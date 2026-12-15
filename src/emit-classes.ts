@@ -23,7 +23,6 @@ import { emitFfiNullTest, emitRangedStore } from "./emit-builtins"
 import { rootClosureStructs } from "./emit-root"
 import { emitPackedResult, emitResultReturningCall, resultTypeDecl } from "./emit-result"
 import { fieldTbaa } from "./tbaa"
-import { arrayLoadFacts } from "./attributes"
 import {
   emitArrayLength,
   emitArrayMethodCall,
@@ -34,6 +33,7 @@ import {
   emitStoreReceiver,
   finishReceiver,
   initInlineArrays,
+  arrayLoadFacts,
   inlineHeaderPointer,
   retakeReceiver,
   SLICE_TYPE,
@@ -50,7 +50,7 @@ import {
 import { wrappingSub } from "nish:unsafe"
 import { numericLiteralValue, parseIntegerLiteral } from "./constants"
 import { emitStringLength, emitStringMethodCall, guardKeep } from "./emit-strings"
-import { intrinsicType, omittedDefaults } from "./emit-util"
+import { intrinsicType, omittedDefaults, unwrapParens } from "./emit-util"
 import { internalErrorFor } from "./ice"
 import { isGuardedAccess } from "./parallel"
 import { Node, NodeKind } from "./nodes"
@@ -86,7 +86,13 @@ export const structFieldPointer = (
   return emitter.fn.emitValue(`getelementptr inbounds ${ty}, ${ty}* ${receiver}, i32 0, i32 ${field.index}`)
 }
 
-export const loadField = (emitter: Emitter, info: StructInfo, receiver: string, field: FieldInfo): string => {
+export const loadField = (
+  emitter: Emitter,
+  info: StructInfo,
+  receiver: string,
+  field: FieldInfo,
+  inLoop: boolean = false
+): string => {
   const ty = emitter.llvm(field.type)
   const ptr = structFieldPointer(emitter, info, receiver, field)
   const tbaa = fieldTbaa(emitter, info, field)
@@ -94,7 +100,7 @@ export const loadField = (emitter: Emitter, info: StructInfo, receiver: string, 
     return decodeLink(emitter, ty, emitter.fn.emitValue(`load i32, i32* ${ptr}, align 4${tbaa}`))
   }
   const shared = info.kind === STRUCT_INTERFACE || info.layout || field.boxed || field.inline()
-  const facts = shared ? "" : arrayLoadFacts(emitter, field.type)
+  const facts = shared || !inLoop ? "" : arrayLoadFacts(emitter, field.type)
   return emitter.fn.emitValue(`load ${ty}, ${ty}* ${ptr}${emitter.alignSuffix(field.type)}${tbaa}${facts}`)
 }
 
@@ -533,7 +539,8 @@ export const emitPropertyAccess = (emitter: Emitter, expr: Node): string => {
     )
   }
   if (field !== null) {
-    return loadField(emitter, info, emitter.emitExpression(expr.children[0]), field)
+    const inLoop = unwrapParens(expr.children[0]).kind === NodeKind.This && emitter.inLoopSource(expr)
+    return loadField(emitter, info, emitter.emitExpression(expr.children[0]), field, inLoop)
   }
   process.exit(
     internalErrorFor(`emitter: unknown field \`${expr.text}\` on \`${info.name}\``, emitter.opts.json)

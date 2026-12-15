@@ -164,7 +164,7 @@ entry:
   call void @nish_print(i8* %5)
   %6 = load %struct.Sink*, %struct.Sink** %s.addr, align 8
   %7 = getelementptr inbounds %struct.Sink, %struct.Sink* %6, i32 0, i32 0
-  %8 = load %struct.nish_array*, %struct.nish_array** %7, align 8, !tbaa !17, !nonnull !18, !dereferenceable !19, !align !20
+  %8 = load %struct.nish_array*, %struct.nish_array** %7, align 8, !tbaa !17
   %9 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %8, i64 0, i32 0
   %10 = load i64, i64* %9, align 8, !alias.scope !9, !noalias !10, !tbaa !14
   %11 = icmp ult i64 4, %10
@@ -185,7 +185,7 @@ bounds.ok:
   call void @nish_print(i8* %18)
   %19 = load %struct.Sink*, %struct.Sink** %s.addr, align 8
   %20 = getelementptr inbounds %struct.Sink, %struct.Sink* %19, i32 0, i32 0
-  %21 = load %struct.nish_array*, %struct.nish_array** %20, align 8, !tbaa !17, !nonnull !18, !dereferenceable !19, !align !20
+  %21 = load %struct.nish_array*, %struct.nish_array** %20, align 8, !tbaa !17
   %22 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %21, i64 0, i32 0
   %23 = load i64, i64* %22, align 8, !alias.scope !9, !noalias !10, !tbaa !14
   %24 = icmp ult i64 7, %23

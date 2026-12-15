@@ -205,7 +205,7 @@ entry:
 define internal noundef i32 @nish.expose$arr.u8$i32$fn.3.sum(%struct.Secret$arr.u8* noundef nonnull readonly align 8 dereferenceable(8) nocapture %s) #0 {
 entry:
   %0 = getelementptr inbounds %struct.Secret$arr.u8, %struct.Secret$arr.u8* %s, i32 0, i32 0
-  %1 = load %struct.nish_array*, %struct.nish_array** %0, align 8, !tbaa !19, !nonnull !20, !dereferenceable !21, !align !22
+  %1 = load %struct.nish_array*, %struct.nish_array** %0, align 8, !tbaa !19
   %2 = call i32 @sum$(%struct.nish_array* %1)
   ret i32 %2
 }
@@ -229,7 +229,7 @@ attributes #3 = { nounwind noreturn cold "probe-stack"="inline-asm" }
 attributes #4 = { nounwind willreturn readnone "probe-stack"="inline-asm" }
 attributes #5 = { alwaysinline nounwind willreturn allocsize(0) "probe-stack"="inline-asm" }
 
-!llvm.module.flags = !{!23, !24, !25, !26, !27}
+!llvm.module.flags = !{!20, !21, !22, !23, !24}
 !0 = !{!"nish array"}
 !1 = !{!"header", !0}
 !2 = !{!"elements", !0}
@@ -250,11 +250,8 @@ attributes #5 = { alwaysinline nounwind willreturn allocsize(0) "probe-stack"="i
 !17 = !{!16, !15, i64 0}
 !18 = !{!"Secret$arr.u8", !15, i64 0}
 !19 = !{!18, !15, i64 0}
-!20 = !{}
-!21 = !{i64 24}
-!22 = !{i64 8}
-!23 = !{i32 8, !"cf-protection-branch", i32 1}
-!24 = !{i32 8, !"cf-protection-return", i32 1}
-!25 = !{i32 8, !"branch-target-enforcement", i32 1}
-!26 = !{i32 8, !"sign-return-address", i32 1}
-!27 = !{i32 4, !"probe-stack", !"inline-asm"}
+!20 = !{i32 8, !"cf-protection-branch", i32 1}
+!21 = !{i32 8, !"cf-protection-return", i32 1}
+!22 = !{i32 8, !"branch-target-enforcement", i32 1}
+!23 = !{i32 8, !"sign-return-address", i32 1}
+!24 = !{i32 4, !"probe-stack", !"inline-asm"}

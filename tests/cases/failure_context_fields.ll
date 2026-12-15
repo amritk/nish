@@ -74,9 +74,9 @@ entry:
   store %struct.Failure$en$AppCode* %4, %struct.Failure$en$AppCode** %more.addr, align 8
   %5 = load %struct.Failure$en$AppCode*, %struct.Failure$en$AppCode** %base.addr, align 8
   %6 = getelementptr inbounds %struct.Failure$en$AppCode, %struct.Failure$en$AppCode* %5, i32 0, i32 6
-  %7 = load %struct.nish_array*, %struct.nish_array** %6, align 8, !nonnull !0, !dereferenceable !1, !align !2
+  %7 = load %struct.nish_array*, %struct.nish_array** %6, align 8
   %8 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %7, i64 0, i32 0
-  %9 = load i64, i64* %8, align 8, !alias.scope !6, !noalias !7, !tbaa !13
+  %9 = load i64, i64* %8, align 8, !alias.scope !3, !noalias !4, !tbaa !10
   %10 = trunc i64 %9 to i32
   %11 = call i8* @nish_str_from_i32(i32 %10)
   %12 = call i8* @nish_str_concat(i8* %11, i8* bitcast ({ i64, [2 x i8] }* @.str.7 to i8*))
@@ -88,9 +88,9 @@ entry:
   call void @nish_print(i8* %17)
   %18 = load %struct.Failure$en$AppCode*, %struct.Failure$en$AppCode** %more.addr, align 8
   %19 = getelementptr inbounds %struct.Failure$en$AppCode, %struct.Failure$en$AppCode* %18, i32 0, i32 6
-  %20 = load %struct.nish_array*, %struct.nish_array** %19, align 8, !nonnull !0, !dereferenceable !1, !align !2
+  %20 = load %struct.nish_array*, %struct.nish_array** %19, align 8
   %21 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %20, i64 0, i32 0
-  %22 = load i64, i64* %21, align 8, !alias.scope !6, !noalias !7, !tbaa !13
+  %22 = load i64, i64* %21, align 8, !alias.scope !3, !noalias !4, !tbaa !10
   %23 = trunc i64 %22 to i32
   %24 = call i8* @nish_str_from_i32(i32 %23)
   %25 = call i8* @nish_str_concat(i8* %24, i8* bitcast ({ i64, [2 x i8] }* @.str.7 to i8*))
@@ -146,33 +146,33 @@ entry:
   %forof.idx = alloca i64, align 8
   store i8* bitcast ({ i64, [1 x i8] }* @.str.11 to i8*), i8** %text.addr, align 8
   %0 = getelementptr inbounds %struct.Failure$en$AppCode, %struct.Failure$en$AppCode* %f, i32 0, i32 6
-  %1 = load %struct.nish_array*, %struct.nish_array** %0, align 8, !nonnull !0, !dereferenceable !1, !align !2
+  %1 = load %struct.nish_array*, %struct.nish_array** %0, align 8
   store i64 0, i64* %forof.idx, align 8
   br label %forof.cond
 
 forof.cond:
   %2 = load i64, i64* %forof.idx, align 8
   %3 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %1, i64 0, i32 0
-  %4 = load i64, i64* %3, align 8, !alias.scope !6, !noalias !7, !tbaa !13
+  %4 = load i64, i64* %3, align 8, !alias.scope !3, !noalias !4, !tbaa !10
   %5 = icmp ult i64 %2, %4
   br i1 %5, label %forof.body, label %forof.end
 
 forof.body:
   %6 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %1, i64 0, i32 2
-  %7 = load i8*, i8** %6, align 8, !alias.scope !6, !noalias !7, !tbaa !14
+  %7 = load i8*, i8** %6, align 8, !alias.scope !3, !noalias !4, !tbaa !11
   %8 = bitcast i8* %7 to %struct.FailureField**
   %9 = getelementptr inbounds %struct.FailureField*, %struct.FailureField** %8, i64 %2
-  %10 = load %struct.FailureField*, %struct.FailureField** %9, align 8, !alias.scope !7, !noalias !6, !tbaa !16
+  %10 = load %struct.FailureField*, %struct.FailureField** %9, align 8, !alias.scope !4, !noalias !3, !tbaa !13
   store %struct.FailureField* %10, %struct.FailureField** %field.addr, align 8
   %11 = load i8*, i8** %text.addr, align 8
   %12 = load %struct.FailureField*, %struct.FailureField** %field.addr, align 8
   %13 = getelementptr inbounds %struct.FailureField, %struct.FailureField* %12, i32 0, i32 0
-  %14 = load i8*, i8** %13, align 8, !tbaa !19
+  %14 = load i8*, i8** %13, align 8, !tbaa !16
   %15 = call i8* @nish_str_concat(i8* %11, i8* %14)
   %16 = call i8* @nish_str_concat(i8* %15, i8* bitcast ({ i64, [2 x i8] }* @.str.12 to i8*))
   %17 = load %struct.FailureField*, %struct.FailureField** %field.addr, align 8
   %18 = getelementptr inbounds %struct.FailureField, %struct.FailureField* %17, i32 0, i32 1
-  %19 = load i8*, i8** %18, align 8, !tbaa !20
+  %19 = load i8*, i8** %18, align 8, !tbaa !17
   %20 = call i8* @nish_str_concat(i8* %16, i8* %19)
   %21 = call i8* @nish_str_concat(i8* %20, i8* bitcast ({ i64, [2 x i8] }* @.str.13 to i8*))
   store i8* %21, i8** %text.addr, align 8
@@ -199,9 +199,9 @@ entry:
 define internal void @nish.FailureField.constructor(%struct.FailureField* noundef nonnull noalias align 8 dereferenceable(16) nocapture %this, i8* noundef nonnull noalias readonly align 8 %key, i8* noundef nonnull noalias readonly align 8 %value) #1 {
 entry:
   %0 = getelementptr inbounds %struct.FailureField, %struct.FailureField* %this, i32 0, i32 0
-  store i8* %key, i8** %0, align 8, !tbaa !19
+  store i8* %key, i8** %0, align 8, !tbaa !16
   %1 = getelementptr inbounds %struct.FailureField, %struct.FailureField* %this, i32 0, i32 1
-  store i8* %value, i8** %1, align 8, !tbaa !20
+  store i8* %value, i8** %1, align 8, !tbaa !17
   ret void
 }
 
@@ -242,11 +242,11 @@ entry:
   %2 = call i8* @nish_alloc_struct(i64 24)
   %3 = bitcast i8* %2 to %struct.nish_array*
   %4 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %3, i64 0, i32 0
-  store i64 0, i64* %4, align 8, !alias.scope !6, !noalias !7, !tbaa !13
+  store i64 0, i64* %4, align 8, !alias.scope !3, !noalias !4, !tbaa !10
   %5 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %3, i64 0, i32 1
-  store i64 0, i64* %5, align 8, !alias.scope !6, !noalias !7, !tbaa !21
+  store i64 0, i64* %5, align 8, !alias.scope !3, !noalias !4, !tbaa !18
   %6 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %3, i64 0, i32 2
-  store i8* null, i8** %6, align 8, !alias.scope !6, !noalias !7, !tbaa !14
+  store i8* null, i8** %6, align 8, !alias.scope !3, !noalias !4, !tbaa !11
   call void @nish.Failure$en$AppCode.constructor(%struct.Failure$en$AppCode* %1, i32 %code, i8* %message, %struct.Error* null, i1 %shown, i8* %location, %struct.nish_array* %3, i1 false, double 0x0000000000000000)
   ret %struct.Failure$en$AppCode* %1
 }
@@ -259,37 +259,37 @@ entry:
   %0 = call i8* @nish_alloc_struct(i64 24)
   %1 = bitcast i8* %0 to %struct.nish_array*
   %2 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %1, i64 0, i32 0
-  store i64 0, i64* %2, align 8, !alias.scope !6, !noalias !7, !tbaa !13
+  store i64 0, i64* %2, align 8, !alias.scope !3, !noalias !4, !tbaa !10
   %3 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %1, i64 0, i32 1
-  store i64 0, i64* %3, align 8, !alias.scope !6, !noalias !7, !tbaa !21
+  store i64 0, i64* %3, align 8, !alias.scope !3, !noalias !4, !tbaa !18
   %4 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %1, i64 0, i32 2
-  store i8* null, i8** %4, align 8, !alias.scope !6, !noalias !7, !tbaa !14
+  store i8* null, i8** %4, align 8, !alias.scope !3, !noalias !4, !tbaa !11
   store %struct.nish_array* %1, %struct.nish_array** %context.addr, align 8
   %5 = getelementptr inbounds %struct.Failure$en$AppCode, %struct.Failure$en$AppCode* %e, i32 0, i32 6
-  %6 = load %struct.nish_array*, %struct.nish_array** %5, align 8, !nonnull !0, !dereferenceable !1, !align !2
+  %6 = load %struct.nish_array*, %struct.nish_array** %5, align 8
   store i64 0, i64* %forof.idx, align 8
   br label %forof.cond
 
 forof.cond:
   %7 = load i64, i64* %forof.idx, align 8
   %8 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %6, i64 0, i32 0
-  %9 = load i64, i64* %8, align 8, !alias.scope !6, !noalias !7, !tbaa !13
+  %9 = load i64, i64* %8, align 8, !alias.scope !3, !noalias !4, !tbaa !10
   %10 = icmp ult i64 %7, %9
   br i1 %10, label %forof.body, label %forof.end
 
 forof.body:
   %11 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %6, i64 0, i32 2
-  %12 = load i8*, i8** %11, align 8, !alias.scope !6, !noalias !7, !tbaa !14
+  %12 = load i8*, i8** %11, align 8, !alias.scope !3, !noalias !4, !tbaa !11
   %13 = bitcast i8* %12 to %struct.FailureField**
   %14 = getelementptr inbounds %struct.FailureField*, %struct.FailureField** %13, i64 %7
-  %15 = load %struct.FailureField*, %struct.FailureField** %14, align 8, !alias.scope !7, !noalias !6, !tbaa !16
+  %15 = load %struct.FailureField*, %struct.FailureField** %14, align 8, !alias.scope !4, !noalias !3, !tbaa !13
   store %struct.FailureField* %15, %struct.FailureField** %field.addr, align 8
   %16 = load %struct.nish_array*, %struct.nish_array** %context.addr, align 8
   %17 = load %struct.FailureField*, %struct.FailureField** %field.addr, align 8
   %18 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %16, i64 0, i32 0
-  %19 = load i64, i64* %18, align 8, !alias.scope !6, !noalias !7, !tbaa !13
+  %19 = load i64, i64* %18, align 8, !alias.scope !3, !noalias !4, !tbaa !10
   %20 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %16, i64 0, i32 1
-  %21 = load i64, i64* %20, align 8, !alias.scope !6, !noalias !7, !tbaa !21
+  %21 = load i64, i64* %20, align 8, !alias.scope !3, !noalias !4, !tbaa !18
   %22 = icmp eq i64 %19, %21
   br i1 %22, label %push.grow, label %push.store
 
@@ -299,12 +299,12 @@ push.grow:
 
 push.store:
   %23 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %16, i64 0, i32 2
-  %24 = load i8*, i8** %23, align 8, !alias.scope !6, !noalias !7, !tbaa !14
+  %24 = load i8*, i8** %23, align 8, !alias.scope !3, !noalias !4, !tbaa !11
   %25 = bitcast i8* %24 to %struct.FailureField**
   %26 = getelementptr inbounds %struct.FailureField*, %struct.FailureField** %25, i64 %19
-  store %struct.FailureField* %17, %struct.FailureField** %26, align 8, !alias.scope !7, !noalias !6, !tbaa !16
+  store %struct.FailureField* %17, %struct.FailureField** %26, align 8, !alias.scope !4, !noalias !3, !tbaa !13
   %27 = add i64 %19, 1
-  store i64 %27, i64* %18, align 8, !alias.scope !6, !noalias !7, !tbaa !13
+  store i64 %27, i64* %18, align 8, !alias.scope !3, !noalias !4, !tbaa !10
   %28 = trunc i64 %27 to i32
   br label %forof.inc
 
@@ -320,9 +320,9 @@ forof.end:
   %33 = bitcast i8* %32 to %struct.FailureField*
   call void @nish.FailureField.constructor(%struct.FailureField* %33, i8* %key, i8* %value)
   %34 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %31, i64 0, i32 0
-  %35 = load i64, i64* %34, align 8, !alias.scope !6, !noalias !7, !tbaa !13
+  %35 = load i64, i64* %34, align 8, !alias.scope !3, !noalias !4, !tbaa !10
   %36 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %31, i64 0, i32 1
-  %37 = load i64, i64* %36, align 8, !alias.scope !6, !noalias !7, !tbaa !21
+  %37 = load i64, i64* %36, align 8, !alias.scope !3, !noalias !4, !tbaa !18
   %38 = icmp eq i64 %35, %37
   br i1 %38, label %push.grow.1, label %push.store.1
 
@@ -332,12 +332,12 @@ push.grow.1:
 
 push.store.1:
   %39 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %31, i64 0, i32 2
-  %40 = load i8*, i8** %39, align 8, !alias.scope !6, !noalias !7, !tbaa !14
+  %40 = load i8*, i8** %39, align 8, !alias.scope !3, !noalias !4, !tbaa !11
   %41 = bitcast i8* %40 to %struct.FailureField**
   %42 = getelementptr inbounds %struct.FailureField*, %struct.FailureField** %41, i64 %35
-  store %struct.FailureField* %33, %struct.FailureField** %42, align 8, !alias.scope !7, !noalias !6, !tbaa !16
+  store %struct.FailureField* %33, %struct.FailureField** %42, align 8, !alias.scope !4, !noalias !3, !tbaa !13
   %43 = add i64 %35, 1
-  store i64 %43, i64* %34, align 8, !alias.scope !6, !noalias !7, !tbaa !13
+  store i64 %43, i64* %34, align 8, !alias.scope !3, !noalias !4, !tbaa !10
   %44 = trunc i64 %43 to i32
   %45 = call i8* @nish_alloc_struct(i64 72)
   %46 = bitcast i8* %45 to %struct.Failure$en$AppCode*
@@ -377,31 +377,28 @@ attributes #3 = { nounwind willreturn cold noinline allocsize(0) "probe-stack"="
 attributes #4 = { nounwind willreturn memory(argmem: read) "probe-stack"="inline-asm" }
 attributes #5 = { alwaysinline nounwind willreturn allocsize(0) "probe-stack"="inline-asm" }
 
-!llvm.module.flags = !{!22, !23, !24, !25, !26}
-!0 = !{}
-!1 = !{i64 24}
-!2 = !{i64 8}
-!3 = !{!"nish array"}
-!4 = !{!"header", !3}
-!5 = !{!"elements", !3}
-!6 = !{!4}
-!7 = !{!5}
-!8 = !{!"nish TBAA"}
-!9 = !{!"omnipotent char", !8, i64 0}
-!10 = !{!"header i64", !9, i64 0}
-!11 = !{!"header ptr", !9, i64 0}
-!12 = !{!"array header", !10, i64 0, !10, i64 8, !11, i64 16}
-!13 = !{!12, !10, i64 0}
-!14 = !{!12, !11, i64 16}
-!15 = !{!"element ptr", !9, i64 0}
-!16 = !{!15, !15, i64 0}
-!17 = !{!"ptr", !9, i64 0}
-!18 = !{!"FailureField", !17, i64 0, !17, i64 8}
-!19 = !{!18, !17, i64 0}
-!20 = !{!18, !17, i64 8}
-!21 = !{!12, !10, i64 8}
-!22 = !{i32 8, !"cf-protection-branch", i32 1}
-!23 = !{i32 8, !"cf-protection-return", i32 1}
-!24 = !{i32 8, !"branch-target-enforcement", i32 1}
-!25 = !{i32 8, !"sign-return-address", i32 1}
-!26 = !{i32 4, !"probe-stack", !"inline-asm"}
+!llvm.module.flags = !{!19, !20, !21, !22, !23}
+!0 = !{!"nish array"}
+!1 = !{!"header", !0}
+!2 = !{!"elements", !0}
+!3 = !{!1}
+!4 = !{!2}
+!5 = !{!"nish TBAA"}
+!6 = !{!"omnipotent char", !5, i64 0}
+!7 = !{!"header i64", !6, i64 0}
+!8 = !{!"header ptr", !6, i64 0}
+!9 = !{!"array header", !7, i64 0, !7, i64 8, !8, i64 16}
+!10 = !{!9, !7, i64 0}
+!11 = !{!9, !8, i64 16}
+!12 = !{!"element ptr", !6, i64 0}
+!13 = !{!12, !12, i64 0}
+!14 = !{!"ptr", !6, i64 0}
+!15 = !{!"FailureField", !14, i64 0, !14, i64 8}
+!16 = !{!15, !14, i64 0}
+!17 = !{!15, !14, i64 8}
+!18 = !{!9, !7, i64 8}
+!19 = !{i32 8, !"cf-protection-branch", i32 1}
+!20 = !{i32 8, !"cf-protection-return", i32 1}
+!21 = !{i32 8, !"branch-target-enforcement", i32 1}
+!22 = !{i32 8, !"sign-return-address", i32 1}
+!23 = !{i32 4, !"probe-stack", !"inline-asm"}

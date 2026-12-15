@@ -176,7 +176,7 @@ entry:
   store i32 3, i32* %7, align 4, !alias.scope !11, !noalias !10, !tbaa !18
   call void @Mapped.constructor(%struct.Mapped* %Mapped.obj, i32 1, %struct.nish_array* %arr.hdr)
   %8 = getelementptr inbounds %struct.Mapped, %struct.Mapped* %Mapped.obj, i32 0, i32 0
-  %9 = load %struct.nish_array*, %struct.nish_array** %8, align 8, !tbaa !4, !nonnull !20, !dereferenceable !21, !align !22
+  %9 = load %struct.nish_array*, %struct.nish_array** %8, align 8, !tbaa !4
   call void @show(%struct.nish_array* %9)
   %10 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr.1, i64 0, i32 0
   store i64 3, i64* %10, align 8, !alias.scope !10, !noalias !11, !tbaa !15
@@ -194,7 +194,7 @@ entry:
   store i32 3, i32* %17, align 4, !alias.scope !11, !noalias !10, !tbaa !18
   call void @Mapped.constructor(%struct.Mapped* %Mapped.obj.1, i32 2, %struct.nish_array* %arr.hdr.1)
   %18 = getelementptr inbounds %struct.Mapped, %struct.Mapped* %Mapped.obj.1, i32 0, i32 0
-  %19 = load %struct.nish_array*, %struct.nish_array** %18, align 8, !tbaa !4, !nonnull !20, !dereferenceable !21, !align !22
+  %19 = load %struct.nish_array*, %struct.nish_array** %18, align 8, !tbaa !4
   call void @show(%struct.nish_array* %19)
   %20 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr.2, i64 0, i32 0
   store i64 4, i64* %20, align 8, !alias.scope !10, !noalias !11, !tbaa !15
@@ -214,7 +214,7 @@ entry:
   store i32 4, i32* %28, align 4, !alias.scope !11, !noalias !10, !tbaa !18
   call void @Kept.constructor(%struct.Kept* %Kept.obj, i32 1, %struct.nish_array* %arr.hdr.2)
   %29 = getelementptr inbounds %struct.Kept, %struct.Kept* %Kept.obj, i32 0, i32 0
-  %30 = load %struct.nish_array*, %struct.nish_array** %29, align 8, !tbaa !6, !nonnull !20, !dereferenceable !21, !align !22
+  %30 = load %struct.nish_array*, %struct.nish_array** %29, align 8, !tbaa !6
   call void @show(%struct.nish_array* %30)
   %31 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr.3, i64 0, i32 0
   store i64 4, i64* %31, align 8, !alias.scope !10, !noalias !11, !tbaa !15
@@ -234,7 +234,7 @@ entry:
   store i32 4, i32* %39, align 4, !alias.scope !11, !noalias !10, !tbaa !18
   call void @Kept.constructor(%struct.Kept* %Kept.obj.1, i32 2, %struct.nish_array* %arr.hdr.3)
   %40 = getelementptr inbounds %struct.Kept, %struct.Kept* %Kept.obj.1, i32 0, i32 0
-  %41 = load %struct.nish_array*, %struct.nish_array** %40, align 8, !tbaa !6, !nonnull !20, !dereferenceable !21, !align !22
+  %41 = load %struct.nish_array*, %struct.nish_array** %40, align 8, !tbaa !6
   call void @show(%struct.nish_array* %41)
   call void @nish_arena_release(i64 %arena.mark)
   ret void
@@ -470,7 +470,7 @@ attributes #3 = { nounwind willreturn "probe-stack"="inline-asm" }
 attributes #4 = { nounwind noreturn cold "probe-stack"="inline-asm" }
 attributes #5 = { alwaysinline nounwind willreturn allocsize(0) "probe-stack"="inline-asm" }
 
-!llvm.module.flags = !{!23, !24, !25, !26, !27}
+!llvm.module.flags = !{!20, !21, !22, !23, !24}
 !0 = !{!"nish TBAA"}
 !1 = !{!"omnipotent char", !0, i64 0}
 !2 = !{!"ptr", !1, i64 0}
@@ -491,11 +491,8 @@ attributes #5 = { alwaysinline nounwind willreturn allocsize(0) "probe-stack"="i
 !17 = !{!"element i32", !1, i64 0}
 !18 = !{!17, !17, i64 0}
 !19 = !{!14, !12, i64 8}
-!20 = !{}
-!21 = !{i64 24}
-!22 = !{i64 8}
-!23 = !{i32 8, !"cf-protection-branch", i32 1}
-!24 = !{i32 8, !"cf-protection-return", i32 1}
-!25 = !{i32 8, !"branch-target-enforcement", i32 1}
-!26 = !{i32 8, !"sign-return-address", i32 1}
-!27 = !{i32 4, !"probe-stack", !"inline-asm"}
+!20 = !{i32 8, !"cf-protection-branch", i32 1}
+!21 = !{i32 8, !"cf-protection-return", i32 1}
+!22 = !{i32 8, !"branch-target-enforcement", i32 1}
+!23 = !{i32 8, !"sign-return-address", i32 1}
+!24 = !{i32 4, !"probe-stack", !"inline-asm"}

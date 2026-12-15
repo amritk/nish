@@ -438,7 +438,7 @@ Wall time on a virtual machine moves by more than a codegen regression of a few
 percent, so a regression can hide in the noise of the table above. What the
 compiler emits is also caught by a number that does not move:
 the instructions each program executes, counted by valgrind's cachegrind.
-`bench/instructions.json` holds one count for each of the seventy-three programs: the
+`bench/instructions.json` holds one count for each of the seventy-four programs: the
 first eight above (`treesum` is not counted), the four map layout prototypes, the three `Map` measurements,
 the seven AWFY ports, fourteen crypto kernels (the eleven of
 `bench/crypto/`'s families, `hash/`'s SHA3-256 and `kem/`'s ML-KEM-768
@@ -463,7 +463,8 @@ empty, grown again in place and read back node by node, `std-yaml-json-load` for
 `nish/regex`'s compile, `test` and `findAll` with and without a literal prefix, and `std-text`
 for `nish/text`'s `splitLines`, `trim` and `indexOfAny`, `std-failure` for
 `nish/failure`'s error chains, `temporal-tzif` for `nish/temporal-tzif`'s TZif reader, and `json-feed` for twenty-object feeds written
-from `copyBytes` fragments, `jsonPutString` and `putDecimalI32`; `--only std` names them, and the pool is pinned to one thread
+from `copyBytes` fragments, `jsonPutString` and `putDecimalI32`, and `record-json` for a
+class record's array fields written as JSON through a byte buffer held in a field; `--only std` names them, and the pool is pinned to one thread
 with `NISH_NUM_THREADS=1` so a runner's core count does not move the count). `npm test`
 fails when any of them runs more than 0.1% above its count.
 
@@ -478,7 +479,7 @@ listed. The file only shrinks: a line with no real reason, a line whose module a
 program now reaches, and a longer list than the check pins all fail.
 
 ```bash
-node bench/run.mjs --instructions            # count all seventy-three and print them against the baseline
+node bench/run.mjs --instructions            # count all seventy-four and print them against the baseline
 node bench/run.mjs --instructions --check    # ...and exit 1 when one is more than the tolerance above it
 node bench/run.mjs --instructions --update   # rewrite the counts in bench/instructions.json
 node bench/run.mjs --instructions --update --raise fib --why "..."   # ...letting fib rise, recorded in `raises`
@@ -570,7 +571,7 @@ If one does not, it exits 2 and names the count it misread.
 **Raising a baseline.** `--update` writes the counts it measured, the valgrind
 version and the commit, and leaves the sizes and the tolerance alone. The
 file-level `commit` and `valgrind` describe every count, so only an update of
-all seventy-three restamps them. `--update --only Queens` stamps a `commit` and
+all seventy-four restamps them. `--update --only Queens` stamps a `commit` and
 `valgrind` on the Queens entry alone, and the next full update clears them. Those two
 are edited by hand. A count falls, or appears for a new row with no stored
 count, without anything more. A count can rise only when it is named:

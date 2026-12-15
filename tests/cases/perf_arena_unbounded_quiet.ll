@@ -585,7 +585,7 @@ entry:
   %forof.idx = alloca i64, align 8
   %tag.addr = alloca i8*, align 8
   %0 = getelementptr inbounds %struct.Batch, %struct.Batch* %batch, i32 0, i32 0
-  %1 = load %struct.nish_array*, %struct.nish_array** %0, align 8, !tbaa !24, !nonnull !25, !dereferenceable !26, !align !27
+  %1 = load %struct.nish_array*, %struct.nish_array** %0, align 8, !tbaa !24
   store i64 0, i64* %forof.idx, align 8
   br label %forof.cond
 
@@ -798,14 +798,14 @@ ovf.fail:
 define internal void @Board.constructor(%struct.Board* noundef nonnull noalias align 8 dereferenceable(8) nocapture %this) #0 {
 entry:
   %0 = getelementptr inbounds %struct.Board, %struct.Board* %this, i32 0, i32 0
-  store i8* bitcast ({ i64, [1 x i8] }* @.str.2 to i8*), i8** %0, align 8, !tbaa !29
+  store i8* bitcast ({ i64, [1 x i8] }* @.str.2 to i8*), i8** %0, align 8, !tbaa !26
   ret void
 }
 
 define internal void @pin(%struct.Board* noundef nonnull align 8 dereferenceable(8) nocapture %board, i8* noundef nonnull noalias readonly align 8 %title) #0 {
 entry:
   %0 = getelementptr inbounds %struct.Board, %struct.Board* %board, i32 0, i32 0
-  store i8* %title, i8** %0, align 8, !tbaa !29
+  store i8* %title, i8** %0, align 8, !tbaa !26
   ret void
 }
 
@@ -1542,7 +1542,7 @@ ovf.ok.1:
   %125 = call i8* @nish_str_concat(i8* %124, i8* bitcast ({ i64, [2 x i8] }* @.str.19 to i8*))
   %126 = load %struct.Board*, %struct.Board** %board.addr, align 8
   %127 = getelementptr inbounds %struct.Board, %struct.Board* %126, i32 0, i32 0
-  %128 = load i8*, i8** %127, align 8, !tbaa !29
+  %128 = load i8*, i8** %127, align 8, !tbaa !26
   %129 = call i8* @nish_str_concat(i8* %125, i8* %128)
   call void @nish_print(i8* %129)
   call void @nish_arena_release(i64 %arena.mark)
@@ -1567,7 +1567,7 @@ attributes #3 = { nounwind noreturn cold "probe-stack"="inline-asm" }
 attributes #4 = { nounwind willreturn readnone "probe-stack"="inline-asm" }
 attributes #5 = { alwaysinline nounwind willreturn allocsize(0) "probe-stack"="inline-asm" }
 
-!llvm.module.flags = !{!30, !31, !32, !33, !34}
+!llvm.module.flags = !{!27, !28, !29, !30, !31}
 !0 = !{!"nish TBAA"}
 !1 = !{!"omnipotent char", !0, i64 0}
 !2 = !{!"i32", !1, i64 0}
@@ -1593,13 +1593,10 @@ attributes #5 = { alwaysinline nounwind willreturn allocsize(0) "probe-stack"="i
 !22 = !{!21, !21, i64 0}
 !23 = !{!"Batch", !5, i64 0}
 !24 = !{!23, !5, i64 0}
-!25 = !{}
-!26 = !{i64 24}
-!27 = !{i64 8}
-!28 = !{!"Board", !5, i64 0}
-!29 = !{!28, !5, i64 0}
-!30 = !{i32 8, !"cf-protection-branch", i32 1}
-!31 = !{i32 8, !"cf-protection-return", i32 1}
-!32 = !{i32 8, !"branch-target-enforcement", i32 1}
-!33 = !{i32 8, !"sign-return-address", i32 1}
-!34 = !{i32 4, !"probe-stack", !"inline-asm"}
+!25 = !{!"Board", !5, i64 0}
+!26 = !{!25, !5, i64 0}
+!27 = !{i32 8, !"cf-protection-branch", i32 1}
+!28 = !{i32 8, !"cf-protection-return", i32 1}
+!29 = !{i32 8, !"branch-target-enforcement", i32 1}
+!30 = !{i32 8, !"sign-return-address", i32 1}
+!31 = !{i32 4, !"probe-stack", !"inline-asm"}

@@ -21898,21 +21898,19 @@ if (dealtHere("arrayChecks")) {
       )
     }
 
-    // A class field's array pointer carries `!nonnull`, `!dereferenceable !{i64 24}`
-    // and `!align !{i64 8}` (`arrayLoadFacts`, src/attributes.ts): the header can be
-    // read wherever the field can, so `opt -O3` hoists the header's data pointer out
-    // of `@Out.escaped`'s loop instead of reloading it at every inlined `byte()`
-    // site. Without the facts the function keeps eleven `load ptr`s, one per site;
-    // with them, five.
+    // A class field's array pointer carries the header facts only where the read
+    // is written inside a loop (`Emitter.inLoopSource`, src/emit.ts): `Out`'s
+    // `this.buf` reads sit in `room` and `byte`, outside any loop, so the case's
+    // golden `.ll` carries no `!nonnull` on them. Given the facts everywhere,
+    // inlined loops such as `Inflater.step` hoisted header loads that spilled.
     const factsLl = caseLl("arr_field_header_facts")
-    if (has("opt") && fs.existsSync(factsLl)) {
-      const o = spawnSync("opt", ["-O3", "-S", "-mtriple=x86_64-unknown-linux-gnu", factsLl])
-      const body = String(o.stdout).match(/define[^\n]*@Out\.escaped\b[\s\S]*?\n}/)?.[0] ?? ""
-      const loads = body.match(/= load ptr, /g) ?? []
+    if (fs.existsSync(factsLl)) {
+      const ll = fs.readFileSync(factsLl, "utf8")
+      const bodies = ["room", "byte"].map((m) => ll.match(new RegExp(`define[^\\n]*@Out\\.${m}\\b[\\s\\S]*?\\n}`))?.[0] ?? "")
       check(
-        "arr_field_header_facts: opt -O3 hoists the field array's data pointer out of the escaped loop",
-        o.status === 0 && body !== "" && loads.length > 0 && loads.length <= 6,
-        o.status === 0 ? `load ptr ${loads.length}\n${body}` : String(o.stderr)
+        "arr_field_header_facts: a this.field read outside any loop carries no header facts",
+        bodies.every((b) => b !== "" && /= load %struct\.nish_array\*, /.test(b) && !/!nonnull/.test(b)),
+        bodies.join("\n")
       )
     }
 
@@ -21925,6 +21923,75 @@ if (dealtHere("arrayChecks")) {
         "arr_field_header_facts_interface: an interface field's array load carries no header facts",
         body !== "" && /= load %struct\.nish_array\*, /.test(body) && !/!nonnull/.test(body),
         body
+      )
+    }
+
+    // The plan's loop: an array held in a class field, read under `k < n && k <
+    // toI32(a.length)` with a call in the body. With the header facts on the loop's
+    // `this.field` loads (`loadField`, src/emit-classes.ts) and on an element load
+    // of an array type (`loadElement`, src/emit-arrays.ts), `opt -O2` loads each
+    // header and data pointer once, before the loop: the loop keeps no `load ptr`
+    // but an object element's own (one in `sumThings` and `sumBoxes`) and no bounds
+    // check. Without the field facts the `u8[]`, `i64[]` and `Thing[]` loops reload
+    // the data pointer after each call; without the element facts the `i64[][]`
+    // and `Thing[][]` rows' loops do.
+    const loopCallLl = caseLl("arr_field_loop_call")
+    if (has("opt") && fs.existsSync(loopCallLl)) {
+      const o = spawnSync("opt", ["-O2", "-S", "-mtriple=x86_64-unknown-linux-gnu", loopCallLl])
+      const ir = String(o.stdout)
+      // The blocks of a function's one loop: those reachable from its header that
+      // reach the header back, the header being the first block that reaches itself.
+      const loopOf = (body) => {
+        const blocks = new Map()
+        let name = "entry"
+        for (const line of body.split("\n").slice(1)) {
+          const label = line.match(/^([\w.]+):/)
+          if (label) {
+            name = label[1]
+            blocks.set(name, [])
+            continue
+          }
+          if (!blocks.has(name)) blocks.set(name, [])
+          blocks.get(name).push(line)
+        }
+        const succ = (b) => [...(blocks.get(b) ?? []).join("\n").matchAll(/label %([\w.]+)/g)].map((m) => m[1])
+        const reach = (from) => {
+          const seen = new Set()
+          const todo = [from]
+          while (todo.length > 0) {
+            for (const s of succ(todo.pop())) {
+              if (!seen.has(s)) {
+                seen.add(s)
+                todo.push(s)
+              }
+            }
+          }
+          return seen
+        }
+        const header = [...blocks.keys()].find((b) => reach(b).has(b))
+        if (header === undefined) return ""
+        return [...reach(header)]
+          .filter((b) => reach(b).has(header))
+          .map((b) => blocks.get(b).join("\n"))
+          .join("\n")
+      }
+      const wanted = [
+        ["sumBytes", 0],
+        ["sumWide", 0],
+        ["sumThings", 1],
+        ["sumGrid", 0],
+        ["sumBoxes", 1],
+      ]
+      const found = wanted.map(([m, want]) => {
+        const body = ir.match(new RegExp(`define[^\\n]*@Holder\\.${m}\\b[\\s\\S]*?\\n}`))?.[0] ?? ""
+        const loop = loopOf(body)
+        const ptrs = (loop.match(/= load ptr, /g) ?? []).length
+        return { m, ok: loop !== "" && ptrs === want && !/@nish_panic_index\(/.test(loop), ptrs }
+      })
+      check(
+        "arr_field_loop_call: opt -O2 loads no field or row header and runs no bounds check in the loops",
+        o.status === 0 && found.every((f) => f.ok),
+        o.status === 0 ? found.map((f) => `${f.m}: load ptr ${f.ptrs}${f.ok ? "" : " (fails)"}`).join("\n") : String(o.stderr)
       )
     }
 

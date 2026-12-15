@@ -644,7 +644,7 @@ for.end.6:
   call void @nish_print(i8* %100)
   %101 = load %struct.Log*, %struct.Log** %a.addr, align 8
   %102 = getelementptr inbounds %struct.Log, %struct.Log* %101, i32 0, i32 0
-  %103 = load %struct.nish_array*, %struct.nish_array** %102, align 8, !tbaa !15, !nonnull !19, !dereferenceable !20, !align !21
+  %103 = load %struct.nish_array*, %struct.nish_array** %102, align 8, !tbaa !15
   %104 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %103, i64 0, i32 0
   %105 = load i64, i64* %104, align 8, !alias.scope !3, !noalias !4, !tbaa !10
   %106 = icmp ult i64 0, %105
@@ -801,7 +801,7 @@ attributes #3 = { nounwind noreturn cold "probe-stack"="inline-asm" }
 attributes #4 = { nounwind willreturn readnone "probe-stack"="inline-asm" }
 attributes #5 = { alwaysinline nounwind willreturn allocsize(0) "probe-stack"="inline-asm" }
 
-!llvm.module.flags = !{!22, !23, !24, !25, !26}
+!llvm.module.flags = !{!19, !20, !21, !22, !23}
 !0 = !{!"nish array"}
 !1 = !{!"header", !0}
 !2 = !{!"elements", !0}
@@ -821,11 +821,8 @@ attributes #5 = { alwaysinline nounwind willreturn allocsize(0) "probe-stack"="i
 !16 = !{!14, !13, i64 8}
 !17 = !{!"element ptr", !6, i64 0}
 !18 = !{!17, !17, i64 0}
-!19 = !{}
-!20 = !{i64 24}
-!21 = !{i64 8}
-!22 = !{i32 8, !"cf-protection-branch", i32 1}
-!23 = !{i32 8, !"cf-protection-return", i32 1}
-!24 = !{i32 8, !"branch-target-enforcement", i32 1}
-!25 = !{i32 8, !"sign-return-address", i32 1}
-!26 = !{i32 4, !"probe-stack", !"inline-asm"}
+!19 = !{i32 8, !"cf-protection-branch", i32 1}
+!20 = !{i32 8, !"cf-protection-return", i32 1}
+!21 = !{i32 8, !"branch-target-enforcement", i32 1}
+!22 = !{i32 8, !"sign-return-address", i32 1}
+!23 = !{i32 4, !"probe-stack", !"inline-asm"}

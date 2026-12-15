@@ -88,6 +88,7 @@ cases/arr_bounds_while_router added after R6: no rewriter to freeze it with
 cases/arr_bounds_while_then_step added after R6: no rewriter to freeze it with
 cases/arr_field_header_facts added after R6: no rewriter to freeze it with
 cases/arr_field_header_facts_interface added after R6: no rewriter to freeze it with
+cases/arr_field_loop_call added after R6: no rewriter to freeze it with
 cases/arr_filter added after R6: no rewriter to freeze it with
 cases/arr_find_index added after R6: no rewriter to freeze it with
 cases/arr_foreach added after R6: no rewriter to freeze it with

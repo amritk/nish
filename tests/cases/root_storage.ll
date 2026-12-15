@@ -105,7 +105,7 @@ ovf.ok:
   store i32 %12, i32* %14, align 4, !tbaa !8
   %15 = load %struct.World*, %struct.World** %w.addr, align 8
   %16 = getelementptr inbounds %struct.World, %struct.World* %15, i32 0, i32 0
-  %17 = load %struct.nish_array*, %struct.nish_array** %16, align 8, !tbaa !20, !nonnull !23, !dereferenceable !24, !align !25
+  %17 = load %struct.nish_array*, %struct.nish_array** %16, align 8, !tbaa !20
   %18 = call i8* @nish_alloc_struct(i64 16)
   %19 = bitcast i8* %18 to %struct.Ball*
   %20 = load %struct.World*, %struct.World** %w.addr, align 8
@@ -134,7 +134,7 @@ push.store:
   %33 = trunc i64 %32 to i32
   %34 = load %struct.World*, %struct.World** %w.addr, align 8
   %35 = getelementptr inbounds %struct.World, %struct.World* %34, i32 0, i32 0
-  %36 = load %struct.nish_array*, %struct.nish_array** %35, align 8, !tbaa !20, !nonnull !23, !dereferenceable !24, !align !25
+  %36 = load %struct.nish_array*, %struct.nish_array** %35, align 8, !tbaa !20
   %37 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %36, i64 0, i32 0
   %38 = load i64, i64* %37, align 8, !alias.scope !12, !noalias !13, !tbaa !17
   %39 = trunc i64 %38 to i32
@@ -145,7 +145,7 @@ if.then.1:
   %41 = load %struct.World*, %struct.World** %w.addr, align 8
   %42 = load %struct.World*, %struct.World** %w.addr, align 8
   %43 = getelementptr inbounds %struct.World, %struct.World* %42, i32 0, i32 0
-  %44 = load %struct.nish_array*, %struct.nish_array** %43, align 8, !tbaa !20, !nonnull !23, !dereferenceable !24, !align !25
+  %44 = load %struct.nish_array*, %struct.nish_array** %43, align 8, !tbaa !20
   %45 = call %struct.nish_array* @nish.sliceFrom$$Ball(%struct.nish_array* %44, i32 1)
   %46 = getelementptr inbounds %struct.World, %struct.World* %41, i32 0, i32 0
   store %struct.nish_array* %45, %struct.nish_array** %46, align 8, !tbaa !20
@@ -182,7 +182,7 @@ if.end:
   store i32 0, i32* %sum.addr, align 4
   %7 = load %struct.World*, %struct.World** %w.addr, align 8
   %8 = getelementptr inbounds %struct.World, %struct.World* %7, i32 0, i32 0
-  %9 = load %struct.nish_array*, %struct.nish_array** %8, align 8, !tbaa !20, !nonnull !23, !dereferenceable !24, !align !25
+  %9 = load %struct.nish_array*, %struct.nish_array** %8, align 8, !tbaa !20
   store i64 0, i64* %forof.idx, align 8
   br label %forof.cond
 
@@ -450,7 +450,7 @@ attributes #3 = { nounwind noreturn cold "probe-stack"="inline-asm" }
 attributes #4 = { nounwind willreturn readnone "probe-stack"="inline-asm" }
 attributes #5 = { alwaysinline nounwind willreturn allocsize(0) "probe-stack"="inline-asm" }
 
-!llvm.module.flags = !{!26, !27, !28, !29, !30}
+!llvm.module.flags = !{!23, !24, !25, !26, !27}
 !0 = !{!"nish TBAA"}
 !1 = !{!"omnipotent char", !0, i64 0}
 !2 = !{!"i32", !1, i64 0}
@@ -474,11 +474,8 @@ attributes #5 = { alwaysinline nounwind willreturn allocsize(0) "probe-stack"="i
 !20 = !{!7, !3, i64 0}
 !21 = !{!"element ptr", !1, i64 0}
 !22 = !{!21, !21, i64 0}
-!23 = !{}
-!24 = !{i64 24}
-!25 = !{i64 8}
-!26 = !{i32 8, !"cf-protection-branch", i32 1}
-!27 = !{i32 8, !"cf-protection-return", i32 1}
-!28 = !{i32 8, !"branch-target-enforcement", i32 1}
-!29 = !{i32 8, !"sign-return-address", i32 1}
-!30 = !{i32 4, !"probe-stack", !"inline-asm"}
+!23 = !{i32 8, !"cf-protection-branch", i32 1}
+!24 = !{i32 8, !"cf-protection-return", i32 1}
+!25 = !{i32 8, !"branch-target-enforcement", i32 1}
+!26 = !{i32 8, !"sign-return-address", i32 1}
+!27 = !{i32 4, !"probe-stack", !"inline-asm"}

@@ -205,7 +205,7 @@ while.end:
   call void @Sink.fill(%struct.Sink* %18, %struct.nish_array* %19)
   %20 = load %struct.Sink*, %struct.Sink** %s.addr, align 8
   %21 = getelementptr inbounds %struct.Sink, %struct.Sink* %20, i32 0, i32 1
-  %22 = load %struct.nish_array*, %struct.nish_array** %21, align 8, !tbaa !17, !nonnull !18, !dereferenceable !19, !align !20
+  %22 = load %struct.nish_array*, %struct.nish_array** %21, align 8, !tbaa !17
   %23 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %22, i64 0, i32 0
   %24 = load i64, i64* %23, align 8, !alias.scope !9, !noalias !10, !tbaa !14
   %25 = icmp ult i64 0, %24
@@ -226,7 +226,7 @@ bounds.ok:
   %33 = call i8* @nish_str_concat(i8* %32, i8* bitcast ({ i64, [2 x i8] }* @.str.1 to i8*))
   %34 = load %struct.Sink*, %struct.Sink** %s.addr, align 8
   %35 = getelementptr inbounds %struct.Sink, %struct.Sink* %34, i32 0, i32 1
-  %36 = load %struct.nish_array*, %struct.nish_array** %35, align 8, !tbaa !17, !nonnull !18, !dereferenceable !19, !align !20
+  %36 = load %struct.nish_array*, %struct.nish_array** %35, align 8, !tbaa !17
   %37 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %36, i64 0, i32 0
   %38 = load i64, i64* %37, align 8, !alias.scope !9, !noalias !10, !tbaa !14
   %39 = icmp ult i64 17, %38
@@ -248,7 +248,7 @@ bounds.ok.1:
   %48 = call i8* @nish_str_concat(i8* %47, i8* bitcast ({ i64, [2 x i8] }* @.str.1 to i8*))
   %49 = load %struct.Sink*, %struct.Sink** %s.addr, align 8
   %50 = getelementptr inbounds %struct.Sink, %struct.Sink* %49, i32 0, i32 1
-  %51 = load %struct.nish_array*, %struct.nish_array** %50, align 8, !tbaa !17, !nonnull !18, !dereferenceable !19, !align !20
+  %51 = load %struct.nish_array*, %struct.nish_array** %50, align 8, !tbaa !17
   %52 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %51, i64 0, i32 0
   %53 = load i64, i64* %52, align 8, !alias.scope !9, !noalias !10, !tbaa !14
   %54 = icmp ult i64 47, %53

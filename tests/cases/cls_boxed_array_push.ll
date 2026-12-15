@@ -72,7 +72,7 @@ len.ok:
 define internal void @Log.add(%struct.Log* noundef nonnull readonly align 8 dereferenceable(8) nocapture %this, i32 noundef %v) #1 {
 entry:
   %0 = getelementptr inbounds %struct.Log, %struct.Log* %this, i32 0, i32 0
-  %1 = load %struct.nish_array*, %struct.nish_array** %0, align 8, !tbaa !15, !nonnull !16, !dereferenceable !17, !align !18
+  %1 = load %struct.nish_array*, %struct.nish_array** %0, align 8, !tbaa !15
   %2 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %1, i64 0, i32 0
   %3 = load i64, i64* %2, align 8, !alias.scope !3, !noalias !4, !tbaa !10
   %4 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %1, i64 0, i32 1
@@ -89,7 +89,7 @@ push.store:
   %8 = load i8*, i8** %7, align 8, !alias.scope !3, !noalias !4, !tbaa !12
   %9 = bitcast i8* %8 to i32*
   %10 = getelementptr inbounds i32, i32* %9, i64 %3
-  store i32 %v, i32* %10, align 4, !alias.scope !4, !noalias !3, !tbaa !20
+  store i32 %v, i32* %10, align 4, !alias.scope !4, !noalias !3, !tbaa !17
   %11 = add i64 %3, 1
   store i64 %11, i64* %2, align 8, !alias.scope !3, !noalias !4, !tbaa !10
   %12 = trunc i64 %11 to i32
@@ -107,7 +107,7 @@ entry:
   call void @Log.add(%struct.Log* %0, i32 7)
   %1 = load %struct.Log*, %struct.Log** %l.addr, align 8
   %2 = getelementptr inbounds %struct.Log, %struct.Log* %1, i32 0, i32 0
-  %3 = load %struct.nish_array*, %struct.nish_array** %2, align 8, !tbaa !15, !nonnull !16, !dereferenceable !17, !align !18
+  %3 = load %struct.nish_array*, %struct.nish_array** %2, align 8, !tbaa !15
   %4 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %3, i64 0, i32 0
   %5 = load i64, i64* %4, align 8, !alias.scope !3, !noalias !4, !tbaa !10
   %6 = trunc i64 %5 to i32
@@ -115,7 +115,7 @@ entry:
   %8 = call i8* @nish_str_concat(i8* %7, i8* bitcast ({ i64, [2 x i8] }* @.str.1 to i8*))
   %9 = load %struct.Log*, %struct.Log** %l.addr, align 8
   %10 = getelementptr inbounds %struct.Log, %struct.Log* %9, i32 0, i32 0
-  %11 = load %struct.nish_array*, %struct.nish_array** %10, align 8, !tbaa !15, !nonnull !16, !dereferenceable !17, !align !18
+  %11 = load %struct.nish_array*, %struct.nish_array** %10, align 8, !tbaa !15
   %12 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %11, i64 0, i32 0
   %13 = load i64, i64* %12, align 8, !alias.scope !3, !noalias !4, !tbaa !10
   %14 = icmp ult i64 2, %13
@@ -130,7 +130,7 @@ bounds.ok:
   %16 = load i8*, i8** %15, align 8, !alias.scope !3, !noalias !4, !tbaa !12
   %17 = bitcast i8* %16 to i32*
   %18 = getelementptr inbounds i32, i32* %17, i64 2
-  %19 = load i32, i32* %18, align 4, !alias.scope !4, !noalias !3, !tbaa !20
+  %19 = load i32, i32* %18, align 4, !alias.scope !4, !noalias !3, !tbaa !17
   %20 = call i8* @nish_str_from_i32(i32 %19)
   %21 = call i8* @nish_str_concat(i8* %8, i8* %20)
   call void @nish_print(i8* %21)
@@ -151,7 +151,7 @@ attributes #2 = { nounwind willreturn cold noinline allocsize(0) "probe-stack"="
 attributes #3 = { nounwind noreturn cold "probe-stack"="inline-asm" }
 attributes #4 = { alwaysinline nounwind willreturn allocsize(0) "probe-stack"="inline-asm" }
 
-!llvm.module.flags = !{!21, !22, !23, !24, !25}
+!llvm.module.flags = !{!18, !19, !20, !21, !22}
 !0 = !{!"nish array"}
 !1 = !{!"header", !0}
 !2 = !{!"elements", !0}
@@ -168,13 +168,10 @@ attributes #4 = { alwaysinline nounwind willreturn allocsize(0) "probe-stack"="i
 !13 = !{!"ptr", !6, i64 0}
 !14 = !{!"Log", !13, i64 0}
 !15 = !{!14, !13, i64 0}
-!16 = !{}
-!17 = !{i64 24}
-!18 = !{i64 8}
-!19 = !{!"element i32", !6, i64 0}
-!20 = !{!19, !19, i64 0}
-!21 = !{i32 8, !"cf-protection-branch", i32 1}
-!22 = !{i32 8, !"cf-protection-return", i32 1}
-!23 = !{i32 8, !"branch-target-enforcement", i32 1}
-!24 = !{i32 8, !"sign-return-address", i32 1}
-!25 = !{i32 4, !"probe-stack", !"inline-asm"}
+!16 = !{!"element i32", !6, i64 0}
+!17 = !{!16, !16, i64 0}
+!18 = !{i32 8, !"cf-protection-branch", i32 1}
+!19 = !{i32 8, !"cf-protection-return", i32 1}
+!20 = !{i32 8, !"branch-target-enforcement", i32 1}
+!21 = !{i32 8, !"sign-return-address", i32 1}
+!22 = !{i32 4, !"probe-stack", !"inline-asm"}

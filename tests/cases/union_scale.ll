@@ -12880,7 +12880,7 @@ sw.case:
 sw.case.1:
   %2 = bitcast %union.tagged* %n to %struct.N1*
   %3 = getelementptr inbounds %struct.N1, %struct.N1* %2, i32 0, i32 2
-  %4 = load %struct.nish_array*, %struct.nish_array** %3, align 8, !tbaa !11, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %4 = load %struct.nish_array*, %struct.nish_array** %3, align 8, !tbaa !11
   store i64 0, i64* %forof.idx, align 8
   br label %forof.cond
 
@@ -12942,7 +12942,7 @@ if.then.1:
 if.end.1:
   %29 = bitcast %union.tagged* %n to %struct.N2*
   %30 = getelementptr inbounds %struct.N2, %struct.N2* %29, i32 0, i32 3
-  %31 = load %struct.nish_array*, %struct.nish_array** %30, align 8, !tbaa !18, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %31 = load %struct.nish_array*, %struct.nish_array** %30, align 8, !tbaa !18
   store i64 0, i64* %forof.idx.1, align 8
   br label %forof.cond.1
 
@@ -12987,7 +12987,7 @@ if.then.2:
 if.end.2:
   %50 = bitcast %union.tagged* %n to %struct.N2*
   %51 = getelementptr inbounds %struct.N2, %struct.N2* %50, i32 0, i32 6
-  %52 = load %struct.nish_array*, %struct.nish_array** %51, align 8, !tbaa !21, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %52 = load %struct.nish_array*, %struct.nish_array** %51, align 8, !tbaa !21
   store i64 0, i64* %forof.idx.2, align 8
   br label %forof.cond.2
 
@@ -13052,7 +13052,7 @@ if.then.4:
 if.end.4:
   %77 = bitcast %union.tagged* %n to %struct.N4*
   %78 = getelementptr inbounds %struct.N4, %struct.N4* %77, i32 0, i32 4
-  %79 = load %struct.nish_array*, %struct.nish_array** %78, align 8, !tbaa !32, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %79 = load %struct.nish_array*, %struct.nish_array** %78, align 8, !tbaa !32
   store i64 0, i64* %forof.idx.3, align 8
   br label %forof.cond.3
 
@@ -13086,7 +13086,7 @@ forof.end.3:
 sw.case.5:
   %92 = bitcast %union.tagged* %n to %struct.N5*
   %93 = getelementptr inbounds %struct.N5, %struct.N5* %92, i32 0, i32 2
-  %94 = load %struct.nish_array*, %struct.nish_array** %93, align 8, !tbaa !37, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %94 = load %struct.nish_array*, %struct.nish_array** %93, align 8, !tbaa !37
   store i64 0, i64* %forof.idx.4, align 8
   br label %forof.cond.4
 
@@ -13134,7 +13134,7 @@ if.then.5:
 if.end.5:
   %113 = bitcast %union.tagged* %n to %struct.N6*
   %114 = getelementptr inbounds %struct.N6, %struct.N6* %113, i32 0, i32 4
-  %115 = load %struct.nish_array*, %struct.nish_array** %114, align 8, !tbaa !43, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %115 = load %struct.nish_array*, %struct.nish_array** %114, align 8, !tbaa !43
   store i64 0, i64* %forof.idx.5, align 8
   br label %forof.cond.5
 
@@ -13182,7 +13182,7 @@ if.then.6:
 if.end.6:
   %134 = bitcast %union.tagged* %n to %struct.N7*
   %135 = getelementptr inbounds %struct.N7, %struct.N7* %134, i32 0, i32 4
-  %136 = load %struct.nish_array*, %struct.nish_array** %135, align 8, !tbaa !49, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %136 = load %struct.nish_array*, %struct.nish_array** %135, align 8, !tbaa !49
   store i64 0, i64* %forof.idx.6, align 8
   br label %forof.cond.6
 
@@ -13233,7 +13233,7 @@ sw.case.8:
 sw.case.9:
   %155 = bitcast %union.tagged* %n to %struct.N9*
   %156 = getelementptr inbounds %struct.N9, %struct.N9* %155, i32 0, i32 3
-  %157 = load %struct.nish_array*, %struct.nish_array** %156, align 8, !tbaa !61, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %157 = load %struct.nish_array*, %struct.nish_array** %156, align 8, !tbaa !61
   store i64 0, i64* %forof.idx.7, align 8
   br label %forof.cond.7
 
@@ -13295,7 +13295,7 @@ if.then.9:
 if.end.9:
   %182 = bitcast %union.tagged* %n to %struct.N10*
   %183 = getelementptr inbounds %struct.N10, %struct.N10* %182, i32 0, i32 2
-  %184 = load %struct.nish_array*, %struct.nish_array** %183, align 8, !tbaa !67, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %184 = load %struct.nish_array*, %struct.nish_array** %183, align 8, !tbaa !67
   store i64 0, i64* %forof.idx.8, align 8
   br label %forof.cond.8
 
@@ -13343,7 +13343,7 @@ if.then.10:
 if.end.10:
   %203 = bitcast %union.tagged* %n to %struct.N11*
   %204 = getelementptr inbounds %struct.N11, %struct.N11* %203, i32 0, i32 4
-  %205 = load %struct.nish_array*, %struct.nish_array** %204, align 8, !tbaa !73, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %205 = load %struct.nish_array*, %struct.nish_array** %204, align 8, !tbaa !73
   store i64 0, i64* %forof.idx.9, align 8
   br label %forof.cond.9
 
@@ -13391,7 +13391,7 @@ if.then.11:
 if.end.11:
   %224 = bitcast %union.tagged* %n to %struct.N12*
   %225 = getelementptr inbounds %struct.N12, %struct.N12* %224, i32 0, i32 5
-  %226 = load %struct.nish_array*, %struct.nish_array** %225, align 8, !tbaa !80, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %226 = load %struct.nish_array*, %struct.nish_array** %225, align 8, !tbaa !80
   store i64 0, i64* %forof.idx.10, align 8
   br label %forof.cond.10
 
@@ -13425,7 +13425,7 @@ forof.end.10:
 sw.case.13:
   %239 = bitcast %union.tagged* %n to %struct.N13*
   %240 = getelementptr inbounds %struct.N13, %struct.N13* %239, i32 0, i32 2
-  %241 = load %struct.nish_array*, %struct.nish_array** %240, align 8, !tbaa !85, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %241 = load %struct.nish_array*, %struct.nish_array** %240, align 8, !tbaa !85
   store i64 0, i64* %forof.idx.11, align 8
   br label %forof.cond.11
 
@@ -13473,7 +13473,7 @@ if.then.12:
 if.end.12:
   %260 = bitcast %union.tagged* %n to %struct.N14*
   %261 = getelementptr inbounds %struct.N14, %struct.N14* %260, i32 0, i32 3
-  %262 = load %struct.nish_array*, %struct.nish_array** %261, align 8, !tbaa !91, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %262 = load %struct.nish_array*, %struct.nish_array** %261, align 8, !tbaa !91
   store i64 0, i64* %forof.idx.12, align 8
   br label %forof.cond.12
 
@@ -13541,7 +13541,7 @@ if.end.14:
 sw.case.17:
   %287 = bitcast %union.tagged* %n to %struct.N17*
   %288 = getelementptr inbounds %struct.N17, %struct.N17* %287, i32 0, i32 2
-  %289 = load %struct.nish_array*, %struct.nish_array** %288, align 8, !tbaa !107, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %289 = load %struct.nish_array*, %struct.nish_array** %288, align 8, !tbaa !107
   store i64 0, i64* %forof.idx.13, align 8
   br label %forof.cond.13
 
@@ -13586,7 +13586,7 @@ if.then.15:
 if.end.15:
   %308 = bitcast %union.tagged* %n to %struct.N17*
   %309 = getelementptr inbounds %struct.N17, %struct.N17* %308, i32 0, i32 5
-  %310 = load %struct.nish_array*, %struct.nish_array** %309, align 8, !tbaa !110, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %310 = load %struct.nish_array*, %struct.nish_array** %309, align 8, !tbaa !110
   store i64 0, i64* %forof.idx.14, align 8
   br label %forof.cond.14
 
@@ -13634,7 +13634,7 @@ if.then.16:
 if.end.16:
   %329 = bitcast %union.tagged* %n to %struct.N18*
   %330 = getelementptr inbounds %struct.N18, %struct.N18* %329, i32 0, i32 3
-  %331 = load %struct.nish_array*, %struct.nish_array** %330, align 8, !tbaa !116, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %331 = load %struct.nish_array*, %struct.nish_array** %330, align 8, !tbaa !116
   store i64 0, i64* %forof.idx.15, align 8
   br label %forof.cond.15
 
@@ -13682,7 +13682,7 @@ if.then.17:
 if.end.17:
   %350 = bitcast %union.tagged* %n to %struct.N19*
   %351 = getelementptr inbounds %struct.N19, %struct.N19* %350, i32 0, i32 4
-  %352 = load %struct.nish_array*, %struct.nish_array** %351, align 8, !tbaa !122, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %352 = load %struct.nish_array*, %struct.nish_array** %351, align 8, !tbaa !122
   store i64 0, i64* %forof.idx.16, align 8
   br label %forof.cond.16
 
@@ -13719,7 +13719,7 @@ sw.case.20:
 sw.case.21:
   %365 = bitcast %union.tagged* %n to %struct.N21*
   %366 = getelementptr inbounds %struct.N21, %struct.N21* %365, i32 0, i32 3
-  %367 = load %struct.nish_array*, %struct.nish_array** %366, align 8, !tbaa !132, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %367 = load %struct.nish_array*, %struct.nish_array** %366, align 8, !tbaa !132
   store i64 0, i64* %forof.idx.17, align 8
   br label %forof.cond.17
 
@@ -13767,7 +13767,7 @@ if.then.18:
 if.end.18:
   %386 = bitcast %union.tagged* %n to %struct.N22*
   %387 = getelementptr inbounds %struct.N22, %struct.N22* %386, i32 0, i32 3
-  %388 = load %struct.nish_array*, %struct.nish_array** %387, align 8, !tbaa !138, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %388 = load %struct.nish_array*, %struct.nish_array** %387, align 8, !tbaa !138
   store i64 0, i64* %forof.idx.18, align 8
   br label %forof.cond.18
 
@@ -13812,7 +13812,7 @@ if.then.19:
 if.end.19:
   %407 = bitcast %union.tagged* %n to %struct.N22*
   %408 = getelementptr inbounds %struct.N22, %struct.N22* %407, i32 0, i32 6
-  %409 = load %struct.nish_array*, %struct.nish_array** %408, align 8, !tbaa !141, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %409 = load %struct.nish_array*, %struct.nish_array** %408, align 8, !tbaa !141
   store i64 0, i64* %forof.idx.19, align 8
   br label %forof.cond.19
 
@@ -13860,7 +13860,7 @@ if.then.20:
 if.end.20:
   %428 = bitcast %union.tagged* %n to %struct.N23*
   %429 = getelementptr inbounds %struct.N23, %struct.N23* %428, i32 0, i32 3
-  %430 = load %struct.nish_array*, %struct.nish_array** %429, align 8, !tbaa !146, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %430 = load %struct.nish_array*, %struct.nish_array** %429, align 8, !tbaa !146
   store i64 0, i64* %forof.idx.20, align 8
   br label %forof.cond.20
 
@@ -13911,7 +13911,7 @@ if.end.21:
 sw.case.25:
   %449 = bitcast %union.tagged* %n to %struct.N25*
   %450 = getelementptr inbounds %struct.N25, %struct.N25* %449, i32 0, i32 2
-  %451 = load %struct.nish_array*, %struct.nish_array** %450, align 8, !tbaa !157, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %451 = load %struct.nish_array*, %struct.nish_array** %450, align 8, !tbaa !157
   store i64 0, i64* %forof.idx.21, align 8
   br label %forof.cond.21
 
@@ -13959,7 +13959,7 @@ if.then.22:
 if.end.22:
   %470 = bitcast %union.tagged* %n to %struct.N26*
   %471 = getelementptr inbounds %struct.N26, %struct.N26* %470, i32 0, i32 3
-  %472 = load %struct.nish_array*, %struct.nish_array** %471, align 8, !tbaa !162, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %472 = load %struct.nish_array*, %struct.nish_array** %471, align 8, !tbaa !162
   store i64 0, i64* %forof.idx.22, align 8
   br label %forof.cond.22
 
@@ -14007,7 +14007,7 @@ if.then.23:
 if.end.23:
   %491 = bitcast %union.tagged* %n to %struct.N27*
   %492 = getelementptr inbounds %struct.N27, %struct.N27* %491, i32 0, i32 5
-  %493 = load %struct.nish_array*, %struct.nish_array** %492, align 8, !tbaa !170, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %493 = load %struct.nish_array*, %struct.nish_array** %492, align 8, !tbaa !170
   store i64 0, i64* %forof.idx.23, align 8
   br label %forof.cond.23
 
@@ -14044,7 +14044,7 @@ sw.case.28:
 sw.case.29:
   %506 = bitcast %union.tagged* %n to %struct.N29*
   %507 = getelementptr inbounds %struct.N29, %struct.N29* %506, i32 0, i32 2
-  %508 = load %struct.nish_array*, %struct.nish_array** %507, align 8, !tbaa !180, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %508 = load %struct.nish_array*, %struct.nish_array** %507, align 8, !tbaa !180
   store i64 0, i64* %forof.idx.24, align 8
   br label %forof.cond.24
 
@@ -14089,7 +14089,7 @@ if.then.24:
 if.end.24:
   %527 = bitcast %union.tagged* %n to %struct.N29*
   %528 = getelementptr inbounds %struct.N29, %struct.N29* %527, i32 0, i32 5
-  %529 = load %struct.nish_array*, %struct.nish_array** %528, align 8, !tbaa !183, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %529 = load %struct.nish_array*, %struct.nish_array** %528, align 8, !tbaa !183
   store i64 0, i64* %forof.idx.25, align 8
   br label %forof.cond.25
 
@@ -14154,7 +14154,7 @@ if.then.26:
 if.end.26:
   %554 = bitcast %union.tagged* %n to %struct.N31*
   %555 = getelementptr inbounds %struct.N31, %struct.N31* %554, i32 0, i32 4
-  %556 = load %struct.nish_array*, %struct.nish_array** %555, align 8, !tbaa !193, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %556 = load %struct.nish_array*, %struct.nish_array** %555, align 8, !tbaa !193
   store i64 0, i64* %forof.idx.26, align 8
   br label %forof.cond.26
 
@@ -14202,7 +14202,7 @@ if.then.27:
 if.end.27:
   %575 = bitcast %union.tagged* %n to %struct.N32*
   %576 = getelementptr inbounds %struct.N32, %struct.N32* %575, i32 0, i32 4
-  %577 = load %struct.nish_array*, %struct.nish_array** %576, align 8, !tbaa !199, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %577 = load %struct.nish_array*, %struct.nish_array** %576, align 8, !tbaa !199
   store i64 0, i64* %forof.idx.27, align 8
   br label %forof.cond.27
 
@@ -14236,7 +14236,7 @@ forof.end.27:
 sw.case.33:
   %590 = bitcast %union.tagged* %n to %struct.N33*
   %591 = getelementptr inbounds %struct.N33, %struct.N33* %590, i32 0, i32 3
-  %592 = load %struct.nish_array*, %struct.nish_array** %591, align 8, !tbaa !206, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %592 = load %struct.nish_array*, %struct.nish_array** %591, align 8, !tbaa !206
   store i64 0, i64* %forof.idx.28, align 8
   br label %forof.cond.28
 
@@ -14284,7 +14284,7 @@ if.then.28:
 if.end.28:
   %611 = bitcast %union.tagged* %n to %struct.N34*
   %612 = getelementptr inbounds %struct.N34, %struct.N34* %611, i32 0, i32 3
-  %613 = load %struct.nish_array*, %struct.nish_array** %612, align 8, !tbaa !211, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %613 = load %struct.nish_array*, %struct.nish_array** %612, align 8, !tbaa !211
   store i64 0, i64* %forof.idx.29, align 8
   br label %forof.cond.29
 
@@ -14352,7 +14352,7 @@ sw.case.36:
 sw.case.37:
   %638 = bitcast %union.tagged* %n to %struct.N37*
   %639 = getelementptr inbounds %struct.N37, %struct.N37* %638, i32 0, i32 2
-  %640 = load %struct.nish_array*, %struct.nish_array** %639, align 8, !tbaa !227, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %640 = load %struct.nish_array*, %struct.nish_array** %639, align 8, !tbaa !227
   store i64 0, i64* %forof.idx.30, align 8
   br label %forof.cond.30
 
@@ -14397,7 +14397,7 @@ if.then.31:
 if.end.31:
   %659 = bitcast %union.tagged* %n to %struct.N37*
   %660 = getelementptr inbounds %struct.N37, %struct.N37* %659, i32 0, i32 5
-  %661 = load %struct.nish_array*, %struct.nish_array** %660, align 8, !tbaa !230, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %661 = load %struct.nish_array*, %struct.nish_array** %660, align 8, !tbaa !230
   store i64 0, i64* %forof.idx.31, align 8
   br label %forof.cond.31
 
@@ -14445,7 +14445,7 @@ if.then.32:
 if.end.32:
   %680 = bitcast %union.tagged* %n to %struct.N38*
   %681 = getelementptr inbounds %struct.N38, %struct.N38* %680, i32 0, i32 3
-  %682 = load %struct.nish_array*, %struct.nish_array** %681, align 8, !tbaa !236, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %682 = load %struct.nish_array*, %struct.nish_array** %681, align 8, !tbaa !236
   store i64 0, i64* %forof.idx.32, align 8
   br label %forof.cond.32
 
@@ -14493,7 +14493,7 @@ if.then.33:
 if.end.33:
   %701 = bitcast %union.tagged* %n to %struct.N39*
   %702 = getelementptr inbounds %struct.N39, %struct.N39* %701, i32 0, i32 5
-  %703 = load %struct.nish_array*, %struct.nish_array** %702, align 8, !tbaa !243, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %703 = load %struct.nish_array*, %struct.nish_array** %702, align 8, !tbaa !243
   store i64 0, i64* %forof.idx.33, align 8
   br label %forof.cond.33
 
@@ -14530,7 +14530,7 @@ sw.case.40:
 sw.case.41:
   %716 = bitcast %union.tagged* %n to %struct.N41*
   %717 = getelementptr inbounds %struct.N41, %struct.N41* %716, i32 0, i32 2
-  %718 = load %struct.nish_array*, %struct.nish_array** %717, align 8, !tbaa !251, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %718 = load %struct.nish_array*, %struct.nish_array** %717, align 8, !tbaa !251
   store i64 0, i64* %forof.idx.34, align 8
   br label %forof.cond.34
 
@@ -14592,7 +14592,7 @@ if.then.35:
 if.end.35:
   %743 = bitcast %union.tagged* %n to %struct.N42*
   %744 = getelementptr inbounds %struct.N42, %struct.N42* %743, i32 0, i32 4
-  %745 = load %struct.nish_array*, %struct.nish_array** %744, align 8, !tbaa !259, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %745 = load %struct.nish_array*, %struct.nish_array** %744, align 8, !tbaa !259
   store i64 0, i64* %forof.idx.35, align 8
   br label %forof.cond.35
 
@@ -14654,7 +14654,7 @@ if.then.37:
 if.end.37:
   %770 = bitcast %union.tagged* %n to %struct.N43*
   %771 = getelementptr inbounds %struct.N43, %struct.N43* %770, i32 0, i32 3
-  %772 = load %struct.nish_array*, %struct.nish_array** %771, align 8, !tbaa !266, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %772 = load %struct.nish_array*, %struct.nish_array** %771, align 8, !tbaa !266
   store i64 0, i64* %forof.idx.36, align 8
   br label %forof.cond.36
 
@@ -14702,7 +14702,7 @@ if.then.38:
 if.end.38:
   %791 = bitcast %union.tagged* %n to %struct.N44*
   %792 = getelementptr inbounds %struct.N44, %struct.N44* %791, i32 0, i32 4
-  %793 = load %struct.nish_array*, %struct.nish_array** %792, align 8, !tbaa !272, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %793 = load %struct.nish_array*, %struct.nish_array** %792, align 8, !tbaa !272
   store i64 0, i64* %forof.idx.37, align 8
   br label %forof.cond.37
 
@@ -14736,7 +14736,7 @@ forof.end.37:
 sw.case.45:
   %806 = bitcast %union.tagged* %n to %struct.N45*
   %807 = getelementptr inbounds %struct.N45, %struct.N45* %806, i32 0, i32 2
-  %808 = load %struct.nish_array*, %struct.nish_array** %807, align 8, !tbaa !277, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %808 = load %struct.nish_array*, %struct.nish_array** %807, align 8, !tbaa !277
   store i64 0, i64* %forof.idx.38, align 8
   br label %forof.cond.38
 
@@ -14784,7 +14784,7 @@ if.then.39:
 if.end.39:
   %827 = bitcast %union.tagged* %n to %struct.N46*
   %828 = getelementptr inbounds %struct.N46, %struct.N46* %827, i32 0, i32 3
-  %829 = load %struct.nish_array*, %struct.nish_array** %828, align 8, !tbaa !282, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %829 = load %struct.nish_array*, %struct.nish_array** %828, align 8, !tbaa !282
   store i64 0, i64* %forof.idx.39, align 8
   br label %forof.cond.39
 
@@ -14832,7 +14832,7 @@ if.then.40:
 if.end.40:
   %848 = bitcast %union.tagged* %n to %struct.N47*
   %849 = getelementptr inbounds %struct.N47, %struct.N47* %848, i32 0, i32 4
-  %850 = load %struct.nish_array*, %struct.nish_array** %849, align 8, !tbaa !289, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %850 = load %struct.nish_array*, %struct.nish_array** %849, align 8, !tbaa !289
   store i64 0, i64* %forof.idx.40, align 8
   br label %forof.cond.40
 
@@ -14883,7 +14883,7 @@ sw.case.48:
 sw.case.49:
   %869 = bitcast %union.tagged* %n to %struct.N49*
   %870 = getelementptr inbounds %struct.N49, %struct.N49* %869, i32 0, i32 2
-  %871 = load %struct.nish_array*, %struct.nish_array** %870, align 8, !tbaa !300, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %871 = load %struct.nish_array*, %struct.nish_array** %870, align 8, !tbaa !300
   store i64 0, i64* %forof.idx.41, align 8
   br label %forof.cond.41
 
@@ -14928,7 +14928,7 @@ if.then.42:
 if.end.42:
   %890 = bitcast %union.tagged* %n to %struct.N49*
   %891 = getelementptr inbounds %struct.N49, %struct.N49* %890, i32 0, i32 5
-  %892 = load %struct.nish_array*, %struct.nish_array** %891, align 8, !tbaa !303, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %892 = load %struct.nish_array*, %struct.nish_array** %891, align 8, !tbaa !303
   store i64 0, i64* %forof.idx.42, align 8
   br label %forof.cond.42
 
@@ -14976,7 +14976,7 @@ if.then.43:
 if.end.43:
   %911 = bitcast %union.tagged* %n to %struct.N50*
   %912 = getelementptr inbounds %struct.N50, %struct.N50* %911, i32 0, i32 2
-  %913 = load %struct.nish_array*, %struct.nish_array** %912, align 8, !tbaa !307, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %913 = load %struct.nish_array*, %struct.nish_array** %912, align 8, !tbaa !307
   store i64 0, i64* %forof.idx.43, align 8
   br label %forof.cond.43
 
@@ -15024,7 +15024,7 @@ if.then.44:
 if.end.44:
   %932 = bitcast %union.tagged* %n to %struct.N51*
   %933 = getelementptr inbounds %struct.N51, %struct.N51* %932, i32 0, i32 4
-  %934 = load %struct.nish_array*, %struct.nish_array** %933, align 8, !tbaa !313, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %934 = load %struct.nish_array*, %struct.nish_array** %933, align 8, !tbaa !313
   store i64 0, i64* %forof.idx.44, align 8
   br label %forof.cond.44
 
@@ -15072,7 +15072,7 @@ if.then.45:
 if.end.45:
   %953 = bitcast %union.tagged* %n to %struct.N52*
   %954 = getelementptr inbounds %struct.N52, %struct.N52* %953, i32 0, i32 4
-  %955 = load %struct.nish_array*, %struct.nish_array** %954, align 8, !tbaa !319, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %955 = load %struct.nish_array*, %struct.nish_array** %954, align 8, !tbaa !319
   store i64 0, i64* %forof.idx.45, align 8
   br label %forof.cond.45
 
@@ -15106,7 +15106,7 @@ forof.end.45:
 sw.case.53:
   %968 = bitcast %union.tagged* %n to %struct.N53*
   %969 = getelementptr inbounds %struct.N53, %struct.N53* %968, i32 0, i32 2
-  %970 = load %struct.nish_array*, %struct.nish_array** %969, align 8, !tbaa !325, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %970 = load %struct.nish_array*, %struct.nish_array** %969, align 8, !tbaa !325
   store i64 0, i64* %forof.idx.46, align 8
   br label %forof.cond.46
 
@@ -15154,7 +15154,7 @@ if.then.46:
 if.end.46:
   %989 = bitcast %union.tagged* %n to %struct.N54*
   %990 = getelementptr inbounds %struct.N54, %struct.N54* %989, i32 0, i32 4
-  %991 = load %struct.nish_array*, %struct.nish_array** %990, align 8, !tbaa !332, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %991 = load %struct.nish_array*, %struct.nish_array** %990, align 8, !tbaa !332
   store i64 0, i64* %forof.idx.47, align 8
   br label %forof.cond.47
 
@@ -15222,7 +15222,7 @@ if.end.48:
 sw.case.57:
   %1016 = bitcast %union.tagged* %n to %struct.N57*
   %1017 = getelementptr inbounds %struct.N57, %struct.N57* %1016, i32 0, i32 3
-  %1018 = load %struct.nish_array*, %struct.nish_array** %1017, align 8, !tbaa !348, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %1018 = load %struct.nish_array*, %struct.nish_array** %1017, align 8, !tbaa !348
   store i64 0, i64* %forof.idx.48, align 8
   br label %forof.cond.48
 
@@ -15267,7 +15267,7 @@ if.then.49:
 if.end.49:
   %1037 = bitcast %union.tagged* %n to %struct.N57*
   %1038 = getelementptr inbounds %struct.N57, %struct.N57* %1037, i32 0, i32 6
-  %1039 = load %struct.nish_array*, %struct.nish_array** %1038, align 8, !tbaa !351, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %1039 = load %struct.nish_array*, %struct.nish_array** %1038, align 8, !tbaa !351
   store i64 0, i64* %forof.idx.49, align 8
   br label %forof.cond.49
 
@@ -15315,7 +15315,7 @@ if.then.50:
 if.end.50:
   %1058 = bitcast %union.tagged* %n to %struct.N58*
   %1059 = getelementptr inbounds %struct.N58, %struct.N58* %1058, i32 0, i32 3
-  %1060 = load %struct.nish_array*, %struct.nish_array** %1059, align 8, !tbaa !356, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %1060 = load %struct.nish_array*, %struct.nish_array** %1059, align 8, !tbaa !356
   store i64 0, i64* %forof.idx.50, align 8
   br label %forof.cond.50
 
@@ -15363,7 +15363,7 @@ if.then.51:
 if.end.51:
   %1079 = bitcast %union.tagged* %n to %struct.N59*
   %1080 = getelementptr inbounds %struct.N59, %struct.N59* %1079, i32 0, i32 4
-  %1081 = load %struct.nish_array*, %struct.nish_array** %1080, align 8, !tbaa !362, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %1081 = load %struct.nish_array*, %struct.nish_array** %1080, align 8, !tbaa !362
   store i64 0, i64* %forof.idx.51, align 8
   br label %forof.cond.51
 
@@ -15400,7 +15400,7 @@ sw.case.60:
 sw.case.61:
   %1094 = bitcast %union.tagged* %n to %struct.N61*
   %1095 = getelementptr inbounds %struct.N61, %struct.N61* %1094, i32 0, i32 2
-  %1096 = load %struct.nish_array*, %struct.nish_array** %1095, align 8, !tbaa !371, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %1096 = load %struct.nish_array*, %struct.nish_array** %1095, align 8, !tbaa !371
   store i64 0, i64* %forof.idx.52, align 8
   br label %forof.cond.52
 
@@ -15462,7 +15462,7 @@ if.then.53:
 if.end.53:
   %1121 = bitcast %union.tagged* %n to %struct.N62*
   %1122 = getelementptr inbounds %struct.N62, %struct.N62* %1121, i32 0, i32 3
-  %1123 = load %struct.nish_array*, %struct.nish_array** %1122, align 8, !tbaa !378, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %1123 = load %struct.nish_array*, %struct.nish_array** %1122, align 8, !tbaa !378
   store i64 0, i64* %forof.idx.53, align 8
   br label %forof.cond.53
 
@@ -15507,7 +15507,7 @@ if.then.54:
 if.end.54:
   %1142 = bitcast %union.tagged* %n to %struct.N62*
   %1143 = getelementptr inbounds %struct.N62, %struct.N62* %1142, i32 0, i32 6
-  %1144 = load %struct.nish_array*, %struct.nish_array** %1143, align 8, !tbaa !381, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %1144 = load %struct.nish_array*, %struct.nish_array** %1143, align 8, !tbaa !381
   store i64 0, i64* %forof.idx.54, align 8
   br label %forof.cond.54
 
@@ -15572,7 +15572,7 @@ if.then.56:
 if.end.56:
   %1169 = bitcast %union.tagged* %n to %struct.N64*
   %1170 = getelementptr inbounds %struct.N64, %struct.N64* %1169, i32 0, i32 4
-  %1171 = load %struct.nish_array*, %struct.nish_array** %1170, align 8, !tbaa !392, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %1171 = load %struct.nish_array*, %struct.nish_array** %1170, align 8, !tbaa !392
   store i64 0, i64* %forof.idx.55, align 8
   br label %forof.cond.55
 
@@ -15606,7 +15606,7 @@ forof.end.55:
 sw.case.65:
   %1184 = bitcast %union.tagged* %n to %struct.N65*
   %1185 = getelementptr inbounds %struct.N65, %struct.N65* %1184, i32 0, i32 2
-  %1186 = load %struct.nish_array*, %struct.nish_array** %1185, align 8, !tbaa !397, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %1186 = load %struct.nish_array*, %struct.nish_array** %1185, align 8, !tbaa !397
   store i64 0, i64* %forof.idx.56, align 8
   br label %forof.cond.56
 
@@ -15654,7 +15654,7 @@ if.then.57:
 if.end.57:
   %1205 = bitcast %union.tagged* %n to %struct.N66*
   %1206 = getelementptr inbounds %struct.N66, %struct.N66* %1205, i32 0, i32 4
-  %1207 = load %struct.nish_array*, %struct.nish_array** %1206, align 8, !tbaa !403, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %1207 = load %struct.nish_array*, %struct.nish_array** %1206, align 8, !tbaa !403
   store i64 0, i64* %forof.idx.57, align 8
   br label %forof.cond.57
 
@@ -15702,7 +15702,7 @@ if.then.58:
 if.end.58:
   %1226 = bitcast %union.tagged* %n to %struct.N67*
   %1227 = getelementptr inbounds %struct.N67, %struct.N67* %1226, i32 0, i32 4
-  %1228 = load %struct.nish_array*, %struct.nish_array** %1227, align 8, !tbaa !409, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %1228 = load %struct.nish_array*, %struct.nish_array** %1227, align 8, !tbaa !409
   store i64 0, i64* %forof.idx.58, align 8
   br label %forof.cond.58
 
@@ -15753,7 +15753,7 @@ sw.case.68:
 sw.case.69:
   %1247 = bitcast %union.tagged* %n to %struct.N69*
   %1248 = getelementptr inbounds %struct.N69, %struct.N69* %1247, i32 0, i32 3
-  %1249 = load %struct.nish_array*, %struct.nish_array** %1248, align 8, !tbaa !421, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %1249 = load %struct.nish_array*, %struct.nish_array** %1248, align 8, !tbaa !421
   store i64 0, i64* %forof.idx.59, align 8
   br label %forof.cond.59
 
@@ -15815,7 +15815,7 @@ if.then.61:
 if.end.61:
   %1274 = bitcast %union.tagged* %n to %struct.N70*
   %1275 = getelementptr inbounds %struct.N70, %struct.N70* %1274, i32 0, i32 2
-  %1276 = load %struct.nish_array*, %struct.nish_array** %1275, align 8, !tbaa !427, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %1276 = load %struct.nish_array*, %struct.nish_array** %1275, align 8, !tbaa !427
   store i64 0, i64* %forof.idx.60, align 8
   br label %forof.cond.60
 
@@ -15863,7 +15863,7 @@ if.then.62:
 if.end.62:
   %1295 = bitcast %union.tagged* %n to %struct.N71*
   %1296 = getelementptr inbounds %struct.N71, %struct.N71* %1295, i32 0, i32 4
-  %1297 = load %struct.nish_array*, %struct.nish_array** %1296, align 8, !tbaa !433, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %1297 = load %struct.nish_array*, %struct.nish_array** %1296, align 8, !tbaa !433
   store i64 0, i64* %forof.idx.61, align 8
   br label %forof.cond.61
 
@@ -15911,7 +15911,7 @@ if.then.63:
 if.end.63:
   %1316 = bitcast %union.tagged* %n to %struct.N72*
   %1317 = getelementptr inbounds %struct.N72, %struct.N72* %1316, i32 0, i32 5
-  %1318 = load %struct.nish_array*, %struct.nish_array** %1317, align 8, !tbaa !440, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %1318 = load %struct.nish_array*, %struct.nish_array** %1317, align 8, !tbaa !440
   store i64 0, i64* %forof.idx.62, align 8
   br label %forof.cond.62
 
@@ -15945,7 +15945,7 @@ forof.end.62:
 sw.case.73:
   %1331 = bitcast %union.tagged* %n to %struct.N73*
   %1332 = getelementptr inbounds %struct.N73, %struct.N73* %1331, i32 0, i32 2
-  %1333 = load %struct.nish_array*, %struct.nish_array** %1332, align 8, !tbaa !445, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %1333 = load %struct.nish_array*, %struct.nish_array** %1332, align 8, !tbaa !445
   store i64 0, i64* %forof.idx.63, align 8
   br label %forof.cond.63
 
@@ -15993,7 +15993,7 @@ if.then.64:
 if.end.64:
   %1352 = bitcast %union.tagged* %n to %struct.N74*
   %1353 = getelementptr inbounds %struct.N74, %struct.N74* %1352, i32 0, i32 3
-  %1354 = load %struct.nish_array*, %struct.nish_array** %1353, align 8, !tbaa !451, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %1354 = load %struct.nish_array*, %struct.nish_array** %1353, align 8, !tbaa !451
   store i64 0, i64* %forof.idx.64, align 8
   br label %forof.cond.64
 
@@ -16061,7 +16061,7 @@ if.end.66:
 sw.case.77:
   %1379 = bitcast %union.tagged* %n to %struct.N77*
   %1380 = getelementptr inbounds %struct.N77, %struct.N77* %1379, i32 0, i32 2
-  %1381 = load %struct.nish_array*, %struct.nish_array** %1380, align 8, !tbaa !467, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %1381 = load %struct.nish_array*, %struct.nish_array** %1380, align 8, !tbaa !467
   store i64 0, i64* %forof.idx.65, align 8
   br label %forof.cond.65
 
@@ -16106,7 +16106,7 @@ if.then.67:
 if.end.67:
   %1400 = bitcast %union.tagged* %n to %struct.N77*
   %1401 = getelementptr inbounds %struct.N77, %struct.N77* %1400, i32 0, i32 5
-  %1402 = load %struct.nish_array*, %struct.nish_array** %1401, align 8, !tbaa !470, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %1402 = load %struct.nish_array*, %struct.nish_array** %1401, align 8, !tbaa !470
   store i64 0, i64* %forof.idx.66, align 8
   br label %forof.cond.66
 
@@ -16154,7 +16154,7 @@ if.then.68:
 if.end.68:
   %1421 = bitcast %union.tagged* %n to %struct.N78*
   %1422 = getelementptr inbounds %struct.N78, %struct.N78* %1421, i32 0, i32 3
-  %1423 = load %struct.nish_array*, %struct.nish_array** %1422, align 8, !tbaa !476, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %1423 = load %struct.nish_array*, %struct.nish_array** %1422, align 8, !tbaa !476
   store i64 0, i64* %forof.idx.67, align 8
   br label %forof.cond.67
 
@@ -16202,7 +16202,7 @@ if.then.69:
 if.end.69:
   %1442 = bitcast %union.tagged* %n to %struct.N79*
   %1443 = getelementptr inbounds %struct.N79, %struct.N79* %1442, i32 0, i32 4
-  %1444 = load %struct.nish_array*, %struct.nish_array** %1443, align 8, !tbaa !482, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %1444 = load %struct.nish_array*, %struct.nish_array** %1443, align 8, !tbaa !482
   store i64 0, i64* %forof.idx.68, align 8
   br label %forof.cond.68
 
@@ -16239,7 +16239,7 @@ sw.case.80:
 sw.case.81:
   %1457 = bitcast %union.tagged* %n to %struct.N81*
   %1458 = getelementptr inbounds %struct.N81, %struct.N81* %1457, i32 0, i32 3
-  %1459 = load %struct.nish_array*, %struct.nish_array** %1458, align 8, !tbaa !492, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %1459 = load %struct.nish_array*, %struct.nish_array** %1458, align 8, !tbaa !492
   store i64 0, i64* %forof.idx.69, align 8
   br label %forof.cond.69
 
@@ -16287,7 +16287,7 @@ if.then.70:
 if.end.70:
   %1478 = bitcast %union.tagged* %n to %struct.N82*
   %1479 = getelementptr inbounds %struct.N82, %struct.N82* %1478, i32 0, i32 3
-  %1480 = load %struct.nish_array*, %struct.nish_array** %1479, align 8, !tbaa !498, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %1480 = load %struct.nish_array*, %struct.nish_array** %1479, align 8, !tbaa !498
   store i64 0, i64* %forof.idx.70, align 8
   br label %forof.cond.70
 
@@ -16332,7 +16332,7 @@ if.then.71:
 if.end.71:
   %1499 = bitcast %union.tagged* %n to %struct.N82*
   %1500 = getelementptr inbounds %struct.N82, %struct.N82* %1499, i32 0, i32 6
-  %1501 = load %struct.nish_array*, %struct.nish_array** %1500, align 8, !tbaa !501, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %1501 = load %struct.nish_array*, %struct.nish_array** %1500, align 8, !tbaa !501
   store i64 0, i64* %forof.idx.71, align 8
   br label %forof.cond.71
 
@@ -16380,7 +16380,7 @@ if.then.72:
 if.end.72:
   %1520 = bitcast %union.tagged* %n to %struct.N83*
   %1521 = getelementptr inbounds %struct.N83, %struct.N83* %1520, i32 0, i32 3
-  %1522 = load %struct.nish_array*, %struct.nish_array** %1521, align 8, !tbaa !506, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %1522 = load %struct.nish_array*, %struct.nish_array** %1521, align 8, !tbaa !506
   store i64 0, i64* %forof.idx.72, align 8
   br label %forof.cond.72
 
@@ -16431,7 +16431,7 @@ if.end.73:
 sw.case.85:
   %1541 = bitcast %union.tagged* %n to %struct.N85*
   %1542 = getelementptr inbounds %struct.N85, %struct.N85* %1541, i32 0, i32 2
-  %1543 = load %struct.nish_array*, %struct.nish_array** %1542, align 8, !tbaa !517, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %1543 = load %struct.nish_array*, %struct.nish_array** %1542, align 8, !tbaa !517
   store i64 0, i64* %forof.idx.73, align 8
   br label %forof.cond.73
 
@@ -16479,7 +16479,7 @@ if.then.74:
 if.end.74:
   %1562 = bitcast %union.tagged* %n to %struct.N86*
   %1563 = getelementptr inbounds %struct.N86, %struct.N86* %1562, i32 0, i32 3
-  %1564 = load %struct.nish_array*, %struct.nish_array** %1563, align 8, !tbaa !522, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %1564 = load %struct.nish_array*, %struct.nish_array** %1563, align 8, !tbaa !522
   store i64 0, i64* %forof.idx.74, align 8
   br label %forof.cond.74
 
@@ -16527,7 +16527,7 @@ if.then.75:
 if.end.75:
   %1583 = bitcast %union.tagged* %n to %struct.N87*
   %1584 = getelementptr inbounds %struct.N87, %struct.N87* %1583, i32 0, i32 5
-  %1585 = load %struct.nish_array*, %struct.nish_array** %1584, align 8, !tbaa !530, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %1585 = load %struct.nish_array*, %struct.nish_array** %1584, align 8, !tbaa !530
   store i64 0, i64* %forof.idx.75, align 8
   br label %forof.cond.75
 
@@ -16564,7 +16564,7 @@ sw.case.88:
 sw.case.89:
   %1598 = bitcast %union.tagged* %n to %struct.N89*
   %1599 = getelementptr inbounds %struct.N89, %struct.N89* %1598, i32 0, i32 2
-  %1600 = load %struct.nish_array*, %struct.nish_array** %1599, align 8, !tbaa !540, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %1600 = load %struct.nish_array*, %struct.nish_array** %1599, align 8, !tbaa !540
   store i64 0, i64* %forof.idx.76, align 8
   br label %forof.cond.76
 
@@ -16609,7 +16609,7 @@ if.then.76:
 if.end.76:
   %1619 = bitcast %union.tagged* %n to %struct.N89*
   %1620 = getelementptr inbounds %struct.N89, %struct.N89* %1619, i32 0, i32 5
-  %1621 = load %struct.nish_array*, %struct.nish_array** %1620, align 8, !tbaa !543, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %1621 = load %struct.nish_array*, %struct.nish_array** %1620, align 8, !tbaa !543
   store i64 0, i64* %forof.idx.77, align 8
   br label %forof.cond.77
 
@@ -16674,7 +16674,7 @@ if.then.78:
 if.end.78:
   %1646 = bitcast %union.tagged* %n to %struct.N91*
   %1647 = getelementptr inbounds %struct.N91, %struct.N91* %1646, i32 0, i32 4
-  %1648 = load %struct.nish_array*, %struct.nish_array** %1647, align 8, !tbaa !553, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %1648 = load %struct.nish_array*, %struct.nish_array** %1647, align 8, !tbaa !553
   store i64 0, i64* %forof.idx.78, align 8
   br label %forof.cond.78
 
@@ -16722,7 +16722,7 @@ if.then.79:
 if.end.79:
   %1667 = bitcast %union.tagged* %n to %struct.N92*
   %1668 = getelementptr inbounds %struct.N92, %struct.N92* %1667, i32 0, i32 4
-  %1669 = load %struct.nish_array*, %struct.nish_array** %1668, align 8, !tbaa !559, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %1669 = load %struct.nish_array*, %struct.nish_array** %1668, align 8, !tbaa !559
   store i64 0, i64* %forof.idx.79, align 8
   br label %forof.cond.79
 
@@ -16756,7 +16756,7 @@ forof.end.79:
 sw.case.93:
   %1682 = bitcast %union.tagged* %n to %struct.N93*
   %1683 = getelementptr inbounds %struct.N93, %struct.N93* %1682, i32 0, i32 3
-  %1684 = load %struct.nish_array*, %struct.nish_array** %1683, align 8, !tbaa !566, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %1684 = load %struct.nish_array*, %struct.nish_array** %1683, align 8, !tbaa !566
   store i64 0, i64* %forof.idx.80, align 8
   br label %forof.cond.80
 
@@ -16804,7 +16804,7 @@ if.then.80:
 if.end.80:
   %1703 = bitcast %union.tagged* %n to %struct.N94*
   %1704 = getelementptr inbounds %struct.N94, %struct.N94* %1703, i32 0, i32 3
-  %1705 = load %struct.nish_array*, %struct.nish_array** %1704, align 8, !tbaa !571, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %1705 = load %struct.nish_array*, %struct.nish_array** %1704, align 8, !tbaa !571
   store i64 0, i64* %forof.idx.81, align 8
   br label %forof.cond.81
 
@@ -16872,7 +16872,7 @@ sw.case.96:
 sw.case.97:
   %1730 = bitcast %union.tagged* %n to %struct.N97*
   %1731 = getelementptr inbounds %struct.N97, %struct.N97* %1730, i32 0, i32 2
-  %1732 = load %struct.nish_array*, %struct.nish_array** %1731, align 8, !tbaa !587, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %1732 = load %struct.nish_array*, %struct.nish_array** %1731, align 8, !tbaa !587
   store i64 0, i64* %forof.idx.82, align 8
   br label %forof.cond.82
 
@@ -16917,7 +16917,7 @@ if.then.83:
 if.end.83:
   %1751 = bitcast %union.tagged* %n to %struct.N97*
   %1752 = getelementptr inbounds %struct.N97, %struct.N97* %1751, i32 0, i32 5
-  %1753 = load %struct.nish_array*, %struct.nish_array** %1752, align 8, !tbaa !590, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %1753 = load %struct.nish_array*, %struct.nish_array** %1752, align 8, !tbaa !590
   store i64 0, i64* %forof.idx.83, align 8
   br label %forof.cond.83
 
@@ -16965,7 +16965,7 @@ if.then.84:
 if.end.84:
   %1772 = bitcast %union.tagged* %n to %struct.N98*
   %1773 = getelementptr inbounds %struct.N98, %struct.N98* %1772, i32 0, i32 3
-  %1774 = load %struct.nish_array*, %struct.nish_array** %1773, align 8, !tbaa !596, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %1774 = load %struct.nish_array*, %struct.nish_array** %1773, align 8, !tbaa !596
   store i64 0, i64* %forof.idx.84, align 8
   br label %forof.cond.84
 
@@ -17013,7 +17013,7 @@ if.then.85:
 if.end.85:
   %1793 = bitcast %union.tagged* %n to %struct.N99*
   %1794 = getelementptr inbounds %struct.N99, %struct.N99* %1793, i32 0, i32 5
-  %1795 = load %struct.nish_array*, %struct.nish_array** %1794, align 8, !tbaa !603, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %1795 = load %struct.nish_array*, %struct.nish_array** %1794, align 8, !tbaa !603
   store i64 0, i64* %forof.idx.85, align 8
   br label %forof.cond.85
 
@@ -17050,7 +17050,7 @@ sw.case.100:
 sw.case.101:
   %1808 = bitcast %union.tagged* %n to %struct.N101*
   %1809 = getelementptr inbounds %struct.N101, %struct.N101* %1808, i32 0, i32 2
-  %1810 = load %struct.nish_array*, %struct.nish_array** %1809, align 8, !tbaa !611, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %1810 = load %struct.nish_array*, %struct.nish_array** %1809, align 8, !tbaa !611
   store i64 0, i64* %forof.idx.86, align 8
   br label %forof.cond.86
 
@@ -17112,7 +17112,7 @@ if.then.87:
 if.end.87:
   %1835 = bitcast %union.tagged* %n to %struct.N102*
   %1836 = getelementptr inbounds %struct.N102, %struct.N102* %1835, i32 0, i32 4
-  %1837 = load %struct.nish_array*, %struct.nish_array** %1836, align 8, !tbaa !619, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %1837 = load %struct.nish_array*, %struct.nish_array** %1836, align 8, !tbaa !619
   store i64 0, i64* %forof.idx.87, align 8
   br label %forof.cond.87
 
@@ -17174,7 +17174,7 @@ if.then.89:
 if.end.89:
   %1862 = bitcast %union.tagged* %n to %struct.N103*
   %1863 = getelementptr inbounds %struct.N103, %struct.N103* %1862, i32 0, i32 3
-  %1864 = load %struct.nish_array*, %struct.nish_array** %1863, align 8, !tbaa !626, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %1864 = load %struct.nish_array*, %struct.nish_array** %1863, align 8, !tbaa !626
   store i64 0, i64* %forof.idx.88, align 8
   br label %forof.cond.88
 
@@ -17222,7 +17222,7 @@ if.then.90:
 if.end.90:
   %1883 = bitcast %union.tagged* %n to %struct.N104*
   %1884 = getelementptr inbounds %struct.N104, %struct.N104* %1883, i32 0, i32 4
-  %1885 = load %struct.nish_array*, %struct.nish_array** %1884, align 8, !tbaa !632, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %1885 = load %struct.nish_array*, %struct.nish_array** %1884, align 8, !tbaa !632
   store i64 0, i64* %forof.idx.89, align 8
   br label %forof.cond.89
 
@@ -17256,7 +17256,7 @@ forof.end.89:
 sw.case.105:
   %1898 = bitcast %union.tagged* %n to %struct.N105*
   %1899 = getelementptr inbounds %struct.N105, %struct.N105* %1898, i32 0, i32 2
-  %1900 = load %struct.nish_array*, %struct.nish_array** %1899, align 8, !tbaa !637, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %1900 = load %struct.nish_array*, %struct.nish_array** %1899, align 8, !tbaa !637
   store i64 0, i64* %forof.idx.90, align 8
   br label %forof.cond.90
 
@@ -17304,7 +17304,7 @@ if.then.91:
 if.end.91:
   %1919 = bitcast %union.tagged* %n to %struct.N106*
   %1920 = getelementptr inbounds %struct.N106, %struct.N106* %1919, i32 0, i32 3
-  %1921 = load %struct.nish_array*, %struct.nish_array** %1920, align 8, !tbaa !642, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %1921 = load %struct.nish_array*, %struct.nish_array** %1920, align 8, !tbaa !642
   store i64 0, i64* %forof.idx.91, align 8
   br label %forof.cond.91
 
@@ -17352,7 +17352,7 @@ if.then.92:
 if.end.92:
   %1940 = bitcast %union.tagged* %n to %struct.N107*
   %1941 = getelementptr inbounds %struct.N107, %struct.N107* %1940, i32 0, i32 4
-  %1942 = load %struct.nish_array*, %struct.nish_array** %1941, align 8, !tbaa !649, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %1942 = load %struct.nish_array*, %struct.nish_array** %1941, align 8, !tbaa !649
   store i64 0, i64* %forof.idx.92, align 8
   br label %forof.cond.92
 
@@ -17403,7 +17403,7 @@ sw.case.108:
 sw.case.109:
   %1961 = bitcast %union.tagged* %n to %struct.N109*
   %1962 = getelementptr inbounds %struct.N109, %struct.N109* %1961, i32 0, i32 2
-  %1963 = load %struct.nish_array*, %struct.nish_array** %1962, align 8, !tbaa !660, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %1963 = load %struct.nish_array*, %struct.nish_array** %1962, align 8, !tbaa !660
   store i64 0, i64* %forof.idx.93, align 8
   br label %forof.cond.93
 
@@ -17448,7 +17448,7 @@ if.then.94:
 if.end.94:
   %1982 = bitcast %union.tagged* %n to %struct.N109*
   %1983 = getelementptr inbounds %struct.N109, %struct.N109* %1982, i32 0, i32 5
-  %1984 = load %struct.nish_array*, %struct.nish_array** %1983, align 8, !tbaa !663, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %1984 = load %struct.nish_array*, %struct.nish_array** %1983, align 8, !tbaa !663
   store i64 0, i64* %forof.idx.94, align 8
   br label %forof.cond.94
 
@@ -17496,7 +17496,7 @@ if.then.95:
 if.end.95:
   %2003 = bitcast %union.tagged* %n to %struct.N110*
   %2004 = getelementptr inbounds %struct.N110, %struct.N110* %2003, i32 0, i32 2
-  %2005 = load %struct.nish_array*, %struct.nish_array** %2004, align 8, !tbaa !667, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %2005 = load %struct.nish_array*, %struct.nish_array** %2004, align 8, !tbaa !667
   store i64 0, i64* %forof.idx.95, align 8
   br label %forof.cond.95
 
@@ -17544,7 +17544,7 @@ if.then.96:
 if.end.96:
   %2024 = bitcast %union.tagged* %n to %struct.N111*
   %2025 = getelementptr inbounds %struct.N111, %struct.N111* %2024, i32 0, i32 4
-  %2026 = load %struct.nish_array*, %struct.nish_array** %2025, align 8, !tbaa !673, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %2026 = load %struct.nish_array*, %struct.nish_array** %2025, align 8, !tbaa !673
   store i64 0, i64* %forof.idx.96, align 8
   br label %forof.cond.96
 
@@ -17592,7 +17592,7 @@ if.then.97:
 if.end.97:
   %2045 = bitcast %union.tagged* %n to %struct.N112*
   %2046 = getelementptr inbounds %struct.N112, %struct.N112* %2045, i32 0, i32 4
-  %2047 = load %struct.nish_array*, %struct.nish_array** %2046, align 8, !tbaa !679, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %2047 = load %struct.nish_array*, %struct.nish_array** %2046, align 8, !tbaa !679
   store i64 0, i64* %forof.idx.97, align 8
   br label %forof.cond.97
 
@@ -17626,7 +17626,7 @@ forof.end.97:
 sw.case.113:
   %2060 = bitcast %union.tagged* %n to %struct.N113*
   %2061 = getelementptr inbounds %struct.N113, %struct.N113* %2060, i32 0, i32 2
-  %2062 = load %struct.nish_array*, %struct.nish_array** %2061, align 8, !tbaa !685, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %2062 = load %struct.nish_array*, %struct.nish_array** %2061, align 8, !tbaa !685
   store i64 0, i64* %forof.idx.98, align 8
   br label %forof.cond.98
 
@@ -17674,7 +17674,7 @@ if.then.98:
 if.end.98:
   %2081 = bitcast %union.tagged* %n to %struct.N114*
   %2082 = getelementptr inbounds %struct.N114, %struct.N114* %2081, i32 0, i32 4
-  %2083 = load %struct.nish_array*, %struct.nish_array** %2082, align 8, !tbaa !692, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %2083 = load %struct.nish_array*, %struct.nish_array** %2082, align 8, !tbaa !692
   store i64 0, i64* %forof.idx.99, align 8
   br label %forof.cond.99
 
@@ -17742,7 +17742,7 @@ if.end.100:
 sw.case.117:
   %2108 = bitcast %union.tagged* %n to %struct.N117*
   %2109 = getelementptr inbounds %struct.N117, %struct.N117* %2108, i32 0, i32 3
-  %2110 = load %struct.nish_array*, %struct.nish_array** %2109, align 8, !tbaa !708, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %2110 = load %struct.nish_array*, %struct.nish_array** %2109, align 8, !tbaa !708
   store i64 0, i64* %forof.idx.100, align 8
   br label %forof.cond.100
 
@@ -17787,7 +17787,7 @@ if.then.101:
 if.end.101:
   %2129 = bitcast %union.tagged* %n to %struct.N117*
   %2130 = getelementptr inbounds %struct.N117, %struct.N117* %2129, i32 0, i32 6
-  %2131 = load %struct.nish_array*, %struct.nish_array** %2130, align 8, !tbaa !711, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %2131 = load %struct.nish_array*, %struct.nish_array** %2130, align 8, !tbaa !711
   store i64 0, i64* %forof.idx.101, align 8
   br label %forof.cond.101
 
@@ -17835,7 +17835,7 @@ if.then.102:
 if.end.102:
   %2150 = bitcast %union.tagged* %n to %struct.N118*
   %2151 = getelementptr inbounds %struct.N118, %struct.N118* %2150, i32 0, i32 3
-  %2152 = load %struct.nish_array*, %struct.nish_array** %2151, align 8, !tbaa !716, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %2152 = load %struct.nish_array*, %struct.nish_array** %2151, align 8, !tbaa !716
   store i64 0, i64* %forof.idx.102, align 8
   br label %forof.cond.102
 
@@ -17883,7 +17883,7 @@ if.then.103:
 if.end.103:
   %2171 = bitcast %union.tagged* %n to %struct.N119*
   %2172 = getelementptr inbounds %struct.N119, %struct.N119* %2171, i32 0, i32 4
-  %2173 = load %struct.nish_array*, %struct.nish_array** %2172, align 8, !tbaa !722, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %2173 = load %struct.nish_array*, %struct.nish_array** %2172, align 8, !tbaa !722
   store i64 0, i64* %forof.idx.103, align 8
   br label %forof.cond.103
 
@@ -17920,7 +17920,7 @@ sw.case.120:
 sw.case.121:
   %2186 = bitcast %union.tagged* %n to %struct.N121*
   %2187 = getelementptr inbounds %struct.N121, %struct.N121* %2186, i32 0, i32 2
-  %2188 = load %struct.nish_array*, %struct.nish_array** %2187, align 8, !tbaa !731, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %2188 = load %struct.nish_array*, %struct.nish_array** %2187, align 8, !tbaa !731
   store i64 0, i64* %forof.idx.104, align 8
   br label %forof.cond.104
 
@@ -17982,7 +17982,7 @@ if.then.105:
 if.end.105:
   %2213 = bitcast %union.tagged* %n to %struct.N122*
   %2214 = getelementptr inbounds %struct.N122, %struct.N122* %2213, i32 0, i32 3
-  %2215 = load %struct.nish_array*, %struct.nish_array** %2214, align 8, !tbaa !738, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %2215 = load %struct.nish_array*, %struct.nish_array** %2214, align 8, !tbaa !738
   store i64 0, i64* %forof.idx.105, align 8
   br label %forof.cond.105
 
@@ -18027,7 +18027,7 @@ if.then.106:
 if.end.106:
   %2234 = bitcast %union.tagged* %n to %struct.N122*
   %2235 = getelementptr inbounds %struct.N122, %struct.N122* %2234, i32 0, i32 6
-  %2236 = load %struct.nish_array*, %struct.nish_array** %2235, align 8, !tbaa !741, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %2236 = load %struct.nish_array*, %struct.nish_array** %2235, align 8, !tbaa !741
   store i64 0, i64* %forof.idx.106, align 8
   br label %forof.cond.106
 
@@ -18092,7 +18092,7 @@ if.then.108:
 if.end.108:
   %2261 = bitcast %union.tagged* %n to %struct.N124*
   %2262 = getelementptr inbounds %struct.N124, %struct.N124* %2261, i32 0, i32 4
-  %2263 = load %struct.nish_array*, %struct.nish_array** %2262, align 8, !tbaa !752, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %2263 = load %struct.nish_array*, %struct.nish_array** %2262, align 8, !tbaa !752
   store i64 0, i64* %forof.idx.107, align 8
   br label %forof.cond.107
 
@@ -18126,7 +18126,7 @@ forof.end.107:
 sw.case.125:
   %2276 = bitcast %union.tagged* %n to %struct.N125*
   %2277 = getelementptr inbounds %struct.N125, %struct.N125* %2276, i32 0, i32 2
-  %2278 = load %struct.nish_array*, %struct.nish_array** %2277, align 8, !tbaa !757, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %2278 = load %struct.nish_array*, %struct.nish_array** %2277, align 8, !tbaa !757
   store i64 0, i64* %forof.idx.108, align 8
   br label %forof.cond.108
 
@@ -18174,7 +18174,7 @@ if.then.109:
 if.end.109:
   %2297 = bitcast %union.tagged* %n to %struct.N126*
   %2298 = getelementptr inbounds %struct.N126, %struct.N126* %2297, i32 0, i32 4
-  %2299 = load %struct.nish_array*, %struct.nish_array** %2298, align 8, !tbaa !763, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %2299 = load %struct.nish_array*, %struct.nish_array** %2298, align 8, !tbaa !763
   store i64 0, i64* %forof.idx.109, align 8
   br label %forof.cond.109
 
@@ -18222,7 +18222,7 @@ if.then.110:
 if.end.110:
   %2318 = bitcast %union.tagged* %n to %struct.N127*
   %2319 = getelementptr inbounds %struct.N127, %struct.N127* %2318, i32 0, i32 4
-  %2320 = load %struct.nish_array*, %struct.nish_array** %2319, align 8, !tbaa !769, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %2320 = load %struct.nish_array*, %struct.nish_array** %2319, align 8, !tbaa !769
   store i64 0, i64* %forof.idx.110, align 8
   br label %forof.cond.110
 
@@ -18273,7 +18273,7 @@ sw.case.128:
 sw.case.129:
   %2339 = bitcast %union.tagged* %n to %struct.N129*
   %2340 = getelementptr inbounds %struct.N129, %struct.N129* %2339, i32 0, i32 3
-  %2341 = load %struct.nish_array*, %struct.nish_array** %2340, align 8, !tbaa !781, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %2341 = load %struct.nish_array*, %struct.nish_array** %2340, align 8, !tbaa !781
   store i64 0, i64* %forof.idx.111, align 8
   br label %forof.cond.111
 
@@ -18335,7 +18335,7 @@ if.then.113:
 if.end.113:
   %2366 = bitcast %union.tagged* %n to %struct.N130*
   %2367 = getelementptr inbounds %struct.N130, %struct.N130* %2366, i32 0, i32 2
-  %2368 = load %struct.nish_array*, %struct.nish_array** %2367, align 8, !tbaa !787, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %2368 = load %struct.nish_array*, %struct.nish_array** %2367, align 8, !tbaa !787
   store i64 0, i64* %forof.idx.112, align 8
   br label %forof.cond.112
 
@@ -18383,7 +18383,7 @@ if.then.114:
 if.end.114:
   %2387 = bitcast %union.tagged* %n to %struct.N131*
   %2388 = getelementptr inbounds %struct.N131, %struct.N131* %2387, i32 0, i32 4
-  %2389 = load %struct.nish_array*, %struct.nish_array** %2388, align 8, !tbaa !793, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %2389 = load %struct.nish_array*, %struct.nish_array** %2388, align 8, !tbaa !793
   store i64 0, i64* %forof.idx.113, align 8
   br label %forof.cond.113
 
@@ -18431,7 +18431,7 @@ if.then.115:
 if.end.115:
   %2408 = bitcast %union.tagged* %n to %struct.N132*
   %2409 = getelementptr inbounds %struct.N132, %struct.N132* %2408, i32 0, i32 5
-  %2410 = load %struct.nish_array*, %struct.nish_array** %2409, align 8, !tbaa !800, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %2410 = load %struct.nish_array*, %struct.nish_array** %2409, align 8, !tbaa !800
   store i64 0, i64* %forof.idx.114, align 8
   br label %forof.cond.114
 
@@ -18465,7 +18465,7 @@ forof.end.114:
 sw.case.133:
   %2423 = bitcast %union.tagged* %n to %struct.N133*
   %2424 = getelementptr inbounds %struct.N133, %struct.N133* %2423, i32 0, i32 2
-  %2425 = load %struct.nish_array*, %struct.nish_array** %2424, align 8, !tbaa !805, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %2425 = load %struct.nish_array*, %struct.nish_array** %2424, align 8, !tbaa !805
   store i64 0, i64* %forof.idx.115, align 8
   br label %forof.cond.115
 
@@ -18513,7 +18513,7 @@ if.then.116:
 if.end.116:
   %2444 = bitcast %union.tagged* %n to %struct.N134*
   %2445 = getelementptr inbounds %struct.N134, %struct.N134* %2444, i32 0, i32 3
-  %2446 = load %struct.nish_array*, %struct.nish_array** %2445, align 8, !tbaa !811, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %2446 = load %struct.nish_array*, %struct.nish_array** %2445, align 8, !tbaa !811
   store i64 0, i64* %forof.idx.116, align 8
   br label %forof.cond.116
 
@@ -18581,7 +18581,7 @@ if.end.118:
 sw.case.137:
   %2471 = bitcast %union.tagged* %n to %struct.N137*
   %2472 = getelementptr inbounds %struct.N137, %struct.N137* %2471, i32 0, i32 2
-  %2473 = load %struct.nish_array*, %struct.nish_array** %2472, align 8, !tbaa !827, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %2473 = load %struct.nish_array*, %struct.nish_array** %2472, align 8, !tbaa !827
   store i64 0, i64* %forof.idx.117, align 8
   br label %forof.cond.117
 
@@ -18626,7 +18626,7 @@ if.then.119:
 if.end.119:
   %2492 = bitcast %union.tagged* %n to %struct.N137*
   %2493 = getelementptr inbounds %struct.N137, %struct.N137* %2492, i32 0, i32 5
-  %2494 = load %struct.nish_array*, %struct.nish_array** %2493, align 8, !tbaa !830, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %2494 = load %struct.nish_array*, %struct.nish_array** %2493, align 8, !tbaa !830
   store i64 0, i64* %forof.idx.118, align 8
   br label %forof.cond.118
 
@@ -18674,7 +18674,7 @@ if.then.120:
 if.end.120:
   %2513 = bitcast %union.tagged* %n to %struct.N138*
   %2514 = getelementptr inbounds %struct.N138, %struct.N138* %2513, i32 0, i32 3
-  %2515 = load %struct.nish_array*, %struct.nish_array** %2514, align 8, !tbaa !836, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %2515 = load %struct.nish_array*, %struct.nish_array** %2514, align 8, !tbaa !836
   store i64 0, i64* %forof.idx.119, align 8
   br label %forof.cond.119
 
@@ -18722,7 +18722,7 @@ if.then.121:
 if.end.121:
   %2534 = bitcast %union.tagged* %n to %struct.N139*
   %2535 = getelementptr inbounds %struct.N139, %struct.N139* %2534, i32 0, i32 4
-  %2536 = load %struct.nish_array*, %struct.nish_array** %2535, align 8, !tbaa !842, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %2536 = load %struct.nish_array*, %struct.nish_array** %2535, align 8, !tbaa !842
   store i64 0, i64* %forof.idx.120, align 8
   br label %forof.cond.120
 
@@ -18759,7 +18759,7 @@ sw.case.140:
 sw.case.141:
   %2549 = bitcast %union.tagged* %n to %struct.N141*
   %2550 = getelementptr inbounds %struct.N141, %struct.N141* %2549, i32 0, i32 3
-  %2551 = load %struct.nish_array*, %struct.nish_array** %2550, align 8, !tbaa !852, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %2551 = load %struct.nish_array*, %struct.nish_array** %2550, align 8, !tbaa !852
   store i64 0, i64* %forof.idx.121, align 8
   br label %forof.cond.121
 
@@ -18807,7 +18807,7 @@ if.then.122:
 if.end.122:
   %2570 = bitcast %union.tagged* %n to %struct.N142*
   %2571 = getelementptr inbounds %struct.N142, %struct.N142* %2570, i32 0, i32 3
-  %2572 = load %struct.nish_array*, %struct.nish_array** %2571, align 8, !tbaa !858, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %2572 = load %struct.nish_array*, %struct.nish_array** %2571, align 8, !tbaa !858
   store i64 0, i64* %forof.idx.122, align 8
   br label %forof.cond.122
 
@@ -18852,7 +18852,7 @@ if.then.123:
 if.end.123:
   %2591 = bitcast %union.tagged* %n to %struct.N142*
   %2592 = getelementptr inbounds %struct.N142, %struct.N142* %2591, i32 0, i32 6
-  %2593 = load %struct.nish_array*, %struct.nish_array** %2592, align 8, !tbaa !861, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %2593 = load %struct.nish_array*, %struct.nish_array** %2592, align 8, !tbaa !861
   store i64 0, i64* %forof.idx.123, align 8
   br label %forof.cond.123
 
@@ -18900,7 +18900,7 @@ if.then.124:
 if.end.124:
   %2612 = bitcast %union.tagged* %n to %struct.N143*
   %2613 = getelementptr inbounds %struct.N143, %struct.N143* %2612, i32 0, i32 3
-  %2614 = load %struct.nish_array*, %struct.nish_array** %2613, align 8, !tbaa !866, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %2614 = load %struct.nish_array*, %struct.nish_array** %2613, align 8, !tbaa !866
   store i64 0, i64* %forof.idx.124, align 8
   br label %forof.cond.124
 
@@ -18951,7 +18951,7 @@ if.end.125:
 sw.case.145:
   %2633 = bitcast %union.tagged* %n to %struct.N145*
   %2634 = getelementptr inbounds %struct.N145, %struct.N145* %2633, i32 0, i32 2
-  %2635 = load %struct.nish_array*, %struct.nish_array** %2634, align 8, !tbaa !877, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %2635 = load %struct.nish_array*, %struct.nish_array** %2634, align 8, !tbaa !877
   store i64 0, i64* %forof.idx.125, align 8
   br label %forof.cond.125
 
@@ -18999,7 +18999,7 @@ if.then.126:
 if.end.126:
   %2654 = bitcast %union.tagged* %n to %struct.N146*
   %2655 = getelementptr inbounds %struct.N146, %struct.N146* %2654, i32 0, i32 3
-  %2656 = load %struct.nish_array*, %struct.nish_array** %2655, align 8, !tbaa !882, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %2656 = load %struct.nish_array*, %struct.nish_array** %2655, align 8, !tbaa !882
   store i64 0, i64* %forof.idx.126, align 8
   br label %forof.cond.126
 
@@ -19047,7 +19047,7 @@ if.then.127:
 if.end.127:
   %2675 = bitcast %union.tagged* %n to %struct.N147*
   %2676 = getelementptr inbounds %struct.N147, %struct.N147* %2675, i32 0, i32 5
-  %2677 = load %struct.nish_array*, %struct.nish_array** %2676, align 8, !tbaa !890, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %2677 = load %struct.nish_array*, %struct.nish_array** %2676, align 8, !tbaa !890
   store i64 0, i64* %forof.idx.127, align 8
   br label %forof.cond.127
 
@@ -19084,7 +19084,7 @@ sw.case.148:
 sw.case.149:
   %2690 = bitcast %union.tagged* %n to %struct.N149*
   %2691 = getelementptr inbounds %struct.N149, %struct.N149* %2690, i32 0, i32 2
-  %2692 = load %struct.nish_array*, %struct.nish_array** %2691, align 8, !tbaa !900, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %2692 = load %struct.nish_array*, %struct.nish_array** %2691, align 8, !tbaa !900
   store i64 0, i64* %forof.idx.128, align 8
   br label %forof.cond.128
 
@@ -19129,7 +19129,7 @@ if.then.128:
 if.end.128:
   %2711 = bitcast %union.tagged* %n to %struct.N149*
   %2712 = getelementptr inbounds %struct.N149, %struct.N149* %2711, i32 0, i32 5
-  %2713 = load %struct.nish_array*, %struct.nish_array** %2712, align 8, !tbaa !903, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %2713 = load %struct.nish_array*, %struct.nish_array** %2712, align 8, !tbaa !903
   store i64 0, i64* %forof.idx.129, align 8
   br label %forof.cond.129
 
@@ -19194,7 +19194,7 @@ if.then.130:
 if.end.130:
   %2738 = bitcast %union.tagged* %n to %struct.N151*
   %2739 = getelementptr inbounds %struct.N151, %struct.N151* %2738, i32 0, i32 4
-  %2740 = load %struct.nish_array*, %struct.nish_array** %2739, align 8, !tbaa !913, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %2740 = load %struct.nish_array*, %struct.nish_array** %2739, align 8, !tbaa !913
   store i64 0, i64* %forof.idx.130, align 8
   br label %forof.cond.130
 
@@ -19242,7 +19242,7 @@ if.then.131:
 if.end.131:
   %2759 = bitcast %union.tagged* %n to %struct.N152*
   %2760 = getelementptr inbounds %struct.N152, %struct.N152* %2759, i32 0, i32 4
-  %2761 = load %struct.nish_array*, %struct.nish_array** %2760, align 8, !tbaa !919, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %2761 = load %struct.nish_array*, %struct.nish_array** %2760, align 8, !tbaa !919
   store i64 0, i64* %forof.idx.131, align 8
   br label %forof.cond.131
 
@@ -19276,7 +19276,7 @@ forof.end.131:
 sw.case.153:
   %2774 = bitcast %union.tagged* %n to %struct.N153*
   %2775 = getelementptr inbounds %struct.N153, %struct.N153* %2774, i32 0, i32 3
-  %2776 = load %struct.nish_array*, %struct.nish_array** %2775, align 8, !tbaa !926, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %2776 = load %struct.nish_array*, %struct.nish_array** %2775, align 8, !tbaa !926
   store i64 0, i64* %forof.idx.132, align 8
   br label %forof.cond.132
 
@@ -19324,7 +19324,7 @@ if.then.132:
 if.end.132:
   %2795 = bitcast %union.tagged* %n to %struct.N154*
   %2796 = getelementptr inbounds %struct.N154, %struct.N154* %2795, i32 0, i32 3
-  %2797 = load %struct.nish_array*, %struct.nish_array** %2796, align 8, !tbaa !931, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %2797 = load %struct.nish_array*, %struct.nish_array** %2796, align 8, !tbaa !931
   store i64 0, i64* %forof.idx.133, align 8
   br label %forof.cond.133
 
@@ -19392,7 +19392,7 @@ sw.case.156:
 sw.case.157:
   %2822 = bitcast %union.tagged* %n to %struct.N157*
   %2823 = getelementptr inbounds %struct.N157, %struct.N157* %2822, i32 0, i32 2
-  %2824 = load %struct.nish_array*, %struct.nish_array** %2823, align 8, !tbaa !947, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %2824 = load %struct.nish_array*, %struct.nish_array** %2823, align 8, !tbaa !947
   store i64 0, i64* %forof.idx.134, align 8
   br label %forof.cond.134
 
@@ -19437,7 +19437,7 @@ if.then.135:
 if.end.135:
   %2843 = bitcast %union.tagged* %n to %struct.N157*
   %2844 = getelementptr inbounds %struct.N157, %struct.N157* %2843, i32 0, i32 5
-  %2845 = load %struct.nish_array*, %struct.nish_array** %2844, align 8, !tbaa !950, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %2845 = load %struct.nish_array*, %struct.nish_array** %2844, align 8, !tbaa !950
   store i64 0, i64* %forof.idx.135, align 8
   br label %forof.cond.135
 
@@ -19485,7 +19485,7 @@ if.then.136:
 if.end.136:
   %2864 = bitcast %union.tagged* %n to %struct.N158*
   %2865 = getelementptr inbounds %struct.N158, %struct.N158* %2864, i32 0, i32 3
-  %2866 = load %struct.nish_array*, %struct.nish_array** %2865, align 8, !tbaa !956, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %2866 = load %struct.nish_array*, %struct.nish_array** %2865, align 8, !tbaa !956
   store i64 0, i64* %forof.idx.136, align 8
   br label %forof.cond.136
 
@@ -19533,7 +19533,7 @@ if.then.137:
 if.end.137:
   %2885 = bitcast %union.tagged* %n to %struct.N159*
   %2886 = getelementptr inbounds %struct.N159, %struct.N159* %2885, i32 0, i32 5
-  %2887 = load %struct.nish_array*, %struct.nish_array** %2886, align 8, !tbaa !963, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %2887 = load %struct.nish_array*, %struct.nish_array** %2886, align 8, !tbaa !963
   store i64 0, i64* %forof.idx.137, align 8
   br label %forof.cond.137
 
@@ -19570,7 +19570,7 @@ sw.case.160:
 sw.case.161:
   %2900 = bitcast %union.tagged* %n to %struct.N161*
   %2901 = getelementptr inbounds %struct.N161, %struct.N161* %2900, i32 0, i32 2
-  %2902 = load %struct.nish_array*, %struct.nish_array** %2901, align 8, !tbaa !971, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %2902 = load %struct.nish_array*, %struct.nish_array** %2901, align 8, !tbaa !971
   store i64 0, i64* %forof.idx.138, align 8
   br label %forof.cond.138
 
@@ -19632,7 +19632,7 @@ if.then.139:
 if.end.139:
   %2927 = bitcast %union.tagged* %n to %struct.N162*
   %2928 = getelementptr inbounds %struct.N162, %struct.N162* %2927, i32 0, i32 4
-  %2929 = load %struct.nish_array*, %struct.nish_array** %2928, align 8, !tbaa !979, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %2929 = load %struct.nish_array*, %struct.nish_array** %2928, align 8, !tbaa !979
   store i64 0, i64* %forof.idx.139, align 8
   br label %forof.cond.139
 
@@ -19694,7 +19694,7 @@ if.then.141:
 if.end.141:
   %2954 = bitcast %union.tagged* %n to %struct.N163*
   %2955 = getelementptr inbounds %struct.N163, %struct.N163* %2954, i32 0, i32 3
-  %2956 = load %struct.nish_array*, %struct.nish_array** %2955, align 8, !tbaa !986, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %2956 = load %struct.nish_array*, %struct.nish_array** %2955, align 8, !tbaa !986
   store i64 0, i64* %forof.idx.140, align 8
   br label %forof.cond.140
 
@@ -19742,7 +19742,7 @@ if.then.142:
 if.end.142:
   %2975 = bitcast %union.tagged* %n to %struct.N164*
   %2976 = getelementptr inbounds %struct.N164, %struct.N164* %2975, i32 0, i32 4
-  %2977 = load %struct.nish_array*, %struct.nish_array** %2976, align 8, !tbaa !992, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %2977 = load %struct.nish_array*, %struct.nish_array** %2976, align 8, !tbaa !992
   store i64 0, i64* %forof.idx.141, align 8
   br label %forof.cond.141
 
@@ -19776,7 +19776,7 @@ forof.end.141:
 sw.case.165:
   %2990 = bitcast %union.tagged* %n to %struct.N165*
   %2991 = getelementptr inbounds %struct.N165, %struct.N165* %2990, i32 0, i32 2
-  %2992 = load %struct.nish_array*, %struct.nish_array** %2991, align 8, !tbaa !997, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %2992 = load %struct.nish_array*, %struct.nish_array** %2991, align 8, !tbaa !997
   store i64 0, i64* %forof.idx.142, align 8
   br label %forof.cond.142
 
@@ -19824,7 +19824,7 @@ if.then.143:
 if.end.143:
   %3011 = bitcast %union.tagged* %n to %struct.N166*
   %3012 = getelementptr inbounds %struct.N166, %struct.N166* %3011, i32 0, i32 3
-  %3013 = load %struct.nish_array*, %struct.nish_array** %3012, align 8, !tbaa !1002, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %3013 = load %struct.nish_array*, %struct.nish_array** %3012, align 8, !tbaa !1002
   store i64 0, i64* %forof.idx.143, align 8
   br label %forof.cond.143
 
@@ -19872,7 +19872,7 @@ if.then.144:
 if.end.144:
   %3032 = bitcast %union.tagged* %n to %struct.N167*
   %3033 = getelementptr inbounds %struct.N167, %struct.N167* %3032, i32 0, i32 4
-  %3034 = load %struct.nish_array*, %struct.nish_array** %3033, align 8, !tbaa !1009, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %3034 = load %struct.nish_array*, %struct.nish_array** %3033, align 8, !tbaa !1009
   store i64 0, i64* %forof.idx.144, align 8
   br label %forof.cond.144
 
@@ -19923,7 +19923,7 @@ sw.case.168:
 sw.case.169:
   %3053 = bitcast %union.tagged* %n to %struct.N169*
   %3054 = getelementptr inbounds %struct.N169, %struct.N169* %3053, i32 0, i32 2
-  %3055 = load %struct.nish_array*, %struct.nish_array** %3054, align 8, !tbaa !1020, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %3055 = load %struct.nish_array*, %struct.nish_array** %3054, align 8, !tbaa !1020
   store i64 0, i64* %forof.idx.145, align 8
   br label %forof.cond.145
 
@@ -19968,7 +19968,7 @@ if.then.146:
 if.end.146:
   %3074 = bitcast %union.tagged* %n to %struct.N169*
   %3075 = getelementptr inbounds %struct.N169, %struct.N169* %3074, i32 0, i32 5
-  %3076 = load %struct.nish_array*, %struct.nish_array** %3075, align 8, !tbaa !1023, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %3076 = load %struct.nish_array*, %struct.nish_array** %3075, align 8, !tbaa !1023
   store i64 0, i64* %forof.idx.146, align 8
   br label %forof.cond.146
 
@@ -20016,7 +20016,7 @@ if.then.147:
 if.end.147:
   %3095 = bitcast %union.tagged* %n to %struct.N170*
   %3096 = getelementptr inbounds %struct.N170, %struct.N170* %3095, i32 0, i32 2
-  %3097 = load %struct.nish_array*, %struct.nish_array** %3096, align 8, !tbaa !1027, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %3097 = load %struct.nish_array*, %struct.nish_array** %3096, align 8, !tbaa !1027
   store i64 0, i64* %forof.idx.147, align 8
   br label %forof.cond.147
 
@@ -20064,7 +20064,7 @@ if.then.148:
 if.end.148:
   %3116 = bitcast %union.tagged* %n to %struct.N171*
   %3117 = getelementptr inbounds %struct.N171, %struct.N171* %3116, i32 0, i32 4
-  %3118 = load %struct.nish_array*, %struct.nish_array** %3117, align 8, !tbaa !1033, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %3118 = load %struct.nish_array*, %struct.nish_array** %3117, align 8, !tbaa !1033
   store i64 0, i64* %forof.idx.148, align 8
   br label %forof.cond.148
 
@@ -20112,7 +20112,7 @@ if.then.149:
 if.end.149:
   %3137 = bitcast %union.tagged* %n to %struct.N172*
   %3138 = getelementptr inbounds %struct.N172, %struct.N172* %3137, i32 0, i32 4
-  %3139 = load %struct.nish_array*, %struct.nish_array** %3138, align 8, !tbaa !1039, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %3139 = load %struct.nish_array*, %struct.nish_array** %3138, align 8, !tbaa !1039
   store i64 0, i64* %forof.idx.149, align 8
   br label %forof.cond.149
 
@@ -20146,7 +20146,7 @@ forof.end.149:
 sw.case.173:
   %3152 = bitcast %union.tagged* %n to %struct.N173*
   %3153 = getelementptr inbounds %struct.N173, %struct.N173* %3152, i32 0, i32 2
-  %3154 = load %struct.nish_array*, %struct.nish_array** %3153, align 8, !tbaa !1045, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %3154 = load %struct.nish_array*, %struct.nish_array** %3153, align 8, !tbaa !1045
   store i64 0, i64* %forof.idx.150, align 8
   br label %forof.cond.150
 
@@ -20194,7 +20194,7 @@ if.then.150:
 if.end.150:
   %3173 = bitcast %union.tagged* %n to %struct.N174*
   %3174 = getelementptr inbounds %struct.N174, %struct.N174* %3173, i32 0, i32 4
-  %3175 = load %struct.nish_array*, %struct.nish_array** %3174, align 8, !tbaa !1052, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %3175 = load %struct.nish_array*, %struct.nish_array** %3174, align 8, !tbaa !1052
   store i64 0, i64* %forof.idx.151, align 8
   br label %forof.cond.151
 
@@ -20262,7 +20262,7 @@ if.end.152:
 sw.case.177:
   %3200 = bitcast %union.tagged* %n to %struct.N177*
   %3201 = getelementptr inbounds %struct.N177, %struct.N177* %3200, i32 0, i32 3
-  %3202 = load %struct.nish_array*, %struct.nish_array** %3201, align 8, !tbaa !1068, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %3202 = load %struct.nish_array*, %struct.nish_array** %3201, align 8, !tbaa !1068
   store i64 0, i64* %forof.idx.152, align 8
   br label %forof.cond.152
 
@@ -20307,7 +20307,7 @@ if.then.153:
 if.end.153:
   %3221 = bitcast %union.tagged* %n to %struct.N177*
   %3222 = getelementptr inbounds %struct.N177, %struct.N177* %3221, i32 0, i32 6
-  %3223 = load %struct.nish_array*, %struct.nish_array** %3222, align 8, !tbaa !1071, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %3223 = load %struct.nish_array*, %struct.nish_array** %3222, align 8, !tbaa !1071
   store i64 0, i64* %forof.idx.153, align 8
   br label %forof.cond.153
 
@@ -20355,7 +20355,7 @@ if.then.154:
 if.end.154:
   %3242 = bitcast %union.tagged* %n to %struct.N178*
   %3243 = getelementptr inbounds %struct.N178, %struct.N178* %3242, i32 0, i32 3
-  %3244 = load %struct.nish_array*, %struct.nish_array** %3243, align 8, !tbaa !1076, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %3244 = load %struct.nish_array*, %struct.nish_array** %3243, align 8, !tbaa !1076
   store i64 0, i64* %forof.idx.154, align 8
   br label %forof.cond.154
 
@@ -20403,7 +20403,7 @@ if.then.155:
 if.end.155:
   %3263 = bitcast %union.tagged* %n to %struct.N179*
   %3264 = getelementptr inbounds %struct.N179, %struct.N179* %3263, i32 0, i32 4
-  %3265 = load %struct.nish_array*, %struct.nish_array** %3264, align 8, !tbaa !1082, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %3265 = load %struct.nish_array*, %struct.nish_array** %3264, align 8, !tbaa !1082
   store i64 0, i64* %forof.idx.155, align 8
   br label %forof.cond.155
 
@@ -20440,7 +20440,7 @@ sw.case.180:
 sw.case.181:
   %3278 = bitcast %union.tagged* %n to %struct.N181*
   %3279 = getelementptr inbounds %struct.N181, %struct.N181* %3278, i32 0, i32 2
-  %3280 = load %struct.nish_array*, %struct.nish_array** %3279, align 8, !tbaa !1091, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %3280 = load %struct.nish_array*, %struct.nish_array** %3279, align 8, !tbaa !1091
   store i64 0, i64* %forof.idx.156, align 8
   br label %forof.cond.156
 
@@ -20502,7 +20502,7 @@ if.then.157:
 if.end.157:
   %3305 = bitcast %union.tagged* %n to %struct.N182*
   %3306 = getelementptr inbounds %struct.N182, %struct.N182* %3305, i32 0, i32 3
-  %3307 = load %struct.nish_array*, %struct.nish_array** %3306, align 8, !tbaa !1098, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %3307 = load %struct.nish_array*, %struct.nish_array** %3306, align 8, !tbaa !1098
   store i64 0, i64* %forof.idx.157, align 8
   br label %forof.cond.157
 
@@ -20547,7 +20547,7 @@ if.then.158:
 if.end.158:
   %3326 = bitcast %union.tagged* %n to %struct.N182*
   %3327 = getelementptr inbounds %struct.N182, %struct.N182* %3326, i32 0, i32 6
-  %3328 = load %struct.nish_array*, %struct.nish_array** %3327, align 8, !tbaa !1101, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %3328 = load %struct.nish_array*, %struct.nish_array** %3327, align 8, !tbaa !1101
   store i64 0, i64* %forof.idx.158, align 8
   br label %forof.cond.158
 
@@ -20612,7 +20612,7 @@ if.then.160:
 if.end.160:
   %3353 = bitcast %union.tagged* %n to %struct.N184*
   %3354 = getelementptr inbounds %struct.N184, %struct.N184* %3353, i32 0, i32 4
-  %3355 = load %struct.nish_array*, %struct.nish_array** %3354, align 8, !tbaa !1112, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %3355 = load %struct.nish_array*, %struct.nish_array** %3354, align 8, !tbaa !1112
   store i64 0, i64* %forof.idx.159, align 8
   br label %forof.cond.159
 
@@ -20646,7 +20646,7 @@ forof.end.159:
 sw.case.185:
   %3368 = bitcast %union.tagged* %n to %struct.N185*
   %3369 = getelementptr inbounds %struct.N185, %struct.N185* %3368, i32 0, i32 2
-  %3370 = load %struct.nish_array*, %struct.nish_array** %3369, align 8, !tbaa !1117, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %3370 = load %struct.nish_array*, %struct.nish_array** %3369, align 8, !tbaa !1117
   store i64 0, i64* %forof.idx.160, align 8
   br label %forof.cond.160
 
@@ -20694,7 +20694,7 @@ if.then.161:
 if.end.161:
   %3389 = bitcast %union.tagged* %n to %struct.N186*
   %3390 = getelementptr inbounds %struct.N186, %struct.N186* %3389, i32 0, i32 4
-  %3391 = load %struct.nish_array*, %struct.nish_array** %3390, align 8, !tbaa !1123, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %3391 = load %struct.nish_array*, %struct.nish_array** %3390, align 8, !tbaa !1123
   store i64 0, i64* %forof.idx.161, align 8
   br label %forof.cond.161
 
@@ -20742,7 +20742,7 @@ if.then.162:
 if.end.162:
   %3410 = bitcast %union.tagged* %n to %struct.N187*
   %3411 = getelementptr inbounds %struct.N187, %struct.N187* %3410, i32 0, i32 4
-  %3412 = load %struct.nish_array*, %struct.nish_array** %3411, align 8, !tbaa !1129, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %3412 = load %struct.nish_array*, %struct.nish_array** %3411, align 8, !tbaa !1129
   store i64 0, i64* %forof.idx.162, align 8
   br label %forof.cond.162
 
@@ -20793,7 +20793,7 @@ sw.case.188:
 sw.case.189:
   %3431 = bitcast %union.tagged* %n to %struct.N189*
   %3432 = getelementptr inbounds %struct.N189, %struct.N189* %3431, i32 0, i32 3
-  %3433 = load %struct.nish_array*, %struct.nish_array** %3432, align 8, !tbaa !1141, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %3433 = load %struct.nish_array*, %struct.nish_array** %3432, align 8, !tbaa !1141
   store i64 0, i64* %forof.idx.163, align 8
   br label %forof.cond.163
 
@@ -20855,7 +20855,7 @@ if.then.165:
 if.end.165:
   %3458 = bitcast %union.tagged* %n to %struct.N190*
   %3459 = getelementptr inbounds %struct.N190, %struct.N190* %3458, i32 0, i32 2
-  %3460 = load %struct.nish_array*, %struct.nish_array** %3459, align 8, !tbaa !1147, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %3460 = load %struct.nish_array*, %struct.nish_array** %3459, align 8, !tbaa !1147
   store i64 0, i64* %forof.idx.164, align 8
   br label %forof.cond.164
 
@@ -20903,7 +20903,7 @@ if.then.166:
 if.end.166:
   %3479 = bitcast %union.tagged* %n to %struct.N191*
   %3480 = getelementptr inbounds %struct.N191, %struct.N191* %3479, i32 0, i32 4
-  %3481 = load %struct.nish_array*, %struct.nish_array** %3480, align 8, !tbaa !1153, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %3481 = load %struct.nish_array*, %struct.nish_array** %3480, align 8, !tbaa !1153
   store i64 0, i64* %forof.idx.165, align 8
   br label %forof.cond.165
 
@@ -20951,7 +20951,7 @@ if.then.167:
 if.end.167:
   %3500 = bitcast %union.tagged* %n to %struct.N192*
   %3501 = getelementptr inbounds %struct.N192, %struct.N192* %3500, i32 0, i32 5
-  %3502 = load %struct.nish_array*, %struct.nish_array** %3501, align 8, !tbaa !1160, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %3502 = load %struct.nish_array*, %struct.nish_array** %3501, align 8, !tbaa !1160
   store i64 0, i64* %forof.idx.166, align 8
   br label %forof.cond.166
 
@@ -20985,7 +20985,7 @@ forof.end.166:
 sw.case.193:
   %3515 = bitcast %union.tagged* %n to %struct.N193*
   %3516 = getelementptr inbounds %struct.N193, %struct.N193* %3515, i32 0, i32 2
-  %3517 = load %struct.nish_array*, %struct.nish_array** %3516, align 8, !tbaa !1165, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %3517 = load %struct.nish_array*, %struct.nish_array** %3516, align 8, !tbaa !1165
   store i64 0, i64* %forof.idx.167, align 8
   br label %forof.cond.167
 
@@ -21033,7 +21033,7 @@ if.then.168:
 if.end.168:
   %3536 = bitcast %union.tagged* %n to %struct.N194*
   %3537 = getelementptr inbounds %struct.N194, %struct.N194* %3536, i32 0, i32 3
-  %3538 = load %struct.nish_array*, %struct.nish_array** %3537, align 8, !tbaa !1171, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %3538 = load %struct.nish_array*, %struct.nish_array** %3537, align 8, !tbaa !1171
   store i64 0, i64* %forof.idx.168, align 8
   br label %forof.cond.168
 
@@ -21101,7 +21101,7 @@ if.end.170:
 sw.case.197:
   %3563 = bitcast %union.tagged* %n to %struct.N197*
   %3564 = getelementptr inbounds %struct.N197, %struct.N197* %3563, i32 0, i32 2
-  %3565 = load %struct.nish_array*, %struct.nish_array** %3564, align 8, !tbaa !1187, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %3565 = load %struct.nish_array*, %struct.nish_array** %3564, align 8, !tbaa !1187
   store i64 0, i64* %forof.idx.169, align 8
   br label %forof.cond.169
 
@@ -21146,7 +21146,7 @@ if.then.171:
 if.end.171:
   %3584 = bitcast %union.tagged* %n to %struct.N197*
   %3585 = getelementptr inbounds %struct.N197, %struct.N197* %3584, i32 0, i32 5
-  %3586 = load %struct.nish_array*, %struct.nish_array** %3585, align 8, !tbaa !1190, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %3586 = load %struct.nish_array*, %struct.nish_array** %3585, align 8, !tbaa !1190
   store i64 0, i64* %forof.idx.170, align 8
   br label %forof.cond.170
 
@@ -21194,7 +21194,7 @@ if.then.172:
 if.end.172:
   %3605 = bitcast %union.tagged* %n to %struct.N198*
   %3606 = getelementptr inbounds %struct.N198, %struct.N198* %3605, i32 0, i32 3
-  %3607 = load %struct.nish_array*, %struct.nish_array** %3606, align 8, !tbaa !1196, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %3607 = load %struct.nish_array*, %struct.nish_array** %3606, align 8, !tbaa !1196
   store i64 0, i64* %forof.idx.171, align 8
   br label %forof.cond.171
 
@@ -21242,7 +21242,7 @@ if.then.173:
 if.end.173:
   %3626 = bitcast %union.tagged* %n to %struct.N199*
   %3627 = getelementptr inbounds %struct.N199, %struct.N199* %3626, i32 0, i32 4
-  %3628 = load %struct.nish_array*, %struct.nish_array** %3627, align 8, !tbaa !1202, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %3628 = load %struct.nish_array*, %struct.nish_array** %3627, align 8, !tbaa !1202
   store i64 0, i64* %forof.idx.172, align 8
   br label %forof.cond.172
 
@@ -22644,7 +22644,7 @@ entry:
   %c.addr.172 = alloca %union.tagged*, align 8
   %forof.idx.172 = alloca i64, align 8
   %0 = getelementptr inbounds %struct.Tally, %struct.Tally* %t, i32 0, i32 0
-  %1 = load i32, i32* %0, align 4, !tbaa !1227
+  %1 = load i32, i32* %0, align 4, !tbaa !1224
   %2 = call i32 @flagsOf(%union.tagged* %n)
   %3 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %1, i32 %2)
   %4 = extractvalue { i32, i1 } %3, 0
@@ -22654,9 +22654,9 @@ entry:
 ovf.ok:
   %6 = srem i32 %4, 1000003
   %7 = getelementptr inbounds %struct.Tally, %struct.Tally* %t, i32 0, i32 0
-  store i32 %6, i32* %7, align 4, !tbaa !1227
+  store i32 %6, i32* %7, align 4, !tbaa !1224
   %8 = getelementptr inbounds %struct.Tally, %struct.Tally* %t, i32 0, i32 1
-  %9 = load i32, i32* %8, align 4, !tbaa !1228
+  %9 = load i32, i32* %8, align 4, !tbaa !1225
   %10 = call i8* @nameOf(%union.tagged* %n)
   %11 = bitcast i8* %10 to i64*
   %12 = load i64, i64* %11, align 8
@@ -22667,7 +22667,7 @@ ovf.ok:
   br i1 %16, label %ovf.fail, label %ovf.ok.1
 
 ovf.ok.1:
-  store i32 %15, i32* %8, align 4, !tbaa !1228
+  store i32 %15, i32* %8, align 4, !tbaa !1225
   %17 = getelementptr inbounds %union.tagged, %union.tagged* %n, i32 0, i32 0
   %18 = load i32, i32* %17, align 4
   switch i32 %18, label %sw.default [
@@ -22849,7 +22849,7 @@ ovf.ok.1:
 sw.case:
   %19 = bitcast %union.tagged* %n to %struct.N1*
   %20 = getelementptr inbounds %struct.N1, %struct.N1* %19, i32 0, i32 2
-  %21 = load %struct.nish_array*, %struct.nish_array** %20, align 8, !tbaa !11, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %21 = load %struct.nish_array*, %struct.nish_array** %20, align 8, !tbaa !11
   store i64 0, i64* %forof.idx, align 8
   br label %forof.cond
 
@@ -22911,7 +22911,7 @@ if.then.1:
 if.end.1:
   %46 = bitcast %union.tagged* %n to %struct.N2*
   %47 = getelementptr inbounds %struct.N2, %struct.N2* %46, i32 0, i32 3
-  %48 = load %struct.nish_array*, %struct.nish_array** %47, align 8, !tbaa !18, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %48 = load %struct.nish_array*, %struct.nish_array** %47, align 8, !tbaa !18
   store i64 0, i64* %forof.idx.1, align 8
   br label %forof.cond.1
 
@@ -22956,7 +22956,7 @@ if.then.2:
 if.end.2:
   %67 = bitcast %union.tagged* %n to %struct.N2*
   %68 = getelementptr inbounds %struct.N2, %struct.N2* %67, i32 0, i32 6
-  %69 = load %struct.nish_array*, %struct.nish_array** %68, align 8, !tbaa !21, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %69 = load %struct.nish_array*, %struct.nish_array** %68, align 8, !tbaa !21
   store i64 0, i64* %forof.idx.2, align 8
   br label %forof.cond.2
 
@@ -23021,7 +23021,7 @@ if.then.4:
 if.end.4:
   %94 = bitcast %union.tagged* %n to %struct.N4*
   %95 = getelementptr inbounds %struct.N4, %struct.N4* %94, i32 0, i32 4
-  %96 = load %struct.nish_array*, %struct.nish_array** %95, align 8, !tbaa !32, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %96 = load %struct.nish_array*, %struct.nish_array** %95, align 8, !tbaa !32
   store i64 0, i64* %forof.idx.3, align 8
   br label %forof.cond.3
 
@@ -23055,7 +23055,7 @@ forof.end.3:
 sw.case.4:
   %109 = bitcast %union.tagged* %n to %struct.N5*
   %110 = getelementptr inbounds %struct.N5, %struct.N5* %109, i32 0, i32 2
-  %111 = load %struct.nish_array*, %struct.nish_array** %110, align 8, !tbaa !37, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %111 = load %struct.nish_array*, %struct.nish_array** %110, align 8, !tbaa !37
   store i64 0, i64* %forof.idx.4, align 8
   br label %forof.cond.4
 
@@ -23103,7 +23103,7 @@ if.then.5:
 if.end.5:
   %130 = bitcast %union.tagged* %n to %struct.N6*
   %131 = getelementptr inbounds %struct.N6, %struct.N6* %130, i32 0, i32 4
-  %132 = load %struct.nish_array*, %struct.nish_array** %131, align 8, !tbaa !43, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %132 = load %struct.nish_array*, %struct.nish_array** %131, align 8, !tbaa !43
   store i64 0, i64* %forof.idx.5, align 8
   br label %forof.cond.5
 
@@ -23151,7 +23151,7 @@ if.then.6:
 if.end.6:
   %151 = bitcast %union.tagged* %n to %struct.N7*
   %152 = getelementptr inbounds %struct.N7, %struct.N7* %151, i32 0, i32 4
-  %153 = load %struct.nish_array*, %struct.nish_array** %152, align 8, !tbaa !49, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %153 = load %struct.nish_array*, %struct.nish_array** %152, align 8, !tbaa !49
   store i64 0, i64* %forof.idx.6, align 8
   br label %forof.cond.6
 
@@ -23199,7 +23199,7 @@ if.end.7:
 sw.case.7:
   %172 = bitcast %union.tagged* %n to %struct.N9*
   %173 = getelementptr inbounds %struct.N9, %struct.N9* %172, i32 0, i32 3
-  %174 = load %struct.nish_array*, %struct.nish_array** %173, align 8, !tbaa !61, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %174 = load %struct.nish_array*, %struct.nish_array** %173, align 8, !tbaa !61
   store i64 0, i64* %forof.idx.7, align 8
   br label %forof.cond.7
 
@@ -23261,7 +23261,7 @@ if.then.9:
 if.end.9:
   %199 = bitcast %union.tagged* %n to %struct.N10*
   %200 = getelementptr inbounds %struct.N10, %struct.N10* %199, i32 0, i32 2
-  %201 = load %struct.nish_array*, %struct.nish_array** %200, align 8, !tbaa !67, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %201 = load %struct.nish_array*, %struct.nish_array** %200, align 8, !tbaa !67
   store i64 0, i64* %forof.idx.8, align 8
   br label %forof.cond.8
 
@@ -23309,7 +23309,7 @@ if.then.10:
 if.end.10:
   %220 = bitcast %union.tagged* %n to %struct.N11*
   %221 = getelementptr inbounds %struct.N11, %struct.N11* %220, i32 0, i32 4
-  %222 = load %struct.nish_array*, %struct.nish_array** %221, align 8, !tbaa !73, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %222 = load %struct.nish_array*, %struct.nish_array** %221, align 8, !tbaa !73
   store i64 0, i64* %forof.idx.9, align 8
   br label %forof.cond.9
 
@@ -23357,7 +23357,7 @@ if.then.11:
 if.end.11:
   %241 = bitcast %union.tagged* %n to %struct.N12*
   %242 = getelementptr inbounds %struct.N12, %struct.N12* %241, i32 0, i32 5
-  %243 = load %struct.nish_array*, %struct.nish_array** %242, align 8, !tbaa !80, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %243 = load %struct.nish_array*, %struct.nish_array** %242, align 8, !tbaa !80
   store i64 0, i64* %forof.idx.10, align 8
   br label %forof.cond.10
 
@@ -23391,7 +23391,7 @@ forof.end.10:
 sw.case.11:
   %256 = bitcast %union.tagged* %n to %struct.N13*
   %257 = getelementptr inbounds %struct.N13, %struct.N13* %256, i32 0, i32 2
-  %258 = load %struct.nish_array*, %struct.nish_array** %257, align 8, !tbaa !85, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %258 = load %struct.nish_array*, %struct.nish_array** %257, align 8, !tbaa !85
   store i64 0, i64* %forof.idx.11, align 8
   br label %forof.cond.11
 
@@ -23439,7 +23439,7 @@ if.then.12:
 if.end.12:
   %277 = bitcast %union.tagged* %n to %struct.N14*
   %278 = getelementptr inbounds %struct.N14, %struct.N14* %277, i32 0, i32 3
-  %279 = load %struct.nish_array*, %struct.nish_array** %278, align 8, !tbaa !91, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %279 = load %struct.nish_array*, %struct.nish_array** %278, align 8, !tbaa !91
   store i64 0, i64* %forof.idx.12, align 8
   br label %forof.cond.12
 
@@ -23504,7 +23504,7 @@ if.end.14:
 sw.case.14:
   %304 = bitcast %union.tagged* %n to %struct.N17*
   %305 = getelementptr inbounds %struct.N17, %struct.N17* %304, i32 0, i32 2
-  %306 = load %struct.nish_array*, %struct.nish_array** %305, align 8, !tbaa !107, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %306 = load %struct.nish_array*, %struct.nish_array** %305, align 8, !tbaa !107
   store i64 0, i64* %forof.idx.13, align 8
   br label %forof.cond.13
 
@@ -23549,7 +23549,7 @@ if.then.15:
 if.end.15:
   %325 = bitcast %union.tagged* %n to %struct.N17*
   %326 = getelementptr inbounds %struct.N17, %struct.N17* %325, i32 0, i32 5
-  %327 = load %struct.nish_array*, %struct.nish_array** %326, align 8, !tbaa !110, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %327 = load %struct.nish_array*, %struct.nish_array** %326, align 8, !tbaa !110
   store i64 0, i64* %forof.idx.14, align 8
   br label %forof.cond.14
 
@@ -23597,7 +23597,7 @@ if.then.16:
 if.end.16:
   %346 = bitcast %union.tagged* %n to %struct.N18*
   %347 = getelementptr inbounds %struct.N18, %struct.N18* %346, i32 0, i32 3
-  %348 = load %struct.nish_array*, %struct.nish_array** %347, align 8, !tbaa !116, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %348 = load %struct.nish_array*, %struct.nish_array** %347, align 8, !tbaa !116
   store i64 0, i64* %forof.idx.15, align 8
   br label %forof.cond.15
 
@@ -23645,7 +23645,7 @@ if.then.17:
 if.end.17:
   %367 = bitcast %union.tagged* %n to %struct.N19*
   %368 = getelementptr inbounds %struct.N19, %struct.N19* %367, i32 0, i32 4
-  %369 = load %struct.nish_array*, %struct.nish_array** %368, align 8, !tbaa !122, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %369 = load %struct.nish_array*, %struct.nish_array** %368, align 8, !tbaa !122
   store i64 0, i64* %forof.idx.16, align 8
   br label %forof.cond.16
 
@@ -23679,7 +23679,7 @@ forof.end.16:
 sw.case.17:
   %382 = bitcast %union.tagged* %n to %struct.N21*
   %383 = getelementptr inbounds %struct.N21, %struct.N21* %382, i32 0, i32 3
-  %384 = load %struct.nish_array*, %struct.nish_array** %383, align 8, !tbaa !132, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %384 = load %struct.nish_array*, %struct.nish_array** %383, align 8, !tbaa !132
   store i64 0, i64* %forof.idx.17, align 8
   br label %forof.cond.17
 
@@ -23727,7 +23727,7 @@ if.then.18:
 if.end.18:
   %403 = bitcast %union.tagged* %n to %struct.N22*
   %404 = getelementptr inbounds %struct.N22, %struct.N22* %403, i32 0, i32 3
-  %405 = load %struct.nish_array*, %struct.nish_array** %404, align 8, !tbaa !138, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %405 = load %struct.nish_array*, %struct.nish_array** %404, align 8, !tbaa !138
   store i64 0, i64* %forof.idx.18, align 8
   br label %forof.cond.18
 
@@ -23772,7 +23772,7 @@ if.then.19:
 if.end.19:
   %424 = bitcast %union.tagged* %n to %struct.N22*
   %425 = getelementptr inbounds %struct.N22, %struct.N22* %424, i32 0, i32 6
-  %426 = load %struct.nish_array*, %struct.nish_array** %425, align 8, !tbaa !141, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %426 = load %struct.nish_array*, %struct.nish_array** %425, align 8, !tbaa !141
   store i64 0, i64* %forof.idx.19, align 8
   br label %forof.cond.19
 
@@ -23820,7 +23820,7 @@ if.then.20:
 if.end.20:
   %445 = bitcast %union.tagged* %n to %struct.N23*
   %446 = getelementptr inbounds %struct.N23, %struct.N23* %445, i32 0, i32 3
-  %447 = load %struct.nish_array*, %struct.nish_array** %446, align 8, !tbaa !146, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %447 = load %struct.nish_array*, %struct.nish_array** %446, align 8, !tbaa !146
   store i64 0, i64* %forof.idx.20, align 8
   br label %forof.cond.20
 
@@ -23871,7 +23871,7 @@ if.end.21:
 sw.case.21:
   %466 = bitcast %union.tagged* %n to %struct.N25*
   %467 = getelementptr inbounds %struct.N25, %struct.N25* %466, i32 0, i32 2
-  %468 = load %struct.nish_array*, %struct.nish_array** %467, align 8, !tbaa !157, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %468 = load %struct.nish_array*, %struct.nish_array** %467, align 8, !tbaa !157
   store i64 0, i64* %forof.idx.21, align 8
   br label %forof.cond.21
 
@@ -23919,7 +23919,7 @@ if.then.22:
 if.end.22:
   %487 = bitcast %union.tagged* %n to %struct.N26*
   %488 = getelementptr inbounds %struct.N26, %struct.N26* %487, i32 0, i32 3
-  %489 = load %struct.nish_array*, %struct.nish_array** %488, align 8, !tbaa !162, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %489 = load %struct.nish_array*, %struct.nish_array** %488, align 8, !tbaa !162
   store i64 0, i64* %forof.idx.22, align 8
   br label %forof.cond.22
 
@@ -23967,7 +23967,7 @@ if.then.23:
 if.end.23:
   %508 = bitcast %union.tagged* %n to %struct.N27*
   %509 = getelementptr inbounds %struct.N27, %struct.N27* %508, i32 0, i32 5
-  %510 = load %struct.nish_array*, %struct.nish_array** %509, align 8, !tbaa !170, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %510 = load %struct.nish_array*, %struct.nish_array** %509, align 8, !tbaa !170
   store i64 0, i64* %forof.idx.23, align 8
   br label %forof.cond.23
 
@@ -24001,7 +24001,7 @@ forof.end.23:
 sw.case.24:
   %523 = bitcast %union.tagged* %n to %struct.N29*
   %524 = getelementptr inbounds %struct.N29, %struct.N29* %523, i32 0, i32 2
-  %525 = load %struct.nish_array*, %struct.nish_array** %524, align 8, !tbaa !180, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %525 = load %struct.nish_array*, %struct.nish_array** %524, align 8, !tbaa !180
   store i64 0, i64* %forof.idx.24, align 8
   br label %forof.cond.24
 
@@ -24046,7 +24046,7 @@ if.then.24:
 if.end.24:
   %544 = bitcast %union.tagged* %n to %struct.N29*
   %545 = getelementptr inbounds %struct.N29, %struct.N29* %544, i32 0, i32 5
-  %546 = load %struct.nish_array*, %struct.nish_array** %545, align 8, !tbaa !183, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %546 = load %struct.nish_array*, %struct.nish_array** %545, align 8, !tbaa !183
   store i64 0, i64* %forof.idx.25, align 8
   br label %forof.cond.25
 
@@ -24111,7 +24111,7 @@ if.then.26:
 if.end.26:
   %571 = bitcast %union.tagged* %n to %struct.N31*
   %572 = getelementptr inbounds %struct.N31, %struct.N31* %571, i32 0, i32 4
-  %573 = load %struct.nish_array*, %struct.nish_array** %572, align 8, !tbaa !193, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %573 = load %struct.nish_array*, %struct.nish_array** %572, align 8, !tbaa !193
   store i64 0, i64* %forof.idx.26, align 8
   br label %forof.cond.26
 
@@ -24159,7 +24159,7 @@ if.then.27:
 if.end.27:
   %592 = bitcast %union.tagged* %n to %struct.N32*
   %593 = getelementptr inbounds %struct.N32, %struct.N32* %592, i32 0, i32 4
-  %594 = load %struct.nish_array*, %struct.nish_array** %593, align 8, !tbaa !199, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %594 = load %struct.nish_array*, %struct.nish_array** %593, align 8, !tbaa !199
   store i64 0, i64* %forof.idx.27, align 8
   br label %forof.cond.27
 
@@ -24193,7 +24193,7 @@ forof.end.27:
 sw.case.28:
   %607 = bitcast %union.tagged* %n to %struct.N33*
   %608 = getelementptr inbounds %struct.N33, %struct.N33* %607, i32 0, i32 3
-  %609 = load %struct.nish_array*, %struct.nish_array** %608, align 8, !tbaa !206, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %609 = load %struct.nish_array*, %struct.nish_array** %608, align 8, !tbaa !206
   store i64 0, i64* %forof.idx.28, align 8
   br label %forof.cond.28
 
@@ -24241,7 +24241,7 @@ if.then.28:
 if.end.28:
   %628 = bitcast %union.tagged* %n to %struct.N34*
   %629 = getelementptr inbounds %struct.N34, %struct.N34* %628, i32 0, i32 3
-  %630 = load %struct.nish_array*, %struct.nish_array** %629, align 8, !tbaa !211, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %630 = load %struct.nish_array*, %struct.nish_array** %629, align 8, !tbaa !211
   store i64 0, i64* %forof.idx.29, align 8
   br label %forof.cond.29
 
@@ -24306,7 +24306,7 @@ if.end.30:
 sw.case.31:
   %655 = bitcast %union.tagged* %n to %struct.N37*
   %656 = getelementptr inbounds %struct.N37, %struct.N37* %655, i32 0, i32 2
-  %657 = load %struct.nish_array*, %struct.nish_array** %656, align 8, !tbaa !227, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %657 = load %struct.nish_array*, %struct.nish_array** %656, align 8, !tbaa !227
   store i64 0, i64* %forof.idx.30, align 8
   br label %forof.cond.30
 
@@ -24351,7 +24351,7 @@ if.then.31:
 if.end.31:
   %676 = bitcast %union.tagged* %n to %struct.N37*
   %677 = getelementptr inbounds %struct.N37, %struct.N37* %676, i32 0, i32 5
-  %678 = load %struct.nish_array*, %struct.nish_array** %677, align 8, !tbaa !230, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %678 = load %struct.nish_array*, %struct.nish_array** %677, align 8, !tbaa !230
   store i64 0, i64* %forof.idx.31, align 8
   br label %forof.cond.31
 
@@ -24399,7 +24399,7 @@ if.then.32:
 if.end.32:
   %697 = bitcast %union.tagged* %n to %struct.N38*
   %698 = getelementptr inbounds %struct.N38, %struct.N38* %697, i32 0, i32 3
-  %699 = load %struct.nish_array*, %struct.nish_array** %698, align 8, !tbaa !236, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %699 = load %struct.nish_array*, %struct.nish_array** %698, align 8, !tbaa !236
   store i64 0, i64* %forof.idx.32, align 8
   br label %forof.cond.32
 
@@ -24447,7 +24447,7 @@ if.then.33:
 if.end.33:
   %718 = bitcast %union.tagged* %n to %struct.N39*
   %719 = getelementptr inbounds %struct.N39, %struct.N39* %718, i32 0, i32 5
-  %720 = load %struct.nish_array*, %struct.nish_array** %719, align 8, !tbaa !243, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %720 = load %struct.nish_array*, %struct.nish_array** %719, align 8, !tbaa !243
   store i64 0, i64* %forof.idx.33, align 8
   br label %forof.cond.33
 
@@ -24481,7 +24481,7 @@ forof.end.33:
 sw.case.34:
   %733 = bitcast %union.tagged* %n to %struct.N41*
   %734 = getelementptr inbounds %struct.N41, %struct.N41* %733, i32 0, i32 2
-  %735 = load %struct.nish_array*, %struct.nish_array** %734, align 8, !tbaa !251, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %735 = load %struct.nish_array*, %struct.nish_array** %734, align 8, !tbaa !251
   store i64 0, i64* %forof.idx.34, align 8
   br label %forof.cond.34
 
@@ -24543,7 +24543,7 @@ if.then.35:
 if.end.35:
   %760 = bitcast %union.tagged* %n to %struct.N42*
   %761 = getelementptr inbounds %struct.N42, %struct.N42* %760, i32 0, i32 4
-  %762 = load %struct.nish_array*, %struct.nish_array** %761, align 8, !tbaa !259, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %762 = load %struct.nish_array*, %struct.nish_array** %761, align 8, !tbaa !259
   store i64 0, i64* %forof.idx.35, align 8
   br label %forof.cond.35
 
@@ -24605,7 +24605,7 @@ if.then.37:
 if.end.37:
   %787 = bitcast %union.tagged* %n to %struct.N43*
   %788 = getelementptr inbounds %struct.N43, %struct.N43* %787, i32 0, i32 3
-  %789 = load %struct.nish_array*, %struct.nish_array** %788, align 8, !tbaa !266, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %789 = load %struct.nish_array*, %struct.nish_array** %788, align 8, !tbaa !266
   store i64 0, i64* %forof.idx.36, align 8
   br label %forof.cond.36
 
@@ -24653,7 +24653,7 @@ if.then.38:
 if.end.38:
   %808 = bitcast %union.tagged* %n to %struct.N44*
   %809 = getelementptr inbounds %struct.N44, %struct.N44* %808, i32 0, i32 4
-  %810 = load %struct.nish_array*, %struct.nish_array** %809, align 8, !tbaa !272, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %810 = load %struct.nish_array*, %struct.nish_array** %809, align 8, !tbaa !272
   store i64 0, i64* %forof.idx.37, align 8
   br label %forof.cond.37
 
@@ -24687,7 +24687,7 @@ forof.end.37:
 sw.case.38:
   %823 = bitcast %union.tagged* %n to %struct.N45*
   %824 = getelementptr inbounds %struct.N45, %struct.N45* %823, i32 0, i32 2
-  %825 = load %struct.nish_array*, %struct.nish_array** %824, align 8, !tbaa !277, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %825 = load %struct.nish_array*, %struct.nish_array** %824, align 8, !tbaa !277
   store i64 0, i64* %forof.idx.38, align 8
   br label %forof.cond.38
 
@@ -24735,7 +24735,7 @@ if.then.39:
 if.end.39:
   %844 = bitcast %union.tagged* %n to %struct.N46*
   %845 = getelementptr inbounds %struct.N46, %struct.N46* %844, i32 0, i32 3
-  %846 = load %struct.nish_array*, %struct.nish_array** %845, align 8, !tbaa !282, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %846 = load %struct.nish_array*, %struct.nish_array** %845, align 8, !tbaa !282
   store i64 0, i64* %forof.idx.39, align 8
   br label %forof.cond.39
 
@@ -24783,7 +24783,7 @@ if.then.40:
 if.end.40:
   %865 = bitcast %union.tagged* %n to %struct.N47*
   %866 = getelementptr inbounds %struct.N47, %struct.N47* %865, i32 0, i32 4
-  %867 = load %struct.nish_array*, %struct.nish_array** %866, align 8, !tbaa !289, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %867 = load %struct.nish_array*, %struct.nish_array** %866, align 8, !tbaa !289
   store i64 0, i64* %forof.idx.40, align 8
   br label %forof.cond.40
 
@@ -24831,7 +24831,7 @@ if.end.41:
 sw.case.41:
   %886 = bitcast %union.tagged* %n to %struct.N49*
   %887 = getelementptr inbounds %struct.N49, %struct.N49* %886, i32 0, i32 2
-  %888 = load %struct.nish_array*, %struct.nish_array** %887, align 8, !tbaa !300, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %888 = load %struct.nish_array*, %struct.nish_array** %887, align 8, !tbaa !300
   store i64 0, i64* %forof.idx.41, align 8
   br label %forof.cond.41
 
@@ -24876,7 +24876,7 @@ if.then.42:
 if.end.42:
   %907 = bitcast %union.tagged* %n to %struct.N49*
   %908 = getelementptr inbounds %struct.N49, %struct.N49* %907, i32 0, i32 5
-  %909 = load %struct.nish_array*, %struct.nish_array** %908, align 8, !tbaa !303, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %909 = load %struct.nish_array*, %struct.nish_array** %908, align 8, !tbaa !303
   store i64 0, i64* %forof.idx.42, align 8
   br label %forof.cond.42
 
@@ -24924,7 +24924,7 @@ if.then.43:
 if.end.43:
   %928 = bitcast %union.tagged* %n to %struct.N50*
   %929 = getelementptr inbounds %struct.N50, %struct.N50* %928, i32 0, i32 2
-  %930 = load %struct.nish_array*, %struct.nish_array** %929, align 8, !tbaa !307, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %930 = load %struct.nish_array*, %struct.nish_array** %929, align 8, !tbaa !307
   store i64 0, i64* %forof.idx.43, align 8
   br label %forof.cond.43
 
@@ -24972,7 +24972,7 @@ if.then.44:
 if.end.44:
   %949 = bitcast %union.tagged* %n to %struct.N51*
   %950 = getelementptr inbounds %struct.N51, %struct.N51* %949, i32 0, i32 4
-  %951 = load %struct.nish_array*, %struct.nish_array** %950, align 8, !tbaa !313, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %951 = load %struct.nish_array*, %struct.nish_array** %950, align 8, !tbaa !313
   store i64 0, i64* %forof.idx.44, align 8
   br label %forof.cond.44
 
@@ -25020,7 +25020,7 @@ if.then.45:
 if.end.45:
   %970 = bitcast %union.tagged* %n to %struct.N52*
   %971 = getelementptr inbounds %struct.N52, %struct.N52* %970, i32 0, i32 4
-  %972 = load %struct.nish_array*, %struct.nish_array** %971, align 8, !tbaa !319, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %972 = load %struct.nish_array*, %struct.nish_array** %971, align 8, !tbaa !319
   store i64 0, i64* %forof.idx.45, align 8
   br label %forof.cond.45
 
@@ -25054,7 +25054,7 @@ forof.end.45:
 sw.case.45:
   %985 = bitcast %union.tagged* %n to %struct.N53*
   %986 = getelementptr inbounds %struct.N53, %struct.N53* %985, i32 0, i32 2
-  %987 = load %struct.nish_array*, %struct.nish_array** %986, align 8, !tbaa !325, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %987 = load %struct.nish_array*, %struct.nish_array** %986, align 8, !tbaa !325
   store i64 0, i64* %forof.idx.46, align 8
   br label %forof.cond.46
 
@@ -25102,7 +25102,7 @@ if.then.46:
 if.end.46:
   %1006 = bitcast %union.tagged* %n to %struct.N54*
   %1007 = getelementptr inbounds %struct.N54, %struct.N54* %1006, i32 0, i32 4
-  %1008 = load %struct.nish_array*, %struct.nish_array** %1007, align 8, !tbaa !332, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %1008 = load %struct.nish_array*, %struct.nish_array** %1007, align 8, !tbaa !332
   store i64 0, i64* %forof.idx.47, align 8
   br label %forof.cond.47
 
@@ -25170,7 +25170,7 @@ if.end.48:
 sw.case.49:
   %1033 = bitcast %union.tagged* %n to %struct.N57*
   %1034 = getelementptr inbounds %struct.N57, %struct.N57* %1033, i32 0, i32 3
-  %1035 = load %struct.nish_array*, %struct.nish_array** %1034, align 8, !tbaa !348, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %1035 = load %struct.nish_array*, %struct.nish_array** %1034, align 8, !tbaa !348
   store i64 0, i64* %forof.idx.48, align 8
   br label %forof.cond.48
 
@@ -25215,7 +25215,7 @@ if.then.49:
 if.end.49:
   %1054 = bitcast %union.tagged* %n to %struct.N57*
   %1055 = getelementptr inbounds %struct.N57, %struct.N57* %1054, i32 0, i32 6
-  %1056 = load %struct.nish_array*, %struct.nish_array** %1055, align 8, !tbaa !351, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %1056 = load %struct.nish_array*, %struct.nish_array** %1055, align 8, !tbaa !351
   store i64 0, i64* %forof.idx.49, align 8
   br label %forof.cond.49
 
@@ -25263,7 +25263,7 @@ if.then.50:
 if.end.50:
   %1075 = bitcast %union.tagged* %n to %struct.N58*
   %1076 = getelementptr inbounds %struct.N58, %struct.N58* %1075, i32 0, i32 3
-  %1077 = load %struct.nish_array*, %struct.nish_array** %1076, align 8, !tbaa !356, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %1077 = load %struct.nish_array*, %struct.nish_array** %1076, align 8, !tbaa !356
   store i64 0, i64* %forof.idx.50, align 8
   br label %forof.cond.50
 
@@ -25311,7 +25311,7 @@ if.then.51:
 if.end.51:
   %1096 = bitcast %union.tagged* %n to %struct.N59*
   %1097 = getelementptr inbounds %struct.N59, %struct.N59* %1096, i32 0, i32 4
-  %1098 = load %struct.nish_array*, %struct.nish_array** %1097, align 8, !tbaa !362, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %1098 = load %struct.nish_array*, %struct.nish_array** %1097, align 8, !tbaa !362
   store i64 0, i64* %forof.idx.51, align 8
   br label %forof.cond.51
 
@@ -25345,7 +25345,7 @@ forof.end.51:
 sw.case.52:
   %1111 = bitcast %union.tagged* %n to %struct.N61*
   %1112 = getelementptr inbounds %struct.N61, %struct.N61* %1111, i32 0, i32 2
-  %1113 = load %struct.nish_array*, %struct.nish_array** %1112, align 8, !tbaa !371, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %1113 = load %struct.nish_array*, %struct.nish_array** %1112, align 8, !tbaa !371
   store i64 0, i64* %forof.idx.52, align 8
   br label %forof.cond.52
 
@@ -25407,7 +25407,7 @@ if.then.53:
 if.end.53:
   %1138 = bitcast %union.tagged* %n to %struct.N62*
   %1139 = getelementptr inbounds %struct.N62, %struct.N62* %1138, i32 0, i32 3
-  %1140 = load %struct.nish_array*, %struct.nish_array** %1139, align 8, !tbaa !378, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %1140 = load %struct.nish_array*, %struct.nish_array** %1139, align 8, !tbaa !378
   store i64 0, i64* %forof.idx.53, align 8
   br label %forof.cond.53
 
@@ -25452,7 +25452,7 @@ if.then.54:
 if.end.54:
   %1159 = bitcast %union.tagged* %n to %struct.N62*
   %1160 = getelementptr inbounds %struct.N62, %struct.N62* %1159, i32 0, i32 6
-  %1161 = load %struct.nish_array*, %struct.nish_array** %1160, align 8, !tbaa !381, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %1161 = load %struct.nish_array*, %struct.nish_array** %1160, align 8, !tbaa !381
   store i64 0, i64* %forof.idx.54, align 8
   br label %forof.cond.54
 
@@ -25517,7 +25517,7 @@ if.then.56:
 if.end.56:
   %1186 = bitcast %union.tagged* %n to %struct.N64*
   %1187 = getelementptr inbounds %struct.N64, %struct.N64* %1186, i32 0, i32 4
-  %1188 = load %struct.nish_array*, %struct.nish_array** %1187, align 8, !tbaa !392, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %1188 = load %struct.nish_array*, %struct.nish_array** %1187, align 8, !tbaa !392
   store i64 0, i64* %forof.idx.55, align 8
   br label %forof.cond.55
 
@@ -25551,7 +25551,7 @@ forof.end.55:
 sw.case.56:
   %1201 = bitcast %union.tagged* %n to %struct.N65*
   %1202 = getelementptr inbounds %struct.N65, %struct.N65* %1201, i32 0, i32 2
-  %1203 = load %struct.nish_array*, %struct.nish_array** %1202, align 8, !tbaa !397, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %1203 = load %struct.nish_array*, %struct.nish_array** %1202, align 8, !tbaa !397
   store i64 0, i64* %forof.idx.56, align 8
   br label %forof.cond.56
 
@@ -25599,7 +25599,7 @@ if.then.57:
 if.end.57:
   %1222 = bitcast %union.tagged* %n to %struct.N66*
   %1223 = getelementptr inbounds %struct.N66, %struct.N66* %1222, i32 0, i32 4
-  %1224 = load %struct.nish_array*, %struct.nish_array** %1223, align 8, !tbaa !403, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %1224 = load %struct.nish_array*, %struct.nish_array** %1223, align 8, !tbaa !403
   store i64 0, i64* %forof.idx.57, align 8
   br label %forof.cond.57
 
@@ -25647,7 +25647,7 @@ if.then.58:
 if.end.58:
   %1243 = bitcast %union.tagged* %n to %struct.N67*
   %1244 = getelementptr inbounds %struct.N67, %struct.N67* %1243, i32 0, i32 4
-  %1245 = load %struct.nish_array*, %struct.nish_array** %1244, align 8, !tbaa !409, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %1245 = load %struct.nish_array*, %struct.nish_array** %1244, align 8, !tbaa !409
   store i64 0, i64* %forof.idx.58, align 8
   br label %forof.cond.58
 
@@ -25695,7 +25695,7 @@ if.end.59:
 sw.case.59:
   %1264 = bitcast %union.tagged* %n to %struct.N69*
   %1265 = getelementptr inbounds %struct.N69, %struct.N69* %1264, i32 0, i32 3
-  %1266 = load %struct.nish_array*, %struct.nish_array** %1265, align 8, !tbaa !421, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %1266 = load %struct.nish_array*, %struct.nish_array** %1265, align 8, !tbaa !421
   store i64 0, i64* %forof.idx.59, align 8
   br label %forof.cond.59
 
@@ -25757,7 +25757,7 @@ if.then.61:
 if.end.61:
   %1291 = bitcast %union.tagged* %n to %struct.N70*
   %1292 = getelementptr inbounds %struct.N70, %struct.N70* %1291, i32 0, i32 2
-  %1293 = load %struct.nish_array*, %struct.nish_array** %1292, align 8, !tbaa !427, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %1293 = load %struct.nish_array*, %struct.nish_array** %1292, align 8, !tbaa !427
   store i64 0, i64* %forof.idx.60, align 8
   br label %forof.cond.60
 
@@ -25805,7 +25805,7 @@ if.then.62:
 if.end.62:
   %1312 = bitcast %union.tagged* %n to %struct.N71*
   %1313 = getelementptr inbounds %struct.N71, %struct.N71* %1312, i32 0, i32 4
-  %1314 = load %struct.nish_array*, %struct.nish_array** %1313, align 8, !tbaa !433, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %1314 = load %struct.nish_array*, %struct.nish_array** %1313, align 8, !tbaa !433
   store i64 0, i64* %forof.idx.61, align 8
   br label %forof.cond.61
 
@@ -25853,7 +25853,7 @@ if.then.63:
 if.end.63:
   %1333 = bitcast %union.tagged* %n to %struct.N72*
   %1334 = getelementptr inbounds %struct.N72, %struct.N72* %1333, i32 0, i32 5
-  %1335 = load %struct.nish_array*, %struct.nish_array** %1334, align 8, !tbaa !440, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %1335 = load %struct.nish_array*, %struct.nish_array** %1334, align 8, !tbaa !440
   store i64 0, i64* %forof.idx.62, align 8
   br label %forof.cond.62
 
@@ -25887,7 +25887,7 @@ forof.end.62:
 sw.case.63:
   %1348 = bitcast %union.tagged* %n to %struct.N73*
   %1349 = getelementptr inbounds %struct.N73, %struct.N73* %1348, i32 0, i32 2
-  %1350 = load %struct.nish_array*, %struct.nish_array** %1349, align 8, !tbaa !445, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %1350 = load %struct.nish_array*, %struct.nish_array** %1349, align 8, !tbaa !445
   store i64 0, i64* %forof.idx.63, align 8
   br label %forof.cond.63
 
@@ -25935,7 +25935,7 @@ if.then.64:
 if.end.64:
   %1369 = bitcast %union.tagged* %n to %struct.N74*
   %1370 = getelementptr inbounds %struct.N74, %struct.N74* %1369, i32 0, i32 3
-  %1371 = load %struct.nish_array*, %struct.nish_array** %1370, align 8, !tbaa !451, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %1371 = load %struct.nish_array*, %struct.nish_array** %1370, align 8, !tbaa !451
   store i64 0, i64* %forof.idx.64, align 8
   br label %forof.cond.64
 
@@ -26000,7 +26000,7 @@ if.end.66:
 sw.case.66:
   %1396 = bitcast %union.tagged* %n to %struct.N77*
   %1397 = getelementptr inbounds %struct.N77, %struct.N77* %1396, i32 0, i32 2
-  %1398 = load %struct.nish_array*, %struct.nish_array** %1397, align 8, !tbaa !467, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %1398 = load %struct.nish_array*, %struct.nish_array** %1397, align 8, !tbaa !467
   store i64 0, i64* %forof.idx.65, align 8
   br label %forof.cond.65
 
@@ -26045,7 +26045,7 @@ if.then.67:
 if.end.67:
   %1417 = bitcast %union.tagged* %n to %struct.N77*
   %1418 = getelementptr inbounds %struct.N77, %struct.N77* %1417, i32 0, i32 5
-  %1419 = load %struct.nish_array*, %struct.nish_array** %1418, align 8, !tbaa !470, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %1419 = load %struct.nish_array*, %struct.nish_array** %1418, align 8, !tbaa !470
   store i64 0, i64* %forof.idx.66, align 8
   br label %forof.cond.66
 
@@ -26093,7 +26093,7 @@ if.then.68:
 if.end.68:
   %1438 = bitcast %union.tagged* %n to %struct.N78*
   %1439 = getelementptr inbounds %struct.N78, %struct.N78* %1438, i32 0, i32 3
-  %1440 = load %struct.nish_array*, %struct.nish_array** %1439, align 8, !tbaa !476, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %1440 = load %struct.nish_array*, %struct.nish_array** %1439, align 8, !tbaa !476
   store i64 0, i64* %forof.idx.67, align 8
   br label %forof.cond.67
 
@@ -26141,7 +26141,7 @@ if.then.69:
 if.end.69:
   %1459 = bitcast %union.tagged* %n to %struct.N79*
   %1460 = getelementptr inbounds %struct.N79, %struct.N79* %1459, i32 0, i32 4
-  %1461 = load %struct.nish_array*, %struct.nish_array** %1460, align 8, !tbaa !482, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %1461 = load %struct.nish_array*, %struct.nish_array** %1460, align 8, !tbaa !482
   store i64 0, i64* %forof.idx.68, align 8
   br label %forof.cond.68
 
@@ -26175,7 +26175,7 @@ forof.end.68:
 sw.case.69:
   %1474 = bitcast %union.tagged* %n to %struct.N81*
   %1475 = getelementptr inbounds %struct.N81, %struct.N81* %1474, i32 0, i32 3
-  %1476 = load %struct.nish_array*, %struct.nish_array** %1475, align 8, !tbaa !492, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %1476 = load %struct.nish_array*, %struct.nish_array** %1475, align 8, !tbaa !492
   store i64 0, i64* %forof.idx.69, align 8
   br label %forof.cond.69
 
@@ -26223,7 +26223,7 @@ if.then.70:
 if.end.70:
   %1495 = bitcast %union.tagged* %n to %struct.N82*
   %1496 = getelementptr inbounds %struct.N82, %struct.N82* %1495, i32 0, i32 3
-  %1497 = load %struct.nish_array*, %struct.nish_array** %1496, align 8, !tbaa !498, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %1497 = load %struct.nish_array*, %struct.nish_array** %1496, align 8, !tbaa !498
   store i64 0, i64* %forof.idx.70, align 8
   br label %forof.cond.70
 
@@ -26268,7 +26268,7 @@ if.then.71:
 if.end.71:
   %1516 = bitcast %union.tagged* %n to %struct.N82*
   %1517 = getelementptr inbounds %struct.N82, %struct.N82* %1516, i32 0, i32 6
-  %1518 = load %struct.nish_array*, %struct.nish_array** %1517, align 8, !tbaa !501, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %1518 = load %struct.nish_array*, %struct.nish_array** %1517, align 8, !tbaa !501
   store i64 0, i64* %forof.idx.71, align 8
   br label %forof.cond.71
 
@@ -26316,7 +26316,7 @@ if.then.72:
 if.end.72:
   %1537 = bitcast %union.tagged* %n to %struct.N83*
   %1538 = getelementptr inbounds %struct.N83, %struct.N83* %1537, i32 0, i32 3
-  %1539 = load %struct.nish_array*, %struct.nish_array** %1538, align 8, !tbaa !506, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %1539 = load %struct.nish_array*, %struct.nish_array** %1538, align 8, !tbaa !506
   store i64 0, i64* %forof.idx.72, align 8
   br label %forof.cond.72
 
@@ -26367,7 +26367,7 @@ if.end.73:
 sw.case.73:
   %1558 = bitcast %union.tagged* %n to %struct.N85*
   %1559 = getelementptr inbounds %struct.N85, %struct.N85* %1558, i32 0, i32 2
-  %1560 = load %struct.nish_array*, %struct.nish_array** %1559, align 8, !tbaa !517, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %1560 = load %struct.nish_array*, %struct.nish_array** %1559, align 8, !tbaa !517
   store i64 0, i64* %forof.idx.73, align 8
   br label %forof.cond.73
 
@@ -26415,7 +26415,7 @@ if.then.74:
 if.end.74:
   %1579 = bitcast %union.tagged* %n to %struct.N86*
   %1580 = getelementptr inbounds %struct.N86, %struct.N86* %1579, i32 0, i32 3
-  %1581 = load %struct.nish_array*, %struct.nish_array** %1580, align 8, !tbaa !522, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %1581 = load %struct.nish_array*, %struct.nish_array** %1580, align 8, !tbaa !522
   store i64 0, i64* %forof.idx.74, align 8
   br label %forof.cond.74
 
@@ -26463,7 +26463,7 @@ if.then.75:
 if.end.75:
   %1600 = bitcast %union.tagged* %n to %struct.N87*
   %1601 = getelementptr inbounds %struct.N87, %struct.N87* %1600, i32 0, i32 5
-  %1602 = load %struct.nish_array*, %struct.nish_array** %1601, align 8, !tbaa !530, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %1602 = load %struct.nish_array*, %struct.nish_array** %1601, align 8, !tbaa !530
   store i64 0, i64* %forof.idx.75, align 8
   br label %forof.cond.75
 
@@ -26497,7 +26497,7 @@ forof.end.75:
 sw.case.76:
   %1615 = bitcast %union.tagged* %n to %struct.N89*
   %1616 = getelementptr inbounds %struct.N89, %struct.N89* %1615, i32 0, i32 2
-  %1617 = load %struct.nish_array*, %struct.nish_array** %1616, align 8, !tbaa !540, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %1617 = load %struct.nish_array*, %struct.nish_array** %1616, align 8, !tbaa !540
   store i64 0, i64* %forof.idx.76, align 8
   br label %forof.cond.76
 
@@ -26542,7 +26542,7 @@ if.then.76:
 if.end.76:
   %1636 = bitcast %union.tagged* %n to %struct.N89*
   %1637 = getelementptr inbounds %struct.N89, %struct.N89* %1636, i32 0, i32 5
-  %1638 = load %struct.nish_array*, %struct.nish_array** %1637, align 8, !tbaa !543, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %1638 = load %struct.nish_array*, %struct.nish_array** %1637, align 8, !tbaa !543
   store i64 0, i64* %forof.idx.77, align 8
   br label %forof.cond.77
 
@@ -26607,7 +26607,7 @@ if.then.78:
 if.end.78:
   %1663 = bitcast %union.tagged* %n to %struct.N91*
   %1664 = getelementptr inbounds %struct.N91, %struct.N91* %1663, i32 0, i32 4
-  %1665 = load %struct.nish_array*, %struct.nish_array** %1664, align 8, !tbaa !553, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %1665 = load %struct.nish_array*, %struct.nish_array** %1664, align 8, !tbaa !553
   store i64 0, i64* %forof.idx.78, align 8
   br label %forof.cond.78
 
@@ -26655,7 +26655,7 @@ if.then.79:
 if.end.79:
   %1684 = bitcast %union.tagged* %n to %struct.N92*
   %1685 = getelementptr inbounds %struct.N92, %struct.N92* %1684, i32 0, i32 4
-  %1686 = load %struct.nish_array*, %struct.nish_array** %1685, align 8, !tbaa !559, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %1686 = load %struct.nish_array*, %struct.nish_array** %1685, align 8, !tbaa !559
   store i64 0, i64* %forof.idx.79, align 8
   br label %forof.cond.79
 
@@ -26689,7 +26689,7 @@ forof.end.79:
 sw.case.80:
   %1699 = bitcast %union.tagged* %n to %struct.N93*
   %1700 = getelementptr inbounds %struct.N93, %struct.N93* %1699, i32 0, i32 3
-  %1701 = load %struct.nish_array*, %struct.nish_array** %1700, align 8, !tbaa !566, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %1701 = load %struct.nish_array*, %struct.nish_array** %1700, align 8, !tbaa !566
   store i64 0, i64* %forof.idx.80, align 8
   br label %forof.cond.80
 
@@ -26737,7 +26737,7 @@ if.then.80:
 if.end.80:
   %1720 = bitcast %union.tagged* %n to %struct.N94*
   %1721 = getelementptr inbounds %struct.N94, %struct.N94* %1720, i32 0, i32 3
-  %1722 = load %struct.nish_array*, %struct.nish_array** %1721, align 8, !tbaa !571, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %1722 = load %struct.nish_array*, %struct.nish_array** %1721, align 8, !tbaa !571
   store i64 0, i64* %forof.idx.81, align 8
   br label %forof.cond.81
 
@@ -26802,7 +26802,7 @@ if.end.82:
 sw.case.83:
   %1747 = bitcast %union.tagged* %n to %struct.N97*
   %1748 = getelementptr inbounds %struct.N97, %struct.N97* %1747, i32 0, i32 2
-  %1749 = load %struct.nish_array*, %struct.nish_array** %1748, align 8, !tbaa !587, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %1749 = load %struct.nish_array*, %struct.nish_array** %1748, align 8, !tbaa !587
   store i64 0, i64* %forof.idx.82, align 8
   br label %forof.cond.82
 
@@ -26847,7 +26847,7 @@ if.then.83:
 if.end.83:
   %1768 = bitcast %union.tagged* %n to %struct.N97*
   %1769 = getelementptr inbounds %struct.N97, %struct.N97* %1768, i32 0, i32 5
-  %1770 = load %struct.nish_array*, %struct.nish_array** %1769, align 8, !tbaa !590, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %1770 = load %struct.nish_array*, %struct.nish_array** %1769, align 8, !tbaa !590
   store i64 0, i64* %forof.idx.83, align 8
   br label %forof.cond.83
 
@@ -26895,7 +26895,7 @@ if.then.84:
 if.end.84:
   %1789 = bitcast %union.tagged* %n to %struct.N98*
   %1790 = getelementptr inbounds %struct.N98, %struct.N98* %1789, i32 0, i32 3
-  %1791 = load %struct.nish_array*, %struct.nish_array** %1790, align 8, !tbaa !596, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %1791 = load %struct.nish_array*, %struct.nish_array** %1790, align 8, !tbaa !596
   store i64 0, i64* %forof.idx.84, align 8
   br label %forof.cond.84
 
@@ -26943,7 +26943,7 @@ if.then.85:
 if.end.85:
   %1810 = bitcast %union.tagged* %n to %struct.N99*
   %1811 = getelementptr inbounds %struct.N99, %struct.N99* %1810, i32 0, i32 5
-  %1812 = load %struct.nish_array*, %struct.nish_array** %1811, align 8, !tbaa !603, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %1812 = load %struct.nish_array*, %struct.nish_array** %1811, align 8, !tbaa !603
   store i64 0, i64* %forof.idx.85, align 8
   br label %forof.cond.85
 
@@ -26977,7 +26977,7 @@ forof.end.85:
 sw.case.86:
   %1825 = bitcast %union.tagged* %n to %struct.N101*
   %1826 = getelementptr inbounds %struct.N101, %struct.N101* %1825, i32 0, i32 2
-  %1827 = load %struct.nish_array*, %struct.nish_array** %1826, align 8, !tbaa !611, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %1827 = load %struct.nish_array*, %struct.nish_array** %1826, align 8, !tbaa !611
   store i64 0, i64* %forof.idx.86, align 8
   br label %forof.cond.86
 
@@ -27039,7 +27039,7 @@ if.then.87:
 if.end.87:
   %1852 = bitcast %union.tagged* %n to %struct.N102*
   %1853 = getelementptr inbounds %struct.N102, %struct.N102* %1852, i32 0, i32 4
-  %1854 = load %struct.nish_array*, %struct.nish_array** %1853, align 8, !tbaa !619, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %1854 = load %struct.nish_array*, %struct.nish_array** %1853, align 8, !tbaa !619
   store i64 0, i64* %forof.idx.87, align 8
   br label %forof.cond.87
 
@@ -27101,7 +27101,7 @@ if.then.89:
 if.end.89:
   %1879 = bitcast %union.tagged* %n to %struct.N103*
   %1880 = getelementptr inbounds %struct.N103, %struct.N103* %1879, i32 0, i32 3
-  %1881 = load %struct.nish_array*, %struct.nish_array** %1880, align 8, !tbaa !626, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %1881 = load %struct.nish_array*, %struct.nish_array** %1880, align 8, !tbaa !626
   store i64 0, i64* %forof.idx.88, align 8
   br label %forof.cond.88
 
@@ -27149,7 +27149,7 @@ if.then.90:
 if.end.90:
   %1900 = bitcast %union.tagged* %n to %struct.N104*
   %1901 = getelementptr inbounds %struct.N104, %struct.N104* %1900, i32 0, i32 4
-  %1902 = load %struct.nish_array*, %struct.nish_array** %1901, align 8, !tbaa !632, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %1902 = load %struct.nish_array*, %struct.nish_array** %1901, align 8, !tbaa !632
   store i64 0, i64* %forof.idx.89, align 8
   br label %forof.cond.89
 
@@ -27183,7 +27183,7 @@ forof.end.89:
 sw.case.90:
   %1915 = bitcast %union.tagged* %n to %struct.N105*
   %1916 = getelementptr inbounds %struct.N105, %struct.N105* %1915, i32 0, i32 2
-  %1917 = load %struct.nish_array*, %struct.nish_array** %1916, align 8, !tbaa !637, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %1917 = load %struct.nish_array*, %struct.nish_array** %1916, align 8, !tbaa !637
   store i64 0, i64* %forof.idx.90, align 8
   br label %forof.cond.90
 
@@ -27231,7 +27231,7 @@ if.then.91:
 if.end.91:
   %1936 = bitcast %union.tagged* %n to %struct.N106*
   %1937 = getelementptr inbounds %struct.N106, %struct.N106* %1936, i32 0, i32 3
-  %1938 = load %struct.nish_array*, %struct.nish_array** %1937, align 8, !tbaa !642, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %1938 = load %struct.nish_array*, %struct.nish_array** %1937, align 8, !tbaa !642
   store i64 0, i64* %forof.idx.91, align 8
   br label %forof.cond.91
 
@@ -27279,7 +27279,7 @@ if.then.92:
 if.end.92:
   %1957 = bitcast %union.tagged* %n to %struct.N107*
   %1958 = getelementptr inbounds %struct.N107, %struct.N107* %1957, i32 0, i32 4
-  %1959 = load %struct.nish_array*, %struct.nish_array** %1958, align 8, !tbaa !649, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %1959 = load %struct.nish_array*, %struct.nish_array** %1958, align 8, !tbaa !649
   store i64 0, i64* %forof.idx.92, align 8
   br label %forof.cond.92
 
@@ -27327,7 +27327,7 @@ if.end.93:
 sw.case.93:
   %1978 = bitcast %union.tagged* %n to %struct.N109*
   %1979 = getelementptr inbounds %struct.N109, %struct.N109* %1978, i32 0, i32 2
-  %1980 = load %struct.nish_array*, %struct.nish_array** %1979, align 8, !tbaa !660, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %1980 = load %struct.nish_array*, %struct.nish_array** %1979, align 8, !tbaa !660
   store i64 0, i64* %forof.idx.93, align 8
   br label %forof.cond.93
 
@@ -27372,7 +27372,7 @@ if.then.94:
 if.end.94:
   %1999 = bitcast %union.tagged* %n to %struct.N109*
   %2000 = getelementptr inbounds %struct.N109, %struct.N109* %1999, i32 0, i32 5
-  %2001 = load %struct.nish_array*, %struct.nish_array** %2000, align 8, !tbaa !663, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %2001 = load %struct.nish_array*, %struct.nish_array** %2000, align 8, !tbaa !663
   store i64 0, i64* %forof.idx.94, align 8
   br label %forof.cond.94
 
@@ -27420,7 +27420,7 @@ if.then.95:
 if.end.95:
   %2020 = bitcast %union.tagged* %n to %struct.N110*
   %2021 = getelementptr inbounds %struct.N110, %struct.N110* %2020, i32 0, i32 2
-  %2022 = load %struct.nish_array*, %struct.nish_array** %2021, align 8, !tbaa !667, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %2022 = load %struct.nish_array*, %struct.nish_array** %2021, align 8, !tbaa !667
   store i64 0, i64* %forof.idx.95, align 8
   br label %forof.cond.95
 
@@ -27468,7 +27468,7 @@ if.then.96:
 if.end.96:
   %2041 = bitcast %union.tagged* %n to %struct.N111*
   %2042 = getelementptr inbounds %struct.N111, %struct.N111* %2041, i32 0, i32 4
-  %2043 = load %struct.nish_array*, %struct.nish_array** %2042, align 8, !tbaa !673, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %2043 = load %struct.nish_array*, %struct.nish_array** %2042, align 8, !tbaa !673
   store i64 0, i64* %forof.idx.96, align 8
   br label %forof.cond.96
 
@@ -27516,7 +27516,7 @@ if.then.97:
 if.end.97:
   %2062 = bitcast %union.tagged* %n to %struct.N112*
   %2063 = getelementptr inbounds %struct.N112, %struct.N112* %2062, i32 0, i32 4
-  %2064 = load %struct.nish_array*, %struct.nish_array** %2063, align 8, !tbaa !679, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %2064 = load %struct.nish_array*, %struct.nish_array** %2063, align 8, !tbaa !679
   store i64 0, i64* %forof.idx.97, align 8
   br label %forof.cond.97
 
@@ -27550,7 +27550,7 @@ forof.end.97:
 sw.case.97:
   %2077 = bitcast %union.tagged* %n to %struct.N113*
   %2078 = getelementptr inbounds %struct.N113, %struct.N113* %2077, i32 0, i32 2
-  %2079 = load %struct.nish_array*, %struct.nish_array** %2078, align 8, !tbaa !685, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %2079 = load %struct.nish_array*, %struct.nish_array** %2078, align 8, !tbaa !685
   store i64 0, i64* %forof.idx.98, align 8
   br label %forof.cond.98
 
@@ -27598,7 +27598,7 @@ if.then.98:
 if.end.98:
   %2098 = bitcast %union.tagged* %n to %struct.N114*
   %2099 = getelementptr inbounds %struct.N114, %struct.N114* %2098, i32 0, i32 4
-  %2100 = load %struct.nish_array*, %struct.nish_array** %2099, align 8, !tbaa !692, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %2100 = load %struct.nish_array*, %struct.nish_array** %2099, align 8, !tbaa !692
   store i64 0, i64* %forof.idx.99, align 8
   br label %forof.cond.99
 
@@ -27666,7 +27666,7 @@ if.end.100:
 sw.case.101:
   %2125 = bitcast %union.tagged* %n to %struct.N117*
   %2126 = getelementptr inbounds %struct.N117, %struct.N117* %2125, i32 0, i32 3
-  %2127 = load %struct.nish_array*, %struct.nish_array** %2126, align 8, !tbaa !708, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %2127 = load %struct.nish_array*, %struct.nish_array** %2126, align 8, !tbaa !708
   store i64 0, i64* %forof.idx.100, align 8
   br label %forof.cond.100
 
@@ -27711,7 +27711,7 @@ if.then.101:
 if.end.101:
   %2146 = bitcast %union.tagged* %n to %struct.N117*
   %2147 = getelementptr inbounds %struct.N117, %struct.N117* %2146, i32 0, i32 6
-  %2148 = load %struct.nish_array*, %struct.nish_array** %2147, align 8, !tbaa !711, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %2148 = load %struct.nish_array*, %struct.nish_array** %2147, align 8, !tbaa !711
   store i64 0, i64* %forof.idx.101, align 8
   br label %forof.cond.101
 
@@ -27759,7 +27759,7 @@ if.then.102:
 if.end.102:
   %2167 = bitcast %union.tagged* %n to %struct.N118*
   %2168 = getelementptr inbounds %struct.N118, %struct.N118* %2167, i32 0, i32 3
-  %2169 = load %struct.nish_array*, %struct.nish_array** %2168, align 8, !tbaa !716, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %2169 = load %struct.nish_array*, %struct.nish_array** %2168, align 8, !tbaa !716
   store i64 0, i64* %forof.idx.102, align 8
   br label %forof.cond.102
 
@@ -27807,7 +27807,7 @@ if.then.103:
 if.end.103:
   %2188 = bitcast %union.tagged* %n to %struct.N119*
   %2189 = getelementptr inbounds %struct.N119, %struct.N119* %2188, i32 0, i32 4
-  %2190 = load %struct.nish_array*, %struct.nish_array** %2189, align 8, !tbaa !722, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %2190 = load %struct.nish_array*, %struct.nish_array** %2189, align 8, !tbaa !722
   store i64 0, i64* %forof.idx.103, align 8
   br label %forof.cond.103
 
@@ -27841,7 +27841,7 @@ forof.end.103:
 sw.case.104:
   %2203 = bitcast %union.tagged* %n to %struct.N121*
   %2204 = getelementptr inbounds %struct.N121, %struct.N121* %2203, i32 0, i32 2
-  %2205 = load %struct.nish_array*, %struct.nish_array** %2204, align 8, !tbaa !731, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %2205 = load %struct.nish_array*, %struct.nish_array** %2204, align 8, !tbaa !731
   store i64 0, i64* %forof.idx.104, align 8
   br label %forof.cond.104
 
@@ -27903,7 +27903,7 @@ if.then.105:
 if.end.105:
   %2230 = bitcast %union.tagged* %n to %struct.N122*
   %2231 = getelementptr inbounds %struct.N122, %struct.N122* %2230, i32 0, i32 3
-  %2232 = load %struct.nish_array*, %struct.nish_array** %2231, align 8, !tbaa !738, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %2232 = load %struct.nish_array*, %struct.nish_array** %2231, align 8, !tbaa !738
   store i64 0, i64* %forof.idx.105, align 8
   br label %forof.cond.105
 
@@ -27948,7 +27948,7 @@ if.then.106:
 if.end.106:
   %2251 = bitcast %union.tagged* %n to %struct.N122*
   %2252 = getelementptr inbounds %struct.N122, %struct.N122* %2251, i32 0, i32 6
-  %2253 = load %struct.nish_array*, %struct.nish_array** %2252, align 8, !tbaa !741, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %2253 = load %struct.nish_array*, %struct.nish_array** %2252, align 8, !tbaa !741
   store i64 0, i64* %forof.idx.106, align 8
   br label %forof.cond.106
 
@@ -28013,7 +28013,7 @@ if.then.108:
 if.end.108:
   %2278 = bitcast %union.tagged* %n to %struct.N124*
   %2279 = getelementptr inbounds %struct.N124, %struct.N124* %2278, i32 0, i32 4
-  %2280 = load %struct.nish_array*, %struct.nish_array** %2279, align 8, !tbaa !752, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %2280 = load %struct.nish_array*, %struct.nish_array** %2279, align 8, !tbaa !752
   store i64 0, i64* %forof.idx.107, align 8
   br label %forof.cond.107
 
@@ -28047,7 +28047,7 @@ forof.end.107:
 sw.case.108:
   %2293 = bitcast %union.tagged* %n to %struct.N125*
   %2294 = getelementptr inbounds %struct.N125, %struct.N125* %2293, i32 0, i32 2
-  %2295 = load %struct.nish_array*, %struct.nish_array** %2294, align 8, !tbaa !757, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %2295 = load %struct.nish_array*, %struct.nish_array** %2294, align 8, !tbaa !757
   store i64 0, i64* %forof.idx.108, align 8
   br label %forof.cond.108
 
@@ -28095,7 +28095,7 @@ if.then.109:
 if.end.109:
   %2314 = bitcast %union.tagged* %n to %struct.N126*
   %2315 = getelementptr inbounds %struct.N126, %struct.N126* %2314, i32 0, i32 4
-  %2316 = load %struct.nish_array*, %struct.nish_array** %2315, align 8, !tbaa !763, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %2316 = load %struct.nish_array*, %struct.nish_array** %2315, align 8, !tbaa !763
   store i64 0, i64* %forof.idx.109, align 8
   br label %forof.cond.109
 
@@ -28143,7 +28143,7 @@ if.then.110:
 if.end.110:
   %2335 = bitcast %union.tagged* %n to %struct.N127*
   %2336 = getelementptr inbounds %struct.N127, %struct.N127* %2335, i32 0, i32 4
-  %2337 = load %struct.nish_array*, %struct.nish_array** %2336, align 8, !tbaa !769, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %2337 = load %struct.nish_array*, %struct.nish_array** %2336, align 8, !tbaa !769
   store i64 0, i64* %forof.idx.110, align 8
   br label %forof.cond.110
 
@@ -28191,7 +28191,7 @@ if.end.111:
 sw.case.111:
   %2356 = bitcast %union.tagged* %n to %struct.N129*
   %2357 = getelementptr inbounds %struct.N129, %struct.N129* %2356, i32 0, i32 3
-  %2358 = load %struct.nish_array*, %struct.nish_array** %2357, align 8, !tbaa !781, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %2358 = load %struct.nish_array*, %struct.nish_array** %2357, align 8, !tbaa !781
   store i64 0, i64* %forof.idx.111, align 8
   br label %forof.cond.111
 
@@ -28253,7 +28253,7 @@ if.then.113:
 if.end.113:
   %2383 = bitcast %union.tagged* %n to %struct.N130*
   %2384 = getelementptr inbounds %struct.N130, %struct.N130* %2383, i32 0, i32 2
-  %2385 = load %struct.nish_array*, %struct.nish_array** %2384, align 8, !tbaa !787, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %2385 = load %struct.nish_array*, %struct.nish_array** %2384, align 8, !tbaa !787
   store i64 0, i64* %forof.idx.112, align 8
   br label %forof.cond.112
 
@@ -28301,7 +28301,7 @@ if.then.114:
 if.end.114:
   %2404 = bitcast %union.tagged* %n to %struct.N131*
   %2405 = getelementptr inbounds %struct.N131, %struct.N131* %2404, i32 0, i32 4
-  %2406 = load %struct.nish_array*, %struct.nish_array** %2405, align 8, !tbaa !793, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %2406 = load %struct.nish_array*, %struct.nish_array** %2405, align 8, !tbaa !793
   store i64 0, i64* %forof.idx.113, align 8
   br label %forof.cond.113
 
@@ -28349,7 +28349,7 @@ if.then.115:
 if.end.115:
   %2425 = bitcast %union.tagged* %n to %struct.N132*
   %2426 = getelementptr inbounds %struct.N132, %struct.N132* %2425, i32 0, i32 5
-  %2427 = load %struct.nish_array*, %struct.nish_array** %2426, align 8, !tbaa !800, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %2427 = load %struct.nish_array*, %struct.nish_array** %2426, align 8, !tbaa !800
   store i64 0, i64* %forof.idx.114, align 8
   br label %forof.cond.114
 
@@ -28383,7 +28383,7 @@ forof.end.114:
 sw.case.115:
   %2440 = bitcast %union.tagged* %n to %struct.N133*
   %2441 = getelementptr inbounds %struct.N133, %struct.N133* %2440, i32 0, i32 2
-  %2442 = load %struct.nish_array*, %struct.nish_array** %2441, align 8, !tbaa !805, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %2442 = load %struct.nish_array*, %struct.nish_array** %2441, align 8, !tbaa !805
   store i64 0, i64* %forof.idx.115, align 8
   br label %forof.cond.115
 
@@ -28431,7 +28431,7 @@ if.then.116:
 if.end.116:
   %2461 = bitcast %union.tagged* %n to %struct.N134*
   %2462 = getelementptr inbounds %struct.N134, %struct.N134* %2461, i32 0, i32 3
-  %2463 = load %struct.nish_array*, %struct.nish_array** %2462, align 8, !tbaa !811, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %2463 = load %struct.nish_array*, %struct.nish_array** %2462, align 8, !tbaa !811
   store i64 0, i64* %forof.idx.116, align 8
   br label %forof.cond.116
 
@@ -28496,7 +28496,7 @@ if.end.118:
 sw.case.118:
   %2488 = bitcast %union.tagged* %n to %struct.N137*
   %2489 = getelementptr inbounds %struct.N137, %struct.N137* %2488, i32 0, i32 2
-  %2490 = load %struct.nish_array*, %struct.nish_array** %2489, align 8, !tbaa !827, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %2490 = load %struct.nish_array*, %struct.nish_array** %2489, align 8, !tbaa !827
   store i64 0, i64* %forof.idx.117, align 8
   br label %forof.cond.117
 
@@ -28541,7 +28541,7 @@ if.then.119:
 if.end.119:
   %2509 = bitcast %union.tagged* %n to %struct.N137*
   %2510 = getelementptr inbounds %struct.N137, %struct.N137* %2509, i32 0, i32 5
-  %2511 = load %struct.nish_array*, %struct.nish_array** %2510, align 8, !tbaa !830, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %2511 = load %struct.nish_array*, %struct.nish_array** %2510, align 8, !tbaa !830
   store i64 0, i64* %forof.idx.118, align 8
   br label %forof.cond.118
 
@@ -28589,7 +28589,7 @@ if.then.120:
 if.end.120:
   %2530 = bitcast %union.tagged* %n to %struct.N138*
   %2531 = getelementptr inbounds %struct.N138, %struct.N138* %2530, i32 0, i32 3
-  %2532 = load %struct.nish_array*, %struct.nish_array** %2531, align 8, !tbaa !836, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %2532 = load %struct.nish_array*, %struct.nish_array** %2531, align 8, !tbaa !836
   store i64 0, i64* %forof.idx.119, align 8
   br label %forof.cond.119
 
@@ -28637,7 +28637,7 @@ if.then.121:
 if.end.121:
   %2551 = bitcast %union.tagged* %n to %struct.N139*
   %2552 = getelementptr inbounds %struct.N139, %struct.N139* %2551, i32 0, i32 4
-  %2553 = load %struct.nish_array*, %struct.nish_array** %2552, align 8, !tbaa !842, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %2553 = load %struct.nish_array*, %struct.nish_array** %2552, align 8, !tbaa !842
   store i64 0, i64* %forof.idx.120, align 8
   br label %forof.cond.120
 
@@ -28671,7 +28671,7 @@ forof.end.120:
 sw.case.121:
   %2566 = bitcast %union.tagged* %n to %struct.N141*
   %2567 = getelementptr inbounds %struct.N141, %struct.N141* %2566, i32 0, i32 3
-  %2568 = load %struct.nish_array*, %struct.nish_array** %2567, align 8, !tbaa !852, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %2568 = load %struct.nish_array*, %struct.nish_array** %2567, align 8, !tbaa !852
   store i64 0, i64* %forof.idx.121, align 8
   br label %forof.cond.121
 
@@ -28719,7 +28719,7 @@ if.then.122:
 if.end.122:
   %2587 = bitcast %union.tagged* %n to %struct.N142*
   %2588 = getelementptr inbounds %struct.N142, %struct.N142* %2587, i32 0, i32 3
-  %2589 = load %struct.nish_array*, %struct.nish_array** %2588, align 8, !tbaa !858, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %2589 = load %struct.nish_array*, %struct.nish_array** %2588, align 8, !tbaa !858
   store i64 0, i64* %forof.idx.122, align 8
   br label %forof.cond.122
 
@@ -28764,7 +28764,7 @@ if.then.123:
 if.end.123:
   %2608 = bitcast %union.tagged* %n to %struct.N142*
   %2609 = getelementptr inbounds %struct.N142, %struct.N142* %2608, i32 0, i32 6
-  %2610 = load %struct.nish_array*, %struct.nish_array** %2609, align 8, !tbaa !861, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %2610 = load %struct.nish_array*, %struct.nish_array** %2609, align 8, !tbaa !861
   store i64 0, i64* %forof.idx.123, align 8
   br label %forof.cond.123
 
@@ -28812,7 +28812,7 @@ if.then.124:
 if.end.124:
   %2629 = bitcast %union.tagged* %n to %struct.N143*
   %2630 = getelementptr inbounds %struct.N143, %struct.N143* %2629, i32 0, i32 3
-  %2631 = load %struct.nish_array*, %struct.nish_array** %2630, align 8, !tbaa !866, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %2631 = load %struct.nish_array*, %struct.nish_array** %2630, align 8, !tbaa !866
   store i64 0, i64* %forof.idx.124, align 8
   br label %forof.cond.124
 
@@ -28863,7 +28863,7 @@ if.end.125:
 sw.case.125:
   %2650 = bitcast %union.tagged* %n to %struct.N145*
   %2651 = getelementptr inbounds %struct.N145, %struct.N145* %2650, i32 0, i32 2
-  %2652 = load %struct.nish_array*, %struct.nish_array** %2651, align 8, !tbaa !877, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %2652 = load %struct.nish_array*, %struct.nish_array** %2651, align 8, !tbaa !877
   store i64 0, i64* %forof.idx.125, align 8
   br label %forof.cond.125
 
@@ -28911,7 +28911,7 @@ if.then.126:
 if.end.126:
   %2671 = bitcast %union.tagged* %n to %struct.N146*
   %2672 = getelementptr inbounds %struct.N146, %struct.N146* %2671, i32 0, i32 3
-  %2673 = load %struct.nish_array*, %struct.nish_array** %2672, align 8, !tbaa !882, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %2673 = load %struct.nish_array*, %struct.nish_array** %2672, align 8, !tbaa !882
   store i64 0, i64* %forof.idx.126, align 8
   br label %forof.cond.126
 
@@ -28959,7 +28959,7 @@ if.then.127:
 if.end.127:
   %2692 = bitcast %union.tagged* %n to %struct.N147*
   %2693 = getelementptr inbounds %struct.N147, %struct.N147* %2692, i32 0, i32 5
-  %2694 = load %struct.nish_array*, %struct.nish_array** %2693, align 8, !tbaa !890, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %2694 = load %struct.nish_array*, %struct.nish_array** %2693, align 8, !tbaa !890
   store i64 0, i64* %forof.idx.127, align 8
   br label %forof.cond.127
 
@@ -28993,7 +28993,7 @@ forof.end.127:
 sw.case.128:
   %2707 = bitcast %union.tagged* %n to %struct.N149*
   %2708 = getelementptr inbounds %struct.N149, %struct.N149* %2707, i32 0, i32 2
-  %2709 = load %struct.nish_array*, %struct.nish_array** %2708, align 8, !tbaa !900, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %2709 = load %struct.nish_array*, %struct.nish_array** %2708, align 8, !tbaa !900
   store i64 0, i64* %forof.idx.128, align 8
   br label %forof.cond.128
 
@@ -29038,7 +29038,7 @@ if.then.128:
 if.end.128:
   %2728 = bitcast %union.tagged* %n to %struct.N149*
   %2729 = getelementptr inbounds %struct.N149, %struct.N149* %2728, i32 0, i32 5
-  %2730 = load %struct.nish_array*, %struct.nish_array** %2729, align 8, !tbaa !903, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %2730 = load %struct.nish_array*, %struct.nish_array** %2729, align 8, !tbaa !903
   store i64 0, i64* %forof.idx.129, align 8
   br label %forof.cond.129
 
@@ -29103,7 +29103,7 @@ if.then.130:
 if.end.130:
   %2755 = bitcast %union.tagged* %n to %struct.N151*
   %2756 = getelementptr inbounds %struct.N151, %struct.N151* %2755, i32 0, i32 4
-  %2757 = load %struct.nish_array*, %struct.nish_array** %2756, align 8, !tbaa !913, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %2757 = load %struct.nish_array*, %struct.nish_array** %2756, align 8, !tbaa !913
   store i64 0, i64* %forof.idx.130, align 8
   br label %forof.cond.130
 
@@ -29151,7 +29151,7 @@ if.then.131:
 if.end.131:
   %2776 = bitcast %union.tagged* %n to %struct.N152*
   %2777 = getelementptr inbounds %struct.N152, %struct.N152* %2776, i32 0, i32 4
-  %2778 = load %struct.nish_array*, %struct.nish_array** %2777, align 8, !tbaa !919, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %2778 = load %struct.nish_array*, %struct.nish_array** %2777, align 8, !tbaa !919
   store i64 0, i64* %forof.idx.131, align 8
   br label %forof.cond.131
 
@@ -29185,7 +29185,7 @@ forof.end.131:
 sw.case.132:
   %2791 = bitcast %union.tagged* %n to %struct.N153*
   %2792 = getelementptr inbounds %struct.N153, %struct.N153* %2791, i32 0, i32 3
-  %2793 = load %struct.nish_array*, %struct.nish_array** %2792, align 8, !tbaa !926, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %2793 = load %struct.nish_array*, %struct.nish_array** %2792, align 8, !tbaa !926
   store i64 0, i64* %forof.idx.132, align 8
   br label %forof.cond.132
 
@@ -29233,7 +29233,7 @@ if.then.132:
 if.end.132:
   %2812 = bitcast %union.tagged* %n to %struct.N154*
   %2813 = getelementptr inbounds %struct.N154, %struct.N154* %2812, i32 0, i32 3
-  %2814 = load %struct.nish_array*, %struct.nish_array** %2813, align 8, !tbaa !931, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %2814 = load %struct.nish_array*, %struct.nish_array** %2813, align 8, !tbaa !931
   store i64 0, i64* %forof.idx.133, align 8
   br label %forof.cond.133
 
@@ -29298,7 +29298,7 @@ if.end.134:
 sw.case.135:
   %2839 = bitcast %union.tagged* %n to %struct.N157*
   %2840 = getelementptr inbounds %struct.N157, %struct.N157* %2839, i32 0, i32 2
-  %2841 = load %struct.nish_array*, %struct.nish_array** %2840, align 8, !tbaa !947, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %2841 = load %struct.nish_array*, %struct.nish_array** %2840, align 8, !tbaa !947
   store i64 0, i64* %forof.idx.134, align 8
   br label %forof.cond.134
 
@@ -29343,7 +29343,7 @@ if.then.135:
 if.end.135:
   %2860 = bitcast %union.tagged* %n to %struct.N157*
   %2861 = getelementptr inbounds %struct.N157, %struct.N157* %2860, i32 0, i32 5
-  %2862 = load %struct.nish_array*, %struct.nish_array** %2861, align 8, !tbaa !950, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %2862 = load %struct.nish_array*, %struct.nish_array** %2861, align 8, !tbaa !950
   store i64 0, i64* %forof.idx.135, align 8
   br label %forof.cond.135
 
@@ -29391,7 +29391,7 @@ if.then.136:
 if.end.136:
   %2881 = bitcast %union.tagged* %n to %struct.N158*
   %2882 = getelementptr inbounds %struct.N158, %struct.N158* %2881, i32 0, i32 3
-  %2883 = load %struct.nish_array*, %struct.nish_array** %2882, align 8, !tbaa !956, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %2883 = load %struct.nish_array*, %struct.nish_array** %2882, align 8, !tbaa !956
   store i64 0, i64* %forof.idx.136, align 8
   br label %forof.cond.136
 
@@ -29439,7 +29439,7 @@ if.then.137:
 if.end.137:
   %2902 = bitcast %union.tagged* %n to %struct.N159*
   %2903 = getelementptr inbounds %struct.N159, %struct.N159* %2902, i32 0, i32 5
-  %2904 = load %struct.nish_array*, %struct.nish_array** %2903, align 8, !tbaa !963, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %2904 = load %struct.nish_array*, %struct.nish_array** %2903, align 8, !tbaa !963
   store i64 0, i64* %forof.idx.137, align 8
   br label %forof.cond.137
 
@@ -29473,7 +29473,7 @@ forof.end.137:
 sw.case.138:
   %2917 = bitcast %union.tagged* %n to %struct.N161*
   %2918 = getelementptr inbounds %struct.N161, %struct.N161* %2917, i32 0, i32 2
-  %2919 = load %struct.nish_array*, %struct.nish_array** %2918, align 8, !tbaa !971, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %2919 = load %struct.nish_array*, %struct.nish_array** %2918, align 8, !tbaa !971
   store i64 0, i64* %forof.idx.138, align 8
   br label %forof.cond.138
 
@@ -29535,7 +29535,7 @@ if.then.139:
 if.end.139:
   %2944 = bitcast %union.tagged* %n to %struct.N162*
   %2945 = getelementptr inbounds %struct.N162, %struct.N162* %2944, i32 0, i32 4
-  %2946 = load %struct.nish_array*, %struct.nish_array** %2945, align 8, !tbaa !979, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %2946 = load %struct.nish_array*, %struct.nish_array** %2945, align 8, !tbaa !979
   store i64 0, i64* %forof.idx.139, align 8
   br label %forof.cond.139
 
@@ -29597,7 +29597,7 @@ if.then.141:
 if.end.141:
   %2971 = bitcast %union.tagged* %n to %struct.N163*
   %2972 = getelementptr inbounds %struct.N163, %struct.N163* %2971, i32 0, i32 3
-  %2973 = load %struct.nish_array*, %struct.nish_array** %2972, align 8, !tbaa !986, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %2973 = load %struct.nish_array*, %struct.nish_array** %2972, align 8, !tbaa !986
   store i64 0, i64* %forof.idx.140, align 8
   br label %forof.cond.140
 
@@ -29645,7 +29645,7 @@ if.then.142:
 if.end.142:
   %2992 = bitcast %union.tagged* %n to %struct.N164*
   %2993 = getelementptr inbounds %struct.N164, %struct.N164* %2992, i32 0, i32 4
-  %2994 = load %struct.nish_array*, %struct.nish_array** %2993, align 8, !tbaa !992, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %2994 = load %struct.nish_array*, %struct.nish_array** %2993, align 8, !tbaa !992
   store i64 0, i64* %forof.idx.141, align 8
   br label %forof.cond.141
 
@@ -29679,7 +29679,7 @@ forof.end.141:
 sw.case.142:
   %3007 = bitcast %union.tagged* %n to %struct.N165*
   %3008 = getelementptr inbounds %struct.N165, %struct.N165* %3007, i32 0, i32 2
-  %3009 = load %struct.nish_array*, %struct.nish_array** %3008, align 8, !tbaa !997, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %3009 = load %struct.nish_array*, %struct.nish_array** %3008, align 8, !tbaa !997
   store i64 0, i64* %forof.idx.142, align 8
   br label %forof.cond.142
 
@@ -29727,7 +29727,7 @@ if.then.143:
 if.end.143:
   %3028 = bitcast %union.tagged* %n to %struct.N166*
   %3029 = getelementptr inbounds %struct.N166, %struct.N166* %3028, i32 0, i32 3
-  %3030 = load %struct.nish_array*, %struct.nish_array** %3029, align 8, !tbaa !1002, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %3030 = load %struct.nish_array*, %struct.nish_array** %3029, align 8, !tbaa !1002
   store i64 0, i64* %forof.idx.143, align 8
   br label %forof.cond.143
 
@@ -29775,7 +29775,7 @@ if.then.144:
 if.end.144:
   %3049 = bitcast %union.tagged* %n to %struct.N167*
   %3050 = getelementptr inbounds %struct.N167, %struct.N167* %3049, i32 0, i32 4
-  %3051 = load %struct.nish_array*, %struct.nish_array** %3050, align 8, !tbaa !1009, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %3051 = load %struct.nish_array*, %struct.nish_array** %3050, align 8, !tbaa !1009
   store i64 0, i64* %forof.idx.144, align 8
   br label %forof.cond.144
 
@@ -29823,7 +29823,7 @@ if.end.145:
 sw.case.145:
   %3070 = bitcast %union.tagged* %n to %struct.N169*
   %3071 = getelementptr inbounds %struct.N169, %struct.N169* %3070, i32 0, i32 2
-  %3072 = load %struct.nish_array*, %struct.nish_array** %3071, align 8, !tbaa !1020, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %3072 = load %struct.nish_array*, %struct.nish_array** %3071, align 8, !tbaa !1020
   store i64 0, i64* %forof.idx.145, align 8
   br label %forof.cond.145
 
@@ -29868,7 +29868,7 @@ if.then.146:
 if.end.146:
   %3091 = bitcast %union.tagged* %n to %struct.N169*
   %3092 = getelementptr inbounds %struct.N169, %struct.N169* %3091, i32 0, i32 5
-  %3093 = load %struct.nish_array*, %struct.nish_array** %3092, align 8, !tbaa !1023, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %3093 = load %struct.nish_array*, %struct.nish_array** %3092, align 8, !tbaa !1023
   store i64 0, i64* %forof.idx.146, align 8
   br label %forof.cond.146
 
@@ -29916,7 +29916,7 @@ if.then.147:
 if.end.147:
   %3112 = bitcast %union.tagged* %n to %struct.N170*
   %3113 = getelementptr inbounds %struct.N170, %struct.N170* %3112, i32 0, i32 2
-  %3114 = load %struct.nish_array*, %struct.nish_array** %3113, align 8, !tbaa !1027, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %3114 = load %struct.nish_array*, %struct.nish_array** %3113, align 8, !tbaa !1027
   store i64 0, i64* %forof.idx.147, align 8
   br label %forof.cond.147
 
@@ -29964,7 +29964,7 @@ if.then.148:
 if.end.148:
   %3133 = bitcast %union.tagged* %n to %struct.N171*
   %3134 = getelementptr inbounds %struct.N171, %struct.N171* %3133, i32 0, i32 4
-  %3135 = load %struct.nish_array*, %struct.nish_array** %3134, align 8, !tbaa !1033, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %3135 = load %struct.nish_array*, %struct.nish_array** %3134, align 8, !tbaa !1033
   store i64 0, i64* %forof.idx.148, align 8
   br label %forof.cond.148
 
@@ -30012,7 +30012,7 @@ if.then.149:
 if.end.149:
   %3154 = bitcast %union.tagged* %n to %struct.N172*
   %3155 = getelementptr inbounds %struct.N172, %struct.N172* %3154, i32 0, i32 4
-  %3156 = load %struct.nish_array*, %struct.nish_array** %3155, align 8, !tbaa !1039, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %3156 = load %struct.nish_array*, %struct.nish_array** %3155, align 8, !tbaa !1039
   store i64 0, i64* %forof.idx.149, align 8
   br label %forof.cond.149
 
@@ -30046,7 +30046,7 @@ forof.end.149:
 sw.case.149:
   %3169 = bitcast %union.tagged* %n to %struct.N173*
   %3170 = getelementptr inbounds %struct.N173, %struct.N173* %3169, i32 0, i32 2
-  %3171 = load %struct.nish_array*, %struct.nish_array** %3170, align 8, !tbaa !1045, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %3171 = load %struct.nish_array*, %struct.nish_array** %3170, align 8, !tbaa !1045
   store i64 0, i64* %forof.idx.150, align 8
   br label %forof.cond.150
 
@@ -30094,7 +30094,7 @@ if.then.150:
 if.end.150:
   %3190 = bitcast %union.tagged* %n to %struct.N174*
   %3191 = getelementptr inbounds %struct.N174, %struct.N174* %3190, i32 0, i32 4
-  %3192 = load %struct.nish_array*, %struct.nish_array** %3191, align 8, !tbaa !1052, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %3192 = load %struct.nish_array*, %struct.nish_array** %3191, align 8, !tbaa !1052
   store i64 0, i64* %forof.idx.151, align 8
   br label %forof.cond.151
 
@@ -30162,7 +30162,7 @@ if.end.152:
 sw.case.153:
   %3217 = bitcast %union.tagged* %n to %struct.N177*
   %3218 = getelementptr inbounds %struct.N177, %struct.N177* %3217, i32 0, i32 3
-  %3219 = load %struct.nish_array*, %struct.nish_array** %3218, align 8, !tbaa !1068, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %3219 = load %struct.nish_array*, %struct.nish_array** %3218, align 8, !tbaa !1068
   store i64 0, i64* %forof.idx.152, align 8
   br label %forof.cond.152
 
@@ -30207,7 +30207,7 @@ if.then.153:
 if.end.153:
   %3238 = bitcast %union.tagged* %n to %struct.N177*
   %3239 = getelementptr inbounds %struct.N177, %struct.N177* %3238, i32 0, i32 6
-  %3240 = load %struct.nish_array*, %struct.nish_array** %3239, align 8, !tbaa !1071, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %3240 = load %struct.nish_array*, %struct.nish_array** %3239, align 8, !tbaa !1071
   store i64 0, i64* %forof.idx.153, align 8
   br label %forof.cond.153
 
@@ -30255,7 +30255,7 @@ if.then.154:
 if.end.154:
   %3259 = bitcast %union.tagged* %n to %struct.N178*
   %3260 = getelementptr inbounds %struct.N178, %struct.N178* %3259, i32 0, i32 3
-  %3261 = load %struct.nish_array*, %struct.nish_array** %3260, align 8, !tbaa !1076, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %3261 = load %struct.nish_array*, %struct.nish_array** %3260, align 8, !tbaa !1076
   store i64 0, i64* %forof.idx.154, align 8
   br label %forof.cond.154
 
@@ -30303,7 +30303,7 @@ if.then.155:
 if.end.155:
   %3280 = bitcast %union.tagged* %n to %struct.N179*
   %3281 = getelementptr inbounds %struct.N179, %struct.N179* %3280, i32 0, i32 4
-  %3282 = load %struct.nish_array*, %struct.nish_array** %3281, align 8, !tbaa !1082, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %3282 = load %struct.nish_array*, %struct.nish_array** %3281, align 8, !tbaa !1082
   store i64 0, i64* %forof.idx.155, align 8
   br label %forof.cond.155
 
@@ -30337,7 +30337,7 @@ forof.end.155:
 sw.case.156:
   %3295 = bitcast %union.tagged* %n to %struct.N181*
   %3296 = getelementptr inbounds %struct.N181, %struct.N181* %3295, i32 0, i32 2
-  %3297 = load %struct.nish_array*, %struct.nish_array** %3296, align 8, !tbaa !1091, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %3297 = load %struct.nish_array*, %struct.nish_array** %3296, align 8, !tbaa !1091
   store i64 0, i64* %forof.idx.156, align 8
   br label %forof.cond.156
 
@@ -30399,7 +30399,7 @@ if.then.157:
 if.end.157:
   %3322 = bitcast %union.tagged* %n to %struct.N182*
   %3323 = getelementptr inbounds %struct.N182, %struct.N182* %3322, i32 0, i32 3
-  %3324 = load %struct.nish_array*, %struct.nish_array** %3323, align 8, !tbaa !1098, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %3324 = load %struct.nish_array*, %struct.nish_array** %3323, align 8, !tbaa !1098
   store i64 0, i64* %forof.idx.157, align 8
   br label %forof.cond.157
 
@@ -30444,7 +30444,7 @@ if.then.158:
 if.end.158:
   %3343 = bitcast %union.tagged* %n to %struct.N182*
   %3344 = getelementptr inbounds %struct.N182, %struct.N182* %3343, i32 0, i32 6
-  %3345 = load %struct.nish_array*, %struct.nish_array** %3344, align 8, !tbaa !1101, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %3345 = load %struct.nish_array*, %struct.nish_array** %3344, align 8, !tbaa !1101
   store i64 0, i64* %forof.idx.158, align 8
   br label %forof.cond.158
 
@@ -30509,7 +30509,7 @@ if.then.160:
 if.end.160:
   %3370 = bitcast %union.tagged* %n to %struct.N184*
   %3371 = getelementptr inbounds %struct.N184, %struct.N184* %3370, i32 0, i32 4
-  %3372 = load %struct.nish_array*, %struct.nish_array** %3371, align 8, !tbaa !1112, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %3372 = load %struct.nish_array*, %struct.nish_array** %3371, align 8, !tbaa !1112
   store i64 0, i64* %forof.idx.159, align 8
   br label %forof.cond.159
 
@@ -30543,7 +30543,7 @@ forof.end.159:
 sw.case.160:
   %3385 = bitcast %union.tagged* %n to %struct.N185*
   %3386 = getelementptr inbounds %struct.N185, %struct.N185* %3385, i32 0, i32 2
-  %3387 = load %struct.nish_array*, %struct.nish_array** %3386, align 8, !tbaa !1117, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %3387 = load %struct.nish_array*, %struct.nish_array** %3386, align 8, !tbaa !1117
   store i64 0, i64* %forof.idx.160, align 8
   br label %forof.cond.160
 
@@ -30591,7 +30591,7 @@ if.then.161:
 if.end.161:
   %3406 = bitcast %union.tagged* %n to %struct.N186*
   %3407 = getelementptr inbounds %struct.N186, %struct.N186* %3406, i32 0, i32 4
-  %3408 = load %struct.nish_array*, %struct.nish_array** %3407, align 8, !tbaa !1123, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %3408 = load %struct.nish_array*, %struct.nish_array** %3407, align 8, !tbaa !1123
   store i64 0, i64* %forof.idx.161, align 8
   br label %forof.cond.161
 
@@ -30639,7 +30639,7 @@ if.then.162:
 if.end.162:
   %3427 = bitcast %union.tagged* %n to %struct.N187*
   %3428 = getelementptr inbounds %struct.N187, %struct.N187* %3427, i32 0, i32 4
-  %3429 = load %struct.nish_array*, %struct.nish_array** %3428, align 8, !tbaa !1129, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %3429 = load %struct.nish_array*, %struct.nish_array** %3428, align 8, !tbaa !1129
   store i64 0, i64* %forof.idx.162, align 8
   br label %forof.cond.162
 
@@ -30687,7 +30687,7 @@ if.end.163:
 sw.case.163:
   %3448 = bitcast %union.tagged* %n to %struct.N189*
   %3449 = getelementptr inbounds %struct.N189, %struct.N189* %3448, i32 0, i32 3
-  %3450 = load %struct.nish_array*, %struct.nish_array** %3449, align 8, !tbaa !1141, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %3450 = load %struct.nish_array*, %struct.nish_array** %3449, align 8, !tbaa !1141
   store i64 0, i64* %forof.idx.163, align 8
   br label %forof.cond.163
 
@@ -30749,7 +30749,7 @@ if.then.165:
 if.end.165:
   %3475 = bitcast %union.tagged* %n to %struct.N190*
   %3476 = getelementptr inbounds %struct.N190, %struct.N190* %3475, i32 0, i32 2
-  %3477 = load %struct.nish_array*, %struct.nish_array** %3476, align 8, !tbaa !1147, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %3477 = load %struct.nish_array*, %struct.nish_array** %3476, align 8, !tbaa !1147
   store i64 0, i64* %forof.idx.164, align 8
   br label %forof.cond.164
 
@@ -30797,7 +30797,7 @@ if.then.166:
 if.end.166:
   %3496 = bitcast %union.tagged* %n to %struct.N191*
   %3497 = getelementptr inbounds %struct.N191, %struct.N191* %3496, i32 0, i32 4
-  %3498 = load %struct.nish_array*, %struct.nish_array** %3497, align 8, !tbaa !1153, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %3498 = load %struct.nish_array*, %struct.nish_array** %3497, align 8, !tbaa !1153
   store i64 0, i64* %forof.idx.165, align 8
   br label %forof.cond.165
 
@@ -30845,7 +30845,7 @@ if.then.167:
 if.end.167:
   %3517 = bitcast %union.tagged* %n to %struct.N192*
   %3518 = getelementptr inbounds %struct.N192, %struct.N192* %3517, i32 0, i32 5
-  %3519 = load %struct.nish_array*, %struct.nish_array** %3518, align 8, !tbaa !1160, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %3519 = load %struct.nish_array*, %struct.nish_array** %3518, align 8, !tbaa !1160
   store i64 0, i64* %forof.idx.166, align 8
   br label %forof.cond.166
 
@@ -30879,7 +30879,7 @@ forof.end.166:
 sw.case.167:
   %3532 = bitcast %union.tagged* %n to %struct.N193*
   %3533 = getelementptr inbounds %struct.N193, %struct.N193* %3532, i32 0, i32 2
-  %3534 = load %struct.nish_array*, %struct.nish_array** %3533, align 8, !tbaa !1165, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %3534 = load %struct.nish_array*, %struct.nish_array** %3533, align 8, !tbaa !1165
   store i64 0, i64* %forof.idx.167, align 8
   br label %forof.cond.167
 
@@ -30927,7 +30927,7 @@ if.then.168:
 if.end.168:
   %3553 = bitcast %union.tagged* %n to %struct.N194*
   %3554 = getelementptr inbounds %struct.N194, %struct.N194* %3553, i32 0, i32 3
-  %3555 = load %struct.nish_array*, %struct.nish_array** %3554, align 8, !tbaa !1171, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %3555 = load %struct.nish_array*, %struct.nish_array** %3554, align 8, !tbaa !1171
   store i64 0, i64* %forof.idx.168, align 8
   br label %forof.cond.168
 
@@ -30992,7 +30992,7 @@ if.end.170:
 sw.case.170:
   %3580 = bitcast %union.tagged* %n to %struct.N197*
   %3581 = getelementptr inbounds %struct.N197, %struct.N197* %3580, i32 0, i32 2
-  %3582 = load %struct.nish_array*, %struct.nish_array** %3581, align 8, !tbaa !1187, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %3582 = load %struct.nish_array*, %struct.nish_array** %3581, align 8, !tbaa !1187
   store i64 0, i64* %forof.idx.169, align 8
   br label %forof.cond.169
 
@@ -31037,7 +31037,7 @@ if.then.171:
 if.end.171:
   %3601 = bitcast %union.tagged* %n to %struct.N197*
   %3602 = getelementptr inbounds %struct.N197, %struct.N197* %3601, i32 0, i32 5
-  %3603 = load %struct.nish_array*, %struct.nish_array** %3602, align 8, !tbaa !1190, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %3603 = load %struct.nish_array*, %struct.nish_array** %3602, align 8, !tbaa !1190
   store i64 0, i64* %forof.idx.170, align 8
   br label %forof.cond.170
 
@@ -31085,7 +31085,7 @@ if.then.172:
 if.end.172:
   %3622 = bitcast %union.tagged* %n to %struct.N198*
   %3623 = getelementptr inbounds %struct.N198, %struct.N198* %3622, i32 0, i32 3
-  %3624 = load %struct.nish_array*, %struct.nish_array** %3623, align 8, !tbaa !1196, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %3624 = load %struct.nish_array*, %struct.nish_array** %3623, align 8, !tbaa !1196
   store i64 0, i64* %forof.idx.171, align 8
   br label %forof.cond.171
 
@@ -31133,7 +31133,7 @@ if.then.173:
 if.end.173:
   %3643 = bitcast %union.tagged* %n to %struct.N199*
   %3644 = getelementptr inbounds %struct.N199, %struct.N199* %3643, i32 0, i32 4
-  %3645 = load %struct.nish_array*, %struct.nish_array** %3644, align 8, !tbaa !1202, !nonnull !1223, !dereferenceable !1224, !align !1225
+  %3645 = load %struct.nish_array*, %struct.nish_array** %3644, align 8, !tbaa !1202
   store i64 0, i64* %forof.idx.172, align 8
   br label %forof.cond.172
 
@@ -31239,9 +31239,9 @@ while.end:
   store i32 0, i32* %22, align 4, !tbaa !1222
   store %struct.Walk* %Walk.obj, %struct.Walk** %w.addr, align 8
   %23 = getelementptr inbounds %struct.Tally, %struct.Tally* %Tally.obj, i32 0, i32 0
-  store i32 0, i32* %23, align 4, !tbaa !1227
+  store i32 0, i32* %23, align 4, !tbaa !1224
   %24 = getelementptr inbounds %struct.Tally, %struct.Tally* %Tally.obj, i32 0, i32 1
-  store i32 0, i32* %24, align 4, !tbaa !1228
+  store i32 0, i32* %24, align 4, !tbaa !1225
   store %struct.Tally* %Tally.obj, %struct.Tally** %t.addr, align 8
   %25 = load %struct.nish_array*, %struct.nish_array** %roots.addr, align 8
   store i64 0, i64* %forof.idx, align 8
@@ -31297,13 +31297,13 @@ forof.end:
   call void @nish_print(i8* %58)
   %59 = load %struct.Tally*, %struct.Tally** %t.addr, align 8
   %60 = getelementptr inbounds %struct.Tally, %struct.Tally* %59, i32 0, i32 0
-  %61 = load i32, i32* %60, align 4, !tbaa !1227
+  %61 = load i32, i32* %60, align 4, !tbaa !1224
   %62 = call i8* @nish_str_from_i32(i32 %61)
   %63 = call i8* @nish_str_concat(i8* bitcast ({ i64, [7 x i8] }* @.str.5 to i8*), i8* %62)
   %64 = call i8* @nish_str_concat(i8* %63, i8* bitcast ({ i64, [8 x i8] }* @.str.6 to i8*))
   %65 = load %struct.Tally*, %struct.Tally** %t.addr, align 8
   %66 = getelementptr inbounds %struct.Tally, %struct.Tally* %65, i32 0, i32 1
-  %67 = load i32, i32* %66, align 4, !tbaa !1228
+  %67 = load i32, i32* %66, align 4, !tbaa !1225
   %68 = call i8* @nish_str_from_i32(i32 %67)
   %69 = call i8* @nish_str_concat(i8* %64, i8* %68)
   call void @nish_print(i8* %69)
@@ -31326,7 +31326,7 @@ attributes #4 = { nounwind noreturn cold "probe-stack"="inline-asm" }
 attributes #5 = { nounwind willreturn readnone "probe-stack"="inline-asm" }
 attributes #6 = { alwaysinline nounwind willreturn allocsize(0) "probe-stack"="inline-asm" }
 
-!llvm.module.flags = !{!1229, !1230, !1231, !1232, !1233}
+!llvm.module.flags = !{!1226, !1227, !1228, !1229, !1230}
 !0 = !{!"nish TBAA"}
 !1 = !{!"omnipotent char", !0, i64 0}
 !2 = !{!"i32", !1, i64 0}
@@ -32550,14 +32550,11 @@ attributes #6 = { alwaysinline nounwind willreturn allocsize(0) "probe-stack"="i
 !1220 = !{!"Walk", !2, i64 0, !2, i64 4}
 !1221 = !{!1220, !2, i64 0}
 !1222 = !{!1220, !2, i64 4}
-!1223 = !{}
-!1224 = !{i64 24}
-!1225 = !{i64 8}
-!1226 = !{!"Tally", !2, i64 0, !2, i64 4}
-!1227 = !{!1226, !2, i64 0}
-!1228 = !{!1226, !2, i64 4}
-!1229 = !{i32 8, !"cf-protection-branch", i32 1}
-!1230 = !{i32 8, !"cf-protection-return", i32 1}
-!1231 = !{i32 8, !"branch-target-enforcement", i32 1}
-!1232 = !{i32 8, !"sign-return-address", i32 1}
-!1233 = !{i32 4, !"probe-stack", !"inline-asm"}
+!1223 = !{!"Tally", !2, i64 0, !2, i64 4}
+!1224 = !{!1223, !2, i64 0}
+!1225 = !{!1223, !2, i64 4}
+!1226 = !{i32 8, !"cf-protection-branch", i32 1}
+!1227 = !{i32 8, !"cf-protection-return", i32 1}
+!1228 = !{i32 8, !"branch-target-enforcement", i32 1}
+!1229 = !{i32 8, !"sign-return-address", i32 1}
+!1230 = !{i32 4, !"probe-stack", !"inline-asm"}

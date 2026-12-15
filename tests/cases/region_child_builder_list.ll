@@ -115,7 +115,7 @@ entry:
   call void @Seen.constructor(%struct.Seen* %1)
   store %struct.Seen* %1, %struct.Seen** %s.addr, align 8
   %2 = getelementptr inbounds %struct.Tree, %struct.Tree* %tree, i32 0, i32 0
-  %3 = load %struct.nish_array*, %struct.nish_array** %2, align 8, !tbaa !19, !nonnull !22, !dereferenceable !23, !align !24
+  %3 = load %struct.nish_array*, %struct.nish_array** %2, align 8, !tbaa !19
   store i64 0, i64* %forof.idx, align 8
   br label %forof.cond
 
@@ -135,7 +135,7 @@ forof.body:
   store %struct.Item* %12, %struct.Item** %item.addr, align 8
   %13 = load %struct.Seen*, %struct.Seen** %s.addr, align 8
   %14 = getelementptr inbounds %struct.Seen, %struct.Seen* %13, i32 0, i32 0
-  %15 = load %struct.nish_array*, %struct.nish_array** %14, align 8, !tbaa !21, !nonnull !22, !dereferenceable !23, !align !24
+  %15 = load %struct.nish_array*, %struct.nish_array** %14, align 8, !tbaa !21
   %16 = load %struct.Item*, %struct.Item** %item.addr, align 8
   %17 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %15, i64 0, i32 0
   %18 = load i64, i64* %17, align 8, !alias.scope !8, !noalias !9, !tbaa !13
@@ -168,9 +168,9 @@ forof.inc:
 forof.end:
   %30 = load %struct.Seen*, %struct.Seen** %s.addr, align 8
   %31 = getelementptr inbounds %struct.Seen, %struct.Seen* %30, i32 0, i32 0
-  %32 = load %struct.nish_array*, %struct.nish_array** %31, align 8, !tbaa !21, !nonnull !22, !dereferenceable !23, !align !24
+  %32 = load %struct.nish_array*, %struct.nish_array** %31, align 8, !tbaa !21
   %33 = getelementptr inbounds %struct.Tree, %struct.Tree* %tree, i32 0, i32 0
-  %34 = load %struct.nish_array*, %struct.nish_array** %33, align 8, !tbaa !19, !nonnull !22, !dereferenceable !23, !align !24
+  %34 = load %struct.nish_array*, %struct.nish_array** %33, align 8, !tbaa !19
   %35 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %34, i64 0, i32 0
   %36 = load i64, i64* %35, align 8, !alias.scope !8, !noalias !9, !tbaa !13
   %37 = icmp ult i64 0, %36
@@ -228,7 +228,7 @@ entry:
   store i8* null, i8** %2, align 8, !alias.scope !8, !noalias !9, !tbaa !15
   store %struct.nish_array* %arr.hdr, %struct.nish_array** %names.addr, align 8
   %3 = getelementptr inbounds %struct.Seen, %struct.Seen* %s, i32 0, i32 0
-  %4 = load %struct.nish_array*, %struct.nish_array** %3, align 8, !tbaa !21, !nonnull !22, !dereferenceable !23, !align !24
+  %4 = load %struct.nish_array*, %struct.nish_array** %3, align 8, !tbaa !21
   store i64 0, i64* %forof.idx, align 8
   br label %forof.cond
 
@@ -369,7 +369,7 @@ join.end:
   store i8 0, i8* %78, align 1
   %79 = call i8* @nish_str_concat(i8* %56, i8* bitcast ({ i64, [2 x i8] }* @.str.4 to i8*))
   %80 = getelementptr inbounds %struct.Seen, %struct.Seen* %s, i32 0, i32 0
-  %81 = load %struct.nish_array*, %struct.nish_array** %80, align 8, !tbaa !21, !nonnull !22, !dereferenceable !23, !align !24
+  %81 = load %struct.nish_array*, %struct.nish_array** %80, align 8, !tbaa !21
   %82 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %81, i64 0, i32 0
   %83 = load i64, i64* %82, align 8, !alias.scope !8, !noalias !9, !tbaa !13
   %84 = trunc i64 %83 to i32
@@ -377,7 +377,7 @@ join.end:
   %86 = call i8* @nish_str_concat(i8* %79, i8* %85)
   call void @nish_print(i8* %86)
   %87 = getelementptr inbounds %struct.Seen, %struct.Seen* %s, i32 0, i32 0
-  %88 = load %struct.nish_array*, %struct.nish_array** %87, align 8, !tbaa !21, !nonnull !22, !dereferenceable !23, !align !24
+  %88 = load %struct.nish_array*, %struct.nish_array** %87, align 8, !tbaa !21
   %89 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %88, i64 0, i32 0
   %90 = load i64, i64* %89, align 8, !alias.scope !8, !noalias !9, !tbaa !13
   %91 = trunc i64 %90 to i32
@@ -574,7 +574,7 @@ attributes #2 = { nounwind willreturn cold noinline allocsize(0) "probe-stack"="
 attributes #3 = { nounwind noreturn cold "probe-stack"="inline-asm" }
 attributes #4 = { alwaysinline nounwind willreturn allocsize(0) "probe-stack"="inline-asm" }
 
-!llvm.module.flags = !{!25, !26, !27, !28, !29}
+!llvm.module.flags = !{!22, !23, !24, !25, !26}
 !0 = !{!"nish TBAA"}
 !1 = !{!"omnipotent char", !0, i64 0}
 !2 = !{!"ptr", !1, i64 0}
@@ -597,11 +597,8 @@ attributes #4 = { alwaysinline nounwind willreturn allocsize(0) "probe-stack"="i
 !19 = !{!18, !2, i64 0}
 !20 = !{!"Seen", !2, i64 0}
 !21 = !{!20, !2, i64 0}
-!22 = !{}
-!23 = !{i64 24}
-!24 = !{i64 8}
-!25 = !{i32 8, !"cf-protection-branch", i32 1}
-!26 = !{i32 8, !"cf-protection-return", i32 1}
-!27 = !{i32 8, !"branch-target-enforcement", i32 1}
-!28 = !{i32 8, !"sign-return-address", i32 1}
-!29 = !{i32 4, !"probe-stack", !"inline-asm"}
+!22 = !{i32 8, !"cf-protection-branch", i32 1}
+!23 = !{i32 8, !"cf-protection-return", i32 1}
+!24 = !{i32 8, !"branch-target-enforcement", i32 1}
+!25 = !{i32 8, !"sign-return-address", i32 1}
+!26 = !{i32 4, !"probe-stack", !"inline-asm"}

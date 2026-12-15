@@ -57,7 +57,7 @@ define void @Swap.swap(%struct.Swap* noundef nonnull align 8 dereferenceable(16)
 entry:
   %tmp.addr = alloca i32, align 4
   %0 = getelementptr inbounds %struct.Swap, %struct.Swap* %this, i32 0, i32 1
-  %1 = load %struct.nish_array*, %struct.nish_array** %0, align 8, !tbaa !17, !nonnull !18, !dereferenceable !19, !align !20
+  %1 = load %struct.nish_array*, %struct.nish_array** %0, align 8, !tbaa !17
   %2 = sext i32 %i to i64
   %3 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %1, i64 0, i32 0
   %4 = load i64, i64* %3, align 8, !alias.scope !9, !noalias !10, !tbaa !14
@@ -73,13 +73,13 @@ bounds.ok:
   %7 = load i8*, i8** %6, align 8, !alias.scope !9, !noalias !10, !tbaa !16
   %8 = bitcast i8* %7 to i32*
   %9 = getelementptr inbounds i32, i32* %8, i64 %2
-  %10 = load i32, i32* %9, align 4, !alias.scope !10, !noalias !9, !tbaa !22
+  %10 = load i32, i32* %9, align 4, !alias.scope !10, !noalias !9, !tbaa !19
   store i32 %10, i32* %tmp.addr, align 4
   %11 = getelementptr inbounds %struct.Swap, %struct.Swap* %this, i32 0, i32 1
-  %12 = load %struct.nish_array*, %struct.nish_array** %11, align 8, !tbaa !17, !nonnull !18, !dereferenceable !19, !align !20
+  %12 = load %struct.nish_array*, %struct.nish_array** %11, align 8, !tbaa !17
   %13 = sext i32 %i to i64
   %14 = getelementptr inbounds %struct.Swap, %struct.Swap* %this, i32 0, i32 1
-  %15 = load %struct.nish_array*, %struct.nish_array** %14, align 8, !tbaa !17, !nonnull !18, !dereferenceable !19, !align !20
+  %15 = load %struct.nish_array*, %struct.nish_array** %14, align 8, !tbaa !17
   %16 = sext i32 %j to i64
   %17 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %15, i64 0, i32 0
   %18 = load i64, i64* %17, align 8, !alias.scope !9, !noalias !10, !tbaa !14
@@ -95,21 +95,21 @@ bounds.ok.1:
   %21 = load i8*, i8** %20, align 8, !alias.scope !9, !noalias !10, !tbaa !16
   %22 = bitcast i8* %21 to i32*
   %23 = getelementptr inbounds i32, i32* %22, i64 %16
-  %24 = load i32, i32* %23, align 4, !alias.scope !10, !noalias !9, !tbaa !22
+  %24 = load i32, i32* %23, align 4, !alias.scope !10, !noalias !9, !tbaa !19
   %25 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %12, i64 0, i32 2
   %26 = load i8*, i8** %25, align 8, !alias.scope !9, !noalias !10, !tbaa !16
   %27 = bitcast i8* %26 to i32*
   %28 = getelementptr inbounds i32, i32* %27, i64 %13
-  store i32 %24, i32* %28, align 4, !alias.scope !10, !noalias !9, !tbaa !22
+  store i32 %24, i32* %28, align 4, !alias.scope !10, !noalias !9, !tbaa !19
   %29 = getelementptr inbounds %struct.Swap, %struct.Swap* %this, i32 0, i32 1
-  %30 = load %struct.nish_array*, %struct.nish_array** %29, align 8, !tbaa !17, !nonnull !18, !dereferenceable !19, !align !20
+  %30 = load %struct.nish_array*, %struct.nish_array** %29, align 8, !tbaa !17
   %31 = sext i32 %j to i64
   %32 = load i32, i32* %tmp.addr, align 4
   %33 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %30, i64 0, i32 2
   %34 = load i8*, i8** %33, align 8, !alias.scope !9, !noalias !10, !tbaa !16
   %35 = bitcast i8* %34 to i32*
   %36 = getelementptr inbounds i32, i32* %35, i64 %31
-  store i32 %32, i32* %36, align 4, !alias.scope !10, !noalias !9, !tbaa !22
+  store i32 %32, i32* %36, align 4, !alias.scope !10, !noalias !9, !tbaa !19
   %37 = getelementptr inbounds %struct.Swap, %struct.Swap* %this, i32 0, i32 0
   %38 = load i32, i32* %37, align 4, !tbaa !5
   %39 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %38, i32 1)
@@ -146,11 +146,11 @@ entry:
   store i8* %5, i8** %6, align 8, !alias.scope !9, !noalias !10, !tbaa !16
   %7 = bitcast i8* %5 to i32*
   %8 = getelementptr inbounds i32, i32* %7, i64 0
-  store i32 1, i32* %8, align 4, !alias.scope !10, !noalias !9, !tbaa !22
+  store i32 1, i32* %8, align 4, !alias.scope !10, !noalias !9, !tbaa !19
   %9 = getelementptr inbounds i32, i32* %7, i64 1
-  store i32 2, i32* %9, align 4, !alias.scope !10, !noalias !9, !tbaa !22
+  store i32 2, i32* %9, align 4, !alias.scope !10, !noalias !9, !tbaa !19
   %10 = getelementptr inbounds i32, i32* %7, i64 2
-  store i32 3, i32* %10, align 4, !alias.scope !10, !noalias !9, !tbaa !22
+  store i32 3, i32* %10, align 4, !alias.scope !10, !noalias !9, !tbaa !19
   %11 = getelementptr inbounds %struct.Swap, %struct.Swap* %0, i32 0, i32 1
   store %struct.nish_array* %2, %struct.nish_array** %11, align 8, !tbaa !17
   %12 = load %struct.Swap*, %struct.Swap** %s.addr, align 8
@@ -159,12 +159,12 @@ entry:
   call void @Swap.swap(%struct.Swap* %13, i32 1, i32 2)
   %14 = load %struct.Swap*, %struct.Swap** %s.addr, align 8
   %15 = getelementptr inbounds %struct.Swap, %struct.Swap* %14, i32 0, i32 1
-  %16 = load %struct.nish_array*, %struct.nish_array** %15, align 8, !tbaa !17, !nonnull !18, !dereferenceable !19, !align !20
+  %16 = load %struct.nish_array*, %struct.nish_array** %15, align 8, !tbaa !17
   %17 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %16, i64 0, i32 2
   %18 = load i8*, i8** %17, align 8, !alias.scope !9, !noalias !10, !tbaa !16
   %19 = bitcast i8* %18 to i32*
   %20 = getelementptr inbounds i32, i32* %19, i64 0
-  %21 = load i32, i32* %20, align 4, !alias.scope !10, !noalias !9, !tbaa !22
+  %21 = load i32, i32* %20, align 4, !alias.scope !10, !noalias !9, !tbaa !19
   %22 = call { i32, i1 } @llvm.smul.with.overflow.i32(i32 %21, i32 1000)
   %23 = extractvalue { i32, i1 } %22, 0
   %24 = extractvalue { i32, i1 } %22, 1
@@ -173,12 +173,12 @@ entry:
 ovf.ok:
   %25 = load %struct.Swap*, %struct.Swap** %s.addr, align 8
   %26 = getelementptr inbounds %struct.Swap, %struct.Swap* %25, i32 0, i32 1
-  %27 = load %struct.nish_array*, %struct.nish_array** %26, align 8, !tbaa !17, !nonnull !18, !dereferenceable !19, !align !20
+  %27 = load %struct.nish_array*, %struct.nish_array** %26, align 8, !tbaa !17
   %28 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %27, i64 0, i32 2
   %29 = load i8*, i8** %28, align 8, !alias.scope !9, !noalias !10, !tbaa !16
   %30 = bitcast i8* %29 to i32*
   %31 = getelementptr inbounds i32, i32* %30, i64 1
-  %32 = load i32, i32* %31, align 4, !alias.scope !10, !noalias !9, !tbaa !22
+  %32 = load i32, i32* %31, align 4, !alias.scope !10, !noalias !9, !tbaa !19
   %33 = call { i32, i1 } @llvm.smul.with.overflow.i32(i32 %32, i32 100)
   %34 = extractvalue { i32, i1 } %33, 0
   %35 = extractvalue { i32, i1 } %33, 1
@@ -193,12 +193,12 @@ ovf.ok.1:
 ovf.ok.2:
   %39 = load %struct.Swap*, %struct.Swap** %s.addr, align 8
   %40 = getelementptr inbounds %struct.Swap, %struct.Swap* %39, i32 0, i32 1
-  %41 = load %struct.nish_array*, %struct.nish_array** %40, align 8, !tbaa !17, !nonnull !18, !dereferenceable !19, !align !20
+  %41 = load %struct.nish_array*, %struct.nish_array** %40, align 8, !tbaa !17
   %42 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %41, i64 0, i32 2
   %43 = load i8*, i8** %42, align 8, !alias.scope !9, !noalias !10, !tbaa !16
   %44 = bitcast i8* %43 to i32*
   %45 = getelementptr inbounds i32, i32* %44, i64 2
-  %46 = load i32, i32* %45, align 4, !alias.scope !10, !noalias !9, !tbaa !22
+  %46 = load i32, i32* %45, align 4, !alias.scope !10, !noalias !9, !tbaa !19
   %47 = call { i32, i1 } @llvm.smul.with.overflow.i32(i32 %46, i32 10)
   %48 = extractvalue { i32, i1 } %47, 0
   %49 = extractvalue { i32, i1 } %47, 1
@@ -236,7 +236,7 @@ attributes #3 = { nounwind noreturn cold "probe-stack"="inline-asm" }
 attributes #4 = { nounwind willreturn readnone "probe-stack"="inline-asm" }
 attributes #5 = { alwaysinline nounwind willreturn allocsize(0) "probe-stack"="inline-asm" }
 
-!llvm.module.flags = !{!23, !24, !25, !26, !27}
+!llvm.module.flags = !{!20, !21, !22, !23, !24}
 !0 = !{!"nish TBAA"}
 !1 = !{!"omnipotent char", !0, i64 0}
 !2 = !{!"i32", !1, i64 0}
@@ -255,13 +255,10 @@ attributes #5 = { alwaysinline nounwind willreturn allocsize(0) "probe-stack"="i
 !15 = !{!13, !11, i64 8}
 !16 = !{!13, !12, i64 16}
 !17 = !{!4, !3, i64 8}
-!18 = !{}
-!19 = !{i64 24}
-!20 = !{i64 8}
-!21 = !{!"element i32", !1, i64 0}
-!22 = !{!21, !21, i64 0}
-!23 = !{i32 8, !"cf-protection-branch", i32 1}
-!24 = !{i32 8, !"cf-protection-return", i32 1}
-!25 = !{i32 8, !"branch-target-enforcement", i32 1}
-!26 = !{i32 8, !"sign-return-address", i32 1}
-!27 = !{i32 4, !"probe-stack", !"inline-asm"}
+!18 = !{!"element i32", !1, i64 0}
+!19 = !{!18, !18, i64 0}
+!20 = !{i32 8, !"cf-protection-branch", i32 1}
+!21 = !{i32 8, !"cf-protection-return", i32 1}
+!22 = !{i32 8, !"branch-target-enforcement", i32 1}
+!23 = !{i32 8, !"sign-return-address", i32 1}
+!24 = !{i32 4, !"probe-stack", !"inline-asm"}

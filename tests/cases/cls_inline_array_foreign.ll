@@ -65,7 +65,7 @@ entry:
   store %struct.Tally* %1, %struct.Tally** %t.addr, align 8
   %2 = load %struct.Tally*, %struct.Tally** %t.addr, align 8
   %3 = getelementptr inbounds %struct.Tally, %struct.Tally* %2, i32 0, i32 0
-  %4 = load %struct.nish_array*, %struct.nish_array** %3, align 8, !tbaa !15, !nonnull !16, !dereferenceable !17, !align !18
+  %4 = load %struct.nish_array*, %struct.nish_array** %3, align 8, !tbaa !15
   %5 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %4, i64 0, i32 0
   %6 = load i64, i64* %5, align 8, !alias.scope !3, !noalias !4, !tbaa !10
   %7 = icmp ult i64 2, %6
@@ -80,7 +80,7 @@ bounds.ok:
   %9 = load i8*, i8** %8, align 8, !alias.scope !3, !noalias !4, !tbaa !12
   %10 = bitcast i8* %9 to i32*
   %11 = getelementptr inbounds i32, i32* %10, i64 2
-  store i32 5, i32* %11, align 4, !alias.scope !4, !noalias !3, !tbaa !20
+  store i32 5, i32* %11, align 4, !alias.scope !4, !noalias !3, !tbaa !17
   %12 = load %struct.Tally*, %struct.Tally** %t.addr, align 8
   ret %struct.Tally* %12
 }
@@ -88,7 +88,7 @@ bounds.ok:
 define noundef i32 @tallyAt(%struct.Tally* noundef nonnull readonly align 8 dereferenceable(8) nocapture %t, i32 noundef %i) #1 {
 entry:
   %0 = getelementptr inbounds %struct.Tally, %struct.Tally* %t, i32 0, i32 0
-  %1 = load %struct.nish_array*, %struct.nish_array** %0, align 8, !tbaa !15, !nonnull !16, !dereferenceable !17, !align !18
+  %1 = load %struct.nish_array*, %struct.nish_array** %0, align 8, !tbaa !15
   %2 = sext i32 %i to i64
   %3 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %1, i64 0, i32 0
   %4 = load i64, i64* %3, align 8, !alias.scope !3, !noalias !4, !tbaa !10
@@ -104,7 +104,7 @@ bounds.ok:
   %7 = load i8*, i8** %6, align 8, !alias.scope !3, !noalias !4, !tbaa !12
   %8 = bitcast i8* %7 to i32*
   %9 = getelementptr inbounds i32, i32* %8, i64 %2
-  %10 = load i32, i32* %9, align 4, !alias.scope !4, !noalias !3, !tbaa !20
+  %10 = load i32, i32* %9, align 4, !alias.scope !4, !noalias !3, !tbaa !17
   ret i32 %10
 }
 
@@ -116,7 +116,7 @@ entry:
   store %struct.Tally* %0, %struct.Tally** %t.addr, align 8
   %1 = load %struct.Tally*, %struct.Tally** %t.addr, align 8
   %2 = getelementptr inbounds %struct.Tally, %struct.Tally* %1, i32 0, i32 0
-  %3 = load %struct.nish_array*, %struct.nish_array** %2, align 8, !tbaa !15, !nonnull !16, !dereferenceable !17, !align !18
+  %3 = load %struct.nish_array*, %struct.nish_array** %2, align 8, !tbaa !15
   %4 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %3, i64 0, i32 0
   %5 = load i64, i64* %4, align 8, !alias.scope !3, !noalias !4, !tbaa !10
   %6 = icmp ult i64 1, %5
@@ -131,7 +131,7 @@ bounds.ok:
   %8 = load i8*, i8** %7, align 8, !alias.scope !3, !noalias !4, !tbaa !12
   %9 = bitcast i8* %8 to i32*
   %10 = getelementptr inbounds i32, i32* %9, i64 1
-  store i32 3, i32* %10, align 4, !alias.scope !4, !noalias !3, !tbaa !20
+  store i32 3, i32* %10, align 4, !alias.scope !4, !noalias !3, !tbaa !17
   %11 = load %struct.Tally*, %struct.Tally** %t.addr, align 8
   %12 = call i32 @tallyAt(%struct.Tally* %11, i32 1)
   %13 = call { i32, i1 } @llvm.ssub.with.overflow.i32(i32 0, i32 %12)
@@ -151,7 +151,7 @@ ovf.ok:
 ovf.ok.1:
   %22 = load %struct.Tally*, %struct.Tally** %t.addr, align 8
   %23 = getelementptr inbounds %struct.Tally, %struct.Tally* %22, i32 0, i32 0
-  %24 = load %struct.nish_array*, %struct.nish_array** %23, align 8, !tbaa !15, !nonnull !16, !dereferenceable !17, !align !18
+  %24 = load %struct.nish_array*, %struct.nish_array** %23, align 8, !tbaa !15
   %25 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %24, i64 0, i32 0
   %26 = load i64, i64* %25, align 8, !alias.scope !3, !noalias !4, !tbaa !10
   %27 = trunc i64 %26 to i32
@@ -177,7 +177,7 @@ attributes #3 = { nounwind noreturn cold "probe-stack"="inline-asm" }
 attributes #4 = { nounwind willreturn readnone "probe-stack"="inline-asm" }
 attributes #5 = { alwaysinline nounwind willreturn allocsize(0) "probe-stack"="inline-asm" }
 
-!llvm.module.flags = !{!21, !22, !23, !24, !25}
+!llvm.module.flags = !{!18, !19, !20, !21, !22}
 !0 = !{!"nish array"}
 !1 = !{!"header", !0}
 !2 = !{!"elements", !0}
@@ -194,13 +194,10 @@ attributes #5 = { alwaysinline nounwind willreturn allocsize(0) "probe-stack"="i
 !13 = !{!"ptr", !6, i64 0}
 !14 = !{!"Tally", !13, i64 0}
 !15 = !{!14, !13, i64 0}
-!16 = !{}
-!17 = !{i64 24}
-!18 = !{i64 8}
-!19 = !{!"element i32", !6, i64 0}
-!20 = !{!19, !19, i64 0}
-!21 = !{i32 8, !"cf-protection-branch", i32 1}
-!22 = !{i32 8, !"cf-protection-return", i32 1}
-!23 = !{i32 8, !"branch-target-enforcement", i32 1}
-!24 = !{i32 8, !"sign-return-address", i32 1}
-!25 = !{i32 4, !"probe-stack", !"inline-asm"}
+!16 = !{!"element i32", !6, i64 0}
+!17 = !{!16, !16, i64 0}
+!18 = !{i32 8, !"cf-protection-branch", i32 1}
+!19 = !{i32 8, !"cf-protection-return", i32 1}
+!20 = !{i32 8, !"branch-target-enforcement", i32 1}
+!21 = !{i32 8, !"sign-return-address", i32 1}
+!22 = !{i32 4, !"probe-stack", !"inline-asm"}

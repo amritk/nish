@@ -79,7 +79,7 @@ entry:
 
 lor.rhs.1:
   %1 = getelementptr inbounds %struct.Holder, %struct.Holder* %h, i32 0, i32 0
-  %2 = load %struct.nish_array*, %struct.nish_array** %1, align 8, !tbaa !4, !nonnull !5, !dereferenceable !6, !align !7
+  %2 = load %struct.nish_array*, %struct.nish_array** %1, align 8, !tbaa !4
   %3 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %2, i64 0, i32 0
   %4 = load i64, i64* %3, align 8, !alias.scope !11, !noalias !12, !tbaa !16
   %5 = trunc i64 %4 to i32
@@ -103,7 +103,7 @@ if.then:
 
 if.end:
   %10 = getelementptr inbounds %struct.Holder, %struct.Holder* %h, i32 0, i32 0
-  %11 = load %struct.nish_array*, %struct.nish_array** %10, align 8, !tbaa !4, !nonnull !5, !dereferenceable !6, !align !7
+  %11 = load %struct.nish_array*, %struct.nish_array** %10, align 8, !tbaa !4
   %12 = sext i32 %i to i64
   %13 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %11, i64 0, i32 0
   %14 = load i64, i64* %13, align 8, !alias.scope !11, !noalias !12, !tbaa !16

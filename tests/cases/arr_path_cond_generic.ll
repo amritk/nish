@@ -114,7 +114,7 @@ entry:
 
 land.rhs.1:
   %1 = getelementptr inbounds %struct.Box$i32, %struct.Box$i32* %this, i32 0, i32 0
-  %2 = load %struct.nish_array*, %struct.nish_array** %1, align 8, !tbaa !17, !nonnull !18, !dereferenceable !19, !align !20
+  %2 = load %struct.nish_array*, %struct.nish_array** %1, align 8, !tbaa !17
   %3 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %2, i64 0, i32 0
   %4 = load i64, i64* %3, align 8, !alias.scope !3, !noalias !4, !tbaa !10
   %5 = trunc i64 %4 to i32
@@ -135,7 +135,7 @@ land.end:
 
 if.then:
   %10 = getelementptr inbounds %struct.Box$i32, %struct.Box$i32* %this, i32 0, i32 0
-  %11 = load %struct.nish_array*, %struct.nish_array** %10, align 8, !tbaa !17, !nonnull !18, !dereferenceable !19, !align !20
+  %11 = load %struct.nish_array*, %struct.nish_array** %10, align 8, !tbaa !17
   %12 = sext i32 %i to i64
   %13 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %11, i64 0, i32 0
   %14 = load i64, i64* %13, align 8, !alias.scope !3, !noalias !4, !tbaa !10
@@ -156,7 +156,7 @@ bounds.ok:
 
 if.end:
   %21 = getelementptr inbounds %struct.Box$i32, %struct.Box$i32* %this, i32 0, i32 0
-  %22 = load %struct.nish_array*, %struct.nish_array** %21, align 8, !tbaa !17, !nonnull !18, !dereferenceable !19, !align !20
+  %22 = load %struct.nish_array*, %struct.nish_array** %21, align 8, !tbaa !17
   %23 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %22, i64 0, i32 0
   %24 = load i64, i64* %23, align 8, !alias.scope !3, !noalias !4, !tbaa !10
   %25 = icmp ult i64 0, %24

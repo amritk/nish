@@ -1,6 +1,7 @@
-// An array a class field holds, written through a method that a loop inlines
-// in two branches: with the header facts on the field's load, `opt -O3` loads
-// `this.buf`, its length and its data once per byte rather than once per branch.
+// An array a class field holds, read through methods (`room`, `byte`) that a
+// loop in `escaped` inlines: the `this.buf` reads sit outside any loop's source,
+// so their loads carry no header facts. Speculating the header there let LICM
+// hoist loads that spilled in large inlined loops (`Inflater.step`).
 export class Out {
   buf: u8[]
   end: i32 = 0
