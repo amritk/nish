@@ -511,11 +511,11 @@ gfx_wanted=0
 if [ ${#lls[@]} -gt 0 ] && grep -Eq '^declare [^"]*@nishgfx_' "${lls[@]}"; then
   gfx_wanted=1
 fi
-# The async executor (WP79 S4), SQLite (S3b) and the graphics shim are not yet
-# ported to Windows (docs/wp79-windows-target.md), so a module that needs one
-# is refused by name rather than failing at the link on an undefined symbol.
+# The async executor (WP79 S4) and SQLite (S3b) are not yet ported to Windows
+# (docs/wp79-windows-target.md), so a module that needs one is refused by name
+# rather than failing at the link on an undefined symbol.
 if [ "$windows" = 1 ]; then
-  for unit in "async:$async_wanted:the async executor (runtime-async.c)" "sqlite:$sqlite_wanted:SQLite (runtime/sqlite/)" "gfx:$gfx_wanted:the graphics shim (runtime/gfx/)"; do
+  for unit in "async:$async_wanted:the async executor (runtime-async.c)" "sqlite:$sqlite_wanted:SQLite (runtime/sqlite/)"; do
     rest="${unit#*:}"
     if [ "${rest%%:*}" = 1 ]; then
       echo "error: the module calls ${rest#*:}, which is not yet ported to --target $cross_target (docs/wp79-windows-target.md)" >&2
@@ -536,8 +536,15 @@ if [ "$gfx_wanted" = 1 ]; then
     echo "error: the module calls runtime/gfx/, and $(dirname "$0")/../runtime/gfx/ is not there" >&2
     exit 2
   fi
+  # The platform is the target's: the host's own, or Windows for
+  # --target x86_64-w64-windows-gnu (WP89 S10). A Linux --target links
+  # against the host's install, as it always has.
+  gfx_fetch="scripts/fetch-gfx.sh"
+  if [ "$windows" = 1 ]; then gfx_fetch="scripts/fetch-gfx.sh --target $cross_target"; fi
   if [ -n "${NISH_GFX_PREFIX:-}" ]; then
     gfx_prefix=$NISH_GFX_PREFIX
+  elif [ "$windows" = 1 ]; then
+    gfx_prefix="$(cd "$(dirname "$0")/.." && pwd -P)/build/gfx/windows-x86_64"
   else
     case "$(uname -s)-$(uname -m)" in
       Linux-x86_64) gfx_platform=linux-x86_64 ;;
@@ -551,7 +558,7 @@ if [ "$gfx_wanted" = 1 ]; then
   fi
   for need in include/SDL3/SDL.h include/webgpu/webgpu.h include/webgpu/wgpu.h lib/libSDL3.a lib/libwgpu_native.a; do
     if [ ! -f "$gfx_prefix/$need" ]; then
-      echo "error: the module calls runtime/gfx/, and $gfx_prefix/$need is not there: run scripts/fetch-gfx.sh, or set NISH_GFX_PREFIX to an install of SDL3 and wgpu-native" >&2
+      echo "error: the module calls runtime/gfx/, and $gfx_prefix/$need is not there: run $gfx_fetch, or set NISH_GFX_PREFIX to an install of SDL3 and wgpu-native" >&2
       exit 2
     fi
   done
@@ -998,8 +1005,13 @@ gfx_unit_names() {
 # LTO to see through. The libraries are static archives; what else each needs
 # is the system's: on Linux, pthreads and dlopen (SDL opens its Wayland and
 # X11 client libraries at run time) and libm; on macOS, the frameworks SDL's
-# Cocoa and CoreAudio drivers and wgpu-native's Metal backend call. Nothing is added for a
-# module that does not call runtime/gfx/.
+# Cocoa and CoreAudio drivers and wgpu-native's Metal backend call; on Windows
+# (`$windows`, whatever the host), the system DLLs' import libraries SDL's
+# Windows and WASAPI drivers and wgpu-native's DX12 backend and Rust standard
+# library reference, found by linking (docs/wp89-gfx.md, "S10"). The shim's
+# pthread_mutex_* comes from mingw-w64's winpthreads under -static, and there
+# is no dlopen to name. Nothing is added for a module that does not call
+# runtime/gfx/.
 gfx_libs=()
 gfx_objects() {
   local unit flag
@@ -1014,11 +1026,21 @@ gfx_objects() {
   while IFS= read -r unit; do
     (cd -- "$gfx_dir" && exec "$CC" "${flags[@]}" -I. -I"$gfx_prefix/include" -c "$unit" -o "$work/gfx/${unit%.c}.o") ||
       { echo "error: runtime/gfx/$unit did not compile" >&2; exit 1; }
-    inputs+=("$work/gfx/${unit%.c}.o")
+    # On Windows the shim goes ahead of the program's units: its strong
+    # nishPageGfxPresent must reach lld before the module's weak default (the
+    # compiler's page-module stub), or lld's COFF LTO reports the two as a
+    # duplicate symbol rather than taking the strong one.
+    if [ "$windows" = 1 ]; then inputs=("$work/gfx/${unit%.c}.o" "${inputs[@]}")
+    else inputs+=("$work/gfx/${unit%.c}.o")
+    fi
   done < <(gfx_unit_names)
   gfx_libs=(-L"$gfx_prefix/lib" -lSDL3 -lwgpu_native)
-  case "$(uname -s)" in
-    Darwin)
+  case "$(uname -s)-$windows" in
+    *-1)
+      for flag in pthread ws2_32 userenv ntdll gdi32 ole32 winmm imm32 version uuid; do
+        gfx_libs+=("-l$flag")
+      done ;;
+    Darwin-*)
       for flag in Cocoa CoreFoundation CoreVideo Foundation IOKit Carbon Metal QuartzCore CoreAudio AudioToolbox; do
         gfx_libs+=(-framework "$flag")
       done

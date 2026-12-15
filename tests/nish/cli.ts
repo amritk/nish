@@ -61,7 +61,7 @@ import { contains, splitLines, trim } from "../../std/text";
 
 /**
  * Where the captured streams and the fixtures live. Not `build/nish-cli`, which
- * is the binary this file compiles to: `mkdirSync` answers `false` for a path
+ * is the binary this file compiles to: `mkdirSync` answers an `Err` for a path
  * that is already a file, and the run then ends before its first check.
  */
 const WORK: string = "build/cli-contract";
@@ -977,11 +977,12 @@ const checkCapabilities = (t: Suite, cli: Cli, env: boolean): void => {
     t.skip("nish run --capabilities", "needs env(1) to set XDG_CACHE_HOME, and the probe did not find one");
     return;
   }
-  const abs = realpathSync(WORK);
-  if (abs === null) {
+  const absResolved = realpathSync(WORK);
+  if (absResolved.isErr()) {
     t.fail("nish run --capabilities", `cannot resolve ${WORK}`);
     return;
   }
+  const abs: string = absResolved.value;
   const ran = cli.run("caps_run", [`XDG_CACHE_HOME=${abs}/caps-cache`], ["run", "--capabilities", "tests/cases/caps_pure.ts"]);
   if (ran.status === 3 && contains(ran.stderr, "no usable C compiler")) {
     t.skip("nish run --capabilities", "no C compiler, so nothing can be linked");
@@ -1111,11 +1112,12 @@ const checkCapabilityPolicy = (t: Suite, cli: Cli, env: boolean): void => {
     t.skip("nish run --deny", "needs env(1) to set XDG_CACHE_HOME, and the probe did not find one");
     return;
   }
-  const abs = realpathSync(WORK);
-  if (abs === null) {
+  const absResolved = realpathSync(WORK);
+  if (absResolved.isErr()) {
     t.fail("nish run --deny", `cannot resolve ${WORK}`);
     return;
   }
+  const abs: string = absResolved.value;
   const cache = `XDG_CACHE_HOME=${abs}/policy-cache`;
   const refusedRun = cli.run("policy_run_denied", [cache], ["run", "--deny", "fs.read", source]);
   t.eqI32("nish run refuses a program outside its policy, exit 1", refusedRun.status, 1);
@@ -1196,11 +1198,12 @@ const checkSandboxUsage = (t: Suite, cli: Cli): void => {
  * other scope, and a directory that does not exist, is still a usage error.
  */
 const checkSandboxScopes = (t: Suite, cli: Cli, source: string): void => {
-  const dir = realpathSync(WORK);
-  if (dir === null) {
+  const dirResolved = realpathSync(WORK);
+  if (dirResolved.isErr()) {
     t.fail("sandbox scopes", `cannot resolve ${WORK}`);
     return;
   }
+  const dir: string = dirResolved.value;
   const out = `${WORK}/sandbox_scope.ll`;
   const scoped = cli.plain("sandbox_scope", [source, "--allow", `fs.read=${dir},fs.write=${dir}`, "--sandbox", "-o", out]);
   t.eqI32("a directory scope beside `--sandbox` is accepted, exit 0", scoped.status, 0);
@@ -1663,9 +1666,9 @@ const nextPatch = (core: string): string => {
 const writeEnginesFixture = (name: string, range: string): string => {
   const dir = `${WORK}/${name}`;
   const pkg = `${dir}/node_modules/pkg_edge`;
-  mkdirSync(dir);
-  mkdirSync(`${dir}/node_modules`);
-  mkdirSync(pkg);
+  mkdirSync(dir).isOk();
+  mkdirSync(`${dir}/node_modules`).isOk();
+  mkdirSync(pkg).isOk();
   put(
     `${pkg}/package.json`,
     `{ "name": "pkg_edge", "version": "1.0.0", "engines": { "nish": "${range}" }, "exports": { ".": { "nish": "./index.ts" } } }\n`
@@ -1846,11 +1849,12 @@ const checkRunCache = (t: Suite, cli: Cli, env: boolean): void => {
     t.skip("nish run's cache", "needs env(1) to set XDG_CACHE_HOME, and the probe did not find one");
     return;
   }
-  const abs = realpathSync(WORK);
-  if (abs === null) {
+  const absResolved = realpathSync(WORK);
+  if (absResolved.isErr()) {
     t.fail("nish run's cache", `cannot resolve ${WORK}`);
     return;
   }
+  const abs: string = absResolved.value;
   const cache = `${abs}/sec-cache`;
   removeTree(cache);
   const script = `${WORK}/key.ts`;
@@ -1892,9 +1896,11 @@ const checkRunCache = (t: Suite, cli: Cli, env: boolean): void => {
   const tamper = `${WORK}/sec-tamper.ts`;
   writeRunFixture(tamper);
   cli.run("sec_tamper", [`XDG_CACHE_HOME=${tamperCache}`], ["run", tamper]);
-  const entries = readdirSync(`${tamperCache}/nish/run`);
+  const listed = readdirSync(`${tamperCache}/nish/run`);
+  const none: string[] = [];
+  const entries: string[] = listed.unwrapOr(none);
   const path = getenv("PATH");
-  if (entries !== null && t.eqI32("there is one entry to tamper with", toI32(entries.length), 1)) {
+  if (listed.isOk() && t.eqI32("there is one entry to tamper with", toI32(entries.length), 1)) {
     const entry = `${tamperCache}/nish/run/${entries[0]}`;
     // CLI-8: the entry is named by the SHA-256 of the key it holds, checked
     // against `std/crypto`'s, which is a second implementation of the hash:
@@ -1919,7 +1925,7 @@ const checkRunCache = (t: Suite, cli: Cli, env: boolean): void => {
     if (path !== null) {
       const stubs = `${abs}/sec-stubs`;
       removeTree(stubs);
-      mkdirSync(stubs);
+      mkdirSync(stubs).isOk();
       writeExecutable(`${stubs}/mv`, '#!/bin/sh\n/bin/mv "$@" || exit 1\nkill -9 $PPID\n');
       const otherKey = "nish 0.0.0\nrun sec-tamper\nanother program's key\n";
       put(`${entry}/key`, otherKey);
@@ -1974,20 +1980,21 @@ const checkPackageRoot = (t: Suite, cli: Cli): void => {
     t.skip("a compiler outside its package", `${cli.label} is not a binary that can be copied out of its package`);
     return;
   }
-  const abs = realpathSync(WORK);
-  if (abs === null) {
+  const absResolved = realpathSync(WORK);
+  if (absResolved.isErr()) {
     t.fail("a compiler outside its package", `cannot resolve ${WORK}`);
     return;
   }
+  const abs: string = absResolved.value;
   const lone = `${abs}/sec-standalone/bin`;
   const planted = `${abs}/sec-planted`;
   removeTree(`${abs}/sec-standalone`);
   removeTree(planted);
-  mkdirSync(`${abs}/sec-standalone`);
-  mkdirSync(lone);
-  mkdirSync(planted);
-  mkdirSync(`${planted}/scripts`);
-  mkdirSync(`${planted}/std`);
+  mkdirSync(`${abs}/sec-standalone`).isOk();
+  mkdirSync(lone).isOk();
+  mkdirSync(planted).isOk();
+  mkdirSync(`${planted}/scripts`).isOk();
+  mkdirSync(`${planted}/std`).isOk();
   if (spawnSyncTo(["cp", cli.head[0], `${lone}/nish`], `${WORK}/cp.out`, `${WORK}/cp.err`) !== 0) {
     t.fail("a compiler outside its package", `cannot copy ${cli.label}: ${readOrEmpty(`${WORK}/cp.err`)}`);
     return;
@@ -2059,11 +2066,12 @@ const checkCacheRootOwner = (t: Suite, cli: Cli, env: boolean): void => {
     t.skip("CLI-7: the cache root's owner", "needs env(1) to set XDG_CACHE_HOME, and the probe did not find one");
     return;
   }
-  const abs = realpathSync(WORK);
-  if (abs === null) {
+  const absResolved = realpathSync(WORK);
+  if (absResolved.isErr()) {
     t.fail("CLI-7: the cache root's owner", `cannot resolve ${WORK}`);
     return;
   }
+  const abs: string = absResolved.value;
   const cache = `${abs}/sec-owner-cache`;
   removeTree(cache);
   const root = `${cache}/nish/run`;
@@ -2106,7 +2114,7 @@ const checkCacheRootOwner = (t: Suite, cli: Cli, env: boolean): void => {
   const stubbed = `${abs}/sec-owner-stub-ran`;
   removeTree(stubs);
   removeTree(stubbed);
-  mkdirSync(stubs);
+  mkdirSync(stubs).isOk();
   writeExecutable(`${stubs}/ls`, `#!/bin/sh\ntouch '${stubbed}'\necho 'drwx------ 2 0 0 0 Jan 1 00:00 x'\n`);
   writeExecutable(`${stubs}/sh`, `#!/bin/sh\ntouch '${stubbed}'\nexit 0\n`);
   const onStubs = cli.run("sec_owner_stubs", [setting, `PATH=${stubs}`], ["run", script]);
@@ -2121,8 +2129,8 @@ const checkCacheRootOwner = (t: Suite, cli: Cli, env: boolean): void => {
   // the path as written is the one to trust.
   const linked = `${abs}/sec-owner-link`;
   removeTree(linked);
-  mkdirSync(linked);
-  mkdirSync(`${linked}/nish`);
+  mkdirSync(linked).isOk();
+  mkdirSync(`${linked}/nish`).isOk();
   spawnSyncTo(["ln", "-s", root, `${linked}/nish/run`], `${WORK}/ln.out`, `${WORK}/ln.err`);
   const throughLink = cli.run("sec_owner_link", [`XDG_CACHE_HOME=${linked}`], ["run", script]);
   t.eqI32("CLI-7: a cache root that is a symbolic link is refused", throughLink.status, 3);
@@ -2135,7 +2143,7 @@ const checkCacheRootOwner = (t: Suite, cli: Cli, env: boolean): void => {
   // and the owner is what refuses it. Root owns `/run`, so as root this
   // proves nothing and a miss would `chmod 700` it: skipped there, and where
   // `/run` is not a directory root owns (macOS).
-  const runOwnerMode = lstatOwnerModeSync("/run");
+  const runOwnerMode = lstatOwnerModeSync("/run").unwrapOr(toI64(-1));
   const runIsRoots =
     runOwnerMode !== -1 && (runOwnerMode & 0xf000) === 0x4000 && ((runOwnerMode >> 32) & 0xffffffff) === 0;
   if (geteuid() === 0 || !runIsRoots) {
@@ -2146,7 +2154,7 @@ const checkCacheRootOwner = (t: Suite, cli: Cli, env: boolean): void => {
   } else {
     const foreign = `${abs}/sec-owner-foreign`;
     removeTree(foreign);
-    mkdirSync(foreign);
+    mkdirSync(foreign).isOk();
     spawnSyncTo(["ln", "-s", "/", `${foreign}/nish`], `${WORK}/ln.out`, `${WORK}/ln.err`);
     const notMine = cli.run("sec_owner_foreign", [`XDG_CACHE_HOME=${foreign}`], ["run", "--json", script]);
     t.eqI32("CLI-7: a cache root another user owns is refused, run by any user", notMine.status, 3);
@@ -2190,18 +2198,19 @@ const checkPackageRootOwner = (t: Suite, cli: Cli, env: boolean): void => {
     t.skip("CLI-9: the package root's owner", `${cli.label} is not a binary that can be copied out of its package`);
     return;
   }
-  const abs = realpathSync(WORK);
-  if (abs === null) {
+  const absResolved = realpathSync(WORK);
+  if (absResolved.isErr()) {
     t.fail("CLI-9: the package root's owner", `cannot resolve ${WORK}`);
     return;
   }
+  const abs: string = absResolved.value;
   const pkg = `${abs}/sec-shared`;
   const marker = `${abs}/sec-shared-ran`;
   removeTree(pkg);
   removeTree(marker);
-  mkdirSync(pkg);
-  mkdirSync(`${pkg}/bin`);
-  mkdirSync(`${pkg}/scripts`);
+  mkdirSync(pkg).isOk();
+  mkdirSync(`${pkg}/bin`).isOk();
+  mkdirSync(`${pkg}/scripts`).isOk();
   if (spawnSyncTo(["cp", cli.head[0], `${pkg}/bin/nish`], `${WORK}/cp.out`, `${WORK}/cp.err`) !== 0) {
     t.fail("CLI-9: the package root's owner", `cannot copy ${cli.label}: ${readOrEmpty(`${WORK}/cp.err`)}`);
     return;
@@ -2232,7 +2241,7 @@ const checkPackageRootOwner = (t: Suite, cli: Cli, env: boolean): void => {
   // The same root as the library: a compile that imports `nish/<module>`
   // must not read it from the refused root's `std/`, and must say why rather
   // than report a module that is not there.
-  mkdirSync(`${pkg}/std`);
+  mkdirSync(`${pkg}/std`).isOk();
   put(`${pkg}/std/planted.ts`, "export const plantedOnly = (): number => 1;\n");
   const usesStd = `${abs}/sec-shared-std.ts`;
   put(
@@ -2284,13 +2293,13 @@ const checkPackageRootOwner = (t: Suite, cli: Cli, env: boolean): void => {
   removeTree(dirDecoy);
   removeTree(dirDecoyMarker);
   removeTree(marker);
-  mkdirSync(decoy);
-  mkdirSync(`${decoy}/bin`);
-  mkdirSync(`${decoy}/scripts`);
-  mkdirSync(dirDecoy);
-  mkdirSync(`${dirDecoy}/bin`);
-  mkdirSync(`${dirDecoy}/bin/nish`);
-  mkdirSync(`${dirDecoy}/scripts`);
+  mkdirSync(decoy).isOk();
+  mkdirSync(`${decoy}/bin`).isOk();
+  mkdirSync(`${decoy}/scripts`).isOk();
+  mkdirSync(dirDecoy).isOk();
+  mkdirSync(`${dirDecoy}/bin`).isOk();
+  mkdirSync(`${dirDecoy}/bin/nish`).isOk();
+  mkdirSync(`${dirDecoy}/scripts`).isOk();
   chmodTo("755", decoy);
   chmodTo("755", dirDecoy);
   chmodTo("755", `${dirDecoy}/bin/nish`);
@@ -2319,8 +2328,8 @@ const checkPackageRootOwner = (t: Suite, cli: Cli, env: boolean): void => {
 
 export const main = (): number => {
   const spec = process.argv.length > 1 ? process.argv[1] : DEFAULT_CLI;
-  mkdirSync("build");
-  if (!mkdirSync(WORK)) {
+  mkdirSync("build").isOk();
+  if (!mkdirSync(WORK).isOk()) {
     panic(`cannot create ${WORK}`);
   }
   if (readFileSync(spec).isErr()) {

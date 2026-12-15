@@ -91,7 +91,7 @@ const identityChecks = (t: Suite, dir: string): void => {
   t.eqStr("a pinned note carries the hash and when it dies", relayCertOutBody(pinned), '{"hash":"AB:CD","expiresAt":1700000000000}');
   t.eqStr("a trusted note writes a file with no hash in it", relayCertOutBody(new RelayIdentity()), '{"trusted":true}');
 
-  mkdirSync(dir);
+  mkdirSync(dir).isOk();
   const cert: string = `${dir}/chain.pem`;
   const keyFile: string = `${dir}/key.pem`;
   // The CA certificate and its own key: a pair that belongs together.

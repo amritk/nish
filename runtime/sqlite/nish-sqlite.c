@@ -1776,13 +1776,35 @@ static int32_t unlocked_step_status(nishsqlite_cursor *cur) {
 
 /* ---- Range counts ------------------------------------------------------- */
 
+/* How an entry whose first field is `v` sorts against key `k`, as SQLite's
+ * record compare answers for a one-field key: its sign, reversed under DESC. */
+static int int_order(int64_t v, int64_t k, int desc) {
+  int c = (v > k) - (v < k);
+  return desc ? -c : c;
+}
+
+/* An index entry's first field as an integer, read in place: 1 with `*v`
+ * set when the record's header-length varint is one byte and the field's
+ * serial type is an integer one (1 to 6, 8 or 9) whose bytes are all in the
+ * record, read by `serial_int` as SQLite's record compare reads it; 0 for any
+ * other record, which `count_range` hands to that compare instead. */
+static int first_int(const u8 *p, u32 sz, int64_t *v) {
+  u32 hdr = p[0], t;
+  if (hdr < 2 || hdr >= 0x80 || hdr >= sz || (t = p[1]) == 0 || t == 7 || t > 9) return 0;
+  if (sqlite3SmallTypeSizes[t] > sz - hdr) return 0;
+  *v = serial_int(t, p + hdr);
+  return 1;
+}
+
 /* Counts an index's entries whose first key column is k, for each k in
  * [lo, hi], into the cursor's `counts[k - lo]` (read back with
- * `count_at`), in one seek and one forward walk: each entry's record is
- * compared with k by SQLite's record compare, never unpacked. It uses the
- * kept key's first value, so it leaves no seek key set, and leaves the cursor
- * on no row. `n` is the caller's room, which bounds the buffer: it grows to
- * the largest span asked and is kept. It answers the entries counted, or
+ * `count_at`), in one seek and one forward walk: each entry's first field is
+ * read in place as an integer (`first_int`) and compared with k as one, or,
+ * for any other record, compared by SQLite's record compare; no record is
+ * unpacked. It uses the kept key's first value, so it leaves no seek key
+ * set, and leaves the cursor on no row. `n` is the caller's room, which
+ * bounds the buffer: it grows to the largest span asked and is kept. It
+ * answers the entries counted, or
  * negated: SQLITE_MISUSE for a table cursor, SQLITE_MISMATCH for an index
  * whose first key column does not store integers as integers, SQLITE_RANGE
  * for lo > hi or a span longer than `n`, SQLITE_NOMEM, SQLITE_TOOBIG past
@@ -1824,7 +1846,9 @@ static int32_t unlocked_cursor_count_range(nishsqlite_cursor *cur, int64_t lo, i
       rc = SQLITE_CORRUPT;
       break;
     }
-    int c = sqlite3VdbeRecordCompare((int)sz, p, key);
+    int64_t v = 0;
+    int fast = first_int(p, sz, &v);
+    int c = fast ? int_order(v, k->u.i, desc) : sqlite3VdbeRecordCompare((int)sz, p, key);
     if (key->errCode) {
       rc = key->errCode;
       break;
@@ -1834,7 +1858,7 @@ static int32_t unlocked_cursor_count_range(nishsqlite_cursor *cur, int64_t lo, i
       if (desc ? at == 0 : at == span - 1) goto done;
       at = desc ? at - 1 : at + 1;
       sqlite3VdbeMemSetInt64(k, (int64_t)((uint64_t)lo + at));
-      c = sqlite3VdbeRecordCompare((int)sz, p, key);
+      c = fast ? int_order(v, k->u.i, desc) : sqlite3VdbeRecordCompare((int)sz, p, key);
     }
     if (c == 0) {
       if (total == INT32_MAX) {

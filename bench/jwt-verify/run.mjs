@@ -11,9 +11,11 @@
 //     --rounds N         timed rounds a case runs at least (default 11); the
 //                        median is reported with the min, max and spread
 //     --only TEXT        only the cases whose label holds TEXT
-//     --base REV         a column `base`: main.ts built by the same compiler
-//                        against REV's standard library, from a worktree of REV
-//                        under build/bench/jwt-verify/
+//     --base REV         columns `base` and `base v3`: main.ts built by the
+//                        same compiler against REV's standard library, from a
+//                        worktree of REV under build/bench/jwt-verify/, for
+//                        baseline x86-64 and for `--cpu x86-64-v3`; a hashing
+//                        case adds `base v3 avx2`
 //     --binary [name=]<path>
 //                        another build of main.ts as a column (repeatable)
 //     --instructions     after the timing, each column's instructions a
@@ -21,12 +23,16 @@
 //                        2,000-iteration one) over 10,000
 //
 // The columns are `nish` (the baseline build), `nish-copy` (its bytes again),
-// `v3` (the `--cpu x86-64-v3` build), then `base` and any `--binary`. A case
-// that hashes adds `nish soft` and `v3 soft`: the same builds under
-// `NISH_SHA256=soft`, the portable SHA-256 a CPU with neither SHA-NI nor AVX2
-// runs; and `nish avx2` and `v3 avx2`, under `NISH_SHA256=avx2`: the AVX2 and
-// BMI2 block a CPU with those and no SHA-NI runs (Skylake to Cascade Lake
-// servers), or the portable code where the CPU has no AVX2. Each case
+// `v3` (the `--cpu x86-64-v3` build), then `base`, `base v3` and any
+// `--binary`. A case that hashes adds `nish soft` and `v3 soft`: the same
+// builds under `NISH_SHA256=soft`, the portable SHA-256 a CPU with neither
+// SHA-NI nor AVX2 runs; and `nish avx2` and `v3 avx2`, under
+// `NISH_SHA256=avx2`: the AVX2 and BMI2 block a CPU with those and no SHA-NI
+// runs (Skylake to Cascade Lake servers), or the portable code where the CPU
+// has no AVX2. With `--base`, a
+// hashing case also runs `base v3 avx2`, and every run adds `v3-copy avx2`:
+// a byte-identical copy of the v3 build under `NISH_SHA256=avx2`, whose
+// distance from `v3 avx2` is the band of the AVX2 columns at v3. Each case
 // calibrates one iteration count on `nish` so a run takes about 200 ms, and
 // every column runs that count; each round runs every column once, in
 // bench/json-compare/rounds.mjs's balanced order. Every column must print the
@@ -38,10 +44,14 @@
 // median and max over the rounds, with the spread, max less min over the
 // median, so a build's own scatter shows beside the band; its change is its
 // median against `nish`'s (against `nish soft`'s for `v3 soft` and `nish avx2`,
-// against `v3 soft`'s for `v3 avx2`), + slower, and reads as a difference only
-// outside the band. Valgrind reports no SHA-NI to the program, so under
-// `--instructions` the `nish` and `v3` columns run the AVX2 block where the
-// CPU has it, and count what `nish avx2` and `v3 avx2` count.
+// against `v3 soft`'s for `v3 avx2`, against `v3`'s for `base v3`, and against
+// `v3 avx2`'s for `base v3 avx2` and `v3-copy avx2`), + slower, and reads as a
+// difference only outside the band: `nish-copy`'s for the baseline columns,
+// `v3-copy avx2`'s for `base v3 avx2`. `base v3` has no copy of its own: it
+// is judged against `nish-copy`'s band, a copy of the default build, not of
+// the v3 one. Valgrind reports no SHA-NI to the
+// program, so under `--instructions` the `nish` and `v3` columns run the AVX2
+// block where the CPU has it, and count what `nish avx2` and `v3 avx2` count.
 import { execFileSync, spawnSync } from "node:child_process"
 import fs from "node:fs"
 import os from "node:os"
@@ -74,6 +84,12 @@ const CASES = [
 ]
 /** The nanoseconds a calibrated run aims at. */
 const TARGET_NS = 200e6
+// Bounds on each child, so a hung build or kernel fails the run by name
+// instead of stalling it: a build, a timed run (about 200 ms at the
+// calibrated count), and a callgrind run of up to 12,000 iterations.
+const BUILD_MS = 10 * 60e3
+const RUN_MS = 60e3
+const CALLGRIND_MS = 10 * 60e3
 
 const fail = (msg) => {
   console.error(`bench/jwt-verify/run.mjs: ${msg}`)
@@ -133,11 +149,11 @@ const build = (cmd, prefix, dir, target, extra) => {
       "speed",
       ...extra,
     ]),
-    { cwd: dir, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }
+    { cwd: dir, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], timeout: BUILD_MS }
   )
   if (r.status !== 0) {
     console.error(
-      `building bench/jwt-verify/main.ts in ${dir} failed (exit ${r.status})\n${r.stdout}${r.stderr}`
+      `building bench/jwt-verify/main.ts in ${dir} failed (${r.error?.message ?? `exit ${r.status}`})\n${r.stdout}${r.stderr}`
     )
     process.exit(1)
   }
@@ -151,6 +167,7 @@ build(nishc.cmd, nishc.prefix, root, exeV3, ["--cpu", "x86-64-v3"])
 // A copy rather than the same path twice, as bench/crypto/run.mjs makes one:
 // each column is its own file, mapped on its own.
 fs.copyFileSync(exe, `${exe}-copy`)
+fs.copyFileSync(exeV3, `${exeV3}-copy`)
 
 /**
  * The `base` column: a worktree of `rev` with this bench copied in and the
@@ -187,28 +204,48 @@ const baseColumn = (rev) => {
   const bin = path.join(outDir, `jwt-verify-base-${sha.slice(0, 12)}`)
   try {
     build(path.join(tree, "build", "nish"), [], tree, bin, [])
+    build(path.join(tree, "build", "nish"), [], tree, `${bin}-v3`, ["--cpu", "x86-64-v3"])
   } finally {
     dropTree()
   }
-  return { id: "base", bin, env: {} }
+  return [
+    { id: "base", bin, env: {} },
+    { id: "base v3", bin: `${bin}-v3`, env: {} },
+  ]
 }
 
 const SOFT = { NISH_SHA256: "soft" }
 const AVX2 = { NISH_SHA256: "avx2" }
 /** The columns, each `{ id, bin, env, sha }`: `sha` columns join only the cases that hash. */
+const based = baseRev === null ? [] : baseColumn(baseRev)
 const columns = [
   { id: "nish", bin: exe, env: {} },
   { id: "nish-copy", bin: `${exe}-copy`, env: {} },
   { id: "v3", bin: exeV3, env: {} },
-  ...(baseRev === null ? [] : [baseColumn(baseRev)]),
+  ...based,
   ...binaries,
   { id: "nish soft", bin: exe, env: SOFT, sha: true },
   { id: "v3 soft", bin: exeV3, env: SOFT, sha: true },
   { id: "nish avx2", bin: exe, env: AVX2, sha: true },
   { id: "v3 avx2", bin: exeV3, env: AVX2, sha: true },
+  { id: "v3-copy avx2", bin: `${exeV3}-copy`, env: AVX2, sha: true },
+  ...(baseRev === null ? [] : [{ id: "base v3 avx2", bin: based[1].bin, env: AVX2, sha: true }]),
 ]
-/** The column a column's change is read against: the soft column of its build for a soft or avx2 one. */
-const againstOf = { "v3 soft": "nish soft", "nish avx2": "nish soft", "v3 avx2": "v3 soft" }
+/**
+ * The column a column's change is read against, where it is not `nish`: the
+ * soft column of its build for a soft or avx2 one, and the head's column of
+ * the same build and SHA-256 body for a base or copy one.
+ */
+const againstOf = {
+  "v3 soft": "nish soft",
+  "nish avx2": "nish soft",
+  "v3 avx2": "v3 soft",
+  "base v3": "v3",
+  "v3-copy avx2": "v3 avx2",
+  "base v3 avx2": "v3 avx2",
+}
+/** Copies of a build, whose distance from it is a band, and the column each copies. */
+const copyOf = { "nish-copy": "nish", "v3-copy avx2": "v3 avx2" }
 const columnsOf = (c) => columns.filter((col) => col.sha !== true || c.sha)
 
 const cpuInfo = () => {
@@ -232,6 +269,7 @@ const runOnce = (column, c, iterations) => {
     encoding: "utf8",
     env: { ...process.env, ...column.env },
     stdio: ["ignore", "pipe", "pipe"],
+    timeout: RUN_MS,
   })
   const ns = /^ns (\d+)$/m.exec(r.stderr ?? "")
   const sum = /^checksum ([0-9a-f]{8})\n$/.exec(r.stdout ?? "")
@@ -309,15 +347,20 @@ for (const c of cases) {
     const spread = `${((100 * (hi - lo)) / m).toFixed(1)}%`
     console.log(line([c.label, col.id, lo.toFixed(1), m.toFixed(1), hi.toFixed(1), spread, vs]))
   }
+  const bands = Object.entries(copyOf)
+    .filter(([copy]) => times.has(copy))
+    .map(
+      ([copy, of]) =>
+        `${of} ±${(Math.abs(median(times.get(copy)) / median(times.get(of)) - 1) * 100).toFixed(1)}%`
+    )
   console.log(
-    `${"".padEnd(WIDTHS[0])} ${n} rounds of ${iterations} iterations, checksum ${checksum}; band ±${(
-      Math.abs(median(times.get("nish-copy")) / base - 1) * 100
-    ).toFixed(1)}%`
+    `${"".padEnd(WIDTHS[0])} ${n} rounds of ${iterations} iterations, checksum ${checksum}; band ${bands.join(", ")}`
   )
 }
 console.log(
   "\nns/op is a run's ns over its iterations; spread is a column's max less its min over its median;" +
-    " the band is nish-copy's median against nish's, the same bytes, and a change inside it is noise."
+    " a band is a copy's median against its build's (nish-copy against nish, v3-copy avx2 against" +
+    " v3 avx2), the same bytes, and a change inside it is noise."
 )
 
 if (instructions) {
@@ -335,17 +378,22 @@ if (instructions) {
         String(c.shape),
         String(iterations),
       ],
-      { encoding: "utf8", env: { ...process.env, ...col.env }, stdio: ["ignore", "pipe", "pipe"] }
+      {
+        encoding: "utf8",
+        env: { ...process.env, ...col.env },
+        stdio: ["ignore", "pipe", "pipe"],
+        timeout: CALLGRIND_MS,
+      }
     )
     const m = /Collected : (\d+)/.exec(r.stderr ?? "")
-    if (r.status !== 0 || m === null) {
-      fail(`callgrind ${col.id} ${c.label}: exit ${r.status}\n${r.stderr}`)
+    if (r.error !== undefined || r.status !== 0 || m === null) {
+      fail(`callgrind ${col.id} ${c.label}: ${r.error?.message ?? `exit ${r.status}`}\n${r.stderr}`)
     }
     fs.rmSync(out, { force: true })
     return Number(m[1])
   }
-  // The copy has the baseline's bytes, so it would count the same; every other column is counted.
-  const counting = columns.filter((col) => col.id !== "nish-copy")
+  // A copy has its build's bytes, so it would count the same; every other column is counted.
+  const counting = columns.filter((col) => copyOf[col.id] === undefined)
   console.log(`\n${"case".padEnd(WIDTHS[0])} instructions/op under callgrind`)
   for (const c of cases) {
     const cells = columnsOf(c)

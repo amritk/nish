@@ -1,0 +1,1 @@
+main.ts:4:32: error: Both arms of `n < 0 ? 1 : 1` are `1`, so its condition decides nothing; make one arm the value it was meant to be, or write the arm alone

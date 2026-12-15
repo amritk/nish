@@ -449,7 +449,7 @@ export const releaseFileTrusted = (path: string): boolean => releaseOwnedPrivate
 
 /** Whether `path`, not followed if a link, is of file type `kind`, this user's, and writable by no one else. */
 const releaseOwnedPrivate = (path: string, kind: i64): boolean => {
-  const om: i64 = lstatOwnerModeSync(path)
+  const om: i64 = lstatOwnerModeSync(path).unwrapOr(toI64(-1))
   if (om < 0) {
     return false
   }
@@ -552,8 +552,8 @@ export const releaseCacheFresh = (cache: ReleaseCache, nowMs: i64, maxAgeMs: i64
 export const releaseCacheWrite = (path: string, latest: string, nowMs: i64): boolean => {
   const slash: i32 = releaseLastSlash(path)
   if (slash > 0 && slash <= toI32(path.length)) {
-    const made: i32 = mkdirSyncMode(path.slice(0, slash), 0o700)
-    if (made !== 0 && made !== -17) {
+    const made = mkdirSyncMode(path.slice(0, slash), 0o700)
+    if (made.isErr() && made.error !== 17) {
       return false
     }
   }
@@ -562,8 +562,8 @@ export const releaseCacheWrite = (path: string, latest: string, nowMs: i64): boo
   if (createFileSync(temp, text, 0o600).isErr()) {
     return false
   }
-  if (renameSync(temp, path) !== 0) {
-    unlinkSync(temp)
+  if (renameSync(temp, path).isErr()) {
+    unlinkSync(temp).isOk()
     return false
   }
   return true

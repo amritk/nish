@@ -19,6 +19,18 @@ PASS  asc: countRange(9223372036854775804, 9223372036854775807) leaves out past 
 PASS  asc: countRange(-9223372036854775808, -9223372036854775805) is count(*) for every k
 PASS  asc: countRange(-9223372036854775808, -9223372036854775805) answers the sum
 PASS  asc: countRange(-9223372036854775808, -9223372036854775805) leaves out past the span
+PASS  asc: countRange(-301, -299) is count(*) for every k
+PASS  asc: countRange(-301, -299) answers the sum
+PASS  asc: countRange(-301, -299) leaves out past the span
+PASS  asc: countRange(8388606, 8388609) is count(*) for every k
+PASS  asc: countRange(8388606, 8388609) answers the sum
+PASS  asc: countRange(8388606, 8388609) leaves out past the span
+PASS  asc: countRange(2147483646, 2147483649) is count(*) for every k
+PASS  asc: countRange(2147483646, 2147483649) answers the sum
+PASS  asc: countRange(2147483646, 2147483649) leaves out past the span
+PASS  asc: countRange(140737488355326, 140737488355329) is count(*) for every k
+PASS  asc: countRange(140737488355326, 140737488355329) answers the sum
+PASS  asc: countRange(140737488355326, 140737488355329) leaves out past the span
 PASS  desc: countRange(-2, 14) is count(*) for every k
 PASS  desc: countRange(-2, 14) answers the sum
 PASS  desc: countRange(-2, 14) leaves out past the span
@@ -37,6 +49,18 @@ PASS  desc: countRange(9223372036854775804, 9223372036854775807) leaves out past
 PASS  desc: countRange(-9223372036854775808, -9223372036854775805) is count(*) for every k
 PASS  desc: countRange(-9223372036854775808, -9223372036854775805) answers the sum
 PASS  desc: countRange(-9223372036854775808, -9223372036854775805) leaves out past the span
+PASS  desc: countRange(-301, -299) is count(*) for every k
+PASS  desc: countRange(-301, -299) answers the sum
+PASS  desc: countRange(-301, -299) leaves out past the span
+PASS  desc: countRange(8388606, 8388609) is count(*) for every k
+PASS  desc: countRange(8388606, 8388609) answers the sum
+PASS  desc: countRange(8388606, 8388609) leaves out past the span
+PASS  desc: countRange(2147483646, 2147483649) is count(*) for every k
+PASS  desc: countRange(2147483646, 2147483649) answers the sum
+PASS  desc: countRange(2147483646, 2147483649) leaves out past the span
+PASS  desc: countRange(140737488355326, 140737488355329) is count(*) for every k
+PASS  desc: countRange(140737488355326, 140737488355329) answers the sum
+PASS  desc: countRange(140737488355326, 140737488355329) leaves out past the span
 PASS  two columns: countRange(-2, 14) is count(*) for every k
 PASS  two columns: countRange(-2, 14) answers the sum
 PASS  two columns: countRange(-2, 14) leaves out past the span
@@ -62,4 +86,4 @@ PASS  the loop ran
 PASS  the steady loop allocates nothing
 PASS  close
 memory counted: false
-std_sqlite_cursor_count: 63 passed, 0 failed, 0 skipped
+std_sqlite_cursor_count: 87 passed, 0 failed, 0 skipped

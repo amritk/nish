@@ -12,8 +12,8 @@ are named by the "SQLite's compile-time options" section of
 `scripts/build.sh`.
 
 **Result.** SQLite 3.54.1, byte for byte as upstream publishes it; no line of
-it is patched. The reviews of the adapter found four Low findings: one is
-fixed, three are open ([Findings](#findings)).
+it is patched. The reviews of the adapter found five Low findings: one is
+fixed, four are open ([Findings](#findings)).
 
 ## Scope
 
@@ -296,6 +296,15 @@ fails past its refusals); `countRange` reads it only after a count succeeds,
 one call per key and one more that ends the copy when `out` is longer than
 the span, and writes `out` only below the span.
 
+An entry whose first field is an integer is compared without
+`sqlite3VdbeRecordCompare`: `first_int` reads the field in place, with the
+adapter's `serial_int`, only when its header length is a one-byte varint of
+2 to 127 and less than the record's size, the field's
+serial type is 1 to 6, 8 or 9, and the record holds the field's bytes after
+the header (`sqlite3SmallTypeSizes[t] <= sz - hdr`). Every other entry takes
+`sqlite3VdbeRecordCompare` as before. The bytes it reads are those the
+compare would read for the same entry, from the same buffer.
+
 Tests:
 
 - `tests/link/std_sqlite_cursor`: the moves, the seeks and the column reads,
@@ -379,6 +388,19 @@ Tests:
   `nextRowid`: without `a[0] >= 3` or the record-size check it exits 28. The
   header-length-within-record bound and the 8-byte load's record-size bound
   are untested (SQL-3 under [Findings](#findings)).
+- `tests/runtime/sqlite-seek-test.c`: `seekRowid` checked against a fresh
+  cursor's cold `sqlite3BtreeTableMoveto` on tables of one, two and three
+  levels, with gaps, deleted rows and the `INT64_MIN` and `INT64_MAX` keys:
+  every present rowid, every gap and both ends, in random order, comparing the
+  answer, the rowid, the record bytes and the `next`, `previous`, `nextRowid`
+  and `previousRowid` after each seek ("sqlite-link: seekRowid lands where a
+  cold sqlite3BtreeTableMoveto does on one, two and three levels, and the next
+  move and record match"). It failed (exit 15) on a seek-within-the-current-leaf
+  fast path with its range widened by one cell. That mutant was run against
+  the fast-path prototype, before it was dropped, and cannot be re-run from
+  this tree, which no longer has the fast path; the fast path was measured
+  and not kept (`docs/sqlite-cursor.md`, "What a seek costs, and what was
+  tried"), so the adapter's seek is SQLite's own descent.
 - `tests/link/std_sqlite_cursor_count`: `countRange` checked against
   `SELECT count(*)` for every key of each span, ascending, `DESC`, on a
   two-column index and under NUMERIC affinity, with NULL, REAL and TEXT
@@ -386,6 +408,13 @@ Tests:
   of `out` past the span is checked untouched. Each refusal: a table cursor
   (`SQLITE_MISUSE`), a TEXT first column (`SQLITE_MISMATCH`), `lo > hi`, a
   span one longer than `out`, `MIN..MAX` and an empty `out` (`SQLITE_RANGE`).
+  Its keys stored in one, two, three, four, six and eight bytes (`-1`,
+  `-300`, 2^23−1 and 2^23, 2^31−1 and 2^31, 2^47−1 and 2^47, `INT64_MIN`), in
+  both orders, fail it when the in-place compare drops the `DESC` reversal,
+  stops sign-extending, decodes a three- or six-byte key as a shorter one, or
+  takes serial type 7 (a REAL) as an integer. Its
+  record-size bound and its refusal of serial types 10 and 11 are untested
+  (SQL-6 under [Findings](#findings)).
   `tests/run.js` (`sqlite-link`, "std_sqlite_cursor_count's countRange
   reuses its buffer: no allocation after the first pass") links it with
   memory statistics on and
@@ -560,6 +589,7 @@ file does not hold yet. No check in the suite fails without it.
 | SQL-4 | Low | `std/sqlite.ts` (`openDatabase`), SQLite's `unix-excl` VFS | The `unix-excl` lock is the process's, kept on the file's inode, and a connection the same process opens to the file on another VFS can release it. In `journal_mode=DELETE`, a default-VFS connection that reads the file and closes drops the lock, and another process then reads the file while the `unix-excl` connection is still open; in WAL that connection keeps its own shared lock and the other process stays refused ("link/std_sqlite_excl: exits with 0 and stdout matches expected.out", its `mixed` lines). The documentation tells a program to name `unix-excl` on every connection to the file; nothing enforces it. | **Open.** Refusing a second VFS on a file the process holds under `unix-excl` needs the adapter to track each open file's identity and VFS, which it does not. |
 | SQL-5 | Medium | `runtime/sqlite/nish-sqlite.c` (`nw_wal_write`, `nw_db_shm_barrier`) | Under `SQLITE_DEFAULT_WAL_SYNCHRONOUS=1` a commit does not sync the WAL, so `nish-wal`'s first flush of a commit's frames was the barrier inside `walIndexWriteHdr`, which returns nothing: a write error there (a full disk, `RLIMIT_FSIZE`) was dropped, the commit answered `SQLITE_OK`, and the wal-index published frames the file did not hold. With `ulimit -f 64` the writer saw 5 commits answer OK and a reader found 4 rows. | **Fixed.** The page after a commit frame's header (a non-zero `nTruncate`) is flushed before its `xWrite` returns, so the error fails the commit: 4 OK, 4 rows ("sqlite_wal_full: a WAL commit whose frame write fails answers an error, and every commit that answered OK is in the file", which fails without it). |
 | SQL-3 | Low | `runtime/sqlite/nish-sqlite.c` (`unlocked_cursor_rowid`) | Two of the in-place index-rowid read's four bounds on a corrupt record are read from the code only, and no check fails without either. The header length is at most the record's (`a[0] <= sz`): without it the type byte is read up to 123 bytes past a 3-byte record's end, and the record-size check then turns the read down, so the answer is unchanged. The 8-byte load is taken only for a record of at least 8 bytes: without it the load starts up to 5 bytes before the record, on its page, and the shift keeps only the record's bytes, so the answer is unchanged. The in-place read is taken only for a record all on its page (`amt >= sz`), so each of those reads lands on the page or just past it, in the slack the page cache allocates after each page, and AddressSanitizer reports nothing in the corrupt-record walk (`corrupt-record.c`): that silence rests on the slack, not on the bounds. The other two are tested: `tests/runtime/sqlite-rowid-test.c` forges index records with header lengths 0, 1 and 2 and with a rowid type wider than the record holds, and exits 28 without the header's 3-byte minimum (`a[0] >= 3`) or the record-size check (`sz >= a[0] + sqlite3SmallTypeSizes[t]`). | **Open.** A check of the two needs a read that crosses into memory AddressSanitizer guards, or an answer that changes, and neither bound's removal gives one. |
+| SQL-6 | Low | `runtime/sqlite/nish-sqlite.c` (`first_int`) | Two of the in-place integer compare's guards in `countRange` are read from the code only, and no check fails without either: the record holds the field's bytes after its header, and serial types 10 and 11 are refused. A valid database stores neither a record shorter than its first field nor those types, so only a corrupt page reaches them; without the size check `serial_int` reads up to 7 bytes past the record's end (an 8-byte field starting at its last byte), on its page or in the slack after it. | **Open.** A check needs a forged index record on a page `countRange` walks, which no test builds yet. |
 
 ## Trust model
 

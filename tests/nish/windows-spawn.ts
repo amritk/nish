@@ -169,11 +169,11 @@ const run = (dir: string, native: boolean): number => {
   const plain = within(dir, "nish_plain.txt");
   const room = within(dir, "nish_room");
   const inner = within(room, "nish_inner.txt");
-  unlinkSync(secret);
+  unlinkSync(secret).isOk();
   if (
     !writeFileSync(secret, "k", 0o600).ok ||
     !writeFileSync(plain, "p").ok ||
-    mkdirSyncMode(room, 0o700) !== 0 ||
+    !mkdirSyncMode(room, 0o700).ok ||
     !writeFileSync(inner, "i").ok
   ) {
     return fail(16, "writing the mode files");
@@ -222,7 +222,7 @@ const run = (dir: string, native: boolean): number => {
     return fail(20, "writing the extensionless argv_echo");
   }
   const viaExt = spawnSync(["argv_echo", "1"]);
-  unlinkSync(bare);
+  unlinkSync(bare).isOk();
   if (viaExt !== 0) {
     return fail(20, `argv_echo beside an extensionless argv_echo answered ${viaExt}`);
   }

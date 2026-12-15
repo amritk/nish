@@ -1,3 +1,4 @@
+%struct.nish_result.void.i32 = type { i1, i32 }
 %struct.nish_array = type { i64, i64, i8* }
 
 @.str.0 = private unnamed_addr constant { i64, [21 x i8] } { i64 20, [21 x i8] c"build/test/nus-peer-\00" }, align 8
@@ -23,6 +24,7 @@ declare void @nish_panic_index(i64 noundef, i64 noundef) #3
 declare void @nish_panic_slice(i64 noundef, i64 noundef, i64 noundef) #3
 declare extern_weak void @nish_panic_overflow(i32 noundef) #3
 declare { i32, i1 } @llvm.sadd.with.overflow.i32(i32, i32) #1
+declare { i32, i1 } @llvm.ssub.with.overflow.i32(i32, i32) #1
 declare { i32, i1 } @llvm.smul.with.overflow.i32(i32, i32) #1
 
 define internal noundef nonnull align 8 i8* @pathOf(i32 noundef %pid) #0 {
@@ -31,6 +33,42 @@ entry:
   %1 = call i8* @nish_str_concat(i8* bitcast ({ i64, [21 x i8] }* @.str.0 to i8*), i8* %0)
   %2 = call i8* @nish_str_concat(i8* %1, i8* bitcast ({ i64, [6 x i8] }* @.str.1 to i8*))
   ret i8* %2
+}
+
+define internal noundef i32 @status({ i1, i32, i32 } %r) #0 {
+entry:
+  %nish_result.void.i32.obj = alloca %struct.nish_result.void.i32, align 8
+  %0 = extractvalue { i1, i32, i32 } %r, 0
+  %1 = getelementptr inbounds %struct.nish_result.void.i32, %struct.nish_result.void.i32* %nish_result.void.i32.obj, i32 0, i32 0
+  store i1 %0, i1* %1, align 1
+  %2 = extractvalue { i1, i32, i32 } %r, 2
+  %3 = getelementptr inbounds %struct.nish_result.void.i32, %struct.nish_result.void.i32* %nish_result.void.i32.obj, i32 0, i32 1
+  store i32 %2, i32* %3, align 4
+  %4 = getelementptr inbounds %struct.nish_result.void.i32, %struct.nish_result.void.i32* %nish_result.void.i32.obj, i32 0, i32 0
+  %5 = load i1, i1* %4, align 1
+  br i1 %5, label %cond.true, label %cond.false
+
+cond.true:
+  br label %cond.end
+
+cond.false:
+  %6 = getelementptr inbounds %struct.nish_result.void.i32, %struct.nish_result.void.i32* %nish_result.void.i32.obj, i32 0, i32 1
+  %7 = load i32, i32* %6, align 4
+  %8 = call { i32, i1 } @llvm.ssub.with.overflow.i32(i32 0, i32 %7)
+  %9 = extractvalue { i32, i1 } %8, 0
+  %10 = extractvalue { i32, i1 } %8, 1
+  br i1 %10, label %ovf.fail, label %ovf.ok
+
+ovf.ok:
+  br label %cond.end
+
+cond.end:
+  %11 = phi i32 [ 0, %cond.true ], [ %9, %ovf.ok ]
+  ret i32 %11
+
+ovf.fail:
+  call void @nish_panic_overflow(i32 1)
+  unreachable
 }
 
 define internal noundef i32 @widowed() #0 {
@@ -1215,6 +1253,7 @@ cond.end:
 
 define noundef i32 @connected(i32 noundef %k, i32 noundef %listener, i32 noundef %pid) #0 {
 entry:
+  %nish_result.void.i32.obj = alloca %struct.nish_result.void.i32, align 8
   %arena.mark = call i64 @nish_arena_mark()
   %0 = icmp eq i32 %k, 0
   br i1 %0, label %if.then, label %if.end
@@ -1224,43 +1263,69 @@ if.then:
   %2 = call i8* @pathOf(i32 %pid)
   %3 = call i8* @nish_arena_keep(i64 %1, i8* %2)
   %4 = call i32 @nish_unlink(i8* %3)
-  %5 = call i64 @nish_arena_mark()
-  %6 = call i8* @pathOf(i32 %pid)
-  %7 = call i8* @nish_arena_keep(i64 %5, i8* %6)
-  %8 = call i32 @nish_unix_listen(i8* %7, i32 4, i32 0)
+  %5 = icmp slt i32 %4, 0
+  %6 = sub i32 0, %4
+  %7 = select i1 %5, i32 %6, i32 0
+  %8 = icmp eq i32 %7, 0
+  %9 = getelementptr inbounds %struct.nish_result.void.i32, %struct.nish_result.void.i32* %nish_result.void.i32.obj, i32 0, i32 0
+  store i1 %8, i1* %9, align 1
+  %10 = getelementptr inbounds %struct.nish_result.void.i32, %struct.nish_result.void.i32* %nish_result.void.i32.obj, i32 0, i32 1
+  store i32 %7, i32* %10, align 4
+  %11 = getelementptr inbounds %struct.nish_result.void.i32, %struct.nish_result.void.i32* %nish_result.void.i32.obj, i32 0, i32 0
+  %12 = load i1, i1* %11, align 1
+  %13 = call i64 @nish_arena_mark()
+  %14 = call i8* @pathOf(i32 %pid)
+  %15 = call i8* @nish_arena_keep(i64 %13, i8* %14)
+  %16 = call i32 @nish_unix_listen(i8* %15, i32 4, i32 0)
   call void @nish_arena_release(i64 %arena.mark)
-  ret i32 %8
+  ret i32 %16
 
 if.end:
-  %9 = icmp eq i32 %k, 1
-  br i1 %9, label %cond.true, label %cond.false
+  %17 = icmp eq i32 %k, 1
+  br i1 %17, label %cond.true, label %cond.false
 
 cond.true:
-  %10 = call i64 @nish_arena_mark()
-  %11 = call i8* @pathOf(i32 %pid)
-  %12 = call i8* @nish_arena_keep(i64 %10, i8* %11)
-  %13 = call i32 @nish_unix_connect(i8* %12)
+  %18 = call i64 @nish_arena_mark()
+  %19 = call i8* @pathOf(i32 %pid)
+  %20 = call i8* @nish_arena_keep(i64 %18, i8* %19)
+  %21 = call i32 @nish_unix_connect(i8* %20)
   br label %cond.end
 
 cond.false:
-  %14 = call i32 @nish_unix_accept(i32 %listener)
+  %22 = call i32 @nish_unix_accept(i32 %listener)
   br label %cond.end
 
 cond.end:
-  %15 = phi i32 [ %13, %cond.true ], [ %14, %cond.false ]
+  %23 = phi i32 [ %21, %cond.true ], [ %22, %cond.false ]
   call void @nish_arena_release(i64 %arena.mark)
-  ret i32 %15
+  ret i32 %23
 }
 
 define noundef i32 @release(i32 noundef %pid) #0 {
 entry:
+  %nish_result.void.i32.obj = alloca %struct.nish_result.void.i32, align 8
   %arena.mark = call i64 @nish_arena_mark()
   %0 = call i64 @nish_arena_mark()
   %1 = call i8* @pathOf(i32 %pid)
   %2 = call i8* @nish_arena_keep(i64 %0, i8* %1)
   %3 = call i32 @nish_unlink(i8* %2)
+  %4 = icmp slt i32 %3, 0
+  %5 = sub i32 0, %3
+  %6 = select i1 %4, i32 %5, i32 0
+  %7 = icmp eq i32 %6, 0
+  %8 = getelementptr inbounds %struct.nish_result.void.i32, %struct.nish_result.void.i32* %nish_result.void.i32.obj, i32 0, i32 0
+  store i1 %7, i1* %8, align 1
+  %9 = getelementptr inbounds %struct.nish_result.void.i32, %struct.nish_result.void.i32* %nish_result.void.i32.obj, i32 0, i32 1
+  store i32 %6, i32* %9, align 4
+  %10 = getelementptr inbounds %struct.nish_result.void.i32, %struct.nish_result.void.i32* %nish_result.void.i32.obj, i32 0, i32 0
+  %11 = load i1, i1* %10, align 1
+  %12 = insertvalue { i1, i32, i32 } undef, i1 %11, 0
+  %13 = getelementptr inbounds %struct.nish_result.void.i32, %struct.nish_result.void.i32* %nish_result.void.i32.obj, i32 0, i32 1
+  %14 = load i32, i32* %13, align 4
+  %15 = insertvalue { i1, i32, i32 } %12, i32 %14, 2
+  %16 = call i32 @status({ i1, i32, i32 } %15)
   call void @nish_arena_release(i64 %arena.mark)
-  ret i32 %3
+  ret i32 %16
 }
 
 attributes #0 = { nounwind "probe-stack"="inline-asm" }

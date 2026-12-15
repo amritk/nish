@@ -802,6 +802,86 @@ node bench/ring-inplace/run.mjs --quick                                 # in eac
 bash bench/http-server-ring/run.sh --compiler <nish> --rounds 1 --seconds 8   # each compiler, alternating
 node bench/sqlite/run.mjs --no-rust
 ```
+
+#### The sqlite-feed's field mix, `main` at `ae8f4320` against this PR's squash commit
+
+`bench/json-fields` writes the object `bench/sqlite-feed`'s `before` writes, `{"id":…,"body":"…","created_at":"…","author":"…","like_count":…}`, twenty to a feed, from a pool of 64 posts drawn as `bench/sqlite/twin.c` draws them, with no database under it. `node bench/json-fields/run.mjs --validate` checks its bytes against `JSON.stringify`'s. The base side is `main` at `ae8f4320`. The build side is this PR's squash commit. The candidates below were timed with branch commits a squash merge does not keep, and with the bench as it was added; the squash commit's `bench/json-fields/run.mjs` differs from that only by two lint comments and a renamed comparator parameter, which change nothing it does.
+
+**Where the strings go.** `nish_json_put_string` sends a string of more than 32 bytes to the long walk (AVX2 or base), one of 4 to 32 to `nish_json_put_short`, and a shorter one to `nish_json_put_tiny`. Counted over the pool:
+
+| Field | Bytes | Long walk | Short | Tiny |
+| --- | --- | ---: | ---: | ---: |
+| `body` | 24 to 265, median 119, mean 121.1 | 62 | 2 | 0 |
+| `created_at` | 24 | 0 | 64 | 0 |
+| `author` | 15 to 19 | 0 | 64 | 0 |
+| per object | | 0.97 | 2.03 | 0 |
+
+On `main`, callgrind of a `-g` build for `--cpu x86-64-v3` at 2,000 feeds (40,000 objects) reads 55,926,061 instructions, 1,398 an object with startup included. The AVX2 long walk takes about 123 a call and `nish_json_put_short` about 57. libc `memcpy` runs only at startup (75,188), so on this path every fixed-key copy is inline stores.
+
+**The candidates.** Each was timed with `node bench/json-fields/run.mjs --cpu x86-64-v3 --base <the side before it>/build/nish`, 50,000 feeds (1,000,000 objects) a run, every side printing checksum `1292656229` and 231,781,033 bytes, so every build's output is byte-identical to its base's. The band is the base against its own byte-identical copy. Instructions are the callgrind run above, the whole program divided by 40,000.
+
+| Candidate | Base | Rounds | Build min / median (IQR), ns/object | Base min / median (IQR) | Band min / median | Instructions/object | Verdict |
+| --- | --- | ---: | --- | --- | --- | ---: | --- |
+| (d) three saved registers, not six, on the plain paths | `main` | 21 | 27.62 / 28.88 (1.40) | 28.57 / 29.81 (1.53) | 0.2% / 1.2% | 1,398.2 → 1,366.5 (−2.26%) | kept: 3.1% faster by median, 3.3% by min |
+| (a) a 33-to-64-byte path off the walk | (d) | 12 | 27.15 / 27.92 (0.84) | 27.49 / 27.85 (0.65) | 0.6% / 1.6% | 1,366.5 → 1,370.9 (+0.32%) | dropped: median x0.998, inside the band, and more instructions |
+| (b) call the AVX2 walk directly where the build has AVX2 | (d) | 12 | 26.89 / 27.58 (1.22) | 27.32 / 28.19 (1.78) | 0.8% / 0.5% | 1,366.5 → 1,370.3 (+0.28%) | kept: 2.2% faster by median, 1.6% by min |
+| (b), again | (d) | 21 | 26.64 / 27.65 (0.62) | 27.45 / 28.39 (0.85) | 0.0% / 0.8% | | 2.6% faster by median, 3.0% by min |
+| (c) whole 32-byte blocks, an overlapping back block, no scalar tail | | | | | | | already `main`'s form, nothing to change |
+
+(d) moves the escape handling into its own `noinline` `nish_json_put_escaped`, so `nish_json_put_short` and the AVX2 entry push three callee-saved registers where `main`'s pushed six (the disassembly of the `--cpu x86-64-v3` build), and splits the AVX2 walk in two: an entry that copies a string over 32 bytes with no escape and room for it in whole 32-byte blocks and an overlapping back block, and `nish_json_put_avx2_walk` for every other string the long path gets. (b) adds about four instructions an object, a compare of the loaded pointer, and is still faster in both of its runs, so what it saves is the indirect call, not instructions. It needs `__AVX2__`, so builds without `--cpu x86-64-v3` and the `NISH_SIMD=base` `json-fields` row in `bench/instructions.json` do not see it.
+
+**Both kept, against `main`**, 21 rounds:
+
+| Side | Min | Median | IQR |
+| --- | ---: | ---: | ---: |
+| this PR | 26.33 | 27.30 | 0.63 |
+| `main` | 28.29 | 28.88 | 0.50 |
+| `main`'s copy | 28.02 | 28.73 | 0.91 |
+
+The band is 0.9% by min and 0.5% by median. The build is 5.5% faster by median (x1.058) and 6.9% by min, with byte-identical output. Instructions go from 1,398.2 to 1,370.3 an object (−2.0%). At `-Oz`, `runtime-bytes.c`'s `.text` grows from 5,062 to 5,442 bytes (`tests/runtime-budgets.js`, `docs/wp7-runtime.md`).
+
+#### What the sqlite-feed copies
+
+Callgrind with `--separate-callers=1` on `-g` builds of `bench/sqlite-feed/main.ts` for `--cpu x86-64-v3`, `feed.db` at 2,000 feeds and `overflow.db` (its 40 newest bodies widened to 6,000 to 24,000 bytes, on overflow pages) at 200, the databases `node bench/sqlite-feed/run.mjs` makes. libc's `memcpy` and `memmove` both run `__memcpy_avx_unaligned_erms` here; its instructions by direct caller, on this PR's build:
+
+| Run | Caller | Calls | Instructions | A feed |
+| --- | --- | ---: | ---: | ---: |
+| `feed.db`, `before` | `nishsqlite_cursor_record` (`Cursor.record` into `Rec`) | 80,000 | 1,614,000 | 807 |
+| `feed.db`, `after` | `Out.bytes` from `writePost`'s lent arrow | 160,000 | 2,160,000 | 1,080 |
+| `overflow.db`, `before` | `copyPayload` (SQLite's overflow read) | 33,200 | 12,441,992 | 62,210 |
+| `overflow.db`, `after` | `copyPayload` | 17,000 | 6,362,612 | 31,813 |
+| `overflow.db`, `after` | `Out.bytes` from `writePost`'s lent arrow | 16,000 | 216,000 | 1,080 |
+| `overflow.db`, both | `Out.grow` | 2 | 273,817 | |
+
+In the `feed.db` runs every other caller together is about 19,400 (startup and statement preparation); `overflow.db` `before` also has `nishsqlite_cursor_record` at 48,000 and `walIndexReadHdr` at 32,608.
+
+What this shows:
+
+- **The `before` path's copy** is `nishsqlite_cursor_record`'s, 40 a feed (a post and its author for each of 20 objects), about 20 instructions each.
+- **The `after` path's fixed keys are not inline.** In `before`, `writePostHead` and its `Out.bytes` calls are inlined into `Feed.before`, whose disassembly calls neither `Out.bytes` nor `memcpy`. In `after`, `Feed.after` still inlines its own two (`{"posts":[` and `,"like_count":`), but `writePost`, the arrow `Cursor.withRecord` lends the record to, calls `Out.bytes` out of line four times a post, and `Out.bytes` calls libc `memmove` with a length it cannot see is 6, 8, 14 or 10.
+- **On `feed.db`, `after` is not cheaper.** Its program runs 173,510,494 instructions against `before`'s 167,276,457 (+3.7%). The copy difference is 546,000 of that 6,234,037; the rest is outside libc.
+- **On `overflow.db`, `after` halves the overflow copy.** `copyPayload` drops from 12,441,992 to 6,362,612 and the program from 459,814,691 to 448,812,401 (−2.4%). The writer's AVX2 walk, 4,001 calls from `jsonPutString`, is 414,288,039 instructions with what it calls, 90% of `before` and 92% of `after`.
+
+This PR against `main`, whole program: `feed.db` `before` 168,532,448 → 167,276,457 and `after` 174,766,485 → 173,510,494, both 628 fewer a feed (−0.75% and −0.72%). `overflow.db` `before` 459,680,244 → 459,814,691 and `after` 448,677,954 → 448,812,401, both 672 more a feed (+0.03%). These are instruction counts only; `bench/sqlite-feed/run.mjs` times `before` against `after` and was not run against `main`.
+
+Follow-ups, outside this change:
+
+- **`writePost`'s key copies** (`bench/sqlite-feed/main.ts`, `std/bytes.ts`'s `copyBytes`): 80 libc calls and 1,080 instructions a feed in `after` that `before` does not make. Inlining `Out.bytes` into the lent arrow, or writing the keys from constants the compiler sees, would make them inline stores as in `before`.
+- **SQLite's overflow copy** (`runtime/sqlite/nish-sqlite.c`, `copyPayload` under `accessPayload`): 31,813 instructions a feed in `after` on `overflow.db`. Reading an overflow body in place would need SQLite's own page walk, not a change to the writer.
+
+Toolchain: the same machine and versions as above. Reproduce:
+
+```sh
+node bench/json-fields/run.mjs --validate
+node bench/json-fields/run.mjs --cpu x86-64-v3 --rounds 21 --base <main worktree>/build/nish
+node bench/run.mjs --instructions --only json-fields
+build/nish bench/json-fields/main.ts -o out/ --link out/app --cpu x86-64-v3 --allow-panics -g
+valgrind --tool=callgrind out/app 2000
+node bench/sqlite-feed/run.mjs --validate        # also makes feed.db and overflow.db
+build/nish bench/sqlite-feed/main.ts -o sf/ --link sf/app --cpu x86-64-v3 --allow-panics -g
+valgrind --tool=callgrind --separate-callers=1 sf/app before build/bench/sqlite-feed/feed.db 2000   # and after; overflow.db at 200
+callgrind_annotate --tree=caller --inclusive=no callgrind.out.<pid>
+```
 <!-- json-feed-writer:end -->
 
 <!-- json-value-ranges:begin -->
@@ -4559,6 +4639,179 @@ The bands, each design's copy against it at the medians: at 10,000, CPU −5.3% 
 **The verdict: the rings did not win.** The firm result is at 100,000: at the medians ring spent 24.8% more server CPU a request than epoll (7.86 against 6.30 µs), against bands up to 3.3%, and the copies agree, ring-copy against epoll-copy +17.8%. At 10,000 the result holds at the medians only: ring spent 23.0% more (9.35 against 7.60 µs, bands up to 9.2%), but the two designs' ranges overlap (7.85–11.45 against 6.40–9.70 µs), and ring-copy against epoll-copy is +6.6%, inside the band, so the copies agree in direction only. The extra is mostly system time. On latency, at 10,000 ring's median p99 was 9.2% and its median mean 14.0% above epoll's, against bands up to 6.2% and 6.5%, by 0.024 and 0.013 ms; their ranges overlap as well (p99 0.234–0.356 against 0.238–0.308 ms, mean 0.091–0.136 against 0.081–0.106 ms), so that too holds at the medians only. At 100,000 the latency bands are wider than any gap (p99 +11.6%, mean −5.3%, against 64.1% and 36.0%), so the run says nothing about latency there. Nothing in the run shows the rings ahead. CPU per request carries half of HttpArena's latency score, so the entry stays on flag 0; switching it to flag 8 is a later follow-up, to be taken only on a run where the rings win.
 
 What this does not say: these are one server process on loopback with 1,024 connections, which the epoll design holds with 1,029 descriptors; the rings' case in WP63 S4 ([above](#io_uring-under-the-handler-wp63-s4)) was connection counts past the descriptor limit, which HttpArena's latency profiles do not reach. Nor is it HttpArena's own harness or rate for latency-1m.
+### The per-request cost at 10,000 connections (#3189)
+
+The baseline the uring-net-cost plan (#3189) measures its changes against: what one answer costs the ring server, split into user time, system time, `io_uring_enter` calls and all system calls, at 10,000 keep-alive connections and 20,000 requests a second. The bench code is that of this subsection's commit, the squash commit of the pull request that added it. The servers were built by `build/nish` at `ae8f4320`, that pull request's base, which it does not change in `src/`, `std/` or `runtime/`. The build targets x86-64-v3 (`--cpu x86-64-v3`). Design **ref** is the same `server.ts` built by the 0.66.0 release (`build/seed/bin/nish`) from that release's own `runtime/` and `std/`, also for x86-64-v3. Each window is 20 seconds after a 3-second warm-up. The server runs on CPU 0 and the load on CPUs 1 to 3, with the three designs in an order rotated by one each round, for 5 rounds. The machine is an Intel Xeon @ 2.30GHz with 4 vCPUs and 15 GiB, kernel 6.18.44, with clang 18.1.3, on 2026-12-15:
+
+```bash
+bash bench/http-server-ring/run.sh --rounds 5 --conns 10000 --rates 20000 \
+  --designs "ring ring-copy ref" --ref-compiler build/seed/bin/nish --cpu x86-64-v3
+```
+
+Before the rounds, all three designs answered the identity script (392 bytes, `Date` blanked) byte for byte as `ref` did. Every window held all 10,000 connections: none closed, none starved and no latency sample was lost. Each window answered between 399,989 and 400,013 requests.
+
+Medians of 5 (lowest to highest), per answer. `srv` is the server's user plus system time, and `user` and `sys` are its two parts (`/proc/<pid>/stat`, tick-grained). Each is a median on its own, so `user` + `sys` need not equal `srv`. `enters` is the runtime's `io_uring_enter` counter over the window's answers:
+
+| design | srv µs | user µs | sys µs | enters | p99 ms | mean ms |
+| --- | --- | --- | --- | ---: | ---: | ---: |
+| ring | 9.72 (8.20–10.80) | 1.25 (1.20–1.65) | 8.42 (6.95–9.60) | 0.489 | 0.356 | 0.131 |
+| ring-copy | 9.72 (7.62–11.55) | 1.45 (1.05–1.62) | 8.10 (6.57–9.95) | 0.492 | 0.372 | 0.131 |
+| ref | 10.17 (8.17–12.52) | 1.50 (0.97–1.80) | 8.40 (7.20–11.02) | 0.502 | 0.372 | 0.134 |
+
+**The band.** ring-copy against ring, at the medians: srv 0.0%, user +16.0%, sys −3.8%, p99 +4.5%, mean 0.0%. Each design's lowest-to-highest range is wider still: ring-copy's srv runs from 7.62 to 11.55 µs over its five rounds. A 0.0% srv band at the medians is luck, not a sign of precision. A change has to move a figure by more than that band before this bench can tell it apart from noise. At 5 rounds, user time is the noisiest of the three, because it is about 1.3 µs of a tick-grained count.
+
+**ring against ref** (the 0.66.0 release's runtime): srv −4.4%, user −16.7%, sys +0.2%, p99 −4.3%, mean −2.2%. Only srv lies past its band at the medians, and user sits at its band's edge (16.7% against 16.0%). Their per-round ranges overlap almost entirely: srv 8.20–10.80 against 8.17–12.52 µs, and user 1.20–1.65 against 0.97–1.80 µs. So this run shows no difference between the two runtimes.
+
+**System calls.** After the rounds, one more window of each design ran under `strace -f`, untimed. The table counts every system call between `loadgen`'s two `SIGUSR1` marks, over that window's answers:
+
+| design | all syscalls | `io_uring_enter` | counter | most frequent |
+| --- | ---: | ---: | ---: | --- |
+| ring | 0.748 | 0.748 | 0.748 | `io_uring_enter` 0.748, `rt_sigreturn` 0.000, `write` 0.000 |
+| ring-copy | 0.678 | 0.678 | 0.678 | `io_uring_enter` 0.678, `rt_sigreturn` 0.000, `write` 0.000 |
+| ref | 0.725 | 0.725 | 0.725 | `io_uring_enter` 0.725, `rt_sigreturn` 0.000, `write` 0.000 |
+
+Inside a window, every system call the server makes is `io_uring_enter`. The other two calls are the signal marks and their prints, which round to 0.000 a request. The traced counts are higher than the timed `enters` (0.678 to 0.748 against 0.489 to 0.502) because strace slows the server, and a slower server gathers fewer completions per wait. The traced counts are only for comparing calls with each other, not with the timed rows.
+
+Each design's counter equals strace's `io_uring_enter` count over the same window, to three places. A cross-check over a ring server's whole life gave the same result. `strace -c -f -e trace=io_uring_enter` counted 154,205 calls (107 of them errors) and the counter said 154,154. The 51 calls between them (0.03%) are the calls after the last signal, which the counter had not yet printed when the server was killed. Replacing `perf stat` with the counter therefore loses nothing.
+
+**Where user time goes.** `bash bench/http-server-ring/callgrind.sh --conns 10000 --n1 20000 --n2 60000 --cpu x86-64-v3 --top 25` was run with the same build. It counts per request between 20,000 and 60,000 keep-alive requests over 10,000 connections (valgrind 3.22.0, one ring). The process retires 10,000.1 instructions a request (callgrind's cycle estimate: 11,570.3). The ring runtime's own functions take 894.7 of them: `runtime-uring.c:nr_pump` 283.1, `runtime-uring.c:nr_send` 154.0, `runtime-net.c:nr_pump` 150.9, `nish_net_read` 132.7, `nr_collect_from` 73.6, `nish_net_write` 52.0 and `runtime-net.c:nr_send` 35.0. Counting the calls they make to libc's `free` (296.5) and `malloc` (288.0) gives 1,480.4. The whole process's 25 costliest functions by self cost (inlined code counted in, each named by the file that defines it, so `runtime-net.c:nr_pump` includes `runtime-uring.c`'s inlined pump):
+
+| # | function | Ir/req |
+| ---: | --- | ---: |
+| 1 | `http1-server.ts` `Http1Connection.nextRequest` | 1,248.7 |
+| 2 | `http-server.ts` `HttpServer.drivePass` | 776.9 |
+| 3 | `http1-codec.ts` `http1WriteResponseHead` | 613.0 |
+| 4 | `http1-server.ts` `Http1Server.attach` | 546.5 |
+| 5 | `http-server.ts` `HttpServerRequest.query` | 521.0 |
+| 6 | `runtime-net.c` `nr_pump` | 441.0 |
+| 7 | `url.ts` `urlIsHostPort` | 368.0 |
+| 8 | `http1-server.ts` `Http1Server.settle` | 316.8 |
+| 9 | `router.ts` `Router.match` | 282.0 |
+| 10 | `http1-server.ts` `Http1Connection.respond` | 251.0 |
+| 11 | `http1-server.ts` `Http1Server.lent` | 236.5 |
+| 12 | `http-server.ts` `HttpServer.turnWith` | 235.2 |
+| 13 | `malloc.c` `_int_malloc` | 221.8 |
+| 14 | `server.ts` `nish_main` | 211.0 |
+| 15 | `runtime-net.c` `nr_send` | 193.0 |
+| 16 | `http-server.ts` `HttpServer.admit` | 192.0 |
+| 17 | `runtime.c` `nish_arena_release` | 190.0 |
+| 18 | `http1-server.ts` `Http1Server.send` | 174.4 |
+| 19 | `router.ts` `Router.walk` | 170.0 |
+| 20 | `http-server.ts` `HttpServer.live` | 160.0 |
+| 21 | `http1-codec.ts` `http1TakeLine` | 156.3 |
+| 22 | `http-server.ts` `HttpServer.start` | 153.0 |
+| 23 | `url.ts` `urlIsIpv4` | 151.0 |
+| 24 | `http1-server.ts` `Http1Connection.park` | 147.5 |
+| 25 | `memmove-vec-unaligned-erms.S` `__memcpy_avx_unaligned_erms` | 141.0 |
+
+What this says: system time is about 87% of the server's CPU a request (8.42 of 9.72 µs at the medians), with 0.49 `io_uring_enter` calls a request. In user space, the ring runtime is 894.7 of 10,000.1 instructions, and the HTTP/1 layer above it, led by request parsing and the drive loop, is most of the rest. What this does not say: callgrind counts instructions under its own scheduling, not a timed run's batching. Its cycle figure is a model, not a measurement. And everything here is one server on loopback, where the client's CPUs pay part of the handshake and receive work.
+
+### The per-CQE and send-path candidates (#3189)
+
+Five changes to the ring layer were measured against the baseline above. None is kept. Each one either moved user time by less than the bench's own noise, moved it the wrong way, or could not be made without a change in behaviour. The candidates' code is not in `main`. The prose below says what each one changed.
+
+- **A, the buffer tail once per poll.** `ur_catch_up` gives back the buffers the last poll lent. Before, it stores each ring's provided-buffer tail once per buffer. A writes every entry first and then stores each ring's tail once.
+- **B, the CQE loop hoisted.** `ur_reap` loads the completion-queue mask and tail once before the loop rather than once per completion. It reloads the tail only when the head catches up with it. It also passes the ring to `ur_complete` rather than looking it up again for each completion.
+- **C, the send path in one lookup.** `nr_send` calls `nish_uring_queued` and then `nish_uring_send`, and each call finds the slot. C replaces the two calls with one, `nish_uring_send_area`, which finds the slot once, clamps the length to the room left in the 256 KiB area and queues the bytes. A second function, `nish_uring_send_pair`, gives `nish_net_write2` the same single lookup for its two halves.
+- **E, no trailing empty poll in `nr_pump`.** Not built. The pass that answers 0 is the one whose catch-up gives back the buffers the previous pass lent. Without it those buffers stay lent, `nish_uring_sleep_ms` answers 0, and a batch window's wait returns at once and sleeps a whole-millisecond poll slice instead. That is a change in behaviour, not a cost cut. When no ring holds work, the pass makes no system call (the comment inside `nr_pump`'s loop says so).
+- **F, no `NR_EVENTS` array copy.** Not built. Each event is written to the stack array by `ur_event` and read back by `nr_dispatch`. Handing the events over without the array means a callback from the ring layer into `runtime-net.c`. That is a new interface that re-enters `nr_*` state from inside a reap. What it could save is estimated below, with the instructions table: about 50 instructions a request on a generous count, under the base's own bands of 71.0 (ring runtime) and 163.8 (process).
+
+Two parts of the send-path todo are not reached by this bench, so they were not measured. `nish_net_write2` (the two-buffer write) does not run here: `nish_net_write` costs 52.0 instructions a request in every build below, and the pair path is not in any profile. Nor does the per-pend check that `nr_pump` makes with `nish_uring_queued`: a pend is made only for a slot whose 256 KiB send area is full or that closes with bytes still queued. Here every answer is 102 bytes and no connection closed in any window, so none is made. The response is copied once, into the ring's send chunks (`nish_uring_send`), in the base build and in C alike.
+
+**How each was measured.** Each candidate was applied alone to `runtime/` at `732f3cc`, this pull request's base, and built into its own `build/nish`. "ALL" is A, B and C together. Each was run as design `ring` (and its copy twin `ring-copy`), against design `ref` built by `732f3cc`'s own `build/nish` from its own `runtime/` and `std/`. The bench code is that of this subsection's commit, the squash commit of the pull request that added it, which does not change `bench/`. Same machine, kernel, compilers, CPU placement and rotation as the baseline above, also on 2026-12-15. Every run held all 10,000 connections in every window. None closed, none starved, no latency sample was lost, and each window answered between 399,984 and 400,252 requests. Before the rounds, all three designs answered the identity script (392 bytes) byte for byte as `ref` did. Each run was this command with `--compiler` set to the candidate's build (`--rounds 7` for A's second run):
+
+```bash
+bash bench/http-server-ring/run.sh --rounds 5 --conns 10000 --rates 20000 \
+  --designs "ring ring-copy ref" --compiler <candidate>/build/nish \
+  --ref-compiler <base>/build/nish --cpu x86-64-v3
+```
+
+Medians per answer (lowest to highest over the rounds), with the same columns as the baseline:
+
+| run | design | srv µs | user µs | sys µs | enters |
+| --- | --- | --- | --- | --- | ---: |
+| A | ring | 15.57 (13.62–17.75) | 2.27 (2.07–2.92) | 13.20 (11.35–14.82) | 0.718 |
+| A | ring-copy | 14.25 (13.10–14.63) | 2.33 (2.17–2.60) | 11.77 (10.77–12.30) | 0.669 |
+| A | ref | 14.70 (13.53–15.45) | 2.47 (2.12–2.68) | 12.22 (11.30–12.78) | 0.703 |
+| A, 7 rounds | ring | 13.37 (11.95–15.62) | 2.17 (1.60–2.38) | 11.15 (10.35–13.45) | 0.669 |
+| A, 7 rounds | ring-copy | 14.20 (13.38–18.30) | 2.15 (1.82–2.92) | 12.37 (11.25–15.42) | 0.699 |
+| A, 7 rounds | ref | 14.18 (12.20–15.60) | 1.97 (1.55–2.17) | 12.05 (10.65–13.45) | 0.705 |
+| B | ring | 14.22 (12.60–16.22) | 2.42 (2.20–2.62) | 11.80 (10.40–13.75) | 0.697 |
+| B | ring-copy | 13.95 (12.37–16.20) | 2.32 (1.87–2.60) | 11.50 (10.50–13.87) | 0.686 |
+| B | ref | 15.15 (13.20–17.87) | 2.45 (2.32–2.87) | 12.80 (10.87–15.00) | 0.749 |
+| C | ring | 13.25 (12.15–14.85) | 2.17 (1.82–2.83) | 11.27 (10.33–12.62) | 0.659 |
+| C | ring-copy | 13.02 (11.40–15.00) | 2.08 (2.02–2.37) | 11.00 (9.33–12.95) | 0.643 |
+| C | ref | 12.65 (11.97–14.85) | 1.93 (1.80–2.10) | 10.85 (10.05–12.75) | 0.597 |
+| ALL | ring | 14.29 (13.75–17.78) | 2.25 (2.00–2.93) | 12.29 (11.62–14.85) | 0.688 |
+| ALL | ring-copy | 14.60 (12.25–19.52) | 2.67 (1.85–3.25) | 12.03 (10.40–16.27) | 0.728 |
+| ALL | ref | 15.18 (13.55–17.30) | 2.45 (2.05–2.50) | 12.68 (11.50–14.85) | 0.747 |
+
+The server's CPU a request is higher here than in the baseline (12.65 to 15.57 µs at the medians, against 9.72 to 10.17). The machine was busier on this day, which is why each comparison below is inside one run, never across runs.
+
+The band (ring-copy against ring) and each candidate against the base (ring against ref), at the medians:
+
+| run | band srv | band user | band sys | ring vs ref srv | ring vs ref user | ring vs ref sys | ring vs ref p99 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| A | −8.5% | +2.6% | −10.8% | +5.9% | −8.1% | +8.0% | +13.2% |
+| A, 7 rounds | +6.2% | −0.9% | +10.9% | −5.7% | +10.2% | −7.5% | −20.6% |
+| B | −1.9% | −4.1% | −2.5% | −6.1% | −1.2% | −7.8% | −20.7% |
+| C | −1.7% | −4.1% | −2.4% | +4.7% | +12.4% | +3.9% | −3.6% |
+| ALL | +2.2% | +18.7% | −2.1% | −5.9% | −8.2% | −3.1% | −37.0% |
+
+**System calls.** One window of each design ran under `strace -f` after the rounds, untimed, counted between `loadgen`'s two marks as in the baseline. In every run, every system call in the window was `io_uring_enter` (the signal marks round to 0.000), and the runtime's counter equalled strace's count to three places:
+
+| run | ring | ring-copy | ref |
+| --- | ---: | ---: | ---: |
+| A | 0.589 | 0.645 | 0.626 |
+| A, 7 rounds | 0.610 | 0.641 | 0.667 |
+| B | 0.508 | 0.613 | 0.488 |
+| C | 0.689 | 0.714 | 0.720 |
+| ALL | 0.587 | 0.659 | 0.584 |
+
+None of the candidates changes how many times the server enters the kernel. Their traced counts move with the run, by as much between two designs of one build (B's ring 0.508 against ring-copy 0.613) as between a candidate and the base.
+
+**Instructions.** `bash bench/http-server-ring/callgrind.sh --compiler <build> --conns 10000 --n1 20000 --n2 60000 --cpu x86-64-v3 --top 25` was run twice on the base build, to give callgrind's own band, and once on each of A, B and C. The figures are instructions per request:
+
+| row | base | base again | A | B | C |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| process | 10,086.8 | 9,923.0 | 9,968.4 | 9,990.4 | 9,937.6 |
+| ring runtime | 929.1 | 858.1 | 865.3 | 886.4 | 874.0 |
+| `runtime-uring.c:nr_pump` | 292.9 | 266.9 | 262.5 | 278.1 | 270.0 |
+| `runtime-net.c:nr_pump` | 152.8 | 148.9 | 150.8 | 150.8 | 149.1 |
+| `nr_collect_from` | 77.2 | 70.6 | 72.1 | 73.1 | 70.6 |
+| `nish_net_read` | 135.8 | 130.3 | 131.6 | 132.3 | 130.2 |
+| send (`nr_send` in both files, or C's `nish_uring_send_area` and `nr_send`) | 189.0 | 189.0 | 189.0 | 189.0 | 201.5 |
+| `nish_net_write` | 52.0 | 52.0 | 52.0 | 52.0 | 52.0 |
+
+The base build differs from itself by 1.6% in the process (163.8 instructions a request) and 7.6% in the ring runtime (71.0), because how many completions one reap gathers depends on timing even under valgrind. The send path does not depend on timing, and it is the same 189.0 in both base runs.
+
+**F's cost, from the same base dumps.** `callgrind_annotate --auto=yes` on both base runs' dumps, each line's count at 60,000 requests less its count at 20,000, over 40,000, gives the same figures in both runs. The bench makes one event a request, a DATA event, and the figure below is an estimate, not a bound. It counts every source line that writes or reads the event:
+
+- the writes: `ur_event`'s five field stores (`runtime-uring.c` lines 1299 to 1303), 8.0 instructions a request, and the sixth store, `ev->lent` (line 1421), 3.0;
+- the reads, on the DATA path through `nr_dispatch`: `runtime-net.c` lines 732 (5.0), 744 (9.0), 745 (3.0), 754 (2.0), 755 (2.0), 784 (6.0), 787 (7.0) and 813, the `memcpy` from `e->data` (5.0), 39.0 in all.
+
+That is 50.0 instructions a request, 0.50% of the process. It overcounts, because those lines also hold the compares, the connection-state loads and the address arithmetic a callback would still make, and line 813 holds the call to `memcpy`. It may also miss a little: lines 737 and 788 read the event and have no count of their own, so the compiler put their instructions on other lines, possibly outside this list, and the argument setup for the `ur_event` call (line 1420, 4.0) is not counted. Even the generous 50.0 sits under the base's own bands, 71.0 in the ring runtime and 163.8 in the process.
+
+**The per-completion checks in the loop.** Requirement 3 of the todo was to look for bounds, generation and per-event checks that could run once per batch instead of once per completion. Read from `runtime-uring.c` and `runtime-net.c` at `732f3cc`:
+
+- `ur_reap` (`runtime-uring.c` lines 1452 to 1468) loads the completion-queue tail with acquire order on every completion, on purpose: a completion the kernel posts during the loop is seen without another pass. Its loop-invariant loads are the ring's `cqes`, `cq_head` and `cq_mask` pointers and the mask they point to, which the loop body loads on each completion too. B hoisted the mask and the tail (reloading the tail only when the head meets it) and measured no gain (above). The head store stays per completion on purpose: a handler that flushes needs the completion-queue room it frees.
+- `ur_complete` checks, for a receive, that the slot is below `s->slots`, that the slot is open and its generation matches the one in `user_data`, and that the buffer id is below `s->buf_count`, and it reads the `MORE` and `BUFFER` flags. For a send it checks that the slot is open, the generation matches and the completion is for the queue's first chunk. For an accept it checks that the listener index is below `s->nlisteners` and the new slot below `s->slots`.
+- `nr_dispatch` (`runtime-net.c` from line 731) compares the event's kind at lines 732, 737, 755 and 784, checks the event's slot against `S->slots` and its ring against `NR_RINGS` (line 744), checks that the ring's connection table exists (line 745), and returns at line 783 when the connection is not open. `nr_pump`'s pend loop asks `nish_uring_queued` once per pend (it does not run in this bench; see above).
+
+Two kinds of check are in this list. The per-completion ones read a field the kernel writes into that one completion (`user_data`, `res` or `flags`), or the state of the connection it names: every check in `ur_complete`, and in `nr_dispatch` the kind compares, the slot bound and the open test. No two completions in a batch need share their answer, so they cannot move out of the loop. These are the checks that refuse an out-of-range slot or buffer id and a stale completion after a close ([`docs/security/net-uring.md`](https://github.com/amritk/nish/blob/main/docs/security/net-uring.md)).
+
+The per-ring ones are `nr_dispatch`'s ring bound and connection-table check (lines 744 and 745). The event's ring is not a kernel field: `ur_event` copies it from `ur_reap`'s ring argument, so every event of one reap gives the same answer. They stay because one `NR_EVENTS` array holds runs of events from several rings (`nish_uring_poll` calls `ur_service` for each ring into the same array, lines 1799 and 1849 to 1852), and `nr_dispatch` sees one event at a time. Checking once per run would need `nr_pump` to walk the array ring by ring, or the ring layer to call into `runtime-net.c` per ring, which is F. Together the two lines cost 12.0 instructions a request in both base runs (the F estimate above). All stay.
+
+**What each run says.**
+
+- **A.** The first run put A's user time 8.1% under the base's, against a band of 2.6%. A second run of 7 rounds put it 10.2% over, against a band of 0.9%. The two runs disagree by more than the effect, so A's gain is not real at this bench's resolution. Under callgrind, A's ring runtime (865.3) sits inside the base's two runs (858.1 and 929.1). Rejected.
+- **B.** User time 1.2% under the base, inside a band of 4.1%. Callgrind's figures are inside the base's band. Rejected.
+- **C.** Rejected on its instruction count alone: the send path costs 201.5 instructions a request against 189.0 in both base runs, a rise of 12.5 that does not depend on timing. That is about 0.12% of the request, and C's process count (9,937.6) lies between the base's two runs (10,086.8 and 9,923.0). The timed run, 12.4% over the base against a band of 4.1%, is not attributed to C: `ref`'s user time in that run was 1.93 µs, against 2.47 and 2.45 in A's first run and B's, so the machine moved during it by more than C could account for.
+- **ALL.** User time 8.2% under the base, but the band in the same run is 18.7%. Nothing to keep.
+- **E and F.** Rejected without a build, for the reasons in the list above.
+
+**What this says.** In this bench the server's user time is about 2 µs a request, and the code the five candidates change lies inside the ring runtime's self cost, 858.1 to 929.1 instructions of a 9,923.0 to 10,086.8-instruction request in the two base runs. A gain of that size is below what 5 to 7 interleaved rounds can tell apart from a busy machine. The kernel's share of design `ring` is 83% to 86% at each run's medians (11.15 to 13.20 µs of 13.25 to 15.57), and every design's timed rate stays between 0.597 and 0.749 `io_uring_enter` calls a request, whichever runtime runs. What this does not say: that the candidates cost nothing (C costs 12.5 instructions a request), or what they would do on a quieter box with more rounds.
+
 <!-- http-server-ring:end -->
 
 <!-- http-server-batch:begin -->
@@ -4943,6 +5196,40 @@ The other workloads, the same three pairs: the least min and the median of the t
 - Build, one at the median: `notes-overflow` +493 ns, against a largest band of 1,851.
 - `--threads` build: `notes-kb` +227 at the min, and `insert` +346 and `insert-txn` +152 at the median. That group has no copy and so no band, but each rise is smaller than every IQR its workload printed in that group (at least 1,866, 1,323 and 450 ns).
 - Every `walk-*` workload falls at both its min and its median in both groups.
+
+### The cursor hot path, item by item
+
+The commit that adds this section adds `walk-seek-random` to the bench, a `--cpu` option to `bench/sqlite/run.mjs`, and to `runtime/sqlite/nish-sqlite.c` the in-place integer compare in `count_range` (`docs/sqlite-cursor.md`, "What a seek costs, and what was tried"). The bench code is that of this section's commit, the squash commit of the pull request that adds it. Its base side is main at `ae8f4320`: `main.ts` built on that commit's `std/` and `runtime/`, so the base side has the new workload too. SQLite 3.54.1 on every side. Host: Intel Xeon @ 2.10GHz, 4 logical cores, Linux 6.18.44, Ubuntu clang 18.1.3.
+
+Each run is `node bench/sqlite/run.mjs --cpu x86-64-v3 --base ae8f4320 --no-rust --rounds 12 --only feed,feed-cursor-walk,walk-seek-random,feed-cursor-count`, with `runtime/sqlite/nish-sqlite.c` holding the candidate. The band is the build against its byte-identical copy, interleaved with it. `walk-seek-random` makes 20 seeks a call, so its ns per seek is ns per call ÷ 20. Median (IQR), ns:
+
+| Candidate | Workload | Build | Copy | Base | C cursor | Band, median | Base − build, median |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Count compare in place (kept) | `feed-cursor-walk`, per call | 10,742 (1,205) | 12,132 (3,239) | 10,731 (1,057) | 10,785 (1,243) | 1,389 (12.9%) | −11 |
+| | `walk-seek-random`, per seek | 323.1 (16.7) | 317.6 (36.5) | 328.3 (18.5) | 322.0 (11.7) | 109 a call (1.7%) | +105 a call (1.6%) |
+| | `feed-cursor-count`, per call | 7,926 (599) | 8,114 (600) | 8,580 (691) | — | 188 (2.4%) | **+654 (8.3%)** |
+| Inline handle-lookup miss (dropped) | `feed-cursor-walk`, per call | 10,832 (519) | 10,786 (550) | 10,828 (649) | 10,610 (619) | 47 (0.4%) | −4 |
+| | `walk-seek-random`, per seek | 317.2 (19.6) | 311.7 (7.5) | 307.7 (16.7) | 307.6 (15.9) | 109 a call (1.7%) | −190 a call (−3.0%) |
+| | `feed-cursor-count`, per call | 8,362 (1,473) | 8,278 (367) | 8,499 (683) | — | 84 (1.0%) | +138 (1.6%) |
+| Seek on the current leaf (dropped) | `feed-cursor-walk`, per call | 10,513 (1,014) | 10,811 (386) | 10,572 (474) | 10,537 (496) | 298 (2.8%) | +59 |
+| | `walk-seek-random`, per seek | 329.5 (28.4) | 334.4 (17.7) | 321.7 (18.3) | 308.7 (18.3) | 99 a call (1.5%) | −155 a call (−2.4%) |
+| | `feed-cursor-count`, per call | 8,268 (514) | 8,355 (309) | 8,263 (527) | — | 87 (1.0%) | −5 |
+
+**Only the count compare clears its band: `feed-cursor-count` falls 654 ns a call at the median, 3.5 times its 188 ns band.**
+- Its `feed-cursor-walk` and `walk-seek-random` rows do not call `count_range`, and both differences lie inside their bands.
+- The inline lookup miss leaves `feed-cursor-walk` 4 ns from base against a 47 ns band, and runs `walk-seek-random` 3.0% slower. The leaf seek runs `walk-seek-random` 2.4% slower. Each slowdown is larger than its band, so both were dropped.
+- The three runs were taken one after another on the same host, so a figure is compared only within its run: base's `walk-seek-random` reads 307.7, 321.7 and 328.3 ns a seek across them.
+
+The seek profile is valgrind 3.22 on the C cursor twin, `bench/sqlite/twin-cursor.c` built with `clang -O3 -g -DNDEBUG -march=x86-64-v3`, `run.mjs`'s SQLite defines and `SQLITE_THREADSAFE=0`, running `walk-seek-random` on the feed database for 1,000 and then 2,000 calls (20,000 and 40,000 seeks), each under `--tool=cachegrind --cache-sim=yes` and `--tool=callgrind`. A seek's cost is the difference of the two runs over 20,000 seeks, so start-up and the database open cancel; it includes the record read on a hit.
+
+| Figure | 1,000 calls | 2,000 calls | A seek |
+| --- | --- | --- | --- |
+| Instructions (I refs) | 25,847,959 | 50,758,998 | 1,246 |
+| L1 data read misses (D1 rd) | 123,273 | 243,816 | 6.0 |
+| `moveToChild`, inclusive instructions (callgrind) | 6,140,310 | 12,100,077 | 298 |
+| `moveToRoot`, inclusive instructions (callgrind) | 1,981,574 | 3,961,574 | 99 |
+
+In the 2,000-call run, `sqlite3BtreeTableMoveto`'s own lines take 159,259 of the 243,816 read misses (65.3%), and one of them, `while( 0x80 <= *(pCell++) )`, takes 100,818 (41.4%).
 <!-- sqlite-cursor:end -->
 
 <!-- sqlite-vfs:begin -->

@@ -41,3 +41,16 @@ const cannotWrite = (path: string): i32 => {
 export const appendTextFile = (path: string, text: string): void => {
   writeTextFile(path, readFileSync(path).unwrapOr("") + text)
 }
+
+/**
+ * The canonical absolute form of `path`, or null when it cannot be resolved:
+ * `realpathSyncResult` with its errno dropped, for callers that only ask
+ * whether the path is there.
+ *
+ * @param path the path to resolve
+ * @returns the resolved path, or null when `realpath` failed
+ */
+export const realPath = (path: string): string | null => {
+  const r = realpathSyncResult(path)
+  return r.isOk() ? r.value : null
+}

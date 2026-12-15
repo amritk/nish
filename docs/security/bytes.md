@@ -32,7 +32,7 @@ nothing. Two Low findings are recorded, both fixed:
 | File | Functions |
 | --- | --- |
 | `runtime/runtime-bytes.c` | `nish_bytes_skip_blank`, `nish_bytes_skip_digits`, `nish_bytes_skip_json_text`, `nish_bytes_skip_json_plain`; the helpers `nish_run_in`, `nish_run_utf8`, `nish_run_wide`, `nish_run_scalar`, `nish_run_resume`, `nish_run_bad_sse2`, `nish_run_cut`, `nish_run_sse2`, `nish_run_avx2_utf8`, `nish_plain_scalar`, `nish_plain_base`, the SSE2/AVX2/NEON/wasm block walkers, `nish_cpu_has_avx2`, `nish_run_choose`, `nish_run_settle` and the resolver |
-| `runtime/runtime-bytes.c` | `nish_json_put_string`'s walks: the entry's split by length, `nish_json_put_tiny` (under 4 bytes), `nish_json_put_short` (4 to 32, no loop), `nish_json_put_base` (16-byte SSE2 blocks), `nish_json_put_avx2` (32-byte blocks), `nish_json_put_rest` (the two-pass walk where there is no SSE2), the shared escape and the overlapping copy; the cached long walk `nish_json_long`, its first call `nish_json_long_first` and `nish_run_level`, which it shares with the run kernels' chooser |
+| `runtime/runtime-bytes.c` | `nish_json_put_string`'s walks: the entry's split by length, `nish_json_put_tiny` (under 4 bytes), `nish_json_put_short` (4 to 32, no loop), `nish_json_put_base` (16-byte SSE2 blocks), `nish_json_put_avx2` (32-byte blocks with no stop, ending on one block that overlaps the last) and the walk it hands a stop to, `nish_json_put_avx2_walk`, `nish_json_put_escaped` (the short path's hand-off at its first stop), `nish_json_put_rest` (the two-pass walk where there is no SSE2), the shared escape and the overlapping copy; the cached long walk `nish_json_long`, its first call `nish_json_long_first` and `nish_run_level`, which it shares with the run kernels' chooser |
 | `std/bytes.ts` | `bytesRunEnd`, `bytesRunStart`, `skipBlank`, `skipDigits`, `skipJsonText`, `skipJsonPlain`, `copyBytes`, `tryCopyBytes`, and the walkers they lower from |
 | `std/bytes.ts` | `getU64BE` and `getU64BEByByte`: the single range check of an eight-byte big-endian read, which `getI64BE` and `getF64BE` call |
 | `src/kernels.ts`, `src/emit-arrays.ts`, `src/std-modules.ts` | `bytesWalkOf`, `bytesKernelOf`, `emitBytesKernel`, `bytePointer`, `isBytesModule` |
@@ -202,7 +202,7 @@ walk called on its own and for the entry under each long walk, with room to
 the byte and one and more bytes short (`simd: byte-runs native
 ${process.arch}: ...` and its wasm32 and aarch64 labels).
 `tests/runtime-test.c` fills the destination with `#` and asserts no byte
-past `len` or before `at` moves, at every length 0 to 64 and 128, 1K, 4K and
+past `len` or before `at` moves, at every length 0 to 96 and 128, 1K, 4K and
 8K, plain and with each escape kind at each position (the runtime unit test
 check, `runtime.c, runtime-os.c, ... pass the runtime unit test`).
 
@@ -218,6 +218,18 @@ length to 96 bytes with each escape kind at every position, long lengths,
 dense escapes and fuzzed strings; runtime-test holds the entry to a
 byte-at-a-time encoder; `std_json_writer_lengths` hashes every byte it
 writes against `generate.mjs`'s output from `JSON.stringify`.
+
+**The x86-64 short path and AVX2 walk end where they should.** The short
+path joins two overlapping loads into one mask of stops, and the AVX2 walk
+ends on one block that overlaps the last, shifting out the bytes it has
+already checked. Six mutants of `runtime-bytes.c` each move one of those
+boundaries, or the start of the writer's direct AVX2 call, by one byte, and
+byte-runs built against each must fail
+(`simd: byte-runs fails on a mutant of runtime-bytes.c: ${what}`, six
+checks; the three AVX2 ones skip on a CPU without AVX2). The direct call is
+compiled only under `__AVX2__`, so its mutant, and
+`simd: byte-runs built for x86-64-v3 passes, the writer's direct AVX2 call included`,
+build byte-runs with `-march=x86-64-v3`.
 
 **No walk reads past `src + to`.** byte-runs places the source's end at a
 `PROT_NONE` page natively, so a block load past `to` faults. A read before
@@ -252,6 +264,8 @@ Tests:
 `byte-runs wasm32-wasi, the scalar base path`,
 `byte-runs wasm32-wasi -msimd128` and
 `byte-runs aarch64 through binfmt, the NEON path`;
+`simd: byte-runs fails on a mutant of runtime-bytes.c: ${what}`;
+`simd: byte-runs built for x86-64-v3 passes, the writer's direct AVX2 call included`;
 `link/std_bytes_runs: exits with 0 and stdout matches expected.out`,
 `link/std_json_writer_lengths: exits with 0 and stdout matches expected.out`,
 `runtime.c, runtime-os.c, runtime-text.c, ... and runtime-region.c compile

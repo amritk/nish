@@ -41,7 +41,7 @@ const FIELD: string = "RssAnon:"
  * @returns the bytes, or -1
  */
 const anonResident = (fd: i32, buf: u8[]): i64 => {
-  const got: i32 = fileReadAt(fd, buf, 0, toI32(buf.length), 0)
+  const got: i32 = fileReadAt(fd, buf, 0, toI32(buf.length), 0).unwrapOr(-1)
   const width: i32 = toI32(FIELD.length)
   for (let at: i32 = 0; at + width < got && at + width < buf.length; at++) {
     let same: boolean = true
@@ -67,7 +67,7 @@ const anonResident = (fd: i32, buf: u8[]): i64 => {
 }
 
 export const main = (): i32 => {
-  const status: i32 = fileOpen("/proc/self/status")
+  const status: i32 = fileOpen("/proc/self/status").unwrapOr(-1)
   const text: u8[] = new Array<u8>(4096)
   const listener: i32 = tcpListenFlags("127.0.0.1", 0, 4096, NET_LISTEN_RING)
   if (listener < 0) {
@@ -126,7 +126,7 @@ export const main = (): i32 => {
     }
   }
   const after: i64 = anonResident(status, text)
-  fileClose(status)
+  fileClose(status).isOk()
   if (before < 0 || after < 0) {
     console.log("/proc/self/status could not be read")
     return 1

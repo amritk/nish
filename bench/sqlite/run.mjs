@@ -2,10 +2,11 @@
 // challenge's schema and queries: the same loop through the module (main.ts),
 // through SQLite's own C API (twin.c) and through rusqlite (twin.rs), on the
 // same database, and how much of a difference this machine can see at all.
-// feed-cursor-walk's twin is twin-cursor.c, which calls SQLite's B-tree
-// functions directly, as the module's adapter does, without the adapter.
+// feed-cursor-walk's and walk-seek-random's twin is twin-cursor.c, which
+// calls SQLite's B-tree functions directly, as the module's adapter does,
+// without the adapter.
 //
-//   npm run build && node bench/sqlite/run.mjs [--validate | --instructions] [--rounds N] [--no-rust] [--variant V | --base REV] [--only W,...] [--compiler <nish>]
+//   npm run build && node bench/sqlite/run.mjs [--validate | --instructions] [--rounds N] [--no-rust] [--variant V | --base REV] [--only W,...] [--cpu V] [--compiler <nish>]
 //     --validate  one run of each side at small counts: rows, checksums and
 //                 failures must agree, nothing is timed
 //     --instructions
@@ -40,6 +41,12 @@
 //                                  still WAL and synchronous=NORMAL
 //                                  (docs/sqlite-vfs.md)
 //                 With --validate, the variant must read what every side reads.
+//     --cpu V     every Nish build (the build, its copy, a variant, --base's
+//                 and --threads') linked with --cpu V, and every C twin
+//                 compiled with -march=V: a variant or --base timed at one CPU
+//                 level against the build at the same level. Not with a
+//                 variant that sets its own (x86-64-v3, pgo-x86-64-v3,
+//                 c-native)
 //     --base REV  the variant is main.ts built by the same compiler against
 //                 commit REV's std/ and runtime/ (and its scripts/build.sh),
 //                 checked out in a git worktree under build/bench/sqlite/ and
@@ -139,6 +146,7 @@ let rust = true
 let variant = null
 let baseRev = null
 let only = null
+let cpuLevel = null
 const argv = nishc.rest
 for (let i = 2; i < argv.length; i++) {
   if (argv[i] === "--rounds") {
@@ -153,6 +161,11 @@ for (let i = 2; i < argv.length; i++) {
     baseRev = argv[++i]
     if (baseRev === undefined) {
       fail("--base needs a commit")
+    }
+  } else if (argv[i] === "--cpu") {
+    cpuLevel = argv[++i]
+    if (cpuLevel === undefined || !/^[a-z0-9-]+$/.test(cpuLevel)) {
+      fail("--cpu needs a CPU level, such as x86-64-v3")
     }
   } else if (argv[i] === "--only") {
     only = (argv[++i] ?? "").split(",").filter((w) => w !== "")
@@ -186,6 +199,15 @@ const VARIANTS = {
 if (variant !== null && !Object.hasOwn(VARIANTS, variant)) {
   fail(`--variant takes ${Object.keys(VARIANTS).join(", ")}, not ${variant}`)
 }
+if (
+  cpuLevel !== null &&
+  variant !== null &&
+  (VARIANTS[variant].cpu?.length > 0 || VARIANTS[variant].native)
+) {
+  fail(`--cpu and --variant ${variant} each set the CPU level; pass one of them`)
+}
+/** What --cpu adds to every Nish build's options. */
+const cpuArgs = cpuLevel === null ? [] : ["--cpu", cpuLevel]
 if (baseRev !== null) {
   if (variant !== null) {
     fail("--base and --variant each add the one variant; pass one of them")
@@ -213,6 +235,10 @@ if (baseRev !== null) {
 // (`same`), and each reports ns per row (`perRow`). They time Cursor calls
 // alone, so they also run on the --threads build (`mt`), where every call
 // takes the connection's mutex.
+// walk-seek-random is 20 `Cursor.seekRowid` calls a call on users, each id
+// from a fixed-seed generator over twice the table's ids (half found, spread
+// over the whole table): it reports ns per seek (`perRow`, `unit`) and runs on
+// twin-cursor.c too (`cursorTwin`), with no `same`.
 /** A walk's name at its width. */
 const walkName = (name, wide) => (wide ? `${name}-wide` : name)
 /** A walk's calls: 200 of 5,000 rows or 20,000 of 20, 5 to validate. */
@@ -250,6 +276,7 @@ const ALL_WORKLOADS = [
   { name: "lookup", count: validate ? 2000 : 200000 },
   { name: "feed", count: validate ? 50 : 10000 },
   { name: "feed-cursor-walk", count: validate ? 50 : 10000, same: "feed", cursorTwin: true },
+  { name: "walk-seek-random", count: validate ? 50 : 20000, cursorTwin: true, perRow: 20, unit: "seek" },
   { name: "feed-cursor-count", count: validate ? 50 : 10000, same: "feed", noTwin: true },
   { name: "feed-cursor-row", count: validate ? 50 : 10000, same: "feed", noTwin: true },
   { name: "feed-cursor", count: validate ? 50 : 10000, same: "feed", noTwin: true },
@@ -309,6 +336,7 @@ const CFLAGS = [
   "-fno-asynchronous-unwind-tables",
   "-fno-unwind-tables",
   "-fno-plt",
+  ...(cpuLevel === null ? [] : [`-march=${cpuLevel}`]),
 ]
 const SQLITE_DEFS = [
   "-DSQLITE_DQS=0",
@@ -405,7 +433,15 @@ const nishBuild = (out, extra, what, compiler = nishc) => {
   fs.rmSync(ir, { recursive: true, force: true })
   run(
     compiler.cmd,
-    compileArgv(compiler, [path.join(here, "main.ts"), "-o", `${ir}${path.sep}`, "--link", out, ...extra]),
+    compileArgv(compiler, [
+      path.join(here, "main.ts"),
+      "-o",
+      `${ir}${path.sep}`,
+      "--link",
+      out,
+      ...cpuArgs,
+      ...extra,
+    ]),
     what
   )
 }
@@ -729,7 +765,7 @@ if (spec?.native === true) {
   nishSide.push(3)
   against = { variant: 3, base: 0, copy: 1 }
 }
-// The C cursor twins run feed-cursor-walk alone, beside the Nish builds of
+// The C cursor twins run feed-cursor-walk and walk-seek-random alone, beside the Nish builds of
 // their threading mode: the build, its copy and a variant, and the --threads
 // build.
 const cursorSt = bins.push(twinCursor) - 1
@@ -927,10 +963,11 @@ for (let w = 0; w < WORKLOADS.length; w++) {
   }
   const perRow = WORKLOADS[w].perRow
   if (perRow !== undefined) {
+    const unit = WORKLOADS[w].unit ?? "row"
     for (const k of ranBy(WORKLOADS[w])) {
       console.log(
-        `  ${labels[k].padEnd(10)} median ${(median(times[w][k]) / perRow).toFixed(1)} ns/row,` +
-          ` IQR ${(iqr(times[w][k]) / perRow).toFixed(1)} ns/row`
+        `  ${labels[k].padEnd(10)} median ${(median(times[w][k]) / perRow).toFixed(1)} ns/${unit},` +
+          ` IQR ${(iqr(times[w][k]) / perRow).toFixed(1)} ns/${unit}`
       )
     }
   }
@@ -945,8 +982,10 @@ for (let w = 0; w < WORKLOADS.length; w++) {
   }
   if (WORKLOADS[w].cursorTwin) {
     // Per walked row as well as per request: each call walks the same rows.
+    // A seek workload's `rows` counts hits, not seeks, so it reports per
+    // seek through `perRow` above instead.
     const walked = Number(/^rows (\d+)/.exec(answers[w])[1]) / WORKLOADS[w].count
-    for (const k of ranBy(WORKLOADS[w])) {
+    for (const k of perRow === undefined ? ranBy(WORKLOADS[w]) : []) {
       const xs = times[w][k].map((call) => call / walked)
       console.log(
         `  ${labels[k].padEnd(10)} min ${ns(min(xs))}/walked row, median ${ns(median(xs))}/walked row`

@@ -265,12 +265,12 @@ const pkiRootsSplit = (load: PkiRootsLoad, text: string): void => {
  * read never ends, are not a file of roots (PKI-R2).
  */
 const pkiRootsRegular = (path: string): string | null => {
-  const real: string | null = realpathSync(path)
-  if (real === null) {
+  const real = realpathSync(path)
+  if (real.isErr()) {
     return null
   }
-  const om: i64 = lstatOwnerModeSync(real)
-  return om >= 0 && (om & 0xf000) === 0x8000 ? real : null
+  const om: i64 = lstatOwnerModeSync(real.value).unwrapOr(toI64(-1))
+  return om >= 0 && (om & 0xf000) === 0x8000 ? real.value : null
 }
 
 /** Reads `path` as roots: `false` when it is not a regular file that reads, `true` when it was (or would have been, past a cap). */
@@ -334,11 +334,11 @@ export const pkiRootsDirEntry = (name: string): boolean => {
 
 /** Every trust entry of the directory `dir`, in byte order; a directory that cannot be read gives nothing. */
 const pkiRootsDir = (load: PkiRootsLoad, dir: string): void => {
-  const names: string[] | null = readdirSync(dir)
-  if (names === null) {
+  const names = readdirSync(dir)
+  if (names.isErr()) {
     return
   }
-  const list: string[] = names
+  const list: string[] = names.value
   const base: string = dir.endsWith("/") ? dir : `${dir}/`
   for (let i: i32 = 0; i < toI32(list.length); i = i + 1) {
     const name: string = list[i]

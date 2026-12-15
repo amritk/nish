@@ -48,7 +48,7 @@ import { buildDir, discoverPrograms } from "./lib.js"
 
 const root = path.resolve(import.meta.dirname, "..", "..")
 const KNOWN = path.join(import.meta.dirname, "emit-ts-known.txt")
-const WORK = path.join(path.dirname(buildDir), "emit-ts-differential")
+export const WORK = path.join(path.dirname(buildDir), "emit-ts-differential")
 const RUN_TIMEOUT_MS = 30_000
 
 /**

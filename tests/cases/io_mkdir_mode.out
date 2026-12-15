@@ -1,6 +1,6 @@
-first: 0
-second: -17
+first: ok
+second: err 17
 a directory: true
-bad mode: -22
-sticky bit: -22
-missing parent: -2
+bad mode: err 22
+sticky bit: err 22
+missing parent: err 2

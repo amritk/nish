@@ -75,8 +75,12 @@ import { standsAlone, typeCheckDeclarations, typeCheckProject } from "./typechec
 import { programs as corpusPrograms, extraArgs as corpusArgs } from "./self/corpus.js"
 import * as ciScope from "../scripts/ci-scope.mjs"
 import * as ciVerdict from "../scripts/ci-verdict.mjs"
-import { cwdFor } from "./differential/lib.js"
-import { ACCEPTED_ROWS as emitTsAcceptedRows, HOST as emitTsHost, NODE_FLAGS as emitTsNodeFlags } from "./differential/emit-ts.js"
+import {
+  ACCEPTED_ROWS as emitTsAcceptedRows,
+  HOST as emitTsHost,
+  NODE_FLAGS as emitTsNodeFlags,
+  WORK as emitTsWork,
+} from "./differential/emit-ts.js"
 import { selfCheckDeclarations as fuzzDeclarations } from "./differential/fuzz.js"
 import { CT_TARGETS, ctSpecs, ctViolations, functionBody } from "./ct-asm.js"
 import { urlFuzzVerdict } from "./link/std_url/verdict.js"
@@ -86,6 +90,7 @@ import { runWipeChecks } from "./wipes/index.js"
 import { runFfiAbiChecks } from "./ffi-abi.js"
 import { runFfiBufferChecks } from "./ffi-buffer.js"
 import { runGfxChecks } from "./gfx.js"
+import { runGfxWindowsChecks } from "./gfx/windows.js"
 import { runFfiHandleChecks } from "./ffi-handle.js"
 import { runFfiStringChecks } from "./ffi-string.js"
 import { runFfiStructChecks } from "./ffi-struct.js"
@@ -4549,7 +4554,7 @@ if (SHARD === 1 && selects("std_temporal_tzdata", "embed-tzdata", "wasi")) {
 // WP44 §9 Q7: the checker refuses the four file builtins on a wasm32 target
 // (NL2718), but IR compiled for the host reaches `--profile wasm` unchecked.
 // runtime-wasm.c answers each -38 (`ENOSYS`), so such a module links, imports
-// nothing, and every call says there is no file system.
+// nothing, and every call says there is no file system: an `Err` of 38.
 if (!only || only.startsWith("file_") || "file_wasm_stubs".includes(only)) {
   if (has("wasm-ld")) {
     const stubsTs = path.join(buildDir, "file_wasm_stubs.ts")
@@ -4558,14 +4563,28 @@ if (!only || only.startsWith("file_") || "file_wasm_stubs".includes(only)) {
     fs.writeFileSync(
       stubsTs,
       [
-        'export const openProbe = (): i32 => { return fileOpen("missing"); };',
+        "export const openProbe = (): i32 => {",
+        '  const r = fileOpen("missing");',
+        "  if (r.isErr()) { return r.error; }",
+        "  return -1;",
+        "};",
         "export const readProbe = (): i32 => {",
         "  const buf: u8[] = new Array<u8>(4);",
         "  const pos: i64 = 0;",
-        "  return fileReadAt(3, buf, 0, 4, pos);",
+        "  const r = fileReadAt(3, buf, 0, 4, pos);",
+        "  if (r.isErr()) { return r.error; }",
+        "  return -1;",
         "};",
-        "export const sizeProbe = (): i64 => { return fileSize(3); };",
-        "export const closeProbe = (): i32 => { return fileClose(3); };",
+        "export const sizeProbe = (): i32 => {",
+        "  const r = fileSize(3);",
+        "  if (r.isErr()) { return r.error; }",
+        "  return -1;",
+        "};",
+        "export const closeProbe = (): i32 => {",
+        "  const r = fileClose(3);",
+        "  if (r.isErr()) { return r.error; }",
+        "  return -1;",
+        "};",
         "",
       ].join("\n")
     )
@@ -4585,8 +4604,8 @@ if (!only || only.startsWith("file_") || "file_wasm_stubs".includes(only)) {
     ].join("\n")
     const sr = sl.status === 0 ? spawnSync("node", ["-e", stubsProbe, stubsWasm], { cwd: root }) : null
     check(
-      "wasm profile links host IR calling fileOpen, fileReadAt, fileSize and fileClose, and each answers -38",
-      sr !== null && String(sr.stdout).trim() === "0 -38 -38 -38 -38",
+      "wasm profile links host IR calling fileOpen, fileReadAt, fileSize and fileClose, and each answers Err 38",
+      sr !== null && String(sr.stdout).trim() === "0 38 38 38 38",
       String(sc.stderr) + String(sl.stderr) + (sr ? String(sr.stdout) + String(sr.stderr) : "")
     )
   } else {
@@ -9936,6 +9955,22 @@ export const main = (): i32 => {
     `emit-ts: the corpus under --emit-ts agrees with native (${tally ? `${tally[2]} programs, ${tally[3]} known` : "no tally"})`,
     corpus.status === 0 && tally !== null,
     corpus.stdout + corpus.stderr
+  )
+
+  // The corpus runs in parallel, and its programs write by relative path, so
+  // what keeps one from reading a file another just truncated is that each
+  // side of each program runs in a working directory of its own (`scratchRoot`
+  // in tests/differential/emit-ts.js). This fails every run the isolation is
+  // gone, because the file below then lands somewhere other than its own
+  // run's directory. `io_spawn_to_inherit` writes a relative path; it was the
+  // frozen differential's last such program until #2981 changed its source.
+  const astray = ["native", "node"]
+    .map((side) => path.join(emitTsWork, "cases_io_spawn_to_inherit", `${side}-cwd`, "build", "io_spawn_to_inherit.err"))
+    .filter((file) => !fs.existsSync(file))
+  check(
+    "emit-ts: each program runs in a working directory of its own",
+    tally !== null && astray.length === 0,
+    `not written where its own run should have put it:\n${astray.join("\n")}`
   )
 
   // What the corpus run just wrote, every program at once, under `tsc
@@ -15578,6 +15613,43 @@ int main(void) {
       )
     }
 
+    // seekRowid against a fresh cursor's cold sqlite3BtreeTableMoveto on
+    // tables of one, two and three levels (gaps, deleted runs, overflowing
+    // records, INT64_MIN and INT64_MAX): every present rowid, every gap and
+    // both ends in a seeded order, each followed by a near seek and a random
+    // next, previous, nextRowid or previousRowid on both cursors, comparing
+    // the answer, the cursor's page, cell and key, the rowid and the record's
+    // bytes. tests/runtime/sqlite-seek-test.c is one unit with the adapter.
+    {
+      const exe = path.join(sqDir, "seek-cold")
+      const built = spawnSync(
+        "clang",
+        [
+          "-O1",
+          "-w",
+          `-I${path.join(root, "runtime", "sqlite")}`,
+          "-DSQLITE_OMIT_SHARED_CACHE",
+          "-DSQLITE_THREADSAFE=2",
+          "-DNISH_THREADS=1",
+          path.join(root, "tests", "runtime", "sqlite-seek-test.c"),
+          "-o",
+          exe,
+          "-lpthread",
+          "-lm",
+        ],
+        { encoding: "utf8", timeout: 300_000 }
+      )
+      const ran =
+        built.status === 0
+          ? spawnSync(exe, [path.join(sqDir, "seek-cold.db")], { encoding: "utf8", timeout: 60_000 })
+          : null
+      check(
+        "sqlite-link: seekRowid lands where a cold sqlite3BtreeTableMoveto does on one, two and three levels, and the next move and record match",
+        ran !== null && ran.status === 0 && ran.stdout === "20684\n",
+        built.stderr + (ran ? `exit ${ran.status} ${ran.signal ?? ""} ${ran.stdout} ${ran.stderr}` : "")
+      )
+    }
+
     // The adapter's own record decoding (row_of, field_value, the index
     // rowid's fast path and cursor_record) against corrupt records, under
     // AddressSanitizer: tests/link/std_sqlite_cursor_record/corrupt-record.c
@@ -16428,9 +16500,9 @@ import { Cursor, OPEN_CREATE, OPEN_READWRITE, SQLITE_DONE, openDatabase } from "
 
 /** The kB /proc/self/status gives as VmHWM, or -1. */
 const peakKb = (): i64 => {
-  const fd: i32 = fileOpen("/proc/self/status")
+  const fd: i32 = fileOpen("/proc/self/status").unwrapOr(-1)
   const buf: u8[] = new Array<u8>(8192)
-  const got: i32 = fd < 0 ? 0 : fileReadAt(fd, buf, 0, 8192, 0)
+  const got: i32 = fd < 0 ? 0 : fileReadAt(fd, buf, 0, 8192, 0).unwrapOr(0)
   const field: string = "VmHWM:"
   for (let at: i32 = 0; at + 6 < got && at + 6 < buf.length; at++) {
     let same: boolean = true
@@ -18194,28 +18266,11 @@ if (dealtHere("differential")) {
     d.stdout + d.stderr
   )
 
-  // The runner above is parallel, and corpus programs write by relative path,
-  // so what keeps one from reading a file another just truncated is that every
-  // run has a working directory of its own (`cwdFor` in
-  // tests/differential/lib.js). The race it closed failed one run in twenty;
-  // this fails every run the isolation is gone, because each file below then
-  // lands somewhere other than its own run's directory. `io_spawn_to_inherit`
-  // is the only frozen program left that writes a file, and it writes a
-  // relative path: `io_nish_import` and its twin, which first needed the
-  // isolation, and `io_spawn_to`, whose source changed when
-  // `readFileSyncOrNull` went, are registered in unfrozen.txt and no longer
-  // run, and no rewriter is left to freeze another.
-  const scratch = [
-    ["io_spawn_to_inherit", ["build", "io_spawn_to_inherit.err"]],
-  ].flatMap(([name, file]) =>
-    ["native", "node"].map((side) => path.join(cwdFor(`cases/${name}`, side), ...file))
-  )
-  const astray = scratch.filter((file) => !fs.existsSync(file))
-  check(
-    "differential: each program runs in a working directory of its own",
-    astray.length === 0,
-    `not written where its own run should have put it:\n${astray.join("\n")}`
-  )
+  // Whether each frozen run has a working directory of its own (`cwdFor` in
+  // tests/differential/lib.js) is checked no longer here: since #2981 refused
+  // `io_spawn_to_inherit`'s bare `mkdirSync`, no frozen program writes a file,
+  // and no rewriter is left to freeze one. The same isolation in the
+  // `--emit-ts` runner, which still runs it, is checked in that section.
 
   // The smaller, unrewritten claim beside it: an f64-mode program run as the
   // TypeScript it is, under `node --experimental-strip-types` with
@@ -22738,11 +22793,14 @@ if (dealtHere("arrayChecks")) {
       // or `@nish_read_bytes` (`%struct.nish_array**`) fills, a shape the
       // generator below does not write, so their probe is written out: the
       // `Result` it returns holds the string or array the arena must keep. The
-      // path bridges `readdirSyncResult` and `realpathSyncResult` answer the same
-      // shape through `@nish_readdir_list` and `@nish_realpath_into`.
+      // path builtins `readdirSync` and `realpathSync` answer the same shape
+      // through `@nish_readdir_list` and `@nish_realpath_into`, under their own
+      // names and their `…Result` bridges' (#2981).
       const resultReads = {
         readFileSync: "string",
         readBytesSync: "u8[]",
+        readdirSync: "string[]",
+        realpathSync: "string",
         readdirSyncResult: "string[]",
         realpathSyncResult: "string",
       }
@@ -25894,6 +25952,82 @@ if (dealtHere("simd")) {
     // It runs everywhere the byte search's driver does.
     const runs = "tests/simd/byte-runs.c"
     agree(`byte-runs native ${process.arch}`, [], path.join(simdDir, "byte-runs"), native, runs)
+
+    // The JSON writer's x86-64 paths join two overlapping loads into one mask of
+    // stops (the short path) and end the AVX2 walk on one block that overlaps the
+    // last (its `back` shift), and byte-runs holds them at every length 0..96 with a
+    // stop at every position. Each mutant below moves one of those boundaries by one
+    // byte in a copy of runtime-bytes.c, and byte-runs built against it must fail:
+    // a mutant it passes is a boundary no case reaches. The AVX2 ones run only where
+    // the CPU has AVX2, since byte-runs reaches that walk only there.
+    if (process.arch === "x64") {
+      const bytesSource = fs.readFileSync(path.join(root, "runtime", "runtime-bytes.c"), "utf8")
+      const avx2 = cpuFeatures.has("avx2")
+      // Built for x86-64-v3, `nish_json_put_string` calls the AVX2 entry directly
+      // once the chooser has stored it (`__AVX2__`), a branch the plain build never
+      // compiles: byte-runs built that way must pass, and the last mutant below,
+      // built the same way, moves that direct call's start by one byte.
+      if (avx2) {
+        const v3 = path.join(simdDir, "byte-runs-v3")
+        const cc = spawnSync("clang", [...strict, "-march=x86-64-v3", "-I", path.join(root, "runtime"), runs, "-o", v3], {
+          cwd: root,
+          encoding: "utf8",
+          timeout: 120_000,
+        })
+        const r = cc.status === 0 ? spawnSync(v3, [], { encoding: "utf8", timeout: 120_000 }) : null
+        check(
+          "simd: byte-runs built for x86-64-v3 passes, the writer's direct AVX2 call included",
+          r !== null && r.status === 0 && r.error === undefined,
+          cc.status !== 0 ? `${cc.stderr}${cc.error ?? ""}` : `status ${r?.status}${r?.error ? `, ${r.error}` : ""}: ${String(r?.stdout ?? "").slice(-300)}`
+        )
+      } else {
+        skip("skipped: simd: byte-runs built for x86-64-v3: the CPU has no AVX2")
+      }
+      /** [the text, its mutant, what the mutant does, whether it needs AVX2, extra clang flags] */
+      const mutants = [
+        ["m = (v & 0xff) | (v >> 8) << (n - 8);", "m = (v & 0xff) | (v >> 8) << (n - 9);", "short path, 8..15 bytes: the back half's stops one byte early", false],
+        ["m = (v & 0xf) | ((v >> 4) & 0xf) << (n - 4);", "m = (v & 0xf) | ((v >> 4) & 0xf) << (n - 5);", "short path, 4..7 bytes: the back half's stops one byte early", false],
+        ["_mm_storel_epi64((__m128i *)(buf + o + n - 8), b);", "_mm_storel_epi64((__m128i *)(buf + o + n - 7), b);", "short path, 8..15 bytes: the back half stored one byte late", false],
+        // `+ (n - k > 1)` keeps the shift at most 31 (n - k == 1 leaves 31 as it is), so the mutant stays defined C.
+        ["buf + o + n - 32, 32 - (n - k));", "buf + o + n - 32, 32 - (n - k) + (n - k > 1));", "AVX2 entry: the last block's first new byte shifted out of its stops", true],
+        ["buf + o + n - 32, 32 - (n - k));", "buf + o + n - 31, 32 - (n - k));", "AVX2 entry: the last block stored one byte late", true],
+        [
+          "if (f == nish_json_put_avx2) return nish_json_put_avx2(buf, o, cap, src, i, to);",
+          "if (f == nish_json_put_avx2) return nish_json_put_avx2(buf, o, cap, src, i + 1, to);",
+          "x86-64-v3 build: the direct AVX2 call starts one byte late",
+          true,
+          ["-march=x86-64-v3"],
+        ],
+      ]
+      mutants.forEach(([from, to, what, needsAvx2, flags = []], at) => {
+        if (needsAvx2 && !avx2) {
+          skip(`skipped: simd: byte-runs mutant "${what}": the CPU has no AVX2, so byte-runs does not reach that walk`)
+          return
+        }
+        const dir = path.join(simdDir, "byte-runs-mutants", String(at))
+        fs.mkdirSync(path.join(dir, "runtime"), { recursive: true })
+        fs.mkdirSync(path.join(dir, "tests", "simd"), { recursive: true })
+        const found = bytesSource.split(from).length - 1
+        fs.writeFileSync(path.join(dir, "runtime", "runtime-bytes.c"), bytesSource.replace(from, to))
+        fs.copyFileSync(path.join(root, runs), path.join(dir, "tests", "simd", "byte-runs.c"))
+        const exe = path.join(dir, "byte-runs")
+        const cc = spawnSync(
+          "clang",
+          [...strict, ...flags, "-I", path.join(root, "runtime"), path.join(dir, "tests", "simd", "byte-runs.c"), "-o", exe],
+          { cwd: root, encoding: "utf8", timeout: 120_000 }
+        )
+        const r = found === 1 && cc.status === 0 ? spawnSync(exe, [], { encoding: "utf8", timeout: 120_000 }) : null
+        check(
+          `simd: byte-runs fails on a mutant of runtime-bytes.c: ${what}`,
+          r !== null && r.status !== 0 && r.error === undefined,
+          found !== 1
+            ? `the mutant's text occurs ${found} times in runtime/runtime-bytes.c, not once: ${from}`
+            : cc.status !== 0
+              ? `${cc.stderr}${cc.error ?? ""}`
+              : `byte-runs passed the mutant (status ${r?.status}${r?.error ? `, ${r.error}` : ""}): ${String(r?.stdout ?? "").slice(0, 300)}`
+        )
+      })
+    }
 
     // WP38 S5: runtime/runtime-aes.c runs AES-GCM on AES-NI and PCLMULQDQ, or on the
     // ARMv8 AES and PMULL instructions, and a program takes that path or the bitsliced
@@ -38971,19 +39105,22 @@ if (dealtHere("releaseChecks")) {
         path.join(rp, "probe.ts"),
         [
           "export const main = (): number => {",
-          '  const target = realpathSync("target.txt");',
-          "  if (target === null) {",
-          '    console.log("target: <null>");',
+          '  const resolved = realpathSync("target.txt");',
+          "  if (resolved.isErr()) {",
+          // biome-ignore lint/suspicious/noTemplateCurlyInString: Nish source text; the template is the program's
+          "    console.log(`target: err ${resolved.error}`);",
           "    return 1;",
           "  }",
+          "  const target: string = resolved.value;",
           '  const link = realpathSync("link.txt");',
           // biome-ignore lint/suspicious/noTemplateCurlyInString: Nish source text; the template is the program's
-          "  console.log(`same: ${link !== null && link === target}`);",
+          '  console.log(`same: ${link.isOk() && link.unwrapOr("") === target}`);',
           '  const viaDir = realpathSync("sub/up/target.txt");',
           // biome-ignore lint/suspicious/noTemplateCurlyInString: Nish source text; the template is the program's
-          "  console.log(`viaDir: ${viaDir !== null && viaDir === target}`);",
+          '  console.log(`viaDir: ${viaDir.isOk() && viaDir.unwrapOr("") === target}`);',
+          '  const missing = realpathSync("absent-6b2f");',
           // biome-ignore lint/suspicious/noTemplateCurlyInString: Nish source text; the template is the program's
-          '  console.log(`missing: ${realpathSync("absent-6b2f") === null}`);',
+          '  console.log(`missing: ${missing.isErr() ? `err ${missing.error}` : "ok"}`);',
           "  return 0;",
           "};",
           "",
@@ -38999,7 +39136,7 @@ if (dealtHere("releaseChecks")) {
         const ran = spawnSync(path.join(rp, "probe"), [], { cwd: rp, encoding: "utf8" })
         check(
           "realpathSync: a symlink and its target resolve to one path, through a directory link too",
-          ran.status === 0 && ran.stdout === "same: true\nviaDir: true\nmissing: true\n",
+          ran.status === 0 && ran.stdout === "same: true\nviaDir: true\nmissing: err 2\n",
           `exit ${ran.status}, stdout ${JSON.stringify(ran.stdout)}`
         )
       }
@@ -50856,12 +50993,23 @@ if (selects("ci-scope", "ci.yml")) {
     sha256_macos: on(["runtime/runtime-sha256.c"]),
     postgres: on(["tests/postgres/live/run.mjs"]),
     gfx_macos: on(["runtime/gfx/nish-gfx.c"]),
+    gfx_windows: on(["runtime/gfx/nish-gfx.c"]),
   }
   // std/gfx and nish/page/gfx are the Metal row's own paths too: their
   // sprites example draws there.
   const gfxOwn = ["std/gfx/sprite.ts", "std/gfx.ts", "std/gfx.wasm32.ts", "runtime/page-gfx.mjs", "runtime/page-socket.mjs"].filter(
     (f) => on([f]).lanes.gfx_macos !== true
   )
+  // The Windows row's own paths: the shim's std side, the link and fetch
+  // scripts, and the two files its readback runs from.
+  const gfxWindowsOwn = [
+    "std/gfx/sprite.ts",
+    "std/gfx.ts",
+    "scripts/fetch-gfx.sh",
+    "scripts/build.sh",
+    "tests/gfx/windows-readback.mjs",
+    "tests/gfx/sprite-pixels.mjs",
+  ].filter((f) => on([f]).lanes.gfx_windows !== true)
   const ownPathWrong = Object.entries(ownPath).filter(
     ([lane, r]) => r.lanes[lane] !== true || r.deferred.includes(lane) || r.rows !== "native"
   )
@@ -50869,13 +51017,15 @@ if (selects("ci-scope", "ci.yml")) {
   const srcDecision = on(["src/compile.ts"])
   check(
     "ci-scope: a pull request defers exactly the pullRequests: false lanes and the other platforms' rows, unless it changes a lane's own paths",
-    deferred.join() === "simd,sha256_macos,postgres,gfx_macos" &&
+    deferred.join() === "simd,sha256_macos,postgres,gfx_macos,gfx_windows" &&
       deferred.every((l) => srcByReads.lanes[l] === true) &&
       srcDecision.deferred.join() === deferred.join() &&
       ownPathWrong.length === 0 &&
       gfxOwn.length === 0 &&
+      gfxWindowsOwn.length === 0 &&
       simdOnly.lanes.postgres === false &&
       simdOnly.lanes.gfx_macos === false &&
+      simdOnly.lanes.gfx_windows === false &&
       ciScope.LANES.filter((l) => l.pullRequests === false).every((l) => (l.pullRequestPaths ?? []).length > 0) &&
       ciScope.NATIVE_ROW_JOBS.join() === "bootstrap,nish-cmp-elision" &&
       ciScope.NATIVE_ASSET === "x86_64-linux" &&
@@ -50883,7 +51033,7 @@ if (selects("ci-scope", "ci.yml")) {
       ciScope.otherPlatformRow("nish-cmp elision (aarch64-linux)") &&
       !ciScope.otherPlatformRow("bootstrap (x86_64-linux)") &&
       !ciScope.otherPlatformRow("nish-cmp (aarch64-linux)"),
-    JSON.stringify({ deferred, srcByReads, ownPathWrong, gfxOwn, simdOnly })
+    JSON.stringify({ deferred, srcByReads, ownPathWrong, gfxOwn, gfxWindowsOwn, simdOnly })
   )
 
   const docsOnly = on(["docs/guide/index.md", "README.md"])
@@ -51275,12 +51425,12 @@ if (selects("ci-scope", "ci.yml")) {
   const whyOf = (run) => run.lines.find((l) => l.startsWith("why="))
   const unread = "every changed path of each is on its allowlist of paths it does not read"
   const rowsWhy = "the other platforms' bootstrap and nish-cmp elision rows"
-  const deferredWhy = `deferred: simd, sha256_macos, postgres, gfx_macos, ${rowsWhy}; ${ciScope.DEFERRED}`
+  const deferredWhy = `deferred: simd, sha256_macos, postgres, gfx_macos, gfx_windows, ${rowsWhy}; ${ciScope.DEFERRED}`
   check(
     "ci-scope: the why= output of a change some lanes read names exactly the lanes that are off, then what is deferred",
     someOff.ran.status === 0 &&
       whyOf(someOff) ===
-        `why=lanes off: nish_cmp, elision, bootstrap; ${unread}; deferred: simd, sha256_macos, gfx_macos, ${rowsWhy}; ${ciScope.DEFERRED}`,
+        `why=lanes off: nish_cmp, elision, bootstrap; ${unread}; deferred: simd, sha256_macos, gfx_macos, gfx_windows, ${rowsWhy}; ${ciScope.DEFERRED}`,
     JSON.stringify(someOff.lines)
   )
   check(
@@ -52114,6 +52264,32 @@ if (selects("ci.yml", "ci-scope", "bootstrap", "runtime_sanitize", "fuzz", "nish
         "tests/gfx/idle-x11.c",
       ],
     },
+    // The Windows row: a cross-link on ubuntu, then a readback on windows-latest.
+    gfx_windows: {
+      "compiler-cache": compilerCache,
+      "sh scripts/fetch-gfx.sh --target x86_64-w64-windows-gnu": ["scripts/fetch-gfx.sh"],
+      'node tests/run.js "gfx windows"': [
+        ...importsOf("tests/run.js"),
+        "tests/gfx/windows.js",
+        "tests/gfx.js",
+        "scripts/build.sh",
+        "src/run-cache.ts",
+        "src/c-symbols.ts",
+        "runtime/gfx/nish-gfx.c",
+        "runtime/gfx/nish-gfx.h",
+        "examples/gfx/triangle.ts",
+        "examples/gfx/clear.ts",
+        "tests/gfx/sprites-offscreen.ts",
+        "std/gfx.ts",
+        "std/gfx/framebuffer.ts",
+      ],
+      // From the artifact gfx-windows-link uploads: the job checks nothing out.
+      "node tests/gfx/windows-readback.mjs": [
+        "tests/gfx/windows-readback.mjs",
+        // SPRITE_PIXELS and the frame lines the Linux row pins.
+        "tests/gfx/sprite-pixels.mjs",
+      ],
+    },
     windows: {
       // The windows section on a Linux shard links every case and the spawn
       // harness for the triple; the windows-native job runs what it uploaded.
@@ -52139,7 +52315,7 @@ if (selects("ci.yml", "ci-scope", "bootstrap", "runtime_sanitize", "fuzz", "nish
   ])
   const uncoveredLanes = ciScope.LANES.map((l) => l.name).filter((l) => !(l in laneCommands))
   check(
-    "ci-scope: a change to a file any lane command opens turns that lane on, for every listed command (29) of all ten lanes",
+    "ci-scope: a change to a file any lane command opens turns that lane on, for every listed command (33) of all eleven lanes",
     commandGaps.length === 0 && uncoveredLanes.length === 0,
     `${commandGaps.join("\n") || "no gap"}\nlanes with no command listed: ${uncoveredLanes.join(", ") || "none"}`
   )
@@ -54176,7 +54352,7 @@ if (!only || "sandbox".includes(only)) {
         "sandbox: granted net and fs.write, a pathname Unix listener binds and is unlinked",
         unixWrite !== null &&
           unixWrite.status === 0 &&
-          unixWrite.stdout === "pathname true true\nunlink 0\n" &&
+          unixWrite.stdout === "pathname true true\nunlink true\n" &&
           !fs.existsSync(path.join(W, "write.sock")),
         said(unixWrite)
       )
@@ -55428,7 +55604,8 @@ export const main = (): number => {
     const c = createFileSync(at, "held\\n", 0o600);
     r = c.ok ? 0 : -c.error;
   } else if (op === "mkdir700") {
-    r = mkdirSyncMode(at, 0o700);
+    const m = mkdirSyncMode(at, 0o700);
+    r = m.ok ? 0 : -m.error;
   } else if (op === "result600") {
     const w = writeFileSync(at, "secret\\n", 0o600);
     r = w.ok ? 0 : -w.error;
@@ -56182,6 +56359,7 @@ runFfiHandleChecks({ only, has, check, skip, shown, nish: NISH, root, buildDir, 
 runFfiAbiChecks({ only, has, check, skip, shown, nish: NISH, root, buildDir })
 
 runGfxChecks({ only, has, check, skip, shown, nish: NISH, root, buildDir })
+runGfxWindowsChecks({ only, has, check, skip, shown, nish: NISH, root, buildDir })
 
 // #619: `parallelMapInto`'s element loop vectorises. `mapRange` tests `dst`'s
 // length in its loop condition as well as after the call to `f`, so once `f`

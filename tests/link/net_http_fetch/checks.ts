@@ -15,8 +15,7 @@ import { kill, monotonicNanos, platform, spawn, spawnSyncTo, waitPid } from "nis
 import { readFileSync, realpathSync, unlinkSync } from "nish:fs";
 
 const selfPath = (): string => {
-  const exe: string | null = platform === "linux" ? realpathSync("/proc/self/exe") : null;
-  return exe !== null ? exe : process.argv[0];
+  return platform === "linux" ? realpathSync("/proc/self/exe").unwrapOr(process.argv[0]) : process.argv[0];
 };
 
 /** Wait `ms` milliseconds. */
@@ -75,7 +74,7 @@ const readByClient = (server: i32, client: i32): i32 => {
   }
   const tableRead = readFileSync(copy);
   const table: string | null = tableRead.isErr() ? null : tableRead.value;
-  unlinkSync(copy);
+  unlinkSync(copy).isOk();
   if (table === null) {
     return -1;
   }

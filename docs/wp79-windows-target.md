@@ -91,6 +91,12 @@ one of three states:
 | `runtime-wasm.c` | 992 | not linked | — | wasm32 only, as on every native target. |
 | `sqlite/nish-sqlite.c` | 1,930 | ported | S3b | The vendored `sqlite3.c` has its own Windows layer (`SQLITE_OS_WIN`); S3b builds it with that and checks `nish-sqlite.c` for POSIX calls of its own. |
 
+`runtime/gfx/`, the shim that `std/gpu` and `std/gfx` call, is outside these
+20 files and links only when a program calls it. WP89 S10 ports it: its
+surface takes a `_WIN32` branch for the window's `HWND`, and a Windows link
+takes SDL3 and wgpu-native from `scripts/fetch-gfx.sh --target
+x86_64-w64-windows-gnu` ([`wp89-gfx.md`](wp89-gfx.md#25-windows-s10)).
+
 A file whose `.text*` grows from a Windows branch does not move its Linux
 ceiling: `tests/runtime-budgets.js` measures the Linux object, and the
 Windows branch is compiled out of it.
@@ -112,11 +118,11 @@ system and work from S2 unchanged; they are not listed again.
 | `monotonicNanos`, `wallClockNanos`, `Date.now` | S2 | `QueryPerformanceCounter`, `GetSystemTimePreciseAsFileTime` |
 | `crypto.getRandomValues`, `Math.random`'s seed | S2 | `BCryptGenRandom` |
 | `availableParallelism`, `totalMemory` | S2 | `GetActiveProcessorCount`, `GlobalMemoryStatusEx` |
-| `readFileSync`, `readFileBytesSync`, `readBytesSync`, `fileOpen`, `fileReadAt`, `fileSize`, `fileClose` and their `Result` forms | S3 | `CreateFileW` (`FILE_SHARE_READ \| FILE_SHARE_WRITE \| FILE_SHARE_DELETE`), `ReadFile` with an `OVERLAPPED` offset for `fileReadAt`, `GetFileSizeEx` |
+| `readFileSync`, `readFileBytesSync`, `readBytesSync`, `fileOpen`, `fileReadAt`, `fileSize`, `fileClose` (each answers a `Result` since #2981; its `<name>Result` bridge is the same call) | S3 | `CreateFileW` (`FILE_SHARE_READ \| FILE_SHARE_WRITE \| FILE_SHARE_DELETE`), `ReadFile` with an `OVERLAPPED` offset for `fileReadAt`, `GetFileSizeEx` |
 | `writeFileSync`, `appendFileSync`, `writeFileBytesSync`, `createFileSync` | S3 | `CreateFileW` with the reparse-point refusal of §4.3 |
 | `createFileExclusiveSync` | S3 | `CreateFileW` with `CREATE_NEW` |
-| `renameSync`, `unlinkSync` and their `Result` forms | S3 | `SetFileInformationByHandle` with `FileRenameInfoEx` and `FileDispositionInfoEx`, POSIX semantics; `MoveFileExW`/`DeleteFileW` only where the filesystem refuses those (§4.4) |
-| `mkdirSync`, `isDirectorySync`, `readdirSync`, `realpathSync`, `statMtimeSync` and their `Result` forms | S3 | `CreateDirectoryW`, `GetFileAttributesW`, `FindFirstFileW`/`FindNextFileW` (sorted as today), `GetFinalPathNameByHandleW`, `GetFileInformationByHandle` (§7) |
+| `renameSync`, `unlinkSync` (each answers a `Result` since #2981; its `<name>Result` bridge is the same call) | S3 | `SetFileInformationByHandle` with `FileRenameInfoEx` and `FileDispositionInfoEx`, POSIX semantics; `MoveFileExW`/`DeleteFileW` only where the filesystem refuses those (§4.4) |
+| `mkdirSync`, `isDirectorySync`, `readdirSync`, `realpathSync`, `statMtimeSync` (all but `isDirectorySync` answer a `Result` since #2981; each `<name>Result` bridge is the same call) | S3 | `CreateDirectoryW`, `GetFileAttributesW`, `FindFirstFileW`/`FindNextFileW` (sorted as today), `GetFinalPathNameByHandleW`, `GetFileInformationByHandle` (§7) |
 | `spawnSync`, `spawnSyncTo`, `spawnPiped`, `spawnPipedWithin`, `spawn`, `waitPid`, `kill` | S3 | `CreateProcessW` with an explicit application name, the command line of §4.6, `STARTUPINFOEX` with a handle list, and pipes waited on as §4.8 says; a table of the children it spawned for `waitPid`, and `OpenProcess` for `kill` (§4.7) |
 | `getenv` | S3 | `GetEnvironmentVariableW`, converted to UTF-8 |
 | `setNice`, `setIdlePriority`, `setCpuAffinity` | S3 | `SetPriorityClass` (a nice value maps to the nearest class: 0 `NORMAL`, 1 to 9 `BELOW_NORMAL`, 10 to 19 `IDLE`; outside 0 to 19 is `EINVAL` (22), as on the other hosts, §7), `IDLE_PRIORITY_CLASS`, `SetThreadAffinityMask` (narrow-only, as on Linux, within the first processor group of 64) |
@@ -139,7 +145,7 @@ failure in production.
 | Builtin or module | Why |
 | --- | --- |
 | `signalFd`, `readSignal` | POSIX signals; a console's Ctrl+C reaches a program through `SetConsoleCtrlHandler`, which is a different API WP79 does not add |
-| `lstatOwnerModeSync` (and its `Result` form), `geteuid` | Windows files have an owner SID and a DACL, not a uid and mode bits; a check written against them (`std/crypto/pki-roots.ts`'s owner test of a roots file, `std/release.ts`'s) would pass on meaningless numbers |
+| `lstatOwnerModeSync` (a `Result` since #2981, as its `lstatOwnerModeSyncResult` bridge is), `geteuid` | Windows files have an owner SID and a DACL, not a uid and mode bits; a check written against them (`std/crypto/pki-roots.ts`'s owner test of a roots file, `std/release.ts`'s) would pass on meaningless numbers |
 | `spawnWithFds` | it maps chosen descriptors into the child; Windows passes only the three standard handles through `STARTUPINFO` |
 | `sendFd`, `recvFd`, `peerCredentials`, `unixListenMode` | Windows `AF_UNIX` has no `SCM_RIGHTS`, no `SO_PEERCRED` and no mode on the socket file. No `std/` module a server or client is built from calls them: `std/net/prefork.ts`, refused below, is the only one |
 | `nish/sync/shm`, `nish/sync/ring` | `runtime-shm.c` is not linked |
@@ -208,8 +214,8 @@ exports and signatures, so a caller never branches on the platform.
   `readdirSync`'s entries are bare names) uses `/` and never the `\\?\`
   prefix: `realpathSync` answers `C:/x/y`, or `//server/share/x` for a UNC
   path. `std/net/static.ts` depends on it: it confines a request by
-  `realpathSync(root) + "/"` and refuses any resolved path that does not
-  start with that prefix (`static.ts:649-651`, `:980-986`), which works
+  the root's `realpathSync(root).unwrapOr("")` with a `/` appended and refuses any resolved path that does not
+  start with that prefix (`static.ts:649-650`, `:979-985`), which works
   unchanged only while the separator handed back is the `/` it appends.
 - **Absolute** is a drive letter and a separator (`C:\x`, `C:/x`) or a UNC
   path (`\\server\share\x`). `C:x` (drive-relative) and `\x` (root of the

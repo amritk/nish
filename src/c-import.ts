@@ -21,7 +21,7 @@
 // `src/c-import-model.ts`).
 // The security record is `docs/security/c-import.md`.
 
-import { writeTextFile } from "./files"
+import { realPath, writeTextFile } from "./files"
 import { CLI } from "./branding"
 import { StringMap, StringSet } from "./map"
 import { basename, dirname } from "./paths"
@@ -555,13 +555,14 @@ const CLANG_OUTPUT_MAX: i64 = 16777216
 
 /** The bytes of `path`, or null when it cannot be read or holds more than `CLANG_OUTPUT_MAX`. */
 const readCapped = (path: string): u8[] | null => {
-  const fd = fileOpen(path)
-  if (fd < 0) {
+  const opened = fileOpenResult(path)
+  if (opened.isErr()) {
     return null
   }
-  const size = fileSize(fd)
-  fileClose(fd)
-  if (size < 0 || size > CLANG_OUTPUT_MAX) {
+  const fd = opened.value
+  const size = fileSizeResult(fd)
+  fileCloseResult(fd).isOk()
+  if (size.isErr() || size.value > CLANG_OUTPUT_MAX) {
     return null
   }
   const read = readBytesSync(path)
@@ -597,7 +598,7 @@ const runClang = (argv: string[], scratch: string): ClangRun => {
 const scratchBeside = (out: string): string => {
   for (let attempt = 0; attempt < 8; attempt++) {
     const dir = `${dirname(out)}/.nish-c-import-${hexOfI64(monotonicNanos(), 16)}`
-    if (mkdirSyncMode(dir, 448) === 0) {
+    if (mkdirSyncModeResult(dir, 448).isOk()) {
       return dir
     }
   }
@@ -3627,7 +3628,7 @@ export const cImport = (argv: string[]): i32 => {
     usageError(args, `unknown target ${args.target}`)
     return 2
   }
-  const headerAbs = realpathSync(args.header)
+  const headerAbs = realPath(args.header)
   if (headerAbs === null) {
     console.error(`c-import: cannot read ${args.header}`)
     return 1
@@ -3643,12 +3644,12 @@ export const cImport = (argv: string[]): i32 => {
     )
     return 1
   }
-  const outAbs = realpathSync(args.out)
+  const outAbs = realPath(args.out)
   if (outAbs !== null && outAbs === headerAbs) {
     console.error(`c-import: -o ${args.out} is the header itself, which the module would overwrite`)
     return 1
   }
-  const overridesAbs: string | null = args.overrides.length > 0 ? realpathSync(args.overrides) : null
+  const overridesAbs: string | null = args.overrides.length > 0 ? realPath(args.overrides) : null
   if (outAbs !== null && overridesAbs !== null && outAbs === overridesAbs) {
     console.error(`c-import: -o ${args.out} is the overrides file, which the module would overwrite`)
     return 1
