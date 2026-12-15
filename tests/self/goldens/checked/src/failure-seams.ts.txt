@@ -43,7 +43,7 @@ function fieldOf(emitter: Emitter, info: StructInfo, name: string): FieldInfo ->
   escaping: name
   calls: StructInfo.field internalErrorFor nish_arena_mark nish_arena_release nish_exit nish_str_concat
   pointer emitter: size=448 writesThrough=false captured=false
-  pointer info: size=184 writesThrough=false captured=false passedTo=StructInfo.field#0
+  pointer info: size=192 writesThrough=false captured=false passedTo=StructInfo.field#0
   stackSites=0 stackLocals=0
   local +0:9 field: FieldInfo | null (const)
   callee +0:17 StructInfo.field -> @StructInfo.field
@@ -72,7 +72,7 @@ function tagTextOf(emitter: Emitter, info: StructInfo): string -> @tagTextOf
   sharedWrite: via fieldOf
   calls: errorTagName fieldOf internalErrorFor nish_arena_mark nish_arena_release nish_exit nish_str_concat nish_str_eq
   pointer emitter: size=448 writesThrough=false captured=false passedTo=fieldOf#0
-  pointer info: size=184 writesThrough=false captured=false passedTo=errorTagName#0 fieldOf#1
+  pointer info: size=192 writesThrough=false captured=false passedTo=errorTagName#0 fieldOf#1
   stackSites=0 stackLocals=0
   callee +0:7 errorTagName -> @errorTagName
   local +3:9 init: Node | null (const)
@@ -84,8 +84,8 @@ function tagIs(emitter: Emitter, view: StructInfo, link: string, info: StructInf
   escaping: link
   calls: IRFunction.emitValue errorTagConstant errorTagName fieldOf loadField nish_str_concat tagTextOf
   pointer emitter: size=448 writesThrough=true captured=false passedTo=loadField#0 fieldOf#0 errorTagConstant#0 tagTextOf#0
-  pointer view: size=184 writesThrough=true captured=true passedTo=loadField#1 fieldOf#1
-  pointer info: size=184 writesThrough=false captured=false passedTo=errorTagName#0 tagTextOf#1
+  pointer view: size=192 writesThrough=true captured=true passedTo=loadField#1 fieldOf#1
+  pointer info: size=192 writesThrough=false captured=false passedTo=errorTagName#0 tagTextOf#1
   stackSites=0 stackLocals=0
   local +0:9 tag: string (const)
   callee +0:15 loadField -> @loadField
@@ -100,8 +100,8 @@ function castWhen(emitter: Emitter, view: StructInfo, link: string, info: Struct
   sharedWrite: via IRFunction.emitValue
   calls: IRFunction.emitValue nish_str_concat
   pointer emitter: size=448 writesThrough=false captured=false
-  pointer view: size=184 writesThrough=false captured=false
-  pointer info: size=184 writesThrough=false captured=false
+  pointer view: size=192 writesThrough=false captured=false
+  pointer info: size=192 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 cast: string (const)
   callee +0:16 IRFunction.emitValue -> @IRFunction.emitValue
@@ -144,8 +144,8 @@ function castFailure(emitter: Emitter, view: StructInfo, link: string, info: Str
   sharedWrite: via IRFunction.newBlock
   calls: IRFunction.currentBlock IRFunction.emit IRFunction.emitValue IRFunction.newBlock IRFunction.placeBlock fieldOf loadField nish_str_concat
   pointer emitter: size=448 writesThrough=true captured=false passedTo=loadField#0 fieldOf#0
-  pointer view: size=184 writesThrough=false captured=false
-  pointer info: size=184 writesThrough=true captured=true passedTo=loadField#1 fieldOf#1
+  pointer view: size=192 writesThrough=false captured=false
+  pointer info: size=192 writesThrough=true captured=true passedTo=loadField#1 fieldOf#1
   stackSites=0 stackLocals=0
   local +0:9 fn: IRFunction (const)
   local +1:9 from: string (const)

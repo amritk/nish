@@ -636,7 +636,7 @@ function implicitCtors(info: StructInfo, out: string[], depth: i32): boolean -> 
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   calls: implicitCtors nish_array_grow
-  pointer info: size=184 writesThrough=false captured=false
+  pointer info: size=192 writesThrough=false captured=false
   pointer out: size=0 writesThrough=true captured=false passedTo=implicitCtors#1
   stackSites=0 stackLocals=0
   local -11:14 field: FieldInfo (const)
@@ -1921,7 +1921,7 @@ function FactCollector.noteImplicitInit(this: FactCollector, key: string, info: 
   escaping: key
   calls: DirtMark.constructor implicitCtors nish_alloc_struct nish_array_grow
   pointer this: size=72 writesThrough=false captured=false
-  pointer info: size=184 writesThrough=false captured=false passedTo=implicitCtors#0
+  pointer info: size=192 writesThrough=false captured=false passedTo=implicitCtors#0
   stackSites=1 stackLocals=1
   local -7:11 ctors: string[] (const)
   callee -6:10 implicitCtors -> @implicitCtors
@@ -2513,7 +2513,7 @@ function FactCollector.noteInitializers(this: FactCollector, info: StructInfo, s
   sharedWrite: +0:7
   calls: FactCollector.addComposedCallee FactCollector.noteInitializers FactCollector.noteSite StringSet.add isCallerContract
   pointer this: size=72 writesThrough=false captured=false passedTo=FactCollector.addComposedCallee#0 FactCollector.noteSite#0 FactCollector.noteSite#0 FactCollector.noteInitializers#0
-  pointer info: size=184 writesThrough=false captured=false
+  pointer info: size=192 writesThrough=false captured=false
   pointer site: size=40 writesThrough=true captured=true passedTo=FactCollector.addComposedCallee#2 FactCollector.noteInitializers#2
   stackSites=0 stackLocals=0
   local -6:16 field: FieldInfo (const)
@@ -3262,12 +3262,12 @@ function decodesNumbers(program: CheckedProgram, table: TypeTable, sig: Function
   local +0:9 instance: Instantiation | null (const)
   local +4:9 roots: StructInfo[] (const)
   callee +4:17 jsonRootsOf -> @jsonRootsOf
-  callee +5:52 TypeTable.isNullable -> @TypeTable.isNullable
-  local +8:14 field: FieldInfo (const)
-  callee +9:10 isScalarArgument -> @isScalarArgument
-  local +14:14 callee: FunctionSig (const)
-  callee +14:24 jsonRouteCallees -> @jsonRouteCallees
-  local +15:11 owner: StructInfo | null (const)
+  callee +9:5 TypeTable.isNullable -> @TypeTable.isNullable
+  local +13:14 field: FieldInfo (const)
+  callee +14:10 isScalarArgument -> @isScalarArgument
+  local +19:14 callee: FunctionSig (const)
+  callee +19:24 jsonRouteCallees -> @jsonRouteCallees
+  local +20:11 owner: StructInfo | null (const)
 function markJsonRoute(program: CheckedProgram, table: TypeTable, sig: FunctionSig, facts: FunctionFacts): BodilessStance -> @markJsonRoute
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=24
   sharedWrite: +0:3

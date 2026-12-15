@@ -49,7 +49,7 @@ export const INTERNAL: string = "NL0003"
  * @public Number of rules that carry a code. Nothing in the compiler reads it;
  * `scripts/gen-diagnostic-codes.mjs --check` holds it to the tables' length.
  */
-export const RULE_COUNT: i32 = 1054
+export const RULE_COUNT: i32 = 1058
 
 /**
  * Fragment, code, fragment, code -- flat because the language has no tuple, and
@@ -171,6 +171,8 @@ const diagnosticRules = (): string[] => [
   "NL2467",
   "`, and a `spawn` without a destination stores nothing: a task's answer is kept only by `s.spawn(entry, arg, dst, at)`, which stores it in `dst[at]` when the scope joins, so make the task answer `void` or give it a destination",
   "NL2511",
+  "`: an unwrapped variant is picked by the JSON kind of its value, so its field is a string, a number, a `boolean`, an enum, an array, a class or a `Map`, with no `| null`, and not a union or a `JsonRaw`, whose kind is not one",
+  "NL2866",
   "`arena()` must be the initialiser of a `using` declaration, `using a = arena()`: the arena releases what was allocated after it when the block that declares it ends, and an `arena()` written anywhere else has no block to end",
   "NL2416",
   ": under Node a task runs where it is spawned, so every task that may send on a channel is spawned, in the block's statement order, before the one task that receives on it, which is also what keeps channels from deadlocking",
@@ -243,6 +245,8 @@ const diagnosticRules = (): string[] => [
   "NL2825",
   ", and the array is older than the block: a `push` moves the array's storage into the arena, which the block releases when it ends (push only onto a `const` the block binds to a fresh array)",
   "NL2422",
+  ": an unwrapped variant is read and written as one field's value alone, so `unwrap` names, as a string literal, the one field a class has besides its tag, and the class gives no other option",
+  "NL2863",
   "` is a variable of the entry module's top-level code, which runs as `main`, so a function cannot read it; pass it as a parameter, or declare it as an annotated module `const` above the code",
   "NL2656",
   ">` is not key material: a `Secret` holds an array of integers (`u8[]`, `u32[]`, ...) or a record whose every field is an integer, because `wipe` has to reach every byte of it with one store",
@@ -289,6 +293,8 @@ const diagnosticRules = (): string[] => [
   "NL2738",
   "` holds a `Secret` field and is made only by `new`: its constructor is the one place that field is set, from `secret(v)`, so an object literal or a decoded document cannot build it",
   "NL2545",
+  "`, whose other variants are unwrapped: a decoder picks a union's variant either by the JSON kind of its value or by its tag key, so every variant of a union is unwrapped or none is",
+  "NL2865",
   "`new Channel` takes no capacity: a channel is unbounded and `send` never waits, because under Node a scope's tasks run one at a time and nothing would drain a channel that was full",
   "NL2478",
   " and cannot be returned: a value that may be missing does not cross a call; return a default with `??`, or bind it to a `const` and return it where `!== undefined` has narrowed it",
@@ -535,6 +541,8 @@ const diagnosticRules = (): string[] => [
   "NL3046",
   "--emit-ts cannot yet write a module that imports nish:region, whose regions the TypeScript runtime does not answer; keep it native",
   "NL4015",
+  ": a decoder picks an unwrapped variant by the JSON kind of the value's first token, so each variant of a union is a different kind",
+  "NL2864",
   "A `Secret` cannot be a condition: a branch taken on key material is a timing channel, and a `Secret` is read only through `expose`",
   "NL2434",
   " can only be the iterable of a `for...of`, which walks the entries in insertion order: an iterator is not a value in this version",

@@ -2,7 +2,7 @@
 
 # NL2xxx\: the type checker
 
-The 854 codes of band 2. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
+The 858 codes of band 2. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
 
 ## NL2001
 
@@ -8948,7 +8948,7 @@ export const main = (): i32 => {
 ```
 
 ```log
-`User.json` has no option `renames`: typed JSON's options are `rename` and `optional`, and `presence` and `tag`
+`User.json` has no option `renames`: typed JSON's options are `rename` and `optional`, and `presence`, `tag` and `unwrap`
 ```
 
 ## NL2495
@@ -16262,4 +16262,36 @@ The message of an error contains:
 
 ```log
 ` is not yet ported to `x86_64-w64-windows-gnu` (WP79 …
+```
+
+## NL2863
+
+The message of an error contains:
+
+```log
+…: an unwrapped variant is read and written as one field's value alone, so `unwrap` names, as a string literal, the one field a class has besides its tag, and the class gives no other option
+```
+
+## NL2864
+
+The message of an error contains:
+
+```log
+…: a decoder picks an unwrapped variant by the JSON kind of the value's first token, so each variant of a union is a different kind
+```
+
+## NL2865
+
+The message of an error contains:
+
+```log
+`, whose other variants are unwrapped: a decoder picks a union's variant either by the JSON kind of its value or by its tag key, so every variant of a union is unwrapped or none is
+```
+
+## NL2866
+
+The message of an error contains:
+
+```log
+`: an unwrapped variant is picked by the JSON kind of its value, so its field is a string, a number, a `boolean`, an enum, an array, a class or a `Map`, with no `| null`, and not a union or a `JsonRaw`, whose kind is not one
 ```
