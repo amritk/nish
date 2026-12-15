@@ -747,7 +747,6 @@ number given.
 | RT-W5: a closed socket leaves every poll loop, so a handle Windows hands out again is never reported under the old token | `nish_net_close` drops the socket from each loop's table before `closesocket`; a later `pollRemove` of it answers -2 | `tests/nish/windows-net.ts` check 4 (without the drop, the remove answers 0) |
 | A send to an IPv6 address from an IPv4 socket answers -97, as on Linux | `nish_net_send_one` refuses it before `sendto`, where Winsock answers `WSAEAFNOSUPPORT` as -95 | `tests/nish/windows-net.ts` check 5 (without it, -95), and "windows: net_udp_batch: the .exe under Wine matches .out" |
 | RT-W8: a sequenced-packet pair, which Windows has no form of, answers -95 | `nish_unix_socket_pair` answers kind 2 with -95 before any socket is made | `tests/nish/windows-net.ts` check 6 (without it, Wine answers -97) |
-| RT-W9: a number in a loop id's form (`(fd & 3) == 3`) is never handed to Winsock, so `fd \| 3` cannot read, write or shut down socket `fd`, whose handle the kernel names with those two bits ignored | `nish_net_sock` answers 0 for it, and `nish_net_read`, `nish_net_write`, `nish_net_write2`, `nish_net_shutdown`, `nish_poll_ctl` and every other export that takes a socket answer -9 before their first Winsock call | `tests/nish/windows-net.ts` check 8 (a write to a stream pair's end `\| 3` answers -9); see the open finding below: no local run fails without the guard |
 
 Read from the code, not yet under a failing check (open findings):
 
@@ -760,7 +759,16 @@ Read from the code, not yet under a failing check (open findings):
   `WSANOTINITIALISED`, so no local run fails without the start; check 2 is the
   first Winsock call in `tests/nish/windows-net.ts` and reaches it under the
   `windows-native` job, which was not run with the start removed.
-- **RT-W9, loop ids.** Check 8 of `tests/nish/windows-net.ts` passes under
+- **RT-W9, loop ids.** A number in a loop id's form (`(fd & 3) == 3`) is
+  never handed to Winsock, so `fd | 3` cannot read, write or shut down socket
+  `fd`, whose handle the Windows kernel names with those two bits ignored:
+  `nish_net_sock` answers 0 for it, and `nish_net_read`, `nish_net_write`,
+  `nish_net_write2`, `nish_net_shutdown`, `nish_poll_ctl` and every other
+  export of `runtime-net.c` that takes a socket answer -9 before their first
+  Winsock call; `nish:async`'s `nish_async_wait_fd` (and
+  `nish_async_wait_fd_within`, which calls it) answers the wait `false`
+  before `getsockopt`. Check 8 of `tests/nish/windows-net.ts` (a write to a
+  stream pair's end `| 3` answers -9) passes under
   Wine 9 with `nish_net_sock`'s `(fd & 3) != 3` removed: Wine does not drop a
   handle's low bits, so it refuses `fd | 3` itself. The check reaches a kernel
   that does drop them only under the `windows-native` job, which was not run

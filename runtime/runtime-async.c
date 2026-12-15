@@ -652,7 +652,9 @@ uint64_t nish_async_wait_fd(int32_t fd, int32_t dir) {
      waits has the wait answer for whatever the number names next
      (docs/security/async.md, ASYNC-22). */
   int type = 0, len = (int)sizeof type;
-  if (!nish_async_wsa()) return nish_async_fired_now(slot, 0);
+  /* A number in a poll loop's id form is never a socket, and the kernel would
+     read it as socket `fd & ~3` (docs/security/runtime.md, RT-W9). */
+  if ((fd & 3) == 3 || !nish_async_wsa()) return nish_async_fired_now(slot, 0);
   if (getsockopt((SOCKET)(uint32_t)fd, SOL_SOCKET, SO_TYPE, (char *)&type, &len) != 0)
     return nish_async_fired_now(slot, 0);
   nish_async_waits[slot].fd = fd;
