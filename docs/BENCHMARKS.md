@@ -5719,3 +5719,50 @@ Throughput, requests a second, median of seven rounds of five seconds at keep-al
 
 The copy pairs are the noise band: `main`'s copy sits 40.7%, 41.2% and 41.1% below `main` on `ping`, `query` and `body`, this PR's copy 18.4% below this PR on `ping` and 8.1% and 35.2% above it on `query` and `body`, and base's copy within 11.8% of base. Every side's spread overlaps every other side's in every scenario, so the run resolves no throughput difference between any two sides. This PR's medians sit 43.9% below `main`'s on `ping`, 0.3% below on `query` and 30.0% below on `body`; on `ping` that is past the 40.7% `main`'s own copy sits below it, but this PR's spread (77,360–195,376) overlaps `main`'s (110,811–223,613), and this PR's median is 5.4% below that of `main`'s copy. The run cannot resolve a throughput change on this PR's squash commit, in either direction. Its peak RSS on `query` did move: 3 MB, against 30 MB for `main` and 23 MB for `main`'s copy, the parameter-read leak `bench/README.md` ("HTTP") describes.
 <!-- http-lazy-slots:end -->
+
+<!-- sqlite-feed-base:begin -->
+
+## The sqlite-feed copies, timed against 93e32903 (#3215)
+
+`node bench/sqlite-feed/run.mjs --base <nish>` builds the base checkout's own `bench/sqlite-feed` sources with that checkout's compiler, checks that the base writes the build's bytes on each database in both forms (and fails naming the database and form if not), then times build, base and a byte-identical copy of the base in the same rounds, in an order that turns each round. Each round is one process per side, database and form, and gives one ns-per-feed figure (its total over `count` feeds); min, median and IQR are over the timed rounds. The band is the base copy against the base.
+
+Run on Intel(R) Xeon(R) Processor @ 2.30GHz (4 cores, `--cpu x86-64-v3`), 24 timed rounds after a warm-up, so 24 build/base pairs per row. Build: `main` at 5be2244a, the compiler and `bench/sqlite-feed/main.ts` that built the build side (the run's checkout was 5be2244a with only `bench/sqlite-feed/run.mjs` changed). Base: 93e32903, built in its own worktree by `npm run build` with the 0.66.0 seed (`NISH_BOOTSTRAP`), so with its own `src/`, `std/` and runtime. `bench/sqlite-feed/` other than `run.mjs` is the same at both commits, so the difference is the compiler, `std/` and runtime between them: cc6483b3 (#3195) and 5be2244a. Bench code: `bench/sqlite-feed/run.mjs` as of the commit that adds this section. The base wrote the build's 4,793 bytes on `feed.db` and 356,207 on `overflow.db` in both forms.
+
+ns per feed (20 posts):
+
+| Database | Form | Side | Min | Median | IQR |
+| --- | --- | --- | ---: | ---: | ---: |
+| `feed.db` | `before` | build | 4,388.9 | 4,610.0 | 553.3 |
+| `feed.db` | `before` | base | 4,481.7 | 4,576.8 | 108.4 |
+| `feed.db` | `before` | base copy | 4,485.9 | 4,588.2 | 302.4 |
+| `feed.db` | `after` | build | 4,651.4 | 4,795.8 | 505.8 |
+| `feed.db` | `after` | base | 4,702.6 | 4,813.9 | 252.6 |
+| `feed.db` | `after` | base copy | 4,734.7 | 4,836.6 | 103.7 |
+| `overflow.db` | `before` | build | 299,221 | 310,655 | 10,630 |
+| `overflow.db` | `before` | base | 293,831 | 305,866 | 6,889.6 |
+| `overflow.db` | `before` | base copy | 299,990 | 307,011 | 12,680 |
+| `overflow.db` | `after` | build | 295,013 | 300,069 | 7,784.4 |
+| `overflow.db` | `after` | base | 294,229 | 300,456 | 8,110.2 |
+| `overflow.db` | `after` | base copy | 294,097 | 302,255 | 15,779 |
+
+| Database | Form | Build/base, min | Build/base, median | Band (copy/base), min | Band, median |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `feed.db` | `before` | −2.1% | +0.7% | +0.1% | +0.2% |
+| `feed.db` | `after` | −1.1% | −0.4% | +0.7% | +0.5% |
+| `overflow.db` | `before` | +1.8% | +1.6% | +2.1% | +0.4% |
+| `overflow.db` | `after` | +0.3% | −0.1% | −0.0% | +0.6% |
+
+Verdict on the earlier reading (`after` about 1.5% slower by min, `before` 1.3–2.9% faster by min, medians mixed): **not reproduced.** In this run `after` is 1.1% faster by min on `feed.db` and 0.3% slower on `overflow.db`, and its medians move by 0.4% and 0.1%, inside the band's 0.5% and 0.6%; only `feed.db`'s min (−1.1%) is past its band (+0.7%), and in the faster direction. `before` disagrees with itself: on `feed.db` its min is 2.1% faster and its median 0.7% slower, and the build's IQR there (553.3) is five times the base's (108.4); on `overflow.db` its min is 1.8% slower, inside the base copy's 2.1%, and its median 1.6% slower, past the band's 0.4%. The run resolves no slowdown in `after`, and no change in `before` that min and median agree on except `overflow.db`'s median.
+
+Reproduce, from `main`:
+
+```sh
+bash scripts/fetch-seed.sh
+git worktree add ../base 93e32903
+seed=$PWD/build/seed/bin/nish
+(cd ../base && npm ci && NISH_BOOTSTRAP=$seed npm run build)
+npm run build
+node bench/sqlite-feed/run.mjs --validate
+node bench/sqlite-feed/run.mjs --cpu x86-64-v3 --rounds 24 --base ../base/build/nish
+```
+<!-- sqlite-feed-base:end -->

@@ -25,7 +25,7 @@
 //                 the compiler that holds bench/sqlite-feed/main.ts. Before
 //                 anything is timed, the base's answer must be the build's
 //                 byte for byte on each database (main.ts `print`, the
-//                 `after` form) and the base's two forms each other's (main.ts
+//                 `after` form) and each side's two forms each other's (main.ts
 //                 `check`), so both forms of both sides write the same bytes
 //
 // main.ts is built with `--link` (the speed profile) and copied byte for
@@ -284,9 +284,14 @@ if (baseSpec !== null) {
         `${name}, after: the base wrote ${theirs.length} bytes and the build ${ours.length}, differing at byte ${k}`
       )
     }
-    const c = spawnSync(base, ["check", file, "1"], { cwd: root, encoding: "utf8" })
-    if (c.status !== 0) {
-      fail(`${name}, before: the base's before and after differ: ${c.stdout.trim()}${c.stderr}`)
+    for (const [bin, side] of [
+      [exe, "build"],
+      [base, "base"],
+    ]) {
+      const c = spawnSync(bin, ["check", file, "1"], { cwd: root, encoding: "utf8" })
+      if (c.status !== 0) {
+        fail(`${name}, before: the ${side}'s before and after differ: ${c.stdout.trim()}${c.stderr}`)
+      }
     }
     console.log(`${name}: the base writes the build's ${ours.length} bytes in both forms`)
   }
