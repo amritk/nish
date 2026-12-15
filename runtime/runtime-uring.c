@@ -160,10 +160,11 @@ struct nish_uring_stats {
   int64_t parked_rearms; /* wakes of parked recvs, oldest first, within the free buffers;
                             * one that found the SQ full and parked again counts too */
   int64_t taskrun_stale; /* enters for IORING_SQ_TASKRUN that found no task work (`ur_due`) */
-  /* `enters` by cause, summing to it: a flush that only submits, a wait
-   * (direct, or the test hook's), a re-entry for IORING_SQ_TASKRUN, one for
-   * IORING_SQ_CQ_OVERFLOW, and one after an eventfd wake (`nish_uring_wait`). */
-  int64_t enters_submit, enters_wait, enters_taskrun, enters_overflow, enters_wake;
+  /* `enters` by cause, summing to it, indexed by UR_EC_*: a flush that
+   * submits, a wait (direct, or the test hook's), a re-entry for
+   * IORING_SQ_TASKRUN, one for IORING_SQ_CQ_OVERFLOW, and one after an
+   * eventfd wake (`nish_uring_wait`). */
+  int64_t enters_by[5];
 };
 
 struct nish_uring_set;
@@ -2307,16 +2308,12 @@ void nish_uring_give(struct nish_uring_set *s, int32_t token) {
 void nish_uring_stats(const struct nish_uring_set *s, struct nish_uring_stats *st) {
   *st = s->stats;
   st->enters = 0;
-  st->enters_submit = st->enters_wait = st->enters_taskrun = st->enters_overflow = st->enters_wake = 0;
+  for (int c = 0; c < 5; c++) st->enters_by[c] = 0;
   st->parked = 0;
   st->parked_peak = 0;
   for (int i = 0; i < s->nrings; i++) {
     st->enters += s->rings[i]->enters;
-    st->enters_submit += s->rings[i]->by[UR_EC_SUBMIT];
-    st->enters_wait += s->rings[i]->by[UR_EC_WAIT];
-    st->enters_taskrun += s->rings[i]->by[UR_EC_TASKRUN];
-    st->enters_overflow += s->rings[i]->by[UR_EC_OVERFLOW];
-    st->enters_wake += s->rings[i]->by[UR_EC_WAKE];
+    for (int c = 0; c < 5; c++) st->enters_by[c] += s->rings[i]->by[c];
     st->parked += s->rings[i]->nparked;
     if (s->rings[i]->ppeak > st->parked_peak) st->parked_peak = s->rings[i]->ppeak;
   }
