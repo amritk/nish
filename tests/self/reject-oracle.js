@@ -4,6 +4,7 @@
  *
  *   node tests/self/reject-oracle.js             the whole set
  *   node tests/self/reject-oracle.js --verbose   name every skip
+ *   node tests/self/reject-oracle.js --jobs 1    one case at a time (default: one per core, at most 8)
  *
  * Accepting the right programs is half of a checker being correct; *refusing*
  * the right ones, for the right reason, is the other half, and it is the half a
@@ -58,10 +59,10 @@
 import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
-import { spawnSync } from "node:child_process"
-import { extraArgs, linkPrograms, root } from "./corpus.js"
 import { fileURLToPath } from "node:url"
-import { linkWith, seedForOracle, spawnSeed, withoutSeed } from "./seed.js"
+import { jobsFrom, pool, run as runAsync } from "../pool.js"
+import { extraArgs, linkPrograms, root } from "./corpus.js"
+import { linkWith, seedArgs, seedForOracle, withoutSeed } from "./seed.js"
 
 const CASES = path.join(root, "tests", "cases")
 const BACKLOG = path.join(root, "tests", "self", "reject_backlog.txt")
@@ -265,7 +266,7 @@ const argsFor = (file) => {
   return { flags, unsupported }
 }
 
-const compare = (seed, binary, entry) => {
+const compare = async (seed, binary, entry) => {
   const { flags, unsupported } = argsFor(entry.file)
   if (unsupported.length > 0) {
     return { skipped: `stage1's dump_checked has no ${unsupported.join(" ")}` }
@@ -274,14 +275,10 @@ const compare = (seed, binary, entry) => {
   // A `tests/link` case may be refused by the compiler or only by the linker,
   // and `expected.err` does not say which. A compile answers it: what compiles
   // is a `--link` failure, and the dump entry point below does not link.
-  if (entry.linked && compiles(seed, named, flags)) {
+  if (entry.linked && (await compiles(seed, named, flags))) {
     return { skipped: "it compiles; only `--link` refuses it, and dump_checked does not link" }
   }
-  const run = spawnSync(binary, [...flags, named], {
-    cwd: root,
-    encoding: "utf8",
-    maxBuffer: 64 * 1024 * 1024,
-  })
+  const run = await runAsync(binary, [...flags, named], { cwd: root, encoding: "utf8" })
   const output = `${run.stdout}${run.stderr}`
   // The driver reads every package's `nish.link` after checking, in
   // `src/compile.ts`, which dump_checked does not run. The seed cannot answer
@@ -329,9 +326,12 @@ const asksToLink = (entryFile) => {
 }
 
 /** Whether the seed compiles the program at all, IR written to a directory it then forgets. */
-const compiles = (seed, named, flags) => {
+const compiles = async (seed, named, flags) => {
   const out = fs.mkdtempSync(path.join(os.tmpdir(), "nish-reject-"))
-  const r = spawnSeed(seed, [named, "-o", `${out}${path.sep}`, ...flags])
+  const r = await runAsync(seed.cmd, seedArgs(seed, [named, "-o", `${out}${path.sep}`, ...flags]), {
+    cwd: root,
+    encoding: "utf8",
+  })
   fs.rmSync(out, { recursive: true, force: true })
   return r.status === 0
 }
@@ -392,9 +392,14 @@ const corpus = () => {
 const build = (seed) =>
   linkWith(seed, path.join("src", "dump-checked.ts"), path.join(root, "build", "self", "dump_checked"))
 
-const main = (argv) => {
+const main = async (argv) => {
   const verbose = argv.includes("--verbose")
-  const named = withoutSeed(argv).filter((a) => !a.startsWith("--"))
+  const jobs = jobsFrom(argv)
+  const rest = withoutSeed(argv)
+  const jobsAt = rest.indexOf("--jobs")
+  const named = (jobsAt < 0 ? rest : [...rest.slice(0, jobsAt), ...rest.slice(jobsAt + 2)]).filter(
+    (a) => !a.startsWith("--")
+  )
   // Before anything is built, because a broken gate should cost a millisecond
   // to find rather than the two minutes the corpus takes.
   const selfChecked = selfCheck()
@@ -433,8 +438,12 @@ const main = (argv) => {
   const unproven = new Set()
   const failed = []
   const pending = []
-  for (const entry of inputs) {
-    const result = compare(seed, binary, entry)
+  // Each case is its own process and reads nothing another writes, so they
+  // run `jobs` wide (`--jobs 1` is the serial loop this was); the results are
+  // read below in corpus order, so the report is the one a serial run prints.
+  const results = await pool(inputs, jobs, (entry) => compare(seed, binary, entry))
+  for (const [i, entry] of inputs.entries()) {
+    const result = results[i]
     const where = path.relative(root, entry.file)
     if (result.parser !== undefined) {
       parser.push(`${where}: ${result.parser}`)
@@ -495,6 +504,6 @@ const main = (argv) => {
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  process.exit(main(process.argv.slice(2)))
+  process.exit(await main(process.argv.slice(2)))
 }
 export { compare, corpus, build }

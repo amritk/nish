@@ -53,6 +53,7 @@ import os from "node:os"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
 
+import { defaultJobs, pool, run as runAsync } from "../../tests/pool.js"
 import { compileArgv, compilerFrom } from "../compiler.mjs"
 import { roundOrder, roundsFor } from "../json-compare/rounds.mjs"
 import { sideOf, times3 } from "../par-reading.mjs"
@@ -569,9 +570,10 @@ const olderThan = (a, b) => {
  * A step that must work: a twin that does not build is a broken bench. A
  * failure whose stderr matches `tooOld` is a toolchain too old for the twin
  * instead, and comes back as the matching line; otherwise the result is null.
+ * Async, so --validate can build several families at once.
  */
-const build = (what, cmd, args, { cwd = root, env = process.env, tooOld = null } = {}) => {
-  const r = spawnSync(cmd, args, { cwd, env, encoding: "utf8" })
+const build = async (what, cmd, args, { cwd = root, env = process.env, tooOld = null } = {}) => {
+  const r = await runAsync(cmd, args, { cwd, env, encoding: "utf8" })
   if (r.error !== undefined || r.status !== 0) {
     const old = tooOld === null ? null : (r.stderr ?? "").split("\n").find((l) => tooOld.test(l))
     if (old !== undefined && old !== null) {
@@ -751,9 +753,11 @@ const notBuilt = new Map()
 /**
  * Builds a family's programs into build/bench/crypto/<family>/ and returns
  * its variants, one per column it can fill: `{ id, twin, portable, cmd, args, env }`.
- * Each column it cannot fill gets its reason in `notBuilt`.
+ * Each column it cannot fill gets its reason in `notBuilt`, and a note through
+ * `noted`: --validate builds families at once and buffers their notes, so they
+ * print in family order whatever order the builds finish in.
  */
-const buildFamily = (family) => {
+const buildFamily = async (family, noted = note) => {
   const dir = path.join(outRoot, family.name)
   fs.rmSync(dir, { recursive: true, force: true })
   fs.mkdirSync(dir, { recursive: true })
@@ -767,7 +771,7 @@ const buildFamily = (family) => {
     for (const id of [twin, PORTABLE_IDS[twin]].filter(Boolean)) {
       why.set(id, reason)
     }
-    note(`${TWIN_LABELS[twin]}: ${family.name}: ${reason}; its columns read —`)
+    noted(`${TWIN_LABELS[twin]}: ${family.name}: ${reason}; its columns read —`)
   }
   for (const twin of TWINS) {
     if (missing[twin] !== null) {
@@ -780,7 +784,7 @@ const buildFamily = (family) => {
   if (family.kernels.some((k) => k.nish === true)) {
     const exe = path.join(dir, "nish", "main")
     fs.mkdirSync(path.dirname(exe), { recursive: true })
-    build(
+    await build(
       `${family.name} (Nish)`,
       nishc.cmd,
       compileArgv(nishc, [
@@ -809,7 +813,7 @@ const buildFamily = (family) => {
     const t = family.twins.openssl
     const exe = path.join(dir, "openssl", "main")
     fs.mkdirSync(path.dirname(exe), { recursive: true })
-    build(`${family.name} (OpenSSL)`, CC, [
+    await build(`${family.name} (OpenSSL)`, CC, [
       "-O3",
       "-I",
       libDir,
@@ -843,7 +847,7 @@ const buildFamily = (family) => {
       ownFault(`${family.name} (Go)`, fetched, /\bgo\.(?:mod|sum)\b/)
       unbuilt("go", `its modules did not download (${stopLine(fetched)})`)
     } else {
-      build(`${family.name} (Go)`, GO, ["build", "-trimpath", "-o", path.join(dir, "go-main"), "."], {
+      await build(`${family.name} (Go)`, GO, ["build", "-trimpath", "-o", path.join(dir, "go-main"), "."], {
         cwd: src,
         env,
       })
@@ -851,7 +855,7 @@ const buildFamily = (family) => {
       if (t.portable.absent === undefined) {
         const tags = t.portable.tags ?? []
         const args = ["build", "-trimpath", ...(tags.length > 0 ? ["-tags", tags.join(",")] : [])]
-        build(`${family.name} (Go portable)`, GO, [...args, "-o", path.join(dir, "go-portable"), "."], {
+        await build(`${family.name} (Go portable)`, GO, [...args, "-o", path.join(dir, "go-portable"), "."], {
           cwd: src,
           env: { ...env, ...(t.portable.env ?? {}) },
         })
@@ -888,8 +892,8 @@ const buildFamily = (family) => {
     // requires rustc <v>`, and before 1.80 `package \`<crate> v<version> …\`
     // cannot be built because it requires rustc <v> or newer`.
     const own = new RegExp(`(?:^\\s*|package \`)${bin}(?:@| v)`)
-    const cargo = (what, target, extra) => {
-      const old = build(
+    const cargo = async (what, target, extra) => {
+      const old = await build(
         what,
         "cargo",
         ["build", "--release", "--locked", "--quiet", "--target-dir", target],
@@ -907,7 +911,8 @@ const buildFamily = (family) => {
       }
       return old
     }
-    const old = fetched.status === 0 ? cargo(`${family.name} (Rust)`, path.join(crate, "target"), {}) : null
+    const old =
+      fetched.status === 0 ? await cargo(`${family.name} (Rust)`, path.join(crate, "target"), {}) : null
     if (fetched.status !== 0) {
       ownFault(`${family.name} (Rust)`, fetched, /\bCargo\.(?:toml|lock)\b/)
       unbuilt("rust", `its crates did not fetch (${stopLine(fetched)})`)
@@ -919,7 +924,7 @@ const buildFamily = (family) => {
         // One flag per element, spaces and quotes kept, and a target directory
         // of its own so the two builds never share an artifact.
         const flags = { CARGO_ENCODED_RUSTFLAGS: (t.portable.rustflags ?? []).join("\x1f") }
-        const softOld = cargo(`${family.name} (Rust portable)`, path.join(crate, "target-soft"), {
+        const softOld = await cargo(`${family.name} (Rust portable)`, path.join(crate, "target-soft"), {
           ...flags,
           ...(t.portable.env ?? {}),
         })
@@ -1030,6 +1035,18 @@ if (opts.validate) {
   // here rather than keeping a copy a new column could slip past.
   const ids = COLUMNS.map(([id]) => id)
   console.log(`crypto: columns ${ids.join(", ")}`)
+  const validating = (family) =>
+    family.kernels.some((k) => wanted(family, k)) && (loopback || !family.needs.includes("loopback"))
+  // Validation compares checksums, not times, so every family builds at once:
+  // its twins' compilers and cargo leave cores idle a serial build would wait
+  // on. Each family builds into its own directory; its notes wait for its turn.
+  const built = new Map(
+    await pool(families.filter(validating), defaultJobs(), async (family) => {
+      const held = []
+      const variants = await buildFamily(family, (text) => held.push(text))
+      return [family.name, { variants, held }]
+    })
+  )
   for (const family of families) {
     if (!family.kernels.some((k) => wanted(family, k))) {
       continue
@@ -1039,7 +1056,10 @@ if (opts.validate) {
       console.log(`${family.name}: skipped (needs loopback)`)
       continue
     }
-    const variants = buildFamily(family)
+    const { variants, held } = built.get(family.name)
+    for (const text of held) {
+      note(text)
+    }
     proofBuilds.set(family.name, variants)
     const ranHere = new Set()
     const expected = readExpected(family)
@@ -1345,7 +1365,7 @@ for (const family of families) {
     note(`${family.name}: needs a loopback socket and 127.0.0.1 refused one; not timed`)
     continue
   }
-  const variants = buildFamily(family)
+  const variants = await buildFamily(family)
   const rows = []
   for (const kernel of kernels) {
     const runners = runnersOf(family, kernel, variants)
