@@ -40,8 +40,8 @@
  *  take fewer.
  *
  * **Two encoders.** Bodies up to `fixedLimit` (16 KB) go through
- * `GzipFixedCompressor`: one fixed-Huffman block, a 32 KB window, no state
- * between calls, 2.5 to 5.5 times faster than `DEFLATE_FAST` on 0.5 to
+ * `GzipFixedCompressor`: one fixed-Huffman block, a 32 KB window, output that
+ * depends on the body alone, 2.5 to 5.5 times faster than `DEFLATE_FAST` on 0.5 to
  * 16 KB of JSON for output about 1.35 times larger. Larger bodies go through
  * the `GzipCompressor` at the level given; `encoder` forces either one.
  *
