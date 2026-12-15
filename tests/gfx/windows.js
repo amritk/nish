@@ -24,7 +24,9 @@ export const WINDOWS_PROGRAMS = [
 // Every DLL a gfx .exe may import: each ships with Windows 10 and later, so the
 // .exe runs with nothing beside it. d3d12 and dxgi are absent because
 // wgpu-native loads them at run time; SDL3.dll and wgpu_native.dll are absent
-// because both archives are linked in.
+// because both archives are linked in. crypt32 and iphlpapi come from the
+// runtime itself, which build.sh links into every Windows program: crypt32
+// reads the ROOT certificate store and iphlpapi the DNS servers.
 const SYSTEM_DLLS = new Set([
   "advapi32.dll",
   "api-ms-win-core-synch-l1-2-0.dll",
@@ -32,8 +34,10 @@ const SYSTEM_DLLS = new Set([
   "bcrypt.dll",
   "bcryptprimitives.dll",
   "combase.dll",
+  "crypt32.dll",
   "gdi32.dll",
   "imm32.dll",
+  "iphlpapi.dll",
   "kernel32.dll",
   "msvcrt.dll",
   "ntdll.dll",

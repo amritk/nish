@@ -62,13 +62,13 @@ SQLite and compression: 5 modules.
 
 <scalar-card title="Networking" icon="phosphor/regular/globe" href="#networking">
 
-DNS, HTTP/1.1, HTTP/2, HTTP/3, QUIC, TLS and the server: 59 modules.
+DNS, HTTP/1.1, HTTP/2, HTTP/3, QUIC, TLS and the server: 61 modules.
 
 </scalar-card>
 
 <scalar-card title="Cryptography" icon="phosphor/regular/lock-key" href="#cryptography">
 
-Hashes, ciphers, signatures, certificates and passwords: 25 modules.
+Hashes, ciphers, signatures, certificates and passwords: 27 modules.
 
 </scalar-card>
 
@@ -231,6 +231,8 @@ Every field Nish reads in `package.json`, and the capability lockfile it writes.
 | --- | --- |
 | [`nish/net/buffer-pool`](net/buffer-pool.md) | Fixed-size byte buffers a server's connections borrow and give back, so the memory a server holds follows the connections that are moving bytes, not the slots it was sized for. |
 | [`nish/net/dns-config`](net/dns-config.md) | `/etc/resolv.conf` and `/etc/hosts`, read from bytes the caller already has into fixed tables. |
+| [`nish/net/dns-host`](net/dns-host.md) | Where `nish/net/dns` finds the system's resolver settings and its hosts file. |
+| [`nish/net/dns-host.windows`](net/dns-host.windows.md) | Host` on Windows: the twin a build for `x86_64-w64-windows-gnu` compiles in place of `dns-host.ts` (`docs/wp79-windows-target.md` §4.1). Windows keeps no resolv.conf: its nameservers and primary domain suffix come from `GetNetworkParams`, written as resolv.conf lines so one parser reads both (DNS-8), and its hosts file sits under the system root. |
 | [`nish/net/dns-message`](net/dns-message.md) | A DNS query for one A or AAAA question written into the caller's buffer, and the reply to it read back into addresses. |
 | [`nish/net/dns-resolver`](net/dns-resolver.md) | A DNS stub resolver with no I/O of its own: it says which bytes to send to which server, reads the bytes that came back, and answers each lookup's addresses, while the program's own loop owns the sockets and the clock. |
 | [`nish/net/dns`](net/dns.md) | The stub resolver of `nish/net/dns-resolver` driven over `nish:net` sockets on the caller's own readiness loop, and `resolveHost`, which runs a loop of its own for a program that has none. |
@@ -306,6 +308,8 @@ Every field Nish reads in `package.json`, and the capability lockfile it writes.
 | [`nish/crypto/mlkem`](crypto/mlkem.md) | ML-KEM-768, the module-lattice key-encapsulation mechanism of FIPS 203, in pure Nish over `nish/crypto/sha3`. |
 | [`nish/crypto/p256`](crypto/p256.md) | ECDSA over NIST P-256 (secp256r1), with the deterministic nonces of RFC 6979. |
 | [`nish/crypto/p384`](crypto/p384.md) | ECDSA signature verification over NIST P-384 (secp384r1). |
+| [`nish/crypto/pki-roots-host`](crypto/pki-roots-host.md) | The two questions `nish/crypto/pki-roots` asks the operating system: whether a path leads to a regular file, and which roots the system's own certificate store holds. |
+| [`nish/crypto/pki-roots-host.windows`](crypto/pki-roots-host.windows.md) | Host` on Windows: the twin a build for `x86_64-w64-windows-gnu` compiles in place of `pki-roots-host.ts` (`docs/wp79-windows-target.md` §3.3). Windows has no `lstat` mode to ask and keeps its roots in the `ROOT` system store rather than in a bundle file, so both answers come from Win32 here. |
 | [`nish/crypto/pki-roots`](crypto/pki-roots.md) | The root certificates a program should trust, read from where OpenSSL and Go look for them: the files `SSL_CERT_FILE` and `SSL_CERT_DIR` name, or else the system's bundle. |
 | [`nish/crypto/pki`](crypto/pki.md) | Whether the certificate chain a TLS server sent leads to a root the program trusts and names the host it dialled: RFC 5280 §6 path validation and RFC 6125 §6 hostname matching, at the instant the caller gives. |
 | [`nish/crypto/rsa-sign`](crypto/rsa-sign.md) | An RSA private key of 2048 to 4096 bits held as a `Secret`, and RSASSA-PSS signing with SHA-256 under it (RFC 8017 §8.1.1, the TLS 1.3 scheme `rsa_pss_rsae_sha256`), in constant-time arithmetic. |

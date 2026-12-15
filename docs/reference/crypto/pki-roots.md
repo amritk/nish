@@ -10,6 +10,7 @@ import {
   PKI_ROOTS_MAX_FILE_BYTES,
   PKI_ROOTS_MAX_ROOTS,
   PKI_ROOTS_MAX_SKIPPED,
+  PKI_ROOTS_SYSTEM_STORE,
   PKI_SYSTEM_DIR,
   PkiRoots,
   pkiLoadRoots,
@@ -49,7 +50,7 @@ The roots of an explicit lookup: `file` when it is not `null`, then the first of
 
 <scalar-card title="pki​Load​System​Roots" icon="phosphor/regular/function" href="#pkiloadsystemroots">
 
-The roots this program should trust: those `SSL_CERT_FILE` and `SSL_CERT_DIR` name when either is set and not empty, and otherwise the first of `pkiSystemBundles()` that exists and `/etc/ssl/certs`.
+The roots this program should trust: those `SSL_CERT_FILE` and `SSL_CERT_DIR` name when either is set and not empty, and otherwise the first of `pkiSystemBundles()` that exists and `/etc/ssl/certs`, or on Windows the `ROOT` system store alone.
 
 </scalar-card>
 
@@ -80,10 +81,13 @@ The order (docs/security/crypto-pki.md, "Where the roots come from"):
 </scalar-callout>
 
 1. When `SSL_CERT_FILE` or `SSL_CERT_DIR` is set and not empty, exactly
-   those: the file, and every directory of the `:`-separated list. There is
-   no fallback, so naming a file that is missing trusts nothing.
-2. Otherwise the first file of `pkiSystemBundles()` that exists, and
-   the directory `/etc/ssl/certs` beside it.
+   those: the file, and every directory of the list (`:`-separated, or
+   `;` on Windows). There is no fallback, so naming a file that is
+   missing trusts nothing.
+2. Otherwise the first file of `pkiSystemBundles()` that exists and the
+   directory `/etc/ssl/certs` beside it; on Windows, where those paths
+   are drive-rooted and any user can create them, the `ROOT` system
+   store alone, named `PKI_ROOTS_SYSTEM_STORE` in `sources`.
 
 Only a path that leads to a regular file is read. A directory gives every
 entry named `*.pem`, `*.crt` or OpenSSL's hash form `xxxxxxxx.N`, not its
@@ -100,9 +104,10 @@ what is bounded is the work a hostile file can cause (PKI-R1 to PKI-R3).
 
 <scalar-detail title="Native only">
 
-It asks `lstatOwnerModeSync` what each path is before it
-reads it, which a wasm32 build has no file system to answer, so a program
-that imports this module does not compile for wasm32 (PKI-R4).
+It asks `nish/crypto/pki-roots-host` what each path is
+before it reads it, which a wasm32 build has no file system to answer, so a
+program that imports this module does not compile for wasm32 (PKI-R4). That
+module, and its Windows twin, are the only parts that differ by host.
 `nish/crypto/x509` imports nothing from here.
 
 </scalar-detail>
@@ -176,8 +181,8 @@ The value of `SSL_CERT_FILE`, or `null` when unset.
 
 <scalar-field name="certDir" type="string | null" required>
 
-The value of `SSL_CERT_DIR`, a `:`-separated list, or `null`
-  when unset.
+The value of `SSL_CERT_DIR`, a list separated by `:` (`;`
+  on Windows), or `null` when unset.
 
 </scalar-field>
 
@@ -197,7 +202,8 @@ The bundle files tried when neither variable is set;
 
 <scalar-field name="returns" type="PkiRoots">
 
-A new `PkiRoots`, as `pkiLoadRoots` gives it.
+A new `PkiRoots`, as `pkiLoadRoots` gives it, with the system
+  store's roots after them when neither variable is set (Windows only).
 
 </scalar-field>
 
@@ -205,7 +211,8 @@ A new `PkiRoots`, as `pkiLoadRoots` gives it.
 
 The roots this program should trust: those `SSL_CERT_FILE` and
 `SSL_CERT_DIR` name when either is set and not empty, and otherwise the
-first of `pkiSystemBundles()` that exists and `/etc/ssl/certs`.
+first of `pkiSystemBundles()` that exists and `/etc/ssl/certs`, or on
+Windows the `ROOT` system store alone.
 
 ```ts
 const pkiLoadSystemRoots: () => PkiRoots
@@ -315,6 +322,16 @@ The most roots one load keeps; a certificate past it counts as one skip.
 `PKI_ROOTS_MAX_SKIPPED: i32`
 
 Where `PkiRoots.skipped` stops counting, 2^31 − 1: a value there means at least that many.
+
+</scalar-card>
+
+<scalar-card title="&quot;&lt;system store&gt;&quot;" icon="phosphor/regular/hash">
+
+`PKI_ROOTS_SYSTEM_STORE: string`
+
+The name `PkiRoots.sources` gives the system's certificate store when a
+load read one: on Windows, the `ROOT` store (PKI-R9). No file has this
+name, since a path never starts with `<`.
 
 </scalar-card>
 

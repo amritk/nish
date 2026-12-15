@@ -109,7 +109,6 @@ import {
   hostlessOnFreestandingWasm,
   everyCapabilityName,
   optInCapabilities,
-  windowsPortStage,
   windowsRefusal,
   windowsRefusedModule,
 } from "./capabilities"
@@ -209,6 +208,7 @@ import {
   stdModuleNames,
   stdModulePath,
   wasmTwinOf,
+  windowsTwinOf,
 } from "./std-modules"
 import { twinMismatch } from "./module-twins"
 import {
@@ -495,13 +495,18 @@ export class Compilation {
   packageIndex: StringMap
   packageCopies: PackageCopy[]
   /**
-   * A resolved module path -> index into `twinPartners`: the other file of a
-   * module and its wasm32 twin (WP89 S6), whichever of the two this build
-   * picked, so the import that reaches it can compare their exports once.
+   * The pairs of a module and its twin this build has met: its wasm32 twin
+   * (WP89 S6) or its Windows one (WP79 S4). Entry `k` is the file this build
+   * picked, the module's native file, its twin, and the target the twin is
+   * for, so the import that reaches the picked file can compare each pair's
+   * exports once. One picked file can be in two pairs (a native build of a
+   * module with both twins).
    */
-  twinIndex: StringMap
-  twinPartners: string[]
-  /** The picked paths whose pair has been compared already. */
+  twinPicked: string[]
+  twinNatives: string[]
+  twinOthers: string[]
+  twinTargets: string[]
+  /** The picked paths whose pairs have been compared already. */
   twinsCompared: StringSet
   /**
    * The working directory as an absolute path, or `""` when it cannot be
@@ -653,8 +658,10 @@ export class Compilation {
     this.modules = []
     this.byPath = new StringMap()
     this.packageIndex = new StringMap()
-    this.twinIndex = new StringMap()
-    this.twinPartners = []
+    this.twinPicked = []
+    this.twinNatives = []
+    this.twinOthers = []
+    this.twinTargets = []
     this.twinsCompared = new StringSet()
     this.packageCopies = []
     const cwd = realPath(".")
@@ -1359,41 +1366,60 @@ export class Compilation {
     return ok && at >= 0
   }
 
-  /** Records that the module at `picked` has `partner` as its other target's file. */
-  recordTwin(picked: string, partner: string): void {
-    if (this.twinIndex.get(picked, -1) >= 0) {
-      return
+  /**
+   * Records that `native` and its twin `twin`, for the target `twinTarget`
+   * (`wasm32` or `x86_64-w64-windows-gnu`), are a pair, of which this build
+   * picked `picked`.
+   */
+  recordTwin(picked: string, native: string, twin: string, twinTarget: string): void {
+    let k = 0
+    while (k < this.twinPicked.length) {
+      if (this.twinPicked[k] === picked && this.twinOthers[k] === twin) {
+        return
+      }
+      k = k + 1
     }
-    this.twinIndex.set(picked, this.twinPartners.length)
-    this.twinPartners.push(partner)
+    this.twinPicked.push(picked)
+    this.twinNatives.push(native)
+    this.twinOthers.push(twin)
+    this.twinTargets.push(twinTarget)
   }
 
   /**
    * NL3063's sentence for the module at `picked` when it has a twin whose
    * exports differ, else `""`. Asked once per module, by the first import that
    * reaches it, so a pair is reported once however many modules import it. A
-   * partner that cannot be read is not compared: the build that picks it
-   * reports that it is missing.
+   * file that cannot be read is not compared: the build that picks it reports
+   * that it is missing.
    */
   twinMismatchOf(picked: string): string {
-    const at = this.twinIndex.get(picked, -1)
-    if (at < 0 || this.twinsCompared.has(picked)) {
+    if (this.twinsCompared.has(picked)) {
       return ""
     }
     this.twinsCompared.add(picked)
-    const partner = this.twinPartners[at]
-    const wasm = isWasmBuild(this.opts)
-    const nativePath = wasm ? partner : picked
-    const twinPath = wasm ? picked : partner
-    const nativeRead = readFileSync(nativePath)
-    const twinRead = readFileSync(twinPath)
-    if (nativeRead.isErr() || twinRead.isErr()) {
-      return ""
+    let k = 0
+    while (
+      k < this.twinPicked.length &&
+      k < this.twinNatives.length &&
+      k < this.twinOthers.length &&
+      k < this.twinTargets.length
+    ) {
+      if (this.twinPicked[k] === picked) {
+        const nativePath = this.twinNatives[k]
+        const twinPath = this.twinOthers[k]
+        const nativeRead = readFileSync(nativePath)
+        const twinRead = readFileSync(twinPath)
+        if (nativeRead.isOk() && twinRead.isOk()) {
+          const detail = twinMismatch(nativePath, nativeRead.value, twinPath, twinRead.value)
+          if (detail.length > 0) {
+            const target = this.twinTargets[k]
+            return `\`${twinPath}\` is the ${target} twin of \`${nativePath}\` and must export the same names with the same signatures, because a ${target} build compiles it in its place: ${detail}`
+          }
+        }
+      }
+      k = k + 1
     }
-    const detail = twinMismatch(nativePath, nativeRead.value, twinPath, twinRead.value)
-    return detail.length === 0
-      ? ""
-      : `\`${twinPath}\` is the wasm32 twin of \`${nativePath}\` and must export the same names with the same signatures, because a wasm32 build compiles it in its place: ${detail}`
+    return ""
   }
 
   /**
@@ -1469,21 +1495,36 @@ export class Compilation {
       // is not the library (docs/security/cli.md, CLI-2).
       //
       // A library module with a `<name>.wasm32.ts` beside it is a pair, and a
-      // wasm build compiles the twin in its place (WP89 S6). Both builds
-      // record the pair, so each compares the two files' exports.
+      // wasm build compiles the twin in its place (WP89 S6); one with a
+      // `<name>.windows.ts` is a pair the same way for an
+      // `x86_64-w64-windows-gnu` build (WP79 S4). Every build records each
+      // pair it meets, so each compares the two files' exports.
       const nativePath = stdModulePath(this.libraryRoot(), this.tzdataSpecifier(specifier))
-      const twinPath = wasmTwinOf(nativePath)
+      const nativeName = stdModuleName(this.tzdataSpecifier(specifier))
+      const wasmPath = wasmTwinOf(nativePath)
+      const windowsPath = windowsTwinOf(nativePath)
       const wasm = isWasmBuild(this.opts)
-      const paired = hasFile(twinPath)
-      if (paired) {
-        this.recordTwin(wasm ? twinPath : nativePath, wasm ? nativePath : twinPath)
+      const windows = this.opts.target === WINDOWS_TRIPLE
+      const wasmPaired = hasFile(wasmPath)
+      const windowsPaired = hasFile(windowsPath)
+      let path = nativePath
+      let moduleName = nativeName
+      if (wasmPaired && wasm) {
+        path = wasmPath
+        moduleName = wasmTwinOf(nativeName)
+      } else if (windowsPaired && windows) {
+        path = windowsPath
+        moduleName = windowsTwinOf(nativeName)
+      }
+      if (wasmPaired) {
+        this.recordTwin(path, nativePath, wasmPath, "wasm32")
+      }
+      if (windowsPaired) {
+        this.recordTwin(path, nativePath, windowsPath, WINDOWS_TRIPLE)
       }
       const std: ResolvedModule = {
-        path: paired && wasm ? twinPath : nativePath,
-        name:
-          paired && wasm
-            ? wasmTwinOf(stdModuleName(this.tzdataSpecifier(specifier)))
-            : stdModuleName(this.tzdataSpecifier(specifier)),
+        path: path,
+        name: moduleName,
         packageName: CLI,
         error: "",
       }
@@ -1657,7 +1698,14 @@ export class Compilation {
       packageConditionFor(otherMode)
     )
     if (partner.status === MANIFEST_FOUND && partner.target !== target) {
-      this.recordTwin(resolvedPath, joinPath([packageDir, partner.target]))
+      const partnerPath = joinPath([packageDir, partner.target])
+      const wasmPicked = targeted.length > 0
+      this.recordTwin(
+        resolvedPath,
+        wasmPicked ? partnerPath : resolvedPath,
+        wasmPicked ? resolvedPath : partnerPath,
+        "wasm32"
+      )
     }
     const resolved: ResolvedModule = {
       path: resolvedPath,
@@ -2837,14 +2885,13 @@ export class Compilation {
 
   /**
    * WP79 S2: refuse an `x86_64-w64-windows-gnu` build whose program reaches
-   * a builtin Windows does not have (`windowsRefusal`) or one a later stage
-   * ports (`windowsPortStage`), and each import of a `std/` module Windows
-   * does not have (`windowsRefusedModule`). Judged as `refuseHostlessBuiltins`
-   * judges a wasm32 build, from what the host can call, so a program is
-   * refused for the calls it can make and never for the ones the library
-   * keeps beside them. Unlike that one, it reports by builtin rather than by
-   * capability: a capability Windows has (the clock) holds a builtin it does
-   * not yet (`statMtimeSync`). One error per builtin, at the first call of
+   * a builtin Windows does not have (`windowsRefusal`), and each import of a
+   * `std/` module Windows does not have (`windowsRefusedModule`). Judged as
+   * `refuseHostlessBuiltins` judges a wasm32 build, from what the host can
+   * call, so a program is refused for the calls it can make and never for the
+   * ones the library keeps beside them. Unlike that one, it reports by builtin
+   * rather than by capability: a capability Windows has (the network) holds a
+   * builtin it does not (`sendFd`). One error per builtin, at the first call of
    * the shortest chain that reaches it.
    */
   refuseWindowsBuiltins(): void {
@@ -2914,10 +2961,9 @@ export class Compilation {
       for (const call of calls) {
         const name = windowsBuiltinName(unit.checker.program, call)
         const refused = windowsRefusal(name)
-        const stage = refused.length > 0 ? "" : windowsPortStage(name)
-        if ((refused.length > 0 || stage.length > 0) && reported.get(name, -1) < 0) {
+        if (refused.length > 0 && reported.get(name, -1) < 0) {
           reported.set(name, 1)
-          this.reportWindows(index, order, via, viaSite, q, call, name, refused, stage)
+          this.reportWindows(index, order, via, viaSite, q, call, name, refused)
         }
       }
       q = q + 1
@@ -2933,8 +2979,7 @@ export class Compilation {
     q: i32,
     call: Node,
     name: string,
-    refused: string,
-    stage: string
+    refused: string
   ): void {
     const hops: string[] = []
     let source: SourceFile | null = null
@@ -2961,10 +3006,7 @@ export class Compilation {
     if (source === null) {
       return
     }
-    const what =
-      refused.length > 0
-        ? `\`${name}\` reaches ${refused}, which \`x86_64-w64-windows-gnu\` does not have`
-        : `\`${name}\` is not yet ported to \`x86_64-w64-windows-gnu\` (WP79 ${stage} ports it)`
+    const what = `\`${name}\` reaches ${refused}, which \`x86_64-w64-windows-gnu\` does not have`
     const chain: string[] = []
     for (let h = hops.length - 1; h >= 0; h--) {
       if (h < hops.length) {

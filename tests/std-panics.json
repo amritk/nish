@@ -982,6 +982,14 @@
     },
     "unmeasured": [
       {
+        "module": "std/crypto/pki-roots-host.windows.ts",
+        "reason": "a Windows twin: a --link build needs mingw-w64, which only the windows section's runner has; that section links and runs its importer under Wine"
+      },
+      {
+        "module": "std/net/dns-host.windows.ts",
+        "reason": "a Windows twin: a --link build needs mingw-w64, which only the windows section's runner has; that section links and runs its importer under Wine"
+      },
+      {
         "module": "std/gfx.ts",
         "reason": "imports std/gpu/sys.ts, whose foreign SDL3 and wgpu-native functions a --link build needs those libraries for, which the runner lacks"
       },

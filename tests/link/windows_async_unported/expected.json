@@ -1,1 +1,0 @@
-{"file":"tests/link/windows_async_unported/main.ts","line":7,"column":9,"endLine":7,"endColumn":17,"severity":"error","code":"NL2862","doc":"docs/reference/diagnostics/nl2xxx.md#nl2862","message":"`async.sleep` is not yet ported to `x86_64-w64-windows-gnu` (WP79 S4 ports it) — the chain that reaches it: main.ts:7:9 calls async.sleep"}

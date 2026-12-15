@@ -162,7 +162,7 @@
 # The runtime compiled once (the debug, speed and size profiles only; `nish
 # --link` and `nish run` use these through their runtime cache, src/compile.ts):
 #   --runtime-objects <dir>  compile the runtime.c input, its halves and runtime-async.c (seventeen and
-#                            the executor; twelve and no executor for x86_64-w64-windows-gnu),
+#                            the executor; thirteen and the executor for x86_64-w64-windows-gnu),
 #                            one $CC -c each and all at once, into
 #                            <dir>/<unit>.o with the profile's compile flags,
 #                            and link nothing. speed and size store LTO bitcode,
@@ -415,13 +415,14 @@ fi
 # name from the outside. A caller that names one itself is left alone, because
 # naming one object twice is a duplicate-symbol error.
 halves="runtime-text.c runtime-os.c runtime-parallel.c runtime-cross.c runtime-host.c runtime-net.c runtime-uring.c runtime-simd.c runtime-aes.c runtime-sha256.c runtime-chacha20.c runtime-checksum.c runtime-term.c runtime-bytes.c runtime-sandbox.c runtime-shm.c runtime-region.c"
-# Windows (WP79 S2) links the halves its runtime has. The network, io_uring,
+# Windows (WP79 S2) links the halves its runtime has. The io_uring,
 # terminal, sandbox and shared-memory halves are POSIX through and through,
 # and the compiler refuses every builtin that reaches them on that triple
 # (src/capabilities.ts), so no Windows module calls into one. The terminal
-# builtins' console form (S3) is in runtime-os.c.
+# builtins' console form (S3) is in runtime-os.c; the network half has a
+# Winsock branch (S4).
 if [ "$windows" = 1 ]; then
-  halves="runtime-text.c runtime-os.c runtime-parallel.c runtime-cross.c runtime-host.c runtime-simd.c runtime-aes.c runtime-sha256.c runtime-chacha20.c runtime-checksum.c runtime-bytes.c runtime-region.c"
+  halves="runtime-text.c runtime-os.c runtime-parallel.c runtime-cross.c runtime-host.c runtime-net.c runtime-simd.c runtime-aes.c runtime-sha256.c runtime-chacha20.c runtime-checksum.c runtime-bytes.c runtime-region.c"
 fi
 for i in ${inputs[@]+"${inputs[@]}"}; do
   case "$i" in
@@ -511,17 +512,12 @@ gfx_wanted=0
 if [ ${#lls[@]} -gt 0 ] && grep -Eq '^declare [^"]*@nishgfx_' "${lls[@]}"; then
   gfx_wanted=1
 fi
-# The async executor (WP79 S4) and SQLite (S3b) are not yet ported to Windows
-# (docs/wp79-windows-target.md), so a module that needs one is refused by name
-# rather than failing at the link on an undefined symbol.
-if [ "$windows" = 1 ]; then
-  for unit in "async:$async_wanted:the async executor (runtime-async.c)" "sqlite:$sqlite_wanted:SQLite (runtime/sqlite/)"; do
-    rest="${unit#*:}"
-    if [ "${rest%%:*}" = 1 ]; then
-      echo "error: the module calls ${rest#*:}, which is not yet ported to --target $cross_target (docs/wp79-windows-target.md)" >&2
-      exit 2
-    fi
-  done
+# SQLite (WP79 S3b) is not yet ported to Windows (docs/wp79-windows-target.md),
+# so a module that needs it is refused by name rather than failing at the link
+# on an undefined symbol. The async executor runs on WSAPoll there (S4).
+if [ "$windows" = 1 ] && [ "$sqlite_wanted" = 1 ]; then
+  echo "error: the module calls SQLite (runtime/sqlite/), which is not yet ported to --target $cross_target (docs/wp79-windows-target.md)" >&2
+  exit 2
 fi
 gfx_dir=""
 gfx_prefix=""
@@ -628,9 +624,13 @@ if [ -n "$cross_target" ]; then common+=("--target=$cross_target" "--sysroot=$cr
 # Windows links a PE through lld's mingw driver: --gc-sections and -s are all
 # it shares with the ELF line above (no --as-needed, -O2, -fno-plt or build-id
 # note, which are ELF's). The runtime's entropy comes from bcrypt.dll and the
-# owner-only DACL of a private file (S3) from advapi32.dll, whose import
-# libraries mingw-w64 ships; clang's mingw driver names shell32 (argv) and
-# kernel32 on every link already.
+# owner-only DACL of a private file (S3) from advapi32.dll, the sockets (S4)
+# from ws2_32.dll, the trusted roots of the certificate store from
+# crypt32.dll and the DNS servers from iphlpapi.dll, whose import libraries
+# mingw-w64 ships; clang's mingw driver names shell32 (argv) and kernel32 on
+# every link already. The runtime's objects link whole, so every program
+# imports all eight DLLs, each on every Windows install (tests/run.js pins
+# the list).
 if [ "$windows" = 1 ]; then
   # shellcheck disable=SC2054 # -Wl,<flag> is one argument: the comma is the linker's
   gc=(-Wl,--gc-sections); strip_flag=(-s); elf=()
@@ -642,7 +642,7 @@ if [ "$windows" = 1 ]; then
   # otherwise resolves to libssp-0.dll, a DLL no Windows install carries; the
   # .exe takes libssp and libgcc in, and imports only system DLLs.
   common=("${kept[@]}" -static)
-  syslibs=(-lbcrypt -ladvapi32 -lm)
+  syslibs=(-lws2_32 -lcrypt32 -liphlpapi -lbcrypt -ladvapi32 -lm)
 fi
 
 # -g: compile everything with debug info and never strip, whatever the profile,
@@ -1073,10 +1073,7 @@ if [ -n "$objects_to" ]; then
   # the file `runtime.c` in the runtime's own directory, whichever directory
   # the first link that compiled it was run in.
   runtime_dir=$(dirname -- "$runtime")
-  # Windows has no async executor yet, so its cache holds none.
-  async_unit="runtime-async.c"
-  if [ "$windows" = 1 ]; then async_unit=""; fi
-  for unit in runtime.c $halves $async_unit; do
+  for unit in runtime.c $halves runtime-async.c; do
     (cd -- "$runtime_dir" && exec "$CC" "${compile[@]}" -c "$unit" -o "$objects_to/${unit%.c}.o") &
     pids+=("$!")
   done

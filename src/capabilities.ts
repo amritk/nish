@@ -451,21 +451,6 @@ export const windowsRefusal = (name: string): string => {
 }
 
 /**
- * WP79: the stage that ports `name` to `x86_64-w64-windows-gnu`, or `""`
- * when one has (`docs/wp79-windows-target.md` §3.1). S2 ported the core
- * runtime and S3 the files, environment, terminal and processes, so every
- * label but the network's is answered; the `nish:async` calls carry no label
- * and wait on S4 with the network. A builtin added to `builtinCapability`
- * under the network label lands on S4 without a row here.
- */
-export const windowsPortStage = (name: string): string => {
-  if (name.startsWith("async.") || builtinCapability(name) === CAP_NET) {
-    return "S4"
-  }
-  return ""
-}
-
-/**
  * WP79 S2: what a `std/` module reaches that `x86_64-w64-windows-gnu` does
  * not have, by its name under `std/`, or `""`. An import of one is refused at
  * the import (`Compilation.refuseWindowsBuiltins`): the two `sync` modules

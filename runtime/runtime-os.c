@@ -35,6 +35,7 @@
 #include <windows.h>
 #include <aclapi.h>
 #include <bcrypt.h>
+#include <wincrypt.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <io.h>
@@ -1657,6 +1658,52 @@ static const struct { uint64_t len; char data[6]; } nish_platform_text = { 5, "w
 static const struct { uint64_t len; char data[4]; } nish_arch_text = { 3, "x64" };
 const nish_str *nish_platform(void) { return (const nish_str *)&nish_platform_text; }
 const nish_str *nish_arch(void) { return (const nish_str *)&nish_arch_text; }
+
+/* The cap on what `nishpki_store_read` copies out: 16 MiB, the same as
+   `PKI_ROOTS_MAX_FILE_BYTES` for one bundle file (PKI-R10). */
+#define NISHPKI_STORE_MAX ((uint64_t)16777216)
+
+/* The certificates of the current user's `ROOT` system store, the one
+   Schannel and the browsers trust, for `nish/crypto/pki-roots-host` on
+   Windows (WP79 S4, docs/security/crypto-pki.md PKI-R9). Each is written to
+   `buf` as a 4-byte big-endian length and then its DER, in the store's order.
+   It answers the bytes all of them need and writes only when every record
+   fits in `n`, so a first call with `n` 0 sizes the buffer; past
+   `NISHPKI_STORE_MAX` it answers -27 (EFBIG) and writes nothing. A store that
+   does not open answers the negated errno of its Win32 error. */
+int32_t nishpki_store_read(uint8_t *buf, uint64_t n) {
+  HCERTSTORE store = CertOpenSystemStoreW((HCRYPTPROV_LEGACY)0, L"ROOT");
+  if (store == NULL) return -nish_win_errno(GetLastError());
+  uint64_t need = 0;
+  PCCERT_CONTEXT c = NULL;
+  while ((c = CertEnumCertificatesInStore(store, c)) != NULL) {
+    need += 4 + (uint64_t)c->cbCertEncoded;
+    if (need > NISHPKI_STORE_MAX) {
+      CertFreeCertificateContext(c);
+      CertCloseStore(store, 0);
+      return -27;
+    }
+  }
+  if (need <= n && buf != NULL) {
+    uint64_t at = 0;
+    while ((c = CertEnumCertificatesInStore(store, c)) != NULL) {
+      uint64_t len = (uint64_t)c->cbCertEncoded;
+      if (at + 4 + len > need) {
+        CertFreeCertificateContext(c);
+        break;
+      }
+      buf[at] = (uint8_t)(len >> 24);
+      buf[at + 1] = (uint8_t)(len >> 16);
+      buf[at + 2] = (uint8_t)(len >> 8);
+      buf[at + 3] = (uint8_t)len;
+      memcpy(buf + at + 4, c->pbCertEncoded, (size_t)len);
+      at += 4 + len;
+    }
+    need = at;
+  }
+  CertCloseStore(store, 0);
+  return (int32_t)need;
+}
 #else
 #if defined(__linux__) && !defined(_GNU_SOURCE)
 #define _GNU_SOURCE /* `sched_getaffinity`, `sched_setaffinity` and `CPU_COUNT`, for

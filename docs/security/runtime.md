@@ -619,7 +619,7 @@ time on it (`src/capabilities.ts`).
 | Property | How it holds | Check that fails without it |
 | --- | --- | --- |
 | A program's stdout reaches a pipe byte for byte, with no `\r` added before `\n` | `nish_win_startup` sets descriptors 0 to 2 to `_O_BINARY` before `main` | `tests/run.js`: "windows: N of the M cases ... run under Wine and match .out" compares stdout with only trailing `\n`s dropped, so a `\r` fails it; "windows: the core-runtime cases (argument, arena, clock, entropy, exit) run under Wine, not refused" fails if those cases stop running |
-| A builtin with no Windows port is refused, never linked against a missing symbol | the checker refuses it on this target (NL2861, NL2862) | `tests/link/windows_async_unported`, `windows_shm_refused`, `windows_signal_refused` |
+| A builtin with no Windows port is refused, never linked against a missing symbol | the checker refuses it on this target (NL2861; NL2862, the not-yet-ported refusal, retired when S4 ported the network and `nish:async`) | `tests/link/windows_shm_refused`, `windows_signal_refused` |
 | `--threads`, `--debug-arena` and `--sandbox` write no `.exe` for this target | `nish --link` refuses them with status 2 before anything compiles (`src/compile.ts`), and `scripts/build.sh` refuses `--threads` for this target; `runtime.c` stops a hand build with `NISH_ARENA_DEBUG` under `_WIN32` with an `#error` | `tests/run.js`: "windows: --threads / --debug-arena / --sandbox with --target x86_64-w64-windows-gnu is refused with status 2 and writes no .exe" |
 | A non-ASCII argument reaches `process.argv` as UTF-8 | `process.argv` is read from `CommandLineToArgvW` and converted with `WideCharToMultiByte` to UTF-8, not from the ANSI `argv` | `tests/run.js`: "windows: N of the M cases ... run under Wine and match .out", through `tests/cases/argv_echo` (its `.argv` passes `héllo`; a failure is reported as "windows: argv_echo: the .exe under Wine matches .out"), and "windows: the core-runtime cases (argument, arena, clock, entropy, exit) run under Wine, not refused" fails if `argv_echo` is refused rather than run |
 | A Windows link keeps a runtime cache entry with only its own units | `runtimeEntryUnits` drops the POSIX-only units from the entry's key list | `tests/run.js`: "windows: the x86_64-w64-windows-gnu runtime cache entry is kept, with its objects and no POSIX-only one, and a second link adds none" |
@@ -723,3 +723,92 @@ Read from the code, not yet under a failing check (open findings):
 - **Long paths.** A path of 248 units or more gets the `\\?\` prefix. Under
   Wine, `tests/run.js`'s long-path file fixture is the only check that reaches
   the prefix.
+
+## The Windows network runtime (WP79 S4)
+
+Scope: the `_WIN32` block of `runtime/runtime-net.c`, the Winsock port of
+`nish:net` and the poll loops `nish:async` waits on (`WSAPoll`). The design is
+[wp79-windows-target.md](https://github.com/amritk/nish/blob/main/docs/wp79-windows-target.md) §3, and
+[cross-compiling.md](../guide/using-nish/cross-compiling.md) lists the answers a
+program sees differ from Linux's. `tests/nish/windows-net.ts` is the harness.
+The windows section of `tests/run.js` runs it under Wine, and CI's
+`windows-native` job runs the same `.exe` natively
+(`tests/windows/run-manifest.mjs`). Each check answers its own number as the
+exit status, under "windows: tests/nish/windows-net.ts (the Winsock port's
+guards hold (docs/security/runtime.md RT-W)) links and exits 0 under Wine".
+Each row's check was run once with its guard reverted and failed with the
+number given.
+
+| Property | How it holds | Check that fails without it |
+| --- | --- | --- |
+| RT-W1: a poll loop's id is never taken for a socket, so `netClose` on a loop frees the loop and never calls `closesocket` on an unrelated handle | a loop id is `(index << 2) \| 3`, which no `SOCKET` takes (handles are multiples of 4); `nish_net_close` and `nish_poll_ctl` tell the two apart by the low bits, and a second close of a loop finds none and answers -9 | `tests/nish/windows-net.ts` check 1 (with loop ids `index << 2`, the close answers -5 twice) |
+| A descriptor that is neither a socket nor a live loop answers -9, as a closed one does on Linux | `nish_net_err` maps `WSAENOTSOCK` to -9 | `tests/nish/windows-net.ts` check 2 (a loop id handed to `pollAdd` and `netRead`; mapped to -88, both answer -88), and the Wine cases `net_tcp_calls`, `net_tcp_connect_import` and `net_window_guarded_len` ("windows: net_tcp_calls: the .exe under Wine matches .out") |
+| RT-W2: a second listener cannot bind a port a listener holds | a stream socket gets `SO_EXCLUSIVEADDRUSE` instead of `SO_REUSEADDR` in `nish_net_bound`, so `tcpListen` on a held port answers -98 | `tests/nish/windows-net.ts` check 3 (with `SO_REUSEADDR`, Wine answers -13) |
+| RT-W5: a closed socket leaves every poll loop, so a handle Windows hands out again is never reported under the old token | `nish_net_close` drops the socket from each loop's table before `closesocket`; a later `pollRemove` of it answers -2 | `tests/nish/windows-net.ts` check 4 (without the drop, the remove answers 0) |
+| A send to an IPv6 address from an IPv4 socket answers -97, as on Linux | `nish_net_send_one` refuses it before `sendto`, where Winsock answers `WSAEAFNOSUPPORT` as -95 | `tests/nish/windows-net.ts` check 5 (without it, -95), and "windows: net_udp_batch: the .exe under Wine matches .out" |
+| RT-W8: a sequenced-packet pair, which Windows has no form of, answers -95 | `nish_unix_socket_pair` answers kind 2 with -95 before any socket is made | `tests/nish/windows-net.ts` check 6 (without it, Wine answers -97) |
+
+Read from the code, not yet under a failing check (open findings):
+
+- **RT-W9, Winsock's start.** Every export that takes a socket, except
+  `nish_net_close`, starts Winsock (`nish_wsa`, once per process) before its
+  first Winsock call, and `nish:async`'s waits do the same before
+  `getsockopt` and `WSAPoll` (`nish_async_wsa`), so a program whose first call
+  takes a descriptor it never opened answers -9, not `WSANOTINITIALISED` read
+  as -5; `WSANOTINITIALISED` itself maps to -9. `nish_net_close` calls
+  `closesocket` without the start; before one, that answers
+  `WSANOTINITIALISED`, so its answer is the same -9. Wine 9 does not answer
+  `WSANOTINITIALISED`, so no local run fails without the start; check 2 is the
+  first Winsock call in `tests/nish/windows-net.ts` and reaches it under the
+  `windows-native` job, which was not run with the start removed.
+- **RT-W9, loop ids.** A number in a loop id's form (`(fd & 3) == 3`) is
+  never handed to Winsock, so `fd | 3` cannot read, write or shut down socket
+  `fd`, whose handle the Windows kernel names with those two bits ignored:
+  `nish_net_sock` answers 0 for it, and `nish_net_read`, `nish_net_write`,
+  `nish_net_write2`, `nish_net_shutdown`, `nish_poll_ctl` and every other
+  export of `runtime-net.c` that takes a socket answer -9 before their first
+  Winsock call, except `nish_net_mss`, which answers its failure value -1,
+  and `nish_net_close`, which closes the poll loop of that id (0) or answers
+  -9 when there is none; `nish:async`'s `nish_async_wait_fd` (and
+  `nish_async_wait_fd_within`, which calls it) answers the wait `false`
+  before `getsockopt`. Check 8 of `tests/nish/windows-net.ts` (a write to a
+  stream pair's end `| 3` answers -9) passes under
+  Wine 9 with `nish_net_sock`'s `(fd & 3) != 3` removed: Wine does not drop a
+  handle's low bits, so it refuses `fd | 3` itself. The check reaches a kernel
+  that does drop them only under the `windows-native` job, which was not run
+  with the guard removed, so the guard is untested.
+- **RT-W3, a UDP reset.** `nish_net_bound` turns `SIO_UDP_CONNRESET` off, so
+  an ICMP port-unreachable reply to one send does not fail the next receive.
+  No check sends to a closed port and receives after it.
+- **RT-W4, a reset before accept.** `nish_tcp_accept` answers
+  `WSAECONNRESET` and `WSAECONNABORTED` with -103, the abort `serve()` retries
+  on. No check resets a connection while it waits in the backlog.
+- **RT-W6, Unix socket paths.** The path goes to Winsock as bytes, read in the
+  ANSI code page, so a name outside ASCII can name a different file than its
+  UTF-8 spelling. No check makes such a name.
+- **RT-W7, a Unix socket's file.** It takes the ACL its directory hands down;
+  there are no mode bits, and `unixListenMode` is refused at compile time and
+  answers -95 at run time. `unixListen` flag 1 leaves a reparse point (a
+  socket's file) alone with -95. No check reads the file's ACL.
+- **RT-W8, the pair's peer.** `unixSocketPair(1, ...)` is a listener on a
+  random temporary path, and the accepted end's peer process
+  (`SIO_AF_UNIX_GETPEERPID`) must be this one, or that form fails. No check
+  connects a second process in that window. Where the `AF_UNIX` form fails for
+  any reason, the pair is made over loopback TCP instead
+  (`nish_net_pair_tcp`): Winsock without `AF_UNIX` (Windows before 10 1803,
+  and Wine 9) takes it, and so does GitHub's windows-latest, where the
+  `AF_UNIX` form answered -5 (check 7 failed with "a stream pair answered -5"
+  before the fallback took every failure, not only -97). Which step answered
+  -5 there (an unmapped Winsock error or the peer-process check) is not known,
+  so the `AF_UNIX` form and its peer check run on no CI kernel and are
+  untested. The TCP form is a listener on `127.0.0.1` with
+  `SO_EXCLUSIVEADDRUSE` and a backlog of one, whose accepted peer must have
+  the address and port the connecting end reports as its own, or the call
+  answers -5. Any local process can race that connect; no check does. Check 7
+  (the pair carries three bytes) takes the TCP form under Wine, and natively
+  wherever the `AF_UNIX` form fails as it did on windows-latest; it does not
+  say which form it got.
+- **Writable only after a full shutdown.** `WSAPoll` reports a connection the
+  program shut itself with `netShutdown(fd, 2)` as writable only, where Linux
+  also reports it readable and hung up. The windows section expects that
+  answer in `net_loop_calls` (`windowsAnswers` in `tests/run.js`).

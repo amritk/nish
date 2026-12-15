@@ -2,8 +2,9 @@
 
 **Status: S1, this note, is the design. S2 (the core runtime) and S3 (files,
 the environment, the terminal and child processes) are built; S3b (threads and
-SQLite) and S4 (the network and `nish:async`) are not. Where S3 differs from
-this design, §7 says so.** The anchors are at
+SQLite) is not. S4 (the network, `nish:async` and the TLS roots) is built:
+its builtins compile for the triple and its programs run under Wine and on
+`windows-latest`. Where S3 differs from this design, §7 says so.** The anchors are at
 `720fbd8f`. Tracking issue: #3054.
 
 A Nish program builds for four native triples and two wasm32 ones
@@ -132,7 +133,7 @@ system and work from S2 unchanged; they are not listed again.
 | `udpSendBatch`, `udpRecvBatch` | S4, different cost | a loop of `sendto`/`recvfrom`: the same results, without Linux's `sendmmsg` and GSO batching |
 | `pollCreate`, `pollAdd`, `pollModify`, `pollRemove`, `pollWait`, `pollWaitBatch`, `pollWaitBatchUs` | S4 | a runtime-owned interest set waited on with `WSAPoll`; `pollWaitBatchUs` rounds its timeout up to whole milliseconds (§4.8) |
 | `unixListen`, `unixConnect`, `unixAccept` | S4 | `AF_UNIX` stream sockets (Windows 10 1803 and later). Windows has no abstract namespace, so an `@name` path answers `EOPNOTSUPP` (95) |
-| `unixSocketPair` | S4, different semantics | kind 1 (`NET_UNIX_STREAM`) is built from what Windows has: a listener on a fresh `AF_UNIX` path under `GetTempPathW`, named from `BCryptGenRandom`, a `connect`, an `accept`, then the listener closed and the path deleted. Both ends are made non-blocking with `ioctlsocket(FIONBIO)` and not inheritable (`WSA_FLAG_NO_HANDLE_INHERIT` on `WSASocketW`), as `nish.d.ts` promises. Before the pair is handed back, `SIO_AF_UNIX_GETPEERPID` on the accepted socket must name this process; any other peer closes both ends and the call fails, so a process that raced to the random path gets nothing. Both ends are the connected pair `socketpair` gives, and the pair is all `std/net/serve.ts`'s `serveOn` and `std/net/postgres-async.ts` use it for (a wake descriptor). Kind 2 (`NET_UNIX_SEQPACKET`) answers `EOPNOTSUPP` (95), as on Darwin. S4's check makes a pair and passes a byte each way. |
+| `unixSocketPair` | S4, different semantics | kind 1 (`NET_UNIX_STREAM`) is built from what Windows has: a listener on a fresh `AF_UNIX` path under `GetTempPathW`, named from `BCryptGenRandom`, a `connect`, an `accept`, then the listener closed and the path deleted. Both ends are made non-blocking with `ioctlsocket(FIONBIO)` and not inheritable (`WSA_FLAG_NO_HANDLE_INHERIT` on `WSASocketW`), as `nish.d.ts` promises. Before the pair is handed back, `SIO_AF_UNIX_GETPEERPID` on the accepted socket must name this process; any other peer closes both ends and the call fails, so a process that raced to the random path gets nothing. Both ends are the connected pair `socketpair` gives, and the pair is all `std/net/serve.ts`'s `serveOn` and `std/net/postgres-async.ts` use it for (a wake descriptor). Where Winsock has no `AF_UNIX` (`WSAEAFNOSUPPORT`: Windows before 1803, and Wine 9), the pair is made the same way over a `127.0.0.1` listener with `SO_EXCLUSIVEADDRUSE`, and the accepted peer's address and port must be the connecting end's own (RT-W8 in `docs/security/runtime.md`). Kind 2 (`NET_UNIX_SEQPACKET`) answers `EOPNOTSUPP` (95), as on Darwin. S4's check makes a pair and passes a byte each way. |
 | `netRingState`, and `NET_LISTEN_RING`, `NET_LISTEN_RING_WIDE`, `NET_LISTEN_RING_SPREAD`, `NET_RING_RESERVE` | S4, as on Darwin | `netRingState` answers `EOPNOTSUPP` (95), and the ring flags of `tcpListenFlags` do nothing, as `runtime-net.c`'s non-Linux branch does today. `std/net/handler.ts`'s `listen` passes `NET_LISTEN_RING` on every platform, so refusing the constant would refuse `serve`. |
 | `nish:async`'s tasks and timers | S4 | §4.8 |
 
@@ -178,8 +179,10 @@ with an `expected.err`:
   does not have ``", for every entry of §3.2.
 - **not ported yet**: "`` `X` is not yet ported to `x86_64-w64-windows-gnu`
   (WP79 S<n> ports it) ``", for every entry of §3.1 whose stage has not
-  landed. Each stage turns its entries off; when S4 lands no builtin answers
-  it, and the code stays in the registry for the next stage-by-stage port.
+  landed. Each stage turns its entries off. S4 turned off the last ones (the
+  network and `nish:async`), so no builtin answers it any more: the code
+  stays in the registry, listed as retired in
+  `tests/wordings/unreachable.txt`, for the next stage-by-stage port.
 
 Both are reported the way a wasm32 build reports a builtin that reaches the
 operating system today: `src/capabilities.ts` gives each builtin a
@@ -192,11 +195,13 @@ inside `std/`. S2 adds one table, keyed by builtin name like
 
 A `std/` module whose native code reaches a refused builtin but has a Windows
 answer gets a twin, as a wasm build compiles `<name>.wasm32.ts` in place of
-`<name>.ts` today (`src/module-twins.ts`, `src/std-modules.ts`): S2 adds
-`<name>.windows.ts`, compiled in place of `<name>.ts` for the Windows triple.
-The first is S4's `std/crypto/pki-roots.windows.ts`, whose
-`pkiLoadSystemRoots` reads the system store (§4.8) instead of asking
-`lstatOwnerModeSync` about files under `/etc/ssl`. A twin keeps its module's
+`<name>.ts` today (`src/module-twins.ts`, `src/std-modules.ts`):
+`<name>.windows.ts` is compiled in place of `<name>.ts` for the Windows triple.
+S2 planned the mechanism and S4 added it, with its first two twins:
+`std/crypto/pki-roots-host.windows.ts`, whose loader reads the system store
+(§4.8) instead of asking `lstatOwnerModeSync` about files under `/etc/ssl`,
+and `std/net/dns-host.windows.ts`, which reads the nameservers from
+`GetNetworkParams` and the hosts file under `%SystemRoot%`. A twin keeps its module's
 exports and signatures, so a caller never branches on the platform.
 
 ## 4. Semantics

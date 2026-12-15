@@ -109,8 +109,9 @@ and the runtime is built with clang on a POSIX toolchain. Use
 the Ubuntu steps inside it.
 
 A Linux machine can build a Windows executable for a program that uses the
-core runtime, files, the environment, the terminal and child processes (not
-yet the network, `nish:async`, SQLite or threads):
+core runtime, files, the environment, the terminal, child processes, the
+network, `nish:async` and TLS with the Windows root store (not yet SQLite or
+threads):
 [Cross-compiling](guide/using-nish/cross-compiling.md#windows).
 
 ## 2. Install the compiler

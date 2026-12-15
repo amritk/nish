@@ -91,21 +91,29 @@ typedef int nish_async_unused_in_wasm;
 #if defined(__linux__)
 /* glibc declares `clock_gettime`, `nanosleep` and `F_DUPFD_CLOEXEC` under a feature macro. */
 #define _GNU_SOURCE
-#else
+#elif !defined(_WIN32)
 #define _DARWIN_C_SOURCE
 #endif
 
 #include <errno.h>
-#include <fcntl.h>
 #include <stddef.h>
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
+#if defined(_WIN32)
+/* Windows waits with WSAPoll over the sockets the waits name
+   (docs/wp79-windows-target.md, section 4.8): no poller to make, and no
+   duplicate, which Winsock cannot make cheaply. */
+#include <winsock2.h>
+#include <windows.h>
+#else
+#include <fcntl.h>
 #include <time.h>
 #include <unistd.h>
+#endif
 #if defined(__linux__)
 #include <sys/epoll.h>
-#else
+#elif !defined(_WIN32)
 #include <sys/event.h>
 #include <sys/stat.h>
 #include <sys/time.h>
@@ -155,6 +163,9 @@ typedef struct nish_wait {
   uint64_t seq;      /* a timer's place among equal deadlines */
   int32_t heap_at;   /* its place in the timer heap, or -1 */
   int32_t cancels;   /* a task's deadline: firing cancels the task, waking nothing */
+#if defined(_WIN32)
+  int32_t dir;       /* a socket wait's direction: 0 readable, 1 writable */
+#endif
 } nish_wait;
 
 static nish_task nish_async_main_task = {NULL, -1, 1, 0, 0, 0};
@@ -185,7 +196,9 @@ static uint64_t nish_async_seq;
 static uint32_t *nish_async_deadlines;
 static uint32_t nish_async_deadline_cap;
 
+#if !defined(_WIN32)
 static int nish_async_poller = -1;
+#endif
 static uint32_t nish_async_fd_waits;
 
 static int32_t nish_async_allocated;
@@ -243,10 +256,40 @@ static void nish_async_table_add(nish_task *t) {
   nish_async_tasks[nish_async_task_count++] = t;
 }
 
+#if defined(_WIN32)
+/* Winsock answers WSANOTINITIALISED until WSAStartup has run in the process,
+   and a program can wait on a socket before any std/net call started it: the
+   waits start it themselves, once. WSAStartup counts its callers, so the start
+   in runtime-net.c and this one do not clash (docs/security/runtime.md,
+   RT-W9). */
+static INIT_ONCE nish_async_wsa_once = INIT_ONCE_STATIC_INIT;
+static int nish_async_wsa_ok;
+static BOOL CALLBACK nish_async_wsa_init(PINIT_ONCE once, PVOID arg, PVOID *ctx) {
+  (void)once; (void)arg; (void)ctx;
+  WSADATA data;
+  nish_async_wsa_ok = WSAStartup(MAKEWORD(2, 2), &data) == 0;
+  return TRUE;
+}
+static int nish_async_wsa(void) {
+  InitOnceExecuteOnce(&nish_async_wsa_once, nish_async_wsa_init, NULL, NULL);
+  return nish_async_wsa_ok;
+}
+#endif
+
 static int64_t nish_async_now(void) {
+#if defined(_WIN32)
+  static LARGE_INTEGER freq;
+  LARGE_INTEGER now;
+  if (!freq.QuadPart) QueryPerformanceFrequency(&freq);
+  QueryPerformanceCounter(&now);
+  /* Seconds and the remainder apart, so the product cannot overflow. */
+  int64_t sec = now.QuadPart / freq.QuadPart, rem = now.QuadPart % freq.QuadPart;
+  return sec * 1000000000 + rem * 1000000000 / freq.QuadPart;
+#else
   struct timespec ts;
   clock_gettime(CLOCK_MONOTONIC, &ts);
   return (int64_t)ts.tv_sec * 1000000000 + ts.tv_nsec;
+#endif
 }
 
 static void nish_async_enqueue(nish_task *t) {
@@ -493,7 +536,9 @@ static void nish_async_fire(uint32_t slot, int32_t answer) {
 #if defined(__linux__)
     epoll_ctl(nish_async_poller, EPOLL_CTL_DEL, w->fd, NULL);
 #endif
+#if !defined(_WIN32)
     close(w->fd);
+#endif
     w->fd = -1;
     nish_async_fd_waits--;
   }
@@ -600,6 +645,23 @@ int32_t nish_async_cancel_after(int64_t handle, int32_t ms) {
 uint64_t nish_async_wait_fd(int32_t fd, int32_t dir) {
   uint32_t slot = nish_async_wait_new();
   if (fd < 0 || (nish_async_current->flags & NISH_TASK_CANCELLED)) return nish_async_fired_now(slot, 0);
+#if defined(_WIN32)
+  /* Only a socket can be waited on: anything else (a file, a pipe, the
+     console) fails the wait, as a bad descriptor does. The socket itself is
+     registered, not a duplicate, so a program that closes it while a task
+     waits has the wait answer for whatever the number names next
+     (docs/security/async.md, ASYNC-22). */
+  int type = 0, len = (int)sizeof type;
+  /* A number in a poll loop's id form is never a socket, and the kernel would
+     read it as socket `fd & ~3` (docs/security/runtime.md, RT-W9). */
+  if ((fd & 3) == 3 || !nish_async_wsa()) return nish_async_fired_now(slot, 0);
+  if (getsockopt((SOCKET)(uint32_t)fd, SOL_SOCKET, SO_TYPE, (char *)&type, &len) != 0)
+    return nish_async_fired_now(slot, 0);
+  nish_async_waits[slot].fd = fd;
+  nish_async_waits[slot].dir = dir ? 1 : 0;
+  nish_async_fd_waits++;
+  return nish_async_token(slot);
+#else
   if (nish_async_poller < 0) {
 #if defined(__linux__)
     nish_async_poller = epoll_create1(EPOLL_CLOEXEC);
@@ -643,6 +705,7 @@ uint64_t nish_async_wait_fd(int32_t fd, int32_t dir) {
   nish_async_waits[slot].fd = dup;
   nish_async_fd_waits++;
   return token;
+#endif
 }
 
 /* A descriptor wait that fails (answers false) when `ms` milliseconds pass
@@ -701,7 +764,38 @@ static void nish_async_block(void) {
     if (wait_ns < 0) wait_ns = 0;
   }
   if (nish_async_fd_waits) {
-#if defined(__linux__)
+#if defined(_WIN32)
+    /* WSAPoll takes the whole set on every call: gather the pending socket
+       waits in slot order, and fire those it marks in the same order. */
+    static WSAPOLLFD *fds;
+    static uint32_t *slots;
+    static uint32_t cap;
+    uint32_t n = 0;
+    while (cap < nish_async_fd_waits) {
+      uint32_t had = cap;
+      fds = nish_async_grow(fds, &had, sizeof *fds);
+      slots = nish_async_grow(slots, &cap, sizeof *slots);
+    }
+    for (uint32_t slot = 0; slot < nish_async_wait_count && n < nish_async_fd_waits; slot++) {
+      nish_wait *w = &nish_async_waits[slot];
+      if (w->state != NISH_WAIT_PENDING || w->fd < 0) continue;
+      fds[n].fd = (SOCKET)(uint32_t)w->fd;
+      fds[n].events = w->dir ? POLLWRNORM : POLLRDNORM;
+      fds[n].revents = 0;
+      slots[n++] = slot;
+    }
+    int timeout = -1;
+    if (wait_ns >= 0) {
+      int64_t ms = (wait_ns + 999999) / 1000000;
+      timeout = ms > 0x7fffffff ? 0x7fffffff : (int)ms;
+    }
+    int got = nish_async_wsa() ? WSAPoll(fds, n, timeout) : -1;
+    if (got < 0) nish_async_fail_fd_waits();
+    /* A hangup, an error or a socket closed under the wait wakes it too: the
+       read or write that follows reports which. */
+    for (uint32_t i = 0; got > 0 && i < n; i++)
+      if (fds[i].revents) nish_async_fire(slots[i], 1);
+#elif defined(__linux__)
     struct epoll_event evs[64];
     int timeout = -1;
     if (wait_ns >= 0) {
@@ -740,11 +834,16 @@ static void nish_async_block(void) {
     }
 #endif
   } else if (wait_ns > 0) {
+#if defined(_WIN32)
+    int64_t ms = (wait_ns + 999999) / 1000000;
+    Sleep(ms > 0x7ffffffe ? 0x7ffffffe : (DWORD)ms);
+#else
     struct timespec ts;
     ts.tv_sec = wait_ns / 1000000000;
     ts.tv_nsec = wait_ns % 1000000000;
     while (nanosleep(&ts, &ts) < 0 && errno == EINTR) {
     }
+#endif
   }
   int64_t now = nish_async_now();
   while (nish_async_heap_len && nish_async_waits[nish_async_heap[0]].deadline <= now)
