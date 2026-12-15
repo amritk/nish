@@ -580,7 +580,13 @@ export const checkJsonOptions = (ctx: CheckContext, info: StructInfo): void => {
       continue
     }
     const option = prop.text
-    if (option !== "rename" && option !== "optional" && option !== "presence" && option !== "tag" && option !== "ref") {
+    if (
+      option !== "rename" &&
+      option !== "optional" &&
+      option !== "presence" &&
+      option !== "tag" &&
+      option !== "ref"
+    ) {
       // The words after the option's name are NL2494's.
       ctx.error(
         prop,

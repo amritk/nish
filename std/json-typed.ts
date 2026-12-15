@@ -2125,7 +2125,7 @@ export const jsonResolveRef = <T>(
   table: Map<string, T>,
   base: string,
   value: T,
-  refOf: (value: T) => string | null,
+  refOf: (value: T) => string | null
 ): Result<T, i32> => {
   const seen: string[] = []
   let at: T = value
