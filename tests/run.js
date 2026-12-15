@@ -24851,6 +24851,7 @@ if (dealtHere("runtimeChecks")) {
         ["taskrun", "a burst of 100 queued on one ring is taken by one wait, entering again while IORING_SQ_TASKRUN is up"],
         ["taskrun1", "the same burst with taskrun_worth 1, entering again while any entry reaps a completion, is taken by one wait too"],
         ["overflow", "a CQ of 8 under 256 clients overflows and is drained"],
+        ["enters", "with a CQ of 8 under 256 clients, the enters by cause sum to the enters, the taskrun enters are the TASKRUN re-entries, the overflow enters are the drains that found TASKRUN down and at least one, the epoll sleeps enter as wakes and none as waits, and a flush enters as a submit (#3189)"],
         ["nobufs", "a recv that runs out of provided buffers is parked and woken again, not closed"],
         ["parked", "a recv out of buffers is parked on a FIFO, each wait wakes at most as many as the ring has buffers free, oldest first, with each connection's bytes in order, and a slot closed and reused while parked stays on it once (NURING-61)"],
         ["short", "an 8 MiB send the kernel takes short arrives whole and in order"],
@@ -43406,6 +43407,32 @@ server.on("exit", (code, sig) => {
             end[11] >= sig[11] &&
             end[12] >= sig[12],
           on === null ? `does not compile and link\n${shown(b.c)}` : `${on.why}\nstdout: ${on.out}\nstderr: ${on.err}`
+        )
+        // The `uring-enters` line (#3189): the same `enters` by cause, each
+        // cause's count summing to the `uring-stats` line's `enters`.
+        const enters = (why) => {
+          const m = new RegExp(
+            `^uring-enters ${why} port=\\d+ enters=(\\d+) submit=(\\d+) wait=(\\d+) taskrun=(\\d+) overflow=(\\d+) wake=(\\d+)$`,
+            "m"
+          ).exec(on?.err ?? "")
+          return m === null ? null : m.slice(1).map(Number)
+        }
+        const esig = enters("signal")
+        const eend = enters("close")
+        const sums = (e, stats) => e !== null && stats !== null && e[0] === stats[6] && e[1] + e[2] + e[3] + e[4] + e[5] === e[0]
+        // runtime-net.c sleeps only in direct waits, never in epoll, so every
+        // sleep is a wait and none a wake; the label each other cause takes is
+        // pinned by uring-test.c's `enters` mode.
+        check(
+          "net_ring: NISH_URING_STATS=1 prints a uring-enters line beside uring-stats whose submit, wait, taskrun, overflow and wake enters sum to its enters, with a submit and a wait counted and no wake",
+          sums(esig, sig) &&
+            sums(eend, end) &&
+            esig[1] >= 1 &&
+            esig[2] >= 1 &&
+            esig[5] === 0 &&
+            eend[5] === 0 &&
+            eend.every((n, i) => n >= esig[i]),
+          on === null ? `does not compile and link\n${shown(b.c)}` : `${on.why}\nstderr: ${on.err}`
         )
         const off = drive("")
         check(
