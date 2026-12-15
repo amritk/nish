@@ -303,8 +303,8 @@ const suite = (): i32 => {
   for (let size: i32 = 0; size <= n + 8; size++) {
     const dst: u8[] = new Array<u8>(size)
     dst.fill(toU8(0xa5))
-    const got: i32 = gzipInto(body, 0, len, dst, size < 7 ? size : 7)
     const at: i32 = size < 7 ? size : 7
+    const got: i32 = gzipInto(body, 0, len, dst, at)
     const want: i32 = size - at >= n ? n : DEFLATE_NO_ROOM
     if (got !== want || !all(dst, at, 0xa5)) {
       sweep = false
@@ -326,7 +326,7 @@ const suite = (): i32 => {
   t.eqI32("dstOff past dst", gzipInto(body, 0, len, dst, 4097), GZIP_ERR_WINDOW)
   t.ok("the refused windows wrote nothing", all(dst, 4096, 0x5a))
   t.eqI32("dstOff at dst's end is DEFLATE_NO_ROOM", gzipInto(body, 0, len, dst, 4096), DEFLATE_NO_ROOM)
-  t.eqI32("a window inside src", gzipInto(body, 10, 100, dst, 0) > 0 ? 1 : 0, 1)
+  t.ok("a window inside src", gzipInto(body, 10, 100, dst, 0) > 0)
   return t.done()
 }
 
