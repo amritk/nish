@@ -30345,6 +30345,13 @@ const DECLARED = [
     changelog: "CPU writes into gfx storage, a wide frame uniform and a pixel-ratio cap",
     why: "App gains maxPixelRatio, buffersCreated and texturesCreated, so the struct and the dereferenceable size the bench declares for it grow by 16 bytes; a default run hides this behind the sidecar build both compilers refuse",
   },
+  // #3169: typed JSON's `ref` option is new, so the seed refuses a class that sets it.
+  {
+    program: "tests/link/json_ref/main.ts",
+    file: "exit",
+    changelog: "follow a `$ref` in typed JSON",
+    why: "a case new in this change: its classes set `static readonly json = { ref: true }`, an option the reference's typed JSON does not have, so the reference refuses it",
+  },
 ]
 
 /**
