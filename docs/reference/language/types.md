@@ -884,7 +884,7 @@ const area = (s: Shape): i32 => {
   exits leaves: every `break` out of it, the fall off its last clause and,
   when no `default` covers every member, the case no clause matches
   (`tests/link/correctness_dependency_switch`, since the root package may
-  not leave a member out, NL2860); a clause that returns is no exit
+  not leave a member out, NL2872); a clause that returns is no exit
   (`tests/cases/union_narrowing_switch_join`;
   `reject_union_narrow_path_switch`, `reject_union_narrow_path_switch_late`,
   `reject_enum_switch_join`, `reject_enum_switch_unmatched`), a variable only

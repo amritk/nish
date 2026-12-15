@@ -371,13 +371,13 @@ Rules (`src/hygiene.ts`):
   `u < 0` and `0 > u` are always false, and `u >= 0` and `0 <= u` always
   true, for a `u8`, `u16`, `u32` or `u64` (`reject_unsigned_zero`,
   `reject_unsigned_zero_reversed`).
-- **An `if` decides something** (NL2856). Two branches that are the same
+- **An `if` decides something** (NL2868). Two branches that are the same
   code, `if (c) { a } else { a }`, run `a` whatever `c` is
   (`reject_same_branches`). The finding offers a `review` edit, never a
   `fix`, that keeps one branch, and none when the condition holds a call.
-- **A conditional decides something** (NL2857). `c ? x : x` is `x` whatever
+- **A conditional decides something** (NL2869). `c ? x : x` is `x` whatever
   `c` is (`reject_same_arms`), with a `review` edit the same way.
-- **A block is not empty by accident** (NL2858). An empty `else` block,
+- **A block is not empty by accident** (NL2870). An empty `else` block,
   `else {}`, is deleted by `--fix` (`reject_empty_else`), or offered for
   review when a comment sits between the `}` and the `else`; an empty `if`
   block with an `else` becomes the test the other way round,
@@ -390,14 +390,14 @@ Rules (`src/hygiene.ts`):
   panic on `/`, `%` or an overflow is deleted with it, as a statement with no
   effect is. A block that holds a comment is empty on purpose and
   is not reported (`hygiene_quiet`).
-- **An odd test holds for negative numbers** (NL2859). A remainder takes
+- **An odd test holds for negative numbers** (NL2871). A remainder takes
   the sign of its left operand, so on a signed integer `n % 2 === 1` is false
   and `n % 2 !== 1` true for every negative odd `n`; `--fix` writes
   `n % 2 !== 0` and `n % 2 === 0` (`reject_signed_remainder`,
   `reject_signed_remainder_i64`). An unsigned value is never negative, and
   its `% 2 === 1` is left alone, and so is a literal one, `7 % 2 === 1`
   (`hygiene_quiet`).
-- **A `switch` names every member or has a `default`** (NL2860). A `switch`
+- **A `switch` names every member or has a `default`** (NL2872). A `switch`
   over an enum or a union's tag with no `default` whose labels leave a
   member out runs none of its clauses for that member, and the finding names
   the members it misses (`reject_switch_missing_enum`,
