@@ -1939,7 +1939,7 @@ export class Emitter {
       }
       // WP32: a maybe `const` read by name is read where a test narrowed it to its value.
       if (this.table.isMaybe(local.type)) {
-        return this.maybeParts[maybeLocalIndex(this, local)].value
+        return this.narrowedRead(expr, local, this.maybeParts[maybeLocalIndex(this, local)].value)
       }
       const ty = this.llvm(local.type)
       const value = this.fn.emitValue(
@@ -1953,10 +1953,11 @@ export class Emitter {
   /**
    * A union variable read where a tag test narrowed it to one variant: the
    * slot holds the `%union.tagged*`, and the read is that variant's pointer,
-   * a `bitcast` that costs no instruction (docs/IR_COOKBOOK.md, unions).
+   * a `bitcast` that costs no instruction (docs/IR_COOKBOOK.md, unions). A
+   * `T | null` slot and a maybe `const`'s found value hold the same pointer.
    */
   narrowedRead(expr: Node, local: Local, value: string): string {
-    const declared = this.table.stripNull(local.type)
+    const declared = this.table.stripAbsent(local.type)
     const read = this.table.stripNull(intrinsicType(this.program, expr))
     if (!this.table.isUnion(declared) || !this.table.isStruct(read)) {
       return value
