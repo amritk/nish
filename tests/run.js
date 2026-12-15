@@ -14519,9 +14519,11 @@ if (dealtHere("bench") && (!only || "instruction-coverage".includes(only))) {
   // A new module no counted run can reach (std/gpu's, which need a GPU device,
   // and its wasm32 twins and host module, which a native run never loads; std/gfx's,
   // which run on std/gpu or stage what a runner draws; nish/host/socket's twins,
-  // one a page's WebSocket drives and one that only answers unsupported) raises
-  // it with its line.
-  const EXEMPT_LINES = 68
+  // one a page's WebSocket drives and one that only answers unsupported; the
+  // .windows.ts twins, built only for the Windows triple no counted run targets;
+  // nish/net/dns-host, which reads this machine's resolver files for nish/net/dns)
+  // raises it with its line.
+  const EXEMPT_LINES = 71
   /**
    * The std/ files the compiler loads for `entry` built with `args` (the flags
    * `bench/run.mjs --entries` says its counted run takes), from the `module` of
