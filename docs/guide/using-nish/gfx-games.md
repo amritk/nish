@@ -1258,6 +1258,34 @@ to end the game and `request()` to ask for a frame. A module that does not impor
 `start` runs, naming the first name it lacks (``the module keeps no
 `GFX_FRAME`; does it import nish/gfx?``).
 
+### When the browser cannot run it
+
+A game in a page needs WebGPU, and not every browser that visits has it.
+`gfxSupport` asks before any module is fetched, the same way `startGfx`
+does, and answers why not: `"insecure"` (the page was served over plain
+http from an address other than localhost, and browsers give WebGPU only to
+a secure page), `"no-webgpu"` (the browser has no WebGPU, or has it switched
+off), `"no-adapter"` (it has WebGPU but no GPU answered:
+hardware acceleration off, or the GPU or its driver blocked) or
+`"no-device"` (the adapter would not open a device). Its `advice` is a
+sentence or two to show the viewer, worded for their browser: Firefox on
+Linux, for one, is told the `about:config` setting that turns WebGPU on, and
+Chrome the `chrome://flags` entry.
+
+```js
+import { gfxSupport, startGfx } from "nish/page/gfx";
+
+const support = await gfxSupport();
+if (support.ok) {
+  await startGfx(document.querySelector("canvas"), "square.wasm");
+} else {
+  document.querySelector("#notice").textContent = support.advice;
+}
+```
+
+`startGfx` rejecting with `"no-adapter"` carries the same `reason` and
+`advice`, so a page that skips the check can still say why.
+
 A game that imports [`nish/host/socket`](standard-library.md#nishhostsocket)
 has one WebSocket under `startGfx` as under `startGame`, with nothing more in
 the page, and `stop()` closes it. The timing differs: `startGame` carries
