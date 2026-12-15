@@ -427,11 +427,6 @@ typedef struct nish_poll_loop {
   /* Where the next wait starts reporting, so one busy socket at the front of
      the table cannot keep every later one from being answered. */
   int32_t start;
-  /* The `WSAPOLLFD`s of the last wait, grown with the table, and for each
-     the entry's token and its index in the table. */
-  WSAPOLLFD *pfd;
-  int32_t *pidx;
-  int32_t pcap;
 } nish_poll_loop;
 
 static nish_poll_loop *nish_loops;
@@ -541,8 +536,9 @@ int32_t nish_poll_remove(int32_t loop, int32_t fd) { return nish_poll_ctl(loop, 
    watches for something, then up to `NISH_POLL_CHUNK` (token, events) pairs,
    1 readable, 2 writable, 4 hung up or failed. A loop that watches nothing
    sleeps the timeout instead, because `WSAPoll` refuses an empty set. The
-   wait itself runs with the lock released; a Windows build has no
-   `--threads` (wp79 S3b), so only the thread waiting changes the table. */
+   wait itself runs with the lock released, on `WSAPOLLFD`s this call owns:
+   under `--threads` another thread may wait on the same loop, or close it,
+   while `WSAPoll` reads them (RT-W10). */
 int32_t nish_poll_wait(int32_t loop, nish_array *ready, int32_t timeout_ms) {
   uint64_t room = ready->len / 2;
   if (room == 0) return -22;
@@ -553,16 +549,17 @@ int32_t nish_poll_wait(int32_t loop, nish_array *ready, int32_t timeout_ms) {
     ReleaseSRWLockExclusive(&nish_loops_lock);
     return -9;
   }
-  if (L->pcap < L->n) {
-    WSAPOLLFD *pfd = realloc(L->pfd, (size_t)L->n * sizeof *pfd);
-    if (pfd != NULL) L->pfd = pfd;
-    int32_t *pidx = realloc(L->pidx, (size_t)L->n * 2 * sizeof *pidx);
-    if (pidx != NULL) L->pidx = pidx;
-    if (pfd == NULL || pidx == NULL) {
+  WSAPOLLFD *pfd = NULL;
+  int32_t *tokens = NULL;
+  if (L->n > 0) {
+    pfd = malloc((size_t)L->n * sizeof *pfd);
+    tokens = malloc((size_t)L->n * 2 * sizeof *tokens);
+    if (pfd == NULL || tokens == NULL) {
       ReleaseSRWLockExclusive(&nish_loops_lock);
+      free(pfd);
+      free(tokens);
       return -12;
     }
-    L->pcap = L->n;
   }
   int32_t k = 0;
   int32_t first = L->n > 0 ? L->start % L->n : 0;
@@ -570,23 +567,27 @@ int32_t nish_poll_wait(int32_t loop, nish_array *ready, int32_t timeout_ms) {
     int32_t i = (first + j) % L->n;
     const nish_poll_entry *E = &L->e[i];
     if (E->events == 0) continue;
-    L->pfd[k].fd = E->s;
-    L->pfd[k].events = (SHORT)(((E->events & 1) ? POLLRDNORM : 0) | ((E->events & 2) ? POLLWRNORM : 0));
-    L->pfd[k].revents = 0;
-    L->pidx[2 * k] = E->token;
-    L->pidx[2 * k + 1] = i;
+    pfd[k].fd = E->s;
+    pfd[k].events = (SHORT)(((E->events & 1) ? POLLRDNORM : 0) | ((E->events & 2) ? POLLWRNORM : 0));
+    pfd[k].revents = 0;
+    tokens[2 * k] = E->token;
+    tokens[2 * k + 1] = i;
     k++;
   }
-  WSAPOLLFD *pfd = L->pfd;
-  int32_t *tokens = L->pidx;
   ReleaseSRWLockExclusive(&nish_loops_lock);
   if (k == 0) {
+    free(pfd);
+    free(tokens);
     Sleep(timeout_ms < 0 ? INFINITE : (DWORD)timeout_ms);
     return 0;
   }
-  if (!nish_wsa()) return -5;
-  int got = WSAPoll(pfd, (ULONG)k, timeout_ms < 0 ? -1 : timeout_ms);
-  if (got < 0) return nish_net_fail();
+  int got = nish_wsa() ? WSAPoll(pfd, (ULONG)k, timeout_ms < 0 ? -1 : timeout_ms) : -2;
+  if (got < 0) {
+    int32_t r = got == -2 ? -5 : nish_net_fail();
+    free(pfd);
+    free(tokens);
+    return r;
+  }
   int32_t *out = (int32_t *)ready->data;
   int n = 0;
   int32_t last = -1;
@@ -603,6 +604,8 @@ int32_t nish_poll_wait(int32_t loop, nish_array *ready, int32_t timeout_ms) {
   /* The next wait starts after the table entry last reported: `last` is its
      index in the table, not in `pfd`, which skips the entries that watch
      nothing. */
+  free(pfd);
+  free(tokens);
   AcquireSRWLockExclusive(&nish_loops_lock);
   L = nish_poll_loop_at(loop);
   if (L != NULL && last >= 0) L->start = last + 1;
@@ -636,8 +639,6 @@ int32_t nish_net_close(int32_t fd) {
     nish_poll_loop *L = nish_poll_loop_at(fd);
     if (L != NULL) {
       free(L->e);
-      free(L->pfd);
-      free(L->pidx);
       memset(L, 0, sizeof *L);
     }
     ReleaseSRWLockExclusive(&nish_loops_lock);

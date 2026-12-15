@@ -17544,6 +17544,8 @@ if (dealtHere("sqliteLink") && selects("windows")) {
       { src: "windows-dns-config.ts", exe: "nish_dns_config.exe", what: "GetNetworkParams's nameservers and the SystemRoot hosts file reach dnsLoadSystem", onDriveC: true },
       // The Winsock port's guards, RT-W1 to RT-W9 in docs/security/runtime.md.
       { src: "windows-net.ts", exe: "nish_net.exe", what: "the Winsock port's guards hold (docs/security/runtime.md RT-W)" },
+      // openDatabase's VFS names on Windows, SQL-W1 in docs/security/sqlite.md.
+      { src: "windows-sqlite.ts", exe: "nish_sqlite.exe", what: "openDatabase takes unix alone on Windows (docs/security/sqlite.md SQL-W1)" },
     ]
     /** Link one tests/nish harness for Windows and run it under Wine, keeping its .exe when it exits 0. */
     const runWinHarness = async (h) => {
