@@ -105,6 +105,7 @@ import path from "node:path"
 import { spawn, spawnSync } from "node:child_process"
 import { fileURLToPath } from "node:url"
 import { extraArgs, linkPrograms, programs, root } from "./self/corpus.js"
+import { defaultJobs } from "./pool.js"
 import { seedArgs } from "./self/seed.js"
 
 /** The two `--emit-header` comment lines the 0.37.0 seed writes. */
@@ -32907,9 +32908,9 @@ usage: node tests/nish-cmp.js [options] [program.ts ...]
                               for the commits since the last v* tag
       --no-sidecars           compare only the IR, not the four WP8 sidecars
       --lines <n>             differing lines to print per file (default: 3)
-  -j, --jobs <n>              programs compiled at once (default: the number
-                              of cores; each compile uses one, and the largest
-                              peak at about 1.6 GiB per compiler)
+  -j, --jobs <n>              programs compiled at once (default: one per core,
+                              at most 8 and at most one per 3 GiB of memory;
+                              the largest peak at about 2.2 GB per compiler)
       --verbose               name every program, not only the differences
   -h, --help                  this text
 
@@ -32923,7 +32924,7 @@ exit codes: 0 agreed (or skipped for want of a seed), 1 undeclared difference,
 
 const main = async (argv) => {
   const options = { lines: 3, sidecars: true }
-  let jobs = os.availableParallelism()
+  let jobs = defaultJobs()
   let referenceSpec = seedFromEnvironment()
   let candidateSpec = null
   let changelog = "CHANGELOG.md"

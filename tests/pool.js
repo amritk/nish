@@ -21,12 +21,25 @@ import { spawn } from "node:child_process"
 import os from "node:os"
 
 /**
- * One job per core, capped. The cap is not politeness: these jobs are whole
- * compilers holding a module graph each, so the ceiling is memory rather than
- * cores, and a 64-core runner forking 64 of them is how a suite gets OOM-killed
- * instead of getting faster.
+ * The memory one job is allowed: a compile of one of the compiler's own
+ * `src/` files, which takes the whole compiler's module graph, peaks at about
+ * 2.2 GB (`src/emit-parallel.ts`, 0.67), and the arena gives none of it back
+ * before the process ends.
  */
-export const defaultJobs = () => Math.min(8, os.cpus().length || 2)
+const JOB_BYTES = 3 * 1024 ** 3
+
+/**
+ * One job per core, capped at 8 and at one per {@link JOB_BYTES} of the
+ * machine's memory. The cap is not politeness: these jobs are whole compilers
+ * holding a module graph each, so the ceiling is memory rather than cores. A
+ * 32-thread machine with 60 GB running one compile per core was OOM-killed
+ * (31 compilers at 1.5 to 2.3 GB each), and the kernel took the desktop with it.
+ */
+export const defaultJobs = () => {
+  const cores = os.availableParallelism?.() ?? (os.cpus().length || 2)
+  const memory = Math.floor(os.totalmem() / JOB_BYTES)
+  return Math.max(1, Math.min(8, cores, memory))
+}
 
 /** Read `--jobs N` out of an argv, falling back to {@link defaultJobs}. */
 export const jobsFrom = (argv) => {
