@@ -44,7 +44,7 @@ import {
   openDatabase,
 } from "nish/sqlite"
 import { Out, bytesOf, keyOf } from "./out"
-import { u8x16 } from "nish:simd"
+import { store, u8x16 } from "nish:simd"
 import { Rec } from "./rec"
 
 /** The posts a feed answers. */
@@ -520,14 +520,48 @@ class Feed {
       return false
     }
     this.author = f.int(view, 1)
+    // Each key is `out.key`'s store, written here: behind the shape checks
+    // above, LLVM's static branch weights put these sites under 2% of the
+    // entry's frequency, where its inliner treats a call as cold and left
+    // `Out.key` out of line (cost 135, cold threshold 45). A method of their
+    // own would pass the lent view through a ninth parameter (`LEND_DEPTH`).
+    // `out.key` stays the path that grows `buf`.
     const out: Out = this.out
-    out.key(this.keyId, 6)
+    let buf: u8[] = out.buf
+    let o: i32 = out.end
+    if (o >= 0 && o <= toI32(buf.length) - 16) {
+      store(this.keyId, buf, o)
+      out.end = o + 6
+    } else {
+      out.key(this.keyId, 6)
+    }
     out.int(id)
-    out.key(this.keyBody, 8)
+    buf = out.buf
+    o = out.end
+    if (o >= 0 && o <= toI32(buf.length) - 16) {
+      store(this.keyBody, buf, o)
+      out.end = o + 8
+    } else {
+      out.key(this.keyBody, 8)
+    }
     out.string(view, f.start(2), f.size(2))
-    out.key(this.keyCreated, 14)
+    buf = out.buf
+    o = out.end
+    if (o >= 0 && o <= toI32(buf.length) - 16) {
+      store(this.keyCreated, buf, o)
+      out.end = o + 14
+    } else {
+      out.key(this.keyCreated, 14)
+    }
     out.string(view, f.start(3), f.size(3))
-    out.key(this.keyAuthor, 10)
+    buf = out.buf
+    o = out.end
+    if (o >= 0 && o <= toI32(buf.length) - 16) {
+      store(this.keyAuthor, buf, o)
+      out.end = o + 10
+    } else {
+      out.key(this.keyAuthor, 10)
+    }
     return true
   }
 
