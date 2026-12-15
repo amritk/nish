@@ -174,6 +174,7 @@ import stdModuleName from "./std-modules" -> function @stdModuleName
 import stdModuleNames from "./std-modules" -> function @stdModuleNames
 import stdModulePath from "./std-modules" -> function @stdModulePath
 import wasmTwinOf from "./std-modules" -> function @wasmTwinOf
+import windowsTwinOf from "./std-modules" -> function @windowsTwinOf
 import twinMismatch from "./module-twins" -> function @twinMismatch
 import HOST_IMPORT_MODULE from "./page-modules" -> const HOST_IMPORT_MODULE
 import PAGE_GFX_IMPORT_MODULE from "./page-modules" -> const PAGE_GFX_IMPORT_MODULE
@@ -280,7 +281,7 @@ struct EmittedModule (class) size=24 align=8 exported
   field ir: string index=1 offset=8
   field name: string index=2 offset=16
   constructor -> @EmittedModule.constructor
-struct Compilation (class) size=304 align=8 exported
+struct Compilation (class) size=320 align=8 exported
   field opts: Options index=0 offset=0
   field table: TypeTable index=1 offset=8
   field sink: DiagnosticSink index=2 offset=16
@@ -289,41 +290,43 @@ struct Compilation (class) size=304 align=8 exported
   field byPath: StringMap index=5 offset=40
   field packageIndex: StringMap index=6 offset=48
   field packageCopies: PackageCopy[] index=7 offset=56
-  field twinIndex: StringMap index=8 offset=64
-  field twinPartners: string[] index=9 offset=72
-  field twinsCompared: StringSet index=10 offset=80
-  field workingDir: string index=11 offset=88
-  field unreadableRoot: string index=12 offset=96
-  field hostIdentities: StringSet index=13 offset=104
-  field pageIdentity: string index=14 offset=112
-  field stdPrefix: string index=15 offset=120
-  field facts: FactsTable | null index=16 offset=128
-  field compactNames: StringSet index=17 offset=136
-  field tzdataWaiting: ModuleUnit[] index=18 offset=144
-  field tzdataWaitingSpecifiers: string[] index=19 offset=152
-  field validationErrors: i32 index=20 offset=160
-  field dumpOnly: boolean index=21 offset=164
-  field hostRefused: boolean index=22 offset=165
-  field tzdataRefused: boolean index=23 offset=166
-  field factsSettled: boolean index=24 offset=167
-  field layoutDecision: LayoutReport | null index=25 offset=168
-  field analysisUnits: AnalysisUnit[] index=26 offset=176
-  field rootPackageDir: string index=27 offset=184
-  field siteRoot: string index=28 offset=192
-  field panicScope: boolean[] index=29 offset=200
-  field panicListed: boolean[] index=30 offset=208
-  field manifestAllow: i32 index=31 offset=216
-  field manifestDeny: i32 index=32 offset=220
-  field netRings: i32 index=33 offset=224
-  field grantNames: string[] index=34 offset=232
-  field grantMasks: i32[] index=35 offset=240
-  field grantScoped: i32[] index=36 offset=248
-  field grantArgOwners: i32[] index=37 offset=256
-  field grantArgCaps: i32[] index=38 offset=264
-  field grantArgValues: string[] index=39 offset=272
-  field grantArgTexts: string[] index=40 offset=280
-  field capabilityLockPath: string index=41 offset=288
-  field capabilityLockText: string index=42 offset=296
+  field twinPicked: string[] index=8 offset=64
+  field twinNatives: string[] index=9 offset=72
+  field twinOthers: string[] index=10 offset=80
+  field twinTargets: string[] index=11 offset=88
+  field twinsCompared: StringSet index=12 offset=96
+  field workingDir: string index=13 offset=104
+  field unreadableRoot: string index=14 offset=112
+  field hostIdentities: StringSet index=15 offset=120
+  field pageIdentity: string index=16 offset=128
+  field stdPrefix: string index=17 offset=136
+  field facts: FactsTable | null index=18 offset=144
+  field compactNames: StringSet index=19 offset=152
+  field tzdataWaiting: ModuleUnit[] index=20 offset=160
+  field tzdataWaitingSpecifiers: string[] index=21 offset=168
+  field validationErrors: i32 index=22 offset=176
+  field dumpOnly: boolean index=23 offset=180
+  field hostRefused: boolean index=24 offset=181
+  field tzdataRefused: boolean index=25 offset=182
+  field factsSettled: boolean index=26 offset=183
+  field layoutDecision: LayoutReport | null index=27 offset=184
+  field analysisUnits: AnalysisUnit[] index=28 offset=192
+  field rootPackageDir: string index=29 offset=200
+  field siteRoot: string index=30 offset=208
+  field panicScope: boolean[] index=31 offset=216
+  field panicListed: boolean[] index=32 offset=224
+  field manifestAllow: i32 index=33 offset=232
+  field manifestDeny: i32 index=34 offset=236
+  field netRings: i32 index=35 offset=240
+  field grantNames: string[] index=36 offset=248
+  field grantMasks: i32[] index=37 offset=256
+  field grantScoped: i32[] index=38 offset=264
+  field grantArgOwners: i32[] index=39 offset=272
+  field grantArgCaps: i32[] index=40 offset=280
+  field grantArgValues: string[] index=41 offset=288
+  field grantArgTexts: string[] index=42 offset=296
+  field capabilityLockPath: string index=43 offset=304
+  field capabilityLockText: string index=44 offset=312
   constructor -> @Compilation.constructor
   method entry -> @Compilation.entry
   method markDependency -> @Compilation.markDependency
@@ -486,7 +489,7 @@ function Compilation.constructor(this: Compilation, opts: Options): void -> @Com
   sharedWrite: via RuntimeTable.constructor
   escaping: opts
   calls: DiagnosticSink.constructor RuntimeTable.constructor StringMap.constructor StringSet.constructor TypeTable.constructor hostDescribesExports nish_alloc_struct nish_realpath
-  pointer this: size=304 writesThrough=true captured=false
+  pointer this: size=320 writesThrough=true captured=false
   pointer opts: size=256 writesThrough=true captured=true passedTo=hostDescribesExports#0
   stackSites=0 stackLocals=0
   callee +0:18 new TypeTable -> @TypeTable.constructor
@@ -495,22 +498,21 @@ function Compilation.constructor(this: Compilation, opts: Options): void -> @Com
   callee +5:20 new RuntimeTable -> @RuntimeTable.constructor
   callee +7:19 new StringMap -> @StringMap.constructor
   callee +8:25 new StringMap -> @StringMap.constructor
-  callee +9:22 new StringMap -> @StringMap.constructor
-  callee +11:26 new StringSet -> @StringSet.constructor
-  local +13:11 cwd: string | null (const)
-  callee +16:27 new StringSet -> @StringSet.constructor
-  callee +23:25 new StringSet -> @StringSet.constructor
+  callee +13:26 new StringSet -> @StringSet.constructor
+  local +15:11 cwd: string | null (const)
+  callee +18:27 new StringSet -> @StringSet.constructor
+  callee +25:25 new StringSet -> @StringSet.constructor
 function Compilation.entry(this: Compilation): ModuleUnit -> @Compilation.entry [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false returnDeref=96
   calls: nish_panic_index
-  pointer this: size=304 writesThrough=false captured=false
+  pointer this: size=320 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function Compilation.markDependency(this: Compilation, source: SourceFile, packageName: string, path: string): void -> @Compilation.markDependency [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: packageName path
   calls: Compilation.libraryRoot StringMap.get isStdModule nish_str_eq
-  pointer this: size=304 writesThrough=false captured=false passedTo=Compilation.libraryRoot#0
+  pointer this: size=320 writesThrough=false captured=false passedTo=Compilation.libraryRoot#0
   pointer source: size=56 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   callee -3:41 isStdModule -> @isStdModule
@@ -521,7 +523,7 @@ function Compilation.packageOf(this: Compilation, modulePath: string): string ->
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: modulePath
   calls: nish_arena_release nish_str_at nish_str_concat nish_str_eq packageDirOf packageNameOf
-  pointer this: size=304 writesThrough=false captured=false
+  pointer this: size=320 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:11 dir: string (const)
   callee +0:17 packageDirOf -> @packageDirOf
@@ -534,7 +536,7 @@ function Compilation.identityOf(this: Compilation, path: string): string -> @Com
   sharedWrite: via nish_realpath
   escaping: path
   calls: nish_realpath resolvePath
-  pointer this: size=304 writesThrough=false captured=false
+  pointer this: size=320 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:11 real: string | null (const)
   callee +1:28 resolvePath -> @resolvePath
@@ -542,7 +544,7 @@ function Compilation.isLibraryFile(this: Compilation, identity: string): boolean
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   calls: Compilation.identityOf Compilation.libraryRoot joinPath nish_str_at nish_str_concat
-  pointer this: size=304 writesThrough=true captured=false passedTo=Compilation.identityOf#0 Compilation.libraryRoot#0
+  pointer this: size=320 writesThrough=true captured=false passedTo=Compilation.identityOf#0 Compilation.libraryRoot#0
   stackSites=1 stackLocals=0
   callee +0:27 Compilation.identityOf -> @Compilation.identityOf
   callee +0:43 joinPath -> @joinPath
@@ -552,7 +554,7 @@ function Compilation.collectFailureSignatures(this: Compilation, first: i32): vo
   sharedWrite: via Compilation.collectUnitSignatures
   escaping: first
   calls: CheckedProgram.isFailure Compilation.collectUnitSignatures nish_panic_index
-  pointer this: size=304 writesThrough=false captured=false passedTo=Compilation.collectUnitSignatures#0
+  pointer this: size=320 writesThrough=false captured=false passedTo=Compilation.collectUnitSignatures#0
   stackSites=0 stackLocals=0
   local +0:14 i: i32 (let)
   local +1:13 unit: ModuleUnit (const)
@@ -562,7 +564,7 @@ function Compilation.collectUnitSignatures(this: Compilation, unit: ModuleUnit):
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   calls: Checker.collectSignatures DiagnosticSink.count nish_panic_index
-  pointer this: size=304 writesThrough=false captured=false
+  pointer this: size=320 writesThrough=false captured=false
   pointer unit: size=96 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local -7:11 before: i32 (const)
@@ -575,7 +577,7 @@ function Compilation.load(this: Compilation, path: string, name: string, package
   sharedWrite: via Compilation.settleDialect
   escaping: name packageOverride path
   calls: CheckedProgram.isFailure Checker.bindTypeImports Checker.markCompact Compilation.collectFailureSignatures Compilation.collectUnitSignatures Compilation.discover Compilation.settleDialect Compilation.settleLoad Compilation.tzdataSettle DiagnosticSink.count StringMap.get StringMap.size isBuiltinSpecifier nish_array_grow nish_panic_index
-  pointer this: size=304 writesThrough=true captured=false passedTo=Compilation.settleDialect#0 Compilation.discover#0 Compilation.tzdataSettle#0 Compilation.collectFailureSignatures#0 Compilation.collectUnitSignatures#0 Compilation.settleLoad#0
+  pointer this: size=320 writesThrough=true captured=false passedTo=Compilation.settleDialect#0 Compilation.discover#0 Compilation.tzdataSettle#0 Compilation.collectFailureSignatures#0 Compilation.collectUnitSignatures#0 Compilation.settleLoad#0
   stackSites=1 stackLocals=1
   local +0:11 first: i32 (const)
   callee +2:7 Compilation.settleDialect -> @Compilation.settleDialect
@@ -607,7 +609,7 @@ function Compilation.settleLoad(this: Compilation, first: i32, firstDiagnostic: 
   sharedWrite: +0:5
   escaping: first
   calls: Compilation.reach StringMap.constructor StringMap.has StringMap.keyAt StringMap.set StringMap.size StringSet.add StringSet.constructor StringSet.has nish_alloc_struct nish_array_grow
-  pointer this: size=304 writesThrough=false captured=false passedTo=Compilation.reach#0
+  pointer this: size=320 writesThrough=false captured=false passedTo=Compilation.reach#0
   stackSites=3 stackLocals=3
   local -21:11 seen: boolean[] (const)
   local -20:9 i: i32 (let)
@@ -635,7 +637,7 @@ function Compilation.reach(this: Compilation, index: i32, seen: boolean[], reach
   sharedWrite: +0:5
   escaping: index
   calls: Compilation.reach StringMap.get nish_array_grow nish_panic_index
-  pointer this: size=304 writesThrough=false captured=false passedTo=Compilation.reach#0
+  pointer this: size=320 writesThrough=false captured=false passedTo=Compilation.reach#0
   pointer seen: size=0 writesThrough=true captured=false passedTo=Compilation.reach#2
   pointer reached: size=0 writesThrough=true captured=false passedTo=Compilation.reach#3
   stackSites=0 stackLocals=0
@@ -650,7 +652,7 @@ function Compilation.discover(this: Compilation, path: string, name: string, pac
   sharedWrite: +0:9
   escaping: name packageOverride path
   calls: CheckContext.errorAtSpecifier Checker.constructor Checker.declareNames Compilation.discover Compilation.hostModules Compilation.identityOf Compilation.isLibraryFile Compilation.libraryRoot Compilation.manifestDirAbove Compilation.markDependency Compilation.packageOf Compilation.pageModule Compilation.resolveSpecifier Compilation.twinMismatchOf Compilation.tzdataText Compilation.tzdataWaits DiagnosticSink.add DiagnosticSink.count DiagnosticSink.report DiagnosticSink.reportFix ModuleUnit.constructor Parser.constructor Parser.parseSourceFile SourceFile.constructor StringMap.get StringMap.has StringMap.set StringSet.has buildsPageModule dataModelRefusal dirname dropRefused fsSpecifierFix hostModuleText hostSignatureProblems isBuiltinSpecifier isFreestandingWasmBuild isStdModule isWasmBuild liftDefaults liftScript markHostFunctions nish_alloc_struct nish_arena_release nish_array_grow nish_getenv nish_panic_overflow nish_read_file nish_str_at nish_str_concat nish_str_eq normalizePath packageDirOf recordOverloads relativePath stdModuleNames threadsModuleName validate
-  pointer this: size=304 writesThrough=true captured=false passedTo=Compilation.identityOf#0 Compilation.tzdataText#0 Compilation.manifestDirAbove#0 Compilation.packageOf#0 Compilation.markDependency#0 Compilation.libraryRoot#0 Compilation.hostModules#0 Compilation.isLibraryFile#0 Compilation.pageModule#0 Compilation.resolveSpecifier#0 Compilation.identityOf#0 Compilation.identityOf#0 Compilation.tzdataWaits#0 Compilation.discover#0 Compilation.twinMismatchOf#0
+  pointer this: size=320 writesThrough=true captured=false passedTo=Compilation.identityOf#0 Compilation.tzdataText#0 Compilation.manifestDirAbove#0 Compilation.packageOf#0 Compilation.markDependency#0 Compilation.libraryRoot#0 Compilation.hostModules#0 Compilation.isLibraryFile#0 Compilation.pageModule#0 Compilation.resolveSpecifier#0 Compilation.identityOf#0 Compilation.identityOf#0 Compilation.tzdataWaits#0 Compilation.discover#0 Compilation.twinMismatchOf#0
   stackSites=1 stackLocals=1
   local -14:11 identity: string (const)
   callee -14:22 Compilation.identityOf -> @Compilation.identityOf
@@ -758,7 +760,7 @@ function Compilation.pageModule(this: Compilation): ResolvedModule -> @Compilati
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=32
   sharedWrite: +0:5
   calls: Compilation.identityOf Compilation.libraryRoot StringSet.add nish_alloc_struct stdModuleName stdModulePath
-  pointer this: size=304 writesThrough=true captured=false passedTo=Compilation.libraryRoot#0 Compilation.identityOf#0
+  pointer this: size=320 writesThrough=true captured=false passedTo=Compilation.libraryRoot#0 Compilation.identityOf#0
   stackSites=0 stackLocals=0
   local -1:11 path: string (const)
   callee -1:18 stdModulePath -> @stdModulePath
@@ -770,19 +772,19 @@ function Compilation.tzdataSpecifier(this: Compilation, specifier: string): stri
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: specifier
   calls: nish_str_eq
-  pointer this: size=304 writesThrough=false captured=false
+  pointer this: size=320 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function Compilation.isTzdataModule(this: Compilation, found: ResolvedModule): boolean -> @Compilation.isTzdataModule [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish_str_eq
-  pointer this: size=304 writesThrough=false captured=false
+  pointer this: size=320 writesThrough=false captured=false
   pointer found: size=32 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function Compilation.tzdataWaits(this: Compilation, found: ResolvedModule, identity: string): boolean -> @Compilation.tzdataWaits [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: identity
   calls: Compilation.isTzdataModule StringMap.get
-  pointer this: size=304 writesThrough=false captured=false passedTo=Compilation.isTzdataModule#0
+  pointer this: size=320 writesThrough=false captured=false passedTo=Compilation.isTzdataModule#0
   pointer found: size=32 writesThrough=false captured=false passedTo=Compilation.isTzdataModule#1
   stackSites=0 stackLocals=0
   callee +0:43 Compilation.isTzdataModule -> @Compilation.isTzdataModule
@@ -792,7 +794,7 @@ function Compilation.tzdataText(this: Compilation, name: string, path: string, t
   sharedWrite: via nish_read_file
   escaping: name path text
   calls: Compilation.libraryRoot isStdModule nish_array_grow nish_read_file nish_str_concat nish_str_eq normalizePath tzdataTablesText
-  pointer this: size=304 writesThrough=false captured=false passedTo=Compilation.libraryRoot#0 Compilation.libraryRoot#0 Compilation.libraryRoot#0
+  pointer this: size=320 writesThrough=false captured=false passedTo=Compilation.libraryRoot#0 Compilation.libraryRoot#0 Compilation.libraryRoot#0
   stackSites=1 stackLocals=1
   callee +0:8 isStdModule -> @isStdModule
   callee +0:20 Compilation.libraryRoot -> @Compilation.libraryRoot
@@ -810,7 +812,7 @@ function Compilation.tzdataSettle(this: Compilation): boolean -> @Compilation.tz
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: Compilation.discover Compilation.identityOf Compilation.resolveSpecifier StringMap.get StringMap.set
-  pointer this: size=304 writesThrough=true captured=false passedTo=Compilation.resolveSpecifier#0 Compilation.discover#0 Compilation.identityOf#0
+  pointer this: size=320 writesThrough=true captured=false passedTo=Compilation.resolveSpecifier#0 Compilation.discover#0 Compilation.identityOf#0
   stackSites=0 stackLocals=0
   local -10:11 found: ResolvedModule (const)
   callee -10:19 Compilation.resolveSpecifier -> @Compilation.resolveSpecifier
@@ -821,41 +823,37 @@ function Compilation.tzdataSettle(this: Compilation): boolean -> @Compilation.tz
   callee -8:37 Compilation.identityOf -> @Compilation.identityOf
   local -7:9 k: i32 (let)
   callee -4:9 StringMap.set -> @StringMap.set
-function Compilation.recordTwin(this: Compilation, picked: string, partner: string): void -> @Compilation.recordTwin [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+function Compilation.recordTwin(this: Compilation, picked: string, native: string, twin: string, twinTarget: string): void -> @Compilation.recordTwin [exported method]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
-  escaping: partner picked
-  calls: StringMap.get StringMap.set nish_array_grow
-  pointer this: size=304 writesThrough=false captured=false
+  escaping: native picked twin twinTarget
+  calls: nish_array_grow nish_panic_index nish_str_eq
+  pointer this: size=320 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-  callee -4:9 StringMap.get -> @StringMap.get
-  callee -1:5 StringMap.set -> @StringMap.set
+  local -7:9 k: i32 (let)
 function Compilation.twinMismatchOf(this: Compilation, picked: string): string -> @Compilation.twinMismatchOf [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via StringSet.add
   escaping: picked
-  calls: StringMap.get StringSet.add StringSet.has isWasmBuild nish_panic_index nish_read_file nish_str_concat twinMismatch
-  pointer this: size=304 writesThrough=false captured=false
+  calls: StringSet.add StringSet.has nish_panic_index nish_read_file nish_str_concat nish_str_eq twinMismatch
+  pointer this: size=320 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-  local +0:11 at: i32 (const)
-  callee +0:16 StringMap.get -> @StringMap.get
-  callee +1:19 StringSet.has -> @StringSet.has
-  callee +4:5 StringSet.add -> @StringSet.add
-  local +5:11 partner: string (const)
-  local +6:11 wasm: boolean (const)
-  callee +6:18 isWasmBuild -> @isWasmBuild
-  local +7:11 nativePath: string (const)
-  local +8:11 twinPath: string (const)
-  local +9:11 nativeRead: Result<string, i32> (const)
-  local +10:11 twinRead: Result<string, i32> (const)
-  local +14:11 detail: string (const)
-  callee +14:20 twinMismatch -> @twinMismatch
+  callee +0:9 StringSet.has -> @StringSet.has
+  callee +3:5 StringSet.add -> @StringSet.add
+  local +4:9 k: i32 (let)
+  local +12:15 nativePath: string (const)
+  local +13:15 twinPath: string (const)
+  local +14:15 nativeRead: Result<string, i32> (const)
+  local +15:15 twinRead: Result<string, i32> (const)
+  local +17:17 detail: string (const)
+  callee +17:26 twinMismatch -> @twinMismatch
+  local +19:19 target: string (const)
 function Compilation.resolveSpecifier(this: Compilation, dir: string, specifier: string): ResolvedModule -> @Compilation.resolveSpecifier [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=32
   sharedWrite: via hasFile
   escaping: dir specifier
-  calls: Compilation.libraryRoot Compilation.recordTwin Compilation.resolveBareSpecifier Compilation.tzdataSpecifier hasFile isNishSourceModule isStdModuleName isWasmBuild nish_alloc_struct nish_str_at nish_str_concat nish_str_eq nish_str_new resolveModule stdModuleName stdModulePath wasmTwinOf
-  pointer this: size=304 writesThrough=false captured=false passedTo=Compilation.libraryRoot#0 Compilation.tzdataSpecifier#0 Compilation.recordTwin#0 Compilation.tzdataSpecifier#0 Compilation.tzdataSpecifier#0 Compilation.resolveBareSpecifier#0
+  calls: Compilation.libraryRoot Compilation.recordTwin Compilation.resolveBareSpecifier Compilation.tzdataSpecifier hasFile isNishSourceModule isStdModuleName isWasmBuild nish_alloc_struct nish_str_at nish_str_concat nish_str_eq nish_str_new resolveModule stdModuleName stdModulePath wasmTwinOf windowsTwinOf
+  pointer this: size=320 writesThrough=false captured=false passedTo=Compilation.libraryRoot#0 Compilation.tzdataSpecifier#0 Compilation.tzdataSpecifier#0 Compilation.recordTwin#0 Compilation.recordTwin#0 Compilation.resolveBareSpecifier#0
   stackSites=0 stackLocals=0
   callee +0:9 isNishSourceModule -> @isNishSourceModule
   local +5:13 root: string (const)
@@ -868,33 +866,41 @@ function Compilation.resolveSpecifier(this: Compilation, dir: string, specifier:
   local +36:13 name: string (const)
   callee +37:31 isStdModuleName -> @isStdModuleName
   local +42:15 escaped: ResolvedModule (const)
-  local +65:13 nativePath: string (const)
-  callee +65:26 stdModulePath -> @stdModulePath
-  callee +65:40 Compilation.libraryRoot -> @Compilation.libraryRoot
-  callee +65:60 Compilation.tzdataSpecifier -> @Compilation.tzdataSpecifier
-  local +66:13 twinPath: string (const)
-  callee +66:24 wasmTwinOf -> @wasmTwinOf
-  local +67:13 wasm: boolean (const)
-  callee +67:20 isWasmBuild -> @isWasmBuild
-  local +68:13 paired: boolean (const)
-  callee +68:22 hasFile -> @hasFile
-  callee +70:9 Compilation.recordTwin -> @Compilation.recordTwin
-  local +72:13 std: ResolvedModule (const)
-  callee +76:15 wasmTwinOf -> @wasmTwinOf
-  callee +76:26 stdModuleName -> @stdModuleName
-  callee +76:40 Compilation.tzdataSpecifier -> @Compilation.tzdataSpecifier
-  callee +77:15 stdModuleName -> @stdModuleName
-  callee +77:29 Compilation.tzdataSpecifier -> @Compilation.tzdataSpecifier
-  local +84:13 resolvedPath: string (const)
-  callee +84:28 resolveModule -> @resolveModule
-  local +85:13 relative: ResolvedModule (const)
-  callee +93:12 Compilation.resolveBareSpecifier -> @Compilation.resolveBareSpecifier
+  local +67:13 nativePath: string (const)
+  callee +67:26 stdModulePath -> @stdModulePath
+  callee +67:40 Compilation.libraryRoot -> @Compilation.libraryRoot
+  callee +67:60 Compilation.tzdataSpecifier -> @Compilation.tzdataSpecifier
+  local +68:13 nativeName: string (const)
+  callee +68:26 stdModuleName -> @stdModuleName
+  callee +68:40 Compilation.tzdataSpecifier -> @Compilation.tzdataSpecifier
+  local +69:13 wasmPath: string (const)
+  callee +69:24 wasmTwinOf -> @wasmTwinOf
+  local +70:13 windowsPath: string (const)
+  callee +70:27 windowsTwinOf -> @windowsTwinOf
+  local +71:13 wasm: boolean (const)
+  callee +71:20 isWasmBuild -> @isWasmBuild
+  local +72:13 windows: boolean (const)
+  local +73:13 wasmPaired: boolean (const)
+  callee +73:26 hasFile -> @hasFile
+  local +74:13 windowsPaired: boolean (const)
+  callee +74:29 hasFile -> @hasFile
+  local +75:11 path: string (let)
+  local +76:11 moduleName: string (let)
+  callee +79:22 wasmTwinOf -> @wasmTwinOf
+  callee +82:22 windowsTwinOf -> @windowsTwinOf
+  callee +85:9 Compilation.recordTwin -> @Compilation.recordTwin
+  callee +88:9 Compilation.recordTwin -> @Compilation.recordTwin
+  local +90:13 std: ResolvedModule (const)
+  local +99:13 resolvedPath: string (const)
+  callee +99:28 resolveModule -> @resolveModule
+  local +100:13 relative: ResolvedModule (const)
+  callee +108:12 Compilation.resolveBareSpecifier -> @Compilation.resolveBareSpecifier
 function Compilation.resolveBareSpecifier(this: Compilation, dir: string, specifier: string): ResolvedModule -> @Compilation.resolveBareSpecifier [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=32
   sharedWrite: +0:7
   escaping: dir specifier
   calls: Compilation.compatCeiling Compilation.findPackageDir Compilation.identityOf Compilation.recordTwin PackageCopy.constructor StringMap.get StringMap.set columnOf describeVersion isWasmBuild joinPath lineOf manifestEngineCheck manifestEngineRange manifestMalformedAt manifestVersion nishExportEntry nish_alloc_struct nish_array_grow nish_panic_index nish_read_file nish_str_at nish_str_concat nish_str_eq nish_str_from_i32 packageConditionFor parseBareSpecifier relativePath resolvePath
-  pointer this: size=304 writesThrough=false captured=false passedTo=Compilation.findPackageDir#0 Compilation.identityOf#0 Compilation.compatCeiling#0 Compilation.recordTwin#0
+  pointer this: size=320 writesThrough=false captured=false passedTo=Compilation.findPackageDir#0 Compilation.identityOf#0 Compilation.compatCeiling#0 Compilation.recordTwin#0
   stackSites=3 stackLocals=0
   local -44:11 failed: ResolvedModule (const)
   local -43:11 parsed: BareSpecifier | null (const)
@@ -948,15 +954,17 @@ function Compilation.resolveBareSpecifier(this: Compilation, dir: string, specif
   callee +86:21 nishExportEntry -> @nishExportEntry
   callee +90:7 packageConditionFor -> @packageConditionFor
   callee +92:7 packageConditionFor -> @packageConditionFor
-  callee +95:7 Compilation.recordTwin -> @Compilation.recordTwin
-  callee +95:37 joinPath -> @joinPath
-  local +97:11 resolved: ResolvedModule (const)
+  local +95:13 partnerPath: string (const)
+  callee +95:27 joinPath -> @joinPath
+  local +96:13 wasmPicked: boolean (const)
+  callee +97:7 Compilation.recordTwin -> @Compilation.recordTwin
+  local +104:11 resolved: ResolvedModule (const)
 function Compilation.findPackageDir(this: Compilation, from: string, name: string): string | null -> @Compilation.findPackageDir [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish_read_file
   escaping: from name
   calls: basename joinPath nish_read_file nish_str_eq normalizePath parentDirectory
-  pointer this: size=304 writesThrough=false captured=false
+  pointer this: size=320 writesThrough=false captured=false
   stackSites=2 stackLocals=0
   local +0:9 dir: string (let)
   callee +0:15 normalizePath -> @normalizePath
@@ -972,7 +980,7 @@ function Compilation.markHostDescribed(this: Compilation): void -> @Compilation.
   facts: effect=write willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:11
   calls: FunctionSig.definedIn FunctionSig.foreign nish_str_eq
-  pointer this: size=304 writesThrough=false captured=false
+  pointer this: size=320 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local -7:16 unit: ModuleUnit (const)
   local -6:13 program: CheckedProgram (const)
@@ -983,7 +991,7 @@ function Compilation.check(this: Compilation): boolean -> @Compilation.check [ex
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   calls: Checker.bindImports Checker.checkBodies Checker.checkInitializerCycles Checker.closeReachableStructs Checker.drainInstantiations Checker.foldConstants Checker.makeDeferredInstantiations Checker.markBoundImplements Checker.recheckStorage Checker.resolveInitializers Compilation.analyze Compilation.checkCapabilityLock Compilation.checkParallel Compilation.declaredStructs Compilation.denyPanicSites Compilation.denyRetention Compilation.entry Compilation.keyEnumsBySymbol Compilation.markHostDescribed Compilation.nameStorage Compilation.qualifyClashingSymbols Compilation.readCapabilityPolicy Compilation.readCompat Compilation.readNetRings Compilation.readNoPanic Compilation.readRootNish Compilation.refuseCapabilities Compilation.refuseDependencyCapabilities Compilation.refuseHostlessBuiltins Compilation.refuseNarrowGrants Compilation.refuseWindowsBuiltins Compilation.rejectAsync Compilation.rejectCLibrarySymbols Compilation.rejectCollectionsClash Compilation.rejectForeignShadows Compilation.rejectInstantiatedStructClashes Compilation.rejectOverloadsInInterop Compilation.rejectRootInShim Compilation.rejectRootInWasiLoader Compilation.rejectRootWithArenas Compilation.rejectSymbolClashes Compilation.rejectWideSpreads Compilation.reportArenaLoops Compilation.reportContractBreaks Compilation.reportHostRefusals Compilation.reportHygiene Compilation.reportPortability Compilation.reportUnboundedPasses Compilation.rootManifest Compilation.settleCompactClasses DiagnosticSink.hasErrors DiagnosticSink.report Options.recordsPanics ParentTable.link RefModule.constructor StringMap.get StringSet.constructor buildModeOf forgetProofs handleDisposes handleFindings isBuiltinSpecifier layoutInlineArrays nish_alloc_struct nish_array_grow nish_panic_index noteCallerContracts noteFaultContracts noteWindowContracts proveCallSiteRanges refuseHostReferences resolvePanicSites resolveReferences spellCSymbolsApart
-  pointer this: size=304 writesThrough=true captured=false passedTo=Compilation.reportHostRefusals#0 Compilation.rootManifest#0 Compilation.readRootNish#0 Compilation.readNoPanic#0 Compilation.readCapabilityPolicy#0 Compilation.readCompat#0 Compilation.readNetRings#0 Compilation.rejectCollectionsClash#0 Compilation.qualifyClashingSymbols#0 Compilation.declaredStructs#0 Compilation.rejectSymbolClashes#0 Compilation.nameStorage#0 Compilation.entry#0 Compilation.markHostDescribed#0 Compilation.rejectRootWithArenas#0 Compilation.rejectRootInShim#0 Compilation.rejectRootInWasiLoader#0 Compilation.rejectOverloadsInInterop#0 Compilation.rejectInstantiatedStructClashes#0 Compilation.rejectAsync#0 Compilation.rejectWideSpreads#0 Compilation.rejectForeignShadows#0 Compilation.rejectCLibrarySymbols#0 Compilation.settleCompactClasses#0 Compilation.reportArenaLoops#0 Compilation.reportContractBreaks#0 Compilation.reportUnboundedPasses#0 Compilation.denyRetention#0 Compilation.checkParallel#0 Compilation.keyEnumsBySymbol#0 Compilation.analyze#0 Compilation.denyPanicSites#0 Compilation.refuseCapabilities#0 Compilation.refuseDependencyCapabilities#0 Compilation.refuseNarrowGrants#0 Compilation.refuseHostlessBuiltins#0 Compilation.refuseWindowsBuiltins#0 Compilation.checkCapabilityLock#0 Compilation.reportHygiene#0 Compilation.reportPortability#0
+  pointer this: size=320 writesThrough=true captured=false passedTo=Compilation.reportHostRefusals#0 Compilation.rootManifest#0 Compilation.readRootNish#0 Compilation.readNoPanic#0 Compilation.readCapabilityPolicy#0 Compilation.readCompat#0 Compilation.readNetRings#0 Compilation.rejectCollectionsClash#0 Compilation.qualifyClashingSymbols#0 Compilation.declaredStructs#0 Compilation.rejectSymbolClashes#0 Compilation.nameStorage#0 Compilation.entry#0 Compilation.markHostDescribed#0 Compilation.rejectRootWithArenas#0 Compilation.rejectRootInShim#0 Compilation.rejectRootInWasiLoader#0 Compilation.rejectOverloadsInInterop#0 Compilation.rejectInstantiatedStructClashes#0 Compilation.rejectAsync#0 Compilation.rejectWideSpreads#0 Compilation.rejectForeignShadows#0 Compilation.rejectCLibrarySymbols#0 Compilation.settleCompactClasses#0 Compilation.reportArenaLoops#0 Compilation.reportContractBreaks#0 Compilation.reportUnboundedPasses#0 Compilation.denyRetention#0 Compilation.checkParallel#0 Compilation.keyEnumsBySymbol#0 Compilation.analyze#0 Compilation.denyPanicSites#0 Compilation.refuseCapabilities#0 Compilation.refuseDependencyCapabilities#0 Compilation.refuseNarrowGrants#0 Compilation.refuseHostlessBuiltins#0 Compilation.refuseWindowsBuiltins#0 Compilation.checkCapabilityLock#0 Compilation.reportHygiene#0 Compilation.reportPortability#0
   stackSites=7 stackLocals=7
   callee -27:9 DiagnosticSink.hasErrors -> @DiagnosticSink.hasErrors
   callee -24:5 Compilation.reportHostRefusals -> @Compilation.reportHostRefusals
@@ -1125,7 +1133,7 @@ function Compilation.reportHygiene(this: Compilation): void -> @Compilation.repo
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via DiagnosticSink.add
   calls: DiagnosticSink.add nish_str_eq
-  pointer this: size=304 writesThrough=false captured=false
+  pointer this: size=320 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:16 unit: ModuleUnit (const)
   local +4:18 finding: Diagnostic (const)
@@ -1134,7 +1142,7 @@ function Compilation.readNoPanic(this: Compilation, source: SourceFile | null, n
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: Compilation.identityOf DiagnosticSink.report StringMap.get dirname joinPath manifestNoPanic nish_array_grow nish_panic_index nish_panic_overflow nish_str_concat nish_str_eq
-  pointer this: size=304 writesThrough=true captured=false passedTo=Compilation.identityOf#0
+  pointer this: size=320 writesThrough=true captured=false passedTo=Compilation.identityOf#0
   pointer source: size=56 writesThrough=true captured=true passedTo=DiagnosticSink.report#1
   pointer nish: size=56 writesThrough=false captured=false
   stackSites=1 stackLocals=0
@@ -1154,7 +1162,7 @@ function Compilation.readNetRings(this: Compilation, source: SourceFile | null, 
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: DiagnosticSink.report nish_panic_overflow nish_str_concat nish_str_from_i32 nish_str_new
-  pointer this: size=304 writesThrough=true captured=false
+  pointer this: size=320 writesThrough=true captured=false
   pointer source: size=56 writesThrough=true captured=true passedTo=DiagnosticSink.report#1
   pointer nish: size=56 writesThrough=false captured=false
   stackSites=0 stackLocals=0
@@ -1167,7 +1175,7 @@ function Compilation.reportHostRefusals(this: Compilation): void -> @Compilation
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:13
   calls: DiagnosticSink.report StringMap.get isBuiltinSpecifier nish_panic_index nish_str_eq
-  pointer this: size=304 writesThrough=false captured=false
+  pointer this: size=320 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local -9:16 unit: ModuleUnit (const)
   local -8:18 imp: ImportBinding (const)
@@ -1181,7 +1189,7 @@ function Compilation.hostModules(this: Compilation): StringSet -> @Compilation.h
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=8
   sharedWrite: +0:7
   calls: Compilation.identityOf Compilation.rootManifest DiagnosticSink.report StringSet.add StringSet.constructor dirname joinPath manifestHost manifestNish nish_alloc_struct nish_panic_index nish_read_file nish_str_concat
-  pointer this: size=304 writesThrough=true captured=false passedTo=Compilation.identityOf#0 Compilation.rootManifest#0 Compilation.identityOf#0
+  pointer this: size=320 writesThrough=true captured=false passedTo=Compilation.identityOf#0 Compilation.rootManifest#0 Compilation.identityOf#0
   stackSites=1 stackLocals=0
   local -16:11 out: StringSet (const)
   callee -16:17 new StringSet -> @StringSet.constructor
@@ -1209,7 +1217,7 @@ function Compilation.compatCeiling(this: Compilation, name: string, specifier: s
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: text
   calls: compatFeatureNames compatHasFeature manifestCompat manifestNish nish_str_concat nish_str_eq
-  pointer this: size=304 writesThrough=false captured=false
+  pointer this: size=320 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:11 nish: NishManifest (const)
   callee +0:18 manifestNish -> @manifestNish
@@ -1227,7 +1235,7 @@ function Compilation.settleDialect(this: Compilation, entryPath: string): void -
   sharedWrite: +0:7
   escaping: entryPath
   calls: Compilation.compatAsked Compilation.manifestDirAbove joinPath manifestCompat manifestNish nish_read_file
-  pointer this: size=304 writesThrough=false captured=false passedTo=Compilation.manifestDirAbove#0 Compilation.compatAsked#0
+  pointer this: size=320 writesThrough=false captured=false passedTo=Compilation.manifestDirAbove#0 Compilation.compatAsked#0
   stackSites=1 stackLocals=0
   local +2:13 dir: string | null (const)
   callee +2:19 Compilation.manifestDirAbove -> @Compilation.manifestDirAbove
@@ -1240,7 +1248,7 @@ function Compilation.settleDialect(this: Compilation, entryPath: string): void -
 function Compilation.compatAsked(this: Compilation, asked: ManifestCompat): string[] -> @Compilation.compatAsked [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: compatFeatureNames compatHasFeature nish_array_grow
-  pointer this: size=304 writesThrough=false captured=false
+  pointer this: size=320 writesThrough=false captured=false
   pointer asked: size=16 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:14 compatFeatureNames -> @compatFeatureNames
@@ -1251,7 +1259,7 @@ function Compilation.readCompat(this: Compilation, source: SourceFile | null, ni
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via DiagnosticSink.report
   calls: Compilation.entry DiagnosticSink.report DiagnosticSink.reportPerformance compatHasFeature compatKnownText manifestCompat nish_str_concat
-  pointer this: size=304 writesThrough=false captured=false passedTo=Compilation.entry#0
+  pointer this: size=320 writesThrough=false captured=false passedTo=Compilation.entry#0
   pointer source: size=56 writesThrough=true captured=true passedTo=DiagnosticSink.report#1
   pointer nish: size=56 writesThrough=false captured=false
   stackSites=0 stackLocals=0
@@ -1269,7 +1277,7 @@ function Compilation.rootManifest(this: Compilation): SourceFile | null -> @Comp
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via Compilation.manifestDirAbove
   calls: Compilation.entry Compilation.manifestDirAbove SourceFile.constructor joinPath nish_alloc_struct nish_read_file
-  pointer this: size=304 writesThrough=false captured=false passedTo=Compilation.manifestDirAbove#0 Compilation.entry#0
+  pointer this: size=320 writesThrough=false captured=false passedTo=Compilation.manifestDirAbove#0 Compilation.entry#0
   stackSites=1 stackLocals=0
   local +0:11 dir: string | null (const)
   callee +0:17 Compilation.manifestDirAbove -> @Compilation.manifestDirAbove
@@ -1282,7 +1290,7 @@ function Compilation.readRootNish(this: Compilation, source: SourceFile | null):
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via DiagnosticSink.report
   calls: DiagnosticSink.report manifestNish nish_str_concat
-  pointer this: size=304 writesThrough=false captured=false
+  pointer this: size=320 writesThrough=false captured=false
   pointer source: size=56 writesThrough=true captured=true passedTo=DiagnosticSink.report#1
   stackSites=0 stackLocals=0
   local +0:11 nish: NishManifest (const)
@@ -1292,7 +1300,7 @@ function Compilation.readCapabilityPolicy(this: Compilation, source: SourceFile 
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: Compilation.grantMask Compilation.policyListMask DiagnosticSink.report capabilityNames manifestCapabilities nish_array_grow nish_panic_index nish_panic_overflow nish_str_concat nish_str_eq
-  pointer this: size=304 writesThrough=true captured=false passedTo=Compilation.policyListMask#0 Compilation.policyListMask#0 Compilation.grantMask#0
+  pointer this: size=320 writesThrough=true captured=false passedTo=Compilation.policyListMask#0 Compilation.policyListMask#0 Compilation.grantMask#0
   pointer source: size=56 writesThrough=true captured=true passedTo=DiagnosticSink.report#1 Compilation.policyListMask#1 Compilation.policyListMask#1 DiagnosticSink.report#1 DiagnosticSink.report#1 Compilation.grantMask#1
   pointer nish: size=56 writesThrough=false captured=false
   stackSites=0 stackLocals=0
@@ -1318,7 +1326,7 @@ function Compilation.grantMask(this: Compilation, source: SourceFile, list: Mani
   sharedWrite: +0:13
   escaping: owner
   calls: Compilation.grantArgument DiagnosticSink.report argumentCapabilities capabilityIndex dirname everyCapabilityName gatedCapabilities nish_array_grow nish_panic_overflow nish_panic_slice nish_str_concat nish_str_eq nish_str_index_of nish_str_index_of_from nish_str_new normalizedGrant
-  pointer this: size=304 writesThrough=false captured=false passedTo=Compilation.grantArgument#0
+  pointer this: size=320 writesThrough=false captured=false passedTo=Compilation.grantArgument#0
   pointer source: size=56 writesThrough=true captured=true passedTo=DiagnosticSink.report#1 DiagnosticSink.report#1 DiagnosticSink.report#1 Compilation.grantArgument#1
   pointer list: size=24 writesThrough=false captured=false
   stackSites=0 stackLocals=0
@@ -1357,7 +1365,7 @@ function Compilation.grantArgument(this: Compilation, source: SourceFile, at: i3
   sharedWrite: via DiagnosticSink.report
   escaping: arg at base end
   calls: DiagnosticSink.report capabilityIndex findProgram nish_is_dir nish_panic_slice nish_realpath nish_str_at nish_str_concat nish_str_new numericHost resolvePath
-  pointer this: size=304 writesThrough=false captured=false
+  pointer this: size=320 writesThrough=false captured=false
   pointer source: size=56 writesThrough=true captured=true passedTo=DiagnosticSink.report#1 DiagnosticSink.report#1 DiagnosticSink.report#1
   stackSites=0 stackLocals=0
   callee +0:15 capabilityIndex -> @capabilityIndex
@@ -1375,7 +1383,7 @@ function Compilation.grantArguments(this: Compilation, g: i32, c: i32, texts: bo
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: g
   calls: nish_array_grow
-  pointer this: size=304 writesThrough=false captured=false
+  pointer this: size=320 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:11 out: string[] (const)
   local +4:9 j: i32 (let)
@@ -1383,7 +1391,7 @@ function Compilation.policyListMask(this: Compilation, source: SourceFile, list:
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via DiagnosticSink.report
   calls: DiagnosticSink.report capabilityIndex everyCapabilityName nish_panic_overflow nish_str_concat optInCapabilities unsafeModule
-  pointer this: size=304 writesThrough=false captured=false
+  pointer this: size=320 writesThrough=false captured=false
   pointer source: size=56 writesThrough=true captured=true passedTo=DiagnosticSink.report#1 DiagnosticSink.report#1
   pointer list: size=24 writesThrough=false captured=false
   stackSites=0 stackLocals=0
@@ -1405,7 +1413,7 @@ function Compilation.refuseCapabilities(this: Compilation): void -> @Compilation
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via Compilation.analyze
   calls: Compilation.analyze Compilation.entry Compilation.reportRefusal FunctionSig.definedIn allCapabilities buildModeOf deterministicRefusals functionIndex hostVisible nish_array_grow nish_str_concat nish_str_eq optInCapabilities witnessChain
-  pointer this: size=304 writesThrough=true captured=false passedTo=Compilation.analyze#0 functionIndex#0 Compilation.entry#0 Compilation.reportRefusal#0
+  pointer this: size=320 writesThrough=true captured=false passedTo=Compilation.analyze#0 functionIndex#0 Compilation.entry#0 Compilation.reportRefusal#0
   stackSites=3 stackLocals=3
   local +0:11 allow: i32 (const)
   local +1:11 deny: i32 (const)
@@ -1444,7 +1452,7 @@ function Compilation.reportRefusal(this: Compilation, source: SourceFile, site: 
   sharedWrite: via Compilation.refuseHostTzdata
   escaping: c
   calls: Compilation.refuseHostTzdata Compilation.refusedBy Compilation.refusedOnlyByDeterministic DiagnosticSink.report capabilityName deterministicReason nish_alloc_struct nish_str_concat
-  pointer this: size=304 writesThrough=true captured=false passedTo=Compilation.refusedOnlyByDeterministic#0 Compilation.refuseHostTzdata#0 Compilation.refusedBy#0
+  pointer this: size=320 writesThrough=true captured=false passedTo=Compilation.refusedOnlyByDeterministic#0 Compilation.refuseHostTzdata#0 Compilation.refusedBy#0
   pointer source: size=56 writesThrough=true captured=true passedTo=Compilation.refuseHostTzdata#1 DiagnosticSink.report#1 DiagnosticSink.report#1
   pointer site: size=40 writesThrough=false captured=false passedTo=Compilation.refuseHostTzdata#2
   pointer sig: size=336 writesThrough=false captured=false
@@ -1462,7 +1470,7 @@ function Compilation.refuseDependencyCapabilities(this: Compilation): void -> @C
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via Compilation.analyze
   calls: Compilation.analyze Compilation.reportDependencyRefusal dependencyMasks dependencyPackages dependencyWitness functionIndex gatedCapabilities nish_array_grow nish_panic_index nish_str_concat nish_str_eq
-  pointer this: size=304 writesThrough=true captured=false passedTo=dependencyPackages#0 Compilation.analyze#0 functionIndex#0 Compilation.reportDependencyRefusal#0
+  pointer this: size=320 writesThrough=true captured=false passedTo=dependencyPackages#0 Compilation.analyze#0 functionIndex#0 Compilation.reportDependencyRefusal#0
   stackSites=1 stackLocals=1
   local +0:11 reach: DependencyReach (const)
   callee +0:19 dependencyPackages -> @dependencyPackages
@@ -1490,7 +1498,7 @@ function Compilation.refuseHostlessBuiltins(this: Compilation): void -> @Compila
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via Compilation.analyze
   calls: Compilation.analyze Compilation.hostEntries Compilation.reportHostless functionIndex hostlessOnFreestandingWasm isFreestandingWasmBuild witnessChain
-  pointer this: size=304 writesThrough=true captured=false passedTo=Compilation.analyze#0 functionIndex#0 Compilation.hostEntries#0 Compilation.reportHostless#0
+  pointer this: size=320 writesThrough=true captured=false passedTo=Compilation.analyze#0 functionIndex#0 Compilation.hostEntries#0 Compilation.reportHostless#0
   stackSites=0 stackLocals=0
   callee +0:10 isFreestandingWasmBuild -> @isFreestandingWasmBuild
   local +3:11 facts: FactsTable (const)
@@ -1511,7 +1519,7 @@ function Compilation.refuseHostlessBuiltins(this: Compilation): void -> @Compila
 function Compilation.hostEntries(this: Compilation): FunctionSig[] -> @Compilation.hostEntries [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: Compilation.entry FunctionSig.definedIn nish_array_grow nish_str_eq
-  pointer this: size=304 writesThrough=false captured=false passedTo=Compilation.entry#0
+  pointer this: size=320 writesThrough=false captured=false passedTo=Compilation.entry#0
   stackSites=0 stackLocals=0
   local +0:11 judged: FunctionSig[] (const)
   local +1:11 main: FunctionSig | null (const)
@@ -1525,7 +1533,7 @@ function Compilation.refuseWindowsBuiltins(this: Compilation): void -> @Compilat
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via DiagnosticSink.report
   calls: Compilation.analyze Compilation.hostEntries Compilation.libraryRoot Compilation.reportWindows DiagnosticSink.report FactsTable.get StringMap.constructor StringMap.get StringMap.set functionIndex isBuiltinSpecifier isStdModule nish_array_grow nish_panic_index nish_str_concat nish_str_eq windowsBuiltinName windowsCallSites windowsPortStage windowsRefusal windowsRefusedModule
-  pointer this: size=304 writesThrough=true captured=false passedTo=Compilation.libraryRoot#0 Compilation.analyze#0 functionIndex#0 Compilation.hostEntries#0 Compilation.reportWindows#0
+  pointer this: size=320 writesThrough=true captured=false passedTo=Compilation.libraryRoot#0 Compilation.analyze#0 functionIndex#0 Compilation.hostEntries#0 Compilation.reportWindows#0
   stackSites=6 stackLocals=6
   local +0:16 unit: ModuleUnit (const)
   callee +1:11 isStdModule -> @isStdModule
@@ -1582,7 +1590,7 @@ function Compilation.reportWindows(this: Compilation, index: FunctionIndex, orde
   sharedWrite: via DiagnosticSink.report
   escaping: call name q
   calls: DiagnosticSink.report SourceFile.columnOf SourceFile.lineOf nish_alloc_struct nish_array_grow nish_panic_index nish_str_concat nish_str_from_i32
-  pointer this: size=304 writesThrough=false captured=false
+  pointer this: size=320 writesThrough=false captured=false
   pointer index: size=48 writesThrough=false captured=false
   pointer order: size=0 writesThrough=false captured=false
   pointer via: size=0 writesThrough=false captured=false
@@ -1610,7 +1618,7 @@ function Compilation.reportHostless(this: Compilation, source: SourceFile, site:
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via Compilation.refuseHostTzdata
   calls: Compilation.refuseHostTzdata DiagnosticSink.report nish_alloc_struct nish_array_grow nish_panic_index nish_str_concat
-  pointer this: size=304 writesThrough=true captured=false passedTo=Compilation.refuseHostTzdata#0
+  pointer this: size=320 writesThrough=true captured=false passedTo=Compilation.refuseHostTzdata#0
   pointer source: size=56 writesThrough=true captured=true passedTo=Compilation.refuseHostTzdata#1 DiagnosticSink.report#1
   pointer site: size=40 writesThrough=false captured=false passedTo=Compilation.refuseHostTzdata#2
   pointer chain: size=0 writesThrough=false captured=false
@@ -1629,7 +1637,7 @@ function Compilation.refuseHostTzdata(this: Compilation, source: SourceFile, sit
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   calls: DiagnosticSink.report nish_alloc_struct nish_arena_release nish_str_at nish_str_concat
-  pointer this: size=304 writesThrough=true captured=false
+  pointer this: size=320 writesThrough=true captured=false
   pointer source: size=56 writesThrough=true captured=true passedTo=DiagnosticSink.report#1
   pointer site: size=40 writesThrough=false captured=false
   pointer hops: size=0 writesThrough=false captured=false
@@ -1642,7 +1650,7 @@ function Compilation.reportDependencyRefusal(this: Compilation, source: SourceFi
   sharedWrite: via DiagnosticSink.report
   escaping: c name
   calls: DiagnosticSink.report capabilityName jsonQuote nish_alloc_struct nish_str_concat
-  pointer this: size=304 writesThrough=false captured=false
+  pointer this: size=320 writesThrough=false captured=false
   pointer source: size=56 writesThrough=true captured=true passedTo=DiagnosticSink.report#1
   pointer site: size=40 writesThrough=false captured=false
   pointer hops: size=0 writesThrough=false captured=false
@@ -1655,7 +1663,7 @@ function Compilation.refuseNarrowGrants(this: Compilation): void -> @Compilation
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via Compilation.refuseNarrowLiteral
   calls: Compilation.anyGrantScoped Compilation.refuseNarrowLiteral dependencyPackages literalReaches
-  pointer this: size=304 writesThrough=false captured=false passedTo=Compilation.anyGrantScoped#0 dependencyPackages#0 literalReaches#0 Compilation.refuseNarrowLiteral#0
+  pointer this: size=320 writesThrough=false captured=false passedTo=Compilation.anyGrantScoped#0 dependencyPackages#0 literalReaches#0 Compilation.refuseNarrowLiteral#0
   stackSites=0 stackLocals=0
   callee +0:10 Compilation.anyGrantScoped -> @Compilation.anyGrantScoped
   local +3:11 reach: DependencyReach (const)
@@ -1667,7 +1675,7 @@ function Compilation.refuseNarrowLiteral(this: Compilation, reach: DependencyRea
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via findProgram
   calls: Compilation.grantArguments Compilation.reportNarrowGrant beneathAny capabilityIndex dirname findProgram nish_panic_index nish_realpath nish_str_at nish_str_concat nish_str_eq nish_str_index_of nish_str_index_of_from normalizePath
-  pointer this: size=304 writesThrough=false captured=false passedTo=Compilation.grantArguments#0 Compilation.grantArguments#0 Compilation.reportNarrowGrant#0
+  pointer this: size=320 writesThrough=false captured=false passedTo=Compilation.grantArguments#0 Compilation.grantArguments#0 Compilation.reportNarrowGrant#0
   pointer reach: size=24 writesThrough=false captured=false
   pointer literal: size=32 writesThrough=false captured=false
   stackSites=0 stackLocals=0
@@ -1697,7 +1705,7 @@ function Compilation.refuseNarrowLiteral(this: Compilation, reach: DependencyRea
   callee +31:7 Compilation.reportNarrowGrant -> @Compilation.reportNarrowGrant
 function Compilation.anyGrantScoped(this: Compilation): boolean -> @Compilation.anyGrantScoped [exported method]
   facts: effect=read willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer this: size=304 writesThrough=false captured=false
+  pointer this: size=320 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:16 scoped: i32 (const)
 function Compilation.reportNarrowGrant(this: Compilation, source: SourceFile, site: Node, name: string, builtin: string, value: string, c: i32, texts: string[]): void -> @Compilation.reportNarrowGrant [exported method]
@@ -1705,7 +1713,7 @@ function Compilation.reportNarrowGrant(this: Compilation, source: SourceFile, si
   sharedWrite: via DiagnosticSink.report
   escaping: c value
   calls: DiagnosticSink.report capabilityName jsonQuote nish_alloc_struct nish_str_concat
-  pointer this: size=304 writesThrough=false captured=false
+  pointer this: size=320 writesThrough=false captured=false
   pointer source: size=56 writesThrough=true captured=true passedTo=DiagnosticSink.report#1
   pointer site: size=40 writesThrough=false captured=false
   pointer texts: size=0 writesThrough=false captured=false
@@ -1718,7 +1726,7 @@ function Compilation.checkCapabilityLock(this: Compilation): void -> @Compilatio
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: Compilation.analyze Compilation.entry Compilation.manifestDirAbove Compilation.reportArgumentGrowth Compilation.reportLockGrowth Compilation.widenedArguments DiagnosticSink.report SourceFile.constructor capabilityLockName capabilityLockText dependencyMasks dependencyPackages dependencyWitness dirname functionIndex joinPath nish_alloc_struct nish_array_grow nish_panic_index nish_read_file nish_str_concat nish_str_eq normalizePath readCapabilityLock
-  pointer this: size=304 writesThrough=true captured=false passedTo=Compilation.entry#0 Compilation.manifestDirAbove#0 dependencyPackages#0 Compilation.analyze#0 functionIndex#0 Compilation.widenedArguments#0 Compilation.reportArgumentGrowth#0 Compilation.reportLockGrowth#0
+  pointer this: size=320 writesThrough=true captured=false passedTo=Compilation.entry#0 Compilation.manifestDirAbove#0 dependencyPackages#0 Compilation.analyze#0 functionIndex#0 Compilation.widenedArguments#0 Compilation.reportArgumentGrowth#0 Compilation.reportLockGrowth#0
   stackSites=5 stackLocals=4
   local -3:11 entryPath: string (const)
   callee -3:23 Compilation.entry -> @Compilation.entry
@@ -1771,7 +1779,7 @@ function Compilation.widenedArguments(this: Compilation, lock: CapabilityLock, r
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: c g row
   calls: CapabilityLock.holds Compilation.grantArguments nish_alloc_struct nish_array_grow nish_str_concat
-  pointer this: size=304 writesThrough=false captured=false passedTo=Compilation.grantArguments#0
+  pointer this: size=320 writesThrough=false captured=false passedTo=Compilation.grantArguments#0
   pointer lock: size=72 writesThrough=false captured=false passedTo=CapabilityLock.holds#0
   stackSites=1 stackLocals=1
   local +0:11 extra: string[] (const)
@@ -1783,7 +1791,7 @@ function Compilation.reportArgumentGrowth(this: Compilation, source: SourceFile,
   sharedWrite: via DiagnosticSink.report
   escaping: c row widened
   calls: CapabilityLock.recorded DiagnosticSink.report capabilityLockName capabilityName nish_alloc_struct nish_str_concat nish_str_eq
-  pointer this: size=304 writesThrough=false captured=false
+  pointer this: size=320 writesThrough=false captured=false
   pointer source: size=56 writesThrough=true captured=true passedTo=DiagnosticSink.report#1
   pointer site: size=40 writesThrough=false captured=false
   pointer lock: size=72 writesThrough=false captured=false passedTo=CapabilityLock.recorded#0
@@ -1800,7 +1808,7 @@ function Compilation.reportLockGrowth(this: Compilation, source: SourceFile, sit
   sharedWrite: via DiagnosticSink.report
   escaping: c
   calls: DiagnosticSink.report capabilityLockName capabilityName nish_alloc_struct nish_str_concat
-  pointer this: size=304 writesThrough=false captured=false
+  pointer this: size=320 writesThrough=false captured=false
   pointer source: size=56 writesThrough=true captured=true passedTo=DiagnosticSink.report#1
   pointer site: size=40 writesThrough=false captured=false
   pointer hops: size=0 writesThrough=false captured=false
@@ -1810,7 +1818,7 @@ function Compilation.reportLockGrowth(this: Compilation, source: SourceFile, sit
   callee +4:101 capabilityLockName -> @capabilityLockName
 function Compilation.refusedOnlyByDeterministic(this: Compilation, c: i32): boolean -> @Compilation.refusedOnlyByDeterministic [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer this: size=304 writesThrough=false captured=false
+  pointer this: size=320 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:11 bit: i32 (const)
   local +1:11 allow: i32 (const)
@@ -1819,7 +1827,7 @@ function Compilation.refusedBy(this: Compilation, c: i32): string -> @Compilatio
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: c
   calls: capabilityName capabilityNames nish_alloc_struct nish_str_concat
-  pointer this: size=304 writesThrough=false captured=false
+  pointer this: size=320 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:11 bit: i32 (const)
   callee +2:26 capabilityName -> @capabilityName
@@ -1829,7 +1837,7 @@ function Compilation.manifestDirAbove(this: Compilation, path: string): string |
   sharedWrite: via nish_read_file
   escaping: path
   calls: Compilation.identityOf dirname joinPath nish_read_file nish_str_eq normalizePath parentDirectory
-  pointer this: size=304 writesThrough=false captured=false passedTo=Compilation.identityOf#0 Compilation.identityOf#0
+  pointer this: size=320 writesThrough=false captured=false passedTo=Compilation.identityOf#0 Compilation.identityOf#0
   stackSites=1 stackLocals=0
   local +0:9 dir: string (let)
   callee +0:15 dirname -> @dirname
@@ -1844,7 +1852,7 @@ function Compilation.denyPanicSites(this: Compilation, facts: FactsTable): void 
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: nish_array_grow reportDeniedPanics restatedBy
-  pointer this: size=304 writesThrough=false captured=false
+  pointer this: size=320 writesThrough=false captured=false
   pointer facts: size=24 writesThrough=false captured=false passedTo=reportDeniedPanics#3
   stackSites=0 stackLocals=0
   local -24:9 any: boolean (let)
@@ -1858,7 +1866,7 @@ function Compilation.denyRetention(this: Compilation): void -> @Compilation.deny
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: Compilation.inRootPackage DiagnosticSink.report codeFor isRetentionCode nish_array_grow nish_str_concat
-  pointer this: size=304 writesThrough=false captured=false passedTo=Compilation.inRootPackage#0
+  pointer this: size=320 writesThrough=false captured=false passedTo=Compilation.inRootPackage#0
   stackSites=0 stackLocals=0
   local -15:11 kept: Diagnostic[] (const)
   local -14:16 warning: Diagnostic (const)
@@ -1870,7 +1878,7 @@ function Compilation.denyRetention(this: Compilation): void -> @Compilation.deny
 function Compilation.inRootPackage(this: Compilation, source: SourceFile): boolean -> @Compilation.inRootPackage [exported method]
   facts: effect=read willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish_str_eq
-  pointer this: size=304 writesThrough=false captured=false
+  pointer this: size=320 writesThrough=false captured=false
   pointer source: size=56 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:16 unit: ModuleUnit (const)
@@ -1878,7 +1886,7 @@ function Compilation.keyEnumsBySymbol(this: Compilation): void -> @Compilation.k
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via CheckedProgram.keyEnumsBySymbol
   calls: CheckedProgram.keyEnumsBySymbol nish_array_grow
-  pointer this: size=304 writesThrough=false captured=false
+  pointer this: size=320 writesThrough=false captured=false
   stackSites=1 stackLocals=1
   local +0:11 every: EnumInfo[] (const)
   local +1:16 unit: ModuleUnit (const)
@@ -1889,7 +1897,7 @@ function Compilation.rejectCollectionsClash(this: Compilation): void -> @Compila
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via Compilation.reportCollectionClash
   calls: CheckedProgram.isCollections Compilation.reportCollectionClash
-  pointer this: size=304 writesThrough=false captured=false passedTo=Compilation.reportCollectionClash#0 Compilation.reportCollectionClash#0
+  pointer this: size=320 writesThrough=false captured=false passedTo=Compilation.reportCollectionClash#0 Compilation.reportCollectionClash#0
   stackSites=0 stackLocals=0
   local +0:16 unit: ModuleUnit (const)
   callee +1:12 CheckedProgram.isCollections -> @CheckedProgram.isCollections
@@ -1900,7 +1908,7 @@ function Compilation.reportCollectionClash(this: Compilation, unit: ModuleUnit, 
   sharedWrite: via DiagnosticSink.report
   escaping: name
   calls: DiagnosticSink.report declarationNameOf importsCollection nish_str_concat
-  pointer this: size=304 writesThrough=false captured=false
+  pointer this: size=320 writesThrough=false captured=false
   pointer unit: size=96 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:11 at: Node | null (const)
@@ -1913,7 +1921,7 @@ function Compilation.checkParallel(this: Compilation): void -> @Compilation.chec
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via Compilation.analyze
   calls: Compilation.analyze Compilation.checkReferenceSites Compilation.checkRegions Compilation.checkScopes Compilation.checkSecrets DiagnosticSink.report DiagnosticSink.reportPerformance allocationWarning arenaMessage bodyLockMessageFor captureReachesDstMessage escapeMessage nish_array_grow nish_panic_index nish_panic_overflow nish_str_new parallelBodyOf reachesDstMessage reduceMessage resultMessage sharedWriteMessage
-  pointer this: size=304 writesThrough=true captured=false passedTo=Compilation.analyze#0 Compilation.checkScopes#0 Compilation.checkSecrets#0 Compilation.checkRegions#0 Compilation.checkReferenceSites#0
+  pointer this: size=320 writesThrough=true captured=false passedTo=Compilation.analyze#0 Compilation.checkScopes#0 Compilation.checkSecrets#0 Compilation.checkRegions#0 Compilation.checkReferenceSites#0
   stackSites=1 stackLocals=1
   local +0:11 facts: FactsTable (const)
   callee +0:19 Compilation.analyze -> @Compilation.analyze
@@ -1950,7 +1958,7 @@ function Compilation.checkReferenceSites(this: Compilation, facts: FactsTable): 
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via DiagnosticSink.report
   calls: DiagnosticSink.report DiagnosticSink.reportPerformance FactsTable.get FunctionFacts.pointerParam FunctionSig.writtenArity StringSet.has TypeTable.isMaybe TypeTable.isNullable TypeTable.isPointer TypeTable.isRegion TypeTable.isResult TypeTable.isVector escapeJoinMessage nish_panic_index nish_panic_overflow passedOnlyTo wideSetMessage
-  pointer this: size=304 writesThrough=false captured=false
+  pointer this: size=320 writesThrough=false captured=false
   pointer facts: size=24 writesThrough=false captured=false passedTo=FactsTable.get#0 FactsTable.get#0
   stackSites=1 stackLocals=0
   local +0:16 unit: ModuleUnit (const)
@@ -1998,7 +2006,7 @@ function Compilation.checkRegions(this: Compilation, facts: FactsTable): void ->
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   calls: ChildSites.constructor ChildSites.scan DiagnosticSink.report FreshResults.constructor crossingMessage holdsRegion isChildMaker nish_alloc_struct nish_array_grow nish_str_concat parallelBodyOf regionCallFindings regionRoleOf scopeSymbol taskFindings
-  pointer this: size=304 writesThrough=false captured=false
+  pointer this: size=320 writesThrough=false captured=false
   pointer facts: size=24 writesThrough=true captured=true passedTo=FreshResults.constructor#3 regionCallFindings#2 taskFindings#2 regionCallFindings#2
   stackSites=3 stackLocals=3
   local -2:11 programs: CheckedProgram[] (const)
@@ -2064,7 +2072,7 @@ function Compilation.checkSecrets(this: Compilation, facts: FactsTable): void ->
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   calls: DiagnosticSink.report FreshResults.constructor exposeMessages nish_array_grow secretNeedMessage
-  pointer this: size=304 writesThrough=false captured=false
+  pointer this: size=320 writesThrough=false captured=false
   pointer facts: size=24 writesThrough=true captured=true passedTo=FreshResults.constructor#3 exposeMessages#1
   stackSites=2 stackLocals=2
   local -2:11 programs: CheckedProgram[] (const)
@@ -2086,7 +2094,7 @@ function Compilation.checkScopes(this: Compilation, facts: FactsTable): void -> 
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via arenaBlockFindings
   calls: DiagnosticSink.report DiagnosticSink.reportFix arenaBlockFindings arenaMessage channelSummaries destinationEdits isVoidSpawn nish_array_grow parallelBodyOf scopeFindings sharedWriteMessage taskArgumentMessage taskMutexMessageFor taskResultMessage voidTaskResultMessage
-  pointer this: size=304 writesThrough=false captured=false
+  pointer this: size=320 writesThrough=false captured=false
   pointer facts: size=24 writesThrough=true captured=true passedTo=arenaBlockFindings#2 scopeFindings#3 sharedWriteMessage#4 arenaMessage#2
   stackSites=2 stackLocals=2
   local +0:16 unit: AnalysisUnit (const)
@@ -2126,7 +2134,7 @@ function Compilation.reportArenaLoops(this: Compilation): void -> @Compilation.r
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via Compilation.analyze
   calls: Compilation.analyze Compilation.inRootPackage DiagnosticSink.reportPerformance arenaLoopFindings keptMemoryFindings loopReachedFunctions mayKeepMemory nish_array_grow
-  pointer this: size=304 writesThrough=true captured=false passedTo=Compilation.analyze#0 Compilation.inRootPackage#0
+  pointer this: size=320 writesThrough=true captured=false passedTo=Compilation.analyze#0 Compilation.inRootPackage#0
   stackSites=1 stackLocals=1
   local +0:11 facts: FactsTable (const)
   callee +0:19 Compilation.analyze -> @Compilation.analyze
@@ -2148,7 +2156,7 @@ function Compilation.reportContractBreaks(this: Compilation): void -> @Compilati
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via Compilation.analyze
   calls: Compilation.analyze DiagnosticSink.report FactsTable.get FunctionSig.definedIn StringSet.add StringSet.constructor nish_str_concat nish_str_from_i32
-  pointer this: size=304 writesThrough=true captured=false passedTo=Compilation.analyze#0
+  pointer this: size=320 writesThrough=true captured=false passedTo=Compilation.analyze#0
   stackSites=1 stackLocals=1
   local +0:11 facts: FactsTable (const)
   callee +0:19 Compilation.analyze -> @Compilation.analyze
@@ -2167,7 +2175,7 @@ function Compilation.reportUnboundedPasses(this: Compilation): void -> @Compilat
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via Compilation.analyze
   calls: CalleeDrops.constructor Compilation.analyze Compilation.inRootPackage DiagnosticSink.reportPerformance codeFor isRetentionCode nish_alloc_struct nish_array_grow unboundedPassFindings
-  pointer this: size=304 writesThrough=true captured=false passedTo=Compilation.analyze#0 Compilation.inRootPackage#0 Compilation.inRootPackage#0
+  pointer this: size=320 writesThrough=true captured=false passedTo=Compilation.analyze#0 Compilation.inRootPackage#0 Compilation.inRootPackage#0
   stackSites=1 stackLocals=1
   local +0:11 facts: FactsTable (const)
   callee +0:19 Compilation.analyze -> @Compilation.analyze
@@ -2189,7 +2197,7 @@ function Compilation.reportPortability(this: Compilation): void -> @Compilation.
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via portabilityFindings
   calls: DiagnosticSink.reportPortabilityReview portabilityFindings
-  pointer this: size=304 writesThrough=false captured=false
+  pointer this: size=320 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:16 unit: AnalysisUnit (const)
   local +1:18 finding: PortabilityFinding (const)
@@ -2199,7 +2207,7 @@ function Compilation.rejectAsync(this: Compilation): void -> @Compilation.reject
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via rejectAwaitCycles
   calls: CheckContext.error Compilation.unitOf DiagnosticSink.hasErrors FunctionSig.isAsync isWasmBuild nish_array_grow nish_panic_index nish_str_concat rejectAwaitCycles
-  pointer this: size=304 writesThrough=false captured=false passedTo=Compilation.unitOf#0 Compilation.unitOf#0
+  pointer this: size=320 writesThrough=false captured=false passedTo=Compilation.unitOf#0 Compilation.unitOf#0
   stackSites=1 stackLocals=1
   local +0:11 functions: FunctionSig[] (const)
   local +1:16 unit: ModuleUnit (const)
@@ -2217,7 +2225,7 @@ function Compilation.rejectAsync(this: Compilation): void -> @Compilation.reject
 function Compilation.unitOf(this: Compilation, fn: FunctionSig): ModuleUnit -> @Compilation.unitOf [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false returnDeref=96
   calls: Compilation.entry
-  pointer this: size=304 writesThrough=false captured=false passedTo=Compilation.entry#0
+  pointer this: size=320 writesThrough=false captured=false passedTo=Compilation.entry#0
   pointer fn: size=336 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:11 origin: SourceFile | null (const)
@@ -2227,7 +2235,7 @@ function Compilation.rejectRootWithArenas(this: Compilation): void -> @Compilati
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via DiagnosticSink.report
   calls: DiagnosticSink.report isThreadsModule nish_str_concat
-  pointer this: size=304 writesThrough=false captured=false
+  pointer this: size=320 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 arenas: boolean (let)
   local +1:16 unit: ModuleUnit (const)
@@ -2239,7 +2247,7 @@ function Compilation.rejectRootInShim(this: Compilation): void -> @Compilation.r
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via DiagnosticSink.report
   calls: DiagnosticSink.report nish_str_concat
-  pointer this: size=304 writesThrough=false captured=false
+  pointer this: size=320 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:11 opts: Options (const)
   local +4:16 unit: ModuleUnit (const)
@@ -2249,7 +2257,7 @@ function Compilation.rejectOverloadsInInterop(this: Compilation): void -> @Compi
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via Compilation.refuseOverloadedExport
   calls: Compilation.refuseOverloadedExport
-  pointer this: size=304 writesThrough=false captured=false passedTo=Compilation.refuseOverloadedExport#0
+  pointer this: size=320 writesThrough=false captured=false passedTo=Compilation.refuseOverloadedExport#0
   stackSites=0 stackLocals=0
   local +0:11 opts: Options (const)
   local +9:16 unit: ModuleUnit (const)
@@ -2260,7 +2268,7 @@ function Compilation.refuseOverloadedExport(this: Compilation, source: SourceFil
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via DiagnosticSink.report
   calls: DiagnosticSink.report nish_str_concat
-  pointer this: size=304 writesThrough=false captured=false
+  pointer this: size=320 writesThrough=false captured=false
   pointer source: size=56 writesThrough=true captured=true passedTo=DiagnosticSink.report#1
   pointer sig: size=336 writesThrough=false captured=false
   stackSites=0 stackLocals=0
@@ -2269,7 +2277,7 @@ function Compilation.rejectRootInWasiLoader(this: Compilation): void -> @Compila
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via DiagnosticSink.report
   calls: DiagnosticSink.report buildsPageModule isWasmBuild nish_str_concat
-  pointer this: size=304 writesThrough=false captured=false
+  pointer this: size=320 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:11 opts: Options (const)
   callee +1:39 isWasmBuild -> @isWasmBuild
@@ -2281,7 +2289,7 @@ function Compilation.rejectInstantiatedStructClashes(this: Compilation): void ->
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via Compilation.reportTemplateClash
   calls: Compilation.reportTemplateClash DiagnosticSink.report StringMap.constructor StringMap.get StringMap.set StringSet.add StringSet.constructor TypeTable.typeName describePackage nish_array_grow nish_panic_index nish_str_concat
-  pointer this: size=304 writesThrough=false captured=false passedTo=Compilation.reportTemplateClash#0
+  pointer this: size=320 writesThrough=false captured=false passedTo=Compilation.reportTemplateClash#0
   stackSites=5 stackLocals=5
   local +0:11 owners: StringMap (const)
   callee +0:20 new StringMap -> @StringMap.constructor
@@ -2318,7 +2326,7 @@ function Compilation.declaredStructs(this: Compilation, clashed: StringSet): Str
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=24
   sharedWrite: via StructRegistry.add
   calls: Compilation.reportTemplateClash DiagnosticSink.report StringMap.constructor StringMap.get StringMap.set StringSet.add StringSet.constructor StructRegistry.add StructRegistry.constructor TypeTable.typeName describePackage isInstantiationName nish_alloc_struct nish_array_grow nish_panic_index nish_str_concat nish_str_eq
-  pointer this: size=304 writesThrough=false captured=false passedTo=Compilation.reportTemplateClash#0
+  pointer this: size=320 writesThrough=false captured=false passedTo=Compilation.reportTemplateClash#0
   pointer clashed: size=8 writesThrough=false captured=false passedTo=StringSet.add#0
   stackSites=6 stackLocals=6
   local +0:11 declared: StructRegistry (const)
@@ -2362,7 +2370,7 @@ function Compilation.reportTemplateClash(this: Compilation, unit: ModuleUnit, te
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via DiagnosticSink.report
   calls: DiagnosticSink.report nish_panic_index nish_str_concat
-  pointer this: size=304 writesThrough=false captured=false
+  pointer this: size=320 writesThrough=false captured=false
   pointer unit: size=96 writesThrough=false captured=false
   pointer template: size=64 writesThrough=false captured=false
   stackSites=0 stackLocals=0
@@ -2371,27 +2379,27 @@ function Compilation.reportTemplateClash(this: Compilation, unit: ModuleUnit, te
   callee +2:5 DiagnosticSink.report -> @DiagnosticSink.report
 function Compilation.hasStorage(this: Compilation): boolean -> @Compilation.hasStorage [exported method]
   facts: effect=read willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer this: size=304 writesThrough=false captured=false
+  pointer this: size=320 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:16 unit: ModuleUnit (const)
   local +1:18 info: ConstInfo (const)
 function Compilation.guardsPanics(this: Compilation): boolean -> @Compilation.guardsPanics [exported method]
   facts: effect=read willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: Compilation.hasStorage
-  pointer this: size=304 writesThrough=false captured=false passedTo=Compilation.hasStorage#0
+  pointer this: size=320 writesThrough=false captured=false passedTo=Compilation.hasStorage#0
   stackSites=0 stackLocals=0
   local +0:16 unit: ModuleUnit (const)
   callee +5:12 Compilation.hasStorage -> @Compilation.hasStorage
 function Compilation.holdsRoots(this: Compilation): boolean -> @Compilation.holdsRoots [exported method]
   facts: effect=read willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer this: size=304 writesThrough=false captured=false
+  pointer this: size=320 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:16 unit: ModuleUnit (const)
   local +1:18 info: ConstInfo (const)
 function Compilation.rootSymbols(this: Compilation): string[] -> @Compilation.rootSymbols [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: buildsPageModule nish_array_grow
-  pointer this: size=304 writesThrough=false captured=false
+  pointer this: size=320 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:11 out: string[] (const)
   callee +1:10 buildsPageModule -> @buildsPageModule
@@ -2402,7 +2410,7 @@ function Compilation.nameStorage(this: Compilation): void -> @Compilation.nameSt
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:11
   calls: nish_str_concat nish_str_from_i32
-  pointer this: size=304 writesThrough=false captured=false
+  pointer this: size=320 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local -5:9 k: i32 (let)
   local -3:13 program: CheckedProgram (const)
@@ -2411,7 +2419,7 @@ function Compilation.qualifyClashingSymbols(this: Compilation, peers: CheckConte
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via Checker.qualifyClashing
   calls: Checker.qualifyClashing Compilation.entry
-  pointer this: size=304 writesThrough=false captured=false passedTo=Compilation.entry#0
+  pointer this: size=320 writesThrough=false captured=false passedTo=Compilation.entry#0
   pointer peers: size=0 writesThrough=false captured=false passedTo=Checker.qualifyClashing#1
   stackSites=0 stackLocals=0
   local +0:11 entryName: string (const)
@@ -2422,7 +2430,7 @@ function Compilation.rejectSymbolClashes(this: Compilation, clashed: StringSet):
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via DiagnosticSink.report
   calls: Compilation.entry Compilation.reportForeignMismatch DiagnosticSink.report FunctionSig.definedIn FunctionSig.foreign StringMap.constructor StringMap.get StringMap.set StringSet.has clashMessage nameNode nish_array_grow nish_panic_index nish_str_concat nish_str_eq sameSignature templateSymbol
-  pointer this: size=304 writesThrough=false captured=false passedTo=Compilation.entry#0 Compilation.reportForeignMismatch#0
+  pointer this: size=320 writesThrough=false captured=false passedTo=Compilation.entry#0 Compilation.reportForeignMismatch#0
   pointer clashed: size=8 writesThrough=false captured=false passedTo=StringSet.has#0
   stackSites=6 stackLocals=6
   local +0:11 owners: StringMap (const)
@@ -2469,7 +2477,7 @@ function Compilation.reportForeignMismatch(this: Compilation, unit: ModuleUnit, 
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via DiagnosticSink.report
   calls: DiagnosticSink.report nameNode nish_str_concat signatureText
-  pointer this: size=304 writesThrough=false captured=false
+  pointer this: size=320 writesThrough=false captured=false
   pointer unit: size=96 writesThrough=false captured=false
   pointer sig: size=336 writesThrough=false captured=false passedTo=nameNode#0 signatureText#1
   pointer previousSig: size=336 writesThrough=false captured=false passedTo=signatureText#1
@@ -2484,7 +2492,7 @@ function Compilation.rejectWideSpreads(this: Compilation): void -> @Compilation.
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via Compilation.reportWideSpread
   calls: CheckedProgram.struct Compilation.reportWideSpread StringSet.add StringSet.constructor StringSet.has TypeTable.nameOf implementsDeclaration nish_array_grow nish_panic_index nish_str_concat nish_str_from_i32
-  pointer this: size=304 writesThrough=false captured=false passedTo=Compilation.reportWideSpread#0
+  pointer this: size=320 writesThrough=false captured=false passedTo=Compilation.reportWideSpread#0
   stackSites=2 stackLocals=2
   local +0:11 classes: StructInfo[] (const)
   local +1:16 unit: ModuleUnit (const)
@@ -2507,7 +2515,7 @@ function Compilation.reportWideSpread(this: Compilation, copy: SpreadCopy, cls: 
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via DiagnosticSink.report
   calls: DiagnosticSink.report TypeTable.typeName nish_str_concat
-  pointer this: size=304 writesThrough=false captured=false
+  pointer this: size=320 writesThrough=false captured=false
   pointer copy: size=32 writesThrough=false captured=false
   pointer cls: size=184 writesThrough=false captured=false
   stackSites=0 stackLocals=0
@@ -2518,7 +2526,7 @@ function Compilation.rejectForeignShadows(this: Compilation): void -> @Compilati
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via Compilation.reportForeignShadow
   calls: Compilation.reportForeignShadow FunctionSig.definedIn FunctionSig.foreign StringMap.constructor StringMap.get StringMap.has StringMap.set nish_array_grow
-  pointer this: size=304 writesThrough=false captured=false passedTo=Compilation.reportForeignShadow#0
+  pointer this: size=320 writesThrough=false captured=false passedTo=Compilation.reportForeignShadow#0
   stackSites=2 stackLocals=2
   local +0:11 declared: StringMap (const)
   callee +0:22 new StringMap -> @StringMap.constructor
@@ -2540,7 +2548,7 @@ function Compilation.reportForeignShadow(this: Compilation, unit: ModuleUnit, si
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via DiagnosticSink.report
   calls: DiagnosticSink.report nameNode nish_str_concat
-  pointer this: size=304 writesThrough=false captured=false
+  pointer this: size=320 writesThrough=false captured=false
   pointer unit: size=96 writesThrough=false captured=false
   pointer sig: size=336 writesThrough=false captured=false passedTo=nameNode#0
   pointer declarer: size=96 writesThrough=false captured=false
@@ -2552,7 +2560,7 @@ function Compilation.rejectCLibrarySymbols(this: Compilation): void -> @Compilat
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via DiagnosticSink.report
   calls: Compilation.hasStorage DiagnosticSink.report FunctionSig.definedIn FunctionSig.foreign buildsWasmModule isCLibrarySymbol isCReservedSymbol nameNode nish_str_concat nish_str_eq reservedPrefixText
-  pointer this: size=304 writesThrough=false captured=false passedTo=Compilation.hasStorage#0
+  pointer this: size=320 writesThrough=false captured=false passedTo=Compilation.hasStorage#0
   stackSites=0 stackLocals=0
   local +0:11 wasmModule: boolean (const)
   callee +0:24 buildsWasmModule -> @buildsWasmModule
@@ -2575,7 +2583,7 @@ function Compilation.rejectCLibrarySymbols(this: Compilation): void -> @Compilat
 function Compilation.isUnusedArrayModule(this: Compilation, unit: ModuleUnit): boolean -> @Compilation.isUnusedArrayModule [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: isArrayModule isCollectionsModule isUnusedArrayImport nish_str_eq
-  pointer this: size=304 writesThrough=false captured=false
+  pointer this: size=320 writesThrough=false captured=false
   pointer unit: size=96 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 specifier: string (let)
@@ -2588,7 +2596,7 @@ function Compilation.analyze(this: Compilation): FactsTable -> @Compilation.anal
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=24
   sharedWrite: +0:9
   calls: AnalysisUnit.constructor Compilation.entry Compilation.holdsRoots analyzeFunctions nish_alloc_struct nish_array_grow
-  pointer this: size=304 writesThrough=true captured=false passedTo=Compilation.entry#0 Compilation.holdsRoots#0
+  pointer this: size=320 writesThrough=true captured=false passedTo=Compilation.entry#0 Compilation.holdsRoots#0
   stackSites=0 stackLocals=0
   local -11:11 done: FactsTable | null (const)
   local -7:11 units: AnalysisUnit[] (const)
@@ -2606,7 +2614,7 @@ function Compilation.panicsText(this: Compilation): string -> @Compilation.panic
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via Compilation.analyze
   calls: Compilation.analyze panicsJson
-  pointer this: size=304 writesThrough=true captured=false passedTo=Compilation.analyze#0
+  pointer this: size=320 writesThrough=true captured=false passedTo=Compilation.analyze#0
   stackSites=0 stackLocals=0
   local +0:11 facts: FactsTable (const)
   callee +0:19 Compilation.analyze -> @Compilation.analyze
@@ -2615,7 +2623,7 @@ function Compilation.arenaText(this: Compilation): string -> @Compilation.arenaT
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via Compilation.analyze
   calls: Compilation.analyze arenaJson
-  pointer this: size=304 writesThrough=true captured=false passedTo=Compilation.analyze#0
+  pointer this: size=320 writesThrough=true captured=false passedTo=Compilation.analyze#0
   stackSites=0 stackLocals=0
   local +0:11 facts: FactsTable (const)
   callee +0:19 Compilation.analyze -> @Compilation.analyze
@@ -2624,7 +2632,7 @@ function Compilation.explainMemoryText(this: Compilation): string -> @Compilatio
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via Compilation.analyze
   calls: Compilation.analyze Compilation.inRootPackage MemoryReport.constructor SourceFile.columnOf SourceFile.lineOf StringBuilder.add StringBuilder.constructor StringBuilder.toText explainMemory nish_str_concat nish_str_from_i32
-  pointer this: size=304 writesThrough=true captured=false passedTo=Compilation.analyze#0 Compilation.inRootPackage#0
+  pointer this: size=320 writesThrough=true captured=false passedTo=Compilation.analyze#0 Compilation.inRootPackage#0
   stackSites=2 stackLocals=2
   local +0:11 facts: FactsTable (const)
   callee +0:19 Compilation.analyze -> @Compilation.analyze
@@ -2649,7 +2657,7 @@ function Compilation.explainLayoutText(this: Compilation): string -> @Compilatio
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via Compilation.decideLayout
   calls: Compilation.decideLayout
-  pointer this: size=304 writesThrough=false captured=false passedTo=Compilation.decideLayout#0
+  pointer this: size=320 writesThrough=false captured=false passedTo=Compilation.decideLayout#0
   stackSites=0 stackLocals=0
   local +0:11 decision: LayoutReport | null (const)
   callee +1:48 Compilation.decideLayout -> @Compilation.decideLayout
@@ -2657,7 +2665,7 @@ function Compilation.decideLayout(this: Compilation): LayoutReport -> @Compilati
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=24
   sharedWrite: via explainLayout
   calls: Compilation.keepsPointers Compilation.libraryRoot LayoutModule.constructor explainLayout isStdModule nish_alloc_struct nish_array_grow
-  pointer this: size=304 writesThrough=false captured=false passedTo=Compilation.libraryRoot#0 Compilation.keepsPointers#0
+  pointer this: size=320 writesThrough=false captured=false passedTo=Compilation.libraryRoot#0 Compilation.keepsPointers#0
   stackSites=1 stackLocals=1
   local +0:11 modules: LayoutModule[] (const)
   local +1:16 unit: ModuleUnit (const)
@@ -2670,14 +2678,14 @@ function Compilation.keepsPointers(this: Compilation): string -> @Compilation.ke
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: via nish_getenv
   calls: buildsPageModule nish_arena_mark nish_arena_release nish_getenv
-  pointer this: size=304 writesThrough=false captured=false
+  pointer this: size=320 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:9 buildsPageModule -> @buildsPageModule
 function Compilation.settleCompactClasses(this: Compilation): void -> @Compilation.settleCompactClasses [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: Compilation.decideLayout StringSet.add StringSet.constructor StringSet.has computeLayout
-  pointer this: size=304 writesThrough=true captured=false passedTo=Compilation.decideLayout#0
+  pointer this: size=320 writesThrough=true captured=false passedTo=Compilation.decideLayout#0
   stackSites=1 stackLocals=1
   local -1:11 decision: LayoutReport (const)
   callee -1:22 Compilation.decideLayout -> @Compilation.decideLayout
@@ -2698,12 +2706,12 @@ function Compilation.settleCompactClasses(this: Compilation): void -> @Compilati
   callee +32:9 computeLayout -> @computeLayout
 function Compilation.libraryRoot(this: Compilation): string -> @Compilation.libraryRoot [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer this: size=304 writesThrough=false captured=false
+  pointer this: size=320 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function Compilation.libraryUnits(this: Compilation, units: AnalysisUnit[]): AnalysisUnit[] -> @Compilation.libraryUnits [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: CheckedProgram.isCollections CheckedProgram.isFailure CheckedProgram.isMathLibrary CheckedProgram.isRegionLibrary CheckedProgram.isSecretLibrary nish_array_grow
-  pointer this: size=304 writesThrough=false captured=false
+  pointer this: size=320 writesThrough=false captured=false
   pointer units: size=0 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:11 out: AnalysisUnit[] (const)
@@ -2717,7 +2725,7 @@ function Compilation.libraryUnits(this: Compilation, units: AnalysisUnit[]): Ana
 function Compilation.writesOutput(this: Compilation, unit: ModuleUnit): boolean -> @Compilation.writesOutput [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: CheckedProgram.writesNoOutput
-  pointer this: size=304 writesThrough=false captured=false
+  pointer this: size=320 writesThrough=false captured=false
   pointer unit: size=96 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:34 CheckedProgram.writesNoOutput -> @CheckedProgram.writesNoOutput
@@ -2725,7 +2733,7 @@ function Compilation.sandboxWidened(this: Compilation, caps: i32): i32 -> @Compi
   facts: effect=read willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: caps
   calls: capabilityIndex
-  pointer this: size=304 writesThrough=false captured=false
+  pointer this: size=320 writesThrough=false captured=false
   stackSites=1 stackLocals=0
   local +0:11 allow: i32 (const)
   callee +1:23 capabilityIndex -> @capabilityIndex
@@ -2737,7 +2745,7 @@ function Compilation.narrowSandbox(this: Compilation, facts: FactsTable): void -
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:11
   calls: Compilation.anyGrantScoped addOnce capabilityIndex dependencyMasks dependencyPackages functionIndex nish_array_grow nish_panic_index nish_str_at nish_str_concat nish_str_eq programInterpreter rootReach
-  pointer this: size=304 writesThrough=false captured=false passedTo=Compilation.anyGrantScoped#0 dependencyPackages#0 functionIndex#0 rootReach#0
+  pointer this: size=320 writesThrough=false captured=false passedTo=Compilation.anyGrantScoped#0 dependencyPackages#0 functionIndex#0 rootReach#0
   pointer facts: size=24 writesThrough=false captured=false passedTo=functionIndex#1 rootReach#1
   stackSites=3 stackLocals=2
   local -88:11 caps: i32 (const)
@@ -2778,7 +2786,7 @@ function Compilation.narrowSandbox(this: Compilation, facts: FactsTable): void -
   local -2:15 value: string (const)
 function Compilation.compressesLinks(this: Compilation): boolean -> @Compilation.compressesLinks [exported method]
   facts: effect=read willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer this: size=304 writesThrough=false captured=false
+  pointer this: size=320 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:16 unit: ModuleUnit (const)
   local +4:18 info: StructInfo (const)
@@ -2786,7 +2794,7 @@ function Compilation.emit(this: Compilation): EmittedModule[] -> @Compilation.em
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   calls: AsyncRegistry.constructor Compilation.analyze Compilation.compressesLinks Compilation.entry Compilation.guardsPanics Compilation.libraryUnits Compilation.narrowSandbox Compilation.outputStems Compilation.rootSymbols Compilation.sandboxWidened Compilation.writesOutput EmittedModule.constructor FactsTable.get capabilityIndex emitProgram finalizeAsync nish_alloc_struct nish_array_grow
-  pointer this: size=304 writesThrough=true captured=false passedTo=Compilation.analyze#0 Compilation.entry#0 Compilation.sandboxWidened#0 Compilation.narrowSandbox#0 Compilation.guardsPanics#0 Compilation.compressesLinks#0 Compilation.rootSymbols#0 Compilation.outputStems#0 Compilation.libraryUnits#0 Compilation.writesOutput#0
+  pointer this: size=320 writesThrough=true captured=false passedTo=Compilation.analyze#0 Compilation.entry#0 Compilation.sandboxWidened#0 Compilation.narrowSandbox#0 Compilation.guardsPanics#0 Compilation.compressesLinks#0 Compilation.rootSymbols#0 Compilation.outputStems#0 Compilation.libraryUnits#0 Compilation.writesOutput#0
   stackSites=0 stackLocals=0
   local -7:11 facts: FactsTable (const)
   callee -7:19 Compilation.analyze -> @Compilation.analyze
@@ -2824,7 +2832,7 @@ function Compilation.emit(this: Compilation): EmittedModule[] -> @Compilation.em
 function Compilation.outputStems(this: Compilation): string[] -> @Compilation.outputStems [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: Compilation.entry Compilation.writesOutput StringMap.constructor StringMap.get StringMap.set StringSet.add StringSet.constructor StringSet.has basenameWithout dirname nish_array_grow nish_panic_overflow nish_str_concat nish_str_from_i32 pathStem
-  pointer this: size=304 writesThrough=false captured=false passedTo=Compilation.writesOutput#0 Compilation.entry#0 Compilation.writesOutput#0
+  pointer this: size=320 writesThrough=false captured=false passedTo=Compilation.writesOutput#0 Compilation.entry#0 Compilation.writesOutput#0
   stackSites=2 stackLocals=2
   local +0:11 counts: StringMap (const)
   callee +0:20 new StringMap -> @StringMap.constructor

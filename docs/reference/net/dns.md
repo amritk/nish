@@ -138,9 +138,11 @@ Private helpers share the importing program's flat symbol namespace
 
 Reads the system's resolver settings the way `resolveHost` does:
 `/etc/resolv.conf` into `config` (a missing file means the defaults) and
-`/etc/hosts` into `hosts` (a missing file adds no entry). A driver of its
-own, such as the async `fetch`'s, starts from this so every lookup in a
-program honours the same files. Both reads are synchronous file reads.
+`/etc/hosts` into `hosts` (a missing file adds no entry). On Windows the
+settings are `GetNetworkParams`'s and the hosts file is the one under
+`%SystemRoot%` (`nish/net/dns-host`). A driver of its own, such as the
+async `fetch`'s, starts from this so every lookup in a program honours the
+same settings. Both reads are synchronous.
 
 ```ts
 const dnsLoadSystem: (
@@ -151,8 +153,8 @@ const dnsLoadSystem: (
 
 <scalar-field name="config" type="DnsConfig | null" required>
 
-A fresh `DnsConfig` to fill, or null to leave
-  `/etc/resolv.conf` unread (a caller with a configuration of its own).
+A fresh `DnsConfig` to fill, or null to leave the resolver
+  settings unread (a caller with a configuration of its own).
 
 </scalar-field>
 

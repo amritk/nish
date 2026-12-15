@@ -39754,14 +39754,17 @@ function sameKey<string>(a: string, b: string): boolean -> @nish.sameKey$str [in
 module std/crypto/pki-roots.ts [package nish]
 import readdirSync from "nish:fs" -> builtin readdirSync
 import readFileSync from "nish:fs" -> builtin readFileSync
-import realpathSync from "nish:fs" -> builtin realpathSync
 import getenv from "nish:process" -> builtin getenv
+import pkiRootsHostListSeparator from "nish/crypto/pki-roots-host" -> function @nish.pkiRootsHostListSeparator
+import pkiRootsHostRegular from "nish/crypto/pki-roots-host" -> function @nish.pkiRootsHostRegular
+import pkiRootsHostStore from "nish/crypto/pki-roots-host" -> function @nish.pkiRootsHostStore
 import X509Certificate from "nish/crypto/x509" -> struct X509Certificate
 import pemToDer from "nish/crypto/x509" -> function @nish.pemToDer
 import x509ParseCertificate from "nish/crypto/x509" -> function @nish.x509ParseCertificate
 import Set from "nish/collections" -> generic class Set
 const PKI_ROOTS_MAX_FILE_BYTES: i32 = 16777216 [exported]
 const PKI_ROOTS_MAX_FILES: i32 = 4096 [exported]
+const PKI_ROOTS_SYSTEM_STORE: string = "<system store>" [exported]
 const PKI_ROOTS_MAX_ROOTS: i32 = 4096 [exported]
 const PKI_ROOTS_MAX_SKIPPED: i32 = 2147483647 [exported]
 const PKI_SYSTEM_DIR: string = "/etc/ssl/certs" [exported]
@@ -39861,24 +39864,17 @@ function pkiRootsSplit(load: PkiRootsLoad, text: string): void -> @nish.pkiRoots
   callee +32:9 pkiRootsSkip -> @nish.pkiRootsSkip
   callee +37:7 pkiRootsBlock -> @nish.pkiRootsBlock
   callee +43:5 pkiRootsSkip -> @nish.pkiRootsSkip
-function pkiRootsRegular(path: string): string | null -> @nish.pkiRootsRegular
-  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via nish_realpath
-  calls: nish_lstat_owner_mode nish_realpath
-  stackSites=0 stackLocals=0
-  local +0:9 real: string | null (const)
-  local +4:9 om: i64 (const)
 function pkiRootsFile(load: PkiRootsLoad, path: string): boolean -> @nish.pkiRootsFile
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
   escaping: path
-  calls: nish.pkiRootsRegular nish.pkiRootsSkip nish.pkiRootsSplit nish_array_grow nish_read_file
+  calls: nish.pkiRootsHostRegular nish.pkiRootsSkip nish.pkiRootsSplit nish_array_grow nish_read_file
   pointer load: size=24 writesThrough=true captured=false passedTo=nish.pkiRootsSkip#0 nish.pkiRootsSkip#0 nish.pkiRootsSplit#0
   stackSites=0 stackLocals=0
   local -14:9 files: i32 (const)
   callee -12:5 pkiRootsSkip -> @nish.pkiRootsSkip
   local -9:9 real: string | null (const)
-  callee -9:31 pkiRootsRegular -> @nish.pkiRootsRegular
+  callee -9:31 pkiRootsHostRegular -> @nish.pkiRootsHostRegular
   local -5:9 read: Result<string, i32> (const)
   local -1:9 text: string (const)
   callee +3:5 pkiRootsSkip -> @nish.pkiRootsSkip
@@ -39916,13 +39912,22 @@ function pkiRootsDir(load: PkiRootsLoad, dir: string): void -> @nish.pkiRootsDir
   callee +8:9 pkiRootsDirEntry -> @nish.pkiRootsDirEntry
   callee +9:7 pkiRootsFile -> @nish.pkiRootsFile
 function pkiLoadRoots(file: string | null, dirs: string[], bundles: string[]): PkiRoots -> @nish.pkiLoadRoots [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=24
+  sharedWrite: via nish.pkiRootsRead
+  escaping: file
+  calls: nish.pkiRootsRead
+  pointer dirs: size=0 writesThrough=true captured=false passedTo=nish.pkiRootsRead#1
+  pointer bundles: size=0 writesThrough=true captured=false passedTo=nish.pkiRootsRead#2
+  stackSites=0 stackLocals=0
+  callee +0:3 pkiRootsRead -> @nish.pkiRootsRead
+function pkiRootsRead(file: string | null, dirs: string[], bundles: string[]): PkiRootsLoad -> @nish.pkiRootsRead
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=24
   sharedWrite: via nish.pkiRootsFile
   escaping: file
-  calls: nish.PkiRootsLoad.constructor nish.pkiRootsDir nish.pkiRootsFile
+  calls: nish.PkiRootsLoad.constructor nish.pkiRootsDir nish.pkiRootsFile nish_alloc_struct
   pointer dirs: size=0 writesThrough=true captured=false
   pointer bundles: size=0 writesThrough=true captured=false
-  stackSites=1 stackLocals=1
+  stackSites=0 stackLocals=0
   local +0:9 load: PkiRootsLoad (const)
   callee +0:30 new PkiRootsLoad -> @nish.PkiRootsLoad.constructor
   callee +2:5 pkiRootsFile -> @nish.pkiRootsFile
@@ -39932,25 +39937,32 @@ function pkiLoadRoots(file: string | null, dirs: string[], bundles: string[]): P
   callee +10:5 pkiRootsDir -> @nish.pkiRootsDir
 function pkiRootsSplitDirs(list: string): string[] -> @nish.pkiRootsSplitDirs
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
-  calls: nish_array_grow nish_str_new
+  calls: nish.pkiRootsHostListSeparator nish_array_grow nish_str_new
   stackSites=0 stackLocals=0
-  local +0:9 out: string[] (const)
-  local +1:7 start: i32 (let)
-  local +2:12 i: i32 (let)
-  local +10:9 n: i32 (const)
+  local +0:9 sep: i32 (const)
+  callee +0:20 pkiRootsHostListSeparator -> @nish.pkiRootsHostListSeparator
+  local +1:9 out: string[] (const)
+  local +2:7 start: i32 (let)
+  local +3:12 i: i32 (let)
+  local +11:9 n: i32 (const)
 function pkiLoadRootsFor(certFile: string | null, certDir: string | null, dirs: string[], bundles: string[]): PkiRoots -> @nish.pkiLoadRootsFor [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=24
-  sharedWrite: via nish.pkiLoadRoots
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=24
+  sharedWrite: +0:7
   escaping: certDir certFile
-  calls: nish.pkiLoadRoots nish.pkiRootsSplitDirs
-  pointer dirs: size=0 writesThrough=true captured=false passedTo=nish.pkiLoadRoots#1
-  pointer bundles: size=0 writesThrough=true captured=false passedTo=nish.pkiLoadRoots#2
+  calls: nish.pkiLoadRoots nish.pkiRootsHostStore nish.pkiRootsKeep nish.pkiRootsRead nish.pkiRootsSplitDirs nish_array_grow
+  pointer dirs: size=0 writesThrough=true captured=false passedTo=nish.pkiRootsRead#1
+  pointer bundles: size=0 writesThrough=true captured=false passedTo=nish.pkiRootsRead#2
   stackSites=2 stackLocals=0
-  local +0:9 file: string | null (const)
-  local +1:9 dir: string | null (const)
-  callee +3:12 pkiLoadRoots -> @nish.pkiLoadRoots
-  callee +5:10 pkiLoadRoots -> @nish.pkiLoadRoots
-  callee +5:49 pkiRootsSplitDirs -> @nish.pkiRootsSplitDirs
+  local -6:9 file: string | null (const)
+  local -5:9 dir: string | null (const)
+  local -3:11 load: PkiRootsLoad (const)
+  callee -3:32 pkiRootsRead -> @nish.pkiRootsRead
+  local -2:11 store: u8[][] (const)
+  callee -2:27 pkiRootsHostStore -> @nish.pkiRootsHostStore
+  local +1:18 der: u8[] (const)
+  callee +2:9 pkiRootsKeep -> @nish.pkiRootsKeep
+  callee +7:10 pkiLoadRoots -> @nish.pkiLoadRoots
+  callee +7:49 pkiRootsSplitDirs -> @nish.pkiRootsSplitDirs
 function pkiLoadSystemRoots(): PkiRoots -> @nish.pkiLoadSystemRoots [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=24
   sharedWrite: via nish.pkiLoadRootsFor
@@ -39958,6 +39970,21 @@ function pkiLoadSystemRoots(): PkiRoots -> @nish.pkiLoadSystemRoots [exported]
   stackSites=1 stackLocals=0
   callee +0:3 pkiLoadRootsFor -> @nish.pkiLoadRootsFor
   callee +0:86 pkiSystemBundles -> @nish.pkiSystemBundles
+module std/crypto/pki-roots-host.ts [package nish]
+import realpathSync from "nish:fs" -> builtin realpathSync
+function pkiRootsHostRegular(path: string): string | null -> @nish.pkiRootsHostRegular [exported]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish_realpath
+  calls: nish_lstat_owner_mode nish_realpath
+  stackSites=0 stackLocals=0
+  local +0:9 real: string | null (const)
+  local +4:9 om: i64 (const)
+function pkiRootsHostListSeparator(): i32 -> @nish.pkiRootsHostListSeparator [exported]
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  stackSites=0 stackLocals=0
+function pkiRootsHostStore(): u8[][] -> @nish.pkiRootsHostStore [exported]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  stackSites=0 stackLocals=0
 module std/net/router.ts [package nish]
 import uncheckedGet from "nish:unsafe" -> builtin uncheckedGet
 import wrappingAdd from "nish:unsafe" -> builtin wrappingAdd

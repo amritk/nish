@@ -2260,6 +2260,36 @@
                           ]
                         }
                       },
+                      "/dns-host": {
+                        "type": "page",
+                        "title": "dns-host",
+                        "filepath": "docs/reference/net/dns-host.md",
+                        "head": {
+                          "title": "dns-host · Nish",
+                          "meta": [{ "property": "og:title", "content": "dns-host" }],
+                          "links": [
+                            {
+                              "rel": "canonical",
+                              "href": "https://nishlang.com/reference/library/net/dns-host"
+                            }
+                          ]
+                        }
+                      },
+                      "/dns-host.windows": {
+                        "type": "page",
+                        "title": "dns-host.windows",
+                        "filepath": "docs/reference/net/dns-host.windows.md",
+                        "head": {
+                          "title": "dns-host.windows · Nish",
+                          "meta": [{ "property": "og:title", "content": "dns-host.windows" }],
+                          "links": [
+                            {
+                              "rel": "canonical",
+                              "href": "https://nishlang.com/reference/library/net/dns-host.windows"
+                            }
+                          ]
+                        }
+                      },
                       "/dns-message": {
                         "type": "page",
                         "title": "dns-message",
@@ -3300,6 +3330,36 @@
                             {
                               "rel": "canonical",
                               "href": "https://nishlang.com/reference/library/crypto/pki-roots"
+                            }
+                          ]
+                        }
+                      },
+                      "/pki-roots-host": {
+                        "type": "page",
+                        "title": "pki-roots-host",
+                        "filepath": "docs/reference/crypto/pki-roots-host.md",
+                        "head": {
+                          "title": "pki-roots-host · Nish",
+                          "meta": [{ "property": "og:title", "content": "pki-roots-host" }],
+                          "links": [
+                            {
+                              "rel": "canonical",
+                              "href": "https://nishlang.com/reference/library/crypto/pki-roots-host"
+                            }
+                          ]
+                        }
+                      },
+                      "/pki-roots-host.windows": {
+                        "type": "page",
+                        "title": "pki-roots-host.windows",
+                        "filepath": "docs/reference/crypto/pki-roots-host.windows.md",
+                        "head": {
+                          "title": "pki-roots-host.windows · Nish",
+                          "meta": [{ "property": "og:title", "content": "pki-roots-host.windows" }],
+                          "links": [
+                            {
+                              "rel": "canonical",
+                              "href": "https://nishlang.com/reference/library/crypto/pki-roots-host.windows"
                             }
                           ]
                         }
