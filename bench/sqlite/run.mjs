@@ -41,6 +41,12 @@
 //                                  still WAL and synchronous=NORMAL
 //                                  (docs/sqlite-vfs.md)
 //                 With --validate, the variant must read what every side reads.
+//     --cpu V     every Nish build (the build, its copy, a variant, --base's
+//                 and --threads') linked with --cpu V, and every C twin
+//                 compiled with -march=V: a variant or --base timed at one CPU
+//                 level against the build at the same level. Not with a
+//                 variant that sets its own (x86-64-v3, pgo-x86-64-v3,
+//                 c-native)
 //     --base REV  the variant is main.ts built by the same compiler against
 //                 commit REV's std/ and runtime/ (and its scripts/build.sh),
 //                 checked out in a git worktree under build/bench/sqlite/ and
@@ -140,6 +146,7 @@ let rust = true
 let variant = null
 let baseRev = null
 let only = null
+let cpuLevel = null
 const argv = nishc.rest
 for (let i = 2; i < argv.length; i++) {
   if (argv[i] === "--rounds") {
@@ -154,6 +161,11 @@ for (let i = 2; i < argv.length; i++) {
     baseRev = argv[++i]
     if (baseRev === undefined) {
       fail("--base needs a commit")
+    }
+  } else if (argv[i] === "--cpu") {
+    cpuLevel = argv[++i]
+    if (cpuLevel === undefined || !/^[a-z0-9-]+$/.test(cpuLevel)) {
+      fail("--cpu needs a CPU level, such as x86-64-v3")
     }
   } else if (argv[i] === "--only") {
     only = (argv[++i] ?? "").split(",").filter((w) => w !== "")
@@ -187,6 +199,15 @@ const VARIANTS = {
 if (variant !== null && !Object.hasOwn(VARIANTS, variant)) {
   fail(`--variant takes ${Object.keys(VARIANTS).join(", ")}, not ${variant}`)
 }
+if (
+  cpuLevel !== null &&
+  variant !== null &&
+  (VARIANTS[variant].cpu?.length > 0 || VARIANTS[variant].native)
+) {
+  fail(`--cpu and --variant ${variant} each set the CPU level; pass one of them`)
+}
+/** What --cpu adds to every Nish build's options. */
+const cpuArgs = cpuLevel === null ? [] : ["--cpu", cpuLevel]
 if (baseRev !== null) {
   if (variant !== null) {
     fail("--base and --variant each add the one variant; pass one of them")
@@ -315,6 +336,7 @@ const CFLAGS = [
   "-fno-asynchronous-unwind-tables",
   "-fno-unwind-tables",
   "-fno-plt",
+  ...(cpuLevel === null ? [] : [`-march=${cpuLevel}`]),
 ]
 const SQLITE_DEFS = [
   "-DSQLITE_DQS=0",
@@ -411,7 +433,15 @@ const nishBuild = (out, extra, what, compiler = nishc) => {
   fs.rmSync(ir, { recursive: true, force: true })
   run(
     compiler.cmd,
-    compileArgv(compiler, [path.join(here, "main.ts"), "-o", `${ir}${path.sep}`, "--link", out, ...extra]),
+    compileArgv(compiler, [
+      path.join(here, "main.ts"),
+      "-o",
+      `${ir}${path.sep}`,
+      "--link",
+      out,
+      ...cpuArgs,
+      ...extra,
+    ]),
     what
   )
 }
