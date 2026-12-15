@@ -7,6 +7,7 @@ PASS  the feed one byte short is DEFLATE_NO_ROOM
 PASS  the same bytes as GzipFixedCompressor on the feed
 PASS  the same bytes as GzipFixedCompressor on 40 seeded inputs
 PASS  the second copy at its offset is the feed's member, after a call on the first
+PASS  the feed's member after 65,537 empty calls carry the base past 2^31 - 1
 PASS  every dst length around the member: fits exactly from n, bytes before dstOff untouched
 PASS  srcOff < 0
 PASS  srcLen < 0
@@ -17,4 +18,4 @@ PASS  dstOff past dst
 PASS  the refused windows wrote nothing
 PASS  dstOff at dst's end is DEFLATE_NO_ROOM
 PASS  a window inside src
-gzip-into: 19 passed, 0 failed, 0 skipped
+gzip-into: 20 passed, 0 failed, 0 skipped

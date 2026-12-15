@@ -5,7 +5,8 @@
 // at its exact size and one byte short of it, every `dst` length around the
 // member with the bytes before `dstOff` left as they were, each window
 // `GZIP_ERR_WINDOW` refuses with nothing written, the same bytes on a second
-// call, and the same bytes as `GzipFixedCompressor`.
+// call and after the empty calls that reset the table's base, and the same
+// bytes as `GzipFixedCompressor`.
 //
 // Run with `--emit`, it prints one `<name> <input hex> <member hex>` line per
 // input (the edges of the 32 KB window and of the 258-byte match, a feed of
@@ -278,6 +279,22 @@ const suite = (): i32 => {
   t.ok(
     "the second copy at its offset is the feed's member, after a call on the first",
     gzipInto(twice, len + 1, len, tail, 0) === n && same(tail, first, n),
+  )
+
+  // Each call moves the table's base by its length and a window and one, so
+  // 65,537 empty calls carry it past 2^31 - 1 from wherever the calls above
+  // left it: the table is cleared and the base starts again at 0.
+  const empty: u8[] = new Array<u8>(gzipFixedBound(0))
+  let emptyOk: boolean = true
+  for (let i: i32 = 0; i < 65537; i++) {
+    if (gzipInto(body, 0, 0, empty, 0) !== 20) {
+      emptyOk = false
+    }
+  }
+  const wrapped: u8[] = new Array<u8>(n)
+  t.ok(
+    "the feed's member after 65,537 empty calls carry the base past 2^31 - 1",
+    emptyOk && gzipInto(body, 0, len, wrapped, 0) === n && same(wrapped, first, n),
   )
 
   // Every dst length from 0 to n + 8, the member at 7: it fits exactly when
