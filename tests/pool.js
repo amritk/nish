@@ -29,16 +29,18 @@ import os from "node:os"
 const JOB_BYTES = 3 * 1024 ** 3
 
 /**
- * One job per core, capped at 8 and at one per {@link JOB_BYTES} of the
- * machine's memory. The cap is not politeness: these jobs are whole compilers
- * holding a module graph each, so the ceiling is memory rather than cores. A
- * 32-thread machine with 60 GB running one compile per core was OOM-killed
- * (31 compilers at 1.5 to 2.3 GB each), and the kernel took the desktop with it.
+ * One job per two cores, capped at 8 and at one per {@link JOB_BYTES} of half
+ * the machine's memory. The cap is not politeness: these jobs are whole
+ * compilers holding a module graph each, so the ceiling is memory rather than
+ * cores. A 32-thread machine with 60 GB running one compile per core was
+ * OOM-killed (31 compilers at 1.5 to 2.3 GB each), and the kernel took the
+ * desktop with it. Half the cores and half the memory leave the rest of the
+ * machine, and whatever else runs on it, room to stay up.
  */
 export const defaultJobs = () => {
   const cores = os.availableParallelism?.() ?? (os.cpus().length || 2)
-  const memory = Math.floor(os.totalmem() / JOB_BYTES)
-  return Math.max(1, Math.min(8, cores, memory))
+  const memory = Math.floor(os.totalmem() / 2 / JOB_BYTES)
+  return Math.max(1, Math.min(8, Math.floor(cores / 2), memory))
 }
 
 /** Read `--jobs N` out of an argv, falling back to {@link defaultJobs}. */

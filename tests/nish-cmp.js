@@ -32908,9 +32908,9 @@ usage: node tests/nish-cmp.js [options] [program.ts ...]
                               for the commits since the last v* tag
       --no-sidecars           compare only the IR, not the four WP8 sidecars
       --lines <n>             differing lines to print per file (default: 3)
-  -j, --jobs <n>              programs compiled at once (default: one per core,
-                              at most 8 and at most one per 3 GiB of memory;
-                              the largest peak at about 2.2 GB per compiler)
+  -j, --jobs <n>              programs compiled at once (default: one per two
+                              cores, at most 8 and one per 3 GiB of half the
+                              memory; the largest peak at about 2.2 GB each)
       --verbose               name every program, not only the differences
   -h, --help                  this text
 
