@@ -515,14 +515,9 @@ fi
 # SQLite (WP79 S3b) is not yet ported to Windows (docs/wp79-windows-target.md),
 # so a module that needs it is refused by name rather than failing at the link
 # on an undefined symbol. The async executor runs on WSAPoll there (S4).
-if [ "$windows" = 1 ]; then
-  for unit in "sqlite:$sqlite_wanted:SQLite (runtime/sqlite/)"; do
-    rest="${unit#*:}"
-    if [ "${rest%%:*}" = 1 ]; then
-      echo "error: the module calls ${rest#*:}, which is not yet ported to --target $cross_target (docs/wp79-windows-target.md)" >&2
-      exit 2
-    fi
-  done
+if [ "$windows" = 1 ] && [ "$sqlite_wanted" = 1 ]; then
+  echo "error: the module calls SQLite (runtime/sqlite/), which is not yet ported to --target $cross_target (docs/wp79-windows-target.md)" >&2
+  exit 2
 fi
 gfx_dir=""
 gfx_prefix=""
