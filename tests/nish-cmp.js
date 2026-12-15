@@ -30362,6 +30362,13 @@ const DECLARED = [
     changelog: "unwrapped JSON unions picked by kind, and JsonRaw for any value",
     why: "a case new in this change: its classes give the `unwrap` option, which the reference's typed JSON does not have, so the reference refuses it",
   })),
+  // #3169: typed JSON's `ref` option is new, so the seed refuses a class that sets it.
+  {
+    program: "tests/link/json_ref/main.ts",
+    file: "exit",
+    changelog: "follow a `$ref` in typed JSON",
+    why: "a case new in this change: its classes set `static readonly json = { ref: true }`, an option the reference's typed JSON does not have, so the reference refuses it",
+  },
   {
     program: "tests/link/bounds_length_guard/main.ts",
     file: "exit",

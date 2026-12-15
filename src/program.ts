@@ -1196,6 +1196,11 @@ export class FieldInfo {
    */
   optional: boolean
   /**
+   * The field `ref` of a class whose `json` options say `ref: true`: read
+   * from the key `$ref`, optional, and followed by `jsonResolveRef`.
+   */
+  jsonRef: boolean
+  /**
    * WP66 S4: the element count of a fixed-length array field of a layout
    * class, `h: Record<integer<0, 4>, u32>` for C's `unsigned h[5]`, or -1
    * for any other field. `type` is then the element's type: the LLVM member
@@ -1249,6 +1254,7 @@ export class FieldInfo {
     this.jsonOptional = false
     this.jsonPresence = null
     this.jsonOffWire = false
+    this.jsonRef = false
   }
 
   /** Whether the array this field holds lives inside the object (`inlineCapacity`). */
