@@ -4962,20 +4962,10 @@ Each run is `node bench/sqlite/run.mjs --cpu x86-64-v3 --base ae8f4320 --no-rust
 | | `walk-seek-random`, per seek | 329.5 (28.4) | 334.4 (17.7) | 321.7 (18.3) | 308.7 (18.3) | 99 a call (1.5%) | −155 a call (−2.4%) |
 | | `feed-cursor-count`, per call | 8,268 (514) | 8,355 (309) | 8,263 (527) | — | 87 (1.0%) | −5 |
 
-**Only the count compare clears its band: `feed-cursor-count` falls 654 ns a call at the median, 3.5 times its 188 ns band; at the min it falls 1,029 ns against a 521 ns band.**
+**Only the count compare clears its band: `feed-cursor-count` falls 654 ns a call at the median, 3.5 times its 188 ns band.**
 - Its `feed-cursor-walk` and `walk-seek-random` rows do not call `count_range`, and both differences lie inside their bands.
 - The inline lookup miss leaves `feed-cursor-walk` 4 ns from base against a 47 ns band, and runs `walk-seek-random` 3.0% slower. The leaf seek runs `walk-seek-random` 2.4% slower. Each slowdown is larger than its band, so both were dropped.
 - The three runs were taken one after another on the same host, so a figure is compared only within its run: base's `walk-seek-random` reads 307.7, 321.7 and 328.3 ns a seek across them.
-
-A C reference, a scratch program not in the tree, times `count_range` over the 81 likes entries of the 20 newest posts, built with `clang -O3 -march=x86-64-v3` and `run.mjs`'s SQLite defines once against this section's adapter (the build), once against base's, and once more against this section's adapter (the copy). Five alternating rounds of 20,000 calls each, at the head of this pull request, ns per call:
-
-| Side | Rounds | Median | Range |
-| --- | --- | --- | --- |
-| Base | 1,387.3, 1,350.5, 1,321.3, 1,306.0, 1,532.4 | 1,350.5 | 1,306 to 1,532 |
-| Build | 1,094.0, 1,007.2, 940.1, 1,055.9, 1,042.7 | 1,042.7 | 940 to 1,094 |
-| Copy | 1,066.4, 1,029.2, 990.2, 1,060.3, 1,035.6 | 1,035.6 | 990 to 1,066 |
-
-Base − build per round is 293, 343, 381, 250 and 490 ns (median 343); build − copy per round is 28, 22, 50, 4 and 7 ns in absolute value (median 22). A seek with `sqlite3BtreeIndexMoveto` and 81 `sqlite3BtreeNext` calls with no compare, `sqlite3BtreeCount`'s walk, took 277.5 to 311.9 ns in the same rounds, so most of what remains of a count is its compares.
 
 The seek profile is valgrind 3.22 on the C cursor twin, `bench/sqlite/twin-cursor.c` built with `clang -O3 -g -DNDEBUG -march=x86-64-v3`, `run.mjs`'s SQLite defines and `SQLITE_THREADSAFE=0`, running `walk-seek-random` on the feed database for 1,000 and then 2,000 calls (20,000 and 40,000 seeks), each under `--tool=cachegrind --cache-sim=yes` and `--tool=callgrind`. A seek's cost is the difference of the two runs over 20,000 seeks, so start-up and the database open cancel; it includes the record read on a hit.
 

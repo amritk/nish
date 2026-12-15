@@ -719,12 +719,8 @@ beside a byte-identical copy of the build (the A-vs-A band). One shipped:
 - **The record copy.** `record()` copies the payload once (one `memcpy` from
   `sqlite3BtreePayloadFetch`, or `sqlite3BtreePayload` across overflow pages)
   into the cursor's buffer, which grows only to the largest record and is
-  kept. A scratch C program (not in the tree) made a 2,000-row table in which
-  every tenth record is a 9,000-byte blob on overflow pages and the rest are
-  under 100 bytes, read 1,000 records to warm up, then made a million
-  `record()` calls (948,584,000 bytes, 948.6 a record). Peak RSS was
-  5,008 KiB before the million and after them, so the buffer does not grow
-  per call. Nothing here changes it.
+  kept (read from the code). This change does not touch it, and it was not
+  measured here.
 - **The range count**, the one change kept, follows.
 
 `countRange` seeks once with `sqlite3BtreeIndexMoveto`, then walks forward.
@@ -738,12 +734,8 @@ a record shorter than its field) takes `sqlite3VdbeRecordCompare` as before. The
 two agree on every integer-typed first field, so the counts are the same.
 
 On `feed-cursor-count` a call takes 7,926 ns against 8,580 on base, a gain
-that clears the 188 ns band by more than three times. Over the 81 entries of the
-20 newest posts, a C reference times `count_range` at a median of 1,042.7 ns
-a call against 1,350.5 on base, over five alternating rounds; a byte-identical
-copy of the build lies a median of 22 ns from it. A seek and 81
-`sqlite3BtreeNext` calls with no compare, which is `sqlite3BtreeCount`'s walk,
-took 277.5 to 311.9 ns in the same rounds.
+that clears the 188 ns band by more than three times
+([`docs/BENCHMARKS.md`](BENCHMARKS.md#the-cursor-hot-path-item-by-item)).
 
 `tests/link/std_sqlite_cursor_count` counts over keys stored in one, two,
 three, four, six and eight bytes (`-1`, `-300`, 2^23−1 and 2^23, 2^31−1 and
