@@ -306,8 +306,12 @@ export class Router {
   private staticHeld: i32 = 0
   /** The longest static route's path, in bytes: a longer target is not hashed at all. */
   private staticLongest: i32 = 0
-  /** The most segments any route has: a path is split no further than one past it. */
-  private deepest: i32 = 0
+  /**
+   * The most segments any route has: a path is split no further than one past it.
+   * The constructor caps `maxSegments` at 256, so the range is the cap, and a
+   * read proves `deepest + 1` with no test.
+   */
+  private deepest: integer<0, 256> = 0
   /** During a match: how many segments the path has, the method's index, and the pairs in `found`. */
   private segments: i32 = 0
   /**
@@ -316,7 +320,8 @@ export class Router {
    */
   pathEnd: i32 = 0
   private wanted: i32 = 0
-  private foundCount: i32 = 0
+  /** The pairs in `found`, which the constructor caps at `maxParams`, at most 256. */
+  private foundCount: integer<0, 256> = 0
   /** During a match: whether a route of another method ended at the path's end. */
   private otherMethod: boolean = false
   /**
@@ -1067,12 +1072,8 @@ export class Router {
     }
     // One pass over the path: where it ends, and each segment's span up to one
     // past the deepest route, which is as far as any edge can reach.
-    // `deepest` counts a route's segments, which the constructor caps at 512,
-    // so this is never true; it is the bound the count below needs.
-    const deepest: i32 = this.deepest
-    if (deepest < 0 || deepest > 1073741822) {
-      return ROUTER_NOT_FOUND
-    }
+    // `deepest`'s range is the bound the count below needs.
+    const deepest: integer<0, 256> = this.deepest
     const keep: i32 = deepest + 1
     let segments: i32 = 0
     let start: i32 = tStart + 1
@@ -1117,11 +1118,8 @@ export class Router {
     if (route < 0) {
       return this.otherMethod ? ROUTER_METHOD_NOT_ALLOWED : ROUTER_NOT_FOUND
     }
-    const count: i32 = this.foundCount
-    // `pushPair` keeps the count below `found`'s length, so this never holds.
-    if (count < 0 || count > 1073741823) {
-      return ROUTER_TOO_MANY_PARAMS
-    }
+    // `foundCount`'s range is the bound the sum below needs.
+    const count: integer<0, 256> = this.foundCount
     const slots: i32 = count + count
     if (slots > toI32(params.length)) {
       return ROUTER_TOO_MANY_PARAMS
@@ -1162,12 +1160,8 @@ export class Router {
     // The first byte is the `/` `enter` found; each later one is hashed, and
     // a `/` among them also closes a segment, as in `descend`.
     let hash: u32 = routerHashWith(routerHashOf(this.wanted), 47)
-    // `deepest` counts a route's segments, which the constructor caps at 512,
-    // so this is never true; it is the bound the count below needs.
-    const deepest: i32 = this.deepest
-    if (deepest < 0 || deepest > 1073741822) {
-      return ROUTER_NONE
-    }
+    // `deepest`'s range is the bound the count below needs.
+    const deepest: integer<0, 256> = this.deepest
     const keep: i32 = deepest + 1
     let segments: i32 = 0
     let start: i32 = tStart + 1
@@ -1261,7 +1255,7 @@ export class Router {
     }
     const param: i32 = this.nodes[node].paramChild
     if (param >= 0 && length > 0) {
-      const top: i32 = this.foundCount
+      const top: integer<0, 256> = this.foundCount
       if (this.pushPair(start, end)) {
         const route: i32 = this.walk(target, param, depth + 1)
         if (route >= 0) {
@@ -1287,8 +1281,8 @@ export class Router {
    * and `found` has a pair for each, so a walk always has room.
    */
   private pushPair(start: i32, end: i32): boolean {
-    const top: i32 = this.foundCount
-    if (top < 0 || top >= toI32(this.found.length)) {
+    const top: integer<0, 256> = this.foundCount
+    if (top >= toI32(this.found.length)) {
       return false
     }
     this.found[top].start = start
