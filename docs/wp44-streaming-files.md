@@ -22,18 +22,25 @@ Four builtins, exported by `nish:fs` and global like the rest of
 
 | Signature | Answers |
 | --- | --- |
-| `fileOpen(path: string): i32` | a descriptor `>= 0` open for reading a **regular file**, or a negative errno (§3) |
-| `fileReadAt(fd: i32, buf: u8[], off: i32, len: i32, pos: i64): i32` | at most `len` bytes of the file from byte `pos` into `buf[off, off + len)`. The answer is the count, `0` at or past the end of the file, or a negative errno |
-| `fileSize(fd: i32): i64` | the file's size in bytes now, or a negative errno |
-| `fileClose(fd: i32): i32` | `0`, or a negative errno. Either way the descriptor is gone afterwards |
+| `fileOpen(path: string): Result<i32, i32>` | `Ok` of a descriptor `>= 0` open for reading a **regular file**, or `Err` of the errno (§3) |
+| `fileReadAt(fd: i32, buf: u8[], off: i32, len: i32, pos: i64): Result<i32, i32>` | at most `len` bytes of the file from byte `pos` into `buf[off, off + len)`. The answer is `Ok` of the count, `Ok(0)` at or past the end of the file, or `Err` of the errno |
+| `fileSize(fd: i32): Result<i64, i32>` | `Ok` of the file's size in bytes now, or `Err` of the errno |
+| `fileClose(fd: i32): Result<void, i32>` | `Ok`, or `Err` of the errno. Either way the descriptor is gone afterwards |
+
+(#2981: each of the four now answers a `Result` whose `Err` is the positive
+errno: `Result<i32, i32>` for `fileOpen` and `fileReadAt`, `Result<i64, i32>`
+for `fileSize`, and `Result<void, i32>` for `fileClose`. Every negative errno
+this note gives, such as `-21` or `-38`, is now `Err` of its absolute value.
+[LANGUAGE.md](LANGUAGE.md#file-io) has the current answers.)
 
 The descriptor is a plain `i32`, as `nish:net`'s is (§2). The read is
 positional, `pread(2)`, and there is no cursor. So one open file can serve
 many connections at once, and a descriptor shared across a `fork` (WP42) has
 no offset for the processes to fight over. Positions and sizes are `i64` in
 both number modes, so a file past 2^31 − 1 bytes is readable. Only the window
-is capped, since it is an array. No call allocates, and the caller owns every
-byte that moves (§6).
+is capped, since it is an array. No call allocates a buffer (since #2981 each
+allocates the `Result` it answers), and the caller owns every byte that moves
+(§6).
 
 What this costs: nothing checks use after close or a leaked descriptor, as
 nothing does for a socket today. And `using` cannot close the descriptor
@@ -51,7 +58,7 @@ function pump(c: Http1Connection, file: i32, size: i64, window: u8[], at: i64): 
   while (pos < size) {
     const left = size - pos                         // never past Content-Length
     const want = left < 65536 ? toI32(left) : 65536
-    const n = fileReadAt(file, window, 0, want, pos)
+    const n: i32 = fileReadAt(file, window, toI32(0), want, pos).unwrapOr(toI32(-1))
     if (n <= 0) { return -1 }                       // shrank under us, or failed
     const took = c.write(window, 0, n)
     if (took === H1_AGAIN) { return pos }           // wait for H1_WRITE, then pump again
@@ -63,9 +70,8 @@ function pump(c: Http1Connection, file: i32, size: i64, window: u8[], at: i64): 
 }
 
 export const main = (): void => {
-  const video = fileOpen("public/kyuukurarin.mp4")  // once, at start-up
-  if (video < 0) { panic("cannot open the video") }
-  const size = fileSize(video)                      // the Content-Length
+  const video = fileOpen("public/kyuukurarin.mp4").expect("cannot open the video") // once, at start-up
+  const size = fileSize(video).expect("cannot size the video") // the Content-Length
   const window = new Array<u8>(65536)               // the only buffer
   // ... the event loop: on each H1_WRITE, pos = pump(c, video, size, window, pos)
 }
@@ -121,7 +127,7 @@ part of this package.
 
 ## 3. The four builtins
 
-### `fileOpen(path: string): i32`
+### `fileOpen(path: string): Result<i32, i32>`
 
 - **Native.** `open(path, O_RDONLY | O_CLOEXEC | O_NONBLOCK)`, then `fstat`.
   `O_CLOEXEC` keeps the descriptor out of a `spawnSync` child, as `runtime-os.c`
@@ -129,36 +135,37 @@ part of this package.
   that opening a FIFO with no writer cannot hang. It changes nothing for a
   regular file.
 - **What it accepts.** Anything that is not a regular file (`S_ISREG`) is
-  closed again and refused: a directory is `-21`, and a FIFO or a device is
-  `-22`. A Unix-domain socket never gets that far, since `open(2)` on one
-  fails with `ENXIO`, `-6`. So every descriptor `fileOpen` gives out has a
+  closed again and refused: a directory is `Err(21)`, and a FIFO or a device is
+  `Err(22)`. A Unix-domain socket never gets that far, since `open(2)` on one
+  fails with `ENXIO`, `Err(6)`. So every descriptor `fileOpen` gives out has a
   size and can be read positionally. `readFileSync` refuses
   directories too, but differs in two places. It opens without `O_NONBLOCK`,
   so it blocks on a FIFO with no writer (which is why `nish_read_file_bytes`
   is not `willreturn`). And it reads a character device such as `/dev/null`
   as empty, where `fileOpen` refuses one (§9 Q6).
-- **Errno.** The answer is the negated errno, in Linux's numbering on every
-  platform. `nish:net` does the same for the codes a loop branches on
+- **Errno.** A failure is `Err` of the errno, in Linux's numbering on every
+  platform (before #2981, the negated errno: `-21` where this says `Err(21)`).
+  `nish:net` does the same for the codes a loop branches on
   (`nish_net_err`, `runtime/runtime-net.c`). Here a table maps every code in
-  the documented set by name, and folds any other code into `-5`. The set is:
+  the documented set by name, and folds any other code into `Err(5)`. The set is:
 
   | Value | Meaning |
   | --- | --- |
-  | `-2` | not found |
-  | `-6` | a Unix-domain socket, or a device with no driver (`ENXIO`) |
-  | `-13` | permission denied |
-  | `-20` | a component is not a directory |
-  | `-21` | a directory |
-  | `-22` | not a regular file |
-  | `-23`, `-24` | the system's or the process's descriptors are exhausted |
-  | `-36` | name too long |
-  | `-40` | too many symbolic links |
-  | `-5` | any other failure, collapsed so both runtimes agree (§5) |
+  | `Err(2)` | not found |
+  | `Err(6)` | a Unix-domain socket, or a device with no driver (`ENXIO`) |
+  | `Err(13)` | permission denied |
+  | `Err(20)` | a component is not a directory |
+  | `Err(21)` | a directory |
+  | `Err(22)` | not a regular file |
+  | `Err(23)`, `Err(24)` | the system's or the process's descriptors are exhausted |
+  | `Err(36)` | name too long |
+  | `Err(40)` | too many symbolic links |
+  | `Err(5)` | any other failure, collapsed so both runtimes agree (§5) |
 
-  A path holding a NUL is `-2`, as every builtin answers a missing path
+  A path holding a NUL is `Err(2)`, as every builtin answers a missing path
   (`nish_cpath`, RT-3). Node throws `ERR_INVALID_ARG_VALUE` for one, which is
   not an errno name, so the shim tests for a NUL before it calls
-  `fs.openSync` and answers `-2` itself (§5). A static server needs `-2` and `-13` apart, because one
+  `fs.openSync` and answers `Err(2)` itself (§5). A static server needs `Err(2)` and `Err(13)` apart, because one
   is a 404 and the other a 403. That is the case for an errno over a bare `-1`
   (§9 Q3).
 - **Symbolic links** are followed, as `readFileSync` follows them. The
@@ -166,11 +173,11 @@ part of this package.
   this builtin only reads. Refusing traversal is the static-file layer's job,
   in WP43's stage 3 ([wp43-http-app-layer.md](wp43-http-app-layer.md) §1).
 
-### `fileReadAt(fd, buf, off, len, pos): i32`
+### `fileReadAt(fd, buf, off, len, pos): Result<i32, i32>`
 
 - **Native.** `pread(fd, buf->data + off, len, pos)`, retried on `EINTR`. The
-  answer is the count or the errno, mapped as above. `EBADF` is `-9`,
-  `ESPIPE` is `-29` and `EIO` is `-5`. Any other errno is `-5`.
+  answer is `Ok` of the count or `Err` of the errno, mapped as above. `EBADF` is `Err(9)`,
+  `ESPIPE` is `Err(29)` and `EIO` is `Err(5)`. Any other errno is `Err(5)`.
 - **The window.** It is checked as `netRead`'s is. `0 <= off <= off + len <=
   buf.length` holds once all five arguments are evaluated, or the call panics
   with `slice out of range: [off, off + len) of length n`. No flag drops
@@ -178,33 +185,33 @@ part of this package.
   ([LANGUAGE.md](LANGUAGE.md#bounds)). A `readonly u8[]` or any other
   element type is refused, as `reject_net_readonly` and `reject_net_element`
   refuse them.
-- **`pos < 0`, or `pos + len` past 2^63 − 1,** answers `-22` before the
+- **`pos < 0`, or `pos + len` past 2^63 − 1,** answers `Err(22)` before the
   kernel is asked, in both runtimes. The second is what Linux answers itself
   (`EINVAL` from `rw_verify_area`), and checking it first keeps every
   platform the same. The first matters under Node: there `fs.readSync` takes
   a position of `-1` to mean "from the current offset", and so would read
   where this builtin must refuse. Any other `pos` at or past the end answers
-  `0`. `len` of `0` answers `0` as well, so a loop asks for at least
+  `Ok(0)`. `len` of `0` answers `Ok(0)` as well, so a loop asks for at least
   one byte, as `netRead`'s row says.
 - **Short reads.** The count may be fewer than `len` before the end. POSIX
   promises a full read from a regular file only up to the end, and a signal or
-  a FUSE file system may stop it early. A caller loops until it gets `0`, or
+  a FUSE file system may stop it early. A caller loops until it gets `Ok(0)`, or
   until it has read the size it planned for.
 - **The size can change.** The file may shrink or grow between `fileSize` and
-  the reads. A reader that planned on `fileSize` and gets `0` early has a file
+  the reads. A reader that planned on `fileSize` and gets `Ok(0)` early has a file
   that shrank. A server that has sent `Content-Length` must close the
   connection at that point, because it has no honest way to finish the
   response. The builtin cannot know this, and the guide page says so.
 
-### `fileSize(fd: i32): i64`
+### `fileSize(fd: i32): Result<i64, i32>`
 
-`fstat`'s `st_size`, or a negative errno (`-9` for a bad descriptor). It is
+`Ok` of `fstat`'s `st_size`, or `Err` of the errno (`Err(9)` for a bad descriptor). It is
 `i64` because a size past 2^31 − 1 is the third gap #710 names. It is a
 snapshot: see "The size can change" above.
 
-### `fileClose(fd: i32): i32`
+### `fileClose(fd: i32): Result<void, i32>`
 
-`close(2)`. It answers `0` or the negated errno, after which the descriptor is
+`close(2)`. It answers `Ok` or `Err` of the errno, after which the descriptor is
 gone all the same, as `netClose`'s row says. It is never retried on `EINTR`,
 because Linux has released the number by then and a retry could close someone
 else's.

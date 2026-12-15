@@ -624,7 +624,7 @@ export const isTermExport = (name: string): boolean =>
  * (docs/LANGUAGE.md, "File I/O"). `nish:fs` exports them, and they are `fs.read`,
  * not `net`, so they stay out of `isNetExport`.
  */
-export const isFileStreamExport = (name: string): boolean =>
+const isFileStreamExport = (name: string): boolean =>
   name === "fileOpen" || name === "fileReadAt" || name === "fileSize" || name === "fileClose"
 
 /** The builtin `specifier` exports under `name`, or null when it exports no such name. */

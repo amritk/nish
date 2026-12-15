@@ -13,10 +13,11 @@ function rekey(key: u8[]): boolean -> @rekey [exported]
   pointer key: size=0 writesThrough=true captured=false
   stackSites=1 stackLocals=0
 function renewed(path: string, since: f64): boolean -> @renewed [exported]
-  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via nish_stat_mtime
-  calls: nish_stat_mtime
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish_stat_mtime_into
+  calls: nish_stat_mtime_into
   stackSites=0 stackLocals=0
+  local +0:9 mtime: Result<f64, i32> (const)
 function nextSignal(): i32 -> @nextSignal [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish_read_signal

@@ -160,7 +160,7 @@ local name:
 
 | Module | What it has |
 | --- | --- |
-| `nish:fs` | reading and writing files and directories: `readFileSync`, `readBytesSync`, `writeFileSync` (text, bytes or at a mode), `createFileSync`, `mkdirSyncMode`, `renameSync`, `unlinkSync`, `readdirSync`, the `Result`-shaped path and descriptor bridges (`renameSyncResult`, `fileOpenResult`, …), … |
+| `nish:fs` | reading and writing files and directories: `readFileSync`, `readBytesSync`, `writeFileSync` (text, bytes or at a mode), `createFileSync`, `mkdirSyncMode`, `renameSync`, `unlinkSync`, `readdirSync`, `fileOpen`, `fileReadAt`, `fileSize`, `fileClose` (each answering a `Result` with a positive errno; the `…Result` names such as `renameSyncResult` are deprecated aliases), … |
 | `nish:process` | `exit`, `argv`, `getenv`, `spawnSync`, `spawnPiped`, `spawnPipedWithin`, `spawn`, `spawnWithFds`, `kill`, `waitPid`, `availableParallelism`, `totalMemory`, `setNice`, `setIdlePriority`, `platform`, `arch`, … |
 | `nish:io` | `write` and `writeError` (stdout and stderr without a newline), `writeBytes` (bytes from a `u8[]` to stdout, as they are), `panic` |
 | `nish:net` | TCP, UDP and Unix-domain sockets, descriptor passing and peer credentials, and a readiness loop ([Networking](../using-nish/networking.md), [Unix sockets](../using-nish/unix-sockets.md)) |

@@ -19,8 +19,7 @@ const PATH: string = "build/test/net_unix_exchange.sock";
 
 /** This program's path, for running it again. */
 const selfPath = (): string => {
-  const exe: string | null = platform === "linux" ? realpathSync("/proc/self/exe") : null;
-  return exe !== null ? exe : process.argv[0];
+  return platform === "linux" ? realpathSync("/proc/self/exe").unwrapOr(process.argv[0]) : process.argv[0];
 };
 
 /** The child: connect to `path`, write "ping", read the answer. 0 for "pong", else the step that failed. */
@@ -46,7 +45,7 @@ export const main = (): i32 => {
   if (process.argv.length > 2 && process.argv[1] === "child") {
     return child(process.argv[2]);
   }
-  unlinkSync(PATH);
+  unlinkSync(PATH).isOk();
   const listener = unixListen(PATH, 4, 0);
   console.log(`listen ${listener >= 0}`);
   if (listener < 0) {
@@ -56,7 +55,7 @@ export const main = (): i32 => {
   console.log(`spawn ${pid > 0}`);
   if (pid <= 0) {
     netClose(listener);
-    unlinkSync(PATH);
+    unlinkSync(PATH).isOk();
     return 1;
   }
   const conn = readable(listener) ? unixAccept(listener) : -11;
@@ -71,6 +70,6 @@ export const main = (): i32 => {
   const reaped = waitPid(pid, 0);
   console.log(`child exit ${reaped[0] === pid ? reaped[1] : -1}`);
   netClose(listener);
-  console.log(`unlink ${unlinkSync(PATH)}`);
+  console.log(`unlink ${unlinkSync(PATH).isOk()}`);
   return 0;
 };

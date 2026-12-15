@@ -14887,7 +14887,68 @@ const PATH_BRIDGES = "Result-shaped bridges for the path file builtins"
 const FD_BRIDGES = "Result-shaped bridges for the descriptor and stat file builtins"
 /** The await bounds fix's release-note words: the squash subject carries them verbatim. */
 const AWAIT_FORGETS = "forget array lengths at an await"
+/** The flip-real-names stage's release-note words, as in its subject. */
+const FLIP_REAL_NAMES = "Move src to the file bridges and flip the twelve real names to Result"
+
+/**
+ * The twelve file builtins (renameSync, unlinkSync, mkdirSync, mkdirSyncMode,
+ * readdirSync, realpathSync, fileOpen, fileReadAt, fileSize, fileClose,
+ * lstatOwnerModeSync, statMtimeSync) now answer their bridge's Result, so a
+ * program that reads that Result compiles only here, and nish/temporal-tzdata,
+ * which lists the zoneinfo tree through readdirSync, lays out the Result.
+ */
+const FLIP_REAL_NAMES_DECLARED = [
+  ...[
+    ["tests/cases/caps_fs_mode.ts", "the program reads the Result mkdirSyncMode and fileOpen now answer, where the release answers no Result, so the release refuses it: Unknown method `isOk` on i32"],
+    ["tests/cases/caps_fs_replace.ts", "the program reads the Result renameSync and fileOpen now answer, where the release answers no Result, so the release refuses it: Unknown method `isOk` on i32"],
+    ["tests/cases/cg_sec_readdir_pass_unwrap.ts", "the program unwraps the Result readdirSync now answers, where the release answers string[] | null, so the release refuses it: Cannot call `unwrapOr` on `string[] | null`"],
+    ["tests/cases/cg_sec_readdir_pass_value.ts", "the program reads the Result mkdirSync and readdirSync now answer, where the release answers no Result, so the release refuses it: Unknown method `isOk` on boolean"],
+    ["tests/cases/io_mkdir_mode.ts", "the program reads the Result mkdirSyncMode now answers, where the release answers no Result, so the release refuses it: Argument 1 of `answer`: expected Result<void, i32>, got i32"],
+    ["tests/cases/io_realpath.ts", "the program reads the Result realpathSync now answers, where the release answers no Result, so the release refuses it: Cannot read property `ok` of `string | null`"],
+    ["tests/cases/io_spawn_to.ts", "the program reads the Result unlinkSync now answers, where the release answers no Result, so the release refuses it: Unknown method `isOk` on boolean"],
+    ["tests/cases/io_spawn_to_inherit.ts", "the program reads the Result unlinkSync now answers, where the release answers no Result, so the release refuses it: Unknown method `isOk` on boolean"],
+    ["tests/cases/net_unix_scm.ts", "the program reads the Result fileOpen now answers, where the release answers no Result, so the release refuses it: Unknown method `isOk` on i32"],
+    ["tests/cases/os_mtime.ts", "the program reads the Result statMtimeSync now answers, where the release answers no Result, so the release refuses it: Unknown method `isErr` on f64"],
+    ["tests/cases/os_mtime_import.ts", "the program reads the Result statMtimeSync now answers, where the release answers no Result, so the release refuses it: Unknown method `isErr` on f64"],
+    ["docs/cookbook/builtin-driver.ts", "the program reads the Result readdirSync now answers, where the release answers no Result, so the release refuses it: Cannot call `isErr` on `string[] | null`"],
+    ["docs/cookbook/builtin-host.ts", "the program reads the Result mkdirSync now answers, where the release answers no Result, so the release refuses it: Unknown method `isErr` on boolean"],
+    ["docs/cookbook/builtin-owner.ts", "the program reads the Result lstatOwnerModeSync now answers, where the release answers no Result, so the release refuses it: Unknown method `isErr` on i64"],
+    ["docs/cookbook/builtin-process.ts", "the program reads the Result mkdirSync now answers, where the release answers no Result, so the release refuses it: Unknown method `isErr` on boolean"],
+    ["docs/cookbook/builtin-realpath.ts", "the program reads the Result realpathSync now answers, where the release answers no Result, so the release refuses it: Cannot call `unwrapOr` on `string | null`"],
+    ["docs/cookbook/builtin-replace-bytes.ts", "the program reads the Result fileOpen now answers, where the release answers no Result, so the release refuses it: Unknown method `isOk` on i32"],
+    ["docs/cookbook/builtin-secret-file.ts", "the program reads the Result fileOpen now answers, where the release answers no Result, so the release refuses it: Unknown method `isOk` on i32"],
+    ["tests/link/async_cancel/main.ts", "the program reads the Result mkdirSync now answers, where the release answers no Result, so the release refuses it: Unknown method `isOk` on boolean"],
+    ["tests/link/async_fd_reuse/main.ts", "the program reads the Result mkdirSync now answers, where the release answers no Result, so the release refuses it: Unknown method `isOk` on boolean"],
+    ["tests/link/async_late_completion/main.ts", "the program reads the Result mkdirSync now answers, where the release answers no Result, so the release refuses it: Unknown method `isOk` on boolean"],
+    ["tests/link/async_region_per_task/main.ts", "the program reads the Result mkdirSync now answers, where the release answers no Result, so the release refuses it: Unknown method `isOk` on boolean"],
+    ["tests/link/async_region_recycle/main.ts", "the program reads the Result mkdirSync now answers, where the release answers no Result, so the release refuses it: Unknown method `isOk` on boolean"],
+    ["tests/link/async_slab_flat/main.ts", "the program reads the Result mkdirSync now answers, where the release answers no Result, so the release refuses it: Unknown method `isOk` on boolean"],
+    ["tests/link/net_fetch_async_policy/main.ts", "the program reads the Result realpathSync now answers, where the release answers no Result, so the release refuses it: Cannot call `unwrapOr` on `string | null`"],
+    ["tests/link/net_http_fetch/main.ts", "the program reads the Result realpathSync now answers, where the release answers no Result, so the release refuses it: Cannot call `unwrapOr` on `string | null`"],
+    ["tests/link/net_http_fetch_f64/main.ts", "the shared checks module reads the Result realpathSync now answers, where the release answers no Result, so the release refuses it: Cannot call `unwrapOr` on `string | null`"],
+    ["tests/link/net_outbound/main.ts", "the program reads the Result realpathSync now answers, where the release answers no Result, so the release refuses it: Cannot call `unwrapOr` on `string | null`"],
+    ["tests/link/net_outbound_f64/main.ts", "the shared checks module reads the Result realpathSync now answers, where the release answers no Result, so the release refuses it: Cannot call `unwrapOr` on `string | null`"],
+    ["tests/link/net_prefork/main.ts", "the program and nish/net/prefork read the Result realpathSync now answers, where the release answers no Result, so the release refuses it: Cannot call `isErr` on `string | null`"],
+    ["tests/link/net_prefork_channels/main.ts", "the program and nish/net/prefork read the Result realpathSync now answers, where the release answers no Result, so the release refuses it: Cannot call `isErr` on `string | null`"],
+    ["tests/link/net_prefork_no_restart/main.ts", "the program and nish/net/prefork read the Result realpathSync now answers, where the release answers no Result, so the release refuses it: Cannot call `isErr` on `string | null`"],
+    ["tests/link/net_prefork_pin/main.ts", "the program and nish/net/prefork read the Result realpathSync now answers, where the release answers no Result, so the release refuses it: Cannot call `isErr` on `string | null`"],
+    ["tests/link/net_unix_exchange/main.ts", "the program reads the Result realpathSync now answers, where the release answers no Result, so the release refuses it: Cannot call `unwrapOr` on `string | null`"],
+    ["tests/link/rt_sec_path_nul/main.ts", "the program reads the Result readdirSync now answers, where the release answers no Result, so the release refuses it: Cannot call `isErr` on `string[] | null`"],
+    ["tests/link/rt_sec_wasm_arena/main.ts", "the program reads the Result mkdirSync now answers, where the release answers no Result, so the release refuses it: Unknown method `isOk` on boolean"],
+    ["tests/link/std_compress_gzip_files/main.ts", "the program reads the Result mkdirSync now answers, where the release answers no Result, so the release refuses it: Unknown method `isOk` on boolean"],
+    ["tests/link/std_json_value/main.ts", "the program reads the Result readdirSync now answers, where the release answers no Result, so the release refuses it: Cannot call `isErr` on `string[] | null`"],
+    ["tests/link/web_frameworks_entry/main.ts", "the program reads the Result realpathSync now answers, where the release answers no Result, so the release refuses it: Cannot call `unwrapOr` on `string | null`"],
+  ].map(([program, why]) => ({ program, file: "exit", changelog: FLIP_REAL_NAMES, why })),
+  ...["tests/link/std_temporal/main.ts", "tests/link/std_temporal_of_errs/main.ts", "tests/link/std_temporal_zoned/main.ts"].map((program) => ({
+    program,
+    file: "temporal-tzdata.ll",
+    changelog: FLIP_REAL_NAMES,
+    why: "nish/temporal-tzdata lists the zoneinfo tree through readdirSync, which now answers Result<string[], i32>, so the module declares %struct.nish_result.arr.str.i32 and reads the Result where it tested for null",
+  })),
+]
+
 const DECLARED = [
+  ...FLIP_REAL_NAMES_DECLARED,
   // WP87 S4, compared only under --no-sidecars: a default run reports both
   // programs as refused by both for their sidecars.
   {

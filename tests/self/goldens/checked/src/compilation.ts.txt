@@ -9,6 +9,7 @@ import LayoutReport from "./compact-rule" -> struct LayoutReport
 import computeLayout from "./structs" -> function @computeLayout
 import handleDisposes from "./handles" -> function @handleDisposes
 import handleFindings from "./handles" -> function @handleFindings
+import realPath from "./files" -> function @realPath
 import RefModule from "./fnref-places" -> struct RefModule
 import resolveReferences from "./fnref-places" -> function @resolveReferences
 import escapeJoinMessage from "./fnrefs" -> function @escapeJoinMessage
@@ -485,7 +486,7 @@ function Compilation.constructor(this: Compilation, opts: Options): void -> @Com
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=true sharedWrite=true
   sharedWrite: via RuntimeTable.constructor
   escaping: opts
-  calls: DiagnosticSink.constructor RuntimeTable.constructor StringMap.constructor StringSet.constructor TypeTable.constructor hostDescribesExports nish_alloc_struct nish_realpath
+  calls: DiagnosticSink.constructor RuntimeTable.constructor StringMap.constructor StringSet.constructor TypeTable.constructor hostDescribesExports nish_alloc_struct realPath
   pointer this: size=304 writesThrough=true captured=false
   pointer opts: size=256 writesThrough=true captured=true passedTo=hostDescribesExports#0
   stackSites=0 stackLocals=0
@@ -498,6 +499,7 @@ function Compilation.constructor(this: Compilation, opts: Options): void -> @Com
   callee +9:22 new StringMap -> @StringMap.constructor
   callee +11:26 new StringSet -> @StringSet.constructor
   local +13:11 cwd: string | null (const)
+  callee +13:17 realPath -> @realPath
   callee +16:27 new StringSet -> @StringSet.constructor
   callee +23:25 new StringSet -> @StringSet.constructor
 function Compilation.entry(this: Compilation): ModuleUnit -> @Compilation.entry [exported method]
@@ -531,12 +533,13 @@ function Compilation.packageOf(this: Compilation, modulePath: string): string ->
   local +6:16 copy: PackageCopy (const)
 function Compilation.identityOf(this: Compilation, path: string): string -> @Compilation.identityOf [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via nish_realpath
+  sharedWrite: via realPath
   escaping: path
-  calls: nish_realpath resolvePath
+  calls: realPath resolvePath
   pointer this: size=304 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:11 real: string | null (const)
+  callee +0:18 realPath -> @realPath
   callee +1:28 resolvePath -> @resolvePath
 function Compilation.isLibraryFile(this: Compilation, identity: string): boolean -> @Compilation.isLibraryFile [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
@@ -1356,7 +1359,7 @@ function Compilation.grantArgument(this: Compilation, source: SourceFile, at: i3
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via DiagnosticSink.report
   escaping: arg at base end
-  calls: DiagnosticSink.report capabilityIndex findProgram nish_is_dir nish_panic_slice nish_realpath nish_str_at nish_str_concat nish_str_new numericHost resolvePath
+  calls: DiagnosticSink.report capabilityIndex findProgram nish_is_dir nish_panic_slice nish_str_at nish_str_concat nish_str_new numericHost realPath resolvePath
   pointer this: size=304 writesThrough=false captured=false
   pointer source: size=56 writesThrough=true captured=true passedTo=DiagnosticSink.report#1 DiagnosticSink.report#1 DiagnosticSink.report#1
   stackSites=0 stackLocals=0
@@ -1369,7 +1372,8 @@ function Compilation.grantArgument(this: Compilation, source: SourceFile, at: i3
   callee +19:17 findProgram -> @findProgram
   callee +22:9 DiagnosticSink.report -> @DiagnosticSink.report
   local +31:11 real: string | null (const)
-  callee +31:72 resolvePath -> @resolvePath
+  callee +31:59 realPath -> @realPath
+  callee +31:68 resolvePath -> @resolvePath
   callee +33:7 DiagnosticSink.report -> @DiagnosticSink.report
 function Compilation.grantArguments(this: Compilation, g: i32, c: i32, texts: boolean): string[] -> @Compilation.grantArguments [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
@@ -1666,7 +1670,7 @@ function Compilation.refuseNarrowGrants(this: Compilation): void -> @Compilation
 function Compilation.refuseNarrowLiteral(this: Compilation, reach: DependencyReach, literal: LiteralReach): void -> @Compilation.refuseNarrowLiteral [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via findProgram
-  calls: Compilation.grantArguments Compilation.reportNarrowGrant beneathAny capabilityIndex dirname findProgram nish_panic_index nish_realpath nish_str_at nish_str_concat nish_str_eq nish_str_index_of nish_str_index_of_from normalizePath
+  calls: Compilation.grantArguments Compilation.reportNarrowGrant beneathAny capabilityIndex dirname findProgram nish_panic_index nish_str_at nish_str_concat nish_str_eq nish_str_index_of nish_str_index_of_from normalizePath realPath
   pointer this: size=304 writesThrough=false captured=false passedTo=Compilation.grantArguments#0 Compilation.grantArguments#0 Compilation.reportNarrowGrant#0
   pointer reach: size=24 writesThrough=false captured=false
   pointer literal: size=32 writesThrough=false captured=false
@@ -1689,9 +1693,11 @@ function Compilation.refuseNarrowLiteral(this: Compilation, reach: DependencyRea
   callee +22:51 beneathAny -> @beneathAny
   callee +22:62 normalizePath -> @normalizePath
   local +24:15 real: string | null (const)
+  callee +24:22 realPath -> @realPath
   local +25:15 parent: string | null (const)
-  callee +25:37 dirname -> @dirname
-  callee +25:45 normalizePath -> @normalizePath
+  callee +25:24 realPath -> @realPath
+  callee +25:33 dirname -> @dirname
+  callee +25:41 normalizePath -> @normalizePath
   callee +27:29 beneathAny -> @beneathAny
   callee +27:78 beneathAny -> @beneathAny
   callee +31:7 Compilation.reportNarrowGrant -> @Compilation.reportNarrowGrant

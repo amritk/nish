@@ -9,4 +9,4 @@ const shrink = (b: u8[]): i64 => {
   return toI64(0);
 };
 
-export const readAll = (fd: i32, buf: u8[]): i32 => fileReadAt(fd, buf, 0, buf.length, shrink(buf));
+export const readAll = (fd: i32, buf: u8[]): i32 => fileReadAt(fd, buf, 0, buf.length, shrink(buf)).unwrapOr(-1);

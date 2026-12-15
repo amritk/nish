@@ -41811,11 +41811,11 @@ function pkiRootsSplit(load: PkiRootsLoad, text: string): void -> @nish.pkiRoots
   callee +37:7 pkiRootsBlock -> @nish.pkiRootsBlock
   callee +43:5 pkiRootsSkip -> @nish.pkiRootsSkip
 function pkiRootsRegular(path: string): string | null -> @nish.pkiRootsRegular
-  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via nish_realpath
-  calls: nish_lstat_owner_mode nish_realpath
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish_realpath_into
+  calls: nish_lstat_owner_mode_into nish_realpath_into
   stackSites=0 stackLocals=0
-  local +0:9 real: string | null (const)
+  local +0:9 real: Result<string, i32> (const)
   local +4:9 om: i64 (const)
 function pkiRootsFile(load: PkiRootsLoad, path: string): boolean -> @nish.pkiRootsFile
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
@@ -41852,12 +41852,12 @@ function pkiRootsDirEntry(name: string): boolean -> @nish.pkiRootsDirEntry [expo
   callee +10:10 pkiRootsIsDigit -> @nish.pkiRootsIsDigit
 function pkiRootsDir(load: PkiRootsLoad, dir: string): void -> @nish.pkiRootsDir
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via nish_readdir
+  sharedWrite: via nish_readdir_list
   escaping: dir
-  calls: nish.pkiRootsDirEntry nish.pkiRootsFile nish_readdir nish_str_at nish_str_concat
+  calls: nish.pkiRootsDirEntry nish.pkiRootsFile nish_readdir_list nish_str_at nish_str_concat
   pointer load: size=24 writesThrough=true captured=false passedTo=nish.pkiRootsFile#0
   stackSites=0 stackLocals=0
-  local +0:9 names: string[] | null (const)
+  local +0:9 names: Result<string[], i32> (const)
   local +4:9 list: string[] (const)
   local +5:9 base: string (const)
   local +6:12 i: i32 (let)
@@ -42701,8 +42701,9 @@ function staticCap(size: i32): i32 -> @nish.staticCap
 function staticReadAll(fd: i32, into: u8[], size: i32): boolean -> @nish.staticReadAll
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:20
+  escaping: into
   calls: nish.staticAdd nish_file_read_at nish_panic_slice
-  pointer into: size=0 writesThrough=true captured=false
+  pointer into: size=0 writesThrough=true captured=true
   stackSites=0 stackLocals=0
   local -9:7 got: i32 (let)
   local -5:11 at: i32 (const)
@@ -42892,24 +42893,23 @@ function staticCut(src: u8[], length: i32): u8[] -> @nish.staticCut
   callee +5:3 tryCopyBytes -> @nish.tryCopyBytes
 function StaticFiles.constructor(this: StaticFiles, root: string, limits: StaticLimits): void -> @nish.StaticFiles.constructor [exported constructor]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=true
-  sharedWrite: via nish_realpath
-  calls: nish_alloc_struct nish_array_grow nish_realpath nish_str_at nish_str_concat
+  sharedWrite: via nish_realpath_into
+  calls: nish_alloc_struct nish_array_grow nish_realpath_into nish_str_at nish_str_concat
   pointer this: size=216 writesThrough=true captured=false
   pointer limits: size=16 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:11 ok: boolean (const)
-  local +7:11 real: string | null (const)
-  local +11:11 own: StaticLimits (const)
-  local +16:9 entries: i32 (let)
-  local +17:9 room: i32 (let)
-  local +18:11 asked: i32 (const)
-  local +19:11 longest: i32 (const)
-  local +28:11 width: u16 (const)
-  local +29:11 count: u16 (const)
-  local +36:11 lengths: i32[] (const)
-  local +37:11 keys: u8[][] (const)
-  local +38:11 slots: u8[][] (const)
-  local +39:14 k: i32 (let)
+  local +10:11 own: StaticLimits (const)
+  local +15:9 entries: i32 (let)
+  local +16:9 room: i32 (let)
+  local +17:11 asked: i32 (const)
+  local +18:11 longest: i32 (const)
+  local +27:11 width: u16 (const)
+  local +28:11 count: u16 (const)
+  local +35:11 lengths: i32[] (const)
+  local +36:11 keys: u8[][] (const)
+  local +37:11 slots: u8[][] (const)
+  local +38:14 k: i32 (let)
 function StaticFiles.serve(this: StaticFiles, server: HttpServer, r: HttpServerRequest, pathStart: i32, pathEnd: i32): i32 -> @nish.StaticFiles.serve [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
@@ -43058,10 +43058,10 @@ function StaticFiles.staticResolve(this: StaticFiles, head: u8[], pathStart: i32
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: +0:7
   escaping: pathEnd pathStart
-  calls: nish.StaticFiles.staticAccept nish.StaticFiles.staticClose nish.staticAdd nish.staticByte nish.staticPut nish.staticSub nish.tryPercentDecode nish_arena_mark nish_arena_release nish_file_close nish_file_open nish_file_size nish_panic_slice nish_realpath nish_stat_mtime nish_str_at nish_str_concat nish_str_new
+  calls: nish.StaticFiles.staticAccept nish.StaticFiles.staticClose nish.staticAdd nish.staticByte nish.staticPut nish.staticSub nish.tryPercentDecode nish_arena_mark nish_arena_release nish_file_close nish_file_open nish_file_size nish_panic_slice nish_realpath_into nish_stat_mtime_into nish_str_at nish_str_concat nish_str_new
   pointer this: size=216 writesThrough=true captured=false passedTo=nish.StaticFiles.staticAccept#0 nish.StaticFiles.staticClose#0
   pointer head: size=0 writesThrough=false captured=false passedTo=nish.tryPercentDecode#0 nish.StaticFiles.staticAccept#1
-  stackSites=0 stackLocals=0
+  stackSites=1 stackLocals=0
   local -3:11 _scope: i64 (const)
   local -2:11 length: i32 (const)
   callee -2:25 staticSub -> @nish.staticSub
@@ -43085,7 +43085,7 @@ function StaticFiles.staticResolve(this: StaticFiles, head: u8[], pathStart: i32
   local +42:14 k: i32 (let)
   local +43:13 b: i32 (const)
   local +67:11 base: string (const)
-  local +68:11 real: string | null (const)
+  local +68:11 real: string (const)
   local +79:9 mtime: f64 (let)
   local +80:9 fd: i32 (let)
   callee +86:7 StaticFiles.staticAccept -> @nish.StaticFiles.staticAccept
@@ -43093,7 +43093,7 @@ function StaticFiles.staticResolve(this: StaticFiles, head: u8[], pathStart: i32
   local +88:16 pass: i32 (let)
   local +89:15 coding: i32 (const)
   local +90:15 q: i32 (const)
-  local +92:17 sibling: string | null (const)
+  local +92:17 sibling: string (const)
   local +94:19 otherTime: f64 (const)
   local +95:19 other: i32 (const)
   callee +111:7 StaticFiles.staticClose -> @nish.StaticFiles.staticClose
@@ -43292,7 +43292,7 @@ function StaticFiles.staticClose(this: StaticFiles): void -> @nish.StaticFiles.s
   sharedWrite: +0:7
   calls: nish_file_close
   pointer this: size=216 writesThrough=true captured=false
-  stackSites=0 stackLocals=0
+  stackSites=1 stackLocals=0
 function StaticFiles.staticBodyLength(this: StaticFiles, status: i32): i64 -> @nish.StaticFiles.staticBodyLength [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish.staticSub64
