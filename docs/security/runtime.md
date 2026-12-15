@@ -731,8 +731,8 @@ Scope: the `_WIN32` block of `runtime/runtime-net.c`, the Winsock port of
 [wp79-windows-target.md](https://github.com/amritk/nish/blob/main/docs/wp79-windows-target.md) §3, and
 [cross-compiling.md](../guide/using-nish/cross-compiling.md) lists the answers a
 program sees differ from Linux's. `tests/nish/windows-net.ts` is the harness.
-The windows section of `tests/run.js` runs it under Wine with `--wine`, and
-CI's `windows-native` job runs it natively with no argument
+The windows section of `tests/run.js` runs it under Wine, and CI's
+`windows-native` job runs the same `.exe` natively
 (`tests/windows/run-manifest.mjs`). Each check answers its own number as the
 exit status, under "windows: tests/nish/windows-net.ts (the Winsock port's
 guards hold (docs/security/runtime.md RT-W)) links and exits 0 under Wine".
@@ -766,9 +766,14 @@ Read from the code, not yet under a failing check (open findings):
 - **RT-W8, the pair's peer.** `unixSocketPair(1, ...)` is a listener on a
   random temporary path, and the accepted end's peer process
   (`SIO_AF_UNIX_GETPEERPID`) must be this one, or the call answers -5. No check
-  connects a second process in that window. Wine 9 has no `AF_UNIX`, so under
-  `--wine` check 7 (the pair carries three bytes) is skipped when the pair
-  answers -97; the native run requires it.
+  connects a second process in that window. Where Winsock has no `AF_UNIX`
+  (Windows before 10 1803, and Wine 9), the pair is made over loopback TCP
+  instead (`nish_net_pair_tcp`): a listener on `127.0.0.1` with
+  `SO_EXCLUSIVEADDRUSE` and a backlog of one, whose accepted peer must have
+  the address and port the connecting end reports as its own, or the call
+  answers -5. Any local process can race that connect; no check does. Check 7
+  (the pair carries three bytes) takes the TCP form under Wine and the
+  `AF_UNIX` form natively.
 - **Writable only after a full shutdown.** `WSAPoll` reports a connection the
   program shut itself with `netShutdown(fd, 2)` as writable only, where Linux
   also reports it readable and hung up. The windows section expects that

@@ -25,7 +25,7 @@ response is never used again, and an error names a URL without its password or
 query.
 
 Seven findings were fixed while the module was written (HF-1 and HF-4 to HF-9,
-Low); two are open (HF-2 and HF-3, Low). https is TLS 1.3 through
+Low); three are open (HF-2, HF-3 and, on Windows, HF-W1, Low). https is TLS 1.3 through
 `TlsRecordClient`: the server's chain is checked under the caller's roots, or
 the system's, at the wall clock's time and for the URL's host before a byte of
 the request is sent; no root to trust is a refusal before any connection; there
@@ -561,3 +561,36 @@ them: `tests/link/std_fetch_cause` ("link/std_fetch_cause: exits with 0 and stdo
 `FetchSyncClient` keeps its `error` code and `errorText` string: it answers
 no `Result`, so there is no error object to carry a cause, and its callers
 read the two fields.
+
+## WP79 S4: the client on Windows
+
+Neither client changes for `x86_64-w64-windows-gnu`: the same `fetch.ts` is
+linked, and what differs is below it, each part under its own record.
+
+| Below the client | On Windows | Record |
+| --- | --- | --- |
+| Sockets and the poll loop `nish:async` waits on | the Winsock port of `runtime/runtime-net.c`, waiting with `WSAPoll` | [`runtime.md`](runtime.md#the-windows-network-runtime-wp79-s4) (RT-W1 to RT-W8), [`async.md`](async.md) (ASYNC-22, ASYNC-23) |
+| The system's nameservers and hosts file, read by `httpClientLookupAsync` and `dial` through `dnsLoadSystem` | `std/net/dns-host.windows.ts`: what `GetNetworkParams` reports, and the hosts file under `%SystemRoot%`, never `C:\etc` | [`dns.md`](dns.md) (DNS-8 fixed, DNS-9 open) |
+| The system roots `loadTrust` and `httpClientLoadTrust` read when the caller names none | `std/crypto/pki-roots-host.windows.ts`: the `ROOT` store through crypt32, read only when neither `SSL_CERT_FILE` nor `SSL_CERT_DIR` is set | [`crypto-pki.md`](crypto-pki.md) (PKI-R9, PKI-R10 open, PKI-R11) |
+
+So the properties of this record hold on Windows as far as these checks run
+them there. The windows section of `tests/run.js` links `net_http_fetch` and
+`net_http_fetch_tls` for Windows and runs each under Wine against the servers
+the program starts on loopback, one in a child it spawns of itself
+("windows: link/net_http_fetch: the .exe under Wine exits with 0 and stdout
+matches expected.out", and the same for `net_http_fetch_tls`); CI's
+`windows-native` job runs the same `.exe` on `windows-latest`
+(`tests/windows/run-manifest.mjs`). Their checks are the ones this record
+already cites for Linux, among them the certificate refusals (expired, wrong
+name, untrusted root, distrusted key), "the system roots do not trust the
+test's root" and "with no root certificate to trust, https is
+HTTP_E_CERTIFICATE".
+
+No finding is new to the client here. One limit is open:
+
+- **HF-W1 (Low, open, untested): which roots "the system roots" check read.**
+  Under Wine, `trusting("")` reads `SSL_CERT_FILE` when the environment the
+  windows section passes on sets it, and Wine's `ROOT` store otherwise; the
+  check passes either way, so it does not show that a Windows fetch with no
+  roots of its own reaches the store. That the twin reads the store is
+  PKI-R9's check, not this one.

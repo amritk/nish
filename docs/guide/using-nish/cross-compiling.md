@@ -169,6 +169,8 @@ A Windows build carries the core runtime (memory, strings, `console` output,
     offload, which answer `-95` here as on macOS.
   - `unixSocketPair` builds its pair from a listener on a fresh random path
     in the temporary directory, which it deletes once the pair is connected.
+    Where Windows has no Unix sockets (before Windows 10 1803, and Wine), it
+    connects the pair over `127.0.0.1` instead.
     A `@name` (abstract) Unix path, `SO_REUSEPORT` (flag 1 of
     `tcpListenFlags`, and any flag of `udpBind`) and a `NET_UNIX_SEQPACKET`
     pair answer `-95`.
