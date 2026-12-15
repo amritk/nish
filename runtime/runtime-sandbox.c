@@ -439,11 +439,9 @@ static int nish_sb_rows(struct sock_filter *prog, int at, const uint16_t *nrs, i
 #if __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__
 #define NISH_SB_ARG0_LOW (offsetof(struct seccomp_data, args) + 4)
 #define NISH_SB_ARG1_LOW (offsetof(struct seccomp_data, args) + 12)
-#define NISH_SB_ARG3_LOW (offsetof(struct seccomp_data, args) + 28)
 #else
 #define NISH_SB_ARG0_LOW offsetof(struct seccomp_data, args)
 #define NISH_SB_ARG1_LOW (offsetof(struct seccomp_data, args) + 8)
-#define NISH_SB_ARG3_LOW (offsetof(struct seccomp_data, args) + 24)
 #endif
 
 /* Writes one instruction at `at` and answers the next index: the filter's
@@ -521,16 +519,6 @@ static void nish_sb_seccomp(int32_t caps, const int32_t *rings, int nrings) {
     at = NISH_SB_ROWS(prog, at, nish_sb_uring, KILL);
   else if (!(caps & CAP_BIT_SPAWN)) {
     at = NISH_SB_ROWS(prog, at, nish_sb_uring_make, KILL);
-    /* With IORING_ENTER_REGISTERED_RING in its flags (the fourth argument),
-     * an enter's first argument is an index into the thread's registered
-     * rings, not a descriptor, so the row below could not say which ring it
-     * names: such an enter is killed, and only the descriptor form passes
-     * (NURING-69). The runtime registers no restricted ring. */
-    at = nish_sb_put(prog, at, NISH_SB_JEQ, NISH_SB_ENTER, 0, 4);
-    at = nish_sb_put(prog, at, NISH_SB_LD(NISH_SB_ARG3_LOW), 0, 0);
-    at = nish_sb_put(prog, at, BPF_JMP | BPF_JSET | BPF_K, 1u << 4, 0, 1);
-    at = nish_sb_put(prog, at, NISH_SB_RET, KILL, 0, 0);
-    at = nish_sb_put(prog, at, NISH_SB_LD(offsetof(struct seccomp_data, nr)), 0, 0);
     at = nish_sb_fd_row(prog, at, NISH_SB_ENTER, NISH_SB_ARG0_LOW, rings, nrings, SECCOMP_RET_ALLOW, KILL, -1);
     /* A filter by number holds only while each number stays the ring it was
      * (NURING-36): a freed one would take the next descriptor made, which may
