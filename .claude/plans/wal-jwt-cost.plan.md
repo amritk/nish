@@ -4,7 +4,7 @@ overview: Cut what an HS256 JWT verification spends outside the SHA-256 compress
 stages:
   - id: s1-hs256-verify
     title: HS256 verify — cut the per-verify overhead
-    goal: An HS256 verify of the bench's tokens takes fewer ns under NISH_SHA256=avx2 on an x86-64-v3 build, with byte-identical verdicts, claims and error codes and every wipe of the keyed path kept
+    goal: An HS256 verify of the bench's tokens takes fewer ns under NISH_SHA256=avx2 on an x86-64-v3 build, outside the A-vs-A band, with byte-identical verdicts, claims and error codes and every wipe of the keyed path kept; or, where no profiled cut clears the band, a measured no-change result with no source change
     verification: node tests/run.js crypto_hmac && node tests/run.js crypto_jwt && node tests/run.js secret && NISH_SHA256=avx2 node bench/jwt-verify/run.mjs --base origin/main --rounds 11
     todos:
       - id: s1-bench-v3-base
@@ -14,7 +14,7 @@ stages:
         content: Profile the verify and midstate kernels under NISH_SHA256=avx2 at x86-64-v3 and list the cost outside nish_sha256_block_avx2 by function — see S1 profile
         status: pending
       - id: s1-keyed-tag
-        content: Rework hmacKeyedTag and its helpers in std/crypto/hmac.ts to drop the midstate copy and the digest allocations, keeping every wipe — see S1 the keyed path
+        content: Cut in hmacKeyedTag (SHA-256 branch first) the costs the profile ranks outside the compression, one candidate at a time, keeping each only if the bench moves it outside the A-vs-A band — done when every candidate is kept or recorded as left with its measured delta — see S1 the keyed path
         status: pending
       - id: s1-jwt-call
         content: Trim the HS verify call in std/crypto/jwt.ts (JwtVerifier's HS branch) only where the profile shows cost outside hmacKeyedVerify — see S1 the keyed path
@@ -22,8 +22,11 @@ stages:
       - id: s1-identical
         content: Add a tests/run.js check that HS256, HS384 and HS512 tags and verdicts from the keyed path equal the one-shot hmacSha256 or hmacSha384 or HMAC-SHA512 on seeded random keys and messages, and fails with the change mutated — see S1 tests
         status: pending
+      - id: s1-wipes
+        content: Re-derive the exact post-O2 wipe counts in tests/wipes/crypto.js (crypto_jwt check) for every root the change moves, explain each count change in its comment, and show a wipe turned into fill(0) still drops the count — see S1 tests
+        status: pending
       - id: s1-pins
-        content: Regenerate every pin the std line moves touch (expected.panics, caps, wordings, diagnostics, goldens, docs/reference, break-web) and lock the instruction fall with --instructions --update — see S1 pins
+        content: Regenerate every pin the std line moves touch (expected.panics incl. crypto_hkdf_sha256_default, caps, wordings, diagnostics, crypto-k1 and wp68 line cites, goldens, docs/reference) and lock the instruction fall with --instructions --update — see S1 pins
         status: pending
       - id: s1-record
         content: Update docs/security/crypto-jwt.md (scope anchors, the wipe list) and its docs/security/README.md row — see S1 record
@@ -88,7 +91,8 @@ Two stages run in parallel. They own disjoint files and neither waits on the oth
 
 **Owns:**
 - `std/crypto/hmac.ts`, `std/crypto/jwt.ts`, `bench/jwt-verify/**`
-- `docs/security/crypto-jwt.md`, `docs/security/crypto-k1.md` (its `hmac.ts` line pins), `docs/security/README.md`
+- `docs/security/crypto-jwt.md`, `docs/security/crypto-k1.md` (its `hmac.ts` line pins), `docs/security/ct-verification.md` (its list of `hmac.ts` functions), `docs/security/README.md`, `docs/wp68-shared-libraries.md` (its `jwt.ts` line cites)
+- `tests/wipes/crypto.js` (the `crypto_jwt` wipe counts)
 - `tests/run.js`, `tests/nish-cmp.js`, `tests/std-panics.json`, `bench/instructions.json`
 - `tests/link/*/expected.panics`, `tests/link/*/expected.caps.json`, `tests/wordings/*.err`, `docs/reference/diagnostics/**`
 - `contracts/rfc4231-hmac-sha2.survivors.json`
@@ -98,7 +102,7 @@ Two stages run in parallel. They own disjoint files and neither waits on the oth
 
 ### S1 bench
 
-[`bench/jwt-verify/run.mjs`](../../bench/jwt-verify/run.mjs) builds `base` (`--base REV`) for baseline x86-64 only, and its `nish-copy` A-vs-A column copies the baseline build. Extend it so the following columns exist and the report rests on them: `v3 avx2`, `v3-copy avx2` (the A-vs-A band) and `base v3 avx2`. Keep the existing columns and their meaning. Report the `verify` and `midstate` kernels for both token shapes (0: 148 B token, 104 B signing input; 1: 507 B token, 463 B input) as median ns per token, spread, and the delta against base and against the A-vs-A band. Put the table in [`bench/jwt-verify/README.md`](../../bench/jwt-verify/README.md) with the commit that produced it and the command, and in the PR body. A second figure without `NISH_SHA256` (SHA-NI here) shows the change does not slow the hardware path.
+[`bench/jwt-verify/run.mjs`](../../bench/jwt-verify/run.mjs) already has a `v3 avx2` column, but builds `base` (`--base REV`, `baseColumn`) for baseline x86-64 only, and its `nish-copy` A-vs-A column copies the baseline build. Add `base v3` / `base v3 avx2` (the base built with `--cpu x86-64-v3`) and `v3-copy avx2` (the A-vs-A band at v3), which means touching the column table, `againstOf`, the report and the `--instructions` path's copy-column handling. Keep the existing columns and their meaning. `bench/jwt-verify/main.ts` is a goldens and nish-cmp corpus program: do not edit it. Report the `verify` and `midstate` kernels for both token shapes (0: 148 B token, 104 B signing input; 1: 507 B token, 463 B input) as median ns per token, spread, and the delta against base and against the A-vs-A band. Put the table in [`bench/jwt-verify/README.md`](../../bench/jwt-verify/README.md) with the commit that produced it and the command, and in the PR body. The same run's `v3` against `base v3` without `NISH_SHA256` (SHA-NI here) shows the change does not slow the hardware path.
 
 ### S1 profile
 
@@ -106,7 +110,7 @@ Before changing code, `perf record` the `verify` and `midstate` kernels of the v
 
 ### S1 the keyed path
 
-Candidates, in the order the profile ranks them. The worker cuts what the profile shows and records what it left with the reason.
+Candidates, in the order the profile ranks them. The worker tries one at a time, SHA-256 branch first, and keeps a cut only when the bench puts it outside the A-vs-A band; the rest are recorded with their measured delta. If no cut clears the band, the PR ships the bench columns, the profile and the no-change table, with `hmac.ts` and `jwt.ts` unchanged (the brief's "report as no change").
 
 - **The midstate copy.** Resume both hashers straight from the `Secret` inside one `expose` or `exposeWith` callback, instead of copying 16 words into a fresh array and wiping it. The hashers' state is wiped at the end as now.
 - **The digest allocations.** Finish the inner hash into key-owned scratch with `digestInto`, then the outer hash into the tag window, or into scratch that the constant-time compare reads. Scratch held on the key is wiped after each tag and by `HmacKey.wipe`.
@@ -123,12 +127,13 @@ Fixed rules:
 
 - A new `tests/run.js` check compares the keyed path with the one-shot functions for HS256, HS384 and HS512. Over at least 500 seeded keys (empty, 1 byte, 64, 65, 200 bytes) and messages (0 to 600 bytes, including 55, 56, 63, 64 and 119), it checks that `hmacKeyedInto` equals `hmacSha256` or `hmacSha384` or the SHA-512 tag, and that `hmacKeyedVerify` accepts it and refuses each one-bit flip. Run it once with the change reverted, and once against a mutant (an outer final block with a wrong length), and see it fail on the mutant.
 - The existing `crypto_hmac*` and `crypto_jwt*` link cases and the `nish:secret` wipe check ("the wipe survives opt -O2") pass.
+- `tests/wipes/crypto.js` pins exact post-`-O2` wipe counts for the keyed path ("crypto_jwt: the wipes survive opt -O2": `hmacKeyedTag` 28, `hmacKeyedInto`/`hmacKeyedVerify` 29, `HmacKey.wipe` 13, `jwtHmacKey` 49, ...). Dropping the midstate copy or the inner digest moves its wipe, so the counts change: re-derive each from the compiler, rewrite the comment's arithmetic so every count is accounted for, and run once with one keyed-path wipe turned into `fill(0)` to see the count drop and the check fail. The `crypto_jwt` filter runs it. `docs/security/crypto-jwt.md` cites this check for its wipe list; keep the two in step.
 - Rerun vector's `check` and `mutate` on `contracts/rfc4231-hmac-sha2.json`, since `hmac.ts` has a spec.
 
 ### S1 pins
 
 The std line moves in `hmac.ts` and `jwt.ts` move the following, so regenerate them all from the compiler (CLAUDE.md, "`std/` line moves and panic proofs are pinned"):
-- every `std/crypto/hmac.ts:LINE` and `std/crypto/jwt.ts:LINE` in `tests/` and `docs/`;
+- every `std/crypto/hmac.ts:LINE` and `std/crypto/jwt.ts:LINE` in `tests/` and `docs/` (grep both forms, and `"module":"std/crypto/hmac.ts"`): today `docs/security/crypto-k1.md`, `docs/wp68-shared-libraries.md` and `tests/link/crypto_hkdf_sha256_default/expected.panics`. The historical survey `docs/wp48-layout-survey.txt` is a dated snapshot and is left as is;
 - `expected.panics` (`--update-link-goldens`);
 - the goldens (`node tests/self/goldens.js --update`) and `docs/reference/` (`node scripts/gen-reference.mjs`);
 - break-web (`node examples/break-web/build.mjs`) if its manifest hashes either file;
