@@ -349,8 +349,7 @@ if [ "$syscalls" = 1 ]; then
         // and `<... name resumed>` does not.
         const by = new Map()
         let edges = 0
-        for (const l of require("fs").readFileSync(log, "utf8").split("
-")) {
+        for (const l of require("fs").readFileSync(log, "utf8").split(/\n/)) {
           const body = l.replace(/^\d+\s+/, "")
           if (body.startsWith("--- SIGUSR1")) { edges++; continue }
           if (edges !== 1 || body.startsWith("<...") || body.startsWith("+++") || body.startsWith("---")) continue
