@@ -6,7 +6,7 @@
 // NULLs, a REAL and a TEXT value, which equal no integer, and keys SQLite
 // stores in one, two, three, four, six and eight bytes (-1, -300, then each
 // of 2^23 - 1, 2^31 - 1 and 2^47 - 1 with the key one past it, which needs
-// the next width), each pinned by a range. Each refusal is
+// the next width), each pinned by a range in both orders. Each refusal is
 // pinned with `out` left as it was: a table cursor (MISUSE), an index whose
 // first column is TEXT (MISMATCH), lo > hi and a span longer than `out`
 // (RANGE). Last, a seek and count loop run after a first pass allocates
@@ -150,6 +150,10 @@ export const main = (): i32 => {
   pin(t, db, desc, "desc", "t", "a", toI64(10), toI64(40));
   pin(t, db, desc, "desc", "t", "a", MAX - toI64(3), MAX);
   pin(t, db, desc, "desc", "t", "a", MIN, MIN + toI64(3));
+  pin(t, db, desc, "desc", "t", "a", toI64(-301), toI64(-299));
+  pin(t, db, desc, "desc", "t", "a", toI64(8388606), toI64(8388609));
+  pin(t, db, desc, "desc", "t", "a", B4 - toI64(1), B4 + toI64(2));
+  pin(t, db, desc, "desc", "t", "a", B6 - toI64(1), B6 + toI64(2));
   pin(t, db, ab, "two columns", "t", "a", toI64(-2), toI64(14));
   pin(t, db, num, "numeric", "n", "x", toI64(-1), toI64(8));
 
