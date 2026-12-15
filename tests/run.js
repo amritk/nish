@@ -75,8 +75,12 @@ import { standsAlone, typeCheckDeclarations, typeCheckProject } from "./typechec
 import { programs as corpusPrograms, extraArgs as corpusArgs } from "./self/corpus.js"
 import * as ciScope from "../scripts/ci-scope.mjs"
 import * as ciVerdict from "../scripts/ci-verdict.mjs"
-import { cwdFor } from "./differential/lib.js"
-import { ACCEPTED_ROWS as emitTsAcceptedRows, HOST as emitTsHost, NODE_FLAGS as emitTsNodeFlags } from "./differential/emit-ts.js"
+import {
+  ACCEPTED_ROWS as emitTsAcceptedRows,
+  HOST as emitTsHost,
+  NODE_FLAGS as emitTsNodeFlags,
+  WORK as emitTsWork,
+} from "./differential/emit-ts.js"
 import { selfCheckDeclarations as fuzzDeclarations } from "./differential/fuzz.js"
 import { CT_TARGETS, ctSpecs, ctViolations, functionBody } from "./ct-asm.js"
 import { urlFuzzVerdict } from "./link/std_url/verdict.js"
@@ -4569,7 +4573,7 @@ if (SHARD === 1 && selects("std_temporal_tzdata", "embed-tzdata", "wasi")) {
 // WP44 §9 Q7: the checker refuses the four file builtins on a wasm32 target
 // (NL2718), but IR compiled for the host reaches `--profile wasm` unchecked.
 // runtime-wasm.c answers each -38 (`ENOSYS`), so such a module links, imports
-// nothing, and every call says there is no file system.
+// nothing, and every call says there is no file system: an `Err` of 38.
 if (!only || only.startsWith("file_") || "file_wasm_stubs".includes(only)) {
   if (has("wasm-ld")) {
     const stubsTs = path.join(buildDir, "file_wasm_stubs.ts")
@@ -4578,14 +4582,28 @@ if (!only || only.startsWith("file_") || "file_wasm_stubs".includes(only)) {
     fs.writeFileSync(
       stubsTs,
       [
-        'export const openProbe = (): i32 => { return fileOpen("missing"); };',
+        "export const openProbe = (): i32 => {",
+        '  const r = fileOpen("missing");',
+        "  if (r.isErr()) { return r.error; }",
+        "  return -1;",
+        "};",
         "export const readProbe = (): i32 => {",
         "  const buf: u8[] = new Array<u8>(4);",
         "  const pos: i64 = 0;",
-        "  return fileReadAt(3, buf, 0, 4, pos);",
+        "  const r = fileReadAt(3, buf, 0, 4, pos);",
+        "  if (r.isErr()) { return r.error; }",
+        "  return -1;",
         "};",
-        "export const sizeProbe = (): i64 => { return fileSize(3); };",
-        "export const closeProbe = (): i32 => { return fileClose(3); };",
+        "export const sizeProbe = (): i32 => {",
+        "  const r = fileSize(3);",
+        "  if (r.isErr()) { return r.error; }",
+        "  return -1;",
+        "};",
+        "export const closeProbe = (): i32 => {",
+        "  const r = fileClose(3);",
+        "  if (r.isErr()) { return r.error; }",
+        "  return -1;",
+        "};",
         "",
       ].join("\n")
     )
@@ -4605,8 +4623,8 @@ if (!only || only.startsWith("file_") || "file_wasm_stubs".includes(only)) {
     ].join("\n")
     const sr = sl.status === 0 ? spawnSync("node", ["-e", stubsProbe, stubsWasm], { cwd: root }) : null
     check(
-      "wasm profile links host IR calling fileOpen, fileReadAt, fileSize and fileClose, and each answers -38",
-      sr !== null && String(sr.stdout).trim() === "0 -38 -38 -38 -38",
+      "wasm profile links host IR calling fileOpen, fileReadAt, fileSize and fileClose, and each answers Err 38",
+      sr !== null && String(sr.stdout).trim() === "0 38 38 38 38",
       String(sc.stderr) + String(sl.stderr) + (sr ? String(sr.stdout) + String(sr.stderr) : "")
     )
   } else {
@@ -9925,6 +9943,22 @@ export const main = (): i32 => {
     `emit-ts: the corpus under --emit-ts agrees with native (${tally ? `${tally[2]} programs, ${tally[3]} known` : "no tally"})`,
     corpus.status === 0 && tally !== null,
     corpus.stdout + corpus.stderr
+  )
+
+  // The corpus runs in parallel, and its programs write by relative path, so
+  // what keeps one from reading a file another just truncated is that each
+  // side of each program runs in a working directory of its own (`scratchRoot`
+  // in tests/differential/emit-ts.js). This fails every run the isolation is
+  // gone, because the file below then lands somewhere other than its own
+  // run's directory. `io_spawn_to_inherit` writes a relative path; it was the
+  // frozen differential's last such program until #2981 changed its source.
+  const astray = ["native", "node"]
+    .map((side) => path.join(emitTsWork, "cases_io_spawn_to_inherit", `${side}-cwd`, "build", "io_spawn_to_inherit.err"))
+    .filter((file) => !fs.existsSync(file))
+  check(
+    "emit-ts: each program runs in a working directory of its own",
+    tally !== null && astray.length === 0,
+    `not written where its own run should have put it:\n${astray.join("\n")}`
   )
 
   // What the corpus run just wrote, every program at once, under `tsc
@@ -16417,9 +16451,9 @@ import { Cursor, OPEN_CREATE, OPEN_READWRITE, SQLITE_DONE, openDatabase } from "
 
 /** The kB /proc/self/status gives as VmHWM, or -1. */
 const peakKb = (): i64 => {
-  const fd: i32 = fileOpen("/proc/self/status")
+  const fd: i32 = fileOpen("/proc/self/status").unwrapOr(-1)
   const buf: u8[] = new Array<u8>(8192)
-  const got: i32 = fd < 0 ? 0 : fileReadAt(fd, buf, 0, 8192, 0)
+  const got: i32 = fd < 0 ? 0 : fileReadAt(fd, buf, 0, 8192, 0).unwrapOr(0)
   const field: string = "VmHWM:"
   for (let at: i32 = 0; at + 6 < got && at + 6 < buf.length; at++) {
     let same: boolean = true
@@ -18351,28 +18385,11 @@ if (dealtHere("differential")) {
     d.stdout + d.stderr
   )
 
-  // The runner above is parallel, and corpus programs write by relative path,
-  // so what keeps one from reading a file another just truncated is that every
-  // run has a working directory of its own (`cwdFor` in
-  // tests/differential/lib.js). The race it closed failed one run in twenty;
-  // this fails every run the isolation is gone, because each file below then
-  // lands somewhere other than its own run's directory. `io_spawn_to_inherit`
-  // is the only frozen program left that writes a file, and it writes a
-  // relative path: `io_nish_import` and its twin, which first needed the
-  // isolation, and `io_spawn_to`, whose source changed when
-  // `readFileSyncOrNull` went, are registered in unfrozen.txt and no longer
-  // run, and no rewriter is left to freeze another.
-  const scratch = [
-    ["io_spawn_to_inherit", ["build", "io_spawn_to_inherit.err"]],
-  ].flatMap(([name, file]) =>
-    ["native", "node"].map((side) => path.join(cwdFor(`cases/${name}`, side), ...file))
-  )
-  const astray = scratch.filter((file) => !fs.existsSync(file))
-  check(
-    "differential: each program runs in a working directory of its own",
-    astray.length === 0,
-    `not written where its own run should have put it:\n${astray.join("\n")}`
-  )
+  // Whether each frozen run has a working directory of its own (`cwdFor` in
+  // tests/differential/lib.js) is checked no longer here: since #2981 refused
+  // `io_spawn_to_inherit`'s bare `mkdirSync`, no frozen program writes a file,
+  // and no rewriter is left to freeze one. The same isolation in the
+  // `--emit-ts` runner, which still runs it, is checked in that section.
 
   // The smaller, unrewritten claim beside it: an f64-mode program run as the
   // TypeScript it is, under `node --experimental-strip-types` with
@@ -22781,11 +22798,14 @@ if (dealtHere("arrayChecks")) {
       // or `@nish_read_bytes` (`%struct.nish_array**`) fills, a shape the
       // generator below does not write, so their probe is written out: the
       // `Result` it returns holds the string or array the arena must keep. The
-      // path bridges `readdirSyncResult` and `realpathSyncResult` answer the same
-      // shape through `@nish_readdir_list` and `@nish_realpath_into`.
+      // path builtins `readdirSync` and `realpathSync` answer the same shape
+      // through `@nish_readdir_list` and `@nish_realpath_into`, under their own
+      // names and their `…Result` bridges' (#2981).
       const resultReads = {
         readFileSync: "string",
         readBytesSync: "u8[]",
+        readdirSync: "string[]",
+        realpathSync: "string",
         readdirSyncResult: "string[]",
         realpathSyncResult: "string",
       }
@@ -39014,19 +39034,22 @@ if (dealtHere("releaseChecks")) {
         path.join(rp, "probe.ts"),
         [
           "export const main = (): number => {",
-          '  const target = realpathSync("target.txt");',
-          "  if (target === null) {",
-          '    console.log("target: <null>");',
+          '  const resolved = realpathSync("target.txt");',
+          "  if (resolved.isErr()) {",
+          // biome-ignore lint/suspicious/noTemplateCurlyInString: Nish source text; the template is the program's
+          "    console.log(`target: err ${resolved.error}`);",
           "    return 1;",
           "  }",
+          "  const target: string = resolved.value;",
           '  const link = realpathSync("link.txt");',
           // biome-ignore lint/suspicious/noTemplateCurlyInString: Nish source text; the template is the program's
-          "  console.log(`same: ${link !== null && link === target}`);",
+          '  console.log(`same: ${link.isOk() && link.unwrapOr("") === target}`);',
           '  const viaDir = realpathSync("sub/up/target.txt");',
           // biome-ignore lint/suspicious/noTemplateCurlyInString: Nish source text; the template is the program's
-          "  console.log(`viaDir: ${viaDir !== null && viaDir === target}`);",
+          '  console.log(`viaDir: ${viaDir.isOk() && viaDir.unwrapOr("") === target}`);',
+          '  const missing = realpathSync("absent-6b2f");',
           // biome-ignore lint/suspicious/noTemplateCurlyInString: Nish source text; the template is the program's
-          '  console.log(`missing: ${realpathSync("absent-6b2f") === null}`);',
+          '  console.log(`missing: ${missing.isErr() ? `err ${missing.error}` : "ok"}`);',
           "  return 0;",
           "};",
           "",
@@ -39042,7 +39065,7 @@ if (dealtHere("releaseChecks")) {
         const ran = spawnSync(path.join(rp, "probe"), [], { cwd: rp, encoding: "utf8" })
         check(
           "realpathSync: a symlink and its target resolve to one path, through a directory link too",
-          ran.status === 0 && ran.stdout === "same: true\nviaDir: true\nmissing: true\n",
+          ran.status === 0 && ran.stdout === "same: true\nviaDir: true\nmissing: err 2\n",
           `exit ${ran.status}, stdout ${JSON.stringify(ran.stdout)}`
         )
       }
@@ -54219,7 +54242,7 @@ if (!only || "sandbox".includes(only)) {
         "sandbox: granted net and fs.write, a pathname Unix listener binds and is unlinked",
         unixWrite !== null &&
           unixWrite.status === 0 &&
-          unixWrite.stdout === "pathname true true\nunlink 0\n" &&
+          unixWrite.stdout === "pathname true true\nunlink true\n" &&
           !fs.existsSync(path.join(W, "write.sock")),
         said(unixWrite)
       )
@@ -55471,7 +55494,8 @@ export const main = (): number => {
     const c = createFileSync(at, "held\\n", 0o600);
     r = c.ok ? 0 : -c.error;
   } else if (op === "mkdir700") {
-    r = mkdirSyncMode(at, 0o700);
+    const m = mkdirSyncMode(at, 0o700);
+    r = m.ok ? 0 : -m.error;
   } else if (op === "result600") {
     const w = writeFileSync(at, "secret\\n", 0o600);
     r = w.ok ? 0 : -w.error;

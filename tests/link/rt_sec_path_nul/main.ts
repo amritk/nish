@@ -14,9 +14,9 @@ export const main = (): number => {
   const dir = withNul("tests", "x");
   console.log(`isDirectorySync: ${isDirectorySync(dir)}`);
   const listing = readdirSync(dir);
-  console.log(`readdirSync: ${listing === null ? "null" : "listed"}`);
+  console.log(`readdirSync: ${listing.isErr() ? "err" : "listed"}`);
   const resolved = realpathSync(dir);
-  console.log(`realpathSync: ${resolved === null ? "null" : "resolved"}`);
+  console.log(`realpathSync: ${resolved.isErr() ? "err" : "resolved"}`);
   const value = getenv(withNul("PATH", "X"));
   console.log(`getenv: ${value === null ? "null" : "read"}`);
   console.log(`spawnSync: ${spawnSync([withNul("true", "x")])}`);

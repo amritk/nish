@@ -22,12 +22,12 @@ import { realpathSync } from "nish:fs"
  * @returns The resolved path when it is a regular file, or `null`.
  */
 export const pkiRootsHostRegular = (path: string): string | null => {
-  const real: string | null = realpathSync(path)
-  if (real === null) {
+  const real = realpathSync(path)
+  if (real.isErr()) {
     return null
   }
-  const om: i64 = lstatOwnerModeSync(real)
-  return om >= 0 && (om & 0xf000) === 0x8000 ? real : null
+  const om: i64 = lstatOwnerModeSync(real.value).unwrapOr(toI64(-1))
+  return om >= 0 && (om & 0xf000) === 0x8000 ? real.value : null
 }
 
 /**

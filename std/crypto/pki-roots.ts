@@ -337,11 +337,11 @@ export const pkiRootsDirEntry = (name: string): boolean => {
 
 /** Every trust entry of the directory `dir`, in byte order; a directory that cannot be read gives nothing. */
 const pkiRootsDir = (load: PkiRootsLoad, dir: string): void => {
-  const names: string[] | null = readdirSync(dir)
-  if (names === null) {
+  const names = readdirSync(dir)
+  if (names.isErr()) {
     return
   }
-  const list: string[] = names
+  const list: string[] = names.value
   const base: string = dir.endsWith("/") ? dir : `${dir}/`
   for (let i: i32 = 0; i < toI32(list.length); i = i + 1) {
     const name: string = list[i]

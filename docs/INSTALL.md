@@ -89,7 +89,7 @@ resource directory, next to the sysroot (as the tarball above unpacks it),
 in `<sysroot>/lib/wasm32-wasi/`, or at `WASI_BUILTINS=<file>`.
 
 The packaged wasi-libc predates wasi-libc's `realpath`, so a module linked
-against it answers `realpathSync` with `null` for every path. Use wasi-sdk's
+against it answers `realpathSync` with an `Err` for every path. Use wasi-sdk's
 sysroot (22 or later) when a program needs `realpathSync` to resolve. Then:
 
 ```bash

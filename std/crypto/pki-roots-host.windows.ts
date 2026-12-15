@@ -30,16 +30,16 @@ const PKI_ROOTS_HOST_MAX_BYTES: i32 = 16777216
  * @returns The resolved path when it is a regular file, or `null`.
  */
 export const pkiRootsHostRegular = (path: string): string | null => {
-  const real: string | null = realpathSync(path)
-  if (real === null) {
+  const real = realpathSync(path)
+  if (real.isErr()) {
     return null
   }
-  const fd: i32 = fileOpen(real)
+  const fd: i32 = fileOpen(real.value).unwrapOr(toI32(-1))
   if (fd < 0) {
     return null
   }
-  fileClose(fd)
-  return real
+  fileClose(fd).isOk()
+  return real.value
 }
 
 /**

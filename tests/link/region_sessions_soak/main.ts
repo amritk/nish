@@ -158,11 +158,12 @@ class ArenaCache {
 /**
  * The anonymous resident set in bytes, /proc/self/statm's `resident` less its
  * `shared`, the pages no file backs, or -1. Read with `fileReadAt` into a
- * buffer made once, so a checkpoint allocates nothing: procfs answers the
- * current figures at offset 0 every time. Linux only, as /proc is.
+ * buffer made once: procfs answers the current figures at offset 0 every
+ * time. Linux only, as /proc is. The read's `Result` is allocated, so it runs
+ * in a region of its own (`statmAnon`), which keeps the process arena still.
  */
 const anonResident = (fd: i32, buf: u8[]): i64 => {
-  const got: i32 = fileReadAt(fd, buf, 0, toI32(buf.length), 0)
+  const got: i32 = fileReadAt(fd, buf, 0, toI32(buf.length), 0).unwrapOr(-1)
   let field: i32 = 0
   let value: i64 = 0
   let resident: i64 = 0
@@ -184,6 +185,29 @@ const anonResident = (fd: i32, buf: u8[]): i64 => {
     }
   }
   return -1
+}
+
+/** The open `/proc/self/statm`, the root of the region a checkpoint reads it in. */
+class Statm {
+  fd: i32
+  constructor(fd: i32) {
+    this.fd = fd
+  }
+}
+
+const statmOf = (fd: i32): Statm => new Statm(fd)
+
+const readStatm = (s: Statm, buf: u8[]): i64 => anonResident(s.fd, buf)
+
+/**
+ * `anonResident` in a region made and freed around it, so its `Result` never
+ * lands in the process arena whose `Arena.mark()` the checkpoint records.
+ */
+const statmAnon = (fd: i32, buf: u8[]): i64 => {
+  const r: Region<Statm> = regionWith(fd, statmOf)
+  const anon: i64 = enterWith(r, buf, readStatm)
+  free(r)
+  return anon
 }
 
 /** The requests warm-up takes at `live` sessions: `WARM_TURNS` turnovers, rounded up to a checkpoint. */
@@ -218,7 +242,7 @@ class Soak {
  * checkpoint.
  */
 const run = (soak: Soak, regions: boolean, requests: i64, live: i32): void => {
-  const statm: i32 = fileOpen("/proc/self/statm")
+  const statm: i32 = fileOpen("/proc/self/statm").unwrapOr(-1)
   const text: u8[] = new Array<u8>(128)
   const inRegions: RegionCache = new RegionCache(regions ? live : 1)
   const inArena: ArenaCache = new ArenaCache(regions ? 1 : live)
@@ -283,11 +307,11 @@ const run = (soak: Soak, regions: boolean, requests: i64, live: i32): void => {
     if ((r + 1) % SOAK_EVERY === 0) {
       const at: i32 = toI32((r + 1) / SOAK_EVERY) - 1
       soak.marks[at] = Arena.mark()
-      soak.anons[at] = statm >= 0 ? anonResident(statm, text) : -1
+      soak.anons[at] = statm >= 0 ? statmAnon(statm, text) : -1
     }
   }
   if (statm >= 0) {
-    fileClose(statm)
+    fileClose(statm).isOk()
   }
 }
 

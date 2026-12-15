@@ -1226,15 +1226,17 @@ it (#386; [security/cli.md](../../security/cli.md), CLI-7 and CLI-9).
 
 | Function | Takes | Gives | Effect |
 | --- | --- | --- | --- |
-| `lstatOwnerModeSync` | `string` | `i64` | write |
+| `lstatOwnerModeSync` | `string` | `Result<i64, i32>` | write |
 | `geteuid` | nothing | `i64` | write |
 | `isExecutableSync` | `string` | `boolean` | write |
 
-**`lstatOwnerModeSync(path: string): i64`** does one `lstat` of `path`. It
-answers the owner's uid in the high 32 bits and `st_mode` (the file type and
-the permission bits) in the low 32, or **-1** when the path does not resolve
-or holds a NUL. A symbolic link answers for **itself**, not for what it
-names.
+**`lstatOwnerModeSync(path: string): Result<i64, i32>`** does one `lstat`
+of `path`. It answers `Ok` of the owner's uid in the high 32 bits and
+`st_mode` (the file type and the permission bits) in the low 32, or `Err` of
+the errno the `lstat` set: `Err(2)` for a path that does not resolve or holds
+a NUL, `Err(20)` for a plain file as a parent, `Err(13)` EACCES. A symbolic
+link answers for **itself**, not for what it names. A dropped result is
+refused.
 
 - *Tests:* `owner_checks`; `reject_owner_arity`, `reject_owner_i32`,
   `reject_owner_wasm`.
@@ -1255,14 +1257,15 @@ does not resolve or holds a NUL.
   they describe the same file however the path changes in between; two calls
   could describe two. Take them apart with `(om >> 32) & 0xffffffff` (the
   owner) and `om & 0xfff` (the permission bits) or `om & 0xf000` (the type:
-  `0x8000` a regular file, `0x4000` a directory, `0xa000` a symbolic link).
+  `0x8000` a regular file, `0x4000` a directory, `0xa000` a symbolic link),
+  where `om` is the `Ok` value.
   The mask is not optional: a uid is unsigned and one of 2^31 or more fills
   bit 63, which `>>` on an `i64` copies down, so `om >> 32` alone answers a
   negative owner for a file such a user owns and never equals their
   `geteuid()`. `>>>` would say the same natively, but a BigInt has no `>>>`, so
   the mask is the spelling that reads the same under Node (`owner_checks`). A uid fills
-  32 bits, so the answer is an `i64` in both number modes, as `geteuid`'s is,
-  and an `i32` is refused rather than truncated
+  32 bits, so the `Ok` value is an `i64` in both number modes, as `geteuid`'s
+  is, and an `i32` is refused rather than truncated
   (`` Cannot initialize i32 variable `om` with i64 ``, `reject_owner_i32`).
 - **Not following a link is the point.** A directory that is a symbolic link
   to one this user owns is not a directory this user owns, and the test of a
@@ -1279,10 +1282,12 @@ does not resolve or holds a NUL.
   Each takes exactly its arguments (NL2061, `reject_owner_arity`,
   `reject_owner_euid_arity`), and a path is a `string`
   (`reject_owner_type`).
-- **The lowering is one call each,** `call i64 @nish_lstat_owner_mode(i8* %p)`,
-  `call i64 @nish_euid()` and `call zeroext i1 @nish_is_executable(i8* %p)`,
-  declared `nounwind willreturn` and ordered with every write, because the file
-  system is not memory LLVM tracks and a failure stores `errno`
+- **The lowering is one call each,** `nish_lstat_owner_mode_into`, which
+  answers the errno and stores the word through a pointer the `Result` is
+  built from, `call i64 @nish_euid()` and
+  `call zeroext i1 @nish_is_executable(i8* %p)`, declared `nounwind
+  willreturn` and ordered with every write, because the file system is not
+  memory LLVM tracks and a failure stores `errno`
   ([IR_COOKBOOK.md](https://github.com/amritk/nish/blob/main/docs/IR_COOKBOOK.md#lstatownermodesync-geteuid-and-isexecutablesync)).
 - **Globals, and not in a `nish:` module** yet, as `secureZero` is.
 
@@ -1934,14 +1939,30 @@ Reference: [`nish:fs`](../nish-fs.md).
 | `writeFileSync` | `string, readonly u8[]` | `Result<void, i32>` | write |
 | `writeFileSync` | `string, string, i32` | `Result<void, i32>` | write |
 | `appendFileSync` | `string, string` | `Result<void, i32>` | write |
-| `renameSync` | `string, string` | `i32` | write |
-| `unlinkSync` | `string` | `i32` | write |
+| `renameSync` | `string, string` | `Result<void, i32>` | write |
+| `unlinkSync` | `string` | `Result<void, i32>` | write |
 | `createFileSync` | `string, string, i32` | `Result<void, i32>` | write |
-| `mkdirSyncMode` | `string, i32` | `i32` | write |
-| `fileOpen` | `string` | `i32` | write |
-| `fileReadAt` | `i32, u8[], i32, i32, i64` | `i32` | write |
-| `fileSize` | `i32` | `i64` | write |
-| `fileClose` | `i32` | `i32` | write |
+| `mkdirSyncMode` | `string, i32` | `Result<void, i32>` | write |
+| `fileOpen` | `string` | `Result<i32, i32>` | write |
+| `fileReadAt` | `i32, u8[], i32, i32, i64` | `Result<i32, i32>` | write |
+| `fileSize` | `i32` | `Result<i64, i32>` | write |
+| `fileClose` | `i32` | `Result<void, i32>` | write |
+
+Every file builtin answers a `Result` whose `Err` is the **positive** errno.
+Twelve of them answered something else before #2981: `renameSync`,
+`unlinkSync`, `mkdirSyncMode` and the four [window](#a-file-a-window-at-a-time)
+calls a negative errno, `mkdirSync` a `boolean`, `readdirSync` and
+`realpathSync` `null`, `statMtimeSync` NaN and `lstatOwnerModeSync` `-1`. A
+call whose answer is dropped is refused, as for every `Result`, so a call made
+for its effect handles the answer: `.orReturn()` passes the failure on,
+`.isErr()` tests it, and `.unwrapOr(v)` says what a failure means here.
+
+```typescript
+const publish = (tmp: string, dest: string): Result<void, i32> => {
+  renameSync(tmp, dest).orReturn();
+  return Ok();
+};
+```
 
 Four older names are gone, and a call to one, or an import of it from
 `nish:fs`, is refused by name with its replacement: `readFileBytesSync` is
@@ -2027,18 +2048,22 @@ the last component is refused, as for `writeFileSync`.
 
 - *Tests:* `io_files`; `reject_append_result_discarded`.
 
-**`renameSync(from: string, to: string): i32`** is `rename(2)`: `from`
-replaces `to` in one step, so a reader sees the old file or the new one and
-never neither. It answers `0`, or a negative errno; `-18` **EXDEV** across
-file systems, since nothing is copied. Never a panic.
+**`renameSync(from: string, to: string): Result<void, i32>`** is
+`rename(2)`: `from` replaces `to` in one step, so a reader sees the old file
+or the new one and never neither. It answers `Ok`, or `Err` of the errno:
+`Err(2)` for a missing `from`, `Err(18)` **EXDEV** across file systems, since
+nothing is copied, and `Err(22)` for a NUL in either path. Never a panic, and
+a dropped result is refused.
 
 - *Tests:* `io_rename`, `caps_fs_replace`; `reject_rename_arity`,
   `reject_rename_type`, `reject_rename_wasm`.
 
-**`unlinkSync(path: string): i32`** is `unlink(2)`: it removes the name, and
-a symbolic link itself rather than what it names. A **directory is refused**
-(`-21` EISDIR on Linux, `-1` EPERM where the kernel answers so), with no
-fallback to `rmdir`. It answers `0`, or a negative errno. Never a panic.
+**`unlinkSync(path: string): Result<void, i32>`** is `unlink(2)`: it removes
+the name, and a symbolic link itself rather than what it names. A **directory
+is refused** (`Err(21)` EISDIR on Linux, `Err(1)` EPERM where the kernel
+answers so), with no fallback to `rmdir`. It answers `Ok`, or `Err` of the
+errno: `Err(2)` for a missing path, `Err(22)` for a NUL in it. Never a panic,
+and a dropped result is refused.
 
 - *Tests:* `io_unlink`, `caps_fs_replace`; `reject_unlink_arity`,
   `reject_unlink_type`, `reject_unlink_wasm`.
@@ -2059,11 +2084,13 @@ refused.
   `reject_create_file_result_discarded`, `reject_create_exclusive_arity`,
   `reject_create_exclusive_type`, `reject_create_exclusive_wasm`.
 
-**`mkdirSyncMode(path: string, mode: i32): i32`** is `mkdir(2)` of one level
-at `mode`, with the process umask applied. An existing name is `-17` EEXIST,
-its mode never changed; a mode outside `0..0o777` (the sticky, setuid and
-setgid bits included) is `-22`. It answers `0`, or a negative errno. Never a
-panic.
+**`mkdirSyncMode(path: string, mode: i32): Result<void, i32>`** is
+`mkdir(2)` of one level at `mode`, with the process umask applied. It is `Ok`
+only when this call made the directory: an existing name, a directory
+included, is `Err(17)` EEXIST, its mode never changed, which is where it
+differs from `mkdirSync`. A mode outside `0..0o777` (the sticky, setuid and
+setgid bits included), or a NUL in `path`, is `Err(22)`. Never a panic, and a
+dropped result is refused.
 
 - *Tests:* `io_mkdir_mode`, `caps_fs_mode`, `fs_mode`;
   `reject_mkdir_mode_arity`, `reject_mkdir_mode_type`,
@@ -2071,15 +2098,18 @@ panic.
 
 ### The path bridges
 
-Six builtins answer the same calls as `renameSync`, `unlinkSync`, `mkdirSync`,
-`mkdirSyncMode`, `readdirSync` and `realpathSync` as a `Result` whose `Err` is
-the **positive** errno (#2888). Each is deprecated from the start: it is a
-bridge for the rolling freeze, so code can take the `Result` shape now while
-the compiler still builds with a release whose twins answer the old way, and
-each goes once its twin answers a `Result` itself. The twins keep their
-answers. They are exported by `nish:fs` and global, and like every `Result`
-the answer must be handled, or the call is refused as
-`` `Result<void, i32>` must be handled, not discarded ``.
+`renameSyncResult`, `unlinkSyncResult`, `mkdirSyncResult`,
+`mkdirSyncModeResult`, `readdirSyncResult` and `realpathSyncResult` are
+`renameSync`, `unlinkSync`, `mkdirSync`, `mkdirSyncMode`, `readdirSync` and
+`realpathSync` under a second name. They came first (#2888), so code could
+take the `Result` shape while the real names still answered the old way.
+Since #2981 the real names answer the same `Result`, and each bridge is a
+**deprecated** alias, kept only while the compiler's seed is a release that
+predates the change (the rolling freeze); it goes once the seed has it. Call
+the real name. A bridge takes its real name's arguments, gives its answer,
+needs its capability and is refused where it is, a dropped result included
+(`` `Result<void, i32>` must be handled, not discarded ``). They are exported
+by `nish:fs` and global.
 
 | Function | Takes | Gives | Effect |
 | --- | --- | --- | --- |
@@ -2090,20 +2120,7 @@ the answer must be handled, or the call is refused as
 | `readdirSyncResult` | `string` | `Result<string[], i32>` | write |
 | `realpathSyncResult` | `string` | `Result<string, i32>` | write |
 
-`renameSyncResult`, `unlinkSyncResult` and `mkdirSyncModeResult` are `Ok` where
-their twin answers `0` and `Err(n)` where it answers `-n`, so a NUL in a path
-is `Err(22)` and `mkdirSyncModeResult` is `Err(17)` for a directory already
-there. `mkdirSyncResult` is `Ok` exactly where `mkdirSync` answers `true`, a
-directory already at `path` included, and otherwise `Err` of the `mkdir`
-errno: `Err(17)` for a plain file, `Err(2)` for a missing parent.
-`readdirSyncResult` and `realpathSyncResult` are `Ok` of the listing or path
-their twin answers and `Err` where it answers `null`: `Err(2)` for a missing
-path, `Err(20)` for a file where a directory was needed. A NUL in their path
-is `Err(2)`, as a path that is not there. A WASI build answers
-`readdirSyncResult` with `Err(52)`, WASI's ENOSYS, where `readdirSync` answers
-`null`. `renameSyncResult`, `unlinkSyncResult` and `mkdirSyncModeResult` are
-refused on a freestanding `wasm32` build, as their twins are.
-Under `--emit-ts` the Node host answers the same numbers.
+Under `--emit-ts` the Node host answers the same numbers for both names.
 
 - *Tests:* `io_path_bridges`; `reject_path_bridge_result_discarded`.
 
@@ -2112,33 +2129,48 @@ Under `--emit-ts` the Node host answers the same numbers.
 `readBytesSync` answers the whole file; these four read it **a window at
 a time** into a `u8[]` the program owns, so memory follows the window rather
 than the file, and a file past 2^31 − 1 bytes is readable (WP44,
-[wp44-streaming-files.md](https://github.com/amritk/nish/blob/main/docs/wp44-streaming-files.md)). No call allocates. Every
-answer that is not a count is the **negated Linux errno, on every platform**,
-WASI and Node included: `-2` not found, `-6` a Unix-domain socket (`ENXIO`),
-`-9` a bad descriptor, `-13` permission denied, `-20` a component is not a
-directory, `-21` a directory, `-22` not a regular file or a refused position,
-`-23`/`-24` descriptors exhausted, `-29` not seekable, `-36` name too long,
-`-40` too many symbolic links, and `-5` for any other failure, WASI's
-`ENOTCAPABLE` among them. They are exported by `nish:fs` and global.
+[wp44-streaming-files.md](https://github.com/amritk/nish/blob/main/docs/wp44-streaming-files.md)). No call allocates a
+buffer: since #2981 a call allocates only the `Result` it answers (the
+`nish_alloc_struct` after each `nish_file_*` call in
+`tests/cases/file_read_at.ll`). Each answers a `Result`, and every `Err` is the **Linux errno, on every platform**,
+WASI and Node included: `2` not found, `6` a Unix-domain socket (`ENXIO`),
+`9` a bad descriptor, `13` permission denied, `20` a component is not a
+directory, `21` a directory, `22` not a regular file or a refused position,
+`23`/`24` descriptors exhausted, `29` not seekable, `36` name too long,
+`40` too many symbolic links, and `5` for any other failure, WASI's
+`ENOTCAPABLE` among them. A dropped result is refused. They are exported by
+`nish:fs` and global.
 
-**`fileOpen(path: string): i32`** opens a **regular file** for reading and
-answers its descriptor (`>= 0`), or a negative errno. It opens with
+```typescript
+const firstBytes = (path: string, buf: u8[]): Result<i32, i32> => {
+  const fd = fileOpen(path).orReturn();
+  const n = fileReadAt(fd, buf, 0, buf.length, toI64(0));
+  fileClose(fd).orReturn();
+  return n;
+};
+```
+
+**`fileOpen(path: string): Result<i32, i32>`** opens a **regular file** for
+reading and answers `Ok` of its descriptor (`>= 0`), or `Err` of the errno. It
+opens with
 `O_CLOEXEC`, so a spawned child does not inherit it, and `O_NONBLOCK`, so a
 FIFO with no writer cannot hang it. Anything that is not a regular file is
-closed again and refused: a directory is `-21`, a FIFO or a device `-22`, and
-a Unix-domain socket `-6`, as `open(2)` answers for one. An empty path, or one
-holding a NUL, is `-2` before the file system is asked. Symbolic links are
+closed again and refused: a directory is `Err(21)`, a FIFO or a device
+`Err(22)`, and a Unix-domain socket `Err(6)`, as `open(2)` answers for one. An
+empty path, or one holding a NUL, is `Err(2)` before the file system is
+asked. Symbolic links are
 followed.
 
 - *Tests:* `file_read_at`, `file_open_errors`.
 
-**`fileReadAt(fd: i32, buf: u8[], off: i32, len: i32, pos: i64): i32`** reads
+**`fileReadAt(fd: i32, buf: u8[], off: i32, len: i32, pos: i64): Result<i32, i32>`** reads
 at most `len` bytes of the file from byte `pos` into `buf[off, off + len)`,
 with `pread(2)`: there is no cursor, so one descriptor serves any number of
-readers. It answers the count, `0` at or past the end of the file, or a
-negative errno. **A short read is allowed** before the end: loop until `0`, or
-until the size planned for is read. `len` of `0` answers `0`. A `pos` below
-`0`, or a `pos + len` past 2^63 − 1, is `-22` before the kernel is asked. The
+readers. It answers `Ok` of the count, `Ok(0)` at or past the end of the
+file, or `Err` of the errno. **A short read is allowed** before the end: loop
+until `Ok(0)`, or until the size planned for is read. `len` of `0` answers
+`Ok(0)`. A `pos` below `0`, or a `pos + len` past 2^63 − 1, is `Err(22)`
+before the kernel is asked. The
 window is [checked](#bounds) as `netRead`'s is, and `buf` is written, so a
 `readonly u8[]` is refused (`` Cannot `fileReadAt` through readonly u8[] ``)
 and another element type is NL2402, as `netRead`'s are.
@@ -2147,17 +2179,18 @@ and another element type is NL2402, as `netRead`'s are.
   `file_read_at_bounds`, `file_size_large`, `mem_file_stream_flat`;
   `reject_file_read_readonly`, `reject_file_read_element`.
 
-**`fileSize(fd: i32): i64`** answers the file's size in bytes now, or a
-negative errno. **The size can change**: a file may shrink or grow between
+**`fileSize(fd: i32): Result<i64, i32>`** answers `Ok` of the file's size in
+bytes now, or `Err` of the errno. **The size can change**: a file may shrink or grow between
 `fileSize` and the reads, so a reader that gets `0` before the size it planned
 for has a file that shrank, and a server that has sent `Content-Length` must
 close the connection there.
 
 - *Tests:* `file_read_at`, `file_size_large`.
 
-**`fileClose(fd: i32): i32`** closes the descriptor and answers `0` or a
-negative errno; either way the descriptor is gone. It is never retried. A
-call on a closed descriptor is `-9`, as is one on a negative descriptor
+**`fileClose(fd: i32): Result<void, i32>`** closes the descriptor and
+answers `Ok` or `Err` of the errno; either way the descriptor is gone. It is
+never retried. A call on a closed descriptor is `Err(9)`, as is one on a
+negative descriptor
 (under Node too, where `fs` would throw a range error), but nothing checks a use after close: the
 number may already name another file the program opened since (recorded
 open, [docs/security/runtime.md](../../security/runtime.md), RT-50).
@@ -2174,19 +2207,22 @@ Under `--profile wasi` they read through WASI's `path_open`, `fd_pread` and
 `wasm32` build has no file system to read**, and a call is refused at check
 time: `` `fileOpen` reads a file, and a freestanding wasm32 build has no file
 system to read (build with `--profile wasi`) `` (NL2718;
-`reject_file_open_wasm`). The `--profile wasm` runtime defines the four
-answering `-38` (`ENOSYS`), so a link that names them never fails.
+`reject_file_open_wasm`). The `--profile wasm` runtime defines the C
+functions behind the four, answering ENOSYS (38), so a link that names them
+never fails.
 
 ### The descriptor and stat bridges
 
-Six more builtins answer `fileOpen`, `fileReadAt`, `fileSize`, `fileClose`,
-`lstatOwnerModeSync` and `statMtimeSync` as a `Result` whose `Err` is the
-**positive** errno (#2889), as the [path bridges](#the-path-bridges) do for
-the path calls. Each is deprecated from the start, a bridge for the rolling
-freeze that goes once its twin answers a `Result` itself; the twins keep
-their answers. They are exported by `nish:fs` and global, and the answer must
-be handled, or the call is refused as
-`` `Result<void, i32>` must be handled, not discarded ``.
+`fileOpenResult`, `fileReadAtResult`, `fileSizeResult`, `fileCloseResult`,
+`lstatOwnerModeSyncResult` and `statMtimeSyncResult` are `fileOpen`,
+`fileReadAt`, `fileSize`, `fileClose`, `lstatOwnerModeSync` and
+`statMtimeSync` under a second name (#2889), **deprecated** as the
+[path bridges](#the-path-bridges) are: kept only while the compiler's seed
+predates #2981, when the real names took the same `Result`. Call the real
+name. A bridge takes its real name's arguments and gives its answer, checks
+`fileReadAt`'s window and panics the same way, and is refused where its real
+name is, a dropped result included. They are exported by `nish:fs` and
+global.
 
 | Function | Takes | Gives | Capability |
 | --- | --- | --- | --- |
@@ -2197,32 +2233,24 @@ be handled, or the call is refused as
 | `lstatOwnerModeSyncResult` | `string` | `Result<i64, i32>` | `fs.read` |
 | `statMtimeSyncResult` | `string` | `Result<f64, i32>` | `clock` |
 
-The four descriptor bridges are `Ok` where their twin answers a count, size,
-descriptor or `0`, and `Err(n)` where it answers `-n`. Natively, under Node and
-under `--profile wasi`, that is `Err(2)` for a missing path or a NUL in it,
-`Err(21)` for a directory, `Err(9)` for a closed descriptor, `Err(22)` for a
-negative position: `runtime-os.c`'s `nish_fs_err` gives their twins
-Linux's numbers on every target, WASI's own (`EBADF` 8, `ENOENT` 44)
-included, and the bridges hand those on. `fileReadAtResult` checks its
-window as `fileReadAt` does and panics the same way. They are refused on a
-freestanding `wasm32` build and read through WASI under `--profile wasi`, as
-their twins do. `lstatOwnerModeSyncResult` and `statMtimeSyncResult` are `Ok`
-of the word or time their twin answers, and `Err` of the errno the `lstat` or
-`stat` set where the twin answers `-1` or NaN: on Linux, `Err(2)` for a
-missing path or a NUL in it, `Err(20)` for a plain file as a parent. A `wasm32` build refuses
-both, as it refuses their twins. Under `--emit-ts` the Node host answers the
-same numbers.
+Natively, under Node and under `--profile wasi`, the four descriptor calls
+answer `Err(2)` for a missing path or a NUL in it, `Err(21)` for a directory,
+`Err(9)` for a closed descriptor and `Err(22)` for a negative position under
+either name: `runtime-os.c`'s `nish_fs_err` gives them Linux's numbers on
+every target, in place of WASI's own (`EBADF` 8, `ENOENT` 44). Both names of
+the two stat calls are refused on every `wasm32` build, `--profile wasi`
+included. Under `--emit-ts` the Node host answers the same numbers.
 
 - *Tests:* `io_fd_bridges`; `file_fd_bridges` (natively and under `--profile wasi`); `reject_fd_bridge_result_discarded`; `reject_fd_bridge_read_window`; `reject_fd_bridge_wasm`; `reject_stat_bridge_wasi`.
 
 The three that take a mode, `writeFileSync`'s mode form,
 `createFileSync` and `mkdirSyncMode`, answer the platform's errno
 values, untranslated, and the same numbers under Node; the ones shown here
-are Linux's, so compare against a negative result. The window functions and
-their bridges above are the exception: `runtime-os.c`'s `nish_fs_err` gives
+are Linux's, so compare an `Err` against the platform's number. The window
+functions above are the exception: `runtime-os.c`'s `nish_fs_err` gives
 them Linux's numbers on every target. A `wasm32` build has none of the mode
-functions, and a WASI build answers `-ENOSYS` from all three, as WASI has no
-file modes to set.
+functions, and a WASI build answers `Err` of ENOSYS from all three, as WASI
+has no file modes to set.
 
 **Bytes out, and the string route.** A native string is `{len, bytes}`,
 never validated as UTF-8, and `write`, `writeError`, `writeFileSync` and
@@ -2241,7 +2269,8 @@ and `readBytesSync` treat a file longer than
 2^31 − 1 bytes as one they cannot read, in both number modes, which matches
 Node. Every path, name and argument a builtin hands the OS that holds a NUL
 byte is refused as a missing path is — `null`, `false`, `-1`, `cannot …`
-or `Err` of ENOENT, whichever that builtin answers — where Node refuses it by
+or `Err` of ENOENT, whichever that builtin answers, and `Err(22)` from the
+calls whose answers above name EINVAL for it — where Node refuses it by
 throwing ([docs/security/runtime.md](../../security/runtime.md), RT-1, RT-3, RT-4). These are globals, not
 `import { readFileSync } from "fs"` (bare imports are rejected), and so are
 `write`, `writeError` and `panic` above. A user function of the same name
@@ -2253,19 +2282,21 @@ Reference: [`nish:fs`](../nish-fs.md), [`nish:process`](../nish-process.md).
 
 | Function | Takes | Gives | Effect |
 | --- | --- | --- | --- |
-| `mkdirSync` | `string` | `boolean` | write |
+| `mkdirSync` | `string` | `Result<void, i32>` | write |
 | `isDirectorySync` | `string` | `boolean` | write |
 | `spawnSync` | `string[]` | `number` | write |
 | `spawnSyncTo` | `string[], string, string` | `number` | write |
 | `spawnPiped` | `string[], readonly u8[], u8[], u8[]` | `i32` | write |
-| `readdirSync` | `string` | `string[] \| null` | write |
-| `realpathSync` | `string` | `string \| null` | write |
+| `readdirSync` | `string` | `Result<string[], i32>` | write |
+| `realpathSync` | `string` | `Result<string, i32>` | write |
 
-**`mkdirSync(path: string): boolean`** creates **one** directory, mode
-`0777 & ~umask`, not recursive, exactly like Node's `fs.mkdirSync(p)` with
-no options. It answers `true` when a directory exists at `path` once the
-call returns, whoever made it; `false` for every other outcome, a plain file
-at `path` included.
+**`mkdirSync(path: string): Result<void, i32>`** creates **one** directory,
+mode `0777 & ~umask`, not recursive, exactly like Node's `fs.mkdirSync(p)`
+with no options. It answers `Ok` when a directory exists at `path` once the
+call returns, whoever made it, and otherwise `Err` of the errno of the
+`mkdir` that failed: `Err(17)` for a plain file at `path`, `Err(2)` for a
+missing parent or a NUL in `path`, `Err(13)` EACCES. A dropped result is
+refused.
 
 - *Tests:* `io_mkdir`; `reject_mkdir_arity`, `reject_mkdir_type`.
 
@@ -2334,23 +2365,34 @@ turns an exit 0 into `-3`, and is left running. The arguments are checked as
   `reject_spawn_piped_within_wasm`,
   `reject_using_arena_spawn_piped_within`.
 
-**`readdirSync(path: string): string[] | null`** answers the directory's
-entries, **sorted ascending by bytes**, without `.` and `..`. It answers
-`null` when the directory cannot be read at all, a *different* answer from
-the empty array of an empty directory. A WASI build always answers `null`:
-`fd_readdir` lists a preopened directory rather than a path, which is a
-different contract and not a port of this one.
+**`readdirSync(path: string): Result<string[], i32>`** answers `Ok` of the
+directory's entries, **sorted ascending by bytes**, without `.` and `..`. It
+answers `Err` of the `opendir` errno when the directory cannot be read at
+all, a *different* answer from the `Ok` of an empty array that an empty
+directory gives: `Err(2)` for a missing path or a NUL in it, `Err(20)` for a
+plain file, `Err(13)` EACCES. A WASI build always answers `Err(52)`, WASI's
+ENOSYS: `fd_readdir` lists a preopened directory rather than a path, which is
+a different contract and not a port of this one. The listing is read only
+once the error is handled
+(`` Cannot read `value` of `Result<string[], i32>` before the error is handled ``,
+`reject_readdir_unchecked`).
+
+```typescript
+const none: string[] = [];
+const names = readdirSync(dir).unwrapOr(none);
+```
 
 - *Tests:* `io_readdir`, `io_readdir_null`; `reject_readdir_arity`,
   `reject_readdir_type`, `reject_readdir_unchecked`.
 
-**`realpathSync(path: string): string | null`** answers `path` resolved to
-an **absolute** path with no symbolic link, `.`, `..` or repeated
-separator, or `null` when it does not resolve. POSIX `realpath` needs every
-component but the last to exist, so "does not resolve" is one answer rather
-than several, and the answer the caller asked for rather than an error. The
-result is copied into the arena and narrowed with `if (p !== null)` like any
-other nullable (WP19 §5a item 4).
+**`realpathSync(path: string): Result<string, i32>`** answers `Ok` of
+`path` resolved to an **absolute** path with no symbolic link, `.`, `..` or
+repeated separator, or `Err` of the `realpath` errno when it does not
+resolve: `Err(2)` for a missing component or a NUL in `path`, `Err(20)`
+ENOTDIR, `Err(40)` ELOOP. POSIX `realpath` needs every component but the
+last to exist. The path is copied into the arena, and the `Ok` value is an
+ordinary string, read after an `isOk()` test or through `unwrapOr` like any
+other `Result`. Before #2981 it answered `string | null` (WP19 §5a item 4).
 
 - *Tests:* `io_realpath`; `reject_realpath_arity`, `reject_realpath_type`.
 
@@ -2529,7 +2571,7 @@ Reference: [`nish:fs`](../nish-fs.md), [`nish:process`](../nish-process.md), and
 | --- | --- | --- | --- |
 | `Date.now` | nothing | `f64` | write |
 | `crypto.getRandomValues` | `u8[]` | `Result<u8[], i32>` | write |
-| `statMtimeSync` | `string` | `f64` | write |
+| `statMtimeSync` | `string` | `Result<f64, i32>` | write |
 | `signalFd` | nothing | `i32` | write |
 | `readSignal` | `i32` | `i32` | write |
 
@@ -2576,14 +2618,16 @@ reader of the answer is `.isOk()` or `.isErr()`, the array stays
   `reject_os_crypto_member`, `reject_os_crypto_value`,
   `reject_thread_region_random`.
 
-**`statMtimeSync(path: string): f64`** answers the modification time in
-milliseconds since the epoch, **with the sub-millisecond fraction** kept. It
-is computed as Node's `mtimeMs` is (seconds × 1e3 plus nanoseconds ÷ 1e6,
-in doubles), so the two print the same digits. It answers **NaN** when the
-path cannot be stat'd, because an `f64` has no `null`
-([Nullable types](types.md#nullable-types)); test it with `m !== m`. `stat` follows a
-symbolic link, and a directory has a time of its own. Also exported by
-`nish:fs`.
+**`statMtimeSync(path: string): Result<f64, i32>`** answers `Ok` of the
+modification time in milliseconds since the epoch, **with the
+sub-millisecond fraction** kept. It is computed as Node's `mtimeMs` is
+(seconds × 1e3 plus nanoseconds ÷ 1e6, in doubles), so the two print the
+same digits. A path that cannot be stat'd is `Err` of the errno the `stat`
+set: `Err(2)` for a missing path or a NUL in it, `Err(20)` ENOTDIR, `Err(13)`
+EACCES. Before #2981 it answered NaN there, since an `f64` has no `null`
+([Nullable types](types.md#nullable-types)). `stat` follows a symbolic link, and a
+directory has a time of its own. A dropped result is refused. Also exported
+by `nish:fs`.
 
 - *Tests:* `os_mtime`, `os_mtime_import`; `reject_os_mtime_type`,
   `reject_os_mtime_arity`, `reject_os_mtime_nullable`.
@@ -2649,8 +2693,8 @@ to reach `` (NL2404; `reject_os_now_wasm`, `reject_os_random_wasm`,
 `Date.now` is **class A**: Node's is the same floored `CLOCK_REALTIME`, and the
 `os_` block of `tests/run.js` holds both readings between two reads of Node's
 own clock. `statMtimeSync` is **class A** under `runtime/nish.mjs`, which answers
-`fs.statSync(path, { throwIfNoEntry: false })?.mtimeMs`, or NaN: the `os_`
-block sets a file's mtime to a fraction of a millisecond and requires the
+`Ok` of `fs.statSync(path).mtimeMs`, or `Err` of the errno Node's throw
+carries: the `os_` block sets a file's mtime to a fraction of a millisecond and requires the
 native build and the prelude both to print Node's `mtimeMs` for it.
 `crypto.getRandomValues` is **class A under the prelude** and class C without
 it: Node's own takes only a typed array and a `u8[]` is a plain `Array` there,

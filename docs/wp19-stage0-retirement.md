@@ -350,7 +350,7 @@ All of these landed in both compilers, each with the full definition of done.
 | `isDirectorySync(path): boolean` | G1, `-o <dir>` |
 | `getenv(name): string \| null` (R1, `tests/cases/io_getenv`) | G5, `CC` |
 | No new builtin: `process.exit(internalError(msg))` | G1, exit 70 |
-| `realpathSync(path): string \| null` (§5a item 4) | the symlinked install |
+| `realpathSync(path): string \| null` (§5a item 4; #2981: now `Result<string, i32>`) | the symlinked install |
 
 `readdirSync`, a monotonic clock and recursive directory removal were left out
 on purpose, because only a harness needs them and the harness stays on Node.

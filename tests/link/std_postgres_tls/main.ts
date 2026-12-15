@@ -73,8 +73,7 @@ const be32 = (buf: u8[], at: i32): i32 =>
 
 /** The test binary's own path, for the roots file beside it. */
 const selfPath = (): string => {
-  const exe: string | null = platform === "linux" ? realpathSync("/proc/self/exe") : null
-  return exe !== null ? exe : process.argv[0]
+  return platform === "linux" ? realpathSync("/proc/self/exe").unwrapOr(process.argv[0]) : process.argv[0]
 }
 
 /** A server configuration sending `chain`, offering `postgresql` as libpq 17 asks for it. */
@@ -524,6 +523,6 @@ export const main = (): i32 => {
   required(app)
   injected(app, ANSWER_NO, "an N", ZERO)
   injected(app, ANSWER_YES, "an S", ALERT_UNEXPECTED_MESSAGE)
-  unlinkSync(app.roots)
+  unlinkSync(app.roots).isOk()
   return app.failures === 0 ? 0 : 1
 }
