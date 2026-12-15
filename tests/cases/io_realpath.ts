@@ -17,7 +17,10 @@ export const main = (): number => {
   const missing = realpathSync("no-such-path-9f3c1a");
   console.log(`missing: ${missing.ok ? "<resolved>" : `err ${missing.error}`}`);
   const here = realpathSync(".");
-  console.log(`dot: ${here.ok ? (here.value.startsWith("/") ? "absolute" : "relative") : `err ${here.error}`}`);
+  // Absolute is a leading `/`, or on Windows a drive letter and the `/` the
+  // runtime hands back (`C:/x/y`, docs/wp79-windows-target.md §4.1).
+  const absolute = here.ok && (here.value.startsWith("/") || here.value.slice(1, 3) === ":/");
+  console.log(`dot: ${here.ok ? (absolute ? "absolute" : "relative") : `err ${here.error}`}`);
   // The narrowing is an ordinary `Result` one: inside the guard the value is
   // a `string` and carries string methods, with no cast anywhere.
   if (here.isOk()) {

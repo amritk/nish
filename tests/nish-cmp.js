@@ -30405,6 +30405,12 @@ const DECLARED = [
     changelog: "CPU writes into gfx storage, a wide frame uniform and a pixel-ratio cap",
     why: "App gains maxPixelRatio, buffersCreated and texturesCreated, so the struct and the dereferenceable size the bench declares for it grow by 16 bytes; a default run hides this behind the sidecar build both compilers refuse",
   },
+  {
+    program: "tests/link/bounds_length_guard/main.ts",
+    file: "exit",
+    changelog: "prove a range bound read off another holder's length",
+    why: "a case new in this change: it slices by another string's or array's length under `if (p.length <= s.length)`, which the reference's prover cannot read, so it refuses the slice under --deny-panics",
+  },
 ]
 
 /**

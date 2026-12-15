@@ -414,7 +414,8 @@ halves="runtime-text.c runtime-os.c runtime-parallel.c runtime-cross.c runtime-h
 # Windows (WP79 S2) links the halves its runtime has. The network, io_uring,
 # terminal, sandbox and shared-memory halves are POSIX through and through,
 # and the compiler refuses every builtin that reaches them on that triple
-# (src/capabilities.ts), so no Windows module calls into one.
+# (src/capabilities.ts), so no Windows module calls into one. The terminal
+# builtins' console form (S3) is in runtime-os.c.
 if [ "$windows" = 1 ]; then
   halves="runtime-text.c runtime-os.c runtime-parallel.c runtime-cross.c runtime-host.c runtime-simd.c runtime-aes.c runtime-sha256.c runtime-chacha20.c runtime-checksum.c runtime-bytes.c runtime-region.c"
 fi
@@ -506,9 +507,9 @@ gfx_wanted=0
 if [ ${#lls[@]} -gt 0 ] && grep -Eq '^declare [^"]*@nishgfx_' "${lls[@]}"; then
   gfx_wanted=1
 fi
-# The async executor, SQLite and the graphics shim are not yet ported to
-# Windows (docs/wp79-windows-target.md), so a module that needs one is refused
-# by name rather than failing at the link on an undefined symbol.
+# The async executor (WP79 S4), SQLite (S3b) and the graphics shim are not yet
+# ported to Windows (docs/wp79-windows-target.md), so a module that needs one
+# is refused by name rather than failing at the link on an undefined symbol.
 if [ "$windows" = 1 ]; then
   for unit in "async:$async_wanted:the async executor (runtime-async.c)" "sqlite:$sqlite_wanted:SQLite (runtime/sqlite/)" "gfx:$gfx_wanted:the graphics shim (runtime/gfx/)"; do
     rest="${unit#*:}"
@@ -615,9 +616,10 @@ esac
 if [ -n "$cross_target" ]; then common+=("--target=$cross_target" "--sysroot=$cross_sysroot"); fi
 # Windows links a PE through lld's mingw driver: --gc-sections and -s are all
 # it shares with the ELF line above (no --as-needed, -O2, -fno-plt or build-id
-# note, which are ELF's). The runtime's entropy comes from bcrypt.dll, whose
-# import library mingw-w64 ships; clang's mingw driver names shell32 (argv)
-# and kernel32 on every link already.
+# note, which are ELF's). The runtime's entropy comes from bcrypt.dll and the
+# owner-only DACL of a private file (S3) from advapi32.dll, whose import
+# libraries mingw-w64 ships; clang's mingw driver names shell32 (argv) and
+# kernel32 on every link already.
 if [ "$windows" = 1 ]; then
   # shellcheck disable=SC2054 # -Wl,<flag> is one argument: the comma is the linker's
   gc=(-Wl,--gc-sections); strip_flag=(-s); elf=()
@@ -629,7 +631,7 @@ if [ "$windows" = 1 ]; then
   # otherwise resolves to libssp-0.dll, a DLL no Windows install carries; the
   # .exe takes libssp and libgcc in, and imports only system DLLs.
   common=("${kept[@]}" -static)
-  syslibs=(-lbcrypt -lm)
+  syslibs=(-lbcrypt -ladvapi32 -lm)
 fi
 
 # -g: compile everything with debug info and never strip, whatever the profile,

@@ -656,14 +656,15 @@ function forgetArrayLengths(ctx: CheckContext, state: State): void -> @forgetArr
   callee -7:10 TypeTable.isArray -> @TypeTable.isArray
   local +3:9 atIndex: Local[] (const)
   local +4:9 atHolder: Local[] (const)
-  callee +7:10 TypeTable.isArray -> @TypeTable.isArray
-  local +15:9 lengthVar: Local[] (const)
-  local +16:9 lengthValue: i32[] (const)
-  callee +19:10 TypeTable.isArray -> @TypeTable.isArray
-  local +27:9 offs: Local[] (const)
-  local +28:9 lens: Local[] (const)
-  local +29:9 holders: Local[] (const)
-  callee +32:10 TypeTable.isArray -> @TypeTable.isArray
+  callee +8:10 TypeTable.isArray -> @TypeTable.isArray
+  callee +8:60 TypeTable.isArray -> @TypeTable.isArray
+  local +16:9 lengthVar: Local[] (const)
+  local +17:9 lengthValue: i32[] (const)
+  callee +20:10 TypeTable.isArray -> @TypeTable.isArray
+  local +28:9 offs: Local[] (const)
+  local +29:9 lens: Local[] (const)
+  local +30:9 holders: Local[] (const)
+  callee +33:10 TypeTable.isArray -> @TypeTable.isArray
 function intersect(a: State, b: State): State -> @intersect
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=208
   calls: State.constructor belowReach knownAtMost knownExcludes knownNonNegative knownOrdered knownProductCap knownWindow maxIndexOf minLengthOf minValueOf nish_alloc_struct nish_array_grow nish_panic_index recordedRangeAt
@@ -1300,10 +1301,10 @@ function productCapOf(walk: BoundsWalk, expr: Node): i32 -> @productCapOf
 function orderFacts(walk: BoundsWalk, state: State, lo: Node, hi: Node, strict: boolean): Fact[] -> @orderFacts
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via bounds$.lengthOf
-  calls: Fact.constructor TypeTable.baseOf TypeTable.isArray bounds$.lengthOf checksOverflow constantValue exactArrayLengthOf holdersAbove indexLocal knownBelow maxIndexOf minusLiteral nish_alloc_struct nish_array_grow nish_panic_index nish_panic_overflow nish_str_eq offsetIndex productCapOf productFactors sameBase squareRootFloor squaredLocal unsignedIndexOf unsignedLengthOf unwrapBoundsParens windowFact
-  pointer walk: size=216 writesThrough=false captured=false passedTo=constantValue#0 constantValue#0 bounds$.lengthOf#0 bounds$.lengthOf#0 bounds$.lengthOf#0 unsignedLengthOf#0 productFactors#0 productCapOf#0 exactArrayLengthOf#0
+  calls: Fact.constructor TypeTable.baseOf TypeTable.isArray bounds$.lengthOf checksOverflow constantValue exactLengthOf holdersAbove indexLocal knownBelow maxIndexOf minusLiteral nish_alloc_struct nish_array_grow nish_panic_index nish_panic_overflow nish_str_eq offsetIndex productCapOf productFactors sameBase squareRootFloor squaredLocal unsignedIndexOf unsignedLengthOf unwrapBoundsParens windowFact
+  pointer walk: size=216 writesThrough=false captured=false passedTo=constantValue#0 constantValue#0 bounds$.lengthOf#0 bounds$.lengthOf#0 bounds$.lengthOf#0 unsignedLengthOf#0 productFactors#0 productCapOf#0 exactLengthOf#0
   pointer state: size=208 writesThrough=false captured=false passedTo=holdersAbove#0 knownBelow#0 holdersAbove#0 knownBelow#0 holdersAbove#0 maxIndexOf#0 maxIndexOf#0 holdersAbove#0
-  pointer lo: size=40 writesThrough=true captured=true passedTo=indexLocal#1 constantValue#1 offsetIndex#1 unsignedIndexOf#1 productFactors#1 exactArrayLengthOf#1 squaredLocal#1
+  pointer lo: size=40 writesThrough=true captured=true passedTo=indexLocal#1 constantValue#1 offsetIndex#1 unsignedIndexOf#1 productFactors#1 exactLengthOf#1 squaredLocal#1
   pointer hi: size=40 writesThrough=true captured=true passedTo=indexLocal#1 constantValue#1 bounds$.lengthOf#1 minusLiteral#1 unwrapBoundsParens#0 unsignedLengthOf#1 productCapOf#1
   stackSites=0 stackLocals=0
   local +0:9 ctx: CheckContext (const)
@@ -1373,23 +1374,23 @@ function orderFacts(walk: BoundsWalk, state: State, lo: Node, hi: Node, strict: 
   callee +114:14 new Fact -> @Fact.constructor
   callee +118:14 new Fact -> @Fact.constructor
   callee +123:14 new Fact -> @Fact.constructor
-  local +128:9 loArray: Local | null (const)
-  callee +128:19 exactArrayLengthOf -> @exactArrayLengthOf
-  callee +129:48 TypeTable.isArray -> @TypeTable.isArray
-  callee +130:14 new Fact -> @Fact.constructor
-  local +136:9 root: Local | null (const)
-  callee +136:16 squaredLocal -> @squaredLocal
-  local +138:9 ceiling: i32 (let)
-  callee +140:17 maxIndexOf -> @maxIndexOf
-  callee +144:16 new Fact -> @Fact.constructor
-  callee +144:53 squareRootFloor -> @squareRootFloor
-  local +151:11 bound: i32 (const)
-  callee +151:19 maxIndexOf -> @maxIndexOf
-  local +152:11 below: i32 (const)
-  callee +154:16 new Fact -> @Fact.constructor
-  local +162:16 above: Local (const)
-  callee +162:25 holdersAbove -> @holdersAbove
-  callee +163:16 new Fact -> @Fact.constructor
+  local +131:9 loHolder: Local | null (const)
+  callee +131:20 exactLengthOf -> @exactLengthOf
+  callee +136:36 TypeTable.isArray -> @TypeTable.isArray
+  callee +138:14 new Fact -> @Fact.constructor
+  local +144:9 root: Local | null (const)
+  callee +144:16 squaredLocal -> @squaredLocal
+  local +146:9 ceiling: i32 (let)
+  callee +148:17 maxIndexOf -> @maxIndexOf
+  callee +152:16 new Fact -> @Fact.constructor
+  callee +152:53 squareRootFloor -> @squareRootFloor
+  local +159:11 bound: i32 (const)
+  callee +159:19 maxIndexOf -> @maxIndexOf
+  local +160:11 below: i32 (const)
+  callee +162:16 new Fact -> @Fact.constructor
+  local +170:16 above: Local (const)
+  callee +170:25 holdersAbove -> @holdersAbove
+  callee +171:16 new Fact -> @Fact.constructor
 function equalityFacts(walk: BoundsWalk, left: Node, right: Node): Fact[] -> @equalityFacts
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via addEqualityFacts
@@ -2144,64 +2145,65 @@ function exactLengthOf(walk: BoundsWalk, expr: Node): Local | null -> @exactLeng
 function provesWithin(walk: BoundsWalk, state: State, bound: Node, w: Local): boolean -> @provesWithin
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via bounds$.lengthOf
-  calls: belowReach bounds$.lengthOf constantValue indexLocal isLocal knownAtMost knownMinLength minusLiteral nish_panic_overflow offsetIndex
+  calls: belowReach bounds$.lengthOf constantValue indexLocal knownAtMost knownLengthAtMost knownMinLength minusLiteral nish_panic_overflow offsetIndex
   pointer walk: size=216 writesThrough=false captured=false passedTo=bounds$.lengthOf#0 constantValue#0 bounds$.lengthOf#0
-  pointer state: size=208 writesThrough=false captured=false passedTo=knownMinLength#0 knownAtMost#0 belowReach#0 knownAtMost#0
+  pointer state: size=208 writesThrough=false captured=false passedTo=knownLengthAtMost#0 knownMinLength#0 knownAtMost#0 belowReach#0 knownLengthAtMost#0 knownAtMost#0
   pointer bound: size=40 writesThrough=true captured=true passedTo=bounds$.lengthOf#1 constantValue#1 indexLocal#1 offsetIndex#1 minusLiteral#1
-  pointer w: size=64 writesThrough=false captured=false passedTo=isLocal#1 knownMinLength#1 knownAtMost#2 belowReach#2 isLocal#1 knownAtMost#2
+  pointer w: size=64 writesThrough=false captured=false passedTo=knownLengthAtMost#2 knownMinLength#1 knownAtMost#2 belowReach#2 knownLengthAtMost#2 knownAtMost#2
   stackSites=0 stackLocals=0
   local +0:9 ctx: CheckContext (const)
-  callee +1:7 isLocal -> @isLocal
-  callee +1:15 lengthOf -> @bounds$.lengthOf
-  local +4:9 n: i32 (const)
-  callee +4:13 constantValue -> @constantValue
-  callee +6:23 knownMinLength -> @knownMinLength
-  local +8:9 v: Local | null (const)
-  callee +8:13 indexLocal -> @indexLocal
-  callee +10:12 knownAtMost -> @knownAtMost
-  local +12:9 sum: Offset | null (const)
-  callee +12:15 offsetIndex -> @offsetIndex
-  callee +14:12 belowReach -> @belowReach
-  local +17:9 minus: MinusLiteral | null (const)
-  callee +17:17 minusLiteral -> @minusLiteral
-  callee +19:9 isLocal -> @isLocal
-  callee +19:17 lengthOf -> @bounds$.lengthOf
-  local +22:11 base: Local | null (const)
-  callee +22:18 indexLocal -> @indexLocal
-  callee +23:29 knownAtMost -> @knownAtMost
-function provesOrdered(walk: BoundsWalk, state: State, from: Node, to: Node, w: Local): boolean -> @provesOrdered
+  local +2:9 holder: Local | null (const)
+  callee +2:18 lengthOf -> @bounds$.lengthOf
+  callee +3:26 knownLengthAtMost -> @knownLengthAtMost
+  local +6:9 n: i32 (const)
+  callee +6:13 constantValue -> @constantValue
+  callee +8:23 knownMinLength -> @knownMinLength
+  local +10:9 v: Local | null (const)
+  callee +10:13 indexLocal -> @indexLocal
+  callee +12:12 knownAtMost -> @knownAtMost
+  local +14:9 sum: Offset | null (const)
+  callee +14:15 offsetIndex -> @offsetIndex
+  callee +16:12 belowReach -> @belowReach
+  local +19:9 minus: MinusLiteral | null (const)
+  callee +19:17 minusLiteral -> @minusLiteral
+  local +21:11 baseHolder: Local | null (const)
+  callee +21:24 lengthOf -> @bounds$.lengthOf
+  callee +22:32 knownLengthAtMost -> @knownLengthAtMost
+  local +25:11 base: Local | null (const)
+  callee +25:18 indexLocal -> @indexLocal
+  callee +26:29 knownAtMost -> @knownAtMost
+function provesOrdered(walk: BoundsWalk, state: State, from: Node, to: Node): boolean -> @provesOrdered
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via exactLengthOf
-  calls: boundCeiling boundFloor exactLengthOf impliesNonNegative indexLocal isLocal knownOrdered offsetIndex provesWithin sameBase
+  calls: boundCeiling boundFloor exactLengthOf impliesNonNegative indexLocal knownOrdered offsetIndex provesWithin sameBase
   pointer walk: size=216 writesThrough=false captured=false passedTo=exactLengthOf#0 provesWithin#0 boundCeiling#0 impliesNonNegative#0 boundFloor#0
   pointer state: size=208 writesThrough=false captured=false passedTo=provesWithin#1 knownOrdered#0 boundCeiling#1 impliesNonNegative#1 boundFloor#1
   pointer from: size=40 writesThrough=true captured=true passedTo=provesWithin#2 indexLocal#1 boundCeiling#2
   pointer to: size=40 writesThrough=true captured=true passedTo=exactLengthOf#1 indexLocal#1 offsetIndex#1 impliesNonNegative#2 boundFloor#2
-  pointer w: size=64 writesThrough=false captured=false passedTo=isLocal#1 provesWithin#3
   stackSites=0 stackLocals=0
   local +0:9 ctx: CheckContext (const)
-  callee +1:7 isLocal -> @isLocal
-  callee +1:15 exactLengthOf -> @exactLengthOf
-  callee +2:12 provesWithin -> @provesWithin
-  local +4:9 a: Local | null (const)
-  callee +4:13 indexLocal -> @indexLocal
-  local +5:9 b: Local | null (const)
-  callee +5:13 indexLocal -> @indexLocal
-  callee +6:35 sameBase -> @sameBase
-  callee +6:58 knownOrdered -> @knownOrdered
-  local +9:9 sum: Offset | null (const)
-  callee +9:15 offsetIndex -> @offsetIndex
-  local +13:9 ceiling: i32 (const)
-  callee +13:19 boundCeiling -> @boundCeiling
-  callee +15:12 impliesNonNegative -> @impliesNonNegative
-  callee +17:37 boundFloor -> @boundFloor
+  local +2:9 toHolder: Local | null (const)
+  callee +2:20 exactLengthOf -> @exactLengthOf
+  callee +3:28 provesWithin -> @provesWithin
+  local +6:9 a: Local | null (const)
+  callee +6:13 indexLocal -> @indexLocal
+  local +7:9 b: Local | null (const)
+  callee +7:13 indexLocal -> @indexLocal
+  callee +8:35 sameBase -> @sameBase
+  callee +8:58 knownOrdered -> @knownOrdered
+  local +11:9 sum: Offset | null (const)
+  callee +11:15 offsetIndex -> @offsetIndex
+  local +15:9 ceiling: i32 (const)
+  callee +15:19 boundCeiling -> @boundCeiling
+  callee +17:12 impliesNonNegative -> @impliesNonNegative
+  callee +19:37 boundFloor -> @boundFloor
 function provesRange(walk: BoundsWalk, state: State, w: Local, from: Node, to: Node): boolean -> @provesRange
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via isQuietBound
   calls: impliesNonNegative isQuietBound provesOrdered provesWithin
   pointer walk: size=216 writesThrough=false captured=false passedTo=isQuietBound#0 isQuietBound#0 impliesNonNegative#0 provesWithin#0 provesOrdered#0
   pointer state: size=208 writesThrough=false captured=false passedTo=impliesNonNegative#1 provesWithin#1 provesOrdered#1
-  pointer w: size=64 writesThrough=false captured=false passedTo=provesWithin#3 provesOrdered#4
+  pointer w: size=64 writesThrough=false captured=false passedTo=provesWithin#3
   pointer from: size=40 writesThrough=true captured=true passedTo=isQuietBound#1 impliesNonNegative#2 provesOrdered#2
   pointer to: size=40 writesThrough=true captured=true passedTo=isQuietBound#1 provesWithin#2 provesOrdered#3
   stackSites=0 stackLocals=0
@@ -2232,7 +2234,7 @@ function provesWindow(walk: BoundsWalk, state: State, w: Local, off: Node, len: 
   calls: checksOverflow constantValue impliesNonNegative indexLocal isLocal isQuietBound knownWindow nish_panic_index nish_str_eq provesCount provesOrdered provesWithin unwrapBoundsParens
   pointer walk: size=216 writesThrough=false captured=false passedTo=isQuietBound#0 isQuietBound#0 impliesNonNegative#0 constantValue#0 impliesNonNegative#0 provesWithin#0 constantValue#0 provesCount#0 impliesNonNegative#0 provesWithin#0 provesOrdered#0
   pointer state: size=208 writesThrough=false captured=false passedTo=impliesNonNegative#1 impliesNonNegative#1 provesWithin#1 provesCount#1 knownWindow#0 impliesNonNegative#1 provesWithin#1 provesOrdered#1
-  pointer w: size=64 writesThrough=false captured=false passedTo=provesWithin#3 provesCount#2 knownWindow#3 provesWithin#3 provesOrdered#4
+  pointer w: size=64 writesThrough=false captured=false passedTo=provesWithin#3 provesCount#2 knownWindow#3 provesWithin#3
   pointer off: size=40 writesThrough=true captured=true passedTo=isQuietBound#1 impliesNonNegative#2 constantValue#1 provesCount#3 indexLocal#1 provesOrdered#2
   pointer len: size=40 writesThrough=true captured=true passedTo=isQuietBound#1 impliesNonNegative#2 provesWithin#2 constantValue#1 indexLocal#1 impliesNonNegative#2 unwrapBoundsParens#0
   stackSites=0 stackLocals=0
