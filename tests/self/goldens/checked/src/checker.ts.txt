@@ -1131,7 +1131,7 @@ function Checker.bindStructImport(this: Checker, index: i32, struct: StructInfo)
   escaping: index struct
   calls: CheckContext.error CheckedProgram.addStruct StringMap.has StringSet.add nish_panic_index nish_str_concat nish_str_eq
   pointer this: size=40 writesThrough=false captured=false
-  pointer struct: size=184 writesThrough=true captured=true passedTo=CheckedProgram.addStruct#2 CheckedProgram.addStruct#2
+  pointer struct: size=192 writesThrough=true captured=true passedTo=CheckedProgram.addStruct#2 CheckedProgram.addStruct#2
   stackSites=0 stackLocals=0
   local -23:11 imp: ImportBinding (const)
   local -22:11 bound: StructInfo | null (const)

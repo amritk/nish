@@ -1,0 +1,1 @@
+main.ts:29:22: error: `Shape` is picked by its tag in `Name | Shape`, whose other variants are unwrapped: a decoder picks a union's variant either by the JSON kind of its value or by its tag key, so every variant of a union is unwrapped or none is

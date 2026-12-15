@@ -16,6 +16,7 @@ import {
   JSON_DECODE_UNKNOWN,
   JsonDecoder,
   JsonNumber,
+  JsonRaw,
   jsonDecode,
   jsonDecodeUnion,
   jsonEncode,
@@ -28,6 +29,7 @@ import {
   jsonEncodeI64Array,
   jsonEncodeI64ArrayOrNull,
   jsonEncodeNumber,
+  jsonEncodeRaw,
   jsonEncodeStringArray,
   jsonEncodeStringArrayOrNull,
   jsonEncodeU32Array,
@@ -131,6 +133,12 @@ Writes a `JsonNumber` as the text it holds, byte for byte.
 
 </scalar-card>
 
+<scalar-card title="json​Encode​Raw" icon="phosphor/regular/function" href="#jsonencoderaw">
+
+Writes a `JsonRaw` as the text it holds, byte for byte.
+
+</scalar-card>
+
 <scalar-card title="json​Encode​String​Array" icon="phosphor/regular/function" href="#jsonencodestringarray">
 
 Writes an array whose every element is a string.
@@ -182,6 +190,12 @@ One decoding: a tokenizer over the input and the sticky error.
 <scalar-card title="Json​Number" icon="phosphor/regular/cube" href="#jsonnumber">
 
 A JSON number kept as the text it was written in, so that no digit is lost: an integer wider than a `u64` and a fraction with more digits than an `f64` holds are decoded and encoded again byte for byte.
+
+</scalar-card>
+
+<scalar-card title="Json​Raw" icon="phosphor/regular/cube" href="#jsonraw">
+
+Any one JSON value kept as the text it was written in: a field of this class accepts a string, a number, `true`, `false`, `null`, an array or an object, as Go's `json.RawMessage` does.
 
 </scalar-card>
 
@@ -398,6 +412,10 @@ other than being absent:
 - `tag`, a string literal: what a variant of a tagged union writes as its
   tag, described below. Without it, or with `tag: ""`, the tag is the enum
   member's name, or for a string enum the member's string.
+- `unwrap`, a string literal: the one field besides its tag that a variant
+  of a union is read and written as, alone, so that the union's decoder
+  picks the variant by the JSON kind of the value's first token. Every
+  variant of such a union is unwrapped, each a different kind.
 
 </scalar-detail>
 
@@ -410,7 +428,8 @@ NL2493  options, `rename`, a key or an `optional` entry not written as
         the literal it must be (a module constant, an array for the
         object, a string for `optional`'s array); `presence` or one of
         its entries not an object literal of string literals
-NL2494  an option other than `rename`, `optional`, `presence` and `tag`
+NL2494  an option other than `rename`, `optional`, `presence`, `tag` and
+        `unwrap`
 NL2495  a name that is not one of the class's fields; `presence` naming
         a field or a presence field the class does not declare
 NL2496  a rename to a value that is not a string
@@ -425,6 +444,11 @@ NL2592  a presence field that is not a `boolean`, is `readonly`, is the
         recorded twice
 NL2722  a `tag` that is not a string literal
 NL2724  a `tag` on a class with no field whose type is one enum member
+NL2863  an `unwrap` that is not a string literal naming the one field a
+        class has besides its tag, or given with another option
+NL2864  two unwrapped variants of one union whose values are one kind
+NL2865  a union with some variants unwrapped and some not
+NL2866  an unwrapped field of no one kind: `| null`, a union, a `JsonRaw`
 ```
 
 A spread in the literal is refused (NL2711), a computed key as it is
@@ -960,6 +984,26 @@ The number.
 
 </scalar-field>
 
+### jsonEncodeRaw
+
+Writes a `JsonRaw` as the text it holds, byte for byte.
+
+```ts
+const jsonEncodeRaw: (w: JsonWriter, r: JsonRaw) => void
+```
+
+<scalar-field name="w" type="JsonWriter" required>
+
+The writer.
+
+</scalar-field>
+
+<scalar-field name="r" type="JsonRaw" required>
+
+The raw value.
+
+</scalar-field>
+
 ### jsonEncodeStringArray
 
 Writes an array whose every element is a string.
@@ -1205,6 +1249,40 @@ class JsonNumber
 | `setText(text: string): boolean` | Sets the text to `text` when it is one JSON number and nothing else; any other text leaves the number as it was. |
 | `text(): string` | The number's text. |
 | `u64(): u64` | The number as a `u64`. |
+
+### JsonRaw
+
+Any one JSON value kept as the text it was written in: a field of this
+class accepts a string, a number, `true`, `false`, `null`, an array or an
+object, as Go's `json.RawMessage` does. `jsonDecode` copies the value's
+bytes, from its first byte to its last and with no blank around it, into
+the field, and `jsonEncode` writes them back unchanged. Use it for a field
+whose value is any JSON at all, such as a JSON Schema's `default`,
+`example`, `const` or `enum`.
+
+The value is read by the decoder's tokenizer, so it is checked as all of
+the input is: it is well formed, and it is held to every `JsonLimits`
+bound (depth, string, number and input length). The keys of an object
+inside it are not matched to anything, so a repeated key is kept as it
+was written, not refused. `parse` the text with `nish/json-value` to read
+it.
+
+A new one holds `null`. Decoding into one reuses its bytes, so an object
+decoded again with values no longer than before allocates nothing for
+them. `setBytes` sets it when the bytes are one JSON value and answers
+whether they were.
+
+```ts
+class JsonRaw
+```
+
+| Member | |
+| --- | --- |
+| `new JsonRaw()` | A raw value that holds `null`. |
+| `bytes: u8[]` | The text is `bytes[0, count)`, one JSON value; the bytes past it are room. |
+| `count: i32` | How many of `bytes` are the value's text, `4` for the `null` a new one holds. |
+| `setBytes(src: u8[], off: i32, len: i32): boolean` | Sets the text to `src[off, off + len)` when those bytes are one JSON value, blanks around it allowed, under the default `JsonLimits`; any other bytes leave the value as it was. The value's bytes are copied without the blanks. |
+| `text(): string` | The value's text. |
 
 ## Constants
 

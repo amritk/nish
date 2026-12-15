@@ -1,0 +1,1 @@
+main.ts:29:22: error: `Int` and `Float` are both written in `Int | Float` as a number: a decoder picks an unwrapped variant by the JSON kind of the value's first token, so each variant of a union is a different kind
