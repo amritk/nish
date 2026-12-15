@@ -888,7 +888,15 @@ thread's registered rings, not a descriptor, which the filter's row, a
 compare of that argument with each premade ring's number, cannot tell apart.
 So the layer registers no ring and sets no such flag, every enter names its
 ring by descriptor, and the filter is as before; under the ring block
-`io_uring_register` is killed, so no thread of a sandboxed process can
-register one. `IORING_SETUP_NO_SQARRAY` was measured and not kept either.
+`io_uring_register` is killed ("sandbox:
+io_uring_register from ffi with net and without process.spawn dies of
+SIGSYS", strict and best-effort), so a sandboxed call to register one dies. `IORING_SETUP_NO_SQARRAY` was measured and not kept either.
 The new `uring-enters` stats line reads only the rings' own counters, and
-prints only under `NISH_URING_STATS`, to standard error.
+prints only under `NISH_URING_STATS`, to standard error ("net_ring: without
+NISH_URING_STATS a ring server installs no SIGUSR1 handler: the signal ends it
+and it prints no ring stats"). Its `overflow` counts a re-entry for
+`IORING_SQ_CQ_OVERFLOW` only while `IORING_SQ_TASKRUN` is down: one with both
+flags up counts as `taskrun`, though `overflow_drains` counts it too. The
+`enters` mode of `tests/runtime/uring-test.c` pins each cause's label
+("uring: runtime-uring.c enters: with a CQ of 8 under 256 clients, the
+enters by cause sum to the enters, ...").

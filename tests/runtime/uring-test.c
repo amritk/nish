@@ -543,6 +543,28 @@ static int serve(const struct mode *m, int listener, int base_fds) {
       return fail("a burst of 100 on one ring never needed the TASKRUN re-entry");
   }
   if (strcmp(m->name, "overflow") == 0 && st.overflow_drains == 0) return fail("a CQ of 8 never overflowed");
+  /* The enters by cause (#3189): each sums to `enters`, a re-entry while
+   * IORING_SQ_TASKRUN is up counts as taskrun whatever else is up, so taskrun
+   * is the re-entries exactly and overflow is the drains that found no
+   * TASKRUN, and a wait here sleeps in epoll, so it enters as a wake and never
+   * as a direct wait. A label swapped between any two causes breaks one. */
+  fprintf(stderr, "uring-test %s: enters %lld, submit %lld, wait %lld, taskrun %lld, overflow %lld, wake %lld\n", m->name,
+          (long long)st.enters, (long long)st.enters_by[UR_EC_SUBMIT], (long long)st.enters_by[UR_EC_WAIT],
+          (long long)st.enters_by[UR_EC_TASKRUN], (long long)st.enters_by[UR_EC_OVERFLOW],
+          (long long)st.enters_by[UR_EC_WAKE]);
+  int64_t by_sum = 0;
+  for (int c = 0; c < 5; c++) by_sum += st.enters_by[c];
+  if (by_sum != st.enters) return fail("the enters by cause do not sum to the enters");
+  if (st.enters_by[UR_EC_TASKRUN] != st.taskrun_reentries) return fail("the taskrun enters are not the TASKRUN re-entries");
+  if (st.enters_by[UR_EC_OVERFLOW] > st.overflow_drains ||
+      st.enters_by[UR_EC_OVERFLOW] + st.enters_by[UR_EC_TASKRUN] < st.overflow_drains)
+    return fail("the overflow enters are not the drains that found TASKRUN down");
+  if (st.enters_by[UR_EC_WAIT] != 0) return fail("an epoll wait counted a direct wait's enter");
+  if (st.enters_by[UR_EC_SUBMIT] < 1) return fail("no flush counted a submit's enter");
+  if (strcmp(m->name, "enters") == 0) {
+    if (st.enters_by[UR_EC_OVERFLOW] < 1) return fail("a CQ of 8 under 256 clients made no overflow drain with TASKRUN down");
+    if (st.enters_by[UR_EC_WAKE] < 1) return fail("no wake from epoll counted a wake's enter");
+  }
   if (strcmp(m->name, "nobufs") == 0 && st.nobufs_rearms == 0) return fail("two buffers never ran out");
   if (m->reset && send_failed != 1) return fail("the reset send did not fail exactly once");
   int before = fd_count();
@@ -3406,6 +3428,7 @@ int main(int argc, char **argv) {
       {"taskrun", {128, 1, 0, 0, 0, 0, 0}, 100, 0, 0, 64, 0, 0, 1},
       {"taskrun1", {128, 1, 0, 0, 0, 0, 1}, 100, 0, 0, 64, 0, 0, 1},
       {"overflow", {512, 1, 8, 8, 0, 0, 0}, 256, 0, 0, 64, 0, 0, 0},
+      {"enters", {512, 1, 8, 8, 0, 0, 0}, 256, 0, 0, 64, 0, 0, 0},
       {"nobufs", {128, 1, 0, 0, 2, 64, 0}, 64, 0, 0, 1024, 0, 0, 0},
       {"short", {8, 1, 0, 0, 0, 0, 0}, 1, 0, 0, 1, 8 << 20, 0, 0},
       {"reset", {8, 1, 0, 0, 0, 0, 0}, 1, 0, 0, 1, 64 << 20, 1, 0},

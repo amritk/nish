@@ -626,9 +626,9 @@ has every figure):
 
 | candidate | what it changed | result | why |
 | --- | --- | --- | --- |
-| enters by cause | the `uring-enters` stats line splits `enters` into `submit`, `wait`, `taskrun`, `overflow` and `wake` | kept | one increment an enter; callgrind 9,453.2 against 9,454.2 instructions a request; the `uring-stats` line keeps its fields |
+| enters by cause | the `uring-enters` stats line splits `enters` into `submit`, `wait`, `taskrun`, `overflow` and `wake` | kept | one increment an enter, below what callgrind resolves (9,453.2 against 9,454.2 instructions a request, one in 9,454, is noise); the `uring-stats` line keeps its fields |
 | `NO_SQARRAY` | rings made without the SQ index array, falling back without it before 6.6 | rejected | user µs −11.5% against the base, inside an 11.7% band; system time +0.5% and enters unchanged |
-| registered ring fds | unrestricted rings entered by `IORING_ENTER_REGISTERED_RING`, falling back to the descriptor | rejected | server CPU −5.8% against the base, with its own copy at −6.5%; strace enters 0.764 against 0.769; saves one descriptor lookup an enter at about 0.7 enters a request |
+| registered ring fds | unrestricted rings entered by `IORING_ENTER_REGISTERED_RING`, falling back to the descriptor | rejected | server CPU −5.8% against the base, with its own copy at −6.5%; strace enters 0.764 against 0.769 in one untimed window each; saves one descriptor lookup an enter at the ring's 0.665 enters a request (the counter's median) |
 | flush as the task-work pass | `ur_service` counts the flush's `GETEVENTS` enter as its task-work pass | rejected unmeasured | changes when completions are seen: the `net_ring` sink check failed 4 times in 4 |
 
 The counter answers which enters are left. Of 344,163 in one traced run,
