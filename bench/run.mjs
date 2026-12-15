@@ -25,7 +25,7 @@
 //                       rewrites only their two tables and keeps the rest
 //     --compiler <nish> the compiler under test (default build/nish; a
 //                       native nish runs directly, a .js entry under node)
-//     --instructions    count the instructions each of the 73 programs executes
+//     --instructions    count the instructions each of the 74 programs executes
 //                       (the crypto kernels among them) under valgrind's cachegrind, at the sizes in
 //                       bench/instructions.json; nothing is timed. With --check,
 //                       fail when one exceeds its baseline by more than the
@@ -818,6 +818,10 @@ const STD_COUNTED = [
   {
     name: "json-feed",
     what: "feeds of twenty post objects written from copyBytes fragments, jsonPutString strings and putDecimalI32 ids",
+  },
+  {
+    name: "record-json",
+    what: "twenty records written to JSON a byte at a time through a field writer's buf and end",
   },
 ]
 

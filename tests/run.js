@@ -2086,6 +2086,7 @@ const DEALT_SECTIONS = {
     ),
   },
   runtimeCache: { name: "the runtime cache section", selected: selects("runtime-cache") },
+  recordJson: { name: "the record_json section", selected: selects("record_json") },
   // Pinned so that ci.yml installs mingw-w64 and Wine, whose closure is too
   // large for every shard to download, in the one shard the windows section
   // runs in.
@@ -9368,6 +9369,44 @@ if (dealtHere("memAwfy")) {
     }
   } else {
     skip("mem_awfy: the peak resident set runs need clang")
+  }
+}
+
+// ---- record_json: bench/record-json.ts writes what JSON.stringify writes ----------
+//
+// The counted bench writes its records a byte at a time through a field
+// writer; its instruction count only means something if the bytes are JSON's.
+// Under `check` it prints one round, which must equal `JSON.stringify` of the
+// same records (bench/record-json/records.mjs), escapes and negative ids
+// included.
+if (dealtHere("recordJson")) {
+  if (has("clang")) {
+    const dir = path.join(buildDir, "record_json")
+    const exe = path.join(dir, "record-json")
+    fs.rmSync(dir, { recursive: true, force: true })
+    const built = spawnNish(
+      [
+        path.join("bench", "record-json.ts"),
+        ...fs.readFileSync(path.join(root, "bench", "record-json.args"), "utf8").trim().split(/\s+/),
+        "-o",
+        `${path.relative(root, dir)}${path.sep}`,
+        "--link",
+        path.relative(root, exe),
+      ],
+      { cwd: root, encoding: "utf8", timeout: 300_000 }
+    )
+    const ran = built.status === 0 ? spawnSync(exe, ["check"], { encoding: "utf8", timeout: 60_000 }) : undefined
+    const { expectedJson } = await import(pathToFileURL(path.join(root, "bench", "record-json", "records.mjs")).href)
+    const expected = expectedJson()
+    check(
+      "record_json: bench/record-json.ts check prints JSON.stringify of its records, byte for byte",
+      ran !== undefined && ran.status === 0 && ran.stdout === expected,
+      built.status !== 0
+        ? String(built.stderr)
+        : `exit ${ran?.status}\n got: ${ran?.stdout.slice(0, 400)}\nwant: ${expected.slice(0, 400)}`
+    )
+  } else {
+    skip("record_json: linking bench/record-json.ts needs clang")
   }
 }
 
