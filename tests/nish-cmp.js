@@ -30352,6 +30352,12 @@ const DECLARED = [
     why: "a case new in this change: it slices by another string's or array's length under `if (p.length <= s.length)`, which the reference's prover cannot read, so it refuses the slice under --deny-panics",
   },
   // #3177: an array slice of numbers or booleans copies in one memcpy into an exactly sized result.
+  ...["cost", "mixed", "refused", "reuse"].map((name) => ({
+    program: `tests/link/net_http_server_h2c_lazy_${name}/main.ts`,
+    file: "net_tls_record_common_bytes.ll",
+    changelog: "copy an array slice in one memcpy",
+    why: "a wasm32 program: its byte slices now copy in one memcpy into a result allocated at its final length; a default run hides this behind the sidecar build both compilers refuse",
+  })),
   {
     program: "tests/cases/arr_map_f64.ts",
     file: "arr_map_f64.ll",
