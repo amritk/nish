@@ -4716,7 +4716,7 @@ Five changes to the ring layer were measured against the baseline above. None is
 - **E, no trailing empty poll in `nr_pump`.** Not built. The pass that answers 0 is the one whose catch-up gives back the buffers the previous pass lent. Without it those buffers stay lent, `nish_uring_sleep_ms` answers 0, and a batch window's wait returns at once and sleeps a whole-millisecond poll slice instead. That is a change in behaviour, not a cost cut. When no ring holds work, the pass makes no system call (the comment inside `nr_pump`'s loop says so).
 - **F, no `NR_EVENTS` array copy.** Not built. Each event is written to the stack array by `ur_event` and read back by `nr_dispatch`. Handing the events over without the array means a callback from the ring layer into `runtime-net.c`. That is a new interface that re-enters `nr_*` state from inside a reap. What it could save is estimated below, with the instructions table: about 50 instructions a request on a generous count, under the base's own bands of 71.0 (ring runtime) and 163.8 (process).
 
-Two parts of the send-path todo are not reached by this bench, so they were not measured. `nish_net_write2` (the two-buffer write) does not run here: `nish_net_write` costs 52.0 instructions a request in every build below, and the pair path is not in any profile. Nor does the per-pend check that `nr_pump` makes with `nish_uring_queued`: a pend is made only for a slot whose 256 KiB send area is full or that closes with bytes still queued. Here every answer is 102 bytes and no connection closed in any window, so none is made. The response is copied once, into the ring's send chunks (`nish_uring_send`), in the base build and in C alike.
+Two parts of the send-path todo are not reached by this bench, so they were not measured. `nish_net_write2` (the two-buffer write) does not run here: `nish_net_write` costs 52.0 instructions a request in every build below, and the pair path is not in any profile. Nor does the per-pend check that `nr_pump` makes with `nish_uring_queued`: a pend is made only for a slot whose 256 KiB send area is full or that closes with bytes still queued. Here every answer is 102 bytes and no connection closed in any window, so none is made. The response is copied once, into the ring's send chunks (`nish_uring_send`), in the base build and in C alike. That copy's cost is measured in [Registered socket files and the send copy](#registered-socket-files-and-the-send-copy-3230).
 
 **How each was measured.** Each candidate was applied alone to `runtime/` at `732f3cc`, this pull request's base, and built into its own `build/nish`. "ALL" is A, B and C together. Each was run as design `ring` (and its copy twin `ring-copy`), against design `ref` built by `732f3cc`'s own `build/nish` from its own `runtime/` and `std/`. The bench code is that of this subsection's commit, the squash commit of the pull request that added it, which does not change `bench/`. Same machine, kernel, compilers, CPU placement and rotation as the baseline above, also on 2026-12-15. Every run held all 10,000 connections in every window. None closed, none starved, no latency sample was lost, and each window answered between 399,984 and 400,252 requests. Before the rounds, all three designs answered the identity script (392 bytes) byte for byte as `ref` did. Each run was this command with `--compiler` set to the candidate's build (`--rounds 7` for A's second run):
 
@@ -5923,6 +5923,84 @@ And the one untimed window of each design under `strace -f`, system calls a requ
 **Without the direct wait the server sleeps out its 10 ms bound, and its lower CPU is bought with latency.** At 20,000 requests a second, the candidate's 0.005 sleeps a request is 100 sleeps a second, one every 10 ms, which is `UR_SLEEP_MAX_MS`; `ref`'s 0.154 is 3,080 a second. Its p99 sits at that bound in both runs (9.856 and 10.112 ms against `ref`'s 0.396 and 0.476 ms), and its default-rate p50 is 3.872 ms against 0.121 ms. The comment above `UR_SLEEP_MAX_MS` gives the reason: a `DEFER_TASKRUN` ring's completions wait for this thread to enter it, and the eventfd signal that should end the `epoll_wait` can be lost on 6.18 (NURING-8), so the timer is the wake the kernel guarantees. Sleeping that long, each pass takes a large batch with few enters (0.067 a request against 0.484 by the counter), and server CPU falls 15.5% (`ring`) and 21.0% (`ring-copy`, 7.82 against 9.90) at the default rate, and 26.1% and 28.3% (8.60 against 12.00) with `--batch`. Those falls are larger than the bands (6.6% and 3.0% in srv µs), but they come from serving each request up to 10 ms later, not from a cheaper wait, and five checks fail. In the traced default window the candidate entered the ring 0.734 times a request, against the counter's 0.067: `strace` slows every call, so that window does not sleep its bound the way the timed rounds do, and it is not read as their cost.
 
 So the EXT_ARG wait is what keeps a loop of ring slots at `ref`'s latency on this kernel, and it gets no follow-up issue.
+
+## Registered socket files and the send copy (#3230)
+
+### Registered socket files
+
+A ring accepts each connection straight into its registered file table: the accept asks for `IORING_FILE_INDEX_ALLOC`, so its answer is the slot, and every recv, send, shutdown and close on that slot names the table entry with `IOSQE_FIXED_FILE` (`runtime/runtime-uring.c`). The connection never takes a descriptor. The candidate `files-plain` (`bench/http-server-ring/candidates/files-plain.patch`) accepts into a plain descriptor instead and uses that descriptor as the slot. It drops `IOSQE_FIXED_FILE` from both recv sites and the send, drops the accept's `file_index`, and closes by `fd`. The table is still registered and the restriction list is unchanged: it allows the flag but does not require it. The candidate is not kept.
+
+| candidate | `net_ring` |
+| --- | ---: |
+| `files-plain` | 48 / 9 |
+
+`node tests/run.js net_ring` in the candidate's worktree, passed / failed; `main`'s build passes 57 / 0 in the same container. All nine failures come from the descriptor limit, which a registered slot does not use:
+
+- Five checks run a server under a limit of 1,024 descriptors. Their clients saw `ECONNRESET` at connections 1,002 to 1,016, or the server printed "tcpAccept answered -24 after 1016" (`EMFILE`). These are the 3,000-connection checks "a ring listener serves 3,000 connections under a limit of 1,024 with fewer than 64 descriptors", its `NET_LISTEN_RING_SPREAD` twin (NURING-57) and `NET_RING_RESERVE` (NURING-62), and the two `SIGUSR1` stats checks.
+- The two full-set checks ("a full set answers -23 …" and its `--sandbox` twin) run under a lower limit, and their servers printed "tcpAccept answered -24 after 24" and "after 23".
+- `NET_LISTEN_RING_WIDE` (NURING-54) counts the server's own descriptors and found "3009 entries in /proc/self/fd with 3000 connections open".
+- The `uring-enters` stats check exited 1 with nothing on stderr.
+
+### The send copy
+
+`nish_net_write` on a ring slot reaches `nish_uring_send` through `nr_send` (`runtime/runtime-net.c`). It copies the caller's bytes into the slot's pool records (8 KiB each, header included) and returns, so the caller may reuse its buffer at once. The candidate `send-no-copy` (`bench/http-server-ring/candidates/send-no-copy.patch`) skips both `memcpy`s after the process's first 1,024 writes, and sends whatever the record already holds. It is a bench-only measurement of the copy's cost: every server write in the bench is the same response, so the first writes fill the pool's records with it and later sends resend those bytes. It is wrong for any other server and is not kept. `net_ring` passes 57 / 0 on it, because no check's server makes 1,024 writes. That pass is not evidence that the candidate is correct.
+
+**What the copy costs, by callgrind.** `bench/http-server-ring/server.ts` answers each request with the sum of two numbers, a body of one byte here. `run.sh`'s and `callgrind.sh`'s `--body` sets the size of the *request* body, not the response. So this section's commit adds a sixth argument to `server.ts`, `<bodyBytes>`, which pads the response body to that size with leading `0` digits, and `callgrind.sh --resp-body N` passes it and checks the padded response. The default response is 102 bytes with its head.
+
+`bash bench/http-server-ring/callgrind.sh --cpu x86-64-v3 [--resp-body N]` ran once at each size, with 64 connections. The runtime and `std/` are `c886d636`'s, and `callgrind.sh` and `server.ts` are this section's commit's. The run counts N1 = 2,000 and N2 = 22,000 requests. Each figure is (count at N2 − count at N1) / 20,000, in instructions (Ir) a request:
+
+| response body | whole process | `nish_uring_send`'s `memcpy` | its share | `Http1Connection.write`'s `memcpy` | its share |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| default (1 byte, 102 with the head) | 9,464.4 | 22.0 | 0.23% | 16.0 | 0.17% |
+| 4,096 bytes | 10,913.4 | 425.0 | 3.89% | 413.0 | 3.78% |
+| 65,536 bytes | 96,369.4 | 6,462.0 | 6.71% | 65,216.9 | 67.67% |
+
+The `memcpy` columns are `callgrind_annotate --tree=caller`'s inclusive cost of glibc's `__memcpy_avx_unaligned_erms` from each caller. `nish_uring_send` is inlined into `nr_send`, and its two `memcpy`s are the only ones under that frame (10 calls a request at 64 KiB, about one per record). `Http1Connection.write` (`std/net/http1-server.ts`) is the server's own copy of the response into its write buffer, and makes two calls a request at 64 KiB. Ir counts instructions, not cycles: the same bytes copied by different `memcpy` paths can cost very different Ir, so the two columns compare where the copies happen, not their time. glibc copies large blocks with `rep movsb`, and callgrind counts each repetition as an instruction, which may be why the 64 KiB `std` column is so high; this run did not check which path each copy took.
+
+So at the bench's 102-byte response the ring's copy is 0.23% of the process's instructions. At 4 KiB it is 3.89%, about the same as the server's own copy. At 64 KiB it is 6.71%, against 67.67% for `std`'s copy above it.
+
+**Under load.** The base is `main` at `c886d636` (its `runtime/`, `std/` and `src/` are unchanged at `bb641205`), built into `build/nish` and run as design `ref`. Each candidate is `c886d636` with its patch, run as `ring` and its copy twin `ring-copy` (the same binary twice, so the twins are the band). Both runs used this section's commit's `run.sh` and `server.ts` with the default response, in one 4-core KVM container (Intel(R) Xeon(R) Processor @ 2.30GHz) on kernel 6.18.44, on 2026-12-15. Before the rounds of each run, every design answered the identity script (392 bytes) byte for byte. Each run was:
+
+```bash
+bash bench/http-server-ring/run.sh --rounds 5 --conns 10000 --rates 20000 \
+  --designs "ring ring-copy ref" --compiler <candidate>/build/nish \
+  --ref-compiler build/nish --cpu x86-64-v3 --uring-stats
+```
+
+Medians per answer over five rounds (lowest to highest), the counter's enters and sleeps a request, and the server's open descriptors:
+
+| candidate | design | srv µs | user µs | sys µs | p50 ms | p99 ms | enters | sleeps | descriptors |
+| --- | --- | --- | --- | --- | --- | --- | ---: | ---: | ---: |
+| `files-plain` | ring | 11.55 (10.75–12.82) | 1.80 (1.67–2.32) | 9.75 (9.07–10.50) | 0.134 (0.134–0.138) | 0.616 (0.600–0.952) | 0.567 | 0.198 | 10,008 |
+| `files-plain` | ring-copy | 10.60 (8.97–12.05) | 1.72 (1.60–2.00) | 8.95 (7.25–10.45) | 0.134 (0.121–0.138) | 0.584 (0.404–0.968) | 0.508 | 0.167 | 10,008 |
+| `files-plain` | ref | 10.35 (10.17–11.65) | 1.82 (1.55–2.08) | 8.52 (8.33–9.75) | 0.130 (0.127–0.142) | 0.536 (0.476–0.904) | 0.502 | 0.164 | 8 |
+| `send-no-copy` | ring | 9.30 (9.20–11.75) | 1.52 (1.33–1.80) | 7.88 (7.68–9.95) | 0.123 (0.119–0.138) | 0.460 (0.380–0.936) | 0.457 | 0.139 | 8 |
+| `send-no-copy` | ring-copy | 9.53 (8.72–10.72) | 1.45 (1.12–1.82) | 8.05 (7.60–9.05) | 0.125 (0.119–0.130) | 0.428 (0.372–1.104) | 0.460 | 0.142 | 8 |
+| `send-no-copy` | ref | 9.57 (9.47–11.20) | 1.62 (1.45–1.78) | 8.07 (7.70–9.45) | 0.127 (0.125–0.130) | 0.460 (0.428–0.872) | 0.464 | 0.144 | 8 |
+
+The band and each candidate against `main`, as `run.sh` printed them (`band` is the copy twin against `ring`, the other `ring` against `ref`), and the copy twin against `ref`, worked out from the medians above:
+
+| candidate | band srv | band user | band sys | band p99 | ring vs ref srv | ring vs ref user | ring vs ref sys | ring vs ref p99 | ring-copy vs ref srv |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `files-plain` | −8.2% | −4.4% | −8.2% | −5.2% | +11.6% | −1.1% | +14.4% | +14.9% | +2.4% |
+| `send-no-copy` | +2.5% | −4.6% | +2.2% | −7.0% | −2.8% | −6.2% | −2.4% | 0.0% | −0.4% |
+
+Enters by cause, medians per request:
+
+| candidate | design | submit | wait | taskrun | overflow | wake |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| `files-plain` | ring | 0.2790 | 0.1989 | 0.0896 | 0 | 0 |
+| `files-plain` | ring-copy | 0.2490 | 0.1679 | 0.0904 | 0 | 0 |
+| `files-plain` | ref | 0.2452 | 0.1646 | 0.0917 | 0 | 0 |
+| `send-no-copy` | ring | 0.2250 | 0.1392 | 0.0937 | 0 | 0 |
+| `send-no-copy` | ring-copy | 0.2235 | 0.1420 | 0.0927 | 0 | 0 |
+| `send-no-copy` | ref | 0.2261 | 0.1445 | 0.0923 | 0 | 0 |
+
+In the one untimed window of each design under `strace -f`, every system call over 0.0005 a request was `io_uring_enter`: `files-plain` 0.737 (`ring`), 0.799 (`ring-copy`) and 0.716 (`ref`); `send-no-copy` 0.817, 0.764 and 0.770.
+
+**Plain descriptors are no cheaper, and they cost the descriptor limit.** `files-plain`'s `ring` used 11.6% more server CPU than `ref`, past its 8.2% band, but its copy twin, the same binary, used 2.4% more, inside it. The twins disagree, so the run shows no saving from plain descriptors and does not pin a cost. What it does show is the descriptor table: with 10,000 connections open the candidate's server held 10,008 descriptors and `ref`'s held 8, which is why nine `net_ring` checks fail under their 1,024-descriptor limit. Registered files keep a ring's connections off `RLIMIT_NOFILE` at no measured CPU cost, and they get no follow-up issue.
+
+**At the bench's response the copy is inside the noise.** `send-no-copy`'s `ring` used 2.8% less server CPU than `ref`, against a 2.5% band, and its copy twin 0.4% less. The twins disagree here too, and callgrind puts the copy at 0.23% of the process's instructions at this size, well under what five rounds can see. This run did not load the server at a larger response, so it says nothing about the copy's time there; callgrind's 6.71% at 64 KiB is instructions, not CPU time. The copy gets no follow-up issue from this run. At 64 KiB the larger copy in callgrind is `std`'s own, in `Http1Connection.write`.
 
 <!-- sqlite-feed-base:begin -->
 

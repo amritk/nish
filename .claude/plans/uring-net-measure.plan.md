@@ -36,20 +36,20 @@ stages:
         status: completed
   - id: measure-files
     title: uring measure S3 — registered socket files and the nish_net_write copy
-    goal: docs/BENCHMARKS.md records a candidate that accepts into plain descriptors against main, and the callgrind share of nish_uring_send's copy at --body 102, 4 KiB and 64 KiB with a bench-only candidate that sends from the caller's buffer; #3230 closes and #3189 gets its final note.
+    goal: docs/BENCHMARKS.md records a candidate that accepts into plain descriptors against main, and the callgrind share of nish_uring_send's copy at a 102 B, 4 KiB and 64 KiB response (server.ts's sixth argument and callgrind.sh --resp-body; --body sizes the request) with a bench-only candidate that sends from the caller's buffer; #3230 closes and #3189 gets its final note.
     verification: the S1 bench command with candidates files-plain and send-no-copy, bash bench/http-server-ring/callgrind.sh at each body size, then node docs/check-links.mjs
-    status: pending
+    status: completed
     issue: 3230
     todos:
       - id: files-patch
         content: Add candidates/files-plain.patch and bench it
-        status: pending
+        status: completed
       - id: copy-share
         content: Measure the copy's callgrind share at three body sizes and bench candidates/send-no-copy.patch
-        status: pending
+        status: completed
       - id: close
         content: Record both, close #3230 and note the result on #3189
-        status: pending
+        status: completed
 ---
 
 # Measure the ring's last unmeasured costs (#3230)
