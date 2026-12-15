@@ -792,15 +792,22 @@ Read from the code, not yet under a failing check (open findings):
   socket's file) alone with -95. No check reads the file's ACL.
 - **RT-W8, the pair's peer.** `unixSocketPair(1, ...)` is a listener on a
   random temporary path, and the accepted end's peer process
-  (`SIO_AF_UNIX_GETPEERPID`) must be this one, or the call answers -5. No check
-  connects a second process in that window. Where Winsock has no `AF_UNIX`
-  (Windows before 10 1803, and Wine 9), the pair is made over loopback TCP
-  instead (`nish_net_pair_tcp`): a listener on `127.0.0.1` with
+  (`SIO_AF_UNIX_GETPEERPID`) must be this one, or that form fails. No check
+  connects a second process in that window. Where the `AF_UNIX` form fails for
+  any reason, the pair is made over loopback TCP instead
+  (`nish_net_pair_tcp`): Winsock without `AF_UNIX` (Windows before 10 1803,
+  and Wine 9) takes it, and so does GitHub's windows-latest, where the
+  `AF_UNIX` form answered -5 (check 7 failed with "a stream pair answered -5"
+  before the fallback took every failure, not only -97). Which step answered
+  -5 there (an unmapped Winsock error or the peer-process check) is not known,
+  so the `AF_UNIX` form and its peer check run on no CI kernel and are
+  untested. The TCP form is a listener on `127.0.0.1` with
   `SO_EXCLUSIVEADDRUSE` and a backlog of one, whose accepted peer must have
   the address and port the connecting end reports as its own, or the call
   answers -5. Any local process can race that connect; no check does. Check 7
-  (the pair carries three bytes) takes the TCP form under Wine and the
-  `AF_UNIX` form natively.
+  (the pair carries three bytes) takes the TCP form under Wine, and natively
+  wherever the `AF_UNIX` form fails as it did on windows-latest; it does not
+  say which form it got.
 - **Writable only after a full shutdown.** `WSAPoll` reports a connection the
   program shut itself with `netShutdown(fd, 2)` as writable only, where Linux
   also reports it readable and hung up. The windows section expects that

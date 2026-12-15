@@ -1,9 +1,9 @@
 // WP79 S4: the Winsock port's own guards (docs/security/runtime.md, "The
 // Windows network runtime (WP79 S4)", RT-W1 to RT-W9). The windows section of
 // tests/run.js links it as `nish_net.exe` and runs it under Wine; CI's
-// windows job runs the same file natively. Wine 9 has no AF_UNIX, so there
-// check 7's pair is the loopback TCP fallback; natively it is AF_UNIX. The
-// answer is the exit status: 0,
+// windows job runs the same file natively. Check 7's pair is AF_UNIX where
+// that form succeeds and the loopback TCP fallback otherwise: Wine 9 has no
+// AF_UNIX, and on windows-latest the AF_UNIX pair answered -5. The answer is the exit status: 0,
 // or the number of the first check that failed, with a line on stderr naming
 // it, so each RT-W row cites the number that fails without its guard. RT-W9
 // is the exception: its checks reach a kernel that tells its guards apart only

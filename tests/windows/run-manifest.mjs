@@ -85,8 +85,15 @@ for (const { exe, argv } of manifest) {
     ? `${r.error.code === "ETIMEDOUT" ? `ran past ${LIMIT_MS / 1000} s` : r.error.message}`
     : `exit ${r.status}${r.signal ? ` signal ${r.signal}` : ""}`
   console.log(`FAIL ${exe} ${args.join(" ")}: ${why}`)
-  if (r.stderr) {
-    console.log(r.stderr.trimEnd().replace(/^/gm, "     "))
+  // Both streams, labelled: a program that reports its stage on stdout and
+  // exits without stderr still says where it stopped. Each is cut to its
+  // last 40 lines so a chatty program cannot bury the summary.
+  for (const [label, text] of [["stdout", r.stdout], ["stderr", r.stderr]]) {
+    if (text) {
+      const lines = text.trimEnd().split(/\r?\n/)
+      console.log(`     ${label}${lines.length > 40 ? ` (last 40 of ${lines.length} lines)` : ""}:`)
+      console.log(lines.slice(-40).join("\n").replace(/^/gm, "       "))
+    }
   }
 }
 console.log(`run-manifest: ${manifest.length - failed} of ${manifest.length} programs exited 0`)

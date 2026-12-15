@@ -968,9 +968,12 @@ int32_t nish_unix_accept(int32_t fd) {
    is closed and its file deleted. Another process could connect to that
    path in the moment it exists, so the accepted end's peer process
    (`SIO_AF_UNIX_GETPEERPID`) must be this one, or both ends are closed and
-   the call is -5 (RT-W8). A Windows without AF_UNIX (before 10 1803, and
-   Wine) makes the pair over loopback TCP instead (`nish_net_pair_tcp`). Kind
-   2 (`SOCK_SEQPACKET`) does not exist on Windows and is -95. */
+   the pair is refused (RT-W8). When the AF_UNIX pair fails for any reason
+   the pair is made over loopback TCP instead (`nish_net_pair_tcp`), which
+   checks its own peer: a Windows without AF_UNIX (before 10 1803, and Wine)
+   takes that form, and so does windows-latest, where the AF_UNIX pair
+   answered -5 for a cause not yet found (docs/security/runtime.md, RT-W8).
+   Kind 2 (`SOCK_SEQPACKET`) does not exist on Windows and is -95. */
 static int32_t nish_net_pair_unix(SOCKET *pc, SOCKET *pd);
 static int32_t nish_net_pair_tcp(SOCKET *pc, SOCKET *pd);
 int32_t nish_unix_socket_pair(int32_t kind, nish_array *fds) {
@@ -978,7 +981,7 @@ int32_t nish_unix_socket_pair(int32_t kind, nish_array *fds) {
   if (kind == 2) return -95;
   SOCKET c = INVALID_SOCKET, d = INVALID_SOCKET;
   int32_t e = nish_net_pair_unix(&c, &d);
-  if (e == -97) e = nish_net_pair_tcp(&c, &d);
+  if (e != 0) e = nish_net_pair_tcp(&c, &d);
   if (e != 0) return e;
   int32_t x = nish_net_own(c);
   if (x < 0) {
@@ -996,7 +999,8 @@ int32_t nish_unix_socket_pair(int32_t kind, nish_array *fds) {
   return 0;
 }
 
-/* The AF_UNIX pair above: -97 when this Windows has no AF_UNIX. */
+/* The AF_UNIX pair above: -97 when this Windows has no AF_UNIX, and -5 when
+   the accepted end's peer is another process. */
 static int32_t nish_net_pair_unix(SOCKET *pc, SOCKET *pd) {
   struct sockaddr_un a;
   memset(&a, 0, sizeof a);
