@@ -271,6 +271,11 @@ export class Servers {
   /** Reads the CONNECT head, then dials the good site; anything but a CONNECT to it is hung up on. */
   proxyHead(): void {
     const n: i32 = netRead(this.down, this.buf, 0, toI32(this.buf.length));
+    if (n === -11) {
+      // Nothing to read yet: a readiness event in the same wait as the
+      // accept that replaced this end was the last client's, not this one's.
+      return;
+    }
     if (n <= 0) {
       this.proxyEnd();
       return;
