@@ -173,14 +173,12 @@ gcc -O2 -Wall -Wextra -o "$out/loadgen" "$root/bench/http-server-ring/loadgen.c"
 . "$root/scripts/nish-compiler.sh"
 # --cpu reaches every build, the reference's too, so a before/after sets
 # two runtimes at the same CPU level.
-cpu_args=()
-if [ -n "$cpu" ]; then cpu_args=(--cpu "$cpu"); fi
 # Builds server.ts with compiler $1 into $2.
 build() {
   nish_compiler "$1"
   nish_allow_panics "${compiler[@]}"
   # shellcheck disable=SC2154 # nish_allow_panics sets allow_panics
-  "${compiler[@]}" ${allow_panics[@]+"${allow_panics[@]}"} ${cpu_args[@]+"${cpu_args[@]}"} "$root/bench/http-server-ring/server.ts" --link "$2" >/dev/null
+  "${compiler[@]}" ${allow_panics[@]+"${allow_panics[@]}"} ${cpu:+--cpu "$cpu"} "$root/bench/http-server-ring/server.ts" --link "$2" >/dev/null
 }
 build "$compiler_path" "$out/server"
 cp "$out/server" "$out/server-copy"
@@ -290,9 +288,7 @@ ident_body=$((body > 5000 ? body : 5000))
 } >"$out/ident.req"
 read -r -a order <<<"$designs"
 ident_ref="${order[0]}"
-for design in "${order[@]}"; do
-  if [ "$design" = ref ]; then ident_ref=ref; fi
-done
+if [[ " $designs " == *" ref "* ]]; then ident_ref=ref; fi
 for design in "${order[@]}"; do
   start "$design"
   exec 3<>"/dev/tcp/127.0.0.1/$port"
