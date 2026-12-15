@@ -348,7 +348,7 @@ bounds.fail:
 bounds.ok:
   %38 = bitcast i8* %31 to %struct.nish_array**
   %39 = getelementptr inbounds %struct.nish_array*, %struct.nish_array** %38, i64 %36
-  %40 = load %struct.nish_array*, %struct.nish_array** %39, align 8, !alias.scope !4, !noalias !3, !tbaa !16
+  %40 = load %struct.nish_array*, %struct.nish_array** %39, align 8, !alias.scope !4, !noalias !3, !tbaa !16, !nonnull !17, !dereferenceable !18, !align !19
   %41 = load %struct.nish_array*, %struct.nish_array** %out.addr, align 8
   %42 = load i32, i32* %k.addr, align 4
   call void @nish.ThreadScope.spawn$arr.i32$i32$fn.5.total(%struct.ThreadScope* %34, %struct.nish_array* %40, %struct.nish_array* %41, i32 %42)
@@ -711,7 +711,7 @@ attributes #3 = { nounwind noreturn cold "probe-stack"="inline-asm" }
 attributes #4 = { nounwind willreturn readnone "probe-stack"="inline-asm" }
 attributes #5 = { alwaysinline nounwind willreturn allocsize(0) "probe-stack"="inline-asm" }
 
-!llvm.module.flags = !{!17, !18, !19, !20, !21}
+!llvm.module.flags = !{!20, !21, !22, !23, !24}
 !0 = !{!"nish array"}
 !1 = !{!"header", !0}
 !2 = !{!"elements", !0}
@@ -729,8 +729,11 @@ attributes #5 = { alwaysinline nounwind willreturn allocsize(0) "probe-stack"="i
 !14 = !{!9, !7, i64 8}
 !15 = !{!"element ptr", !6, i64 0}
 !16 = !{!15, !15, i64 0}
-!17 = !{i32 8, !"cf-protection-branch", i32 1}
-!18 = !{i32 8, !"cf-protection-return", i32 1}
-!19 = !{i32 8, !"branch-target-enforcement", i32 1}
-!20 = !{i32 8, !"sign-return-address", i32 1}
-!21 = !{i32 4, !"probe-stack", !"inline-asm"}
+!17 = !{}
+!18 = !{i64 24}
+!19 = !{i64 8}
+!20 = !{i32 8, !"cf-protection-branch", i32 1}
+!21 = !{i32 8, !"cf-protection-return", i32 1}
+!22 = !{i32 8, !"branch-target-enforcement", i32 1}
+!23 = !{i32 8, !"sign-return-address", i32 1}
+!24 = !{i32 4, !"probe-stack", !"inline-asm"}
