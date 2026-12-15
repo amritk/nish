@@ -1405,6 +1405,85 @@ static int shutclose(void) {
   return 0;
 }
 
+/* nish_uring_send_area and nish_uring_send_pair, the one-lookup sends
+ * runtime-net.c's nr_send and netWrite2 take (#3189): send_area reports the
+ * bytes queued before it and queues at most area - queued, nothing at or past
+ * the area, -EINVAL for a negative length and -EBADF (queued -1) on a closed
+ * slot; send_pair queues both parts only when they fit under the area, and
+ * nothing on a closed slot. The client reads exactly the bytes answered. */
+static int sendarea(void) {
+  int p = nish_uring_probe();
+  if (probe_skips(p)) return SKIP;
+  if (p < 0) return 1;
+  alarm(60);
+  int l = socket(AF_INET, SOCK_STREAM, 0);
+  struct sockaddr_in a = {.sin_family = AF_INET, .sin_addr.s_addr = htonl(INADDR_LOOPBACK)};
+  socklen_t al = sizeof a;
+  if (l < 0 || bind(l, (struct sockaddr *)&a, sizeof a) != 0 || listen(l, 64) != 0 ||
+      getsockname(l, (struct sockaddr *)&a, &al) != 0)
+    return fail("listener");
+  struct nish_uring_set *s;
+  struct nish_uring_opts o = {1, 1, 0, 0, 0, 0, 0};
+  int rc = nish_uring_open(&s, l, &o);
+  if (rc < 0) {
+    fprintf(stderr, "uring-test: open answered %d\n", rc);
+    return 1;
+  }
+  int fa, ra, sa;
+  if (move_accept(s, 0, &a, &fa, &ra, &sa) != 0) return 1;
+  const uint8_t *msg = (const uint8_t *)"abcdefgh";
+  int64_t q = 99;
+  /* Nothing is reaped between these calls, so the queued count only grows. */
+  if (nish_uring_send_area(s, ra, sa, msg, 5, 4, &q) != 4 || q != 0)
+    return fail("send_area did not cap a 5-byte send at an area of 4 with nothing queued");
+  if (nish_uring_send_area(s, ra, sa, msg + 4, 1, 4, &q) != 0 || q != 4)
+    return fail("send_area queued past a full area, or did not report the 4 bytes queued");
+  if (nish_uring_send_area(s, ra, sa, msg, -1, 64, &q) != -EINVAL || q != 4)
+    return fail("send_area did not answer -EINVAL for a negative length");
+  if (nish_uring_send_area(s, ra, sa, msg, 0, 64, &q) != 0 || q != 4)
+    return fail("send_area did not answer 0 for an empty send");
+  if (nish_uring_send_pair(s, ra, sa, msg + 4, 1, msg + 5, 1, 6) != 0)
+    return fail("send_pair queued a pair that reaches the area");
+  if (nish_uring_send_pair(s, ra, sa, msg + 4, 0, msg + 5, 1, 64) != 0)
+    return fail("send_pair queued a pair with an empty part");
+  if (nish_uring_send_pair(s, ra, sa, msg + 4, 1, msg + 5, 2, 8) != 3)
+    return fail("send_pair did not queue a pair that fits under the area");
+  if (nish_uring_queued(s, ra, sa) != 7) return fail("the slot does not hold the 7 bytes answered");
+  uint8_t got[8] = {0};
+  long long deadline = now_ms() + 5000;
+  while (nish_uring_queued(s, ra, sa) > 0) {
+    if (now_ms() > deadline) return fail("the queued bytes were not sent");
+    struct nish_uring_event ev[EVENTS_MAX];
+    if (nish_uring_wait(s, 0, ev, EVENTS_MAX) < 0) return fail("wait");
+  }
+  if (read_all(fa, got, 7) != 0 || memcmp(got, "abcdefg", 7) != 0)
+    return fail("the client did not read the 7 bytes answered, in order");
+  while ((rc = nish_uring_close(s, ra, sa)) == -EAGAIN) {
+    if (now_ms() > deadline) return fail("the close was refused");
+    struct nish_uring_event ev[EVENTS_MAX];
+    if (nish_uring_wait(s, 0, ev, EVENTS_MAX) < 0) return fail("wait");
+  }
+  if (rc != 0) return fail("the close answered an error");
+  if (nish_uring_send_area(s, ra, sa, msg, 1, 64, &q) != -EBADF || q != -1)
+    return fail("send_area on a closed slot did not answer -EBADF with queued -1");
+  if (nish_uring_send_area(s, ra, sa, msg, 0, 64, &q) != 0 || q != -1)
+    return fail("an empty send_area on a closed slot did not answer 0 with queued -1");
+  if (nish_uring_send_pair(s, ra, sa, msg, 1, msg, 1, 64) != 0)
+    return fail("send_pair queued on a closed slot");
+  /* The close's own SQE reaches the kernel on the next wait. */
+  struct pollfd cq = {fa, POLLIN, 0};
+  while (poll(&cq, 1, 0) == 0) {
+    if (now_ms() > deadline) return fail("the client did not see the close");
+    struct nish_uring_event ev[EVENTS_MAX];
+    if (nish_uring_wait(s, 10, ev, EVENTS_MAX) < 0) return fail("wait");
+  }
+  if (read(fa, got, 1) != 0) return fail("the client read more than the 7 bytes answered");
+  nish_uring_destroy(s);
+  close(fa);
+  close(l);
+  return 0;
+}
+
 /* A ring whose eventfd says nothing: a client that connects while a wait of
  * -1 sleeps must still be accepted, by the wait's own bound. Without it the
  * wait would sleep until the alarm. */
@@ -3381,6 +3460,7 @@ int main(int argc, char **argv) {
   if (strcmp(argv[1], "hupheld") == 0) return hupheld();
   if (strcmp(argv[1], "nomem") == 0) return nomem();
   if (strcmp(argv[1], "shutclose") == 0) return shutclose();
+  if (strcmp(argv[1], "sendarea") == 0) return sendarea();
   if (strcmp(argv[1], "closesend") == 0) return closesend();
   if (strcmp(argv[1], "listeners") == 0) return listeners();
   if (strcmp(argv[1], "direct") == 0) return direct();

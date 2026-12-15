@@ -1772,8 +1772,9 @@ static void ur_unpark(struct nish_uring_set *s, struct ur_ring *r) {
 static void ur_catch_up(struct nish_uring_set *s) {
   if (s->accept_paused) ur_top_up(s); /* accepting resumes once the back-off ends */
   /* The lent buffers go back with one tail store per ring rather than one
-   * each: the kernel takes a buffer only inside this process's own enter
-   * (DEFER_TASKRUN), so none can be taken between the writes and the store. */
+   * each: the kernel reads only the entries below the tail it was shown, so
+   * the ones written here are not its until ur_publish stores the new tail,
+   * and none of them can hold a buffer it still has (every one was lent). */
   if (s->nlent) {
     if (!s->lent_kept) {
       for (int i = 0; i < s->nlent; i++) ur_put(s, s->rings[s->lent_ring[i]], s->lent_bid[i]);
