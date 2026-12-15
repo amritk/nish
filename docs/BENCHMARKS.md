@@ -802,6 +802,86 @@ node bench/ring-inplace/run.mjs --quick                                 # in eac
 bash bench/http-server-ring/run.sh --compiler <nish> --rounds 1 --seconds 8   # each compiler, alternating
 node bench/sqlite/run.mjs --no-rust
 ```
+
+#### The sqlite-feed's field mix, `main` at `ae8f4320` against this PR's squash commit
+
+`bench/json-fields` writes the object `bench/sqlite-feed`'s `before` writes, `{"id":…,"body":"…","created_at":"…","author":"…","like_count":…}`, twenty to a feed, from a pool of 64 posts drawn as `bench/sqlite/twin.c` draws them, with no database under it. `node bench/json-fields/run.mjs --validate` checks its bytes against `JSON.stringify`'s. The base side is `main` at `ae8f4320`. The build side is this PR's squash commit, whose bench code is the one every candidate below was timed with; the branch's only later change to `bench/json-fields/run.mjs` is two lint comments and a renamed comparator parameter.
+
+**Where the strings go.** `nish_json_put_string` sends a string of more than 32 bytes to the long walk (AVX2 or base), one of 4 to 32 to `nish_json_put_short`, and a shorter one to `nish_json_put_tiny`. Counted over the pool:
+
+| Field | Bytes | Long walk | Short | Tiny |
+| --- | --- | ---: | ---: | ---: |
+| `body` | 24 to 265, median 119, mean 121.1 | 62 | 2 | 0 |
+| `created_at` | 24 | 0 | 64 | 0 |
+| `author` | 15 to 19 | 0 | 64 | 0 |
+| per object | | 0.97 | 2.03 | 0 |
+
+On `main`, callgrind of a `-g` build for `--cpu x86-64-v3` at 2,000 feeds (40,000 objects) reads 55,926,061 instructions, 1,398 an object with startup included. The AVX2 long walk takes about 123 a call and `nish_json_put_short` about 57. libc `memcpy` runs only at startup (75,188), so on this path every fixed-key copy is inline stores.
+
+**The candidates.** Each was timed with `node bench/json-fields/run.mjs --cpu x86-64-v3 --base <the side before it>/build/nish`, 50,000 feeds (1,000,000 objects) a run, every side printing checksum `1292656229` and 231,781,033 bytes, so every build's output is byte-identical to its base's. The band is the base against its own byte-identical copy. Instructions are the callgrind run above, the whole program divided by 40,000.
+
+| Candidate | Base | Rounds | Build min / median (IQR), ns/object | Base min / median (IQR) | Band min / median | Instructions/object | Verdict |
+| --- | --- | ---: | --- | --- | --- | ---: | --- |
+| (d) no saved registers on the plain paths | `main` | 21 | 27.62 / 28.88 (1.40) | 28.57 / 29.81 (1.53) | 0.2% / 1.2% | 1,398.2 → 1,366.5 (−2.26%) | kept: 3.1% faster by median, 3.3% by min |
+| (a) a 33-to-64-byte path off the walk | (d) | 12 | 27.15 / 27.92 (0.84) | 27.49 / 27.85 (0.65) | 0.6% / 1.6% | 1,366.5 → 1,370.9 (+0.32%) | dropped: median x0.998, inside the band, and more instructions |
+| (b) call the AVX2 walk directly where the build has AVX2 | (d) | 12 | 26.89 / 27.58 (1.22) | 27.32 / 28.19 (1.78) | 0.8% / 0.5% | 1,366.5 → 1,370.3 (+0.28%) | kept: 2.2% faster by median, 1.6% by min |
+| (b), again | (d) | 21 | 26.64 / 27.65 (0.62) | 27.45 / 28.39 (0.85) | 0.0% / 0.8% | | 2.6% faster by median, 3.0% by min |
+| (c) whole 32-byte blocks, an overlapping back block, no scalar tail | | | | | | | already `main`'s form, nothing to change |
+
+(d) moves the escape handling into its own `noinline` `nish_json_put_escaped`, so `nish_json_put_short` and the AVX2 walk no longer push callee-saved registers on a string with no escape, and splits the AVX2 walk in two: an entry that copies a string over 32 bytes with no escape and room for it in whole 32-byte blocks and an overlapping back block, and `nish_json_put_avx2_walk` for every other string the long path gets. (b) adds about four instructions an object, a compare of the loaded pointer, and is still faster in both of its runs, so what it saves is the indirect call, not instructions. It needs `__AVX2__`, so builds without `--cpu x86-64-v3` and the `NISH_SIMD=base` `json-fields` row in `bench/instructions.json` do not see it.
+
+**Both kept, against `main`**, 21 rounds:
+
+| Side | Min | Median | IQR |
+| --- | ---: | ---: | ---: |
+| this PR | 26.33 | 27.30 | 0.63 |
+| `main` | 28.29 | 28.88 | 0.50 |
+| `main`'s copy | 28.02 | 28.73 | 0.91 |
+
+The band is 0.9% by min and 0.5% by median. The build is 5.5% faster by median and 6.9% by min (x1.058), with byte-identical output. Instructions go from 1,398.2 to 1,370.3 an object (−2.0%). At `-Oz`, `runtime-bytes.c`'s `.text` grows from 5,062 to 5,442 bytes (`tests/runtime-budgets.js`, `docs/wp7-runtime.md`).
+
+#### What the sqlite-feed copies
+
+Callgrind with `--separate-callers=1` on `-g` builds of `bench/sqlite-feed/main.ts` for `--cpu x86-64-v3`, `feed.db` at 2,000 feeds and `overflow.db` (its 40 newest bodies widened to 6,000 to 24,000 bytes, on overflow pages) at 200, the databases `node bench/sqlite-feed/run.mjs` makes. libc's `memcpy` and `memmove` both run `__memcpy_avx_unaligned_erms` here; its instructions by direct caller, on this PR's build:
+
+| Run | Caller | Calls | Instructions | A feed |
+| --- | --- | ---: | ---: | ---: |
+| `feed.db`, `before` | `nishsqlite_cursor_record` (`Cursor.record` into `Rec`) | 80,000 | 1,614,000 | 807 |
+| `feed.db`, `after` | `Out.bytes` from `writePost`'s lent arrow | 160,000 | 2,160,000 | 1,080 |
+| `overflow.db`, `before` | `copyPayload` (SQLite's overflow read) | 33,200 | 12,441,992 | 62,210 |
+| `overflow.db`, `after` | `copyPayload` | 17,000 | 6,362,612 | 31,813 |
+| `overflow.db`, `after` | `Out.bytes` from `writePost`'s lent arrow | 16,000 | 216,000 | 1,080 |
+| `overflow.db`, both | `Out.grow` | 2 | 273,817 | |
+
+In the `feed.db` runs every other caller together is about 19,400 (startup and statement preparation); `overflow.db` `before` also has `nishsqlite_cursor_record` at 48,000 and `walIndexReadHdr` at 32,608.
+
+What this shows:
+
+- **The `before` path's copy** is `nishsqlite_cursor_record`'s, 40 a feed (a post and its author for each of 20 objects), about 20 instructions each.
+- **The `after` path's fixed keys are not inline.** In `before`, `writePostHead` and its `Out.bytes` calls are inlined into `Feed.before`, whose disassembly calls neither `Out.bytes` nor `memcpy`. In `after`, `Feed.after` still inlines its own two (`{"posts":[` and `,"like_count":`), but `writePost`, the arrow `Cursor.withRecord` lends the record to, calls `Out.bytes` out of line four times a post, and `Out.bytes` calls libc `memmove` with a length it cannot see is 6, 8, 14 or 10.
+- **On `feed.db`, `after` is not cheaper.** Its program runs 173,510,494 instructions against `before`'s 167,276,457 (+3.7%). The copy difference is 546,000 of that 6,234,037; the rest is outside libc.
+- **On `overflow.db`, `after` halves the overflow copy.** `copyPayload` drops from 12,441,992 to 6,362,612 and the program from 459,814,691 to 448,812,401 (−2.4%). The writer's AVX2 walk, 4,001 calls from `jsonPutString`, is 414,288,039 instructions with what it calls, 90% of `before` and 92% of `after`.
+
+This PR against `main`, whole program: `feed.db` `before` 168,532,448 → 167,276,457 and `after` 174,766,485 → 173,510,494, both 628 fewer a feed (−0.75% and −0.72%). `overflow.db` `before` 459,680,244 → 459,814,691 and `after` 448,677,954 → 448,812,401, both 672 more a feed (+0.03%). These are instruction counts only; `bench/sqlite-feed/run.mjs` times `before` against `after` and was not run against `main`.
+
+Follow-ups, outside this change:
+
+- **`writePost`'s key copies** (`bench/sqlite-feed/main.ts`, `std/bytes.ts`'s `copyBytes`): 80 libc calls and 1,080 instructions a feed in `after` that `before` does not make. Inlining `Out.bytes` into the lent arrow, or writing the keys from constants the compiler sees, would make them inline stores as in `before`.
+- **SQLite's overflow copy** (`runtime/sqlite/nish-sqlite.c`, `copyPayload` under `accessPayload`): 31,813 instructions a feed in `after` on `overflow.db`. Reading an overflow body in place would need SQLite's own page walk, not a change to the writer.
+
+Toolchain: the same machine and versions as above. Reproduce:
+
+```sh
+node bench/json-fields/run.mjs --validate
+node bench/json-fields/run.mjs --cpu x86-64-v3 --rounds 21 --base <main worktree>/build/nish
+node bench/run.mjs --instructions --only json-fields
+build/nish bench/json-fields/main.ts -o out/ --link out/app --cpu x86-64-v3 --allow-panics -g
+valgrind --tool=callgrind out/app 2000
+node bench/sqlite-feed/run.mjs --validate        # also makes feed.db and overflow.db
+build/nish bench/sqlite-feed/main.ts -o sf/ --link sf/app --cpu x86-64-v3 --allow-panics -g
+valgrind --tool=callgrind --separate-callers=1 sf/app before build/bench/sqlite-feed/feed.db 2000   # and after; overflow.db at 200
+callgrind_annotate --tree=caller --inclusive=no callgrind.out.<pid>
+```
 <!-- json-feed-writer:end -->
 
 <!-- json-value-ranges:begin -->
