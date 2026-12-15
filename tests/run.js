@@ -90,6 +90,7 @@ import { runWipeChecks } from "./wipes/index.js"
 import { runFfiAbiChecks } from "./ffi-abi.js"
 import { runFfiBufferChecks } from "./ffi-buffer.js"
 import { runGfxChecks } from "./gfx.js"
+import { runGfxWindowsChecks } from "./gfx/windows.js"
 import { runFfiHandleChecks } from "./ffi-handle.js"
 import { runFfiStringChecks } from "./ffi-string.js"
 import { runFfiStructChecks } from "./ffi-struct.js"
@@ -50763,12 +50764,23 @@ if (selects("ci-scope", "ci.yml")) {
     sha256_macos: on(["runtime/runtime-sha256.c"]),
     postgres: on(["tests/postgres/live/run.mjs"]),
     gfx_macos: on(["runtime/gfx/nish-gfx.c"]),
+    gfx_windows: on(["runtime/gfx/nish-gfx.c"]),
   }
   // std/gfx and nish/page/gfx are the Metal row's own paths too: their
   // sprites example draws there.
   const gfxOwn = ["std/gfx/sprite.ts", "std/gfx.ts", "std/gfx.wasm32.ts", "runtime/page-gfx.mjs", "runtime/page-socket.mjs"].filter(
     (f) => on([f]).lanes.gfx_macos !== true
   )
+  // The Windows row's own paths: the shim's std side, the link and fetch
+  // scripts, and the two files its readback runs from.
+  const gfxWindowsOwn = [
+    "std/gfx/sprite.ts",
+    "std/gfx.ts",
+    "scripts/fetch-gfx.sh",
+    "scripts/build.sh",
+    "tests/gfx/windows-readback.mjs",
+    "tests/gfx/sprite-pixels.mjs",
+  ].filter((f) => on([f]).lanes.gfx_windows !== true)
   const ownPathWrong = Object.entries(ownPath).filter(
     ([lane, r]) => r.lanes[lane] !== true || r.deferred.includes(lane) || r.rows !== "native"
   )
@@ -50776,13 +50788,15 @@ if (selects("ci-scope", "ci.yml")) {
   const srcDecision = on(["src/compile.ts"])
   check(
     "ci-scope: a pull request defers exactly the pullRequests: false lanes and the other platforms' rows, unless it changes a lane's own paths",
-    deferred.join() === "simd,sha256_macos,postgres,gfx_macos" &&
+    deferred.join() === "simd,sha256_macos,postgres,gfx_macos,gfx_windows" &&
       deferred.every((l) => srcByReads.lanes[l] === true) &&
       srcDecision.deferred.join() === deferred.join() &&
       ownPathWrong.length === 0 &&
       gfxOwn.length === 0 &&
+      gfxWindowsOwn.length === 0 &&
       simdOnly.lanes.postgres === false &&
       simdOnly.lanes.gfx_macos === false &&
+      simdOnly.lanes.gfx_windows === false &&
       ciScope.LANES.filter((l) => l.pullRequests === false).every((l) => (l.pullRequestPaths ?? []).length > 0) &&
       ciScope.NATIVE_ROW_JOBS.join() === "bootstrap,nish-cmp-elision" &&
       ciScope.NATIVE_ASSET === "x86_64-linux" &&
@@ -50790,7 +50804,7 @@ if (selects("ci-scope", "ci.yml")) {
       ciScope.otherPlatformRow("nish-cmp elision (aarch64-linux)") &&
       !ciScope.otherPlatformRow("bootstrap (x86_64-linux)") &&
       !ciScope.otherPlatformRow("nish-cmp (aarch64-linux)"),
-    JSON.stringify({ deferred, srcByReads, ownPathWrong, gfxOwn, simdOnly })
+    JSON.stringify({ deferred, srcByReads, ownPathWrong, gfxOwn, gfxWindowsOwn, simdOnly })
   )
 
   const docsOnly = on(["docs/guide/index.md", "README.md"])
@@ -51182,12 +51196,12 @@ if (selects("ci-scope", "ci.yml")) {
   const whyOf = (run) => run.lines.find((l) => l.startsWith("why="))
   const unread = "every changed path of each is on its allowlist of paths it does not read"
   const rowsWhy = "the other platforms' bootstrap and nish-cmp elision rows"
-  const deferredWhy = `deferred: simd, sha256_macos, postgres, gfx_macos, ${rowsWhy}; ${ciScope.DEFERRED}`
+  const deferredWhy = `deferred: simd, sha256_macos, postgres, gfx_macos, gfx_windows, ${rowsWhy}; ${ciScope.DEFERRED}`
   check(
     "ci-scope: the why= output of a change some lanes read names exactly the lanes that are off, then what is deferred",
     someOff.ran.status === 0 &&
       whyOf(someOff) ===
-        `why=lanes off: nish_cmp, elision, bootstrap; ${unread}; deferred: simd, sha256_macos, gfx_macos, ${rowsWhy}; ${ciScope.DEFERRED}`,
+        `why=lanes off: nish_cmp, elision, bootstrap; ${unread}; deferred: simd, sha256_macos, gfx_macos, gfx_windows, ${rowsWhy}; ${ciScope.DEFERRED}`,
     JSON.stringify(someOff.lines)
   )
   check(
@@ -52021,6 +52035,32 @@ if (selects("ci.yml", "ci-scope", "bootstrap", "runtime_sanitize", "fuzz", "nish
         "tests/gfx/idle-x11.c",
       ],
     },
+    // The Windows row: a cross-link on ubuntu, then a readback on windows-latest.
+    gfx_windows: {
+      "compiler-cache": compilerCache,
+      "sh scripts/fetch-gfx.sh --target x86_64-w64-windows-gnu": ["scripts/fetch-gfx.sh"],
+      'node tests/run.js "gfx windows"': [
+        ...importsOf("tests/run.js"),
+        "tests/gfx/windows.js",
+        "tests/gfx.js",
+        "scripts/build.sh",
+        "src/run-cache.ts",
+        "src/c-symbols.ts",
+        "runtime/gfx/nish-gfx.c",
+        "runtime/gfx/nish-gfx.h",
+        "examples/gfx/triangle.ts",
+        "examples/gfx/clear.ts",
+        "tests/gfx/sprites-offscreen.ts",
+        "std/gfx.ts",
+        "std/gfx/framebuffer.ts",
+      ],
+      // From the artifact gfx-windows-link uploads: the job checks nothing out.
+      "node tests/gfx/windows-readback.mjs": [
+        "tests/gfx/windows-readback.mjs",
+        // SPRITE_PIXELS and the frame lines the Linux row pins.
+        "tests/gfx/sprite-pixels.mjs",
+      ],
+    },
     windows: {
       // The windows section on a Linux shard links every case and the spawn
       // harness for the triple; the windows-native job runs what it uploaded.
@@ -52046,7 +52086,7 @@ if (selects("ci.yml", "ci-scope", "bootstrap", "runtime_sanitize", "fuzz", "nish
   ])
   const uncoveredLanes = ciScope.LANES.map((l) => l.name).filter((l) => !(l in laneCommands))
   check(
-    "ci-scope: a change to a file any lane command opens turns that lane on, for every listed command (29) of all ten lanes",
+    "ci-scope: a change to a file any lane command opens turns that lane on, for every listed command (33) of all eleven lanes",
     commandGaps.length === 0 && uncoveredLanes.length === 0,
     `${commandGaps.join("\n") || "no gap"}\nlanes with no command listed: ${uncoveredLanes.join(", ") || "none"}`
   )
@@ -56090,6 +56130,7 @@ runFfiHandleChecks({ only, has, check, skip, shown, nish: NISH, root, buildDir, 
 runFfiAbiChecks({ only, has, check, skip, shown, nish: NISH, root, buildDir })
 
 runGfxChecks({ only, has, check, skip, shown, nish: NISH, root, buildDir })
+runGfxWindowsChecks({ only, has, check, skip, shown, nish: NISH, root, buildDir })
 
 // #619: `parallelMapInto`'s element loop vectorises. `mapRange` tests `dst`'s
 // length in its loop condition as well as after the call to `f`, so once `f`

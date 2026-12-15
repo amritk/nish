@@ -112,6 +112,9 @@ $ NISH_GFX_PREFIX=build/gfx/linux-x86_64 nish square.ts --link square
 $ ./square
 ```
 
+The same game links for Windows from Linux, drawn with Direct3D 12:
+[Cross-compiling](cross-compiling.md#a-program-that-draws) says how.
+
 ## Sprites
 
 A `SpriteBatch` collects one frame's sprites and `end()` hands them to the

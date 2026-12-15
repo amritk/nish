@@ -1123,6 +1123,56 @@ browser compare allows a count of differing pixels, so a difference at a
 few edges passes it; the recorded run had 53 pixels more than 8 apart and 2
 more than 128.
 
+## Windows (WP89 S10)
+
+`nish link --target x86_64-w64-windows-gnu` links a program that calls the
+shim against `build/gfx/windows-x86_64/`, which `scripts/fetch-gfx.sh
+--target x86_64-w64-windows-gnu` fills with wgpu-native's pinned mingw build
+and SDL 3.4.20 built from its pinned source tarball with mingw-w64
+([wp89-gfx.md](../wp89-gfx.md#25-windows-s10)). The shim has two
+Windows-only branches: the surface reads the window's `HWND` and
+`HINSTANCE` from SDL's window properties (`#elif defined(_WIN32)` in
+`nish-gfx.c`), and `nishgfx_adapter_request` pins the adapter to wgpu-native's
+D3D12 backend (`#ifdef _WIN32`), so the Vulkan and GL backends the Windows
+build also carries are never asked. Two new downloads reach the build: the
+wgpu-native zip `wgpu-windows-x86_64-gnu-release.zip` (sha256 `d471e361…`)
+and the SDL source tarball (sha256 `f3bb06f5…`, the one the host build uses).
+`fetch()` in `scripts/fetch-gfx.sh` refuses either when its sha256 is not the
+pin, before anything unpacks it; that compare is the only gate on them. No
+program input reaches the shim that did not on Linux.
+
+SDL3 and wgpu-native are linked in statically, so a fix to either reaches a
+Windows program only when it is linked again against a fetch of the new
+pin, as on Linux; no DLL beside the program can be swapped for them.
+
+| Property | Where | Check |
+| --- | --- | --- |
+| A Windows download whose sha256 is not its pin stops the fetch with exit 1 before it is unpacked, and nothing is installed | `fetch()` (`scripts/fetch-gfx.sh`), for the wgpu-native mingw zip and the SDL tarball | "gfx windows: scripts/fetch-gfx.sh --target x86_64-w64-windows-gnu refuses a wgpu-native zip or SDL tarball whose sha256 is not the pin, exits 1 and installs nothing", on a copy of the script with a stub `curl` that writes junk; the SDL half pins the copy's zip to the junk's digest so the tarball's compare is reached |
+| `--target` with no triple, or a triple other than `x86_64-w64-windows-gnu`, exits 2 and fetches nothing | the argument loop and the `--target` case in `scripts/fetch-gfx.sh` | "gfx windows: scripts/fetch-gfx.sh exits 2 on --target with no triple and on a triple other than x86_64-w64-windows-gnu" |
+| A program that calls no `nishgfx_` carries no SDL or wgpu-native code and none of the DLLs only they import | the `runtime/gfx/` guard in `scripts/build.sh` | "gfx windows: a program that calls no nishgfx_ links for x86_64-w64-windows-gnu with no SDL or wgpu-native in it" |
+| A gfx link with no prefix stops before it links and writes no `.exe` | the prefix loop in `scripts/build.sh` | "gfx windows: a gfx link for x86_64-w64-windows-gnu with no prefix exits non-zero, names \`scripts/fetch-gfx.sh --target x86_64-w64-windows-gnu\` and writes no .exe" |
+| The offscreen readback draws on Windows what it draws on Vulkan | the shim's offscreen target, on a Windows runner | `tests/gfx/windows-readback.mjs` in CI's `gfx (windows-latest, WARP)` job: "gfx windows: triangle.exe --offscreen exits 0 and matches the reference pixels"; "gfx windows: sprites-offscreen.exe draws its … pixel …" for each of `SPRITE_PIXELS`; and the `SPRITE_FRAMES_LINE` and `SPRITE_WAIT_LINE` lines (`tests/gfx/sprite-pixels.mjs`, which the Linux checks in `tests/gfx/checks/game.js` read too) |
+
+Each of the first four rows' checks was run once with its guard reverted
+and failed: the `--target` arity test, the triple case's refusal, the sha256
+compare (`if false`), the prefix loop and the `nishgfx_` grep (made always
+true).
+
+Not checked, or checked with no mutant: (1) the D3D12 pick. No check reads
+which backend answered, and the readback rows would pass on any backend that
+draws the same pixels, so the pin is read from the code and untested.
+(2) "gfx windows: triangle.exe imports only DLLs Windows ships (no SDL3.dll,
+no wgpu_native.dll)", and the same for `clear.exe` and
+`sprites-offscreen.exe`, read each import table with `llvm-readobj
+--coff-imports`, but no run links against an import library
+(`libSDL3.dll.a`) to show the check fails on `SDL3.dll`: it has no mutant,
+so the static link is untested. (3) The windowed path, the `_WIN32` surface
+branch and its present, runs only in CI's Windows job ("gfx windows:
+clear.exe opens a window, configures its surface and exits 0"), on WARP,
+and no local run reaches it; it does not show that a frame was presented.
+(4) The cross-link checks run on Linux and read the `.exe`; none runs it, so
+the readback rows hold only where the Windows job ran.
+
 ## Findings
 
 | ID | Severity | Where | Finding | Status |

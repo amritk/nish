@@ -64,16 +64,22 @@ Tag `release-3.4.20`, commit `f00dc919ca35b9756316e86c4777392de442f9b2`
 
 | Asset | Used by | sha256 |
 | --- | --- | --- |
-| `SDL3-3.4.20.tar.gz` | Linux (source) | `f3bb06f55bed9557227a700af2ea62e49497ebdf58037732a731a5fb3ef8581f` |
+| `SDL3-3.4.20.tar.gz` | Linux and Windows (source) | `f3bb06f55bed9557227a700af2ea62e49497ebdf58037732a731a5fb3ef8581f` |
 | `SDL3-3.4.20.tar.gz.sig` | its signature | `776200b5c71f8c0168c0e89d8fb78103623dc15e284e9daf0a0eceb4e43d5533` |
 | `SDL3-3.4.20.dmg` | macOS (framework) | `36b7e4cefcf7d55d227b3df5e686f8f33ab34193173a976445d1b57c80009e44` |
-| `SDL3-devel-3.4.20-mingw.tar.gz` | Windows (S10) | `d2d3bf3fb97a90b22e908a306d7362631ef1bab229d988fe6669595dc29cd9ed` |
 
 SDL publishes no Linux binary, so `fetch-gfx.sh` builds the tarball with
 SDL's own CMake (`cmake` and `ninja` are on the ubuntu runners) into
 `build/gfx/`, as a static library with the video drivers Linux needs
 (Wayland, X11) and the offscreen one the tests use. A user with a distro
 SDL 3.4 points `NISH_GFX_PREFIX` at it instead.
+
+Windows (S10) takes the same tarball, built on Linux with mingw-w64
+(`CMAKE_SYSTEM_NAME=Windows` and `x86_64-w64-mingw32-gcc`, `g++` and
+`windres`) into `build/gfx/windows-x86_64/`. SDL's
+`SDL3-devel-3.4.20-mingw.tar.gz`, which S1 pinned for this, ships only
+`SDL3.dll` and its import library, and a nish program links its libraries
+statically, so the pin is gone.
 
 ### What `std/gpu` hides of webgpu.h
 
@@ -226,6 +232,7 @@ the shim chains the matching source onto a `WGPUSurfaceDescriptor`:
 | macOS | `SDL_WINDOW_METAL`, `SDL_Metal_CreateView`, `SDL_Metal_GetLayer` (`SDL_metal.h:75`, `103`) | `WGPUSurfaceSourceMetalLayer` (`webgpu.h:3201`) |
 | Linux, Wayland | `SDL_PROP_WINDOW_WAYLAND_DISPLAY_POINTER`, `..._SURFACE_POINTER` (`SDL_video.h:1653`, `1654`) | `WGPUSurfaceSourceWaylandSurface` (`webgpu.h:3227`) |
 | Linux, X11 | `SDL_PROP_WINDOW_X11_DISPLAY_POINTER`, `..._X11_WINDOW_NUMBER` (`SDL_video.h:1662`, `1664`) | `WGPUSurfaceSourceXlibWindow` (`webgpu.h:3327`) |
+| Windows (S10) | `SDL_PROP_WINDOW_WIN32_HWND_POINTER`, `SDL_PROP_WINDOW_WIN32_INSTANCE_POINTER` | `WGPUSurfaceSourceWindowsHWND` |
 
 The shim reads the video driver SDL chose (`SDL_GetCurrentVideoDriver`) and
 takes the Wayland row or the X11 row from it. `wgpuSurfaceConfigure`
@@ -2172,6 +2179,37 @@ The probes are `tests/gfx/passes-write.ts` (and its native runner,
 their mutants are in `tests/gfx/checks/write.js`, and the bounds they hold
 are in [`docs/security/gfx.md`](security/gfx.md).
 
+## 25. Windows (S10)
+
+`nish link --target x86_64-w64-windows-gnu` (WP79) links a program that
+calls `runtime/gfx/` against `build/gfx/windows-x86_64/`, which
+`scripts/fetch-gfx.sh --target x86_64-w64-windows-gnu` fills: wgpu-native's
+mingw build (§1) and SDL built from source with mingw-w64 (§1).
+`NISH_GFX_PREFIX` overrides the prefix, as on the other platforms. The link
+adds `-lSDL3 -lwgpu_native` and the Windows libraries the two call
+(`ws2_32`, `userenv`, `ntdll`, `gdi32`, `ole32`, `winmm`, `imm32`, `version`,
+`uuid`, and mingw-w64's `pthread`), found by linking until nothing was left
+unresolved.
+
+Two things differ from the Linux link. The shim's objects go ahead of the
+program's units: the compiler gives every module a weak `nishPageGfxPresent`,
+and lld's COFF LTO reports it and the shim's strong one as a duplicate symbol
+unless the strong one is seen first. And the surface comes from the window's
+`HWND` and `HINSTANCE` (§3), under `#elif defined(_WIN32)` in the shim.
+
+The executable imports only DLLs Windows ships: `tests/gfx/windows.js` reads
+each one's import table with `llvm-readobj --coff-imports` and fails on any
+other name. It imports no `d3d12.dll` or `dxgi.dll`: wgpu-native loads
+Direct3D 12 when the program runs. The `gfx windows` section of
+`tests/run.js` cross-links the triangle, the clear example and the offscreen
+sprites test on Linux; CI's `gfx windows cross-link` job runs it on ubuntu and
+hands the three executables to `gfx (windows-latest, WARP)`, which runs them
+with `tests/gfx/windows-readback.mjs` on a hosted Windows runner (no GPU, so
+DX12 is WARP's): the triangle's and the sprites' offscreen readbacks against
+the same pixels as the Linux checks, and the clear example in a window: the
+window opens, the surface is configured and the program exits 0. Whether a
+frame reached the screen is not checked.
+
 ## Stages
 
 | Stage | What |
@@ -2185,7 +2223,7 @@ are in [`docs/security/gfx.md`](security/gfx.md).
 | S7 | `runtime/page-gpu.mjs`, `nish/page/gpu`: WebGPU objects in `HostTable`s, one import per call (§5). |
 | S8 | `std/gfx`: `runApp`, input, `SpriteBatch`, the framebuffer. |
 | S9 | `std/gfx/scale.ts`, the present modes, `bench/gfx-sprites`, `bench/gfx-idle` and their budgets. |
-| S10 | Windows, on WP79. |
+| S10 | Windows, on WP79: `fetch-gfx.sh --target x86_64-w64-windows-gnu`, the Windows link, the `HWND` surface, the cross-link and the WARP readback in CI (§25). |
 | S11 | Compute: `ComputePipeline`, `ComputePass` and its dispatch, storage buffers, and `Buffer.readInto` natively through a staging buffer and a bounded map wait, and on a page through `takeRead` in `runGpu`'s `after` export; `examples/gfx/compute.ts` natively and `examples/gfx/compute-page.ts` on a page, both running `examples/gfx/saxpy.ts`. |
 | S12 | `examples/gfx/demos/`: the demo harness, its `--bench` line and the HUD; `frameScale`, `framePresentMode`, `frameRefreshHz`, `frameTimeMs`, `adapterName` and `stopApp` (§11). |
 | S12b | `std/gfx/pass.ts`: a game's own WGSL passes into the scene and a post chain into the surface, replayed natively and on a page (§12). |
