@@ -2750,13 +2750,15 @@ for byte, and each round runs every workload on both; the copy's difference
 is the noise band. The report is ns a feed, min, median and IQR over 12
 rounds by default. `--validate` times nothing: it checks that the two forms
 write the same bytes and print the same checksum, and that the answer parses
-to what the challenge's reference query gives under `node:sqlite`. `--cpu` is
-passed to every build. `--base <nish>` also builds that compiler's checkout's
-own `bench/sqlite-feed` and times it in the same rounds, after checking that
-both sides write the same bytes; the band is then the base against its own
-copy. Its figures
-are in [docs/sqlite-record-view.md](../docs/sqlite-record-view.md#the-contest-feed)
+to what the challenge's reference query gives under `node:sqlite`. The
+figures are in
+[docs/sqlite-record-view.md](../docs/sqlite-record-view.md#the-contest-feed)
 and [docs/BENCHMARKS.md](../docs/BENCHMARKS.md#cursorwithrecord-against-cursorrecord).
+
+`--cpu` is passed to every build. `--base <nish>` also builds that compiler's
+checkout's own `bench/sqlite-feed` and times it in the same rounds, after
+checking that both sides write the same bytes; the band is then the base
+against its own copy.
 
 ### The WAL write path
 

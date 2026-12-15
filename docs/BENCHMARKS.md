@@ -5867,7 +5867,7 @@ Those 12 pairs are the first reading, kept as the earlier record. `feed.db` `aft
 
 #### Re-timed over 24 pairs, with two A-vs-A runs
 
-The same command at `--rounds 24` on the same machine model, run from fea05200's checkout (the commit that adds this section; its `bench/sqlite-feed/run.mjs` is 1f7fcef5's), with `--base` 1f7fcef5's compiler. The base again wrote the build's 4,793 bytes on `feed.db` and 356,207 on `overflow.db` in both forms before anything was timed. Then each commit alone, `node bench/sqlite-feed/run.mjs --cpu x86-64-v3 --rounds 24` in its own checkout, whose copy is its own build, so its band is A against A. ns per feed (20 posts):
+The same command at `--rounds 24` on Intel(R) Xeon(R) Processor @ 2.30GHz (4 cores), the 12-pair run's model, run from fea05200's checkout (the commit that adds this section; its `bench/sqlite-feed/run.mjs` is 1f7fcef5's), with `--base` 1f7fcef5's compiler. The base again wrote the build's 4,793 bytes on `feed.db` and 356,207 on `overflow.db` in both forms before anything was timed. Then each commit alone, `node bench/sqlite-feed/run.mjs --cpu x86-64-v3 --rounds 24` in its own checkout, whose copy is its own build, so its band is A against A. ns per feed (20 posts):
 
 | Database | Form | Side | Min | Median | IQR |
 | --- | --- | --- | ---: | ---: | ---: |
@@ -5891,9 +5891,17 @@ The same command at `--rounds 24` on the same machine model, run from fea05200's
 | `overflow.db` | `before` | −2.4% | −0.9% | −2.1% | −2.0% | −0.9% | +2.2% | +0.9% | +3.1% |
 | `overflow.db` | `after` | +0.7% | +1.8% | +0.3% | +1.9% | −0.9% | +4.1% | +0.2% | +5.2% |
 
-The A-vs-A columns are each run's copy against its build, from its own printed min and median. The interquartile ranges are about three to seven times the 12-pair run's on `feed.db` and two to seven times on `overflow.db`, so this machine was noisier during these runs; that is the condition the figures hold for.
+The A-vs-A columns are each run's copy against its build, from these printed rows:
 
-Verdict: **kept, on the instruction count; the timing cannot see the change.** On `feed.db` `after` the build is 1.1% faster than the base by min, inside the 1.3% its own copy-against-base band shows, and 10.3% slower by median, where that row's three bands reach +11.8% by median. Neither repeats the 12-pair run's 3.1% by min or 4.9% by median, so the re-time does not confirm that reading. The +2.6% on `feed.db` `before` does not hold: the same unchanged code is now 7.9% faster by median against a −9.6% band, and the six bands' medians on `feed.db` run from −9.6% to +11.8%, so a median difference in that span is noise here. On `overflow.db` both forms are inside their copy-against-base band by median and within 0.4 points of it by min; `before`, whose code did not change, is the one 2.4% faster by min. What the change does is the callgrind count above: 2,207 fewer instructions a feed in `after`, 2.68% of `feed.db`'s program and 0.10% of `overflow.db`'s.
+| Database | Form | fea05200 build, min | median | copy, min | median | 1f7fcef5 build, min | median | copy, min | median |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `feed.db` | `before` | 4,503.4 | 4,989.8 | 4,457.7 | 5,096.7 | 4,426.5 | 5,109.4 | 4,406.4 | 5,640.1 |
+| `feed.db` | `after` | 4,479.7 | 5,450.7 | 4,608.7 | 5,175.8 | 4,702.3 | 5,898.9 | 4,733.1 | 6,592.3 |
+| `overflow.db` | `before` | 307,422 | 317,108 | 304,747 | 323,955 | 300,354 | 321,096 | 302,946 | 330,936 |
+| `overflow.db` | `after` | 301,134 | 313,972 | 298,403 | 326,889 | 296,901 | 306,134 | 297,621 | 322,093 |
+ Row by row, the pair run's interquartile ranges are 2.7 to 7.2 times the 12-pair run's on `feed.db` and 1.8 to 9.4 times on `overflow.db`, so this machine was noisier during these runs; that is the condition the figures hold for.
+
+Verdict: **kept, on the instruction count; the timing cannot see the change.** On `feed.db` `after` the build is 1.1% faster than the base by min, inside the 1.3% its own copy-against-base band shows, and 10.3% slower by median, where that row's three bands reach +11.8% by median. Neither repeats the 12-pair run's 3.1% by min or 4.9% by median, so the re-time does not confirm that reading. The +2.6% on `feed.db` `before` does not hold: the same unchanged code is now 7.9% faster by median against a −9.6% band, and the six bands' medians on `feed.db` run from −9.6% to +11.8%, so a median difference in that span is noise here. On `overflow.db` the medians are −0.9% (`before`, band −2.0%) and +1.8% (`after`, band +1.9%), and the mins −2.4% and +0.7% against bands of −2.1% and +0.3%; `before`, whose code did not change, is the one 2.4% faster by min. What the change does is the callgrind count above: 2,207 fewer instructions a feed in `after`, 2.68% of `feed.db`'s program and 0.10% of `overflow.db`'s.
 
 Reproduce, from `main`:
 
