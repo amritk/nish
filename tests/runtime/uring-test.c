@@ -547,7 +547,8 @@ static int serve(const struct mode *m, int listener, int base_fds) {
    * IORING_SQ_TASKRUN is up counts as taskrun whatever else is up, so taskrun
    * is the re-entries exactly and overflow is the drains that found no
    * TASKRUN, and a wait here sleeps in epoll, so it enters as a wake and never
-   * as a direct wait. A label swapped between any two causes breaks one. */
+   * as a direct wait. A label swapped between any two causes breaks one,
+   * except submit with wake: only net_ring's pin of wake at 0 catches that. */
   fprintf(stderr, "uring-test %s: enters %lld, submit %lld, wait %lld, taskrun %lld, overflow %lld, wake %lld\n", m->name,
           (long long)st.enters, (long long)st.enters_by[UR_EC_SUBMIT], (long long)st.enters_by[UR_EC_WAIT],
           (long long)st.enters_by[UR_EC_TASKRUN], (long long)st.enters_by[UR_EC_OVERFLOW],

@@ -899,4 +899,9 @@ and it prints no ring stats"). Its `overflow` counts a re-entry for
 flags up counts as `taskrun`, though `overflow_drains` counts it too. The
 `enters` mode of `tests/runtime/uring-test.c` pins each cause's label
 ("uring: runtime-uring.c enters: with a CQ of 8 under 256 clients, the
-enters by cause sum to the enters, ...").
+enters by cause sum to the enters, ..."), except that a swap of `submit`
+and `wake` keeps every one of its sums: only the net_ring check's pin of
+`wake` at 0 fails on it ("net_ring: NISH_URING_STATS=1 prints a
+uring-enters line beside uring-stats whose submit, wait, taskrun, overflow
+and wake enters sum to its enters, with a submit and a wait counted and no
+wake").
