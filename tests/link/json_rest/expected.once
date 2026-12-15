@@ -1,0 +1,7 @@
+define internal %union.tagged* @.json.decode.union.union.PathParam.QueryParam(%struct.JsonDecoder* %r, %union.tagged* %v)
+@.json.decode.Api :: call void @nish.JsonDecoder.restBegin(%struct.JsonDecoder* %r, %struct.Map$str$$JsonRaw* %
+@.json.decode.Api :: call void @nish.JsonDecoder.restField(%struct.JsonDecoder* %r, %struct.Map$str$$JsonRaw* %
+@.json.decode.in.PathParam.kind :: call void @nish.JsonDecoder.restBegin(%struct.JsonDecoder* %r, %struct.Map$str$$JsonRaw* %
+@.json.decode.in.PathParam.kind :: call void @nish.JsonDecoder.restField(%struct.JsonDecoder* %r, %struct.Map$str$$JsonRaw* %
+@.json.encode.Api :: call void @nish.jsonEncodeRest(%struct.JsonWriter* %r, %struct.Map$str$$JsonRaw* %
+@.json.encode.PathParam :: call void @nish.jsonEncodeRest(%struct.JsonWriter* %r, %struct.Map$str$$JsonRaw* %

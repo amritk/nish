@@ -584,21 +584,76 @@ const jsonReadRef = (ctx: CheckContext, info: StructInfo, prop: Node): void => {
   field.jsonRef = true
 }
 
+/** A `rest` option misused: NL2873's words after the detail. */
+const jsonRestMisuse = (ctx: CheckContext, info: StructInfo, node: Node, detail: string): void => {
+  ctx.error(
+    node,
+    `\`${info.name}.${JSON_OPTIONS}\`'s \`rest\` ${detail}: \`rest\` names, as a string literal, a field typed ` +
+      "`Map<string, JsonRaw>` that keeps every key the class does not declare, and no other option names it"
+  )
+}
+
+/**
+ * `rest: "field"`: `field`, a `Map<string, JsonRaw>`, keeps every key of the
+ * object that the class does not declare, its value's text verbatim, and an
+ * encoding writes them back after the declared fields. Whether another option
+ * names it is read once every option is.
+ */
+const jsonReadRest = (ctx: CheckContext, info: StructInfo, value: Node): void => {
+  if (!jsonIsStringLiteral(value)) {
+    jsonRestMisuse(ctx, info, value, "is not a string literal")
+    return
+  }
+  const name = jsonStringLiteral(value)
+  const field = jsonOptionField(ctx, info, value, "rest", name)
+  if (field === null) {
+    return
+  }
+  info.jsonRest = name
+  info.jsonRestNode = value
+}
+
+/**
+ * Refuse every `rest` this module's classes name whose field is not a
+ * `Map<string, JsonRaw>`. Options are read while a class's members are
+ * collected, before imports are bound, when neither `JsonRaw` nor the field's
+ * `Map` instance resolves yet, so the type is checked here, once they do.
+ */
+export const checkJsonRests = (ctx: CheckContext): void => {
+  for (const info of ctx.program.structList) {
+    const value = info.jsonRestNode
+    if (value === null || info.origin !== ctx.program.source) {
+      continue
+    }
+    const field = info.field(info.jsonRest)
+    const map: StructInfo | null = field === null ? null : jsonMapOf(ctx.program, ctx.table, field.type)
+    const instance: StructInstantiation | null = map === null ? null : map.instance
+    const raw: StructInfo | null =
+      instance === null ? null : jsonRawOf(ctx.program, ctx.table, instance.typeArgs[1])
+    if (field !== null && raw === null) {
+      jsonRestMisuse(ctx, info, value, `names \`${info.jsonRest}\`, a \`${ctx.table.typeName(field.type)}\``)
+      info.jsonRest = ""
+    }
+  }
+}
+
+/** The class `type` is when it is `nish/json-typed`'s `JsonRaw`, or `null`. */
+const jsonRawOf = (program: CheckedProgram, table: TypeTable, type: i32): StructInfo | null => {
+  if (!table.isStruct(type)) {
+    return null
+  }
+  const info = program.struct(table.nameOf(type))
+  return info !== null && info.jsonRaw ? info : null
+}
+
 /**
  * Read the class's `static readonly json`, now that its fields are known, and
  * write what it says into them: a renamed field's `wireName`, an optional
  * field's `jsonOptional`, and a recorded field's `jsonPresence`. Every misuse
  * is refused here, with the class, so a class that no call decodes is held to
  * the same rule as one that is.
- * `nish/json-typed`'s own `JsonNumber` and `JsonRaw` are marked here too.
  */
 export const checkJsonOptions = (ctx: CheckContext, info: StructInfo): void => {
-  if (info.kind === STRUCT_CLASS && info.name === "JsonNumber" && ctx.program.isJsonTyped()) {
-    info.jsonNumber = true
-  }
-  if (info.kind === STRUCT_CLASS && info.name === "JsonRaw" && ctx.program.isJsonTyped()) {
-    info.jsonRaw = true
-  }
   const decl = info.jsonOptions
   if (decl === null || ctx.errored) {
     return
@@ -636,12 +691,13 @@ export const checkJsonOptions = (ctx: CheckContext, info: StructInfo): void => {
       option !== "presence" &&
       option !== "tag" &&
       option !== "unwrap" &&
-      option !== "ref"
+      option !== "ref" &&
+      option !== "rest"
     ) {
       // The words after the option's name are NL2494's.
       ctx.error(
         prop,
-        `\`${info.name}.${JSON_OPTIONS}\` has no option \`${option}\`: typed JSON's options are \`rename\` and \`optional\`, and \`presence\`, \`tag\`, \`unwrap\` and \`ref\``
+        `\`${info.name}.${JSON_OPTIONS}\` has no option \`${option}\`: typed JSON's options are \`rename\` and \`optional\`, and \`presence\`, \`tag\`, \`unwrap\`, \`ref\` and \`rest\``
       )
       return
     }
@@ -659,6 +715,8 @@ export const checkJsonOptions = (ctx: CheckContext, info: StructInfo): void => {
       jsonReadUnwrap(ctx, info, prop.children[0])
     } else if (option === "ref") {
       jsonReadRef(ctx, info, prop)
+    } else if (option === "rest") {
+      jsonReadRest(ctx, info, prop.children[0])
     } else {
       jsonReadPresence(ctx, info, prop.children[0])
     }
@@ -669,6 +727,18 @@ export const checkJsonOptions = (ctx: CheckContext, info: StructInfo): void => {
   if (given.has("unwrap") && given.size() > 1) {
     jsonUnwrapMisuse(ctx, info, decl, "is given with another option")
     return
+  }
+  // The rest field has no key: it holds the keys no field declares, so no
+  // other option may name it. Read once every option is, whichever order the
+  // literal gives them in, and before the presence fields' check below,
+  // which reads `jsonOffWire` as a presence field's.
+  const rest: FieldInfo | null = info.jsonRest.length === 0 ? null : info.field(info.jsonRest)
+  if (rest !== null) {
+    if (rest.jsonOptional || rest.wireName !== rest.name || rest.jsonPresence !== null || rest.jsonOffWire) {
+      jsonRestMisuse(ctx, info, decl, `names \`${rest.name}\`, and the class's other options also name it`)
+      return
+    }
+    rest.jsonOffWire = true
   }
   // A presence field has no key, so the other options cannot name it; read
   // once every option is, whichever order the literal gives them in.
@@ -1603,6 +1673,15 @@ const jsonRouteNames = (
   }
   for (const root of roots) {
     jsonAddLeafMethod(names, decode, root)
+  }
+  for (const info of jsonClasses(program, table, roots)) {
+    if (info.jsonRest.length > 0) {
+      // A class's rest field is emptied, filled and written by these.
+      names.add(decode ? "restBegin" : "jsonEncodeRest")
+      if (decode) {
+        names.add("restField")
+      }
+    }
   }
   for (const f of jsonValues(program, table, roots)) {
     const cls = f.cls

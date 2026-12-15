@@ -2,7 +2,7 @@
 
 # NL2xxx\: the type checker
 
-The 864 codes of band 2. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
+The 865 codes of band 2. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
 
 ## NL2001
 
@@ -8948,7 +8948,7 @@ export const main = (): i32 => {
 ```
 
 ```log
-`User.json` has no option `renames`: typed JSON's options are `rename` and `optional`, and `presence`, `tag`, `unwrap` and `ref`
+`User.json` has no option `renames`: typed JSON's options are `rename` and `optional`, and `presence`, `tag`, `unwrap`, `ref` and `rest`
 ```
 
 ## NL2495
@@ -16464,4 +16464,41 @@ export const main = (): i32 => code(Color.Blue);
 
 ```log
 This `switch` names no `case` for `Color.Blue` and has no `default`, so such a value runs none of its clauses; add the missing `case`, or a `default` saying what the rest do
+```
+
+## NL2873
+
+The message of an error contains:
+
+```log
+…: `rest` names, as a string literal, a field typed `Map<string, JsonRaw>` that keeps every key the class does not declare, and no other option names it
+```
+
+[`nl2873_json_rest.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl2873_json_rest.ts):
+
+```ts
+// NL2873: typed JSON's `rest` option names a field that is not a
+// `Map<string, JsonRaw>`.
+import { JsonWriter } from "nish/json";
+import { jsonEncode } from "nish/json-typed";
+
+class Doc {
+  static readonly json = { rest: "extra" };
+  name: string = "";
+  extra: Map<string, string>;
+
+  constructor() {
+    this.extra = new Map<string, string>();
+  }
+}
+
+export const main = (): i32 => {
+  const w = new JsonWriter(new Array<u8>(16), 0);
+  jsonEncode(w, new Doc());
+  return w.failed;
+};
+```
+
+```log
+`Doc.json`'s `rest` names `extra`, a `Map<string, string>`: `rest` names, as a string literal, a field typed `Map<string, JsonRaw>` that keeps every key the class does not declare, and no other option names it
 ```

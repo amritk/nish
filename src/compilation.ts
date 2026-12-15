@@ -1843,6 +1843,11 @@ export class Compilation {
     for (const unit of this.modules) {
       unit.checker.markBoundImplements()
     }
+    // A typed JSON class's `rest` field names `JsonRaw` and the global `Map`,
+    // which resolve only now.
+    for (const unit of this.modules) {
+      unit.checker.checkJsonRests()
+    }
     // After every module is bound, so a struct reached through a chain of
     // modules does not depend on the order they were bound in.
     const clashed = new StringSet()

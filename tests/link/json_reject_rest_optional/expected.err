@@ -1,0 +1,1 @@
+main.ts:7:3: error: `Doc.json`'s `rest` names `extra`, and the class's other options also name it: `rest` names, as a string literal, a field typed `Map<string, JsonRaw>` that keeps every key the class does not declare, and no other option names it

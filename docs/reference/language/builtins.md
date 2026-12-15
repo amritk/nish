@@ -5499,7 +5499,7 @@ export const main = (): i32 => {
   | --- | --- | --- |
   | `static json` without `readonly` but with a type, `static readonly json` with a type annotation, or on a generic class | NL2492 | `json_reject_options_mutable_typed`, `json_reject_options_annotated`, `json_reject_options_generic`, and on a generic class nothing instantiates, `json_reject_options_generic_unused` |
   | options, `rename`, a key or an `optional` entry not written as the literal it must be: a module constant, an array for the object, a string for `optional`'s array | NL2493 | `json_reject_options_alias`, `json_reject_options_alias_whole`, `json_reject_options_not_object`, `json_reject_options_optional_not_array` |
-  | an option other than `rename`, `optional`, `presence`, `tag`, `unwrap` and `ref` | NL2494 | `json_reject_options_unknown` |
+  | an option other than `rename`, `optional`, `presence`, `tag`, `unwrap`, `ref` and `rest` | NL2494 | `json_reject_options_unknown` |
   | an `unwrap` that is not a string literal naming the one field the class has besides its tag, or one given with another option | NL2863 | `json_reject_unwrap_misuse` |
   | a name that is not one of the class's fields | NL2495 | `json_reject_options_misspelt_rename`, `json_reject_options_misspelt_optional` |
   | a rename to a value that is not a string | NL2496 | `json_reject_options_rename_number` |
@@ -5510,6 +5510,7 @@ export const main = (): i32 => {
   | `presence` naming a field, or a presence field, the class does not declare | NL2495 | `json_reject_presence_misspelt_field`, `json_reject_presence_misspelt_flag` |
   | a presence field that is not a `boolean`, is `readonly`, is the field it records, records two fields, is recorded by a presence field of its own or is renamed or made optional; a field recorded twice | NL2592 | `json_reject_presence_not_boolean`, `json_reject_presence_readonly`, `json_reject_presence_itself`, `json_reject_presence_shared`, `json_reject_presence_of_presence`, `json_reject_presence_recorded`, `json_reject_presence_renamed`, `json_reject_presence_optional`, `reject_json_presence_twice` |
   | `ref` that is not `true` or `false`, or `ref: true` on a class with no field `ref`, whose `ref` is not a `string \| null`, has no initializer, or is renamed or made optional by another option | NL2867 | `json_reject_ref_not_boolean`, `json_reject_ref_no_field`, `json_reject_ref_type`, `json_reject_ref_no_initializer`, `json_reject_ref_optional`, `json_reject_ref_renamed`, `tests/link/json_ref_refused` |
+  | `rest` that is not a string literal, names a field that is not a `Map<string, JsonRaw>`, or names a field another option names | NL2873 | `json_reject_rest_not_literal`, `json_reject_rest_type`, `json_reject_rest_optional` |
 
   A spread in the literal is
   `` `User.json` spreads another value into the typed JSON options: … ``,
@@ -5591,6 +5592,40 @@ export const main = (): i32 => {
   where there is none. Only the key changes, so a class without `ref` compiles
   to the code it did before (`tests/link/json_ref`, an OpenAPI document with a
   loop and a ref to another file). Its misuses are NL2867, in the table above.
+- **`rest` keeps the keys a class does not declare.** Decoding refuses an
+  undeclared key (`JSON_DECODE_UNKNOWN_FIELD`), or skips it under
+  `ignoreUnknown`, so decoding and encoding an open-ended document (an
+  OpenAPI document's `info`, its vendor `x-*` keys) would lose them.
+  `rest: "extra"` names a field `extra: Map<string, JsonRaw>` that keeps them
+  instead:
+
+  ```typescript
+  class Api {
+    static readonly json = { rest: "extra" };
+    openapi: string = "";
+    extra: Map<string, JsonRaw>;
+
+    constructor() {
+      this.extra = new Map<string, JsonRaw>();
+    }
+  }
+  ```
+
+  The field is not a key: decoding clears it, then adds each undeclared key
+  with its value's text verbatim, in document order. A declared key never
+  lands there, a renamed field's key, an optional one, a variant's tag and,
+  under `ref: true`, `$ref` included; without `ref: true`, `$ref` is kept like
+  any other key. `ignoreUnknown` changes nothing for a class with `rest` (a
+  nested class without one still skips). A kept key given twice is
+  `JSON_DECODE_DUPLICATE`, and kept keys count against `maxMapKeys`
+  (`JSON_DECODE_MAP_LIMIT`). Encoding writes the kept keys after the declared
+  fields, in the map's order, so a decoded document encodes with every key;
+  a kept key that is also a declared one is written twice, and that output
+  decodes to `JSON_DECODE_DUPLICATE`. The rest field may not be optional,
+  renamed or a presence field, and `unwrap` refuses a class with one
+  (NL2863): an unwrapped variant is not an object. A class without `rest`
+  compiles to the code it did before (`tests/link/json_rest`). Its misuses are
+  NL2873, in the table above.
 - **A `JsonNumber` is a number's text.** `JsonNumber`, from `nish/json-typed`,
   holds a number as the bytes it was written in, so a field of it decodes and
   encodes any number byte for byte: an integer wider than a `u64`, a fraction

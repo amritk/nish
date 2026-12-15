@@ -38,6 +38,10 @@
 // stored into its presence field once the object closes, one `store i1` per
 // recorded field and nothing for a class that records none; a presence field
 // is off the wire (`jsonOffWire`), so neither route reads or writes it.
+// So is a class's rest field (`StructInfo.jsonRest`): the decoding empties
+// its map with `d.restBegin(m)` before the first key and sends a key no field
+// declares to `d.restField(m)` instead of `unknownField`, and the encoding
+// writes the map's entries after the fields with `jsonEncodeRest(w, m)`.
 // `JsonNumber` is not decoded field by field: its parts are one call of
 // `d.number` and of `jsonEncodeNumber` (`emitJsonNumberBody`).
 //
@@ -972,6 +976,14 @@ const emitJsonDecodeBody = (emitter: Emitter, part: JsonPart): void => {
   const check = fn.newBlock("json.check")
   const duplicate = fn.newBlock("json.duplicate")
   const done = fn.newBlock("json.done")
+  // The rest field's map, read once: it is emptied before the first key, and
+  // takes each key the fields do not declare.
+  const restField: FieldInfo | null = info.jsonRest.length === 0 ? null : info.field(info.jsonRest)
+  const rest =
+    restField === null ? "" : `${emitter.llvm(restField.type)} ${loadField(emitter, info, "%v", restField)}`
+  if (rest.length > 0) {
+    jsonCallMethod(emitter, part.receiver, "restBegin", "%r", [rest])
+  }
   if (part.kind === PART_DECODE_IN) {
     fn.emit(`br label %${loop.label}`)
   } else {
@@ -1018,7 +1030,11 @@ const emitJsonDecodeBody = (emitter: Emitter, part: JsonPart): void => {
   }
 
   fn.placeBlock(unknown)
-  jsonCallMethod(emitter, part.receiver, "unknownField", "%r", [])
+  if (rest.length > 0) {
+    jsonCallMethod(emitter, part.receiver, "restField", "%r", [rest])
+  } else {
+    jsonCallMethod(emitter, part.receiver, "unknownField", "%r", [])
+  }
   fn.emit(`br label %${loop.label}`)
 
   fn.placeBlock(duplicate)
@@ -1820,6 +1836,15 @@ const emitJsonEncodeBody = (emitter: Emitter, part: JsonPart): void => {
       emitJsonFieldKey(emitter, part, field.wireName)
       emitJsonEncodeValue(emitter, part, f, loadField(emitter, info, "%v", field))
     }
+  }
+  // The keys the fields do not declare, as the rest field keeps them.
+  const rest: FieldInfo | null = info.jsonRest.length === 0 ? null : info.field(info.jsonRest)
+  if (rest !== null) {
+    const map = `${emitter.llvm(rest.type)} ${loadField(emitter, info, "%v", rest)}`
+    jsonCallSig(emitter, jsonHelper(emitter, part, "jsonEncodeRest"), [
+      `${jsonObjectType(part.receiver)} %r`,
+      map,
+    ])
   }
   jsonCallMethod(emitter, part.receiver, "endObject", "%r", [])
   emitter.fn.emit("ret void")
