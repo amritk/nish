@@ -30362,6 +30362,12 @@ const DECLARED = [
     changelog: "unwrapped JSON unions picked by kind, and JsonRaw for any value",
     why: "a case new in this change: its classes give the `unwrap` option, which the reference's typed JSON does not have, so the reference refuses it",
   })),
+  {
+    program: "tests/link/bounds_length_guard/main.ts",
+    file: "exit",
+    changelog: "prove a range bound read off another holder's length",
+    why: "a case new in this change: it slices by another string's or array's length under `if (p.length <= s.length)`, which the reference's prover cannot read, so it refuses the slice under --deny-panics",
+  },
 ]
 
 /**

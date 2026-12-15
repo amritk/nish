@@ -57,8 +57,9 @@ export const main = (): number => {
 
   const real = realpathSyncResult(`${dir}/m/../b.txt`);
   if (real.ok) {
+    // A drive letter and `/` is absolute on Windows (`C:/x/y`).
     const shaped =
-      real.value.startsWith("/") &&
+      (real.value.startsWith("/") || real.value.slice(1, 3) === ":/") &&
       real.value.endsWith("/io_path_bridges.d/b.txt");
     console.log(`realpath: ${shaped ? "absolute" : real.value}`);
   } else {
