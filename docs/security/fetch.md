@@ -577,8 +577,8 @@ So the properties of this record hold on Windows as far as these checks run
 them there. The windows section of `tests/run.js` links `net_http_fetch` and
 `net_http_fetch_tls` for Windows and runs each under Wine against the servers
 the program starts on loopback, one in a child it spawns of itself
-("windows: link/net_http_fetch: the .exe under Wine exits with 0 and stdout
-matches expected.out", and the same for `net_http_fetch_tls`); CI's
+("windows: link/net_http_fetch: the .exe under Wine exits with expected.code
+and prints expected.out", and the same for `net_http_fetch_tls`); CI's
 `windows-native` job runs the same `.exe` on `windows-latest`
 (`tests/windows/run-manifest.mjs`). Their checks are the ones this record
 already cites for Linux, among them the certificate refusals (expired, wrong
