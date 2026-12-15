@@ -1212,7 +1212,9 @@ export const checkedFieldElement = (
 
 /** A header's 24 bytes from the arena, its fields not yet stored. */
 const arenaHeader = (emitter: Emitter): string => {
-  const raw = emitter.fn.emitValue(`call i8* ${emitter.useRuntime("nish_alloc_struct")}(i64 ${ARRAY_HEADER_BYTES})`)
+  const raw = emitter.fn.emitValue(
+    `call i8* ${emitter.useRuntime("nish_alloc_struct")}(i64 ${ARRAY_HEADER_BYTES})`
+  )
   return emitter.fn.emitValue(`bitcast i8* ${raw} to ${HEADER_PTR}`)
 }
 

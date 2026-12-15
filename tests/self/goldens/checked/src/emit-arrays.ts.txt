@@ -912,8 +912,8 @@ function arenaHeader(emitter: Emitter): string -> @arenaHeader
   stackSites=0 stackLocals=0
   local +0:9 raw: string (const)
   callee +0:15 IRFunction.emitValue -> @IRFunction.emitValue
-  callee +0:48 Emitter.useRuntime -> @Emitter.useRuntime
-  callee +1:10 IRFunction.emitValue -> @IRFunction.emitValue
+  callee +1:17 Emitter.useRuntime -> @Emitter.useRuntime
+  callee +3:10 IRFunction.emitValue -> @IRFunction.emitValue
 function emitHeader(emitter: Emitter, n: string, site: Node): string -> @emitHeader
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via Emitter.declareType
