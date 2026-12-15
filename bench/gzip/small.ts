@@ -12,7 +12,13 @@
 import { readBytesSync, writeFileSync } from "nish:fs"
 import { monotonicNanos } from "nish:process"
 import { DEFLATE_FAST, compressBound } from "nish/compress/deflate"
-import { GzipCompressor, GzipDecompressor, GzipFixedCompressor, gzipFixedBound, gzipInto } from "nish/compress/gzip"
+import {
+  GzipCompressor,
+  GzipDecompressor,
+  GzipFixedCompressor,
+  gzipFixedBound,
+  gzipInto,
+} from "nish/compress/gzip"
 
 /** Panics unless `out[0 .. end)` gunzips to `body`. */
 const check = (gunzip: GzipDecompressor, body: u8[], out: u8[], end: i32, what: string): void => {

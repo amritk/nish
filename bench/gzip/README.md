@@ -158,35 +158,78 @@ taking 74 %, 84 % and 94 % of Nish's time.
 
 ## Small bodies: the fixed-Huffman encoder
 
-`small.mjs` times `GzipFixedCompressor`, the encoder `HttpCompressor` picks
-for bodies under `fixedLimit` (16 KB), against `GzipCompressor` at
-`DEFLATE_FAST` on feed JSON of about 0.5, 2, 4, 8 and 16 KB (`small.ts`, both
-reused, into a reused buffer):
+`small.mjs` times the fixed-Huffman path against a C loop of the same scheme
+and against zlib -1, on feed JSON of about 0.5, 2, 4, 8 and 16 KB
+(`feed.mjs`) and on `feed-small.mjs`'s 20-post feed (3,565 bytes, the last
+row, the shape of a user's small response):
 
 ```bash
-npm run build && node bench/gzip/small.mjs --rounds 9 --calls 20000
+npm run build && node bench/gzip/small.mjs --rounds 5 --calls 20000 --cpu x86-64-v3
 ```
 
-Same machine, 9 rounds of 20,000 calls, the median; the size column is the
-gzip stream and its share of the body, and zlib -1's size is for scale.
+- **gzipInto** is the shipped `gzipInto` itself (`small.ts`), its tables in
+  module storage, writing into one `dst` of `gzipFixedBound(n)` bytes reused
+  across calls. Its CRC is its own slicing-by-8 table, not the hardware
+  kernel `Crc32` reaches.
+- **C twin** is `fixed.c`, a loop written for this bench, not a shipped
+  kernel: `fixedDeflateRun`'s scheme (13-bit hash of the low four bytes by
+  0x9E3779B1, one probe a position, a 32 KB window, an eight-byte then byte
+  compare up to 258, the last two positions of each match put in the table,
+  a table kept between calls whose keys count from a moving base, eight-byte
+  flushes of a 64-bit bit buffer, the fixed tables) and the same gzip header
+  and trailer, with zlib's `crc32`. Built with `clang -O2 -march=x86-64-v3`
+  (the `--cpu` value) against the system zlib.
+- **zlib -1** runs in the C twin's process: one `z_stream` reused with
+  `deflateReset`, windowBits 31, level 1, memLevel 8, as `gzip.c` does.
 
-| body | DEFLATE_FAST µs | size | fixed µs | size | fixed time | fixed size | zlib -1 size |
+Each round runs the Nish binary, then the C one; each row is 200 warm-up
+calls and 20,000 timed ones. `small.mjs` gunzips the twin's member with
+Node's zlib and compares it with `gzipInto`'s: on every body below they are
+the same bytes.
+
+Intel Xeon Processor @ 2.30GHz (4 cores, a shared cloud VM), Ubuntu clang
+18.1.3, zlib 1.3, `--cpu x86-64-v3` for both sides; bench code of this
+section's commit, over `std/` at f11d3bc3. Five rounds, the median µs per
+call with the lowest and highest round in brackets; sizes are the gzip
+member and its share of the body.
+
+| body | gzipInto µs | size | C twin µs | size | zlib -1 µs | size | Nish ÷ C |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| 560 | 5.93 | 396 (70.7%) | 1.33 | 527 (94.1%) | 0.22x | 1.331x | 396 |
-| 1968 | 10.16 | 863 (43.9%) | 3.42 | 1191 (60.5%) | 0.34x | 1.380x | 873 |
-| 3829 | 16.32 | 1464 (38.2%) | 6.17 | 2018 (52.7%) | 0.38x | 1.378x | 1478 |
-| 8045 | 28.31 | 2761 (34.3%) | 12.37 | 3786 (47.1%) | 0.44x | 1.371x | 2797 |
-| 15961 | 69.67 | 5153 (32.3%) | 26.99 | 6963 (43.6%) | 0.39x | 1.351x | 5215 |
+| 560 | 1.28 (1.25–1.39) | 524 (93.6%) | 1.21 (1.14–1.99) | 524 (93.6%) | 7.67 (7.21–14.04) | 395 (70.5%) | 1.06x |
+| 1968 | 3.59 (3.53–4.39) | 1176 (59.8%) | 3.02 (2.94–5.24) | 1176 (59.8%) | 11.93 (11.71–22.24) | 881 (44.8%) | 1.19x |
+| 3829 | 7.13 (6.58–8.15) | 1994 (52.1%) | 5.42 (5.21–9.22) | 1994 (52.1%) | 20.54 (17.80–31.73) | 1511 (39.5%) | 1.32x |
+| 8045 | 13.94 (13.69–14.63) | 3757 (46.7%) | 11.57 (10.83–19.40) | 3757 (46.7%) | 32.45 (28.79–59.76) | 2869 (35.7%) | 1.21x |
+| 15961 | 30.23 (27.88–32.22) | 6922 (43.4%) | 21.34 (20.86–39.40) | 6922 (43.4%) | 71.07 (69.73–124.12) | 5375 (33.7%) | 1.42x |
+| 3565 | 5.80 (5.21–6.68) | 1124 (31.5%) | 3.79 (3.66–3.97) | 1124 (31.5%) | 11.29 (11.21–11.61) | 910 (25.5%) | 1.53x |
 
-The fixed encoder takes 0.22 to 0.44 times `DEFLATE_FAST`'s time and writes
-about 1.35 times its bytes. It skips what makes a dynamic block: no symbol
-counts, no Huffman construction, no code-length header (which, at 560 bytes,
-is most of `DEFLATE_FAST`'s time). One hash probe per position in a 16 KB
-window, a 14-bit table cleared per call, codes from two constant tables, and
-four-byte flushes; nothing is carried from one call to the next.
+**The C twin is faster on every body**: `gzipInto` takes 1.06 to 1.53 times
+its time, 1.53 times (5.80 against 3.79 µs) on the 3.6 KB feed. The noise
+band is wide on this VM: a round's highest is at most 1.86 times its median
+(zlib -1 at 1,968 bytes), so a ratio near 1.06x (the 560-byte row) is within
+the noise. Both write the same bytes, 1.24 to 1.33 times zlib -1's, in 0.16
+to 0.51 times its time.
 
-A public C/Zig server reports about 3 µs for a 5 KB JSON list on its
-small-body path, on its own hardware. Here the fixed encoder takes about 8 µs
-at that size (between the 3,829 and 8,045 rows) and libdeflate -1 takes 12.37
-µs (the first table above), so this machine is slow for this work; the two
-figures cannot be compared without running both on one machine.
+**Nish did not meet 3 µs** on the 3.6 KB feed: `gzipInto` takes 5.80 µs.
+Neither did the C twin of the same scheme (3.79 µs), so on this machine the
+scheme itself, not only Nish's code for it, is above 3 µs at that size.
+The 3 µs target is #3186's goal for that feed, not a figure measured here.
+
+The same run also times `GzipFixedCompressor` and `GzipCompressor` at
+`DEFLATE_FAST` (both reused, into a reused buffer):
+
+| body | DEFLATE_FAST µs | size | fixed µs | size | fixed time | fixed size |
+| --- | --- | --- | --- | --- | --- | --- |
+| 560 | 5.80 (5.62–5.88) | 396 (70.7%) | 1.00 (0.99–1.18) | 524 (93.6%) | 0.17x | 1.323x |
+| 1968 | 10.66 (10.07–12.64) | 863 (43.9%) | 2.60 (2.58–3.46) | 1176 (59.8%) | 0.24x | 1.363x |
+| 3829 | 15.86 (15.00–16.66) | 1464 (38.2%) | 4.93 (4.81–7.05) | 1994 (52.1%) | 0.31x | 1.362x |
+| 8045 | 28.66 (27.14–33.70) | 2761 (34.3%) | 10.56 (9.98–10.70) | 3757 (46.7%) | 0.37x | 1.361x |
+| 15961 | 54.51 (52.40–59.43) | 5153 (32.3%) | 20.69 (19.48–21.58) | 6922 (43.4%) | 0.38x | 1.343x |
+| 3565 | 12.01 (11.03–15.54) | 887 (24.9%) | 3.69 (3.50–4.83) | 1124 (31.5%) | 0.31x | 1.267x |
+
+The fixed encoder takes 0.17 to 0.38 times `DEFLATE_FAST`'s time and writes
+1.27 to 1.36 times its bytes: no symbol counts, no Huffman construction, no
+code-length header. `GzipFixedCompressor` runs the same `fixedDeflateRun` as
+`gzipInto` and writes the same bytes, yet takes 3.69 µs on the feed against
+`gzipInto`'s 5.80. What differs between them is the CRC (`Crc32`'s kernel
+against `gzipInto`'s slicing-by-8 table) and where the work array lives (a
+field against module storage); this run does not separate the two.

@@ -2,7 +2,7 @@
 // Small JSON bodies, the HTTP small-body path: `gzipInto` (fixed Huffman)
 // against fixed.c, a C loop of the same scheme written for this bench, and
 // zlib at level 1; then `GzipFixedCompressor` against `GzipCompressor` at
-// `DEFLATE_FAST`. On feed-shaped JSON of about 1, 2, 4, 8 and 16 KB and on
+// `DEFLATE_FAST`. On feed-shaped JSON just under 1, 2, 4, 8 and 16 KB and on
 // feed-small.mjs's 20-post feed (about 3.6 KB, the last row).
 //
 //   node bench/gzip/small.mjs [--rounds N] [--calls N] [--compiler path] [--cpu level]
@@ -112,7 +112,9 @@ for (const file of files) {
     while (i < nish.length && i < twin.length && nish[i] === twin[i]) {
       i += 1
     }
-    differ.push(`${text.length}: gzipInto ${nish.length} bytes, C twin ${twin.length}, first difference at ${i}`)
+    differ.push(
+      `${text.length}: gzipInto ${nish.length} bytes, C twin ${twin.length}, first difference at ${i}`
+    )
   }
 }
 /** The lowest and highest µs per call over the rounds, as `lo–hi`. */
