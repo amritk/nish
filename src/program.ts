@@ -1132,11 +1132,6 @@ export class FieldInfo {
    */
   jsonOffWire: boolean
   /**
-   * The field `ref` of a class whose `json` options say `ref: true`: read
-   * from the key `$ref`, optional, and followed by `jsonResolveRef`.
-   */
-  jsonRef: boolean
-  /**
    * Whether the array this field holds is a slice inside the object: its
    * `len` and `data`, one LLVM member `{ i64, i8* }`, with the elements in a
    * block of their own and no header (`src/inline-arrays.ts`). For a field
@@ -1200,6 +1195,11 @@ export class FieldInfo {
    * the initializer instead (`checkObjectLiteral`, `omittedDefaults`).
    */
   optional: boolean
+  /**
+   * The field `ref` of a class whose `json` options say `ref: true`: read
+   * from the key `$ref`, optional, and followed by `jsonResolveRef`.
+   */
+  jsonRef: boolean
   /**
    * WP66 S4: the element count of a fixed-length array field of a layout
    * class, `h: Record<integer<0, 4>, u32>` for C's `unsigned h[5]`, or -1
