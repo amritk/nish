@@ -521,12 +521,22 @@ const jsonReadUnwrap = (ctx: CheckContext, info: StructInfo, value: Node): void 
     return
   }
   if (ctx.table.isEnumMemberType(field.type) || !jsonHasTag(ctx.table, info)) {
-    jsonUnwrapMisuse(ctx, info, value, `names \`${name}\`, and \`${info.name}\` has no other field whose type is one enum member`)
+    jsonUnwrapMisuse(
+      ctx,
+      info,
+      value,
+      `names \`${name}\`, and \`${info.name}\` has no other field whose type is one enum member`
+    )
     return
   }
   for (const other of info.fields) {
     if (other !== field && !ctx.table.isEnumMemberType(other.type)) {
-      jsonUnwrapMisuse(ctx, info, value, `names \`${name}\`, and \`${info.name}\` has another field, \`${other.name}\``)
+      jsonUnwrapMisuse(
+        ctx,
+        info,
+        value,
+        `names \`${name}\`, and \`${info.name}\` has another field, \`${other.name}\``
+      )
       return
     }
   }
@@ -1094,15 +1104,15 @@ const jsonTagField = (table: TypeTable, info: StructInfo, union: i32): FieldInfo
   info.field(table.tagNameOf(union))
 
 /** A JSON kind an unwrapped variant's value is: a string. The decoder's `unionKind` numbers them alike. */
-export const JSON_KIND_STRING: i32 = 1
+const JSON_KIND_STRING: i32 = 1
 /** A number, a numeric enum's member or a `JsonNumber`. */
-export const JSON_KIND_NUMBER: i32 = 2
+const JSON_KIND_NUMBER: i32 = 2
 /** `true` or `false`. */
-export const JSON_KIND_BOOLEAN: i32 = 3
+const JSON_KIND_BOOLEAN: i32 = 3
 /** An array, of any element. */
-export const JSON_KIND_ARRAY: i32 = 4
+const JSON_KIND_ARRAY: i32 = 4
 /** An object: a class or a `Map`. */
-export const JSON_KIND_OBJECT: i32 = 5
+const JSON_KIND_OBJECT: i32 = 5
 
 /** The words for the JSON kind `kind` in a message. */
 const jsonKindWords = (kind: i32): string => {

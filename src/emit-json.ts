@@ -702,7 +702,10 @@ const emitJsonNumberBody = (emitter: Emitter, part: JsonPart): void => {
   if (part.kind === PART_DECODE) {
     jsonCallMethod(emitter, part.receiver, info.jsonRaw ? "raw" : "number", "%r", [value])
   } else {
-    jsonCallSig(emitter, jsonHelper(emitter, part, info.jsonRaw ? "jsonEncodeRaw" : "jsonEncodeNumber"), [self, value])
+    jsonCallSig(emitter, jsonHelper(emitter, part, info.jsonRaw ? "jsonEncodeRaw" : "jsonEncodeNumber"), [
+      self,
+      value,
+    ])
   }
   emitter.fn.emit("ret void")
 }
@@ -1633,7 +1636,9 @@ const emitJsonDecodeKindUnionBody = (emitter: Emitter, part: JsonPart, f: JsonFi
     fn.emit(`br label %${into.label}`)
     fn.placeBlock(into)
     const target = fn.emitValue(`phi ${object} [ ${old}, %${reuse.label} ], [ ${made}, %${madeEdge} ]`)
-    fn.emit(`call void @${jsonRequestPart(emitter, PART_DECODE, info, null, part)}(${self}, ${object} ${target})`)
+    fn.emit(
+      `call void @${jsonRequestPart(emitter, PART_DECODE, info, null, part)}(${self}, ${object} ${target})`
+    )
     fn.emit(`ret ${UNION_TYPE} ${fn.emitValue(`bitcast ${object} ${target} to ${UNION_TYPE}`)}`)
   }
   fn.placeBlock(failed)
