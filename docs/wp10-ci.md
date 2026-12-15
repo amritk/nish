@@ -623,9 +623,18 @@ Three jobs took longer than 15 minutes unsplit, so each is split:
   builds of `bench/crypto/run.mjs --validate`, whose timing mode still builds
   serially. In a 4-core cloud container the goldens took 157 s against 396 s
   serial, the instruction counts 74 s against 191 s, the crypto validation
-  120 s against 213 s and the reject oracle 91 s against 102 s. The table
-  above still carries the serial costs of `selfHosting`, `bench` and
-  `cryptoBench`: those shards finish early until the next refit reads them.
+  120 s against 213 s and the reject oracle 91 s against 102 s. On CI, run
+  49620949473 at this change's first head measured `selfHosting` at 263 s,
+  `cryptoBench` at 101 s and `bench` at 91 s, but the table still priced them
+  at 444 s, 322 s and 166 s, so their shards finished early while others ran
+  long: the test steps took 455 to 1,000 s, against 462 to 949 s on `main`.
+  The table was refitted again in the same change, each piece the median of
+  that run and the three above, except those three sections, which only that
+  run measured in their pooled form and which take its figures. Dealt by
+  each table and timed by each of the four runs' own costs (the three
+  sections at their pooled figures in all four), the longest shard carries
+  848, 750, 919 and 1,018 s under the earlier table and 776, 702, 838 and
+  874 s under the new one.
 
   The steps after the suite that require a `PASS` line or a driver the suite
   built (`cpu-level`, `hardening`, `sandbox`) grep the Test step's log for it
