@@ -108,7 +108,6 @@ import {
   hostlessOnFreestandingWasm,
   everyCapabilityName,
   optInCapabilities,
-  windowsPortStage,
   windowsRefusal,
   windowsRefusedModule,
 } from "./capabilities"
@@ -2885,14 +2884,13 @@ export class Compilation {
 
   /**
    * WP79 S2: refuse an `x86_64-w64-windows-gnu` build whose program reaches
-   * a builtin Windows does not have (`windowsRefusal`) or one a later stage
-   * ports (`windowsPortStage`), and each import of a `std/` module Windows
-   * does not have (`windowsRefusedModule`). Judged as `refuseHostlessBuiltins`
-   * judges a wasm32 build, from what the host can call, so a program is
-   * refused for the calls it can make and never for the ones the library
-   * keeps beside them. Unlike that one, it reports by builtin rather than by
-   * capability: a capability Windows has (the clock) holds a builtin it does
-   * not yet (`statMtimeSync`). One error per builtin, at the first call of
+   * a builtin Windows does not have (`windowsRefusal`), and each import of a
+   * `std/` module Windows does not have (`windowsRefusedModule`). Judged as
+   * `refuseHostlessBuiltins` judges a wasm32 build, from what the host can
+   * call, so a program is refused for the calls it can make and never for the
+   * ones the library keeps beside them. Unlike that one, it reports by builtin
+   * rather than by capability: a capability Windows has (the network) holds a
+   * builtin it does not (`sendFd`). One error per builtin, at the first call of
    * the shortest chain that reaches it.
    */
   refuseWindowsBuiltins(): void {
@@ -2962,10 +2960,9 @@ export class Compilation {
       for (const call of calls) {
         const name = windowsBuiltinName(unit.checker.program, call)
         const refused = windowsRefusal(name)
-        const stage = refused.length > 0 ? "" : windowsPortStage(name)
-        if ((refused.length > 0 || stage.length > 0) && reported.get(name, -1) < 0) {
+        if (refused.length > 0 && reported.get(name, -1) < 0) {
           reported.set(name, 1)
-          this.reportWindows(index, order, via, viaSite, q, call, name, refused, stage)
+          this.reportWindows(index, order, via, viaSite, q, call, name, refused)
         }
       }
       q = q + 1
@@ -2981,8 +2978,7 @@ export class Compilation {
     q: i32,
     call: Node,
     name: string,
-    refused: string,
-    stage: string
+    refused: string
   ): void {
     const hops: string[] = []
     let source: SourceFile | null = null
@@ -3009,10 +3005,7 @@ export class Compilation {
     if (source === null) {
       return
     }
-    const what =
-      refused.length > 0
-        ? `\`${name}\` reaches ${refused}, which \`x86_64-w64-windows-gnu\` does not have`
-        : `\`${name}\` is not yet ported to \`x86_64-w64-windows-gnu\` (WP79 ${stage} ports it)`
+    const what = `\`${name}\` reaches ${refused}, which \`x86_64-w64-windows-gnu\` does not have`
     const chain: string[] = []
     for (let h = hops.length - 1; h >= 0; h--) {
       if (h < hops.length) {
