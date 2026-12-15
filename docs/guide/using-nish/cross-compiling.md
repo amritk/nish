@@ -190,7 +190,10 @@ A Windows build carries the core runtime (memory, strings, `console` output,
   `hosts` file under `%SystemRoot%\System32\drivers\etc`.
 - **Threads**: `--threads` and the data-parallel forms run on Windows
   threads, through the winpthreads library linked into the `.exe`, so no DLL
-  ships beside it.
+  ships beside it. A `scopeWithStack` task that overflows its stack does not
+  stop the program there as it does on Linux: under Wine it ends that thread
+  alone, and `join()` answers `Ok()` with the task's answer never stored. Give
+  such a scope a stack sized for its deepest task.
 - **SQLite** (`std/sqlite.ts`) uses SQLite's own Windows file layer. Its
   `openDatabase` takes the VFS name `"unix"`, meaning SQLite's default, and
   answers `SQLITE_MISUSE` for `"unix-excl"`, `"unix-dotfile"` and

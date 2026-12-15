@@ -17281,8 +17281,9 @@ if (dealtHere("sqliteLink") && selects("windows")) {
     // crypt32 for the ROOT store, ws2_32 for Winsock and iphlpapi for the
     // DNS settings (S4) come with the runtime's objects, which link whole,
     // into every program.
-    // A `--threads` program imports the same eight (S3b): winpthreads links
-    // statically, which runStdProgram checks of each one it links.
+    // A threaded program (`--threads`, or an import of nish/threads) imports
+    // the same eight (S3b): winpthreads links statically, which
+    // runStdProgram checks of each threaded one it links.
     const winDlls = "advapi32.dll bcrypt.dll crypt32.dll iphlpapi.dll kernel32.dll msvcrt.dll shell32.dll ws2_32.dll"
     const readobj = "llvm-readobj"
     /** The DLLs `exe` imports, lowercased and sorted, with llvm-readobj's result. */
@@ -17519,7 +17520,15 @@ if (dealtHere("sqliteLink") && selects("windows")) {
       if (linked.status !== 0) {
         return { name, ok: false, detail: `link: ${detail(linked)}` }
       }
-      const threads = args.includes("--threads") ? importedDlls(exe) : null
+      // Threaded as the compiler decides it (src/compilation.ts): the flag, or
+      // an import of nish/threads, which turns the flag on.
+      const threaded =
+        args.includes("--threads") ||
+        fs
+          .readdirSync(dir)
+          .filter((file) => file.endsWith(".ts"))
+          .some((file) => /from\s+["']nish\/threads["']/.test(fs.readFileSync(path.join(dir, file), "utf8")))
+      const threads = threaded ? importedDlls(exe) : null
       const run = await inNativeLane(() => runNative(`link/${name}`, "wine", [exe], { cwd: root, env: winEnv }))
       const wantCode = Number(fs.readFileSync(path.join(dir, "expected.code"), "utf8").trim())
       const want = untrail(fs.readFileSync(path.join(dir, "expected.out"), "utf8").trim())
@@ -17679,7 +17688,7 @@ if (dealtHere("sqliteLink") && selects("windows")) {
       check(`windows: link/${r.name}: the .exe under Wine exits with expected.code and prints expected.out`, r.ok, r.detail)
       if (r.threads) {
         check(
-          `windows: ${r.name}.exe, linked with --threads, imports only advapi32, bcrypt, crypt32, iphlpapi, kernel32, msvcrt, shell32 and ws2_32`,
+          `windows: ${r.name}.exe, threaded (--threads or an import of nish/threads), imports only advapi32, bcrypt, crypt32, iphlpapi, kernel32, msvcrt, shell32 and ws2_32`,
           r.threads.imports.status === 0 && r.threads.dlls === winDlls,
           `${detail(r.threads.imports)}\nimports: ${r.threads.dlls}`
         )

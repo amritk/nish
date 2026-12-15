@@ -604,8 +604,11 @@ S3b built the §2 S3b rows with these differences from the design above.
 - **A sized stack sets no guard page.** winpthreads has neither `sysconf`
   nor `pthread_attr_setguardsize`, so `nish_jobs_run_sized` rounds the
   requested stack to 4096-byte pages and asks for it plus one page with
-  `pthread_attr_setstacksize` alone. The overflow lands in the guard page
-  Windows keeps below every thread's committed stack.
+  `pthread_attr_setstacksize` alone, so an overflow is not the fault it is
+  on Linux: under Wine it ends that thread alone, and `join()` answers `Ok`
+  with the task's output never written (RT-W11 in
+  [docs/security/runtime.md](security/runtime.md)). What windows-latest
+  does is not known.
 - **A second panicking thread sleeps.** `nish_panic_claim` parks every thread
   after the first to panic in `Sleep(INFINITE)`, where POSIX calls `pause()`,
   which mingw lacks.

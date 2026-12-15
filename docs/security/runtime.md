@@ -830,7 +830,7 @@ and CI's `windows-native` job runs the same `.exe` natively
 | Property | How it holds | Check that fails without it |
 | --- | --- | --- |
 | A `scopeWithStack` thread gets the stack it asked for | winpthreads has no `sysconf` and no `pthread_attr_setguardsize`; `nish_jobs_run_sized` rounds the size up to 4096-byte pages and calls `pthread_attr_setstacksize` with it plus one page | "windows: link/thread_stack_deep: the .exe under Wine exits with expected.code and prints expected.out" (with the `pthread_attr_setstacksize` call removed, Wine prints `0 0` for `960218 256782`, RT-W11) |
-| An `.exe` built with `--threads` imports the eight system DLLs a program without it does, and no `libwinpthread-1.dll` | `scripts/build.sh` links the Windows triple with `-static`, so winpthreads comes in as `libwinpthread.a` | "windows: par_reduce.exe, linked with --threads, imports only advapi32, bcrypt, crypt32, iphlpapi, kernel32, msvcrt, shell32 and ws2_32" (without `-static`, the `.exe` imports `libwinpthread-1.dll` and `libssp-0.dll`) |
+| A threaded `.exe` (built with `--threads`, or importing `nish/threads`) imports the eight system DLLs a program without threads does, and no `libwinpthread-1.dll` | `scripts/build.sh` links the Windows triple with `-static`, so winpthreads comes in as `libwinpthread.a` | "windows: par_reduce.exe, threaded (--threads or an import of nish/threads), imports only advapi32, bcrypt, crypt32, iphlpapi, kernel32, msvcrt, shell32 and ws2_32", and the same check of `sqlite_link_threads`, `std_sqlite_with_record_threads`, `thread_stack_deep` and `thread_stack_minimum` (without `-static`, each `.exe` imports `libwinpthread-1.dll` and `libssp-0.dll`) |
 
 Read from the code, not yet under a failing check (open findings):
 
