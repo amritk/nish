@@ -81,7 +81,7 @@ export const GZIP_ERR_FINISHED: i32 = -20
 
 /**
  * A window outside its array, answered with nothing read or written by
- * `GzipCompressor.compress`, `GzipFixedCompressor.compress`,
+ * `GzipCompressor.compress`, `GzipFixedCompressor.compress`, `gzipInto`,
  * `GzipDecompressor.decompress`, `GzipWriter.write`, `flush` and `finish`,
  * and `GzipReader.feed` and `read`. It changes no state: the call may be
  * made again with a window that fits.
@@ -411,6 +411,9 @@ export class GzipFixedCompressor {
  */
 const GZIP_INTO_WORK = new Int32Array(FIXED_DEFLATE_WORDS)
 
+/** CRC-32's polynomial, reflected (0xedb88320), as an `i32`. */
+const GZIP_CRC_POLY: i32 = -306674912
+
 /** The words of `GZIP_INTO_CRC`: eight tables of 256. */
 const GZIP_CRC_WORDS: i32 = 2048
 
@@ -429,7 +432,7 @@ const gzipCrcTables = (t: Int32Array): void => {
   for (let i: i32 = 0; i < 256; i += 1) {
     let c: i32 = i
     for (let k: i32 = 0; k < 8; k += 1) {
-      c = (c & 1) !== 0 ? -306674912 ^ (c >>> 1) : c >>> 1
+      c = (c & 1) !== 0 ? (c >>> 1) ^ GZIP_CRC_POLY : c >>> 1
     }
     t[i] = c
   }
@@ -468,13 +471,13 @@ const gzipCrc = (t: Int32Array, buf: u8[], off: i32, len: i32): i64 => {
       return -1
     }
     const hi: i32 = gzipLoad32(buf, q)
-    const a0: i32 = 1792 + (lo & 255)
-    const a1: i32 = 1536 + ((lo >>> 8) & 255)
-    const a2: i32 = 1280 + ((lo >>> 16) & 255)
-    const a3: i32 = 1024 + (lo >>> 24)
-    const b0: i32 = 768 + (hi & 255)
-    const b1: i32 = 512 + ((hi >>> 8) & 255)
-    const b2: i32 = 256 + ((hi >>> 16) & 255)
+    const a0: i32 = (lo & 255) + 1792
+    const a1: i32 = ((lo >>> 8) & 255) + 1536
+    const a2: i32 = ((lo >>> 16) & 255) + 1280
+    const a3: i32 = (lo >>> 24) + 1024
+    const b0: i32 = (hi & 255) + 768
+    const b1: i32 = ((hi >>> 8) & 255) + 512
+    const b2: i32 = ((hi >>> 16) & 255) + 256
     const b3: i32 = hi >>> 24
     c = t[a0] ^ t[a1] ^ t[a2] ^ t[a3] ^ t[b0] ^ t[b1] ^ t[b2] ^ t[b3]
     p += 8

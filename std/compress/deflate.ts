@@ -2576,7 +2576,8 @@ export const fixedDeflateTables = (work: Int32Array): void => {
         const ni: i32 = 511 + dist
         work[ni] = d
       } else {
-        const fi: i32 = 768 + ((dist - 1) >> 7)
+        const fs: i32 = (dist - 1) >> 7
+        const fi: i32 = 768 + fs
         work[fi] = d
       }
     }
@@ -2738,10 +2739,12 @@ export const fixedDeflateRun = (
       const d1: i32 = dv - 1
       let d: i32 = 0
       if (dv <= 256) {
-        const dk: i32 = 512 + (d1 & 255)
+        const dl: i32 = d1 & 255
+        const dk: i32 = 512 + dl
         d = work[dk]
       } else {
-        const dk: i32 = 768 + (d1 >> 7)
+        const dh: i32 = d1 >> 7
+        const dk: i32 = 768 + dh
         d = work[dk]
       }
       if (d < 0 || d > 29) {

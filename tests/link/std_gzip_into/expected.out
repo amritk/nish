@@ -1,0 +1,19 @@
+PASS  noise64k fits in gzipFixedBound bytes
+PASS  noise64k in half the bound is DEFLATE_NO_ROOM
+PASS  the feed compresses
+PASS  the feed into exactly its member's size
+PASS  the same bytes on a second call
+PASS  the feed one byte short is DEFLATE_NO_ROOM
+PASS  the same bytes as GzipFixedCompressor on the feed
+PASS  the same bytes as GzipFixedCompressor on 40 seeded inputs
+PASS  every dst length around the member: fits exactly from n, bytes before dstOff untouched
+PASS  srcOff < 0
+PASS  srcLen < 0
+PASS  srcOff past src
+PASS  srcLen past src
+PASS  dstOff < 0
+PASS  dstOff past dst
+PASS  the refused windows wrote nothing
+PASS  dstOff at dst's end is DEFLATE_NO_ROOM
+PASS  a window inside src
+gzip-into: 18 passed, 0 failed, 0 skipped

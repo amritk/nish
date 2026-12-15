@@ -1993,6 +1993,7 @@ const LINK_READ_LATER = [
   ...TEXT_EDGES,
   ...TEXT_REFUSALS.map(([name]) => name),
   "std_compress_node",
+  "std_gzip_into",
   "std_json_conformance",
   "std_json_tokenizer",
   "std_json_typed",
@@ -57376,6 +57377,27 @@ if (!only || "std_compress_node".includes(only)) {
     )
   } else {
     skip("skipped: link/std_compress_node: no native program to compress with")
+  }
+}
+
+// gzipInto's cross-check: `tests/link/std_gzip_into` (the link loop holds its
+// expected.out, the edges of `dst` and of the source window) is run again with
+// `--emit`, and every member it prints, for each named case in check.mjs's
+// CASES, must gunzip under Node's zlib and Python's gzip to the input on its
+// line; a missing case or a repeat 32,768 bytes back left unmatched fails it.
+if (!only || "std_gzip_into".includes(only)) {
+  const gzipIntoCheck = await import(pathToFileURL(path.join(linkDir, "std_gzip_into", "check.mjs")).href)
+  const exe = path.join(buildDir, "link", "std_gzip_into", "app")
+  if (HAS_CLANG && fs.existsSync(exe)) {
+    const emitted = spawnSync(exe, ["--emit"], { cwd: root, encoding: "utf8", maxBuffer: 64 * 1024 * 1024, timeout: 120_000 })
+    const judged = gzipIntoCheck.judge(String(emitted.stdout ?? ""))
+    check(
+      `link/std_gzip_into: each of the ${gzipIntoCheck.CASES.length} members gzipInto writes (the 32 KB window's edge, the 258-byte match's, a feed, 300 seeded inputs) gunzips to its input under Node's zlib and, where python3 is installed, Python's gzip`,
+      emitted.status === 0 && judged.lines === gzipIntoCheck.CASES.length && judged.problems.length === 0,
+      judged.problems.join("\n") || `${judged.lines} lines; ${shown(emitted)}`
+    )
+  } else {
+    skip("skipped: link/std_gzip_into: no native program to compress with")
   }
 }
 
