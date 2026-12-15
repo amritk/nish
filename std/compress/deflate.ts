@@ -133,10 +133,23 @@ const DEFLATE_REBASE: i32 = 1073741824
 /** Huffman's multiplier for the hash (Knuth's 2^32 / phi, 2654435761, in 32 signed bits). */
 const DEFLATE_HASH_MUL: i32 = -1640531535
 
-/** `FixedDeflater`'s largest hash table, 2^14 entries; a call clears only as much as its input needs. */
-const FIXED_HASH_BITS: i32 = 14
-/** `FixedDeflater`'s hash table size, `1 << FIXED_HASH_BITS`. */
-const FIXED_HASH_SIZE: i32 = 16384
+/** The bits of the fixed encoder's hash: 2^13 entries, 32 KB, cleared only when its base runs out. */
+const FIXED_HASH_BITS: i32 = 13
+/** The fixed encoder's hash table size, `1 << FIXED_HASH_BITS`. */
+const FIXED_HASH_SIZE: i32 = 8192
+/** Where the hash table starts in a fixed encoder's work array; below it lie the code tables. */
+const FIXED_HEAD_AT: i32 = 1056
+/** Where the base word lies in a fixed encoder's work array, just past the hash table. */
+const FIXED_BASE_AT: i32 = 9248
+/** The farthest back a fixed-code match reaches (§3.2.5's window). */
+const FIXED_WINDOW: i32 = 32768
+
+/**
+ * How many `i32` words a fixed-Huffman work array holds: the code tables, the
+ * hash table and its base. `fixedDeflateRun` takes an array of exactly this
+ * length.
+ */
+export const FIXED_DEFLATE_WORDS: i32 = 9249
 
 /** Decoder table entry kinds, in bits 8 to 10 of an entry. */
 const INF_LITERAL: i32 = 0
@@ -2494,94 +2507,348 @@ export const fixedDeflateBound = (n: i32): i32 => {
 }
 
 /**
- * A one-block DEFLATE compressor in the fixed Huffman code (BTYPE=01, §3.2.6)
- * for short inputs such as an HTTP response body: one hash probe per position,
- * matches at most 16,384 back, no code to build or send. It carries
- * nothing from one call to the next: the hash table, sized to the input, is
- * cleared at the start of every call, so the output is a function of the
- * input alone. About 70 KB of tables; reuse one per thread.
+ * Fills a fixed-Huffman work array's code tables, and clears its hash table
+ * and base, the first time it is called on that array; after that it returns
+ * at once, so a caller may call it before every `fixedDeflateRun`. An array
+ * whose length is not `FIXED_DEFLATE_WORDS` is left as it is.
+ *
+ * The array holds, in order: per byte its fixed code (bit-reversed, below bit
+ * 16) and the code's length (above); per length - 3 the length symbol's code
+ * and extra bits and how many bits they take; the distance-to-symbol map of
+ * `Deflater.distSymbol`; per distance symbol its five-bit code, its extra
+ * bits and its base distance; then the hash table and the base its entries
+ * count from.
+ *
+ * @param work An array of `FIXED_DEFLATE_WORDS` words, all 0 before the first
+ *   call.
  */
-export class FixedDeflater {
-  /** `head[h]`: one past the last position, from the input's start, whose four bytes hash to `h`; 0 for none. */
-  private readonly head: i32[]
-  /** Per byte: its fixed code, bit-reversed, below bit 16, and the code's length above. */
-  private readonly literal: i32[]
-  /** Per length - 3: the length symbol's code and then its extra bits, below bit 16, and how many bits above. */
-  private readonly length: i32[]
-  /** Distance to distance symbol, as `Deflater.distSymbol` maps it. */
-  private readonly distSymbol: u8[]
-  /** Per distance symbol: its five-bit code, bit-reversed; its base distance; its extra bits. */
-  private readonly distCode: i32[]
-  private readonly distBase: u16[]
-  private readonly distExtra: u8[]
-
-  /** The tables, once. */
-  constructor() {
-    this.head = new Array<i32>(FIXED_HASH_SIZE)
-    this.literal = new Array<i32>(256)
-    this.length = new Array<i32>(256)
-    this.distSymbol = new Array<u8>(512)
-    this.distCode = new Array<i32>(30)
-    this.distBase = new Array<u16>(30)
-    this.distExtra = new Array<u8>(30)
-    const lens: i32[] = new Array<i32>(288)
-    for (let s: i32 = 0; s < 288; s += 1) {
-      lens[s] = deflateFixedLitLength(s)
+export const fixedDeflateTables = (work: Int32Array): void => {
+  // A literal's entry always holds its length, so word 0 is 0 only before
+  // the tables are built.
+  if (toI32(work.length) !== FIXED_DEFLATE_WORDS || work[0] !== 0) {
+    return
+  }
+  for (let b: i32 = 0; b < 256; b += 1) {
+    work[b] = deflateFixedLitCode(b) | (deflateFixedLitLength(b) << 16)
+  }
+  for (let s: i32 = 0; s < 29; s += 1) {
+    const base: i32 = deflateLengthBase(s)
+    const extra: i32 = deflateLengthExtra(s)
+    // Symbol 27 stops short of 258, which has symbol 28 to itself.
+    let top: i32 = 259
+    if (s < 28) {
+      const next: i32 = s + 1
+      top = deflateLengthBase(next)
     }
-    for (let b: i32 = 0; b < 256; b += 1) {
-      this.literal[b] = deflateFixedLitCode(b) | (lens[b] << 16)
+    const n: i32 = deflateFixedLitLength(257 + s)
+    // The bounds on `base`, `n` and `extra` hold for every symbol; they
+    // let the prover see the entry's sums fit.
+    for (
+      let l: i32 = base;
+      l < top &&
+      l >= 3 &&
+      l <= 258 &&
+      base >= 3 &&
+      base <= 258 &&
+      n >= 0 &&
+      n <= 9 &&
+      extra >= 0 &&
+      extra <= 5;
+      l += 1
+    ) {
+      const li: i32 = 253 + l
+      work[li] = deflateFixedLitCode(257 + s) | ((l - base) << n) | ((n + extra) << 16)
     }
-    for (let s: i32 = 0; s < 29; s += 1) {
-      const base: i32 = deflateLengthBase(s)
-      const extra: i32 = deflateLengthExtra(s)
-      // Symbol 27 stops short of 258, which has symbol 28 to itself.
-      let top: i32 = 259
-      if (s < 28) {
-        const next: i32 = s + 1
-        top = deflateLengthBase(next)
-      }
-      const n: i32 = deflateFixedLitLength(257 + s)
-      // The bounds on `base`, `n` and `extra` hold for every symbol; they
-      // let the prover see the entry's sums fit.
-      for (
-        let l: i32 = base;
-        l < top &&
-        l >= 3 &&
-        l <= 258 &&
-        base >= 3 &&
-        base <= 258 &&
-        n >= 0 &&
-        n <= 9 &&
-        extra >= 0 &&
-        extra <= 5;
-        l += 1
-      ) {
-        this.length[l - 3] = deflateFixedLitCode(257 + s) | ((l - base) << n) | ((n + extra) << 16)
-      }
-    }
-    for (let d: i32 = 0; d < 30; d += 1) {
-      this.distCode[d] = deflateReverse(d, 5)
-      this.distBase[d] = toU16(deflateDistBase(d))
-      this.distExtra[d] = toU8(deflateDistExtra(d))
-    }
+  }
+  for (let d: i32 = 0; d < 30; d += 1) {
+    const lo: i32 = deflateDistBase(d)
+    const extra: i32 = deflateDistExtra(d)
+    const di: i32 = 1024 + d
+    work[di] = deflateReverse(d, 5) | (extra << 5) | (lo << 10)
     // Distances 1 to 256 directly; above, by (distance - 1) >> 7 from 256 on.
-    for (let d: i32 = 0; d < 30; d += 1) {
-      const lo: i32 = toI32(this.distBase[d])
-      let hi: i32 = 32769
-      if (d < 29) {
-        hi = toI32(this.distBase[d + 1])
+    let hi: i32 = 32769
+    if (d < 29) {
+      const next: i32 = d + 1
+      hi = deflateDistBase(next)
+    }
+    for (let dist: i32 = lo; dist < hi && dist >= 1 && dist <= 32768; dist += 1) {
+      if (dist <= 256) {
+        const ni: i32 = 511 + dist
+        work[ni] = d
+      } else {
+        const fs: i32 = (dist - 1) >> 7
+        const fi: i32 = 768 + fs
+        work[fi] = d
       }
-      for (let dist: i32 = lo; dist < hi && dist >= 1 && dist <= 32768; dist += 1) {
-        if (dist <= 256) {
-          this.distSymbol[dist - 1] = toU8(d)
-        } else {
-          const at: i32 = ((dist - 1) >> 7) + 256
-          if (at < 512) {
-            this.distSymbol[at] = toU8(d)
+    }
+  }
+  work.fill(0, FIXED_HEAD_AT, FIXED_DEFLATE_WORDS)
+}
+
+/**
+ * Compresses `src[off .. off + len)` as one final fixed-Huffman block
+ * (BTYPE=01, §3.2.6) into `out[at .. at + room)`, with the tables and hash
+ * table of `work`, and answers where it ends, or `DEFLATE_NO_ROOM` as soon as
+ * it would need more than `room` bytes: a caller that only wants the output
+ * when it is smaller passes the most it will take, and an input that does not
+ * compress is abandoned part way. `fixedDeflateBound(len)` always fits.
+ *
+ * One hash probe per position, matches up to 32,768 back, and the last two
+ * positions of each match go into the table. The table is not cleared
+ * between calls: its entries count from a base the call moves past the input
+ * and a whole window, so no entry an earlier call left is ever near enough to
+ * be a match, and the output is a function of the input alone. The table is
+ * cleared only when the base would pass 2^31 - 1. Allocates nothing.
+ *
+ * @param work A work array `fixedDeflateTables` has filled, of
+ *   `FIXED_DEFLATE_WORDS` words; the call writes its hash table and base.
+ * @param src The array that holds the data to compress.
+ * @param off Where in `src` the data starts.
+ * @param len How many bytes of data to compress.
+ * @param out The caller's array the block is written into.
+ * @param at Where in `out` the block starts.
+ * @param room How many bytes of `out` from `at` the block may use; the
+ *   window `out[at .. at + room)` must lie inside `out`.
+ * @returns The index in `out` one past the block's last byte, so the
+ *   stream is `out[at .. result)`; or `DEFLATE_NO_ROOM`, after which the
+ *   bytes of `out[at .. at + room)` may have been overwritten and mean
+ *   nothing, and which also answers a `work` of the wrong length or not
+ *   yet filled, with nothing written; or `DEFLATE_ERR_WINDOW` when
+ *   `src[off .. off + len)` or `out[at .. at + room)` is not inside its array.
+ */
+export const fixedDeflateRun = (
+  work: Int32Array,
+  src: u8[],
+  off: i32,
+  len: i32,
+  out: u8[],
+  at: i32,
+  room: i32
+): i32 => {
+  if (!deflateWindow(src, off, len) || !deflateWindow(out, at, room)) {
+    return DEFLATE_ERR_WINDOW
+  }
+  if (toI32(work.length) !== FIXED_DEFLATE_WORDS || work[0] === 0) {
+    return DEFLATE_NO_ROOM
+  }
+  // `deflateWindow` has checked both windows, so neither end is -1.
+  const end: i32 = deflateWindowEnd(src, off, len)
+  const outEnd: i32 = deflateWindowEnd(out, at, room)
+  if (off < 0 || at < 0 || end < 0 || outEnd < 0) {
+    return DEFLATE_NO_ROOM
+  }
+  // This call's entries are `base + (q - off) + 1`, all within [base + 1,
+  // base + len]; the next call's base is past them by a window and one, so
+  // none of them is ever within a window of a later key.
+  let base: i32 = work[FIXED_BASE_AT]
+  const span: i64 = toI64(len) + toI64(FIXED_WINDOW + 1)
+  if (base < 0 || toI64(base) + span > toI64(2147483647)) {
+    work.fill(0, FIXED_HEAD_AT, FIXED_BASE_AT)
+    base = 0
+  }
+  // The fill keeps the length, but the prover reads it again after a call.
+  if (toI32(work.length) !== FIXED_DEFLATE_WORDS) {
+    return DEFLATE_NO_ROOM
+  }
+  const after: i64 = toI64(base) + span
+  work[FIXED_BASE_AT] = after > toI64(2147483647) ? -1 : toI32(after)
+  // `kb + q` is the key of position `q`, at most `base + len`.
+  const kb: i64 = toI64(base) - toI64(off) + toI64(1)
+  const shift: i32 = 32 - FIXED_HASH_BITS
+  // Matches start where eight bytes can be read; the last few are literals.
+  const last: i32 = end - 8
+  // A word-wide flush needs eight bytes of room; nearer the end, only its
+  // whole bytes are written.
+  const oe: i32 = outEnd - 8
+  // BFINAL = 1, BTYPE = 01.
+  let bb: u64 = toU64(3)
+  let bc: i32 = 3
+  let o: i32 = at
+  let p: i32 = off
+  while (p < end) {
+    // Each test below fails only on a table `fixedDeflateTables` did not
+    // fill: `p` lies in [off, end), `bc` is under 32 between symbols, a code
+    // with its extra bits is at most 13 bits, and a match ends by `end`.
+    const pc: i32 = p
+    const c0: i32 = bc
+    if (pc < 0 || pc > 2147483646 || c0 < 0 || c0 > 31) {
+      return DEFLATE_NO_ROOM
+    }
+    let matched: i32 = 0
+    let dist: i32 = 0
+    if (pc <= last && pc <= 2147483639) {
+      const pi: integer<0, 2147483639> = pc
+      const w: u64 = deflateLoad64(src, pi)
+      const h: i32 = deflateHash(toU32(w), shift)
+      if (h < 0 || h >= FIXED_HASH_SIZE) {
+        return DEFLATE_NO_ROOM
+      }
+      // An entry is 0, or the key of an earlier position: one this call
+      // wrote is within `pc - off` of this key, and the candidate lies in
+      // [off, pc); any other, 0 included, puts it before `off` or past the
+      // window, and is no match.
+      const hi: i32 = FIXED_HEAD_AT + h
+      const seen: i32 = work[hi]
+      const key: i64 = kb + toI64(pc)
+      work[hi] = toI32(key)
+      const dd: i64 = key - toI64(seen)
+      if (dd >= toI64(1) && dd <= toI64(FIXED_WINDOW)) {
+        const dv: i32 = toI32(dd)
+        const cand: i32 = dv >= 1 && dv <= FIXED_WINDOW && pc >= 0 ? pc - dv : -1
+        if (cand >= off && cand >= 0 && cand <= 2147483639) {
+          dist = dv
+          const ci: integer<0, 2147483639> = cand
+          const x: u64 = deflateLoad64(src, ci) ^ w
+          if (toU32(x) === toU32(0)) {
+            const left: i32 = end - pc
+            const max: i32 = left < DEFLATE_MAX_MATCH ? left : DEFLATE_MAX_MATCH
+            if (max < 8 || max > 258) {
+              return DEFLATE_NO_ROOM
+            }
+            if (x !== toU64(0)) {
+              matched = deflateCtz64(x) >> 3
+            } else {
+              const more: i32 = deflateMatchLength(src, cand + 8, pc + 8, max - 8)
+              if (more < 0 || more > 250) {
+                return DEFLATE_NO_ROOM
+              }
+              matched = 8 + more
+            }
           }
         }
       }
     }
+    let c: i32 = c0
+    if (matched === 0) {
+      const sb: i32 = toI32(uncheckedGet(src, pc))
+      const lc: i32 = work[sb]
+      const ln: i32 = lc >> 16
+      bb = bb | (toU64(toU32(lc & 0xffff)) << toU64(c0))
+      c = c0 + ln
+      p = pc + 1
+    } else {
+      // The first four bytes agree, so a match is at least 4.
+      const mt: i32 = matched
+      const dv: i32 = dist
+      if (mt < 4 || mt > 258 || dv < 1 || dv > FIXED_WINDOW) {
+        return DEFLATE_NO_ROOM
+      }
+      const mi: i32 = 253 + mt
+      const lc: i32 = work[mi]
+      const ln: i32 = lc >> 16
+      const d1: i32 = dv - 1
+      let d: i32 = 0
+      if (dv <= 256) {
+        const dl: i32 = d1 & 255
+        const dk: i32 = 512 + dl
+        d = work[dk]
+      } else {
+        const dh: i32 = d1 >> 7
+        const dk: i32 = 768 + dh
+        d = work[dk]
+      }
+      if (d < 0 || d > 29) {
+        return DEFLATE_NO_ROOM
+      }
+      const ei: i32 = 1024 + d
+      const de: i32 = work[ei]
+      const dn: i32 = (de >> 5) & 31
+      bb = bb | (toU64(toU32(lc & 0xffff)) << toU64(c0))
+      const c1: i32 = c0 + ln
+      // The distance code, then its extra bits above them.
+      bb = bb | (toU64(toU32((de & 31) | ((dv - (de >> 10)) << 5))) << toU64(c1))
+      c = c1 + 5 + dn
+      // The last two positions of the match go into the table, for the next
+      // repeat of what follows it; the rest are skipped.
+      const rest: i32 = end - pc
+      const gap: i32 = rest < 0 ? -1 : rest - mt
+      if (gap < 0) {
+        return DEFLATE_NO_ROOM
+      }
+      const next: i32 = end - gap
+      if (next < 2) {
+        return DEFLATE_NO_ROOM
+      }
+      for (let q: i32 = next - 2; q < next; q += 1) {
+        if (q >= off && q <= last && q <= 2147483639) {
+          const qi: integer<0, 2147483639> = q
+          const hq: i32 = deflateHash(deflateLoad32(src, qi), shift)
+          if (hq >= 0 && hq < FIXED_HASH_SIZE) {
+            const qk: i32 = FIXED_HEAD_AT + hq
+            work[qk] = toI32(kb + toI64(q))
+          }
+        }
+      }
+      p = next
+    }
+    // At most 31 + 13 + 5 + 13 = 62 bits are pending, so one flush leaves
+    // fewer than 8.
+    const ct: i32 = c
+    bc = ct
+    if (ct >= 32) {
+      const oc: i32 = o
+      const n: i32 = ct >> 3
+      if (oc < 0 || oc > 2147483639 || n > 7) {
+        return DEFLATE_NO_ROOM
+      }
+      if (oc <= oe) {
+        const oi: integer<0, 2147483639> = oc
+        deflateStore64(out, oi, bb)
+      } else {
+        // Each whole byte pending is a byte of the final output, so one
+        // past the room's end means the whole cannot fit.
+        if (oc > outEnd - n) {
+          return DEFLATE_NO_ROOM
+        }
+        for (let i: i32 = 0; i < n; i += 1) {
+          uncheckedSet(out, oc + i, toU8(bb >> toU64(toI32(8) * i)))
+        }
+      }
+      bb = bb >> toU64(toI32(8) * n)
+      bc = ct & 7
+      o = oc + n
+    }
+  }
+  // The end-of-block code, 256: seven zero bits.
+  const cf: i32 = bc
+  const of: i32 = o
+  if (cf < 0 || cf > 31 || of < 0) {
+    return DEFLATE_NO_ROOM
+  }
+  const bytes: i32 = (cf + 14) >> 3
+  const g: i32 = outEnd - of
+  const left: i32 = g < 0 ? -1 : g - bytes
+  if (left < 0) {
+    return DEFLATE_NO_ROOM
+  }
+  // `fin` is `of + bytes`; the bytes are written from the last back.
+  const fin: i32 = outEnd - left
+  if (fin < 0) {
+    return DEFLATE_NO_ROOM
+  }
+  for (let i: i32 = 0; i < bytes; i += 1) {
+    uncheckedSet(out, fin - 1 - i, toU8(bb >> toU64(toI32(8) * (bytes - 1 - i))))
+  }
+  return fin
+}
+
+/**
+ * A one-block DEFLATE compressor in the fixed Huffman code (BTYPE=01, §3.2.6)
+ * for short inputs such as an HTTP response body: one hash probe per position,
+ * matches up to 32,768 back, no code to build or send. Its hash table is not
+ * cleared between calls; the instance carries the base its entries count
+ * from, and each call moves the base past every entry an earlier call left,
+ * so the output is still a function of the input alone (`fixedDeflateRun`).
+ * About 37 KB of tables; reuse one per thread.
+ */
+export class FixedDeflater {
+  /** The code tables, the hash table and its base, as `fixedDeflateTables` lays them out. */
+  private readonly work: Int32Array
+
+  /** The tables, once. */
+  constructor() {
+    this.work = new Int32Array(FIXED_DEFLATE_WORDS)
+    fixedDeflateTables(this.work)
   }
 
   /**
@@ -2591,9 +2858,7 @@ export class FixedDeflater {
    * the output when it is smaller passes the most it will take, and an input
    * that does not compress is abandoned part way. `fixedDeflateBound(len)`
    * always fits. A window outside its array is `DEFLATE_ERR_WINDOW`, with
-   * nothing written. Answers
-   * `DEFLATE_NO_ROOM` too, writing nothing, when a table is not its size,
-   * which the constructor rules out. Allocates nothing.
+   * nothing written. Allocates nothing.
    *
    * @param src The array that holds the data to compress.
    * @param off Where in `src` the data starts.
@@ -2609,183 +2874,7 @@ export class FixedDeflater {
    *   `out[at .. at + room)` is not inside its array.
    */
   compress(src: u8[], off: i32, len: i32, out: u8[], at: i32, room: i32): i32 {
-    if (!deflateWindow(src, off, len) || !deflateWindow(out, at, room)) {
-      return DEFLATE_ERR_WINDOW
-    }
-    const head: i32[] = this.head
-    const literal: i32[] = this.literal
-    const length: i32[] = this.length
-    const dsym: u8[] = this.distSymbol
-    const dcode: i32[] = this.distCode
-    const dbase: u16[] = this.distBase
-    const dextra: u8[] = this.distExtra
-    if (
-      toI32(head.length) !== 1 << FIXED_HASH_BITS ||
-      toI32(literal.length) !== 256 ||
-      toI32(length.length) !== 256 ||
-      toI32(dsym.length) !== 512 ||
-      toI32(dcode.length) !== 30 ||
-      toI32(dbase.length) !== 30 ||
-      toI32(dextra.length) !== 30
-    ) {
-      return DEFLATE_NO_ROOM
-    }
-    // A table about the input's size: clearing it is most of a short call's
-    // fixed cost, and a larger one finds no more matches.
-    let bits: i32 = 8
-    while (bits < FIXED_HASH_BITS && 1 << bits < len) {
-      bits += 1
-    }
-    head.fill(0, 0, 1 << bits)
-    const shift: i32 = 32 - bits
-    // `deflateWindow` has checked both windows, so neither end is -1.
-    const end: i32 = deflateWindowEnd(src, off, len)
-    const outEnd: i32 = deflateWindowEnd(out, at, room)
-    if (off < 0 || at < 0 || end < 0 || outEnd < 0) {
-      return DEFLATE_NO_ROOM
-    }
-    // Matches start where eight bytes can be read; the last few are literals.
-    const last: i32 = end - 8
-    // A flush writes four bytes of the final output, so one that would pass
-    // the room's end means the whole cannot fit.
-    const oe: i32 = outEnd - 4
-    // BFINAL = 1, BTYPE = 01.
-    let bb: u64 = toU64(3)
-    let bc: i32 = 3
-    let o: i32 = at
-    let p: i32 = off
-    while (p < end) {
-      // Each test below fails only on a table this class did not fill: `p`
-      // lies in [off, end), `bc` is under 32 between symbols, a code with
-      // its extra bits is at most 13 bits, and a match ends by `end`.
-      const pc: i32 = p
-      const c0: i32 = bc
-      if (pc < 0 || pc > 2147483646 || c0 < 0 || c0 > 31) {
-        return DEFLATE_NO_ROOM
-      }
-      let matched: i32 = 0
-      let dist: i32 = 0
-      if (pc <= last && pc <= 2147483639) {
-        const pi: integer<0, 2147483639> = pc
-        const w: u64 = deflateLoad64(src, pi)
-        const h: i32 = deflateHash(toU32(w), shift)
-        // The table holds 0 or `q - off + 1` for an earlier position `q`, so
-        // the candidate `pc - dist` lies in [off - 1, pc).
-        const seen: i32 = uncheckedGet(head, h)
-        const rel: i32 = pc - off
-        if (rel < 0) {
-          return DEFLATE_NO_ROOM
-        }
-        uncheckedSet(head, h, rel + 1)
-        const dd: i32 = seen < 1 ? 0 : rel + 1 - seen
-        if (dd >= 1 && dd <= 16384) {
-          dist = dd
-          const cand: i32 = pc - dd
-          if (cand >= off && cand >= 0 && cand <= 2147483639) {
-            const ci: integer<0, 2147483639> = cand
-            const x: u64 = deflateLoad64(src, ci) ^ w
-            if (toU32(x) === toU32(0)) {
-              const left: i32 = end - pc
-              const max: i32 = left < DEFLATE_MAX_MATCH ? left : DEFLATE_MAX_MATCH
-              if (max < 8 || max > 258) {
-                return DEFLATE_NO_ROOM
-              }
-              if (x !== toU64(0)) {
-                matched = deflateCtz64(x) >> 3
-              } else {
-                const more: i32 = deflateMatchLength(src, cand + 8, pc + 8, max - 8)
-                if (more < 0 || more > 250) {
-                  return DEFLATE_NO_ROOM
-                }
-                matched = 8 + more
-              }
-            }
-          }
-        }
-      }
-      let c: i32 = c0
-      if (matched === 0) {
-        const lc: i32 = uncheckedGet(literal, toI32(uncheckedGet(src, pc)))
-        const ln: i32 = lc >> 16
-        bb = bb | (toU64(toU32(lc & 0xffff)) << toU64(c0))
-        c = c0 + ln
-        p = pc + 1
-      } else {
-        // The first four bytes agree, so a match is at least 4.
-        const mt: i32 = matched
-        const dv: i32 = dist
-        if (mt < 4 || mt > 258 || dv < 1 || dv > 16384) {
-          return DEFLATE_NO_ROOM
-        }
-        const lc: i32 = uncheckedGet(length, mt - 3)
-        const ln: i32 = lc >> 16
-        const d1: i32 = dv - 1
-        const d: i32 = toI32(dv <= 256 ? uncheckedGet(dsym, d1) : uncheckedGet(dsym, (d1 >> 7) + 256))
-        const dn: i32 = toI32(uncheckedGet(dextra, d))
-        bb = bb | (toU64(toU32(lc & 0xffff)) << toU64(c0))
-        const c1: i32 = c0 + ln
-        bb = bb | (toU64(toU32(uncheckedGet(dcode, d))) << toU64(c1))
-        const c2: i32 = c1 + 5
-        bb = bb | (toU64(toU32(dv - toI32(uncheckedGet(dbase, d)))) << toU64(c2))
-        c = c2 + dn
-        // One position near the match's end goes into the table, for the
-        // next repeat of what follows it; the rest are skipped.
-        const rest: i32 = end - pc
-        const gap: i32 = rest < 0 ? -1 : rest - mt
-        if (gap < 0) {
-          return DEFLATE_NO_ROOM
-        }
-        const next: i32 = end - gap
-        if (next < 2) {
-          return DEFLATE_NO_ROOM
-        }
-        const q: i32 = next - 2
-        if (q >= off && q <= last && q <= 2147483639) {
-          const qi: integer<0, 2147483639> = q
-          const hq: i32 = deflateHash(deflateLoad32(src, qi), shift)
-          uncheckedSet(head, hq, q - off + 1)
-        }
-        p = next
-      }
-      // At most 31 + 13 + 5 + 13 = 62 bits are pending, so one flush leaves
-      // fewer than 32.
-      const ct: i32 = c
-      bc = ct
-      if (ct >= 32) {
-        const oc: i32 = o
-        if (oc < 0 || oc > 2147483643 || oc > oe) {
-          return DEFLATE_NO_ROOM
-        }
-        uncheckedSet(out, oc, toU8(bb))
-        uncheckedSet(out, oc + 1, toU8(bb >> toU64(8)))
-        uncheckedSet(out, oc + 2, toU8(bb >> toU64(16)))
-        uncheckedSet(out, oc + 3, toU8(bb >> toU64(24)))
-        bb = bb >> toU64(32)
-        bc = ct - 32
-        o = oc + 4
-      }
-    }
-    // The end-of-block code, 256: seven zero bits.
-    const cf: i32 = bc
-    const of: i32 = o
-    if (cf < 0 || cf > 31 || of < 0) {
-      return DEFLATE_NO_ROOM
-    }
-    const bytes: i32 = (cf + 14) >> 3
-    const g: i32 = outEnd - of
-    const after: i32 = g < 0 ? -1 : g - bytes
-    if (after < 0) {
-      return DEFLATE_NO_ROOM
-    }
-    // `fin` is `of + bytes`; the bytes are written from the last back.
-    const fin: i32 = outEnd - after
-    if (fin < 0) {
-      return DEFLATE_NO_ROOM
-    }
-    for (let i: i32 = 0; i < bytes; i += 1) {
-      uncheckedSet(out, fin - 1 - i, toU8(bb >> toU64(toI32(8) * (bytes - 1 - i))))
-    }
-    return fin
+    return fixedDeflateRun(this.work, src, off, len, out, at, room)
   }
 }
 

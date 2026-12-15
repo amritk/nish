@@ -21,6 +21,7 @@ import {
   gzipCompress,
   gzipDecompress,
   gzipFixedBound,
+  gzipInto,
 } from "nish/compress/gzip";
 ```
 
@@ -60,6 +61,12 @@ The most bytes `GzipFixedCompressor.compress` writes for `n` bytes of input.
 
 </scalar-card>
 
+<scalar-card title="gzip​Into" icon="phosphor/regular/function" href="#gzipinto">
+
+Compresses `src[srcOff .. srcOff + srcLen)` into `dst` from `dstOff` as one gzip member holding one fixed-Huffman block, for small payloads such as an HTTP response body: the header (no name, modification time 0, `XFL` 4, `OS` 255), the block, then the CRC-32 and the length.
+
+</scalar-card>
+
 <scalar-card title="Gzip​Compressor" icon="phosphor/regular/cube" href="#gzipcompressor">
 
 A gzip compressor at one level: a `Deflater` and the CRC-32 tables, allocated once and reused by every call.
@@ -74,7 +81,7 @@ A gzip decompressor: an `Inflater` and the CRC-32 tables, allocated once.
 
 <scalar-card title="Gzip​Fixed​Compressor" icon="phosphor/regular/cube" href="#gzipfixedcompressor">
 
-A gzip compressor for short inputs: a `FixedDeflater` (one fixed-Huffman block, 16 KB window) and the CRC-32 tables, allocated once.
+A gzip compressor for short inputs: a `FixedDeflater` (one fixed-Huffman block, 32 KB window) and the CRC-32 tables, allocated once.
 
 </scalar-card>
 
@@ -100,6 +107,18 @@ call needs and allocate nothing per call; `gzipCompress` and
 name, no comment and a zero modification time, `XFL` 4 at level 1 and 2 at
 9, and `OS` 255 ("unknown"), so the same input gives the same bytes on
 every machine.
+
+</scalar-detail>
+
+<scalar-detail title="Small bodies">
+
+`gzipInto(src, off, len, dst, at)` writes one member
+holding one fixed-Huffman block, the fastest path here for a body of a few
+KB, with tables in module storage, so there is nothing to construct and no
+call allocates. It answers the member's length, or a negative code when the
+member does not fit or a window is outside its array; a caller sends the
+body as it is on `< 0`. `gzipFixedBound(len)` bytes always hold the member.
+`GzipFixedCompressor` writes the same bytes from tables it owns.
 
 </scalar-detail>
 
@@ -273,6 +292,73 @@ A size in bytes, not a position: a `room` of this many always
 
 </scalar-field>
 
+### gzipInto
+
+Compresses `src[srcOff .. srcOff + srcLen)` into `dst` from `dstOff` as one
+gzip member holding one fixed-Huffman block, for small payloads such as an
+HTTP response body: the header (no name, modification time 0, `XFL` 4,
+`OS` 255), the block, then the CRC-32 and the length. The block is
+`GzipFixedCompressor`'s, matches up to 32 KB back, and the same input gives
+the same bytes on every call. Its tables live in module storage, filled by
+the first call, so no call allocates. Never writes past `dst.length`.
+
+Module storage is one copy per process: a `parallelMap` body that calls it
+is refused, as any body that writes shared memory is. Its CRC-32 runs on
+its own table, not on the hardware kernel `Crc32` reaches.
+
+```ts
+const gzipInto: (
+  src: u8[],
+  srcOff: i32,
+  srcLen: i32,
+  dst: u8[],
+  dstOff: i32,
+) => i32
+```
+
+<scalar-field name="src" type="u8[]" required>
+
+The array that holds the data to compress.
+
+</scalar-field>
+
+<scalar-field name="srcOff" type="i32" required>
+
+Where in `src` the data starts.
+
+</scalar-field>
+
+<scalar-field name="srcLen" type="i32" required>
+
+How many bytes of data to compress.
+
+</scalar-field>
+
+<scalar-field name="dst" type="u8[]" required>
+
+The caller's array the member is written into, from `dstOff`
+  to its end; `gzipFixedBound(srcLen)` bytes always hold the member.
+
+</scalar-field>
+
+<scalar-field name="dstOff" type="i32" required>
+
+Where in `dst` the member starts.
+
+</scalar-field>
+
+<scalar-field name="returns" type="i32">
+
+The member's length in bytes, so the member is
+  `dst[dstOff .. dstOff + result)`; or -1 (`DEFLATE_NO_ROOM`) when it does
+  not fit before `dst`'s end, after which the bytes from `dstOff` on may
+  have been overwritten and mean nothing, while those before it are left
+  as they were; or `GZIP_ERR_WINDOW` when the source window is outside
+  `src` or `dstOff` is outside `dst`, with nothing written. A caller that
+  tests `< 0` and sends the body as it is handles both.
+
+</scalar-field>
+
 ## Classes
 
 ### GzipCompressor
@@ -306,7 +392,7 @@ class GzipDecompressor
 ### GzipFixedCompressor
 
 A gzip compressor for short inputs: a `FixedDeflater` (one fixed-Huffman
-block, 16 KB window) and the CRC-32 tables, allocated once. Each call
+block, 32 KB window) and the CRC-32 tables, allocated once. Each call
 depends on its input alone. Not shared between threads.
 
 ```ts
@@ -427,7 +513,7 @@ The trailer's length is not the data's length mod 2^32.
 `GZIP_ERR_WINDOW: i32`
 
 A window outside its array, answered with nothing read or written by
-`GzipCompressor.compress`, `GzipFixedCompressor.compress`,
+`GzipCompressor.compress`, `GzipFixedCompressor.compress`, `gzipInto`,
 `GzipDecompressor.decompress`, `GzipWriter.write`, `flush` and `finish`,
 and `GzipReader.feed` and `read`. It changes no state: the call may be
 made again with a window that fits.
