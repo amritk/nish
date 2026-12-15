@@ -617,6 +617,28 @@ own completion or its connection, so none can run once per batch.
 one event array mixes rings, so checking them once per ring would need a
 per-ring walk or F's callback; the BENCHMARKS.md record lists them all.
 
+### 5.8 The ring's enters and setup flags (#3189)
+
+*Measured on 2026-12-15; the enters counter kept, nothing else.* Two setup
+flags and one enter cut were tried, each alone, against the counter's build
+([`docs/BENCHMARKS.md`](BENCHMARKS.md#the-rings-enters-and-setup-flags-3189)
+has every figure):
+
+| candidate | what it changed | result | why |
+| --- | --- | --- | --- |
+| enters by cause | the `uring-enters` stats line splits `enters` into `submit`, `wait`, `taskrun`, `overflow` and `wake` | kept | one increment an enter; callgrind 9,453.2 against 9,454.2 instructions a request; the `uring-stats` line keeps its fields |
+| `NO_SQARRAY` | rings made without the SQ index array, falling back without it before 6.6 | rejected | user µs −11.5% against the base, inside an 11.7% band; system time +0.5% and enters unchanged |
+| registered ring fds | unrestricted rings entered by `IORING_ENTER_REGISTERED_RING`, falling back to the descriptor | rejected | server CPU −5.8% against the base, with its own copy at −6.5%; strace enters 0.764 against 0.769; saves one descriptor lookup an enter at about 0.7 enters a request |
+| flush as the task-work pass | `ur_service` counts the flush's `GETEVENTS` enter as its task-work pass | rejected unmeasured | changes when completions are seen: the `net_ring` sink check failed 4 times in 4 |
+
+The counter answers which enters are left. Of 344,163 in one traced run,
+172,027 submitted (each with SQEs, as `ur_flush` enters only while they
+wait), 170,659 ran task work the kernel flagged (stale once), and 1,477
+waited; none was empty. An enter cut needs either fewer flushes, which delays
+responses, or fewer task-work passes, which the rejected cut showed changes
+what a pass sees. The sandbox's `io_uring_enter` row is unchanged: every
+enter still names its ring by descriptor.
+
 ## 6. The sandbox
 
 ### 6.1 Today

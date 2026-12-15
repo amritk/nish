@@ -878,3 +878,17 @@ moment the owner's figure was read at. Whether glibc hands the freed
 buffers' pages back to the kernel is not measured. 96,000 connections was
 not run. This stage's change is to `nr_batch`'s wait, not to the pool,
 `mlist` or the slot table.
+
+**Enters by descriptor (#3189).** Registered ring descriptors
+(`IORING_REGISTER_RING_FDS`, then `IORING_ENTER_REGISTERED_RING`) were
+measured and not kept: they did not beat the bench's noise
+([`docs/BENCHMARKS.md`](../BENCHMARKS.md#the-rings-enters-and-setup-flags-3189)).
+With the flag, `io_uring_enter`'s first argument is an index into the
+thread's registered rings, not a descriptor, which the filter's row, a
+compare of that argument with each premade ring's number, cannot tell apart.
+So the layer registers no ring and sets no such flag, every enter names its
+ring by descriptor, and the filter is as before; under the ring block
+`io_uring_register` is killed, so no thread of a sandboxed process can
+register one. `IORING_SETUP_NO_SQARRAY` was measured and not kept either.
+The new `uring-enters` stats line reads only the rings' own counters, and
+prints only under `NISH_URING_STATS`, to standard error.

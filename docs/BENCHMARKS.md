@@ -5719,3 +5719,62 @@ Throughput, requests a second, median of seven rounds of five seconds at keep-al
 
 The copy pairs are the noise band: `main`'s copy sits 40.7%, 41.2% and 41.1% below `main` on `ping`, `query` and `body`, this PR's copy 18.4% below this PR on `ping` and 8.1% and 35.2% above it on `query` and `body`, and base's copy within 11.8% of base. Every side's spread overlaps every other side's in every scenario, so the run resolves no throughput difference between any two sides. This PR's medians sit 43.9% below `main`'s on `ping`, 0.3% below on `query` and 30.0% below on `body`; on `ping` that is past the 40.7% `main`'s own copy sits below it, but this PR's spread (77,360–195,376) overlaps `main`'s (110,811–223,613), and this PR's median is 5.4% below that of `main`'s copy. The run cannot resolve a throughput change on this PR's squash commit, in either direction. Its peak RSS on `query` did move: 3 MB, against 30 MB for `main` and 23 MB for `main`'s copy, the parameter-read leak `bench/README.md` ("HTTP") describes.
 <!-- http-lazy-slots:end -->
+
+## The ring's enters and setup flags (#3189)
+
+Two setup flags and one enter cut were measured, each alone, against the build of the enters counter below. None is kept. The counter is the only change this stage keeps: `NISH_URING_STATS` (and `--uring-stats` in `bench/http-server-ring/run.sh`) now prints a second line, `uring-enters`, after `uring-stats`, with the same `enters` split by cause (`submit`, `wait`, `taskrun`, `overflow`, `wake`). The `uring-stats` line keeps its fields. The candidates' code is not in `main`; the prose below says what each one changed.
+
+- **`IORING_SETUP_NO_SQARRAY`.** Every ring was made without the submission-queue index array, so the kernel reads SQEs in ring order and the layer stops writing one index per SQE. A kernel that refuses the flag (before 6.6) got the ring without it.
+- **Registered ring descriptors.** Each unrestricted ring registered its own descriptor with `IORING_REGISTER_RING_FDS` and entered with `IORING_ENTER_REGISTERED_RING`, which skips the kernel's descriptor lookup on each enter. A refused registration fell back to the descriptor. Premade (`--sandbox`) rings kept entering by descriptor, since the sandbox's ring rows kill `io_uring_register`.
+- **The flush's enter counted as the task-work pass.** `ur_service` reaps, flushes the submission queue (an enter with `GETEVENTS` while SQEs wait), and then makes a second enter, with nothing to submit, when the kernel flagged `IORING_SQ_TASKRUN`. The cut counted the flush's enter as that pass, so a flag raised before the flush asked for the second enter only when the flush brought back `taskrun_worth` (16) completions or more. It changed when completions are seen: "net_ring: writes to a peer that does not read answer -11 within the kernel's buffers and the send area, and every byte arrives" failed in 4 runs of 4, with `netWrite2 with an empty first range answered 8144 on a full send area` (`tests/link/net_ring_sink`), most likely because a send's completion that the second enter would have run stayed queued as task work. It was reverted unmeasured: a change in behaviour, not a cost cut.
+
+**How each was measured.** The base is `96ad03cb`, the enters counter alone on `93e32903`, built into its own `build/nish` and run as design `ref`. Each candidate was that runtime with the one change, run as design `ring` and its copy twin `ring-copy`. The bench code is `93e32903`'s, which `main` reaches; none of the candidates changes `bench/`. One 4-core KVM container on kernel 6.18.44, on 2026-12-15. Before the rounds, all three designs answered the identity script byte for byte as `ref` did. Each run was:
+
+```bash
+bash bench/http-server-ring/run.sh --rounds 5 --conns 10000 --rates 20000 \
+  --designs "ring ring-copy ref" --compiler <candidate>/build/nish \
+  --ref-compiler <base>/build/nish --cpu x86-64-v3 --uring-stats
+```
+
+`perf` is not installed in that container, so the enters a request come from the runtime's own counter, cross-checked by the harness's untimed window under `strace -f`, which counts every system call. Medians per answer (lowest to highest over the five rounds):
+
+| run | design | srv µs | user µs | sys µs | enters |
+| --- | --- | --- | --- | --- | --- |
+| NO_SQARRAY | ring | 11.23 (8.92–11.97) | 1.62 (1.45–1.88) | 9.35 (7.30–10.52) | 0.565 (0.454–0.606) |
+| NO_SQARRAY | ring-copy | 10.43 (9.65–11.52) | 1.43 (1.25–1.97) | 8.85 (8.23–10.27) | 0.522 (0.489–0.582) |
+| NO_SQARRAY | ref | 11.20 (10.22–12.02) | 1.83 (1.60–2.05) | 9.30 (8.57–10.42) | 0.573 (0.516–0.626) |
+| ring fds | ring | 12.95 (10.92–15.42) | 1.97 (1.60–3.05) | 10.92 (9.32–13.02) | 0.665 (0.543–0.769) |
+| ring fds | ring-copy | 12.85 (12.55–15.52) | 2.10 (1.93–2.62) | 10.90 (10.63–12.90) | 0.648 (0.610–0.795) |
+| ring fds | ref | 13.75 (12.38–16.65) | 2.12 (1.85–2.30) | 11.57 (10.53–14.35) | 0.715 (0.605–0.916) |
+
+The band (ring-copy against ring) and each candidate against the base (ring against ref), at the medians:
+
+| run | band srv | band user | band sys | band p99 | ring vs ref srv | ring vs ref user | ring vs ref sys | ring vs ref p99 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| NO_SQARRAY | −7.1% | −11.7% | −5.3% | −10.6% | +0.3% | −11.5% | +0.5% | −2.7% |
+| ring fds | −0.8% | +6.6% | −0.2% | +2.5% | −5.8% | −7.1% | −5.6% | 0.0% |
+
+NO_SQARRAY's user time is 11.5% under the base's, inside the 11.7% that the same build's two copies differ by, and its system time and enters do not move. The registered descriptors' ring sits 5.8% under the base in server CPU, and its own copy sits 6.5% under the base (12.85 against 13.75); every column's spread overlaps the base's. What the change saves is one descriptor lookup an enter, at about 0.7 enters a request.
+
+**System calls.** One window of each design under `strace -f`, untimed, counted between `loadgen`'s two marks; every system call in each window was `io_uring_enter`:
+
+| run | ring | ring-copy | ref |
+| --- | ---: | ---: | ---: |
+| NO_SQARRAY | 0.741 | 0.739 | 0.685 |
+| ring fds | 0.764 | 0.770 | 0.769 |
+
+Neither flag changes how many times the server enters the kernel.
+
+**Why each enter is made.** The `uring-enters` line of the registered-descriptor run's traced `ring` server (the cause of each enter does not depend on how the ring is named) read, at its last print, `enters=344163 submit=172027 wait=1477 taskrun=170659 overflow=0 wake=0`, and `uring-stats` read `taskrun_stale=1`. The strace log of the same process held 344,677 `io_uring_enter` calls, of which 171,165 submitted nothing and waited for nothing (the task-work pass), 1,472 waited for one completion (`nish_uring_wait_direct`), and every other one submitted at least one SQE. So half the enters a request submit, and every one of those carries SQEs, since `ur_flush` enters only while SQEs wait. The other half run task work the kernel flagged; the flag was stale (up over an empty list) once in 170,659. Waits are 0.4%. No enter that submits nothing and runs nothing is left to cut; the one way to fold the task-work pass into the flush is the cut above, which changed behaviour. Deferring the flush into the next wait was not tried, as it delays every response until the loop sleeps.
+
+**Instructions.** `bash bench/http-server-ring/callgrind.sh --compiler <build> --cpu x86-64-v3 --top 12` (64 connections, 22,000 less 2,000 requests), instructions per request:
+
+| row | `cc6483b3` | `96ad03cb` (the counter) |
+| --- | ---: | ---: |
+| process | 9,454.2 | 9,453.2 |
+| ring runtime | 963.4 | 962.4 |
+| `runtime-uring.c:nr_pump` | 302.4 | 301.8 |
+| `runtime-net.c:nr_pump` | 159.9 | 159.9 |
+| `nish_uring_wait_direct` | 9.6 | 9.7 |
+
+The counter's one increment an enter does not show at this resolution; the twelve costliest functions are the same twelve, at the same counts to the instruction outside `nr_pump`.
