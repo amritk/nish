@@ -20,7 +20,6 @@ import { checkExpression, literalOperand } from "./expressions"
 import { internalErrorFor } from "./ice"
 import { bitCountTop, checkIndexArgument } from "./members"
 import {
-  isFileStreamExport,
   isNetBufferLetter,
   isNetExport,
   isNetWrittenLetter,
@@ -177,30 +176,50 @@ export const conversionTarget = (name: string): i32 => {
 }
 
 /**
- * The path bridges (#2888): `renameSyncResult`, `unlinkSyncResult`,
- * `mkdirSyncResult`, `mkdirSyncModeResult`, `readdirSyncResult` and
- * `realpathSyncResult`, each its twin answering a `Result`.
+ * The twin a file builtin's `Result` bridge stands for: `name` without a
+ * trailing `Result`, so `renameSync` and `renameSyncResult` are one builtin.
+ */
+export const bridgeTwin = (name: string): string =>
+  name.endsWith("Result") ? name.slice(0, name.length - 6) : name
+
+/**
+ * The path builtins (#2888): `renameSync`, `unlinkSync`, `mkdirSync`,
+ * `mkdirSyncMode`, `readdirSync` and `realpathSync`, each answering a `Result`
+ * whose `Err` is the positive errno, under its own name or its `…Result`
+ * bridge's (#2981).
  */
 export const isPathBridge = (name: string): boolean =>
+  name === "renameSync" ||
   name === "renameSyncResult" ||
+  name === "unlinkSync" ||
   name === "unlinkSyncResult" ||
+  name === "mkdirSync" ||
   name === "mkdirSyncResult" ||
+  name === "mkdirSyncMode" ||
   name === "mkdirSyncModeResult" ||
+  name === "readdirSync" ||
   name === "readdirSyncResult" ||
+  name === "realpathSync" ||
   name === "realpathSyncResult"
 
 /**
- * The descriptor and stat bridges (#2889): `fileOpenResult`,
- * `fileReadAtResult`, `fileSizeResult`, `fileCloseResult`,
- * `lstatOwnerModeSyncResult` and `statMtimeSyncResult`, each its twin
- * answering a `Result` whose `Err` is the positive errno.
+ * The descriptor and stat builtins (#2889): `fileOpen`, `fileReadAt`,
+ * `fileSize`, `fileClose`, `lstatOwnerModeSync` and `statMtimeSync`, each
+ * answering a `Result` whose `Err` is the positive errno, under its own name
+ * or its `…Result` bridge's (#2981).
  */
 export const isFdBridge = (name: string): boolean =>
+  name === "fileOpen" ||
   name === "fileOpenResult" ||
+  name === "fileReadAt" ||
   name === "fileReadAtResult" ||
+  name === "fileSize" ||
   name === "fileSizeResult" ||
+  name === "fileClose" ||
   name === "fileCloseResult" ||
+  name === "lstatOwnerModeSync" ||
   name === "lstatOwnerModeSyncResult" ||
+  name === "statMtimeSync" ||
   name === "statMtimeSyncResult"
 
 /**
@@ -1229,15 +1248,6 @@ export const checkBuiltinFunctionNamed = (
     requireStatementPosition(ctx, call, name)
     return T_VOID
   }
-  // WP14 D4. `mkdirSync` answers a boolean rather than exiting, for the reason
-  // `readFileSync` answers a `Result`: there are no exceptions, so the driver
-  // has to be able to phrase its own diagnostic.
-  if (name === "mkdirSync") {
-    if (checkBuiltinArity(ctx, call, name, args, 1)) {
-      checkArgumentType(ctx, args.children[0], scope, name, T_STRING)
-    }
-    return T_BOOL
-  }
   // `spawnSync` is checked down to the element type — a `number[]` is not a
   // command line — which an interned type id gives for nothing here and cost
   // stage0's `src/checker/builtins.ts` a change from comparing kinds to `sameType`.
@@ -1260,17 +1270,6 @@ export const checkBuiltinFunctionNamed = (
       checkArgumentType(ctx, args.children[2], scope, name, T_STRING)
     }
     return ctx.numberType()
-  }
-  // A directory's entries, or null when it cannot be read. Nullable because
-  // there are no exceptions, so the caller has to be able to phrase its own
-  // diagnostic — and an empty directory is an empty array, which is a
-  // different answer from that null. The runtime sorts the listing and drops
-  // `.` and `..`, neither of which this phase can say anything about.
-  if (name === "readdirSync") {
-    if (checkBuiltinArity(ctx, call, name, args, 1)) {
-      checkArgumentType(ctx, args.children[0], scope, name, T_STRING)
-    }
-    return ctx.table.nullableOf(ctx.table.arrayOf(T_STRING))
   }
   // The monotonic clock, an `i64` in either number mode rather than
   // `ctx.numberType()`: the default `number` is an `i32` and would overflow
@@ -1319,27 +1318,6 @@ export const checkBuiltinFunctionNamed = (
     }
     return ctx.table.nullableOf(T_STRING)
   }
-  // WP19 §5a item 4. The path with its symbolic links resolved, or null when
-  // it does not resolve — nullable for `getenv`'s reason, that "not there" is
-  // an answer the caller asked for rather than an error. It is what lets a
-  // compiler reached through a symlink find the package it was installed in.
-  if (name === "realpathSync") {
-    if (checkBuiltinArity(ctx, call, name, args, 1)) {
-      checkArgumentType(ctx, args.children[0], scope, name, T_STRING)
-    }
-    return ctx.table.nullableOf(T_STRING)
-  }
-  // WP34 N3. The file's modification time in milliseconds, with the
-  // sub-millisecond part the file system keeps, as Node's `mtimeMs` is. An
-  // `f64` in either number mode, and NaN rather than `null` for a path that
-  // cannot be stat'd: a scalar has no null, and NaN is JavaScript's own answer
-  // for a time that is not one (`Date.parse`). A directory has a time.
-  if (name === "statMtimeSync") {
-    if (checkBuiltinArity(ctx, call, name, args, 1) && !refuseOnWasm(ctx, call, name)) {
-      checkArgumentType(ctx, args.children[0], scope, name, T_STRING)
-    }
-    return T_F64
-  }
   // WP34 N3. A descriptor, rather than a handler a function value would need,
   // that becomes readable when SIGTERM or SIGINT arrives, and the blocking
   // read that says which. Both `i32` in either number mode, because a
@@ -1370,21 +1348,16 @@ export const checkBuiltinFunctionNamed = (
     requireStatementPosition(ctx, call, name)
     return T_VOID
   }
-  // #386, runtime-host.c (RT-9). Who owns a path and whether it runs, which a
-  // driver asks before it trusts a directory or a program it found on its own
-  // (docs/security/cli.md, CLI-7 and CLI-9). `lstatOwnerModeSync` is one
-  // `lstat`, so a symbolic link answers for itself: the owner's uid in the high
-  // 32 bits and `st_mode` in the low 32, one `i64` from one call so the two
-  // cannot come from different files, or -1 when the path does not resolve.
-  // `geteuid` is the uid to compare that owner with, and `isExecutableSync` is
-  // `access(X_OK)`. `i64` in either number mode, as `monotonicNanos` is: a uid
-  // is a `u32`, and the packed answer needs all 64 bits. Refused on wasm, as
-  // `statMtimeSync` is, because runtime-host.c is empty on a wasm build.
-  if (name === "lstatOwnerModeSync" || name === "isExecutableSync") {
+  // #386, runtime-host.c (RT-9). Whether a path runs, which a driver asks
+  // before it trusts a program it found on its own (docs/security/cli.md,
+  // CLI-9): `access(X_OK)`. Refused on wasm, as `statMtimeSync` is, because
+  // runtime-host.c is empty on a wasm build. `lstatOwnerModeSync`, the owner
+  // and mode to compare with `geteuid`, is a descriptor and stat bridge below.
+  if (name === "isExecutableSync") {
     if (checkBuiltinArity(ctx, call, name, args, 1) && !refuseOnWasm(ctx, call, name)) {
       checkArgumentType(ctx, args.children[0], scope, name, T_STRING)
     }
-    return name === "isExecutableSync" ? T_BOOL : T_I64
+    return T_BOOL
   }
   if (name === "geteuid") {
     if (checkBuiltinArity(ctx, call, name, args, 0)) {
@@ -1480,27 +1453,6 @@ export const checkBuiltinFunctionNamed = (
     }
     return T_I32
   }
-  // WP44: a regular file read a window at a time. `fileReadAt` is `netRead`
-  // with an `i64` position after the window, whose range is checked as
-  // `netRead`'s is; positions and sizes are `i64` in both number modes, so a
-  // file past 2^31 - 1 bytes is readable.
-  if (isFileStreamExport(name)) {
-    const arity = name === "fileReadAt" ? 5 : 1
-    if (checkBuiltinArity(ctx, call, name, args, arity) && !refuseFileOnFreestandingWasm(ctx, call, name)) {
-      if (name === "fileOpen") {
-        checkArgumentType(ctx, args.children[0], scope, name, T_STRING)
-      } else {
-        checkArgumentType(ctx, args.children[0], scope, name, T_I32)
-      }
-      if (name === "fileReadAt") {
-        checkBuffer(ctx, args.children[1], scope, name, T_U8, true)
-        checkArgumentType(ctx, args.children[2], scope, name, T_I32)
-        checkArgumentType(ctx, args.children[3], scope, name, T_I32)
-        checkArgumentType(ctx, args.children[4], scope, name, T_I64)
-      }
-    }
-    return name === "fileSize" ? T_I64 : T_I32
-  }
   // The frame clock: a timeout in milliseconds, negative for none, and
   // whether stdin is readable when it ends. An `i32`, as `pollWait`'s is.
   if (name === "waitStdin" || name === "isTerminal") {
@@ -1528,40 +1480,15 @@ export const checkBuiltinFunctionNamed = (
     }
     return T_I32
   }
-  // Replacing and removing a file, and bytes out: an `i32`, `>= 0` on success
-  // and a negative errno otherwise, never an exit, so a program that writes
-  // beside its target and renames over it owns the diagnostic. WASI's libc
-  // has all four calls; a freestanding wasm32 build has no file system or
-  // stdout to reach. `writeBytes` takes `netWrite`'s range-checked
-  // `(bytes, off, len)` without the descriptor, as `readStdin` takes
-  // `netRead`'s.
-  if (name === "renameSync") {
-    if (checkBuiltinArity(ctx, call, name, args, 2) && !refuseOnFreestandingWasm(ctx, call, name)) {
-      checkArgumentType(ctx, args.children[0], scope, name, T_STRING)
-      checkArgumentType(ctx, args.children[1], scope, name, T_STRING)
-    }
-    return T_I32
-  }
-  if (name === "unlinkSync") {
-    if (checkBuiltinArity(ctx, call, name, args, 1) && !refuseOnFreestandingWasm(ctx, call, name)) {
-      checkArgumentType(ctx, args.children[0], scope, name, T_STRING)
-    }
-    return T_I32
-  }
-  // A directory with an explicit mode (runtime-os.c): an `i32` as above, the
-  // mode an `i32` the runtime range-checks.
-  if (name === "mkdirSyncMode") {
-    if (checkBuiltinArity(ctx, call, name, args, 2) && !refuseOnFreestandingWasm(ctx, call, name)) {
-      checkArgumentType(ctx, args.children[0], scope, name, T_STRING)
-      checkArgumentType(ctx, args.children[1], scope, name, T_I32)
-    }
-    return T_I32
-  }
-  // The path bridges (#2888): each is its twin's call, arity and refusal, its
-  // answer a `Result` whose `Err` is the positive errno. They stand in for the
-  // twins until a release lets `src/` call the twins' own `Result` forms.
+  // Bytes out: an `i32`, `>= 0` on success and a negative errno otherwise,
+  // never an exit. A freestanding wasm32 build has no stdout to reach.
+  // `writeBytes` takes `netWrite`'s range-checked `(bytes, off, len)` without
+  // the descriptor, as `readStdin` takes `netRead`'s.
+  // The path builtins (#2888, #2981): one call, arity and refusal under either
+  // name, the answer a `Result` whose `Err` is the positive errno. `src/`
+  // calls the `…Result` bridges until a release ships the flipped names.
   if (isPathBridge(name)) {
-    const twin = name.slice(0, name.length - 6)
+    const twin = bridgeTwin(name)
     const arity = twin === "renameSync" || twin === "mkdirSyncMode" ? 2 : 1
     const refused = twin === "renameSync" || twin === "unlinkSync" || twin === "mkdirSyncMode"
     if (
@@ -1581,11 +1508,11 @@ export const checkBuiltinFunctionNamed = (
     }
     return ctx.table.resultOf(ok, T_I32, R_UNKNOWN)
   }
-  // The descriptor and stat bridges (#2889): each is its twin's call, arity,
-  // argument types and refusal, its answer a `Result` whose `Err` is the
-  // positive errno and whose `Ok` is the twin's answer on success.
+  // The descriptor and stat builtins (#2889, #2981): one call, arity, argument
+  // types and refusal under either name, the answer a `Result` whose `Err` is
+  // the positive errno.
   if (isFdBridge(name)) {
-    const twin = name.slice(0, name.length - 6)
+    const twin = bridgeTwin(name)
     const stat = twin === "lstatOwnerModeSync" || twin === "statMtimeSync"
     if (
       checkBuiltinArity(ctx, call, name, args, twin === "fileReadAt" ? 5 : 1) &&

@@ -66,8 +66,8 @@ const held = (name: string, file: string): i32 => {
 }
 
 export const main = (): i32 => {
-  mkdirSync("build")
-  mkdirSync(DIR)
+  mkdirSync("build").isOk()
+  mkdirSync(DIR).isOk()
   const files: string[] = ["LICENSE", "docs/LANGUAGE.md", "tests/fuzz/corpus/x509-der/cert-openssl-rsa2048-leaf.der", process.argv[0]]
   const names: string[] = ["license", "language", "certificate", "self"]
   let bad: i32 = 0

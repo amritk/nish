@@ -449,8 +449,7 @@ const uploaded = (first: string, last: string, checksum: string): string =>
 
 /** This program's path, for running it again. */
 const selfPath = (): string => {
-  const exe: string | null = platform === "linux" ? realpathSync("/proc/self/exe") : null;
-  return exe !== null ? exe : process.argv[0];
+  return platform === "linux" ? realpathSync("/proc/self/exe").unwrapOr(process.argv[0]) : process.argv[0];
 };
 
 /** Send `text` to the driver's UDP `port`. */

@@ -2,6 +2,6 @@ first: ok
 second: errno 17
 content: pid 1
 setgid bit: errno 22
-other made: -2
-released: 0
+other made: errno 2
+released: ok
 again: ok

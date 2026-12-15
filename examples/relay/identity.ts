@@ -51,7 +51,7 @@ export const MILLIS_PER_DAY: i64 = 86400000
 /** The common name the self-signed certificate carries. */
 const RELAY_COMMON_NAME: string = "localhost"
 
-/** Whether `t` is a time `statMtimeSync` answered: NaN, its answer for a path it cannot stat, compares false. */
+/** Whether `t` is a time `statMtimeSync` answered: -1, the stand-in for a path it cannot stat, is not. */
 const relayIsTime = (t: f64): boolean => t >= 0
 
 /** Which arrangement the relay runs, from `--cert` and `--key`, or why it cannot. */
@@ -227,8 +227,8 @@ export class RelayWatch {
 
   /** Records the files' times as the pair now serving. */
   mark(): boolean {
-    const cert: f64 = statMtimeSync(this.source.cert)
-    const key: f64 = statMtimeSync(this.source.key)
+    const cert: f64 = statMtimeSync(this.source.cert).unwrapOr(toF64(-1))
+    const key: f64 = statMtimeSync(this.source.key).unwrapOr(toF64(-1))
     if (!relayIsTime(cert) || !relayIsTime(key)) {
       return false
     }
@@ -240,8 +240,8 @@ export class RelayWatch {
 
   /** Whether both files can be read and either has changed since `mark`. */
   changed(): boolean {
-    const cert: f64 = statMtimeSync(this.source.cert)
-    const key: f64 = statMtimeSync(this.source.key)
+    const cert: f64 = statMtimeSync(this.source.cert).unwrapOr(toF64(-1))
+    const key: f64 = statMtimeSync(this.source.key).unwrapOr(toF64(-1))
     if (!relayIsTime(cert) || !relayIsTime(key)) {
       return false
     }
