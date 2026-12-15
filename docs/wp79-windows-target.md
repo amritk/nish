@@ -1,10 +1,10 @@
 # WP79: Windows as a target, through mingw-w64
 
 **Status: S1, this note, is the design. S2 (the core runtime) and S3 (files,
-the environment, the terminal and child processes) are built; S3b (threads and
-SQLite) is not. S4 (the network, `nish:async` and the TLS roots) is built:
+the environment, the terminal and child processes) are built, and so is S3b
+(threads and SQLite). S4 (the network, `nish:async` and the TLS roots) is built:
 its builtins compile for the triple and its programs run under Wine and on
-`windows-latest`. Where S3 differs from this design, §7 says so.** The anchors are at
+`windows-latest`. Where S3 and S3b differ from this design, §7 says so.** The anchors are at
 `720fbd8f`. Tracking issue: #3054.
 
 A Nish program builds for four native triples and two wasm32 ones
@@ -518,9 +518,9 @@ requires.
 
 S3b is a change to the plan, for the owner to accept: plan stage S3 (#2096)
 lists files, spawn, the terminal, `getenv` and the `windows-latest` job, not
-threads or SQLite, and §2 shows both need a port of their own. Until S3b
-lands, the data-parallel forms and `std/sqlite.ts` answer the not-ported-yet code of
-§3.3.
+threads or SQLite, and §2 shows both need a port of their own. Before S3b,
+`--threads` was refused before anything compiled and a program that called
+SQLite was refused at the link; both now build and run (§7).
 
 Each stage updates `docs/guide/` (a Windows page with a route in
 `scalar.config.json`), [INSTALL.md](INSTALL.md#windows) and the
@@ -598,3 +598,34 @@ recorded here so the note states what the code does.
 - **The command line ends in a NUL.** The harness found that the command line
   built for `CreateProcessW` lacked its terminator, so a child could read past
   the arguments. It is built with one, and the quoting checks pass under Wine.
+
+S3b built the §2 S3b rows with these differences from the design above.
+
+- **A sized stack sets no guard page.** winpthreads has neither `sysconf`
+  nor `pthread_attr_setguardsize`, so `nish_jobs_run_sized` rounds the
+  requested stack to 4096-byte pages and asks for it plus one page with
+  `pthread_attr_setstacksize` alone. The overflow lands in the guard page
+  Windows keeps below every thread's committed stack.
+- **A second panicking thread sleeps.** `nish_panic_claim` parks every thread
+  after the first to panic in `Sleep(INFINITE)`, where POSIX calls `pause()`,
+  which mingw lacks.
+- **SQLite keeps one VFS name.** `os_win.c` registers `win32` and its variants,
+  none of them POSIX's `unix-*` locking flavours. `openDatabase` on Windows
+  takes `"unix"` (and no name), both meaning SQLite's default VFS, and answers
+  `SQLITE_MISUSE` for `unix-excl`, `unix-dotfile` and `unix-none` with a
+  message that says so (`docs/security/sqlite.md`, SQL-W1). The `nish-wal`
+  wrapper stays Linux-only, as it is on Darwin. `SQLITE_THREADSAFE` is 2 under
+  `--threads` and 0 without, as on every other target.
+- **A poll wait owns its buffers.** `--threads` lets two threads wait on one
+  `WSAPoll` loop. The S4 loop kept one `WSAPOLLFD` array that a wait filled
+  under the lock and read with it released, so a second wait could reallocate
+  it under the first. Each wait now copies the loop into buffers it owns
+  (`docs/security/runtime.md`, RT-W10).
+- **Seven more programs run under Wine and natively.** The windows section
+  links `std_sqlite`, `sqlite_link_threads`,
+  `std_sqlite_with_record_threads`, `par_reduce` (with `--threads`),
+  `thread_stack_deep` and `thread_stack_minimum`, and the harness
+  `tests/nish/windows-sqlite.ts`, and puts each in the manifest.
+  `std_sqlite` deletes its database file with `unlinkSync`, not a spawned
+  `rm`. `--debug-arena` and `--sandbox` stay refused before anything
+  compiles.

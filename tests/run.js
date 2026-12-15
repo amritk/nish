@@ -17281,14 +17281,20 @@ if (dealtHere("sqliteLink") && selects("windows")) {
     // crypt32 for the ROOT store, ws2_32 for Winsock and iphlpapi for the
     // DNS settings (S4) come with the runtime's objects, which link whole,
     // into every program.
-    const readobj = "llvm-readobj"
-    const imports = spawnSync(readobj, ["--coff-imports", probeExe], { encoding: "utf8", timeout: 60000 })
-    const dlls = [...String(imports.stdout).matchAll(/^\s*Name: (\S+\.dll)$/gim)].map((m) => m[1].toLowerCase()).sort()
+    // A `--threads` program imports the same eight (S3b): winpthreads links
+    // statically, which runStdProgram checks of each one it links.
+    const winDlls = "advapi32.dll bcrypt.dll crypt32.dll iphlpapi.dll kernel32.dll msvcrt.dll shell32.dll ws2_32.dll"
+    /** The DLLs `exe` imports, lowercased and sorted, with llvm-readobj's result. */
+    const importedDlls = (exe) => {
+      const imports = spawnSync("llvm-readobj", ["--coff-imports", exe], { encoding: "utf8", timeout: 60000 })
+      const dlls = [...String(imports.stdout).matchAll(/^\s*Name: (\S+\.dll)$/gim)].map((m) => m[1].toLowerCase()).sort()
+      return { imports, dlls: dlls.join(" ") }
+    }
+    const probeImports = importedDlls(probeExe)
     check(
       `windows: ${probe}.exe imports only advapi32, bcrypt, crypt32, iphlpapi, kernel32, msvcrt, shell32 and ws2_32`,
-      imports.status === 0 &&
-        dlls.join(" ") === "advapi32.dll bcrypt.dll crypt32.dll iphlpapi.dll kernel32.dll msvcrt.dll shell32.dll ws2_32.dll",
-      `${detail(imports)}\nimports: ${dlls.join(" ")}`
+      probeImports.imports.status === 0 && probeImports.dlls === winDlls,
+      `${detail(probeImports.imports)}\nimports: ${probeImports.dlls}`
     )
     const second = await linkCase(probe, path.join(winDir, "probe-again.exe"))
     // The entry holds every object build.sh writes for the triple
@@ -17471,7 +17477,10 @@ if (dealtHere("sqliteLink") && selects("windows")) {
     // reduction (par_reduce, whose args file names no `--threads`, so it is
     // given here), SQLite compiled with SQLITE_THREADSAFE=2
     // (sqlite_link_threads) and a connection used from a spawned thread
-    // (std_sqlite_with_record_threads).
+    // (std_sqlite_with_record_threads), and scopeWithStack's sized stacks,
+    // which winpthreads takes with no guard size: a million-deep recursion on
+    // a 256 MiB stack (thread_stack_deep) and the 128 KiB minimum
+    // (thread_stack_minimum).
     const stdLinkPrograms = [
       "std_json_conformance",
       "std_json_equal",
@@ -17489,6 +17498,8 @@ if (dealtHere("sqliteLink") && selects("windows")) {
       ["par_reduce", "--threads"],
       "sqlite_link_threads",
       "std_sqlite_with_record_threads",
+      "thread_stack_deep",
+      "thread_stack_minimum",
     ]
     /** Link `tests/link/<name>/main.ts` for Windows, run it under Wine, keep its .exe when it matches. */
     const runStdProgram = async (entry) => {
@@ -17507,6 +17518,7 @@ if (dealtHere("sqliteLink") && selects("windows")) {
       if (linked.status !== 0) {
         return { name, ok: false, detail: `link: ${detail(linked)}` }
       }
+      const threads = args.includes("--threads") ? importedDlls(exe) : null
       const run = await inNativeLane(() => runNative(`link/${name}`, "wine", [exe], { cwd: root, env: winEnv }))
       const wantCode = Number(fs.readFileSync(path.join(dir, "expected.code"), "utf8").trim())
       const want = untrail(fs.readFileSync(path.join(dir, "expected.out"), "utf8").trim())
@@ -17518,6 +17530,7 @@ if (dealtHere("sqliteLink") && selects("windows")) {
       return {
         name,
         ok,
+        threads,
         detail: `${run.death ?? ""}\n--- expected exit ${wantCode}\n${want}\n--- actual (exit ${run.status})\n${winStdout(run)}\n${run.stderr}`,
       }
     }
@@ -17663,6 +17676,13 @@ if (dealtHere("sqliteLink") && selects("windows")) {
     }
     for (const r of stdRuns) {
       check(`windows: link/${r.name}: the .exe under Wine exits with expected.code and prints expected.out`, r.ok, r.detail)
+      if (r.threads) {
+        check(
+          `windows: ${r.name}.exe, linked with --threads, imports only advapi32, bcrypt, crypt32, iphlpapi, kernel32, msvcrt, shell32 and ws2_32`,
+          r.threads.imports.status === 0 && r.threads.dlls === winDlls,
+          `${detail(r.threads.imports)}\nimports: ${r.threads.dlls}`
+        )
+      }
       if (r.ok) {
         manifest.push({ exe: `${r.name}.exe`, argv: [] })
       }

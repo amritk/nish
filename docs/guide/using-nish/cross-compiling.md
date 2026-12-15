@@ -188,12 +188,17 @@ A Windows build carries the core runtime (memory, strings, `console` output,
   set, `https` trusts the roots in Windows' own `ROOT` certificate store. The
   resolver asks the nameservers Windows is configured with and reads the
   `hosts` file under `%SystemRoot%\System32\drivers\etc`.
+- **Threads**: `--threads` and the data-parallel forms run on Windows
+  threads, through the winpthreads library linked into the `.exe`, so no DLL
+  ships beside it.
+- **SQLite** (`std/sqlite.ts`) uses SQLite's own Windows file layer. Its
+  `openDatabase` takes the VFS name `"unix"`, meaning SQLite's default, and
+  answers `SQLITE_MISUSE` for `"unix-excl"`, `"unix-dotfile"` and
+  `"unix-none"`, which only POSIX systems have.
 
 A program that reaches anything else is refused when it compiles, with exit
 status 2 and the chain of calls that reaches it:
 
-- **SQLite** (`std/sqlite.ts`) is refused when the program links, and the
-  data-parallel forms with `--threads` (below); WP79 S3b ports both.
 - **What Windows does not have** is refused for good: POSIX signals, user ids
   and mode bits, handing a child the program's descriptors, and passing
   descriptors over a Unix socket. So is an import of `nish/sync/shm`,
@@ -203,9 +208,8 @@ status 2 and the chain of calls that reaches it:
   `signalFd` reaches POSIX signals, which `x86_64-w64-windows-gnu` does not have — the chain that reaches it: main.ts:9:18 calls watch, main.ts:6:26 calls signalFd
   ```
 
-- **`--threads`, `--debug-arena` and `--sandbox`** are refused before anything
-  compiles: the Windows runtime has the one arena, and `--sandbox` confines a
-  Linux process.
+- **`--debug-arena` and `--sandbox`** are refused before anything compiles:
+  the debug arena is not ported, and `--sandbox` confines a Linux process.
 
 The same refusals hold without `--link`, so writing the IR for this target
 checks a program for them too.
