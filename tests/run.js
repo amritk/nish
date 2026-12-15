@@ -32505,7 +32505,8 @@ export const main = (): i32 => {
     const secretTs = path.join(mutDir, "src", "secret.ts")
     const live = fs.readFileSync(secretTs, "utf8")
     const edits = [
-      ["    checkSoleReferences(ctx, body, flow.sites)\n", ""],
+      // A comment, not nothing: the seed refuses an empty `if` block.
+      ["    checkSoleReferences(ctx, body, flow.sites)\n", "    // mutant: the sole-reference rule is reverted\n"],
       ["  const ref = results.refOf(need)\n", "  const ref = results.refOf(need).substring(0, 0)\n"],
       [
         "    if (named.kind === NodeKind.Conditional) {\n      this.expression(named.children[0], ROLE_READ, state)\n",
