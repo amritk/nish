@@ -41802,11 +41802,11 @@ function pkiRootsSplit(load: PkiRootsLoad, text: string): void -> @nish.pkiRoots
   callee +37:7 pkiRootsBlock -> @nish.pkiRootsBlock
   callee +43:5 pkiRootsSkip -> @nish.pkiRootsSkip
 function pkiRootsRegular(path: string): string | null -> @nish.pkiRootsRegular
-  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via nish_realpath
-  calls: nish_lstat_owner_mode nish_realpath
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish_realpath_into
+  calls: nish_lstat_owner_mode_into nish_realpath_into
   stackSites=0 stackLocals=0
-  local +0:9 real: string | null (const)
+  local +0:9 real: Result<string, i32> (const)
   local +4:9 om: i64 (const)
 function pkiRootsFile(load: PkiRootsLoad, path: string): boolean -> @nish.pkiRootsFile
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
@@ -41843,12 +41843,12 @@ function pkiRootsDirEntry(name: string): boolean -> @nish.pkiRootsDirEntry [expo
   callee +10:10 pkiRootsIsDigit -> @nish.pkiRootsIsDigit
 function pkiRootsDir(load: PkiRootsLoad, dir: string): void -> @nish.pkiRootsDir
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via nish_readdir
+  sharedWrite: via nish_readdir_list
   escaping: dir
-  calls: nish.pkiRootsDirEntry nish.pkiRootsFile nish_readdir nish_str_at nish_str_concat
+  calls: nish.pkiRootsDirEntry nish.pkiRootsFile nish_readdir_list nish_str_at nish_str_concat
   pointer load: size=24 writesThrough=true captured=false passedTo=nish.pkiRootsFile#0
   stackSites=0 stackLocals=0
-  local +0:9 names: string[] | null (const)
+  local +0:9 names: Result<string[], i32> (const)
   local +4:9 list: string[] (const)
   local +5:9 base: string (const)
   local +6:12 i: i32 (let)

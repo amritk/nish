@@ -728,12 +728,12 @@ class PreforkSupervisor {
     this.fromWorkers = []
     this.listeners = []
     this.args = preforkArgs(args)
-    const self: string | null = platform === "linux" ? realpathSync("/proc/self/exe") : null
+    const self: string = platform === "linux" ? realpathSync("/proc/self/exe").unwrapOr("") : ""
     // With no arguments there is no program to name, and `spawn` refuses the
     // empty one, so the first start fails as `PREFORK_SPAWN_FAILED`.
     const own: string[] = this.args
     let program: string = ""
-    if (self !== null) {
+    if (self.length > 0) {
       program = self
     } else if (own.length > 0) {
       program = own[0]

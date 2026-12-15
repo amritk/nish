@@ -6,9 +6,10 @@ function replace(path: string, bytes: readonly u8[]): i32 -> @replace [exported]
   sharedWrite: via nish_write_file_bytes
   calls: nish_arena_mark nish_arena_release nish_panic_overflow nish_rename nish_str_concat nish_unlink nish_write_file_bytes
   pointer bytes: size=0 writesThrough=false captured=false
-  stackSites=1 stackLocals=1
+  stackSites=3 stackLocals=2
   local +0:9 tmp: string (const)
   local +1:9 written: Result<void, i32> (const)
+  local +6:9 moved: Result<void, i32> (const)
 function echo(bytes: readonly u8[]): i32 -> @echo [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish_write_bytes

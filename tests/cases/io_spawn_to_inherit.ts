@@ -5,7 +5,7 @@
 // The two failures are `spawnSync`'s, for the same reasons: an empty vector has
 // no argv[0] to run, and a program that is not on `PATH` cannot be started.
 export const main = (): number => {
-  mkdirSync("build");
+  mkdirSync("build").isOk();
   const err = "build/io_spawn_to_inherit.err";
   console.log("before");
   console.log(`status: ${spawnSyncTo(["sh", "-c", "echo inherited"], "", err)}`);

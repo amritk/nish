@@ -17,7 +17,7 @@
 // either half is a wrong attribute on the caller, which is what the IR oracle
 // is there to catch.
 
-import { isBuiltinFunction, isFdBridge, isPathBridge } from "./builtins"
+import { bridgeTwin, isBuiltinFunction, isFdBridge, isPathBridge } from "./builtins"
 import { Emitter } from "./emit"
 import {
   emitConsoleError,
@@ -1033,11 +1033,12 @@ export const emitIdentifierBuiltinCall = (emitter: Emitter, expr: Node, name: st
     )
     return emitStatusResult(emitter, emitter.typeOf(expr), "", errnoStatus(emitter, put), expr)
   }
+  // Either name of a file builtin is its `…Result` bridge's call (#2981).
   if (isPathBridge(name)) {
-    return emitPathBridge(emitter, name, expr)
+    return emitPathBridge(emitter, `${bridgeTwin(name)}Result`, expr)
   }
   if (isFdBridge(name)) {
-    return emitFdBridge(emitter, name, expr)
+    return emitFdBridge(emitter, `${bridgeTwin(name)}Result`, expr)
   }
   if (name === "readBytesSync") {
     emitter.declareType(ARRAY_TYPE)
@@ -1053,28 +1054,6 @@ export const emitIdentifierBuiltinCall = (emitter: Emitter, expr: Node, name: st
       `call i32 ${emitter.useRuntime("nish_append_file")}(${stringArgs(emitter, expr)})`
     )
     return emitStatusResult(emitter, emitter.typeOf(expr), "", status, expr)
-  }
-  // runtime-os.c's errno answers, an `i32` in either number mode as
-  // `readStdin`'s is.
-  if (name === "renameSync") {
-    return emitter.fn.emitValue(`call i32 ${emitter.useRuntime("nish_rename")}(${stringArgs(emitter, expr)})`)
-  }
-  if (name === "unlinkSync") {
-    return emitter.fn.emitValue(`call i32 ${emitter.useRuntime("nish_unlink")}(${stringArgs(emitter, expr)})`)
-  }
-  // The mode is an `i32` beside the path.
-  if (name === "mkdirSyncMode") {
-    const args = expr.children[1].children
-    const path = emitter.emitExpression(args[0])
-    const mode = emitter.emitExpression(args[1])
-    return emitter.fn.emitValue(`call i32 ${emitter.useRuntime("nish_mkdir_mode")}(i8* ${path}, i32 ${mode})`)
-  }
-
-  // WP14 D4: the two host calls a self-hosted driver needs to link its output.
-  if (name === "mkdirSync") {
-    return emitter.fn.emitValue(
-      `call zeroext i1 ${emitter.useRuntime("nish_mkdir")}(${stringArgs(emitter, expr)})`
-    )
   }
   // The array header goes straight to the runtime, which builds the C vector
   // from it. The status is an `i32`, so `--number-mode f64` widens it the way
@@ -1186,16 +1165,6 @@ export const emitIdentifierBuiltinCall = (emitter: Emitter, expr: Node, name: st
   if (name === "setIdlePriority") {
     return emitter.fn.emitValue(`call i32 ${emitter.useRuntime("nish_set_idle_priority")}()`)
   }
-  // One call answering the array header, which may be null. The same shape as
-  // `realpathSync` one type up: the checker typed it `string[] | null` and
-  // an ordinary null compare narrows it, so nothing here has to know that a
-  // nullable array is a nullable pointer.
-  if (name === "readdirSync") {
-    emitter.declareType(ARRAY_TYPE)
-    return emitter.fn.emitValue(
-      `call ${ARRAY_STRUCT}* ${emitter.useRuntime("nish_readdir")}(${stringArgs(emitter, expr)})`
-    )
-  }
   // One call, an `i64`, and no arguments to emit.
   if (name === "monotonicNanos") {
     return emitter.fn.emitValue(`call i64 ${emitter.useRuntime("nish_monotonic_nanos")}()`)
@@ -1213,24 +1182,11 @@ export const emitIdentifierBuiltinCall = (emitter: Emitter, expr: Node, name: st
       `call zeroext i1 ${emitter.useRuntime("nish_is_dir")}(${stringArgs(emitter, expr)})`
     )
   }
-  // WP19 R1: one call, and the runtime's null is already the language's, down
-  // to the LLVM type.
-  if (name === "realpathSync") {
-    return emitter.fn.emitValue(
-      `call i8* ${emitter.useRuntime("nish_realpath")}(${stringArgs(emitter, expr)})`
-    )
-  }
   if (name === "getenv") {
     return emitter.fn.emitValue(`call i8* ${emitter.useRuntime("nish_getenv")}(${stringArgs(emitter, expr)})`)
   }
-  // WP34 N3: runtime-host.c. `statMtimeSync` answers the runtime's double as
-  // it is, NaN included; the fd and the signal number are `i32` in either
+  // WP34 N3: runtime-host.c. The fd and the signal number are `i32` in either
   // number mode, so nothing is widened.
-  if (name === "statMtimeSync") {
-    return emitter.fn.emitValue(
-      `call double ${emitter.useRuntime("nish_stat_mtime")}(${stringArgs(emitter, expr)})`
-    )
-  }
   if (name === "signalFd") {
     return emitter.fn.emitValue(`call i32 ${emitter.useRuntime("nish_signal_fd")}()`)
   }
@@ -1239,13 +1195,8 @@ export const emitIdentifierBuiltinCall = (emitter: Emitter, expr: Node, name: st
     return emitter.fn.emitValue(`call i32 ${emitter.useRuntime("nish_read_signal")}(i32 ${fd})`)
   }
   // #386: runtime-host.c's RT-9 primitives, each one call whose answer is the
-  // language's as it is: the packed owner and mode and the uid are `i64` in
-  // either number mode, and `access(X_OK)` is a `bool`.
-  if (name === "lstatOwnerModeSync") {
-    return emitter.fn.emitValue(
-      `call i64 ${emitter.useRuntime("nish_lstat_owner_mode")}(${stringArgs(emitter, expr)})`
-    )
-  }
+  // language's as it is: the uid is an `i64` in either number mode, and
+  // `access(X_OK)` is a `bool`.
   if (name === "geteuid") {
     return emitter.fn.emitValue(`call i64 ${emitter.useRuntime("nish_euid")}()`)
   }
@@ -1281,22 +1232,6 @@ export const emitIdentifierBuiltinCall = (emitter: Emitter, expr: Node, name: st
   // the language's answer as it is.
   if (name === "readStdin") {
     return emitNetCall(emitter, expr, name)
-  }
-  // WP44, runtime-os.c. `fileReadAt` is `netRead` with an `i64` position, so
-  // it takes the same range check; `fileSize` answers an `i64`, and the other
-  // two an `i32`, as they are.
-  if (name === "fileReadAt") {
-    return emitNetCall(emitter, expr, name)
-  }
-  if (name === "fileOpen") {
-    return emitter.fn.emitValue(
-      `call i32 ${emitter.useRuntime("nish_file_open")}(${stringArgs(emitter, expr)})`
-    )
-  }
-  if (name === "fileSize" || name === "fileClose") {
-    const fd = emitter.emitExpression(firstArgument(expr))
-    const result = name === "fileSize" ? "i64" : "i32"
-    return emitter.fn.emitValue(`call ${result} ${emitter.useRuntime(netSymbol(name))}(i32 ${fd})`)
   }
   if (name === "waitStdin") {
     const timeout = emitter.emitExpression(firstArgument(expr))
@@ -1593,52 +1528,55 @@ export const identifierBuiltinCalleesNamed = (
     out.push("nish_read_bytes")
     return out
   }
-  if (name === "fileOpenResult") {
+  // Either name of a file builtin calls its `…Result` bridge's entry (#2981),
+  // one branch per pair so tests/run.js's callee scan reads both names;
+  // `fileReadAt` checks its range as `netRead` does.
+  if (name === "fileOpen" || name === "fileOpenResult") {
     out.push("nish_file_open")
     return out
   }
-  if (name === "fileReadAtResult") {
+  if (name === "fileReadAt" || name === "fileReadAtResult") {
     out.push("nish_file_read_at")
     out.push("nish_panic_slice")
     return out
   }
-  if (name === "fileSizeResult") {
+  if (name === "fileSize" || name === "fileSizeResult") {
     out.push("nish_file_size")
     return out
   }
-  if (name === "fileCloseResult") {
+  if (name === "fileClose" || name === "fileCloseResult") {
     out.push("nish_file_close")
     return out
   }
-  if (name === "lstatOwnerModeSyncResult") {
+  if (name === "lstatOwnerModeSync" || name === "lstatOwnerModeSyncResult") {
     out.push("nish_lstat_owner_mode_into")
     return out
   }
-  if (name === "statMtimeSyncResult") {
+  if (name === "statMtimeSync" || name === "statMtimeSyncResult") {
     out.push("nish_stat_mtime_into")
     return out
   }
-  if (name === "renameSyncResult") {
+  if (name === "renameSync" || name === "renameSyncResult") {
     out.push("nish_rename")
     return out
   }
-  if (name === "unlinkSyncResult") {
+  if (name === "unlinkSync" || name === "unlinkSyncResult") {
     out.push("nish_unlink")
     return out
   }
-  if (name === "mkdirSyncResult") {
+  if (name === "mkdirSync" || name === "mkdirSyncResult") {
     out.push("nish_mkdir_status")
     return out
   }
-  if (name === "mkdirSyncModeResult") {
+  if (name === "mkdirSyncMode" || name === "mkdirSyncModeResult") {
     out.push("nish_mkdir_mode")
     return out
   }
-  if (name === "readdirSyncResult") {
+  if (name === "readdirSync" || name === "readdirSyncResult") {
     out.push("nish_readdir_list")
     return out
   }
-  if (name === "realpathSyncResult") {
+  if (name === "realpathSync" || name === "realpathSyncResult") {
     out.push("nish_realpath_into")
     return out
   }
@@ -1646,26 +1584,10 @@ export const identifierBuiltinCalleesNamed = (
     out.push("nish_append_file")
     return out
   }
-  if (name === "renameSync") {
-    out.push("nish_rename")
-    return out
-  }
-  if (name === "unlinkSync") {
-    out.push("nish_unlink")
-    return out
-  }
-  if (name === "mkdirSyncMode") {
-    out.push("nish_mkdir_mode")
-    return out
-  }
   // `writeBytes` checks its range as `netWrite` does.
   if (name === "writeBytes") {
     out.push("nish_write_bytes")
     out.push("nish_panic_slice")
-    return out
-  }
-  if (name === "mkdirSync") {
-    out.push("nish_mkdir")
     return out
   }
   if (name === "spawnSync") {
@@ -1720,10 +1642,6 @@ export const identifierBuiltinCalleesNamed = (
     out.push("nish_set_idle_priority")
     return out
   }
-  if (name === "readdirSync") {
-    out.push("nish_readdir")
-    return out
-  }
   if (name === "monotonicNanos") {
     out.push("nish_monotonic_nanos")
     return out
@@ -1749,14 +1667,6 @@ export const identifierBuiltinCalleesNamed = (
     out.push("nish_getenv")
     return out
   }
-  if (name === "realpathSync") {
-    out.push("nish_realpath")
-    return out
-  }
-  if (name === "statMtimeSync") {
-    out.push("nish_stat_mtime")
-    return out
-  }
   if (name === "signalFd") {
     out.push("nish_signal_fd")
     return out
@@ -1767,10 +1677,6 @@ export const identifierBuiltinCalleesNamed = (
   }
   if (name === "secureZero") {
     out.push("nish_wipe")
-    return out
-  }
-  if (name === "lstatOwnerModeSync") {
-    out.push("nish_lstat_owner_mode")
     return out
   }
   if (name === "geteuid") {
@@ -1789,19 +1695,10 @@ export const identifierBuiltinCalleesNamed = (
     panicTailCallees(out)
     return out
   }
-  // `readStdin` checks its range as `netRead` does; the rest are one call each.
+  // `readStdin` checks its range as `netRead` does.
   if (name === "readStdin") {
     out.push("nish_read_stdin")
     out.push("nish_panic_slice")
-    return out
-  }
-  if (name === "fileReadAt") {
-    out.push("nish_file_read_at")
-    out.push("nish_panic_slice")
-    return out
-  }
-  if (name === "fileOpen" || name === "fileSize" || name === "fileClose") {
-    out.push(netSymbol(name))
     return out
   }
   if (name === "waitStdin") {

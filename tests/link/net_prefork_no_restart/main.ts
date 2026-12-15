@@ -20,13 +20,15 @@ import { PREFORK_STOPPED, PREFORK_WORKERS_EXITED, PreforkConfig, preforkArgs, pr
 /** This process's pid on Linux, from `/proc/self`; 0 elsewhere. */
 const selfPid = (): i32 => {
   const self = realpathSync("/proc/self");
-  return self !== null ? parseInt(self.substring(6)) : 0;
+  if (self.isErr()) {
+    return 0;
+  }
+  return parseInt(self.value.substring(6));
 };
 
 /** This program's path, for running it again. */
 const selfPath = (): string => {
-  const exe: string | null = platform === "linux" ? realpathSync("/proc/self/exe") : null;
-  return exe !== null ? exe : process.argv[0];
+  return platform === "linux" ? realpathSync("/proc/self/exe").unwrapOr(process.argv[0]) : process.argv[0];
 };
 
 /** Sleep `ms` milliseconds on an empty poll loop. */

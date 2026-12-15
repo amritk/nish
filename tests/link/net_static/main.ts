@@ -68,11 +68,11 @@ const put = (path: string, text: string): boolean => writeFileSync(path, text).i
  * false when a write fails.
  */
 const writeFixtures = (): boolean => {
-  mkdirSync("build")
-  mkdirSync("build/link")
-  mkdirSync("build/link/net_static")
-  mkdirSync(WWW)
-  mkdirSync(`${WWW}/sub`)
+  mkdirSync("build").isOk()
+  mkdirSync("build/link").isOk()
+  mkdirSync("build/link/net_static").isOk()
+  mkdirSync(WWW).isOk()
+  mkdirSync(`${WWW}/sub`).isOk()
   return (
     put(`${WWW}/index.html`, "<h1>home</h1>\n") &&
     put(`${WWW}/page.html`, "<p>page</p>\n") &&
@@ -365,7 +365,7 @@ const changedChecks = (t: Suite, rig: StaticRig, key: Secret<u8[]>): void => {
   const third: string = h1(rig, key, port, "GET", "/static/data.json", "")
   expect(t, "changed file: rewritten at the same size, the new bytes are served", third, "200", `{"v":33}\n`, ["content-length", "9"])
   t.ok("changed file: at the same size, with a new ETag", fieldOf(third, "etag") !== fieldOf(second, "etag") && fieldOf(third, "etag").startsWith(`"9-`))
-  unlinkSync(`${WWW}/data.json`)
+  unlinkSync(`${WWW}/data.json`).isOk()
   const gone: string = h1(rig, key, port, "GET", "/static/data.json", "")
   t.ok("changed file: removed, it is not found", statusOf(gone) === "404" && !rig.files.refused)
   // Put back, so the carriers after this ask for every type.

@@ -335,10 +335,11 @@ const hasEntry = (name: string, source: string): boolean =>
 
 /** Every `<name>.ts` in `tests/cases`, sorted, with the extension removed. */
 const caseNames = (): string[] => {
-  const entries = readdirSync(CASES);
-  if (entries === null) {
+  const listed = readdirSync(CASES);
+  if (listed.isErr()) {
     panic(`cannot list ${CASES} (run this from the repository root)`);
   }
+  const entries: string[] = listed.value;
   const names: string[] = [];
   for (const entry of entries) {
     if (entry.endsWith(".ts")) {
@@ -350,10 +351,11 @@ const caseNames = (): string[] => {
 
 /** Every `tests/link/<name>/` that holds a `main.ts`, sorted — the entry is what makes it a case. */
 const linkNames = (): string[] => {
-  const entries = readdirSync(LINKS);
-  if (entries === null) {
+  const listed = readdirSync(LINKS);
+  if (listed.isErr()) {
     panic(`cannot list ${LINKS} (run this from the repository root)`);
   }
+  const entries: string[] = listed.value;
   const names: string[] = [];
   for (const entry of entries) {
     if (readFileSync(`${LINKS}/${entry}/main.ts`).isOk()) {
@@ -632,7 +634,7 @@ const runtimeObjects = (tools: Tools, threaded: boolean, range: boolean): string
     return built;
   }
   const objects: string[] = [];
-  let ok = mkdirSync(dir);
+  let ok = mkdirSync(dir).isOk();
   const sources = runtimeUnits();
   sources.push("tests/driver.c");
   for (const source of sources) {
@@ -912,7 +914,7 @@ const runLinkCase = (t: Suite, tools: Tools, speedLink: string[], name: string):
   const dir = `${LINKS}/${name}`;
   const outDir = `${tools.linkWork}/${name}`;
   const label = `link/${name}`;
-  if (!mkdirSync(outDir)) {
+  if (!mkdirSync(outDir).isOk()) {
     t.fail(label, `cannot create ${outDir}`);
     return;
   }
@@ -979,7 +981,7 @@ const runLinkCase = (t: Suite, tools: Tools, speedLink: string[], name: string):
     }
     const wasmStatus = spawnSyncTo(wasmArgv, `${work}.wasm32.out`, `${work}.wasm32.err`);
     const none: string[] = [];
-    const wasmEntries: string[] = wasmStatus === 0 ? (readdirSync(wasmDir) ?? none) : none;
+    const wasmEntries: string[] = wasmStatus === 0 ? readdirSync(wasmDir).unwrapOr(none) : none;
     let modules = 0;
     for (const file of wasmEntries) {
       if (file.endsWith(".ll")) {
@@ -992,11 +994,12 @@ const runLinkCase = (t: Suite, tools: Tools, speedLink: string[], name: string):
     }
   }
 
-  const entries = readdirSync(outDir);
-  if (entries === null) {
+  const listed = readdirSync(outDir);
+  if (listed.isErr()) {
     t.fail(label, `the compiler wrote no ${outDir}`);
     return;
   }
+  const entries: string[] = listed.value;
   // Every module's text, so that `expected.ir` can be a substring question about
   // the program rather than about whichever file happens to hold the line.
   const all: string[] = [];
@@ -1101,7 +1104,7 @@ const summaryOf = (output: string): i32[] => {
  * ever spliced into shell text.
  */
 const runJobs = (filter: string, compiler: string, shard: i32, shards: i32, jobs: i32): number => {
-  if (!mkdirSync(JOB_WORK)) {
+  if (!mkdirSync(JOB_WORK).isOk()) {
     panic(`cannot create ${JOB_WORK}`);
   }
   const total = shards * jobs;
@@ -1126,7 +1129,7 @@ const runJobs = (filter: string, compiler: string, shard: i32, shards: i32, jobs
       argv.push(arg);
     }
     // `spawn` answers a pid or a negative errno; 0 stands for a directory that could not be made.
-    const pid = mkdirSync(dir) ? spawn(argv) : 0;
+    const pid = mkdirSync(dir).isOk() ? spawn(argv) : 0;
     slices.push(slice);
     dirs.push(dir);
     pids.push(pid);
@@ -1398,7 +1401,7 @@ export const main = (): number => {
   if (readFileSync(compiler).isErr()) {
     panic(`cannot read the compiler ${compiler} (run this from the repository root, after \`npm run build\`)`);
   }
-  mkdirSync("build");
+  mkdirSync("build").isOk();
   if (jobs > 1 && parts > 1) {
     panic(`--part names one child's share of a slice; pass --jobs 1 with it, not --jobs ${jobs}`);
   }
@@ -1409,7 +1412,7 @@ export const main = (): number => {
   // `--work`), so no child removes a fixture another is opening.
   let fixtures = "";
   if (!workGiven) {
-    if (!mkdirSync(CASE_WORK)) {
+    if (!mkdirSync(CASE_WORK).isOk()) {
       panic(`cannot create ${CASE_WORK}`);
     }
     fixtures = prepareFileCases("build");
@@ -1423,7 +1426,7 @@ export const main = (): number => {
   }
   const work = `${base}/nish-cases`;
   const linkWork = `${base}/nish-link`;
-  if (!mkdirSync(base) || !mkdirSync(work)) {
+  if (!mkdirSync(base).isOk() || !mkdirSync(work).isOk()) {
     panic(`cannot create ${work}`);
   }
   // `build/test` is not this runner's directory — it is `tests/run.js`'s, which
@@ -1432,7 +1435,7 @@ export const main = (): number => {
   // them has to provide it or they fail at their first `writeFileSync`. This
   // runner passed for days on a tree where an earlier `npm test` had left the
   // directory behind, and failed the moment CI ran it on a clean checkout.
-  if (!mkdirSync(CASE_WORK)) {
+  if (!mkdirSync(CASE_WORK).isOk()) {
     panic(`cannot create ${CASE_WORK}`);
   }
   // The link work directory starts empty, because a stale module left by an
@@ -1441,7 +1444,7 @@ export const main = (): number => {
   // the tool for that here for the same reason `env(1)` answers `.env`: a POSIX
   // utility stands in for the builtin the language does not have.
   const cleaned = spawnSyncTo(["rm", "-rf", linkWork], `${work}/rm.out`, `${work}/rm.err`) === 0;
-  const linkReady = cleaned && mkdirSync(linkWork);
+  const linkReady = cleaned && mkdirSync(linkWork).isOk();
 
   const tools = new Tools(
     probe(work, "clang"),
