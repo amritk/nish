@@ -57408,7 +57408,9 @@ if (!only || "std_compress_node".includes(only)) {
 // expected.out, the edges of `dst` and of the source window) is run again with
 // `--emit`, and every member it prints, for each named case in check.mjs's
 // CASES, must gunzip under Node's zlib and Python's gzip to the input on its
-// line; a missing case or a repeat 32,768 bytes back left unmatched fails it.
+// line; a missing case, a repeat 32,768 bytes back left unmatched, no 258-byte
+// match in `m258` or `a64k`, or a python3 that runs and fails fails it. A
+// python3 not on the path is a counted skip.
 if (!only || "std_gzip_into".includes(only)) {
   const gzipIntoCheck = await import(pathToFileURL(path.join(linkDir, "std_gzip_into", "check.mjs")).href)
   const exe = path.join(buildDir, "link", "std_gzip_into", "app")
@@ -57416,10 +57418,13 @@ if (!only || "std_gzip_into".includes(only)) {
     const emitted = spawnSync(exe, ["--emit"], { cwd: root, encoding: "utf8", maxBuffer: 64 * 1024 * 1024, timeout: 120_000 })
     const judged = gzipIntoCheck.judge(String(emitted.stdout ?? ""))
     check(
-      `link/std_gzip_into: each of the ${gzipIntoCheck.CASES.length} members gzipInto writes (the 32 KB window's edge, the 258-byte match's, a feed, 300 seeded inputs) gunzips to its input under Node's zlib and, where python3 is installed, Python's gzip`,
+      `link/std_gzip_into: each of the ${gzipIntoCheck.CASES.length} members gzipInto writes (the 32 KB window's edge, the 258-byte match's, a feed, 300 seeded inputs) gunzips to its input under Node's zlib and, where python3 is installed, Python's gzip, and m258 and a64k each hold a 258-byte match`,
       emitted.status === 0 && judged.lines === gzipIntoCheck.CASES.length && judged.problems.length === 0,
       judged.problems.join("\n") || `${judged.lines} lines; ${shown(emitted)}`
     )
+    if (judged.pythonAbsent) {
+      skip("skipped: link/std_gzip_into: python3 is not installed, so only Node's zlib judged the members")
+    }
   } else {
     skip("skipped: link/std_gzip_into: no native program to compress with")
   }
