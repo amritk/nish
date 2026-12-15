@@ -20,7 +20,7 @@ stages:
         status: completed
       - id: bench
         content: Bench each candidate against main in one run each, and record the table with the commit main can reach
-        status: pending
+        status: completed
   - id: measure-wait
     title: uring measure S2 — the EXT_ARG wait
     goal: docs/BENCHMARKS.md records a candidate whose nish_uring_wait_direct answers -EOPNOTSUPP, so waits sleep on nish_uring_fd, against main at the default rate and with --batch, with the strace mix of epoll_wait, eventfd reads and io_uring_enter.
