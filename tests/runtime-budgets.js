@@ -1163,8 +1163,13 @@ const RUNTIME_SHM_TEXT_BUDGET = 3072
  * `nish_uring_poll` 825, the first pass of a wait out of line; `nish_uring_wait` 1,143 →
  * 423, which calls it; `nish_uring_drain_efd` 119; `ur_top_up` +17, `ur_service` -2.
  * Raised to 12,544, the next 256-byte boundary, leaving 128.
+ * **12,974 bytes** on 2026-12-15 with clang 18.1.3 on linux-x64, once the enters are counted by
+ * cause, `IORING_SETUP_NO_SQARRAY` is asked for with a fallback, and an unrestricted ring is
+ * entered by its registered index (NURING-69): `ur_sys_enter` 185, `nish_uring_stats` +129,
+ * `ur_make_ring` +124, `ur_free_ring` +69, `ur_setup_flags` +30, `ur_enter` -13.
+ * Raised to 13,056, the next 256-byte boundary, leaving 82.
  */
-const RUNTIME_URING_TEXT_BUDGET = 12544
+const RUNTIME_URING_TEXT_BUDGET = 13056
 /**
  * Ceiling on the sum of the `.text*` sections of `clang -Oz -c runtime/runtime-region.c`
  * -- the regions of docs/wp46-long-running-memory.md (stage 1, the runtime): the handle
