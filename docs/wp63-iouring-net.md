@@ -590,6 +590,33 @@ more that leaves every slot 64 generations, so a wide set has 16 rings of
 (NURING-54). A listener under `--sandbox` takes rings made before its filter,
 at the narrow width.
 
+### 5.7 The per-completion and send paths (#3189)
+
+*Measured on 2026-12-15, nothing kept.* Five changes to the ring layer's
+hot loop were tried, each alone, against the 10,000-connection baseline of
+#3189 ([`docs/BENCHMARKS.md`](BENCHMARKS.md#the-per-cqe-and-send-path-candidates-3189)
+has every figure):
+
+| candidate | what it changed | result | why |
+| --- | --- | --- | --- |
+| A | `ur_catch_up` stores each ring's provided-buffer tail once per poll, not once per buffer | rejected | user µs −8.1% against the base in one run (band 2.6%), +10.2% in a 7-round rerun (band 0.9%); callgrind inside the base's own band |
+| B | `ur_reap` loads the CQ mask and tail once, reloading the tail only when the head meets it | rejected | user µs −1.2%, inside a 4.1% band |
+| C | `nr_send` finds the slot once (queued bytes and send in one call); `nish_net_write2` likewise | rejected | +12.5 instructions a request in the send path (201.5 against 189.0, the same in both base runs); its timed run (+12.4%) is not attributed to it, as `ref` moved in that run (1.93 µs against 2.47 and 2.45) |
+| E | `nr_pump` drops its trailing pass that answers 0 | rejected unbuilt | that pass's catch-up gives the lent buffers back; without it `nish_uring_sleep_ms` answers 0 and a batch window sleeps a poll slice |
+| F | `nr_pump` reads events without the `NR_EVENTS` array | rejected unbuilt | about 50 instructions a request on a generous estimate (the event's 11.0 of stores and 39.0 on the lines of `nr_dispatch` that read it, compares included), under the base's own bands of 71.0 (ring runtime) and 163.8 (process); the alternative is a callback into `nr_*` state from inside a reap |
+
+No candidate changes the number of `io_uring_enter` calls a request (every
+system call in a window is one, counted by the runtime's counter and by
+`strace -f`). The server's user time is about 2 µs of 13 to 16 a
+request on that day, and the code these candidates change lies inside the
+ring runtime's 858.1 to 929.1 instructions of about 10,000: below what 5 to
+7 interleaved rounds can resolve. The bounds and generation checks in
+`ur_complete`, and `nr_dispatch`'s kind, slot and open checks, read their
+own completion or its connection, so none can run once per batch.
+`nr_dispatch`'s ring bound and table check give one answer per ring, but
+one event array mixes rings, so checking them once per ring would need a
+per-ring walk or F's callback; the BENCHMARKS.md record lists them all.
+
 ## 6. The sandbox
 
 ### 6.1 Today

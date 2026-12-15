@@ -128,7 +128,10 @@ const MEET_LIMIT = 8
 // the fits from FIT_FROM to the first return, and the ease check only its
 // pose and aim columns, so each fails on its own edit.
 const ABRUPT = [
-  ["return Math.abs(aim - next) < SNAP ? aim : next", "return Math.abs(aim - next) < SNAP ? aim : aim"],
+  [
+    "return Math.abs(aim - next) < SNAP ? aim : next",
+    "return Math.abs(aim - next) < SNAP ? aim : next * 0.0 + aim",
+  ],
   ["const MISS_LIMIT: f64 = 3.0", "const MISS_LIMIT: f64 = 1.0"],
   ["const MEET_LIMIT: f64 = 8.0", "const MEET_LIMIT: f64 = 1.0"],
 ]

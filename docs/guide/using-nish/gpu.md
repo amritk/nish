@@ -34,6 +34,9 @@ bash scripts/fetch-gfx.sh
 NISH_GFX_PREFIX=build/gfx/linux-x86_64 nish examples/gfx/triangle.ts --link build/triangle
 ```
 
+A Windows build draws with Direct3D 12: `scripts/fetch-gfx.sh --target
+x86_64-w64-windows-gnu` fetches the Windows libraries on Linux, and
+[Cross-compiling](cross-compiling.md#a-program-that-draws) has the rest.
 A `--target wasm32` build draws too, in a web page, over the browser's own
 WebGPU: see [In the browser](#in-the-browser). A `wasi` build of a program
 that imports `nish/gpu` is refused.

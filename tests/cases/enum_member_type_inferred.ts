@@ -36,9 +36,10 @@ class Box<T> {
 
 export const test = (): number => {
   const a: Kind.Array = array();
+  const b: Kind.Array = array();
   const c = a === Kind.Array;
-  let t = c ? a : a;
-  t = c ? (c ? a : a) : a;
+  let t = c ? a : b;
+  t = c ? (c ? b : a) : a;
   const xs = [a, t];
   xs.push(Kind.Array);
   const m: Kind.Array[] | null = c ? xs : null;
@@ -46,7 +47,7 @@ export const test = (): number => {
   ys.push(t);
   const zs = wrap([a]);
   zs.push(Kind.Array);
-  const u = id(c ? a : a);
+  const u = id(c ? a : b);
   let fromCall = array();
   const p: Kind.Array = tag(3, (Kind.Array));
   const q: Kind.Array = tag(4, fromCall);

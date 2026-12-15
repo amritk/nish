@@ -132,7 +132,7 @@ export const fuzzOne = (data: u8[]): void => {
     return
   }
   const config: i32 = toI32(data[0])
-  const d: WsDecoder = new WsDecoder(config % 2 === 1, pickLimit(config))
+  const d: WsDecoder = new WsDecoder(config % 2 !== 0, pickLimit(config))
   const mask: u8[] = [data[1], data[2], data[3], data[4]]
   let at: i32 = 5
   let piece: i32 = 0

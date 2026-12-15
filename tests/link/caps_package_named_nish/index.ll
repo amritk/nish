@@ -18,7 +18,7 @@ cond.false:
   br label %cond.end
 
 cond.end:
-  %2 = phi i32 [ 3, %cond.true ], [ 3, %cond.false ]
+  %2 = phi i32 [ 3, %cond.true ], [ 4, %cond.false ]
   call void @nish_arena_release(i64 %arena.mark)
   ret i32 %2
 }

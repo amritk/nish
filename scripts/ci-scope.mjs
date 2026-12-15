@@ -302,6 +302,40 @@ export const LANES = [
     inert: [...INERT, "CHANGELOG.md", "changelog/**"],
   },
   {
+    name: "gfx_windows",
+    jobs: ["gfx-windows-link", "gfx-windows"],
+    names: ["gfx windows cross-link (ubuntu-latest, mingw-w64)", "gfx (windows-latest, WARP)"],
+    // An estimate until a run records the two jobs: SDL's mingw build and
+    // three links on ubuntu, then three runs on windows-latest.
+    minutes: 8,
+    // The one lane that links for x86_64-w64-windows-gnu against SDL and
+    // wgpu-native and draws on DX12, so a pull request that changes the gfx
+    // runtime, std/gpu, std/gfx or the link recipe still runs it. The ubuntu
+    // job runs tests/run.js "gfx windows"; the Windows job runs
+    // tests/gfx/windows-readback.mjs and tests/gfx/sprite-pixels.mjs from the
+    // artifact the first job uploads, with no checkout.
+    pullRequests: false,
+    pullRequestPaths: [
+      "runtime/gfx/**",
+      "runtime/page-gfx.mjs",
+      "runtime/page.mjs",
+      "runtime/page-socket.mjs",
+      "std/gpu/**",
+      "std/gfx/**",
+      "std/gfx.ts",
+      "scripts/build.sh",
+      "scripts/fetch-gfx.sh",
+      "tests/gfx/**",
+      "tests/gfx.js",
+      "tests/typecheck.js",
+      "src/c-symbols.ts",
+      "src/run-cache.ts",
+    ],
+    reads: [...COMPILER, ...RUN_JS, "bench/**", "examples/**"],
+    unread: RUN_JS_UNREAD,
+    inert: [...INERT, "CHANGELOG.md", "changelog/**"],
+  },
+  {
     name: "windows",
     jobs: ["windows-native"],
     names: ["windows (windows-latest, native)"],

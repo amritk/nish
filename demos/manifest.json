@@ -3,32 +3,32 @@
     {
       "name": "fluid",
       "raw": 70472,
-      "gzip": 33264,
-      "gzipSha256": "ba067b9d0b54c77702c7bb7bdf4d11ec2044947fb0019a09406f83bae254bcfc"
+      "gzip": 33242,
+      "gzipSha256": "b7dae0baebdbd9131d52f032def1fef12cbc7f1fc9f1f2d09a8f6a94fe5f138b"
     },
     {
       "name": "raytrace",
-      "raw": 65017,
-      "gzip": 33625,
-      "gzipSha256": "5d8753a1a21434b2ba37f094bfd9ce53ea2057bbecb50f435495d8c6b65205a7"
+      "raw": 65010,
+      "gzip": 33621,
+      "gzipSha256": "4b11918cd34ee6e816e962371fcbe0bb01385bbdf5efcbbd11390e41856520ea"
     },
     {
       "name": "nave",
-      "raw": 68428,
-      "gzip": 34052,
-      "gzipSha256": "0bea716d41e2ad79e4a1e685f8e3a5594a7d437d6e34c4f87d1dccae2d8e58dc"
+      "raw": 68432,
+      "gzip": 34045,
+      "gzipSha256": "4eb0ba947cd083af27a8462251893858f42640a45548ba87bf7bf6d6cc3a9096"
     },
     {
       "name": "arena",
       "raw": 93504,
-      "gzip": 42452,
-      "gzipSha256": "301b8a1d46b482207c1b63dbf63a026d1704530309056e62c7ac917377c21a38"
+      "gzip": 42418,
+      "gzipSha256": "0829c4c3ca036b3034c4f151e998e1b60714ede455d63177d03a084fb109eff8"
     },
     {
       "name": "trails",
       "raw": 97256,
-      "gzip": 42389,
-      "gzipSha256": "dee5f0b4a056b1d675e84cde3ba6d2c1074588d6c236f9385bfb9f72058af022"
+      "gzip": 42431,
+      "gzipSha256": "edafabf762fc98a1436f9362fec3f266f2f5d7964380981a59b47fc6ced65f21"
     }
   ],
   "inputs": {
@@ -40,7 +40,7 @@
     "examples/gfx/demos/fluid-kernel.ts": "69e5c79236e77ef333ef2f290fd9ac4fd8352a74d32928f0f9e9d8f7266b977d",
     "examples/gfx/demos/fluid-run.ts": "920b143bca039ab2bb75aee62889d3ea8a0a3f78d8212185a06cc76d841299cf",
     "examples/gfx/demos/gallery-list.mjs": "c552fbe3afaf3f33ca73bc751454a2259d9ffa03a1a50622b73790f4c15d1232",
-    "examples/gfx/demos/harness.ts": "86b97d4fe6136d354ac1d1596a869fa6e21ee0ca8c408e159319a49fa8d7bb2a",
+    "examples/gfx/demos/harness.ts": "eef41b97b7f909278c06e931cbd7b33efca9b7fcdec272d13a4c9cf0d4f7727c",
     "examples/gfx/demos/hud.ts": "ec1e581d2a3b3b1f8b5fd1e5320ac533734f039eab3892f88ec81bb2a7d689e2",
     "examples/gfx/demos/nave-camera.ts": "02f4f29d0a02b09e5064e0a56e4388ffcb25cd3c6675e67682d16770149c1c94",
     "examples/gfx/demos/nave-run.ts": "3ab31ad70cb2548277e8d78ce1f77be3b3cb574be0bd4b166adc662dc5f4335a",
@@ -71,7 +71,7 @@
     "runtime/runtime-cross.c": "feb4cdb814a0bc3cdeb2ffddbe06fa53f8ec631950b1c90b5af79d024126543b",
     "runtime/runtime-parallel.c": "3e6a1b1ba1d1d399d011d52af22f8c55edfbb4d94ce57429b871d6b40a2fa9cb",
     "runtime/runtime-wasm.c": "f7fe933eee94c281bc5f44db381b36bb06d4c68e6dc97dda308d3ce775596559",
-    "scripts/build.sh": "492026b26f85b89426451d016633a083ef6852c8b1ba9c61f73f70b9254f9ab0",
+    "scripts/build.sh": "06aa976878fe55c7f9c1f1e7cf2f794b1ef98e1e54dd82cdb75dbe55a58c801f",
     "src/page-modules.ts": "1b4ee9f7ffca60a613f15f659a89a82c8fd0d8c5423ab4a2f22f8f0e5a85f052",
     "std/base64.ts": "7489f127207ef1ebeef2d208c09a1f756a5f44271f5cd81f998a13feefec3efe",
     "std/gfx.ts": "5d704a28b3aa472f7c231532443435faf4ad787e7a85139ceb72596ca4144ccf",
@@ -101,12 +101,12 @@
     "std/threads.ts": "9e9bf71c109c891fcb703c7981729bf70013d508f2ddfc823b2d45b21684dce7"
   },
   "outputs": {
-    "index.html": "a3ed33c385a97f50d80ac008da19684a9b0e66d2af7b8b989fbd9b7e4f2520d5",
-    "fluid.html": "1877b35976ceb6aa4f212085d99182770361d69854f094418812a8add339c289",
-    "raytrace.html": "438320d7c7352da3ff5e847f15f0ccf3d16d6c57e21997d761a66d35086ea8ba",
-    "nave.html": "ab05406627e2492c8108df5d843817a4f65506387ba721e227dcce0d7fb437e6",
-    "arena.html": "5d824d423463a6bcb77fc6488ac12b9ca84f5b02063c650292cd4c906b7b039f",
-    "trails.html": "d40bc44b3ce11d61ad27aef5a7c5f76e50b7f503cbe45ea869be52b76d1bb4b3",
+    "index.html": "d993eeca2659ca3dd2bf8239f9607d7d23db0644f0624f503f77459a480b4cd3",
+    "fluid.html": "b945ea27fdb68cfbb68bda3375b07c619b14cd1154eba24a90e147a3cb465b95",
+    "raytrace.html": "53e142c525f85abe4e7b1fac2ec2441d4ede9e3ce52c94cead0072a2978a51a8",
+    "nave.html": "59a03378404d8c616b358d5d036b2532bdca9ec55ad33c6818c547206f5e5599",
+    "arena.html": "f2f32a23a32210126a00bafde03ecf0dbba74bd3a53d16ba474d527e4d706da3",
+    "trails.html": "2e9cbde0d373ee8e64cb7fd82f43dba0ac5c8efc9ebeba8fda9e445f1c6e1e58",
     "gallery.mjs": "f721b54419c610cb846a6241ab6c86615096a7b04935e5f70a615cb0bcf6ed18",
     "coi-sw.js": "66f986a65673b972eeab996bcb14458bf446f0c7b3cbfa449d597bb038910182",
     "_headers": "c5764968005a3a6aa99085fa758970dcfaad7924e577fcc53f6b4873a0b0ab07",
@@ -119,15 +119,15 @@
     "nish/page-gfx.mjs": "46cf0aeb3391f3dbd0e37cb9afcb5678a4e3fa8f5b637209c119b71f2b4bc5dc",
     "nish/page-socket.mjs": "17df201b599a24388039be0cac4b4f54c61f3c0a578460e4e3b651d45dab3e29",
     "nish/page.mjs": "18c0fc4870d63962206a453b1b7b448b41970cac02c6b8a8314d59779dbe8ebd",
-    "fluid.wasm": "f3a880aac830d3013715402c2eaef4027af555cf0acc27ca3a50504e6bd4c9c9",
+    "fluid.wasm": "d68b858a2cb56cfd2944ff317080bc1cac152dccfa02e3a1a6c37d01baaaaca2",
     "fluid.mjs": "8caa7a2a12514cb18e1c7e5d6bec0681ef61029e6d847787b3a0f4bc956182cf",
-    "raytrace.wasm": "9632c2f6b9c75d4f6a98014e9b4c8c9a9c55cd3dddb0c4fd2f344d5b435edb65",
+    "raytrace.wasm": "a61a536f99f624abc88b6c278f4134ea37ee00fb3b0ea8836281ec5593ffdf31",
     "raytrace.mjs": "f23a6fefbd0163bd487f02eb532f88f1e21c83378fc486a93a0b4b9d35912864",
-    "nave.wasm": "6dad73d1429e07fdd236e9cd4a773bcaacdc071e27cefa40e9bdb204e5164a19",
+    "nave.wasm": "871bd7edb17e57f9a187d479e5b372ec911c4bdc32a7f7818d5d96152c4ca11c",
     "nave.mjs": "1752c0487d9d8bcd3b9485180bd05a735336a5e7ea41de2e09e93a0036c1015a",
-    "arena.wasm": "de98b53596a853acf0826bee790036dcb3b2e252af19cc80a5648bdde65c5990",
+    "arena.wasm": "d9f87219e8a4f253fda7cc60d07a3b7becea7ccec9ca69ce801ad2285d8ca993",
     "arena.mjs": "d6fc534118ff5965ba5d8a659938bbd0ff46edb93cbeebd5186bb89b040f3495",
-    "trails.wasm": "bd0e6eb8c4248e5ffafd7570719e19d30f226f98cb41bbbfc6083419e3a9d969",
+    "trails.wasm": "0941e59f03bf471d1f93f09c99cc460e068adc0e4e5bc77401f977b956f3f29e",
     "trails.mjs": "918c145870a9038ab0a592517dc9a884e92424326bfe5bb5b1cbaec2c3d33027"
   }
 }

@@ -1,6 +1,6 @@
 // The challenge's three queries through `nish/sqlite`, `count` calls each:
 //
-//   main <lookup|feed|feed-cursor-walk|feed-cursor-count|feed-cursor-row|feed-cursor|walk-*[-wide]|notes|notesview|insert|insert-txn> <db> <count>
+//   main <lookup|feed|feed-cursor-walk|feed-cursor-count|feed-cursor-row|feed-cursor|walk-*[-wide]|walk-seek-random|notes|notesview|insert|insert-txn> <db> <count>
 //
 // `bench/sqlite/run.mjs` builds it with `--link` (the speed profile) and runs
 // it beside `twin.c`, the same loop written against SQLite's own API. Each
@@ -43,6 +43,16 @@
 //   a width print one line (docs/sqlite-cursor.md, "Reading consecutive
 //   rows"). Neither twin has a cursor path, and SQL's `WHERE id >= ? LIMIT N`
 //   is a statement step a row, not any of these, so twin.c has no walk-*.
+// - walk-seek-random: SEEKS `seekRowid` calls a call on one cursor over
+//   `users`, opened once on one read transaction before the timed loop, each
+//   id from one fixed-seed xorshift generator over 1 to 2 * USERS: the
+//   table's ids are 1 to USERS with no gap, so half land on a row, spread
+//   over the whole table, and half miss past its last row. A hit folds the
+//   rowid and the username; a miss folds nothing. users is 50,000 rows of
+//   about 45 bytes in three levels on 4 KiB pages (a root of two children, an
+//   interior level, the leaves: read off the seeded file's page headers), so
+//   a seek from the root walks three pages. twin-cursor.c runs the same
+//   seeks with sqlite3BtreeTableMoveto, the call the adapter makes.
 // - notes: the record walk, on a database `twin notes-seed` makes (small,
 //   KB-sized or overflowing rows): one cursor on the notes table, opened
 //   before the timed loop; a call seeks a random id and reads 20 consecutive
@@ -531,6 +541,36 @@ const feedByCursors = (db: Database, f: Fold): i32 => {
   return rows
 }
 
+/** The seeks a walk-seek-random call makes. */
+const SEEKS: i32 = 20
+
+/**
+ * One walk-seek-random call: SEEKS ids from the xorshift state `x` (each in
+ * 1 to 2 * USERS) sought on `users`, each hit's rowid and username folded.
+ * Answers the next state; the rows found are added to `found[0]`, and a seek
+ * or read that failed sets `found[1]`.
+ */
+const seekRandom = (users: Cursor, x0: u32, f: Fold, found: i32[]): u32 => {
+  let x: u32 = x0
+  for (let j: i32 = 0; j < SEEKS; j += 1) {
+    x = x ^ (x << 13)
+    x = x ^ (x >> 17)
+    x = x ^ (x << 5)
+    const id: i64 = toI64(x % toU32(2 * USERS)) + 1
+    const at = users.seekRowid(id)
+    if (at.isErr()) {
+      found[1] = 1
+    } else if (at.value) {
+      found[0] += 1
+      f.add(toU32(id))
+      if (!f.cursorText(users, 1)) {
+        found[1] = 1
+      }
+    }
+  }
+  return x
+}
+
 /** The rows a walk-*-wide call reads. */
 const WIDE: i32 = 5000
 /** The walks, each also run `-wide`. */
@@ -642,7 +682,7 @@ export const main = (): number => {
   const argc: i32 = toI32(process.argv.length)
   if (argc !== 4 && argc !== 5) {
     console.error(
-      "usage: main <lookup|feed|feed-cursor-walk|feed-cursor-count|feed-cursor-row|feed-cursor|walk-*[-wide]|notes|notesview|insert|insert-txn> <db> <count> [vfs]"
+      "usage: main <lookup|feed|feed-cursor-walk|feed-cursor-count|feed-cursor-row|feed-cursor|walk-*[-wide]|walk-seek-random|notes|notesview|insert|insert-txn> <db> <count> [vfs]"
     )
     return 2
   }
@@ -778,6 +818,28 @@ export const main = (): number => {
         }
       }
       t1 = monotonicNanos()
+    } else {
+      failed = count
+    }
+    if (db.endRead().isErr()) {
+      failed += 1
+    }
+  } else if (mode === "walk-seek-random") {
+    if (db.beginRead().isErr()) {
+      return 2
+    }
+    const users = db.openCursor("users", "id,username,created_at")
+    if (users.isOk()) {
+      const found: i32[] = [0, 0]
+      let x: u32 = 2463534242
+      t0 = monotonicNanos()
+      for (let i: i32 = 0; i < count; i += 1) {
+        found[1] = 0
+        x = seekRandom(users.value, x, f, found)
+        failed += found[1]
+      }
+      t1 = monotonicNanos()
+      rows = found[0]
     } else {
       failed = count
     }

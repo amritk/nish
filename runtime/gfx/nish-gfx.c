@@ -580,6 +580,14 @@ NishGfxSurface *nishgfx_surface_create(NishGfxInstance *inst, NishGfxWindow *w) 
     metal.layer = s->metal_view != NULL ? SDL_Metal_GetLayer(s->metal_view) : NULL;
     if (metal.layer != NULL) desc.nextInChain = &metal.chain;
   }
+#elif defined(_WIN32)
+  WGPUSurfaceSourceWindowsHWND win = WGPU_SURFACE_SOURCE_WINDOWS_HWND_INIT;
+  if (strcmp(driver, "windows") == 0) {
+    SDL_PropertiesID props = SDL_GetWindowProperties(w->window);
+    win.hwnd = SDL_GetPointerProperty(props, SDL_PROP_WINDOW_WIN32_HWND_POINTER, NULL);
+    win.hinstance = SDL_GetPointerProperty(props, SDL_PROP_WINDOW_WIN32_INSTANCE_POINTER, NULL);
+    if (win.hwnd != NULL) desc.nextInChain = &win.chain;
+  }
 #else
   SDL_PropertiesID props = SDL_GetWindowProperties(w->window);
   WGPUSurfaceSourceWaylandSurface wayland = WGPU_SURFACE_SOURCE_WAYLAND_SURFACE_INIT;
@@ -753,6 +761,11 @@ NishGfxAdapter *nishgfx_adapter_request(NishGfxInstance *inst, NishGfxSurface *s
   WGPURequestAdapterOptions options = WGPU_REQUEST_ADAPTER_OPTIONS_INIT;
   options.powerPreference = (WGPUPowerPreference)power;
   options.compatibleSurface = surface != NULL ? surface->surface : NULL;
+#ifdef _WIN32
+  /* wgpu-native's Windows build also carries Vulkan and GL; DX12 is the one
+     every Windows 10+ machine has, WARP included, so the pick is pinned. */
+  options.backendType = WGPUBackendType_D3D12;
+#endif
   AdapterAnswer answer;
   memset(&answer, 0, sizeof answer);
   WGPURequestAdapterCallbackInfo info = WGPU_REQUEST_ADAPTER_CALLBACK_INFO_INIT;

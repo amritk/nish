@@ -92,6 +92,12 @@ one of three states:
 | `runtime-wasm.c` | 992 | not linked | — | wasm32 only, as on every native target. |
 | `sqlite/nish-sqlite.c` | 1,930 | ported | S3b | The vendored `sqlite3.c` has its own Windows layer (`SQLITE_OS_WIN`); S3b builds it with that and checks `nish-sqlite.c` for POSIX calls of its own. |
 
+`runtime/gfx/`, the shim that `std/gpu` and `std/gfx` call, is outside these
+20 files and links only when a program calls it. WP89 S10 ports it: its
+surface takes a `_WIN32` branch for the window's `HWND`, and a Windows link
+takes SDL3 and wgpu-native from `scripts/fetch-gfx.sh --target
+x86_64-w64-windows-gnu` ([`wp89-gfx.md`](wp89-gfx.md#25-windows-s10)).
+
 A file whose `.text*` grows from a Windows branch does not move its Linux
 ceiling: `tests/runtime-budgets.js` measures the Linux object, and the
 Windows branch is compiled out of it.

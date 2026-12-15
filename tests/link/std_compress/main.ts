@@ -542,7 +542,7 @@ export const main = (): number => {
         }
       }
       t.eqStr(`truncated ${formatName(format)}: every prefix is refused`, failure, "")
-      t.eqI32(`truncated ${formatName(format)}: the last byte missing`, kit.decompress(format, out, 0, end - 1, back, 0, 3000), format === RAW ? DEFLATE_ERR_TRUNCATED : DEFLATE_ERR_TRUNCATED)
+      t.eqI32(`truncated ${formatName(format)}: the last byte missing`, kit.decompress(format, out, 0, end - 1, back, 0, 3000), DEFLATE_ERR_TRUNCATED)
       // Random corruption: one to four bytes changed. Whatever it answers, it
       // answers; a gzip or zlib stream must notice through its checksum.
       let accepted: i32 = 0
