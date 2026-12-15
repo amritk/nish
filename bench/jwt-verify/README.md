@@ -178,6 +178,48 @@ SHA-NI, so `nish` counts the AVX2 body, as `nish avx2` does:
 - **The AVX2 body is not SHA-NI.** On this CPU the SHA-NI kernel verifies a
   148-byte token in 751 ns against the AVX2 body's 990.
 
+### The AVX2 body at x86-64-v3, against main
+
+This run is the before column for a cut to the per-verify overhead of an
+HS256 verify under `NISH_SHA256=avx2` at `--cpu x86-64-v3`. It used the
+columns `base v3`, `v3-copy avx2` and `base v3 avx2`, which this bench gained
+for it. Setup:
+
+- CPU: Intel(R) Xeon(R) Processor @ 2.30GHz, 4 threads; avx2, bmi2, sha_ni
+  and avx512f all present.
+- Builds: `--profile speed`.
+- Command: `node bench/jwt-verify/run.mjs --base origin/main --rounds 11
+  --only verify`. That gives 22 interleaved rounds a column: 215,200
+  iterations a round at 148 B, 80,494 at 507 B.
+- Every column printed its pinned checksum: `b8d427bd` at 148 B, `db5499e7`
+  at 507 B.
+
+`base` was main's std, and the branch's std carried the cut described under
+"Not pursued". Each cell is a median in ns, with the column's spread in
+brackets:
+
+| case | nish | nish-copy | base | v3 avx2 | v3-copy avx2 | base v3 avx2 |
+| --- | --- | --- | --- | --- | --- | --- |
+| verify 148 B | 837.6 (4.3%) | 830.9 (−0.8%) | 816.8 (−2.5%) | 1,126.3 (11.2%) | 1,125.0 (−0.1%) | 1,133.6 (+0.7%, 17.8%) |
+| verify 507 B | 2,475.8 (9.0%) | 2,480.6 (+0.2%) | 2,377.1 (−4.0%) | 3,255.4 (7.5%) | 3,251.0 (−0.1%) | 3,250.8 (−0.1%, 16.6%) |
+
+The bands, each copy against its own build:
+
+| case | `nish` band | `v3 avx2` band |
+| --- | --- | --- |
+| verify 148 B | ±0.8% | ±0.1% |
+| verify 507 B | ±0.2% | ±0.1% |
+
+What the run shows:
+
+- **Under avx2 at x86-64-v3, the cut does not move verify.**
+  - At 507 B, `base v3 avx2` sits 0.1% from `v3 avx2`, inside the ±0.1% band.
+  - At 148 B, main is 0.7% slower. That is outside the band, but main's
+    column spread 17.8% over its 22 rounds, against 11.2% for `v3 avx2`, and
+    the result was not repeated.
+- **At the default build, main was faster on both shapes, outside the band**:
+  −2.5% at 148 B and −4.0% at 507 B.
+
 ## Not pursued
 
 Ideas weighed and left unbuilt, so they carry no measurement:
@@ -186,3 +228,13 @@ Ideas weighed and left unbuilt, so they carry no measurement:
 | --- | --- |
 | A `base64urlDecodeInto(src, off, len, out)` into a caller-owned buffer in std | Only `JwtVerifier`'s `jwtDecode` would call it: `std/base64.ts` encodes only. The rule is that both would, so it stays out. |
 | Removing the `sadd.with.overflow` checks on `j` in the group loop | They are two predictable branches on a public counter a group, beside 4 vectorised sextets. The cut already halves the time. |
+
+## Built and dropped
+
+| idea | measured | why dropped |
+| --- | --- | --- |
+| `HmacKey` owns a 64-byte scratch, and a keyed tag, copy or verify finishes in it instead of allocating a digest per call | See the table above. Under `NISH_SHA256=avx2` at x86-64-v3, it moved verify −0.1% at 507 B, inside the ±0.1% band, and −0.7% at 148 B, where main's column spread 17.8%. At the default build, main was 2.5% and 4.0% faster. Under callgrind with soft SHA-256 (`node bench/run.mjs --instructions`), it counted 84,212 more instructions on `crypto-jwt-verify`: +0.031%, 7 a verify. | No gain clears the band, and the instruction count rises. `hmac.ts` and `jwt.ts` stay as on main. |
+
+The profile this was aimed at puts `nish_sha256_block_avx2` at 0.27% of the
+machine and `jwtDecode` at 0.06%. The projected machine share of a cut is
+share × (1 − after/before). With no change outside the band, that is 0.
