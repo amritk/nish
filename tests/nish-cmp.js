@@ -14887,8 +14887,6 @@ const PATH_BRIDGES = "Result-shaped bridges for the path file builtins"
 const FD_BRIDGES = "Result-shaped bridges for the descriptor and stat file builtins"
 /** The await bounds fix's release-note words: the squash subject carries them verbatim. */
 const AWAIT_FORGETS = "forget array lengths at an await"
-/** The changelog words of the HS256 verify stage: HmacKey finishes a keyed tag in a key-owned scratch. */
-const HS256_VERIFY_OVERHEAD = "the per-verify overhead of an HS256 JWT verification"
 const DECLARED = [
   // WP87 S4, compared only under --no-sidecars: a default run reports both
   // programs as refused by both for their sidecars.
@@ -30504,16 +30502,6 @@ const DECLARED = [
     changelog: "copy an array slice in one memcpy",
     why: "a numeric or boolean `slice`, `sliceFrom` or `sliceAll` (std/array.ts) now copies its range in one memcpy into a result allocated at its final length, where the reference pushes one element at a time",
   },
-  // The keyed HMAC scratch: HmacKey owns a 64-byte tag scratch.
-  ...byFinding(HS256_VERIFY_OVERHEAD)(
-    "HmacKey gains a 64-byte tag scratch (a sixth field, before `hash`), so its struct, constructor, wipe and every field index after it renumber, and hmacKeyedTag finishes the tag in that scratch where it allocated a digest, so hmac.ll moves in each program that reaches std/crypto/hmac.ts",
-    {
-      "examples/game-net-chat/main.ts": ["hmac.ll"],
-      "tests/link/net_http_server_h3_zero_timeout/main.ts": ["hmac.ll"],
-      "tests/link/std_postgres_carrier_open/main.ts": ["hmac.ll"],
-      "tests/link/web_frameworks_entry/main.ts": ["hmac.ll"],
-    }
-  ),
 ]
 
 /**

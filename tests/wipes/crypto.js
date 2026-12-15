@@ -362,17 +362,14 @@ export const wipeChecks = [
   // schedule). `hmacMidstates` 36: each hash's branch keys two hashers, 6 (the
   // pad block on either path, and for a key longer than the block its hasher
   // and its hash), and wipes them, 6. The constructor 48 (the midstates' 36
-  // and its four work hashers, 12); `HmacKey.wipe` 14 (the pads, the four
-  // hashers and the scratch each tag is finished in). `hmacKeyedTag` 28: the
-  // SHA-256 branch wipes the midstate copy, resumes both hashers from a wiped
-  // start (6) and wipes them again (6), 13, its inner digest and tag living in
-  // the key's scratch; the SHA-512 family's wipes the copy, resumes (6), wipes
-  // the inner digest and the tag it copied into the scratch, and both hashers
-  // (6), 15. `hmacKeyedInto` and `hmacKeyedVerify` 29, the tag's 28 and the
-  // scratch they read the tag from. `JwtKey.wipe` 15 (its private copy and
+  // and its four work hashers, 12); `HmacKey.wipe` 13 (the pads and the four
+  // hashers). `hmacKeyedTag` 28: each of its two branches wipes the midstate
+  // copy, resumes both hashers from a wiped start (6), wipes the inner digest
+  // and both hashers again (7). `hmacKeyedInto` and `hmacKeyedVerify` 29, the
+  // tag's 28 and the tag they made. `JwtKey.wipe` 14 (its private copy and
   // `HmacKey.wipe`), `jwtPublicKey` 1 (the empty private slot), `jwtHmacKey`
   // 49 (the constructor and `jwtPublicKey`). Turning `hmacKeyedVerify`'s wipe
-  // of the scratch into `fill(0)` drops its count to 28.
+  // of its tag into `fill(0)` dropped its count to 28.
   {
     name: "crypto_jwt: the wipes survive opt -O2 (HmacKey's keyed pads, midstate copy, inner digest, tag and hashers; JwtKey's private copy)",
     program: "tests/link/crypto_jwt/main.ts",
@@ -380,11 +377,11 @@ export const wipeChecks = [
     roots: [
       ["nish.hmacMidstates", 36],
       ["nish.HmacKey.constructor", 48],
-      ["nish.HmacKey.wipe", 14],
+      ["nish.HmacKey.wipe", 13],
       ["nish.hmacKeyedTag", 28],
       ["nish.hmacKeyedInto", 29],
       ["nish.hmacKeyedVerify", 29],
-      ["nish.JwtKey.wipe", 15],
+      ["nish.JwtKey.wipe", 14],
       ["nish.jwtPublicKey", 1],
       ["nish.jwtHmacKey", 49],
     ],

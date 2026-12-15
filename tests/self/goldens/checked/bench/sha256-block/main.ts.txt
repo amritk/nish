@@ -86,15 +86,14 @@ struct Pbkdf2Request (interface) size=16 align=8
   field salt: u8[] index=0 offset=0
   field iterations: i32 index=1 offset=8
   field length: i32 index=2 offset=12
-struct HmacKey (class) size=56 align=8 exported
+struct HmacKey (class) size=48 align=8 exported
   field pads: Secret<u64[]> index=0 offset=0 readonly
   field inner256: Sha256 index=1 offset=8 readonly
   field outer256: Sha256 index=2 offset=16 readonly
   field inner512: Sha512 index=3 offset=24 readonly
   field outer512: Sha512 index=4 offset=32 readonly
-  field scratch: u8[] index=5 offset=40 readonly
-  field hash: HmacHash index=6 offset=48 readonly
-  field live: boolean index=7 offset=52
+  field hash: HmacHash index=5 offset=40 readonly
+  field live: boolean index=6 offset=44
   constructor -> @nish.HmacKey.constructor
   method size -> @nish.HmacKey.size
   method wipe -> @nish.HmacKey.wipe
@@ -885,7 +884,7 @@ function HmacKey.constructor(this: HmacKey, hash: HmacHash, key: Secret<u8[]>): 
   sharedWrite: via nish.exposeWith$arr.u8$en$HmacHash$arr.u64$fn.18.nish.hmacMidstates
   escaping: hash
   calls: nish.Sha256.constructor nish.Sha512.constructor nish.exposeWith$arr.u8$en$HmacHash$arr.u64$fn.18.nish.hmacMidstates nish.hmacWipeSha256 nish.hmacWipeSha512 nish.secret$arr.u64 nish_alloc_struct
-  pointer this: size=56 writesThrough=true captured=false
+  pointer this: size=48 writesThrough=true captured=false
   pointer key: size=8 writesThrough=false captured=false passedTo=nish.exposeWith$arr.u8$en$HmacHash$arr.u64$fn.18.nish.hmacMidstates#0
   stackSites=0 stackLocals=0
   callee +0:17 secret<u64[]> -> @nish.secret$arr.u64
@@ -894,28 +893,27 @@ function HmacKey.constructor(this: HmacKey, hash: HmacHash, key: Secret<u8[]>): 
   callee +2:21 new Sha256 -> @nish.Sha256.constructor
   callee +3:21 new Sha512 -> @nish.Sha512.constructor
   callee +4:21 new Sha512 -> @nish.Sha512.constructor
+  callee +5:5 hmacWipeSha256 -> @nish.hmacWipeSha256
   callee +6:5 hmacWipeSha256 -> @nish.hmacWipeSha256
-  callee +7:5 hmacWipeSha256 -> @nish.hmacWipeSha256
+  callee +7:5 hmacWipeSha512 -> @nish.hmacWipeSha512
   callee +8:5 hmacWipeSha512 -> @nish.hmacWipeSha512
-  callee +9:5 hmacWipeSha512 -> @nish.hmacWipeSha512
 function HmacKey.size(this: HmacKey): i32 -> @nish.HmacKey.size [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish.hmacTagSize
-  pointer this: size=56 writesThrough=false captured=false
+  pointer this: size=48 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:12 hmacTagSize -> @nish.hmacTagSize
 function HmacKey.wipe(this: HmacKey): void -> @nish.HmacKey.wipe [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
-  calls: nish.hmacWipeSha256 nish.hmacWipeSha512 nish.wipe$$Secret$arr.u64 nish.wipe$arr.u8
-  pointer this: size=56 writesThrough=true captured=false
+  calls: nish.hmacWipeSha256 nish.hmacWipeSha512 nish.wipe$$Secret$arr.u64
+  pointer this: size=48 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   callee +1:5 wipe<Secret<u64[]>> -> @nish.wipe$$Secret$arr.u64
   callee +2:5 hmacWipeSha256 -> @nish.hmacWipeSha256
   callee +3:5 hmacWipeSha256 -> @nish.hmacWipeSha256
   callee +4:5 hmacWipeSha512 -> @nish.hmacWipeSha512
   callee +5:5 hmacWipeSha512 -> @nish.hmacWipeSha512
-  callee +6:5 wipe<u8[]> -> @nish.wipe$arr.u8
 function hmacCopyWords(pads: u64[]): u64[] -> @nish.hmacCopyWords
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   pointer pads: size=0 writesThrough=false captured=false
@@ -946,71 +944,70 @@ function hmacResume512(h: Sha512, mid: u64[], at: i32): void -> @nish.hmacResume
   local -3:9 state: u64[] (const)
   local -2:7 p: i32 (let)
   local -1:12 i: i32 (let)
-function hmacKeyedTag(key: HmacKey, data: u8[], off: i32, len: i32): void -> @nish.hmacKeyedTag
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=true
-  sharedWrite: +0:5
+function hmacKeyedTag(key: HmacKey, data: u8[], off: i32, len: i32): u8[] -> @nish.hmacKeyedTag
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.hmacResume256
   escaping: len off
-  calls: nish.Sha256.digestInto nish.Sha256.update nish.Sha512.digest nish.Sha512.update nish.expose$arr.u64$arr.u64$fn.18.nish.hmacCopyWords nish.hmacResume256 nish.hmacResume512 nish.hmacWipeSha256 nish.hmacWipeSha512 nish.wipe$arr.u64 nish.wipe$arr.u8 nish_arena_mark nish_arena_release
-  pointer key: size=56 writesThrough=false captured=false
+  calls: nish.Sha256.digest nish.Sha256.update nish.Sha512.digest nish.Sha512.update nish.expose$arr.u64$arr.u64$fn.18.nish.hmacCopyWords nish.hmacResume256 nish.hmacResume512 nish.hmacWipeSha256 nish.hmacWipeSha512 nish.wipe$arr.u64 nish.wipe$arr.u8
+  pointer key: size=48 writesThrough=false captured=false
   pointer data: size=0 writesThrough=false captured=false passedTo=nish.Sha256.update#1 nish.Sha512.update#1
   stackSites=0 stackLocals=0
-  local -28:9 mid: u64[] (const)
-  callee -28:22 expose<u64[], u64[], hmacCopyWords> -> @nish.expose$arr.u64$arr.u64$fn.18.nish.hmacCopyWords
-  local -27:9 scratch: u8[] (const)
-  local -25:11 inner: Sha256 (const)
-  local -24:11 outer: Sha256 (const)
-  callee -23:5 hmacResume256 -> @nish.hmacResume256
-  callee -22:5 hmacResume256 -> @nish.hmacResume256
-  callee -21:5 wipe<u64[]> -> @nish.wipe$arr.u64
-  callee -20:5 Sha256.update -> @nish.Sha256.update
-  callee -19:5 Sha256.digestInto -> @nish.Sha256.digestInto
-  callee -18:5 Sha256.update -> @nish.Sha256.update
-  callee -17:5 Sha256.digestInto -> @nish.Sha256.digestInto
-  callee -16:5 hmacWipeSha256 -> @nish.hmacWipeSha256
-  callee -15:5 hmacWipeSha256 -> @nish.hmacWipeSha256
-  local -12:9 size: i32 (const)
-  local -11:9 inner: Sha512 (const)
-  local -10:9 outer: Sha512 (const)
-  callee -9:3 hmacResume512 -> @nish.hmacResume512
-  callee -8:3 hmacResume512 -> @nish.hmacResume512
-  callee -7:3 wipe<u64[]> -> @nish.wipe$arr.u64
-  callee -6:3 Sha512.update -> @nish.Sha512.update
-  local -5:9 digest: u8[] (const)
-  callee -5:24 Sha512.digest -> @nish.Sha512.digest
-  callee -4:3 Sha512.update -> @nish.Sha512.update
-  local -3:9 tag: u8[] (const)
-  callee -3:21 Sha512.digest -> @nish.Sha512.digest
-  local -2:7 p: i32 (let)
-  local -1:12 i: i32 (let)
-  callee +3:3 wipe<u8[]> -> @nish.wipe$arr.u8
-  callee +4:3 wipe<u8[]> -> @nish.wipe$arr.u8
-  callee +5:3 hmacWipeSha512 -> @nish.hmacWipeSha512
-  callee +6:3 hmacWipeSha512 -> @nish.hmacWipeSha512
+  local +0:9 mid: u64[] (const)
+  callee +0:22 expose<u64[], u64[], hmacCopyWords> -> @nish.expose$arr.u64$arr.u64$fn.18.nish.hmacCopyWords
+  local +2:11 inner: Sha256 (const)
+  local +3:11 outer: Sha256 (const)
+  callee +4:5 hmacResume256 -> @nish.hmacResume256
+  callee +5:5 hmacResume256 -> @nish.hmacResume256
+  callee +6:5 wipe<u64[]> -> @nish.wipe$arr.u64
+  callee +7:5 Sha256.update -> @nish.Sha256.update
+  local +8:11 digest: u8[] (const)
+  callee +8:26 Sha256.digest -> @nish.Sha256.digest
+  callee +9:5 Sha256.update -> @nish.Sha256.update
+  local +10:11 tag: u8[] (const)
+  callee +10:23 Sha256.digest -> @nish.Sha256.digest
+  callee +11:5 wipe<u8[]> -> @nish.wipe$arr.u8
+  callee +12:5 hmacWipeSha256 -> @nish.hmacWipeSha256
+  callee +13:5 hmacWipeSha256 -> @nish.hmacWipeSha256
+  local +16:9 size: i32 (const)
+  local +17:9 inner: Sha512 (const)
+  local +18:9 outer: Sha512 (const)
+  callee +19:3 hmacResume512 -> @nish.hmacResume512
+  callee +20:3 hmacResume512 -> @nish.hmacResume512
+  callee +21:3 wipe<u64[]> -> @nish.wipe$arr.u64
+  callee +22:3 Sha512.update -> @nish.Sha512.update
+  local +23:9 digest: u8[] (const)
+  callee +23:24 Sha512.digest -> @nish.Sha512.digest
+  callee +24:3 Sha512.update -> @nish.Sha512.update
+  local +25:9 tag: u8[] (const)
+  callee +25:21 Sha512.digest -> @nish.Sha512.digest
+  callee +26:3 wipe<u8[]> -> @nish.wipe$arr.u8
+  callee +27:3 hmacWipeSha512 -> @nish.hmacWipeSha512
+  callee +28:3 hmacWipeSha512 -> @nish.hmacWipeSha512
 function hmacKeyedInto(key: HmacKey, data: u8[], off: i32, len: i32, out: u8[], at: i32): boolean -> @nish.hmacKeyedInto [exported]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: at len off
-  calls: nish.HmacKey.size nish.hmacKeyedTag nish.hmacWindowFits nish.wipe$arr.u8
-  pointer key: size=56 writesThrough=false captured=false passedTo=nish.HmacKey.size#0 nish.hmacKeyedTag#0
+  calls: nish.HmacKey.size nish.hmacKeyedTag nish.hmacWindowFits nish.wipe$arr.u8 nish_arena_mark nish_arena_release
+  pointer key: size=48 writesThrough=false captured=false passedTo=nish.HmacKey.size#0 nish.hmacKeyedTag#0
   pointer data: size=0 writesThrough=false captured=false passedTo=nish.hmacKeyedTag#1
   pointer out: size=0 writesThrough=true captured=false
   stackSites=0 stackLocals=0
-  local -17:9 size: i32 (const)
-  callee -17:21 HmacKey.size -> @nish.HmacKey.size
-  callee -14:6 hmacWindowFits -> @nish.hmacWindowFits
-  callee -13:6 hmacWindowFits -> @nish.hmacWindowFits
-  callee -9:3 hmacKeyedTag -> @nish.hmacKeyedTag
-  local -8:9 tag: u8[] (const)
-  local -7:7 p: i32 (let)
-  local -6:7 q: i32 (let)
-  local -4:9 i: i32 (let)
-  callee +4:3 wipe<u8[]> -> @nish.wipe$arr.u8
+  local -12:9 size: i32 (const)
+  callee -12:21 HmacKey.size -> @nish.HmacKey.size
+  callee -9:6 hmacWindowFits -> @nish.hmacWindowFits
+  callee -8:6 hmacWindowFits -> @nish.hmacWindowFits
+  local -4:9 _scope: i64 (const)
+  local -3:9 tag: u8[] (const)
+  callee -3:21 hmacKeyedTag -> @nish.hmacKeyedTag
+  local -2:7 p: i32 (let)
+  local -1:12 i: i32 (let)
+  callee +3:3 wipe<u8[]> -> @nish.wipe$arr.u8
 function hmacKeyedVerify(key: HmacKey, data: u8[], off: i32, len: i32, tag: u8[], tagAt: i32): boolean -> @nish.hmacKeyedVerify [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via nish.hmacKeyedTag
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=true
+  sharedWrite: via nish_arena_release
   escaping: len off tagAt
-  calls: nish.HmacKey.size nish.hmacKeyedTag nish.hmacWindowFits nish.timingSafeEqualAt nish.wipe$arr.u8
-  pointer key: size=56 writesThrough=false captured=false passedTo=nish.HmacKey.size#0 nish.hmacKeyedTag#0
+  calls: nish.HmacKey.size nish.hmacKeyedTag nish.hmacWindowFits nish.timingSafeEqualAt nish.wipe$arr.u8 nish_arena_mark nish_arena_release
+  pointer key: size=48 writesThrough=false captured=false passedTo=nish.HmacKey.size#0 nish.hmacKeyedTag#0
   pointer data: size=0 writesThrough=false captured=false passedTo=nish.hmacKeyedTag#1
   pointer tag: size=0 writesThrough=false captured=false passedTo=nish.timingSafeEqualAt#2
   stackSites=0 stackLocals=0
@@ -1018,8 +1015,9 @@ function hmacKeyedVerify(key: HmacKey, data: u8[], off: i32, len: i32, tag: u8[]
   callee +0:21 HmacKey.size -> @nish.HmacKey.size
   callee +3:6 hmacWindowFits -> @nish.hmacWindowFits
   callee +4:6 hmacWindowFits -> @nish.hmacWindowFits
-  callee +8:3 hmacKeyedTag -> @nish.hmacKeyedTag
+  local +8:9 _scope: i64 (const)
   local +9:9 mine: u8[] (const)
+  callee +9:22 hmacKeyedTag -> @nish.hmacKeyedTag
   local +10:9 ok: boolean (const)
   callee +10:23 timingSafeEqualAt -> @nish.timingSafeEqualAt
   callee +11:3 wipe<u8[]> -> @nish.wipe$arr.u8
@@ -2491,7 +2489,7 @@ function JwtKey.constructor(this: JwtKey, alg: i32, hmac: HmacKey | null, rsa: R
   escaping: alg canSign hmac pub rsa
   calls: nish.expose$arr.u8$arr.u8$fn.12.nish.jwtCopy nish.secret$arr.u8
   pointer this: size=40 writesThrough=true captured=false
-  pointer hmac: size=56 writesThrough=true captured=true
+  pointer hmac: size=48 writesThrough=true captured=true
   pointer rsa: size=24 writesThrough=true captured=true
   pointer pub: size=0 writesThrough=true captured=true
   pointer priv: size=8 writesThrough=false captured=false passedTo=nish.expose$arr.u8$arr.u8$fn.12.nish.jwtCopy#0
@@ -2512,7 +2510,7 @@ function jwtPublicKey(alg: i32, hmac: HmacKey | null, rsa: RsaPublicKey | null, 
   sharedWrite: via nish.wipe$$Secret$arr.u8
   escaping: alg canSign
   calls: nish.JwtKey.constructor nish.secret$arr.u8 nish.wipe$$Secret$arr.u8 nish_alloc_struct
-  pointer hmac: size=56 writesThrough=true captured=true passedTo=nish.JwtKey.constructor#2
+  pointer hmac: size=48 writesThrough=true captured=true passedTo=nish.JwtKey.constructor#2
   pointer rsa: size=24 writesThrough=true captured=true passedTo=nish.JwtKey.constructor#3
   pointer pub: size=0 writesThrough=true captured=true passedTo=nish.JwtKey.constructor#4
   stackSites=0 stackLocals=0
