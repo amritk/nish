@@ -1,0 +1,13 @@
+diff --git a/runtime/runtime-uring.c b/runtime/runtime-uring.c
+index b465d8d3..b981a68f 100644
+--- a/runtime/runtime-uring.c
++++ b/runtime/runtime-uring.c
+@@ -1921,7 +1921,7 @@ int32_t nish_uring_wait_direct(struct nish_uring_set *s, int32_t watch_fd, int32
+     s->events_at_direct = s->events_seen;
+   }
+   struct ur_ring *r = s->rings[0];
+-  if (!r->ext_arg) return -EOPNOTSUPP;
++  if (1) return -EOPNOTSUPP;
+   if (watch_fd >= 0 && (r->restricted || s->poll_broken || (s->poll_armed && s->poll_fd != watch_fd)))
+     return -EOPNOTSUPP;
+   /* Armed even for a wait that does not sleep, so a loop whose slots are
