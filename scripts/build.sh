@@ -306,7 +306,6 @@ if [ -n "$cross_target" ] || [ -n "$cross_sysroot" ]; then
     # which is the layout clang's mingw driver searches from that root. What
     # the Windows runtime does not have yet is refused here, before a compile.
     [ -n "$cross_sysroot" ] || { echo "error: --target $cross_target needs --sysroot <dir>, mingw-w64's root (/usr with gcc-mingw-w64-x86-64 installed)" >&2; exit 2; }
-    [ "$threads" = 0 ] || { echo "error: --threads is not yet ported to --target $cross_target (docs/wp79-windows-target.md)" >&2; exit 2; }
     [ "$debug_arena" = 0 ] || { echo "error: --debug-arena is not yet ported to --target $cross_target (docs/wp79-windows-target.md)" >&2; exit 2; }
   fi
   [ -n "$cross_sysroot" ] || { echo "error: --target $cross_target needs --sysroot <dir>, that triple's glibc and headers" >&2; exit 2; }
@@ -511,13 +510,6 @@ fi
 gfx_wanted=0
 if [ ${#lls[@]} -gt 0 ] && grep -Eq '^declare [^"]*@nishgfx_' "${lls[@]}"; then
   gfx_wanted=1
-fi
-# SQLite (WP79 S3b) is not yet ported to Windows (docs/wp79-windows-target.md),
-# so a module that needs it is refused by name rather than failing at the link
-# on an undefined symbol. The async executor runs on WSAPoll there (S4).
-if [ "$windows" = 1 ] && [ "$sqlite_wanted" = 1 ]; then
-  echo "error: the module calls SQLite (runtime/sqlite/), which is not yet ported to --target $cross_target (docs/wp79-windows-target.md)" >&2
-  exit 2
 fi
 gfx_dir=""
 gfx_prefix=""

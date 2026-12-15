@@ -397,8 +397,16 @@ static int nishsqlite_authorize(void *user, int action, const char *a, const cha
 
 /* The VFSes `nishsqlite_open` takes by name: those SQLite's os_unix.c
  * registers on every Unix build. Darwin's locking-style ones, `memdb` and any
- * VFS a program registers itself are not on it. */
+ * VFS a program registers itself are not on it. A Windows build has only
+ * os_win.c's VFS, so there `unix` names SQLite's default and the other three
+ * are SQLITE_MISUSE (docs/security/sqlite.md, SQL-W1). */
+#if defined(_WIN32)
+static const char *const nishsqlite_vfs_names[] = {"unix"};
+#define NISH_SQLITE_VFS_TAKES "openDatabase on Windows takes unix (SQLite's default VFS) only, not %.64s"
+#else
 static const char *const nishsqlite_vfs_names[] = {"unix", "unix-excl", "unix-dotfile", "unix-none"};
+#define NISH_SQLITE_VFS_TAKES "openDatabase takes unix, unix-excl, unix-dotfile or unix-none, not %.64s"
+#endif
 
 /* A handle, or the negated extended code with its message kept for
  * `nishsqlite_open_errmsg`. The flags are SQLite's, less those this build
@@ -619,14 +627,15 @@ int32_t nishsqlite_open(const char *path, int32_t flags, const char *vfs) {
     size_t i = 0, n = sizeof nishsqlite_vfs_names / sizeof nishsqlite_vfs_names[0];
     while (i < n && strcmp(vfs, nishsqlite_vfs_names[i]) != 0) i++;
     if (i == n) {
-      sqlite3_snprintf(sizeof nishsqlite_open_message, nishsqlite_open_message,
-                       "openDatabase takes unix, unix-excl, unix-dotfile or unix-none, not %.64s", vfs);
+      sqlite3_snprintf(sizeof nishsqlite_open_message, nishsqlite_open_message, NISH_SQLITE_VFS_TAKES, vfs);
       return -SQLITE_MISUSE;
     }
   }
   sqlite3 *db = NULL;
 #if defined(__linux__)
   const char *use_vfs = vfs ? vfs : nish_wal_vfs_ensure();
+#elif defined(_WIN32)
+  const char *use_vfs = NULL;
 #else
   const char *use_vfs = vfs;
 #endif

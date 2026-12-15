@@ -158,6 +158,8 @@ void nish_panic_claim(void) {
   if (__atomic_exchange_n(&nish_panicked, 1, __ATOMIC_ACQ_REL)) {
 #if defined(__wasi__)
     __builtin_trap();
+#elif defined(_WIN32)
+    for (;;) Sleep(INFINITE);
 #else
     for (;;) pause();
 #endif
