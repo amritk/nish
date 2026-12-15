@@ -2655,6 +2655,7 @@ import openDatabase from "nish/sqlite" -> function @nish.openDatabase
 import Out from "./out" -> struct Out
 import bytesOf from "./out" -> function @bytesOf
 import keyOf from "./out" -> function @keyOf
+import store from "nish:simd" -> builtin store
 import u8x16 from "nish:simd" -> builtin u8x16
 import Rec from "./rec" -> struct Rec
 const FEED: i32 = 20
@@ -2966,7 +2967,7 @@ function Feed.writePost(this: Feed, view: readonly u8[], id: i64): boolean -> @F
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: id
-  calls: Fields.int Fields.read Fields.size Fields.start Fields.type Out.int Out.key Out.string
+  calls: Fields.int Fields.read Fields.size Fields.start Fields.type Out.int Out.key Out.string nish_panic_index
   pointer this: size=224 writesThrough=true captured=false
   pointer view: size=0 writesThrough=false captured=false passedTo=Fields.read#1 Fields.int#1 Out.string#1 Out.string#1
   stackSites=0 stackLocals=0
@@ -2976,18 +2977,20 @@ function Feed.writePost(this: Feed, view: readonly u8[], id: i64): boolean -> @F
   callee -5:7 Fields.type -> @Fields.type
   callee -4:7 Fields.type -> @Fields.type
   callee +0:19 Fields.int -> @Fields.int
-  local +1:11 out: Out (const)
-  callee +2:5 Out.key -> @Out.key
-  callee +3:5 Out.int -> @Out.int
-  callee +4:5 Out.key -> @Out.key
-  callee +5:5 Out.string -> @Out.string
-  callee +5:22 Fields.start -> @Fields.start
-  callee +5:34 Fields.size -> @Fields.size
-  callee +6:5 Out.key -> @Out.key
-  callee +7:5 Out.string -> @Out.string
-  callee +7:22 Fields.start -> @Fields.start
-  callee +7:34 Fields.size -> @Fields.size
-  callee +8:5 Out.key -> @Out.key
+  local +7:11 out: Out (const)
+  local +8:9 buf: u8[] (let)
+  local +9:9 o: i32 (let)
+  callee +14:7 Out.key -> @Out.key
+  callee +16:5 Out.int -> @Out.int
+  callee +23:7 Out.key -> @Out.key
+  callee +25:5 Out.string -> @Out.string
+  callee +25:22 Fields.start -> @Fields.start
+  callee +25:34 Fields.size -> @Fields.size
+  callee +32:7 Out.key -> @Out.key
+  callee +34:5 Out.string -> @Out.string
+  callee +34:22 Fields.start -> @Fields.start
+  callee +34:34 Fields.size -> @Fields.size
+  callee +41:7 Out.key -> @Out.key
 function Feed.writeAuthor(this: Feed, view: readonly u8[]): boolean -> @Feed.writeAuthor [method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via Fields.read
