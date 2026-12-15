@@ -5856,6 +5856,74 @@ So the enters that go are the task-work passes: `ref` makes one for every 10.5 a
 
 None of the five beats its band in server CPU, so none gets a follow-up issue.
 
+## The ring's EXT_ARG wait (#3230)
+
+A loop of ring slots sleeps in its ring: `pollWait` and `nr_batch` (`runtime/runtime-net.c`) call `nish_uring_wait_direct` (`runtime/runtime-uring.c`), one `io_uring_enter` with `IORING_ENTER_EXT_ARG` and a timeout. Where that answers `-EOPNOTSUPP`, `pollWait` drains each ring's eventfd and sleeps in `epoll_wait` for at most `nish_uring_sleep_ms`, which is never more than `UR_SLEEP_MAX_MS` (10 ms), and `nr_batch` waits out its batch window in `poll(2)` slices. The candidate `wait-no-ext-arg` (`bench/http-server-ring/candidates/wait-no-ext-arg.patch`) makes `nish_uring_wait_direct` always answer `-EOPNOTSUPP`, as a kernel without `EXT_ARG` would, so both fall back. It is not kept.
+
+| candidate | the patch | `net_ring` | `net_handler_ring` | `uring` |
+| --- | --- | ---: | ---: | ---: |
+| `wait-no-ext-arg` | `if (!r->ext_arg)` becomes `if (1)` | 55 / 2 | 19 / 0 | 60 / 3 |
+
+The test columns are `node tests/run.js <section>` in the candidate's worktree, passed / failed. Every failure is a check that asks for the direct wait:
+
+- `net_ring`: "net_ring: NISH_URING_STATS=1 prints a uring-enters line … with a submit and a wait counted and no wake" counted `wait=0`, and "net_ring: pollWaitBatch on ring slots answers a full batch at once, … with every epoll wait refused" exited 1: its program runs under a seccomp filter that makes every `epoll_wait` answer `EPERM`, and the candidate's waits fall back to one.
+- `uring`: `direct` (NURING-45, "an idle direct wait answered an error"), `direct_rings` (NURING-55, "a busy set of rings was refused the direct wait") and `reserve` (NURING-62, "an idle set with reserved rings and one in use was refused the direct wait").
+
+**How each was measured.** The base is `main` at `c886d636`, built into `build/nish` and run as design `ref` (or `ref-batch`). The candidate is `c886d636` with its patch, run as `ring` and its copy twin `ring-copy` (the same binary twice, so the twins are the band). One 4-core KVM container (Intel(R) Xeon(R) Processor @ 2.30GHz) on kernel 6.18.44, on 2026-12-15, with `c886d636`'s `run.sh`. Before the rounds of each run, every design answered the identity script (392 bytes) byte for byte. The two runs were:
+
+```bash
+bash bench/http-server-ring/run.sh --rounds 5 --conns 10000 --rates 20000 \
+  --designs "ring ring-copy ref" --compiler <candidate>/build/nish \
+  --ref-compiler build/nish --cpu x86-64-v3 --uring-stats
+bash bench/http-server-ring/run.sh --rounds 5 --conns 10000 --rates 20000 \
+  --designs "ring-batch ring-batch-copy ref-batch" --compiler <candidate>/build/nish \
+  --ref-compiler build/nish --cpu x86-64-v3 --uring-stats
+```
+
+The second run's batch designs use `run.sh`'s default `--batch "32 200"` (`minEvents` 32, `maxWaitUs` 200). Medians per answer over five rounds (lowest to highest), and the counter's enters and sleeps a request:
+
+| run | design | srv µs | user µs | sys µs | p50 ms | p99 ms | enters | sleeps |
+| --- | --- | --- | --- | --- | --- | --- | ---: | ---: |
+| default | ring | 8.37 (6.87–9.65) | 1.87 (0.10–3.02) | 6.72 (6.50–6.90) | 3.872 (3.872–4.288) | 9.856 (9.600–10.112) | 0.067 | 0.005 |
+| default | ring-copy | 7.82 (7.30–8.60) | 0.70 (0.30–1.35) | 7.00 (6.70–7.25) | 3.808 (3.744–4.160) | 10.112 (9.856–10.112) | 0.067 | 0.005 |
+| default | ref | 9.90 (8.95–10.47) | 1.25 (1.00–1.95) | 8.55 (7.00–9.27) | 0.121 (0.115–0.127) | 0.396 (0.332–0.444) | 0.484 | 0.154 |
+| batch | ring-batch | 8.87 (8.05–9.25) | 1.30 (0.85–1.37) | 7.67 (6.75–7.95) | 1.328 (1.296–1.360) | 10.112 (9.856–11.136) | 0.117 | 0.035 |
+| batch | ring-batch-copy | 8.60 (7.75–9.12) | 1.23 (0.75–1.37) | 7.38 (7.00–7.80) | 1.296 (1.296–1.328) | 10.368 (9.088–10.624) | 0.116 | 0.035 |
+| batch | ref-batch | 12.00 (11.70–12.27) | 1.47 (1.35–1.67) | 10.65 (10.02–10.80) | 0.300 (0.300–0.300) | 0.476 (0.444–0.600) | 0.639 | 0.304 |
+
+The band and the candidate against `main`, as `run.sh` printed them (`band` is the copy twin against `ring`, the other `ring` against `ref`):
+
+| run | band srv | band user | band sys | band p99 | ring vs ref srv | ring vs ref user | ring vs ref sys | ring vs ref p99 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| default | −6.6% | −62.6% | +4.2% | +2.6% | −15.5% | +49.6% | −21.4% | +2388.9% |
+| batch | −3.0% | −5.4% | −3.8% | +2.5% | −26.1% | −11.6% | −28.0% | +2024.4% |
+
+Enters by cause, medians per request:
+
+| run | design | submit | wait | taskrun | overflow | wake |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| default | ring | 0.0199 | 0 | 0.0477 | 0 | 0 |
+| default | ring-copy | 0.0193 | 0 | 0.0473 | 0 | 0 |
+| default | ref | 0.2378 | 0.1543 | 0.0928 | 0 | 0 |
+| batch | ring-batch | 0.0353 | 0 | 0.0815 | 0 | 0 |
+| batch | ring-batch-copy | 0.0351 | 0 | 0.0814 | 0 | 0 |
+| batch | ref-batch | 0.1610 | 0.3046 | 0.1747 | 0 | 0 |
+
+And the one untimed window of each design under `strace -f`, system calls a request (calls under 0.0005 a request left out):
+
+| run | design | all | `io_uring_enter` | `epoll_wait` | `poll` | `read` |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| default | ring | 0.746 | 0.734 | 0.008 | 0 | 0.004 |
+| default | ring-copy | 0.804 | 0.794 | 0.007 | 0 | 0.003 |
+| default | ref | 0.813 | 0.813 | 0 | 0 | 0 |
+| batch | ring-batch | 0.122 | 0.092 | 0.001 | 0.028 | 0 |
+| batch | ring-batch-copy | 0.124 | 0.094 | 0.001 | 0.029 | 0 |
+| batch | ref-batch | 0.297 | 0.297 | 0 | 0 | 0 |
+
+**Without the direct wait the server sleeps out its 10 ms bound, and its lower CPU is bought with latency.** At 20,000 requests a second, the candidate's 0.005 sleeps a request is 100 sleeps a second, one every 10 ms, which is `UR_SLEEP_MAX_MS`; `ref`'s 0.154 is 3,080 a second. Its p99 sits at that bound in both runs (9.856 and 10.112 ms against `ref`'s 0.396 and 0.476 ms), and its default-rate p50 is 3.872 ms against 0.121 ms. The comment above `UR_SLEEP_MAX_MS` gives the reason: a `DEFER_TASKRUN` ring's completions wait for this thread to enter it, and the eventfd signal that should end the `epoll_wait` can be lost on 6.18 (NURING-8), so the timer is the wake the kernel guarantees. Sleeping that long, each pass takes a large batch with few enters (0.067 a request against 0.484 by the counter), and server CPU falls 15.5% (`ring`) and 21.0% (`ring-copy`, 7.82 against 9.90) at the default rate, and 26.1% and 28.3% (8.60 against 12.00) with `--batch`. Those falls are larger than the bands (6.6% and 3.0% in srv µs), but they come from serving each request up to 10 ms later, not from a cheaper wait, and five checks fail. In the traced default window the candidate entered the ring 0.734 times a request, against the counter's 0.067: `strace` slows every call, so that window does not sleep its bound the way the timed rounds do, and it is not read as their cost.
+
+So the EXT_ARG wait is what keeps a loop of ring slots at `ref`'s latency on this kernel, and it gets no follow-up issue.
+
 <!-- sqlite-feed-base:begin -->
 
 ## The sqlite-feed copies, timed against 93e32903 (#3215)
