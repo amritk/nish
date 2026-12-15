@@ -11,7 +11,8 @@
  *
  * It holds `nish_json_put_string`'s walks to the same standard (JSON feed
  * S2): the entry under each pin and each walk called directly -- the
- * two-pass one, the tiny, short, base and AVX2 ones -- write every length up
+ * two-pass one, the tiny, short, base and AVX2 ones and the AVX2 one's
+ * general walk -- write every length up
  * to 96 bytes plain and with each escape class at every position, the long
  * lengths plain and with spread escapes, dense escapes and fuzzed strings
  * exactly as a plain reference writer does, and answer -1 for a destination
@@ -524,6 +525,7 @@ int main(int argc, char **argv) {
   if (nish_cpu_has_avx2()) {
     json_paths[njson_paths++] = (json_path_t){"entry, avx2 walk", NULL, nish_json_put_avx2, 0, JSON_MAX};
     json_paths[njson_paths++] = (json_path_t){"avx2", nish_json_put_avx2, NULL, 0, JSON_MAX};
+    json_paths[njson_paths++] = (json_path_t){"avx2 walk", nish_json_put_avx2_walk, NULL, 0, JSON_MAX};
   }
 #else
   json_paths[njson_paths++] = (json_path_t){"entry", NULL, NULL, 0, JSON_MAX};

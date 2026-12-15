@@ -846,16 +846,16 @@ __attribute__((target("avx2"), noinline)) static int32_t nish_json_put_avx2_walk
   }
 }
 
-/* A string over 32 bytes the AVX2 way: 32-byte blocks while more than 32
+/* A string the AVX2 way: over 32 bytes, 32-byte blocks while more than 32
    are left, then one block ending at `to`, each loaded once for the copy and
-   its stops. At its first stop the rest goes the AVX2 walk's way, out of
-   line, so that this path, which most strings take whole, saves no
-   register. */
+   its stops. At the first stop, and for 32 bytes or fewer or too little room,
+   the rest goes the AVX2 walk's way, out of line, so that this path, which
+   most strings take whole, saves few registers. */
 __attribute__((target("avx2"), noinline)) static int32_t nish_json_put_avx2(uint8_t *buf, int64_t o, int64_t cap, const uint8_t *s,
                                                                             int64_t i, int64_t to) {
   int64_t n = to - i, k = 0;
   unsigned m;
-  if (cap - o < n) return -1;
+  if (n <= 32 || cap - o < n) return nish_json_put_avx2_walk(buf, o, cap, s, i, to);
   for (; n - k > 32; k += 32) {
     m = nish_json_stops32(s + i + k, buf + o + k, 0);
     if (m != 0) return nish_json_put_avx2_walk(buf, o + k, cap, s, i + k, to);
