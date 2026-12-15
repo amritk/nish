@@ -719,25 +719,13 @@ static uint64_t ur_tag(unsigned op, uint32_t st, uint32_t slot) {
   return (uint64_t)op | ((uint64_t)(ST_GEN(st) & GEN_MASK) << 8) | ((uint64_t)slot << 32);
 }
 
-/* Write buffer `bid` into the ring's next provided-buffer entry without
- * telling the kernel: the entry is the kernel's only once ur_publish stores
- * the tail. A caller that gives back several at once writes them all and
- * publishes once. */
-static void ur_put(struct nish_uring_set *s, struct ur_ring *r, uint32_t bid) {
+static void ur_recycle(struct nish_uring_set *s, struct ur_ring *r, uint32_t bid) {
   struct ur_buf *b = &r->br[r->br_tail & (s->buf_count - 1)];
   b->addr = (uint64_t)(uintptr_t)(r->bufs + (size_t)bid * s->buf_size);
   b->len = s->buf_size;
   b->bid = (uint16_t)bid;
   r->br_tail++;
-}
-
-static void ur_publish(struct ur_ring *r) {
   __atomic_store_n(&r->br[0].resv, r->br_tail, __ATOMIC_RELEASE);
-}
-
-static void ur_recycle(struct nish_uring_set *s, struct ur_ring *r, uint32_t bid) {
-  ur_put(s, r, bid);
-  ur_publish(r);
 }
 
 /* Put a slot at the back of its ring's parked FIFO, unless it is on it
@@ -1761,21 +1749,14 @@ static void ur_unpark(struct nish_uring_set *s, struct ur_ring *r) {
  * found the SQ full. */
 static void ur_catch_up(struct nish_uring_set *s) {
   if (s->accept_paused) ur_top_up(s); /* accepting resumes once the back-off ends */
-  /* The lent buffers go back with one tail store per ring rather than one
-   * each: the kernel reads only the entries below the tail it was shown, so
-   * the ones written here are not its until ur_publish stores the new tail,
-   * and none of them can hold a buffer it still has (every one was lent). */
-  if (s->nlent) {
-    if (!s->lent_kept) {
-      for (int i = 0; i < s->nlent; i++) ur_put(s, s->rings[s->lent_ring[i]], s->lent_bid[i]);
-    } else {
-      for (int i = 0; i < s->nlent; i++)
-        if (s->lent_ring[i] != UR_KEPT) ur_put(s, s->rings[s->lent_ring[i]], s->lent_bid[i]);
-      s->lent_kept = 0;
-    }
-    s->nlent = 0;
-    for (int ri = 0; ri < s->nused; ri++) ur_publish(s->rings[ri]);
+  if (!s->lent_kept) {
+    for (int i = 0; i < s->nlent; i++) ur_recycle(s, s->rings[s->lent_ring[i]], s->lent_bid[i]);
+  } else {
+    for (int i = 0; i < s->nlent; i++)
+      if (s->lent_ring[i] != UR_KEPT) ur_recycle(s, s->rings[s->lent_ring[i]], s->lent_bid[i]);
+    s->lent_kept = 0;
   }
+  s->nlent = 0;
   for (int ri = 0; ri < s->nused; ri++)
     if (s->rings[ri]->nparked) ur_unpark(s, s->rings[ri]);
     else s->rings[ri]->starved = 0;

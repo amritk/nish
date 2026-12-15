@@ -4626,6 +4626,95 @@ Each design's counter equals strace's `io_uring_enter` count over the same windo
 
 What this says: system time is about 87% of the server's CPU a request (8.42 of 9.72 µs at the medians), with 0.49 `io_uring_enter` calls a request. In user space, the ring runtime is 894.7 of 10,000.1 instructions, and the HTTP/1 layer above it, led by request parsing and the drive loop, is most of the rest. What this does not say: callgrind counts instructions under its own scheduling, not a timed run's batching. Its cycle figure is a model, not a measurement. And everything here is one server on loopback, where the client's CPUs pay part of the handshake and receive work.
 
+### The per-CQE and send-path candidates (#3189)
+
+Five changes to the ring layer were measured against the baseline above. None is kept. Each one either moved user time by less than the bench's own noise, moved it the wrong way, or could not be made without a change in behaviour. The candidates' code is not in `main`. The prose below says what each one changed.
+
+- **A, the buffer tail once per poll.** `ur_catch_up` gives back the buffers the last poll lent. Before, it stores each ring's provided-buffer tail once per buffer. A writes every entry first and then stores each ring's tail once.
+- **B, the CQE loop hoisted.** `ur_reap` loads the completion-queue mask and tail once before the loop rather than once per completion. It reloads the tail only when the head catches up with it. It also passes the ring to `ur_complete` rather than looking it up again for each completion.
+- **C, the send path in one lookup.** `nr_send` calls `nish_uring_queued` and then `nish_uring_send`, and each call finds the slot. C replaces the two calls with one, `nish_uring_send_area`, which finds the slot once, clamps the length to the room left in the 256 KiB area and queues the bytes. A second function, `nish_uring_send_pair`, gives `nish_net_write2` the same single lookup for its two halves.
+- **E, no trailing empty poll in `nr_pump`.** Not built. The pass that answers 0 is the one whose catch-up gives back the buffers the previous pass lent. Without it those buffers stay lent, `nish_uring_sleep_ms` answers 0, and a batch window's wait returns at once and sleeps a whole-millisecond poll slice instead. That is a change in behaviour, not a cost cut. When no ring holds work, the pass makes no system call (the comment above the loop in `nr_pump` says so).
+- **F, no `NR_EVENTS` array copy.** Not built. Each event costs one stack write in the ring layer and one read in `nr_pump`. Handing the events over without the array means a callback from the ring layer into `runtime-net.c`. That is a new interface that re-enters `nr_*` state from inside a reap, for a cost below callgrind's own band.
+
+Two parts of the send-path todo are not reached by this bench, so they were not measured. `nish_net_write2` (the two-buffer write) does not run here: `nish_net_write` costs 52.0 instructions a request in every build below, and the pair path is not in any profile. Nor does the per-pend check that `nr_pump` makes with `nish_uring_queued`: a pend exists only for a slot that is blocked on writing or lingering, and no window here has one. The response is copied once, into the ring's send chunks (`nish_uring_send`), in the base build and in C alike.
+
+**How each was measured.** Each candidate was applied alone to `runtime/` at `732f3cc`, this pull request's base, and built into its own `build/nish`. "ALL" is A, B and C together. Each was run as design `ring` (and its copy twin `ring-copy`), against design `ref` built by `732f3cc`'s own `build/nish` from its own `runtime/` and `std/`. The bench code is that of this subsection's commit, the squash commit of the pull request that added it, which does not change `bench/`. Same machine, kernel, compilers, CPU placement and rotation as the baseline above, also on 2026-12-15. Every run held all 10,000 connections in every window. None closed, none starved, no latency sample was lost, and each window answered between 399,984 and 400,252 requests. Before the rounds, all three designs answered the identity script (392 bytes) byte for byte as `ref` did. Each run was this command with `--compiler` set to the candidate's build (`--rounds 7` for A's second run):
+
+```bash
+bash bench/http-server-ring/run.sh --rounds 5 --conns 10000 --rates 20000 \
+  --designs "ring ring-copy ref" --compiler <candidate>/build/nish \
+  --ref-compiler <base>/build/nish --cpu x86-64-v3
+```
+
+Medians per answer (lowest to highest over the rounds), with the same columns as the baseline:
+
+| run | design | srv µs | user µs | sys µs | enters |
+| --- | --- | --- | --- | --- | ---: |
+| A | ring | 15.57 (13.62–17.75) | 2.27 (2.07–2.92) | 13.20 (11.35–14.82) | 0.718 |
+| A | ring-copy | 14.25 (13.10–14.63) | 2.33 (2.17–2.60) | 11.77 (10.77–12.30) | 0.669 |
+| A | ref | 14.70 (13.53–15.45) | 2.47 (2.12–2.68) | 12.22 (11.30–12.78) | 0.703 |
+| A, 7 rounds | ring | 13.37 (11.95–15.62) | 2.17 (1.60–2.38) | 11.15 (10.35–13.45) | 0.669 |
+| A, 7 rounds | ring-copy | 14.20 (13.38–18.30) | 2.15 (1.82–2.92) | 12.37 (11.25–15.42) | 0.699 |
+| A, 7 rounds | ref | 14.18 (12.20–15.60) | 1.97 (1.55–2.17) | 12.05 (10.65–13.45) | 0.705 |
+| B | ring | 14.22 (12.60–16.22) | 2.42 (2.20–2.62) | 11.80 (10.40–13.75) | 0.697 |
+| B | ring-copy | 13.95 (12.37–16.20) | 2.32 (1.87–2.60) | 11.50 (10.50–13.87) | 0.686 |
+| B | ref | 15.15 (13.20–17.87) | 2.45 (2.32–2.87) | 12.80 (10.87–15.00) | 0.749 |
+| C | ring | 13.25 (12.15–14.85) | 2.17 (1.82–2.83) | 11.27 (10.33–12.62) | 0.659 |
+| C | ring-copy | 13.02 (11.40–15.00) | 2.08 (2.02–2.37) | 11.00 (9.33–12.95) | 0.643 |
+| C | ref | 12.65 (11.97–14.85) | 1.93 (1.80–2.10) | 10.85 (10.05–12.75) | 0.597 |
+| ALL | ring | 14.29 (13.75–17.78) | 2.25 (2.00–2.93) | 12.29 (11.62–14.85) | 0.688 |
+| ALL | ring-copy | 14.60 (12.25–19.52) | 2.67 (1.85–3.25) | 12.03 (10.40–16.27) | 0.728 |
+| ALL | ref | 15.18 (13.55–17.30) | 2.45 (2.05–2.50) | 12.68 (11.50–14.85) | 0.747 |
+
+The server's CPU a request is higher here than in the baseline (12.65 to 15.57 µs at the medians, against 9.72 to 10.17). The machine was busier on this day, which is why each comparison below is inside one run, never across runs.
+
+The band (ring-copy against ring) and each candidate against the base (ring against ref), at the medians:
+
+| run | band srv | band user | band sys | ring vs ref srv | ring vs ref user | ring vs ref sys | ring vs ref p99 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| A | −8.5% | +2.6% | −10.8% | +5.9% | −8.1% | +8.0% | +13.2% |
+| A, 7 rounds | +6.2% | −0.9% | +10.9% | −5.7% | +10.2% | −7.5% | −20.6% |
+| B | −1.9% | −4.1% | −2.5% | −6.1% | −1.2% | −7.8% | −20.7% |
+| C | −1.7% | −4.1% | −2.4% | +4.7% | +12.4% | +3.9% | −3.6% |
+| ALL | +2.2% | +18.7% | −2.1% | −5.9% | −8.2% | −3.1% | −37.0% |
+
+**System calls.** One window of each design ran under `strace -f` after the rounds, untimed, counted between `loadgen`'s two marks as in the baseline. In every run, every system call in the window was `io_uring_enter` (the signal marks round to 0.000), and the runtime's counter equalled strace's count to three places:
+
+| run | ring | ring-copy | ref |
+| --- | ---: | ---: | ---: |
+| A | 0.589 | 0.645 | 0.626 |
+| A, 7 rounds | 0.610 | 0.641 | 0.667 |
+| B | 0.508 | 0.613 | 0.488 |
+| C | 0.689 | 0.714 | 0.720 |
+| ALL | 0.587 | 0.659 | 0.584 |
+
+None of the candidates changes how many times the server enters the kernel. Their traced counts move with the run, by as much between two designs of one build (B's ring 0.508 against ring-copy 0.613) as between a candidate and the base.
+
+**Instructions.** `bash bench/http-server-ring/callgrind.sh --compiler <build> --conns 10000 --n1 20000 --n2 60000 --cpu x86-64-v3 --top 25` was run twice on the base build, to give callgrind's own band, and once on each of A, B and C. The figures are instructions per request:
+
+| row | base | base again | A | B | C |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| process | 10,086.8 | 9,923.0 | 9,968.4 | 9,990.4 | 9,937.6 |
+| ring runtime | 929.1 | 858.1 | 865.3 | 886.4 | 874.0 |
+| `runtime-uring.c:nr_pump` | 292.9 | 266.9 | 262.5 | 278.1 | 270.0 |
+| `runtime-net.c:nr_pump` | 152.8 | 148.9 | 150.8 | 150.8 | 149.1 |
+| `nr_collect_from` | 77.2 | 70.6 | 72.1 | 73.1 | 70.6 |
+| `nish_net_read` | 135.8 | 130.3 | 131.6 | 132.3 | 130.2 |
+| send (`nr_send` in both files, or C's `nish_uring_send_area` and `nr_send`) | 189.0 | 189.0 | 189.0 | 189.0 | 201.5 |
+| `nish_net_write` | 52.0 | 52.0 | 52.0 | 52.0 | 52.0 |
+
+The base build differs from itself by 1.6% in the process and 7.6% in the ring runtime, because how many completions one reap gathers depends on timing even under valgrind. The send path does not depend on timing, and it is the same 189.0 in both base runs.
+
+**What each run says.**
+
+- **A.** The first run put A's user time 8.1% under the base's, against a band of 2.6%. A second run of 7 rounds put it 10.2% over, against a band of 0.9%. The two runs disagree by more than the effect, so A's gain is not real at this bench's resolution. Under callgrind, A's ring runtime (865.3) sits inside the base's two runs (858.1 and 929.1). Rejected.
+- **B.** User time 1.2% under the base, inside a band of 4.1%. Callgrind's figures are inside the base's band. Rejected.
+- **C.** User time 12.4% over the base, against a band of 4.1%. Callgrind shows why, with no timing in it: the send path costs 201.5 instructions a request against 189.0. Under `-flto`, `nish_uring_send_area` is not inlined into `nr_send`, where the base's two calls were. Rejected.
+- **ALL.** User time 8.2% under the base, but the band in the same run is 18.7%. Nothing to keep.
+- **E and F.** Rejected without a build, for the reasons in the list above.
+
+**What this says.** In this bench the server's user time is about 2 µs a request, and the five candidates together touch a few hundred instructions of a 10,000-instruction request. A gain of that size is below what 5 to 7 interleaved rounds can tell apart from a busy machine. The kernel's share of design `ring` is 83% to 86% at each run's medians (11.15 to 13.20 µs of 13.25 to 15.57), and every design's timed rate stays between 0.597 and 0.749 `io_uring_enter` calls a request, whichever runtime runs. What this does not say: that the candidates cost nothing (C costs 12.5 instructions a request), or what they would do on a quieter box with more rounds.
+
 <!-- http-server-ring:end -->
 
 <!-- http-server-batch:begin -->

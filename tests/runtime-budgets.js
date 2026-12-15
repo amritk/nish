@@ -1155,12 +1155,6 @@ const RUNTIME_SHM_TEXT_BUDGET = 3072
  * `nish_uring_poll` 825, the first pass of a wait out of line; `nish_uring_wait` 1,143 →
  * 423, which calls it; `nish_uring_drain_efd` 119; `ur_top_up` +17, `ur_service` -2.
  * Raised to 12,544, the next 256-byte boundary, leaving 128.
- *
- * **12,499 bytes** on 2026-12-15 with clang 18.1.3 on linux-x64, 12,416 on `main` before,
- * once a poll's catch-up publishes each ring's provided-buffer tail once rather than once
- * per buffer (#3189): `ur_put` 70, new, the entry write `ur_recycle` (74 → 29) did before
- * its tail store; `nish_uring_poll` 825 → 883, which inlines the catch-up's put loop and
- * one publish per ring. The ceiling stays 12,544, leaving 45.
  */
 const RUNTIME_URING_TEXT_BUDGET = 12544
 /**
