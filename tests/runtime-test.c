@@ -2302,9 +2302,9 @@ int main(void) {
     assert(nish_json_put_string(buf, 1, 0, NULL, 0, 0) == -1);
   }
 
-  /* nish_json_put_string across its walks: every length 0..64 and 128, 1K,
+  /* nish_json_put_string across its walks: every length 0..96 and 128, 1K,
      4K and 8K, plain and with one quote, backslash, control or high byte at
-     each position (every 61st past 64), against a byte-at-a-time encoder
+     each position (every 61st past 96), against a byte-at-a-time encoder
      here. With room to the byte it answers that end; one byte short it
      answers -1, and no byte past `len` moves. tests/simd/byte-runs.c runs
      the same rows through each walk on its own. */
@@ -2313,10 +2313,10 @@ int main(void) {
     static uint8_t src[MAX], want[OUT], got[OUT];
     static const int lens[] = {128, 1024, 4096, 8192};
     static const uint8_t kinds[] = {'"', '\\', 0x00, 0x08, 0x1f, 0x7f, 0x80, 0xff};
-    for (int li = 0; li < 65 + 4; li++) {
-      int n = li < 65 ? li : lens[li - 65];
+    for (int li = 0; li < 97 + 4; li++) {
+      int n = li < 97 ? li : lens[li - 97];
       for (int k = -1; k < (int)sizeof kinds; k++) {
-        for (int p = 0; p < (k < 0 ? 1 : n); p += (n > 64 ? 61 : 1)) {
+        for (int p = 0; p < (k < 0 ? 1 : n); p += (n > 96 ? 61 : 1)) {
           for (int i = 0; i < n; i++) src[i] = (uint8_t)('a' + i % 26);
           if (k >= 0) src[p] = kinds[k];
           int32_t w = 0;

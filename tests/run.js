@@ -25800,6 +25800,82 @@ if (dealtHere("simd")) {
     const runs = "tests/simd/byte-runs.c"
     agree(`byte-runs native ${process.arch}`, [], path.join(simdDir, "byte-runs"), native, runs)
 
+    // The JSON writer's x86-64 paths join two overlapping loads into one mask of
+    // stops (the short path) and end the AVX2 walk on one block that overlaps the
+    // last (its `back` shift), and byte-runs holds them at every length 0..96 with a
+    // stop at every position. Each mutant below moves one of those boundaries by one
+    // byte in a copy of runtime-bytes.c, and byte-runs built against it must fail:
+    // a mutant it passes is a boundary no case reaches. The AVX2 ones run only where
+    // the CPU has AVX2, since byte-runs reaches that walk only there.
+    if (process.arch === "x64") {
+      const bytesSource = fs.readFileSync(path.join(root, "runtime", "runtime-bytes.c"), "utf8")
+      const avx2 = cpuFeatures.has("avx2")
+      // Built for x86-64-v3, `nish_json_put_string` calls the AVX2 entry directly
+      // once the chooser has stored it (`__AVX2__`), a branch the plain build never
+      // compiles: byte-runs built that way must pass, and the last mutant below,
+      // built the same way, moves that direct call's start by one byte.
+      if (avx2) {
+        const v3 = path.join(simdDir, "byte-runs-v3")
+        const cc = spawnSync("clang", [...strict, "-march=x86-64-v3", "-I", path.join(root, "runtime"), runs, "-o", v3], {
+          cwd: root,
+          encoding: "utf8",
+          timeout: 120_000,
+        })
+        const r = cc.status === 0 ? spawnSync(v3, [], { encoding: "utf8", timeout: 120_000 }) : null
+        check(
+          "simd: byte-runs built for x86-64-v3 passes, the writer's direct AVX2 call included",
+          r !== null && r.status === 0 && r.error === undefined,
+          cc.status !== 0 ? `${cc.stderr}${cc.error ?? ""}` : `status ${r?.status}${r?.error ? `, ${r.error}` : ""}: ${String(r?.stdout ?? "").slice(-300)}`
+        )
+      } else {
+        skip("skipped: simd: byte-runs built for x86-64-v3: the CPU has no AVX2")
+      }
+      /** [the text, its mutant, what the mutant does, whether it needs AVX2, extra clang flags] */
+      const mutants = [
+        ["m = (v & 0xff) | (v >> 8) << (n - 8);", "m = (v & 0xff) | (v >> 8) << (n - 9);", "short path, 8..15 bytes: the back half's stops one byte early", false],
+        ["m = (v & 0xf) | ((v >> 4) & 0xf) << (n - 4);", "m = (v & 0xf) | ((v >> 4) & 0xf) << (n - 5);", "short path, 4..7 bytes: the back half's stops one byte early", false],
+        ["_mm_storel_epi64((__m128i *)(buf + o + n - 8), b);", "_mm_storel_epi64((__m128i *)(buf + o + n - 7), b);", "short path, 8..15 bytes: the back half stored one byte late", false],
+        // `+ (n - k > 1)` keeps the shift at most 31 (n - k == 1 leaves 31 as it is), so the mutant stays defined C.
+        ["buf + o + n - 32, 32 - (n - k));", "buf + o + n - 32, 32 - (n - k) + (n - k > 1));", "AVX2 entry: the last block's first new byte shifted out of its stops", true],
+        ["buf + o + n - 32, 32 - (n - k));", "buf + o + n - 31, 32 - (n - k));", "AVX2 entry: the last block stored one byte late", true],
+        [
+          "if (f == nish_json_put_avx2) return nish_json_put_avx2(buf, o, cap, src, i, to);",
+          "if (f == nish_json_put_avx2) return nish_json_put_avx2(buf, o, cap, src, i + 1, to);",
+          "x86-64-v3 build: the direct AVX2 call starts one byte late",
+          true,
+          ["-march=x86-64-v3"],
+        ],
+      ]
+      mutants.forEach(([from, to, what, needsAvx2, flags = []], at) => {
+        if (needsAvx2 && !avx2) {
+          skip(`skipped: simd: byte-runs mutant "${what}": the CPU has no AVX2, so byte-runs does not reach that walk`)
+          return
+        }
+        const dir = path.join(simdDir, "byte-runs-mutants", String(at))
+        fs.mkdirSync(path.join(dir, "runtime"), { recursive: true })
+        fs.mkdirSync(path.join(dir, "tests", "simd"), { recursive: true })
+        const found = bytesSource.split(from).length - 1
+        fs.writeFileSync(path.join(dir, "runtime", "runtime-bytes.c"), bytesSource.replace(from, to))
+        fs.copyFileSync(path.join(root, runs), path.join(dir, "tests", "simd", "byte-runs.c"))
+        const exe = path.join(dir, "byte-runs")
+        const cc = spawnSync(
+          "clang",
+          [...strict, ...flags, "-I", path.join(root, "runtime"), path.join(dir, "tests", "simd", "byte-runs.c"), "-o", exe],
+          { cwd: root, encoding: "utf8", timeout: 120_000 }
+        )
+        const r = found === 1 && cc.status === 0 ? spawnSync(exe, [], { encoding: "utf8", timeout: 120_000 }) : null
+        check(
+          `simd: byte-runs fails on a mutant of runtime-bytes.c: ${what}`,
+          r !== null && r.status !== 0 && r.error === undefined,
+          found !== 1
+            ? `the mutant's text occurs ${found} times in runtime/runtime-bytes.c, not once: ${from}`
+            : cc.status !== 0
+              ? `${cc.stderr}${cc.error ?? ""}`
+              : `byte-runs passed the mutant (status ${r?.status}${r?.error ? `, ${r.error}` : ""}): ${String(r?.stdout ?? "").slice(0, 300)}`
+        )
+      })
+    }
+
     // WP38 S5: runtime/runtime-aes.c runs AES-GCM on AES-NI and PCLMULQDQ, or on the
     // ARMv8 AES and PMULL instructions, and a program takes that path or the bitsliced
     // Nish one by what its CPU has, so a kernel wrong on one family of machines is a bug
