@@ -32,7 +32,10 @@
  * binary and LOADGEN_PERF_OUT a path prefix, each window also runs
  * `perf stat` on the server pids into <prefix>.burst and <prefix>.steady
  * (csv): task-clock, faults, context switches, io_uring_enter calls,
- * io_uring completions, task-work runs and accept SQEs submitted.
+ * io_uring completions, task-work runs and accept SQEs submitted, or the
+ * events LOADGEN_PERF_EVENTS lists instead; with LOADGEN_PERF_RECORD set
+ * too, `perf record` samples those events into the same path (run.sh
+ * --perf: user-space events, which need no tracepoint permission).
  * What follows is the original's description.
  *
  * The load generator for the descriptor-limit prototypes. It opens C keep-alive
@@ -639,10 +642,18 @@ static struct perf perf_start(const int *pids, int npids, const char *phase) {
   if (p == 0) {
     close(ctl[1]);
     close(ack[0]);
-    execl(perf, perf, "stat", "-x", ",", "-o", path, "-p", plist, "-D", "-1", "--control", control, "-e",
-          "task-clock,minor-faults,context-switches,syscalls:sys_enter_io_uring_enter,io_uring:io_uring_complete,"
-          "io_uring:io_uring_task_work_run,io_uring:io_uring_local_work_run",
-          "-e", "io_uring:io_uring_submit_req", "--filter", "opcode == 13", (char *)NULL);
+    const char *events = getenv("LOADGEN_PERF_EVENTS"), *record = getenv("LOADGEN_PERF_RECORD");
+    if (events && *events && record && *record)
+      execl(perf, perf, "record", "-q", "-o", path, "-p", plist, "-D", "-1", "--control", control, "-e", events,
+            (char *)NULL);
+    else if (events && *events)
+      execl(perf, perf, "stat", "-x", ",", "-o", path, "-p", plist, "-D", "-1", "--control", control, "-e", events,
+            (char *)NULL);
+    else
+      execl(perf, perf, "stat", "-x", ",", "-o", path, "-p", plist, "-D", "-1", "--control", control, "-e",
+            "task-clock,minor-faults,context-switches,syscalls:sys_enter_io_uring_enter,io_uring:io_uring_complete,"
+            "io_uring:io_uring_task_work_run,io_uring:io_uring_local_work_run",
+            "-e", "io_uring:io_uring_submit_req", "--filter", "opcode == 13", (char *)NULL);
     _exit(127);
   }
   close(ctl[0]);
@@ -652,8 +663,10 @@ static struct perf perf_start(const int *pids, int npids, const char *phase) {
     close(ack[0]);
     return none;
   }
-  /* perf reads its control pipe once it has attached: give it that long. */
-  usleep(200000);
+  /* perf reads its control pipe once it has attached: give it that long,
+   * longer for a record, which reads the target's maps first. */
+  const char *rec = getenv("LOADGEN_PERF_RECORD");
+  usleep(rec && *rec ? 1000000 : 200000);
   struct perf r = {p, ctl[1], ack[0]};
   return r;
 }

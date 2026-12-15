@@ -6002,6 +6002,69 @@ In the one untimed window of each design under `strace -f`, every system call ov
 
 **At the bench's response the copy is inside the noise.** `send-no-copy`'s `ring` used 2.8% less server CPU than `ref`, against a 2.5% band, and its copy twin 0.4% less. The twins disagree here too, and callgrind puts the copy at 0.23% of the process's instructions at this size, well under what five rounds can see. This run did not load the server at a larger response, so it says nothing about the copy's time there; callgrind's 6.71% at 64 KiB is instructions, not CPU time. The copy gets no follow-up issue from this run. At 64 KiB the larger copy in callgrind is `std`'s own, in `Http1Connection.write`.
 
+## The per-completion prefetch candidates at 100,000 and 250,000 connections
+
+A profile of a Nish program serving 280,000 connections on a ring listener (not this bench) put its ring layer's user time in random reads, one connection's state among hundreds of thousands per completion. `perf annotate` of `bench/http-server-ring/server.ts` at 100,000 connections (one 8-second `perf record` of `main`'s build) agrees: the most-sampled instructions of `nr_pump` were `nr_dispatch`'s first read of the event's connection record (`if (!c->open)`, 17.7% of `nr_pump`'s samples), `ur_complete`'s first read of a receive's slot entry (`r->sl[slot].st`, 10.8%), and `ur_send_marked`'s first read of a slot's head send record (`q->in_flight`, 4.1%). Two candidates ask the cache for those lines early. Neither is kept.
+
+- **`prefetch-reap`** (`bench/http-server-ring/candidates/prefetch-reap.patch`). `ur_reap` prefetches the slot entry of a receive completion, or the record of a send completion, 8 completions ahead of the one it handles. `nr_pump` prefetches both lines of each event's connection record 8 events ahead of `nr_dispatch`. `ur_send_marked` prefetches each marked slot's entry 16 slots ahead and its head record 8 ahead.
+- **`prefetch-all`** (`bench/http-server-ring/candidates/prefetch-all.patch`). `prefetch-reap`, and also: `ur_record` prefetches the send pool's new head after it takes one, and a read that drains a slot's queue prefetches that slot's ring entry for the answer's send (a new `nish_uring_prefetch`).
+
+**How each was measured.** `bench/http-server-ring/run.sh --perf` samples each ring design's timed window with `perf record`, user space only. Each figure below is per answer. `ring_cyc_req`, `ring_inst_req` and `ring_miss_req` are cycles, instructions and cache misses in the ring layer: the functions `run.sh`'s `RING_SYMS` names, which are `runtime-net.c`'s ring path and every `runtime-uring.c` function LTO leaves out of line. libc's `memcpy` is not among them. `cyc_req` and `inst_req` are the same for the whole process, and `user µs` is `/proc` user time, tick-grained.
+
+Each candidate's patch was applied to `runtime/` at `373c925a` and built into its own `build/nish` by `bench/http-server-ring/candidate.sh`. Design `ref` is `373c925a`'s own build, and `ring` and its byte-identical twin `ring-copy` are the candidate, so the twins give the band. The bench code is this subsection's commit, the squash commit of the pull request that added it. Its `--perf`, `--wide` and data-file keeping are that pull request's. The `prefetch-reap` runs predate two of its edits: a window perf failed to record now prints `n/a` rather than ending the run, and `loadgen` waits 1 s rather than 0.2 s for `perf record` to attach. Neither edit changes a printed figure.
+
+Every server ran on CPUs 8 and 24, which are one core's two threads, and the load ran on the other 30. Every window held all its connections. None closed, none starved and no latency sample was lost. Before the rounds, all three designs answered the identity script (392 bytes) byte for byte as `ref` did. The machine is an AMD Ryzen 9 9950X (16 cores, 32 threads, 64 MiB L3) with 60 GiB, on kernel 7.3.7, with clang 23.1.5, on 2026-12-15. It is a desktop that was in use during the runs, so its other load moved from window to window. Each run was this command, with `--compiler` set to the candidate's build:
+
+```bash
+bash bench/http-server-ring/run.sh --rounds 5 --seconds 10 --conns 250000 --rates 30000 \
+  --wide --perf --server-cpus 8,24 --no-syscalls \
+  --designs "ring ring-copy ref" --compiler <candidate>/build/nish \
+  --ref-compiler <373c925a>/build/nish --cpu x86-64-v3
+```
+
+The 100,000-connection runs used `--conns 100000` and the default 20-second windows. The confirmation run used `--rounds 7 --seconds 20`.
+
+Medians per answer over the rounds (lowest to highest):
+
+| run | design | rounds | ring cycles | ring instructions | ring cache misses | process cycles | process instructions | user µs |
+| --- | --- | ---: | --- | --- | --- | --- | --- | --- |
+| prefetch-reap, 100k | ring | 5 | 655.9 (554.0–758.3) | 1,049.5 (1,010.8–1,062.7) | 9.4 (9.3–9.7) | 6,302 (5,937–6,778) | 19,644 (18,678–20,706) | 0.93 (0.82–1.07) |
+| prefetch-reap, 100k | ring-copy | 5 | 661.9 (634.1–739.2) | 1,031.5 (968.2–1,034.1) | 9.6 (9.3–10.3) | 6,523 (6,253–6,754) | 20,364 (19,554–20,508) | 0.95 (0.90–1.02) |
+| prefetch-reap, 100k | ref | 5 | 673.8 (594.8–724.3) | 939.2 (902.9–1,002.9) | 9.7 (8.2–11.2) | 6,220 (6,152–6,846) | 19,594 (19,146–20,925) | 1.05 (0.83–1.08) |
+| prefetch-reap, 250k | ring | 5 | 842.4 (695.2–888.9) | 1,171.1 (1,143.0–1,181.1) | 21.4 (17.7–28.6) | 12,546 (12,009–12,928) | 31,840 (31,655–32,792) | 2.33 (2.30–2.80) |
+| prefetch-reap, 250k | ring-copy | 5 | 718.4 (655.0–835.0) | 1,141.2 (1,103.9–1,190.2) | 20.3 (18.1–24.5) | 11,977 (11,604–12,682) | 31,123 (30,701–32,785) | 2.50 (2.37–2.77) |
+| prefetch-reap, 250k | ref | 5 | 865.2 (782.1–945.3) | 1,069.7 (1,057.9–1,106.0) | 17.5 (15.7–18.6) | 12,397 (12,011–12,698) | 31,882 (30,223–32,435) | 2.33 (2.13–2.50) |
+| prefetch-all, 100k | ring | 5 | 691.2 (555.1–762.8) | 1,063.3 (992.2–1,069.1) | 10.4 (8.2–11.8) | 6,497 (6,148–6,910) | 19,881 (19,640–20,415) | 1.10 (0.97–1.18) |
+| prefetch-all, 100k | ring-copy | 5 | 693.0 (599.1–718.0) | 1,042.5 (981.6–1,109.9) | 11.2 (10.2–12.5) | 6,625 (6,322–6,775) | 20,109 (19,772–20,669) | 1.05 (0.97–1.07) |
+| prefetch-all, 100k | ref | 5 | 709.1 (598.2–757.4) | 947.9 (931.9–987.6) | 9.8 (9.0–11.3) | 6,474 (6,029–6,881) | 19,481 (19,156–19,860) | 0.98 (0.97–1.10) |
+| prefetch-all, 250k | ring | 5 | 768.6 (722.2–882.3) | 1,099.1 (1,085.3–1,151.2) | 17.5 (17.4–19.7) | 12,258 (11,755–13,131) | 31,791 (29,876–32,214) | 2.43 (2.13–2.50) |
+| prefetch-all, 250k | ring-copy | 5 | 792.0 (711.9–824.8) | 1,114.0 (1,041.1–1,176.5) | 17.1 (15.6–24.4) | 12,204 (11,777–13,039) | 31,236 (30,698–32,336) | 2.40 (2.17–2.63) |
+| prefetch-all, 250k | ref | 5 | 838.5 (760.2–951.1) | 1,059.8 (1,043.1–1,095.4) | 16.5 (15.1–17.9) | 12,900 (11,322–13,293) | 32,232 (29,101–32,648) | 2.43 (2.27–2.53) |
+| prefetch-all, 250k, 7 × 20 s | ring | 7 | 710.2 (617.3–942.6) | 1,126.9 (1,087.5–1,157.7) | 18.2 (15.7–32.1) | 12,098 (10,961–12,719) | 30,051 (29,463–32,799) | 2.35 (2.15–2.82) |
+| prefetch-all, 250k, 7 × 20 s | ring-copy | 7 | 683.5 (518.4–942.2) | 1,107.5 (966.8–1,125.1) | 17.7 (13.2–19.8) | 11,765 (5,905–12,942) | 31,023 (15,272–31,358) | 2.40 (1.05–2.60) |
+| prefetch-all, 250k, 7 × 20 s | ref | 7 | 794.6 (618.2–917.7) | 1,057.6 (894.9–1,090.3) | 16.7 (14.9–19.4) | 11,713 (6,116–12,722) | 30,516 (14,879–31,811) | 2.28 (0.84–2.67) |
+
+The band (`ring-copy` against `ring`) and each candidate against `main` (`ring` against `ref`), at the medians, as `run.sh` printed them:
+
+| run | band ring cycles | band ring instructions | band ring misses | band process cycles | ring vs ref ring cycles | ring vs ref ring instructions | ring vs ref ring misses | ring vs ref process cycles |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| prefetch-reap, 100k | +0.9% | −1.7% | +2.1% | +3.5% | −2.7% | +11.7% | −3.1% | +1.3% |
+| prefetch-reap, 250k | −14.7% | −2.6% | −5.1% | −4.5% | −2.6% | +9.5% | +22.3% | +1.2% |
+| prefetch-all, 100k | +0.3% | −2.0% | +7.7% | +2.0% | −2.5% | +12.2% | +6.1% | +0.4% |
+| prefetch-all, 250k | +3.0% | +1.4% | −2.3% | −0.4% | −8.3% | +3.7% | +6.1% | −5.0% |
+| prefetch-all, 250k, 7 × 20 s | −3.8% | −1.7% | −2.7% | −2.7% | −10.6% | +6.6% | +9.0% | +3.3% |
+
+In the confirmation run, two windows lost their connections partway: `ref` in round 2 (242,846 closed, 214,337 answered) and `ring-copy` in round 3 (248,031 closed, 257,125 answered). In every other window, of every run at 250,000 connections, at most 263 connections closed, on all three designs alike. At 100,000, none closed. With those two windows left out, the confirmation run's medians are `ring` 710.2, `ring-copy` 696.4 and `ref` 805.1 ring cycles. That is a band of −2.0% and `ring` against `ref` of −11.8%. Ring instructions are 1,126.9, 1,112.1 and 1,058.6 (+6.5%). The per-round ranges still overlap: 617.3–942.6 against 707.8–917.7.
+
+Neither candidate moves the `io_uring_enter` calls a request. From the runtime's counter, the medians are 0.450 to 0.496 at 100,000 connections and 0.551 to 0.570 at 250,000, and `ring` differs from `ref` by at most 0.020 in any run, where the twins differ by up to 0.028.
+
+**Verdicts.**
+
+- **`prefetch-reap`: not kept.** Its ring cycles are 2.7% under `ref` at 100,000 connections and 2.6% under at 250,000. The bands in those runs are 0.9% and 14.7%, and the per-round ranges overlap almost entirely. It costs 9.5 to 11.7% more ring instructions, about 100 a request: one prefetch, with its bounds checks, per completion, per event and per marked send.
+- **`prefetch-all`: not kept.** At 100,000 connections its ring cycles are 2.5% under `ref`, inside ranges that overlap entirely, for 12.2% more ring instructions. At 250,000 its ring cycles are under `ref` by more than the band in both runs: −8.3% against a 3.0% band, and −10.6% against 3.8% (−11.8% against 2.0% without the two broken windows). Its copy twin is lower than `ref` too. But in every run each design's per-round range overlaps `ref`'s. The whole process's cycles show no difference (−5.0% and +3.3%, inside ranges that overlap), and it costs 3.7 to 6.6% more ring instructions. On this machine, with its 64 MiB L3 and the box's other load, five to seven rounds cannot separate a saving of 70 to 95 ring cycles a request at the medians (under 1% of the process's cycles) from the noise. It is kept as a candidate patch so it can be measured on a machine with less cache per connection, where each of these misses goes to memory.
+
+**What the ring layer costs here.** At 250,000 connections the ring layer is 618 to 951 cycles a request in `ref`'s rounds, about 7% of the server's user cycles at the medians. Most of the remaining user time is `nish/net/http-server`'s own. In `main`'s build (design `ref`), `HttpServer.turnWith` takes 64.1 to 66.6% of the server's user cycle samples at 250,000 connections (four rounds of the confirmation run), against 41.6 to 43.5% at 100,000 (three rounds of `prefetch-all`'s 100,000 run). `perf annotate` puts most of its samples on the two lines of `Http1Server.busy`'s walk over every slot (`std/net/http1-server.ts`), which is inlined into it. That cost is per turn and grows with the connection count. It is in the façade, not the ring. No follow-up issue is opened for it here.
+
 <!-- sqlite-feed-base:begin -->
 
 ## The sqlite-feed copies, timed against 93e32903 (#3215)

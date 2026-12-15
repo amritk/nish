@@ -2033,12 +2033,35 @@ are its own. It needs `strace`; without it the run stops unless
 `--cpu LEVEL` builds every server, the reference's included, for that
 x86-64 level (`nish --cpu`).
 
+`--wide` opens each ring design's listener with `NET_LISTEN_RING_WIDE`
+(65,536 slots a ring), as a server of 100,000 or more connections does.
+`--perf` samples each ring design's timed window with `perf record` (user
+space only, so no tracepoint permission is needed), switched on and off at
+the window's edges by `loadgen`, and builds every server with `-g`, which
+keeps the symbols and changes no instruction. It adds, per answer, the
+whole process's cycles, instructions and cache misses (`cyc_req`,
+`inst_req`, `miss_req`) and the ring layer's (`ring_cyc_req`,
+`ring_inst_req`, `ring_miss_req`): the samples whose function `run.sh`'s
+`RING_SYMS` names, the readiness loop of `runtime/runtime-net.c` with the
+reap and dispatch inlined into it, and the slot reads and writes. The
+ring layer's figures are the ones a change to that layer moves; the whole
+process's count `server.ts` and `nish/net/http-server` too. Each window's
+samples stay in `<out>/perf.<design>.<round>.data` for `perf report`.
+
 ```bash
 npm run build
 bash bench/http-server-ring/run.sh --conns 10000 --rates 20000 \
   --designs "ring ring-copy ref" --ref-compiler /base/build/nish --cpu x86-64-v3
 bash bench/http-server-ring/run.sh --quick --conns 10000 --rates 20000 --designs "ring ring-copy"
+bash bench/http-server-ring/run.sh --rounds 5 --seconds 10 --conns 250000 --rates 30000 \
+  --wide --perf --server-cpus 8,24 --no-syscalls \
+  --designs "ring ring-copy ref" --ref-compiler /base/build/nish --cpu x86-64-v3
 ```
+
+`candidate.sh <name> <dir>` builds one measured-but-not-kept change to the
+ring layer (`http-server-ring/candidates/<name>.patch`) into a worktree of
+its own, so each row of the records that cite it can be run again from
+`main`.
 
 The baseline is in `docs/BENCHMARKS.md` under "io_uring under the
 http-server façade (WP71 S3)".
