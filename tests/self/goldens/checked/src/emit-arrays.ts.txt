@@ -80,7 +80,6 @@ import T_U8 from "./types" -> const T_U8
 import TypeTable from "./types" -> struct TypeTable
 const HEADER: string = "%struct.nish_array"
 const HEADER_PTR: string = "%struct.nish_array*"
-const HEADER_BYTES: i32 = 24
 const SLICE_TYPE: string = "{ i64, i8* }" [exported]
 const MEMSET: string = "llvm.memset.p0i8.i64"
 const MEMCPY: string = "llvm.memcpy.p0i8.p0i8.i64"

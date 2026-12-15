@@ -24,6 +24,7 @@ import { rootClosureStructs } from "./emit-root"
 import { emitPackedResult, emitResultReturningCall, resultTypeDecl } from "./emit-result"
 import { fieldTbaa } from "./tbaa"
 import {
+  arrayLoadFacts,
   emitArrayLength,
   emitArrayMethodCall,
   emitBoxedArrayAssignment,
@@ -33,7 +34,6 @@ import {
   emitStoreReceiver,
   finishReceiver,
   initInlineArrays,
-  arrayLoadFacts,
   inlineHeaderPointer,
   retakeReceiver,
   SLICE_TYPE,

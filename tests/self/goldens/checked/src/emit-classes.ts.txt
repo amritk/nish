@@ -9,6 +9,7 @@ import emitPackedResult from "./emit-result" -> function @emitPackedResult
 import emitResultReturningCall from "./emit-result" -> function @emitResultReturningCall
 import resultTypeDecl from "./emit-result" -> function @resultTypeDecl
 import fieldTbaa from "./tbaa" -> function @fieldTbaa
+import arrayLoadFacts from "./emit-arrays" -> function @arrayLoadFacts
 import emitArrayLength from "./emit-arrays" -> function @emitArrayLength
 import emitArrayMethodCall from "./emit-arrays" -> function @emitArrayMethodCall
 import emitBoxedArrayAssignment from "./emit-arrays" -> function @emitBoxedArrayAssignment
@@ -18,7 +19,6 @@ import emitNewArray from "./emit-arrays" -> function @emitNewArray
 import emitStoreReceiver from "./emit-arrays" -> function @emitStoreReceiver
 import finishReceiver from "./emit-arrays" -> function @finishReceiver
 import initInlineArrays from "./emit-arrays" -> function @initInlineArrays
-import arrayLoadFacts from "./emit-arrays" -> function @arrayLoadFacts
 import inlineHeaderPointer from "./emit-arrays" -> function @inlineHeaderPointer
 import retakeReceiver from "./emit-arrays" -> function @retakeReceiver
 import SLICE_TYPE from "./emit-arrays" -> const SLICE_TYPE

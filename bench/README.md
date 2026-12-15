@@ -468,6 +468,19 @@ class record's array fields written as JSON through a byte buffer held in a fiel
 with `NISH_NUM_THREADS=1` so a runner's core count does not move the count). `npm test`
 fails when any of them runs more than 0.1% above its count.
 
+`record-json`'s before/after comparison has its own runner, which builds
+`bench/record-json.ts` with two compilers and checks each build's output
+against `JSON.stringify` before measuring:
+
+```sh
+node bench/record-json/run.mjs --base <main's build/nish>              # five interleaved pairs, counts and wall time
+node bench/record-json/run.mjs --base <nish> --pairs 9 --cpu x86-64-v3 # more pairs, both builds for one CPU
+```
+
+It prints the median instruction count and wall time of each side, their
+change against the base, and the A-vs-A band of the base against a
+byte-identical copy of itself.
+
 Every git-tracked `std/` module is either reached by one of those programs or
 listed in `bench/instructions-exempt.txt`, one `std/<module>.ts: <reason>` a line:
 `node tests/run.js instruction-coverage` compiles each program

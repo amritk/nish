@@ -90,8 +90,6 @@ import {
 
 const HEADER: string = ARRAY_STRUCT
 const HEADER_PTR: string = "%struct.nish_array*"
-const HEADER_BYTES: i32 = 24
-/** A boxed array field's member (`FieldInfo.boxed`): `len`, then `data`. */
 /**
  * `, !nonnull !N, !dereferenceable !N, !align !N` for a load of an array value
  * out of a class field or an array slot, or `""` under
@@ -130,6 +128,7 @@ export const arrayLoadFacts = (emitter: Emitter, type: i32): string => {
   return `, !nonnull ${none}, !dereferenceable ${bytes}, !align ${align}`
 }
 
+/** A boxed array field's member (`FieldInfo.boxed`): `len`, then `data`. */
 export const SLICE_TYPE: string = "{ i64, i8* }"
 const MEMSET: string = "llvm.memset.p0i8.i64"
 const MEMCPY: string = "llvm.memcpy.p0i8.p0i8.i64"
@@ -1213,7 +1212,7 @@ export const checkedFieldElement = (
 
 /** A header's 24 bytes from the arena, its fields not yet stored. */
 const arenaHeader = (emitter: Emitter): string => {
-  const raw = emitter.fn.emitValue(`call i8* ${emitter.useRuntime("nish_alloc_struct")}(i64 ${HEADER_BYTES})`)
+  const raw = emitter.fn.emitValue(`call i8* ${emitter.useRuntime("nish_alloc_struct")}(i64 ${ARRAY_HEADER_BYTES})`)
   return emitter.fn.emitValue(`bitcast i8* ${raw} to ${HEADER_PTR}`)
 }
 
