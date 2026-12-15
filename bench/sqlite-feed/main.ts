@@ -43,7 +43,8 @@ import {
   Database,
   openDatabase,
 } from "nish/sqlite"
-import { Out, bytesOf } from "./out"
+import { Out, bytesOf, keyOf } from "./out"
+import { u8x16 } from "nish:simd"
 import { Rec } from "./rec"
 
 /** The posts a feed answers. */
@@ -282,6 +283,13 @@ class Feed {
   urs: Rec[] = []
   frag: u8[][]
   feedOpen: u8[]
+  /** `after`'s keys, the same bytes as `frag`'s and `feedOpen`, for `Out.key`. */
+  keyPosts: u8x16
+  keyId: u8x16
+  keyBody: u8x16
+  keyCreated: u8x16
+  keyAuthor: u8x16
+  keyLikes: u8x16
   out: Out
   post: Fields
   user: Fields
@@ -304,6 +312,12 @@ class Feed {
       bytesOf(',"like_count":'),
     ]
     this.feedOpen = bytesOf('{"posts":[')
+    this.keyPosts = keyOf('{"posts":[')
+    this.keyId = keyOf('{"id":')
+    this.keyBody = keyOf(',"body":')
+    this.keyCreated = keyOf(',"created_at":')
+    this.keyAuthor = keyOf(',"author":')
+    this.keyLikes = keyOf(',"like_count":')
     this.out = new Out(16384)
     this.post = new Fields()
     this.user = new Fields()
@@ -507,13 +521,13 @@ class Feed {
     }
     this.author = f.int(view, 1)
     const out: Out = this.out
-    out.bytes(this.frag[0], 0, 6)
+    out.key(this.keyId, 6)
     out.int(id)
-    out.bytes(this.frag[1], 0, 8)
+    out.key(this.keyBody, 8)
     out.string(view, f.start(2), f.size(2))
-    out.bytes(this.frag[2], 0, 14)
+    out.key(this.keyCreated, 14)
     out.string(view, f.start(3), f.size(3))
-    out.bytes(this.frag[3], 0, 10)
+    out.key(this.keyAuthor, 10)
     return true
   }
 
@@ -538,7 +552,7 @@ class Feed {
     const feed: Feed = this
     const out: Out = this.out
     out.reset()
-    out.bytes(this.feedOpen, 0, 10)
+    out.key(this.keyPosts, 10)
     for (let k: i32 = 0; k < n; k++) {
       const id: i64 = ids[k]
       if (this.onPost(id, k > 0 && id === ids[k - 1] - 1) <= 0) {
@@ -559,7 +573,7 @@ class Feed {
       if (a.isErr() || !a.value) {
         return false
       }
-      out.bytes(this.frag[4], 0, 14)
+      out.key(this.keyLikes, 14)
       out.int(this.likes[k])
       out.byte(125)
     }
