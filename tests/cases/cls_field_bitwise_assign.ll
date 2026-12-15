@@ -20,34 +20,34 @@ entry:
   store %struct.Flags* %Flags.obj, %struct.Flags** %f.addr, align 8
   %3 = load %struct.Flags*, %struct.Flags** %f.addr, align 8
   %4 = getelementptr inbounds %struct.Flags, %struct.Flags* %3, i32 0, i32 0
-  %5 = load i32, i32* %4, align 4
+  %5 = load i32, i32* %4, align 4, !tbaa !4
   %6 = and i32 %5, 60
-  store i32 %6, i32* %4, align 4
+  store i32 %6, i32* %4, align 4, !tbaa !4
   %7 = load %struct.Flags*, %struct.Flags** %f.addr, align 8
   %8 = getelementptr inbounds %struct.Flags, %struct.Flags* %7, i32 0, i32 0
-  %9 = load i32, i32* %8, align 4
+  %9 = load i32, i32* %8, align 4, !tbaa !4
   %10 = or i32 %9, 3
-  store i32 %10, i32* %8, align 4
+  store i32 %10, i32* %8, align 4, !tbaa !4
   %11 = load %struct.Flags*, %struct.Flags** %f.addr, align 8
   %12 = getelementptr inbounds %struct.Flags, %struct.Flags* %11, i32 0, i32 0
-  %13 = load i32, i32* %12, align 4
+  %13 = load i32, i32* %12, align 4, !tbaa !4
   %14 = xor i32 %13, 5
-  store i32 %14, i32* %12, align 4
+  store i32 %14, i32* %12, align 4, !tbaa !4
   %15 = load %struct.Flags*, %struct.Flags** %f.addr, align 8
   %16 = getelementptr inbounds %struct.Flags, %struct.Flags* %15, i32 0, i32 0
-  %17 = load i32, i32* %16, align 4
+  %17 = load i32, i32* %16, align 4, !tbaa !4
   %18 = shl i32 %17, 1
-  store i32 %18, i32* %16, align 4
+  store i32 %18, i32* %16, align 4, !tbaa !4
   %19 = load %struct.Flags*, %struct.Flags** %f.addr, align 8
   %20 = getelementptr inbounds %struct.Flags, %struct.Flags* %19, i32 0, i32 1
-  %21 = load i32, i32* %20, align 4
+  %21 = load i32, i32* %20, align 4, !tbaa !5
   %22 = lshr i32 %21, 28
-  store i32 %22, i32* %20, align 4
+  store i32 %22, i32* %20, align 4, !tbaa !5
   %23 = load %struct.Flags*, %struct.Flags** %f.addr, align 8
   %24 = getelementptr inbounds %struct.Flags, %struct.Flags* %23, i32 0, i32 2
-  %25 = load i32, i32* %24, align 4
+  %25 = load i32, i32* %24, align 4, !tbaa !6
   %26 = ashr i32 %25, 2
-  store i32 %26, i32* %24, align 4
+  store i32 %26, i32* %24, align 4, !tbaa !6
   %27 = load %struct.Flags*, %struct.Flags** %f.addr, align 8
   %28 = getelementptr inbounds %struct.Flags, %struct.Flags* %27, i32 0, i32 0
   %29 = load i32, i32* %28, align 4, !tbaa !4

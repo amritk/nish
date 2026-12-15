@@ -205,7 +205,7 @@ forof.body.1:
   %76 = load i8*, i8** %75, align 8, !alias.scope !9, !noalias !10, !tbaa !16
   %77 = bitcast i8* %76 to %struct.nish_array**
   %78 = getelementptr inbounds %struct.nish_array*, %struct.nish_array** %77, i64 %71
-  %79 = load %struct.nish_array*, %struct.nish_array** %78, align 8, !alias.scope !10, !noalias !9, !tbaa !18
+  %79 = load %struct.nish_array*, %struct.nish_array** %78, align 8, !alias.scope !10, !noalias !9, !tbaa !18, !nonnull !21, !dereferenceable !22, !align !23
   store %struct.nish_array* %79, %struct.nish_array** %pattern.401.addr, align 8
   %80 = getelementptr inbounds %struct.nish_arena, %struct.nish_arena* @nish_arena, i64 0, i32 0
   %81 = load i8*, i8** %80, align 8
@@ -303,7 +303,7 @@ attributes #3 = { nounwind noreturn cold "probe-stack"="inline-asm" }
 attributes #4 = { nounwind willreturn readnone "probe-stack"="inline-asm" }
 attributes #5 = { alwaysinline nounwind willreturn allocsize(0) "probe-stack"="inline-asm" }
 
-!llvm.module.flags = !{!21, !22, !23, !24, !25}
+!llvm.module.flags = !{!24, !25, !26, !27, !28}
 !0 = !{!"nish TBAA"}
 !1 = !{!"omnipotent char", !0, i64 0}
 !2 = !{!"i32", !1, i64 0}
@@ -325,8 +325,11 @@ attributes #5 = { alwaysinline nounwind willreturn allocsize(0) "probe-stack"="i
 !18 = !{!17, !17, i64 0}
 !19 = !{!"element i32", !1, i64 0}
 !20 = !{!19, !19, i64 0}
-!21 = !{i32 8, !"cf-protection-branch", i32 1}
-!22 = !{i32 8, !"cf-protection-return", i32 1}
-!23 = !{i32 8, !"branch-target-enforcement", i32 1}
-!24 = !{i32 8, !"sign-return-address", i32 1}
-!25 = !{i32 4, !"probe-stack", !"inline-asm"}
+!21 = !{}
+!22 = !{i64 24}
+!23 = !{i64 8}
+!24 = !{i32 8, !"cf-protection-branch", i32 1}
+!25 = !{i32 8, !"cf-protection-return", i32 1}
+!26 = !{i32 8, !"branch-target-enforcement", i32 1}
+!27 = !{i32 8, !"sign-return-address", i32 1}
+!28 = !{i32 4, !"probe-stack", !"inline-asm"}

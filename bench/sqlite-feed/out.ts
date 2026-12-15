@@ -10,6 +10,7 @@
 // copied sixteen bytes at a time between escapes (`jsonPutString`). A writer never grows its array; `failed` says it ran out.
 import { copyBytes } from "nish/bytes"
 import { jsonPutString } from "nish/json"
+import { u8x16, loadU8x16, store } from "nish:simd"
 
 /** The ASCII `s` as bytes. */
 export const bytesOf = (s: string): u8[] => {
@@ -18,6 +19,15 @@ export const bytesOf = (s: string): u8[] => {
     b[k] = toU8(s.charCodeAt(k))
   }
   return b
+}
+
+/** The ASCII `s`, at most 16 bytes, as `Out.key` writes it: zero past its length. */
+export const keyOf = (s: string): u8x16 => {
+  const b: u8[] = new Array<u8>(16)
+  for (let k: i32 = 0; k < toI32(s.length) && k < 16; k++) {
+    b[k] = toU8(s.charCodeAt(k))
+  }
+  return loadU8x16(b, 0)
 }
 
 /** Appends to `buf` from 0; `end` is where the next byte goes. */
@@ -64,6 +74,26 @@ export class Out {
       copyBytes(this.buf, this.end, src, off, len)
       this.end += len
     }
+  }
+
+  /**
+   * The first `len` bytes of `k`, at most 16: one room check and one 16-byte
+   * store, where `bytes` calls libc `memmove` with a length it cannot see.
+   * The bytes past `len` are written too, and overwritten by what comes next.
+   */
+  key(k: u8x16, len: i32): void {
+    if (!this.room(16)) {
+      return
+    }
+    const buf: u8[] = this.buf
+    const o: i32 = this.end
+    if (o < 0 || o > toI32(buf.length) - 16) {
+      // Not taken after `room(16)`, but the store's bound for the prover.
+      this.failed = true
+      return
+    }
+    store(k, buf, o)
+    this.end = o + len
   }
 
   byte(c: i32): void {

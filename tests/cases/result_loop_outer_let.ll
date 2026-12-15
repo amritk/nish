@@ -47,14 +47,14 @@ slow:
 define internal { i1, i32, i32 } @Stepper.step(%struct.Stepper* noundef nonnull align 8 dereferenceable(4) nocapture %this) #0 {
 entry:
   %0 = getelementptr inbounds %struct.Stepper, %struct.Stepper* %this, i32 0, i32 0
-  %1 = load i32, i32* %0, align 4
+  %1 = load i32, i32* %0, align 4, !tbaa !4
   %2 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %1, i32 1)
   %3 = extractvalue { i32, i1 } %2, 0
   %4 = extractvalue { i32, i1 } %2, 1
   br i1 %4, label %ovf.fail, label %ovf.ok
 
 ovf.ok:
-  store i32 %3, i32* %0, align 4
+  store i32 %3, i32* %0, align 4, !tbaa !4
   %5 = getelementptr inbounds %struct.Stepper, %struct.Stepper* %this, i32 0, i32 0
   %6 = load i32, i32* %5, align 4, !tbaa !4
   %7 = icmp sle i32 %6, 3

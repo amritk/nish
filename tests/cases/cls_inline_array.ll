@@ -114,14 +114,14 @@ bounds.ok.1:
   %18 = getelementptr inbounds i1, i1* %17, i64 %11
   store i1 true, i1* %18, align 1, !alias.scope !9, !noalias !8, !tbaa !15
   %19 = getelementptr inbounds %struct.Board, %struct.Board* %this, i32 0, i32 2
-  %20 = load i32, i32* %19, align 4
+  %20 = load i32, i32* %19, align 4, !tbaa !4
   %21 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %20, i32 1)
   %22 = extractvalue { i32, i1 } %21, 0
   %23 = extractvalue { i32, i1 } %21, 1
   br i1 %23, label %ovf.fail, label %ovf.ok
 
 ovf.ok:
-  store i32 %22, i32* %19, align 4
+  store i32 %22, i32* %19, align 4, !tbaa !4
   ret void
 
 ovf.fail:

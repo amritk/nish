@@ -92,7 +92,7 @@ while.body:
   store i32 %4, i32* %5, align 4
   store %struct.P* %P.obj, %struct.P** %p.addr, align 8
   %6 = getelementptr inbounds %struct.Bag, %struct.Bag* %this, i32 0, i32 0
-  %7 = load %struct.nish_array*, %struct.nish_array** %6, align 8, !tbaa !15
+  %7 = load %struct.nish_array*, %struct.nish_array** %6, align 8, !tbaa !15, !nonnull !16, !dereferenceable !17, !align !18
   %8 = load %struct.P*, %struct.P** %p.addr, align 8
   %9 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %7, i64 0, i32 0
   %10 = load i64, i64* %9, align 8, !alias.scope !3, !noalias !4, !tbaa !10
@@ -131,7 +131,7 @@ entry:
 
 while.cond:
   %0 = getelementptr inbounds %struct.Bag, %struct.Bag* %this, i32 0, i32 0
-  %1 = load %struct.nish_array*, %struct.nish_array** %0, align 8, !tbaa !15
+  %1 = load %struct.nish_array*, %struct.nish_array** %0, align 8, !tbaa !15, !nonnull !16, !dereferenceable !17, !align !18
   %2 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %1, i64 0, i32 0
   %3 = load i64, i64* %2, align 8, !alias.scope !3, !noalias !4, !tbaa !10
   %4 = trunc i64 %3 to i32
@@ -140,7 +140,7 @@ while.cond:
 
 while.body:
   %6 = getelementptr inbounds %struct.Bag, %struct.Bag* %this, i32 0, i32 0
-  %7 = load %struct.nish_array*, %struct.nish_array** %6, align 8, !tbaa !15
+  %7 = load %struct.nish_array*, %struct.nish_array** %6, align 8, !tbaa !15, !nonnull !16, !dereferenceable !17, !align !18
   %8 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %7, i64 0, i32 0
   %9 = load i64, i64* %8, align 8, !alias.scope !3, !noalias !4, !tbaa !10
   %10 = sub i64 %9, 1
@@ -546,7 +546,7 @@ attributes #3 = { nounwind noreturn cold "probe-stack"="inline-asm" }
 attributes #4 = { nounwind willreturn readnone "probe-stack"="inline-asm" }
 attributes #5 = { alwaysinline nounwind willreturn allocsize(0) "probe-stack"="inline-asm" }
 
-!llvm.module.flags = !{!16, !17, !18, !19, !20}
+!llvm.module.flags = !{!19, !20, !21, !22, !23}
 !0 = !{!"nish array"}
 !1 = !{!"header", !0}
 !2 = !{!"elements", !0}
@@ -563,8 +563,11 @@ attributes #5 = { alwaysinline nounwind willreturn allocsize(0) "probe-stack"="i
 !13 = !{!"ptr", !6, i64 0}
 !14 = !{!"Bag", !13, i64 0}
 !15 = !{!14, !13, i64 0}
-!16 = !{i32 8, !"cf-protection-branch", i32 1}
-!17 = !{i32 8, !"cf-protection-return", i32 1}
-!18 = !{i32 8, !"branch-target-enforcement", i32 1}
-!19 = !{i32 8, !"sign-return-address", i32 1}
-!20 = !{i32 4, !"probe-stack", !"inline-asm"}
+!16 = !{}
+!17 = !{i64 24}
+!18 = !{i64 8}
+!19 = !{i32 8, !"cf-protection-branch", i32 1}
+!20 = !{i32 8, !"cf-protection-return", i32 1}
+!21 = !{i32 8, !"branch-target-enforcement", i32 1}
+!22 = !{i32 8, !"sign-return-address", i32 1}
+!23 = !{i32 4, !"probe-stack", !"inline-asm"}

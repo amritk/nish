@@ -87,23 +87,23 @@ entry:
 define internal void @Vec3.addInPlace(%struct.Vec3* noundef nonnull align 8 dereferenceable(24) nocapture %this, %struct.Vec3* noundef nonnull readonly align 8 dereferenceable(24) nocapture %o) #0 {
 entry:
   %0 = getelementptr inbounds %struct.Vec3, %struct.Vec3* %this, i32 0, i32 0
-  %1 = load double, double* %0, align 8
+  %1 = load double, double* %0, align 8, !tbaa !4
   %2 = getelementptr inbounds %struct.Vec3, %struct.Vec3* %o, i32 0, i32 0
   %3 = load double, double* %2, align 8, !tbaa !4
   %4 = fadd double %1, %3
-  store double %4, double* %0, align 8
+  store double %4, double* %0, align 8, !tbaa !4
   %5 = getelementptr inbounds %struct.Vec3, %struct.Vec3* %this, i32 0, i32 1
-  %6 = load double, double* %5, align 8
+  %6 = load double, double* %5, align 8, !tbaa !5
   %7 = getelementptr inbounds %struct.Vec3, %struct.Vec3* %o, i32 0, i32 1
   %8 = load double, double* %7, align 8, !tbaa !5
   %9 = fadd double %6, %8
-  store double %9, double* %5, align 8
+  store double %9, double* %5, align 8, !tbaa !5
   %10 = getelementptr inbounds %struct.Vec3, %struct.Vec3* %this, i32 0, i32 2
-  %11 = load double, double* %10, align 8
+  %11 = load double, double* %10, align 8, !tbaa !6
   %12 = getelementptr inbounds %struct.Vec3, %struct.Vec3* %o, i32 0, i32 2
   %13 = load double, double* %12, align 8, !tbaa !6
   %14 = fadd double %11, %13
-  store double %14, double* %10, align 8
+  store double %14, double* %10, align 8, !tbaa !6
   ret void
 }
 

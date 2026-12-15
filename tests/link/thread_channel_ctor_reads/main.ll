@@ -89,23 +89,23 @@ ovf.ok.1:
   %14 = getelementptr inbounds %struct.Pipe, %struct.Pipe* %this, i32 0, i32 3
   store i32 %12, i32* %14, align 4, !tbaa !9
   %15 = getelementptr inbounds %struct.Pipe, %struct.Pipe* %this, i32 0, i32 4
-  %16 = load i32, i32* %15, align 4
+  %16 = load i32, i32* %15, align 4, !tbaa !5
   %17 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %16, i32 1)
   %18 = extractvalue { i32, i1 } %17, 0
   %19 = extractvalue { i32, i1 } %17, 1
   br i1 %19, label %ovf.fail, label %ovf.ok.2
 
 ovf.ok.2:
-  store i32 %18, i32* %15, align 4
+  store i32 %18, i32* %15, align 4, !tbaa !5
   %20 = getelementptr inbounds %struct.Pipe, %struct.Pipe* %this, i32 0, i32 4
-  %21 = load i32, i32* %20, align 4
+  %21 = load i32, i32* %20, align 4, !tbaa !5
   %22 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %21, i32 2)
   %23 = extractvalue { i32, i1 } %22, 0
   %24 = extractvalue { i32, i1 } %22, 1
   br i1 %24, label %ovf.fail, label %ovf.ok.3
 
 ovf.ok.3:
-  store i32 %23, i32* %20, align 4
+  store i32 %23, i32* %20, align 4, !tbaa !5
   %25 = getelementptr inbounds %struct.Pipe, %struct.Pipe* %this, i32 0, i32 5
   store i8* %name, i8** %25, align 8, !tbaa !10
   %26 = getelementptr inbounds %struct.Pipe, %struct.Pipe* %this, i32 0, i32 5

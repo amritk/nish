@@ -24,23 +24,23 @@ entry:
 define internal noundef i32 @Stats.add(%struct.Stats* noundef nonnull align 8 dereferenceable(12) nocapture %this, i32 noundef %v) #1 {
 entry:
   %0 = getelementptr inbounds %struct.Stats, %struct.Stats* %this, i32 0, i32 2
-  %1 = load i32, i32* %0, align 4
+  %1 = load i32, i32* %0, align 4, !tbaa !4
   %2 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %1, i32 1)
   %3 = extractvalue { i32, i1 } %2, 0
   %4 = extractvalue { i32, i1 } %2, 1
   br i1 %4, label %ovf.fail, label %ovf.ok
 
 ovf.ok:
-  store i32 %3, i32* %0, align 4
+  store i32 %3, i32* %0, align 4, !tbaa !4
   %5 = getelementptr inbounds %struct.Stats, %struct.Stats* %this, i32 0, i32 0
-  %6 = load i32, i32* %5, align 4
+  %6 = load i32, i32* %5, align 4, !tbaa !5
   %7 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %6, i32 %v)
   %8 = extractvalue { i32, i1 } %7, 0
   %9 = extractvalue { i32, i1 } %7, 1
   br i1 %9, label %ovf.fail, label %ovf.ok.1
 
 ovf.ok.1:
-  store i32 %8, i32* %5, align 4
+  store i32 %8, i32* %5, align 4, !tbaa !5
   %10 = getelementptr inbounds %struct.Stats, %struct.Stats* %this, i32 0, i32 0
   %11 = load i32, i32* %10, align 4, !tbaa !5
   ret i32 %11
@@ -53,11 +53,11 @@ ovf.fail:
 define internal void @halve(%struct.Stats* noundef nonnull align 8 dereferenceable(12) nocapture %s) #1 {
 entry:
   %0 = getelementptr inbounds %struct.Stats, %struct.Stats* %s, i32 0, i32 1
-  %1 = load i32, i32* %0, align 4
+  %1 = load i32, i32* %0, align 4, !tbaa !6
   %2 = sdiv i32 %1, 2
-  store i32 %2, i32* %0, align 4
+  store i32 %2, i32* %0, align 4, !tbaa !6
   %3 = getelementptr inbounds %struct.Stats, %struct.Stats* %s, i32 0, i32 0
-  %4 = load i32, i32* %3, align 4
+  %4 = load i32, i32* %3, align 4, !tbaa !5
   %5 = getelementptr inbounds %struct.Stats, %struct.Stats* %s, i32 0, i32 0
   %6 = load i32, i32* %5, align 4, !tbaa !5
   %7 = srem i32 %6, 2
@@ -67,7 +67,7 @@ entry:
   br i1 %10, label %ovf.fail, label %ovf.ok
 
 ovf.ok:
-  store i32 %9, i32* %3, align 4
+  store i32 %9, i32* %3, align 4, !tbaa !5
   ret void
 
 ovf.fail:
@@ -88,14 +88,14 @@ entry:
   %3 = call i32 @Stats.add(%struct.Stats* %2, i32 8)
   %4 = load %struct.Stats*, %struct.Stats** %s.addr, align 8
   %5 = getelementptr inbounds %struct.Stats, %struct.Stats* %4, i32 0, i32 0
-  %6 = load i32, i32* %5, align 4
+  %6 = load i32, i32* %5, align 4, !tbaa !5
   %7 = call { i32, i1 } @llvm.smul.with.overflow.i32(i32 %6, i32 3)
   %8 = extractvalue { i32, i1 } %7, 0
   %9 = extractvalue { i32, i1 } %7, 1
   br i1 %9, label %ovf.fail, label %ovf.ok
 
 ovf.ok:
-  store i32 %8, i32* %5, align 4
+  store i32 %8, i32* %5, align 4, !tbaa !5
   %10 = load %struct.Stats*, %struct.Stats** %s.addr, align 8
   call void @halve(%struct.Stats* %10)
   %11 = load %struct.Stats*, %struct.Stats** %s.addr, align 8

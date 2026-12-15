@@ -24,6 +24,7 @@ import { rootClosureStructs } from "./emit-root"
 import { emitPackedResult, emitResultReturningCall, resultTypeDecl } from "./emit-result"
 import { fieldTbaa } from "./tbaa"
 import {
+  arrayLoadFacts,
   emitArrayLength,
   emitArrayMethodCall,
   emitBoxedArrayAssignment,
@@ -49,11 +50,11 @@ import {
 import { wrappingSub } from "nish:unsafe"
 import { numericLiteralValue, parseIntegerLiteral } from "./constants"
 import { emitStringLength, emitStringMethodCall, guardKeep } from "./emit-strings"
-import { intrinsicType, omittedDefaults } from "./emit-util"
+import { intrinsicType, omittedDefaults, unwrapParens } from "./emit-util"
 import { internalErrorFor } from "./ice"
 import { isGuardedAccess } from "./parallel"
 import { Node, NodeKind } from "./nodes"
-import { FieldInfo, FunctionSig, StructInfo } from "./program"
+import { FieldInfo, FunctionSig, STRUCT_INTERFACE, StructInfo } from "./program"
 import { ARRAY_TYPE } from "./runtime"
 import { irEscape } from "./strings"
 import { ARRAY_STRUCT, isFloat, T_I32, T_STRING, T_VOID, UNION_TYPE } from "./types"
@@ -85,14 +86,22 @@ export const structFieldPointer = (
   return emitter.fn.emitValue(`getelementptr inbounds ${ty}, ${ty}* ${receiver}, i32 0, i32 ${field.index}`)
 }
 
-export const loadField = (emitter: Emitter, info: StructInfo, receiver: string, field: FieldInfo): string => {
+export const loadField = (
+  emitter: Emitter,
+  info: StructInfo,
+  receiver: string,
+  field: FieldInfo,
+  inLoop: boolean = false
+): string => {
   const ty = emitter.llvm(field.type)
   const ptr = structFieldPointer(emitter, info, receiver, field)
   const tbaa = fieldTbaa(emitter, info, field)
   if (field.link) {
     return decodeLink(emitter, ty, emitter.fn.emitValue(`load i32, i32* ${ptr}, align 4${tbaa}`))
   }
-  return emitter.fn.emitValue(`load ${ty}, ${ty}* ${ptr}${emitter.alignSuffix(field.type)}${tbaa}`)
+  const shared = info.kind === STRUCT_INTERFACE || info.layout || field.boxed || field.inline()
+  const facts = shared || !inLoop ? "" : arrayLoadFacts(emitter, field.type)
+  return emitter.fn.emitValue(`load ${ty}, ${ty}* ${ptr}${emitter.alignSuffix(field.type)}${tbaa}${facts}`)
 }
 
 export const storeField = (
@@ -530,7 +539,8 @@ export const emitPropertyAccess = (emitter: Emitter, expr: Node): string => {
     )
   }
   if (field !== null) {
-    return loadField(emitter, info, emitter.emitExpression(expr.children[0]), field)
+    const inLoop = unwrapParens(expr.children[0]).kind === NodeKind.This && emitter.inLoopSource(expr)
+    return loadField(emitter, info, emitter.emitExpression(expr.children[0]), field, inLoop)
   }
   process.exit(
     internalErrorFor(`emitter: unknown field \`${expr.text}\` on \`${info.name}\``, emitter.opts.json)
@@ -665,7 +675,10 @@ export const emitFieldAssignment = (emitter: Emitter, expr: Node): string => {
   // may have moved the element the receiver is.
   const ptr = structFieldPointer(emitter, info, kept.address, field)
   const ty = emitter.llvm(field.type)
-  const old = emitter.fn.emitValue(`load ${ty}, ${ty}* ${ptr}${emitter.alignSuffix(field.type)}`)
+  // Tagged as loadField and storeField tag a plain access, so `this.end += 1`
+  // does not make every other field and array header look clobbered.
+  const tbaa = fieldTbaa(emitter, info, field)
+  const old = emitter.fn.emitValue(`load ${ty}, ${ty}* ${ptr}${emitter.alignSuffix(field.type)}${tbaa}`)
   let value = ""
   if (isBitwiseAssignment(expr.text)) {
     value = emitBitwiseCombine(emitter, expr.text, field.type, old, expr.children[1])
@@ -687,7 +700,7 @@ export const emitFieldAssignment = (emitter: Emitter, expr: Node): string => {
   if (kept.base !== null || kept.dropped) {
     store = structFieldPointer(emitter, info, retakeReceiver(emitter, kept), field)
   }
-  emitter.fn.emit(`store ${ty} ${value}, ${ty}* ${store}${emitter.alignSuffix(field.type)}`)
+  emitter.fn.emit(`store ${ty} ${value}, ${ty}* ${store}${emitter.alignSuffix(field.type)}${tbaa}`)
   finishReceiver(emitter, kept)
   return value
 }

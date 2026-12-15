@@ -5122,7 +5122,7 @@ land.end:
 
 if.then:
   %22 = getelementptr inbounds %struct.KeyState, %struct.KeyState* %this, i32 0, i32 4
-  %23 = load %struct.nish_array*, %struct.nish_array** %22, align 8, !tbaa !82
+  %23 = load %struct.nish_array*, %struct.nish_array** %22, align 8, !tbaa !82, !nonnull !83, !dereferenceable !84, !align !85
   store i64 0, i64* %forof.idx, align 8
   br label %forof.cond
 
@@ -5402,7 +5402,7 @@ cond.end:
   %16 = phi double [ %15, %cond.true ], [ %nowMs, %cond.false ]
   store double %16, double* %clock.addr, align 8
   %17 = getelementptr inbounds %struct.KeyState, %struct.KeyState* %this, i32 0, i32 4
-  %18 = load %struct.nish_array*, %struct.nish_array** %17, align 8, !tbaa !82
+  %18 = load %struct.nish_array*, %struct.nish_array** %17, align 8, !tbaa !82, !nonnull !83, !dereferenceable !84, !align !85
   store i64 0, i64* %forof.idx, align 8
   br label %forof.cond
 
@@ -5422,7 +5422,7 @@ forof.body:
   store %struct.TermHeldKey* %27, %struct.TermHeldKey** %h.addr, align 8
   %28 = load %struct.TermHeldKey*, %struct.TermHeldKey** %h.addr, align 8
   %29 = getelementptr inbounds %struct.TermHeldKey, %struct.TermHeldKey* %28, i32 0, i32 4
-  %30 = load i1, i1* %29, align 1, !tbaa !84
+  %30 = load i1, i1* %29, align 1, !tbaa !87
   br i1 %30, label %cond.true.1, label %cond.false.1
 
 cond.true.1:
@@ -5441,7 +5441,7 @@ cond.end.1:
   %36 = load double, double* %clock.addr, align 8
   %37 = load %struct.TermHeldKey*, %struct.TermHeldKey** %h.addr, align 8
   %38 = getelementptr inbounds %struct.TermHeldKey, %struct.TermHeldKey* %37, i32 0, i32 0
-  %39 = load double, double* %38, align 8, !tbaa !85
+  %39 = load double, double* %38, align 8, !tbaa !88
   %40 = fsub double %36, %39
   %41 = load double, double* %gap.addr, align 8
   %42 = fcmp oge double %40, %41
@@ -5450,7 +5450,7 @@ cond.end.1:
 land.rhs:
   %43 = load %struct.TermHeldKey*, %struct.TermHeldKey** %h.addr, align 8
   %44 = getelementptr inbounds %struct.TermHeldKey, %struct.TermHeldKey* %43, i32 0, i32 1
-  %45 = load i32, i32* %44, align 4, !tbaa !86
+  %45 = load i32, i32* %44, align 4, !tbaa !89
   %46 = call i1 @nish.termNamesKey(%struct.nish_array* %batch, i32 %45)
   %47 = xor i1 %46, true
   br label %land.end
@@ -5617,23 +5617,23 @@ if.end.2:
 if.then.4:
   %62 = load %struct.TermHeldKey*, %struct.TermHeldKey** %at.addr, align 8
   %63 = getelementptr inbounds %struct.TermHeldKey, %struct.TermHeldKey* %62, i32 0, i32 0
-  store double %nowMs, double* %63, align 8, !tbaa !85
+  store double %nowMs, double* %63, align 8, !tbaa !88
   br label %if.end.4
 
 if.end.4:
   %64 = load %struct.TermHeldKey*, %struct.TermHeldKey** %at.addr, align 8
   %65 = getelementptr inbounds %struct.TermHeldKey, %struct.TermHeldKey* %64, i32 0, i32 4
-  store i1 true, i1* %65, align 1, !tbaa !84
+  store i1 true, i1* %65, align 1, !tbaa !87
   %66 = load %struct.TermHeldKey*, %struct.TermHeldKey** %at.addr, align 8
   %67 = getelementptr inbounds %struct.TermEvent, %struct.TermEvent* %e, i32 0, i32 2
   %68 = load i32, i32* %67, align 4, !tbaa !48
   %69 = getelementptr inbounds %struct.TermHeldKey, %struct.TermHeldKey* %66, i32 0, i32 2
-  store i32 %68, i32* %69, align 4, !tbaa !87
+  store i32 %68, i32* %69, align 4, !tbaa !90
   %70 = load %struct.TermHeldKey*, %struct.TermHeldKey** %at.addr, align 8
   %71 = getelementptr inbounds %struct.TermEvent, %struct.TermEvent* %e, i32 0, i32 3
   %72 = load i32, i32* %71, align 4, !tbaa !49
   %73 = getelementptr inbounds %struct.TermHeldKey, %struct.TermHeldKey* %70, i32 0, i32 3
-  store i32 %72, i32* %73, align 4, !tbaa !88
+  store i32 %72, i32* %73, align 4, !tbaa !91
   %74 = getelementptr inbounds %struct.KeyState, %struct.KeyState* %this, i32 0, i32 5
   %75 = load i1, i1* %74, align 1, !tbaa !75
   br i1 %75, label %if.then.5, label %if.end.5
@@ -5656,18 +5656,18 @@ entry:
   store %struct.TermEvent* %1, %struct.TermEvent** %e.addr, align 8
   %2 = load %struct.TermEvent*, %struct.TermEvent** %e.addr, align 8
   %3 = getelementptr inbounds %struct.TermHeldKey, %struct.TermHeldKey* %h, i32 0, i32 1
-  %4 = load i32, i32* %3, align 4, !tbaa !86
+  %4 = load i32, i32* %3, align 4, !tbaa !89
   %5 = ashr i32 %4, 21
   %6 = getelementptr inbounds %struct.TermEvent, %struct.TermEvent* %2, i32 0, i32 1
   store i32 %5, i32* %6, align 4, !tbaa !47
   %7 = load %struct.TermEvent*, %struct.TermEvent** %e.addr, align 8
   %8 = getelementptr inbounds %struct.TermHeldKey, %struct.TermHeldKey* %h, i32 0, i32 2
-  %9 = load i32, i32* %8, align 4, !tbaa !87
+  %9 = load i32, i32* %8, align 4, !tbaa !90
   %10 = getelementptr inbounds %struct.TermEvent, %struct.TermEvent* %7, i32 0, i32 2
   store i32 %9, i32* %10, align 4, !tbaa !48
   %11 = load %struct.TermEvent*, %struct.TermEvent** %e.addr, align 8
   %12 = getelementptr inbounds %struct.TermHeldKey, %struct.TermHeldKey* %h, i32 0, i32 3
-  %13 = load i32, i32* %12, align 4, !tbaa !88
+  %13 = load i32, i32* %12, align 4, !tbaa !91
   %14 = getelementptr inbounds %struct.TermEvent, %struct.TermEvent* %11, i32 0, i32 3
   store i32 %13, i32* %14, align 4, !tbaa !49
   %15 = load %struct.TermEvent*, %struct.TermEvent** %e.addr, align 8
@@ -5703,7 +5703,7 @@ entry:
   %h.addr = alloca %struct.TermHeldKey*, align 8
   %forof.idx = alloca i64, align 8
   %0 = getelementptr inbounds %struct.KeyState, %struct.KeyState* %this, i32 0, i32 4
-  %1 = load %struct.nish_array*, %struct.nish_array** %0, align 8, !tbaa !82
+  %1 = load %struct.nish_array*, %struct.nish_array** %0, align 8, !tbaa !82, !nonnull !83, !dereferenceable !84, !align !85
   store i64 0, i64* %forof.idx, align 8
   br label %forof.cond
 
@@ -5723,7 +5723,7 @@ forof.body:
   store %struct.TermHeldKey* %10, %struct.TermHeldKey** %h.addr, align 8
   %11 = load %struct.TermHeldKey*, %struct.TermHeldKey** %h.addr, align 8
   %12 = getelementptr inbounds %struct.TermHeldKey, %struct.TermHeldKey* %11, i32 0, i32 1
-  %13 = load i32, i32* %12, align 4, !tbaa !86
+  %13 = load i32, i32* %12, align 4, !tbaa !89
   %14 = icmp eq i32 %13, %id
   br i1 %14, label %if.then, label %if.end
 
@@ -5769,7 +5769,7 @@ entry:
   store i8* null, i8** %9, align 8, !alias.scope !3, !noalias !4, !tbaa !12
   store %struct.nish_array* %6, %struct.nish_array** %ids.addr, align 8
   %10 = getelementptr inbounds %struct.KeyState, %struct.KeyState* %this, i32 0, i32 4
-  %11 = load %struct.nish_array*, %struct.nish_array** %10, align 8, !tbaa !82
+  %11 = load %struct.nish_array*, %struct.nish_array** %10, align 8, !tbaa !82, !nonnull !83, !dereferenceable !84, !align !85
   store i64 0, i64* %forof.idx, align 8
   br label %forof.cond
 
@@ -5817,7 +5817,7 @@ push.store:
   %36 = load %struct.nish_array*, %struct.nish_array** %ids.addr, align 8
   %37 = load %struct.TermHeldKey*, %struct.TermHeldKey** %h.addr, align 8
   %38 = getelementptr inbounds %struct.TermHeldKey, %struct.TermHeldKey* %37, i32 0, i32 1
-  %39 = load i32, i32* %38, align 4, !tbaa !86
+  %39 = load i32, i32* %38, align 4, !tbaa !89
   %40 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %36, i64 0, i32 0
   %41 = load i64, i64* %40, align 8, !alias.scope !3, !noalias !4, !tbaa !10
   %42 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %36, i64 0, i32 1
@@ -5862,15 +5862,15 @@ forof.end:
 define internal void @nish.TermHeldKey.constructor(%struct.TermHeldKey* noundef nonnull noalias align 8 dereferenceable(24) nocapture %this, i32 noundef %id, double noundef %since, i32 noundef %code, i32 noundef %modifiers) #2 {
 entry:
   %0 = getelementptr inbounds %struct.TermHeldKey, %struct.TermHeldKey* %this, i32 0, i32 1
-  store i32 %id, i32* %0, align 4, !tbaa !86
+  store i32 %id, i32* %0, align 4, !tbaa !89
   %1 = getelementptr inbounds %struct.TermHeldKey, %struct.TermHeldKey* %this, i32 0, i32 0
-  store double %since, double* %1, align 8, !tbaa !85
+  store double %since, double* %1, align 8, !tbaa !88
   %2 = getelementptr inbounds %struct.TermHeldKey, %struct.TermHeldKey* %this, i32 0, i32 4
-  store i1 false, i1* %2, align 1, !tbaa !84
+  store i1 false, i1* %2, align 1, !tbaa !87
   %3 = getelementptr inbounds %struct.TermHeldKey, %struct.TermHeldKey* %this, i32 0, i32 2
-  store i32 %code, i32* %3, align 4, !tbaa !87
+  store i32 %code, i32* %3, align 4, !tbaa !90
   %4 = getelementptr inbounds %struct.TermHeldKey, %struct.TermHeldKey* %this, i32 0, i32 3
-  store i32 %modifiers, i32* %4, align 4, !tbaa !88
+  store i32 %modifiers, i32* %4, align 4, !tbaa !91
   ret void
 }
 
@@ -5893,7 +5893,7 @@ cond.end:
   %3 = sitofp i32 %2 to double
   %4 = fdiv double 0x408F400000000000, %3
   %5 = getelementptr inbounds %struct.FixedStep, %struct.FixedStep* %this, i32 0, i32 0
-  store double %4, double* %5, align 8, !tbaa !90
+  store double %4, double* %5, align 8, !tbaa !93
   %6 = icmp slt i32 %maxSteps, 1
   br i1 %6, label %cond.true.1, label %cond.false.1
 
@@ -5906,13 +5906,13 @@ cond.false.1:
 cond.end.1:
   %7 = phi i32 [ 1, %cond.true.1 ], [ %maxSteps, %cond.false.1 ]
   %8 = getelementptr inbounds %struct.FixedStep, %struct.FixedStep* %this, i32 0, i32 3
-  store i32 %7, i32* %8, align 4, !tbaa !91
+  store i32 %7, i32* %8, align 4, !tbaa !94
   %9 = getelementptr inbounds %struct.FixedStep, %struct.FixedStep* %this, i32 0, i32 1
-  store double 0x0000000000000000, double* %9, align 8, !tbaa !92
+  store double 0x0000000000000000, double* %9, align 8, !tbaa !95
   %10 = getelementptr inbounds %struct.FixedStep, %struct.FixedStep* %this, i32 0, i32 2
-  store double 0x0000000000000000, double* %10, align 8, !tbaa !93
+  store double 0x0000000000000000, double* %10, align 8, !tbaa !96
   %11 = getelementptr inbounds %struct.FixedStep, %struct.FixedStep* %this, i32 0, i32 4
-  store i1 false, i1* %11, align 1, !tbaa !94
+  store i1 false, i1* %11, align 1, !tbaa !97
   ret void
 }
 
@@ -5920,13 +5920,13 @@ define noundef i32 @nish.FixedStep.advance(%struct.FixedStep* noundef nonnull al
 entry:
   %steps.addr = alloca i32, align 4
   %0 = getelementptr inbounds %struct.FixedStep, %struct.FixedStep* %this, i32 0, i32 4
-  %1 = load i1, i1* %0, align 1, !tbaa !94
+  %1 = load i1, i1* %0, align 1, !tbaa !97
   %2 = xor i1 %1, true
   br i1 %2, label %lor.end, label %lor.rhs
 
 lor.rhs:
   %3 = getelementptr inbounds %struct.FixedStep, %struct.FixedStep* %this, i32 0, i32 2
-  %4 = load double, double* %3, align 8, !tbaa !93
+  %4 = load double, double* %3, align 8, !tbaa !96
   %5 = fcmp oge double %nowMs, %4
   %6 = xor i1 %5, true
   br label %lor.end
@@ -5937,37 +5937,37 @@ lor.end:
 
 if.then:
   %8 = getelementptr inbounds %struct.FixedStep, %struct.FixedStep* %this, i32 0, i32 4
-  store i1 true, i1* %8, align 1, !tbaa !94
+  store i1 true, i1* %8, align 1, !tbaa !97
   %9 = getelementptr inbounds %struct.FixedStep, %struct.FixedStep* %this, i32 0, i32 2
-  store double %nowMs, double* %9, align 8, !tbaa !93
+  store double %nowMs, double* %9, align 8, !tbaa !96
   ret i32 0
 
 if.end:
   %10 = getelementptr inbounds %struct.FixedStep, %struct.FixedStep* %this, i32 0, i32 1
-  %11 = load double, double* %10, align 8, !tbaa !92
+  %11 = load double, double* %10, align 8, !tbaa !95
   %12 = getelementptr inbounds %struct.FixedStep, %struct.FixedStep* %this, i32 0, i32 2
-  %13 = load double, double* %12, align 8, !tbaa !93
+  %13 = load double, double* %12, align 8, !tbaa !96
   %14 = fsub double %nowMs, %13
   %15 = fadd double %11, %14
   %16 = getelementptr inbounds %struct.FixedStep, %struct.FixedStep* %this, i32 0, i32 1
-  store double %15, double* %16, align 8, !tbaa !92
+  store double %15, double* %16, align 8, !tbaa !95
   %17 = getelementptr inbounds %struct.FixedStep, %struct.FixedStep* %this, i32 0, i32 2
-  store double %nowMs, double* %17, align 8, !tbaa !93
+  store double %nowMs, double* %17, align 8, !tbaa !96
   store i32 0, i32* %steps.addr, align 4
   br label %while.cond
 
 while.cond:
   %18 = getelementptr inbounds %struct.FixedStep, %struct.FixedStep* %this, i32 0, i32 1
-  %19 = load double, double* %18, align 8, !tbaa !92
+  %19 = load double, double* %18, align 8, !tbaa !95
   %20 = getelementptr inbounds %struct.FixedStep, %struct.FixedStep* %this, i32 0, i32 0
-  %21 = load double, double* %20, align 8, !tbaa !90
+  %21 = load double, double* %20, align 8, !tbaa !93
   %22 = fcmp oge double %19, %21
   br i1 %22, label %land.rhs, label %land.end
 
 land.rhs:
   %23 = load i32, i32* %steps.addr, align 4
   %24 = getelementptr inbounds %struct.FixedStep, %struct.FixedStep* %this, i32 0, i32 3
-  %25 = load i32, i32* %24, align 4, !tbaa !91
+  %25 = load i32, i32* %24, align 4, !tbaa !94
   %26 = icmp slt i32 %23, %25
   br label %land.end
 
@@ -5977,12 +5977,12 @@ land.end:
 
 while.body:
   %28 = getelementptr inbounds %struct.FixedStep, %struct.FixedStep* %this, i32 0, i32 1
-  %29 = load double, double* %28, align 8, !tbaa !92
+  %29 = load double, double* %28, align 8, !tbaa !95
   %30 = getelementptr inbounds %struct.FixedStep, %struct.FixedStep* %this, i32 0, i32 0
-  %31 = load double, double* %30, align 8, !tbaa !90
+  %31 = load double, double* %30, align 8, !tbaa !93
   %32 = fsub double %29, %31
   %33 = getelementptr inbounds %struct.FixedStep, %struct.FixedStep* %this, i32 0, i32 1
-  store double %32, double* %33, align 8, !tbaa !92
+  store double %32, double* %33, align 8, !tbaa !95
   %34 = load i32, i32* %steps.addr, align 4
   %35 = add nsw i32 %34, 1
   store i32 %35, i32* %steps.addr, align 4
@@ -5990,37 +5990,37 @@ while.body:
 
 while.end:
   %36 = getelementptr inbounds %struct.FixedStep, %struct.FixedStep* %this, i32 0, i32 1
-  %37 = load double, double* %36, align 8, !tbaa !92
+  %37 = load double, double* %36, align 8, !tbaa !95
   %38 = getelementptr inbounds %struct.FixedStep, %struct.FixedStep* %this, i32 0, i32 0
-  %39 = load double, double* %38, align 8, !tbaa !90
+  %39 = load double, double* %38, align 8, !tbaa !93
   %40 = fcmp oge double %37, %39
   br i1 %40, label %if.then.1, label %if.end.1
 
 if.then.1:
   %41 = getelementptr inbounds %struct.FixedStep, %struct.FixedStep* %this, i32 0, i32 1
-  %42 = load double, double* %41, align 8, !tbaa !92
+  %42 = load double, double* %41, align 8, !tbaa !95
   %43 = getelementptr inbounds %struct.FixedStep, %struct.FixedStep* %this, i32 0, i32 0
-  %44 = load double, double* %43, align 8, !tbaa !90
+  %44 = load double, double* %43, align 8, !tbaa !93
   %45 = getelementptr inbounds %struct.FixedStep, %struct.FixedStep* %this, i32 0, i32 1
-  %46 = load double, double* %45, align 8, !tbaa !92
+  %46 = load double, double* %45, align 8, !tbaa !95
   %47 = getelementptr inbounds %struct.FixedStep, %struct.FixedStep* %this, i32 0, i32 0
-  %48 = load double, double* %47, align 8, !tbaa !90
+  %48 = load double, double* %47, align 8, !tbaa !93
   %49 = fdiv double %46, %48
   %50 = call double @nish_floor(double %49)
   %51 = fmul double %44, %50
   %52 = fsub double %42, %51
   %53 = getelementptr inbounds %struct.FixedStep, %struct.FixedStep* %this, i32 0, i32 1
-  store double %52, double* %53, align 8, !tbaa !92
+  store double %52, double* %53, align 8, !tbaa !95
   %54 = getelementptr inbounds %struct.FixedStep, %struct.FixedStep* %this, i32 0, i32 1
-  %55 = load double, double* %54, align 8, !tbaa !92
+  %55 = load double, double* %54, align 8, !tbaa !95
   %56 = fcmp oge double %55, 0x0000000000000000
   br i1 %56, label %land.rhs.1, label %land.end.1
 
 land.rhs.1:
   %57 = getelementptr inbounds %struct.FixedStep, %struct.FixedStep* %this, i32 0, i32 1
-  %58 = load double, double* %57, align 8, !tbaa !92
+  %58 = load double, double* %57, align 8, !tbaa !95
   %59 = getelementptr inbounds %struct.FixedStep, %struct.FixedStep* %this, i32 0, i32 0
-  %60 = load double, double* %59, align 8, !tbaa !90
+  %60 = load double, double* %59, align 8, !tbaa !93
   %61 = fcmp olt double %58, %60
   br label %land.end.1
 
@@ -6031,7 +6031,7 @@ land.end.1:
 
 if.then.2:
   %64 = getelementptr inbounds %struct.FixedStep, %struct.FixedStep* %this, i32 0, i32 1
-  store double 0x0000000000000000, double* %64, align 8, !tbaa !92
+  store double 0x0000000000000000, double* %64, align 8, !tbaa !95
   br label %if.end.2
 
 if.end.2:
@@ -6045,9 +6045,9 @@ if.end.1:
 define noundef double @nish.FixedStep.alpha(%struct.FixedStep* noundef nonnull readonly align 8 dereferenceable(32) nocapture %this) #0 {
 entry:
   %0 = getelementptr inbounds %struct.FixedStep, %struct.FixedStep* %this, i32 0, i32 1
-  %1 = load double, double* %0, align 8, !tbaa !92
+  %1 = load double, double* %0, align 8, !tbaa !95
   %2 = getelementptr inbounds %struct.FixedStep, %struct.FixedStep* %this, i32 0, i32 0
-  %3 = load double, double* %2, align 8, !tbaa !90
+  %3 = load double, double* %2, align 8, !tbaa !93
   %4 = fdiv double %1, %3
   ret double %4
 }
@@ -11102,7 +11102,7 @@ attributes #4 = { nounwind readonly "probe-stack"="inline-asm" }
 attributes #5 = { nounwind willreturn cold noinline allocsize(0) "probe-stack"="inline-asm" }
 attributes #6 = { alwaysinline nounwind willreturn allocsize(0) "probe-stack"="inline-asm" }
 
-!llvm.module.flags = !{!95, !96, !97, !98, !99}
+!llvm.module.flags = !{!98, !99, !100, !101, !102}
 !0 = !{!"nish array"}
 !1 = !{!"header", !0}
 !2 = !{!"elements", !0}
@@ -11186,20 +11186,23 @@ attributes #6 = { alwaysinline nounwind willreturn allocsize(0) "probe-stack"="i
 !80 = !{!74, !21, i64 42}
 !81 = !{!74, !19, i64 24}
 !82 = !{!74, !19, i64 32}
-!83 = !{!"TermHeldKey", !63, i64 0, !20, i64 8, !20, i64 12, !20, i64 16, !21, i64 20}
-!84 = !{!83, !21, i64 20}
-!85 = !{!83, !63, i64 0}
-!86 = !{!83, !20, i64 8}
-!87 = !{!83, !20, i64 12}
-!88 = !{!83, !20, i64 16}
-!89 = !{!"FixedStep", !63, i64 0, !63, i64 8, !63, i64 16, !20, i64 24, !21, i64 28}
-!90 = !{!89, !63, i64 0}
-!91 = !{!89, !20, i64 24}
-!92 = !{!89, !63, i64 8}
-!93 = !{!89, !63, i64 16}
-!94 = !{!89, !21, i64 28}
-!95 = !{i32 8, !"cf-protection-branch", i32 1}
-!96 = !{i32 8, !"cf-protection-return", i32 1}
-!97 = !{i32 8, !"branch-target-enforcement", i32 1}
-!98 = !{i32 8, !"sign-return-address", i32 1}
-!99 = !{i32 4, !"probe-stack", !"inline-asm"}
+!83 = !{}
+!84 = !{i64 24}
+!85 = !{i64 8}
+!86 = !{!"TermHeldKey", !63, i64 0, !20, i64 8, !20, i64 12, !20, i64 16, !21, i64 20}
+!87 = !{!86, !21, i64 20}
+!88 = !{!86, !63, i64 0}
+!89 = !{!86, !20, i64 8}
+!90 = !{!86, !20, i64 12}
+!91 = !{!86, !20, i64 16}
+!92 = !{!"FixedStep", !63, i64 0, !63, i64 8, !63, i64 16, !20, i64 24, !21, i64 28}
+!93 = !{!92, !63, i64 0}
+!94 = !{!92, !20, i64 24}
+!95 = !{!92, !63, i64 8}
+!96 = !{!92, !63, i64 16}
+!97 = !{!92, !21, i64 28}
+!98 = !{i32 8, !"cf-protection-branch", i32 1}
+!99 = !{i32 8, !"cf-protection-return", i32 1}
+!100 = !{i32 8, !"branch-target-enforcement", i32 1}
+!101 = !{i32 8, !"sign-return-address", i32 1}
+!102 = !{i32 4, !"probe-stack", !"inline-asm"}

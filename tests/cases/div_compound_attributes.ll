@@ -28,7 +28,7 @@ div.ok:
 define noundef i32 @fieldDiv(%struct.Box* noundef nonnull align 8 dereferenceable(4) nocapture %b, i32 noundef %k) #0 {
 entry:
   %0 = getelementptr inbounds %struct.Box, %struct.Box* %b, i32 0, i32 0
-  %1 = load i32, i32* %0, align 4
+  %1 = load i32, i32* %0, align 4, !tbaa !4
   %2 = icmp eq i32 %k, 0
   %3 = icmp eq i32 %1, -2147483648
   %4 = icmp eq i32 %k, -1
@@ -42,7 +42,7 @@ div.fail:
 
 div.ok:
   %7 = srem i32 %1, %k
-  store i32 %7, i32* %0, align 4
+  store i32 %7, i32* %0, align 4, !tbaa !4
   %8 = getelementptr inbounds %struct.Box, %struct.Box* %b, i32 0, i32 0
   %9 = load i32, i32* %8, align 4, !tbaa !4
   ret i32 %9

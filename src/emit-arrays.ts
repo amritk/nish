@@ -27,7 +27,7 @@
 // negative index fail too.
 
 import { isSortInstance } from "./arrays"
-import { HoistedHeader, isResizeCall } from "./attributes"
+import { ARRAY_HEADER_BYTES, HoistedHeader, isResizeCall } from "./attributes"
 import { NO_RECORD, isAwait, isBuiltinConversion, recordReaches, recordStoreType } from "./bounds"
 import { numericLiteralValue, parseIntegerLiteral } from "./constants"
 import { Emitter, LoopTarget } from "./emit"
@@ -90,7 +90,44 @@ import {
 
 const HEADER: string = ARRAY_STRUCT
 const HEADER_PTR: string = "%struct.nish_array*"
-const HEADER_BYTES: i32 = 24
+/**
+ * `, !nonnull !N, !dereferenceable !N, !align !N` for a load of an array value
+ * out of a class field or an array slot, or `""` under
+ * `--no-optimize-attributes` and for any type that is not an array (a nullable
+ * array is `K_NULLABLE`, so it never gets here).
+ *
+ * The proof is the `K_ARRAY` parameter's in `paramAttributes` (src/attributes.ts): every array value points at a
+ * full header, allocated by the arena or built by a literal. A slot holds only
+ * such values, because nothing can put null in one: the checker refuses a read
+ * of a field before the constructor assigns it, a method call or a use of
+ * `this` before then, and a `new Array<T[]>(n)` that would zero-fill slots with
+ * null. Two zero-filled `T[][]` stores are written in full before any read:
+ * `parallelMap`'s result (`fillsEverySlot`) and `sortWith`'s scratch. The
+ * callers leave out the slots whose bytes are not a header pointer of ours
+ * alone: a `link` field (a 32-bit offset, decoded separately), an inline or
+ * boxed fixed-length array field (no pointer slot, or one whose data is
+ * null), a `declare class` layout that C writes and zero-fills, and an
+ * interface field, whose record may be inline in element storage. Without
+ * `!align` LLVM does not hoist the data
+ * pointer's load out of a loop, so all three go together. A field load gets
+ * them only for `this.field` written inside a loop, its condition included
+ * (`loadField`'s `inLoop`, `Emitter.inLoopSource`): there the hoist keeps the
+ * loop off the header. Elsewhere it only moved register pressure: a field read
+ * through a local before a loop (`Inflater.huffman`'s `lt.entries`) let LICM
+ * hoist the data pointer into a register the loop then spilled, and
+ * straight-line `this.field` reads in the `bench/instructions.json` readers
+ * rose instead of falling.
+ */
+export const arrayLoadFacts = (emitter: Emitter, type: i32): string => {
+  if (!emitter.opts.optimizeAttributes || !emitter.table.isArray(type)) {
+    return ""
+  }
+  const none = emitter.metadata("!{}")
+  const bytes = emitter.metadata(`!{i64 ${ARRAY_HEADER_BYTES}}`)
+  const align = emitter.metadata("!{i64 8}")
+  return `, !nonnull ${none}, !dereferenceable ${bytes}, !align ${align}`
+}
+
 /** A boxed array field's member (`FieldInfo.boxed`): `len`, then `data`. */
 export const SLICE_TYPE: string = "{ i64, i8* }"
 const MEMSET: string = "llvm.memset.p0i8.i64"
@@ -1043,7 +1080,7 @@ const loadElement = (emitter: Emitter, base: ArrayBase, elem: i32, idx: string):
   }
   const ty = emitter.llvm(elem)
   return emitter.fn.emitValue(
-    `load ${ty}, ${ty}* ${slot}${emitter.alignSuffix(elem)}${valueSlotAccess(emitter, elem)}`
+    `load ${ty}, ${ty}* ${slot}${emitter.alignSuffix(elem)}${valueSlotAccess(emitter, elem)}${arrayLoadFacts(emitter, elem)}`
   )
 }
 
@@ -1175,7 +1212,9 @@ export const checkedFieldElement = (
 
 /** A header's 24 bytes from the arena, its fields not yet stored. */
 const arenaHeader = (emitter: Emitter): string => {
-  const raw = emitter.fn.emitValue(`call i8* ${emitter.useRuntime("nish_alloc_struct")}(i64 ${HEADER_BYTES})`)
+  const raw = emitter.fn.emitValue(
+    `call i8* ${emitter.useRuntime("nish_alloc_struct")}(i64 ${ARRAY_HEADER_BYTES})`
+  )
   return emitter.fn.emitValue(`bitcast i8* ${raw} to ${HEADER_PTR}`)
 }
 
