@@ -925,11 +925,36 @@ int32_t nish_unix_accept(int32_t fd) {
    is closed and its file deleted. Another process could connect to that
    path in the moment it exists, so the accepted end's peer process
    (`SIO_AF_UNIX_GETPEERPID`) must be this one, or both ends are closed and
-   the call is -5 (RT-W8). Kind 2 (`SOCK_SEQPACKET`) does not exist on
-   Windows and is -95. */
+   the call is -5 (RT-W8). A Windows without AF_UNIX (before 10 1803, and
+   Wine) makes the pair over loopback TCP instead (`nish_net_pair_tcp`). Kind
+   2 (`SOCK_SEQPACKET`) does not exist on Windows and is -95. */
+static int32_t nish_net_pair_unix(SOCKET *pc, SOCKET *pd);
+static int32_t nish_net_pair_tcp(SOCKET *pc, SOCKET *pd);
 int32_t nish_unix_socket_pair(int32_t kind, nish_array *fds) {
   if ((kind != 1 && kind != 2) || fds->len < 2) return -22;
   if (kind == 2) return -95;
+  SOCKET c = INVALID_SOCKET, d = INVALID_SOCKET;
+  int32_t e = nish_net_pair_unix(&c, &d);
+  if (e == -97) e = nish_net_pair_tcp(&c, &d);
+  if (e != 0) return e;
+  int32_t x = nish_net_own(c);
+  if (x < 0) {
+    closesocket(d);
+    return x;
+  }
+  int32_t y = nish_net_own(d);
+  if (y < 0) {
+    closesocket(c);
+    return y;
+  }
+  int32_t *out = (int32_t *)fds->data;
+  out[0] = x;
+  out[1] = y;
+  return 0;
+}
+
+/* The AF_UNIX pair above: -97 when this Windows has no AF_UNIX. */
+static int32_t nish_net_pair_unix(SOCKET *pc, SOCKET *pd) {
   struct sockaddr_un a;
   memset(&a, 0, sizeof a);
   a.sun_family = AF_UNIX;
@@ -970,19 +995,50 @@ int32_t nish_unix_socket_pair(int32_t kind, nish_array *fds) {
     if (d != INVALID_SOCKET) closesocket(d);
     return e;
   }
-  int32_t x = nish_net_own(c);
-  if (x < 0) {
-    closesocket(d);
-    return x;
+  *pc = c;
+  *pd = d;
+  return 0;
+}
+
+/* The pair over loopback TCP: a listener on 127.0.0.1 at a port the system
+   picks, held exclusively, one connect and one accept, all blocking. Another
+   process could connect to that port in the moment it listens, so the
+   accepted end's peer address and port must be the connecting end's own, or
+   both ends are closed and the call is -5 (RT-W8): a TCP connection's four
+   addresses are unique, so no other socket can have them. Both ends send
+   at once (`TCP_NODELAY`), as a wake pair needs. */
+static int32_t nish_net_pair_tcp(SOCKET *pc, SOCKET *pd) {
+  struct sockaddr_in a, mine, peer;
+  memset(&a, 0, sizeof a);
+  a.sin_family = AF_INET;
+  a.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+  int n = (int)sizeof a, nm = (int)sizeof mine, np = (int)sizeof peer, one = 1;
+  SOCKET l = nish_net_raw(AF_INET, SOCK_STREAM);
+  if (l == INVALID_SOCKET) return nish_net_fail();
+  int32_t e = 0;
+  SOCKET c = INVALID_SOCKET, d = INVALID_SOCKET;
+  if (setsockopt(l, SOL_SOCKET, SO_EXCLUSIVEADDRUSE, (const char *)&one, sizeof one) != 0 ||
+      bind(l, (struct sockaddr *)&a, n) != 0 || listen(l, 1) != 0 ||
+      getsockname(l, (struct sockaddr *)&a, &n) != 0 ||
+      (c = nish_net_raw(AF_INET, SOCK_STREAM)) == INVALID_SOCKET ||
+      connect(c, (struct sockaddr *)&a, n) != 0 ||
+      (d = accept(l, (struct sockaddr *)&peer, &np)) == INVALID_SOCKET ||
+      getsockname(c, (struct sockaddr *)&mine, &nm) != 0)
+    e = nish_net_fail();
+  closesocket(l);
+  if (e == 0 && (np != (int)sizeof peer || peer.sin_family != AF_INET || peer.sin_port != mine.sin_port ||
+                 peer.sin_addr.s_addr != mine.sin_addr.s_addr))
+    e = -5;
+  if (e == 0 && (setsockopt(c, IPPROTO_TCP, TCP_NODELAY, (const char *)&one, sizeof one) != 0 ||
+                 setsockopt(d, IPPROTO_TCP, TCP_NODELAY, (const char *)&one, sizeof one) != 0))
+    e = nish_net_fail();
+  if (e != 0) {
+    if (c != INVALID_SOCKET) closesocket(c);
+    if (d != INVALID_SOCKET) closesocket(d);
+    return e;
   }
-  int32_t y = nish_net_own(d);
-  if (y < 0) {
-    closesocket(c);
-    return y;
-  }
-  int32_t *out = (int32_t *)fds->data;
-  out[0] = x;
-  out[1] = y;
+  *pc = c;
+  *pd = d;
   return 0;
 }
 

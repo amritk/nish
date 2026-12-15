@@ -723,3 +723,53 @@ Read from the code, not yet under a failing check (open findings):
 - **Long paths.** A path of 248 units or more gets the `\\?\` prefix. Under
   Wine, `tests/run.js`'s long-path file fixture is the only check that reaches
   the prefix.
+
+## The Windows network runtime (WP79 S4)
+
+Scope: the `_WIN32` block of `runtime/runtime-net.c`, the Winsock port of
+`nish:net` and the poll loops `nish:async` waits on (`WSAPoll`). The design is
+[wp79-windows-target.md](https://github.com/amritk/nish/blob/main/docs/wp79-windows-target.md) §3, and
+[cross-compiling.md](../guide/using-nish/cross-compiling.md) lists the answers a
+program sees differ from Linux's. `tests/nish/windows-net.ts` is the harness.
+The windows section of `tests/run.js` runs it under Wine with `--wine`, and
+CI's `windows-native` job runs it natively with no argument
+(`tests/windows/run-manifest.mjs`). Each check answers its own number as the
+exit status, under "windows: tests/nish/windows-net.ts (the Winsock port's
+guards hold (docs/security/runtime.md RT-W)) links and exits 0 under Wine".
+Each row's check was run once with its guard reverted and failed with the
+number given.
+
+| Property | How it holds | Check that fails without it |
+| --- | --- | --- |
+| RT-W1: a poll loop's id is never taken for a socket, so `netClose` on a loop frees the loop and never calls `closesocket` on an unrelated handle | a loop id is `(index << 2) \| 3`, which no `SOCKET` takes (handles are multiples of 4); `nish_net_close` and `nish_poll_ctl` tell the two apart by the low bits, and a second close of a loop finds none and answers -9 | `tests/nish/windows-net.ts` check 1 (with loop ids `index << 2`, the close answers -5 twice) |
+| A descriptor that is neither a socket nor a live loop answers -9, as a closed one does on Linux | `nish_net_err` maps `WSAENOTSOCK` to -9 | `tests/nish/windows-net.ts` check 2 (a loop id handed to `pollAdd` and `netRead`; mapped to -88, both answer -88), and the Wine cases `net_tcp_calls`, `net_tcp_connect_import` and `net_window_guarded_len` ("windows: net_tcp_calls: the .exe under Wine matches .out") |
+| RT-W2: a second listener cannot bind a port a listener holds | a stream socket gets `SO_EXCLUSIVEADDRUSE` instead of `SO_REUSEADDR` in `nish_net_bound`, so `tcpListen` on a held port answers -98 | `tests/nish/windows-net.ts` check 3 (with `SO_REUSEADDR`, Wine answers -13) |
+| RT-W5: a closed socket leaves every poll loop, so a handle Windows hands out again is never reported under the old token | `nish_net_close` drops the socket from each loop's table before `closesocket`; a later `pollRemove` of it answers -2 | `tests/nish/windows-net.ts` check 4 (without the drop, the remove answers 0) |
+| A send to an IPv6 address from an IPv4 socket answers -97, as on Linux | `nish_net_send_one` refuses it before `sendto`, where Winsock answers `WSAEAFNOSUPPORT` as -95 | `tests/nish/windows-net.ts` check 5 (without it, -95), and "windows: net_udp_batch: the .exe under Wine matches .out" |
+| RT-W8: a sequenced-packet pair, which Windows has no form of, answers -95 | `nish_unix_socket_pair` answers kind 2 with -95 before any socket is made | `tests/nish/windows-net.ts` check 6 (without it, Wine answers -97) |
+
+Read from the code, not yet under a failing check (open findings):
+
+- **RT-W3, a UDP reset.** `nish_net_bound` turns `SIO_UDP_CONNRESET` off, so
+  an ICMP port-unreachable reply to one send does not fail the next receive.
+  No check sends to a closed port and receives after it.
+- **RT-W4, a reset before accept.** `nish_tcp_accept` answers
+  `WSAECONNRESET` and `WSAECONNABORTED` with -103, the abort `serve()` retries
+  on. No check resets a connection while it waits in the backlog.
+- **RT-W6, Unix socket paths.** The path goes to Winsock as bytes, read in the
+  ANSI code page, so a name outside ASCII can name a different file than its
+  UTF-8 spelling. No check makes such a name.
+- **RT-W7, a Unix socket's file.** It takes the ACL its directory hands down;
+  there are no mode bits, and `unixListenMode` is refused at compile time and
+  answers -95 at run time. `unixListen` flag 1 leaves a reparse point (a
+  socket's file) alone with -95. No check reads the file's ACL.
+- **RT-W8, the pair's peer.** `unixSocketPair(1, ...)` is a listener on a
+  random temporary path, and the accepted end's peer process
+  (`SIO_AF_UNIX_GETPEERPID`) must be this one, or the call answers -5. No check
+  connects a second process in that window. Wine 9 has no `AF_UNIX`, so under
+  `--wine` check 7 (the pair carries three bytes) is skipped when the pair
+  answers -97; the native run requires it.
+- **Writable only after a full shutdown.** `WSAPoll` reports a connection the
+  program shut itself with `netShutdown(fd, 2)` as writable only, where Linux
+  also reports it readable and hung up. The windows section expects that
+  answer in `net_loop_calls` (`windowsAnswers` in `tests/run.js`).

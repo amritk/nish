@@ -1,9 +1,9 @@
 // WP79 S4: the Winsock port's own guards (docs/security/runtime.md, "The
 // Windows network runtime (WP79 S4)", RT-W1 to RT-W8). The windows section of
 // tests/run.js links it as `nish_net.exe` and runs it under Wine; CI's
-// windows job runs the same file natively. Wine 9 has no AF_UNIX, so with
-// `--wine` a stream pair that answers -97 skips check 7; natively it must
-// carry bytes. The answer is the exit status: 0,
+// windows job runs the same file natively. Wine 9 has no AF_UNIX, so there
+// check 7's pair is the loopback TCP fallback; natively it is AF_UNIX. The
+// answer is the exit status: 0,
 // or the number of the first check that failed, with a line on stderr naming
 // it, so each RT-W row cites the number that fails without its guard.
 
@@ -86,14 +86,6 @@ export const main = (): number => {
     return fail(6, `a NET_UNIX_SEQPACKET pair answered ${seq}; want -95`);
   }
   const pair = unixSocketPair(1, fds);
-  const wine = process.argv.length > 1 && process.argv[1] === "--wine";
-  if (wine && pair === -97) {
-    netClose(v4);
-    netClose(first);
-    netClose(loop);
-    console.log("ok (no AF_UNIX under Wine)");
-    return 0;
-  }
   if (pair !== 0) {
     return fail(7, `a stream pair answered ${pair}`);
   }

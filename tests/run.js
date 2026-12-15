@@ -17407,9 +17407,7 @@ if (dealtHere("sqliteLink") && selects("windows")) {
       // that Wine shows on Z:.
       { src: "windows-dns-config.ts", exe: "nish_dns_config.exe", what: "GetNetworkParams's nameservers and the SystemRoot hosts file reach dnsLoadSystem", onDriveC: true },
       // The Winsock port's guards, RT-W1 to RT-W8 in docs/security/runtime.md.
-      // Wine 9 has no AF_UNIX: `--wine` lets its stream pair answer -97, which
-      // the native run (no argument) does not.
-      { src: "windows-net.ts", exe: "nish_net.exe", what: "the Winsock port's guards hold (docs/security/runtime.md RT-W)", wineArgs: ["--wine"] },
+      { src: "windows-net.ts", exe: "nish_net.exe", what: "the Winsock port's guards hold (docs/security/runtime.md RT-W)" },
     ]
     /** Link one tests/nish harness for Windows and run it under Wine, keeping its .exe when it exits 0. */
     const runWinHarness = async (h) => {
@@ -17428,7 +17426,7 @@ if (dealtHere("sqliteLink") && selects("windows")) {
       delete env.SSL_CERT_FILE
       delete env.SSL_CERT_DIR
       const driveC = path.join(winDir, "prefix", "drive_c")
-      const run = await inNativeLane(() => runNative(h.exe, "wine", [exe, ...(h.wineArgs ?? [])], h.onDriveC === true ? { env, cwd: driveC } : { env }))
+      const run = await inNativeLane(() => runNative(h.exe, "wine", [exe], h.onDriveC === true ? { env, cwd: driveC } : { env }))
       const ok = run.death === null && run.status === 0
       if (ok) {
         fs.renameSync(exe, path.join(exeDir, h.exe))
