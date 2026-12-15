@@ -1155,8 +1155,15 @@ const RUNTIME_SHM_TEXT_BUDGET = 3072
  * `nish_uring_poll` 825, the first pass of a wait out of line; `nish_uring_wait` 1,143 →
  * 423, which calls it; `nish_uring_drain_efd` 119; `ur_top_up` +17, `ur_service` -2.
  * Raised to 12,544, the next 256-byte boundary, leaving 128.
+ *
+ * **12,779 bytes** on 2026-12-15 with clang 18.1.3 on linux-x64, 12,416 on `main` before,
+ * once a reap or poll publishes the provided-buffer tail once per ring, the reap loop reads
+ * the CQ tail once per batch, and a ring send finds its slot once (#3189): `ur_send_in`
+ * 494, `nish_uring_send` 547 → 85, which calls it; `nish_uring_send_area` 156 and
+ * `nish_uring_send_pair` 165, new; `ur_put` 70, `ur_recycle` 74 → 29; `nish_uring_poll`
+ * +58; `ur_service` -66. Raised to 12,800, the next 256-byte boundary, leaving 21.
  */
-const RUNTIME_URING_TEXT_BUDGET = 12544
+const RUNTIME_URING_TEXT_BUDGET = 12800
 /**
  * Ceiling on the sum of the `.text*` sections of `clang -Oz -c runtime/runtime-region.c`
  * -- the regions of docs/wp46-long-running-memory.md (stage 1, the runtime): the handle
