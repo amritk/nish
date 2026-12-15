@@ -124,7 +124,7 @@ function faultLiteralValue(node: Node, type: i32, struct: StructInfo | null): Fa
   escaping: node type
   calls: fault_eval$.literalValue
   pointer node: size=40 writesThrough=true captured=true passedTo=fault_eval$.literalValue#0
-  pointer struct: size=192 writesThrough=false captured=false passedTo=fault_eval$.literalValue#2
+  pointer struct: size=208 writesThrough=false captured=false passedTo=fault_eval$.literalValue#2
   stackSites=0 stackLocals=0
   local -2:9 out: FaultValue | null (const)
   callee -2:15 literalValue -> @fault_eval$.literalValue
@@ -133,7 +133,7 @@ function literalValue(node: Node, type: i32, struct: StructInfo | null): FaultVa
   escaping: node type
   calls: FaultValue.constructor evalBoolValue faultLiteralInt faultString fault_eval$.literalValue nish_alloc_struct nish_array_grow nish_panic_index nish_panic_overflow nish_str_eq widthOf
   pointer node: size=40 writesThrough=true captured=true
-  pointer struct: size=192 writesThrough=false captured=false passedTo=fault_eval$.literalValue#2
+  pointer struct: size=208 writesThrough=false captured=false passedTo=fault_eval$.literalValue#2
   stackSites=0 stackLocals=0
   callee +0:12 literalValue -> @fault_eval$.literalValue
   local +3:11 negative: boolean (const)
