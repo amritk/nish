@@ -6053,3 +6053,58 @@ callgrind_annotate --inclusive=yes --threshold=100 sf/cg.out | grep -E "nish-sql
 python3 -c "import sqlite3; print(sqlite3.connect('build/bench/sqlite-feed/overflow.db').execute('select sum(length(body)), min(length(body)), max(length(body)) from (select body from posts order by created_at desc, id desc limit 20)').fetchone())"
 ```
 <!-- sqlite-copy-payload:end -->
+
+<!-- sqlite-feed-key-inline:begin -->
+## The sqlite-feed writePost key store, timed against fea05200
+
+The change is kept, on the instruction count: `bench/sqlite-feed/main.ts`'s `writePost` now stores its four fixed keys (`{"id":`, `,"body":`, `,"created_at":`, `,"author":`) itself, so it no longer calls `Out.key` out of line four times a post. At fea05200 ("The sqlite-feed fixed keys as inline stores" above) `Feed.after` inlined its own two `Out.key` calls, but the four in `writePost`, inlined into the arrow `Cursor.withRecord` lends the record to, stayed calls. They sit behind the record's shape checks, so LLVM's static branch weights put them under 2% of the arrow's entry frequency, and its inliner gave each the cold-call threshold of 45 against `Out.key`'s cost of 135. A fast-path-only `Out.key` still cost 55. A method of their own would have needed a ninth lent parameter, which the checker refuses (`LEND_DEPTH` in `src/module-storage.ts`). So `writePost` now does `Out.key`'s work inline: where `out.end` leaves 16 bytes of room in `out.buf` it does the `u8x16` `store` and advances `end` by the key's length, and otherwise it calls `out.key`, which is still the path that grows `buf`. `out.ts` is unchanged. `before`, the submission's path, is unchanged too. Nothing in SQLite, its compile options or the runtime changed, and nothing is cached.
+
+Callgrind with `--separate-callers=1` ran on `-g` builds for `--cpu x86-64-v3`, `after` only, `feed.db` at 2,000 feeds and `overflow.db` at 100, each run on a fresh copy of the database. Base: `main` at fea05200, built by its own compiler. Build: the commit that adds this section, built by its own compiler. That compiler is `main` at ca79748c's: `src/`, `std/`, the runtime and `scripts/build.sh` differ from fea05200's in 19 files (18 under `src/`, `std/` and `runtime/`, plus `scripts/build.sh`), while `bench/sqlite-feed` is identical between the two. Both builds printed the same checksum and byte count on each database.
+
+| Run | Base | Build | A feed |
+| --- | ---: | ---: | ---: |
+| `feed.db`, `after`, whole program | 160,466,890 | 157,624,877 | −1,421 (−1.77%) |
+| `overflow.db`, `after`, whole program | 226,209,941 | 226,067,854 | −1,421 (−0.06%) |
+
+On both databases the arrow `Feed.after` runs (inclusive) is 1,380 instructions a feed lower in the build. On `feed.db` the base spends 4,160,000 instructions in `Out.key` from that arrow (160,000 calls, 26 each). The build makes no call to `Out.key` there: its four call sites are only the fallbacks, and none is reached. The other 41 instructions a feed lie outside the arrow and come from the compiler difference, not from this change.
+
+`node bench/sqlite-feed/run.mjs --cpu x86-64-v3 --rounds 24 --base <nish>` ran on Intel(R) Xeon(R) Processor @ 2.30GHz (4 cores): 24 timed rounds after a warm-up, so 24 build/base pairs per row. Base: fea05200, its own `bench/sqlite-feed` built by its own compiler. Build: the commit that adds this section, with its own compiler (ca79748c's, as above). The base wrote the build's 4,793 bytes on `feed.db` and 356,207 on `overflow.db` in both forms. The figures are ns per feed (20 posts):
+
+| Database | Form | Side | Min | Median | IQR |
+| --- | --- | --- | ---: | ---: | ---: |
+| `feed.db` | `before` | build | 4,509.6 | 4,788.0 | 313.2 |
+| `feed.db` | `before` | base | 4,493.3 | 4,962.7 | 839.5 |
+| `feed.db` | `before` | base copy | 4,471.4 | 4,675.4 | 548.0 |
+| `feed.db` | `after` | build | 4,444.1 | 4,632.0 | 456.6 |
+| `feed.db` | `after` | base | 4,579.6 | 4,945.2 | 605.4 |
+| `feed.db` | `after` | base copy | 4,569.5 | 5,007.3 | 978.3 |
+| `overflow.db` | `before` | build | 301,367 | 317,197 | 21,279 |
+| `overflow.db` | `before` | base | 303,199 | 321,390 | 21,044 |
+| `overflow.db` | `before` | base copy | 303,973 | 315,439 | 14,757 |
+| `overflow.db` | `after` | build | 295,622 | 309,293 | 11,591 |
+| `overflow.db` | `after` | base | 295,490 | 309,610 | 17,637 |
+| `overflow.db` | `after` | base copy | 295,917 | 314,263 | 18,499 |
+
+| Database | Form | Build/base, min | Build/base, median | Band (copy/base), min | Band, median |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `feed.db` | `before` | +0.4% | −3.5% | −0.5% | −5.8% |
+| `feed.db` | `after` | −3.0% | −6.3% | −0.2% | +1.3% |
+| `overflow.db` | `before` | −0.6% | −1.3% | +0.3% | −1.9% |
+| `overflow.db` | `after` | +0.0% | −0.1% | +0.1% | +1.5% |
+
+`feed.db` `after` is the row the change reaches. It is 3.0% faster by min, against a band of −0.2%, and 6.3% faster by median, against a band of +1.3%. That band is one copy against one base, a single A-vs-A reading. The 24-pair A-vs-A runs in "Re-timed over 24 pairs, with two A-vs-A runs" above moved the same row by as much as +2.9% by min and +11.8% by median with no code change, so this timing alone does not show a gain. `feed.db` `before`, whose code did not change, moved 3.5% by median here. The verdict rests on the instruction count: 1,421 fewer instructions a feed, 1.77% of `feed.db`'s program, with no row slower by more than its band's size. On `overflow.db` the change is 1,421 of about 2.26 million instructions a feed, and neither form moves past its band.
+
+Reproduce, from `main`:
+
+```sh
+git worktree add ../base fea05200
+(cd ../base && npm ci && npm run build)
+npm run build
+node bench/sqlite-feed/run.mjs --validate --base ../base/build/nish
+node bench/sqlite-feed/run.mjs --cpu x86-64-v3 --rounds 24 --base ../base/build/nish
+build/nish bench/sqlite-feed/main.ts -o sf/ --link sf/app --cpu x86-64-v3 --allow-panics -g
+(cd ../base && build/nish bench/sqlite-feed/main.ts -o sfb/ --link sfb/app --cpu x86-64-v3 --allow-panics -g)
+cp build/bench/sqlite-feed/feed.db* /tmp/   # a run changes the database: copy it fresh for each one
+valgrind --tool=callgrind --separate-callers=1 sf/app after /tmp/feed.db 2000   # overflow.db at 100
+```
+<!-- sqlite-feed-key-inline:end -->
