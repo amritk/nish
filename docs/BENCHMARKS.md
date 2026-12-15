@@ -5766,3 +5766,54 @@ node bench/sqlite-feed/run.mjs --validate
 node bench/sqlite-feed/run.mjs --cpu x86-64-v3 --rounds 24 --base ../base/build/nish
 ```
 <!-- sqlite-feed-base:end -->
+
+<!-- sqlite-copy-payload:begin -->
+
+## The Nish-side record copy under `copyPayload`: no change
+
+`copyPayload` (SQLite's copy under `accessPayload`) costs 31,813 instructions a feed in the `after` form on `overflow.db` (the table in "What the sqlite-feed copies" above). This entry asks whether changing only the Nish-side copy in `runtime/sqlite/nish-sqlite.c` (`record_of` and its callers) can cut it, without patching `sqlite3.c`, changing its compile options or adding a cache. It cannot by more than noise, so the runtime is left as it is.
+
+Run on Intel(R) Xeon(R) Processor @ 2.30GHz (4 cores). Bench and runtime code: `main` at 1f7fcef5. `-g` builds of `bench/sqlite-feed/main.ts` for `--cpu x86-64-v3`, run under callgrind with `--separate-callers=3` for 200 `after` feeds on the `overflow.db` that `node bench/sqlite-feed/run.mjs --validate` makes.
+
+Where the copy comes from, on `main`:
+
+| Function (caller chain) | Calls | Instructions | A feed |
+| --- | ---: | ---: | ---: |
+| `record_of` ← `nishsqlite_cursor_lend` (posts), inclusive | 4,000 | 11,280,283 | 56,401 |
+| `copyPayload` ← `accessPayload` ← `record_of` ← `nishsqlite_cursor_lend`, inclusive | 17,000 | 6,634,612 | 33,173 |
+| `__memcpy_avx_unaligned_erms` ← `copyPayload`, the same chain | 17,000 | 6,362,612 | 31,813 |
+| whole program | | 447,949,544 | 2,239,748 |
+
+Every `copyPayload` instruction in the run sits under `record_of` ← `nishsqlite_cursor_lend`: the lend of a post that is not all on its page, copied whole into the cursor's buffer so it can be lent as one contiguous view. Of the 17,000 calls, 4,000 copy a record's local part (one per lent post, 20 a feed) and 13,000 an overflow page (65 a feed).
+
+What a Nish-side change could drop:
+
+- **Fields the row does not read: none.** `writePost` reads fields 1 (`user_id`), 2 (`body`) and 3 (`created_at`). Field 0 is `id`, an `INTEGER PRIMARY KEY` that the record stores as NULL with no bytes, so every byte after the record header is read. The 20 bodies a feed are 297,390 bytes (6,405 to 22,972 each), and `created_at` lies after `body`, past the overflow pages.
+- **A read in place: not with a contiguous lend.** `sqlite3BtreePayloadFetch` gives only the local part. A record that spans overflow pages is not contiguous in the page cache, so lending it whole needs a copy.
+- **A second read of the same bytes: none.** Each overflow byte is copied once, into the lent buffer, and the writer reads it from there.
+
+The one variant left, tried: `record_of` copies the local part itself from `sqlite3BtreePayloadFetch`'s pointer and asks `sqlite3BtreePayload` only for the tail:
+
+```c
+  memcpy(cur->buf, *p, amt);
+  int rc = sqlite3BtreePayload(cur->bt, amt, *sz - amt, cur->buf + amt);
+```
+
+| Side | `copyPayload` calls | `copyPayload` instructions | `record_of` (posts), inclusive | Whole program |
+| --- | ---: | ---: | ---: | ---: |
+| `main` | 17,000 | 6,634,612 | 11,280,283 | 447,949,544 |
+| variant | 13,000 | 5,574,600 | 11,200,283 | 447,930,144 |
+
+It printed the same checksum as `main` (3774960132 over 200 feeds). `copyPayload` drops by its 4,000 local-part calls (1,060,012 instructions), but those bytes are now copied by `record_of`'s own `memcpy`. The whole program is 19,400 instructions lower over 200 feeds: 97 a feed, 0.004%. That is under the smallest median band in "The sqlite-feed copies, timed against 93e32903" above (0.2%, a base copy against the base), so the variant is not kept and no timing was run for it. The overflow copy runs at about 0.11 instructions a body byte (31,813 for 297,390 bytes), which is `memcpy`'s speed. What is left is the copy a contiguous lend of an overflowing record needs. Cutting it would take SQLite's own page walk (`sqlite3.c`) or a lend that is not contiguous (a change to `std/sqlite.ts` and the writer), both outside this stage.
+
+Reproduce, from `main` (the variant is the two lines above in place of `record_of`'s `sqlite3BtreePayload(cur->bt, 0, *sz, cur->buf)` call):
+
+```sh
+npm run build
+node bench/sqlite-feed/run.mjs --validate        # makes build/bench/sqlite-feed/overflow.db
+build/nish bench/sqlite-feed/main.ts -o sf/ --link sf/app --cpu x86-64-v3 --allow-panics -g
+valgrind --tool=callgrind --separate-callers=3 --callgrind-out-file=sf/cg.out sf/app after build/bench/sqlite-feed/overflow.db 200
+callgrind_annotate --tree=caller --inclusive=yes sf/cg.out | grep -E "copyPayload|record_of'nishsqlite_cursor_lend"
+python3 -c "import sqlite3; print(sqlite3.connect('build/bench/sqlite-feed/overflow.db').execute('select sum(length(body)), min(length(body)), max(length(body)) from (select body from posts order by created_at desc, id desc limit 20)').fetchone())"
+```
+<!-- sqlite-copy-payload:end -->
