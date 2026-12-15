@@ -68,6 +68,37 @@
 #
 # HttpArena's latency-1m profile offers 1,000,000 req/s, which a 4-vCPU box
 # cannot, so --rates' second figure is that profile's stand-in, not its rate.
+#
+# The per-request cost, each part on its own (the uring-net-cost plan,
+# #3189):
+#
+#   bash bench/http-server-ring/run.sh --conns 10000 --rates 20000 \
+#     --designs "ring ring-copy ref" --ref-compiler /base/build/nish --cpu x86-64-v3
+#
+# user_us_med and sys_us_med split srv_us_med into the server's user and
+# system time (/proc/<pid>/stat utime and stime, tick-grained), each over the
+# window's answers. enters_req is the io_uring_enter count from the
+# runtime's own counter, so a timed window carries no tracer. --cpu LEVEL
+# builds every server, the reference's too, for that x86-64 level
+# (`nish --cpu`). With --ref-compiler, design ref is the before and ring the
+# after of one interleaved run: the `ring vs ref` line sets them side by side.
+#
+# Before the rounds, every design answers one pipelined identity script (a
+# GET, a POST with a body past one receive buffer, a 404 and a GET with
+# `Connection: close`), and the run fails unless each design's bytes match
+# the reference's (ref when it runs, else the first design) with the Date
+# header's value blanked: a cost change that changes an answer is not a
+# cost change.
+#
+# After the rounds, unless --no-syscalls, each ring design serves one more
+# window under `strace -f`, never timed, and the syscalls table counts every
+# system call the server made between loadgen's two SIGUSR1 marks, per
+# answer: syscalls_req for all of them, uring_req for io_uring_enter alone,
+# enters_req the counter over the same window (uring_req matching it is the
+# check that the counter counts every enter), and the six most frequent
+# calls. strace slows the server, so a traced window batches less and its
+# figures are its own, not the timed rows'. Epoll designs get n/a there: the
+# window's edges are SIGUSR1, which ends an epoll server.
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/../.." && pwd)"
