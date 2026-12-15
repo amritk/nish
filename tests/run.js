@@ -32505,8 +32505,13 @@ export const main = (): i32 => {
     const secretTs = path.join(mutDir, "src", "secret.ts")
     const live = fs.readFileSync(secretTs, "utf8")
     const edits = [
-      // A comment, not nothing: the seed refuses an empty `if` block.
-      ["    checkSoleReferences(ctx, body, flow.sites)\n", "    // mutant: the sole-reference rule is reverted\n"],
+      // The whole `if` and the count it reads, not only its call: the seed
+      // refuses an empty block and an unread local.
+      ["  const before = ctx.sink.count()\n", ""],
+      [
+        "  if (ctx.sink.count() === before && flow.sites.length > 0) {\n    checkSoleReferences(ctx, body, flow.sites)\n  }\n",
+        "",
+      ],
       ["  const ref = results.refOf(need)\n", "  const ref = results.refOf(need).substring(0, 0)\n"],
       [
         "    if (named.kind === NodeKind.Conditional) {\n      this.expression(named.children[0], ROLE_READ, state)\n",
