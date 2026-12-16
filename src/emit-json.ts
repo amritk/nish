@@ -569,17 +569,23 @@ const jsonMapCallees = (emitter: Emitter): FunctionSig[] => {
   return out
 }
 
+/** The names of the rest field's `Map` methods one written function calls. */
+const jsonRestMethodNames = (part: JsonPart): string[] => {
+  if (part.kind === PART_DECODE || part.kind === PART_DECODE_IN) {
+    return ["clear", "has", "set"]
+  }
+  if (part.kind === PART_ENCODE) {
+    return ["walkNext", "keyAt", "valueAt"]
+  }
+  return []
+}
+
 /** The rest field's `Map` methods a class's written decoder or encoder calls. */
 const jsonRestCallees = (emitter: Emitter, part: JsonPart, info: StructInfo, out: FunctionSig[]): void => {
   if (info.jsonRest.length === 0) {
     return
   }
-  const decodes = part.kind === PART_DECODE || part.kind === PART_DECODE_IN
-  const names: string[] = decodes
-    ? ["clear", "has", "set"]
-    : part.kind === PART_ENCODE
-      ? ["walkNext", "keyAt", "valueAt"]
-      : []
+  const names = jsonRestMethodNames(part)
   const rest = info.field(info.jsonRest)
   if (rest === null || names.length === 0) {
     return
