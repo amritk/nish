@@ -1416,8 +1416,29 @@ are not all in `[0, length)`; and the second check of a compound store
   `while (end > 0 && t.charCodeAt(end - 1) === 32) end--`, with `end` starting
   at `t.length`, `end - 1` stays below the length, but only while nothing else
   writes `end` and nothing reassigns `t` (`tests/cases/deny_panics_trim_end`,
-  `reject_deny_panics_downcount_write`, `reject_deny_panics_downcount_reassign`);
-  nothing removes the second check of a compound store, which is made after
+  `reject_deny_panics_downcount_write`, `reject_deny_panics_downcount_reassign`).
+  A `while` loop is bounded the way a `for` loop is: any one `i < X` (or
+  `i <= X`) test in a chain of `&&` bounds it, the tightest of them if
+  several do, when `i` has a floor on entry, steps up by at least one on
+  every pass (a body statement no `continue` can skip, or both arms of an
+  `if`), and is written nowhere else but upward, and `X` is a literal or a
+  local the loop does not write (`tests/cases/arr_bounds_while_conj`); a loop
+  that writes its bound, skips the step with `continue` or steps in one arm
+  only is not bounded (`arr_bounds_while_bound_moves`,
+  `arr_bounds_while_continue`, `arr_bounds_while_then_step`). A call to a
+  `private` method, or to a function its module does not export, passes on
+  the facts every one of its returns leaves: an integer parameter's floor and
+  upper bound, and a parameter's length (`this.buf.length`) against a
+  constant or an index parameter, and for a `boolean` method the facts of a
+  `true` answer apart from those of a `false` one. They hold at the call
+  site until a later write or an opaque call drops them
+  (`tests/cases/arr_bounds_exit_fact`, `arr_bounds_exit_fact_exported`,
+  `arr_bounds_exit_fact_recursive`); one return that breaks a fact drops it
+  (`arr_bounds_exit_fact_broken`), and a public method, an exported
+  function, a call through a reference or a function from another module
+  passes nothing on (`arr_bounds_exit_fact_public`,
+  `arr_bounds_exit_fact_refs`, `tests/link/range_exit_export`).
+  Nothing removes the second check of a compound store, which is made after
   the call however the first was proved (`tests/cases/panics_index_recheck`).
   An index into [module storage](declarations.md#module-storage) is proven the same ways,
   from the length it was made with, which never changes: a constant below it,
@@ -1526,8 +1547,13 @@ siblings
   `Math.clz32(x)`, `Math.ctz32(x)` and `Math.popcount32(x)` as `[0, 32]` and
   `Math.clz64(x)`, `Math.ctz64(x)` and `Math.popcount64(x)` as `[0, 64]`
   (`tests/cases/math_bitcount64`, `tests/cases/deny_panics_mask`,
-  `deny_panics_i32_mask_const`, `deny_panics_charcode`); every other
-  one is checked (`tests/cases/panics_overflow`). A `nish:unsafe`
+  `deny_panics_i32_mask_const`, `deny_panics_charcode`). A counter raised
+  by at most a bounded step on each pass of a bounded loop stays within its
+  entry value plus passes × step, so `count + 1` after the loop fits
+  (`tests/cases/arr_bounds_counter_per_pass`); a counter lowered, reassigned
+  or raised twice in a pass is not bounded this way
+  (`arr_bounds_counter_lowered`, `arr_bounds_counter_reset`,
+  `arr_bounds_counter_twice`). Every other one is checked (`tests/cases/panics_overflow`). A `nish:unsafe`
   `wrappingAdd`, `wrappingSub` or `wrappingMul` is checked nowhere and is not
   a site
 
