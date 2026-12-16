@@ -257,10 +257,13 @@ export const main = (): i32 => {
 ```
 
 The proof follows a `while` loop and a call to a private method. A loop
-whose condition is a chain of `&&` is bounded by any one of its tests,
-`i < path.length` or `i < 64`, when `i` steps up by one at the end of each
-pass and nothing else lowers it. A count raised at most once a pass is then
-at most that bound, so `count + 1` needs no check. A `private` method, or a
+whose condition is a chain of `&&` takes its number of passes from the
+tightest of its tests, here `i < 64`, when `i` steps up by one at the end of
+each pass and nothing else lowers it. A count raised by a fixed step each
+pass is then at most the passes times that step, so `count + 1` needs no
+check. `i < path.length` on its own would not do: an array's length can be
+anything up to the largest `i32`, so that many passes could carry `count`
+past it, and `count + 1` would keep its check. A `private` method, or a
 function the module does not export, passes on what its returns leave: when
 `holds` answers `true`, `at` is inside `this.bytes`, and the caller's
 `this.bytes[at]` needs no test of its own. A public method or an exported
@@ -296,7 +299,7 @@ const segments = (path: u8[]): i32 => {
   let i: i32 = 0;
   while (i < path.length && i < 64) {
     if (toI32(path[i]) === 47) {
-      count = count + 1;               // at most once a pass
+      count = count + 1;               // at most one step a pass
     }
     i += 1;
   }

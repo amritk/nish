@@ -1421,11 +1421,14 @@ are not all in `[0, length)`; and the second check of a compound store
   `i <= X`) test in a chain of `&&` bounds it, the tightest of them if
   several do, when `i` has a floor on entry, steps up by at least one on
   every pass (a body statement no `continue` can skip, or both arms of an
-  `if`), and is written nowhere else but upward, and `X` is a literal or a
-  local the loop does not write (`tests/cases/arr_bounds_while_conj`); a loop
-  that writes its bound, skips the step with `continue` or steps in one arm
-  only is not bounded (`arr_bounds_while_bound_moves`,
-  `arr_bounds_while_continue`, `arr_bounds_while_then_step`). A call to a
+  `if`), and is written nowhere else but upward. `X` gives a bound when it
+  is a literal or a local the loop does not write whose upper bound is known
+  (`tests/cases/arr_bounds_while_conj`); any other `i32`, such as an array's
+  length, allows up to 2^31 - 1 passes. A loop that writes its bound, skips
+  the step with `continue`, steps in one arm only, or lowers or reassigns
+  `i` is not bounded (`arr_bounds_while_bound_moves`,
+  `arr_bounds_while_continue`, `arr_bounds_while_then_step`,
+  `arr_bounds_counter_lowered`, `arr_bounds_counter_reset`). A call to a
   `private` method, or to a function its module does not export, passes on
   the facts every one of its returns leaves: an integer parameter's floor and
   upper bound, and a parameter's length (`this.buf.length`) against a
@@ -1547,13 +1550,14 @@ siblings
   `Math.clz32(x)`, `Math.ctz32(x)` and `Math.popcount32(x)` as `[0, 32]` and
   `Math.clz64(x)`, `Math.ctz64(x)` and `Math.popcount64(x)` as `[0, 64]`
   (`tests/cases/math_bitcount64`, `tests/cases/deny_panics_mask`,
-  `deny_panics_i32_mask_const`, `deny_panics_charcode`). A counter raised
-  by at most a bounded step on each pass of a bounded loop stays within its
-  entry value plus passes × step, so `count + 1` after the loop fits
-  (`tests/cases/arr_bounds_counter_per_pass`); a counter lowered, reassigned
-  or raised twice in a pass is not bounded this way
-  (`arr_bounds_counter_lowered`, `arr_bounds_counter_reset`,
-  `arr_bounds_counter_twice`). Every other one is checked (`tests/cases/panics_overflow`). A `nish:unsafe`
+  `deny_panics_i32_mask_const`, `deny_panics_charcode`); every other
+  one is checked (`tests/cases/panics_overflow`). In a loop whose passes are
+  bounded (see `index` above), a counter only raised, by fixed steps, stays
+  within its entry value plus the passes times the sum of its steps in one
+  pass, so `count + 1` after the loop fits
+  (`tests/cases/arr_bounds_counter_per_pass`); a loop bounded only by an
+  `i32` whose upper bound is not known, which allows about 2^31 passes,
+  bounds no counter (`arr_bounds_counter_twice`). A `nish:unsafe`
   `wrappingAdd`, `wrappingSub` or `wrappingMul` is checked nowhere and is not
   a site
 
