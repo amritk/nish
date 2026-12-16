@@ -166,9 +166,9 @@ function visit(ctx: CheckContext, node: Node, inTypePosition: boolean): void -> 
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via rejectFunctionModifiers
   escaping: inTypePosition
-  calls: CheckContext.error CheckContext.errorAtKey CheckContext.errorFix admitCoalesceChain admitStatementChain chainWithoutDefault checkNullUnion computedNameForbidden forbiddenOperator forbiddenType forbiddenValue isIteratorMethod isOptionalChain isThreadsSource isUndefined nish_panic_index nish_str_concat nish_str_eq optionalCall optionalIndexForbidden refuseUndefinedIn rejectComputedEnumMembers rejectForbiddenAssertion rejectForbiddenCall rejectForbiddenIndex rejectForbiddenMember rejectForbiddenNew rejectFunctionModifiers rejectImportForms rejectVar strictEqualityFix unwrapParens visit visitDeclaration
+  calls: CheckContext.error CheckContext.errorAtKey CheckContext.errorFix admitCoalesceChain admitStatementChain aliasesFunctionType chainWithoutDefault checkNullUnion computedNameForbidden forbiddenOperator forbiddenType forbiddenValue isIteratorMethod isOptionalChain isThreadsSource isUndefined nish_panic_index nish_str_concat nish_str_eq optionalCall optionalIndexForbidden refuseUndefinedIn rejectComputedEnumMembers rejectForbiddenAssertion rejectForbiddenCall rejectForbiddenIndex rejectForbiddenMember rejectForbiddenNew rejectFunctionModifiers rejectImportForms rejectVar strictEqualityFix unwrapParens visit visitDeclaration
   pointer ctx: size=464 writesThrough=true captured=false passedTo=rejectFunctionModifiers#0 CheckContext.error#0 CheckContext.error#0 CheckContext.error#0 admitCoalesceChain#0 admitStatementChain#0 CheckContext.error#0 CheckContext.error#0 rejectForbiddenMember#0 rejectForbiddenIndex#0 CheckContext.error#0 checkNullUnion#0 CheckContext.error#0 visit#0 CheckContext.errorAtKey#0 CheckContext.error#0 visit#0 rejectForbiddenNew#0 rejectForbiddenCall#0 CheckContext.error#0 CheckContext.error#0 rejectForbiddenAssertion#0 rejectComputedEnumMembers#0 CheckContext.errorFix#0 strictEqualityFix#0 visit#0 rejectVar#0 visitDeclaration#0 rejectVar#0 refuseUndefinedIn#0 CheckContext.error#0 CheckContext.error#0 CheckContext.error#0 CheckContext.error#0 CheckContext.error#0 CheckContext.error#0 CheckContext.error#0 CheckContext.error#0 rejectImportForms#0 CheckContext.error#0 visit#0
-  pointer node: size=40 writesThrough=false captured=false passedTo=rejectFunctionModifiers#1 CheckContext.error#1 CheckContext.error#1 CheckContext.error#1 CheckContext.error#1 CheckContext.error#1 rejectForbiddenMember#1 rejectForbiddenIndex#1 CheckContext.error#1 checkNullUnion#1 CheckContext.errorAtKey#1 isIteratorMethod#0 rejectForbiddenNew#1 rejectForbiddenCall#1 CheckContext.error#1 CheckContext.error#1 rejectForbiddenAssertion#1 rejectComputedEnumMembers#1 CheckContext.errorFix#1 strictEqualityFix#1 rejectVar#1 rejectVar#1 refuseUndefinedIn#1 CheckContext.error#1 CheckContext.error#1 CheckContext.error#1 CheckContext.error#1 CheckContext.error#1 CheckContext.error#1 CheckContext.error#1 CheckContext.error#1 rejectImportForms#1 CheckContext.error#1
+  pointer node: size=40 writesThrough=false captured=false passedTo=rejectFunctionModifiers#1 CheckContext.error#1 CheckContext.error#1 CheckContext.error#1 CheckContext.error#1 CheckContext.error#1 rejectForbiddenMember#1 rejectForbiddenIndex#1 CheckContext.error#1 checkNullUnion#1 CheckContext.errorAtKey#1 isIteratorMethod#0 rejectForbiddenNew#1 rejectForbiddenCall#1 CheckContext.error#1 CheckContext.error#1 rejectForbiddenAssertion#1 rejectComputedEnumMembers#1 CheckContext.errorFix#1 strictEqualityFix#1 rejectVar#1 rejectVar#1 refuseUndefinedIn#1 CheckContext.error#1 CheckContext.error#1 CheckContext.error#1 CheckContext.error#1 CheckContext.error#1 CheckContext.error#1 CheckContext.error#1 aliasesFunctionType#0 CheckContext.error#1 rejectImportForms#1 CheckContext.error#1
   stackSites=0 stackLocals=0
   callee +0:3 rejectFunctionModifiers -> @rejectFunctionModifiers
   local +7:9 optional: boolean (const)
@@ -231,11 +231,12 @@ function visit(ctx: CheckContext, node: Node, inTypePosition: boolean): void -> 
   callee +177:7 CheckContext.error -> @CheckContext.error
   callee +181:9 CheckContext.error -> @CheckContext.error
   callee +183:9 CheckContext.error -> @CheckContext.error
-  callee +192:9 CheckContext.error -> @CheckContext.error
-  callee +201:7 rejectImportForms -> @rejectImportForms
-  callee +212:7 CheckContext.error -> @CheckContext.error
-  local +222:14 child: Node (const)
-  callee +223:5 visit -> @visit
+  callee +193:40 aliasesFunctionType -> @aliasesFunctionType
+  callee +194:9 CheckContext.error -> @CheckContext.error
+  callee +203:7 rejectImportForms -> @rejectImportForms
+  callee +214:7 CheckContext.error -> @CheckContext.error
+  local +224:14 child: Node (const)
+  callee +225:5 visit -> @visit
 function rejectImportForms(ctx: CheckContext, node: Node): void -> @rejectImportForms
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via CheckContext.error
@@ -415,3 +416,9 @@ function checkNullUnion(ctx: CheckContext, node: Node): void -> @checkNullUnion
   callee +7:8 builtinTypeName -> @builtinTypeName
   local +13:9 tagged: boolean (const)
   callee +15:5 CheckContext.error -> @CheckContext.error
+function aliasesFunctionType(alias: Node): boolean -> @aliasesFunctionType
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_panic_index
+  pointer alias: size=40 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:7 body: Node (let)

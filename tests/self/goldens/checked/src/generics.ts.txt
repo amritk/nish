@@ -10,6 +10,7 @@ import jsonRouteRole from "./json-typed" -> function @jsonRouteRole
 import refuseUnawaitedCall from "./async-check" -> function @refuseUnawaitedCall
 import ASYNC_RETURN_MESSAGE from "./annotations" -> const ASYNC_RETURN_MESSAGE
 import namesRegion from "./annotations" -> function @namesRegion
+import isGenericAlias from "./annotations" -> function @isGenericAlias
 import promiseArgument from "./annotations" -> function @promiseArgument
 import resolveType from "./annotations" -> function @resolveType
 import LANGUAGE from "./branding" -> const LANGUAGE
@@ -86,6 +87,7 @@ import FLAG_FOREIGN from "./nodes" -> const FLAG_FOREIGN
 import FLAG_REFERENCE_ARROW from "./nodes" -> const FLAG_REFERENCE_ARROW
 import isGatheredRest from "./nodes" -> function @isGatheredRest
 import Node from "./nodes" -> struct Node
+import AliasInfo from "./program" -> struct AliasInfo
 import CheckedProgram from "./program" -> struct CheckedProgram
 import ConstraintList from "./program" -> struct ConstraintList
 import DeferredConstraint from "./program" -> struct DeferredConstraint
@@ -427,52 +429,91 @@ function expandingStructAncestor(ctx: CheckContext, from: StructInstantiation | 
   local +3:13 index: i32 (const)
   callee +3:21 growingArgument -> @growingArgument
   callee +5:16 new StructExpansion -> @StructExpansion.constructor
-function unifyAnnotation(ctx: CheckContext, annotation: Node, arg: i32, names: StringSet, bindings: StringMap): void -> @unifyAnnotation
+function unifyAnnotation(ctx: CheckContext, home: CheckContext, annotation: Node, arg: i32, names: StringSet, bindings: StringMap): void -> @unifyAnnotation
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via unifyAnnotation
   escaping: arg
-  calls: CheckedProgram.structArguments StringMap.get StringMap.set StringSet.has TypeTable.errOf TypeTable.isRegion TypeTable.isResult TypeTable.kindOf TypeTable.nameOf TypeTable.okOf TypeTable.refOf TypeTable.stripNull canonicalArgument namesRegion nish_panic_index nish_panic_overflow nish_str_eq unifyAnnotation
-  pointer ctx: size=464 writesThrough=false captured=false passedTo=unifyAnnotation#0 unifyAnnotation#0 unifyAnnotation#0 unifyAnnotation#0 unifyAnnotation#0 namesRegion#0 unifyAnnotation#0 unifyAnnotation#0 unifyAnnotation#0 unifyAnnotation#0
+  calls: CheckedProgram.alias CheckedProgram.structArguments StringMap.get StringMap.set StringSet.has TypeTable.errOf TypeTable.fnRefParamsOf TypeTable.fnRefResultOf TypeTable.isFnRef TypeTable.isRegion TypeTable.isResult TypeTable.kindOf TypeTable.nameOf TypeTable.okOf TypeTable.refOf TypeTable.stripNull canonicalArgument isGenericAlias namesRegion nish_panic_index nish_panic_overflow nish_str_eq unifyAlias unifyAnnotation
+  pointer ctx: size=464 writesThrough=false captured=false passedTo=unifyAnnotation#0 unifyAnnotation#0 unifyAnnotation#0 unifyAnnotation#0 unifyAnnotation#0 unifyAnnotation#0 unifyAlias#0 unifyAnnotation#0 namesRegion#0 unifyAnnotation#0 unifyAnnotation#0 unifyAnnotation#0 unifyAnnotation#0
+  pointer home: size=464 writesThrough=false captured=false passedTo=unifyAnnotation#1 unifyAnnotation#1 unifyAnnotation#1 unifyAnnotation#1 unifyAnnotation#1 unifyAnnotation#1 unifyAlias#1 unifyAnnotation#1 unifyAnnotation#1 unifyAnnotation#1 unifyAnnotation#1 unifyAnnotation#1
   pointer annotation: size=40 writesThrough=false captured=false
-  pointer names: size=8 writesThrough=false captured=false passedTo=unifyAnnotation#3 unifyAnnotation#3 unifyAnnotation#3 unifyAnnotation#3 StringSet.has#0 unifyAnnotation#3 unifyAnnotation#3 unifyAnnotation#3 unifyAnnotation#3 unifyAnnotation#3
-  pointer bindings: size=40 writesThrough=true captured=false passedTo=unifyAnnotation#4 unifyAnnotation#4 unifyAnnotation#4 unifyAnnotation#4 StringMap.get#0 StringMap.set#0 unifyAnnotation#4 unifyAnnotation#4 unifyAnnotation#4 unifyAnnotation#4 unifyAnnotation#4
+  pointer names: size=8 writesThrough=false captured=false passedTo=unifyAnnotation#4 unifyAnnotation#4 unifyAnnotation#4 unifyAnnotation#4 unifyAnnotation#4 unifyAnnotation#4 StringSet.has#0 unifyAlias#5 unifyAnnotation#4 unifyAnnotation#4 unifyAnnotation#4 unifyAnnotation#4 unifyAnnotation#4
+  pointer bindings: size=40 writesThrough=true captured=false passedTo=unifyAnnotation#5 unifyAnnotation#5 unifyAnnotation#5 unifyAnnotation#5 unifyAnnotation#5 unifyAnnotation#5 StringMap.get#0 StringMap.set#0 unifyAlias#6 unifyAnnotation#5 unifyAnnotation#5 unifyAnnotation#5 unifyAnnotation#5 unifyAnnotation#5
   stackSites=0 stackLocals=0
   local +0:9 table: TypeTable (const)
   callee +2:5 unifyAnnotation -> @unifyAnnotation
   callee +6:9 TypeTable.kindOf -> @TypeTable.kindOf
   callee +7:7 unifyAnnotation -> @unifyAnnotation
-  callee +7:52 TypeTable.refOf -> @TypeTable.refOf
+  callee +7:58 TypeTable.refOf -> @TypeTable.refOf
   callee +13:5 unifyAnnotation -> @unifyAnnotation
   local +20:9 member: Node | null (let)
   local +21:9 count: i32 (let)
   local +22:16 part: Node (const)
   callee +29:7 unifyAnnotation -> @unifyAnnotation
-  callee +29:36 TypeTable.stripNull -> @TypeTable.stripNull
-  local +36:9 name: string (const)
-  local +37:9 list: Node (const)
-  local +38:9 argc: i32 (const)
-  callee +40:9 StringSet.has -> @StringSet.has
-  callee +40:28 StringMap.get -> @StringMap.get
-  callee +41:7 StringMap.set -> @StringMap.set
-  callee +41:26 canonicalArgument -> @canonicalArgument
-  callee +45:71 TypeTable.kindOf -> @TypeTable.kindOf
-  callee +46:5 unifyAnnotation -> @unifyAnnotation
-  callee +46:44 TypeTable.refOf -> @TypeTable.refOf
-  callee +51:21 TypeTable.isRegion -> @TypeTable.isRegion
-  callee +51:66 namesRegion -> @namesRegion
-  callee +52:5 unifyAnnotation -> @unifyAnnotation
-  callee +52:44 TypeTable.refOf -> @TypeTable.refOf
-  callee +55:42 TypeTable.isResult -> @TypeTable.isResult
-  callee +56:5 unifyAnnotation -> @unifyAnnotation
-  callee +56:44 TypeTable.okOf -> @TypeTable.okOf
-  callee +57:5 unifyAnnotation -> @unifyAnnotation
-  callee +57:44 TypeTable.errOf -> @TypeTable.errOf
-  callee +64:7 TypeTable.kindOf -> @TypeTable.kindOf
-  local +65:11 instance: StructInstantiation | null (const)
-  callee +65:22 CheckedProgram.structArguments -> @CheckedProgram.structArguments
-  callee +65:50 TypeTable.nameOf -> @TypeTable.nameOf
-  local +67:11 i: i32 (let)
-  callee +69:9 unifyAnnotation -> @unifyAnnotation
+  callee +29:42 TypeTable.stripNull -> @TypeTable.stripNull
+  local +37:11 wanted: Node[] (const)
+  callee +38:9 TypeTable.isFnRef -> @TypeTable.isFnRef
+  callee +38:31 TypeTable.fnRefParamsOf -> @TypeTable.fnRefParamsOf
+  local +39:13 params: i32[] (const)
+  callee +39:22 TypeTable.fnRefParamsOf -> @TypeTable.fnRefParamsOf
+  local +40:11 k: i32 (let)
+  callee +42:9 unifyAnnotation -> @unifyAnnotation
+  callee +45:7 unifyAnnotation -> @unifyAnnotation
+  callee +45:58 TypeTable.fnRefResultOf -> @TypeTable.fnRefResultOf
+  local +52:9 name: string (const)
+  local +53:9 list: Node (const)
+  local +54:9 argc: i32 (const)
+  callee +56:9 StringSet.has -> @StringSet.has
+  callee +56:28 StringMap.get -> @StringMap.get
+  callee +57:7 StringMap.set -> @StringMap.set
+  callee +57:26 canonicalArgument -> @canonicalArgument
+  local +61:9 alias: AliasInfo | null (const)
+  callee +61:17 CheckedProgram.alias -> @CheckedProgram.alias
+  callee +62:25 isGenericAlias -> @isGenericAlias
+  callee +63:5 unifyAlias -> @unifyAlias
+  callee +66:71 TypeTable.kindOf -> @TypeTable.kindOf
+  callee +67:5 unifyAnnotation -> @unifyAnnotation
+  callee +67:50 TypeTable.refOf -> @TypeTable.refOf
+  callee +72:21 TypeTable.isRegion -> @TypeTable.isRegion
+  callee +72:66 namesRegion -> @namesRegion
+  callee +73:5 unifyAnnotation -> @unifyAnnotation
+  callee +73:50 TypeTable.refOf -> @TypeTable.refOf
+  callee +76:42 TypeTable.isResult -> @TypeTable.isResult
+  callee +77:5 unifyAnnotation -> @unifyAnnotation
+  callee +77:50 TypeTable.okOf -> @TypeTable.okOf
+  callee +78:5 unifyAnnotation -> @unifyAnnotation
+  callee +78:50 TypeTable.errOf -> @TypeTable.errOf
+  callee +85:7 TypeTable.kindOf -> @TypeTable.kindOf
+  local +86:11 instance: StructInstantiation | null (const)
+  callee +86:22 CheckedProgram.structArguments -> @CheckedProgram.structArguments
+  callee +86:50 TypeTable.nameOf -> @TypeTable.nameOf
+  local +88:11 i: i32 (let)
+  callee +90:9 unifyAnnotation -> @unifyAnnotation
+function unifyAlias(ctx: CheckContext, home: CheckContext, alias: AliasInfo, written: Node, arg: i32, names: StringSet, bindings: StringMap): void -> @unifyAlias
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via unifyAnnotation
+  escaping: arg
+  calls: StringMap.constructor StringMap.get StringSet.add StringSet.constructor nish_panic_index unifyAnnotation
+  pointer ctx: size=464 writesThrough=false captured=false passedTo=unifyAnnotation#0 unifyAnnotation#0
+  pointer home: size=464 writesThrough=false captured=false passedTo=unifyAnnotation#1
+  pointer alias: size=40 writesThrough=false captured=false
+  pointer written: size=40 writesThrough=false captured=false
+  pointer names: size=8 writesThrough=false captured=false passedTo=unifyAnnotation#4
+  pointer bindings: size=40 writesThrough=true captured=false passedTo=unifyAnnotation#5
+  stackSites=2 stackLocals=2
+  local +0:9 params: Node[] (const)
+  local +4:9 own: StringSet (const)
+  callee +4:15 new StringSet -> @StringSet.constructor
+  local +5:14 param: Node (const)
+  callee +6:5 StringSet.add -> @StringSet.add
+  local +8:9 found: StringMap (const)
+  callee +8:17 new StringMap -> @StringMap.constructor
+  local +9:9 declaring: CheckContext (const)
+  callee +10:3 unifyAnnotation -> @unifyAnnotation
+  local +11:7 i: i32 (let)
+  local +13:11 bound: i32 (const)
+  callee +13:19 StringMap.get -> @StringMap.get
+  callee +15:7 unifyAnnotation -> @unifyAnnotation
 function mentionsTypeParam(annotation: Node, names: StringSet): boolean -> @mentionsTypeParam
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: StringSet.has mentionsTypeParam nish_panic_index
@@ -850,12 +891,12 @@ function checkGenericCallBound(ctx: CheckContext, expr: Node, template: Template
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: expr preset presetType
-  calls: CheckContext.error CheckContext.errorType CheckContext.textOf CheckedProgram.isEnumMember FunctionSig.isCompileTime StringMap.constructor StringMap.get StringMap.set TypeTable.assignable TypeTable.isEnumMemberType TypeTable.typeName argumentLead checkExpression enterMember fitTemplateArguments instantiate isContextualLiteral isFunctionParameter isGatheredRest isParallelEntry isRunnerRole isSpawnTemplate isWithRecordTemplate jsonRefusal jsonRouteOf matchFunctionArguments mentionsTypeParam mentionsUnbound nish_alloc_struct nish_array_grow nish_panic_index nish_panic_overflow nish_str_concat nish_str_from_i32 noteJsonRoute recordCoercion recordExposeCall recordMemberEntry recordParallelCall recordRangeEntry recordRegionCall reduceElementMessage refuseUnawaitedCall regionRoleOf resolveFunctionArgument resolveInTemplate secretArgumentShapeMessage secretRoleOf typeParamSet unifyAnnotation unwrapParens
+  calls: CheckContext.error CheckContext.errorType CheckContext.textOf CheckedProgram.isEnumMember FunctionSig.isCompileTime StringMap.constructor StringMap.get StringMap.set StringSet.add StringSet.constructor TypeTable.assignable TypeTable.isEnumMemberType TypeTable.typeName argumentLead checkExpression enterMember fitTemplateArguments instantiate isContextualLiteral isFunctionParameter isGatheredRest isParallelEntry isRunnerRole isSpawnTemplate isWithRecordTemplate jsonRefusal jsonRouteOf matchFunctionArguments mentionsTypeParam mentionsUnbound nish_alloc_struct nish_array_grow nish_panic_index nish_panic_overflow nish_str_concat nish_str_from_i32 noteJsonRoute recordCoercion recordExposeCall recordMemberEntry recordParallelCall recordRangeEntry recordRegionCall reduceElementMessage refuseUnawaitedCall regionRoleOf resolveFunctionArgument resolveInTemplate secretArgumentShapeMessage secretRoleOf typeParamSet unifyAnnotation unwrapParens
   pointer ctx: size=464 writesThrough=true captured=true passedTo=refuseUnawaitedCall#0 fitTemplateArguments#0 checkExpression#0 unifyAnnotation#0 checkExpression#0 unifyAnnotation#0 resolveFunctionArgument#0 CheckContext.errorType#0 matchFunctionArguments#0 CheckContext.errorType#0 secretArgumentShapeMessage#0 CheckContext.errorType#0 instantiate#0 CheckContext.errorType#0 noteJsonRoute#0 recordRangeEntry#0 recordMemberEntry#0 recordCoercion#0 enterMember#0 CheckContext.error#0
   pointer expr: size=40 writesThrough=true captured=true passedTo=refuseUnawaitedCall#1 fitTemplateArguments#1 resolveFunctionArgument#1 matchFunctionArguments#1 reduceElementMessage#5 CheckContext.errorType#1 instantiate#4 argumentLead#0 recordParallelCall#1 recordExposeCall#1 recordRegionCall#1
   pointer template: size=64 writesThrough=true captured=true passedTo=isSpawnTemplate#0 isWithRecordTemplate#0 typeParamSet#0 resolveInTemplate#0 resolveFunctionArgument#2 matchFunctionArguments#2 reduceElementMessage#2 secretArgumentShapeMessage#1 instantiate#1
   pointer scope: size=56 writesThrough=true captured=true passedTo=checkExpression#2 checkExpression#2 resolveFunctionArgument#7
-  stackSites=1 stackLocals=1
+  stackSites=2 stackLocals=2
   callee -40:7 refuseUnawaitedCall -> @refuseUnawaitedCall
   local -37:9 parameters: Node (const)
   local -36:9 args: Node (const)
@@ -902,57 +943,60 @@ function checkGenericCallBound(ctx: CheckContext, expr: Node, template: Template
   local +58:14 name: string (const)
   local +59:11 bound: i32 (const)
   callee +59:19 StringMap.get -> @StringMap.get
-  local +64:11 at: i32 (let)
-  local +65:11 k: i32 (let)
-  local +67:15 annotation: Node (const)
-  callee +68:61 mentionsTypeParam -> @mentionsTypeParam
-  local +73:13 named: i32 (const)
-  local +75:13 shown: string (const)
-  callee +75:36 CheckContext.textOf -> @CheckContext.textOf
-  local +76:13 got: string (const)
-  callee +76:19 TypeTable.typeName -> @TypeTable.typeName
-  local +77:13 where: Node (const)
-  callee +78:14 CheckContext.errorType -> @CheckContext.errorType
-  callee +86:8 matchFunctionArguments -> @matchFunctionArguments
-  local +91:9 refused: string (const)
-  callee +91:19 reduceElementMessage -> @reduceElementMessage
-  callee +93:12 CheckContext.errorType -> @CheckContext.errorType
-  local +97:9 secretRefusal: string (const)
-  callee +97:25 secretArgumentShapeMessage -> @secretArgumentShapeMessage
-  callee +99:12 CheckContext.errorType -> @CheckContext.errorType
-  local +101:9 sig: FunctionSig | null (const)
-  callee +101:15 instantiate -> @instantiate
-  local +107:9 route: i32 (const)
-  callee +107:17 jsonRouteOf -> @jsonRouteOf
-  local +109:11 refusal: string (const)
-  callee +109:21 jsonRefusal -> @jsonRefusal
-  callee +111:14 CheckContext.errorType -> @CheckContext.errorType
-  callee +113:5 noteJsonRoute -> @noteJsonRoute
-  local +116:9 offset: i32 (const)
-  local +119:7 bad: i32 (let)
-  callee +123:8 FunctionSig.isCompileTime -> @FunctionSig.isCompileTime
-  callee +125:8 recordRangeEntry -> @recordRangeEntry
-  callee +126:8 recordMemberEntry -> @recordMemberEntry
-  callee +127:8 TypeTable.assignable -> @TypeTable.assignable
-  callee +128:8 recordCoercion -> @recordCoercion
-  local +135:11 param: i32 (const)
-  callee +136:9 TypeTable.isEnumMemberType -> @TypeTable.isEnumMemberType
-  callee +137:7 enterMember -> @enterMember
-  local +140:11 want: string (const)
-  callee +140:18 TypeTable.typeName -> @TypeTable.typeName
-  callee +141:5 CheckContext.error -> @CheckContext.error
-  callee +143:10 argumentLead -> @argumentLead
-  callee +143:76 TypeTable.typeName -> @TypeTable.typeName
-  local +153:9 caller: FunctionSig | null (const)
-  callee +154:27 isParallelEntry -> @isParallelEntry
-  callee +155:5 recordParallelCall -> @recordParallelCall
-  local +158:9 role: i32 (const)
-  callee +158:16 secretRoleOf -> @secretRoleOf
-  callee +160:5 recordExposeCall -> @recordExposeCall
-  local +163:9 regionRole: i32 (const)
-  callee +163:22 regionRoleOf -> @regionRoleOf
-  callee +164:7 isRunnerRole -> @isRunnerRole
-  callee +165:5 recordRegionCall -> @recordRegionCall
+  local +66:13 only: StringSet (const)
+  callee +66:20 new StringSet -> @StringSet.constructor
+  callee +67:7 StringSet.add -> @StringSet.add
+  local +68:11 at: i32 (let)
+  local +69:11 k: i32 (let)
+  local +71:15 annotation: Node (const)
+  callee +72:61 mentionsTypeParam -> @mentionsTypeParam
+  local +77:13 named: i32 (const)
+  local +79:13 shown: string (const)
+  callee +79:36 CheckContext.textOf -> @CheckContext.textOf
+  local +80:13 got: string (const)
+  callee +80:19 TypeTable.typeName -> @TypeTable.typeName
+  local +81:13 where: Node (const)
+  callee +82:14 CheckContext.errorType -> @CheckContext.errorType
+  callee +90:8 matchFunctionArguments -> @matchFunctionArguments
+  local +95:9 refused: string (const)
+  callee +95:19 reduceElementMessage -> @reduceElementMessage
+  callee +97:12 CheckContext.errorType -> @CheckContext.errorType
+  local +101:9 secretRefusal: string (const)
+  callee +101:25 secretArgumentShapeMessage -> @secretArgumentShapeMessage
+  callee +103:12 CheckContext.errorType -> @CheckContext.errorType
+  local +105:9 sig: FunctionSig | null (const)
+  callee +105:15 instantiate -> @instantiate
+  local +111:9 route: i32 (const)
+  callee +111:17 jsonRouteOf -> @jsonRouteOf
+  local +113:11 refusal: string (const)
+  callee +113:21 jsonRefusal -> @jsonRefusal
+  callee +115:14 CheckContext.errorType -> @CheckContext.errorType
+  callee +117:5 noteJsonRoute -> @noteJsonRoute
+  local +120:9 offset: i32 (const)
+  local +123:7 bad: i32 (let)
+  callee +127:8 FunctionSig.isCompileTime -> @FunctionSig.isCompileTime
+  callee +129:8 recordRangeEntry -> @recordRangeEntry
+  callee +130:8 recordMemberEntry -> @recordMemberEntry
+  callee +131:8 TypeTable.assignable -> @TypeTable.assignable
+  callee +132:8 recordCoercion -> @recordCoercion
+  local +139:11 param: i32 (const)
+  callee +140:9 TypeTable.isEnumMemberType -> @TypeTable.isEnumMemberType
+  callee +141:7 enterMember -> @enterMember
+  local +144:11 want: string (const)
+  callee +144:18 TypeTable.typeName -> @TypeTable.typeName
+  callee +145:5 CheckContext.error -> @CheckContext.error
+  callee +147:10 argumentLead -> @argumentLead
+  callee +147:76 TypeTable.typeName -> @TypeTable.typeName
+  local +157:9 caller: FunctionSig | null (const)
+  callee +158:27 isParallelEntry -> @isParallelEntry
+  callee +159:5 recordParallelCall -> @recordParallelCall
+  local +162:9 role: i32 (const)
+  callee +162:16 secretRoleOf -> @secretRoleOf
+  callee +164:5 recordExposeCall -> @recordExposeCall
+  local +167:9 regionRole: i32 (const)
+  callee +167:22 regionRoleOf -> @regionRoleOf
+  callee +168:7 isRunnerRole -> @isRunnerRole
+  callee +169:5 recordRegionCall -> @recordRegionCall
 function unwrapTypeParens(node: Node): Node -> @unwrapTypeParens
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false returnDeref=40
   escaping: node
@@ -1179,8 +1223,8 @@ function resolveFunctionArgument(ctx: CheckContext, call: Node, template: Templa
   pointer call: size=40 writesThrough=false captured=false passedTo=liftArrowArgument#1 argumentLead#0 referenceArgument#1 calleeSpelling#0 referenceArgument#1 calleeSpelling#0 argumentOf#0 argumentLead#0 argumentLead#0 argumentLead#0
   pointer template: size=64 writesThrough=false captured=false passedTo=liftArrowArgument#2 captureMode#0 referenceArgument#2 calleeSpelling#1 referenceArgument#2 calleeSpelling#1
   pointer arg: size=40 writesThrough=true captured=true passedTo=referenceArgument#4 refuseOnce#1 referenceArgument#4 refuseOnce#1 refuseOnce#1 refuseOnce#1 refuseOnce#1 refuseOnce#1 refuseOnce#1 refuseOnce#1 refuseOnce#1 refuseOnce#1 refuseOnce#1 refuseOnce#1 refuseOnce#1
-  pointer names: size=8 writesThrough=false captured=false passedTo=liftArrowArgument#5 referenceArgument#7 referenceArgument#7 unifyAnnotation#3 unifyAnnotation#3
-  pointer bindings: size=40 writesThrough=true captured=true passedTo=liftArrowArgument#6 referenceArgument#8 referenceArgument#8 unifyAnnotation#4 unifyAnnotation#4
+  pointer names: size=8 writesThrough=false captured=false passedTo=liftArrowArgument#5 referenceArgument#7 referenceArgument#7 unifyAnnotation#4 unifyAnnotation#4
+  pointer bindings: size=40 writesThrough=true captured=true passedTo=liftArrowArgument#6 referenceArgument#8 referenceArgument#8 unifyAnnotation#5 unifyAnnotation#5
   pointer scope: size=56 writesThrough=true captured=true passedTo=liftArrowArgument#7 Scope.lookup#0 rootedInLocal#1 Scope.typeOf#0 checkExpression#2 referenceArgument#9 referenceArgument#9 Scope.lookup#0 Scope.typeOf#0
   stackSites=0 stackLocals=0
   local -5:9 param: Node (const)
@@ -1259,7 +1303,7 @@ function resolveFunctionArgument(ctx: CheckContext, call: Node, template: Templa
   callee +142:28 argumentLead -> @argumentLead
   callee +142:83 FunctionSig.isAsync -> @FunctionSig.isAsync
   callee +146:3 unifyAnnotation -> @unifyAnnotation
-  callee +146:24 answerAnnotation -> @answerAnnotation
+  callee +146:39 answerAnnotation -> @answerAnnotation
 function rootedInLocal(expr: Node, scope: Scope): boolean -> @rootedInLocal
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: expr
@@ -1290,33 +1334,33 @@ function referenceArgument(ctx: CheckContext, call: Node, template: TemplateInfo
   pointer template: size=64 writesThrough=false captured=false passedTo=captureMode#0 calleeSpelling#1 calleeSpelling#1 liftArrowArgument#2
   pointer arg: size=40 writesThrough=false captured=false passedTo=refuseOnce#1 laterArgumentAssigns#1 refuseOnce#1 refuseOnce#1
   pointer written: size=40 writesThrough=true captured=true
-  pointer names: size=8 writesThrough=false captured=false passedTo=unifyAnnotation#3 unifyAnnotation#3 liftArrowArgument#5
-  pointer bindings: size=40 writesThrough=true captured=true passedTo=unifyAnnotation#4 unifyAnnotation#4 liftArrowArgument#6
+  pointer names: size=8 writesThrough=false captured=false passedTo=unifyAnnotation#4 unifyAnnotation#4 liftArrowArgument#5
+  pointer bindings: size=40 writesThrough=true captured=true passedTo=unifyAnnotation#5 unifyAnnotation#5 liftArrowArgument#6
   pointer scope: size=56 writesThrough=true captured=true passedTo=liftArrowArgument#7
   stackSites=0 stackLocals=0
-  local -59:9 param: Node (const)
-  local -58:9 fnType: Node (const)
-  callee -58:18 unwrapTypeParens -> @unwrapTypeParens
-  local -57:9 shown: string (const)
-  callee -56:7 captureMode -> @captureMode
-  callee -56:49 promisesAnswer -> @promisesAnswer
-  callee -55:5 refuseOnce -> @refuseOnce
-  callee -52:50 calleeSpelling -> @calleeSpelling
-  callee -48:42 laterArgumentAssigns -> @laterArgumentAssigns
-  callee -45:5 refuseOnce -> @refuseOnce
-  callee -42:60 calleeSpelling -> @calleeSpelling
-  local -38:9 wanted: Node[] (const)
-  local -37:9 params: i32[] (const)
-  callee -37:18 TypeTable.fnRefParamsOf -> @TypeTable.fnRefParamsOf
-  callee -35:5 refuseOnce -> @refuseOnce
-  callee -32:10 argumentLead -> @argumentLead
-  callee -32:79 TypeTable.typeName -> @TypeTable.typeName
-  callee -31:51 CheckContext.textOf -> @CheckContext.textOf
-  local -27:7 k: i32 (let)
-  callee -25:5 unifyAnnotation -> @unifyAnnotation
-  callee -22:3 unifyAnnotation -> @unifyAnnotation
-  callee -22:24 answerAnnotation -> @answerAnnotation
-  callee -22:50 TypeTable.fnRefResultOf -> @TypeTable.fnRefResultOf
+  local -66:9 param: Node (const)
+  local -65:9 fnType: Node (const)
+  callee -65:18 unwrapTypeParens -> @unwrapTypeParens
+  local -64:9 shown: string (const)
+  callee -63:7 captureMode -> @captureMode
+  callee -63:49 promisesAnswer -> @promisesAnswer
+  callee -62:5 refuseOnce -> @refuseOnce
+  callee -59:50 calleeSpelling -> @calleeSpelling
+  callee -55:42 laterArgumentAssigns -> @laterArgumentAssigns
+  callee -52:5 refuseOnce -> @refuseOnce
+  callee -49:60 calleeSpelling -> @calleeSpelling
+  local -45:9 wanted: Node[] (const)
+  local -44:9 params: i32[] (const)
+  callee -44:18 TypeTable.fnRefParamsOf -> @TypeTable.fnRefParamsOf
+  callee -42:5 refuseOnce -> @refuseOnce
+  callee -39:10 argumentLead -> @argumentLead
+  callee -39:79 TypeTable.typeName -> @TypeTable.typeName
+  callee -38:51 CheckContext.textOf -> @CheckContext.textOf
+  local -34:7 k: i32 (let)
+  callee -32:5 unifyAnnotation -> @unifyAnnotation
+  callee -29:3 unifyAnnotation -> @unifyAnnotation
+  callee -26:5 answerAnnotation -> @answerAnnotation
+  callee -25:5 TypeTable.fnRefResultOf -> @TypeTable.fnRefResultOf
   local -21:9 program: CheckedProgram (const)
   local -20:9 none: Node[] (const)
   local -19:9 formals: Node[] (const)
@@ -1369,8 +1413,8 @@ function liftArrowArgument(ctx: CheckContext, call: Node, template: TemplateInfo
   pointer call: size=40 writesThrough=false captured=false passedTo=argumentLead#0 argumentOf#0
   pointer template: size=64 writesThrough=false captured=false passedTo=resolveInTemplate#0 resolveInTemplate#0 isVoidSpawnTemplate#0 captureMode#0
   pointer arrow: size=40 writesThrough=true captured=true passedTo=refuseOnce#1 refuseOnce#1 refuseOnce#1 liftArrow#1
-  pointer names: size=8 writesThrough=false captured=false passedTo=unifyAnnotation#3 mentionsUnbound#1 mentionsUnbound#1 unifyAnnotation#3
-  pointer bindings: size=40 writesThrough=true captured=true passedTo=unifyAnnotation#4 mentionsUnbound#2 resolveInTemplate#2 mentionsUnbound#2 resolveInTemplate#2 unifyAnnotation#4
+  pointer names: size=8 writesThrough=false captured=false passedTo=unifyAnnotation#4 mentionsUnbound#1 mentionsUnbound#1 unifyAnnotation#4
+  pointer bindings: size=40 writesThrough=true captured=true passedTo=unifyAnnotation#5 mentionsUnbound#2 resolveInTemplate#2 mentionsUnbound#2 resolveInTemplate#2 unifyAnnotation#5
   pointer scope: size=56 writesThrough=true captured=true passedTo=liftArrow#4
   stackSites=2 stackLocals=2
   local +0:9 param: Node (const)

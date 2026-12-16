@@ -61910,4 +61910,47 @@ if (!only || "gfx_mat4_alloc".includes(only)) {
   )
 }
 
+// --- WP93 S1: NL2736's skip for a heap argument changes no allocation ---
+// A call through a set mixing a member that keeps `p` with one that does not
+// is admitted when `p` is a field or element read (`fnref_escape_join_heap`).
+// The skip is sound only if it moves nothing: the program's allocations
+// (every `alloca` of a struct and every runtime allocation call) are the same
+// as the program that calls the keeping member directly, by name.
+if (!only || "fnref_escape_join_heap".includes(only)) {
+  const dir = path.join(buildDir, "fnref_escape_join_heap.allocations")
+  fs.mkdirSync(dir, { recursive: true })
+  const source = fs.readFileSync(path.join(casesDir, "fnref_escape_join_heap.ts"), "utf8")
+  const through = "uses[i % 2](h.p, k)"
+  const throughElement = "uses[i % 2](ps[i % 2], k)"
+  const emit = (label, text) => {
+    const ts = path.join(dir, `${label}.ts`)
+    const ll = path.join(dir, `${label}.ll`)
+    fs.writeFileSync(ts, text)
+    const built = spawnNish([ts, "-o", ll], { cwd: root, encoding: "utf8", timeout: 120000 })
+    return built.status === 0 ? fs.readFileSync(ll, "utf8") : `failed: ${shown(built)}`
+  }
+  const allocations = (ir) =>
+    [...ir.matchAll(/alloca %struct\.\w+\b(?!\*)|call [^@\n]*@nish_alloc\w*/g)].map((m) => m[0]).sort().join("\n")
+  const set = emit("through_set", source)
+  const direct = emit(
+    "direct",
+    source
+      .replace(through, "keepIt(h.p, k)")
+      .replace(throughElement, "keepIt(ps[i % 2], k)")
+      .replace("const uses: Use[]", "const _uses: Use[]")
+  )
+  check(
+    "fnref_escape_join_heap: a field or element argument through the mixed set allocates what the direct call does",
+    source.includes(through) &&
+      source.includes(throughElement) &&
+      !set.startsWith("failed") &&
+      !direct.startsWith("failed") &&
+      allocations(set) !== "" &&
+      allocations(set) === allocations(direct),
+    set.startsWith("failed") || direct.startsWith("failed")
+      ? `${set.slice(0, 400)}\n${direct.slice(0, 400)}`
+      : `through the set:\n${allocations(set)}\ndirect:\n${allocations(direct)}`
+  )
+}
+
 summarise()

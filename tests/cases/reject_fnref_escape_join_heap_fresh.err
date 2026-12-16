@@ -1,0 +1,2 @@
+this call through `uses[i % 2]` can reach `keepIt`, which keeps `p`, and `readX`, which does not
+call `keepIt` directly, or store it where `uses[i % 2]` does not read
