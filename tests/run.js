@@ -15675,8 +15675,8 @@ int main(void) {
           ? spawnSync(exe, [path.join(sqDir, "seek-cold.db")], { encoding: "utf8", timeout: 60_000 })
           : null
       check(
-        "sqlite-link: seekRowid lands where a cold sqlite3BtreeTableMoveto does on one, two and three levels, and the next move and record match",
-        ran !== null && ran.status === 0 && ran.stdout === "20684\n",
+        "sqlite-link: seekRowid lands where a cold sqlite3BtreeTableMoveto does on one, two and three levels, and the next move and record match, from a stepped or cleared cursor's old key too",
+        ran !== null && ran.status === 0 && ran.stdout === "21071\n",
         built.stderr + (ran ? `exit ${ran.status} ${ran.signal ?? ""} ${ran.stdout} ${ran.stderr}` : "")
       )
     }
@@ -60890,9 +60890,10 @@ if (!only || "proto".includes(only)) {
   fs.mkdirSync(protoDir, { recursive: true })
   const fixtures = path.join(root, "tests", "proto")
   // strict: `nish proto` is no compile, and `--allow-panics` would be read as its argument
-  const proto = (args, cwd) => spawnSync(NISH, ["proto", ...args], { cwd: cwd ?? protoDir, encoding: "utf8" })
+  const proto = (args, cwd) => spawnSync(NISH, ["proto", ...args], { cwd: cwd ?? protoDir, encoding: "utf8", timeout: 60_000 })
   const goldens = spawnSync(process.execPath, [path.join(fixtures, "goldens.js"), "--nish", NISH], {
     encoding: "utf8",
+    timeout: 300_000,
   })
   check(
     "proto: every tests/proto file writes its golden module, and every refused one its line",
@@ -60909,7 +60910,7 @@ if (!only || "proto".includes(only)) {
     const out = path.join(protoDir, `${name}-ll`)
     fs.mkdirSync(out, { recursive: true })
     // strict: the check is that a generated module compiles under the default panic rule
-    const run = spawnSync(NISH, [module, "-o", `${out}${path.sep}`], { encoding: "utf8" })
+    const run = spawnSync(NISH, [module, "-o", `${out}${path.sep}`], { encoding: "utf8", timeout: 120_000 })
     check(`proto: the ${name} module compiles under the default panic rule`, run.status === 0, shown(run))
   }
 
@@ -60921,6 +60922,46 @@ if (!only || "proto".includes(only)) {
     "proto: tests/link/net_proto_classes/classes.ts is what nish proto writes (--check exits 0)",
     classes.status === 0 && classes.stderr === "",
     shown(classes)
+  )
+  // tests/link/net_proto_getsum serves GetSum from classes generated from the
+  // interop job's own benchmark.proto; this holds them to that file.
+  const getsum = proto(
+    ["../../interop/grpc/benchmark.proto", "-o", "benchmark.ts", "--check"],
+    path.join(root, "tests", "link", "net_proto_getsum")
+  )
+  check(
+    "proto: tests/link/net_proto_getsum/benchmark.ts is what nish proto writes from tests/interop/grpc/benchmark.proto (--check exits 0)",
+    getsum.status === 0 && getsum.stderr === "",
+    shown(getsum)
+  )
+
+  // Determinism: the same command writes the same bytes, and a different `-o`
+  // path moves only line 2, the Regenerate line that names it.
+  fs.copyFileSync(path.join(fixtures, "streams.proto"), path.join(protoDir, "det.proto"))
+  const det = (out) => {
+    const run = proto(["det.proto", "-o", out])
+    const file = path.join(protoDir, out)
+    return { run, text: run.status === 0 && fs.existsSync(file) ? fs.readFileSync(file, "utf8") : null }
+  }
+  const first = det("det.ts")
+  const second = det("det.ts")
+  check(
+    "proto: the same nish proto command run twice writes byte-identical files",
+    first.text !== null && first.text === second.text,
+    shown(second.run)
+  )
+  const moved = det("det-moved.ts")
+  const lines = (t) => (t ?? "").split("\n")
+  const a = lines(first.text)
+  const b = lines(moved.text)
+  check(
+    "proto: the same .proto written with a different -o path differs in line 2 only",
+    first.text !== null &&
+      moved.text !== null &&
+      a.length === b.length &&
+      a.every((line, i) => (i === 1 ? line !== b[i] : line === b[i])) &&
+      b[1] === "// Regenerate: nish proto det.proto -o det-moved.ts",
+    shown(moved.run)
   )
 
   const input = path.join(protoDir, "in.proto")

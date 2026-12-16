@@ -465,7 +465,9 @@ row, it reads the header once and each chosen column with `field_value`.
 
 `nextRowid` and `previousRowid` (`nishsqlite_cursor_next_rowid` and
 `nishsqlite_cursor_previous_rowid`) call what `next` and `previous` call, and
-on a row what `rowid` calls, under one take of the mutex. A rowid is any
+on a row what `rowid` calls, under one take of the mutex; on a table row
+they skip `rowid`'s `sqlite3BtreeCursorHasMoved`, since a step that answered
+a row left the cursor valid on it. A rowid is any
 `i64`, so the one `i64` they answer cannot also carry the status: on a step
 that lands on no row they answer `INT64_MIN`, and keep the step's status
 (`SQLITE_ROW`, `SQLITE_DONE` or the failing code) in the cursor's
@@ -495,7 +497,8 @@ and given `pKeyInfo` and `aMem` then, and `nField`, `default_rc`, `errCode` and
 `eqSeen` before each seek or count, as the VDBE's `OP_SeekGE` fills its own.
 It writes no member of `BtCursor`, `Btree`, `BtShared`, `Mem` (only through
 `sqlite3VdbeMem*`) or `sqlite3`. Of `BtCursor` it reads `eState`, `curFlags`
-and `info.nKey`, for `seekRowid`'s step back.
+and `info.nKey`, for `seekRowid`'s answer on the row it is on and its step
+back.
 
 The seek follows `OP_SeekGE`/`OP_SeekGT`/`OP_SeekLE`/`OP_SeekLT`:
 `sqlite3BtreeIndexMoveto` with `default_rc` +1 for GE and LT and -1 for GT and
@@ -847,7 +850,11 @@ three levels, with gaps, deleted rows and the `INT64_MIN` and `INT64_MAX`
 keys. Every present rowid, every gap, one below the first and one above the
 last are sought in random order. For each seek it compares the answer, the
 rowid and the record bytes, then the `next`, `previous`, `nextRowid` and
-`previousRowid` that follow. It failed (exit 15) on the leaf fast path with
+`previousRowid` that follow. On rows spread over each table it then seeks
+to the old key of a cursor stepped with no read and of one SQLite has
+cleared, which the cursor's cached key still names: the answers from that key
+(a seek to the row the cursor is on, or one row back) fail it (exit 14)
+without their `eState` or `BTCF_ValidNKey` check. It failed (exit 15) on the leaf fast path with
 its range widened by one cell. That mutant ran against the fast-path
 prototype before it was dropped; this tree has no fast path, so it cannot be
 re-run here.
@@ -1024,7 +1031,9 @@ because of a fast path in `sqlite3BtreeTableMoveto`, which `seekRowid`
 reaches through `nishsqlite_cursor_seek_rowid`. When the cursor is valid and
 its cached key is current (`BTCF_ValidNKey`):
 
-- a seek to the key it is on returns at once;
+- a seek to the key it is on returns at once; the adapter makes this check
+  itself, on the same fields, before it calls `sqlite3BtreeTableMoveto`, so
+  such a seek costs no call into SQLite;
 - a seek past the last row returns at once (`BTCF_AtLast`), when the cached
   key is also below the target;
 - a seek to the cached key plus one calls `sqlite3BtreeNext` and returns if

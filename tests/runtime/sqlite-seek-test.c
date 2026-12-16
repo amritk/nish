@@ -24,6 +24,10 @@
  * nextRowid and previousRowid, picked at random, is made on both, and must
  * answer alike with the same rowid, step status and record after it.
  *
+ * Then, on rows spread over each table, a seek to the row the cursor just
+ * left by a bare step, and to the row of a cursor SQLite has cleared: each
+ * holds the old row's key, which the seek must not take for the row it is on.
+ *
  * Exit 0 with the count of seeks compared on stdout; any other exit names the
  * step that failed. */
 
@@ -154,7 +158,8 @@ static int follow(int32_t a, int32_t b) {
   }
 }
 
-static int seek_both(int32_t a, int32_t b, int64_t t) {
+/* The seek to `t` on both, compared, with no move after it. */
+static int seek_same(int32_t a, int32_t b, int64_t t) {
   int32_t ra = nishsqlite_cursor_seek_rowid(a, t);
   int32_t rb = cold_seek(b, t);
   if (ra < 0 || !same_place(cursor_of(a)->bt, cursor_of(b)->bt) || !same_row(a, b, ra, rb)) {
@@ -162,9 +167,41 @@ static int seek_both(int32_t a, int32_t b, int64_t t) {
     return 0;
   }
   compared++;
+  return 1;
+}
+
+static int seek_both(int32_t a, int32_t b, int64_t t) {
+  if (!seek_same(a, b, t)) return 0;
   if (!follow(a, b)) {
     fprintf(stderr, "the move after seek %lld\n", (long long)t);
     return 0;
+  }
+  return 1;
+}
+
+/* `seekRowid` answers a seek to the row the cursor is on from the cursor's
+ * cached key, so that key must be one SQLite still vouches for. Two places
+ * where the BtCursor keeps a key that is not its row's: a step made with no
+ * read leaves the last row's key behind, the cell no longer parsed
+ * (`BTCF_ValidNKey` clear); and a cleared cursor keeps both the key and the
+ * flag, with `eState` no longer `CURSOR_VALID`. A seek to the old key from
+ * either must move as a cold one does. */
+static int stale_keys(int32_t a, int32_t b) {
+  BtCursor *bt = cursor_of(a)->bt;
+  for (int i = 0; i + 1 < npresent; i += 1 + npresent / 64) {
+    int64_t r = present[i];
+    if (!seek_same(a, b, r)) return 0;
+    if (nishsqlite_cursor_next(a) != 1 || (bt->curFlags & BTCF_ValidNKey) != 0) {
+      fprintf(stderr, "the step after %lld: no row, or its key already read\n", (long long)r);
+      return 0;
+    }
+    if (!seek_same(a, b, r)) return 0;
+    sqlite3BtreeClearCursor(bt);
+    if ((bt->curFlags & BTCF_ValidNKey) == 0) {
+      fprintf(stderr, "the clear after %lld dropped the key's flag\n", (long long)r);
+      return 0;
+    }
+    if (!seek_same(a, b, r)) return 0;
   }
   return 1;
 }
@@ -193,6 +230,7 @@ static int seeks(int32_t db, const char *table, int levels) {
     if ((d < 0 && near >= INT64_MIN - d) || (d > 0 && near <= INT64_MAX - d)) near += d;
     if (!seek_both(a, b, near)) return 0;
   }
+  if (!stale_keys(a, b)) return 0;
   if (deepest + 1 != levels) {
     fprintf(stderr, "%s is %d levels deep, not %d\n", table, deepest + 1, levels);
     return 0;

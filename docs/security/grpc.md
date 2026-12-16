@@ -89,7 +89,7 @@ calls on one connection makes the module:
 | GR-3 | None (a property) | `GrpcServer.only` | The Trailers-Only HEADERS frame carries `content-length: 0` beside `content-type` and `grpc-status`, which the façade adds to every HTTP/2 head whose body length it knows. A server that advertises HTTP/3 also adds `alt-svc` to it over TLS, as it does to every head there. | **Accepted, not counted.** gRPC's Trailers-Only form names the fields it needs and does not forbid others. Pinned by each Trailers-Only check, which matches `content-type=application/grpc grpc-status=<s> content-length=0`. |
 | GR-4 | None (a property) | `GrpcServer.call` | A call without `te: trailers` is answered. The match on `content-type` is exact, so a value with parameters or in another case is answered 415. | **Accepted, not counted.** `te` tells proxies the client reads trailers; the server sends them either way. gRPC defines no `content-type` parameters. Pinned by "content-type text/plain: 415" and "content-type application/grpc+json: 415". |
 | GR-5 | Medium (denial of service) | `GrpcServer.only` | A Trailers-Only answer (every error without a message, from `call` and from the program's `fail`) was sent with `HttpServer.start` and never handed back with `end`. The head ends the stream, but the façade kept the request, and with it one of the connection's stream slots (at most 100, fewer for a small `requests`), until the connection closed. After that many such answers every later call on the connection was refused with `RST_STREAM REFUSED_STREAM`, so a peer sending malformed calls, or a client meeting ordinary `NOT_FOUND`s, wedged its own connection and held the server's request slots. | **Fixed** (c8321737): `only` calls `end` after `start`, whether the head went or the stream closed first. Pinned by "Trailers-Only over TLS: 150 calls on one connection, each NOT_FOUND, none refused" and its h2c twin, which failed before the fix, and by the interop job's 300 Missing calls on one ghz connection. The bug was on `main` (`2354c33`). |
-| GR-7 | None (a property) | `GrpcServer.next`, `grow`, `over` | A message that does not fit in the body piece at hand is copied into a buffer of the call's own. The buffer grows as the message's bytes arrive, from 1 KiB (`GRPC_GROW_FROM`), doubling and capped at the length the prefix declares, so a peer is held to about twice the bytes it has sent; a body that has already ended short of the declared length is answered `INTERNAL` before anything is allocated for the message. A peer that sends a message's bytes slowly can still make the server hold up to `maxMessage` bytes for as long as the call is open. The buffer is kept for the slot's next call when it is at most 64 KiB (`GRPC_KEEP`) and dropped when the call ends otherwise. | **Accepted, not counted.** The memory is bounded by `maxMessage` times the calls open at once, which the program sets (`maxMessage`, the server's `requests`). A program serving untrusted streaming clients sets `maxMessage` to the largest message its methods read. A call held this way still ends at its deadline when the program checks `expired`. |
+| GR-7 | None (a property) | `GrpcServer.next`, `grow`, `over` | A message that does not fit in the body piece at hand is copied into a buffer of the call's own. The buffer grows as the message's bytes arrive, from 1 KiB (`GRPC_GROW_FROM`), doubling and capped at the length the prefix declares, so a peer is held to about twice the bytes it has sent; a body that has already ended short of the declared length is answered `INTERNAL` before anything is allocated for the message. A peer that sends a message's bytes slowly can still make the server hold up to `maxMessage` bytes for as long as the call is open. The buffer is kept for the slot's next call when it is at most 64 KiB (`GRPC_KEEP`) and dropped when the call ends otherwise. | **Accepted, not counted.** The memory is bounded by `maxMessage` times the calls open at once, which the program sets (`maxMessage`, the server's `requests`). A program serving untrusted streaming clients sets `maxMessage` to the largest message its methods read. A call held this way still ends at its deadline when the program checks `expired`. `link/net_grpc_buffer` pins the growth and the keep: "a 600-byte message split on a fresh buffer: a buffer of 600, not 1024" fails without the cap at the declared length, "the next 600-byte message reads the cancelled call's buffer: 4096, doubled to the 3000 bytes that came, not the 50000 declared" without the doubling, "a buffer of GRPC_KEEP bytes is kept" when the keep is made strict, and "a buffer past GRPC_KEEP is let go" without the drop. |
 
 GR-5 is counted, as Medium: it let a peer deny service by exhausting a
 connection's stream slots. GR-1 to GR-4 and GR-7 are properties and are not
@@ -209,7 +209,8 @@ message split across three DATA frames, answered at the end of the stream")
 and from three messages in one ("three messages in one DATA frame"). A
 bidirectional call's reply goes out before the client's stream ends ("Echo
 over TLS: 200 and a reply before the client's stream ends", "the second
-reply, then grpc-status 0 at the end of the stream").
+reply, then grpc-status 0 at the end of the stream"); against grpc-go, the
+interop check below shows the same.
 
 **`next` answers every fault in the stream itself.** It compares the declared
 length, as an `i64`, with `maxMessage` before it allocates, so a length past
@@ -266,8 +267,8 @@ The interop workflow's `grpc` job (`.github/workflows/interop.yml`) runs a
 server built from `tests/link/net_grpc_interop` on the same test service, with
 every deadline capped at 1 s, and calls it with grpcurl 1.9.3 and ghz 0.120.0,
 each fetched by release and checked against its SHA-256 before it runs.
-`tests/interop/grpc/check.sh` runs twelve checks on the TLS listener and
-twelve on the h2c one, and fails the job on any one. Neither tool verifies the
+`tests/interop/grpc/check.sh` runs thirteen checks on the TLS listener and
+thirteen on the h2c one, and fails the job on any one. Neither tool verifies the
 certificate (grpcurl's `-insecure`, ghz's `--skipTLS`), since the server signs
 with a test leaf.
 
@@ -284,6 +285,10 @@ with a test leaf.
   server's sends wait on grpc-go's `WINDOW_UPDATE`s (server streaming).
 - Echo, sent two messages, answers each one's sum, 3 then 11
   (bidirectional).
+- Echo's first reply, 3, reaches grpcurl while its stream is still open:
+  the script holds grpcurl's input open and writes the second message only
+  once the first reply is in ("Echo (bidirectional): the first reply, 3,
+  before the client's stream ends, then 11").
 - ghz's 2000 GetSum calls, 10 at a time, are all OK. The job records no
   throughput.
 - ghz's 300 Missing calls, one at a time on one connection, are all
@@ -307,9 +312,8 @@ pinned by `net_grpc` alone.
   message.
 - No check reuses a request index with a stale handle, so the turn and
   stream test in front of every call's state is read from the code.
-- GR-7's buffer kept or dropped at `GRPC_KEEP`, and its growth, are read
-  from the code, not tested. That a body already ended short of its declared
-  length allocates nothing is read from the code too; the wire answer is
+- That a body already ended short of its declared length allocates
+  nothing for GR-7's buffer is read from the code; the wire answer is
   pinned ("a maxMessage-long message the stream ends inside after 2 bytes:
   grpc-status 13").
 - No check calls `reply` or `fail` twice on one call, or `fail` after

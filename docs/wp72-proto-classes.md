@@ -1,6 +1,6 @@
 # WP72 S5: `nish proto`, message classes from a `.proto` file
 
-**Status: done.** Stage S5 of [WP72](wp72-grpc.md): a generator that
+**Status: done (S5; stream methods read since S7).** Stage S5 of [WP72](wp72-grpc.md): a generator that
 reads a proto3 file and writes one Nish module of message classes, each
 encoding onto S1's `ProtoWriter` and decoding from its `ProtoReader`
 (`nish/net/protobuf`, [the security record](security/protobuf.md)).
@@ -41,7 +41,7 @@ all in Nish-0, dispatched from `src/compile.ts` beside `c-import`.
 | `optional` scalar | the field plus a `has_<field>: boolean` presence flag (an `optional` message has none: it is present when not `null`) |
 | `map<K, V>`, `K` an integer type, `bool` or `string` | `Map<K, V>`, the key in its own Nish type |
 | `oneof` | each member an ordinary field, plus `<oneof>_case: i32`, the set member's number or 0 |
-| `service` | each method's path as a string constant, `/<package>.<Service>/<Method>` |
+| `service` | each method's path as a string constant, `/<package>.<Service>/<Method>`, for a unary and a `stream` method alike |
 
 An enum field is held as `i32`, not as the enum type, because proto3 enums are
 open: a reader must keep a value no member names (`17` stays `17`). Its
@@ -86,7 +86,6 @@ proto: bench.proto:3: refused: proto2 syntax (only proto3 is supported)
 | a field option (`[packed = false]`, `[deprecated = true]`, `[json_name = ...]`) | `packed = false` changes the encoding; the rest are refused rather than silently dropped |
 | `google.protobuf.*` types | well-known types need an import |
 | a type name the file does not declare | the same |
-| `stream` methods | only unary methods are supported |
 | a map key of `float`, `double`, `bytes`, an enum or a message, or a map value that is a map | the language forbids them |
 | `repeated` or `map` inside a `oneof`, an `optional` inside a `oneof` | the language forbids them |
 | a message, enum, service or field whose Nish name would clash with a keyword or another emitted name | the module would not compile |
@@ -136,13 +135,26 @@ export class SumRequest {
   later call on it is a no-op, so a failed write is seen in `w.failed` after
   `encode` returns.
 - A service method's constant is named `<SERVICE>_<METHOD>` in upper snake
-  case.
+  case. A `stream` method, on its request, its response or both, is named the
+  same way as a unary one, and its request and response types are message
+  classes like any other; nothing in the module tells the kinds apart. No
+  handler shape is generated for any method: a program adds the constant to
+  its `Router`, reads the call with `nish/net/grpc` (`call` for a unary or
+  server-streaming request, `open` and `next` for a stream of them), decodes
+  each request message with the class's `decode` over a `ProtoReader`, and
+  answers with `reply` or with `send` and `finish`, each reply encoded with
+  its class's `encode` ([the gRPC guide](guide/using-nish/grpc.md)). (S5
+  refused `stream`; S7 lifted that, so `benchmark.proto`, which S6 gave three
+  stream methods, is read.)
 - The header names the generator, the source file's base name and the SHA-256
   of its bytes, and the command that regenerates it, and a third line lists
   any file options it ignored. Output is
   byte-deterministic: no time, no path but the two the command line gave (an
   absolute one only when it gave one), no map iteration order that is not
-  declaration order.
+  declaration order. The same command run twice writes byte-identical files;
+  line 2 names that command, so the same `.proto` written with a different
+  `-o` path differs in line 2 and nowhere else. Both are checks in
+  `node tests/run.js proto`.
 
 ## 5. The command
 
@@ -176,9 +188,14 @@ in [the security record](security/protobuf.md#generated-decoders).
 
 ## 7. Tests
 
-- `tests/proto/`: one `.proto` per feature with its `.ts` golden, and one
-  negative per refusal with its expected message, run by
-  `tests/proto/goldens.js`.
+- `tests/proto/`: one `.proto` per feature with its `.ts` golden (`streams`
+  has one method of each streaming kind), and one negative per refusal with
+  its expected message, run by `tests/proto/goldens.js`.
+- `tests/link/net_proto_getsum/`: serves GetSum on h2c from the classes
+  `nish proto` writes from `tests/interop/grpc/benchmark.proto` (checked in,
+  held current with `--check`) and compares each reply, byte for byte, with
+  what the hand-written codec of `tests/link/net_grpc_interop` answers for
+  the same request.
 - `tests/link/net_proto_classes/`: compiles a generated module, encodes and
   decodes every message against vectors the reference implementation
   (Python `google.protobuf`) made, byte for byte, with the command in the
