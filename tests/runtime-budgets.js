@@ -1337,8 +1337,15 @@ export const SQLITE_BUILD_DEFINES = [
  * pair filled; less `nishsqlite_close` −46 and `main_in_read` −4, `main`'s B-tree read
  * from `aDb[0]` with no name lookup (the sizes are clang 23's). Raised to the next
  * 256-byte boundary.
+ * Measured **15,723 bytes** on 2026-12-16 by clang 18.1.3, as CI's: 15,023 once `nextRowid`,
+ * `previousRowid` and `seekRowid` answer with no call (inside 15,104), then +700 once `countRange` reads each entry of a leaf in place
+ * and its counts back in one call (docs/sqlite-cursor.md, "The range count's walk, entry
+ * by entry"): `nishsqlite_cursor_count_range` 1,310 → 1,707, the leaf loop; `first_int`
+ * 134 and `cell_local` 104, out of line at -Oz and shared with `cell_order` 270 → 250;
+ * `nishsqlite_cursor_counts_into` 74 (the sizes are clang 23's, +689 on 15,641 → 16,330 before
+ * the rowid change). Raised to the next 256-byte boundary, with 149 bytes left.
  */
-const RUNTIME_SQLITE_TEXT_BUDGET = 15104
+const RUNTIME_SQLITE_TEXT_BUDGET = 15872
 
 /**
  * Ceiling on what `new Http1Server(config, listener, 16384)` takes from the arena

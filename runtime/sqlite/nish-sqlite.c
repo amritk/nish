@@ -1914,14 +1914,53 @@ static int int_order(int64_t v, int64_t k, int desc) {
 /* An index entry's first field as an integer, read in place: 1 with `*v`
  * set when the record's header-length varint is one byte and the field's
  * serial type is an integer one (1 to 6, 8 or 9) whose bytes are all in the
- * record, read by `serial_int` as SQLite's record compare reads it; 0 for any
- * other record, which `count_range` hands to that compare instead. */
-static int first_int(const u8 *p, u32 sz, int64_t *v) {
-  u32 hdr = p[0], t;
-  if (hdr < 2 || hdr >= 0x80 || hdr >= sz || (t = p[1]) == 0 || t == 7 || t > 9) return 0;
-  if (sqlite3SmallTypeSizes[t] > sz - hdr) return 0;
-  *v = serial_int(t, p + hdr);
+ * record, read as SQLite's record compare reads it; 0 for any other record,
+ * which `count_range` hands to that compare instead. `base` is the start of
+ * the memory the record lies in (its page, or the cursor's copy): a field of
+ * type 1 to 6 that ends at least 8 bytes past it is read with one 8-byte
+ * load of the bytes ending where the field ends, byte swapped and shifted
+ * down with its sign, as `cell_order` reads it; any other by `serial_int`. */
+static inline int first_int(const u8 *p, u32 sz, const u8 *base, int64_t *v) {
+  u32 hdr = p[0];
+  if (hdr - 2 >= 0x7e || hdr >= sz) return 0; /* a header of 2 to 127 bytes, inside the record */
+  u32 t = p[1];
+  if (t - 1 < 6) {
+    u32 w = sqlite3SmallTypeSizes[t];
+    if (w > sz - hdr) return 0;
+    if (p + hdr + w >= base + 8) {
+      uint64_t u;
+      memcpy(&u, p + hdr + w - 8, 8);
+      u32 shift = 64 - 8 * w;
+      *v = (int64_t)(__builtin_bswap64(u) << shift) >> shift;
+    } else {
+      *v = serial_int(t, p + hdr);
+    }
+    return 1;
+  }
+  if (t != 8 && t != 9) return 0;
+  *v = t - 8; /* the constants 0 and 1, no bytes */
   return 1;
+}
+
+/* Cell `i` of index page `pg`'s record when it is all on the page: its
+ * length in `*n`, or NULL when its payload-size varint is longer than two
+ * bytes, the payload is longer than the page holds locally (an overflow
+ * record), it is empty, or it runs past the page's end on a corrupt page:
+ * the reads and bounds SQLite's `indexCellCompare` makes. The page holds no
+ * overflow cells, which only a write in progress leaves. */
+static inline const u8 *cell_local(MemPage *pg, int i, u32 *n) {
+  const u8 *c = findCellPastPtr(pg, i);
+  u32 m = c[0];
+  if (m <= pg->max1bytePayload) {
+    c += 1;
+  } else if (!(c[1] & 0x80) && (m = ((m & 0x7f) << 7) + c[1]) <= pg->maxLocal) {
+    c += 2;
+  } else {
+    return NULL;
+  }
+  if (m == 0 || c + m > pg->aDataEnd) return NULL;
+  *n = m;
+  return c;
 }
 
 /* Whether index cell `i` of `pg` sorts before (-1) or after (1) a count's
@@ -1932,29 +1971,21 @@ static int first_int(const u8 *p, u32 sz, int64_t *v) {
  * where the field ends, byte swapped and shifted down with its sign, as
  * `unlocked_cursor_rowid` reads a rowid; they start at most 7 bytes before
  * the record, inside the page. Any other entry goes to SQLite's record
- * compare, as the walk's do. 0 when the record is not all on the page, runs
- * past it on a corrupt page, or the compare failed: the reads and bounds
- * `indexCellCompare` makes, which answers "unknown" for the same cells. The
- * caller then seeks from the root. A speed build inlines it into each of
+ * compare, as the walk's do. 0 when `cell_local` finds no record all on the
+ * page, or the compare failed, where `indexCellCompare` answers "unknown";
+ * the caller then seeks from the root. A speed build inlines it into each of
  * `leaf_seek`'s compares; a size build keeps one copy. */
 #ifndef __OPTIMIZE_SIZE__
 __attribute__((always_inline))
 #endif
 static inline int cell_order(MemPage *pg, int i, UnpackedRecord *key, int64_t k, int desc) {
-  const u8 *c = findCellPastPtr(pg, i);
-  int n = c[0];
-  if (n <= pg->max1bytePayload) {
-    c += 1;
-  } else if (!(c[1] & 0x80) && (n = ((n & 0x7f) << 7) + c[1]) <= pg->maxLocal) {
-    c += 2;
-  } else {
-    return 0;
-  }
-  if (c + n > pg->aDataEnd) return 0;
+  u32 n = 0;
+  const u8 *c = cell_local(pg, i, &n);
+  if (c == NULL) return 0;
   u32 hdr = c[0], t = c[1];
   if (hdr >= 2 && hdr < 0x80 && t - 1 < 6) {
     u32 w = sqlite3SmallTypeSizes[t];
-    if (hdr + w <= (u32)n && c + hdr + w >= pg->aData + 8) {
+    if (hdr + w <= n && c + hdr + w >= pg->aData + 8) {
       uint64_t u;
       memcpy(&u, c + hdr + w - 8, 8);
       u32 shift = 64 - 8 * w;
@@ -1962,7 +1993,7 @@ static inline int cell_order(MemPage *pg, int i, UnpackedRecord *key, int64_t k,
       return (desc ? v > k : v < k) ? -1 : 1;
     }
   }
-  int r = sqlite3VdbeRecordCompare(n, c, key);
+  int r = sqlite3VdbeRecordCompare((int)n, c, key);
   if (key->errCode) return 0;
   return r < 0 ? -1 : 1;
 }
@@ -2074,10 +2105,11 @@ static inline int count_next(BtCursor *bt) {
 
 /* Counts an index's entries whose first key column is k, for each k in
  * [lo, hi], into the cursor's `counts[k - lo]` (read back with
- * `count_at`), in one seek and one forward walk: each entry's first field is
- * read in place as an integer (`first_int`) and compared with k as one, or,
- * for any other record, compared by SQLite's record compare; no record is
- * unpacked. It uses the kept key's first value, so it leaves no seek key
+ * `count_at`), in one seek and one forward walk: each entry's record is
+ * read where it lies on its leaf (`cell_local`), its first field read in
+ * place as an integer (`first_int`) and placed in the span by its value, or,
+ * for any other record, compared with k by SQLite's record compare; no
+ * record is unpacked. It uses the kept key's first value, so it leaves no seek key
  * set, and leaves the cursor on no row: `next`, `previous` and every read
  * answer SQLITE_MISUSE after it. Its B-tree cursor stays on the entry the
  * walk stopped at, the first past the span or the index's last
@@ -2115,8 +2147,65 @@ static int32_t unlocked_cursor_count_range(nishsqlite_cursor *cur, int64_t lo, i
   if (!leaf_seek(cur->bt, key, k->u.i, desc, &res)) rc = sqlite3BtreeIndexMoveto(cur->bt, key, &res);
   if (rc == SQLITE_OK && res < 0) rc = count_next(cur->bt);
   key->default_rc = 0;
+  /* A compare `leaf_seek` made may have failed and left the seek to SQLite;
+   * the walk's own in-place reads set no error, so it is read here once. */
+  if (rc == SQLITE_OK && key->errCode) rc = key->errCode;
   int32_t total = 0;
+  BtCursor *bt = cur->bt;
   while (rc == SQLITE_OK) {
+    MemPage *pg = bt->pPage;
+    if (bt->eState == CURSOR_VALID && pg->leaf && bt->ix < pg->nCell) {
+      /* The leaf's entries from the cursor's on, each record read where it
+       * lies (`cell_local`) and its first field in place (`first_int`), in
+       * a loop that keeps its cell index to itself: the step within the
+       * leaf is `count_next`'s, written back to the cursor once, below. An
+       * integer entry is placed in the span by its value, in index order:
+       * past hi (below lo under DESC) it ends the count, before the k the
+       * walk is on it is not counted, else k moves on to it and it is
+       * counted, what the record compare below answers for it. An entry
+       * either read cannot take stops the loop on it for that compare. */
+      int i = bt->ix, last = pg->nCell - 1, stop = 0;
+      for (;;) {
+        u32 sz = 0;
+        int64_t v = 0;
+        const u8 *p = cell_local(pg, i, &sz);
+        if (p == NULL || !first_int(p, sz, pg->aData, &v)) {
+          stop = 1;
+          break;
+        }
+        if (desc ? v < lo : v > hi) {
+          stop = 2;
+          break;
+        }
+        if (desc ? v <= lo + (int64_t)at : v >= lo + (int64_t)at) {
+          if (total == INT32_MAX) {
+            stop = 3;
+            break;
+          }
+          at = (uint64_t)v - (uint64_t)lo;
+          out[at]++;
+          total++;
+        }
+        if (i == last) break;
+        i++;
+      }
+      if (i != bt->ix) {
+        bt->ix = (u16)i;
+        bt->info.nSize = 0;
+        bt->curFlags &= ~(BTCF_ValidNKey | BTCF_ValidOvfl);
+      }
+      if (stop == 2) goto done;
+      if (stop == 3) {
+        rc = SQLITE_TOOBIG;
+        break;
+      }
+      if (stop == 0) {
+        rc = count_next(bt);
+        continue;
+      }
+    }
+    /* Any other entry: its record through `record_of`, compared with k by
+     * SQLite's record compare. */
     u32 sz = 0;
     const void *p = NULL;
     if ((rc = record_of(cur, &sz, &p)) != SQLITE_OK) break;
@@ -2127,8 +2216,11 @@ static int32_t unlocked_cursor_count_range(nishsqlite_cursor *cur, int64_t lo, i
       rc = SQLITE_CORRUPT;
       break;
     }
+    /* k's Mem, which the loop above leaves behind, is set to the k the walk
+     * is on before the compare reads it. */
+    sqlite3VdbeMemSetInt64(k, (int64_t)((uint64_t)lo + at));
     int64_t v = 0;
-    int fast = first_int(p, sz, &v);
+    int fast = first_int(p, sz, p, &v);
     int c = fast ? int_order(v, k->u.i, desc) : sqlite3VdbeRecordCompare((int)sz, p, key);
     if (key->errCode) {
       rc = key->errCode;
@@ -2149,7 +2241,7 @@ static int32_t unlocked_cursor_count_range(nishsqlite_cursor *cur, int64_t lo, i
       out[at]++;
       total++;
     }
-    rc = count_next(cur->bt);
+    rc = count_next(bt);
   }
 done:
   sqlite3VdbeMemSetNull(k);
@@ -2163,6 +2255,19 @@ done:
  * `i` after a count that failed past its refusals. */
 static int64_t unlocked_cursor_count_at(nishsqlite_cursor *cur, uint64_t i) {
   return cur != NULL && i < cur->ncounts ? cur->counts[i] : -1;
+}
+
+/* The last successful count's entries, all of them in one call: the first
+ * `n` (at most its span) copied into `out`, each as an int32_t, which holds
+ * it, since a count answers at most INT32_MAX entries in all. Answers the
+ * span, which may be more than `n`, so the caller grows `out` and asks
+ * again; 0 after a count that failed past its refusals, -1 for a closed
+ * cursor. */
+static int64_t unlocked_cursor_counts_into(nishsqlite_cursor *cur, int32_t *out, uint64_t n) {
+  if (cur == NULL) return -1;
+  uint64_t m = cur->ncounts < n ? cur->ncounts : n;
+  for (uint64_t i = 0; i < m; i++) out[i] = (int32_t)cur->counts[i];
+  return (int64_t)cur->ncounts;
 }
 
 /* ---- Locking ------------------------------------------------------------ */
@@ -2240,6 +2345,9 @@ int32_t nishsqlite_cursor_count_range(int32_t h, int64_t lo, int64_t hi, uint64_
 }
 int64_t nishsqlite_cursor_count_at(int32_t h, uint64_t i) {
   NISH_SQLITE_CURSOR(int64_t, unlocked_cursor_count_at(cur, i));
+}
+int64_t nishsqlite_cursor_counts_into(int32_t h, int32_t *out, uint64_t n) {
+  NISH_SQLITE_CURSOR(int64_t, unlocked_cursor_counts_into(cur, out, n));
 }
 int32_t nishsqlite_cursor_seek(int32_t h, int32_t op) {
   NISH_SQLITE_CURSOR(int32_t, unlocked_cursor_seek(cur, op));

@@ -5341,6 +5341,36 @@ Tried and not kept:
 - **Considered and not built:** a record copy inlined into `nishsqlite_cursor_record`, whose 2,200 instructions a call are 40 calls' checks and `memcpy`s of a feed row's 60 to 200 bytes; and a step that answers the row's record with its key, one call for `previousRowid` and `record`, which needs a new `Cursor` method and a change in each program to use it.
 - Not retried: a `seekRowid` searched within the cursor's leaf (#3261, slower on far seeks, "countRange from the cursor's own leaf" above) and a lent record (`Cursor.withRecord`, #3195, not cheaper than `record` for a feed's rows, "`Cursor.withRecord` against `Cursor.record`" below).
 
+### countRange's walk read in place
+
+The commit that adds this section changes `count_range` in `runtime/sqlite/nish-sqlite.c` to read each entry of a leaf where it lies, its first field in place and tallied by value, in a loop with no call into SQLite, and `Cursor.countRange` in `std/sqlite.ts` to read its counts back in one call, `nishsqlite_cursor_counts_into`, in place of one `nishsqlite_cursor_count_at` call a key (`docs/sqlite-cursor.md`, "The range count's walk, entry by entry"). Its base side is main at `fa2b73cc5`, `main.ts` built on that commit's `std/` and `runtime/`. SQLite 3.54.1 on every side. Host: AMD Ryzen 9 9950X, 32 logical cores, Linux 7.3.7, clang 23.1.5, the bench pinned to one core with `taskset -c 12`.
+
+The run is `node bench/sqlite/run.mjs --cpu x86-64-v3 --base fa2b73cc5 --no-rust --rounds 12 --only feed,feed-cursor-walk,walk-seek-random,count-near,count-random,feed-cursor-count,feed-cursor`: 12 interleaved rounds of the build, its byte-identical copy (the band) and base. Median (IQR), ns a call; the band and the difference are the ones the run printed:
+
+| Workload | Build | Copy | Base | Band, median | Base − build, median |
+| --- | --- | --- | --- | --- | --- |
+| `count-near` | 1,573 (9) | 1,577 (12) | 1,937 (11) | 4 (0.2%) | **+364 (23.1% of build)** |
+| `feed-cursor-count` | 4,123 (39) | 4,152 (51) | 4,603 (30) | 29 (0.7%) | **+480 (11.6% of build)** |
+| `count-random` | 14,252 (70) | 14,245 (127) | 14,856 (158) | 7 (0.0%) | **+604 (4.2% of build)** |
+| `feed-cursor` | 7,849 (100) | 7,908 (93) | 7,986 (82) | 59 (0.8%) | +137 (1.7%) |
+| `feed-cursor-walk` | 6,259 (44) | 6,299 (29) | 6,448 (92) | 39 (0.6%) | +188 (3.0%) |
+| `walk-seek-random` | 3,130 (43) | 3,156 (24) | 3,113 (17) | 26 (0.8%) | −17 (−0.5%) |
+| `feed` | 11,240 (81) | 11,457 (106) | 11,278 (146) | 217 (1.9%) | +38 (0.3%) |
+
+Instructions a call, valgrind 3.25.1 `--tool=cachegrind --cache-sim=no` on the run's `nish` (build) and `nish-variant` (base) binaries, as the difference of a 100-call and a 1,100-call run over 1,000:
+
+| Workload | Base | Build | Change |
+| --- | ---: | ---: | ---: |
+| `count-near` | 35,564 | 27,401 | −23.0% |
+| `feed-cursor-count` | 89,135 | 79,348 | −11.0% |
+| `count-random` | 70,403 | 61,797 | −12.2% |
+| `feed-cursor` | 134,198 | 134,245 | +0.0% |
+| `feed-cursor-walk` | 126,960 | 126,960 | 0 |
+
+**`count-near` falls 23%, `feed-cursor-count` 11.6% and `count-random` 4.2%, each by more than 15 times its band.**
+- Where `feed-cursor-count`'s instructions go, from cachegrind on `-g` builds of `main.ts` (base on `fa2b73cc5`), a call: `nishsqlite_cursor_count_range` itself 7,878 → 5,891, `record_of` 4,598 → 1,520, `getCellInfo` 2,313 → 1,017, `btreeParseCellPtrIndex` 2,222 → under 500 and `serial_int` 1,562 → under 500. The rest of the call, its seeks and row reads, is the same on both sides. Its one count spans the page's 20 post ids, so the counts read back in one call replace one `count_at` call for each key of that span.
+- `feed-cursor` calls `countRange(id, id)` once a post on a span of one key; it runs 46 more instructions a call, and is faster by less than three times its band. `feed-cursor-walk`, `walk-seek-random` and `feed` do not call `count_range`: `feed-cursor-walk` runs the same instructions on both sides, and their differences, up to 3.0%, are code placement, as in the sections above.
+
 <!-- sqlite-cursor:end -->
 
 <!-- sqlite-vfs:begin -->

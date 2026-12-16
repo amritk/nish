@@ -100,13 +100,14 @@ class RowRecord {                     // a record `record` copied, decoded
 - `countRange(lo, hi, out)` counts an index's entries whose first key column
   is `k`, for each `k` from `lo` to `hi`, into `out[k - lo]`, and answers their
   total. It is one seek and one forward walk inside the adapter, each entry's
-  record compared with `k` by `sqlite3VdbeRecordCompare` and never unpacked; a
-  key with no entries costs one `Mem` write and one record compare as the walk
-  steps past it, and `out` holds 0 for it. On a full index it agrees with
+  record read where it lies and never unpacked: an integer first field is
+  read in place and the entry tallied at its value, any other record
+  compared with `k` by `sqlite3VdbeRecordCompare`; a key with no entries
+  costs nothing on an integer walk, and `out` holds 0 for it. On a full index it agrees with
   `SELECT count(*) … WHERE col = k` for every `k`, under an ascending or `DESC`
   first column; a partial index holds, and counts, only the rows its `WHERE`
-  admits. Copying the counts into `out` takes one adapter call per key, and
-  one more when `out` is longer than the span. It refuses with
+  admits. The counts reach `out` in one more adapter call, through an
+  `i32[]` the `Cursor` keeps and grows to the longest span asked. It refuses with
   `Err(SQLITE_MISUSE)` on a table cursor, `Err(SQLITE_MISMATCH)` when the
   first key column's affinity is neither INTEGER nor NUMERIC (under TEXT
   affinity SQL's `col = k` compares as text), and `Err(SQLITE_RANGE)` when
@@ -391,7 +392,9 @@ them, filled once at open; the `KeyInfo` (`sqlite3KeyInfoAlloc`); and one
 seek on integer key parts sets those `Mem`s and the record's few per-seek
 fields, and allocates nothing. A
 count buffer (`sqlite3_realloc64`) is allocated by the first `countRange`,
-grows to the longest span asked (never past `out.length`), and is kept. A payload
+grows to the longest span asked (never past `out.length`), and is kept; so is
+the `Cursor`'s `i32[]` the counts are copied back through, on the Nish heap,
+4 bytes a key of that span. A payload
 buffer (`sqlite3_realloc64`) is allocated only when a record is not wholly on
 its page, grows geometrically, and keeps 18 zeroed bytes past the record, the
 slack SQLite's record decoder may read past a corrupt record's end. The current row is
@@ -507,9 +510,11 @@ under `DESC`), sets `default_rc` to 0, and walks with `sqlite3BtreeNext`; a
 seek whose key the cursor's own leaf brackets searches that leaf alone, and
 the walk steps within a leaf itself (see "Seeking from the cursor's own
 leaf"). Each
-entry's record (`sqlite3BtreePayloadFetch`, or copied as a column read copies
-it) is compared with the one-value key: equal counts it, after it moves `k` on
-in index order and compares again, and past the last `k` the walk ends. A
+entry's record (read off its leaf in place, or through
+`sqlite3BtreePayloadFetch`, or copied as a column read copies it) is compared
+with the one-value key: equal counts it, after it moves `k` on in index order
+and compares again, and past the last `k` the walk ends; an integer first
+field read in place makes the same decision from its value alone. A
 NULL sorts before every number and a TEXT or BLOB after, so neither is
 counted, and a REAL compares with `k` by value; `col = k` counts the same.
 
@@ -773,11 +778,11 @@ beside a byte-identical copy of the build (the A-vs-A band). One shipped:
 Each entry's first field is read in place by `first_int` when the record's
 header-length varint is one byte and the field's serial type is an integer: 1
 to 6 (a sign-extended big-endian integer of 1, 2, 3, 4, 6 or 8 bytes), 8 (0) or
-9 (1). It is read by the adapter's `serial_int`, and
-`int_order` compares it with the key as an `int64_t`, reversing the sign
-under `DESC`. Any other entry (NULL, a REAL, text, a blob, a longer header, or
+9 (1). Any other entry (NULL, a REAL, text, a blob, a longer header, or
 a record shorter than its field) takes `sqlite3VdbeRecordCompare` as before. The
 two agree on every integer-typed first field, so the counts are the same.
+[The range count's walk, entry by entry](#the-range-counts-walk-entry-by-entry)
+has how the walk reads and tallies an entry now.
 
 On `feed-cursor-count` a call takes 7,926 ns against 8,580 on base, a gain
 that clears the 188 ns band by more than three times
@@ -791,6 +796,53 @@ stops sign-extending or decodes a three- or six-byte key as a shorter one, and
 when `first_int` lets type 7 (a REAL) through. `first_int`'s other refusals are untested: a record shorter than its
 first field and a serial type of 10 or 11. A valid database never stores
 either, so no test reaches them; they guard a corrupt page.
+
+### The range count's walk, entry by entry
+
+A feed's one `countRange` walks about three entries of `likes_post_id_idx` a
+post, so its cost is mostly the walk's per-entry work. On a leaf the cursor
+is valid on, the walk reads its entries in a loop of its own, each with no
+call into SQLite:
+
+- **The record in place.** `cell_local` finds the cell as
+  `sqlite3BtreeIndexMoveto` does (`findCellPastPtr`) and reads its
+  record-size varint (one or two bytes, at most `maxLocal`), so a record all
+  on the page is read there, with no `sqlite3BtreePayloadSize` and no parse
+  of the cell into the cursor's cached `CellInfo` (`getCellInfo`), which the
+  step clears again. `cell_order`, the leaf seek's compare, reads cells the
+  same way.
+- **The first field in place.** `first_int` reads a field of type 1 to 6 as
+  the 8 bytes ending where it ends, byte swapped and shifted down with its
+  sign, as `cell_order` does, when those 8 bytes start inside the page (or
+  the copy) the record lies in; otherwise by `serial_int`.
+- **The tally by value.** An integer entry past `hi` (below `lo` under
+  `DESC`) ends the count; one before the `k` the walk is on is not counted;
+  any other is counted at `out[v - lo]`, with `k` moved on to it. That is
+  what the record compare answers for it, without setting `k`'s `Mem` per
+  key: the `Mem` is set only before a compare that reads it.
+- **The step.** The loop moves its own cell index and writes it back to the
+  cursor once, with the cached cell cleared, as `count_next` does a step at a
+  time; at the leaf's last cell `count_next` takes over.
+
+An entry the loop cannot read in place (an interior page's, a record that
+overflows or is empty, a first field that is not an integer) stops it on that
+entry, which takes the general read: `record_of` and the record compare, as
+before. The counts are copied back to Nish in one call,
+`nishsqlite_cursor_counts_into`, into the `Cursor`'s own `i32[]`, in place of
+one `nishsqlite_cursor_count_at` call a key: `std/sqlite.ts` cannot pass an
+`i64[]` to C (`docs/LANGUAGE.md` lists the array types a declared function
+takes), and no count exceeds `INT32_MAX`, the most entries a count answers.
+
+`tests/runtime/sqlite-leaf-seek-test.c` compares every count with SQL's on
+ASC, DESC, overflowing, one-leaf and empty indexes with NULL, REAL and TEXT
+keys beside the integers, and each cursor's final place with a cold
+cursor's. It fails (MUTANTS_B) when the walk ends one key early, ignores
+`DESC`, leaves its cell index unwritten, stops sign-extending, stops a leaf
+one cell early, or leaves `k`'s `Mem` behind before a compare. Two of the
+loop's guards are read from the code only: an integer entry before the `k`
+the walk is on, which an index's order gives only on a corrupt page, and the
+record's end against `aDataEnd` (SQL-7 in
+[security/sqlite.md](security/sqlite.md)).
 
 `tests/runtime/sqlite-seek-test.c` checks `seekRowid` against a fresh
 cursor's cold `sqlite3BtreeTableMoveto`. It covers tables of one, two and

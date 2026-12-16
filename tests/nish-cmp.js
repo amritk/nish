@@ -12972,6 +12972,20 @@ const cursorStepRowid = (why, filesByProgram) =>
     files.map((file) => ({ program, file, changelog: CURSOR_STEP_ROWID, why }))
   )
 
+/** The release-note words of the countRange walk that reads each index entry where it lies and the counts back in one call. */
+const COUNT_RANGE_IN_PLACE = "reads each entry in place and its counts back in one call"
+/**
+ * Every corpus program that reaches nish/sqlite: Cursor gains its countIo
+ * field and countRange reads its counts through nishsqlite_cursor_counts_into
+ * in place of one nishsqlite_cursor_count_at call a key, so sqlite.ll and the
+ * mains that build a Cursor move. Compared only under `--no-sidecars`, where
+ * the wasm sidecar no longer hides them.
+ */
+const countRangeInPlace = (why, filesByProgram) =>
+  Object.entries(filesByProgram).flatMap(([program, files]) =>
+    files.map((file) => ({ program, file, changelog: COUNT_RANGE_IN_PLACE, why }))
+  )
+
 /** The changelog words of openDatabase's `vfs` argument (std/sqlite.ts). */
 const OPEN_DATABASE_VFS = "openDatabase takes a vfs option"
 /**
@@ -17123,6 +17137,35 @@ const DECLARED = [
     "the program calls Cursor.nextRowid, which the reference's std/sqlite.ts does not have, so only the candidate compiles it",
     {
       "tests/link/std_sqlite_cursor_rowid/main.ts": ["exit"],
+    }
+  ),
+  ...countRangeInPlace(
+    "std/sqlite.ts's Cursor gains a countIo field, and countRange reads its counts back through nishsqlite_cursor_counts_into in place of nishsqlite_cursor_count_at, so sqlite.ll and every main that reaches a Cursor move",
+    {
+      "bench/sqlite-feed/main.ts": ["main.ll", "sqlite.ll", "rec.ll"],
+      "bench/sqlite/main.ts": ["main.ll", "sqlite.ll"],
+      "tests/link/sqlite_busy_backoff/main.ts": ["main.ll", "sqlite.ll"],
+      "tests/link/std_sqlite/main.ts": ["main.ll", "sqlite.ll"],
+      "tests/link/std_sqlite_caps/main.ts": ["main.ll", "sqlite.ll"],
+      "tests/link/std_sqlite_cause/main.ts": ["main.ll", "sqlite.ll"],
+      "tests/link/std_sqlite_cursor/main.ts": ["main.ll", "sqlite.ll"],
+      "tests/link/std_sqlite_cursor_count/main.ts": ["main.ll", "sqlite.ll"],
+      "tests/link/std_sqlite_cursor_feed/main.ts": ["main.ll", "sqlite.ll"],
+      "tests/link/std_sqlite_cursor_record/main.ts": ["main.ll", "sqlite.ll"],
+      "tests/link/std_sqlite_cursor_row/main.ts": ["main.ll", "sqlite.ll"],
+      "tests/link/std_sqlite_cursor_rowid/main.ts": ["main.ll", "sqlite.ll"],
+      "tests/link/std_sqlite_cursor_schema/main.ts": ["main.ll", "sqlite.ll"],
+      "tests/link/std_sqlite_cursor_shapes/main.ts": ["main.ll", "sqlite.ll"],
+      "tests/link/std_sqlite_cursor_sql/main.ts": ["main.ll", "sqlite.ll"],
+      "tests/link/std_sqlite_cursor_stale/main.ts": ["main.ll", "sqlite.ll"],
+      "tests/link/std_sqlite_excl/main.ts": ["main.ll", "sqlite.ll"],
+      "tests/link/std_sqlite_excl_second/main.ts": ["main.ll", "sqlite.ll"],
+      "tests/link/std_sqlite_norow/main.ts": ["main.ll", "sqlite.ll"],
+      "tests/link/std_sqlite_nul/main.ts": ["main.ll", "sqlite.ll"],
+      "tests/link/std_sqlite_vfs_wasi/main.ts": ["main.ll", "sqlite.ll"],
+      "tests/link/std_sqlite_wasi/main.ts": ["main.ll", "sqlite.ll"],
+      "tests/link/std_sqlite_with_record/main.ts": ["main.ll", "sqlite.ll"],
+      "tests/link/std_sqlite_with_record_threads/main.ts": ["main.ll", "sqlite.ll"],
     }
   ),
   ...openDatabaseVfs(
