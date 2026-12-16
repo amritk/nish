@@ -1274,7 +1274,7 @@ const instantiateAlias = (ctx: CheckContext, info: AliasInfo, written: Node, at:
   }
   const bindings = new StringMap()
   let i = 0
-  while (i < params.length) {
+  while (i < params.length && i < written.children.length) {
     const arg = resolveType(written.children[i], ctx)
     if (arg === T_ERROR) {
       return T_ERROR
