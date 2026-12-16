@@ -15675,8 +15675,8 @@ int main(void) {
           ? spawnSync(exe, [path.join(sqDir, "seek-cold.db")], { encoding: "utf8", timeout: 60_000 })
           : null
       check(
-        "sqlite-link: seekRowid lands where a cold sqlite3BtreeTableMoveto does on one, two and three levels, and the next move and record match",
-        ran !== null && ran.status === 0 && ran.stdout === "20684\n",
+        "sqlite-link: seekRowid lands where a cold sqlite3BtreeTableMoveto does on one, two and three levels, and the next move and record match, from a stepped or cleared cursor's old key too",
+        ran !== null && ran.status === 0 && ran.stdout === "21071\n",
         built.stderr + (ran ? `exit ${ran.status} ${ran.signal ?? ""} ${ran.stdout} ${ran.stderr}` : "")
       )
     }

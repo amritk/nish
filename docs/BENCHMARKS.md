@@ -5303,6 +5303,44 @@ Where a pair's instructions go, from callgrind on a `-g` build of `open-close` (
 - The other workloads open their cursors once, outside the timed loop, and run the same instructions on both sides. `seek-near` (faster), `count-near` (slower), `walk-seek-random`, `feed-cursor-walk` and `feed` moved by up to 1.1%, a few ns past their bands: with no instruction changed, that is code placement, as in the section above.
 
 Considered and not built: matching a kept shape by the name and column strings' addresses before their bytes. The program's strings are arena strings as often as literals, and an arena string's address can hold another string once its arena is reset, so an address match alone could answer a different shape's root page and `KeyInfo`; the bytes are compared, with the first byte of each tested inline first. Not tried: dropping `cursorHandle`'s two NUL scans, which the compiler requires before a `string` reaches C (`docs/LANGUAGE.md`, "A `string` parameter"): without the guard it inserts its own scan, which panics.
+### A row read after a step or a seek
+
+The commit that adds this section adds `feed-cursor-record` to the bench, and to `runtime/sqlite/nish-sqlite.c` two cuts on a row read's way in: `nextRowid` and `previousRowid` on a table cursor read the stepped row's key with no call of their own and without `sqlite3BtreeCursorHasMoved`, which a step that answered a row cannot need (`step_rowid`, now inlined); and `seekRowid` answers a seek to the row the cursor is on itself, from the `BtCursor`'s cached key, before it calls `sqlite3BtreeTableMoveto`, which answers it first from the same fields (`docs/sqlite-cursor.md`, "What a seek costs, and what was tried"). Its base side is main at `fa2b73cc5`, `main.ts` built on that commit's `std/` and `runtime/`, so the base side has the new workload too. SQLite 3.54.1 on every side. Host: AMD Ryzen 9 9950X, 32 logical cores, Linux 7.3.7, clang 23.1.5, the bench pinned to one core with `taskset -c 12`.
+
+`feed-cursor-record` is a feed page read through `RowRecord`: the newest post by `last`, 19 more by `previousRowid`, each post's record read with `RowRecord.read`, the page's like counts in one `countRange`, and each post's author by `seekRowid` on a cursor of its own (20 `users` cursors, so a cursor's next seek is often to the row it is on) and `RowRecord.read`.
+
+The run is `node bench/sqlite/run.mjs --cpu x86-64-v3 --base fa2b73cc5 --no-rust --rounds 12 --only feed,feed-cursor-walk,walk-seek-random,seek-near,feed-cursor-row,feed-cursor-record,feed-cursor`: 12 interleaved rounds of the build, its byte-identical copy (the band) and base. Median (IQR), ns a call; the band and the difference are the ones the run printed:
+
+| Workload | Build | Copy | Base | Band, median | Base − build, median |
+| --- | --- | --- | --- | --- | --- |
+| `feed-cursor-record` | 3,288 (23) | 3,289 (26) | 3,370 (44) | 0 (0.0%); min 4 (0.1%) | **+81 (2.5% of build)** |
+| `seek-near` | 2,133 (31) | 2,113 (8) | 2,147 (10) | 20 (0.9%) | +14 (0.7%) |
+| `feed-cursor` | 7,803 (60) | 7,864 (116) | 7,836 (148) | 61 (0.8%) | +33 (0.4%) |
+| `walk-seek-random` | 3,147 (27) | 3,150 (29) | 3,148 (20) | 2 (0.1%) | 0 |
+| `feed-cursor-walk` | 6,335 (110) | 6,254 (64) | 6,338 (91) | 81 (1.3%) | +3 (0.0%) |
+| `feed-cursor-row` | 6,662 (54) | 6,682 (78) | 6,639 (82) | 20 (0.3%) | −23 (−0.4%) |
+| `feed` | 11,875 (242) | 11,695 (512) | 11,286 (172) | 180 (1.5%) | −589 (−5.0%) |
+
+Instructions a call, valgrind 3.25.1 `--tool=cachegrind --cache-sim=no` on the run's `nish` (build) and `nish-variant` (base) binaries, as the difference of a 100-call and a 1,100-call run over 1,000:
+
+| Workload | Base | Build | Change |
+| --- | ---: | ---: | ---: |
+| `feed-cursor-record` | 73,143 | 71,763 | −1.9% |
+| `seek-near` | 29,100 | 29,040 | −0.2% |
+| `walk-seek-random` | 27,869 | 27,829 | −0.1% |
+| `feed-cursor-walk` | 126,960 | 126,958 | 0.0% |
+| `feed-cursor-row` | 146,038 | 146,036 | 0.0% |
+| `feed-cursor` | 134,198 | 134,192 | 0.0% |
+
+**`feed-cursor-record` falls 2.5% and 1,380 instructions a call, past its band.** From cachegrind on `-g` builds of `main.ts` (base on `fa2b73cc5`), a call: `nishsqlite_cursor_seek_rowid` with the `sqlite3BtreeTableMoveto` it calls, 980 + 600 → 820, about 79 → 41 instructions a seek over its 20; `nishsqlite_cursor_previous_rowid` with `step_rowid`, 570 + 741 → 703, about 69 → 37 a step over its 19.
+- `seek-near`'s and `walk-seek-random`'s seeks rarely land on the row their cursor is on; the check that does it is one subtraction and compare, which also stands in for the step-back test it replaces, so a missed seek runs no more instructions than before.
+- `feed`, which reads through SQL and calls none of the changed code, read 5.0% slower here on both the build and its copy, against 0.7% slower in a run of an earlier form of this change (`seekRowid`'s row check made apart from its step-back test, 11,259 ns against 11,185): with no instruction it runs changed, that is the adapter's code placement.
+
+Tried and not kept:
+- **The last handle lookup widened to a 16-entry table** indexed by the handle's low bits, so the 20 `users` cursors of a page would hit it: `feed-cursor-record`'s `cursor_lookup` misses went, but each hit paid 3 to 4 instructions more. In a server's feed mix (user instructions sampled by `perf record` over a 60,000-iteration run less an empty one, median of 3 interleaved), the step change with the table ran 44,615 instructions an iteration, against 44,281 with the step change alone and 44,496 on base.
+- **Considered and not built:** a record copy inlined into `nishsqlite_cursor_record`, whose 2,200 instructions a call are 40 calls' checks and `memcpy`s of a feed row's 60 to 200 bytes; and a step that answers the row's record with its key, one call for `previousRowid` and `record`, which needs a new `Cursor` method and a change in each program to use it.
+- Not retried: a `seekRowid` searched within the cursor's leaf (#3261, slower on far seeks, "countRange from the cursor's own leaf" above) and a lent record (`Cursor.withRecord`, #3195, not cheaper than `record` for a feed's rows, "`Cursor.withRecord` against `Cursor.record`" below).
+
 <!-- sqlite-cursor:end -->
 
 <!-- sqlite-vfs:begin -->

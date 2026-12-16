@@ -1,6 +1,6 @@
 // The challenge's three queries through `nish/sqlite`, `count` calls each:
 //
-//   main <lookup|feed|feed-cursor-walk|feed-cursor-count|feed-cursor-row|feed-cursor|open-close-read|open-close|walk-*[-wide]|walk-seek-random|seek-near|count-near|count-random|notes|notesview|insert|insert-txn> <db> <count>
+//   main <lookup|feed|feed-cursor-walk|feed-cursor-count|feed-cursor-record|feed-cursor-row|feed-cursor|open-close-read|open-close|walk-*[-wide]|walk-seek-random|seek-near|count-near|count-random|notes|notesview|insert|insert-txn> <db> <count>
 //
 // `bench/sqlite/run.mjs` builds it with `--link` (the speed profile) and runs
 // it beside `twin.c`, the same loop written against SQLite's own API. Each
@@ -38,6 +38,16 @@
 //   post's count at `out[id - minId]`. The 20 newest posts are consecutive
 //   ids on this seed; a span wider than COUNT_SPAN falls back to one
 //   `countRange(id, id, out)` per post.
+// - feed-cursor-record: the feed as a server that keeps its cursors across
+//   requests reads it, by records: the posts table walked newest first from
+//   its last row (`last`, then `previousRowid`), each post copied whole by
+//   `Cursor.record` into a RowRecord of its own; the likes of all 20 counted
+//   by one `countRange` over their id span; then each author by `seekRowid`
+//   on a users cursor of the post's feed position, and copied by `record`.
+//   The 22 cursors are opened once, on one read transaction, before the
+//   timed loop, so from the second call on each author cursor is already on
+//   its row. The 20 newest posts by created_at are the 20 highest ids on
+//   this seed, so it folds what `feed` folds.
 // - feed-cursor-row: feed-cursor-walk with each post's and each author's
 //   columns read by one `Cursor.readRow` call instead of one call a column,
 //   the column lists chosen by `selectRow` once, before the timed loop; the
@@ -110,7 +120,17 @@
 // SPEC.md.
 // Copyright (c) 2026 arjaythedev and the challenge contributors. MIT License;
 // see bench/sqlite/LICENSE.md.
-import { OPEN_READWRITE, OPEN_URI, SEEK_GE, Cursor, Database, Statement, openDatabase } from "nish/sqlite"
+import {
+  OPEN_READWRITE,
+  OPEN_URI,
+  SEEK_GE,
+  SQLITE_DONE,
+  Cursor,
+  Database,
+  RowRecord,
+  Statement,
+  openDatabase,
+} from "nish/sqlite"
 
 const USERS: i32 = 50000
 const POSTS: i32 = 500000
@@ -352,6 +372,60 @@ const walkFeedCounted = (
       n = counts[0]
     }
     f.add(toU32(n))
+  }
+  return ok ? rows : -1
+}
+
+/**
+ * The feed read by records, as `feed-cursor-record` (above) describes:
+ * `prs[k]` and `urs[k]` receive post k's record and its author's, `users[k]`
+ * is feed position k's users cursor. Answers the rows read, or -1 when a
+ * read failed.
+ */
+const walkFeedRecords = (
+  post: Cursor,
+  users: Cursor[],
+  like: Cursor,
+  ids: i64[],
+  counts: i64[],
+  prs: RowRecord[],
+  urs: RowRecord[],
+  f: Fold
+): i32 => {
+  let rows: i32 = 0
+  const last = post.last()
+  let ok: boolean = last.isOk()
+  if (last.isOk() && last.value) {
+    ids[0] = post.rowid()
+    ok = prs[0].read(post).isOk()
+    rows = 1
+  }
+  while (ok && rows > 0 && rows < FEED) {
+    const p = post.previousRowid()
+    if (p.isErr()) {
+      ok = p.error === SQLITE_DONE
+      break
+    }
+    ids[rows] = p.value
+    ok = prs[rows].read(post).isOk()
+    rows += 1
+  }
+  const lo: i64 = rows > 0 ? ids[rows - 1] : 0
+  const hi: i64 = rows > 0 ? ids[0] : -1
+  ok = ok && rows > 0 && hi - lo < toI64(counts.length) && like.countRange(lo, hi, counts).isOk()
+  for (let i: i32 = 0; ok && i < rows; i += 1) {
+    const pr: RowRecord = prs[i]
+    const ur: RowRecord = urs[i]
+    const u = users[i].seekRowid(pr.int(1))
+    ok = u.isOk() && u.value && ur.read(users[i]).isOk()
+    // The fold order is POST_SQL's: id, body, created_at, username, likes.
+    f.add(toU32(ids[i]))
+    if (ok) {
+      f.span(pr.buf, pr.start(2), pr.size(2))
+      f.span(pr.buf, pr.start(3), pr.size(3))
+      f.span(ur.buf, ur.start(1), ur.size(1))
+      f.add(toU32(counts[toI32(ids[i] - lo)]))
+    }
   }
   return ok ? rows : -1
 }
@@ -825,7 +899,7 @@ export const main = (): number => {
   const argc: i32 = toI32(process.argv.length)
   if (argc !== 4 && argc !== 5) {
     console.error(
-      "usage: main <lookup|feed|feed-cursor-walk|feed-cursor-count|feed-cursor-row|feed-cursor|open-close-read|open-close|walk-*[-wide]|walk-seek-random|seek-near|count-near|count-random|notes|notesview|insert|insert-txn> <db> <count> [vfs]"
+      "usage: main <lookup|feed|feed-cursor-walk|feed-cursor-count|feed-cursor-record|feed-cursor-row|feed-cursor|open-close-read|open-close|walk-*[-wide]|walk-seek-random|seek-near|count-near|count-random|notes|notesview|insert|insert-txn> <db> <count> [vfs]"
     )
     return 2
   }
@@ -993,6 +1067,45 @@ export const main = (): number => {
         } else {
           n = walkFeed(recent.value, posts.value, users.value, likes.value, f)
         }
+        if (n < 0) {
+          failed += 1
+        } else {
+          rows += n
+        }
+      }
+      t1 = monotonicNanos()
+    } else {
+      failed = count
+    }
+    if (db.endRead().isErr()) {
+      failed += 1
+    }
+  } else if (mode === "feed-cursor-record") {
+    const ids: i64[] = new Array<i64>(FEED)
+    const counts: i64[] = new Array<i64>(COUNT_SPAN)
+    if (db.beginRead().isErr()) {
+      return 2
+    }
+    const posts = db.openCursor("posts", "id,user_id,body,created_at")
+    const likes = db.openCursor("likes_post_id_idx", "post_id,rowid")
+    const users: Cursor[] = []
+    const prs: RowRecord[] = []
+    const urs: RowRecord[] = []
+    let allOpen: boolean = posts.isOk() && likes.isOk()
+    for (let k: i32 = 0; allOpen && k < FEED; k += 1) {
+      const u = db.openCursor("users", "id,username,created_at")
+      if (u.isOk()) {
+        users.push(u.value)
+      } else {
+        allOpen = false
+      }
+      prs.push(new RowRecord(256, 4))
+      urs.push(new RowRecord(128, 2))
+    }
+    if (allOpen && posts.isOk() && likes.isOk()) {
+      t0 = monotonicNanos()
+      for (let i: i32 = 0; i < count; i += 1) {
+        const n: i32 = walkFeedRecords(posts.value, users, likes.value, ids, counts, prs, urs, f)
         if (n < 0) {
           failed += 1
         } else {
