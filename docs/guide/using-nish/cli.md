@@ -183,6 +183,10 @@ likely to add to it:
   `nish` does not build it. What your program computes does not change. A
   binary built with it **crashes with `SIGILL` on a CPU without AVX2**, so use it only for binaries
   that stay on machines you know; ship anything else without it.
+  A wasm module's counterparts, `--cpu simd128` and `--opt speed`, are
+  `scripts/build.sh` flags that `nish` does not take yet:
+  [Interop](interop.md#in-a-browser) covers them and SIMD's
+  browser requirement.
 - **`--debug-arena`** — links a runtime that catches a stale reference to
   arena memory. Every allocation gets memory pages of its own, and when the
   scope that made it ends, those pages are made unreadable and never handed
