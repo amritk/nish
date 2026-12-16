@@ -880,9 +880,9 @@ export class Statement {
   }
 }
 
-// Cursor.countRange's two calls: the count, then each count read back.
+// Cursor.countRange's two calls: the count, then its counts read back.
 declare function nishsqlite_cursor_count_range(h: i32, lo: i64, hi: i64, n: u64): i32
-declare function nishsqlite_cursor_count_at(h: i32, i: u64): i64
+declare function nishsqlite_cursor_counts_into(h: i32, out: i32[], n: u64): i64
 declare function nishsqlite_cursor_read_row(h: i32, io: u8[], n: u64, text: u8[], ntext: u64): i32
 declare function nishsqlite_cursor_record(h: i32, buf: u8[], n: u64): i32
 declare function nishsqlite_lend_code(): i32
@@ -925,6 +925,8 @@ export class Cursor {
   private handle: i32
   /** The columns `selectRow` chose, -1 before it. */
   private nsel: i32
+  /** `countRange`'s counts from the adapter, grown to the longest span asked. */
+  private countIo: i32[]
 
   /**
    * Wraps an adapter handle. A program gets a `Cursor` from
@@ -936,6 +938,7 @@ export class Cursor {
     this.handle = handle
     this.rowIo = []
     this.nsel = -1
+    this.countIo = []
   }
 
   /**
@@ -1122,9 +1125,10 @@ export class Cursor {
    * for each `k`; a partial index holds only the rows its WHERE admits, and
    * counts only those. A count that reaches its walk clears the seek key and
    * leaves the cursor on no row, whatever it answers; one refused first leaves
-   * both as they were. Copying the counts into `out` takes one call per key,
-   * and one more when `out` is longer than the span. `out` past the span, and
-   * all of it on an `Err`, is left as it was.
+   * both as they were. The counts reach `out` in one more call, through a
+   * buffer of 4 bytes a key that the `Cursor` keeps and grows to the longest
+   * span asked. `out` past the span, and all of it on an `Err`, is left as it
+   * was.
    *
    * @param lo The first key counted.
    * @param hi The last key counted, at least `lo`.
@@ -1140,15 +1144,17 @@ export class Cursor {
       // The adapter answers minus a SQLite result code.
       return Err(sqliteNegated(n))
     }
-    for (let i = 0; i < out.length; i++) {
-      const c: i64 = nishsqlite_cursor_count_at(this.handle, toU64(i))
-      if (c < 0) {
-        break
-      }
-      // The call above ends what the loop proved of `i`.
-      if (i < out.length) {
-        out[i] = c
-      }
+    // The span's counts, as i32s (each is at most `n`), into `countIo`,
+    // grown once to the longest span asked, then widened into `out`.
+    let io: i32[] = this.countIo
+    let m: i64 = nishsqlite_cursor_counts_into(this.handle, io, toU64(io.length))
+    if (m > toI64(io.length) && m <= toI64(out.length)) {
+      io = new Array<i32>(toI32(m))
+      this.countIo = io
+      m = nishsqlite_cursor_counts_into(this.handle, io, toU64(io.length))
+    }
+    for (let i = 0; toI64(i) < m && i < io.length && i < out.length; i++) {
+      out[i] = toI64(io[i])
     }
     return Ok(n)
   }
