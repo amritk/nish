@@ -15610,6 +15610,63 @@ int main(void) {
       )
     }
 
+    // The pages of a large page cache on 2 MiB transparent huge pages: the
+    // adapter's allocator hook serves pcache1's page allocations from 2 MiB
+    // slabs once a cache of 2 MiB or more is asked for, and nothing else.
+    // tests/runtime/sqlite-huge-test.c is one unit with the adapter, built
+    // with SQLITE_THREADSAFE=2 so four threads share the slabs, then again
+    // under ASan and UBSan, where a report is a finding.
+    if (process.platform === "linux") {
+      const asanProbe = sanitizerProbe(["-fsanitize=address,undefined"])
+      const builds = [
+        {
+          name: "huge-pages",
+          flags: [],
+          what: "sqlite-link: a default cache engages no slab; a 64 MiB cache's pages are slots of 2 MiB-aligned chunks, huge pages where THP is on, and read back as the small cache's; a slot's size, realloc and other sizes answer as the default allocator would; a close frees every slot and gives back every chunk but one; four threads share the slabs; with THP off or the range out of reach the work runs the same",
+        },
+        {
+          name: "huge-pages-asan",
+          flags: ["-g", "-fsanitize=address,undefined", "-fno-sanitize-recover=undefined"],
+          what: "sqlite-link: the page cache's slabs, engaged, written, freed and shared by four threads, run clean under ASan and UBSan",
+          probe: asanProbe,
+        },
+      ]
+      for (const b of builds) {
+        if (b.probe) {
+          b.probe.skip ? skip(`${b.what}: ${b.probe.skip}`) : check(b.what, false, b.probe.error)
+          continue
+        }
+        const exe = path.join(sqDir, b.name)
+        const db = path.join(sqDir, `${b.name}.db`)
+        const files = [db, ...[".as", ".off", ".t0", ".t1", ".t2", ".t3"].map((x) => `${db}${x}`)]
+        for (const f of files) fs.rmSync(f, { force: true })
+        const built = spawnSync(
+          "clang",
+          [
+            "-O1",
+            "-w",
+            ...b.flags,
+            `-I${path.join(root, "runtime", "sqlite")}`,
+            "-DSQLITE_OMIT_SHARED_CACHE",
+            "-DSQLITE_THREADSAFE=2",
+            path.join(root, "tests", "runtime", "sqlite-huge-test.c"),
+            "-o",
+            exe,
+            "-lpthread",
+            "-lm",
+          ],
+          { encoding: "utf8", timeout: 600_000 }
+        )
+        const ran = built.status === 0 ? spawnSync(exe, [db], { encoding: "utf8", timeout: 300_000 }) : null
+        for (const f of files) fs.rmSync(f, { force: true })
+        check(
+          b.what,
+          ran !== null && ran.status === 0 && /^\d+ \d+ \d+\n$/.test(ran.stdout),
+          built.stderr + (ran ? `exit ${ran.status} ${ran.signal ?? ""} ${ran.stdout} ${ran.stderr}` : "")
+        )
+      }
+    }
+
     // An index cursor's rowid, read in place off the record's end by
     // rowid() and by nextRowid's step-and-read, against SQL's rowid at
     // every integer width, past a two-byte record header and
@@ -24963,6 +25020,7 @@ if (dealtHere("runtimeChecks")) {
       )
       check("uring: tests/runtime/uring-test.c compiles with runtime-uring.c and runtime-net.c under -Werror", cc.status === 0, cc.stderr)
       const modes = [
+        ["huge", "nish_huge_alloc gives a table under 2 MiB from calloc, and a larger one as its own mapping aligned to 2 MiB, rounded up to whole 2 MiB pages and zeroed, of which one written byte commits one page, a huge one wherever THP is not never; with MADV_HUGEPAGE refused or THP off for the process the table is the same and usable, a free leaves nothing mapped, an overflowing size is refused, and a wide ring's receive buffers and per-slot block are each one aligned 2 MiB page"],
         ["fallback", "a refused setup or register (EPERM, ENOSYS, EINVAL on both tries) or a missing feature or opcode answers what sends a caller to epoll, with no descriptor left, and a provided-buffer ring refused for zero reserved words (Ubuntu 6.8.0-136+) is retried with resv[0] set"],
         ["beyond", "3,000 connections held at once under RLIMIT_NOFILE 1,024, in three rings, fewer than 64 descriptors"],
         ["move", "an accept or a close that moves the accepting job to a ring the wait passed leaves nothing queued in user space when the wait returns"],
@@ -25104,6 +25162,66 @@ int main(void) {
           run !== null && run.status === 0 && run.stdout === "ok\n",
           built.stderr + (run ? `exit ${run.status} ${run.signal ?? ""}\n${run.stdout}${run.stderr}` : "")
         )
+      }
+      // nish_huge_alloc under ASan and UBSan: tables under and over 2 MiB
+      // written whole and freed, and a wide ring (65,536 slots, so its
+      // buffers and per-slot block are huge-page mappings) made, written
+      // through every slot record and freed. A report is a finding.
+      {
+        const probe = sanitizerProbe(["-fsanitize=address,undefined"])
+        if (probe !== null) {
+          probe.skip ? skip(`uring: nish_huge_alloc under ASan: ${probe.skip}`) : check("uring: nish_huge_alloc under ASan: the sanitizer probe links", false, probe.error)
+        } else {
+          const src = path.join(buildDir, "huge-asan-test.c")
+          fs.writeFileSync(
+            src,
+            String.raw`#define _GNU_SOURCE
+#include "runtime-uring.c"
+#include <stdio.h>
+#include <string.h>
+#include <sys/resource.h>
+int main(void) {
+  static const size_t ns[] = {1, 4096, 16384, 23831, 65536, 200000};
+  for (size_t i = 0; i < sizeof ns / sizeof ns[0]; i++) {
+    size_t map;
+    uint8_t *p = nish_huge_alloc(ns[i], 88, &map);
+    if (!p) { printf("no table of %zu\n", ns[i]); return 1; }
+    for (size_t k = 0; k < ns[i] * 88; k++) if (p[k]) { printf("not zero\n"); return 1; }
+    memset(p, 0x5a, ns[i] * 88);
+    nish_huge_free(p, map);
+  }
+  struct rlimit rl;
+  if (getrlimit(RLIMIT_NOFILE, &rl) == 0 && rl.rlim_cur < 65536 && (rl.rlim_max == RLIM_INFINITY || rl.rlim_max >= 65536)) {
+    rl.rlim_cur = 65536;
+    (void)setrlimit(RLIMIT_NOFILE, &rl);
+  }
+  if (nish_uring_probe() > 0) {
+    struct ur_sizes z = {65536, UR_BUF_COUNT_DEFAULT, UR_BUF_SIZE_DEFAULT, UR_SQ_DEFAULT, UR_CQ_DEFAULT};
+    struct ur_ring *r;
+    if (ur_make_ring(&z, 0, &r) == 0) {
+      for (uint32_t sl = 0; sl < z.slots; sl++) { r->sl[sl].qbytes = sl; r->parked[sl] = sl; r->mlist[sl] = sl; }
+      memset(r->bufs, 0x5a, (size_t)z.buf_count * z.buf_size);
+      ur_free_ring(r);
+    }
+  }
+  printf("ok\n");
+  return 0;
+}
+`
+          )
+          const exe = path.join(buildDir, "huge-asan-test")
+          const built = spawnSync(
+            "clang",
+            ["-std=c11", "-Wall", "-Wextra", "-Werror", "-O1", "-g", "-Wno-unused-function", "-fsanitize=address,undefined", "-fno-sanitize-recover=undefined", src, "-Iruntime", "-o", exe],
+            { cwd: root, encoding: "utf8", timeout: 120_000 }
+          )
+          const run = built.status === 0 ? spawnSync(exe, [], { encoding: "utf8", timeout: 60_000 }) : null
+          check(
+            "uring: nish_huge_alloc's tables under and over 2 MiB, and a wide ring's buffers and per-slot block, are written whole and freed clean under ASan and UBSan",
+            run !== null && run.status === 0 && run.stdout === "ok\n",
+            built.stderr + (run ? `exit ${run.status} ${run.signal ?? ""}\n${run.stdout}${run.stderr}` : "")
+          )
+        }
       }
       // An empty ring is not serviced (runtime-uring.c, `ur_has_work`;
       // NURING-54): a harness that includes runtime-uring.c, built with

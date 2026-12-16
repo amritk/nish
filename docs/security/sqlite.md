@@ -21,7 +21,7 @@ fixed, four are open ([Findings](#findings)).
 | --- | --- |
 | `runtime/sqlite/sqlite3.c` | The amalgamation, upstream 3.54.1, unchanged |
 | `runtime/sqlite/sqlite3.h` | Its public header, upstream 3.54.1, unchanged |
-| `runtime/sqlite/nish-sqlite.c` | The `nishsqlite_*` adapters `nish/sqlite` calls: handles, and the bounds of a buffer SQLite reads or writes; the B-tree cursors (`nishsqlite_cursor_*`, `nishsqlite_key_*`, `nishsqlite_begin_read`, `nishsqlite_end_read`) and the authorizer that invalidates them; the `#include "sqlite3.c"` that makes it SQLite's one unit |
+| `runtime/sqlite/nish-sqlite.c` | The `nishsqlite_*` adapters `nish/sqlite` calls: handles, and the bounds of a buffer SQLite reads or writes; the B-tree cursors (`nishsqlite_cursor_*`, `nishsqlite_key_*`, `nishsqlite_begin_read`, `nishsqlite_end_read`) and the authorizer that invalidates them; the allocator hook that puts a large page cache's pages on huge pages (`nsh_*`, `nishsqlite_huge_want`); the `#include "sqlite3.c"` that makes it SQLite's one unit |
 | `std/sqlite.ts` | `nish/sqlite`, the module over the adapters, `Cursor` and `Database.beginRead`, `endRead`, `openCursor` among them |
 
 Out of scope: the program's own SQL.
@@ -652,6 +652,21 @@ What is read from the code only: that a flush runs before every barrier and
 every wal-index unlock, so another connection never reads a frame index the
 file does not hold yet. No check in the suite fails without it.
 
+### The page cache's memory
+
+The adapter's constructor wraps SQLite's default allocator
+(`SQLITE_CONFIG_MALLOC`, `nsh_malloc`, `nsh_free`, `nsh_realloc`,
+`nsh_size`). Once a page cache of 2 MiB or more is asked for, a
+`sqlite3_malloc` of exactly that cache's page allocation is a slot of a
+2 MiB chunk advised `MADV_HUGEPAGE`, inside one 16 GiB range reserved
+`PROT_NONE` and `MAP_NORESERVE`; a pointer is a slot when it lies in that
+range, and every other pointer goes to the default allocator as before. A
+slot's size is the call's, so `sqlite3_msize` answers it, and a realloc past
+it moves the bytes to the default allocator. Under `SQLITE_THREADSAFE` the
+slabs are behind a spin lock of their own, not one of SQLite's mutexes,
+since a call can arrive holding `SQLITE_MUTEX_STATIC_MEM`. What this keeps
+is recorded as SQL-8.
+
 ### Windows (WP79 S3b)
 
 On the Windows triple (`x86_64-w64-windows-gnu`) the amalgamation builds
@@ -684,6 +699,7 @@ program that wants an exclusive file has no VFS name to ask for it (SQL-W1).
 | SQL-6 | Low | `runtime/sqlite/nish-sqlite.c` (`first_int`) | Two of the in-place integer compare's guards in `countRange` are read from the code only, and no check fails without either: the record holds the field's bytes after its header, and serial types 10 and 11 are refused. A valid database stores neither a record shorter than its first field nor those types, so only a corrupt page reaches them; without the size check `serial_int` reads up to 7 bytes past the record's end (an 8-byte field starting at its last byte), on its page or in the slack after it. | **Open.** A check needs a forged index record on a page `countRange` walks, which no test builds yet. |
 | SQL-7 | Low | `runtime/sqlite/nish-sqlite.c` (`cell_local`, `cell_order`) | Four of the guards on `countRange`'s in-place reads of a leaf (the leaf-seek compare's, and the walk's since it reads each entry off its leaf through the same `cell_local`) are read from the code only, and no check fails without any of them: a cell whose record leaves its page is refused, the record ends at or before `aDataEnd`, the in-place integer lies inside the record (`hdr + w <= n`), and the 8-byte load starts at or after the page's first byte. `tests/runtime/sqlite-leaf-seek-test.c` compares each count and each leaf seek with SQL and a cold descent on an index whose every entry overflows its page and on non-integer keys, and passes with each guard removed, under AddressSanitizer too: a valid database stores no record that reaches past its page's cell area, and a record that overflows has a size varint over `maxLocal`, which the parse turns down before the first guard is reached. Without them a corrupt page could be read up to 7 bytes before its first byte or past `aDataEnd`, into the page cache's slack. | **Open.** A check needs a forged index page under a cursor, which no test builds yet. |
 | SQL-W1 | Low | `runtime/sqlite/nish-sqlite.c` (`nishsqlite_vfs_names`), Windows triple | The `vfs` argument takes `unix-excl`, `unix-dotfile` and `unix-none` on Linux, and SQLite on Windows has none of them. Passed through, each name failed the open or, as a NULL, fell back to the default VFS with none of the lock it names. | **Fixed.** On Windows the list holds `unix` alone and any other name answers `SQLITE_MISUSE` naming it ("windows: tests/nish/windows-sqlite.ts (openDatabase takes unix alone on Windows (docs/security/sqlite.md SQL-W1)) links and exits 0 under Wine", which exits 2 with the Linux list). A Windows program has no name for an exclusive lock. |
+| SQL-8 | Low | `runtime/sqlite/nish-sqlite.c` (`nsh_take`, `nsh_give`, `nishsqlite_huge_want`) | Once a page cache of 2 MiB or more is asked for, its pages come from 2 MiB chunks, and a chunk's first written byte commits its whole huge page where THP is on, where glibc committed a page's 4 KiB at a time. A chunk whose slots are all free is given back unless it is the last of its size, which stays committed, up to 2 MiB a page size, for the process's life; the classes, at most four page sizes, stay for the process's life too. The 16 GiB range is address space only (`PROT_NONE`, `MAP_NORESERVE`) until a chunk is made writable; a cache past it, or a fifth page size, is the default allocator's. | **Decided.** The bound is a chunk a page size and the range: "sqlite-link: a default cache engages no slab; a 64 MiB cache's pages are slots of 2 MiB-aligned chunks, huge pages where THP is on, and read back as the small cache's; a slot's size, realloc and other sizes answer as the default allocator would; a close frees every slot and gives back every chunk but one; four threads share the slabs; with THP off or the range out of reach the work runs the same" fails when a freed chunk is kept (the give-back mutated out: "a closed cache left more than one chunk resident") and when the chunks are not advised (THP on, no huge page). The four-class cap and the range's end are read from the code, untested. |
 
 ## Trust model
 
@@ -860,6 +876,10 @@ In `tests/run.js`, section `sqlite-link`:
   — only a declaration triggers the link, not text in the program.
 - "sqlite-link: the napi addon exports no `sqlite3_` symbol"
   — an addon keeps SQLite's API out of the Node process's namespace.
+- "sqlite-link: a default cache engages no slab; a 64 MiB cache's pages are slots of 2 MiB-aligned chunks, huge pages where THP is on, and read back as the small cache's; a slot's size, realloc and other sizes answer as the default allocator would; a close frees every slot and gives back every chunk but one; four threads share the slabs; with THP off or the range out of reach the work runs the same"
+  — the page cache's memory (SQL-8).
+- "sqlite-link: the page cache's slabs, engaged, written, freed and shared by four threads, run clean under ASan and UBSan"
+  — the same test under the sanitizers, less the `RLIMIT_AS` child.
 
 ## WP67 S5: `SqliteError` is an `Error`
 

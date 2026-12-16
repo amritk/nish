@@ -98,9 +98,16 @@ typedef struct nishsqlite_pcache {
   unsigned int bound;   /* no page's key is above this */
   unsigned int parked;  /* the key of a page above every other; 0 when none */
   unsigned int below;   /* no page's key but the parked one's is above this; `bound` when none is parked */
+  int bytes;            /* xCreate's page size plus its extra: what one page costs */
 } nishsqlite_pcache;
 
 static sqlite3_pcache_methods2 nishsqlite_pcache_base;
+
+#if defined(__linux__)
+static void nishsqlite_huge_want(int bytes, int pages);
+#else
+#define nishsqlite_huge_want(bytes, pages) ((void)(bytes), (void)(pages))
+#endif
 
 /* A page now holds `key`, which is above `below`: with no page parked that
  * is above `bound` too, so the second branch has a page parked. Kept out of
@@ -126,10 +133,12 @@ static sqlite3_pcache *nishsqlite_pcache_create(int size, int extra, int purgeab
   c->bound = 0;
   c->parked = 0;
   c->below = 0;
+  c->bytes = size + extra;
   return (sqlite3_pcache *)c;
 }
 
 static void nishsqlite_pcache_cachesize(sqlite3_pcache *p, int pages) {
+  nishsqlite_huge_want(((nishsqlite_pcache *)p)->bytes, pages);
   nishsqlite_pcache_base.xCachesize(((nishsqlite_pcache *)p)->base, pages);
 }
 
@@ -179,9 +188,242 @@ static void nishsqlite_pcache_shrink(sqlite3_pcache *p) {
   nishsqlite_pcache_base.xShrink(((nishsqlite_pcache *)p)->base);
 }
 
+#if defined(__linux__)
+#include <sys/mman.h>
+
+/* The pages of a large page cache on 2 MiB transparent huge pages.
+ *
+ * pcache1 allocates each page of a cache, its bytes and its header, with one
+ * sqlite3_malloc, so a 64 MiB cache is some 15,000 allocations of 4.3 KiB
+ * spread over glibc's heap at 4 KiB a page, and a B-tree descent that lands
+ * on a page past the TLB's reach walks the page table. SQLite's public
+ * allocator hook, SQLITE_CONFIG_MALLOC, wraps the default allocator here:
+ * once a cache of at least NSH_HUGE bytes of pages is asked for
+ * (`nishsqlite_huge_want`, from xCachesize), sqlite3_malloc calls of
+ * exactly that cache's page allocation, pcache1's `szAlloc` (its size plus
+ * extra plus its own header, PgHdr1, rounded to 8), are served from slabs:
+ * 2 MiB chunks of one reserved range, aligned to 2 MiB and advised
+ * MADV_HUGEPAGE, each carved into slots of that size. Every other call,
+ * and every call before a large cache is asked for, is the default
+ * allocator's as before, so a program with only small caches (the default
+ * cache_size is 2,000 KiB, under NSH_HUGE) allocates as it did.
+ *
+ * Nothing of SQLite's is read or written: the page size and extra are
+ * xCreate's arguments, and PgHdr1 is only measured with sizeof. A
+ * pointer is a slab's when it lies in the reserved range, which is
+ * reserved PROT_NONE and NORESERVE, so it commits nothing until a chunk is
+ * made readable; a chunk's first huge page is committed when its header is
+ * written, and its slots are carved from the bottom up as they are asked
+ * for. A chunk whose every slot is free is given back (MADV_DONTNEED) unless
+ * it is its class's last, and kept to be carved again. Where the advice
+ * fails (THP `never`, PR_SET_THP_DISABLE) the slabs are the same on 4 KiB
+ * pages; where the range cannot be reserved or a chunk made, the call is the
+ * default allocator's. */
+#define NSH_HUGE ((size_t)2 << 20)
+#define NSH_RANGE ((size_t)16 << 30)
+#define NSH_CLASSES 4
+/* A chunk's header, at its base; its slots follow it. */
+#define NSH_HDR 64
+
+typedef struct nsh_chunk nsh_chunk;
+struct nsh_chunk {
+  nsh_chunk *next, *prev; /* on its class's list of chunks with a free slot */
+  void *free;             /* its freed slots, linked through their first word */
+  uint32_t live, carved;  /* slots in use; slots ever carved, from the bottom */
+  uint32_t cls, listed;
+};
+_Static_assert(sizeof(nsh_chunk) <= NSH_HDR, "a chunk's header fits before its slots");
+
+typedef struct {
+  int n;          /* the call size it serves, its slots' size */
+  uint32_t nslot; /* slots a chunk holds */
+  nsh_chunk *open; /* chunks with a free or uncarved slot */
+  uint32_t nopen;
+} nsh_class;
+
+static sqlite3_mem_methods nsh_base;
+static uint8_t *nsh_lo, *nsh_hi, *nsh_bump; /* the range, and its first chunk never made */
+/* Chunks given back, to be made again first, by index in the range: kept
+ * here, since a write to a chunk given back would fault its page in again. */
+static uint32_t nsh_spare[NSH_RANGE / NSH_HUGE];
+static uint32_t nsh_nspare;
+static nsh_class nsh_cls[NSH_CLASSES];
+static int nsh_ncls;
+#if SQLITE_THREADSAFE
+static volatile int nsh_lock_word;
+static void nsh_lock(void) {
+  while (__atomic_test_and_set(&nsh_lock_word, __ATOMIC_ACQUIRE)) {
+  }
+}
+static void nsh_unlock(void) { __atomic_clear(&nsh_lock_word, __ATOMIC_RELEASE); }
+#else
+#define nsh_lock() ((void)0)
+#define nsh_unlock() ((void)0)
+#endif
+
+/* A cache of `pages` pages of `bytes` each was asked for: at NSH_HUGE or
+ * more, its pages' calls go to a class of their own from now on. */
+static void nishsqlite_huge_want(int bytes, int pages) {
+  if (bytes <= 0 || bytes > (int)(NSH_HUGE / 4) || pages <= 0 || (size_t)bytes * (size_t)pages < NSH_HUGE) return;
+  int n = bytes + (int)((sizeof(PgHdr1) + 7) & ~(size_t)7);
+  nsh_lock();
+  int have = 0;
+  for (int i = 0; i < nsh_ncls; i++) have |= nsh_cls[i].n == n;
+  if (!have && nsh_ncls < NSH_CLASSES) {
+    if (!nsh_lo) {
+      uint8_t *r = mmap(NULL, NSH_RANGE + NSH_HUGE, PROT_NONE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE, -1, 0);
+      if (r != MAP_FAILED) {
+        nsh_bump = (uint8_t *)(((uintptr_t)r + NSH_HUGE - 1) & ~(uintptr_t)(NSH_HUGE - 1));
+        __atomic_store_n(&nsh_hi, nsh_bump + NSH_RANGE, __ATOMIC_RELAXED);
+        __atomic_store_n(&nsh_lo, nsh_bump, __ATOMIC_RELAXED);
+      }
+    }
+    if (nsh_lo) {
+      nsh_class *c = &nsh_cls[nsh_ncls];
+      c->n = n;
+      c->nslot = (uint32_t)((NSH_HUGE - NSH_HDR) / (size_t)n);
+      c->open = NULL;
+      c->nopen = 0;
+      /* Published last: a call that reads the count sees the class whole. */
+      __atomic_store_n(&nsh_ncls, nsh_ncls + 1, __ATOMIC_RELEASE);
+    }
+  }
+  nsh_unlock();
+}
+
+static void nsh_list(nsh_class *c, nsh_chunk *k) {
+  k->prev = NULL;
+  k->next = c->open;
+  if (c->open) c->open->prev = k;
+  c->open = k;
+  k->listed = 1;
+  c->nopen++;
+}
+
+static void nsh_unlist(nsh_class *c, nsh_chunk *k) {
+  if (k->prev) k->prev->next = k->next;
+  else c->open = k->next;
+  if (k->next) k->next->prev = k->prev;
+  k->listed = 0;
+  c->nopen--;
+}
+
+/* A slot of class `i`, or NULL for the default allocator to serve. Under
+ * the lock. */
+static void *nsh_take(int i) {
+  nsh_class *c = &nsh_cls[i];
+  nsh_chunk *k = c->open;
+  if (!k) {
+    if (nsh_nspare > 0) {
+      k = (nsh_chunk *)(void *)(nsh_lo + (size_t)nsh_spare[--nsh_nspare] * NSH_HUGE);
+    } else {
+      if (nsh_bump == nsh_hi) return NULL;
+      if (mprotect(nsh_bump, NSH_HUGE, PROT_READ | PROT_WRITE) != 0) return NULL;
+      (void)madvise(nsh_bump, NSH_HUGE, MADV_HUGEPAGE);
+      k = (nsh_chunk *)(void *)nsh_bump;
+      nsh_bump += NSH_HUGE;
+    }
+    k->free = NULL;
+    k->live = 0;
+    k->carved = 0;
+    k->cls = (uint32_t)i;
+    nsh_list(c, k);
+  }
+  void *p;
+  if (k->free) {
+    p = k->free;
+    k->free = *(void **)p;
+  } else {
+    p = (uint8_t *)k + NSH_HDR + (size_t)k->carved * (size_t)c->n;
+    k->carved++;
+  }
+  k->live++;
+  if (!k->free && k->carved == c->nslot) nsh_unlist(c, k);
+  return p;
+}
+
+/* `p`, a slot, given back. Under the lock. */
+static void nsh_give(void *p) {
+  nsh_chunk *k = (nsh_chunk *)(void *)((uintptr_t)p & ~(uintptr_t)(NSH_HUGE - 1));
+  nsh_class *c = &nsh_cls[k->cls];
+  *(void **)p = k->free;
+  k->free = p;
+  k->live--;
+  if (!k->listed) nsh_list(c, k);
+  if (k->live == 0 && c->nopen > 1) {
+    nsh_unlist(c, k);
+    (void)madvise(k, NSH_HUGE, MADV_DONTNEED);
+    nsh_spare[nsh_nspare++] = (uint32_t)(((uint8_t *)k - nsh_lo) / NSH_HUGE);
+  }
+}
+
+static int nsh_mine(const void *p) {
+  return (const uint8_t *)p >= __atomic_load_n(&nsh_lo, __ATOMIC_RELAXED) &&
+         (const uint8_t *)p < __atomic_load_n(&nsh_hi, __ATOMIC_RELAXED);
+}
+
+static void *nsh_malloc(int n) {
+  int m = __atomic_load_n(&nsh_ncls, __ATOMIC_ACQUIRE);
+  for (int i = 0; i < m; i++) {
+    if (n == nsh_cls[i].n) {
+      nsh_lock();
+      void *p = nsh_take(i);
+      nsh_unlock();
+      if (p) return p;
+      break;
+    }
+  }
+  return nsh_base.xMalloc(n);
+}
+
+static void nsh_free(void *p) {
+  if (!nsh_mine(p)) {
+    nsh_base.xFree(p);
+    return;
+  }
+  nsh_lock();
+  nsh_give(p);
+  nsh_unlock();
+}
+
+static int nsh_size(void *p) {
+  if (!nsh_mine(p)) return nsh_base.xSize(p);
+  nsh_chunk *k = (nsh_chunk *)(void *)((uintptr_t)p & ~(uintptr_t)(NSH_HUGE - 1));
+  return nsh_cls[k->cls].n;
+}
+
+static void *nsh_realloc(void *p, int n) {
+  if (!nsh_mine(p)) return nsh_base.xRealloc(p, n);
+  int have = nsh_size(p);
+  if (n <= have) return p;
+  void *q = nsh_malloc(n);
+  if (!q) return NULL;
+  memcpy(q, p, (size_t)have);
+  nsh_free(p);
+  return q;
+}
+
+static int nsh_roundup(int n) { return nsh_base.xRoundup(n); }
+static int nsh_init(void *a) { return nsh_base.xInit(a); }
+static void nsh_shutdown(void *a) { nsh_base.xShutdown(a); }
+#endif
+
 /* Before main, so before any thread can start SQLite: sqlite3_config is
  * refused once SQLite is initialised and is not itself thread-safe. */
 __attribute__((constructor)) static void nishsqlite_pcache_install(void) {
+#if defined(__linux__)
+  if (sqlite3_config(SQLITE_CONFIG_GETMALLOC, &nsh_base) == SQLITE_OK && nsh_base.xMalloc) {
+    sqlite3_mem_methods m = nsh_base;
+    m.xMalloc = nsh_malloc;
+    m.xFree = nsh_free;
+    m.xRealloc = nsh_realloc;
+    m.xSize = nsh_size;
+    m.xRoundup = nsh_roundup;
+    m.xInit = nsh_init;
+    m.xShutdown = nsh_shutdown;
+    sqlite3_config(SQLITE_CONFIG_MALLOC, &m);
+  }
+#endif
   if (sqlite3_config(SQLITE_CONFIG_GETPCACHE2, &nishsqlite_pcache_base) != SQLITE_OK) return;
   sqlite3_pcache_methods2 methods = nishsqlite_pcache_base;
   methods.xCreate = nishsqlite_pcache_create;

@@ -1,6 +1,6 @@
 // The challenge's three queries through `nish/sqlite`, `count` calls each:
 //
-//   main <lookup|feed|feed-cursor-walk|feed-cursor-count|feed-cursor-record|feed-cursor-row|feed-cursor|open-close-read|open-close|walk-*[-wide]|walk-seek-random|seek-near|count-near|count-random|notes|notesview|insert|insert-txn> <db> <count>
+//   main <lookup|lookup-cached|feed|feed-cursor-walk|feed-cursor-count|feed-cursor-record|feed-cursor-row|feed-cursor|open-close-read|open-close|walk-*[-wide]|walk-seek-random|seek-near|count-near|count-random|notes|notesview|insert|insert-txn> <db> <count>
 //
 // `bench/sqlite/run.mjs` builds it with `--link` (the speed profile) and runs
 // it beside `twin.c`, the same loop written against SQLite's own API. Each
@@ -8,6 +8,12 @@
 // with `columnInto`) and resets, on a statement prepared once:
 //
 // - lookup: one post by a random id, its author and its like count.
+// - lookup-cached: lookup with a 64 MiB page cache (`PRAGMA cache_size=
+//   -65536`) and ids over the first CACHED_POSTS posts, after `count`
+//   untimed calls of the same sequence fill the cache: a server's reads of a
+//   working set that fits its cache and spans thousands of pages, far past
+//   what a 4 KiB-page TLB reaches. Only the timed calls are folded, so it
+//   prints a line of its own. twin.c has no such mode.
 // - feed: the 20 newest posts, every row read.
 // - feed-cursor: the same 20 rows, read through B-tree cursors and no SQL, as
 //   tests/link/std_sqlite_cursor_feed walks them: the (created_at DESC, id
@@ -134,6 +140,8 @@ import {
 
 const USERS: i32 = 50000
 const POSTS: i32 = 500000
+/** The posts lookup-cached draws its ids from: its pages, those of their authors and of their likes fit in 64 MiB. */
+const CACHED_POSTS: i32 = 200000
 /** The rows a feed answers: POST_SQL's LIMIT. */
 const FEED: i32 = 20
 /** The widest id span feed-cursor-count counts in one call: its buffer's length. */
@@ -899,7 +907,7 @@ export const main = (): number => {
   const argc: i32 = toI32(process.argv.length)
   if (argc !== 4 && argc !== 5) {
     console.error(
-      "usage: main <lookup|feed|feed-cursor-walk|feed-cursor-count|feed-cursor-record|feed-cursor-row|feed-cursor|open-close-read|open-close|walk-*[-wide]|walk-seek-random|seek-near|count-near|count-random|notes|notesview|insert|insert-txn> <db> <count> [vfs]"
+      "usage: main <lookup|lookup-cached|feed|feed-cursor-walk|feed-cursor-count|feed-cursor-record|feed-cursor-row|feed-cursor|open-close-read|open-close|walk-*[-wide]|walk-seek-random|seek-near|count-near|count-random|notes|notesview|insert|insert-txn> <db> <count> [vfs]"
     )
     return 2
   }
@@ -922,36 +930,47 @@ export const main = (): number => {
   let t0: i64 = 0
   let t1: i64 = 0
 
-  if (mode === "lookup") {
+  if (mode === "lookup" || mode === "lookup-cached") {
+    const cached: boolean = mode === "lookup-cached"
+    if (cached && db.exec("PRAGMA cache_size=-65536").isErr()) {
+      return 2
+    }
+    const span: u32 = toU32(cached ? CACHED_POSTS : POSTS)
     const prepared = db.prepare(`${POST_SQL} WHERE p.id = ?`)
     if (prepared.isErr()) {
       console.error(`main: ${prepared.error.message}`)
       return 2
     }
     const st = prepared.value
-    let x: u32 = 2463534242
-    t0 = monotonicNanos()
-    for (let i: i32 = 0; i < count; i += 1) {
-      x = x ^ (x << 13)
-      x = x ^ (x >> 17)
-      x = x ^ (x << 5)
-      if (st.bindI64(1, toI64(x % toU32(POSTS)) + 1).isErr()) {
-        failed += 1
-      }
-      const r = st.step()
-      if (r.isOk() && r.value) {
-        rows += 1
-        if (!f.post(st)) {
+    // lookup-cached's untimed pass, then the timed one: the same ids.
+    for (let pass: i32 = cached ? 0 : 1; pass < 2; pass += 1) {
+      let x: u32 = 2463534242
+      const timed: boolean = pass === 1
+      t0 = monotonicNanos()
+      for (let i: i32 = 0; i < count; i += 1) {
+        x = x ^ (x << 13)
+        x = x ^ (x >> 17)
+        x = x ^ (x << 5)
+        if (st.bindI64(1, toI64(x % span) + 1).isErr()) {
           failed += 1
         }
-      } else {
-        failed += 1
+        const r = st.step()
+        if (r.isOk() && r.value) {
+          if (timed) {
+            rows += 1
+            if (!f.post(st)) {
+              failed += 1
+            }
+          }
+        } else {
+          failed += 1
+        }
+        if (st.reset().isErr()) {
+          failed += 1
+        }
       }
-      if (st.reset().isErr()) {
-        failed += 1
-      }
+      t1 = monotonicNanos()
     }
-    t1 = monotonicNanos()
     if (st.finalize().isErr()) {
       failed += 1
     }

@@ -40,7 +40,8 @@ for the units and the files the cache key fingerprints (`sqliteUnits`,
 `nish-sqlite.c` installs SQLite's default page cache, pcache1, through
 `SQLITE_CONFIG_PCACHE2` from a constructor, before anything can start SQLite:
 the methods `SQLITE_CONFIG_GETPCACHE2` hands out, behind a handle of the
-adapter's own. No SQLite struct is read or written. pcache1 keeps the largest
+adapter's own. No SQLite struct is read or written; the page memory's
+allocator, below, measures pcache1's page header with `sizeof`. pcache1 keeps the largest
 page number it has held, so that the truncate after a commit visits only the
 hash slots past the database's end; once that span is as wide as the hash
 table, the truncate visits every slot. A B-tree split that hands its new pages
@@ -58,6 +59,25 @@ test of that flag would skip nothing. Pages that leave the cache only make the
 bound looser. `tests/runtime/sqlite-pcache-test.c` (the
 "sqlite-link" section) checks it against a record of every page the default
 cache holds, over commits of random index keys and rollbacks.
+
+## The page cache's memory
+
+The same constructor wraps SQLite's default allocator through
+`SQLITE_CONFIG_MALLOC`. Once a page cache of 2 MiB or more is asked for
+(the handle's `xCachesize`, its page count times `xCreate`'s page size plus
+extra), every `sqlite3_malloc` of exactly that cache's page allocation,
+pcache1's `szAlloc`, is served from slabs: 2 MiB chunks of one 16 GiB range
+reserved `PROT_NONE` and `MAP_NORESERVE` at the first such cache, each chunk
+made writable, advised `MADV_HUGEPAGE` and carved into slots of that size. A
+64 MiB cache's pages then sit on some 33 transparent huge pages, one TLB
+entry each, rather than on 16,384 pages of 4 KiB spread over glibc's heap.
+Every other call, and every call while no cache that large exists (the
+default `cache_size` is 2,000 KiB), is the default allocator's, unchanged.
+A chunk whose slots are all free is given back with `MADV_DONTNEED`, except
+the last of its size. With THP `never` the slabs are the same on 4 KiB pages,
+and where the range cannot be reserved nothing changes.
+`tests/runtime/sqlite-huge-test.c` (the "sqlite-link" section) checks it.
+`docs/security/sqlite.md` records the memory it keeps (SQL-8).
 
 ## Updating
 
