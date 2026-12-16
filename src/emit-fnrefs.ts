@@ -97,27 +97,23 @@ export const lowerWideDispatcher = (emitter: Emitter, sig: FunctionSig): void =>
     labels.push(labelAfter(switchText, comma + 9))
     from = comma + 9
   }
-  const args: string[] = []
-  let p = 1
-  while (p < fn.params.length) {
-    args.push(`${fn.params[p].type} ${paramValue(fn.params[p].name)}`)
-    p = p + 1
+  // Every parameter but the first, the tag, as the arms pass them on.
+  const shown = fn.params.map((param) => `${param.type} ${paramValue(param.name)}`)
+  const forwarded = `(${shown.join(", ").slice(shown[0].length + 2)})`
+  // Each arm's `tail call i32 @t3`; every one must share the first's call head.
+  const callees = labels.map((label) => forwardedCallee(fn, label, forwarded))
+  const first = callees[0]
+  const headLength = first.indexOf("@")
+  if (headLength < 0) {
+    return
   }
-  const forwarded = `(${args.join(", ")})`
-  const symbols: string[] = []
-  let callHead = ""
-  for (const label of labels) {
-    const symbol = forwardedCallee(fn, label, forwarded)
-    if (symbol.length === 0) {
+  const callHead = first.slice(0, headLength)
+  for (const callee of callees) {
+    if (callee.indexOf("@") !== headLength || !callee.startsWith(callHead)) {
       return
     }
-    const thisHead = symbol.slice(0, symbol.indexOf("@"))
-    if (callHead.length > 0 && thisHead !== callHead) {
-      return
-    }
-    callHead = thisHead
-    symbols.push(symbol.slice(thisHead.length))
   }
+  const symbols = callees.map((callee) => callee.slice(headLength))
   // The `default` member's tag is in no `case`, so the size covers the set's.
   let maxTag = 0
   for (const member of sig.refMembers) {
@@ -130,7 +126,7 @@ export const lowerWideDispatcher = (emitter: Emitter, sig: FunctionSig): void =>
     size = size * 2
   }
   const types: string[] = []
-  p = 1
+  let p = 1
   while (p < fn.params.length) {
     types.push(fn.params[p].type)
     p = p + 1
@@ -141,7 +137,7 @@ export const lowerWideDispatcher = (emitter: Emitter, sig: FunctionSig): void =>
   while (slot < size) {
     let symbol = symbols[0]
     let k = 1
-    while (k < tags.length) {
+    while (k < tags.length && k < symbols.length) {
       if (tags[k] === slot) {
         symbol = symbols[k]
       }
@@ -186,7 +182,7 @@ const dbgSuffix = (instr: string): string => {
 /** The block label that starts at `from` in a `switch`, up to the space, comma or newline after it. */
 const labelAfter = (text: string, from: i32): string => {
   let end = from
-  while (end < text.length) {
+  while (end >= 0 && end < text.length) {
     const c = text.charCodeAt(end)
     if (c === 32 || c === 44 || c === 10) {
       break
