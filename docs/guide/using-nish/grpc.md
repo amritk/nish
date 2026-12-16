@@ -432,6 +432,26 @@ The loop waits 10 ms at most, not 1000, because nothing wakes it when a
 queue drains: a short wait is what sends the next replies of a `Count` that
 stopped at its budget.
 
+### Streaming methods from generated classes
+
+[`nish proto`](protobuf-classes.md) reads a `.proto` file whose methods
+stream, in either direction or both. For each method it writes the path
+constant, `BENCHMARK_SERVICE_SUM_ALL` for `rpc SumAll(stream SumRequest)` in
+`service BenchmarkService`, and it writes the message classes; it writes no
+handler, because a streaming call is served by path and messages, as above.
+Add the constant to your router, mark the route with `server.streamBody`, and
+read each message `next` hands you with a generated class:
+
+```ts
+const req = new SumRequest();
+if (!req.decode(new ProtoReader(grpc.messageBytes(r), grpc.messageStart(r), grpc.messageEnd(r)))) {
+  grpc.fail(r, GRPC_INVALID_ARGUMENT, "bad SumRequest");
+}
+```
+
+A reply is a class you fill and `encode` onto a `ProtoWriter`, then pass to
+`reply` or `send` as you would a hand-written one.
+
 A client that hangs up mid-call is answered for you: `next`, `send` and
 `finish` give `r` back to the server. Deadlines work as for a unary call,
 counted from when the server read the request's head, and are checked each
