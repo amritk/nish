@@ -18,9 +18,11 @@
  *  - with -DSQLITE_THREADSAFE=2, four threads, each with its own large-cache
  *    connection, write and read at once and every slot is freed after;
  *  - in a child whose THP is off (PR_SET_THP_DISABLE) the same work runs on
- *    4 KiB pages, and in a child whose address space cannot hold the range
- *    (RLIMIT_AS) no slab is engaged and the work runs as before; that child
- *    is left out under ASan, whose shadow memory the limit has no room for.
+ *    4 KiB pages; in a child under a 64 GiB RLIMIT_AS the range is an eighth
+ *    of it, 8 GiB, not 16; and in a child whose address space cannot hold
+ *    the range (a 4 GiB RLIMIT_AS, all but 256 MiB of it taken) no slab is
+ *    engaged and the work runs as before. The RLIMIT_AS children are left
+ *    out under ASan, whose shadow memory no such limit leaves room for.
  *
  * Exit 0 with "slots chunks huge_kb" on stdout. */
 
@@ -154,20 +156,52 @@ int main(int argc, char **argv) {
   if (argc != 2) return fail(2, "usage: sqlite-huge-test <db path>");
   const char *path = argv[1];
 
-  /* A child whose address space cannot hold the range: no slab, same rows.
-   * Not under ASan, whose shadow memory no such limit leaves room for. */
+  /* A child under a 64 GiB address-space limit: the range is an eighth of
+   * it, and the work runs on slabs. Not under ASan, whose shadow memory no
+   * such limit leaves room for. */
   pid_t kid = NSH_TEST_ASAN ? -2 : fork();
+  if (kid == 0) {
+    struct rlimit rl = {(rlim_t)64 << 30, (rlim_t)64 << 30};
+    if (setrlimit(RLIMIT_AS, &rl) != 0) _exit(10);
+    char p2[512];
+    snprintf(p2, sizeof p2, "%s.cap", path);
+    sqlite3 *db = NULL;
+    if (work(p2, "-65536", &db) == 0) _exit(11);
+    if (nsh_ncls != 1 || nsh_lo == NULL || live_slots(NULL) == 0) _exit(12);
+    if ((size_t)(nsh_hi - nsh_lo) != (size_t)8 << 30) _exit(13);
+    sqlite3_close(db);
+    _exit(0);
+  }
+  int st = 0;
+  if (kid != -2 && (kid < 0 || waitpid(kid, &st, 0) != kid || !WIFEXITED(st) || WEXITSTATUS(st) != 0)) {
+    fprintf(stderr, "sqlite-huge-test: the 64 GiB RLIMIT_AS child exited %d\n", WIFEXITED(st) ? WEXITSTATUS(st) : -1);
+    return fail(3, "under a 64 GiB address-space limit, the range was not an eighth of it on slabs");
+  }
+
+  /* A child whose address space cannot hold the range: a 4 GiB limit, whose
+   * eighth is 512 MiB, with all but 256 MiB of it taken first. No slab,
+   * same rows. */
+  kid = NSH_TEST_ASAN ? -2 : fork();
   if (kid == 0) {
     struct rlimit rl = {(rlim_t)4 << 30, (rlim_t)4 << 30};
     if (setrlimit(RLIMIT_AS, &rl) != 0) _exit(10);
+    enum { PIECE = 64 << 20 };
+    void *taken[64];
+    int ntaken = 0;
+    while (ntaken < 64) {
+      void *m = mmap(NULL, PIECE, PROT_NONE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE, -1, 0);
+      if (m == MAP_FAILED) break;
+      taken[ntaken++] = m;
+    }
+    if (ntaken < 8 || ntaken == 64) _exit(14);
+    for (int i = 0; i < 4; i++) munmap(taken[--ntaken], PIECE);
     char p2[512];
     snprintf(p2, sizeof p2, "%s.as", path);
     if (work(p2, "-65536", NULL) == 0) _exit(11);
     _exit(nsh_ncls == 0 && nsh_lo == NULL ? 0 : 12);
   }
-  int st = 0;
   if (kid != -2 && (kid < 0 || waitpid(kid, &st, 0) != kid || !WIFEXITED(st) || WEXITSTATUS(st) != 0)) {
-    fprintf(stderr, "sqlite-huge-test: the RLIMIT_AS child exited %d\n", WIFEXITED(st) ? WEXITSTATUS(st) : -1);
+    fprintf(stderr, "sqlite-huge-test: the 4 GiB RLIMIT_AS child exited %d\n", WIFEXITED(st) ? WEXITSTATUS(st) : -1);
     return fail(3, "with the range out of reach, the work did not run on the default allocator");
   }
 

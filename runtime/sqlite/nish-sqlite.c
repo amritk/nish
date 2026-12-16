@@ -190,6 +190,7 @@ static void nishsqlite_pcache_shrink(sqlite3_pcache *p) {
 
 #if defined(__linux__)
 #include <sys/mman.h>
+#include <sys/resource.h>
 
 /* The pages of a large page cache on 2 MiB transparent huge pages.
  *
@@ -212,7 +213,8 @@ static void nishsqlite_pcache_shrink(sqlite3_pcache *p) {
  * xCreate's arguments, and PgHdr1 is only measured with sizeof. A
  * pointer is a slab's when it lies in the reserved range, which is
  * reserved PROT_NONE and NORESERVE, so it commits nothing until a chunk is
- * made readable; a chunk's first huge page is committed when its header is
+ * made readable (16 GiB, or an eighth of a finite RLIMIT_AS, which counts
+ * it in full); a chunk's first huge page is committed when its header is
  * written, and its slots are carved from the bottom up as they are asked
  * for. A chunk whose every slot is free is given back (MADV_DONTNEED) unless
  * it is its class's last, and kept to be carved again. Where the advice
@@ -271,11 +273,19 @@ static void nishsqlite_huge_want(int bytes, int pages) {
   for (int i = 0; i < nsh_ncls; i++) have |= nsh_cls[i].n == n;
   if (!have && nsh_ncls < NSH_CLASSES) {
     if (!nsh_lo) {
-      uint8_t *r = mmap(NULL, NSH_RANGE + NSH_HUGE, PROT_NONE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE, -1, 0);
+      /* A finite RLIMIT_AS counts the reservation in full, NORESERVE or
+       * not: under one, take at most an eighth of it. */
+      size_t range = NSH_RANGE;
+      struct rlimit rl;
+      if (getrlimit(RLIMIT_AS, &rl) == 0 && rl.rlim_cur != RLIM_INFINITY && rl.rlim_cur / 8 < range)
+        range = (size_t)(rl.rlim_cur / 8) & ~(NSH_HUGE - 1);
+      uint8_t *r = mmap(NULL, range + NSH_HUGE, PROT_NONE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE, -1, 0);
       if (r != MAP_FAILED) {
         nsh_bump = (uint8_t *)(((uintptr_t)r + NSH_HUGE - 1) & ~(uintptr_t)(NSH_HUGE - 1));
-        __atomic_store_n(&nsh_hi, nsh_bump + NSH_RANGE, __ATOMIC_RELAXED);
-        __atomic_store_n(&nsh_lo, nsh_bump, __ATOMIC_RELAXED);
+        nsh_hi = nsh_bump + range;
+        /* Published last, after its end: nsh_mine, which takes no lock,
+         * reads a range only once its start is set. */
+        __atomic_store_n(&nsh_lo, nsh_bump, __ATOMIC_RELEASE);
       }
     }
     if (nsh_lo) {
@@ -358,8 +368,8 @@ static void nsh_give(void *p) {
 }
 
 static int nsh_mine(const void *p) {
-  return (const uint8_t *)p >= __atomic_load_n(&nsh_lo, __ATOMIC_RELAXED) &&
-         (const uint8_t *)p < __atomic_load_n(&nsh_hi, __ATOMIC_RELAXED);
+  const uint8_t *lo = __atomic_load_n(&nsh_lo, __ATOMIC_ACQUIRE);
+  return lo && (const uint8_t *)p >= lo && (const uint8_t *)p < nsh_hi;
 }
 
 static void *nsh_malloc(int n) {

@@ -15622,7 +15622,7 @@ int main(void) {
         {
           name: "huge-pages",
           flags: [],
-          what: "sqlite-link: a default cache engages no slab; a 64 MiB cache's pages are slots of 2 MiB-aligned chunks, huge pages where THP is on, and read back as the small cache's; a slot's size, realloc and other sizes answer as the default allocator would; a close frees every slot and gives back every chunk but one; four threads share the slabs; with THP off or the range out of reach the work runs the same",
+          what: "sqlite-link: a default cache engages no slab; a 64 MiB cache's pages are slots of 2 MiB-aligned chunks, huge pages where THP is on, and read back as the small cache's; a slot's size, realloc and other sizes answer as the default allocator would; a close frees every slot and gives back every chunk but one; four threads share the slabs; under a 64 GiB address-space limit the range is an eighth of it; with THP off or the range out of reach the work runs the same",
         },
         {
           name: "huge-pages-asan",
@@ -15638,7 +15638,7 @@ int main(void) {
         }
         const exe = path.join(sqDir, b.name)
         const db = path.join(sqDir, `${b.name}.db`)
-        const files = [db, ...[".as", ".off", ".t0", ".t1", ".t2", ".t3"].map((x) => `${db}${x}`)]
+        const files = [db, ...[".as", ".cap", ".off", ".t0", ".t1", ".t2", ".t3"].map((x) => `${db}${x}`)]
         for (const f of files) fs.rmSync(f, { force: true })
         const built = spawnSync(
           "clang",
@@ -15649,6 +15649,9 @@ int main(void) {
             `-I${path.join(root, "runtime", "sqlite")}`,
             "-DSQLITE_OMIT_SHARED_CACHE",
             "-DSQLITE_THREADSAFE=2",
+            // As a --threads build: memstat off, so no mutex of SQLite's
+            // serializes the four threads' calls into the allocator hook.
+            "-DSQLITE_DEFAULT_MEMSTATUS=0",
             path.join(root, "tests", "runtime", "sqlite-huge-test.c"),
             "-o",
             exe,

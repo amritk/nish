@@ -66,8 +66,9 @@ The same constructor wraps SQLite's default allocator through
 `SQLITE_CONFIG_MALLOC`. Once a page cache of 2 MiB or more is asked for
 (the handle's `xCachesize`, its page count times `xCreate`'s page size plus
 extra), every `sqlite3_malloc` of exactly that cache's page allocation,
-pcache1's `szAlloc`, is served from slabs: 2 MiB chunks of one 16 GiB range
-reserved `PROT_NONE` and `MAP_NORESERVE` at the first such cache, each chunk
+pcache1's `szAlloc`, is served from slabs: 2 MiB chunks of one range
+reserved `PROT_NONE` and `MAP_NORESERVE` at the first such cache (16 GiB, or
+an eighth of a finite `RLIMIT_AS`, which counts it in full), each chunk
 made writable, advised `MADV_HUGEPAGE` and carved into slots of that size. A
 64 MiB cache's pages then sit on some 33 transparent huge pages, one TLB
 entry each, rather than on 16,384 pages of 4 KiB spread over glibc's heap.
