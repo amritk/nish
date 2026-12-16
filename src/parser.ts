@@ -3210,8 +3210,10 @@ export class Parser {
   /**
    * `type X = T;` — a second name for a type that already exists, never a type
    * of its own (docs/LANGUAGE.md, Type aliases). A type parameter list is read
-   * and kept as a third child, only when there is one, for Phase 0 to refuse
-   * (NL1054): an alias has nothing for a type argument to specialise.
+   * and kept as a third child, only when there is one. Phase 0 refuses it
+   * (NL1054) unless the alias is of a function type, which is generic and
+   * instantiated at each use (WP93 S1); any other alias has nothing for a
+   * type argument to specialise.
    */
   parseTypeAlias(start: i32): Node {
     this.advance() // `type`

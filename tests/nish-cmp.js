@@ -32001,6 +32001,24 @@ const DECLARED = [
     changelog: "call through a set wider than eight by a masked table",
     why: "a dispatcher over more than eight forwarding members (src/emit-fnrefs.ts lowerWideDispatcher) loads its callee from a constant table indexed by the tag under a power-of-two mask, where the reference emits a switch",
   })),
+  {
+    program: "tests/cases/fnref_escape_join_heap.ts",
+    file: "exit",
+    changelog: "generic function-type aliases",
+    why: "a mixed reference set called on a field or element argument is no longer refused for the escape join (NL2736): that argument is already on the heap",
+  },
+  {
+    program: "tests/cases/fnref_generic_alias.ts",
+    file: "exit",
+    changelog: "generic function-type aliases",
+    why: "a type alias of a function type may now be generic (NL1054 refused it); with --no-sidecars the candidate compiles it",
+  },
+  {
+    program: "docs/cookbook/fnref-generic-alias.ts",
+    file: "exit",
+    changelog: "generic function-type aliases",
+    why: "a type alias of a function type may now be generic (NL1054 refused it); with --no-sidecars the candidate compiles it",
+  },
 ]
 
 /**

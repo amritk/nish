@@ -34,6 +34,8 @@ import recordAccumulation from "./accumulate" -> function @recordAccumulation
 import removedFileTwin from "./builtins" -> function @removedFileTwin
 import checkExportedLayouts from "./annotations" -> function @checkExportedLayouts
 import aliasType from "./annotations" -> function @aliasType
+import checkGenericAlias from "./annotations" -> function @checkGenericAlias
+import isGenericAlias from "./annotations" -> function @isGenericAlias
 import builtinTypeName from "./annotations" -> function @builtinTypeName
 import rejectRangedIntegerName from "./annotations" -> function @rejectRangedIntegerName
 import resolveType from "./annotations" -> function @resolveType
@@ -348,7 +350,7 @@ function Checker.markCompact(this: Checker): void -> @Checker.markCompact [expor
 function Checker.collectSignatures(this: Checker): void -> @Checker.collectSignatures [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
-  calls: CheckedProgram.struct CheckedProgram.structTemplate Checker.collectConstants Checker.collectFunction Checker.finishPendingStructs Checker.qualifySymbols aliasType checkCompactClass checkDefiniteAssignment checkExportedLayouts checkImplements collectStructMembers declareMethodTypeParameters markTemplateImplements nish_panic_index refuseCompactTemplate refuseTopLevelForm refuseUnsupportedForms resolveStructTemplateConstraints
+  calls: CheckedProgram.struct CheckedProgram.structTemplate Checker.collectConstants Checker.collectFunction Checker.finishPendingStructs Checker.qualifySymbols aliasType checkCompactClass checkDefiniteAssignment checkExportedLayouts checkGenericAlias checkImplements collectStructMembers declareMethodTypeParameters isGenericAlias markTemplateImplements nish_panic_index refuseCompactTemplate refuseTopLevelForm refuseUnsupportedForms resolveStructTemplateConstraints
   pointer this: size=40 writesThrough=false captured=false passedTo=Checker.collectConstants#0 Checker.collectFunction#0 Checker.finishPendingStructs#0 Checker.qualifySymbols#0
   stackSites=0 stackLocals=0
   local -4:16 stmt: Node (const)
@@ -373,8 +375,10 @@ function Checker.collectSignatures(this: Checker): void -> @Checker.collectSigna
   callee +76:5 Checker.finishPendingStructs -> @Checker.finishPendingStructs
   callee +78:5 checkExportedLayouts -> @checkExportedLayouts
   local +85:16 alias: AliasInfo (const)
-  callee +88:9 aliasType -> @aliasType
-  callee +92:5 Checker.qualifySymbols -> @Checker.qualifySymbols
+  callee +88:13 isGenericAlias -> @isGenericAlias
+  callee +89:11 checkGenericAlias -> @checkGenericAlias
+  callee +91:11 aliasType -> @aliasType
+  callee +96:5 Checker.qualifySymbols -> @Checker.qualifySymbols
 function Checker.importCollections(this: Checker): void -> @Checker.importCollections [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via scanCollectionNames

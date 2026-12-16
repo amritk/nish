@@ -2580,8 +2580,11 @@ program twice, with one golden between them.
   side is reported where it is written rather than never.
 - **Generic aliases are forbidden**, unlike a generic *function*: an alias
   only renames a type that already exists, so there is nothing for a type
-  argument to apply to. `type Box<T> = T[]` is
-  `` Generic type parameters are forbidden on a type alias in Nish; a generic function, class or interface is monomorphised, and an alias only renames a type that already exists ``
+  argument to apply to. The one exception is an alias of a function type,
+  `type Derive<C, T> = (ctx: C) => T`, which is instantiated at each use (see
+  [Function references](#function-references)).
+  `type Box<T> = T[]` is
+  `` Generic type parameters are forbidden on a type alias in Nish unless it aliases a function type; a generic function, class or interface is monomorphised, and any other alias only renames a type that already exists ``
   (NL1054, `tests/cases/reject_type_alias_generic`).
 - **A built-in type name may not be aliased.** `type string = i32` is
   `` `string` is a built-in type name and cannot be used for a type alias ``
@@ -3951,13 +3954,16 @@ export const main = (): i32 => {
   template nothing instantiates is refused too
   (`tests/cases/reject_generic_duplicate_type_parameter`, `…_arrow`,
   `…_method`, `…_class`, `…_interface`, `…_template`, `…_triple`). A type
-  alias's list is refused before it is read, by NL1054.
+  alias's list is refused before it is read, by NL1054, unless the alias is of
+  a function type; then a repeated name is NL2302 too, used or not
+  (`tests/cases/reject_fnref_generic_alias_duplicate`).
 - **Not supported yet**: a default type argument (`<T = string>`,
   `` a default type argument (`T = ...`) is not supported: a type argument is inferred from the arguments ``,
   NL2292, refused on a template nothing instantiates too,
   `tests/cases/reject_decl_sweep_together`) and type parameters on a
   constructor, each with its own message. Type parameters on a type alias are
-  forbidden rather than unsupported (NL1054, [Type aliases](#type-aliases)).
+  forbidden rather than unsupported (NL1054, [Type aliases](#type-aliases)),
+  except on an alias of a function type, which is generic (WP93 S1).
   A generic `main` is refused too, in words of its own: the entry point is
   called by the C runtime, which has no type arguments to give it. Multiple bounds (`T extends A & B`), a bound
   that mentions the parameter it constrains, and a bound that is "any type with
@@ -4529,7 +4535,10 @@ export const main = (): void => {
   that mixes members that keep a pointer argument with members that do not is
   refused,
   `` this call through `h` can reach `u3`, which keeps `p`, and `u0`, which does not, so every call here would allocate `p` in the arena; ... ``
-  (NL2736, `reject_fnref_escape_join`, `fnref_escape_join`). `Map.get`
+  (NL2736, `reject_fnref_escape_join`, `fnref_escape_join`). An argument
+  that is a field or element read (`h.p`, `ps[i]`) is already on the heap, so
+  a mixed set's call on it moves nothing to the arena and is not refused; a
+  fresh `new` or a local still is (`fnref_escape_join_heap`). `Map.get`
   reads the place a `Map`'s values share with the arrays of that type, so a
   call through what it returns dispatches over the functions stored into any
   of them (`fnref_map`, `fnref_place_set_map`); where one of those keeps a
@@ -4561,6 +4570,28 @@ export const main = (): void => {
   `reject_fnref_no_strict`, `tests/wordings/nl2733_fnref_host_return`). A
   closed-world `--link` build exports such a function between its own modules
   (`tests/link/fnref_cross_module`).
+
+- **Generic function-type aliases.** An alias of a function type may take
+  type parameters, `type Derive<C, T> = (ctx: C) => T`, and each use
+  `Derive<Todo, string>` is the function type with the arguments put in, the
+  way a generic class's field type is. A generic function, method or
+  constructor can take a parameter typed `Derive<C, T>` and store it as a
+  reference; a call infers `C` and `T` from the reference argument's
+  parameter and result types alongside the other arguments, so
+  `computed(rt, t, rowLabel)` needs no type arguments
+  (`tests/cases/fnref_generic_alias`). A use without its type arguments, or
+  with the wrong count, is
+  `` `Derive` is generic: it must be written with its type arguments, e.g. `Derive<number, number>` ``
+  (`reject_fnref_generic_alias_bare`, `reject_fnref_generic_alias_count`), and
+  an alias whose function type names itself is
+  `` Type alias `Loop` is defined in terms of itself ``
+  (`reject_fnref_generic_alias_cycle`). A
+  type parameter the function type never uses, as `T` in
+  `type Tagged<C, T> = (ctx: C) => i32`, is bound by nothing a call passes,
+  and the call is the ordinary `` Cannot infer `T` for `tagged` `` refusal
+  (`reject_fnref_generic_alias_infer`). Every other generic alias is still
+  NL1054. The IR is in
+  [IR_COOKBOOK.md](IR_COOKBOOK.md#a-generic-function-type-alias).
 
 Still refused: a closure (an arrow that captures), a reference to a method, a
 generic or an `async` function, and a reference as a `Map` key
@@ -19204,7 +19235,7 @@ fragment `tests/run.js` matches and the case that proves it.
 ### Declarations
 
 - **type parameters on a type alias**:
-  `` Generic type parameters are forbidden on a type alias in Nish; a generic function, class or interface is monomorphised, and an alias only renames a type that already exists ``
+  `` Generic type parameters are forbidden on a type alias in Nish unless it aliases a function type; a generic function, class or interface is monomorphised, and any other alias only renames a type that already exists ``
   (`reject_type_alias_generic`)
 - **type parameters on a constructor**:
   `` a constructor cannot have type parameters: it takes its class's, which are written after `new` (`new Box<i32>(v)`) ``

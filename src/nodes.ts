@@ -111,7 +111,7 @@ export enum NodeKind {
   // A declaration rather than a type, but numbered here because the numbers are
   // appended and never moved: the member values and a `nodeName` switch read the
   // same either way, and renumbering them would churn every one of them.
-  TypeAlias = 58, // `type X = T;`; children: name, the aliased type, and a LIST of type parameters only when it has one (refused, NL1054)
+  TypeAlias = 58, // `type X = T;`; children: name, the aliased type, and a LIST of type parameters only when it has one (NL1054 unless the type is a function type, WP93 S1)
   // `enum X { A = 1 }` (WP23); children: name, LIST of ENUM_MEMBER.
   Enum = 59,
   // One member; children: name, initializer (NodeKind.Empty when it is auto-numbered).
