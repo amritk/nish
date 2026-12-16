@@ -233,7 +233,9 @@ body always leaves with `return`, `break`, `continue` or a `panic(...)`, it is
 whatever variants remain. `!==`, the operands the other way round
 (`Kind.Circle === s.kind`), a ternary, `&&` and `||` narrow the same way, and
 so does each `case` of a `switch (s.kind)`, with `default` holding the
-variants no `case` named.
+variants no `case` named. A `Shape | null` narrows once `s !== null` has held,
+and so does a `const s = m.get(k)` read from a `Map<string, Shape>` once
+`s !== undefined` has.
 
 <!-- nish:ok -->
 ```ts

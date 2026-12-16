@@ -2156,7 +2156,7 @@ function exhaustedMessage(name: string): string -> @exhaustedMessage
   stackSites=0 stackLocals=0
 function tagVariable(ctx: CheckContext, node: Node, scope: Scope): Local | null -> @tagVariable [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
-  calls: CheckedProgram.isEnumMember Scope.exhausted Scope.lookup Scope.typeOf TypeTable.hasVariant TypeTable.isUnion TypeTable.stripNull TypeTable.tagNameOf isOptionalChain nish_panic_index nish_str_eq testedRead unwrapParens
+  calls: CheckedProgram.isEnumMember Scope.exhausted Scope.lookup Scope.typeOf TypeTable.hasVariant TypeTable.isUnion TypeTable.stripAbsent TypeTable.tagNameOf isOptionalChain nish_panic_index nish_str_eq testedRead unwrapParens
   pointer ctx: size=464 writesThrough=false captured=false
   pointer node: size=40 writesThrough=true captured=true passedTo=unwrapParens#0
   pointer scope: size=56 writesThrough=false captured=false passedTo=Scope.lookup#0 Scope.exhausted#0 Scope.typeOf#0
@@ -2171,7 +2171,7 @@ function tagVariable(ctx: CheckContext, node: Node, scope: Scope): Local | null 
   callee +12:17 Scope.lookup -> @Scope.lookup
   callee +13:25 Scope.exhausted -> @Scope.exhausted
   local +16:9 union: i32 (const)
-  callee +16:17 TypeTable.stripNull -> @TypeTable.stripNull
+  callee +16:17 TypeTable.stripAbsent -> @TypeTable.stripAbsent
   callee +17:8 TypeTable.isUnion -> @TypeTable.isUnion
   callee +17:50 TypeTable.tagNameOf -> @TypeTable.tagNameOf
   local +20:9 type: i32 (const)
@@ -2181,14 +2181,14 @@ function tagVariable(ctx: CheckContext, node: Node, scope: Scope): Local | null 
 function narrowToTags(ctx: CheckContext, scope: Scope, local: Local, members: i32[], keep: boolean): void -> @narrowToTags [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via narrowToVariants
-  calls: Scope.typeOf TypeTable.isUnion TypeTable.memberValue TypeTable.stripNull TypeTable.tagsOf TypeTable.variantsOf narrowToVariants nish_array_grow
+  calls: Scope.typeOf TypeTable.isUnion TypeTable.memberValue TypeTable.stripAbsent TypeTable.tagsOf TypeTable.variantsOf narrowToVariants nish_array_grow
   pointer ctx: size=464 writesThrough=false captured=false passedTo=narrowToVariants#0
   pointer scope: size=56 writesThrough=false captured=false passedTo=Scope.typeOf#0 narrowToVariants#1
   pointer local: size=64 writesThrough=true captured=true passedTo=Scope.typeOf#1 narrowToVariants#2
   pointer members: size=0 writesThrough=false captured=false
   stackSites=3 stackLocals=2
   local +0:9 union: i32 (const)
-  callee +0:17 TypeTable.stripNull -> @TypeTable.stripNull
+  callee +0:17 TypeTable.stripAbsent -> @TypeTable.stripAbsent
   local +1:9 current: i32 (const)
   callee +1:19 Scope.typeOf -> @Scope.typeOf
   local +2:9 variants: i32[] (const)
@@ -2214,7 +2214,7 @@ function narrowToTags(ctx: CheckContext, scope: Scope, local: Local, members: i3
 function narrowToVariants(ctx: CheckContext, scope: Scope, local: Local, keptVariants: i32[], keptTags: i32[]): void -> @narrowToVariants [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via Scope.narrow
-  calls: Scope.narrow TypeTable.stripNull TypeTable.tagEnumOf TypeTable.tagNameOf TypeTable.unionOf
+  calls: Scope.narrow TypeTable.stripAbsent TypeTable.tagEnumOf TypeTable.tagNameOf TypeTable.unionOf
   pointer ctx: size=464 writesThrough=false captured=false
   pointer scope: size=56 writesThrough=false captured=false passedTo=Scope.narrow#0 Scope.narrow#0 Scope.narrow#0
   pointer local: size=64 writesThrough=true captured=true passedTo=Scope.narrow#1 Scope.narrow#1 Scope.narrow#1
@@ -2222,7 +2222,7 @@ function narrowToVariants(ctx: CheckContext, scope: Scope, local: Local, keptVar
   pointer keptTags: size=0 writesThrough=false captured=false passedTo=TypeTable.unionOf#2
   stackSites=0 stackLocals=0
   local +0:9 union: i32 (const)
-  callee +0:17 TypeTable.stripNull -> @TypeTable.stripNull
+  callee +0:17 TypeTable.stripAbsent -> @TypeTable.stripAbsent
   callee +2:5 Scope.narrow -> @Scope.narrow
   callee +4:5 Scope.narrow -> @Scope.narrow
   callee +6:5 Scope.narrow -> @Scope.narrow
@@ -2297,7 +2297,7 @@ function variantsIn(ctx: CheckContext, union: i32, type: i32): i32[] -> @variant
 function joinVariants(ctx: CheckContext, scope: Scope, local: Local, first: Scope, second: Scope): void -> @joinVariants
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via Scope.narrow
-  calls: Scope.exhausted Scope.narrow Scope.typeOf TypeTable.isUnion TypeTable.stripNull TypeTable.tagsOf TypeTable.variantsOf narrowToVariants nish_array_grow variantsIn
+  calls: Scope.exhausted Scope.narrow Scope.typeOf TypeTable.isUnion TypeTable.stripAbsent TypeTable.tagsOf TypeTable.variantsOf narrowToVariants nish_array_grow variantsIn
   pointer ctx: size=464 writesThrough=false captured=false passedTo=variantsIn#0 variantsIn#0 variantsIn#0 narrowToVariants#0
   pointer scope: size=56 writesThrough=false captured=false passedTo=Scope.exhausted#0 Scope.typeOf#0 Scope.narrow#0 narrowToVariants#1
   pointer local: size=64 writesThrough=true captured=true passedTo=Scope.exhausted#1 Scope.exhausted#1 Scope.exhausted#1 Scope.typeOf#1 Scope.typeOf#1 Scope.typeOf#1 Scope.narrow#1 narrowToVariants#2
@@ -2305,7 +2305,7 @@ function joinVariants(ctx: CheckContext, scope: Scope, local: Local, first: Scop
   pointer second: size=56 writesThrough=false captured=false passedTo=Scope.exhausted#0 Scope.typeOf#0
   stackSites=4 stackLocals=2
   local +0:9 union: i32 (const)
-  callee +0:17 TypeTable.stripNull -> @TypeTable.stripNull
+  callee +0:17 TypeTable.stripAbsent -> @TypeTable.stripAbsent
   callee +1:8 TypeTable.isUnion -> @TypeTable.isUnion
   callee +1:36 Scope.exhausted -> @Scope.exhausted
   local +5:9 firstNone: boolean (const)
