@@ -182,7 +182,17 @@ S2's gate, therefore:
 
 **Dependencies.** S4 needs WP51 S3 ([amritk/nish#1899](https://github.com/amritk/nish/issues/1899), capture-free arrows in value position) merged first. That stage is filed under WP51 and is not repeated here. S2 and S3 do not depend on S1. S5 needs S1–S4. S4 and S5 each open with a gate todo saying so.
 
+**Shared (append-only):** `tests/run.js` · `tests/nish-cmp.js` · `tests/shard-costs.json` · `docs/BENCHMARKS.md` · `src/codes.ts` (a new code takes the next free number in its band; on a collision after an update from `main`, the later PR renumbers) · `docs/wp93-closures.md` (S1 writes the note; S2 and S3 each add only their own `## S2 …` / `## S3 …` section, creating the file with that section alone when their base lacks it, and keep S1's text on an update). Named exceptions, the only rewrites: S2 may reword the NL9017 entry in `src/codes.ts`, the NL9017 sentence in `docs/LANGUAGE.md` (Function references, ~:4545) and in `docs/guide/language/function-references.md` (~:295), and nothing else in those two files, when its lowering moves the wide-set threshold.
+
+**Generated (regenerate, never hand-edit or hand-merge):** `tests/self/goldens/checked/**` · `tests/differential/goldens/**` · `docs/reference/**` and its routes in `scalar.config.json` · `docs/IR_COOKBOOK.md`.
+
+**In this run (`/feature`, 2026-12-16):** S1–S3. S4 waits on WP51 S3 ([amritk/nish#1899](https://github.com/amritk/nish/issues/1899)), still open; S5 and S6 wait on S4.
+
 ## WP93 S1 — generic function-type aliases, so a factory can store its function
+
+**Owns:** `src/parser.ts` · `src/validator.ts` · `src/nodes.ts` · `src/program.ts` · `src/annotations.ts` · `src/generics.ts` · `src/checker.ts` · `src/compilation.ts` · `src/expressions.ts` · `src/emit-ts*.ts` · `src/host-module.ts` · `docs/LANGUAGE.md` · `docs/AI.md` · `docs/guide/language/function-references.md` · `docs/guide/using-nish/interop.md` · `docs/cookbook/fnref-generic*` · `docs/cookbook/decl-type-alias*` · `tests/cases/fnref_generic_alias*` · `tests/cases/fnref_escape_join*` · `tests/cases/reject_type_alias_generic*` · `tests/cases/reject_fnref_generic_alias*` · `tests/cases/reject_fnref_escape_join*` · `tests/link/fnref_generic_alias*/**` · `tests/wordings/nl1054_*` · `tests/wordings/nl2736_*` · `tests/wordings/*generic_alias*` · `tests/wordings/unreachable.txt`
+**Depends on:** none
+
 
 The design note `docs/wp93-closures.md` is written first, before any code, and later stages record their figures in it.
 
@@ -216,6 +226,10 @@ A program NL1054 or NL2736 used to refuse that now compiles gets its `file: "exi
 
 ## WP93 S2 — dispatch for sets wider than eight, measured
 
+**Owns:** `bench/wp93-dispatch/**` · `src/fnref-places.ts` · `src/emit-fnrefs.ts` · `src/emit.ts` · `src/attributes.ts` · `src/panics.ts` · `src/fnrefs.ts` · `docs/cookbook/fnref-wide*` · `docs/cookbook/fnref-dispatch*` · `tests/cases/fnref_wide*` · `tests/cases/fnref_dispatch*` · `tests/wordings/nl9017_*`
+**Depends on:** none to start; merges after S1 (both add to `docs/wp93-closures.md` and may take codes)
+
+
 A signals runtime's effect field gathers every effect in the program into one set. That is the 16-plus member case WP51 measured only for the switch.
 
 **Bench.** `bench/wp93-dispatch/run.mjs` reuses the programs from WP51 §12.1 and adds:
@@ -241,6 +255,10 @@ Method: best of seven, interleaved, band stated, commit named. Each side calls t
 - A `tests/run.js` check feeds a forged tag and fails if the mask is removed.
 
 ## WP93 S3 — function-typed class fields in sidecar builds
+
+**Owns:** `src/fnrefs.ts` · `src/visibility.ts` · `src/compilation.ts` · `docs/LANGUAGE.md` · `docs/guide/language/function-references.md` · `docs/wp51-function-references.md` · `docs/security/wasm-host.md` · `docs/security/README.md` · `tests/cases/fnref_*sidecar*` · `tests/cases/fnref_*emit_dts*` · `tests/link/fnref_host*/**` · `tests/link/fnref_sidecar*/**` · `tests/wordings/nl2733_*`
+**Depends on:** S1 and S2, to start: it edits `docs/LANGUAGE.md`, the guide page and `src/compilation.ts` after S1, and `src/fnrefs.ts` after S2, and its security row cites S2's forged-tag check
+
 
 Today `refuseHostReferences` ([`src/fnrefs.ts:305`](../../src/fnrefs.ts)) refuses with NL2733 a function-typed field in a class that a host-visible parameter, return or field type reaches. That holds for every build, including a plain `--target wasm32` one, so `Computed` already builds for wasm32 when it is not exported. Under `everyLayoutShared`, though, which is every sidecar build (`--emit-dts`, a C header, napi; [`src/visibility.ts`](../../src/visibility.ts)), it refuses the field in every root-package class, because the sidecar describes every layout. [`docs/wp51-function-references.md:898-904`](../../docs/wp51-function-references.md) says this holds for "a wasm build" too; that line is stale and S3 corrects it.
 
