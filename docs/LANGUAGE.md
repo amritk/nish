@@ -980,7 +980,10 @@ const area = (s: Shape): i32 => {
   `default` to the variants no `case` named. A `case` that a previous one falls
   through into narrows nothing.
 - A null test composes with it: on `s: Shape | null`,
-  `s !== null && s.kind === Kind.Circle && s.r > 0` reads `s.r`.
+  `s !== null && s.kind === Kind.Circle && s.r > 0` reads `s.r`. So does an
+  `undefined` test on a `const s = m.get(k)` of a `Map<K, Shape>`:
+  `s !== undefined && s.kind === Kind.Circle && s.r > 0`
+  (`tests/cases/map_get_narrow_tag`; `reject_map_get_untested_tag`).
 - Where an `||` held, either side may have made it hold, so the variable is
   what either side proved: past `s.kind === Kind.Circle || s.kind ===
   Kind.Square`, `s` is a `Circle | Square`, which has only its tag and whose
@@ -5594,7 +5597,11 @@ export const main = (): i32 => {
   default. It is a scope in every other rule. Its tasks all run on new
   threads, a thread each, none on the thread that opened it; each thread's
   stack is `bytes` rounded up to the page, with a guard page below it, so a task that still overflows faults rather than
-  writing past it. **A `scopeWithStack` scope is joined by `s.join()`, which
+  writing past it. On the Windows target the runtime sets no guard page of
+  its own, and under Wine an overflow ends only that thread: `join()`
+  answers `Ok()` with the task's answer never stored (RT-W11 in
+  [docs/security/runtime.md](security/runtime.md)); size the stack for the
+  deepest task there. **A `scopeWithStack` scope is joined by `s.join()`, which
   answers `Result<void, i32>`**: `Ok()` when every task ran, and `Err` with the
   positive errno the system gave (`EAGAIN` when it is out of threads or of
   memory for a stack, `EINVAL` when it refuses the size) when a thread could
@@ -7133,7 +7140,10 @@ export const main = (): i32 => {
   process that reads the file answer `SQLITE_BUSY`; the program's other
   connections share the lock if they name `unix-excl` too. Under
   `--profile wasi` it answers `SQLITE_IOERR_LOCK`
-  ([docs/sqlite-vfs.md](sqlite-vfs.md)).
+  ([docs/sqlite-vfs.md](sqlite-vfs.md)). On the Windows target only `""` and
+  `unix` open: the other three are `SQLITE_MISUSE`, and a `file:` URI naming
+  one fails with `no such vfs` (SQL-W1 in
+  [docs/security/sqlite.md](security/sqlite.md)).
 - **`OPEN_URI` reads the name as a `file:` URI**, so its parameters reach
   SQLite: `file:app.db?vfs=unix-excl` opens the file on `unix-excl` too, and a
   URI's `vfs=` wins over the argument. An unknown VFS name in a URI fails the
@@ -15708,7 +15718,7 @@ export const main = (): i32 => {
   | --- | --- | --- |
   | `static json` without `readonly` but with a type, `static readonly json` with a type annotation, or on a generic class | NL2492 | `json_reject_options_mutable_typed`, `json_reject_options_annotated`, `json_reject_options_generic`, and on a generic class nothing instantiates, `json_reject_options_generic_unused` |
   | options, `rename`, a key or an `optional` entry not written as the literal it must be: a module constant, an array for the object, a string for `optional`'s array | NL2493 | `json_reject_options_alias`, `json_reject_options_alias_whole`, `json_reject_options_not_object`, `json_reject_options_optional_not_array` |
-  | an option other than `rename`, `optional`, `presence`, `tag`, `unwrap` and `ref` | NL2494 | `json_reject_options_unknown` |
+  | an option other than `rename`, `optional`, `presence`, `tag`, `unwrap`, `ref` and `rest` | NL2494 | `json_reject_options_unknown` |
   | an `unwrap` that is not a string literal naming the one field the class has besides its tag, or one given with another option | NL2863 | `json_reject_unwrap_misuse` |
   | a name that is not one of the class's fields | NL2495 | `json_reject_options_misspelt_rename`, `json_reject_options_misspelt_optional` |
   | a rename to a value that is not a string | NL2496 | `json_reject_options_rename_number` |
@@ -15719,6 +15729,7 @@ export const main = (): i32 => {
   | `presence` naming a field, or a presence field, the class does not declare | NL2495 | `json_reject_presence_misspelt_field`, `json_reject_presence_misspelt_flag` |
   | a presence field that is not a `boolean`, is `readonly`, is the field it records, records two fields, is recorded by a presence field of its own or is renamed or made optional; a field recorded twice | NL2592 | `json_reject_presence_not_boolean`, `json_reject_presence_readonly`, `json_reject_presence_itself`, `json_reject_presence_shared`, `json_reject_presence_of_presence`, `json_reject_presence_recorded`, `json_reject_presence_renamed`, `json_reject_presence_optional`, `reject_json_presence_twice` |
   | `ref` that is not `true` or `false`, or `ref: true` on a class with no field `ref`, whose `ref` is not a `string \| null`, has no initializer, or is renamed or made optional by another option | NL2867 | `json_reject_ref_not_boolean`, `json_reject_ref_no_field`, `json_reject_ref_type`, `json_reject_ref_no_initializer`, `json_reject_ref_optional`, `json_reject_ref_renamed`, `tests/link/json_ref_refused` |
+  | `rest` that is not a string literal, names a field that is not a `Map<string, JsonRaw>`, or names a field another option names | NL2873 | `json_reject_rest_not_literal`, `json_reject_rest_type`, `json_reject_rest_optional` |
 
   A spread in the literal is
   `` `User.json` spreads another value into the typed JSON options: … ``,
@@ -15788,11 +15799,13 @@ export const main = (): i32 => {
   copies nothing and inlines nothing, because a ref may name a schema the
   input has not reached yet. `jsonResolveRef(table, base, value, refOf)` then
   follows the chain lazily: `refOf` reads a value's ref (`(s: Schema) =>
-  s.ref`), and each ref must be `base`, a `/` and one name, unescaped by the
-  JSON Pointer rules (`~1` is `/`, `~0` is `~`), which `table` must hold. It
-  answers the first value with no ref, or a `Result` error: a ref that does
-  not start with `#` is `JSON_DECODE_REF_EXTERNAL` (nothing is ever fetched);
-  one that is not `base` and one name, or holds a `%` or a bad `~`, is
+  s.ref`), and each ref, percent-decoded as a URI fragment, must be `base`,
+  a `/` and one name, unescaped by the JSON Pointer rules (`~1` is `/`, `~0`
+  is `~`), which `table` must hold byte for byte. It answers the first value
+  with no ref, or a `Result` error: a ref that does not start with `#` is
+  `JSON_DECODE_REF_EXTERNAL` (nothing is ever fetched); one that is not
+  `base` and one name once decoded (a `%2F` is a `/` between names), or
+  holds a `%` without two hex digits, a NUL (raw or `%00`) or a bad `~`, is
   `JSON_DECODE_REF_POINTER`; a name the table lacks is
   `JSON_DECODE_REF_MISSING`; a chain that names an entry twice is
   `JSON_DECODE_REF_CYCLE`; and one still a ref after `JSON_REF_MAX_HOPS` (32)
@@ -15800,6 +15813,40 @@ export const main = (): i32 => {
   where there is none. Only the key changes, so a class without `ref` compiles
   to the code it did before (`tests/link/json_ref`, an OpenAPI document with a
   loop and a ref to another file). Its misuses are NL2867, in the table above.
+- **`rest` keeps the keys a class does not declare.** Decoding refuses an
+  undeclared key (`JSON_DECODE_UNKNOWN_FIELD`), or skips it under
+  `ignoreUnknown`, so decoding and encoding an open-ended document (an
+  OpenAPI document's `info`, its vendor `x-*` keys) would lose them.
+  `rest: "extra"` names a field `extra: Map<string, JsonRaw>` that keeps them
+  instead:
+
+  ```typescript
+  class Api {
+    static readonly json = { rest: "extra" };
+    openapi: string = "";
+    extra: Map<string, JsonRaw>;
+
+    constructor() {
+      this.extra = new Map<string, JsonRaw>();
+    }
+  }
+  ```
+
+  The field is not a key: decoding clears it, then adds each undeclared key
+  with its value's text verbatim, in document order. A declared key never
+  lands there, a renamed field's key, an optional one, a variant's tag and,
+  under `ref: true`, `$ref` included; without `ref: true`, `$ref` is kept like
+  any other key. `ignoreUnknown` changes nothing for a class with `rest` (a
+  nested class without one still skips). A kept key given twice is
+  `JSON_DECODE_DUPLICATE`, and kept keys count against `maxMapKeys`
+  (`JSON_DECODE_MAP_LIMIT`). Encoding writes the kept keys after the declared
+  fields, in the map's order, so a decoded document encodes with every key;
+  a kept key that is also a declared one is written twice, and that output
+  decodes to `JSON_DECODE_DUPLICATE`. The rest field may not be optional,
+  renamed or a presence field, and `unwrap` refuses a class with one
+  (NL2863): an unwrapped variant is not an object. A class without `rest`
+  compiles to the code it did before (`tests/link/json_rest`). Its misuses are
+  NL2873, in the table above.
 - **A `JsonNumber` is a number's text.** `JsonNumber`, from `nish/json-typed`,
   holds a number as the bytes it was written in, so a field of it decodes and
   encodes any number byte for byte: an integer wider than a `u64`, a fraction
@@ -17934,8 +17981,32 @@ are not all in `[0, length)`; and the second check of a compound store
   `while (end > 0 && t.charCodeAt(end - 1) === 32) end--`, with `end` starting
   at `t.length`, `end - 1` stays below the length, but only while nothing else
   writes `end` and nothing reassigns `t` (`tests/cases/deny_panics_trim_end`,
-  `reject_deny_panics_downcount_write`, `reject_deny_panics_downcount_reassign`);
-  nothing removes the second check of a compound store, which is made after
+  `reject_deny_panics_downcount_write`, `reject_deny_panics_downcount_reassign`).
+  A `while` loop is bounded the way a `for` loop is: any one `i < X` (or
+  `i <= X`) test in a chain of `&&` bounds it, the tightest of them if
+  several do, when `i` has a floor on entry, steps up by at least one on
+  every pass (a body statement no `continue` can skip, or both arms of an
+  `if`), and is written nowhere else but upward. `X` gives a bound when it
+  is a literal or a local the loop does not write whose upper bound is known
+  (`tests/cases/arr_bounds_while_conj`); any other `i32`, such as an array's
+  length, allows up to 2^31 - 1 passes. A loop that writes its bound, skips
+  the step with `continue`, steps in one arm only, or lowers or reassigns
+  `i` is not bounded (`arr_bounds_while_bound_moves`,
+  `arr_bounds_while_continue`, `arr_bounds_while_then_step`,
+  `arr_bounds_counter_lowered`, `arr_bounds_counter_reset`). A call to a
+  `private` method, or to a function its module does not export, passes on
+  the facts every one of its returns leaves: an integer parameter's floor and
+  upper bound, and a parameter's length (`this.buf.length`) against a
+  constant or an index parameter, and for a `boolean` method the facts of a
+  `true` answer apart from those of a `false` one. They hold at the call
+  site until a later write or an opaque call drops them
+  (`tests/cases/arr_bounds_exit_fact`, `arr_bounds_exit_fact_exported`,
+  `arr_bounds_exit_fact_recursive`); one return that breaks a fact drops it
+  (`arr_bounds_exit_fact_broken`), and a public method, an exported
+  function, a call through a reference or a function from another module
+  passes nothing on (`arr_bounds_exit_fact_public`,
+  `arr_bounds_exit_fact_refs`, `tests/link/range_exit_export`).
+  Nothing removes the second check of a compound store, which is made after
   the call however the first was proved (`tests/cases/panics_index_recheck`).
   An index into [module storage](#module-storage) is proven the same ways,
   from the length it was made with, which never changes: a constant below it,
@@ -18045,7 +18116,16 @@ siblings
   `Math.clz64(x)`, `Math.ctz64(x)` and `Math.popcount64(x)` as `[0, 64]`
   (`tests/cases/math_bitcount64`, `tests/cases/deny_panics_mask`,
   `deny_panics_i32_mask_const`, `deny_panics_charcode`); every other
-  one is checked (`tests/cases/panics_overflow`). A `nish:unsafe`
+  one is checked (`tests/cases/panics_overflow`). In a loop whose passes are
+  bounded (see `index` above: the top of `X`, plus one for `<=`, less `i`'s
+  floor on entry), a local the body moves by fixed steps stays within its
+  entry range widened by the passes times its raises in one pass above and
+  its lowerings in one pass below; each end is kept while it stays in
+  `[0, 2^31 - 2]`, and an upper end there lets `count + 1` after the loop
+  fit. `i < limit` with an `i32` `limit` and `i` from 1 allows 2^31 - 2
+  passes, so a counter raised once a pass from 0 is proven
+  (`tests/cases/arr_bounds_counter_per_pass`) and one raised twice a pass is
+  not (`arr_bounds_counter_twice`). A `nish:unsafe`
   `wrappingAdd`, `wrappingSub` or `wrappingMul` is checked nowhere and is not
   a site
 

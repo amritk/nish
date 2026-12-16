@@ -1,0 +1,10 @@
+PASS  an h2c connection to a server holding one request
+PASS  a 600-byte message split on a fresh buffer: a buffer of 600, not 1024 (got 600)
+PASS  50000 bytes declared, 3000 sent: the program told to wait for more
+PASS  RST_STREAM CANCEL: the call ended by next, not finished
+PASS  the next 600-byte message reads the cancelled call's buffer: 4096, doubled to the 3000 bytes that came, not the 50000 declared (got 4096)
+PASS  a 65536-byte message split: a buffer of its declared length (got 65536)
+PASS  a buffer of GRPC_KEEP bytes is kept: the next 600-byte message reads it (got 65536)
+PASS  a 65537-byte message split: a buffer of its declared length (got 65537)
+PASS  a buffer past GRPC_KEEP is let go: the next 600-byte message starts over at 600 (got 600)
+grpc buffer: 9 passed, 0 failed, 0 skipped

@@ -50,7 +50,9 @@
 # server already runs with NISH_URING_STATS=1 and is signalled at both edges
 # of the window, by loadgen -s) nobufs_s, the -ENOBUFS completions a second
 # over the window, and parked_peak, the longest its parked FIFO grew since
-# the server started (docs/security/net-uring.md, NURING-61). The epoll
+# the server started (docs/security/net-uring.md, NURING-61), and by_submit,
+# by_wait, by_taskrun, by_overflow and by_wake, the enters the window made for
+# each cause (the summary prints each per request). The epoll
 # designs are not signalled: SIGUSR1 would end them.
 #
 # The load is loadgen.c here, a copy of bench/fd-limit/loadgen.c that sends
@@ -90,6 +92,27 @@
 # header's value blanked: a cost change that changes an answer is not a
 # cost change.
 #
+# --perf samples each ring design's timed window with `perf record` on the
+# server (loadgen's LOADGEN_PERF, switched on and off at the window's
+# edges): user-space cycles (one sample every PERF_CYC_PERIOD), instructions
+# (every PERF_INST_PERIOD) and cache misses (every PERF_MISS_PERIOD), and
+# builds every server with -g, which keeps the symbols and changes no
+# instruction. Each over the window's answers: cyc_req, inst_req and
+# miss_req are the whole process's, and ring_cyc_req, ring_inst_req and
+# ring_miss_req those of the ring layer, the samples whose function is one
+# of runtime-net.c's or runtime-uring.c's on the ring path (RING_SYMS: the
+# readiness loop, the reap and dispatch inlined into it, and the slot reads
+# and writes; libc's memcpy is not among them). The summary gives each
+# one's median (lowest to highest), its band and ring vs ref. The ring
+# layer's figures are the ones a per-completion cut moves: the whole
+# process's also count the program, and its spin between requests.
+# --wide opens every ring design's listener with NET_LISTEN_RING_WIDE
+# (65,536 slots a ring rather than 16,384), as a server of 100,000 or more
+# connections does:
+#
+#   bash bench/http-server-ring/run.sh --conns 100000 --rates 30000 --wide --perf \
+#     --designs "ring ring-copy ref" --ref-compiler /base/build/nish --cpu x86-64-v3 --no-syscalls
+#
 # After the rounds, unless --no-syscalls, each ring design serves one more
 # window under `strace -f`, never timed, and the syscalls table counts every
 # system call the server made between loadgen's two SIGUSR1 marks, per
@@ -117,6 +140,8 @@ cpu=""
 syscalls=1
 body=0
 uring_stats=0
+perf=0
+wide=0
 out="${TMPDIR:-/tmp}/http-server-ring"
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -136,8 +161,10 @@ while [ $# -gt 0 ]; do
   --out) out="$2"; shift ;;
   --body) body="$2"; shift ;;
   --uring-stats) uring_stats=1 ;;
+  --perf) perf=1 ;;
+  --wide) wide=1 ;;
   *)
-    echo "usage: run.sh [--quick] [--rounds N] [--rates \"R ...\"] [--seconds S] [--warmup S] [--conns C] [--designs \"D ...\"] [--server-cpus LIST] [--body N] [--uring-stats] [--no-syscalls] [--cpu LEVEL] [--compiler nish] [--batch \"MIN US\"] [--ref-compiler nish] [--out DIR]" >&2
+    echo "usage: run.sh [--quick] [--rounds N] [--rates \"R ...\"] [--seconds S] [--warmup S] [--conns C] [--designs \"D ...\"] [--server-cpus LIST] [--body N] [--uring-stats] [--perf] [--wide] [--no-syscalls] [--cpu LEVEL] [--compiler nish] [--batch \"MIN US\"] [--ref-compiler nish] [--out DIR]" >&2
     exit 2
     ;;
   esac
@@ -162,6 +189,20 @@ if [ -n "$server_cpus" ]; then
   if [ -n "$load_cpus" ]; then load_pin=(taskset -c "$load_cpus"); fi
 fi
 
+perf_bin=""
+PERF_CYC_PERIOD=100000
+PERF_INST_PERIOD=200000
+PERF_MISS_PERIOD=1000
+# The ring layer's functions (--perf), by name: runtime-net.c's ring path
+# and every function of runtime-uring.c that LTO leaves out of line.
+RING_SYMS='^(nr_[a-z_0-9]+|ur_[a-z_0-9]+|nish_uring_[a-z_0-9]+|nish_net_(read|write)|nish_poll_wait[a-z_0-9]*)$'
+if [ "$perf" = 1 ]; then
+  perf_bin="$(command -v perf || true)"
+  if [ -z "$perf_bin" ]; then
+    echo "run.sh: --perf needs perf on the PATH" >&2
+    exit 2
+  fi
+fi
 if [ "$syscalls" = 1 ] && ! command -v strace >/dev/null; then
   echo "run.sh: the syscall count needs strace; install it or pass --no-syscalls" >&2
   exit 2
@@ -178,7 +219,9 @@ build() {
   nish_compiler "$1"
   nish_allow_panics "${compiler[@]}"
   # shellcheck disable=SC2154 # nish_allow_panics sets allow_panics
-  "${compiler[@]}" ${allow_panics[@]+"${allow_panics[@]}"} ${cpu:+--cpu "$cpu"} "$root/bench/http-server-ring/server.ts" --link "$2" >/dev/null
+  local g=()
+  if [ "$perf" = 1 ]; then g=(-g); fi
+  "${compiler[@]}" ${allow_panics[@]+"${allow_panics[@]}"} ${cpu:+--cpu "$cpu"} ${g[@]+"${g[@]}"} "$root/bench/http-server-ring/server.ts" --link "$2" >/dev/null
 }
 build "$compiler_path" "$out/server"
 cp "$out/server" "$out/server-copy"
@@ -224,7 +267,11 @@ start() {
     exit 2
   fi
   port=$((port + 1))
-  NISH_URING_STATS=1 ${srv_pin[@]+"${srv_pin[@]}"} "$bin" "$port" "$slots" "$ring" ${extra[@]+"${extra[@]}"} >"$out/server.log" 2>&1 &
+  # The server's third argument: 2 is a ring listener with
+  # NET_LISTEN_RING_WIDE, which still reports `rings 1`.
+  local mode="$ring"
+  if [ "$ring" = 1 ] && [ "$wide" = 1 ]; then mode=2; fi
+  NISH_URING_STATS=1 ${srv_pin[@]+"${srv_pin[@]}"} "$bin" "$port" "$slots" "$mode" ${extra[@]+"${extra[@]}"} >"$out/server.log" 2>&1 &
   pid=$!
   for _ in $(seq 100); do
     if grep -q '^listening' "$out/server.log"; then break; fi
@@ -241,7 +288,9 @@ stop() {
   pid=""
 }
 # The two `uring-stats` lines loadgen -U asked for, as nobufs_s and
-# parked_peak; n/a where the server printed fewer or lacks the field.
+# parked_peak, and the two `uring-enters` lines as the window's enters by
+# cause (by_submit, by_wait, by_taskrun, by_overflow, by_wake); n/a where the
+# server printed fewer or lacks the field.
 uring_fields() {
   for _ in $(seq 40); do
     if [ "$(grep -c '^uring-stats signal' "$out/server.log")" -ge 2 ]; then break; fi
@@ -252,8 +301,46 @@ uring_fields() {
     const kv = (l) => Object.fromEntries((l ?? "").split(" ").filter((t) => t.includes("=")).map((t) => t.split("=")))
     const [a, b] = [kv(lines[0]), kv(lines[1])]
     const nb = a.nobufs !== undefined && b.nobufs !== undefined ? ((b.nobufs - a.nobufs) / Number(process.argv[2])).toFixed(0) : "n/a"
-    process.stdout.write(`nobufs_s=${nb} parked_peak=${b.parked_peak ?? "n/a"}`)
+    // The enters by cause over the window, from the uring-enters line printed
+    // beside each uring-stats one.
+    const en = require("fs").readFileSync(process.argv[1], "utf8").split("\n").filter((l) => l.startsWith("uring-enters signal"))
+    const [c, d] = [kv(en[0]), kv(en[1])]
+    const by = ["submit", "wait", "taskrun", "overflow", "wake"].map((k) => `by_${k}=${c[k] !== undefined && d[k] !== undefined ? d[k] - c[k] : "n/a"}`)
+    process.stdout.write(`nobufs_s=${nb} parked_peak=${b.parked_peak ?? "n/a"} ${by.join(" ")}`)
   ' "$out/server.log" "$seconds"
+}
+
+# The perf samples of the window loadgen line $1 measured, from its
+# `perf record` file, each over the window's answers: cyc_req, inst_req and
+# miss_req for the whole process, ring_cyc_req, ring_inst_req and
+# ring_miss_req for RING_SYMS' functions; n/a for an event with no samples,
+# and all six n/a for a window perf did not record (loadgen says so).
+perf_fields() {
+  if [ ! -s "$out/perf.steady" ]; then
+    echo "cyc_req=n/a inst_req=n/a miss_req=n/a ring_cyc_req=n/a ring_inst_req=n/a ring_miss_req=n/a"
+    return 0
+  fi
+  { "$perf_bin" report -i "$out/perf.steady" --stdio -n --sort sym --percent-limit 0 2>/dev/null |
+    node -e '
+      const [line, cycP, instP, missP, re] = process.argv.slice(1)
+      const kv = Object.fromEntries(line.split(" ").map((t) => t.split("=")))
+      const answered = Number(kv.answered)
+      const ring = new RegExp(re)
+      const tot = {}, sub = {}
+      let ev = ""
+      for (const l of require("fs").readFileSync(0, "utf8").split("\n")) {
+        const h = /^# Samples: .* of event .(cycles|instructions|cache-misses)\//.exec(l)
+        if (h) { ev = h[1]; tot[ev] = 0; sub[ev] = 0; continue }
+        const m = /^\s+[0-9.]+%\s+([0-9]+)\s+\[[.k]\]\s+(\S+)/.exec(l)
+        if (!m || !ev) continue
+        tot[ev] += Number(m[1])
+        if (ring.test(m[2])) sub[ev] += Number(m[1])
+      }
+      const period = { cycles: Number(cycP), instructions: Number(instP), "cache-misses": Number(missP) }
+      const per = (t, e) => (t[e] !== undefined && answered > 0 ? ((t[e] * period[e]) / answered).toFixed(1) : "n/a")
+      process.stdout.write(`cyc_req=${per(tot, "cycles")} inst_req=${per(tot, "instructions")} miss_req=${per(tot, "cache-misses")} ` +
+        `ring_cyc_req=${per(sub, "cycles")} ring_inst_req=${per(sub, "instructions")} ring_miss_req=${per(sub, "cache-misses")}`)
+    ' "$1" "$PERF_CYC_PERIOD" "$PERF_INST_PERIOD" "$PERF_MISS_PERIOD" "$RING_SYMS"; } || true
 }
 
 # One answer to the route, for its length; its body must be the sum, 3.
@@ -321,8 +408,19 @@ for round in $(seq "$rounds"); do
       # counters; the signal's default action would end an epoll one.
       stats=()
       if [ "$ring" = 1 ]; then stats=(-s); fi
-      line=$(${load_pin[@]+"${load_pin[@]}"} "$out/loadgen" -c "$conns" -r "$rate" -p "$port" -w "$warmup" -d "$seconds" -n "$pid" -b "$bytes" -B "$body" -l "$design" ${stats[@]+"${stats[@]}"})
+      penv=()
+      if [ "$perf" = 1 ]; then
+        rm -f "$out/perf.steady"
+        penv=(env LOADGEN_PERF="$perf_bin" LOADGEN_PERF_OUT="$out/perf" LOADGEN_PERF_RECORD=1
+          LOADGEN_PERF_EVENTS="cycles/period=$PERF_CYC_PERIOD/u,instructions/period=$PERF_INST_PERIOD/u,cache-misses/period=$PERF_MISS_PERIOD/u")
+      fi
+      line=$(${penv[@]+"${penv[@]}"} ${load_pin[@]+"${load_pin[@]}"} "$out/loadgen" -c "$conns" -r "$rate" -p "$port" -w "$warmup" -d "$seconds" -n "$pid" -b "$bytes" -B "$body" -l "$design" ${stats[@]+"${stats[@]}"})
       if [ "$uring_stats" = 1 ] && [ "$ring" = 1 ]; then line="$line $(uring_fields)"; fi
+      if [ "$perf" = 1 ]; then
+        line="$line $(perf_fields "$line")"
+        # Kept for `perf report` by function: perf.<design>.<round>.data.
+        if [ -f "$out/perf.steady" ]; then mv "$out/perf.steady" "$out/perf.$design.$round.data"; fi
+      fi
       stop
       # The ring counters loadgen asked for at the window's two edges.
       enters=$({ grep '^uring-stats signal' "$out/server.log" || true; } | sed -n 's/.* enters=\([0-9]*\).*/\1/p' | tail -2 | tr '\n' ' ')
@@ -419,13 +517,19 @@ for (const rate of rates) {
   for (const [d, rs] of Object.entries(by)) {
     const m = (k) => median(rs.map((r) => Number(r[k])))
     const er = median(rs.map((r) => Number(r.enters) / Number(r.answered)))
-    med[d] = { srv: m("srv_us"), user: m("srv_user_us"), sys: m("srv_sys_us"), p99: m("p99_ms"), mean: m("mean_ms") }
+    med[d] = { srv: m("srv_us"), user: m("srv_user_us"), sys: m("srv_sys_us"), p99: m("p99_ms"), mean: m("mean_ms"), inst: m("inst_req"), cyc: m("cyc_req"), miss: m("miss_req"), rcyc: m("ring_cyc_req"), rinst: m("ring_inst_req"), rmiss: m("ring_miss_req") }
     const sum = (k) => rs.reduce((a, r) => a + Number(r[k]), 0)
     const mx = Math.max(...rs.map((r) => Number(r.max_ms)))
     const ers = Number.isFinite(er) ? er.toFixed(3) : "n/a"
     const rw = median(rs.map((r) => Number(r.answered) / Number(r.windows)))
     const rws = Number.isFinite(rw) ? rw.toFixed(1) : "n/a"
     console.log(`${d.padEnd(20)} ${String(rs.length).padStart(4)}  ${m("rps").toFixed(0).padStart(7)}  ${med[d].srv.toFixed(2).padStart(10)}  ${med[d].user.toFixed(2).padStart(11)}  ${med[d].sys.toFixed(2).padStart(10)}  ${ers.padStart(10)}  ${m("sleeps_req").toFixed(3).padStart(10)}  ${rws.padStart(7)}  ${m("p50_ms").toFixed(3).padStart(10)}  ${med[d].p99.toFixed(3).padStart(10)}  ${med[d].mean.toFixed(3).padStart(11)}  ${mx.toFixed(3).padStart(10)}  ${String(sum("starved")).padStart(7)}  ${String(sum("lat_lost")).padStart(4)}  ${String(sum("closed")).padStart(6)}${rs.some((r) => r.nobufs_s !== undefined) ? "  " + m("nobufs_s").toFixed(0).padStart(12) : ""}`)
+  }
+  // With --uring-stats, each design's enters per request by cause.
+  for (const [d, rs] of Object.entries(by)) {
+    if (!rs.some((r) => r.by_submit !== undefined)) continue
+    const per = (k) => median(rs.map((r) => Number(r[k]) / Number(r.answered)))
+    console.log(`enters_by ${d}: ${["submit", "wait", "taskrun", "overflow", "wake"].map((k) => `${k} ${per("by_" + k).toFixed(4)}`).join(", ")} per request`)
   }
   // The spread over rounds of each design's user and sys µs per request,
   // lowest to highest: what one round can move by on its own.
@@ -436,9 +540,22 @@ for (const rate of rates) {
     }
     if (rs.length > 1) console.log(`spread ${d}: srv_us ${span("srv_us")}, user_us ${span("srv_user_us")}, sys_us ${span("srv_sys_us")}`)
   }
+  // With --perf, each design's user-space counters a request: the median
+  // over rounds (lowest to highest).
+  for (const [d, rs] of Object.entries(by)) {
+    if (!rs.some((r) => r.inst_req !== undefined)) continue
+    const one = (k) => {
+      const xs = rs.map((r) => Number(r[k])).filter(Number.isFinite)
+      if (xs.length === 0) return "n/a"
+      return `${median(xs).toFixed(1)} (${Math.min(...xs).toFixed(1)}..${Math.max(...xs).toFixed(1)})`
+    }
+    console.log(`perf ${d}: cyc_req ${one("cyc_req")}, inst_req ${one("inst_req")}, miss_req ${one("miss_req")}`)
+    console.log(`perf ${d} ring layer: ring_cyc_req ${one("ring_cyc_req")}, ring_inst_req ${one("ring_inst_req")}, ring_miss_req ${one("ring_miss_req")}`)
+  }
   const pct = (a, b) => `${(((a - b) / b) * 100).toFixed(1)}%`
   const cmp = (a, b) =>
-    `srv_us ${pct(a.srv, b.srv)}, user_us ${pct(a.user, b.user)}, sys_us ${pct(a.sys, b.sys)}, p99 ${pct(a.p99, b.p99)}, mean ${pct(a.mean, b.mean)}`
+    `srv_us ${pct(a.srv, b.srv)}, user_us ${pct(a.user, b.user)}, sys_us ${pct(a.sys, b.sys)}, p99 ${pct(a.p99, b.p99)}, mean ${pct(a.mean, b.mean)}` +
+    (Number.isFinite(a.inst) && Number.isFinite(b.inst) ? `, cyc_req ${pct(a.cyc, b.cyc)}, inst_req ${pct(a.inst, b.inst)}, miss_req ${pct(a.miss, b.miss)}, ring_cyc_req ${pct(a.rcyc, b.rcyc)}, ring_inst_req ${pct(a.rinst, b.rinst)}, ring_miss_req ${pct(a.rmiss, b.rmiss)}` : "")
   for (const [d, c] of [["ring", "ring-copy"], ["ring-batch", "ring-batch-copy"], ["epoll", "epoll-copy"]]) {
     if (med[d] && med[c]) console.log(`band ${d} vs ${c}: ${cmp(med[c], med[d])}`)
   }

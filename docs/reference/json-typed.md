@@ -432,6 +432,10 @@ other than being absent:
 - `ref`, `true` or `false`: whether the class's `string | null` field
   `ref` reads the object's `$ref` key, described below. Without it, or
   with `ref: false`, `$ref` is a key like any other.
+- `rest`, a string literal: the class's `Map<string, JsonRaw>` field that
+  keeps every key the class does not declare, described below. Without it
+  such a key is `JSON_DECODE_UNKNOWN_FIELD`, or skipped under
+  `ignoreUnknown`.
 
 </scalar-detail>
 
@@ -445,7 +449,7 @@ NL2493  options, `rename`, a key or an `optional` entry not written as
         object, a string for `optional`'s array); `presence` or one of
         its entries not an object literal of string literals
 NL2494  an option other than `rename`, `optional`, `presence`, `tag`,
-        `unwrap` and `ref`
+        `unwrap`, `ref` and `rest`
 NL2495  a name that is not one of the class's fields; `presence` naming
         a field or a presence field the class does not declare
 NL2496  a rename to a value that is not a string
@@ -468,6 +472,8 @@ NL2866  an unwrapped field of no one kind: `| null`, a union, a `JsonRaw`
 NL2867  a `ref` that is not `true` or `false`, or on a class whose
         field `ref` is missing, not a `string | null` initialized to
         `null`, or made optional or renamed by another option
+NL2873  a `rest` that is not a string literal, names a field that is
+        not a `Map<string, JsonRaw>`, or names one another option names
 ```
 
 A spread in the literal is refused (NL2711), a computed key as it is
@@ -528,6 +534,23 @@ table the caller names (an OpenAPI document's `components.schemas`), to the
 table's own object, with a hop cap and a loop check that each answer a
 `JSON_DECODE_REF_*` code. A ref to another document is refused, never
 fetched.
+
+</scalar-detail>
+
+<scalar-detail title="Keeping unknown keys">
+
+With `rest: "extra"` the field `extra`, a
+`Map<string, JsonRaw>` that is not a key itself, keeps every key the class
+does not declare (a vendor `x-*` key, an `info` object a schema leaves
+open), each value's text verbatim, in document order. Decoding clears it
+first, so a reused object keeps no key an earlier input gave it; a key
+given twice is `JSON_DECODE_DUPLICATE`, and the kept keys count against
+`maxMapKeys`. A declared key never lands there: a renamed field's key, an
+optional one, a variant's tag and, under `ref: true`, `$ref`.
+`ignoreUnknown` changes nothing for such a class. Encoding writes the kept
+keys after the declared fields, in the map's order, so decoding and then
+encoding a document keeps every key; a kept key that is also a declared
+one is written twice, and decoding the result is `JSON_DECODE_DUPLICATE`.
 
 </scalar-detail>
 
@@ -1208,7 +1231,13 @@ const pet = jsonResolveRef(schemas, "#/components/schemas", field,
 </scalar-code-group>
 
 A ref is accepted only as `base`, a `/` and one entry name, a JSON Pointer
-token, so `~1` reads as `/` and `~0` as `~`; a percent-escape is refused.
+token, so `~1` reads as `/` and `~0` as `~`. The fragment is percent-decoded
+first, as a URI fragment's pointer is: `%20` reads as a space and `%7E1` as
+`~1`, so as `/`, while `%2F` is a `/` between tokens, one level too deep. A
+`%` without two hex digits, and a NUL, raw or `%00`, are refused. The
+decoded name is looked up byte for byte. A ref with no `%` allocates no
+more than it did; one with a `%` costs one `u8[]` and one string, each no
+longer than the ref.
 
 ```ts
 const jsonResolveRef: <T>(
@@ -1229,7 +1258,8 @@ The entries a ref may name, by their unescaped names: an
 <scalar-field name="base" type="string" required>
 
 The prefix every ref into `table` starts with, as written in
-  the refs, such as `"#/components/schemas"`, with no trailing `/`.
+  the refs once percent-decoded, such as `"#/components/schemas"`, with
+  no trailing `/`.
 
 </scalar-field>
 
@@ -1251,7 +1281,8 @@ Reads a value's ref: the field a class's `ref: true` option
 
 `Ok` of the first value along the chain whose ref is `null`, or
   `Err` of `JSON_DECODE_REF_EXTERNAL` for a ref that does not start with
-  `#`, `JSON_DECODE_REF_POINTER` for one that is not `base` and one name,
+  `#`, `JSON_DECODE_REF_POINTER` for one that is not `base` and one name
+  once decoded, or holds a bad escape or a NUL,
   `JSON_DECODE_REF_MISSING` for a name the table lacks,
   `JSON_DECODE_REF_CYCLE` for a chain that names an entry twice, or
   `JSON_DECODE_REF_DEPTH` past `JSON_REF_MAX_HOPS` hops.
@@ -1484,9 +1515,10 @@ A ref whose entry name is not a key of the table.
 
 `JSON_DECODE_REF_POINTER: i32`
 
-A `#` ref that is not the table's prefix and then exactly one entry name:
-a pointer to elsewhere in the document, one more than one level deeper, one
-with a percent-escape, or one whose `~` is not `~0` or `~1`.
+A `#` ref that is not, once percent-decoded, the table's prefix and then
+exactly one entry name: a pointer to elsewhere in the document, one more
+than one level deeper, one with a `%` not followed by two hex digits, one
+that holds a NUL (raw or `%00`), or one whose `~` is not `~0` or `~1`.
 
 </scalar-card>
 

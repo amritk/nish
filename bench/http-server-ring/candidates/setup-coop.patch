@@ -1,0 +1,13 @@
+diff --git a/runtime/runtime-uring.c b/runtime/runtime-uring.c
+index b465d8d3..03660a99 100644
+--- a/runtime/runtime-uring.c
++++ b/runtime/runtime-uring.c
+@@ -573,7 +573,7 @@ static int ur_setup_try(uint32_t entries, uint32_t cq, struct ur_params *p, uint
+  * wants COOP_TASKRUN beside it, or DEFER_TASKRUN's precondition, answers
+  * -EINVAL, so the second try adds COOP_TASKRUN. */
+ static int ur_setup_flags(uint32_t entries, uint32_t cq, struct ur_params *p) {
+-  uint32_t f = UR_SETUP_SINGLE_ISSUER | UR_SETUP_DEFER_TASKRUN | UR_SETUP_TASKRUN_FLAG | UR_SETUP_SUBMIT_ALL;
++  uint32_t f = UR_SETUP_SINGLE_ISSUER | UR_SETUP_DEFER_TASKRUN | UR_SETUP_TASKRUN_FLAG | UR_SETUP_SUBMIT_ALL | UR_SETUP_COOP_TASKRUN;
+   if (cq) f |= UR_SETUP_CQSIZE;
+   int fd = ur_setup_try(entries, cq, p, f);
+   if (fd == -EINVAL) {

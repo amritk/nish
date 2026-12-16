@@ -812,3 +812,52 @@ Read from the code, not yet under a failing check (open findings):
   program shut itself with `netShutdown(fd, 2)` as writable only, where Linux
   also reports it readable and hung up. The windows section expects that
   answer in `net_loop_calls` (`windowsAnswers` in `tests/run.js`).
+
+## Threads and SQLite on Windows (WP79 S3b)
+
+Scope: the `_WIN32` branches S3b added to `runtime/runtime-parallel.c`
+(`nish_jobs_run_sized`), `runtime/runtime.c` (`nish_panic_claim`) and
+`runtime/runtime-net.c` (`nish_poll_wait`), and `runtime-parallel.c` and
+`runtime-cross.c` built under `--threads` against winpthreads, which the link
+takes from mingw-w64 as a static library, so the `.exe` imports no DLL it did
+not before. SQLite's side is [sqlite.md](sqlite.md#windows-wp79-s3b). The
+design is
+[wp79-windows-target.md](https://github.com/amritk/nish/blob/main/docs/wp79-windows-target.md)
+§7. The windows section of `tests/run.js` runs each program below under Wine,
+and CI's `windows-native` job runs the same `.exe` natively
+(`tests/windows/run-manifest.mjs`).
+
+| Property | How it holds | Check that fails without it |
+| --- | --- | --- |
+| A `scopeWithStack` thread gets the stack it asked for | winpthreads has no `sysconf` and no `pthread_attr_setguardsize`; `nish_jobs_run_sized` rounds the size up to 4096-byte pages and calls `pthread_attr_setstacksize` with it plus one page | "windows: link/thread_stack_deep: the .exe under Wine exits with expected.code and prints expected.out" (with the `pthread_attr_setstacksize` call removed, Wine prints `0 0` for `960218 256782`, RT-W11) |
+| A threaded `.exe` (built with `--threads`, or importing `nish/threads`) imports the eight system DLLs a program without threads does, and no `libwinpthread-1.dll` | `scripts/build.sh` links the Windows triple with `-static`, so winpthreads comes in as `libwinpthread.a` | "windows: par_reduce.exe, threaded (--threads or an import of nish/threads), imports only advapi32, bcrypt, crypt32, iphlpapi, kernel32, msvcrt, shell32 and ws2_32", and the same check of `sqlite_link_threads`, `std_sqlite_with_record_threads`, `thread_stack_deep` and `thread_stack_minimum` (without `-static`, each `.exe` imports `libwinpthread-1.dll` and `libssp-0.dll`) |
+
+Read from the code, not yet under a failing check (open findings):
+
+- **RT-W10, a poll wait's buffers.** Under `--threads` two threads can wait on
+  one `WSAPoll` loop, or one can close it while another waits. S4's loop kept
+  one `WSAPOLLFD` array that a wait filled under the loop lock and then read
+  with the lock released, so a second wait could reallocate or free it under
+  the first. `nish_poll_wait` now copies the loop into a `WSAPOLLFD` array and
+  a token array it allocates under the lock (-12 when either allocation
+  fails), waits on them with the lock released, frees both on every path,
+  and takes the lock again only to set where the next wait starts, after
+  finding the loop again by its id. No check makes two threads wait on one
+  loop or closes a loop during a wait, so the race is untested.
+- **RT-W11, a stack overflow on a spawned thread.** Windows keeps a guard
+  page below every thread's committed stack, and `nish_jobs_run_sized` sets
+  none of its own. Under Wine 9 an overflow there ends that thread alone:
+  `thread_stack_deep` with its stack size removed joins `Ok`, prints `0 0`
+  and exits 0, where Linux's process dies of `SIGSEGV`. A main-thread
+  overflow exits 1 under Wine. The likely cause is libwinpthread's thread
+  wrapper, whose SEH handler (`__C_specific_handler` with mingw's
+  `_gnu_exception_handler`, both undefined symbols of `libwinpthread.a`)
+  resumes after the thread's function when the default unhandled-exception
+  filter answers "execute handler", as Wine's does with no debugger. Whether
+  windows-latest ends the process (its error reporting may) is not known: no
+  native run overflows a spawned thread. The runtime installs no exception
+  handler of its own.
+- **A second panicking thread sleeps.** `nish_panic_claim` parks every thread
+  after the first to panic in `Sleep(INFINITE)`, where POSIX calls `pause()`,
+  until the first ends the process. No Windows check panics on two threads
+  at once.

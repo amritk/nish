@@ -32,7 +32,11 @@ export const asciiBytes = (s: string): u8[] => {
 
 export const GOOD: i32 = 0;
 const SITES: i32 = 4;
-const SLOTS: i32 = 8;
+// The good site holds a slot for every kept-alive connection a check has not
+// closed yet, and reaches eight before the proxy checks. A connection that
+// finds every slot busy is closed unread, and its client sees a reset (errno
+// 104), so the pool keeps room for the ones whose close the site has not seen.
+const SLOTS: i32 = 16;
 /** Poll tokens: a site's listener, the proxy's listener and its two ends, and a site's slot. */
 const LISTEN_TOKEN: i32 = 10;
 const PROXY_LISTEN: i32 = 20;
@@ -271,6 +275,11 @@ export class Servers {
   /** Reads the CONNECT head, then dials the good site; anything but a CONNECT to it is hung up on. */
   proxyHead(): void {
     const n: i32 = netRead(this.down, this.buf, 0, toI32(this.buf.length));
+    if (n === -11) {
+      // Nothing to read yet: a readiness event in the same wait as the
+      // accept that replaced this end was the last client's, not this one's.
+      return;
+    }
     if (n <= 0) {
       this.proxyEnd();
       return;

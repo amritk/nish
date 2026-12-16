@@ -88,7 +88,7 @@ import {
   TEMPORAL_SPECIFIER,
   temporalExport,
 } from "./temporal-global"
-import { jsonIsUtf8 } from "./json-typed"
+import { checkJsonRests, jsonIsUtf8 } from "./json-typed"
 import { checkStorageUses, isStorageNew, recheckStorage, storageNewNode } from "./module-storage"
 import { declarationName, lateUses, scriptMain } from "./script"
 import {
@@ -2025,6 +2025,12 @@ export class Checker {
     }
     this.ctx.errored = false
     this.program.deferredInstances = []
+  }
+
+  /** Typed JSON's `rest` fields, typed once imports are bound (`checkJsonRests`). */
+  checkJsonRests(): void {
+    checkJsonRests(this.ctx)
+    this.ctx.errored = false
   }
 
   makeDeferredInstantiation(request: DeferredInstance): void {

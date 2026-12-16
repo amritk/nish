@@ -101,7 +101,9 @@ export const main = (): i32 => {
 The argument takes `""` (the default, also spelled `"unix"`), `"unix-excl"`,
 `"unix-dotfile"` or `"unix-none"`. Any other name fails the open with
 `SQLITE_MISUSE`. A `file:` URI with `vfs=unix-excl`, opened with `OPEN_URI`,
-does the same, and its `vfs=` wins over the argument.
+does the same, and its `vfs=` wins over the argument. On Windows only `""`
+and `"unix"` open: the other three are `SQLITE_MISUSE`, and a URI naming one
+fails with `no such vfs` ([Cross-compiling](cross-compiling.md)).
 
 Three things change:
 

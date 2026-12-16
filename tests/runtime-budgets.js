@@ -1323,8 +1323,29 @@ export const SQLITE_BUILD_DEFINES = [
  * `sqlite3VdbeRecordCompare` (docs/sqlite-cursor.md): `nishsqlite_cursor_count_range`
  * 653 → 873, the header and serial-type guards and the signed compare inlined into its
  * walk. Raised to the next 256-byte boundary.
+ * Measured **14,430 bytes** on 2026-12-15, over that 13,680, once `countRange` seeks
+ * from the leaf its cursor is on and steps its walk within a leaf (docs/sqlite-cursor.md,
+ * "Seeking from the cursor's own leaf"): `nishsqlite_cursor_count_range` 873 → 1,254,
+ * with `leaf_seek` inlined, plus `cell_order` 254 and `count_next` 82 kept out of line
+ * at -Oz. Raised to the next 256-byte boundary.
+ * Measured **14,941 bytes** on 2026-12-16 (569,180 for the unit) by CI's clang 18, over
+ * that 14,430 (+511; +326 under a local clang 23, 15,315 → 15,641 there), once
+ * a closed cursor's block is kept as its shape's spare and the next open of the shape
+ * takes it (docs/sqlite-cursor.md, "Kept shapes"): `cursor_free` 96 → 248, the spare's
+ * keep and its buffer caps; `shape_empty` 77 and `cursor_block_free` 43, now out of
+ * line; `nishsqlite_cursor_open` 2,665 → 2,769, the spare taken on a hit and the cached
+ * pair filled; less `nishsqlite_close` −46 and `main_in_read` −4, `main`'s B-tree read
+ * from `aDb[0]` with no name lookup (the sizes are clang 23's). Raised to the next
+ * 256-byte boundary.
+ * Measured **15,723 bytes** on 2026-12-16 by clang 18.1.3, as CI's: 15,023 once `nextRowid`,
+ * `previousRowid` and `seekRowid` answer with no call (inside 15,104), then +700 once `countRange` reads each entry of a leaf in place
+ * and its counts back in one call (docs/sqlite-cursor.md, "The range count's walk, entry
+ * by entry"): `nishsqlite_cursor_count_range` 1,310 → 1,707, the leaf loop; `first_int`
+ * 134 and `cell_local` 104, out of line at -Oz and shared with `cell_order` 270 → 250;
+ * `nishsqlite_cursor_counts_into` 74 (the sizes are clang 23's, +689 on 15,641 → 16,330 before
+ * the rowid change). Raised to the next 256-byte boundary, with 149 bytes left.
  */
-const RUNTIME_SQLITE_TEXT_BUDGET = 13824
+const RUNTIME_SQLITE_TEXT_BUDGET = 15872
 
 /**
  * Ceiling on what `new Http1Server(config, listener, 16384)` takes from the arena
