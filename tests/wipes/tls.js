@@ -106,6 +106,17 @@ export const wipeChecks = [
   // turns a `zero` it inlined elsewhere into a `nish_wipe` call and `resume`
   // still reads 72, so `net_tls_resume` reads that secret back as zero instead.
   //
+  // X25519MLKEM768 moved the counts above, which are read before it: the
+  // server's two ML-KEM `Secret`s, `mlkemRandom` and `mlkemShared`, add 2 to
+  // `TlsServer.wipe` (27) and so to every root that reaches it (`restart`
+  // 31, the record server's `wipe`, `wipeKeys`, `checkTruncation`, `abort`
+  // and `linger` 45, `fail` 59, `handleAlert` 54, `start` 77, `advance` 775
+  // and the carrier's `close` 717 through their several sites); `exchangeKeys`
+  // 9 adds `encapsulate`'s zeroing of the randomness and of K once K is
+  // words, and `tlsHybridHandshake`'s wipe of the 64-byte input keying
+  // material, 1 each, and `resume` 75 takes those 3 with the `exchangeKeys`
+  // `opt` inlines into it.
+  //
   // `fail` calls `sendAlert`, whose seal can call `fail` again, so a root's
   // count depends on which root of this cycle is counted first: the roots are
   // counted in the order below, and each count was read in that order.
@@ -118,34 +129,34 @@ export const wipeChecks = [
       ["nish.TlsRecordServer.wipeWrite", 9],
       ["nish.TlsRecordServer.wipeRead", 9],
       ["nish.TlsRecordServer.wipeTraffic", 18],
-      ["nish.TlsRecordServer.wipe", 43],
-      ["nish.TlsRecordServer.wipeKeys", 43],
-      ["nish.TlsRecordServer.fail", 57],
-      ["nish.TlsRecordServer.checkTruncation", 43],
-      ["nish.TlsRecordServer.abort", 43],
-      ["nish.TlsRecordServer.handleAlert", 52],
+      ["nish.TlsRecordServer.wipe", 45],
+      ["nish.TlsRecordServer.wipeKeys", 45],
+      ["nish.TlsRecordServer.fail", 59],
+      ["nish.TlsRecordServer.checkTruncation", 45],
+      ["nish.TlsRecordServer.abort", 45],
+      ["nish.TlsRecordServer.handleAlert", 54],
       ["nish.TlsRecordServer.sealClose", 23],
       ["nish.TlsRecordServer.close", 24],
-      ["nish.TlsServer.exchangeKeys", 6],
+      ["nish.TlsServer.exchangeKeys", 9],
       ["nish.TlsServer.fail", 6],
       ["nish.TlsServer.wipeResumption", 1],
-      ["nish.TlsServer.wipe", 25],
-      ["nish.TlsServer.restart", 29],
-      ["nish.TlsTcpServer.close", 701],
-      ["nish.TlsTcpServer.linger", 43],
+      ["nish.TlsServer.wipe", 27],
+      ["nish.TlsServer.restart", 31],
+      ["nish.TlsTcpServer.close", 717],
+      ["nish.TlsTcpServer.linger", 45],
       ["nish.TlsRecordProtection.open", 16],
       ["nish.TlsServer.writeServerFlight", 3],
       ["nish.TlsServer.sign", 17],
       ["nish.TlsServer.handleFinished", 1],
-      ["nish.TlsRecordServer.start", 75],
-      ["nish.TlsRecordServer.advance", 760],
+      ["nish.TlsRecordServer.start", 77],
+      ["nish.TlsRecordServer.advance", 775],
       ["nish.TlsRecordServer.updateReadKeys", 58],
       ["nish.TlsServer.masterSecretStep", 9],
       ["nish.TlsServer.selectTicket", 20],
       ["nish.TlsServer.bindTicket", 8],
       ["nish.TlsServer.saltFromEarly", 1],
       ["nish.TlsServer.writeResumedHello", 3],
-      ["nish.TlsServer.resume", 72],
+      ["nish.TlsServer.resume", 75],
       ["nish.TlsServer.resumptionPsk", 1],
       ["nish.TlsServer.writeTicket", 11],
       ["nish.TlsServer.issue", 12],

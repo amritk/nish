@@ -4,8 +4,8 @@
 // step that failed, so a missing tool reads as itself.
 export const runProbe = (name: string): number => {
   const work = `build/${name}`
-  mkdirSync("build")
-  mkdirSync(work)
+  mkdirSync("build").isOk()
+  mkdirSync(work).isOk()
   const exe = `${work}/probe`
   const built = spawnSyncTo(
     ["bash", "scripts/build.sh", `tests/link/${name}/probe.c`, "runtime/runtime.c", "runtime/runtime-async.c", "-o", exe],

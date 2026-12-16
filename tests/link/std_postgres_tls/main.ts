@@ -44,7 +44,7 @@ import { realpathSync, unlinkSync, writeFileSync } from "nish:fs"
 import { netClose, netLocalPort, netRead, netWrite, tcpAccept, tcpListen } from "nish:net"
 import { monotonicNanos, platform } from "nish:process"
 import { Secret, secret, wipe } from "nish:secret"
-import { leafPrivate, serverPrivate, serverRandom } from "../net_tls_common/server"
+import { leafPrivate, serverEphemeral, serverRandom } from "../net_tls_common/server"
 import { goodLeaf, strangerLeaf, strangerRoot, trustedRootPem, wrongHostLeaf } from "../net_http_fetch_tls/certs"
 
 const ZERO: i32 = 0
@@ -73,8 +73,7 @@ const be32 = (buf: u8[], at: i32): i32 =>
 
 /** The test binary's own path, for the roots file beside it. */
 const selfPath = (): string => {
-  const exe: string | null = platform === "linux" ? realpathSync("/proc/self/exe") : null
-  return exe !== null ? exe : process.argv[0]
+  return platform === "linux" ? realpathSync("/proc/self/exe").unwrapOr(process.argv[0]) : process.argv[0]
 }
 
 /** A server configuration sending `chain`, offering `postgresql` as libpq 17 asks for it. */
@@ -189,7 +188,7 @@ class Stand {
       }
       netWrite(this.fd, one, ZERO, toI32(one.length))
       if (this.answer === ANSWER_YES && this.trailer.length === 0) {
-        this.tls = new TlsRecordServer(new TlsServer(configFor(this.chain), serverRandom(), serverPrivate()))
+        this.tls = new TlsRecordServer(new TlsServer(configFor(this.chain), serverRandom(), serverEphemeral()))
       }
     }
     const tls: TlsRecordServer | null = this.tls
@@ -524,6 +523,6 @@ export const main = (): i32 => {
   required(app)
   injected(app, ANSWER_NO, "an N", ZERO)
   injected(app, ANSWER_YES, "an S", ALERT_UNEXPECTED_MESSAGE)
-  unlinkSync(app.roots)
+  unlinkSync(app.roots).isOk()
   return app.failures === 0 ? 0 : 1
 }

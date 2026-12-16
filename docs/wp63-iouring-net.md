@@ -590,6 +590,60 @@ more that leaves every slot 64 generations, so a wide set has 16 rings of
 (NURING-54). A listener under `--sandbox` takes rings made before its filter,
 at the narrow width.
 
+### 5.7 The per-completion and send paths (#3189)
+
+*Measured on 2026-12-15, nothing kept.* Five changes to the ring layer's
+hot loop were tried, each alone, against the 10,000-connection baseline of
+#3189 ([`docs/BENCHMARKS.md`](BENCHMARKS.md#the-per-cqe-and-send-path-candidates-3189)
+has every figure). Two more, G and H, were measured later at 100,000 and
+250,000 connections with `run.sh --perf`, which counts the ring layer's own
+cycles
+([`docs/BENCHMARKS.md`](BENCHMARKS.md#the-per-completion-prefetch-candidates-at-100000-and-250000-connections)):
+
+| candidate | what it changed | result | why |
+| --- | --- | --- | --- |
+| A | `ur_catch_up` stores each ring's provided-buffer tail once per poll, not once per buffer | rejected | user µs −8.1% against the base in one run (band 2.6%), +10.2% in a 7-round rerun (band 0.9%); callgrind inside the base's own band |
+| B | `ur_reap` loads the CQ mask and tail once, reloading the tail only when the head meets it | rejected | user µs −1.2%, inside a 4.1% band |
+| C | `nr_send` finds the slot once (queued bytes and send in one call); `nish_net_write2` likewise | rejected | +12.5 instructions a request in the send path (201.5 against 189.0, the same in both base runs); its timed run (+12.4%) is not attributed to it, as `ref` moved in that run (1.93 µs against 2.47 and 2.45) |
+| E | `nr_pump` drops its trailing pass that answers 0 | rejected unbuilt | that pass's catch-up gives the lent buffers back; without it `nish_uring_sleep_ms` answers 0 and a batch window sleeps a poll slice |
+| F | `nr_pump` reads events without the `NR_EVENTS` array | rejected unbuilt | about 50 instructions a request on a generous estimate (the event's 11.0 of stores and 39.0 on the lines of `nr_dispatch` that read it, compares included), under the base's own bands of 71.0 (ring runtime) and 163.8 (process); the alternative is a callback into `nr_*` state from inside a reap |
+| G | `ur_reap`, `nr_pump` and `ur_send_marked` prefetch each completion's slot entry or send record, each event's connection record and each marked slot's head record, 8 ahead (`prefetch-reap`) | rejected | at 100,000 and 250,000 connections the ring layer's cycles a request are 2.7% and 2.6% under the base's, against bands of 0.9% and 14.7%, with the per-round ranges overlapping; about 100 more instructions a request ([`docs/BENCHMARKS.md`](BENCHMARKS.md#the-per-completion-prefetch-candidates-at-100000-and-250000-connections)) |
+| H | G, and the send pool's next head and a drained read's slot entry prefetched too (`prefetch-all`) | rejected | 2.5% under at 100,000; 8.3% and 10.6% under at 250,000, past bands of 3.0% and 3.8% at the medians, but every run's per-round ranges overlap the base's, and it costs 3.7 to 12.2% more ring instructions; its patch stays for a machine with less cache per connection |
+
+No candidate changes the number of `io_uring_enter` calls a request (every
+system call in a window is one, counted by the runtime's counter and by
+`strace -f`). The server's user time is about 2 µs of 13 to 16 a
+request on that day, and the code these candidates change lies inside the
+ring runtime's 858.1 to 929.1 instructions of about 10,000: below what 5 to
+7 interleaved rounds can resolve. The bounds and generation checks in
+`ur_complete`, and `nr_dispatch`'s kind, slot and open checks, read their
+own completion or its connection, so none can run once per batch.
+`nr_dispatch`'s ring bound and table check give one answer per ring, but
+one event array mixes rings, so checking them once per ring would need a
+per-ring walk or F's callback; the BENCHMARKS.md record lists them all.
+
+### 5.8 The ring's enters and setup flags (#3189)
+
+*Measured on 2026-12-15; the enters counter kept, nothing else.* Two setup
+flags and one enter cut were tried, each alone, against the counter's build
+([`docs/BENCHMARKS.md`](BENCHMARKS.md#the-rings-enters-and-setup-flags-3189)
+has every figure):
+
+| candidate | what it changed | result | why |
+| --- | --- | --- | --- |
+| enters by cause | the `uring-enters` stats line splits `enters` into `submit`, `wait`, `taskrun`, `overflow` and `wake` | kept | one increment an enter, below what callgrind resolves (9,453.2 against 9,454.2 instructions a request, one in 9,454, is noise); the `uring-stats` line keeps its fields |
+| `NO_SQARRAY` | rings made without the SQ index array, falling back without it before 6.6 | rejected | user µs −11.5% against the base, inside an 11.7% band; system time +0.5% and enters unchanged |
+| registered ring fds | unrestricted rings entered by `IORING_ENTER_REGISTERED_RING`, falling back to the descriptor | rejected | server CPU −5.8% against the base, with its own copy at −6.5%; strace enters 0.764 against 0.769 in one untimed window each; saves one descriptor lookup an enter at the ring's 0.665 enters a request (the counter's median) |
+| flush as the task-work pass | `ur_service` counts the flush's `GETEVENTS` enter as its task-work pass | rejected unmeasured | changes when completions are seen: the `net_ring` sink check failed 4 times in 4 |
+
+The counter answers which enters are left. Of 344,163 in one traced run,
+172,027 submitted (each with SQEs, as `ur_flush` enters only while they
+wait), 170,659 ran task work the kernel flagged (stale once), and 1,477
+waited; none was empty. An enter cut needs either fewer flushes, which delays
+responses, or fewer task-work passes, which the rejected cut showed changes
+what a pass sees. The sandbox's `io_uring_enter` row is unchanged: every
+enter still names its ring by descriptor.
+
 ## 6. The sandbox
 
 ### 6.1 Today

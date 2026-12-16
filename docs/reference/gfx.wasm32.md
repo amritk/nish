@@ -306,6 +306,7 @@ class App
 | --- | --- |
 | `new App(draw: GfxFrameHook)` | A game of one hook, `draw`, with every setting at its default. |
 | `adapter: string` | The name of the GPU adapter: always "" in the browser, where the page names none. |
+| `buffersCreated: i32` | The GPU buffers the native device has made: always 0 in the browser, where a check counts them through the device it hands the page. |
 | `draw: GfxFrameHook` | Called once a frame after the steps, with how far the frame lies past the last step, 0 to below 1. |
 | `dynamicResolution: boolean` | Draw each frame at a scale its time sets and stretch it over the window. The page times a frame from its start to the GPU finishing its work, and scales only a game with a `scene` or `post` hook, whose scene it draws into a target of the app's size, the scale-1 ceiling. |
 | `fakeFrameMs: f64` | Above 0, the clock reads turn `n` as `n * fakeFrameMs` milliseconds instead of the real time: for tests. |
@@ -314,6 +315,7 @@ class App
 | `framesInFlight: i32` | The frames the GPU may be drawing while the next is written, 1 to `GFX_MAX_FRAMES_IN_FLIGHT`: 2 by default. |
 | `fullscreen: boolean` | Whether the window fills its display. |
 | `height: i32` | The window's height in pixels: 540 by default. |
+| `maxPixelRatio: f64` | The highest device pixel ratio the canvas is backed at, or 0, the default, for no cap: on a display of ratio 3, a cap of 2 backs each CSS pixel with 2 by 2 device pixels instead of 3 by 3. The page applies it when it first sizes the canvas and on every resize. |
 | `maxScale: f64` | The highest scale dynamic resolution draws at: 1 by default. |
 | `maxStepsPerFrame: i32` | The most steps one frame runs: 8 by default. |
 | `minScale: f64` | The lowest scale dynamic resolution draws at: 0.5 by default. |
@@ -330,6 +332,7 @@ class App
 | `step: GfxHook \| null` | Called `stepsPerSecond` times a second, or never when null. |
 | `stepsPerSecond: f64` | The fixed steps a second, 1 to 10000: 60 by default. |
 | `stepsRun: i32` | The steps run so far. |
+| `texturesCreated: i32` | The GPU textures the native device has made: always 0 in the browser, as `buffersCreated` is. |
 | `title: string` | The window's title. |
 | `update: GfxFrameHook \| null` | Called once a frame before `draw`, with the frame's time in seconds, or never when null. |
 | `vsync: boolean` | Whether a frame waits for the display's refresh: true by default. |

@@ -3,7 +3,7 @@
 // file writes nothing; `--check` writes nothing and says whether the module on
 // disk is the one this run would write.
 
-import { writeTextFile } from "./files"
+import { realPath, writeTextFile } from "./files"
 import { CLI } from "./branding"
 import { basename } from "./paths"
 import { emitProto } from "./proto-emit"
@@ -138,14 +138,14 @@ export const protoCommand = (argv: string[]): i32 => {
     )
     return 2
   }
-  const inAbs = realpathSync(args.input)
+  const inAbs = realPath(args.input)
   const read = readFileSync(args.input)
   if (inAbs === null || read.isErr()) {
     protoUsage(args, `cannot read ${args.input}`)
     return 2
   }
   const text = read.value
-  const outAbs = realpathSync(args.out)
+  const outAbs = realPath(args.out)
   if (outAbs !== null && outAbs === inAbs) {
     protoUsage(args, `-o ${args.out} is the .proto itself, which the module would overwrite`)
     return 2

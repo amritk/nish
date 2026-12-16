@@ -114,7 +114,10 @@ is freestanding — no C library — yet `Math.sin`, `cos`, `exp`, `log`, `pow`
 and a float `%` still work: the compiler copies Nish's own versions into the
 module, about 0.6 to 2.3 KB each (raw; 0.4 to 1.3 KB gzipped), and only into a
 module that calls them. Their answers match a browser's `Math` or differ from it in
-the last bit only, and `%` is exact. An export may return a `string`, which the
+the last bit only, and `%` is exact. `parseFloat`, `Number(s)` and
+`parseInt`, and so the numbers typed JSON decodes, read the same bits as a
+native build does, correctly rounded; `process.platform` and `process.arch`
+answer `"unknown"`. An export may return a `string`, which the
 loader decodes into a JS string, and a host import may take one (see
 [Strings and the page](#strings-and-the-page) below). Functions that *take* a string, or do I/O, are not
 callable from it; the generated `.d.ts` lists them as comments. A `--target wasm32`
@@ -172,7 +175,7 @@ neither. Without the flag the
 memory grows on demand. `--inline <file.mjs>` writes the bytes
 module. Any other profile refuses either flag with exit 2. The stack is a
 fixed 64 KiB. If `wasm-opt` (binaryen) is on `PATH`, `build.sh` runs
-`wasm-opt -Oz --strip-target-features` on the module (`examples/arrays.ts`:
+`wasm-opt -Oz --strip-target-features` on the module (`-O2` under `--opt speed`, below; `examples/arrays.ts`:
 2,249 bytes down to 1,851), and the build line says whether it ran.
 `NISH_WASM_OPT=0` skips it even when binaryen is installed, and so does
 clang's own `wasm-opt` call after the link:
@@ -182,6 +185,59 @@ $ NISH_WASM_OPT=0 $NISH/scripts/build.sh stats.ll $NISH/runtime/runtime-wasm.c \
     -o stats.wasm --profile wasm-host
 stats.wasm: 769 bytes (wasm-host, no wasm-opt, NISH_WASM_OPT=0)
 ```
+
+A wasm build is linked for size by default. Two `build.sh` flags trade some
+of that for speed, on the `wasm`, `wasm-host` and `wasi` profiles; any other
+profile refuses them with exit 2, and a build without them is the same bytes
+as before they existed:
+
+- **`--opt speed`** compiles at `-O2` with link-time optimisation instead of
+  `-Oz`, and the `wasm-opt` pass above runs at `-O2`. On
+  `bench/wasm-host-json/run.mjs`, which decodes a 410 KB document of typed
+  orders in a `wasm-host` module, the median decode fell from 2.85 ms to
+  1.63 ms (Intel Xeon at 2.10 GHz, Node 22, no `wasm-opt`), and the module grew
+  from 30,102 to 31,810 bytes (20,229 to 20,601 gzipped). `--opt size`
+  is the default, spelled out.
+- **`--cpu simd128`** compiles the module and runtime with wasm SIMD, so the
+  runtime's byte scans take their vector paths. On the same bench it gains less
+  alone (2.85 ms to 2.60 ms, +410 bytes) and most on top of `--opt speed`
+  (1.40 ms, 32,555 bytes, 20,793 gzipped). It needs a host
+  with wasm SIMD: current Chrome, Firefox and Node, and Safari 16.4 or later.
+  An older host refuses to compile the module, so use it only where you know
+  what loads it. `--threads` already turns SIMD on, so the two together build
+  what `--threads` alone does.
+
+```console
+$ $NISH/scripts/build.sh stats.ll $NISH/runtime/runtime-wasm.c \
+    -o stats.wasm --profile wasm-host --opt speed --cpu simd128
+```
+
+`nish --link` does not take either flag yet; link with `build.sh` to use
+them.
+
+### Profiling a wasm module
+
+The `wasm`, `wasm-host` and `wasi` profiles strip the module: no function
+names and no debug information, so a CPU profile shows each function as
+`wasm-function[N]`. Pass `-g` to `build.sh`, and compile the `.ll` with
+`nish -g` for your own source lines too, and the link keeps the module's
+`name` section and its DWARF:
+
+```console
+$ nish stats.ts --target wasm32 -g --emit-dts stats.d.ts -o stats.ll
+$ $NISH/scripts/build.sh -g stats.ll $NISH/runtime/runtime-wasm.c \
+    -o stats.wasm --profile wasm-host
+```
+
+Then `node --cpu-prof` on the page's code, or the browser's Performance
+panel, names each Nish function, and devtools can step through the `.ts`
+source. With `wasm-opt` on `PATH`, `-g` still runs it, as `wasm-opt -Oz -g`,
+which keeps the names and carries the DWARF through its passes, so you
+profile the code a plain build ships, functions it inlines included; the
+build line says `wasm-opt -Oz -g`. `--strip-target-features` runs as before.
+`--inline` writes the `-g` module's bytes, names and DWARF included. A `-g`
+module is several times larger, so ship the build without `-g`; without it,
+the module is the same bytes as before.
 
 With Vite, `nish/vite` does all of this in `vite build`:
 
@@ -749,6 +805,8 @@ try {
   module. A taken slot is reused by a later `add`.
 - **`ringOver(memory, entry)`** is the page's half of a ring the program
   keeps with `nish/host/ring`.
+- **`byteRingOver(memory, entry)`** is the page's half of a byte ring: the
+  same, for whole messages of bytes.
 - **`reportPanic`** is the default `onPanic`.
 
 ```ts
@@ -805,6 +863,57 @@ requestAnimationFrame(function frame() {
   game.tick();
   requestAnimationFrame(frame);
 });
+```
+
+A byte ring passes whole messages of bytes the same way. The program
+declares a `Uint8Array(8 + N)` (two four-byte counts, then `N` slots) and
+uses `byteRingPush`, `byteRingShift`, `byteRingPeekLength` and
+`byteRingFree` on it; the page wraps the same storage with `byteRingOver`,
+whose `push`, `shift`, `peekLength()`, `free()` and `capacity` agree with
+them. Each message is queued as a record: its length in four bytes, then its
+bytes, so a message of `n` bytes takes `4 + n` slots and an empty message is
+a record too.
+
+- `byteRingPush(ring, src, at, n)` puts the `n` bytes of `src` from `at` as
+  one record and answers `true`, or changes nothing and answers `false` when
+  the record does not fit. The page's `push(record)` takes a `Uint8Array`.
+- `byteRingShift(ring, dst, at)` copies the next record into `dst` from `at`
+  and answers its length. It answers -1 when the ring is empty, and -2 when
+  `dst` is too short from `at`: the record stays queued, so read it again
+  with a longer `dst`. The page's `shift(dst, at)` answers the same.
+- `byteRingPeekLength(ring)` answers the next record's length (or -1) without
+  taking it, which is how to size `dst`.
+- `byteRingFree(ring)` answers the longest record that fits now, or -1 when
+  not even an empty one does.
+
+Either side can write anything into the storage, so a reader does not trust
+it: a record whose length is more than the bytes waiting makes `shift` empty
+the ring and answer -3 (`peekLength` answers -3 and changes nothing). A
+message is never split or joined, and no read or write leaves the slots.
+
+```ts
+// chat.ts
+import { byteRingShift } from "nish/host/ring";
+import { show } from "./web/host.ts";
+
+const INBOX = new Uint8Array(8 + 4096);
+const LINE = new Uint8Array(1024);
+
+export const tick = (): void => {
+  let n = byteRingShift(INBOX, LINE, 0);
+  while (n >= 0) {
+    show(LINE, 0, toU32(n));
+    n = byteRingShift(INBOX, LINE, 0);
+  }
+};
+```
+
+```js
+import { byteRingOver } from "nish/page";
+
+const chat = loadSync(bytes);
+const inbox = byteRingOver(chat.memory, chat.layout.INBOX);
+socket.onmessage = (e) => inbox.push(new Uint8Array(e.data));
 ```
 
 ### A whole page: `examples/wasm-arena`

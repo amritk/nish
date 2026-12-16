@@ -5,9 +5,9 @@ function main(): i32 -> @nish_main [exported entry]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: via nish_write_bytes
   calls: nish_arena_mark nish_arena_release nish_array_grow nish_panic_slice nish_str_new nish_write nish_write_bytes nish_write_file nish_write_file_bytes
-  stackSites=2 stackLocals=1
+  stackSites=3 stackLocals=2
   local +0:9 bytes: u8[] (const)
   local +1:12 i: i32 (let)
   local +4:9 sent: i32 (const)
   local +5:9 text: string (const)
-  local +10:9 filed: i32 (const)
+  local +10:9 filed: Result<void, i32> (const)

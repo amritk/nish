@@ -25,8 +25,10 @@ call `walk.missType()`, never take the "not bound" branch.
 ## Definition of done
 
 Locally, before pushing: `npm run check`, `npm run lint`, and
-`node tests/run.js <filter>` for every section or program the change touches
-(plus the `src/` runs below). **The full-suite gate is CI**: every
+`node tests/run.js <filter>` for every section or program the change touches;
+a change to `src/` adds `node tests/run.js performance` and
+`WASI_SYSROOT=/usr node tests/run.js wasi`, because CI's performance ratchet
+fails on any new index `src/bounds.ts` cannot prove (#3056, #3076). **The full-suite gate is CI**: every
 `test (…, shard N/9)` row green on the current head, each shard's summary read
 for its skip count like a local run (`AGENTS.md` → "Trusting a test run"). Run
 the whole `npm test` locally only when the change is to the suite itself
@@ -102,6 +104,12 @@ that a `tests/link` case or `tests/run.js` check is cited for, land with a
 case that fails when that branch or change is reverted: run it once with the
 change reverted before citing it.
 
+**A gfx check kills a mutant.** A behaviour a `tests/gfx/checks/*.js` check
+is written for (an ease, a hysteresis, a pinned scale, a reached guard in
+`runtime/page-gfx.mjs`) lands with a mutant entry in that check file that
+removes it and expects the check to fail; a guard no mutant fails is recorded
+as untested in `docs/security/gfx.md`, never cited as covered.
+
 **A record states only what its code or its recorded run does.** In
 `docs/security/*.md` and `docs/BENCHMARKS.md`, check each "only", "cannot"
 and "never" against the code's real match (a seccomp row matches syscall
@@ -116,6 +124,11 @@ adds to those files or to a WP design note greps every `check(...)` string it
 cites in `tests/run.js`, recomputes every figure from its source (the budget
 constant, the script's printed output, the recorded run), and states in its
 body how many it checked.
+
+A `bench/*/README.md` that records a measurement follows the same rules as
+`docs/BENCHMARKS.md`: each table names a commit `main` can reach, each "inside
+the band" is checked against the band the run printed, and a mean over unlike
+events (a checkpoint and a plain commit) is not quoted as a typical cost.
 
 **A bound a record lists names the check that fails without it.** A new
 row in `docs/security/*.md` that states a limit (a cap, a freed buffer, a
@@ -143,6 +156,19 @@ says so. A claimed gain names its callers, found with `git grep` through
 every wrapper, and a stage's gate names a bench that reaches the changed
 function.
 
+**A claimed gain can be rerun from `main`.** A bench a PR cites for a before/after figure takes `--base <compiler>` (as `bench/json-fields/run.mjs` does). The PR body names the CPU model and both sides by commits `main` can reach. A claim made for each change separately needs a switch for each change, because a squash merge drops the commits that separated them.
+
+**A perf PR's body carries its own numbers.** For each claim, kept or
+rejected, the body gives the interleaved table itself: the rounds (5 or
+more), each side's median and spread, the A-vs-A band and the CPU target. A
+one-round run is never the evidence, and a pointer to `docs/BENCHMARKS.md`
+does not replace the table. The body also says "No API change" or links the
+migration note.
+
+**A settled follow-up links its answer.** A PR that settles a
+`docs/BENCHMARKS.md` follow-up bullet edits that bullet to link the new
+section.
+
 **A `std/` resource owns its native handle and closes with `using`.** With
 one owner it holds the object directly, a pointer natively and a `HostHandle`
 on `wasm32`, as a [handle class](docs/LANGUAGE.md#a-handle-class-a-class-that-owns-a-cptr):
@@ -158,6 +184,11 @@ tolerance; a fall only prints a note, and `--instructions --update` locks the
 gain in. `--update` refuses a rise unless `--raise <row> --why <text>` names
 it, which records a `raises` entry; `scripts/instruction-raises.mjs` fails a
 raise with no entry.
+
+In a cloud session, `node bench/run.mjs --instructions --check` is read
+against the same check run at the base commit in the same container, never
+against `bench/instructions.json` alone: the container's counts drift from the
+committed baseline with no source change.
 
 A public declaration of `std/` or `runtime/nish.d.ts` lands with a doc
 comment, a `@param` per parameter and a `@returns` for a non-`void` return:
@@ -229,6 +260,12 @@ with its `docs/wp7-runtime.md` row.
 runner hands node: it proves behaviour by the exit status of a helper it
 builds, never by a tool's message text or the test process's own descriptor
 count ([`.claude/testing.md`](.claude/testing.md#checks-that-spawn-a-process)).
+
+**A check that starts a server, a browser or a child process bounds every wait.**
+In `tests/run.js` and the harnesses it spawns, every `spawnSync` has a `timeout`
+and every awaited connect, message or close has a deadline that fails the check
+by name: a hang is a red check, never a stuck shard
+([`.claude/testing.md`](.claude/testing.md#checks-that-spawn-a-process)).
 
 **Generated goldens are regenerated, never edited or merged by hand.**
 `tests/self/goldens/checked/` (one file per module) moves with any change to

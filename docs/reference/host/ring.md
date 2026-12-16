@@ -6,6 +6,10 @@ A single-producer, single-consumer ring of `i32` words over module storage, shar
 
 ```ts
 import {
+  byteRingFree,
+  byteRingPeekLength,
+  byteRingPush,
+  byteRingShift,
   ringCapacity,
   ringClear,
   ringFree,
@@ -32,6 +36,30 @@ export const tick = (): void => {
 </scalar-code-group>
 
 <scalar-grid cols="2">
+
+<scalar-card title="byte​Ring​Free" icon="phosphor/regular/function" href="#byteringfree">
+
+The longest record `byteRingPush` would take now: the free bytes less the four a record's length takes.
+
+</scalar-card>
+
+<scalar-card title="byte​Ring​Peek​Length" icon="phosphor/regular/function" href="#byteringpeeklength">
+
+The length of the record `byteRingShift` would take next.
+
+</scalar-card>
+
+<scalar-card title="byte​Ring​Push" icon="phosphor/regular/function" href="#byteringpush">
+
+Puts the `n` bytes of `src` from `at` at the tail as one record, or changes nothing when the record does not fit or the range does not lie in `src`.
+
+</scalar-card>
+
+<scalar-card title="byte​Ring​Shift" icon="phosphor/regular/function" href="#byteringshift">
+
+Takes the record at the head into `dst` from `at`.
+
+</scalar-card>
 
 <scalar-card title="ring​Capacity" icon="phosphor/regular/function" href="#ringcapacity">
 
@@ -93,7 +121,140 @@ bounds: each count is reduced modulo twice the capacity before it is used,
 and a size past the capacity reads as full, so `ringPush` refuses and
 `ringShift` takes words until the counts agree again.
 
+The **byte ring** carries whole variable-length messages through one `u8[]`
+of module storage (`byteRingPush`, `byteRingShift`, `byteRingPeekLength`,
+`byteRingFree`). Bytes 0 to 3 are the head and bytes 4 to 7 the tail, each
+little-endian and a count of bytes kept modulo twice the capacity (the
+length less eight). A record is its length as four little-endian bytes and
+then its bytes, and either part wraps at the end of the slots. The same
+guarantee holds: counts are reduced before use, and a record length past
+what is waiting reads as a corrupt ring, which the reader empties.
+`nish/page`'s `byteRingOver` is the page's half.
+
 ## Functions
+
+### byteRingFree
+
+The longest record `byteRingPush` would take now: the free bytes less the
+four a record's length takes.
+
+```ts
+const byteRingFree: (ring: u8[]) => i32
+```
+
+<scalar-field name="ring" type="u8[]" required>
+
+the ring's storage: head, tail, then its slots
+
+</scalar-field>
+
+<scalar-field name="returns" type="i32">
+
+the longest record that fits, or -1 when not even an empty one does
+
+</scalar-field>
+
+### byteRingPeekLength
+
+The length of the record `byteRingShift` would take next. It changes
+nothing, a corrupt ring included: `byteRingShift` is what empties one.
+
+```ts
+const byteRingPeekLength: (ring: u8[]) => i32
+```
+
+<scalar-field name="ring" type="u8[]" required>
+
+the ring's storage: head, tail, then its slots
+
+</scalar-field>
+
+<scalar-field name="returns" type="i32">
+
+the next record's length, -1 when the ring is empty, or -3 when
+  what waits is not a record
+
+</scalar-field>
+
+### byteRingPush
+
+Puts the `n` bytes of `src` from `at` at the tail as one record, or changes
+nothing when the record does not fit or the range does not lie in `src`.
+
+```ts
+const byteRingPush: (
+  ring: u8[],
+  src: readonly u8[],
+  at: i32,
+  n: i32,
+) => boolean
+```
+
+<scalar-field name="ring" type="u8[]" required>
+
+the ring's storage: head, tail, then its slots
+
+</scalar-field>
+
+<scalar-field name="src" type="readonly u8[]" required>
+
+the array the record's bytes are read from
+
+</scalar-field>
+
+<scalar-field name="at" type="i32" required>
+
+where in `src` the record starts
+
+</scalar-field>
+
+<scalar-field name="n" type="i32" required>
+
+the record's length in bytes; 0 puts an empty record
+
+</scalar-field>
+
+<scalar-field name="returns" type="boolean">
+
+true when the record was put, false when it was not
+
+</scalar-field>
+
+### byteRingShift
+
+Takes the record at the head into `dst` from `at`. A record `dst` cannot
+hold from there stays queued. Where the other side wrote a length past what
+is waiting the ring is corrupt: it is emptied, and nothing is copied.
+
+```ts
+const byteRingShift: (ring: u8[], dst: u8[], at: i32) => i32
+```
+
+<scalar-field name="ring" type="u8[]" required>
+
+the ring's storage: head, tail, then its slots
+
+</scalar-field>
+
+<scalar-field name="dst" type="u8[]" required>
+
+the array the record's bytes are copied into
+
+</scalar-field>
+
+<scalar-field name="at" type="i32" required>
+
+where in `dst` the first byte goes
+
+</scalar-field>
+
+<scalar-field name="returns" type="i32">
+
+the record's length in bytes, -1 when the ring is empty, -2 when
+  `dst` from `at` is too short for the record, or -3 when the ring was
+  corrupt
+
+</scalar-field>
 
 ### ringCapacity
 

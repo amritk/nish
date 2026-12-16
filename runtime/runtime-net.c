@@ -50,10 +50,1131 @@
  * rows and run by its `runtime-net (macos-latest)` job: tests/runtime-test.c and
  * the `net_` sections of tests/run.js, on a mac. A WASI build has none of this (the checker refuses
  * every `nish:net` call on wasm but `netMss`, folded to -1), so the file is empty.
+ *
+ * Windows (WP79 S4, docs/wp79-windows-target.md §3, §4.8) has a branch of its
+ * own below, on Winsock 2: `WSAStartup` once, at the first socket; sockets
+ * made with `WSA_FLAG_NO_HANDLE_INHERIT`; the readiness loop a table of
+ * sockets handed to one `WSAPoll` per wait; Winsock's errors translated to the
+ * same Linux numbers; the batched UDP calls a loop of single sends and
+ * receives; `unixSocketPair` a listener, a connect and an accept on a fresh
+ * `AF_UNIX` path; and descriptor passing, peer credentials, `SO_REUSEPORT`
+ * and the io_uring flags -95. docs/security/runtime.md's RT-W rows record
+ * each difference.
  */
 #if defined(__wasi__) || defined(__wasm__)
 /* ISO C wants at least one declaration in a translation unit. */
 typedef int nish_net_unused;
+#elif defined(_WIN32)
+/* Windows: Winsock 2, every call below answering in Linux's numbering
+   (`nish_net_err`). A socket is a `SOCKET` handle, a multiple of four, and is
+   handed to the language as its low 32 bits; one above `INT32_MAX` is closed
+   and answered -24, so every descriptor a program holds names a handle. A
+   poll loop is no kernel object but an entry in `nish_loops`, named
+   `(index << 2) | 3`, a value no handle takes, so `netClose` tells the two
+   apart and a loop id passed where a socket belongs is `WSAENOTSOCK`, -9
+   (docs/security/runtime.md, RT-W1). docs/wp79-windows-target.md §3. */
+#include <winsock2.h>
+#include <ws2tcpip.h>
+#include <mswsock.h>
+#include <mstcpip.h>
+#include <afunix.h>
+#include <windows.h>
+#include <bcrypt.h>
+#include <iphlpapi.h>
+#include <limits.h>
+#include <stddef.h>
+#include <stdint.h>
+#include <stdlib.h>
+#include <string.h>
+#include "nish.h"
+
+/* The bytes an address takes in a caller's `u8[]`. */
+#define NISH_ADDR_BYTES 18
+
+/* Winsock's number for the option (ws2ipdef.h), which mingw's headers do not
+   name. */
+#ifndef TCP_MAXSEG
+#define TCP_MAXSEG 4
+#endif
+
+/* One buffer big enough for any family this file uses. */
+typedef union nish_sockaddr {
+  struct sockaddr sa;
+  struct sockaddr_in v4;
+  struct sockaddr_in6 v6;
+  struct sockaddr_un un;
+} nish_sockaddr;
+
+/* The first twelve bytes of an IPv4-mapped IPv6 address. */
+static const unsigned char nish_mapped_prefix[12] = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0xff, 0xff};
+
+/* A descriptor the language holds as the handle it names. */
+#define NISH_SOCK(fd) ((SOCKET)(uint32_t)(fd))
+
+/* A Winsock error as the language answers it: the Linux number of the same
+   condition, so std/net's loops branch on one set of values everywhere. A
+   non-blocking connect that has started is `WSAEWOULDBLOCK` here, and the
+   callers that expect it test for it before this. `WSAENOTSOCK` is -9, not
+   Linux's -88: a descriptor here is a socket or a loop id, so a value that is
+   neither is one closed or never opened, which Linux answers -9. Anything
+   unlisted is -5. */
+static int32_t nish_net_err(int e) {
+  switch (e) {
+  case WSAEWOULDBLOCK: return -11;
+  case WSAEINPROGRESS: return -115;
+  case WSAECONNRESET: return -104;
+  case WSAECONNABORTED: return -104;
+  case WSAESHUTDOWN: return -32;
+  case WSAEADDRINUSE: return -98;
+  case WSAECONNREFUSED: return -111;
+  case WSAETIMEDOUT: return -110;
+  case WSAENOTSOCK: return -9;
+  case WSAENOTCONN: return -107;
+  case WSAEINVAL: return -22;
+  case WSAEAFNOSUPPORT: return -97;
+  case WSAEMFILE: return -24;
+  case WSAEOPNOTSUPP: return -95;
+  case WSAEBADF: return -9;
+  case WSAENAMETOOLONG: return -36;
+  case WSAEACCES: return -13;
+  case WSAEADDRNOTAVAIL: return -99;
+  case WSAENETUNREACH: return -101;
+  case WSAEHOSTUNREACH: return -113;
+  case WSAEISCONN: return -106;
+  case WSAEMSGSIZE: return -90;
+  case WSAENOBUFS: return -105;
+  case WSAEFAULT: return -14;
+  /* Winsock not started: every entry that takes a socket starts it first
+     (`nish_net_sock`), so this is a start-up that failed, before which no
+     socket can exist, and the descriptor is one never opened. */
+  case WSANOTINITIALISED: return -9;
+  default: return -5;
+  }
+}
+
+/* The same for a call that has just failed. */
+static int32_t nish_net_fail(void) { return nish_net_err(WSAGetLastError()); }
+
+/* `WSAStartup`, once per process, before the first socket: `InitOnce` makes a
+   second caller wait for the first, and the version asked for is 2.2. A
+   refusal is remembered and every socket the process asks for is -5. The
+   matching `WSACleanup` is never called: the process's exit releases it. */
+static INIT_ONCE nish_wsa_once = INIT_ONCE_STATIC_INIT;
+static int nish_wsa_ok;
+
+static BOOL CALLBACK nish_wsa_init(PINIT_ONCE once, PVOID param, PVOID *ctx) {
+  (void)once;
+  (void)param;
+  (void)ctx;
+  WSADATA d;
+  nish_wsa_ok = WSAStartup(MAKEWORD(2, 2), &d) == 0;
+  return TRUE;
+}
+
+/* Starts Winsock if nothing has yet: 1 when it is up. */
+static int nish_wsa(void) {
+  InitOnceExecuteOnce(&nish_wsa_once, nish_wsa_init, NULL, NULL);
+  return nish_wsa_ok;
+}
+
+/* 1 when `fd` may name a socket and Winsock is up, so a Winsock call may be
+   made with it; every exported function that takes a socket asks this before
+   its first Winsock call, and answers -9 when it is 0. A Winsock call made
+   before `WSAStartup` fails with `WSANOTINITIALISED`, so without the start
+   here a program whose first call takes a descriptor (`netRead` on a value
+   it never opened) is not answered as the other platforms answer it. A loop
+   id (`(fd & 3) == 3`) is never a socket: the kernel ignores a handle's two
+   low bits, so loop id `(i << 2) | 3` names the same object as socket handle
+   `i << 2`, and handing it to Winsock would read or write that socket (RT-W9).
+   A negative value is no handle Winsock hands out. */
+static int nish_net_sock(int32_t fd) { return fd >= 0 && (fd & 3) != 3 && nish_wsa(); }
+
+/* A new socket that no child process inherits (`WSA_FLAG_NO_HANDLE_INHERIT`,
+   set as it is made, so no `spawn` on another thread can catch it between
+   two calls), still blocking, or `INVALID_SOCKET` with the error set. */
+static SOCKET nish_net_raw(int af, int type) {
+  InitOnceExecuteOnce(&nish_wsa_once, nish_wsa_init, NULL, NULL);
+  if (!nish_wsa_ok) {
+    WSASetLastError(WSASYSNOTREADY);
+    return INVALID_SOCKET;
+  }
+  return WSASocketW(af, type, 0, NULL, 0, WSA_FLAG_OVERLAPPED | WSA_FLAG_NO_HANDLE_INHERIT);
+}
+
+/* `s` made non-blocking and handed out as a descriptor, or closed and the
+   failure answered. */
+static int32_t nish_net_own(SOCKET s) {
+  if (s == INVALID_SOCKET) return nish_net_fail();
+  u_long on = 1;
+  if ((uint64_t)s > INT32_MAX) {
+    closesocket(s);
+    return -24;
+  }
+  if (ioctlsocket(s, FIONBIO, &on) != 0) {
+    int32_t e = nish_net_fail();
+    closesocket(s);
+    return e;
+  }
+  return (int32_t)s;
+}
+
+/* A numeric host into the 16 address bytes: an IPv4 dotted quad as its mapped
+   form, or an IPv6 literal. No name resolution. 1 when it parsed. A string
+   with a NUL inside is not a literal, however the part before it reads.
+   `inet_pton` needs `WSAStartup` like every Winsock call. */
+static int nish_net_parse(const nish_str *s, unsigned char a[16]) {
+  const char *host = s->data;
+  if (strlen(host) != s->len) return 0;
+  InitOnceExecuteOnce(&nish_wsa_once, nish_wsa_init, NULL, NULL);
+  if (inet_pton(AF_INET, host, a + 12) == 1) {
+    memcpy(a, nish_mapped_prefix, 12);
+    return 1;
+  }
+  return inet_pton(AF_INET6, host, a) == 1;
+}
+
+/* `a` and `port` as a socket address of the family `v4` names. */
+static int nish_net_sockaddr(nish_sockaddr *s, const unsigned char a[16], int32_t port, int v4) {
+  memset(s, 0, sizeof *s);
+  if (v4) {
+    s->v4.sin_family = AF_INET;
+    s->v4.sin_port = htons((uint16_t)port);
+    memcpy(&s->v4.sin_addr, a + 12, 4);
+    return sizeof s->v4;
+  }
+  s->v6.sin6_family = AF_INET6;
+  s->v6.sin6_port = htons((uint16_t)port);
+  memcpy(&s->v6.sin6_addr, a, 16);
+  return sizeof s->v6;
+}
+
+/* A socket address into a caller's 18 bytes, as on the other platforms. */
+static void nish_net_put(nish_array *out, const nish_sockaddr *s, int n) {
+  unsigned char *p = (unsigned char *)out->data;
+  uint16_t port = 0;
+  memset(p, 0, NISH_ADDR_BYTES);
+  if (n >= (int)sizeof s->v4 && s->sa.sa_family == AF_INET) {
+    memcpy(p, nish_mapped_prefix, 12);
+    memcpy(p + 12, &s->v4.sin_addr, 4);
+    port = s->v4.sin_port;
+  } else if (n >= (int)sizeof s->v6 && s->sa.sa_family == AF_INET6) {
+    memcpy(p, &s->v6.sin6_addr, 16);
+    port = s->v6.sin6_port;
+  }
+  memcpy(p + 16, &port, 2);
+}
+
+int32_t nish_net_address(nish_array *out, const nish_str *host, int32_t port) {
+  unsigned char a[16];
+  if (out->len < NISH_ADDR_BYTES || (uint32_t)port > 65535 || !nish_net_parse(host, a)) return -22;
+  unsigned char *p = (unsigned char *)out->data;
+  memcpy(p, a, 16);
+  p[16] = (unsigned char)(port >> 8);
+  p[17] = (unsigned char)(port & 255);
+  return 0;
+}
+
+int32_t nish_net_local_port(int32_t fd) {
+  if (!nish_net_sock(fd)) return -9;
+  nish_sockaddr s;
+  int n = sizeof s;
+  if (getsockname(NISH_SOCK(fd), &s.sa, &n) != 0) return nish_net_fail();
+  return ntohs(s.sa.sa_family == AF_INET ? s.v4.sin_port : s.v6.sin6_port);
+}
+
+/* A socket of `type` bound to a numeric host and port, or the failure, as on
+   the other platforms, but a stream gets `SO_EXCLUSIVEADDRUSE` where they set
+   `SO_REUSEADDR`: Windows' `SO_REUSEADDR` lets another socket bind the same
+   port and take its connections, and the exclusive flag refuses that, while
+   a port in TIME_WAIT still binds (RT-W2). A datagram socket gets
+   `SIO_UDP_CONNRESET` off, so a port-unreachable ICMP reply to one send does
+   not fail the next receive with a reset (RT-W3). `opts` bit 1
+   (`SO_REUSEPORT`) never reaches here: its callers answer -95 first. */
+static int32_t nish_net_bound(const nish_str *host, int32_t port, int type, int32_t arg, int32_t opts) {
+  unsigned char a[16];
+  if ((uint32_t)port > 65535 || !nish_net_parse(host, a)) return -22;
+  int v4 = memcmp(a, nish_mapped_prefix, 12) == 0;
+  SOCKET s = nish_net_raw(v4 ? AF_INET : AF_INET6, type);
+  static const unsigned char any[16];
+  if (s == INVALID_SOCKET && WSAGetLastError() == WSAEAFNOSUPPORT && memcmp(a, any, 16) == 0) {
+    v4 = 1;
+    s = nish_net_raw(AF_INET, type);
+  }
+  int32_t fd = nish_net_own(s);
+  if (fd < 0) return fd;
+  int one = 1;
+  int zero = 0;
+  int bad = 0;
+  setsockopt(s, IPPROTO_IPV6, IPV6_V6ONLY, (const char *)&zero, sizeof zero);
+  if (type == SOCK_STREAM) {
+    bad |= setsockopt(s, SOL_SOCKET, SO_EXCLUSIVEADDRUSE, (const char *)&one, sizeof one);
+    if (opts & 2) bad |= setsockopt(s, IPPROTO_TCP, TCP_NODELAY, (const char *)&one, sizeof one);
+  } else {
+    BOOL off = FALSE;
+    DWORD got = 0;
+    bad |= WSAIoctl(s, SIO_UDP_CONNRESET, &off, sizeof off, NULL, 0, &got, NULL, NULL);
+  }
+  nish_sockaddr sa;
+  int n = nish_net_sockaddr(&sa, a, port, v4);
+  if (bad != 0 || bind(s, &sa.sa, n) != 0 || (type == SOCK_STREAM && listen(s, arg) != 0)) {
+    int32_t e = nish_net_fail();
+    closesocket(s);
+    return e;
+  }
+  return fd;
+}
+
+int32_t nish_tcp_listen(const nish_str *host, int32_t port, int32_t backlog) {
+  return nish_net_bound(host, port, SOCK_STREAM, backlog, 0);
+}
+
+/* `tcpListenFlags`: the same checks as the other platforms, then -95 for
+   `SO_REUSEPORT` (flag 1) and the CPU steering that needs it (flag 4):
+   Windows has no port shared between listeners that the kernel balances,
+   and its `SO_REUSEADDR` is the hijack `nish_net_bound` refuses. Flag 32
+   needs flag 1, so it is -95 too; flags 8 and 16 ask for an io_uring ring and
+   change nothing, as on Darwin (wp79 §3.2). */
+int32_t nish_tcp_listen_flags(const nish_str *host, int32_t port, int32_t backlog, int32_t flags) {
+  if ((uint32_t)flags > 63 || (flags & 5) == 4 || (flags & 24) == 16 || ((flags & 32) && (flags & 9) != 9))
+    return -22;
+  if (flags & 5) return -95;
+  return nish_net_bound(host, port, SOCK_STREAM, backlog, flags & 7);
+}
+
+int32_t nish_net_ring_state(void) { return -95; }
+
+int32_t nish_net_ring_premake(int32_t n, int32_t *fds) {
+  (void)n;
+  (void)fds;
+  return -95;
+}
+
+/* `tcpAccept(fd, peer)`. An accepted socket inherits the listener's
+   attributes, non-inheritance included, but not its non-blocking mode, so it
+   is set again. A connection the peer reset before it was taken is
+   `WSAECONNRESET` here, where Linux drops it from the queue unseen; it is
+   answered -103, the abort serve() retries on, so one reset never stops an
+   accept loop (RT-W4). */
+int32_t nish_tcp_accept(int32_t fd, nish_array *peer) {
+  if (peer->len < NISH_ADDR_BYTES) return -22;
+  if (!nish_net_sock(fd)) return -9;
+  nish_sockaddr s;
+  int n = sizeof s;
+  SOCKET c = accept(NISH_SOCK(fd), &s.sa, &n);
+  if (c == INVALID_SOCKET) {
+    int e = WSAGetLastError();
+    return e == WSAECONNRESET || e == WSAECONNABORTED ? -103 : nish_net_err(e);
+  }
+  int32_t r = nish_net_own(c);
+  if (r < 0) return r;
+  int on = 0;
+  int len = sizeof on;
+  if (getsockopt(NISH_SOCK(fd), IPPROTO_TCP, TCP_NODELAY, (char *)&on, &len) == 0 && on &&
+      setsockopt(c, IPPROTO_TCP, TCP_NODELAY, (const char *)&on, sizeof on) != 0) {
+    int32_t e = nish_net_fail();
+    closesocket(c);
+    return e;
+  }
+  nish_net_put(peer, &s, n);
+  return r;
+}
+
+int32_t nish_net_read(int32_t fd, nish_array *buf, int64_t off, int64_t len) {
+  if (!nish_net_sock(fd)) return -9;
+  int n = recv(NISH_SOCK(fd), buf->data + off, len > INT_MAX ? INT_MAX : (int)len, 0);
+  return n < 0 ? nish_net_fail() : n;
+}
+
+int32_t nish_net_write(int32_t fd, const nish_array *buf, int64_t off, int64_t len) {
+  if (!nish_net_sock(fd)) return -9;
+  int n = send(NISH_SOCK(fd), buf->data + off, len > INT_MAX ? INT_MAX : (int)len, 0);
+  return n < 0 ? nish_net_fail() : n;
+}
+
+int32_t nish_net_write2(int32_t fd, const nish_array *a, int64_t aoff, int64_t alen, const nish_array *b,
+                        int64_t boff, int64_t blen) {
+  if (!nish_net_sock(fd)) return -9;
+  if (blen > (int64_t)INT32_MAX - alen) blen = (int64_t)INT32_MAX - alen;
+  WSABUF v[2] = {{(ULONG)alen, a->data + aoff}, {(ULONG)blen, b->data + boff}};
+  DWORD sent = 0;
+  if (WSASend(NISH_SOCK(fd), v, 2, &sent, 0, NULL, NULL) != 0) return nish_net_fail();
+  return (int32_t)sent;
+}
+
+/* `SD_RECEIVE`, `SD_SEND` and `SD_BOTH` are 0, 1 and 2, as the SHUT_ names. */
+int32_t nish_net_shutdown(int32_t fd, int32_t how) {
+  if ((uint32_t)how > 2) return -22;
+  if (!nish_net_sock(fd)) return -9;
+  return shutdown(NISH_SOCK(fd), how) != 0 ? nish_net_fail() : 0;
+}
+
+/* The poll loops. One per `pollCreate`, each a table of the sockets it
+   watches; `pollWait` hands the watched ones to one `WSAPoll`. Windows has
+   readiness only through `WSAPoll` or `select`, and IOCP's completions do not
+   fit std/net's readiness loop (wp79 §4.8). `WSAPoll` on Windows before 10
+   2004 never reported a connect that failed, which is why the minimum is
+   2004 (§1). The table is the runtime's, behind `nish_loops_lock`. */
+typedef struct nish_poll_entry {
+  SOCKET s;
+  int32_t events;
+  int32_t token;
+} nish_poll_entry;
+
+typedef struct nish_poll_loop {
+  int used;
+  nish_poll_entry *e;
+  int32_t n, cap;
+  /* Where the next wait starts reporting, so one busy socket at the front of
+     the table cannot keep every later one from being answered. */
+  int32_t start;
+} nish_poll_loop;
+
+static nish_poll_loop *nish_loops;
+static int32_t nish_nloops;
+static SRWLOCK nish_loops_lock = SRWLOCK_INIT;
+
+/* The most events one wait reports, as on the other platforms. */
+#define NISH_POLL_CHUNK 256
+
+/* The loop `id` names, or NULL; the caller holds the lock. */
+static nish_poll_loop *nish_poll_loop_at(int32_t id) {
+  if (id < 0 || (id & 3) != 3) return NULL;
+  int32_t i = id >> 2;
+  return i < nish_nloops && nish_loops[i].used ? &nish_loops[i] : NULL;
+}
+
+int32_t nish_poll_create(void) {
+  AcquireSRWLockExclusive(&nish_loops_lock);
+  int32_t i = 0;
+  while (i < nish_nloops && nish_loops[i].used) i++;
+  if (i == nish_nloops) {
+    nish_poll_loop *grown = i < (1 << 28) ? realloc(nish_loops, (size_t)(i + 1) * sizeof *grown) : NULL;
+    if (grown == NULL) {
+      ReleaseSRWLockExclusive(&nish_loops_lock);
+      return -24;
+    }
+    nish_loops = grown;
+    nish_nloops++;
+  }
+  memset(&nish_loops[i], 0, sizeof nish_loops[i]);
+  nish_loops[i].used = 1;
+  ReleaseSRWLockExclusive(&nish_loops_lock);
+  return (i << 2) | 3;
+}
+
+/* Where `s` sits in `L`'s table, or -1. */
+static int32_t nish_poll_find(const nish_poll_loop *L, SOCKET s) {
+  for (int32_t i = 0; i < L->n; i++)
+    if (L->e[i].s == s) return i;
+  return -1;
+}
+
+/* Drops entry `i`, keeping the order of the rest. */
+static void nish_poll_drop(nish_poll_loop *L, int32_t i) {
+  memmove(&L->e[i], &L->e[i + 1], (size_t)(L->n - i - 1) * sizeof L->e[0]);
+  L->n--;
+}
+
+#define NISH_POLL_ADD 1
+#define NISH_POLL_MODIFY 2
+#define NISH_POLL_REMOVE 3
+
+/* `pollAdd`, `pollModify` and `pollRemove`, with epoll's answers: an added
+   socket already there is -17, a modified or removed one that is not is -2,
+   an `events` outside 0..3 is -22 and a descriptor that is no socket -9. */
+static int32_t nish_poll_ctl(int32_t loop, int op, int32_t fd, int32_t events, int32_t token) {
+  if (op != NISH_POLL_REMOVE && (uint32_t)events > 3) return -22;
+  if (!nish_net_sock(fd)) return -9;
+  SOCKET s = NISH_SOCK(fd);
+  if (op == NISH_POLL_ADD) {
+    int type = 0;
+    int len = sizeof type;
+    if (getsockopt(s, SOL_SOCKET, SO_TYPE, (char *)&type, &len) != 0) return nish_net_fail();
+  }
+  int32_t r = 0;
+  AcquireSRWLockExclusive(&nish_loops_lock);
+  nish_poll_loop *L = nish_poll_loop_at(loop);
+  int32_t at = L ? nish_poll_find(L, s) : -1;
+  if (L == NULL) r = -9;
+  else if (op == NISH_POLL_ADD && at >= 0) r = -17;
+  else if (op != NISH_POLL_ADD && at < 0) r = -2;
+  else if (op == NISH_POLL_REMOVE) nish_poll_drop(L, at);
+  else {
+    if (at < 0) {
+      if (L->n == L->cap) {
+        int32_t cap = L->cap ? L->cap * 2 : 16;
+        nish_poll_entry *grown = cap > 0 ? realloc(L->e, (size_t)cap * sizeof *grown) : NULL;
+        if (grown == NULL) r = -12;
+        else {
+          L->e = grown;
+          L->cap = cap;
+        }
+      }
+      if (r == 0) at = L->n++;
+    }
+    if (r == 0) {
+      L->e[at].s = s;
+      L->e[at].events = events;
+      L->e[at].token = token;
+    }
+  }
+  ReleaseSRWLockExclusive(&nish_loops_lock);
+  return r;
+}
+
+int32_t nish_poll_add(int32_t loop, int32_t fd, int32_t events, int32_t token) {
+  return nish_poll_ctl(loop, NISH_POLL_ADD, fd, events, token);
+}
+
+int32_t nish_poll_modify(int32_t loop, int32_t fd, int32_t events, int32_t token) {
+  return nish_poll_ctl(loop, NISH_POLL_MODIFY, fd, events, token);
+}
+
+int32_t nish_poll_remove(int32_t loop, int32_t fd) { return nish_poll_ctl(loop, NISH_POLL_REMOVE, fd, 0, 0); }
+
+/* `pollWait(loop, ready, timeoutMs)`: one `WSAPoll` over every socket the loop
+   watches for something, then up to `NISH_POLL_CHUNK` (token, events) pairs,
+   1 readable, 2 writable, 4 hung up or failed. A loop that watches nothing
+   sleeps the timeout instead, because `WSAPoll` refuses an empty set. The
+   wait itself runs with the lock released, on `WSAPOLLFD`s this call owns:
+   under `--threads` another thread may wait on the same loop, or close it,
+   while `WSAPoll` reads them (RT-W10). */
+int32_t nish_poll_wait(int32_t loop, nish_array *ready, int32_t timeout_ms) {
+  uint64_t room = ready->len / 2;
+  if (room == 0) return -22;
+  int max = room < NISH_POLL_CHUNK ? (int)room : NISH_POLL_CHUNK;
+  AcquireSRWLockExclusive(&nish_loops_lock);
+  nish_poll_loop *L = nish_poll_loop_at(loop);
+  if (L == NULL) {
+    ReleaseSRWLockExclusive(&nish_loops_lock);
+    return -9;
+  }
+  WSAPOLLFD *pfd = NULL;
+  int32_t *tokens = NULL;
+  if (L->n > 0) {
+    pfd = malloc((size_t)L->n * sizeof *pfd);
+    tokens = malloc((size_t)L->n * 2 * sizeof *tokens);
+    if (pfd == NULL || tokens == NULL) {
+      ReleaseSRWLockExclusive(&nish_loops_lock);
+      free(pfd);
+      free(tokens);
+      return -12;
+    }
+  }
+  int32_t k = 0;
+  int32_t first = L->n > 0 ? L->start % L->n : 0;
+  for (int32_t j = 0; j < L->n; j++) {
+    int32_t i = (first + j) % L->n;
+    const nish_poll_entry *E = &L->e[i];
+    if (E->events == 0) continue;
+    pfd[k].fd = E->s;
+    pfd[k].events = (SHORT)(((E->events & 1) ? POLLRDNORM : 0) | ((E->events & 2) ? POLLWRNORM : 0));
+    pfd[k].revents = 0;
+    tokens[2 * k] = E->token;
+    tokens[2 * k + 1] = i;
+    k++;
+  }
+  ReleaseSRWLockExclusive(&nish_loops_lock);
+  if (k == 0) {
+    free(pfd);
+    free(tokens);
+    Sleep(timeout_ms < 0 ? INFINITE : (DWORD)timeout_ms);
+    return 0;
+  }
+  int got = nish_wsa() ? WSAPoll(pfd, (ULONG)k, timeout_ms < 0 ? -1 : timeout_ms) : -2;
+  if (got < 0) {
+    int32_t r = got == -2 ? -5 : nish_net_fail();
+    free(pfd);
+    free(tokens);
+    return r;
+  }
+  int32_t *out = (int32_t *)ready->data;
+  int n = 0;
+  int32_t last = -1;
+  for (int32_t j = 0; j < k && n < max; j++) {
+    SHORT r = pfd[j].revents;
+    if (r == 0) continue;
+    int32_t ev = ((r & (POLLRDNORM | POLLRDBAND)) ? 1 : 0) | ((r & POLLWRNORM) ? 2 : 0) |
+                 ((r & (POLLHUP | POLLERR | POLLNVAL)) ? 4 : 0);
+    out[2 * n] = tokens[2 * j];
+    out[2 * n + 1] = ev;
+    n++;
+    last = tokens[2 * j + 1];
+  }
+  /* The next wait starts after the table entry last reported: `last` is its
+     index in the table, not in `pfd`, which skips the entries that watch
+     nothing. */
+  free(pfd);
+  free(tokens);
+  AcquireSRWLockExclusive(&nish_loops_lock);
+  L = nish_poll_loop_at(loop);
+  if (L != NULL && last >= 0) L->start = last + 1;
+  ReleaseSRWLockExclusive(&nish_loops_lock);
+  return n;
+}
+
+/* No ring sets on Windows: the batch waits are `pollWait`. */
+int32_t nish_poll_wait_batch(int32_t loop, nish_array *ready, int32_t timeout_ms, int32_t min_events,
+                             int32_t max_wait_ms) {
+  (void)min_events;
+  (void)max_wait_ms;
+  return nish_poll_wait(loop, ready, timeout_ms);
+}
+
+int32_t nish_poll_wait_batch_us(int32_t loop, nish_array *ready, int32_t timeout_ms, int32_t min_events,
+                                int32_t max_wait_us) {
+  (void)min_events;
+  (void)max_wait_us;
+  return nish_poll_wait(loop, ready, timeout_ms);
+}
+
+/* `netClose(fd)`. A loop id frees its loop. A socket leaves every loop that
+   watches it first, as epoll forgets a closed descriptor, so a handle Windows
+   hands out again later is never answered under the old token (RT-W5); that
+   costs a scan of every loop's table per close, which a program with a few
+   loops does not notice. */
+int32_t nish_net_close(int32_t fd) {
+  if (fd >= 0 && (fd & 3) == 3) {
+    AcquireSRWLockExclusive(&nish_loops_lock);
+    nish_poll_loop *L = nish_poll_loop_at(fd);
+    if (L != NULL) {
+      free(L->e);
+      memset(L, 0, sizeof *L);
+    }
+    ReleaseSRWLockExclusive(&nish_loops_lock);
+    return L != NULL ? 0 : -9;
+  }
+  SOCKET s = NISH_SOCK(fd);
+  AcquireSRWLockExclusive(&nish_loops_lock);
+  for (int32_t i = 0; i < nish_nloops; i++) {
+    nish_poll_loop *L = &nish_loops[i];
+    if (!L->used) continue;
+    int32_t at = nish_poll_find(L, s);
+    if (at >= 0) nish_poll_drop(L, at);
+  }
+  ReleaseSRWLockExclusive(&nish_loops_lock);
+  return closesocket(s) != 0 ? nish_net_fail() : 0;
+}
+
+/* `netSetOption`: the same whitelist; Windows has no quick-ACK switch, so
+   option 2 is -95, as on Darwin. */
+int32_t nish_net_set_option(int32_t fd, int32_t option, int32_t value) {
+  if (option == 6) return value < 0 ? -22 : -95;
+  int level = SOL_SOCKET;
+  int name;
+  switch (option) {
+  case 1:
+    level = IPPROTO_TCP;
+    name = TCP_NODELAY;
+    break;
+  case 2:
+    return -95;
+  case 3:
+    name = SO_KEEPALIVE;
+    break;
+  case 4:
+    name = SO_SNDBUF;
+    break;
+  case 5:
+    name = SO_RCVBUF;
+    break;
+  default:
+    return -22;
+  }
+  if (!nish_net_sock(fd)) return -9;
+  return setsockopt(NISH_SOCK(fd), level, name, (const char *)&value, sizeof value) != 0 ? nish_net_fail() : 0;
+}
+
+/* `netMss(fd)`: `TCP_MAXSEG` of a connected socket, or -1. */
+int32_t nish_net_mss(int32_t fd) {
+  if (!nish_net_sock(fd)) return -1;
+  nish_sockaddr peer;
+  int len = sizeof peer;
+  if (getpeername(NISH_SOCK(fd), &peer.sa, &len) != 0) return -1;
+  int mss = 0;
+  len = sizeof mss;
+  if (getsockopt(NISH_SOCK(fd), IPPROTO_TCP, TCP_MAXSEG, (char *)&mss, &len) == 0 && len == sizeof mss && mss > 0)
+    return mss;
+  return -1;
+}
+
+/* `tcpConnect(addr)`: a non-blocking connect, whose start is
+   `WSAEWOULDBLOCK` here; any other failure closes the socket. */
+int32_t nish_tcp_connect(const nish_array *addr) {
+  if (addr->len < NISH_ADDR_BYTES) return -22;
+  const unsigned char *p = (const unsigned char *)addr->data;
+  int v4 = memcmp(p, nish_mapped_prefix, 12) == 0;
+  int32_t fd = nish_net_own(nish_net_raw(v4 ? AF_INET : AF_INET6, SOCK_STREAM));
+  if (fd < 0) return fd;
+  SOCKET s = NISH_SOCK(fd);
+  int one = 1;
+  setsockopt(s, IPPROTO_TCP, TCP_NODELAY, (const char *)&one, sizeof one);
+  nish_sockaddr sa;
+  int n = nish_net_sockaddr(&sa, p, (p[16] << 8) | p[17], v4);
+  if (connect(s, &sa.sa, n) != 0 && WSAGetLastError() != WSAEWOULDBLOCK) {
+    int32_t e = nish_net_fail();
+    closesocket(s);
+    return e;
+  }
+  return fd;
+}
+
+int32_t nish_connect_result(int32_t fd) {
+  if (!nish_net_sock(fd)) return -9;
+  int e = 0;
+  int len = sizeof e;
+  if (getsockopt(NISH_SOCK(fd), SOL_SOCKET, SO_ERROR, (char *)&e, &len) != 0) return nish_net_fail();
+  return e == 0 ? 0 : nish_net_err(e);
+}
+
+/* `udpBind`: the same checks, then -95 for every flag: Windows has no
+   `SO_REUSEPORT` (1), no GRO (2) and no reuseport program (4). */
+int32_t nish_udp_bind(const nish_str *host, int32_t port, int32_t flags) {
+  if ((flags & 4) ? (uint32_t)flags > 0xffff || flags < 0x100 || (flags & 0xfb) != 1 : (uint32_t)flags > 3)
+    return -22;
+  if (flags != 0) return -95;
+  return nish_net_bound(host, port, SOCK_DGRAM, flags, 0);
+}
+
+/* The family of the socket `s`, so a mapped IPv4 destination is sent as an
+   IPv4 address from an IPv4 socket and as its mapped form from an IPv6 one. */
+static int nish_net_family(SOCKET s) {
+  nish_sockaddr me;
+  int n = sizeof me;
+  return getsockname(s, &me.sa, &n) == 0 ? me.sa.sa_family : AF_INET6;
+}
+
+/* One datagram to the 18-byte address at `p`, through `s` of family `af`.
+   An IPv6 destination from an IPv4 socket is `WSAEAFNOSUPPORT`, -97, before
+   any `sendto`, as Linux answers it; Winsock's own answer varies. */
+static int nish_net_send_one(SOCKET s, int af, const char *data, int64_t len, const unsigned char *p) {
+  int v4 = af == AF_INET && memcmp(p, nish_mapped_prefix, 12) == 0;
+  if (af == AF_INET && !v4) {
+    WSASetLastError(WSAEAFNOSUPPORT);
+    return -1;
+  }
+  nish_sockaddr sa;
+  int n = nish_net_sockaddr(&sa, p, (p[16] << 8) | p[17], v4);
+  return sendto(s, data, len > INT_MAX ? INT_MAX : (int)len, 0, &sa.sa, n);
+}
+
+/* `udpSendTo`: one `sendto`. Windows has neither UDP segmentation offload
+   for a program to ask for nor an ECN mark it sets per datagram, so a
+   `segment` or `ecn` above 0 is -95, as on Darwin. */
+int32_t nish_udp_send_to(int32_t fd, const nish_array *buf, int64_t off, int64_t len, const nish_array *to,
+                         int32_t segment, int32_t ecn) {
+  if (to->len < NISH_ADDR_BYTES || (uint32_t)segment > 65535 || (uint32_t)ecn > 3) return -22;
+  if (segment > 0 || ecn > 0) return -95;
+  if (!nish_net_sock(fd)) return -9;
+  SOCKET s = NISH_SOCK(fd);
+  int n = nish_net_send_one(s, nish_net_family(s), buf->data + off, len, (const unsigned char *)to->data);
+  return n < 0 ? nish_net_fail() : n;
+}
+
+/* `udpRecvFrom`: one `recvfrom`; `meta` is 0, 0, as on Darwin. A datagram
+   longer than the room is `WSAEMSGSIZE` with the room filled, which Linux
+   answers as the room's length, so it is answered that way here. */
+int32_t nish_udp_recv_from(int32_t fd, nish_array *buf, int64_t off, int64_t len, nish_array *from,
+                           nish_array *meta) {
+  if (from->len < NISH_ADDR_BYTES || meta->len < 2) return -22;
+  if (!nish_net_sock(fd)) return -9;
+  nish_sockaddr s;
+  int n = sizeof s;
+  int room = len > INT_MAX ? INT_MAX : (int)len;
+  int got = recvfrom(NISH_SOCK(fd), buf->data + off, room, 0, &s.sa, &n);
+  if (got < 0) {
+    if (WSAGetLastError() != WSAEMSGSIZE) return nish_net_fail();
+    got = room;
+  }
+  int32_t info[2] = {0, 0};
+  memcpy(meta->data, info, sizeof info);
+  nish_net_put(from, &s, n);
+  return got;
+}
+
+#define NISH_BATCH_MAX 1024
+
+/* Element `i` of an `i32[]`. */
+static int32_t nish_i32_at(const nish_array *a, int32_t i) {
+  int32_t v;
+  memcpy(&v, a->data + (size_t)i * 4, sizeof v);
+  return v;
+}
+
+/* `udpSendBatch`: the same checks as Linux's, every one before the first
+   send; then one `sendto` a datagram, since Winsock has no `sendmmsg`. A
+   failure on the first is answered, on a later one the count sent. */
+int32_t nish_udp_send_batch(int32_t fd, const nish_array *buf, const nish_array *offs, const nish_array *lens,
+                            const nish_array *addrs, const nish_array *addr_offs, const nish_array *segs, int32_t n) {
+  if (n < 0) return -22;
+  if (n > NISH_BATCH_MAX) n = NISH_BATCH_MAX;
+  if (offs->len < (uint64_t)n || lens->len < (uint64_t)n || addr_offs->len < (uint64_t)n || segs->len < (uint64_t)n)
+    return -22;
+  int seg = 0;
+  for (int32_t i = 0; i < n; i++) {
+    int64_t o = nish_i32_at(offs, i), l = nish_i32_at(lens, i), a = nish_i32_at(addr_offs, i);
+    int32_t sg = nish_i32_at(segs, i);
+    if (o < 0 || l < 0 || (uint64_t)(o + l) > buf->len || a < 0 || (uint64_t)(a + NISH_ADDR_BYTES) > addrs->len ||
+        (uint32_t)sg > 65535)
+      return -22;
+    if (sg > 0) seg = 1;
+  }
+  if (seg) return -95;
+  if (!nish_net_sock(fd)) return -9;
+  SOCKET s = NISH_SOCK(fd);
+  int af = n > 0 ? nish_net_family(s) : 0;
+  int32_t done = 0;
+  for (; done < n; done++) {
+    const unsigned char *p = (const unsigned char *)addrs->data + nish_i32_at(addr_offs, done);
+    if (nish_net_send_one(s, af, buf->data + nish_i32_at(offs, done), nish_i32_at(lens, done), p) < 0) {
+      if (done == 0) return nish_net_fail();
+      break;
+    }
+  }
+  return done;
+}
+
+/* `udpRecvBatch`: the same checks, then one `recvfrom` a datagram until one
+   would wait; a failure before the first is answered. */
+int32_t nish_udp_recv_batch(int32_t fd, nish_array *buf, int32_t stride, int32_t n, nish_array *lens,
+                            nish_array *from) {
+  if (n < 0 || stride < 0 || (n > 0 && stride == 0)) return -22;
+  if (n > NISH_BATCH_MAX) n = NISH_BATCH_MAX;
+  if ((uint64_t)n * (uint64_t)stride > buf->len || lens->len < (uint64_t)n ||
+      from->len < (uint64_t)n * NISH_ADDR_BYTES)
+    return -22;
+  if (!nish_net_sock(fd)) return -9;
+  int32_t done = 0;
+  for (; done < n; done++) {
+    nish_sockaddr s;
+    int sl = sizeof s;
+    int got = recvfrom(NISH_SOCK(fd), buf->data + (size_t)done * (size_t)stride, stride, 0, &s.sa, &sl);
+    if (got < 0) {
+      if (WSAGetLastError() != WSAEMSGSIZE) {
+        if (done == 0) return nish_net_fail();
+        break;
+      }
+      got = stride;
+    }
+    int32_t g = got;
+    memcpy(lens->data + (size_t)done * 4, &g, 4);
+    nish_array one = {NISH_ADDR_BYTES, NISH_ADDR_BYTES, from->data + (size_t)done * NISH_ADDR_BYTES};
+    nish_net_put(&one, &s, sl);
+  }
+  return done;
+}
+
+/* A Unix socket's path. Windows' `AF_UNIX` names a file and has no abstract
+   namespace, so a leading `@` is -95, as on Darwin. The bytes go to Winsock
+   as they are; it reads them in the ANSI code page, so a name outside ASCII
+   may name a different file than its UTF-8 spelling would (RT-W6). */
+static int32_t nish_unix_addr(const nish_str *path, struct sockaddr_un *s, int *n) {
+  const char *p = path->data;
+  uint64_t len = path->len;
+  memset(s, 0, sizeof *s);
+  s->sun_family = AF_UNIX;
+  if (len == 0 || strlen(p) != len || (len == 1 && p[0] == '@')) return -22;
+  if (p[0] == '@') return -95;
+  if (len + 1 > sizeof s->sun_path) return -36;
+  memcpy(s->sun_path, p, len);
+  *n = (int)(offsetof(struct sockaddr_un, sun_path) + len + 1);
+  return 0;
+}
+
+/* `unixListen` flag 1 after the path was found taken, as Darwin answers it:
+   nothing there is 0 (bind again), a file that is not a socket's is -17, and
+   a socket's file (a reparse point on Windows) is -95 and left alone, since
+   no probe can tell a dead one from a full backlog. */
+static int32_t nish_unix_stale(const char *path) {
+  DWORD a = GetFileAttributesA(path);
+  if (a == INVALID_FILE_ATTRIBUTES) return GetLastError() == ERROR_FILE_NOT_FOUND ? 0 : -5;
+  return (a & FILE_ATTRIBUTE_REPARSE_POINT) ? -95 : -17;
+}
+
+/* A listening Unix stream socket at `path`. Windows has no mode bits for
+   the socket's file: it takes the ACL its directory hands down, so the
+   directory is the boundary the 0600 of the other platforms draws (RT-W7).
+   A failure after the bind closes the socket and deletes the file. */
+static int32_t nish_unix_bound(const nish_str *path, int32_t backlog, int32_t flags) {
+  if ((uint32_t)flags > 1) return -22;
+  struct sockaddr_un a;
+  int n;
+  int32_t e = nish_unix_addr(path, &a, &n);
+  if (e < 0) return e;
+  int32_t fd = nish_net_own(nish_net_raw(AF_UNIX, SOCK_STREAM));
+  if (fd < 0) return fd;
+  SOCKET s = NISH_SOCK(fd);
+  int bound = bind(s, (struct sockaddr *)&a, n);
+  if (bound != 0 && WSAGetLastError() == WSAEADDRINUSE && (flags & 1)) {
+    int32_t stale = nish_unix_stale(a.sun_path);
+    if (stale != 0) {
+      closesocket(s);
+      return stale;
+    }
+    bound = bind(s, (struct sockaddr *)&a, n);
+  }
+  if (bound != 0) {
+    e = nish_net_fail();
+    closesocket(s);
+    return e;
+  }
+  if (listen(s, backlog) != 0) {
+    e = nish_net_fail();
+    closesocket(s);
+    DeleteFileA(a.sun_path);
+    return e;
+  }
+  return fd;
+}
+
+int32_t nish_unix_listen(const nish_str *path, int32_t backlog, int32_t flags) {
+  return nish_unix_bound(path, backlog, flags);
+}
+
+/* `unixListenMode`: refused at compile time on Windows (wp79 §3.2); a call
+   that gets here anyway is checked as elsewhere, then -95. */
+int32_t nish_unix_listen_mode(const nish_str *path, int32_t backlog, int32_t flags, int32_t mode) {
+  (void)backlog;
+  (void)flags;
+  if ((uint32_t)mode > 0777) return -22;
+  if (path->len > 0 && path->data[0] == '@') return -22;
+  return -95;
+}
+
+int32_t nish_unix_connect(const nish_str *path) {
+  struct sockaddr_un a;
+  int n;
+  int32_t e = nish_unix_addr(path, &a, &n);
+  if (e < 0) return e;
+  int32_t fd = nish_net_own(nish_net_raw(AF_UNIX, SOCK_STREAM));
+  if (fd < 0) return fd;
+  SOCKET s = NISH_SOCK(fd);
+  if (connect(s, (struct sockaddr *)&a, n) != 0 && WSAGetLastError() != WSAEWOULDBLOCK) {
+    e = nish_net_fail();
+    closesocket(s);
+    return e;
+  }
+  return fd;
+}
+
+int32_t nish_unix_accept(int32_t fd) {
+  if (!nish_net_sock(fd)) return -9;
+  SOCKET c = accept(NISH_SOCK(fd), NULL, NULL);
+  return c == INVALID_SOCKET ? nish_net_fail() : nish_net_own(c);
+}
+
+/* `unixSocketPair(1, fds)`: Windows has no `socketpair`, so the pair is a
+   listener on a fresh path in the temporary directory, named from 16 random
+   bytes, one connect and one accept, all blocking, after which the listener
+   is closed and its file deleted. Another process could connect to that
+   path in the moment it exists, so the accepted end's peer process
+   (`SIO_AF_UNIX_GETPEERPID`) must be this one, or both ends are closed and
+   the pair is refused (RT-W8). When the AF_UNIX pair fails for any reason
+   the pair is made over loopback TCP instead (`nish_net_pair_tcp`), which
+   checks its own peer: a Windows without AF_UNIX (before 10 1803, and Wine)
+   takes that form, and so does windows-latest, where the AF_UNIX pair
+   answered -5 for a cause not yet found (docs/security/runtime.md, RT-W8).
+   Kind 2 (`SOCK_SEQPACKET`) does not exist on Windows and is -95. */
+static int32_t nish_net_pair_unix(SOCKET *pc, SOCKET *pd);
+static int32_t nish_net_pair_tcp(SOCKET *pc, SOCKET *pd);
+int32_t nish_unix_socket_pair(int32_t kind, nish_array *fds) {
+  if ((kind != 1 && kind != 2) || fds->len < 2) return -22;
+  if (kind == 2) return -95;
+  SOCKET c = INVALID_SOCKET, d = INVALID_SOCKET;
+  int32_t e = nish_net_pair_unix(&c, &d);
+  if (e != 0) e = nish_net_pair_tcp(&c, &d);
+  if (e != 0) return e;
+  int32_t x = nish_net_own(c);
+  if (x < 0) {
+    closesocket(d);
+    return x;
+  }
+  int32_t y = nish_net_own(d);
+  if (y < 0) {
+    closesocket(c);
+    return y;
+  }
+  int32_t *out = (int32_t *)fds->data;
+  out[0] = x;
+  out[1] = y;
+  return 0;
+}
+
+/* The AF_UNIX pair above: -97 when this Windows has no AF_UNIX, and -5 when
+   the accepted end's peer is another process. */
+static int32_t nish_net_pair_unix(SOCKET *pc, SOCKET *pd) {
+  struct sockaddr_un a;
+  memset(&a, 0, sizeof a);
+  a.sun_family = AF_UNIX;
+  DWORD dir = GetTempPathA(sizeof a.sun_path, a.sun_path);
+  unsigned char r[16];
+  if (dir == 0 || dir + 2 * sizeof r + 6 > sizeof a.sun_path) return -36;
+  if (BCryptGenRandom(NULL, r, sizeof r, BCRYPT_USE_SYSTEM_PREFERRED_RNG) != 0) return -5;
+  char *p = a.sun_path + dir;
+  for (size_t i = 0; i < sizeof r; i++) {
+    *p++ = "0123456789abcdef"[r[i] >> 4];
+    *p++ = "0123456789abcdef"[r[i] & 15];
+  }
+  memcpy(p, ".sock", 6);
+  int n = (int)(offsetof(struct sockaddr_un, sun_path) + strlen(a.sun_path) + 1);
+  SOCKET l = nish_net_raw(AF_UNIX, SOCK_STREAM);
+  if (l == INVALID_SOCKET) return nish_net_fail();
+  int32_t e = 0;
+  SOCKET c = INVALID_SOCKET, d = INVALID_SOCKET;
+  if (bind(l, (struct sockaddr *)&a, n) != 0) {
+    e = nish_net_fail();
+    closesocket(l);
+    return e;
+  }
+  if (listen(l, 1) != 0 || (c = nish_net_raw(AF_UNIX, SOCK_STREAM)) == INVALID_SOCKET ||
+      connect(c, (struct sockaddr *)&a, n) != 0 || (d = accept(l, NULL, NULL)) == INVALID_SOCKET)
+    e = nish_net_fail();
+  closesocket(l);
+  DeleteFileA(a.sun_path);
+  if (e == 0) {
+    ULONG pid = 0;
+    DWORD got = 0;
+    if (WSAIoctl(d, SIO_AF_UNIX_GETPEERPID, NULL, 0, &pid, sizeof pid, &got, NULL, NULL) != 0 ||
+        got != sizeof pid || pid != GetCurrentProcessId())
+      e = -5;
+  }
+  if (e != 0) {
+    if (c != INVALID_SOCKET) closesocket(c);
+    if (d != INVALID_SOCKET) closesocket(d);
+    return e;
+  }
+  *pc = c;
+  *pd = d;
+  return 0;
+}
+
+/* The pair over loopback TCP: a listener on 127.0.0.1 at a port the system
+   picks, held exclusively, one connect and one accept, all blocking. Another
+   process could connect to that port in the moment it listens, so the
+   accepted end's peer address and port must be the connecting end's own, or
+   both ends are closed and the call is -5 (RT-W8): a TCP connection's four
+   addresses are unique, so no other socket can have them. Both ends send
+   at once (`TCP_NODELAY`), as a wake pair needs. */
+static int32_t nish_net_pair_tcp(SOCKET *pc, SOCKET *pd) {
+  struct sockaddr_in a, mine, peer;
+  memset(&a, 0, sizeof a);
+  a.sin_family = AF_INET;
+  a.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+  int n = (int)sizeof a, nm = (int)sizeof mine, np = (int)sizeof peer, one = 1;
+  SOCKET l = nish_net_raw(AF_INET, SOCK_STREAM);
+  if (l == INVALID_SOCKET) return nish_net_fail();
+  int32_t e = 0;
+  SOCKET c = INVALID_SOCKET, d = INVALID_SOCKET;
+  if (setsockopt(l, SOL_SOCKET, SO_EXCLUSIVEADDRUSE, (const char *)&one, sizeof one) != 0 ||
+      bind(l, (struct sockaddr *)&a, n) != 0 || listen(l, 1) != 0 ||
+      getsockname(l, (struct sockaddr *)&a, &n) != 0 ||
+      (c = nish_net_raw(AF_INET, SOCK_STREAM)) == INVALID_SOCKET ||
+      connect(c, (struct sockaddr *)&a, n) != 0 ||
+      (d = accept(l, (struct sockaddr *)&peer, &np)) == INVALID_SOCKET ||
+      getsockname(c, (struct sockaddr *)&mine, &nm) != 0)
+    e = nish_net_fail();
+  closesocket(l);
+  if (e == 0 && (np != (int)sizeof peer || peer.sin_family != AF_INET || peer.sin_port != mine.sin_port ||
+                 peer.sin_addr.s_addr != mine.sin_addr.s_addr))
+    e = -5;
+  if (e == 0 && (setsockopt(c, IPPROTO_TCP, TCP_NODELAY, (const char *)&one, sizeof one) != 0 ||
+                 setsockopt(d, IPPROTO_TCP, TCP_NODELAY, (const char *)&one, sizeof one) != 0))
+    e = nish_net_fail();
+  if (e != 0) {
+    if (c != INVALID_SOCKET) closesocket(c);
+    if (d != INVALID_SOCKET) closesocket(d);
+    return e;
+  }
+  *pc = c;
+  *pd = d;
+  return 0;
+}
+
+/* Descriptor passing and peer credentials are refused at compile time on
+   Windows (wp79 §3.2): Winsock has no `SCM_RIGHTS`. A call that gets here
+   anyway is checked as elsewhere, then -95. */
+int32_t nish_send_fd(int32_t sock, int32_t fd, const nish_array *buf, int64_t off, int64_t len) {
+  (void)sock;
+  (void)buf;
+  (void)off;
+  return len == 0 || fd < 0 ? -22 : -95;
+}
+
+int32_t nish_recv_fd(int32_t sock, nish_array *buf, int64_t off, int64_t len, nish_array *fd) {
+  (void)sock;
+  (void)buf;
+  (void)off;
+  if (len == 0 || fd->len < 1) return -22;
+  ((int32_t *)fd->data)[0] = -1;
+  return -95;
+}
+
+int32_t nish_peer_credentials(int32_t fd, nish_array *out) {
+  (void)fd;
+  return out->len < 3 ? -22 : -95;
+}
+
+/* The cap on what `nishdns_config_read` writes: 64 KiB, far past the
+   `DNS_MAX_SERVERS` and `DNS_MAX_SEARCH_BYTES` a parse keeps (DNS-9). */
+#define NISHDNS_CONFIG_MAX ((uint64_t)65536)
+
+/* Appends `len` bytes of `text` at `*at`, or only counts them when `buf` is
+   NULL. */
+static void nishdns_put(uint8_t *buf, uint64_t *at, const char *text, size_t len) {
+  if (buf != NULL) memcpy(buf + *at, text, len);
+  *at += len;
+}
+
+/* Writes `info`'s servers and domain as resolv.conf lines into `buf`, which
+   holds what a counting call (`buf` NULL) answered, and answers the bytes. */
+static uint64_t nishdns_text(const FIXED_INFO *info, uint8_t *buf) {
+  uint64_t at = 0;
+  for (const IP_ADDR_STRING *s = &info->DnsServerList; s != NULL; s = s->Next) {
+    size_t len = strnlen(s->IpAddress.String, sizeof s->IpAddress.String);
+    if (len == 0) continue;
+    nishdns_put(buf, &at, "nameserver ", 11);
+    nishdns_put(buf, &at, s->IpAddress.String, len);
+    nishdns_put(buf, &at, "\n", 1);
+  }
+  size_t dlen = strnlen(info->DomainName, sizeof info->DomainName);
+  if (dlen > 0) {
+    nishdns_put(buf, &at, "search ", 7);
+    nishdns_put(buf, &at, info->DomainName, dlen);
+    nishdns_put(buf, &at, "\n", 1);
+  }
+  return at;
+}
+
+/* The resolver settings `GetNetworkParams` reports, as the resolv.conf text
+   `dnsParseResolvConf` reads, for `nish/net/dns-host` on Windows (WP79 S4,
+   docs/security/dns.md DNS-8): one `nameserver` line per IPv4 server in the
+   order Windows lists them, then `search` and the primary domain suffix when
+   there is one. It answers the bytes the text needs and writes only when all
+   of it fits in `n`, so a first call with `n` 0 sizes the buffer; past
+   `NISHDNS_CONFIG_MAX` it answers -27 (EFBIG) and writes nothing. A
+   `GetNetworkParams` that fails answers -5 (EIO), and a failed allocation
+   -12 (ENOMEM). */
+int32_t nishdns_config_read(uint8_t *buf, uint64_t n) {
+  ULONG size = 0;
+  DWORD r = GetNetworkParams(NULL, &size);
+  if (r != ERROR_BUFFER_OVERFLOW && r != ERROR_SUCCESS) return -5;
+  FIXED_INFO *info = NULL;
+  for (int attempt = 0; attempt < 2; attempt++) {
+    free(info);
+    info = (FIXED_INFO *)malloc(size == 0 ? sizeof(FIXED_INFO) : size);
+    if (info == NULL) return -12;
+    r = GetNetworkParams(info, &size);
+    if (r != ERROR_BUFFER_OVERFLOW) break;
+  }
+  if (r != ERROR_SUCCESS) {
+    free(info);
+    return -5;
+  }
+  uint64_t need = nishdns_text(info, NULL);
+  if (need <= NISHDNS_CONFIG_MAX && need <= n && buf != NULL) nishdns_text(info, buf);
+  free(info);
+  return need > NISHDNS_CONFIG_MAX ? -27 : (int32_t)need;
+}
 #else
 #if defined(__linux__)
 /* glibc declares `accept4` only with this feature macro. */
@@ -342,6 +1463,7 @@ struct nish_uring_stats {
   int64_t rings, live, accepting, slots, taskrun_reentries, overflow_drains, nobufs_rearms, send_requeues;
   int64_t accept_errors, accept_pauses, bound_violations, max_accepting_rings, direct_waits, sends;
   int64_t pool_new, pool_held, pool_cached, enters, parked, parked_peak, parked_rearms, taskrun_stale;
+  int64_t enters_by[5]; /* submit, wait, taskrun, overflow, wake */
 };
 void nish_uring_stats(const struct nish_uring_set *s, struct nish_uring_stats *st);
 int32_t nish_uring_keep(struct nish_uring_set *s, int32_t lent);
@@ -915,6 +2037,11 @@ static void nr_stats_print(const struct nr_set *S, const char *why) {
           (long long)S->windows, (long long)S->window_waits, (long long)st.nobufs_rearms,
           (long long)st.parked, (long long)st.parked_peak, (long long)st.parked_rearms,
           (long long)st.taskrun_stale);
+  /* The same enters by cause, on a line of their own so `uring-stats` keeps
+     its fields. */
+  dprintf(2, "uring-enters %s port=%d enters=%lld submit=%lld wait=%lld taskrun=%lld overflow=%lld wake=%lld\n", why,
+          (int)S->port, (long long)st.enters, (long long)st.enters_by[0], (long long)st.enters_by[1],
+          (long long)st.enters_by[2], (long long)st.enters_by[3], (long long)st.enters_by[4]);
 }
 
 static void nr_pump_all(void) {

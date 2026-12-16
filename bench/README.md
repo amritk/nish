@@ -438,13 +438,13 @@ Wall time on a virtual machine moves by more than a codegen regression of a few
 percent, so a regression can hide in the noise of the table above. What the
 compiler emits is also caught by a number that does not move:
 the instructions each program executes, counted by valgrind's cachegrind.
-`bench/instructions.json` holds one count for each of the seventy-three programs: the
+`bench/instructions.json` holds one count for each of the seventy-five programs: the
 first eight above (`treesum` is not counted), the four map layout prototypes, the three `Map` measurements,
-the seven AWFY ports, thirteen crypto kernels (the ten of
-`bench/crypto/`'s families, `kem/`'s ML-KEM-768 decapsulation among them, with
-HMAC-SHA-256 and HKDF-SHA-256, and
-`bench/jwt-verify`'s HS256 `verify`), two `nish/gfx` programs counted with nothing drawn (`gfx-swarm` and
-`gfx-terrain`) and thirty-six programs that drive the
+the seven AWFY ports, fourteen crypto kernels (the eleven of
+`bench/crypto/`'s families, `hash/`'s SHA3-256 and `kem/`'s ML-KEM-768
+decapsulation among them, with HMAC-SHA-256 and HKDF-SHA-256, and
+`bench/jwt-verify`'s HS256 `verify`), one `nish/gfx` program counted with nothing drawn
+(`gfx-raytrace`) and thirty-six programs that drive the
 std/ modules the panic ratchet counts (`std-threads`, `std-json-typed`,
 `std-cli-args`, `std-http1`, `std-router`, `std-ring`, `std-net-quic-packet`, `std-net-tls-record`,
 `std-net-dns-message`, `std-net-http2-frame`, `pg-codec` and `pg-carrier`
@@ -463,9 +463,23 @@ empty, grown again in place and read back node by node, `std-yaml-json-load` for
 `nish/regex`'s compile, `test` and `findAll` with and without a literal prefix, and `std-text`
 for `nish/text`'s `splitLines`, `trim` and `indexOfAny`, `std-failure` for
 `nish/failure`'s error chains, `temporal-tzif` for `nish/temporal-tzif`'s TZif reader, and `json-feed` for twenty-object feeds written
-from `copyBytes` fragments, `jsonPutString` and `putDecimalI32`; `--only std` names them, and the pool is pinned to one thread
+from `copyBytes` fragments, `jsonPutString` and `putDecimalI32`, and `record-json` for a
+class record's array fields written as JSON through a byte buffer held in a field; `--only std` names them, and the pool is pinned to one thread
 with `NISH_NUM_THREADS=1` so a runner's core count does not move the count). `npm test`
 fails when any of them runs more than 0.1% above its count.
+
+`record-json`'s before/after comparison has its own runner, which builds
+`bench/record-json.ts` with two compilers and checks each build's output
+against `JSON.stringify` before measuring:
+
+```sh
+node bench/record-json/run.mjs --base <main's build/nish>              # five interleaved pairs, counts and wall time
+node bench/record-json/run.mjs --base <nish> --pairs 9 --cpu x86-64-v3 # more pairs, both builds for one CPU
+```
+
+It prints the median instruction count and wall time of each side, their
+change against the base, and the A-vs-A band of the base against a
+byte-identical copy of itself.
 
 Every git-tracked `std/` module is either reached by one of those programs or
 listed in `bench/instructions-exempt.txt`, one `std/<module>.ts: <reason>` a line:
@@ -478,12 +492,12 @@ listed. The file only shrinks: a line with no real reason, a line whose module a
 program now reaches, and a longer list than the check pins all fail.
 
 ```bash
-node bench/run.mjs --instructions            # count all seventy-three and print them against the baseline
+node bench/run.mjs --instructions            # count all seventy-five and print them against the baseline
 node bench/run.mjs --instructions --check    # ...and exit 1 when one is more than the tolerance above it
 node bench/run.mjs --instructions --update   # rewrite the counts in bench/instructions.json
 node bench/run.mjs --instructions --update --raise fib --why "..."   # ...letting fib rise, recorded in `raises`
 node bench/run.mjs --instructions --runs 3   # count each three times; the spread column should read 0
-node bench/run.mjs --instructions --only Queens,fib   # a subset (`awfy` names the seven ports, `maps` the four prototypes, `crypto` the thirteen kernels)
+node bench/run.mjs --instructions --only Queens,fib   # a subset (`awfy` names the seven ports, `maps` the four prototypes, `crypto` the fourteen kernels)
 ```
 
 Each program is built as the timing mode builds it: `--profile speed`, the
@@ -570,7 +584,7 @@ If one does not, it exits 2 and names the count it misread.
 **Raising a baseline.** `--update` writes the counts it measured, the valgrind
 version and the commit, and leaves the sizes and the tolerance alone. The
 file-level `commit` and `valgrind` describe every count, so only an update of
-all seventy-three restamps them. `--update --only Queens` stamps a `commit` and
+all seventy-five restamps them. `--update --only Queens` stamps a `commit` and
 `valgrind` on the Queens entry alone, and the next full update clears them. Those two
 are edited by hand. A count falls, or appears for a new row with no stored
 count, without anything more. A count can rise only when it is named:
@@ -1979,6 +1993,79 @@ median over the rounds, with the lowest and highest beside it. When `strace`
 is installed, one more run of `stream` and `idle` under `strace -f -c` counts
 the system calls a message costs: a busy ring's target is 0.
 
+## Ring per-request cost
+
+`http-server-ring/run.sh` serves HttpArena's latency route from
+`http-server-ring/server.ts`, one `nish/net/http-server` process, at a
+fixed rate over keep-alive connections, and splits what each answer costs
+the server. Each design runs in every round, at every rate, in an order
+rotated by one each round. `ring` opens its listener on io_uring slots,
+`epoll` on descriptors, and `ring-copy` and `epoll-copy` run a byte-identical
+copy of the same build: the gap between a design and its copy is that
+design's noise band. With `--ref-compiler <nish>`, design `ref` is the same
+`server.ts` built by that compiler from its own `runtime/` and `std/`, so
+`ref` is the before and `ring` the after of one interleaved run. Linux only.
+
+Per answer, each a median over rounds with the lowest and highest beside it:
+
+- `srv_us`, `user_us` and `sys_us`: the server's CPU, its user time and its
+  system time, from `/proc/<pid>/stat` (tick-grained) over the window;
+- `enters_req`: `io_uring_enter` calls, from the runtime's own counter
+  (`NISH_URING_STATS=1`, read at the window's edges by `loadgen -s`), so a
+  timed window carries no tracer. `n/a` on epoll.
+
+Before the rounds, every design answers one pipelined script (a GET, a POST
+whose body is past one receive buffer, a 404 and a GET with
+`Connection: close`), and the run fails unless each design's bytes match the
+reference's (`ref` when it runs, else the first design) with the `Date`
+value blanked.
+
+After the rounds, unless `--no-syscalls`, each ring design serves one more
+window under `strace -f`, never a timed one. Its table counts, per answer,
+every system call between `loadgen`'s two `SIGUSR1` marks (`syscalls_req`),
+`io_uring_enter` alone (`uring_req`) and the counter over the same window
+(`enters_req`), with the six most frequent calls. `uring_req` matching
+`enters_req` is the check that the counter sees every enter. strace slows
+the server, so a traced window batches less than a timed one and its figures
+are its own. It needs `strace`; without it the run stops unless
+`--no-syscalls` is given.
+
+`--cpu LEVEL` builds every server, the reference's included, for that
+x86-64 level (`nish --cpu`).
+
+`--wide` opens each ring design's listener with `NET_LISTEN_RING_WIDE`
+(65,536 slots a ring), as a server of 100,000 or more connections does.
+`--perf` samples each ring design's timed window with `perf record` (user
+space only, so no tracepoint permission is needed), switched on and off at
+the window's edges by `loadgen`, and builds every server with `-g`, which
+keeps the symbols and changes no instruction. It adds, per answer, the
+whole process's cycles, instructions and cache misses (`cyc_req`,
+`inst_req`, `miss_req`) and the ring layer's (`ring_cyc_req`,
+`ring_inst_req`, `ring_miss_req`): the samples whose function `run.sh`'s
+`RING_SYMS` names, the readiness loop of `runtime/runtime-net.c` with the
+reap and dispatch inlined into it, and the slot reads and writes. The
+ring layer's figures are the ones a change to that layer moves; the whole
+process's count `server.ts` and `nish/net/http-server` too. Each window's
+samples stay in `<out>/perf.<design>.<round>.data` for `perf report`.
+
+```bash
+npm run build
+bash bench/http-server-ring/run.sh --conns 10000 --rates 20000 \
+  --designs "ring ring-copy ref" --ref-compiler /base/build/nish --cpu x86-64-v3
+bash bench/http-server-ring/run.sh --quick --conns 10000 --rates 20000 --designs "ring ring-copy"
+bash bench/http-server-ring/run.sh --rounds 5 --seconds 10 --conns 250000 --rates 30000 \
+  --wide --perf --server-cpus 8,24 --no-syscalls \
+  --designs "ring ring-copy ref" --ref-compiler /base/build/nish --cpu x86-64-v3
+```
+
+`candidate.sh <name> <dir>` builds one measured-but-not-kept change to the
+ring layer (`http-server-ring/candidates/<name>.patch`) into a worktree of
+its own, so each row of the records that cite it can be run again from
+`main`.
+
+The baseline is in `docs/BENCHMARKS.md` under "io_uring under the
+http-server façade (WP71 S3)".
+
 ## Connection bursts on a ring listener
 
 `http-server-ring/burst.sh` measures what the `http-server-ring` server pays
@@ -2042,7 +2129,7 @@ once while `http-server-ring/reqs.c` sends N1 keep-alive requests of
 `GET /baseline11?a=1&b=2` over C connections, and once for N2 requests. Per
 request is `(Ir at N2 - Ir at N1) / (N2 - N1)`, so start-up, the accepts and
 the shutdown cancel out. Linux only, and it needs `valgrind`. It prints four
-lines, each per request:
+lines and a ranking, each per request:
 
 - `process`: every instruction the server retires;
 - `runtime`: the self cost (inlined code included, callees' cost not) of every
@@ -2052,6 +2139,11 @@ lines, each per request:
   outside the two files (libc's `malloc`, `free` and `syscall`), each listed;
 - `malloc+free`: every call to `malloc`, `free`, `calloc`, `realloc`,
   `posix_memalign` or `aligned_alloc` from anywhere in the process.
+- `top N`: the `--top` (default 15) functions of the whole process with the
+  highest self cost, each named by the file that defines it, with what was
+  inlined into it counted in.
+
+`--cpu LEVEL` builds the server for that x86-64 level (`nish --cpu`).
 
 Callgrind runs with `--cache-sim=yes --branch-sim=yes`, and each line also
 gives a cycle estimate: Ir + 10 × (L1 misses + mispredicted branches) + 100 ×
@@ -2670,7 +2762,7 @@ seeks the same rows and reads each with `Cursor.withRecord`, decoding the lent
 view with the same fast path. Both write the same bytes.
 
 ```
-npm run build && node bench/sqlite-feed/run.mjs [--validate] [--rounds N] [--compiler <nish>]
+npm run build && node bench/sqlite-feed/run.mjs [--validate] [--rounds N] [--cpu <cpu>] [--compiler <nish>] [--base <nish>]
 ```
 
 The database is `bench/sqlite`'s: the challenge's schema, seeded by `twin.c`
@@ -2681,9 +2773,35 @@ for byte, and each round runs every workload on both; the copy's difference
 is the noise band. The report is ns a feed, min, median and IQR over 12
 rounds by default. `--validate` times nothing: it checks that the two forms
 write the same bytes and print the same checksum, and that the answer parses
-to what the challenge's reference query gives under `node:sqlite`. Its figures
-are in [docs/sqlite-record-view.md](../docs/sqlite-record-view.md#the-contest-feed)
+to what the challenge's reference query gives under `node:sqlite`. The
+figures are in
+[docs/sqlite-record-view.md](../docs/sqlite-record-view.md#the-contest-feed)
 and [docs/BENCHMARKS.md](../docs/BENCHMARKS.md#cursorwithrecord-against-cursorrecord).
+
+`--cpu` is passed to every build. `--base <nish>` also builds that compiler's
+checkout's own `bench/sqlite-feed` and times it in the same rounds, after
+checking that both sides write the same bytes; the band is then the base
+against its own copy.
+
+### The WAL write path
+
+`sqlite-wal/` measures SQLite's WAL write path without patching it: the
+frame checksum `walChecksumBytes` against an AVX2 prototype of our own
+(`proto.h`), a commit of 50 single-row inserts against a scratch copy of
+`sqlite3.c` with the prototype spliced in, and how much checkpoint sorting
+(`walMerge`) a commit pays for, from a copy that counts it. `run.mjs` writes
+the copies under `build/bench/sqlite-wal/`; `runtime/sqlite/` is only read.
+
+```
+node bench/sqlite-wal/run.mjs [--validate] [--pairs N] [--commits N] [--dir PATH]
+```
+
+`--validate` checks the prototype equal to upstream on 200,002 inputs in both
+byte orders, and checks that every build writes byte-identical WAL and
+database files over 3000 commits. A timed run interleaves `upstream`, a
+byte-identical `copy` (the noise band) and `proto`. Its figures, the
+projected machine share and the route a real change would take are in
+[sqlite-wal/README.md](sqlite-wal/README.md).
 
 ## PostgreSQL
 
@@ -3542,64 +3660,41 @@ suite.
   seconds, each latency at most 100 ms. Measured, three runs: 0 ms of CPU
   (the kernel counts in 10 ms ticks), input to frame 2.14 to 2.34 ms,
   `requestRedraw()` to frame 0.57 to 1.15 ms.
-- `gfx-swarm/`: the swarm demo's step (WP89 S16,
-  `examples/gfx/demos/swarm-sim.ts`) with nothing drawn, so no GPU is
-  needed, timed in five ways at 25,000, 100,000, 250,000 and 1,000,000 boids
-  (`node bench/gfx-swarm/run.mjs [--runs N] [--steps N] [--sizes N,...]`):
-  the Nish step a lane at a time on one thread, four lanes at a time with
-  `nish:simd` on one thread and on every core through `parallelMapInto`, and
-  `step.c`, a loop this bench wrote as its C twin, built with clang at
-  `-O3 -ffp-contract=off` on one thread and with pthreads on every core. The
-  table is each way's median milliseconds a step. Every way must print the
-  scalar one-thread run's hash at its size, or the run exits 1, and
-  `tests/gfx/checks/swarm.js` holds the C twin to the Nish step with no GPU
-  ("gfx: bench/gfx-swarm/step.c built at -O3 -ffp-contract=off and stepped
-  on one thread prints the hash bench/gfx-swarm/main.ts prints a lane at a
-  time on one thread, for 2000 boids and 120 steps", and the same with
-  pthreads on 3 threads and at 2003 boids). The C twin is not a like-for-like
-  ceiling: it skips the copy of each position before the step (the demo's OX
-  and OY), and on pthreads its threads write the new velocities in place,
-  with no answers to fill and unpack, and stay alive across steps, meeting at
-  a barrier. It is not pinned by a budget. The instruction suite's `gfx-swarm` row
-  (`bench/instructions.json`) counts seeding 10,000 boids and one SIMD step
-  of them on one thread.
-- `gfx-terrain/`: the terrain demo's frame (WP89 S17,
-  `examples/gfx/demos/terrain-sim.ts`) drawn into the bench's own buffer
-  with nothing presented, so no GPU is needed, at 1920x1080, 2560x1440 and
-  3840x2160 on 1, 2, 4 and every core (a count past the host's cores is
-  dropped, so each column names the threads it ran on)
-  (`node bench/gfx-terrain/run.mjs [--runs N] [--frames N] [--side N] [--sizes WxH,...] [--threads N,...]`):
-  the Nish renderer, its thread count set by `NISH_NUM_THREADS`, and
-  `frame.c`, a port this bench wrote as its C twin, built with clang at
-  `-O3 -ffp-contract=off` with pthreads (`--threads`). The table is each
-  way's median megapixels and frames a second over 30 frames of a 2048-texel
-  map; making the map is not timed. **The figures are the render alone: they
-  exclude the upload, the present and the pixel-art chain**, and the demo
-  presents at most 960 by 540, so they are not the demo's frame rate at
-  those sizes. Every way must print the same hash at a size, or the run exits
-  1, and `tests/gfx/checks/terrain.js` holds the C twin to the Nish renderer
-  with no GPU ("gfx: bench/gfx-terrain/frame.c built at -O3 -ffp-contract=off
-  and run on one thread prints the hash bench/gfx-terrain/main.ts prints, for
-  a 256-texel map at 320x180", and the same with pthreads). The C twin is
-  not a like-for-like ceiling: its threads write the frame in place, with no
-  answers to copy, and stay alive across frames. It is not pinned by a
-  budget. The instruction suite's `gfx-terrain` row
-  (`bench/instructions.json`) counts making a 256-texel map and 128 320x180
-  frames of it: its `n` is the frames, so the frames are about 73% of the
-  count (the map about 538 million instructions, a frame about 11 million)
-  and a change to the renderer moves the row.
-- `gfx-shrine/`: the shrine demo's frame (`examples/gfx/demos/shrine-run.ts`,
-  `docs/wp89-gfx.md` section 22) offscreen at 960x540 and a scale of 1 for
-  300 frames, with the clock running and no input: the ranking compute, the
-  arena, the cards and the grade on the GPU and the HUD over them
-  (`node bench/gfx-shrine/run.mjs [--runs N] [--compiler path]`). It wires
-  the hooks the demo's native entry runs and prints the median and 90th
-  percentile of `frameCpuMs` over every frame but the first two, the GPU's
-  time left out, and the arena bytes a frame leaves behind. It needs SDL3 and
-  wgpu-native and exits 77 when no GPU adapter answers. Measured on a 4-core
-  container under lavapipe, one run: median 0.040 ms, p90 0.049 ms, 0 bytes a
-  frame (lavapipe's own time makes the run take about three minutes). It is
-  not pinned by a budget and is not part of the instruction suite.
+- `gfx-raytrace/`: the ray tracer demo's samples (WP101 S4,
+  `examples/gfx/demos/raytrace-kernel.ts`) traced into the bench's own
+  accumulator with nothing presented, so no GPU is needed, at 640x360,
+  1280x720 and 1920x1080 on 1, 2, 4 and every core (a count past the host's
+  cores is dropped)
+  (`node bench/gfx-raytrace/run.mjs [--runs N] [--samples N] [--sizes WxH,...] [--threads N,...] [--compiler path]`):
+  the Nish tracer, its thread count set by `NISH_NUM_THREADS`; the same with
+  its f32x4 sphere test off (`--scalar`, at every core only); and `frame.c`,
+  a port this bench wrote as its C twin, built with clang at
+  `-O3 -ffp-contract=off -DRAYTRACE_PTHREADS -pthread` (`--threads`). The
+  table is each way's median megapixel-samples a second, and the samples a
+  second it adds to the still image, over `--samples` samples a pixel
+  (default 16). **The figures are the samples alone: they exclude the tone
+  map and the present.** Every way must print the same hash at a size, or
+  the run exits 1, and `tests/gfx/checks/raytrace.js` holds the paths to one
+  another with no GPU ("gfx: raytrace: the scalar and simd paths hash
+  alike", "gfx: raytrace: one thread and three hash alike" and "gfx:
+  raytrace: bench/gfx-raytrace/frame.c on three pthreads hashes as main.ts
+  does", each at 64x36 and 2 samples). The C twin traces one pixel at a time
+  in plain C: it is not a like-for-like ceiling for the f32x4 path. It is
+  not pinned by a budget. The instruction suite's `gfx-raytrace` row
+  (`bench/instructions.json`) counts 4 samples of a 160x90 frame: its `n` is
+  the samples, so a change to the tracer moves the row.
+- `gfx-arena/`: the arena demo's frame (`examples/gfx/demos/arena-run.ts`,
+  WP101 S7) offscreen at 960x540 for 300 frames, the bot playing: the fixed
+  steps, the alpha-blended floor lights, the vector sprites and the HUD over
+  them (`node bench/gfx-arena/run.mjs [--runs N] [--compiler path]`). It
+  prints the median and 90th percentile of `frameCpuMs` over every frame but
+  the first two, the GPU's time left out, the arena bytes a frame leaves
+  behind, and the most sprites a frame drew and how many the batch dropped.
+  It needs SDL3 and wgpu-native and exits 77 when no GPU adapter answers.
+  Measured on a 4-core container under lavapipe, one run: median 0.029 ms,
+  p90 0.049 ms, 0 bytes a frame, at most 130 sprites a frame and none
+  dropped (the run takes about seven seconds).
+  It is not pinned by a budget and is not part of the instruction suite.
 
 ## Other files
 

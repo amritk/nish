@@ -1,0 +1,13 @@
+PASS  fresh: idle
+PASS  fresh: no error yet
+PASS  fresh: nothing to receive
+PASS  connect: refused
+PASS  connect: unsupported
+PASS  connect: still idle
+PASS  send: refused
+PASS  send: unsupported
+PASS  close: still idle
+PASS  close: no close code
+PASS  close: nothing buffered
+PASS  close: nothing to receive
+socket-native: 12 passed, 0 failed, 0 skipped

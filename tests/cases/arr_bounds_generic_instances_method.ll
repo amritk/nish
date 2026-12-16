@@ -215,7 +215,7 @@ entry:
   %7 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %4, i64 0, i32 2
   %8 = load i8*, i8** %7, align 8, !alias.scope !11, !noalias !12, !tbaa !18
   %9 = getelementptr inbounds %struct.Store$$Box, %struct.Store$$Box* %this, i32 0, i32 0
-  %10 = load %struct.nish_array*, %struct.nish_array** %9, align 8, !tbaa !24
+  %10 = load %struct.nish_array*, %struct.nish_array** %9, align 8, !tbaa !24, !nonnull !25, !dereferenceable !26, !align !27
   %11 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %10, i64 0, i32 0
   %12 = load i64, i64* %11, align 8, !alias.scope !11, !noalias !12, !tbaa !16
   %13 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %10, i64 0, i32 2
@@ -278,7 +278,7 @@ ovf.fail:
 define internal void @Store$$Rec.constructor(%struct.Store$$Rec* noundef nonnull noalias align 8 dereferenceable(8) nocapture %this, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) %rs) #0 {
 entry:
   %0 = getelementptr inbounds %struct.Store$$Rec, %struct.Store$$Rec* %this, i32 0, i32 0
-  store %struct.nish_array* %rs, %struct.nish_array** %0, align 8, !tbaa !26
+  store %struct.nish_array* %rs, %struct.nish_array** %0, align 8, !tbaa !29
   ret void
 }
 
@@ -293,7 +293,7 @@ entry:
   %1 = load %struct.Rec*, %struct.Rec** %0, align 8, !tbaa !7
   store %struct.Rec* %1, %struct.Rec** %r.addr, align 8
   %2 = getelementptr inbounds %struct.Store$$Rec, %struct.Store$$Rec* %this, i32 0, i32 0
-  %3 = load %struct.nish_array*, %struct.nish_array** %2, align 8, !tbaa !26
+  %3 = load %struct.nish_array*, %struct.nish_array** %2, align 8, !tbaa !29, !nonnull !25, !dereferenceable !26, !align !27
   %4 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %3, i64 0, i32 0
   %5 = load i64, i64* %4, align 8, !alias.scope !11, !noalias !12, !tbaa !16
   %6 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %3, i64 0, i32 2
@@ -389,7 +389,7 @@ attributes #3 = { nounwind noreturn cold "probe-stack"="inline-asm" }
 attributes #4 = { nounwind willreturn readnone "probe-stack"="inline-asm" }
 attributes #5 = { alwaysinline nounwind willreturn allocsize(0) "probe-stack"="inline-asm" }
 
-!llvm.module.flags = !{!27, !28, !29, !30, !31}
+!llvm.module.flags = !{!30, !31, !32, !33, !34}
 !0 = !{!"nish TBAA"}
 !1 = !{!"omnipotent char", !0, i64 0}
 !2 = !{!"i32", !1, i64 0}
@@ -415,10 +415,13 @@ attributes #5 = { alwaysinline nounwind willreturn allocsize(0) "probe-stack"="i
 !22 = !{!21, !21, i64 0}
 !23 = !{!"Store$$Box", !5, i64 0}
 !24 = !{!23, !5, i64 0}
-!25 = !{!"Store$$Rec", !5, i64 0}
-!26 = !{!25, !5, i64 0}
-!27 = !{i32 8, !"cf-protection-branch", i32 1}
-!28 = !{i32 8, !"cf-protection-return", i32 1}
-!29 = !{i32 8, !"branch-target-enforcement", i32 1}
-!30 = !{i32 8, !"sign-return-address", i32 1}
-!31 = !{i32 4, !"probe-stack", !"inline-asm"}
+!25 = !{}
+!26 = !{i64 24}
+!27 = !{i64 8}
+!28 = !{!"Store$$Rec", !5, i64 0}
+!29 = !{!28, !5, i64 0}
+!30 = !{i32 8, !"cf-protection-branch", i32 1}
+!31 = !{i32 8, !"cf-protection-return", i32 1}
+!32 = !{i32 8, !"branch-target-enforcement", i32 1}
+!33 = !{i32 8, !"sign-return-address", i32 1}
+!34 = !{i32 4, !"probe-stack", !"inline-asm"}

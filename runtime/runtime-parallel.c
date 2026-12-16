@@ -440,12 +440,21 @@ static void *nish_sized_thread(void *p) {
  * divides runs inline. Out of line and cold, so `nish_scope_try_join` keeps
  * the body it had before the option, plus one load and a branch. */
 __attribute__((noinline, cold)) static int nish_jobs_run_sized(nish_job *jobs, int64_t stack) {
+#ifdef _WIN32
+  /* WP79 S3b: winpthreads has no `sysconf` and no guard size. A Windows
+   * thread's stack ends in the guard page the system keeps below its committed
+   * part, so an overflow faults there with nothing set, and the page is the
+   * x86-64 one, 4096 bytes, with no minimum below it. */
+  size_t page = 4096;
+  size_t size = ((size_t)stack + page - 1) / page * page;
+#else
   long sys = sysconf(_SC_PAGESIZE);
   size_t page = sys > 0 ? (size_t)sys : 4096;
   size_t size = ((size_t)stack + page - 1) / page * page;
   /* sysconf, not PTHREAD_STACK_MIN: a strict -std=c11 build hides the macro. */
   long min = sysconf(_SC_THREAD_STACK_MIN);
   if (min > 0 && size < (size_t)min) size = (size_t)min;
+#endif
   size_t count = 0;
   for (nish_job *j = jobs; j; j = j->next) count++;
   nish_sized_start *starts = (nish_sized_start *)malloc(count * sizeof *starts);
@@ -456,8 +465,12 @@ __attribute__((noinline, cold)) static int nish_jobs_run_sized(nish_job *jobs, i
     free(starts);
     return rc;
   }
+#ifdef _WIN32
+  if ((rc = pthread_attr_setstacksize(&attr, size + page)) != 0) {
+#else
   if ((rc = pthread_attr_setguardsize(&attr, page)) != 0 ||
       (rc = pthread_attr_setstacksize(&attr, size + page)) != 0) {
+#endif
     pthread_attr_destroy(&attr);
     free(starts);
     return rc;

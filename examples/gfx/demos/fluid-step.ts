@@ -1,7 +1,8 @@
 // WP101 S5's step check: examples/gfx/demos/fluid-kernel.ts's solver run on
 // the GPU over a NX by NY grid for FRAMES frames, each frame's dispatches in
-// the demo's order (its stirs, advectVel, divergence, FLUID_JACOBI jacobi
-// steps, project and advectDens), and the grid read back with
+// the demo's order (its stirs, advectVel, divergence, FLUID_RELAX relax
+// half-sweeps, project, advectDens and correctDens), the frame's density
+// grid swapping each frame as the demo's does, and the grid read back with
 // `Buffer.readInto` and compared with examples/gfx/demos/fluid-reference.ts
 // doing the same on the CPU. The frames alternate SLOW and FAST steps, as a
 // display whose frames vary gives, so a kernel that fades by the frame and
@@ -16,29 +17,37 @@
 //
 // And the trail: frame 0's first stir is one fast stroke, TRAIL_FROM to
 // TRAIL_TO along row TRAIL_Y in a single frame, as a pointer moved fast
-// between two frames gives. Density 0 is read back right after that frame's
-// splats, and every cell along the stroke must hold at least half the
+// between two frames gives. The state, the density's first grid on frame 0,
+// is read back right after that frame's splats, and every dye cell along the stroke must hold at least half the
 // stroke's peak, so the stroke left one trail, not a dot at its end.
 // And the fade: the reference alone, a puff of dye left for one second, at
 // 60 and at 120 steps a second. Fading by the second, both keep the same
 // dye, within RATE_GAP of each other.
 // tests/gfx/checks/fluid.js links and runs it, and answers 77 as a skip when
-// no adapter answers, as tests/gfx/particles-step.ts does.
+// no adapter answers.
 // smoke: skip links wgpu-native, which the examples job does not install; tests/gfx.js runs it
 import { GpuError, openOffscreenGpu } from "nish/gpu/context"
 import { GPU_BUFFER_STORAGE, GPU_BUFFER_UNIFORM, createBuffer } from "nish/gpu/buffer"
 import { createComputePipeline, createShaderModule } from "nish/gpu/pipeline"
 import { createComputeBindGroup } from "nish/gpu/texture"
 import { beginCompute } from "nish/gpu/frame"
-import { FLUID_GROUP, FLUID_JACOBI, FLUID_STIR, fluidSolverWgsl, fluidUniforms } from "./fluid-kernel"
+import {
+  FLUID_DYE,
+  FLUID_GROUP,
+  FLUID_RELAX,
+  FLUID_STIR,
+  fluidSolverWgsl,
+  fluidUniforms,
+} from "./fluid-kernel"
 import {
   FluidGrid,
   fluidAdvectDens,
   fluidAdvectVel,
+  fluidCorrectDens,
   fluidDivergence,
   fluidDivergenceRms,
-  fluidJacobi,
   fluidProject,
+  fluidRelax,
   fluidSplat,
 } from "./fluid-reference"
 
@@ -49,6 +58,14 @@ const NY: i32 = 17
 const CELLS: i32 = 510
 // The velocity floats, two a cell.
 const VELS: i32 = 1020
+// The dye grid, FLUID_DYE cells along each side of a cell, and its cells;
+// the density holds two grids of it.
+const DNX: i32 = NX * FLUID_DYE
+const DNY: i32 = NY * FLUID_DYE
+const DYES: i32 = CELLS * FLUID_DYE * FLUID_DYE
+const GRIDS: i32 = DYES + DYES
+// The trace's floats, four a dye cell.
+const TRACES: i32 = GRIDS + GRIDS
 // The frames, alternately SLOW and FAST seconds long, as a display whose
 // frame time moves gives: a solver that fades by the frame, not by the
 // second, misses the reference on the long ones.
@@ -66,6 +83,12 @@ const DYED: f64 = 1.0
 const TRAIL_Y: i32 = 11
 const TRAIL_FROM: i32 = 3
 const TRAIL_TO: i32 = 26
+// The index of the first dye cell of the dye row TRAIL_Y's centres lie just
+// above, and the dye cells of that row whose centres lie between the
+// stroke's ends.
+const TRAIL_ROW: i32 = TRAIL_Y * FLUID_DYE * DNX
+const TRAIL_LO: i32 = TRAIL_FROM * FLUID_DYE + 1
+const TRAIL_HI: i32 = TRAIL_TO * FLUID_DYE
 // The least of the stroke's peak each cell along it must hold.
 const TRAIL_HALF: f64 = 0.5
 
@@ -87,14 +110,16 @@ const stirAt = (stir: Float64Array, k: i32, s: i32): boolean => {
   stir[0] = stroke ? toF64(TRAIL_TO) : x
   stir[1] = y
   const back: f64 = first ? 1.0 : 0.0
-  stir[7] = stroke ? toF64(TRAIL_FROM) : x - back
-  stir[8] = y
+  stir[6] = stroke ? toF64(TRAIL_FROM) : x - back
+  stir[7] = y
   stir[2] = first ? 90.0 : -70.0
   stir[3] = first ? -40.0 : 25.0
   stir[4] = 2.5
   stir[5] = first ? 0.8 : 0.5
-  // The frame's first splat carries density 1 into density 0.
-  stir[6] = first ? 1.0 : 0.0
+  // The splat's box starts at the grid's corner and is dispatched over the
+  // whole dye grid, so it holds every cell.
+  stir[8] = 0.0
+  stir[9] = 0.0
   return true
 }
 
@@ -118,25 +143,39 @@ const dyeAfterSecond = (steps: i32): f64 => {
   puff[1] = 12.0
   puff[4] = 3.0
   puff[5] = 1.0
-  puff[7] = 15.0
-  puff[8] = 12.0
-  fluidSplat(g, puff)
+  puff[6] = 15.0
+  puff[7] = 12.0
+  fluidSplat(g, puff, 0.0)
   const dt = 1.0 / toF64(steps)
+  let state: f64 = 0.0
   for (let k = 0; k < steps; k++) {
-    fluidAdvectVel(g, dt)
-    fluidDivergence(g)
-    for (let j = 0; j < FLUID_JACOBI; j++) {
-      fluidJacobi(g, toF64(j % 2))
-    }
-    fluidProject(g)
-    fluidAdvectDens(g, dt)
-    for (let i = 0; i < g.dens0.length && i < g.dens1.length; i++) {
-      g.dens0[i] = g.dens1[i]
-    }
+    step(g, dt, state)
+    state = 1.0 - state
   }
+  return held(g, state)
+}
+
+/** One frame of the reference after its splats, from the state `state` names. */
+const step = (g: FluidGrid, dt: f64, state: f64): void => {
+  fluidAdvectVel(g, dt, state)
+  fluidDivergence(g)
+  for (let j = 0; j < FLUID_RELAX; j++) {
+    fluidRelax(g, toF64(j % 2))
+  }
+  fluidProject(g)
+  fluidAdvectDens(g, dt, state)
+  fluidCorrectDens(g, dt, state)
+}
+
+/** The dye the reference's density grid `state` holds. */
+const held = (g: FluidGrid, state: f64): f64 => {
+  const from: i32 = state > 0.5 ? DYES : 0
   let dye: f64 = 0.0
-  for (let i = 0; i < g.dens1.length; i++) {
-    dye += toF64(g.dens1[i])
+  for (let i = 0; i < DYES; i++) {
+    const at = from + i
+    if (at >= 0 && at < g.dens0.length) {
+      dye += toF64(g.dens0[at])
+    }
   }
   return dye
 }
@@ -187,9 +226,10 @@ const typed = (got: f32[]): Float32Array => {
 }
 
 /**
- * Runs FRAMES frames on the GPU, reading back density 0 after frame 0's
+ * Runs FRAMES frames on the GPU, reading back the density after frame 0's
  * splats into `trail`, and at the end velocity 0 into `vel`, velocity 1 into
- * `before`, pressure 0 into `pressure` and density 1 into `dens`; the Ok is
+ * `before`, the pressure into `pressure`, both density grids into `dens` and
+ * the trace into `trace`; the Ok is
  * 0 when every read filled, 77 when no adapter answered.
  */
 const runGpu = (
@@ -197,7 +237,8 @@ const runGpu = (
   vel: f32[],
   before: f32[],
   pressure: f32[],
-  dens: f32[]
+  dens: f32[],
+  trace: f32[]
 ): Result<i32, GpuError> => {
   using gpu = openOffscreenGpu(1, 1).orReturn()
   if (gpu.lost()) {
@@ -208,72 +249,85 @@ const runGpu = (
   using vel0 = createBuffer(gpu, CELLS * 8, GPU_BUFFER_STORAGE).orReturn()
   using vel1 = createBuffer(gpu, CELLS * 8, GPU_BUFFER_STORAGE).orReturn()
   using p0 = createBuffer(gpu, CELLS * 4, GPU_BUFFER_STORAGE).orReturn()
-  using p1 = createBuffer(gpu, CELLS * 4, GPU_BUFFER_STORAGE).orReturn()
+  using traced = createBuffer(gpu, DYES * 16, GPU_BUFFER_STORAGE).orReturn()
   using div = createBuffer(gpu, CELLS * 4, GPU_BUFFER_STORAGE).orReturn()
-  using dens0 = createBuffer(gpu, CELLS * 4, GPU_BUFFER_STORAGE).orReturn()
-  using dens1 = createBuffer(gpu, CELLS * 4, GPU_BUFFER_STORAGE).orReturn()
+  using dens0 = createBuffer(gpu, GRIDS * 4, GPU_BUFFER_STORAGE).orReturn()
+  using dens1 = createBuffer(gpu, DYES * 4, GPU_BUFFER_STORAGE).orReturn()
   using params = createBuffer(gpu, 64, GPU_BUFFER_UNIFORM).orReturn()
   using shader = createShaderModule(gpu, fluidSolverWgsl()).orReturn()
   using splat = createComputePipeline(gpu, shader, "splat").orReturn()
   using advectVel = createComputePipeline(gpu, shader, "advectVel").orReturn()
   using divergence = createComputePipeline(gpu, shader, "divergence").orReturn()
-  using jacobi = createComputePipeline(gpu, shader, "jacobi").orReturn()
+  using relax = createComputePipeline(gpu, shader, "relax").orReturn()
   using project = createComputePipeline(gpu, shader, "project").orReturn()
   using advectDens = createComputePipeline(gpu, shader, "advectDens").orReturn()
+  using correctDens = createComputePipeline(gpu, shader, "correctDens").orReturn()
   // Each entry's layout holds only the bindings it reads.
   using splatGroup = createComputeBindGroup(gpu, splat, 0).orReturn()
   splatGroup.bindBuffer(0, vel0).orReturn()
   splatGroup.bindBuffer(5, dens0).orReturn()
-  splatGroup.bindBuffer(6, dens1).orReturn()
   splatGroup.bindBuffer(8, params).orReturn()
   using advectVelGroup = createComputeBindGroup(gpu, advectVel, 0).orReturn()
   advectVelGroup.bindBuffer(0, vel0).orReturn()
   advectVelGroup.bindBuffer(1, vel1).orReturn()
+  advectVelGroup.bindBuffer(4, div).orReturn()
   advectVelGroup.bindBuffer(5, dens0).orReturn()
   advectVelGroup.bindBuffer(8, params).orReturn()
   using divergenceGroup = createComputeBindGroup(gpu, divergence, 0).orReturn()
   divergenceGroup.bindBuffer(1, vel1).orReturn()
   divergenceGroup.bindBuffer(4, div).orReturn()
   divergenceGroup.bindBuffer(8, params).orReturn()
-  using jacobiGroup = createComputeBindGroup(gpu, jacobi, 0).orReturn()
-  jacobiGroup.bindBuffer(2, p0).orReturn()
-  jacobiGroup.bindBuffer(3, p1).orReturn()
-  jacobiGroup.bindBuffer(4, div).orReturn()
-  jacobiGroup.bindBuffer(8, params).orReturn()
+  using relaxGroup = createComputeBindGroup(gpu, relax, 0).orReturn()
+  relaxGroup.bindBuffer(2, p0).orReturn()
+  relaxGroup.bindBuffer(4, div).orReturn()
+  relaxGroup.bindBuffer(8, params).orReturn()
   using projectGroup = createComputeBindGroup(gpu, project, 0).orReturn()
   projectGroup.bindBuffer(0, vel0).orReturn()
   projectGroup.bindBuffer(1, vel1).orReturn()
   projectGroup.bindBuffer(2, p0).orReturn()
+  projectGroup.bindBuffer(4, div).orReturn()
   projectGroup.bindBuffer(8, params).orReturn()
   using advectDensGroup = createComputeBindGroup(gpu, advectDens, 0).orReturn()
   advectDensGroup.bindBuffer(0, vel0).orReturn()
+  advectDensGroup.bindBuffer(3, traced).orReturn()
   advectDensGroup.bindBuffer(5, dens0).orReturn()
   advectDensGroup.bindBuffer(6, dens1).orReturn()
   advectDensGroup.bindBuffer(8, params).orReturn()
+  using correctDensGroup = createComputeBindGroup(gpu, correctDens, 0).orReturn()
+  correctDensGroup.bindBuffer(3, traced).orReturn()
+  correctDensGroup.bindBuffer(5, dens0).orReturn()
+  correctDensGroup.bindBuffer(6, dens1).orReturn()
+  correctDensGroup.bindBuffer(8, params).orReturn()
   const gx = (NX + FLUID_GROUP - 1) / FLUID_GROUP
   const gy = (NY + FLUID_GROUP - 1) / FLUID_GROUP
+  // relax runs over half the grid across: one colour's cells of each row.
+  const hgx = ((NX + 1) / 2 + FLUID_GROUP - 1) / FLUID_GROUP
+  // splat, advectDens and correctDens run over the dye grid.
+  const dgx = (DNX + FLUID_GROUP - 1) / FLUID_GROUP
+  const dgy = (DNY + FLUID_GROUP - 1) / FLUID_GROUP
   const u = new Float32Array(16)
   const stir = new Float64Array(FLUID_STIR)
   const still = new Float64Array(FLUID_STIR)
   let filled = true
   // One pass per dispatch: each pass is its own submit, so each reads the
   // uniforms written just before it.
+  let state: f64 = 0.0
   for (let k = 0; k < FRAMES; k++) {
     const dt = dtAt(k)
     for (let s = 0; s < 2; s++) {
       if (stirAt(stir, k, s)) {
-        fluidUniforms(u, 0, NX, NY, dt, 0.0, stir)
+        fluidUniforms(u, 0, NX, NY, dt, state, stir)
         params.writeF32(gpu, 0, block(u)).orReturn()
         using pass = beginCompute(gpu).orReturn()
         pass.setPipeline(splat)
         pass.setBindGroup(0, splatGroup).orReturn()
-        pass.dispatch(gx, gy, 1).orReturn()
+        pass.dispatch(dgx, dgy, 1).orReturn()
       }
     }
     if (k === 0) {
       filled = dens0.readInto(gpu, trail, 0).orReturn()
     }
-    fluidUniforms(u, 0, NX, NY, dt, 0.0, still)
+    fluidUniforms(u, 0, NX, NY, dt, state, still)
     params.writeF32(gpu, 0, block(u)).orReturn()
     {
       using pass = beginCompute(gpu).orReturn()
@@ -287,13 +341,13 @@ const runGpu = (
       pass.setBindGroup(0, divergenceGroup).orReturn()
       pass.dispatch(gx, gy, 1).orReturn()
     }
-    for (let j = 0; j < FLUID_JACOBI; j++) {
+    for (let j = 0; j < FLUID_RELAX; j++) {
       fluidUniforms(u, 0, NX, NY, dt, toF64(j % 2), still)
       params.writeF32(gpu, 0, block(u)).orReturn()
       using pass = beginCompute(gpu).orReturn()
-      pass.setPipeline(jacobi)
-      pass.setBindGroup(0, jacobiGroup).orReturn()
-      pass.dispatch(gx, gy, 1).orReturn()
+      pass.setPipeline(relax)
+      pass.setBindGroup(0, relaxGroup).orReturn()
+      pass.dispatch(hgx, gy, 1).orReturn()
     }
     fluidUniforms(u, 0, NX, NY, dt, 0.0, still)
     params.writeF32(gpu, 0, block(u)).orReturn()
@@ -303,17 +357,27 @@ const runGpu = (
       pass.setBindGroup(0, projectGroup).orReturn()
       pass.dispatch(gx, gy, 1).orReturn()
     }
+    fluidUniforms(u, 0, NX, NY, dt, state, still)
+    params.writeF32(gpu, 0, block(u)).orReturn()
     {
       using pass = beginCompute(gpu).orReturn()
       pass.setPipeline(advectDens)
       pass.setBindGroup(0, advectDensGroup).orReturn()
-      pass.dispatch(gx, gy, 1).orReturn()
+      pass.dispatch(dgx, dgy, 1).orReturn()
     }
+    {
+      using pass = beginCompute(gpu).orReturn()
+      pass.setPipeline(correctDens)
+      pass.setBindGroup(0, correctDensGroup).orReturn()
+      pass.dispatch(dgx, dgy, 1).orReturn()
+    }
+    state = 1.0 - state
   }
   filled = vel0.readInto(gpu, vel, 0).orReturn() && filled
   filled = vel1.readInto(gpu, before, 0).orReturn() && filled
   filled = p0.readInto(gpu, pressure, 0).orReturn() && filled
-  filled = dens1.readInto(gpu, dens, 0).orReturn() && filled
+  filled = dens0.readInto(gpu, dens, 0).orReturn() && filled
+  filled = traced.readInto(gpu, trace, 0).orReturn() && filled
   const e = gpu.nextError()
   if (e !== null) {
     return Err(e)
@@ -325,9 +389,10 @@ export const main = (): i32 => {
   const vel = new Array<f32>(VELS)
   const before = new Array<f32>(VELS)
   const pressure = new Array<f32>(CELLS)
-  const dens = new Array<f32>(CELLS)
-  const trail = new Array<f32>(CELLS)
-  const r = runGpu(trail, vel, before, pressure, dens)
+  const dens = new Array<f32>(GRIDS)
+  const trace = new Array<f32>(TRACES)
+  const trail = new Array<f32>(GRIDS)
+  const r = runGpu(trail, vel, before, pressure, dens, trace)
   if (r.isErr()) {
     const e = r.error
     console.error(`fluid-step: gpu error ${e.kind}: ${e.message}`)
@@ -343,9 +408,11 @@ export const main = (): i32 => {
   }
   let peak: f64 = 0.0
   let least: f64 = 1e9
-  for (let x = TRAIL_FROM; x <= TRAIL_TO; x++) {
-    const i = TRAIL_Y * NX + x
-    if (i >= 0 && i < trail.length) {
+  // The dye row whose centres lie just above the stroke, and the dye cells
+  // whose centres lie between its ends.
+  for (let i = 0; i < trail.length; i++) {
+    const x = i - TRAIL_ROW
+    if (x >= TRAIL_LO && x < TRAIL_HI) {
       const d = toF64(trail[i])
       peak = Math.max(peak, d)
       least = Math.min(least, d)
@@ -357,33 +424,27 @@ export const main = (): i32 => {
   )
   const g = new FluidGrid(NX, NY)
   const stir = new Float64Array(FLUID_STIR)
+  let state: f64 = 0.0
   for (let k = 0; k < FRAMES; k++) {
     const dt = dtAt(k)
     for (let s = 0; s < 2; s++) {
       if (stirAt(stir, k, s)) {
-        fluidSplat(g, stir)
+        fluidSplat(g, stir, state)
       }
     }
-    fluidAdvectVel(g, dt)
-    fluidDivergence(g)
-    for (let j = 0; j < FLUID_JACOBI; j++) {
-      fluidJacobi(g, toF64(j % 2))
-    }
-    fluidProject(g)
-    fluidAdvectDens(g, dt)
+    step(g, dt, state)
+    state = 1.0 - state
   }
-  let dye: f64 = 0.0
-  for (let i = 0; i < g.dens1.length; i++) {
-    dye += toF64(g.dens1[i])
-  }
+  const dye = held(g, state)
   console.log(`dyed ${dye > DYED ? "yes" : "no"}`)
   const wv = worst(vel, g.vel0)
   const wp = worst(pressure, g.p0)
-  const wd = worst(dens, g.dens1)
-  const w = Math.max(wv, Math.max(wp, wd))
+  const wd = worst(dens, g.dens0)
+  const wt = worst(trace, g.trace)
+  const w = Math.max(Math.max(wv, wt), Math.max(wp, wd))
   const matched = w <= REL && dye > DYED
   console.log(
-    `fluid ${matched ? "matches" : "differs from"} the reference over ${FRAMES} frames of ${NX}x${NY}: worst ${w} (velocity ${wv}, pressure ${wp}, density ${wd})`
+    `fluid ${matched ? "matches" : "differs from"} the reference over ${FRAMES} frames of ${NX}x${NY}: worst ${w} (velocity ${wv}, pressure ${wp}, density ${wd}, trace ${wt})`
   )
   const was = fluidDivergenceRms(g, typed(before))
   const left = fluidDivergenceRms(g, typed(vel))

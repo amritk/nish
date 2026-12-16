@@ -1,8 +1,9 @@
 // The path bridges (#2888): `renameSyncResult`, `unlinkSyncResult`,
 // `mkdirSyncResult`, `mkdirSyncModeResult`, `readdirSyncResult` and
-// `realpathSyncResult` answer their twins' calls as a `Result` whose `Err` is
-// the positive errno. Each is reached once for `Ok` and once for `Err`, and the
-// `Err` numbers are Linux's: 17 EEXIST, 2 ENOENT, 22 EINVAL, 20 ENOTDIR.
+// `realpathSyncResult` are their twins under a second name: each answers a
+// `Result` whose `Err` is the positive errno. Each is reached once for `Ok` and
+// once for `Err`, and the `Err` numbers are Linux's: 17 EEXIST, 2 ENOENT,
+// 22 EINVAL, 20 ENOTDIR.
 //
 // The resolved path is a property of the machine, so its shape is pinned
 // rather than its bytes, as `io_realpath` does.
@@ -10,11 +11,14 @@ const show = (what: string, r: Result<void, i32>): void => {
   console.log(r.ok ? `${what}: ok` : `${what}: err ${r.error}`);
 };
 
-// Whether a bridge's answer is its twin's status with the errno kept: `Ok`
-// for 0, `Err(e)` for -e.
-const twin = (what: string, r: Result<void, i32>, status: i32): void => {
-  const same = r.ok ? status === 0 : status === -r.error;
-  console.log(`twin ${what}: ${same ? "same" : `differs (${status})`}`);
+// Whether a bridge's answer is its twin's: both `Ok`, or both `Err` with the
+// same errno.
+const sameErrno = (r: Result<void, i32>, plain: Result<void, i32>): boolean =>
+  r.ok ? plain.ok : plain.isErr() && plain.error === r.error;
+
+const twin = (what: string, r: Result<void, i32>, plain: Result<void, i32>): void => {
+  const shape = plain.ok ? "ok" : `err ${plain.error}`;
+  console.log(`twin ${what}: ${sameErrno(r, plain) ? "same" : `differs (${shape})`}`);
 };
 
 export const main = (): number => {
@@ -57,8 +61,9 @@ export const main = (): number => {
 
   const real = realpathSyncResult(`${dir}/m/../b.txt`);
   if (real.ok) {
+    // A drive letter and `/` is absolute on Windows (`C:/x/y`).
     const shaped =
-      real.value.startsWith("/") &&
+      (real.value.startsWith("/") || real.value.slice(1, 3) === ":/") &&
       real.value.endsWith("/io_path_bridges.d/b.txt");
     console.log(`realpath: ${shaped ? "absolute" : real.value}`);
   } else {
@@ -93,9 +98,8 @@ export const main = (): number => {
   show("rename to a NUL", renameSyncResult(`${dir}/b.txt`, nul));
   show("mkdir mode with a NUL", mkdirSyncModeResult(nul, 0o700));
 
-  // The errno is all a bridge adds: each answer is its twin's on the same
-  // call, the `Ok` listing and resolved path its twin's own, and an `Err` its
-  // twin's failure (the negative status, `false` or `null`).
+  // Each answer is its twin's on the same call: the `Ok` listing and resolved
+  // path its twin's own, and an `Err` its twin's errno.
   twin(
     "rename missing",
     renameSyncResult(`${dir}/a.txt`, `${dir}/c.txt`),
@@ -129,7 +133,7 @@ export const main = (): number => {
   );
   for (const p of [dir, `${dir}/no/such`, `${dir}/b.txt`, nul]) {
     console.log(
-      `twin mkdir: ${mkdirSyncResult(p).ok === mkdirSync(p) ? "same" : "differs"}`,
+      `twin mkdir: ${sameErrno(mkdirSyncResult(p), mkdirSync(p)) ? "same" : "differs"}`,
     );
   }
   for (const p of [
@@ -141,16 +145,16 @@ export const main = (): number => {
     const bridged = readdirSyncResult(p);
     const plain = readdirSync(p);
     const same = bridged.ok
-      ? plain !== null && plain.join("/") === bridged.value.join("/")
-      : plain === null;
+      ? plain.isOk() && plain.value.join("/") === bridged.value.join("/")
+      : plain.isErr() && plain.error === bridged.error;
     console.log(`twin readdir: ${same ? "same" : "differs"}`);
   }
   for (const p of [`${dir}/m/../b.txt`, `${dir}/no`, nul]) {
     const bridged = realpathSyncResult(p);
     const plain = realpathSync(p);
     const same = bridged.ok
-      ? plain !== null && plain === bridged.value
-      : plain === null;
+      ? plain.isOk() && plain.value === bridged.value
+      : plain.isErr() && plain.error === bridged.error;
     console.log(`twin realpath: ${same ? "same" : "differs"}`);
   }
 

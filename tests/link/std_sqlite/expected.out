@@ -16,6 +16,8 @@ PASS  exec: a row in the file
 PASS  close: the file
 PASS  pragma: WAL outlives the connection
 PASS  finalize: the second pragma
+PASS  select: the row outlives the connection
+PASS  finalize: the select
 PASS  close: the file again
 PASS  the file database is removed
 PASS  exec: the reuse table
@@ -137,4 +139,4 @@ PASS  exec: a handle naming slot 0 is MISUSE
 PASS  error: after close
 PASS  lastInsertRowid: after close is 0
 PASS  changes: after close is 0
-std_sqlite: 139 passed, 0 failed, 0 skipped
+std_sqlite: 141 passed, 0 failed, 0 skipped

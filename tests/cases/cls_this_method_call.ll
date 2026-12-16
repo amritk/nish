@@ -23,7 +23,7 @@ entry:
 define internal void @Account.charge(%struct.Account* noundef nonnull align 8 dereferenceable(8) nocapture %this) #1 {
 entry:
   %0 = getelementptr inbounds %struct.Account, %struct.Account* %this, i32 0, i32 0
-  %1 = load i32, i32* %0, align 4
+  %1 = load i32, i32* %0, align 4, !tbaa !4
   %2 = getelementptr inbounds %struct.Account, %struct.Account* %this, i32 0, i32 1
   %3 = load i32, i32* %2, align 4, !tbaa !5
   %4 = call { i32, i1 } @llvm.ssub.with.overflow.i32(i32 %1, i32 %3)
@@ -32,7 +32,7 @@ entry:
   br i1 %6, label %ovf.fail, label %ovf.ok
 
 ovf.ok:
-  store i32 %5, i32* %0, align 4
+  store i32 %5, i32* %0, align 4, !tbaa !4
   ret void
 
 ovf.fail:
@@ -52,14 +52,14 @@ if.then:
 
 if.end:
   %3 = getelementptr inbounds %struct.Account, %struct.Account* %this, i32 0, i32 0
-  %4 = load i32, i32* %3, align 4
+  %4 = load i32, i32* %3, align 4, !tbaa !4
   %5 = call { i32, i1 } @llvm.ssub.with.overflow.i32(i32 %4, i32 %amount)
   %6 = extractvalue { i32, i1 } %5, 0
   %7 = extractvalue { i32, i1 } %5, 1
   br i1 %7, label %ovf.fail, label %ovf.ok
 
 ovf.ok:
-  store i32 %6, i32* %3, align 4
+  store i32 %6, i32* %3, align 4, !tbaa !4
   call void @Account.charge(%struct.Account* %this)
   ret i1 true
 

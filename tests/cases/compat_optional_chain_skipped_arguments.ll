@@ -16,14 +16,14 @@ declare { i32, i1 } @llvm.sadd.with.overflow.i32(i32, i32) #3
 define internal void @Cell.bump(%struct.Cell* noundef nonnull align 8 dereferenceable(4) nocapture %this, i32 noundef %by) #0 {
 entry:
   %0 = getelementptr inbounds %struct.Cell, %struct.Cell* %this, i32 0, i32 0
-  %1 = load i32, i32* %0, align 4
+  %1 = load i32, i32* %0, align 4, !tbaa !4
   %2 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %1, i32 %by)
   %3 = extractvalue { i32, i1 } %2, 0
   %4 = extractvalue { i32, i1 } %2, 1
   br i1 %4, label %ovf.fail, label %ovf.ok
 
 ovf.ok:
-  store i32 %3, i32* %0, align 4
+  store i32 %3, i32* %0, align 4, !tbaa !4
   ret void
 
 ovf.fail:
@@ -35,7 +35,7 @@ define internal noundef i32 @Counter.tick(%struct.Counter* noundef nonnull align
 entry:
   %arena.mark = call i64 @nish_arena_mark()
   %0 = getelementptr inbounds %struct.Counter, %struct.Counter* %this, i32 0, i32 0
-  %1 = load i32, i32* %0, align 4, !tbaa !4
+  %1 = load i32, i32* %0, align 4, !tbaa !6
   %2 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %1, i32 1)
   %3 = extractvalue { i32, i1 } %2, 0
   %4 = extractvalue { i32, i1 } %2, 1
@@ -43,14 +43,14 @@ entry:
 
 ovf.ok:
   %5 = getelementptr inbounds %struct.Counter, %struct.Counter* %this, i32 0, i32 0
-  store i32 %3, i32* %5, align 4, !tbaa !4
+  store i32 %3, i32* %5, align 4, !tbaa !6
   %6 = getelementptr inbounds %struct.Counter, %struct.Counter* %this, i32 0, i32 0
-  %7 = load i32, i32* %6, align 4, !tbaa !4
+  %7 = load i32, i32* %6, align 4, !tbaa !6
   %8 = call i8* @nish_str_from_i32(i32 %7)
   %9 = call i8* @nish_str_concat(i8* bitcast ({ i64, [6 x i8] }* @.str.0 to i8*), i8* %8)
   call void @nish_print(i8* %9)
   %10 = getelementptr inbounds %struct.Counter, %struct.Counter* %this, i32 0, i32 0
-  %11 = load i32, i32* %10, align 4, !tbaa !4
+  %11 = load i32, i32* %10, align 4, !tbaa !6
   call void @nish_arena_release(i64 %arena.mark)
   ret i32 %11
 
@@ -85,7 +85,7 @@ chain.end.1:
 
 chain.next.2:
   %5 = getelementptr inbounds %struct.Cell, %struct.Cell* %a, i32 0, i32 0
-  %6 = load i32, i32* %5, align 4, !tbaa !6
+  %6 = load i32, i32* %5, align 4, !tbaa !4
   br label %nullish.end
 
 nullish.default:
@@ -96,7 +96,7 @@ nullish.end:
   %8 = call i8* @nish_str_from_i32(i32 %7)
   %9 = call i8* @nish_str_concat(i8* %8, i8* bitcast ({ i64, [2 x i8] }* @.str.1 to i8*))
   %10 = getelementptr inbounds %struct.Counter, %struct.Counter* %t, i32 0, i32 0
-  %11 = load i32, i32* %10, align 4, !tbaa !4
+  %11 = load i32, i32* %10, align 4, !tbaa !6
   %12 = call i8* @nish_str_from_i32(i32 %11)
   %13 = call i8* @nish_str_concat(i8* %9, i8* %12)
   call void @nish_print(i8* %13)
@@ -109,9 +109,9 @@ entry:
   %Counter.obj = alloca %struct.Counter, align 8
   %Cell.obj = alloca %struct.Cell, align 8
   %0 = getelementptr inbounds %struct.Counter, %struct.Counter* %Counter.obj, i32 0, i32 0
-  store i32 0, i32* %0, align 4, !tbaa !4
+  store i32 0, i32* %0, align 4, !tbaa !6
   %1 = getelementptr inbounds %struct.Cell, %struct.Cell* %Cell.obj, i32 0, i32 0
-  store i32 0, i32* %1, align 4, !tbaa !6
+  store i32 0, i32* %1, align 4, !tbaa !4
   call void @both(%struct.Counter* %Counter.obj, %struct.Cell* %Cell.obj, %struct.Cell* null)
   ret void
 }
@@ -133,9 +133,9 @@ attributes #3 = { nounwind willreturn readnone "probe-stack"="inline-asm" }
 !0 = !{!"nish TBAA"}
 !1 = !{!"omnipotent char", !0, i64 0}
 !2 = !{!"i32", !1, i64 0}
-!3 = !{!"Counter", !2, i64 0}
+!3 = !{!"Cell", !2, i64 0}
 !4 = !{!3, !2, i64 0}
-!5 = !{!"Cell", !2, i64 0}
+!5 = !{!"Counter", !2, i64 0}
 !6 = !{!5, !2, i64 0}
 !7 = !{i32 8, !"cf-protection-branch", i32 1}
 !8 = !{i32 8, !"cf-protection-return", i32 1}

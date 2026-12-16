@@ -1,0 +1,21 @@
+// One method of each kind: `stream` on the request, the response, both, or
+// neither, each named by its path constant like a unary one. A dotted type
+// after `stream` resolves, and a message named `stream` is a type.
+syntax = "proto3";
+package pkg;
+
+message Req {
+  int32 a = 1;
+}
+
+message stream {
+  int32 b = 1;
+}
+
+service Streams {
+  rpc Unary(Req) returns (Req);
+  rpc Upload(stream .pkg.Req) returns (Req);
+  rpc Download(Req) returns (stream Req);
+  rpc Chat(stream Req) returns (stream Req);
+  rpc Named(stream) returns (stream stream);
+}

@@ -86,6 +86,9 @@ cases/arr_bounds_while_conj added after R6: no rewriter to freeze it with
 cases/arr_bounds_while_continue added after R6: no rewriter to freeze it with
 cases/arr_bounds_while_router added after R6: no rewriter to freeze it with
 cases/arr_bounds_while_then_step added after R6: no rewriter to freeze it with
+cases/arr_field_header_facts added after R6: no rewriter to freeze it with
+cases/arr_field_header_facts_interface added after R6: no rewriter to freeze it with
+cases/arr_field_loop_call added after R6: no rewriter to freeze it with
 cases/arr_filter added after R6: no rewriter to freeze it with
 cases/arr_find_index added after R6: no rewriter to freeze it with
 cases/arr_foreach added after R6: no rewriter to freeze it with
@@ -136,6 +139,7 @@ cases/arr_ref_alias_dead added after R6: no rewriter to freeze it with
 cases/arr_ref_alias_replace added after R6: no rewriter to freeze it with
 cases/arr_slice added after R6: no rewriter to freeze it with
 cases/arr_slice_bounds added after R6: no rewriter to freeze it with
+cases/arr_slice_bulk added after R6: no rewriter to freeze it with
 cases/arr_slice_saturate added after R6: no rewriter to freeze it with
 cases/arr_some_every added after R6: no rewriter to freeze it with
 cases/arr_sort_capture added after R6: no rewriter to freeze it with
@@ -205,6 +209,7 @@ cases/cf_label_walks added after R6: no rewriter to freeze it with
 cases/cg_sec_element_store_moves added after R6: no rewriter to freeze it with
 cases/cls_boxed_array added after R6: no rewriter to freeze it with
 cases/cls_boxed_array_push added after R6: no rewriter to freeze it with
+cases/cls_field_compound_loop added after R6: no rewriter to freeze it with
 cases/cls_field_init added after R6: no rewriter to freeze it with
 cases/cls_field_init_arena added after R6: no rewriter to freeze it with
 cases/cls_inline_array added after R6: no rewriter to freeze it with
@@ -424,6 +429,7 @@ cases/interop_rng_loop added after R6: no rewriter to freeze it with
 cases/io_create_exclusive added after R6: no rewriter to freeze it with
 cases/io_fd_bridges added after R6: no rewriter to freeze it with
 cases/io_files stale since R6: tests/cases/io_files.ts changed since the rewrite was frozen (64f6457560c50af4 -> bea0465e8ce81c0a)
+cases/io_host stale since R6: tests/cases/io_host.ts changed since the rewrite was frozen (968b4d308bcaf226 -> e4e7553197b06e18)
 cases/io_mkdir stale since R6: tests/cases/io_mkdir.ts changed since the rewrite was frozen (c63f68805917aca5 -> a433d7ec62f8ac4b)
 cases/io_mkdir_mode added after R6: no rewriter to freeze it with
 cases/io_nish_import stale since R6: tests/cases/io_nish_import.ts changed since the rewrite was frozen (96c582f7800517e6 -> 906df3b4e04eb32a)
@@ -432,10 +438,12 @@ cases/io_nish_rename stale since R6: tests/cases/io_nish_rename.ts changed since
 cases/io_path_bridges added after R6: no rewriter to freeze it with
 cases/io_readdir stale since R6: tests/cases/io_readdir.ts changed since the rewrite was frozen (eb6adf0a6fd3a518 -> e7016a0216eac882)
 cases/io_readdir_null stale since R6: tests/cases/io_readdir_null.ts changed since the rewrite was frozen (6973202bc540e697 -> b6fc0f2a76118b88)
+cases/io_realpath stale since R6: tests/cases/io_realpath.ts changed since the rewrite was frozen (07e3d088a017ffd8 -> f4691f0198015c3a)
 cases/io_rename added after R6: no rewriter to freeze it with
 cases/io_spawn_piped added after R6: no rewriter to freeze it with
 cases/io_spawn_piped_within added after R6: no rewriter to freeze it with
 cases/io_spawn_to stale since R6: tests/cases/io_spawn_to.ts changed since the rewrite was frozen (838e303ec96a1255 -> 17b095337def9857)
+cases/io_spawn_to_inherit stale since R6: tests/cases/io_spawn_to_inherit.ts changed since the rewrite was frozen (b0661455f49c0b56 -> 17cd710eb40bd939)
 cases/io_streams stale since R6: tests/cases/io_streams.ts changed since the rewrite was frozen (003f7fca9eafb5db -> 06396c589ab83b79)
 cases/io_unlink added after R6: no rewriter to freeze it with
 cases/io_write_bytes added after R6: no rewriter to freeze it with
@@ -476,6 +484,7 @@ cases/map_fused_wordcount added after R6: no rewriter to freeze it with
 cases/map_get_default_escapes added after R6: no rewriter to freeze it with
 cases/map_get_interface added after R6: no rewriter to freeze it with
 cases/map_get_narrow added after R6: no rewriter to freeze it with
+cases/map_get_narrow_tag added after R6: no rewriter to freeze it with
 cases/map_get_narrowed_again added after R6: no rewriter to freeze it with
 cases/map_get_nullish added after R6: no rewriter to freeze it with
 cases/map_get_pointer_value added after R6: no rewriter to freeze it with
@@ -683,6 +692,8 @@ cases/perf_bounds_toi32 added after R6: no rewriter to freeze it with
 cases/perf_bounds_toi32_f64 added after R6: no rewriter to freeze it with
 cases/perf_bounds_toi32_loop added after R6: no rewriter to freeze it with
 cases/perf_bounds_toi32_user added after R6: no rewriter to freeze it with
+cases/perf_clamp_order stale since R6: tests/cases/perf_clamp_order.ts changed since the rewrite was frozen (382c725bc7b38935 -> f72f66fef2b50a74)
+cases/perf_clamp_rebind stale since R6: tests/cases/perf_clamp_rebind.ts changed since the rewrite was frozen (c54ebd3ce3ab3bb7 -> f6f9405299cdb042)
 cases/perf_kept_memory added after R6: no rewriter to freeze it with
 cases/perf_kept_memory_direct added after R6: no rewriter to freeze it with
 cases/perf_kept_memory_quiet added after R6: no rewriter to freeze it with
@@ -899,6 +910,7 @@ corpus/io_missing_file stale since R6: tests/differential/corpus/io_missing_file
 corpus/io_panic stale since R6: tests/differential/corpus/io_panic.ts changed since the rewrite was frozen (3dca48f5cb2f1f75 -> fe96a60d2bbf92ed)
 corpus/io_roundtrip stale since R6: tests/differential/corpus/io_roundtrip.ts changed since the rewrite was frozen (65eedb356c0121dd -> e901a24f90193002)
 corpus/io_streams stale since R6: tests/differential/corpus/io_streams.ts changed since the rewrite was frozen (8fae812d765fe746 -> d61acde2c38f348d)
+corpus/loops_break_continue stale since R6: tests/differential/corpus/loops_break_continue.ts changed since the rewrite was frozen (69df8f2383113c69 -> deae47131c413cd0)
 corpus/prng_lcg stale since R6: its flags moved: the store holds `--wrapping` and `corpus/prng_lcg.args` now says `(none)`
 corpus/recursion stale since R6: its flags moved: the store holds `--wrapping` and `corpus/recursion.args` now says `(none)`
 corpus/temporal_global added after R6: no rewriter to freeze it with

@@ -3,8 +3,8 @@
 entry: tests/cases/os_mtime_import.ts
 import mtimeOf from "nish:fs" -> builtin statMtimeSync
 function test(): i32 -> @test [exported]
-  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via nish_stat_mtime
-  calls: nish_stat_mtime
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish_stat_mtime_into
+  calls: nish_stat_mtime_into
   stackSites=0 stackLocals=0
-  local +0:9 m: f64 (const)
+  local +0:9 m: Result<f64, i32> (const)

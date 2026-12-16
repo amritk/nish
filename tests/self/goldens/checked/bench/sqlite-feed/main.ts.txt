@@ -120,10 +120,11 @@ struct Statement (class) size=4 align=4 exported
   method columnText -> @nish.Statement.columnText
   method columnInto -> @nish.Statement.columnInto
   method error -> @nish.Statement.error
-struct Cursor (class) size=16 align=8 exported
+struct Cursor (class) size=24 align=8 exported
   field rowIo: u8[] index=0 offset=0
   field handle: i32 index=1 offset=8
   field nsel: i32 index=2 offset=12
+  field countIo: i32[] index=3 offset=16
   constructor -> @nish.Cursor.constructor
   method rebind -> @nish.Cursor.rebind
   method first -> @nish.Cursor.first
@@ -509,7 +510,7 @@ function Database.reopenCursor(this: Database, cur: Cursor, name: string, column
   escaping: columns name
   calls: nish.Cursor.close nish.Cursor.rebind nish.Database.cursorHandle nish.Database.error nish_alloc_struct
   pointer this: size=4 writesThrough=false captured=false passedTo=nish.Database.error#0 nish.Database.cursorHandle#0
-  pointer cur: size=16 writesThrough=true captured=false passedTo=nish.Cursor.close#0 nish.Cursor.rebind#0
+  pointer cur: size=24 writesThrough=true captured=false passedTo=nish.Cursor.close#0 nish.Cursor.rebind#0
   stackSites=1 stackLocals=1
   local +0:11 closed: Result<void, i32> (const)
   callee +0:20 Cursor.close -> @nish.Cursor.close
@@ -728,9 +729,10 @@ function nishsqlite_cursor_count_range(h: i32, lo: i64, hi: i64, n: u64): i32 ->
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: foreign
   stackSites=0 stackLocals=0
-function nishsqlite_cursor_count_at(h: i32, i: u64): i64 -> @nishsqlite_cursor_count_at
+function nishsqlite_cursor_counts_into(h: i32, out: i32[], n: u64): i64 -> @nishsqlite_cursor_counts_into
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: foreign
+  pointer out: size=0 writesThrough=true captured=false
   stackSites=0 stackLocals=0
 function nishsqlite_cursor_read_row(h: i32, io: u8[], n: u64, text: u8[], ntext: u64): i32 -> @nishsqlite_cursor_read_row
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
@@ -762,22 +764,29 @@ function sqliteNegated(n: i32): i32 -> @nish.sqliteNegated
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0
   local +0:9 m: i32 (const)
+function countsWiden(io: i32[], m: i64, out: i64[]): void -> @nish.countsWiden
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  pointer io: size=0 writesThrough=false captured=false
+  pointer out: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local -1:12 i: i32 (let)
 function Cursor.constructor(this: Cursor, handle: i32): void -> @nish.Cursor.constructor [exported constructor]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
   escaping: handle
-  pointer this: size=16 writesThrough=true captured=false
+  pointer this: size=24 writesThrough=true captured=false
   stackSites=0 stackLocals=0
 function Cursor.rebind(this: Cursor, handle: i32): void -> @nish.Cursor.rebind [exported method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: handle
-  pointer this: size=16 writesThrough=true captured=false
+  pointer this: size=24 writesThrough=true captured=false
   stackSites=0 stackLocals=0
 function Cursor.first(this: Cursor): Result<boolean, i32> -> @nish.Cursor.first [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true returnDeref=8
   sharedWrite: via nishsqlite_cursor_first
   calls: nish.moved nishsqlite_cursor_first
-  pointer this: size=16 writesThrough=false captured=false
+  pointer this: size=24 writesThrough=false captured=false
   stackSites=1 stackLocals=0
   callee +0:12 moved -> @nish.moved
   callee +0:18 nishsqlite_cursor_first -> @nishsqlite_cursor_first
@@ -785,7 +794,7 @@ function Cursor.last(this: Cursor): Result<boolean, i32> -> @nish.Cursor.last [e
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true returnDeref=8
   sharedWrite: via nishsqlite_cursor_last
   calls: nish.moved nishsqlite_cursor_last
-  pointer this: size=16 writesThrough=false captured=false
+  pointer this: size=24 writesThrough=false captured=false
   stackSites=1 stackLocals=0
   callee +0:12 moved -> @nish.moved
   callee +0:18 nishsqlite_cursor_last -> @nishsqlite_cursor_last
@@ -793,7 +802,7 @@ function Cursor.next(this: Cursor): Result<boolean, i32> -> @nish.Cursor.next [e
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true returnDeref=8
   sharedWrite: via nishsqlite_cursor_next
   calls: nish.moved nishsqlite_cursor_next
-  pointer this: size=16 writesThrough=false captured=false
+  pointer this: size=24 writesThrough=false captured=false
   stackSites=1 stackLocals=0
   callee +0:12 moved -> @nish.moved
   callee +0:18 nishsqlite_cursor_next -> @nishsqlite_cursor_next
@@ -801,7 +810,7 @@ function Cursor.previous(this: Cursor): Result<boolean, i32> -> @nish.Cursor.pre
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true returnDeref=8
   sharedWrite: via nishsqlite_cursor_previous
   calls: nish.moved nishsqlite_cursor_previous
-  pointer this: size=16 writesThrough=false captured=false
+  pointer this: size=24 writesThrough=false captured=false
   stackSites=1 stackLocals=0
   callee +0:12 moved -> @nish.moved
   callee +0:18 nishsqlite_cursor_previous -> @nishsqlite_cursor_previous
@@ -809,7 +818,7 @@ function Cursor.nextRowid(this: Cursor): Result<i64, i32> -> @nish.Cursor.nextRo
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true returnDeref=24
   sharedWrite: via nish.steppedRowid
   calls: nish.steppedRowid nishsqlite_cursor_next_rowid
-  pointer this: size=16 writesThrough=false captured=false
+  pointer this: size=24 writesThrough=false captured=false
   stackSites=1 stackLocals=0
   callee +0:12 steppedRowid -> @nish.steppedRowid
   callee +0:38 nishsqlite_cursor_next_rowid -> @nishsqlite_cursor_next_rowid
@@ -817,7 +826,7 @@ function Cursor.previousRowid(this: Cursor): Result<i64, i32> -> @nish.Cursor.pr
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true returnDeref=24
   sharedWrite: via nish.steppedRowid
   calls: nish.steppedRowid nishsqlite_cursor_previous_rowid
-  pointer this: size=16 writesThrough=false captured=false
+  pointer this: size=24 writesThrough=false captured=false
   stackSites=1 stackLocals=0
   callee +0:12 steppedRowid -> @nish.steppedRowid
   callee +0:38 nishsqlite_cursor_previous_rowid -> @nishsqlite_cursor_previous_rowid
@@ -826,7 +835,7 @@ function Cursor.seekRowid(this: Cursor, rowid: i64): Result<boolean, i32> -> @ni
   sharedWrite: via nishsqlite_cursor_seek_rowid
   escaping: rowid
   calls: nish.moved nishsqlite_cursor_seek_rowid
-  pointer this: size=16 writesThrough=false captured=false
+  pointer this: size=24 writesThrough=false captured=false
   stackSites=1 stackLocals=0
   callee +0:12 moved -> @nish.moved
   callee +0:18 nishsqlite_cursor_seek_rowid -> @nishsqlite_cursor_seek_rowid
@@ -834,7 +843,7 @@ function Cursor.keyReset(this: Cursor): Result<void, i32> -> @nish.Cursor.keyRes
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true returnDeref=8
   sharedWrite: via nishsqlite_key_reset
   calls: nish.done nishsqlite_key_reset
-  pointer this: size=16 writesThrough=false captured=false
+  pointer this: size=24 writesThrough=false captured=false
   stackSites=1 stackLocals=0
   callee +0:12 done -> @nish.done
   callee +0:17 nishsqlite_key_reset -> @nishsqlite_key_reset
@@ -843,7 +852,7 @@ function Cursor.keyI64(this: Cursor, v: i64): Result<void, i32> -> @nish.Cursor.
   sharedWrite: via nishsqlite_key_i64
   escaping: v
   calls: nish.done nishsqlite_key_i64
-  pointer this: size=16 writesThrough=false captured=false
+  pointer this: size=24 writesThrough=false captured=false
   stackSites=1 stackLocals=0
   callee +0:12 done -> @nish.done
   callee +0:17 nishsqlite_key_i64 -> @nishsqlite_key_i64
@@ -852,7 +861,7 @@ function Cursor.keyText(this: Cursor, text: string): Result<void, i32> -> @nish.
   sharedWrite: via nishsqlite_key_text
   escaping: text
   calls: nish.done nish_str_index_of nish_str_index_of_from nishsqlite_key_text
-  pointer this: size=16 writesThrough=false captured=false
+  pointer this: size=24 writesThrough=false captured=false
   stackSites=2 stackLocals=0
   callee +0:12 done -> @nish.done
   callee +0:17 nishsqlite_key_text -> @nishsqlite_key_text
@@ -861,7 +870,7 @@ function Cursor.keyTextBytes(this: Cursor, buf: readonly u8[], off: i32, len: i3
   sharedWrite: via nishsqlite_key_bytes
   escaping: len off
   calls: nish.done nishsqlite_key_bytes
-  pointer this: size=16 writesThrough=false captured=false
+  pointer this: size=24 writesThrough=false captured=false
   pointer buf: size=0 writesThrough=false captured=false passedTo=nishsqlite_key_bytes#1
   stackSites=1 stackLocals=0
   callee +0:12 done -> @nish.done
@@ -871,29 +880,35 @@ function Cursor.seek(this: Cursor, op: i32): Result<boolean, i32> -> @nish.Curso
   sharedWrite: via nishsqlite_cursor_seek
   escaping: op
   calls: nish.moved nishsqlite_cursor_seek
-  pointer this: size=16 writesThrough=false captured=false
+  pointer this: size=24 writesThrough=false captured=false
   stackSites=1 stackLocals=0
   callee +0:12 moved -> @nish.moved
   callee +0:18 nishsqlite_cursor_seek -> @nishsqlite_cursor_seek
 function Cursor.countRange(this: Cursor, lo: i64, hi: i64, out: i64[]): Result<i32, i32> -> @nish.Cursor.countRange [exported method]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true returnDeref=12
-  sharedWrite: +0:9
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=12
+  sharedWrite: +0:20
   escaping: hi lo
-  calls: nish.sqliteNegated nishsqlite_cursor_count_at nishsqlite_cursor_count_range
-  pointer this: size=16 writesThrough=false captured=false
-  pointer out: size=0 writesThrough=true captured=false
-  stackSites=2 stackLocals=0
-  local -12:11 n: i32 (const)
-  callee -12:20 nishsqlite_cursor_count_range -> @nishsqlite_cursor_count_range
-  callee -9:18 sqliteNegated -> @nish.sqliteNegated
-  local -7:14 i: i32 (let)
-  local -6:13 c: i64 (const)
-  callee -6:22 nishsqlite_cursor_count_at -> @nishsqlite_cursor_count_at
+  calls: nish.countsWiden nish.sqliteNegated nishsqlite_cursor_count_range nishsqlite_cursor_counts_into
+  pointer this: size=24 writesThrough=true captured=false
+  pointer out: size=0 writesThrough=true captured=false passedTo=nish.countsWiden#2 nish.countsWiden#2
+  stackSites=3 stackLocals=0
+  local -9:11 n: i32 (const)
+  callee -9:20 nishsqlite_cursor_count_range -> @nishsqlite_cursor_count_range
+  callee -6:18 sqliteNegated -> @nish.sqliteNegated
+  local -1:11 io: i32[] (const)
+  local +0:11 m: i64 (const)
+  callee +0:20 nishsqlite_cursor_counts_into -> @nishsqlite_cursor_counts_into
+  local +2:13 len: i32 (const)
+  local +4:15 grown: i32[] (const)
+  local +6:15 g: i64 (const)
+  callee +6:24 nishsqlite_cursor_counts_into -> @nishsqlite_cursor_counts_into
+  callee +7:9 countsWiden -> @nish.countsWiden
+  callee +11:5 countsWiden -> @nish.countsWiden
 function Cursor.record(this: Cursor, buf: u8[]): Result<i32, i32> -> @nish.Cursor.record [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true returnDeref=12
   sharedWrite: +0:20
   calls: nish.sqliteNegated nishsqlite_cursor_record
-  pointer this: size=16 writesThrough=false captured=false
+  pointer this: size=24 writesThrough=false captured=false
   pointer buf: size=0 writesThrough=true captured=false passedTo=nishsqlite_cursor_record#1
   stackSites=2 stackLocals=0
   local +0:11 n: i32 (const)
@@ -903,7 +918,7 @@ function Cursor.rowid(this: Cursor): i64 -> @nish.Cursor.rowid [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nishsqlite_cursor_rowid
   calls: nishsqlite_cursor_rowid
-  pointer this: size=16 writesThrough=false captured=false
+  pointer this: size=24 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:12 nishsqlite_cursor_rowid -> @nishsqlite_cursor_rowid
 function Cursor.columnType(this: Cursor, c: i32): Result<i32, i32> -> @nish.Cursor.columnType [exported method]
@@ -911,7 +926,7 @@ function Cursor.columnType(this: Cursor, c: i32): Result<i32, i32> -> @nish.Curs
   sharedWrite: via nishsqlite_cursor_column_type
   escaping: c
   calls: nish.codeOf nishsqlite_cursor_column_type
-  pointer this: size=16 writesThrough=false captured=false
+  pointer this: size=24 writesThrough=false captured=false
   stackSites=2 stackLocals=0
   local +0:11 t: i32 (const)
   callee +0:20 nishsqlite_cursor_column_type -> @nishsqlite_cursor_column_type
@@ -921,7 +936,7 @@ function Cursor.columnI64(this: Cursor, c: i32): i64 -> @nish.Cursor.columnI64 [
   sharedWrite: via nishsqlite_cursor_column_i64
   escaping: c
   calls: nishsqlite_cursor_column_i64
-  pointer this: size=16 writesThrough=false captured=false
+  pointer this: size=24 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:12 nishsqlite_cursor_column_i64 -> @nishsqlite_cursor_column_i64
 function Cursor.columnInto(this: Cursor, c: i32, buf: u8[], at: i32): Result<i32, i32> -> @nish.Cursor.columnInto [exported method]
@@ -929,7 +944,7 @@ function Cursor.columnInto(this: Cursor, c: i32, buf: u8[], at: i32): Result<i32
   sharedWrite: +0:20
   escaping: at c
   calls: nish.codeOf nishsqlite_cursor_column_into
-  pointer this: size=16 writesThrough=false captured=false
+  pointer this: size=24 writesThrough=false captured=false
   pointer buf: size=0 writesThrough=true captured=false passedTo=nishsqlite_cursor_column_into#2
   stackSites=2 stackLocals=0
   local +0:11 n: i32 (const)
@@ -939,7 +954,7 @@ function Cursor.selectRow(this: Cursor, cols: readonly i32[]): Result<void, i32>
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=8
   sharedWrite: +0:5
   calls: nish_array_grow
-  pointer this: size=16 writesThrough=true captured=false
+  pointer this: size=24 writesThrough=true captured=false
   pointer cols: size=0 writesThrough=false captured=false
   stackSites=2 stackLocals=0
   local -18:11 k: i32 (const)
@@ -952,7 +967,7 @@ function Cursor.readRow(this: Cursor, ints: i64[], spans: i32[], text: u8[]): Re
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true returnDeref=12
   sharedWrite: +0:20
   calls: nish.sqliteNegated nishsqlite_cursor_read_row
-  pointer this: size=16 writesThrough=false captured=false
+  pointer this: size=24 writesThrough=false captured=false
   pointer ints: size=0 writesThrough=true captured=false
   pointer spans: size=0 writesThrough=true captured=false
   pointer text: size=0 writesThrough=true captured=false passedTo=nishsqlite_cursor_read_row#3
@@ -976,7 +991,7 @@ function Cursor.close(this: Cursor): Result<void, i32> -> @nish.Cursor.close [ex
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true returnDeref=8
   sharedWrite: via nishsqlite_cursor_close
   calls: nish.done nishsqlite_cursor_close
-  pointer this: size=16 writesThrough=false captured=false
+  pointer this: size=24 writesThrough=false captured=false
   stackSites=1 stackLocals=0
   callee +0:12 done -> @nish.done
   callee +0:17 nishsqlite_cursor_close -> @nishsqlite_cursor_close
@@ -985,7 +1000,7 @@ function Cursor.error(this: Cursor, code: i32): SqliteError -> @nish.Cursor.erro
   sharedWrite: via nish.describe
   escaping: code
   calls: nish.SqliteError.constructor nish.describe nish_alloc_struct
-  pointer this: size=16 writesThrough=false captured=false
+  pointer this: size=24 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:12 new SqliteError -> @nish.SqliteError.constructor
   callee +0:34 describe -> @nish.describe
@@ -999,7 +1014,7 @@ function RowRecord.read(this: RowRecord, cur: Cursor): Result<void, i32> -> @nis
   sharedWrite: +0:5
   calls: nish.Cursor.record nish.RowRecord.header
   pointer this: size=40 writesThrough=true captured=false passedTo=nish.RowRecord.header#0
-  pointer cur: size=16 writesThrough=false captured=false passedTo=nish.Cursor.record#0 nish.Cursor.record#0
+  pointer cur: size=24 writesThrough=false captured=false passedTo=nish.Cursor.record#0 nish.Cursor.record#0
   stackSites=6 stackLocals=0
   local +2:9 r: Result<i32, i32> (let)
   callee +2:13 Cursor.record -> @nish.Cursor.record
@@ -1098,7 +1113,7 @@ function Cursor.withRecord<boolean, (view) => ...>(this: Cursor, fn: void): Resu
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=8
   sharedWrite: via nish.sqliteLend
   calls: Feed.after$arrow0 nish.sqliteGiveBack nish.sqliteLend nishsqlite_lend_code
-  pointer this: size=16 writesThrough=false captured=false
+  pointer this: size=24 writesThrough=false captured=false
   stackSites=2 stackLocals=0
   local +0:11 view: u8[] | null (const)
   callee +0:18 sqliteLend -> @nish.sqliteLend
@@ -1110,7 +1125,7 @@ function Cursor.withRecord<boolean, (view) => ...>(this: Cursor, fn: void): Resu
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=8
   sharedWrite: via nish.sqliteLend
   calls: Feed.after$arrow1 nish.sqliteGiveBack nish.sqliteLend nishsqlite_lend_code
-  pointer this: size=16 writesThrough=false captured=false
+  pointer this: size=24 writesThrough=false captured=false
   stackSites=2 stackLocals=0
   local +0:11 view: u8[] | null (const)
   callee +0:18 sqliteLend -> @nish.sqliteLend
@@ -2171,8 +2186,7 @@ function jsonIsPlainByte(code: i32): boolean -> @nish.jsonIsPlainByte
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0
 function JsonWriter.constructor(this: JsonWriter, buf: u8[], start: i32): void -> @nish.JsonWriter.constructor [exported constructor]
-  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=true
-  sharedWrite: via nish.JsonWriter.reset
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=false
   escaping: buf start
   calls: nish.JsonWriter.reset
   pointer this: size=48 writesThrough=true captured=false passedTo=nish.JsonWriter.reset#0
@@ -2655,6 +2669,9 @@ import Database from "nish/sqlite" -> struct Database
 import openDatabase from "nish/sqlite" -> function @nish.openDatabase
 import Out from "./out" -> struct Out
 import bytesOf from "./out" -> function @bytesOf
+import keyOf from "./out" -> function @keyOf
+import store from "nish:simd" -> builtin store
+import u8x16 from "nish:simd" -> builtin u8x16
 import Rec from "./rec" -> struct Rec
 const FEED: i32 = 20
 const RANGE_MAX: i32 = 256
@@ -2679,7 +2696,7 @@ struct Fields (class) size=48 align=8
   method type -> @Fields.type
   method size -> @Fields.size
   method int -> @Fields.int
-struct Feed (class) size=120 align=8
+struct Feed (class) size=224 align=16
   field recent: Cursor index=0 offset=0
   field posts: Cursor index=1 offset=8
   field users: Cursor index=2 offset=16
@@ -2691,10 +2708,16 @@ struct Feed (class) size=120 align=8
   field urs: Rec[] index=8 offset=64 initialized
   field frag: u8[][] index=9 offset=72
   field feedOpen: u8[] index=10 offset=80
-  field out: Out index=11 offset=88
-  field post: Fields index=12 offset=96
-  field user: Fields index=13 offset=104
-  field author: i64 index=14 offset=112 initialized
+  field keyPosts: u8x16 index=11 offset=96
+  field keyId: u8x16 index=12 offset=112
+  field keyBody: u8x16 index=13 offset=128
+  field keyCreated: u8x16 index=14 offset=144
+  field keyAuthor: u8x16 index=15 offset=160
+  field keyLikes: u8x16 index=16 offset=176
+  field out: Out index=17 offset=192
+  field post: Fields index=18 offset=200
+  field user: Fields index=19 offset=208
+  field author: i64 index=20 offset=216 initialized
   constructor -> @Feed.constructor
   method countLikes -> @Feed.countLikes
   method idsAndLikes -> @Feed.idsAndLikes
@@ -2807,12 +2830,12 @@ function Fields.int(this: Fields, b: readonly u8[], k: i32): i64 -> @Fields.int 
 function Feed.constructor(this: Feed, recent: Cursor, posts: Cursor, users: Cursor, likeIx: Cursor): void -> @Feed.constructor [constructor]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=true sharedWrite=false
   escaping: likeIx posts recent users
-  calls: Out.constructor Rec.constructor bytesOf nish_alloc_struct nish_array_grow
-  pointer this: size=120 writesThrough=true captured=false
-  pointer recent: size=16 writesThrough=true captured=true
-  pointer posts: size=16 writesThrough=true captured=true
-  pointer users: size=16 writesThrough=true captured=true
-  pointer likeIx: size=16 writesThrough=true captured=true
+  calls: Out.constructor Rec.constructor bytesOf keyOf nish_alloc_struct nish_array_grow
+  pointer this: size=224 writesThrough=true captured=false
+  pointer recent: size=24 writesThrough=true captured=true
+  pointer posts: size=24 writesThrough=true captured=true
+  pointer users: size=24 writesThrough=true captured=true
+  pointer likeIx: size=24 writesThrough=true captured=true
   stackSites=0 stackLocals=0
   callee +0:7 bytesOf -> @bytesOf
   callee +1:7 bytesOf -> @bytesOf
@@ -2820,24 +2843,30 @@ function Feed.constructor(this: Feed, recent: Cursor, posts: Cursor, users: Curs
   callee +3:7 bytesOf -> @bytesOf
   callee +4:7 bytesOf -> @bytesOf
   callee +6:21 bytesOf -> @bytesOf
-  callee +7:16 new Out -> @Out.constructor
-  local +10:14 k: i32 (let)
-  callee +12:21 new Rec -> @Rec.constructor
-  callee +13:21 new Rec -> @Rec.constructor
+  callee +7:21 keyOf -> @keyOf
+  callee +8:18 keyOf -> @keyOf
+  callee +9:20 keyOf -> @keyOf
+  callee +10:23 keyOf -> @keyOf
+  callee +11:22 keyOf -> @keyOf
+  callee +12:21 keyOf -> @keyOf
+  callee +13:16 new Out -> @Out.constructor
+  local +16:14 k: i32 (let)
+  callee +18:21 new Rec -> @Rec.constructor
+  callee +19:21 new Rec -> @Rec.constructor
 function Feed.countLikes(this: Feed, id: i64): i64 -> @Feed.countLikes [method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.Cursor.countRange
   escaping: id
   calls: nish.Cursor.countRange
-  pointer this: size=120 writesThrough=false captured=false
+  pointer this: size=224 writesThrough=false captured=false
   stackSites=1 stackLocals=1
   local +0:11 n: Result<i32, i32> (const)
   callee +0:15 Cursor.countRange -> @nish.Cursor.countRange
 function Feed.idsAndLikes(this: Feed): i32 -> @Feed.idsAndLikes [method]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   calls: Feed.countLikes nish.Cursor.countRange nish.Cursor.first nish.Cursor.next nish.Cursor.rowid nish_panic_index nish_panic_overflow
-  pointer this: size=120 writesThrough=false captured=false passedTo=Feed.countLikes#0
+  pointer this: size=224 writesThrough=false captured=false passedTo=Feed.countLikes#0
   stackSites=3 stackLocals=2
   local -12:11 ix: Cursor (const)
   local -11:11 ids: i64[] (const)
@@ -2863,7 +2892,7 @@ function Feed.onPost(this: Feed, id: i64, step: boolean): i32 -> @Feed.onPost [m
   sharedWrite: via nish.Cursor.previous
   escaping: id
   calls: nish.Cursor.previous nish.Cursor.rowid nish.Cursor.seekRowid
-  pointer this: size=120 writesThrough=false captured=false
+  pointer this: size=224 writesThrough=false captured=false
   stackSites=2 stackLocals=2
   local +0:11 posts: Cursor (const)
   local +2:13 q: Result<boolean, i32> (const)
@@ -2876,7 +2905,7 @@ function Feed.readPostRecord(this: Feed, id: i64, step: boolean, pr: Rec): i32 -
   sharedWrite: via Feed.onPost
   escaping: id step
   calls: Feed.onPost Rec.read Rec.type
-  pointer this: size=120 writesThrough=false captured=false passedTo=Feed.onPost#0
+  pointer this: size=224 writesThrough=false captured=false passedTo=Feed.onPost#0
   pointer pr: size=64 writesThrough=true captured=false passedTo=Rec.read#0 Rec.type#0
   stackSites=0 stackLocals=0
   local +0:11 on: i32 (const)
@@ -2887,7 +2916,7 @@ function Feed.readAuthorRecord(this: Feed, pr: Rec, ur: Rec): i32 -> @Feed.readA
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.Cursor.seekRowid
   calls: Rec.int Rec.read Rec.type nish.Cursor.seekRowid
-  pointer this: size=120 writesThrough=false captured=false
+  pointer this: size=224 writesThrough=false captured=false
   pointer pr: size=64 writesThrough=false captured=false passedTo=Rec.int#0 Rec.type#0 Rec.type#0
   pointer ur: size=64 writesThrough=true captured=false passedTo=Rec.read#0 Rec.type#0
   stackSites=1 stackLocals=1
@@ -2904,7 +2933,7 @@ function Feed.writePostHead(this: Feed, id: i64, pr: Rec, ur: Rec, out: Out): vo
   sharedWrite: via Out.bytes
   escaping: id
   calls: Out.bytes Out.int Out.string Rec.size Rec.start nish_panic_index
-  pointer this: size=120 writesThrough=false captured=false
+  pointer this: size=224 writesThrough=false captured=false
   pointer pr: size=64 writesThrough=false captured=false passedTo=Rec.start#0 Rec.size#0 Rec.start#0 Rec.size#0
   pointer ur: size=64 writesThrough=false captured=false passedTo=Rec.start#0 Rec.size#0
   pointer out: size=24 writesThrough=true captured=false passedTo=Out.bytes#0 Out.int#0 Out.bytes#0 Out.string#0 Out.bytes#0 Out.string#0 Out.bytes#0 Out.string#0 Out.bytes#0
@@ -2928,7 +2957,7 @@ function Feed.before(this: Feed): boolean -> @Feed.before [method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via Feed.idsAndLikes
   calls: Feed.idsAndLikes Feed.readAuthorRecord Feed.readPostRecord Feed.writePostHead Out.byte Out.bytes Out.int Out.reset nish_panic_index nish_panic_overflow
-  pointer this: size=120 writesThrough=false captured=false passedTo=Feed.idsAndLikes#0 Feed.readPostRecord#0 Feed.readAuthorRecord#0 Feed.writePostHead#0
+  pointer this: size=224 writesThrough=false captured=false passedTo=Feed.idsAndLikes#0 Feed.readPostRecord#0 Feed.readAuthorRecord#0 Feed.writePostHead#0
   stackSites=0 stackLocals=0
   local +0:11 n: i32 (const)
   callee +0:20 Feed.idsAndLikes -> @Feed.idsAndLikes
@@ -2953,8 +2982,8 @@ function Feed.writePost(this: Feed, view: readonly u8[], id: i64): boolean -> @F
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: id
-  calls: Fields.int Fields.read Fields.size Fields.start Fields.type Out.bytes Out.int Out.string nish_panic_index
-  pointer this: size=120 writesThrough=true captured=false
+  calls: Fields.int Fields.read Fields.size Fields.start Fields.type Out.int Out.key Out.string nish_panic_index
+  pointer this: size=224 writesThrough=true captured=false
   pointer view: size=0 writesThrough=false captured=false passedTo=Fields.read#1 Fields.int#1 Out.string#1 Out.string#1
   stackSites=0 stackLocals=0
   local -9:11 f: Fields (const)
@@ -2963,23 +2992,25 @@ function Feed.writePost(this: Feed, view: readonly u8[], id: i64): boolean -> @F
   callee -5:7 Fields.type -> @Fields.type
   callee -4:7 Fields.type -> @Fields.type
   callee +0:19 Fields.int -> @Fields.int
-  local +1:11 out: Out (const)
-  callee +2:5 Out.bytes -> @Out.bytes
-  callee +3:5 Out.int -> @Out.int
-  callee +4:5 Out.bytes -> @Out.bytes
-  callee +5:5 Out.string -> @Out.string
-  callee +5:22 Fields.start -> @Fields.start
-  callee +5:34 Fields.size -> @Fields.size
-  callee +6:5 Out.bytes -> @Out.bytes
-  callee +7:5 Out.string -> @Out.string
-  callee +7:22 Fields.start -> @Fields.start
-  callee +7:34 Fields.size -> @Fields.size
-  callee +8:5 Out.bytes -> @Out.bytes
+  local +7:11 out: Out (const)
+  local +8:9 buf: u8[] (let)
+  local +9:9 o: i32 (let)
+  callee +14:7 Out.key -> @Out.key
+  callee +16:5 Out.int -> @Out.int
+  callee +23:7 Out.key -> @Out.key
+  callee +25:5 Out.string -> @Out.string
+  callee +25:22 Fields.start -> @Fields.start
+  callee +25:34 Fields.size -> @Fields.size
+  callee +32:7 Out.key -> @Out.key
+  callee +34:5 Out.string -> @Out.string
+  callee +34:22 Fields.start -> @Fields.start
+  callee +34:34 Fields.size -> @Fields.size
+  callee +41:7 Out.key -> @Out.key
 function Feed.writeAuthor(this: Feed, view: readonly u8[]): boolean -> @Feed.writeAuthor [method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via Fields.read
   calls: Fields.read Fields.size Fields.start Fields.type Out.string
-  pointer this: size=120 writesThrough=false captured=false
+  pointer this: size=224 writesThrough=false captured=false
   pointer view: size=0 writesThrough=false captured=false passedTo=Fields.read#1 Out.string#1
   stackSites=0 stackLocals=0
   local +0:11 f: Fields (const)
@@ -2992,8 +3023,8 @@ function Feed.after(this: Feed): boolean -> @Feed.after [method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via Feed.idsAndLikes
   escaping: this
-  calls: Feed.idsAndLikes Feed.onPost Out.byte Out.bytes Out.int Out.reset nish.Cursor.seekRowid nish.Cursor.withRecord$bool$fn.17.Feed.after$arrow0 nish.Cursor.withRecord$bool$fn.17.Feed.after$arrow1 nish_panic_index nish_panic_overflow
-  pointer this: size=120 writesThrough=true captured=true passedTo=Feed.idsAndLikes#0 Feed.onPost#0
+  calls: Feed.idsAndLikes Feed.onPost Out.byte Out.int Out.key Out.reset nish.Cursor.seekRowid nish.Cursor.withRecord$bool$fn.17.Feed.after$arrow0 nish.Cursor.withRecord$bool$fn.17.Feed.after$arrow1 nish_panic_index nish_panic_overflow
+  pointer this: size=224 writesThrough=true captured=true passedTo=Feed.idsAndLikes#0 Feed.onPost#0
   stackSites=3 stackLocals=3
   local +0:11 n: i32 (const)
   callee +0:20 Feed.idsAndLikes -> @Feed.idsAndLikes
@@ -3001,7 +3032,7 @@ function Feed.after(this: Feed): boolean -> @Feed.after [method]
   local +6:11 feed: Feed (const)
   local +7:11 out: Out (const)
   callee +8:5 Out.reset -> @Out.reset
-  callee +9:5 Out.bytes -> @Out.bytes
+  callee +9:5 Out.key -> @Out.key
   local +10:14 k: i32 (let)
   local +11:13 id: i64 (const)
   callee +12:11 Feed.onPost -> @Feed.onPost
@@ -3014,7 +3045,7 @@ function Feed.after(this: Feed): boolean -> @Feed.after [method]
   local +26:13 a: Result<boolean, i32> (const)
   callee +26:17 Cursor.withRecord<boolean, (view) => ...> -> @nish.Cursor.withRecord$bool$fn.17.Feed.after$arrow1
   callee +26:73 Feed.writeAuthor -> @Feed.writeAuthor
-  callee +30:7 Out.bytes -> @Out.bytes
+  callee +30:7 Out.key -> @Out.key
   callee +31:7 Out.int -> @Out.int
   callee +32:7 Out.byte -> @Out.byte
   callee +34:5 Out.byte -> @Out.byte
@@ -3075,7 +3106,7 @@ function (view) => ...(view: readonly u8[], feed: Feed, id: i64): boolean -> @Fe
   escaping: id
   calls: Feed.writePost
   pointer view: size=0 writesThrough=false captured=false passedTo=Feed.writePost#1
-  pointer feed: size=120 writesThrough=true captured=false passedTo=Feed.writePost#0
+  pointer feed: size=224 writesThrough=true captured=false passedTo=Feed.writePost#0
   stackSites=0 stackLocals=0
   callee +0:73 Feed.writePost -> @Feed.writePost
 function (view) => ...(view: readonly u8[], feed: Feed): boolean -> @Feed.after$arrow1
@@ -3083,6 +3114,6 @@ function (view) => ...(view: readonly u8[], feed: Feed): boolean -> @Feed.after$
   sharedWrite: via Feed.writeAuthor
   calls: Feed.writeAuthor
   pointer view: size=0 writesThrough=false captured=false passedTo=Feed.writeAuthor#1
-  pointer feed: size=120 writesThrough=false captured=false passedTo=Feed.writeAuthor#0
+  pointer feed: size=224 writesThrough=false captured=false passedTo=Feed.writeAuthor#0
   stackSites=0 stackLocals=0
   callee +0:73 Feed.writeAuthor -> @Feed.writeAuthor

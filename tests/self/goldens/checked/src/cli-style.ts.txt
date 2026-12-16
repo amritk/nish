@@ -8,8 +8,7 @@ import VERSION from "./branding" -> const VERSION
 const DESCRIPTION_COLUMN: i32 = 35
 const USAGE_COLUMN: i32 = 46
 function helpText(style: Style, guide: string): string -> @helpText [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via HelpMenu.title
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: guide
   calls: HelpMenu.constructor HelpMenu.line HelpMenu.note HelpMenu.row HelpMenu.section HelpMenu.text HelpMenu.title HelpMenu.usage HelpMenu.value nish_panic_overflow nish_str_concat wall
   pointer style: size=88 writesThrough=true captured=true passedTo=HelpMenu.constructor#1 wall#0

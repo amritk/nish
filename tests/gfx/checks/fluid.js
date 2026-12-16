@@ -4,8 +4,10 @@
 // compares every storage with the Nish reference (fluid-reference.ts), then
 // measures what the project step leaves of the velocity's divergence, and
 // what density one fast stroke left along its path; a kernel with its
-// advect, its project, its Jacobi swap or its fade changed must miss, and one that
-// splats only at the stroke's end must leave a broken trail.
+// advect, its project, its relax colours, its fade, its confinement, its
+// MacCormack correction or clamp, or its density grids' swap changed must
+// miss, and one that splats only at the stroke's end must leave a broken
+// trail.
 // fluid-step.ts also runs the reference alone for one second at 60 and at
 // 120 steps a second and expects the same dye left, and a kernel that fades
 // by the frame, not by the second, must miss the reference.
@@ -48,9 +50,9 @@ const KERNEL_MUTANTS = [
     "projection keeps the divergence: ",
   ],
   [
-    "its Jacobi steps reading the same pressure storage every step",
-    "jacobi",
-    [["if (u[0].w < 0.5) {", "if (u[0].w < 2.0) {"]],
+    "its relax half-sweeps updating whole columns, not a checkerboard",
+    "relax",
+    [["let x = 2 * i32(g.x) + ((y + i32(u[0].w)) & 1);", "let x = 2 * i32(g.x) + (i32(u[0].w) & 1);"]],
     "fluid differs from the reference",
   ],
   [
@@ -61,18 +63,44 @@ const KERNEL_MUTANTS = [
         "sampleVel0(backtrace(x, y, vel0[i])) * exp(-u[0].z * VEL_FADE);",
         "sampleVel0(backtrace(x, y, vel0[i])) * exp(-VEL_FADE / 60.0);",
       ],
-      [
-        "sampleDens0(backtrace(x, y, vel0[i])) * exp(-u[0].z * DENS_FADE);",
-        "sampleDens0(backtrace(x, y, vel0[i])) * exp(-DENS_FADE / 60.0);",
-      ],
+      ["setNext(i, kept * exp(-u[0].z * DENS_FADE));", "setNext(i, kept * exp(-DENS_FADE / 60.0));"],
     ],
     "fluid differs from the reference",
   ],
   [
     "its splat at the stroke's end only, not along its segment",
     "point",
-    [["let a = vec2<f32>(u[2].w, u[3].x);", "let a = u[1].xy;"]],
+    [["let a = u[2].zw;", "let a = u[1].xy;"]],
     "trail broken: ",
+  ],
+  [
+    "no vorticity confinement",
+    "confine",
+    [
+      [
+        "let spin = CURL * vec2<f32>(nw.y * w, -nw.x * w);",
+        "let spin = 0.0 * vec2<f32>(nw.y * w, -nw.x * w);",
+      ],
+    ],
+    "fluid differs from the reference",
+  ],
+  [
+    "no MacCormack correction, the plain advect kept",
+    "maccormack",
+    [["let sharp = dens1[i] + 0.5 * (state(i) - back);", "let sharp = dens1[i];"]],
+    "fluid differs from the reference",
+  ],
+  [
+    "its MacCormack correction left unclamped",
+    "clamp",
+    [["let kept = clamp(sharp, t.z, t.w);", "let kept = sharp;"]],
+    "fluid differs from the reference",
+  ],
+  [
+    "its corrected density written back over the state, not into the other grid",
+    "swap",
+    [["dens0[(1 - i32(u[0].w)) * n.x * n.y + i] = v;", "dens0[i32(u[0].w) * n.x * n.y + i] = v;"]],
+    "fluid differs from the reference",
   ],
 ]
 
@@ -84,21 +112,22 @@ const BEHAVIOUR = ["--offscreen", "--size", "16x9", "--time", "0", "--held"]
 // step; its stir must cover at least this share of the grid's width.
 const STROKE_SHARE = 0.45
 
-// What every frame of the demo declares and dispatches: seven storages, six
-// computes, and one splat, an advect, a divergence, 30 Jacobi steps, a
-// project and a dye advect.
+// What every frame of the demo declares and dispatches: seven storages, seven
+// computes, and with one stir one splat, an advect, a divergence, 16 relax
+// half-sweeps, a project, a dye advect and its correction; a stir off the
+// grid dispatches no splat, so a frame dispatches 22 at most.
 const STORAGES = 7
-const COMPUTES = 6
-const DISPATCHES = 35
+const COMPUTES = 7
+const DISPATCHES = 22
 // WP101's budget for a frame: draws and dispatches together, computes and storages.
 const PASS_BUDGET = 64
 const COMPUTE_BUDGET = 8
 const STORAGE_BUDGET = 8
 
-// The held-line mutant: the Jacobi compute declared twice.
+// The held-line mutant: the relax compute declared twice.
 const TWICE = [
-  '  IDS[10] = gfxCompute(wgsl, "jacobi")\n',
-  '  IDS[10] = gfxCompute(wgsl, "jacobi")\n  IDS[10] = gfxCompute(wgsl, "jacobi")\n',
+  '  IDS[10] = gfxCompute(wgsl, "relax")\n',
+  '  IDS[10] = gfxCompute(wgsl, "relax")\n  IDS[10] = gfxCompute(wgsl, "relax")\n',
 ]
 
 // The grid run: 60 driven frames of a 64x36 grid at 320x180, averaged into
@@ -108,14 +137,31 @@ const GRID = ["--offscreen", "--size", "320x180", "--cells", "64x36", "--time", 
 const TOLERANCE = 4
 
 // The bytes fluidRunSetup asks gfxStorage for at each grid size: two
-// velocities of 8 bytes a cell and five fields of 4, all together, and the
-// largest, a velocity. 16x9 is small enough to sum by hand (2 x 1152 +
-// 5 x 576), the default grid is 256x144, and 512x512 the most fluidRunCells
-// takes.
+// velocities of 8 bytes a cell, a pressure and a divergence of 4, and over
+// the dye grid, FLUID_DYE (2) by 2 dye cells a cell, a trace of 16 bytes a
+// dye cell, the two density grids of 4 each and the plain advect's 4, all
+// together, and the largest, the trace. 16x9 is small enough to sum by hand
+// (2 x 1152 + 2 x 576 + 9216 + 4608 + 2304), the default grid is 256x144,
+// and 512x512 the most fluidRunCells takes.
 const BYTES = [
-  { cells: ["--cells", "16x9"], what: "16x9", total: 5184, largest: 1152 },
-  { cells: [], what: "the default 256x144", total: 1327104, largest: 294912 },
-  { cells: ["--cells", "512x512"], what: "512x512", total: 9437184, largest: 2097152 },
+  { cells: ["--cells", "16x9"], what: "16x9", total: 19584, largest: 9216 },
+  { cells: [], what: "the default 256x144", total: 5013504, largest: 2359296 },
+  { cells: ["--cells", "512x512"], what: "512x512", total: 35651584, largest: 16777216 },
+]
+
+// The grid --fit (the gallery's fluidRunFit) picks for a frame: at most
+// 36864 cells (FLUID_PAGE_CELLS, 256x144), the short side the budget's in
+// proportion rounded to whole workgroups of 8 and the long side as many
+// workgroups as the rest of the budget holds, at most 512. A 16:9 frame
+// (sqrt(36864 / 1.78) = 144, and 36864 / 144 = 256), the same turned
+// portrait, a phone's 1080 by 2340 (90x195: 130.4, so 128, and 288), a
+// square (192) and a strip 20 to 1, whose long side 920 is held to 512.
+const FIT = [
+  { size: "160x90", cellsX: 256, cellsY: 144 },
+  { size: "90x160", cellsX: 144, cellsY: 256 },
+  { size: "90x195", cellsX: 128, cellsY: 288 },
+  { size: "50x50", cellsX: 192, cellsY: 192 },
+  { size: "400x20", cellsX: 512, cellsY: 40 },
 ]
 
 // Each refused before the GPU opens, with status 2: a side under 8, a side
@@ -145,7 +191,7 @@ const stepChecks = ({ check, skip, shown }, kit, env) => {
     return false
   }
   check(
-    "gfx: the fluid kernels' splat, advect, divergence, 30 Jacobi steps, project and dye advect over 12 frames of 30x17 on the GPU match the Nish reference within 0.001",
+    "gfx: the fluid kernels' splat, advect with confinement, divergence, 16 red-black relax half-sweeps, project, dye advect and MacCormack correction over 12 frames of 30x17 on the GPU match the Nish reference within 0.001",
     ran.status === 0 && ran.stdout.includes(DYED) && ran.stdout.includes(MATCHES),
     shown(ran)
   )
@@ -196,6 +242,32 @@ const demoChecks = ({ check, shown }, kit, env) => {
     )
   }
 
+  for (const { size, cellsX, cellsY } of FIT) {
+    const ran = kit.run(exe, [
+      "--offscreen",
+      "--size",
+      size,
+      "--time",
+      "0",
+      "--held",
+      "--frames",
+      "2",
+      "--fit",
+    ])
+    const h = heldOf(ran)
+    check(
+      `gfx: fluid.ts --fit in a ${size} frame steps a ${cellsX}x${cellsY} grid`,
+      ran.status === 0 && h !== null && h.cellsX === cellsX && h.cellsY === cellsY,
+      shown(ran)
+    )
+  }
+  const both = kit.run(exe, ["--offscreen", "--fit", "--cells", "16x9"])
+  check(
+    "gfx: fluid.ts refuses --fit with --cells with status 2 before the GPU opens",
+    both.status === 2 && both.stdout === "" && both.stderr.includes("--fit"),
+    shown(both)
+  )
+
   const frames = kit.frames(120)
   const driven = kit.run(exe, [...BEHAVIOUR, "--frames", `${frames}`, "--drive"])
   const d = heldOf(driven)
@@ -213,12 +285,12 @@ const demoChecks = ({ check, shown }, kit, env) => {
     shown(driven)
   )
   check(
-    `gfx: every fluid.ts frame declares ${STORAGES} storages and ${COMPUTES} computes in GFX_PASS_STATE and dispatches ${DISPATCHES} at most, within WP101's ${STORAGE_BUDGET} storages, ${COMPUTE_BUDGET} computes and ${PASS_BUDGET} draws and dispatches`,
+    `gfx: every fluid.ts frame declares ${STORAGES} storages and ${COMPUTES} computes in GFX_PASS_STATE and dispatches ${DISPATCHES} at most, ${DISPATCHES} with one stir, within WP101's ${STORAGE_BUDGET} storages, ${COMPUTE_BUDGET} computes and ${PASS_BUDGET} draws and dispatches`,
     driven.status === 0 &&
       d !== null &&
       d.storages === STORAGES &&
       d.computes === COMPUTES &&
-      d.dispatches === DISPATCHES &&
+      d.dispatches <= DISPATCHES &&
       d.mostDispatches === DISPATCHES &&
       d.storages <= STORAGE_BUDGET &&
       d.computes <= COMPUTE_BUDGET &&
@@ -272,7 +344,7 @@ const demoChecks = ({ check, shown }, kit, env) => {
   const doubled = twice.exe === null ? null : kit.run(twice.exe, [...BEHAVIOUR, "--frames", "2"])
   const t = doubled === null ? null : heldOf(doubled)
   check(
-    "gfx: a fluid.ts that declares its Jacobi compute twice reports one compute more on its --held line",
+    "gfx: a fluid.ts that declares its relax compute twice reports one compute more on its --held line",
     t !== null && t.computes === COMPUTES + 1 && t.storages === STORAGES,
     doubled === null ? twice.why : shown(doubled)
   )

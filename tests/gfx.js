@@ -31,7 +31,7 @@ const CHECKS = await Promise.all(
 )
 
 // The files scripts/build.sh requires under a prefix before it links the shim.
-const PREFIX_FILES = [
+export const PREFIX_FILES = [
   "include/SDL3/SDL.h",
   "include/webgpu/webgpu.h",
   "include/webgpu/wgpu.h",
@@ -144,6 +144,8 @@ const systemLibs = () =>
           "Carbon",
           "Metal",
           "QuartzCore",
+          "CoreAudio",
+          "AudioToolbox",
         ].flatMap((f) => ["-framework", f]),
         "-weak_framework",
         "UniformTypeIdentifiers",

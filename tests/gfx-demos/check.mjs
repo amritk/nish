@@ -3,7 +3,7 @@
 // build is the one build.mjs writes now, that the page states each module's
 // size as the build printed it, that each demo's module runs 120 frames in
 // headless Chromium and draws a frame that is not blank, that a threaded demo
-// (swarm, terrain; §21) runs its pieces on more than one worker of the page's
+// (the ray tracer; §21) runs its pieces on more than one worker of the page's
 // pool when the page is cross-origin isolated and on one thread when it is
 // not, that the page itself starts a demo from its card (a threaded one on
 // ?workers=N, saying so), starts nothing without WebGPU, that the headers
@@ -28,7 +28,7 @@ import path from "node:path"
 import { fileURLToPath } from "node:url"
 import vm from "node:vm"
 import zlib from "node:zlib"
-import { DEMOS, sizeText } from "../../examples/gfx/demos/gallery-list.mjs"
+import { capAttribute, DEMOS, sizeText } from "../../examples/gfx/demos/gallery-list.mjs"
 import { headersFor, parseHeaders, servedHeaders } from "../../examples/gfx/demos/headers.mjs"
 import { findChromium, inChromium, readCanvas } from "../gfx/chromium.js"
 
@@ -171,11 +171,53 @@ check(
   JSON.stringify(unstated(html, wrong))
 )
 
+// ---- each demo has its own page ---------------------------------------------
+
+/**
+ * What is wrong with `page`, served as the demo `demo`'s own: it must be the
+ * gallery `gallery` with only its head's title and description changed, name
+ * the demo in its title, and preview it at its own address.
+ */
+const pageFaults = (page, gallery, { name, title }) => {
+  const faults = []
+  const head = (text) => text.slice(0, text.indexOf("</head>"))
+  if (page === null) {
+    return [`${name}.html is missing`]
+  }
+  if (page.slice(page.indexOf("</head>")) !== gallery.slice(gallery.indexOf("</head>"))) {
+    faults.push(`${name}.html's body is not the gallery's`)
+  }
+  if (!head(page).includes(`<title>${title} · Demos · Nish</title>`)) {
+    faults.push(`${name}.html's title does not name ${title}`)
+  }
+  for (const tag of [
+    `<meta property="og:url" content="https://demos.nishlang.com/${name}">`,
+    `<meta property="og:image" content="https://demos.nishlang.com/shots/${name}.jpg">`,
+  ]) {
+    if (!head(page).includes(tag)) {
+      faults.push(`${name}.html has no ${tag}`)
+    }
+  }
+  return faults
+}
+const readOr = (file) => (fs.existsSync(file) ? fs.readFileSync(file, "utf8") : null)
+const pageFaultsAll = DEMOS.flatMap((demo) => pageFaults(readOr(path.join(out, `${demo.name}.html`)), html, demo))
+check(
+  "gfx-demos: each demo has its own page, <name>.html: the gallery with a title and link preview naming the demo",
+  pageFaultsAll.length === 0,
+  pageFaultsAll.join("; ")
+)
+const misnamed = pageFaults(readOr(path.join(out, `${DEMOS[1].name}.html`)), html, DEMOS[0])
+check(
+  `gfx-demos: the page check refuses ${DEMOS[1].name}.html as ${DEMOS[0].name}'s own (its twin)`,
+  misnamed.length === 3,
+  misnamed.join("; ")
+)
+
 // ---- each demo runs ---------------------------------------------------------
 
 /**
- * Whether a frame of RGBA `pixels` shows something: at least 4 colours (the
- * sprites game draws in 10 flat ones), and
+ * Whether a frame of RGBA `pixels` shows something: at least 4 colours, and
  * at least a hundredth of its pixels not black.
  */
 const drawn = (pixels) => {
@@ -218,24 +260,17 @@ for (const { name, threads } of DEMOS) {
   fs.mkdirSync(dir)
   fs.copyFileSync(path.join(out, `${name}.wasm`), path.join(dir, "main.wasm"))
   fs.copyFileSync(path.join(out, `${name}.mjs`), path.join(dir, "main.mjs"))
-  // SwiftShader draws a raymarch frame in about 240 ms here; a frame may take
-  // 400. A threaded demo runs on a cross-origin isolated page, on the pool the
-  // page sizes itself (one worker fewer than the cores), and a frame may take
-  // 800: on the macOS runner's Metal, swarm drew 110 and then 119 of its 120
-  // frames inside the 400 ms deadline, still drawing. The deadline only ends
-  // the wait on a page that stopped drawing. Shrine's frame marches an SDF
-  // arena with soft shadows at every pixel: in SwiftShader here its 120 frames
-  // take 69.5 s, about 20 of them compiling the set. The ubuntu runners are
-  // slower: in the 20 + 120 x 1.2 = 164 s a deadline of 1200 a frame gave,
-  // shard 7/9 drew 79 frames and the lavapipe job 81 and 82, on this branch
-  // and on one that never touched gfx, so 120 take about 245 s there. A
-  // frame may take 3000: the deadline of 20 + 120 x 3 = 380 s is 1.5 times
-  // that, and a run that draws its 120 ends there, not at the deadline.
+  // A frame may take 400 ms. A threaded demo runs on a cross-origin isolated
+  // page, on the pool the page sizes itself (one worker fewer than the
+  // cores), and a frame may take 800: on the macOS runner's Metal, a threaded
+  // demo drew 110 and then 119 of its 120 frames inside the 400 ms deadline,
+  // still drawing. The deadline only ends the wait on a page that stopped
+  // drawing; a run that draws its 120 ends there, not at the deadline.
   const answer = await readCanvas({
     dir,
     page: "gfx",
     frames: FRAMES,
-    frameMs: name === "shrine" ? 3000 : threads ? 800 : 400,
+    frameMs: threads ? 800 : 400,
     chromium,
     ...(threads ? { isolated: true } : {}),
   })
@@ -458,8 +493,10 @@ const serving =
     if (noWorker && pathname === "/coi-sw.js") {
       return null
     }
+    // Cloudflare's assets serve /<name> from <name>.html (html_handling's default).
     const rel = pathname === "/" ? "index.html" : pathname.slice(1)
-    const file = path.resolve(out, rel)
+    const asHtml = path.extname(rel) === "" && fs.existsSync(path.resolve(out, `${rel}.html`))
+    const file = path.resolve(out, asHtml ? `${rel}.html` : rel)
     return file.startsWith(`${out}${path.sep}`) ? { file, headers: bare ? {} : served(pathname) } : null
   }
 const route = serving()
@@ -467,8 +504,11 @@ const route = serving()
 // The card starts its demo. In a container SwiftShader loses the device as
 // soon as a real canvas context is configured (tests/gfx/chromium.js), so the
 // page's canvases get a context that presents into a texture the test reads;
-// everything else is the served page's own code.
-const starts = (name) => `(async () => {
+// everything else is the served page's own code. `before` runs ahead of the
+// card's click and `after` once the frames are in; `after` may await
+// `read()` for the frame's pixels and `presented(n)` for n more frames, and
+// sets `extra`.
+const starts = (name, { before = "", after = "" } = {}) => `(async () => {
   const frame = { texture: null, device: null, format: null, presents: 0 };
   const real = HTMLCanvasElement.prototype.getContext;
   HTMLCanvasElement.prototype.getContext = function (kind) {
@@ -493,16 +533,9 @@ const starts = (name) => `(async () => {
     while (!done() && performance.now() < until) await new Promise((r) => setTimeout(r, 20));
     return done();
   };
-  const card = document.querySelector('.card[data-demo="${name}"]');
-  await wait(() => !card.disabled && document.body.dataset.state === "idle", 2000);
-  card.click();
-  await wait(() => frame.presents >= 30 || document.body.dataset.state === "error", 60000);
-  const state = document.body.dataset.state;
-  const demo = document.body.dataset.demo;
-  const canvas = document.querySelector("#stage canvas");
-  const size = canvas ? [canvas.width, canvas.height] : null;
-  let pixels = [];
-  if (frame.texture !== null) {
+  const read = async () => {
+    const pixels = [];
+    if (frame.texture === null) return pixels;
     const { texture, device, format } = frame;
     const row = Math.ceil((texture.width * 4) / 256) * 256;
     const buffer = device.createBuffer({ size: row * texture.height, usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ });
@@ -519,11 +552,28 @@ const starts = (name) => `(async () => {
       }
     }
     buffer.unmap();
-  }
+    return pixels;
+  };
+  const presented = (n) => {
+    const at = frame.presents + n;
+    return wait(() => frame.presents >= at || document.body.dataset.state === "error", 60000);
+  };
+  let extra = null;
+  ${before}
+  const card = document.querySelector('.card[data-demo="${name}"]');
+  await wait(() => !card.disabled && document.body.dataset.state === "idle", 2000);
+  card.click();
+  await wait(() => frame.presents >= 30 || document.body.dataset.state === "error", 60000);
+  const canvas = document.querySelector("#stage canvas");
+  const size = canvas ? [canvas.width, canvas.height] : null;
+  ${after}
+  const state = document.body.dataset.state;
+  const demo = document.body.dataset.demo;
+  const pixels = await read();
   dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
   const closed = await wait(() => document.body.dataset.state === "idle" && !document.querySelector("#stage canvas"), 2000);
   const threads = card.querySelector(".threads");
-  return { state, demo, size, presents: frame.presents, notice: document.getElementById("notice").textContent, pixels, closed,
+  return { state, demo, size, presents: frame.presents, notice: document.getElementById("notice").textContent, pixels, closed, extra,
     threads: threads === null ? null : { text: threads.textContent, count: threads.dataset.threads },
     isolated: globalThis.crossOriginIsolated === true };
 })()`
@@ -534,7 +584,7 @@ if (adapter) {
   // under it.
   const started = await inChromium({
     route,
-    expression: starts("sprites"),
+    expression: starts("arena"),
     timeoutMs: 120000,
     chromium,
   })
@@ -542,54 +592,364 @@ if (adapter) {
   const pixels = value.pixels ?? []
   const detail = JSON.stringify({ ...started, value: { ...value, pixels: pixels.length } })
   check(
-    "gfx-demos: the page's sprites card fetches sprites.wasm and its loader and runs it full-window",
+    "gfx-demos: the page's arena card fetches arena.wasm and its loader and runs it full-window",
     started.error === undefined &&
       value.state === "running" &&
-      value.demo === "sprites" &&
+      value.demo === "arena" &&
       value.presents >= 30 &&
-      started.requested.includes("/sprites.wasm") &&
-      started.requested.includes("/sprites.mjs") &&
-      !started.requested.some((p) => p.endsWith(".wasm") && p !== "/sprites.wasm"),
+      started.requested.includes("/arena.wasm") &&
+      started.requested.includes("/arena.mjs") &&
+      !started.requested.some((p) => p.endsWith(".wasm") && p !== "/arena.wasm"),
     detail
   )
   check(
-    "gfx-demos: the page's sprites canvas draws a frame that is not blank",
+    "gfx-demos: the page's arena canvas draws a frame that is not blank",
     pixels.length > 0 && drawn(pixels).ok,
     JSON.stringify({ size: value.size, ...drawn(pixels) })
   )
   check("gfx-demos: Escape ends the page's demo and takes its canvas away", value.closed === true, detail)
   // A threaded card runs its demo on the page's pool, sized by ?workers=N,
   // and says how many threads ran.
-  const swarm = await inChromium({
+  const traced = await inChromium({
     route,
     at: "/?workers=2",
-    expression: starts("swarm"),
+    expression: starts("raytrace"),
     timeoutMs: 120000,
     chromium,
   })
-  const ran = swarm.value ?? {}
+  const ran = traced.value ?? {}
   check(
-    "gfx-demos: the page's swarm card runs it on the ?workers=2 pool and says it ran on 3 threads",
-    swarm.error === undefined &&
+    "gfx-demos: the page's ray tracer card runs it on the ?workers=2 pool and says it ran on 3 threads",
+    traced.error === undefined &&
       ran.isolated === true &&
       ran.state === "running" &&
       ran.presents >= 30 &&
       ran.threads?.count === "3" &&
       ran.threads?.text === "wasm threads: 3 (the page and 2 workers)" &&
       drawn(ran.pixels ?? []).ok,
-    JSON.stringify({ ...swarm, value: { ...ran, pixels: ran.pixels?.length } })
+    JSON.stringify({ ...traced, value: { ...ran, pixels: ran.pixels?.length } })
+  )
+  // A demo's own address opens it as the page loads, before any click, so the
+  // stand-in context that `starts` sets up in its expression is set up here
+  // ahead of the page's scripts. Close moves the address back to the
+  // gallery's, Back opens the demo again, and a card moves it to its own.
+  const OWN_CONTEXT = `(() => {
+    globalThis.nishPresents = 0;
+    const real = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (kind) {
+      if (kind !== "webgpu") return real.call(this, kind);
+      const canvas = this;
+      let texture = null;
+      return {
+        configure({ device, format }) {
+          texture = device.createTexture({ size: [canvas.width, canvas.height], format, usage: GPUTextureUsage.RENDER_ATTACHMENT });
+        },
+        unconfigure() {},
+        getCurrentTexture() { globalThis.nishPresents += 1; return texture; },
+      };
+    };
+  })()`
+  const ROUTED = `(async () => {
+    const wait = async (done, ms) => {
+      const until = performance.now() + ms;
+      while (!done() && performance.now() < until) await new Promise((r) => setTimeout(r, 20));
+      return done();
+    };
+    const at = () => ({ state: document.body.dataset.state, demo: document.body.dataset.demo, path: location.pathname, title: document.title,
+      canvas: document.querySelector("#stage canvas") !== null });
+    await wait(() => globalThis.nishPresents >= 10 || document.body.dataset.state === "error", 60000);
+    const opened = at();
+    document.getElementById("close").click();
+    await wait(() => document.body.dataset.state === "idle" && document.querySelector("#stage canvas") === null, 2000);
+    const closed = at();
+    const presents = globalThis.nishPresents;
+    history.back();
+    await wait(() => globalThis.nishPresents >= presents + 10 || document.body.dataset.state === "error", 60000);
+    const back = at();
+    document.getElementById("close").click();
+    await wait(() => document.body.dataset.state === "idle", 2000);
+    document.querySelector('.card[data-demo="nave"]').click();
+    const carded = at();
+    return { opened, closed, back, carded };
+  })()`
+  const routed = await inChromium({ route, at: "/arena", init: OWN_CONTEXT, expression: ROUTED, timeoutMs: 120000, chromium })
+  const r = routed.value ?? {}
+  check(
+    "gfx-demos: /arena, the arena demo's own address, opens it as the page loads with its own title, fetching only arena.wasm",
+    routed.error === undefined &&
+      r.opened?.state === "running" &&
+      r.opened?.demo === "arena" &&
+      r.opened?.path === "/arena" &&
+      r.opened?.title === "Arena · Demos · Nish" &&
+      routed.requested.includes("/arena.wasm") &&
+      !routed.requested.some((p) => p.endsWith(".wasm") && p !== "/arena.wasm" && p !== "/nave.wasm"),
+    JSON.stringify(routed)
+  )
+  check(
+    "gfx-demos: Close on /arena moves the address to /, Back opens arena again, and the nave card moves it to /nave",
+    r.closed?.path === "/" &&
+      r.closed?.title === "Demos · Nish" &&
+      r.closed?.canvas === false &&
+      r.back?.path === "/arena" &&
+      r.back?.state === "running" &&
+      r.back?.demo === "arena" &&
+      r.carded?.path === "/nave" &&
+      r.carded?.title === "Nave · Demos · Nish",
+    JSON.stringify(r)
+  )
+  // The arena card hears a gamepad and rumbles it: the page's
+  // navigator.getGamepads gives one connected pad and its vibrationActuator
+  // records what it is asked to play. The demo's own bot plays the first 180
+  // frames while the pad idles and asks for no rumble; then the pad's right
+  // trigger goes down and its right stick turns, the HUD's prompt line, read
+  // as which of its columns hold lit text, turns from the mouse's words to the
+  // pad's, and the pad's own play hits and rumbles the pad.
+  const PAD = `const rumbles = [];
+  let down = false;
+  const button = (on) => ({ pressed: on, touched: on, value: on ? 1 : 0 });
+  const pad = (t) => ({
+    connected: true, index: 0, id: "a stub pad", mapping: "standard", timestamp: t,
+    buttons: Array.from({ length: 17 }, (_, i) => button(down && i === 7)),
+    axes: down ? [0, 0, Math.cos(t / 300), Math.sin(t / 300)] : [0, 0, 0, 0],
+    vibrationActuator: { type: "dual-rumble", playEffect(kind, o) { rumbles.push({ kind, ...o }); return Promise.resolve("complete"); } },
+  });
+  navigator.getGamepads = () => [pad(performance.now()), null, null, null];`
+  const PROMPT = `const prompt = (pixels) => {
+    const w = canvas.width;
+    const unit = Math.max(Math.floor(canvas.height / 180), 1);
+    const top = canvas.height - 12 * unit;
+    const columns = [];
+    for (let x = 4 * unit; x < Math.min(4 * unit + 300 * unit, w); x++) {
+      let lit = 0;
+      for (let y = top; y < top + 8 * unit; y++) {
+        const i = (y * w + x) * 4;
+        if (pixels[i + 2] > 170 && pixels[i + 2] > pixels[i] + 50 && pixels[i + 1] > pixels[i] + 10) lit = 1;
+      }
+      columns.push(lit);
+    }
+    return columns.join("");
+  };
+  await presented(150);
+  const idle = prompt(await read());
+  const botRumbles = rumbles.length;
+  down = true;
+  await presented(30);
+  const played = prompt(await read());
+  await wait(() => rumbles.length > botRumbles || document.body.dataset.state === "error", 30000);
+  extra = { botRumbles, rumbles: rumbles.slice(botRumbles, botRumbles + 4), lit: idle.split("1").length - 1, moved: [...idle].filter((c, i) => c !== played[i]).length };`
+  const padded = await inChromium({
+    route,
+    expression: starts("arena", { before: PAD, after: PROMPT }),
+    timeoutMs: 120000,
+    chromium,
+  })
+  const rumbled = padded.value?.extra?.rumbles ?? []
+  check(
+    "gfx-demos: the page's arena card asks a connected gamepad for no rumble in the bot's first 180 frames, and rumbles it through its vibrationActuator when the pad's own play hits",
+    padded.error === undefined &&
+      padded.value?.state === "running" &&
+      padded.value?.extra?.botRumbles === 0 &&
+      rumbled.length > 0 &&
+      rumbled.every(
+        (r) =>
+          r.kind === "dual-rumble" &&
+          [60, 90, 150].includes(r.duration) &&
+          r.strongMagnitude >= 0 &&
+          r.strongMagnitude <= 1 &&
+          r.weakMagnitude > 0 &&
+          r.weakMagnitude <= 1
+      ),
+    JSON.stringify({ ...padded, value: { ...padded.value, pixels: padded.value?.pixels?.length } })
+  )
+  // An idle pad leaves the prompt's columns as they were (none move); the
+  // pad's prompt is shorter and starts with other letters, and moved 214 of
+  // them in a run at 780x437.
+  check(
+    "gfx-demos: a gamepad's trigger and right stick take the arena from its demo, and the HUD's prompt turns to the pad's",
+    padded.error === undefined && (padded.value?.extra?.lit ?? 0) > 100 && (padded.value?.extra?.moved ?? 0) > 100,
+    JSON.stringify(padded.value?.extra ?? padded.error)
+  )
+  // Two fingers held on the arena's canvas, one on each half, bring up the
+  // touch sticks: each knob is drawn under its finger, where the frame before
+  // the touch had none. A stick floats, its ring set where the finger lands,
+  // and the arena takes touch as its device once a stick is pushed past its
+  // dead zone, so each finger lands and then moves before the frame is read.
+  const TOUCH = `const box = canvas.getBoundingClientRect();
+  const at = (fx, fy) => ({ clientX: box.left + box.width * fx, clientY: box.top + box.height * fy,
+    px: Math.floor(canvas.width * fx), py: Math.floor(canvas.height * fy) });
+  const knob = (pixels, p) => {
+    let n = 0;
+    for (let y = p.py - 2; y <= p.py + 2; y++) {
+      for (let x = p.px - 2; x <= p.px + 2; x++) {
+        const i = (y * canvas.width + x) * 4;
+        if (pixels[i + 2] > 150 && pixels[i + 2] > pixels[i] + 60) n += 1;
+      }
+    }
+    return n;
+  };
+  const touch = (type, id, p) => canvas.dispatchEvent(new PointerEvent(type, {
+    pointerId: id, pointerType: "touch", isPrimary: id === 11, bubbles: true, cancelable: true, clientX: p.clientX, clientY: p.clientY }));
+  const left = at(0.33, 0.55);
+  const right = at(0.67, 0.55);
+  const untouched = await read();
+  touch("pointerdown", 11, at(0.3, 0.55));
+  touch("pointerdown", 12, at(0.7, 0.55));
+  await presented(3);
+  touch("pointermove", 11, left);
+  touch("pointermove", 12, right);
+  await presented(20);
+  const held = await read();
+  touch("pointerup", 11, left);
+  touch("pointerup", 12, right);
+  extra = { untouched: [knob(untouched, left), knob(untouched, right)], held: [knob(held, left), knob(held, right)] };`
+  const touched = await inChromium({ route, expression: starts("arena", { after: TOUCH }), timeoutMs: 120000, chromium })
+  const knobs = touched.value?.extra ?? {}
+  check(
+    "gfx-demos: two touches pushed on the page's arena canvas draw a stick's knob under each, where the frame before had none",
+    touched.error === undefined &&
+      touched.value?.state === "running" &&
+      knobs.held?.every((n) => n >= 20) === true &&
+      knobs.untouched?.every((n) => n < 13) === true,
+    JSON.stringify({ ...touched, value: { ...touched.value, pixels: touched.value?.pixels?.length } })
+  )
+
+  // A card's pixel-ratio cap. Only trails sets one, of 1.5, which headless
+  // Chromium's ratio of 1 never reaches, so the arena's button is given
+  // data-max-pixel-ratio="0.5" before its click: at a ratio of
+  // 1, a capped canvas is backed at half its CSS box, and the page hands the
+  // module that size too. /arena.mjs is served as a wrapper that notes what
+  // `pageSize` was called with and passes the call on to the built loader.
+  // Each mutant is the built gallery.mjs with one use of the cap taken out,
+  // served in its place, and must show the uncapped size.
+  const builtGallery = fs.readFileSync(path.join(out, "gallery.mjs"), "utf8")
+  const spy = path.join(scratch, "arena-spy.mjs")
+  fs.writeFileSync(
+    spy,
+    'import { load as built } from "./arena-built.mjs"\nexport const load = async (source, imports) => {\n  const exports = await built(source, imports)\n  return { ...exports, pageSize: (width, height) => {\n    globalThis.pageSized = [width, height]\n    return exports.pageSize(width, height)\n  } }\n}\n'
+  )
+  const cappedRoute = (gallery) => (pathname) => {
+    const headers = served(pathname)
+    if (pathname === "/arena.mjs") {
+      return { file: spy, headers }
+    }
+    if (pathname === "/arena-built.mjs") {
+      return { file: path.join(out, "arena.mjs"), headers: served("/arena.mjs") }
+    }
+    return pathname === "/gallery.mjs" && gallery !== null ? { file: gallery, headers } : route(pathname)
+  }
+  const CAP = {
+    before: `document.querySelector('.card[data-demo="arena"]').dataset.maxPixelRatio = "0.5";`,
+    after: `const box = canvas.getBoundingClientRect();
+  extra = { box: [Math.round(box.width * 0.5), Math.round(box.height * 0.5)], full: [Math.round(box.width), Math.round(box.height)], paged: globalThis.pageSized ?? null };`,
+  }
+  const capped = async (gallery) => {
+    const got = await inChromium({
+      route: cappedRoute(gallery),
+      expression: starts("arena", CAP),
+      timeoutMs: 120000,
+      chromium,
+    })
+    const { size = null, extra = {}, state } = got.value ?? {}
+    const same = (a, b) => Array.isArray(a) && Array.isArray(b) && a[0] === b[0] && a[1] === b[1]
+    return {
+      ran: got.error === undefined && state === "running" && extra.full?.[0] > 1 && extra.full?.[1] > 1,
+      canvas: same(size, extra.box),
+      paged: same(extra.paged, extra.box),
+      detail: JSON.stringify({ error: got.error, state, size, extra }),
+    }
+  }
+  const cap = await capped(null)
+  check(
+    "gfx-demos: a card with data-max-pixel-ratio backs its demo's canvas at that ratio of its CSS box",
+    cap.ran && cap.canvas,
+    cap.detail
+  )
+  check(
+    "gfx-demos: a card with data-max-pixel-ratio hands its module's pageSize the capped size",
+    cap.ran && cap.paged,
+    cap.detail
+  )
+  const CAP_MUTANTS = [
+    { guard: "the maxPixelRatio option the gallery passes startGfx", was: "      maxPixelRatio: cap,\n", to: "", loses: "canvas" },
+    { guard: "the cap on the size the gallery hands pageSize", was: "backing(canvas, cap)", to: "backing(canvas, 0)", loses: "paged" },
+    {
+      guard: "the gallery's read of the card's data-max-pixel-ratio",
+      was: "Number(card.dataset.maxPixelRatio) || 0",
+      to: "0",
+      loses: "canvas",
+    },
+  ]
+  for (const [i, { guard, was, to, loses }] of CAP_MUTANTS.entries()) {
+    const name = `gfx-demos: the gallery without ${guard} fails the cap's check`
+    if (builtGallery.split(was).length !== 2) {
+      check(name, false, `gallery.mjs has ${builtGallery.split(was).length - 1} of ${JSON.stringify(was)}, not one`)
+      continue
+    }
+    const file = path.join(scratch, `gallery-cap-${i}.mjs`)
+    fs.writeFileSync(file, builtGallery.replace(was, to))
+    const mutant = await capped(file)
+    check(name, mutant.ran && !mutant[loses], mutant.detail)
+  }
+}
+
+// The attribute build.mjs gives a capped demo's card, the one gallery.mjs reads.
+check(
+  "gfx-demos: a demo row's maxPixelRatio becomes its card's data-max-pixel-ratio, and a row without one gets none",
+  capAttribute({ maxPixelRatio: 1.5 }) === ' data-max-pixel-ratio="1.5"' &&
+    capAttribute({}) === "" &&
+    capAttribute({ maxPixelRatio: 0 }) === "",
+  JSON.stringify([capAttribute({ maxPixelRatio: 1.5 }), capAttribute({})])
+)
+
+// The trails demo's cap in the page build.mjs wrote: its frame is ten
+// full-screen passes, so its card alone is capped, at 1.5. The same reading
+// of a page with that attribute cut must find no capped card.
+const TRAILS_CAP = ' data-max-pixel-ratio="1.5"'
+const cappedCards = (page) =>
+  [...page.matchAll(/<button class="card"[^>]*data-demo="([^"]+)"([^>]*)>/g)]
+    .filter(([, , rest]) => rest.includes("data-max-pixel-ratio"))
+    .map(([, name, rest]) => `${name}${rest}`)
+check(
+  "gfx-demos: index.html caps the trails card at a pixel ratio of 1.5, and no other card",
+  cappedCards(html).join() === `trails${TRAILS_CAP}`,
+  JSON.stringify(cappedCards(html))
+)
+check(
+  "gfx-demos: an index.html whose trails card has no data-max-pixel-ratio fails the cap's reading",
+  html.split(TRAILS_CAP).length === 2 && cappedCards(html.replace(TRAILS_CAP, "")).length === 0,
+  JSON.stringify(cappedCards(html.replace(TRAILS_CAP, "")))
+)
+
+// Its twin: the gallery's own address opens no demo and fetches no module.
+const QUIET = `(async () => {
+  await new Promise((r) => setTimeout(r, 1500));
+  return { state: document.body.dataset.state, canvas: document.querySelector("#stage canvas") !== null, path: location.pathname };
+})()`
+if (chromium !== null) {
+  const quiet = await inChromium({ route, expression: QUIET, chromium })
+  check(
+    "gfx-demos: /, the gallery's own address, opens no demo and fetches no module",
+    quiet.error === undefined &&
+      quiet.value?.state === "idle" &&
+      quiet.value?.canvas === false &&
+      quiet.value?.path === "/" &&
+      !quiet.requested.some((p) => p.endsWith(".wasm") || /^\/(?!gallery)\w+\.mjs$/.test(p)),
+    JSON.stringify(quiet)
   )
 }
 
-// With no WebGPU the page says so, disables the cards, and a click fetches no
-// module. A disabled card's click runs nothing, so each card is enabled again
-// before it is clicked: the click reaches run(), and its adapter guard is what
+// With no WebGPU the page says so in nish/page/gfx's words, disables the cards
+// and marks each "Needs WebGPU", and a click fetches no module. A disabled
+// card's click runs nothing, so each card is enabled again before it is
+// clicked: the click reaches run(), and its support guard is what
 // keeps the module unfetched (startGfx fetches the module before it asks for
 // an adapter, so without the guard each click requests a .wasm).
 const NONE = `(async () => {
   const until = performance.now() + 5000;
   while (document.body.dataset.state === "idle" && performance.now() < until) await new Promise((r) => setTimeout(r, 20));
   const disabled = [...document.querySelectorAll(".card")].every((c) => c.disabled);
+  // Read while the cards are still disabled: the mark is on a disabled card.
+  const mark = getComputedStyle(document.querySelector(".card .shot"), "::before").content;
   for (const card of document.querySelectorAll(".card")) {
     card.disabled = false;
     card.click();
@@ -599,6 +959,8 @@ const NONE = `(async () => {
     gpu: navigator.gpu === undefined ? "none" : String(await navigator.gpu.requestAdapter()),
     state: document.body.dataset.state,
     notice: document.getElementById("notice").textContent,
+    reason: document.body.dataset.webgpu,
+    mark,
     disabled,
     cards: document.querySelectorAll(".card").length,
     canvas: document.querySelector("#stage canvas") !== null,
@@ -608,11 +970,13 @@ if (chromium !== null) {
   const none = await inChromium({ route, expression: NONE, webgpu: false, chromium })
   const value = none.value ?? {}
   check(
-    "gfx-demos: with no WebGPU the page says so, disables every card, and a click on a card enabled again fetches no module",
+    "gfx-demos: with no WebGPU the page says so, disables and marks every card, and a click on a card enabled again fetches no module",
     none.error === undefined &&
       value.gpu === "none" &&
       value.state === "no-webgpu" &&
-      value.notice.includes("no WebGPU adapter") &&
+      value.reason === "no-webgpu" &&
+      value.notice.startsWith("This browser has no WebGPU, so this page cannot run here.") &&
+      value.mark === '"Needs WebGPU"' &&
       value.disabled === true &&
       value.cards === DEMOS.length &&
       value.canvas === false &&
@@ -637,8 +1001,10 @@ const headerFaults = (text) => {
   } catch (error) {
     return [String(error.message)]
   }
+  const routes = DEMOS.map(({ name }) => `/${name}`)
   const paths = [
     "/",
+    ...routes,
     ...fs
       .readdirSync(out, { recursive: true })
       .filter((name) => fs.statSync(path.join(out, name)).isFile() && name !== "_headers")
@@ -657,7 +1023,8 @@ const headerFaults = (text) => {
     if ((got.get("cache-control")?.length ?? 0) > 1) {
       faults.push(`${pathname}: Cache-Control ${JSON.stringify(got.get("cache-control"))}`)
     }
-    if (["/", "/index.html", "/manifest.json"].includes(pathname) && one("cache-control") !== "no-cache") {
+    const page = pathname === "/" || pathname.endsWith(".html") || routes.includes(pathname)
+    if ((page || pathname === "/manifest.json") && one("cache-control") !== "no-cache") {
       faults.push(`${pathname}: Cache-Control ${JSON.stringify(got.get("cache-control"))}, not no-cache`)
     }
   }
@@ -666,7 +1033,7 @@ const headerFaults = (text) => {
 const headersText = fs.readFileSync(path.join(out, "_headers"), "utf8")
 const faults = headerFaults(headersText)
 check(
-  "gfx-demos: demos/_headers gives every served path COOP same-origin, COEP require-corp and at most one Cache-Control, and the page no-cache",
+  "gfx-demos: demos/_headers gives every served path COOP same-origin, COEP require-corp and at most one Cache-Control, and every page (each demo's /<name> too) no-cache",
   faults.length === 0,
   faults.join("; ")
 )
@@ -676,6 +1043,13 @@ const brokenHeaders = headersText
   .replace(/^\s+Cross-Origin-Embedder-Policy:.*\n/m, "")
   .concat("\n/nish/*\n  Cache-Control: no-store\n")
 const brokenFaults = headerFaults(brokenHeaders)
+// And a _headers that forgets a demo's address leaves its page cached.
+const unrouted = headerFaults(headersText.replace(/^\/nave\n\s+Cache-Control:.*\n/m, ""))
+check(
+  "gfx-demos: a _headers with no rule for /nave is refused, naming the page it leaves cached",
+  unrouted.some((f) => f.startsWith("/nave: Cache-Control")) && unrouted.length === 1,
+  unrouted.join("; ")
+)
 check(
   "gfx-demos: a _headers without COEP and with two Cache-Control rules on nish/page-gfx.mjs is refused, naming both",
   brokenFaults.some((f) => f.startsWith("/: COEP")) &&

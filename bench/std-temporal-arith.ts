@@ -2,9 +2,9 @@
 // that each walk PlainDate.add, PlainDate.until and since, PlainDateTime.add
 // and until, Duration.add and negated, and Instant.add and until over 256
 // values spread across four centuries. It reaches the epoch-day and civil
-// conversions, the span balancing and the i64 sums whose overflow sites the
-// std/ ratchet counts, so a fix to one of them shows here as a count that
-// holds or falls. Each fallible call returns a Result the walk unwraps with
+// conversions, the span balancing and the i64 sums whose overflow bounds
+// src/bounds.ts proves, so a change to one of those proofs shows here as a
+// count that holds or falls. Each fallible call returns a Result the walk unwraps with
 // orReturn. It prints a sum of the answers.
 import {
   Duration,

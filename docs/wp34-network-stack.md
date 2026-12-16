@@ -186,7 +186,7 @@ needs.
 member is refused by one rule); `crypto.getRandomValues` on a `u8[]` only, at
 most 65,536 bytes a call, panicking rather than returning weak bytes;
 `statMtimeSync`, which answers NaN for a path it cannot stat, because an `f64`
-has no `null`; and `signalFd()` / `readSignal(fd)` in `nish:process`. They
+has no `null` (#2981: now a `Result`, `Err` of the errno); and `signalFd()` / `readSignal(fd)` in `nish:process`. They
 measured 571 bytes of `.text*` against the 143 `runtime-os.c` had left, so
 they are a translation unit of their own, `runtime/runtime-host.c`, with a
 ceiling of 768. The signal descriptor is a pipe written from a `sigaction`
@@ -390,8 +390,8 @@ fixed-base-table path. This is that profile, taken before anything is built:
 (#628).
 
 **What a server handshake asks of P-256.** One signature: CertificateVerify,
-`TlsP256Signer.sign` (`std/net/tls.ts`). The key share is X25519 only (T1's
-Left cell) and there is no client authentication, so the server never
+`TlsP256Signer.sign` (`std/net/tls.ts`). The key share was X25519 only (T1's
+Left cell; PQ S5 added X25519MLKEM768, whose ML-KEM half is no P-256 work either) and there is no client authentication, so the server never
 verifies and never does ECDH. Signing multiplies only the base point, `k·G`
 for RFC 6979's nonce.
 

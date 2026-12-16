@@ -1,0 +1,1 @@
+{"file":"tests/link/fs_file_twins_gone_import/main.ts","line":3,"column":25,"endLine":3,"endColumn":43,"severity":"error","code":"NL2311","doc":"docs/reference/diagnostics/nl2xxx.md#nl2311","message":"Module `nish:fs` has no export `writeFileBytesSync`: it was removed; use `writeFileSync(path, bytes)`, which answers `Result<void, i32>`"}

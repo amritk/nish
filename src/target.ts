@@ -12,7 +12,7 @@
 // stage0's `src/` keeps two `Record<string, Target>` tables. Here they are two `if`
 // chains: `switch` is integer-only in the language, deliberately, because a string
 // switch would be a chain of `nish_str_eq` calls wearing a `switch`'s clothes
-// (docs/wp14-selfhost.md §5). There are six triples and ten aliases and the
+// (docs/wp14-selfhost.md §5). There are seven triples and twelve aliases and the
 // lookup happens once per compilation, so the chain is the honest shape.
 //
 // `--target host` is here too (docs/wp14-selfhost.md §7a). It was the one
@@ -39,7 +39,12 @@ const X86_64_LINUX_LAYOUT: string =
   "e-m:e-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128"
 const X86_64_DARWIN_LAYOUT: string =
   "e-m:o-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128"
+const X86_64_WINDOWS_LAYOUT: string =
+  "e-m:w-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128"
 const WASM32_LAYOUT: string = "e-m:e-p:32:32-p10:8:8-p20:8:8-i64:64-n32:64-S128-ni:1:10:20"
+
+/** The Windows triple (WP79 S2), which links on Linux with mingw-w64. */
+export const WINDOWS_TRIPLE: string = "x86_64-w64-windows-gnu"
 
 /** The canonical triples, in the order `--target` lists them when it refuses one. */
 export const supportedTargets = (): string[] => [
@@ -47,6 +52,7 @@ export const supportedTargets = (): string[] => [
   "aarch64-unknown-linux-gnu",
   "x86_64-apple-darwin",
   "aarch64-apple-darwin",
+  "x86_64-w64-windows-gnu",
   "wasm32-unknown-unknown",
   "wasm32-wasi",
 ]
@@ -64,6 +70,9 @@ const layoutOf = (triple: string): string => {
   }
   if (triple === "aarch64-apple-darwin") {
     return "e-m:o-i64:64-i128:128-n32:64-S128"
+  }
+  if (triple === "x86_64-w64-windows-gnu") {
+    return X86_64_WINDOWS_LAYOUT
   }
   if (triple === "wasm32-unknown-unknown" || triple === "wasm32-wasi") {
     return WASM32_LAYOUT
@@ -84,6 +93,9 @@ const aliasOf = (spec: string): string => {
   }
   if (spec === "x86_64-apple-macosx") {
     return "x86_64-apple-darwin"
+  }
+  if (spec === "x86_64-pc-windows-gnu" || spec === "x86_64-w64-mingw32") {
+    return "x86_64-w64-windows-gnu"
   }
   if (spec === "wasm32") {
     return "wasm32-unknown-unknown"

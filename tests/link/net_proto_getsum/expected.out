@@ -1,0 +1,12 @@
+PASS  both servers listen on h2c, and both connections open
+PASS  GetSum 2 + 3: the same frames, byte for byte, and grpc-status 0
+PASS  GetSum a negative: -7 + 4, each a 10-byte varint on the wire: the same frames, byte for byte, and grpc-status 0
+PASS  GetSum multi-byte varints: 300 + 70000: the same frames, byte for byte, and grpc-status 0
+PASS  GetSum near the top of int32: 2147483000 + 600: the same frames, byte for byte, and grpc-status 0
+PASS  GetSum only a: b keeps its default 0: the same frames, byte for byte, and grpc-status 0
+PASS  GetSum an unknown field 3 between a and b is skipped: the same frames, byte for byte, and grpc-status 0
+PASS  GetSum a repeated a: the last one wins: the same frames, byte for byte, and grpc-status 0
+PASS  a truncated varint: the same frames, NOT_FOUND (grpc-status 5) from both
+PASS  a zero sum: the hand codec sends field 1 = 0, the generated class an empty SumReply, as proto3 leaves out a default
+PASS  the generated SumReply decodes what the hand codec writes
+nish proto: GetSum from generated classes: 11 passed, 0 failed, 0 skipped

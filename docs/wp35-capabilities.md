@@ -63,8 +63,8 @@ labelled apart.
 
 | label | builtins |
 | --- | --- |
-| `fs.read` | `readFileSync`, `readFileBytesSync`, `readdirSync`, `realpathSync`, `isDirectorySync`, `lstatOwnerModeSync`, `isExecutableSync`, `fileOpen`, `fileReadAt`, `fileSize`, `fileClose` |
-| `fs.write` | `writeFileSync`, `appendFileSync`, `writeFileBytesSync`, `renameSync`, `unlinkSync`, `mkdirSync`, `writeFileSyncMode`, `createFileExclusiveSync`, `mkdirSyncMode` |
+| `fs.read` | `readFileSync`, `readBytesSync`, `readdirSync`, `realpathSync`, `isDirectorySync`, `lstatOwnerModeSync`, `isExecutableSync`, `fileOpen`, `fileReadAt`, `fileSize`, `fileClose` |
+| `fs.write` | `writeFileSync`, `appendFileSync`, `renameSync`, `unlinkSync`, `mkdirSync`, `createFileSync`, `mkdirSyncMode` |
 | `process.spawn` | `spawnSync`, `spawnSyncTo`, `spawnPiped`, `spawn`, `kill`, `waitPid` |
 | `net` | every `nish:net` export: `netAddress`, `netLocalPort`, `tcpListen`, `tcpListenFlags`, `tcpAccept`, `netRead`, `netWrite`, `netShutdown`, `netClose`, `tcpConnect`, `connectResult`, `udpBind`, `udpSendTo`, `udpRecvFrom`, `pollCreate`, `pollAdd`, `pollModify`, `pollRemove`, `pollWait`, `unixListen`, `unixListenMode`, `unixConnect`, `unixAccept`, `unixSocketPair` |
 | `env` | `getenv`, `geteuid` |

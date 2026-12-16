@@ -1,0 +1,1 @@
+main.ts:12:36: error: `Named.json`'s `unwrap` names `name`, and `Named` has another field, `extra`: an unwrapped variant is read and written as one field's value alone, so `unwrap` names, as a string literal, the one field a class has besides its tag, and the class gives no other option

@@ -10,6 +10,14 @@
 #
 #   bash bench/http-server-ring/callgrind.sh                       # build/nish, C 64, N1 2000, N2 22000
 #   bash bench/http-server-ring/callgrind.sh --compiler /base/build/nish --conns 64 --n1 2000 --n2 22000
+#   bash bench/http-server-ring/callgrind.sh --conns 10000 --n1 20000 --n2 60000 --cpu x86-64-v3
+#
+# --cpu LEVEL builds the server for that x86-64 level (`nish --cpu`), as
+# run.sh --cpu does, so a ranking matches the build run.sh timed.
+#
+# --resp-body N pads each answer's body to N bytes with leading '0' digits
+# (server.ts's <bodyBytes>), so the per-request cost includes sending a larger
+# response; left out, the body is the sum's one digit.
 #
 # It prints four lines, each per request:
 #   process   every instruction the server retires;
@@ -23,6 +31,10 @@
 #             realloc, posix_memalign or aligned_alloc from anywhere in the
 #             process (the compiled program included), each listed: part of
 #             "process", and of "runtime+" where the runtime is the caller.
+#   top       the --top (default 15) functions of the whole process by self
+#             cost, each as `file:function Ir`, where file is the one that
+#             defines the function and the cost counts what was inlined into
+#             it: the user-space ranking a cost plan works down.
 # Callgrind runs with --cache-sim=yes --branch-sim=yes, and each line also
 # gives callgrind's cycle estimate, Ir + 10 x (L1 misses + mispredicted
 # branches) + 100 x LL misses: a model of a cache and a predictor, not a
@@ -39,6 +51,9 @@ compiler_path="$root/build/nish"
 conns=64
 n1=2000
 n2=22000
+cpu=""
+top=15
+resp_body=""
 out="${TMPDIR:-/tmp}/http-server-ring-callgrind"
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -47,8 +62,11 @@ while [ $# -gt 0 ]; do
   --n1) n1="$2"; shift ;;
   --n2) n2="$2"; shift ;;
   --out) out="$2"; shift ;;
+  --cpu) cpu="$2"; shift ;;
+  --top) top="$2"; shift ;;
+  --resp-body) resp_body="$2"; shift ;;
   *)
-    echo "usage: callgrind.sh [--compiler nish] [--conns C] [--n1 N] [--n2 N] [--out DIR]" >&2
+    echo "usage: callgrind.sh [--compiler nish] [--conns C] [--n1 N] [--n2 N] [--cpu LEVEL] [--top N] [--resp-body N] [--out DIR]" >&2
     exit 2
     ;;
   esac
@@ -65,7 +83,7 @@ gcc -O2 -Wall -Wextra -o "$out/reqs" "$root/bench/http-server-ring/reqs.c"
 nish_compiler "$compiler_path"
 nish_allow_panics "${compiler[@]}"
 # shellcheck disable=SC2154 # nish_allow_panics sets allow_panics
-"${compiler[@]}" ${allow_panics[@]+"${allow_panics[@]}"} -g "$root/bench/http-server-ring/server.ts" --link "$out/server" >/dev/null 2>&1
+"${compiler[@]}" ${allow_panics[@]+"${allow_panics[@]}"} ${cpu:+--cpu "$cpu"} -g "$root/bench/http-server-ring/server.ts" --link "$out/server" >/dev/null 2>&1
 
 port=$((20000 + RANDOM % 20000))
 pid=""
@@ -76,9 +94,9 @@ trap cleanup EXIT
 start() {
   port=$((port + 1))
   if [ -n "$1" ]; then
-    valgrind --tool=callgrind --cache-sim=yes --branch-sim=yes --callgrind-out-file="$1" "$out/server" "$port" $((conns + 1024)) 1 >"$out/server.log" 2>&1 &
+    valgrind --tool=callgrind --cache-sim=yes --branch-sim=yes --callgrind-out-file="$1" "$out/server" "$port" $((conns + 1024)) 1 ${resp_body:+1 0 "$resp_body"} >"$out/server.log" 2>&1 &
   else
-    "$out/server" "$port" $((conns + 1024)) 1 >"$out/server.log" 2>&1 &
+    "$out/server" "$port" $((conns + 1024)) 1 ${resp_body:+1 0 "$resp_body"} >"$out/server.log" 2>&1 &
   fi
   pid=$!
   for _ in $(seq 600); do
@@ -96,7 +114,8 @@ stop() {
   pid=""
 }
 
-# One answer, for its length; its body must be the sum, 3.
+# One answer, for its length; its body must be the sum, 3, padded to
+# --resp-body bytes when that is given.
 start ""
 exec 3<>"/dev/tcp/127.0.0.1/$port"
 printf 'GET /baseline11?a=1&b=2 HTTP/1.1\r\nHost: 127.0.0.1:8080\r\n\r\n' >&3
@@ -104,7 +123,13 @@ timeout 1 cat <&3 >"$out/response" || true
 exec 3>&-
 stop
 bytes=$(wc -c <"$out/response")
-if [ "$(tail -c 5 "$out/response" | od -An -c | tr -d ' ')" != '\r\n\r\n3' ]; then
+if [ -n "$resp_body" ]; then
+  want="$(printf '%*s3' $((resp_body - 1)) '' | tr ' ' 0)"
+  if [ "$(tail -c "$resp_body" "$out/response")" != "$want" ] || [ "$(tail -c $((resp_body + 4)) "$out/response" | head -c 4 | od -An -c | tr -d ' ')" != '\r\n\r\n' ]; then
+    echo "callgrind.sh: the route did not answer 3 padded to $resp_body bytes" >&2
+    exit 1
+  fi
+elif [ "$(tail -c 5 "$out/response" | od -An -c | tr -d ' ')" != '\r\n\r\n3' ]; then
   echo "callgrind.sh: the route did not answer 3:" >&2
   cat -A "$out/response" >&2
   exit 1
@@ -116,16 +141,17 @@ for n in "$n1" "$n2"; do
   stop
 done
 
-node - "$out/cg.$n1" "$out/cg.$n2" "$n1" "$n2" "$conns" <<'EOF'
+node - "$out/cg.$n1" "$out/cg.$n2" "$n1" "$n2" "$conns" "$top" <<'EOF'
 const fs = require("fs")
-const [f1, f2, n1, n2, conns] = process.argv.slice(2)
+const [f1, f2, n1, n2, conns, top] = process.argv.slice(2)
 const RUNTIME = /runtime-(net|uring)\.c$/
 const ALLOC = /^(malloc|free|calloc|realloc|posix_memalign|aligned_alloc)$/
 // Reads a callgrind output file (callgrind's format: name compression
 // `(id) name`, relative positions, and a call's inclusive cost on the line
 // after its `calls=`). Answers the totals, each runtime function's self cost,
 // and the inclusive cost of each call from a runtime function to code outside
-// the two files, by callee, each as a vector of the file's events.
+// the two files, by callee, and every function's self cost keyed by the file
+// that defines it, each as a vector of the file's events.
 const read = (path) => {
   const names = new Map()
   const name = (kind, v) => {
@@ -149,6 +175,7 @@ const read = (path) => {
   const defined = new Set()
   const objs = new Map()
   const alloc = new Map()
+  const every = new Map()
   const add = (map, key, v, ob) => {
     if (ob) objs.set(key, ob.replace(/.*\//, ""))
     const a = map.get(key) ?? new Array(events.length).fill(0)
@@ -164,7 +191,10 @@ const read = (path) => {
         if (ALLOC.test(cfn) && !ALLOC.test(fn)) add(alloc, cfn, v)
         cfile = null
         cob = null
-      } else if (RUNTIME.test(file)) add(self, `${file.replace(/.*\//, "")}:${fn}`, v)
+      } else {
+        if (RUNTIME.test(file)) add(self, `${file.replace(/.*\//, "")}:${fn}`, v)
+        add(every, `${fl.replace(/.*\//, "")}:${fn}`, v)
+      }
       continue
     }
     const eq = line.indexOf("=")
@@ -193,7 +223,7 @@ const read = (path) => {
   for (const k of self.keys()) defined.add(k.slice(k.indexOf(":") + 1))
   for (const k of [...out.keys()]) if (defined.has(k)) out.delete(k)
   for (const [k, ob] of objs) if (out.has(k)) out.set(`${k} [${ob}]`, out.get(k)), out.delete(k)
-  return { events, total, self, out, alloc }
+  return { events, total, self, out, alloc, every }
 }
 const lo = read(f1)
 const hi = read(f2)
@@ -222,4 +252,6 @@ show("runtime+", sum([rt, ...calls.map((r) => r[1])]))
 const allocs = rows(lo.alloc, hi.alloc)
 for (const [k, v] of allocs) console.log(`  ${k} ${v[0].toFixed(1)}`)
 show("malloc+free", sum(allocs.map((r) => r[1])))
+console.log(`top ${top}`)
+for (const [k, v] of rows(lo.every, hi.every).slice(0, Number(top))) console.log(`  ${k} ${v[0].toFixed(1)}`)
 EOF

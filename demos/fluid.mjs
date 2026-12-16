@@ -212,15 +212,15 @@ function exportsOf(instance, state) {
     VIEW: { at: raw["nish_storage_10_VIEW.data"].value, length: 3, stride: 8 },
     GFX_TEXELS: { at: raw["nish_storage_11_GFX_TEXELS.data"].value, length: 1048576, stride: 4 },
     GFX_TEXTURES: { at: raw["nish_storage_11_GFX_TEXTURES.data"].value, length: 1025, stride: 4 },
-    STATE: { at: raw["nish_storage_12_STATE.data"].value, length: 24, stride: 8 },
-    STIRS: { at: raw["nish_storage_12_STIRS.data"].value, length: 72, stride: 8 },
+    STATE: { at: raw["nish_storage_12_STATE.data"].value, length: 25, stride: 8 },
+    STIRS: { at: raw["nish_storage_12_STIRS.data"].value, length: 80, stride: 8 },
     TOUCHES: { at: raw["nish_storage_12_TOUCHES.data"].value, length: 30, stride: 8 },
-    STIR: { at: raw["nish_storage_12_STIR.data"].value, length: 9, stride: 8 },
-    IDS: { at: raw["nish_storage_12_IDS.data"].value, length: 14, stride: 4 },
+    STIR: { at: raw["nish_storage_12_STIR.data"].value, length: 10, stride: 8 },
+    IDS: { at: raw["nish_storage_12_IDS.data"].value, length: 16, stride: 4 },
     U: { at: raw["nish_storage_12_U.data"].value, length: 16, stride: 4 },
-    GFX_PASS_STATE: { at: raw["nish_storage_13_GFX_PASS_STATE.data"].value, length: 20, stride: 8 },
-    GFX_PASS_TARGETS: { at: raw["nish_storage_13_GFX_PASS_TARGETS.data"].value, length: 32, stride: 8 },
-    GFX_PASS_SHADERS: { at: raw["nish_storage_13_GFX_PASS_SHADERS.data"].value, length: 80, stride: 4 },
+    GFX_PASS_STATE: { at: raw["nish_storage_13_GFX_PASS_STATE.data"].value, length: 22, stride: 8 },
+    GFX_PASS_TARGETS: { at: raw["nish_storage_13_GFX_PASS_TARGETS.data"].value, length: 40, stride: 8 },
+    GFX_PASS_SHADERS: { at: raw["nish_storage_13_GFX_PASS_SHADERS.data"].value, length: 96, stride: 4 },
     GFX_PASS_COMPUTES: { at: raw["nish_storage_13_GFX_PASS_COMPUTES.data"].value, length: 32, stride: 4 },
     GFX_PASS_STORAGES: { at: raw["nish_storage_13_GFX_PASS_STORAGES.data"].value, length: 8, stride: 8 },
     GFX_PASS_SHADER_BYTES: { at: raw["nish_storage_13_GFX_PASS_SHADER_BYTES.data"].value, length: 65536, stride: 4 },
@@ -228,7 +228,8 @@ function exportsOf(instance, state) {
     GFX_PASS_COMPUTE_ERRORS: { at: raw["nish_storage_13_GFX_PASS_COMPUTE_ERRORS.data"].value, length: 2048, stride: 4 },
     GFX_PASS_COMMANDS: { at: raw["nish_storage_13_GFX_PASS_COMMANDS.data"].value, length: 2304, stride: 8 },
     GFX_PASS_UNIFORMS: { at: raw["nish_storage_13_GFX_PASS_UNIFORMS.data"].value, length: 4096, stride: 4 },
-    GFX_PASS_PENDING: { at: raw["nish_storage_13_GFX_PASS_PENDING.data"].value, length: 16, stride: 4 },
+    GFX_PASS_PENDING: { at: raw["nish_storage_13_GFX_PASS_PENDING.data"].value, length: 32, stride: 4 },
+    GFX_PASS_WRITES: { at: raw["nish_storage_13_GFX_PASS_WRITES.data"].value, length: 65536, stride: 4 },
     GFX_PASS_BINDS: { at: raw["nish_storage_13_GFX_PASS_BINDS.data"].value, length: 4, stride: 4 },
   };
   let cached = null;
@@ -274,15 +275,15 @@ function exportsOf(instance, state) {
         VIEW: new Float64Array(buffer, layout.VIEW.at, 3),
         GFX_TEXELS: new Int32Array(buffer, layout.GFX_TEXELS.at, 1048576),
         GFX_TEXTURES: new Int32Array(buffer, layout.GFX_TEXTURES.at, 1025),
-        STATE: new Float64Array(buffer, layout.STATE.at, 24),
-        STIRS: new Float64Array(buffer, layout.STIRS.at, 72),
+        STATE: new Float64Array(buffer, layout.STATE.at, 25),
+        STIRS: new Float64Array(buffer, layout.STIRS.at, 80),
         TOUCHES: new Float64Array(buffer, layout.TOUCHES.at, 30),
-        STIR: new Float64Array(buffer, layout.STIR.at, 9),
-        IDS: new Int32Array(buffer, layout.IDS.at, 14),
+        STIR: new Float64Array(buffer, layout.STIR.at, 10),
+        IDS: new Int32Array(buffer, layout.IDS.at, 16),
         U: new Float32Array(buffer, layout.U.at, 16),
-        GFX_PASS_STATE: new Float64Array(buffer, layout.GFX_PASS_STATE.at, 20),
-        GFX_PASS_TARGETS: new Float64Array(buffer, layout.GFX_PASS_TARGETS.at, 32),
-        GFX_PASS_SHADERS: new Int32Array(buffer, layout.GFX_PASS_SHADERS.at, 80),
+        GFX_PASS_STATE: new Float64Array(buffer, layout.GFX_PASS_STATE.at, 22),
+        GFX_PASS_TARGETS: new Float64Array(buffer, layout.GFX_PASS_TARGETS.at, 40),
+        GFX_PASS_SHADERS: new Int32Array(buffer, layout.GFX_PASS_SHADERS.at, 96),
         GFX_PASS_COMPUTES: new Int32Array(buffer, layout.GFX_PASS_COMPUTES.at, 32),
         GFX_PASS_STORAGES: new Float64Array(buffer, layout.GFX_PASS_STORAGES.at, 8),
         GFX_PASS_SHADER_BYTES: new Int32Array(buffer, layout.GFX_PASS_SHADER_BYTES.at, 65536),
@@ -290,7 +291,8 @@ function exportsOf(instance, state) {
         GFX_PASS_COMPUTE_ERRORS: new Int32Array(buffer, layout.GFX_PASS_COMPUTE_ERRORS.at, 2048),
         GFX_PASS_COMMANDS: new Float64Array(buffer, layout.GFX_PASS_COMMANDS.at, 2304),
         GFX_PASS_UNIFORMS: new Float32Array(buffer, layout.GFX_PASS_UNIFORMS.at, 4096),
-        GFX_PASS_PENDING: new Float32Array(buffer, layout.GFX_PASS_PENDING.at, 16),
+        GFX_PASS_PENDING: new Float32Array(buffer, layout.GFX_PASS_PENDING.at, 32),
+        GFX_PASS_WRITES: new Float32Array(buffer, layout.GFX_PASS_WRITES.at, 65536),
         GFX_PASS_BINDS: new Int32Array(buffer, layout.GFX_PASS_BINDS.at, 4),
       },
     };
@@ -312,6 +314,10 @@ function exportsOf(instance, state) {
     draw: (alpha) => guarded(() => raw.draw(typedIn(alpha, "number", "draw: argument 1 (alpha)"))),
     /** examples/gfx/demos/web/fluid.ts: pageSize(width: number, height: number): void */
     pageSize: (width, height) => guarded(() => raw.pageSize(typedIn(width, "number", "pageSize: argument 1 (width)"), typedIn(height, "number", "pageSize: argument 2 (height)"))),
+    /** examples/gfx/demos/web/fluid.ts: pageInfo(): string */
+    pageInfo: () => guarded(() => {
+      return stringOut(raw.pageInfo());
+    }),
     /** examples/gfx/demos/web/fluid.ts: start(): number */
     start: () => guarded(() => raw.start()),
     /** examples/gfx/demos/harness.ts: demoPageSize(width: number, height: number): void */
@@ -369,6 +375,8 @@ function exportsOf(instance, state) {
     hudShown: () => guarded(() => raw.hudShown()),
     /** examples/gfx/demos/fluid-run.ts: fluidRunCells(nx: number, ny: number): boolean */
     fluidRunCells: (nx, ny) => guarded(() => raw.fluidRunCells(typedIn(nx, "number", "fluidRunCells: argument 1 (nx)"), typedIn(ny, "number", "fluidRunCells: argument 2 (ny)"))),
+    /** examples/gfx/demos/fluid-run.ts: fluidRunFit(width: number, height: number): boolean */
+    fluidRunFit: (width, height) => guarded(() => raw.fluidRunFit(typedIn(width, "number", "fluidRunFit: argument 1 (width)"), typedIn(height, "number", "fluidRunFit: argument 2 (height)"))),
     /** examples/gfx/demos/fluid-run.ts: fluidRunSetup(): void */
     fluidRunSetup: () => guarded(() => raw.fluidRunSetup()),
     /** examples/gfx/demos/fluid-run.ts: fluidRunTick(): void */
@@ -381,6 +389,10 @@ function exportsOf(instance, state) {
     fluidRunFrame: (alpha) => guarded(() => raw.fluidRunFrame(typedIn(alpha, "number", "fluidRunFrame: argument 1 (alpha)"))),
     /** examples/gfx/demos/fluid-run.ts: fluidRunDrive(): void */
     fluidRunDrive: () => guarded(() => raw.fluidRunDrive()),
+    /** examples/gfx/demos/fluid-run.ts: fluidRunGridLines(): string */
+    fluidRunGridLines: () => guarded(() => {
+      return stringOut(raw.fluidRunGridLines());
+    }),
     /** examples/gfx/demos/fluid-run.ts: fluidRunHeldLine(): string */
     fluidRunHeldLine: () => guarded(() => {
       return stringOut(raw.fluidRunHeldLine());
@@ -400,10 +412,10 @@ function exportsOf(instance, state) {
     fluidDrawWgsl: () => guarded(() => {
       return stringOut(raw.fluidDrawWgsl());
     }),
-    /** examples/gfx/demos/fluid-kernel.ts: fluidDrawUniforms(u: f32[], at: number, nx: number, ny: number, width: number, height: number): void */
-    fluidDrawUniforms: (u, at, nx, ny, width, height) => guarded(() => {
+    /** examples/gfx/demos/fluid-kernel.ts: fluidDrawUniforms(u: f32[], at: number, nx: number, ny: number, width: number, height: number, state: number): void */
+    fluidDrawUniforms: (u, at, nx, ny, width, height, state_) => guarded(() => {
       const u$ = arrayIn(u, Float32Array, 4, "fluidDrawUniforms: argument 1 (u)");
-      raw.fluidDrawUniforms(u$, typedIn(at, "number", "fluidDrawUniforms: argument 2 (at)"), typedIn(nx, "number", "fluidDrawUniforms: argument 3 (nx)"), typedIn(ny, "number", "fluidDrawUniforms: argument 4 (ny)"), typedIn(width, "number", "fluidDrawUniforms: argument 5 (width)"), typedIn(height, "number", "fluidDrawUniforms: argument 6 (height)"));
+      raw.fluidDrawUniforms(u$, typedIn(at, "number", "fluidDrawUniforms: argument 2 (at)"), typedIn(nx, "number", "fluidDrawUniforms: argument 3 (nx)"), typedIn(ny, "number", "fluidDrawUniforms: argument 4 (ny)"), typedIn(width, "number", "fluidDrawUniforms: argument 5 (width)"), typedIn(height, "number", "fluidDrawUniforms: argument 6 (height)"), typedIn(state_, "number", "fluidDrawUniforms: argument 7 (state)"));
       copyBack(u$, u);
     }),
   };

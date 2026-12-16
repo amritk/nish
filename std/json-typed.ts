@@ -177,7 +177,7 @@
  * without it, and the program cannot read it. It is the one `static` member a
  * class may declare. A class without it is decoded exactly as before. Its
  * options are checked where the class is declared, whether or not any call
- * decodes the class. There are three, each a literal and none a default
+ * decodes the class. There are five, each a literal and none a default
  * other than being absent:
  *
  *  - `rename`, an object mapping a field to its key on the wire, a string
@@ -196,6 +196,17 @@
  *  - `tag`, a string literal: what a variant of a tagged union writes as its
  *    tag, described below. Without it, or with `tag: ""`, the tag is the enum
  *    member's name, or for a string enum the member's string.
+ *  - `unwrap`, a string literal: the one field besides its tag that a variant
+ *    of a union is read and written as, alone, so that the union's decoder
+ *    picks the variant by the JSON kind of the value's first token. Every
+ *    variant of such a union is unwrapped, each a different kind.
+ *  - `ref`, `true` or `false`: whether the class's `string | null` field
+ *    `ref` reads the object's `$ref` key, described below. Without it, or
+ *    with `ref: false`, `$ref` is a key like any other.
+ *  - `rest`, a string literal: the class's `Map<string, JsonRaw>` field that
+ *    keeps every key the class does not declare, described below. Without it
+ *    such a key is `JSON_DECODE_UNKNOWN_FIELD`, or skipped under
+ *    `ignoreUnknown`.
  *
  * Each misuse has its own diagnostic:
  *
@@ -205,7 +216,8 @@
  *             the literal it must be (a module constant, an array for the
  *             object, a string for `optional`'s array); `presence` or one of
  *             its entries not an object literal of string literals
- *     NL2494  an option other than `rename`, `optional`, `presence` and `tag`
+ *     NL2494  an option other than `rename`, `optional`, `presence`, `tag`,
+ *             `unwrap`, `ref` and `rest`
  *     NL2495  a name that is not one of the class's fields; `presence` naming
  *             a field or a presence field the class does not declare
  *     NL2496  a rename to a value that is not a string
@@ -220,6 +232,16 @@
  *             recorded twice
  *     NL2722  a `tag` that is not a string literal
  *     NL2724  a `tag` on a class with no field whose type is one enum member
+ *     NL2863  an `unwrap` that is not a string literal naming the one field a
+ *             class has besides its tag, or given with another option
+ *     NL2864  two unwrapped variants of one union whose values are one kind
+ *     NL2865  a union with some variants unwrapped and some not
+ *     NL2866  an unwrapped field of no one kind: `| null`, a union, a `JsonRaw`
+ *     NL2867  a `ref` that is not `true` or `false`, or on a class whose
+ *             field `ref` is missing, not a `string | null` initialized to
+ *             `null`, or made optional or renamed by another option
+ *     NL2873  a `rest` that is not a string literal, names a field that is
+ *             not a `Map<string, JsonRaw>`, or names one another option names
  *
  * A spread in the literal is refused (NL2711), a computed key as it is
  * anywhere (NL1041), a subclass by `extends`, and a second `static readonly
@@ -259,6 +281,27 @@
  * its own keys. A decoding that fails may set some of them and not others (when
  * the input is not an object, none), so read them only when `jsonDecode`
  * answered `JSON_DECODE_OK`.
+ *
+ * **Following a `$ref`.** With `ref: true` the field `ref` reads the key
+ * `$ref`, optional, and is written back as `"$ref"`. Decoding stays one pass
+ * and keeps the ref as text; `jsonResolveRef` follows it later, against a
+ * table the caller names (an OpenAPI document's `components.schemas`), to the
+ * table's own object, with a hop cap and a loop check that each answer a
+ * `JSON_DECODE_REF_*` code. A ref to another document is refused, never
+ * fetched.
+ *
+ * **Keeping unknown keys.** With `rest: "extra"` the field `extra`, a
+ * `Map<string, JsonRaw>` that is not a key itself, keeps every key the class
+ * does not declare (a vendor `x-*` key, an `info` object a schema leaves
+ * open), each value's text verbatim, in document order. Decoding clears it
+ * first, so a reused object keeps no key an earlier input gave it; a key
+ * given twice is `JSON_DECODE_DUPLICATE`, and the kept keys count against
+ * `maxMapKeys`. A declared key never lands there: a renamed field's key, an
+ * optional one, a variant's tag and, under `ref: true`, `$ref`.
+ * `ignoreUnknown` changes nothing for such a class. Encoding writes the kept
+ * keys after the declared fields, in the map's order, so decoding and then
+ * encoding a document keeps every key; a kept key that is also a declared
+ * one is written twice, and decoding the result is `JSON_DECODE_DUPLICATE`.
  *
  * **A merge patch (RFC 7396)** is that option's use: a patch class whose
  * every field is optional and recorded, decoded and then applied a field at a
@@ -454,6 +497,28 @@ export const JSON_DECODE_MAP_LIMIT: i32 = -25
  * tag is missing.
  */
 export const JSON_DECODE_TAG: i32 = -26
+/**
+ * A `$ref` that does not start with `#`: it names another document, a file
+ * or a URL, and `jsonResolveRef` never reads anything but the table it is
+ * given. The ref is left as text, and the caller may follow it itself.
+ */
+export const JSON_DECODE_REF_EXTERNAL: i32 = -40
+/**
+ * A `#` ref that is not, once percent-decoded, the table's prefix and then
+ * exactly one entry name: a pointer to elsewhere in the document, one more
+ * than one level deeper, one with a `%` not followed by two hex digits, one
+ * that holds a NUL (raw or `%00`), or one whose `~` is not `~0` or `~1`.
+ */
+export const JSON_DECODE_REF_POINTER: i32 = -41
+/** A ref whose entry name is not a key of the table. */
+export const JSON_DECODE_REF_MISSING: i32 = -42
+/** A chain of refs that names an entry it has already passed: a loop, which would never end. */
+export const JSON_DECODE_REF_CYCLE: i32 = -43
+/**
+ * A chain of refs that has not ended after `JSON_REF_MAX_HOPS` hops, a loop
+ * longer than that included.
+ */
+export const JSON_DECODE_REF_DEPTH: i32 = -44
 
 /** What a program running under Node is told, where the compiler would have written the code. */
 const JSON_TYPED_ERASED: string =
@@ -602,6 +667,87 @@ export class JsonNumber {
     }
     this.bytes = bytes
     this.count = n
+    return true
+  }
+}
+
+/**
+ * Any one JSON value kept as the text it was written in: a field of this
+ * class accepts a string, a number, `true`, `false`, `null`, an array or an
+ * object, as Go's `json.RawMessage` does. `jsonDecode` copies the value's
+ * bytes, from its first byte to its last and with no blank around it, into
+ * the field, and `jsonEncode` writes them back unchanged. Use it for a field
+ * whose value is any JSON at all, such as a JSON Schema's `default`,
+ * `example`, `const` or `enum`.
+ *
+ * The value is read by the decoder's tokenizer, so it is checked as all of
+ * the input is: it is well formed, and it is held to every `JsonLimits`
+ * bound (depth, string, number and input length). The keys of an object
+ * inside it are not matched to anything, so a repeated key is kept as it
+ * was written, not refused. `parse` the text with `nish/json-value` to read
+ * it.
+ *
+ * A new one holds `null`. Decoding into one reuses its bytes, so an object
+ * decoded again with values no longer than before allocates nothing for
+ * them. `setBytes` sets it when the bytes are one JSON value and answers
+ * whether they were.
+ */
+export class JsonRaw {
+  /** The text is `bytes[0, count)`, one JSON value; the bytes past it are room. */
+  bytes: u8[]
+  /** How many of `bytes` are the value's text, `4` for the `null` a new one holds. */
+  count: i32 = 4
+
+  /** A raw value that holds `null`. */
+  constructor() {
+    this.bytes = [110, 117, 108, 108]
+  }
+
+  /**
+   * The value's text.
+   *
+   * @returns A new string of the text, exactly as it was decoded or set.
+   */
+  text(): string {
+    const bytes: u8[] = this.bytes
+    const count: i32 = this.count
+    if (count < 0 || count > toI32(bytes.length)) {
+      return ""
+    }
+    return String.fromBytes(bytes, 0, count)
+  }
+
+  /**
+   * Sets the text to `src[off, off + len)` when those bytes are one JSON
+   * value, blanks around it allowed, under the default `JsonLimits`; any
+   * other bytes leave the value as it was. The value's bytes are copied
+   * without the blanks.
+   *
+   * @param src The bytes that hold the new value.
+   * @param off Where it starts in `src`.
+   * @param len How many bytes of `src` it is.
+   * @returns `true` when the bytes were one JSON value and it is now the text.
+   */
+  setBytes(src: u8[], off: i32, len: i32): boolean {
+    const tok: JsonTokenizer = new JsonTokenizer(src, off, len, new JsonLimits())
+    const first: i32 = tok.next()
+    if (first < 0 || first === JSON_TOK_END) {
+      return false
+    }
+    const start: i32 = tok.tokStart
+    if (tok.skipValue() < 0) {
+      return false
+    }
+    const end: i32 = tok.tokEnd
+    if (tok.next() !== JSON_TOK_END) {
+      return false
+    }
+    const bytes: u8[] = []
+    for (let i: i32 = start; i >= 0 && i < end && i < toI32(src.length); i += 1) {
+      bytes.push(src[i])
+    }
+    this.bytes = bytes
+    this.count = toI32(bytes.length)
     return true
   }
 }
@@ -1052,6 +1198,25 @@ export class JsonDecoder {
   }
 
   /**
+   * Reads the value of a key the class does not declare, verbatim, as a new
+   * `JsonRaw`. The decoder the compiler writes asks `mapRoom` first, so a rest
+   * key counts against `maxMapKeys` as a `Map` field's key does, and keeps
+   * the answer in the class's rest field only if the read did not fail. The
+   * map itself is never passed here: the written decoder calls its methods,
+   * so a program with no rest field emits no `Map` code for it.
+   *
+   * @returns The value, read; empty when the decoding has failed.
+   *
+   * @internal Called by name by the decoder the compiler writes for
+   *   `jsonDecode`, src/emit-json.ts.
+   */
+  restRaw(): JsonRaw {
+    const r = new JsonRaw()
+    this.raw(r)
+    return r
+  }
+
+  /**
    * Records `JSON_DECODE_DUPLICATE` at the current key, which the object
    * already gave.
    *
@@ -1283,6 +1448,90 @@ export class JsonDecoder {
       }
     }
     n.count = copied
+  }
+
+  /**
+   * The next value as a `JsonRaw`: its bytes, from its first token's start to
+   * its last token's end, copied into `r`'s bytes exactly as the input writes
+   * them. Any value is taken, and an array or object is read to its closer
+   * by the tokenizer, under its limits, so a malformed or too deep value is
+   * the tokenizer's error and `r` keeps the value it held. Its bytes are
+   * reused, and grown only for a longer value.
+   *
+   * @param r The raw value to copy the text into.
+   *
+   * @internal Called by name by the decoder the compiler writes for
+   *   `jsonDecode`, src/emit-json.ts.
+   */
+  raw(r: JsonRaw): void {
+    const k: i32 = this.take()
+    if (k < 0) {
+      return
+    }
+    const tok: JsonTokenizer = this.tok
+    const start: i32 = tok.tokStart
+    const last: i32 = tok.skipValue()
+    if (last < 0) {
+      this.fail(last, tok.errorAt)
+      return
+    }
+    const src: u8[] = tok.src
+    const bytes: u8[] = r.bytes
+    const end: i32 = tok.tokEnd
+    let copied: i32 = 0
+    for (let i: i32 = start; i >= 0 && i < end && i < toI32(src.length); i += 1) {
+      // Read into a local first: a push ends what the guard proved about `i`.
+      const b: u8 = src[i]
+      if (copied < toI32(bytes.length)) {
+        bytes[copied] = b
+      } else {
+        bytes.push(b)
+      }
+      // Byte `copied` now holds `b`, so `copied` is below the length and
+      // this always counts it; the test is what proves the `+ 1` fits.
+      if (copied < toI32(bytes.length)) {
+        copied += 1
+      }
+    }
+    r.count = copied
+  }
+
+  /**
+   * Looks at the next value's first token to pick the variant of a union
+   * picked by JSON kind, and holds the token back for that variant to read.
+   * The kinds are `1` a string, `2` a number, `3` `true` or `false`, `4` an
+   * array and `5` an object; `null` is none of them.
+   *
+   * @param kinds The kinds the union's variants take, bit `1 << kind` each.
+   * @returns The value's kind when one of the variants takes it; `0` with
+   *   `JSON_DECODE_TYPE` when none does, and `0` after any error.
+   *
+   * @internal Called by name by the decoder the compiler writes for
+   *   `jsonDecodeUnion`, src/emit-json.ts.
+   */
+  unionKind(kinds: i32): i32 {
+    const k: i32 = this.take()
+    if (k < 0) {
+      return 0
+    }
+    let kind: i32 = 0
+    if (k === JSON_TOK_STRING) {
+      kind = 1
+    } else if (k === JSON_TOK_NUMBER) {
+      kind = 2
+    } else if (k === JSON_TOK_TRUE || k === JSON_TOK_FALSE) {
+      kind = 3
+    } else if (k === JSON_TOK_ARRAY_BEGIN) {
+      kind = 4
+    } else if (k === JSON_TOK_OBJECT_BEGIN) {
+      kind = 5
+    }
+    if (kind === 0 || (kinds & (1 << kind)) === 0) {
+      this.wrongType()
+      return 0
+    }
+    this.held = true
+    return kind
   }
 
   /**
@@ -1853,6 +2102,17 @@ export const jsonEncodeNumber = (w: JsonWriter, n: JsonNumber): void => {
 }
 
 /**
+ * Writes a `JsonRaw` as the text it holds, byte for byte.
+ *
+ * @param w The writer.
+ * @param r The raw value.
+ */
+export const jsonEncodeRaw = (w: JsonWriter, r: JsonRaw): void => {
+  const start: i32 = 0
+  w.raw(r.bytes, start, r.count)
+}
+
+/**
  * Writes an array whose every element is an `i32`.
  *
  * @param w The writer.
@@ -2046,4 +2306,167 @@ export const jsonEncodeStringArrayOrNull = (w: JsonWriter, xs: string[] | null):
   } else {
     jsonEncodeStringArray(w, xs)
   }
+}
+
+/** The most refs `jsonResolveRef` follows from one value before it answers `JSON_DECODE_REF_DEPTH`. */
+export const JSON_REF_MAX_HOPS: i32 = 32
+
+const JSON_REF_PERCENT: i32 = 37
+const JSON_REF_SLASH: i32 = 47
+const JSON_REF_ZERO: i32 = 48
+const JSON_REF_ONE: i32 = 49
+const JSON_REF_NINE: i32 = 57
+const JSON_REF_UPPER_A: i32 = 65
+const JSON_REF_UPPER_F: i32 = 70
+const JSON_REF_LOWER_A: i32 = 97
+const JSON_REF_LOWER_F: i32 = 102
+const JSON_REF_TILDE: i32 = 126
+
+/**
+ * Follow the `$ref` of a decoded value to the table entry it names, and on
+ * through that entry's own `$ref`, to the first value that has none. Nothing
+ * is copied or inlined: the answer is the table's own object, so every ref to
+ * one entry answers the same object. Only the table is read; a ref to
+ * another document is refused, never fetched.
+ *
+ *     const pet = jsonResolveRef(schemas, "#/components/schemas", field,
+ *       (s: Schema): string | null => s.ref)
+ *
+ * A ref is accepted only as `base`, a `/` and one entry name, a JSON Pointer
+ * token, so `~1` reads as `/` and `~0` as `~`. The fragment is percent-decoded
+ * first, as a URI fragment's pointer is: `%20` reads as a space and `%7E1` as
+ * `~1`, so as `/`, while `%2F` is a `/` between tokens, one level too deep. A
+ * `%` without two hex digits, and a NUL, raw or `%00`, are refused. The
+ * decoded name is looked up byte for byte. A ref with no `%` allocates no
+ * more than it did; one with a `%` costs one `u8[]` and one string, each no
+ * longer than the ref.
+ *
+ * @param table The entries a ref may name, by their unescaped names: an
+ *   OpenAPI document's `components.schemas`, decoded. It is not changed.
+ * @param base The prefix every ref into `table` starts with, as written in
+ *   the refs once percent-decoded, such as `"#/components/schemas"`, with
+ *   no trailing `/`.
+ * @param value The value whose ref is followed; a value whose ref is `null`
+ *   is its own answer.
+ * @param refOf Reads a value's ref: the field a class's `ref: true` option
+ *   decodes `$ref` into, `null` when the object had no `$ref`.
+ * @returns `Ok` of the first value along the chain whose ref is `null`, or
+ *   `Err` of `JSON_DECODE_REF_EXTERNAL` for a ref that does not start with
+ *   `#`, `JSON_DECODE_REF_POINTER` for one that is not `base` and one name
+ *   once decoded, or holds a bad escape or a NUL,
+ *   `JSON_DECODE_REF_MISSING` for a name the table lacks,
+ *   `JSON_DECODE_REF_CYCLE` for a chain that names an entry twice, or
+ *   `JSON_DECODE_REF_DEPTH` past `JSON_REF_MAX_HOPS` hops.
+ */
+export const jsonResolveRef = <T>(
+  table: Map<string, T>,
+  base: string,
+  value: T,
+  refOf: (value: T) => string | null
+): Result<T, i32> => {
+  const seen: string[] = []
+  let at: T = value
+  for (let hop: i32 = 0; hop < JSON_REF_MAX_HOPS; hop++) {
+    const maybe: string | null = refOf(at)
+    if (maybe === null) {
+      return Ok(at)
+    }
+    // The ref must be `#`, then `base` and a `/`, then one escaped name. The
+    // checks and the unescapes sit in this generic body, not in helpers, so a
+    // module that never calls it emits none of their IR.
+    if (!maybe.startsWith("#")) {
+      return Err(JSON_DECODE_REF_EXTERNAL)
+    }
+    // Percent-decode before the `~` unescape, and only a ref that holds a
+    // `%`: `#` is ASCII and not `%`, so it stays the first byte.
+    let ref: string = maybe
+    if (maybe.indexOf("%") >= 0) {
+      const raw: i32 = toI32(maybe.length)
+      const bytes = new Array<u8>(raw)
+      let len: i32 = 0
+      let i: i32 = 0
+      while (i < raw && i >= 0) {
+        const c: i32 = toI32(maybe.charCodeAt(i))
+        let b: i32 = c
+        if (c === JSON_REF_PERCENT) {
+          if (i + 2 >= raw) {
+            return Err(JSON_DECODE_REF_POINTER)
+          }
+          let v: i32 = 0
+          for (let k: i32 = 1; k <= 2; k++) {
+            const h: i32 = toI32(maybe.charCodeAt(i + k))
+            let d: i32 = -1
+            if (h >= JSON_REF_ZERO && h <= JSON_REF_NINE) {
+              d = h - JSON_REF_ZERO
+            } else if (h >= JSON_REF_UPPER_A && h <= JSON_REF_UPPER_F) {
+              d = h - JSON_REF_UPPER_A + 10
+            } else if (h >= JSON_REF_LOWER_A && h <= JSON_REF_LOWER_F) {
+              d = h - JSON_REF_LOWER_A + 10
+            }
+            if (d < 0) {
+              return Err(JSON_DECODE_REF_POINTER)
+            }
+            v = v * 16 + d
+          }
+          b = v
+          i += 3
+        } else {
+          i += 1
+        }
+        if (len < toI32(bytes.length) && b >= 0 && b <= 255) {
+          bytes[len] = toU8(b)
+          len += 1
+        }
+      }
+      ref = String.fromBytes(bytes, 0, len)
+    }
+    const n: i32 = toI32(ref.length)
+    const prefix: string = `${base}/`
+    if (!ref.startsWith(prefix)) {
+      return Err(JSON_DECODE_REF_POINTER)
+    }
+    // A `~` must be followed by `0` (for `~`) or `1` (for `/`): `tilde`
+    // holds that one is due, so each byte is read once, with no look-ahead.
+    const pieces: string[] = []
+    let start: i32 = toI32(prefix.length)
+    let tilde: boolean = false
+    for (let i: i32 = start; i < n; i++) {
+      const c: i32 = i >= 0 ? toI32(ref.charCodeAt(i)) : -1
+      if (tilde) {
+        if (c !== JSON_REF_ZERO && c !== JSON_REF_ONE) {
+          return Err(JSON_DECODE_REF_POINTER)
+        }
+        pieces.push(c === JSON_REF_ONE ? "/" : "~")
+        tilde = false
+        start = i + 1
+      } else if (c === JSON_REF_TILDE) {
+        // `start` is never past `i`: the test is for the prover.
+        if (start >= 0 && start <= ref.length && start <= i) {
+          pieces.push(ref.substring(start, i))
+        }
+        tilde = true
+      } else if (c === JSON_REF_SLASH || c === 0) {
+        return Err(JSON_DECODE_REF_POINTER)
+      }
+    }
+    if (tilde) {
+      return Err(JSON_DECODE_REF_POINTER)
+    }
+    if (start >= 0 && start <= ref.length) {
+      pieces.push(ref.substring(start, n))
+    }
+    const name: string = pieces.join("")
+    for (let i: i32 = 0; i < toI32(seen.length); i++) {
+      if (seen[i] === name) {
+        return Err(JSON_DECODE_REF_CYCLE)
+      }
+    }
+    seen.push(name)
+    const next = table.get(name)
+    if (next === undefined) {
+      return Err(JSON_DECODE_REF_MISSING)
+    }
+    at = next
+  }
+  return refOf(at) === null ? Ok(at) : Err(JSON_DECODE_REF_DEPTH)
 }

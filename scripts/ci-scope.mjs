@@ -277,13 +277,15 @@ export const LANES = [
     minutes: 4.5,
     // The one job that links SDL's Cocoa driver and wgpu-native's Metal
     // backend, and draws in macOS's Chrome, so a pull request that changes
-    // the gfx runtime, std/gpu, std/gfx, nish/page/gpu, nish/page/gfx or the
-    // link recipe still runs it.
+    // the gfx runtime, std/gpu, std/gfx, nish/page/gpu, nish/page/gfx, the
+    // socket pump nish/page/gfx runs around a frame, or the link recipe still
+    // runs it.
     pullRequests: false,
     pullRequestPaths: [
       "runtime/gfx/**",
       "runtime/page-gpu.mjs",
       "runtime/page-gfx.mjs",
+      "runtime/page-socket.mjs",
       "std/gpu/**",
       "std/gfx/**",
       "std/gfx.ts",
@@ -295,6 +297,57 @@ export const LANES = [
       "src/c-symbols.ts",
       "src/run-cache.ts",
     ],
+    reads: [...COMPILER, ...RUN_JS, "bench/**", "examples/**"],
+    unread: RUN_JS_UNREAD,
+    inert: [...INERT, "CHANGELOG.md", "changelog/**"],
+  },
+  {
+    name: "gfx_windows",
+    jobs: ["gfx-windows-link", "gfx-windows"],
+    names: ["gfx windows cross-link (ubuntu-latest, mingw-w64)", "gfx (windows-latest, WARP)"],
+    // An estimate until a run records the two jobs: SDL's mingw build and
+    // three links on ubuntu, then three runs on windows-latest.
+    minutes: 8,
+    // The one lane that links for x86_64-w64-windows-gnu against SDL and
+    // wgpu-native and draws on DX12, so a pull request that changes the gfx
+    // runtime, std/gpu, std/gfx or the link recipe still runs it. The ubuntu
+    // job runs tests/run.js "gfx windows"; the Windows job runs
+    // tests/gfx/windows-readback.mjs and tests/gfx/sprite-pixels.mjs from the
+    // artifact the first job uploads, with no checkout.
+    pullRequests: false,
+    pullRequestPaths: [
+      "runtime/gfx/**",
+      "runtime/page-gfx.mjs",
+      "runtime/page.mjs",
+      "runtime/page-socket.mjs",
+      "std/gpu/**",
+      "std/gfx/**",
+      "std/gfx.ts",
+      "scripts/build.sh",
+      "scripts/fetch-gfx.sh",
+      "tests/gfx/**",
+      "tests/gfx.js",
+      "tests/typecheck.js",
+      "src/c-symbols.ts",
+      "src/run-cache.ts",
+    ],
+    reads: [...COMPILER, ...RUN_JS, "bench/**", "examples/**"],
+    unread: RUN_JS_UNREAD,
+    inert: [...INERT, "CHANGELOG.md", "changelog/**"],
+  },
+  {
+    name: "windows",
+    jobs: ["windows-native"],
+    names: ["windows (windows-latest, native)"],
+    // An estimate until a run records the job: an artifact download and
+    // about 800 short programs.
+    minutes: 4,
+    // It builds nothing: it runs the .exe files the `test` job's windows
+    // section linked (tests/run.js, so the compiler, the runtime and every
+    // case and harness under tests/), with tests/windows/run-manifest.mjs
+    // from the same artifact, which also carries tests/cases and the
+    // std_ programs' fixture directories (the job checks nothing out). tests/run.js
+    // imports bench/*.mjs before any section runs.
     reads: [...COMPILER, ...RUN_JS, "bench/**", "examples/**"],
     unread: RUN_JS_UNREAD,
     inert: [...INERT, "CHANGELOG.md", "changelog/**"],
@@ -357,6 +410,7 @@ export const SUITE_READ = [
   "docs/wp64-temporal.md",
   "docs/wp67-error-causes.md",
   "docs/wp7-runtime.md",
+  "docs/wp79-windows-target.md",
   "docs/wp9-optimisation.md",
 ]
 

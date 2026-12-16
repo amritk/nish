@@ -35,7 +35,7 @@ class Draw {
 
 /** A fresh connection with tickets on, its random and key drawn from `draw`. */
 const fresh = (draw: Draw): TlsRecordServer => {
-  const tls = new TlsServer(tcpConfig([]), draw.bytes(32), draw.bytes(32));
+  const tls = new TlsServer(tcpConfig([]), draw.bytes(32), draw.bytes(64));
   tls.enableTickets();
   return new TlsRecordServer(tls);
 };

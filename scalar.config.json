@@ -411,6 +411,16 @@
                   "links": [{ "rel": "canonical", "href": "https://nishlang.com/using-nish/gfx-games" }]
                 }
               },
+              "/gfx-math": {
+                "type": "page",
+                "title": "Matrices for a 3D camera",
+                "filepath": "docs/guide/using-nish/gfx-math.md",
+                "head": {
+                  "title": "Matrices for a 3D camera · Nish",
+                  "meta": [{ "property": "og:title", "content": "Matrices for a 3D camera" }],
+                  "links": [{ "rel": "canonical", "href": "https://nishlang.com/using-nish/gfx-math" }]
+                }
+              },
               "/gfx-demos": {
                 "type": "link",
                 "title": "Demos",
@@ -1606,6 +1616,21 @@
                               ]
                             }
                           },
+                          "/audio": {
+                            "type": "page",
+                            "title": "audio",
+                            "filepath": "docs/reference/gfx/audio.md",
+                            "head": {
+                              "title": "audio · Nish",
+                              "meta": [{ "property": "og:title", "content": "audio" }],
+                              "links": [
+                                {
+                                  "rel": "canonical",
+                                  "href": "https://nishlang.com/reference/library/gfx/audio"
+                                }
+                              ]
+                            }
+                          },
                           "/clock": {
                             "type": "page",
                             "title": "clock",
@@ -1647,6 +1672,21 @@
                                 {
                                   "rel": "canonical",
                                   "href": "https://nishlang.com/reference/library/gfx/input"
+                                }
+                              ]
+                            }
+                          },
+                          "/mat4": {
+                            "type": "page",
+                            "title": "mat4",
+                            "filepath": "docs/reference/gfx/mat4.md",
+                            "head": {
+                              "title": "mat4 · Nish",
+                              "meta": [{ "property": "og:title", "content": "mat4" }],
+                              "links": [
+                                {
+                                  "rel": "canonical",
+                                  "href": "https://nishlang.com/reference/library/gfx/mat4"
                                 }
                               ]
                             }
@@ -1993,6 +2033,36 @@
                               ]
                             }
                           },
+                          "/socket": {
+                            "type": "page",
+                            "title": "socket",
+                            "filepath": "docs/reference/host/socket.md",
+                            "head": {
+                              "title": "socket · Nish",
+                              "meta": [{ "property": "og:title", "content": "socket" }],
+                              "links": [
+                                {
+                                  "rel": "canonical",
+                                  "href": "https://nishlang.com/reference/library/host/socket"
+                                }
+                              ]
+                            }
+                          },
+                          "/socket.wasm32": {
+                            "type": "page",
+                            "title": "socket.wasm32",
+                            "filepath": "docs/reference/host/socket.wasm32.md",
+                            "head": {
+                              "title": "socket.wasm32 · Nish",
+                              "meta": [{ "property": "og:title", "content": "socket.wasm32" }],
+                              "links": [
+                                {
+                                  "rel": "canonical",
+                                  "href": "https://nishlang.com/reference/library/host/socket.wasm32"
+                                }
+                              ]
+                            }
+                          },
                           "/text": {
                             "type": "page",
                             "title": "text",
@@ -2186,6 +2256,36 @@
                             {
                               "rel": "canonical",
                               "href": "https://nishlang.com/reference/library/net/dns-config"
+                            }
+                          ]
+                        }
+                      },
+                      "/dns-host": {
+                        "type": "page",
+                        "title": "dns-host",
+                        "filepath": "docs/reference/net/dns-host.md",
+                        "head": {
+                          "title": "dns-host · Nish",
+                          "meta": [{ "property": "og:title", "content": "dns-host" }],
+                          "links": [
+                            {
+                              "rel": "canonical",
+                              "href": "https://nishlang.com/reference/library/net/dns-host"
+                            }
+                          ]
+                        }
+                      },
+                      "/dns-host.windows": {
+                        "type": "page",
+                        "title": "dns-host.windows",
+                        "filepath": "docs/reference/net/dns-host.windows.md",
+                        "head": {
+                          "title": "dns-host.windows · Nish",
+                          "meta": [{ "property": "og:title", "content": "dns-host.windows" }],
+                          "links": [
+                            {
+                              "rel": "canonical",
+                              "href": "https://nishlang.com/reference/library/net/dns-host.windows"
                             }
                           ]
                         }
@@ -3234,6 +3334,36 @@
                           ]
                         }
                       },
+                      "/pki-roots-host": {
+                        "type": "page",
+                        "title": "pki-roots-host",
+                        "filepath": "docs/reference/crypto/pki-roots-host.md",
+                        "head": {
+                          "title": "pki-roots-host · Nish",
+                          "meta": [{ "property": "og:title", "content": "pki-roots-host" }],
+                          "links": [
+                            {
+                              "rel": "canonical",
+                              "href": "https://nishlang.com/reference/library/crypto/pki-roots-host"
+                            }
+                          ]
+                        }
+                      },
+                      "/pki-roots-host.windows": {
+                        "type": "page",
+                        "title": "pki-roots-host.windows",
+                        "filepath": "docs/reference/crypto/pki-roots-host.windows.md",
+                        "head": {
+                          "title": "pki-roots-host.windows · Nish",
+                          "meta": [{ "property": "og:title", "content": "pki-roots-host.windows" }],
+                          "links": [
+                            {
+                              "rel": "canonical",
+                              "href": "https://nishlang.com/reference/library/crypto/pki-roots-host.windows"
+                            }
+                          ]
+                        }
+                      },
                       "/rsa": {
                         "type": "page",
                         "title": "rsa",
@@ -3813,6 +3943,16 @@
                       "title": "The wasm-host boundary · Nish",
                       "meta": [{ "property": "og:title", "content": "The wasm-host boundary" }],
                       "links": [{ "rel": "canonical", "href": "https://nishlang.com/security/wasm-host" }]
+                    }
+                  },
+                  "/host-socket": {
+                    "type": "page",
+                    "title": "nish/host/socket and its page half",
+                    "filepath": "docs/security/host-socket.md",
+                    "head": {
+                      "title": "nish/host/socket and its page half · Nish",
+                      "meta": [{ "property": "og:title", "content": "nish/host/socket and its page half" }],
+                      "links": [{ "rel": "canonical", "href": "https://nishlang.com/security/host-socket" }]
                     }
                   },
                   "/secret": {

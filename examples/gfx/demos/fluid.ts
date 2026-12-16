@@ -1,9 +1,10 @@
 // The fluid demo (WP101 S5): stable fluids on the GPU, white smoke on a dark
 // ground, lit from its own density. Every frame runs the solver in compute
 // passes over ping-pong storages (fluid-kernel.ts): a splat a stir, the
-// velocity carried along itself, its divergence, FLUID_JACOBI Jacobi steps
-// toward the pressure, the pressure's gradient taken away, and the density
-// carried along what is left. One fullscreen draw then reads the density
+// velocity carried along itself with its small eddies kept spinning, its
+// divergence, FLUID_RELAX red-black over-relaxed sweeps toward the pressure,
+// the pressure's gradient taken away, and the density carried along what is
+// left by a MacCormack step clamped to its neighbourhood, so it stays sharp. One fullscreen draw then reads the density
 // through a cubic B-spline, so the smoke is smooth at any size, shades the
 // side facing away from the light by the density's gradient, and dithers
 // below one 8-bit step, so the dark ground shows no bands.
@@ -13,6 +14,8 @@
 // along the bottom.
 //
 //   --cells NXxNY  the grid, 8 to 512 cells a side (default 256x144)
+//   --fit          the grid the gallery picks: the frame's shape,
+//                  at most FLUID_PAGE_CELLS cells (not with --cells)
 //   --drive        each step, push the next of a 40-step script into the
 //                  input: a mouse drag, then a finger's drag
 //   --held         after the --bench line, print a JSON line of the scenes,
@@ -45,6 +48,7 @@ import {
   FLUID_STEPS_PER_SECOND,
   fluidRunCells,
   fluidRunDrive,
+  fluidRunFit,
   fluidRunFrame,
   fluidRunHeldLine,
   fluidRunScene,
@@ -121,6 +125,8 @@ export const main = (): i32 => {
   let held: boolean = false
   let driving: boolean = false
   let value: boolean = false
+  let fit: boolean = false
+  let cells: boolean = false
   for (let i: i32 = 1; i < args.length; i++) {
     const flag = args[i]
     if (value) {
@@ -131,6 +137,8 @@ export const main = (): i32 => {
       held = true
     } else if (flag === "--drive") {
       driving = true
+    } else if (flag === "--fit") {
+      fit = true
     } else if (flag === "--cells") {
       if (i + 1 >= args.length) {
         console.error(`${flag} needs a value`)
@@ -144,8 +152,13 @@ export const main = (): i32 => {
         console.error(`--cells wants NXxNY, each a whole ${FLUID_SIDE_MIN} to ${FLUID_SIDE_MAX}, not ${text}`)
         return 2
       }
+      cells = true
       value = true
     }
+  }
+  if (fit && cells) {
+    console.error("--fit and --cells both pick the grid: give one")
+    return 2
   }
   hudSetup(demoHud())
   const app = new App(fluidRunFrame)
@@ -162,6 +175,9 @@ export const main = (): i32 => {
   demoStart(WIDTH, HEIGHT)
   app.width = toI32(demoWidth())
   app.height = toI32(demoHeight())
+  if (fit) {
+    fluidRunFit(demoWidth(), demoHeight())
+  }
   app.offscreen = demoOffscreen()
   app.fullscreen = demoFullscreen()
   app.vsync = demoVsync()

@@ -13,10 +13,13 @@
  * The order (docs/security/crypto-pki.md, "Where the roots come from"):
  *
  *   1. When `SSL_CERT_FILE` or `SSL_CERT_DIR` is set and not empty, exactly
- *      those: the file, and every directory of the `:`-separated list. There is
- *      no fallback, so naming a file that is missing trusts nothing.
- *   2. Otherwise the first file of `pkiSystemBundles()` that exists, and
- *      the directory `/etc/ssl/certs` beside it.
+ *      those: the file, and every directory of the list (`:`-separated, or
+ *      `;` on Windows). There is no fallback, so naming a file that is
+ *      missing trusts nothing.
+ *   2. Otherwise the first file of `pkiSystemBundles()` that exists and the
+ *      directory `/etc/ssl/certs` beside it; on Windows, where those paths
+ *      are drive-rooted and any user can create them, the `ROOT` system
+ *      store alone, named `PKI_ROOTS_SYSTEM_STORE` in `sources`.
  *
  * Only a path that leads to a regular file is read. A directory gives every
  * entry named `*.pem`, `*.crt` or OpenSSL's hash form `xxxxxxxx.N`, not its
@@ -31,16 +34,23 @@
  * That is the contract, as it is OpenSSL's, and it is not defended against;
  * what is bounded is the work a hostile file can cause (PKI-R1 to PKI-R3).
  *
- * **Native only.** It asks `lstatOwnerModeSync` what each path is before it
- * reads it, which a wasm32 build has no file system to answer, so a program
- * that imports this module does not compile for wasm32 (PKI-R4).
+ * **Native only.** It asks `nish/crypto/pki-roots-host` what each path is
+ * before it reads it, which a wasm32 build has no file system to answer, so a
+ * program that imports this module does not compile for wasm32 (PKI-R4). That
+ * module, and its Windows twin, are the only parts that differ by host.
  * `nish/crypto/x509` imports nothing from here.
  *
  * Private helpers share the importing program's flat symbol namespace
  * (`docs/wp26-stdlib.md` §3e), which is why each one carries the module's name.
  */
-import { readdirSync, readFileSync, realpathSync } from "nish:fs"
+import { readdirSync, readFileSync } from "nish:fs"
 import { getenv } from "nish:process"
+import {
+  pkiRootsHostListSeparator,
+  pkiRootsHostReadsFiles,
+  pkiRootsHostRegular,
+  pkiRootsHostStore,
+} from "nish/crypto/pki-roots-host"
 import { X509Certificate, pemToDer, x509ParseCertificate } from "nish/crypto/x509"
 
 /** The largest file read as roots: 16 MiB, some eighty times a full Mozilla bundle. A bigger one counts as one skip. */
@@ -48,6 +58,13 @@ export const PKI_ROOTS_MAX_FILE_BYTES: i32 = 16777216
 
 /** The most files one load reads; an entry past it counts as one skip. */
 export const PKI_ROOTS_MAX_FILES: i32 = 4096
+
+/**
+ * The name `PkiRoots.sources` gives the system's certificate store when a
+ * load read one: on Windows, the `ROOT` store (PKI-R9). No file has this
+ * name, since a path never starts with `<`.
+ */
+export const PKI_ROOTS_SYSTEM_STORE: string = "<system store>"
 
 /** The most roots one load keeps; a certificate past it counts as one skip. */
 export const PKI_ROOTS_MAX_ROOTS: i32 = 4096
@@ -259,20 +276,6 @@ const pkiRootsSplit = (load: PkiRootsLoad, text: string): void => {
   }
 }
 
-/**
- * Where `path` leads when that is a regular file, or `null`: a missing path,
- * a directory, and a FIFO or device, whose `open` could wait forever or whose
- * read never ends, are not a file of roots (PKI-R2).
- */
-const pkiRootsRegular = (path: string): string | null => {
-  const real: string | null = realpathSync(path)
-  if (real === null) {
-    return null
-  }
-  const om: i64 = lstatOwnerModeSync(real)
-  return om >= 0 && (om & 0xf000) === 0x8000 ? real : null
-}
-
 /** Reads `path` as roots: `false` when it is not a regular file that reads, `true` when it was (or would have been, past a cap). */
 const pkiRootsFile = (load: PkiRootsLoad, path: string): boolean => {
   const files: i32 = load.files
@@ -280,7 +283,7 @@ const pkiRootsFile = (load: PkiRootsLoad, path: string): boolean => {
     pkiRootsSkip(load)
     return true
   }
-  const real: string | null = pkiRootsRegular(path)
+  const real: string | null = pkiRootsHostRegular(path)
   if (real === null) {
     return false
   }
@@ -334,11 +337,11 @@ export const pkiRootsDirEntry = (name: string): boolean => {
 
 /** Every trust entry of the directory `dir`, in byte order; a directory that cannot be read gives nothing. */
 const pkiRootsDir = (load: PkiRootsLoad, dir: string): void => {
-  const names: string[] | null = readdirSync(dir)
-  if (names === null) {
+  const names = readdirSync(dir)
+  if (names.isErr()) {
     return
   }
-  const list: string[] = names
+  const list: string[] = names.value
   const base: string = dir.endsWith("/") ? dir : `${dir}/`
   for (let i: i32 = 0; i < toI32(list.length); i = i + 1) {
     const name: string = list[i]
@@ -359,7 +362,11 @@ const pkiRootsDir = (load: PkiRootsLoad, dir: string): void => {
  * @param bundles The candidate bundle files; only the first that reads is used.
  * @returns A new `PkiRoots` with what was found, empty when nothing was.
  */
-export const pkiLoadRoots = (file: string | null, dirs: string[], bundles: string[]): PkiRoots => {
+export const pkiLoadRoots = (file: string | null, dirs: string[], bundles: string[]): PkiRoots =>
+  pkiRootsRead(file, dirs, bundles).out
+
+/** `pkiLoadRoots`'s reads, with the load kept so a caller can add to it. */
+const pkiRootsRead = (file: string | null, dirs: string[], bundles: string[]): PkiRootsLoad => {
   const load: PkiRootsLoad = new PkiRootsLoad()
   if (file !== null) {
     pkiRootsFile(load, file)
@@ -372,15 +379,16 @@ export const pkiLoadRoots = (file: string | null, dirs: string[], bundles: strin
   for (let i: i32 = 0; i < toI32(dirs.length); i = i + 1) {
     pkiRootsDir(load, dirs[i])
   }
-  return load.out
+  return load
 }
 
-/** The non-empty components of a `:`-separated directory list. */
+/** The non-empty components of a directory list, split at `pkiRootsHostListSeparator()`: `:`, or `;` on Windows, as OpenSSL splits it. */
 const pkiRootsSplitDirs = (list: string): string[] => {
+  const sep: i32 = pkiRootsHostListSeparator()
   const out: string[] = []
   let start: i32 = 0
   for (let i: i32 = 0; i < toI32(list.length); i = i + 1) {
-    if (toI32(list.charCodeAt(i)) === 58) {
+    if (toI32(list.charCodeAt(i)) === sep) {
       if (i > start && start >= 0) {
         out.push(list.substring(start, i))
       }
@@ -402,13 +410,14 @@ const pkiRootsSplitDirs = (list: string): string[] => {
  * when unset; an empty value counts as unset.
  *
  * @param certFile The value of `SSL_CERT_FILE`, or `null` when unset.
- * @param certDir The value of `SSL_CERT_DIR`, a `:`-separated list, or `null`
- *   when unset.
+ * @param certDir The value of `SSL_CERT_DIR`, a list separated by `:` (`;`
+ *   on Windows), or `null` when unset.
  * @param dirs The directories read when neither variable is set; ignored
  *   when either is.
  * @param bundles The bundle files tried when neither variable is set;
  *   ignored when either is.
- * @returns A new `PkiRoots`, as `pkiLoadRoots` gives it.
+ * @returns A new `PkiRoots`, as `pkiLoadRoots` gives it, with the system
+ *   store's roots after them when neither variable is set (Windows only).
  */
 export const pkiLoadRootsFor = (
   certFile: string | null,
@@ -419,7 +428,15 @@ export const pkiLoadRootsFor = (
   const file: string | null = certFile !== null && certFile.length > 0 ? certFile : null
   const dir: string | null = certDir !== null && certDir.length > 0 ? certDir : null
   if (file === null && dir === null) {
-    return pkiLoadRoots(null, dirs, bundles)
+    const load: PkiRootsLoad = pkiRootsRead(null, dirs, bundles)
+    const store: u8[][] = pkiRootsHostStore()
+    if (store.length > 0) {
+      load.out.sources.push(PKI_ROOTS_SYSTEM_STORE)
+      for (const der of store) {
+        pkiRootsKeep(load, der)
+      }
+    }
+    return load.out
   }
   return pkiLoadRoots(file, dir === null ? [] : pkiRootsSplitDirs(dir), [])
 }
@@ -427,10 +444,16 @@ export const pkiLoadRootsFor = (
 /**
  * The roots this program should trust: those `SSL_CERT_FILE` and
  * `SSL_CERT_DIR` name when either is set and not empty, and otherwise the
- * first of `pkiSystemBundles()` that exists and `/etc/ssl/certs`.
+ * first of `pkiSystemBundles()` that exists and `/etc/ssl/certs`, or on
+ * Windows the `ROOT` system store alone.
  *
  * @returns A new `PkiRoots`, read afresh on every call; empty when nothing
  *   was found.
  */
 export const pkiLoadSystemRoots = (): PkiRoots =>
-  pkiLoadRootsFor(getenv("SSL_CERT_FILE"), getenv("SSL_CERT_DIR"), [PKI_SYSTEM_DIR], pkiSystemBundles())
+  pkiLoadRootsFor(
+    getenv("SSL_CERT_FILE"),
+    getenv("SSL_CERT_DIR"),
+    pkiRootsHostReadsFiles() ? [PKI_SYSTEM_DIR] : [],
+    pkiRootsHostReadsFiles() ? pkiSystemBundles() : []
+  )

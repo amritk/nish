@@ -1127,8 +1127,10 @@ export class FieldInfo {
   /** Named in the class's `json.optional`: a missing key sets the field to its initializer. */
   jsonOptional: boolean
   /**
-   * Named as a presence field in the class's `json.presence`: set by a
-   * decoding and read and written by neither route, so it has no key.
+   * Has no key of its own: a presence field named in the class's
+   * `json.presence`, set by a decoding, or the class's `json.rest` field,
+   * which holds the keys the class does not declare. Neither route reads or
+   * writes it as a key.
    */
   jsonOffWire: boolean
   /**
@@ -1196,6 +1198,11 @@ export class FieldInfo {
    */
   optional: boolean
   /**
+   * The field `ref` of a class whose `json` options say `ref: true`: read
+   * from the key `$ref`, optional, and followed by `jsonResolveRef`.
+   */
+  jsonRef: boolean
+  /**
    * WP66 S4: the element count of a fixed-length array field of a layout
    * class, `h: Record<integer<0, 4>, u32>` for C's `unsigned h[5]`, or -1
    * for any other field. `type` is then the element's type: the LLVM member
@@ -1249,6 +1256,7 @@ export class FieldInfo {
     this.jsonOptional = false
     this.jsonPresence = null
     this.jsonOffWire = false
+    this.jsonRef = false
   }
 
   /** Whether the array this field holds lives inside the object (`inlineCapacity`). */
@@ -1362,6 +1370,8 @@ export class StructInfo {
   collected: boolean
   /** `nish/json-typed`'s `JsonNumber`, which typed JSON reads and writes as one number. */
   jsonNumber: boolean
+  /** `nish/json-typed`'s `JsonRaw`, which typed JSON reads and writes as any one value, verbatim. */
+  jsonRaw: boolean
   /** `nish/threads`'s `AtomicI32` or `AtomicI64`, whose methods the emitter writes (`markAtomicClass`). */
   atomic: boolean
   /**
@@ -1388,6 +1398,24 @@ export class StructInfo {
    * name.
    */
   jsonTag: string
+  /**
+   * Typed JSON: the field a union's variant is read and written as, from the
+   * `unwrap` of its `static readonly json`, so that the variant is picked by
+   * the JSON kind of its value; `""` for a variant picked by its tag key.
+   */
+  jsonUnwrap: string
+  /**
+   * Typed JSON: the field named by the `rest` of its `static readonly json`,
+   * a `Map<string, JsonRaw>` a decoding fills with every key the class does
+   * not declare and an encoding writes back after the declared fields; `""`
+   * for a class with no `rest`.
+   */
+  jsonRest: string
+  /**
+   * The value of the `rest` option, where `checkJsonRests` reports a field of
+   * the wrong type once imports are bound; `null` for a class with no `rest`.
+   */
+  jsonRestNode: Node | null
   /**
    * WP53 §4a, WP89 S5a. A class that owns a native object is a handle class:
    * it declares a `CPtr` field or a `[Symbol.dispose]`, its owned fields are
@@ -1458,7 +1486,11 @@ export class StructInfo {
     this.collected = false
     this.jsonOptions = null
     this.jsonTag = ""
+    this.jsonUnwrap = ""
+    this.jsonRest = ""
+    this.jsonRestNode = null
     this.jsonNumber = false
+    this.jsonRaw = false
     this.atomic = false
     this.handle = false
     this.owned = []

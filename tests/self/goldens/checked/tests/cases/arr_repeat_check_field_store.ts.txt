@@ -42,7 +42,7 @@ function Holder.elementStore(this: Holder, i: i32): i32 -> @Holder.elementStore 
   local -1:11 a: i32 (const)
 function test(): i32 -> @test [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via Holder.rebind
+  sharedWrite: via Holder.elementStore
   calls: Holder.constructor Holder.elementStore Holder.rebind Holder.rebindThrough nish_panic_overflow
   stackSites=1 stackLocals=1
   local +0:9 h: Holder (const)

@@ -30,7 +30,7 @@ import {
   PG_READY,
   PG_ROW,
 } from "nish/net/postgres";
-import { readFileBytesSync } from "nish:fs";
+import { readBytesSync } from "nish:fs";
 import { secret, wipe } from "nish:secret";
 import { Suite } from "nish/testing";
 import { pgBelow, pgMutate, pgXorshift } from "./fuzz";
@@ -71,10 +71,11 @@ const hexDigit = (c: i32): i32 => {
 /** The `>` and `<` lines of `name`'s recording, `#` comments skipped. */
 const load = (name: string): Record[] => {
   const records: Record[] = [];
-  const file: u8[] | null = readFileBytesSync(`${DIR}${name}.txt`);
-  if (file === null) {
+  const read: Result<u8[], i32> = readBytesSync(`${DIR}${name}.txt`);
+  if (read.isErr()) {
     return records;
   }
+  const file: u8[] = read.value;
   const n: i32 = toI32(file.length);
   let p: i32 = 0;
   while (p < n) {

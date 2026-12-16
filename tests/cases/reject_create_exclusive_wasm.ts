@@ -1,2 +1,2 @@
-// `createFileExclusiveSync` is refused on freestanding wasm32 as `writeFileSyncMode` is.
-export const lock = (): i32 => createFileExclusiveSync("a.lock", "", 0o600);
+// `createFileSync` is refused on freestanding wasm32 as `writeFileSync` with a mode is.
+export const lock = (): boolean => createFileSync("a.lock", "", 0o600).ok;

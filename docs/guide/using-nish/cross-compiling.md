@@ -1,7 +1,8 @@
-# Cross-compiling for the other Linux architecture
+# Cross-compiling
 
-On a Linux machine, `nish --link --target` builds a binary for the other
-64-bit Linux architecture: an ARM64 (`aarch64`) binary on an x86-64 machine,
+On a Linux machine, `nish --link --target` builds a binary for another
+machine: for [Windows on x86-64](#windows), or for the other 64-bit Linux
+architecture: an ARM64 (`aarch64`) binary on an x86-64 machine,
 or an x86-64 one on an ARM64 machine. The binary carries your program, the
 Nish runtime and SQLite (when your program uses it), all compiled for the
 target, so you can copy it to that machine and run it there.
@@ -11,6 +12,8 @@ target, so you can copy it to that machine and run it there.
 | an ARM64 Linux binary | `NISH_SYSROOT=/ nish app.ts --link app --target aarch64-unknown-linux-gnu` |
 | an x86-64 Linux binary | `NISH_SYSROOT=/ nish app.ts --link app --target x86_64-unknown-linux-gnu` |
 | to try it on this machine | `qemu-aarch64 -L /usr/aarch64-linux-gnu ./app` |
+| a Windows x86-64 executable | `nish app.ts --link app.exe --target x86_64-w64-windows-gnu` |
+| a Windows executable that draws | [`sh scripts/fetch-gfx.sh --target x86_64-w64-windows-gnu`](#a-program-that-draws), then the same |
 
 The flags are described on [the CLI page](cli.md#compiling-ir-and-binaries).
 
@@ -100,13 +103,145 @@ and needs neither a sysroot nor lld. A cross link takes the `debug`,
 `speed` and `size` profiles; a profile-guided build (`--pgo-generate`,
 `--pgo-use`) is not cross-linked.
 
-A program that imports `nish:gfx` does not cross-link yet: its link reads the
-host's SDL3 and wgpu libraries, which are the wrong architecture, so it fails
-at the link with the linker's error.
+A program that imports `nish/gpu` or `nish:gfx` cross-links only for
+[Windows](#a-program-that-draws). For another Linux architecture its link reads
+the host's SDL3 and wgpu libraries, which are the wrong architecture, so it
+fails at the link with the linker's error.
+
+## Windows
+
+On Linux, `--target x86_64-w64-windows-gnu` builds a Windows executable
+(`x86_64-pc-windows-gnu` and `x86_64-w64-mingw32` name the same target). It
+links against mingw-w64, the GNU toolchain's Windows C library, with lld:
+
+```sh
+sudo apt-get install gcc-mingw-w64-x86-64 lld
+nish app.ts --link app.exe --target x86_64-w64-windows-gnu
+```
+
+On Debian and Ubuntu that package puts mingw-w64 under
+`/usr/x86_64-w64-mingw32/`, so `NISH_SYSROOT` defaults to `/usr` and needs no
+setting. Elsewhere, set it to the directory holding `x86_64-w64-mingw32/`.
+The executable imports only DLLs every Windows install has (`KERNEL32`,
+`ADVAPI32`, `SHELL32`, `bcrypt`, `CRYPT32`, `WS2_32`, `IPHLPAPI` and
+`msvcrt`).
+
+To run it on the Linux machine that built it, install Wine:
+
+```sh
+sudo apt-get install wine
+wine ./app.exe
+```
+
+### What a Windows build has yet
+
+A Windows build carries the core runtime (memory, strings, `console` output,
+`process.exit`, the clock and randomness) and the operating system:
+
+- **Files and directories** take and give UTF-8 paths, with `/` or `\`
+  between components and a drive letter at the front (`C:/data`). A path past
+  the old 260-character limit works without any setting. A private mode (`0o600`,
+  `0o700`) gives the file an access list that only your user can read; the
+  other mode bits mean nothing on Windows. A symbolic link or junction as the
+  last component of a path a no-follow call opens fails with `ELOOP`, as on
+  Linux.
+- **The environment and the terminal** read the Windows environment and the
+  console: raw mode, the window size and key reads go through the Windows
+  console API.
+- **Child processes** (`spawnSync`, `spawn`, `spawnPiped` and the rest) start
+  the program directly, never through `cmd.exe`, with each argument quoted so
+  the child's C runtime reads back exactly the array you passed. A `.bat` or
+  `.cmd` file is refused (it would run under `cmd.exe`, which parses its
+  arguments again), and a name not found on `PATH` fails as it does on Linux.
+  The current directory is searched only when `PATH` names it. `kill` with signal
+  9 or 15 ends the child, which then exits with `128 + signal`, as a shell
+  reports it on Linux.
+- **The network** (`nish:net`, and `std/net` above it: `serve`, `fetch`,
+  TLS, Postgres) runs on Winsock, and a failure answers the same Linux error
+  number it does on Linux (`-111` for a refused connection, `-11` for one that
+  would block). TCP, UDP and Unix-domain stream sockets work, with these
+  differences:
+  - The `poll*` calls wait with `WSAPoll`. It looks at every socket in the
+    set on each wait, so a server's cost per wait grows with its open
+    connections, and its timeout is whole milliseconds, so `pollWaitBatchUs`
+    rounds up. A server that holds tens of thousands of connections belongs
+    on Linux.
+  - `udpSendBatch` and `udpRecvBatch` send and receive one datagram at a
+    time: the same results, without Linux's batching and segmentation
+    offload, which answer `-95` here as on macOS.
+  - `unixSocketPair` builds its pair from a listener on a fresh random path
+    in the temporary directory, which it deletes once the pair is connected.
+    Where Windows has no Unix sockets (before Windows 10 1803, and Wine), it
+    connects the pair over `127.0.0.1` instead.
+    A `@name` (abstract) Unix path, `SO_REUSEPORT` (flag 1 of
+    `tcpListenFlags`, and any flag of `udpBind`) and a `NET_UNIX_SEQPACKET`
+    pair answer `-95`.
+  - A descriptor that is not a socket answers `-9`, as a closed one does,
+    where Linux answers `-88`: on Windows every descriptor the network calls
+    take is a socket or a poll loop.
+  - `pollWait` may report a connection the program shut itself with
+    `netShutdown(fd, 2)` as writable only, where Linux also reports it
+    readable and hung up.
+- **`nish:async`**: tasks, timers and `await` on a socket run on the same
+  `WSAPoll` wait.
+- **Certificates and DNS**: with neither `SSL_CERT_FILE` nor `SSL_CERT_DIR`
+  set, `https` trusts the roots in Windows' own `ROOT` certificate store. The
+  resolver asks the nameservers Windows is configured with and reads the
+  `hosts` file under `%SystemRoot%\System32\drivers\etc`.
+- **Threads**: `--threads` and the data-parallel forms run on Windows
+  threads, through the winpthreads library linked into the `.exe`, so no DLL
+  ships beside it. A `scopeWithStack` task that overflows its stack does not
+  stop the program there as it does on Linux: under Wine it ends that thread
+  alone, and `join()` answers `Ok()` with the task's answer never stored. Give
+  such a scope a stack sized for its deepest task.
+- **SQLite** (`std/sqlite.ts`) uses SQLite's own Windows file layer. Its
+  `openDatabase` takes the VFS name `"unix"`, meaning SQLite's default, and
+  answers `SQLITE_MISUSE` for `"unix-excl"`, `"unix-dotfile"` and
+  `"unix-none"`, which only POSIX systems have.
+
+A program that reaches anything else is refused when it compiles, with exit
+status 2 and the chain of calls that reaches it:
+
+- **What Windows does not have** is refused for good: POSIX signals, user ids
+  and mode bits, handing a child the program's descriptors, and passing
+  descriptors over a Unix socket. So is an import of `nish/sync/shm`,
+  `nish/sync/ring` (shared memory), `nish/net/prefork` or the HTTP/3 server:
+
+  ```log
+  `signalFd` reaches POSIX signals, which `x86_64-w64-windows-gnu` does not have — the chain that reaches it: main.ts:9:18 calls watch, main.ts:6:26 calls signalFd
+  ```
+
+- **`--debug-arena` and `--sandbox`** are refused before anything compiles:
+  the debug arena is not ported, and `--sandbox` confines a Linux process.
+
+The same refusals hold without `--link`, so writing the IR for this target
+checks a program for them too.
+
+### A program that draws
+
+A program that imports `nish/gpu` or `nish:gfx` links for Windows against
+Windows builds of wgpu-native and SDL3, and draws with Direct3D 12.
+`scripts/fetch-gfx.sh --target x86_64-w64-windows-gnu` downloads wgpu-native's
+mingw build and builds SDL3 from source with mingw-w64's compilers, so it
+needs the C++ compiler, CMake and Ninja too:
+
+```sh
+sudo apt-get install gcc-mingw-w64-x86-64 g++-mingw-w64-x86-64 cmake ninja-build lld
+sh scripts/fetch-gfx.sh --target x86_64-w64-windows-gnu
+nish examples/gfx/triangle.ts --link triangle.exe --target x86_64-w64-windows-gnu
+```
+
+They go into `build/gfx/windows-x86_64/`, where a Windows link looks for them;
+`NISH_GFX_PREFIX` names another install. Both are linked in statically, so the
+`.exe` is the one file to copy, and it imports only DLLs Windows ships (the
+ones above, and `user32`, `gdi32`, `ole32`, `winmm` and the others SDL3 and
+wgpu-native call; Direct3D 12 itself is loaded when the program runs). Without the libraries the link stops before it starts and
+names the `fetch-gfx.sh` command to run. Run the program on Windows.
 
 ## The build cache
 
 A cross link keeps its compiled runtime and SQLite in the
 [build cache](cli.md#running-a-program-nish-run) beside the native ones, keyed by the
-target and the sysroot, so a second cross link compiles only your program,
+target and the sysroot (a Windows link keeps only the runtime units Windows
+has), so a second cross link compiles only your program,
 and switching between the native and the cross build rebuilds neither.

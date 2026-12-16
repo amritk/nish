@@ -16,6 +16,157 @@ file per release, and each release's notes and downloads are on the
 
 ## [Unreleased]
 
+## [0.69.0] - 2026-12-16
+
+### Added
+
+- cli: Nish proto reads a .proto with stream methods, and the acceptance gaps pinned ([#3277](https://github.com/amritk/nish/pull/3277))
+
+### Performance
+
+- runtime: Read a stepped or sought table row with no extra call ([#3279](https://github.com/amritk/nish/pull/3279))
+- runtime: CountRange reads each entry in place and its counts back in one call ([#3280](https://github.com/amritk/nish/pull/3280))
+
+### Documentation
+
+- checker: Close out router prover perf S6 ([#3276](https://github.com/amritk/nish/pull/3276))
+
+
+## [0.68.1] - 2026-12-16
+
+### Performance
+
+- runtime: Keep a closed cursor's block for its shape's next open ([#3272](https://github.com/amritk/nish/pull/3272))
+
+
+## [0.68.0] - 2026-12-16
+
+### Added
+
+- runtime: Run threads and SQLite on Windows (WP79 S3b) ([#3249](https://github.com/amritk/nish/pull/3249))
+- cli: Opt-in speed (LTO) and SIMD links for the wasm profiles ([#3271](https://github.com/amritk/nish/pull/3271))
+- interop: Percent-decode $ref fragments in jsonResolveRef ([#3268](https://github.com/amritk/nish/pull/3268))
+- checker: Keep unknown JSON keys in a rest field ([#3270](https://github.com/amritk/nish/pull/3270))
+
+### Fixed
+
+- checker: Narrow a Map.get value by its union tag after !== undefined ([#3269](https://github.com/amritk/nish/pull/3269))
+
+### Performance
+
+- self: Inline writePost's key stores in bench/sqlite-feed ([#3250](https://github.com/amritk/nish/pull/3250))
+- runtime: CountRange seeks from the leaf its cursor is on ([#3261](https://github.com/amritk/nish/pull/3261))
+
+### Documentation
+
+- Require perf PR bodies to carry their numbers and settled follow-ups to link their answer ([#3251](https://github.com/amritk/nish/pull/3251))
+- runtime: Measure each io_uring setup flag alone ([#3258](https://github.com/amritk/nish/pull/3258))
+- runtime: Measure the io_uring EXT_ARG wait (#3230) ([#3259](https://github.com/amritk/nish/pull/3259))
+- runtime: Measure registered socket files and the ring's send copy (#3230) ([#3260](https://github.com/amritk/nish/pull/3260))
+
+### Tests
+
+- runtime: Count the ring layer's cycles at 250,000 connections and record the prefetch candidates ([#3262](https://github.com/amritk/nish/pull/3262))
+
+### CI
+
+- self: Parallelize the slowest serial checks and refit the shard costs ([`4609c6b`](https://github.com/amritk/nish/commit/4609c6b))
+
+
+## [0.67.0] - 2026-12-15
+
+### Breaking changes
+
+- net: X25519MLKEM768 on the TLS server and QUIC ([#3082](https://github.com/amritk/nish/pull/3082))
+- checker: Remove the four file twins in favour of the Result file forms ([#2999](https://github.com/amritk/nish/pull/2999))
+
+### Added
+
+- cli: Cross-link Nish programs for the other Linux architecture with --target and a sysroot ([#3056](https://github.com/amritk/nish/pull/3056))
+- runtime: WP101 S3 — game audio in std, nish/synth sounds played natively and on the web ([#3075](https://github.com/amritk/nish/pull/3075))
+- gfx: WP101 S4 — the CPU ray tracer, glass and mirror spheres refined to a clean image in Nish threads ([#3079](https://github.com/amritk/nish/pull/3079))
+- gfx: WP101 S6 — the SDF gothic nave, one fragment shader at native size ([#3074](https://github.com/amritk/nish/pull/3074))
+- cli: Link Windows x86-64 executables from Linux through mingw-w64 ([#3076](https://github.com/amritk/nish/pull/3076))
+- gfx: WP101 S7 — the neon arena shooter, crisp vector sprites, alpha lights and a HUD ([#3091](https://github.com/amritk/nish/pull/3091))
+- runtime: WP102 S2 — a byte-record ring over module storage, both halves ([#3107](https://github.com/amritk/nish/pull/3107))
+- runtime: WP102 S3 — nish/host/socket and its page half ([#3108](https://github.com/amritk/nish/pull/3108))
+- runtime: Nish/gfx/mat4, column-major 4x4 matrices for a 3D camera ([#3118](https://github.com/amritk/nish/pull/3118))
+- runtime: HDR float targets and depth in nish/gfx/pass ([#3119](https://github.com/amritk/nish/pull/3119))
+- runtime: CPU writes into gfx storage, a wide frame uniform and a pixel-ratio cap ([#3121](https://github.com/amritk/nish/pull/3121))
+- runtime: The neon trails demo, a 3D arena drawn through HDR bloom ([#3130](https://github.com/amritk/nish/pull/3130))
+- gfx: An Info display and a shareable address for each gfx demo ([#3120](https://github.com/amritk/nish/pull/3120))
+- runtime: Run files, environment, terminal and processes on Windows (WP79 S3) ([#3167](https://github.com/amritk/nish/pull/3167))
+- runtime: Say why a page cannot run a gfx game, and what to do ([#3171](https://github.com/amritk/nish/pull/3171))
+- checker: Unwrapped JSON unions picked by kind, and JsonRaw for any value ([#3184](https://github.com/amritk/nish/pull/3184))
+- checker: Follow a `$ref` in typed JSON with the `ref` option ([#3183](https://github.com/amritk/nish/pull/3183))
+- checker: Move src to the file bridges and flip the twelve real names to Result ([#3179](https://github.com/amritk/nish/pull/3179))
+- cli: Cross-link std/gpu and std/gfx programs for Windows, drawn on DX12 ([#3133](https://github.com/amritk/nish/pull/3133))
+- checker: Correctness rules for code that compiles and is wrong ([#2873](https://github.com/amritk/nish/pull/2873))
+- std: Add gzipInto, a fast allocation-free fixed-Huffman gzip encoder ([#3198](https://github.com/amritk/nish/pull/3198))
+- runtime: Run sockets, async and fetch on Windows with its root store (WP79 S4) ([#3181](https://github.com/amritk/nish/pull/3181))
+
+### Fixed
+
+- runtime: End daylight time in a TZif rule year whose start and end meet ([#3085](https://github.com/amritk/nish/pull/3085))
+- checker: Prove temporal's last 18 sites, so a --deny-panics caller of add builds ([#2944](https://github.com/amritk/nish/pull/2944))
+- runtime: Probe a QUIC space whose lost CRYPTO data waits on the window ([#3093](https://github.com/amritk/nish/pull/3093))
+- runtime: Stop the ray tracer demo's runaway spin and moving grain ([#3128](https://github.com/amritk/nish/pull/3128))
+- checker: Track an object's foreign memory per field ([#3129](https://github.com/amritk/nish/pull/3129))
+- checker: Prove a range bound read off another holder's length ([#3173](https://github.com/amritk/nish/pull/3173))
+- cli: Keep the name section and DWARF in -g wasm builds ([#3180](https://github.com/amritk/nish/pull/3180))
+- runtime: Link parseFloat and typed JSON's numbers on wasm32 ([#3182](https://github.com/amritk/nish/pull/3182))
+
+### Performance
+
+- runtime: Fit the gallery's fluid grid to the page and draw its smoke on a finer dye grid ([#3098](https://github.com/amritk/nish/pull/3098))
+- runtime: Sharpen the fluid demo's smoke with MacCormack, red-black SOR and vorticity confinement ([#3109](https://github.com/amritk/nish/pull/3109))
+- codegen: Copy an array slice in one memcpy ([#3185](https://github.com/amritk/nish/pull/3185))
+- runtime: Cut the sqlite cursor hot path ([#3196](https://github.com/amritk/nish/pull/3196))
+- runtime: Measure and cut the JSON string writer and the feed's copies ([#3195](https://github.com/amritk/nish/pull/3195))
+- runtime: Time the sqlite feed against a base checkout ([#3220](https://github.com/amritk/nish/pull/3220))
+- runtime: Measure the Nish-side record copy under copyPayload ([#3223](https://github.com/amritk/nish/pull/3223))
+- runtime: Write the sqlite feed's fixed keys as inline stores ([#3224](https://github.com/amritk/nish/pull/3224))
+- codegen: Give an array pointer loaded from a field or slot its header facts, and tag a field compound assignment like a plain field access ([#3206](https://github.com/amritk/nish/pull/3206))
+- runtime: Count io_uring_enter calls by cause, and record the enter cuts measured ([#3221](https://github.com/amritk/nish/pull/3221))
+
+### Documentation
+
+- Name the performance and wasi runs in the Definition of done ([#3092](https://github.com/amritk/nish/pull/3092))
+- Close out the post-quantum plan's todos and the signatures note's status ([#3101](https://github.com/amritk/nish/pull/3101))
+- WP102 S1 — the design note and its decisions ([#3106](https://github.com/amritk/nish/pull/3106))
+- runtime: WP102 S5 — the game-net-chat example and the guide ([#3111](https://github.com/amritk/nish/pull/3111))
+- self: Bound every wait in a check that spawns a process ([#3117](https://github.com/amritk/nish/pull/3117))
+- plans: Plan WP104 interface extends, WP105 array and string methods, WP106 let capture ([#3160](https://github.com/amritk/nish/pull/3160))
+- plans: Plan parallel NDJSON (indexOfByte, nish/json-lines, bench) ([#3166](https://github.com/amritk/nish/pull/3166))
+- bench: Measure the SQLite WAL checksum, commit and walMerge cost ([#3194](https://github.com/amritk/nish/pull/3194))
+- bench: Record an HS256 verify under AVX2 at x86-64-v3; no cut clears the band ([#3197](https://github.com/amritk/nish/pull/3197))
+- runtime: Record why the ring per-CQE and send-path candidates are not kept ([#3199](https://github.com/amritk/nish/pull/3199))
+- Require claimed bench gains to be rerunnable from main ([#3218](https://github.com/amritk/nish/pull/3218))
+- bench: Benchmark gzipInto against a C twin and zlib -1 ([#3222](https://github.com/amritk/nish/pull/3222))
+- Hold bench READMEs to the BENCHMARKS record rules and read the instructions check against a same-container base ([#3207](https://github.com/amritk/nish/pull/3207))
+- Re-time the sqlite-feed fixed keys and fix the stale docs ([#3248](https://github.com/amritk/nish/pull/3248))
+
+### Tests
+
+- fuzz: Clamp the tzif target's rule probes so a far last transition cannot overflow ([#3078](https://github.com/amritk/nish/pull/3078))
+- Count a WASI sysroot only where wasi-libc's libc.a is ([#3100](https://github.com/amritk/nish/pull/3100))
+- checker: Pin rangeVar, the toI32 quotient argument and the wide literal divisor ([#3102](https://github.com/amritk/nish/pull/3102))
+- runtime: WP102 S4 — end-to-end, size, speed and the scope checks ([#3110](https://github.com/amritk/nish/pull/3110))
+- crypto: Count SHA3-256's instructions, and document TlsServer's 64-byte entropy ([#3123](https://github.com/amritk/nish/pull/3123))
+- runtime: Hold the gfx page at its asked frame count so raytrace's compare reads frame 8 ([#3132](https://github.com/amritk/nish/pull/3132))
+- runtime: Add the ring per-request cost bench and baseline ([#3193](https://github.com/amritk/nish/pull/3193))
+- self: Compile a Windows refusal to IR alone in the Nish golden runner ([#3247](https://github.com/amritk/nish/pull/3247))
+
+### CI
+
+- Bump actions/setup-node from 7.1.0 to 7.2.0 in the actions group ([#3081](https://github.com/amritk/nish/pull/3081))
+- interop: Fetch the quic-interop-runner from its forks when upstream is gone ([#3174](https://github.com/amritk/nish/pull/3174))
+
+### Internal
+
+- gfx: WP101 S8 — retire the eight old demos and move their coverage onto the new four ([#3099](https://github.com/amritk/nish/pull/3099))
+
+
 ## [0.66.0] - 2026-12-12
 
 ### Breaking changes
@@ -3082,3 +3233,7 @@ file per release, and each release's notes and downloads are on the
 [0.64.0]: https://github.com/amritk/nish/releases/tag/v0.64.0
 [0.65.0]: https://github.com/amritk/nish/releases/tag/v0.65.0
 [0.66.0]: https://github.com/amritk/nish/releases/tag/v0.66.0
+[0.67.0]: https://github.com/amritk/nish/releases/tag/v0.67.0
+[0.68.0]: https://github.com/amritk/nish/releases/tag/v0.68.0
+[0.68.1]: https://github.com/amritk/nish/releases/tag/v0.68.1
+[0.69.0]: https://github.com/amritk/nish/releases/tag/v0.69.0

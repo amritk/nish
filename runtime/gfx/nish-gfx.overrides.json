@@ -6,6 +6,7 @@
     "nishgfx_error_next": { "msg": { "buffer": "cap" } },
     "nishgfx_queue_write": { "data": { "buffer": "len" } },
     "nishgfx_queue_write_f32": { "data": { "buffer": "count" } },
+    "nishgfx_queue_write_f32_first": { "data": { "buffer": "count" } },
     "nishgfx_queue_write_u16": { "data": { "buffer": "count" } },
     "nishgfx_queue_write_u32": { "data": { "buffer": "count" } },
     "nishgfx_texture_write": { "data": { "buffer": "len" } },

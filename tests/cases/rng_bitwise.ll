@@ -16,7 +16,7 @@ declare void @nish_panic(i8* noundef nonnull readonly align 8 nocapture) #2
 define internal void @Flags.set(%struct.Flags* noundef nonnull align 8 dereferenceable(4) nocapture %this, i32 noundef %n) #0 {
 entry:
   %0 = getelementptr inbounds %struct.Flags, %struct.Flags* %this, i32 0, i32 0
-  %1 = load i32, i32* %0, align 4
+  %1 = load i32, i32* %0, align 4, !tbaa !4
   %2 = and i32 %n, 31
   %3 = shl i32 1, %2
   %4 = or i32 %1, %3
@@ -28,9 +28,9 @@ rng.fail:
   unreachable
 
 rng.ok:
-  store i32 %4, i32* %0, align 4
+  store i32 %4, i32* %0, align 4, !tbaa !4
   %6 = getelementptr inbounds %struct.Flags, %struct.Flags* %this, i32 0, i32 0
-  %7 = load i32, i32* %6, align 4
+  %7 = load i32, i32* %6, align 4, !tbaa !4
   %8 = and i32 %n, 31
   %9 = shl i32 %7, %8
   %10 = icmp ult i32 %9, 256
@@ -41,9 +41,9 @@ rng.fail.1:
   unreachable
 
 rng.ok.1:
-  store i32 %9, i32* %6, align 4
+  store i32 %9, i32* %6, align 4, !tbaa !4
   %11 = getelementptr inbounds %struct.Flags, %struct.Flags* %this, i32 0, i32 0
-  %12 = load i32, i32* %11, align 4
+  %12 = load i32, i32* %11, align 4, !tbaa !4
   %13 = and i32 %n, 31
   %14 = ashr i32 %12, %13
   %15 = icmp ult i32 %14, 256
@@ -54,7 +54,7 @@ rng.fail.2:
   unreachable
 
 rng.ok.2:
-  store i32 %14, i32* %11, align 4
+  store i32 %14, i32* %11, align 4, !tbaa !4
   ret void
 }
 

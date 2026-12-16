@@ -43,7 +43,8 @@ import {
   Database,
   openDatabase,
 } from "nish/sqlite"
-import { Out, bytesOf } from "./out"
+import { Out, bytesOf, keyOf } from "./out"
+import { store, u8x16 } from "nish:simd"
 import { Rec } from "./rec"
 
 /** The posts a feed answers. */
@@ -282,6 +283,13 @@ class Feed {
   urs: Rec[] = []
   frag: u8[][]
   feedOpen: u8[]
+  /** `after`'s keys, the same bytes as `frag`'s and `feedOpen`, for `Out.key`. */
+  keyPosts: u8x16
+  keyId: u8x16
+  keyBody: u8x16
+  keyCreated: u8x16
+  keyAuthor: u8x16
+  keyLikes: u8x16
   out: Out
   post: Fields
   user: Fields
@@ -304,6 +312,12 @@ class Feed {
       bytesOf(',"like_count":'),
     ]
     this.feedOpen = bytesOf('{"posts":[')
+    this.keyPosts = keyOf('{"posts":[')
+    this.keyId = keyOf('{"id":')
+    this.keyBody = keyOf(',"body":')
+    this.keyCreated = keyOf(',"created_at":')
+    this.keyAuthor = keyOf(',"author":')
+    this.keyLikes = keyOf(',"like_count":')
     this.out = new Out(16384)
     this.post = new Fields()
     this.user = new Fields()
@@ -506,14 +520,48 @@ class Feed {
       return false
     }
     this.author = f.int(view, 1)
+    // Each key is `out.key`'s store, written here: behind the shape checks
+    // above, LLVM's static branch weights put these sites under 2% of the
+    // entry's frequency, where its inliner treats a call as cold and left
+    // `Out.key` out of line (cost 135, cold threshold 45). A method of their
+    // own would pass the lent view through a ninth parameter (`LEND_DEPTH`).
+    // `out.key` stays the path that grows `buf`.
     const out: Out = this.out
-    out.bytes(this.frag[0], 0, 6)
+    let buf: u8[] = out.buf
+    let o: i32 = out.end
+    if (o >= 0 && o <= toI32(buf.length) - 16) {
+      store(this.keyId, buf, o)
+      out.end = o + 6
+    } else {
+      out.key(this.keyId, 6)
+    }
     out.int(id)
-    out.bytes(this.frag[1], 0, 8)
+    buf = out.buf
+    o = out.end
+    if (o >= 0 && o <= toI32(buf.length) - 16) {
+      store(this.keyBody, buf, o)
+      out.end = o + 8
+    } else {
+      out.key(this.keyBody, 8)
+    }
     out.string(view, f.start(2), f.size(2))
-    out.bytes(this.frag[2], 0, 14)
+    buf = out.buf
+    o = out.end
+    if (o >= 0 && o <= toI32(buf.length) - 16) {
+      store(this.keyCreated, buf, o)
+      out.end = o + 14
+    } else {
+      out.key(this.keyCreated, 14)
+    }
     out.string(view, f.start(3), f.size(3))
-    out.bytes(this.frag[3], 0, 10)
+    buf = out.buf
+    o = out.end
+    if (o >= 0 && o <= toI32(buf.length) - 16) {
+      store(this.keyAuthor, buf, o)
+      out.end = o + 10
+    } else {
+      out.key(this.keyAuthor, 10)
+    }
     return true
   }
 
@@ -538,7 +586,7 @@ class Feed {
     const feed: Feed = this
     const out: Out = this.out
     out.reset()
-    out.bytes(this.feedOpen, 0, 10)
+    out.key(this.keyPosts, 10)
     for (let k: i32 = 0; k < n; k++) {
       const id: i64 = ids[k]
       if (this.onPost(id, k > 0 && id === ids[k - 1] - 1) <= 0) {
@@ -559,7 +607,7 @@ class Feed {
       if (a.isErr() || !a.value) {
         return false
       }
-      out.bytes(this.frag[4], 0, 14)
+      out.key(this.keyLikes, 14)
       out.int(this.likes[k])
       out.byte(125)
     }

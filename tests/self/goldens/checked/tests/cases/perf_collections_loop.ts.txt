@@ -642,7 +642,8 @@ function sliceAll<i32>(xs: readonly i32[]): i32[] -> @nish.sliceAll$i32 [exporte
   pointer xs: size=0 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 out: i32[] (const)
-  local +1:12 i: i32 (let)
+  local +3:9 n: i32 (const)
+  local +4:12 i: i32 (let)
 import Map from "nish/collections" -> generic class Map
 import Set from "nish/collections" -> generic class Set
 import Array.prototype.sort from "nish/sort" -> generic function sortWith

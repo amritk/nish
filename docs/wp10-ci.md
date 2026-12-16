@@ -129,11 +129,13 @@ seconds, whatever runner its rows would otherwise take.
 | `postgres` | `postgres-live` | the compiler, `tests/self/` (the compiler-cache action), `tests/postgres/`, `bench/techempower/` |
 | `gfx` | `gfx` | the same as `sha256_macos` (its `tests/run.js gfx` section, `scripts/fetch-gfx.sh` under the compiler's `scripts/`, and the `bench/` and `examples/` programs it builds); about 3.2 runner-minutes a run, from [run 45857452100](https://github.com/amritk/nish/actions/runs/45857452100) |
 | `gfx_macos` | `gfx-macos` | the same as `gfx`; 4.5 runner-minutes on that run |
+| `gfx_windows` | `gfx-windows-link`, `gfx-windows` | the same as `gfx` (the first job cross-links on ubuntu, the second reads the frames back on `windows-latest`); `minutes: 8` is an estimate until a run records the pair |
+| `windows` | `windows-native` | the same as `sha256_macos`: the `test` shard that runs the `tests/run.js windows` section uploads the `.exe` files it links and a manifest of them, and this job runs each on `windows-latest` by its exit status, building nothing and checking nothing out there, since Git for Windows refuses the tree's reserved name `tests/link/ffi_nul_guarded/nul.ts`: the artifact carries `tests/cases` and the fixtures the programs read (`tests/windows/run-manifest.mjs`); its 4 runner-minutes is an estimate, not a measured run |
 
-**Deferred lanes.** Four of those lanes run code no other job runs:
+**Deferred lanes.** Five of those lanes run code no other job runs:
 `simd` is the one run of the NEON, ARMv8 AES/PMULL, SHA-256 and CRC32 paths,
 `sha256_macos` of runtime-sha256.c's Apple detection, `gfx_macos` of the
-Cocoa and Metal link, and `postgres` of a live server, which a recorded
+Cocoa and Metal link, `gfx_windows` of the mingw-w64 link and DX12, and `postgres` of a live server, which a recorded
 exchange can disagree with. Each is `pullRequests: false` in
 `scripts/ci-scope.mjs` with a list of `pullRequestPaths`: the kernels and
 their lowerings, the gfx runtime, the postgres client and its tests, and
@@ -169,9 +171,9 @@ lane's allowlist of paths it does not read (`docs/`, `web/`, `skills/`,
 `.claude/`, the top-level prose files and the other lanes' test trees), and
 the read set wins over the allowlist. A path on neither list turns every lane
 on. Each list was read from the code of every command the lane runs, composite
-actions included (`node tests/run.js ci-scope` pins a file per command, 27
-commands across the nine lanes, the compiler-cache action counted once for
-each of the seven lanes that run it). That check proves only that a change to a
+actions included (`node tests/run.js ci-scope` pins a file per command, 33
+commands across the eleven lanes, the compiler-cache action counted once for
+each of the eight lanes that run it). That check proves only that a change to a
 listed file turns its lane on: it cannot find a read nobody listed. Some were also traced with `strace -f` on
 x86_64 Linux: the compiler-cache key, the `nish-cli` build and run,
 `soundness.js`, the `simd`, `float-corpus`, `sha256_hw` and five kernel
@@ -602,6 +604,37 @@ Three jobs took longer than 15 minutes unsplit, so each is split:
   the 1,760 link programs had no cost. Summed under the new median costs,
   the old deal's shards carry 546 to 917 s of the table and the new deal's
   742 s each.
+
+  Four days later the shards again reached their summaries at 8.3 to 17.2,
+  7.8 to 17.6 and 10.7 to 22.4 minutes on `main`'s runs 49589267826,
+  49578092711 and 49545381032, and the table was refitted from them.
+  `shardOne` had grown from 260 s to 364 s, `netLimits` 125 s to 232 s,
+  `stdPanics` 144 s to 190 s and `selfHosting` 413 s to 444 s, while
+  `gfxDemos` fell from 359 s to 127 s and `wasiLinks` 138 s to 52 s, and 61
+  link programs had no cost. Under the new median costs the old deal's shards
+  carry 457 to 996 s and the new deal's 754 s each. The same runs showed
+  four checks starting one child at a time on a 4-core runner: on 49589267826
+  the checked goldens took 279 s, the `bench/crypto/run.mjs --validate`
+  check 223 s, the instruction counts 156 s and the reject oracle 62 s. Each
+  now runs its children through `tests/pool.js` and reads their results in
+  input order, so its output is unchanged: `tests/self/goldens.js` and
+  `tests/self/reject-oracle.js` (`--jobs N`, 1 for the old serial run), the
+  builds and valgrind runs of `bench/run.mjs --instructions`, and the family
+  builds of `bench/crypto/run.mjs --validate`, whose timing mode still builds
+  serially. In a 4-core cloud container the goldens took 157 s against 396 s
+  serial, the instruction counts 74 s against 191 s, the crypto validation
+  120 s against 213 s and the reject oracle 91 s against 102 s. On CI, run
+  49620949473 at this change's first head measured `selfHosting` at 263 s,
+  `cryptoBench` at 101 s and `bench` at 91 s, but the table still priced them
+  at 444 s, 322 s and 166 s, so their shards finished early while others ran
+  long: the test steps took 455 to 1,000 s, against 462 to 949 s on `main`.
+  The table was refitted again in the same change, each piece the median of
+  that run and the three above, except those three sections, which only that
+  run measured in their pooled form and which take its figures. Dealt by
+  each table and timed by each of the four runs' own costs (the three
+  sections at their pooled figures in all four), the longest shard carries
+  848, 750, 919 and 1,018 s under the earlier table and 776, 702, 838 and
+  874 s under the new one.
 
   The steps after the suite that require a `PASS` line or a driver the suite
   built (`cpu-level`, `hardening`, `sandbox`) grep the Test step's log for it

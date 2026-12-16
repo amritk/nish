@@ -19,8 +19,7 @@ import { kill, monotonicNanos, platform, spawn, waitPid } from "nish:process";
 import { realpathSync } from "nish:fs";
 
 const selfPath = (): string => {
-  const exe: string | null = platform === "linux" ? realpathSync("/proc/self/exe") : null;
-  return exe !== null ? exe : process.argv[0];
+  return platform === "linux" ? realpathSync("/proc/self/exe").unwrapOr(process.argv[0]) : process.argv[0];
 };
 
 const pause = (ms: i32): void => {

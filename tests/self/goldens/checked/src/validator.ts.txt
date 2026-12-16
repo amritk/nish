@@ -405,7 +405,7 @@ function rejectForbiddenAssertion(ctx: CheckContext, node: Node): void -> @rejec
 function checkNullUnion(ctx: CheckContext, node: Node): void -> @checkNullUnion
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via CheckContext.error
-  calls: CheckContext.error builtinTypeName nish_panic_index nish_panic_overflow nish_str_concat
+  calls: CheckContext.error builtinTypeName nish_panic_overflow nish_str_concat
   pointer ctx: size=464 writesThrough=true captured=false passedTo=CheckContext.error#0
   pointer node: size=40 writesThrough=false captured=false passedTo=CheckContext.error#1
   stackSites=0 stackLocals=0

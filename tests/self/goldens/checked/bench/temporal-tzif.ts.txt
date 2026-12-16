@@ -789,14 +789,14 @@ function tzifPathFor(id: string): string | null -> @nish.tzifPathFor [exported]
   callee +18:17 tzifLoadIdByte -> @nish.tzifLoadIdByte
   local +22:9 dir: string | null (const)
 function tzifLoad(id: string): TzifZone | null -> @nish.tzifLoad [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.tzifPathFor
   escaping: id
-  calls: nish.tzifParse nish.tzifPathFor nish_read_file_bytes
+  calls: nish.tzifParse nish.tzifPathFor nish_read_bytes
   stackSites=0 stackLocals=0
   local +0:9 path: string | null (const)
   callee +0:31 tzifPathFor -> @nish.tzifPathFor
-  local +4:9 bytes: u8[] | null (const)
+  local +4:9 bytes: Result<u8[], i32> (const)
   callee +8:10 tzifParse -> @nish.tzifParse
 import TzifZone from "nish/temporal-tzif" -> struct TzifZone
 import tzifParse from "nish/temporal-tzif" -> function @nish.tzifParse

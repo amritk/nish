@@ -32,11 +32,11 @@ import {
 } from "nish/net/dns-resolver"
 import { DNS_ADDRESS_BYTES } from "nish/net/dns-message"
 import { DnsConfig, dnsParseResolvConf } from "nish/net/dns-config"
-import { readFileBytesSync } from "nish:fs"
+import { readBytesSync } from "nish:fs"
 import { monotonicNanos } from "nish:process"
 
 const config = new DnsConfig()
-const resolv: u8[] = readFileBytesSync("/etc/resolv.conf") ?? new Array<u8>(0)
+const resolv: u8[] = readBytesSync("/etc/resolv.conf").unwrapOr(new Array<u8>(0))
 dnsParseResolvConf(resolv, 0, toI32(resolv.length), config)
 const resolver = new DnsResolver(config, null, 4)
 const lookup: i32 = resolver.start("example.com", 443, monotonicNanos())

@@ -120,8 +120,7 @@ function tableElement(annotation: Node, init: Node): Node | null -> @tableElemen
   callee +0:12 soleTypeArgument -> @soleTypeArgument
   local +5:9 array: Node (const)
 function soleTypeArgument(ref: Node): Node | null -> @soleTypeArgument
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
-  calls: nish_panic_index
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer ref: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 args: Node (const)

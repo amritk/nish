@@ -224,7 +224,9 @@ def rule_events(rule, y):
     s = date_day(start, y) * 86400 + start[4] - std
     e = date_day(end, y) * 86400 + end[4] - dst
     if s == e:
-        return []
+        # A year whose start and end are one instant has no daylight time: it
+        # ends there, so every year has an event however wide the window.
+        return [(e, False)]
     return [(s, True), (e, False)]
 
 
@@ -399,11 +401,14 @@ def prev_transition(zone, t):
         if found:
             return found[-1]
         times = zone[0]
+        # The rule holds before `lo` too while no transition stands between.
+        if zone[3] is not None and zone[3][2] is not None and (not times or lo > times[-1]):
+            hi = lo - 1
+            continue
         earlier = [w for w in times if w < lo]
         if not earlier:
             return t
-        rule_spans = zone[3] is not None and zone[3][2] is not None and lo > times[-1]
-        hi = lo - 1 if rule_spans else earlier[-1]
+        hi = earlier[-1]
     return t
 
 

@@ -25,14 +25,16 @@
 //                       rewrites only their two tables and keeps the rest
 //     --compiler <nish> the compiler under test (default build/nish; a
 //                       native nish runs directly, a .js entry under node)
-//     --instructions    count the instructions each of the 73 programs executes
+//     --instructions    count the instructions each of the 75 programs executes
 //                       (the crypto kernels among them) under valgrind's cachegrind, at the sizes in
 //                       bench/instructions.json; nothing is timed. With --check,
 //                       fail when one exceeds its baseline by more than the
 //                       tolerance; with --update, rewrite the baseline (a PR that
 //                       refuses a count above its baseline by more than the
 //                       tolerance unless --raise names the row). --runs N
-//                       repeats each run (default 1)
+//                       repeats each run (default 1). Here --only also takes
+//                       `std`, `gfx` and `json`, which name the std/ programs,
+//                       the nish/gfx program and the JSON field-mix writer
 //     --entries         print the counted programs' entry files as JSON
 //                       ([{ name, entry, args }], in bench/instructions.json's order,
 //                       args the compiler flags the counted run builds it with)
@@ -80,6 +82,7 @@ import os from "node:os"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
 
+import { defaultJobs, pool, run as runAsync } from "../tests/pool.js"
 import { compileArgv, compilerFrom } from "./compiler.mjs"
 import { programsProblems, raisesProblems } from "../scripts/instruction-raises.mjs"
 import { BAND_EDGE, cgroupCpus, judge, readAcross, spreadOf, times3 } from "./par-reading.mjs"
@@ -616,10 +619,11 @@ const median = (xs) => {
 // ---- Instruction counts -------------------------------------------------------------------
 
 /**
- * Build the AWFY harness into `dir` exactly as the timing mode does: checked,
- * `--profile speed` and nothing else. Answers the executable's path.
+ * The build of the AWFY harness into `dir` exactly as the timing mode does it:
+ * checked, `--profile speed` and nothing else. Answers the executable's path
+ * and the `nish` arguments that build it.
  */
-const buildAwfy = (dir) => {
+const awfyBuild = (dir) => {
   const exe = path.join(dir, "awfy-harness")
   const args = [
     "bench/awfy/main.ts",
@@ -630,6 +634,12 @@ const buildAwfy = (dir) => {
     "--profile",
     "speed",
   ]
+  return { exe, args }
+}
+
+/** Builds the AWFY harness into `dir` ({@link awfyBuild}) and answers the executable's path. */
+const buildAwfy = (dir) => {
+  const { exe, args } = awfyBuild(dir)
   run(nishc.cmd, compileArgv(nishc, args), "awfy")
   return exe
 }
@@ -690,8 +700,8 @@ const PINNED_CHECKSUM = { NISH_CRC32: "soft", NISH_ADLER32: "soft" }
  * (`main <kernel> <size> <iterations>`), at the size and iterations
  * bench/instructions.json names beside the count. One kernel stands for each
  * code path std/crypto has: AES-GCM, ChaCha20-Poly1305, SHA-256, SHA-512,
- * HMAC-SHA-256, an HKDF extract and expand, the three curves, a TLS 1.3
- * handshake, an X.509 parse and an ML-KEM-768 decapsulation;
+ * SHA3-256, HMAC-SHA-256, an HKDF extract and expand, the three curves, a TLS
+ * 1.3 handshake, an X.509 parse and an ML-KEM-768 decapsulation;
  * `crypto-jwt-verify` is bench/jwt-verify's program (`main`), whose `size` is
  * its token shape. `--only crypto` names them all.
  */
@@ -700,6 +710,7 @@ const CRYPTO_COUNTED = [
   { name: "crypto-chacha20poly1305-seal", family: "aead", kernel: "chacha20poly1305-seal" },
   { name: "crypto-sha256", family: "hash", kernel: "sha256" },
   { name: "crypto-sha512", family: "hash", kernel: "sha512" },
+  { name: "crypto-sha3-256", family: "hash", kernel: "sha3-256" },
   { name: "crypto-hmac-sha256", family: "hash", kernel: "hmac-sha256" },
   { name: "crypto-hkdf-sha256", family: "hash", kernel: "hkdf-sha256" },
   { name: "crypto-x25519", family: "curves", kernel: "x25519" },
@@ -818,31 +829,35 @@ const STD_COUNTED = [
     name: "json-feed",
     what: "feeds of twenty post objects written from copyBytes fragments, jsonPutString strings and putDecimalI32 ids",
   },
+  {
+    name: "record-json",
+    what: "twenty records written to JSON a byte at a time through a field writer's buf and end",
+  },
 ]
 
 /**
- * The nish/gfx programs counted with nothing drawn: each is its `entry`,
- * compiled where it stands (it imports its demo's simulation by a relative
- * path, so it is not copied as `bench/<name>.ts` is), and run with `args`
- * built from the `n` bench/instructions.json names. The count takes in the
- * seeding and the process's start, a small part of it. `--only gfx` names
- * them all.
+ * The programs counted from a directory's `main.ts`: each is its `entry`,
+ * compiled where it stands (gfx-raytrace imports its demo's kernel by a
+ * relative path, so it is not copied as `bench/<name>.ts` is), and run with
+ * `args` built from the `n` bench/instructions.json names. The count takes in
+ * the program's set-up and the process's start, a small part of it.
+ * `--only <group>` names every row of that group: `gfx` the nish/gfx program
+ * counted with nothing drawn, `json` the JSON field-mix writer.
  */
-const GFX_COUNTED = [
+const ENTRY_COUNTED = [
   {
-    name: "gfx-swarm",
-    entry: "bench/gfx-swarm/main.ts",
-    what: "seeding n boids and one SIMD swarmStep of them on one thread",
-    args: (n) => ["--count", String(n), "--steps", "1", "--threads", "1"],
+    name: "gfx-raytrace",
+    group: "gfx",
+    entry: "bench/gfx-raytrace/main.ts",
+    what: "tracing n samples a pixel of a 160x90 ray tracer frame",
+    args: (n) => ["--size", "160x90", "--samples", String(n)],
   },
   {
-    name: "gfx-terrain",
-    entry: "bench/gfx-terrain/main.ts",
-    what: "making the maps of a 256-texel side and drawing n 320x180 terrain frames of them",
-    // n frames, not a wider map: making a 256-texel map costs about 538
-    // million instructions and a frame about 11 million, so at n = 128 the
-    // frames are about 73% of the count and a renderer change moves the row.
-    args: (n) => ["--side", "256", "--size", "320x180", "--frames", String(n)],
+    name: "json-fields",
+    group: "json",
+    entry: "bench/json-fields/main.ts",
+    what: "n feeds of twenty posts, each body, timestamp and author through jsonPutString and each key through copyBytes",
+    args: (n) => [String(n)],
   },
 ]
 
@@ -866,7 +881,7 @@ const countedEntries = () => {
       args: [],
     })),
     ...STD_COUNTED.map(own),
-    ...GFX_COUNTED.map((b) => ({ name: b.name, entry: b.entry, args: [] })),
+    ...ENTRY_COUNTED.map((b) => ({ name: b.name, entry: b.entry, args: [] })),
   ]
 }
 
@@ -884,10 +899,10 @@ const change = (count, base) => (count - base) / base
  * caller's variables nor the checkout's path reach the loader. bench/README.md
  * has the measurements that show what is left.
  */
-const countInstructions = (valgrind, exe, args, name) => {
+const countInstructions = async (valgrind, exe, args, name) => {
   const dir = path.dirname(exe)
   const out = path.join(dir, `${name}.cachegrind`)
-  const r = spawnSync(
+  const r = await runAsync(
     valgrind,
     [
       "--tool=cachegrind",
@@ -907,7 +922,6 @@ const countInstructions = (valgrind, exe, args, name) => {
         LD_PRELOAD: `./${FIXED_KEY}`,
       },
       encoding: "utf8",
-      stdio: ["ignore", "pipe", "pipe"],
     }
   )
   if (r.status !== 0) {
@@ -930,7 +944,7 @@ const countInstructions = (valgrind, exe, args, name) => {
  * names (each crypto kernel once, at its own size and iterations); count each run, and print the counts against the baseline. `--check` fails on any count above it by more than the
  * tolerance, and `--update` writes the counts back. Answers the exit status.
  */
-const runInstructions = () => {
+const runInstructions = async () => {
   const valgrind = which("valgrind")
   if (!valgrind && !opts.counts) {
     fail("--instructions needs valgrind on PATH (Linux only; see bench/README.md)")
@@ -961,8 +975,8 @@ const runInstructions = () => {
     fail(`bench/instructions.json must list ${names.join(", ")} in that order; it lists ${listed.join(", ")}`)
   }
   // `awfy`, `maps` and `crypto` name their whole group, as they do outside
-  // --instructions; `std` and `gfx` name the std/ and nish/gfx programs,
-  // which only this mode counts.
+  // --instructions; `std` names the std/ programs and each ENTRY_COUNTED
+  // group (`gfx`, `json`) its rows, which only this mode counts.
   const wanted = (name, group) => !opts.only || opts.only.has(name) || (group !== "" && opts.only.has(group))
   for (const name of opts.only ?? []) {
     if (
@@ -970,7 +984,7 @@ const runInstructions = () => {
       name !== "maps" &&
       name !== "crypto" &&
       name !== "std" &&
-      name !== "gfx" &&
+      !ENTRY_COUNTED.some((b) => b.group === name) &&
       !names.includes(name)
     ) {
       fail(`unknown benchmark \`${name}\``)
@@ -985,7 +999,7 @@ const runInstructions = () => {
   const runs = opts.runsGiven ? opts.runs : 1
   const rows = opts.counts
     ? injectedRows(baseline, names, wanted)
-    : countRows(valgrind, baseline, counted, wanted, runs)
+    : await countRows(valgrind, baseline, counted, wanted, runs)
   return reportInstructions(valgrind, baseline, names, rows, runs)
 }
 
@@ -1008,8 +1022,18 @@ const injectedRows = (baseline, names, wanted) => {
   return rows
 }
 
-/** Builds the wanted programs, runs each under cachegrind and answers one row a program. */
-const countRows = (valgrind, baseline, counted, wanted, runs) => {
+/**
+ * Builds the wanted programs, runs each under cachegrind and answers one row a
+ * program.
+ *
+ * The builds, and then the counts, run one per core: each build writes only
+ * its own binary and its own `-o` directory, and a count is one process whose
+ * instructions nothing beside it can move, so the rows are what a serial run
+ * answers. They were serial, and on a four-core CI runner that was most of the
+ * two and a half minutes this check took. A program's repeated runs under
+ * `--runs` stay one after another, because they write the same `.cachegrind`.
+ */
+const countRows = async (valgrind, baseline, counted, wanted, runs) => {
   const dir = path.join(outDir, "instructions")
   const src = path.join(dir, "src")
   fs.mkdirSync(src, { recursive: true })
@@ -1020,6 +1044,7 @@ const countRows = (valgrind, baseline, counted, wanted, runs) => {
     "fixed-key"
   )
   const jobs = [] // { name, size, exe, args }
+  const builds = [] // { args, what }: a `nish` build, run once every one is listed
   process.stderr.write("instructions: building")
   const programs = [
     ...counted.filter((x) => wanted(x.name, "")),
@@ -1030,17 +1055,16 @@ const countRows = (valgrind, baseline, counted, wanted, runs) => {
     const n = baseline.programs[b.name].n
     const ts = prepare(`${b.name}.ts`, String(n), src)
     const exe = path.join(dir, b.name)
-    run(
-      nishc.cmd,
-      compileArgv(nishc, [rel(ts), ...sourceArgs(b.name), "--link", rel(exe), "--profile", "speed"]),
-      `${b.name}/instructions`
-    )
+    builds.push({
+      args: [rel(ts), ...sourceArgs(b.name), "--link", rel(exe), "--profile", "speed"],
+      what: `${b.name}/instructions`,
+    })
     jobs.push({ name: b.name, size: `n=${n}`, exe, args: [] })
-    process.stderr.write(".")
   }
   const awfy = AWFY.filter((b) => wanted(b.name, "awfy"))
   if (awfy.length > 0) {
-    const exe = buildAwfy(dir)
+    const { exe, args } = awfyBuild(dir)
+    builds.push({ args, what: "awfy" })
     for (const b of awfy) {
       const inner = baseline.programs[b.name].inner
       jobs.push({ name: b.name, size: `inner=${inner}`, exe, args: [b.name, "1", String(inner)] })
@@ -1052,9 +1076,8 @@ const countRows = (valgrind, baseline, counted, wanted, runs) => {
   for (const b of CRYPTO_COUNTED.filter((x) => wanted(x.name, "crypto"))) {
     if (!cryptoExe.has(b.family)) {
       const exe = path.join(dir, `crypto-${b.family}`)
-      run(
-        nishc.cmd,
-        compileArgv(nishc, [
+      builds.push({
+        args: [
           rel(path.join(benchDir, b.main ?? path.join("crypto", b.family, "main.ts"))),
           "-o",
           `${rel(path.join(src, `crypto-${b.family}`))}${path.sep}`,
@@ -1062,11 +1085,10 @@ const countRows = (valgrind, baseline, counted, wanted, runs) => {
           rel(exe),
           "--profile",
           "speed",
-        ]),
-        `crypto-${b.family}/instructions`
-      )
+        ],
+        what: `crypto-${b.family}/instructions`,
+      })
       cryptoExe.set(b.family, exe)
-      process.stderr.write(".")
     }
     const { size, iterations } = baseline.programs[b.name]
     jobs.push({
@@ -1076,12 +1098,11 @@ const countRows = (valgrind, baseline, counted, wanted, runs) => {
       args: [b.kernel, String(size), String(iterations)],
     })
   }
-  for (const b of GFX_COUNTED.filter((x) => wanted(x.name, "gfx"))) {
+  for (const b of ENTRY_COUNTED.filter((x) => wanted(x.name, x.group))) {
     const n = baseline.programs[b.name].n
     const exe = path.join(dir, b.name)
-    run(
-      nishc.cmd,
-      compileArgv(nishc, [
+    builds.push({
+      args: [
         b.entry,
         "-o",
         `${rel(path.join(src, b.name))}${path.sep}`,
@@ -1089,26 +1110,39 @@ const countRows = (valgrind, baseline, counted, wanted, runs) => {
         rel(exe),
         "--profile",
         "speed",
-      ]),
-      `${b.name}/instructions`
-    )
+      ],
+      what: `${b.name}/instructions`,
+    })
     jobs.push({ name: b.name, size: `n=${n}`, exe, args: b.args(n) })
+  }
+  const built = await pool(builds, defaultJobs(), async (b) => {
+    const r = await runAsync(nishc.cmd, compileArgv(nishc, b.args), { cwd: root, encoding: "utf8" })
     process.stderr.write(".")
+    return r
+  })
+  // Reported in the order they were listed, as the serial loop reported the first.
+  for (const [i, r] of built.entries()) {
+    if (r.status !== 0) {
+      const b = builds[i]
+      console.error(
+        `${b.what}: ${nishc.cmd} ${compileArgv(nishc, b.args).join(" ")} failed (exit ${r.status})\n${r.stdout}${r.stderr}`
+      )
+      process.exit(1)
+    }
   }
   process.stderr.write(" ok; counting")
 
-  const rows = []
-  for (const job of jobs) {
+  const rows = await pool(jobs, defaultJobs(), async (job) => {
     const counts = []
     for (let i = 0; i < runs; i++) {
-      counts.push(countInstructions(valgrind, job.exe, job.args, job.name))
+      counts.push(await countInstructions(valgrind, job.exe, job.args, job.name))
     }
     const count = median(counts)
     const base = baseline.programs[job.name].instructions
     const spread = Math.max(...counts) - Math.min(...counts)
-    rows.push({ ...job, count, spread, base, change: change(count, base) })
     process.stderr.write(".")
-  }
+    return { ...job, count, spread, base, change: change(count, base) }
+  })
   process.stderr.write("\n")
   return rows
 }
@@ -1263,7 +1297,7 @@ if (opts.entries) {
   process.exit(0)
 }
 if (opts.instructions) {
-  process.exit(runInstructions())
+  process.exit(await runInstructions())
 }
 
 fs.mkdirSync(srcDir, { recursive: true })

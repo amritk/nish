@@ -33,7 +33,7 @@ import {
 } from "../../../tests/link/net_tls_common/client"
 import {
   leafPrivate,
-  serverPrivate,
+  serverEphemeral,
   serverRandom,
   tcpConfig,
 } from "../../../tests/link/net_tls_common/server"
@@ -171,7 +171,7 @@ const signFor = (input: u8[] | null): u8[] => {
  */
 const tlsOnce = (msg: u8[]): u8[] => {
   const none: u8[] = []
-  const conn = new TlsRecordServer(new TlsServer(tcpConfig([]), serverRandom(), serverPrivate()))
+  const conn = new TlsRecordServer(new TlsServer(tcpConfig([]), serverRandom(), serverEphemeral()))
   const hello: u8[] = clientHello([TLS_AES_128_GCM_SHA256], standardExtensions())
   feed(conn, clearRecord(hello))
   if ((conn.interest() & TLS_RECORD_SIGN) !== 0) {

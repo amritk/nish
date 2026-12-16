@@ -52,10 +52,12 @@
 #       scripts/ci-scope.mjs, which turns a side job off for a pull request
 #       only when every changed path is one that job is proven not to read;
 #       bootstrap, nish-cmp, nish-cmp-elision, simd-arm64, sha256-macos,
-#       fuzz-smoke and postgres-live then skip their steps and still report.
-#       A pull request also defers simd-arm64, sha256-macos, gfx-macos and
-#       postgres-live, unless it changes the code only that job runs, and the
-#       aarch64 rows of bootstrap and nish-cmp-elision, to the push to main,
+#       fuzz-smoke, postgres-live and windows-native then skip their steps
+#       and still report.
+#       A pull request also defers simd-arm64, sha256-macos, gfx-macos,
+#       gfx-windows-link, gfx-windows and postgres-live, unless it changes
+#       the code only that job runs, and the aarch64 rows of bootstrap and
+#       nish-cmp-elision, to the push to main,
 #       the merge queue, the Release PR and the release, which run every lane
 #       and row (docs/wp10-ci.md, "Deferred lanes"; ci:full runs them).
 #       lint always runs; the test shards and examples skip their steps
@@ -221,6 +223,8 @@ jobs:
       postgres: ${{ steps.scope.outputs.postgres }}
       gfx: ${{ steps.scope.outputs.gfx }}
       gfx_macos: ${{ steps.scope.outputs.gfx_macos }}
+      gfx_windows: ${{ steps.scope.outputs.gfx_windows }}
+      windows: ${{ steps.scope.outputs.windows }}
       # `native` on a pull request without ci:full and on the Release PR's
       # reused merge: `bootstrap` and `nish-cmp-elision` take only the
       # x86_64-linux seed row (the `seeds` job's `rows_native` and
@@ -373,7 +377,7 @@ jobs:
           NISH_CI_SCOPE: ${{ vars.NISH_CI_SCOPE }}
         run: node scripts/ci-scope.mjs --suite
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         if: steps.suite.outputs.suite != 'false'
         with:
           # Exact: tests/differential/emit-ts-known.txt quotes Node's own
@@ -429,16 +433,34 @@ jobs:
         with:
           packages: clang-18 lld-18 llvm-18 valgrind wasi-libc libclang-rt-18-dev-wasm32 libclang-rt-18-dev gdb lldb-18 qemu-user libc6-dev-arm64-cross libgcc-13-dev-arm64-cross
 
+      # gcc-mingw-w64-x86-64 and mingw-w64-x86-64-dev are the mingw-w64
+      # sysroot (/usr) the `windows` section links `nish --link --target
+      # x86_64-w64-windows-gnu` against, and wine with wine64 runs each .exe;
+      # without them its checks are one counted skip. wine is named on its own
+      # because the install takes no recommends, and wine64 only recommends it.
+      # Wine's closure (libwine, libvpx, x264, x265, ...) is too large to pull
+      # into all nine shards at once: when it was, seven of them ran out of
+      # their three one-minute download attempts (#3076). So it is installed
+      # only in the shard the windows section runs in, the one
+      # `DEALT_SECTIONS` pins the `sqliteLink` group to (a check in
+      # tests/run.js holds this `if:` to it), under a cache key of its own.
+      - name: Install mingw-w64 + Wine (the windows section's shard)
+        if: runner.os == 'Linux' && matrix.shard == 3 && steps.suite.outputs.suite != 'false'
+        timeout-minutes: 5
+        uses: ./.github/actions/apt-install
+        with:
+          packages: gcc-mingw-w64-x86-64 mingw-w64-x86-64-dev wine wine64
+
       # Debian ships versioned binaries (clang-18, llc-18, ...). Expose the
       # plain names through a private bin dir placed ahead of /usr/bin so the
-      # scripts and tests/run.js find `clang`, `llc`, `llvm-as`, `llvm-nm`,
+      # scripts and tests/run.js find `clang`, `llc`, `llvm-as`, `llvm-nm`, `llvm-readobj`,
       # `opt`, `ld.lld` and `wasm-ld` regardless of what the runner image ships.
       - name: Link the LLVM 18 tools by their plain names
         if: runner.os == 'Linux' && steps.suite.outputs.suite != 'false'
         run: |
           bin="$RUNNER_TEMP/llvm-bin"
           mkdir -p "$bin"
-          for tool in clang clang++ llc llvm-as llvm-link llvm-nm llvm-tli-checker opt ld.lld wasm-ld lld lldb; do
+          for tool in clang clang++ llc llvm-as llvm-link llvm-nm llvm-readobj llvm-tli-checker opt ld.lld wasm-ld lld lldb; do
             ln -sf "/usr/bin/$tool-18" "$bin/$tool"
           done
           echo "$bin" >> "$GITHUB_PATH"
@@ -612,6 +634,33 @@ jobs:
         env:
           SHARD: ${{ matrix.shard }}
         run: node scripts/ci-test-summary.mjs "$RUNNER_TEMP/test.log" "$RUNNER_TEMP/test.status"
+
+      # WP79 S3: every .exe the windows section linked and passed under Wine,
+      # with the manifest that section writes and the script that runs it, for
+      # the windows-native job. Only the windows section's shard has them; it
+      # uploads after a red Test step too, since the manifest lists only the
+      # programs that passed. The fixture directories the programs read go
+      # with them, at their paths from the repository root: the native job
+      # checks nothing out, since Git for Windows refuses the whole tree over
+      # one reserved name (tests/link/ffi_nul_guarded/nul.ts), sparse cone or
+      # not.
+      - name: Upload the Windows executables
+        if: ${{ !cancelled() && matrix.shard == 3 && steps.suite.outputs.suite != 'false' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows-exe
+          path: |
+            build/windows-exe/
+            tests/windows/run-manifest.mjs
+            tests/cases/
+            tests/fuzz/corpus/json-value/
+            tests/json-conformance/
+            tests/json-schema-suite/
+            tests/json-schema-suite-format/
+            tests/json-suite/
+            tests/yaml-suite/
+          if-no-files-found: error
+          retention-days: 3
 
       # What this run kept, for the next push of this pull request, or, from
       # main, for every pull request's first; nothing restores another event's
@@ -839,7 +888,7 @@ jobs:
           NISH_CI_SCOPE: ${{ vars.NISH_CI_SCOPE }}
         run: node scripts/ci-scope.mjs --suite
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         if: steps.suite.outputs.suite != 'false'
         with:
           node-version: 26.13.1
@@ -1084,7 +1133,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: needs.scope.outputs.bootstrap != 'false'
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         if: needs.scope.outputs.bootstrap != 'false'
         with:
           node-version: 26.13.1
@@ -1274,7 +1323,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: needs.scope.outputs.nish_cmp != 'false'
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         if: needs.scope.outputs.nish_cmp != 'false'
         with:
           node-version: 26.13.1
@@ -1416,7 +1465,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: needs.scope.outputs.elision != 'false'
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         if: needs.scope.outputs.elision != 'false'
         with:
           node-version: 26.13.1
@@ -1546,7 +1595,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 26.13.1
           cache: npm
@@ -1655,7 +1704,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: needs.scope.outputs.simd != 'false'
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         if: needs.scope.outputs.simd != 'false'
         with:
           node-version: 26.13.1
@@ -1863,7 +1912,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 26.13.1
           cache: npm
@@ -1990,7 +2039,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: needs.scope.outputs.sha256_macos != 'false'
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         if: needs.scope.outputs.sha256_macos != 'false'
         with:
           node-version: 26.13.1
@@ -2092,7 +2141,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: needs.scope.outputs.gfx != 'false'
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         if: needs.scope.outputs.gfx != 'false'
         with:
           node-version: 26.13.1
@@ -2174,7 +2223,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: needs.scope.outputs.gfx_macos != 'false'
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         if: needs.scope.outputs.gfx_macos != 'false'
         with:
           node-version: 26.13.1
@@ -2228,6 +2277,182 @@ jobs:
           grep -E '^PASS  gfx: a Nish program that calls nishgfx_instance_create links runtime/gfx/ with --link and gets an instance$' "$RUNNER_TEMP/gfx.log"
           if grep -E '^SKIP  ' "$RUNNER_TEMP/gfx.log" | grep -vE '^SKIP  gfx: no GPU adapter answered '; then exit 1; fi
 
+  # A gfx program cross-linked for x86_64-w64-windows-gnu (WP89 S10): the
+  # `gfx windows` section links examples/gfx/triangle.ts, clear.ts and
+  # tests/gfx/sprites-offscreen.ts against the mingw-w64 build of SDL3 and
+  # wgpu-native that scripts/fetch-gfx.sh makes, and checks each .exe imports
+  # only DLLs Windows ships. The three .exe files go to gfx-windows below.
+  gfx-windows-link:
+    name: gfx windows cross-link (ubuntu-latest, mingw-w64)
+    needs: scope
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Say why this job was not selected
+        if: needs.scope.outputs.gfx_windows == 'false'
+        env:
+          WHY: ${{ needs.scope.outputs.why }}
+        run: |
+          echo "### Not selected: the gfx_windows lane" >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "scripts/ci-scope.mjs turned the gfx_windows lane off on this run ($WHY), so every step below was skipped. To run it, use Re-run all jobs, on a pull request after adding the ci:full label (re-running only the failed jobs does not repeat scope), or set the NISH_CI_SCOPE repository variable to full." >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: needs.scope.outputs.gfx_windows != 'false'
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: needs.scope.outputs.gfx_windows != 'false'
+        with:
+          node-version: 26.13.1
+          cache: npm
+
+      - name: Install LLVM 18, mingw-w64, cmake and ninja (Ubuntu)
+        if: needs.scope.outputs.gfx_windows != 'false'
+        timeout-minutes: 5
+        uses: ./.github/actions/apt-install
+        with:
+          packages: clang-18 lld-18 llvm-18 gcc-mingw-w64-x86-64 g++-mingw-w64-x86-64 mingw-w64-x86-64-dev binutils-mingw-w64-x86-64 cmake ninja-build
+
+      # The `test` job's step of the same name.
+      - name: Link the LLVM 18 tools by their plain names
+        if: needs.scope.outputs.gfx_windows != 'false'
+        run: |
+          bin="$RUNNER_TEMP/llvm-bin"
+          mkdir -p "$bin"
+          for tool in clang clang++ llc llvm-as llvm-link llvm-nm llvm-readobj llvm-tli-checker opt ld.lld wasm-ld lld; do
+            ln -sf "/usr/bin/$tool-18" "$bin/$tool"
+          done
+          echo "$bin" >> "$GITHUB_PATH"
+
+      - name: Install dependencies
+        if: needs.scope.outputs.gfx_windows != 'false'
+        timeout-minutes: 5
+        run: npm ci --ignore-scripts
+
+      - name: Fetch the seed
+        if: needs.scope.outputs.gfx_windows != 'false'
+        timeout-minutes: 5
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NISH_REQUIRE_ATTESTATION: "1"
+        run: bash scripts/fetch-seed.sh
+
+      - name: The compiler under test
+        if: needs.scope.outputs.gfx_windows != 'false'
+        uses: ./.github/actions/compiler-cache
+
+      - name: Fetch wgpu-native and build SDL3 for Windows
+        if: needs.scope.outputs.gfx_windows != 'false'
+        timeout-minutes: 15
+        run: sh scripts/fetch-gfx.sh --target x86_64-w64-windows-gnu
+
+      - name: The gfx windows section
+        if: needs.scope.outputs.gfx_windows != 'false'
+        run: |
+          set -o pipefail
+          node tests/run.js "gfx windows" | tee "$RUNNER_TEMP/gfx-windows.log"
+          grep -E '^[1-9][0-9]* passed, 0 failed\.$' "$RUNNER_TEMP/gfx-windows.log"
+          grep -E '^PASS  gfx windows: tests/gfx/sprites-offscreen.ts links for x86_64-w64-windows-gnu into a PE32\+ x86-64 executable$' "$RUNNER_TEMP/gfx-windows.log"
+          if grep -E '^SKIP  ' "$RUNNER_TEMP/gfx-windows.log"; then exit 1; fi
+
+      - name: Upload the Windows executables
+        if: needs.scope.outputs.gfx_windows != 'false'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: gfx-windows-exe
+          path: |
+            build/test/gfx-windows/triangle.exe
+            build/test/gfx-windows/clear.exe
+            build/test/gfx-windows/sprites-offscreen.exe
+            tests/gfx/windows-readback.mjs
+            tests/gfx/sprite-pixels.mjs
+          if-no-files-found: error
+          retention-days: 3
+
+  # The executables gfx-windows-link made, run on a Windows runner, whose
+  # adapter is WARP, Direct3D 12's software rasterizer:
+  # tests/gfx/windows-readback.mjs reads triangle's and sprites-offscreen's
+  # offscreen frames back against the pixels the Linux runs pin, and runs
+  # clear.exe in a window. It checks nothing out: the tree holds paths Windows
+  # refuses (tests/link/ffi_nul_guarded/nul.ts), so the readback script and
+  # the one module it imports come in the artifact, at their repo paths.
+  gfx-windows:
+    name: gfx (windows-latest, WARP)
+    needs: [scope, gfx-windows-link]
+    runs-on: ${{ needs.scope.outputs.gfx_windows == 'false' && 'ubuntu-latest' || 'windows-latest' }}
+    timeout-minutes: 15
+    steps:
+      - name: Say why this job was not selected
+        if: needs.scope.outputs.gfx_windows == 'false'
+        env:
+          WHY: ${{ needs.scope.outputs.why }}
+        run: |
+          echo "### Not selected: the gfx_windows lane" >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "scripts/ci-scope.mjs turned the gfx_windows lane off on this run ($WHY), so every step below was skipped. To run it, use Re-run all jobs, on a pull request after adding the ci:full label (re-running only the failed jobs does not repeat scope), or set the NISH_CI_SCOPE repository variable to full." >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: needs.scope.outputs.gfx_windows != 'false'
+        with:
+          node-version: 26.13.1
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: needs.scope.outputs.gfx_windows != 'false'
+        with:
+          name: gfx-windows-exe
+          path: gfx-windows
+
+      - name: Name the adapter
+        if: needs.scope.outputs.gfx_windows != 'false'
+        shell: pwsh
+        run: Get-CimInstance Win32_VideoController | Format-List Name, DriverVersion, AdapterCompatibility
+
+      - name: Read the frames back on DX12
+        if: needs.scope.outputs.gfx_windows != 'false'
+        shell: bash
+        run: node gfx-windows/tests/gfx/windows-readback.mjs gfx-windows/build/test/gfx-windows
+
+  # WP79 S3: the .exe files the `test` job's windows section linked for
+  # x86_64-w64-windows-gnu and passed under Wine, run on a real Windows. It
+  # builds nothing: tests/windows/run-manifest.mjs runs each program the
+  # manifest lists, bounded, and judges it by its exit status, the spawn,
+  # DACL and reparse harness (tests/nish/windows-spawn.ts) with `--native`, which
+  # adds the checks Wine cannot answer, and the std_ tests/link programs that
+  # read files. It checks nothing out: Git for Windows refuses to check out
+  # any tree holding a reserved device name (tests/link/ffi_nul_guarded/nul.ts),
+  # inside a sparse cone or not, so the artifact carries tests/cases and the
+  # fixture directories those programs read, and the programs run from its
+  # root, where those paths resolve as they do from the repository's.
+  windows-native:
+    name: windows (windows-latest, native)
+    needs: [scope, test]
+    if: ${{ !cancelled() }}
+    runs-on: ${{ (needs.scope.outputs.windows == 'false' || needs.scope.outputs.suite == 'false') && 'ubuntu-latest' || 'windows-latest' }}
+    timeout-minutes: 20
+    steps:
+      - name: Say why this job was not selected
+        if: needs.scope.outputs.windows == 'false' || needs.scope.outputs.suite == 'false'
+        env:
+          WHY: ${{ needs.scope.outputs.why }}
+        run: |
+          echo "### Not selected: the windows lane" >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "scripts/ci-scope.mjs turned the windows lane (or the test suite whose shard builds its programs) off on this run ($WHY), so every step below was skipped. To run it, use Re-run all jobs, on a pull request after adding the ci:full label (re-running only the failed jobs does not repeat scope), or set the NISH_CI_SCOPE repository variable to full." >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: needs.scope.outputs.windows != 'false' && needs.scope.outputs.suite != 'false'
+        with:
+          node-version: 26.13.1
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: needs.scope.outputs.windows != 'false' && needs.scope.outputs.suite != 'false'
+        with:
+          name: windows-exe
+          path: ${{ runner.temp }}/windows-exe
+
+      - name: Run every program natively
+        if: needs.scope.outputs.windows != 'false' && needs.scope.outputs.suite != 'false'
+        shell: bash
+        working-directory: ${{ runner.temp }}/windows-exe
+        run: node tests/windows/run-manifest.mjs build/windows-exe
+
   # Every fuzz target in tests/fuzz/targets/ built under
   # -fsanitize=fuzzer,address,undefined, replayed over its seed corpus and
   # regressions, then fuzzed for 30 seconds from a fixed -seed, one target per
@@ -2251,7 +2476,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: needs.scope.outputs.fuzz != 'false'
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         if: needs.scope.outputs.fuzz != 'false'
         with:
           node-version: 26.13.1
@@ -2383,7 +2608,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: needs.scope.outputs.postgres != 'false'
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         if: needs.scope.outputs.postgres != 'false'
         with:
           node-version: 26.13.1
@@ -2476,7 +2701,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 26.13.1
           cache: npm
@@ -2595,6 +2820,9 @@ jobs:
       - sha256-macos
       - gfx
       - gfx-macos
+      - gfx-windows-link
+      - gfx-windows
+      - windows-native
       - fuzz-smoke
       - postgres-live
       - lint

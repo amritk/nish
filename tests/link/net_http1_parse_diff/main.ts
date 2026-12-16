@@ -77,7 +77,7 @@ const setupCopy = (s: Setup): Setup => {
 /** The settings byte the fuzz target reads (tests/fuzz/targets/http1.ts). */
 const setupOf = (config: i32): Setup => {
   const s = new Setup()
-  if (config % 2 === 1) {
+  if (config % 2 !== 0) {
     s.maxTarget = 16
     s.maxHeaderBytes = 64
     s.maxHeaders = 4
@@ -92,8 +92,8 @@ const setupOf = (config: i32): Setup => {
   } else if (chunk === 3) {
     s.maxChunk = 16
   }
-  s.decline = (config / 16) % 2 === 1
-  s.fresh = (config / 32) % 2 === 1
+  s.decline = (config / 16) % 2 !== 0
+  s.fresh = (config / 32) % 2 !== 0
   return s
 }
 
@@ -861,10 +861,11 @@ const setupDrawn = (r: Rng): Setup => {
  * then under every cut; how many were read, or -1 when `dir` cannot be read.
  */
 const inputCases = (tally: Tally, dir: string): i32 => {
-  const files: string[] | null = readdirSync(dir)
-  if (files === null) {
+  const listed = readdirSync(dir)
+  if (listed.isErr()) {
     return -1
   }
+  const files: string[] = listed.value
   // readdirSync's order is the file system's: sort, so the fingerprint is the same everywhere.
   const sorted: string[] = []
   for (let i: i32 = 0; i < toI32(files.length); i++) {
@@ -879,10 +880,11 @@ const inputCases = (tally: Tally, dir: string): i32 => {
   }
   let read: i32 = 0
   for (let i: i32 = 0; i < toI32(sorted.length); i++) {
-    const data: u8[] | null = readFileBytesSync(`${dir}/${sorted[i]}`)
-    if (data === null || toI32(data.length) < 5) {
+    const got: Result<u8[], i32> = readBytesSync(`${dir}/${sorted[i]}`)
+    if (got.isErr() || toI32(got.value.length) < 5) {
       continue
     }
+    const data: u8[] = got.value
     read += 1
     const s: Setup = setupOf(toI32(data[0]))
     for (let k: i32 = 1; k <= 4; k++) {

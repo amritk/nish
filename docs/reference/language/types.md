@@ -835,7 +835,10 @@ const area = (s: Shape): i32 => {
   `default` to the variants no `case` named. A `case` that a previous one falls
   through into narrows nothing.
 - A null test composes with it: on `s: Shape | null`,
-  `s !== null && s.kind === Kind.Circle && s.r > 0` reads `s.r`.
+  `s !== null && s.kind === Kind.Circle && s.r > 0` reads `s.r`. So does an
+  `undefined` test on a `const s = m.get(k)` of a `Map<K, Shape>`:
+  `s !== undefined && s.kind === Kind.Circle && s.r > 0`
+  (`tests/cases/map_get_narrow_tag`; `reject_map_get_untested_tag`).
 - Where an `||` held, either side may have made it hold, so the variable is
   what either side proved: past `s.kind === Kind.Circle || s.kind ===
   Kind.Square`, `s` is a `Circle | Square`, which has only its tag and whose
@@ -882,8 +885,10 @@ const area = (s: Shape): i32 => {
   `reject_union_narrow_path_tested_join`, `reject_union_narrow_nullable_tested_join`,
   `reject_enum_else_if_tested_join`, `reject_enum_if_tested_outer`). A `switch` joins what each of its
   exits leaves: every `break` out of it, the fall off its last clause and,
-  when no `default` covers every member, the case no clause matches; a
-  clause that returns is no exit (`tests/cases/union_narrowing_switch_join`;
+  when no `default` covers every member, the case no clause matches
+  (`tests/link/correctness_dependency_switch`, since the root package may
+  not leave a member out, NL2872); a clause that returns is no exit
+  (`tests/cases/union_narrowing_switch_join`;
   `reject_union_narrow_path_switch`, `reject_union_narrow_path_switch_late`,
   `reject_enum_switch_join`, `reject_enum_switch_unmatched`), a variable only
   its clauses' tests narrowed included (`reject_enum_switch_tested_join`,

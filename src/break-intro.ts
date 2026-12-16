@@ -702,7 +702,7 @@ const introDrawWall = (intro: BreakIntro, view: View, alpha: f64, time: f64): vo
     }
     // The course, `SWEEP_ROWS - 1 - row`, is even exactly when the row is odd,
     // as `SWEEP_ROWS` is even; the row's parity needs no subtraction to bound.
-    const side: f64 = row % 2 === 1 ? -1.0 : 1.0
+    const side: f64 = row % 2 !== 0 ? -1.0 : 1.0
     const settled: f64 = outCubic(laid)
     const x: f64 = lerp(intro.wallPrevXs[i], intro.wallXs[i], alpha) + side * (1.0 - settled) * LAY_SLIDE
     const colour: i32 = rasterMix(BG_TOP, wallColour(row), settled)

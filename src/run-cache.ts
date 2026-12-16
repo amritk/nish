@@ -28,6 +28,7 @@ import { CLI, RUNTIME_HEADER, VERSION } from "./branding"
 import { EmittedModule } from "./compilation"
 import { dirname } from "./paths"
 import { hexDigitLower, StringBuilder } from "./strings"
+import { WINDOWS_TRIPLE } from "./target"
 
 /**
  * The directory every entry lives under: `$XDG_CACHE_HOME/nish/run`, or
@@ -74,7 +75,7 @@ export const runtimeCacheRoot = (): string => {
  * IR that declares one of its functions. One list for both
  * keys below and for the objects a runtime entry holds.
  */
-export const runtimeUnits = (): string[] => [
+const runtimeUnits = (): string[] => [
   "runtime.c",
   "runtime-text.c",
   "runtime-os.c",
@@ -97,6 +98,30 @@ export const runtimeUnits = (): string[] => [
 ]
 
 /**
+ * The units a `--runtime-objects` build for `triple` writes, which are the
+ * objects its cache entry holds: `runtimeUnits` for a POSIX target, and for
+ * `x86_64-w64-windows-gnu` (WP79) the ones `scripts/build.sh` links there,
+ * without the io_uring, terminal, sandbox and shared-memory units, which are
+ * POSIX only (the network and async units have a Winsock branch, S4). Moving
+ * an object build.sh never wrote fails the whole move, and the entry is then
+ * never kept; leaving out one it wrote makes every `--runtime-from` link fail
+ * on the missing object.
+ */
+export const runtimeEntryUnits = (triple: string): string[] => {
+  if (triple !== WINDOWS_TRIPLE) {
+    return runtimeUnits()
+  }
+  const posixOnly: string[] = ["runtime-uring.c", "runtime-term.c", "runtime-sandbox.c", "runtime-shm.c"]
+  const units: string[] = []
+  for (const unit of runtimeUnits()) {
+    if (posixOnly.indexOf(unit) < 0) {
+      units.push(unit)
+    }
+  }
+  return units
+}
+
+/**
  * The files of `runtime/sqlite/` a link reads, sorted by bytes: every `.c`,
  * which `scripts/build.sh` compiles (`for unit in "$sqlite_dir"/*.c`), and
  * every `.h` they can include. Read from the directory rather than listed
@@ -106,7 +131,8 @@ export const runtimeUnits = (): string[] => [
  */
 const sqliteFiles = (root: string): string[] => {
   const files: string[] = []
-  const names = readdirSync(`${root}/runtime/sqlite`)
+  const namesRead = readdirSyncResult(`${root}/runtime/sqlite`)
+  const names: string[] | null = namesRead.isOk() ? namesRead.value : null
   if (names !== null) {
     for (const name of names) {
       if (!name.startsWith(".") && (name.endsWith(".c") || name.endsWith(".h"))) {
@@ -294,7 +320,7 @@ export const makeRulePaths = (text: string): string[] | null => {
       if (run === 1 && i + 1 < text.length && next === 35) {
         word.addChar(35)
         i = i + 2
-      } else if (blank && run % 2 === 1) {
+      } else if (blank && run % 2 !== 0) {
         addBackslashes(word, run >> 1)
         word.addChar(32)
         i = i + run + 1
@@ -575,7 +601,8 @@ export const sqliteFingerprint = (root: string, sqliteFlags: string): string => 
 const gfxFingerprint = (root: string): string => {
   const key = new StringBuilder()
   const units: string[] = []
-  const names = readdirSync(`${root}/runtime/gfx`)
+  const namesRead = readdirSyncResult(`${root}/runtime/gfx`)
+  const names: string[] | null = namesRead.isOk() ? namesRead.value : null
   if (names !== null) {
     for (const name of names) {
       if (!name.startsWith(".") && (name.endsWith(".c") || name.endsWith(".h"))) {
@@ -589,7 +616,8 @@ const gfxFingerprint = (root: string): string => {
     key.add(`gfx-prefix ${prefix.length}\n${prefix}\n`)
     key.add(`gfx-stamp ${fileFingerprint(`${prefix}/.fetched`)}\n`)
   } else {
-    const platforms = readdirSync(`${root}/build/gfx`)
+    const platformsRead = readdirSyncResult(`${root}/build/gfx`)
+    const platforms: string[] | null = platformsRead.isOk() ? platformsRead.value : null
     if (platforms !== null) {
       addGfxStamps(key, `${root}/build/gfx`, platforms, 0)
     }

@@ -332,17 +332,41 @@ point that is not uncompressed or not on the curve, so that is
 `net_tls_p256`: "a secp256r1 share off the curve is illegal_parameter", "a
 64-byte secp256r1 share is illegal_parameter", "a 66-byte secp256r1 share is illegal_parameter", "a 65-byte
 secp256r1 share whose prefix is not 0x04 is illegal_parameter", "a compressed
-secp256r1 point is illegal_parameter"). The server picks the group: x25519
-whenever the client lists it, secp256r1 only for a client that lists it
-alone, and a HelloRetryRequest for the chosen group when the client sent no
-share for it ("over x25519, the server's preference"; "a HelloRetryRequest
-whose key_share names secp256r1", then "over secp256r1"). A client listing
-both that shares only secp256r1 is asked for x25519 too ("a HelloRetryRequest,
-since x25519 is listed"): taking its P-256 share would save that round trip,
-but the HelloRetryRequest vectors other tests check byte for byte against
-Python fix this rule, so it stays; a second ClientHello still without
-the share is `illegal_parameter`, and one listing neither group
-`handshake_failure`. The secp256r1 scalar is the connection's 32-byte ephemeral key with
+secp256r1 point is illegal_parameter"). The server picks the group:
+X25519MLKEM768 (0x11EC) whenever the client lists it, then x25519, then
+secp256r1 only for a client that lists it alone, and a HelloRetryRequest for
+the chosen group when the client sent no share for it ("over x25519, the
+server's preference"; "a HelloRetryRequest whose key_share names secp256r1",
+then "over secp256r1"). A client listing X25519MLKEM768 that shares only
+x25519 is asked for the hybrid share (`net_tls_ext_hrr`: "a ClientHello
+listing X25519MLKEM768 with only an x25519 share is answered, not refused",
+"the server waits for a second ClientHello", "with a HelloRetryRequest whose
+key_share names X25519MLKEM768", "the second ClientHello, with the hybrid
+share, is accepted", "its ServerHello carries the 1120-byte hybrid share"):
+taking its x25519 share would save that round trip and give up the
+post-quantum half, which is the point of listing the group. A client listing
+x25519 and secp256r1 that shares only secp256r1 is asked for x25519 too ("a
+HelloRetryRequest, since x25519 is listed"): taking its P-256 share would
+save that round trip, but the HelloRetryRequest vectors other tests check
+byte for byte against Python fix this rule, so it stays; a second
+ClientHello still without the share is `illegal_parameter` ("a second
+ClientHello still without the X25519MLKEM768 share is illegal_parameter,
+though it has an x25519 one"), an X25519MLKEM768 share that is not 1,216
+bytes is `illegal_parameter` with no HelloRetryRequest ("an X25519MLKEM768
+share one byte short is illegal_parameter", "without a HelloRetryRequest"),
+an X25519MLKEM768 share whose encapsulation key fails FIPS 203's modulus
+check (a coefficient of 4095) is `illegal_parameter` and leaves the server
+failed with no ServerHello ("an X25519MLKEM768 share whose key fails the
+modulus check is illegal_parameter", "and the server has failed", "without a
+ServerHello"; they fail with `encapsulate`'s refusal branch, or with the
+modulus guard in `mlkemEncaps` loosened to 4096), `mlkem768EncapsInto` refuses each
+wrong size of ek, m, ciphertext and key and an ek failing the modulus check
+with K left unwritten, and on ACVP's ML-KEM-768 encapsulation vector (tcId
+26) gives the published c and K, the same as `mlkem768EncapsCiphertext` and
+`mlkem768EncapsSharedSecret` (`net_tls_ext_hrr`, `encaps.ts`), and one
+listing none of the three groups is
+`handshake_failure`. The server's ephemeral entropy is `TLS_SERVER_EPHEMERAL_SIZE`
+(64) bytes: the first 32 are the x25519 key, or the secp256r1 scalar with
 its top bit cleared, below the group order, in the same `Secret` the x25519
 exchange wipes. The all-zero test reads all 32 bytes with
 `timingSafeEqual`, since the secret is secret, and runs inside `expose`, on a
@@ -529,9 +553,12 @@ key and server random into the slot and wipes the caller's key array, so a
 program that refills one buffer of each for every connection (the loopback
 test does) never has a slot's wipe reach the next connection's key, which as
 an array of zeros would be a publicly known x25519 key, nor has a pending
-handshake send the next connection's random. A random or key that is not 32
-bytes is refused with -22 before any connection is taken, and its array left
-as it was.
+handshake send the next connection's random. A random that is not 32 bytes,
+or an ephemeral that is not `TLS_SERVER_EPHEMERAL_SIZE` (64), is refused with
+-22 before any connection is taken, and its array left as it was. `TlsServer`
+itself answers `internal_error` for one (`net_tls_ext_refusals`: "a 63-byte
+ephemeral is internal_error", "so is a 32-byte x25519 key with no ML-KEM
+randomness").
 
 No record buffer carries a byte to the connection that borrows it
 next: each is zeroed with `giveSecret` before it goes back to its pool, and
@@ -1056,8 +1083,9 @@ followed by the x25519 secret, 64 bytes, as draft-ietf-tls-ecdhe-mlkem
 orders them. The seed is held as a `Secret` and wiped with the other private
 keys: when the server picks another group (its ServerHello or a
 HelloRetryRequest), once the exchange is done, and on any failure. A server
-that does not speak the group (`TlsServer`, OpenSSL before 3.5) asks for
-x25519 with one HelloRetryRequest, which costs that round trip. Most
+that does not speak the group (OpenSSL before 3.5) asks for x25519 with one
+HelloRetryRequest, which costs that round trip; `TlsServer` speaks it since
+PQ S5 and answers the hybrid share on the first ServerHello. Most
 hand-built server flights in `net_tls_client_refusals` answer an x25519
 share, so that program configures x25519 alone for them; its X25519MLKEM768
 cases build the server's share as a server would, encapsulating to the
@@ -1309,8 +1337,7 @@ and s_server, let run to its own exit, prints DONE: its read of the client's
 ERROR, and an ERROR fails the check even beside a DONE — it does when `close` skips the `close_notify`.
 
 **X25519MLKEM768 against Go's crypto/tls** (`tests/run.js`, "Go crypto/tls,
-…"): no server in this repository speaks the hybrid group, so the handshake
-on it is proven against `tests/interop/go-tls-mlkem`, a crypto/tls server
+…"): the client's handshake on the hybrid group is proven against `tests/interop/go-tls-mlkem`, a crypto/tls server
 whose `CurvePreferences` is X25519MLKEM768 alone, built with
 `GOTOOLCHAIN=local`. It exits 0 only once a handshake completes, and each
 case reads both programs' exit statuses and the client's printed group.
@@ -1322,6 +1349,24 @@ X25519 and P-256 alone, the server exits non-zero and the client reads
 handshake_failure (40) ("a client that does not offer X25519MLKEM768 is
 refused"), which is what proves the server takes nothing else. Without `go`
 on PATH the block is a counted skip; CI's test job installs Go.
+
+**X25519MLKEM768 for Go's crypto/tls client** (`tests/run.js`,
+`net_tls_tcp`: "Go crypto/tls client, …"): the server side is proven the
+other way round, with `tests/interop/go-tls-mlkem-client`, a crypto/tls
+client built with `GOTOOLCHAIN=local` against `net_tls_tcp`'s `TlsTcpServer`
+(`serve 2`). The client tees the server's first flight and parses the
+ServerHello's `key_share` itself, so a check reads the group the server put
+on the wire and the share's length, not only crypto/tls's own verdict, and it
+echoes one line over the connection. Offering X25519MLKEM768 alone it prints
+`open group 4588 retried false share 1120 echo ok` ("a client offering
+X25519MLKEM768 alone handshakes on it"), and offering X25519MLKEM768 and
+X25519 with both shares it prints the same line ("a client sharing
+X25519MLKEM768 and X25519 is answered on X25519MLKEM768"), which an
+x25519-preferring server fails; the server must then exit 0 ("the server
+serves both Go clients and exits 0"). Go 1.24's crypto/tls always shares its
+first group, so it cannot make the server send a HelloRetryRequest for the
+hybrid group: that path is `net_tls_ext_hrr`'s, above. Without `go`, or with
+one older than 1.24, the block is a counted skip.
 
 **Against `TlsTcpServer` over loopback** (`net_tls_client_tcp`): the verdict
 reaches the server as an alert, ALPN and the name reach it, an IP literal

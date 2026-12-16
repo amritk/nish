@@ -2012,8 +2012,7 @@ function urlDecode(s: string, flags: i32): string | null -> @nish.urlDecode [exp
   callee +0:30 urlBytesOf -> @nish.urlBytesOf
   callee +4:10 urlDecodeString -> @nish.urlDecodeString
 function urlQueryGet(target: string, name: string): string | null -> @nish.urlQueryGet [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via nish.UrlQuery.over
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: name target
   calls: nish.UrlQuery.constructor nish.UrlQuery.over nish.urlBytesOf nish.urlDecodeString nish.urlQueryFind nish.urlQueryScan
   stackSites=2 stackLocals=1

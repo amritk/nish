@@ -1,0 +1,10 @@
+define internal %union.tagged* @.json.decode.union.union.TypeOne.TypeMany(%struct.JsonDecoder* %r, %union.tagged* %v)
+define internal void @.json.encode.union.union.TypeOne.TypeMany(%struct.JsonWriter* %r, %union.tagged* %v)
+define internal %union.tagged* @.json.decode.union.union.ExtraAllow.ExtraShape(%struct.JsonDecoder* %r, %union.tagged* %v)
+define internal void @.json.encode.union.union.ExtraAllow.ExtraShape(%struct.JsonWriter* %r, %union.tagged* %v)
+@.json.decode.union.union.TypeOne.TypeMany :: call i32 @nish.JsonDecoder.unionKind(%struct.JsonDecoder* %r, i32 18)
+@.json.decode.union.union.ExtraAllow.ExtraShape :: call i32 @nish.JsonDecoder.unionKind(%struct.JsonDecoder* %r, i32 40)
+@.json.decode.TypeOne :: call i8* @nish.JsonDecoder.string(%struct.JsonDecoder* %r, i8* %
+@.json.encode.TypeOne :: call void @nish.JsonWriter.string(%struct.JsonWriter* %r, i8* %
+@.json.decode.JsonRaw :: call void @nish.JsonDecoder.raw(%struct.JsonDecoder* %r, %struct.JsonRaw* %v)
+@.json.encode.JsonRaw :: call void @nish.jsonEncodeRaw(%struct.JsonWriter* %r, %struct.JsonRaw* %v)

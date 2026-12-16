@@ -140,7 +140,7 @@ for.body:
   %4 = getelementptr inbounds %struct.MutexGuard$$Tally, %struct.MutexGuard$$Tally* %3, i32 0, i32 1
   %5 = load i32, i32* %i.addr, align 4
   %6 = srem i32 %5, 2
-  %7 = icmp eq i32 %6, 1
+  %7 = icmp ne i32 %6, 0
   br i1 %7, label %if.then, label %if.end
 
 if.then:

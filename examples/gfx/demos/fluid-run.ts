@@ -18,7 +18,7 @@
 // rates scaled by it.
 // The scene then runs one frame of fluid-kernel.ts's solver, a splat a stir
 // (STIR_MAX at most, and at least one, which carries the density over), and
-// draws the smoke from density 1 into the scene: STIR_MAX + 4 + FLUID_JACOBI
+// draws the frame's density grid into the scene: STIR_MAX + 5 + FLUID_RELAX
 // dispatches and one draw, inside GFX_MAX_DRAWS.
 //
 // smoke: skip the module has no main; fluid.ts links it, and tests/gfx.js runs that
@@ -45,8 +45,10 @@ import { ACTION_MOVE, ACTION_PRESS, ACTION_RELEASE, EVENT_MOUSE, MOUSE_LEFT } fr
 import { demoFrame, demoFrameEnd, demoHeight, demoInput, demoTime, demoWidth } from "./harness.ts"
 import { hudDraw, hudInput } from "./hud.ts"
 import {
+  FLUID_DYE,
   FLUID_GROUP,
-  FLUID_JACOBI,
+  FLUID_RELAX,
+  FLUID_REACH,
   FLUID_STIR,
   fluidDrawUniforms,
   fluidDrawWgsl,
@@ -62,6 +64,14 @@ export const FLUID_NY: i32 = 144
 export const FLUID_SIDE_MAX: i32 = 512
 /** The fewest cells along either side `fluidRunCells` takes. */
 export const FLUID_SIDE_MIN: i32 = 8
+/**
+ * The most cells the grid `fluidRunFit` picks for a page holds: 256x144,
+ * the grid the page stepped at 30 Jacobi steps with the smoke at one dye
+ * cell a cell. Fewer pressure steps (FLUID_RELAX now) pay for the
+ * FLUID_DYE-times finer smoke, and a 256x144 frame measured no slower than the old one did; a
+ * grid of 304x168 with the finer smoke measured slower.
+ */
+export const FLUID_PAGE_CELLS: i32 = 36864
 /** The most stirs a frame splats; a further one in the same frame is dropped. */
 export const STIR_MAX: i32 = 8
 /** The steps a second the hooks set on the App, at which the input turns into stirs. */
@@ -77,7 +87,7 @@ const DT_MAX: f64 = 1.0 / 30.0
 const DT_FIXED: f64 = 1.0 / 60.0
 // A step's length in seconds.
 const STEP: f64 = 1.0 / FLUID_STEPS_PER_SECOND
-// A stir's radius, for a grid FLUID_NX across; it scales with it.
+// A stir's radius, for a grid FLUID_NX along its long side; it scales with it.
 const RADIUS: f64 = 5.0
 // The dye a press puffs, once.
 const PUFF: f64 = 0.55
@@ -87,7 +97,7 @@ const DYE_RATE: f64 = 33.0
 // cell a second it moves.
 const PUSH: f64 = 72.0
 // The fastest pointer speed that counts, in cells a second for a grid
-// FLUID_NX across: a faster drag pushes as hard as one this fast.
+// FLUID_NX along its long side: a faster drag pushes as hard as one this fast.
 const POINTER_FAST: f64 = 350.0
 // The idle stir's dye a second, and its push, in cells a second a second.
 const IDLE_DYE_RATE: f64 = 13.2
@@ -102,8 +112,8 @@ const IDLE_PUSH: f64 = 900.0
 // segment a stir covered, in cells, [19] the idle stir's fade, 0 to 1,
 // [20] and [21] the idle stir's last cell, [20] below 0 when it has none,
 // [22] the bytes setup asked gfxStorage for, all seven together, [23] the
-// most it asked for one.
-const STATE = new Float64Array(24)
+// most it asked for one, [24] 1 when the frame's density is the density storage's second grid.
+const STATE = new Float64Array(25)
 const NX: i32 = 0
 const NY: i32 = 1
 const READY: i32 = 2
@@ -128,17 +138,19 @@ const IDLE_X: i32 = 20
 const IDLE_Y: i32 = 21
 const STORAGE_BYTES: i32 = 22
 const STORAGE_MOST: i32 = 23
+const PARITY: i32 = 24
 
 // The queued stirs, FLUID_STIR floats each as fluidUniforms takes them: x,
-// y, push x, push y, radius, dye, the copy flag and the x and y the stroke
-// started at.
+// y, push x, push y, radius, dye, the x and y the stroke started at, and the
+// first cell of the box the splat covers, set as it is dispatched.
 const STIRS = new Float64Array(STIR_MAX * FLUID_STIR)
 // A touch slot's last cell, x then y, and 1 while it is down.
 const TOUCHES = new Float64Array(GFX_TOUCHES * 3)
 // The stir a dispatch reads.
 const STIR = new Float64Array(FLUID_STIR)
-// The ids: storages [0] to [6], the solver's six computes [7] to [12], the draw [13].
-const IDS = new Int32Array(14)
+// The ids: storages [0] to [6], the solver's computes [7] to [12] and [15],
+// the draw [13]; [14] is unused.
+const IDS = new Int32Array(16)
 // The 16 floats a dispatch or the draw reads, written before each.
 const U = new Float32Array(16)
 
@@ -158,12 +170,41 @@ export const fluidRunCells = (nx: i32, ny: i32): boolean => {
   return true
 }
 
+/**
+ * Sets a grid of the frame's shape holding at most FLUID_PAGE_CELLS cells,
+ * each side a whole number of FLUID_GROUP-cell workgroups, so a portrait
+ * page gets a portrait grid rather than a 16:9 one stretched, and every
+ * shape steps no more cells than the budget. The short side is the
+ * budget's in proportion, rounded to a workgroup; the long side is as many
+ * workgroups as the budget leaves, at most FLUID_SIDE_MAX.
+ *
+ * @param width the frame's pixels across
+ * @param height the frame's pixels down
+ * @returns false, and the size unchanged, when either is under one pixel
+ */
+export const fluidRunFit = (width: f64, height: f64): boolean => {
+  if (!(width >= 1.0 && height >= 1.0)) {
+    return false
+  }
+  const cells: f64 = toF64(FLUID_PAGE_CELLS)
+  const group: f64 = toF64(FLUID_GROUP)
+  const aspect: f64 = Math.max(width, height) / Math.min(width, height)
+  const short: f64 = Math.max(Math.round(Math.sqrt(cells / aspect) / group) * group, group)
+  const long: f64 = Math.min(Math.floor(cells / short / group) * group, toF64(FLUID_SIDE_MAX))
+  const wide: boolean = width >= height
+  return fluidRunCells(toI32(wide ? long : short), toI32(wide ? short : long))
+}
+
 /** The grid's size, FLUID_NX by FLUID_NY until `fluidRunCells` sets another. */
 const cellsX = (): i32 => (STATE[NX] > 0.0 ? toI32(STATE[NX]) : FLUID_NX)
 const cellsY = (): i32 => (STATE[NY] > 0.0 ? toI32(STATE[NY]) : FLUID_NY)
 
-/** How much larger the grid is than FLUID_NX across, which a stir's size and push scale by. */
-const scale = (): f64 => toF64(cellsX()) / toF64(FLUID_NX)
+/**
+ * How much longer the grid's long side is than FLUID_NX, which a stir's size
+ * and push scale by: a portrait grid's stirs are as large against its height
+ * as a landscape grid's are against its width.
+ */
+const scale = (): f64 => toF64(Math.max(cellsX(), cellsY())) / toF64(FLUID_NX)
 
 /** Asks gfxStorage for `bytes`, counting them for the --held line, and answers its id. */
 const storage = (bytes: i32): i32 => {
@@ -172,7 +213,7 @@ const storage = (bytes: i32): i32 => {
   return gfxStorage(bytes)
 }
 
-/** Makes the seven storages, the solver's six computes and the smoke's draw before the first frame. */
+/** Makes the seven storages, the solver's seven computes and the smoke's draw before the first frame. */
 export const fluidRunSetup = (): void => {
   const nx: i32 = cellsX()
   const ny: i32 = cellsY()
@@ -186,19 +227,22 @@ export const fluidRunSetup = (): void => {
   const one: i32 = cells * 4
   IDS[0] = storage(vec)
   IDS[1] = storage(vec)
+  // The density holds FLUID_DYE by FLUID_DYE dye cells a cell.
+  const dye: i32 = one * FLUID_DYE * FLUID_DYE
   IDS[2] = storage(one)
-  IDS[3] = storage(one)
+  IDS[3] = storage(dye * 4)
   IDS[4] = storage(one)
-  IDS[5] = storage(one)
-  IDS[6] = storage(one)
+  IDS[5] = storage(dye * 2)
+  IDS[6] = storage(dye)
   const wgsl = fluidSolverWgsl()
   IDS[7] = gfxCompute(wgsl, "splat")
   IDS[8] = gfxCompute(wgsl, "advectVel")
   IDS[9] = gfxCompute(wgsl, "divergence")
-  IDS[10] = gfxCompute(wgsl, "jacobi")
+  IDS[10] = gfxCompute(wgsl, "relax")
   IDS[11] = gfxCompute(wgsl, "project")
   IDS[12] = gfxCompute(wgsl, "advectDens")
   IDS[13] = gfxShader(fluidDrawWgsl(), GFX_FORMAT_SCENE)
+  IDS[15] = gfxCompute(wgsl, "correctDens")
   let ready: boolean = true
   for (let i: i32 = 0; i < IDS.length; i++) {
     if (IDS[i] < 0) {
@@ -227,7 +271,7 @@ const stir = (x: f64, y: f64, x0: f64, y0: f64, px: f64, py: f64, dye: f64): voi
     return
   }
   const at: i32 = n * FLUID_STIR
-  if (at < 0 || at + 8 >= STIRS.length) {
+  if (at < 0 || at + 9 >= STIRS.length) {
     return
   }
   STIRS[at] = x
@@ -236,9 +280,10 @@ const stir = (x: f64, y: f64, x0: f64, y0: f64, px: f64, py: f64, dye: f64): voi
   STIRS[at + 3] = py
   STIRS[at + 4] = Math.max(RADIUS * scale(), 1.5)
   STIRS[at + 5] = dye
-  STIRS[at + 6] = 0.0
-  STIRS[at + 7] = x0
-  STIRS[at + 8] = y0
+  STIRS[at + 6] = x0
+  STIRS[at + 7] = y0
+  STIRS[at + 8] = 0.0
+  STIRS[at + 9] = 0.0
   STATE[QUEUED] = toF64(n + 1)
   const long: f64 = Math.sqrt((x - x0) * (x - x0) + (y - y0) * (y - y0))
   STATE[LONGEST] = Math.max(STATE[LONGEST], long)
@@ -423,13 +468,27 @@ const idle = (t: f64, dt: f64): void => {
 
 /** Records one dispatch of compute `id` over the grid, with the floats in U. */
 const dispatch = (id: i32, nx: i32, ny: i32): void => {
-  if (nx < 1 || nx > 512 || ny < 1 || ny > 512) {
+  const most: i32 = FLUID_SIDE_MAX * FLUID_DYE
+  if (nx < 1 || nx > most || ny < 1 || ny > most) {
     return
   }
   send(U)
   gfxDispatch(id, (nx + FLUID_GROUP - 1) / FLUID_GROUP, (ny + FLUID_GROUP - 1) / FLUID_GROUP, 1)
   STATE[DISPATCHES] = STATE[DISPATCHES] + 1.0
 }
+
+/** Cell `v` rounded down, clamped to [0, n]. */
+const boxEdge = (v: f64, n: i32): i32 => toI32(Math.min(Math.max(Math.floor(v), 0.0), toF64(n)))
+
+/** The cells of one colour along a row of `n`, for a red-black sweep. */
+const halfSide = (n: i32): i32 => (n >= 1 && n <= FLUID_SIDE_MAX ? (n + 1) / 2 : 0)
+
+/** The dye cells across a box from velocity cell `lo` to `hi`. */
+const boxSide = (lo: i32, hi: i32): i32 =>
+  toI32(Math.min((toF64(hi) - toF64(lo)) * toF64(FLUID_DYE), 65535.0))
+
+/** The dye cells along a side of `n` cells, 0 for a side outside [1, FLUID_SIDE_MAX]. */
+const dyeSide = (n: i32): i32 => (n >= 1 && n <= FLUID_SIDE_MAX ? n * FLUID_DYE : 0)
 
 /** Records one dispatch of the solver's kernel `which` (0 splat to 5 advectDens). */
 const kernel = (which: i32, nx: i32, ny: i32): void => {
@@ -467,38 +526,51 @@ export const fluidRunScene = (alpha: f64): void => {
   }
   if (STATE[READY] !== 0.0) {
     const n: i32 = toI32(STATE[QUEUED])
-    for (let s: i32 = 0; s < STIR_MAX; s++) {
-      if (s > 0 && s >= n) {
-        break
-      }
+    const parity: f64 = STATE[PARITY]
+    for (let s: i32 = 0; s < STIR_MAX && s < n; s++) {
       const at: i32 = s * FLUID_STIR
       for (let k: i32 = 0; k < FLUID_STIR; k++) {
         const i: i32 = at + k
-        STIR[k] = s < n && i >= 0 && i < STIRS.length ? STIRS[i] : 0.0
+        STIR[k] = i >= 0 && i < STIRS.length ? STIRS[i] : 0.0
       }
       STIR[4] = Math.max(STIR[4], 1.0)
-      STIR[6] = s === 0 ? 1.0 : 0.0
-      fluidUniforms(U, 0, nx, ny, dt, 0.0, STIR)
-      kernel(0, nx, ny)
+      // The box of velocity cells within FLUID_REACH radii of the stroke,
+      // and a cell more each way for the dye cells' centres.
+      const far: f64 = FLUID_REACH * STIR[4] + 1.0
+      const x0: i32 = boxEdge(Math.min(STIR[0], STIR[6]) - far, nx)
+      const y0: i32 = boxEdge(Math.min(STIR[1], STIR[7]) - far, ny)
+      const x1: i32 = boxEdge(Math.max(STIR[0], STIR[6]) + far + 1.0, nx)
+      const y1: i32 = boxEdge(Math.max(STIR[1], STIR[7]) + far + 1.0, ny)
+      STIR[8] = toF64(x0)
+      STIR[9] = toF64(y0)
+      fluidUniforms(U, 0, nx, ny, dt, parity, STIR)
+      if (x1 > x0 && y1 > y0) {
+        kernel(0, boxSide(x0, x1), boxSide(y0, y1))
+      }
     }
-    fluidUniforms(U, 0, nx, ny, dt, 0.0, STIR)
+    fluidUniforms(U, 0, nx, ny, dt, parity, STIR)
     kernel(1, nx, ny)
     kernel(2, nx, ny)
-    for (let j: i32 = 0; j < FLUID_JACOBI; j++) {
+    // Red then black, FLUID_RELAX / 2 times; each half-sweep covers half
+    // the cells, so it is dispatched half the grid across.
+    for (let j: i32 = 0; j < FLUID_RELAX; j++) {
       fluidUniforms(U, 0, nx, ny, dt, toF64(j % 2), STIR)
-      kernel(3, nx, ny)
+      kernel(3, halfSide(nx), ny)
     }
     fluidUniforms(U, 0, nx, ny, dt, 0.0, STIR)
     kernel(4, nx, ny)
-    kernel(5, nx, ny)
+    fluidUniforms(U, 0, nx, ny, dt, parity, STIR)
+    kernel(5, dyeSide(nx), dyeSide(ny))
+    dispatch(IDS[15], dyeSide(nx), dyeSide(ny))
+    STATE[PARITY] = 1.0 - parity
   }
   STATE[QUEUED] = 0.0
   STATE[DISPATCHES_MOST] = Math.max(STATE[DISPATCHES_MOST], STATE[DISPATCHES])
   gfxPass(GFX_TARGET_SCENE, GFX_LOAD_CLEAR, 0.0, 0.0, 0.0, 1.0)
   if (STATE[READY] !== 0.0) {
-    fluidDrawUniforms(U, 0, nx, ny, demoWidth(), demoHeight())
+    fluidDrawUniforms(U, 0, dyeSide(nx), dyeSide(ny), demoWidth(), demoHeight(), STATE[PARITY])
     send(U)
-    gfxStorageBind(IDS[6])
+    gfxStorageBind(IDS[5])
     gfxDraw(IDS[13], 3)
   }
 }
@@ -520,6 +592,15 @@ export const fluidRunFrame = (alpha: f64): void => {
 export const fluidRunDrive = (): void => {
   STATE[DRIVE] = 1.0
 }
+
+/**
+ * The grids for a page's stats display, as "label: value" lines: the
+ * velocity grid's cells and the dye grid's, FLUID_DYE times finer a side.
+ *
+ * @returns two lines
+ */
+export const fluidRunGridLines = (): string =>
+  `velocity grid: ${cellsX()}x${cellsY()}\ndye grid: ${dyeSide(cellsX())}x${dyeSide(cellsY())}`
 
 /**
  * The `--held` line: the scenes, the stirs by kind, the longest segment a

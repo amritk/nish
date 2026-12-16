@@ -112,11 +112,12 @@ export const main = (): i32 => {
   own: it may fill it, `push` onto it, or pass it to a helper that writes it.
   So is an object it makes with `new`, with what that object allocates for
   itself: arrays and objects its constructor or its field initializers
-  create, or a helper given only numbers and strings returns. The body may
-  call methods that write them, such as a reader that pushes onto a stack it
-  built. An object that keeps the caller's array or object, or a helper's
-  answer when the helper was handed one, stays the caller's, and a write
-  through it is refused.
+  create, or a helper given only numbers, booleans and strings returns. The
+  body may call methods that write them, such as a reader that pushes onto a
+  stack it built. An object that keeps the caller's array or object in one
+  field still owns its other fields, so the body may write those; a write
+  into the kept field, or into a helper's answer when the helper was handed
+  the caller's array, is refused.
 - **A string or an array is copied out once, then handed over.** Each thread
   copies the answers it built into a block of its own before the next element
   reuses its arena. Once every thread has finished, the caller takes those
@@ -141,6 +142,53 @@ export const main = (): i32 => {
   sixty-four. For that to be the fold you meant, `f` must be associative and
   `identity` its identity: `(a, b) => a - b`, or `+` with an identity of `1`,
   is refused.
+
+That is what lets each element parse its own slice of the caller's bytes: a
+`JsonDecoder` keeps the bytes it reads and writes only the state it built for
+itself, so every element can make one over its record and `jsonDecode` it into
+a class of numbers. Here each record is padded to 16 bytes:
+
+<!-- allow-panics: calls `std/threads.ts` code that keeps panic sites no proof removes yet -->
+<!-- nish:ok --allow-panics -->
+```ts
+import { parallelFrom } from "nish/threads";
+import { JsonLimits } from "nish/json-tokenizer";
+import { JsonDecoder, jsonDecode } from "nish/json-typed";
+
+class Point {
+  x: i32 = 0;
+  y: i32 = 0;
+}
+
+// Each record is padded to 16 bytes, so element `p` decodes bytes 16p to 16p + 15.
+const decodeAt = (src: u8[], p: i32): i64 => {
+  if (p < 0 || p >= 1000) {
+    return -1;
+  }
+  const d = new JsonDecoder(src, p * 16, 16, new JsonLimits());
+  const pt = new Point();
+  if (jsonDecode(d, pt) !== 0) {
+    return -1;
+  }
+  return toI64(pt.x) + toI64(pt.y);
+};
+
+export const main = (): i32 => {
+  const text = `{"x":1,"y":2}   {"x":3,"y":4}   `;
+  const src: u8[] = [];
+  for (let i = 0; i < text.length; i++) {
+    src.push(toU8(text.charCodeAt(i)));
+  }
+  const sums = parallelFrom(2, (p) => decodeAt(src, p));
+  for (const sum of sums) {
+    console.log(`${sum}`);
+  }
+  return 0;
+};
+```
+
+A decoder the caller made, or a `Point` the caller holds, is the caller's
+memory, and decoding with either in the body is refused.
 
 An element may carry a `Map` or a `Set` for `f` to look keys up in. `f` may
 not reach an array `dst` could be, but a table's own arrays are private to it:

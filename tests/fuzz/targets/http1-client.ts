@@ -44,7 +44,7 @@ import {
 const makeParser = (config: i32): Http1ResponseParser => {
   const small: i64 = 64
   const usual: i64 = 1048576
-  return config % 2 === 1
+  return config % 2 !== 0
     ? new Http1ResponseParser(32, 256, 8, small, 64)
     : new Http1ResponseParser(8192, 65536, 100, usual, 8192)
 }
@@ -153,10 +153,10 @@ const readStream = (data: u8[], whole: boolean): i32 => {
   const n: i32 = toI32(data.length)
   const config: i32 = toI32(data[0])
   const p: Http1ResponseParser = makeParser(config)
-  const head: boolean = (config / 2) % 2 === 1
-  const connect: boolean = (config / 4) % 2 === 1
-  const copy: boolean = (config / 8) % 2 === 1
-  const close: boolean = (config / 16) % 2 === 1
+  const head: boolean = (config / 2) % 2 !== 0
+  const connect: boolean = (config / 4) % 2 !== 0
+  const copy: boolean = (config / 8) % 2 !== 0
+  const close: boolean = (config / 16) % 2 !== 0
   const t: Trace = new Trace()
   p.expect(head, connect)
   let at: i32 = 5

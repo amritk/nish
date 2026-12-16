@@ -42,7 +42,7 @@ rng.ok:
   %6 = getelementptr inbounds %struct.Cursor, %struct.Cursor* %this, i32 0, i32 0
   store i32 %3, i32* %6, align 4, !tbaa !4
   %7 = getelementptr inbounds %struct.Cursor, %struct.Cursor* %this, i32 0, i32 0
-  %8 = load i32, i32* %7, align 4
+  %8 = load i32, i32* %7, align 4, !tbaa !4
   %9 = add nsw i32 %8, 1
   %10 = icmp ult i32 %9, 100
   br i1 %10, label %rng.ok.1, label %rng.fail.1
@@ -52,7 +52,7 @@ rng.fail.1:
   unreachable
 
 rng.ok.1:
-  store i32 %9, i32* %7, align 4
+  store i32 %9, i32* %7, align 4, !tbaa !4
   ret void
 
 ovf.fail:

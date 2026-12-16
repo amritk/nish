@@ -10,7 +10,7 @@
  *     const tls = new TlsTcpServer(config, listener, 64);
  *     pollAdd(loop, listener, 1, LISTENER);
  *     // when the listener is readable:
- *     const slot: i32 = tls.accept(random32(), random32());
+ *     const slot: i32 = tls.accept(random32(), random64());
  *     if (slot >= 0) { pollAdd(loop, tls.fd(slot), 1, slot); }
  *     // when a connection's token comes back:
  *     let wants: i32 = (events & 5) !== 0 ? tls.readable(slot) : tls.writable(slot);
@@ -121,7 +121,7 @@ import {
   tcpConnect,
 } from "nish:net"
 import { monotonicNanos, wallClockNanos } from "nish:process"
-import { TlsKeySigner, TlsServer, TlsServerConfig } from "nish/net/tls"
+import { TLS_SERVER_EPHEMERAL_SIZE, TlsKeySigner, TlsServer, TlsServerConfig } from "nish/net/tls"
 import { MLKEM768_SEED_SIZE } from "nish/crypto/mlkem"
 import { TlsClient, TlsClientConfig } from "nish/net/tls/client"
 import { TLS_RECORD_AUTH, TlsRecordClient } from "nish/net/tls/record-client"
@@ -154,7 +154,7 @@ const TLS_TCP_FREE: i32 = -1
 /** A typed zero for the offsets below: a bare literal is an `f64` under `--number-mode f64`. */
 const TLS_TCP_FROM: i32 = 0
 
-/** The length of an x25519 private key and of a server random: what `TlsServer` takes for each. */
+/** The length of an x25519 private key and of a server random. */
 const TLS_TCP_KEY_SIZE: i32 = 32
 
 /** The most a lingering slot reads and throws away before it is done anyway: 64 KiB. */
@@ -334,8 +334,8 @@ export class TlsTcpServer {
    * until a connection moves bytes through it.
    */
   private make(random: u8[]): TlsRecordServer {
-    // A placeholder key for a first handshake, which never runs.
-    const zeros: u8[] = new Array<u8>(TLS_TCP_KEY_SIZE)
+    // Placeholder entropy for a first handshake, which never runs.
+    const zeros: u8[] = new Array<u8>(TLS_SERVER_EPHEMERAL_SIZE)
     const conn: TlsRecordServer = new TlsRecordServer(new TlsServer(this.config, random, zeros))
     conn.borrowFrom(this.pools)
     conn.state = TLS_RECORD_STATE_FAILED
@@ -481,25 +481,26 @@ export class TlsTcpServer {
 
   /**
    * Accepts the next waiting connection into a free slot and starts its
-   * handshake with `serverRandom` and `ephemeralPrivate` (32 bytes each),
+   * handshake with `serverRandom` (32 bytes) and `ephemeralPrivate` (64),
    * and answers the slot. The peer's address is in `peer`. Both arrays are
    * copied into the slot, which reads them only when the ClientHello
    * arrives, and the key's array is then wiped, so the program may refill
    * one buffer of each for every call. Answers -11 when no connection is
    * waiting, `TLS_TCP_POOL_FULL` when one was but every slot is busy (it is
    * closed), or `tcpAccept`'s own failure; and `TLS_RECORD_INVALID` (-22),
-   * before any connection is taken, for a random or key that is not 32
-   * bytes. On any answer but a slot both arrays are left as they were.
+   * before any connection is taken, for a random that is not 32 bytes or
+   * entropy that is not 64. On any answer but a slot both arrays are left as they were.
    *
    * @param serverRandom 32 fresh random bytes for the ServerHello's random; copied, not kept.
-   * @param ephemeralPrivate 32 fresh random bytes for this handshake's key share; when a slot is answered it
-   *   has been copied into the slot's own `Secret` and this array wiped.
+   * @param ephemeralPrivate `TLS_SERVER_EPHEMERAL_SIZE` (64) fresh random bytes for this handshake: its 32-byte key share's private
+   *   key, then the randomness an X25519MLKEM768 share is encapsulated with; when a slot is answered they have been copied into the
+   *   slot's own `Secret`s and this array wiped.
    * @returns The slot, 0 or more, that now holds the connection; or one of the negative failures above.
    */
   accept(serverRandom: u8[], ephemeralPrivate: u8[]): i32 {
     if (
       toI32(serverRandom.length) !== TLS_TCP_KEY_SIZE ||
-      toI32(ephemeralPrivate.length) !== TLS_TCP_KEY_SIZE
+      toI32(ephemeralPrivate.length) !== TLS_SERVER_EPHEMERAL_SIZE
     ) {
       return TLS_RECORD_INVALID
     }

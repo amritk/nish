@@ -2,7 +2,7 @@
 
 # NL2xxx\: the type checker
 
-The 852 codes of band 2. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
+The 865 codes of band 2. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
 
 ## NL2001
 
@@ -8948,7 +8948,7 @@ export const main = (): i32 => {
 ```
 
 ```log
-`User.json` has no option `renames`: typed JSON's options are `rename` and `optional`, and `presence` and `tag`
+`User.json` has no option `renames`: typed JSON's options are `rename` and `optional`, and `presence`, `tag`, `unwrap`, `ref` and `rest`
 ```
 
 ## NL2495
@@ -16246,4 +16246,259 @@ export const main = (): i32 => {
 
 ```log
 `Math.popcount32` expects an i32 or a u32, got i64 (convert with toI32 or toU32)
+```
+
+## NL2861
+
+The message of an error contains:
+
+```log
+…, which `x86_64-w64-windows-gnu` does not have
+```
+
+## NL2862
+
+The message of an error contains:
+
+```log
+` is not yet ported to `x86_64-w64-windows-gnu` (WP79 …
+```
+
+**Retired**: `... is not yet ported to `x86_64-w64-windows-gnu` (WP79 S&lt;n> ports it)`, the stage-by-stage refusal WP79 answered; S4 ported the last label, the network and `nish:async`, so every builtin links for Windows or is refused for good by NL2861 (tests/link/windows_signal_refused)
+
+## NL2863
+
+The message of an error contains:
+
+```log
+…: an unwrapped variant is read and written as one field's value alone, so `unwrap` names, as a string literal, the one field a class has besides its tag, and the class gives no other option
+```
+
+## NL2864
+
+The message of an error contains:
+
+```log
+…: a decoder picks an unwrapped variant by the JSON kind of the value's first token, so each variant of a union is a different kind
+```
+
+## NL2865
+
+The message of an error contains:
+
+```log
+`, whose other variants are unwrapped: a decoder picks a union's variant either by the JSON kind of its value or by its tag key, so every variant of a union is unwrapped or none is
+```
+
+## NL2866
+
+The message of an error contains:
+
+```log
+`: an unwrapped variant is picked by the JSON kind of its value, so its field is a string, a number, a `boolean`, an enum, an array, a class or a `Map`, with no `| null`, and not a union or a `JsonRaw`, whose kind is not one
+```
+
+## NL2867
+
+The message of an error contains:
+
+```log
+…: `ref: true` reads the key `$ref` into the class's field `ref`, a `string | null` with an initializer that no other option renames, makes optional or makes a presence field
+```
+
+[`nl2867_json_ref.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl2867_json_ref.ts):
+
+```ts
+// NL2867: typed JSON's `ref` option names a class with no field `ref`.
+import { JsonLimits } from "nish/json-tokenizer";
+import { JsonDecoder, jsonDecode } from "nish/json-typed";
+
+class Schema {
+  static readonly json = { ref: true };
+  type: string = "";
+}
+
+export const main = (): i32 => {
+  const src = new Array<u8>(2);
+  const d = new JsonDecoder(src, 0, 2, new JsonLimits());
+  jsonDecode(d, new Schema());
+  return d.failed;
+};
+```
+
+```log
+`Schema.json`'s `ref` is `true`, and `Schema` has no field `ref`: `ref: true` reads the key `$ref` into the class's field `ref`, a `string | null` with an initializer that no other option renames, makes optional or makes a presence field
+```
+
+## NL2868
+
+The message of an error contains:
+
+```log
+…` decides nothing; make one branch do what it was meant to, or drop the `if` and keep one branch
+```
+
+[`nl2868_same_branches.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl2868_same_branches.ts):
+
+```ts
+// NL2868: an `if` whose two branches run the same code tests its condition
+// for nothing.
+const sign = (n: i32): i32 => {
+  if (n < 0) {
+    return 1;
+  } else {
+    return 1;
+  }
+};
+
+export const main = (): i32 => sign(-4) - 1;
+```
+
+```log
+Both branches of this `if` run the same code, so `n < 0` decides nothing; make one branch do what it was meant to, or drop the `if` and keep one branch
+```
+
+## NL2869
+
+The message of an error contains:
+
+```log
+…`, so its condition decides nothing; make one arm the value it was meant to be, or write the arm alone
+```
+
+[`nl2869_same_arms.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl2869_same_arms.ts):
+
+```ts
+// NL2869: a conditional whose two arms are the same tests its condition for
+// nothing.
+const low = (n: i32): i32 => (n > 2 ? n & 1 : n & 1);
+
+export const main = (): i32 => low(2);
+```
+
+```log
+Both arms of `n > 2 ? n & 1 : n & 1` are `n & 1`, so its condition decides nothing; make one arm the value it was meant to be, or write the arm alone
+```
+
+## NL2870
+
+The message of an error contains:
+
+```log
+…, or fill it with what it was meant to do (a block empty on purpose holds a comment saying why)
+```
+
+[`nl2870_empty_block.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl2870_empty_block.ts):
+
+```ts
+// NL2870: an empty `else` block is a branch whose code was never written.
+const clamp = (n: i32): i32 => {
+  let r = n;
+  if (n > 10) {
+    r = 10;
+  } else {
+  }
+  return r;
+};
+
+export const main = (): i32 => clamp(3) - 3;
+```
+
+```log
+This `else` block is empty; delete the `else`, or fill it with what it was meant to do (a block empty on purpose holds a comment saying why)
+```
+
+## NL2871
+
+The message of an error contains:
+
+```log
+…), because a remainder takes the sign of its left operand (`-3 % 2` is `-1`); test `…
+```
+
+[`nl2871_signed_remainder.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl2871_signed_remainder.ts):
+
+```ts
+// NL2871: `n % 2 === 1` on a signed integer is false for every negative odd
+// `n`, since `-3 % 2` is `-1`.
+const isOdd = (n: i32): boolean => n % 2 === 1;
+
+export const main = (): i32 => (isOdd(-3) ? 0 : 1);
+```
+
+```log
+`n % 2 === 1` is false for every negative odd `n` (i32), because a remainder takes the sign of its left operand (`-3 % 2` is `-1`); test `n % 2 !== 0`
+```
+
+## NL2872
+
+The message of an error contains:
+
+```log
+…` and has no `default`, so such a value runs none of its clauses; add the missing `case`, or a `default` saying what the rest do
+```
+
+[`nl2872_switch_missing_member.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl2872_switch_missing_member.ts):
+
+```ts
+// NL2872: a `switch` over an enum with no `default` that names no `case` for
+// a member runs none of its clauses for that member.
+enum Color {
+  Red,
+  Green,
+  Blue,
+}
+
+const code = (c: Color): i32 => {
+  switch (c) {
+    case Color.Red:
+      return 1;
+    case Color.Green:
+      return 2;
+  }
+  return 0;
+};
+
+export const main = (): i32 => code(Color.Blue);
+```
+
+```log
+This `switch` names no `case` for `Color.Blue` and has no `default`, so such a value runs none of its clauses; add the missing `case`, or a `default` saying what the rest do
+```
+
+## NL2873
+
+The message of an error contains:
+
+```log
+…: `rest` names, as a string literal, a field typed `Map<string, JsonRaw>` that keeps every key the class does not declare, and no other option names it
+```
+
+[`nl2873_json_rest.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl2873_json_rest.ts):
+
+```ts
+// NL2873: typed JSON's `rest` option names a field that is not a
+// `Map<string, JsonRaw>`.
+import { JsonWriter } from "nish/json";
+import { jsonEncode } from "nish/json-typed";
+
+class Doc {
+  static readonly json = { rest: "extra" };
+  name: string = "";
+  extra: Map<string, string>;
+
+  constructor() {
+    this.extra = new Map<string, string>();
+  }
+}
+
+export const main = (): i32 => {
+  const w = new JsonWriter(new Array<u8>(16), 0);
+  jsonEncode(w, new Doc());
+  return w.failed;
+};
+```
+
+```log
+`Doc.json`'s `rest` names `extra`, which is not a `Map<string, JsonRaw>`: `rest` names, as a string literal, a field typed `Map<string, JsonRaw>` that keeps every key the class does not declare, and no other option names it
 ```

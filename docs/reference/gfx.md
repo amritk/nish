@@ -363,6 +363,7 @@ class App
 | --- | --- |
 | `new App(draw: GfxFrameHook)` | A game of one hook, `draw`, with every setting at its default. |
 | `adapter: string` | The name of the GPU adapter `runApp` opened: "" until it opens one. |
+| `buffersCreated: i32` | The GPU buffers the device has made so far, read after setup and after each frame drawn: a frame that leaves it where it was created none. |
 | `draw: GfxFrameHook` | Called once a frame after the steps, with how far the frame lies past the last step, 0 to below 1. |
 | `dynamicResolution: boolean` | Draw each frame into a target of the window's size, at a scale of each side the frame's CPU time sets (`nish/gfx/scale`), then stretch it over the window: false by default. The time is the CPU's alone, so a frame the GPU is slow to draw does not lower the scale. |
 | `fakeFrameMs: f64` | Above 0, the clock reads turn `n` as `n * fakeFrameMs` milliseconds instead of the real time: for tests. |
@@ -371,6 +372,7 @@ class App
 | `framesInFlight: i32` | The frames the GPU may be drawing while the next is written, 1 to `GFX_MAX_FRAMES_IN_FLIGHT`: 2 by default. |
 | `fullscreen: boolean` | Whether the window fills its display. |
 | `height: i32` | The window's height in pixels: 540 by default. |
+| `maxPixelRatio: f64` | The highest device pixel ratio a browser canvas is backed at, or 0, the default, for no cap. Stored and unused here: a native window's size is already in pixels. |
 | `maxScale: f64` | The highest scale dynamic resolution draws at, and the first: 1 by default. |
 | `maxStepsPerFrame: i32` | The most steps one frame runs: 8 by default. |
 | `minScale: f64` | The lowest scale dynamic resolution draws at, a multiple of 0.0625 from 0.0625 to 1: 0.5 by default. |
@@ -387,6 +389,7 @@ class App
 | `step: GfxHook \| null` | Called `stepsPerSecond` times a second, or never when null. |
 | `stepsPerSecond: f64` | The fixed steps a second, 1 to 10000: 60 by default. |
 | `stepsRun: i32` | The steps run so far. |
+| `texturesCreated: i32` | The GPU textures the device has made so far, read when `buffersCreated` is. |
 | `title: string` | The window's title. |
 | `update: GfxFrameHook \| null` | Called once a frame before `draw`, with the frame's time in seconds, or never when null. |
 | `vsync: boolean` | Whether a frame waits for the display's refresh: true by default. |

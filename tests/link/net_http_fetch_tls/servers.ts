@@ -13,12 +13,11 @@ import { TlsServerConfig } from "nish/net/tls";
 import { TLS_SIGNATURE_ECDSA_SECP256R1_SHA256 } from "nish/net/tls/codec";
 import { TLS_RECORD_DATA, TLS_RECORD_DONE, TLS_RECORD_SIGN } from "nish/net/tls/record-server";
 import { TlsTcpServer } from "nish/net/tls-tcp";
-import { leafPrivate, serverPrivate, serverRandom } from "../net_tls_common/server";
+import { leafPrivate, serverEphemeral, serverRandom } from "../net_tls_common/server";
 import { expiredLeaf, goodLeaf, strangerLeaf, strangerRoot, wrongHostLeaf } from "./certs";
 
 export const selfPath = (): string => {
-  const exe: string | null = platform === "linux" ? realpathSync("/proc/self/exe") : null;
-  return exe !== null ? exe : process.argv[0];
+  return platform === "linux" ? realpathSync("/proc/self/exe").unwrapOr(process.argv[0]) : process.argv[0];
 };
 
 export const asciiBytes = (s: string): u8[] => {
@@ -33,7 +32,11 @@ export const asciiBytes = (s: string): u8[] => {
 
 export const GOOD: i32 = 0;
 const SITES: i32 = 4;
-const SLOTS: i32 = 8;
+// The good site holds a slot for every kept-alive connection a check has not
+// closed yet, and reaches eight before the proxy checks. A connection that
+// finds every slot busy is closed unread, and its client sees a reset (errno
+// 104), so the pool keeps room for the ones whose close the site has not seen.
+const SLOTS: i32 = 16;
 /** Poll tokens: a site's listener, the proxy's listener and its two ends, and a site's slot. */
 const LISTEN_TOKEN: i32 = 10;
 const PROXY_LISTEN: i32 = 20;
@@ -116,13 +119,13 @@ export class Servers {
 
   accept(index: i32): void {
     const site: Site = this.sites[index];
-    let slot: i32 = site.server.accept(serverRandom(), serverPrivate());
+    let slot: i32 = site.server.accept(serverRandom(), serverEphemeral());
     while (slot >= 0 && slot < SLOTS) {
       this.connections += 1;
       site.got[slot] = "";
       site.ids[slot] = this.connections;
       pollAdd(this.loop, site.server.fd(slot), 1, SLOT_TOKEN + index * 100 + slot);
-      slot = site.server.accept(serverRandom(), serverPrivate());
+      slot = site.server.accept(serverRandom(), serverEphemeral());
     }
   }
 
@@ -272,6 +275,11 @@ export class Servers {
   /** Reads the CONNECT head, then dials the good site; anything but a CONNECT to it is hung up on. */
   proxyHead(): void {
     const n: i32 = netRead(this.down, this.buf, 0, toI32(this.buf.length));
+    if (n === -11) {
+      // Nothing to read yet: a readiness event in the same wait as the
+      // accept that replaced this end was the last client's, not this one's.
+      return;
+    }
     if (n <= 0) {
       this.proxyEnd();
       return;

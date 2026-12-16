@@ -14,6 +14,7 @@ import {
   mlkem768Decaps,
   mlkem768DecapsulationKey,
   mlkem768EncapsCiphertext,
+  mlkem768EncapsInto,
   mlkem768EncapsSharedSecret,
   mlkem768EncapsulationKey,
 } from "nish/crypto/mlkem";
@@ -61,6 +62,12 @@ ML-KEM-768 key generation's decapsulation key (FIPS 203 Algorithm 16): the 2400 
 <scalar-card title="mlkem768​Encaps​Ciphertext" icon="phosphor/regular/function" href="#mlkem768encapsciphertext">
 
 ML-KEM-768 encapsulation's ciphertext (FIPS 203 Algorithm 17): c of ML-KEM.Encaps_internal(ek, m), which `mlkem768EncapsSharedSecret` pairs with the shared secret for the same `ek` and `m`.
+
+</scalar-card>
+
+<scalar-card title="mlkem768​Encaps​Into" icon="phosphor/regular/function" href="#mlkem768encapsinto">
+
+ML-KEM-768 encapsulation in one pass (FIPS 203 Algorithm 17): writes the ciphertext c of ML-KEM.Encaps_internal(ek, m) into `ct` and the shared secret K into `key`, so a caller that needs both runs the encryption once rather than through `mlkem768EncapsCiphertext` and `mlkem768EncapsSharedSecret`.
 
 </scalar-card>
 
@@ -200,6 +207,59 @@ The peer's encapsulation key, 1184 bytes.
 
 The ciphertext, 1088 bytes, or `null` for an `ek` that is not 1184
   bytes or fails the modulus check, or an `m` that is not 32 bytes.
+
+</scalar-field>
+
+### mlkem768EncapsInto
+
+ML-KEM-768 encapsulation in one pass (FIPS 203 Algorithm 17): writes the
+ciphertext c of ML-KEM.Encaps_internal(ek, m) into `ct` and the shared
+secret K into `key`, so a caller that needs both runs the encryption once
+rather than through `mlkem768EncapsCiphertext` and
+`mlkem768EncapsSharedSecret`. It allocates the ciphertext and copies of
+`ek` and `m`, so it may not run inside a `using arena()` block. Refuses, as §7.2
+requires, an encapsulation key whose encoded t-hat holds a value of q or
+more.
+
+```ts
+const mlkem768EncapsInto: (
+  ek: u8[],
+  m: Secret<u8[]>,
+  ct: u8[],
+  key: Secret<u8[]>,
+) => boolean
+```
+
+<scalar-field name="ek" type="u8[]" required>
+
+The peer's encapsulation key, 1184 bytes.
+
+</scalar-field>
+
+<scalar-field name="m" type="Secret&lt;u8[]&gt;" required>
+
+32 bytes of fresh randomness (FIPS 203 §3.3), borrowed and left as it was; the plain
+  copies taken of it are wiped before this returns.
+
+</scalar-field>
+
+<scalar-field name="ct" type="u8[]" required>
+
+The buffer the ciphertext is written into, 1088 bytes.
+
+</scalar-field>
+
+<scalar-field name="key" type="Secret&lt;u8[]&gt;" required>
+
+The 32-byte secret K is written into.
+
+</scalar-field>
+
+<scalar-field name="returns" type="boolean">
+
+`true` once both are written; `false`, with `key` unwritten, for an
+  `ek` that is not 1184 bytes or fails the modulus check, an `m` or `key`
+  that is not 32 bytes, or a `ct` that is not 1088 bytes.
 
 </scalar-field>
 

@@ -100,13 +100,14 @@ class RowRecord {                     // a record `record` copied, decoded
 - `countRange(lo, hi, out)` counts an index's entries whose first key column
   is `k`, for each `k` from `lo` to `hi`, into `out[k - lo]`, and answers their
   total. It is one seek and one forward walk inside the adapter, each entry's
-  record compared with `k` by `sqlite3VdbeRecordCompare` and never unpacked; a
-  key with no entries costs one `Mem` write and one record compare as the walk
-  steps past it, and `out` holds 0 for it. On a full index it agrees with
+  record read where it lies and never unpacked: an integer first field is
+  read in place and the entry tallied at its value, any other record
+  compared with `k` by `sqlite3VdbeRecordCompare`; a key with no entries
+  costs nothing on an integer walk, and `out` holds 0 for it. On a full index it agrees with
   `SELECT count(*) … WHERE col = k` for every `k`, under an ascending or `DESC`
   first column; a partial index holds, and counts, only the rows its `WHERE`
-  admits. Copying the counts into `out` takes one adapter call per key, and
-  one more when `out` is longer than the span. It refuses with
+  admits. The counts reach `out` in one more adapter call, through an
+  `i32[]` the `Cursor` keeps and grows to the longest span asked. It refuses with
   `Err(SQLITE_MISUSE)` on a table cursor, `Err(SQLITE_MISMATCH)` when the
   first key column's affinity is neither INTEGER nor NUMERIC (under TEXT
   affinity SQL's `col = k` compares as text), and `Err(SQLITE_RANGE)` when
@@ -213,8 +214,10 @@ A cursor reads one snapshot, so it lives inside a read transaction:
   `SQLITE_TXN_READ`) and the snapshot and schema it reads are fixed.
 - `db.openCursor` answers `MISUSE` unless the main database is in a read
   transaction: autocommit off (`sqlite3_get_autocommit(db) == 0`) and
-  `sqlite3_txn_state(db, "main") >= SQLITE_TXN_READ`. A deferred `BEGIN` that
-  has not read yet is therefore refused too.
+  `sqlite3_txn_state(db, "main") >= SQLITE_TXN_READ`, read as
+  `sqlite3BtreeTxnState` of the connection's database 0, which is `main`
+  whatever `SQLITE_DBCONFIG_MAINDBNAME` calls it, with no name lookup. A
+  deferred `BEGIN` that has not read yet is therefore refused too.
 - `db.endRead()` closes every cursor on the connection, then runs `COMMIT`.
 - `beginRead` does not make the transaction read-only. A write run inside it
   invalidates the cursors like any other write, and `endRead`'s `COMMIT`
@@ -332,6 +335,30 @@ nothing: its cookie may belong to a schema it later rolls back, and a
 committed change of as many DDL statements reaches the same cookie. This is
 SQLite's own test of whether a prepared statement still matches the schema.
 `nishsqlite_close` releases the kept references under the connection's mutex.
+An entry is compared on its cookie and the first byte of each string before
+`strcmp` runs on the two.
+
+Each entry also keeps one spare cursor block: the block of the last cursor
+built from it that closed, by `close`, `endRead` or any other route that frees
+cursors. Its `BtCursor` is closed and its key's values released, but the block
+keeps its `KeyInfo` reference and its copy and count buffers (each freed
+instead when past 64 KiB). An open answered from the entry takes the spare,
+so it allocates nothing, takes no `KeyInfo` reference and sets no `Mem` up:
+it zeroes the cursor's head and its `BtCursor`, opens the `BtCursor` and
+takes a new slot, so the handle is a new one and the old one still answers
+`MISUSE`. A cursor closing while its entry has a spare, two of one shape open
+at once, is freed. Each entry has a `gen`, moved on whenever it is emptied
+or replaced, and a cursor keeps the `gen` it was built under, so a block whose
+entry was replaced while it was open is freed at its close and never becomes
+the new shape's spare, whose `KeyInfo` or width it may not have. A write
+transaction's cursor has no entry and is freed. `nishsqlite_close` frees the
+spares with the shapes. `tests/runtime/sqlite-cursor-reuse-test.c`, built
+with AddressSanitizer, UndefinedBehaviorSanitizer and `SQLITE_DEBUG`, checks
+the reuse over 1,000 reads with no change in SQLite's memory in use, a new
+handle for every open, the old handles' `MISUSE`, the key's release, four
+interleaved shapes, a replaced entry, schema changes, the buffer cap, a write
+transaction's open and the frees at close; each guard's mutant fails it
+([docs/security/sqlite.md](security/sqlite.md#cursors)).
 
 `beginRead` and `endRead` prepare their `BEGIN`, `PRAGMA schema_version` and `COMMIT`
 once per connection (`SQLITE_PREPARE_PERSISTENT`) and reset them after each
@@ -354,7 +381,9 @@ work through SQL in autocommit takes 5.9 and 19.1 µs.
 
 ## Memory
 
-Per cursor, allocated at open and freed at close: one `sqlite3_malloc64`
+Per cursor, allocated at its shape's first open and kept as the shape's
+spare when it closes ([Kept shapes](#kept-shapes)), or freed when it has no
+kept shape or its shape has a spare already: one `sqlite3_malloc64`
 block holding the cursor, its `BtCursor` (`sqlite3BtreeCursorSize` bytes,
 zeroed with `sqlite3BtreeCursorZero`) and the `Mem`s of its seek key
 (`sqlite3VdbeMemInit`) and the `UnpackedRecord` a seek hands SQLite over
@@ -363,7 +392,9 @@ them, filled once at open; the `KeyInfo` (`sqlite3KeyInfoAlloc`); and one
 seek on integer key parts sets those `Mem`s and the record's few per-seek
 fields, and allocates nothing. A
 count buffer (`sqlite3_realloc64`) is allocated by the first `countRange`,
-grows to the longest span asked (never past `out.length`), and is kept. A payload
+grows to the longest span asked (never past `out.length`), and is kept; so is
+the `Cursor`'s `i32[]` the counts are copied back through, on the Nish heap,
+4 bytes a key of that span. A payload
 buffer (`sqlite3_realloc64`) is allocated only when a record is not wholly on
 its page, grows geometrically, and keeps 18 zeroed bytes past the record, the
 slack SQLite's record decoder may read past a corrupt record's end. The current row is
@@ -391,7 +422,8 @@ SQLite's internal functions are `static` in the amalgamation
 (`SQLITE_PRIVATE`), so the adapter can call them only from the same
 translation unit. The calls, all of them:
 
-- B-tree: `sqlite3DbNameToBtree`, `sqlite3BtreeCursorSize`,
+- B-tree: `main`'s `Btree` read from the connection's `aDb[0]`,
+  `sqlite3BtreeTxnState`, `sqlite3BtreeCursorSize`,
   `sqlite3BtreeCursorZero`, `sqlite3BtreeCursor`, `sqlite3BtreeCloseCursor`,
   `sqlite3BtreeCursorHasMoved`, `sqlite3BtreeGetMeta`,
   `sqlite3BtreeFirst`, `sqlite3BtreeLast`, `sqlite3BtreeNext`,
@@ -408,8 +440,7 @@ translation unit. The calls, all of them:
   `sqlite3VdbeMemInit`, `sqlite3VdbeMemSetInt64`, `sqlite3VdbeMemSetStr`,
   `sqlite3VdbeMemSetNull`, `sqlite3VdbeMemRelease`.
 - Public API: `sqlite3_set_authorizer`, `sqlite3_rollback_hook`,
-  `sqlite3_get_autocommit`,
-  `sqlite3_txn_state`, `sqlite3_db_mutex`, `sqlite3_mutex_enter`,
+  `sqlite3_get_autocommit`, `sqlite3_db_mutex`, `sqlite3_mutex_enter`,
   `sqlite3_mutex_leave`, `sqlite3_malloc64`, `sqlite3_realloc64`,
   `sqlite3_free`, the `sqlite3_value_*` accessors, and the statement and
   `sqlite3_str` API for the schema check (with `sqlite3_prepare_v3` for
@@ -434,7 +465,9 @@ row, it reads the header once and each chosen column with `field_value`.
 
 `nextRowid` and `previousRowid` (`nishsqlite_cursor_next_rowid` and
 `nishsqlite_cursor_previous_rowid`) call what `next` and `previous` call, and
-on a row what `rowid` calls, under one take of the mutex. A rowid is any
+on a row what `rowid` calls, under one take of the mutex; on a table row
+they skip `rowid`'s `sqlite3BtreeCursorHasMoved`, since a step that answered
+a row left the cursor valid on it. A rowid is any
 `i64`, so the one `i64` they answer cannot also carry the status: on a step
 that lands on no row they answer `INT64_MIN`, and keep the step's status
 (`SQLITE_ROW`, `SQLITE_DONE` or the failing code) in the cursor's
@@ -464,7 +497,8 @@ and given `pKeyInfo` and `aMem` then, and `nField`, `default_rc`, `errCode` and
 `eqSeen` before each seek or count, as the VDBE's `OP_SeekGE` fills its own.
 It writes no member of `BtCursor`, `Btree`, `BtShared`, `Mem` (only through
 `sqlite3VdbeMem*`) or `sqlite3`. Of `BtCursor` it reads `eState`, `curFlags`
-and `info.nKey`, for `seekRowid`'s step back.
+and `info.nKey`, for `seekRowid`'s answer on the row it is on and its step
+back.
 
 The seek follows `OP_SeekGE`/`OP_SeekGT`/`OP_SeekLE`/`OP_SeekLT`:
 `sqlite3BtreeIndexMoveto` with `default_rc` +1 for GE and LT and -1 for GT and
@@ -472,10 +506,15 @@ LE, then one `sqlite3BtreeNext` or `sqlite3BtreePrevious` when the cursor
 landed on the wrong side.
 
 `countRange` seeks the same way to the first entry at or after `lo` (`hi`
-under `DESC`), sets `default_rc` to 0, and walks with `sqlite3BtreeNext`. Each
-entry's record (`sqlite3BtreePayloadFetch`, or copied as a column read copies
-it) is compared with the one-value key: equal counts it, after it moves `k` on
-in index order and compares again, and past the last `k` the walk ends. A
+under `DESC`), sets `default_rc` to 0, and walks with `sqlite3BtreeNext`; a
+seek whose key the cursor's own leaf brackets searches that leaf alone, and
+the walk steps within a leaf itself (see "Seeking from the cursor's own
+leaf"). Each
+entry's record (read off its leaf in place, or through
+`sqlite3BtreePayloadFetch`, or copied as a column read copies it) is compared
+with the one-value key: equal counts it, after it moves `k` on in index order
+and compares again, and past the last `k` the walk ends; an integer first
+field read in place makes the same decision from its value alone. A
 NULL sorts before every number and a TEXT or BLOB after, so neither is
 counted, and a REAL compares with `k` by value; `col = k` counts the same.
 
@@ -549,7 +588,9 @@ inherent:
 - **Index `first`, one per level:** a descent from a fresh cursor fetches the
   root and every level below it. `next` and `rowid` then stay in the leaf.
 - **`countRange`, one per level:** all of it is the seek to `k`; the walk over
-  the like entries stays in the leaf it lands in.
+  the like entries stays in the leaf it lands in. The feed's count is the
+  first move of a reopened cursor, so it descends; a count on a cursor whose
+  last count stopped on the leaf that holds `k` fetches no page.
 - **Posts, 3 + 1:** the first post is a fresh descent, root and two levels;
   the 19 after it step back within leaves and cross one leaf edge.
 - **Authors, 41:** 20 unrelated rowids. The first descent is 3; each of the
@@ -574,7 +615,9 @@ handle is the one the thread's last call named. The adapter keeps, per thread
 answered and its cursor object (`nishsqlite_last_h`, `nishsqlite_last_cur`):
 `cursor_of` compares the handle with the first and returns the second, and on
 a miss `cursor_lookup` makes the full slot check (index, live slot,
-generation) and fills the pair only when that check finds the cursor. The pair
+generation) and fills the pair only when that check finds the cursor; an open
+fills it too, with the handle and cursor it has just made, so the program's
+next call, most often on the cursor it opened, compares and loads. The pair
 holds nothing else. Every place a cursor slot goes back, `unlocked_cursor_close`
 and `cursors_invalidate` (`endRead`, `exec`, a writing `step`, the authorizer
 and the rollback hook), clears it before the slot is given, so a cached handle
@@ -654,6 +697,249 @@ walk by either takes the in-place read too. The answer is the same either way;
 to 11 bytes, a 130-column header, keys on overflow pages) at every integer
 width, by `next` and `rowid` and again by `nextRowid`, and checks every rowid
 against SQL's.
+
+### What a seek costs, and what was tried
+
+`walk-seek-random` (`bench/sqlite/main.ts`) makes 20 `seekRowid` calls a
+call on the `users` table, each to a rowid drawn by a xorshift from 1 to
+100,000, twice the 50,000 users. The table's rowids are 1 to 50,000 with no
+gap, so about half the seeks hit a row and half miss past the last one. That
+table is three levels deep on 4 KiB pages (a root, an interior level, the
+leaves), so a seek from the root reads three pages. In each of the three runs in
+[BENCHMARKS.md](BENCHMARKS.md#the-cursor-hot-path-item-by-item), base Nish
+and the C cursor twin, which calls `sqlite3BtreeTableMoveto` with no adapter
+between, lie within 13 ns a seek of each other (0.1, 6.3 and 13.0 ns, at
+medians of 307.6 to 322.0 ns for the twin): nearly all of a seek is SQLite's
+descent, not the adapter.
+
+Where the descent goes comes from valgrind 3.22's cachegrind and callgrind on
+the C twin's `walk-seek-random`, as the difference between a 1,000-call and a
+2,000-call run: about 1,246 instructions and 6 L1 data read misses a seek,
+the record read on a hit included (the runs are in
+[BENCHMARKS.md](BENCHMARKS.md#the-cursor-hot-path-item-by-item)):
+
+- In the 2,000-call run, `sqlite3BtreeTableMoveto`'s own lines take 65% of
+  the read misses. Most of them are on the line that skips a cell's
+  payload-size varint (`while( 0x80 <= *(pCell++) )`, 41% of all misses),
+  which is the first touch of each cell the binary search probes. A miss is
+  cell content the search has not read before, not page bookkeeping.
+- `moveToChild`, with the page fetch under it (`getAndInitPage`, then
+  `getPageNormal` and `pcache1Fetch`), takes about 298 instructions a seek,
+  and `moveToRoot` about 99, both inclusive.
+
+Five changes were measured against `ae8f4320`, each in interleaved rounds
+beside a byte-identical copy of the build (the A-vs-A band). One shipped:
+
+- **The handle lookup.** Under `THREADSAFE=0`, `seekRowid`,
+  `previousRowid`, `record` and `countRange` make no mutex call (read from
+  the `clang -S` output for the adapter). Under `THREADSAFE=2` each of the two calls sits behind a
+  NULL test, which a `NOMUTEX` open passes. A cache miss that indexed the slot
+  table inline, rather than calling `cursor_lookup`, left `feed-cursor-walk`
+  4 ns from base against a 47 ns band. It was dropped.
+- **A seek on the current leaf.** A fast path in
+  `unlocked_cursor_seek_rowid` searched only the cursor's leaf when the cursor
+  was valid on an intKey leaf and the key lay between that leaf's first and
+  last rowids. It set `ix`, `info` and the flags as `sqlite3BtreeTableMoveto`
+  would, and skipped `moveToRoot`. It rested on this B-tree invariant:
+  - a table's leaves hold disjoint, ordered rowid ranges, and their cells are
+    in ascending order;
+  - so a key between a leaf's first and last cells is on that leaf or in no
+    leaf;
+  - so a descent from the root ends on the same page at the same cell.
+
+  The cursor being `CURSOR_VALID` means the page is still current, since a
+  write saves or invalidates every cursor on the table. It ran
+  `walk-seek-random` 2.4% slower, more than the band, and gained nothing on
+  `feed-cursor-walk`, so it was dropped.
+  SQLite's own shortcuts already answer a seek to the current row or the next
+  one. A second version, bounded by the parent's cells either side of the
+  leaf (so a key in the gap past a leaf's last cell is placed there too) and
+  left to SQLite for its own same-row, next-row and last-row cases, was
+  measured beside `countRange`'s leaf seek (see "Seeking from the cursor's
+  own leaf"). It made 20 seeks within 8 rowids of each other 38% faster
+  (2,184 → 1,356 ns a call), and `walk-seek-random` 2.3 to 2.8% slower across
+  two runs against bands of 0.6%; a version that always declined the leaf
+  search ran it 2 to 3% slower too, so the cost is as much the code's
+  placement as its work. Far seeks must not slow, so it was dropped again.
+- **Keeping interior pages pinned.** The profile points away from this. A seek
+  rarely stays on its leaf, so `moveToRoot` releasing that leaf costs little.
+  Pinning the interior pages could save at most the fetch path, about 397 of
+  the 1,246 instructions a seek. It would leave the cell misses, which are
+  most of the time. It needs edits to `sqlite3.c` and is a follow-up, not done
+  here.
+- **The record copy.** `record()` copies the payload once (one `memcpy` from
+  `sqlite3BtreePayloadFetch`, or `sqlite3BtreePayload` across overflow pages)
+  into the cursor's buffer, which grows only to the largest record and is
+  kept (read from the code). This change does not touch it, and it was not
+  measured here.
+- **The range count**, the one change kept, follows.
+
+`countRange` seeks once with `sqlite3BtreeIndexMoveto`, then walks forward.
+Each entry's first field is read in place by `first_int` when the record's
+header-length varint is one byte and the field's serial type is an integer: 1
+to 6 (a sign-extended big-endian integer of 1, 2, 3, 4, 6 or 8 bytes), 8 (0) or
+9 (1). Any other entry (NULL, a REAL, text, a blob, a longer header, or
+a record shorter than its field) takes `sqlite3VdbeRecordCompare` as before. The
+two agree on every integer-typed first field, so the counts are the same.
+[The range count's walk, entry by entry](#the-range-counts-walk-entry-by-entry)
+has how the walk reads and tallies an entry now.
+
+On `feed-cursor-count` a call takes 7,926 ns against 8,580 on base, a gain
+that clears the 188 ns band by more than three times
+([`docs/BENCHMARKS.md`](BENCHMARKS.md#the-cursor-hot-path-item-by-item)).
+
+`tests/link/std_sqlite_cursor_count` counts over keys stored in one, two,
+three, four, six and eight bytes (`-1`, `-300`, 2^23−1 and 2^23, 2^31−1 and
+2^31, 2^47−1 and 2^47, `INT64_MIN`), in both orders, beside NULLs, a REAL and
+text. It fails when `int_order` drops the `DESC` reversal, when `serial_int`
+stops sign-extending or decodes a three- or six-byte key as a shorter one, and
+when `first_int` lets type 7 (a REAL) through. `first_int`'s other refusals are untested: a record shorter than its
+first field and a serial type of 10 or 11. A valid database never stores
+either, so no test reaches them; they guard a corrupt page.
+
+### The range count's walk, entry by entry
+
+A feed's one `countRange` walks about three entries of `likes_post_id_idx` a
+post, so its cost is mostly the walk's per-entry work. On a leaf the cursor
+is valid on, the walk reads its entries in a loop of its own, each with no
+call into SQLite:
+
+- **The record in place.** `cell_local` finds the cell as
+  `sqlite3BtreeIndexMoveto` does (`findCellPastPtr`) and reads its
+  record-size varint (one or two bytes, at most `maxLocal`), so a record all
+  on the page is read there, with no `sqlite3BtreePayloadSize` and no parse
+  of the cell into the cursor's cached `CellInfo` (`getCellInfo`), which the
+  step clears again. `cell_order`, the leaf seek's compare, reads cells the
+  same way.
+- **The first field in place.** `first_int` reads a field of type 1 to 6 as
+  the 8 bytes ending where it ends, byte swapped and shifted down with its
+  sign, as `cell_order` does, when those 8 bytes start inside the page (or
+  the copy) the record lies in; otherwise by `serial_int`.
+- **The tally by value.** An integer entry past `hi` (below `lo` under
+  `DESC`) ends the count; one before the `k` the walk is on is not counted;
+  any other is counted at `out[v - lo]`, with `k` moved on to it. That is
+  what the record compare answers for it, without setting `k`'s `Mem` per
+  key: the `Mem` is set only before a compare that reads it.
+- **The step.** The loop moves its own cell index and writes it back to the
+  cursor once, with the cached cell cleared, as `count_next` does a step at a
+  time; at the leaf's last cell `count_next` takes over.
+
+An entry the loop cannot read in place (an interior page's, a record that
+overflows or is empty, a first field that is not an integer) stops it on that
+entry, which takes the general read: `record_of` and the record compare, as
+before. The counts are copied back to Nish in one call,
+`nishsqlite_cursor_counts_into`, into the `Cursor`'s own `i32[]`, in place of
+one `nishsqlite_cursor_count_at` call a key: `std/sqlite.ts` cannot pass an
+`i64[]` to C (`docs/LANGUAGE.md` lists the array types a declared function
+takes), and no count exceeds `INT32_MAX`, the most entries a count answers.
+
+`tests/runtime/sqlite-leaf-seek-test.c` compares every count with SQL's on
+ASC, DESC, overflowing, one-leaf and empty indexes with NULL, REAL and TEXT
+keys beside the integers, and each cursor's final place with a cold
+cursor's. It fails (MUTANTS_B) when the walk ends one key early, ignores
+`DESC`, leaves its cell index unwritten, stops sign-extending, stops a leaf
+one cell early, or leaves `k`'s `Mem` behind before a compare. Two of the
+loop's guards are read from the code only: an integer entry before the `k`
+the walk is on, which an index's order gives only on a corrupt page, and the
+record's end against `aDataEnd` (SQL-7 in
+[security/sqlite.md](security/sqlite.md)).
+
+`tests/runtime/sqlite-seek-test.c` checks `seekRowid` against a fresh
+cursor's cold `sqlite3BtreeTableMoveto`. It covers tables of one, two and
+three levels, with gaps, deleted rows and the `INT64_MIN` and `INT64_MAX`
+keys. Every present rowid, every gap, one below the first and one above the
+last are sought in random order. For each seek it compares the answer, the
+rowid and the record bytes, then the `next`, `previous`, `nextRowid` and
+`previousRowid` that follow. On rows spread over each table it then seeks
+to the old key of a cursor stepped with no read and of one SQLite has
+cleared, which the cursor's cached key still names: the answers from that key
+(a seek to the row the cursor is on, or one row back) fail it (exit 14)
+without their `eState` or `BTCF_ValidNKey` check. It failed (exit 15) on the leaf fast path with
+its range widened by one cell. That mutant ran against the fast-path
+prototype before it was dropped; this tree has no fast path, so it cannot be
+re-run here.
+
+### Seeking from the cursor's own leaf
+
+A feed page counts each post's likes with `countRange(id, id)` on one
+cursor, newest post first, so each count's key is just below the last one's.
+Before this change every count descended from the root: the walk ended on
+the entry past the last key, or, past the index's last entry,
+`sqlite3BtreeNext` left the cursor at the root on no row. SQLite's
+`sqlite3BtreeIndexMoveto` shortcuts only a key at or after the cursor's last
+cell, or on the index's last leaf. Two changes keep the next count on the
+leaf, in `runtime/sqlite/nish-sqlite.c`:
+
+- **`leaf_seek`.** When the cursor is `CURSOR_VALID` on an index leaf, it
+  compares the key with the cell the cursor is on, then with the leaf's
+  first cell (key before it) or last (key after it). A key the leaf brackets
+  is binary-searched between those cells, and the cursor is placed on the
+  first cell at or after the key, as `sqlite3BtreeIndexMoveto` with
+  `default_rc` +1 places it (answering res > 0). A key before the leaf's
+  first cell is left to SQLite unless the leaf is the root. A key after its
+  last cell, when no leaf follows (`cursorOnLastPage`), places the cursor on
+  that last cell with res < 0, so the count's step past it ends the count as
+  before; on any other leaf it is left to SQLite. A neighbouring leaf, read
+  through the parent's divider cells, was tried too, and added more compares
+  to the common path than it saved.
+- **`count_next`.** The walk steps within a leaf by moving `ix` on and
+  clearing the cached cell, which is what `sqlite3BtreeNext` does there, and
+  on the index's last entry (the last cell of the last leaf) it ends the walk
+  without moving, so the cursor stays on that entry instead of the root.
+  Anywhere else it is `sqlite3BtreeNext`.
+
+The compare (`cell_order`) reads an integer first field of serial type 1 to
+6 in place, as `first_int` does, and any other record through
+`sqlite3VdbeRecordCompare`; a cell whose record leaves its page, or a
+compare that sets `errCode`, stops the leaf seek and the count descends from
+the root. The answer cannot change. The leaf seek runs on a cursor whose
+pages are current: a write through the adapter frees every cursor
+(`nishsqlite_authorize`), and a write that bypasses it leaves SQLite's
+cursors on the changed tree in `CURSOR_REQUIRESEEK`, which the leaf seek
+declines. Index entries are unique and ordered across a B-tree's leaves, so
+the first entry at or after a key the leaf brackets is on that leaf, and on
+the last leaf an entry after its last cell is in no leaf.
+
+The Nish contract is the same: a count leaves the `Cursor` on no row, so
+`next`, `previous` and the column reads answer `SQLITE_MISUSE` after it. Only
+the B-tree cursor under it keeps the entry the walk stopped on, which no
+Nish call reads.
+
+This reads and sets fields of SQLite's own structures that are not its API:
+`BtCursor`'s `eState`, `ix`, `iPage`, `pPage`, `info.nSize` and `curFlags`
+(`BTCF_ValidNKey`, `BTCF_ValidOvfl`, `BTCF_AtLast`), `MemPage`'s `leaf`,
+`intKey`, `isInit`, `nCell`, `maxLocal`, `aData`, `aDataEnd` and its cell
+index, and the static `findCellPastPtr` and `cursorOnLastPage`, as they are
+in SQLite 3.54.1, the amalgamation `runtime/sqlite/sqlite3.c` holds. A new
+SQLite needs `tests/runtime/sqlite-leaf-seek-test.c` to pass before it is
+taken.
+
+`tests/runtime/sqlite-leaf-seek-test.c` builds ASC, DESC, overflowing,
+one-leaf and empty indexes on 512-byte pages and counts every key and gap,
+near keys, spans, runs of 40 consecutive keys down and up, and counts after
+`first`, `last`, a seek, a write that saved the cursor, and on a fresh
+cursor. Each count is compared with SQL's `count(*)`, each cursor's final
+place with a cold cursor's, and wherever `leaf_seek` answers, its entry with
+`sqlite3BtreeIndexMoveto`'s from the root. Each of these mutants fails it: a
+binary search that lands a cell early, a key equal to a cell sorting before
+it, no first-cell guard off the root, no last-page check past the leaf,
+`DESC` ignored, no sign extension of the in-place integer, the leaf seek
+taken on a `CURSOR_REQUIRESEEK` cursor, and `count_next` ending the walk at
+any leaf's end. Four of `cell_order`'s guards are read from the code only (a
+record that leaves its page, one past `aDataEnd`, an integer field past the
+record's end, an 8-byte load before the page's start): a valid database
+gives none of them, and no test fails without them
+([security/sqlite.md](security/sqlite.md) SQL-7). Neither does
+`count_next` keeping the cached cell size, since the walk reads the
+payload afresh.
+
+`bench/sqlite`'s `count-near` makes 20 one-key counts a call on
+`likes_post_id_idx`, from a post near the newest down one post at a time;
+`count-random` makes 20 at random posts, which the leaf seek rarely
+places. Interleaved against main
+([BENCHMARKS.md](BENCHMARKS.md#countrange-from-the-cursors-own-leaf)):
+`count-near` 3,565 → 1,961 ns a call, `feed-cursor-count` 4,830 → 4,636,
+and `count-random` 15,039 → 15,181, inside its band.
 
 ## The build decision
 
@@ -745,7 +1031,9 @@ because of a fast path in `sqlite3BtreeTableMoveto`, which `seekRowid`
 reaches through `nishsqlite_cursor_seek_rowid`. When the cursor is valid and
 its cached key is current (`BTCF_ValidNKey`):
 
-- a seek to the key it is on returns at once;
+- a seek to the key it is on returns at once; the adapter makes this check
+  itself, on the same fields, before it calls `sqlite3BtreeTableMoveto`, so
+  such a seek costs no call into SQLite;
 - a seek past the last row returns at once (`BTCF_AtLast`), when the cached
   key is also below the target;
 - a seek to the cached key plus one calls `sqlite3BtreeNext` and returns if

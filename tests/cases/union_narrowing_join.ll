@@ -473,93 +473,83 @@ while.body.1:
   %45 = load i32, i32* %n.addr, align 4
   %46 = call i32 @level(i32 %45)
   %47 = call i32 @rank(i32 %46)
-  %48 = call { i32, i1 } @llvm.smul.with.overflow.i32(i32 %47, i32 10)
-  %49 = extractvalue { i32, i1 } %48, 0
-  %50 = extractvalue { i32, i1 } %48, 1
-  br i1 %50, label %ovf.fail, label %ovf.ok.4
-
-ovf.ok.4:
-  %51 = load i32, i32* %n.addr, align 4
-  %52 = call i32 @level(i32 %51)
-  %53 = call i32 @lift(i32 %52)
-  %54 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %49, i32 %53)
-  %55 = extractvalue { i32, i1 } %54, 0
-  %56 = extractvalue { i32, i1 } %54, 1
-  br i1 %56, label %ovf.fail, label %ovf.ok.5
-
-ovf.ok.5:
-  %57 = call i8* @nish_str_from_i32(i32 %55)
-  call void @nish_print(i8* %57)
-  %58 = load i32, i32* %n.addr, align 4
-  %59 = add nsw i32 %58, 1
-  store i32 %59, i32* %n.addr, align 4
-  %60 = getelementptr inbounds %struct.nish_arena, %struct.nish_arena* @nish_arena, i64 0, i32 0
-  %61 = load i8*, i8** %60, align 8
-  %62 = icmp eq i8* %61, %42
-  br i1 %62, label %pass.rewind.1, label %pass.free.1
+  %48 = mul nsw i32 %47, 10
+  %49 = load i32, i32* %n.addr, align 4
+  %50 = call i32 @level(i32 %49)
+  %51 = call i32 @lift(i32 %50)
+  %52 = add nsw i32 %48, %51
+  %53 = call i8* @nish_str_from_i32(i32 %52)
+  call void @nish_print(i8* %53)
+  %54 = load i32, i32* %n.addr, align 4
+  %55 = add nsw i32 %54, 1
+  store i32 %55, i32* %n.addr, align 4
+  %56 = getelementptr inbounds %struct.nish_arena, %struct.nish_arena* @nish_arena, i64 0, i32 0
+  %57 = load i8*, i8** %56, align 8
+  %58 = icmp eq i8* %57, %42
+  br i1 %58, label %pass.rewind.1, label %pass.free.1
 
 pass.rewind.1:
-  %63 = getelementptr inbounds %struct.nish_arena, %struct.nish_arena* @nish_arena, i64 0, i32 1
-  store i64 %44, i64* %63, align 8
+  %59 = getelementptr inbounds %struct.nish_arena, %struct.nish_arena* @nish_arena, i64 0, i32 1
+  store i64 %44, i64* %59, align 8
   br label %pass.done.1
 
 pass.free.1:
-  %64 = ptrtoint i8* %42 to i64
-  %65 = add i64 %64, %44
-  call void @nish_arena_release(i64 %65)
+  %60 = ptrtoint i8* %42 to i64
+  %61 = add i64 %60, %44
+  call void @nish_arena_release(i64 %61)
   br label %pass.done.1
 
 pass.done.1:
   br label %while.cond.1
 
 while.end.1:
-  %66 = load i32, i32* %total.addr, align 4
-  %67 = call i32 @fresh(i32 0)
-  %68 = call { i32, i1 } @llvm.smul.with.overflow.i32(i32 %67, i32 1000)
-  %69 = extractvalue { i32, i1 } %68, 0
-  %70 = extractvalue { i32, i1 } %68, 1
-  br i1 %70, label %ovf.fail, label %ovf.ok.6
+  %62 = load i32, i32* %total.addr, align 4
+  %63 = call i32 @fresh(i32 0)
+  %64 = call { i32, i1 } @llvm.smul.with.overflow.i32(i32 %63, i32 1000)
+  %65 = extractvalue { i32, i1 } %64, 0
+  %66 = extractvalue { i32, i1 } %64, 1
+  br i1 %66, label %ovf.fail, label %ovf.ok.4
 
-ovf.ok.6:
-  %71 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %66, i32 %69)
+ovf.ok.4:
+  %67 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %62, i32 %65)
+  %68 = extractvalue { i32, i1 } %67, 0
+  %69 = extractvalue { i32, i1 } %67, 1
+  br i1 %69, label %ovf.fail, label %ovf.ok.5
+
+ovf.ok.5:
+  %70 = call i32 @fresh(i32 1)
+  %71 = call { i32, i1 } @llvm.smul.with.overflow.i32(i32 %70, i32 10000)
   %72 = extractvalue { i32, i1 } %71, 0
   %73 = extractvalue { i32, i1 } %71, 1
-  br i1 %73, label %ovf.fail, label %ovf.ok.7
+  br i1 %73, label %ovf.fail, label %ovf.ok.6
+
+ovf.ok.6:
+  %74 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %68, i32 %72)
+  %75 = extractvalue { i32, i1 } %74, 0
+  %76 = extractvalue { i32, i1 } %74, 1
+  br i1 %76, label %ovf.fail, label %ovf.ok.7
 
 ovf.ok.7:
-  %74 = call i32 @fresh(i32 1)
-  %75 = call { i32, i1 } @llvm.smul.with.overflow.i32(i32 %74, i32 10000)
-  %76 = extractvalue { i32, i1 } %75, 0
-  %77 = extractvalue { i32, i1 } %75, 1
-  br i1 %77, label %ovf.fail, label %ovf.ok.8
-
-ovf.ok.8:
-  %78 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %72, i32 %76)
+  %77 = call i32 @fresh(i32 2)
+  %78 = call { i32, i1 } @llvm.smul.with.overflow.i32(i32 %77, i32 100000)
   %79 = extractvalue { i32, i1 } %78, 0
   %80 = extractvalue { i32, i1 } %78, 1
-  br i1 %80, label %ovf.fail, label %ovf.ok.9
+  br i1 %80, label %ovf.fail, label %ovf.ok.8
+
+ovf.ok.8:
+  %81 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %75, i32 %79)
+  %82 = extractvalue { i32, i1 } %81, 0
+  %83 = extractvalue { i32, i1 } %81, 1
+  br i1 %83, label %ovf.fail, label %ovf.ok.9
 
 ovf.ok.9:
-  %81 = call i32 @fresh(i32 2)
-  %82 = call { i32, i1 } @llvm.smul.with.overflow.i32(i32 %81, i32 100000)
-  %83 = extractvalue { i32, i1 } %82, 0
-  %84 = extractvalue { i32, i1 } %82, 1
-  br i1 %84, label %ovf.fail, label %ovf.ok.10
-
-ovf.ok.10:
-  %85 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %79, i32 %83)
-  %86 = extractvalue { i32, i1 } %85, 0
-  %87 = extractvalue { i32, i1 } %85, 1
-  br i1 %87, label %ovf.fail, label %ovf.ok.11
-
-ovf.ok.11:
-  %88 = call i8* @nish_str_from_i32(i32 %86)
-  call void @nish_print(i8* %88)
+  %84 = call i8* @nish_str_from_i32(i32 %82)
+  call void @nish_print(i8* %84)
   call void @nish_arena_release(i64 %arena.mark)
   ret void
 
 ovf.fail:
-  %ovf.op = phi i32 [ 2, %while.body ], [ 0, %ovf.ok ], [ 0, %ovf.ok.1 ], [ 0, %ovf.ok.2 ], [ 2, %while.body.1 ], [ 0, %ovf.ok.4 ], [ 2, %while.end.1 ], [ 0, %ovf.ok.6 ], [ 2, %ovf.ok.7 ], [ 0, %ovf.ok.8 ], [ 2, %ovf.ok.9 ], [ 0, %ovf.ok.10 ]
+  %ovf.op = phi i32 [ 2, %while.body ], [ 0, %ovf.ok ], [ 0, %ovf.ok.1 ], [ 0, %ovf.ok.2 ], [ 2, %while.end.1 ], [ 0, %ovf.ok.4 ], [ 2, %ovf.ok.5 ], [ 0, %ovf.ok.6 ], [ 2, %ovf.ok.7 ], [ 0, %ovf.ok.8 ]
   call void @nish_panic_overflow(i32 %ovf.op)
   unreachable
 }

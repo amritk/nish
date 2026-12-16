@@ -2,15 +2,18 @@
 // hidden until F1, for the gallery (examples/gfx/demos/build.mjs). The
 // native entry reads its flags through cli.ts, whose argv and printing do
 // not link for --profile wasm-host, so this entry wires fluid-run.ts to the
-// hooks nish/page/gfx calls by name. It drops the flags: the grid is
-// FLUID_NX by FLUID_NY, and the pointer, every finger and the idle stir
-// still push the smoke.
+// hooks nish/page/gfx calls by name. It drops the flags: the grid takes the
+// backing's shape, at most FLUID_PAGE_CELLS cells (fluidRunFit),
+// so a phone held upright gets a portrait grid, and the pointer, every
+// finger and the idle stir still push the smoke.
 import { App, runApp } from "nish/gfx"
 import { demoHeight, demoPageSize, demoReset, demoStart, demoWidth } from "../harness.ts"
 import { hudSetup } from "../hud.ts"
 import {
   FLUID_STEPS_PER_SECOND,
+  fluidRunFit,
   fluidRunFrame,
+  fluidRunGridLines,
   fluidRunScene,
   fluidRunSetup,
   fluidRunTick,
@@ -59,6 +62,14 @@ export const pageSize = (width: i32, height: i32): void => {
 }
 
 /**
+ * The figures the gallery's info display shows for this demo, which
+ * nish/page/gfx asks for only while the display shows.
+ *
+ * @returns the velocity and dye grids, as "label: value" lines
+ */
+export const pageInfo = (): string => fluidRunGridLines()
+
+/**
  * Starts the demo in the page, which draws the frames itself.
  *
  * @returns what `runApp` answers
@@ -75,5 +86,8 @@ export const start = (): i32 => {
   demoStart(WIDTH, HEIGHT)
   app.width = toI32(demoWidth())
   app.height = toI32(demoHeight())
+  // runApp calls setup, which makes the storages at the grid's size, so the
+  // grid is set first.
+  fluidRunFit(demoWidth(), demoHeight())
   return runApp(app)
 }

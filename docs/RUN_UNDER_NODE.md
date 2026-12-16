@@ -70,9 +70,11 @@ clocks. The command lines above stay as they are.
 - `readFileSync`, `writeFileSync`, `appendFileSync`,
   `mkdirSync`, `isDirectorySync`, `readdirSync`, `spawnSync`, `spawnSyncTo`,
   `monotonicNanos`, `lstatOwnerModeSync`, `geteuid`, `isExecutableSync` —
-  globals in Nish, not imports from `node:fs`
-- `readFileBytesSync` — `Array.from(fs.readFileSync(path))` in a `try`, a
-  plain array of byte values or `null`, because a `u8[]` is a plain array here
+  globals in Nish, not imports from `node:fs`; since #2981 `mkdirSync`,
+  `readdirSync` and `lstatOwnerModeSync` answer a `Result`, `Ok` or `Err` of
+  the positive errno, as the native calls do
+- `readBytesSync` — `Ok` of a plain array of byte values, or `Err` of the
+  errno, because a `u8[]` is a plain array here
 - `dst.set(src, offset)` — the one method a plain `Array` lacks, added to
   `Array.prototype` (non-enumerable, and only when nothing got there first)
   with `TypedArray.prototype.set`'s copy-first meaning and the native
@@ -84,8 +86,9 @@ clocks. The command lines above stay as they are.
   `String.fromCharCode` makes them, with the native `slice out of range` panic
   for a range outside the array. ASCII agrees with a native run; a byte above
   127 is the divergence `fromCharCode` already has
-- `statMtimeSync` — `fs.statSync(path, { throwIfNoEntry: false })?.mtimeMs`,
-  or NaN, which is the native arithmetic exactly, so the digits agree
+- `statMtimeSync` — `Ok` of `fs.statSync(path).mtimeMs`, which is the native
+  arithmetic exactly, so the digits agree, or `Err` of the errno Node's throw
+  carries
 - `crypto.getRandomValues` — Node's own takes only a typed array, so the
   prelude replaces it on Node's `crypto` with one that fills a plain array too
   (through a `Uint8Array`) and answers `Err(22)` past 65,536 bytes, as the
@@ -121,8 +124,9 @@ clocks. The command lines above stay as they are.
   where the language has only `null`
 - `realpathSync` — `fs.realpathSync` in a `try`, because Node throws where the
   native `realpath` answers NULL (a missing path, a loop, a component that is
-  not a directory); Node's answer is already absolute and normalised, which is
-  what POSIX guarantees, so nothing has to normalise it
+  not a directory); the throw becomes `Err` of its errno and the path `Ok`, as
+  the native call answers. Node's path is already absolute and normalised,
+  which is what POSIX guarantees, so nothing has to normalise it
 - `toI32`, `toI64`, `toF32`, `toF64`, `toU8`…`toU64`, `f64ToBits`, `bitsToF64`,
   `f32ToBits`
 - `bitsToF32` — through a `DataView`, exact for every pattern but a NaN: a JS

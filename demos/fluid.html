@@ -1,0 +1,427 @@
+<!doctype html>
+<!-- The gallery's template: examples/gfx/demos/build.mjs writes the cards and
+     their sizes into CARDS and serves the page as demos/index.html, which
+     Cloudflare Workers Builds deploys to demos.nishlang.com (wrangler.jsonc). -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Fluid · Demos · Nish</title>
+<meta name="description" content="Stable fluids solved on the GPU in compute passes: white smoke advected, projected by 20 Jacobi steps and lit from its own density. Drag, or touch with any number of fingers, to stir it; left alone, it stirs itself.">
+<link rel="canonical" href="https://demos.nishlang.com/fluid">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://demos.nishlang.com/fluid">
+<meta property="og:title" content="Fluid · Nish">
+<meta property="og:description" content="Stable fluids solved on the GPU in compute passes: white smoke advected, projected by 20 Jacobi steps and lit from its own density. Drag, or touch with any number of fingers, to stir it; left alone, it stirs itself.">
+<meta property="og:image" content="https://demos.nishlang.com/shots/fluid.jpg">
+<meta property="og:image:width" content="640">
+<meta property="og:image:height" content="360">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#0a0b12">
+<link rel="icon" href="mark.svg" type="image/svg+xml">
+<style>
+:root {
+  --bg: #0a0b12;
+  --panel: #12141f;
+  --edge: #23263a;
+  --ink: #eceaf6;
+  --dim: #a09cb8;
+  --violet: #8b3fff;
+  --pink: #e85fb4;
+  --cyan: #11a8f1;
+  --warn: #ffb86b;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0;
+  background:
+    radial-gradient(900px 480px at 12% -8%, rgba(139, 63, 255, 0.22), transparent 70%),
+    radial-gradient(700px 420px at 92% 4%, rgba(17, 168, 241, 0.14), transparent 70%),
+    var(--bg);
+  background-attachment: fixed;
+  color: var(--ink);
+  font: 16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+a { color: inherit; }
+code { font: 0.88em var(--mono); background: rgba(139, 63, 255, 0.14); border-radius: 5px; padding: 0.1em 0.35em; }
+
+/* The bar back to the docs. */
+.bar {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  background: rgba(10, 11, 18, 0.72);
+  border-bottom: 1px solid var(--edge);
+}
+.bar nav { max-width: 1160px; margin: 0 auto; padding: 10px 20px; display: flex; align-items: center; gap: 24px; }
+.brand { display: flex; align-items: center; gap: 10px; font-weight: 650; font-size: 18px; text-decoration: none; letter-spacing: -0.01em; }
+.brand img { width: 28px; height: 28px; }
+.brand span { color: var(--dim); font-weight: 450; }
+.links { display: flex; gap: 4px; margin-left: auto; flex-wrap: wrap; }
+.links a { color: var(--dim); text-decoration: none; font-size: 14px; padding: 6px 10px; border-radius: 8px; }
+.links a:hover, .links a:focus-visible { color: var(--ink); background: rgba(255, 255, 255, 0.06); outline: none; }
+.links .gh { border: 1px solid var(--edge); }
+
+main { max-width: 1160px; margin: 0 auto; padding: 56px 20px 40px; }
+
+/* The opening. */
+.hero { max-width: 760px; margin-bottom: 40px; }
+.eyebrow { font: 600 12px/1 var(--mono); letter-spacing: 0.14em; text-transform: uppercase; color: var(--cyan); margin: 0 0 16px; }
+h1 { font-size: clamp(34px, 6vw, 58px); line-height: 1.04; margin: 0 0 18px; letter-spacing: -0.035em; font-weight: 750; }
+h1 em {
+  font-style: normal;
+  background: linear-gradient(100deg, var(--violet) 0%, var(--pink) 55%, var(--cyan) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.lede { color: var(--dim); font-size: 18px; margin: 0 0 24px; }
+.lede a { color: var(--ink); }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.chips li { font: 13px var(--mono); color: var(--ink); border: 1px solid var(--edge); background: var(--panel); border-radius: 999px; padding: 4px 12px; }
+
+#notice {
+  display: none;
+  border: 1px solid var(--warn);
+  background: rgba(255, 184, 107, 0.08);
+  border-radius: 12px;
+  padding: 12px 16px;
+  margin: 0 0 24px;
+  color: var(--warn);
+}
+body[data-state="no-webgpu"] #notice, body[data-state="error"] #notice { display: block; }
+
+/* The cards: a screenshot to click, then what the demo is. --hue is the
+   demo's own (gallery-list.mjs). */
+.cards { display: grid; gap: 22px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr)); }
+.tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  background: linear-gradient(170deg, var(--hue) 0%, var(--panel) 46%);
+  border: 1px solid var(--edge);
+  border-radius: 16px;
+  overflow: hidden;
+  transition: transform 160ms ease, border-color 160ms ease, box-shadow 160ms ease;
+}
+.tile:focus-within {
+  transform: translateY(-3px);
+  border-color: var(--violet);
+  box-shadow: 0 18px 40px -18px rgba(139, 63, 255, 0.55);
+}
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex: 1;
+  padding: 0 0 14px;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+.card:focus-visible { outline: none; }
+.card:disabled { cursor: not-allowed; }
+.card:disabled .shot img { filter: grayscale(0.85) brightness(0.6); }
+.shot { position: relative; display: block; aspect-ratio: 16 / 9; overflow: hidden; background: #07080c; margin-bottom: 10px; }
+.shot img { display: block; width: 100%; height: 100%; object-fit: cover; transition: transform 300ms ease, filter 200ms ease; }
+.shot::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, transparent 55%, rgba(10, 11, 18, 0.55)); }
+.card:focus-visible .shot img { transform: scale(1.04); }
+.play {
+  position: absolute;
+  z-index: 1;
+  left: 50%;
+  top: 50%;
+  width: 60px;
+  height: 60px;
+  margin: -30px 0 0 -30px;
+  border-radius: 50%;
+  background: rgba(10, 11, 18, 0.55);
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  opacity: 0;
+  transform: scale(0.85);
+  transition: opacity 160ms ease, transform 160ms ease, background 160ms ease;
+}
+.play::before {
+  content: "";
+  position: absolute;
+  left: 23px;
+  top: 18px;
+  border-style: solid;
+  border-width: 11px 0 11px 17px;
+  border-color: transparent transparent transparent #fff;
+}
+.card:focus-visible .play { opacity: 1; transform: scale(1); background: var(--violet); border-color: var(--violet); }
+.card:disabled .play { display: none; }
+/* Where no demo can run (gallery.mjs sets data-webgpu to the reason), each
+   card keeps its screenshot, greyed, under a mark saying what it lacks. */
+body[data-webgpu] .card:disabled .shot::before {
+  content: "Needs WebGPU";
+  position: absolute;
+  z-index: 1;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  padding: 6px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--warn);
+  background: rgba(10, 11, 18, 0.75);
+  color: var(--warn);
+  font: 13px var(--mono);
+  white-space: nowrap;
+}
+.card h2 { margin: 0; padding: 0 18px; font-size: 20px; letter-spacing: -0.01em; }
+.card p { margin: 0; padding: 0 18px; color: var(--dim); font-size: 15px; flex: 1; }
+.size, .threads { padding: 0 18px; font: 12.5px var(--mono); }
+.size { color: var(--cyan); margin-top: 6px; }
+.threads { color: var(--dim); }
+.tile-links {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0 18px 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--edge);
+}
+.source, .share {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  color: var(--dim);
+  font: 13px var(--mono);
+  text-decoration: none;
+}
+.source::before { content: "</>"; color: var(--pink); }
+/* The demo's own address: open it, or copy it to share. */
+.share::before { content: "↗"; color: var(--cyan); }
+.source:hover, .source:focus-visible, .share:hover, .share:focus-visible { color: var(--ink); outline: none; }
+
+/* Where to go next, in the docs. */
+.next { margin-top: 64px; display: grid; gap: 16px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr)); }
+.next h2 { grid-column: 1 / -1; margin: 0 0 4px; font-size: 26px; letter-spacing: -0.02em; }
+.next a {
+  display: block;
+  padding: 18px;
+  border: 1px solid var(--edge);
+  border-radius: 14px;
+  background: var(--panel);
+  text-decoration: none;
+  transition: border-color 160ms ease, transform 160ms ease;
+}
+.next a:focus-visible { border-color: var(--violet); transform: translateY(-2px); outline: none; }
+.next strong { display: block; margin-bottom: 4px; }
+.next strong::after { content: " →"; color: var(--violet); }
+.next span { color: var(--dim); font-size: 14px; }
+.foot { color: var(--dim); font-size: 14px; margin-top: 40px; max-width: 760px; }
+footer { border-top: 1px solid var(--edge); color: var(--dim); font-size: 13px; }
+footer div { max-width: 1160px; margin: 0 auto; padding: 20px; display: flex; gap: 16px; flex-wrap: wrap; justify-content: space-between; }
+footer a { color: var(--dim); }
+footer a:hover { color: var(--ink); }
+
+/* A running demo takes the window. */
+#stage { position: fixed; inset: 0; background: #000; display: none; z-index: 10; }
+/* touch-action: none hands every drag and pinch to the demo (nish/page/gfx
+   reads touches as pointers) instead of scrolling or zooming the page. */
+#stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; outline: none; touch-action: none; }
+/* The canvas draws at its box's device pixels, and a demo that renders below
+   that upscales by a whole factor on the GPU; image-rendering keeps the
+   browser's own last step, a rounding pixel at most, sharp too. */
+#stage canvas { image-rendering: pixelated; }
+/* Info and Close, top right; the stats sit bottom left, clear of both. */
+#controls {
+  position: absolute;
+  top: max(12px, env(safe-area-inset-top));
+  right: max(12px, env(safe-area-inset-right));
+  z-index: 11;
+  display: flex;
+  gap: 8px;
+}
+#controls button {
+  min-height: 40px;
+  min-width: 40px;
+  font: 14px system-ui, sans-serif;
+  color: var(--ink);
+  background: rgba(10, 11, 18, 0.72);
+  border: 1px solid var(--edge);
+  border-radius: 8px;
+  padding: 6px 12px;
+  cursor: pointer;
+}
+#controls button:hover { border-color: var(--violet); }
+#info-button[aria-pressed="true"] { border-color: var(--violet); }
+/* pointer-events: none leaves every touch on the demo beneath. */
+#info {
+  position: absolute;
+  left: max(12px, env(safe-area-inset-left));
+  bottom: max(12px, env(safe-area-inset-bottom));
+  max-width: calc(100% - 24px);
+  z-index: 11;
+  margin: 0;
+  padding: 8px 10px;
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: 2px 12px;
+  font: 12px/1.45 var(--mono);
+  color: var(--ink);
+  background: rgba(10, 11, 18, 0.78);
+  border: 1px solid var(--edge);
+  border-radius: 8px;
+  pointer-events: none;
+  font-variant-numeric: tabular-nums;
+}
+#info[hidden] { display: none; }
+#info dt { color: var(--dim); }
+#info dd { margin: 0; overflow-wrap: anywhere; }
+body[data-state="running"] #stage { display: block; }
+body[data-state="running"] { overflow: hidden; overscroll-behavior: none; }
+
+/* Hover lifts only where a pointer hovers: on a touch screen a tap would
+   leave the card lifted. There the play badge shows on every card instead. */
+@media (hover: hover) {
+  .tile:hover { transform: translateY(-3px); border-color: var(--violet); box-shadow: 0 18px 40px -18px rgba(139, 63, 255, 0.55); }
+  .tile:hover .shot img { transform: scale(1.04); }
+  .tile:hover .play { opacity: 1; transform: scale(1); background: var(--violet); border-color: var(--violet); }
+  .next a:hover { border-color: var(--violet); transform: translateY(-2px); }
+}
+@media (hover: none) {
+  .play { opacity: 1; transform: scale(0.8); }
+}
+/* A finger's target: 44 CSS pixels a side. */
+@media (pointer: coarse) {
+  #controls button { min-height: 44px; min-width: 44px; padding: 8px 14px; }
+}
+
+/* A phone: the docs links become one row that scrolls sideways under the
+   name, so the sticky bar stays two lines tall, and the page tightens. */
+@media (max-width: 640px) {
+  body { background-attachment: scroll; }
+  .bar nav { flex-wrap: wrap; gap: 4px 8px; padding: 8px max(16px, env(safe-area-inset-left)) 6px; }
+  .links { margin: 0 -16px; padding: 0 16px; width: calc(100% + 32px); flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+  .links::-webkit-scrollbar { display: none; }
+  .links a { white-space: nowrap; flex: none; }
+  main { padding: 32px 16px 32px; }
+  .hero { margin-bottom: 28px; }
+  .lede { font-size: 16.5px; }
+  .cards { gap: 16px; }
+  .card h2 { font-size: 19px; padding: 0 16px; }
+  .card p, .size, .threads { padding: 0 16px; }
+  .tile-links { margin: 0 16px 14px; }
+  .source, .share { min-height: 44px; }
+  .next { margin-top: 48px; }
+  .next h2 { font-size: 22px; }
+  footer div { padding: 18px 16px max(18px, env(safe-area-inset-bottom)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; }
+  html { scroll-behavior: auto; }
+}
+</style>
+</head>
+<body data-state="idle">
+<header class="bar">
+<nav aria-label="Nish">
+<a class="brand" href="https://nishlang.com/"><img src="mark.svg" alt="" width="28" height="28">Nish <span>demos</span></a>
+<div class="links">
+<a href="https://nishlang.com/">Docs</a>
+<a href="https://nishlang.com/getting-started/installation">Get started</a>
+<a href="https://nishlang.com/using-nish/gfx-games">Games guide</a>
+<a href="https://nishlang.com/reference/language">Language</a>
+<a class="gh" href="https://github.com/amritk/nish">GitHub</a>
+</div>
+</nav>
+</header>
+<main>
+<section class="hero">
+<p class="eyebrow">nish/gfx in the browser</p>
+<h1>Games and scenes, <em>written in Nish</em></h1>
+<p class="lede">Each demo is a Nish program on <code>nish/gfx</code>, compiled ahead of time to WebAssembly and drawn
+with WebGPU in this page by <code>nish/page/gfx</code>. Click or tap a card to run it full-window; Escape or Close
+ends it, Info or the I key shows how it runs (frame rate, sizes, GPU), and F1 hides or shows the demo's own
+frame-time display. Each demo has its own address, such as <a href="fluid">/fluid</a>, that opens it
+straight away.</p>
+<ul class="chips" aria-label="What runs here">
+<li>WebAssembly</li>
+<li>WebGPU</li>
+<li>wasm threads</li>
+</ul>
+</section>
+<p id="notice" role="status"></p>
+<div class="cards">
+<article class="tile" style="--hue: #3a3f47">
+<button class="card" type="button" data-demo="fluid">
+<span class="shot"><img src="shots/fluid.jpg" alt="" width="640" height="360" loading="lazy" decoding="async"><span class="play" aria-hidden="true"></span></span>
+<h2>Fluid</h2>
+<p>Stable fluids solved on the GPU in compute passes: white smoke advected, projected by 20 Jacobi steps and lit from its own density. Drag, or touch with any number of fingers, to stir it; left alone, it stirs itself.</p>
+<span class="size" data-raw="70471" data-gzip="33281">70,471 B · 33,281 B gzipped</span>
+</button>
+<p class="tile-links"><a class="source" href="https://github.com/amritk/nish/blob/main/examples/gfx/demos/web/fluid.ts">fluid.ts</a><a class="share" href="fluid" title="This demo's own address, to share">/fluid</a></p>
+</article>
+<article class="tile" style="--hue: #5c2a3a">
+<button class="card" type="button" data-demo="raytrace">
+<span class="shot"><img src="shots/raytrace.jpg" alt="" width="640" height="360" loading="lazy" decoding="async"><span class="play" aria-hidden="true"></span></span>
+<h2>Ray tracer</h2>
+<p>Glass, mirror and matte spheres traced on the CPU in bands of rows across wasm threads by nish:parallel, four pixels at a time with simd, and refined to a clean image while the camera rests. Drag to orbit, scroll or pinch to dolly. Add ?workers=N to pick the pool's size.</p>
+<span class="size" data-raw="65018" data-gzip="33609">65,018 B · 33,609 B gzipped</span>
+<span class="threads" data-threads="">wasm threads: shown when it runs</span>
+</button>
+<p class="tile-links"><a class="source" href="https://github.com/amritk/nish/blob/main/examples/gfx/demos/web/raytrace.ts">raytrace.ts</a><a class="share" href="raytrace" title="This demo's own address, to share">/raytrace</a></p>
+</article>
+<article class="tile" style="--hue: #4a3a5c">
+<button class="card" type="button" data-demo="nave">
+<span class="shot"><img src="shots/nave.jpg" alt="" width="640" height="360" loading="lazy" decoding="async"><span class="play" aria-hidden="true"></span></span>
+<h2>Nave</h2>
+<p>A gothic nave raymarched in one fragment shader at the page's own size: repeated columns and pointed arches, a marble floor that reflects them, light shafts through tall windows, soft shadows and ambient occlusion. Drag or touch to orbit, the wheel or a pinch to zoom; let go and the camera glides on, then slowly orbits by itself. Slow frames lower the step counts, never the resolution.</p>
+<span class="size" data-raw="68431" data-gzip="34091">68,431 B · 34,091 B gzipped</span>
+</button>
+<p class="tile-links"><a class="source" href="https://github.com/amritk/nish/blob/main/examples/gfx/demos/web/nave.ts">nave.ts</a><a class="share" href="nave" title="This demo's own address, to share">/nave</a></p>
+</article>
+<article class="tile" style="--hue: #4a1f5c">
+<button class="card" type="button" data-demo="arena">
+<span class="shot"><img src="shots/arena.jpg" alt="" width="640" height="360" loading="lazy" decoding="async"><span class="play" aria-hidden="true"></span></span>
+<h2>Arena</h2>
+<p>A neon twin-stick shooter: a vector ship, enemies and shots drawn crisp at the canvas's size, glows that light the floor through alpha-blended light sprites, synth sound and a score and lives HUD. WASD and the mouse, a gamepad (which rumbles on a hit) or two on-screen touch sticks play it; left alone, a bot plays until you do.</p>
+<span class="size" data-raw="93496" data-gzip="43200">93,496 B · 43,200 B gzipped</span>
+</button>
+<p class="tile-links"><a class="source" href="https://github.com/amritk/nish/blob/main/examples/gfx/demos/web/arena.ts">arena.ts</a><a class="share" href="arena" title="This demo's own address, to share">/arena</a></p>
+</article>
+<article class="tile" style="--hue: #123a5c">
+<button class="card" type="button" data-demo="trails" data-max-pixel-ratio="1.5">
+<span class="shot"><img src="shots/trails.jpg" alt="" width="640" height="360" loading="lazy" decoding="async"><span class="play" aria-hidden="true"></span></span>
+<h2>Trails</h2>
+<p>A 3D arena where four runners each leave a wall of light behind them and the last one running takes the round. The scene is drawn in HDR with depth: a grid floor, then instanced blocks and trail walls read from storage buffers, fog into a gradient sky, then a five-level bloom and one ACES pass to the screen. A and D or the arrows, a gamepad, or a touch on either half of the screen turn a quarter; left alone, a bot runs until you do.</p>
+<span class="size" data-raw="97241" data-gzip="42996">97,241 B · 42,996 B gzipped</span>
+</button>
+<p class="tile-links"><a class="source" href="https://github.com/amritk/nish/blob/main/examples/gfx/demos/web/trails.ts">trails.ts</a><a class="share" href="trails" title="This demo's own address, to share">/trails</a></p>
+</article>
+</div>
+<section class="next" aria-labelledby="next">
+<h2 id="next">Build your own</h2>
+<a href="https://nishlang.com/getting-started/installation"><strong>Install Nish</strong><span>LLVM, then the compiler, then check that both run.</span></a>
+<a href="https://nishlang.com/using-nish/gfx-games"><strong>Games with nish/gfx</strong><span>The loop, sprites, shaders and compute, and how each demo is built.</span></a>
+<a href="https://nishlang.com/using-nish/gfx-games#in-a-browser"><strong>Put one in a page</strong><span>Compile to wasm32 and start it with nish/page/gfx.</span></a>
+<a href="https://github.com/amritk/nish/tree/main/examples/gfx/demos"><strong>Read the source</strong><span>Every demo here, and the build that makes this page.</span></a>
+</section>
+<p class="foot">The size on each card is the whole module, raw and gzipped. The ray tracer runs its bands on
+WebAssembly threads (<code>nish:parallel</code>): a pool of workers on a shared memory, one fewer than the machine's
+cores unless <code>?workers=N</code> says otherwise. Threads need a cross-origin isolated page. This host's headers
+make it one; where a host's do not, a small service worker does, and where neither can, it runs on one
+thread and its card says so.</p>
+</main>
+<footer><div><span>Nish is MIT licensed.</span><span><a href="https://nishlang.com/">nishlang.com</a> · <a href="https://github.com/amritk/nish">github.com/amritk/nish</a></span></div></footer>
+<div id="stage">
+<div id="controls"><button id="info-button" type="button" aria-pressed="false" aria-controls="info" title="How the demo runs (I)">Info</button><button id="close" type="button">Close</button></div>
+<dl id="info" aria-label="How the demo runs" hidden></dl>
+</div>
+<script type="module" src="gallery.mjs"></script>
+</body>
+</html>

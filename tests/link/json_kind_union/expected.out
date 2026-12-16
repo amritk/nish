@@ -1,0 +1,24 @@
+one 0 -1 {"type":"string","additionalProperties":null,"default":null} false
+many 0 -1 {"type":["string","null"],"additionalProperties":null,"default":null} false
+open 0 -1 {"type":"object","additionalProperties":true,"default":null} false
+closed 0 -1 {"type":"object","additionalProperties":false,"default":null} false
+shaped 0 -1 {"type":"object","additionalProperties":{"type":["integer","null"],"additionalProperties":null,"default":7},"default":null} false
+default 0 -1 {"type":"string","additionalProperties":null,"default":{"a":[1,2.5e3,"x\u0041",true,null],"b":{}}} false
+default str 0 -1 {"type":null,"additionalProperties":null,"default":"x"} false
+default null 0 -1 {"type":null,"additionalProperties":null,"default":null} false
+type number -20 8 {"type":null,"additionalProperties":null,"default":null} false
+type object -20 8 {"type":null,"additionalProperties":null,"default":null} false
+extra string -20 24 {"type":null,"additionalProperties":null,"default":null} false
+type null 0 -1 {"type":null,"additionalProperties":null,"default":null} false
+raw deep -9 14 {"type":null,"additionalProperties":null,"default":null} false
+raw fits 0 -1 {"type":null,"additionalProperties":null,"default":[[1]]} false
+raw bad -1 14 {"type":null,"additionalProperties":null,"default":null} false
+raw dup 0 -1 {"type":null,"additionalProperties":null,"default":{"a":1,"a":2}} false
+raw long -10 6
+reuse 0 -1 true "string"
+swap 0 -1 false ["a","b"]
+reuse many 0 -1 true ["c"]
+bool -20 0 true "string"
+set true [1, {"k": "v"}]
+set two false [1, {"k": "v"}]
+set encode {"type":null,"additionalProperties":null,"default":[1, {"k": "v"}]}

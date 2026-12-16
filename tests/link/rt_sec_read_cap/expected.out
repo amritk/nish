@@ -1,2 +1,2 @@
-readFileBytesSync: null
+readBytesSync: errno 27
 readFileSync: errno 27

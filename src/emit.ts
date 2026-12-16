@@ -347,6 +347,11 @@ export class Emitter {
   /** Enclosing loops, innermost last. */
   loops: LoopTarget[]
   /**
+   * The source spans of the current function's loops, as start and end byte
+   * pairs, condition and header included (`inLoopSource`).
+   */
+  loopSpans: i32[]
+  /**
    * The checked `x + i` additions of the counted loops being emitted
    * (`emitAddGuards`), innermost last: each node's id, the `i1` that is set
    * when one of its values may overflow, and the function that value is in.
@@ -483,6 +488,7 @@ export class Emitter {
     this.accumulator = null
     this.uncopied = -1
     this.loops = []
+    this.loopSpans = []
     this.addGuardNodes = []
     this.addGuardFlags = []
     this.addGuardFns = []
@@ -641,6 +647,22 @@ export class Emitter {
     }
   }
 
+  /**
+   * Whether `node` is written inside one of the current function's loops, its
+   * condition included: a read there runs once per iteration even before the
+   * emitter has opened the loop's `LoopTarget`.
+   */
+  inLoopSource(node: Node): boolean {
+    let i = 0
+    while (i + 1 < this.loopSpans.length) {
+      if (node.start >= this.loopSpans[i] && node.start < this.loopSpans[i + 1]) {
+        return true
+      }
+      i = i + 2
+    }
+    return false
+  }
+
   emitFunction(sig: FunctionSig): IRFunction {
     const facts = this.factsFor(sig)
     this.asyncPolls = []
@@ -769,6 +791,8 @@ export class Emitter {
       emitConstructorPrologue(this, sig)
     }
     const body = sig.decl.kind === NodeKind.Constructor ? sig.decl.children[1] : sig.decl.children[3]
+    this.loopSpans = []
+    collectLoopSpans(body, this.loopSpans)
     // A concise arrow body is the one `return` it means; `nish:secret`'s
     // `wipe` has a body only the emitter can write (`src/emit-secret.ts`).
     if (looped) {
@@ -1915,7 +1939,7 @@ export class Emitter {
       }
       // WP32: a maybe `const` read by name is read where a test narrowed it to its value.
       if (this.table.isMaybe(local.type)) {
-        return this.maybeParts[maybeLocalIndex(this, local)].value
+        return this.narrowedRead(expr, local, this.maybeParts[maybeLocalIndex(this, local)].value)
       }
       const ty = this.llvm(local.type)
       const value = this.fn.emitValue(
@@ -1929,10 +1953,11 @@ export class Emitter {
   /**
    * A union variable read where a tag test narrowed it to one variant: the
    * slot holds the `%union.tagged*`, and the read is that variant's pointer,
-   * a `bitcast` that costs no instruction (docs/IR_COOKBOOK.md, unions).
+   * a `bitcast` that costs no instruction (docs/IR_COOKBOOK.md, unions). A
+   * `T | null` slot and a maybe `const`'s found value hold the same pointer.
    */
   narrowedRead(expr: Node, local: Local, value: string): string {
-    const declared = this.table.stripNull(local.type)
+    const declared = this.table.stripAbsent(local.type)
     const read = this.table.stripNull(intrinsicType(this.program, expr))
     if (!this.table.isUnion(declared) || !this.table.isStruct(read)) {
       return value
@@ -2577,4 +2602,17 @@ const foreignExtended = (abi: string, prefix: boolean): string => {
     return abi
   }
   return prefix ? `zeroext ${abi}` : `${abi} zeroext`
+}
+
+/** Appends the start and end of every loop under `node` to `spans`. */
+const collectLoopSpans = (node: Node, spans: i32[]): void => {
+  const k = node.kind
+  if (k === NodeKind.For || k === NodeKind.While || k === NodeKind.Do || k === NodeKind.ForOf) {
+    spans.push(node.start)
+    spans.push(node.end)
+    return
+  }
+  for (const child of node.children) {
+    collectLoopSpans(child, spans)
+  }
 }

@@ -8,16 +8,24 @@ function ownerOf(ownerMode: i64): i64 -> @ownerOf
 function typeOf(ownerMode: i64): i64 -> @typeOf
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0
+function shape(r: Result<i64, i32>): string -> @shape
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_str_concat nish_str_from_i32
+  stackSites=0 stackLocals=0
 function main(): i32 -> @nish_main [exported entry]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
-  sharedWrite: via nish_mkdir
-  calls: nish_arena_mark nish_arena_release nish_euid nish_is_executable nish_lstat_owner_mode nish_mkdir nish_print nish_str_from_i64 nish_write_file ownerOf typeOf
-  stackSites=1 stackLocals=0
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
+  sharedWrite: via nish_mkdir_status
+  calls: nish_arena_mark nish_arena_release nish_euid nish_is_executable nish_lstat_owner_mode_into nish_mkdir_status nish_print nish_write_file ownerOf shape typeOf
+  stackSites=3 stackLocals=0
   local +0:9 file: string (const)
   local +4:9 me: i64 (const)
-  local +6:9 om: i64 (const)
-  callee +8:15 ownerOf -> @ownerOf
-  callee +10:15 typeOf -> @typeOf
-  callee +11:15 typeOf -> @typeOf
-  local +14:9 highUid: i64 (const)
-  callee +15:15 ownerOf -> @ownerOf
+  local +6:9 answer: Result<i64, i32> (const)
+  local +11:9 om: i64 (const)
+  callee +12:15 ownerOf -> @ownerOf
+  callee +14:15 typeOf -> @typeOf
+  local +15:9 dir: Result<i64, i32> (const)
+  callee +16:29 typeOf -> @typeOf
+  local +19:9 highUid: i64 (const)
+  callee +20:15 ownerOf -> @ownerOf
+  callee +22:15 shape -> @shape
+  callee +23:15 shape -> @shape

@@ -64,16 +64,22 @@ Tag `release-3.4.20`, commit `f00dc919ca35b9756316e86c4777392de442f9b2`
 
 | Asset | Used by | sha256 |
 | --- | --- | --- |
-| `SDL3-3.4.20.tar.gz` | Linux (source) | `f3bb06f55bed9557227a700af2ea62e49497ebdf58037732a731a5fb3ef8581f` |
+| `SDL3-3.4.20.tar.gz` | Linux and Windows (source) | `f3bb06f55bed9557227a700af2ea62e49497ebdf58037732a731a5fb3ef8581f` |
 | `SDL3-3.4.20.tar.gz.sig` | its signature | `776200b5c71f8c0168c0e89d8fb78103623dc15e284e9daf0a0eceb4e43d5533` |
 | `SDL3-3.4.20.dmg` | macOS (framework) | `36b7e4cefcf7d55d227b3df5e686f8f33ab34193173a976445d1b57c80009e44` |
-| `SDL3-devel-3.4.20-mingw.tar.gz` | Windows (S10) | `d2d3bf3fb97a90b22e908a306d7362631ef1bab229d988fe6669595dc29cd9ed` |
 
 SDL publishes no Linux binary, so `fetch-gfx.sh` builds the tarball with
 SDL's own CMake (`cmake` and `ninja` are on the ubuntu runners) into
 `build/gfx/`, as a static library with the video drivers Linux needs
 (Wayland, X11) and the offscreen one the tests use. A user with a distro
 SDL 3.4 points `NISH_GFX_PREFIX` at it instead.
+
+Windows (S10) takes the same tarball, built on Linux with mingw-w64
+(`CMAKE_SYSTEM_NAME=Windows` and `x86_64-w64-mingw32-gcc`, `g++` and
+`windres`) into `build/gfx/windows-x86_64/`. SDL's
+`SDL3-devel-3.4.20-mingw.tar.gz`, which S1 pinned for this, ships only
+`SDL3.dll` and its import library, and a nish program links its libraries
+statically, so the pin is gone.
 
 ### What `std/gpu` hides of webgpu.h
 
@@ -226,6 +232,7 @@ the shim chains the matching source onto a `WGPUSurfaceDescriptor`:
 | macOS | `SDL_WINDOW_METAL`, `SDL_Metal_CreateView`, `SDL_Metal_GetLayer` (`SDL_metal.h:75`, `103`) | `WGPUSurfaceSourceMetalLayer` (`webgpu.h:3201`) |
 | Linux, Wayland | `SDL_PROP_WINDOW_WAYLAND_DISPLAY_POINTER`, `..._SURFACE_POINTER` (`SDL_video.h:1653`, `1654`) | `WGPUSurfaceSourceWaylandSurface` (`webgpu.h:3227`) |
 | Linux, X11 | `SDL_PROP_WINDOW_X11_DISPLAY_POINTER`, `..._X11_WINDOW_NUMBER` (`SDL_video.h:1662`, `1664`) | `WGPUSurfaceSourceXlibWindow` (`webgpu.h:3327`) |
+| Windows (S10) | `SDL_PROP_WINDOW_WIN32_HWND_POINTER`, `SDL_PROP_WINDOW_WIN32_INSTANCE_POINTER` | `WGPUSurfaceSourceWindowsHWND` |
 
 The shim reads the video driver SDL chose (`SDL_GetCurrentVideoDriver`) and
 takes the Wayland row or the X11 row from it. `wgpuSurfaceConfigure`
@@ -824,6 +831,11 @@ nothing.
 
 - **The hooks.** `App.setup` runs once after the GPU opens and declares the
   targets (`gfxTarget`, `gfxTargetScaled`) and shaders (`gfxShader`);
+  a target takes `GFX_FORMAT_RGBA16F` for HDR colour, and
+  `gfxTargetDepth` and `gfxTargetScaledDepth` declare one with a depth
+  attachment, which `gfxShaderDepth` lets a shader test
+  (`GFX_DEPTH_TEST`) or test and write (`GFX_DEPTH_TEST_WRITE`;
+  `GFX_DEPTH_OFF` is every other shader's mode);
   `App.scene` and `App.post` record a frame's passes.
 - **The frame.** `update` and `draw`; the scene hook; the sprites into the
   scene, kept when the scene hook recorded a pass into `GFX_TARGET_SCENE`
@@ -833,7 +845,7 @@ nothing.
   upscale of the presented target to the surface; the overlay last, at the
   surface's size and unstyled.
 - **The bindings.** One group 0 for every shader: 0 a linear sampler, 1 to 3
-  the targets `gfxBind` names, 4 a 64-byte uniform block read at a dynamic
+  the targets `gfxBind` names, 4 a 128-byte uniform block (64 bytes before §24) read at a dynamic
   offset (64 slots of 256 bytes, one per draw), 5 a nearest
   sampler. Entries `vs` and `fs`, no vertex buffer.
 - **The capacities.** 8 targets, 16 shaders and 65,536 bytes of WGSL, 256
@@ -1052,7 +1064,7 @@ allocates nothing.
   (`gfxDrawInstanced(shader, vertices, instances)`).
 - **The compute layout.** Group 0: storage `i` at `@binding(i)` as
   `var<storage, read_write>` for every storage the game declared (1 to
-  `GFX_MAX_STORAGES`, 8), and a 64-byte uniform block at `@binding(8)` read
+  `GFX_MAX_STORAGES`, 8), and a 128-byte uniform block (64 bytes before §24) at `@binding(8)` read
   at a dynamic offset. The shim builds it with
   `nishgfx_compute_pipeline_create_storage(device, shader, entry, count)`,
   which refuses a count outside 1 to 8. A shader reads any subset.
@@ -1658,9 +1670,12 @@ The sizes the build prints, under Linux Node 22's zlib at level 9:
   refuse an all-black frame and a frame of one colour;
 - that the page's sprites card fetches only `sprites.wasm` and its loader,
   runs it and draws a frame that is not blank, and that Escape ends it;
-- that with no WebGPU the page says so, disables every card, and a click
-  on a card enabled again fetches no module: the click reaches `run`'s
-  adapter guard, so the check fails with the guard deleted. No Chromium flag hides the API (macOS's Chromium
+- that with no WebGPU the page says so in `gfxSupport`'s advice
+  (`nish/page/gfx`, which tells no WebGPU, no adapter and no device apart and
+  words what the viewer can do for their browser), disables every card and
+  marks it "Needs WebGPU", and a click on a card enabled again fetches no
+  module: the click reaches `run`'s support guard, so the check fails with
+  the guard deleted. No Chromium flag hides the API (macOS's Chromium
   answers an adapter without the WebGPU flags), so that run removes
   `navigator.gpu` before the page's scripts run.
 
@@ -2042,7 +2057,7 @@ load, with no service worker and no reload.
 same-origin`, `Cross-Origin-Embedder-Policy: require-corp`,
 `Cross-Origin-Resource-Policy: same-origin`, `X-Content-Type-Options:
 nosniff` and a `Referrer-Policy`, and `Cache-Control` rules: `no-cache` on
-the page and `manifest.json`, an hour with a day's `stale-while-revalidate`
+the pages (`/`, `/*.html` and each demo's `/<demo>`) and `manifest.json`, an hour with a day's `stale-while-revalidate`
 on the `.wasm` and `.mjs` files and the shots. A splat matches
 slashes too and a path takes the headers of every rule it matches, joining
 a repeated name, so no path may match two `Cache-Control` rules.
@@ -2061,6 +2076,16 @@ involved; Workers Builds holds its own token. A run of
 `wrangler 4.172.1 dev` on this configuration answered `/`, `manifest.json`,
 `nish/page-gfx.mjs`, `swarm.wasm` and `shots/swarm.jpg` each with the
 `_headers` rules above and `_headers` itself with 404.
+
+**Each demo's address.** `build.mjs` writes `<demo>.html` beside
+`index.html` for each demo: the same page, with a title naming the demo and
+a link preview (`og:` and `twitter:` tags, its card's shot as the image, its
+canonical address `https://demos.nishlang.com/<demo>`). The host serves
+`/<demo>` from it, and `gallery.mjs` opens the demo the address names as the
+page loads. Opening a card moves the address to the demo's with
+`history.pushState`, Close and Escape move it back to `/`, and Back and
+Forward open or end the demo the address names. Each card links to its
+demo's address beside its source.
 
 **The old address.** `docs/site/demos/index.html` is a stub that sends
 `/demos/` and any path under it, with its query and fragment, to the same
@@ -2097,7 +2122,93 @@ rather than built in the workflow.
 - in Chromium, that the page served with those headers is cross-origin
   isolated with `SharedArrayBuffer` on its first load, registers no
   service worker and never requests `coi-sw.js`; its twin, served with no
-  headers, is not isolated and requests it.
+  headers, is not isolated and requests it;
+- that each `<demo>.html` is the gallery's page with a title and preview
+  naming the demo; its twin, one demo's page checked as another's, is
+  refused on all three;
+- in Chromium, that `/arena` opens the arena demo as the page loads, under
+  its own title, fetching only its module; that Close moves the address to
+  `/`, Back opens the demo again and another card moves the address to its
+  own; and that `/` opens no demo and fetches no module.
+
+## 24. Storage writes, a wide uniform and a pixel-ratio cap (gfx-neon-trails S2)
+
+Three additions a game with a CPU simulation and a phone screen needs.
+
+- **A storage write.** `gfxStorageWrite(storage, byteOffset, data, count)`
+  (`nish/gfx/pass`) copies the first `count` floats of `data` into the
+  frame's staging buffer, `GFX_PASS_WRITES` (`GFX_MAX_WRITE_FLOATS`, 65,536
+  floats a frame), and records a `GFX_OP_WRITE` command: the storage, the
+  byte offset, the first staged float and the count. The recorder refuses a
+  storage `gfxStorage` never declared, an offset below 0 or off a 4-byte
+  boundary, a count below 1 or over the array's length, a range past the
+  storage's last byte, a frame's floats past the cap, and a write recorded
+  after the frame's first `gfxDispatch` or `gfxPass`. A refusal answers
+  false and marks the frame not ready; nothing is clamped. Each replay
+  checks the record again (`gfxWriteDrawable` natively, `passesDrawable` on
+  the page) and makes one queue write per record before the frame's first
+  dispatch: `nishgfx_queue_write_f32_first` natively, through a scratch
+  array the runner made at setup, and `queue.writeBuffer` on the page,
+  straight from the module's memory. WebGPU applies a queue write before
+  the commands of a later submit, so the order rule is the recorder's.
+- **A wide uniform.** The per-draw block is 32 floats
+  (`GFX_PASS_UNIFORM_FLOATS`, `NISHGFX_PASS_UNIFORM_BYTES` 128), up from 16.
+  `gfxUniform` takes an index of 0 to 31. The binding's least size is 128
+  bytes, and a shader that declares `array<vec4<f32>, 4>` reads the first
+  64 of them, so no existing shader, layout or golden changes; one that
+  reads floats 16 to 31 declares `array<vec4<f32>, 8>`. The slots stay 256
+  bytes apart.
+- **A pixel-ratio cap.** `App.maxPixelRatio` (0, the default, is no cap)
+  caps the ratio the page backs the canvas at: `startGfx` reads it once
+  `start` returns, its own `maxPixelRatio` option wins, and
+  `canvasDeviceSize` and the resize observer both size the canvas from the
+  CSS box times the lesser of the cap and `devicePixelRatio`. A capped
+  resize does not take the browser's device-pixel box, which is uncapped.
+  Natively the setting is not read. A gallery row's `maxPixelRatio`
+  (`gallery-list.mjs`) becomes its card's `data-max-pixel-ratio`, which
+  `web/gallery.mjs` applies to its own backing size and hands to
+  `startGfx`; no demo sets one yet.
+- **A creation count.** `nishgfx_device_created(device, kind)` answers how
+  many buffers or textures the device has made, a count that holds at
+  `UINT32_MAX`; `App.buffersCreated` and `App.texturesCreated` read it
+  after each frame natively and stay 0 on `wasm32`, where the page owns the
+  device. A later stage's check reads it to show a steady frame makes none.
+
+The probes are `tests/gfx/passes-write.ts` (and its native runner,
+`passes-write-native.ts`) and `tests/gfx/start-ratio.mjs`; the checks and
+their mutants are in `tests/gfx/checks/write.js`, and the bounds they hold
+are in [`docs/security/gfx.md`](security/gfx.md).
+
+## 25. Windows (S10)
+
+`nish link --target x86_64-w64-windows-gnu` (WP79) links a program that
+calls `runtime/gfx/` against `build/gfx/windows-x86_64/`, which
+`scripts/fetch-gfx.sh --target x86_64-w64-windows-gnu` fills: wgpu-native's
+mingw build (§1) and SDL built from source with mingw-w64 (§1).
+`NISH_GFX_PREFIX` overrides the prefix, as on the other platforms. The link
+adds `-lSDL3 -lwgpu_native` and the Windows libraries the two call
+(`ws2_32`, `userenv`, `ntdll`, `gdi32`, `ole32`, `winmm`, `imm32`, `version`,
+`uuid`, and mingw-w64's `pthread`), found by linking until nothing was left
+unresolved.
+
+Two things differ from the Linux link. The shim's objects go ahead of the
+program's units: the compiler gives every module a weak `nishPageGfxPresent`,
+and lld's COFF LTO reports it and the shim's strong one as a duplicate symbol
+unless the strong one is seen first. And the surface comes from the window's
+`HWND` and `HINSTANCE` (§3), under `#elif defined(_WIN32)` in the shim.
+
+The executable imports only DLLs Windows ships: `tests/gfx/windows.js` reads
+each one's import table with `llvm-readobj --coff-imports` and fails on any
+other name. It imports no `d3d12.dll` or `dxgi.dll`: wgpu-native loads
+Direct3D 12 when the program runs. The `gfx windows` section of
+`tests/run.js` cross-links the triangle, the clear example and the offscreen
+sprites test on Linux; CI's `gfx windows cross-link` job runs it on ubuntu and
+hands the three executables to `gfx (windows-latest, WARP)`, which runs them
+with `tests/gfx/windows-readback.mjs` on a hosted Windows runner (no GPU, so
+DX12 is WARP's): the triangle's and the sprites' offscreen readbacks against
+the same pixels as the Linux checks, and the clear example in a window: the
+window opens, the surface is configured and the program exits 0. Whether a
+frame reached the screen is not checked.
 
 ## Stages
 
@@ -2112,7 +2223,7 @@ rather than built in the workflow.
 | S7 | `runtime/page-gpu.mjs`, `nish/page/gpu`: WebGPU objects in `HostTable`s, one import per call (§5). |
 | S8 | `std/gfx`: `runApp`, input, `SpriteBatch`, the framebuffer. |
 | S9 | `std/gfx/scale.ts`, the present modes, `bench/gfx-sprites`, `bench/gfx-idle` and their budgets. |
-| S10 | Windows, on WP79. |
+| S10 | Windows, on WP79: `fetch-gfx.sh --target x86_64-w64-windows-gnu`, the Windows link, the `HWND` surface, the cross-link and the WARP readback in CI (§25). |
 | S11 | Compute: `ComputePipeline`, `ComputePass` and its dispatch, storage buffers, and `Buffer.readInto` natively through a staging buffer and a bounded map wait, and on a page through `takeRead` in `runGpu`'s `after` export; `examples/gfx/compute.ts` natively and `examples/gfx/compute-page.ts` on a page, both running `examples/gfx/saxpy.ts`. |
 | S12 | `examples/gfx/demos/`: the demo harness, its `--bench` line and the HUD; `frameScale`, `framePresentMode`, `frameRefreshHz`, `frameTimeMs`, `adapterName` and `stopApp` (§11). |
 | S12b | `std/gfx/pass.ts`: a game's own WGSL passes into the scene and a post chain into the surface, replayed natively and on a page (§12). |

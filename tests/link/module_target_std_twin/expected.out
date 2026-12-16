@@ -8,4 +8,13 @@ PASS  a pair that agrees is not refused natively
 PASS  a drifted pair is refused under wasm32
 PASS  a drifted pair is refused natively
 PASS  a module with no twin is never compared
-module_target_std_twin: 10 passed, 0 failed, 0 skipped
+PASS  a Windows build reads the Windows twin's file
+PASS  a Windows build names the module by the Windows twin
+PASS  a native build keeps the file of a module with a Windows twin
+PASS  a wasm32 build keeps the file of a module with only a Windows twin
+PASS  a Windows build reads a wasm32-twinned module's own file
+PASS  a Windows pair that agrees is not refused under Windows
+PASS  a drifted Windows pair is refused under Windows
+PASS  the refusal names the Windows target
+PASS  a drifted Windows pair is refused natively
+module_target_std_twin: 19 passed, 0 failed, 0 skipped

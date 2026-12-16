@@ -183,6 +183,10 @@ likely to add to it:
   `nish` does not build it. What your program computes does not change. A
   binary built with it **crashes with `SIGILL` on a CPU without AVX2**, so use it only for binaries
   that stay on machines you know; ship anything else without it.
+  A wasm module's counterparts, `--cpu simd128` and `--opt speed`, are
+  `scripts/build.sh` flags that `nish` does not take yet:
+  [Interop](interop.md#in-a-browser) covers them and SIMD's
+  browser requirement.
 - **`--debug-arena`** — links a runtime that catches a stale reference to
   arena memory. Every allocation gets memory pages of its own, and when the
   scope that made it ends, those pages are made unreadable and never handed
@@ -217,6 +221,12 @@ likely to add to it:
   `perf buildid-cache -a app.debug` match the shipped `app` with the DWARF
   in `app.debug`, and source lines come back for it. (`strip -g` keeps the
   symbol table, so function names resolve without the debug file.)
+
+  A wasm module built with `-g` (`--profile wasi` here, and `scripts/build.sh
+  -g` with `wasm` or `wasm-host`) keeps its `name` section and its DWARF, so a
+  V8 CPU profile and the browser's devtools name each function instead of
+  showing `wasm-function[N]`. A module built without `-g` has neither:
+  [Profiling a wasm module](interop.md#profiling-a-wasm-module).
 - **`--number-mode f64`** — makes a bare `number` a 64-bit float rather than
   the default `i32`. Code that spells its widths (`i32`, `f64`) means the same
   thing in both modes. [`--compat`](compat.md) implies it.

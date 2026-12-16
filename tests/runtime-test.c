@@ -1159,7 +1159,7 @@ static void test_poll(void) {
 int ftruncate(int, off_t);
 int symlink(const char *, const char *);
 
-nish_array *nish_read_file_bytes(const nish_str *);
+int32_t nish_read_bytes(const nish_str *, nish_array **);
 nish_array *nish_readdir(const nish_str *);
 _Bool nish_is_dir(const nish_str *);
 _Bool nish_mkdir(const nish_str *);
@@ -1530,15 +1530,18 @@ static void test_security(void) {
   mkdir(dir, 0777);
 
   /* RT-1: a file of 2^31 bytes (sparse, so it costs no disk) is unreadable:
-     null from readFileBytesSync, and EFBIG from readFileSync. Under i32 mode
+     EFBIG from readBytesSync and from readFileSync. Under i32 mode
      its length would read back as -2^31. */
   snprintf(path, sizeof path, "%s/big.bin", dir);
   int big = open(path, O_WRONLY | O_CREAT | O_TRUNC, 0644);
   sec_check(big >= 0 && ftruncate(big, 2147483648LL) == 0, "RT-1", "a sparse 2^31-byte file could not be made");
   close(big);
   pid_t child = fork();
-  if (child == 0) _exit(nish_read_file_bytes(lit(path)) == NULL ? 0 : 3);
-  sec_check(sec_status(child) == 0, "RT-1", "readFileBytesSync of a 2^31-byte file was not null");
+  if (child == 0) {
+    nish_array *bytes = NULL;
+    _exit(nish_read_bytes(lit(path), &bytes) == EFBIG && bytes == NULL ? 0 : 3);
+  }
+  sec_check(sec_status(child) == 0, "RT-1", "readBytesSync of a 2^31-byte file was not EFBIG");
   nish_str *unread = NULL;
   sec_check(nish_read_file(lit(path), &unread) == EFBIG, "RT-1", "readFileSync of a 2^31-byte file was not EFBIG");
   unlink(path);
@@ -1630,7 +1633,8 @@ static void test_security(void) {
   size_t n = strlen(path);
   memcpy(path + n, "\0.png", 6);
   nish_str *nul = nish_str_new(path, n + 5);
-  sec_check(nish_read_file_bytes(nul) == NULL, "RT-3", "readFileBytesSync read the file before the NUL");
+  nish_array *nul_bytes = NULL;
+  sec_check(nish_read_bytes(nul, &nul_bytes) != 0 && nul_bytes == NULL, "RT-3", "readBytesSync read the file before the NUL");
   sec_check(isnan(nish_stat_mtime(nul)), "RT-3", "statMtimeSync answered for the file before the NUL");
   nish_str *nul_dir = nish_str_new("build\0x", 7);
   sec_check(!nish_is_dir(nul_dir), "RT-3", "isDirectorySync answered for the directory before the NUL");
@@ -2298,9 +2302,9 @@ int main(void) {
     assert(nish_json_put_string(buf, 1, 0, NULL, 0, 0) == -1);
   }
 
-  /* nish_json_put_string across its walks: every length 0..64 and 128, 1K,
+  /* nish_json_put_string across its walks: every length 0..96 and 128, 1K,
      4K and 8K, plain and with one quote, backslash, control or high byte at
-     each position (every 61st past 64), against a byte-at-a-time encoder
+     each position (every 61st past 96), against a byte-at-a-time encoder
      here. With room to the byte it answers that end; one byte short it
      answers -1, and no byte past `len` moves. tests/simd/byte-runs.c runs
      the same rows through each walk on its own. */
@@ -2309,10 +2313,10 @@ int main(void) {
     static uint8_t src[MAX], want[OUT], got[OUT];
     static const int lens[] = {128, 1024, 4096, 8192};
     static const uint8_t kinds[] = {'"', '\\', 0x00, 0x08, 0x1f, 0x7f, 0x80, 0xff};
-    for (int li = 0; li < 65 + 4; li++) {
-      int n = li < 65 ? li : lens[li - 65];
+    for (int li = 0; li < 97 + 4; li++) {
+      int n = li < 97 ? li : lens[li - 97];
       for (int k = -1; k < (int)sizeof kinds; k++) {
-        for (int p = 0; p < (k < 0 ? 1 : n); p += (n > 64 ? 61 : 1)) {
+        for (int p = 0; p < (k < 0 ? 1 : n); p += (n > 96 ? 61 : 1)) {
           for (int i = 0; i < n; i++) src[i] = (uint8_t)('a' + i % 26);
           if (k >= 0) src[p] = kinds[k];
           int32_t w = 0;

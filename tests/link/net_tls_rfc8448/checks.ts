@@ -81,6 +81,7 @@ import {
   rfc8448ServerHandshakeKey,
   rfc8448ServerHandshakeTraffic,
   rfc8448ServerHello,
+  rfc8448ServerEphemeral,
   rfc8448ServerPrivate,
   rfc8448ServerRandom,
 } from "./trace";
@@ -123,7 +124,7 @@ export const rfc8448Config = (): TlsServerConfig => {
 
 /** A server with the trace's randomness injected. */
 export const rfc8448Server = (): TlsServer =>
-  new TlsServer(rfc8448Config(), rfc8448ServerRandom(), rfc8448ServerPrivate());
+  new TlsServer(rfc8448Config(), rfc8448ServerRandom(), rfc8448ServerEphemeral());
 
 /** `"TLS 1.3, server CertificateVerify"`'s bytes as hex. */
 const CERTIFICATE_VERIFY_CONTEXT_HEX: string =

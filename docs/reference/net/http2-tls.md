@@ -29,6 +29,7 @@ const start = (loop: i32, tlsConfig: TlsServerConfig): Http2TlsServer => {
   return new Http2TlsServer(tlsConfig, new Http2Config(), listener, 64);
 };
 // When the listener's token comes back:
+// `random` is 32 bytes and `key` 64 (`TLS_SERVER_EPHEMERAL_SIZE`).
 const admit = (loop: i32, server: Http2TlsServer, random: u8[], key: u8[]): void => {
   if (crypto.getRandomValues(random).isErr()) { return; } // no entropy: leave it queued
   if (crypto.getRandomValues(key).isErr()) { return; }

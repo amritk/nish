@@ -660,8 +660,7 @@ function segments(buf: u8[], side: i32): i64 -> @segments
   callee +14:12 kernel -> @kernel
   callee +16:12 wordSkip -> @wordSkip
 function text(wide: u32): u8[] -> @text
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
-  calls: nish_panic_overflow
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0
   local +0:9 buf: u8[] (const)
   local +1:7 x: u32 (let)

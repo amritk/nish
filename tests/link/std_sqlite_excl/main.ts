@@ -17,7 +17,7 @@
 // connection keeps its shared lock, so the same steps leave it held. Between
 // the two, a URI's `vfs=unix` wins over the argument "unix-excl".
 import { OPEN_CREATE, OPEN_READWRITE, OPEN_URI, SQLITE_BUSY, SQLITE_MISUSE, openDatabase } from "nish/sqlite";
-import { readFileBytesSync } from "nish:fs";
+import { readBytesSync } from "nish:fs";
 import { platform, spawnSync } from "nish:process";
 
 const PATH: string = "build/test/std_sqlite_excl.db";
@@ -25,15 +25,14 @@ const EXCL: string = "file:build/test/std_sqlite_excl.db?vfs=unix-excl";
 
 /** This program's path, for running it again. */
 const selfPath = (): string => {
-  const exe: string | null = platform === "linux" ? realpathSync("/proc/self/exe") : null;
-  return exe !== null ? exe : process.argv[0];
+  return platform === "linux" ? realpathSync("/proc/self/exe").unwrapOr(process.argv[0]) : process.argv[0];
 };
 
 const remove = (): void => {
   spawnSync(["rm", "-f", PATH, `${PATH}-wal`, `${PATH}-shm`, `${PATH}-journal`]);
 };
 
-const exists = (path: string): boolean => readFileBytesSync(path) !== null;
+const exists = (path: string): boolean => readBytesSync(path).isOk();
 
 /** The second process: open the file on the default VFS and read it. 0 when the read answers `want`. */
 const child = (want: i32): i32 => {

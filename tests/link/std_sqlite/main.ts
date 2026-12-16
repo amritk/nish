@@ -21,8 +21,7 @@ import {
   openDatabase,
   sqliteVersion,
 } from "nish/sqlite";
-import { readFileBytesSync } from "nish:fs";
-import { spawnSync } from "nish:process";
+import { readBytesSync, unlinkSync } from "nish:fs";
 
 const opens = (t: Suite): void => {
   t.ok("version", sqliteVersion().startsWith("3."));
@@ -41,7 +40,7 @@ const opens = (t: Suite): void => {
     t.fail("open: a missing directory is CANTOPEN", "it opened");
   }
   const absent = "build/std_sqlite_absent.db";
-  spawnSync(["rm", "-f", absent]);
+  unlinkSync(absent).isOk();
   const gone = openDatabase(absent, OPEN_READONLY);
   if (gone.isErr()) {
     t.eqI32("open: READONLY of a missing file is CANTOPEN", gone.error.code, 14);
@@ -49,7 +48,7 @@ const opens = (t: Suite): void => {
   } else {
     t.fail("open: READONLY of a missing file is CANTOPEN", "it opened");
   }
-  t.ok("open: READONLY makes no file", readFileBytesSync(absent) === null);
+  t.ok("open: READONLY makes no file", readBytesSync(absent).isErr());
   const ro = openDatabase(":memory:", OPEN_READONLY);
   if (ro.isOk()) {
     t.pass("open: READONLY");
@@ -261,7 +260,10 @@ const reads = (t: Suite, db: Database): void => {
 /** A file database, so the pragmas answer what a file connection does. */
 const files = (t: Suite): void => {
   const path = "build/std_sqlite_wal.db";
-  spawnSync(["rm", "-f", path, `${path}-wal`, `${path}-shm`]);
+  // nish:fs, not a spawned `rm`, so the program runs on Windows too.
+  for (const file of [path, `${path}-wal`, `${path}-shm`]) {
+    unlinkSync(file).isOk();
+  }
   const opened = openDatabase(path, OPEN_READWRITE | OPEN_CREATE);
   if (opened.isErr()) {
     t.fail("open: a file", opened.error.message);
@@ -292,10 +294,19 @@ const files = (t: Suite): void => {
     } else {
       t.fail("pragma: WAL outlives the connection", "it did not run");
     }
+    const row = again.value.prepare("SELECT x FROM f");
+    if (row.isOk() && row.value.step().isOk()) {
+      t.eqI64("select: the row outlives the connection", row.value.columnI64(0), toI64(1));
+      t.ok("finalize: the select", row.value.finalize().isOk());
+    } else {
+      t.fail("select: the row outlives the connection", "it did not run");
+    }
     t.ok("close: the file again", again.value.close().isOk());
   }
-  spawnSync(["rm", "-f", path, `${path}-wal`, `${path}-shm`]);
-  t.ok("the file database is removed", readFileBytesSync(path) === null);
+  for (const file of [path, `${path}-wal`, `${path}-shm`]) {
+    unlinkSync(file).isOk();
+  }
+  t.ok("the file database is removed", readBytesSync(path).isErr());
 };
 
 /** One statement prepared once and run 1,000 times, rebound each time. */

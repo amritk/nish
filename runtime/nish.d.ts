@@ -526,8 +526,8 @@ interface StringConstructor {
    * is that character, and a range that cuts one is bytes that are not a valid
    * string. Natively the string's bytes are the array's, so `write` or
    * `writeFileSync` sends any bytes back out unchanged; bytes that are not text
-   * go out through `writeBytes` and `writeFileBytesSync`, which agree on every
-   * host. Capability: none.
+   * go out through `writeBytes` and `writeFileSync(path, bytes)`, which agree
+   * on every host. Capability: none.
    *
    * @param bytes the buffer to read.
    * @param start the first byte taken.
@@ -934,29 +934,29 @@ declare function secureZero(bytes: u8[]): void;
 /**
  * One `lstat` of `path`, so a symbolic link answers for itself and not for what
  * it names: the owner's uid in the high 32 bits and `st_mode` (the file type
- * and the permission bits) in the low 32, or -1 when the path does not resolve
- * or holds a NUL (#386). Both come out of one `lstat`, so they describe the
- * same file however the path changes in between.
+ * and the permission bits) in the low 32 (#386). Both come out of one `lstat`,
+ * so they describe the same file however the path changes in between.
  *
- * Take them apart with `(om >> 32) & 0xffffffff` (the owner) and `om & 0xfff`
- * (the permission bits) or `om & 0xf000` (the type: `0x8000` a regular file,
- * `0x4000` a directory, `0xa000` a symbolic link). The mask on the owner is not
- * optional: a uid of 2^31 or more fills bit 63, which `>>` on an `i64` copies
- * down, so `om >> 32` alone answers a negative owner that never equals
- * `geteuid()`.
+ * Take the `Ok` value apart with `(om >> 32) & 0xffffffff` (the owner) and
+ * `om & 0xfff` (the permission bits) or `om & 0xf000` (the type: `0x8000` a
+ * regular file, `0x4000` a directory, `0xa000` a symbolic link). The mask on the
+ * owner is not optional: a uid of 2^31 or more fills bit 63, which `>>` on an
+ * `i64` copies down, so `om >> 32` alone answers a negative owner that never
+ * equals `geteuid()`.
  *
- * The answer is an `i64` in both number modes, and an `i32` variable is refused
- * rather than truncated (`` Cannot initialize i32 variable `om` with i64 ``).
- * It takes a `string` path and exactly one argument. A wasm32 build is refused,
- * with `` `lstatOwnerModeSync` reaches the operating system, and a wasm32 build
- * has none to reach ``. Under Node the runtime shim packs `fs.lstatSync`'s
- * `uid` and `mode` the same way as a BigInt. It is a global, not a `nish:`
- * export. Capability: fs.read.
+ * The `Ok` value is an `i64` in both number modes. It takes a `string` path and
+ * exactly one argument, and a result the program drops is refused. A wasm32
+ * build is refused, with `` `lstatOwnerModeSync` reaches the operating system,
+ * and a wasm32 build has none to reach ``. Under Node the runtime shim packs
+ * `fs.lstatSync`'s `uid` and `mode` the same way as a BigInt. It is a global,
+ * not a `nish:` export. Capability: fs.read.
  *
  * @param path the path to stat, not followed through a final link.
- * @returns `(uid << 32) | st_mode`, or -1.
+ * @returns `Ok` of `(uid << 32) | st_mode`, or `Err` of the errno the `lstat`
+ *   set: `Err(2)` ENOENT for a missing path or one holding a NUL, `Err(20)`
+ *   ENOTDIR for a plain file as a parent, `Err(13)` EACCES.
  */
-declare function lstatOwnerModeSync(path: string): i64;
+declare function lstatOwnerModeSync(path: string): Result<i64, i32>;
 /**
  * The effective user id, the one to compare an owner from `lstatOwnerModeSync`
  * with; compare it with `(om >> 32) & 0xffffffff`. The answer is an `i64` in
@@ -1243,23 +1243,6 @@ declare function panic(message: string): never;
  */
 declare function readFileSync(path: string): Result<string, i32>;
 /**
- * The file's bytes as they are on disk — nothing assumes UTF-8, so a zero byte,
- * a byte of 0x80 or above and an invalid sequence all come back unchanged, and
- * `length` is the file's size — or `null` for exactly the paths
- * `readFileSync` answers an `Err` for: missing, a directory, a parent that
- * cannot be searched. The array is an ordinary arena
- * `u8[]` with `length === capacity`, narrowed with `if (b !== null)`. A file
- * longer than 2^31 - 1 bytes is one it cannot read. A `wasm32` build has no file
- * I/O and so no `readFileBytesSync`. Under Node the answer is
- * `Array.from(fs.readFileSync(path))` or `null`. Capability: fs.read.
- *
- * @deprecated Use `readBytesSync`, which answers the same bytes as a `Result`
- *   with the errno this drops.
- * @param path the file to read.
- * @returns its bytes, or `null`.
- */
-declare function readFileBytesSync(path: string): u8[] | null;
-/**
  * The file's bytes as they are on disk: nothing assumes UTF-8, so a zero byte,
  * a byte of 0x80 or above and an invalid sequence all come back unchanged, and
  * `length` is the file's size. A path it cannot read answers the errno
@@ -1280,53 +1263,57 @@ declare function readBytesSync(path: string): Result<u8[], i32>;
 /**
  * Open a regular file to read a window at a time (WP44): read-only,
  * close-on-exec and non-blocking, so a FIFO or a device never waits. A
- * directory is refused with `-21` and any other kind that is not a regular
- * file with `-22`, the descriptor closed again first. Pair it with `fileClose`
- * in a `try`/`finally`. A freestanding `wasm32` build refuses the call (NL2718);
- * `--profile wasi` reads through WASI. Capability: fs.read.
+ * directory is refused with `Err(21)` and any other kind that is not a regular
+ * file with `Err(22)`, the descriptor closed again first. Pair it with
+ * `fileClose` in a `try`/`finally`. A result the program drops is refused. A
+ * freestanding `wasm32` build refuses the call (NL2718); `--profile wasi` reads
+ * through WASI. Capability: fs.read.
  *
  * @param path the file to open; a NUL in it is refused as a missing path is.
- * @returns a descriptor (`>= 0`), or the negated Linux errno: `-2` ENOENT,
- *   `-13` EACCES, `-20` ENOTDIR, `-21` EISDIR, `-22` EINVAL for a FIFO or
- *   device, `-6` ENXIO for a socket, `-23` ENFILE, `-24` EMFILE, `-36`
- *   ENAMETOOLONG, `-40` ELOOP; anything else is `-5` EIO.
+ * @returns `Ok` of a descriptor (`>= 0`), or `Err` of a positive Linux errno:
+ *   `2` ENOENT, `13` EACCES, `20` ENOTDIR, `21` EISDIR, `22` EINVAL for a FIFO
+ *   or device, `6` ENXIO for a socket, `23` ENFILE, `24` EMFILE, `36`
+ *   ENAMETOOLONG, `40` ELOOP; anything else is `5` EIO.
  */
-declare function fileOpen(path: string): i32;
+declare function fileOpen(path: string): Result<i32, i32>;
 /**
  * Read up to `len` bytes from byte `pos` of the file into `buf[off .. off +
  * len)`, without moving any shared offset (`pread`). The window is checked as
  * `buf.slice` checks it and panics the same way when it falls outside `buf`.
- * The array is never grown: memory follows the window. Capability: fs.read.
+ * The array is never grown: memory follows the window. A result the program
+ * drops is refused. Capability: fs.read.
  *
  * @param fd a descriptor from `fileOpen`.
  * @param buf the array the bytes land in; its length is unchanged.
  * @param off where in `buf` the first byte lands.
  * @param len the most bytes to read.
  * @param pos the file offset to read from, an `i64`.
- * @returns the bytes read, `0` at end of file (and for a `len` of `0`, even on
- *   a closed or negative descriptor), or a negative errno: `-22`
- *   EINVAL for a negative `pos` or one where `pos + len` overflows, `-9` EBADF
- *   for a closed or negative descriptor, `-21` EISDIR, `-29` ESPIPE; anything
- *   else is `-5` EIO.
+ * @returns `Ok` of the bytes read, `Ok(0)` at end of file (and for a `len` of
+ *   `0`, even on a closed or negative descriptor), or `Err` of a positive errno:
+ *   `22` EINVAL for a negative `pos` or one where `pos + len` overflows, `9`
+ *   EBADF for a closed or negative descriptor, `21` EISDIR, `29` ESPIPE;
+ *   anything else is `5` EIO.
  */
-declare function fileReadAt(fd: i32, buf: u8[], off: i32, len: i32, pos: i64): i32;
+declare function fileReadAt(fd: i32, buf: u8[], off: i32, len: i32, pos: i64): Result<i32, i32>;
 /**
  * The file's size in bytes now, from `fstat`: a file may grow or shrink between
- * this and a read, which then answers what is there. Capability: fs.read.
+ * this and a read, which then answers what is there. A result the program drops
+ * is refused. Capability: fs.read.
  *
  * @param fd a descriptor from `fileOpen`.
- * @returns the size, an `i64` past 2^31 when the file is, or a negative errno
- *   (`-9` EBADF for a closed descriptor).
+ * @returns `Ok` of the size, an `i64` past 2^31 when the file is, or `Err` of a
+ *   positive errno (`Err(9)` EBADF for a closed descriptor).
  */
-declare function fileSize(fd: i32): i64;
+declare function fileSize(fd: i32): Result<i64, i32>;
 /**
- * Close a descriptor `fileOpen` gave. A second close answers `-9`, unless the
- * number has been handed out again since, so close once. Capability: fs.read.
+ * Close a descriptor `fileOpen` gave. A second close answers `Err(9)`, unless
+ * the number has been handed out again since, so close once. A result the
+ * program drops is refused. Capability: fs.read.
  *
  * @param fd a descriptor from `fileOpen`.
- * @returns `0`, or a negative errno (`-9` EBADF).
+ * @returns `Ok`, or `Err` of a positive errno (`Err(9)` EBADF).
  */
-declare function fileClose(fd: i32): i32;
+declare function fileClose(fd: i32): Result<void, i32>;
 /**
  * The file's contents replaced by `data`, created at 0644 when missing. A
  * symbolic link as the last component of the path is refused rather than
@@ -1394,93 +1381,33 @@ declare function writeFileSync(path: string, data: string, mode: i32): Result<vo
  */
 declare function appendFileSync(path: string, data: string): Result<void, i32>;
 /**
- * The file's contents replaced by `bytes`, created at 0644 when missing, the
- * array's bytes written as they are: `readFileBytesSync`'s other half. A
- * symbolic link as the last component is refused, as for `writeFileSync`.
- * Never an exit and never a panic. A `wasm32` build refuses it.
- * Capability: fs.write.
- *
- * @deprecated Use `writeFileSync(path, bytes)`, which answers a `Result`.
- * @param path the file to write.
- * @param bytes its new contents.
- * @returns the byte count (`bytes.length`), or a negative errno: `-2` ENOENT
- *   for a missing directory, `-13` EACCES, `-21` EISDIR, `-40` ELOOP for the
- *   refused link, `-22` EINVAL for a NUL in `path`.
- */
-declare function writeFileBytesSync(path: string, bytes: readonly u8[]): i32;
-/**
  * `rename(2)`: `from` takes the name `to`, replacing a file already there in
  * one step on one file system, so a reader sees the old file or the new one and
  * never neither — write a temporary next to the target, then rename it over.
- * Never a panic. A `wasm32` build refuses it. Capability: fs.write.
+ * Never a panic, and a result the program drops is refused. A `wasm32` build
+ * refuses it. Capability: fs.write.
  *
  * @param from the name moved.
  * @param to the name it takes.
- * @returns 0, or a negative errno: `-2` ENOENT for a missing `from`, `-18`
- *   EXDEV when the two are on different file systems (nothing is copied: write
- *   the temporary in the target's directory), `-21` EISDIR or `-20` ENOTDIR for
- *   a file against a directory, `-22` EINVAL for a NUL in either path.
+ * @returns `Ok`, or `Err` of a positive errno: `Err(2)` ENOENT for a missing
+ *   `from`, `Err(18)` EXDEV when the two are on different file systems (nothing
+ *   is copied: write the temporary in the target's directory), `Err(21)` EISDIR
+ *   or `Err(20)` ENOTDIR for a file against a directory, `Err(22)` EINVAL for a
+ *   NUL in either path.
  */
-declare function renameSync(from: string, to: string): i32;
+declare function renameSync(from: string, to: string): Result<void, i32>;
 /**
  * `unlink(2)`: the name `path` removed, and a symbolic link itself rather than
  * what it names. A directory is refused, not removed, with no fallback to
- * `rmdir`. Never a panic. A `wasm32` build refuses it. Capability: fs.write.
+ * `rmdir`. Never a panic, and a result the program drops is refused. A `wasm32`
+ * build refuses it. Capability: fs.write.
  *
  * @param path the name to remove.
- * @returns 0, or a negative errno: `-2` ENOENT for a missing path, `-21` EISDIR
- *   on Linux or `-1` EPERM where the kernel answers so, for a directory, `-22`
- *   EINVAL for a NUL in `path`.
+ * @returns `Ok`, or `Err` of a positive errno: `Err(2)` ENOENT for a missing
+ *   path, `Err(21)` EISDIR on Linux or `Err(1)` EPERM where the kernel answers
+ *   so, for a directory, `Err(22)` EINVAL for a NUL in `path`.
  */
-declare function unlinkSync(path: string): i32;
-/**
- * `writeFileSync` with an explicit `mode`: the file is exactly `mode` (`0o600`
- * for a secret) before a byte of `data` is in it, whatever the umask or a file
- * already there had. The open passes `mode` and an `fchmod(2)` sets it before
- * the first byte is written, so the umask cannot widen it, a file that already
- * existed at 0644 is narrowed before it holds the new contents, and no reader
- * that opens it afterwards finds the secret under the old mode.
- *
- * A descriptor opened before, while the file was wider, is not revoked and
- * still reads what is written. A symbolic link at the path is refused (-40),
- * its target untouched. The file is truncated and written in place, so a crash
- * or a failed write leaves it empty or partial, and a file this process may
- * write but does not own is emptied before the mode change answers -1
- * (`EPERM`).
- *
- * For a file that must be the old one or the new one, write a temporary name
- * beside the target with this and move it over with `renameSync`. Never an exit
- * and never a panic. A `wasm32` build refuses it, and a WASI build answers
- * `-ENOSYS`, as WASI has no file modes to set. Capability: fs.write.
- *
- * @deprecated Use `writeFileSync(path, data, mode)`, which answers a `Result`.
- * @param path the file to write.
- * @param data its new contents.
- * @param mode the file's mode, 0..0o777.
- * @returns the byte count, or a negative errno: -22 for a mode outside
- *   0..0o777, the setuid, setgid and sticky bits included (they are refused, not
- *   applied), or a NUL in `path`; `-2` ENOENT for a missing directory; `-13`
- *   EACCES; -40 for the refused link.
- */
-declare function writeFileSyncMode(path: string, data: string, mode: i32): i32;
-/**
- * `data` in a new file of exactly `mode` (set as for `writeFileSyncMode`),
- * created only if nothing is at `path` (`O_CREAT | O_EXCL`): -17 EEXIST when any
- * name is, a dangling symbolic link included, which is never followed. Of
- * several processes racing for one path exactly one succeeds, so it takes a
- * lock: create it, and `unlinkSync` it to release. A write that fails after the
- * create removes the file, so a failed create never leaves a half-written lock
- * behind. Never an exit and never a panic. A `wasm32` build refuses it, and a
- * WASI build answers `-ENOSYS`. Capability: fs.write.
- *
- * @deprecated Use `createFileSync`, which answers a `Result`.
- * @param path the file to create.
- * @param data its contents.
- * @param mode the file's mode, 0..0o777.
- * @returns the byte count, or a negative errno as for `writeFileSyncMode`, `-17`
- *   when something is already at `path`.
- */
-declare function createFileExclusiveSync(path: string, data: string, mode: i32): i32;
+declare function unlinkSync(path: string): Result<void, i32>;
 /**
  * `data` in a new file of exactly `mode` (set as the mode form of
  * `writeFileSync` sets it), created only if nothing is at `path` (`O_CREAT |
@@ -1503,30 +1430,34 @@ declare function createFileSync(path: string, data: string, mode: i32): Result<v
 /**
  * `mkdir(2)` of one level, made with `mode` less the umask (`0o700` is exact
  * under any umask that leaves the owner's bits, as every usual one does; a
- * wider mode may come out narrower). A path already there is -17 EEXIST and its
- * mode is left as it was, never changed. Never a panic. A `wasm32` build refuses
- * it, and a WASI build answers `-ENOSYS`. Capability: fs.write.
+ * wider mode may come out narrower). `Ok` only when this call made it: a path
+ * already there, a directory included, is `Err(17)` EEXIST and its mode is left
+ * as it was, never changed. Never a panic, and a result the program drops is
+ * refused. A `wasm32` build refuses it, and a WASI build answers `Err` of
+ * ENOSYS. Capability: fs.write.
  *
  * @param path the directory to make.
  * @param mode its mode before the umask, 0..0o777.
- * @returns 0, or a negative errno: `-2` ENOENT for a missing parent; -22 for a
+ * @returns `Ok`, or `Err` of a positive errno: `Err(17)` EEXIST for any path
+ *   already there, `Err(2)` ENOENT for a missing parent, `Err(22)` EINVAL for a
  *   mode outside 0..0o777 (the sticky, setuid and setgid bits included) or a NUL
  *   in `path`.
  */
-declare function mkdirSyncMode(path: string, mode: i32): i32;
+declare function mkdirSyncMode(path: string, mode: i32): Result<void, i32>;
 /**
  * One directory, not recursive, mode `0777 & ~umask`, exactly like Node's
  * `fs.mkdirSync(p)` with no options, so a missing parent is a failure and not a
- * reason to create it. Answers a value where it could have exited, so a program
- * can turn the failure into its own diagnostic. `isDirectorySync` is the `stat`
- * half of it. Capability: fs.write.
+ * reason to create it. `Ok` when a directory exists at `path` once the call
+ * returns, whether this call made it or it was already there. A result the
+ * program drops is refused. `isDirectorySync` is the `stat` half of it.
+ * Capability: fs.write.
  *
  * @param path the directory to make.
- * @returns `true` when a directory exists at `path` once the call returns,
- *   whether this call created it or it was already there; `false` for every
- *   other outcome, a plain file at `path` included.
+ * @returns `Ok`, or `Err` of the errno of the `mkdir` that failed: `Err(17)`
+ *   EEXIST for a plain file at `path`, `Err(2)` ENOENT for a missing parent or a
+ *   NUL in `path`, `Err(13)` EACCES.
  */
-declare function mkdirSync(path: string): boolean;
+declare function mkdirSync(path: string): Result<void, i32>;
 /**
  * Whether a directory is at `path` right now. One `stat`, and never an exit.
  * The answer is a fact about the file system as the call runs and can be stale
@@ -1544,185 +1475,155 @@ declare function isDirectorySync(path: string): boolean;
  * order, which neither `readdir(3)` nor Node's `fs.readdirSync` sorts) and
  * without `.` or `..`; every other dotfile is an entry. The sort is by bytes
  * like every string comparison here, so it agrees with Node's `.sort()` for
- * ASCII names and can differ for names that are not. `null` when the directory
- * cannot be read at all — a missing path, a plain file, a parent that cannot be
- * searched.
- *
- * An empty directory is an empty array, so the null check is about the
- * directory and not about its contents. A WASI build always answers `null`:
- * `fd_readdir` lists a preopened directory rather than a path, which is a
- * different contract. Capability: fs.read.
+ * ASCII names and can differ for names that are not. An empty directory is `Ok`
+ * of an empty array, so an `Err` is about the directory and not about its
+ * contents. A result the program drops is refused. A WASI build answers `Err`
+ * of WASI's ENOSYS (52): `fd_readdir` lists a preopened directory rather than a
+ * path, which is a different contract. Capability: fs.read.
  *
  * @param path the directory to list.
- * @returns the entry names, or `null`.
+ * @returns `Ok` of the entry names, or `Err` of the errno of the `opendir` that
+ *   failed: `Err(2)` ENOENT for a missing path or a NUL in it, `Err(20)` ENOTDIR
+ *   for a plain file, `Err(13)` EACCES.
  */
-declare function readdirSync(path: string): string[] | null;
+declare function readdirSync(path: string): Result<string[], i32>;
 /**
  * `path` with every symbolic link resolved and every `.`, `..` and repeated
- * separator removed, as an absolute path — or `null` when it does not resolve,
- * a path that does not exist included. Every component but the last must exist
- * for POSIX `realpath` to answer at all, so "does not resolve" is one answer
- * rather than several. The bytes are copied into the arena, so the result is an
- * ordinary string, narrowed with `if (p !== null)` like any other nullable.
- * Capability: fs.read.
+ * separator removed, as an absolute path. Every component but the last must
+ * exist for POSIX `realpath` to answer at all. The bytes are copied into the
+ * arena, so the `Ok` value is an ordinary string. A result the program drops is
+ * refused. Capability: fs.read.
  *
  * @param path the path to resolve.
- * @returns the resolved path, or `null`.
+ * @returns `Ok` of the resolved path, or `Err` of the errno of the `realpath`
+ *   that failed: `Err(2)` ENOENT for a path that does not exist or holds a NUL,
+ *   `Err(20)` ENOTDIR, `Err(40)` ELOOP.
  */
-declare function realpathSync(path: string): string | null;
+declare function realpathSync(path: string): Result<string, i32>;
 /**
- * `renameSync`'s rename, answered as a `Result`: `Ok` when `from` now has
- * the name `to`, else `Err` of the positive errno `renameSync` answers negated
- * (`Err(2)` ENOENT for a missing `from`, `Err(18)` EXDEV across file systems,
- * `Err(22)` EINVAL for a NUL in either path). The result must be handled. A
- * `wasm32` build refuses it. Capability: fs.write.
+ * `renameSync` under the name the compiler calls while its seed predates
+ * the `Result` answer: the same function, the same answer, the same refusal
+ * of a dropped result.
  *
  * @param from the name moved.
  * @param to the name it takes.
- * @returns `Ok`, or `Err` of a positive errno.
- * @deprecated bridge for the rolling freeze; use `renameSync` once it returns a Result.
+ * @returns what `renameSync` returns.
+ * @deprecated bridge for the rolling freeze; call `renameSync`.
  */
 declare function renameSyncResult(from: string, to: string): Result<void, i32>;
 /**
- * `unlinkSync`'s removal, answered as a `Result`: `Ok` when the name is
- * gone, else `Err` of the positive errno (`Err(2)` ENOENT for a missing path,
- * `Err(21)` EISDIR or `Err(1)` EPERM for a directory, `Err(22)` EINVAL for a
- * NUL in `path`). The result must be handled. A `wasm32` build refuses it.
- * Capability: fs.write.
+ * `unlinkSync` under the name the compiler calls while its seed predates
+ * the `Result` answer: the same function, the same answer, the same refusal
+ * of a dropped result.
  *
  * @param path the name to remove.
- * @returns `Ok`, or `Err` of a positive errno.
- * @deprecated bridge for the rolling freeze; use `unlinkSync` once it returns a Result.
+ * @returns what `unlinkSync` returns.
+ * @deprecated bridge for the rolling freeze; call `unlinkSync`.
  */
 declare function unlinkSyncResult(path: string): Result<void, i32>;
 /**
- * `mkdirSync`'s one directory, answered as a `Result`: `Ok` when a directory
- * exists at `path` once the call returns, whether this call made it or it was
- * already there, else `Err` of the errno of the `mkdir` that failed: `Err(17)`
- * EEXIST for a plain file at `path`, `Err(2)` ENOENT for a missing parent,
- * `Err(13)` EACCES, and `Err(2)` for a NUL in `path` as for a missing one.
- * The result must be handled. Capability: fs.write.
+ * `mkdirSync` under the name the compiler calls while its seed predates
+ * the `Result` answer: the same function, the same answer, the same refusal
+ * of a dropped result.
  *
  * @param path the directory to make.
- * @returns `Ok`, or `Err` of a positive errno.
- * @deprecated bridge for the rolling freeze; use `mkdirSync` once it returns a Result.
+ * @returns what `mkdirSync` returns.
+ * @deprecated bridge for the rolling freeze; call `mkdirSync`.
  */
 declare function mkdirSyncResult(path: string): Result<void, i32>;
 /**
- * `mkdirSyncMode`'s directory, answered as a `Result`: `Ok` when this call
- * made it, else `Err` of the positive errno (`Err(17)` EEXIST for any path
- * already there, a directory included, `Err(2)` ENOENT for a missing parent,
- * `Err(22)` EINVAL for a mode outside 0..0o777 or a NUL in `path`). The result
- * must be handled. A `wasm32` build refuses it. Capability: fs.write.
+ * `mkdirSyncMode` under the name the compiler calls while its seed predates
+ * the `Result` answer: the same function, the same answer, the same refusal
+ * of a dropped result.
  *
  * @param path the directory to make.
  * @param mode its mode before the umask, 0..0o777.
- * @returns `Ok`, or `Err` of a positive errno.
- * @deprecated bridge for the rolling freeze; use `mkdirSyncMode` once it returns a Result.
+ * @returns what `mkdirSyncMode` returns.
+ * @deprecated bridge for the rolling freeze; call `mkdirSyncMode`.
  */
 declare function mkdirSyncModeResult(path: string, mode: i32): Result<void, i32>;
 /**
- * `readdirSync`'s listing, answered as a `Result`: `Ok` of the same entries
- * sorted by bytes, without `.` or `..`, else `Err` of the errno of the
- * `opendir` that failed (`Err(2)` ENOENT for a missing path, `Err(20)` ENOTDIR
- * for a plain file, `Err(13)` EACCES, `Err(2)` for a NUL in `path`). An empty
- * directory is `Ok` of an empty array. A WASI build answers `Err` of WASI's
- * ENOSYS (52), as `readdirSync` answers `null` there. The result must be
- * handled. Capability: fs.read.
+ * `readdirSync` under the name the compiler calls while its seed predates
+ * the `Result` answer: the same function, the same answer, the same refusal
+ * of a dropped result.
  *
  * @param path the directory to list.
- * @returns `Ok` of the entry names, or `Err` of a positive errno.
- * @deprecated bridge for the rolling freeze; use `readdirSync` once it returns a Result.
+ * @returns what `readdirSync` returns.
+ * @deprecated bridge for the rolling freeze; call `readdirSync`.
  */
 declare function readdirSyncResult(path: string): Result<string[], i32>;
 /**
- * `realpathSync`'s resolved path, answered as a `Result`: `Ok` of the
- * absolute path with every symbolic link, `.`, `..` and repeated separator
- * resolved, else `Err` of the errno of the `realpath` that failed (`Err(2)`
- * ENOENT for a path that does not exist or holds a NUL, `Err(20)` ENOTDIR,
- * `Err(40)` ELOOP). The result must be handled. Capability: fs.read.
+ * `realpathSync` under the name the compiler calls while its seed predates
+ * the `Result` answer: the same function, the same answer, the same refusal
+ * of a dropped result.
  *
  * @param path the path to resolve.
- * @returns `Ok` of the resolved path, or `Err` of a positive errno.
- * @deprecated bridge for the rolling freeze; use `realpathSync` once it returns a Result.
+ * @returns what `realpathSync` returns.
+ * @deprecated bridge for the rolling freeze; call `realpathSync`.
  */
 declare function realpathSyncResult(path: string): Result<string, i32>;
 /**
- * `fileOpen`'s descriptor, answered as a `Result`: `Ok` of the descriptor,
- * else `Err` of the positive errno `fileOpen` answers negated (`Err(2)` ENOENT
- * for a missing path or one holding a NUL, `Err(21)` EISDIR for a directory,
- * `Err(22)` EINVAL for a FIFO or device, `Err(13)` EACCES). The result must be
- * handled. A freestanding `wasm32` build refuses it; `--profile wasi` opens
- * through WASI. Capability: fs.read.
+ * `fileOpen` under the name the compiler calls while its seed predates
+ * the `Result` answer: the same function, the same answer, the same refusal
+ * of a dropped result.
  *
- * @param path the file to open.
- * @returns `Ok` of a descriptor, or `Err` of a positive errno.
- * @deprecated bridge for the rolling freeze; use `fileOpen` once it returns a Result.
+ * @param path the file to open; a NUL in it is refused as a missing path is.
+ * @returns what `fileOpen` returns.
+ * @deprecated bridge for the rolling freeze; call `fileOpen`.
  */
 declare function fileOpenResult(path: string): Result<i32, i32>;
 /**
- * `fileReadAt`'s read, answered as a `Result`: `Ok` of the bytes read into
- * `buf[off .. off + len)` from byte `pos` (`Ok(0)` at end of file), else `Err`
- * of the positive errno (`Err(9)` EBADF for a closed or negative descriptor,
- * `Err(22)` EINVAL for a negative `pos`). The window is checked as
- * `fileReadAt` checks it and panics the same way when it falls outside `buf`.
- * The result must be handled. Capability: fs.read.
+ * `fileReadAt` under the name the compiler calls while its seed predates
+ * the `Result` answer: the same function, the same answer, the same refusal
+ * of a dropped result.
  *
- * @param fd a descriptor from `fileOpenResult` or `fileOpen`.
+ * @param fd a descriptor from `fileOpen`.
  * @param buf the array the bytes land in; its length is unchanged.
  * @param off where in `buf` the first byte lands.
  * @param len the most bytes to read.
  * @param pos the file offset to read from, an `i64`.
- * @returns `Ok` of the count read, or `Err` of a positive errno.
- * @deprecated bridge for the rolling freeze; use `fileReadAt` once it returns a Result.
+ * @returns what `fileReadAt` returns.
+ * @deprecated bridge for the rolling freeze; call `fileReadAt`.
  */
 declare function fileReadAtResult(fd: i32, buf: u8[], off: i32, len: i32, pos: i64): Result<i32, i32>;
 /**
- * `fileSize`'s size, answered as a `Result`: `Ok` of the size in bytes now,
- * from `fstat`, else `Err` of the positive errno (`Err(9)` EBADF for a closed
- * descriptor). The result must be handled. Capability: fs.read.
+ * `fileSize` under the name the compiler calls while its seed predates
+ * the `Result` answer: the same function, the same answer, the same refusal
+ * of a dropped result.
  *
- * @param fd a descriptor from `fileOpenResult` or `fileOpen`.
- * @returns `Ok` of the size, or `Err` of a positive errno.
- * @deprecated bridge for the rolling freeze; use `fileSize` once it returns a Result.
+ * @param fd a descriptor from `fileOpen`.
+ * @returns what `fileSize` returns.
+ * @deprecated bridge for the rolling freeze; call `fileSize`.
  */
 declare function fileSizeResult(fd: i32): Result<i64, i32>;
 /**
- * `fileClose`'s close, answered as a `Result`: `Ok` when the descriptor is
- * closed, else `Err` of the positive errno (`Err(9)` EBADF for one already
- * closed, unless its number has been handed out again since). The result must
- * be handled. Capability: fs.read.
+ * `fileClose` under the name the compiler calls while its seed predates
+ * the `Result` answer: the same function, the same answer, the same refusal
+ * of a dropped result.
  *
- * @param fd a descriptor from `fileOpenResult` or `fileOpen`.
- * @returns `Ok`, or `Err` of a positive errno.
- * @deprecated bridge for the rolling freeze; use `fileClose` once it returns a Result.
+ * @param fd a descriptor from `fileOpen`.
+ * @returns what `fileClose` returns.
+ * @deprecated bridge for the rolling freeze; call `fileClose`.
  */
 declare function fileCloseResult(fd: i32): Result<void, i32>;
 /**
- * `lstatOwnerModeSync`'s word, answered as a `Result`: `Ok` of `(uid << 32) |
- * st_mode` from one `lstat`, which does not follow a final symbolic link, else
- * `Err` of the errno the `lstat` set (`Err(2)` ENOENT for a missing path or one
- * holding a NUL, `Err(20)` ENOTDIR for a plain file as a parent, `Err(13)`
- * EACCES), where `lstatOwnerModeSync` answers -1 for all of them. The result
- * must be handled. A `wasm32` build refuses it. Capability: fs.read.
+ * `lstatOwnerModeSync` under the name the compiler calls while its seed predates
+ * the `Result` answer: the same function, the same answer, the same refusal
+ * of a dropped result.
  *
  * @param path the path to stat, not followed through a final link.
- * @returns `Ok` of the owner-and-mode word, or `Err` of a positive errno.
- * @deprecated bridge for the rolling freeze; use `lstatOwnerModeSync` once it returns a Result.
+ * @returns what `lstatOwnerModeSync` returns.
+ * @deprecated bridge for the rolling freeze; call `lstatOwnerModeSync`.
  */
 declare function lstatOwnerModeSyncResult(path: string): Result<i64, i32>;
 /**
- * `statMtimeSync`'s time, answered as a `Result`: `Ok` of the modification
- * time in milliseconds since the epoch, the same digits `statMtimeSync`
- * prints, else `Err` of the errno the `stat` set (`Err(2)` ENOENT for a missing
- * path or one holding a NUL, `Err(20)` ENOTDIR, `Err(13)` EACCES), where
- * `statMtimeSync` answers NaN for all of them. `stat` follows a symbolic link.
- * The result must be handled. A `wasm32` build and the `wasi` profile refuse
- * it. Capability: clock.
+ * `statMtimeSync` under the name the compiler calls while its seed predates
+ * the `Result` answer: the same function, the same answer, the same refusal
+ * of a dropped result.
  *
  * @param path the file to stat.
- * @returns `Ok` of milliseconds since the epoch, or `Err` of a positive errno.
- * @deprecated bridge for the rolling freeze; use `statMtimeSync` once it returns a Result.
+ * @returns what `statMtimeSync` returns.
+ * @deprecated bridge for the rolling freeze; call `statMtimeSync`.
  */
 declare function statMtimeSyncResult(path: string): Result<f64, i32>;
 /**
@@ -1934,7 +1835,9 @@ declare function waitPid(pid: i32, flags: i32): i32[];
  * it. A program asks it to decide how many workers to start; it reads the count
  * again on each call. Under Node it is `os.availableParallelism()` lowered by
  * `NISH_NUM_THREADS`, and since Node reads no cgroup quota, inside a container
- * with one the two can differ. A `wasm32` build refuses it (NL2404). It writes
+ * with one the two can differ. On `x86_64-w64-windows-gnu` it is every active
+ * CPU in every processor group, lowered by `NISH_NUM_THREADS`: no affinity mask
+ * is read. A `wasm32` build refuses it (NL2404). It writes
  * nothing and may be called in a task. Also exported by `nish:process`.
  * Capability: none.
  *
@@ -2044,17 +1947,16 @@ declare function wallClockNanos(): i64;
  * sub-millisecond fraction the file system keeps, computed as Node's `mtimeMs`
  * is (seconds times 1e3 plus nanoseconds over 1e6, in doubles), so the two print
  * the same digits. `stat` follows a symbolic link, and a directory has a time of
- * its own. An `f64` has no `null`, so a path that cannot be stat'd answers NaN,
- * JavaScript's own answer for a time that is not one; test it with `m !== m`. A
- * `wasm32` build and the `wasi` profile have no host to reach and refuse it
- * (NL2404). Under Node it is `fs.statSync(path, { throwIfNoEntry: false
- * })?.mtimeMs`, or NaN. Also exported by `nish:fs`. Capability: clock.
+ * its own. A result the program drops is refused. A `wasm32` build and the
+ * `wasi` profile have no host to reach and refuse it (NL2404). Also exported by
+ * `nish:fs`. Capability: clock.
  *
  * @param path the file to stat.
- * @returns milliseconds since the epoch, or NaN when it cannot be stat'd —
- *   missing, or a parent that cannot be searched.
+ * @returns `Ok` of milliseconds since the epoch, or `Err` of the errno the
+ *   `stat` set: `Err(2)` ENOENT for a missing path or one holding a NUL,
+ *   `Err(20)` ENOTDIR, `Err(13)` EACCES.
  */
-declare function statMtimeSync(path: string): f64;
+declare function statMtimeSync(path: string): Result<f64, i32>;
 /**
  * A descriptor that becomes readable when SIGTERM or SIGINT arrives. It is the
  * read end of a pipe that a `sigaction` handler in the runtime's C writes one
@@ -3185,21 +3087,23 @@ declare var crypto: {
  *
  *     const text = readFileSync("config.json");
  *     if (text.isOk()) {
- *       if (writeFileSync("config.tmp", text.value).isOk()) renameSync("config.tmp", "config.bak");
+ *       if (writeFileSync("config.tmp", text.value).isOk()) {
+ *         const moved = renameSync("config.tmp", "config.bak");
+ *         if (moved.isErr()) writeError(`rename: errno ${moved.error}\n`);
+ *       }
  *     }
  *
  * Each export is the global of the same name, renamed: the compiler emits the
  * same IR for either spelling. Paths are relative to the working directory.
- * The calls that answer an `i32` answer the same numbers under Node, where
- * `runtime/nish.mjs` turns the error Node throws into `-errno` from its `code`
- * (`ERR_INVALID_ARG_VALUE`, Node's refusal of a NUL in a path, is `-22`).
- * `readFileSync`, `writeFileSync` and `appendFileSync` answer a `Result`
- * instead, its `Err` the positive errno, on every host.
+ * Every call that can fail answers a `Result`, its `Err` the positive errno,
+ * on every host, and a result the program drops is refused. Under Node,
+ * `runtime/nish.mjs` takes the errno from the `code` of the error Node throws
+ * (`ERR_INVALID_ARG_VALUE`, Node's refusal of a NUL in a path, is `22`).
  *
- * A `wasm32` build has none of these, and a WASI build answers `-ENOSYS` from
- * the three that take a mode. Every negative errno is the platform's own,
- * untranslated: the numbers shown here are Linux's, and another kernel's differ
- * (`ELOOP` is `-62` on Darwin), so compare against a negative result. A file
+ * A `wasm32` build has none of these, and a WASI build answers `Err` of
+ * ENOSYS (52 there) from the three that take a mode. Every errno is the platform's
+ * own, untranslated: the numbers shown here are Linux's, and another kernel's
+ * differ (`ELOOP` is `62` on Darwin), so test `isErr()` rather than a number. A file
  * longer than 2^31 - 1 bytes is one the read calls cannot read, in both number
  * modes. A path that holds a NUL byte is refused as a missing path is.
  *
@@ -3230,20 +3134,6 @@ declare module "nish:fs" {
   /**
    * The file's bytes, as they are on disk: nothing assumes UTF-8, so a zero
    * byte, a byte of `0x80` or above and an invalid sequence all come back
-   * unchanged. The array is an ordinary arena `u8[]` whose `length` is the
-   * file's size and equals its capacity. Under Node the answer is
-   * `Array.from(fs.readFileSync(path))` or `null`.
-   *
-   * @deprecated Use `readBytesSync`, which answers the same bytes as a
-   *   `Result` with the errno this drops.
-   * @param path The file to read.
-   * @returns The bytes, or `null` for exactly the paths `readFileSync`
-   *   answers an `Err` for.
-   */
-  export function readFileBytesSync(path: string): u8[] | null;
-  /**
-   * The file's bytes, as they are on disk: nothing assumes UTF-8, so a zero
-   * byte, a byte of `0x80` or above and an invalid sequence all come back
    * unchanged. The array is an ordinary `u8[]` whose `length` is the file's
    * size, which the program owns and may return or keep. A path it cannot
    * read answers the errno `readFileSync` answers (`Err(2)` for a missing
@@ -3254,47 +3144,59 @@ declare module "nish:fs" {
    */
   export function readBytesSync(path: string): Result<u8[], i32>;
   /**
-   * Open a regular file to read a window at a time: read-only, close-on-exec
-   * and non-blocking. A directory is `-21`, any other kind that is not a
-   * regular file `-22`. Close it with `fileClose` in a `finally`.
+   * Open a regular file to read a window at a time (WP44): read-only,
+   * close-on-exec and non-blocking, so a FIFO or a device never waits. A
+   * directory is refused with `Err(21)` and any other kind that is not a regular
+   * file with `Err(22)`, the descriptor closed again first. Pair it with
+   * `fileClose` in a `try`/`finally`. A result the program drops is refused. A
+   * freestanding `wasm32` build refuses the call (NL2718); `--profile wasi` reads
+   * through WASI. Capability: fs.read.
    *
-   * @param path The file to open.
-   * @returns A descriptor (`>= 0`), or the negated Linux errno: `-2` ENOENT,
-   *   `-13` EACCES, `-20` ENOTDIR, `-21` EISDIR, `-22` for a FIFO or device,
-   *   `-6` ENXIO for a socket, `-23` ENFILE, `-24` EMFILE, `-36` ENAMETOOLONG,
-   *   `-40` ELOOP; anything else is `-5` EIO.
+   * @param path the file to open; a NUL in it is refused as a missing path is.
+   * @returns `Ok` of a descriptor (`>= 0`), or `Err` of a positive Linux errno:
+   *   `2` ENOENT, `13` EACCES, `20` ENOTDIR, `21` EISDIR, `22` EINVAL for a FIFO
+   *   or device, `6` ENXIO for a socket, `23` ENFILE, `24` EMFILE, `36`
+   *   ENAMETOOLONG, `40` ELOOP; anything else is `5` EIO.
    */
-  export function fileOpen(path: string): i32;
+  export function fileOpen(path: string): Result<i32, i32>;
   /**
-   * Read up to `len` bytes from file offset `pos` into `buf[off .. off + len)`
-   * (`pread`). The window panics as `buf.slice` does when it falls outside
-   * `buf`; the array is never grown.
+   * Read up to `len` bytes from byte `pos` of the file into `buf[off .. off +
+   * len)`, without moving any shared offset (`pread`). The window is checked as
+   * `buf.slice` checks it and panics the same way when it falls outside `buf`.
+   * The array is never grown: memory follows the window. A result the program
+   * drops is refused. Capability: fs.read.
    *
-   * @param fd A descriptor from `fileOpen`.
-   * @param buf The array the bytes land in.
-   * @param off Where in `buf` the first byte lands.
-   * @param len The most bytes to read.
-   * @param pos The file offset, an `i64`.
-   * @returns The bytes read, `0` at end of file (and for a `len` of `0`, even
-   *   on a closed or negative descriptor), or a negative errno: `-22`
-   *   for a negative or overflowing `pos`, `-9` for a closed or negative
-   *   descriptor, `-21` EISDIR, `-29` ESPIPE; anything else is `-5` EIO.
+   * @param fd a descriptor from `fileOpen`.
+   * @param buf the array the bytes land in; its length is unchanged.
+   * @param off where in `buf` the first byte lands.
+   * @param len the most bytes to read.
+   * @param pos the file offset to read from, an `i64`.
+   * @returns `Ok` of the bytes read, `Ok(0)` at end of file (and for a `len` of
+   *   `0`, even on a closed or negative descriptor), or `Err` of a positive errno:
+   *   `22` EINVAL for a negative `pos` or one where `pos + len` overflows, `9`
+   *   EBADF for a closed or negative descriptor, `21` EISDIR, `29` ESPIPE;
+   *   anything else is `5` EIO.
    */
-  export function fileReadAt(fd: i32, buf: u8[], off: i32, len: i32, pos: i64): i32;
+  export function fileReadAt(fd: i32, buf: u8[], off: i32, len: i32, pos: i64): Result<i32, i32>;
   /**
-   * The file's size in bytes now, from `fstat`.
+   * The file's size in bytes now, from `fstat`: a file may grow or shrink between
+   * this and a read, which then answers what is there. A result the program drops
+   * is refused. Capability: fs.read.
    *
-   * @param fd A descriptor from `fileOpen`.
-   * @returns The size, or a negative errno.
+   * @param fd a descriptor from `fileOpen`.
+   * @returns `Ok` of the size, an `i64` past 2^31 when the file is, or `Err` of a
+   *   positive errno (`Err(9)` EBADF for a closed descriptor).
    */
-  export function fileSize(fd: i32): i64;
+  export function fileSize(fd: i32): Result<i64, i32>;
   /**
-   * Close a descriptor `fileOpen` gave; close it once.
+   * Close a descriptor `fileOpen` gave. A second close answers `Err(9)`, unless
+   * the number has been handed out again since, so close once. A result the
+   * program drops is refused. Capability: fs.read.
    *
-   * @param fd A descriptor from `fileOpen`.
-   * @returns `0`, or a negative errno (`-9` EBADF).
+   * @param fd a descriptor from `fileOpen`.
+   * @returns `Ok`, or `Err` of a positive errno (`Err(9)` EBADF).
    */
-  export function fileClose(fd: i32): i32;
+  export function fileClose(fd: i32): Result<void, i32>;
   /**
    * Create or truncate the file at mode `0644` and write `data`. A symbolic
    * link as the last component of `path` is refused with `Err(40)`, where Node
@@ -3320,9 +3222,9 @@ declare module "nish:fs" {
   /**
    * Write `data` to a file that is exactly `mode` before its first byte is
    * written, whatever the umask or a file already there had: the open passes
-   * `mode` and an `fchmod(2)` sets it. Written in place, as
-   * `writeFileSyncMode` is; a symbolic link as the last component is refused
-   * with `Err(40)`. A WASI build answers `Err` of ENOSYS. A dropped result is
+   * `mode` and an `fchmod(2)` sets it. Written in place, so a crash or a
+   * failed write leaves it empty or partial; a symbolic link as the last
+   * component is refused with `Err(40)`. A WASI build answers `Err` of ENOSYS. A dropped result is
    * refused.
    *
    * @param path The file to write.
@@ -3330,8 +3232,7 @@ declare module "nish:fs" {
    * @param mode The file's mode, `0..0o777`; the setuid, setgid and sticky
    *   bits are refused with `Err(22)`, not applied.
    * @returns `Ok()`, or `Err` of a positive errno: `22` EINVAL, `2` ENOENT,
-   *   `13` EACCES, `40` ELOOP, `1` EPERM, as `writeFileSyncMode` answers them
-   *   negated.
+   *   `13` EACCES, `40` ELOOP, `1` EPERM.
    */
   export function writeFileSync(path: string, data: string, mode: i32): Result<void, i32>;
   /**
@@ -3345,88 +3246,33 @@ declare module "nish:fs" {
    */
   export function appendFileSync(path: string, data: string): Result<void, i32>;
   /**
-   * Create or truncate the file at mode `0644` and write the array's bytes as
-   * they are: `readFileBytesSync`'s other half. A symbolic link as the last
-   * component is refused, as for `writeFileSync`. It never panics.
-   *
-   * @deprecated Use `writeFileSync(path, bytes)`, which answers a `Result`.
-   * @param path The file to write.
-   * @param bytes The bytes to write.
-   * @returns `bytes.length`, or a negative errno: `-2` ENOENT for a missing
-   *   directory, `-13` EACCES, `-21` EISDIR, `-40` ELOOP for the refused link,
-   *   `-22` EINVAL for a NUL in `path`.
-   */
-  export function writeFileBytesSync(path: string, bytes: readonly u8[]): i32;
-  /**
    * `rename(2)`: `from` takes the name `to`, replacing a file already there in
-   * one step, so a reader sees the old file or the new one and never neither.
-   * Nothing is copied across file systems: write the temporary in the target's
-   * directory. Never a panic.
+   * one step on one file system, so a reader sees the old file or the new one and
+   * never neither — write a temporary next to the target, then rename it over.
+   * Never a panic, and a result the program drops is refused. A `wasm32` build
+   * refuses it. Capability: fs.write.
    *
-   * @param from The current name.
-   * @param to The new name.
-   * @returns `0`, or a negative errno: `-2` ENOENT for a missing `from`, `-18`
-   *   EXDEV when the two are on different file systems, `-21` EISDIR or `-20`
-   *   ENOTDIR for a file against a directory, `-22` EINVAL for a NUL in either
-   *   path.
+   * @param from the name moved.
+   * @param to the name it takes.
+   * @returns `Ok`, or `Err` of a positive errno: `Err(2)` ENOENT for a missing
+   *   `from`, `Err(18)` EXDEV when the two are on different file systems (nothing
+   *   is copied: write the temporary in the target's directory), `Err(21)` EISDIR
+   *   or `Err(20)` ENOTDIR for a file against a directory, `Err(22)` EINVAL for a
+   *   NUL in either path.
    */
-  export function renameSync(from: string, to: string): i32;
+  export function renameSync(from: string, to: string): Result<void, i32>;
   /**
-   * `unlink(2)`: remove the name, and a symbolic link itself rather than what
-   * it names. A directory is refused, not removed: there is no fallback to
-   * `rmdir`. Never a panic.
+   * `unlink(2)`: the name `path` removed, and a symbolic link itself rather than
+   * what it names. A directory is refused, not removed, with no fallback to
+   * `rmdir`. Never a panic, and a result the program drops is refused. A `wasm32`
+   * build refuses it. Capability: fs.write.
    *
-   * @param path The name to remove.
-   * @returns `0`, or a negative errno: `-2` ENOENT for a missing path, `-21`
-   *   EISDIR for a directory on Linux or `-1` EPERM where the kernel answers
-   *   so, `-22` EINVAL for a NUL in `path`.
+   * @param path the name to remove.
+   * @returns `Ok`, or `Err` of a positive errno: `Err(2)` ENOENT for a missing
+   *   path, `Err(21)` EISDIR on Linux or `Err(1)` EPERM where the kernel answers
+   *   so, for a directory, `Err(22)` EINVAL for a NUL in `path`.
    */
-  export function unlinkSync(path: string): i32;
-  /**
-   * Create or truncate the file and write `data`, as `writeFileSync` does,
-   * with the file left at exactly `mode` (`0o600` for a secret). The open
-   * passes `mode` and an `fchmod(2)` sets it before the first byte is written,
-   * so the umask cannot widen it, a file that already existed at `0644` is
-   * narrowed before it holds the new contents, and no reader that opens it
-   * afterwards finds the secret under the old mode. A descriptor opened before,
-   * while the file was wider, is not revoked and still reads what is written.
-   *
-   * The file is truncated and written in place, not through a temporary: a
-   * crash or a failed write leaves it empty or partial, and a file this process
-   * may write but does not own is emptied before the mode change answers `-1`
-   * EPERM. To replace a secret, write it to a temporary beside the target and
-   * `renameSync` it over. A symbolic link as the last component is refused
-   * with `-40` ELOOP, its target untouched. Never a panic.
-   *
-   * @deprecated Use `writeFileSync(path, data, mode)`, which answers a
-   *   `Result`.
-   * @param path The file to write.
-   * @param data The bytes of the string, sent as they are.
-   * @param mode The file's mode, `0..0o777`; the setuid, setgid and sticky
-   *   bits are refused, not applied.
-   * @returns The length written, or a negative errno: `-22` EINVAL for a mode
-   *   outside `0..0o777` or a NUL in `path`, `-2` ENOENT for a missing
-   *   directory, `-13` EACCES, `-40` ELOOP for the refused link, `-1` EPERM as
-   *   above.
-   */
-  export function writeFileSyncMode(path: string, data: string, mode: i32): i32;
-  /**
-   * `O_CREAT|O_EXCL`: create `path` at exactly `mode`, set as for
-   * `writeFileSyncMode`, and write `data`. Exactly one of any number of
-   * processes racing for one path wins, so it is a lock file: create it, and
-   * `unlinkSync` it to release. A winner whose write then fails removes the
-   * file before it answers, so a failed create never leaves a half-written lock
-   * behind. Never a panic.
-   *
-   * @deprecated Use `createFileSync`, which answers a `Result`.
-   * @param path The file to create.
-   * @param data The bytes of the string, sent as they are.
-   * @param mode The file's mode, `0..0o777`, as for `writeFileSyncMode`.
-   * @returns The length written, `-17` EEXIST when any name is already at
-   *   `path` (a dangling symbolic link included, which is never followed), or
-   *   another negative errno as for `writeFileSyncMode`.
-   */
-  export function createFileExclusiveSync(path: string, data: string, mode: i32): i32;
+  export function unlinkSync(path: string): Result<void, i32>;
   /**
    * `O_CREAT|O_EXCL`: create `path` at exactly `mode` and write `data`, or
    * answer `Err(17)` when any name is already there (a dangling symbolic link
@@ -3445,30 +3291,36 @@ declare module "nish:fs" {
    */
   export function createFileSync(path: string, data: string, mode: i32): Result<void, i32>;
   /**
-   * `mkdir(2)` of one level at `mode`. The kernel applies the process umask to
-   * `mode`: a `0o700` directory stays `0o700` under any umask that leaves the
-   * owner's bits, and a wider mode may come out narrower. An existing name
-   * keeps its mode, never changed. Never a panic.
+   * `mkdir(2)` of one level, made with `mode` less the umask (`0o700` is exact
+   * under any umask that leaves the owner's bits, as every usual one does; a
+   * wider mode may come out narrower). `Ok` only when this call made it: a path
+   * already there, a directory included, is `Err(17)` EEXIST and its mode is left
+   * as it was, never changed. Never a panic, and a result the program drops is
+   * refused. A `wasm32` build refuses it, and a WASI build answers `Err` of
+   * ENOSYS. Capability: fs.write.
    *
-   * @param path The directory to create; its parent must exist.
-   * @param mode The directory's mode, `0..0o777`; the sticky, setuid and
-   *   setgid bits are refused.
-   * @returns `0`, or a negative errno: `-17` EEXIST for a name already there,
-   *   `-2` ENOENT for a missing parent, `-22` EINVAL for a mode outside
-   *   `0..0o777` or a NUL in `path`.
+   * @param path the directory to make.
+   * @param mode its mode before the umask, 0..0o777.
+   * @returns `Ok`, or `Err` of a positive errno: `Err(17)` EEXIST for any path
+   *   already there, `Err(2)` ENOENT for a missing parent, `Err(22)` EINVAL for a
+   *   mode outside 0..0o777 (the sticky, setuid and setgid bits included) or a NUL
+   *   in `path`.
    */
-  export function mkdirSyncMode(path: string, mode: i32): i32;
+  export function mkdirSyncMode(path: string, mode: i32): Result<void, i32>;
   /**
-   * Create one directory at mode `0777 & ~umask`. It is not recursive, exactly
-   * like Node's `fs.mkdirSync(p)` with no options, so a missing parent is a
-   * failure and not a reason to create it.
+   * One directory, not recursive, mode `0777 & ~umask`, exactly like Node's
+   * `fs.mkdirSync(p)` with no options, so a missing parent is a failure and not a
+   * reason to create it. `Ok` when a directory exists at `path` once the call
+   * returns, whether this call made it or it was already there. A result the
+   * program drops is refused. `isDirectorySync` is the `stat` half of it.
+   * Capability: fs.write.
    *
-   * @param path The directory to create.
-   * @returns `true` when a directory exists at `path` once the call returns,
-   *   whether this call created it or it was already there; `false` for every
-   *   other outcome, a plain file at `path` included.
+   * @param path the directory to make.
+   * @returns `Ok`, or `Err` of the errno of the `mkdir` that failed: `Err(17)`
+   *   EEXIST for a plain file at `path`, `Err(2)` ENOENT for a missing parent or a
+   *   NUL in `path`, `Err(13)` EACCES.
    */
-  export function mkdirSync(path: string): boolean;
+  export function mkdirSync(path: string): Result<void, i32>;
   /**
    * One `stat` of `path`. The answer can be stale by the time the caller acts
    * on it: `mkdirSync` is still the call that decides whether a directory was
@@ -3482,195 +3334,179 @@ declare module "nish:fs" {
    */
   export function isDirectorySync(path: string): boolean;
   /**
-   * The directory's entries, sorted ascending by bytes, without `.` and `..`;
-   * every other dotfile is an entry. The sort makes a listing the same on
-   * every machine; it agrees with Node's `.sort()` for ASCII names and can
-   * differ for names that are not.
+   * The directory's entries, sorted ascending by bytes (not by the file system's
+   * order, which neither `readdir(3)` nor Node's `fs.readdirSync` sorts) and
+   * without `.` or `..`; every other dotfile is an entry. The sort is by bytes
+   * like every string comparison here, so it agrees with Node's `.sort()` for
+   * ASCII names and can differ for names that are not. An empty directory is `Ok`
+   * of an empty array, so an `Err` is about the directory and not about its
+   * contents. A result the program drops is refused. A WASI build answers `Err`
+   * of WASI's ENOSYS (52): `fd_readdir` lists a preopened directory rather than a
+   * path, which is a different contract. Capability: fs.read.
    *
-   * @param path The directory to list.
-   * @returns The sorted entries, an empty array for an empty directory, or
-   *   `null` when the directory cannot be read at all (a missing path, a plain
-   *   file, a parent that cannot be searched). A WASI build always answers
-   *   `null`.
+   * @param path the directory to list.
+   * @returns `Ok` of the entry names, or `Err` of the errno of the `opendir` that
+   *   failed: `Err(2)` ENOENT for a missing path or a NUL in it, `Err(20)` ENOTDIR
+   *   for a plain file, `Err(13)` EACCES.
    */
-  export function readdirSync(path: string): string[] | null;
+  export function readdirSync(path: string): Result<string[], i32>;
   /**
    * `path` with every symbolic link resolved and every `.`, `..` and repeated
-   * separator removed. Every component but the last must exist for POSIX
-   * `realpath` to answer at all. The bytes are copied into the arena, so the
-   * result is an ordinary string; narrow it with `if (p !== null)`.
+   * separator removed, as an absolute path. Every component but the last must
+   * exist for POSIX `realpath` to answer at all. The bytes are copied into the
+   * arena, so the `Ok` value is an ordinary string. A result the program drops is
+   * refused. Capability: fs.read.
    *
-   * @param path The path to resolve.
-   * @returns The absolute resolved path, or `null` when it does not resolve,
-   *   which a path that does not exist is.
+   * @param path the path to resolve.
+   * @returns `Ok` of the resolved path, or `Err` of the errno of the `realpath`
+   *   that failed: `Err(2)` ENOENT for a path that does not exist or holds a NUL,
+   *   `Err(20)` ENOTDIR, `Err(40)` ELOOP.
    */
-  export function realpathSync(path: string): string | null;
+  export function realpathSync(path: string): Result<string, i32>;
   /**
-   * `renameSync`'s rename, answered as a `Result`: `Ok` when `from` now has
-   * the name `to`, else `Err` of the positive errno `renameSync` answers negated
-   * (`Err(2)` ENOENT for a missing `from`, `Err(18)` EXDEV across file systems,
-   * `Err(22)` EINVAL for a NUL in either path). The result must be handled. A
-   * `wasm32` build refuses it. Capability: fs.write.
+   * `renameSync` under the name the compiler calls while its seed predates
+   * the `Result` answer: the same function, the same answer, the same refusal
+   * of a dropped result.
    *
    * @param from the name moved.
    * @param to the name it takes.
-   * @returns `Ok`, or `Err` of a positive errno.
-   * @deprecated bridge for the rolling freeze; use `renameSync` once it returns a Result.
+   * @returns what `renameSync` returns.
+   * @deprecated bridge for the rolling freeze; call `renameSync`.
    */
   export function renameSyncResult(from: string, to: string): Result<void, i32>;
   /**
-   * `unlinkSync`'s removal, answered as a `Result`: `Ok` when the name is
-   * gone, else `Err` of the positive errno (`Err(2)` ENOENT for a missing path,
-   * `Err(21)` EISDIR or `Err(1)` EPERM for a directory, `Err(22)` EINVAL for a
-   * NUL in `path`). The result must be handled. A `wasm32` build refuses it.
-   * Capability: fs.write.
+   * `unlinkSync` under the name the compiler calls while its seed predates
+   * the `Result` answer: the same function, the same answer, the same refusal
+   * of a dropped result.
    *
    * @param path the name to remove.
-   * @returns `Ok`, or `Err` of a positive errno.
-   * @deprecated bridge for the rolling freeze; use `unlinkSync` once it returns a Result.
+   * @returns what `unlinkSync` returns.
+   * @deprecated bridge for the rolling freeze; call `unlinkSync`.
    */
   export function unlinkSyncResult(path: string): Result<void, i32>;
   /**
-   * `mkdirSync`'s one directory, answered as a `Result`: `Ok` when a directory
-   * exists at `path` once the call returns, whether this call made it or it was
-   * already there, else `Err` of the errno of the `mkdir` that failed: `Err(17)`
-   * EEXIST for a plain file at `path`, `Err(2)` ENOENT for a missing parent,
-   * `Err(13)` EACCES, and `Err(2)` for a NUL in `path` as for a missing one.
-   * The result must be handled. Capability: fs.write.
+   * `mkdirSync` under the name the compiler calls while its seed predates
+   * the `Result` answer: the same function, the same answer, the same refusal
+   * of a dropped result.
    *
    * @param path the directory to make.
-   * @returns `Ok`, or `Err` of a positive errno.
-   * @deprecated bridge for the rolling freeze; use `mkdirSync` once it returns a Result.
+   * @returns what `mkdirSync` returns.
+   * @deprecated bridge for the rolling freeze; call `mkdirSync`.
    */
   export function mkdirSyncResult(path: string): Result<void, i32>;
   /**
-   * `mkdirSyncMode`'s directory, answered as a `Result`: `Ok` when this call
-   * made it, else `Err` of the positive errno (`Err(17)` EEXIST for any path
-   * already there, a directory included, `Err(2)` ENOENT for a missing parent,
-   * `Err(22)` EINVAL for a mode outside 0..0o777 or a NUL in `path`). The result
-   * must be handled. A `wasm32` build refuses it. Capability: fs.write.
+   * `mkdirSyncMode` under the name the compiler calls while its seed predates
+   * the `Result` answer: the same function, the same answer, the same refusal
+   * of a dropped result.
    *
    * @param path the directory to make.
    * @param mode its mode before the umask, 0..0o777.
-   * @returns `Ok`, or `Err` of a positive errno.
-   * @deprecated bridge for the rolling freeze; use `mkdirSyncMode` once it returns a Result.
+   * @returns what `mkdirSyncMode` returns.
+   * @deprecated bridge for the rolling freeze; call `mkdirSyncMode`.
    */
   export function mkdirSyncModeResult(path: string, mode: i32): Result<void, i32>;
   /**
-   * `readdirSync`'s listing, answered as a `Result`: `Ok` of the same entries
-   * sorted by bytes, without `.` or `..`, else `Err` of the errno of the
-   * `opendir` that failed (`Err(2)` ENOENT for a missing path, `Err(20)` ENOTDIR
-   * for a plain file, `Err(13)` EACCES, `Err(2)` for a NUL in `path`). An empty
-   * directory is `Ok` of an empty array. A WASI build answers `Err` of WASI's
-   * ENOSYS (52), as `readdirSync` answers `null` there. The result must be
-   * handled. Capability: fs.read.
+   * `readdirSync` under the name the compiler calls while its seed predates
+   * the `Result` answer: the same function, the same answer, the same refusal
+   * of a dropped result.
    *
    * @param path the directory to list.
-   * @returns `Ok` of the entry names, or `Err` of a positive errno.
-   * @deprecated bridge for the rolling freeze; use `readdirSync` once it returns a Result.
+   * @returns what `readdirSync` returns.
+   * @deprecated bridge for the rolling freeze; call `readdirSync`.
    */
   export function readdirSyncResult(path: string): Result<string[], i32>;
   /**
-   * `realpathSync`'s resolved path, answered as a `Result`: `Ok` of the
-   * absolute path with every symbolic link, `.`, `..` and repeated separator
-   * resolved, else `Err` of the errno of the `realpath` that failed (`Err(2)`
-   * ENOENT for a path that does not exist or holds a NUL, `Err(20)` ENOTDIR,
-   * `Err(40)` ELOOP). The result must be handled. Capability: fs.read.
+   * `realpathSync` under the name the compiler calls while its seed predates
+   * the `Result` answer: the same function, the same answer, the same refusal
+   * of a dropped result.
    *
    * @param path the path to resolve.
-   * @returns `Ok` of the resolved path, or `Err` of a positive errno.
-   * @deprecated bridge for the rolling freeze; use `realpathSync` once it returns a Result.
+   * @returns what `realpathSync` returns.
+   * @deprecated bridge for the rolling freeze; call `realpathSync`.
    */
   export function realpathSyncResult(path: string): Result<string, i32>;
   /**
-   * `fileOpen`'s descriptor, answered as a `Result`: `Ok` of the descriptor,
-   * else `Err` of the positive errno `fileOpen` answers negated (`Err(2)` ENOENT
-   * for a missing path or one holding a NUL, `Err(21)` EISDIR for a directory,
-   * `Err(22)` EINVAL for a FIFO or device, `Err(13)` EACCES). The result must be
-   * handled. A freestanding `wasm32` build refuses it; `--profile wasi` opens
-   * through WASI. Capability: fs.read.
+   * `fileOpen` under the name the compiler calls while its seed predates
+   * the `Result` answer: the same function, the same answer, the same refusal
+   * of a dropped result.
    *
-   * @param path the file to open.
-   * @returns `Ok` of a descriptor, or `Err` of a positive errno.
-   * @deprecated bridge for the rolling freeze; use `fileOpen` once it returns a Result.
+   * @param path the file to open; a NUL in it is refused as a missing path is.
+   * @returns what `fileOpen` returns.
+   * @deprecated bridge for the rolling freeze; call `fileOpen`.
    */
   export function fileOpenResult(path: string): Result<i32, i32>;
   /**
-   * `fileReadAt`'s read, answered as a `Result`: `Ok` of the bytes read into
-   * `buf[off .. off + len)` from byte `pos` (`Ok(0)` at end of file), else `Err`
-   * of the positive errno (`Err(9)` EBADF for a closed or negative descriptor,
-   * `Err(22)` EINVAL for a negative `pos`). The window is checked as
-   * `fileReadAt` checks it and panics the same way when it falls outside `buf`.
-   * The result must be handled. Capability: fs.read.
+   * `fileReadAt` under the name the compiler calls while its seed predates
+   * the `Result` answer: the same function, the same answer, the same refusal
+   * of a dropped result.
    *
-   * @param fd a descriptor from `fileOpenResult` or `fileOpen`.
+   * @param fd a descriptor from `fileOpen`.
    * @param buf the array the bytes land in; its length is unchanged.
    * @param off where in `buf` the first byte lands.
    * @param len the most bytes to read.
    * @param pos the file offset to read from, an `i64`.
-   * @returns `Ok` of the count read, or `Err` of a positive errno.
-   * @deprecated bridge for the rolling freeze; use `fileReadAt` once it returns a Result.
+   * @returns what `fileReadAt` returns.
+   * @deprecated bridge for the rolling freeze; call `fileReadAt`.
    */
   export function fileReadAtResult(fd: i32, buf: u8[], off: i32, len: i32, pos: i64): Result<i32, i32>;
   /**
-   * `fileSize`'s size, answered as a `Result`: `Ok` of the size in bytes now,
-   * from `fstat`, else `Err` of the positive errno (`Err(9)` EBADF for a closed
-   * descriptor). The result must be handled. Capability: fs.read.
+   * `fileSize` under the name the compiler calls while its seed predates
+   * the `Result` answer: the same function, the same answer, the same refusal
+   * of a dropped result.
    *
-   * @param fd a descriptor from `fileOpenResult` or `fileOpen`.
-   * @returns `Ok` of the size, or `Err` of a positive errno.
-   * @deprecated bridge for the rolling freeze; use `fileSize` once it returns a Result.
+   * @param fd a descriptor from `fileOpen`.
+   * @returns what `fileSize` returns.
+   * @deprecated bridge for the rolling freeze; call `fileSize`.
    */
   export function fileSizeResult(fd: i32): Result<i64, i32>;
   /**
-   * `fileClose`'s close, answered as a `Result`: `Ok` when the descriptor is
-   * closed, else `Err` of the positive errno (`Err(9)` EBADF for one already
-   * closed, unless its number has been handed out again since). The result must
-   * be handled. Capability: fs.read.
+   * `fileClose` under the name the compiler calls while its seed predates
+   * the `Result` answer: the same function, the same answer, the same refusal
+   * of a dropped result.
    *
-   * @param fd a descriptor from `fileOpenResult` or `fileOpen`.
-   * @returns `Ok`, or `Err` of a positive errno.
-   * @deprecated bridge for the rolling freeze; use `fileClose` once it returns a Result.
+   * @param fd a descriptor from `fileOpen`.
+   * @returns what `fileClose` returns.
+   * @deprecated bridge for the rolling freeze; call `fileClose`.
    */
   export function fileCloseResult(fd: i32): Result<void, i32>;
   /**
-   * `lstatOwnerModeSync`'s word, answered as a `Result`: `Ok` of `(uid << 32) |
+   * The global `lstatOwnerModeSync` under its bridge name: `Ok` of `(uid << 32) |
    * st_mode` from one `lstat`, which does not follow a final symbolic link, else
    * `Err` of the errno the `lstat` set (`Err(2)` ENOENT for a missing path or one
    * holding a NUL, `Err(20)` ENOTDIR for a plain file as a parent, `Err(13)`
-   * EACCES), where `lstatOwnerModeSync` answers -1 for all of them. The result
-   * must be handled. A `wasm32` build refuses it. Capability: fs.read. Its twin
+   * EACCES), as the global answers. The result must be handled. A `wasm32` build refuses it. Capability: fs.read. Its twin
    * `lstatOwnerModeSync` is a global only, not exported by `nish:fs`.
    *
    * @param path the path to stat, not followed through a final link.
    * @returns `Ok` of the owner-and-mode word, or `Err` of a positive errno.
-   * @deprecated bridge for the rolling freeze; use `lstatOwnerModeSync` once it returns a Result.
+   * @deprecated bridge for the rolling freeze; call the global `lstatOwnerModeSync`.
    */
   export function lstatOwnerModeSyncResult(path: string): Result<i64, i32>;
   /**
-   * `statMtimeSync`'s time, answered as a `Result`: `Ok` of the modification
-   * time in milliseconds since the epoch, the same digits `statMtimeSync`
-   * prints, else `Err` of the errno the `stat` set (`Err(2)` ENOENT for a missing
-   * path or one holding a NUL, `Err(20)` ENOTDIR, `Err(13)` EACCES), where
-   * `statMtimeSync` answers NaN for all of them. `stat` follows a symbolic link.
-   * The result must be handled. A `wasm32` build and the `wasi` profile refuse
-   * it. Capability: clock.
+   * `statMtimeSync` under the name the compiler calls while its seed predates
+   * the `Result` answer: the same function, the same answer, the same refusal
+   * of a dropped result.
    *
    * @param path the file to stat.
-   * @returns `Ok` of milliseconds since the epoch, or `Err` of a positive errno.
-   * @deprecated bridge for the rolling freeze; use `statMtimeSync` once it returns a Result.
+   * @returns what `statMtimeSync` returns.
+   * @deprecated bridge for the rolling freeze; call `statMtimeSync`.
    */
   export function statMtimeSyncResult(path: string): Result<f64, i32>;
   /**
-   * The path's modification time, following symbolic links, as Node's
-   * `mtimeMs`: milliseconds since the epoch with the sub-millisecond fraction
-   * kept.
+   * The modification time of `path` in milliseconds since the epoch, with the
+   * sub-millisecond fraction the file system keeps, computed as Node's `mtimeMs`
+   * is (seconds times 1e3 plus nanoseconds over 1e6, in doubles), so the two print
+   * the same digits. `stat` follows a symbolic link, and a directory has a time of
+   * its own. A result the program drops is refused. A `wasm32` build and the
+   * `wasi` profile have no host to reach and refuse it (NL2404). Also exported by
+   * `nish:fs`. Capability: clock.
    *
-   * @param path The path to `stat`.
-   * @returns The modification time, or NaN when the path cannot be stat'd
-   *   (missing, or a parent that cannot be searched), which `m !== m` tests.
+   * @param path the file to stat.
+   * @returns `Ok` of milliseconds since the epoch, or `Err` of the errno the
+   *   `stat` set: `Err(2)` ENOENT for a missing path or one holding a NUL,
+   *   `Err(20)` ENOTDIR, `Err(13)` EACCES.
    */
-  export function statMtimeSync(path: string): f64;
+  export function statMtimeSync(path: string): Result<f64, i32>;
 }
 
 /**

@@ -310,6 +310,7 @@ const RECOGNIZERS = {
   unboundedPass: /^nl9018: /,
   breakWeb: /^break-web: /,
   gfxDemos: /^gfx-demos: /,
+  recordJson: /^record_json: /,
 }
 /**
  * The check after the golden cases' own: a section before the link programs

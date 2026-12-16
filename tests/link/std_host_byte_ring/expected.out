@@ -1,0 +1,130 @@
+PASS  empty: the longest record is the slots less a length
+PASS  empty: peek answers -1
+PASS  empty: shift answers -1
+PASS  empty: shift leaves the head
+PASS  push: five bytes
+PASS  push: the tail is past the length and the bytes
+PASS  push: the length is stored least significant first
+PASS  push: the bytes follow it
+PASS  push: free falls by the record
+PASS  push: peek gives the length
+PASS  push: peek leaves the head
+PASS  full: a record one byte too long is refused
+PASS  full: the tail did not move
+PASS  fit: a record of exactly the free bytes
+PASS  fit: nothing more fits
+PASS  fit: an empty record is refused in a full ring
+PASS  short dst: answers -2
+PASS  short dst: the record stays queued
+PASS  short dst: nothing was written
+PASS  short dst: a negative offset answers -2
+PASS  order: first in
+PASS  order: its bytes
+PASS  order: the byte before is not written
+PASS  order: the byte after is not written
+PASS  order: second
+PASS  order: its bytes
+PASS  order: empty again
+PASS  wrap: ten bytes from slot 0
+PASS  wrap: ten bytes back
+PASS  wrap: a length across the end
+PASS  wrap: its first length byte is in slot 14
+PASS  wrap: its first byte is in slot 2
+PASS  wrap: peek reads the length across the end
+PASS  wrap: six bytes back
+PASS  wrap: its bytes
+PASS  wrap: bytes across the end
+PASS  wrap: the fourth byte is in slot 15
+PASS  wrap: the fifth is in slot 0
+PASS  wrap: eight bytes back
+PASS  wrap: its bytes
+PASS  wrap: the byte after is not written
+PASS  counts: the head stays below twice the capacity
+PASS  counts: head and tail meet
+PASS  counts: the last record's bytes
+PASS  empty record: pushed
+PASS  empty record: one at the very end of the source
+PASS  empty record: peek answers 0, not -1
+PASS  empty record: shift answers 0 at the end of dst
+PASS  empty record: the second
+PASS  empty record: then empty
+PASS  source: a negative length is refused
+PASS  source: a negative offset is refused
+PASS  source: a range past the end is refused
+PASS  source: an offset past the end is refused
+PASS  source: a length past an i32's sum is refused
+PASS  source: none of them moved the tail
+PASS  source: none of them wrote a slot
+PASS  forged: a record to lose
+PASS  forged tail: peek answers the record's length
+PASS  forged tail: a ring read as full has no room
+PASS  forged tail: shift takes the record
+PASS  forged tail: the head moved past it
+PASS  forged head: five bytes wait, so seven are free for a record
+PASS  forged head: peek answers the record there
+PASS  forged head: shift takes it
+PASS  forged head: its byte
+PASS  forged head: the head is reduced once written
+PASS  forged head: a push after
+PASS  forged head: the tail is reduced once written
+PASS  corrupt size: peek answers -3
+PASS  corrupt size: peek changes nothing
+PASS  corrupt size: shift answers -3
+PASS  corrupt size: shift empties the ring
+PASS  corrupt size: empty after
+PASS  corrupt length: peek answers -3
+PASS  corrupt length: shift answers -3
+PASS  corrupt length: nothing was copied
+PASS  corrupt length: the head meets the tail
+PASS  corrupt length: the ring takes records again
+PASS  corrupt size past the slots: peek answers -3
+PASS  corrupt size past the slots: shift answers -3
+PASS  corrupt size past the slots: emptied
+PASS  corrupt top byte: peek answers -3
+PASS  corrupt top byte: shift answers -3
+PASS  corrupt top byte: emptied
+PASS  short: no record fits
+PASS  short: an empty record is refused
+PASS  short: peek answers -1
+PASS  short: shift answers -1
+PASS  short: bytes waiting are not a record
+PASS  tiny: no record fits
+PASS  tiny: a push is refused
+PASS  tiny: peek answers -1
+PASS  tiny: shift answers -1
+PASS  tiny: nothing was written
+PASS  bare: no record fits
+PASS  bare: an empty record is refused
+PASS  bare: a forged tail is no bytes waiting, peek answers -1
+PASS  bare: shift answers -1
+PASS  bare: the header is as the page left it
+PASS  one: no record fits
+PASS  one: an empty record is refused
+PASS  one: peek answers -1
+PASS  one: a byte waiting is not a record
+PASS  one: shift answers -3
+PASS  one: and empties the ring
+PASS  one: the slot was not written
+PASS  four: an empty record fits
+PASS  four: a one-byte record is refused
+PASS  four: an empty record is pushed
+PASS  four: then the ring is full
+PASS  four: a second is refused
+PASS  four: peek answers 0
+PASS  four: shift answers 0
+PASS  four: then empty
+PASS  four: an empty record is pushed
+PASS  four: then the ring is full
+PASS  four: a second is refused
+PASS  four: peek answers 0
+PASS  four: shift answers 0
+PASS  four: then empty
+PASS  four: an empty record is pushed
+PASS  four: then the ring is full
+PASS  four: a second is refused
+PASS  four: peek answers 0
+PASS  four: shift answers 0
+PASS  four: then empty
+PASS  four: the tail wrapped at twice the capacity
+PASS  four: the head met it
+byte ring: 129 passed, 0 failed, 0 skipped

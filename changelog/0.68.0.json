@@ -1,0 +1,235 @@
+{
+  "version": "0.68.0",
+  "date": "2026-12-16",
+  "tag": "v0.68.0",
+  "range": {
+    "from": "v0.67.0",
+    "to": "52fc82bf4"
+  },
+  "entries": [
+    {
+      "id": "require-perf-pr-bodies-to-carry-their-numbers",
+      "type": "docs",
+      "breaking": false,
+      "title": "require perf PR bodies to carry their numbers and settled follow-ups to link their answer",
+      "body": "Adds two Definition-of-done rules to CLAUDE.md: a perf PR's body carries its own interleaved table for each claim, and a PR that settles a docs/BENCHMARKS.md follow-up bullet links its answer. Also keeps the secret alias mutation check compiling under seed 0.67.0.",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "ed900c4"
+      ],
+      "pr": 3251,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-15"
+    },
+    {
+      "id": "run-threads-and-sqlite-on-windows-wp79-s3b",
+      "type": "feat",
+      "scope": "runtime",
+      "breaking": false,
+      "title": "run threads and SQLite on Windows (WP79 S3b)",
+      "body": "## Summary\n\nWP79 S3b: the Windows triple (`x86_64-w64-windows-gnu`) now takes `--threads` and `std/sqlite.ts`. `runtime-parallel.c` and `runtime-cross.c` build against mingw-w64's winpthreads, which links statically. The vendored SQLite builds with `SQLITE_OS_WIN`. A data-parallel program and a SQLite round trip each link and run under Wine, and both are in the manifest the `windows-native` job runs on windows-latest. `--debug-arena` and `--sandbox` stay refused.\n\nPart of #3054\nFixes #3161\n\n## Changes\n\n- **Refusals lifted.** `scripts/build.sh` no longer refuses `--threads` or a module that calls SQLite on the Windows triple. `src/compile.ts` refuses only `--debug-arena` there. The `--debug-arena` and `--sandbox` refusals each keep a check that expects status 2.\n- **`runtime-parallel.c`.** winpthreads has no `sysconf` and no `pthread_attr_setguardsize`. Under `_WIN32`, a `scopeWithStack` thread rounds its stack to 4096-byte pages and sets only its stack size. The system's own guard page sits below the committed stack.\n- **`runtime.c`.** A second panicking thread blocks in `Sleep(INFINITE)`, where Linux uses `pause()`.\n- **`runtime-net.c` (RT-W10).** Each `nish_poll_wait` now copies the table into `WSAPOLLFD`s it allocates itself. Under `--threads`, another thread can wait on the same loop or close it while `WSAPoll` reads them; before this change both waits shared the loop's buffers.\n- **`nish-sqlite.c` (SQL-W1).** SQLite on Windows has only `os_win.c`'s VFS. `openDatabase` there takes `unix` alone, which maps to SQLite's default. `unix-excl`, `unix-dotfile` and `unix-none` now answer `SQLITE_MISUSE` with a message that names the accepted name; before, they fell back silently to a VFS without the lock they name.\n- **Tests.** The `windows` section adds these programs, each linked and run under Wine and added to the manifest:\n  - `std_sqlite` (now uses `unlinkSync` rather than spawning `rm`, and reads back after reopening)\n  - `sqlite_link_threads`\n  - `std_sqlite_with_record_threads`\n  - `par_reduce --threads`\n  - `thread_stack_deep` (256 MiB)\n  - `thread_stack_minimum` (128 KiB)\n  - the harness `tests/nish/windows-sqlite.ts`\n\n  Each threaded program (`--threads`, or one that imports `nish/threads`: `par_reduce`, `sqlite_link_threads`, `std_sqlite_with_record_threads`, `thread_stack_deep`, `thread_stack_minimum`) is also checked to import only the eight system DLLs; with `-static` removed from `scripts/build.sh`, the `thread_stack_deep` check fails on `libwinpthread-1.dll` and `libssp-0.dll`.\n- **Docs.** The following are updated:\n  - `docs/wp79-windows-target.md`: status, §6, and a new §7 on how S3b differs from §2\n  - the cross-compiling guide, `docs/INSTALL.md` and `docs/FAQ.md`\n  - `docs/security/runtime.md`: a new section with two bounds rows and open findings RT-W10, RT-W11 and the sleeping second panic\n  - `docs/security/sqlite.md`: a Windows section and the SQL-W1 row\n- **Regenerated.** The `src/compile.ts` golden, `demos/manifest.json` and `docs/site/break/`. No runtime unit's Linux `.text` moved, so the budgets are unchanged.\n\nwinpthreads is in CI's mingw-w64 (`gcc-mingw-w64-x86-64` ships `libwinpthread.a`), so nothing here is blocked.\n\n## Testing\n\nRun locally on this head:\n- `node tests/run.js windows`: 64 passed, 0 failed.\n- `node tests/run.js sqlite`: passed (2 wasi skips).\n- `node tests/run.js c-symbols`: passed (1 skip, WASI: no wasm32 compiler-rt here).\n- `node tests/run.js budget`: passed.\n- `node tests/run.js performance`, `WASI_SYSROOT=/usr node tests/run.js wasi`, `node tests/run.js par_`, `node tests/run.js gfx-demos`: passed.\n- `npm run check`, `npm run lint`, `npm run lint:dead`, `node docs/check-links.mjs`, `node scripts/security-scope.mjs`, `node scripts/gen-reference.mjs --check`, `node examples/break-web/build.mjs --check`, `NISH=build/nish bash docs/cookbook/regen.sh --check`: exit 0.\n- `node tests/diagnostic-coverage.js --compiler build/nish --strict-refusals --require-coverage`: exit 0.\n- `node bench/run.mjs --instructions --check` flagged 25 of 75 rows, between +0.1% and +0.4%, on this machine. This branch does not change the Linux code those counts measure:\n  - Preprocessed for Linux, `runtime-parallel.c`, `runtime.c` and `runtime-net.c` are byte-identical to `main`, and `nish-sqlite.c` differs by one joined line, with the same tokens.\n  - The only `src/` change is the Windows refusal.\n\nEach cited check, run once with its change reverted:\n- SQL-W1: with the four Linux VFS names listed, the harness exits 2 (`\"unix-excl\" opened`).\n- Without `setstacksize`, `thread_stack_deep` prints `0 0`, which does not match its `expected.out`.\n- Without `-static`, `par_reduce.exe` imports `libssp-0.dll` and `libwinpthread-1.dll`.\n\nThe security records and design note cite three `windows:` check strings. All three match a PASS line of the run above. I recomputed the stack figures (256 MiB, 128 KiB) from the test sources and the count of new Wine programs (seven).\n\nNot run here, and left to CI:\n- the full sharded suite\n- the macOS and gfx jobs\n- `windows-native`: the manifest it reads is built by the `windows` section above\n\nWhat stays open is recorded rather than tested:\n- RT-W10's race: no test drives two threads into one loop's wait.\n- RT-W11: under Wine 9, a stack overflow on a spawned thread ends only that thread. libwinpthread's SEH wrapper is the likely cause, and native behaviour is unknown.\n- The sleeping second panic.\n\n- [x] `npm run check` passes\n- [ ] Every CI `test (…, shard N/9)` row green: pending on this head\n- [x] `node tests/run.js <filter>` passes for each section touched\n- [x] `npm run lint` passes\n- [x] `node docs/check-links.mjs` passes\n- [x] Runtime size: `node tests/run.js budget` passes; no unit's Linux `.text` changed\n\n## Related issues\n\nPart of #3054\nFixes #3161\n\n\n---\n_Generated by [Claude Code](https://claude.ai/code)_",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "59880f3"
+      ],
+      "pr": 3249,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-15"
+    },
+    {
+      "id": "measure-each-io-uring-setup-flag-alone-3258",
+      "type": "docs",
+      "scope": "runtime",
+      "breaking": false,
+      "title": "measure each io_uring setup flag alone",
+      "body": "docs/BENCHMARKS.md records each of the ring's io_uring setup flags turned off alone, and COOP_TASKRUN turned on, against main at 10,000 connections, with the noise band, the enters by cause and the syscall mix. DEFER_TASKRUN off removes most task-work enters (0.095 to 0.021 a request) without lowering server CPU; SINGLE_ISSUER cannot go alone; TASKRUN_FLAG off breaks the ring's waits. No flag changes. run.sh --uring-stats now prints each design's enters by cause.",
+      "metrics": [],
+      "refs": [
+        "#3230"
+      ],
+      "tests": [],
+      "commits": [
+        "c886d63"
+      ],
+      "pr": 3258,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-15"
+    },
+    {
+      "id": "inline-writepost-s-key-stores-in-bench-sqlite",
+      "type": "perf",
+      "scope": "self",
+      "breaking": false,
+      "title": "inline writePost's key stores in bench/sqlite-feed",
+      "body": "writePost in bench/sqlite-feed now stores each fixed JSON key with inline stores behind one bounds guard, instead of calling Out.key for each key. The feeds stay byte-identical, and nothing under runtime/sqlite/ or scripts/build.sh changes.\n\nTimed against fea05200 with run.mjs --base and recorded in docs/BENCHMARKS.md. The change is kept on its instruction count: callgrind shows 1,421 fewer instructions a feed (feed.db -1.77%, overflow.db -0.06%). Wall time fell 3.0% by min and 6.3% by median, against an A-vs-A band of -0.2%/+1.3%, on an Intel Xeon @ 2.30GHz with 4 cores.\n\nRefs: #3238\nVerified: pr-adversary 2 rounds, CI green",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "71718b5"
+      ],
+      "pr": 3250,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-15"
+    },
+    {
+      "id": "parallelize-the-slowest-serial-checks-and-refit-the",
+      "type": "ci",
+      "scope": "self",
+      "breaking": false,
+      "title": "parallelize the slowest serial checks and refit the shard costs",
+      "body": "The nine `test` shards reached their summaries at 7.8 to 22.4 minutes on `main`'s last three green runs. This keeps nine shards and makes them faster two ways.\n\n## Rebalance\n\n`tests/shard-costs.json` is refitted with `node scripts/shard-costs.mjs --write` from `main`'s runs 49589267826, 49578092711 and 49545381032.\n\nThe costs that moved most:\n\n| Piece | Old | New |\n| --- | --- | --- |\n| `shardOne` | 260 s | 364 s |\n| `netLimits` | 125 s | 232 s |\n| `stdPanics` | 144 s | 190 s |\n| `selfHosting` | 413 s | 444 s |\n| `gfxDemos` | 359 s | 127 s |\n| `wasiLinks` | 138 s | 52 s |\n\n61 link programs had no cost before this refit. Under the new median costs, the old deal's shards carry 457 to 996 s of work and the new deal's carry 754 s each.\n\n## Serial checks into a pool\n\nFour checks ran one child at a time on 4-core runners. Their times on run 49589267826:\n\n| Check | Time on 49589267826 |\n| --- | --- |\n| checked goldens | 279 s |\n| `bench/crypto/run.mjs --validate` | 223 s |\n| instruction counts | 156 s |\n| reject oracle | 62 s |\n\nEach now runs its children through `tests/pool.js` and reads their results in input order, so its output is unchanged:\n\n- **`tests/self/goldens.js`**: the `checked` dumps go through a bounded window. `--jobs N` is added; `--jobs 1` is the old serial run.\n- **`tests/self/reject-oracle.js`**: the seed compiles run in a pool, with the same `--jobs N`.\n- **`bench/run.mjs --instructions`**: builds every counted program in a pool, then runs the valgrind counts in a pool.\n- **`bench/crypto/run.mjs --validate`**: builds every family at once before the first is checked.\n  - Each family builds into its own directory.\n  - Its notes are held and printed in family order.\n  - The timing mode still builds each family serially, just before timing it.\n\nTimes measured in a 4-core cloud container (Intel Xeon @ 2.10GHz), serial against pooled:\n\n| Check | Serial | Pooled | Result |\n| --- | --- | --- | --- |\n| checked goldens | 396 s | 157 s | 1,979 files agree in both |\n| instruction counts | 191 s | 74 s | every row's count identical except `gfx-raytrace`, which is 7 instructions apart out of 27.1M |\n| crypto `--validate` | 213 s | 120 s | stderr identical; the checksum lines match |\n| reject oracle | 102 s | 91 s | output byte-identical |\n\nHow each side was run:\n- **Serial:** the base commit's script, or `--jobs 1`.\n- **Pooled:** this branch.\n\n## Second refit, for the pooled sections\n\nThis PR's first CI run (49620949473) measured the pooled sections at their new cost, but the table still priced them serially:\n\n| Section | Table | Measured |\n| --- | --- | --- |\n| `selfHosting` | 444 s | 263 s |\n| `cryptoBench` | 322 s | 101 s |\n| `bench` | 166 s | 91 s |\n\nSo shards 2, 4 and 5 finished early while shards 1, 3, 6 and 7 ran long: the test steps took 455 to 1,000 s, against 462 to 949 s on `main`. The table is refitted again:\n- Each piece is the median of that run and the three above.\n- The three pooled sections take that run's figures, the only measurement of their pooled form.\n\nDealt by each table and timed by each of the four runs' own costs (the three sections at their pooled figures in all four), the longest shard carries:\n\n| Run | Earlier table | New table |\n| --- | --- | --- |\n| 49545381032 | 848 s | 776 s |\n| 49578092711 | 750 s | 702 s |\n| 49589267826 | 919 s | 838 s |\n| 49620949473 | 1,018 s | 874 s |\n\nThe simulator's per-shard loads for run 49620949473 under the earlier table (1,010, 537, 1,018, 614, 484, 898, 942, 624 and 720 s) follow that run's real order of shard lengths.\n\n## Result on CI\n\nAt 42725584d (run 49627676295) against `main`'s run 49623782802 on the commit merged in, each shard's test step took:\n\n| Shard | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 |\n| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |\n| This PR | 898 s | 936 s | 853 s | 579 s | 643 s | 657 s | 889 s | 799 s | 522 s |\n| `main` | 841 s | 625 s | 1,237 s | 939 s | 587 s | 813 s | 527 s | 768 s | 751 s |\n\nThe longest step falls from 1,237 s to 936 s. Both runs skip 52 checks in total.\n\n## Checks run\n\n- `node tests/run.js crypto-bench`: 27 passed, 0 failed, no skips.\n- `node tests/run.js selfhost`: 264 passed, 0 failed, no skips.\n- `node tests/run.js instructions`: 18 passed, 1 failed.\n  - The failure is the instructions check against `bench/instructions.json`, which fails the same way on the base commit's `bench/run.mjs` in the same container.\n  - Both versions report the same counts. The container's counts drift from the committed baseline, as `CLAUDE.md` notes.\n  - CI's shard is the gate for this check.\n- `npm run check`, `npm run lint`, `npm run lint:dead` and `node docs/check-links.mjs` pass.\n- `node tests/run.js ci.yml`: 71 passed, 0 failed.\n- Full suite: not run locally. This changes harness scripts that sections run, not `tests/run.js` or `tests/pool.js`. The nine CI shards are the gate.\n\n## Figures\n\nThe new `docs/wp10-ci.md` paragraph cites 34 figures, and each was rechecked against its source:\n- shard ranges: from `scripts/shard-costs.mjs`'s printed output\n- cost pairs: from the old and new `tests/shard-costs.json`\n- deal loads: from a replay of `tests/run.js`'s deal code over both tables\n- CI times: from run 49589267826's shard logs\n- local times: from the runs above\n\nIts refit sentences cite 18 more, each rechecked: the measured and priced section costs from run 49620949473's shard logs and both tables, the step ranges from that run's and `main`'s job timings, and the longest-shard loads from the deal replay. It cites no `check(...)` string.\n\n\n---\n_Generated by [Claude Code](https://claude.ai/code)_",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "4609c6b"
+      ],
+      "author": "Amrit Kahlon",
+      "date": "2026-12-15"
+    },
+    {
+      "id": "measure-the-io-uring-ext-arg-wait-3230",
+      "type": "docs",
+      "scope": "runtime",
+      "breaking": false,
+      "title": "measure the io_uring EXT_ARG wait (#3230)",
+      "body": "* docs(runtime): add the EXT_ARG wait candidate for #3230\n\nwait-no-ext-arg makes nish_uring_wait_direct answer -EOPNOTSUPP, so\nwaits fall back to the epoll sleep and the poll(2) batch slices.\n\nRefs #3230\n\n* docs(runtime): measure the io_uring EXT_ARG wait (#3230)\n\nA candidate whose nish_uring_wait_direct always answers -EOPNOTSUPP\nfalls back to an epoll sleep bounded by UR_SLEEP_MAX_MS and to poll(2)\nbatch slices. At 20,000 requests a second it cut server CPU 15.5% at the\ndefault rate and 26.1% with --batch, but only by sleeping out the 10 ms\nbound: p99 rose from 0.396 ms to 9.856 ms, and five checks that ask for\nthe direct wait fail. The direct wait stays; no follow-up issue.\n\nRefs #3230",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "bb64120"
+      ],
+      "pr": 3259,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-15"
+    },
+    {
+      "id": "measure-registered-socket-files-and-the-ring-s",
+      "type": "docs",
+      "scope": "runtime",
+      "breaking": false,
+      "title": "measure registered socket files and the ring's send copy (#3230)",
+      "body": "docs/BENCHMARKS.md gains \"Registered socket files and the send copy\". Accepting into plain descriptors saves no CPU outside the A-vs-A band and holds one descriptor per connection, so nine net_ring checks fail under their descriptor limit. At the bench's 102-byte response the send copy is 0.23% of the server's instructions and a copy-free candidate is inside the noise under load. Neither candidate is kept. bench/http-server-ring/server.ts gains an optional response-size argument (callgrind.sh --resp-body), since --body sizes the request.\n\nFixes #3230",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "373c925"
+      ],
+      "pr": 3260,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-15"
+    },
+    {
+      "id": "count-the-ring-layer-s-cycles-at-250",
+      "type": "test",
+      "scope": "runtime",
+      "breaking": false,
+      "title": "count the ring layer's cycles at 250,000 connections and record the prefetch candidates",
+      "body": "## Summary\n\nThis is the ring-gap work on the io_uring runtime layer (`runtime-uring.c` / `runtime-net.c`). The goal was to cut the user-space work each completion costs at 100,000+ connections.\n\nIt ships two things:\n- **A bench that can see that work.** It counts the ring layer's own cycles, instructions and cache misses per request, at 100,000 and 250,000 connections.\n- **A record of two prefetch candidates.** Both target the random per-connection reads that dominate the ring layer's profile. Neither cleared the bar to be kept, so **the runtime is unchanged**. Both patches stay in `bench/http-server-ring/candidates/`, so `candidate.sh` can rebuild either from `main`, on any machine.\n\nNo API change.\n\n## Changes\n\n- **`bench/http-server-ring/run.sh`**:\n  - `--perf` samples each ring design's timed window with `perf record`, user space only. `loadgen` switches it on and off at the window's edges.\n  - Every server is built with `-g`, which changes no instruction.\n  - Per answer, it adds the whole process's cycles, instructions and cache misses (`cyc_req`, `inst_req`, `miss_req`).\n  - It also adds the ring layer's (`ring_cyc_req`, `ring_inst_req`, `ring_miss_req`): the samples in the functions `RING_SYMS` names.\n  - The summary gives median (min..max), band and ring-vs-ref for each. Each window's data stays in `perf.<design>.<round>.data`.\n  - `--wide` opens the listener with `NET_LISTEN_RING_WIDE` (65,536 slots a ring).\n- **`bench/http-server-ring/loadgen.c`**: `LOADGEN_PERF_EVENTS` and `LOADGEN_PERF_RECORD` select the events and record mode. A failed attach prints a line and the window gets `n/a`.\n- **`bench/http-server-ring/candidates/prefetch-reap.patch` and `prefetch-all.patch`**: the two candidates, applied against `main`.\n- **Docs**:\n  - `bench/README.md`: the new flags.\n  - `docs/BENCHMARKS.md`: a new section, \"The per-completion prefetch candidates at 100,000 and 250,000 connections\".\n  - `docs/wp63-iouring-net.md` §5.7: rows G and H.\n\n## Measurements\n\nThe tables below are copied from the new `docs/BENCHMARKS.md` section. The section names its bench code as this PR's squash commit. Both sides were built from `373c925a` (`main`), as follows:\n- `ref` is `main`'s own build.\n- `ring` and `ring-copy` are the candidate patch applied to `main`'s `runtime/`. They are byte-identical twins, and their gap is the A-vs-A band.\n\nSetup:\n- CPU: AMD Ryzen 9 9950X (16 cores, 32 threads, 64 MiB L3), 60 GiB, kernel 7.3.7, clang 23.1.5, builds `--cpu x86-64-v3`.\n- The server runs on CPUs 8 and 24, and the load on the other 30.\n- The box is a desktop that was in use during the runs, which is why the per-round ranges are wide.\n- Every design answered the identity script byte for byte as `ref` did.\n\n```bash\nbash bench/http-server-ring/candidate.sh prefetch-all /tmp/cand   # or prefetch-reap\nbash bench/http-server-ring/run.sh --rounds 5 --seconds 10 --conns 250000 --rates 30000 \\\n  --wide --perf --server-cpus 8,24 --no-syscalls \\\n  --designs \"ring ring-copy ref\" --compiler /tmp/cand/build/nish \\\n  --ref-compiler <main>/build/nish --cpu x86-64-v3\n```\n\nThe 100k runs used `--conns 100000` with 20 s windows. The confirmation run used `--rounds 7 --seconds 20`.\n\nMedians per answer over the rounds (lowest to highest):\n\n| run | design | rounds | ring cycles | ring instructions | ring cache misses | process cycles | process instructions | user µs |\n| --- | --- | ---: | --- | --- | --- | --- | --- | --- |\n| prefetch-reap, 100k | ring | 5 | 655.9 (554.0–758.3) | 1,049.5 (1,010.8–1,062.7) | 9.4 (9.3–9.7) | 6,302 (5,937–6,778) | 19,644 (18,678–20,706) | 0.93 (0.82–1.07) |\n| prefetch-reap, 100k | ring-copy | 5 | 661.9 (634.1–739.2) | 1,031.5 (968.2–1,034.1) | 9.6 (9.3–10.3) | 6,523 (6,253–6,754) | 20,364 (19,554–20,508) | 0.95 (0.90–1.02) |\n| prefetch-reap, 100k | ref | 5 | 673.8 (594.8–724.3) | 939.2 (902.9–1,002.9) | 9.7 (8.2–11.2) | 6,220 (6,152–6,846) | 19,594 (19,146–20,925) | 1.05 (0.83–1.08) |\n| prefetch-reap, 250k | ring | 5 | 842.4 (695.2–888.9) | 1,171.1 (1,143.0–1,181.1) | 21.4 (17.7–28.6) | 12,546 (12,009–12,928) | 31,840 (31,655–32,792) | 2.33 (2.30–2.80) |\n| prefetch-reap, 250k | ring-copy | 5 | 718.4 (655.0–835.0) | 1,141.2 (1,103.9–1,190.2) | 20.3 (18.1–24.5) | 11,977 (11,604–12,682) | 31,123 (30,701–32,785) | 2.50 (2.37–2.77) |\n| prefetch-reap, 250k | ref | 5 | 865.2 (782.1–945.3) | 1,069.7 (1,057.9–1,106.0) | 17.5 (15.7–18.6) | 12,397 (12,011–12,698) | 31,882 (30,223–32,435) | 2.33 (2.13–2.50) |\n| prefetch-all, 100k | ring | 5 | 691.2 (555.1–762.8) | 1,063.3 (992.2–1,069.1) | 10.4 (8.2–11.8) | 6,497 (6,148–6,910) | 19,881 (19,640–20,415) | 1.10 (0.97–1.18) |\n| prefetch-all, 100k | ring-copy | 5 | 693.0 (599.1–718.0) | 1,042.5 (981.6–1,109.9) | 11.2 (10.2–12.5) | 6,625 (6,322–6,775) | 20,109 (19,772–20,669) | 1.05 (0.97–1.07) |\n| prefetch-all, 100k | ref | 5 | 709.1 (598.2–757.4) | 947.9 (931.9–987.6) | 9.8 (9.0–11.3) | 6,474 (6,029–6,881) | 19,481 (19,156–19,860) | 0.98 (0.97–1.10) |\n| prefetch-all, 250k | ring | 5 | 768.6 (722.2–882.3) | 1,099.1 (1,085.3–1,151.2) | 17.5 (17.4–19.7) | 12,258 (11,755–13,131) | 31,791 (29,876–32,214) | 2.43 (2.13–2.50) |\n| prefetch-all, 250k | ring-copy | 5 | 792.0 (711.9–824.8) | 1,114.0 (1,041.1–1,176.5) | 17.1 (15.6–24.4) | 12,204 (11,777–13,039) | 31,236 (30,698–32,336) | 2.40 (2.17–2.63) |\n| prefetch-all, 250k | ref | 5 | 838.5 (760.2–951.1) | 1,059.8 (1,043.1–1,095.4) | 16.5 (15.1–17.9) | 12,900 (11,322–13,293) | 32,232 (29,101–32,648) | 2.43 (2.27–2.53) |\n| prefetch-all, 250k, 7 × 20 s | ring | 7 | 710.2 (617.3–942.6) | 1,126.9 (1,087.5–1,157.7) | 18.2 (15.7–32.1) | 12,098 (10,961–12,719) | 30,051 (29,463–32,799) | 2.35 (2.15–2.82) |\n| prefetch-all, 250k, 7 × 20 s | ring-copy | 7 | 683.5 (518.4–942.2) | 1,107.5 (966.8–1,125.1) | 17.7 (13.2–19.8) | 11,765 (5,905–12,942) | 31,023 (15,272–31,358) | 2.40 (1.05–2.60) |\n| prefetch-all, 250k, 7 × 20 s | ref | 7 | 794.6 (618.2–917.7) | 1,057.6 (894.9–1,090.3) | 16.7 (14.9–19.4) | 11,713 (6,116–12,722) | 30,516 (14,879–31,811) | 2.28 (0.84–2.67) |\n\nThe band (`ring-copy` against `ring`) and each candidate against `main` (`ring` against `ref`), at the medians, as `run.sh` printed them:\n\n| run | band ring cycles | band ring instructions | band ring misses | band process cycles | ring vs ref ring cycles | ring vs ref ring instructions | ring vs ref ring misses | ring vs ref process cycles |\n| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |\n| prefetch-reap, 100k | +0.9% | −1.7% | +2.1% | +3.5% | −2.7% | +11.7% | −3.1% | +1.3% |\n| prefetch-reap, 250k | −14.7% | −2.6% | −5.1% | −4.5% | −2.6% | +9.5% | +22.3% | +1.2% |\n| prefetch-all, 100k | +0.3% | −2.0% | +7.7% | +2.0% | −2.5% | +12.2% | +6.1% | +0.4% |\n| prefetch-all, 250k | +3.0% | +1.4% | −2.3% | −0.4% | −8.3% | +3.7% | +6.1% | −5.0% |\n| prefetch-all, 250k, 7 × 20 s | −3.8% | −1.7% | −2.7% | −2.7% | −10.6% | +6.6% | +9.0% | +3.3% |\n\nIn the confirmation run, two windows lost their connections partway: `ref` in round 2 (242,846 closed, 214,337 answered) and `ring-copy` in round 3 (248,031 closed, 257,125 answered). In every other window, of every run at 250,000 connections, at most 263 connections closed, on all three designs alike. At 100,000, none closed. With those two windows left out, the confirmation run's medians are `ring` 710.2, `ring-copy` 696.4 and `ref` 805.1 ring cycles. That is a band of −1.9% and `ring` against `ref` of −11.8%. Ring instructions are 1,126.9, 1,112.1 and 1,058.6 (+6.5%). The per-round ranges still overlap: 617.3–942.6 against 707.8–917.7.\n\nNeither candidate moves the `io_uring_enter` calls a request. From the runtime's counter, the medians are 0.450 to 0.496 at 100,000 connections and 0.551 to 0.570 at 250,000, and `ring` differs from `ref` by at most 0.020 in any run, where the twins differ by up to 0.028.\n\n**Verdicts.**\n\n- **`prefetch-reap`: not kept.** Its ring cycles are 2.7% under `ref` at 100,000 connections and 2.6% under at 250,000. The bands in those runs are 0.9% and 14.7%, and the per-round ranges overlap almost entirely. It costs 9.5 to 11.7% more ring instructions, about 100 a request: one prefetch, with its bounds checks, per completion, per event and per marked send.\n- **`prefetch-all`: not kept.** At 100,000 connections its ring cycles are 2.5% under `ref`, inside ranges that overlap entirely, for 12.2% more ring instructions. At 250,000 its ring cycles are under `ref` by more than the band in both runs: −8.3% against a 3.0% band, and −10.6% against 3.8% (−11.8% against 2.0% without the two broken windows). Its copy twin is lower than `ref` too. But in every run each design's per-round range overlaps `ref`'s. The whole process's cycles show no difference (−5.0% and +3.3%, inside ranges that overlap), and it costs 3.7 to 6.6% more ring instructions. On this machine, with its 64 MiB L3 and the box's other load, five to seven rounds cannot separate a saving of 70 to 95 ring cycles a request at the medians (under 1% of the process's cycles) from the noise. It is kept as a candidate patch so it can be measured on a machine with less cache per connection, where each of these misses goes to memory.\n\n**What the ring layer costs here.** At 250,000 connections the ring layer is 618 to 951 cycles a request in `ref`'s rounds, about 7% of the server's user cycles at the medians. Most of the remaining user time is `nish/net/http-server`'s own. In `main`'s build (design `ref`), `HttpServer.turnWith` takes 64.1 to 66.6% of the server's user cycle samples at 250,000 connections (four rounds of the confirmation run), against 41.6 to 43.5% at 100,000 (three rounds of `prefetch-all`'s 100,000 run). `perf annotate` puts most of its samples on the two lines of `Http1Server.busy`'s walk over every slot (`std/net/http1-server.ts`), which is inlined into it. That cost is per turn and grows with the connection count. It is in the façade, not the ring. No follow-up issue is opened for it here.\n\n### Tried and not kept\n\n| candidate | what | why not kept |\n| --- | --- | --- |\n| `prefetch-reap` | `ur_reap` prefetches the slot entry or send record 8 completions ahead; `nr_pump` prefetches both lines of each event's `nr_conn` 8 events ahead; `ur_send_marked` prefetches entries 16 ahead and head records 8 ahead | ring cycles −2.7% / −2.6% (100k / 250k) against bands of 0.9% / 14.7%, ranges overlapping; about +100 ring instructions a request |\n| `prefetch-all` | the above, plus the send pool's next head after `ur_record` and the slot's ring entry when a read drains the request (new `nish_uring_prefetch`) | −2.5% at 100k (ranges overlap); −8.3% and −10.6% at 250k, past the 3.0% and 3.8% bands at the medians, but every run's per-round ranges overlap `main`'s; process cycles show no difference; +3.7% to +12.2% ring instructions |\n\nOther options were looked at and not built:\n- **A callback API in place of the event array** (the spec's \"one pass over the CQ\"). #3199's F already estimated it at about 50 instructions a request. The event array lives in L1, so it is not a miss source. The misses are the random per-connection reads that the prefetches above target.\n- **An additive zero-copy send / in-place read API.** Not built in this PR. #3230's record puts the send copy at 0.23% of the process's instructions for a 102-byte response. At 250,000 connections here, libc's `memcpy` from all callers is under 1% of user cycles. The ring layer as a whole is about 7%.\n\nFound along the way, outside the ring (not changed here): at 250,000 connections, `HttpServer.turnWith` takes 64–67% of this bench server's user cycles, against 42–44% at 100,000. Most of that is `Http1Server.busy()`'s walk over every slot each turn (`std/net/http1-server.ts`).\n\n## Testing\n\n- `npm run check`, `npm run lint`, `npm run lint:dead` and `node docs/check-links.mjs` (4,855 links): all exit 0.\n- `gcc -O2 -Wall -Wextra bench/http-server-ring/loadgen.c`: no warnings.\n- `run.sh --quick --conns 10000 --rates 20000 --wide --perf --designs \"ring ring-copy ref\"` exits 0, prints every perf line and keeps one data file per window.\n- No `runtime/`, `src/` or `std/` change, so no runtime section of `tests/run.js` applies. The runtime size is unchanged. The full suite is CI's.\n- **Figures.** Every table was generated from `run.sh`'s `results.txt` by script and checked against `run.sh`'s own band and ring-vs-ref lines. The prose figures (−11.8%, 618–951, 64.1–66.6%, 41.6–43.5%, the enters ranges, the instruction deltas) were recomputed from the same files and the kept `perf` data. Check strings cited: 0.\n\n## Related issues\n\nRefs #3189, #3230\n\n\n\n---\n_Generated by [Claude Code](https://claude.ai/code)_",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "f095fae"
+      ],
+      "pr": 3262,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-15"
+    },
+    {
+      "id": "narrow-a-map-get-value-by-its-union",
+      "type": "fix",
+      "scope": "checker",
+      "breaking": false,
+      "title": "narrow a Map.get value by its union tag after !== undefined",
+      "body": "A union value read with `const s = m.get(k)` and proved present by\n`s !== undefined` now narrows by a test of its tag, as a `Shape | null`\nlocal does after `!== null`: in an `if`, a ternary's arm, a `switch`, after\nan early return and on the right of `&&`. The tag narrowing read the\nlocal's declared type through `stripNull`, which leaves the `T | undefined`\nof `get` as it is, so the union was never found. A new `stripAbsent` strips\nboth, and the emitter's narrowed read takes the found value's pointer.",
+      "metrics": [],
+      "refs": [],
+      "tests": [
+        "tests/cases/map_get_narrow_tag",
+        "tests/cases/reject_map_get_untested_tag"
+      ],
+      "commits": [
+        "9bddd42"
+      ],
+      "pr": 3269,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-15"
+    },
+    {
+      "id": "opt-in-speed-lto-and-simd-links-for",
+      "type": "feat",
+      "scope": "cli",
+      "breaking": false,
+      "title": "opt-in speed (LTO) and SIMD links for the wasm profiles",
+      "body": "* feat(cli): opt-in speed (LTO) and SIMD links for the wasm profiles\n\nscripts/build.sh takes two new flags on the wasm, wasm-host and wasi\nprofiles. `--opt speed` compiles at -O2 with LTO (-flto, -Wl,--lto-O2)\ninstead of -Oz and runs wasm-opt at -O2; `--opt size` is the default,\nspelled out. `--cpu simd128` compiles the module and runtime with\n-msimd128 (wasm-opt gets --enable-simd), so the runtime's byte scans take\ntheir vector paths; it needs a host with wasm SIMD (Safari 16.4+, current\nChrome, Firefox and Node). `--threads` already adds -msimd128, so the two\ntogether build what `--threads` alone does. Any other profile, and any\nother --cpu value on a wasm profile, is refused with exit 2. A build with\nneither flag is byte-identical to before.\n\nbench/wasm-host-json times a wasm-host module decoding a 410 KB orders\ndocument under each mode, with the base build.sh as an A-vs-A side.\n\nMeasured: json decode median 2.85 -> 1.63 ms (--opt speed), 1.40 ms (both), A-vs-A band 0.13 ms, 7 rounds, Xeon 2.10GHz, Node 22\nTests: tests/run.js \"wasm-link modes: ...\" (wasm-host section)\n\n* fix(cli): quote the LTO link flag so shellcheck passes",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "f1ef711"
+      ],
+      "pr": 3271,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-15"
+    },
+    {
+      "id": "percent-decode-ref-fragments-in-jsonresolveref-3268",
+      "type": "feat",
+      "scope": "interop",
+      "breaking": false,
+      "title": "percent-decode $ref fragments in jsonResolveRef",
+      "body": "* feat(interop): percent-decode $ref fragments in jsonResolveRef\n\nA `$ref` is a URI fragment, so `jsonResolveRef` now percent-decodes it\nbefore the JSON Pointer `~` unescape: `#/components/schemas/My%20Pet`\nresolves to the entry `My Pet`, and `%7E1` reads as `~1`, so as `/`. The\ndecoded name is matched byte for byte. A `%` without two hex digits, and a\nNUL (raw or `%00`), are `JSON_DECODE_REF_POINTER`; a `%2F` is a `/` between\nnames, one level too deep. No new error code. A ref with no `%` allocates\nnothing new; one with a `%` allocates one byte array and one string, each\nno longer than the ref. Deep pointers stay refused (#3265), and refs to\nanother document are still never fetched.\n\nFixes #3264\nTests: tests/link/json_ref\n\n* test(self): declare the json_ref IR move under nish-cmp",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "f30b4ae"
+      ],
+      "pr": 3268,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-15"
+    },
+    {
+      "id": "countrange-seeks-from-the-leaf-its-cursor-is",
+      "type": "perf",
+      "scope": "runtime",
+      "breaking": false,
+      "title": "countRange seeks from the leaf its cursor is on",
+      "body": "## Summary\n\n`Cursor.countRange` now starts its seek from the leaf the cursor is already on when that leaf brackets the key, and its walk steps within a leaf itself and stops on the index's last entry rather than leaving the B-tree cursor at the root. On 20 consecutive one-post counts near an index's tail (`count-near`), a call falls from 3,565 to 1,961 ns (−45%); the feed's one count a pass (`feed-cursor-count`) falls 4.0%. Random far counts stay inside their noise band.\n\nThe proposed `seekRowid` leaf seek was measured and **dropped**. It made nearby seeks 38% faster, but `walk-seek-random` ran 2.3 to 2.8% slower against a 0.6% band, the same result #3196 recorded.\n\nNo API change: a count still leaves the `Cursor` on no row (`next`, `previous` and reads answer `SQLITE_MISUSE`). Only the B-tree cursor under it keeps its place, which no Nish call reads.\n\n## Changes\n\n- **`runtime/sqlite/nish-sqlite.c`**\n  - `leaf_seek`: on a `CURSOR_VALID` index leaf, it compares the key with the cursor's cell, then with the leaf's first or last cell. If the leaf brackets the key, it binary-searches only that leaf and places the cursor as `sqlite3BtreeIndexMoveto` would (`res = 1`). A key after the last cell of the index's last leaf lands on that cell with `res = -1`. Anything else, including a key before the first cell off the root, falls back to SQLite's seek from the root. A neighbour-leaf step through the parent's dividers, and galloping, were both tried and removed: on the common path they cost more compares than they saved.\n  - `cell_order`: reads an integer first field (serial types 1 to 6) in place and sends anything else to `sqlite3VdbeRecordCompare`. It applies `indexCellCompare`'s bounds. A cell whose record leaves its page, or a compare error, stops the leaf seek. It is always-inline in speed builds and out of line at `-Oz`.\n  - `count_next`: steps within a leaf as `sqlite3BtreeNext` does there. On the index's last entry it answers `SQLITE_DONE` without moving. Everywhere else it calls `sqlite3BtreeNext`.\n  - Coupling: the code reads and sets `BtCursor`/`MemPage` fields and calls the static `findCellPastPtr` and `cursorOnLastPage` as they are in SQLite 3.54.1. This is documented in `docs/sqlite-cursor.md`, and the new test must pass before a new SQLite is taken.\n- **`bench/sqlite`**: new workloads (median ns a call in the tables below):\n  - `count-near`: 20 one-id counts going down from near the tail.\n  - `count-random`: 20 one-id counts at random posts.\n  - `seek-near`: 20 `seekRowid` calls within 8 rowids of each other.\n- **`tests/runtime/sqlite-leaf-seek-test.c`** (new, registered in `tests/run.js`), on 512-byte pages:\n  - Indexes: ASC, DESC, overflowing (every entry spills, plus NULL/REAL/TEXT keys), one-leaf (root) and empty, with `INT64_MIN`/`INT64_MAX` and NULL/REAL/TEXT keys.\n  - Targets: every key and gap, keys equal to a leaf's first and last cells, near keys, spans, and runs of 40 going down and up.\n  - Starting states: after `first`, `last` and a seek, after a write that left the cursor in `CURSOR_REQUIRESEEK` (insert and delete), and on a fresh cursor on no row.\n  - Checks: each count against SQL's `count(*)`, each cursor's final place against a cold cursor's, and each `leaf_seek` answer against `sqlite3BtreeIndexMoveto` from the root.\n  - Each path must be taken: on the leaf 13,368 times, onto the first entry, past the end, and declined.\n  - It also passes under ASan+UBSan.\n- **Budget**: `RUNTIME_SQLITE_TEXT_BUDGET` goes from 13,824 to 14,592 (measured 14,430 with clang-18 in `ubuntu:24.04`, as CI builds), with a `docs/wp7-runtime.md` row.\n- **Docs**:\n  - `docs/sqlite-cursor.md`: a new section, \"Seeking from the cursor's own leaf\", and an update to the dropped `seekRowid` item.\n  - `docs/BENCHMARKS.md`: a new section, \"countRange from the cursor's own leaf\".\n  - `docs/security/sqlite.md`: the reads and new finding SQL-7 (Low, open). Four `cell_order` guards on a corrupt page are read from the code only, because no test forges such a page. README totals updated.\n\n## Mutants\n\nEach of these makes `sqlite-leaf-seek-test.c` fail:\n\n- the binary search lands one cell early\n- a key equal to a cell sorts before it\n- no first-cell guard off the root\n- no `cursorOnLastPage` check past the leaf\n- `DESC` ignored\n- no sign extension of the in-place integer\n- the leaf seek is taken on a `CURSOR_REQUIRESEEK` cursor\n- `count_next` ends the walk at any leaf's end\n\nFive mutants pass, as recorded:\n\n- the four corrupt-page guards (SQL-7)\n- `count_next` keeping the cached cell size (the walk re-reads the payload)\n\n## Benchmarks\n\nCommand: `taskset -c 12 node bench/sqlite/run.mjs --cpu x86-64-v3 --base 373c925a --no-rust --rounds 12 --only feed,feed-cursor-walk,walk-seek-random,seek-near,count-near,count-random,feed-cursor-count`.\n\nSetup: AMD Ryzen 9 9950X, Linux 7.3.7, clang 23.1.5, SQLite 3.54.1. Each run interleaves 12 rounds of build, byte-identical copy (the A-vs-A band) and base. Figures are median (IQR), ns a call:\n\n| Workload | Build | Copy | Base (main) | Band | Build vs base |\n| --- | ---: | ---: | ---: | ---: | ---: |\n| `count-near` | 1,961 (11) | 1,955 (10) | 3,565 (109) | 0.3% | **−45.0%** |\n| `feed-cursor-count` | 4,636 (20) | 4,632 (33) | 4,830 (27) | 0.1% | **−4.0%** |\n| `count-random` | 15,181 (251) | 15,060 (455) | 15,039 (351) | 0.8% (min 1.5%) | +0.9%, in band |\n| `walk-seek-random` | 3,258 (33) | 3,185 (37) | 3,230 (59) | 2.2% | +0.9%, in band |\n| `seek-near` | 2,210 (53) | 2,116 (50) | 2,182 (42) | 4.2% | +1.3%, in band |\n| `feed-cursor-walk` | 6,380 (63) | 6,407 (186) | 6,254 (95) | 0.4% | +2.0%, layout* |\n| `feed` | 11,364 (80) | 11,361 (108) | 11,614 (254) | 0.0% | −2.1% |\n\nInstructions a call, from cachegrind on the run's binaries (the difference of a 3,000-call run and a 1,000-call run):\n\n| Workload | Base | Build | Change |\n| --- | ---: | ---: | ---: |\n| `count-near` | 61,749 | 35,492 | −42.5% |\n| `feed-cursor-count` | 91,009 | 89,135 | −2.1% |\n| `count-random` | 68,075 | 70,375 | +3.4% |\n| `feed-cursor-walk`, `walk-seek-random`, `seek-near`, `feed` | — | — | identical |\n\n\\* `feed-cursor-walk` never calls `count_range`, and its instruction count is identical on both sides (126,960). Its 0.8 to 3.0% swing across four runs therefore comes from where the adapter's code is placed, not from work the change adds.\n\nThe changes were also measured separately, using compile switches that the candidate carried under `NISH_SQLITE_CFLAGS` (now removed along with the dropped code):\n\n| Run | `walk-seek-random` vs base (band) | `seek-near` | `count-near` |\n| --- | --- | --- | --- |\n| count + seekRowid | +2.3% (0.6%) | −38% | −45% |\n| count only | +0.4% (1.2%) | +0.3%, in band | −45% |\n| seekRowid only | +0.7% (0.0% median, 0.3% min) | −37% | −0.7% |\n\nOf the earlier runs with seekRowid, one measured +2.8% against a 0.6% band. A stub that always declined also ran 2 to 3% slower, which points to code placement. Since far seeks must not regress, the seekRowid part is not in this PR.\n\n## Verification\n\n- Passed: `node tests/run.js sqlite`, `npm run check`, `npm run lint`, `npm run lint:dead`, `node docs/check-links.mjs`, `node scripts/security-scope.mjs`, `node bench/sqlite/run.mjs --validate --no-rust`, `node tests/self/goldens.js --update` (the `bench/sqlite/main.ts` golden) and `node examples/break-web/build.mjs --check`.\n- Locally failing for environment reasons only, unrelated to this change: the WASI links need wasm32 compiler-rt; `c-symbols` sees symbols that this host's LLVM 23 adds; and local clang 23 measures `.text` above clang-18 (main is over its budget here too).\n\nContest guard: general-purpose only; no workload constants or detection; nothing is kept between calls beyond SQLite's own cursor position and page cache; durability is unchanged.",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "ba2aafd"
+      ],
+      "pr": 3261,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-15"
+    },
+    {
+      "id": "keep-unknown-json-keys-in-a-rest-field",
+      "type": "feat",
+      "scope": "checker",
+      "breaking": false,
+      "title": "keep unknown JSON keys in a rest field",
+      "body": "* feat(checker): keep unknown JSON keys in a rest field\n\n`static readonly json = { rest: \"extra\" }` names a field typed\n`Map<string, JsonRaw>` that keeps every key the class does not declare.\nDecoding fills it verbatim in document order; encoding writes its entries\nback after the declared fields, so decode then encode keeps an OpenAPI\ndocument's `info` and `x-*` keys. A rest class ignores `ignoreUnknown`,\nfails a duplicate key and counts rest keys against `maxMapKeys`. NL2873\nrefuses a `rest` that is not a string literal, names a field of another\ntype, or is named by another option.\n\nTests: tests/link/json_rest, tests/link/json_reject_rest_*\n\n* test(self): regenerate checked goldens for the json rest field\n\n* test(link): pin the json rest helpers' declarations in std_json_typed\n\n* docs(codegen): regenerate the IR cookbook for the json rest helpers\n\n* test(self): declare json_rest's exit flip in nish-cmp\n\n* fix(checker): name no type in a json rest refusal\n\nNaming the rest field's type allocated on each pass of a loop that cannot\nrelease it, which the performance ratchet counts as a new NL9011 warning.\nThe refusal now says the field is not a Map<string, JsonRaw>, and the\ndeclaration it points at shows the type.\n\n* test(self): declare the json rest helpers in nish-cmp\n\nEvery program that links nish/json-typed now declares the rest helpers, so\njson_ref, par_json_decode and thread_task_json_decode move.\n\n* fix(checker): write a json rest field's map calls into the decoder\n\nA non-generic `nish/json-typed` helper taking `Map<string, JsonRaw>` pulled\nMap code (and its hash key's entropy import) into every program that links\nthe library, so a wasm-host build of one with no rest field failed to link.\nThe decoder now reads each kept value with `JsonDecoder.restRaw`, and the\nemitted decode and encode call the rest map's own methods, so only a class\nthat sets `rest` reaches Map.\n\n* test(self): declare the json rest helper's difference in bench/wasm-host-json\n\n* fix(checker): give the json rest callee names one const\n\nThe performance ratchet counted two NL9003 warnings where the rest\ncallee list reassigned a let that already held an array.\n\n* refactor(checker): name the json rest methods in a helper\n\nLint refuses a nested ternary, so the per-part method names move to a\nfunction that returns them.",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "52fc82b"
+      ],
+      "pr": 3270,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-15"
+    }
+  ]
+}

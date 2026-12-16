@@ -30,14 +30,14 @@ entry:
 define internal noundef i32 @Version.bump(%struct.Version* noundef nonnull align 8 dereferenceable(24) nocapture %this) #1 {
 entry:
   %0 = getelementptr inbounds %struct.Version, %struct.Version* %this, i32 0, i32 3
-  %1 = load i32, i32* %0, align 4
+  %1 = load i32, i32* %0, align 4, !tbaa !8
   %2 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %1, i32 1)
   %3 = extractvalue { i32, i1 } %2, 0
   %4 = extractvalue { i32, i1 } %2, 1
   br i1 %4, label %ovf.fail, label %ovf.ok
 
 ovf.ok:
-  store i32 %3, i32* %0, align 4
+  store i32 %3, i32* %0, align 4, !tbaa !8
   %5 = getelementptr inbounds %struct.Version, %struct.Version* %this, i32 0, i32 3
   %6 = load i32, i32* %5, align 4, !tbaa !8
   ret i32 %6

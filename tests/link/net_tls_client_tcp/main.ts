@@ -167,7 +167,9 @@ const loopbackChecks = (t: Suite): void => {
 const connectChecks = (t: Suite): void => {
   const none: X509Certificate[] = [];
   const trust = new TlsClientTrust(none);
-  const refused: TlsTcpClient = tlsConnect(refusingAddress(), "localhost", ["h2"], 2000);
+  // Windows retries a SYN its loopback refuses for about two seconds before it
+  // reports the refusal, so a 2 s deadline can end first; the wait only bounds a hang.
+  const refused: TlsTcpClient = tlsConnect(refusingAddress(), "localhost", ["h2"], 10000);
   t.eqI32("connect: refused", refused.failure(), CONNECTION_REFUSED);
   t.eqBool("connect: refused, not open", refused.open(), false);
   t.eqI32("connect: refused, closed", refused.fd(), -1);

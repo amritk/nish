@@ -239,6 +239,10 @@ const RUNTIME_TEXT_UNIT_BUDGET = 1787
  * across the six against the file's +159. `src/` still calls the old names under the
  * rolling freeze, so both entries stay. The budget is the next 256-byte boundary,
  * leaving 145.
+ *
+ * **5,972 bytes** on 2026-12-11, same toolchain, from 5,999: `readFileBytesSync` is
+ * gone (#2604), and `nish_read_file_bytes` with it, -27. Its replacement
+ * `readBytesSync` was already `nish_read_bytes`. The ceiling stands, leaving 172.
  */
 const RUNTIME_OS_TEXT_BUDGET = 6144
 /**
@@ -931,8 +935,16 @@ const RUNTIME_TERM_TEXT_BUDGET = 2048
  * level to both pointers through `nish_run_level` 158 (`nish_run_resolve` 249 to 136,
  * `nish_run_avx2` 228 to 222, `nish_run_base` 8 to 5). The AVX2 walk takes an 8,192-byte
  * plain string from 13,004 Ir to 4,038.
+ * **5,442 bytes** on 2026-12-15 with clang 18.1.3 on linux-x64 (5,120 to 5,504), with
+ * the writer's plain paths down from six saved registers to three (bench/json-fields): the AVX2
+ * walk split into a 239-byte entry that copies blocks with no stop and ends on one
+ * overlapping block, handing a stop to the old walk, now `nish_json_put_avx2_walk`
+ * 824; the 4- to 32-byte path 524 to 445, its escape out of line in
+ * `nish_json_put_escaped` 241; the 16-byte find folded into `nish_json_plain_end`
+ * (172 + 321 to 472). A field-mix object built for x86-64-v3 goes from 1,398 Ir to
+ * 1,370 (docs/BENCHMARKS.md). The ceiling leaves 62 bytes.
  */
-const RUNTIME_BYTES_TEXT_BUDGET = 5120
+const RUNTIME_BYTES_TEXT_BUDGET = 5504
 /**
  * Ceiling on the sum of the `.text*` sections of `clang -Oz -c runtime/runtime-sandbox.c`
  * -- the confinement `--sandbox` applies (WP37, docs/security/sandbox.md):
@@ -1306,8 +1318,34 @@ export const SQLITE_BUILD_DEFINES = [
  * frame writes into a per-thread buffer and flushes it at a barrier, an unlock, a sync, a
  * read, a truncate, a size query, a close and a commit frame's page (docs/sqlite-vfs.md).
  * Raised to the next 256-byte boundary.
+ * Measured **13,680 bytes** on 2026-12-15 (567,919 for the unit), over that 13,460, once
+ * `countRange` compares an integer first key in place instead of through
+ * `sqlite3VdbeRecordCompare` (docs/sqlite-cursor.md): `nishsqlite_cursor_count_range`
+ * 653 → 873, the header and serial-type guards and the signed compare inlined into its
+ * walk. Raised to the next 256-byte boundary.
+ * Measured **14,430 bytes** on 2026-12-15, over that 13,680, once `countRange` seeks
+ * from the leaf its cursor is on and steps its walk within a leaf (docs/sqlite-cursor.md,
+ * "Seeking from the cursor's own leaf"): `nishsqlite_cursor_count_range` 873 → 1,254,
+ * with `leaf_seek` inlined, plus `cell_order` 254 and `count_next` 82 kept out of line
+ * at -Oz. Raised to the next 256-byte boundary.
+ * Measured **14,941 bytes** on 2026-12-16 (569,180 for the unit) by CI's clang 18, over
+ * that 14,430 (+511; +326 under a local clang 23, 15,315 → 15,641 there), once
+ * a closed cursor's block is kept as its shape's spare and the next open of the shape
+ * takes it (docs/sqlite-cursor.md, "Kept shapes"): `cursor_free` 96 → 248, the spare's
+ * keep and its buffer caps; `shape_empty` 77 and `cursor_block_free` 43, now out of
+ * line; `nishsqlite_cursor_open` 2,665 → 2,769, the spare taken on a hit and the cached
+ * pair filled; less `nishsqlite_close` −46 and `main_in_read` −4, `main`'s B-tree read
+ * from `aDb[0]` with no name lookup (the sizes are clang 23's). Raised to the next
+ * 256-byte boundary.
+ * Measured **15,723 bytes** on 2026-12-16 by clang 18.1.3, as CI's: 15,023 once `nextRowid`,
+ * `previousRowid` and `seekRowid` answer with no call (inside 15,104), then +700 once `countRange` reads each entry of a leaf in place
+ * and its counts back in one call (docs/sqlite-cursor.md, "The range count's walk, entry
+ * by entry"): `nishsqlite_cursor_count_range` 1,310 → 1,707, the leaf loop; `first_int`
+ * 134 and `cell_local` 104, out of line at -Oz and shared with `cell_order` 270 → 250;
+ * `nishsqlite_cursor_counts_into` 74 (the sizes are clang 23's, +689 on 15,641 → 16,330 before
+ * the rowid change). Raised to the next 256-byte boundary, with 149 bytes left.
  */
-const RUNTIME_SQLITE_TEXT_BUDGET = 13568
+const RUNTIME_SQLITE_TEXT_BUDGET = 15872
 
 /**
  * Ceiling on what `new Http1Server(config, listener, 16384)` takes from the arena
@@ -1488,8 +1526,12 @@ export const HTTP3_SERVER_START_BYTES = 16435456
  * Moved to **111,496 bytes** (+8) by relay's panic-free std (examples-strict
  * S8c): an `Http3Connection` keeps `fault`, the string naming the rule a
  * configuration breaks, where it panicked in the constructor.
+ *
+ * Moved to **111,528 bytes** (+32) by X25519MLKEM768 on the server (PQ S5): a
+ * `QuicConnection`'s ephemeral key holds the ML-KEM draw after the x25519
+ * scalar, `TLS_SERVER_EPHEMERAL_SIZE` (64) bytes where it held 32.
  */
-export const HTTP3_SERVER_SLOT_BYTES = 111496
+export const HTTP3_SERVER_SLOT_BYTES = 111528
 
 /**
  * Ceiling on what `new Http2TlsServer(tlsConfig, config, listener, 16384)` takes from
@@ -1674,11 +1716,12 @@ export const WASM_THREADS_CODE_FLAGS = [
  * 2026-11-10): client.ts, sim.ts and nish/host/ring compiled with `--host
  * examples/wasm-arena/host.ts --memory 4` (the page's own build), one `.ll` each,
  * linked with no runtime-wasm.c. Its `.wasm` is the whole simulation, the
- * renderer's instance packing and the input ring: 11,388 bytes (gzip 5,520, brotli
- * 5,027) since it builds without `--allow-panics` (examples-strict S5, measured
- * 2026-11-27), and the inline module 34,364 (gzip 6,882, brotli 6,021); its loader is
- * 10,767 bytes (gzip 3,522, brotli 3,090), most of it the eight module-storage
- * views and the two host imports that take a string.
+ * renderer's instance packing and the input ring: 10,995 bytes (gzip 5,355, brotli
+ * 4,956), and the inline module 33,183 (gzip 6,686, brotli 5,868), measured
+ * 2026-12-13 (WP102 S2): the link no longer exports the standard library's own
+ * functions, so `--gc-sections` drops the ring functions the page never calls. Its
+ * loader is 10,767 bytes (gzip 3,522, brotli 3,090), most of it the eight
+ * module-storage views and the two host imports that take a string.
  */
 export const WASM_HOST_SIZE_BUDGETS = [
   {
@@ -1719,9 +1762,9 @@ export const WASM_HOST_SIZE_BUDGETS = [
     host: "examples/wasm-arena/host.ts",
     memory: 4,
     runtime: false,
-    wasm: [11388, 5520, 5027],
+    wasm: [10995, 5355, 4956],
     loader: [10767, 3522, 3090],
-    inline: [34364, 6882, 6021],
+    inline: [33183, 6686, 5868],
   },
 ]
 

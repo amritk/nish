@@ -120,6 +120,13 @@ const total = parallelReduce(src, (a, b) => a + b, 0);
   and names the node or callee that makes the write. `readnone`/`readonly`
   would be the wrong question, because a bounds check is a write to LLVM. A
   reachability rule refuses a body that could read `dst` through its argument.
+  A write into an object the body made is shared only where that object may
+  hold the caller's memory, and that is read field by field: through the
+  constructor that filled each field, the constructors of the objects it
+  holds, and each method a constructor calls on `this` (`markCovers`,
+  `methodKeeps` and `ownWrites` in `src/attributes.ts`). So a body may write
+  the stack a reader built beside the bytes it keeps, and step a
+  `JsonTokenizer` or a `JsonDecoder` over the caller's bytes (§11).
 - **The module is ordinary Nish.** `std/threads.ts` writes both functions as
   the sequential loop that runs under Node. The compiler recognises the two
   templates by module and name, and replaces the chunk loop with a call to
@@ -753,11 +760,15 @@ file at commit `c3529665`.
 
 ## 11. Open
 
-- **Whether an object that holds its caller's memory in one field may write
-  its own memory in another.** It may not yet: a mark covers the whole object,
-  so a reader that keeps the bytes it reads beside a stack it built writes
-  "the caller's memory" when it pushes. Field-sensitive marks would admit it,
-  and with it a `JsonTokenizer` per element.
+- ~~Whether an object that holds its caller's memory in one field may write
+  its own memory in another.~~ **Closed: it may.** A mark on an object a body
+  made is read through the constructor and the methods that filled it, so
+  only the fields that keep the caller's memory are the caller's (§4.1). A
+  `parallelFrom` body or a `scope().spawn` task may build and step a
+  `JsonTokenizer`, or decode with a `JsonDecoder`, over the caller's bytes
+  (`tests/link/par_json_tokenizer`, `par_json_decode`,
+  `thread_task_json_decode`); a write into a kept field stays refused
+  (`tests/cases/reject_par_owned_param_field_write`, `_nested_src_write`).
 - **Whether the partitioner belongs in the runtime or in emitted IR.** A
   partition loop is code the optimiser would like to see, and nobody has costed
   the move.

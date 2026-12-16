@@ -1,7 +1,7 @@
 import { Suite } from "nish/testing";
 import { TLS_LEVEL_APPLICATION, TLS_LEVEL_HANDSHAKE, TLS_LEVEL_INITIAL, TLS_STATE_CONNECTED, TlsServer } from "nish/net/tls";
 import { TLS_CLIENT_STATE_CONNECTED, TLS_CLIENT_STATE_WAIT_AUTH, TlsClient, TlsClientConfig } from "nish/net/tls/client";
-import { TLS_GROUP_X25519 } from "nish/net/tls/codec";
+import { TLS_GROUP_X25519MLKEM768 } from "nish/net/tls/codec";
 import { secretHex } from "../net_tls_common/secrets";
 import { newServer, signWithLeaf, tcpConfig } from "../net_tls_common/server";
 
@@ -28,15 +28,11 @@ export const main = (): i32 => {
   const server: TlsServer = newServer(tcpConfig(["h2"]));
   const client = new TlsClient(new TlsClientConfig("localhost", ["h2", "http/1.1"]), bytes(1), bytes(0x40), bytes(0x60), mlkemSeed(0x80));
   t.eqI32("start", client.start(), zero);
-  // The default ClientHello shares X25519MLKEM768, which `TlsServer` does not
-  // take: it asks for x25519 with a HelloRetryRequest, and the client answers it.
-  const ch1: u8[] = client.takeOutput(TLS_LEVEL_INITIAL);
-  t.eqI32("server reads CH", server.receive(TLS_LEVEL_INITIAL, ch1, zero, toI32(ch1.length)), zero);
-  const hrr: u8[] = server.takeOutput(TLS_LEVEL_INITIAL);
-  t.eqI32("client reads HRR", client.receive(TLS_LEVEL_INITIAL, hrr, zero, toI32(hrr.length)), zero);
-  t.eqI32("retried onto x25519", client.shareGroup, TLS_GROUP_X25519);
+  // The default ClientHello shares X25519MLKEM768, which `TlsServer` takes
+  // first: it answers with a ServerHello in one round trip, no HelloRetryRequest.
+  t.eqI32("client shares X25519MLKEM768", client.shareGroup, TLS_GROUP_X25519MLKEM768);
   const ch: u8[] = client.takeOutput(TLS_LEVEL_INITIAL);
-  t.eqI32("server reads CH2", server.receive(TLS_LEVEL_INITIAL, ch, zero, toI32(ch.length)), zero);
+  t.eqI32("server reads CH", server.receive(TLS_LEVEL_INITIAL, ch, zero, toI32(ch.length)), zero);
   const sh: u8[] = server.takeOutput(TLS_LEVEL_INITIAL);
   t.eqI32("sign", signWithLeaf(server), zero);
   const flight: u8[] = server.takeOutput(TLS_LEVEL_HANDSHAKE);

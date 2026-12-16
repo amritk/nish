@@ -226,7 +226,7 @@ const serveH1 = (key: Secret<u8[]>, count: i32): i32 => {
   console.log(`port ${netLocalPort(listener)}`);
   const ready: i32[] = new Array<i32>(32);
   const random: u8[] = new Array<u8>(32);
-  const share: u8[] = new Array<u8>(32);
+  const share: u8[] = new Array<u8>(64);
   const names: u8[][] = [ascii("content-type")];
   const values: u8[][] = [ascii("text/plain")];
   const hello: u8[] = ascii("hello\n");

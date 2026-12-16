@@ -3401,14 +3401,14 @@ if.end:
 define internal noundef %union.tagged* @build(%struct.Builder* noundef nonnull align 8 dereferenceable(8) nocapture %b, i32 noundef %depth) #1 {
 entry:
   %0 = getelementptr inbounds %struct.Builder, %struct.Builder* %b, i32 0, i32 0
-  %1 = load i32, i32* %0, align 4
+  %1 = load i32, i32* %0, align 4, !tbaa !1206
   %2 = call { i32, i1 } @llvm.ssub.with.overflow.i32(i32 %1, i32 1)
   %3 = extractvalue { i32, i1 } %2, 0
   %4 = extractvalue { i32, i1 } %2, 1
   br i1 %4, label %ovf.fail, label %ovf.ok
 
 ovf.ok:
-  store i32 %3, i32* %0, align 4
+  store i32 %3, i32* %0, align 4, !tbaa !1206
   %5 = call i32 @Builder.next(%struct.Builder* %b)
   %6 = srem i32 %5, 200
   switch i32 %6, label %sw.default [
@@ -12112,16 +12112,16 @@ ovf.fail:
 define internal void @visit(%union.tagged* noundef %n, %struct.Walk* noundef nonnull align 8 dereferenceable(8) nocapture %w) #1 {
 entry:
   %0 = getelementptr inbounds %struct.Walk, %struct.Walk* %w, i32 0, i32 0
-  %1 = load i32, i32* %0, align 4
+  %1 = load i32, i32* %0, align 4, !tbaa !1221
   %2 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %1, i32 1)
   %3 = extractvalue { i32, i1 } %2, 0
   %4 = extractvalue { i32, i1 } %2, 1
   br i1 %4, label %ovf.fail, label %ovf.ok
 
 ovf.ok:
-  store i32 %3, i32* %0, align 4
+  store i32 %3, i32* %0, align 4, !tbaa !1221
   %5 = getelementptr inbounds %struct.Walk, %struct.Walk* %w, i32 0, i32 1
-  %6 = load i32, i32* %5, align 4, !tbaa !1221
+  %6 = load i32, i32* %5, align 4, !tbaa !1222
   %7 = call { i32, i1 } @llvm.smul.with.overflow.i32(i32 %6, i32 31)
   %8 = extractvalue { i32, i1 } %7, 0
   %9 = extractvalue { i32, i1 } %7, 1
@@ -12137,7 +12137,7 @@ ovf.ok.1:
 ovf.ok.2:
   %14 = srem i32 %12, 1000003
   %15 = getelementptr inbounds %struct.Walk, %struct.Walk* %w, i32 0, i32 1
-  store i32 %14, i32* %15, align 4, !tbaa !1221
+  store i32 %14, i32* %15, align 4, !tbaa !1222
   call void @forEachChild(%union.tagged* %n, %struct.Walk* %w)
   ret void
 
@@ -22644,7 +22644,7 @@ entry:
   %c.addr.172 = alloca %union.tagged*, align 8
   %forof.idx.172 = alloca i64, align 8
   %0 = getelementptr inbounds %struct.Tally, %struct.Tally* %t, i32 0, i32 0
-  %1 = load i32, i32* %0, align 4, !tbaa !1223
+  %1 = load i32, i32* %0, align 4, !tbaa !1224
   %2 = call i32 @flagsOf(%union.tagged* %n)
   %3 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %1, i32 %2)
   %4 = extractvalue { i32, i1 } %3, 0
@@ -22654,9 +22654,9 @@ entry:
 ovf.ok:
   %6 = srem i32 %4, 1000003
   %7 = getelementptr inbounds %struct.Tally, %struct.Tally* %t, i32 0, i32 0
-  store i32 %6, i32* %7, align 4, !tbaa !1223
+  store i32 %6, i32* %7, align 4, !tbaa !1224
   %8 = getelementptr inbounds %struct.Tally, %struct.Tally* %t, i32 0, i32 1
-  %9 = load i32, i32* %8, align 4
+  %9 = load i32, i32* %8, align 4, !tbaa !1225
   %10 = call i8* @nameOf(%union.tagged* %n)
   %11 = bitcast i8* %10 to i64*
   %12 = load i64, i64* %11, align 8
@@ -22667,7 +22667,7 @@ ovf.ok:
   br i1 %16, label %ovf.fail, label %ovf.ok.1
 
 ovf.ok.1:
-  store i32 %15, i32* %8, align 4
+  store i32 %15, i32* %8, align 4, !tbaa !1225
   %17 = getelementptr inbounds %union.tagged, %union.tagged* %n, i32 0, i32 0
   %18 = load i32, i32* %17, align 4
   switch i32 %18, label %sw.default [
@@ -31234,12 +31234,12 @@ push.store:
 
 while.end:
   %21 = getelementptr inbounds %struct.Walk, %struct.Walk* %Walk.obj, i32 0, i32 0
-  store i32 0, i32* %21, align 4, !tbaa !1224
+  store i32 0, i32* %21, align 4, !tbaa !1221
   %22 = getelementptr inbounds %struct.Walk, %struct.Walk* %Walk.obj, i32 0, i32 1
-  store i32 0, i32* %22, align 4, !tbaa !1221
+  store i32 0, i32* %22, align 4, !tbaa !1222
   store %struct.Walk* %Walk.obj, %struct.Walk** %w.addr, align 8
   %23 = getelementptr inbounds %struct.Tally, %struct.Tally* %Tally.obj, i32 0, i32 0
-  store i32 0, i32* %23, align 4, !tbaa !1223
+  store i32 0, i32* %23, align 4, !tbaa !1224
   %24 = getelementptr inbounds %struct.Tally, %struct.Tally* %Tally.obj, i32 0, i32 1
   store i32 0, i32* %24, align 4, !tbaa !1225
   store %struct.Tally* %Tally.obj, %struct.Tally** %t.addr, align 8
@@ -31285,19 +31285,19 @@ forof.end:
   %47 = call i8* @nish_str_concat(i8* %46, i8* bitcast ({ i64, [8 x i8] }* @.str.3 to i8*))
   %48 = load %struct.Walk*, %struct.Walk** %w.addr, align 8
   %49 = getelementptr inbounds %struct.Walk, %struct.Walk* %48, i32 0, i32 0
-  %50 = load i32, i32* %49, align 4, !tbaa !1224
+  %50 = load i32, i32* %49, align 4, !tbaa !1221
   %51 = call i8* @nish_str_from_i32(i32 %50)
   %52 = call i8* @nish_str_concat(i8* %47, i8* %51)
   %53 = call i8* @nish_str_concat(i8* %52, i8* bitcast ({ i64, [11 x i8] }* @.str.4 to i8*))
   %54 = load %struct.Walk*, %struct.Walk** %w.addr, align 8
   %55 = getelementptr inbounds %struct.Walk, %struct.Walk* %54, i32 0, i32 1
-  %56 = load i32, i32* %55, align 4, !tbaa !1221
+  %56 = load i32, i32* %55, align 4, !tbaa !1222
   %57 = call i8* @nish_str_from_i32(i32 %56)
   %58 = call i8* @nish_str_concat(i8* %53, i8* %57)
   call void @nish_print(i8* %58)
   %59 = load %struct.Tally*, %struct.Tally** %t.addr, align 8
   %60 = getelementptr inbounds %struct.Tally, %struct.Tally* %59, i32 0, i32 0
-  %61 = load i32, i32* %60, align 4, !tbaa !1223
+  %61 = load i32, i32* %60, align 4, !tbaa !1224
   %62 = call i8* @nish_str_from_i32(i32 %61)
   %63 = call i8* @nish_str_concat(i8* bitcast ({ i64, [7 x i8] }* @.str.5 to i8*), i8* %62)
   %64 = call i8* @nish_str_concat(i8* %63, i8* bitcast ({ i64, [8 x i8] }* @.str.6 to i8*))
@@ -32548,11 +32548,11 @@ attributes #6 = { alwaysinline nounwind willreturn allocsize(0) "probe-stack"="i
 !1218 = !{!"element ptr", !1, i64 0}
 !1219 = !{!1218, !1218, i64 0}
 !1220 = !{!"Walk", !2, i64 0, !2, i64 4}
-!1221 = !{!1220, !2, i64 4}
-!1222 = !{!"Tally", !2, i64 0, !2, i64 4}
-!1223 = !{!1222, !2, i64 0}
-!1224 = !{!1220, !2, i64 0}
-!1225 = !{!1222, !2, i64 4}
+!1221 = !{!1220, !2, i64 0}
+!1222 = !{!1220, !2, i64 4}
+!1223 = !{!"Tally", !2, i64 0, !2, i64 4}
+!1224 = !{!1223, !2, i64 0}
+!1225 = !{!1223, !2, i64 4}
 !1226 = !{i32 8, !"cf-protection-branch", i32 1}
 !1227 = !{i32 8, !"cf-protection-return", i32 1}
 !1228 = !{i32 8, !"branch-target-enforcement", i32 1}

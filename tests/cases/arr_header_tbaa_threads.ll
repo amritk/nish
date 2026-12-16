@@ -182,14 +182,14 @@ entry:
   %0 = call %struct.Disk* @Towers.popDiskFrom(%struct.Towers* %this, i32 %fromPile)
   call void @Towers.pushDisk(%struct.Towers* %this, %struct.Disk* %0, i32 %toPile)
   %1 = getelementptr inbounds %struct.Towers, %struct.Towers* %this, i32 0, i32 1
-  %2 = load i32, i32* %1, align 4
+  %2 = load i32, i32* %1, align 4, !tbaa !8
   %3 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %2, i32 1)
   %4 = extractvalue { i32, i1 } %3, 0
   %5 = extractvalue { i32, i1 } %3, 1
   br i1 %5, label %ovf.fail, label %ovf.ok
 
 ovf.ok:
-  store i32 %4, i32* %1, align 4
+  store i32 %4, i32* %1, align 4, !tbaa !8
   ret void
 
 ovf.fail:

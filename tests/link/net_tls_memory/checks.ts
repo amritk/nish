@@ -88,7 +88,7 @@ import {
   rfc8448ClientFinished,
   rfc8448ClientHello,
   rfc8448RsaPssSignature,
-  rfc8448ServerPrivate,
+  rfc8448ServerEphemeral,
   rfc8448ServerRandom,
 } from "../net_tls_rfc8448/trace";
 import {
@@ -97,7 +97,7 @@ import {
   rfc8448ServerFlightRecord,
   rfc8448ServerHelloRecord,
 } from "../net_tls_record_rfc8448/records";
-import { leafPrivate, serverPrivate, serverRandom, tcpConfig } from "../net_tls_common/server";
+import { leafPrivate, serverEphemeral, serverRandom, tcpConfig } from "../net_tls_common/server";
 import { poolHeld } from "../net_tls_common/held";
 import {
   GROUP_SECP256R1,
@@ -174,7 +174,7 @@ class Recorded {
     this.signature = [];
     this.config = tcpConfig([]);
     this.random = serverRandom();
-    this.key = serverPrivate();
+    this.key = serverEphemeral();
   }
 }
 
@@ -264,7 +264,7 @@ class Wire {
     this.buf = new Array<u8>(4096);
     this.serverBuf = new Array<u8>(4096);
     this.random = new Array<u8>(32);
-    this.key = new Array<u8>(32);
+    this.key = new Array<u8>(64);
     pollAdd(this.loop, this.listener, 1, LISTENER);
   }
 }
@@ -384,14 +384,14 @@ export const memoryChecks = (): i32 => {
   const t = new Suite("tls memory");
 
   // --- 1. RFC 8448 §3, restarted in one slot -----------------------------------------
-  const traceKey: u8[] = rfc8448ServerPrivate();
+  const traceKey: u8[] = rfc8448ServerEphemeral();
   const traceRandom: u8[] = rfc8448ServerRandom();
   const traceHello: u8[] = rfc8448ClientHelloRecord();
   const traceFinished: u8[] = rfc8448ClientFinishedRecord();
   const traceSignature: u8[] = rfc8448RsaPssSignature();
   const traceServerHello: u8[] = rfc8448ServerHelloRecord();
   const traceFlight: u8[] = rfc8448ServerFlightRecord();
-  const slotKey: u8[] = new Array<u8>(32);
+  const slotKey: u8[] = new Array<u8>(64);
   refill(slotKey, traceKey);
   const traceTls = new TlsServer(rfc8448Config(), traceRandom, slotKey);
   const traceConn = new TlsRecordServer(traceTls);
@@ -436,7 +436,7 @@ export const memoryChecks = (): i32 => {
   // --- 2. A production handshake in one slot, with a long ClientHello --------------------
   const padded: Recorded = record(TLS_CHACHA20_POLY1305_SHA256, toI32(3000));
   t.ok("a 3,000-byte padded ChaCha20 handshake works out: two records, then the close", toI32(padded.serverFlight.length) > 0 && toI32(padded.serverClose.length) > 0);
-  const slotTls = new TlsServer(padded.config, padded.random, new Array<u8>(32));
+  const slotTls = new TlsServer(padded.config, padded.random, new Array<u8>(64));
   const slot = new TlsRecordServer(slotTls);
   const startInput: i32 = toI32(slotTls.input.length);
   let slotExact: i32 = 0;
@@ -600,7 +600,7 @@ export const memoryChecks = (): i32 => {
   // A TlsServer driven on its own, with no record layer to wipe as it goes:
   // after its handshake its pool's arrays hold the trace's secrets, and
   // `restart` must zero every one of both hashes' before the next connection.
-  const loneKey: u8[] = new Array<u8>(32);
+  const loneKey: u8[] = new Array<u8>(64);
   refill(loneKey, traceKey);
   const lone = new TlsServer(rfc8448Config(), traceRandom, loneKey);
   lone.receive(TLS_LEVEL_INITIAL, rfc8448ClientHello(), ZERO, toI32(rfc8448ClientHello().length));
@@ -629,7 +629,7 @@ export const memoryChecks = (): i32 => {
   traceTls.restart(none, slotKey);
   t.ok("a restart with a random that is not 32 bytes fails the server with internal_error", traceTls.state === TLS_STATE_FAILED && traceTls.alert === TLS_ALERT_INTERNAL_ERROR);
   traceTls.restart(traceRandom, none);
-  t.ok("and so does one with a key that is not 32 bytes", traceTls.state === TLS_STATE_FAILED && traceTls.alert === TLS_ALERT_INTERNAL_ERROR);
+  t.ok("and so does one with a key that is not 64 bytes", traceTls.state === TLS_STATE_FAILED && traceTls.alert === TLS_ALERT_INTERNAL_ERROR);
   const kdf = new HkdfScratch();
   const key: u8[] = new Array<u8>(32);
   const iv: u8[] = new Array<u8>(12);

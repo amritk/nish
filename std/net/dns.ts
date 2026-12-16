@@ -7,7 +7,7 @@
  *     import { DNS_RESOLVE_MAX_ADDRESSES, DNS_RESOLVE_PENDING, DnsResolver } from "nish/net/dns-resolver"
  *     import { DnsConfig, dnsParseResolvConf } from "nish/net/dns-config"
  *     import { DNS_ADDRESS_BYTES } from "nish/net/dns-message"
- *     import { readFileBytesSync } from "nish:fs"
+ *     import { readBytesSync } from "nish:fs"
  *     import { pollCreate, pollWait } from "nish:net"
  *     import { monotonicNanos } from "nish:process"
  *
@@ -19,7 +19,7 @@
  *
  *     // A server: the lookup rides the loop it already runs.
  *     const config: DnsConfig = new DnsConfig()
- *     const resolv: u8[] = readFileBytesSync("/etc/resolv.conf") ?? new Array<u8>(0)
+ *     const resolv: u8[] = readBytesSync("/etc/resolv.conf").unwrapOr(new Array<u8>(0))
  *     dnsParseResolvConf(resolv, 0, toI32(resolv.length), config)
  *     const loop: i32 = pollCreate()
  *     const client: DnsClient = new DnsClient(new DnsResolver(config, null, 4), loop, 1000)
@@ -97,7 +97,7 @@ import {
   udpRecvFrom,
   udpSendTo,
 } from "nish:net"
-import { readFileBytesSync } from "nish:fs"
+import { dnsHostHostsFile, dnsHostResolvConf } from "nish/net/dns-host"
 import { monotonicNanos } from "nish:process"
 
 /**
@@ -734,26 +734,28 @@ export const resolveHost = (name: string, timeoutMs: i32, port: i32, out: u8[], 
 /**
  * Reads the system's resolver settings the way `resolveHost` does:
  * `/etc/resolv.conf` into `config` (a missing file means the defaults) and
- * `/etc/hosts` into `hosts` (a missing file adds no entry). A driver of its
- * own, such as the async `fetch`'s, starts from this so every lookup in a
- * program honours the same files. Both reads are synchronous file reads.
+ * `/etc/hosts` into `hosts` (a missing file adds no entry). On Windows the
+ * settings are `GetNetworkParams`'s and the hosts file is the one under
+ * `%SystemRoot%` (`nish/net/dns-host`). A driver of its own, such as the
+ * async `fetch`'s, starts from this so every lookup in a program honours the
+ * same settings. Both reads are synchronous.
  *
- * @param config A fresh `DnsConfig` to fill, or null to leave
- *   `/etc/resolv.conf` unread (a caller with a configuration of its own).
+ * @param config A fresh `DnsConfig` to fill, or null to leave the resolver
+ *   settings unread (a caller with a configuration of its own).
  * @param hosts A fresh `DnsHosts` to fill.
  */
 export const dnsLoadSystem = (config: DnsConfig | null, hosts: DnsHosts): void => {
   if (config !== null) {
-    const conf: u8[] | null = readFileBytesSync("/etc/resolv.conf")
-    if (conf !== null) {
-      dnsParseResolvConf(conf, 0, toI32(conf.length), config)
+    const conf: Result<u8[], i32> = dnsHostResolvConf()
+    if (conf.isOk()) {
+      dnsParseResolvConf(conf.value, 0, toI32(conf.value.length), config)
     } else {
       dnsParseResolvConf(new Array<u8>(0), 0, 0, config)
     }
   }
-  const hostsFile: u8[] | null = readFileBytesSync("/etc/hosts")
-  if (hostsFile !== null) {
-    dnsParseHosts(hostsFile, 0, toI32(hostsFile.length), hosts)
+  const hostsFile: Result<u8[], i32> = dnsHostHostsFile()
+  if (hostsFile.isOk()) {
+    dnsParseHosts(hostsFile.value, 0, toI32(hostsFile.value.length), hosts)
   }
 }
 

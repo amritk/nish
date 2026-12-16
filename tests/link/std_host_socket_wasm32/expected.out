@@ -1,0 +1,16 @@
+PASS  layout: sixteen control words
+PASS  layout: the URL's storage
+PASS  layout: the outbound ring
+PASS  layout: the inbound ring
+PASS  layout: the states
+PASS  layout: the last states
+PASS  layout: the errors
+PASS  layout: the receive answers
+PASS  fresh: idle
+PASS  fresh: no close code
+PASS  fresh: nothing buffered
+PASS  fresh: no error yet
+PASS  fresh: nothing to receive
+PASS  fresh: a send is refused
+PASS  connect: answers
+socket: 15 passed, 0 failed, 0 skipped

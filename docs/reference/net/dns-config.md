@@ -35,21 +35,21 @@ import {
 ```ts example.ts
 import { DnsConfig, DnsHosts, dnsHostsFind, dnsParseHosts, dnsParseResolvConf } from "nish/net/dns-config"
 import { DNS_ADDRESS_BYTES, DNS_TYPE_A } from "nish/net/dns-message"
-import { readFileBytesSync } from "nish:fs"
+import { readBytesSync } from "nish:fs"
 
 const config: DnsConfig = new DnsConfig()
-const resolv: u8[] | null = readFileBytesSync("/etc/resolv.conf")
-if (resolv !== null) {
-  dnsParseResolvConf(resolv, 0, toI32(resolv.length), config)
+const resolv: Result<u8[], i32> = readBytesSync("/etc/resolv.conf")
+if (resolv.isOk()) {
+  dnsParseResolvConf(resolv.value, 0, toI32(resolv.value.length), config)
 } else {
   // An empty file still gives the defaults; a fresh DnsConfig has no servers.
   dnsParseResolvConf(new Array<u8>(0), 0, 0, config)
 }
 // config.servers[i * 18, +18) for i < config.serverCount, on port 53
 const hosts: DnsHosts = new DnsHosts()
-const file: u8[] | null = readFileBytesSync("/etc/hosts")
-if (file !== null) {
-  dnsParseHosts(file, 0, toI32(file.length), hosts)
+const file: Result<u8[], i32> = readBytesSync("/etc/hosts")
+if (file.isOk()) {
+  dnsParseHosts(file.value, 0, toI32(file.value.length), hosts)
 }
 const out: u8[] = new Array<u8>(8 * DNS_ADDRESS_BYTES)
 const found: i32 = dnsHostsFind(hosts, "localhost", DNS_TYPE_A, 80, out, 8)

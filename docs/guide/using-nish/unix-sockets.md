@@ -94,7 +94,8 @@ Name the constant the call documents.
 
 A listener on a path makes its file when it binds, and closing the listener
 leaves the file behind. Remove it yourself with `unlinkSync` from `nish:fs`
-once the server stops.
+once the server stops. It answers a `Result<void, i32>`, `Err` of the errno
+when the file cannot be removed, and the result must be handled.
 
 - **Who may connect.** Connecting needs write permission on the file.
   `unixListen` gives it mode 0600, so only its owner can connect, whatever the
@@ -126,7 +127,9 @@ export const main = (): i32 => {
   console.log(server >= 0 ? "listening" : `failed: ${server}`);
   if (server >= 0) {
     netClose(server);
-    unlinkSync("guide-app.sock");
+    if (unlinkSync("guide-app.sock").isErr()) {
+      console.log("the socket file is still there");
+    }
   }
   return 0;
 };

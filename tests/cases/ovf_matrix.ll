@@ -382,14 +382,14 @@ ovf.ok.18:
 sw.case.16:
   %136 = load %struct.Cell32*, %struct.Cell32** %cell.addr, align 8
   %137 = getelementptr inbounds %struct.Cell32, %struct.Cell32* %136, i32 0, i32 0
-  %138 = load i32, i32* %137, align 4
+  %138 = load i32, i32* %137, align 4, !tbaa !4
   %139 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %138, i32 1)
   %140 = extractvalue { i32, i1 } %139, 0
   %141 = extractvalue { i32, i1 } %139, 1
   br i1 %141, label %ovf.fail, label %ovf.ok.19
 
 ovf.ok.19:
-  store i32 %140, i32* %137, align 4
+  store i32 %140, i32* %137, align 4, !tbaa !4
   %142 = load %struct.Cell32*, %struct.Cell32** %cell.addr, align 8
   %143 = getelementptr inbounds %struct.Cell32, %struct.Cell32* %142, i32 0, i32 0
   %144 = load i32, i32* %143, align 4, !tbaa !4
@@ -434,14 +434,14 @@ ovf.ok.21:
 sw.case.19:
   %166 = load %struct.Cell32*, %struct.Cell32** %low.addr, align 8
   %167 = getelementptr inbounds %struct.Cell32, %struct.Cell32* %166, i32 0, i32 0
-  %168 = load i32, i32* %167, align 4
+  %168 = load i32, i32* %167, align 4, !tbaa !4
   %169 = call { i32, i1 } @llvm.ssub.with.overflow.i32(i32 %168, i32 1)
   %170 = extractvalue { i32, i1 } %169, 0
   %171 = extractvalue { i32, i1 } %169, 1
   br i1 %171, label %ovf.fail, label %ovf.ok.22
 
 ovf.ok.22:
-  store i32 %170, i32* %167, align 4
+  store i32 %170, i32* %167, align 4, !tbaa !4
   %172 = load %struct.Cell32*, %struct.Cell32** %low.addr, align 8
   %173 = getelementptr inbounds %struct.Cell32, %struct.Cell32* %172, i32 0, i32 0
   %174 = load i32, i32* %173, align 4, !tbaa !4
@@ -486,14 +486,14 @@ ovf.ok.24:
 sw.case.22:
   %196 = load %struct.Cell32*, %struct.Cell32** %big.addr, align 8
   %197 = getelementptr inbounds %struct.Cell32, %struct.Cell32* %196, i32 0, i32 0
-  %198 = load i32, i32* %197, align 4
+  %198 = load i32, i32* %197, align 4, !tbaa !4
   %199 = call { i32, i1 } @llvm.smul.with.overflow.i32(i32 %198, i32 2)
   %200 = extractvalue { i32, i1 } %199, 0
   %201 = extractvalue { i32, i1 } %199, 1
   br i1 %201, label %ovf.fail, label %ovf.ok.25
 
 ovf.ok.25:
-  store i32 %200, i32* %197, align 4
+  store i32 %200, i32* %197, align 4, !tbaa !4
   %202 = load %struct.Cell32*, %struct.Cell32** %big.addr, align 8
   %203 = getelementptr inbounds %struct.Cell32, %struct.Cell32* %202, i32 0, i32 0
   %204 = load i32, i32* %203, align 4, !tbaa !4
@@ -869,7 +869,7 @@ ovf.ok.21:
 sw.case.16:
   %170 = load %struct.Cell64*, %struct.Cell64** %cell.addr, align 8
   %171 = getelementptr inbounds %struct.Cell64, %struct.Cell64* %170, i32 0, i32 0
-  %172 = load i64, i64* %171, align 8
+  %172 = load i64, i64* %171, align 8, !tbaa !7
   %173 = load i64, i64* %one.addr, align 8
   %174 = call { i64, i1 } @llvm.sadd.with.overflow.i64(i64 %172, i64 %173)
   %175 = extractvalue { i64, i1 } %174, 0
@@ -877,7 +877,7 @@ sw.case.16:
   br i1 %176, label %ovf.fail, label %ovf.ok.22
 
 ovf.ok.22:
-  store i64 %175, i64* %171, align 8
+  store i64 %175, i64* %171, align 8, !tbaa !7
   %177 = load %struct.Cell64*, %struct.Cell64** %cell.addr, align 8
   %178 = getelementptr inbounds %struct.Cell64, %struct.Cell64* %177, i32 0, i32 0
   %179 = load i64, i64* %178, align 8, !tbaa !7
@@ -924,7 +924,7 @@ ovf.ok.24:
 sw.case.19:
   %203 = load %struct.Cell64*, %struct.Cell64** %low.addr, align 8
   %204 = getelementptr inbounds %struct.Cell64, %struct.Cell64* %203, i32 0, i32 0
-  %205 = load i64, i64* %204, align 8
+  %205 = load i64, i64* %204, align 8, !tbaa !7
   %206 = load i64, i64* %one.addr, align 8
   %207 = call { i64, i1 } @llvm.ssub.with.overflow.i64(i64 %205, i64 %206)
   %208 = extractvalue { i64, i1 } %207, 0
@@ -932,7 +932,7 @@ sw.case.19:
   br i1 %209, label %ovf.fail, label %ovf.ok.25
 
 ovf.ok.25:
-  store i64 %208, i64* %204, align 8
+  store i64 %208, i64* %204, align 8, !tbaa !7
   %210 = load %struct.Cell64*, %struct.Cell64** %low.addr, align 8
   %211 = getelementptr inbounds %struct.Cell64, %struct.Cell64* %210, i32 0, i32 0
   %212 = load i64, i64* %211, align 8, !tbaa !7
@@ -979,7 +979,7 @@ ovf.ok.27:
 sw.case.22:
   %236 = load %struct.Cell64*, %struct.Cell64** %big.addr, align 8
   %237 = getelementptr inbounds %struct.Cell64, %struct.Cell64* %236, i32 0, i32 0
-  %238 = load i64, i64* %237, align 8
+  %238 = load i64, i64* %237, align 8, !tbaa !7
   %239 = load i64, i64* %two.addr, align 8
   %240 = call { i64, i1 } @llvm.smul.with.overflow.i64(i64 %238, i64 %239)
   %241 = extractvalue { i64, i1 } %240, 0
@@ -987,7 +987,7 @@ sw.case.22:
   br i1 %242, label %ovf.fail, label %ovf.ok.28
 
 ovf.ok.28:
-  store i64 %241, i64* %237, align 8
+  store i64 %241, i64* %237, align 8, !tbaa !7
   %243 = load %struct.Cell64*, %struct.Cell64** %big.addr, align 8
   %244 = getelementptr inbounds %struct.Cell64, %struct.Cell64* %243, i32 0, i32 0
   %245 = load i64, i64* %244, align 8, !tbaa !7

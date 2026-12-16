@@ -30,7 +30,7 @@ import {
   TLS_RECORD_TICKET,
 } from "nish/net/tls/record-server";
 import { TlsTcpServer } from "nish/net/tls-tcp";
-import { leafPrivate, serverPrivate, serverRandom, tcpConfig } from "../net_tls_common/server";
+import { leafPrivate, serverEphemeral, serverRandom, tcpConfig } from "../net_tls_common/server";
 import { clearRecord, splitRecords } from "../net_tls_record_common/client";
 import { ZERO, join, openOne, protectionFor, range, sealOne } from "../net_tls_record_common/bytes";
 import {
@@ -149,7 +149,7 @@ class Carrier {
     if (fd < 0 || !ready(fd, toI32(2)) || connectResult(fd) !== 0 || !ready(this.listener, toI32(1))) {
       return [fd, toI32(-1)];
     }
-    return [fd, this.server.accept(serverRandom(), serverPrivate())];
+    return [fd, this.server.accept(serverRandom(), serverEphemeral())];
   }
 
   /** The slot's socket has the client's bytes: reads them, then answers `resume` and a signature as its interest asks. */

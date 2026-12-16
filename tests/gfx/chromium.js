@@ -9,7 +9,7 @@
 //
 // `readCanvas` is the export later stages import; `inChromium` opens any
 // served page, as tests/gfx-demos/check.mjs does the demos gallery. Run as a script,
-// `node tests/gfx/chromium.js <dir> [entry [--after name] | --gfx [--frames N] [--after name] [--scale R --box WxH]]` prints its answer as JSON, so a
+// `node tests/gfx/chromium.js <dir> [entry [--after name] | --gfx [--frames N] [--after name] [--scale R --box WxH] [--page file]]` prints its answer as JSON, so a
 // synchronous check in tests/gfx/checks/ can spawn it.
 import fs from "node:fs"
 import http from "node:http"
@@ -157,6 +157,10 @@ window.__done = (async () => {
  * The page of a game over `nish/gfx` (WP89 S8): starts `/app/main.wasm` with
  * runtime/page-gfx.mjs's `startGfx` on the same stand-in canvas, lets the
  * loop draw `frames` frames, reads the last one back and stops the game.
+ * The loop draws exactly `frames`: a frame callback that comes due once they
+ * are drawn is held until the stop. Without the hold the page's 10 ms poll
+ * could wake after one more frame, as raytrace's did 2 runs in 20 (#3122),
+ * and read back a frame refined for `frames + 1` samples.
  * With `after`, it then calls that export of the module, before the stop,
  * and answers what it returned as `answered`. The wait for the frames ends
  * at a deadline that grows with `frames`, for a page that stopped drawing.
@@ -183,6 +187,15 @@ window.__done = (async () => {
   }
   const failures = [];
   let game;
+  // startGfx's loop asks for each frame through requestAnimationFrame.
+  const ask = globalThis.requestAnimationFrame.bind(globalThis);
+  let hold = true;
+  let held = null;
+  globalThis.requestAnimationFrame = (f) =>
+    ask((t) => {
+      if (hold && game !== undefined && game.stats.frames >= ${frames}) held = f;
+      else f(t);
+    });
   try {
     game = await startGfx(canvas, "/app/main.wasm", { loader, onError: (e) => failures.push(String(e))${workers === null ? "" : `, workers: ${workers}`} });
   } catch (e) {
@@ -196,6 +209,9 @@ window.__done = (async () => {
     await new Promise((resolve) => setTimeout(resolve, 10));
   }
   if (${smash}) {
+    // The smashed stacks trap on a frame past the last one counted.
+    hold = false;
+    if (held !== null) ask(held);
     const words = new Uint32Array(game.module.memory.buffer);
     for (const stack of game.threads.stacks) words[stack >>> 2] = 0;
     const until = performance.now() + 20000;
@@ -251,20 +267,29 @@ const serve = async (route, isolated = false) => {
   return { server, origin: `http://127.0.0.1:${server.address().port}`, requested }
 }
 
-/** The route of readCanvas's pages: `html` at /, `runtime/` at /runtime/ and `dir` at /app/. */
-const appRoute = (dir, html) => (pathname) => {
-  if (pathname === "/" || pathname === "/index.html") {
-    return { html }
+/**
+ * The route of readCanvas's pages: `html` at /, `runtime/` at /runtime/ and
+ * `dir` at /app/. With `pageFile`, that file is served as
+ * /runtime/page-gfx.mjs: a mutant of the page, its imports still read from
+ * `runtime/`.
+ */
+const appRoute =
+  (dir, html, pageFile = null) =>
+  (pathname) => {
+    if (pathname === "/" || pathname === "/index.html") {
+      return { html }
+    }
+    const name = path.basename(pathname)
+    if (pathname === `/runtime/${name}`) {
+      return {
+        file: pageFile !== null && name === "page-gfx.mjs" ? pageFile : path.join(ROOT, "runtime", name),
+      }
+    }
+    if (pathname === `/app/${name}`) {
+      return { file: path.join(dir, name) }
+    }
+    return null
   }
-  const name = path.basename(pathname)
-  if (pathname === `/runtime/${name}`) {
-    return { file: path.join(ROOT, "runtime", name) }
-  }
-  if (pathname === `/app/${name}`) {
-    return { file: path.join(dir, name) }
-  }
-  return null
-}
 
 /** A DevTools connection: `send(method, params, sessionId)` answers the result, `once(event)` the next event of that name. */
 const connect = async (url) => {
@@ -318,7 +343,8 @@ const connect = async (url) => {
  * pathname the page asked for), `{ skip }` when no Chromium is installed, or
  * `{ error }`. With `isolated`, the page is served cross-origin isolated.
  * With `scale`, the page is shown at that deviceScaleFactor, its
- * devicePixelRatio.
+ * devicePixelRatio. With `init`, that script runs in the page before its own
+ * scripts do.
  */
 export const inChromium = async ({
   route,
@@ -327,6 +353,7 @@ export const inChromium = async ({
   webgpu = true,
   isolated = false,
   scale = null,
+  init = null,
   timeoutMs = 60000,
   chromium = findChromium(),
 }) => {
@@ -390,6 +417,9 @@ export const inChromium = async ({
             },
             sessionId
           )
+        }
+        if (init !== null) {
+          await cdp.send("Page.addScriptToEvaluateOnNewDocument", { source: init }, sessionId)
         }
         if (scale !== null) {
           await cdp.send(
@@ -469,7 +499,8 @@ export const inChromium = async ({
  * and waits up to 20 s for the game to stop, as a piece that overflowed its
  * stack would leave it. `scale` shows the page at that deviceScaleFactor and
  * `box` lays the gfx page's canvas out at `[width, height]` CSS pixels;
- * the gfx answer's `ratio` is the page's devicePixelRatio.
+ * the gfx answer's `ratio` is the page's devicePixelRatio. `pageFile`
+ * names a file to serve in place of runtime/page-gfx.mjs.
  */
 export const readCanvas = async ({
   dir,
@@ -484,13 +515,14 @@ export const readCanvas = async ({
   smash = false,
   scale = null,
   box = null,
+  pageFile = null,
   timeoutMs = 60000 + frames * frameMs,
   chromium = findChromium(),
 }) => {
   const html =
     page === "gfx" ? gfxPageOf(frames, after, frameMs, workers, smash, box) : pageOf(entry, side, after)
   const answer = await inChromium({
-    route: appRoute(dir, html),
+    route: appRoute(dir, html, pageFile),
     isolated,
     scale,
     expression: "window.__done",
@@ -509,9 +541,11 @@ if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.a
   const after = option("--after")
   // `<dir> --gfx [--frames N] [--after name] [--scale R --box WxH]` starts
   // the module as a nish/gfx game through runtime/page-gfx.mjs, with --scale
-  // at that devicePixelRatio and --box on a canvas laid out W by H CSS pixels.
+  // at that devicePixelRatio and --box on a canvas laid out W by H CSS pixels;
+  // --page serves that file in place of runtime/page-gfx.mjs.
   const scale = option("--scale")
   const box = option("--box")
+  const pageFile = option("--page")
   const answer =
     entry === "--gfx"
       ? await readCanvas({
@@ -521,6 +555,7 @@ if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.a
           frames: Number(option("--frames") ?? 3),
           scale: scale === null ? null : Number(scale),
           box: box === null ? null : box.split("x").map(Number),
+          pageFile: pageFile === null ? null : path.resolve(pageFile),
         })
       : await readCanvas({ dir: path.resolve(dir), entry, after })
   // Exit once the answer is flushed: a piped stdout is written asynchronously,

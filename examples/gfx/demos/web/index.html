@@ -73,6 +73,7 @@ h1 em {
   color: transparent;
 }
 .lede { color: var(--dim); font-size: 18px; margin: 0 0 24px; }
+.lede a { color: var(--ink); }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .chips li { font: 13px var(--mono); color: var(--ink); border: 1px solid var(--edge); background: var(--panel); border-radius: 999px; padding: 4px 12px; }
 
@@ -151,24 +152,50 @@ body[data-state="no-webgpu"] #notice, body[data-state="error"] #notice { display
 }
 .card:focus-visible .play { opacity: 1; transform: scale(1); background: var(--violet); border-color: var(--violet); }
 .card:disabled .play { display: none; }
+/* Where no demo can run (gallery.mjs sets data-webgpu to the reason), each
+   card keeps its screenshot, greyed, under a mark saying what it lacks. */
+body[data-webgpu] .card:disabled .shot::before {
+  content: "Needs WebGPU";
+  position: absolute;
+  z-index: 1;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  padding: 6px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--warn);
+  background: rgba(10, 11, 18, 0.75);
+  color: var(--warn);
+  font: 13px var(--mono);
+  white-space: nowrap;
+}
 .card h2 { margin: 0; padding: 0 18px; font-size: 20px; letter-spacing: -0.01em; }
 .card p { margin: 0; padding: 0 18px; color: var(--dim); font-size: 15px; flex: 1; }
 .size, .threads { padding: 0 18px; font: 12.5px var(--mono); }
 .size { color: var(--cyan); margin-top: 6px; }
 .threads { color: var(--dim); }
-.source {
+.tile-links {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 8px;
   margin: 0 18px 16px;
   padding-top: 12px;
   border-top: 1px solid var(--edge);
+}
+.source, .share {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
   color: var(--dim);
   font: 13px var(--mono);
   text-decoration: none;
 }
 .source::before { content: "</>"; color: var(--pink); }
-.source:hover, .source:focus-visible { color: var(--ink); outline: none; }
+/* The demo's own address: open it, or copy it to share. */
+.share::before { content: "↗"; color: var(--cyan); }
+.source:hover, .source:focus-visible, .share:hover, .share:focus-visible { color: var(--ink); outline: none; }
 
 /* Where to go next, in the docs. */
 .next { margin-top: 64px; display: grid; gap: 16px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr)); }
@@ -201,12 +228,18 @@ footer a:hover { color: var(--ink); }
    that upscales by a whole factor on the GPU; image-rendering keeps the
    browser's own last step, a rounding pixel at most, sharp too. */
 #stage canvas { image-rendering: pixelated; }
-#close {
+/* Info and Close, top right; the stats sit bottom left, clear of both. */
+#controls {
   position: absolute;
   top: max(12px, env(safe-area-inset-top));
   right: max(12px, env(safe-area-inset-right));
-  min-height: 40px;
   z-index: 11;
+  display: flex;
+  gap: 8px;
+}
+#controls button {
+  min-height: 40px;
+  min-width: 40px;
   font: 14px system-ui, sans-serif;
   color: var(--ink);
   background: rgba(10, 11, 18, 0.72);
@@ -215,7 +248,31 @@ footer a:hover { color: var(--ink); }
   padding: 6px 12px;
   cursor: pointer;
 }
-#close:hover { border-color: var(--violet); }
+#controls button:hover { border-color: var(--violet); }
+#info-button[aria-pressed="true"] { border-color: var(--violet); }
+/* pointer-events: none leaves every touch on the demo beneath. */
+#info {
+  position: absolute;
+  left: max(12px, env(safe-area-inset-left));
+  bottom: max(12px, env(safe-area-inset-bottom));
+  max-width: calc(100% - 24px);
+  z-index: 11;
+  margin: 0;
+  padding: 8px 10px;
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: 2px 12px;
+  font: 12px/1.45 var(--mono);
+  color: var(--ink);
+  background: rgba(10, 11, 18, 0.78);
+  border: 1px solid var(--edge);
+  border-radius: 8px;
+  pointer-events: none;
+  font-variant-numeric: tabular-nums;
+}
+#info[hidden] { display: none; }
+#info dt { color: var(--dim); }
+#info dd { margin: 0; overflow-wrap: anywhere; }
 body[data-state="running"] #stage { display: block; }
 body[data-state="running"] { overflow: hidden; overscroll-behavior: none; }
 
@@ -229,6 +286,10 @@ body[data-state="running"] { overflow: hidden; overscroll-behavior: none; }
 }
 @media (hover: none) {
   .play { opacity: 1; transform: scale(0.8); }
+}
+/* A finger's target: 44 CSS pixels a side. */
+@media (pointer: coarse) {
+  #controls button { min-height: 44px; min-width: 44px; padding: 8px 14px; }
 }
 
 /* A phone: the docs links become one row that scrolls sideways under the
@@ -245,7 +306,8 @@ body[data-state="running"] { overflow: hidden; overscroll-behavior: none; }
   .cards { gap: 16px; }
   .card h2 { font-size: 19px; padding: 0 16px; }
   .card p, .size, .threads { padding: 0 16px; }
-  .source { margin: 0 16px 14px; }
+  .tile-links { margin: 0 16px 14px; }
+  .source, .share { min-height: 44px; }
   .next { margin-top: 48px; }
   .next h2 { font-size: 22px; }
   footer div { padding: 18px 16px max(18px, env(safe-area-inset-bottom)); }
@@ -275,7 +337,9 @@ body[data-state="running"] { overflow: hidden; overscroll-behavior: none; }
 <h1>Games and scenes, <em>written in Nish</em></h1>
 <p class="lede">Each demo is a Nish program on <code>nish/gfx</code>, compiled ahead of time to WebAssembly and drawn
 with WebGPU in this page by <code>nish/page/gfx</code>. Click or tap a card to run it full-window; Escape or Close
-ends it, and F1 hides or shows the frame-time display.</p>
+ends it, Info or the I key shows how it runs (frame rate, sizes, GPU), and F1 hides or shows the demo's own
+frame-time display. Each demo has its own address, such as <a href="fluid">/fluid</a>, that opens it
+straight away.</p>
 <ul class="chips" aria-label="What runs here">
 <li>WebAssembly</li>
 <li>WebGPU</li>
@@ -293,14 +357,17 @@ ends it, and F1 hides or shows the frame-time display.</p>
 <a href="https://nishlang.com/using-nish/gfx-games#in-a-browser"><strong>Put one in a page</strong><span>Compile to wasm32 and start it with nish/page/gfx.</span></a>
 <a href="https://github.com/amritk/nish/tree/main/examples/gfx/demos"><strong>Read the source</strong><span>Every demo here, and the build that makes this page.</span></a>
 </section>
-<p class="foot">The size on each card is the whole module, raw and gzipped. Swarm and terrain run their simulation on
+<p class="foot">The size on each card is the whole module, raw and gzipped. The ray tracer runs its bands on
 WebAssembly threads (<code>nish:parallel</code>): a pool of workers on a shared memory, one fewer than the machine's
 cores unless <code>?workers=N</code> says otherwise. Threads need a cross-origin isolated page. This host's headers
-make it one; where a host's do not, a small service worker does, and where neither can, those demos run on one
-thread and their cards say so.</p>
+make it one; where a host's do not, a small service worker does, and where neither can, it runs on one
+thread and its card says so.</p>
 </main>
 <footer><div><span>Nish is MIT licensed.</span><span><a href="https://nishlang.com/">nishlang.com</a> · <a href="https://github.com/amritk/nish">github.com/amritk/nish</a></span></div></footer>
-<div id="stage"><button id="close" type="button">Close</button></div>
+<div id="stage">
+<div id="controls"><button id="info-button" type="button" aria-pressed="false" aria-controls="info" title="How the demo runs (I)">Info</button><button id="close" type="button">Close</button></div>
+<dl id="info" aria-label="How the demo runs" hidden></dl>
+</div>
 <script type="module" src="gallery.mjs"></script>
 </body>
 </html>

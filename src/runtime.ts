@@ -619,7 +619,7 @@ export class RuntimeTable {
         EFFECT_WRITE
       )
     )
-    // `renameSync`, `unlinkSync`, `writeFileBytesSync` and `writeBytes`
+    // `renameSync`, `unlinkSync`, `writeFileSync`'s bytes form and `writeBytes`
     // (runtime-os.c): an errno for an answer rather than an exit,
     // but not `willreturn` for the reason above (an `open` or a `write` to a
     // FIFO or a full pipe waits). Each only reads its array.
@@ -638,7 +638,7 @@ export class RuntimeTable {
         EFFECT_WRITE
       )
     )
-    // `writeFileSyncMode`, `createFileExclusiveSync` and `mkdirSyncMode`: an
+    // `writeFileSync`'s mode form, `createFileSync` and `mkdirSyncMode`: an
     // errno for an answer as above, the mode a plain `i32`.
     this.add(
       mayNotReturn(
@@ -857,21 +857,9 @@ export class RuntimeTable {
         EFFECT_WRITE
       )
     )
-    // WP34 N2: `readFileBytesSync`. `nish_readdir`'s shape — a fresh array
-    // header per call, so `noalias`, and null for a file that cannot be read,
-    // so no `nonnull` — for `nish_read_file`'s reasons: it allocates,
-    // and the file is not memory LLVM tracks, so two reads either side of a
-    // `writeFileSync` must not fold into one. Not `willreturn`, for the FIFO
-    // `nish_read_file` can block on.
-    this.add(
-      mayNotReturn(
-        "nish_read_file_bytes",
-        `declare noalias align 8 %struct.nish_array* @nish_read_file_bytes(${STR_NOCAP})`,
-        EFFECT_WRITE
-      )
-    )
     // `readBytesSync`: `nish_read_file`'s shape, the fresh header through
-    // the out-pointer, null with an errno.
+    // the out-pointer, null with an errno. Not `willreturn`, for the FIFO
+    // `nish_read_file` can block on.
     this.add(
       mayNotReturn(
         "nish_read_bytes",
@@ -882,7 +870,7 @@ export class RuntimeTable {
     // WP44, runtime/runtime-os.c: a regular file a window at a time. Each is a
     // write, as every file builtin is: the descriptor table and the file are
     // kernel state, so two `fileReadAt`s never fold into one. None is
-    // `willreturn`, for `nish_read_file_bytes`'s reason: a file on a network or
+    // `willreturn`, for `nish_read_bytes`'s reason: a file on a network or
     // FUSE file system can block as long as it likes, and so can its `close`.
     // The window is `nocapture`, written and never kept; nothing allocates.
     this.add(

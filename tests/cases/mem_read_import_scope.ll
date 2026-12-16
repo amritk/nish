@@ -1,3 +1,4 @@
+%struct.nish_result.arr.u8.i32 = type { i1, %struct.nish_array*, i32 }
 %struct.nish_result.str.i32 = type { i1, i8*, i32 }
 %struct.nish_array = type { i64, i64, i8* }
 %struct.nish_arena = type { i8*, i64, i64, i8* }
@@ -9,7 +10,7 @@ declare noalias noundef nonnull align 8 i8* @nish_arena_grow(i64 noundef) #1
 declare noalias noundef nonnull align 8 i8* @nish_str_concat(i8* noundef nonnull readonly align 8 nocapture, i8* noundef nonnull readonly align 8 nocapture) #0
 declare void @nish_print(i8* noundef nonnull readonly align 8 nocapture) #2
 declare noundef i32 @nish_read_file(i8* noundef nonnull readonly align 8 nocapture, i8** noundef nonnull nocapture writeonly) #0
-declare noalias align 8 %struct.nish_array* @nish_read_file_bytes(i8* noundef nonnull readonly align 8 nocapture) #0
+declare noundef i32 @nish_read_bytes(i8* noundef nonnull readonly align 8 nocapture, %struct.nish_array** noundef nonnull nocapture writeonly) #0
 
 define internal noalias noundef nonnull align 8 i8* @nish_alloc_struct(i64 noundef %size) #3 {
 entry:
@@ -35,15 +36,26 @@ slow:
   ret i8* %grown
 }
 
-define noundef align 8 %struct.nish_array* @load(i8* noundef nonnull noalias readonly align 8 nocapture %path) #0 {
+define noundef nonnull align 8 dereferenceable(24) %struct.nish_result.arr.u8.i32* @load(i8* noundef nonnull noalias readonly align 8 nocapture %path) #0 {
 entry:
   %label.addr = alloca i8*, align 8
+  %read.out = alloca %struct.nish_array*, align 8
   %0 = call i8* @nish_str_concat(i8* bitcast ({ i64, [6 x i8] }* @.str.0 to i8*), i8* %path)
   store i8* %0, i8** %label.addr, align 8
   %1 = load i8*, i8** %label.addr, align 8
   call void @nish_print(i8* %1)
-  %2 = call %struct.nish_array* @nish_read_file_bytes(i8* %path)
-  ret %struct.nish_array* %2
+  %2 = call i32 @nish_read_bytes(i8* %path, %struct.nish_array** %read.out)
+  %3 = load %struct.nish_array*, %struct.nish_array** %read.out, align 8
+  %4 = call i8* @nish_alloc_struct(i64 24)
+  %5 = bitcast i8* %4 to %struct.nish_result.arr.u8.i32*
+  %6 = icmp eq i32 %2, 0
+  %7 = getelementptr inbounds %struct.nish_result.arr.u8.i32, %struct.nish_result.arr.u8.i32* %5, i32 0, i32 0
+  store i1 %6, i1* %7, align 1
+  %8 = getelementptr inbounds %struct.nish_result.arr.u8.i32, %struct.nish_result.arr.u8.i32* %5, i32 0, i32 1
+  store %struct.nish_array* %3, %struct.nish_array** %8, align 8
+  %9 = getelementptr inbounds %struct.nish_result.arr.u8.i32, %struct.nish_result.arr.u8.i32* %5, i32 0, i32 2
+  store i32 %2, i32* %9, align 4
+  ret %struct.nish_result.arr.u8.i32* %5
 }
 
 define noundef nonnull align 8 dereferenceable(24) %struct.nish_result.str.i32* @text(i8* noundef nonnull noalias readonly align 8 nocapture %path) #0 {

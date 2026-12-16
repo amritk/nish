@@ -15,9 +15,8 @@ const DEFAULTS: string = "fps=0\nresolution=0\ngraphics=-1\neffects=1\nsmoothing
 
 /** A scratch directory under an absolute path no other program names: beside this one's binary. */
 const scratchDir = (): string => {
-  const exe: string | null = realpathSync("/proc/self/exe")
-  const self: string | null = exe !== null ? exe : realpathSync(process.argv[0])
-  const path: string = self !== null ? self : process.argv[0]
+  const exe: string = realpathSync("/proc/self/exe").unwrapOr("")
+  const path: string = exe !== "" ? exe : realpathSync(process.argv[0]).unwrapOr(process.argv[0])
   return `${dirname(path)}/break-settings-scratch`
 }
 
@@ -66,7 +65,7 @@ const sameAs = (t: Suite, what: string, got: BreakSettings, want: BreakSettings)
 
 const testLoad = (t: Suite, scratch: string): void => {
   // A HOME is there already; only .config and .config/nish are made.
-  mkdirSync(`${scratch}/home`)
+  mkdirSync(`${scratch}/home`).isOk()
   const path: string = breakSettingsPath("", `${scratch}/home`)
   t.ok("a save under HOME answers true", saveBreakSettings(path, changed()))
   sameAs(t, "a load gives back every field saved", loadBreakSettings(path), changed())
@@ -101,7 +100,7 @@ const testCorrupt = (t: Suite, scratch: string): void => {
   for (const b of [255, 254, 0, 61, 192, 10, 115, 116, 97, 116, 115, 61, 116, 114, 117, 101, 10, 128, 61, 10]) {
     bytes.push(toU8(b))
   }
-  t.ok("a file of bytes that are not text is written", writeFileBytesSync(path, bytes) === bytes.length)
+  t.ok("a file of bytes that are not text is written", writeFileSync(path, bytes).isOk())
   const binary: BreakSettings = loadBreakSettings(path)
   t.eqBool("its one good line, stats=true, applies", binary.stats, true)
   t.eqI32("and the rest keep their defaults", binary.fps, 0)
@@ -148,7 +147,7 @@ export const main = (): number => {
   const t = new Suite("break-settings")
   const scratch: string = scratchDir()
   remove(scratch)
-  t.ok("the scratch directory is made", mkdirSync(scratch))
+  t.ok("the scratch directory is made", mkdirSync(scratch).isOk())
   testPath(t)
   testSave(t, scratch)
   testLoad(t, scratch)

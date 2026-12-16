@@ -550,14 +550,13 @@ function hmacCopySha384(from: Sha384, to: Sha384): void -> @nish.hmacCopySha384 
   local +3:9 toBlock: u8[] (const)
   local +5:9 i: i32 (let)
 function HmacSha256Scratch.constructor(this: HmacSha256Scratch): void -> @nish.HmacSha256Scratch.constructor [exported constructor]
-  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=true
-  sharedWrite: +0:5
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
   calls: nish.Sha256.constructor nish_alloc_struct
   pointer this: size=40 writesThrough=true captured=false
   stackSites=0 stackLocals=0
-  callee -6:18 new Sha256 -> @nish.Sha256.constructor
-  callee -5:18 new Sha256 -> @nish.Sha256.constructor
-  callee -4:18 new Sha256 -> @nish.Sha256.constructor
+  callee +0:18 new Sha256 -> @nish.Sha256.constructor
+  callee +1:18 new Sha256 -> @nish.Sha256.constructor
+  callee +2:18 new Sha256 -> @nish.Sha256.constructor
 function HmacSha256Scratch.begin(this: HmacSha256Scratch, key: u8[], off: i32, len: i32): boolean -> @nish.HmacSha256Scratch.begin [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: +0:7
@@ -3204,7 +3203,7 @@ function JwtVerifier.peekKid(this: JwtVerifier, src: u8[], off: i32, len: i32, o
   callee +30:11 JwtJson.skipValue -> @nish.JwtJson.skipValue
 function jwtIsObject(src: u8[]): boolean -> @nish.jwtIsObject
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via nish.JwtJson.reset
+  sharedWrite: via nish.JwtJson.next
   calls: nish.JwtJson.constructor nish.JwtJson.next nish.JwtJson.reset nish.JwtJson.skipValue
   pointer src: size=0 writesThrough=true captured=true passedTo=nish.JwtJson.constructor#1 nish.JwtJson.reset#1
   stackSites=1 stackLocals=1

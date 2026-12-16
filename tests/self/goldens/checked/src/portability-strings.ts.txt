@@ -206,7 +206,7 @@ function hostWritesOf(walk: PortabilityWalk, local: Local, writes: Node[]): bool
   callee +3:26 writesOf -> @writesOf
 function parameterIndex(walk: PortabilityWalk, expr: Node): i32 -> @parameterIndex
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
-  calls: nish_panic_index nish_panic_overflow nish_str_eq unwrapParens writesOf
+  calls: nish_panic_index nish_str_eq unwrapParens writesOf
   pointer walk: size=56 writesThrough=false captured=false passedTo=writesOf#0
   pointer expr: size=40 writesThrough=true captured=true passedTo=unwrapParens#0
   stackSites=1 stackLocals=1

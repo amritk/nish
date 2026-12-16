@@ -73,19 +73,24 @@ const WOULD_BLOCK: i32 = -11;
 /** This process's pid, from `/proc/self`. */
 const selfPid = (): i32 => {
   const self = realpathSync("/proc/self");
-  return self !== null ? parseInt(self.substring(6)) : 0;
+  if (self.isErr()) {
+    return 0;
+  }
+  return parseInt(self.value.substring(6));
 };
 
 /** This program's path, for running it again. */
 const selfPath = (): string => {
-  const exe: string | null = realpathSync("/proc/self/exe");
-  return exe !== null ? exe : process.argv[0];
+  return realpathSync("/proc/self/exe").unwrapOr(process.argv[0]);
 };
 
 /** How many descriptors this process holds, the one reading them among them. */
 const fdCount = (): i32 => {
   const entries = readdirSync("/proc/self/fd");
-  return entries !== null ? toI32(entries.length) : -1;
+  if (entries.isErr()) {
+    return -1;
+  }
+  return toI32(entries.value.length);
 };
 
 /**
@@ -95,10 +100,10 @@ const fdCount = (): i32 => {
  */
 const closeInherited = (): void => {
   const entries = readdirSync("/proc/self/fd");
-  if (entries === null) {
+  if (entries.isErr()) {
     return;
   }
-  for (const name of entries) {
+  for (const name of entries.value) {
     const fd: i32 = parseInt(name);
     if (fd > 2) {
       netClose(fd);
@@ -112,10 +117,10 @@ const closeInherited = (): void => {
  */
 const holdsExactly = (ends: i32): boolean => {
   const entries = readdirSync("/proc/self/fd");
-  if (entries === null || entries.length !== ends + 4) {
+  if (entries.isErr() || entries.value.length !== ends + 4) {
     return false;
   }
-  for (const name of entries) {
+  for (const name of entries.value) {
     const fd: i32 = parseInt(name);
     if (fd < 0 || fd > ends + 3) {
       return false;

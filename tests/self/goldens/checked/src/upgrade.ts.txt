@@ -171,19 +171,20 @@ function wallClockMs(): i64 -> @wallClockMs
   stackSites=0 stackLocals=0
 function writeNoticeCache(path: string, nowMs: i64, newer: string): boolean -> @writeNoticeCache
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
-  sharedWrite: via nish_mkdir
+  sharedWrite: via nish_mkdir_status
   escaping: newer nowMs path
-  calls: dirname formatNoticeCache nish_arena_mark nish_arena_release nish_mkdir nish_mkdir_mode nish_rename nish_spawn_to nish_str_concat nish_str_from_i64 nish_unlink nish_wall_clock_nanos nish_write_file_mode
-  stackSites=0 stackLocals=0
+  calls: dirname formatNoticeCache nish_arena_mark nish_arena_release nish_mkdir_mode nish_mkdir_status nish_rename nish_spawn_to nish_str_concat nish_str_from_i64 nish_unlink nish_wall_clock_nanos nish_write_file_mode
+  stackSites=6 stackLocals=1
   local +0:9 dir: string (const)
   callee +0:15 dirname -> @dirname
   local +1:9 parent: string (const)
   callee +1:18 dirname -> @dirname
-  callee +2:13 dirname -> @dirname
-  local +4:9 made: i32 (const)
-  local +8:9 privateDir: string[] (const)
-  local +12:9 temp: string (const)
-  callee +13:31 formatNoticeCache -> @formatNoticeCache
+  callee +4:19 dirname -> @dirname
+  local +6:9 made: Result<void, i32> (const)
+  local +7:9 existed: boolean (const)
+  local +11:9 privateDir: string[] (const)
+  local +15:9 temp: string (const)
+  callee +17:25 formatNoticeCache -> @formatNoticeCache
 function noticeLine(newer: string): string -> @noticeLine
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish_str_concat
