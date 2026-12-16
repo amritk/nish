@@ -31204,7 +31204,12 @@ const DECLARED = [
   },
   // #3266: every program that links `nish/json-typed` now declares the rest
   // helper, whether or not a class of it sets `rest`.
-  ...["tests/link/json_ref/main.ts", "tests/link/par_json_decode/main.ts", "tests/link/thread_task_json_decode/main.ts"].flatMap(
+  ...[
+    "bench/wasm-host-json/main.ts",
+    "tests/link/json_ref/main.ts",
+    "tests/link/par_json_decode/main.ts",
+    "tests/link/thread_task_json_decode/main.ts",
+  ].flatMap(
     (program) =>
       ["json-typed.ll", "main.ll"].map((file) => ({
         program,
