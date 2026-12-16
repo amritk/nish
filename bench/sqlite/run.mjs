@@ -231,6 +231,10 @@ if (baseRev !== null) {
 // feed-cursor-row is feed-cursor-walk with each post's and author's columns
 // read by one Cursor.readRow call, each cursor's columns chosen by
 // Cursor.selectRow once, outside the timed loop, timed in the same rounds.
+// feed-cursor-record reads the feed as a server that keeps its cursors does:
+// posts newest first by previousRowid, each row copied by Cursor.record, one
+// countRange, and each author by seekRowid and record on a users cursor of
+// its own feed position (main.ts's header).
 // open-close-read is a request's read through two cursors: beginRead, a
 // table and an index cursor opened, one seek each, both closed, endRead.
 // open-close is the two opens and closes alone, inside one read transaction
@@ -292,6 +296,7 @@ const ALL_WORKLOADS = [
   { name: "count-near", count: validate ? 50 : 10000, noTwin: true, perRow: 20, unit: "count" },
   { name: "count-random", count: validate ? 50 : 10000, noTwin: true, perRow: 20, unit: "count" },
   { name: "feed-cursor-count", count: validate ? 50 : 10000, same: "feed", noTwin: true },
+  { name: "feed-cursor-record", count: validate ? 50 : 10000, same: "feed", noTwin: true },
   { name: "feed-cursor-row", count: validate ? 50 : 10000, same: "feed", noTwin: true },
   { name: "feed-cursor", count: validate ? 50 : 10000, same: "feed", noTwin: true },
   { name: "open-close-read", count: validate ? 50 : 20000, noTwin: true },

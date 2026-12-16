@@ -443,12 +443,22 @@ Tests:
   answer, the rowid, the record bytes and the `next`, `previous`, `nextRowid`
   and `previousRowid` after each seek ("sqlite-link: seekRowid lands where a
   cold sqlite3BtreeTableMoveto does on one, two and three levels, and the next
-  move and record match"). It failed (exit 15) on a seek-within-the-current-leaf
+  move and record match, from a stepped or cleared cursor's old key too"). It
+  failed (exit 15) on a seek-within-the-current-leaf
   fast path with its range widened by one cell. That mutant was run against
   the fast-path prototype, before it was dropped, and cannot be re-run from
   this tree, which no longer has the fast path; the fast path was measured
   and not kept (`docs/sqlite-cursor.md`, "What a seek costs, and what was
-  tried"), so the adapter's seek is SQLite's own descent.
+  tried"), so the adapter's seek is SQLite's own descent, less two answers it
+  makes from the `BtCursor`'s cached key first: a seek to the row the cursor
+  is on, and to the row just before it, one `sqlite3BtreePrevious` away. The
+  cached key is taken only with `eState == CURSOR_VALID` and `BTCF_ValidNKey`
+  set, and the test seeks to the old key of a cursor stepped with no read (the
+  flag clear, the key stale) and of one `sqlite3BtreeClearCursor` left
+  invalid (the flag still set): it exits 14 without either check, and 15
+  when the on-the-row answer or the step back skips its key compare. A
+  window of 2 in place of 1 is not caught: the step back's key check turns
+  the extra case down, and the seek descends as before.
 - `tests/link/std_sqlite_cursor_count`: `countRange` checked against
   `SELECT count(*)` for every key of each span, ascending, `DESC`, on a
   two-column index and under NUMERIC affinity, with NULL, REAL and TEXT

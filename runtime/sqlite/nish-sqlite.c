@@ -1540,10 +1540,18 @@ static int32_t unlocked_cursor_previous(nishsqlite_cursor *cur) {
 static int32_t unlocked_cursor_seek_rowid(nishsqlite_cursor *cur, int64_t rowid) {
   if (cur == NULL || cur->is_index) return -SQLITE_MISUSE;
   BtCursor *bt = cur->bt;
-  if (rowid < INT64_MAX && bt->eState == CURSOR_VALID &&
-      (bt->curFlags & BTCF_ValidNKey) != 0 && bt->info.nKey == rowid + 1) {
-    int rc = sqlite3BtreePrevious(bt, 0);
-    if (rc == SQLITE_OK && sqlite3BtreeIntegerKey(bt) == rowid) return moved(cur, rc, 1);
+  if (bt->eState == CURSOR_VALID && (bt->curFlags & BTCF_ValidNKey) != 0) {
+    /* The row's key less the target, in one subtraction: 0 on the row
+     * (SQLite's seek answers this first, from the same fields; here it costs
+     * no call), 1 on the row after it, anything else a seek that misses both
+     * for the cost of one compare. At rowid INT64_MAX a key of INT64_MIN
+     * also differs by 1, and the step back's key check turns it down. */
+    uint64_t d = (uint64_t)bt->info.nKey - (uint64_t)rowid;
+    if (d <= 1) {
+      if (d == 0) return moved(cur, SQLITE_OK, 1);
+      int rc = sqlite3BtreePrevious(bt, 0);
+      if (rc == SQLITE_OK && sqlite3BtreeIntegerKey(bt) == rowid) return moved(cur, rc, 1);
+    }
   }
   int res = -1;
   int rc = sqlite3BtreeTableMoveto(bt, rowid, 0, &res);
@@ -1874,10 +1882,20 @@ static int64_t unlocked_cursor_rowid(nishsqlite_cursor *cur) {
  * (SQLITE_ROW) apart. The status lives in the cursor and is read in the
  * same call pair, so it goes with the cursor when it closes or its read
  * ends. */
-static int64_t step_rowid(nishsqlite_cursor *cur, int32_t r) {
+static __attribute__((noinline)) int64_t stepped_index_rowid(nishsqlite_cursor *cur) {
+  return unlocked_cursor_rowid(cur);
+}
+
+/* Inlined into both entry points, so a table step reaches its key with no
+ * call of its own: the index read, which needs a frame, is a call. */
+static inline __attribute__((always_inline)) int64_t step_rowid(nishsqlite_cursor *cur, int32_t r) {
   if (cur == NULL) return INT64_MIN;
   cur->step_rc = r == 1 ? SQLITE_ROW : r == 0 ? SQLITE_DONE : -r;
-  return r == 1 ? unlocked_cursor_rowid(cur) : INT64_MIN;
+  if (r != 1) return INT64_MIN;
+  /* A table row's key, as `unlocked_cursor_rowid` reads it less its moved
+   * check: a step that answered a row left the cursor valid on it. */
+  if (!cur->is_index) return sqlite3BtreeIntegerKey(cur->bt);
+  return stepped_index_rowid(cur);
 }
 
 static int32_t unlocked_step_status(nishsqlite_cursor *cur) {
