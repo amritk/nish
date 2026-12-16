@@ -644,6 +644,50 @@ responses, or fewer task-work passes, which the rejected cut showed changes
 what a pass sees. The sandbox's `io_uring_enter` row is unchanged: every
 enter still names its ring by descriptor.
 
+### 5.9 Huge pages for the per-connection tables
+
+*Landed on 2026-12-16.* A wide ring's tables are each 2 MiB or more: its
+receive buffers (1,024 of 2,048 bytes), its per-slot block (its `ur_slot`
+records, `parked` and `mlist`, 32 bytes a slot, one allocation since this
+change) and `runtime-net.c`'s connection table (88 bytes a slot, 5.5 MiB).
+At 250,000 connections a completion reads one slot's entries out of some
+40 MiB of them, about 10,000 pages of 4 KiB, more than the data TLB holds. `nish_huge_alloc` maps a table
+of 2 MiB or more at a 2 MiB-aligned address, rounded up to whole 2 MiB pages,
+and advises it `MADV_HUGEPAGE`; a smaller table is `calloc`'s, as before, so
+a narrow ring's per-slot block and connection table (16,384 slots: 512 KiB
+and 1.4 MiB) are unchanged and only its 2 MiB of receive buffers is a huge
+page. Nothing is tuned: no sysctl, no hugetlbfs, no `MADV_COLLAPSE`. Where
+THP is `always` or `madvise` a table's first written byte faults in its whole
+2 MiB page; where it is `never`, or the advice fails, the mapping is the
+same on 4 KiB pages, committed as written. The memory this commits is
+NURING-69 in [`security/net-uring.md`](security/net-uring.md).
+
+Measured with `bench/http-server-ring/run.sh --perf` at 250,000 connections
+on four wide rings, 5 interleaved rounds of 10 s at 30,000 requests a
+second, the server on one core's two threads of an AMD Ryzen 9 9950X,
+kernel 7.3.7, THP `always` (`[madvise]` defrag). `--thp madvise` and
+`--thp never` set the server's mode with `PR_SET_THP_DISABLE`
+(`bench/http-server-ring/thp.c`). `ring` and its byte-identical copy are this
+change, `ref` is `1caf3ce2`; the copy's difference is the band
+([`docs/BENCHMARKS.md`](BENCHMARKS.md#huge-pages-for-the-rings-tables-and-a-large-page-cache)
+has every figure):
+
+| THP | ring-layer dTLB misses a request, ring / copy / ref | process cycles a request, ring / copy / ref | AnonHugePages MiB, ring / ref | RSS MiB, ring / ref |
+| --- | --- | --- | --- | --- |
+| `madvise` | 0.37 / 0.31 / 0.74 | 11,699 / 12,131 / 12,142 | 40.0 / 0.0 | 88.6 / 83.3 |
+| `always` | 0.31 / 0.30 / 0.36 | 11,676 / 12,067 / 12,041 | 42.0 / 24.0 | 88.7 / 84.4 |
+| `never` | 0.66 / 0.62 / 0.62 | 12,114 / 11,975 / 11,968 | 0.0 / 0.0 | 83.1 / 83.3 |
+
+Under `madvise` the ring layer's dTLB misses halve, past the band (−50.0%
+against −16.2%); under `always` glibc already mapped `ref`'s large tables on
+huge pages where its `mmap` happened to cover an aligned 2 MiB, and the
+change is −13.9% against −3.2%. Under `never` the ring layer's misses move
++6.5% against −6.1%, by medians whose ranges overlap. The process's cycles a
+request move −3.6%, −3.0% and +1.2% against bands of 3.7%, 3.3% and −1.1%:
+about the noise on this machine. The rest of the process's misses are the program's own heap,
+`HttpServer`'s per-connection objects, which this change leaves alone. The
+cost is about 5 MiB more resident at 250,000 connections where THP is on.
+
 ## 6. The sandbox
 
 ### 6.1 Today

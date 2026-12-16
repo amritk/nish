@@ -245,6 +245,10 @@ if (baseRev !== null) {
 // (`same`), and each reports ns per row (`perRow`). They time Cursor calls
 // alone, so they also run on the --threads build (`mt`), where every call
 // takes the connection's mutex.
+// lookup-cached is lookup with a 64 MiB cache and ids over the first 200,000
+// posts, timed after an untimed pass of the same ids has filled the cache
+// (main.ts's header): a working set far past a 4 KiB-page TLB's reach, the
+// page cache's huge pages' workload. twin.c has no such mode (`noTwin`).
 // walk-seek-random is 20 `Cursor.seekRowid` calls a call on users, each id
 // from a fixed-seed generator over twice the table's ids (half found, spread
 // over the whole table): it reports ns per seek (`perRow`, `unit`) and runs on
@@ -289,6 +293,7 @@ const walks = (wide) =>
 // walk's (`same`), and twin.c, with one read path, runs it as `notes`.
 const ALL_WORKLOADS = [
   { name: "lookup", count: validate ? 2000 : 200000 },
+  { name: "lookup-cached", count: validate ? 2000 : 200000, noTwin: true },
   { name: "feed", count: validate ? 50 : 10000 },
   { name: "feed-cursor-walk", count: validate ? 50 : 10000, same: "feed", cursorTwin: true },
   { name: "walk-seek-random", count: validate ? 50 : 20000, cursorTwin: true, perRow: 20, unit: "seek" },

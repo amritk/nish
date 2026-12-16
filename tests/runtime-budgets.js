@@ -1163,8 +1163,16 @@ const RUNTIME_SHM_TEXT_BUDGET = 3072
  * `nish_uring_poll` 825, the first pass of a wait out of line; `nish_uring_wait` 1,143 →
  * 423, which calls it; `nish_uring_drain_efd` 119; `ur_top_up` +17, `ur_service` -2.
  * Raised to 12,544, the next 256-byte boundary, leaving 128.
+ *
+ * **12,680 bytes** on 2026-12-16 with clang 18.1.3 on linux-x64, 12,507 on `main` before,
+ * once a ring's receive buffers, its per-slot block and runtime-net.c's connection tables
+ * come from `nish_huge_alloc`, which maps a table of 2 MiB or more on 2 MiB-aligned
+ * transparent huge pages (docs/wp63-iouring-net.md, "Huge pages for the per-connection
+ * tables"): `nish_huge_alloc` 233 and `nish_huge_free` 14, new; `ur_make_ring` 1,048 →
+ * 986, one block for `sl`, `parked` and `mlist`; `ur_free_ring` 265 → 253. Raised to
+ * 12,800, the next 256-byte boundary, leaving 120.
  */
-const RUNTIME_URING_TEXT_BUDGET = 12544
+const RUNTIME_URING_TEXT_BUDGET = 12800
 /**
  * Ceiling on the sum of the `.text*` sections of `clang -Oz -c runtime/runtime-region.c`
  * -- the regions of docs/wp46-long-running-memory.md (stage 1, the runtime): the handle
@@ -1344,8 +1352,20 @@ export const SQLITE_BUILD_DEFINES = [
  * 134 and `cell_local` 104, out of line at -Oz and shared with `cell_order` 270 → 250;
  * `nishsqlite_cursor_counts_into` 74 (the sizes are clang 23's, +689 on 15,641 → 16,330 before
  * the rowid change). Raised to the next 256-byte boundary, with 149 bytes left.
+ * Measured **17,003 bytes** on 2026-12-16 by clang 18.1.3, over that 15,723 (+1,280), once
+ * a large page cache's pages come from 2 MiB slabs on transparent huge pages
+ * (runtime/sqlite/README.md, "The page cache's memory"): the allocator hook `nsh_malloc`
+ * 316, `nsh_free` 200, `nsh_realloc` 133, `nsh_size` 55, `nsh_unlist` 38, `nsh_list` 36,
+ * `nsh_roundup`, `nsh_init` and `nsh_shutdown` 6 each; `nishsqlite_pcache_cachesize`
+ * 12 → 319, which engages a class; `nishsqlite_pcache_install` 167 → 338;
+ * `nishsqlite_pcache_create` 88 → 94. Raised to the next 256-byte boundary, with 149
+ * bytes left.
+ * Measured **17,068 bytes** on 2026-12-16 by clang 18.1.3 (+65, inside the ceiling, 84
+ * bytes left), once the slab range is bounded by a finite RLIMIT_AS and published start
+ * last: `nishsqlite_pcache_cachesize` 319 → 373, the `getrlimit` bound; `nsh_free`
+ * 200 → 195, `nsh_realloc` 133 → 118 and `nsh_size` 55 → 49, with `nsh_mine` (37) inlined.
  */
-const RUNTIME_SQLITE_TEXT_BUDGET = 15872
+const RUNTIME_SQLITE_TEXT_BUDGET = 17152
 
 /**
  * Ceiling on what `new Http1Server(config, listener, 16384)` takes from the arena
