@@ -1744,11 +1744,15 @@ export const checkGenericCallBound = (
       // Every parameter that mentions `name` failed to match its argument's
       // shape, so the message points at the first of them rather than at the
       // whole call: that is the argument the programmer has to change.
+      // Only a parameter that mentions `name` itself can bind it: one that
+      // mentions another type parameter matched and is not the one to change.
+      const only = new StringSet()
+      only.add(name)
       let at = -1
       let k = 0
       while (k < parameters.children.length) {
         const annotation = parameters.children[k].children[1]
-        if (at < 0 && annotation.kind !== NodeKind.Empty && mentionsTypeParam(annotation, names)) {
+        if (at < 0 && annotation.kind !== NodeKind.Empty && mentionsTypeParam(annotation, only)) {
           at = k
         }
         k = k + 1

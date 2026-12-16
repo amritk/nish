@@ -61917,7 +61917,7 @@ if (!only || "gfx_mat4_alloc".includes(only)) {
 // (every `alloca` of a struct and every runtime allocation call) are the same
 // as the program that calls the keeping member directly, by name.
 if (!only || "fnref_escape_join_heap".includes(only)) {
-  const dir = path.join(buildDir, "fnref_escape_join_heap")
+  const dir = path.join(buildDir, "fnref_escape_join_heap.allocations")
   fs.mkdirSync(dir, { recursive: true })
   const source = fs.readFileSync(path.join(casesDir, "fnref_escape_join_heap.ts"), "utf8")
   const through = "uses[i % 2](h.p, k)"
