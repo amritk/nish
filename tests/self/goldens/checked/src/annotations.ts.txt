@@ -692,6 +692,16 @@ function isGenericAlias(info: AliasInfo): boolean -> @isGenericAlias [exported]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer info: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
+function checkGenericAlias(info: AliasInfo): void -> @checkGenericAlias [exported]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via CheckContext.error
+  calls: CheckContext.error nish_panic_index nish_str_concat nish_str_eq
+  pointer info: size=40 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 params: Node[] (const)
+  local +1:12 i: i32 (let)
+  local +2:14 j: i32 (let)
+  callee +4:9 CheckContext.error -> @CheckContext.error
 function instantiateAlias(ctx: CheckContext, info: AliasInfo, written: Node, at: Node): i32 -> @instantiateAlias
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
