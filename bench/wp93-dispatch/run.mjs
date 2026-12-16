@@ -1,29 +1,34 @@
-// What a call through a set of K function references costs as the switch the
-// compiler emits, as a table of function pointers, and as the indirect call a
+// What a call through a set of K function references costs as the compiler
+// emits it, as the `switch` a base compiler emitted, and as the indirect call a
 // WP28 compat closure pays, at K = 8, 16, 32 and 64, on four streams of
 // members; and WP28 §7.4's two programs, re-run at the same commit.
 //
-//   npm run build && node bench/wp93-dispatch/run.mjs [--rounds N] [--calls N] [--compiler <nish>]
-//     --rounds N   timed rounds (default 7), each binary once per round, the
-//                  order turning round by round; the best and the median are
-//                  reported
-//     --calls N    calls per stream run (default 100,000,000)
+//   npm run build && node bench/wp93-dispatch/run.mjs [--rounds N] [--calls N] [--compiler <nish>] [--base <nish>]
+//     --rounds N     timed rounds (default 7), each binary once per round, the
+//                    order turning round by round; the best and the median
+//                    are reported
+//     --calls N      calls per stream run (default 100,000,000)
+//     --compiler     the compiler under test (default build/nish)
+//     --base         the compiler to compare it with (default the seed,
+//                    build/seed/bin/nish, whose dispatcher is a `switch` at
+//                    every K)
 //
 // The sides, each built with `scripts/build.sh … --profile speed`:
-//   sw       the compiler's output as it is: the dispatcher WP51 ships, a
-//            `switch` on the tag with a direct call per member
-//   tab      that output with the dispatcher's body replaced by a load from a
-//            constant table of the members' addresses, indexed by the tag
-//            masked to the table's power-of-two size, and a call through it.
-//            The bench writes this body: it is what a table lowering would emit
-//   ind      the same load from a table a C constructor installs at start-up,
-//            choosing between two orders by `getenv`, so LTO cannot see which
-//            function a slot holds: the call through an opaque pointer that a
-//            compat closure makes (WP51 §12.3's instrument)
+//   base     the base compiler's output as it is: a `switch` on the tag with a
+//            direct call per member
+//   ship     the compiler's output as it is: past eight members (WP93 S2) a
+//            load from a constant table indexed by the tag under a mask and a
+//            call through it, a `switch` at K=8
+//   ind      ship's program with the dispatcher's table (at K=8, a table the
+//            bench writes in place of the `switch`) moved to a global a C
+//            constructor fills at start-up, choosing between two orders by
+//            `getenv`, so LTO cannot see which function a slot holds: the call
+//            through an opaque pointer that a compat closure makes (WP51
+//            §12.3's instrument)
 //   direct   the same loop calling t0 by name, and K=1, a set of one, whose
-//            dispatcher is the call alone
-// Two sides are built twice byte for byte (direct, and sw at K=16), and how far
-// apart a pair times is the band: a difference inside it is the machine.
+//            dispatcher is the call alone, both by the compiler under test
+// Two sides are built twice byte for byte (direct, and base at K=16), and how
+// far apart a pair times is the band: a difference inside it is the machine.
 //
 // Streams (gen.mjs): mono (every call reaches t0), periodic (1,024 draws
 // repeated), aperiodic (2^20 draws), signals (a dependency forest's effects in
@@ -34,6 +39,7 @@ import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
 
+import { resolveSeed } from "../../tests/self/seed.js"
 import { compileArgv, compilerFrom } from "../compiler.mjs"
 import { s74Program, streamProgram } from "./gen.mjs"
 
@@ -48,12 +54,15 @@ const fail = (msg) => {
 
 let rounds = 7
 let calls = 100000000
+let baseSpec = path.join(root, "build", "seed", "bin", "nish")
 const argv = nishc.rest
 for (let i = 2; i < argv.length; i++) {
   if (argv[i] === "--rounds") {
     rounds = Number(argv[++i])
   } else if (argv[i] === "--calls") {
     calls = Number(argv[++i])
+  } else if (argv[i] === "--base" && argv[i + 1] !== undefined) {
+    baseSpec = path.resolve(argv[++i])
   } else {
     fail(`unknown option ${argv[i]}`)
   }
@@ -62,18 +71,24 @@ if (!(rounds >= 2 && calls >= 1 && calls < 2 ** 31)) {
   fail("--rounds needs at least 2 and --calls 1 to 2^31-1")
 }
 
+const baseSeed = resolveSeed(baseSpec)
+if (baseSeed.error !== undefined) {
+  fail(`--base: ${baseSeed.error}`)
+}
+const basec = { cmd: baseSeed.cmd, prefix: baseSeed.prefix }
+
 fs.rmSync(outDir, { recursive: true, force: true })
 fs.mkdirSync(outDir, { recursive: true })
 
 const KS = [8, 16, 32, 64]
 const STREAMS = ["mono", "periodic", "aperiodic", "signals"]
 
-/** Compile `source` to `<name>.ll`; its text. */
-const compile = (name, source) => {
+/** Compile `source` to `<name>.ll` with `compiler` (the one under test by default); its text. */
+const compile = (name, source, compiler = nishc) => {
   const ts = path.join(outDir, `${name}.ts`)
   const ll = path.join(outDir, `${name}.ll`)
   fs.writeFileSync(ts, source)
-  const r = spawnSync(nishc.cmd, compileArgv(nishc, [ts, "-o", ll, "--no-warn-performance"]), {
+  const r = spawnSync(compiler.cmd, compileArgv(compiler, [ts, "-o", ll, "--no-warn-performance"]), {
     cwd: root,
     encoding: "utf8",
     timeout: 600000,
@@ -139,40 +154,8 @@ const dispatcherOf = (ll) => {
   return { match: m[0], name, tags, fallback }
 }
 
-/**
- * `ll` with its dispatcher's body a load from a table and a call through it:
- * `constant` builds the table into the IR; otherwise the IR holds the members
- * in `@wp93_src` and calls through `@wp93_tab`, which the returned C half fills
- * at start-up from `@wp93_src`, in that order or with two slots swapped when
- * `WP93_SWAP` is set, so LTO cannot know what a slot holds.
- */
-const tabled = (ll, constant) => {
-  const d = dispatcherOf(ll)
-  const top = Math.max(...d.tags.keys())
-  let size = 1
-  while (size <= top) {
-    size *= 2
-  }
-  const slots = Array.from({ length: size }, (_, t) => `${FN} ${d.tags.get(t) ?? d.fallback}`)
-  const table = `[${size} x ${FN}]`
-  const name = constant ? "@wp93.tab" : "@wp93_tab"
-  const body = `define internal noundef i32 ${d.name}(i32 noundef %$t, i32 noundef %$a0, i32 noundef %$a1) #90 {
-entry:
-  %slot = and i32 %$t, ${size - 1}
-  %wide = zext i32 %slot to i64
-  %at = getelementptr inbounds ${table}, ${table}* ${name}, i64 0, i64 %wide
-  %fn = load ${FN}, ${FN}* %at, align 8
-  %r = tail call i32 %fn(i32 %$a0, i32 %$a1)
-  ret i32 %r
-}
-`
-  const globals = constant
-    ? `@wp93.tab = internal unnamed_addr constant ${table} [${slots.join(", ")}], align 16\n`
-    : `@wp93_src = constant ${table} [${slots.join(", ")}], align 16\n@wp93_tab = global ${table} zeroinitializer, align 16\n`
-  const out = `${ll.replace(d.match, body)}\n${globals}attributes #90 = { nounwind "probe-stack"="inline-asm" }\n`
-  const c = constant
-    ? null
-    : `#include <stdlib.h>
+/** The C half that fills `wp93_tab[size]` from `wp93_src` at start-up, swapping two slots under `WP93_SWAP`. */
+const installer = (size) => `#include <stdlib.h>
 extern void *const wp93_src[${size}];
 extern void *wp93_tab[${size}];
 __attribute__((constructor)) static void wp93_install(void) {
@@ -184,7 +167,59 @@ __attribute__((constructor)) static void wp93_install(void) {
   }
 }
 `
-  return { ll: out, c }
+
+/**
+ * `ll` with its `switch` dispatcher's body a load from `@wp93_tab` and a call
+ * through it: the IR holds the members in `@wp93_src`, and the returned C half
+ * fills `@wp93_tab` from it at start-up. The bench writes this body.
+ */
+const tabled = (ll) => {
+  const d = dispatcherOf(ll)
+  const top = Math.max(...d.tags.keys())
+  let size = 1
+  while (size <= top) {
+    size *= 2
+  }
+  const slots = Array.from({ length: size }, (_, t) => `${FN} ${d.tags.get(t) ?? d.fallback}`)
+  const table = `[${size} x ${FN}]`
+  const name = "@wp93_tab"
+  const body = `define internal noundef i32 ${d.name}(i32 noundef %$t, i32 noundef %$a0, i32 noundef %$a1) #90 {
+entry:
+  %slot = and i32 %$t, ${size - 1}
+  %wide = zext i32 %slot to i64
+  %at = getelementptr inbounds ${table}, ${table}* ${name}, i64 0, i64 %wide
+  %fn = load ${FN}, ${FN}* %at, align 8
+  %r = tail call i32 %fn(i32 %$a0, i32 %$a1)
+  ret i32 %r
+}
+`
+  const globals = `@wp93_src = constant ${table} [${slots.join(", ")}], align 16\n@wp93_tab = global ${table} zeroinitializer, align 16\n`
+  const out = `${ll.replace(d.match, body)}\n${globals}attributes #90 = { nounwind "probe-stack"="inline-asm" }\n`
+  return { ll: out, c: installer(size) }
+}
+
+const TABLE = /^(@\$ref\.\S*\.tab) = internal unnamed_addr constant \[(\d+) x ([^\]]*)\] (\[.*\])$/m
+
+/**
+ * `ll` as the compiler emitted it, with its dispatcher's constant table moved
+ * to `@wp93_tab`, a global the returned C half fills from `@wp93_src` at
+ * start-up; the dispatcher's own load and call are untouched. A `switch`
+ * dispatcher (K=8) gets the bench's table instead (`tabled`).
+ */
+const indirect = (ll) => {
+  const m = TABLE.exec(ll)
+  if (m === null) {
+    return tabled(ll)
+  }
+  const [line, name, size, type, init] = m
+  const table = `[${size} x ${type}]`
+  const out = ll
+    .replace(
+      line,
+      `@wp93_src = constant ${table} ${init}, align 16\n@wp93_tab = global ${table} zeroinitializer, align 16`
+    )
+    .replaceAll(name, "@wp93_tab")
+  return { ll: out, c: installer(Number(size)) }
 }
 
 /** WP28 §11c: `ll` with `run`'s call of `transform` made through `@transform_fp`, which the C half installs. */
@@ -215,13 +250,19 @@ const add = (name, bin, group) => sides.push({ name, bin, group })
 console.log("building…")
 for (const k of KS) {
   const ll = compile(`k${k}`, streamProgram(k))
-  add(`sw${k}`, link(`sw${k}`, ll), "stream")
-  const tab = tabled(ll, true)
-  add(`tab${k}`, link(`tab${k}`, tab.ll), "stream")
-  const ind = tabled(ll, false)
+  const baseLl = compile(`k${k}.base`, streamProgram(k), basec)
+  if (k > 8 && !TABLE.test(ll)) {
+    fail(`the compiler under test emitted no dispatch table at K=${k}`)
+  }
+  if (TABLE.test(baseLl)) {
+    fail(`the base compiler emitted a dispatch table at K=${k}: pass a --base that emits a switch`)
+  }
+  add(`base${k}`, link(`base${k}`, baseLl), "stream")
+  add(`ship${k}`, link(`ship${k}`, ll), "stream")
+  const ind = indirect(ll)
   add(`ind${k}`, link(`ind${k}`, ind.ll, ind.c), "stream")
   if (k === 16) {
-    add("sw16copy", link("sw16copy", ll), "stream")
+    add("base16copy", link("base16copy", baseLl), "stream")
   }
 }
 {
@@ -254,7 +295,12 @@ const jobs = []
 for (const s of sides) {
   if (s.group === "stream") {
     STREAMS.forEach((stream, kind) => {
-      jobs.push({ side: s.name, stream, bin: s.bin, args: [String(kind), String(calls)] })
+      jobs.push({
+        side: s.name,
+        stream,
+        bin: s.bin,
+        args: [String(kind), String(calls)],
+      })
     })
   } else {
     jobs.push({ side: s.name, stream: s.group, bin: s.bin, args: [] })
@@ -289,12 +335,16 @@ const same = (keys) => {
 }
 for (const stream of STREAMS) {
   for (const k of KS) {
-    same([`sw${k}/${stream}`, `tab${k}/${stream}`, `ind${k}/${stream}`])
+    same([`base${k}/${stream}`, `ship${k}/${stream}`, `ind${k}/${stream}`])
   }
   same(["direct/" + stream, "directcopy/" + stream, "k1/" + stream])
 }
 
 const cpu = /model name\s*:\s*(.*)/.exec(fs.readFileSync("/proc/cpuinfo", "utf8"))?.[1] ?? os.cpus()[0].model
+const baseVersion = spawnSync(basec.cmd, [...basec.prefix, "--version"], {
+  encoding: "utf8",
+  timeout: 60000,
+}).stdout.trim()
 const commit = spawnSync("git", ["rev-parse", "--short=10", "HEAD"], {
   cwd: root,
   encoding: "utf8",
@@ -303,22 +353,22 @@ const ns = (key) => ((best(key) * 1e6) / calls).toFixed(3)
 const x = (a, b) => (best(a) / best(b)).toFixed(3)
 
 console.log(
-  `\nCPU ${cpu}, ${os.cpus().length} threads; bench at ${commit}; best and median of ${rounds} interleaved rounds; ${calls} calls a run`
+  `\nCPU ${cpu}, ${os.cpus().length} threads; bench at ${commit}; best and median of ${rounds} interleaved rounds; ${calls} calls a run; base ${baseVersion}`
 )
 let band = 0
 for (const stream of STREAMS) {
   const pairBand = Math.max(
-    Math.abs(best(`sw16copy/${stream}`) / best(`sw16/${stream}`) - 1),
+    Math.abs(best(`base16copy/${stream}`) / best(`base16/${stream}`) - 1),
     Math.abs(best(`directcopy/${stream}`) / best(`direct/${stream}`) - 1)
   )
   band = Math.max(band, pairBand)
   console.log(`\n## ${stream} (A-vs-A ${(pairBand * 100).toFixed(1)}%)`)
   console.log(
-    "| K | sw ns/call | tab ns/call | ind ns/call | sw/ind | tab/ind | sw/tab | sw median ms | tab median ms | ind median ms | max spread |"
+    "| K | base ns/call | ship ns/call | ind ns/call | base/ind | ship/ind | base/ship | base median ms | ship median ms | ind median ms | max spread |"
   )
   console.log("| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |")
   for (const k of KS) {
-    const ks = [`sw${k}/${stream}`, `tab${k}/${stream}`, `ind${k}/${stream}`]
+    const ks = [`base${k}/${stream}`, `ship${k}/${stream}`, `ind${k}/${stream}`]
     console.log(
       `| ${k} | ${ns(ks[0])} | ${ns(ks[1])} | ${ns(ks[2])} | ${x(ks[0], ks[2])} | ${x(ks[1], ks[2])} | ${x(ks[0], ks[1])} | ${median(ks[0]).toFixed(1)} | ${median(ks[1]).toFixed(1)} | ${median(ks[2]).toFixed(1)} | ${(Math.max(...ks.map(spread)) * 100).toFixed(1)}% |`
     )
