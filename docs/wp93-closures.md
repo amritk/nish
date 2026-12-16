@@ -161,7 +161,7 @@ same commit, so the comparison has a pinned baseline.
 
 ## 5. Figures checked
 
-Every figure this note cites was recomputed from its source: the eight
-`indirect / switch` ratios and the six millisecond values of §4's table from
+Every figure this note cites was recomputed from its source: the nine
+`indirect / switch` ratios (six periodic, three aperiodic) and the six millisecond values of §4's table from
 WP51 §3.2–§3.4, the 4.6x and 12.4x from WP51 §1, and the 1.26x and 1.40x
-with their four millisecond values from WP28 §7.4: 22 figures.
+with their four millisecond values from WP28 §7.4: 23 figures.

@@ -61926,7 +61926,7 @@ if (!only || "fnref_escape_join_heap".includes(only)) {
     const ts = path.join(dir, `${label}.ts`)
     const ll = path.join(dir, `${label}.ll`)
     fs.writeFileSync(ts, text)
-    const built = spawnNish([ts, "-o", ll], { cwd: root, encoding: "utf8" })
+    const built = spawnNish([ts, "-o", ll], { cwd: root, encoding: "utf8", timeout: 120000 })
     return built.status === 0 ? fs.readFileSync(ll, "utf8") : `failed: ${shown(built)}`
   }
   const allocations = (ir) =>

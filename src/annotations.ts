@@ -1233,6 +1233,24 @@ export const rejectRangedIntegerName = (ctx: CheckContext, nameNode: Node, what:
 export const isGenericAlias = (info: AliasInfo): boolean => info.decl.children.length > 2
 
 /**
+ * The check a generic alias gets where it is written, used or not: a second
+ * `T` in its parameter list is NL2302, as on a generic function nothing
+ * instantiates. Its right-hand side is resolved at each use, with its
+ * parameters bound, as a generic function's body is.
+ */
+export const checkGenericAlias = (info: AliasInfo): void => {
+  const params = info.decl.children[2].children
+  for (let i: i32 = 0; i < params.length; i++) {
+    for (let j: i32 = 0; j < i; j++) {
+      if (params[j].text === params[i].text) {
+        info.home.error(params[i], `Duplicate type parameter \`${params[i].text}\``)
+        return
+      }
+    }
+  }
+}
+
+/**
  * WP93 S1: `Derive<Todo, string>`, a generic alias with its type arguments
  * written. The arguments are resolved where they are written; the alias's
  * right-hand side is resolved in its own module with its parameters bound to

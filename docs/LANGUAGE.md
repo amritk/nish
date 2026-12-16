@@ -3954,13 +3954,16 @@ export const main = (): i32 => {
   template nothing instantiates is refused too
   (`tests/cases/reject_generic_duplicate_type_parameter`, `…_arrow`,
   `…_method`, `…_class`, `…_interface`, `…_template`, `…_triple`). A type
-  alias's list is refused before it is read, by NL1054.
+  alias's list is refused before it is read, by NL1054, unless the alias is of
+  a function type; then a repeated name is NL2302 too, used or not
+  (`tests/cases/reject_fnref_generic_alias_duplicate`).
 - **Not supported yet**: a default type argument (`<T = string>`,
   `` a default type argument (`T = ...`) is not supported: a type argument is inferred from the arguments ``,
   NL2292, refused on a template nothing instantiates too,
   `tests/cases/reject_decl_sweep_together`) and type parameters on a
   constructor, each with its own message. Type parameters on a type alias are
-  forbidden rather than unsupported (NL1054, [Type aliases](#type-aliases)).
+  forbidden rather than unsupported (NL1054, [Type aliases](#type-aliases)),
+  except on an alias of a function type, which is generic (WP93 S1).
   A generic `main` is refused too, in words of its own: the entry point is
   called by the C runtime, which has no type arguments to give it. Multiple bounds (`T extends A & B`), a bound
   that mentions the parameter it constrains, and a bound that is "any type with
