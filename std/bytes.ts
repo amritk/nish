@@ -1259,14 +1259,15 @@ import { bitmask, eq, loadU8x16, splatU8x16 } from "nish:simd"
  * @returns the index of the first match, or -1
  */
 export const indexOfByte = (b: u8[], byte: u8, from: i32, to: i32): i32 => {
-  const end: i32 = bytesRunEnd(b, to)
-  let i: i32 = bytesRunStart(from, end)
+  // The loops' own tests are the clamps on `to`: each stops at `b.length` and
+  // at `to`, so a `to` past the end, a negative one and a `from` past `to`
+  // all answer -1 where the clamped range would. Only a negative `from` is
+  // moved, to the start.
+  let i: i32 = from < 0 ? 0 : from
   const needle = splatU8x16(byte)
-  // `end` is never past `b.length`, so only the tests against `end` can fail.
-  // The one against `b.length` is what proves the load's lanes in range and
-  // `i + lane` free of overflow; `end >= 16` is what proves `end - 16` is: the
-  // provers do not see what `bytesRunEnd` answers.
-  while (i >= 0 && i <= toI32(b.length) - 16 && end >= 16 && i <= end - 16) {
+  // The test against `b.length` is what proves the load's lanes in range and
+  // `i + lane` free of overflow; `to >= 16` is what proves `to - 16` is.
+  while (i >= 0 && i <= toI32(b.length) - 16 && to >= 16 && i <= to - 16) {
     // One bit per match among these sixteen bytes, lowest lane first.
     const bits: i32 = bitmask(eq(loadU8x16(b, i), needle))
     if (bits !== 0) {
@@ -1275,7 +1276,7 @@ export const indexOfByte = (b: u8[], byte: u8, from: i32, to: i32): i32 => {
     }
     i += 16
   }
-  while (i >= 0 && i < end && i < toI32(b.length)) {
+  while (i >= 0 && i < to && i < toI32(b.length)) {
     if (b[i] === byte) {
       return i
     }
