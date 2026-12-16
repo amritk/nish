@@ -426,8 +426,9 @@ function jsonRestCallees(emitter: Emitter, part: JsonPart, info: StructInfo, out
   pointer part: size=56 writesThrough=false captured=false
   pointer info: size=208 writesThrough=false captured=false passedTo=StructInfo.field#0
   pointer out: size=0 writesThrough=true captured=false
-  stackSites=0 stackLocals=0
-  local -14:7 names: string[] (let)
+  stackSites=3 stackLocals=0
+  local -14:9 decodes: boolean (const)
+  local -13:9 names: string[] (const)
   local -8:9 rest: FieldInfo | null (const)
   callee -8:16 StructInfo.field -> @StructInfo.field
   local -4:9 map: StructInfo (const)

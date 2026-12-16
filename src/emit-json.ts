@@ -574,12 +574,12 @@ const jsonRestCallees = (emitter: Emitter, part: JsonPart, info: StructInfo, out
   if (info.jsonRest.length === 0) {
     return
   }
-  let names: string[] = []
-  if (part.kind === PART_DECODE || part.kind === PART_DECODE_IN) {
-    names = ["clear", "has", "set"]
-  } else if (part.kind === PART_ENCODE) {
-    names = ["walkNext", "keyAt", "valueAt"]
-  }
+  const decodes = part.kind === PART_DECODE || part.kind === PART_DECODE_IN
+  const names: string[] = decodes
+    ? ["clear", "has", "set"]
+    : part.kind === PART_ENCODE
+      ? ["walkNext", "keyAt", "valueAt"]
+      : []
   const rest = info.field(info.jsonRest)
   if (rest === null || names.length === 0) {
     return
