@@ -1712,8 +1712,7 @@ class Computed<C, T> {
   }
 }
 
-const keep = <C, T>(ctx: C, fn: Derive<C, T>): Computed<C, T> =>
-  new Computed<C, T>(ctx, fn)
+const keep = <C, T>(ctx: C, fn: Derive<C, T>): Computed<C, T> => new Computed<C, T>(ctx, fn)
 
 const label = (t: Todo): string => t.title
 

@@ -29,7 +29,13 @@ import { isNishSourceModule } from "./nish-modules"
 import { isCReservedSymbol } from "./c-symbols"
 import { jsonRefusal, jsonRouteCallees, jsonRouteOf, jsonRouteRole } from "./json-typed"
 import { refuseUnawaitedCall } from "./async-check"
-import { ASYNC_RETURN_MESSAGE, namesRegion, promiseArgument, resolveType } from "./annotations"
+import {
+  ASYNC_RETURN_MESSAGE,
+  namesRegion,
+  isGenericAlias,
+  promiseArgument,
+  resolveType,
+} from "./annotations"
 import { LANGUAGE } from "./branding"
 import { rejectStoredMask } from "./simd"
 import { rejectForeignPointer } from "./annotations"
@@ -743,7 +749,7 @@ const unifyAnnotation = (
     return
   }
   const alias = home.program.alias(name)
-  if (alias !== null && alias.decl.children.length > 2) {
+  if (alias !== null && isGenericAlias(alias)) {
     unifyAlias(ctx, home, alias, list, arg, names, bindings)
     return
   }
