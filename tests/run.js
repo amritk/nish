@@ -5312,6 +5312,59 @@ if (dealtHere("fnref")) {
   } else if (gRan.status === 0) skip("fnref -g: lldb is not installed")
 }
 
+// ---- WP93 S2: a set of more than eight is a masked table -----------------------
+//
+// `fnref_wide_table`'s dispatchers, twelve members returning `i32` and nine
+// returning nothing, load their member from a constant table at the tag under
+// a mask and make one indirect call (docs/wp93-closures.md, "S2"). The nine
+// returning a string keep their `switch`: each arm keeps its answer past an
+// arena mark, so it is more than a call the table could stand for. Then `pick(10)`'s tag, `op7`'s, has
+// 2^30 added to it in the speed IR: the mask must bring it back to `op7`, so
+// the binary prints what the unforged one does. Without the mask the load
+// reads 8 GiB past the table and the binary dies.
+if (dealtHere("fnref")) {
+  const wideDir = path.join(buildDir, "fnref-wide")
+  fs.mkdirSync(wideDir, { recursive: true })
+  const golden = fs.readFileSync(path.join(casesDir, "fnref_wide_table.ll"), "utf8")
+  const dispatchers = golden.split("\ndefine ").filter((d) => d.startsWith("internal") && d.includes("@$ref."))
+  const tabled = dispatchers.filter((d) => /%tab\.i = and i32 %\$t, 15\n/.test(d) && !d.includes("switch i32"))
+  const kept = dispatchers.filter((d) => d.includes("@nish_arena_keep(") && d.includes("switch i32 %$t"))
+  check(
+    "fnref_wide_table: the i32 and void sets index a table under a mask; the string set keeps its switch",
+    dispatchers.length === 3 && tabled.length === 2 && kept.length === 1 && !kept[0].includes("%tab."),
+    dispatchers.join("\ndefine ")
+  )
+  const ll = path.join(wideDir, "fnref_wide_table.ll")
+  const emitted = spawnNish([path.join(casesDir, "fnref_wide_table.ts"), "-o", ll, "--no-warn-performance"], {
+    cwd: root,
+    encoding: "utf8",
+    timeout: 120000,
+  })
+  const ir = emitted.status === 0 ? fs.readFileSync(ll, "utf8") : ""
+  const table = /^@\$ref\.0\.fr1\.i32\.i32\.0\.tab = .*$/m.exec(ir)
+  const slot = table === null ? -1 : table[0].split(", ").findIndex((s) => s.endsWith("@op7"))
+  const call = /call i32 @\$ref\.0\.fr1\.i32\.i32\.0\(i32 (%\d+), i32 10\)/.exec(ir)
+  if (slot > 0 && call !== null) {
+    const forgedLl = path.join(wideDir, "fnref_wide_forged.ll")
+    fs.writeFileSync(forgedLl, ir.replace(call[0], call[0].replace(call[1], String(2 ** 30 + slot))))
+    const exe = path.join(wideDir, "fnref_wide_forged")
+    const built = spawnSync(
+      "bash",
+      [path.join(root, "scripts", "build.sh"), forgedLl, path.join(root, "runtime", "runtime.c"), "-o", exe],
+      { cwd: root, encoding: "utf8", timeout: 300000 }
+    )
+    const ran = built.status === 0 ? spawnSync(exe, { encoding: "utf8", timeout: 60000 }) : built
+    const want = fs.readFileSync(path.join(casesDir, "fnref_wide_table.out"), "utf8")
+    check(
+      "fnref_wide_table: a tag 2^30 past the table reaches its member under the mask",
+      ran.status === 0 && ran.stdout === want,
+      shown(ran)
+    )
+  } else {
+    check("fnref_wide_table: the speed IR has `op7`'s slot and `pick(10)`'s call to forge", false, emitted.stderr + ir)
+  }
+}
+
 // ---- The link profile of a `tests/link` program (WP5) -------------------------
 //
 // A program links under `--profile debug` unless it is on `SPEED_LINK` or its args

@@ -4542,8 +4542,12 @@ export const main = (): void => {
   element place and compiles (`fnref_result_array`). An assignment used as a value,
   `k((r = inc))`, stores into its target and hands the same function on
   (`fnref_assign_value`). A set past
-  eight members is warning NL9017, a `switch` where a direct call would not
-  branch (`tests/wordings/nl9017_fnref_wide_set`). Under `--profile debug` the
+  eight members is warning NL9017, a choice at run time where a direct call
+  makes none (`tests/wordings/nl9017_fnref_wide_set`): when each member is
+  called with the reference's own arguments, the dispatcher loads it from a
+  table indexed by its tag under a power-of-two mask and calls it through the
+  pointer, and otherwise (a `string` result, whose call keeps its arena)
+  it stays a `switch` (`fnref_wide_table`). Under `--profile debug` the
   dispatcher first checks that the tag is in its set and panics with
   `function reference holds a function outside its place's set` if it is not;
   the speed build checks nothing (`fnref_debug_check`). The IR is in

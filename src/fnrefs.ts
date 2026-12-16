@@ -441,8 +441,8 @@ export const wideSetMessage = (shown: string, count: i32, vias: string[]): strin
     named.push("a value whose functions this compiler cannot follow")
   }
   return (
-    `this call through \`${shown}\` can reach ${count} functions, more than eight, so it branches on a ` +
-    `\`switch\` of them where a direct call would not; they came in through ${named.join(", ")}`
+    `this call through \`${shown}\` can reach ${count} functions, more than eight, so it chooses among ` +
+    `them at run time where a direct call would not; they came in through ${named.join(", ")}`
   )
 }
 

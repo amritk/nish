@@ -292,8 +292,9 @@ arrow (`NL2734`).
 A call through a reference compiles to a choice among the functions that
 variable, field or array can hold, followed by an ordinary direct call: there
 is no function pointer. When only one function can reach it, there is no
-choice to make. More than eight is a warning (`NL9017`), because that call is
-then a branch over all of them where a direct call would not branch.
+choice to make. More than eight is a warning (`NL9017`), because that call then chooses at
+run time where a direct call would not: it loads the function from a table
+and calls it through a pointer, or branches over all of them.
 
 Built with `--profile debug`, a call through a reference also checks that
 the reference holds one of those functions, and panics if it does not.
