@@ -1,7 +1,8 @@
 define internal %union.tagged* @.json.decode.union.union.PathParam.QueryParam(%struct.JsonDecoder* %r, %union.tagged* %v)
-@.json.decode.Api :: call void @nish.JsonDecoder.restBegin(%struct.JsonDecoder* %r, %struct.Map$str$$JsonRaw* %
-@.json.decode.Api :: call void @nish.JsonDecoder.restField(%struct.JsonDecoder* %r, %struct.Map$str$$JsonRaw* %
-@.json.decode.in.PathParam.kind :: call void @nish.JsonDecoder.restBegin(%struct.JsonDecoder* %r, %struct.Map$str$$JsonRaw* %
-@.json.decode.in.PathParam.kind :: call void @nish.JsonDecoder.restField(%struct.JsonDecoder* %r, %struct.Map$str$$JsonRaw* %
-@.json.encode.Api :: call void @nish.jsonEncodeRest(%struct.JsonWriter* %r, %struct.Map$str$$JsonRaw* %
-@.json.encode.PathParam :: call void @nish.jsonEncodeRest(%struct.JsonWriter* %r, %struct.Map$str$$JsonRaw* %
+@.json.decode.Api :: call void @nish.Map$str$$JsonRaw.clear(%struct.Map$str$$JsonRaw* %
+@.json.decode.Api :: call i1 @nish.Map$str$$JsonRaw.has(%struct.Map$str$$JsonRaw* %
+@.json.decode.Api :: call %struct.JsonRaw* @nish.JsonDecoder.restRaw(%struct.JsonDecoder* %r)
+@.json.decode.in.PathParam.kind :: call void @nish.Map$str$$JsonRaw.clear(%struct.Map$str$$JsonRaw* %
+@.json.decode.in.PathParam.kind :: call %struct.JsonRaw* @nish.JsonDecoder.restRaw(%struct.JsonDecoder* %r)
+@.json.encode.Api :: call void @nish.jsonEncodeRaw(%struct.JsonWriter* %r, %struct.JsonRaw* %
+@.json.encode.PathParam :: call void @nish.jsonEncodeRaw(%struct.JsonWriter* %r, %struct.JsonRaw* %

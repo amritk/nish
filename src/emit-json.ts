@@ -39,9 +39,9 @@
 // recorded field and nothing for a class that records none; a presence field
 // is off the wire (`jsonOffWire`), so neither route reads or writes it.
 // So is a class's rest field (`StructInfo.jsonRest`): the decoding empties
-// its map with `d.restBegin(m)` before the first key and sends a key no field
-// declares to `d.restField(m)` instead of `unknownField`, and the encoding
-// writes the map's entries after the fields with `jsonEncodeRest(w, m)`.
+// its map before the first key and keeps a key no field declares in it, read
+// with `d.restRaw()`, instead of `unknownField`; the encoding walks the map
+// after the fields, writing each entry with `jsonEncodeRaw(w, r)`.
 // `JsonNumber` is not decoded field by field: its parts are one call of
 // `d.number` and of `jsonEncodeNumber` (`emitJsonNumberBody`).
 //
@@ -542,7 +542,11 @@ const jsonMapCallees = (emitter: Emitter): FunctionSig[] => {
   const out: FunctionSig[] = []
   for (const part of emitter.jsonParts) {
     const info = part.info
-    if (info === null || info.instance === null) {
+    if (info === null) {
+      continue
+    }
+    jsonRestCallees(emitter, part, info, out)
+    if (info.instance === null) {
       continue
     }
     let names: string[] = []
@@ -563,6 +567,30 @@ const jsonMapCallees = (emitter: Emitter): FunctionSig[] => {
     }
   }
   return out
+}
+
+/** The rest field's `Map` methods a class's written decoder or encoder calls. */
+const jsonRestCallees = (emitter: Emitter, part: JsonPart, info: StructInfo, out: FunctionSig[]): void => {
+  if (info.jsonRest.length === 0) {
+    return
+  }
+  let names: string[] = []
+  if (part.kind === PART_DECODE || part.kind === PART_DECODE_IN) {
+    names = ["clear", "has", "set"]
+  } else if (part.kind === PART_ENCODE) {
+    names = ["walkNext", "keyAt", "valueAt"]
+  }
+  const rest = info.field(info.jsonRest)
+  if (rest === null || names.length === 0) {
+    return
+  }
+  const map = structInfoOf(emitter, rest.type)
+  for (const name of names) {
+    const sig = map.method(name)
+    if (sig !== null) {
+      out.push(sig)
+    }
+  }
 }
 
 /**
@@ -979,10 +1007,10 @@ const emitJsonDecodeBody = (emitter: Emitter, part: JsonPart): void => {
   // The rest field's map, read once: it is emptied before the first key, and
   // takes each key the fields do not declare.
   const restField: FieldInfo | null = info.jsonRest.length === 0 ? null : info.field(info.jsonRest)
-  const rest =
-    restField === null ? "" : `${emitter.llvm(restField.type)} ${loadField(emitter, info, "%v", restField)}`
-  if (rest.length > 0) {
-    jsonCallMethod(emitter, part.receiver, "restBegin", "%r", [rest])
+  const restMap: StructInfo | null = restField === null ? null : structInfoOf(emitter, restField.type)
+  const rest = restField === null ? "" : loadField(emitter, info, "%v", restField)
+  if (restMap !== null) {
+    jsonCallMethod(emitter, restMap, "clear", rest, [])
   }
   if (part.kind === PART_DECODE_IN) {
     fn.emit(`br label %${loop.label}`)
@@ -1030,12 +1058,12 @@ const emitJsonDecodeBody = (emitter: Emitter, part: JsonPart): void => {
   }
 
   fn.placeBlock(unknown)
-  if (rest.length > 0) {
-    jsonCallMethod(emitter, part.receiver, "restField", "%r", [rest])
+  if (restMap !== null) {
+    emitJsonDecodeRestKey(emitter, part, restMap, rest, loop.label, duplicate.label)
   } else {
     jsonCallMethod(emitter, part.receiver, "unknownField", "%r", [])
+    fn.emit(`br label %${loop.label}`)
   }
-  fn.emit(`br label %${loop.label}`)
 
   fn.placeBlock(duplicate)
   jsonCallMethod(emitter, part.receiver, "duplicateField", "%r", [])
@@ -1736,6 +1764,41 @@ const emitJsonFresh = (emitter: Emitter, part: JsonPart, f: JsonField): string =
 }
 
 /**
+ * A key no field declares, kept in the rest field `map` (`self`): a key the
+ * object already gave is a duplicate, one past `maxMapKeys` is refused as a
+ * `Map` field's is, and the value read verbatim (`d.restRaw()`) is kept only
+ * if the read did not fail. The map's methods are called here, not in
+ * `nish/json-typed`, so a program with no rest field links no `Map`.
+ */
+const emitJsonDecodeRestKey = (
+  emitter: Emitter,
+  part: JsonPart,
+  map: StructInfo,
+  self: string,
+  loop: string,
+  duplicate: string
+): void => {
+  const fn = emitter.fn
+  const room = fn.newBlock("json.rest.room")
+  const read = fn.newBlock("json.rest.read")
+  const keep = fn.newBlock("json.rest.keep")
+  const key = jsonCallMethod(emitter, part.receiver, "key", "%r", [])
+  const given = jsonCallMethod(emitter, map, "has", self, [`i8* ${key}`])
+  jsonBranch(emitter, given, duplicate, room.label)
+  fn.placeBlock(room)
+  const allowed = jsonCallMethod(emitter, part.receiver, "mapRoom", "%r", [])
+  jsonBranch(emitter, allowed, read.label, loop)
+  fn.placeBlock(read)
+  const raw = part.receiver.method("restRaw")
+  const value = jsonCallMethod(emitter, part.receiver, "restRaw", "%r", [])
+  jsonBranch(emitter, jsonDecoderOk(emitter, part), keep.label, loop)
+  fn.placeBlock(keep)
+  const valueType = raw === null ? "i8*" : emitter.llvm(raw.returnType)
+  jsonCallMethod(emitter, map, "set", self, [`i8* ${key}`, `${valueType} ${value}`])
+  fn.emit(`br label %${loop}`)
+}
+
+/**
  * A map, decoded into the map `%v`: emptied once the input's object opens,
  * then each key read as a string and its value decoded into a slot of its
  * own and `set`, so the map's entries are in the input's order, unless its
@@ -1840,11 +1903,7 @@ const emitJsonEncodeBody = (emitter: Emitter, part: JsonPart): void => {
   // The keys the fields do not declare, as the rest field keeps them.
   const rest: FieldInfo | null = info.jsonRest.length === 0 ? null : info.field(info.jsonRest)
   if (rest !== null) {
-    const map = `${emitter.llvm(rest.type)} ${loadField(emitter, info, "%v", rest)}`
-    jsonCallSig(emitter, jsonHelper(emitter, part, "jsonEncodeRest"), [
-      `${jsonObjectType(part.receiver)} %r`,
-      map,
-    ])
+    emitJsonEncodeRest(emitter, part, structInfoOf(emitter, rest.type), loadField(emitter, info, "%v", rest))
   }
   jsonCallMethod(emitter, part.receiver, "endObject", "%r", [])
   emitter.fn.emit("ret void")
@@ -2009,6 +2068,41 @@ const emitJsonEncodeUnionBody = (emitter: Emitter, part: JsonPart): void => {
   fn.placeBlock(other)
   jsonCallMethod(emitter, part.receiver, "nullValue", "%r", [])
   fn.emit("ret void")
+}
+
+/**
+ * The entries of a class's rest field `map` (`self`), each key and its raw
+ * value (`jsonEncodeRaw`), in the order the keys were added, as more members
+ * of the object being written.
+ */
+const emitJsonEncodeRest = (emitter: Emitter, part: JsonPart, map: StructInfo, self: string): void => {
+  const fn = emitter.fn
+  const cursor = fn.emitAlloca("rest", "i32", 4)
+  const loop = fn.newBlock("json.rest.loop")
+  const body = fn.newBlock("json.rest.entry")
+  const end = fn.newBlock("json.rest.end")
+  const first = jsonCallMethod(emitter, map, "walkNext", self, ["i32 0"])
+  fn.emit(`store i32 ${first}, i32* ${cursor}, align 4`)
+  fn.emit(`br label %${loop.label}`)
+  fn.placeBlock(loop)
+  const at = fn.emitValue(`load i32, i32* ${cursor}, align 4`)
+  const live = fn.emitValue(`icmp sge i32 ${at}, 0`)
+  jsonBranch(emitter, live, body.label, end.label)
+  fn.placeBlock(body)
+  const key = jsonCallMethod(emitter, map, "keyAt", self, [`i32 ${at}`, jsonNoEntry(emitter, map, "keyAt")])
+  jsonCallMethod(emitter, part.receiver, "key", "%r", [`i8* ${key}`])
+  const raw = jsonCallMethod(emitter, map, "valueAt", self, [
+    `i32 ${at}`,
+    jsonNoEntry(emitter, map, "valueAt"),
+  ])
+  const write = jsonHelper(emitter, part, "jsonEncodeRaw")
+  const rawType = write.paramTypes.length < 2 ? "i8*" : emitter.llvm(write.paramTypes[1])
+  jsonCallSig(emitter, write, [`${jsonObjectType(part.receiver)} %r`, `${rawType} ${raw}`])
+  const after = fn.emitValue(`add i32 ${at}, 1`)
+  const next = jsonCallMethod(emitter, map, "walkNext", self, [`i32 ${after}`])
+  fn.emit(`store i32 ${next}, i32* ${cursor}, align 4`)
+  fn.emit(`br label %${loop.label}`)
+  fn.placeBlock(end)
 }
 
 /**

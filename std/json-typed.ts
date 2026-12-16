@@ -1197,47 +1197,22 @@ export class JsonDecoder {
   }
 
   /**
-   * Empties a class's rest field before its object is read, so a decoding
-   * into a reused object keeps only the keys this document gives.
+   * Reads the value of a key the class does not declare, verbatim, as a new
+   * `JsonRaw`. The decoder the compiler writes asks `mapRoom` first, so a rest
+   * key counts against `maxMapKeys` as a `Map` field's key does, and keeps
+   * the answer in the class's rest field only if the read did not fail. The
+   * map itself is never passed here: the written decoder calls its methods,
+   * so a program with no rest field emits no `Map` code for it.
    *
-   * @param m The rest field, a `Map<string, JsonRaw>`.
-   *
-   * @internal Called by name by the decoder the compiler writes for
-   *   `jsonDecode`, src/emit-json.ts.
-   */
-  restBegin(m: Map<string, JsonRaw>): void {
-    m.clear()
-  }
-
-  /**
-   * Keeps a key the class does not declare in its rest field, with its value
-   * copied verbatim as a `JsonRaw`, after the keys it already holds. Records
-   * `JSON_DECODE_DUPLICATE` at a key the object already gave, and
-   * `JSON_DECODE_MAP_LIMIT` at one past `maxMapKeys`: a rest key counts as a
-   * `Map` field's key does.
-   *
-   * @param m The rest field, a `Map<string, JsonRaw>`.
+   * @returns The value, read; empty when the decoding has failed.
    *
    * @internal Called by name by the decoder the compiler writes for
    *   `jsonDecode`, src/emit-json.ts.
    */
-  restField(m: Map<string, JsonRaw>): void {
-    if (this.failed !== JSON_DECODE_OK) {
-      return
-    }
-    const k: string = this.key()
-    if (m.has(k)) {
-      this.duplicateField()
-      return
-    }
-    if (!this.mapRoom()) {
-      return
-    }
+  restRaw(): JsonRaw {
     const r = new JsonRaw()
     this.raw(r)
-    if (this.failed === JSON_DECODE_OK) {
-      m.set(k, r)
-    }
+    return r
   }
 
   /**
@@ -2134,26 +2109,6 @@ export const jsonEncodeNumber = (w: JsonWriter, n: JsonNumber): void => {
 export const jsonEncodeRaw = (w: JsonWriter, r: JsonRaw): void => {
   const start: i32 = 0
   w.raw(r.bytes, start, r.count)
-}
-
-/**
- * Writes a class's rest field: each key it holds and its raw value, in the
- * order the keys were added, as more members of the object being written.
- *
- * @param w The writer, inside the class's object.
- * @param m The rest field, a `Map<string, JsonRaw>`.
- *
- * @internal Called by name by the encoder the compiler writes for
- *   `jsonEncode`, src/emit-json.ts.
- */
-export const jsonEncodeRest = (w: JsonWriter, m: Map<string, JsonRaw>): void => {
-  for (const k of m.keys()) {
-    const r: JsonRaw | undefined = m.get(k)
-    if (r !== undefined) {
-      w.key(k)
-      jsonEncodeRaw(w, r)
-    }
-  }
 }
 
 /**
