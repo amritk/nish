@@ -1360,6 +1360,10 @@ export const SQLITE_BUILD_DEFINES = [
  * 12 → 319, which engages a class; `nishsqlite_pcache_install` 167 → 338;
  * `nishsqlite_pcache_create` 88 → 94. Raised to the next 256-byte boundary, with 149
  * bytes left.
+ * Measured **17,068 bytes** on 2026-12-16 by clang 18.1.3 (+65, inside the ceiling, 84
+ * bytes left), once the slab range is bounded by a finite RLIMIT_AS and published start
+ * last: `nishsqlite_pcache_cachesize` 319 → 373, the `getrlimit` bound; `nsh_free`
+ * 200 → 195, `nsh_realloc` 133 → 118 and `nsh_size` 55 → 49, with `nsh_mine` (37) inlined.
  */
 const RUNTIME_SQLITE_TEXT_BUDGET = 17152
 
