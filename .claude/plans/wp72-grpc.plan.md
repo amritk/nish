@@ -1,6 +1,6 @@
 ---
 name: WP72 — gRPC over the HTTP/2 server
-overview: The nish/net/http-server façade serves HTTP/2 over TLS and h2c but no RPC protocol on top, so a Nish service cannot speak gRPC and an HttpArena entry scores 0 on both gRPC profiles. Build protobuf's wire format (S1), trailers on the façade's HTTP/2 answers (S2), unary gRPC calls on its two HTTP/2 listeners (S3) and a stock-client interop check (S4); generated message classes (S5), streaming request bodies on the façade (S6a) and streaming calls (S6) follow.
+overview: The nish/net/http-server façade serves HTTP/2 over TLS and h2c but no RPC protocol on top, so a Nish service cannot speak gRPC and an HttpArena entry scores 0 on both gRPC profiles. Build protobuf's wire format (S1), trailers on the façade's HTTP/2 answers (S2), unary gRPC calls on its two HTTP/2 listeners (S3) and a stock-client interop check (S4); generated message classes (S5), streaming request bodies on the façade (S6a) and streaming calls (S6) follow; S7 lets the generator read stream methods and pins what acceptance left untested.
 spec: docs/wp72-grpc.md
 priority: 5
 labels: [ready]
@@ -169,6 +169,34 @@ stages:
       - id: s6-docs
         content: Update docs/guide/using-nish/grpc.md (streaming, and a link to the protobuf-classes page), docs/security/grpc.md with each finding and its test, and its index row — see WP72 S6
         status: done
+  - id: s7-proto-streams
+    title: WP72 S7 — nish proto reads a .proto with stream methods, and the acceptance gaps pinned
+    goal: "`nish proto tests/interop/grpc/benchmark.proto -o out.ts` writes classes that compile, naming every method's path, stream or not, and a GetSum server built from them answers as the hand-written codec does; the bounds acceptance criteria 2, 7, 8 and 11 of the second run left untested each get a check that fails without them."
+    verification: node tests/run.js proto && node tests/run.js grpc && node tests/run.js http_server && node tests/run.js protobuf && node tests/run.js ci-scope && node tests/run.js performance && WASI_SYSROOT=/usr node tests/run.js wasi && npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs && node scripts/gen-reference.mjs --check && node scripts/security-scope.mjs && node tests/self/goldens.js checked && NISH=build/nish bash docs/cookbook/regen.sh --check
+    status: todo
+    issue: 2172
+    todos:
+      - id: s7-design
+        content: "Update docs/wp72-proto-classes.md before any code: `stream` methods leave the refused table; every method, unary or streaming, gets its path constant and its request and response types are emitted as message classes; say how a stream method is named in the module (no handler shape is generated) — see WP72 S7"
+        status: todo
+      - id: s7-generator
+        content: "Make src/proto-parse.ts accept `stream` on a method's request, response or both, and src/proto-emit.ts emit the method's path constant as for a unary one; turn tests/proto/refused/stream.* and method-stream-dotted.* into what they now are (a golden under tests/proto/, or a refusal kept for a case that is still wrong), and add a golden with one method of each streaming kind — see WP72 S7"
+        status: todo
+      - id: s7-getsum
+        content: "Add a tests/link case that runs `nish proto tests/interop/grpc/benchmark.proto` (or holds its output under `--check`), serves GetSum on h2c from the generated classes, and compares each reply byte for byte with what the hand-written codec in tests/link/net_grpc_interop answers for the same requests; register it in tests/run.js — see WP72 S7"
+        status: todo
+      - id: s7-determinism
+        content: "Criterion 2: add a check in the tests/run.js proto section that the same `nish proto` command run twice writes byte-identical files, and state in the design note and the guide page that line 2 names the command, so a different `-o` path changes that line and nothing else — see WP72 S7"
+        status: todo
+      - id: s7-bounds
+        content: "Criteria 7 and 11: give each bound a check that fails when its guard is removed (run it once with the guard reverted) — the held body bytes freed after RST_STREAM and after connection loss mid-body (std/net/http-server.ts near :1914), GR-7's growth cap and its keep-or-drop at GRPC_KEEP, HTTPSRV-20, and PB-6's memory bound — and cite each check in its docs/security row; a bound no test can reach stays under the record's open findings as untested — see WP72 S7"
+        status: todo
+      - id: s7-bidi
+        content: "Criterion 8: add a checked-in check that a bidirectional call answers each message before the client half-closes, on both listeners — in tests/interop/grpc/check.sh if grpcurl can show it, else in a tests/link/net_grpc case — and run `node tests/run.js ci-scope` if the interop job's reads change — see WP72 S7"
+        status: todo
+      - id: s7-docs
+        content: "Update docs/guide/using-nish/protobuf-classes.md and docs/guide/using-nish/grpc.md (stream methods now read, how a program serves one with nish/net/grpc and the generated classes), docs/wp72-grpc.md's status line, and the security records' index rows if their counts change — see WP72 S7"
+        status: todo
 ---
 
 # WP72 — gRPC over the HTTP/2 server
@@ -320,6 +348,22 @@ Owns:
 - `docs/wp72-grpc.md`, `docs/guide/using-nish/grpc.md`, `docs/security/grpc.md`, `docs/security/README.md` (the grpc row only)
 - generated, regenerated never edited: `tests/self/goldens/checked/**`, `docs/reference/**`, `tests/link/*/expected.caps.json`
 
+## WP72 S7 — `nish proto` reads stream methods, and the acceptance gaps pinned
+
+From #2172 and the owner's decision on it (2026-11-22, option 1): the second run's acceptance found criterion 1 NOT MET, because S6 added stream methods to `tests/interop/grpc/benchmark.proto` and `nish proto` refuses any `stream` method (`src/proto-parse.ts:1065-1067`, by design in `docs/wp72-proto-classes.md:89`), and no test ever built a GetSum server from generated classes. Criteria 2, 7, 8 and 11 were partly met.
+
+- **The generator** stops refusing `stream`. It emits the message classes as before and names every method's path, streaming or not; it generates no handler shape, because `nish/net/grpc` serves a streaming call by path and messages (S6). A file the generator still cannot read keeps its named refusal.
+- **GetSum from generated classes.** A `tests/link` case builds a server on the classes `nish proto` writes from the interop `benchmark.proto` and answers GetSum as the hand-written codec does, byte for byte.
+- **Criterion 2.** The module is byte-identical for the same command; line 2 names that command, so the `-o` path shows there. Pinned by a check, and said in the design note and the guide.
+- **Criteria 7 and 11.** The held body bytes freed after `RST_STREAM` or connection loss mid-body, GR-7's growth and keep, HTTPSRV-20 and PB-6 each get a check that fails without the guard, cited in its security row. A bound found not to hold is recorded as an open finding, not fixed here: `std/net/*.ts` is outside this stage.
+- **Criterion 8.** A checked-in check that a bidirectional call answers each message before the client half-closes, on both listeners.
+
+Owns:
+- `src/proto-parse.ts`, `src/proto-emit.ts`, `src/proto-cli.ts`, `src/proto-lex.ts`
+- `tests/proto/**`, `tests/link/net_proto_*/**`, `tests/link/net_grpc/**`, `tests/link/net_grpc_*/**`, `tests/link/net_http_server_stream*/**`, `tests/link/net_protobuf*/**`, `tests/interop/grpc/**`, `tests/run.js` (the WP72 S5 `proto` section, and the registration of the cases above), `tests/nish-cmp.js`
+- `docs/wp72-proto-classes.md`, `docs/wp72-grpc.md`, `docs/guide/using-nish/protobuf-classes.md`, `docs/guide/using-nish/grpc.md`, `docs/security/grpc.md`, `docs/security/http-server.md`, `docs/security/protobuf.md`, `docs/security/README.md` (those three rows only)
+- generated, regenerated never edited: `tests/self/goldens/checked/**`, `docs/reference/**`, `tests/link/*/expected.caps.json`, `docs/IR_COOKBOOK.md`, `examples/break-web/help.ts`, `docs/site/break/**`
+
 ## Out of scope
 
 From the design note's [Not planned](../../docs/wp72-grpc.md#not-planned) list and D3:
@@ -343,6 +387,7 @@ From the design note's [Not planned](../../docs/wp72-grpc.md#not-planned) list a
 | S5 | golden `.proto` → `.ts` per construct; one negative per refusal; generated classes round-trip reference vectors byte for byte; `--check` on a stale file exits 1 | `tests/c-import/` and the WP66 S2 section of `tests/run.js` |
 | S6a | a body several times `maxBody` in bounded memory on h2c and TLS; a peer past its window; `RST_STREAM` and connection loss mid-body; the flag on HTTP/1.1 unchanged | the `tests/link/net_http_server*` cases |
 | S6 | all three kinds on both listeners; a message split across frames and several in one frame; cancel; a deadline mid-stream; a slow reader; grpcurl in CI | S3's and S4's cases |
+| S7 | a golden per streaming kind; `benchmark.proto` writes compiling classes; GetSum from them matches the hand codec byte for byte; two identical runs byte-identical; each untested bound fails with its guard removed; a bidirectional reply before half-close | S5's and S6's cases |
 
 A new diagnostic code, if any stage adds one, lands with a `tests/link` negative that provokes it.
 
