@@ -203,6 +203,10 @@
  *  - `ref`, `true` or `false`: whether the class's `string | null` field
  *    `ref` reads the object's `$ref` key, described below. Without it, or
  *    with `ref: false`, `$ref` is a key like any other.
+ *  - `rest`, a string literal: the class's `Map<string, JsonRaw>` field that
+ *    keeps every key the class does not declare, described below. Without it
+ *    such a key is `JSON_DECODE_UNKNOWN_FIELD`, or skipped under
+ *    `ignoreUnknown`.
  *
  * Each misuse has its own diagnostic:
  *
@@ -213,7 +217,7 @@
  *             object, a string for `optional`'s array); `presence` or one of
  *             its entries not an object literal of string literals
  *     NL2494  an option other than `rename`, `optional`, `presence`, `tag`,
- *             `unwrap` and `ref`
+ *             `unwrap`, `ref` and `rest`
  *     NL2495  a name that is not one of the class's fields; `presence` naming
  *             a field or a presence field the class does not declare
  *     NL2496  a rename to a value that is not a string
@@ -236,6 +240,8 @@
  *     NL2867  a `ref` that is not `true` or `false`, or on a class whose
  *             field `ref` is missing, not a `string | null` initialized to
  *             `null`, or made optional or renamed by another option
+ *     NL2873  a `rest` that is not a string literal, names a field that is
+ *             not a `Map<string, JsonRaw>`, or names one another option names
  *
  * A spread in the literal is refused (NL2711), a computed key as it is
  * anywhere (NL1041), a subclass by `extends`, and a second `static readonly
@@ -283,6 +289,19 @@
  * table's own object, with a hop cap and a loop check that each answer a
  * `JSON_DECODE_REF_*` code. A ref to another document is refused, never
  * fetched.
+ *
+ * **Keeping unknown keys.** With `rest: "extra"` the field `extra`, a
+ * `Map<string, JsonRaw>` that is not a key itself, keeps every key the class
+ * does not declare (a vendor `x-*` key, an `info` object a schema leaves
+ * open), each value's text verbatim, in document order. Decoding clears it
+ * first, so a reused object keeps no key an earlier input gave it; a key
+ * given twice is `JSON_DECODE_DUPLICATE`, and the kept keys count against
+ * `maxMapKeys`. A declared key never lands there: a renamed field's key, an
+ * optional one, a variant's tag and, under `ref: true`, `$ref`.
+ * `ignoreUnknown` changes nothing for such a class. Encoding writes the kept
+ * keys after the declared fields, in the map's order, so decoding and then
+ * encoding a document keeps every key; a kept key that is also a declared
+ * one is written twice, and decoding the result is `JSON_DECODE_DUPLICATE`.
  *
  * **A merge patch (RFC 7396)** is that option's use: a patch class whose
  * every field is optional and recorded, decoded and then applied a field at a
@@ -485,9 +504,10 @@ export const JSON_DECODE_TAG: i32 = -26
  */
 export const JSON_DECODE_REF_EXTERNAL: i32 = -40
 /**
- * A `#` ref that is not the table's prefix and then exactly one entry name:
- * a pointer to elsewhere in the document, one more than one level deeper, one
- * with a percent-escape, or one whose `~` is not `~0` or `~1`.
+ * A `#` ref that is not, once percent-decoded, the table's prefix and then
+ * exactly one entry name: a pointer to elsewhere in the document, one more
+ * than one level deeper, one with a `%` not followed by two hex digits, one
+ * that holds a NUL (raw or `%00`), or one whose `~` is not `~0` or `~1`.
  */
 export const JSON_DECODE_REF_POINTER: i32 = -41
 /** A ref whose entry name is not a key of the table. */
@@ -1175,6 +1195,25 @@ export class JsonDecoder {
     if (k >= 0) {
       this.fail(JSON_DECODE_TAG, this.tok.tokStart)
     }
+  }
+
+  /**
+   * Reads the value of a key the class does not declare, verbatim, as a new
+   * `JsonRaw`. The decoder the compiler writes asks `mapRoom` first, so a rest
+   * key counts against `maxMapKeys` as a `Map` field's key does, and keeps
+   * the answer in the class's rest field only if the read did not fail. The
+   * map itself is never passed here: the written decoder calls its methods,
+   * so a program with no rest field emits no `Map` code for it.
+   *
+   * @returns The value, read; empty when the decoding has failed.
+   *
+   * @internal Called by name by the decoder the compiler writes for
+   *   `jsonDecode`, src/emit-json.ts.
+   */
+  restRaw(): JsonRaw {
+    const r = new JsonRaw()
+    this.raw(r)
+    return r
   }
 
   /**
@@ -2276,6 +2315,11 @@ const JSON_REF_PERCENT: i32 = 37
 const JSON_REF_SLASH: i32 = 47
 const JSON_REF_ZERO: i32 = 48
 const JSON_REF_ONE: i32 = 49
+const JSON_REF_NINE: i32 = 57
+const JSON_REF_UPPER_A: i32 = 65
+const JSON_REF_UPPER_F: i32 = 70
+const JSON_REF_LOWER_A: i32 = 97
+const JSON_REF_LOWER_F: i32 = 102
 const JSON_REF_TILDE: i32 = 126
 
 /**
@@ -2289,19 +2333,27 @@ const JSON_REF_TILDE: i32 = 126
  *       (s: Schema): string | null => s.ref)
  *
  * A ref is accepted only as `base`, a `/` and one entry name, a JSON Pointer
- * token, so `~1` reads as `/` and `~0` as `~`; a percent-escape is refused.
+ * token, so `~1` reads as `/` and `~0` as `~`. The fragment is percent-decoded
+ * first, as a URI fragment's pointer is: `%20` reads as a space and `%7E1` as
+ * `~1`, so as `/`, while `%2F` is a `/` between tokens, one level too deep. A
+ * `%` without two hex digits, and a NUL, raw or `%00`, are refused. The
+ * decoded name is looked up byte for byte. A ref with no `%` allocates no
+ * more than it did; one with a `%` costs one `u8[]` and one string, each no
+ * longer than the ref.
  *
  * @param table The entries a ref may name, by their unescaped names: an
  *   OpenAPI document's `components.schemas`, decoded. It is not changed.
  * @param base The prefix every ref into `table` starts with, as written in
- *   the refs, such as `"#/components/schemas"`, with no trailing `/`.
+ *   the refs once percent-decoded, such as `"#/components/schemas"`, with
+ *   no trailing `/`.
  * @param value The value whose ref is followed; a value whose ref is `null`
  *   is its own answer.
  * @param refOf Reads a value's ref: the field a class's `ref: true` option
  *   decodes `$ref` into, `null` when the object had no `$ref`.
  * @returns `Ok` of the first value along the chain whose ref is `null`, or
  *   `Err` of `JSON_DECODE_REF_EXTERNAL` for a ref that does not start with
- *   `#`, `JSON_DECODE_REF_POINTER` for one that is not `base` and one name,
+ *   `#`, `JSON_DECODE_REF_POINTER` for one that is not `base` and one name
+ *   once decoded, or holds a bad escape or a NUL,
  *   `JSON_DECODE_REF_MISSING` for a name the table lacks,
  *   `JSON_DECODE_REF_CYCLE` for a chain that names an entry twice, or
  *   `JSON_DECODE_REF_DEPTH` past `JSON_REF_MAX_HOPS` hops.
@@ -2319,14 +2371,56 @@ export const jsonResolveRef = <T>(
     if (maybe === null) {
       return Ok(at)
     }
-    const ref: string = maybe
     // The ref must be `#`, then `base` and a `/`, then one escaped name. The
-    // checks and the unescape sit in this generic body, not in helpers, so a
+    // checks and the unescapes sit in this generic body, not in helpers, so a
     // module that never calls it emits none of their IR.
-    const n: i32 = toI32(ref.length)
-    if (!ref.startsWith("#")) {
+    if (!maybe.startsWith("#")) {
       return Err(JSON_DECODE_REF_EXTERNAL)
     }
+    // Percent-decode before the `~` unescape, and only a ref that holds a
+    // `%`: `#` is ASCII and not `%`, so it stays the first byte.
+    let ref: string = maybe
+    if (maybe.indexOf("%") >= 0) {
+      const raw: i32 = toI32(maybe.length)
+      const bytes = new Array<u8>(raw)
+      let len: i32 = 0
+      let i: i32 = 0
+      while (i < raw && i >= 0) {
+        const c: i32 = toI32(maybe.charCodeAt(i))
+        let b: i32 = c
+        if (c === JSON_REF_PERCENT) {
+          if (i + 2 >= raw) {
+            return Err(JSON_DECODE_REF_POINTER)
+          }
+          let v: i32 = 0
+          for (let k: i32 = 1; k <= 2; k++) {
+            const h: i32 = toI32(maybe.charCodeAt(i + k))
+            let d: i32 = -1
+            if (h >= JSON_REF_ZERO && h <= JSON_REF_NINE) {
+              d = h - JSON_REF_ZERO
+            } else if (h >= JSON_REF_UPPER_A && h <= JSON_REF_UPPER_F) {
+              d = h - JSON_REF_UPPER_A + 10
+            } else if (h >= JSON_REF_LOWER_A && h <= JSON_REF_LOWER_F) {
+              d = h - JSON_REF_LOWER_A + 10
+            }
+            if (d < 0) {
+              return Err(JSON_DECODE_REF_POINTER)
+            }
+            v = v * 16 + d
+          }
+          b = v
+          i += 3
+        } else {
+          i += 1
+        }
+        if (len < toI32(bytes.length) && b >= 0 && b <= 255) {
+          bytes[len] = toU8(b)
+          len += 1
+        }
+      }
+      ref = String.fromBytes(bytes, 0, len)
+    }
+    const n: i32 = toI32(ref.length)
     const prefix: string = `${base}/`
     if (!ref.startsWith(prefix)) {
       return Err(JSON_DECODE_REF_POINTER)
@@ -2351,7 +2445,7 @@ export const jsonResolveRef = <T>(
           pieces.push(ref.substring(start, i))
         }
         tilde = true
-      } else if (c === JSON_REF_SLASH || c === JSON_REF_PERCENT) {
+      } else if (c === JSON_REF_SLASH || c === 0) {
         return Err(JSON_DECODE_REF_POINTER)
       }
     }

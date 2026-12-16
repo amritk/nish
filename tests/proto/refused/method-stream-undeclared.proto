@@ -2,5 +2,5 @@ syntax = "proto3";
 package pkg;
 message Req {}
 service S {
-  rpc Go(stream .pkg.Req) returns (Req);
+  rpc Go(stream .pkg.Missing) returns (Req);
 }

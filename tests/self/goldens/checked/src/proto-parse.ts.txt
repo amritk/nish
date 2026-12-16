@@ -720,14 +720,13 @@ function ProtoParser.parseMethod(this: ProtoParser, s: ProtoService): void -> @P
 function ProtoParser.methodType(this: ProtoParser, method: string): string -> @ProtoParser.methodType [method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via ProtoParser.expect
-  calls: ProtoParser.dotted ProtoParser.expect ProtoParser.failed ProtoParser.isWord ProtoParser.peek ProtoParser.peek2 ProtoParser.refuse nish_str_concat nish_str_eq
-  pointer this: size=40 writesThrough=true captured=false passedTo=ProtoParser.expect#0 ProtoParser.isWord#0 ProtoParser.peek2#0 ProtoParser.refuse#0 ProtoParser.peek#0 ProtoParser.dotted#0 ProtoParser.failed#0 ProtoParser.expect#0
+  calls: ProtoParser.advance ProtoParser.dotted ProtoParser.expect ProtoParser.failed ProtoParser.isWord ProtoParser.peek2 nish_str_concat nish_str_eq
+  pointer this: size=40 writesThrough=true captured=false passedTo=ProtoParser.expect#0 ProtoParser.isWord#0 ProtoParser.peek2#0 ProtoParser.advance#0 ProtoParser.dotted#0 ProtoParser.failed#0 ProtoParser.expect#0
   stackSites=0 stackLocals=0
   callee +0:10 ProtoParser.expect -> @ProtoParser.expect
-  callee +3:9 ProtoParser.isWord -> @ProtoParser.isWord
-  callee +3:34 ProtoParser.peek2 -> @ProtoParser.peek2
-  callee +4:7 ProtoParser.refuse -> @ProtoParser.refuse
-  callee +4:84 ProtoParser.peek -> @ProtoParser.peek
+  callee +4:9 ProtoParser.isWord -> @ProtoParser.isWord
+  callee +4:34 ProtoParser.peek2 -> @ProtoParser.peek2
+  callee +5:7 ProtoParser.advance -> @ProtoParser.advance
   local +7:11 type: string (const)
   callee +7:18 ProtoParser.dotted -> @ProtoParser.dotted
   callee +8:9 ProtoParser.failed -> @ProtoParser.failed

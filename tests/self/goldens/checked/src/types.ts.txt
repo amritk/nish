@@ -116,6 +116,7 @@ struct TypeTable (class) size=176 align=8 exported
   method unionWithin -> @TypeTable.unionWithin
   method nullableOf -> @TypeTable.nullableOf
   method stripNull -> @TypeTable.stripNull
+  method stripAbsent -> @TypeTable.stripAbsent
   method maybeOf -> @TypeTable.maybeOf
   method isMaybe -> @TypeTable.isMaybe
   method vectorOf -> @TypeTable.vectorOf
@@ -592,6 +593,14 @@ function TypeTable.stripNull(this: TypeTable, type: i32): i32 -> @TypeTable.stri
   calls: nish_panic_index
   pointer this: size=176 writesThrough=false captured=false
   stackSites=0 stackLocals=0
+function TypeTable.stripAbsent(this: TypeTable, type: i32): i32 -> @TypeTable.stripAbsent [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: type
+  calls: TypeTable.stripNull nish_panic_index
+  pointer this: size=176 writesThrough=false captured=false passedTo=TypeTable.stripNull#0 TypeTable.stripNull#0
+  stackSites=0 stackLocals=0
+  callee +0:43 TypeTable.stripNull -> @TypeTable.stripNull
+  callee +0:77 TypeTable.stripNull -> @TypeTable.stripNull
 function TypeTable.maybeOf(this: TypeTable, value: i32): i32 -> @TypeTable.maybeOf [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via TypeTable.intern

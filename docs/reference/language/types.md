@@ -835,7 +835,10 @@ const area = (s: Shape): i32 => {
   `default` to the variants no `case` named. A `case` that a previous one falls
   through into narrows nothing.
 - A null test composes with it: on `s: Shape | null`,
-  `s !== null && s.kind === Kind.Circle && s.r > 0` reads `s.r`.
+  `s !== null && s.kind === Kind.Circle && s.r > 0` reads `s.r`. So does an
+  `undefined` test on a `const s = m.get(k)` of a `Map<K, Shape>`:
+  `s !== undefined && s.kind === Kind.Circle && s.r > 0`
+  (`tests/cases/map_get_narrow_tag`; `reject_map_get_untested_tag`).
 - Where an `||` held, either side may have made it hold, so the variable is
   what either side proved: past `s.kind === Kind.Circle || s.kind ===
   Kind.Square`, `s` is a `Circle | Square`, which has only its tag and whose

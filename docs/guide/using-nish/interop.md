@@ -175,7 +175,7 @@ neither. Without the flag the
 memory grows on demand. `--inline <file.mjs>` writes the bytes
 module. Any other profile refuses either flag with exit 2. The stack is a
 fixed 64 KiB. If `wasm-opt` (binaryen) is on `PATH`, `build.sh` runs
-`wasm-opt -Oz --strip-target-features` on the module (`examples/arrays.ts`:
+`wasm-opt -Oz --strip-target-features` on the module (`-O2` under `--opt speed`, below; `examples/arrays.ts`:
 2,249 bytes down to 1,851), and the build line says whether it ran.
 `NISH_WASM_OPT=0` skips it even when binaryen is installed, and so does
 clang's own `wasm-opt` call after the link:
@@ -185,6 +185,35 @@ $ NISH_WASM_OPT=0 $NISH/scripts/build.sh stats.ll $NISH/runtime/runtime-wasm.c \
     -o stats.wasm --profile wasm-host
 stats.wasm: 769 bytes (wasm-host, no wasm-opt, NISH_WASM_OPT=0)
 ```
+
+A wasm build is linked for size by default. Two `build.sh` flags trade some
+of that for speed, on the `wasm`, `wasm-host` and `wasi` profiles; any other
+profile refuses them with exit 2, and a build without them is the same bytes
+as before they existed:
+
+- **`--opt speed`** compiles at `-O2` with link-time optimisation instead of
+  `-Oz`, and the `wasm-opt` pass above runs at `-O2`. On
+  `bench/wasm-host-json/run.mjs`, which decodes a 410 KB document of typed
+  orders in a `wasm-host` module, the median decode fell from 2.85 ms to
+  1.63 ms (Intel Xeon at 2.10 GHz, Node 22, no `wasm-opt`), and the module grew
+  from 30,102 to 31,810 bytes (20,229 to 20,601 gzipped). `--opt size`
+  is the default, spelled out.
+- **`--cpu simd128`** compiles the module and runtime with wasm SIMD, so the
+  runtime's byte scans take their vector paths. On the same bench it gains less
+  alone (2.85 ms to 2.60 ms, +410 bytes) and most on top of `--opt speed`
+  (1.40 ms, 32,555 bytes, 20,793 gzipped). It needs a host
+  with wasm SIMD: current Chrome, Firefox and Node, and Safari 16.4 or later.
+  An older host refuses to compile the module, so use it only where you know
+  what loads it. `--threads` already turns SIMD on, so the two together build
+  what `--threads` alone does.
+
+```console
+$ $NISH/scripts/build.sh stats.ll $NISH/runtime/runtime-wasm.c \
+    -o stats.wasm --profile wasm-host --opt speed --cpu simd128
+```
+
+`nish --link` does not take either flag yet; link with `build.sh` to use
+them.
 
 ### Profiling a wasm module
 

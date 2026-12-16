@@ -1,0 +1,48 @@
+diff --git a/runtime/runtime-uring.c b/runtime/runtime-uring.c
+index b465d8d3..d77d8473 100644
+--- a/runtime/runtime-uring.c
++++ b/runtime/runtime-uring.c
+@@ -765,7 +765,7 @@ static void ur_arm(struct ur_ring *r, uint32_t slot) {
+   }
+   e->opcode = UR_OP_RECV;
+   e->fd = (int32_t)slot;
+-  e->flags = UR_SQE_FIXED_FILE | UR_SQE_BUFFER_SELECT;
++  e->flags = UR_SQE_BUFFER_SELECT;
+   e->ioprio = UR_RECV_MULTISHOT;
+   e->buf_group = BGID;
+   e->user_data = ur_tag(UR_RECV, r->sl[slot].st, slot);
+@@ -788,7 +788,7 @@ static void ur_arm1(struct ur_ring *r, uint32_t slot) {
+   }
+   e->opcode = UR_OP_RECV;
+   e->fd = (int32_t)slot;
+-  e->flags = UR_SQE_FIXED_FILE | UR_SQE_BUFFER_SELECT;
++  e->flags = UR_SQE_BUFFER_SELECT;
+   e->op_flags = MSG_DONTWAIT;
+   e->buf_group = BGID;
+   e->user_data = ur_tag(UR_RECV, r->sl[slot].st, slot);
+@@ -1174,7 +1174,6 @@ static void ur_top_up(struct nish_uring_set *s) {
+     if (!e) break;
+     e->opcode = UR_OP_ACCEPT;
+     e->fd = s->listeners[li];
+-    e->file_index = UR_FILE_INDEX_ALLOC;
+     e->user_data = UR_ACCEPT | ((uint64_t)li << 8);
+     r->accepting++;
+     s->lin[li]++;
+@@ -1199,7 +1198,7 @@ static void ur_send_head(struct ur_ring *r, uint32_t slot, struct nish_uring_set
+     return;
+   }
+   e->fd = (int32_t)slot;
+-  e->flags = UR_SQE_FIXED_FILE;
++  e->flags = 0;
+   if (q->how >= 0) {
+     e->opcode = UR_OP_SHUTDOWN;
+     e->len = (uint32_t)q->how;
+@@ -2150,7 +2149,7 @@ int32_t nish_uring_close(struct nish_uring_set *s, int32_t ring, int32_t slot) {
+   }
+   e = ur_sqe(r);
+   e->opcode = UR_OP_CLOSE;
+-  e->file_index = (uint32_t)slot + 1;
++  e->fd = (int32_t)slot;
+   e->flags = UR_SQE_CQE_SKIP_SUCCESS;
+   e->user_data = ur_tag(UR_CLOSE, st, (uint32_t)slot);
+   ur_drop_sends(s, r, (uint32_t)slot);

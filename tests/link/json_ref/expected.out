@@ -19,7 +19,22 @@ PASS  pointer: elsewhere in the document
 PASS  pointer: the table itself
 PASS  pointer: the table's name run into an entry's
 PASS  pointer: another table of the same length
-PASS  pointer: a percent-escape
+PASS  percent: `%20` reads as a space
+PASS  percent: `%7E1` reads as `~1`, so as `/`
+PASS  percent: a lower-case `%7e0` reads as `~0`, so as `~`
+PASS  percent: escapes in the table's prefix decode too
+PASS  percent: `%25` is a `%` in the name, decoded once
+PASS  percent: UTF-8 escapes name a non-ASCII entry
+PASS  percent: a decoded ref answers the table's own object
+PASS  percent: `%2F` is a `/` between tokens, one level too deep
+PASS  percent: `%00` is refused
+PASS  percent: a raw NUL is refused
+PASS  percent: a `%` before a byte that is not hex
+PASS  percent: a `%` whose second byte is not hex
+PASS  percent: a `%` and one hex digit at the end
+PASS  percent: a `%` at the end
+PASS  percent: an escape that is not UTF-8 names no key
+PASS  percent: `%23` is not a fragment's `#`
 PASS  pointer: a `~` that is not `~0` or `~1`
 PASS  pointer: a `~` at the end
 PASS  missing: a name the table lacks
@@ -37,4 +52,4 @@ PASS  off: a class without the option refuses `$ref` as unknown
 PASS  encode: writes the field under `$ref`
 PASS  encode: what it writes decodes
 PASS  encode: and holds the same ref
-json_ref: 39 passed, 0 failed, 0 skipped
+json_ref: 54 passed, 0 failed, 0 skipped
