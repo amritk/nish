@@ -1,8 +1,7 @@
-// WP93 S1: a type parameter only a generic function-type alias names is
-// inferred from the reference argument; a `null` argument gives nothing to
-// infer `T` from, so the call is refused and the message names the explicit
-// form.
-type Derive<C, T> = (ctx: C) => T
+// WP93 S1: a type parameter is inferred from a reference argument through
+// the alias's body. `Tagged`'s body never names `T`, so nothing the call
+// passes binds it, and the call is refused with the ordinary `Cannot infer`.
+type Tagged<C, T> = (ctx: C) => i32
 
 class Todo {
   title: string
@@ -11,13 +10,10 @@ class Todo {
   }
 }
 
-const computed = <C, T>(ctx: C, fn: Derive<C, T> | null): i32 => {
-  if (fn === null) {
-    return 0
-  }
-  return 1
-}
+const tagged = <C, T>(ctx: C, fn: Tagged<C, T>): i32 => fn(ctx)
+
+const size = (t: Todo): i32 => t.title.length
 
 export const main = (): i32 => {
-  return computed(new Todo("x"), null)
+  return tagged(new Todo("x"), size)
 }

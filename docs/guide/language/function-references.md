@@ -327,9 +327,10 @@ export const main = (): i32 => {
 };
 ```
 
-Write the type arguments yourself, as in `computed<Todo, string>(t, label)`,
-when the call cannot work them out, for example when the function you pass
-is not a named one. A generic alias of anything but a function type, such as
+A type parameter the function type never uses, as `T` in
+`type Tagged<C, T> = (ctx: C) => i32`, cannot be worked out from the
+function you pass, and the call is refused with `Cannot infer`: give every
+type parameter a place in the function type. A generic alias of anything but a function type, such as
 `type Pair<T> = [T, T]`, is still refused (`NL1054`): use a generic class.
 
 ## Calls through a reference

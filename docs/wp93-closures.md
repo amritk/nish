@@ -15,8 +15,8 @@ handler and calls it later. Strict Nish today has two blockers to a good API:
   through a type alias is a reference that may be stored
   ([WP51 §6](wp51-function-references.md#6-what-leaned-on-no-function-values),
   the NL2334 row). An alias could not be generic (NL1054), so the stored type
-  could not mention the factory's type parameters, and
-  `computed<C, T>(fn)` could not be written.
+  could not mention the factory's type parameters, and a
+  `computed(ctx, fn)` that keeps `fn` could not be written.
 - **No inline derivation.** A capturing arrow in value position is refused
   (NL2731), so `computed(() => count.get() * 2)` cannot be written.
 
@@ -95,8 +95,14 @@ At `computed(t, rowLabel)` the call infers `C` from `t` and `T` from
 `rowLabel`'s return type. A reference argument unifies its function type with
 the parameter's alias instance, parameter by parameter and then the return,
 the way a generic class argument unifies with `Computed<C, T>`. Where
-inference cannot settle a type argument, the refusal names the explicit form,
-`computed<Todo, string>(…)`.
+inference cannot settle a type argument, the call is the existing
+`` Cannot infer `T` `` refusal. The plan's explicit form,
+`computed<Todo, string>(…)`, cannot be offered: Nish writes no type arguments
+at a call site ([LANGUAGE.md → Generic functions](LANGUAGE.md#generic-functions),
+`reject_generic_call_type_args`). In practice only a type parameter the
+alias's function type never uses is left unbound
+(`reject_fnref_generic_alias_infer`); a reference declared with an instance,
+`const f: Derive<Todo, string> = rowLabel`, passes like the function itself.
 
 ### 3.3 The escape join for arguments already on the heap
 

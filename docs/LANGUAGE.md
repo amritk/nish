@@ -4575,9 +4575,10 @@ export const main = (): void => {
   (`tests/cases/fnref_generic_alias`). A use without its type arguments, or
   with the wrong count, is
   `` `Derive` is generic: it must be written with its type arguments, e.g. `Derive<number, number>` ``
-  (`reject_fnref_generic_alias_bare`), and a call that leaves a type
-  parameter only the alias names uninferred is
-  `` Cannot infer `T` ...; write its type arguments, e.g. `computed<Todo, T>(...)` ``
+  (`reject_fnref_generic_alias_bare`, `reject_fnref_generic_alias_count`). A
+  type parameter the function type never uses, as `T` in
+  `type Tagged<C, T> = (ctx: C) => i32`, is bound by nothing a call passes,
+  and the call is the ordinary `` Cannot infer `T` for `tagged` `` refusal
   (`reject_fnref_generic_alias_infer`). Every other generic alias is still
   NL1054. The IR is in
   [IR_COOKBOOK.md](IR_COOKBOOK.md#a-generic-function-type-alias).

@@ -1,0 +1,1 @@
+`Derive` is generic: it must be written with its type arguments, e.g. `Derive<number, number>`

@@ -816,61 +816,6 @@ const unifyAlias = (
   }
 }
 
-/**
- * WP93 S1: the first parameter of `template` whose annotation writes a generic
- * alias with `name` among its type arguments, or -1.
- */
-const aliasParameterNaming = (template: TemplateInfo, name: string): i32 => {
-  const parameters = template.decl.children[1].children
-  const only = new StringSet()
-  only.add(name)
-  let k = 0
-  while (k < parameters.length) {
-    if (writesGenericAlias(template.home, parameters[k].children[1], only)) {
-      return k
-    }
-    k = k + 1
-  }
-  return -1
-}
-
-/** Whether `annotation` writes a generic alias whose type arguments mention one of `names`. */
-const writesGenericAlias = (home: CheckContext, annotation: Node, names: StringSet): boolean => {
-  if (annotation.kind === NodeKind.TypeRef) {
-    const list = annotation.children[0]
-    const alias = home.program.alias(annotation.text)
-    if (
-      list.kind === NodeKind.List &&
-      list.children.length > 0 &&
-      alias !== null &&
-      alias.decl.children.length > 2 &&
-      mentionsTypeParam(list, names)
-    ) {
-      return true
-    }
-  }
-  for (const child of annotation.children) {
-    if (writesGenericAlias(home, child, names)) {
-      return true
-    }
-  }
-  return false
-}
-
-/** `computed<Todo, T>(...)`: the call with its type arguments written, each one its arguments bound or else its name. */
-const explicitForm = (ctx: CheckContext, template: TemplateInfo, bindings: StringMap): string => {
-  let written = ""
-  let i = 0
-  while (i < template.typeParams.length) {
-    const param = template.typeParams[i]
-    const bound = bindings.get(param, -1)
-    const each = bound < 0 ? param : ctx.table.typeName(bound)
-    written = i === 0 ? each : `${written}, ${each}`
-    i = i + 1
-  }
-  return `${template.sourceName}<${written}>(...)`
-}
-
 /** Whether an annotation mentions one of `names`, i.e. whether it needs an instantiation to resolve. */
 const mentionsTypeParam = (annotation: Node, names: StringSet): boolean => {
   if (annotation.kind === NodeKind.TypeRef) {
@@ -1808,22 +1753,15 @@ export const checkGenericCallBound = (
         }
         k = k + 1
       }
-      // WP93 S1: a generic alias that names `name` is the parameter that could
-      // not bind it, and the explicit form is the way out.
-      const aliased = aliasParameterNaming(template, name)
-      if (aliased >= 0) {
-        at = aliased
-      }
       const named = at < 0 ? 0 : at
       // The annotation is the template's, so its text is in the module that declares it.
       const shown = at < 0 ? "T" : template.home.textOf(parameters.children[named].children[1])
       const got = ctx.table.typeName(argTypes[named])
       const where = at < 0 ? expr : args.children[named]
-      const explicit = aliased >= 0 ? `; write its type arguments, e.g. \`${explicitForm(ctx, template, bindings)}\`` : ""
       return ctx.errorType(
         where,
         `Cannot infer \`${name}\` for \`${template.sourceName}\`: argument ${at + 1} is ${got}, ` +
-          `which does not match the declared \`${shown}\`${explicit}`
+          `which does not match the declared \`${shown}\``
       )
     }
     tuple.push(bound)

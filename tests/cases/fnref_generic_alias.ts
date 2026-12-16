@@ -1,7 +1,8 @@
 // WP93 S1: a generic alias of a function type, instantiated at each use. A
 // generic factory takes `Derive<C, T>` and stores it as a reference in a
 // generic class's field; `computed(rt, t, rowLabel)` infers `C` from `t` and
-// `T` from what `rowLabel` returns, and the explicit form names them.
+// `T` from what `rowLabel` returns; a reference declared `Derive<Todo, i32>`
+// passes the same way.
 type Derive<C, T> = (ctx: C) => T
 
 class Rt {
@@ -48,7 +49,8 @@ export const main = (): void => {
   const rt = new Rt()
   const t = new Todo("write tests", false)
   const label = computed(rt, t, rowLabel)
-  const size = computed<Todo, i32>(rt, t, titleLength)
+  const length: Derive<Todo, i32> = titleLength
+  const size = computed(rt, t, length)
   const doubled = computed(rt, 21, twice)
   console.log(read(label, ""))
   t.done = true
