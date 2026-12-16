@@ -6458,3 +6458,37 @@ cp build/bench/sqlite-feed/feed.db* /tmp/   # a run changes the database: copy i
 valgrind --tool=callgrind --separate-callers=1 sf/app after /tmp/feed.db 2000   # overflow.db at 100
 ```
 <!-- sqlite-feed-key-inline:end -->
+
+## WP93 S2: a call through more than eight members, table against switch and indirect call
+
+A set wider than eight now calls through a constant table indexed by its tag
+under a power-of-two mask (`bench/wp93-dispatch/`; design and full tables in
+[`docs/wp93-closures.md`](https://github.com/amritk/nish/blob/main/docs/wp93-closures.md#s2-dispatch-for-sets-wider-than-eight-measured)).
+Intel Xeon @ 2.30GHz, 4 threads; best of 7 interleaved rounds, 10^8 calls a
+run; the bench code is this stage's, which main reaches as its squash commit; the base
+is nish 0.68.0. Ratios of best ns/call. `ship` is the table, `base` the
+seed's `switch`, `ind` the same call through a table nothing can see (a WP28
+compat closure's indirect call), `shipat` ship's IR placed where ind's lands.
+
+| stream (A-vs-A) | K | base/ind | ship/ind | shipat/ind | base/ship | placement |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| mono (0.6%) | 16 | 0.766 | 0.761 | 0.799 | 1.008 | 4.8% |
+| mono | 32 | 0.761 | 0.758 | 0.766 | 1.004 | 1.1% |
+| mono | 64 | 0.960 | 0.981 | 0.973 | 0.979 | 0.9% |
+| periodic (29.1%) | 16 | 0.569 | 1.154 | 1.044 | 0.493 | 10.6% |
+| periodic | 32 | 0.298 | 0.989 | 0.887 | 0.301 | 11.5% |
+| periodic | 64 | 0.446 | 1.392 | 1.022 | 0.320 | 36.2% |
+| aperiodic (0.7%) | 16 | 1.061 | 1.011 | 1.006 | 1.050 | 0.4% |
+| aperiodic | 32 | 1.094 | 0.995 | 0.994 | 1.099 | 0.1% |
+| aperiodic | 64 | 1.073 | 0.969 | 0.990 | 1.107 | 2.1% |
+| signals (2.8%) | 16 | 0.979 | 1.029 | 1.010 | 0.951 | 1.9% |
+| signals | 32 | 1.037 | 0.989 | 1.000 | 1.049 | 1.1% |
+| signals | 64 | 1.047 | 0.981 | 1.004 | 1.067 | 2.3% |
+
+With placement matched, the table costs no more than the indirect call in
+every cell: the largest shipat/ind is 1.044 against a 29.1% band. The three
+ship/ind cells past their band (periodic 64, aperiodic 16, signals 16) are
+each no larger than their row's placement move. The `switch` is 2.0 to 3.3×
+faster on the periodic stream (base/ship 0.301 to 0.493). It is 6 to 9%
+slower than the indirect call on the aperiodic stream, past that stream's
+0.7% band, so it does not meet the bound the table meets.

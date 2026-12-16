@@ -7,7 +7,10 @@ and a call through it), as a base compiler emitted it (`base`: a `switch` with
 a direct call per member, the seed's lowering at every K), and as the call
 through an opaque pointer a WP28 compat closure makes (`ind`: ship's table
 moved to a global a C constructor fills at start-up, so LTO cannot see through
-it; at K=8 a table the bench writes in place of the `switch`). Streams:
+it; at K=8 a table the bench writes in place of the `switch`). A fourth side,
+`shipat`, is ship's IR linked with a constructor shaped like ind's, so its
+code lands where ind's does: `ship` against `shipat` is the move that
+placement alone makes, reported as the `placement` column. Streams:
 monomorphic, periodic (1,024 draws), aperiodic (2^20 draws) and a signals
 graph's propagation order. It also times a set of one against a direct call
 and re-runs WP28 §7.4's serial and array programs.
