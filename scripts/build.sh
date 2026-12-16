@@ -918,7 +918,7 @@ if [ "$debug" = 1 ]; then wasm_strip=(); fi
 wasm_level=(-Oz)
 wasm_sqlite_level=(-Oz)
 wasm_lto=()
-if [ "$opt" = speed ]; then wasm_level=(-O2 -flto); wasm_sqlite_level=(-O2); wasm_lto=(-Wl,--lto-O2); fi
+if [ "$opt" = speed ]; then wasm_level=(-O2 -flto); wasm_sqlite_level=(-O2); wasm_lto=("-Wl,--lto-O2"); fi
 wasm_simd=()
 if [ "$cpu" = simd128 ]; then wasm_simd=(-msimd128); fi
 # A CC named by a relative path is named from here, not from a unit's directory.
