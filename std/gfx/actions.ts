@@ -22,10 +22,24 @@
  *     if (map.pressed(jump)) { ... }
  *     player.x += map.x(move) * speed
  *
- * The map reads the step's events for mouse buttons, so it updates before
- * the step filters them. The module is pure: no capability, no I/O, no clock.
+ * The map reads the step's events for mouse buttons, and for the presses of
+ * the keys and mouse buttons bound to it, so it updates before the step
+ * filters them. A key or mouse button that goes down and back up within one
+ * step is a tap: an action it is bound to that was up is pressed and
+ * released on that update and stays up, so a press shorter than a step is
+ * not lost. Pads and sticks are read as levels, so a pad button pressed and
+ * let go between two updates is not seen. The module is pure: no capability, no I/O, no clock.
  */
-import { ACTION_PRESS, ACTION_RELEASE, EVENT_FOCUS, EVENT_MOUSE } from "nish/term"
+import {
+  ACTION_PRESS,
+  ACTION_RELEASE,
+  EVENT_FOCUS,
+  EVENT_KEY,
+  EVENT_MOUSE,
+  KEY_CHAR,
+  KEY_CONTROL,
+  KEY_UNKNOWN,
+} from "nish/term"
 import { GFX_PADS, GfxInput, GfxPad } from "nish/gfx/input"
 import { GfxStick } from "nish/gfx/touch"
 
@@ -110,9 +124,9 @@ export class GfxAction {
   readonly twoAxis: boolean
   /** Whether a binding is active: a button held, an axis past its dead zone. */
   down: boolean
-  /** True on the update it went down. */
+  /** True on the update it went down, or a bound key or mouse button went down and back up within the step. */
   pressed: boolean
-  /** True on the update it came up. */
+  /** True on the update it came up, and on the update of a tap. */
   released: boolean
 
   /**
@@ -291,17 +305,22 @@ export class GfxActionMap {
   }
 
   /**
-   * Answers every action from this step's input.
+   * Answers every action from this step's input. An action that was up
+   * and that a bound key or mouse button pressed and let go within the step
+   * is pressed and released on this update and stays up.
    *
    * @param input the step's input
    */
   update(input: GfxInput): void {
+    // The mouse buttons pressed this step, held or not at its end.
+    let mousePressed: i32 = 0
     for (let i: i32 = 0; i < toI32(input.step.events.length); i++) {
       const e = input.step.events[i]
       if (e.type === EVENT_MOUSE && e.button >= 1 && e.button <= GFX_ACTION_MOUSE_BUTTONS) {
         const bit = gfxMouseBit(e.button)
         if (e.action === ACTION_PRESS) {
           this.mouseHeld = this.mouseHeld | bit
+          mousePressed = mousePressed | bit
         } else if (e.action === ACTION_RELEASE) {
           this.mouseHeld = this.mouseHeld & ~bit
         }
@@ -314,19 +333,23 @@ export class GfxActionMap {
       let x: f64 = 0.0
       let y: f64 = 0.0
       let down = false
+      let tapped = false
       for (let j: i32 = 0; j < toI32(a.bindings.length); j++) {
         const b = a.bindings[j]
         const vx = this.readX(input, b)
         const vy = this.readY(input, b)
         const active = vx !== 0.0 || vy !== 0.0
+        // A press the level missed: the key or button let go within the step.
+        const tap = !active && gfxBindingPressed(input, b, mousePressed)
         if (active) {
           down = true
           x += vx
           y += vy
-          if (!b.was) {
-            this.lastDevice = gfxBindingDevice(b.kind)
-          }
         }
+        if ((active || tap) && !b.was) {
+          this.lastDevice = gfxBindingDevice(b.kind)
+        }
+        tapped = tapped || tap
         b.was = active
       }
       if (a.twoAxis) {
@@ -339,8 +362,8 @@ export class GfxActionMap {
         x = down ? 1.0 : 0.0
         y = 0.0
       }
-      a.pressed = down && !a.down
-      a.released = !down && a.down
+      a.pressed = (down || tapped) && !a.down
+      a.released = !down && (a.down || tapped)
       a.down = down
       a.x = x
       a.y = y
@@ -481,6 +504,36 @@ export class GfxActionMap {
     return best
   }
 }
+
+// Whether a key or mouse button binding was pressed during the step, from
+// its events; `mousePressed` holds the mouse buttons' bits. A key matches as
+// `KeyState.isDown` matches it: by its code only for the kinds that carry
+// one, and a letter in either case.
+const gfxBindingPressed = (input: GfxInput, b: GfxBinding, mousePressed: i32): boolean => {
+  if (b.kind === GFX_BIND_MOUSE) {
+    return (mousePressed & gfxMouseBit(b.first)) !== 0
+  }
+  if (b.kind !== GFX_BIND_KEY) {
+    return false
+  }
+  const coded = b.first === KEY_CHAR || b.first === KEY_CONTROL || b.first === KEY_UNKNOWN
+  for (let i: i32 = 0; i < toI32(input.step.events.length); i++) {
+    const e = input.step.events[i]
+    if (
+      e.type === EVENT_KEY &&
+      e.action === ACTION_PRESS &&
+      e.key === b.first &&
+      (!coded || gfxKeyCode(b.first, e.code) === gfxKeyCode(b.first, b.second))
+    ) {
+      return true
+    }
+  }
+  return false
+}
+
+// A key's code with a `KEY_CHAR` letter folded to lower case.
+const gfxKeyCode = (key: i32, code: i32): i32 =>
+  key === KEY_CHAR && code >= 65 && code <= 90 ? code + 32 : code
 
 // The device a binding's kind reads.
 const gfxBindingDevice = (kind: i32): i32 => {
