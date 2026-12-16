@@ -16500,5 +16500,5 @@ export const main = (): i32 => {
 ```
 
 ```log
-`Doc.json`'s `rest` names `extra`, a `Map<string, string>`: `rest` names, as a string literal, a field typed `Map<string, JsonRaw>` that keeps every key the class does not declare, and no other option names it
+`Doc.json`'s `rest` names `extra`, which is not a `Map<string, JsonRaw>`: `rest` names, as a string literal, a field typed `Map<string, JsonRaw>` that keeps every key the class does not declare, and no other option names it
 ```

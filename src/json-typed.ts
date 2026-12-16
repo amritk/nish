@@ -631,7 +631,10 @@ export const checkJsonRests = (ctx: CheckContext): void => {
     const raw: StructInfo | null =
       instance === null ? null : jsonRawOf(ctx.program, ctx.table, instance.typeArgs[1])
     if (field !== null && raw === null) {
-      jsonRestMisuse(ctx, info, value, `names \`${info.jsonRest}\`, a \`${ctx.table.typeName(field.type)}\``)
+      // The field's type is not spelled out: naming it allocates on a pass of
+      // a loop that cannot release it (`jsonMapOf` may instantiate the `Map`),
+      // and the declaration the error points at shows it.
+      jsonRestMisuse(ctx, info, value, `names \`${info.jsonRest}\`, which is not a \`Map<string, JsonRaw>\``)
       info.jsonRest = ""
     }
   }
