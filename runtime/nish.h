@@ -193,7 +193,11 @@ void nish_region_adopt(uint64_t r);
  * in, with a region of its own; `nish_async_enter` makes a node the running
  * task and enters its region, answering the task it displaced, which
  * `nish_async_leave` restores; `nish_async_done` empties a finished task's
- * region and reuses its node, region and all. `nish_async_wait_fd` (`dir` 0
+ * region and reuses its node, region and all. A spawn the compiler emits
+ * takes `nish_async_start` instead, which answers the node already running,
+ * displaced task in `*prev`, and `nish_async_settle`, after the first resume,
+ * which recycles a task that `finished` there and links one that suspended.
+ * `nish_async_wait_fd` (`dir` 0
  * readable, 1 writable) and `nish_async_sleep` answer a token
  * `nish_async_poll` reads: -1 pending, 1 ready, 0 failed (a bad descriptor, or
  * a poller the system cannot make or wait on). `nish_async_next`
@@ -214,6 +218,8 @@ void *nish_async_spawn(int32_t kind, uint64_t bytes);
 void *nish_async_enter(void *node);
 void nish_async_leave(void *node, void *prev);
 void nish_async_done(void *node);
+void *nish_async_start(int32_t kind, uint64_t bytes, void **prev);
+void nish_async_settle(void *node, void *prev, int32_t finished);
 uint64_t nish_async_wait_fd(int32_t fd, int32_t dir);
 uint64_t nish_async_sleep(int32_t ms);
 int32_t nish_async_poll(uint64_t token);
