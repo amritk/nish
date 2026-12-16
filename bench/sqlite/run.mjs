@@ -239,6 +239,11 @@ if (baseRev !== null) {
 // from a fixed-seed generator over twice the table's ids (half found, spread
 // over the whole table): it reports ns per seek (`perRow`, `unit`) and runs on
 // twin-cursor.c too (`cursorTwin`), with no `same`.
+// seek-near is walk-seek-random's 20 seeks with each id within 8 of the one
+// before, and count-near and count-random 20 one-id `Cursor.countRange` calls
+// a call on likes_post_id_idx, from post ids next to each other near the
+// index's end or spread over it (main.ts's header). Each reports ns per seek
+// or count (`perRow`, `unit`); twin-cursor.c has no path for them (`noTwin`).
 /** A walk's name at its width. */
 const walkName = (name, wide) => (wide ? `${name}-wide` : name)
 /** A walk's calls: 200 of 5,000 rows or 20,000 of 20, 5 to validate. */
@@ -277,6 +282,9 @@ const ALL_WORKLOADS = [
   { name: "feed", count: validate ? 50 : 10000 },
   { name: "feed-cursor-walk", count: validate ? 50 : 10000, same: "feed", cursorTwin: true },
   { name: "walk-seek-random", count: validate ? 50 : 20000, cursorTwin: true, perRow: 20, unit: "seek" },
+  { name: "seek-near", count: validate ? 50 : 20000, noTwin: true, perRow: 20, unit: "seek" },
+  { name: "count-near", count: validate ? 50 : 10000, noTwin: true, perRow: 20, unit: "count" },
+  { name: "count-random", count: validate ? 50 : 10000, noTwin: true, perRow: 20, unit: "count" },
   { name: "feed-cursor-count", count: validate ? 50 : 10000, same: "feed", noTwin: true },
   { name: "feed-cursor-row", count: validate ? 50 : 10000, same: "feed", noTwin: true },
   { name: "feed-cursor", count: validate ? 50 : 10000, same: "feed", noTwin: true },

@@ -15681,6 +15681,42 @@ int main(void) {
       )
     }
 
+    // countRange's seek from the leaf the cursor is on and its walk's stop on
+    // the index's last entry (leaf_seek, count_next) against SQL's counts and
+    // a cold descent from the root: ASC, DESC, overflowing, one-leaf and
+    // empty indexes, every key and gap, near keys, runs of consecutive keys,
+    // after first, last and a seek, and after a write saved the cursor.
+    // tests/runtime/sqlite-leaf-seek-test.c is one unit with the adapter.
+    {
+      const exe = path.join(sqDir, "leaf-seek")
+      const built = spawnSync(
+        "clang",
+        [
+          "-O1",
+          "-w",
+          `-I${path.join(root, "runtime", "sqlite")}`,
+          "-DSQLITE_OMIT_SHARED_CACHE",
+          "-DSQLITE_THREADSAFE=2",
+          "-DNISH_THREADS=1",
+          path.join(root, "tests", "runtime", "sqlite-leaf-seek-test.c"),
+          "-o",
+          exe,
+          "-lpthread",
+          "-lm",
+        ],
+        { encoding: "utf8", timeout: 300_000 }
+      )
+      const ran =
+        built.status === 0
+          ? spawnSync(exe, [path.join(sqDir, "leaf-seek.db")], { encoding: "utf8", timeout: 120_000 })
+          : null
+      check(
+        "sqlite-link: countRange seeks from the cursor's own leaf to where a cold descent lands, with SQL's counts, on ASC, DESC, overflowing, one-leaf and empty indexes and after a write saves the cursor",
+        ran !== null && ran.status === 0 && ran.stdout === "39350\n",
+        built.stderr + (ran ? `exit ${ran.status} ${ran.signal ?? ""} ${ran.stdout} ${ran.stderr}` : "")
+      )
+    }
+
     // The adapter's own record decoding (row_of, field_value, the index
     // rowid's fast path and cursor_record) against corrupt records, under
     // AddressSanitizer: tests/link/std_sqlite_cursor_record/corrupt-record.c
