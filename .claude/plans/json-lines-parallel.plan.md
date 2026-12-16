@@ -27,7 +27,7 @@ stages:
         status: pending
   - id: s2-json-lines
     title: NDJSON S2 — nish/json-lines, records found serially and worked in parallel
-    goal: std/json-lines.ts finds each record's span with indexOfByte and tokenizes or decodes the records with parallelFrom, answering per-record numbers and error codes equal to a serial loop's at 1, 2 and 8 threads, with its guide page, reference page and security scope row.
+    goal: std/json-lines.ts finds each record's span with indexOfByte (jsonLineSpans) and tokenizes the records with parallelFrom (jsonLinesCheck), answering per-line codes equal to a serial loop's at 1, 2 and 8 threads, with its guide page showing the caller-side parallel decode pattern, its reference page and its security scope row.
     verification: npm run build && node tests/run.js par_json_lines && node tests/run.js json_lines && node tests/run.js std_json && node tests/run.js guide && node tests/run.js performance && WASI_SYSROOT=/usr node tests/run.js wasi && node scripts/security-scope.mjs && npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs && node scripts/gen-reference.mjs --check && node bench/run.mjs --instructions --check && node examples/break-web/build.mjs --check
     issue: 3164
     todos:
@@ -38,7 +38,7 @@ stages:
         content: Add jsonLineSpans to std/json-lines.ts, the serial span finder over indexOfByte (CR before LF dropped, blank lines skipped, a last line with no LF kept) — see NDJSON S2 — nish/json-lines, records found serially and worked in parallel
         status: pending
       - id: s2-map
-        content: Add the parallel per-record entry points to std/json-lines.ts in the API settled at pickup — see NDJSON S2 — nish/json-lines, records found serially and worked in parallel
+        content: Add jsonLinesCheck(src, spans) to std/json-lines.ts, tokenizing each record in a parallelFrom body and answering one code per line (0 or its JSON_TOK_ERR_*), the API settled at pickup — see NDJSON S2 — nish/json-lines, records found serially and worked in parallel
         status: pending
       - id: s2-par-test
         content: Add tests/link/par_json_lines, parallel against serial over a corpus long enough to divide, with a malformed line, CRLF, blank lines and an empty or unterminated last line — see NDJSON S2 — nish/json-lines, records found serially and worked in parallel
@@ -71,7 +71,7 @@ stages:
         content: Add bench/par-json-lines.ts and register it in bench/run.mjs beside par-alloc and in bench/README.md's data-parallelism table — see NDJSON S3 — the par-json-lines bench
         status: pending
       - id: s3-wiring
-        content: Add par-json-lines to the bench size list in tests/run.js and to the tests/nish-cmp.js lists that name par-alloc, and regenerate its golden — see NDJSON S3 — the par-json-lines bench
+        content: Add par-json-lines to the tests/run.js lists that enumerate the data-parallel programs and to the tests/nish-cmp.js lists that name par-alloc, and regenerate its golden — see NDJSON S3 — the par-json-lines bench
         status: pending
       - id: s3-record
         content: Run node bench/run.mjs --only par and commit the rewritten Data parallelism tables of docs/BENCHMARKS.md, each quoted figure recomputed from the printed run — see NDJSON S3 — the par-json-lines bench
@@ -79,6 +79,8 @@ stages:
 ---
 
 # Parallel NDJSON (plan)
+
+**Shared (append-only):** `tests/run.js`, `tests/nish-cmp.js`, `bench/run.mjs`, `bench/instructions.json`, `std/README.md`, `docs/guide/using-nish/standard-library.md`, `tests/std-panics.json`, `docs/reference/**`, `scalar.config.json`, `tests/self/goldens/checked/**`. The stages run as a chain (S1 → S2 → S3), so no two of them edit one of these at the same time.
 
 ## Context
 
@@ -99,12 +101,13 @@ What exists to build on:
 - Spans are found serially. A newline search is memory-bound and one lane-wise pass over the buffer is a small fraction of tokenizing it; splitting the search itself across threads would need a merge of partial spans for no measured gain. S3 measures it, so the claim is checked, not assumed.
 - Each record is worked in a `parallelFrom` body, so the module inherits the checker's proof that no body writes shared memory; it adds no `unsafe` and no builtin.
 - `wasm32` runs `parallelFrom`'s chunks serially ([`docs/LANGUAGE.md`](../../docs/LANGUAGE.md)); the module must answer the same there, so its link test also runs as a `--profile wasi` module.
-- `indexOfByte` goes at the end of `std/bytes.ts`, so no existing `std/bytes.ts:LINE:COL` pin moves; [`std-panics-closed-world.plan.md`](std-panics-closed-world.plan.md) and [`examples-strict.plan.md`](examples-strict.plan.md) pin lines in that file and keep their numbers.
+- [WP65 S1](https://github.com/amritk/nish/issues/1629) plans the same `indexOfByte(b, byte, from, to)` through `memchr`. S1 here ships it lane-wise with that exact signature, and WP65 S1 keeps the signature and may change the body. That stage is open, unclaimed and not in progress (checked 2026-12-16).
+- `indexOfByte` goes at the end of `std/bytes.ts` (1,241 lines; the highest pinned line is 1,237), so no existing `std/bytes.ts:LINE:COL` pin moves; [`std-panics-closed-world.plan.md`](std-panics-closed-world.plan.md) and [`examples-strict.plan.md`](examples-strict.plan.md) pin lines in that file and keep their numbers.
 - The parallel entry points inherit `nish/threads`' `--allow-panics`; the `--deny-panics` claim is for `indexOfByte` and `jsonLineSpans`, which are serial.
 
 ## NDJSON S1 — indexOfByte, a lane-wise byte search in std/bytes.ts
 
-**Owns:** [`std/bytes.ts`](../../std/bytes.ts) (an addition at its end), the new `tests/link/std_bytes_index_of_byte_simd/` and `tests/link/std_bytes_index_of_byte_deny_panics/`, the new counted program `bench/std-bytes-index-of-byte.ts` with its `.args`, its rows in [`bench/run.mjs`](../../bench/run.mjs) and [`bench/instructions.json`](../../bench/instructions.json), its `docs/reference/` page, `tests/self/goldens/checked/`, and the `examples/break-web` build if `game.ts` reaches `std/bytes.ts`.
+**Owns:** [`std/bytes.ts`](../../std/bytes.ts) (an addition at its end), the new `tests/link/std_bytes_index_of_byte_simd/` and `tests/link/std_bytes_index_of_byte_deny_panics/`, the new counted program `bench/std-bytes-index-of-byte.ts` with its `.args`, its rows in [`bench/run.mjs`](../../bench/run.mjs) and [`bench/instructions.json`](../../bench/instructions.json), its `docs/reference/` page, the `bytes.ts` row of [`std/README.md`](../../std/README.md) and the `nish/bytes` lines of [`docs/guide/using-nish/standard-library.md`](../../docs/guide/using-nish/standard-library.md), `tests/std-panics.json` if its `std/bytes.ts` count moves, and `tests/self/goldens/checked/`. `examples/break-web/game.ts` does not reach `std/bytes.ts` (checked 2026-12-16), so the break-web build does not move.
 
 ```ts
 /**
@@ -127,29 +130,29 @@ export const indexOfByte = (b: u8[], byte: u8, from: i32, to: i32): i32 => …
 
 ## NDJSON S2 — nish/json-lines, records found serially and worked in parallel
 
-**Owns:** the new `std/json-lines.ts`, the `json-lines` entry in [`src/std-modules.ts`](../../src/std-modules.ts), the new `tests/link/par_json_lines/` and `tests/link/std_json_lines_deny_panics/`, its line in the `--profile wasi` programs of `tests/run.js`, the new counted program `bench/std-json-lines.ts` with its rows, its `std/README.md` row, a new guide page under [`docs/guide/using-nish/`](../../docs/guide/using-nish/) and its route in `scalar.config.json`, `docs/reference/`, the `std/json-lines.ts` scope row in [`docs/security/json.md`](../../docs/security/json.md) and its count in [`docs/security/README.md`](../../docs/security/README.md), the goldens, and any `tests/nish-cmp.js` `DECLARED` entries. Depends on S1.
+**Owns:** the new `std/json-lines.ts`, the `json-lines` entry in [`src/std-modules.ts`](../../src/std-modules.ts), the new `tests/link/par_json_lines/` and `tests/link/std_json_lines_deny_panics/`, its line in the `--profile wasi` programs of `tests/run.js`, the new counted program `bench/std-json-lines.ts` with its rows, its `std/README.md` row, a new guide page under [`docs/guide/using-nish/`](../../docs/guide/using-nish/) and its route in `scalar.config.json`, its row and section in [`docs/guide/using-nish/standard-library.md`](../../docs/guide/using-nish/standard-library.md), the module's entry in [`tests/std-panics.json`](../../tests/std-panics.json) if it keeps a panic site, `docs/reference/`, the `std/json-lines.ts` scope row in [`docs/security/json.md`](../../docs/security/json.md) and its count in [`docs/security/README.md`](../../docs/security/README.md), the goldens, and any `tests/nish-cmp.js` `DECLARED` entries. Depends on S1.
 
 - `src/std-modules.ts` is a `src/` change, so this stage also runs `node tests/run.js performance` and the `wasi` section before it pushes; the entry is a string in a literal list and uses no new construct.
 - `jsonLineSpans(src: u8[]): i32[]` answers offset/length pairs, found with `indexOfByte(src, 10, …)`: a CR before the LF is dropped from the record, a line of only blanks is skipped, a last line without an LF is kept.
-- The parallel entry points take the spans and run one record per `parallelFrom` element, each building its own `JsonTokenizer` or `JsonDecoder` over the caller's `src`. A malformed record answers its `JSON_TOK_ERR_*` or `JSON_DECODE_*` code for that line and never stops the others; no input panics.
-- Untrusted input: the module joins `docs/security/json.md`'s scope (`node scripts/security-scope.mjs` refuses a `std/` file no record names). Any limit it adds (a cap on records, a per-record `JsonLimits`) gets a row citing the check that fails without it.
-- `tests/link/par_json_lines` compares every per-record answer with a serial loop's over a corpus long enough that `parallelFrom` divides it (several times its grain), holding valid records, a malformed one in the middle, CRLF endings, blank lines, an empty last line and an unterminated last line. Its `par_` name makes `tests/run.js` rerun it at 1, 2 and 8 threads.
+- `jsonLinesCheck` takes the spans and runs one record per `parallelFrom` element, each building its own `JsonTokenizer` over the caller's `src`. A malformed record answers its `JSON_TOK_ERR_*` code for that line and never stops the others; no input panics.
+- Untrusted input: the module joins `docs/security/json.md`'s scope (lines 28–37). `scripts/security-scope.mjs` walks only `std/net`, `std/crypto`, `runtime/*.c` and a few host files, so nothing enforces this row; it is still required by the record's rules. Any limit it adds (a cap on records, a per-record `JsonLimits`) gets a row citing the check that fails without it.
+- `tests/link/par_json_lines` compares every per-line code (and, through the caller-side pattern, a decoded number per record) with a serial loop's over a corpus long enough that `parallelFrom` divides it (several times its grain), holding valid records, a malformed one in the middle, CRLF endings, blank lines, an empty last line and an unterminated last line. Its `par_` name makes `tests/run.js` rerun it at 1, 2 and 8 threads.
 - `tests/link/std_json_lines_deny_panics` builds a caller of `jsonLineSpans` with `--deny-panics`.
 - `bench/std-json-lines.ts` is a counted program over the serial path at one thread, so the instruction-coverage check reaches the module without an exemption line.
 
-### Decision needed
+### Decided at pickup
 
-A `parallelFrom` body may answer only numbers, so the surface is a choice the owner makes at pickup:
+**Decision (owner, via /feature, 2026-12-16), recorded on #3164:** spans, a parallel check and a documented pattern.
 
-- **(Recommended) spans plus a number map.** `jsonLineSpans(src)`, then `jsonLinesMap(src, spans, f)` where `f(src, off, len)` answers a number per record (the caller builds its own tokenizer or decoder inside `f`), plus a typed helper that decodes each record into caller-owned number columns with a per-line error code array. Smallest surface; the caller keeps control of what each record yields.
-- **A fixed decode only.** `jsonLinesDecode(src, columns, codes)` for one schema shape, and no general map. Simpler to call; any other per-record work needs a new entry point.
-- **Spans only.** Ship `jsonLineSpans` and document the `parallelFrom` pattern in the guide; no parallel entry point in `std/`.
-
-If skipped, build the recommended one.
+- `jsonLineSpans(src)` finds the spans serially.
+- `jsonLinesCheck(src, spans): i32[]` tokenizes each record in a `parallelFrom` body and answers one code per line, `0` or that line's `JSON_TOK_ERR_*`.
+- The guide page shows a caller writing its own `parallelFrom` over the spans with a top-level decode function, as [`tests/link/par_json_decode`](../../tests/link/par_json_decode) does.
+- There is no generic `jsonLinesMap(src, spans, f)`. A `parallelFrom` arrow that calls a function parameter of its enclosing function is refused with NL2587 ([`docs/LANGUAGE.md`](../../docs/LANGUAGE.md), [`tests/cases/reject_fnarg_capture_function_param.ts`](../../tests/cases/reject_fnarg_capture_function_param.ts)), so the plan's earlier recommendation cannot compile.
+- The guide page's example and S3's `par` side are both that caller-side pattern.
 
 ## NDJSON S3 — the par-json-lines bench
 
-**Owns:** the new `bench/par-json-lines.ts`, its entry in [`bench/run.mjs`](../../bench/run.mjs) beside `par-alloc`, its row in [`bench/README.md`](../../bench/README.md)'s data-parallelism table, its size in the bench size list in `tests/run.js` (the `par-compute=4096,par-alloc=4096,…` line), its entries in the `tests/nish-cmp.js` lists that name `bench/par-alloc.ts`, its golden under `tests/self/goldens/checked/bench/`, and the Data parallelism tables of [`docs/BENCHMARKS.md`](../../docs/BENCHMARKS.md). Depends on S2.
+**Owns:** the new `bench/par-json-lines.ts`, its entry in [`bench/run.mjs`](../../bench/run.mjs) beside `par-alloc`, its row in [`bench/README.md`](../../bench/README.md)'s data-parallelism table, any `tests/run.js` list that names the data-parallel programs (the `par-compute=4096,par-alloc=4096,…` line near 14049 is a harness self-test's `--n`; add the program where that test enumerates them), its entries in the `tests/nish-cmp.js` lists that name `bench/par-alloc.ts`, its golden under `tests/self/goldens/checked/bench/`, and the Data parallelism tables, the Checksums row and the Commands lines of [`docs/BENCHMARKS.md`](../../docs/BENCHMARKS.md). Depends on S2.
 
 - One binary: `seq` decodes every record of a generated corpus (a fixed seed, a few hundred thousand records of mixed widths) in a loop; `par` does the same through `nish/json-lines`. Both print the same checksum, which the harness requires.
 - The tables are rewritten only by a run of every data-parallel kernel: `node bench/run.mjs --only par`. The row records the loop's time, the parallel time at the harness's thread count, the ratio and its band, the peak memory of both, and the commit `main` can reach (the `main` commit the branch grew from, as the harness stamps it).
