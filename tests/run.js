@@ -60890,7 +60890,7 @@ if (!only || "proto".includes(only)) {
   fs.mkdirSync(protoDir, { recursive: true })
   const fixtures = path.join(root, "tests", "proto")
   // strict: `nish proto` is no compile, and `--allow-panics` would be read as its argument
-  const proto = (args, cwd) => spawnSync(NISH, ["proto", ...args], { cwd: cwd ?? protoDir, encoding: "utf8" })
+  const proto = (args, cwd) => spawnSync(NISH, ["proto", ...args], { cwd: cwd ?? protoDir, encoding: "utf8", timeout: 60_000 })
   const goldens = spawnSync(process.execPath, [path.join(fixtures, "goldens.js"), "--nish", NISH], {
     encoding: "utf8",
   })
@@ -60921,6 +60921,17 @@ if (!only || "proto".includes(only)) {
     "proto: tests/link/net_proto_classes/classes.ts is what nish proto writes (--check exits 0)",
     classes.status === 0 && classes.stderr === "",
     shown(classes)
+  )
+  // tests/link/net_proto_getsum serves GetSum from classes generated from the
+  // interop job's own benchmark.proto; this holds them to that file.
+  const getsum = proto(
+    ["../../interop/grpc/benchmark.proto", "-o", "benchmark.ts", "--check"],
+    path.join(root, "tests", "link", "net_proto_getsum")
+  )
+  check(
+    "proto: tests/link/net_proto_getsum/benchmark.ts is what nish proto writes from tests/interop/grpc/benchmark.proto (--check exits 0)",
+    getsum.status === 0 && getsum.stderr === "",
+    shown(getsum)
   )
 
   const input = path.join(protoDir, "in.proto")
