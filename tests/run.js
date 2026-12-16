@@ -61934,7 +61934,10 @@ if (!only || "fnref_escape_join_heap".includes(only)) {
   const set = emit("through_set", source)
   const direct = emit(
     "direct",
-    source.replace(through, "keepIt(h.p, k)").replace(throughElement, "keepIt(ps[i % 2], k)")
+    source
+      .replace(through, "keepIt(h.p, k)")
+      .replace(throughElement, "keepIt(ps[i % 2], k)")
+      .replace("const uses: Use[]", "const _uses: Use[]")
   )
   check(
     "fnref_escape_join_heap: a field or element argument through the mixed set allocates what the direct call does",

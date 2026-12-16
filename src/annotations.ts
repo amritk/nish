@@ -1229,15 +1229,6 @@ export const rejectRangedIntegerName = (ctx: CheckContext, nameNode: Node, what:
   return true
 }
 
-/**
- * The type `info` names, resolved once. A second reference gets the memo, and
- * a reference reached from `info`'s own right-hand side is the cycle — caught
- * here rather than followed forever, the way `constants.ts` catches a constant
- * defined in terms of itself.
- *
- * A failed resolution clears the mark instead of memoising `T_ERROR`, so a
- * second use reports the same real error rather than a spurious cycle.
- */
 /** Whether a `type` alias takes type parameters (WP93 S1: only an alias of a function type may). */
 export const isGenericAlias = (info: AliasInfo): boolean => info.decl.children.length > 2
 
@@ -1291,6 +1282,15 @@ const instantiateAlias = (ctx: CheckContext, info: AliasInfo, written: Node, at:
   return resolved
 }
 
+/**
+ * The type `info` names, resolved once. A second reference gets the memo, and
+ * a reference reached from `info`'s own right-hand side is the cycle — caught
+ * here rather than followed forever, the way `constants.ts` catches a constant
+ * defined in terms of itself.
+ *
+ * A failed resolution clears the mark instead of memoising `T_ERROR`, so a
+ * second use reports the same real error rather than a spurious cycle.
+ */
 export const aliasType = (info: AliasInfo): i32 => {
   if (info.resolving) {
     info.home.error(info.decl, `Type alias \`${info.name}\` is defined in terms of itself`)

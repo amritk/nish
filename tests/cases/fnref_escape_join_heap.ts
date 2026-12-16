@@ -2,7 +2,7 @@
 // does not is admitted when `p` is read out of a field or an element: the
 // value is on the heap already, so the join has no stack place to take from
 // it. The same call with a fresh `new P(i)` is NL2736
-// (`reject_fnref_escape_join`).
+// (`reject_fnref_escape_join_heap_fresh`).
 class P {
   x: i32 = 0
   constructor(x: i32) {

@@ -1,0 +1,1 @@
+main.ts:7:6: error: Field `f` of `declare class S` has type `number`, whose width `--number-mode` chooses: a C struct field has one layout, so spell it `i32` or `f64`
