@@ -12,9 +12,10 @@
 //     --instructions
 //                 feed-cursor-walk's instructions per call under valgrind's
 //                 cachegrind on the build, the C cursor twin and their
-//                 THREADSAFE=2 pair: each run at 100 and at 1,100 calls, and
-//                 the difference over the 1,000 calls between, so start-up
-//                 and the open cancel; nothing is timed
+//                 THREADSAFE=2 pair, and open-close's and open-close-read's
+//                 on the build and a variant: each run at 100 and at 1,100
+//                 calls, and the difference over the 1,000 calls between, so
+//                 start-up and the open cancel; nothing is timed
 //     --rounds N  timed rounds, rounded up to a multiple of the number of
 //                 binaries and of 2 (default 12), after one uncounted
 //                 warm-up round
@@ -230,6 +231,11 @@ if (baseRev !== null) {
 // feed-cursor-row is feed-cursor-walk with each post's and author's columns
 // read by one Cursor.readRow call, each cursor's columns chosen by
 // Cursor.selectRow once, outside the timed loop, timed in the same rounds.
+// open-close-read is a request's read through two cursors: beginRead, a
+// table and an index cursor opened, one seek each, both closed, endRead.
+// open-close is the two opens and closes alone, inside one read transaction
+// opened before the timed loop, and reports ns per open + close pair
+// (`perRow`, `unit`). twin-cursor.c has no path for either (`noTwin`).
 // The walk-* workloads read N consecutive posts by rowid six ways (main.ts's
 // header): N = 20, and 5,000 for each -wide. Each width's six print one line
 // (`same`), and each reports ns per row (`perRow`). They time Cursor calls
@@ -288,6 +294,8 @@ const ALL_WORKLOADS = [
   { name: "feed-cursor-count", count: validate ? 50 : 10000, same: "feed", noTwin: true },
   { name: "feed-cursor-row", count: validate ? 50 : 10000, same: "feed", noTwin: true },
   { name: "feed-cursor", count: validate ? 50 : 10000, same: "feed", noTwin: true },
+  { name: "open-close-read", count: validate ? 50 : 20000, noTwin: true },
+  { name: "open-close", count: validate ? 50 : 20000, noTwin: true, perRow: 2, unit: "open+close" },
   ...walks(false),
   ...walks(true),
   { name: "notes-small", mode: "notes", db: "small", count: validate ? 50 : 20000, noRust: true },
@@ -815,12 +823,11 @@ if (instructions) {
   if (valgrind === null) {
     fail("--instructions needs valgrind on PATH")
   }
-  const w = WORKLOADS[byName.get("feed-cursor-walk")]
   const dir = path.join(outDir, "instructions")
   fs.mkdirSync(dir, { recursive: true })
-  /** What `bin` executes running `w` `count` times, and what it read. */
-  const counted = (bin, count) => {
-    const out = path.join(dir, `${path.basename(bin)}-${count}.cachegrind`)
+  /** What `bin` executes running `wl` `count` times, and what it read. */
+  const counted = (bin, wl, count) => {
+    const out = path.join(dir, `${path.basename(bin)}-${wl.name}-${count}.cachegrind`)
     const r = spawnSync(
       valgrind,
       [
@@ -828,7 +835,7 @@ if (instructions) {
         "--cache-sim=no",
         `--cachegrind-out-file=${out}`,
         bin,
-        w.name,
+        wl.name,
         db,
         String(count),
         ...(bin === exeVariant ? vfsVariant : []),
@@ -836,32 +843,61 @@ if (instructions) {
       { cwd: root, encoding: "utf8", env: {} }
     )
     if (r.status !== 0) {
-      fail(`cachegrind ${path.basename(bin)} ${w.name} failed (exit ${r.status})\n${r.stdout}${r.stderr}`)
+      fail(`cachegrind ${path.basename(bin)} ${wl.name} failed (exit ${r.status})\n${r.stdout}${r.stderr}`)
     }
-    const m = parsed(bin, w.name, r.stdout)
+    const m = parsed(bin, wl.name, r.stdout)
     const sum = fs.readFileSync(out, "utf8").match(/^summary: (\d+)$/m)
     if (sum === null) {
       fail(`no summary line in ${path.relative(root, out)}`)
     }
     return { instructions: Number(sum[1]), answer: `rows ${m[1]} checksum ${m[2]} count ${m[4]}` }
   }
+  const [lo, hi] = INSTRUCTION_COUNTS
+  const walk = byName.get("feed-cursor-walk")
   // What each side must read: `feed`'s line at the same count, from the
   // build, not counted.
-  const feed = WORKLOADS[byName.get(w.same)]
+  const w = WORKLOADS[walk ?? 0]
+  const feed = WORKLOADS[byName.get(w.same) ?? 0]
   const expected = (count) => runOnce(exe, { ...feed, count }).answer
-  const [lo, hi] = INSTRUCTION_COUNTS
-  console.log(`${w.name}: instructions per call under cachegrind, from ${lo} and ${hi} calls`)
-  const feedAt = [expected(lo), expected(hi)]
-  const walked = Number(/^rows (\d+)/.exec(feedAt[0])[1]) / lo
-  for (const k of cursorSide.filter((side) => side !== 1)) {
-    const [a, b] = [counted(bins[k], lo), counted(bins[k], hi)]
-    if (a.answer !== feedAt[0] || b.answer !== feedAt[1]) {
-      fail(`${labels[k]} printed ${a.answer} and ${b.answer}, not ${w.same}'s ${feedAt[0]} and ${feedAt[1]}`)
+  if (walk !== undefined) {
+    console.log(`${w.name}: instructions per call under cachegrind, from ${lo} and ${hi} calls`)
+    const feedAt = [expected(lo), expected(hi)]
+    const walked = Number(/^rows (\d+)/.exec(feedAt[0])[1]) / lo
+    for (const k of cursorSide.filter((side) => side !== 1)) {
+      const [a, b] = [counted(bins[k], w, lo), counted(bins[k], w, hi)]
+      if (a.answer !== feedAt[0] || b.answer !== feedAt[1]) {
+        fail(
+          `${labels[k]} printed ${a.answer} and ${b.answer}, not ${w.same}'s ${feedAt[0]} and ${feedAt[1]}`
+        )
+      }
+      const per = (b.instructions - a.instructions) / (hi - lo)
+      console.log(
+        `  ${labels[k].padEnd(12)} ${per.toFixed(0)} instructions/call, ${(per / walked).toFixed(1)}/walked row`
+      )
     }
-    const per = (b.instructions - a.instructions) / (hi - lo)
-    console.log(
-      `  ${labels[k].padEnd(12)} ${per.toFixed(0)} instructions/call, ${(per / walked).toFixed(1)}/walked row`
-    )
+  }
+  // open-close and open-close-read on the Nish sides (the build and a
+  // variant, not the copy), which must print the same line at each count.
+  for (const name of ["open-close", "open-close-read"]) {
+    const ow = WORKLOADS[byName.get(name) ?? -1]
+    if (ow === undefined) {
+      continue
+    }
+    const pairs = ow.perRow ?? 1
+    console.log(`${ow.name}: instructions per call under cachegrind, from ${lo} and ${hi} calls`)
+    let seen = null
+    for (const k of nishSide.filter((side) => side !== 1)) {
+      const [a, b] = [counted(bins[k], ow, lo), counted(bins[k], ow, hi)]
+      const line = `${a.answer} / ${b.answer}`
+      if (seen !== null && line !== seen) {
+        fail(`${labels[k]} printed ${line}, not ${seen}`)
+      }
+      seen = line
+      const per = (b.instructions - a.instructions) / (hi - lo)
+      console.log(
+        `  ${labels[k].padEnd(12)} ${per.toFixed(0)} instructions/call${pairs > 1 ? `, ${(per / pairs).toFixed(0)}/${ow.unit}` : ""}`
+      )
+    }
   }
   process.exit(0)
 }

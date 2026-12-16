@@ -1,6 +1,6 @@
 // The challenge's three queries through `nish/sqlite`, `count` calls each:
 //
-//   main <lookup|feed|feed-cursor-walk|feed-cursor-count|feed-cursor-row|feed-cursor|walk-*[-wide]|walk-seek-random|seek-near|count-near|count-random|notes|notesview|insert|insert-txn> <db> <count>
+//   main <lookup|feed|feed-cursor-walk|feed-cursor-count|feed-cursor-row|feed-cursor|open-close-read|open-close|walk-*[-wide]|walk-seek-random|seek-near|count-near|count-random|notes|notesview|insert|insert-txn> <db> <count>
 //
 // `bench/sqlite/run.mjs` builds it with `--link` (the speed profile) and runs
 // it beside `twin.c`, the same loop written against SQLite's own API. Each
@@ -20,6 +20,17 @@
 // - feed-cursor-walk: the same walk on one read transaction and four cursors
 //   opened once, before the timed loop, and closed after it, so a call is the
 //   seeks and steps alone. feed-cursor less it is what the per-call opens cost.
+// - open-close-read: a request's read, as a server that reads in one read
+//   transaction a request runs it: `beginRead`, a table cursor on `users`
+//   and an index cursor on `likes_post_id_idx` opened (`reopenCursor`, into
+//   two `Cursor`s made once), one seek on each (a user by an id drawn over 1
+//   to USERS, and the likes index at a post id drawn over 1 to POSTS), both
+//   closed, `endRead`. A hit folds the user's id and username and the first
+//   like's post id.
+// - open-close: the two opens and closes alone, on one read transaction
+//   opened before the timed loop: a call reopens `users` and
+//   `likes_post_id_idx` and closes both, with no seek, so it times the two
+//   open + close pairs and nothing else.
 // - feed-cursor-count: feed-cursor-walk with the 20 posts' likes counted in
 //   one call, `Cursor.countRange(minId, maxId, out)`: one seek and one walk of
 //   the likes index inside the adapter, instead of a seek and a `next` per
@@ -555,6 +566,50 @@ const feedByCursors = (db: Database, f: Fold): i32 => {
   return rows
 }
 
+/**
+ * One open-close-read call: `beginRead`, `users` and `likes` reopened, one
+ * seek on each from the xorshift state `x0`, both closed, `endRead`. Answers
+ * the next state; the rows found are added to `found[0]`, and a call that
+ * failed sets `found[1]`.
+ */
+const openCloseRead = (db: Database, users: Cursor, likes: Cursor, x0: u32, f: Fold, found: i32[]): u32 => {
+  let x: u32 = xorshift(x0)
+  const uid: i64 = toI64(x % toU32(USERS)) + 1
+  x = xorshift(x)
+  const pid: i64 = toI64(x % toU32(POSTS)) + 1
+  let ok: boolean =
+    db.beginRead().isOk() &&
+    db.reopenCursor(users, "users", "id,username,created_at").isOk() &&
+    db.reopenCursor(likes, "likes_post_id_idx", "post_id,rowid").isOk()
+  if (ok) {
+    const at = users.seekRowid(uid)
+    if (at.isOk() && at.value) {
+      found[0] += 1
+      f.add(toU32(uid))
+      ok = f.cursorText(users, 1)
+    } else {
+      ok = at.isOk()
+    }
+  }
+  ok = ok && likes.keyReset().isOk() && likes.keyI64(pid).isOk()
+  if (ok) {
+    const l = likes.seek(SEEK_GE)
+    if (l.isOk() && l.value) {
+      found[0] += 1
+      f.add(toU32(likes.columnI64(0)))
+    } else {
+      ok = l.isOk()
+    }
+  }
+  ok = users.close().isOk() && ok
+  ok = likes.close().isOk() && ok
+  ok = db.endRead().isOk() && ok
+  if (!ok) {
+    found[1] = 1
+  }
+  return x
+}
+
 /** The seeks a walk-seek-random call makes. */
 const SEEKS: i32 = 20
 
@@ -770,7 +825,7 @@ export const main = (): number => {
   const argc: i32 = toI32(process.argv.length)
   if (argc !== 4 && argc !== 5) {
     console.error(
-      "usage: main <lookup|feed|feed-cursor-walk|feed-cursor-count|feed-cursor-row|feed-cursor|walk-*[-wide]|walk-seek-random|seek-near|count-near|count-random|notes|notesview|insert|insert-txn> <db> <count> [vfs]"
+      "usage: main <lookup|feed|feed-cursor-walk|feed-cursor-count|feed-cursor-row|feed-cursor|open-close-read|open-close|walk-*[-wide]|walk-seek-random|seek-near|count-near|count-random|notes|notesview|insert|insert-txn> <db> <count> [vfs]"
     )
     return 2
   }
@@ -869,6 +924,45 @@ export const main = (): number => {
       }
     }
     t1 = monotonicNanos()
+  } else if (mode === "open-close-read" || mode === "open-close") {
+    // Two `Cursor`s made once and reopened every call, as a server keeps them:
+    // with no garbage collector, `openCursor` a call would allocate for good.
+    const users = new Cursor(0)
+    const likes = new Cursor(0)
+    const found: i32[] = [0, 0]
+    if (mode === "open-close-read") {
+      let x: u32 = 2463534242
+      t0 = monotonicNanos()
+      for (let i: i32 = 0; i < count; i += 1) {
+        found[1] = 0
+        x = openCloseRead(db, users, likes, x, f, found)
+        failed += found[1]
+      }
+      t1 = monotonicNanos()
+    } else {
+      if (db.beginRead().isErr()) {
+        return 2
+      }
+      t0 = monotonicNanos()
+      for (let i: i32 = 0; i < count; i += 1) {
+        const ok: boolean =
+          db.reopenCursor(users, "users", "id,username,created_at").isOk() &&
+          db.reopenCursor(likes, "likes_post_id_idx", "post_id,rowid").isOk() &&
+          users.close().isOk() &&
+          likes.close().isOk()
+        if (ok) {
+          found[0] += 2
+        } else {
+          failed += 1
+        }
+      }
+      t1 = monotonicNanos()
+      if (db.endRead().isErr()) {
+        failed += 1
+      }
+      f.add(toU32(found[0]))
+    }
+    rows = found[0]
   } else if (mode === "feed-cursor-walk" || mode === "feed-cursor-row" || mode === "feed-cursor-count") {
     const counted: boolean = mode === "feed-cursor-count"
     const byRow: boolean = mode === "feed-cursor-row"

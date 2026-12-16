@@ -126,7 +126,8 @@ array index and a generation compare) and locks the mutex the cursor read
 from its connection when it opened. The handle the thread's last call named
 skips the slot check: the adapter keeps that handle and its cursor object, per
 thread, and answers a call that names the same handle with one compare and one
-load. Only a slot check that finds a live cursor fills the pair, and
+load. Only a slot check that finds a live cursor, or an open that has just
+taken a slot for its cursor, fills the pair, and
 `unlocked_cursor_close` and `cursors_invalidate`, the only places a cursor slot
 is given back, clear it first, so the pair never names a freed cursor; the
 cleared pair answers handle 0 with no cursor, which is `SQLITE_MISUSE`.
@@ -188,6 +189,31 @@ made outside SQLite's locking, which a prepared statement does not catch
 either. A kept `KeyInfo` holds one reference (`sqlite3KeyInfoRef`), released
 at eviction and at `nishsqlite_close`, which frees it under the connection's
 mutex.
+
+A closed cursor's block (the cursor, its `BtCursor`, its key's `Mem`s, its
+`KeyInfo` reference and its buffers) is kept as its shape entry's one spare,
+and the next open answered from that entry takes it in place of an allocation
+([docs/sqlite-cursor.md](https://github.com/amritk/nish/blob/main/docs/sqlite-cursor.md#kept-shapes)).
+Its `BtCursor` is closed first, as before, so a spare holds no page and no
+place in the B-tree's cursor list. The open takes a new slot and handle for it
+from `slot_take`, so a reused block never brings back a handle: the handle it
+had before still answers `SQLITE_MISUSE`. A spare is kept only by the entry
+that built it, under the same `gen`, which moves on every time the entry is
+emptied or replaced, so a block of an evicted shape is freed, never handed to
+the shape that took its entry. An index cursor's key values are released
+when it closes, so a spare holds no key memory, and a copy or count buffer
+past 64 KiB is freed when the block is kept. `nishsqlite_close` frees every
+spare with the shapes, under the connection's mutex. A cursor opened in a
+write transaction has no entry and is freed at its close. "sqlite-link: a
+closed cursor's block is its shape's next open, with a new handle, no key
+memory kept, no stale shape and nothing leaked (AddressSanitizer,
+SQLITE_DEBUG)" (`tests/runtime/sqlite-cursor-reuse-test.c`) fails at step 13
+when `slot_give` stops moving a generation on, at step 74 (and at step 76,
+a seek through the wrong `KeyInfo`, with the spare check taken out) when the
+`gen` compare is removed or `gen` is not moved on, at step 82 when a kept
+shape is answered under another cookie, at step 37 when the key is not
+released, at step 63 when the buffer cap is removed, at step 19 when no block
+is kept, and aborts (LeakSanitizer) when `nishsqlite_close` leaves a spare.
 
 `beginRead` and `endRead` run their `BEGIN`, `PRAGMA main.schema_version`
 and `COMMIT` from statements prepared once per connection
