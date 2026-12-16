@@ -1,0 +1,28 @@
+{
+  "version": "0.70.0",
+  "date": "2026-12-16",
+  "tag": "v0.70.0",
+  "range": {
+    "from": "v0.69.0",
+    "to": "c2e9d8860"
+  },
+  "entries": [
+    {
+      "id": "wp93-s1-generic-function-type-aliases-so-a",
+      "type": "feat",
+      "scope": "checker",
+      "breaking": false,
+      "title": "WP93 S1 — generic function-type aliases, so a factory can store its function",
+      "body": "A type alias may now be generic when its body is a function type:\n`type Derive<C, T> = (ctx: C) => T`. Each use is instantiated like a\ngeneric class field's type, and a parameter typed through it is a stored\nWP51 reference, so a generic factory such as\n`computed<C, T>(rt, ctx, fn: Derive<C, T>)` can keep its function, with C\nand T inferred at the call. Every other generic alias (object, array,\nunion, nullable or alias body) is still refused with NL1054, and a\nduplicate type parameter is refused even in an alias nothing uses.\n\nA call through a mixed reference set (one member keeps a pointer argument,\nanother does not) is no longer refused with NL2736 when that argument is a\nfield or element read: the value is already on the heap, so the call\ndecides no allocation. A fresh `new` argument is still refused, and a check\npins that the field-read argument allocates as it would for a direct call.\n\nThe \"Cannot infer\" refusal now blames the argument that mentions the\nparameter that failed, not the first argument that mentions any.\n\nFixes #2410\nPart of #3286\n\nRefs: docs/wp93-closures.md\nTests: tests/cases/fnref_generic_alias, tests/cases/fnref_escape_join_heap, tests/cases/reject_type_alias_generic_*, tests/cases/reject_fnref_generic_alias_*\nVerified: pr-adversary 2 rounds, CI green",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "c2e9d88"
+      ],
+      "pr": 3287,
+      "author": "Redis Stasa",
+      "date": "2026-12-16"
+    }
+  ]
+}
