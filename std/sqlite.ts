@@ -913,7 +913,7 @@ const sqliteNegated = (n: i32): i32 => {
 }
 
 /** `countRange`'s counts, the first `m` of `io`, widened into `out`. */
-function countsWiden(io: i32[], m: i64, out: i64[]): void {
+const countsWiden = (io: i32[], m: i64, out: i64[]): void => {
   for (let i = 0; toI64(i) < m && i < io.length && i < out.length; i++) {
     out[i] = toI64(io[i])
   }
