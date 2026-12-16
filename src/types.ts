@@ -1469,7 +1469,7 @@ export class TypeTable {
    */
   llvmAbiType(type: i32, abi: i32): string {
     if (this.resultByValue(type)) {
-      return abi === ABI_PRIVATE ? RESULT_ARMS : "i64"
+      return abi === ABI_HOST ? "i64" : RESULT_ARMS
     }
     if (abi !== ABI_HOST && this.resultAllScalar(type)) {
       return RESULT_WIDE_ARMS
@@ -1511,7 +1511,7 @@ export class TypeTable {
    * than as the packed word or a pointer.
    */
   travelsAsArms(type: i32, abi: i32): boolean {
-    return this.passesResultByValue(type, abi) && (abi === ABI_PRIVATE || !this.resultByValue(type))
+    return abi !== ABI_HOST && this.passesResultByValue(type, abi)
   }
 
   /** The LLVM textual type. A nullable is its inner type: `null` is a pointer value, not a type. */
