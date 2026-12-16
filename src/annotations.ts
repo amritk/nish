@@ -1239,11 +1239,12 @@ export const isGenericAlias = (info: AliasInfo): boolean => info.decl.children.l
  * parameters bound, as a generic function's body is.
  */
 export const checkGenericAlias = (info: AliasInfo): void => {
-  const params = info.decl.children[2].children
-  for (let i: i32 = 0; i < params.length; i++) {
+  const list = info.decl.children[2]
+  for (let i: i32 = 0; i < list.children.length; i++) {
+    const param = list.children[i]
     for (let j: i32 = 0; j < i; j++) {
-      if (params[j].text === params[i].text) {
-        info.home.error(params[i], `Duplicate type parameter \`${params[i].text}\``)
+      if (list.children[j].text === param.text) {
+        info.home.error(param, `Duplicate type parameter \`${param.text}\``)
         return
       }
     }
@@ -1273,14 +1274,13 @@ const instantiateAlias = (ctx: CheckContext, info: AliasInfo, written: Node, at:
     )
   }
   const bindings = new StringMap()
-  let i = 0
-  while (i < params.length && i < written.children.length) {
-    const arg = resolveType(written.children[i], ctx)
+  for (let k: i32 = 0; k < written.children.length && k < info.decl.children[2].children.length; k++) {
+    const name = info.decl.children[2].children[k].text
+    const arg = resolveType(written.children[k], ctx)
     if (arg === T_ERROR) {
       return T_ERROR
     }
-    bindings.set(params[i].text, arg)
-    i = i + 1
+    bindings.set(name, arg)
   }
   if (info.resolving) {
     info.home.error(info.decl, `Type alias \`${info.name}\` is defined in terms of itself`)
