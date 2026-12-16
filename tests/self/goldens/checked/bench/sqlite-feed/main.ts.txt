@@ -764,6 +764,13 @@ function sqliteNegated(n: i32): i32 -> @nish.sqliteNegated
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0
   local +0:9 m: i32 (const)
+function countsWiden(io: i32[], m: i64, out: i64[]): void -> @nish.countsWiden
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  pointer io: size=0 writesThrough=false captured=false
+  pointer out: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local -1:12 i: i32 (let)
 function Cursor.constructor(this: Cursor, handle: i32): void -> @nish.Cursor.constructor [exported constructor]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
   escaping: handle
@@ -878,21 +885,25 @@ function Cursor.seek(this: Cursor, op: i32): Result<boolean, i32> -> @nish.Curso
   callee +0:12 moved -> @nish.moved
   callee +0:18 nishsqlite_cursor_seek -> @nishsqlite_cursor_seek
 function Cursor.countRange(this: Cursor, lo: i64, hi: i64, out: i64[]): Result<i32, i32> -> @nish.Cursor.countRange [exported method]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=12
-  sharedWrite: +0:18
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=12
+  sharedWrite: +0:20
   escaping: hi lo
-  calls: nish.sqliteNegated nish_panic nishsqlite_cursor_count_range nishsqlite_cursor_counts_into
+  calls: nish.countsWiden nish.sqliteNegated nishsqlite_cursor_count_range nishsqlite_cursor_counts_into
   pointer this: size=24 writesThrough=true captured=false
-  pointer out: size=0 writesThrough=true captured=false
-  stackSites=2 stackLocals=0
-  local -8:11 n: i32 (const)
-  callee -8:20 nishsqlite_cursor_count_range -> @nishsqlite_cursor_count_range
-  callee -5:18 sqliteNegated -> @nish.sqliteNegated
-  local -1:9 io: i32[] (let)
-  local +0:9 m: i64 (let)
-  callee +0:18 nishsqlite_cursor_counts_into -> @nishsqlite_cursor_counts_into
-  callee +4:11 nishsqlite_cursor_counts_into -> @nishsqlite_cursor_counts_into
-  local +6:14 i: i32 (let)
+  pointer out: size=0 writesThrough=true captured=false passedTo=nish.countsWiden#2 nish.countsWiden#2
+  stackSites=3 stackLocals=0
+  local -9:11 n: i32 (const)
+  callee -9:20 nishsqlite_cursor_count_range -> @nishsqlite_cursor_count_range
+  callee -6:18 sqliteNegated -> @nish.sqliteNegated
+  local -1:11 io: i32[] (const)
+  local +0:11 m: i64 (const)
+  callee +0:20 nishsqlite_cursor_counts_into -> @nishsqlite_cursor_counts_into
+  local +2:13 len: i32 (const)
+  local +4:15 grown: i32[] (const)
+  local +6:15 g: i64 (const)
+  callee +6:24 nishsqlite_cursor_counts_into -> @nishsqlite_cursor_counts_into
+  callee +7:9 countsWiden -> @nish.countsWiden
+  callee +11:5 countsWiden -> @nish.countsWiden
 function Cursor.record(this: Cursor, buf: u8[]): Result<i32, i32> -> @nish.Cursor.record [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true returnDeref=12
   sharedWrite: +0:20
@@ -2843,7 +2854,7 @@ function Feed.constructor(this: Feed, recent: Cursor, posts: Cursor, users: Curs
   callee +18:21 new Rec -> @Rec.constructor
   callee +19:21 new Rec -> @Rec.constructor
 function Feed.countLikes(this: Feed, id: i64): i64 -> @Feed.countLikes [method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.Cursor.countRange
   escaping: id
   calls: nish.Cursor.countRange

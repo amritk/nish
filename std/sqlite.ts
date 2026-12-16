@@ -912,6 +912,13 @@ const sqliteNegated = (n: i32): i32 => {
   return m + 1
 }
 
+/** `countRange`'s counts, the first `m` of `io`, widened into `out`. */
+function countsWiden(io: i32[], m: i64, out: i64[]): void {
+  for (let i = 0; toI64(i) < m && i < io.length && i < out.length; i++) {
+    out[i] = toI64(io[i])
+  }
+}
+
 /**
  * A B-tree cursor on a table or index, which reads rows without a statement.
  * Columns count from 0 in the order `openCursor` named them. A call on a
@@ -1145,17 +1152,21 @@ export class Cursor {
       return Err(sqliteNegated(n))
     }
     // The span's counts, as i32s (each is at most `n`), into `countIo`,
-    // grown once to the longest span asked, then widened into `out`.
-    let io: i32[] = this.countIo
-    let m: i64 = nishsqlite_cursor_counts_into(this.handle, io, toU64(io.length))
+    // grown once to the longest span asked, then widened into `out`. Each
+    // count passed to C is its own buffer's length, read from a `const`.
+    const io: i32[] = this.countIo
+    const m: i64 = nishsqlite_cursor_counts_into(this.handle, io, toU64(io.length))
     if (m > toI64(io.length) && m <= toI64(out.length)) {
-      io = new Array<i32>(toI32(m))
-      this.countIo = io
-      m = nishsqlite_cursor_counts_into(this.handle, io, toU64(io.length))
+      const len: i32 = toI32(m)
+      if (len > 0) {
+        const grown: i32[] = new Array<i32>(len)
+        this.countIo = grown
+        const g: i64 = nishsqlite_cursor_counts_into(this.handle, grown, toU64(grown.length))
+        countsWiden(grown, g, out)
+      }
+      return Ok(n)
     }
-    for (let i = 0; toI64(i) < m && i < io.length && i < out.length; i++) {
-      out[i] = toI64(io[i])
-    }
+    countsWiden(io, m, out)
     return Ok(n)
   }
 
