@@ -5363,6 +5363,37 @@ if (dealtHere("fnref")) {
   } else {
     check("fnref_wide_table: the speed IR has `op7`'s slot and `pick(10)`'s call to forge", false, emitted.stderr + ir)
   }
+  // On wasm32 the same set lowers to the same table: the IR masks the tag with
+  // 15 and loads from `.tab`, and clang at -O0 (where the dispatcher is not
+  // inlined into callers that pass a constant tag) keeps `i32.and` and one
+  // `call_indirect` in the dispatcher's body.
+  const wasmLl = path.join(wideDir, "fnref_wide_table.wasm32.ll")
+  const wasmEmitted = spawnNish(
+    [path.join(casesDir, "fnref_wide_table.ts"), "--target", "wasm32", "--no-warn-performance", "-o", wasmLl],
+    { cwd: root, encoding: "utf8", timeout: 120000 }
+  )
+  const wasmIr = wasmEmitted.status === 0 ? fs.readFileSync(wasmLl, "utf8") : ""
+  const wasmAsm =
+    wasmIr === ""
+      ? wasmEmitted
+      : spawnSync("clang", ["-O0", "-S", "-Wno-override-module", "--target=wasm32-wasi", wasmLl, "-o", "-"], {
+          encoding: "utf8",
+          maxBuffer: 64 * 1024 * 1024,
+          timeout: 120000,
+        })
+  const asmText = wasmAsm.status === 0 ? wasmAsm.stdout : ""
+  const bodyAt = asmText.indexOf("\n$ref.0.fr1.i32.i32.0:")
+  const body = bodyAt < 0 ? "" : asmText.slice(bodyAt, asmText.indexOf("end_function", bodyAt))
+  check(
+    "fnref_wide_table: on wasm32 the i32 set masks its tag and makes one call_indirect through its table",
+    /^@\$ref\.0\.fr1\.i32\.i32\.0\.tab = internal unnamed_addr constant \[16 x /m.test(wasmIr) &&
+      /%tab\.i = and i32 %\$t, 15\n/.test(wasmIr) &&
+      /i32\.const\s+15\n/.test(body) &&
+      /\bi32\.and\b/.test(body) &&
+      body.includes("$ref.0.fr1.i32.i32.0.tab") &&
+      (body.match(/call_indirect/g) ?? []).length === 1,
+    wasmIr === "" ? shown(wasmEmitted) : body || shown(wasmAsm)
+  )
 }
 
 // ---- The link profile of a `tests/link` program (WP5) -------------------------

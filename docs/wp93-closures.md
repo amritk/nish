@@ -39,11 +39,21 @@ table and an indirect call and ships the table
   `string` set is a `switch`).
 - **The debug profile still traps.** Its tag check runs before the table load
   and panics on a tag outside the set, as it did before the `switch`.
-- **wasm32** lowers the same IR to a `call_indirect` through the set's
-  constant segment.
+- **wasm32 gets the same table.** The IR has the same `[16 x …]` constant
+  and `and i32 %$t, 15`, and the dispatcher's body is an `i32.and`, a load
+  from the table and one `call_indirect`. "fnref_wide_table: on wasm32 the
+  i32 set masks its tag and makes one call_indirect through its table" pins
+  both, compiling the case with `--target wasm32` and its IR with clang at
+  `-O0` for `wasm32-wasi`; at `-O2` clang inlines the case's dispatchers into
+  callers whose tags are constants, so no `call_indirect` is left to see.
 
 The escape facts the checker joins over a set are computed before emit and
 read nothing the lowering changes.
+
+Open: `docs/cookbook/fnref-wide-table.ts` is the snippet for an IR cookbook
+entry, but `docs/IR_COOKBOOK.md` has no `fnref-wide-table` marker yet, so
+`docs/cookbook/regen.sh` skips it with a warning. Adding the marker is a hand
+edit of a file outside this stage's, left for a follow-up.
 
 ### The bench
 
@@ -61,8 +71,11 @@ read nothing the lowering changes.
   loop lands at ind's addresses. `placement` is `|ship/shipat − 1|`, the move
   code placement alone makes in the same IR.
 
-Every side calls the shipped dispatcher; the driving loop over the stream is
-the bench's own. Streams: one member (mono), a 1,024-draw periodic pattern, a
+`base`, `ship` and `shipat` call the dispatcher their compiler emitted. Three
+pieces are the bench's own, not a compiler's: `ind`'s mutable table and its
+constructor, the K=8 table (`tabled()` in `run.mjs`), and §7.4's indirect
+call site (`s74Indirect()`). The driving loop over the stream is the bench's
+own on every side. Streams: one member (mono), a 1,024-draw periodic pattern, a
 2^20-draw aperiodic one, and a signals graph's propagation order. The A-vs-A
 band is a byte-identical copy of one side against it (`base16copy`, and
 `directcopy` for the set-of-one rows).
@@ -71,8 +84,12 @@ band is a byte-identical copy of one side against it (`base16copy`, and
 
 Intel Xeon @ 2.30GHz, 4 threads. Best and median of 7 interleaved rounds,
 10^8 calls a run. The bench code is this stage's (main reaches it as this
-PR's squash commit). The base is nish 0.68.0, the seed. The tables give best
-ns/call, ratios of bests, and each side's median ms.
+PR's squash commit). The base is nish 0.68.0 (tag `v0.68.0`, commit
+`f98deddadc88`), the seed when the run was made. The tables give best
+ns/call, ratios of bests, and each side's median ms. `max spread` is the
+largest `(max − min) / min` over the rounds of that row's four sides; the
+bench at this commit does not print each side's own spread, and the run was
+not repeated to add it.
 
 #### mono (A-vs-A 0.6%)
 
@@ -126,35 +143,52 @@ ns/call, ratios of bests, and each side's median ms.
 
 ### What the run says
 
-- **Against the indirect call, the table holds where placement is matched.**
-  K=8 is still a `switch` and is not compared here. At K = 16, 32 and 64,
-  shipat/ind is at most 1 + the stream's band in every cell: the largest are
-  1.044 (periodic, band 29.1%), 1.006 (aperiodic, band 0.7%) and 1.010
-  (signals, band 2.8%). At the linker's own placement, ship/ind misses three
-  cells: periodic K=64 at 1.392, aperiodic K=16 at 1.011 and signals K=16 at
-  1.029. In each of those rows the placement column is at least as large as
-  the miss (36.2%, 0.4% and 1.9%). ship16 and ind16 run byte-identical
-  loops at different addresses, so these misses are where the code lands,
-  not what it does. Periodic's 29.1% band is that same effect, seen in a
-  byte-identical copy of base16.
+- **The gate is not met for the shipped code in three cells.** The goal is a
+  call that never costs more than the indirect call on the same stream. At
+  K = 16, 32 and 64, ship/ind is past 1 + the stream's band in three cells:
+  periodic K=64 at 1.392, aperiodic K=16 at 1.011 and signals K=16 at 1.029.
+  Each splits as ship/shipat × shipat/ind: 1.362 × 1.022 = 1.392,
+  1.004 × 1.006 ≈ 1.011 and 1.019 × 1.010 ≈ 1.029. The placement factor is
+  the larger part of the periodic and signals misses; on aperiodic the two
+  factors, 0.4% and 0.6%, are each inside the stream's 0.7% band. Every
+  shipat/ind at K ≥ 16 is within 1 + its stream's band (the largest are 1.044 on periodic, 1.006 on aperiodic and
+  1.010 on signals), so the evidence points at where the linker put the
+  code, not at what it does: ship16 and ind16 run byte-identical loops at
+  different addresses. That is a reason, not a pass. The three cells are
+  recorded as unmet.
+- **The periodic stream cannot settle the gate.** Its A-vs-A band is 29.1%,
+  a byte-identical copy of base16 against base16, and its base column is
+  not monotone in K (2.820, 1.628, 2.022 ns/call at K = 16, 32, 64). A ratio
+  on it within 29.1% of 1 does not separate two sides.
 - **The `switch` is faster on a periodic stream and slower on a random one.**
   base/ship is 0.30 to 0.49 on periodic at K ≥ 16: the branch predictor
   learns a 1,024-draw pattern over direct branches better than over one
   indirect call. On aperiodic, base/ind is 1.061 to 1.094 at K ≥ 16, past
   its 0.7% band, so the `switch` costs more than the indirect call there. On
-  signals at K = 32 and 64 it costs 4 to 5% more. The table meets "never
-  more than the indirect call" on every stream; the `switch` does not. The
-  table is the lowering that holds that bound, and it gives up periodic's
-  gain to do so.
-- **A set of one is 4 to 7% faster than a direct call, not within ±3%.** The
-  two loops differ: LLVM strength-reduced the multiply in k1's loop and not
-  in direct's. It costs no more than the direct call on every stream.
-- **§7.4 is unchanged.** The serial and array ratios are 1.022 and 0.984.
-  The earlier S2 run measured 1.020 and 0.983.
+  signals at K = 32 and 64 it costs 4 to 5% more.
+- **Shipping the table departs from the plan's rule.** The plan says that if
+  no K crosses on every stream, the `switch` stays. No K does: the `switch`
+  wins on periodic. The table ships anyway because the stage's goal is the
+  bound "never more than the indirect call", and the `switch` breaks it on
+  aperiodic at every K ≥ 16 by 6.1 to 9.4%, nine to thirteen times that
+  stream's band, while the table's own misses on aperiodic and signals are
+  1.1% and 2.9%. The cost is periodic's gain, given up.
+- **A set of one does not meet the ±3% gate.** k1/direct is 0.931 to 0.957:
+  4 to 7% faster than a direct call, outside ±3% on the fast side. It costs
+  no more than the direct call on every stream. Why it is faster was not
+  established.
+- **§7.4.** The indirect call against the known one is 1.022 on the serial
+  shape and 0.984 on the array shape, against A-vs-A bands of 0.1% and 0.0%:
+  2.2% more on one, 1.6% less on the other.
 
-Reproduce, from `main`:
+Reproduce, from `main`, with nish 0.68.0 as the base:
 
 ```sh
 npm run build
+bash scripts/fetch-seed.sh 0.68.0
 node bench/wp93-dispatch/run.mjs --rounds 7 --base build/seed/bin/nish
 ```
+
+`fetch-seed.sh 0.68.0` is a no-op when the seed is already 0.68.0; once a
+later release is the seed, it fetches 0.68.0 again. Any other `--base`
+compares against that compiler instead.
