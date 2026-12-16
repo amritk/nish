@@ -1239,3 +1239,47 @@ export const putDecimalI64 = (dst: u8[], at: i32, v: i64): i32 => {
   bytesPutDigits32(dst, k, toU32(rest))
   return end
 }
+
+import { bitmask, eq, loadU8x16, splatU8x16 } from "nish:simd"
+
+/**
+ * The index of the first `byte` in `b[from, to)`, or -1 when there is none.
+ * `from` and `to` are clamped into `[0, b.length]`; an empty range answers -1.
+ *
+ * The search compares sixteen bytes at a time with `nish:simd` and the last
+ * fewer than sixteen one at a time. Each lane-wise load sits behind a length
+ * test `src/bounds.ts` proves, so the function has no unproven panic site and
+ * a `--deny-panics` caller needs no opt-out. Variable-time, as `skipBlank` is:
+ * it is for text, never for secret data.
+ *
+ * @param b the bytes to search; they are not changed
+ * @param byte the byte to find
+ * @param from the first index searched
+ * @param to one past the last index searched
+ * @returns the index of the first match, or -1
+ */
+export const indexOfByte = (b: u8[], byte: u8, from: i32, to: i32): i32 => {
+  const end: i32 = bytesRunEnd(b, to)
+  let i: i32 = bytesRunStart(from, end)
+  const needle = splatU8x16(byte)
+  // `end` is never past `b.length`, so only the tests against `end` can fail.
+  // The one against `b.length` is what proves the load's lanes in range and
+  // `i + lane` free of overflow; `end >= 16` is what proves `end - 16` is: the
+  // provers do not see what `bytesRunEnd` answers.
+  while (i >= 0 && i <= toI32(b.length) - 16 && end >= 16 && i <= end - 16) {
+    // One bit per match among these sixteen bytes, lowest lane first.
+    const bits: i32 = bitmask(eq(loadU8x16(b, i), needle))
+    if (bits !== 0) {
+      // The mask keeps the lane in a range the overflow prover can see.
+      return i + (Math.ctz32(bits) & 15)
+    }
+    i += 16
+  }
+  while (i >= 0 && i < end && i < toI32(b.length)) {
+    if (b[i] === byte) {
+      return i
+    }
+    i += 1
+  }
+  return -1
+}
