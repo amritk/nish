@@ -18117,12 +18117,15 @@ siblings
   (`tests/cases/math_bitcount64`, `tests/cases/deny_panics_mask`,
   `deny_panics_i32_mask_const`, `deny_panics_charcode`); every other
   one is checked (`tests/cases/panics_overflow`). In a loop whose passes are
-  bounded (see `index` above), a counter only raised, by fixed steps, stays
-  within its entry value plus the passes times the sum of its steps in one
-  pass, so `count + 1` after the loop fits
-  (`tests/cases/arr_bounds_counter_per_pass`); a loop bounded only by an
-  `i32` whose upper bound is not known, which allows about 2^31 passes,
-  bounds no counter (`arr_bounds_counter_twice`). A `nish:unsafe`
+  bounded (see `index` above: the top of `X`, plus one for `<=`, less `i`'s
+  floor on entry), a local the body moves by fixed steps stays within its
+  entry range widened by the passes times its raises in one pass above and
+  its lowerings in one pass below; each end is kept while it stays in
+  `[0, 2^31 - 2]`, and an upper end there lets `count + 1` after the loop
+  fit. `i < limit` with an `i32` `limit` and `i` from 1 allows 2^31 - 2
+  passes, so a counter raised once a pass from 0 is proven
+  (`tests/cases/arr_bounds_counter_per_pass`) and one raised twice a pass is
+  not (`arr_bounds_counter_twice`). A `nish:unsafe`
   `wrappingAdd`, `wrappingSub` or `wrappingMul` is checked nowhere and is not
   a site
 
