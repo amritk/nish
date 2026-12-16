@@ -1,7 +1,8 @@
 # WP72: gRPC over the HTTP/2 server
 
-**Status: S1 to S6 built; S6, streaming calls, is §7, on the façade's
-streaming request bodies (S6a).** §1's table is the state
+**Status: S1 to S7 built; S6, streaming calls, is §7, on the façade's
+streaming request bodies (S6a); S7 lets `nish proto` read stream methods
+and pins the acceptance gaps.** §1's table is the state
 when the package was proposed, at `f2b8933f`; the stages in §5 say what each
 one added.
 
@@ -144,7 +145,7 @@ row, and with a guide page under `docs/guide/` and its route.
   on a TLS listener and an h2c one and caps every call's deadline at 1 s
   (`CAP_MS`). `tests/interop/grpc/check.sh` calls it from
   `tests/interop/grpc/benchmark.proto`, since the server offers no reflection.
-  It runs twelve checks on each listener, and the job fails on any one:
+  It runs thirteen checks on each listener, and the job fails on any one:
 
   - grpcurl's GetSum 2 + 3 answers `{"result": 5}`, and -5 + 3 answers `-2`;
   - Denied ends PERMISSION_DENIED with the message `no 100% é`, decoded from
@@ -155,7 +156,8 @@ row, and with a guide page under `docs/guide/` and its route.
     grpc-go's own timeout (two checks: the status, then the time);
   - SumAll sums three streamed requests to 5; Count answers 7 8 9 in order,
     and 200 replies of 4 KiB padding, 0 to 199 in order, past one HTTP/2
-    window; Echo answers each request's sum, 3 then 11;
+    window; Echo answers each request's sum, 3 then 11, and its first reply
+    reaches grpcurl before grpcurl's stream ends;
   - ghz makes 2000 GetSum calls, 10 at a time, and every one is OK. It is a
     stability check: no throughput is recorded;
   - ghz makes 300 Missing calls on its one connection, and every one is
@@ -174,6 +176,13 @@ row, and with a guide page under `docs/guide/` and its route.
   (`HttpServer.streamBody`, `consume`).
 - **S6:** streaming calls, client, server and both, on S6a's bodies and the
   façade's repeated writes: §7.
+- **S7:** `nish proto` reads a `.proto` with stream methods
+  ([wp72-proto-classes.md](wp72-proto-classes.md)); `link/net_proto_getsum`
+  serves GetSum from the classes it writes; the bounds the records named no
+  test for are pinned (`link/net_grpc_buffer` for GR-7,
+  `link/net_http_server_stream_freed` for a held stream's entry, the
+  `maxMessage` checks for PB-6); and `tests/interop/grpc/check.sh` shows a
+  bidirectional reply before grpcurl's stream ends.
 
 ## 6. Decisions
 
