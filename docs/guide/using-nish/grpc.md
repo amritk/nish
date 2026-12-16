@@ -446,6 +446,7 @@ read each message `next` hands you with a generated class:
 const req = new SumRequest();
 if (!req.decode(new ProtoReader(grpc.messageBytes(r), grpc.messageStart(r), grpc.messageEnd(r)))) {
   grpc.fail(r, GRPC_INVALID_ARGUMENT, "bad SumRequest");
+  return;
 }
 ```
 

@@ -276,6 +276,19 @@ per request. `tests/run.js` runs `tests/link/net_http_server/deep.ts` under
 a 512 KiB stack: "net_http_server_deep: twenty-five thousand pipelined
 OPTIONS * behind a held request are answered on a 512 KiB stack".
 
+## Not pinned
+
+These are read from the code; no check fails when they are taken out.
+
+- HTTPSRV-19: that the entry a reset or lost stream gives back takes its
+  body buffer with it, for the next request on that entry to reuse. The
+  entry's return is pinned (`link/net_http_server_stream_freed`); the
+  buffer's reuse is untested.
+- HTTPSRV-20: that a peer which sends a streamed request's head and then
+  nothing holds at most one stream window of body for the program. No check
+  holds a head-only stream; the bound is untested, read from the flow
+  control.
+
 ## Notes
 
 These hold and are recorded so an audit need not rediscover them.

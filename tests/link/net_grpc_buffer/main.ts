@@ -17,14 +17,13 @@
 //
 // The buffer is the gRPC layer's, the same over every carrier, so h2c alone
 // carries it.
-import { netAddress, netRead, netWrite, tcpConnect } from "nish:net"
+import { netAddress, netLocalPort, netRead, netWrite, tcpConnect, tcpListen } from "nish:net"
 import { Suite } from "nish/testing"
 import { GRPC_CALL, GRPC_END, GRPC_MESSAGE, GRPC_MORE, GRPC_OK, GrpcLimits, GrpcServer } from "nish/net/grpc"
 import { HttpServer, HttpServerLimits, HttpServerRequest } from "nish/net/http-server"
 import { H2_FLAG_END_STREAM, http2WriteData } from "nish/net/http2-frame"
 import { Http2Config } from "nish/net/http2"
 import { RouteHandle, Router, RouterLimits } from "nish/net/router"
-import { tcpListen, netLocalPort } from "nish:net"
 import { FrameLog, NO_PAD, Wire, ZERO } from "../net_http2/peer"
 
 /** What `netRead` answers when nothing is waiting. */
