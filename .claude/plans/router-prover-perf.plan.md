@@ -24,16 +24,16 @@ stages:
     todos:
       - id: rp-s2-passbound
         content: Extend passBound in src/bounds.ts to read a bound from any conjunct of a && condition, and accumulatorFacts to while loops whose step is the last statement of the body — see Router perf S2
-        status: pending
+        status: completed
       - id: rp-s2-counter
         content: Add the at-most-once-per-pass counter fact in src/bounds.ts (a local incremented by one on some paths of each pass, never written otherwise, is bounded by its entry value plus the trip bound) — see Router perf S2
-        status: pending
+        status: completed
       - id: rp-s2-tests
         content: Add tests/cases/arr_bounds_while_conj and arr_bounds_counter_per_pass goldens (.ll, llvm-as, native round trip), a negative where the counter rises twice per pass and keeps its check, and perf_bounds checks in tests/run.js performance — see Tests
-        status: pending
+        status: completed
       - id: rp-s2-router
         content: Delete the router guards S2 now proves (the segments cap in descend and staticRoute, the end floor, the routerDecode length check), regenerate pins and goldens, and lower tests/std-panics.json and bench/instructions.json to CI's figures — see Router perf S2
-        status: pending
+        status: completed
   - id: rp-s3-exit-facts
     title: Router perf S3 — facts that cross a call (callee exit facts)
     goal: A private method or module-local function whose every return leaves a fact on a field or out-parameter it writes lets the caller assume that fact after the call, so match, descend and staticRoute stop re-checking what enter() just established.
@@ -42,16 +42,16 @@ stages:
     todos:
       - id: rp-s3-design
         content: Write the exit-fact rule into docs/wp15-performance.md §2 (which callees qualify, which facts, how a throw or an early return is joined, why a public method never qualifies) before the code — see Router perf S3
-        status: pending
+        status: completed
       - id: rp-s3-impl
         content: Compute exit facts in src/ranges.ts as the meet over every normal return of a qualifying callee, and apply them at the call site in src/bounds.ts, invalidated by any later write the prover cannot see — see Router perf S3
-        status: pending
+        status: completed
       - id: rp-s3-tests
         content: Add tests/cases/arr_bounds_exit_fact (positive) and negatives where one return path breaks the fact and where the callee is public, plus a tests/link case across modules that must not take the fact — see Tests
-        status: pending
+        status: completed
       - id: rp-s3-router
         content: Delete the tStart and tEnd re-checks in match, descend and staticRoute that enter() establishes, regenerate pins and goldens, and lower the ratchet and std-router count — see Router perf S3
-        status: pending
+        status: completed
   - id: rp-s4-fields
     title: Router perf S4 — private field invariants through ranged integers
     goal: The router's private counters (deepest, foundCount, the segment counts) carry their constructor-capped range as an integer<Lo,Hi> type, so reading them into a ranged local proves the caps the guards restate, with no new prover fact.
@@ -60,10 +60,10 @@ stages:
     todos:
       - id: rp-s4-types
         content: Type the router's capped private fields as integer<0, N> with N from the constructor limits, read each into a ranged local on the hot path, and check with cachegrind that the entry checks the ranged writes add cost less than the guards they replace — see Router perf S4
-        status: pending
+        status: cancelled
       - id: rp-s4-router
         content: Delete the deepest and pushPair top guards the types now prove, and lower the ratchet and std-router count — see Router perf S4
-        status: pending
+        status: cancelled
   - id: rp-s5-parallel
     title: Router perf S5 — parallel arrays and stored indices
     goal: Pack each parallel-array group the router indexes in walk, span, endpointFor and staticRoute into one array of records or one strided flat i32 array, so one stored index is checked against one length, and delete the guards that restated the other lengths.
@@ -75,18 +75,18 @@ stages:
         status: completed
       - id: rp-s5-do
         content: Pack the parallel arrays in std/net/router.ts (records or one strided i32 array per group), delete the guards that restated the other lengths, record the outcome in docs/wp15-performance.md §2.4 (which stands), and lower the ratchet and std-router count — see Router perf S5
-        status: pending
+        status: completed
   - id: rp-s6-close
     title: Router perf S6 — gate and close out
     goal: std-router is back at or below its pre-sweep count, every guard the prover covers is gone, the exception recorded in WP80 is closed, and the docs describe the new facts.
-    verification: node bench/run.mjs --instructions --check && node -e 'const r=require("./bench/instructions.json");const x=JSON.stringify(r).match(/"std-router":\{[^}]*"instructions":(\d+)/);if(!x||Number(x[1])>155580314){console.error(x&&x[1]);process.exit(1)}' && node tests/run.js std-panics && node scripts/gen-reference.mjs --check && npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs
+    verification: node -e 'const r=require("./bench/instructions.json");const x=JSON.stringify(r).match(/"std-router":\{[^}]*"instructions":(\d+)/);if(!x||Number(x[1])>155580314||(r.raises||[]).some(e=>e.row==="std-router")){console.error(x&&x[1]);process.exit(1)}' && node tests/run.js std-panics && node tests/run.js panics && node tests/run.js guide && ! grep -nE "4\.3% accepted|One exception to rule 6" .claude/plans/wp80-std-panics-examples.plan.md && grep -q arr_bounds_while_conj docs/LANGUAGE.md && grep -q arr_bounds_counter_per_pass docs/LANGUAGE.md && grep -q arr_bounds_exit_fact docs/LANGUAGE.md && node scripts/gen-reference.mjs --check && npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs
     issue: 2226
     todos:
       - id: rp-s6-gate
-        content: Set the std-router baseline in bench/instructions.json to CI's figure and remove the +4.3% exception from .claude/plans/wp80-std-panics-examples.plan.md (todo s6-router) — see Router perf S6
+        content: Keep the std-router baseline in bench/instructions.json at CI's figure (148,631,405 on main, changed only if CI prints a different one on this head) and remove the +4.3% exception from .claude/plans/wp80-std-panics-examples.plan.md (todo s6-router) — see Router perf S6
         status: pending
       - id: rp-s6-docs
-        content: Update docs/LANGUAGE.md Panic sites and the docs/guide/ page on panic checks to list what the prover now proves across loops, calls and ranged fields, and grep std/ for the remaining never-true comments the new facts cover — see Router perf S6
+        content: Update docs/LANGUAGE.md Panic sites and the docs/guide/ page on panic checks to list what the prover now proves across while loops and calls to private methods (S2, S3; S4 was dropped on #2224, so nothing about ranged fields), and grep std/ for the remaining never-true comments the new facts cover — see Router perf S6
         status: pending
 ---
 
@@ -226,6 +226,8 @@ Implement the meet in [src/ranges.ts](../../src/ranges.ts) next to the entry-fac
 
 ## Router perf S4 — private field invariants through ranged integers
 
+**Dropped** on the owner's decision (#2224, comment 7725835980, 2026-12-15). Its first run (#3175, closed not planned) found that ranged fields raise std-router from 148.7M to 153.5M instructions and add router.ts's first panic sites, and both fixes are `src/` changes. S6 runs without it. The text below is kept as the record of what was planned.
+
 The constructor caps `maxSegments` at 1..256 and `maxParams` at 0..256, and `deepest` and `foundCount` never exceed them. Type those private fields `integer<0, 257>` (or the exact cap) and read them into ranged locals (`const deepest: integer<0, 257> = this.deepest`) on the hot path. The range type gives the floor and `maxIndex` with no prover change (WP31, [docs/wp31-ranged-integers.md](../../docs/wp31-ranged-integers.md) §8). A write to a ranged field adds an entry check, so compare the cachegrind count before and after. Keep the change only where the hot path reads more than it writes. Delete the `deepest > 1073741822` and `pushPair` `top` guards the types prove.
 
 - **Owns:** `std/net/router.ts`, `tests/run.js`, `tests/std-panics.json`, `bench/instructions.json`, `tests/nish-cmp.js`, `tests/link/**`, `tests/wordings/**`, the router line-pin docs named in S2, and the generated files named in S2. No `src/` change.
@@ -244,17 +246,27 @@ The options not taken were a narrow equal-length prover fact (it reverses §2.4)
 
 - **Owns:** `std/net/router.ts`, `tests/run.js`, `tests/std-panics.json`, `bench/instructions.json`, `tests/nish-cmp.js`, `tests/link/**`, `tests/wordings/**`, `docs/wp15-performance.md`, the router line-pin docs named in S2, and the generated files named in S2. No `src/` change.
 - **Model:** default.
-- **Depends on:** S4 (both edit `std/net/router.ts`).
+- **Depends on:** S4 (both edit `std/net/router.ts`). S4 was dropped, so S5 ran without it.
 
 ## Router perf S6 — gate and close out
 
-Set std-router's baseline in [bench/instructions.json](../../bench/instructions.json) to CI's figure, which must be at or below 155,580,314. Remove the +4.3% exception from [.claude/plans/wp80-std-panics-examples.plan.md](../../.claude/plans/wp80-std-panics-examples.plan.md). Update [docs/LANGUAGE.md](../../docs/LANGUAGE.md) "Panic sites" and the guide page on panic checks to say what is now proved across `while` loops, calls to private methods and ranged fields. Grep std/ for the remaining "does not follow a loop", "does not cross a call" and "never true" comments, and list which ones the new facts would cover as follow-up candidates (zlib, gzip, checksum, dns-resolver, ...). Do not edit them here; the list goes in the PR body.
+Set std-router's baseline in [bench/instructions.json](../../bench/instructions.json) to CI's figure, which must be at or below 155,580,314. Remove the +4.3% exception from [.claude/plans/wp80-std-panics-examples.plan.md](../../.claude/plans/wp80-std-panics-examples.plan.md). Update [docs/LANGUAGE.md](../../docs/LANGUAGE.md) "Panic sites" and the guide page on panic checks to say what is now proved across `while` loops, calls to private methods and ranged fields (as run: loops and calls only, see below). Grep std/ for the remaining "does not follow a loop", "does not cross a call" and "never true" comments, and list which ones the new facts would cover as follow-up candidates (zlib, gzip, checksum, dns-resolver, ...). Do not edit them here; the list goes in the PR body.
 
 If CI's std-router figure after S5 is above 155,580,314, do not raise the gate: stop and say so in the PR body, so the lead escalates it.
 
-- **Owns:** `bench/instructions.json`, `.claude/plans/wp80-std-panics-examples.plan.md`, `docs/LANGUAGE.md`, `docs/guide/**`, `docs/reference/**` (generated), `scalar.config.json` (generated routes only), and the generated files named in S2.
-- **Model:** sonnet.
-- **Depends on:** S2–S5.
+**As run without S4** (owner's decision on #2226, comment 7725885160, 2026-12-15). S2, S3 and S5 have merged and S4 was dropped, so:
+
+- The gate already holds on main: `bench/instructions.json` has std-router at 148,631,405 (CI's figure, commit `b25fb1ef`) and no `raises` entry for it. Change the row only if CI's instructions table on this stage's head prints a different std-router figure below the tolerance band; otherwise leave the file alone and say so in the PR body with the figure CI printed.
+- In the WP80 plan, close the exception: the `s6-router` todo's "+4.3% accepted on #2204" and the paragraph "One exception to rule 6, accepted on #2204" both say it is closed, with the figure main now holds and the stages that won it back (S2, S3, S5 of this plan). Leave every other WP80 stage's text alone: its router line pins (`routerOutside`, `routerNoRoute`) name functions later WP80 stages removed and are history.
+- The docs describe only what merged: S2's facts (a bound read from any conjunct of a `while` condition's `&&` chain; a counter that rises at most once per pass, bounded by the trip count) and S3's callee exit facts (which callees qualify, which facts, and that a public or exported function never gives one). Each sentence cites the `tests/cases/` or `tests/link/` case that pins it, found in the tree, not taken from this plan. S5 changed the router's layout, not the prover, so it is not a prover fact; its outcome is in docs/wp15-performance.md §2.4 already. Say nothing about field invariants or ranged fields.
+- The guide's panic-check page is the one a user reads for bounds proofs and `--deny-panics` (start from `docs/guide/language/arrays-and-strings.md` → "Bounds"); find it, and update that one page.
+- Tick this plan's frontmatter todos for S6 `completed` when the work is done.
+- Done-signals the verification line checks: the WP80 plan no longer contains `4.3% accepted` or `One exception to rule 6`; `docs/LANGUAGE.md` cites `arr_bounds_while_conj`, `arr_bounds_counter_per_pass` and `arr_bounds_exit_fact`; and `node tests/run.js guide` compiles every example the guide page gains. The follow-up list of `std/` comment sites goes in the PR body, one line per site (`file:line`, the phrase, the fact that would cover it or `none`).
+- Rename no heading in `docs/LANGUAGE.md` or the guide, and keep the `--emit-panics` kinds table and the `map-seed` entry as they are: other files link to those anchors, and `node tests/run.js panics` reads that table and that entry.
+
+- **Owns:** `bench/instructions.json`, `.claude/plans/wp80-std-panics-examples.plan.md`, `.claude/plans/router-prover-perf.plan.md`, `docs/LANGUAGE.md`, `docs/guide/**`, `docs/reference/**` (generated), `scalar.config.json` (generated routes only), and the generated files named in S2.
+- **Model:** default. The docs must state the prover's rules exactly as `src/bounds.ts` and `src/ranges.ts` implement them, which is judgement, not a mechanical edit.
+- **Depends on:** S2, S3 and S5, all merged. Not S4 (dropped).
 
 ## Out of scope
 
@@ -276,7 +288,7 @@ If CI's std-router figure after S5 is above 155,580,314, do not raise the gate: 
 
 1. CI's instructions table shows std-router at or below 155,580,314 on main after S6, with no `raises` entry for it in `bench/instructions.json`.
 2. `tests/std-panics.json` never rises across the run, and `std/net/router.ts` still compiles under `--deny-panics` (`node tests/run.js std-panics`).
-3. The loop-carried, cross-call, field-invariant and parallel-array guards named in S2–S5 are gone from `std/net/router.ts`.
+3. The loop-carried, cross-call and parallel-array guards named in S2, S3 and S5 are gone from `std/net/router.ts` (the field-invariant guards stay: S4 was dropped on #2224).
 4. Each new prover fact (S2's conjunct bound and per-pass counter, S3's exit facts) has a golden `tests/cases/` case with a `.ll`, and a negative that keeps its check.
 5. No exit fact crosses a public or exported function or a module boundary (a `tests/link` case pins it), and docs/wp15-performance.md §2.4 stands with S5's outcome recorded.
 6. The WP80 `s6-router` exception is removed, and docs/LANGUAGE.md "Panic sites" and the guide's panic-check page describe the new facts.
