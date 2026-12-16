@@ -16,6 +16,13 @@ file per release, and each release's notes and downloads are on the
 
 ## [Unreleased]
 
+## [0.68.1] - 2026-12-16
+
+### Performance
+
+- runtime: Keep a closed cursor's block for its shape's next open ([#3272](https://github.com/amritk/nish/pull/3272))
+
+
 ## [0.68.0] - 2026-12-16
 
 ### Added
@@ -3212,3 +3219,4 @@ file per release, and each release's notes and downloads are on the
 [0.66.0]: https://github.com/amritk/nish/releases/tag/v0.66.0
 [0.67.0]: https://github.com/amritk/nish/releases/tag/v0.67.0
 [0.68.0]: https://github.com/amritk/nish/releases/tag/v0.68.0
+[0.68.1]: https://github.com/amritk/nish/releases/tag/v0.68.1

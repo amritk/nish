@@ -1,0 +1,35 @@
+{
+  "version": "0.68.1",
+  "date": "2026-12-16",
+  "tag": "v0.68.1",
+  "range": {
+    "from": "v0.68.0",
+    "to": "e1c534652"
+  },
+  "entries": [
+    {
+      "id": "keep-a-closed-cursor-s-block-for-its",
+      "type": "perf",
+      "scope": "runtime",
+      "breaking": false,
+      "title": "keep a closed cursor's block for its shape's next open",
+      "body": "A server that reads in one read transaction a request opens its cursors in\nevery read, and each open and close paid for an allocation, a KeyInfo\nreference, the Mem set-up, three frees and two name lookups of \"main\". Each\nkept shape now keeps one spare cursor block: a cursor that closes, by close or\nby the end of its read, leaves its block (B-tree cursor closed, key released,\nKeyInfo reference and buffers kept) to its shape entry, and the next open\nanswered from that entry takes it. The open still takes a new slot, so every\nhandle is new and an old one still answers SQLITE_MISUSE. An entry's gen moves\non when it is emptied or replaced, so a block whose entry was replaced while\nit was open is freed, never kept for another shape. main's B-tree is read from\nthe connection's database 0 instead of by name, a kept shape's strings are\ntested on their first byte before strcmp, a table cursor's unused key is left\nalone at close, and an open fills the cached handle pair.",
+      "metrics": [
+        "an open + close pair 38.4 -> 29.0 ns at the median (band 0.6%), 999 -> 637 instructions; feed-cursor 7,884 -> 7,789 ns (band 0.5%); AMD Ryzen 9 9950X, x86-64-v3"
+      ],
+      "refs": [
+        "docs/sqlite-cursor.md#kept-shapes",
+        "docs/BENCHMARKS.md#a-cursors-open-and-close"
+      ],
+      "tests": [
+        "tests/runtime/sqlite-cursor-reuse-test.c"
+      ],
+      "commits": [
+        "e1c5346"
+      ],
+      "pr": 3272,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-15"
+    }
+  ]
+}
