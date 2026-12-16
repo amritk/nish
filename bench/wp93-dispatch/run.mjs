@@ -27,8 +27,16 @@
 //            §12.3's instrument)
 //   direct   the same loop calling t0 by name, and K=1, a set of one, whose
 //            dispatcher is the call alone, both by the compiler under test
+//   shipat   ship's program as it is, linked with a C half the installer's
+//            size and shape that fills a table of its own, so its code sits
+//            where ind's does: ship and ind then differ only in whether the
+//            table is a constant
 // Two sides are built twice byte for byte (direct, and base at K=16), and how
 // far apart a pair times is the band: a difference inside it is the machine.
+// Byte-identical copies share their code's addresses, so that band cannot see
+// placement, which moves an indirect call's prediction; ship against shipat is
+// the same IR at two placements, and how far apart they time is printed as the
+// placement column.
 //
 // Streams (gen.mjs): mono (every call reaches t0), periodic (1,024 draws
 // repeated), aperiodic (2^20 draws), signals (a dependency forest's effects in
@@ -243,6 +251,20 @@ __attribute__((constructor)) static void wp93_install(void) {
   return { ll: out, c }
 }
 
+/** A C half shaped like `installer(size)` that fills a table nothing reads, to place a program's code as ind's is placed. */
+const placed = (size) => `#include <stdlib.h>
+static void *const wp93_pad_src[${size}] = {0};
+void *wp93_pad_tab[${size}];
+__attribute__((constructor)) static void wp93_pad(void) {
+  for (int i = 0; i < ${size}; i++) wp93_pad_tab[i] = wp93_pad_src[i];
+  if (getenv("WP93_SWAP") != NULL) {
+    void *t = wp93_pad_tab[1];
+    wp93_pad_tab[1] = wp93_pad_tab[2];
+    wp93_pad_tab[2] = t;
+  }
+}
+`
+
 // The sides: { name, bin, args (per stream, or null for a §7.4 run), group }.
 const sides = []
 const add = (name, bin, group) => sides.push({ name, bin, group })
@@ -261,6 +283,8 @@ for (const k of KS) {
   add(`ship${k}`, link(`ship${k}`, ll), "stream")
   const ind = indirect(ll)
   add(`ind${k}`, link(`ind${k}`, ind.ll, ind.c), "stream")
+  const size = /wp93_tab\[(\d+)\]/.exec(ind.c)[1]
+  add(`shipat${k}`, link(`shipat${k}`, ll, placed(size)), "stream")
   if (k === 16) {
     add("base16copy", link("base16copy", baseLl), "stream")
   }
@@ -335,7 +359,7 @@ const same = (keys) => {
 }
 for (const stream of STREAMS) {
   for (const k of KS) {
-    same([`base${k}/${stream}`, `ship${k}/${stream}`, `ind${k}/${stream}`])
+    same([`base${k}/${stream}`, `ship${k}/${stream}`, `shipat${k}/${stream}`, `ind${k}/${stream}`])
   }
   same(["direct/" + stream, "directcopy/" + stream, "k1/" + stream])
 }
@@ -364,20 +388,23 @@ for (const stream of STREAMS) {
   band = Math.max(band, pairBand)
   console.log(`\n## ${stream} (A-vs-A ${(pairBand * 100).toFixed(1)}%)`)
   console.log(
-    "| K | base ns/call | ship ns/call | ind ns/call | base/ind | ship/ind | base/ship | base median ms | ship median ms | ind median ms | max spread |"
+    "| K | base ns/call | ship ns/call | shipat ns/call | ind ns/call | base/ind | ship/ind | shipat/ind | base/ship | placement | base median ms | ship median ms | shipat median ms | ind median ms | max spread |"
   )
-  console.log("| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |")
+  console.log(
+    "| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |"
+  )
   for (const k of KS) {
-    const ks = [`base${k}/${stream}`, `ship${k}/${stream}`, `ind${k}/${stream}`]
+    const ks = [`base${k}/${stream}`, `ship${k}/${stream}`, `shipat${k}/${stream}`, `ind${k}/${stream}`]
+    const moved = Math.abs(best(ks[1]) / best(ks[2]) - 1)
     console.log(
-      `| ${k} | ${ns(ks[0])} | ${ns(ks[1])} | ${ns(ks[2])} | ${x(ks[0], ks[2])} | ${x(ks[1], ks[2])} | ${x(ks[0], ks[1])} | ${median(ks[0]).toFixed(1)} | ${median(ks[1]).toFixed(1)} | ${median(ks[2]).toFixed(1)} | ${(Math.max(...ks.map(spread)) * 100).toFixed(1)}% |`
+      `| ${k} | ${ns(ks[0])} | ${ns(ks[1])} | ${ns(ks[2])} | ${ns(ks[3])} | ${x(ks[0], ks[3])} | ${x(ks[1], ks[3])} | ${x(ks[2], ks[3])} | ${x(ks[0], ks[1])} | ${(moved * 100).toFixed(1)}% | ${median(ks[0]).toFixed(1)} | ${median(ks[1]).toFixed(1)} | ${median(ks[2]).toFixed(1)} | ${median(ks[3]).toFixed(1)} | ${(Math.max(...ks.map(spread)) * 100).toFixed(1)}% |`
     )
   }
   console.log(
-    `| set of one | ${ns(`k1/${stream}`)} | | | | | | ${median(`k1/${stream}`).toFixed(1)} | | | k1/direct ${x(`k1/${stream}`, `direct/${stream}`)} |`
+    `| set of one | ${ns(`k1/${stream}`)} | | | | | | | | | ${median(`k1/${stream}`).toFixed(1)} | | | | k1/direct ${x(`k1/${stream}`, `direct/${stream}`)} |`
   )
   console.log(
-    `| direct | ${ns(`direct/${stream}`)} | | | | | | ${median(`direct/${stream}`).toFixed(1)} | | | |`
+    `| direct | ${ns(`direct/${stream}`)} | | | | | | | | | ${median(`direct/${stream}`).toFixed(1)} | | | | |`
   )
 }
 console.log("\n## WP28 §7.4, re-run")
