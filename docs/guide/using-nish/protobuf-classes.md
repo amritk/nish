@@ -18,6 +18,11 @@ The second line writes nothing: it exits 1 and prints
 `proto: calc.ts is stale; regenerate it` when the module it would write is not
 the one on disk, byte for byte. Run it in CI next to your other checks.
 
+The module depends only on the `.proto` file's bytes and the command line:
+the same command writes the same bytes on every run and every machine, and the
+same file written to another `-o` path differs only in its second line, the
+`Regenerate:` line that names the path.
+
 ## A first module
 
 This file declares the two messages of a sum service:
@@ -179,7 +184,11 @@ reads a call's request and `encode` writes its reply.
 - **A service method** is a constant named `<SERVICE>_<METHOD>` in upper
   snake case, holding the path a gRPC client posts to:
   `CALC_SUM: string = "/calc.Calc/Sum"` for `rpc Sum` in `service Calc` of
-  `package calc`. It is the path you add to your router.
+  `package calc`. It is the path you add to your router. A `stream` method,
+  in either direction or both, gets the same constant, and nothing else:
+  the module writes no handler, so you serve it with
+  [`nish/net/grpc`](grpc.md), reading each message with a generated
+  class's `decode` and answering with its `encode`.
 
 `decode` merges into the object it is called on, as the protobuf reference
 implementation does: the last value of a singular field wins, a message field
@@ -216,8 +225,8 @@ proto: calc.proto:1: refused: proto2 syntax (only proto3 is supported)
 - `syntax = "proto2"`, `edition`, and a file with no `syntax` line;
 - `import`: one file is one module;
 - `required`, `group`, `extend` and `extensions`, which are proto2's;
-- `stream` methods, and methods whose request or reply is an enum or a type
-  the file does not declare, including `google.protobuf.*`;
+- methods whose request or reply is an enum or a type the file does not
+  declare, including `google.protobuf.*`;
 - a field option (`[packed = false]`, `[deprecated = true]`), a message, enum,
   oneof, service or method option, and any file option but the language
   options other generators read (`java_*`, `go_*`, `php_*`,

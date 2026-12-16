@@ -109,6 +109,41 @@ expect_ghz() {
   fi
 }
 
+# expect_reply_first NAME: Echo answers a message while the client's half of
+# the stream is still open. grpcurl reads `-d @` from a pipe this script
+# holds open and sends each message as it reads it, so the first reply has to
+# come back before the second message is written and the pipe closed; a
+# server that answered only at the client's END_STREAM fails the wait (or,
+# past the server's 1 s deadline cap, ends the call with no reply in it).
+expect_reply_first() {
+  local name=$1 dir pid got_first got_all code_bidi
+  dir=$(mktemp -d)
+  mkfifo "$dir/in"
+  "$grpcurl" -import-path "$protos" -proto benchmark.proto "$flag" -max-time 10 \
+    -d @ "127.0.0.1:$port" "$service/Echo" < "$dir/in" > "$dir/out" 2> "$errfile" &
+  pid=$!
+  exec 3> "$dir/in"
+  printf '{"a":1,"b":2}\n' >&3
+  # Up to 5 s for the first reply, read only once jq parses it whole.
+  got_first=""
+  for _ in $(seq 1 50); do
+    got_first=$(jq -s -c '[.[].result]' "$dir/out" 2> /dev/null)
+    [ -n "$got_first" ] && [ "$got_first" != "[]" ] && break
+    sleep 0.1
+  done
+  printf '{"a":5,"b":6}\n' >&3
+  exec 3>&-
+  wait "$pid"
+  code_bidi=$?
+  got_all=$(jq -s -c '[.[].result]' "$dir/out" 2> /dev/null)
+  rm -rf "$dir"
+  if [ "$got_first" = "[3]" ] && [ "$code_bidi" -eq 0 ] && [ "$got_all" = "[3,11]" ]; then
+    pass "$name: Echo (bidirectional): the first reply, 3, before the client's stream ends, then 11"
+  else
+    fail "$name: Echo (bidirectional): before the end $got_first, after it $got_all, exit $code_bidi, stderr: $(cat "$errfile")"
+  fi
+}
+
 errfile=$(mktemp)
 report=$(mktemp)
 trap 'rm -f "$errfile" "$report"' EXIT
@@ -143,6 +178,7 @@ for listener in "TLS -insecure --skipTLS $tls_port" "h2c -plaintext --insecure $
     "(server streaming): 200 replies of 4 KiB padding, 0 to 199, in order"
   expect_results "$name" Echo '{"a":1,"b":2} {"a":5,"b":6}' "3 11" \
     "(bidirectional): each request's sum back, 3 then 11"
+  expect_reply_first "$name"
 
   expect_ghz "$name" GetSum '{"a":2,"b":3}' 10 "$ghz_calls" OK "every one OK"
   # Trailers-Only answers, one at a time on ghz's one connection: more

@@ -1063,9 +1063,9 @@ class ProtoParser {
     if (!this.expect("(", `after method ${method}`)) {
       return ""
     }
+    // `stream` before a type marks a stream of messages; alone, it is a type named `stream`.
     if (this.isWord("stream") && this.peek2().text !== ")") {
-      this.refuse(`stream in method ${method} (only unary methods are supported)`, this.peek().line)
-      return ""
+      this.advance()
     }
     const type = this.dotted("a message type")
     if (this.failed()) {
