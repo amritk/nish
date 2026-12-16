@@ -1803,20 +1803,20 @@ function emitJsonEncodeRest(emitter: Emitter, part: JsonPart, map: StructInfo, s
   callee +14:3 jsonCallMethod -> @jsonCallMethod
   local +15:9 raw: string (const)
   callee +15:15 jsonCallMethod -> @jsonCallMethod
-  callee +15:75 jsonNoEntry -> @jsonNoEntry
-  local +16:9 write: FunctionSig (const)
-  callee +16:17 jsonHelper -> @jsonHelper
-  local +17:9 rawType: string (const)
-  callee +17:57 Emitter.llvm -> @Emitter.llvm
-  callee +18:3 jsonCallSig -> @jsonCallSig
-  callee +18:35 jsonObjectType -> @jsonObjectType
-  local +19:9 after: string (const)
-  callee +19:17 IRFunction.emitValue -> @IRFunction.emitValue
-  local +20:9 next: string (const)
-  callee +20:16 jsonCallMethod -> @jsonCallMethod
-  callee +21:3 IRFunction.emit -> @IRFunction.emit
-  callee +22:3 IRFunction.emit -> @IRFunction.emit
-  callee +23:3 IRFunction.placeBlock -> @IRFunction.placeBlock
+  callee +17:5 jsonNoEntry -> @jsonNoEntry
+  local +19:9 write: FunctionSig (const)
+  callee +19:17 jsonHelper -> @jsonHelper
+  local +20:9 rawType: string (const)
+  callee +20:57 Emitter.llvm -> @Emitter.llvm
+  callee +21:3 jsonCallSig -> @jsonCallSig
+  callee +21:35 jsonObjectType -> @jsonObjectType
+  local +22:9 after: string (const)
+  callee +22:17 IRFunction.emitValue -> @IRFunction.emitValue
+  local +23:9 next: string (const)
+  callee +23:16 jsonCallMethod -> @jsonCallMethod
+  callee +24:3 IRFunction.emit -> @IRFunction.emit
+  callee +25:3 IRFunction.emit -> @IRFunction.emit
+  callee +26:3 IRFunction.placeBlock -> @IRFunction.placeBlock
 function emitJsonEncodeMapBody(emitter: Emitter, part: JsonPart): void -> @emitJsonEncodeMapBody
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via jsonPartInfo

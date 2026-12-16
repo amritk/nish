@@ -305,6 +305,28 @@ the header (`sqlite3SmallTypeSizes[t] <= sz - hdr`). Every other entry takes
 `sqlite3VdbeRecordCompare` as before. The bytes it reads are those the
 compare would read for the same entry, from the same buffer.
 
+A count's seek starts from the leaf the cursor is on when the leaf brackets
+its key (`leaf_seek`), and its walk steps within a leaf itself and stops on
+the index's last entry (`count_next`). Both run only on a cursor in
+`CURSOR_VALID`, whose pages are current: a write through the adapter frees
+every cursor (`nishsqlite_authorize`), as do a rollback and `endRead`, and
+any other write leaves SQLite's cursors on the changed tree in
+`CURSOR_REQUIRESEEK`, which both decline. They read the leaf the cursor
+holds and set only the fields `sqlite3BtreeIndexMoveto` and
+`sqlite3BtreeNext` set for the same move (`ix`, `info.nSize` and the
+`BTCF_ValidNKey`, `BTCF_ValidOvfl` and `BTCF_AtLast` flags); any other move
+is SQLite's own call. The compare (`cell_order`) finds a cell as
+`sqlite3BtreeIndexMoveto` does (`findCellPastPtr`, an offset masked to the
+page) and reads its record only when it is all on the page, by the
+record-size varint's one- and two-byte forms and `maxLocal`, and ends at or
+before `aDataEnd`, the bounds `indexCellCompare` applies; any other cell
+stops the leaf seek and the count seeks from the root. An integer first
+field of serial type 1 to 6 is read as the 8 bytes ending where the field
+ends, only when the field lies inside the record (`hdr + w <= n`) and those
+8 bytes start at or after the page's first byte; every other record goes to
+`sqlite3VdbeRecordCompare`, whose `errCode` also stops the leaf seek. Four
+of these guards are read from the code only (SQL-7).
+
 Tests:
 
 - `tests/link/std_sqlite_cursor`: the moves, the seeks and the column reads,
@@ -610,6 +632,7 @@ program that wants an exclusive file has no VFS name to ask for it (SQL-W1).
 | SQL-5 | Medium | `runtime/sqlite/nish-sqlite.c` (`nw_wal_write`, `nw_db_shm_barrier`) | Under `SQLITE_DEFAULT_WAL_SYNCHRONOUS=1` a commit does not sync the WAL, so `nish-wal`'s first flush of a commit's frames was the barrier inside `walIndexWriteHdr`, which returns nothing: a write error there (a full disk, `RLIMIT_FSIZE`) was dropped, the commit answered `SQLITE_OK`, and the wal-index published frames the file did not hold. With `ulimit -f 64` the writer saw 5 commits answer OK and a reader found 4 rows. | **Fixed.** The page after a commit frame's header (a non-zero `nTruncate`) is flushed before its `xWrite` returns, so the error fails the commit: 4 OK, 4 rows ("sqlite_wal_full: a WAL commit whose frame write fails answers an error, and every commit that answered OK is in the file", which fails without it). |
 | SQL-3 | Low | `runtime/sqlite/nish-sqlite.c` (`unlocked_cursor_rowid`) | Two of the in-place index-rowid read's four bounds on a corrupt record are read from the code only, and no check fails without either. The header length is at most the record's (`a[0] <= sz`): without it the type byte is read up to 123 bytes past a 3-byte record's end, and the record-size check then turns the read down, so the answer is unchanged. The 8-byte load is taken only for a record of at least 8 bytes: without it the load starts up to 5 bytes before the record, on its page, and the shift keeps only the record's bytes, so the answer is unchanged. The in-place read is taken only for a record all on its page (`amt >= sz`), so each of those reads lands on the page or just past it, in the slack the page cache allocates after each page, and AddressSanitizer reports nothing in the corrupt-record walk (`corrupt-record.c`): that silence rests on the slack, not on the bounds. The other two are tested: `tests/runtime/sqlite-rowid-test.c` forges index records with header lengths 0, 1 and 2 and with a rowid type wider than the record holds, and exits 28 without the header's 3-byte minimum (`a[0] >= 3`) or the record-size check (`sz >= a[0] + sqlite3SmallTypeSizes[t]`). | **Open.** A check of the two needs a read that crosses into memory AddressSanitizer guards, or an answer that changes, and neither bound's removal gives one. |
 | SQL-6 | Low | `runtime/sqlite/nish-sqlite.c` (`first_int`) | Two of the in-place integer compare's guards in `countRange` are read from the code only, and no check fails without either: the record holds the field's bytes after its header, and serial types 10 and 11 are refused. A valid database stores neither a record shorter than its first field nor those types, so only a corrupt page reaches them; without the size check `serial_int` reads up to 7 bytes past the record's end (an 8-byte field starting at its last byte), on its page or in the slack after it. | **Open.** A check needs a forged index record on a page `countRange` walks, which no test builds yet. |
+| SQL-7 | Low | `runtime/sqlite/nish-sqlite.c` (`cell_order`) | Four of the guards on `countRange`'s leaf-seek compare are read from the code only, and no check fails without any of them: a cell whose record leaves its page is refused, the record ends at or before `aDataEnd`, the in-place integer lies inside the record (`hdr + w <= n`), and the 8-byte load starts at or after the page's first byte. `tests/runtime/sqlite-leaf-seek-test.c` compares each count and each leaf seek with SQL and a cold descent on an index whose every entry overflows its page and on non-integer keys, and passes with each guard removed, under AddressSanitizer too: a valid database stores no record that reaches past its page's cell area, and a record that overflows has a size varint over `maxLocal`, which the parse turns down before the first guard is reached. Without them a corrupt page could be read up to 7 bytes before its first byte or past `aDataEnd`, into the page cache's slack. | **Open.** A check needs a forged index page under a cursor, which no test builds yet. |
 | SQL-W1 | Low | `runtime/sqlite/nish-sqlite.c` (`nishsqlite_vfs_names`), Windows triple | The `vfs` argument takes `unix-excl`, `unix-dotfile` and `unix-none` on Linux, and SQLite on Windows has none of them. Passed through, each name failed the open or, as a NULL, fell back to the default VFS with none of the lock it names. | **Fixed.** On Windows the list holds `unix` alone and any other name answers `SQLITE_MISUSE` naming it ("windows: tests/nish/windows-sqlite.ts (openDatabase takes unix alone on Windows (docs/security/sqlite.md SQL-W1)) links and exits 0 under Wine", which exits 2 with the Linux list). A Windows program has no name for an exclusive lock. |
 
 ## Trust model

@@ -1313,6 +1313,11 @@ const JSON_REF_PERCENT: i32 = 37
 const JSON_REF_SLASH: i32 = 47
 const JSON_REF_ZERO: i32 = 48
 const JSON_REF_ONE: i32 = 49
+const JSON_REF_NINE: i32 = 57
+const JSON_REF_UPPER_A: i32 = 65
+const JSON_REF_UPPER_F: i32 = 70
+const JSON_REF_LOWER_A: i32 = 97
+const JSON_REF_LOWER_F: i32 = 102
 const JSON_REF_TILDE: i32 = 126
 struct JsonNumber (class) size=16 align=8 exported
   field bytes: u8[] index=0 offset=0

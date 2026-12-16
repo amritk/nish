@@ -31220,6 +31220,13 @@ const DECLARED = [
     changelog: "follow a `$ref` in typed JSON",
     why: "a case new in this change: its classes set `static readonly json = { ref: true }`, an option the reference's typed JSON does not have, so the reference refuses it",
   },
+  // #3264: jsonResolveRef percent-decodes a ref before its `~` unescape.
+  {
+    program: "tests/link/json_ref/main.ts",
+    file: "json-typed.ll",
+    changelog: "percent-decode $ref fragments in jsonResolveRef",
+    why: "jsonResolveRef's body, emitted only in a module that calls it, gains the percent-decode loop and the NUL refusal, so the functions and values after them renumber; a program that never calls it writes the same IR",
+  },
   {
     program: "tests/link/bounds_length_guard/main.ts",
     file: "exit",

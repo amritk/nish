@@ -1231,7 +1231,13 @@ const pet = jsonResolveRef(schemas, "#/components/schemas", field,
 </scalar-code-group>
 
 A ref is accepted only as `base`, a `/` and one entry name, a JSON Pointer
-token, so `~1` reads as `/` and `~0` as `~`; a percent-escape is refused.
+token, so `~1` reads as `/` and `~0` as `~`. The fragment is percent-decoded
+first, as a URI fragment's pointer is: `%20` reads as a space and `%7E1` as
+`~1`, so as `/`, while `%2F` is a `/` between tokens, one level too deep. A
+`%` without two hex digits, and a NUL, raw or `%00`, are refused. The
+decoded name is looked up byte for byte. A ref with no `%` allocates no
+more than it did; one with a `%` costs one `u8[]` and one string, each no
+longer than the ref.
 
 ```ts
 const jsonResolveRef: <T>(
@@ -1252,7 +1258,8 @@ The entries a ref may name, by their unescaped names: an
 <scalar-field name="base" type="string" required>
 
 The prefix every ref into `table` starts with, as written in
-  the refs, such as `"#/components/schemas"`, with no trailing `/`.
+  the refs once percent-decoded, such as `"#/components/schemas"`, with
+  no trailing `/`.
 
 </scalar-field>
 
@@ -1274,7 +1281,8 @@ Reads a value's ref: the field a class's `ref: true` option
 
 `Ok` of the first value along the chain whose ref is `null`, or
   `Err` of `JSON_DECODE_REF_EXTERNAL` for a ref that does not start with
-  `#`, `JSON_DECODE_REF_POINTER` for one that is not `base` and one name,
+  `#`, `JSON_DECODE_REF_POINTER` for one that is not `base` and one name
+  once decoded, or holds a bad escape or a NUL,
   `JSON_DECODE_REF_MISSING` for a name the table lacks,
   `JSON_DECODE_REF_CYCLE` for a chain that names an entry twice, or
   `JSON_DECODE_REF_DEPTH` past `JSON_REF_MAX_HOPS` hops.
@@ -1507,9 +1515,10 @@ A ref whose entry name is not a key of the table.
 
 `JSON_DECODE_REF_POINTER: i32`
 
-A `#` ref that is not the table's prefix and then exactly one entry name:
-a pointer to elsewhere in the document, one more than one level deeper, one
-with a percent-escape, or one whose `~` is not `~0` or `~1`.
+A `#` ref that is not, once percent-decoded, the table's prefix and then
+exactly one entry name: a pointer to elsewhere in the document, one more
+than one level deeper, one with a `%` not followed by two hex digits, one
+that holds a NUL (raw or `%00`), or one whose `~` is not `~0` or `~1`.
 
 </scalar-card>
 

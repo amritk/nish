@@ -2,8 +2,10 @@
 // field and followed with `jsonResolveRef` through `components.schemas`. A
 // chain is followed to its end and answers the table's own object; a loop, a
 // ref to another document, a pointer that is not one entry name, a missing
-// name and a chain past `JSON_REF_MAX_HOPS` each answer their code. A class
-// without the option still refuses `$ref` as an unknown key.
+// name and a chain past `JSON_REF_MAX_HOPS` each answer their code. A
+// percent-escaped ref is decoded before its `~` is, and a bad escape or a NUL
+// is a bad pointer. A class without the option still refuses `$ref` as an
+// unknown key.
 import { JsonWriter } from "nish/json";
 import { JsonLimits } from "nish/json-tokenizer";
 import {
@@ -98,6 +100,25 @@ const DOC: string =
   `"Prefix":{"$ref":"#/components/schemasPet"},` +
   `"Typo":{"$ref":"#/components/schemes/Pet"},` +
   `"Pct":{"$ref":"#/components/schemas/My%20Pet"},` +
+  `"My Pet":{"type":"spaced"},` +
+  `"PctTilde1":{"$ref":"#/components/schemas/a%7E1b"},` +
+  `"PctTilde0":{"$ref":"#/components/schemas/c%7e0d"},` +
+  `"PctSlash":{"$ref":"#/components/schemas/a%2Fb"},` +
+  `"PctBase":{"$ref":"#%2Fcomponents%2Fschemas%2FOwner"},` +
+  `"PctPct":{"$ref":"#/components/schemas/100%25"},` +
+  `"100%":{"type":"percent"},` +
+  `"100%25":{"type":"undecoded"},` +
+  `"PctUtf8":{"$ref":"#/components/schemas/caf%C3%A9"},` +
+  `"café":{"type":"accented"},` +
+  `"PctBadUtf8":{"$ref":"#/components/schemas/caf%E9"},` +
+  `"PctNul":{"$ref":"#/components/schemas/a%00b"},` +
+  `"RawNul":{"$ref":"#/components/schemas/a\\u0000b"},` +
+  `"a\\u0000b":{"type":"nul"},` +
+  `"PctHex":{"$ref":"#/components/schemas/My%zzPet"},` +
+  `"PctHex2":{"$ref":"#/components/schemas/My%2gPet"},` +
+  `"PctShort":{"$ref":"#/components/schemas/My%2"},` +
+  `"PctEnd":{"$ref":"#/components/schemas/My%"},` +
+  `"PctHash":{"$ref":"%23/components/schemas/Owner"},` +
   `"BadTilde":{"$ref":"#/components/schemas/a~2b"},` +
   `"EndTilde":{"$ref":"#/components/schemas/a~"},` +
   `"Gone":{"$ref":"#/components/schemas/Nope"},` +
@@ -212,7 +233,29 @@ export const main = (): i32 => {
   t.eqI32("pointer: the table itself", codeOf(schemas, "Bare"), JSON_DECODE_REF_POINTER);
   t.eqI32("pointer: the table's name run into an entry's", codeOf(schemas, "Prefix"), JSON_DECODE_REF_POINTER);
   t.eqI32("pointer: another table of the same length", codeOf(schemas, "Typo"), JSON_DECODE_REF_POINTER);
-  t.eqI32("pointer: a percent-escape", codeOf(schemas, "Pct"), JSON_DECODE_REF_POINTER);
+  t.eqStr("percent: `%20` reads as a space", typeOf(schemas, "Pct"), "spaced");
+  t.eqStr("percent: `%7E1` reads as `~1`, so as `/`", typeOf(schemas, "PctTilde1"), "integer");
+  t.eqStr("percent: a lower-case `%7e0` reads as `~0`, so as `~`", typeOf(schemas, "PctTilde0"), "boolean");
+  t.eqStr("percent: escapes in the table's prefix decode too", typeOf(schemas, "PctBase"), "object");
+  t.eqStr("percent: `%25` is a `%` in the name, decoded once", typeOf(schemas, "PctPct"), "percent");
+  t.eqStr("percent: UTF-8 escapes name a non-ASCII entry", typeOf(schemas, "PctUtf8"), "accented");
+  const spaced = schemas.get("My Pet");
+  const pct = schemas.get("Pct");
+  if (spaced !== undefined && pct !== undefined) {
+    const r = jsonResolveRef(schemas, BASE, pct, refOf);
+    t.ok("percent: a decoded ref answers the table's own object", r.ok && r.value === spaced);
+  } else {
+    t.ok("percent: a decoded ref answers the table's own object", false);
+  }
+  t.eqI32("percent: `%2F` is a `/` between tokens, one level too deep", codeOf(schemas, "PctSlash"), JSON_DECODE_REF_POINTER);
+  t.eqI32("percent: `%00` is refused", codeOf(schemas, "PctNul"), JSON_DECODE_REF_POINTER);
+  t.eqI32("percent: a raw NUL is refused", codeOf(schemas, "RawNul"), JSON_DECODE_REF_POINTER);
+  t.eqI32("percent: a `%` before a byte that is not hex", codeOf(schemas, "PctHex"), JSON_DECODE_REF_POINTER);
+  t.eqI32("percent: a `%` whose second byte is not hex", codeOf(schemas, "PctHex2"), JSON_DECODE_REF_POINTER);
+  t.eqI32("percent: a `%` and one hex digit at the end", codeOf(schemas, "PctShort"), JSON_DECODE_REF_POINTER);
+  t.eqI32("percent: a `%` at the end", codeOf(schemas, "PctEnd"), JSON_DECODE_REF_POINTER);
+  t.eqI32("percent: an escape that is not UTF-8 names no key", codeOf(schemas, "PctBadUtf8"), JSON_DECODE_REF_MISSING);
+  t.eqI32("percent: `%23` is not a fragment's `#`", codeOf(schemas, "PctHash"), JSON_DECODE_REF_EXTERNAL);
   t.eqI32("pointer: a `~` that is not `~0` or `~1`", codeOf(schemas, "BadTilde"), JSON_DECODE_REF_POINTER);
   t.eqI32("pointer: a `~` at the end", codeOf(schemas, "EndTilde"), JSON_DECODE_REF_POINTER);
   t.eqI32("missing: a name the table lacks", codeOf(schemas, "Gone"), JSON_DECODE_REF_MISSING);

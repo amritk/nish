@@ -15681,6 +15681,42 @@ int main(void) {
       )
     }
 
+    // countRange's seek from the leaf the cursor is on and its walk's stop on
+    // the index's last entry (leaf_seek, count_next) against SQL's counts and
+    // a cold descent from the root: ASC, DESC, overflowing, one-leaf and
+    // empty indexes, every key and gap, near keys, runs of consecutive keys,
+    // after first, last and a seek, and after a write saved the cursor.
+    // tests/runtime/sqlite-leaf-seek-test.c is one unit with the adapter.
+    {
+      const exe = path.join(sqDir, "leaf-seek")
+      const built = spawnSync(
+        "clang",
+        [
+          "-O1",
+          "-w",
+          `-I${path.join(root, "runtime", "sqlite")}`,
+          "-DSQLITE_OMIT_SHARED_CACHE",
+          "-DSQLITE_THREADSAFE=2",
+          "-DNISH_THREADS=1",
+          path.join(root, "tests", "runtime", "sqlite-leaf-seek-test.c"),
+          "-o",
+          exe,
+          "-lpthread",
+          "-lm",
+        ],
+        { encoding: "utf8", timeout: 300_000 }
+      )
+      const ran =
+        built.status === 0
+          ? spawnSync(exe, [path.join(sqDir, "leaf-seek.db")], { encoding: "utf8", timeout: 120_000 })
+          : null
+      check(
+        "sqlite-link: countRange seeks from the cursor's own leaf to where a cold descent lands, with SQL's counts, on ASC, DESC, overflowing, one-leaf and empty indexes and after a write saves the cursor",
+        ran !== null && ran.status === 0 && ran.stdout === "39350\n",
+        built.stderr + (ran ? `exit ${ran.status} ${ran.signal ?? ""} ${ran.stdout} ${ran.stderr}` : "")
+      )
+    }
+
     // The adapter's own record decoding (row_of, field_value, the index
     // rowid's fast path and cursor_record) against corrupt records, under
     // AddressSanitizer: tests/link/std_sqlite_cursor_record/corrupt-record.c
@@ -45376,6 +45412,138 @@ if (!only || "wasm-host".includes(only)) {
           shown(r)
         )
       }
+
+      // The wasm link modes: `--opt speed` (-O2 + LTO) and `--cpu simd128` (-msimd128),
+      // both off by default. Each mode links bench/wasm-host-json's typed-JSON decoder,
+      // decodes one orders document, and must give the checksum the page computes. The
+      // links skip wasm-opt, as CI's runners have no binaryen: its pass alone makes the
+      // bytes differ, so a mode that compiled nothing different would still pass with it.
+      const jsonTs = "bench/wasm-host-json/main.ts"
+      const jsonIr = at("json-modes-ir")
+      fs.rmSync(jsonIr, { recursive: true, force: true })
+      const jsonCompiled = spawnNish(
+        [jsonTs, ...optOutArgs(jsonTs), "--target", "wasm32", "--emit-dts", at("json-modes.d.ts"), "-o", `${jsonIr}/`],
+        { cwd: root, encoding: "utf8", timeout: 300000 }
+      )
+      check("wasm-link modes: bench/wasm-host-json/main.ts compiles for wasm32", jsonCompiled.status === 0, shown(jsonCompiled))
+      if (jsonCompiled.status === 0) {
+        const jsonLls = fs
+          .readdirSync(jsonIr)
+          .filter((f) => f.endsWith(".ll"))
+          .map((f) => path.join(jsonIr, f))
+        const orders = Array.from({ length: 64 }, (_, i) => ({
+          id: 1000 + i * 7,
+          customer: `customer-${i % 13}`,
+          status: ["open", "paid", "shipped"][i % 3],
+          total: (i * 37) / 4,
+          quantity: i % 9,
+          paid: i % 2 === 0,
+        }))
+        let wanted = 0
+        for (const o of orders) {
+          wanted += o.total + o.quantity + o.id + o.customer.length + o.status.length
+          if (o.paid) {
+            wanted += 1
+          }
+        }
+        const docBytes = new TextEncoder().encode(JSON.stringify({ orders }))
+        const loader = await import(pathToFileURL(at("json-modes.mjs")).href)
+        /** Link the decoder with <flags>; its bytes and the checksum it decodes, or the failure. */
+        const linkMode = (name, flags) => {
+          const out = at(`json-${name}.wasm`)
+          fs.rmSync(out, { force: true })
+          const r = spawnSync(
+            "bash",
+            ["scripts/build.sh", ...jsonLls, runtimeWasm, "-o", out, "--profile", "wasm-host", ...flags],
+            { cwd: root, encoding: "utf8", timeout: 300000, env: { ...process.env, NISH_WASM_OPT: "0" } }
+          )
+          if (r.status !== 0) {
+            return { bytes: null, sum: null, reading: shown(r) }
+          }
+          const bytes = fs.readFileSync(out)
+          const api = loader.loadSync(bytes)
+          api.views().storage.INBOX.set(docBytes)
+          const sum = api.decode(docBytes.length)
+          return { bytes, sum, reading: `${r.stdout.trim()}; ${bytes.length} bytes; checksum ${sum}, wanted ${wanted}` }
+        }
+        const modes = {
+          default: linkMode("default", []),
+          size: linkMode("size", ["--opt", "size"]),
+          speed: linkMode("speed", ["--opt", "speed"]),
+          simd: linkMode("simd", ["--cpu", "simd128"]),
+          both: linkMode("both", ["--opt", "speed", "--cpu", "simd128"]),
+        }
+        check(
+          "wasm-link modes: the default link decodes the orders document, and --opt size is the same bytes",
+          modes.default.sum === wanted && modes.size.bytes !== null && modes.default.bytes?.equals(modes.size.bytes) === true,
+          `${modes.default.reading}\n--opt size: ${modes.size.reading}`
+        )
+        check(
+          "wasm-link modes: --opt speed links other bytes, and they decode the same checksum",
+          modes.speed.sum === wanted && modes.default.bytes !== null && !modes.speed.bytes.equals(modes.default.bytes),
+          modes.speed.reading
+        )
+        check(
+          "wasm-link modes: --cpu simd128 decodes the same checksum",
+          modes.simd.sum === wanted && modes.default.bytes !== null && !modes.simd.bytes.equals(modes.default.bytes),
+          modes.simd.reading
+        )
+        check(
+          "wasm-link modes: --opt speed --cpu simd128 decodes the same checksum",
+          modes.both.sum === wanted,
+          modes.both.reading
+        )
+        // `-g` keeps the custom sections `--strip-all` drops, wasm-ld's
+        // `target_features` among them, so these two links can be asked what
+        // their objects were compiled for.
+        const kept = { default: linkMode("default-g", ["-g"]), simd: linkMode("simd-g", ["-g", "--cpu", "simd128"]) }
+        /**
+         * The features wasm-ld recorded in the module's `target_features`
+         * section, one `+name` per feature an object was compiled with, or
+         * null when the link failed or the module does not compile. Read in-process: a
+         * disassembler's listing of a 30 KB module runs past 100 MB, and
+         * llvm-objdump 18 never finished on the wasi build of one.
+         */
+        const features = (bytes) => {
+          if (bytes === null) {
+            return null
+          }
+          try {
+            const sections = WebAssembly.Module.customSections(new WebAssembly.Module(bytes), "target_features")
+            return sections.map((section) => Buffer.from(section).toString("latin1")).join("")
+          } catch {
+            return null
+          }
+        }
+        const defaultFeatures = features(kept.default.bytes)
+        const simdFeatures = features(kept.simd.bytes)
+        check(
+          "wasm-link modes: --cpu simd128 compiles the runtime for simd128, and the default link does not",
+          defaultFeatures !== null &&
+            simdFeatures !== null &&
+            !defaultFeatures.includes("simd128") &&
+            simdFeatures.includes("simd128"),
+          `default: ${JSON.stringify(defaultFeatures)} (${kept.default.reading}); --cpu simd128: ${JSON.stringify(simdFeatures)} (${kept.simd.reading})`
+        )
+      }
+      for (const [flags, what] of [
+        [["--profile", "speed", "--opt", "speed"], "--opt speed on --profile speed"],
+        [["--profile", "wasm-host", "--opt", "fast"], "--opt fast"],
+        [["--profile", "speed", "--cpu", "simd128"], "--cpu simd128 on --profile speed"],
+        [["--profile", "wasm-host", "--cpu", "x86-64-v3"], "--cpu x86-64-v3 on --profile wasm-host"],
+        [["--profile", "wasm", "--cpu", "sse2"], "--cpu sse2 on --profile wasm"],
+      ]) {
+        const r = spawnSync("bash", ["scripts/build.sh", addLl, "-o", at("refused-mode.wasm"), ...flags], {
+          cwd: root,
+          encoding: "utf8",
+          timeout: 60000,
+        })
+        check(
+          `wasm-link modes: build.sh refuses ${what} with exit 2`,
+          r.status === 2 && /^error: --(opt|cpu) /m.test(r.stderr) && !fs.existsSync(at("refused-mode.wasm")),
+          shown(r)
+        )
+      }
     }
   }
 }
@@ -48865,8 +49033,12 @@ if (!only || "runtime-budget".includes(only) || "wp7".includes(only)) {
     // The threaded wasm32 runtime a `--profile wasm-host --threads` page links (WP89
     // S19b): a wasm object has no `.text`, so its code is the `CODE` section `llvm-size`
     // reads. The flags are build.sh's, and a drift from them would measure a build no
-    // page links.
-    const wasmCompile = /^\s*wasm_compile=\(([^)]*)\)$/m.exec(buildSh)?.[1].split(/\s+/) ?? []
+    // page links. The optimisation level is `wasm_level`'s default (`--opt speed` moves
+    // it), so its token reads as the value build.sh first gives it.
+    const wasmLevel = /^\s*wasm_level=\(([^)]*)\)$/m.exec(buildSh)?.[1].split(/\s+/) ?? []
+    const wasmCompile = (/^\s*wasm_compile=\(([^)]*)\)$/m.exec(buildSh)?.[1].split(/\s+/) ?? []).flatMap((flag) =>
+      flag === '"${wasm_level[@]}"' ? wasmLevel : [flag]
+    )
     const wasmThreadsFlags = [
       ...wasmCompile,
       ...(/if \[ "\$wasm_threads" = 1 \]; then wasm_compile\+=\(([^)]*)\); fi/.exec(buildSh)?.[1].split(/\s+/) ?? []),

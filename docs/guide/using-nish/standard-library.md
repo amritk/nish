@@ -1199,16 +1199,26 @@ export const main = (): i32 => {
 ```
 
 A ref is accepted only as the prefix, a `/` and one entry name, where `~1`
-reads as `/` and `~0` as `~`. Every other ref answers an `Err` with its code,
-and nothing outside the table is read:
+reads as `/` and `~0` as `~`. A ref is a URI fragment, so it is
+percent-decoded first: `#/components/schemas/My%20Pet` names the entry
+`My Pet`, and `%7E1` reads as `~1`, so as `/`. A `%2F` decodes to a `/`
+between names, one level too deep. The decoded name must match a key
+byte for byte. Every other ref answers an `Err` with its code, and nothing
+outside the table is read:
 
 | Code | The ref |
 | --- | --- |
 | `JSON_DECODE_REF_EXTERNAL` | does not start with `#`: another file or a URL, which is never fetched |
-| `JSON_DECODE_REF_POINTER` | points elsewhere in the document, more than one level down, or holds a percent-escape or a bad `~` |
+| `JSON_DECODE_REF_POINTER` | points elsewhere in the document or more than one level down, or holds a `%` without two hex digits, a NUL (raw or `%00`) or a bad `~` |
 | `JSON_DECODE_REF_MISSING` | names an entry the table does not have |
 | `JSON_DECODE_REF_CYCLE` | leads back to an entry the chain has already passed |
 | `JSON_DECODE_REF_DEPTH` | has not ended after `JSON_REF_MAX_HOPS` (32) hops |
+
+A pointer into a member of an entry, such as
+`#/components/schemas/Pet/properties/name`, is not followed yet
+([#3265](https://github.com/amritk/nish/issues/3265)). Neither is a ref to
+another document: resolve those yourself, and use `jsonResolveRef` for the
+refs inside one document.
 
 ### Tagged unions
 

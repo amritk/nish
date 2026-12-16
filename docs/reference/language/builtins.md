@@ -5580,11 +5580,13 @@ export const main = (): i32 => {
   copies nothing and inlines nothing, because a ref may name a schema the
   input has not reached yet. `jsonResolveRef(table, base, value, refOf)` then
   follows the chain lazily: `refOf` reads a value's ref (`(s: Schema) =>
-  s.ref`), and each ref must be `base`, a `/` and one name, unescaped by the
-  JSON Pointer rules (`~1` is `/`, `~0` is `~`), which `table` must hold. It
-  answers the first value with no ref, or a `Result` error: a ref that does
-  not start with `#` is `JSON_DECODE_REF_EXTERNAL` (nothing is ever fetched);
-  one that is not `base` and one name, or holds a `%` or a bad `~`, is
+  s.ref`), and each ref, percent-decoded as a URI fragment, must be `base`,
+  a `/` and one name, unescaped by the JSON Pointer rules (`~1` is `/`, `~0`
+  is `~`), which `table` must hold byte for byte. It answers the first value
+  with no ref, or a `Result` error: a ref that does not start with `#` is
+  `JSON_DECODE_REF_EXTERNAL` (nothing is ever fetched); one that is not
+  `base` and one name once decoded (a `%2F` is a `/` between names), or
+  holds a `%` without two hex digits, a NUL (raw or `%00`) or a bad `~`, is
   `JSON_DECODE_REF_POINTER`; a name the table lacks is
   `JSON_DECODE_REF_MISSING`; a chain that names an entry twice is
   `JSON_DECODE_REF_CYCLE`; and one still a ref after `JSON_REF_MAX_HOPS` (32)
