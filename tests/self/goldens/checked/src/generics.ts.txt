@@ -10,6 +10,7 @@ import jsonRouteRole from "./json-typed" -> function @jsonRouteRole
 import refuseUnawaitedCall from "./async-check" -> function @refuseUnawaitedCall
 import ASYNC_RETURN_MESSAGE from "./annotations" -> const ASYNC_RETURN_MESSAGE
 import namesRegion from "./annotations" -> function @namesRegion
+import isGenericAlias from "./annotations" -> function @isGenericAlias
 import promiseArgument from "./annotations" -> function @promiseArgument
 import resolveType from "./annotations" -> function @resolveType
 import LANGUAGE from "./branding" -> const LANGUAGE
@@ -432,7 +433,7 @@ function unifyAnnotation(ctx: CheckContext, home: CheckContext, annotation: Node
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via unifyAnnotation
   escaping: arg
-  calls: CheckedProgram.alias CheckedProgram.structArguments StringMap.get StringMap.set StringSet.has TypeTable.errOf TypeTable.fnRefParamsOf TypeTable.fnRefResultOf TypeTable.isFnRef TypeTable.isRegion TypeTable.isResult TypeTable.kindOf TypeTable.nameOf TypeTable.okOf TypeTable.refOf TypeTable.stripNull canonicalArgument namesRegion nish_panic_index nish_panic_overflow nish_str_eq unifyAlias unifyAnnotation
+  calls: CheckedProgram.alias CheckedProgram.structArguments StringMap.get StringMap.set StringSet.has TypeTable.errOf TypeTable.fnRefParamsOf TypeTable.fnRefResultOf TypeTable.isFnRef TypeTable.isRegion TypeTable.isResult TypeTable.kindOf TypeTable.nameOf TypeTable.okOf TypeTable.refOf TypeTable.stripNull canonicalArgument isGenericAlias namesRegion nish_panic_index nish_panic_overflow nish_str_eq unifyAlias unifyAnnotation
   pointer ctx: size=464 writesThrough=false captured=false passedTo=unifyAnnotation#0 unifyAnnotation#0 unifyAnnotation#0 unifyAnnotation#0 unifyAnnotation#0 unifyAnnotation#0 unifyAlias#0 unifyAnnotation#0 namesRegion#0 unifyAnnotation#0 unifyAnnotation#0 unifyAnnotation#0 unifyAnnotation#0
   pointer home: size=464 writesThrough=false captured=false passedTo=unifyAnnotation#1 unifyAnnotation#1 unifyAnnotation#1 unifyAnnotation#1 unifyAnnotation#1 unifyAnnotation#1 unifyAlias#1 unifyAnnotation#1 unifyAnnotation#1 unifyAnnotation#1 unifyAnnotation#1 unifyAnnotation#1
   pointer annotation: size=40 writesThrough=false captured=false
@@ -468,6 +469,7 @@ function unifyAnnotation(ctx: CheckContext, home: CheckContext, annotation: Node
   callee +57:26 canonicalArgument -> @canonicalArgument
   local +61:9 alias: AliasInfo | null (const)
   callee +61:17 CheckedProgram.alias -> @CheckedProgram.alias
+  callee +62:25 isGenericAlias -> @isGenericAlias
   callee +63:5 unifyAlias -> @unifyAlias
   callee +66:71 TypeTable.kindOf -> @TypeTable.kindOf
   callee +67:5 unifyAnnotation -> @unifyAnnotation
