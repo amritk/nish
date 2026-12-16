@@ -213,8 +213,10 @@ A cursor reads one snapshot, so it lives inside a read transaction:
   `SQLITE_TXN_READ`) and the snapshot and schema it reads are fixed.
 - `db.openCursor` answers `MISUSE` unless the main database is in a read
   transaction: autocommit off (`sqlite3_get_autocommit(db) == 0`) and
-  `sqlite3_txn_state(db, "main") >= SQLITE_TXN_READ`. A deferred `BEGIN` that
-  has not read yet is therefore refused too.
+  `sqlite3_txn_state(db, "main") >= SQLITE_TXN_READ`, read as
+  `sqlite3BtreeTxnState` of the connection's database 0, which is `main`
+  whatever `SQLITE_DBCONFIG_MAINDBNAME` calls it, with no name lookup. A
+  deferred `BEGIN` that has not read yet is therefore refused too.
 - `db.endRead()` closes every cursor on the connection, then runs `COMMIT`.
 - `beginRead` does not make the transaction read-only. A write run inside it
   invalidates the cursors like any other write, and `endRead`'s `COMMIT`
@@ -332,6 +334,30 @@ nothing: its cookie may belong to a schema it later rolls back, and a
 committed change of as many DDL statements reaches the same cookie. This is
 SQLite's own test of whether a prepared statement still matches the schema.
 `nishsqlite_close` releases the kept references under the connection's mutex.
+An entry is compared on its cookie and the first byte of each string before
+`strcmp` runs on the two.
+
+Each entry also keeps one spare cursor block: the block of the last cursor
+built from it that closed, by `close`, `endRead` or any other route that frees
+cursors. Its `BtCursor` is closed and its key's values released, but the block
+keeps its `KeyInfo` reference and its copy and count buffers (each freed
+instead when past 64 KiB). An open answered from the entry takes the spare,
+so it allocates nothing, takes no `KeyInfo` reference and sets no `Mem` up:
+it zeroes the cursor's head and its `BtCursor`, opens the `BtCursor` and
+takes a new slot, so the handle is a new one and the old one still answers
+`MISUSE`. A cursor closing while its entry has a spare, two of one shape open
+at once, is freed. Each entry has a `gen`, moved on whenever it is emptied
+or replaced, and a cursor keeps the `gen` it was built under, so a block whose
+entry was replaced while it was open is freed at its close and never becomes
+the new shape's spare, whose `KeyInfo` or width it may not have. A write
+transaction's cursor has no entry and is freed. `nishsqlite_close` frees the
+spares with the shapes. `tests/runtime/sqlite-cursor-reuse-test.c`, built
+with AddressSanitizer, UndefinedBehaviorSanitizer and `SQLITE_DEBUG`, checks
+the reuse over 1,000 reads with no change in SQLite's memory in use, a new
+handle for every open, the old handles' `MISUSE`, the key's release, four
+interleaved shapes, a replaced entry, schema changes, the buffer cap, a write
+transaction's open and the frees at close; each guard's mutant fails it
+([docs/security/sqlite.md](security/sqlite.md#cursors)).
 
 `beginRead` and `endRead` prepare their `BEGIN`, `PRAGMA schema_version` and `COMMIT`
 once per connection (`SQLITE_PREPARE_PERSISTENT`) and reset them after each
@@ -354,7 +380,9 @@ work through SQL in autocommit takes 5.9 and 19.1 µs.
 
 ## Memory
 
-Per cursor, allocated at open and freed at close: one `sqlite3_malloc64`
+Per cursor, allocated at its shape's first open and kept as the shape's
+spare when it closes ([Kept shapes](#kept-shapes)), or freed when it has no
+kept shape or its shape has a spare already: one `sqlite3_malloc64`
 block holding the cursor, its `BtCursor` (`sqlite3BtreeCursorSize` bytes,
 zeroed with `sqlite3BtreeCursorZero`) and the `Mem`s of its seek key
 (`sqlite3VdbeMemInit`) and the `UnpackedRecord` a seek hands SQLite over
@@ -391,7 +419,8 @@ SQLite's internal functions are `static` in the amalgamation
 (`SQLITE_PRIVATE`), so the adapter can call them only from the same
 translation unit. The calls, all of them:
 
-- B-tree: `sqlite3DbNameToBtree`, `sqlite3BtreeCursorSize`,
+- B-tree: `main`'s `Btree` read from the connection's `aDb[0]`,
+  `sqlite3BtreeTxnState`, `sqlite3BtreeCursorSize`,
   `sqlite3BtreeCursorZero`, `sqlite3BtreeCursor`, `sqlite3BtreeCloseCursor`,
   `sqlite3BtreeCursorHasMoved`, `sqlite3BtreeGetMeta`,
   `sqlite3BtreeFirst`, `sqlite3BtreeLast`, `sqlite3BtreeNext`,
@@ -408,8 +437,7 @@ translation unit. The calls, all of them:
   `sqlite3VdbeMemInit`, `sqlite3VdbeMemSetInt64`, `sqlite3VdbeMemSetStr`,
   `sqlite3VdbeMemSetNull`, `sqlite3VdbeMemRelease`.
 - Public API: `sqlite3_set_authorizer`, `sqlite3_rollback_hook`,
-  `sqlite3_get_autocommit`,
-  `sqlite3_txn_state`, `sqlite3_db_mutex`, `sqlite3_mutex_enter`,
+  `sqlite3_get_autocommit`, `sqlite3_db_mutex`, `sqlite3_mutex_enter`,
   `sqlite3_mutex_leave`, `sqlite3_malloc64`, `sqlite3_realloc64`,
   `sqlite3_free`, the `sqlite3_value_*` accessors, and the statement and
   `sqlite3_str` API for the schema check (with `sqlite3_prepare_v3` for
@@ -579,7 +607,9 @@ handle is the one the thread's last call named. The adapter keeps, per thread
 answered and its cursor object (`nishsqlite_last_h`, `nishsqlite_last_cur`):
 `cursor_of` compares the handle with the first and returns the second, and on
 a miss `cursor_lookup` makes the full slot check (index, live slot,
-generation) and fills the pair only when that check finds the cursor. The pair
+generation) and fills the pair only when that check finds the cursor; an open
+fills it too, with the handle and cursor it has just made, so the program's
+next call, most often on the cursor it opened, compares and loads. The pair
 holds nothing else. Every place a cursor slot goes back, `unlocked_cursor_close`
 and `cursors_invalidate` (`endRead`, `exec`, a writing `step`, the authorizer
 and the rollback hook), clears it before the slot is given, so a cached handle

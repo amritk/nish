@@ -15757,6 +15757,56 @@ int main(void) {
       }
     }
 
+    // A cursor's block kept as its shape's spare and taken by the next open
+    // (cursor_free, cursor_build): reuse over 1,000 reads with no memory
+    // growth and a new handle every open, the old handles still SQLITE_MISUSE,
+    // a key's memory released at close, interleaved shapes, a block whose
+    // shape entry was replaced kept out of it, schema changes refused, the
+    // buffer cap, a write transaction's cursor and the frees at close, under
+    // AddressSanitizer (LeakSanitizer with it), UndefinedBehaviorSanitizer
+    // and SQLite's asserts. tests/runtime/sqlite-cursor-reuse-test.c is one
+    // unit with the adapter.
+    {
+      const asan = ["-fsanitize=address,undefined", "-fno-sanitize-recover=undefined"]
+      const probe = sanitizerProbe(asan)
+      if (probe?.skip) {
+        skip(`skipped: sqlite-link: the cursor reuse run: ${probe.skip}`)
+      } else {
+        const exe = path.join(sqDir, "cursor-reuse")
+        const built = spawnSync(
+          "clang",
+          [
+            "-O1",
+            "-g",
+            "-w",
+            ...asan,
+            `-I${path.join(root, "runtime", "sqlite")}`,
+            "-DSQLITE_OMIT_SHARED_CACHE",
+            "-DSQLITE_THREADSAFE=1",
+            "-DSQLITE_DEBUG",
+            "-DSQLITE_DEFAULT_MEMSTATUS=1",
+            path.join(root, "tests", "runtime", "sqlite-cursor-reuse-test.c"),
+            "-o",
+            exe,
+            "-lpthread",
+            "-lm",
+          ],
+          { encoding: "utf8", timeout: 300_000 }
+        )
+        const ran =
+          built.status === 0
+            ? spawnSync(exe, [path.join(sqDir, "cursor-reuse.db")], { encoding: "utf8", timeout: 120_000 })
+            : null
+        check(
+          "sqlite-link: a closed cursor's block is its shape's next open, with a new handle, no key memory kept, no stale shape and nothing leaked (AddressSanitizer, SQLITE_DEBUG)",
+          probe === null && ran !== null && ran.status === 0 && ran.stdout === "ok\n",
+          (probe?.error ?? "") +
+            built.stderr +
+            (ran ? `exit ${ran.status} ${ran.signal ?? ""} ${ran.stdout} ${ran.stderr.slice(0, 4000)}` : "")
+        )
+      }
+    }
+
     // The pages a feed read asks the pager for: begin_read asks for page 1
     // once, and a seek to the row before the cursor's steps back within the
     // leaf instead of descending from the root, falling back to the full seek

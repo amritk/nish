@@ -5262,6 +5262,47 @@ Instructions a call, valgrind 3.25.1 `--tool=cachegrind --cache-sim=no` on the r
 - `feed-cursor-walk`, `walk-seek-random`, `seek-near` and `feed` do not call `count_range` and run the same instructions on both sides. `feed-cursor-walk` read 2.0% slower here, and 0.8 to 3.0% slower in three earlier runs of the same build, against bands of 0.2 to 1.2%: with no instruction changed, that is the adapter's code placement, which also moved `walk-seek-random` by 2 to 3% in runs of a stub that only declined.
 
 A `seekRowid` leaf seek, bounded by the parent's cells either side of the leaf, was measured in the same runs and dropped (`docs/sqlite-cursor.md`, "What a seek costs, and what was tried"). With it, `seek-near` fell 2,184 → 1,356 ns a call (−38%, band 0), but `walk-seek-random` rose 3,224 → 3,315 and 3,196 → 3,271 ns (+2.8% and +2.3%) against bands of 0.6%; in a scratch harness at `-O2 -march=x86-64-v3` its instructions went 958 → 429 a seek on `seek-near` and 1,139 → 1,200 (+5.4%) on random seeks. Each of the two changes was also measured alone, under `NISH_SQLITE_CFLAGS` switches the candidate carried: without the `seekRowid` change, `walk-seek-random` was 0.4% from base against a 1.2% band. The dropped code and its switches are not in this commit, so those figures cannot be rerun from main.
+
+### A cursor's open and close
+
+The commit that adds this section adds `open-close` and `open-close-read` to the bench, and to `runtime/sqlite/nish-sqlite.c` a spare cursor block per kept shape, which the next open of the shape takes in place of an allocation, a `KeyInfo` reference and the `Mem` set-up; `main`'s B-tree read from the connection's database 0 in place of the name lookups of `sqlite3_txn_state(db, "main")` and `sqlite3DbNameToBtree(db, "main")`; a first-byte test before each `strcmp` of a kept shape; a table cursor's unused key left alone at close; and an open that fills the cached handle pair (`docs/sqlite-cursor.md`, "Kept shapes"). Its base side is main at `f98deddad`, `main.ts` built on that commit's `std/` and `runtime/`, so the base side has the new workloads too. SQLite 3.54.1 on every side. Host: AMD Ryzen 9 9950X, 32 logical cores, Linux 7.3.7, clang 23.1.5, the bench pinned to one core with `taskset -c 12`.
+
+`open-close` reopens a table cursor on `users` and an index cursor on `likes_post_id_idx` into two kept `Cursor`s and closes both, inside one read transaction opened before the timed loop: two open + close pairs a call. `open-close-read` is a request's read: `beginRead`, the same two opens, one seek on each, both closes, `endRead`. `feed-cursor` opens four cursors in each read and leaves them to `endRead`.
+
+The run is `node bench/sqlite/run.mjs --cpu x86-64-v3 --base f98deddad --no-rust --rounds 12 --only feed,feed-cursor-walk,walk-seek-random,seek-near,count-near,count-random,feed-cursor-count,feed-cursor-row,feed-cursor,open-close-read,open-close`: 12 interleaved rounds of the build, its byte-identical copy (the band) and base. Median (IQR), ns a call; the band and the difference are the ones the run printed:
+
+| Workload | Build | Copy | Base | Band, median | Base − build, median |
+| --- | --- | --- | --- | --- | --- |
+| `open-close` | 58 (2) | 58 (2) | 77 (1) | 0 (0.6%) | **+19 (24.7% of base)** |
+| `open-close`, a pair | 29.0 (0.9) | 28.9 (0.9) | 38.4 (0.7) | | **+9.4** |
+| `feed-cursor` | 7,789 (70) | 7,748 (76) | 7,884 (50) | 41 (0.5%) | **+95 (1.2% of base)** |
+| `open-close-read` | 2,519 (48) | 2,502 (42) | 2,526 (68) | 17 (0.7%) | +7 (0.3%) |
+| `feed` | 11,225 (83) | 11,217 (54) | 11,192 (59) | 8 (0.1%) | −33 (−0.3%) |
+| `feed-cursor-walk` | 6,227 (49) | 6,209 (77) | 6,267 (83) | 18 (0.3%) | +40 (0.6%) |
+| `walk-seek-random` | 3,158 (31) | 3,140 (32) | 3,180 (27) | 19 (0.6%) | +22 (0.7%) |
+| `seek-near` | 2,138 (11) | 2,144 (33) | 2,162 (37) | 6 (0.3%) | +25 (1.1%) |
+| `count-near` | 1,941 (18) | 1,934 (7) | 1,930 (6) | 7 (0.4%) | −11 (−0.6%) |
+| `count-random` | 14,866 (128) | 14,846 (171) | 14,938 (260) | 20 (0.1%); min 114 (0.8%) | +72 (0.5%) |
+| `feed-cursor-count` | 4,574 (44) | 4,600 (39) | 4,583 (37) | 26 (0.6%) | +9 (0.2%) |
+| `feed-cursor-row` | 6,647 (74) | 6,609 (98) | 6,682 (152) | 38 (0.6%) | +35 (0.5%) |
+
+Instructions a call, valgrind 3.25.1 `--tool=cachegrind --cache-sim=no` on the run's `nish` (build) and `nish-variant` (base) binaries, as the difference of a 100-call and a 1,100-call run over 1,000 (`--instructions` prints the first three rows; the rest were run by hand the same way):
+
+| Workload | Base | Build | Change |
+| --- | ---: | ---: | ---: |
+| `open-close`, a pair | 999 | 637 | −36.2% |
+| `open-close-read` | 10,093 | 9,300 | −7.9% |
+| `feed-cursor-walk` | 126,960 | 126,960 | 0 |
+| `feed-cursor` | 135,849 | 134,214 | −1.2% |
+| `count-near`, `count-random`, `seek-near`, `walk-seek-random`, `feed-cursor-count`, `feed-cursor-row` | — | — | 0 |
+
+Where a pair's instructions go, from callgrind on a `-g` build of `open-close` (40,000 pairs), inclusive, base → build: the adapter's open 641 → 323, of which `sqlite3BtreeCursor` is 30 on both sides and `sqlite3_malloc64` 56 → 0; its close 217 → 174, of which `cursor_free` 133 → 90, `sqlite3BtreeCloseCursor` 45 on both sides, and the handle's slot check 34 on both sides (each close here follows another cursor's open, so it misses the cached pair); the module around the open, `reopenCursor` less the adapter's open, with its two NUL scans (56) and its close of the cursor it held, 156 on both sides. Most of the rest of the open's fall is the name lookups of `"main"`, whose `sqlite3_stricmp` loops no longer run.
+
+**An open + close pair falls from 999 to 637 instructions and from 38.4 to 29.0 ns, and `feed-cursor`, four opens a read, 1.2%, each past its band.**
+- `open-close-read`'s read is `beginRead` and `endRead` around the two pairs, whose locking and system calls cachegrind does not count; its 793 fewer instructions, about 20 ns at `open-close`'s rate, are inside its 17 ns band and are not claimed.
+- The other workloads open their cursors once, outside the timed loop, and run the same instructions on both sides. `seek-near` (faster), `count-near` (slower), `walk-seek-random`, `feed-cursor-walk` and `feed` moved by up to 1.1%, a few ns past their bands: with no instruction changed, that is code placement, as in the section above.
+
+Considered and not built: matching a kept shape by the name and column strings' addresses before their bytes. The program's strings are arena strings as often as literals, and an arena string's address can hold another string once its arena is reset, so an address match alone could answer a different shape's root page and `KeyInfo`; the bytes are compared, with the first byte of each tested inline first. Not tried: dropping `cursorHandle`'s two NUL scans, which the compiler requires before a `string` reaches C (`docs/LANGUAGE.md`, "A `string` parameter"): without the guard it inserts its own scan, which panics.
 <!-- sqlite-cursor:end -->
 
 <!-- sqlite-vfs:begin -->

@@ -23,7 +23,8 @@
  * connection per thread. A thread's tables are not freed when it exits.
  *
  * Nothing here allocates except a table growing (`slot_take`), a cursor
- * opening (`nishsqlite_cursor_open`, one block for the cursor and its key),
+ * opening with no spare block of its shape to take (`nishsqlite_cursor_open`,
+ * one block for the cursor and its key, kept as the shape's spare at close),
  * a cursor's row buffer growing for a record that spills onto overflow pages
  * (`row_of`), the WAL write buffer a thread's first WAL frame write takes
  * (`nw_wal_write`, 124 KiB, kept for the thread's life and not freed when it
@@ -232,6 +233,14 @@ typedef struct nishsqlite_shape {
   int32_t int_first; /* an index whose first key column has INTEGER or NUMERIC affinity */
   Pgno root;
   KeyInfo *ki; /* one reference, the entry's */
+  /* The block of the last cursor of this entry that closed, kept for the
+   * next open of it (`cursor_free`): its B-tree cursor closed, its key
+   * released, its own KeyInfo reference and its buffers kept. NULL when
+   * none. */
+  struct nishsqlite_cursor *spare;
+  /* Moves on every time the entry is emptied or replaced, so a cursor built
+   * from an earlier occupant of the entry never becomes its spare. */
+  u32 gen;
 } nishsqlite_shape;
 
 /* A connection: the slot of a database handle points at one of these. The
@@ -350,18 +359,14 @@ static void cursors_invalidate(nishsqlite_conn *c);
  * before it runs, so a cursor call checks nothing but its handle. */
 static void nishsqlite_rolled_back(void *user) { cursors_invalidate(user); }
 
-/* Empties the connection's checked shapes. Before the close: a KeyInfo is
- * freed through its connection. */
+static void shape_empty(nishsqlite_shape *s);
+
+/* Empties the connection's checked shapes and frees their spare cursor
+ * blocks. Before the close: a KeyInfo is freed through its connection. */
 static void shapes_clear(nishsqlite_conn *c) {
   sqlite3_mutex *mx = sqlite3_db_mutex(c->db);
   sqlite3_mutex_enter(mx); /* a KeyInfo is freed through its db */
-  for (int32_t i = 0; i < NISH_SQLITE_SHAPES; i++) {
-    nishsqlite_shape *s = &c->shapes[i];
-    sqlite3_free(s->name);
-    sqlite3_free(s->columns);
-    sqlite3KeyInfoUnref(s->ki);
-    memset(s, 0, sizeof *s);
-  }
+  for (int32_t i = 0; i < NISH_SQLITE_SHAPES; i++) shape_empty(&c->shapes[i]);
   c->shape_next = 0;
   sqlite3_mutex_leave(mx);
 }
@@ -929,7 +934,7 @@ int32_t nishsqlite_column_into(int32_t h, int32_t c, uint8_t *buf, uint64_t n, i
 typedef struct nishsqlite_cursor {
   nishsqlite_conn *conn;
   sqlite3_mutex *mutex; /* the connection's `db->mutex`, held around every call */
-  Btree *btree;        /* `main`, from sqlite3DbNameToBtree */
+  Btree *btree;        /* `main`'s (`main_btree`) */
   BtCursor *bt;        /* in the same block, after this struct */
   KeyInfo *ki;         /* the record's fields, for the decoder and a seek */
   const u8 *rec;       /* the current row's record, on its page or in `buf` */
@@ -952,16 +957,68 @@ typedef struct nishsqlite_cursor {
   int32_t unpacked;  /* `row` holds the current row */
   int32_t nfields;   /* the fields the current row's record holds */
   int32_t step_rc;   /* the last `step_rowid`'s status, for `step_status` */
+  int32_t shape;     /* the entry of the connection's `shapes` it was built from, -1 for none */
+  u32 shape_gen;     /* that entry's `gen` when it was */
 } nishsqlite_cursor;
 
-static void cursor_free(nishsqlite_cursor *cur) {
-  sqlite3 *db = cur->conn->db;
-  sqlite3BtreeCloseCursor(cur->bt);
-  for (int32_t i = 0; i < cur->nkeyfields; i++) sqlite3VdbeMemRelease(&cur->key[i]);
+/* The most bytes of copy buffer, and of count buffer, a spare block keeps: a
+ * larger one, grown for one long record or one wide count, is freed when the
+ * block is kept, so 8 spares hold at most 1 MiB of buffers between them. */
+#define NISH_SQLITE_SPARE_KEEP 65536
+
+/* Frees a cursor block whose B-tree cursor is closed and whose key holds no
+ * memory: its KeyInfo reference, its buffers and the block. */
+static void cursor_block_free(nishsqlite_cursor *cur) {
   sqlite3KeyInfoUnref(cur->ki);
   sqlite3_free(cur->buf);
   sqlite3_free(cur->counts);
   sqlite3_free(cur);
+}
+
+/* Closes a cursor. Its block becomes its shape entry's spare when the entry
+ * still holds the shape it was built from (`gen`) and has none, so the next
+ * open of that shape takes it, with its KeyInfo reference and buffers, in
+ * place of an allocation; otherwise it is freed. An index cursor's key
+ * values are released either way, and set NULL, so a spare holds no key
+ * memory; a table cursor's are never set (`key_next`). The cursor's handle
+ * is the caller's to give back: a spare is named by no handle, and its next
+ * open takes a new one. */
+static void cursor_free(nishsqlite_cursor *cur) {
+  sqlite3BtreeCloseCursor(cur->bt);
+  for (int32_t i = 0; cur->is_index && i < cur->nkeyfields; i++) {
+    Mem *m = &cur->key[i];
+    if (VdbeMemDynamic(m) || m->szMalloc) sqlite3VdbeMemRelease(m);
+    m->flags = MEM_Null;
+  }
+  nishsqlite_shape *s = cur->shape >= 0 ? &cur->conn->shapes[cur->shape] : NULL;
+  if (s == NULL || s->gen != cur->shape_gen || s->spare != NULL) {
+    cursor_block_free(cur);
+    return;
+  }
+  if (cur->cap > NISH_SQLITE_SPARE_KEEP) {
+    sqlite3_free(cur->buf);
+    cur->buf = NULL;
+    cur->cap = 0;
+  }
+  if (cur->counts_cap > NISH_SQLITE_SPARE_KEEP / sizeof(int64_t)) {
+    sqlite3_free(cur->counts);
+    cur->counts = NULL;
+    cur->counts_cap = 0;
+  }
+  s->spare = cur;
+}
+
+/* Empties a shape entry: its strings, its KeyInfo reference and its spare
+ * block, and moves its `gen` on so no cursor of the old shape is kept as the
+ * next one's spare. The caller holds the connection's mutex. */
+static void shape_empty(nishsqlite_shape *s) {
+  sqlite3_free(s->name);
+  sqlite3_free(s->columns);
+  sqlite3KeyInfoUnref(s->ki);
+  if (s->spare) cursor_block_free(s->spare);
+  u32 gen = s->gen + 1;
+  memset(s, 0, sizeof *s);
+  s->gen = gen;
 }
 
 /* The handle `cursor_of` last found and its cursor, so a run of calls on one
@@ -1058,8 +1115,16 @@ static int internal_run(nishsqlite_conn *c, sqlite3_stmt **st, const char *sql) 
   return rc;
 }
 
+/* `main`'s B-tree. `main` is always the connection's database 0, whatever
+ * SQLITE_DBCONFIG_MAINDBNAME calls it, which is where `sqlite3_txn_state`'s
+ * and `sqlite3DbNameToBtree`'s name lookups end for "main"; this reads it
+ * with no lookup. */
+static inline Btree *main_btree(sqlite3 *db) { return db->aDb[0].pBt; }
+
+/* Whether `main` is in a read transaction. The caller holds the connection's
+ * mutex, as `sqlite3_txn_state` would take it. */
 static int main_in_read(sqlite3 *db) {
-  return !sqlite3_get_autocommit(db) && sqlite3_txn_state(db, "main") >= SQLITE_TXN_READ;
+  return !sqlite3_get_autocommit(db) && sqlite3BtreeTxnState(main_btree(db)) >= SQLITE_TXN_READ;
 }
 
 /* Opens a read transaction on `main`: BEGIN, then `PRAGMA main.schema_version`,
@@ -1077,7 +1142,10 @@ int32_t nishsqlite_begin_read(int32_t h) {
   int rc = internal_run(c, &c->begin_st, "BEGIN");
   if (rc != SQLITE_OK) return rc;
   rc = internal_run(c, &c->schema_st, "PRAGMA main.schema_version");
+  sqlite3_mutex *mx = sqlite3_db_mutex(c->db);
+  sqlite3_mutex_enter(mx);
   if (rc == SQLITE_OK && !main_in_read(c->db)) rc = SQLITE_ERROR;
+  sqlite3_mutex_leave(mx);
   if (rc != SQLITE_OK && !sqlite3_get_autocommit(c->db)) internal_exec(c, "ROLLBACK");
   return rc;
 }
@@ -1243,7 +1311,7 @@ static int object_of(nishsqlite_conn *c, const char *name, int32_t *is_index, Pg
  * whatever the file holds. The caller holds a transaction on `main`. */
 static int main_is_utf8(nishsqlite_conn *c) {
   u32 enc = 0;
-  sqlite3BtreeGetMeta(sqlite3DbNameToBtree(c->db, "main"), BTREE_TEXT_ENCODING, &enc);
+  sqlite3BtreeGetMeta(main_btree(c->db), BTREE_TEXT_ENCODING, &enc);
   enc &= 3;
   return enc == 0 || enc == SQLITE_UTF8 ? SQLITE_OK : SQLITE_SCHEMA;
 }
@@ -1260,20 +1328,29 @@ static int32_t cursor_build(nishsqlite_conn *c, const char *name, const char *co
   Pgno root = 0;
   char *table = NULL;
   KeyInfo *ki = NULL;
+  nishsqlite_cursor *cur = NULL;
+  int32_t shape = -1;
+  Btree *mbt = main_btree(db);
   /* A read transaction's cookie, and a shape checked under it. */
   u32 cookie = 0;
-  int cacheable = sqlite3_txn_state(db, "main") == SQLITE_TXN_READ;
-  if (cacheable) sqlite3BtreeGetMeta(sqlite3DbNameToBtree(db, "main"), BTREE_SCHEMA_VERSION, &cookie);
+  int cacheable = sqlite3BtreeTxnState(mbt) == SQLITE_TXN_READ;
+  if (cacheable) sqlite3BtreeGetMeta(mbt, BTREE_SCHEMA_VERSION, &cookie);
   for (int32_t i = 0; cacheable && i < NISH_SQLITE_SHAPES; i++) {
     nishsqlite_shape *s = &c->shapes[i];
-    if (s->name && s->cookie == cookie && strcmp(s->name, name) == 0 && strcmp(s->columns, columns) == 0) {
+    /* The first bytes before the calls: most entries differ there. */
+    if (s->name && s->cookie == cookie && s->name[0] == name[0] && s->columns[0] == columns[0] &&
+        strcmp(s->name, name) == 0 && strcmp(s->columns, columns) == 0) {
       is_index = s->is_index;
       ncol = s->ncol;
       nkey = s->nkey;
       alias = s->alias;
       int_first = s->int_first;
       root = s->root;
-      ki = sqlite3KeyInfoRef(s->ki);
+      shape = i;
+      /* A spare block has this entry's KeyInfo and its own reference. */
+      cur = s->spare;
+      s->spare = NULL;
+      ki = cur ? cur->ki : sqlite3KeyInfoRef(s->ki);
       goto build;
     }
   }
@@ -1315,10 +1392,9 @@ static int32_t cursor_build(nishsqlite_conn *c, const char *name, const char *co
     nishsqlite_shape *s = &c->shapes[c->shape_next];
     char *n = sqlite3_mprintf("%s", name), *cols = sqlite3_mprintf("%s", columns);
     if (n && cols) {
-      sqlite3_free(s->name);
-      sqlite3_free(s->columns);
-      sqlite3KeyInfoUnref(s->ki);
-      *s = (nishsqlite_shape){n, cols, cookie, is_index, ncol, nkey, alias, int_first, root, sqlite3KeyInfoRef(ki)};
+      shape_empty(s);
+      *s = (nishsqlite_shape){n, cols, cookie, is_index, ncol, nkey, alias, int_first, root, sqlite3KeyInfoRef(ki), NULL, s->gen};
+      shape = c->shape_next;
       c->shape_next = (c->shape_next + 1) % NISH_SQLITE_SHAPES;
     } else {
       sqlite3_free(n);
@@ -1333,15 +1409,25 @@ build:;
   size_t keysz = ROUND8((size_t)nkeyfields * sizeof(Mem));
   /* Room for a record's fields: the key's, and an index entry's rowid after them. */
   size_t fieldsz = (size_t)(nkeyfields + 1) * sizeof(u32);
-  nishsqlite_cursor *cur = sqlite3_malloc64(head + btsz + keysz + 2 * fieldsz);
+  /* A spare block keeps its buffers; everything else in its head is set
+   * below as in a new block, and its key's values are NULL already. */
+  u8 *buf = cur ? cur->buf : NULL;
+  u32 cap = cur ? cur->cap : 0;
+  int64_t *counts = cur ? cur->counts : NULL;
+  uint64_t counts_cap = cur ? cur->counts_cap : 0;
   if (cur == NULL) {
-    sqlite3KeyInfoUnref(ki);
-    return -SQLITE_NOMEM;
+    cur = sqlite3_malloc64(head + btsz + keysz + 2 * fieldsz);
+    if (cur == NULL) {
+      sqlite3KeyInfoUnref(ki);
+      return -SQLITE_NOMEM;
+    }
+    Mem *key = (Mem *)((u8 *)cur + head + btsz);
+    for (int32_t i = 0; i < nkeyfields; i++) sqlite3VdbeMemInit(&key[i], db, MEM_Null);
   }
   memset(cur, 0, head);
   cur->conn = c;
   cur->mutex = sqlite3_db_mutex(db);
-  cur->btree = sqlite3DbNameToBtree(db, "main");
+  cur->btree = mbt;
   cur->bt = (BtCursor *)((u8 *)cur + head);
   sqlite3BtreeCursorZero(cur->bt);
   cur->ki = ki;
@@ -1349,7 +1435,12 @@ build:;
   cur->ftype = (u32 *)((u8 *)cur + head + btsz + keysz);
   cur->foff = cur->ftype + nkeyfields + 1;
   cur->nkeyfields = nkeyfields;
-  for (int32_t i = 0; i < nkeyfields; i++) sqlite3VdbeMemInit(&cur->key[i], db, MEM_Null);
+  cur->buf = buf;
+  cur->cap = cap;
+  cur->counts = counts;
+  cur->counts_cap = counts_cap;
+  cur->shape = shape;
+  cur->shape_gen = shape >= 0 ? c->shapes[shape].gen : 0;
   cur->ncol = ncol;
   cur->alias = alias;
   cur->is_index = is_index;
@@ -1366,10 +1457,17 @@ build:;
   return hc;
 }
 
+/* A cursor that opens becomes `cursor_of`'s cached pair: the program's next
+ * call is most often on the cursor it just opened. */
 static int32_t unlocked_cursor_open(int32_t h, const char *name, const char *columns) {
   nishsqlite_conn *c = conn_of(h);
   if (c == NULL || !main_in_read(c->db)) return -SQLITE_MISUSE;
-  return cursor_build(c, name, columns);
+  int32_t hc = cursor_build(c, name, columns);
+  if (hc > 0) {
+    nishsqlite_last_h = hc;
+    nishsqlite_last_cur = nishsqlite_cursors.at[hc & NISH_SQLITE_INDEX].p;
+  }
+  return hc;
 }
 
 static int32_t unlocked_cursor_close(nishsqlite_cursor *cur, int32_t h) {
