@@ -124,12 +124,13 @@ expect_reply_first() {
   pid=$!
   exec 3> "$dir/in"
   printf '{"a":1,"b":2}\n' >&3
-  # Up to 5 s for the first reply.
+  # Up to 5 s for the first reply, read only once jq parses it whole.
+  got_first=""
   for _ in $(seq 1 50); do
-    grep -q '"result"' "$dir/out" && break
+    got_first=$(jq -s -c '[.[].result]' "$dir/out" 2> /dev/null)
+    [ -n "$got_first" ] && [ "$got_first" != "[]" ] && break
     sleep 0.1
   done
-  got_first=$(jq -s -c '[.[].result]' "$dir/out" 2> /dev/null)
   printf '{"a":5,"b":6}\n' >&3
   exec 3>&-
   wait "$pid"
