@@ -256,6 +256,62 @@ export const main = (): i32 => {
 };
 ```
 
+The proof follows a `while` loop and a call to a private method. A loop
+whose condition is a chain of `&&` is bounded by any one of its tests,
+`i < path.length` or `i < 64`, when `i` steps up by one at the end of each
+pass and nothing else lowers it. A count raised at most once a pass is then
+at most that bound, so `count + 1` needs no check. A `private` method, or a
+function the module does not export, passes on what its returns leave: when
+`holds` answers `true`, `at` is inside `this.bytes`, and the caller's
+`this.bytes[at]` needs no test of its own. A public method or an exported
+function passes nothing on, since another module may run a different body
+behind it, so its caller keeps its own test
+([Panic sites](../../reference/language/semantics-decisions.md#panic-sites)).
+
+<!-- nish:ok -->
+```ts
+class Cursor {
+  bytes: u8[];
+
+  constructor(bytes: u8[]) {
+    this.bytes = bytes;
+  }
+
+  // Every `true` answer leaves `0 <= at < this.bytes.length`.
+  private holds(at: i32): boolean {
+    return at >= 0 && at < this.bytes.length;
+  }
+
+  byteAt(at: i32): i32 {
+    if (this.holds(at)) {
+      return toI32(this.bytes[at]);   // proven: `holds` answered true
+    }
+    return -1;
+  }
+}
+
+// One more than the number of `/` in the first 64 bytes.
+const segments = (path: u8[]): i32 => {
+  let count: i32 = 0;
+  let i: i32 = 0;
+  while (i < path.length && i < 64) {
+    if (toI32(path[i]) === 47) {
+      count = count + 1;               // at most once a pass
+    }
+    i += 1;
+  }
+  return count + 1;                    // proven: `count` is at most 64
+};
+
+export const main = (): i32 => {
+  const path: u8[] = [47, 97, 47, 98];
+  const cursor = new Cursor(path);
+  console.log(`${cursor.byteAt(1)} ${cursor.byteAt(9)}`);   // 97 -1
+  console.log(`${segments(path)}`);                         // 3
+  return 0;
+};
+```
+
 An array of arrays is written `i32[][]`. An array of an `interface` type
 that no class implements stores the records themselves back to back, which
 is why holding one of its elements across a `push` onto the same array is
