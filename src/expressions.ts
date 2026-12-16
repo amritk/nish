@@ -3325,7 +3325,7 @@ export const tagVariable = (ctx: CheckContext, node: Node, scope: Scope): Local 
   if (local === null || scope.exhausted(local)) {
     return null
   }
-  const union = ctx.table.stripNull(local.type)
+  const union = ctx.table.stripAbsent(local.type)
   if (!ctx.table.isUnion(union) || read.text !== ctx.table.tagNameOf(union)) {
     return null
   }
@@ -3346,7 +3346,7 @@ export const narrowToTags = (
   members: i32[],
   keep: boolean
 ): void => {
-  const union = ctx.table.stripNull(local.type)
+  const union = ctx.table.stripAbsent(local.type)
   const current = scope.typeOf(local)
   const variants = ctx.table.variantsOf(union)
   const tags = ctx.table.tagsOf(union)
@@ -3394,7 +3394,7 @@ export const narrowToVariants = (
   keptVariants: i32[],
   keptTags: i32[]
 ): void => {
-  const union = ctx.table.stripNull(local.type)
+  const union = ctx.table.stripAbsent(local.type)
   if (keptVariants.length === 0) {
     scope.narrow(local, NARROWED_NONE)
   } else if (keptVariants.length === 1) {
@@ -3480,7 +3480,7 @@ const variantsIn = (ctx: CheckContext, union: i32, type: i32): i32[] => {
 
 /** Narrow the union variable `local` to the variants `first` or `second` leaves it, when fewer than it may be. */
 const joinVariants = (ctx: CheckContext, scope: Scope, local: Local, first: Scope, second: Scope): void => {
-  const union = ctx.table.stripNull(local.type)
+  const union = ctx.table.stripAbsent(local.type)
   if (!ctx.table.isUnion(union) || scope.exhausted(local)) {
     return
   }
