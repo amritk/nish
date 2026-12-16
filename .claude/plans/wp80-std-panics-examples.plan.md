@@ -102,7 +102,7 @@ stages:
     issue: 2209
     todos:
       - id: s6-router
-        content: Land the router rework so std/net/router.ts keeps only its kept explicit panics (std-router +4.3% accepted on #2204) — see WP80 S6
+        content: Land the router rework so std/net/router.ts keeps only its kept explicit panics (the std-router raise taken on #2204 is closed: main holds 148,631,405, below the pre-sweep 155,580,314, won back by router prover perf S2, S3 and S5) — see WP80 S6
         status: completed
       - id: s6-sites
         content: Clear the std sites outside the prover gaps (the shm ffi-nul site, prefork.ts:1170 slice, bytes.ts:592); what #2294 and #2350 did not clear, bytes.ts:592 included, moved to S7 and S8 on the owner's decision on #2209 — see WP80 S6
@@ -345,7 +345,7 @@ Sites as of 071ed014 (442): net/handler 171, net/serve 140, net/router 131. Kind
 
 Added on the owner's decision on #2204: the `src/` prover gaps the earlier stages hit are their own work (#2206 atomic element index, #2207 type-only `new Array<T>(n)` length, #2208 `String.fromBytes`/`netRead` slices), and this stage follows them. It clears what S1–S5 left outside those gaps, lowers the instruction counts that fell during the package to CI's figures, and drops the six opt-outs (histogram-atomic, merge-patch, prefork-jobs, file-server, prefork-server, http-app) once the prover proves their sites.
 
-One exception to rule 6, accepted on #2204: the router rework (plain guards and clamps in place of wrap helpers, so router.ts keeps only its six kept explicit panics) raises std-router by about 4.3% of instructions. Its count is written from the run that measured it and replaced with CI's printed figure once the bench shard prints it.
+The rule-6 exception taken on #2204 is closed. The router rework (plain guards and clamps in place of wrap helpers, so router.ts keeps only its six kept explicit panics) raised std-router by about 4.3% of instructions; stages S2 (pass bounds across `while` loops), S3 (exit facts across calls to private methods) and S5 (the router's layout) of the router prover perf plan won it back. Main now holds 148,631,405 instructions (commit b25fb1ef, CI's printed figure, no `raises` entry), below the pre-sweep 155,580,314.
 
 ## WP80 S7 — window contracts for std/bytes's fixed-width getters and setters, freeing the byte-order guide snippet
 

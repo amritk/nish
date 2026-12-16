@@ -642,20 +642,16 @@ const DECLARED = []
  * a counter stepped at most once a pass of a bounded loop loses its step's
  * overflow check. `onlyDropsStepChecks` stays, held to fabricated pairs, for
  * the next release that proves a step the same way.
+ *
+ * 0.67.0 shipped the hull of a conditional's arms (WP87 S5, "prove temporal's
+ * last 18 sites"), which an entry here stated with
+ * `explains: (reference, candidate) => onlyDropsHullChecks(reference, candidate)
+ * || onlyDropsArgumentHullChecks(reference, candidate)`: an add, sub or mul
+ * reading `c ? x : y` loses its overflow check where both arms keep it in
+ * range. `onlyDropsHullChecks` and `onlyDropsArgumentHullChecks` stay, held to
+ * fabricated pairs, for the next release that proves a join the same way.
  */
-const DECLARED_CHECKS = [
-  {
-    changelog: "prove temporal's last 18 sites",
-    why:
-      "WP87 S5 gives src/bounds.ts the range of `c ? x : y` as the hull of its arms' ranges, so an add, " +
-      "sub or mul reading a conditional loses its overflow check where both arms keep it in range: " +
-      "stage1 seeds 20261001-20261200 drop 27 such checks on 24 programs; 23 read only the join, a slot every " +
-      "store of which the join feeds, or a call every `ret` of which it feeds, and fuzz-20261170 (a value passed " +
-      "through a call argument) is listed by its reference's hash",
-    explains: (reference, candidate) =>
-      onlyDropsHullChecks(reference, candidate) || onlyDropsArgumentHullChecks(reference, candidate),
-  },
-]
+const DECLARED_CHECKS = []
 
 /** How many times each runtime panic is called, and each check block opened, in an IR text. */
 const panicCounts = (ir) => {

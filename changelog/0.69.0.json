@@ -1,0 +1,94 @@
+{
+  "version": "0.69.0",
+  "date": "2026-12-16",
+  "tag": "v0.69.0",
+  "range": {
+    "from": "v0.68.1",
+    "to": "b16979e5c"
+  },
+  "entries": [
+    {
+      "id": "close-out-router-prover-perf-s6-3276",
+      "type": "docs",
+      "scope": "checker",
+      "breaking": false,
+      "title": "close out router prover perf S6",
+      "body": "Close out the router prover perf plan without its dropped field-invariant\nstage (S4, #2224), as the owner decided on #2226.\n\ndocs/LANGUAGE.md \"Panic sites\" now describes what S2 and S3 taught the range\nprover. A `while` loop is bounded by any conjunct of its `&&` condition whose\nbound is a literal or a local with a known upper bound. A local the body moves\nby fixed steps stays within its entry range widened by the passes times its\nsteps. A private method or a module-local function hands its callers the facts\nevery one of its returns leaves behind. A public method or an exported function\nnever does, and no fact crosses a module. Each rule cites the tests/cases and\ntests/link cases that pin it. The guide's Bounds page gains a compiled example\nthat needs both kinds of fact.\n\nThe WP80 plan's +4.3% std-router exception is closed: std-router is at\n148,631,405 instructions on main, below the pre-sweep 155,580,314, with no\nraises entry. bench/instructions.json is unchanged.\n\nFixes #2226\n\nRefs: docs/LANGUAGE.md#panic-sites\nTests: tests/cases/arr_bounds_while_conj, tests/cases/arr_bounds_counter_per_pass, tests/cases/arr_bounds_exit_fact\nVerified: pr-adversary 3 rounds, CI green",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "29fc4fd"
+      ],
+      "pr": 3276,
+      "author": "Redis Stasa",
+      "date": "2026-12-16"
+    },
+    {
+      "id": "nish-proto-reads-a-proto-with-stream-methods",
+      "type": "feat",
+      "scope": "cli",
+      "breaking": false,
+      "title": "nish proto reads a .proto with stream methods, and the acceptance gaps pinned",
+      "body": "`nish proto` now reads a .proto whose methods use `stream` on the request,\nthe response or both, instead of refusing the whole file. It writes the\nmessage classes and every method's path as before; no handler shape is\ngenerated, since nish/net/grpc serves a streaming call by path and message.\nA type named `stream` still parses, and a malformed `stream` form is still\nrefused with its file and line. The interop `benchmark.proto`, which gained\nstream methods with S6, now generates classes, and a GetSum server built from\nthem answers byte for byte as the hand-written codec does.\n\nThe bounds the second WP72 acceptance left untested each get a check that\nfails without them: the same command writes byte-identical output twice;\nGR-7's receive buffer doubles, is capped at what arrived, and is kept at\nGRPC_KEEP and dropped past it; a stream reset or a connection lost mid-body\ngives its pool entry back (h2c and TLS); a bidirectional call answers before\nthe client half-closes, on both listeners. What still has no test (HTTPSRV-19's\nbuffer reuse, HTTPSRV-20's stream window, PB-6's memory) is listed as not\npinned in its record.\n\nFixes #2172\nTests: tests/proto/streams, tests/link/net_proto_getsum, tests/link/net_grpc_buffer, tests/link/net_http_server_stream_freed\nVerified: pr-adversary 1 round and a delta pass, CI green",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "4c7150c"
+      ],
+      "pr": 3277,
+      "author": "Redis Stasa",
+      "date": "2026-12-16"
+    },
+    {
+      "id": "read-a-stepped-or-sought-table-row-with",
+      "type": "perf",
+      "scope": "runtime",
+      "breaking": false,
+      "title": "read a stepped or sought table row with no extra call",
+      "body": "A feed read through RowRecord steps back a post at a time with\npreviousRowid and seeks each post's author with seekRowid, then reads\neach row's record. Two calls on that path did work the step or the\ncursor had already done:\n\n- nextRowid and previousRowid on a table cursor read the stepped row's\n  key through a call of their own that checked\n  sqlite3BtreeCursorHasMoved, which a step that answered a row cannot\n  need. step_rowid is now inlined into both, and reads the key with\n  sqlite3BtreeIntegerKey; an index cursor's in-place rowid read stays a\n  call.\n- seekRowid answers a seek to the row the cursor is on from the\n  BtCursor's cached key, as sqlite3BtreeTableMoveto does first, with no\n  call into SQLite. One subtraction of the target from the cached key\n  tells that case and the existing one-row step back from a miss, so a\n  seek that misses both runs no more instructions than before.\n\nBoth answers from the cached key need eState == CURSOR_VALID and\nBTCF_ValidNKey: sqlite-seek-test now seeks to the old key of a cursor\nstepped with no read and of one sqlite3BtreeClearCursor left invalid,\nand exits 14 without either check. bench/sqlite gains\nfeed-cursor-record, the feed page read through RowRecord.",
+      "metrics": [
+        "feed-cursor-record 3,370 -> 3,288 ns a call at the median (band 0.0%, min 0.1%), 73,143 -> 71,763 instructions; a seek 79 -> 41 and a previousRowid 69 -> 37 instructions; AMD Ryzen 9 9950X, x86-64-v3"
+      ],
+      "refs": [
+        "docs/BENCHMARKS.md#a-row-read-after-a-step-or-a-seek",
+        "docs/sqlite-cursor.md#what-a-seek-costs-and-what-was-tried"
+      ],
+      "tests": [
+        "tests/runtime/sqlite-seek-test.c"
+      ],
+      "commits": [
+        "a3fa510"
+      ],
+      "pr": 3279,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-16"
+    },
+    {
+      "id": "countrange-reads-each-entry-in-place-and-its",
+      "type": "perf",
+      "scope": "runtime",
+      "breaking": false,
+      "title": "countRange reads each entry in place and its counts back in one call",
+      "body": "On a leaf the cursor is valid on, Cursor.countRange's walk now reads each index entry where it lies (cell_local) and its integer first field in place (first_int, one 8-byte load where the field starts inside the page), tallies it by value, and writes the cursor's cell index back once at the leaf's end, with no call into SQLite. Interior-page entries, overflowing or empty records and non-integer first fields take SQLite's record compare as before. The counts come back to std/sqlite.ts in one nishsqlite_cursor_counts_into call into an i32[] the Cursor keeps, in place of one count_at call a key. No API change.",
+      "metrics": [
+        "count-near 1,937 -> 1,573 ns (-23.1%, A-vs-A band 0.2%), feed-cursor-count 4,603 -> 4,123 ns (-11.6%, band 0.7%), 12 interleaved rounds, x86-64-v3 on a Ryzen 9 9950X"
+      ],
+      "refs": [
+        "docs/sqlite-cursor.md",
+        "docs/BENCHMARKS.md"
+      ],
+      "tests": [
+        "tests/runtime/sqlite-leaf-seek-test.c",
+        "tests/link/std_sqlite_cursor_count"
+      ],
+      "commits": [
+        "b16979e"
+      ],
+      "pr": 3280,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-16"
+    }
+  ]
+}

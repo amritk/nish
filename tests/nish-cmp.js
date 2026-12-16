@@ -12973,6 +12973,20 @@ const cursorStepRowid = (why, filesByProgram) =>
     files.map((file) => ({ program, file, changelog: CURSOR_STEP_ROWID, why }))
   )
 
+/** The release-note words of the countRange walk that reads each index entry where it lies and the counts back in one call. */
+const COUNT_RANGE_IN_PLACE = "reads each entry in place and its counts back in one call"
+/**
+ * Every corpus program that reaches nish/sqlite: Cursor gains its countIo
+ * field and countRange reads its counts through nishsqlite_cursor_counts_into
+ * in place of one nishsqlite_cursor_count_at call a key, so sqlite.ll and the
+ * mains that build a Cursor move. Compared only under `--no-sidecars`, where
+ * the wasm sidecar no longer hides them.
+ */
+const countRangeInPlace = (why, filesByProgram) =>
+  Object.entries(filesByProgram).flatMap(([program, files]) =>
+    files.map((file) => ({ program, file, changelog: COUNT_RANGE_IN_PLACE, why }))
+  )
+
 /** The changelog words of openDatabase's `vfs` argument (std/sqlite.ts). */
 const OPEN_DATABASE_VFS = "openDatabase takes a vfs option"
 /**
@@ -17124,6 +17138,35 @@ const DECLARED = [
     "the program calls Cursor.nextRowid, which the reference's std/sqlite.ts does not have, so only the candidate compiles it",
     {
       "tests/link/std_sqlite_cursor_rowid/main.ts": ["exit"],
+    }
+  ),
+  ...countRangeInPlace(
+    "std/sqlite.ts's Cursor gains a countIo field, and countRange reads its counts back through nishsqlite_cursor_counts_into in place of nishsqlite_cursor_count_at, so sqlite.ll and every main that reaches a Cursor move",
+    {
+      "bench/sqlite-feed/main.ts": ["main.ll", "sqlite.ll", "rec.ll"],
+      "bench/sqlite/main.ts": ["main.ll", "sqlite.ll"],
+      "tests/link/sqlite_busy_backoff/main.ts": ["main.ll", "sqlite.ll"],
+      "tests/link/std_sqlite/main.ts": ["main.ll", "sqlite.ll"],
+      "tests/link/std_sqlite_caps/main.ts": ["main.ll", "sqlite.ll"],
+      "tests/link/std_sqlite_cause/main.ts": ["main.ll", "sqlite.ll"],
+      "tests/link/std_sqlite_cursor/main.ts": ["main.ll", "sqlite.ll"],
+      "tests/link/std_sqlite_cursor_count/main.ts": ["main.ll", "sqlite.ll"],
+      "tests/link/std_sqlite_cursor_feed/main.ts": ["main.ll", "sqlite.ll"],
+      "tests/link/std_sqlite_cursor_record/main.ts": ["main.ll", "sqlite.ll"],
+      "tests/link/std_sqlite_cursor_row/main.ts": ["main.ll", "sqlite.ll"],
+      "tests/link/std_sqlite_cursor_rowid/main.ts": ["main.ll", "sqlite.ll"],
+      "tests/link/std_sqlite_cursor_schema/main.ts": ["main.ll", "sqlite.ll"],
+      "tests/link/std_sqlite_cursor_shapes/main.ts": ["main.ll", "sqlite.ll"],
+      "tests/link/std_sqlite_cursor_sql/main.ts": ["main.ll", "sqlite.ll"],
+      "tests/link/std_sqlite_cursor_stale/main.ts": ["main.ll", "sqlite.ll"],
+      "tests/link/std_sqlite_excl/main.ts": ["main.ll", "sqlite.ll"],
+      "tests/link/std_sqlite_excl_second/main.ts": ["main.ll", "sqlite.ll"],
+      "tests/link/std_sqlite_norow/main.ts": ["main.ll", "sqlite.ll"],
+      "tests/link/std_sqlite_nul/main.ts": ["main.ll", "sqlite.ll"],
+      "tests/link/std_sqlite_vfs_wasi/main.ts": ["main.ll", "sqlite.ll"],
+      "tests/link/std_sqlite_wasi/main.ts": ["main.ll", "sqlite.ll"],
+      "tests/link/std_sqlite_with_record/main.ts": ["main.ll", "sqlite.ll"],
+      "tests/link/std_sqlite_with_record_threads/main.ts": ["main.ll", "sqlite.ll"],
     }
   ),
   ...openDatabaseVfs(
@@ -31196,12 +31239,42 @@ const DECLARED = [
     changelog: "unwrapped JSON unions picked by kind, and JsonRaw for any value",
     why: "a case new in this change: its classes give the `unwrap` option, which the reference's typed JSON does not have, so the reference refuses it",
   })),
+  // #3266: typed JSON's `rest` option is new, so the seed refuses a class that sets it.
+  {
+    program: "tests/link/json_rest/main.ts",
+    file: "exit",
+    changelog: "keep unknown JSON keys in a rest field",
+    why: 'a case new in this change: its classes set `static readonly json = { rest: "extra" }`, an option the reference\'s typed JSON does not have, so the reference refuses it',
+  },
+  // #3266: every program that links `nish/json-typed` now declares the rest
+  // helper, whether or not a class of it sets `rest`.
+  ...[
+    "bench/wasm-host-json/main.ts",
+    "tests/link/json_ref/main.ts",
+    "tests/link/par_json_decode/main.ts",
+    "tests/link/thread_task_json_decode/main.ts",
+  ].flatMap(
+    (program) =>
+      ["json-typed.ll", "main.ll"].map((file) => ({
+        program,
+        file,
+        changelog: "keep unknown JSON keys in a rest field",
+        why: "`nish/json-typed` gains `JsonDecoder.restRaw`, so a program that links it declares that method, and every later function id moves",
+      }))
+  ),
   // #3169: typed JSON's `ref` option is new, so the seed refuses a class that sets it.
   {
     program: "tests/link/json_ref/main.ts",
     file: "exit",
     changelog: "follow a `$ref` in typed JSON",
     why: "a case new in this change: its classes set `static readonly json = { ref: true }`, an option the reference's typed JSON does not have, so the reference refuses it",
+  },
+  // #3264: jsonResolveRef percent-decodes a ref before its `~` unescape.
+  {
+    program: "tests/link/json_ref/main.ts",
+    file: "json-typed.ll",
+    changelog: "percent-decode $ref fragments in jsonResolveRef",
+    why: "jsonResolveRef's body, emitted only in a module that calls it, gains the percent-decode loop and the NUL refusal, so the functions and values after them renumber; a program that never calls it writes the same IR",
   },
   {
     program: "tests/link/bounds_length_guard/main.ts",

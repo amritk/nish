@@ -70,6 +70,7 @@ import scanTemporalNames from "./temporal-global" -> function @scanTemporalNames
 import TEMPORAL_GLOBAL from "./temporal-global" -> const TEMPORAL_GLOBAL
 import TEMPORAL_SPECIFIER from "./temporal-global" -> const TEMPORAL_SPECIFIER
 import temporalExport from "./temporal-global" -> function @temporalExport
+import checkJsonRests from "./json-typed" -> function @checkJsonRests
 import jsonIsUtf8 from "./json-typed" -> function @jsonIsUtf8
 import checkStorageUses from "./module-storage" -> function @checkStorageUses
 import isStorageNew from "./module-storage" -> function @isStorageNew
@@ -243,6 +244,7 @@ struct Checker (class) size=40 align=8 exported
   method bindTemplateImport -> @Checker.bindTemplateImport
   method bindStructTemplateImport -> @Checker.bindStructTemplateImport
   method makeDeferredInstantiations -> @Checker.makeDeferredInstantiations
+  method checkJsonRests -> @Checker.checkJsonRests
   method makeDeferredInstantiation -> @Checker.makeDeferredInstantiation
   method bindConstantImport -> @Checker.bindConstantImport
 struct PerfWalk (class) size=80 align=8
@@ -1131,7 +1133,7 @@ function Checker.bindStructImport(this: Checker, index: i32, struct: StructInfo)
   escaping: index struct
   calls: CheckContext.error CheckedProgram.addStruct StringMap.has StringSet.add nish_panic_index nish_str_concat nish_str_eq
   pointer this: size=40 writesThrough=false captured=false
-  pointer struct: size=192 writesThrough=true captured=true passedTo=CheckedProgram.addStruct#2 CheckedProgram.addStruct#2
+  pointer struct: size=208 writesThrough=true captured=true passedTo=CheckedProgram.addStruct#2 CheckedProgram.addStruct#2
   stackSites=0 stackLocals=0
   local -23:11 imp: ImportBinding (const)
   local -22:11 bound: StructInfo | null (const)
@@ -1191,6 +1193,13 @@ function Checker.makeDeferredInstantiations(this: Checker): void -> @Checker.mak
   callee -2:5 checkDeferredConstraints -> @checkDeferredConstraints
   local -1:16 request: DeferredInstance (const)
   callee +1:7 Checker.makeDeferredInstantiation -> @Checker.makeDeferredInstantiation
+function Checker.checkJsonRests(this: Checker): void -> @Checker.checkJsonRests [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  calls: checkJsonRests
+  pointer this: size=40 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  callee -1:5 checkJsonRests -> @checkJsonRests
 function Checker.makeDeferredInstantiation(this: Checker, request: DeferredInstance): void -> @Checker.makeDeferredInstantiation [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via CheckContext.error

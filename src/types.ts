@@ -885,6 +885,15 @@ export class TypeTable {
     return this.kinds[type] === K_NULLABLE ? this.refs[type] : type
   }
 
+  /**
+   * `T` for `T | null` and for `T | undefined`, the type of `m.get(k)`; any
+   * other type unchanged. A union local a test can narrow by its tag is
+   * declared as one of the three (#3263).
+   */
+  stripAbsent(type: i32): i32 {
+    return this.kinds[type] === K_MAYBE ? this.stripNull(this.refs[type]) : this.stripNull(type)
+  }
+
   /** WP32: `V | undefined`, the type of `m.get(k)`. */
   maybeOf(value: i32): i32 {
     return this.intern(K_MAYBE, value, "")

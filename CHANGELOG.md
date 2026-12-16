@@ -16,6 +16,63 @@ file per release, and each release's notes and downloads are on the
 
 ## [Unreleased]
 
+## [0.69.0] - 2026-12-16
+
+### Added
+
+- cli: Nish proto reads a .proto with stream methods, and the acceptance gaps pinned ([#3277](https://github.com/amritk/nish/pull/3277))
+
+### Performance
+
+- runtime: Read a stepped or sought table row with no extra call ([#3279](https://github.com/amritk/nish/pull/3279))
+- runtime: CountRange reads each entry in place and its counts back in one call ([#3280](https://github.com/amritk/nish/pull/3280))
+
+### Documentation
+
+- checker: Close out router prover perf S6 ([#3276](https://github.com/amritk/nish/pull/3276))
+
+
+## [0.68.1] - 2026-12-16
+
+### Performance
+
+- runtime: Keep a closed cursor's block for its shape's next open ([#3272](https://github.com/amritk/nish/pull/3272))
+
+
+## [0.68.0] - 2026-12-16
+
+### Added
+
+- runtime: Run threads and SQLite on Windows (WP79 S3b) ([#3249](https://github.com/amritk/nish/pull/3249))
+- cli: Opt-in speed (LTO) and SIMD links for the wasm profiles ([#3271](https://github.com/amritk/nish/pull/3271))
+- interop: Percent-decode $ref fragments in jsonResolveRef ([#3268](https://github.com/amritk/nish/pull/3268))
+- checker: Keep unknown JSON keys in a rest field ([#3270](https://github.com/amritk/nish/pull/3270))
+
+### Fixed
+
+- checker: Narrow a Map.get value by its union tag after !== undefined ([#3269](https://github.com/amritk/nish/pull/3269))
+
+### Performance
+
+- self: Inline writePost's key stores in bench/sqlite-feed ([#3250](https://github.com/amritk/nish/pull/3250))
+- runtime: CountRange seeks from the leaf its cursor is on ([#3261](https://github.com/amritk/nish/pull/3261))
+
+### Documentation
+
+- Require perf PR bodies to carry their numbers and settled follow-ups to link their answer ([#3251](https://github.com/amritk/nish/pull/3251))
+- runtime: Measure each io_uring setup flag alone ([#3258](https://github.com/amritk/nish/pull/3258))
+- runtime: Measure the io_uring EXT_ARG wait (#3230) ([#3259](https://github.com/amritk/nish/pull/3259))
+- runtime: Measure registered socket files and the ring's send copy (#3230) ([#3260](https://github.com/amritk/nish/pull/3260))
+
+### Tests
+
+- runtime: Count the ring layer's cycles at 250,000 connections and record the prefetch candidates ([#3262](https://github.com/amritk/nish/pull/3262))
+
+### CI
+
+- self: Parallelize the slowest serial checks and refit the shard costs ([`4609c6b`](https://github.com/amritk/nish/commit/4609c6b))
+
+
 ## [0.67.0] - 2026-12-15
 
 ### Breaking changes
@@ -3177,3 +3234,6 @@ file per release, and each release's notes and downloads are on the
 [0.65.0]: https://github.com/amritk/nish/releases/tag/v0.65.0
 [0.66.0]: https://github.com/amritk/nish/releases/tag/v0.66.0
 [0.67.0]: https://github.com/amritk/nish/releases/tag/v0.67.0
+[0.68.0]: https://github.com/amritk/nish/releases/tag/v0.68.0
+[0.68.1]: https://github.com/amritk/nish/releases/tag/v0.68.1
+[0.69.0]: https://github.com/amritk/nish/releases/tag/v0.69.0

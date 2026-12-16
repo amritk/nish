@@ -618,8 +618,21 @@ URL is refused, never fetched", "external: a file is refused, never read",
 "external: an empty ref"). A `#` ref that is not the table's prefix, a `/` and
 one name is `JSON_DECODE_REF_POINTER` ("pointer: two levels below the table",
 "pointer: elsewhere in the document", "pointer: the table's name run into an
-entry's", "pointer: a percent-escape", "pointer: a `~` that is not `~0` or
-`~1`"). A chain that names an entry twice is `JSON_DECODE_REF_CYCLE` ("cycle:
+entry's", "pointer: a `~` that is not `~0` or `~1`"). The fragment is
+percent-decoded before the `~` is unescaped, and the decoded name is looked up
+byte for byte ("percent: `%20` reads as a space", "percent: `%7E1` reads as
+`~1`, so as `/`", "percent: a lower-case `%7e0` reads as `~0`, so as `~`",
+"percent: `%25` is a `%` in the name, decoded once"). A `%` that is not
+followed by two hex digits, and a NUL, raw or `%00`, are
+`JSON_DECODE_REF_POINTER` ("percent: a `%` before a byte that is not hex",
+"percent: a `%` whose second byte is not hex", "percent: a `%` and one hex
+digit at the end", "percent: a `%` at the end", "percent: `%00` is refused",
+"percent: a raw NUL is refused"). A `%2F` is a `/` between names, so it never
+smuggles a separator into a name ("percent: `%2F` is a `/` between tokens, one
+level too deep"). A `%23` is not taken as the fragment's `#` ("percent: `%23`
+is not a fragment's `#`"). A ref with a `%` allocates one `u8[]` and one
+string, each no longer than the ref; a ref without one allocates nothing more
+than before. A chain that names an entry twice is `JSON_DECODE_REF_CYCLE` ("cycle:
 two schemas that name each other", "cycle: a schema that names itself", "cycle:
 a loop one shorter than the cap is a loop"), and one that has not ended after
 `JSON_REF_MAX_HOPS` (32) hops is `JSON_DECODE_REF_DEPTH` ("depth: a chain of

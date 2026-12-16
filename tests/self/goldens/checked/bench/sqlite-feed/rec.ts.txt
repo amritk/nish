@@ -43,7 +43,7 @@ function Rec.read(this: Rec, cur: Cursor): boolean -> @Rec.read [exported method
   sharedWrite: +0:7
   calls: Rec.header Rec.readSlow nish.Cursor.record nish_panic
   pointer this: size=64 writesThrough=true captured=false passedTo=Rec.header#0 Rec.readSlow#0
-  pointer cur: size=16 writesThrough=false captured=false passedTo=nish.Cursor.record#0 nish.Cursor.record#0 Rec.readSlow#1
+  pointer cur: size=24 writesThrough=false captured=false passedTo=nish.Cursor.record#0 nish.Cursor.record#0 Rec.readSlow#1
   stackSites=2 stackLocals=0
   local -2:9 r: Result<i32, i32> (let)
   callee -2:13 Cursor.record -> @nish.Cursor.record
@@ -55,7 +55,7 @@ function Rec.readSlow(this: Rec, cur: Cursor): boolean -> @Rec.readSlow [exporte
   sharedWrite: +0:5
   calls: Rec.set nish.RowRecord.read nish.RowRecord.size nish.RowRecord.start nish.RowRecord.type nish_panic_overflow
   pointer this: size=64 writesThrough=true captured=false passedTo=Rec.set#0
-  pointer cur: size=16 writesThrough=false captured=false passedTo=nish.RowRecord.read#1
+  pointer cur: size=24 writesThrough=false captured=false passedTo=nish.RowRecord.read#1
   stackSites=1 stackLocals=0
   local -4:11 s: RowRecord (const)
   callee -3:9 RowRecord.read -> @nish.RowRecord.read

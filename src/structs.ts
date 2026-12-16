@@ -554,6 +554,12 @@ export const declareStruct = (ctx: CheckContext, decl: Node, kind: i32): StructI
   // WP27 S4.1: a `declare class` is a C struct layout, never a handle: its
   // `CPtr` fields are C's to own (docs/wp27-ffi.md §9).
   info.layout = kind === STRUCT_CLASS && (decl.flags & FLAG_FOREIGN) !== 0
+  // `nish/json-typed`'s own `JsonNumber` and `JsonRaw`, marked when they are
+  // declared, so a class whose members are collected first already sees them.
+  if (kind === STRUCT_CLASS && ctx.program.isJsonTyped()) {
+    info.jsonNumber = name === "JsonNumber"
+    info.jsonRaw = name === "JsonRaw"
+  }
   if (kind === STRUCT_CLASS && !info.layout) {
     declareHandle(ctx, info, decl)
   }

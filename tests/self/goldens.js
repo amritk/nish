@@ -7,6 +7,7 @@
  *   node tests/self/goldens.js --update        rewrite the goldens from stage1
  *   node tests/self/goldens.js --seed <nish>   the compiler that builds stage1
  *   node tests/self/goldens.js --verbose --lines 40
+ *   node tests/self/goldens.js --jobs 1        one dump at a time (default: one per core, at most 8)
  *
  * `checked_oracle.js`, `types_oracle.js`, `diagnostics_oracle.js` and
  * `symbols_oracle.js` each prove stage1 correct by comparing it with stage0.
@@ -61,6 +62,7 @@ import fs from "node:fs"
 import path from "node:path"
 import { spawnSync } from "node:child_process"
 import { fileURLToPath } from "node:url"
+import { defaultJobs, run as runAsync } from "../pool.js"
 import { checkerArgs, programs, root } from "./corpus.js"
 // The seed resolution is shared with the four oracles that survive stage0
 // (WP19 G2.3), and `defaultSeedSpec` is where this file's rule lives: three
@@ -94,7 +96,69 @@ const link = (seed, source, stem) => {
   }
   return {
     run: (args) => spawnSync(out, args, { cwd: root, encoding: "utf8", maxBuffer: 256 * 1024 * 1024 }),
+    start: (args) => runAsync(out, args, { cwd: root, encoding: "utf8" }),
   }
+}
+
+/**
+ * `start` over every item with at most `jobs` children running, handing each
+ * result to `consume` in item order.
+ *
+ * The order is what `produceChecked` needs: it records the first program to
+ * dump a module as that module's owner, and the conflict it reports names the
+ * two programs in corpus order, so a parallel run has to read the results the
+ * way the serial loop did. Memory is the other half. A dump of a program that
+ * loads `src/` is tens of megabytes, so the finished results waiting behind a
+ * slow one are capped at `ahead`: a child starts only while fewer than that
+ * many results are started and not yet consumed. `consume` returning a value
+ * other than `undefined` stops the walk and is the walk's answer.
+ */
+const ordered = async (items, jobs, ahead, start, consume) => {
+  const pending = []
+  let launched = 0
+  let running = 0
+  const waiting = []
+  const slot = () =>
+    new Promise((resolve) => {
+      if (running < jobs) {
+        running++
+        resolve()
+      } else {
+        waiting.push(resolve)
+      }
+    })
+  const release = () => {
+    const next = waiting.shift()
+    if (next === undefined) {
+      running--
+    } else {
+      next()
+    }
+  }
+  const launch = () => {
+    const item = items[launched++]
+    pending.push(
+      slot().then(async () => {
+        try {
+          return await start(item)
+        } finally {
+          release()
+        }
+      })
+    )
+  }
+  for (let i = 0; i < items.length; i++) {
+    while (launched < items.length && launched - i < ahead) {
+      launch()
+    }
+    const answer = consume(items[i], await pending.shift())
+    if (answer !== undefined) {
+      // The children already started still finish; nothing reads them.
+      await Promise.all(pending)
+      return answer
+    }
+  }
+  return undefined
 }
 
 /**
@@ -192,7 +256,7 @@ const relativeLines = (lines) => {
  * `[package …]` block stays in the program's own golden, under its entry
  * line, and is compared per program.
  */
-const produceChecked = (seed) => {
+const produceChecked = async (seed, jobs) => {
   const dumper = link(seed, path.join("src", "dump-checked.ts"), "dump_checked")
   if (dumper.error !== undefined) {
     return { error: dumper.error }
@@ -204,73 +268,87 @@ const produceChecked = (seed) => {
   let dumped = 0
   let dumpLineCount = 0
 
-  for (const file of programs()) {
+  const corpus = programs().map((file) => {
     const named = path.relative(root, file).split(path.sep).join("/")
-    const flags = checkerArgs(file)
-    const label = flags.length > 0 ? ` ${flags.join(" ")}` : ""
-    const result = dumper.run([...flags, named])
-    if (result.status !== 0) {
-      // A program the checker refuses has no dump, and the reason it gives is
-      // a diagnostic wording nothing else here would pin. It belongs in the
-      // record for the same reason the dump does.
-      entries.set(named, `reject${label}: ${firstLine(result.stderr)}`)
-      continue
-    }
-    const lines = relativeLines(dumpLines(result.stdout))
-    dumped++
-    dumpLineCount += lines.length
-    const order = []
-    let module = null
-    let body = []
-    const close = () => {
-      if (module === null) {
+    return { named, flags: checkerArgs(file) }
+  })
+  // Each dump is its own process and none reads another's output, so they run
+  // `jobs` wide; `ordered` hands them back in corpus order, which is the order
+  // the deduplication below was written for.
+  const stopped = await ordered(
+    corpus,
+    jobs,
+    jobs * 4,
+    ({ named, flags }) => dumper.start([...flags, named]),
+    ({ named, flags }, result) => {
+      const label = flags.length > 0 ? ` ${flags.join(" ")}` : ""
+      if (result.status !== 0) {
+        // A program the checker refuses has no dump, and the reason it gives is
+        // a diagnostic wording nothing else here would pin. It belongs in the
+        // record for the same reason the dump does.
+        entries.set(named, `reject${label}: ${firstLine(result.stderr)}`)
+        return undefined
+      }
+      const lines = relativeLines(dumpLines(result.stdout))
+      dumped++
+      dumpLineCount += lines.length
+      const order = []
+      let module = null
+      let body = []
+      const close = () => {
+        if (module === null) {
+          return
+        }
+        order.push(module)
+        const text = body.join("\n")
+        const seen = bodies.get(module)
+        if (seen === undefined) {
+          bodies.set(module, text)
+          bodyOwner.set(module, named)
+          return
+        }
+        if (seen !== text) {
+          // Deduplication is only sound while a module dumps the same under
+          // every program that loads it. It does today; the day it stops, the
+          // golden has to grow a dimension rather than quietly pick a winner.
+          return `module ${module} dumps differently under ${bodyOwner.get(module)} and ${named}`
+        }
         return
       }
-      order.push(module)
-      const text = body.join("\n")
-      const seen = bodies.get(module)
-      if (seen === undefined) {
-        bodies.set(module, text)
-        bodyOwner.set(module, named)
-        return
+      // A module from a package (`std/` loaded as `nish/...`) dumps with this
+      // program's instantiations, so it stays with the program, under its entry
+      // line, rather than joining the body of whichever module preceded it.
+      const packages = []
+      let inPackage = false
+      let conflict
+      for (const line of lines) {
+        const at = /^module (\S+)(?: \(entry\))?$/.exec(line)
+        if (at !== null) {
+          conflict = close() ?? conflict
+          module = at[1]
+          body = []
+          inPackage = false
+        } else if (/^module \S+ \[package \S+\]$/.test(line)) {
+          conflict = close() ?? conflict
+          module = null
+          inPackage = true
+          packages.push(line)
+        } else if (inPackage) {
+          packages.push(line)
+        } else if (module !== null) {
+          body.push(line)
+        }
       }
-      if (seen !== text) {
-        // Deduplication is only sound while a module dumps the same under
-        // every program that loads it. It does today; the day it stops, the
-        // golden has to grow a dimension rather than quietly pick a winner.
-        return `module ${module} dumps differently under ${bodyOwner.get(module)} and ${named}`
+      conflict = close() ?? conflict
+      if (conflict !== undefined) {
+        return { error: conflict }
       }
-      return
+      entries.set(named, [`entry${label}: ${order.join(" ")}`, ...packages].join("\n"))
+      return undefined
     }
-    // A module from a package (`std/` loaded as `nish/...`) dumps with this
-    // program's instantiations, so it stays with the program, under its entry
-    // line, rather than joining the body of whichever module preceded it.
-    const packages = []
-    let inPackage = false
-    let conflict
-    for (const line of lines) {
-      const at = /^module (\S+)(?: \(entry\))?$/.exec(line)
-      if (at !== null) {
-        conflict = close() ?? conflict
-        module = at[1]
-        body = []
-        inPackage = false
-      } else if (/^module \S+ \[package \S+\]$/.test(line)) {
-        conflict = close() ?? conflict
-        module = null
-        inPackage = true
-        packages.push(line)
-      } else if (inPackage) {
-        packages.push(line)
-      } else if (module !== null) {
-        body.push(line)
-      }
-    }
-    conflict = close() ?? conflict
-    if (conflict !== undefined) {
-      return { error: conflict }
-    }
-    entries.set(named, [`entry${label}: ${order.join(" ")}`, ...packages].join("\n"))
+  )
+  if (stopped !== undefined) {
+    return stopped
   }
 
   const files = new Map()
@@ -436,9 +514,16 @@ const seedWithoutStage0 = (given) => {
   return resolveSeed(spec)
 }
 
-/** `--seed` and `--lines` take a value; everything else is a flag or a golden's name. */
+/** `--seed`, `--lines` and `--jobs` take a value; everything else is a flag or a golden's name. */
 const parse = (argv) => {
-  const options = { update: false, verbose: false, lines: 10, seed: undefined, names: [] }
+  const options = {
+    update: false,
+    verbose: false,
+    lines: 10,
+    seed: undefined,
+    jobs: defaultJobs(),
+    names: [],
+  }
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i]
     if (arg === "--update") {
@@ -449,6 +534,10 @@ const parse = (argv) => {
       options.seed = argv[++i]
     } else if (arg === "--lines") {
       options.lines = Number(argv[++i])
+    } else if (arg === "--jobs") {
+      // `--jobs 1` is the serial loop this was, for a run that says something surprising.
+      const n = Number(argv[++i])
+      options.jobs = Number.isInteger(n) && n >= 1 ? n : defaultJobs()
     } else {
       options.names.push(arg)
     }
@@ -456,8 +545,8 @@ const parse = (argv) => {
   return options
 }
 
-const main = (argv) => {
-  const { update, verbose, lines, seed: given, names: named } = parse(argv)
+const main = async (argv) => {
+  const { update, verbose, lines, seed: given, jobs, names: named } = parse(argv)
   const limit = verbose ? Number.POSITIVE_INFINITY : lines
   const wanted = named.length > 0 ? GOLDEN_SET.filter((g) => named.includes(g.name)) : GOLDEN_SET
   if (wanted.length === 0) {
@@ -492,7 +581,7 @@ const main = (argv) => {
     }
   }
   for (const golden of wanted) {
-    const produced = golden.produce(seed)
+    const produced = await golden.produce(seed, jobs)
     if (produced.error !== undefined) {
       process.stdout.write(`  FAIL ${golden.name}: ${produced.error}\n`)
       failed++
@@ -571,6 +660,6 @@ const main = (argv) => {
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  process.exit(main(process.argv.slice(2)))
+  process.exit(await main(process.argv.slice(2)))
 }
 export { GOLDEN_SET, seedWithoutStage0 }

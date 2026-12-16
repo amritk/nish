@@ -15675,8 +15675,44 @@ int main(void) {
           ? spawnSync(exe, [path.join(sqDir, "seek-cold.db")], { encoding: "utf8", timeout: 60_000 })
           : null
       check(
-        "sqlite-link: seekRowid lands where a cold sqlite3BtreeTableMoveto does on one, two and three levels, and the next move and record match",
-        ran !== null && ran.status === 0 && ran.stdout === "20684\n",
+        "sqlite-link: seekRowid lands where a cold sqlite3BtreeTableMoveto does on one, two and three levels, and the next move and record match, from a stepped or cleared cursor's old key too",
+        ran !== null && ran.status === 0 && ran.stdout === "21071\n",
+        built.stderr + (ran ? `exit ${ran.status} ${ran.signal ?? ""} ${ran.stdout} ${ran.stderr}` : "")
+      )
+    }
+
+    // countRange's seek from the leaf the cursor is on and its walk's stop on
+    // the index's last entry (leaf_seek, count_next) against SQL's counts and
+    // a cold descent from the root: ASC, DESC, overflowing, one-leaf and
+    // empty indexes, every key and gap, near keys, runs of consecutive keys,
+    // after first, last and a seek, and after a write saved the cursor.
+    // tests/runtime/sqlite-leaf-seek-test.c is one unit with the adapter.
+    {
+      const exe = path.join(sqDir, "leaf-seek")
+      const built = spawnSync(
+        "clang",
+        [
+          "-O1",
+          "-w",
+          `-I${path.join(root, "runtime", "sqlite")}`,
+          "-DSQLITE_OMIT_SHARED_CACHE",
+          "-DSQLITE_THREADSAFE=2",
+          "-DNISH_THREADS=1",
+          path.join(root, "tests", "runtime", "sqlite-leaf-seek-test.c"),
+          "-o",
+          exe,
+          "-lpthread",
+          "-lm",
+        ],
+        { encoding: "utf8", timeout: 300_000 }
+      )
+      const ran =
+        built.status === 0
+          ? spawnSync(exe, [path.join(sqDir, "leaf-seek.db")], { encoding: "utf8", timeout: 120_000 })
+          : null
+      check(
+        "sqlite-link: countRange seeks from the cursor's own leaf to where a cold descent lands, with SQL's counts, on ASC, DESC, overflowing, one-leaf and empty indexes and after a write saves the cursor",
+        ran !== null && ran.status === 0 && ran.stdout === "39350\n",
         built.stderr + (ran ? `exit ${ran.status} ${ran.signal ?? ""} ${ran.stdout} ${ran.stderr}` : "")
       )
     }
@@ -15717,6 +15753,56 @@ int main(void) {
           "sqlite-link: every cursor read of a corrupt record stays inside it (AddressSanitizer)",
           probe === null && ran !== null && ran.status === 0 && Number(ran.stdout) > 800,
           (probe?.error ?? "") + built.stderr + (ran ? `exit ${ran.status} ${ran.signal ?? ""} ${ran.stdout} ${ran.stderr.slice(0, 4000)}` : "")
+        )
+      }
+    }
+
+    // A cursor's block kept as its shape's spare and taken by the next open
+    // (cursor_free, cursor_build): reuse over 1,000 reads with no memory
+    // growth and a new handle every open, the old handles still SQLITE_MISUSE,
+    // a key's memory released at close, interleaved shapes, a block whose
+    // shape entry was replaced kept out of it, schema changes refused, the
+    // buffer cap, a write transaction's cursor and the frees at close, under
+    // AddressSanitizer (LeakSanitizer with it), UndefinedBehaviorSanitizer
+    // and SQLite's asserts. tests/runtime/sqlite-cursor-reuse-test.c is one
+    // unit with the adapter.
+    {
+      const asan = ["-fsanitize=address,undefined", "-fno-sanitize-recover=undefined"]
+      const probe = sanitizerProbe(asan)
+      if (probe?.skip) {
+        skip(`skipped: sqlite-link: the cursor reuse run: ${probe.skip}`)
+      } else {
+        const exe = path.join(sqDir, "cursor-reuse")
+        const built = spawnSync(
+          "clang",
+          [
+            "-O1",
+            "-g",
+            "-w",
+            ...asan,
+            `-I${path.join(root, "runtime", "sqlite")}`,
+            "-DSQLITE_OMIT_SHARED_CACHE",
+            "-DSQLITE_THREADSAFE=1",
+            "-DSQLITE_DEBUG",
+            "-DSQLITE_DEFAULT_MEMSTATUS=1",
+            path.join(root, "tests", "runtime", "sqlite-cursor-reuse-test.c"),
+            "-o",
+            exe,
+            "-lpthread",
+            "-lm",
+          ],
+          { encoding: "utf8", timeout: 300_000 }
+        )
+        const ran =
+          built.status === 0
+            ? spawnSync(exe, [path.join(sqDir, "cursor-reuse.db")], { encoding: "utf8", timeout: 120_000 })
+            : null
+        check(
+          "sqlite-link: a closed cursor's block is its shape's next open, with a new handle, no key memory kept, no stale shape and nothing leaked (AddressSanitizer, SQLITE_DEBUG)",
+          probe === null && ran !== null && ran.status === 0 && ran.stdout === "ok\n",
+          (probe?.error ?? "") +
+            built.stderr +
+            (ran ? `exit ${ran.status} ${ran.signal ?? ""} ${ran.stdout} ${ran.stderr.slice(0, 4000)}` : "")
         )
       }
     }
@@ -17281,14 +17367,22 @@ if (dealtHere("sqliteLink") && selects("windows")) {
     // crypt32 for the ROOT store, ws2_32 for Winsock and iphlpapi for the
     // DNS settings (S4) come with the runtime's objects, which link whole,
     // into every program.
+    // A threaded program (`--threads`, or an import of nish/threads) imports
+    // the same eight (S3b): winpthreads links statically, which
+    // runStdProgram checks of each threaded one it links.
+    const winDlls = "advapi32.dll bcrypt.dll crypt32.dll iphlpapi.dll kernel32.dll msvcrt.dll shell32.dll ws2_32.dll"
     const readobj = "llvm-readobj"
-    const imports = spawnSync(readobj, ["--coff-imports", probeExe], { encoding: "utf8", timeout: 60000 })
-    const dlls = [...String(imports.stdout).matchAll(/^\s*Name: (\S+\.dll)$/gim)].map((m) => m[1].toLowerCase()).sort()
+    /** The DLLs `exe` imports, lowercased and sorted, with llvm-readobj's result. */
+    const importedDlls = (exe) => {
+      const imports = spawnSync(readobj, ["--coff-imports", exe], { encoding: "utf8", timeout: 60000 })
+      const dlls = [...String(imports.stdout).matchAll(/^\s*Name: (\S+\.dll)$/gim)].map((m) => m[1].toLowerCase()).sort()
+      return { imports, dlls: dlls.join(" ") }
+    }
+    const probeImports = importedDlls(probeExe)
     check(
       `windows: ${probe}.exe imports only advapi32, bcrypt, crypt32, iphlpapi, kernel32, msvcrt, shell32 and ws2_32`,
-      imports.status === 0 &&
-        dlls.join(" ") === "advapi32.dll bcrypt.dll crypt32.dll iphlpapi.dll kernel32.dll msvcrt.dll shell32.dll ws2_32.dll",
-      `${detail(imports)}\nimports: ${dlls.join(" ")}`
+      probeImports.imports.status === 0 && probeImports.dlls === winDlls,
+      `${detail(probeImports.imports)}\nimports: ${probeImports.dlls}`
     )
     const second = await linkCase(probe, path.join(winDir, "probe-again.exe"))
     // The entry holds every object build.sh writes for the triple
@@ -17367,9 +17461,9 @@ if (dealtHere("sqliteLink") && selects("windows")) {
     )
 
     // What the Windows runtime does not have yet is refused before anything
-    // compiles, with status 2 and the flag named.
+    // compiles, with status 2 and the flag named. `--threads` was refused here
+    // until WP79 S3b; the threaded programs below link and run with it.
     for (const [flag, says] of [
-      ["--threads", `--link --target ${WINDOWS}: --threads is not yet ported to Windows`],
       ["--debug-arena", `--link --target ${WINDOWS}: --debug-arena is not yet ported to Windows`],
       ["--sandbox", `--sandbox confines a Linux process; ${WINDOWS} has no Landlock and no seccomp`],
     ]) {
@@ -17466,6 +17560,15 @@ if (dealtHere("sqliteLink") && selects("windows")) {
     // client round trip (net_tls_client_tcp), and fetch over http and https
     // against servers the program starts, one in a child it spawns of itself
     // (net_http_fetch, net_http_fetch_tls).
+    // Then WP79 S3b's: std_sqlite's file database round trip, in WAL mode,
+    // on SQLITE_OS_WIN; and on winpthreads, under `--threads`, a data-parallel
+    // reduction (par_reduce, whose args file names no `--threads`, so it is
+    // given here), SQLite compiled with SQLITE_THREADSAFE=2
+    // (sqlite_link_threads) and a connection used from a spawned thread
+    // (std_sqlite_with_record_threads), and scopeWithStack's sized stacks,
+    // which winpthreads takes with no guard size: a million-deep recursion on
+    // a 256 MiB stack (thread_stack_deep) and the 128 KiB minimum
+    // (thread_stack_minimum).
     const stdLinkPrograms = [
       "std_json_conformance",
       "std_json_equal",
@@ -17479,13 +17582,21 @@ if (dealtHere("sqliteLink") && selects("windows")) {
       "net_tls_client_tcp",
       "net_http_fetch",
       "net_http_fetch_tls",
+      "std_sqlite",
+      ["par_reduce", "--threads"],
+      "sqlite_link_threads",
+      "std_sqlite_with_record_threads",
+      "thread_stack_deep",
+      "thread_stack_minimum",
     ]
     /** Link `tests/link/<name>/main.ts` for Windows, run it under Wine, keep its .exe when it matches. */
-    const runStdProgram = async (name) => {
+    const runStdProgram = async (entry) => {
+      const [name, ...extra] = typeof entry === "string" ? [entry] : entry
       const dir = path.join(linkDir, name)
       const exe = path.join(winDir, `${name}.exe`)
       const argsFile = path.join(dir, "args")
       const args = fs.existsSync(argsFile) ? fs.readFileSync(argsFile, "utf8").trim().split(/\s+/).filter(Boolean) : []
+      args.push(...extra.filter((flag) => !args.includes(flag)))
       const linked = await spawnAsync(
         NISH,
         withAllowPanics(NISH, [path.join(dir, "main.ts"), ...args, "-o", path.join(winDir, `${name}-ir`) + "/", "--link", exe, "--target", WINDOWS]),
@@ -17495,6 +17606,15 @@ if (dealtHere("sqliteLink") && selects("windows")) {
       if (linked.status !== 0) {
         return { name, ok: false, detail: `link: ${detail(linked)}` }
       }
+      // Threaded as the compiler decides it (src/compilation.ts): the flag, or
+      // an import of nish/threads, which turns the flag on.
+      const threaded =
+        args.includes("--threads") ||
+        fs
+          .readdirSync(dir)
+          .filter((file) => file.endsWith(".ts"))
+          .some((file) => /from\s+["']nish\/threads["']/.test(fs.readFileSync(path.join(dir, file), "utf8")))
+      const threads = threaded ? importedDlls(exe) : null
       const run = await inNativeLane(() => runNative(`link/${name}`, "wine", [exe], { cwd: root, env: winEnv }))
       const wantCode = Number(fs.readFileSync(path.join(dir, "expected.code"), "utf8").trim())
       const want = untrail(fs.readFileSync(path.join(dir, "expected.out"), "utf8").trim())
@@ -17506,6 +17626,7 @@ if (dealtHere("sqliteLink") && selects("windows")) {
       return {
         name,
         ok,
+        threads,
         detail: `${run.death ?? ""}\n--- expected exit ${wantCode}\n${want}\n--- actual (exit ${run.status})\n${winStdout(run)}\n${run.stderr}`,
       }
     }
@@ -17532,6 +17653,8 @@ if (dealtHere("sqliteLink") && selects("windows")) {
       { src: "windows-dns-config.ts", exe: "nish_dns_config.exe", what: "GetNetworkParams's nameservers and the SystemRoot hosts file reach dnsLoadSystem", onDriveC: true },
       // The Winsock port's guards, RT-W1 to RT-W9 in docs/security/runtime.md.
       { src: "windows-net.ts", exe: "nish_net.exe", what: "the Winsock port's guards hold (docs/security/runtime.md RT-W)" },
+      // openDatabase's VFS names on Windows, SQL-W1 in docs/security/sqlite.md.
+      { src: "windows-sqlite.ts", exe: "nish_sqlite.exe", what: "openDatabase takes unix alone on Windows (docs/security/sqlite.md SQL-W1)" },
     ]
     /** Link one tests/nish harness for Windows and run it under Wine, keeping its .exe when it exits 0. */
     const runWinHarness = async (h) => {
@@ -17583,7 +17706,7 @@ if (dealtHere("sqliteLink") && selects("windows")) {
         const linked = await linkCase(name, exe)
         // The checker's refusal exits 1 with its diagnostics as JSON on stdout;
         // `scripts/build.sh` refuses a module that calls a runtime unit with no
-        // Windows port (SQLite, the graphics shim) with "not yet ported" on
+        // Windows port (the graphics shim) with "not yet ported" on
         // stderr, which nish passes on as a failed link, status 3.
         const checkerRefused = linked.status === 1 && /"code":"NL2861"/.test(linked.stdout)
         const unitRefused = linked.status === 3 && linked.stderr.includes(`is not yet ported to --target ${WINDOWS}`)
@@ -17649,6 +17772,13 @@ if (dealtHere("sqliteLink") && selects("windows")) {
     }
     for (const r of stdRuns) {
       check(`windows: link/${r.name}: the .exe under Wine exits with expected.code and prints expected.out`, r.ok, r.detail)
+      if (r.threads) {
+        check(
+          `windows: ${r.name}.exe, threaded (--threads or an import of nish/threads), imports only advapi32, bcrypt, crypt32, iphlpapi, kernel32, msvcrt, shell32 and ws2_32`,
+          r.threads.imports.status === 0 && r.threads.dlls === winDlls,
+          `${detail(r.threads.imports)}\nimports: ${r.threads.dlls}`
+        )
+      }
       if (r.ok) {
         manifest.push({ exe: `${r.name}.exe`, argv: [] })
       }
@@ -45332,6 +45462,138 @@ if (!only || "wasm-host".includes(only)) {
           shown(r)
         )
       }
+
+      // The wasm link modes: `--opt speed` (-O2 + LTO) and `--cpu simd128` (-msimd128),
+      // both off by default. Each mode links bench/wasm-host-json's typed-JSON decoder,
+      // decodes one orders document, and must give the checksum the page computes. The
+      // links skip wasm-opt, as CI's runners have no binaryen: its pass alone makes the
+      // bytes differ, so a mode that compiled nothing different would still pass with it.
+      const jsonTs = "bench/wasm-host-json/main.ts"
+      const jsonIr = at("json-modes-ir")
+      fs.rmSync(jsonIr, { recursive: true, force: true })
+      const jsonCompiled = spawnNish(
+        [jsonTs, ...optOutArgs(jsonTs), "--target", "wasm32", "--emit-dts", at("json-modes.d.ts"), "-o", `${jsonIr}/`],
+        { cwd: root, encoding: "utf8", timeout: 300000 }
+      )
+      check("wasm-link modes: bench/wasm-host-json/main.ts compiles for wasm32", jsonCompiled.status === 0, shown(jsonCompiled))
+      if (jsonCompiled.status === 0) {
+        const jsonLls = fs
+          .readdirSync(jsonIr)
+          .filter((f) => f.endsWith(".ll"))
+          .map((f) => path.join(jsonIr, f))
+        const orders = Array.from({ length: 64 }, (_, i) => ({
+          id: 1000 + i * 7,
+          customer: `customer-${i % 13}`,
+          status: ["open", "paid", "shipped"][i % 3],
+          total: (i * 37) / 4,
+          quantity: i % 9,
+          paid: i % 2 === 0,
+        }))
+        let wanted = 0
+        for (const o of orders) {
+          wanted += o.total + o.quantity + o.id + o.customer.length + o.status.length
+          if (o.paid) {
+            wanted += 1
+          }
+        }
+        const docBytes = new TextEncoder().encode(JSON.stringify({ orders }))
+        const loader = await import(pathToFileURL(at("json-modes.mjs")).href)
+        /** Link the decoder with <flags>; its bytes and the checksum it decodes, or the failure. */
+        const linkMode = (name, flags) => {
+          const out = at(`json-${name}.wasm`)
+          fs.rmSync(out, { force: true })
+          const r = spawnSync(
+            "bash",
+            ["scripts/build.sh", ...jsonLls, runtimeWasm, "-o", out, "--profile", "wasm-host", ...flags],
+            { cwd: root, encoding: "utf8", timeout: 300000, env: { ...process.env, NISH_WASM_OPT: "0" } }
+          )
+          if (r.status !== 0) {
+            return { bytes: null, sum: null, reading: shown(r) }
+          }
+          const bytes = fs.readFileSync(out)
+          const api = loader.loadSync(bytes)
+          api.views().storage.INBOX.set(docBytes)
+          const sum = api.decode(docBytes.length)
+          return { bytes, sum, reading: `${r.stdout.trim()}; ${bytes.length} bytes; checksum ${sum}, wanted ${wanted}` }
+        }
+        const modes = {
+          default: linkMode("default", []),
+          size: linkMode("size", ["--opt", "size"]),
+          speed: linkMode("speed", ["--opt", "speed"]),
+          simd: linkMode("simd", ["--cpu", "simd128"]),
+          both: linkMode("both", ["--opt", "speed", "--cpu", "simd128"]),
+        }
+        check(
+          "wasm-link modes: the default link decodes the orders document, and --opt size is the same bytes",
+          modes.default.sum === wanted && modes.size.bytes !== null && modes.default.bytes?.equals(modes.size.bytes) === true,
+          `${modes.default.reading}\n--opt size: ${modes.size.reading}`
+        )
+        check(
+          "wasm-link modes: --opt speed links other bytes, and they decode the same checksum",
+          modes.speed.sum === wanted && modes.default.bytes !== null && !modes.speed.bytes.equals(modes.default.bytes),
+          modes.speed.reading
+        )
+        check(
+          "wasm-link modes: --cpu simd128 decodes the same checksum",
+          modes.simd.sum === wanted && modes.default.bytes !== null && !modes.simd.bytes.equals(modes.default.bytes),
+          modes.simd.reading
+        )
+        check(
+          "wasm-link modes: --opt speed --cpu simd128 decodes the same checksum",
+          modes.both.sum === wanted,
+          modes.both.reading
+        )
+        // `-g` keeps the custom sections `--strip-all` drops, wasm-ld's
+        // `target_features` among them, so these two links can be asked what
+        // their objects were compiled for.
+        const kept = { default: linkMode("default-g", ["-g"]), simd: linkMode("simd-g", ["-g", "--cpu", "simd128"]) }
+        /**
+         * The features wasm-ld recorded in the module's `target_features`
+         * section, one `+name` per feature an object was compiled with, or
+         * null when the link failed or the module does not compile. Read in-process: a
+         * disassembler's listing of a 30 KB module runs past 100 MB, and
+         * llvm-objdump 18 never finished on the wasi build of one.
+         */
+        const features = (bytes) => {
+          if (bytes === null) {
+            return null
+          }
+          try {
+            const sections = WebAssembly.Module.customSections(new WebAssembly.Module(bytes), "target_features")
+            return sections.map((section) => Buffer.from(section).toString("latin1")).join("")
+          } catch {
+            return null
+          }
+        }
+        const defaultFeatures = features(kept.default.bytes)
+        const simdFeatures = features(kept.simd.bytes)
+        check(
+          "wasm-link modes: --cpu simd128 compiles the runtime for simd128, and the default link does not",
+          defaultFeatures !== null &&
+            simdFeatures !== null &&
+            !defaultFeatures.includes("simd128") &&
+            simdFeatures.includes("simd128"),
+          `default: ${JSON.stringify(defaultFeatures)} (${kept.default.reading}); --cpu simd128: ${JSON.stringify(simdFeatures)} (${kept.simd.reading})`
+        )
+      }
+      for (const [flags, what] of [
+        [["--profile", "speed", "--opt", "speed"], "--opt speed on --profile speed"],
+        [["--profile", "wasm-host", "--opt", "fast"], "--opt fast"],
+        [["--profile", "speed", "--cpu", "simd128"], "--cpu simd128 on --profile speed"],
+        [["--profile", "wasm-host", "--cpu", "x86-64-v3"], "--cpu x86-64-v3 on --profile wasm-host"],
+        [["--profile", "wasm", "--cpu", "sse2"], "--cpu sse2 on --profile wasm"],
+      ]) {
+        const r = spawnSync("bash", ["scripts/build.sh", addLl, "-o", at("refused-mode.wasm"), ...flags], {
+          cwd: root,
+          encoding: "utf8",
+          timeout: 60000,
+        })
+        check(
+          `wasm-link modes: build.sh refuses ${what} with exit 2`,
+          r.status === 2 && /^error: --(opt|cpu) /m.test(r.stderr) && !fs.existsSync(at("refused-mode.wasm")),
+          shown(r)
+        )
+      }
     }
   }
 }
@@ -48821,8 +49083,12 @@ if (!only || "runtime-budget".includes(only) || "wp7".includes(only)) {
     // The threaded wasm32 runtime a `--profile wasm-host --threads` page links (WP89
     // S19b): a wasm object has no `.text`, so its code is the `CODE` section `llvm-size`
     // reads. The flags are build.sh's, and a drift from them would measure a build no
-    // page links.
-    const wasmCompile = /^\s*wasm_compile=\(([^)]*)\)$/m.exec(buildSh)?.[1].split(/\s+/) ?? []
+    // page links. The optimisation level is `wasm_level`'s default (`--opt speed` moves
+    // it), so its token reads as the value build.sh first gives it.
+    const wasmLevel = /^\s*wasm_level=\(([^)]*)\)$/m.exec(buildSh)?.[1].split(/\s+/) ?? []
+    const wasmCompile = (/^\s*wasm_compile=\(([^)]*)\)$/m.exec(buildSh)?.[1].split(/\s+/) ?? []).flatMap((flag) =>
+      flag === '"${wasm_level[@]}"' ? wasmLevel : [flag]
+    )
     const wasmThreadsFlags = [
       ...wasmCompile,
       ...(/if \[ "\$wasm_threads" = 1 \]; then wasm_compile\+=\(([^)]*)\); fi/.exec(buildSh)?.[1].split(/\s+/) ?? []),
@@ -60624,9 +60890,10 @@ if (!only || "proto".includes(only)) {
   fs.mkdirSync(protoDir, { recursive: true })
   const fixtures = path.join(root, "tests", "proto")
   // strict: `nish proto` is no compile, and `--allow-panics` would be read as its argument
-  const proto = (args, cwd) => spawnSync(NISH, ["proto", ...args], { cwd: cwd ?? protoDir, encoding: "utf8" })
+  const proto = (args, cwd) => spawnSync(NISH, ["proto", ...args], { cwd: cwd ?? protoDir, encoding: "utf8", timeout: 60_000 })
   const goldens = spawnSync(process.execPath, [path.join(fixtures, "goldens.js"), "--nish", NISH], {
     encoding: "utf8",
+    timeout: 300_000,
   })
   check(
     "proto: every tests/proto file writes its golden module, and every refused one its line",
@@ -60643,7 +60910,7 @@ if (!only || "proto".includes(only)) {
     const out = path.join(protoDir, `${name}-ll`)
     fs.mkdirSync(out, { recursive: true })
     // strict: the check is that a generated module compiles under the default panic rule
-    const run = spawnSync(NISH, [module, "-o", `${out}${path.sep}`], { encoding: "utf8" })
+    const run = spawnSync(NISH, [module, "-o", `${out}${path.sep}`], { encoding: "utf8", timeout: 120_000 })
     check(`proto: the ${name} module compiles under the default panic rule`, run.status === 0, shown(run))
   }
 
@@ -60655,6 +60922,46 @@ if (!only || "proto".includes(only)) {
     "proto: tests/link/net_proto_classes/classes.ts is what nish proto writes (--check exits 0)",
     classes.status === 0 && classes.stderr === "",
     shown(classes)
+  )
+  // tests/link/net_proto_getsum serves GetSum from classes generated from the
+  // interop job's own benchmark.proto; this holds them to that file.
+  const getsum = proto(
+    ["../../interop/grpc/benchmark.proto", "-o", "benchmark.ts", "--check"],
+    path.join(root, "tests", "link", "net_proto_getsum")
+  )
+  check(
+    "proto: tests/link/net_proto_getsum/benchmark.ts is what nish proto writes from tests/interop/grpc/benchmark.proto (--check exits 0)",
+    getsum.status === 0 && getsum.stderr === "",
+    shown(getsum)
+  )
+
+  // Determinism: the same command writes the same bytes, and a different `-o`
+  // path moves only line 2, the Regenerate line that names it.
+  fs.copyFileSync(path.join(fixtures, "streams.proto"), path.join(protoDir, "det.proto"))
+  const det = (out) => {
+    const run = proto(["det.proto", "-o", out])
+    const file = path.join(protoDir, out)
+    return { run, text: run.status === 0 && fs.existsSync(file) ? fs.readFileSync(file, "utf8") : null }
+  }
+  const first = det("det.ts")
+  const second = det("det.ts")
+  check(
+    "proto: the same nish proto command run twice writes byte-identical files",
+    first.text !== null && first.text === second.text,
+    shown(second.run)
+  )
+  const moved = det("det-moved.ts")
+  const lines = (t) => (t ?? "").split("\n")
+  const a = lines(first.text)
+  const b = lines(moved.text)
+  check(
+    "proto: the same .proto written with a different -o path differs in line 2 only",
+    first.text !== null &&
+      moved.text !== null &&
+      a.length === b.length &&
+      a.every((line, i) => (i === 1 ? line !== b[i] : line === b[i])) &&
+      b[1] === "// Regenerate: nish proto det.proto -o det-moved.ts",
+    shown(moved.run)
   )
 
   const input = path.join(protoDir, "in.proto")

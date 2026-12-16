@@ -1578,12 +1578,11 @@ const commandMain = (): number => {
     reportRootFailure(cross.problem, json)
     return 2
   }
-  // WP79 S2: the Windows runtime has the one arena, so the thread-local one
-  // and the debug arena are refused before anything compiles.
-  if (cross.triple === WINDOWS_TRIPLE && (opts.threads || debugArena)) {
-    const flag = opts.threads ? "--threads" : "--debug-arena"
+  // WP79 S2: the Windows runtime has the one arena, so the debug arena is
+  // refused before anything compiles. The thread-local arenas came with S3b.
+  if (cross.triple === WINDOWS_TRIPLE && debugArena) {
     reportRootFailure(
-      `--link --target ${WINDOWS_TRIPLE}: ${flag} is not yet ported to Windows; build without it, or drop --link to write only the IR`,
+      `--link --target ${WINDOWS_TRIPLE}: --debug-arena is not yet ported to Windows; build without it, or drop --link to write only the IR`,
       json
     )
     return 2

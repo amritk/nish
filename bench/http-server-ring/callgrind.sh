@@ -15,6 +15,10 @@
 # --cpu LEVEL builds the server for that x86-64 level (`nish --cpu`), as
 # run.sh --cpu does, so a ranking matches the build run.sh timed.
 #
+# --resp-body N pads each answer's body to N bytes with leading '0' digits
+# (server.ts's <bodyBytes>), so the per-request cost includes sending a larger
+# response; left out, the body is the sum's one digit.
+#
 # It prints four lines, each per request:
 #   process   every instruction the server retires;
 #   runtime   the self cost (its own instructions and what was inlined into
@@ -49,6 +53,7 @@ n1=2000
 n2=22000
 cpu=""
 top=15
+resp_body=""
 out="${TMPDIR:-/tmp}/http-server-ring-callgrind"
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -59,8 +64,9 @@ while [ $# -gt 0 ]; do
   --out) out="$2"; shift ;;
   --cpu) cpu="$2"; shift ;;
   --top) top="$2"; shift ;;
+  --resp-body) resp_body="$2"; shift ;;
   *)
-    echo "usage: callgrind.sh [--compiler nish] [--conns C] [--n1 N] [--n2 N] [--cpu LEVEL] [--top N] [--out DIR]" >&2
+    echo "usage: callgrind.sh [--compiler nish] [--conns C] [--n1 N] [--n2 N] [--cpu LEVEL] [--top N] [--resp-body N] [--out DIR]" >&2
     exit 2
     ;;
   esac
@@ -88,9 +94,9 @@ trap cleanup EXIT
 start() {
   port=$((port + 1))
   if [ -n "$1" ]; then
-    valgrind --tool=callgrind --cache-sim=yes --branch-sim=yes --callgrind-out-file="$1" "$out/server" "$port" $((conns + 1024)) 1 >"$out/server.log" 2>&1 &
+    valgrind --tool=callgrind --cache-sim=yes --branch-sim=yes --callgrind-out-file="$1" "$out/server" "$port" $((conns + 1024)) 1 ${resp_body:+1 0 "$resp_body"} >"$out/server.log" 2>&1 &
   else
-    "$out/server" "$port" $((conns + 1024)) 1 >"$out/server.log" 2>&1 &
+    "$out/server" "$port" $((conns + 1024)) 1 ${resp_body:+1 0 "$resp_body"} >"$out/server.log" 2>&1 &
   fi
   pid=$!
   for _ in $(seq 600); do
@@ -108,7 +114,8 @@ stop() {
   pid=""
 }
 
-# One answer, for its length; its body must be the sum, 3.
+# One answer, for its length; its body must be the sum, 3, padded to
+# --resp-body bytes when that is given.
 start ""
 exec 3<>"/dev/tcp/127.0.0.1/$port"
 printf 'GET /baseline11?a=1&b=2 HTTP/1.1\r\nHost: 127.0.0.1:8080\r\n\r\n' >&3
@@ -116,7 +123,13 @@ timeout 1 cat <&3 >"$out/response" || true
 exec 3>&-
 stop
 bytes=$(wc -c <"$out/response")
-if [ "$(tail -c 5 "$out/response" | od -An -c | tr -d ' ')" != '\r\n\r\n3' ]; then
+if [ -n "$resp_body" ]; then
+  want="$(printf '%*s3' $((resp_body - 1)) '' | tr ' ' 0)"
+  if [ "$(tail -c "$resp_body" "$out/response")" != "$want" ] || [ "$(tail -c $((resp_body + 4)) "$out/response" | head -c 4 | od -An -c | tr -d ' ')" != '\r\n\r\n' ]; then
+    echo "callgrind.sh: the route did not answer 3 padded to $resp_body bytes" >&2
+    exit 1
+  fi
+elif [ "$(tail -c 5 "$out/response" | od -An -c | tr -d ' ')" != '\r\n\r\n3' ]; then
   echo "callgrind.sh: the route did not answer 3:" >&2
   cat -A "$out/response" >&2
   exit 1
