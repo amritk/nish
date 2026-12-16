@@ -16,6 +16,22 @@ file per release, and each release's notes and downloads are on the
 
 ## [Unreleased]
 
+## [0.69.0] - 2026-12-16
+
+### Added
+
+- cli: Nish proto reads a .proto with stream methods, and the acceptance gaps pinned ([#3277](https://github.com/amritk/nish/pull/3277))
+
+### Performance
+
+- runtime: Read a stepped or sought table row with no extra call ([#3279](https://github.com/amritk/nish/pull/3279))
+- runtime: CountRange reads each entry in place and its counts back in one call ([#3280](https://github.com/amritk/nish/pull/3280))
+
+### Documentation
+
+- checker: Close out router prover perf S6 ([#3276](https://github.com/amritk/nish/pull/3276))
+
+
 ## [0.68.1] - 2026-12-16
 
 ### Performance
@@ -3220,3 +3236,4 @@ file per release, and each release's notes and downloads are on the
 [0.67.0]: https://github.com/amritk/nish/releases/tag/v0.67.0
 [0.68.0]: https://github.com/amritk/nish/releases/tag/v0.68.0
 [0.68.1]: https://github.com/amritk/nish/releases/tag/v0.68.1
+[0.69.0]: https://github.com/amritk/nish/releases/tag/v0.69.0
