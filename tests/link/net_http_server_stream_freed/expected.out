@@ -1,0 +1,24 @@
+PASS  the server listens, holding one request at a time
+PASS  h2c: RST_STREAM mid-body: connected
+PASS  h2c: a body taken streaming, holding the 16000 bytes that came
+PASS  h2c: the cancelled request comes back hung up
+PASS  h2c: its answer is dropped
+PASS  h2c: the one entry is free again: a new stream on the connection is answered
+PASS  h2c: the connection lost mid-body: connected
+PASS  h2c: a body taken streaming on a second connection
+PASS  h2c: the lost request comes back hung up
+PASS  h2c: the lost request's answer is dropped
+PASS  h2c: a third connection: connected
+PASS  h2c: the one entry is free again: a request on the new connection is answered
+PASS  HTTP/2 over TLS: RST_STREAM mid-body: connected
+PASS  HTTP/2 over TLS: a body taken streaming, holding the 16000 bytes that came
+PASS  HTTP/2 over TLS: the cancelled request comes back hung up
+PASS  HTTP/2 over TLS: its answer is dropped
+PASS  HTTP/2 over TLS: the one entry is free again: a new stream on the connection is answered
+PASS  HTTP/2 over TLS: the connection lost mid-body: connected
+PASS  HTTP/2 over TLS: a body taken streaming on a second connection
+PASS  HTTP/2 over TLS: the lost request comes back hung up
+PASS  HTTP/2 over TLS: the lost request's answer is dropped
+PASS  HTTP/2 over TLS: a third connection: connected
+PASS  HTTP/2 over TLS: the one entry is free again: a request on the new connection is answered
+http server stream freed: 23 passed, 0 failed, 0 skipped
