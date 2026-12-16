@@ -5,6 +5,8 @@
 // examples/gfx/sprites.ts is drawn twice, once natively offscreen through
 // tests/gfx/sprites-offscreen.ts and once in headless Chromium through
 // nish/page/gfx, and both are read back against the same reference pixels.
+// examples/game-starter/game.ts is drawn natively offscreen too, through
+// tests/gfx/game-starter-offscreen.ts, with a mutant whose draw paints nothing.
 // docs/security/gfx.md cites each check by its exact name.
 import fs from "node:fs"
 import os from "node:os"
@@ -605,11 +607,13 @@ const nativeChecks = (helpers) => {
       cwd: root,
       encoding: "utf8",
       env: { ...process.env, NISH_GFX_PREFIX: prefix },
+      timeout: 300000,
     })
   const windowed = linked(path.join("examples", "gfx", "sprites.ts"), path.join(dir, "sprites"))
   check("gfx: examples/gfx/sprites.ts links natively", windowed.status === 0, shown(windowed))
   const starter = linked(path.join("examples", "game-starter", "native.ts"), path.join(dir, "game-starter"))
   check("gfx: examples/game-starter/native.ts links natively", starter.status === 0, shown(starter))
+  starterChecks(helpers, prefix, linked, dir)
 
   const exe = path.join(dir, "sprites-offscreen")
   const built = linked(path.join("tests", "gfx", "sprites-offscreen.ts"), exe)
@@ -639,7 +643,6 @@ const nativeChecks = (helpers) => {
     lines.includes(SPRITE_WAIT_LINE),
     ran.stdout
   )
-  starterChecks(helpers, prefix, linked, dir)
 }
 
 // What tests/gfx/game-starter-offscreen.ts prints for examples/game-starter/game.ts's
