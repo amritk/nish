@@ -287,6 +287,51 @@ The builtins that check the body they are handed, such as `parallelMap`, a
 scope's `spawn`, `expose` and `region`, take only a function's name or an
 arrow (`NL2734`).
 
+## A generic function type
+
+A type alias of a function type may take type parameters. Each use fills
+them in, so `Derive<Todo, string>` is `(ctx: Todo) => string`. A generic
+function, method or constructor can take a parameter of such a type and keep
+it, and a call works out the type arguments from the function you pass:
+
+<!-- nish:ok -->
+```ts
+type Derive<C, T> = (ctx: C) => T;
+
+class Todo {
+  title: string;
+  constructor(title: string) {
+    this.title = title;
+  }
+}
+
+class Computed<C, T> {
+  ctx: C;
+  fn: Derive<C, T>;
+  constructor(ctx: C, fn: Derive<C, T>) {
+    this.ctx = ctx;
+    this.fn = fn;
+  }
+}
+
+const computed = <C, T>(ctx: C, fn: Derive<C, T>): Computed<C, T> =>
+  new Computed<C, T>(ctx, fn);
+
+const label = (t: Todo): string => `- ${t.title}`;
+
+export const main = (): i32 => {
+  const c = computed(new Todo("write tests"), label); // C = Todo, T = string
+  const f = c.fn;
+  console.log(f(c.ctx));                              // - write tests
+  return 0;
+};
+```
+
+Write the type arguments yourself, as in `computed<Todo, string>(t, label)`,
+when the call cannot work them out, for example when the function you pass
+is not a named one. A generic alias of anything but a function type, such as
+`type Pair<T> = [T, T]`, is still refused (`NL1054`): use a generic class.
+
 ## Calls through a reference
 
 A call through a reference compiles to a choice among the functions that

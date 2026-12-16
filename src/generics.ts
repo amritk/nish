@@ -107,6 +107,7 @@ import {
 } from "./structs"
 import { FLAG_ASYNC, FLAG_FOREIGN, FLAG_REFERENCE_ARROW, isGatheredRest, Node, NodeKind } from "./nodes"
 import {
+  AliasInfo,
   CheckedProgram,
   ConstraintList,
   DeferredConstraint,
@@ -674,6 +675,7 @@ const expandingStructAncestor = (
  */
 const unifyAnnotation = (
   ctx: CheckContext,
+  home: CheckContext,
   annotation: Node,
   arg: i32,
   names: StringSet,
@@ -681,18 +683,18 @@ const unifyAnnotation = (
 ): void => {
   const table = ctx.table
   if (annotation.kind === NodeKind.TypeParen) {
-    unifyAnnotation(ctx, annotation.children[0], arg, names, bindings)
+    unifyAnnotation(ctx, home, annotation.children[0], arg, names, bindings)
     return
   }
   if (annotation.kind === NodeKind.TypeArray) {
     if (table.kindOf(arg) === K_ARRAY) {
-      unifyAnnotation(ctx, annotation.children[0], table.refOf(arg), names, bindings)
+      unifyAnnotation(ctx, home, annotation.children[0], table.refOf(arg), names, bindings)
     }
     return
   }
   if (annotation.kind === NodeKind.TypeReadonly) {
     // The modifier changes who may write through the array, not its shape.
-    unifyAnnotation(ctx, annotation.children[0], arg, names, bindings)
+    unifyAnnotation(ctx, home, annotation.children[0], arg, names, bindings)
     return
   }
   if (annotation.kind === NodeKind.TypeUnion) {
@@ -708,7 +710,23 @@ const unifyAnnotation = (
       }
     }
     if (count === 1 && member !== null) {
-      unifyAnnotation(ctx, member, table.stripNull(arg), names, bindings)
+      unifyAnnotation(ctx, home, member, table.stripNull(arg), names, bindings)
+    }
+    return
+  }
+  if (annotation.kind === NodeKind.TypeFunction) {
+    // WP93 S1: a function type against a reference, reached through a generic
+    // alias's body. A parameter count that differs binds nothing, and the
+    // argument check against the instantiated signature refuses it.
+    const wanted = annotation.children[0].children
+    if (table.isFnRef(arg) && table.fnRefParamsOf(arg).length === wanted.length) {
+      const params = table.fnRefParamsOf(arg)
+      let k = 0
+      while (k < wanted.length && k < params.length) {
+        unifyAnnotation(ctx, home, wanted[k].children[1], params[k], names, bindings)
+        k = k + 1
+      }
+      unifyAnnotation(ctx, home, annotation.children[1], table.fnRefResultOf(arg), names, bindings)
     }
     return
   }
@@ -724,19 +742,24 @@ const unifyAnnotation = (
     }
     return
   }
+  const alias = home.program.alias(name)
+  if (alias !== null && alias.decl.children.length > 2) {
+    unifyAlias(ctx, home, alias, list, arg, names, bindings)
+    return
+  }
   if ((name === "Array" || name === "ReadonlyArray") && argc === 1 && table.kindOf(arg) === K_ARRAY) {
-    unifyAnnotation(ctx, list.children[0], table.refOf(arg), names, bindings)
+    unifyAnnotation(ctx, home, list.children[0], table.refOf(arg), names, bindings)
     return
   }
   // `nish:region`'s `Region<T>` against a handle binds `T` to its root. A name
   // that spells some other class still meets the argument check, which refuses.
   if (argc === 1 && table.isRegion(arg) && (name === "Region" || namesRegion(ctx, name))) {
-    unifyAnnotation(ctx, list.children[0], table.refOf(arg), names, bindings)
+    unifyAnnotation(ctx, home, list.children[0], table.refOf(arg), names, bindings)
     return
   }
   if (name === "Result" && argc === 2 && table.isResult(arg)) {
-    unifyAnnotation(ctx, list.children[0], table.okOf(arg), names, bindings)
-    unifyAnnotation(ctx, list.children[1], table.errOf(arg), names, bindings)
+    unifyAnnotation(ctx, home, list.children[0], table.okOf(arg), names, bindings)
+    unifyAnnotation(ctx, home, list.children[1], table.errOf(arg), names, bindings)
     return
   }
   // A user generic: `Box<T>` against a `Box$i32` argument binds `T := i32`. The
@@ -748,11 +771,104 @@ const unifyAnnotation = (
     if (instance !== null && instance.template.sourceName === name && instance.typeArgs.length === argc) {
       let i = 0
       while (i < argc) {
-        unifyAnnotation(ctx, list.children[i], instance.typeArgs[i], names, bindings)
+        unifyAnnotation(ctx, home, list.children[i], instance.typeArgs[i], names, bindings)
         i = i + 1
       }
     }
   }
+}
+
+/**
+ * WP93 S1: `Derive<C, T>` written for an argument of type `arg`. The alias's
+ * body is matched against the argument with the alias's own parameters as the
+ * names to bind, in the module that declares it, and each one it binds is
+ * matched against the type argument written for it: so `Derive<C, T>` over
+ * `(ctx: C) => T` against a `(t: Todo) => string` binds `C := Todo` and
+ * `T := string`.
+ */
+const unifyAlias = (
+  ctx: CheckContext,
+  home: CheckContext,
+  alias: AliasInfo,
+  written: Node,
+  arg: i32,
+  names: StringSet,
+  bindings: StringMap
+): void => {
+  const params = alias.decl.children[2].children
+  if (params.length !== written.children.length) {
+    return
+  }
+  const own = new StringSet()
+  for (const param of params) {
+    own.add(param.text)
+  }
+  const found = new StringMap()
+  const declaring = alias.home
+  unifyAnnotation(ctx, declaring, alias.decl.children[1], arg, own, found)
+  let i = 0
+  while (i < params.length) {
+    const bound = found.get(params[i].text, -1)
+    if (bound >= 0) {
+      unifyAnnotation(ctx, home, written.children[i], bound, names, bindings)
+    }
+    i = i + 1
+  }
+}
+
+/**
+ * WP93 S1: the first parameter of `template` whose annotation writes a generic
+ * alias with `name` among its type arguments, or -1.
+ */
+const aliasParameterNaming = (template: TemplateInfo, name: string): i32 => {
+  const parameters = template.decl.children[1].children
+  const only = new StringSet()
+  only.add(name)
+  let k = 0
+  while (k < parameters.length) {
+    if (writesGenericAlias(template.home, parameters[k].children[1], only)) {
+      return k
+    }
+    k = k + 1
+  }
+  return -1
+}
+
+/** Whether `annotation` writes a generic alias whose type arguments mention one of `names`. */
+const writesGenericAlias = (home: CheckContext, annotation: Node, names: StringSet): boolean => {
+  if (annotation.kind === NodeKind.TypeRef) {
+    const list = annotation.children[0]
+    const alias = home.program.alias(annotation.text)
+    if (
+      list.kind === NodeKind.List &&
+      list.children.length > 0 &&
+      alias !== null &&
+      alias.decl.children.length > 2 &&
+      mentionsTypeParam(list, names)
+    ) {
+      return true
+    }
+  }
+  for (const child of annotation.children) {
+    if (writesGenericAlias(home, child, names)) {
+      return true
+    }
+  }
+  return false
+}
+
+/** `computed<Todo, T>(...)`: the call with its type arguments written, each one its arguments bound or else its name. */
+const explicitForm = (ctx: CheckContext, template: TemplateInfo, bindings: StringMap): string => {
+  let written = ""
+  let i = 0
+  while (i < template.typeParams.length) {
+    const param = template.typeParams[i]
+    const bound = bindings.get(param, -1)
+    const each = bound < 0 ? param : ctx.table.typeName(bound)
+    written = i === 0 ? each : `${written}, ${each}`
+    i = i + 1
+  }
+  return `${template.sourceName}<${written}>(...)`
 }
 
 /** Whether an annotation mentions one of `names`, i.e. whether it needs an instantiation to resolve. */
@@ -1626,7 +1742,7 @@ export const checkGenericCallBound = (
   while (i < parameters.children.length && i < later.length && i < argTypes.length) {
     const annotation = parameters.children[i].children[1]
     if (!later[i] && annotation.kind !== NodeKind.Empty) {
-      unifyAnnotation(ctx, annotation, argTypes[i], names, bindings)
+      unifyAnnotation(ctx, template.home, annotation, argTypes[i], names, bindings)
     }
     i = i + 1
   }
@@ -1655,7 +1771,7 @@ export const checkGenericCallBound = (
       }
       const type = checkExpression(ctx, arg, scope, want)
       if (annotation.kind !== NodeKind.Empty) {
-        unifyAnnotation(ctx, annotation, type, names, bindings)
+        unifyAnnotation(ctx, template.home, annotation, type, names, bindings)
       }
       settled.push(type)
     } else {
@@ -1692,15 +1808,22 @@ export const checkGenericCallBound = (
         }
         k = k + 1
       }
+      // WP93 S1: a generic alias that names `name` is the parameter that could
+      // not bind it, and the explicit form is the way out.
+      const aliased = aliasParameterNaming(template, name)
+      if (aliased >= 0) {
+        at = aliased
+      }
       const named = at < 0 ? 0 : at
       // The annotation is the template's, so its text is in the module that declares it.
       const shown = at < 0 ? "T" : template.home.textOf(parameters.children[named].children[1])
       const got = ctx.table.typeName(argTypes[named])
       const where = at < 0 ? expr : args.children[named]
+      const explicit = aliased >= 0 ? `; write its type arguments, e.g. \`${explicitForm(ctx, template, bindings)}\`` : ""
       return ctx.errorType(
         where,
         `Cannot infer \`${name}\` for \`${template.sourceName}\`: argument ${at + 1} is ${got}, ` +
-          `which does not match the declared \`${shown}\``
+          `which does not match the declared \`${shown}\`${explicit}`
       )
     }
     tuple.push(bound)
@@ -2267,7 +2390,7 @@ const resolveFunctionArgument = (
   }
   let k = 0
   while (k < wanted.length && k < fn.writtenArity()) {
-    unifyAnnotation(ctx, wanted[k].children[1], fn.paramTypes[k], names, bindings)
+    unifyAnnotation(ctx, template.home, wanted[k].children[1], fn.paramTypes[k], names, bindings)
     k = k + 1
   }
   if (fn.isAsync() !== promisesAnswer(fnType)) {
@@ -2278,7 +2401,7 @@ const resolveFunctionArgument = (
     )
     return null
   }
-  unifyAnnotation(ctx, answerAnnotation(fnType), fn.returnType, names, bindings)
+  unifyAnnotation(ctx, template.home, answerAnnotation(fnType), fn.returnType, names, bindings)
   return fn
 }
 
@@ -2372,10 +2495,17 @@ const referenceArgument = (
   }
   let k = 0
   while (k < wanted.length && k < params.length) {
-    unifyAnnotation(ctx, wanted[k].children[1], params[k], names, bindings)
+    unifyAnnotation(ctx, template.home, wanted[k].children[1], params[k], names, bindings)
     k = k + 1
   }
-  unifyAnnotation(ctx, answerAnnotation(fnType), ctx.table.fnRefResultOf(type), names, bindings)
+  unifyAnnotation(
+    ctx,
+    template.home,
+    answerAnnotation(fnType),
+    ctx.table.fnRefResultOf(type),
+    names,
+    bindings
+  )
   const program = ctx.program
   const none: Node[] = []
   const formals: Node[] = []
@@ -2498,7 +2628,7 @@ const liftArrowArgument = (
       if (type === T_ERROR) {
         return null
       }
-      unifyAnnotation(ctx, expected, type, names, bindings)
+      unifyAnnotation(ctx, template.home, expected, type, names, bindings)
       types.push(type)
     }
     k = k + 1
@@ -2567,7 +2697,7 @@ const liftArrowArgument = (
   if (fn === null) {
     return null
   }
-  unifyAnnotation(ctx, returns, fn.returnType, names, bindings)
+  unifyAnnotation(ctx, template.home, returns, fn.returnType, names, bindings)
   return fn
 }
 

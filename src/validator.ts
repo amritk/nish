@@ -596,12 +596,14 @@ const visit = (ctx: CheckContext, node: Node, inTypePosition: boolean): void => 
       break
     case NodeKind.TypeAlias:
       // The third child is the type parameter list, there only when written.
-      if (node.children.length > 2) {
+      // WP93 S1: an alias of a function type may take type parameters; it is
+      // instantiated at each use, the way a generic class's field is.
+      if (node.children.length > 2 && !aliasesFunctionType(node)) {
         ctx.error(
           node,
           "Generic type parameters are forbidden on a type alias in " +
             LANGUAGE +
-            "; a generic function, class or interface is monomorphised, and an alias only renames a type that already exists"
+            " unless it aliases a function type; a generic function, class or interface is monomorphised, and any other alias only renames a type that already exists"
         )
       }
       break
@@ -965,4 +967,13 @@ const checkNullUnion = (ctx: CheckContext, node: Node): void => {
       "Union types other than `T | null` are forbidden in " + LANGUAGE + " (values have one fixed layout)"
     )
   }
+}
+
+/** Whether a `type` alias's right-hand side, parentheses aside, is a function type (WP93 S1). */
+const aliasesFunctionType = (alias: Node): boolean => {
+  let body = alias.children[1]
+  while (body.kind === NodeKind.TypeParen) {
+    body = body.children[0]
+  }
+  return body.kind === NodeKind.TypeFunction
 }

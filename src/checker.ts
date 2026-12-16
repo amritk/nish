@@ -16,6 +16,7 @@ import { removedFileTwin } from "./builtins"
 import {
   checkExportedLayouts,
   aliasType,
+  isGenericAlias,
   builtinTypeName,
   rejectRangedIntegerName,
   resolveType,
@@ -393,7 +394,7 @@ export class Checker {
     // they are written rather than at the first use -- or never. An imported
     // one is the module that wrote it to resolve, and to report.
     for (const alias of this.program.aliasList) {
-      if (alias.origin === this.program.source) {
+      if (alias.origin === this.program.source && !isGenericAlias(alias)) {
         this.ctx.errored = false
         aliasType(alias)
       }

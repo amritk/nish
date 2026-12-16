@@ -1678,6 +1678,19 @@ attributes #2 = { nounwind noreturn cold "probe-stack"="inline-asm" }
 ```
 <!-- cookbook:end fnref-arg-nullable -->
 
+### A generic function-type alias
+
+`type Derive<C, T> = (ctx: C) => T` is instantiated at each use, the way a
+generic class's field type is: `Derive<Todo, string>` is
+`(ctx: Todo) => string`. `keep(t, label)` infers `C = Todo` from `t` and
+`T = string` from what `label` returns, so the call is to the `keep`
+instantiated for those, which stores `label`'s `i32` tag in the field like
+any other reference; the call through `f` is a direct call of that place's
+dispatcher (docs/LANGUAGE.md, "Function references").
+
+<!-- cookbook:begin fnref-generic-alias -->
+<!-- cookbook:end fnref-generic-alias -->
+
 ### Default and rest parameters, filled at the call
 
 A default and a rest parameter are both the **caller's** work

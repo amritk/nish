@@ -1,1 +1,1 @@
-Generic type parameters are forbidden on a type alias in Nish; a generic function, class or interface is monomorphised, and an alias only renames a type that already exists
+Generic type parameters are forbidden on a type alias in Nish unless it aliases a function type; a generic function, class or interface is monomorphised, and any other alias only renames a type that already exists

@@ -17,7 +17,7 @@
 import { containerMessage as secretContainerMessage } from "./secret"
 import { rejectStoredMask, simdImportMessage, simdLaneType, simdMaskLane } from "./simd"
 import { LANGUAGE } from "./branding"
-import { StringSet } from "./map"
+import { StringMap, StringSet } from "./map"
 import { CheckContext, ExportedLayoutUse, NUMBER_MODE_I32 } from "./context"
 import { AliasInfo, CheckedProgram, STRUCT_CLASS, StructInfo } from "./program"
 import { layoutClass, rejectOpaque } from "./structs"
@@ -542,6 +542,11 @@ const resolveReference = (node: Node, ctx: CheckContext): i32 => {
       }
       return ctx.table.regionOf(resolveType(args.children[0], ctx))
     }
+    // WP93 S1: an alias of a function type with its type arguments written.
+    const generic = ctx.program.alias(name)
+    if (generic !== null && isGenericAlias(generic)) {
+      return instantiateAlias(ctx, generic, args, node)
+    }
     const written = ctx.program.structTemplate(name)
     if (written !== null) {
       const instantiated = instantiateWritten(ctx, written, args, node)
@@ -602,6 +607,9 @@ const resolveReference = (node: Node, ctx: CheckContext): i32 => {
   // A `type` alias is the type it names, so it answers here and the caller
   // never learns that a name was involved (docs/LANGUAGE.md, Type aliases).
   const declared = ctx.program.alias(name)
+  if (declared !== null && isGenericAlias(declared)) {
+    return instantiateAlias(ctx, declared, args, node)
+  }
   if (declared !== null) {
     const aliased = aliasType(declared)
     if (declared.viaNumber) {
@@ -1230,6 +1238,59 @@ export const rejectRangedIntegerName = (ctx: CheckContext, nameNode: Node, what:
  * A failed resolution clears the mark instead of memoising `T_ERROR`, so a
  * second use reports the same real error rather than a spurious cycle.
  */
+/** Whether a `type` alias takes type parameters (WP93 S1: only an alias of a function type may). */
+export const isGenericAlias = (info: AliasInfo): boolean => info.decl.children.length > 2
+
+/**
+ * WP93 S1: `Derive<Todo, string>`, a generic alias with its type arguments
+ * written. The arguments are resolved where they are written; the alias's
+ * right-hand side is resolved in its own module with its parameters bound to
+ * them, at each use, the way a generic class's field is. Nothing is cached:
+ * the answer is an interned type, so two uses with the same arguments meet.
+ */
+const instantiateAlias = (ctx: CheckContext, info: AliasInfo, written: Node, at: Node): i32 => {
+  const params = info.decl.children[2].children
+  const count = written.kind === NodeKind.List ? written.children.length : 0
+  if (count !== params.length) {
+    let example = ""
+    let i = 0
+    while (i < params.length) {
+      example = i === 0 ? "number" : `${example}, number`
+      i = i + 1
+    }
+    return ctx.errorType(
+      at,
+      `\`${info.name}\` is generic: it must be written with its type arguments, e.g. \`${info.name}<${example}>\``
+    )
+  }
+  const bindings = new StringMap()
+  let i = 0
+  while (i < params.length) {
+    const arg = resolveType(written.children[i], ctx)
+    if (arg === T_ERROR) {
+      return T_ERROR
+    }
+    bindings.set(params[i].text, arg)
+    i = i + 1
+  }
+  if (info.resolving) {
+    info.home.error(info.decl, `Type alias \`${info.name}\` is defined in terms of itself`)
+    return T_ERROR
+  }
+  const home = info.home
+  const saved = home.typeBindings
+  const before = home.numberSpellings
+  home.typeBindings = bindings
+  info.resolving = true
+  const resolved = resolveType(info.decl.children[1], home)
+  info.resolving = false
+  home.typeBindings = saved
+  if (home !== ctx && home.numberSpellings !== before) {
+    ctx.numberSpellings = ctx.numberSpellings + 1
+  }
+  return resolved
+}
+
 export const aliasType = (info: AliasInfo): i32 => {
   if (info.resolving) {
     info.home.error(info.decl, `Type alias \`${info.name}\` is defined in terms of itself`)

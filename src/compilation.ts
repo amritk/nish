@@ -3651,7 +3651,9 @@ export class Compilation {
           let other = -1
           let keeperSig: FunctionSig | null = null
           let otherSig: FunctionSig | null = null
-          const judged: FunctionSig[] = placed ? members : []
+          // WP93 S1: an argument read out of a field or an element is on the
+          // heap already, so the join has no stack place to take from it.
+          const judged: FunctionSig[] = placed && !readsStoredValue(call, i) ? members : []
           let k = 0
           for (const member of judged) {
             // The fact escape analysis reads of a callee (`calleeCaptures`):
@@ -5729,4 +5731,21 @@ const windowsBuiltinName = (program: CheckedProgram, call: Node): string => {
     return builtinNameOf(program, call)
   }
   return ""
+}
+
+/**
+ * Whether written argument `i` of a call through a reference (after the
+ * dispatcher rewrite, which put the callee first) is a field or element read:
+ * a value already stored, whose place a dispatcher's join cannot move.
+ */
+const readsStoredValue = (call: Node, i: i32): boolean => {
+  const args = call.children[1].children
+  if (i + 1 >= args.length) {
+    return false
+  }
+  let arg = args[i + 1]
+  while (arg.kind === NodeKind.Paren) {
+    arg = arg.children[0]
+  }
+  return arg.kind === NodeKind.Member || arg.kind === NodeKind.Index
 }
