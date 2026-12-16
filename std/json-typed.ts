@@ -203,6 +203,10 @@
  *  - `ref`, `true` or `false`: whether the class's `string | null` field
  *    `ref` reads the object's `$ref` key, described below. Without it, or
  *    with `ref: false`, `$ref` is a key like any other.
+ *  - `rest`, a string literal: the class's `Map<string, JsonRaw>` field that
+ *    keeps every key the class does not declare, described below. Without it
+ *    such a key is `JSON_DECODE_UNKNOWN_FIELD`, or skipped under
+ *    `ignoreUnknown`.
  *
  * Each misuse has its own diagnostic:
  *
@@ -213,7 +217,7 @@
  *             object, a string for `optional`'s array); `presence` or one of
  *             its entries not an object literal of string literals
  *     NL2494  an option other than `rename`, `optional`, `presence`, `tag`,
- *             `unwrap` and `ref`
+ *             `unwrap`, `ref` and `rest`
  *     NL2495  a name that is not one of the class's fields; `presence` naming
  *             a field or a presence field the class does not declare
  *     NL2496  a rename to a value that is not a string
@@ -236,6 +240,8 @@
  *     NL2867  a `ref` that is not `true` or `false`, or on a class whose
  *             field `ref` is missing, not a `string | null` initialized to
  *             `null`, or made optional or renamed by another option
+ *     NL2873  a `rest` that is not a string literal, names a field that is
+ *             not a `Map<string, JsonRaw>`, or names one another option names
  *
  * A spread in the literal is refused (NL2711), a computed key as it is
  * anywhere (NL1041), a subclass by `extends`, and a second `static readonly
@@ -283,6 +289,19 @@
  * table's own object, with a hop cap and a loop check that each answer a
  * `JSON_DECODE_REF_*` code. A ref to another document is refused, never
  * fetched.
+ *
+ * **Keeping unknown keys.** With `rest: "extra"` the field `extra`, a
+ * `Map<string, JsonRaw>` that is not a key itself, keeps every key the class
+ * does not declare (a vendor `x-*` key, an `info` object a schema leaves
+ * open), each value's text verbatim, in document order. Decoding clears it
+ * first, so a reused object keeps no key an earlier input gave it; a key
+ * given twice is `JSON_DECODE_DUPLICATE`, and the kept keys count against
+ * `maxMapKeys`. A declared key never lands there: a renamed field's key, an
+ * optional one, a variant's tag and, under `ref: true`, `$ref`.
+ * `ignoreUnknown` changes nothing for such a class. Encoding writes the kept
+ * keys after the declared fields, in the map's order, so decoding and then
+ * encoding a document keeps every key; a kept key that is also a declared
+ * one is written twice, and decoding the result is `JSON_DECODE_DUPLICATE`.
  *
  * **A merge patch (RFC 7396)** is that option's use: a patch class whose
  * every field is optional and recorded, decoded and then applied a field at a
@@ -1176,6 +1195,25 @@ export class JsonDecoder {
     if (k >= 0) {
       this.fail(JSON_DECODE_TAG, this.tok.tokStart)
     }
+  }
+
+  /**
+   * Reads the value of a key the class does not declare, verbatim, as a new
+   * `JsonRaw`. The decoder the compiler writes asks `mapRoom` first, so a rest
+   * key counts against `maxMapKeys` as a `Map` field's key does, and keeps
+   * the answer in the class's rest field only if the read did not fail. The
+   * map itself is never passed here: the written decoder calls its methods,
+   * so a program with no rest field emits no `Map` code for it.
+   *
+   * @returns The value, read; empty when the decoding has failed.
+   *
+   * @internal Called by name by the decoder the compiler writes for
+   *   `jsonDecode`, src/emit-json.ts.
+   */
+  restRaw(): JsonRaw {
+    const r = new JsonRaw()
+    this.raw(r)
+    return r
   }
 
   /**

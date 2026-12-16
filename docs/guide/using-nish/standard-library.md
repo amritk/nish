@@ -1406,7 +1406,61 @@ export const main = (): i32 => {
 };
 ```
 
-All three calls need the compiler: under Node, where the types are erased, they end
+### Keeping unknown keys: `rest`
+
+A class refuses a key it does not declare, or skips it under `ignoreUnknown`.
+Documents such as OpenAPI's are open-ended (an `info` object, vendor `x-*`
+keys, keys from a newer version of the spec), and either way decoding then
+encoding loses them. The option `rest: "extra"` names a
+`Map<string, JsonRaw>` field that keeps them instead: every undeclared key,
+with its value's text verbatim, in the order the document gives them.
+Encoding writes them back after the declared fields.
+
+<!-- nish:ok -->
+```ts
+import { JsonWriter } from "nish/json";
+import { JsonLimits } from "nish/json-tokenizer";
+import { JsonDecoder, JsonRaw, jsonDecode, jsonEncode } from "nish/json-typed";
+
+class Api {
+  static readonly json = { rest: "extra" };
+  openapi: string = "";
+  extra: Map<string, JsonRaw>;
+
+  constructor() {
+    this.extra = new Map<string, JsonRaw>();
+  }
+}
+
+const bytesOf = (text: string): u8[] => {
+  const out = new Array<u8>(toI32(text.length));
+  for (let i: i32 = 0; i < toI32(out.length) && i < toI32(text.length); i += 1) {
+    out[i] = toU8(text.charCodeAt(i));
+  }
+  return out;
+};
+
+export const main = (): i32 => {
+  const body = bytesOf(`{"info":{"title":"Pets"},"openapi":"3.1.0","x-logo":"pets.png"}`);
+  const api = new Api();
+  const code = jsonDecode(new JsonDecoder(body, 0, toI32(body.length), new JsonLimits()), api);
+  console.log(`${api.extra.size} kept`); // 2 kept
+  const w = new JsonWriter(new Array<u8>(128), 0);
+  jsonEncode(w, api);
+  console.log(w.text()); // {"openapi":"3.1.0","info":{"title":"Pets"},"x-logo":"pets.png"}
+  return code;
+};
+```
+
+The rest field is not a key itself, and decoding clears it first, so an
+object decoded into again keeps only the new document's keys. A declared key
+never lands there: a renamed field's key, an optional one, a union variant's
+tag, and `$ref` under `ref: true`. A key given twice fails with
+`JSON_DECODE_DUPLICATE`, and kept keys count against `maxMapKeys`. The field
+may not be optional, renamed or a presence field, and an `unwrap` variant
+cannot have one.
+
+These calls need the compiler: under Node, where the types are erased, they end
 the program with an error. The rules in full are in
 [Typed JSON](../../reference/language/builtins.md#typed-json-nishjson-typed).
 

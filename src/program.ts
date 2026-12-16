@@ -1127,8 +1127,10 @@ export class FieldInfo {
   /** Named in the class's `json.optional`: a missing key sets the field to its initializer. */
   jsonOptional: boolean
   /**
-   * Named as a presence field in the class's `json.presence`: set by a
-   * decoding and read and written by neither route, so it has no key.
+   * Has no key of its own: a presence field named in the class's
+   * `json.presence`, set by a decoding, or the class's `json.rest` field,
+   * which holds the keys the class does not declare. Neither route reads or
+   * writes it as a key.
    */
   jsonOffWire: boolean
   /**
@@ -1403,6 +1405,18 @@ export class StructInfo {
    */
   jsonUnwrap: string
   /**
+   * Typed JSON: the field named by the `rest` of its `static readonly json`,
+   * a `Map<string, JsonRaw>` a decoding fills with every key the class does
+   * not declare and an encoding writes back after the declared fields; `""`
+   * for a class with no `rest`.
+   */
+  jsonRest: string
+  /**
+   * The value of the `rest` option, where `checkJsonRests` reports a field of
+   * the wrong type once imports are bound; `null` for a class with no `rest`.
+   */
+  jsonRestNode: Node | null
+  /**
    * WP53 §4a, WP89 S5a. A class that owns a native object is a handle class:
    * it declares a `CPtr` field or a `[Symbol.dispose]`, its owned fields are
    * the C resources it holds, its dispose closes each, and `src/handles.ts`
@@ -1473,6 +1487,8 @@ export class StructInfo {
     this.jsonOptions = null
     this.jsonTag = ""
     this.jsonUnwrap = ""
+    this.jsonRest = ""
+    this.jsonRestNode = null
     this.jsonNumber = false
     this.jsonRaw = false
     this.atomic = false

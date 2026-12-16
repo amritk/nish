@@ -43720,6 +43720,7 @@ struct JsonDecoder (class) size=40 align=8 exported
   method unknownTag -> @nish.JsonDecoder.unknownTag
   method enterUnion -> @nish.JsonDecoder.enterUnion
   method tagValue -> @nish.JsonDecoder.tagValue
+  method restRaw -> @nish.JsonDecoder.restRaw
   method duplicateField -> @nish.JsonDecoder.duplicateField
   method missingField -> @nish.JsonDecoder.missingField
   method finish -> @nish.JsonDecoder.finish
@@ -44051,6 +44052,15 @@ function JsonDecoder.tagValue(this: JsonDecoder, name: string): void -> @nish.Js
   callee +2:12 JsonTokenizer.keyEquals -> @nish.JsonTokenizer.keyEquals
   callee +3:9 JsonDecoder.fail -> @nish.JsonDecoder.fail
   callee +8:7 JsonDecoder.fail -> @nish.JsonDecoder.fail
+function JsonDecoder.restRaw(this: JsonDecoder): JsonRaw -> @nish.JsonDecoder.restRaw [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=16
+  sharedWrite: via nish.JsonDecoder.raw
+  calls: nish.JsonDecoder.raw nish.JsonRaw.constructor nish_alloc_struct
+  pointer this: size=40 writesThrough=true captured=false passedTo=nish.JsonDecoder.raw#0
+  stackSites=0 stackLocals=0
+  local +0:11 r: JsonRaw (const)
+  callee +0:15 new JsonRaw -> @nish.JsonRaw.constructor
+  callee +1:5 JsonDecoder.raw -> @nish.JsonDecoder.raw
 function JsonDecoder.duplicateField(this: JsonDecoder): void -> @nish.JsonDecoder.duplicateField [exported method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.JsonDecoder.fail

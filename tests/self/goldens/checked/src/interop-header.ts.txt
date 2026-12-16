@@ -108,7 +108,7 @@ function structDefinitions(compilation: Compilation): string[] -> @structDefinit
   callee +115:27 spaceAfter -> @spaceAfter
 function holdsLink(info: StructInfo): boolean -> @holdsLink
   facts: effect=read willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer info: size=192 writesThrough=false captured=false
+  pointer info: size=208 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:14 f: FieldInfo (const)
 function structFieldTypes(compilation: Compilation): i32[] -> @structFieldTypes

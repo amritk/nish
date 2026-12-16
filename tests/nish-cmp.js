@@ -31195,6 +31195,29 @@ const DECLARED = [
     changelog: "unwrapped JSON unions picked by kind, and JsonRaw for any value",
     why: "a case new in this change: its classes give the `unwrap` option, which the reference's typed JSON does not have, so the reference refuses it",
   })),
+  // #3266: typed JSON's `rest` option is new, so the seed refuses a class that sets it.
+  {
+    program: "tests/link/json_rest/main.ts",
+    file: "exit",
+    changelog: "keep unknown JSON keys in a rest field",
+    why: 'a case new in this change: its classes set `static readonly json = { rest: "extra" }`, an option the reference\'s typed JSON does not have, so the reference refuses it',
+  },
+  // #3266: every program that links `nish/json-typed` now declares the rest
+  // helper, whether or not a class of it sets `rest`.
+  ...[
+    "bench/wasm-host-json/main.ts",
+    "tests/link/json_ref/main.ts",
+    "tests/link/par_json_decode/main.ts",
+    "tests/link/thread_task_json_decode/main.ts",
+  ].flatMap(
+    (program) =>
+      ["json-typed.ll", "main.ll"].map((file) => ({
+        program,
+        file,
+        changelog: "keep unknown JSON keys in a rest field",
+        why: "`nish/json-typed` gains `JsonDecoder.restRaw`, so a program that links it declares that method, and every later function id moves",
+      }))
+  ),
   // #3169: typed JSON's `ref` option is new, so the seed refuses a class that sets it.
   {
     program: "tests/link/json_ref/main.ts",

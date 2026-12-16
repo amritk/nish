@@ -1,0 +1,32 @@
+PASS  decode: the document decodes
+PASS  decode: declared fields are read
+PASS  decode: every other key is kept verbatim, in document order
+PASS  encode: declared fields first, then the kept keys
+PASS  round trip: what it writes decodes
+PASS  round trip: and writes the same text
+PASS  reuse: a second document decodes
+PASS  reuse: the first document's keys are gone
+PASS  ignoreUnknown: decodes
+PASS  ignoreUnknown: the rest field still keeps its keys
+PASS  nested: a class without a rest field refuses an unknown key
+PASS  optional: given, decodes
+PASS  optional: its key is not kept
+PASS  rename: decodes
+PASS  rename: the wire key is the field
+PASS  rename: the field's own name is kept
+PASS  rename: and written after the field
+PASS  ref: decodes
+PASS  ref: `$ref` is the field, not a kept key
+PASS  ref off: decodes
+PASS  ref off: `$ref` is kept
+PASS  tag: a late tag decodes
+PASS  tag: keys before and after the tag are kept, not the tag
+PASS  tag: written after the tag and the fields
+PASS  duplicate: a kept key given twice is refused
+PASS  duplicate: a declared key given twice still is
+PASS  maxMapKeys: kept keys count against it
+PASS  maxMapKeys: up to it decodes
+PASS  bad value: a malformed kept value fails the decoding
+PASS  encode: a kept key equal to a declared one is written twice
+PASS  encode: and the result does not decode
+json_rest: 31 passed, 0 failed, 0 skipped
