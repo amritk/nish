@@ -588,8 +588,8 @@ const newRow = (walk: Walk, node: Node, operands: Operands): string | null => {
   let zero = ""
   let element = ""
   if (callee.text === "Array" && typeArgs.length === 1) {
-    // `new Array<T>(0)` has no slot to fill, so a body no instance reaches
-    // writes it as it reads whatever `T` an instance would bind.
+    // `new Array<T>(0)` has no slot to fill, so in a body no instance
+    // reaches it chooses no zero, whatever `T` an instance would bind.
     if (walk.untyped && emptyLength(node.children[2].children[0])) {
       return null
     }
