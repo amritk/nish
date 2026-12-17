@@ -49,7 +49,7 @@ export const INTERNAL: string = "NL0003"
  * @public Number of rules that carry a code. Nothing in the compiler reads it;
  * `scripts/gen-diagnostic-codes.mjs --check` holds it to the tables' length.
  */
-export const RULE_COUNT: i32 = 1065
+export const RULE_COUNT: i32 = 1068
 
 /**
  * Fragment, code, fragment, code -- flat because the language has no tuple, and
@@ -733,8 +733,6 @@ const diagnosticRules = (): string[] => [
   "NL3032",
   "` returns a `Promise`, which wasm cannot wait for: await it in the page and call an export with the result",
   "NL2663",
-  "an arrow in value position is not yet a function reference: declare it as a top-level function and name it",
-  "NL2336",
   " is a fixed-length array embedded in its object, which a spread cannot copy, so set each element by index",
   "NL2815",
   ": a macOS binary is linked on macOS, against its SDK; build it there, or drop --link to write only the IR",
@@ -745,6 +743,8 @@ const diagnosticRules = (): string[] => [
   "NL2831",
   "` may have been wiped already, and a wiped `Secret` holds zeros: read it before `wipe`, or make a new one",
   "NL2443",
+  "an arrow outside a function has no body to be lifted from: declare it as a top-level function and name it",
+  "NL2336",
   "Object literal needs a contextual class or interface type (annotate the variable: `const p: P = { ... }`)",
   "NL2224",
   "Parameter properties (`constructor(public x: number)`) are not supported; declare the field and assign it",
@@ -813,6 +813,8 @@ const diagnosticRules = (): string[] => [
   "NL2489",
   " compiles one copy of a package per program, so every import of it has to reach the same directory",
   "NL3029",
+  "` may compare two evaluations of one arrow: JavaScript makes a new function each time an arrow is ",
+  "NL2875",
   "; if (r.isErr()) { ... }`), propagate it with `.orReturn()`, or end on it with `.expect(message)`",
   "NL2025",
   ": each field is renamed and made optional at most once, and no two fields share a key on the wire",
@@ -837,6 +839,8 @@ const diagnosticRules = (): string[] => [
   "NL3019",
   "`null` needs a contextual `T | null` type (annotate the variable, e.g. `let p: P | null = null`)",
   "NL2145",
+  "is a new function for each set of type arguments, and a reference names one function: declare it",
+  "NL2876",
   ", or fill it with what it was meant to do (a block empty on purpose holds a comment saying why)",
   "NL2870",
   "` has a rest parameter, which a call through a function parameter does not gather; declare it `",
@@ -1345,6 +1349,8 @@ const diagnosticRules = (): string[] => [
   "NL2736",
   "a guard is handed only to a function named at the call",
   "NL2536",
+  ", or store the arrow where a function type is written",
+  "NL2874",
   '"`) are not supported; modules have no top-level code',
   "NL2033",
   "Generic type parameters are forbidden on a method in ",

@@ -2813,6 +2813,25 @@ const liftArrow = (
 }
 
 /**
+ * An arrow in a value position, lifted capturing nothing (WP51 stage 3): the
+ * generated function a reference to it names, or null after a refusal.
+ *
+ * @param ctx The checking context, inside the function the arrow is written in.
+ * @param arrow The arrow.
+ * @param types Its parameters' types.
+ * @param returnType Its result type, or -1 when its concise body's type is.
+ * @param outer The scope the arrow is written in.
+ * @returns The lifted function, or null.
+ */
+export const liftValueArrow = (
+  ctx: CheckContext,
+  arrow: Node,
+  types: i32[],
+  returnType: i32,
+  outer: Scope
+): FunctionSig | null => liftArrow(ctx, arrow, types, returnType, outer, CAPTURE_NONE, false)
+
+/**
  * Report a refusal about a function argument once per node (WP29). The call
  * that makes it may sit in a template's body, which is checked once per
  * instantiation, and a mistake written once is reported once: the same rule
@@ -2823,11 +2842,12 @@ export const refuseOnce = (ctx: CheckContext, node: Node, message: string): void
 }
 
 /**
- * The refusal for an arrow anywhere but as a function argument: stage 1 of
- * WP51 makes a named top-level function a reference, not an arrow.
+ * The refusal for an arrow written outside any function body: WP51 stage 3
+ * lifts a capture-free arrow from the function it is written in, and there is
+ * none.
  */
 export const arrowElsewhereMessage = (): string =>
-  "an arrow in value position is not yet a function reference: declare it as a top-level function and name it"
+  "an arrow outside a function has no body to be lifted from: declare it as a top-level function and name it"
 
 /** The refusal for an arrow given to `expose` or `exposeWith` that reads a name of the function it is written in. */
 const capturedMessage = (name: string): string =>

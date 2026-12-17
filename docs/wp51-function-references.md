@@ -1,10 +1,10 @@
 # WP51: References to capture-free top-level functions — designed and measured
 
-**Status: stages 1 and 2 built**: references in fields, locals, arrays and
+**Status: stages 1, 2 and 3 built**: references in fields, locals, arrays and
 returns, calls through them, `===`, per-place sets, the escape-join refusal and
 the debug-build tag check (stage 1), then references as arguments, in
-`| null` and as `Map` values (stage 2). Stage 3, capture-free arrows in value
-position, is open. Every program this note measured lives in §12 and was not
+`| null` and as `Map` values (stage 2), then capture-free arrows in value
+position, lifted to a generated top-level function (stage 3). Every program this note measured lives in §12 and was not
 committed. [LANGUAGE.md](LANGUAGE.md) stays normative. The anchors are
 at `350bad84`. Part of #1348.
 
@@ -160,7 +160,7 @@ that signature, named without calling it: `const h: (x: i32) => i32 = double;`.
 | Construct | Why | Diagnostic (proposed wording) |
 | --- | --- | --- |
 | an arrow or nested function that captures a local, a parameter or `this` | a closure needs an environment, which is what wp28 §7.4's escape figure is about | `` this arrow captures `n`: a function reference names a top-level function and carries no environment `` |
-| an arrow that captures nothing, written in value position | admitted only by lifting it to a top-level function with a generated name; deferred to stage 3 | `` an arrow in value position is not yet a function reference: declare it as a top-level function and name it `` |
+| an arrow that captures nothing, written in value position | admitted by lifting it to a top-level function with a generated name (stage 3, built); only an arrow outside any function body stays refused, and a module constant, constant table or class field refuses one first | NL2336, `` an arrow outside a function has no body to be lifted from: declare it as a top-level function and name it `` (unreachable, `tests/wordings/unreachable.txt`) |
 | a method, `o.m` without a call, or a static method | a method has a receiver | `` `o.m` is a method: a function reference names a top-level function, and a method needs its receiver `` |
 | a generic function, `id` or `id<i32>`, by reference | an instantiation is a different function natively and the same object under Node, so `===` would disagree (§5.1) | `` `id` is generic: a function reference names one non-generic top-level function `` |
 | a function with a function-typed parameter, by reference | it is a template over its callees; the reference would be a function value by another name (`src/generics.ts:1740`) | `` `apply` takes a function parameter, so it has no single body to refer to `` |
@@ -874,7 +874,9 @@ reference never crosses the boundary in either direction:
 - a `declare function` parameter or return of function type — today an arrow
   passed there is refused with NL2336 (`` An arrow may only be written as the
   argument for a function-typed parameter of a top-level function ``, pinned
-  by `tests/cases/reject_ffi_callback`). A reference gets a new code in
+  by `tests/cases/reject_ffi_callback`); since stage 3 that arrow is a
+  reference, and the C parameter's `CPtr` refuses it (`` Argument 1 of
+  `atexit`: expected CPtr, got () => void ``). A reference gets a new code in
   `src/codes.ts`: `` `h` is a function reference: C cannot call it, because a
   reference is a tag this program's dispatcher reads, not an address ``,
   pinned by a new `tests/cases/reject_fnref_ffi`;
@@ -1016,12 +1018,12 @@ promises, module storage, classes or a parameter's own storage, not functions
 
 | Where | What it leans on | Verdict | What the compiler or the text would need |
 | --- | --- | --- | --- |
-| `src/codes.ts:274` (NL2336, `tests/wordings/nl2336_fnarg_arrow_returned`), `docs/LANGUAGE.md:3392`, `src/generics.ts:2398` | an arrow outside a function-typed argument is refused: "a function is never a value" | **rewritten in stage 1** | NL2336 now reads `an arrow in value position is not yet a function reference: declare it as a top-level function and name it` (`reject_fnarg_arrow_value`), and a capturing arrow is NL2731, `` this arrow captures `k`: a function reference names a top-level function and carries no environment `` (`reject_arrow_as_value`, `reject_fnref_capture`); `docs/LANGUAGE.md` → "Function parameters" and "Function references". Stage 3 still lifts a capture-free arrow |
+| `src/codes.ts:274` (NL2336, `tests/wordings/nl2336_fnarg_arrow_returned`), `docs/LANGUAGE.md:3392`, `src/generics.ts:2398` | an arrow outside a function-typed argument is refused: "a function is never a value" | **rewritten in stage 1** | NL2336 now reads `an arrow in value position is not yet a function reference: declare it as a top-level function and name it` (`reject_fnarg_arrow_value`), and a capturing arrow is NL2731, `` this arrow captures `k`: a function reference names a top-level function and carries no environment `` (`reject_arrow_as_value`, `reject_fnref_capture`); `docs/LANGUAGE.md` → "Function parameters" and "Function references". Stage 3 lifted a capture-free arrow, and NL2336 now names only an arrow outside any function body, which nothing reaches (`tests/wordings/unreachable.txt`); `nl2336_fnarg_arrow_returned` is gone |
 | `src/codes.ts:480` (NL2334, `tests/wordings/nl2334_fnarg_parameter_as_value`), `src/expressions.ts:984`–`993`, `docs/LANGUAGE.md:3337` | a function parameter can only be called or passed on | **rewritten in stage 1** | a parameter typed through an alias is an ordinary reference parameter, of a function, a method or a constructor, and may be stored and returned (`fnref_stores`); a parameter whose function type is written inline stays a compile-time function parameter, and NL2334 names it: `` `f` is a function parameter and can only be called or passed on as a function argument: it names the callee each call is compiled for, not a value, so it cannot be stored, returned, compared or put in an array ``. `docs/LANGUAGE.md` → "Function parameters"; `docs/guide/language/functions.md`. No `$fn.ref.<set>` instantiation was needed for this |
 | `src/codes.ts:150`–`151` (NL2587, `tests/wordings/nl2587_fnarg_capture_function_param`), `docs/LANGUAGE.md:3358`–`3360` (`reject_fnarg_capture_function_param`) | an arrow argument may not name a function parameter of the function it is written in, which "is bound at instantiation and is no value" | intact | a function-typed parameter is still bound at instantiation, to a named callee or (stage 2) to the arrow a reference argument becomes, `($a0) => h($a0)` capturing the local `h`, one instantiation per call site; the template is checked once from its source, so an arrow that names it is refused in every instantiation: one body is accepted or refused the same way whatever its argument. An arrow may capture a reference-typed *local* or parameter: that is an `i32` tag, captured by copy like any `const` (`fnref_arg_capture_param`); a field or element passed directly is refused (NL2759) because the arrow would read it again at each call |
 | `src/generics.ts:2008`–`2010` (now 2048) | an argument for a function-typed parameter must be a name or an arrow: "a function is never a value computed at run time" | **rewritten in stage 2** | stage 1 refused a reference handed to an inline function parameter with NL2734; stage 2 admits a reference-typed local by passing an arrow that captures it and calls it, one instantiation per call site (`tests/cases/fnref_arg`); a field or element is refused (NL2759: read it into a `const`), and a nullable local until it is narrowed (NL2760). NL2734 now covers only the runners that check their body, `parallelMap`, `parallelMapInto`, `parallelReduce`, `spawn`, `expose`, `exposeWith`, `region` and `enterWith` (`tests/wordings/nl2734_fnref_to_function_parameter`, `tests/cases/reject_fnarg_ref_*`) |
 | `src/codes.ts:494` (NL2337, `tests/wordings/nl2337_fnarg_function_type_element`), `docs/LANGUAGE.md:3409`, `src/annotations.ts:224` | a function type annotates only a parameter | **rewritten in stage 1** | NL2337 is retired (`tests/wordings/unreachable.txt`): a function type in a field, local, element or return is a reference type, an `i32` tag (`fnref_array`, `fnref_field`). An inline function type on a method or constructor parameter, or on a function type's own parameter, is refused: `` `f` cannot have a function type here: a function type may only annotate a parameter of a top-level function, which is monomorphised for each function it is given, and this is a parameter of a method or a constructor `` (`reject_fnarg_method`, `reject_fnarg_nested`) |
-| `src/nodes.ts:129` | a `NodeKind.Arrow` is never a value | intact until stage 3 | stage 3's lifted arrow is a reference, not a `NodeKind.Arrow` value |
+| `src/nodes.ts:129` | a `NodeKind.Arrow` is never a value | **rewritten in stage 3** | the comment says a value-position arrow is lifted and is its function's reference; the lifted arrow is a reference, not a `NodeKind.Arrow` value |
 | `docs/LANGUAGE.md:12476`, `src/validator.ts:146` | `Function` as a type name is forbidden | intact | `Function` stays refused (§2.2) |
 | `docs/LANGUAGE.md:1708`–`1712` (`reject_param_rest_function_value`) | a function with a rest parameter is never passed as a function value | intact, extended | the rule covers a reference too, and widens to default and optional parameters (§2.2) |
 | `docs/ARCHITECTURE.md:393` (the call-site ranges row, now 410), `src/ranges.ts:355`–`360` (`takesEntryFacts`), 1019 | **the entry-facts soundness premise**: a function that is not `hostVisible` is entered with the join of its call sites' facts, which is sound because "a Nish function is never a value, so no other caller can exist" | **rewritten in stage 1** | the dispatcher is a checked function pushed into the module (`src/fnref-places.ts`), so its arm calls are call sites like any other and a set member is entered with their join. The row now says every other call is one the compiler recorded, a call through a reference included, and the builtin summary says "a call handed no function reference reaches only what it is handed" |
@@ -1050,10 +1052,10 @@ promises, module storage, classes or a parameter's own storage, not functions
 | `docs/LANGUAGE.md:2305`–`2314` | the `--link` closed-world rule: every call to an exported function is one the compiler sees, which `ARCHITECTURE.md`'s call-site ranges row makes sound | intact, if | it rests on that row's premise, so it holds while every dispatcher's arm calls are recorded (§2.4); §5.2 keeps references out of every host-visible signature, so no host can hand one in |
 | `docs/LANGUAGE.md:3398`–`3402` (`reject_fnarg_not_name`) | a function argument must be the name of a top-level function or an arrow; a local, a member or any other expression is refused | **broken** in stage 2 | a reference-typed local is admitted as the argument (`fnref_arg`); a member or element argument is refused (NL2759, `reject_fnref_arg_field`: read it into a `const`); `reject_fnarg_not_name` keeps a local of any other type and names it (§9) |
 | `docs/LANGUAGE.md:12606` (`reject_fnarg_store`, `reject_fnarg_return`) | the summary row: a function parameter used as a value is refused | **rewritten in stage 1** | the summary row keeps the refusal for a parameter whose function type is written inline; an alias-typed parameter is a reference and is not in the row |
-| `docs/LANGUAGE.md:12609` (`reject_fnarg_arrow_value`) | an arrow anywhere but as a function argument is refused | intact until stage 3 | stage 3 admits a capture-free arrow in value position by lifting it |
+| `docs/LANGUAGE.md:12609` (`reject_fnarg_arrow_value`) | an arrow anywhere but as a function argument is refused | **rewritten in stage 3**, `reject_fnarg_arrow_value` deleted | stage 3 admits a capture-free arrow in value position by lifting it |
 | `docs/LANGUAGE.md:12610` | a function type anywhere but on a parameter of a top-level function is refused | **rewritten in stage 1** | the summary row now names only an inline function type on a method, constructor or function-type parameter, and a new row lists the reference codes NL2725–NL2739 (stage 2 adds NL2758–NL2762) |
 | `docs/LANGUAGE.md:1585`–`1590` (`reject_arrow_as_value`) | "A function is not a value": `const alias = double` is an unknown identifier; a function in a field, a local or an array does not exist | **rewritten in stage 1** | the bullet is "A capture-free top-level function is a value", citing `fnref_field`, `fnref_array`, `fnref_eq` and `fnref_stores`; `reject_arrow_as_value` keeps only a capturing arrow (NL2731). The rules are the new "Function references" section |
-| `docs/AI.md:178`, 421, 584, 827 | a stored or returned callback is refused; write a `switch` | **rewritten in stage 1** (178, 584), weakened (421, 827) | the table row is now "a closure stored or returned" with the NL2731 and NL2336 wordings; the "A function is not a value" bullet became "A capture-free top-level function is a value", and AI.md has a "Function references" section. 421 and 827 do not lean on it and were left |
+| `docs/AI.md:178`, 421, 584, 827 | a stored or returned callback is refused; write a `switch` | **rewritten in stage 1** (178, 584), weakened (421, 827) | the table row is now "a closure stored or returned" with the NL2731 and NL2336 wordings; the "A function is not a value" bullet became "A capture-free top-level function is a value", and AI.md has a "Function references" section. 421 and 827 do not lean on it and were left. Stage 3 dropped the NL2336 wording from the row, which now carries only NL2731, because a capture-free arrow in value position is lifted |
 | `docs/guide/language/functions.md:195` | "A function is not a value in Nish: you cannot store one" | **rewritten in stage 1** | the paragraph now points to `docs/guide/language/function-references.md`, the new page (route `/function-references`) |
 | `docs/guide/language/errors.md:236`–`237`, `docs/wp16-results.md:112`, `docs/LANGUAGE.md:1276` | no `map` / `andThen` / `orElse` on a `Result`, because they would take a function | weakened | the reason now holds for capturing callbacks only; a `map(r, double)` taking a reference becomes expressible |
 | `docs/guide/using-nish/http-router.md:9`, `std/net/router.ts:15` | "a route is not a handler": a route is the index `add` answered | weakened | the index can become a reference; the dispatcher is the same code. The page and the module change only if `std/` adopts it |
@@ -1314,6 +1316,35 @@ program, do.
    compiles (`fnref_result_array`).
 3. **Stage 3 — capture-free arrows in value position**, lifted to a generated
    top-level function and then a reference. Capturing arrows stay refused.
+   *As shipped:* `checkValueArrow` (`src/fnrefs.ts`) lifts an arrow written
+   anywhere but as a function argument through `liftValueArrow`
+   (`src/generics.ts`, the same `${enclosing}$arrow${n}` lift an inline
+   argument uses) and the arrow's node is then a reference to that function,
+   a member of its place's set like any top-level function: in a local, a
+   field, an array element, a return and an argument
+   (`fnref_arrow_local`, `fnref_arrow_field`, `fnref_arrow_returned`), and an
+   arrow and a top-level function stored in one place share one dispatcher
+   (`fnref_arrow_local`'s `.ll`). Its parameter and result types come from
+   its annotations or from the function type of the place it is stored in;
+   with neither it is refused (NL2874, `reject_fnref_arrow_untyped`,
+   `reject_fnref_arrow_block_result`, `tests/link/reject_fnref_arrow_untyped`).
+   An async arrow is NL2727 (`reject_fnref_arrow_async`), and a capturing one
+   stays NL2731. Identity: Node makes a new function object each time an
+   arrow is evaluated, and the lifted arrow is one tag, so `===`, `!==` and
+   `includes`/`indexOf`/`lastIndexOf` are refused where both sides' sets
+   share a lifted arrow (NL2875, `reject_fnref_arrow_identity`,
+   `tests/link/reject_fnref_arrow_identity_import`) and compile where they
+   do not, against a top-level function or another arrow
+   (`fnref_arrow_identity`); a test against `undefined` or `null` is no
+   function and is kept (`fnref_arrow_undefined`, the `Map.get` test). An
+   arrow inside a generic function's body is refused (NL2876,
+   `tests/link/reject_fnref_arrow_generic`): `nodeFnRefs` is one table for
+   the module, not one per instantiation, so a second instantiation's lift
+   would replace the first's; a per-instantiation table is left for later.
+   NL2336 now names only an arrow outside any
+   function body, which a module constant, a constant table or a class
+   field refuses first; it is listed as unreachable. A C parameter refuses
+   the arrow by its `CPtr` type (`reject_ffi_callback`).
 
 `src/` uses none of them until the release after stage 1 (§5.4).
 

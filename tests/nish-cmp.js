@@ -32281,6 +32281,20 @@ const DECLARED = [
     changelog: "import nish/release's modules by package",
     why,
   })),
+  // WP51 stage 3: a capture-free arrow in a value position is a function reference, so these new cases, which the seed refused (NL2336), compile.
+  ...[
+    "tests/cases/fnref_arrow_field.ts",
+    "tests/cases/fnref_arrow_identity.ts",
+    "tests/cases/fnref_arrow_local.ts",
+    "tests/cases/fnref_arrow_returned.ts",
+    "tests/cases/fnref_arrow_undefined.ts",
+    "docs/cookbook/fnref-arrow.ts",
+  ].map((program) => ({
+    program,
+    file: "exit",
+    changelog: "capture-free arrows in value position",
+    why: "a case new in this change: it keeps an arrow that captures nothing as a function reference, which the reference refuses as an arrow in value position (NL2336)",
+  })),
   // #3331: a relative import from a std/ module into std/ resolves as its nish/ spelling.
   {
     program: "tests/link/std_relative_import/main.ts",

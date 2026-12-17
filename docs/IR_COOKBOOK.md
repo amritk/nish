@@ -1524,6 +1524,123 @@ attributes #3 = { nounwind willreturn readnone "probe-stack"="inline-asm" }
 ```
 <!-- cookbook:end fnref-field -->
 
+### A capture-free arrow as a reference
+
+An arrow written anywhere but as a function argument, capturing nothing, is
+lifted to a generated top-level function named after the function it is
+written in, `@pick$arrow0`, and the arrow stands for that function's tag. Its
+parameter takes `i32` from `Op`, the type of the place it is returned to. In
+`pick`, `double` is tag 1 and the arrow tag 2, so the ternary is a `phi` of
+two constants, and `f(x)` calls the one dispatcher for that place, whose
+switch names both `@double` and `@pick$arrow0`: the arrow is a member of the
+set like any top-level function, with no function pointer and no indirect
+call (docs/LANGUAGE.md, "Function references").
+
+<!-- cookbook:begin fnref-arrow -->
+```ts
+// A capture-free arrow in value position: it is lifted to a generated
+// top-level function, `pick$arrow0`, and stands for that function's tag, so
+// it shares one dispatcher with `double` in the place both are stored in.
+type Op = (x: i32) => i32
+
+const double = (x: i32): i32 => x * 2
+
+const pick = (big: boolean): Op => (big ? double : (x) => x + 1)
+
+export const apply = (big: boolean, x: i32): i32 => {
+  const f = pick(big)
+  return f(x)
+}
+```
+
+```llvm
+declare extern_weak void @nish_panic_overflow(i32 noundef) #2
+declare { i32, i1 } @llvm.sadd.with.overflow.i32(i32, i32) #1
+declare { i32, i1 } @llvm.smul.with.overflow.i32(i32, i32) #1
+
+define internal noundef i32 @double(i32 noundef %x) #0 {
+entry:
+  %0 = call { i32, i1 } @llvm.smul.with.overflow.i32(i32 %x, i32 2)
+  %1 = extractvalue { i32, i1 } %0, 0
+  %2 = extractvalue { i32, i1 } %0, 1
+  br i1 %2, label %ovf.fail, label %ovf.ok
+
+ovf.ok:
+  ret i32 %1
+
+ovf.fail:
+  call void @nish_panic_overflow(i32 2)
+  unreachable
+}
+
+define internal noundef i32 @pick(i1 noundef zeroext %big) #1 {
+entry:
+  br i1 %big, label %cond.true, label %cond.false
+
+cond.true:
+  br label %cond.end
+
+cond.false:
+  br label %cond.end
+
+cond.end:
+  %0 = phi i32 [ 1, %cond.true ], [ 2, %cond.false ]
+  ret i32 %0
+}
+
+define noundef i32 @apply(i1 noundef zeroext %big, i32 noundef %x) #0 {
+entry:
+  %f.addr = alloca i32, align 4
+  %0 = call i32 @pick(i1 %big)
+  store i32 %0, i32* %f.addr, align 4
+  %1 = load i32, i32* %f.addr, align 4
+  %2 = call i32 @$ref.0.fr1.i32.i32.0(i32 %1, i32 %x)
+  ret i32 %2
+}
+
+define internal noundef i32 @pick$arrow0(i32 noundef %x) #0 {
+entry:
+  %0 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %x, i32 1)
+  %1 = extractvalue { i32, i1 } %0, 0
+  %2 = extractvalue { i32, i1 } %0, 1
+  br i1 %2, label %ovf.fail, label %ovf.ok
+
+ovf.ok:
+  ret i32 %1
+
+ovf.fail:
+  call void @nish_panic_overflow(i32 0)
+  unreachable
+}
+
+define internal noundef i32 @$ref.0.fr1.i32.i32.0(i32 noundef %$t, i32 noundef %$a0) #0 {
+entry:
+  switch i32 %$t, label %sw.default [
+    i32 1, label %sw.case
+  ]
+
+sw.case:
+  %0 = tail call i32 @double(i32 %$a0)
+  ret i32 %0
+
+sw.default:
+  %1 = tail call i32 @pick$arrow0(i32 %$a0)
+  ret i32 %1
+}
+
+attributes #0 = { nounwind "probe-stack"="inline-asm" }
+attributes #1 = { nounwind willreturn readnone "probe-stack"="inline-asm" }
+attributes #2 = { nounwind noreturn cold "probe-stack"="inline-asm" }
+
+!llvm.module.flags = !{!0, !1, !2, !3, !4}
+!0 = !{i32 8, !"cf-protection-branch", i32 1}
+!1 = !{i32 8, !"cf-protection-return", i32 1}
+!2 = !{i32 8, !"branch-target-enforcement", i32 1}
+!3 = !{i32 8, !"sign-return-address", i32 1}
+!4 = !{i32 4, !"probe-stack", !"inline-asm"}
+```
+<!-- cookbook:end fnref-arrow -->
+
 ### A nullable function reference passed as an argument
 
 `Op | null` is the same `i32` tag, with `null` as tag 0, which no function

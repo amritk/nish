@@ -32,7 +32,9 @@ function map<string, string, (callee) => ...>(xs: readonly string[], f: void): s
 import CheckContext from "./context" -> struct CheckContext
 import checkExpression from "./expressions" -> function @checkExpression
 import arrowElsewhereMessage from "./generics" -> function @arrowElsewhereMessage
+import liftValueArrow from "./generics" -> function @liftValueArrow
 import refuseOnce from "./generics" -> function @refuseOnce
+import resolveType from "./annotations" -> function @resolveType
 import FunctionSig from "./program" -> struct FunctionSig
 import StructInfo from "./program" -> struct StructInfo
 import Scope from "./symbols" -> struct Scope
@@ -41,6 +43,10 @@ import TypeTable from "./types" -> struct TypeTable
 import BuildMode from "./visibility" -> struct BuildMode
 import hostVisible from "./visibility" -> function @hostVisible
 import isGuardType from "./parallel" -> function @isGuardType
+import FLAG_ASYNC from "./nodes" -> const FLAG_ASYNC
+import FLAG_DEFAULT from "./nodes" -> const FLAG_DEFAULT
+import FLAG_OPTIONAL from "./nodes" -> const FLAG_OPTIONAL
+import FLAG_REST from "./nodes" -> const FLAG_REST
 import Node from "./nodes" -> struct Node
 import StringSet from "./map" -> struct StringSet
 import ROOT_PACKAGE from "./packages" -> const ROOT_PACKAGE
@@ -107,22 +113,73 @@ function firstCapture(node: Node, own: StringSet, scope: Scope): string -> @firs
   local +3:14 child: Node (const)
   local +4:11 found: string (const)
   callee +4:19 firstCapture -> @firstCapture
-function refuseValueArrow(ctx: CheckContext, arrow: Node, scope: Scope): void -> @refuseValueArrow [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via refuseOnce
-  calls: StringSet.constructor arrowElsewhereMessage capturingArrowMessage declaredNames firstCapture nish_str_eq refuseOnce
-  pointer ctx: size=464 writesThrough=true captured=false passedTo=refuseOnce#0
-  pointer arrow: size=40 writesThrough=false captured=false passedTo=declaredNames#0 firstCapture#0 refuseOnce#1
-  pointer scope: size=56 writesThrough=false captured=false passedTo=firstCapture#2
-  stackSites=1 stackLocals=1
-  local +0:9 own: StringSet (const)
-  callee +0:15 new StringSet -> @StringSet.constructor
-  callee +2:5 declaredNames -> @declaredNames
-  local +4:9 captured: string (const)
-  callee +4:20 firstCapture -> @firstCapture
-  callee +5:3 refuseOnce -> @refuseOnce
-  callee +5:44 capturingArrowMessage -> @capturingArrowMessage
-  callee +5:78 arrowElsewhereMessage -> @arrowElsewhereMessage
+function untypedArrowParamMessage(name: string): string -> @untypedArrowParamMessage
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_str_concat
+  stackSites=0 stackLocals=0
+function untypedArrowResultMessage(): string -> @untypedArrowResultMessage
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_str_concat
+  stackSites=0 stackLocals=0
+function genericArrowMessage(): string -> @genericArrowMessage
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_str_concat
+  stackSites=0 stackLocals=0
+function checkValueArrow(ctx: CheckContext, arrow: Node, scope: Scope, want: i32): i32 -> @checkValueArrow [exported]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:3
+  escaping: want
+  calls: CheckContext.errorType StringSet.constructor TypeTable.fnRefParamsOf TypeTable.fnRefResultOf TypeTable.isFnRef TypeTable.stripNull arrowElsewhereMessage asyncReferenceMessage capturingArrowMessage declaredNames firstCapture genericArrowMessage guardReferenceMessage isGuardType liftValueArrow nish_alloc_struct nish_array_grow nish_panic_index nish_str_concat nish_str_eq referenceTypeOf refuseOnce resolveType untypedArrowParamMessage untypedArrowResultMessage
+  pointer ctx: size=464 writesThrough=true captured=true passedTo=refuseOnce#0 refuseOnce#0 refuseOnce#0 CheckContext.errorType#0 resolveType#1 CheckContext.errorType#0 resolveType#1 CheckContext.errorType#0 liftValueArrow#0 CheckContext.errorType#0
+  pointer arrow: size=40 writesThrough=true captured=true passedTo=declaredNames#0 firstCapture#0 refuseOnce#1 refuseOnce#1 refuseOnce#1 CheckContext.errorType#1 CheckContext.errorType#1 liftValueArrow#1 CheckContext.errorType#1
+  pointer scope: size=56 writesThrough=true captured=true passedTo=firstCapture#2 liftValueArrow#4
+  stackSites=4 stackLocals=3
+  local -74:9 own: StringSet (const)
+  callee -74:15 new StringSet -> @StringSet.constructor
+  callee -73:3 declaredNames -> @declaredNames
+  local -72:9 captured: string (const)
+  callee -72:20 firstCapture -> @firstCapture
+  callee -70:5 refuseOnce -> @refuseOnce
+  callee -70:28 capturingArrowMessage -> @capturingArrowMessage
+  local -67:9 current: FunctionSig | null (const)
+  callee -65:5 refuseOnce -> @refuseOnce
+  callee -65:28 arrowElsewhereMessage -> @arrowElsewhereMessage
+  callee -61:5 refuseOnce -> @refuseOnce
+  callee -61:28 genericArrowMessage -> @genericArrowMessage
+  local -57:11 names: string[] (const)
+  local -56:16 param: Node (const)
+  callee -53:12 CheckContext.errorType -> @CheckContext.errorType
+  callee -53:33 asyncReferenceMessage -> @asyncReferenceMessage
+  local -51:9 target: i32 (const)
+  callee -51:30 TypeTable.stripNull -> @TypeTable.stripNull
+  local -50:9 wanted: i32 (const)
+  callee -50:33 TypeTable.isFnRef -> @TypeTable.isFnRef
+  local -49:9 params: Node[] (const)
+  local -48:9 wantedParams: i32[] (const)
+  callee -48:45 TypeTable.fnRefParamsOf -> @TypeTable.fnRefParamsOf
+  local -47:9 fits: boolean (const)
+  local -46:9 types: i32[] (const)
+  local -45:7 k: i32 (let)
+  local -43:11 param: Node (const)
+  local -42:11 name: string (const)
+  local -35:11 annotation: Node (const)
+  local -33:13 type: i32 (const)
+  callee -33:20 resolveType -> @resolveType
+  callee -25:14 CheckContext.errorType -> @CheckContext.errorType
+  callee -25:35 untypedArrowParamMessage -> @untypedArrowParamMessage
+  local -21:7 returnType: i32 (let)
+  local -20:9 annotated: Node (const)
+  callee -18:18 resolveType -> @resolveType
+  callee -13:18 TypeTable.fnRefResultOf -> @TypeTable.fnRefResultOf
+  callee -11:12 CheckContext.errorType -> @CheckContext.errorType
+  callee -11:33 untypedArrowResultMessage -> @untypedArrowResultMessage
+  local -9:9 fn: FunctionSig | null (const)
+  callee -9:14 liftValueArrow -> @liftValueArrow
+  local -5:14 param: i32 (const)
+  callee -4:9 isGuardType -> @isGuardType
+  callee -3:14 CheckContext.errorType -> @CheckContext.errorType
+  callee -3:35 guardReferenceMessage -> @guardReferenceMessage
+  callee +1:10 referenceTypeOf -> @referenceTypeOf
 function functionReference(ctx: CheckContext, expr: Node): i32 -> @functionReference [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3

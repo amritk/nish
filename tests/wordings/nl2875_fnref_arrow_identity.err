@@ -1,0 +1,1 @@
+`a === b` may compare two evaluations of one arrow: JavaScript makes a new function each time an arrow is evaluated, and a function reference holds the one function it was lifted to; compare top-level functions instead

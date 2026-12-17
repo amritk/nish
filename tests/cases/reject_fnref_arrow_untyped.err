@@ -1,0 +1,1 @@
+Cannot infer the type of the arrow's parameter `x`: annotate it, or store the arrow where a function type is written

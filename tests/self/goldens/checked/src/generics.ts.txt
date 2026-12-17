@@ -1565,6 +1565,17 @@ function liftArrow(ctx: CheckContext, arrow: Node, types: i32[], returnType: i32
   local +43:9 savedFunctions: FunctionBindings (const)
   callee +52:26 new FunctionBindings -> @FunctionBindings.constructor
   callee +64:3 checkSignatureBody -> @checkSignatureBody
+function liftValueArrow(ctx: CheckContext, arrow: Node, types: i32[], returnType: i32, outer: Scope): FunctionSig | null -> @liftValueArrow [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via liftArrow
+  escaping: returnType
+  calls: liftArrow
+  pointer ctx: size=464 writesThrough=true captured=true passedTo=liftArrow#0
+  pointer arrow: size=40 writesThrough=true captured=true passedTo=liftArrow#1
+  pointer types: size=0 writesThrough=false captured=false passedTo=liftArrow#2
+  pointer outer: size=56 writesThrough=true captured=true passedTo=liftArrow#4
+  stackSites=0 stackLocals=0
+  callee +0:26 liftArrow -> @liftArrow
 function refuseOnce(ctx: CheckContext, node: Node, message: string): void -> @refuseOnce [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via CheckContext.errorOnce

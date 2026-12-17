@@ -1,0 +1,1 @@
+main.ts:5:13: error: An arrow in a generic function's body is a new function for each set of type arguments, and a reference names one function: declare it as a top-level function and name it

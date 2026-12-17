@@ -2,7 +2,7 @@
 
 # NL2xxx\: the type checker
 
-The 865 codes of band 2. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
+The 868 codes of band 2. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
 
 ## NL2001
 
@@ -5016,25 +5016,10 @@ The arrow reads `leak`, which belongs to the function it is written in: an arrow
 The message of an error contains:
 
 ```log
-an arrow in value position is not yet a function reference: declare it as a top-level function and name it
+…an arrow outside a function has no body to be lifted from: declare it as a top-level function and name it
 ```
 
-[`nl2336_fnarg_arrow_returned.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl2336_fnarg_arrow_returned.ts):
-
-```ts
-// NL2336: an arrow anywhere but as a function argument, here returned. It
-// captures nothing, so the advice is the one stage 1 of function references
-// takes: name it as a top-level function.
-const make = (): ((x: i32) => i32) => {
-  return (x: i32): i32 => x + 1;
-};
-
-export const main = (): i32 => make()(1);
-```
-
-```log
-an arrow in value position is not yet a function reference: declare it as a top-level function and name it
-```
+**No program provokes it**: an arrow outside any function body (WP51 stage 3 lifts one only from the function it is written in): a module constant refuses it first (NL2095 for its missing annotation, or as not a literal number, boolean, string or array), a constant table as not numbers, and a class field as not a literal initializer
 
 ## NL2337
 
@@ -16501,4 +16486,84 @@ export const main = (): i32 => {
 
 ```log
 `Doc.json`'s `rest` names `extra`, which is not a `Map<string, JsonRaw>`: `rest` names, as a string literal, a field typed `Map<string, JsonRaw>` that keeps every key the class does not declare, and no other option names it
+```
+
+## NL2874
+
+The message of an error contains:
+
+```log
+…, or store the arrow where a function type is written
+```
+
+[`nl2874_fnref_arrow_untyped.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl2874_fnref_arrow_untyped.ts):
+
+```ts
+// WP51 stage 3: a lifted arrow is a top-level function, so each parameter
+// needs a type. Stored in a local with no function type written, an
+// unannotated parameter has none to take.
+export const main = (): void => {
+  const f = (x) => 1
+  console.log(f(2))
+};
+```
+
+```log
+Cannot infer the type of the arrow's parameter `x`: annotate it, or store the arrow where a function type is written
+```
+
+## NL2875
+
+The message of an error contains:
+
+```log
+…` may compare two evaluations of one arrow: JavaScript makes a new function each time an arrow is …
+```
+
+[`nl2875_fnref_arrow_identity.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl2875_fnref_arrow_identity.ts):
+
+```ts
+// WP51 stage 3: every evaluation of an arrow is a new function object in
+// JavaScript, so `mk() === mk()` is false under Node. A lifted arrow is one
+// top-level function and its two references would compare equal, so a
+// comparison whose two sides may both hold one lifted arrow is refused.
+const mk = (): ((x: i32) => i32) => (x: i32): i32 => x + 1
+
+export const main = (): void => {
+  const a = mk()
+  const b = mk()
+  console.log(a === b)
+};
+```
+
+```log
+`a === b` may compare two evaluations of one arrow: JavaScript makes a new function each time an arrow is evaluated, and a function reference holds the one function it was lifted to; compare top-level functions instead
+```
+
+## NL2876
+
+The message of an error contains:
+
+```log
+…is a new function for each set of type arguments, and a reference names one function: declare it…
+```
+
+[`nl2876_fnref_arrow_generic.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl2876_fnref_arrow_generic.ts):
+
+```ts
+// WP51 stage 3: a generic function's body is checked once per instantiation,
+// so an arrow in it would be a different function for each, and a reference
+// names one. The arrow is refused, and a top-level function is named instead.
+const show = <T>(v: T): string => {
+  const f = (a: T): string => `${a}`
+  return f(v)
+};
+export const main = (): void => {
+  console.log(show(true))
+  console.log(show(7))
+};
+```
+
+```log
+An arrow in a generic function's body is a new function for each set of type arguments, and a reference names one function: declare it as a top-level function and name it
 ```
