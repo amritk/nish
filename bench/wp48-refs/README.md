@@ -117,17 +117,23 @@ node bench/wp48-refs/self.mjs --rounds 9
 `linkPrograms()`) with `--link` and `--explain-layout`, so test 1 passes, and
 then the compiler itself (`src/compile.ts --profile speed`). It prints how
 many built, which did not and why, every `std/` class verdict with the number
-of programs that reach it, and the compiler's classes grouped by verdict.
+of programs that reach it, the number of distinct `std/` classes by file and
+name, their verdict lines grouped by verdict, how many of those lines are
+compact, refused by test 5 or save the class's own bytes, and the compiler's
+classes grouped by verdict. Each build has a 600 s timeout.
 
 [`self.mjs`](self.mjs) measures the compiler's self-build. It builds
 `src/compile.ts` three ways: `rule` (the default), `--compact off`, which it
 requires to be byte-identical to `rule` (so the rule picks nothing in the
 compiler), and `forced`, from a copy of `src/` and `std/` in
 `build/wp48-self/tree` with `implements Compact` on the seven classes whose
-compact form saves the most (its `MARKS`). Each must write the same IR for
+compact form saves the most (its `MARKS`; a file that already imports
+`Compact` gets no second import). Each must write the same IR for
 `src/compile.ts`. Then each round runs `rule`, `rule-copy` (a byte-identical
 copy, the noise band) and `forced` compiling `src/compile.ts` to IR, in a
 seeded shuffled order, each under [`bench/rss.c`](../rss.c). It prints each
 variant's median wall and peak RSS with their spread, the A-vs-A band (the
-widest per-round `rule` vs `rule-copy` gap) and whether `forced`'s median is
-within it.
+widest per-round `rule` vs `rule-copy` gap), the range and median of
+`forced`'s signed per-round gap from `rule`, and whether `forced`'s median
+is within the band. It first prints each build's `explain-layout:` summary
+line, and bounds every child with a timeout.

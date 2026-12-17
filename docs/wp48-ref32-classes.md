@@ -711,18 +711,22 @@ compact form saves the most: `StringSet` (24 bytes off a `FunctionFacts`),
 `ScalarReader`. Its explain line reads `7 of 336 classes compact`. All
 three variants write the same IR for `src/compile.ts`. Each round then runs
 each variant once compiling `src/compile.ts` to IR, in a seeded shuffled
-order, each a fresh process under `bench/rss.c`, process wall.
+order, each a fresh process under `bench/rss.c`, process wall, every
+child bounded by a timeout.
 
 | variant | median wall ms | spread ms | vs `rule` | median peak RSS MB | spread MB |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| `rule` | 3489 | 753 | 0.0% | 2822.6 | 0.4 |
-| `rule-copy` | 3554 | 730 | +1.9% | 2822.8 | 0.2 |
-| `forced` | 3443 | 596 | −1.3% | 2820.3 | 0.1 |
+| `rule` | 3769 | 1066 | 0.0% | 2822.7 | 0.5 |
+| `rule-copy` | 3645 | 655 | −3.3% | 2822.8 | 0.2 |
+| `forced` | 3648 | 1069 | −3.2% | 2820.4 | 0.3 |
 
 The A-vs-A band, the widest per-round gap between `rule` and its
-byte-identical copy, is 13.9%. `forced`'s per-round gaps from `rule` run
-from −17.1% to +12.2%, median +0.8%, and cross zero: its time is noise. Its
-median peak RSS is 2.3 MB lower out of 2,823 MB, 0.08%.
+byte-identical copy, is 12.6%. `forced`'s per-round gaps from `rule` run
+from −13.1% to +4.0%, median −3.1%, and cross zero: its time is noise, and
+the script prints `forced vs rule: within the band`. Its median peak RSS is
+2.3 MB lower out of 2,823 MB, 0.08%. The script prints each of these figures:
+the explain lines (`rule` and `--compact off` read `0 of 336`), the table,
+the band and the per-round range and median.
 
 **`std/` in user programs.** `survey.mjs` built 2,561 of the corpus's
 3,089 programs with `--link`. 513 are modules with no
@@ -730,7 +734,9 @@ median peak RSS is 2.3 MB lower out of 2,823 MB, 0.08%.
 (three need the gfx headers, five stop at `ld.lld` on an undefined symbol, two need a cross target's sysroot or macOS, three are parser cases the checker refuses, `bench/temporal.ts` is refused on a string `Constant` table, and `dump_ast.ts` exits 2). The programs that built reach 357 distinct
 `std/` classes by file and name, 957 verdict lines in all (a generic class gets a
 line per instantiation, and a class can get different verdicts in
-different programs).
+different programs). `survey.mjs` prints the class count, the line
+tally below, and the count of lines picked, refused by test 5 and saving
+the class's own bytes.
 
 | verdict | `std/` class lines |
 | --- | ---: |
