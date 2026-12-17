@@ -35,6 +35,7 @@ const DNS_ERR_LABEL_TYPE: i32 = -16 [exported]
 const DNS_ERR_RDLENGTH: i32 = -17 [exported]
 const DNS_ERR_RDATA: i32 = -18 [exported]
 const DNS_ERR_RCODE: i32 = -19 [exported]
+const DNS_ERR_ARGUMENT: i32 = -20 [exported]
 const DNS_HEADER_BYTES: i32 = 12
 const DNS_FLAG_QR: i32 = 32768
 const DNS_FLAG_TC: i32 = 512
@@ -56,9 +57,8 @@ function DnsReply.constructor(this: DnsReply): void -> @nish.DnsReply.constructo
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
   pointer this: size=56 writesThrough=true captured=false
   stackSites=0 stackLocals=0
-function dnsCheckLength(bytes: u8[], len: i32, who: string): void -> @nish.dnsCheckLength
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=false
-  calls: nish_arena_mark nish_arena_release nish_panic nish_str_concat
+function dnsLengthFits(bytes: u8[], len: i32): boolean -> @nish.dnsLengthFits
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer bytes: size=0 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function dnsBe16(hi: u8, lo: u8): u16 -> @nish.dnsBe16
@@ -69,9 +69,8 @@ function dnsLower(b: i32): i32 -> @nish.dnsLower
   escaping: b
   stackSites=0 stackLocals=0
 function dnsBuildQuery(out: u8[], id: i32, name: string, qtype: i32): i32 -> @nish.dnsBuildQuery [exported]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
-  calls: nish_arena_mark nish_arena_release nish_panic nish_str_concat nish_str_from_i32
   pointer out: size=0 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local -18:7 n: i32 (let)
@@ -146,53 +145,53 @@ function dnsKeepAddress(msg: u8[], at: i32, size: i32, port: i32, ttl: i32, repl
   local +14:11 from: i32 (const)
   local +18:11 to: i32 (const)
 function dnsParseReply(msg: u8[], len: i32, query: u8[], queryLen: i32, port: i32, reply: DnsReply): i32 -> @nish.dnsParseReply [exported]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
   escaping: len port queryLen
-  calls: nish.dnsBe16 nish.dnsCheckLength nish.dnsCopyName nish.dnsKeepAddress nish.dnsReadName nish.dnsSameName nish_arena_mark nish_arena_release nish_panic nish_str_concat nish_str_from_i32
-  pointer msg: size=0 writesThrough=true captured=false passedTo=nish.dnsCheckLength#0 nish.dnsReadName#0 nish.dnsReadName#0 nish.dnsReadName#0 nish.dnsKeepAddress#0
-  pointer query: size=0 writesThrough=true captured=false passedTo=nish.dnsCheckLength#0 nish.dnsReadName#0
+  calls: nish.dnsBe16 nish.dnsCopyName nish.dnsKeepAddress nish.dnsLengthFits nish.dnsReadName nish.dnsSameName
+  pointer msg: size=0 writesThrough=true captured=false passedTo=nish.dnsLengthFits#0 nish.dnsReadName#0 nish.dnsReadName#0 nish.dnsReadName#0 nish.dnsKeepAddress#0
+  pointer query: size=0 writesThrough=true captured=false passedTo=nish.dnsLengthFits#0 nish.dnsReadName#0
   pointer reply: size=56 writesThrough=true captured=false passedTo=nish.dnsKeepAddress#5
   stackSites=0 stackLocals=0
-  callee -5:3 dnsCheckLength -> @nish.dnsCheckLength
-  callee -4:3 dnsCheckLength -> @nish.dnsCheckLength
-  local +9:9 flags: i32 (const)
-  callee +9:28 dnsBe16 -> @nish.dnsBe16
-  callee +16:52 dnsBe16 -> @nish.dnsBe16
-  callee +16:80 dnsBe16 -> @nish.dnsBe16
-  callee +19:7 dnsBe16 -> @nish.dnsBe16
-  local +22:9 asked: i32 (const)
-  callee +22:22 dnsReadName -> @nish.dnsReadName
-  local +27:9 named: i32 (const)
-  callee +27:22 dnsReadName -> @nish.dnsReadName
-  callee +36:6 dnsSameName -> @nish.dnsSameName
-  local +44:9 qtype: i32 (const)
-  callee +44:28 dnsBe16 -> @nish.dnsBe16
-  local +46:9 rcode: i32 (const)
-  local +56:7 pos: i32 (let)
-  local +57:9 answers: i32 (const)
-  callee +57:30 dnsBe16 -> @nish.dnsBe16
-  local +58:9 records: i32 (const)
-  callee +58:40 dnsBe16 -> @nish.dnsBe16
-  callee +58:73 dnsBe16 -> @nish.dnsBe16
-  local +65:7 dropped: i32 (let)
-  local +66:7 i: i32 (let)
-  local +68:11 fixed: i32 (const)
-  callee +68:24 dnsReadName -> @nish.dnsReadName
-  local +75:11 type: i32 (const)
-  callee +75:29 dnsBe16 -> @nish.dnsBe16
-  local +76:11 klass: i32 (const)
-  callee +76:30 dnsBe16 -> @nish.dnsBe16
-  local +77:11 ttlBits: u32 (const)
-  local +82:11 rawTtl: i32 (const)
-  local +83:11 size: i32 (const)
-  callee +83:29 dnsBe16 -> @nish.dnsBe16
-  local +84:11 data: i32 (const)
-  callee +92:11 dnsSameName -> @nish.dnsSameName
-  local +94:17 target: i32 (const)
-  callee +94:31 dnsReadName -> @nish.dnsReadName
-  callee +101:11 dnsCopyName -> @nish.dnsCopyName
-  callee +102:39 dnsKeepAddress -> @nish.dnsKeepAddress
+  callee +4:8 dnsLengthFits -> @nish.dnsLengthFits
+  callee +4:36 dnsLengthFits -> @nish.dnsLengthFits
+  local +12:9 flags: i32 (const)
+  callee +12:28 dnsBe16 -> @nish.dnsBe16
+  callee +19:52 dnsBe16 -> @nish.dnsBe16
+  callee +19:80 dnsBe16 -> @nish.dnsBe16
+  callee +22:7 dnsBe16 -> @nish.dnsBe16
+  local +25:9 asked: i32 (const)
+  callee +25:22 dnsReadName -> @nish.dnsReadName
+  local +30:9 named: i32 (const)
+  callee +30:22 dnsReadName -> @nish.dnsReadName
+  callee +39:6 dnsSameName -> @nish.dnsSameName
+  local +47:9 qtype: i32 (const)
+  callee +47:28 dnsBe16 -> @nish.dnsBe16
+  local +49:9 rcode: i32 (const)
+  local +59:7 pos: i32 (let)
+  local +60:9 answers: i32 (const)
+  callee +60:30 dnsBe16 -> @nish.dnsBe16
+  local +61:9 records: i32 (const)
+  callee +61:40 dnsBe16 -> @nish.dnsBe16
+  callee +61:73 dnsBe16 -> @nish.dnsBe16
+  local +68:7 dropped: i32 (let)
+  local +69:7 i: i32 (let)
+  local +71:11 fixed: i32 (const)
+  callee +71:24 dnsReadName -> @nish.dnsReadName
+  local +78:11 type: i32 (const)
+  callee +78:29 dnsBe16 -> @nish.dnsBe16
+  local +79:11 klass: i32 (const)
+  callee +79:30 dnsBe16 -> @nish.dnsBe16
+  local +80:11 ttlBits: u32 (const)
+  local +85:11 rawTtl: i32 (const)
+  local +86:11 size: i32 (const)
+  callee +86:29 dnsBe16 -> @nish.dnsBe16
+  local +87:11 data: i32 (const)
+  callee +95:11 dnsSameName -> @nish.dnsSameName
+  local +97:17 target: i32 (const)
+  callee +97:31 dnsReadName -> @nish.dnsReadName
+  callee +104:11 dnsCopyName -> @nish.dnsCopyName
+  callee +105:39 dnsKeepAddress -> @nish.dnsKeepAddress
 import DNS_QUERY_MAX_BYTES from "nish/net/dns-message" -> const DNS_QUERY_MAX_BYTES
 import DNS_TYPE_A from "nish/net/dns-message" -> const DNS_TYPE_A
 import DnsReply from "nish/net/dns-message" -> struct DnsReply

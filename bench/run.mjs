@@ -833,6 +833,14 @@ const STD_COUNTED = [
     name: "record-json",
     what: "twenty records written to JSON a byte at a time through a field writer's buf and end",
   },
+  {
+    name: "std-bytes-index-of-byte",
+    what: "indexOfByte over 64 KiB of NDJSON-shaped lines, every newline and comma and one absent byte",
+  },
+  {
+    name: "std-json-lines",
+    what: "jsonLineSpans and jsonLinesCheck over 64 KiB of NDJSON with CRLF, blank and cut-short records",
+  },
 ]
 
 /**

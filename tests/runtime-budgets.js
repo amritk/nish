@@ -1171,8 +1171,15 @@ const RUNTIME_SHM_TEXT_BUDGET = 3072
  * tables"): `nish_huge_alloc` 233 and `nish_huge_free` 14, new; `ur_make_ring` 1,048 →
  * 986, one block for `sl`, `parked` and `mlist`; `ur_free_ring` 265 → 253. Raised to
  * 12,800, the next 256-byte boundary, leaving 120.
+ *
+ * **12,898 bytes** on 2026-12-16 with clang 18.1.3 on linux-x64, 12,680 on `main` before,
+ * once `nish_huge_alloc` commits a table whole before it advises it, or a `now` one after,
+ * and reads NISH_HUGE_PAGES (docs/wp63-iouring-net.md, "Huge pages for the per-connection
+ * tables"): `nish_huge_alloc` 233 → 399; `ur_make_ring` 986 → 1,019, `nish_uring_premake`
+ * 472 → 482, `nish_uring_open` 691 → 694, `ur_add_ring` 292 → 294 and `nish_uring_reserve`
+ * 221 → 223, which pass `now` on. Raised to 13,056, the next 256-byte boundary, leaving 158.
  */
-const RUNTIME_URING_TEXT_BUDGET = 12800
+const RUNTIME_URING_TEXT_BUDGET = 13056
 /**
  * Ceiling on the sum of the `.text*` sections of `clang -Oz -c runtime/runtime-region.c`
  * -- the regions of docs/wp46-long-running-memory.md (stage 1, the runtime): the handle
@@ -1364,8 +1371,27 @@ export const SQLITE_BUILD_DEFINES = [
  * bytes left), once the slab range is bounded by a finite RLIMIT_AS and published start
  * last: `nishsqlite_pcache_cachesize` 319 → 373, the `getrlimit` bound; `nsh_free`
  * 200 → 195, `nsh_realloc` 133 → 118 and `nsh_size` 55 → 49, with `nsh_mine` (37) inlined.
+ * Measured **18,531 bytes** on 2026-12-17 by clang 18.1.3, over that 17,068 (+1,463), once
+ * the cursor entries answer their hit paths with no frame and no stack canary
+ * (docs/sqlite-cursor.md, "The hot path"): each entry's handle miss is a cold
+ * `<entry>_miss` (28 bytes each, 616 for the 22; `close` keeps the `cursor_of` lookup) that tail-calls the entry again after
+ * a shared `preserve_most` `cursor_refresh` (106), with `cursor_unrefresh` (29) putting
+ * the cached pair back after a handle that names nothing; `index_rowid_walk` 266,
+ * `seek_rowid_back` 77, `seek_rowid_descend` 66, `field_value_mem` 88 and `parse_cell`
+ * 33, new and out of line, against `unlocked_cursor_rowid` 508 → 278,
+ * `nishsqlite_cursor_seek_rowid` 190 → 99, `field_value` 236 → 155 and `column_value`
+ * 174 → 0 (inlined); the column entries `_into` 108 → 246, `_type` 42 → 137 and `_i64`
+ * 51 → 137 with their bodies inlined; `nishsqlite_cursor_lend` 216 → 242 and
+ * `nishsqlite_cursor_give_back` 88 → 114, which keep and put back the lent cursor's
+ * cached pair. Raised to the next 256-byte boundary, with 157 bytes left.
+ * Measured **18,685 bytes** on 2026-12-17 by clang 18.1.3 (+154 on 18,531; +154 on
+ * 17,068 alone, 17,222), once a chunk is committed whole before it is advised and
+ * NISH_HUGE_PAGES is read (runtime/sqlite/README.md, "The page cache's memory"):
+ * `nsh_malloc` 316 → 347, which inlines `nsh_take` and `nsh_ready`; `nsh_free` 195 → 220,
+ * the give-back's `MADV_NOHUGEPAGE`; `nishsqlite_pcache_cachesize` 373 → 471, the variable
+ * read. Inside the ceiling, with 3 bytes left.
  */
-const RUNTIME_SQLITE_TEXT_BUDGET = 17152
+const RUNTIME_SQLITE_TEXT_BUDGET = 18688
 
 /**
  * Ceiling on what `new Http1Server(config, listener, 16384)` takes from the arena

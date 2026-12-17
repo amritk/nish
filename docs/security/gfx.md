@@ -320,6 +320,24 @@ natively" and "gfx: examples/game-starter/native.ts links natively" fail on an
 unproven site in any module they reach (both skip when SDL3 and wgpu-native
 are not installed).
 
+The starter's game is also drawn, not only linked:
+`tests/gfx/game-starter-offscreen.ts` runs `examples/game-starter/game.ts`
+offscreen for 5 frames on a fake 60 Hz clock, and "gfx:
+tests/gfx/game-starter-offscreen.ts links and runs to 0" fails on a run that
+does not end at 0. "gfx: examples/game-starter natively draws its frames:
+frames 5 steps 4" fails on another frame or step count, and "... its paddle:
+paddle 240,240,240,255", "... its parked ball: ball 255,208,64,255" and "...
+the gradient's top row: corner 16,24,48,255" each fail when the last frame's
+pixel at that point reads otherwise. Its mutant, "gfx:
+a mutant of examples/game-starter/game.ts whose draw paints nothing loses its
+paddle pixel", relinks the program over a copy of `game.ts` whose `draw`
+skips `paint`, and fails unless that copy runs to 0, prints its frame line and
+loses the paddle line. That mutant covers the paddle line only: the frames,
+parked-ball and gradient lines have no mutant, so a change that keeps the
+paddle but breaks one of those is caught by its own check alone, never by a
+mutant that proves the check can fail. All of them skip when SDL3 and wgpu-native are not
+installed, or when the run answers 77 (no GPU adapter).
+
 ## nish/gfx's performance layer (S9)
 
 WP89 S9 adds dynamic resolution (`nish/gfx/scale` and the scene target in
@@ -1308,7 +1326,10 @@ nish/gfx's staging bounds hold: <rule>`, one for each of the 9 lines of
 `BOUNDS_LINES`, and the four `gfx: nish/page/gfx ...` checks. Its sprite
 checks ("gfx: examples/gfx/sprites.ts links natively", "gfx:
 examples/game-starter/native.ts links natively") also prove nish/gfx's panic
-sites.
+sites. Its starter checks ("gfx: tests/gfx/game-starter-offscreen.ts links
+and runs to 0", the four "gfx: examples/game-starter natively draws ..."
+lines and the draw mutant) run the starter's game offscreen, as the
+[nish/gfx](#nishgfx-over-stdgpu) section says.
 
 `tests/gfx/checks/perf.js` and `tests/gfx/checks/bench.js` add the checks
 the [performance layer](#nishgfxs-performance-layer-s9) section names: `gfx:

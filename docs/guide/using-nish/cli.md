@@ -498,7 +498,9 @@ Array<T>(n)` with `T`'s zero, or copies an element into an array slot in a
 program that keeps records inline: which code those need depends on a `T` no
 call names, so it is refused rather than stubbed, even where a 64-bit integer
 or a builtin call in the same body would have made it a stub. Call it, or write
-a function per element type.
+a function per element type. `new Array<T>(0)` fills no slot, and pushing a
+literal that is no record (a number, a string, a boolean or `null`) copies
+nothing whatever `T` is, so neither is refused.
 
 The same body in the standard library is a stub, and the program is written.
 The sixth (NL4015) is a program that imports `nish:region`: the TypeScript

@@ -138,8 +138,9 @@ lookup and an IPv6 address only an AAAA one, `::ffff:a.b.c.d` being IPv4.
 line no directive names is ignored, and a line longer than
 `DNS_CONFIG_MAX_LINE` bytes is skipped whole and counted in
 `skippedLines`, never cut to a shorter line that means something else.
-A window outside its array is a bug in the caller and panics; nothing in a
-file does.
+Nothing panics: a window outside its array makes a parser answer false
+and leave its table as it was, and a table whose arrays were replaced with
+shorter ones counts what no longer fits as dropped.
 
 </scalar-detail>
 
@@ -183,13 +184,14 @@ The name to find, without case, one trailing `.` ignored.
 <scalar-field name="qtype" type="i32" required>
 
 `DNS_TYPE_A` for the IPv4 entries or `DNS_TYPE_AAAA` for the IPv6 ones; any
-  other type panics.
+  other type is `DNS_ERR_ARGUMENT`.
 
 </scalar-field>
 
 <scalar-field name="port" type="i32" required>
 
-The port written into each address, 0 to 65535; any other value panics.
+The port written into each address, 0 to 65535; any other value is
+  `DNS_ERR_ARGUMENT`.
 
 </scalar-field>
 
@@ -202,13 +204,16 @@ Where the 18-byte addresses go, back to back from offset 0.
 <scalar-field name="max" type="i32" required>
 
 The most addresses to write, 0 or more; `out` must have room for `max` of them,
-  or this panics.
+  or this is `DNS_ERR_ARGUMENT`.
 
 </scalar-field>
 
 <scalar-field name="returns" type="i32">
 
-How many addresses were written, 0 when `hosts` does not name `name`.
+How many addresses were written, 0 when `hosts` does not name `name`; or
+  `DNS_ERR_ARGUMENT` for a `qtype`, `port` or `max` outside its range, with nothing
+  written, or for a `hosts` whose arrays or counts were changed by hand, with `out`
+  partly written.
 
 </scalar-field>
 
@@ -249,7 +254,7 @@ Where the literal starts in `b`.
 <scalar-field name="len" type="i32" required>
 
 The literal's length in bytes; the whole window must be the literal, with no blank.
-  A window outside `b` panics.
+  A window outside `b` answers false.
 
 </scalar-field>
 
@@ -261,19 +266,20 @@ Where the 18-byte address goes.
 
 <scalar-field name="at" type="i32" required>
 
-Where in `out` it starts; `out[at, at + 18)` must lie inside `out`, or this panics.
+Where in `out` it starts; `out[at, at + 18)` must lie inside `out`, or this answers false.
 
 </scalar-field>
 
 <scalar-field name="port" type="i32" required>
 
-The port written after the address, 0 to 65535; any other value panics.
+The port written after the address, 0 to 65535; any other value answers false.
 
 </scalar-field>
 
 <scalar-field name="returns" type="boolean">
 
-True when the window was an IPv4 or IPv6 literal and `out` now holds it.
+True when the window was an IPv4 or IPv6 literal and `out` now holds it; false,
+  with `out` unwritten, for anything else, a window, `at` or port outside its range among them.
 
 </scalar-field>
 
@@ -289,7 +295,7 @@ const dnsParseHosts: (
   off: i32,
   len: i32,
   hosts: DnsHosts,
-) => void
+) => boolean
 ```
 
 <scalar-field name="b" type="u8[]" required>
@@ -306,13 +312,20 @@ Where the file starts in `b`.
 
 <scalar-field name="len" type="i32" required>
 
-The file's length in bytes; a window outside `b` panics.
+The file's length in bytes.
 
 </scalar-field>
 
 <scalar-field name="hosts" type="DnsHosts" required>
 
 The table to fill; it is emptied first, so one can be reused.
+
+</scalar-field>
+
+<scalar-field name="returns" type="boolean">
+
+True once `hosts` holds the file; false, with `hosts` as it was, when
+  `b[off, off + len)` is not inside `b`.
 
 </scalar-field>
 
@@ -323,7 +336,7 @@ from the defaults, and gives it 127.0.0.1 and ::1 on port 53 when no
 nameserver line held an address. It allocates nothing, unless it finds
 `config.servers` replaced with an array shorter than `DNS_MAX_SERVERS`
 addresses, when it first gives `config` a new full table. Nothing in the bytes
-makes it panic or fail: what it cannot use is ignored or counted.
+makes it fail: what it cannot use is ignored or counted.
 
 ```ts
 const dnsParseResolvConf: (
@@ -331,7 +344,7 @@ const dnsParseResolvConf: (
   off: i32,
   len: i32,
   config: DnsConfig,
-) => void
+) => boolean
 ```
 
 <scalar-field name="b" type="u8[]" required>
@@ -348,13 +361,20 @@ Where the file starts in `b`.
 
 <scalar-field name="len" type="i32" required>
 
-The file's length in bytes; a window outside `b` panics.
+The file's length in bytes.
 
 </scalar-field>
 
 <scalar-field name="config" type="DnsConfig" required>
 
 The table to fill; its counts and options are reset first, so one can be reused.
+
+</scalar-field>
+
+<scalar-field name="returns" type="boolean">
+
+True once `config` holds the file; false, with `config` as it was, when
+  `b[off, off + len)` is not inside `b`.
 
 </scalar-field>
 

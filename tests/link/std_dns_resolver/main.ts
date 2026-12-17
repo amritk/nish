@@ -20,7 +20,7 @@ import {
   DnsResolver,
 } from "nish/net/dns-resolver"
 import { DnsConfig, DnsHosts, dnsParseHosts, dnsParseResolvConf } from "nish/net/dns-config"
-import { DNS_ADDRESS_BYTES, DNS_ERR_LABEL_LONG, DNS_TYPE_A, DNS_TYPE_AAAA } from "nish/net/dns-message"
+import { DNS_ADDRESS_BYTES, DNS_ERR_ARGUMENT, DNS_ERR_LABEL_LONG, DNS_TYPE_A, DNS_TYPE_AAAA } from "nish/net/dns-message"
 import { setU16BE } from "nish/bytes"
 import { Suite } from "nish/testing"
 
@@ -896,6 +896,43 @@ export const main = (): number => {
     const a: Sent = take(r, 1)
     t.eqStr("ipv6 server: sent to its address", toHex(a.to, 0, DNS_ADDRESS_BYTES), "20010db8000000000000000000000053" + "0035")
     t.eqI32("close: DNS_CLOSE is its own kind", DNS_CLOSE, 3)
+  }
+  // --- arguments a caller computes ---------------------------------------------
+  {
+    const r: DnsResolver = new DnsResolver(config(ONE), null, 1)
+    t.eqI32("argument: start with port 0x10000 is DNS_ERR_ARGUMENT", r.start("a.test", 0x10000, zero), DNS_ERR_ARGUMENT)
+    t.eqI32("argument: start with port -1 is DNS_ERR_ARGUMENT", r.start("a.test", -1, zero), DNS_ERR_ARGUMENT)
+    t.eqI32("argument: a refused start takes no slot", r.active(), 0)
+    const out: u8[] = new Array<u8>(DNS_OUTGOING_MAX_BYTES)
+    const to: u8[] = new Array<u8>(DNS_ADDRESS_BYTES)
+    const meta: i32[] = [0, 0]
+    t.eqI32("argument: nextOutgoing with id 0x10000 is DNS_ERR_ARGUMENT", r.nextOutgoing(out, to, meta, 0x10000), DNS_ERR_ARGUMENT)
+    t.eqI32("argument: nextOutgoing with id -1 is DNS_ERR_ARGUMENT", r.nextOutgoing(out, to, meta, -1), DNS_ERR_ARGUMENT)
+    t.eqI32("argument: nextOutgoing with a short out is DNS_ERR_ARGUMENT", r.nextOutgoing(new Array<u8>(4), to, meta, 1), DNS_ERR_ARGUMENT)
+    const l: i32 = r.start("a.test", 80, zero)
+    const buf: u8[] = new Array<u8>(16)
+    t.eqI32("argument: receive for query 2 of one slot is DNS_ERR_ARGUMENT", r.receive(2, buf, 0, to, zero), DNS_ERR_ARGUMENT)
+    t.eqI32("argument: receive for query -1 is DNS_ERR_ARGUMENT", r.receive(-1, buf, 0, to, zero), DNS_ERR_ARGUMENT)
+    t.eqI32("argument: receive with len past the buffer is DNS_ERR_ARGUMENT", r.receive(0, buf, 17, to, zero), DNS_ERR_ARGUMENT)
+    t.eqI32("argument: receive with len -1 is DNS_ERR_ARGUMENT", r.receive(0, buf, -1, to, zero), DNS_ERR_ARGUMENT)
+    t.eqI32("argument: receive with a short from is DNS_ERR_ARGUMENT", r.receive(0, buf, 0, new Array<u8>(4), zero), DNS_ERR_ARGUMENT)
+    t.eqI32("argument: receiveStream for query 2 is DNS_ERR_ARGUMENT", r.receiveStream(2, buf, 0, zero), DNS_ERR_ARGUMENT)
+    t.eqI32("argument: receiveStream with len past the buffer is DNS_ERR_ARGUMENT", r.receiveStream(0, buf, 17, zero), DNS_ERR_ARGUMENT)
+    t.eqI32("argument: fail for query 2 is DNS_ERR_ARGUMENT", r.fail(2, zero), DNS_ERR_ARGUMENT)
+    t.eqI32("argument: fail for query -1 is DNS_ERR_ARGUMENT", r.fail(-1, zero), DNS_ERR_ARGUMENT)
+    const addrs: u8[] = new Array<u8>(DNS_RESOLVE_MAX_ADDRESSES * DNS_ADDRESS_BYTES)
+    const ttls: i32[] = new Array<i32>(DNS_RESOLVE_MAX_ADDRESSES)
+    t.eqI32("argument: result for lookup 1 of one slot is DNS_ERR_ARGUMENT", r.result(1, addrs, ttls), DNS_ERR_ARGUMENT)
+    t.eqI32("argument: result for lookup -1 is DNS_ERR_ARGUMENT", r.result(-1, addrs, ttls), DNS_ERR_ARGUMENT)
+    t.eqI32("argument: result with a short out is DNS_ERR_ARGUMENT", r.result(l, new Array<u8>(4), ttls), DNS_ERR_ARGUMENT)
+    t.eqI32("argument: result for the lookup is still pending", r.result(l, addrs, ttls), DNS_RESOLVE_PENDING)
+    t.ok("argument: cancel of lookup 1 is false", !r.cancel(1))
+    t.ok("argument: cancel of lookup -1 is false", !r.cancel(-1))
+    t.ok("argument: settle of lookup 1 is true", r.settle(1))
+    t.eqI32("argument: the lookup is still active", r.active(), 1)
+    t.ok("argument: cancel of the lookup is true", r.cancel(l))
+    t.ok("argument: cancel of a freed slot is false", !r.cancel(l))
+    t.eqI32("argument: result for a freed slot is DNS_ERR_ARGUMENT", r.result(l, addrs, ttls), DNS_ERR_ARGUMENT)
   }
   return t.done()
 }

@@ -1441,7 +1441,7 @@ int32_t nish_uring_probe(void);
 int32_t nish_uring_premake(int32_t n, int32_t slots, int32_t *fds);
 int32_t nish_uring_pooled(void);
 int32_t nish_uring_reserve(struct nish_uring_set *s, int32_t conns);
-void *nish_huge_alloc(size_t n, size_t size, size_t *map);
+void *nish_huge_alloc(size_t n, size_t size, size_t *map, int now);
 void nish_huge_free(void *p, size_t map);
 int32_t nish_uring_open(struct nish_uring_set **out, int32_t listener, const struct nish_uring_opts *opts);
 int32_t nish_uring_fd(const struct nish_uring_set *s);
@@ -1585,8 +1585,11 @@ struct nr_set {
 /* Receive queues of NR_RECV_FIRST bytes a set keeps for reuse. Nearly every
    request is one receive into a fresh queue that its read drains and frees,
    and a pass holds more of them than malloc's per-thread cache keeps, so
-   kept here they come back hot and cost no allocator call. */
-#define NR_RCACHE 4096
+   kept here they come back hot and cost no allocator call. A pass of 10,000
+   keep-alive connections drains about that many at once, so 4,096 sent the
+   rest to malloc and free, about 300 instructions a request; 16,384 keep
+   them all, at most 4 MiB a set after a burst (NURING-53). */
+#define NR_RCACHE 16384
 
 /* The queue a first doubling makes, and how many of them a set keeps: a
    request a little over NR_RECV_FIRST takes one from the cache rather than
@@ -1868,7 +1871,7 @@ static void nr_dispatch(struct nr_set *S, const struct nish_uring_event *e) {
   }
   if (e->ring < 0 || e->ring >= NR_RINGS || e->slot < 0 || e->slot >= S->slots) return;
   if (!S->conns[e->ring]) {
-    S->conns[e->ring] = nish_huge_alloc((size_t)S->slots, sizeof(struct nr_conn), &S->conns_map[e->ring]);
+    S->conns[e->ring] = nish_huge_alloc((size_t)S->slots, sizeof(struct nr_conn), &S->conns_map[e->ring], 0);
     /* With no table to record it in, an accepted slot is closed at once
        rather than left open in the ring for good. */
     if (!S->conns[e->ring]) {
@@ -2068,9 +2071,9 @@ static struct nr_set *nr_listener(int32_t fd) {
    (nish_uring_reserve), and each ring's connection table beside them, which
    nr_dispatch otherwise allocates at the ring's first accept. The table is
    written a byte a page, through a volatile pointer so the stores are not
-   dropped as stores of zeroes the table already holds: a table this large is
-   fresh zero pages that would fault in at first use, 2 MiB ones for a table
-   of 2 MiB or more (nish_huge_alloc). Answers 0, or
+   dropped as stores of zeroes the table already holds: a calloc'd table is
+   fresh zero pages that would fault in at first use (one of 2 MiB or more,
+   nish_huge_alloc's own mapping, comes committed already). Answers 0, or
    nish_uring_reserve's errno, or -12 for a table that could not be had;
    what was made by then stays with the set. */
 static int32_t nr_reserve(struct nr_set *S, int32_t conns) {
@@ -2082,7 +2085,7 @@ static int32_t nr_reserve(struct nr_set *S, int32_t conns) {
   for (int32_t ri = 0; ri < want && ri < NR_RINGS; ri++) {
     if (S->conns[ri]) continue;
     size_t len = (size_t)S->slots * sizeof(struct nr_conn);
-    S->conns[ri] = nish_huge_alloc((size_t)S->slots, sizeof(struct nr_conn), &S->conns_map[ri]);
+    S->conns[ri] = nish_huge_alloc((size_t)S->slots, sizeof(struct nr_conn), &S->conns_map[ri], 1);
     if (!S->conns[ri]) return -12;
     volatile uint8_t *b = (volatile uint8_t *)(void *)S->conns[ri];
     /* A calloc'd table is not page-aligned, so the last byte's page is one
