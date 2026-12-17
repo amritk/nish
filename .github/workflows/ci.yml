@@ -40,6 +40,9 @@
 #       Disabled (`if: false`).
 # sha256-macos: runtime/runtime-sha256.c's Apple detection, on its ARMv8
 #       kernel, natively on a macOS runner, under both NISH_SHA256 pins.
+# ref32-macos: a compact class's based ref32 link (any target but
+#       *-linux-gnu) walked to null in Xcode's lldb with tools/lldb/ref32.py,
+#       and the same walk decoded as zero-based failing.
 # lint: the typecheck (`npm run check`, once per push rather than once per
 #       shard), package-lock.json against package.json with no registry
 #       involved, `npm run lint` when package.json defines it (no-op
@@ -52,10 +55,10 @@
 #       scripts/ci-scope.mjs, which turns a side job off for a pull request
 #       only when every changed path is one that job is proven not to read;
 #       bootstrap, nish-cmp, nish-cmp-elision, simd-arm64, sha256-macos,
-#       fuzz-smoke, postgres-live and windows-native then skip their steps
-#       and still report.
-#       A pull request also defers simd-arm64, sha256-macos, gfx-macos,
-#       gfx-windows-link, gfx-windows and postgres-live, unless it changes
+#       ref32-macos, fuzz-smoke, postgres-live and windows-native then skip
+#       their steps and still report.
+#       A pull request also defers simd-arm64, sha256-macos, ref32-macos,
+#       gfx-macos, gfx-windows-link, gfx-windows and postgres-live, unless it changes
 #       the code only that job runs, and the aarch64 rows of bootstrap and
 #       nish-cmp-elision, to the push to main,
 #       the merge queue, the Release PR and the release, which run every lane
@@ -219,6 +222,7 @@ jobs:
       elision: ${{ steps.scope.outputs.elision }}
       simd: ${{ steps.scope.outputs.simd }}
       sha256_macos: ${{ steps.scope.outputs.sha256_macos }}
+      ref32_macos: ${{ steps.scope.outputs.ref32_macos }}
       fuzz: ${{ steps.scope.outputs.fuzz }}
       postgres: ${{ steps.scope.outputs.postgres }}
       gfx: ${{ steps.scope.outputs.gfx }}
@@ -1383,6 +1387,21 @@ jobs:
           "$SEED" --version
           NISH_BOOTSTRAP="$SEED" node tests/nish-cmp.js | tee "$RUNNER_TEMP/nish-cmp.log"
 
+      # The same comparison on the .ll files alone (WP48 S4b). Both compilers
+      # refuse an `implements Compact` class's sidecars (NL4020, NL4021), so the
+      # step above reports the compact corpus programs as refused by both and
+      # compares none of their IR; without sidecars each one is compiled and its
+      # IR compared, or named by a DECLARED entry. The candidate is the
+      # `build/self/compile` the step above just linked from this tree.
+      - name: The released compiler and HEAD write the same IR, sidecars aside
+        if: needs.scope.outputs.nish_cmp != 'false'
+        env:
+          SEED: ${{ steps.download.outputs.path }}
+        run: |
+          set -o pipefail
+          NISH_BOOTSTRAP="$SEED" node tests/nish-cmp.js --no-sidecars --candidate build/self/compile \
+            | tee "$RUNNER_TEMP/nish-cmp-no-sidecars.log"
+
       # The same equality on programs nobody wrote, which every seeded
       # `npm test` runs and the `test` job, with no seed, cannot (#438). Fixed
       # seed, so a red here is the change's and reproduces locally; 200
@@ -2117,6 +2136,113 @@ jobs:
             $run node bench/sha256/run.mjs --compiler build/nish-test
           done
 
+  # WP48 S4b: a compact class's link is a based ref32 everywhere but
+  # *-linux-gnu (src/target.ts, zeroBasedLinks), so the `test` job's lldb and
+  # gdb checks decode only the zero-based shape. This job links
+  # tests/cases/compact_list.ts with -g for aarch64-apple-darwin and walks its
+  # link chain in lldb with tools/lldb/ref32.py, which reads nish_ref_base.
+  ref32-macos:
+    name: compact links in lldb (macos-latest)
+    needs: scope
+    runs-on: ${{ needs.scope.outputs.ref32_macos == 'false' && 'ubuntu-latest' || 'macos-latest' }}
+    timeout-minutes: 20
+    steps:
+      - name: Say why this job was not selected
+        if: needs.scope.outputs.ref32_macos == 'false'
+        env:
+          WHY: ${{ needs.scope.outputs.why }}
+        run: |
+          echo "### Not selected: the ref32_macos lane" >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "scripts/ci-scope.mjs turned the ref32_macos lane off on this run ($WHY), so every step below was skipped. To run it, use Re-run all jobs, on a pull request after adding the ci:full label (re-running only the failed jobs does not repeat scope), or set the NISH_CI_SCOPE repository variable to full." >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: needs.scope.outputs.ref32_macos != 'false'
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: needs.scope.outputs.ref32_macos != 'false'
+        with:
+          node-version: 26.13.1
+          cache: npm
+
+      # The `test` job's macOS install step, word for word.
+      - name: Install LLVM 18 + lld (macOS)
+        if: needs.scope.outputs.ref32_macos != 'false'
+        timeout-minutes: 10
+        uses: ./.github/actions/brew-install
+        with:
+          formulae: llvm@18
+
+      - name: Put LLVM 18 on PATH (macOS)
+        if: needs.scope.outputs.ref32_macos != 'false'
+        run: |
+          prefix="$(brew --prefix llvm@18)"
+          # Homebrew's llvm@18 bundles lld (ld.lld, wasm-ld). If a build ever
+          # drops it, fall back to the standalone formula.
+          if [ ! -x "$prefix/bin/wasm-ld" ]; then brew install lld; fi
+          echo "$prefix/bin" >> "$GITHUB_PATH"
+
+      # Xcode's lldb, with its signed debugserver and its own Python, ahead of
+      # Homebrew's: a directory holding only that one binary, so LLVM 18 stays
+      # first for every other tool the build runs.
+      - name: Put Xcode's lldb first on PATH
+        if: needs.scope.outputs.ref32_macos != 'false'
+        run: |
+          bin="$RUNNER_TEMP/xcode-lldb"
+          mkdir -p "$bin"
+          ln -sf "$(xcrun -f lldb)" "$bin/lldb"
+          "$bin/lldb" --version
+          sudo DevToolsSecurity -enable
+          echo "$bin" >> "$GITHUB_PATH"
+
+      - name: Install dependencies
+        if: needs.scope.outputs.ref32_macos != 'false'
+        timeout-minutes: 5
+        run: npm ci --ignore-scripts
+
+      # tests/run.js links its stage1 with the seed before any section runs.
+      - name: Fetch the seed
+        if: needs.scope.outputs.ref32_macos != 'false'
+        timeout-minutes: 5
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NISH_REQUIRE_ATTESTATION: "1"
+        run: bash scripts/fetch-seed.sh
+
+      - name: The compiler under test
+        if: needs.scope.outputs.ref32_macos != 'false'
+        uses: ./.github/actions/compiler-cache
+
+      # The section's lldb check walks `head` through four decoded links to
+      # null inside lldb and exits with that verdict. The runner has no gdb, so
+      # the gdb SKIP is the one kind allowed here.
+      - name: lldb follows a based ref32 link chain to null
+        if: needs.scope.outputs.ref32_macos != 'false'
+        run: |
+          set -o pipefail
+          log="$RUNNER_TEMP/ref32.log"
+          env -u NISH_REF32_SHAPE node tests/run.js "compact debugger" | tee "$log"
+          grep -E '^[1-9][0-9]* passed, 0 failed(, [0-9]+ skipped)?\.$' "$log"
+          grep -E '^PASS  compact: the -g debug build of compact_list links$' "$log"
+          grep -E '^PASS  compact: lldb with tools/lldb/ref32\.py follows a link chain to null$' "$log"
+          grep -E '^PASS  compact: an lldb check script that raises exits non-zero$' "$log"
+          if grep -E '^SKIP  ' "$log" | grep -vE '^SKIP  compact debugger: gdb is not installed$'; then exit 1; fi
+
+      # The mutant: the same walk decoded as zero-based must fail, so the pass
+      # above was the based decode (nish_ref_base + offset << 2) and not a
+      # base that happens to be zero.
+      - name: The same walk decoded as zero-based fails
+        if: needs.scope.outputs.ref32_macos != 'false'
+        run: |
+          log="$RUNNER_TEMP/ref32-zero.log"
+          if NISH_REF32_SHAPE=zero node tests/run.js "compact debugger" > "$log"; then
+            cat "$log"
+            echo "::error::the lldb walk passed with NISH_REF32_SHAPE=zero"
+            exit 1
+          fi
+          cat "$log"
+          grep -E '^PASS  compact: the -g debug build of compact_list links$' "$log"
+          grep -E '^FAIL  compact: lldb with tools/lldb/ref32\.py follows a link chain to null$' "$log"
+
   # WP89 S3: runtime/gfx/ against the SDL3 and wgpu-native that
   # scripts/fetch-gfx.sh pins, built here from their checked downloads (no
   # cache: a restored build/gfx/ would skip the sha256 check). The triangle
@@ -2818,6 +2944,7 @@ jobs:
       - simd-arm64
       - runtime-net
       - sha256-macos
+      - ref32-macos
       - gfx
       - gfx-macos
       - gfx-windows-link
