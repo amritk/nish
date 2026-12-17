@@ -32076,6 +32076,108 @@ const DECLARED = [
     changelog: "a word-sized Result returned from a std/ export travels as its arms",
     why: "with --no-sidecars, a Nish-only export returning or taking a word-sized Result (no --emit-header, so the module ABI) travels as its arms { i1, i32, i32 } instead of the packed i64, as does std/threads.ts's ThreadScope.join declare; the header build keeps the word",
   })),
+  {
+    program: "examples/game-net-chat/main.ts",
+    file: "bytes.ll",
+    changelog: "indexOfByte",
+    why: "std/bytes.ts gains indexOfByte, so the program's whole-module copy of nish/bytes gains its define and the llvm.cttz.i32 declare, renumbering what follows",
+  },
+  {
+    program: "bench/json-fields/main.ts",
+    file: "bytes.ll",
+    changelog: "indexOfByte",
+    why: "std/bytes.ts gains indexOfByte, so the program's whole-module copy of nish/bytes gains its define and the llvm.cttz.i32 declare, renumbering what follows",
+  },
+  {
+    program: "bench/wasm-host-json/main.ts",
+    file: "bytes.ll",
+    changelog: "indexOfByte",
+    why: "std/bytes.ts gains indexOfByte, so the program's whole-module copy of nish/bytes gains its define and the llvm.cttz.i32 declare, renumbering what follows",
+  },
+  {
+    program: "tests/link/json_ref/main.ts",
+    file: "bytes.ll",
+    changelog: "indexOfByte",
+    why: "std/bytes.ts gains indexOfByte, so the program's whole-module copy of nish/bytes gains its define and the llvm.cttz.i32 declare, renumbering what follows",
+  },
+  {
+    program: "tests/link/json_rest/main.ts",
+    file: "bytes.ll",
+    changelog: "indexOfByte",
+    why: "std/bytes.ts gains indexOfByte, so the program's whole-module copy of nish/bytes gains its define and the llvm.cttz.i32 declare, renumbering what follows",
+  },
+  {
+    program: "tests/link/net_grpc_buffer/main.ts",
+    file: "bytes.ll",
+    changelog: "indexOfByte",
+    why: "std/bytes.ts gains indexOfByte, so the program's whole-module copy of nish/bytes gains its define and the llvm.cttz.i32 declare, renumbering what follows",
+  },
+  {
+    program: "tests/link/net_http_server_h3_zero_timeout/main.ts",
+    file: "std_bytes.ll",
+    changelog: "indexOfByte",
+    why: "std/bytes.ts gains indexOfByte, so the program's whole-module copy of nish/bytes gains its define and the llvm.cttz.i32 declare, renumbering what follows",
+  },
+  {
+    program: "tests/link/net_http_server_stream_freed/main.ts",
+    file: "std_bytes.ll",
+    changelog: "indexOfByte",
+    why: "std/bytes.ts gains indexOfByte, so the program's whole-module copy of nish/bytes gains its define and the llvm.cttz.i32 declare, renumbering what follows",
+  },
+  {
+    program: "tests/link/net_proto_getsum/main.ts",
+    file: "std_bytes.ll",
+    changelog: "indexOfByte",
+    why: "std/bytes.ts gains indexOfByte, so the program's whole-module copy of nish/bytes gains its define and the llvm.cttz.i32 declare, renumbering what follows",
+  },
+  {
+    program: "tests/link/par_json_decode/main.ts",
+    file: "bytes.ll",
+    changelog: "indexOfByte",
+    why: "std/bytes.ts gains indexOfByte, so the program's whole-module copy of nish/bytes gains its define and the llvm.cttz.i32 declare, renumbering what follows",
+  },
+  {
+    program: "tests/link/par_json_tokenizer/main.ts",
+    file: "bytes.ll",
+    changelog: "indexOfByte",
+    why: "std/bytes.ts gains indexOfByte, so the program's whole-module copy of nish/bytes gains its define and the llvm.cttz.i32 declare, renumbering what follows",
+  },
+  {
+    program: "tests/link/std_gzip_into/main.ts",
+    file: "bytes.ll",
+    changelog: "indexOfByte",
+    why: "std/bytes.ts gains indexOfByte, so the program's whole-module copy of nish/bytes gains its define and the llvm.cttz.i32 declare, renumbering what follows",
+  },
+  {
+    program: "tests/link/thread_task_json_decode/main.ts",
+    file: "bytes.ll",
+    changelog: "indexOfByte",
+    why: "std/bytes.ts gains indexOfByte, so the program's whole-module copy of nish/bytes gains its define and the llvm.cttz.i32 declare, renumbering what follows",
+  },
+  {
+    program: "tests/link/web_frameworks_entry/main.ts",
+    file: "std_bytes.ll",
+    changelog: "indexOfByte",
+    why: "std/bytes.ts gains indexOfByte, so the program's whole-module copy of nish/bytes gains its define and the llvm.cttz.i32 declare, renumbering what follows",
+  },
+  {
+    program: "bench/std-bytes-index-of-byte.ts",
+    file: "exit",
+    changelog: "indexOfByte",
+    why: "the program calls indexOfByte, which nish/bytes did not export before, so the reference refuses it and the candidate compiles it",
+  },
+  {
+    program: "tests/link/std_bytes_index_of_byte_deny_panics/main.ts",
+    file: "exit",
+    changelog: "indexOfByte",
+    why: "the program calls indexOfByte, which nish/bytes did not export before, so the reference refuses it and the candidate compiles it",
+  },
+  {
+    program: "tests/link/std_bytes_index_of_byte_simd/main.ts",
+    file: "exit",
+    changelog: "indexOfByte",
+    why: "the program calls indexOfByte, which nish/bytes did not export before, so the reference refuses it and the candidate compiles it",
+  },
 ]
 
 /**

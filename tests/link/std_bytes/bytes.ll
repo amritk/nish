@@ -56,6 +56,7 @@ declare noalias noundef nonnull align 8 i8* @nish_str_from_i32(i32 noundef) #4
 declare noalias noundef nonnull align 8 i8* @nish_str_from_i64(i64 noundef) #4
 declare void @nish_panic(i8* noundef nonnull readonly align 8 nocapture) #7
 declare i32 @llvm.ctlz.i32(i32, i1) #2
+declare i32 @llvm.cttz.i32(i32, i1) #2
 
 define internal noalias noundef nonnull align 8 i8* @nish_alloc_struct(i64 noundef %size) #8 {
 entry:
@@ -3795,6 +3796,150 @@ while.end.1:
   call void @nish.bytesPutDigits32(%struct.nish_array* %dst, i32 %108, i32 %110)
   %111 = load i32, i32* %end.addr, align 4
   ret i32 %111
+}
+
+define noundef i32 @nish.indexOfByte(%struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture %b, i8 noundef %byte, i32 noundef %from, i32 noundef %to) #0 {
+entry:
+  %i.addr = alloca i32, align 4
+  %needle.addr = alloca <16 x i8>, align 8
+  %bits.addr = alloca i32, align 4
+  %0 = icmp slt i32 %from, 0
+  br i1 %0, label %cond.true, label %cond.false
+
+cond.true:
+  br label %cond.end
+
+cond.false:
+  br label %cond.end
+
+cond.end:
+  %1 = phi i32 [ 0, %cond.true ], [ %from, %cond.false ]
+  store i32 %1, i32* %i.addr, align 4
+  %2 = insertelement <16 x i8> undef, i8 %byte, i32 0
+  %3 = shufflevector <16 x i8> %2, <16 x i8> undef, <16 x i32> zeroinitializer
+  store <16 x i8> %3, <16 x i8>* %needle.addr, align 8
+  %4 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %b, i64 0, i32 0
+  %5 = load i64, i64* %4, align 8, !alias.scope !3, !noalias !4, !tbaa !10
+  %6 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %b, i64 0, i32 2
+  %7 = load i8*, i8** %6, align 8, !alias.scope !3, !noalias !4, !tbaa !11
+  br label %while.cond
+
+while.cond:
+  %8 = load i32, i32* %i.addr, align 4
+  %9 = icmp sge i32 %8, 0
+  br i1 %9, label %land.rhs.2, label %land.end.2
+
+land.rhs.2:
+  %10 = load i32, i32* %i.addr, align 4
+  %11 = trunc i64 %5 to i32
+  %12 = sub nsw i32 %11, 16
+  %13 = icmp sle i32 %10, %12
+  br label %land.end.2
+
+land.end.2:
+  %14 = phi i1 [ false, %while.cond ], [ %13, %land.rhs.2 ]
+  br i1 %14, label %land.rhs.1, label %land.end.1
+
+land.rhs.1:
+  %15 = icmp sge i32 %to, 16
+  br label %land.end.1
+
+land.end.1:
+  %16 = phi i1 [ false, %land.end.2 ], [ %15, %land.rhs.1 ]
+  br i1 %16, label %land.rhs, label %land.end
+
+land.rhs:
+  %17 = load i32, i32* %i.addr, align 4
+  %18 = sub nsw i32 %to, 16
+  %19 = icmp sle i32 %17, %18
+  br label %land.end
+
+land.end:
+  %20 = phi i1 [ false, %land.end.1 ], [ %19, %land.rhs ]
+  br i1 %20, label %while.body, label %while.end
+
+while.body:
+  %21 = load i32, i32* %i.addr, align 4
+  %22 = sext i32 %21 to i64
+  %23 = bitcast i8* %7 to i8*
+  %24 = getelementptr inbounds i8, i8* %23, i64 %22
+  %25 = bitcast i8* %24 to <16 x i8>*
+  %26 = load <16 x i8>, <16 x i8>* %25, align 1, !alias.scope !4, !noalias !3, !tbaa !13
+  %27 = load <16 x i8>, <16 x i8>* %needle.addr, align 8
+  %28 = icmp eq <16 x i8> %26, %27
+  %29 = bitcast <16 x i1> %28 to i16
+  %30 = zext i16 %29 to i32
+  store i32 %30, i32* %bits.addr, align 4
+  %31 = load i32, i32* %bits.addr, align 4
+  %32 = icmp ne i32 %31, 0
+  br i1 %32, label %if.then, label %if.end
+
+if.then:
+  %33 = load i32, i32* %i.addr, align 4
+  %34 = load i32, i32* %bits.addr, align 4
+  %35 = call i32 @llvm.cttz.i32(i32 %34, i1 false)
+  %36 = and i32 %35, 15
+  %37 = add nsw i32 %33, %36
+  ret i32 %37
+
+if.end:
+  %38 = load i32, i32* %i.addr, align 4
+  %39 = add nsw i32 %38, 16
+  store i32 %39, i32* %i.addr, align 4
+  br label %while.cond
+
+while.end:
+  %40 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %b, i64 0, i32 0
+  %41 = load i64, i64* %40, align 8, !alias.scope !3, !noalias !4, !tbaa !10
+  %42 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %b, i64 0, i32 2
+  %43 = load i8*, i8** %42, align 8, !alias.scope !3, !noalias !4, !tbaa !11
+  br label %while.cond.1
+
+while.cond.1:
+  %44 = load i32, i32* %i.addr, align 4
+  %45 = icmp sge i32 %44, 0
+  br i1 %45, label %land.rhs.4, label %land.end.4
+
+land.rhs.4:
+  %46 = load i32, i32* %i.addr, align 4
+  %47 = icmp slt i32 %46, %to
+  br label %land.end.4
+
+land.end.4:
+  %48 = phi i1 [ false, %while.cond.1 ], [ %47, %land.rhs.4 ]
+  br i1 %48, label %land.rhs.3, label %land.end.3
+
+land.rhs.3:
+  %49 = load i32, i32* %i.addr, align 4
+  %50 = trunc i64 %41 to i32
+  %51 = icmp slt i32 %49, %50
+  br label %land.end.3
+
+land.end.3:
+  %52 = phi i1 [ false, %land.end.4 ], [ %51, %land.rhs.3 ]
+  br i1 %52, label %while.body.1, label %while.end.1
+
+while.body.1:
+  %53 = load i32, i32* %i.addr, align 4
+  %54 = sext i32 %53 to i64
+  %55 = bitcast i8* %43 to i8*
+  %56 = getelementptr inbounds i8, i8* %55, i64 %54
+  %57 = load i8, i8* %56, align 1, !alias.scope !4, !noalias !3, !tbaa !13
+  %58 = icmp eq i8 %57, %byte
+  br i1 %58, label %if.then.1, label %if.end.1
+
+if.then.1:
+  %59 = load i32, i32* %i.addr, align 4
+  ret i32 %59
+
+if.end.1:
+  %60 = load i32, i32* %i.addr, align 4
+  %61 = add nsw i32 %60, 1
+  store i32 %61, i32* %i.addr, align 4
+  br label %while.cond.1
+
+while.end.1:
+  ret i32 -1
 }
 
 attributes #0 = { nounwind "probe-stack"="inline-asm" }
