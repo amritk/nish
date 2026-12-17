@@ -125,14 +125,26 @@ const slotCopy = (walk: Walk, slot: i32): i32 => {
   return inlineRecord(walk.program, slot) ? COPY_SPREAD : COPY_NONE
 }
 
-/** How `value`, put into an array slot of type `slot`, is copied in. */
+/**
+ * Whether `value` is a literal that is no record (a number, a string, a
+ * boolean, `null`), stored as it is whatever the slot holds, so a body no
+ * instance reaches makes no choice there.
+ */
+const plainLiteral = (value: Node): boolean =>
+  value.kind === NodeKind.Number ||
+  value.kind === NodeKind.Bigint ||
+  value.kind === NodeKind.String ||
+  value.kind === NodeKind.Template ||
+  value.kind === NodeKind.True ||
+  value.kind === NodeKind.False ||
+  value.kind === NodeKind.Null
+
+/**
+ * How `value`, put into an array slot of type `slot`, is copied in. A fresh
+ * object or spread is copied by being built, and a `plainLiteral` is no copy.
+ */
 const copyKind = (walk: Walk, slot: i32, value: Node): i32 => {
-  if (
-    value.kind === NodeKind.Object ||
-    value.kind === NodeKind.Spread ||
-    value.kind === NodeKind.Number ||
-    value.kind === NodeKind.Bigint
-  ) {
+  if (value.kind === NodeKind.Object || value.kind === NodeKind.Spread || plainLiteral(value)) {
     return COPY_NONE
   }
   return slotCopy(walk, slot)
@@ -272,7 +284,8 @@ const storeRow = (walk: Walk, node: Node, operands: Operands): string | null => 
   const left = operands.at(0)
   let args = idxArguments(left)
   if (node.text === "=") {
-    const record = slotCopy(walk, slotTypeRaw(walk, target)) !== COPY_NONE
+    // A literal that is no record is stored by `setIdx` whatever the slot holds.
+    const record = !plainLiteral(node.children[1]) && slotCopy(walk, slotTypeRaw(walk, target)) !== COPY_NONE
     // An instance under unchecked indexing writes a plain `a[i]`, but its
     // slot can hold a record inline, which `storeIdx` writes field by field.
     if (record && args === "" && walk.inInstance) {
@@ -561,6 +574,9 @@ const storageRow = (walk: Walk, node: Node, text: string): string => {
   return `(${text} as ${element}[])`
 }
 
+/** Whether `length`, the argument of `new Array<T>(length)`, is the literal `0`. */
+const emptyLength = (length: Node): boolean => length.kind === NodeKind.Number && length.text === "0"
+
 /** `new Array<T>(n)` or `new Float64Array(n)` as a checked, zero-filled `newArray`, or `null`. */
 const newRow = (walk: Walk, node: Node, operands: Operands): string | null => {
   const stored = walk.storageIds.indexOf(node.id)
@@ -576,6 +592,11 @@ const newRow = (walk: Walk, node: Node, operands: Operands): string | null => {
   let zero = ""
   let element = ""
   if (callee.text === "Array" && typeArgs.length === 1) {
+    // `new Array<T>(0)` has no slot to fill, so in a body no instance
+    // reaches it chooses no zero, whatever `T` an instance would bind.
+    if (walk.untyped && emptyLength(node.children[2].children[0])) {
+      return null
+    }
     element = walk.spanOf(typeArgs[0])
     const vector = vectorZero(walk, node)
     if (vector !== "") {
