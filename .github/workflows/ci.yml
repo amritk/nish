@@ -1302,11 +1302,14 @@ jobs:
     # than a job with no rows, which is why the `if` is on the job.
     if: needs.seeds.outputs.cmp != '[]'
     runs-on: ${{ needs.scope.outputs.nish_cmp == 'false' && 'ubuntu-latest' || matrix.seed.runner }}
-    # The byte compare and the two fuzz passes, about 6 minutes on the slower
-    # x86_64 runners now that nish-cmp compiles four programs at a time and the
-    # elision check runs beside it in `nish-cmp-elision`; the serial compare
-    # took 12 to 20 and timed out the 0.37.0 release at 20. The margin is for
-    # a slow runner and a growing corpus.
+    # The byte compare, its second pass without sidecars over the programs
+    # the first refused, and the two fuzz passes. The byte compare alone took
+    # about 6 minutes on the slower x86_64 runners once nish-cmp compiled four
+    # programs at a time and the elision check moved beside it into
+    # `nish-cmp-elision`, and 18 minutes on a slow runner in December 2026
+    # (run 49999470404), where a second full pass without sidecars ran past
+    # this limit; the serial compare took 12 to 20 and timed out the 0.37.0
+    # release at 20. The margin is for a slow runner and a growing corpus.
     timeout-minutes: 30
     strategy:
       # x86_64 and aarch64 have different registers and different calling
@@ -1385,21 +1388,31 @@ jobs:
         run: |
           set -o pipefail
           "$SEED" --version
-          NISH_BOOTSTRAP="$SEED" node tests/nish-cmp.js | tee "$RUNNER_TEMP/nish-cmp.log"
+          NISH_BOOTSTRAP="$SEED" node tests/nish-cmp.js --verbose | tee "$RUNNER_TEMP/nish-cmp.log"
 
-      # The same comparison on the .ll files alone (WP48 S4b). Both compilers
-      # refuse an `implements Compact` class's sidecars (NL4020, NL4021), so the
-      # step above reports the compact corpus programs as refused by both and
-      # compares none of their IR; without sidecars each one is compiled and its
-      # IR compared, or named by a DECLARED entry. The candidate is the
-      # `build/self/compile` the step above just linked from this tree.
+      # The same comparison on the .ll files alone (WP48 S4b), for the
+      # programs the step above reports as refused by both. Both compilers
+      # refuse an `implements Compact` class's sidecars (NL4020, NL4021), so
+      # that step compares none of the compact corpus programs' IR; without
+      # sidecars each one is compiled and its IR compared, or named by a
+      # DECLARED entry. Every program the step above compared had its .ll
+      # compared there already, so only its refused rows (`--verbose` prints
+      # them) are compiled again: a second whole-corpus pass ran past the
+      # job's limit. The candidate is the `build/self/compile` the step above
+      # just linked from this tree.
       - name: The released compiler and HEAD write the same IR, sidecars aside
         if: needs.scope.outputs.nish_cmp != 'false'
         env:
           SEED: ${{ steps.download.outputs.path }}
         run: |
           set -o pipefail
-          NISH_BOOTSTRAP="$SEED" node tests/nish-cmp.js --no-sidecars --candidate build/self/compile \
+          mapfile -t refused < <(sed -n 's/^  refused \([^:]*\): both refuse it: .*/\1/p' "$RUNNER_TEMP/nish-cmp.log")
+          if [ "${#refused[@]}" -eq 0 ]; then
+            echo "nish-cmp: no program was refused by both, so the IR-only pass has nothing more to compare"
+            exit 0
+          fi
+          echo "nish-cmp: comparing the IR alone of the ${#refused[@]} program(s) refused by both above"
+          NISH_BOOTSTRAP="$SEED" node tests/nish-cmp.js --no-sidecars --candidate build/self/compile "${refused[@]}" \
             | tee "$RUNNER_TEMP/nish-cmp-no-sidecars.log"
 
       # The same equality on programs nobody wrote, which every seeded
