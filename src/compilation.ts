@@ -1307,6 +1307,21 @@ export class Compilation {
       return found
     }
     const name = target.substring(this.stdPrefix.length, target.length - 3)
+    // A twin (`./buffer.wasm32`) is asked for as its pair's name
+    // (`nish/gpu/buffer`) when this build picks it from that name, so the
+    // pair is recorded and its exports compared (NL3063) as for a `nish/`
+    // import; a twin this build would not pick keeps its own name.
+    for (const suffix of [".wasm32", ".windows"]) {
+      if (name.endsWith(suffix)) {
+        const paired = this.resolveSpecifier(
+          dir,
+          `${STD_PREFIX}${name.substring(0, name.length - suffix.length)}`
+        )
+        if (paired.error.length === 0 && this.identityOf(paired.path) === target) {
+          return paired
+        }
+      }
+    }
     return this.resolveSpecifier(dir, `${STD_PREFIX}${name}`)
   }
 
