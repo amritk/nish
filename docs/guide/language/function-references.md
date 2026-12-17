@@ -219,9 +219,12 @@ export const main = (): i32 => {
 ```
 
 If one of those functions keeps an argument and another does not, a call
-through `get` is refused (NL2736): call the one that keeps it by name, or
-hold it in a variable or field of its own and do not also store it in the
-`Map`, so the compiler follows it apart from the `Map`'s values.
+through `get` that passes a fresh `new` or a local is refused (NL2736),
+because every call would have to allocate that argument in the arena. An
+argument read out of a field or an element (`h.p`, `ps[i]`) is already on the
+heap, so the same call on it compiles. Otherwise call the one that keeps it by
+name, or hold it in a variable or field of its own and do not also store it in
+the `Map`, so the compiler follows it apart from the `Map`'s values.
 
 A reference cannot be a `Map` key.
 

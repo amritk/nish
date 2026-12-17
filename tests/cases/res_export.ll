@@ -36,37 +36,33 @@ slow:
   ret i8* %grown
 }
 
-define noundef i64 @half(i32 noundef %n) #0 {
+define { i1, i32, i32 } @half(i32 noundef %n) #0 {
 entry:
   %0 = srem i32 %n, 2
   %1 = icmp ne i32 %0, 0
   br i1 %1, label %if.then, label %if.end
 
 if.then:
-  %2 = zext i32 %n to i64
-  %3 = shl i64 %2, 32
-  ret i64 %3
+  %2 = insertvalue { i1, i32, i32 } { i1 false, i32 undef, i32 undef }, i32 %n, 2
+  ret { i1, i32, i32 } %2
 
 if.end:
-  %4 = sdiv i32 %n, 2
-  %5 = zext i32 %4 to i64
-  %6 = shl i64 %5, 32
-  %7 = or i64 %6, 1
-  ret i64 %7
+  %3 = sdiv i32 %n, 2
+  %4 = insertvalue { i1, i32, i32 } { i1 true, i32 undef, i32 undef }, i32 %3, 1
+  ret { i1, i32, i32 } %4
 }
 
-define noundef i64 @checkPort(i32 noundef %port) #0 {
+define { i1, i32, i32 } @checkPort(i32 noundef %port) #0 {
 entry:
   %0 = icmp sle i32 %port, 0
   br i1 %0, label %if.then, label %if.end
 
 if.then:
-  %1 = zext i32 %port to i64
-  %2 = shl i64 %1, 32
-  ret i64 %2
+  %1 = insertvalue { i1, i32, i32 } { i1 false, i32 undef, i32 undef }, i32 %port, 2
+  ret { i1, i32, i32 } %1
 
 if.end:
-  ret i64 1
+  ret { i1, i32, i32 } { i1 true, i32 undef, i32 undef }
 }
 
 define noundef nonnull align 8 dereferenceable(16) %struct.nish_result.i32.$IoError* @openFile(i8* noundef nonnull noalias readonly align 8 %path) #0 {
@@ -102,18 +98,18 @@ if.end:
   ret %struct.nish_result.i32.$IoError* %11
 }
 
-define noundef i32 @describe(i64 noundef %r) #1 {
+define noundef i32 @describe({ i1, i32, i32 } %r) #1 {
 entry:
   %nish_result.i32.i32.obj = alloca %struct.nish_result.i32.i32, align 8
-  %0 = trunc i64 %r to i1
+  %0 = extractvalue { i1, i32, i32 } %r, 0
   %1 = getelementptr inbounds %struct.nish_result.i32.i32, %struct.nish_result.i32.i32* %nish_result.i32.i32.obj, i32 0, i32 0
   store i1 %0, i1* %1, align 1
-  %2 = lshr i64 %r, 32
-  %3 = trunc i64 %2 to i32
-  %4 = getelementptr inbounds %struct.nish_result.i32.i32, %struct.nish_result.i32.i32* %nish_result.i32.i32.obj, i32 0, i32 1
-  store i32 %3, i32* %4, align 4
+  %2 = extractvalue { i1, i32, i32 } %r, 1
+  %3 = getelementptr inbounds %struct.nish_result.i32.i32, %struct.nish_result.i32.i32* %nish_result.i32.i32.obj, i32 0, i32 1
+  store i32 %2, i32* %3, align 4
+  %4 = extractvalue { i1, i32, i32 } %r, 2
   %5 = getelementptr inbounds %struct.nish_result.i32.i32, %struct.nish_result.i32.i32* %nish_result.i32.i32.obj, i32 0, i32 2
-  store i32 %3, i32* %5, align 4
+  store i32 %4, i32* %5, align 4
   %6 = getelementptr inbounds %struct.nish_result.i32.i32, %struct.nish_result.i32.i32* %nish_result.i32.i32.obj, i32 0, i32 0
   %7 = load i1, i1* %6, align 1
   %8 = xor i1 %7, true

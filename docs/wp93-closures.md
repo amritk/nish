@@ -249,13 +249,16 @@ band is a byte-identical copy of one side against it (`base16copy`, and
 ### The recorded run
 
 Intel Xeon @ 2.30GHz, 4 threads. Best and median of 7 interleaved rounds,
-10^8 calls a run. The bench code is this stage's (main reaches it as this
-PR's squash commit). The base is nish 0.68.0 (tag `v0.68.0`, commit
+10^8 calls a run. The bench code is this stage's squash commit, `4b2bf01a`. The base is nish 0.68.0 (tag `v0.68.0`, commit
 `f98deddadc88`), the seed when the run was made. The tables give best
 ns/call, ratios of bests, and each side's median ms. `max spread` is the
 largest `(max − min) / min` over the rounds of that row's four sides; the
 bench at this commit does not print each side's own spread, and the run was
 not repeated to add it.
+
+A re-run on `main` at `e07b6500` against nish 0.70.0, with the same bench
+code, is in [`docs/BENCHMARKS.md`](BENCHMARKS.md#re-run-on-e07b6500); the
+three cells below stay recorded as unmet there.
 
 #### mono (A-vs-A 0.6%)
 

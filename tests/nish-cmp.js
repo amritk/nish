@@ -32039,6 +32039,52 @@ const DECLARED = [
     changelog: "generic function-type aliases",
     why: "a type alias of a function type may now be generic (NL1054 refused it); with --no-sidecars the candidate compiles it",
   },
+  ...[
+    ["bench/gfx-raytrace/main.ts", "threads.ll"],
+    ["tests/link/deny_panics_thread_stack/main.ts", "threads.ll"],
+    ["tests/link/panics_thread_stack/main.ts", "threads.ll"],
+    ["tests/link/par_json_decode/main.ts", "threads.ll"],
+    ["tests/link/par_json_tokenizer/main.ts", "threads.ll"],
+    ["tests/link/par_owned_beside_capture/main.ts", "threads.ll"],
+    ["tests/link/par_owned_ctor/main.ts", "threads.ll"],
+    ["tests/link/par_owned_helper/main.ts", "threads.ll"],
+    ["tests/link/par_owned_init/main.ts", "threads.ll"],
+    ["tests/link/par_owned_nested/main.ts", "threads.ll"],
+    ["tests/link/thread_task_json_decode/main.ts", "threads.ll"],
+    ["tests/link/thread_task_owned/main.ts", "threads.ll"],
+    ["tests/link/deny_panics_thread_stack/main.ts", "main.ll"],
+    ["tests/link/panics_thread_stack/main.ts", "main.ll"],
+    ["tests/link/thread_stack_computed_small/main.ts", "main.ll"],
+    ["tests/link/thread_stack_deep/main.ts", "main.ll"],
+    ["tests/link/thread_stack_minimum/main.ts", "main.ll"],
+    ["tests/link/thread_task_owned/main.ts", "main.ll"],
+    ["tests/link/package_hidden_method/main.ts", "index.ll"],
+    ["tests/link/package_hidden_method/main.ts", "main.ll"],
+  ].map(([program, file]) => ({
+    program,
+    file,
+    changelog: "a word-sized Result returned from a std/ export travels as its arms",
+    why: "a word-sized Result returned across the module ABI (std/threads.ts's ThreadScope.join, or a package's exported method such as pkg_q.Space.take) travels as its arms { i1, i32, i32 } instead of the packed i64, so its define, ret, declare, call and extractvalue lines move",
+  })),
+  ...[
+    ["tests/cases/interop_generic_fn.ts", "interop_generic_fn.ll"],
+    ["tests/cases/res_export.ts", "res_export.ll"],
+    ["tests/cases/res_module_arms.ts", "res_module_arms.ll"],
+    ["examples/add.ts", "add.ll"],
+    ["examples/multi/main.ts", "main.ll"],
+    ["examples/multi/main.ts", "math.ll"],
+    ["examples/results.ts", "results.ll"],
+    ["tests/link/cause_kept/main.ts", "lib.ll"],
+    ["tests/link/cause_kept/main.ts", "main.ll"],
+    ["tests/link/fnarg_private/main.ts", "lib.ll"],
+    ["tests/link/fnarg_private/main.ts", "main.ll"],
+    ["tests/link/using_declarator_exit/main.ts", "main.ll"],
+  ].map(([program, file]) => ({
+    program,
+    file,
+    changelog: "a word-sized Result returned from a std/ export travels as its arms",
+    why: "with --no-sidecars, a Nish-only export returning or taking a word-sized Result (no --emit-header, so the module ABI) travels as its arms { i1, i32, i32 } instead of the packed i64, as does std/threads.ts's ThreadScope.join declare; the header build keeps the word",
+  })),
   {
     program: "examples/http-get-json.ts",
     file: "exit",
@@ -32189,6 +32235,30 @@ const DECLARED = [
     changelog: "indexOfByte",
     why: "the program calls indexOfByte, which nish/bytes did not export before, so the reference refuses it and the candidate compiles it",
   },
+  {
+    program: "bench/std-json-lines.ts",
+    file: "exit",
+    changelog: "nish/json-lines",
+    why: "the program imports nish/json-lines, which is new in this release, so the seed's standard library has no such module and refuses it",
+  },
+  {
+    program: "tests/link/par_json_lines/main.ts",
+    file: "exit",
+    changelog: "nish/json-lines",
+    why: "the program imports nish/json-lines, which is new in this release, so the seed's standard library has no such module and refuses it",
+  },
+  {
+    program: "tests/link/std_json_lines_deny_panics/main.ts",
+    file: "exit",
+    changelog: "nish/json-lines",
+    why: "the program imports nish/json-lines, which is new in this release, so the seed's standard library has no such module and refuses it",
+  },
+  {
+    program: "bench/par-json-lines.ts",
+    file: "exit",
+    changelog: "nish/json-lines",
+    why: "the program imports nish/json-lines, which is new in this release, so the seed's standard library has no such module and refuses it",
+  },
   // WP88 S7: std/release.ts imports its modules by package, not by relative path.
   ...[
     ["tests/link/std_release_deny_panics/main.ts", "bytes.ll", "a case new in this change: the reference reads its own std/release.ts, whose relative imports make the fetch and text modules this program's package, so their modules are named and their symbols spelled as the program's, and its bindings export their functions; the candidate keeps them the nish package's"],
@@ -32228,6 +32298,13 @@ const DECLARED = [
     changelog: "indexOfByte",
     why: "std/bytes.ts gains indexOfByte, so the program's whole-module copy of nish/bytes gains its define and the llvm.cttz.i32 declare, renumbering what follows; a sidecar both compilers refuse hides it unless --no-sidecars",
   })),
+  // #3331: a relative import from a std/ module into std/ resolves as its nish/ spelling.
+  {
+    program: "tests/link/std_relative_import/main.ts",
+    file: "exit",
+    changelog: "keep a std/ module's relative import of std/ in package nish",
+    why: "a case new in this change: it closes nish/gpu's handle classes with `using`, which the reference refuses (`GpuContext` cannot declare `[Symbol.dispose]`), and the candidate compiles it",
+  },
 ]
 
 /**

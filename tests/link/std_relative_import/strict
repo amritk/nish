@@ -1,0 +1,1 @@
+The default rule is what this program tests: a package with no noPanic, built with no flag, so every module of it is held to no panic. Its one refusal is its own `bump`; std/gpu's modules that std/gpu/frame.wasm32.ts reaches by its own imports must stay the nish package's, or their exports collide with this program's first.

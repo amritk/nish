@@ -377,18 +377,15 @@ entry:
   store i32 %4, i32* %5, align 4
   %6 = getelementptr inbounds %struct.nish_result.i32.en$IoCode, %struct.nish_result.i32.en$IoCode* %nish_result.i32.en$IoCode.obj, i32 0, i32 0
   %7 = load i1, i1* %6, align 1
-  %8 = getelementptr inbounds %struct.nish_result.i32.en$IoCode, %struct.nish_result.i32.en$IoCode* %nish_result.i32.en$IoCode.obj, i32 0, i32 2
-  %9 = load i32, i32* %8, align 4
-  %10 = zext i32 %9 to i64
+  %8 = insertvalue { i1, i32, i32 } undef, i1 %7, 0
+  %9 = getelementptr inbounds %struct.nish_result.i32.en$IoCode, %struct.nish_result.i32.en$IoCode* %nish_result.i32.en$IoCode.obj, i32 0, i32 2
+  %10 = load i32, i32* %9, align 4
   %11 = getelementptr inbounds %struct.nish_result.i32.en$IoCode, %struct.nish_result.i32.en$IoCode* %nish_result.i32.en$IoCode.obj, i32 0, i32 1
   %12 = load i32, i32* %11, align 4
-  %13 = zext i32 %12 to i64
-  %14 = select i1 %7, i64 %13, i64 %10
-  %15 = shl i64 %14, 32
-  %16 = zext i1 %7 to i64
-  %17 = or i64 %15, %16
-  %18 = call %struct.nish_result.i32.$Failure$en$AppCode* @nish.resultContextEnum$i32$en$IoCode$en$AppCode(i64 %17, i32 0, i8* bitcast ({ i64, [12 x i8] }* @.str.6 to i8*), i1 false, i8* bitcast ({ i64, [42 x i8] }* @.str.7 to i8*))
-  ret %struct.nish_result.i32.$Failure$en$AppCode* %18
+  %13 = insertvalue { i1, i32, i32 } %8, i32 %12, 1
+  %14 = insertvalue { i1, i32, i32 } %13, i32 %10, 2
+  %15 = call %struct.nish_result.i32.$Failure$en$AppCode* @nish.resultContextEnum$i32$en$IoCode$en$AppCode({ i1, i32, i32 } %14, i32 0, i8* bitcast ({ i64, [12 x i8] }* @.str.6 to i8*), i1 false, i8* bitcast ({ i64, [42 x i8] }* @.str.7 to i8*))
+  ret %struct.nish_result.i32.$Failure$en$AppCode* %15
 }
 
 define internal noundef nonnull align 8 dereferenceable(24) %struct.Error* @around$str(i8* noundef nonnull noalias readonly align 8 %why) #0 {
@@ -436,18 +433,15 @@ entry:
   store i32 %4, i32* %5, align 4
   %6 = getelementptr inbounds %struct.nish_result.i32.en$IoCode, %struct.nish_result.i32.en$IoCode* %nish_result.i32.en$IoCode.obj, i32 0, i32 0
   %7 = load i1, i1* %6, align 1
-  %8 = getelementptr inbounds %struct.nish_result.i32.en$IoCode, %struct.nish_result.i32.en$IoCode* %nish_result.i32.en$IoCode.obj, i32 0, i32 2
-  %9 = load i32, i32* %8, align 4
-  %10 = zext i32 %9 to i64
+  %8 = insertvalue { i1, i32, i32 } undef, i1 %7, 0
+  %9 = getelementptr inbounds %struct.nish_result.i32.en$IoCode, %struct.nish_result.i32.en$IoCode* %nish_result.i32.en$IoCode.obj, i32 0, i32 2
+  %10 = load i32, i32* %9, align 4
   %11 = getelementptr inbounds %struct.nish_result.i32.en$IoCode, %struct.nish_result.i32.en$IoCode* %nish_result.i32.en$IoCode.obj, i32 0, i32 1
   %12 = load i32, i32* %11, align 4
-  %13 = zext i32 %12 to i64
-  %14 = select i1 %7, i64 %13, i64 %10
-  %15 = shl i64 %14, 32
-  %16 = zext i1 %7 to i64
-  %17 = or i64 %15, %16
-  %18 = call %struct.nish_result.i32.$Failure$en$AppCode* @nish.resultContextEnum$i32$en$IoCode$en$AppCode(i64 %17, i32 0, i8* bitcast ({ i64, [12 x i8] }* @.str.6 to i8*), i1 false, i8* bitcast ({ i64, [42 x i8] }* @.str.11 to i8*))
-  ret %struct.nish_result.i32.$Failure$en$AppCode* %18
+  %13 = insertvalue { i1, i32, i32 } %8, i32 %12, 1
+  %14 = insertvalue { i1, i32, i32 } %13, i32 %10, 2
+  %15 = call %struct.nish_result.i32.$Failure$en$AppCode* @nish.resultContextEnum$i32$en$IoCode$en$AppCode({ i1, i32, i32 } %14, i32 0, i8* bitcast ({ i64, [12 x i8] }* @.str.6 to i8*), i1 false, i8* bitcast ({ i64, [42 x i8] }* @.str.11 to i8*))
+  ret %struct.nish_result.i32.$Failure$en$AppCode* %15
 }
 
 define internal noundef nonnull align 8 dereferenceable(24) %struct.Error* @aroundToo$$DbError(%struct.DbError* noundef nonnull align 8 dereferenceable(24) %why) #0 {
@@ -603,18 +597,18 @@ if.end:
   ret %struct.nish_result.i32.$Failure$en$AppCode* %14
 }
 
-define internal noundef nonnull align 8 dereferenceable(16) %struct.nish_result.i32.$Failure$en$AppCode* @nish.resultContextEnum$i32$en$IoCode$en$AppCode(i64 noundef %r, i32 noundef %code, i8* noundef nonnull noalias readonly align 8 %message, i1 noundef zeroext %shown, i8* noundef nonnull noalias readonly align 8 %location) #0 {
+define internal noundef nonnull align 8 dereferenceable(16) %struct.nish_result.i32.$Failure$en$AppCode* @nish.resultContextEnum$i32$en$IoCode$en$AppCode({ i1, i32, i32 } %r, i32 noundef %code, i8* noundef nonnull noalias readonly align 8 %message, i1 noundef zeroext %shown, i8* noundef nonnull noalias readonly align 8 %location) #0 {
 entry:
   %nish_result.i32.en$IoCode.obj = alloca %struct.nish_result.i32.en$IoCode, align 8
-  %0 = trunc i64 %r to i1
+  %0 = extractvalue { i1, i32, i32 } %r, 0
   %1 = getelementptr inbounds %struct.nish_result.i32.en$IoCode, %struct.nish_result.i32.en$IoCode* %nish_result.i32.en$IoCode.obj, i32 0, i32 0
   store i1 %0, i1* %1, align 1
-  %2 = lshr i64 %r, 32
-  %3 = trunc i64 %2 to i32
-  %4 = getelementptr inbounds %struct.nish_result.i32.en$IoCode, %struct.nish_result.i32.en$IoCode* %nish_result.i32.en$IoCode.obj, i32 0, i32 1
-  store i32 %3, i32* %4, align 4
+  %2 = extractvalue { i1, i32, i32 } %r, 1
+  %3 = getelementptr inbounds %struct.nish_result.i32.en$IoCode, %struct.nish_result.i32.en$IoCode* %nish_result.i32.en$IoCode.obj, i32 0, i32 1
+  store i32 %2, i32* %3, align 4
+  %4 = extractvalue { i1, i32, i32 } %r, 2
   %5 = getelementptr inbounds %struct.nish_result.i32.en$IoCode, %struct.nish_result.i32.en$IoCode* %nish_result.i32.en$IoCode.obj, i32 0, i32 2
-  store i32 %3, i32* %5, align 4
+  store i32 %4, i32* %5, align 4
   %6 = getelementptr inbounds %struct.nish_result.i32.en$IoCode, %struct.nish_result.i32.en$IoCode* %nish_result.i32.en$IoCode.obj, i32 0, i32 0
   %7 = load i1, i1* %6, align 1
   br i1 %7, label %if.then, label %if.end

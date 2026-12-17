@@ -1,0 +1,63 @@
+// #3331: a std/ module that another std/ module reaches by a relative import
+// is package `nish`, with its `std/...` name, as through a `nish/` specifier.
+// This program imports nish/gpu/context and nish/gpu/frame and nothing else of
+// nish/gpu: the wasm32 frame twin reaches std/gpu/buffer.wasm32.ts only through
+// its own import of it. Had that import put buffer in the root package, its
+// exported `createBuffer` would collide with this program's, and the wasm32
+// compile would stop there ("exported names must be unique across the
+// program"); as package `nish` it is `nish.createBuffer`. Held to no panic by
+// default, the program's one refusal is then its own `bump`, the refusal the
+// same program spelled with `nish/` imports throughout gets, and no other.
+import { GpuContext, GpuError, openGpu } from "nish/gpu/context"
+import { beginFrame, createRenderTarget } from "nish/gpu/frame"
+
+/** Clears one frame of `gpu`'s canvas. */
+const draw = (gpu: GpuContext): Result<boolean, GpuError> => {
+  using target = createRenderTarget(gpu).orReturn()
+  {
+    using pass = beginFrame(gpu, target, 0.0, 0.0, 0.0, 1.0).orReturn()
+    pass.draw(3, 1).orReturn()
+  }
+  gpu.endFrame().orReturn()
+  return Ok(true)
+}
+
+/** Opens the page's canvas and clears it; the Ok is the status. */
+const drawPage = (): Result<i32, GpuError> => {
+  using gpu = openGpu("clear", 8, 8, true).orReturn()
+  draw(gpu).orReturn()
+  return Ok(0)
+}
+
+/**
+ * Clears the page's canvas.
+ *
+ * @returns 0 cleared, 2 when a call answered an error
+ */
+export const run = (): i32 => {
+  return drawPage().unwrapOr(2)
+}
+
+/**
+ * The name std/gpu/buffer.wasm32.ts exports too.
+ *
+ * @returns 7
+ */
+export const createBuffer = (): i32 => {
+  return 7
+}
+
+export const main = (): i32 => {
+  return createBuffer()
+}
+
+/**
+ * One more than `n`: a panic site of this program's own, so its refusal is
+ * the compile's only diagnostic.
+ *
+ * @param n the count
+ * @returns n + 1
+ */
+export const bump = (n: i32): i32 => {
+  return n + 1
+}

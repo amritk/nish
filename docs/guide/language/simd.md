@@ -309,3 +309,117 @@ That prints `33`. The warnings match only a loop over the whole array, from
 `for...of` sum gets no warning. A `wasm32` build gets neither: this compiler
 builds `wasm32` without its SIMD instructions, so a `nish:simd` vector there
 runs one lane at a time and the rewrite would gain nothing.
+
+## Writing loops that vectorise
+
+Before you reach for `nish:simd`, three ways of writing a plain loop let LLVM
+vectorise it by itself. Each figure below is how much faster the loop runs
+than the form it replaces, at the fastest of
+`bench/reduce-recipe.mjs`'s rounds, on x86-64 and on AArch64, with the bench
+as merged in [#3332](https://github.com/amritk/nish/pull/3332). The IR that `-O2` makes of each form is pinned by a
+`tests/run.js` check, so a compiler change that loses the vector body fails it.
+
+**A floating-point sum: four accumulators.** Keep four running sums, each
+adding every fourth element, and add them together after the loop:
+
+<!-- nish:ok -->
+```ts
+export const total = (xs: f64[]): f64 => {
+  const n = xs.length;
+  let s0: f64 = 0;
+  let s1: f64 = 0;
+  let s2: f64 = 0;
+  let s3: f64 = 0;
+  let i = 0;
+  for (; i < n - 3; i += 4) {
+    s0 += xs[i];
+    s1 += xs[i + 1];
+    s2 += xs[i + 2];
+    s3 += xs[i + 3];
+  }
+  let acc = s0 + s1 + (s2 + s3);
+  for (; i < n; i++) {
+    acc += xs[i];
+  }
+  return acc;
+};
+
+export const main = (): i32 => {
+  console.log(total([0.5, 1, 1.5, 2, 2.5]));
+  return 0;
+};
+```
+
+That prints `7.5`. Each sum still adds its own elements in source order, so
+LLVM may put the four in vector lanes without changing a result, and the loop
+runs 3.9x faster than one accumulator on x86-64, as fast as the `loadF64x2`
+rewrite above, and 1.6x on AArch64, where the rewrite is faster still (3.9x).
+An `f32[]` sum gains 3.8x to 3.9x and 1.8x. The total can differ in its last
+bits from a one-accumulator loop's, as the `nish:simd` rewrite's can. Write
+the condition `i < n - 3`, not `i + 3 < n`: the addition is checked for
+overflow on every pass, and that exit keeps the loop scalar.
+
+**A loop that counts down: one guard before it.** A loop from `n - 1` down to
+0 proves `xs[i]` but not `out[i]`, which keeps its bounds check, and LLVM
+leaves a loop with that exit one element at a time. Return early when `out`
+is shorter, and both indexes are proven:
+
+<!-- nish:ok -->
+```ts
+export const doubled = (out: f64[], xs: f64[]): void => {
+  const n = xs.length;
+  if (out.length < n) {
+    return;
+  }
+  for (let i = n - 1; i >= 0; i--) {
+    out[i] = xs[i] * 2;
+  }
+};
+
+export const main = (): i32 => {
+  const out: f64[] = [0, 0, 0];
+  doubled(out, [1, 2, 3]);
+  console.log(out[0] + out[1] + out[2]);
+  return 0;
+};
+```
+
+That prints `12`, and the guarded loop runs 3.6x faster on x86-64 and 3.8x
+on AArch64. The
+[IR cookbook](https://github.com/amritk/nish/blob/main/docs/IR_COOKBOOK.md#a-reverse-loop-one-guard-before-it) shows
+the IR with and without the guard.
+
+**A loop that reads its neighbours: bound it with `i < n - 1`.** A loop that
+reads `xs[i + 1]` stops one short of the end. Written `i + 1 < n`, it adds one
+on every pass and checks that addition for overflow, an exit that keeps it
+scalar; `n - 1` is computed once, before the loop:
+
+<!-- nish:ok -->
+```ts
+export const smooth = (out: f64[], xs: f64[]): void => {
+  const n = xs.length;
+  if (out.length < n) {
+    return;
+  }
+  for (let i = 1; i < n - 1; i++) {
+    out[i] = xs[i - 1] + xs[i] + xs[i + 1];
+  }
+};
+
+export const main = (): i32 => {
+  const out: f64[] = [0, 0, 0, 0];
+  smooth(out, [1, 2, 3, 4]);
+  console.log(out[1] + out[2]);
+  return 0;
+};
+```
+
+That prints `15`, and the loop runs 2.3x faster on x86-64 and 3.4x on
+AArch64 than the same loop bounded `i + 1 < n`.
+
+A loop that counts up over several arrays, such as `out[i] = a[i] + b[i]`,
+needs none of this. LLVM runs its vector body up to the shortest of the
+arrays' lengths, after a run-time check that they do not overlap, and leaves
+the bounds checks to the scalar loop that finishes it. A guard before that loop
+measured 1.0x on both targets, and splitting it into chunks of 64 elements,
+each with its own guard, made it slower, at 0.8x.

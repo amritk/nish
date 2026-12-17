@@ -95,6 +95,7 @@ every core the machine has, the ratio and the peak memory of both.
 | --- | --- | --- |
 | `par-compute` | 64 dependent square roots per element, nothing shared and nothing allocated: the cores are the only limit | 2^21 elements |
 | `par-alloc` | a string formatted and its bytes summed per element: the body allocates, the compiler says so (NL9012) and each element gives its bytes back | 2^22 elements |
+| `par-json-lines` | NDJSON records of mixed widths found by nish/json-lines' `jsonLineSpans`, each decoded into a class of number fields by a `JsonDecoder` in the caller's own `parallelFrom`; the loop is one the bench wrote over the same decode | 400,000 records |
 | `par-nbody` | 1024 bodies under gravity, one map per step over 3n probes (one per body and axis), each summing over every other body | 1024 bodies, 16 steps |
 | `par-short` | an eight-element map called 2^20 times, each call fed by the last: what calling a map costs when there is nothing to divide | 2^20 calls |
 | `par-regions` | a 2^17-element map called 1,000 times, each call fed by the last: what one divided region costs | 1,000 calls |

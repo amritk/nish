@@ -529,7 +529,7 @@ counted entries, which needs an index that large; its `SQLITE_CORRUPT` and
 lent cursor's cached pair (`nishsqlite_lent_h`, `nishsqlite_lent_cur` back
 into `nishsqlite_last_h`, `nishsqlite_last_cur`) is untested too, read only
 from the code: without it the next call on the cursor misses and
-`cursor_refresh` fills the pair again with the same answer, so the restore
+`cursor_slot` fills the pair again with the same answer, so the restore
 changes speed only, and `tests/runtime/sqlite-rowid-test.c`'s call after the
 give-back (`nishsqlite_cursor_next(d)`) answers the same either way. A check
 that pins it would read `nishsqlite_last_h` right after the give-back.
