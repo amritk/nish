@@ -130,6 +130,14 @@
 #   bash bench/http-server-ring/run.sh --conns 250000 --rates 30000 --wide --perf --thp madvise \
 #     --designs "ring ring-copy ref" --ref-compiler /base/build/nish --cpu x86-64-v3 --no-syscalls
 #
+# ring-eager and ring-off are ring run with NISH_HUGE_PAGES=eager and
+# NISH_HUGE_PAGES=0 (runtime-uring.c, `nish_huge_alloc`): every large table
+# advised first and committed after, and none on huge pages, as before 0.70.
+# Each window also reads the server's /proc/<pid>/smaps as it ends:
+# hg_mib, the mappings advised MADV_HUGEPAGE, and hg_cold_mib, the part of
+# them not resident, where a fault compacts memory for a huge page under
+# THP defrag `madvise`.
+#
 # After the rounds, unless --no-syscalls, each ring design serves one more
 # window under `strace -f`, never timed, and the syscalls table counts every
 # system call the server made between loadgen's two SIGUSR1 marks, per
@@ -276,7 +284,7 @@ trap cleanup EXIT
 
 # Starts design $1's server on a fresh port; sets pid, port and ring.
 start() {
-  local bin="$out/server" extra=() these=("${batch_args[@]}") base="$1"
+  local bin="$out/server" extra=() these=("${batch_args[@]}") base="$1" hp=()
   ring=0 # global: the rounds read it
   case "$1" in
   *@*/*)
@@ -288,6 +296,8 @@ start() {
   case "$base" in
   ring) ring=1 ;;
   ring-copy) bin="$out/server-copy" ring=1 ;;
+  ring-eager) ring=1 hp=(NISH_HUGE_PAGES=eager) ;;
+  ring-off) ring=1 hp=(NISH_HUGE_PAGES=0) ;;
   ring-batch) ring=1 extra=("${these[@]}") ;;
   ring-batch-copy) bin="$out/server-copy" ring=1 extra=("${these[@]}") ;;
   ref) bin="$out/server-ref" ring=1 ;;
@@ -305,7 +315,7 @@ start() {
   # NET_LISTEN_RING_WIDE, which still reports `rings 1`.
   local mode="$ring"
   if [ "$ring" = 1 ] && [ "$wide" = 1 ]; then mode=2; fi
-  NISH_URING_STATS=1 ${srv_pin[@]+"${srv_pin[@]}"} ${thp_run[@]+"${thp_run[@]}"} "$bin" "$port" "$slots" "$mode" ${extra[@]+"${extra[@]}"} >"$out/server.log" 2>&1 &
+  NISH_URING_STATS=1 ${srv_pin[@]+"${srv_pin[@]}"} ${thp_run[@]+"${thp_run[@]}"} env ${hp[@]+"${hp[@]}"} "$bin" "$port" "$slots" "$mode" ${extra[@]+"${extra[@]}"} >"$out/server.log" 2>&1 &
   pid=$!
   for _ in $(seq 100); do
     if grep -q '^listening' "$out/server.log"; then break; fi
@@ -385,7 +395,9 @@ mem_fields() {
   local f="/proc/$pid/smaps_rollup" rss thp_kb
   rss=$(sed -n 's/^Rss:[[:space:]]*\([0-9]*\) kB/\1/p' "$f" 2>/dev/null || true)
   thp_kb=$(sed -n 's/^AnonHugePages:[[:space:]]*\([0-9]*\) kB/\1/p' "$f" 2>/dev/null || true)
-  echo "rss_kb=${rss:-n/a} thp_kb=${thp_kb:-n/a}"
+  local hg
+  hg=$(awk '/^[0-9a-f]+-[0-9a-f]+ /{if (adv) {s+=size; c+=size-rss}; adv=0; next} /^Size:/{size=$2} /^Rss:/{rss=$2} /^VmFlags:/{adv=/ hg/} END{if (adv) {s+=size; c+=size-rss}; printf "%d %d", s, c}' "/proc/$pid/smaps" 2>/dev/null || true)
+  echo "rss_kb=${rss:-n/a} thp_kb=${thp_kb:-n/a} hg_kb=${hg% *} hg_cold_kb=${hg#* }"
 }
 
 # One answer to the route, for its length; its body must be the sum, 3.
@@ -607,7 +619,7 @@ for (const rate of rates) {
       if (xs.length === 0) return "n/a"
       return `${median(xs).toFixed(1)} (${Math.min(...xs).toFixed(1)}..${Math.max(...xs).toFixed(1)})`
     }
-    console.log(`mem ${d}: rss_mib ${mib("rss_kb")}, thp_mib ${mib("thp_kb")}`)
+    console.log(`mem ${d}: rss_mib ${mib("rss_kb")}, thp_mib ${mib("thp_kb")}, hg_mib ${mib("hg_kb")}, hg_cold_mib ${mib("hg_cold_kb")}`)
   }
   const pct = (a, b) => `${(((a - b) / b) * 100).toFixed(1)}%`
   const cmp = (a, b) =>
@@ -618,7 +630,7 @@ for (const rate of rates) {
   }
   // A suffixed batch design is set against ring and against the reference
   // runtime at the same window.
-  const pairs = [["ring", "epoll"], ["ring", "ref"], ["ring-batch", "ring"], ["ref-batch", "ref"], ["ring-batch", "ref-batch"]]
+  const pairs = [["ring", "epoll"], ["ring", "ref"], ["ring-eager", "ref"], ["ring-off", "ref"], ["ring", "ring-off"], ["ring-batch", "ring"], ["ref-batch", "ref"], ["ring-batch", "ref-batch"]]
   for (const d of Object.keys(med).filter((d) => d.startsWith("ring-batch@")))
     pairs.push([d, "ring"], [d, d.replace("ring-batch@", "ref-batch@")])
   for (const [a, b] of pairs) {

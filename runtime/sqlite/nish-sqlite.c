@@ -214,13 +214,23 @@ static void nishsqlite_pcache_shrink(sqlite3_pcache *p) {
  * pointer is a slab's when it lies in the reserved range, which is
  * reserved PROT_NONE and NORESERVE, so it commits nothing until a chunk is
  * made readable (16 GiB, or an eighth of a finite RLIMIT_AS, which counts
- * it in full); a chunk's first huge page is committed when its header is
- * written, and its slots are carved from the bottom up as they are asked
+ * it in full), and its slots are carved from the bottom up as they are asked
  * for. A chunk whose every slot is free is given back (MADV_DONTNEED) unless
  * it is its class's last, and kept to be carved again. Where the advice
  * fails (THP `never`, PR_SET_THP_DISABLE) the slabs are the same on 4 KiB
  * pages; where the range cannot be reserved or a chunk made, the call is the
- * default allocator's. */
+ * default allocator's.
+ *
+ * A chunk is made as the cache fills, which in a server is while it serves,
+ * and a page fault inside a range advised MADV_HUGEPAGE compacts memory
+ * synchronously under THP defrag `madvise` (Ubuntu's) or `always`, which on
+ * a machine short of free memory stalls the caller for milliseconds. So
+ * `nsh_ready` commits a chunk whole with MADV_POPULATE_WRITE, on whatever
+ * pages the kernel has free with no compaction, before it advises it, and
+ * khugepaged, the kernel's own thread, collapses it into a huge page later;
+ * a chunk whose commit fails is never advised. NISH_HUGE_PAGES=eager
+ * advises first and lets the header's write fault the huge page in, as
+ * 0.70 did; NISH_HUGE_PAGES=0 engages no slab at all. */
 #define NSH_HUGE ((size_t)2 << 20)
 #define NSH_RANGE ((size_t)16 << 30)
 #define NSH_CLASSES 4
@@ -251,6 +261,7 @@ static uint32_t nsh_spare[NSH_RANGE / NSH_HUGE];
 static uint32_t nsh_nspare;
 static nsh_class nsh_cls[NSH_CLASSES];
 static int nsh_ncls;
+static int nsh_eager; /* NISH_HUGE_PAGES=eager, read when the first class is engaged */
 #if SQLITE_THREADSAFE
 static volatile int nsh_lock_word;
 static void nsh_lock(void) {
@@ -267,6 +278,8 @@ static void nsh_unlock(void) { __atomic_clear(&nsh_lock_word, __ATOMIC_RELEASE);
  * more, its pages' calls go to a class of their own from now on. */
 static void nishsqlite_huge_want(int bytes, int pages) {
   if (bytes <= 0 || bytes > (int)(NSH_HUGE / 4) || pages <= 0 || (size_t)bytes * (size_t)pages < NSH_HUGE) return;
+  const char *mode = getenv("NISH_HUGE_PAGES");
+  if (mode && strcmp(mode, "0") == 0) return;
   int n = bytes + (int)((sizeof(PgHdr1) + 7) & ~(size_t)7);
   nsh_lock();
   int have = 0;
@@ -281,6 +294,7 @@ static void nishsqlite_huge_want(int bytes, int pages) {
         range = (size_t)(rl.rlim_cur / 8) & ~(NSH_HUGE - 1);
       uint8_t *r = mmap(NULL, range + NSH_HUGE, PROT_NONE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE, -1, 0);
       if (r != MAP_FAILED) {
+        nsh_eager = mode && strcmp(mode, "eager") == 0;
         nsh_bump = (uint8_t *)(((uintptr_t)r + NSH_HUGE - 1) & ~(uintptr_t)(NSH_HUGE - 1));
         nsh_hi = nsh_bump + range;
         /* Published last, after its end: nsh_mine, which takes no lock,
@@ -318,6 +332,24 @@ static void nsh_unlist(nsh_class *c, nsh_chunk *k) {
   c->nopen--;
 }
 
+#ifndef MADV_POPULATE_WRITE
+#define MADV_POPULATE_WRITE 23
+#endif
+/* tests/runtime/sqlite-huge-test.c stands in for madvise, to refuse a
+ * commit and to see what each advice finds. */
+#ifndef NSH_MADVISE
+#define NSH_MADVISE(p, len, advice) madvise(p, len, advice)
+#endif
+
+/* Chunk `k`, writable and holding nothing, made ready to be written: by
+ * default committed whole and only then advised, so no write to it faults
+ * in an advised range; under NISH_HUGE_PAGES=eager advised, so its header's
+ * write faults its huge page in. Under the lock. */
+static void nsh_ready(void *k) {
+  if (nsh_eager) (void)NSH_MADVISE(k, NSH_HUGE, MADV_HUGEPAGE);
+  else if (NSH_MADVISE(k, NSH_HUGE, MADV_POPULATE_WRITE) == 0) (void)NSH_MADVISE(k, NSH_HUGE, MADV_HUGEPAGE);
+}
+
 /* A slot of class `i`, or NULL for the default allocator to serve. Under
  * the lock. */
 static void *nsh_take(int i) {
@@ -329,10 +361,10 @@ static void *nsh_take(int i) {
     } else {
       if (nsh_bump == nsh_hi) return NULL;
       if (mprotect(nsh_bump, NSH_HUGE, PROT_READ | PROT_WRITE) != 0) return NULL;
-      (void)madvise(nsh_bump, NSH_HUGE, MADV_HUGEPAGE);
       k = (nsh_chunk *)(void *)nsh_bump;
       nsh_bump += NSH_HUGE;
     }
+    nsh_ready(k);
     k->free = NULL;
     k->live = 0;
     k->carved = 0;
@@ -363,6 +395,9 @@ static void nsh_give(void *p) {
   if (k->live == 0 && c->nopen > 1) {
     nsh_unlist(c, k);
     (void)madvise(k, NSH_HUGE, MADV_DONTNEED);
+    /* Not advised while it holds nothing, so `nsh_ready` commits it again
+       before it advises it. */
+    if (!nsh_eager) (void)NSH_MADVISE(k, NSH_HUGE, MADV_NOHUGEPAGE);
     nsh_spare[nsh_nspare++] = (uint32_t)(((uint8_t *)k - nsh_lo) / NSH_HUGE);
   }
 }

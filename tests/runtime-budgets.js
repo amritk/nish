@@ -1171,8 +1171,15 @@ const RUNTIME_SHM_TEXT_BUDGET = 3072
  * tables"): `nish_huge_alloc` 233 and `nish_huge_free` 14, new; `ur_make_ring` 1,048 →
  * 986, one block for `sl`, `parked` and `mlist`; `ur_free_ring` 265 → 253. Raised to
  * 12,800, the next 256-byte boundary, leaving 120.
+ *
+ * **12,898 bytes** on 2026-12-16 with clang 18.1.3 on linux-x64, 12,680 on `main` before,
+ * once `nish_huge_alloc` commits a table whole before it advises it, or a `now` one after,
+ * and reads NISH_HUGE_PAGES (docs/wp63-iouring-net.md, "Huge pages for the per-connection
+ * tables"): `nish_huge_alloc` 233 → 399; `ur_make_ring` 986 → 1,019, `nish_uring_premake`
+ * 472 → 482, `nish_uring_open` 691 → 694, `ur_add_ring` 292 → 294 and `nish_uring_reserve`
+ * 221 → 223, which pass `now` on. Raised to 13,056, the next 256-byte boundary, leaving 158.
  */
-const RUNTIME_URING_TEXT_BUDGET = 12800
+const RUNTIME_URING_TEXT_BUDGET = 13056
 /**
  * Ceiling on the sum of the `.text*` sections of `clang -Oz -c runtime/runtime-region.c`
  * -- the regions of docs/wp46-long-running-memory.md (stage 1, the runtime): the handle
@@ -1364,8 +1371,14 @@ export const SQLITE_BUILD_DEFINES = [
  * bytes left), once the slab range is bounded by a finite RLIMIT_AS and published start
  * last: `nishsqlite_pcache_cachesize` 319 → 373, the `getrlimit` bound; `nsh_free`
  * 200 → 195, `nsh_realloc` 133 → 118 and `nsh_size` 55 → 49, with `nsh_mine` (37) inlined.
+ * Measured **17,222 bytes** on 2026-12-16 by clang 18.1.3 (+154 on 17,068), once a chunk
+ * is committed whole before it is advised and NISH_HUGE_PAGES is read
+ * (runtime/sqlite/README.md, "The page cache's memory"): `nsh_malloc` 316 → 347, which
+ * inlines `nsh_take` and `nsh_ready`; `nsh_free` 195 → 220, the give-back's
+ * `MADV_NOHUGEPAGE`; `nishsqlite_pcache_cachesize` 373 → 471, the variable read. Past the
+ * 17,152 ceiling, so raised to the next 256-byte boundary, with 186 bytes left.
  */
-const RUNTIME_SQLITE_TEXT_BUDGET = 17152
+const RUNTIME_SQLITE_TEXT_BUDGET = 17408
 
 /**
  * Ceiling on what `new Http1Server(config, listener, 16384)` takes from the arena

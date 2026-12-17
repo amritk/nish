@@ -77,6 +77,23 @@ default `cache_size` is 2,000 KiB), is the default allocator's, unchanged.
 A chunk whose slots are all free is given back with `MADV_DONTNEED`, except
 the last of its size. With THP `never` the slabs are the same on 4 KiB pages,
 and where the range cannot be reserved nothing changes.
+
+A chunk is made as the cache fills, which in a server is while it serves, so
+it is written in full (`MADV_POPULATE_WRITE`) before it is advised, never
+after: under THP defrag `madvise`, Ubuntu's default, a page fault in an
+advised range compacts memory synchronously, and on a 1 vCPU, 2 GB box
+holding 300,000 connections, with 100 to 180 MB free, a server built with
+Nish 0.70.0, whose ring tables and cache chunks were advised first and
+faulted in as they filled, showed 51 to 63 `compact_stall`s in five minutes
+against 0 on 0.69.0, nearly all failed, and its event loop stalled on each
+(`docs/BENCHMARKS.md`, "Huge pages that never stall a server"). Committed first, a chunk is on
+whatever pages the kernel has free with no compaction, 4 KiB ones under THP
+`madvise`, and `khugepaged`, the kernel's own thread, collapses it into a
+huge page later; a chunk whose commit fails is never advised. A chunk given
+back is advised `MADV_NOHUGEPAGE` until it is made again, so its next commit
+compacts nothing either. The environment variable `NISH_HUGE_PAGES=eager`
+advises each chunk first, as 0.70.0 did, for a program that fills its cache
+before it serves; `NISH_HUGE_PAGES=0` engages no slab, as before 0.70.0.
 `tests/runtime/sqlite-huge-test.c` (the "sqlite-link" section) checks it.
 `docs/security/sqlite.md` records the memory it keeps (SQL-8).
 
