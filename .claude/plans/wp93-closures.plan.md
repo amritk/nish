@@ -18,7 +18,7 @@ stages:
         content: "Admit a type alias whose type parameters are used by a function type (`type Derive<C, T> = (ctx: C) => T`) in src/, instantiating it at each use like a generic class field. Every other generic alias keeps NL1054 — see WP93 S1 — generic function-type aliases, so a factory can store its function"
         status: pending
       - id: s1-infer
-        content: Infer the alias's type arguments from a reference argument at a generic call, or refuse with a message naming the explicit form — see WP93 S1 — generic function-type aliases, so a factory can store its function
+        content: Infer the alias's type arguments from a reference argument at a generic call, or refuse with a message naming the alias's unused type parameter — see WP93 S1 — generic function-type aliases, so a factory can store its function
         status: pending
       - id: s1-escape-join-heap
         content: Skip the escape-join refusal (NL2736, src/compilation.ts escape-join loop) for an argument whose allocation the call does not decide, such as a field or element read — see WP93 S1 — generic function-type aliases, so a factory can store its function
@@ -198,7 +198,7 @@ const computed = <C, T>(rt: Rt, ctx: C, fn: Derive<C, T>): Computed<C, T> => { c
 - A parameter typed through it is a reference parameter, which may be stored. That is the existing non-generic-alias rule, now generic. A parameter typed inline stays a compile-time template, so inline arrows passed to such a parameter keep being inlined ([`docs/LANGUAGE.md`](../../docs/LANGUAGE.md) "Captures", ~3958–3986).
 - Every other generic alias (object, union, tuple bodies) keeps NL1054 (`tests/cases/reject_type_alias_generic`).
 
-**Inference.** At `computed(rt, t, rowLabel)`, C comes from `t` and T from `rowLabel`'s return type. Where inference cannot settle a type argument, the refusal names the explicit form `computed<Todo, string>(…)`.
+**Inference.** At `computed(rt, t, rowLabel)`, C comes from `t` and T from `rowLabel`'s return type. Where inference cannot settle a type argument, the call is the `Cannot infer` refusal: Nish writes no type arguments at a call site, so for a parameter the alias's function type never uses it says the parameter appears nowhere in that type (#3320).
 
 **The escape join for heap arguments.**
 - NL2736 refuses a call when one member of the set keeps a pointer argument and another does not, because the call would then have to allocate that argument in the arena ([`src/compilation.ts:3160-3185`](../../src/compilation.ts)).
