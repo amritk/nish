@@ -41,13 +41,12 @@
  * summary says how many there were.
  */
 import fs from "node:fs"
-import os from "node:os"
-import { pool } from "../pool.js"
+import { defaultJobs, pool } from "../pool.js"
 import * as lib from "./lib.js"
 
 const main = async (argv) => {
   let only
-  let jobs = Math.min(8, os.cpus().length || 2)
+  let jobs = defaultJobs()
   let updateKnown = false
   let quick = false
   let verbose = false
