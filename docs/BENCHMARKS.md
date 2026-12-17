@@ -6712,3 +6712,85 @@ breaks the never-more-than-indirect bound on aperiodic and the table's
 misses there and on signals are 1.1% and 2.9%. A set of one is 4 to 7%
 faster than a direct call (k1/direct 0.931 to 0.957), outside the plan's
 ±3%.
+
+## Huge pages that never stall a server
+
+[The section above](#huge-pages-for-the-rings-tables-and-a-large-page-cache) advised each large table `MADV_HUGEPAGE` and let its first writes fault the huge pages in, as slots and cache filled. Under THP defrag `madvise`, Ubuntu 24.04's default, a fault in an advised range compacts memory synchronously for its huge page. On a 1 vCPU, 2 GB KVM guest (Ubuntu 24.04, THP `enabled=madvise`, `defrag=madvise`, khugepaged defrag 1) running a Nish HTTP/SQLite server that holds 300,000 keep-alive connections, most of the memory is socket buffers and 100 to 180 MB is free. The program's owner read these `/proc/vmstat` deltas over each 5-minute run there:
+
+| build | `compact_stall` | `compact_fail` | `thp_fault_alloc` | `thp_fault_fallback` | `allocstall_movable` |
+| --- | --- | --- | --- | --- | --- |
+| Nish 0.69.0 (no advice) | 0 | | | | |
+| Nish 0.70.0 | 51 to 63 | about the same | 1 to 10 | 15 to 18 | 18 to 22 |
+| Nish 0.70.0 with `glibc.malloc.hugetlb=1` | 244 to 292 | about 99% of them | | | |
+
+The server's one event-loop thread stalls on each, and the 0.70.0 build scored 270,000 users where 0.69.0 scored 300,000. Blank cells were not reported. The third row is glibc's own advice of its heap, which this change does not touch.
+
+Now `nish_huge_alloc` and the page cache's chunks are committed whole with `MADV_POPULATE_WRITE` before they are advised, so no fault ever comes in an advised range ([wp63-iouring-net.md](https://github.com/amritk/nish/blob/main/docs/wp63-iouring-net.md#59-huge-pages-for-the-per-connection-tables), [runtime/sqlite/README.md](https://github.com/amritk/nish/blob/main/runtime/sqlite/README.md#the-page-caches-memory)): on 4 KiB pages under THP `madvise`, or huge ones `always` finds free without compaction, and `khugepaged` collapses them later on its own thread. A ring table made where the program asks for its memory up front (the listener's first ring, `NET_RING_RESERVE`, `--sandbox`'s premade rings) is advised first and committed after, so it is huge at once and any compaction runs inside that call. `NISH_HUGE_PAGES=eager` treats every table and chunk that way, as 0.70.0 did; `NISH_HUGE_PAGES=0` puts none on huge pages, as 0.69.0 did.
+
+The machine below is the AMD Ryzen 9 9950X desktop of the section above (16 cores, 32 threads, 60 GiB, kernel 7.3.7, clang 23.1.5), on 2026-12-16, THP `always` with defrag `madvise`, khugepaged `pages_to_scan` 4096 every 10,000 ms. It has 7 GiB free and plenty of free 2 MiB blocks, and its `compact_stall` count has never moved from 0, so no run here can reproduce the stall: what it shows is the property that removes it, and what each design costs in TLB misses. The base side, `ref` and `nish base`, is `08fccf34` (`main` with the section above). The bench code is this section's commit, whose `run.sh` has the `ring-eager` and `ring-off` designs and the `hg_mib` and `hg_cold_mib` fields.
+
+### No advised memory is faulted in while serving
+
+`run.sh` reads `hg_mib` and `hg_cold_mib` from the server's `/proc/<pid>/smaps` as each window ends: the mappings advised `MADV_HUGEPAGE` (`hg` in `VmFlags`) and the part of them not resident, where a fault could still compact. Every design read 0.0 cold at every window's end, `ref` too: by then its tables were written through. The ramp is where they differ. A sampler read the same two figures every 100 ms over two rounds of `--rounds 2 --seconds 10 --conns 250000 --rates 30000 --wide --thp madvise --designs "ring ring-eager ring-off ref"`, from each server's start to its exit, and added up every fall in the cold figure, advised memory faulted in after the server started:
+
+| design | advised MiB | advised MiB faulted in after the start | most advised and cold at once, MiB |
+| --- | --- | --- | --- |
+| ring (one round sampled) | 40.0 | 0.0 | 0.0 |
+| ring-eager | 40.0 | 0.0, 0.0 | 0.0, 0.0 |
+| ring-off | 0.0 | 0.0, 0.0 | 0.0, 0.0 |
+| ref | 40.0 | 20.0, 18.0 | 12.0, 12.0 |
+
+`ref` faulted 18 to 20 MiB of advised tables in while 250,000 connections arrived: nine or ten huge-page faults, each a synchronous compaction on a machine short of free 2 MiB blocks. `ring` left nothing advised and cold. `ring-eager` did too, but its rings made during the ramp were faulted in inside the call that made them, which 100 ms samples cannot catch: that compaction is the one `eager` accepts. The second round's `ring` line was lost when the sampler was stopped.
+
+### The ring's tables at 250,000 connections
+
+The command of the section above, 5 interleaved rounds:
+
+```bash
+bash bench/http-server-ring/run.sh --rounds 5 --seconds 10 --conns 250000 --rates 30000 \
+  --wide --perf --thp <madvise|system> --server-cpus 8,24 --no-syscalls \
+  --designs "ring ring-copy ring-eager ring-off ref" --ref-compiler <08fccf34>/build/nish --cpu x86-64-v3
+```
+
+(`--thp system` ran `ring ring-copy ref`.) Every window kept all 250,000 connections up; the most any design closed over its five was 402. Before the rounds every design answered the identity script (392 bytes) as `ref` did. Medians a request over the rounds (lowest to highest):
+
+| THP | design | ring dTLB misses | process dTLB misses | ring cycles | process cycles | RSS MiB | AnonHugePages MiB |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `madvise` | ring | 0.59 (0.47–0.79) | 3.64 (3.06–4.70) | 761.5 (727.3–782.0) | 11,941.8 (11,045.6–12,116.9) | 88.1 (87.4–89.3) | 4.0 |
+| `madvise` | ring-copy | 0.59 (0.55–0.65) | 3.70 (3.54–4.14) | 758.2 (732.2–782.3) | 12,045.0 (11,847.3–12,073.3) | 87.4 (86.7–88.6) | 4.0 |
+| `madvise` | ring-eager | 0.33 (0.30–0.39) | 3.46 (3.16–3.96) | 747.9 (734.4–774.3) | 11,879.4 (10,711.5–11,953.7) | 88.5 (88.1–88.9) | 40.0 |
+| `madvise` | ring-off | 0.62 (0.52–0.69) | 3.78 (3.06–3.93) | 750.7 (717.5–793.0) | 11,897.9 (11,328.0–12,141.0) | 83.3 (83.0–83.9) | 0.0 |
+| `madvise` | ref | 0.31 (0.24–0.37) | 3.40 (2.82–3.56) | 760.3 (742.9–797.1) | 12,068.1 (11,323.8–12,316.8) | 88.4 (86.7–89.2) | 40.0 |
+| `always` | ring | 0.32 (0.28–0.35) | 3.21 (2.95–3.55) | 750.2 (747.7–772.4) | 12,039.1 (11,875.2–12,181.0) | 88.5 (86.3–88.7) | 42.0 |
+| `always` | ring-copy | 0.29 (0.27–0.37) | 3.15 (2.95–3.30) | 731.4 (716.6–777.0) | 11,860.2 (11,163.0–12,034.4) | 88.7 (88.2–88.8) | 42.0 (40.0–42.0) |
+| `always` | ref | 0.35 (0.28–0.38) | 3.20 (2.84–3.48) | 750.7 (726.0–769.2) | 11,909.0 (11,382.2–12,241.9) | 88.6 (87.3–88.9) | 42.0 |
+
+As `run.sh` printed them, `ring` against `ref` with the band (`ring` against `ring-copy`):
+
+| THP | ring dTLB misses | process dTLB misses | ring cycles | process cycles |
+| --- | --- | --- | --- | --- |
+| `madvise` | +90.3% (band 0.0%) | +7.1% (band +1.6%) | +0.2% (band −0.4%) | −1.0% (band +0.9%) |
+| `always` | −8.6% (band −9.4%) | +0.3% (band −1.9%) | −0.1% (band −2.5%) | +1.1% (band −1.5%) |
+
+and under `madvise`, `ring-eager` against `ref` +6.5% ring dTLB misses and −1.6% process cycles, `ring-off` against `ref` +100.0% and −1.4%.
+
+Under `always` nothing changes: the commit finds huge pages free and every table is on them, as `ref`'s are. Under `madvise` the bench reserves nothing, so only the first ring's receive buffers and per-slot block, made with the listener, are huge (4 MiB); the three rings added during the ramp and all four connection tables are committed on 4 KiB pages and advised after. `khugepaged` did not collapse them within a window here (nor, in a separate test, a 22 MiB table within 120 s, while it scanned the whole desktop's memory), so the ring layer's misses are `ring-off`'s, 0.59 against 0.62, and not `ref`'s 0.31: #3289's halving is gone for a server that neither reserves nor sets `NISH_HUGE_PAGES=eager`, until `khugepaged` reaches its tables. `ring-eager` keeps it, 0.33. The process's cycles a request stay inside the noise in every design, as they did in the section above.
+
+### A 64 MiB page cache
+
+`bench/sqlite/run.mjs --only lookup-cached`, 7 interleaved rounds under `thp` (`bench/http-server-ring/thp.c`), against `08fccf34`; all three sides printed `rows 200000 checksum 616900542 count 200000`:
+
+```bash
+./thp <madvise|system> node bench/sqlite/run.mjs --base 08fccf340 --only lookup-cached --cpu x86-64-v3 --rounds 7 --no-rust
+NISH_HUGE_PAGES=eager ./thp madvise node bench/sqlite/run.mjs --base 08fccf340 --only lookup-cached --cpu x86-64-v3 --rounds 7 --no-rust
+```
+
+| THP | nish median (min) | copy median (min) | base median (min) | base − nish, median | band, median (min) |
+| --- | --- | --- | --- | --- | --- |
+| `madvise` | 2,297 ns (2,245) | 2,290 ns (2,211) | 2,241 ns (2,167) | −56 ns (−2.4%) | 7 ns, 0.3% (34 ns, 1.5%) |
+| `madvise`, `NISH_HUGE_PAGES=eager` | 2,227 ns (2,212) | 2,228 ns (2,208) | 2,244 ns (2,196) | +17 ns (0.8%) | 1 ns, 0.0% (5 ns, 0.2%) |
+| `always` | 2,230 ns (2,173) | 2,239 ns (2,206) | 2,240 ns (2,199) | +10 ns (0.4%) | 9 ns, 0.4% (33 ns, 1.5%) |
+
+Under `madvise` a lookup is 2.4% slower than on the base, past the band: its chunks were committed on 4 KiB pages and advised after, and stayed on them for the run, which is about what the section above measured the huge pages to save (2.4%). With `eager`, and under `always`, the two are the same within 17 ns.
+
+What this trades: by default, on a box whose THP is `madvise`, a server gets #3289's huge pages only for what it makes before it serves (a listener's first ring, a reserve) and for what `khugepaged` collapses later, and in return it never compacts memory in a page fault while it serves. A program that makes its tables and fills its cache before it serves, on a machine with memory to spare, can set `NISH_HUGE_PAGES=eager` for the 0.70.0 behaviour. The memory committed is the same at 250,000 connections (88.1 against 88.4 MiB under `madvise`); a ring's tables are now committed whole when made, where 0.70.0 committed them 2 MiB at a time as slots filled (NURING-69).

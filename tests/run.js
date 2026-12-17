@@ -15709,7 +15709,7 @@ int main(void) {
         {
           name: "huge-pages",
           flags: [],
-          what: "sqlite-link: a default cache engages no slab; a 64 MiB cache's pages are slots of 2 MiB-aligned chunks, huge pages where THP is on, and read back as the small cache's; a slot's size, realloc and other sizes answer as the default allocator would; a close frees every slot and gives back every chunk but one; four threads share the slabs; under a 64 GiB address-space limit the range is an eighth of it; with THP off or the range out of reach the work runs the same",
+          what: "sqlite-link: a default cache engages no slab; a 64 MiB cache's pages are slots of 2 MiB-aligned chunks, each committed whole before it is advised, and read back as the small cache's; a slot's size, realloc and other sizes answer as the default allocator would; a close frees every slot and gives back every chunk but one, and a chunk made again is committed again before it is advised; four threads share the slabs; under a 64 GiB address-space limit the range is an eighth of it; with THP off, the range out of reach, a commit refused or NISH_HUGE_PAGES=0 the work runs the same; under NISH_HUGE_PAGES=eager each chunk is advised first, on huge pages where THP is on",
         },
         {
           name: "huge-pages-asan",
@@ -15725,7 +15725,7 @@ int main(void) {
         }
         const exe = path.join(sqDir, b.name)
         const db = path.join(sqDir, `${b.name}.db`)
-        const files = [db, ...[".as", ".cap", ".off", ".t0", ".t1", ".t2", ".t3"].map((x) => `${db}${x}`)]
+        const files = [db, ...[".as", ".cap", ".off", ".eager", ".m0", ".m1", ".t0", ".t1", ".t2", ".t3"].map((x) => `${db}${x}`)]
         for (const f of files) fs.rmSync(f, { force: true })
         const built = spawnSync(
           "clang",
@@ -25110,7 +25110,7 @@ if (dealtHere("runtimeChecks")) {
       )
       check("uring: tests/runtime/uring-test.c compiles with runtime-uring.c and runtime-net.c under -Werror", cc.status === 0, cc.stderr)
       const modes = [
-        ["huge", "nish_huge_alloc gives a table under 2 MiB from calloc, and a larger one as its own mapping aligned to 2 MiB, rounded up to whole 2 MiB pages and zeroed, of which one written byte commits one page, a huge one wherever THP is not never; with MADV_HUGEPAGE refused or THP off for the process the table is the same and usable, a free leaves nothing mapped, an overflowing size is refused, and a wide ring's receive buffers and per-slot block are each one aligned 2 MiB page"],
+        ["huge", "nish_huge_alloc gives a table under 2 MiB from calloc, and a larger one as its own mapping aligned to 2 MiB, rounded up to whole 2 MiB pages and zeroed, committed whole before it is advised MADV_HUGEPAGE so no commit finds a page missing in an advised range, and never advised when its commit is refused; a now table and NISH_HUGE_PAGES=eager advise first and commit after, on huge pages at once where THP is on, and NISH_HUGE_PAGES=0 makes every table calloc's; with every advice refused or THP off for the process the table is the same and usable, a free leaves nothing mapped, an overflowing size is refused, and a wide ring's receive buffers and per-slot block are each one aligned 2 MiB page, committed before they are advised"],
         ["fallback", "a refused setup or register (EPERM, ENOSYS, EINVAL on both tries) or a missing feature or opcode answers what sends a caller to epoll, with no descriptor left, and a provided-buffer ring refused for zero reserved words (Ubuntu 6.8.0-136+) is retried with resv[0] set"],
         ["beyond", "3,000 connections held at once under RLIMIT_NOFILE 1,024, in three rings, fewer than 64 descriptors"],
         ["move", "an accept or a close that moves the accepting job to a ring the wait passed leaves nothing queued in user space when the wait returns"],
@@ -25253,8 +25253,8 @@ int main(void) {
           built.stderr + (run ? `exit ${run.status} ${run.signal ?? ""}\n${run.stdout}${run.stderr}` : "")
         )
       }
-      // nish_huge_alloc under ASan and UBSan: tables under and over 2 MiB
-      // written whole and freed, and a wide ring (65,536 slots, so its
+      // nish_huge_alloc under ASan and UBSan: tables under and over 2 MiB,
+      // made on demand and `now`, written whole and freed, and a wide ring (65,536 slots, so its
       // buffers and per-slot block are huge-page mappings) made, written
       // through every slot record and freed. A report is a finding.
       {
@@ -25272,12 +25272,12 @@ int main(void) {
 #include <sys/resource.h>
 int main(void) {
   static const size_t ns[] = {1, 4096, 16384, 23831, 65536, 200000};
-  for (size_t i = 0; i < sizeof ns / sizeof ns[0]; i++) {
+  for (size_t i = 0; i < 2 * sizeof ns / sizeof ns[0]; i++) {
     size_t map;
-    uint8_t *p = nish_huge_alloc(ns[i], 88, &map);
-    if (!p) { printf("no table of %zu\n", ns[i]); return 1; }
-    for (size_t k = 0; k < ns[i] * 88; k++) if (p[k]) { printf("not zero\n"); return 1; }
-    memset(p, 0x5a, ns[i] * 88);
+    uint8_t *p = nish_huge_alloc(ns[i / 2], 88, &map, (int)(i & 1));
+    if (!p) { printf("no table of %zu\n", ns[i / 2]); return 1; }
+    for (size_t k = 0; k < ns[i / 2] * 88; k++) if (p[k]) { printf("not zero\n"); return 1; }
+    memset(p, 0x5a, ns[i / 2] * 88);
     nish_huge_free(p, map);
   }
   struct rlimit rl;
@@ -25288,7 +25288,7 @@ int main(void) {
   if (nish_uring_probe() > 0) {
     struct ur_sizes z = {65536, UR_BUF_COUNT_DEFAULT, UR_BUF_SIZE_DEFAULT, UR_SQ_DEFAULT, UR_CQ_DEFAULT};
     struct ur_ring *r;
-    if (ur_make_ring(&z, 0, &r) == 0) {
+    if (ur_make_ring(&z, 0, 0, &r) == 0) {
       for (uint32_t sl = 0; sl < z.slots; sl++) { r->sl[sl].qbytes = sl; r->parked[sl] = sl; r->mlist[sl] = sl; }
       memset(r->bufs, 0x5a, (size_t)z.buf_count * z.buf_size);
       ur_free_ring(r);
