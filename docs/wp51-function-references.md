@@ -1329,6 +1329,34 @@ program, do.
      lowering, reading the place once into a hidden temporary so that
      `swapThen(b, b.op, 3)` is admitted, after the escape analysis can see
      the calls through that temporary, #3362.
+   **Per-set sharing, the ordering (#3361).** An instance is requested while
+   its caller's body is checked (`instantiateHere`, keyed by
+   `withFunctionArguments`), and a set exists only once `resolveReferences`
+   has solved every place, after every body is checked, so no set can key
+   the request. Of the three routes, re-instantiating after resolution adds
+   call sites whose places must be solved again, a fixpoint over the whole
+   program, and `resolveReferences` rewrites each call node once; deferring
+   the callee's body leaves its own references unsolved for the same pass.
+   The route taken keys the request on a placeholder and binds the set after
+   resolution. A reference argument instantiates the callee once per module
+   and reference type, `<callee>$fn.ref.<type>`, with that slot an ordinary
+   runtime reference parameter: the call passes the local's tag as a value,
+   which is the by-value, read-once semantics the arrow gave, and the body's
+   call through the parameter is a reference call `resolveReferences`
+   dispatches like any other. After resolution, the placeholder's call sites
+   are grouped by the set of *each caller argument's own place*, never the
+   parameter's: the parameter's place is the union of every site's set, and
+   keying on it would merge "two sites, two sets" into one. The first group
+   keeps the instance, each further group gets a copy of the checked
+   instance, and each instance's call through the parameter is pointed at its
+   own set's dispatcher (deduped per module, `module:type:members`), so "one
+   instance per set" is one per module and set, named `$fn.ref.<set>` after
+   that dispatcher. The cost is one body check per module and reference type
+   (fewer than one per call site) and, after resolution, one pass over the
+   placeholder's call sites and one copy of the per-node tables per extra
+   set; nothing is solved twice. A flow of the parameter onward inside the
+   body (handed on to another function, stored) keeps the union's place,
+   which is sound and no more precise than the parameter.
 3. **Stage 3 — capture-free arrows in value position**, lifted to a generated
    top-level function and then a reference. Capturing arrows stay refused.
    *As shipped:* `checkValueArrow` (`src/fnrefs.ts`) lifts an arrow written
