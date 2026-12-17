@@ -772,20 +772,23 @@ against SQL's.
 ### The hit paths with no frame
 
 What the outlining saves, per call, is cachegrind's instruction count (valgrind
-3.22) on a micro that makes one cursor call a loop, as (Ir at 21,000 calls −
+3.22) on a micro that makes one cursor call a loop (a loop written for this
+measurement, not in the repository; `bench/sqlite`'s `--base` runs in
+[BENCHMARKS.md](BENCHMARKS.md#sqlite-cursor-hit-paths-with-no-frame) are the
+ones that rerun from `main`), as (Ir at 21,000 calls −
 Ir at 1,000) / 20,000, against base `e0a77ddd`; each mode's output at 2,000
 calls is byte-identical on both sides:
 
 | Call | Base | This change |
 | --- | ---: | ---: |
 | `seekRowid`, the cached row | 62.00 | 44.00 |
-| `seekRowid`, the row before | 148.80 | 130.85 |
+| `seekRowid`, the row before | 148.80 | 130.84 |
 | `seekRowid`, a far row | 1,041.61 | 1,039.70 |
 | `rowid`, an index entry | 86.00 | 68.00 |
 | `rowid`, a table row | 42.00 | 28.00 |
 | `next`, a table | 80.67 | 80.67 |
 | `next`, an index | 75.81 | 75.81 |
-| `previous` | 63.87 | 63.86 |
+| `previous` | 63.87 | 63.87 |
 | `previousRowid` | 120.94 | 120.94 |
 | `record` | 93.00 | 79.00 |
 | `columnI64` | 129.00 | 99.00 |
