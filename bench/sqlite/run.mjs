@@ -882,10 +882,14 @@ if (instructions) {
     for (const k of ranBy(fw).filter((side) => side !== 1 && bins[side] !== twinRs)) {
       const [a, b] = [counted(bins[k], fw, lo), counted(bins[k], fw, hi)]
       if (a.answer !== feedAt[0] || b.answer !== feedAt[1]) {
-        fail(`${labels[k]} printed ${a.answer} and ${b.answer}, not the build's ${feedAt[0]} and ${feedAt[1]}`)
+        fail(
+          `${labels[k]} printed ${a.answer} and ${b.answer}, not the build's ${feedAt[0]} and ${feedAt[1]}`
+        )
       }
       const per = (b.instructions - a.instructions) / (hi - lo)
-      console.log(`  ${labels[k].padEnd(12)} ${per.toFixed(0)} instructions/call, ${(per / read).toFixed(1)}/row`)
+      console.log(
+        `  ${labels[k].padEnd(12)} ${per.toFixed(0)} instructions/call, ${(per / read).toFixed(1)}/row`
+      )
     }
   }
   if (walk !== undefined) {
