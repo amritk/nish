@@ -2159,7 +2159,7 @@ const performanceRules = (): string[] => [
   "NL9023",
   "` is never `null` or `undefined`, so `??` never runs its default: the build keeps the left operand alone (drop `?? ",
   "NL9021",
-  " functions, more than eight, so it branches on a `switch` of them where a direct call would not",
+  " functions, more than eight, so it chooses among them at run time where a direct call would not",
   "NL9017",
   "` once, bind it to a `const` and test that with `!== undefined`, which narrows it to the value",
   "NL9022",

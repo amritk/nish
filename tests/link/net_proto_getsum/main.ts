@@ -6,7 +6,8 @@
 //
 // Each request goes to both servers on h2c, the same bytes on the same
 // stream, and the frames each answers with are compared whole: head,
-// length prefix, message and trailers. One reply differs, on purpose: a
+// length prefix, message and trailers, all but the `date` value, which is
+// the wall clock's (`undated`). One reply differs, on purpose: a
 // zero sum, which the hand codec writes as field 1 = 0 and the generated
 // class leaves out, as proto3 leaves out every default.
 import { Secret, secret, wipe } from "nish:secret"
@@ -169,7 +170,28 @@ const request = (fields: i32[], values: i32[]): u8[] => {
   return framed(held(w))
 }
 
-/** Sends `body` as stream `id` to both servers and answers each one's frames, joined; the first call takes the connection's own frames too. */
+/** An IMF-fixdate's length: `Wed, 16 Dec 2026 17:04:24 GMT`. */
+const DATE_LENGTH: i32 = 29
+
+/**
+ * `frames` with each `date=` value written as `-`: the two servers stamp
+ * their answers from the wall clock, so two answers a second boundary
+ * separates differ there and nowhere else.
+ */
+const undated = (frames: string): string => {
+  let out: string = ""
+  let from: i32 = 0
+  let at: i32 = toI32(frames.indexOf("date=", from))
+  while (at >= 0) {
+    const value: i32 = at + 5
+    out = out + frames.slice(from, value) + "-"
+    from = value + DATE_LENGTH
+    at = toI32(frames.indexOf("date=", from))
+  }
+  return out + frames.slice(from)
+}
+
+/** Sends `body` as stream `id` to both servers and answers each one's frames, joined and undated; the first call takes the connection's own frames too. */
 const both = (hand: H2cClient, gen: GeneratedClient, id: i32, body: u8[], key: Secret<u8[]>): string[] => {
   hand.wire.headers(id, getSum(), 0)
   hand.wire.add(http2WriteData(hand.wire.scratch, ZERO, id, body, ZERO, toI32(body.length), H2_FLAG_END_STREAM, NO_PAD))
@@ -178,7 +200,7 @@ const both = (hand: H2cClient, gen: GeneratedClient, id: i32, body: u8[], key: S
   gen.wire.add(http2WriteData(gen.wire.scratch, ZERO, id, body, ZERO, toI32(body.length), H2_FLAG_END_STREAM, NO_PAD))
   gen.flush()
   const marker: string = `HEADERS ${id} end`
-  return [hand.awaitText(marker, key), gen.awaitText(marker)]
+  return [undated(hand.awaitText(marker, key)), undated(gen.awaitText(marker))]
 }
 
 export const main = (): i32 => {

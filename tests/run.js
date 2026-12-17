@@ -5312,6 +5312,90 @@ if (dealtHere("fnref")) {
   } else if (gRan.status === 0) skip("fnref -g: lldb is not installed")
 }
 
+// ---- WP93 S2: a set of more than eight is a masked table -----------------------
+//
+// `fnref_wide_table`'s dispatchers, twelve members returning `i32` and nine
+// returning nothing, load their member from a constant table at the tag under
+// a mask and make one indirect call (docs/wp93-closures.md, "S2"). The nine
+// returning a string keep their `switch`: each arm keeps its answer past an
+// arena mark, so it is more than a call the table could stand for. Then `pick(10)`'s tag, `op7`'s, has
+// 2^30 added to it in the speed IR: the mask must bring it back to `op7`, so
+// the binary prints what the unforged one does. Without the mask the load
+// reads 8 GiB past the table and the binary dies.
+if (dealtHere("fnref")) {
+  const wideDir = path.join(buildDir, "fnref-wide")
+  fs.mkdirSync(wideDir, { recursive: true })
+  const golden = fs.readFileSync(path.join(casesDir, "fnref_wide_table.ll"), "utf8")
+  const dispatchers = golden.split("\ndefine ").filter((d) => d.startsWith("internal") && d.includes("@$ref."))
+  const tabled = dispatchers.filter((d) => /%tab\.i = and i32 %\$t, 15\n/.test(d) && !d.includes("switch i32"))
+  const kept = dispatchers.filter((d) => d.includes("@nish_arena_keep(") && d.includes("switch i32 %$t"))
+  check(
+    "fnref_wide_table: the i32 and void sets index a table under a mask; the string set keeps its switch",
+    dispatchers.length === 3 && tabled.length === 2 && kept.length === 1 && !kept[0].includes("%tab."),
+    dispatchers.join("\ndefine ")
+  )
+  const ll = path.join(wideDir, "fnref_wide_table.ll")
+  const emitted = spawnNish([path.join(casesDir, "fnref_wide_table.ts"), "-o", ll, "--no-warn-performance"], {
+    cwd: root,
+    encoding: "utf8",
+    timeout: 120000,
+  })
+  const ir = emitted.status === 0 ? fs.readFileSync(ll, "utf8") : ""
+  const table = /^@\$ref\.0\.fr1\.i32\.i32\.0\.tab = .*$/m.exec(ir)
+  const slot = table === null ? -1 : table[0].split(", ").findIndex((s) => s.endsWith("@op7"))
+  const call = /call i32 @\$ref\.0\.fr1\.i32\.i32\.0\(i32 (%\d+), i32 10\)/.exec(ir)
+  if (slot > 0 && call !== null) {
+    const forgedLl = path.join(wideDir, "fnref_wide_forged.ll")
+    fs.writeFileSync(forgedLl, ir.replace(call[0], call[0].replace(call[1], String(2 ** 30 + slot))))
+    const exe = path.join(wideDir, "fnref_wide_forged")
+    const built = spawnSync(
+      "bash",
+      [path.join(root, "scripts", "build.sh"), forgedLl, path.join(root, "runtime", "runtime.c"), "-o", exe],
+      { cwd: root, encoding: "utf8", timeout: 300000 }
+    )
+    const ran = built.status === 0 ? spawnSync(exe, { encoding: "utf8", timeout: 60000 }) : built
+    const want = fs.readFileSync(path.join(casesDir, "fnref_wide_table.out"), "utf8")
+    check(
+      "fnref_wide_table: a tag 2^30 past the table reaches its member under the mask",
+      ran.status === 0 && ran.stdout === want,
+      shown(ran)
+    )
+  } else {
+    check("fnref_wide_table: the speed IR has `op7`'s slot and `pick(10)`'s call to forge", false, emitted.stderr + ir)
+  }
+  // On wasm32 the same set lowers to the same table: the IR masks the tag with
+  // 15 and loads from `.tab`, and clang at -O0 (where the dispatcher is not
+  // inlined into callers that pass a constant tag) keeps `i32.and` and one
+  // `call_indirect` in the dispatcher's body.
+  const wasmLl = path.join(wideDir, "fnref_wide_table.wasm32.ll")
+  const wasmEmitted = spawnNish(
+    [path.join(casesDir, "fnref_wide_table.ts"), "--target", "wasm32", "--no-warn-performance", "-o", wasmLl],
+    { cwd: root, encoding: "utf8", timeout: 120000 }
+  )
+  const wasmIr = wasmEmitted.status === 0 ? fs.readFileSync(wasmLl, "utf8") : ""
+  const wasmAsm =
+    wasmIr === ""
+      ? wasmEmitted
+      : spawnSync("clang", ["-O0", "-S", "-Wno-override-module", "--target=wasm32-wasi", wasmLl, "-o", "-"], {
+          encoding: "utf8",
+          maxBuffer: 64 * 1024 * 1024,
+          timeout: 120000,
+        })
+  const asmText = wasmAsm.status === 0 ? wasmAsm.stdout : ""
+  const bodyAt = asmText.indexOf("\n$ref.0.fr1.i32.i32.0:")
+  const body = bodyAt < 0 ? "" : asmText.slice(bodyAt, asmText.indexOf("end_function", bodyAt))
+  check(
+    "fnref_wide_table: on wasm32 the i32 set masks its tag and makes one call_indirect through its table",
+    /^@\$ref\.0\.fr1\.i32\.i32\.0\.tab = internal unnamed_addr constant \[16 x /m.test(wasmIr) &&
+      /%tab\.i = and i32 %\$t, 15\n/.test(wasmIr) &&
+      /i32\.const\s+15\n/.test(body) &&
+      /\bi32\.and\b/.test(body) &&
+      body.includes("$ref.0.fr1.i32.i32.0.tab") &&
+      (body.match(/call_indirect/g) ?? []).length === 1,
+    wasmIr === "" ? shown(wasmEmitted) : body || shown(wasmAsm)
+  )
+}
+
 // ---- The link profile of a `tests/link` program (WP5) -------------------------
 //
 // A program links under `--profile debug` unless it is on `SPEED_LINK` or its args
@@ -8303,6 +8387,9 @@ if (dealtHere("performance")) {
     ["examples/arrays.ts f64", "NL2100"], // `squares`' `i` is f64 there, and its bound `len` an i32
     ["examples/hello.ts f64", "NL2140"],
     ["examples/nbody.ts i32", "NL2008"], // written for f64 (its `// smoke: args` line): `Math.sqrt` of an i32
+    // Not written for one number mode: an f64 prover gap. Under f64 fetch reaches std/crypto/sha3.ts:443 and
+    // x25519.ts:532, which the prover discharges only under i32, so this drops the example's f64 gate until #3307.
+    ["examples/http-get-json.ts f64", "NL2458"],
   ])
   // The walker the gate reads `std/` through reaches a module in a subdirectory,
   // proven on a tree of its own so the claim does not wait for one to exist.
@@ -15622,7 +15709,7 @@ int main(void) {
         {
           name: "huge-pages",
           flags: [],
-          what: "sqlite-link: a default cache engages no slab; a 64 MiB cache's pages are slots of 2 MiB-aligned chunks, huge pages where THP is on, and read back as the small cache's; a slot's size, realloc and other sizes answer as the default allocator would; a close frees every slot and gives back every chunk but one; four threads share the slabs; under a 64 GiB address-space limit the range is an eighth of it; with THP off or the range out of reach the work runs the same",
+          what: "sqlite-link: a default cache engages no slab; a 64 MiB cache's pages are slots of 2 MiB-aligned chunks, each committed whole before it is advised, and read back as the small cache's; a slot's size, realloc and other sizes answer as the default allocator would; a close frees every slot and gives back every chunk but one, and a chunk made again is committed again before it is advised; four threads share the slabs; under a 64 GiB address-space limit the range is an eighth of it; with THP off, the range out of reach, a commit refused or NISH_HUGE_PAGES=0 the work runs the same; under NISH_HUGE_PAGES=eager each chunk is advised first, on huge pages where THP is on",
         },
         {
           name: "huge-pages-asan",
@@ -15638,7 +15725,7 @@ int main(void) {
         }
         const exe = path.join(sqDir, b.name)
         const db = path.join(sqDir, `${b.name}.db`)
-        const files = [db, ...[".as", ".cap", ".off", ".t0", ".t1", ".t2", ".t3"].map((x) => `${db}${x}`)]
+        const files = [db, ...[".as", ".cap", ".off", ".eager", ".m0", ".m1", ".t0", ".t1", ".t2", ".t3"].map((x) => `${db}${x}`)]
         for (const f of files) fs.rmSync(f, { force: true })
         const built = spawnSync(
           "clang",
@@ -25023,7 +25110,7 @@ if (dealtHere("runtimeChecks")) {
       )
       check("uring: tests/runtime/uring-test.c compiles with runtime-uring.c and runtime-net.c under -Werror", cc.status === 0, cc.stderr)
       const modes = [
-        ["huge", "nish_huge_alloc gives a table under 2 MiB from calloc, and a larger one as its own mapping aligned to 2 MiB, rounded up to whole 2 MiB pages and zeroed, of which one written byte commits one page, a huge one wherever THP is not never; with MADV_HUGEPAGE refused or THP off for the process the table is the same and usable, a free leaves nothing mapped, an overflowing size is refused, and a wide ring's receive buffers and per-slot block are each one aligned 2 MiB page"],
+        ["huge", "nish_huge_alloc gives a table under 2 MiB from calloc, and a larger one as its own mapping aligned to 2 MiB, rounded up to whole 2 MiB pages and zeroed, committed whole before it is advised MADV_HUGEPAGE so no commit finds a page missing in an advised range, and never advised when its commit is refused; a now table and NISH_HUGE_PAGES=eager advise first and commit after, on huge pages at once where THP is on, and NISH_HUGE_PAGES=0 makes every table calloc's; with every advice refused or THP off for the process the table is the same and usable, a free leaves nothing mapped, an overflowing size is refused, and a wide ring's receive buffers and per-slot block are each one aligned 2 MiB page, committed before they are advised"],
         ["fallback", "a refused setup or register (EPERM, ENOSYS, EINVAL on both tries) or a missing feature or opcode answers what sends a caller to epoll, with no descriptor left, and a provided-buffer ring refused for zero reserved words (Ubuntu 6.8.0-136+) is retried with resv[0] set"],
         ["beyond", "3,000 connections held at once under RLIMIT_NOFILE 1,024, in three rings, fewer than 64 descriptors"],
         ["move", "an accept or a close that moves the accepting job to a ring the wait passed leaves nothing queued in user space when the wait returns"],
@@ -25166,8 +25253,8 @@ int main(void) {
           built.stderr + (run ? `exit ${run.status} ${run.signal ?? ""}\n${run.stdout}${run.stderr}` : "")
         )
       }
-      // nish_huge_alloc under ASan and UBSan: tables under and over 2 MiB
-      // written whole and freed, and a wide ring (65,536 slots, so its
+      // nish_huge_alloc under ASan and UBSan: tables under and over 2 MiB,
+      // made on demand and `now`, written whole and freed, and a wide ring (65,536 slots, so its
       // buffers and per-slot block are huge-page mappings) made, written
       // through every slot record and freed. A report is a finding.
       {
@@ -25185,12 +25272,12 @@ int main(void) {
 #include <sys/resource.h>
 int main(void) {
   static const size_t ns[] = {1, 4096, 16384, 23831, 65536, 200000};
-  for (size_t i = 0; i < sizeof ns / sizeof ns[0]; i++) {
+  for (size_t i = 0; i < 2 * sizeof ns / sizeof ns[0]; i++) {
     size_t map;
-    uint8_t *p = nish_huge_alloc(ns[i], 88, &map);
-    if (!p) { printf("no table of %zu\n", ns[i]); return 1; }
-    for (size_t k = 0; k < ns[i] * 88; k++) if (p[k]) { printf("not zero\n"); return 1; }
-    memset(p, 0x5a, ns[i] * 88);
+    uint8_t *p = nish_huge_alloc(ns[i / 2], 88, &map, (int)(i & 1));
+    if (!p) { printf("no table of %zu\n", ns[i / 2]); return 1; }
+    for (size_t k = 0; k < ns[i / 2] * 88; k++) if (p[k]) { printf("not zero\n"); return 1; }
+    memset(p, 0x5a, ns[i / 2] * 88);
     nish_huge_free(p, map);
   }
   struct rlimit rl;
@@ -25201,7 +25288,7 @@ int main(void) {
   if (nish_uring_probe() > 0) {
     struct ur_sizes z = {65536, UR_BUF_COUNT_DEFAULT, UR_BUF_SIZE_DEFAULT, UR_SQ_DEFAULT, UR_CQ_DEFAULT};
     struct ur_ring *r;
-    if (ur_make_ring(&z, 0, &r) == 0) {
+    if (ur_make_ring(&z, 0, 0, &r) == 0) {
       for (uint32_t sl = 0; sl < z.slots; sl++) { r->sl[sl].qbytes = sl; r->parked[sl] = sl; r->mlist[sl] = sl; }
       memset(r->bufs, 0x5a, (size_t)z.buf_count * z.buf_size);
       ur_free_ring(r);

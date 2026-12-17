@@ -54,10 +54,9 @@ the program runs unless the compiler can see the window is inside the buffer
 (`buf, 0, buf.length`, or an offset of 0 and a count tested with
 `n >= 0 && n <= buf.length`, or a window `buf, start, end - start` under
 `start >= 0 && start <= end && end <= buf.length`), so the examples test a
-count before they pass it on, as the echo below does. `nish/net/prefork` and
-`nish/net/dns` call standard-library code that keeps
-panic sites until the standard library is made panic-free, so the examples
-that use them build with
+count before they pass it on, as the echo below does. `nish/net/prefork` calls standard-library code that keeps
+panic sites until the standard library is made panic-free, so the example
+that uses it builds with
 [`--allow-panics`](cli.md#asking-what-a-program-can-do) for now.
 
 <!-- nish:ok -->
@@ -634,11 +633,24 @@ to 16,384, so a reserve of 10,000 under a `nofile` limit of 1,024 makes ten
 rings, about 23 MiB; under a limit of 16,384 it makes one, about 4.1 MiB.
 A `NET_LISTEN_RING_WIDE` ring of 65,536 slots is about 10 MiB written: its
 receive buffers, its slot records and its connection table are each 2 MiB or
-more, so each is mapped in whole 2 MiB pages and advised for transparent
-huge pages: a kernel whose THP is `always` or `madvise` backs each 2 MiB with
-one page and one TLB entry, and with THP `never` they are the same mappings
-on 4 KiB pages. A wide ring not reserved commits its tables as its slots are
-used, 2 MiB at a time where THP is on.
+more, so each is mapped in whole 2 MiB pages, written in full when it is
+made and advised for transparent huge pages. A table the reserve makes, and
+the listener's first ring, is advised first and then written, so a kernel
+whose THP is `always` or `madvise` backs each 2 MiB with one huge page and
+one TLB entry from the start, and any work the kernel does to find those
+pages happens in the call. A table made while the server serves (a ring a
+burst of connections adds, a ring's connection table at its first accept) is
+written first, on whatever pages the kernel has free, and advised after, so
+the kernel's own `khugepaged` thread turns it into huge pages later: under
+THP defrag `madvise`, Ubuntu's default, a page fault in an advised range
+compacts memory on the spot, which on a machine short of free memory stalls
+the server for milliseconds at a time. With THP `never` the tables are the
+same mappings on 4 KiB pages. The environment variable `NISH_HUGE_PAGES`
+changes this: `0` puts no table on huge pages (as before 0.70), and `eager`
+advises every table first, the reserve's way, wherever it is made. It does
+the same for the pages of a SQLite page cache of 2 MiB or more, which
+`nish/sqlite` keeps in 2 MiB chunks written in full as the cache grows and
+advised after, unless `eager` (`0` keeps them on the default allocator).
 Rings reserved and not yet used cost the loop nothing: a wait visits only the
 rings in use. Without the call nothing is reserved, as before.
 
@@ -1267,8 +1279,7 @@ it opens, and answers each lookup with the 18-byte addresses `tcpConnect` and
 tokens it owns and the time; it never waits and never reads the clock itself,
 so a slow lookup costs your other sockets nothing.
 
-<!-- allow-panics: calls `std/bytes.ts`, `std/net/dns-config.ts`, `std/net/dns-resolver.ts`, `std/net/dns.ts` code that keeps panic sites no proof removes yet -->
-<!-- nish:ok --allow-panics -->
+<!-- nish:ok -->
 ```ts
 import { DnsClient } from "nish/net/dns";
 import { DNS_RESOLVE_PENDING, DnsResolver } from "nish/net/dns-resolver";

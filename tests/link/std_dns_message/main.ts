@@ -4,6 +4,7 @@
 // `--profile wasi`.
 import {
   DNS_ADDRESS_BYTES,
+  DNS_ERR_ARGUMENT,
   DNS_ERR_COUNT,
   DNS_ERR_EMPTY_LABEL,
   DNS_ERR_HEADER,
@@ -202,6 +203,20 @@ export const main = (): number => {
   t.eqI32("captured example.com A: TTL 300", reply.ttls[0], 300)
   t.eqBool("captured example.com A: not truncated", reply.truncated, false)
   t.eqI32("captured example.com A against an AAAA query: the question differs", parse(example, qaaaa, reply), DNS_ERR_QUESTION)
+
+  // --- arguments a caller computes ---------------------------------------------
+  const exampleLen: i32 = toI32(example.length)
+  const qaLen: i32 = toI32(qa.length)
+  t.eqI32("argument: a query ID of 0x10000", dnsBuildQuery(out, 0x10000, "example.com", DNS_TYPE_A), DNS_ERR_ARGUMENT)
+  t.eqI32("argument: a negative query ID", dnsBuildQuery(out, -1, "example.com", DNS_TYPE_A), DNS_ERR_ARGUMENT)
+  t.eqI32("argument: a reply length past the array", dnsParseReply(example, exampleLen + 1, qa, qaLen, 443, reply), DNS_ERR_ARGUMENT)
+  t.eqI32("argument: a negative reply length", dnsParseReply(example, -1, qa, qaLen, 443, reply), DNS_ERR_ARGUMENT)
+  t.eqI32("argument: a query length past the array", dnsParseReply(example, exampleLen, qa, qaLen + 1, 443, reply), DNS_ERR_ARGUMENT)
+  t.eqI32("argument: a port of 0x10000", dnsParseReply(example, exampleLen, qa, qaLen, 0x10000, reply), DNS_ERR_ARGUMENT)
+  t.eqI32("argument: a negative port", dnsParseReply(example, exampleLen, qa, qaLen, -1, reply), DNS_ERR_ARGUMENT)
+  t.eqI32("argument: a query cut inside its name", dnsParseReply(example, exampleLen, qa, 14, 443, reply), DNS_ERR_ARGUMENT)
+  t.eqI32("argument: a query cut inside its type and class", dnsParseReply(example, exampleLen, qa, qaLen - 2, 443, reply), DNS_ERR_ARGUMENT)
+  t.eqI32("argument: the same reply parses again after them", parse(example, qa, reply), DNS_NOERROR)
 
   const microsoft: u8[] = fromHex(CAPTURED_MICROSOFT_A)
   t.eqI32("captured www.microsoft.com A: the CNAME chain is followed", parse(microsoft, query("WWW.Microsoft.COM", DNS_TYPE_A), reply), DNS_NOERROR)

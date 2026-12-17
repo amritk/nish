@@ -112,8 +112,8 @@ their own, so they are for a command-line tool or a program's start-up.
 
 Both need room for
 `DNS_RESOLVE_MAX_ADDRESSES` entries (18 bytes each in `out`), or the call
-that reads the answer panics; they are written only when it answers a
-count. Reading a finished lookup's answer frees its slot, so read it once.
+that reads the answer is `DNS_ERR_ARGUMENT`; they are written only when it
+answers a count. Reading a finished lookup's answer frees its slot, so read it once.
 
 </scalar-detail>
 
@@ -124,8 +124,10 @@ every slot is in use or the `DNS_ERR_*` code of a name that is not one; a
 finished lookup answers `DNS_RESOLVE_NOT_FOUND`, `DNS_RESOLVE_NO_ANSWER` or
 `DNS_RESOLVE_CNAME`. A socket that cannot be opened, written or connected
 fails that one try, counted in `socketFailures`, and the query moves to
-the next server. A token outside the client's range, a negative token base
-and an `out` or `ttls` that is too short are bugs in the caller and panic.
+the next server. A port over 16 bits, a lookup id `start` did not give out
+and an `out` or `ttls` that is too short are `DNS_ERR_ARGUMENT`, a token
+outside the client's range is ignored, and a client made with a negative
+token base answers `DNS_ERR_ARGUMENT` from every `start`.
 
 </scalar-detail>
 
@@ -209,21 +211,22 @@ The most the whole lookup may take, in milliseconds, on the monotonic clock.
 
 <scalar-field name="port" type="i32" required>
 
-The port, 0 to 65535, written into every address; any other value panics.
+The port, 0 to 65535, written into every address; any other value is
+  `DNS_ERR_ARGUMENT`.
 
 </scalar-field>
 
 <scalar-field name="out" type="u8[]" required>
 
 Where the addresses go, from offset 0, A first; at least
-  `DNS_RESOLVE_MAX_ADDRESSES * 18` bytes, or this panics.
+  `DNS_RESOLVE_MAX_ADDRESSES * 18` bytes, or this is `DNS_ERR_ARGUMENT`.
 
 </scalar-field>
 
 <scalar-field name="ttls" type="i32[]" required>
 
 Where each address's TTL goes, in seconds; at least `DNS_RESOLVE_MAX_ADDRESSES`,
-  or this panics.
+  or this is `DNS_ERR_ARGUMENT`.
 
 </scalar-field>
 
@@ -246,7 +249,7 @@ and only a lookup with none yet is `DNS_RESOLVE_TIMEOUT`.
 **It blocks the thread** until the lookup ends, on a loop of its own, so
 it is for a CLI or a program's start-up; a server resolves with a
 `DnsClient` on its own loop. `out` and `ttls` need room for
-`DNS_RESOLVE_MAX_ADDRESSES`, or it panics. Each call reads both files and
+`DNS_RESOLVE_MAX_ADDRESSES`, or it is `DNS_ERR_ARGUMENT`. Each call reads both files and
 makes its own configuration, resolver and loop, closing the loop before
 it returns.
 
@@ -275,7 +278,8 @@ The most the whole lookup may take, in milliseconds, on the monotonic clock.
 
 <scalar-field name="port" type="i32" required>
 
-The port, 0 to 65535, written into every address; any other value panics.
+The port, 0 to 65535, written into every address; any other value is
+  `DNS_ERR_ARGUMENT`.
 
 </scalar-field>
 
@@ -315,15 +319,15 @@ class DnsClient
 
 | Member | |
 | --- | --- |
-| `new DnsClient(resolver: DnsResolver, loop: i32, tokenBase: i32)` | A client for `resolver` whose sockets join the loop `loop` under tokens from `tokenBase`. Every buffer the client uses is made here, one TCP output buffer per query among them. Panics when `tokenBase` is negative, or when `resolver.maxLookups` was written outside 1 to `DNS_RESOLVER_MAX_LOOKUPS`. |
+| `new DnsClient(resolver: DnsResolver, loop: i32, tokenBase: i32)` | A client for `resolver` whose sockets join the loop `loop` under tokens from `tokenBase`. Every buffer the client uses is made here, one TCP output buffer per query among them, one per buffer `resolver.queries` holds. |
 | `resolver: DnsResolver` | The core; `start`, `result` and `cancel` go through the client so its sockets follow. |
 | `socketFailures: i32` | Sockets that could not be opened, written or connected, each a failed try. |
 | `socketsOpened: i32` | Sockets opened, UDP and TCP, one per try. |
 | `tokenBase: i32` | The first of the client's tokens; its sockets use `tokenBase` to `tokenBase + tokens() - 1`. |
-| `cancel(lookup: i32, nowNanos: i64): void` | `DnsResolver.cancel`, closing the lookup's sockets now and freeing its slot, whether or not it had finished. Panics for an id that is not a lookup in progress, as `result` does. |
+| `cancel(lookup: i32, nowNanos: i64): boolean` | `DnsResolver.cancel`, closing the lookup's sockets now and freeing its slot, whether or not it had finished. |
 | `owns(token: i32): boolean` | Whether `token` is one of the client's, so the caller knows which ready pairs from `pollWait` to hand to `ready`. |
-| `ready(token: i32, events: i32, nowNanos: i64): void` | The pair `token`, `events` that `pollWait` reported at `nowNanos`, for a token `owns` answers true for: reads the datagrams (at most `DNS_CLIENT_MAX_DATAGRAMS`) or stream bytes that are waiting, finishes a connection or a write, and sends whatever the core asks next. Panics for a token that is not the client's. A token whose try has already ended is ignored. |
-| `result(lookup: i32, out: u8[], ttls: i32[]): i32` | `DnsResolver.result`; a finished lookup's sockets are already closed. Answering a finished lookup frees its slot, so a second call for it, or one for an id `start` did not give out, panics. |
+| `ready(token: i32, events: i32, nowNanos: i64): void` | The pair `token`, `events` that `pollWait` reported at `nowNanos`, for a token `owns` answers true for: reads the datagrams (at most `DNS_CLIENT_MAX_DATAGRAMS`) or stream bytes that are waiting, finishes a connection or a write, and sends whatever the core asks next. A token that is not the client's, or whose try has already ended, is ignored. |
+| `result(lookup: i32, out: u8[], ttls: i32[]): i32` | `DnsResolver.result`; a finished lookup's sockets are already closed. Answering a finished lookup frees its slot, so a second call for it, or one for an id `start` did not give out, is `DNS_ERR_ARGUMENT`. |
 | `settle(lookup: i32, nowNanos: i64): boolean` | `DnsResolver.settle`, closing the socket of the query it stops: ends the lookup with the addresses one family has found when the other is still asking, so a caller whose time is up keeps them. |
 | `start(name: string, port: i32, nowNanos: i64): i32` | `DnsResolver.start`, with its first packets sent. `localhost`, an address literal and a hosts entry finish at once, so `result` has their answer straight away. |
 | `tick(nowNanos: i64): void` | `DnsResolver.tick`, then whatever it asks to send: every try past its deadline moves to the next server. Call it after each wake of the loop. |

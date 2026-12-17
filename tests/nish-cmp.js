@@ -32012,6 +32012,15 @@ const DECLARED = [
     changelog: GZIP_INTO,
     why: "the case calls gzipInto, which the seed's std/compress/gzip.ts does not export",
   },
+  ...[
+    ["tests/cases/fnref_wide_table.ts", "fnref_wide_table.ll"],
+    ["docs/cookbook/fnref-wide-table.ts", "fnref-wide-table.ll"],
+  ].map(([program, file]) => ({
+    program,
+    file,
+    changelog: "call through a set wider than eight by a masked table",
+    why: "a dispatcher over more than eight forwarding members (src/emit-fnrefs.ts lowerWideDispatcher) loads its callee from a constant table indexed by the tag under a power-of-two mask, where the reference emits a switch",
+  })),
   {
     program: "tests/cases/fnref_escape_join_heap.ts",
     file: "exit",
@@ -32029,6 +32038,54 @@ const DECLARED = [
     file: "exit",
     changelog: "generic function-type aliases",
     why: "a type alias of a function type may now be generic (NL1054 refused it); with --no-sidecars the candidate compiles it",
+  },
+  {
+    program: "examples/http-get-json.ts",
+    file: "exit",
+    changelog: "answer DNS_ERR_ARGUMENT",
+    why: "FetchSyncClient.fetch reaches no explicit panic in std/net/dns*.ts, so the example builds without --allow-panics, which the reference refuses",
+  },
+  {
+    program: "tests/link/std_dns/main.ts",
+    file: "exit",
+    changelog: "answer DNS_ERR_ARGUMENT",
+    why: "the case imports DNS_ERR_ARGUMENT, which the reference's std/net/dns-message.ts does not export",
+  },
+  {
+    program: "tests/link/std_dns_config/main.ts",
+    file: "exit",
+    changelog: "answer DNS_ERR_ARGUMENT",
+    why: "the case imports DNS_ERR_ARGUMENT, which the reference's std/net/dns-message.ts does not export",
+  },
+  {
+    program: "tests/link/std_dns_message/main.ts",
+    file: "exit",
+    changelog: "answer DNS_ERR_ARGUMENT",
+    why: "the case imports DNS_ERR_ARGUMENT, which the reference's std/net/dns-message.ts does not export",
+  },
+  {
+    program: "tests/link/std_fetch_cause/main.ts",
+    file: "dns-config.ll",
+    changelog: "answer DNS_ERR_ARGUMENT",
+    why: "the address and file parsers answer false where they panicked on the caller's window, so their panic blocks and messages leave the module",
+  },
+  {
+    program: "tests/link/std_fetch_cause/main.ts",
+    file: "dns-message.ll",
+    changelog: "answer DNS_ERR_ARGUMENT",
+    why: "dnsBuildQuery and dnsParseReply answer DNS_ERR_ARGUMENT where they panicked on the caller's ID, window or length, so their panic blocks and messages leave the module",
+  },
+  {
+    program: "tests/link/std_release_no_panics/main.ts",
+    file: "dns-config.ll",
+    changelog: "answer DNS_ERR_ARGUMENT",
+    why: "the address and file parsers answer false where they panicked on the caller's window, so their panic blocks and messages leave the module",
+  },
+  {
+    program: "tests/link/std_release_no_panics/main.ts",
+    file: "dns-message.ll",
+    changelog: "answer DNS_ERR_ARGUMENT",
+    why: "dnsBuildQuery and dnsParseReply answer DNS_ERR_ARGUMENT where they panicked on the caller's ID, window or length, so their panic blocks and messages leave the module",
   },
   {
     program: "examples/game-net-chat/main.ts",
@@ -32150,6 +32207,28 @@ const DECLARED = [
     changelog: "nish/json-lines",
     why: "the program imports nish/json-lines, which is new in this release, so the seed's standard library has no such module and refuses it",
   },
+  // WP88 S7: std/release.ts imports its modules by package, not by relative path.
+  ...[
+    ["tests/link/std_release_deny_panics/main.ts", "bytes.ll", "a case new in this change: the reference reads its own std/release.ts, whose relative imports make the fetch and text modules this program's package, so their modules are named and their symbols spelled as the program's, and its bindings export their functions; the candidate keeps them the nish package's"],
+    ["tests/link/std_release_deny_panics/main.ts", "dns-config.ll", "a case new in this change: the reference reads its own std/release.ts, whose relative imports make the fetch and text modules this program's package, so their modules are named and their symbols spelled as the program's, and its bindings export their functions; the candidate keeps them the nish package's"],
+    ["tests/link/std_release_deny_panics/main.ts", "dns-message.ll", "a case new in this change: the reference reads its own std/release.ts, whose relative imports make the fetch and text modules this program's package, so their modules are named and their symbols spelled as the program's, and its bindings export their functions; the candidate keeps them the nish package's"],
+    ["tests/link/std_release_deny_panics/main.ts", "dns-resolver.ll", "a case new in this change: the reference reads its own std/release.ts, whose relative imports make the fetch and text modules this program's package, so their modules are named and their symbols spelled as the program's, and its bindings export their functions; the candidate keeps them the nish package's"],
+    ["tests/link/std_release_deny_panics/main.ts", "dns.ll", "a case new in this change: the reference reads its own std/release.ts, whose relative imports make the fetch and text modules this program's package, so their modules are named and their symbols spelled as the program's, and its bindings export their functions; the candidate keeps them the nish package's"],
+    ["tests/link/std_release_deny_panics/main.ts", "fetch.ll", "a case new in this change: the reference reads its own std/release.ts, whose relative imports make the fetch and text modules this program's package, so their modules are named and their symbols spelled as the program's, and its bindings export their functions; the candidate keeps them the nish package's"],
+    ["tests/link/std_release_deny_panics/main.ts", "main.d.ts", "a case new in this change: the reference reads its own std/release.ts, whose relative imports make the fetch and text modules this program's package, so their modules are named and their symbols spelled as the program's, and its bindings export their functions; the candidate keeps them the nish package's"],
+    ["tests/link/std_release_deny_panics/main.ts", "main.h", "a case new in this change: the reference reads its own std/release.ts, whose relative imports make the fetch and text modules this program's package, so their modules are named and their symbols spelled as the program's, and its bindings export their functions; the candidate keeps them the nish package's"],
+    ["tests/link/std_release_deny_panics/main.ts", "main.mjs", "a case new in this change: the reference reads its own std/release.ts, whose relative imports make the fetch and text modules this program's package, so their modules are named and their symbols spelled as the program's, and its bindings export their functions; the candidate keeps them the nish package's"],
+    ["tests/link/std_release_deny_panics/main.ts", "main.napi.c", "a case new in this change: the reference reads its own std/release.ts, whose relative imports make the fetch and text modules this program's package, so their modules are named and their symbols spelled as the program's, and its bindings export their functions; the candidate keeps them the nish package's"],
+    ["tests/link/std_release_deny_panics/main.ts", "release.ll", "a case new in this change: the reference reads its own std/release.ts, whose relative imports make the fetch and text modules this program's package, so their modules are named and their symbols spelled as the program's, and its bindings export their functions; the candidate keeps them the nish package's"],
+    ["tests/link/std_release_no_panics/main.ts", "main.d.ts", "std/release.ts imports nish/net/fetch and nish/text by package where it imported them by relative path, so those modules are no longer the program's package and its JS, N-API and TypeScript bindings stop exporting their functions"],
+    ["tests/link/std_release_no_panics/main.ts", "main.mjs", "std/release.ts imports nish/net/fetch and nish/text by package where it imported them by relative path, so those modules are no longer the program's package and its JS, N-API and TypeScript bindings stop exporting their functions"],
+    ["tests/link/std_release_no_panics/main.ts", "main.napi.c", "std/release.ts imports nish/net/fetch and nish/text by package where it imported them by relative path, so those modules are no longer the program's package and its JS, N-API and TypeScript bindings stop exporting their functions"],
+  ].map(([program, file, why]) => ({
+    program,
+    file,
+    changelog: "import nish/release's modules by package",
+    why,
+  })),
 ]
 
 /**

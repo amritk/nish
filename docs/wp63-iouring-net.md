@@ -688,6 +688,59 @@ about the noise on this machine. The rest of the process's misses are the progra
 `HttpServer`'s per-connection objects, which this change leaves alone. The
 cost is about 5 MiB more resident at 250,000 connections where THP is on.
 
+**Never faulted in while serving** (*2026-12-16*, after 0.70.0). As landed,
+a table was advised first and each 2 MiB of it faulted in by its first
+write, as slots filled, so the ring's growth under a burst and each ring's
+connection table at its first accept faulted huge pages in while the server
+served. Under THP defrag `madvise` (Ubuntu 24.04's) such a fault compacts
+memory synchronously. On a 1 vCPU, 2 GB KVM guest holding 300,000
+connections with 100 to 180 MB free, a server built with 0.70.0 showed 51 to
+63 `compact_stall` per 5-minute run against 0 on 0.69.0, nearly all failed,
+`thp_fault_fallback` 15 to 18 against `thp_fault_alloc` 1 to 10, and scored
+270,000 users against 0.69.0's 300,000: its one event-loop thread stalled on
+each compaction. Now `nish_huge_alloc` commits a table whole
+(`MADV_POPULATE_WRITE`) before it advises it, so no fault ever comes in an
+advised range: on 4 KiB pages under THP `madvise` (or huge ones `always`
+finds free without compaction), which `khugepaged` collapses later on its
+own thread. A table made where the program asks for memory up front (the
+listener's first ring, `NET_RING_RESERVE`, `--sandbox`'s premade rings) is
+advised first and committed after, on huge pages at once, any compaction
+inside that call. `NISH_HUGE_PAGES=eager` treats every table that way and
+`NISH_HUGE_PAGES=0` puts none on huge pages. NURING-69 has the checks.
+
+The same run, 5 interleaved rounds at 250,000 connections, with designs
+`ring-eager` and `ring-off` (`NISH_HUGE_PAGES=eager` and `=0`) beside `ring`,
+its copy, and `ref`, the build before this change (`08fccf34`); the medians,
+and [`docs/BENCHMARKS.md`](BENCHMARKS.md#huge-pages-that-never-stall-a-server)
+has the ranges:
+
+| THP | design | ring-layer dTLB misses a request | process cycles a request | AnonHugePages MiB | RSS MiB |
+| --- | --- | --- | --- | --- | --- |
+| `madvise` | ring | 0.59 | 11,942 | 4.0 | 88.1 |
+| `madvise` | ring-copy | 0.59 | 12,045 | 4.0 | 87.4 |
+| `madvise` | ring-eager | 0.33 | 11,879 | 40.0 | 88.5 |
+| `madvise` | ring-off | 0.62 | 11,898 | 0.0 | 83.3 |
+| `madvise` | ref | 0.31 | 12,068 | 40.0 | 88.4 |
+| `always` | ring | 0.32 | 12,039 | 42.0 | 88.5 |
+| `always` | ring-copy | 0.29 | 11,860 | 42.0 | 88.7 |
+| `always` | ref | 0.35 | 11,909 | 42.0 | 88.6 |
+
+Under `always` the tables are huge pages at once, as before. Under `madvise`
+the bench reserves nothing, so only the first ring's buffers and per-slot
+block (4 MiB) are huge; the other rings and every connection table, made
+while connections arrive, stay on 4 KiB pages for the whole run, which
+`khugepaged` on this desktop did not reach, and the ring layer's misses are
+`ring-off`'s (0.59 against 0.62), not `ref`'s (0.31). `ring-eager` keeps
+them (0.33). The process's cycles a request are inside the noise in every
+design, as they were when the change landed. Sampling the server's
+`/proc/<pid>/smaps` every 100 ms through the ramp to 250,000 connections,
+in two rounds (one for `ring`), `ref` faulted 20.0 and 18.0 MiB of advised
+memory in after it started listening, with up to 12.0 MiB advised and not
+yet resident at once; `ring` and `ring-off` left none advised and not
+resident at any sample. `ring-eager` left none either, but its tables made
+during the ramp were faulted in inside the call that made them, which
+100 ms samples cannot see: that is the compaction `eager` accepts.
+
 ## 6. The sandbox
 
 ### 6.1 Today

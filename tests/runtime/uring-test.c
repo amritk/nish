@@ -125,9 +125,13 @@
  *  - `huge`: `nish_huge_alloc`, which backs a ring's receive buffers and
  *    per-slot block and runtime-net.c's connection tables. A table under
  *    2 MiB is calloc's, as before. A larger one is its own mapping, aligned
- *    to 2 MiB and rounded up to whole 2 MiB pages, zeroed; touching one
- *    byte of it commits one page, never the whole table; where THP is not
- *    `never`, that page is a huge one. With MADV_HUGEPAGE refused (EINVAL,
+ *    to 2 MiB and rounded up to whole 2 MiB pages, zeroed, every page of it
+ *    resident when the call returns and only then advised MADV_HUGEPAGE: no
+ *    MADV_POPULATE_WRITE finds a page missing in a range already advised,
+ *    the fault that compacts memory under THP defrag `madvise`. A refused
+ *    commit leaves the table unadvised. NISH_HUGE_PAGES=0 makes it
+ *    calloc's; NISH_HUGE_PAGES=eager advises it and then commits it, on
+ *    huge pages at once where THP is on. With every advice refused (EINVAL,
  *    as a kernel without THP answers) and in a process whose THP is off
  *    (PR_SET_THP_DISABLE, as `never` leaves it) the table is the same and
  *    usable, on 4 KiB pages. A free leaves nothing mapped, and a size that
@@ -277,14 +281,22 @@ static int test_accept_res(int res) {
   return res;
 }
 
-/* The errno `reserve` has the prefault's madvise answer, or 0 to pass it on. */
-static int madvise_errno;
+/* The errno `reserve` has the prefault's madvise answer, or 0 to pass it on;
+ * with `madvise_only` set, only that advice is answered so (`huge`). */
+static int madvise_errno, madvise_only;
+/* `huge`: the MADV_POPULATE_WRITEs that found a page not yet resident in a
+ * range already advised MADV_HUGEPAGE, the fault that compacts memory under
+ * THP defrag `madvise` (NURING-69). */
+static int ut_advised_faults, ut_track_advised;
+static int advised_at(const void *p);
+static int resident(const void *p, size_t len);
 
 static int test_madvise(void *p, size_t len, int advice) {
-  if (madvise_errno) {
+  if (madvise_errno && (!madvise_only || advice == madvise_only)) {
     errno = madvise_errno;
     return -1;
   }
+  if (ut_track_advised && advice == 23 && advised_at(p) == 1 && !resident(p, len)) ut_advised_faults++;
   return madvise(p, len, advice);
 }
 
@@ -1801,7 +1813,7 @@ static int reserve(void) {
    * within rings_max, and the ring it took stays. */
   struct ur_ring *pr;
   struct ur_sizes z = {s->slots, s->buf_count, s->buf_size, s->sq_entries, s->cq_entries};
-  if (ur_make_ring(&z, 0, &pr) < 0) return fail("a ring for the pool");
+  if (ur_make_ring(&z, 0, 0, &pr) < 0) return fail("a ring for the pool");
   int made = ur_pool.made, pn = ur_pool.n, pnext = ur_pool.next;
   ur_pool.made = 1;
   ur_pool.n = 1;
@@ -3457,49 +3469,125 @@ static int thp_on(void) {
   return strstr(b, "[never]") ? 0 : 1;
 }
 
+/* 1 when the mapping holding `p` is advised MADV_HUGEPAGE (`hg` in its
+ * VmFlags), 0 when it is not, -1 when /proc/self/smaps has none. */
+static int advised_at(const void *p) {
+  FILE *f = fopen("/proc/self/smaps", "r");
+  if (!f) return -1;
+  char line[512];
+  int in = 0, found = -1;
+  while (fgets(line, sizeof line, f)) {
+    unsigned long lo, hi;
+    if (sscanf(line, "%lx-%lx ", &lo, &hi) == 2) {
+      in = lo <= (unsigned long)(uintptr_t)p && (unsigned long)(uintptr_t)p < hi;
+      continue;
+    }
+    if (in && strncmp(line, "VmFlags:", 8) == 0) {
+      found = strstr(line, " hg") != NULL;
+      break;
+    }
+  }
+  fclose(f);
+  return found;
+}
+
+/* A child that makes a 5.5 MiB table, a `now` one or not, with
+ * NISH_HUGE_PAGES set to `mode` and exits with what it found: 0 as `want`
+ * says (0 calloc's, 1 advised and then committed), or the failed step. */
+static int huge_child(const char *mode, int now, int want) {
+  pid_t child = fork();
+  if (child < 0) return -1;
+  if (child == 0) {
+    setenv("NISH_HUGE_PAGES", mode, 1);
+    size_t map = 1, len = (size_t)65536 * 88;
+    ut_advised_faults = 0;
+    uint8_t *q = nish_huge_alloc(65536, 88, &map, now);
+    if (!q) _exit(2);
+    if (want == 0) _exit(map == 0 ? 0 : 3); /* off: calloc's, as before 0.70 */
+    if (map != (size_t)6 << 20 || !huge_shape(q, len, map)) _exit(4);
+    if (!resident(q, map)) _exit(5);
+    if (advised_at(q) != 1) _exit(6);
+    /* eager advises first and then commits, so its commit is the one fault
+       in an advised range; and where THP is on its pages are huge at once. */
+    if (ut_advised_faults != 1) _exit(7);
+    if (thp_on() == 1 && smaps_kb(q, "AnonHugePages") < 2048) _exit(8);
+    nish_huge_free(q, map);
+    _exit(0);
+  }
+  int st = 0;
+  if (waitpid(child, &st, 0) != child || !WIFEXITED(st)) return -1;
+  return WEXITSTATUS(st);
+}
+
 static int huge(void) {
   size_t map = 1;
+  ut_track_advised = 1;
   /* Under 2 MiB: calloc's, zeroed, freed by free. */
-  uint8_t *p = nish_huge_alloc(16384, 88, &map);
+  uint8_t *p = nish_huge_alloc(16384, 88, &map, 0);
   if (!p || map != 0) return fail("a table of 1.4 MiB was not calloc's");
   for (size_t i = 0; i < 16384 * 88; i++)
     if (p[i]) return fail("a calloc'd table was not zero");
   nish_huge_free(p, map);
 
-  /* 65,536 connection records, 5.5 MiB: three aligned huge pages. */
+  /* 65,536 connection records, 5.5 MiB: three aligned huge pages, every
+     page of them resident before the call returns, and only then advised,
+     so no later write faults in an advised range. */
   size_t len = (size_t)65536 * 88;
-  p = nish_huge_alloc(65536, 88, &map);
+  ut_advised_faults = 0;
+  p = nish_huge_alloc(65536, 88, &map, 0);
   if (map != (size_t)6 << 20 || !huge_shape(p, len, map))
     return fail("a 5.5 MiB table was not 6 MiB at a 2 MiB boundary, all zero");
-  /* Reading it above faulted in only the zero page; one write commits one
-     page of it, at most 2 MiB, not the table. */
-  nish_huge_free(p, map);
-  p = nish_huge_alloc(65536, 88, &map);
-  if (!p || map != (size_t)6 << 20) return fail("a second 5.5 MiB table");
-  p[100] = 1;
-  long rss = smaps_kb(p, "Rss"), anon = smaps_kb(p, "AnonHugePages");
-  if (rss < 0 || rss > 2048) {
-    fprintf(stderr, "uring-test: one byte written made %ld kB of a 6 MiB table resident\n", rss);
-    return fail("a write committed more than the one page it touched");
-  }
+  if (!resident(p, map)) return fail("a 5.5 MiB table was not committed whole when it was made");
+  int adv = advised_at(p);
+  if (adv == 0) return fail("a committed 5.5 MiB table was not advised MADV_HUGEPAGE");
+  if (ut_advised_faults != 0) return fail("a table was faulted in after it was advised MADV_HUGEPAGE");
   int on = thp_on();
-  if (on == 1 && anon != 2048) {
-    fprintf(stderr, "uring-test: THP is on and the written page has %ld kB of huge pages, not 2048\n", anon);
-    return fail("an advised table was not backed by a huge page");
-  }
-  printf("huge: THP %s, the written page %ld kB resident, %ld kB of it huge\n", on == 1 ? "on" : on == 0 ? "never" : "unknown", rss, anon);
+  printf("huge: THP %s, a 6 MiB table %s, %ld kB of it huge at once\n", on == 1 ? "on" : on == 0 ? "never" : "unknown",
+         adv == 1 ? "advised" : "unread", smaps_kb(p, "AnonHugePages"));
   nish_huge_free(p, map);
   if (!unmapped(p, map)) return fail("a freed table was still mapped");
 
-  /* MADV_HUGEPAGE refused, as a kernel without THP answers: the same table,
+  /* A commit refused (ENOMEM; EINVAL before Linux 5.14): the same table, never
+     advised, so it faults in 4 KiB at a time as calloc's did. */
+  madvise_errno = ENOMEM;
+  madvise_only = 23;
+  p = nish_huge_alloc(65536, 88, &map, 0);
+  madvise_errno = 0;
+  madvise_only = 0;
+  if (map != (size_t)6 << 20 || !huge_shape(p, len, map)) return fail("with the commit refused, a 5.5 MiB table was not the same");
+  if (advised_at(p) == 1) return fail("a table whose commit was refused was advised MADV_HUGEPAGE");
+  memset(p, 0xab, len);
+  nish_huge_free(p, map);
+
+  /* Every advice refused, as a kernel without THP answers: the same table,
      on whatever pages the kernel gives. */
   madvise_errno = EINVAL;
-  p = nish_huge_alloc(65536, 88, &map);
+  p = nish_huge_alloc(65536, 88, &map, 0);
   madvise_errno = 0;
   if (map != (size_t)6 << 20 || !huge_shape(p, len, map)) return fail("with the advice refused, a 5.5 MiB table was not the same");
   memset(p, 0xab, len);
   if (p[len - 1] != 0xab) return fail("with the advice refused, a table did not keep what was written");
   nish_huge_free(p, map);
+
+  /* A `now` table, by default: advised, then committed, huge at once where
+     THP is on. NISH_HUGE_PAGES=eager does that to a table made on demand,
+     and NISH_HUGE_PAGES=0 makes even a `now` table calloc's. In children,
+     since the variable is read at each table. */
+  int rc = huge_child("", 1, 1);
+  if (rc != 0) {
+    fprintf(stderr, "uring-test: the default child's `now` table exited %d\n", rc);
+    return fail("a `now` table was not advised, then committed, on huge pages where THP is on");
+  }
+  rc = huge_child("eager", 0, 1);
+  if (rc != 0) {
+    fprintf(stderr, "uring-test: the NISH_HUGE_PAGES=eager child exited %d\n", rc);
+    return fail("with NISH_HUGE_PAGES=eager a table was not advised, then committed, on huge pages where THP is on");
+  }
+  rc = huge_child("0", 1, 0);
+  if (rc != 0) {
+    fprintf(stderr, "uring-test: the NISH_HUGE_PAGES=0 child exited %d\n", rc);
+    return fail("with NISH_HUGE_PAGES=0 a 5.5 MiB table was not calloc's");
+  }
 
   /* A process whose THP is off, as `never` leaves it: no huge page, the same
      table. In a child, since the setting outlives this mode. */
@@ -3507,10 +3595,10 @@ static int huge(void) {
   if (child < 0) return fail("fork");
   if (child == 0) {
     if (prctl(PR_SET_THP_DISABLE, 1, 0, 0, 0) != 0) _exit(SKIP);
-    uint8_t *q = nish_huge_alloc(65536, 88, &map);
+    uint8_t *q = nish_huge_alloc(65536, 88, &map, 0);
     if (map != (size_t)6 << 20 || !huge_shape(q, len, map)) _exit(2);
     memset(q, 0xcd, len);
-    if (smaps_kb(q, "AnonHugePages") != 0) _exit(3);
+    if (smaps_kb(q, "AnonHugePages") > 0) _exit(3);
     nish_huge_free(q, map);
     _exit(unmapped(q, map) ? 0 : 4);
   }
@@ -3522,7 +3610,7 @@ static int huge(void) {
   }
 
   /* A count times a size past SIZE_MAX is refused, as calloc refuses it. */
-  if (nish_huge_alloc(SIZE_MAX / 8, 16, &map) != NULL || map != 0) return fail("an overflowing size was not refused");
+  if (nish_huge_alloc(SIZE_MAX / 8, 16, &map, 0) != NULL || map != 0) return fail("an overflowing size was not refused");
 
   /* A wide ring: its receive buffers (1,024 of 2 KiB) and its per-slot block
      (65,536 slots of 32 bytes) are each one aligned 2 MiB page. */
@@ -3534,7 +3622,7 @@ static int huge(void) {
   if (nish_uring_probe() > 0) {
     struct ur_sizes z = {65536, UR_BUF_COUNT_DEFAULT, UR_BUF_SIZE_DEFAULT, UR_SQ_DEFAULT, UR_CQ_DEFAULT};
     struct ur_ring *r;
-    int rc = ur_make_ring(&z, 0, &r);
+    int rc = ur_make_ring(&z, 0, 0, &r);
     if (rc == -EMFILE || rc == -ENFILE || rc == -ENOMEM) {
       printf("huge: no wide ring (%d), its tables unchecked\n", rc);
     } else if (rc < 0) {
@@ -3544,6 +3632,8 @@ static int huge(void) {
           ((uintptr_t)r->sl & (NISH_HUGE - 1)) || (uint8_t *)r->parked != (uint8_t *)r->sl + 65536 * sizeof *r->sl ||
           r->mlist != r->parked + 65536)
         return fail("a wide ring's buffers and per-slot block were not one aligned 2 MiB page each");
+      if (!resident(r->bufs, NISH_HUGE) || !resident(r->sl, NISH_HUGE) || ut_advised_faults != 0)
+        return fail("a wide ring's buffers and per-slot block were not committed before they were advised");
       ur_free_ring(r);
     }
   }
