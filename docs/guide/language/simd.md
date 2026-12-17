@@ -352,8 +352,8 @@ export const main = (): i32 => {
 
 That prints `7.5`. Each sum still adds its own elements in source order, so
 LLVM may put the four in vector lanes without changing a result, and the loop
-runs SUMX64 faster than one accumulator on x86-64 and SUMA64 on AArch64,
-as fast as the `loadF64x2` rewrite above. An `f32[]` sum gains SUMX32 and
+runs 3.8x faster than one accumulator on x86-64 and SUMA64 on AArch64,
+as fast as the `loadF64x2` rewrite above. An `f32[]` sum gains 3.8x and
 SUMA32. The total can differ in its last bits from a one-accumulator loop's,
 as the `nish:simd` rewrite's can. Write the condition `i < n - 3`, not
 `i + 3 < n`: the addition is checked for overflow on every pass, and that exit
@@ -384,7 +384,7 @@ export const main = (): i32 => {
 };
 ```
 
-That prints `12`, and the guarded loop runs REVX faster on x86-64 and REVA
+That prints `12`, and the guarded loop runs 3.6x faster on x86-64 and REVA
 on AArch64. The
 [IR cookbook](https://github.com/amritk/nish/blob/main/docs/IR_COOKBOOK.md#a-reverse-loop-one-guard-before-it) shows
 the IR with and without the guard.
@@ -414,12 +414,12 @@ export const main = (): i32 => {
 };
 ```
 
-That prints `15`, and the loop runs STENX faster on x86-64 and STENA on
+That prints `15`, and the loop runs 2.3x faster on x86-64 and STENA on
 AArch64 than the same loop bounded `i + 1 < n`.
 
 A loop that counts up over several arrays, such as `out[i] = a[i] + b[i]`,
 needs none of this. LLVM runs its vector body up to the shortest of the
 arrays' lengths, after a run-time check that they do not overlap, and leaves
 the bounds checks to the scalar loop that finishes it. A guard before that loop
-measured ADDGX on x86-64, and splitting it into chunks of 64 elements, each
-with its own guard, made it slower, at ADDCX.
+measured 1.0x on x86-64, and splitting it into chunks of 64 elements, each
+with its own guard, made it slower, at 0.8x.

@@ -2801,6 +2801,64 @@ names, #561 pins two, a reach too short for `k`
 indexing another, has no golden: the unguarded control in §3.2.1 shows the
 four checks stay, and the plan adds the golden as its first stage.
 
+**S17: the loop recipe, measured.** `bench/reduce-recipe.ts` times each loop
+shape against the form it would replace, in one binary with the rows rotated
+round by round, and `bench/reduce-recipe.mjs` reads the `-O2` IR of every
+kernel (each marked `noinline`, so clang keeps it apart) for its vector types
+and panic calls. S16 has not shipped, so every row is the default build's
+strict IEEE order; once it ships, the float rows below hold under
+`--strict-float`, and the others everywhere. The bench is the one merged in
+#PR; each table gives the fastest round and the median, in ms, and the ratio
+at the minimum, with the rows' copy of themselves as the A-vs-A band.
+
+x86-64, Intel(R) Xeon(R) Processor @ 2.30GHz, Ubuntu clang 18.1.3: 24 rounds
+of 4 for the sum and add rows and 21 of 3 for the reverse and stencil rows,
+after one warm-up, two samples.
+
+| Row | Form | Sample 1 min / median | Sample 2 min / median | Over the replaced form, min |
+| --- | --- | --- | --- | --- |
+| f64 sum | one accumulator | 425.3 / 438.2 | 425.0 / 432.6 | |
+| f64 sum | four accumulators | 110.1 / 113.9 | 109.7 / 112.7 | 3.86x, 3.88x |
+| f64 sum | `f64x2` | 109.4 / 112.5 | 109.5 / 112.5 | 3.89x, 3.88x |
+| f32 sum | one accumulator | 427.0 / 434.8 | 425.0 / 432.9 | |
+| f32 sum | four accumulators | 109.9 / 114.1 | 110.7 / 113.9 | 3.89x, 3.84x |
+| f32 sum | `f32x4` | 104.2 / 107.0 | 104.6 / 108.3 | 4.10x, 4.06x |
+| forward add | checked | 73.7 / 75.8 | 72.7 / 79.8 | |
+| forward add | guard before | 71.2 / 75.4 | 71.5 / 78.5 | 1.04x, 1.02x |
+| forward add | chunks of 64 | 90.7 / 94.8 | 89.5 / 93.9 | 0.81x, 0.81x |
+| reverse | checked | 223.1 / 234.6 | 222.1 / 236.0 | |
+| reverse | guard before | 61.9 / 65.4 | 61.1 / 64.6 | 3.60x, 3.63x |
+| stencil | `i + 1 < n` | 166.7 / 170.9 | 166.0 / 171.1 | |
+| stencil | `i < n - 1` | 71.2 / 75.8 | 71.0 / 75.8 | 2.34x, 2.34x |
+
+The A-vs-A band at the minimum was 0.97x to 1.00x in both samples (the add
+row's copy, 0.98x and 0.97x, the widest).
+
+AARCH64-PLACEHOLDER
+
+The IR verdicts were the same in every sample. The one-accumulator sums,
+the checked reverse loop and the `i + 1 < n` stencil hold no vector type; the
+four-accumulator sums, `f64x2`, `f32x4`, the guarded reverse loop and the
+`i < n - 1` stencil hold one and no panic call. The checked forward add is
+already vectorised: its trip count is the `umin` of the lengths, behind a
+`vector.memcheck` overlap test, with its two bounds checks left in the scalar
+loop that finishes it. That is why a guard before it gains nothing, and the
+chunked form, whose per-chunk guard the bounds prover does not credit (its
+inner indexes stay NL9007), keeps five panic calls and loses a fifth of the
+speed. A neighbour read bounded `i + 1 < n` and a four-wide step bounded
+`i + 3 < n` each add an overflow-checked addition to every pass, an exit that
+keeps the loop scalar; `i < n - 1` and `i < n - 3` compute the bound once.
+
+So the recipe clears the 1.5x bar for four accumulators (and the
+`f64x2`/`f32x4` forms it matches), one guard before a loop that counts down,
+and a bound written `i < n - c`. The chunked loop and the guard before a
+forward loop miss it and are measured, not recommended. An integer sum keeps
+its overflow exit and is outside this stage. The guide's "Writing loops that
+vectorise" section and the cookbook's reverse-loop entry quote these figures,
+and the `tests/run.js` check "reduce-recipe: after opt -O2 each recommended
+loop holds a vector and no panic call, and each form it replaces holds no
+vector" pins the IR verdicts.
+
 S0 comes first, because every later bar is a ratio against it. S1 comes before
 S3 because it is cheaper, withdraws nothing, and is aimed at the gap that was
 measured. S2 is independent and can be taken at any point after S0. S3 waits
