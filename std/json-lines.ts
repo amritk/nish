@@ -59,7 +59,7 @@
 
 import { indexOfByte, skipBlank } from "nish/bytes"
 import { JsonLimits, JsonTokenizer } from "nish/json-tokenizer"
-import { parallelFrom } from "nish/threads"
+import { parallelMap } from "nish/threads"
 
 /** The newline that ends a record, `\n`. */
 const JSON_LINES_NEWLINE: u8 = 10
@@ -129,7 +129,13 @@ const JSON_LINES_GROUP: i32 = 32
 export const jsonLinesCheck = (src: u8[], spans: i32[]): i32[] => {
   const records: i32 = toI32(spans.length) / 2
   const groups: i32 = records / JSON_LINES_GROUP + (records % JSON_LINES_GROUP > 0 ? 1 : 0)
-  const parts: i32[][] = parallelFrom(groups, (g): i32[] => {
+  // The group numbers, mapped rather than counted out with `parallelFrom`:
+  // its array's length is a parameter the prover cannot bound below.
+  const ids: i32[] = []
+  for (let g: i32 = 0; g < groups; g++) {
+    ids.push(g)
+  }
+  const parts: i32[][] = parallelMap(ids, (g: i32): i32[] => {
     const codes: i32[] = []
     const t = new JsonTokenizer(src, 0, 0, new JsonLimits())
     const pairs: i32 = toI32(spans.length) / 2
