@@ -15,7 +15,7 @@ import {
   dnsParseHosts,
   dnsParseResolvConf,
 } from "nish/net/dns-config"
-import { DNS_ADDRESS_BYTES, DNS_TYPE_A, DNS_TYPE_AAAA } from "nish/net/dns-message"
+import { DNS_ADDRESS_BYTES, DNS_ERR_ARGUMENT, DNS_TYPE_A, DNS_TYPE_AAAA } from "nish/net/dns-message"
 import { Suite } from "nish/testing"
 
 const HEX: string = "0123456789abcdef"
@@ -296,6 +296,66 @@ export const main = (): number => {
   t.eqI32("hosts: max stops the search", dnsHostsFind(hosts, "web", DNS_TYPE_A, 80, one, 1), 1)
   t.eqStr("hosts: max 1 keeps the first", toHex(one, 0, DNS_ADDRESS_BYTES), "00000000000000000000ffffc000020a0050")
   t.eqI32("hosts: max 0 writes none", dnsHostsFind(hosts, "web", DNS_TYPE_A, 80, one, 0), 0)
+
+  // --- arguments a caller computes ---------------------------------------------
+  const lit: u8[] = ascii("10.0.0.1")
+  const litOut: u8[] = new Array<u8>(DNS_ADDRESS_BYTES)
+  t.eqBool("argument: a literal window from -1", dnsParseAddress(lit, -1, 8, litOut, 0, 53), false)
+  t.eqBool("argument: a literal window past the array", dnsParseAddress(lit, 1, 8, litOut, 0, 53), false)
+  t.eqBool("argument: a literal of negative length", dnsParseAddress(lit, 0, -1, litOut, 0, 53), false)
+  t.eqBool("argument: at with no room for an address", dnsParseAddress(lit, 0, 8, litOut, 1, 53), false)
+  t.eqBool("argument: a negative at", dnsParseAddress(lit, 0, 8, litOut, -1, 53), false)
+  t.eqBool("argument: a port of 0x10000", dnsParseAddress(lit, 0, 8, litOut, 0, 0x10000), false)
+  t.eqBool("argument: the same literal parses after them", dnsParseAddress(lit, 0, 8, litOut, 0, 53), true)
+  const confText: u8[] = ascii("nameserver 10.0.0.1\n")
+  const argConfig: DnsConfig = new DnsConfig()
+  t.eqBool("argument: a resolv.conf window past the array", dnsParseResolvConf(confText, 1, toI32(confText.length), argConfig), false)
+  t.eqBool("argument: a resolv.conf window from -1", dnsParseResolvConf(confText, -1, 4, argConfig), false)
+  t.eqI32("argument: a refused resolv.conf leaves the table as it was", argConfig.serverCount, 0)
+  t.eqBool("argument: the whole resolv.conf parses", dnsParseResolvConf(confText, 0, toI32(confText.length), argConfig), true)
+  t.eqI32("argument: and keeps its server", argConfig.serverCount, 1)
+  const hostsText: u8[] = ascii("10.0.0.2 web\n")
+  const argHosts: DnsHosts = new DnsHosts()
+  t.eqBool("argument: a hosts window past the array", dnsParseHosts(hostsText, 0, toI32(hostsText.length) + 1, argHosts), false)
+  t.eqBool("argument: a hosts window of negative length", dnsParseHosts(hostsText, 0, -1, argHosts), false)
+  t.eqBool("argument: the whole hosts file parses", dnsParseHosts(hostsText, 0, toI32(hostsText.length), argHosts), true)
+  const two: u8[] = new Array<u8>(2 * DNS_ADDRESS_BYTES)
+  t.eqI32("argument: a qtype that is neither A nor AAAA", dnsHostsFind(argHosts, "web", 5, 80, two, 2), DNS_ERR_ARGUMENT)
+  t.eqI32("argument: a max past out's room", dnsHostsFind(argHosts, "web", DNS_TYPE_A, 80, two, 3), DNS_ERR_ARGUMENT)
+  t.eqI32("argument: a negative max", dnsHostsFind(argHosts, "web", DNS_TYPE_A, 80, two, -1), DNS_ERR_ARGUMENT)
+  t.eqI32("argument: a port of 0x10000", dnsHostsFind(argHosts, "web", DNS_TYPE_A, 0x10000, two, 2), DNS_ERR_ARGUMENT)
+  t.eqI32("argument: a negative port", dnsHostsFind(argHosts, "web", DNS_TYPE_A, -1, two, 2), DNS_ERR_ARGUMENT)
+  t.eqI32("argument: the same find answers after them", dnsHostsFind(argHosts, "web", DNS_TYPE_A, 80, two, 2), 1)
+
+  // A table whose arrays or counts were changed by hand answers a code, never an index past an array.
+  const handEntries: DnsHosts = new DnsHosts()
+  dnsParseHosts(hostsText, 0, toI32(hostsText.length), handEntries)
+  handEntries.nameEntry = new Array<i32>(0)
+  t.eqI32("hand-changed hosts: nameEntry shorter than nameCount", dnsHostsFind(handEntries, "web", DNS_TYPE_A, 80, two, 2), DNS_ERR_ARGUMENT)
+  const handEntry: DnsHosts = new DnsHosts()
+  dnsParseHosts(hostsText, 0, toI32(hostsText.length), handEntry)
+  handEntry.nameEntry[0] = 300
+  t.eqI32("hand-changed hosts: an entry past DNS_HOSTS_MAX_ENTRIES", dnsHostsFind(handEntry, "web", DNS_TYPE_A, 80, two, 2), DNS_ERR_ARGUMENT)
+  const handAddresses: DnsHosts = new DnsHosts()
+  dnsParseHosts(hostsText, 0, toI32(hostsText.length), handAddresses)
+  handAddresses.addresses = new Array<u8>(4)
+  t.eqI32("hand-changed hosts: addresses with no room for the entry", dnsHostsFind(handAddresses, "web", DNS_TYPE_A, 80, two, 2), DNS_ERR_ARGUMENT)
+  const handStart: DnsHosts = new DnsHosts()
+  dnsParseHosts(hostsText, 0, toI32(hostsText.length), handStart)
+  handStart.nameStart[0] = -1
+  t.eqI32("hand-changed hosts: a name start of -1", dnsHostsFind(handStart, "web", DNS_TYPE_A, 80, two, 2), DNS_ERR_ARGUMENT)
+
+  // Arrays replaced with shorter ones drop what does not fit, and count it.
+  const shortHosts: DnsHosts = new DnsHosts()
+  shortHosts.nameStart = new Array<i32>(0)
+  t.eqBool("replaced hosts arrays: the file still parses", dnsParseHosts(hostsText, 0, toI32(hostsText.length), shortHosts), true)
+  t.eqI32("replaced hosts arrays: the name is dropped", shortHosts.nameCount, 0)
+  t.eqI32("replaced hosts arrays: and counted", shortHosts.droppedNames, 1)
+  const shortSearch: DnsConfig = new DnsConfig()
+  shortSearch.searchStart = new Array<i32>(0)
+  resolv("search a.example\n", shortSearch)
+  t.eqI32("replaced search arrays: the domain is dropped", shortSearch.searchCount, 0)
+  t.eqI32("replaced search arrays: and counted", shortSearch.droppedSearch, 1)
 
   // A name of 253 bytes is kept; one of 254 is dropped and counted.
   hostsOf("10.0.0.1 " + repeat("a", 253) + " " + repeat("b", 254) + " " + repeat("c", 253) + ".\n", hosts)
