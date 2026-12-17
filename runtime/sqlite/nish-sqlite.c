@@ -1319,10 +1319,9 @@ static void shape_empty(nishsqlite_shape *s) {
  * thread's own, like the tables, so a handle from another thread still
  * names nothing here. While it holds no cursor the
  * handle is 0, which no live cursor has and whose cursor is NULL, so the
- * compare alone refuses 0. A cursor entry's miss sets it too
- * (`cursor_refresh`): to a live handle for good, or to a handle that names
- * nothing and NULL for one run of the entry, with the pair before it put
- * back after. */
+ * compare alone refuses 0. A miss sets it only to a handle its slot check
+ * finds live (`cursor_slot`): a handle that names nothing leaves it as it
+ * was. */
 static NISH_TLS int32_t nishsqlite_last_h;
 static NISH_TLS nishsqlite_cursor *nishsqlite_last_cur;
 
@@ -1347,23 +1346,34 @@ static void cursors_invalidate(nishsqlite_conn *c) {
   sqlite3_mutex_leave(mx);
 }
 
-/* The cursor `h` names, or NULL: the one check a cursor call makes. A cursor
- * whose read has ended, by whatever route, is already gone from its slot,
- * because every route invalidates the connection's cursors as it ends the read
- * (`nishsqlite_rolled_back`), so a live slot is a cursor inside its read. The
- * handle used last is answered from the cache; any other goes through its
- * slot, and a live one becomes the cached pair. */
-static __attribute__((noinline)) nishsqlite_cursor *cursor_lookup(int32_t h) {
-  nishsqlite_slot *s = slot_of(&nishsqlite_cursors, h);
-  if (s == NULL) return NULL;
+/* The cursor `h` names, or NULL, by its slot, for a handle that missed the
+ * cached pair: a live one becomes the pair. A cursor whose read has ended, by
+ * whatever route, is already gone from its slot, because every route
+ * invalidates the connection's cursors as it ends the read
+ * (`nishsqlite_rolled_back`), so a live slot is a cursor inside its read.
+ * It is `slot_of`'s check without its `h <= 0` test, which the generation
+ * compare makes: a negative handle's `h >> 16` is negative and no slot's
+ * generation is, and handle 0 indexes slot 0, never handed out, whose
+ * generation is 0 and whose object is NULL. Inline in every entry, it makes
+ * the miss about 18 instructions with no call, where an outlined miss
+ * called a refresh and then ran the entry again. */
+static inline __attribute__((always_inline)) nishsqlite_cursor *cursor_slot(int32_t h) {
+  int32_t i = h & NISH_SQLITE_INDEX;
+  if (i >= nishsqlite_cursors.len) return NULL;
+  nishsqlite_slot *s = &nishsqlite_cursors.at[i];
+  nishsqlite_cursor *p = s->p;
+  if (s->gen != (h >> 16) || p == NULL) return NULL;
   nishsqlite_last_h = h;
-  nishsqlite_last_cur = s->p;
-  return s->p;
+  nishsqlite_last_cur = p;
+  return p;
 }
 
+/* The cursor `h` names, or NULL: the one check a cursor call makes. The
+ * handle used last is answered from the cache; any other goes through its
+ * slot (`cursor_slot`). */
 static inline nishsqlite_cursor *cursor_of(int32_t h) {
   if (__builtin_expect(h == nishsqlite_last_h, 1)) return nishsqlite_last_cur;
-  return cursor_lookup(h);
+  return cursor_slot(h);
 }
 
 /* Runs the adapter's own SQL, which the authorizer lets through unwatched. */
@@ -1938,16 +1948,12 @@ static int32_t unlocked_cursor_seek(nishsqlite_cursor *cur, int32_t op) {
   return moved(cur, SQLITE_OK, !sqlite3BtreeEof(cur->bt));
 }
 
-/* `preserve_most` and `musttail` where the target has them: x86-64 and
- * AArch64 do; wasm32 ignores the first and refuses the second without its
- * tail-call feature, so there the slow paths save registers as any call does
- * and the miss calls the entry again with a plain call. */
+/* `preserve_most` where the target has it: x86-64 and AArch64 do; wasm32
+ * ignores it, so there the slow paths save registers as any call does. */
 #if defined(__clang__) && (defined(__x86_64__) || defined(__aarch64__))
 #define NISH_PRESERVE_MOST __attribute__((preserve_most))
-#define NISH_MUSTTAIL __attribute__((musttail))
 #else
 #define NISH_PRESERVE_MOST
-#define NISH_MUSTTAIL
 #endif
 
 /* The current cell parsed, as sqlite3BtreeIntegerKey and
@@ -2649,60 +2655,13 @@ static sqlite3_mutex *conn_mutex(int32_t h) {
   sqlite3_mutex_leave(mx_);                   \
   return r_
 
-/* The pair a cursor entry's miss set aside for a handle that names nothing,
- * kept here while the entry runs again on it (`cursor_refresh`). */
-static NISH_TLS int32_t nishsqlite_kept_h;
-static NISH_TLS nishsqlite_cursor *nishsqlite_kept_cur;
-
-/* Makes `h` the cached pair once it missed the cache, so the entry run again
- * on it hits: 1 when `h` names a live cursor, now the pair for good, or else
- * 0, with the pair set to `h` and NULL for that one run, so the entry reads
- * `cur` NULL, the answer for a handle that names nothing, and the pair before
- * it set aside for `cursor_unrefresh` to put back: a handle that names
- * nothing displaces no cached cursor. Both save every register they use
- * (`preserve_most`, where the target has it), so their callers keep their
- * arguments where they are across the call; `cursor_refresh` makes
- * `slot_of`'s checks by hand, the generation before the pointer, an order
- * that leaves it one register to save where `slot_of`'s took three. */
-static __attribute__((noinline, cold)) NISH_PRESERVE_MOST int32_t cursor_refresh(int32_t h) {
-  int32_t i = h & NISH_SQLITE_INDEX;
-  if (h > 0 && i < nishsqlite_cursors.len) {
-    nishsqlite_slot *s = &nishsqlite_cursors.at[i];
-    if (s->gen == (h >> 16) && s->p != NULL) {
-      nishsqlite_last_h = h;
-      nishsqlite_last_cur = s->p;
-      return 1;
-    }
-  }
-  nishsqlite_kept_h = nishsqlite_last_h;
-  nishsqlite_kept_cur = nishsqlite_last_cur;
-  nishsqlite_last_h = h;
-  nishsqlite_last_cur = NULL;
-  return 0;
-}
-
-static __attribute__((noinline, cold)) NISH_PRESERVE_MOST void cursor_unrefresh(void) {
-  nishsqlite_last_h = nishsqlite_kept_h;
-  nishsqlite_last_cur = nishsqlite_kept_cur;
-}
-
 /* A cursor entry `name`, which runs `call` on the cursor `h` names (`cur`)
- * under its mutex. The handle used last is answered in the entry itself;
- * any other goes to `name##_miss`, which refreshes it and calls the entry
- * again, now a hit. Keeping every call out of the entry leaves a hit path
- * with nothing to save and no call to align the stack for, so it builds no
- * frame. */
+ * under its mutex. The handle used last is answered with one compare and
+ * one load; any other takes the slot check inline (`cursor_slot`). Neither
+ * makes a call, so an entry whose work is a leaf compare builds no frame. */
 #define NISH_SQLITE_CURSOR_ENTRY(type, name, params, args, call)          \
-  type name params;                                                       \
-  static __attribute__((noinline, cold)) type name##_miss params {        \
-    if (cursor_refresh(h)) NISH_MUSTTAIL return name args;                \
-    type r_ = name args;                                                  \
-    cursor_unrefresh();                                                   \
-    return r_;                                                            \
-  }                                                                       \
   type name params {                                                      \
-    if (__builtin_expect(h != nishsqlite_last_h, 0)) return name##_miss args; \
-    nishsqlite_cursor *cur = nishsqlite_last_cur;                         \
+    nishsqlite_cursor *cur = cursor_of(h);                                \
     NISH_SQLITE_LOCKED(type, cur ? cur->mutex : NULL, call);              \
   }
 
@@ -2777,16 +2736,8 @@ NISH_SQLITE_CURSOR_ENTRY(int32_t, nishsqlite_cursor_column_into, (int32_t h, int
 #endif
 
 /* As a NISH_SQLITE_CURSOR_ENTRY, spelled out for the statement attribute. */
-int64_t nishsqlite_cursor_rowid(int32_t h);
-static __attribute__((noinline, cold)) int64_t nishsqlite_cursor_rowid_miss(int32_t h) {
-  if (cursor_refresh(h)) NISH_MUSTTAIL return nishsqlite_cursor_rowid(h);
-  int64_t r = nishsqlite_cursor_rowid(h);
-  cursor_unrefresh();
-  return r;
-}
 int64_t nishsqlite_cursor_rowid(int32_t h) {
-  if (__builtin_expect(h != nishsqlite_last_h, 0)) return nishsqlite_cursor_rowid_miss(h);
-  nishsqlite_cursor *cur = nishsqlite_last_cur;
+  nishsqlite_cursor *cur = cursor_of(h);
   sqlite3_mutex *mx = cur ? cur->mutex : NULL;
   sqlite3_mutex_enter(mx);
   int64_t r;
