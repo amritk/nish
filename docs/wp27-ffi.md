@@ -351,7 +351,8 @@ no site. Anything else is checked with one runtime call,
 `nish_ffi_cstr(const nish_str *s, …)`, which answers `s->data` or panics; its
 test is `nish_cpath`'s (`strlen(s->data) == s->len`), one pass over bytes the
 callee is about to read anyway. Proving more strings NUL-free (a template of
-numbers, a concatenation of proved parts) is left for a measured need.
+numbers, a concatenation of proved parts) was left for a measured need; WP66 S9
+measured it and proves them (below).
 
 **As built (S3.1), the check is lowered in the IR, not in a runtime call.**
 `runtime/runtime.c` is at its `.text*` ceiling (`RUNTIME_TEXT_BUDGET` in
@@ -373,6 +374,35 @@ about twice as much per byte as it did without the check, and one that reads
 only a prefix pays more. A literal with no NUL in it is not checked. The
 message prints without §8c's `panic: ` prefix, as every runtime panic does
 (`slice out of range: [2, 5) of length 4`).
+
+**As measured (WP66 S9), the test is one `memchr`, and more strings are
+proved.** Natively the check is now `memchr(s->data, 0, s->len)` and a compare
+with `null`, where it was a call to `nish_str_index_of` with a one-byte needle;
+wasm32 keeps `nish_str_index_of`, whose glue the page runtime already carries.
+A program that declares `memchr` itself has its own declaration reused, as long
+as it is C's. The prover (`judgeForeignStrings`, `src/bounds.ts`) now also
+proves a `+` or template whose parts are each NUL-free (a NUL-free literal, a
+number or boolean hole, a proved local), and a string local initialised to one
+of those, or to a `slice`, `substring`, trim or case change of a proved local,
+until it is next assigned. An argument list that assigns anything is not read,
+and a bare call (`f(s.slice(1))`) is still checked, because the emitter reads
+the proof only for a local, a template or a `+` (`foreignStringIsNulFree`). The
+checks in `tests/ffi-string.js` that pin this fail on the compiler before it.
+`bench/ffi-crossing` counts the change, in instructions a call under
+cachegrind, against a C caller of the same library function
+([`docs/BENCHMARKS.md`, "FFI crossings"](BENCHMARKS.md#ffi-crossings)):
+
+| argument | C | before | after | after over C |
+| --- | --- | --- | --- | --- |
+| a literal | 11.1 | 11.1 | 11.1 | 0 |
+| a local proved NUL-free | 11.1 | 11.1 | 11.1 | 0 |
+| an unproved 16-byte string | 11.1 | 40.0 | 36.0 | 25.0 |
+| an unproved 1,024-byte string | 11.0 | 349.0 | 345.0 | 334.0 |
+
+The gain is 4 instructions a call at both lengths: `nish_str_index_of` already
+reached a `memchr`, so what went is the call and its needle set-up, not a
+second pass. The search itself is the 25 and 334 left over C, and stays
+wherever nothing proves the string NUL-free.
 
 ### 8d. Returns: copied, and `NULL` is the type's business
 
@@ -435,6 +465,25 @@ interleaved rounds, against 96.4 ns for a byte-identical copy of the binary, a
 noise band of about 2.5%. The same loop in C at `-O2`, with `strlen` and no
 copy, took 83.4 ns (min 77.7; its own copy 87.3, a band of about 5%). The copy
 costs some 10 ns on top of glibc's `strerror`, which is most of the time.
+
+**As measured (WP66 S9), natively the count is libc's `strlen`.** The helper's
+byte loop is gone from native builds: the copy is `strlen(p)`, then
+`nish_str_new(p, n)`, inline at the call, and a program that declares `strlen`
+itself has that declaration reused (it is C's `strlen`, or the program would not
+link). wasm32 keeps `@nish.ffi.str`. `readCString` shares the same copy
+(`emitCStringCopy`). The `NULL` test and the arena copy are unchanged, so the
+copy is still two passes over the bytes, a count and a `memcpy`; one pass would
+need a new runtime function, which this stage leaves for later. In instructions a
+call, for a 16-byte answer, against a C caller that takes the answer's
+`strlen` and does not copy it:
+
+| result | C | before | after | after over C |
+| --- | --- | --- | --- | --- |
+| `string` | 49.1 | 114.0 | 98.0 | 49.0 |
+| `string \| null` | 50.1 | 114.0 | 99.0 | 48.9 |
+
+What is left over C is the arena copy, `nish_str_new`'s allocation and
+`memcpy`, which C's caller does not make.
 
 ### 8e. `readCString`, in `nish:unsafe`
 

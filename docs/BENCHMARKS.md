@@ -6956,3 +6956,48 @@ NISH_HUGE_PAGES=eager ./thp madvise node bench/sqlite/run.mjs --base 08fccf340 -
 Under `madvise` a lookup is 2.4% slower than on the base, past the band: its chunks were committed on 4 KiB pages and advised after, and stayed on them for the run, which is about what the section above measured the huge pages to save (2.4%). With `eager`, and under `always`, the two are the same within 17 ns.
 
 What this trades: by default, on a box whose THP is `madvise`, a server gets #3289's huge pages only for what it makes before it serves (a listener's first ring, a reserve) and for what `khugepaged` collapses later, and in return it never compacts memory in a page fault while it serves. A program that makes its tables and fills its cache before it serves, on a machine with memory to spare, can set `NISH_HUGE_PAGES=eager` for the 0.70.0 behaviour. The memory committed is the same at 250,000 connections (88.1 against 88.4 MiB under `madvise`); a ring's tables are now committed whole when made, where 0.70.0 committed them 2 MiB at a time as slots filled (NURING-69).
+
+## FFI crossings
+
+What a call from Nish into C costs, shape by shape, against a C caller of the
+same library function (WP66 S9). `bench/ffi-crossing` builds one C library
+(`lib.c`), a Nish program that calls it through `declare function`
+(`main.ts`), and a C twin that makes the same calls (`twin.c`); `run.mjs` counts
+instructions under cachegrind for 100 and 1,100 calls and prints the difference
+over 1,000, so start-up and the loop's set-up cancel. The loop around each call
+is in both sides, and the twin's sum uses a checked add, as Nish's `+=` is.
+
+```bash
+node bench/ffi-crossing/run.mjs --rounds 5 --check --base <main's build/nish>
+```
+
+Base: `main` at `cc70c182`. After: this PR's squash commit, whose bench code
+produced the table. CPU `Intel(R) Xeon(R) Processor`, 5 rounds, median shown;
+the widest spread of any cell across rounds was 0.0, and the rows the change
+cannot reach (the scalars, `CPtr`, a handle, the buffer pair) are identical
+between the two compilers, which is the A-vs-A band. Instructions a call:
+
+| shape | C | base | after | after over C |
+| --- | --- | --- | --- | --- |
+| `i32` | 8.0 | 7.0 | 7.0 | −1.0 |
+| `f64` | 6.0 | 6.0 | 6.0 | 0.0 |
+| `u8` | 7.0 | 7.0 | 7.0 | 0.0 |
+| `CPtr` | 7.1 | 7.0 | 7.0 | −0.1 |
+| a handle class | 11.0 | 11.0 | 11.0 | 0.0 |
+| a literal `string` argument | 11.1 | 11.1 | 11.1 | 0.0 |
+| a `string` local proved NUL-free | 11.1 | 11.1 | 11.1 | 0.0 |
+| an unproved 16-byte `string` | 11.1 | 40.0 | 36.0 | 25.0 |
+| an unproved 1,024-byte `string` | 11.0 | 349.0 | 345.0 | 334.0 |
+| a `string` result (16 bytes) | 49.1 | 114.0 | 98.0 | 49.0 |
+| a `string \| null` result | 50.1 | 114.0 | 99.0 | 48.9 |
+| a `readonly u8[]`, `u64` buffer pair | 14.1 | 14.0 | 14.0 | 0.0 |
+
+A scalar, a pointer, a handle and a buffer cross at C's cost. An unproved string
+pays its NUL search, 4 instructions a call less than on `main` at both lengths
+(a direct `memchr` in place of `nish_str_index_of`); a result pays its arena
+copy, 16 less (libc `strlen` in place of a byte loop). The C twin's result
+caller takes `strlen` of the answer and copies nothing, so the 49 left is the
+copy itself, which the safety of a Nish `string` needs.
+[`docs/wp27-ffi.md`](https://github.com/amritk/nish/blob/main/docs/wp27-ffi.md) §8c and §8d record what each change does.
+`--check` fails a scalar, `CPtr` or handle shape that costs more than C, or a
+string shape that rises past its figure in `run.mjs`.
