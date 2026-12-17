@@ -29,8 +29,13 @@
 import { execFileSync } from "node:child_process"
 import { copyFileSync, cpSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs"
 
-/** The classes the rule leaves wide whose compact form saves the most (§5.7). */
+/**
+ * The classes the rule leaves wide whose compact form saves the most bytes on
+ * one object, 12 to 24, and `PanicSite`, the other class that saves bytes of
+ * its own (§5.7).
+ */
 const MARKS = [
+  ["src/map.ts", "StringSet"],
   ["src/symbols.ts", "Local"],
   ["src/program.ts", "FunctionSig"],
   ["src/panics.ts", "PanicSite"],

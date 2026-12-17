@@ -677,6 +677,84 @@ measurement. Goose was not rebuilt; its README figure, 395,320 KB, is now
 level with Nish's peak RSS, and its time is from another session, so no
 time ratio against Goose is claimed.
 
+### 5.7 Stage 5: inside Nish
+
+Stage 5 asks which of the compiler's and `std/`'s own classes the rule
+picks, and whether a measurement disagrees with it. Everything here is
+`build/nish` at ccc55687, on one 4-core cloud container (`Intel(R) Xeon(R)
+Processor`, as `/proc/cpuinfo` names it), with the two scripts
+[`bench/wp48-refs/README.md`](../bench/wp48-refs/README.md#the-classes-inside-nish-surveymjs-and-selfmjs)
+describes.
+
+**The compiler.** `node bench/wp48-refs/survey.mjs` builds `src/compile.ts`
+with `--link --profile speed --allow-panics --explain-layout` and prints
+`explain-layout: 0 of 336 classes compact`. The 336 include the `std/`
+classes the compiler imports.
+
+| verdict | classes |
+| --- | ---: |
+| 2 no link | 218 |
+| 3 no saving | 79 |
+| 3 no saving that pays | 39 |
+
+Of the 39 that fail test 3's floor, 37 save nothing themselves: only a
+holder's links would shrink (`Local` compact makes `Fact` 40 → 20 bytes,
+`EntryFacts` makes `ExitFacts` 24 → 12). The other two save under a
+quarter of their own size: `FunctionSig` 336 → 320 and `PanicSite`
+56 → 48. Under this rule the compiler picks nothing, and its `--compact off`
+build is byte-identical to the default one: `self.mjs` throws if it is not.
+
+**The misses, forced.** `node bench/wp48-refs/self.mjs --rounds 9` builds a
+`forced` compiler with `implements Compact` on the six classes whose compact
+form saves the most: `Local`, `FunctionSig`, `PanicSite`, `ParamStance`,
+`EntryFacts` and `ScalarReader`. Its explain line reads `6 of 336 classes
+compact`. All three variants write the same IR for `src/compile.ts`. Each
+round then runs each variant once compiling `src/compile.ts` to IR, in a
+seeded shuffled order, each a fresh process under `bench/rss.c`, process
+wall.
+
+| variant | median wall ms | spread ms | vs `rule` | median peak RSS MB | spread MB |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `rule` | 3410 | 829 | 0.0% | 2822.7 | 0.2 |
+| `rule-copy` | 3419 | 557 | +0.3% | 2822.8 | 0.3 |
+| `forced` | 3368 | 1140 | −1.2% | 2820.5 | 0.2 |
+
+The A-vs-A band, the widest per-round gap between `rule` and its
+byte-identical copy, is 9.4%. `forced`'s per-round gaps from `rule` run
+from −9.1% to +15.4%, median −1.1%, and cross zero: its time is noise. Its
+peak RSS is 2.2 MB lower out of 2,823 MB, 0.08%. That is the size of the
+saving the rule's floor predicts for classes whose own objects do not
+shrink.
+
+**`std/` in user programs.** `survey.mjs` built 2,561 of the corpus's
+3,089 programs with `--link`. 513 are modules with no
+`main` to link, and 15 did not build in this container
+(three need the gfx headers, five stop at `ld.lld` on an undefined symbol, two need a cross target's sysroot or macOS, three are parser cases the checker refuses, `bench/temporal.ts` is refused on a string `Constant` table, and `dump_ast.ts` exits 2). The programs that built reach 357 distinct
+`std/` classes by file and name, 957 verdict lines in all (a generic class gets a
+line per instantiation, and a class can get different verdicts in
+different programs).
+
+| verdict | `std/` class lines |
+| --- | ---: |
+| 1 native (a wasm32 build) | 235 |
+| 2 no link | 365 |
+| 3 no saving | 197 |
+| 3 no saving that pays | 160 |
+
+No program picks a `std/` class, and no `std/` class is refused by test 5.
+Every "no saving that pays" line is a holder-only saving; no `std/` class
+saves any of its own bytes. The "1 native" lines are wasm32 builds, where
+the rule does not run. With nothing picked, the `std/` benches run the same
+code with and without the rule, so stage 5 has nothing of its own to time
+there; §5.5 already timed the `std/` candidates #1736's rule picked
+(`JsonTokenizer`, `Deflater` and `ZlibCompressor`, `HttpServerRequest`)
+forced compact, and found noise in time and a loss in memory.
+
+**Decision.** No measurement disagrees with the rule, so stage 5 adds no
+`implements Compact` and no `implements Wide`. The compiler's six largest
+misses forced compact move its time by less than its noise band and its
+memory by 0.08%, and `std/` has no class whose own saving reaches the floor.
+
 ## 6. Where the emitter changes
 
 From a survey of `src/` at `8036aff1`.
@@ -774,6 +852,8 @@ The owner decided all six on 2026-11-17:
    that measures slower gets `implements Wide`. Under the rolling freeze,
    `src/` can write either marker only after the release that ships it.
    `std/net` and `std/crypto` classes stay wide where C sees them or they
-   hold a `Secret`, which rule 5 already refuses.
+   hold a `Secret`, which rule 5 already refuses. Measured in §5.7: the rule
+   picks nothing in either, and no measurement disagrees, so no marker is
+   added.
 6. **wasm32 layout**: `computeLayout`'s 8-byte class pointer slot on wasm32
    becomes 4 (a separate fix this survey found, independent of 1 to 5).

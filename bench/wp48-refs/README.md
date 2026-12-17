@@ -123,7 +123,7 @@ of programs that reach it, and the compiler's classes grouped by verdict.
 `src/compile.ts` three ways: `rule` (the default), `--compact off`, which it
 requires to be byte-identical to `rule` (so the rule picks nothing in the
 compiler), and `forced`, from a copy of `src/` and `std/` in
-`build/wp48-self/tree` with `implements Compact` on the six classes whose
+`build/wp48-self/tree` with `implements Compact` on the seven classes whose
 compact form saves the most (its `MARKS`). Each must write the same IR for
 `src/compile.ts`. Then each round runs `rule`, `rule-copy` (a byte-identical
 copy, the noise band) and `forced` compiling `src/compile.ts` to IR, in a
