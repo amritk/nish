@@ -32012,6 +32012,15 @@ const DECLARED = [
     changelog: GZIP_INTO,
     why: "the case calls gzipInto, which the seed's std/compress/gzip.ts does not export",
   },
+  ...[
+    ["tests/cases/fnref_wide_table.ts", "fnref_wide_table.ll"],
+    ["docs/cookbook/fnref-wide-table.ts", "fnref-wide-table.ll"],
+  ].map(([program, file]) => ({
+    program,
+    file,
+    changelog: "call through a set wider than eight by a masked table",
+    why: "a dispatcher over more than eight forwarding members (src/emit-fnrefs.ts lowerWideDispatcher) loads its callee from a constant table indexed by the tag under a power-of-two mask, where the reference emits a switch",
+  })),
   {
     program: "tests/cases/fnref_escape_join_heap.ts",
     file: "exit",

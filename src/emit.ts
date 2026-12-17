@@ -90,7 +90,8 @@ import {
   emitRangeEntry,
   isIdentifierBuiltinCall,
 } from "./emit-builtins"
-import { emitEmptyDispatcher, emitTagCheck } from "./emit-fnrefs"
+import { emitEmptyDispatcher, emitTagCheck, lowerWideDispatcher } from "./emit-fnrefs"
+import { WIDE_SET } from "./fnrefs"
 import {
   emitBreak,
   emitConditional,
@@ -823,6 +824,9 @@ export class Emitter {
       this.emitReturnValue(body)
     }
 
+    if (sig.dispatcher && sig.refMembers.length > WIDE_SET) {
+      lowerWideDispatcher(this, sig) // WP93 S2
+    }
     const acc = this.accumulator
     if (acc !== null) {
       closeAccumulation(this, acc)
