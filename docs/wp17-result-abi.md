@@ -277,7 +277,77 @@ written by Python's `sqlite3`. Running each mode at 1,000 and at 21,000 calls
 and dividing the difference by 20,000 cancels start-up and the open.
 
 ```ts
+import { OPEN_READWRITE, OPEN_URI, Cursor, openDatabase } from "nish/sqlite"
 
+const run = (c: Cursor, mode: string, n: i32): i64 => {
+  let sum: i64 = 0
+  const buf: u8[] = new Array<u8>(4096)
+  if (mode === "next" || mode === "previous" || mode === "record" || mode === "nextRowid") {
+    const start = mode === "previous" ? c.last() : c.first()
+    if (start.isErr()) {
+      return -1
+    }
+  }
+  let i: i32 = 0
+  while (i < n) {
+    if (mode === "next") {
+      const r = c.next()
+      if (r.isOk() && r.value) {
+        sum += 1
+      }
+    } else if (mode === "previous") {
+      const r = c.previous()
+      if (r.isOk() && r.value) {
+        sum += 1
+      }
+    } else if (mode === "seek-same") {
+      const r = c.seekRowid(7)
+      if (r.isOk() && r.value) {
+        sum += 1
+      }
+    } else if (mode === "seek-back") {
+      const r = c.seekRowid(toI64(90000 - i))
+      if (r.isOk() && r.value) {
+        sum += 1
+      }
+    } else if (mode === "record") {
+      const r = c.record(buf)
+      if (r.isOk()) {
+        sum += toI64(r.value)
+      }
+      const s = c.next()
+      if (s.isErr()) {
+        return -2
+      }
+    } else if (mode === "nextRowid") {
+      const r = c.nextRowid()
+      if (r.isOk()) {
+        sum += r.value
+      }
+    }
+    i += 1
+  }
+  return sum
+}
+
+export const main = (): i32 => {
+  const opened = openDatabase(process.argv[1], OPEN_READWRITE | OPEN_URI)
+  if (opened.isErr()) {
+    console.log("open failed")
+    return 1
+  }
+  const db = opened.value
+  if (db.beginRead().isErr()) {
+    return 1
+  }
+  const c = db.openCursor("posts", "id,user_id,body,created_at")
+  if (c.isErr()) {
+    console.log("cursor failed")
+    return 1
+  }
+  console.log(`${run(c.value, process.argv[2], toI32(parseInt(process.argv[3])))}`)
+  return 0
+}
 ```
 
 ```bash
