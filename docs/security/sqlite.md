@@ -91,6 +91,21 @@ answering the length it needs and writing nothing. Text and blobs are bound
 call returns. Tests: `tests/link/std_sqlite` (stale and forged handles, windows
 out of range, a buffer too small).
 
+`columnI64` and `columnInto` read the current row's `Mem` (`pResultRow[c]`)
+in place, with no `sqlite3_column_*` call, after the same handle, column and
+current-row checks as before; they write no field of the `Vdbe` or the `Mem`.
+`columnInto` copies from the `Mem` only a value held as UTF-8 text and nothing
+else, and hands every other value to SQLite's calls, which convert it and
+answer a failed conversion with `SQLITE_NOMEM` as before. Tests:
+`tests/link/std_sqlite` ("columnI64: a REAL converts", "columnI64: TEXT
+converts", "columnI64: NULL is 0", "columnInto: NULL answers 0", "columnInto:
+an INTEGER as its text", "columnInto: a REAL as its text", "columnInto: UTF-16
+text answers its UTF-8 length"). The UTF-16 check fails when the encoding
+test is removed, and the INTEGER, REAL and UTF-16 checks when the fallback is.
+A NULL's `Mem` holds no bytes, so its check passes either way, and the
+`columnI64` checks pin `sqlite3VdbeIntValue`'s conversion, which has no branch
+of the adapter's to remove.
+
 ### Cursors
 
 A `Cursor` reads one table or index of `main` through SQLite's own B-tree
