@@ -48,8 +48,11 @@ static char sql[1 << 12];
 static uint32_t rng = 2463534242u;
 static int counted;
 /* How often each leaf path answered: on the leaf, onto the index's first
- * entry, past its last; and how often it declined. */
+ * entry, past its last; and how often it declined. How often `count_back`
+ * counted from where the twin stood, how often it declined before writing
+ * a count, and how often after (only a corrupt page should give that). */
 static int on_leaf, at_first, past_end, declined;
+static int backs, back_clean, back_dirty;
 
 static uint32_t next_rand(void) {
   rng ^= rng << 13;
@@ -136,6 +139,24 @@ static int probe_leaf(int32_t twin, int32_t cold, int64_t lo, int64_t hi) {
  * and on `cold` from the root: each key's count must be SQL's, and `warm` and
  * `cold` must end on the same entry. 0 on a mismatch. */
 static int count_all(const char *tbl, int32_t warm, int32_t twin, int32_t cold, int64_t lo, int64_t hi) {
+  /* `count_back` on the twin first, from where it stands, which is where
+   * `warm` stands: where it answers, its counts must be the count's. */
+  int64_t back[64] = {0};
+  int32_t back_total = -1;
+  if ((uint64_t)hi - (uint64_t)lo < 64) {
+    nishsqlite_cursor *t = cursor_of(twin);
+    int desc = (t->ki->aSortFlags[0] & KEYINFO_ORDER_DESC) != 0;
+    int32_t got = 0;
+    int r = count_back(t->bt, lo, hi, desc, back, &got);
+    if (r > 0) {
+      back_total = got;
+      backs++;
+    } else if (r == 0) {
+      back_clean++;
+    } else {
+      back_dirty++;
+    }
+  }
   if (!probe_leaf(twin, cold, lo, hi)) {
     fprintf(stderr, "%s: leaf seek for [%lld, %lld]\n", tbl, (long long)lo, (long long)hi);
     return 0;
@@ -151,7 +172,8 @@ static int count_all(const char *tbl, int32_t warm, int32_t twin, int32_t cold, 
   int64_t total = 0;
   for (int64_t k = lo;; k++) {
     int64_t n = nishsqlite_cursor_count_at(warm, (uint64_t)(k - lo));
-    if (n != sql_count(tbl, k) || n != nishsqlite_cursor_count_at(cold, (uint64_t)(k - lo))) {
+    if (n != sql_count(tbl, k) || n != nishsqlite_cursor_count_at(cold, (uint64_t)(k - lo)) ||
+        (back_total >= 0 && n != back[(uint64_t)k - (uint64_t)lo])) {
       fprintf(stderr, "%s: key %lld counts %lld, SQL %lld\n", tbl, (long long)k, (long long)n,
               (long long)sql_count(tbl, k));
       return 0;
@@ -159,7 +181,7 @@ static int count_all(const char *tbl, int32_t warm, int32_t twin, int32_t cold, 
     total += n;
     if (k == hi) break;
   }
-  if (total != a || !same_place(cursor_of(warm)->bt, cursor_of(cold)->bt) ||
+  if ((back_total >= 0 && back_total != a) || total != a || !same_place(cursor_of(warm)->bt, cursor_of(cold)->bt) ||
       !same_place(cursor_of(warm)->bt, cursor_of(twin)->bt)) {
     fprintf(stderr, "%s: [%lld, %lld] ends elsewhere\n", tbl, (long long)lo, (long long)hi);
     return 0;
@@ -312,6 +334,11 @@ int main(int argc, char **argv) {
     fprintf(stderr, "paths: on the leaf %d, first %d, past the end %d, declined %d\n", on_leaf, at_first, past_end,
             declined);
     return 17;
+  }
+  /* And `count_back` counted, and declined. */
+  if (backs < 1000 || back_clean < 100) {
+    fprintf(stderr, "count_back: counted %d, declined %d clean and %d after counting\n", backs, back_clean, back_dirty);
+    return 18;
   }
   printf("%d\n", counted);
   return 0;

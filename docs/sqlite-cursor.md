@@ -1047,6 +1047,22 @@ call into SQLite:
 - **The step.** The loop moves its own cell index and writes it back to the
   cursor once, with the cached cell cleared, as `count_next` does a step at a
   time; at the leaf's last cell `count_next` takes over.
+- **The leaf's fields once.** The loop (`leaf_count`) reads each cell by
+  `leaf_int`, which makes `cell_local`'s and `first_int`'s reads together
+  from the leaf's fields copied once into a `leaf_view`: the page, its end,
+  its cell index, the offset mask, `maxLocal` and `max1bytePayload`. Read
+  through the `MemPage`, the compiler loaded each again for every cell,
+  since the loop stores into the counts, an `int64_t` array that might be
+  any of them; it also kept the `DESC` test and the `INT32_MAX` check in the
+  loop. `leaf_count` is inlined once per order, so each has no `DESC` test
+  per cell, and the room below `INT32_MAX` is checked once a leaf: a leaf
+  that could pass it is handed to the general read, which checks each entry.
+  A cell's offset is read as one 2-byte load, byte swapped, where SQLite's
+  `get2byteAligned` reads two bytes under clang (its `GCC_VERSION` test).
+  On the challenge server's request mix (callgrind, 5,000 iterations of
+  its load) an entry costs 44 instructions in the walk, against 57, and
+  `nishsqlite_cursor_count_range` 4,273 instructions an iteration, against
+  5,461.
 
 An entry the loop cannot read in place (an interior page's, a record that
 overflows or is empty, a first field that is not an integer) stops it on that
@@ -1164,6 +1180,73 @@ places. Interleaved against main
 ([BENCHMARKS.md](BENCHMARKS.md#countrange-from-the-cursors-own-leaf)):
 `count-near` 3,565 → 1,961 ns a call, `feed-cursor-count` 4,830 → 4,636,
 and `count-random` 15,039 → 15,181, inside its band.
+
+### Counting back from where the cursor stands
+
+A count of the span the last count covered, or of one just before it, finds
+the cursor just past that span: the last count's walk stopped on the first
+entry past it, or on the index's last entry. A feed of the newest posts asks
+the first; `count-near`'s one post at a time, newest first, asks the
+second. Both seek anyway: `leaf_seek` binary-searches the leaf for the
+span's first entry (about seven compares on a full leaf), and the walk then
+reads forward over the entries the cursor had just passed.
+`count_back` counts them backward from where the cursor stands instead,
+with no seek, when:
+
+- the cursor is `CURSOR_VALID` on an index leaf, and its entry is past the
+  span in index order (above hi, below lo under `DESC`), or is the index's
+  last entry (the last cell of the last leaf, `cursorOnLastPage`), where no
+  entry of the span can lie after it;
+- the leaf's first entry is before the span, so every entry of the span is
+  on this leaf, between that entry and the cursor's, or the leaf is the
+  root, which holds the whole index;
+- and the entry `COUNT_BACK_SKIP` (8) cells back from the cursor's is not
+  past the span, so the walk steps over at most eight entries before it
+  reaches the span. A cursor further past it leaves the count to the seek,
+  whose binary search costs about as much as that many steps.
+
+Each check reads one cell (`leaf_int`), so a count that cannot be made this
+way declines after at most three reads with the counts untouched, and
+counts from a seek as before; `count-random`'s counts, which rarely land on
+the cursor's leaf, decline this way. The walk back (`leaf_count_back`) reads
+cells from the cursor's down: an entry past the span is stepped over, one in
+it counted at its value, and one before it (or the leaf's start) ends the
+walk. An entry past the span after one in it, or after eight others, and a
+cell `leaf_int` declines, which only a corrupt page or a non-integer key
+gives, make it decline with the counts written, which are cleared before
+the seek's count.
+
+The cursor ends where the forward count would leave it, so the count after
+it finds the same place either way: on the first entry past the span when
+the walk stepped over one (`leaf_place`, as `leaf_seek` places a cursor),
+else on the index's last entry, where it was. The Nish contract is
+unchanged: the count leaves the `Cursor` on no row. `count_back` reads and
+sets the fields `leaf_seek` reads and sets, of SQLite 3.54.1.
+
+`tests/runtime/sqlite-leaf-seek-test.c` calls `count_back` on the `twin`
+cursor before each count, where it stands, which is where `warm` stands:
+wherever it answers, its counts must be SQL's key by key, and every count's
+cursors must end on the same entry. It must count at least 1,000 times and
+decline at least 100. Each of these mutants fails it: no first-entry guard
+off the root, a first-entry guard that admits an entry in the span, no
+last-page check on the index's last entry, the cursor left where it was
+instead of on the first entry past the span, the lowest skipped entry not
+the one placed, `DESC` ignored in the walk back or in the forward
+`leaf_count`, no sign extension in `leaf_int`, and a walk back that stops
+one cell above the leaf's start. The skip guard is a speed guard, and the
+test passes without it: the walk declines on the ninth entry it would step
+over instead.
+
+`bench/sqlite`'s `count-near`, one-key counts newest first, falls from
+1,562 to 1,131 ns a call (21.1% fewer instructions), `feed-cursor-count`
+from 4,008 to 3,957, and `count-random` stays inside its band with 1.9%
+more instructions
+([BENCHMARKS.md](BENCHMARKS.md#countrange-counted-back-from-the-cursor-and-its-leaf-loop)).
+The challenge server's feeds gain little from it: its writes commit every
+few milliseconds and close the read's cursors, so a feed's count mostly
+starts on a fresh cursor. On its request mix, built against this branch, a
+second likes cursor kept for feeds saved about 120 instructions an iteration
+over the loop's change alone, against a run-to-run spread of about 80.
 
 ## The build decision
 

@@ -15877,7 +15877,8 @@ int main(void) {
     }
 
     // countRange's seek from the leaf the cursor is on and its walk's stop on
-    // the index's last entry (leaf_seek, count_next) against SQL's counts and
+    // the index's last entry (leaf_seek, count_next), and its count back from
+    // where the cursor stands (count_back), against SQL's counts and
     // a cold descent from the root: ASC, DESC, overflowing, one-leaf and
     // empty indexes, every key and gap, near keys, runs of consecutive keys,
     // after first, last and a seek, and after a write saved the cursor.
@@ -15906,7 +15907,7 @@ int main(void) {
           ? spawnSync(exe, [path.join(sqDir, "leaf-seek.db")], { encoding: "utf8", timeout: 120_000 })
           : null
       check(
-        "sqlite-link: countRange seeks from the cursor's own leaf to where a cold descent lands, with SQL's counts, on ASC, DESC, overflowing, one-leaf and empty indexes and after a write saves the cursor",
+        "sqlite-link: countRange seeks from the cursor's own leaf to where a cold descent lands, and counts back from where the cursor stands to the same counts and the same place, with SQL's counts, on ASC, DESC, overflowing, one-leaf and empty indexes and after a write saves the cursor",
         ran !== null && ran.status === 0 && ran.stdout === "39350\n",
         built.stderr + (ran ? `exit ${ran.status} ${ran.signal ?? ""} ${ran.stdout} ${ran.stderr}` : "")
       )
