@@ -32130,6 +32130,24 @@ const DECLARED = [
     changelog: "async entries within the explicit ones' noise band",
     why: "a new probe (the default 30 s serve deadline cancels a request); the seed's compiler builds it with the older spawn and router code",
   },
+  {
+    program: "bench/serve-plain/main.ts",
+    file: "main.ll",
+    changelog: "async entries within the explicit ones' noise band",
+    why: "a new bench (a plain serve and Router app); the seed's compiler builds it with the older spawn and router code",
+  },
+  {
+    program: "bench/serve-plain/main.ts",
+    file: "router.ll",
+    changelog: "async entries within the explicit ones' noise band",
+    why: "a new bench (a plain serve and Router app); the seed's compiler builds it with the older spawn and router code",
+  },
+  {
+    program: "bench/serve-plain/main.ts",
+    file: "serve.ll",
+    changelog: "async entries within the explicit ones' noise band",
+    why: "a new bench (a plain serve and Router app); the seed's compiler builds it with the older spawn and router code",
+  },
 ]
 
 /**
