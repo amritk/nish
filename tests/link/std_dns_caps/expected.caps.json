@@ -315,6 +315,21 @@
               ]
             },
             {
+              "name": "indexOfByte",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": [
+                { "kind": "overflow", "at": "std/bytes.ts:1270:25", "proven": true },
+                { "kind": "overflow", "at": "std/bytes.ts:1270:66", "proven": true },
+                { "kind": "index", "at": "std/bytes.ts:1272:34", "proven": true },
+                { "kind": "overflow", "at": "std/bytes.ts:1275:14", "proven": true },
+                { "kind": "overflow", "at": "std/bytes.ts:1277:5", "proven": true },
+                { "kind": "index", "at": "std/bytes.ts:1280:9", "proven": true },
+                { "kind": "overflow", "at": "std/bytes.ts:1283:5", "proven": true }
+              ]
+            },
+            {
               "name": "putDecimalI32",
               "exported": true,
               "capabilities": [],
