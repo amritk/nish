@@ -1284,8 +1284,10 @@ export class Compilation {
    * module that lands inside the library's `std/` is answered as its
    * `nish/` spelling (#3331). A relative specifier names no package, and a
    * checkout's `std/` path has no `node_modules`, so `packageOf` put such a
-   * module in the root package, and `hostCalls` (`src/panics.ts`) then held
-   * none of its caller contracts. As its `nish/` spelling it is package `nish`
+   * module in the root package: its symbols lost their `nish.` prefix, so its
+   * exports collided with the program's own (std/gpu/frame.wasm32.ts reaching
+   * buffer.wasm32.ts, tests/link/std_relative_import), and the package rules a
+   * `nish` module is held to did not hold it. As its `nish/` spelling it is package `nish`
    * with its `std/...` name, the twin a wasm or Windows build picks, and one
    * module with that import whichever the program reads first. Every other
    * importer's relative import, and one that leaves `std/`, is as before.

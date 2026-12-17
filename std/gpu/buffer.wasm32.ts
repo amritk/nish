@@ -4,7 +4,7 @@
 // `GPU_BUFFER_MAX` bytes, so every size and offset crosses as a `u32`. It
 // imports its sibling twin by path, so TypeScript reads the page's
 // `GpuContext` here, as the wasm32 build does.
-import { GpuContext, GpuError, GPU_ERROR_DEVICE_LOST, GPU_ERROR_USAGE } from "nish/gpu/context"
+import { GpuContext, GpuError, GPU_ERROR_DEVICE_LOST, GPU_ERROR_USAGE } from "./context.wasm32"
 import {
   GpuHostBuffer,
   gpuBufferCreate,

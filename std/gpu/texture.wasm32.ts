@@ -4,10 +4,10 @@
 // stay on the page until a pass sets it, where the page makes the
 // `GPUBindGroup`. It imports its sibling twins by path, so TypeScript reads
 // the page's classes here, as the wasm32 build does.
-import { GpuContext, GpuError, GPU_ERROR_DEVICE_LOST, GPU_ERROR_USAGE } from "nish/gpu/context"
-import { Buffer } from "nish/gpu/buffer"
-import { RenderTarget } from "nish/gpu/frame"
-import { ComputePipeline, RenderPipeline } from "nish/gpu/pipeline"
+import { GpuContext, GpuError, GPU_ERROR_DEVICE_LOST, GPU_ERROR_USAGE } from "./context.wasm32"
+import { Buffer } from "./buffer.wasm32"
+import { RenderTarget } from "./frame.wasm32"
+import { ComputePipeline, RenderPipeline } from "./pipeline.wasm32"
 import {
   GpuHostBindGroup,
   GpuHostSampler,

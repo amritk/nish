@@ -13,10 +13,10 @@ import {
   GPU_ERROR_USAGE,
   GPU_FORMAT_RGBA8,
   GPU_FORMAT_RGBA8_SRGB,
-} from "nish/gpu/context"
-import { Buffer } from "nish/gpu/buffer"
-import { ComputePipeline, RenderPipeline } from "nish/gpu/pipeline"
-import { BindGroup, ComputeBindGroup, GPU_TEXTURE_MAX } from "nish/gpu/texture"
+} from "./context.wasm32"
+import { Buffer } from "./buffer.wasm32"
+import { ComputePipeline, RenderPipeline } from "./pipeline.wasm32"
+import { BindGroup, ComputeBindGroup, GPU_TEXTURE_MAX } from "./texture.wasm32"
 import {
   GpuHostComputePass,
   GpuHostEncoder,

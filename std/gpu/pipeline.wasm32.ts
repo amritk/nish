@@ -11,7 +11,7 @@ import {
   GPU_ERROR_USAGE,
   GPU_FORMAT_RGBA8,
   GPU_FORMAT_RGBA8_SRGB,
-} from "nish/gpu/context"
+} from "./context.wasm32"
 import {
   GpuHostComputePipeline,
   GpuHostPipeline,
