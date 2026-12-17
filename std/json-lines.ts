@@ -89,7 +89,7 @@ export const jsonLineSpans = (src: u8[]): i32[] => {
       next = nl + 1
       // The carriage return of a CRLF ending, dropped from the record.
       const cr: i32 = nl > 0 ? nl - 1 : 0
-      if (cr >= at && cr >= 0 && cr < src.length && src[cr] === JSON_LINES_CARRIAGE_RETURN) {
+      if (cr >= at && cr >= 0 && cr < toI32(src.length) && src[cr] === JSON_LINES_CARRIAGE_RETURN) {
         end = cr
       }
     }
@@ -139,7 +139,7 @@ export const jsonLinesCheck = (src: u8[], spans: i32[]): i32[] => {
     for (let i = 0; i < 32; i++) {
       if (r >= 0 && r < pairs) {
         const j: i32 = r * 2
-        if (j >= 0 && j + 1 < spans.length) {
+        if (j >= 0 && j + 1 < toI32(spans.length)) {
           t.reset(src, spans[j], spans[j + 1])
           // `next` answers a positive token, `JSON_TOK_END` (0) once the
           // value is complete, or a negative error that every later call
