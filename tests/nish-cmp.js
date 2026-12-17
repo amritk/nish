@@ -32010,6 +32010,33 @@ const DECLARED = [
     changelog: "generic function-type aliases",
     why: "a type alias of a function type may now be generic (NL1054 refused it); with --no-sidecars the candidate compiles it",
   },
+  ...[
+    ["bench/gfx-raytrace/main.ts", "threads.ll"],
+    ["tests/link/deny_panics_thread_stack/main.ts", "threads.ll"],
+    ["tests/link/panics_thread_stack/main.ts", "threads.ll"],
+    ["tests/link/par_json_decode/main.ts", "threads.ll"],
+    ["tests/link/par_json_tokenizer/main.ts", "threads.ll"],
+    ["tests/link/par_owned_beside_capture/main.ts", "threads.ll"],
+    ["tests/link/par_owned_ctor/main.ts", "threads.ll"],
+    ["tests/link/par_owned_helper/main.ts", "threads.ll"],
+    ["tests/link/par_owned_init/main.ts", "threads.ll"],
+    ["tests/link/par_owned_nested/main.ts", "threads.ll"],
+    ["tests/link/thread_task_json_decode/main.ts", "threads.ll"],
+    ["tests/link/thread_task_owned/main.ts", "threads.ll"],
+    ["tests/link/deny_panics_thread_stack/main.ts", "main.ll"],
+    ["tests/link/panics_thread_stack/main.ts", "main.ll"],
+    ["tests/link/thread_stack_computed_small/main.ts", "main.ll"],
+    ["tests/link/thread_stack_deep/main.ts", "main.ll"],
+    ["tests/link/thread_stack_minimum/main.ts", "main.ll"],
+    ["tests/link/thread_task_owned/main.ts", "main.ll"],
+    ["tests/link/package_hidden_method/main.ts", "index.ll"],
+    ["tests/link/package_hidden_method/main.ts", "main.ll"],
+  ].map(([program, file]) => ({
+    program,
+    file,
+    changelog: "a word-sized Result returned from a std/ export travels as its arms",
+    why: "a word-sized Result returned across the module ABI (std/threads.ts's ThreadScope.join, or a package's exported method such as pkg_q.Space.take) travels as its arms { i1, i32, i32 } instead of the packed i64, so its define, ret, declare, call and extractvalue lines move",
+  })),
 ]
 
 /**
