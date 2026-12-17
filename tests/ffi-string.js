@@ -60,6 +60,7 @@ export const runFfiStringChecks = ({ only, check, shown, nish, root, buildDir })
       lit.report !== null &&
         fnSites(lit.report, "main").every((p) => p.kind !== "ffi-nul") &&
         !irOf(literal).includes("@nish_str_index_of(") &&
+        !irOf(literal).includes("@memchr(") &&
         /= getelementptr inbounds i8, i8\* bitcast \(\{ i64, \[6 x i8\] \}\* @\.str\.\d+ to i8\*\), i64 8\n\s+%\d+ = call i32 @puts\(/.test(
           irOf(literal)
         ),
@@ -591,6 +592,52 @@ export const runFfiStringChecks = ({ only, check, shown, nish, root, buildDir })
       "ffi_string: C string results through a function parameter are copied and survive churn",
       passedRun.status === 0 && passedRun.stdout === "true\nNo such file or directory|unset\n",
       shown(passedRun)
+    )
+
+    // What the prover keeps NUL-free (`judgeForeignStrings` in src/bounds.ts):
+    // a `+` or template of NUL-free parts, a local initialised to one, and a
+    // local initialised to a `slice` of such a local (a bare `slice` argument
+    // is a call, which `foreignStringIsNulFree` does not read, so it is checked). Each form below is a call the prover marks proven,
+    // so it has no `ffi-nul` site; the `Date.now()` string beside it may hold a
+    // NUL and keeps its site, as do its slice and an argument that writes.
+    const provenForms = ["proven-concat", "proven-template", "proven-local", "proven-slice"]
+    const shapes = write(
+      "nul_shapes.ts",
+      [
+        "declare function puts(s: string): i32;",
+        "",
+        "export const main = (): i32 => {",
+        '  const word = "word";',
+        "  const n: i32 = 7;",
+        '  const unknown: string = Date.now() > 0 ? "x" : "x\\0";',
+        '  puts("a" + word);',
+        "  puts(`n=${n} ${word}`);",
+        "  puts(word);",
+        "  const tail = word.slice(1);",
+        "  puts(tail);",
+        "  puts(unknown);",
+        "  puts(unknown.slice(1));",
+        "  let i: i32 = 0;",
+        "  puts(`${(i = i + 1)}`);",
+        "  return i;",
+        "};",
+        "",
+      ].join("\n")
+    )
+    const shapeSites = sitesOf(shapes)
+    const nulLines = fnSites(shapeSites.report, "main")
+      .filter((p) => p.kind === "ffi-nul")
+      .map((p) => `${p.line}:${p.proven}`)
+    check(
+      `ffi_string: ${provenForms.join(", ")} arguments have no \`ffi-nul\` site; an unproven string, its slice and a writing argument keep theirs`,
+      shapeSites.report !== null && nulLines.join(",") === "12:false,13:false,15:false",
+      shapeSites.report === null ? shown(shapeSites.r) : nulLines.join(",")
+    )
+    check(
+      "ffi_string: a native NUL test is one `memchr` over the string's bytes, not `nish_str_index_of`",
+      /call i8\* @memchr\(i8\* %\d+, i32 0, i64 %\d+\)/.test(irOf(shapes)) &&
+        !irOf(shapes).includes("@nish_str_index_of("),
+      irOf(shapes)
     )
   }
 }
