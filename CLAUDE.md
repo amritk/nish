@@ -143,6 +143,11 @@ or `tests/link` case that fails when that property's guard is removed. A
 claim that no other route reaches a resource lists the exported functions it
 checked, and how many.
 
+The citation rules above bind rows of `docs/security/*.md`. A limit a
+`docs/guide/` page states needs no failing check of its own, and a row that
+names a `tests/link` case and the `expected.out` line holding the value
+already names its check.
+
 **An "allocates nothing" claim names its cases and its pin.** A doc, comment
 or record that says code allocates nothing states the types or paths it holds
 for, names any that still allocate (a packed `Result`, a computed message), and
