@@ -6528,3 +6528,34 @@ The counters come from `perf stat -e dTLB-load-misses:u,cycles:u,instructions:u`
 | `never` | base | 6.854 (6.828–6.880) | 6,943 (6,891–7,163) | 11,385 | 49.8 | 0.0 |
 
 Cycles a lookup, `nish` against `base`: −5.0% under `madvise` (band +1.3%), −6.8% under `always` (band −1.4%), and −0.0% under `never` (band −2.7%). The cache's dTLB misses, about 7 a lookup, are gone where THP is on; with THP `never` the slabs are on 4 KiB pages and the lookup costs what it did. The instructions are the same to the unit. The cost is 1.7 MiB more resident (51.5 against 49.8): the slabs' chunks are committed 2 MiB at a time, where glibc committed 4 KiB at a time. The default cache (2,000 KiB) engages nothing.
+
+## A word-sized `Result` at a `std/` export as its arms (#3293)
+
+The change is kept: a word-sized `Result` (`Result<boolean, i32>`,
+`Result<i32, i32>`, …) returned from a `std/` export or method now travels as
+`{ i1, i32, i32 }` instead of the packed `i64`, so `Cursor.next()` no longer
+packs a word its caller unpacks. Headers, napi, wasm module exports and
+`--no-strict-exports` keep the word byte for byte. The full tables, the
+method and the A/B wrapper are in
+[`docs/wp17-result-abi.md`](wp17-result-abi.md#the-module-abi-takes-the-arms-too-3293).
+Before is e0a77ddd's compiler; after is this section's commit's compiler, both
+over the same `std/`, runtime and `scripts/build.sh`; Intel(R) Xeon(R)
+Processor, 4 cores, `--cpu x86-64-v3`.
+
+Cachegrind, instructions per call over a 100,000-row table:
+
+| call | before | after | change |
+| --- | ---: | ---: | ---: |
+| `Cursor.next` | 75.06 | 69.06 | −6.00 |
+| `Cursor.previous` | 58.15 | 52.15 | −6.00 |
+| `Cursor.seekRowid`, same row | 61.00 | 55.00 | −6.00 |
+| `Cursor.seekRowid`, moving back | 150.12 | 144.12 | −6.00 |
+| `Cursor.record` + `next` | 193.22 | 191.22 | −2.00 |
+| `Cursor.nextRowid` (control) | 132.22 | 132.22 | 0 |
+
+`node bench/sqlite/run.mjs --base e0a77ddd --cpu x86-64-v3 --no-rust --rounds 12`
+under `taskset -c 2`: of 34 workloads 27 are faster and 7 slower; twenty gains
+and three slow-downs (`count-random` +0.7% against a 0.4% band,
+`walk-previous` +1.5% against 0.7%, `walk-seek-up` +0.2% against 0.1%) are
+wider than the build-against-copy band. The largest gains are `notes-overflow`
+(−5.1%), `lookup-cached` (−4.6%) and `walk-seek-up-wide` (−3.4%).

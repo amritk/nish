@@ -287,7 +287,7 @@ the build against its byte-identical copy (median, % of the median):
 | lookup | 4637 ns | 4588 ns, 159 | -49 ns (-1.1%) | 0.3% |
 | lookup-cached | 3060 ns | 2925 ns, 562 | -134 ns (-4.6%) | 2.6% |
 | feed | 15469 ns | 15430 ns, 139 | -39 ns (-0.3%) | 0.9% |
-| feed-cursor-walk | 426 ns | 423 ns, – | -62 ns (-0.7%) | 0.3% |
+| feed-cursor-walk | 8517 ns | 8455 ns, 141 | -62 ns (-0.7%) | 0.3% |
 | walk-seek-random | 4791 ns | 4759 ns, 140 | -33 ns (-0.7%) | 0.2% |
 | seek-near | 3088 ns | 3086 ns, 33 | -2 ns (-0.1%) | 0.0% |
 | count-near | 2401 ns | 2399 ns, 31 | -2 ns (-0.1%) | 0.1% |
