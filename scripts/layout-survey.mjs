@@ -24,6 +24,7 @@ import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import { withAllowPanics } from "../tests/allow-panics.js"
+import { defaultJobs } from "../tests/pool.js"
 import { extraArgs, linkPrograms, programs, root } from "../tests/self/corpus.js"
 
 const args = process.argv.slice(2)
@@ -32,7 +33,7 @@ const option = (name, fallback) => {
   return at >= 0 ? args[at + 1] : fallback
 }
 const nish = path.resolve(root, option("--nish", "build/nish"))
-const jobs = Number(option("-j", String(os.availableParallelism())))
+const jobs = Number(option("-j", String(defaultJobs())))
 const out = path.join(root, "docs", "wp48-layout-survey.txt")
 
 if (!fs.existsSync(nish)) {
