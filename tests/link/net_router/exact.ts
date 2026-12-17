@@ -83,7 +83,7 @@ const near = (path: string): string[] => {
 
 /**
  * The slot of `slots` the table files `path` at under the method of index
- * `method`: `routerHashOf`, `routerHashWith` and `routerSlot` of
+ * `method`: `routerHashOf`, `routerHashWord`, `routerHashTail` and `routerSlot` of
  * `std/net/router.ts`, spelled again. Only "neighbours" and "one home slot" below read it, to
  * pick paths that collide; when the hash changes, that check fails and
  * this moves with it.
@@ -92,10 +92,20 @@ const homeOf = (method: i32, path: string, slots: i32): i32 => {
   const prime: u32 = 16777619;
   const spread: u32 = 2654435769;
   let hash: u32 = toU32(method + 1);
-  for (let k: i32 = 0; k < toI32(path.length); k++) {
-    hash = (hash ^ toU32(path.charCodeAt(k))) * prime;
+  // Sixteen-byte blocks, the last zero-filled, each four little-endian words.
+  const n: i32 = toI32(path.length);
+  const padded: i32 = (n + 15) & -16;
+  let word: u32 = 0;
+  for (let k: i32 = 0; k < padded; k++) {
+    const c: u32 = k < n ? toU32(path.charCodeAt(k)) : toU32(0);
+    word = word | (c << toU32((k & 3) << 3));
+    if ((k & 3) === 3) {
+      hash = (hash ^ word) * prime;
+      word = 0;
+    }
   }
-  const mixed: u32 = hash * spread;
+  hash = (hash ^ toU32(n)) * prime;
+  const mixed: u32 = (hash ^ (hash >>> 16)) * spread;
   return toI32((mixed ^ (mixed >>> 15)) & toU32(slots - 1));
 };
 
