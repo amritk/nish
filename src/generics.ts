@@ -1808,7 +1808,8 @@ export const checkGenericCallBound = (
       // written for `name` binds it from nothing any call passes, and annotating
       // the argument through the alias does not help, so the message names the
       // alias's unused parameter instead of the argument's shape.
-      const unused = at < 0 ? "" : unusedAliasParameter(template.home, parameters.children[named].children[1], only)
+      const unused =
+        at < 0 ? "" : unusedAliasParameter(template.home, parameters.children[named].children[1], only)
       if (unused.length > 0) {
         return ctx.errorType(
           where,
