@@ -120,14 +120,17 @@ PASS  argument: at with no room for an address
 PASS  argument: a negative at
 PASS  argument: a port of 0x10000
 PASS  argument: the same literal parses after them
+PASS  argument: the whole resolv.conf parses
+PASS  argument: and keeps its server
 PASS  argument: a resolv.conf window past the array
 PASS  argument: a resolv.conf window from -1
 PASS  argument: a refused resolv.conf leaves the table as it was
-PASS  argument: the whole resolv.conf parses
-PASS  argument: and keeps its server
+PASS  argument: the whole hosts file parses
+PASS  argument: and keeps its entry
 PASS  argument: a hosts window past the array
 PASS  argument: a hosts window of negative length
-PASS  argument: the whole hosts file parses
+PASS  argument: a refused hosts file leaves the table as it was
+PASS  argument: and its names
 PASS  argument: a qtype that is neither A nor AAAA
 PASS  argument: a max past out's room
 PASS  argument: a negative max
@@ -166,4 +169,4 @@ PASS  flat arena: 1000 nameserver lines and 1501 hosts lines allocate nothing
 PASS  flat arena: no nameserver parsed, so the two fallbacks
 PASS  flat arena: the first fallback is 127.0.0.1:53
 PASS  flat arena: the second fallback is [::1]:53
-dns-config: 168 passed, 0 failed, 0 skipped
+dns-config: 171 passed, 0 failed, 0 skipped

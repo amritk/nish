@@ -32,7 +32,9 @@ is not 16 bits, a query `dnsBuildQuery` did not write, a table or buffer it did
 not size — answer `DNS_ERR_ARGUMENT` (-20), or `false` from the parsers and
 `cancel`, since WP88 S6 ([Panic sites](#panic-sites)). The one explicit panic
 left, `DnsResolver`'s `maxLookups` range, is a caller contract the compiler
-checks at each call. Four properties
+checks at each call it can see, with one exception: a `new DnsResolver(...)`
+written as another call's argument gets no caller-contract site, so a value
+outside the range there panics at run time ([below](#the-callers-arguments-answer-a-code-wp88-s6)). Four properties
 are recorded as accepted (DNS-1 to DNS-4); none is counted. The resolver
 stage closes DNS-1's follow-up and fixed one Medium finding of its own, DNS-5.
 The fallback-and-timeout stage fixed two Low findings, DNS-6 and DNS-7. The Windows stage (WP79 S4) fixed one Medium finding, DNS-8, and records
@@ -68,7 +70,8 @@ The files are written by the machine's administrator or by a
 DHCP client, and a hostile or broken one may be any size and contain anything;
 a win there is a panic, a table that grows past its cap, or a literal read in
 a way the C library would not (octal, a zone). The program calling the module
-is trusted; its mistakes panic.
+is trusted; its mistakes answer `DNS_ERR_ARGUMENT` or `false`, except the one
+caller contract [below](#the-callers-arguments-answer-a-code-wp88-s6).
 
 ## Findings
 
@@ -399,7 +402,7 @@ sites the prover discharges:
 | --- | --- | --- | --- |
 | `std/net/dns-message.ts` | 80 | 0 | none: the four explicit panics on the caller's arguments answer `DNS_ERR_ARGUMENT` since WP88 S6 |
 | `std/net/dns.ts` | 55 | 0 | none: the three explicit panics answer a code since WP88 S6 (`tests/std-panics.json` no longer lists the file); `crypto.getRandomValues`'s exit, gone since #2559, which now answers a `Result` the ID's draw handles (`tests/std-panics.json` no longer counts an `io-exit` in the file); the two read windows of `dnsClientReadDatagrams` and `dnsClientReadStream`, proven since WP88 S4 (below; the `dnsClientWrite` window, `sent < length <= output.length`, is proven since WP80 S2) |
-| `std/net/dns-resolver.ts` | 232 | 1 | the constructor's `maxLookups` range, a caller contract checked at each call; the other explicit panics answer `DNS_ERR_ARGUMENT` since WP88 S6; one overflow, gone since WP82 S9 (below) |
+| `std/net/dns-resolver.ts` | 232 | 1 | the constructor's `maxLookups` range, a caller contract checked at each call except a nested `new DnsResolver(...)` argument ([below](#the-callers-arguments-answer-a-code-wp88-s6)); the other explicit panics answer `DNS_ERR_ARGUMENT` since WP88 S6; one overflow, gone since WP82 S9 (below) |
 | `std/net/dns-config.ts` | 117 | 0 | none: the explicit panics on the caller's arguments answer `false` or `DNS_ERR_ARGUMENT` since WP88 S6 |
 
 Each index the prover could not discharge got a guard on the line before it,
@@ -489,7 +492,21 @@ ID outside 0 to 65535, a query index or lookup handle not given out, or an
 a negative token base answers `DNS_ERR_ARGUMENT` from every `start` and opens
 no socket; it sizes its per-query arrays from `resolver.queries.length`, the
 array the resolver indexes, so the `maxLookups` panic it kept is gone with its
-cause. `tests/std-panics.json` lists none of the four files.
+cause. `tests/std-panics.json` lists none of the four files under `modules`,
+`kept` or `toFix`; its `obligations` map holds the one caller contract left,
+`"std/net/dns-resolver.ts": { "DnsResolver.constructor": 1 }`, the
+`maxLookups` range.
+
+That contract is checked at a call the compiler sees as a call site, and not
+at a `new DnsResolver(...)` written as another call's argument, which gets no
+caller-contract site: a value outside 1 to 64 there is not refused at compile
+time, and the constructor panics at run time. Both callers in `std/` take that
+nested form, `std/net/fetch.ts`'s `new DnsClient(new DnsResolver(config, hosts,
+1), loop, 0)` and `dnsLookupWith`'s in `std/net/dns.ts`, and both pass the literal
+`1`, inside the range, so `fetch` reaches no panic; the module's documentation
+example passes `4`. A program that copies the nested form with another count
+is checked only at run time. This is also why the token base is checked in
+`DnsClient.start` rather than in the constructor.
 
 Each answered arm is pinned by an `argument:` line of a fixture, and each line
 was checked to fail with its guard taken out: `link/std_dns_message`,
