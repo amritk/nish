@@ -845,12 +845,12 @@ const unusedAliasParameter = (home: CheckContext, annotation: Node, names: Strin
     return ""
   }
   let i = 0
-  while (i < params.length) {
-    if (mentionsTypeParam(written.children[i], names)) {
+  for (const param of params) {
+    if (i < written.children.length && mentionsTypeParam(written.children[i], names)) {
       const own = new StringSet()
-      own.add(params[i].text)
+      own.add(param.text)
       if (!mentionsTypeParam(alias.decl.children[1], own)) {
-        return params[i].text
+        return param.text
       }
     }
     i = i + 1

@@ -544,7 +544,7 @@ function unifyAlias(ctx: CheckContext, home: CheckContext, alias: AliasInfo, wri
   callee +15:7 unifyAnnotation -> @unifyAnnotation
 function unusedAliasParameter(home: CheckContext, annotation: Node, names: StringSet): string -> @unusedAliasParameter
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
-  calls: CheckedProgram.alias StringSet.add StringSet.constructor isGenericAlias mentionsTypeParam nish_panic_index
+  calls: CheckedProgram.alias StringSet.add StringSet.constructor isGenericAlias mentionsTypeParam nish_panic_index nish_panic_overflow
   pointer home: size=464 writesThrough=false captured=false
   pointer annotation: size=40 writesThrough=false captured=false
   pointer names: size=8 writesThrough=false captured=false passedTo=mentionsTypeParam#1
@@ -555,7 +555,8 @@ function unusedAliasParameter(home: CheckContext, annotation: Node, names: Strin
   callee +5:26 isGenericAlias -> @isGenericAlias
   local +8:9 params: Node[] (const)
   local +12:7 i: i32 (let)
-  callee +14:9 mentionsTypeParam -> @mentionsTypeParam
+  local +13:14 param: Node (const)
+  callee +14:40 mentionsTypeParam -> @mentionsTypeParam
   local +15:13 own: StringSet (const)
   callee +15:19 new StringSet -> @StringSet.constructor
   callee +16:7 StringSet.add -> @StringSet.add
