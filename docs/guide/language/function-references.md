@@ -384,8 +384,16 @@ export const main = (): i32 => {
 
 A type parameter the function type never uses, as `T` in
 `type Tagged<C, T> = (ctx: C) => i32`, cannot be worked out from the
-function you pass, and the call is refused with `Cannot infer`: give every
-type parameter a place in the function type. A generic alias of anything but a function type, such as
+function you pass. Annotating the argument through the alias does not help,
+because the alias only renames its function type. The call is refused, and
+the message names the parameter:
+
+```log
+Cannot infer `T` for `tagged`: `T` appears nowhere in the function type of the alias `Tagged<C, T>`; give it a place there or drop the parameter
+```
+
+Give every type parameter a place in the function type, or drop the ones it
+does not use. A generic alias of anything but a function type, such as
 `type Pair<T> = [T, T]`, is still refused (`NL1054`): use a generic class.
 
 ## Calls through a reference

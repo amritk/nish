@@ -822,6 +822,42 @@ const unifyAlias = (
   }
 }
 
+/**
+ * WP93 S1: for `annotation` written as a generic alias, `Tagged<C, T>`, the
+ * name of the alias's own parameter whose type argument mentions one of
+ * `names` but which the alias's function type never uses, or "" when there is
+ * none or the annotation is not a generic alias.
+ */
+const unusedAliasParameter = (home: CheckContext, annotation: Node, names: StringSet): string => {
+  if (annotation.kind !== NodeKind.TypeRef) {
+    return ""
+  }
+  const written = annotation.children[0]
+  if (written.kind !== NodeKind.List || written.children.length === 0) {
+    return ""
+  }
+  const alias = home.program.alias(annotation.text)
+  if (alias === null || !isGenericAlias(alias)) {
+    return ""
+  }
+  const params = alias.decl.children[2].children
+  if (params.length !== written.children.length) {
+    return ""
+  }
+  let i = 0
+  while (i < params.length) {
+    if (mentionsTypeParam(written.children[i], names)) {
+      const own = new StringSet()
+      own.add(params[i].text)
+      if (!mentionsTypeParam(alias.decl.children[1], own)) {
+        return params[i].text
+      }
+    }
+    i = i + 1
+  }
+  return ""
+}
+
 /** Whether an annotation mentions one of `names`, i.e. whether it needs an instantiation to resolve. */
 const mentionsTypeParam = (annotation: Node, names: StringSet): boolean => {
   if (annotation.kind === NodeKind.TypeRef) {
@@ -1768,6 +1804,18 @@ export const checkGenericCallBound = (
       const shown = at < 0 ? "T" : template.home.textOf(parameters.children[named].children[1])
       const got = ctx.table.typeName(argTypes[named])
       const where = at < 0 ? expr : args.children[named]
+      // WP93 S1: a generic alias whose function type never uses the parameter
+      // written for `name` binds it from nothing any call passes, and annotating
+      // the argument through the alias does not help, so the message names the
+      // alias's unused parameter instead of the argument's shape.
+      const unused = at < 0 ? "" : unusedAliasParameter(template.home, parameters.children[named].children[1], only)
+      if (unused.length > 0) {
+        return ctx.errorType(
+          where,
+          `Cannot infer \`${name}\` for \`${template.sourceName}\`: \`${unused}\` appears nowhere in the function ` +
+            `type of the alias \`${shown}\`; give it a place there or drop the parameter`
+        )
+      }
       return ctx.errorType(
         where,
         `Cannot infer \`${name}\` for \`${template.sourceName}\`: argument ${at + 1} is ${got}, ` +

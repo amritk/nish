@@ -1,0 +1,1 @@
+Cannot infer `T` for `computed`: argument 2 is i32, which does not match the declared `Derive<C, T>`
