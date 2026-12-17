@@ -18,8 +18,8 @@
 import { checkSignatureBody } from "./checker"
 import { CheckContext } from "./context"
 import { referenceTypeOf } from "./fnrefs"
-import { isMapOwner } from "./generics"
-import { StringMap } from "./map"
+import { isMapOwner, withFunctionArguments } from "./generics"
+import { StringMap, StringSet } from "./map"
 import { Node, NodeKind } from "./nodes"
 import { ParentTable } from "./parents"
 import { basename } from "./paths"
@@ -93,6 +93,8 @@ class RefPass {
   /** The calls through a reference: the node, its table, its module, and the place its callee's value went to. */
   siteCalls: Node[]
   siteTables: (FunctionSig | null)[][]
+  /** The function each site's call is written in, or `null` for a module's own code. */
+  siteSigs: (FunctionSig | null)[]
   siteModules: i32[]
   sitePlaces: i32[]
   /** The identity comparisons between two references (`===`, `includes`): each side's place, the node and its module. */
@@ -127,6 +129,7 @@ class RefPass {
     this.sigCount = 0
     this.siteCalls = []
     this.siteTables = []
+    this.siteSigs = []
     this.siteModules = []
     this.sitePlaces = []
     this.compareLeft = []
@@ -482,6 +485,7 @@ class RefPass {
         this.scanRefArgs(type, args)
         this.siteCalls.push(call)
         this.siteTables.push(this.callees)
+        this.siteSigs.push(this.sig)
         this.siteModules.push(this.module)
         this.sitePlaces.push(place)
         return true
@@ -1092,6 +1096,137 @@ const dispatcherFor = (
   return dispatcher
 }
 
+/** The dispatchers of a program, one per module and member set. */
+class RefSets {
+  table: TypeTable
+  pass: RefPass
+  modules: RefModule[]
+  keys: StringMap
+  made: FunctionSig[]
+
+  constructor(table: TypeTable, pass: RefPass, modules: RefModule[]) {
+    this.table = table
+    this.pass = pass
+    this.modules = modules
+    this.keys = new StringMap()
+    this.made = []
+  }
+
+  /** The dispatcher over the set `place` holds, in module `m`. */
+  dispatcher(place: i32, m: i32): FunctionSig {
+    const pass = this.pass
+    const type = pass.placeTypes[place]
+    const members: FunctionSig[] = []
+    const parts: string[] = [`${m}`, `${type}`]
+    for (const k of pass.placeMembers[place]) {
+      members.push(pass.members[k])
+      parts.push(`${k}`)
+    }
+    const name = `$ref.${m}.${this.table.fnRefMangle(type)}.${this.made.length}`
+    return dispatcherFor(this.table, this.modules[m], this.keys, this.made, parts.join(":"), name, type, members)
+  }
+}
+
+/**
+ * One instantiation per reference set (#3361). A template given a reference
+ * is instantiated once per call, each with a stand-in of its own in the slot
+ * (`referenceStandIn`); now the sets are known, each is named for the set its
+ * slot holds, and those that come out the same are one: the first is kept,
+ * every call of the others calls it, and the others are dropped. Each slot's
+ * entry in `functionArgs` becomes the set's dispatcher, which is the function
+ * a call through the slot runs.
+ *
+ * @returns The dropped instantiations' signatures, whose sites are not the
+ *   program's any more.
+ */
+const shareSetInstances = (sets: RefSets): FunctionSig[] => {
+  const pass = sets.pass
+  const modules = sets.modules
+  const dropped: FunctionSig[] = []
+  const droppedInto: FunctionSig[] = []
+  const keptBy = new StringMap()
+  const kept: FunctionSig[] = []
+  let m = 0
+  while (m < modules.length) {
+    const program = modules[m].program
+    const keep: boolean[] = []
+    let any = false
+    for (const info of program.instantiationList) {
+      keep.push(true)
+      if (info.refSlots.length === 0) {
+        continue
+      }
+      any = true
+      const sig = info.sig
+      const functions: FunctionSig[] = []
+      for (const fn of info.functionArgs) {
+        functions.push(fn)
+      }
+      let k = 0
+      while (k < info.refSlots.length) {
+        const slot = info.refSlots[k]
+        const dispatcher = sets.dispatcher(pass.paramPlace(sig, slot, sig.paramTypes[slot]), m)
+        const at = info.refArgs[k]
+        const named = new FunctionSig(`${sets.made.indexOf(dispatcher)}`, dispatcher.sourceName, dispatcher.decl)
+        named.refSlotType = sig.paramTypes[slot]
+        functions[at] = named
+        info.functionArgs[at] = dispatcher
+        k = k + 1
+      }
+      const symbol = withFunctionArguments(info.refBase, functions)
+      const first = keptBy.get(symbol, -1)
+      if (first < 0) {
+        keptBy.set(symbol, kept.length)
+        kept.push(sig)
+        sig.name = symbol
+        continue
+      }
+      const into = kept[first]
+      const intoInfo = into.instance
+      let c = 0
+      while (c < info.refCalls.length) {
+        info.refTables[c][info.refCalls[c].id] = into
+        if (intoInfo !== null) {
+          intoInfo.refCalls.push(info.refCalls[c])
+          intoInfo.refTables.push(info.refTables[c])
+        }
+        c = c + 1
+      }
+      dropped.push(sig)
+      droppedInto.push(into)
+      keep[keep.length - 1] = false
+    }
+    if (any) {
+      program.refileInstantiations(keep)
+    }
+    m = m + 1
+  }
+  if (dropped.length === 0) {
+    return dropped
+  }
+  for (const module of modules) {
+    const program = module.program
+    const functions: FunctionSig[] = []
+    for (const fn of program.functions) {
+      if (dropped.indexOf(fn) < 0) {
+        functions.push(fn)
+      }
+    }
+    program.functions = functions
+    const external: FunctionSig[] = program.externalInstances
+    program.externalInstances = []
+    program.externalInstanceNames = new StringSet()
+    for (const fn of external) {
+      const at = dropped.indexOf(fn)
+      const use = at < 0 ? fn : droppedInto[at]
+      if (program.externalInstanceNames.add(use.name)) {
+        program.externalInstances.push(use)
+      }
+    }
+  }
+  return dropped
+}
+
 /**
  * A member another module defines is declared in this one, and one that
  * module does not export is given a symbol the link can reach (`refHidden`),
@@ -1198,23 +1333,21 @@ export const resolveReferences = (table: TypeTable, modules: RefModule[]): boole
     c = c + 1
   }
   // One dispatcher per module and member set.
-  const dispatchers = new StringMap()
-  const made: FunctionSig[] = []
+  const sets = new RefSets(table, pass, modules)
+  const dropped = shareSetInstances(sets)
   const rewritten: Node[] = []
   let s = 0
   while (s < pass.siteCalls.length) {
+    const sig = pass.siteSigs[s]
+    if (sig !== null && dropped.indexOf(sig) >= 0) {
+      // Merged into the instantiation of the same set, which has the site.
+      s = s + 1
+      continue
+    }
     const call = pass.siteCalls[s]
     const module = modules[pass.siteModules[s]]
     const place = pass.sitePlaces[s]
-    const type = pass.placeTypes[place]
-    const members: FunctionSig[] = []
-    const parts: string[] = [`${pass.siteModules[s]}`, `${type}`]
-    for (const k of pass.placeMembers[place]) {
-      members.push(pass.members[k])
-      parts.push(`${k}`)
-    }
-    const name = `$ref.${pass.siteModules[s]}.${table.fnRefMangle(type)}.${made.length}`
-    const dispatcher = dispatcherFor(table, module, dispatchers, made, parts.join(":"), name, type, members)
+    const dispatcher = sets.dispatcher(place, pass.siteModules[s])
     // A generic body checked once per instantiation is one site per instance
     // but one node: it is rewritten once, and each instance's table names its
     // own dispatcher.
