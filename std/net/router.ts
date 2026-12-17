@@ -1191,15 +1191,18 @@ export class Router {
     let start: i32 = tStart + 1
     let block: i32 = start
     // The last block start that ends inside the path; `block` starts past 0,
-    // so for a path of 16 bytes or fewer no block is read.
+    // so for a path of 16 bytes or fewer no block is read. The array's own
+    // bound repeats the entry test's `tEnd` one for the prover.
     const lastBlock: i32 = tEnd > 16 ? tEnd - 16 : 0
-    while (block <= lastBlock) {
+    while (block <= lastBlock && block <= toI32(target.length) - 16) {
       const v: u8x16 = loadU8x16(target, block)
       if (bitmask(eq(v, splatU8x16(63))) !== 0) {
         break
       }
       let cuts: i32 = bitmask(eq(v, splatU8x16(47)))
-      while (cuts !== 0) {
+      // Each cut is a byte of its own in `target`, so the count stays far
+      // below the bound; the test is the proof its increment needs.
+      while (cuts > 0 && segments < 1073741823) {
         const cut: i32 = block + (toI32(Math.ctz32(cuts)) & 15)
         this.span(segments, keep, start, cut)
         segments = segments + 1
@@ -1221,12 +1224,21 @@ export class Router {
         break
       }
       if (c === 47) {
+        // Never true: each segment ends at a byte of its own in `target`.
+        // The test is the bound the count needs after the block loop.
+        if (segments > 1073741822) {
+          return ROUTER_NONE
+        }
         this.span(segments, keep, start, end)
         segments = segments + 1
         start = end + 1
       }
       hash = routerHashWord(hash, toU32(c))
       end += 1
+    }
+    // Never true, for the reason the loop's test is.
+    if (segments > 1073741822) {
+      return ROUTER_NONE
     }
     this.span(segments, keep, start, end)
     this.segments = segments + 1
