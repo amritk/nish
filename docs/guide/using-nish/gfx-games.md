@@ -112,8 +112,16 @@ $ NISH_GFX_PREFIX=build/gfx/linux-x86_64 nish square.ts --link square
 $ ./square
 ```
 
-The same game links for Windows from Linux, drawn with Direct3D 12:
-[Cross-compiling](cross-compiling.md#a-program-that-draws) says how.
+The same game links for Windows from Linux, drawn with Direct3D 12, for the
+target `x86_64-w64-windows-gnu`:
+
+```console
+$ sh scripts/fetch-gfx.sh --target x86_64-w64-windows-gnu
+$ nish square.ts --link square.exe --target x86_64-w64-windows-gnu
+```
+
+[Cross-compiling](cross-compiling.md#a-program-that-draws) names the compilers
+the fetch needs and where the libraries go.
 
 ## Sprites
 
@@ -245,7 +253,11 @@ player.x += map.x(move) * speed
 ```
 
 `down`, `pressed` and `released` answer a button action, and `x` and `y` a
-two-axis one, held to -1..1. `bindMouse`, `bindPadAxis` and the pad `-1`
+two-axis one, held to -1..1. A key or mouse button pressed and let go
+within one step still counts: its action is `pressed` and `released` on
+that update and is not `down`, so a tap shorter than a step is not lost. A
+pad button is read as a level, so one let go before the step is missed.
+`bindMouse`, `bindPadAxis` and the pad `-1`
 for any connected pad cover the rest. `lastDevice` is the `GFX_DEVICE_` the
 player used last, for showing the right prompts. A bind answers `false` for
 an action, pad or mouse button out of range.
