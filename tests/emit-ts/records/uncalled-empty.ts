@@ -1,9 +1,9 @@
 // Generics nothing calls, in a program that holds `P` inline, whose bodies
 // make no choice an instance would: `none`'s `new Array<T>(0)` has no slot to
 // zero-fill, and `tag`'s `"seen"` is a string, stored as it is whatever `T`
-// is. Neither is refused with NL4014. `none`'s `0` still asks for a type, a
-// number literal's width, so its body is written to throw; `tag`'s is written
-// as it is.
+// is. Neither is refused with NL4014. Each body still asks for a type the
+// checker never gave it (`none`'s `0`, a number literal's width, and `tag`'s
+// `names.length`), so both are written to throw, with a portability warning.
 interface P {
   x: i32
 }
