@@ -6459,6 +6459,76 @@ valgrind --tool=callgrind --separate-callers=1 sf/app after /tmp/feed.db 2000   
 ```
 <!-- sqlite-feed-key-inline:end -->
 
+## Huge pages for the ring's tables and a large page cache
+
+Two changes put large tables on 2 MiB transparent huge pages with `mmap` and `madvise(MADV_HUGEPAGE)` alone: no sysctl, no `/sys` write, no hugetlbfs reservation. The ring's receive buffers, per-slot block and connection table, at 2 MiB or more, are mapped 2 MiB-aligned by `nish_huge_alloc` ([wp63-iouring-net.md](https://github.com/amritk/nish/blob/main/docs/wp63-iouring-net.md#59-huge-pages-for-the-per-connection-tables)). A page cache of 2 MiB or more takes its pages from 2 MiB slabs through SQLite's allocator hook ([runtime/sqlite/README.md](https://github.com/amritk/nish/blob/main/runtime/sqlite/README.md#the-page-caches-memory)). Each bench reaches only one of the two: the ring bench opens no database, and the SQLite bench opens no listener.
+
+The machine is an AMD Ryzen 9 9950X (16 cores, 32 threads) with 60 GiB, on kernel 7.3.7, with clang 23.1.5, on 2026-12-16. Its THP setting is `always`, with defrag `madvise`. `--thp madvise` and `--thp never` give the measured process the other two modes with `prctl(PR_SET_THP_DISABLE)`: `PR_THP_DISABLE_EXCEPT_ADVISED` for `madvise` (kernel 6.18 or later), plain for `never` (`bench/http-server-ring/thp.c`). The base side is `1caf3ce2`, and the bench code is this section's commit, the squash commit of the pull request that added it, whose `run.sh` prints the `tlb_req`, `ring_tlb_req`, `rss_mib` and `thp_mib` fields and whose `bench/sqlite` has the `lookup-cached` workload. It is a desktop that was in use during the runs.
+
+### The ring's tables at 250,000 connections
+
+`bench/http-server-ring/run.sh --perf` at 250,000 connections on four wide rings, 5 interleaved rounds of 10 s windows at 30,000 requests a second. `ring` and its byte-identical copy `ring-copy` are this change, so the copy gives the band; `ref` is `1caf3ce2`. `tlb_req` is `dTLB-load-misses` a request for the process (sampled every 1,000), `ring_tlb_req` the same in the ring layer (`run.sh`'s `RING_SYMS`), and RSS and AnonHugePages are the server's `smaps_rollup` at the window's end. The servers ran on CPUs 8 and 24, one core's two threads, and the load on the other 30. Every window kept all 250,000 connections up and closed at most 271 of them. Before the rounds, all three designs answered the identity script (392 bytes) byte for byte as `ref` did. Each mode was this command:
+
+```bash
+bash bench/http-server-ring/run.sh --rounds 5 --seconds 10 --conns 250000 --rates 30000 \
+  --wide --perf --thp <mode> --server-cpus 8,24 --no-syscalls \
+  --designs "ring ring-copy ref" --ref-compiler <1caf3ce2>/build/nish --cpu x86-64-v3
+```
+
+Medians a request over the rounds (lowest to highest):
+
+| THP | design | ring dTLB misses | process dTLB misses | ring cycles | process cycles | process instructions | RSS MiB | AnonHugePages MiB |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `madvise` | ring | 0.37 (0.31–0.46) | 3.40 (3.19–4.52) | 779.8 (744.7–858.9) | 11,698.7 (10,971.9–12,488.0) | 30,397.5 (28,210.3–31,417.0) | 88.6 (88.5–89.1) | 40.0 |
+| `madvise` | ring-copy | 0.31 (0.18–0.34) | 2.97 (2.70–3.67) | 756.0 (728.4–855.9) | 12,130.6 (11,791.7–12,720.3) | 31,323.7 (30,797.9–31,853.8) | 87.7 (85.9–88.7) | 40.0 |
+| `madvise` | ref | 0.74 (0.59–0.77) | 3.81 (3.36–4.32) | 829.8 (738.5–988.3) | 12,141.7 (11,837.3–13,032.2) | 31,583.0 (30,550.0–31,750.5) | 83.3 (82.2–84.4) | 0.0 |
+| `always` | ring | 0.31 (0.29–0.36) | 3.54 (3.09–3.77) | 738.9 (714.0–754.8) | 11,676.2 (11,130.5–12,003.3) | 30,227.0 (29,034.7–31,316.2) | 88.7 (88.5–89.1) | 42.0 |
+| `always` | ring-copy | 0.30 (0.25–0.33) | 3.06 (2.54–3.48) | 783.0 (738.2–813.4) | 12,067.2 (11,497.4–12,202.8) | 31,052.3 (29,734.6–31,346.1) | 88.6 (86.4–88.8) | 42.0 |
+| `always` | ref | 0.36 (0.34–0.45) | 3.38 (3.32–3.55) | 755.0 (734.0–766.9) | 12,041.3 (11,915.7–12,268.1) | 30,979.7 (30,671.7–31,377.8) | 84.4 (82.7–84.5) | 24.0 |
+| `never` | ring | 0.66 (0.62–0.82) | 4.03 (3.68–4.59) | 778.8 (718.0–808.5) | 12,113.9 (11,434.6–12,241.5) | 31,077.4 (29,889.9–31,305.6) | 83.1 (80.7–83.4) | 0.0 |
+| `never` | ring-copy | 0.62 (0.60–0.72) | 4.06 (3.57–4.12) | 767.8 (745.8–774.8) | 11,974.9 (11,493.6–12,363.1) | 31,134.8 (30,362.2–31,291.5) | 83.4 (83.2–83.6) | 0.0 |
+| `never` | ref | 0.62 (0.57–0.66) | 3.70 (3.41–3.91) | 746.6 (722.0–776.2) | 11,968.2 (11,439.7–12,148.2) | 31,158.1 (29,853.7–31,336.7) | 83.3 (82.3–83.4) | 0.0 |
+
+`ring` against `ref`, with the band (`ring` against `ring-copy`) beside it, as `run.sh` printed them:
+
+| THP | ring dTLB misses | process dTLB misses | ring cycles | process cycles |
+| --- | --- | --- | --- | --- |
+| `madvise` | −50.0% (band −16.2%) | −10.8% (band −12.6%) | −6.0% (band −3.1%) | −3.6% (band 3.7%) |
+| `always` | −13.9% (band −3.2%) | 4.7% (band −13.6%) | −2.1% (band 6.0%) | −3.0% (band 3.3%) |
+| `never` | 6.5% (band −6.1%) | 8.9% (band 0.7%) | 4.3% (band −1.4%) | 1.2% (band −1.1%) |
+
+Under `madvise` the ring layer's dTLB misses halve, past the band; its cycles move −6.0% against a band of −3.1%, by medians whose ranges overlap. Under `always`, `ref`'s large `calloc`s already sat partly on huge pages (24 MiB of AnonHugePages), and the change moves the ring layer's misses −13.9%. The process's cycles stay inside the noise in every mode, and so do its misses under `madvise` and `always`: most of the rest are the program's own heap, which neither change touches. Under `never`, where the tables are the same mappings on 4 KiB pages, the process's misses move +8.9% against a band of 0.7% and the ring's cycles +4.3% against −1.4%, each by medians whose ranges overlap (3.68–4.59 against 3.41–3.91; 718.0–808.5 against 722.0–776.2). The ring's instructions move +3.8% against −0.8% there too (1,092.9 against 1,053.2), though no instruction on the request path changed, which puts this sampling's noise at about that size. Where THP is on, the server holds about 5 MiB more (88.6 against 83.3 MiB under `madvise`): each table's huge page is committed whole at its first write.
+
+### A 64 MiB page cache
+
+`bench/sqlite/run.mjs --only lookup-cached`: lookup's post, author and like count by a random id among the first 200,000 posts, on a 64 MiB cache (`PRAGMA cache_size=-65536`), timed after an untimed pass of the same ids fills the cache. `nish` and its byte-identical copy are this change, so the copy gives the band; `nish base` is `bench/sqlite/main.ts` on `1caf3ce2`'s `std/` and `runtime/`. All three printed `rows 200000 checksum 616900542 count 200000`. 12 interleaved rounds, each mode under `thp`:
+
+```bash
+cc -O2 -o thp bench/http-server-ring/thp.c
+./thp <mode> node bench/sqlite/run.mjs --base 1caf3ce2 --only lookup-cached --cpu x86-64-v3 --rounds 12 --no-rust
+```
+
+| THP | nish median (min) | copy median (min) | base median (min) | base − nish, median | band, median (min) |
+| --- | --- | --- | --- | --- | --- |
+| `madvise` | 2,243 ns (2,154) | 2,246 ns (2,195) | 2,297 ns (2,177) | +55 ns (2.4%) | 3 ns, 0.1% (40 ns, 1.9%) |
+| `always` | 2,221 ns (2,091) | 2,236 ns (2,181) | 2,330 ns (2,299) | +110 ns (4.9%) | 16 ns, 0.7% (91 ns, 4.3%) |
+
+The counters come from `perf stat -e dTLB-load-misses:u,cycles:u,instructions:u` on the same three binaries, each run pinned to CPU 30 at 50,000 and at 250,000 calls, the difference over the 400,000 more lookups between them (two passes a run), 5 interleaved rounds a mode. RSS and AnonHugePages are the most `smaps_rollup` showed during the larger run. Medians (lowest to highest):
+
+| THP | side | dTLB misses a lookup | cycles a lookup | instructions a lookup | RSS MiB | AnonHugePages MiB |
+| --- | --- | --- | --- | --- | --- | --- |
+| `madvise` | nish | 0.000 (−0.001–0.009) | 6,668 (6,475–7,066) | 11,385 | 51.5 | 48.0 |
+| `madvise` | copy | 0.000 (−0.001–0.000) | 6,585 (6,550–6,677) | 11,385 | 51.5 | 48.0 |
+| `madvise` | base | 6.919 (6.799–7.056) | 7,020 (6,930–7,399) | 11,385 | 49.8 | 0.0 |
+| `always` | nish | 0.000 (0.000–0.007) | 6,669 (6,582–7,387) | 11,385 | 51.5 | 48.0 |
+| `always` | copy | 0.000 (−0.007–0.007) | 6,767 (6,555–6,990) | 11,385 | 51.5 | 48.0 |
+| `always` | base | 7.158 (6.798–7.506) | 7,158 (7,075–7,937) | 11,385 | 49.8 | 0.0 |
+| `never` | nish | 6.860 (6.654–7.078) | 6,942 (6,881–7,562) | 11,385 | 49.7 | 0.0 |
+| `never` | copy | 6.879 (6.707–6.929) | 7,134 (6,878–7,309) | 11,385 | 49.7 | 0.0 |
+| `never` | base | 6.854 (6.828–6.880) | 6,943 (6,891–7,163) | 11,385 | 49.8 | 0.0 |
+
+Cycles a lookup, `nish` against `base`: −5.0% under `madvise` (band +1.3%), −6.8% under `always` (band −1.4%), and −0.0% under `never` (band −2.7%). The cache's dTLB misses, about 7 a lookup, are gone where THP is on; with THP `never` the slabs are on 4 KiB pages and the lookup costs what it did. The instructions are the same to the unit. The cost is 1.7 MiB more resident (51.5 against 49.8): the slabs' chunks are committed 2 MiB at a time, where glibc committed 4 KiB at a time. The default cache (2,000 KiB) engages nothing.
+
 ## WP93 S2: a call through more than eight members, table against switch and indirect call
 
 A set wider than eight now calls through a constant table indexed by its tag

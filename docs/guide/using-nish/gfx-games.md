@@ -245,7 +245,11 @@ player.x += map.x(move) * speed
 ```
 
 `down`, `pressed` and `released` answer a button action, and `x` and `y` a
-two-axis one, held to -1..1. `bindMouse`, `bindPadAxis` and the pad `-1`
+two-axis one, held to -1..1. A key or mouse button pressed and let go
+within one step still counts: its action is `pressed` and `released` on
+that update and is not `down`, so a tap shorter than a step is not lost. A
+pad button is read as a level, so one let go before the step is missed.
+`bindMouse`, `bindPadAxis` and the pad `-1`
 for any connected pad cover the rest. `lastDevice` is the `GFX_DEVICE_` the
 player used last, for showing the right prompts. A bind answers `false` for
 an action, pad or mouse button out of range.

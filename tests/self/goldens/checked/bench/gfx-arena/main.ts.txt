@@ -7292,7 +7292,11 @@ module std/gfx/actions.ts [package nish]
 import ACTION_PRESS from "nish/term" -> const ACTION_PRESS
 import ACTION_RELEASE from "nish/term" -> const ACTION_RELEASE
 import EVENT_FOCUS from "nish/term" -> const EVENT_FOCUS
+import EVENT_KEY from "nish/term" -> const EVENT_KEY
 import EVENT_MOUSE from "nish/term" -> const EVENT_MOUSE
+import KEY_CHAR from "nish/term" -> const KEY_CHAR
+import KEY_CONTROL from "nish/term" -> const KEY_CONTROL
+import KEY_UNKNOWN from "nish/term" -> const KEY_UNKNOWN
 import GFX_PADS from "nish/gfx/input" -> const GFX_PADS
 import GfxInput from "nish/gfx/input" -> struct GfxInput
 import GfxPad from "nish/gfx/input" -> struct GfxPad
@@ -7455,28 +7459,32 @@ function GfxActionMap.bindStick(this: GfxActionMap, action: i32, stick: GfxStick
 function GfxActionMap.update(this: GfxActionMap, input: GfxInput): void -> @nish.GfxActionMap.update [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:11
-  calls: llvm.sqrt.f64 nish.GfxActionMap.readX nish.GfxActionMap.readY nish.gfxBindingDevice nish.gfxMouseBit
+  calls: llvm.sqrt.f64 nish.GfxActionMap.readX nish.GfxActionMap.readY nish.gfxBindingDevice nish.gfxBindingPressed nish.gfxMouseBit
   pointer this: size=16 writesThrough=true captured=false passedTo=nish.GfxActionMap.readX#0 nish.GfxActionMap.readY#0
-  pointer input: size=64 writesThrough=false captured=false passedTo=nish.GfxActionMap.readX#1 nish.GfxActionMap.readY#1
+  pointer input: size=64 writesThrough=false captured=false passedTo=nish.GfxActionMap.readX#1 nish.GfxActionMap.readY#1 nish.gfxBindingPressed#0
   stackSites=0 stackLocals=0
+  local -6:9 mousePressed: i32 (let)
   local -5:14 i: i32 (let)
   local -4:13 e: TermEvent (const)
   local -2:15 bit: i32 (const)
   callee -2:21 gfxMouseBit -> @nish.gfxMouseBit
-  local +8:14 i: i32 (let)
-  local +9:13 a: GfxAction (const)
-  local +10:11 x: f64 (let)
-  local +11:11 y: f64 (let)
-  local +12:11 down: boolean (let)
-  local +13:16 j: i32 (let)
-  local +14:15 b: GfxBinding (const)
-  local +15:15 vx: f64 (const)
-  callee +15:20 GfxActionMap.readX -> @nish.GfxActionMap.readX
-  local +16:15 vy: f64 (const)
-  callee +16:20 GfxActionMap.readY -> @nish.GfxActionMap.readY
-  local +17:15 active: boolean (const)
-  callee +23:31 gfxBindingDevice -> @nish.gfxBindingDevice
-  local +29:15 len: f64 (const)
+  local +9:14 i: i32 (let)
+  local +10:13 a: GfxAction (const)
+  local +11:11 x: f64 (let)
+  local +12:11 y: f64 (let)
+  local +13:11 down: boolean (let)
+  local +14:11 tapped: boolean (let)
+  local +15:16 j: i32 (let)
+  local +16:15 b: GfxBinding (const)
+  local +17:15 vx: f64 (const)
+  callee +17:20 GfxActionMap.readX -> @nish.GfxActionMap.readX
+  local +18:15 vy: f64 (const)
+  callee +18:20 GfxActionMap.readY -> @nish.GfxActionMap.readY
+  local +19:15 active: boolean (const)
+  local +21:15 tap: boolean (const)
+  callee +21:32 gfxBindingPressed -> @nish.gfxBindingPressed
+  callee +28:29 gfxBindingDevice -> @nish.gfxBindingDevice
+  local +34:15 len: f64 (const)
 function GfxActionMap.down(this: GfxActionMap, action: i32): boolean -> @nish.GfxActionMap.down [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: action
@@ -7566,6 +7574,22 @@ function GfxActionMap.level(this: GfxActionMap, input: GfxInput, b: GfxBinding):
   callee +11:15 GfxPad.isDown -> @nish.GfxPad.isDown
   local +13:17 push: f64 (const)
   callee +13:24 GfxPad.axis -> @nish.GfxPad.axis
+function gfxBindingPressed(input: GfxInput, b: GfxBinding, mousePressed: i32): boolean -> @nish.gfxBindingPressed
+  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: nish.gfxKeyCode nish.gfxMouseBit
+  pointer input: size=64 writesThrough=false captured=false
+  pointer b: size=56 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  callee +0:28 gfxMouseBit -> @nish.gfxMouseBit
+  local +5:9 coded: boolean (const)
+  local +6:12 i: i32 (let)
+  local +7:11 e: TermEvent (const)
+  callee +12:18 gfxKeyCode -> @nish.gfxKeyCode
+  callee +12:50 gfxKeyCode -> @nish.gfxKeyCode
+function gfxKeyCode(key: i32, code: i32): i32 -> @nish.gfxKeyCode
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: code
+  stackSites=0 stackLocals=0
 function gfxBindingDevice(kind: i32): i32 -> @nish.gfxBindingDevice
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0

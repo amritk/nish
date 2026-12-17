@@ -68,8 +68,13 @@ answers every action and records the device the player used last.
 
 </scalar-callout>
 
-The map reads the step's events for mouse buttons, so it updates before
-the step filters them. The module is pure: no capability, no I/O, no clock.
+The map reads the step's events for mouse buttons, and for the presses of
+the keys and mouse buttons bound to it, so it updates before the step
+filters them. A key or mouse button that goes down and back up within one
+step is a tap: an action it is bound to that was up is pressed and
+released on that update and stays up, so a press shorter than a step is
+not lost. Pads and sticks are read as levels, so a pad button pressed and
+let go between two updates is not seen. The module is pure: no capability, no I/O, no clock.
 
 ## Classes
 
@@ -87,8 +92,8 @@ class GfxAction
 | `readonly bindings: GfxBinding[]` | What it reads. |
 | `down: boolean` | Whether a binding is active: a button held, an axis past its dead zone. |
 | `readonly name: string` | Its name. |
-| `pressed: boolean` | True on the update it went down. |
-| `released: boolean` | True on the update it came up. |
+| `pressed: boolean` | True on the update it went down, or a bound key or mouse button went down and back up within the step. |
+| `released: boolean` | True on the update it came up, and on the update of a tap. |
 | `readonly twoAxis: boolean` | Whether it is a two-axis action rather than a button. |
 | `x: f64` | A two-axis action's x, -1 to 1; a button's is 1 while down. |
 | `y: f64` | A two-axis action's y, -1 to 1, positive down; a button's is 0. |
@@ -119,7 +124,7 @@ class GfxActionMap
 | `find(name: string): i32` | An action by its name. |
 | `pressed(action: i32): boolean` | Whether an action went down at the last update. |
 | `released(action: i32): boolean` | Whether an action came up at the last update. |
-| `update(input: GfxInput): void` | Answers every action from this step's input. |
+| `update(input: GfxInput): void` | Answers every action from this step's input. An action that was up and that a bound key or mouse button pressed and let go within the step is pressed and released on this update and stays up. |
 | `x(action: i32): f64` | A two-axis action's x. |
 | `y(action: i32): f64` | A two-axis action's y. |
 

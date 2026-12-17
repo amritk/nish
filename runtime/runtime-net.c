@@ -1441,6 +1441,8 @@ int32_t nish_uring_probe(void);
 int32_t nish_uring_premake(int32_t n, int32_t slots, int32_t *fds);
 int32_t nish_uring_pooled(void);
 int32_t nish_uring_reserve(struct nish_uring_set *s, int32_t conns);
+void *nish_huge_alloc(size_t n, size_t size, size_t *map);
+void nish_huge_free(void *p, size_t map);
 int32_t nish_uring_open(struct nish_uring_set **out, int32_t listener, const struct nish_uring_opts *opts);
 int32_t nish_uring_fd(const struct nish_uring_set *s);
 int32_t nish_uring_add_listener(struct nish_uring_set *s, int32_t fd);
@@ -1565,6 +1567,7 @@ struct nr_set {
   int32_t accept_once; /* an accept that found memory short, answered by the next tcpAccept */
   int32_t extra[NR_SPREAD - 1], nextra; /* the listeners past the first the set accepts from (flag 32), closed with it */
   struct nr_conn *conns[NR_RINGS];
+  size_t conns_map[NR_RINGS]; /* each table's `nish_huge_alloc` length */
   uint32_t *fifo; /* accepted (ring << 20 | slot), not yet taken */
   uint32_t fhead, flen, fcap;
   uint32_t *pend; /* wblocked or lingering slots, checked after each pump */
@@ -1865,7 +1868,7 @@ static void nr_dispatch(struct nr_set *S, const struct nish_uring_event *e) {
   }
   if (e->ring < 0 || e->ring >= NR_RINGS || e->slot < 0 || e->slot >= S->slots) return;
   if (!S->conns[e->ring]) {
-    S->conns[e->ring] = calloc((size_t)S->slots, sizeof(struct nr_conn));
+    S->conns[e->ring] = nish_huge_alloc((size_t)S->slots, sizeof(struct nr_conn), &S->conns_map[e->ring]);
     /* With no table to record it in, an accepted slot is closed at once
        rather than left open in the ring for good. */
     if (!S->conns[e->ring]) {
@@ -2065,8 +2068,9 @@ static struct nr_set *nr_listener(int32_t fd) {
    (nish_uring_reserve), and each ring's connection table beside them, which
    nr_dispatch otherwise allocates at the ring's first accept. The table is
    written a byte a page, through a volatile pointer so the stores are not
-   dropped as stores of a zero calloc already made: a calloc this large is
-   fresh zero pages that would fault in at first use. Answers 0, or
+   dropped as stores of zeroes the table already holds: a table this large is
+   fresh zero pages that would fault in at first use, 2 MiB ones for a table
+   of 2 MiB or more (nish_huge_alloc). Answers 0, or
    nish_uring_reserve's errno, or -12 for a table that could not be had;
    what was made by then stays with the set. */
 static int32_t nr_reserve(struct nr_set *S, int32_t conns) {
@@ -2078,10 +2082,10 @@ static int32_t nr_reserve(struct nr_set *S, int32_t conns) {
   for (int32_t ri = 0; ri < want && ri < NR_RINGS; ri++) {
     if (S->conns[ri]) continue;
     size_t len = (size_t)S->slots * sizeof(struct nr_conn);
-    S->conns[ri] = calloc((size_t)S->slots, sizeof(struct nr_conn));
+    S->conns[ri] = nish_huge_alloc((size_t)S->slots, sizeof(struct nr_conn), &S->conns_map[ri]);
     if (!S->conns[ri]) return -12;
     volatile uint8_t *b = (volatile uint8_t *)(void *)S->conns[ri];
-    /* calloc's pointer is not page-aligned, so the last byte's page is one
+    /* A calloc'd table is not page-aligned, so the last byte's page is one
        the stride can step past. */
     for (size_t i = 0; i < len; i += step) b[i] = 0;
     b[len - 1] = 0;
@@ -2173,7 +2177,7 @@ static int32_t nr_close_listener(struct nr_set *S) {
       if (S->nviews) nr_views_drop(S, &S->conns[ri][sl]);
       free(S->conns[ri][sl].rbuf);
     }
-    free(S->conns[ri]);
+    nish_huge_free(S->conns[ri], S->conns_map[ri]);
     S->conns[ri] = NULL;
   }
   nish_uring_destroy(S->u);

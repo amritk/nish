@@ -632,6 +632,13 @@ or not. A ring is about 2.3 MiB once its pages are written at 1,024 slots and
 about 120 bytes a slot. A ring has as many slots as the descriptor limit, up
 to 16,384, so a reserve of 10,000 under a `nofile` limit of 1,024 makes ten
 rings, about 23 MiB; under a limit of 16,384 it makes one, about 4.1 MiB.
+A `NET_LISTEN_RING_WIDE` ring of 65,536 slots is about 10 MiB written: its
+receive buffers, its slot records and its connection table are each 2 MiB or
+more, so each is mapped in whole 2 MiB pages and advised for transparent
+huge pages: a kernel whose THP is `always` or `madvise` backs each 2 MiB with
+one page and one TLB entry, and with THP `never` they are the same mappings
+on 4 KiB pages. A wide ring not reserved commits its tables as its slots are
+used, 2 MiB at a time where THP is on.
 Rings reserved and not yet used cost the loop nothing: a wait visits only the
 rings in use. Without the call nothing is reserved, as before.
 

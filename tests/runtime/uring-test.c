@@ -122,6 +122,16 @@
  *    sleeps out 300 ms idle on little CPU and leaves `nish_uring_fd`
  *    unreadable, rather than waking at once on the counts and spinning
  *    (NURING-54).
+ *  - `huge`: `nish_huge_alloc`, which backs a ring's receive buffers and
+ *    per-slot block and runtime-net.c's connection tables. A table under
+ *    2 MiB is calloc's, as before. A larger one is its own mapping, aligned
+ *    to 2 MiB and rounded up to whole 2 MiB pages, zeroed; touching one
+ *    byte of it commits one page, never the whole table; where THP is not
+ *    `never`, that page is a huge one. With MADV_HUGEPAGE refused (EINVAL,
+ *    as a kernel without THP answers) and in a process whose THP is off
+ *    (PR_SET_THP_DISABLE, as `never` leaves it) the table is the same and
+ *    usable, on 4 KiB pages. A free leaves nothing mapped, and a size that
+ *    overflows is refused. It needs no io_uring.
  *  `coalesce`, `inflight`, `pool` and `bigsend` drive their set and clients
  *  in one process, as `move` does.
  */
@@ -156,12 +166,12 @@ extern void *__libc_realloc(void *p, size_t n);
 static volatile int ut_counting;
 static volatile long ut_allocs;
 /* `netreserve` refuses, while `ut_calloc_refuse` is set, every calloc of
- * that many elements whose size is none of a ring's slot arrays' (a
+ * that many elements whose size is not a ring's per-slot block's (a
  * connection table), counting them in `ut_refused`, so a ring is still made
  * and only its table fails; and it keeps the callocs made while
  * `ut_calloc_keeps` is set, up to eight. */
 static volatile int ut_calloc_keeps, ut_ncallocs, ut_refused;
-static volatile size_t ut_calloc_refuse, ut_ring_sizes[3];
+static volatile size_t ut_calloc_refuse, ut_ring_size;
 static void *ut_calloc_at[8];
 static size_t ut_calloc_len[8];
 void *malloc(size_t n) {
@@ -170,8 +180,7 @@ void *malloc(size_t n) {
 }
 void *calloc(size_t k, size_t n) {
   if (ut_counting) ut_allocs++;
-  if (ut_calloc_refuse && k == ut_calloc_refuse && n != ut_ring_sizes[0] && n != ut_ring_sizes[1] &&
-      n != ut_ring_sizes[2]) {
+  if (ut_calloc_refuse && k == ut_calloc_refuse && n != ut_ring_size) {
     ut_refused++;
     return NULL;
   }
@@ -1913,10 +1922,7 @@ static int netreserve(void) {
 
   /* Ring callocs pass and a connection table is refused: the reserve makes
    * the third ring, then answers -12 for the first table. */
-  struct ur_ring *r0 = s->rings[0];
-  ut_ring_sizes[0] = sizeof *r0->sl;
-  ut_ring_sizes[1] = sizeof *r0->parked;
-  ut_ring_sizes[2] = sizeof *r0->mlist;
+  ut_ring_size = UR_SLOT_BYTES;
   ut_calloc_refuse = (size_t)s->slots;
   rc = nish_net_set_option(l, 6, conns);
   ut_calloc_refuse = 0;
@@ -3393,10 +3399,162 @@ static int idlesleep(void) {
   return 0;
 }
 
+/* The kB of AnonHugePages and of Rss in the mapping of /proc/self/smaps that
+ * starts at `p`; -1 when there is none. */
+static long smaps_kb(const void *p, const char *field) {
+  FILE *f = fopen("/proc/self/smaps", "r");
+  if (!f) return -1;
+  char line[512];
+  long kb = -1;
+  int in = 0;
+  size_t flen = strlen(field);
+  while (fgets(line, sizeof line, f)) {
+    unsigned long lo, hi;
+    if (sscanf(line, "%lx-%lx ", &lo, &hi) == 2) {
+      in = lo == (unsigned long)(uintptr_t)p;
+      continue;
+    }
+    if (in && strncmp(line, field, flen) == 0 && line[flen] == ':') {
+      kb = strtol(line + flen + 1, NULL, 10);
+      break;
+    }
+  }
+  fclose(f);
+  return kb;
+}
+
+/* Whether the region of `map` bytes at `p`, from `nish_huge_alloc`, is
+ * aligned to a huge page, of whole huge pages and all zero at a byte a page. */
+static int huge_shape(const uint8_t *p, size_t len, size_t map) {
+  if (!p || ((uintptr_t)p & (NISH_HUGE - 1)) != 0) return 0;
+  if (map < len || map % NISH_HUGE != 0 || map - len >= NISH_HUGE) return 0;
+  for (size_t i = 0; i < map; i += 4096)
+    if (p[i] != 0) return 0;
+  return p[map - 1] == 0;
+}
+
+/* Whether nothing is mapped at [p, p + len), as after a free. */
+static int unmapped(void *p, size_t len) {
+  unsigned char v[1];
+  for (size_t i = 0; i < len; i += 4096)
+    if (mincore((uint8_t *)p + i, 4096, v) == 0 || errno != ENOMEM) return 0;
+  return 1;
+}
+
+/* Whether an advised range may get huge pages here: 0 when this machine's
+ * sysfs says `never` or this process turned THP off without excepting
+ * advised ranges (PR_SET_THP_DISABLE, which run.sh's --thp sets), 1
+ * otherwise, -1 unknown. Read only. */
+static int thp_on(void) {
+  int off = prctl(PR_GET_THP_DISABLE, 0, 0, 0, 0);
+  if (off > 0 && !(off & 2)) return 0;
+  FILE *f = fopen("/sys/kernel/mm/transparent_hugepage/enabled", "r");
+  if (!f) return -1;
+  char b[128] = {0};
+  size_t n = fread(b, 1, sizeof b - 1, f);
+  fclose(f);
+  if (n == 0) return -1;
+  return strstr(b, "[never]") ? 0 : 1;
+}
+
+static int huge(void) {
+  size_t map = 1;
+  /* Under 2 MiB: calloc's, zeroed, freed by free. */
+  uint8_t *p = nish_huge_alloc(16384, 88, &map);
+  if (!p || map != 0) return fail("a table of 1.4 MiB was not calloc's");
+  for (size_t i = 0; i < 16384 * 88; i++)
+    if (p[i]) return fail("a calloc'd table was not zero");
+  nish_huge_free(p, map);
+
+  /* 65,536 connection records, 5.5 MiB: three aligned huge pages. */
+  size_t len = (size_t)65536 * 88;
+  p = nish_huge_alloc(65536, 88, &map);
+  if (map != (size_t)6 << 20 || !huge_shape(p, len, map))
+    return fail("a 5.5 MiB table was not 6 MiB at a 2 MiB boundary, all zero");
+  /* Reading it above faulted in only the zero page; one write commits one
+     page of it, at most 2 MiB, not the table. */
+  nish_huge_free(p, map);
+  p = nish_huge_alloc(65536, 88, &map);
+  if (!p || map != (size_t)6 << 20) return fail("a second 5.5 MiB table");
+  p[100] = 1;
+  long rss = smaps_kb(p, "Rss"), anon = smaps_kb(p, "AnonHugePages");
+  if (rss < 0 || rss > 2048) {
+    fprintf(stderr, "uring-test: one byte written made %ld kB of a 6 MiB table resident\n", rss);
+    return fail("a write committed more than the one page it touched");
+  }
+  int on = thp_on();
+  if (on == 1 && anon != 2048) {
+    fprintf(stderr, "uring-test: THP is on and the written page has %ld kB of huge pages, not 2048\n", anon);
+    return fail("an advised table was not backed by a huge page");
+  }
+  printf("huge: THP %s, the written page %ld kB resident, %ld kB of it huge\n", on == 1 ? "on" : on == 0 ? "never" : "unknown", rss, anon);
+  nish_huge_free(p, map);
+  if (!unmapped(p, map)) return fail("a freed table was still mapped");
+
+  /* MADV_HUGEPAGE refused, as a kernel without THP answers: the same table,
+     on whatever pages the kernel gives. */
+  madvise_errno = EINVAL;
+  p = nish_huge_alloc(65536, 88, &map);
+  madvise_errno = 0;
+  if (map != (size_t)6 << 20 || !huge_shape(p, len, map)) return fail("with the advice refused, a 5.5 MiB table was not the same");
+  memset(p, 0xab, len);
+  if (p[len - 1] != 0xab) return fail("with the advice refused, a table did not keep what was written");
+  nish_huge_free(p, map);
+
+  /* A process whose THP is off, as `never` leaves it: no huge page, the same
+     table. In a child, since the setting outlives this mode. */
+  pid_t child = fork();
+  if (child < 0) return fail("fork");
+  if (child == 0) {
+    if (prctl(PR_SET_THP_DISABLE, 1, 0, 0, 0) != 0) _exit(SKIP);
+    uint8_t *q = nish_huge_alloc(65536, 88, &map);
+    if (map != (size_t)6 << 20 || !huge_shape(q, len, map)) _exit(2);
+    memset(q, 0xcd, len);
+    if (smaps_kb(q, "AnonHugePages") != 0) _exit(3);
+    nish_huge_free(q, map);
+    _exit(unmapped(q, map) ? 0 : 4);
+  }
+  int st = 0;
+  if (waitpid(child, &st, 0) != child || !WIFEXITED(st)) return fail("the THP-off child did not exit");
+  if (WEXITSTATUS(st) != 0 && WEXITSTATUS(st) != SKIP) {
+    fprintf(stderr, "uring-test: the THP-off child exited %d\n", WEXITSTATUS(st));
+    return fail("with THP off a table was not usable on 4 KiB pages");
+  }
+
+  /* A count times a size past SIZE_MAX is refused, as calloc refuses it. */
+  if (nish_huge_alloc(SIZE_MAX / 8, 16, &map) != NULL || map != 0) return fail("an overflowing size was not refused");
+
+  /* A wide ring: its receive buffers (1,024 of 2 KiB) and its per-slot block
+     (65,536 slots of 32 bytes) are each one aligned 2 MiB page. */
+  struct rlimit rl;
+  if (getrlimit(RLIMIT_NOFILE, &rl) == 0 && rl.rlim_cur < 65536 && (rl.rlim_max == RLIM_INFINITY || rl.rlim_max >= 65536)) {
+    rl.rlim_cur = 65536;
+    (void)setrlimit(RLIMIT_NOFILE, &rl);
+  }
+  if (nish_uring_probe() > 0) {
+    struct ur_sizes z = {65536, UR_BUF_COUNT_DEFAULT, UR_BUF_SIZE_DEFAULT, UR_SQ_DEFAULT, UR_CQ_DEFAULT};
+    struct ur_ring *r;
+    int rc = ur_make_ring(&z, 0, &r);
+    if (rc == -EMFILE || rc == -ENFILE || rc == -ENOMEM) {
+      printf("huge: no wide ring (%d), its tables unchecked\n", rc);
+    } else if (rc < 0) {
+      return fail("a wide ring could not be made");
+    } else {
+      if (r->bufs_map != NISH_HUGE || ((uintptr_t)r->bufs & (NISH_HUGE - 1)) || r->sl_map != NISH_HUGE ||
+          ((uintptr_t)r->sl & (NISH_HUGE - 1)) || (uint8_t *)r->parked != (uint8_t *)r->sl + 65536 * sizeof *r->sl ||
+          r->mlist != r->parked + 65536)
+        return fail("a wide ring's buffers and per-slot block were not one aligned 2 MiB page each");
+      ur_free_ring(r);
+    }
+  }
+  return 0;
+}
+
 int main(int argc, char **argv) {
   setvbuf(stdout, NULL, _IONBF, 0);
   signal(SIGPIPE, SIG_IGN);
   if (argc != 2) return fail("usage: uring-test <mode>");
+  if (strcmp(argv[1], "huge") == 0) return huge();
   if (strcmp(argv[1], "fallback") == 0) return fallback();
   if (strcmp(argv[1], "move") == 0) return move();
   if (strcmp(argv[1], "nowake") == 0) return nowake();

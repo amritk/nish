@@ -419,6 +419,10 @@ struct ur_slot {
   struct ur_send *last;  /* the tail */
 };
 
+/* A slot's share of its ring's per-slot block: its `ur_slot`, its place on
+ * `parked` and its place on `mlist`. */
+#define UR_SLOT_BYTES (sizeof(struct ur_slot) + 2 * sizeof(uint32_t))
+
 struct ur_ring {
   int fd, efd;
   uint32_t *sq_head, *sq_tail, *sq_mask, *sq_array, *sq_flags;
@@ -436,6 +440,10 @@ struct ur_ring {
   struct ur_buf *br;
   uint8_t *bufs;
   size_t br_len, bufs_len;
+  /* `bufs`' and the per-slot block's `nish_huge_alloc` lengths: `sl`,
+   * `parked` and `mlist` are one block, 32 bytes a slot, so a ring of
+   * 65,536 slots fills one huge page. */
+  size_t bufs_map, sl_map;
   uint16_t br_tail;
   uint32_t kept; /* buffers `nish_uring_keep` holds out of the ring */
   long live, accepting;
@@ -545,6 +553,56 @@ static int ur_errno(long rc) { return rc < 0 ? -errno : (int)rc; }
 #ifndef UR_SQ_FLAGS
 #define UR_SQ_FLAGS(r) __atomic_load_n((r)->sq_flags, __ATOMIC_ACQUIRE)
 #endif
+
+/* A transparent huge page: 2 MiB, a PMD on x86-64 and on arm64 with 4 KiB
+ * pages. */
+#define NISH_HUGE ((size_t)2 << 20)
+#ifndef MADV_HUGEPAGE
+#define MADV_HUGEPAGE 14
+#endif
+
+/* `n` zeroed records of `size` bytes, a table indexed by connection, which a server of
+ * very many connections reads at random: at 4 KiB a page, every such read
+ * that leaves the TLB's reach walks the page table. A table of NISH_HUGE or
+ * more is its own anonymous mapping, rounded up to whole huge pages and
+ * aligned to one, and advised MADV_HUGEPAGE, so a kernel whose
+ * transparent_hugepage is `always` or `madvise` backs each 2 MiB of it with
+ * one page and one TLB entry. A smaller table is `calloc(n, size)`, as
+ * before.
+ *
+ * Nothing is committed up front: a huge page is faulted in when its first
+ * byte is touched, so a table whose slots are used from 0 up commits one
+ * 2 MiB page at a time, at most 2 MiB more than 4 KiB pages would. Where the
+ * advice fails (THP `never`, a kernel built without it, a process that
+ * turned it off with PR_SET_THP_DISABLE) the mapping stays, with 4 KiB
+ * pages; where the mapping fails, the table is calloc's. `*map` is the
+ * mapping's length for `nish_huge_free`, or 0 for calloc's. NULL when
+ * neither can be had. */
+void *nish_huge_alloc(size_t n, size_t size, size_t *map) {
+  *map = 0;
+  size_t len = size && n <= SIZE_MAX / 2 / size ? n * size : 0;
+  if (len >= NISH_HUGE) {
+    size_t m = (len + NISH_HUGE - 1) & ~(NISH_HUGE - 1);
+    /* One huge page more than asked, so an aligned run of `m` lies inside;
+       the ends past it go back at once. */
+    uint8_t *p = mmap(NULL, m + NISH_HUGE, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+    if (p != MAP_FAILED) {
+      uint8_t *a = (uint8_t *)(((uintptr_t)p + NISH_HUGE - 1) & ~(uintptr_t)(NISH_HUGE - 1));
+      if (a > p) munmap(p, (size_t)(a - p));
+      if (p + m + NISH_HUGE > a + m) munmap(a + m, (size_t)(p + m + NISH_HUGE - (a + m)));
+      (void)UR_SYS_MADVISE(a, m, MADV_HUGEPAGE);
+      *map = m;
+      return a;
+    }
+  }
+  return calloc(n, size);
+}
+
+/* Frees what `nish_huge_alloc` answered with `map`. */
+void nish_huge_free(void *p, size_t map) {
+  if (map) munmap(p, map);
+  else free(p);
+}
 
 static int ur_setup(uint32_t entries, struct ur_params *p) { return ur_errno(UR_SYS_SETUP(entries, p)); }
 
@@ -810,10 +868,8 @@ static void ur_free_ring(struct ur_ring *r) {
   if (r->ring_map && r->ring_map != MAP_FAILED) munmap(r->ring_map, r->ring_len);
   if (r->sqes && (void *)r->sqes != MAP_FAILED) munmap(r->sqes, r->sqes_len);
   if (r->br && (void *)r->br != MAP_FAILED) munmap(r->br, r->br_len);
-  if (r->bufs && (void *)r->bufs != MAP_FAILED) munmap(r->bufs, r->bufs_len);
-  free(r->sl);
-  free(r->parked);
-  free(r->mlist);
+  if (r->bufs) nish_huge_free(r->bufs, r->bufs_map);
+  if (r->sl) nish_huge_free(r->sl, r->sl_map);
   while (r->pool) {
     struct ur_send *q = r->pool;
     r->pool = q->next;
@@ -945,8 +1001,8 @@ static int ur_make_ring(const struct ur_sizes *z, int restricted, struct ur_ring
   r->br_len = (size_t)z->buf_count * sizeof(struct ur_buf);
   r->bufs_len = (size_t)z->buf_count * z->buf_size;
   r->br = mmap(NULL, r->br_len, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
-  r->bufs = mmap(NULL, r->bufs_len, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
-  if ((void *)r->br == MAP_FAILED || (void *)r->bufs == MAP_FAILED) {
+  r->bufs = nish_huge_alloc(z->buf_count, z->buf_size, &r->bufs_map);
+  if ((void *)r->br == MAP_FAILED || !r->bufs) {
     rc = -ENOMEM;
     goto fail;
   }
@@ -958,15 +1014,18 @@ static int ur_make_ring(const struct ur_sizes *z, int restricted, struct ur_ring
   rc = ur_register_pbuf(r->fd, &reg);
   if (rc < 0) goto fail;
 
-  /* Per-slot state: generation and flags, send queues, parked recvs. */
-  r->sl = calloc(z->slots, sizeof *r->sl);
-  r->parked = calloc(z->slots, sizeof *r->parked);
-  r->pcap = z->slots;
-  r->mlist = calloc(z->slots, sizeof *r->mlist);
-  if (!r->sl || !r->parked || !r->mlist) {
+  /* Per-slot state: generation and flags, send queues, parked recvs, in one
+   * block, each array at its own offset (`sl` first, for its pointers'
+   * alignment). */
+  size_t sl_len = (size_t)z->slots * sizeof *r->sl, pk_len = (size_t)z->slots * sizeof *r->parked;
+  r->sl = nish_huge_alloc(z->slots, UR_SLOT_BYTES, &r->sl_map);
+  if (!r->sl) {
     rc = -ENOMEM;
     goto fail;
   }
+  r->parked = (uint32_t *)(void *)((uint8_t *)r->sl + sl_len);
+  r->pcap = z->slots;
+  r->mlist = (uint32_t *)(void *)((uint8_t *)r->sl + sl_len + pk_len);
 
   /* The eventfd the kernel signals for this ring. */
   r->efd = eventfd(0, EFD_NONBLOCK | EFD_CLOEXEC);
