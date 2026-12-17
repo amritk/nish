@@ -100,9 +100,13 @@ inference cannot settle a type argument, the call is the existing
 `computed<Todo, string>(…)`, cannot be offered: Nish writes no type arguments
 at a call site ([LANGUAGE.md → Generic functions](LANGUAGE.md#generic-functions),
 `reject_generic_call_type_args`). In practice only a type parameter the
-alias's function type never uses is left unbound
-(`reject_fnref_generic_alias_infer`); a reference declared with an instance,
-`const f: Derive<Todo, string> = rowLabel`, passes like the function itself.
+alias's function type never uses is left unbound, and the refusal says so:
+`` `T` appears nowhere in the function type of the alias `Tagged<C, T>`; give
+it a place there or drop the parameter `` (`reject_fnref_generic_alias_infer`).
+Annotating the argument through the alias, `const f: Tagged<Todo, i32> = size`,
+does not bind it, because the alias only renames its function type. A
+reference declared with an instance, `const f: Derive<Todo, string> = rowLabel`,
+passes like the function itself.
 
 ### 3.3 The escape join for arguments already on the heap
 

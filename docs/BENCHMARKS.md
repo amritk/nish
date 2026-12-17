@@ -5342,6 +5342,38 @@ Instructions a call, valgrind 3.25.1 `--tool=cachegrind --cache-sim=no` on the r
 
 A `seekRowid` leaf seek, bounded by the parent's cells either side of the leaf, was measured in the same runs and dropped (`docs/sqlite-cursor.md`, "What a seek costs, and what was tried"). With it, `seek-near` fell 2,184 → 1,356 ns a call (−38%, band 0), but `walk-seek-random` rose 3,224 → 3,315 and 3,196 → 3,271 ns (+2.8% and +2.3%) against bands of 0.6%; in a scratch harness at `-O2 -march=x86-64-v3` its instructions went 958 → 429 a seek on `seek-near` and 1,139 → 1,200 (+5.4%) on random seeks. Each of the two changes was also measured alone, under `NISH_SQLITE_CFLAGS` switches the candidate carried: without the `seekRowid` change, `walk-seek-random` was 0.4% from base against a 1.2% band. The dropped code and its switches are not in this commit, so those figures cannot be rerun from main.
 
+### countRange counted back from the cursor, and its leaf loop
+
+The commit that adds this section changes `count_range` in `runtime/sqlite/nish-sqlite.c`: its leaf walks read each cell from the leaf's fields copied once, in a loop per order, and a count can be made back from where the cursor stands, with no seek (`docs/sqlite-cursor.md`, "Counting back from where the cursor stands"). Its base side is main at `cc70c182`, `main.ts` built on that commit's `std/` and `runtime/`. SQLite 3.54.1 on every side. Host: AMD Ryzen 9 9950X, 32 logical cores, Linux 7.3.7, clang 23.1.5, the bench pinned to one core with `taskset -c 12`.
+
+The run is `node bench/sqlite/run.mjs --cpu x86-64-v3 --base cc70c1824 --no-rust --rounds 12 --only feed,feed-cursor-walk,count-near,count-random,feed-cursor-count`: 12 interleaved rounds of the build, its byte-identical copy (the band) and base. Median (IQR), ns a call:
+
+| Workload | Build | Copy | Base | Band, median | Base − build, median |
+| --- | --- | --- | --- | --- | --- |
+| `count-near` | 1,131 (5) | 1,136 (14) | 1,562 (5) | 5 (0.4%) | **+431 (27.6% of base)** |
+| `feed-cursor-count` | 3,957 (43) | 3,955 (60) | 4,008 (48) | 2 (0.0%); min 15 (0.4%) | **+51 (1.3% of base)** |
+| `count-random` | 14,590 (235) | 14,643 (378) | 14,525 (201) | 54 (0.4%); min 85 (0.6%) | −65 (−0.4%) |
+| `feed` | 11,574 (125) | 11,394 (164) | 11,244 (86) | 180 (1.6%) | −330 (−2.9%) |
+| `feed-cursor-walk` | 5,908 (50) | 5,944 (64) | 5,880 (103) | 36 (0.6%) | −28 (−0.5%) |
+
+Instructions a call, valgrind 3.25.1 `--tool=cachegrind --cache-sim=no` on the run's `nish` (build) and `nish-variant` (base) binaries, as the difference of a 1,000-call and a 3,000-call run over 2,000:
+
+| Workload | Base | Build | Change |
+| --- | ---: | ---: | ---: |
+| `count-near` | 26,829 | 21,168 | −21.1% |
+| `feed-cursor-count` | 75,430 | 73,817 | −2.1% |
+| `count-random` | 61,580 | 62,761 | +1.9% |
+| `feed-cursor-walk` | 118,911 | 118,911 | 0 |
+| `feed` | 194,954 | 194,954 | 0 |
+
+**`count-near` falls 27.6% and `feed-cursor-count` 1.3%, each past its band.**
+- `count-near`'s one-key counts, newest post first, find the cursor just past each count's key, so they count back from it with no seek; its instructions fall 21.1%.
+- `feed-cursor-count`'s one count a call walks forward from a seek, and gains from the leaf loop alone.
+- `count-random`'s counts rarely land on the cursor's leaf: each pays up to three cell reads before the count back declines, about 60 instructions a count, and its time stays inside its band.
+- `feed` and `feed-cursor-walk` do not call `count_range` and run the same instructions on both sides; `feed`'s 2.9% is the adapter's code placement, as in [countRange from the cursor's own leaf](#countrange-from-the-cursors-own-leaf).
+
+On the twelve-dollar server challenge's load (its `load.js` mix of feeds, single posts, likes and posts, the server built with this branch against the 0.71.0 release, exact user instructions an iteration over 60,000 iterations less an empty run, two runs each): 40,417 and 40,509 on 0.71.0, 39,429 and 39,471 here (−2.5%). Its feeds mostly count on a fresh cursor (its writes commit every few milliseconds and close the read's cursors), so the gain there is the leaf loop's.
+
 ### A cursor's open and close
 
 The commit that adds this section adds `open-close` and `open-close-read` to the bench, and to `runtime/sqlite/nish-sqlite.c` a spare cursor block per kept shape, which the next open of the shape takes in place of an allocation, a `KeyInfo` reference and the `Mem` set-up; `main`'s B-tree read from the connection's database 0 in place of the name lookups of `sqlite3_txn_state(db, "main")` and `sqlite3DbNameToBtree(db, "main")`; a first-byte test before each `strcmp` of a kept shape; a table cursor's unused key left alone at close; and an open that fills the cached handle pair (`docs/sqlite-cursor.md`, "Kept shapes"). Its base side is main at `f98deddad`, `main.ts` built on that commit's `std/` and `runtime/`, so the base side has the new workloads too. SQLite 3.54.1 on every side. Host: AMD Ryzen 9 9950X, 32 logical cores, Linux 7.3.7, clang 23.1.5, the bench pinned to one core with `taskset -c 12`.
@@ -6956,3 +6988,124 @@ NISH_HUGE_PAGES=eager ./thp madvise node bench/sqlite/run.mjs --base 08fccf340 -
 Under `madvise` a lookup is 2.4% slower than on the base, past the band: its chunks were committed on 4 KiB pages and advised after, and stayed on them for the run, which is about what the section above measured the huge pages to save (2.4%). With `eager`, and under `always`, the two are the same within 17 ns.
 
 What this trades: by default, on a box whose THP is `madvise`, a server gets #3289's huge pages only for what it makes before it serves (a listener's first ring, a reserve) and for what `khugepaged` collapses later, and in return it never compacts memory in a page fault while it serves. A program that makes its tables and fills its cache before it serves, on a machine with memory to spare, can set `NISH_HUGE_PAGES=eager` for the 0.70.0 behaviour. The memory committed is the same at 250,000 connections (88.1 against 88.4 MiB under `madvise`); a ring's tables are now committed whole when made, where 0.70.0 committed them 2 MiB at a time as slots filled (NURING-69).
+
+## FFI crossings
+
+What a call from Nish into C costs, shape by shape, against a C caller of the
+same library function (WP66 S9). `bench/ffi-crossing` builds one C library
+(`lib.c`), a Nish program that calls it through `declare function`
+(`main.ts`), and a C twin that makes the same calls (`twin.c`); `run.mjs` counts
+instructions under cachegrind for 100 and 1,100 calls and prints the difference
+over 1,000, so start-up and the loop's set-up cancel. The loop around each call
+is in both sides, and the twin's sum uses a checked add, as Nish's `+=` is.
+
+```bash
+node bench/ffi-crossing/run.mjs --rounds 5 --check --base <main's build/nish>
+```
+
+Base: `main` at `cc70c182`. After: this PR's squash commit, whose bench code
+produced the table. CPU `Intel(R) Xeon(R) Processor`, 5 rounds, median shown;
+the widest spread of any cell across rounds was 0.0, and the rows the change
+cannot reach (the scalars, `CPtr`, a handle, the buffer pair) are identical
+between the two compilers, which is the A-vs-A band. Instructions a call:
+
+| shape | C | base | after | after over C |
+| --- | --- | --- | --- | --- |
+| `i32` | 8.0 | 7.0 | 7.0 | −1.0 |
+| `f64` | 6.0 | 6.0 | 6.0 | 0.0 |
+| `u8` | 7.0 | 7.0 | 7.0 | 0.0 |
+| `CPtr` | 7.1 | 7.0 | 7.0 | −0.1 |
+| a handle class | 11.0 | 11.0 | 11.0 | 0.0 |
+| a literal `string` argument | 11.1 | 11.1 | 11.1 | 0.0 |
+| a `string` local proved NUL-free | 11.1 | 11.1 | 11.1 | 0.0 |
+| an unproved 16-byte `string` | 11.1 | 40.0 | 31.0 | 20.0 |
+| an unproved 1,024-byte `string` | 11.0 | 349.0 | 214.0 | 203.0 |
+| a `string` result (16 bytes) | 49.1 | 114.0 | 98.0 | 49.0 |
+| a `string \| null` result | 50.1 | 114.0 | 99.0 | 48.9 |
+| a `readonly u8[]`, `u64` buffer pair | 14.1 | 14.0 | 14.0 | 0.0 |
+
+The over-C column is the bench's own figure, computed from the unrounded
+counts before rounding, so a cell can differ by 0.1 from the rounded columns
+beside it (the `string` result's 98.0 less 49.1 prints 49.0).
+
+A scalar, a pointer, a handle and a buffer cross at C's cost. An unproved string
+pays its NUL search, 9 instructions a call less than on `main` at 16 bytes
+and 135 less at 1,024 (8-byte words tested in place under 32 bytes, one libc
+`strchr` from 32 on, in place of `nish_str_index_of`); a result pays its arena
+copy, 16 less for `string` and 15 for `string | null` (one `strchr` for the
+terminator in place of a byte loop). The C twin's result
+caller takes `strlen` of the answer and copies nothing, so the 49 left is the
+copy itself, which the safety of a Nish `string` needs.
+[`docs/wp27-ffi.md`](https://github.com/amritk/nish/blob/main/docs/wp27-ffi.md) §8c and §8d record what each change does.
+`--check` fails a scalar, `CPtr` or handle shape that costs more than C, or a
+string shape that rises past its figure in `run.mjs` by more than its `SLACK`
+of 0.5 instructions, which holds with the default `--rounds 1` because every
+cell's spread across rounds was 0.0. Neither `--check` nor its ceilings run in
+`tests/run.js` or CI: they hold only when the bench is run by hand.
+
+## nish/sqlite's column reads with no SQLite call
+
+`nishsqlite_column_i64` and `nishsqlite_column_into` in
+`runtime/sqlite/nish-sqlite.c` now read the current row's column from the
+`Mem` SQLite holds for it (`pResultRow[c]`), the way `sqlite3_column_*` reads
+it. They take no lock and write nothing. An integer read is
+`sqlite3VdbeIntValue` on that `Mem`, which is `sqlite3_column_int64`'s own
+conversion. A text read copies a value held only as UTF-8 text from its
+`z` and `n`. Before, it made three calls: `sqlite3_column_type`,
+`sqlite3_column_text` and `sqlite3_column_bytes`. Every other value goes to
+SQLite's calls as before: a NULL, a REAL, a blob, an integer read as text, and
+text held in UTF-16. The failure codes are unchanged. `tests/link/std_sqlite`
+reads each of those through `columnI64` and `columnInto`, a UTF-16 database
+included. Dropping the encoding test fails its 2 UTF-16 checks, and dropping
+the fallback fails 6. `std/sqlite.ts` is unchanged. No API change.
+
+The bench code is `bench/sqlite` at the commit that adds this section (its
+squash commit on `main`). `base` is `main.ts` built on `cc70c182`'s `std/` and
+`runtime/`, and `nish` is the commit that adds this section. CPU "Intel(R)
+Xeon(R) Processor", 4 cores, the default `--cpu`, SQLite 3.54.1.
+
+Instructions per call under cachegrind, from 100 and 1,100 calls
+(`node bench/sqlite/run.mjs --instructions --base cc70c182 --only feed,feed-cursor-walk`;
+the THREADSAFE=2 rows come from the same command without `--base`, run on this
+commit and in a `cc70c182` checkout with this commit's `run.mjs`):
+
+| Workload | nish | base | C | nish − C | base − C |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `feed` | 191,750 (9,587.5 a row) | 197,910 (9,895.5 a row) | 189,143 (`twin.c`) | +2,607 | +8,767 |
+| `feed-cursor-walk` | 122,031 | 122,031 | 122,389 (`twin-cursor.c`) | −358 | −358 |
+| `feed`, THREADSAFE=2 | 194,176 | 203,840 | 193,195 | +981 | +10,641 |
+| `feed-cursor-walk`, THREADSAFE=2 | 127,084 | 127,084 | 122,605 | +4,479 | +4,479 |
+
+`feed`'s overhead over `twin.c` falls by 6,160 instructions a call, 3.1% of
+base's count, and in the THREADSAFE=2 pair by 9,660, from +10,641 to +981. The
+`cc70c182` checkout counts its own C sides, which read 4 more instructions a
+call than this commit's (189,147 and 193,199), as its `nish` reads 4 more than
+the `--base` row's (197,914 against 197,910). The THREADSAFE=2 base − C
+figures are against that checkout's own C sides. `feed-cursor-walk` reads its rows through the cursor entries,
+which this change leaves alone, and counts the same on both sides.
+
+Nanoseconds a call, 12 interleaved rounds
+(`node bench/sqlite/run.mjs --rounds 12 --base cc70c182 --only feed,feed-cursor-walk`).
+`copy` is a byte-identical copy of `nish`, and the band is `nish` against
+`copy`, the A-vs-A noise:
+
+| Workload | nish median (IQR) | copy median (IQR) | base median (IQR) | C median (IQR) | band, min / median | base − nish, min / median |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `feed` | 15,086 (234) | 15,136 (324) | 15,353 (229) | 14,376 (270) | 14 / 50 | +280 / +267 (1.8%) |
+| `feed-cursor-walk` | 8,218 (120) | 8,250 (88) | 8,217 (81) | 8,372 (143), C cursor | 15 / 31 | −18 / −1 (−0.0%) |
+
+On `feed`, base − nish is outside the band on both the minimum and the
+median, and larger than either side's IQR. `nish − C` falls from a median
++977 ns to +710 ns (4.9% of C's median). `feed-cursor-walk` does not move.
+
+Two other cuts were measured and dropped:
+
+- **The page cache's calls by name.** Calling the default page cache's
+  `xFetch` and `xUnpin` directly, not through `nishsqlite_pcache_base`, saved
+  about 1,470 instructions a `feed` call and 470 a `feed-cursor-walk` call.
+  It also bypasses the hooks `tests/runtime/sqlite-pcache-test.c` sets on that
+  table, and that test failed with exit 16. It was taken back out.
+- **A tail call through the mutex macros.** Reshaping the THREADSAFE=2
+  cursor entries so the mutex leave is a tail call made `feed-cursor-walk`'s
+  THREADSAFE=2 count rise, from 126,614 to 127,174 on that session's code. It
+  was reverted.

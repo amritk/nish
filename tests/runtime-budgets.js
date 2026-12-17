@@ -1406,8 +1406,17 @@ export const SQLITE_BUILD_DEFINES = [
  * `key_reset` 22 → 12, `read_row` 381 → 333, `record` 200 → 173, `seek` 312 → 287,
  * `column_into` 246 → 211; `count_range` 1,693 → 1,701 and `seek_rowid` 99 → 100).
  * Lowered to the next 256-byte boundary, with 53 bytes left.
+ * Measured **18,526 bytes** on 2026-12-17 by clang 18.1.3 (+915), once `countRange`
+ * reads a leaf's cells through `leaf_int` from fields copied once a leaf, and counts
+ * back from where the cursor stands (docs/sqlite-cursor.md, "Counting back from where
+ * the cursor stands"): new out of line at -Oz, `leaf_int` 229, `leaf_count` 221 and
+ * `leaf_count_back` 161 (`COUNT_INLINE` keeps one copy each in a size build);
+ * `nishsqlite_cursor_count_range` 1,701 → 2,180, which inlines `count_back`;
+ * `cell_order` 198 → 258, which now inlines `cell_local` (104), and `first_int` (131)
+ * is inlined into its one caller. Raised to the next 256-byte boundary, with 162 bytes
+ * left.
  */
-const RUNTIME_SQLITE_TEXT_BUDGET = 17664
+const RUNTIME_SQLITE_TEXT_BUDGET = 18688
 
 /**
  * Ceiling on what `new Http1Server(config, listener, 16384)` takes from the arena

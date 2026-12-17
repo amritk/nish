@@ -351,7 +351,8 @@ no site. Anything else is checked with one runtime call,
 `nish_ffi_cstr(const nish_str *s, …)`, which answers `s->data` or panics; its
 test is `nish_cpath`'s (`strlen(s->data) == s->len`), one pass over bytes the
 callee is about to read anyway. Proving more strings NUL-free (a template of
-numbers, a concatenation of proved parts) is left for a measured need.
+numbers, a concatenation of proved parts) was left for a measured need; WP66 S9
+measured it and proves them (below).
 
 **As built (S3.1), the check is lowered in the IR, not in a runtime call.**
 `runtime/runtime.c` is at its `.text*` ceiling (`RUNTIME_TEXT_BUDGET` in
@@ -373,6 +374,51 @@ about twice as much per byte as it did without the check, and one that reads
 only a prefix pays more. A literal with no NUL in it is not checked. The
 message prints without §8c's `panic: ` prefix, as every runtime panic does
 (`slice out of range: [2, 5) of length 4`).
+
+**As measured (WP66 S9), the test is a private helper, and more strings are
+proved.** Natively the check is now `call i1 @nish.ffi.nul(data, len)`, one
+private function per module, where it was a call to `nish_str_index_of` with a
+one-byte needle. Under 32 bytes the helper reads the string as 64-bit words,
+two overlapping ones from 8 to 16 bytes and four from 17 to 31, with no loop,
+and tests each for a zero byte with the borrow trick
+(`(w - 0x01…01) & ~w & 0x80…80`); under 8 it reads a byte at a time. From 32
+bytes on it calls `strchr(data, 0)`, which an optimised build turns into `strlen`, and
+compares the answer with `data + len`: the string's own terminator is where a
+string with no NUL inside it stops. It never reads at or past `len` under 32
+bytes, nor past the terminator from 32 on. wasm32 and wasi builds emit
+neither path (`isWasmBuild` in `src/emit-strings.ts`): they keep
+`nish_str_index_of`, whose glue the page runtime already carries. A program that declares `strchr` itself has its own
+declaration reused, as long as it is C's. "ffi_string: `@nish.ffi.nul` finds a
+NUL at every place in strings of 0 to 80 bytes, none where there is none, and
+reads no byte at or past `n` under 32" in `tests/ffi-string.js` runs the helper
+against a C driver that ends each short string at an unmapped page; a wrong
+word offset, a dropped word, a wrong mask or a byte loop that reads one byte
+too far each fail it. The prover (`judgeForeignStrings`, `src/bounds.ts`) now
+also proves a `+` or template whose parts are each NUL-free (a NUL-free
+literal, a number or boolean hole, a proved local), and a string local
+initialised to one of those, or to a `slice` or `substring` of a proved local,
+until it is next assigned. An argument list that assigns anything is not read,
+and a bare call (`f(s.slice(1))`) is still checked, because the emitter reads
+the proof only for a local, a template or a `+` (`foreignStringIsNulFree`). The
+checks in `tests/ffi-string.js` that pin this fail on the compiler before it.
+`bench/ffi-crossing` counts the change, in instructions a call under
+cachegrind, against a C caller of the same library function
+([`docs/BENCHMARKS.md`, "FFI crossings"](BENCHMARKS.md#ffi-crossings)):
+
+| argument | C | before | after | after over C |
+| --- | --- | --- | --- | --- |
+| a literal | 11.1 | 11.1 | 11.1 | 0 |
+| a local proved NUL-free | 11.1 | 11.1 | 11.1 | 0 |
+| an unproved 16-byte string | 11.1 | 40.0 | 31.0 | 20.0 |
+| an unproved 1,024-byte string | 11.0 | 349.0 | 214.0 | 203.0 |
+
+The over-C column is the bench's own figure, computed from the unrounded
+counts before rounding, so a cell can differ by 0.1 from the rounded columns
+beside it (the 16-byte string's 31.0 less 11.1 prints 20.0).
+
+The search is 9 instructions a call cheaper at 16 bytes and 135 at
+1,024. What is left over C is the search itself, and stays wherever nothing
+proves the string NUL-free.
 
 ### 8d. Returns: copied, and `NULL` is the type's business
 
@@ -414,7 +460,7 @@ be nullable, and `realpath(p, NULL)` is how C asks for the allocating form.
 `nish_str_new(p, n)`, the runtime's existing copy into the arena. It counts
 bytes itself rather than calling `strlen` because a program may declare
 `strlen` with its own signature, and a second declaration of one symbol is an
-IR error. Each call site tests the answer against `null` first: a `string`
+IR error (WP66 S9 replaced the native loop with a call of `strchr`, below). Each call site tests the answer against `null` first: a `string`
 result branches to a cold `ffi.null` block that calls `nish_panic` with a
 message built at compile time (without the `panic: ` prefix, as in §8c), a
 `string | null` result to an `ffi.none` arm joined with the copy in a `phi`
@@ -435,6 +481,35 @@ interleaved rounds, against 96.4 ns for a byte-identical copy of the binary, a
 noise band of about 2.5%. The same loop in C at `-O2`, with `strlen` and no
 copy, took 83.4 ns (min 77.7; its own copy 87.3, a band of about 5%). The copy
 costs some 10 ns on top of glibc's `strerror`, which is most of the time.
+
+**As measured (WP66 S9), natively the count is libc's.** `@nish.ffi.str`
+stays, but its native body is `strchr(p, 0)`, a pointer subtraction for the
+length, then `nish_str_new(p, n)`, in place of the byte loop; an optimised
+build turns the `strchr` into `strlen`. A program that declares `strchr`
+itself has that declaration reused (it is C's `strchr`, or the program would
+not link). wasm32 and wasi builds never emit `strchr` (`isWasmBuild`) and keep
+the byte loop.
+`readCString` shares the same helper (`emitCStringCopy`). The `NULL` test and
+the arena copy are unchanged, so the copy is still two passes over the bytes, a
+count and a `memcpy`; one pass would need a new runtime function, which this
+stage leaves for later. "ffi_owned_string: a literal `null` for a `CPtr | null`
+parameter is `i8* null`, and the copy is `@nish.ffi.str` behind a `NULL` test:
+one `@strchr` for the terminator and `@nish_str_new`" in `tests/ffi-string.js`
+pins the native body. In instructions a call, for a 16-byte answer, against a
+C caller that takes the answer's `strlen` and does not copy it:
+
+| result | C | before | after | after over C |
+| --- | --- | --- | --- | --- |
+| `string` | 49.1 | 114.0 | 98.0 | 49.0 |
+| `string \| null` | 50.1 | 114.0 | 99.0 | 48.9 |
+
+The over-C column is the bench's own figure, computed from the unrounded
+counts before rounding, so a cell can differ by 0.1 from the rounded columns
+beside it (the `string` result's 98.0 less 49.1 prints 49.0).
+
+That is 16 instructions a call less for `string` and 15 for
+`string | null`. What is left over C is the arena copy, `nish_str_new`'s
+allocation and `memcpy`, which C's caller does not make.
 
 ### 8e. `readCString`, in `nish:unsafe`
 
@@ -472,7 +547,8 @@ refuses a call in its scope (RT-16). The copy is a fresh allocation of the
 calling function (`isAllocatingBuiltin` in `src/escape.ts`)
 (`tests/cases/ffi_owned_string`, `reject_ffi_owned_string_arena`). On wasm32
 the helper and the test are the same IR, and need only `nish_str_new` and
-`nish_panic`.
+`nish_panic`. Since WP66 S9 the native helper counts with libc's `strchr` in
+place of the byte loop (§8d); wasm32 keeps the loop.
 
 **As built (S3.3), the literal-`null` rule is a call-site rule.** The nullable
 branch of `checkForeignSignature` is gone, so the declaration accepts
@@ -857,7 +933,8 @@ own definition of it.
 ### 10c. Why after the call, and why before
 
 Anything the compiler runs after the call may call into libc and move errno:
-copying a `string` result into the arena (`@nish.ffi.str`, §8d), an arena
+copying a `string` result into the arena (`@nish.ffi.str`, §8d, whose native
+count is a call of libc's `strchr` since WP66 S9), an arena
 allocation that maps a new chunk, or a later `console.log`. So the save is the
 first thing after the `call` instruction, ahead of the `NULL` check of a
 `string` result, and `cErrno()` reads the saved copy, not errno. The case

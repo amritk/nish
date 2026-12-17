@@ -2,6 +2,7 @@
 
 declare i8* @textPtr()
 declare i8* @nullPtr()
+declare i8* @strchr(i8*, i32)
 declare noundef i64 @nish_arena_mark() #1
 declare void @nish_arena_release(i64 noundef) #1
 declare noalias noundef nonnull align 8 i8* @nish_str_new(i8* noundef readonly nocapture, i64 noundef) #1
@@ -9,17 +10,10 @@ declare void @nish_panic(i8* noundef nonnull readonly align 8 nocapture) #2
 
 define private i8* @nish.ffi.str(i8* %p) {
 entry:
-  br label %scan
-
-scan:
-  %n = phi i64 [ 0, %entry ], [ %next, %scan ]
-  %at = getelementptr inbounds i8, i8* %p, i64 %n
-  %byte = load i8, i8* %at, align 1
-  %next = add i64 %n, 1
-  %end = icmp eq i8 %byte, 0
-  br i1 %end, label %copy, label %scan
-
-copy:
+  %nul = call i8* @strchr(i8* %p, i32 0)
+  %to = ptrtoint i8* %nul to i64
+  %from = ptrtoint i8* %p to i64
+  %n = sub i64 %to, %from
   %s = call i8* @nish_str_new(i8* %p, i64 %n)
   ret i8* %s
 }

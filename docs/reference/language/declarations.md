@@ -2753,8 +2753,13 @@ export const main = (): void => {
   (`reject_fnref_generic_alias_cycle`). A
   type parameter the function type never uses, as `T` in
   `type Tagged<C, T> = (ctx: C) => i32`, is bound by nothing a call passes,
-  and the call is the ordinary `` Cannot infer `T` for `tagged` `` refusal
-  (`reject_fnref_generic_alias_infer`). Every other generic alias is still
+  and the call is refused with a message that names the unused parameter:
+  `` Cannot infer `T` for `tagged`: `T` appears nowhere in the function type of the alias `Tagged<C, T>`; give it a place there or drop the parameter ``
+  (`reject_fnref_generic_alias_infer`). Annotating the argument through the
+  alias does not help, since the alias only renames its function type. An
+  argument that does not have the alias's shape keeps the ordinary
+  `` Cannot infer `T` for `computed`: argument 2 is i32, which does not match the declared `Derive<C, T>` `` refusal
+  (`reject_fnref_generic_alias_shape`). Every other generic alias is still
   NL1054. The IR is in
   [IR_COOKBOOK.md](https://github.com/amritk/nish/blob/main/docs/IR_COOKBOOK.md#a-generic-function-type-alias).
 
