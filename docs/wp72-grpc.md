@@ -181,8 +181,9 @@ row, and with a guide page under `docs/guide/` and its route.
   serves GetSum from the classes it writes; the bounds the records named no
   test for are pinned (`link/net_grpc_buffer` for GR-7,
   `link/net_http_server_stream_freed` for a held stream's entry, the
-  `maxMessage` checks for PB-6); and `tests/interop/grpc/check.sh` shows a
-  bidirectional reply before grpcurl's stream ends.
+  `maxMessage` checks for PB-6); and `tests/interop/grpc/check.sh` shows each
+  bidirectional reply before the next message and before grpcurl's stream
+  ends (#3285).
 
 ## 6. Decisions
 
