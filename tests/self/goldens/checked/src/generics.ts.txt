@@ -542,6 +542,25 @@ function unifyAlias(ctx: CheckContext, home: CheckContext, alias: AliasInfo, wri
   local +13:11 bound: i32 (const)
   callee +13:19 StringMap.get -> @StringMap.get
   callee +15:7 unifyAnnotation -> @unifyAnnotation
+function unusedAliasParameter(home: CheckContext, annotation: Node, names: StringSet): string -> @unusedAliasParameter
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: CheckedProgram.alias StringSet.add StringSet.constructor isGenericAlias mentionsTypeParam nish_panic_index nish_panic_overflow
+  pointer home: size=464 writesThrough=false captured=false
+  pointer annotation: size=40 writesThrough=false captured=false
+  pointer names: size=8 writesThrough=false captured=false passedTo=mentionsTypeParam#1
+  stackSites=1 stackLocals=1
+  local +0:9 written: Node (const)
+  local +4:9 alias: AliasInfo | null (const)
+  callee +4:17 CheckedProgram.alias -> @CheckedProgram.alias
+  callee +5:26 isGenericAlias -> @isGenericAlias
+  local +8:9 params: Node[] (const)
+  local +12:7 i: i32 (let)
+  local +13:14 param: Node (const)
+  callee +14:40 mentionsTypeParam -> @mentionsTypeParam
+  local +15:13 own: StringSet (const)
+  callee +15:19 new StringSet -> @StringSet.constructor
+  callee +16:7 StringSet.add -> @StringSet.add
+  callee +17:12 mentionsTypeParam -> @mentionsTypeParam
 function mentionsTypeParam(annotation: Node, names: StringSet): boolean -> @mentionsTypeParam
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: StringSet.has mentionsTypeParam nish_panic_index
@@ -919,8 +938,8 @@ function checkGenericCallBound(ctx: CheckContext, expr: Node, template: Template
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: expr preset presetType
-  calls: CheckContext.error CheckContext.errorType CheckContext.textOf CheckedProgram.isEnumMember FunctionSig.isCompileTime StringMap.constructor StringMap.get StringMap.set StringSet.add StringSet.constructor TypeTable.assignable TypeTable.isEnumMemberType TypeTable.typeName argumentLead checkExpression enterMember fitTemplateArguments instantiate isContextualLiteral isFunctionParameter isGatheredRest isParallelEntry isRunnerRole isSpawnTemplate isWithRecordTemplate jsonRefusal jsonRouteOf matchFunctionArguments mentionsTypeParam mentionsUnbound nish_alloc_struct nish_array_grow nish_panic_index nish_panic_overflow nish_str_concat nish_str_from_i32 noteJsonRoute recordCoercion recordExposeCall recordMemberEntry recordParallelCall recordRangeEntry recordRegionCall reduceElementMessage refuseUnawaitedCall regionRoleOf resolveFunctionArgument resolveInTemplate secretArgumentShapeMessage secretRoleOf typeParamSet unifyAnnotation unwrapParens
-  pointer ctx: size=464 writesThrough=true captured=true passedTo=refuseUnawaitedCall#0 fitTemplateArguments#0 checkExpression#0 unifyAnnotation#0 checkExpression#0 unifyAnnotation#0 resolveFunctionArgument#0 CheckContext.errorType#0 matchFunctionArguments#0 CheckContext.errorType#0 secretArgumentShapeMessage#0 CheckContext.errorType#0 instantiate#0 CheckContext.errorType#0 noteJsonRoute#0 recordRangeEntry#0 recordMemberEntry#0 recordCoercion#0 enterMember#0 CheckContext.error#0
+  calls: CheckContext.error CheckContext.errorType CheckContext.textOf CheckedProgram.isEnumMember FunctionSig.isCompileTime StringMap.constructor StringMap.get StringMap.set StringSet.add StringSet.constructor TypeTable.assignable TypeTable.isEnumMemberType TypeTable.typeName argumentLead checkExpression enterMember fitTemplateArguments instantiate isContextualLiteral isFunctionParameter isGatheredRest isParallelEntry isRunnerRole isSpawnTemplate isWithRecordTemplate jsonRefusal jsonRouteOf matchFunctionArguments mentionsTypeParam mentionsUnbound nish_alloc_struct nish_array_grow nish_panic_index nish_panic_overflow nish_str_concat nish_str_from_i32 noteJsonRoute recordCoercion recordExposeCall recordMemberEntry recordParallelCall recordRangeEntry recordRegionCall reduceElementMessage refuseUnawaitedCall regionRoleOf resolveFunctionArgument resolveInTemplate secretArgumentShapeMessage secretRoleOf typeParamSet unifyAnnotation unusedAliasParameter unwrapParens
+  pointer ctx: size=464 writesThrough=true captured=true passedTo=refuseUnawaitedCall#0 fitTemplateArguments#0 checkExpression#0 unifyAnnotation#0 checkExpression#0 unifyAnnotation#0 resolveFunctionArgument#0 CheckContext.errorType#0 CheckContext.errorType#0 matchFunctionArguments#0 CheckContext.errorType#0 secretArgumentShapeMessage#0 CheckContext.errorType#0 instantiate#0 CheckContext.errorType#0 noteJsonRoute#0 recordRangeEntry#0 recordMemberEntry#0 recordCoercion#0 enterMember#0 CheckContext.error#0
   pointer expr: size=40 writesThrough=true captured=true passedTo=refuseUnawaitedCall#1 fitTemplateArguments#1 resolveFunctionArgument#1 matchFunctionArguments#1 reduceElementMessage#5 CheckContext.errorType#1 instantiate#4 argumentLead#0 recordParallelCall#1 recordExposeCall#1 recordRegionCall#1
   pointer template: size=64 writesThrough=true captured=true passedTo=isSpawnTemplate#0 isWithRecordTemplate#0 typeParamSet#0 resolveInTemplate#0 resolveFunctionArgument#2 matchFunctionArguments#2 reduceElementMessage#2 secretArgumentShapeMessage#1 instantiate#1
   pointer scope: size=56 writesThrough=true captured=true passedTo=checkExpression#2 checkExpression#2 resolveFunctionArgument#7
@@ -984,47 +1003,50 @@ function checkGenericCallBound(ctx: CheckContext, expr: Node, template: Template
   local +80:13 got: string (const)
   callee +80:19 TypeTable.typeName -> @TypeTable.typeName
   local +81:13 where: Node (const)
-  callee +82:14 CheckContext.errorType -> @CheckContext.errorType
-  callee +90:8 matchFunctionArguments -> @matchFunctionArguments
-  local +95:9 refused: string (const)
-  callee +95:19 reduceElementMessage -> @reduceElementMessage
-  callee +97:12 CheckContext.errorType -> @CheckContext.errorType
-  local +101:9 secretRefusal: string (const)
-  callee +101:25 secretArgumentShapeMessage -> @secretArgumentShapeMessage
-  callee +103:12 CheckContext.errorType -> @CheckContext.errorType
-  local +105:9 sig: FunctionSig | null (const)
-  callee +105:15 instantiate -> @instantiate
-  local +111:9 route: i32 (const)
-  callee +111:17 jsonRouteOf -> @jsonRouteOf
-  local +113:11 refusal: string (const)
-  callee +113:21 jsonRefusal -> @jsonRefusal
-  callee +115:14 CheckContext.errorType -> @CheckContext.errorType
-  callee +117:5 noteJsonRoute -> @noteJsonRoute
-  local +120:9 offset: i32 (const)
-  local +123:7 bad: i32 (let)
-  callee +127:8 FunctionSig.isCompileTime -> @FunctionSig.isCompileTime
-  callee +129:8 recordRangeEntry -> @recordRangeEntry
-  callee +130:8 recordMemberEntry -> @recordMemberEntry
-  callee +131:8 TypeTable.assignable -> @TypeTable.assignable
-  callee +132:8 recordCoercion -> @recordCoercion
-  local +139:11 param: i32 (const)
-  callee +140:9 TypeTable.isEnumMemberType -> @TypeTable.isEnumMemberType
-  callee +141:7 enterMember -> @enterMember
-  local +144:11 want: string (const)
-  callee +144:18 TypeTable.typeName -> @TypeTable.typeName
-  callee +145:5 CheckContext.error -> @CheckContext.error
-  callee +147:10 argumentLead -> @argumentLead
-  callee +147:76 TypeTable.typeName -> @TypeTable.typeName
-  local +157:9 caller: FunctionSig | null (const)
-  callee +158:27 isParallelEntry -> @isParallelEntry
-  callee +159:5 recordParallelCall -> @recordParallelCall
-  local +162:9 role: i32 (const)
-  callee +162:16 secretRoleOf -> @secretRoleOf
-  callee +164:5 recordExposeCall -> @recordExposeCall
-  local +167:9 regionRole: i32 (const)
-  callee +167:22 regionRoleOf -> @regionRoleOf
-  callee +168:7 isRunnerRole -> @isRunnerRole
-  callee +169:5 recordRegionCall -> @recordRegionCall
+  local +86:13 unused: string (const)
+  callee +87:23 unusedAliasParameter -> @unusedAliasParameter
+  callee +89:16 CheckContext.errorType -> @CheckContext.errorType
+  callee +95:14 CheckContext.errorType -> @CheckContext.errorType
+  callee +103:8 matchFunctionArguments -> @matchFunctionArguments
+  local +108:9 refused: string (const)
+  callee +108:19 reduceElementMessage -> @reduceElementMessage
+  callee +110:12 CheckContext.errorType -> @CheckContext.errorType
+  local +114:9 secretRefusal: string (const)
+  callee +114:25 secretArgumentShapeMessage -> @secretArgumentShapeMessage
+  callee +116:12 CheckContext.errorType -> @CheckContext.errorType
+  local +118:9 sig: FunctionSig | null (const)
+  callee +118:15 instantiate -> @instantiate
+  local +124:9 route: i32 (const)
+  callee +124:17 jsonRouteOf -> @jsonRouteOf
+  local +126:11 refusal: string (const)
+  callee +126:21 jsonRefusal -> @jsonRefusal
+  callee +128:14 CheckContext.errorType -> @CheckContext.errorType
+  callee +130:5 noteJsonRoute -> @noteJsonRoute
+  local +133:9 offset: i32 (const)
+  local +136:7 bad: i32 (let)
+  callee +140:8 FunctionSig.isCompileTime -> @FunctionSig.isCompileTime
+  callee +142:8 recordRangeEntry -> @recordRangeEntry
+  callee +143:8 recordMemberEntry -> @recordMemberEntry
+  callee +144:8 TypeTable.assignable -> @TypeTable.assignable
+  callee +145:8 recordCoercion -> @recordCoercion
+  local +152:11 param: i32 (const)
+  callee +153:9 TypeTable.isEnumMemberType -> @TypeTable.isEnumMemberType
+  callee +154:7 enterMember -> @enterMember
+  local +157:11 want: string (const)
+  callee +157:18 TypeTable.typeName -> @TypeTable.typeName
+  callee +158:5 CheckContext.error -> @CheckContext.error
+  callee +160:10 argumentLead -> @argumentLead
+  callee +160:76 TypeTable.typeName -> @TypeTable.typeName
+  local +170:9 caller: FunctionSig | null (const)
+  callee +171:27 isParallelEntry -> @isParallelEntry
+  callee +172:5 recordParallelCall -> @recordParallelCall
+  local +175:9 role: i32 (const)
+  callee +175:16 secretRoleOf -> @secretRoleOf
+  callee +177:5 recordExposeCall -> @recordExposeCall
+  local +180:9 regionRole: i32 (const)
+  callee +180:22 regionRoleOf -> @regionRoleOf
+  callee +181:7 isRunnerRole -> @isRunnerRole
+  callee +182:5 recordRegionCall -> @recordRegionCall
 function unwrapTypeParens(node: Node): Node -> @unwrapTypeParens
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false returnDeref=40
   escaping: node

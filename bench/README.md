@@ -2662,6 +2662,27 @@ ns per call.
   Compare the fractions, not cycles. Both binaries are stripped, so callgrind
   cannot say which functions the extra instructions are in.
 
+### Instructions a call
+
+`--instructions` times nothing. It runs `feed` and `feed-cursor-walk` under
+cachegrind at 100 and 1,100 calls on every side that runs them except the
+copy and `twin.rs`, and prints the difference over 1,000 calls, so start-up,
+the open and the read transaction cancel. Each run is checked against the
+build's own output at the same count first. `feed` is counted on the build,
+`twin.c` and the THREADSAFE=2 pair; `feed-cursor-walk` on the build and the
+cursor twins. With `--base REV` it also counts `main.ts` built on REV's
+`std/` and `runtime/`, and leaves out the THREADSAFE=2 pair.
+
+```bash
+node bench/sqlite/run.mjs --instructions [--base REV] [--only feed,feed-cursor-walk]
+```
+
+The adapter reads a row's integer and UTF-8 text columns from SQLite's own
+`Mem` with no `sqlite3_column_*` call. This cut `feed`'s overhead over
+`twin.c` from 8,767 to 2,607 instructions a call. The figures, the timed
+rounds and the two cuts that were tried and dropped are in
+[docs/BENCHMARKS.md](../docs/BENCHMARKS.md#nishsqlites-column-reads-with-no-sqlite-call).
+
 ### Variants: PGO and the CPU level
 
 `--variant V` adds one binary to the rounds and sets it against what it

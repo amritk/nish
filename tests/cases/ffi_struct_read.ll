@@ -24,7 +24,7 @@ declare void @overwriteSample()
 declare i8* @localeconv()
 declare void @llvm.memcpy.p0i8.p0i8.i64(i8* noalias nocapture writeonly, i8* noalias nocapture readonly, i64, i1 immarg)
 declare void @llvm.memset.p0i8.i64(i8* nocapture writeonly, i8, i64, i1 immarg)
-declare i64 @strlen(i8*)
+declare i8* @strchr(i8*, i32)
 declare noalias noundef nonnull align 8 i8* @nish_arena_grow(i64 noundef) #2
 declare noundef i64 @nish_arena_mark() #1
 declare void @nish_arena_release(i64 noundef) #1
@@ -37,6 +37,16 @@ declare noalias noundef nonnull align 8 i8* @nish_str_from_u64(i64 noundef) #1
 declare void @nish_panic(i8* noundef nonnull readonly align 8 nocapture) #3
 declare extern_weak void @nish_panic_overflow(i32 noundef) #3
 declare { i64, i1 } @llvm.sadd.with.overflow.i64(i64, i64) #4
+
+define private i8* @nish.ffi.str(i8* %p) {
+entry:
+  %nul = call i8* @strchr(i8* %p, i32 0)
+  %to = ptrtoint i8* %nul to i64
+  %from = ptrtoint i8* %p to i64
+  %n = sub i64 %to, %from
+  %s = call i8* @nish_str_new(i8* %p, i64 %n)
+  ret i8* %s
+}
 
 define internal noalias noundef nonnull align 8 i8* @nish_alloc_struct(i64 noundef %size) #5 {
 entry:
@@ -190,15 +200,14 @@ ffi.null:
   unreachable
 
 ffi.copy:
-  %15 = call i64 @strlen(i8* %13)
-  %16 = call i8* @nish_str_new(i8* %13, i64 %15)
-  %17 = call i8* @nish_str_concat(i8* %11, i8* %16)
-  %18 = call i8* @nish_str_concat(i8* %17, i8* bitcast ({ i64, [9 x i8] }* @.str.5 to i8*))
-  %19 = getelementptr inbounds %struct.Sample, %struct.Sample* %s, i32 0, i32 3
-  %20 = load double, double* %19, align 8
-  %21 = call i8* @nish_str_from_f64(double %20)
-  %22 = call i8* @nish_str_concat(i8* %18, i8* %21)
-  call void @nish_print(i8* %22)
+  %15 = call i8* @nish.ffi.str(i8* %13)
+  %16 = call i8* @nish_str_concat(i8* %11, i8* %15)
+  %17 = call i8* @nish_str_concat(i8* %16, i8* bitcast ({ i64, [9 x i8] }* @.str.5 to i8*))
+  %18 = getelementptr inbounds %struct.Sample, %struct.Sample* %s, i32 0, i32 3
+  %19 = load double, double* %18, align 8
+  %20 = call i8* @nish_str_from_f64(double %19)
+  %21 = call i8* @nish_str_concat(i8* %17, i8* %20)
+  call void @nish_print(i8* %21)
   call void @nish_arena_release(i64 %arena.mark)
   ret void
 }
@@ -295,26 +304,24 @@ ffi.null.4:
   unreachable
 
 ffi.copy.4:
-  %29 = call i64 @strlen(i8* %27)
-  %30 = call i8* @nish_str_new(i8* %27, i64 %29)
-  %31 = call i8* @nish_str_concat(i8* bitcast ({ i64, [15 x i8] }* @.str.12 to i8*), i8* %30)
-  %32 = call i8* @nish_str_concat(i8* %31, i8* bitcast ({ i64, [24 x i8] }* @.str.13 to i8*))
-  %33 = load %struct.Lconv*, %struct.Lconv** %lc.addr, align 8
-  %34 = getelementptr inbounds %struct.Lconv, %struct.Lconv* %33, i32 0, i32 1
-  %35 = load i8*, i8** %34, align 8
-  %36 = icmp eq i8* %35, null
-  br i1 %36, label %ffi.null.5, label %ffi.copy.5
+  %29 = call i8* @nish.ffi.str(i8* %27)
+  %30 = call i8* @nish_str_concat(i8* bitcast ({ i64, [15 x i8] }* @.str.12 to i8*), i8* %29)
+  %31 = call i8* @nish_str_concat(i8* %30, i8* bitcast ({ i64, [24 x i8] }* @.str.13 to i8*))
+  %32 = load %struct.Lconv*, %struct.Lconv** %lc.addr, align 8
+  %33 = getelementptr inbounds %struct.Lconv, %struct.Lconv* %32, i32 0, i32 1
+  %34 = load i8*, i8** %33, align 8
+  %35 = icmp eq i8* %34, null
+  br i1 %35, label %ffi.null.5, label %ffi.copy.5
 
 ffi.null.5:
   call void @nish_panic(i8* bitcast ({ i64, [34 x i8] }* @.str.4 to i8*))
   unreachable
 
 ffi.copy.5:
-  %37 = call i64 @strlen(i8* %35)
-  %38 = call i8* @nish_str_new(i8* %35, i64 %37)
-  %39 = call i8* @nish_str_concat(i8* %32, i8* %38)
-  %40 = call i8* @nish_str_concat(i8* %39, i8* bitcast ({ i64, [2 x i8] }* @.str.14 to i8*))
-  call void @nish_print(i8* %40)
+  %36 = call i8* @nish.ffi.str(i8* %34)
+  %37 = call i8* @nish_str_concat(i8* %31, i8* %36)
+  %38 = call i8* @nish_str_concat(i8* %37, i8* bitcast ({ i64, [2 x i8] }* @.str.14 to i8*))
+  call void @nish_print(i8* %38)
   call void @nish_arena_release(i64 %arena.mark)
   ret i32 0
 }

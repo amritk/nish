@@ -603,7 +603,14 @@ export const runFfiStringChecks = ({ only, check, shown, nish, root, buildDir })
     // is a call, which `foreignStringIsNulFree` does not read, so it is checked). Each form below is a call the prover marks proven,
     // so it has no `ffi-nul` site; the `Date.now()` string beside it may hold a
     // NUL and keeps its site, as do its slice and an argument that writes.
-    const provenForms = ["proven-concat", "proven-template", "proven-local", "proven-slice", "proven-substring", "proven-boolean-hole"]
+    const provenForms = [
+      "proven-concat",
+      "proven-template",
+      "proven-local",
+      "proven-slice",
+      "proven-substring",
+      "proven-boolean-hole",
+    ]
     const shapes = write(
       "nul_shapes.ts",
       [
@@ -668,7 +675,7 @@ export const runFfiStringChecks = ({ only, check, shown, nish, root, buildDir })
         "#include <string.h>",
         "#include <sys/mman.h>",
         "#include <unistd.h>",
-        "_Bool nish_ffi_nul(const char *p, int64_t n) __asm__(\"nish.ffi.nul\");",
+        '_Bool nish_ffi_nul(const char *p, int64_t n) __asm__("nish.ffi.nul");',
         "int main(void) {",
         "  long page = sysconf(_SC_PAGESIZE);",
         "  char *map = mmap(0, 2 * page, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);",
@@ -680,10 +687,10 @@ export const runFfiStringChecks = ({ only, check, shown, nish, root, buildDir })
         "      for (int64_t i = 0; i < n; i++) p[i] = (char)(i % 3 == 0 ? 0x80 : i % 3 == 1 ? 0x01 : 1 + (i * 37) % 255);",
         "      if (n >= 32) p[n] = 0;",
         "      if (at >= 0) p[at] = 0;",
-        "      if (nish_ffi_nul(p, n) != (at >= 0)) { printf(\"n=%lld at=%lld\\n\", (long long)n, (long long)at); bad++; }",
+        '      if (nish_ffi_nul(p, n) != (at >= 0)) { printf("n=%lld at=%lld\\n", (long long)n, (long long)at); bad++; }',
         "    }",
         "  }",
-        "  printf(\"%d wrong\\n\", bad);",
+        '  printf("%d wrong\\n", bad);',
         "  return bad != 0;",
         "}",
         "",
@@ -697,10 +704,14 @@ export const runFfiStringChecks = ({ only, check, shown, nish, root, buildDir })
         : `declare i8* @strchr(i8*, i32)\n\n${nulHelper[0].replace("define private i1", "define i1")}`
     )
     const driverExe = path.join(ffiDir, "nul_driver")
-    const driverBuilt = spawnSync(process.env.CC ?? "clang", ["-O2", "-Wno-override-module", driver, helperLl, "-o", driverExe], {
-      encoding: "utf8",
-      timeout: 120000,
-    })
+    const driverBuilt = spawnSync(
+      process.env.CC ?? "clang",
+      ["-O2", "-Wno-override-module", driver, helperLl, "-o", driverExe],
+      {
+        encoding: "utf8",
+        timeout: 120000,
+      }
+    )
     const driverRun =
       driverBuilt.status === 0 ? spawnSync(driverExe, [], { encoding: "utf8", timeout: 60000 }) : driverBuilt
     check(

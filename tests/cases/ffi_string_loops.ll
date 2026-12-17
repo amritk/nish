@@ -15,7 +15,7 @@
 declare i8* @strerror(i32)
 declare i8* @getenv(i8*)
 declare void @llvm.memcpy.p0i8.p0i8.i64(i8* noalias nocapture writeonly, i8* noalias nocapture readonly, i64, i1 immarg)
-declare i64 @strlen(i8*)
+declare i8* @strchr(i8*, i32)
 declare noalias noundef nonnull align 8 i8* @nish_arena_grow(i64 noundef) #2
 declare void @nish_free_arena() #0
 declare noundef i64 @nish_arena_mark() #0
@@ -28,6 +28,16 @@ declare void @nish_array_grow(%struct.nish_array* noundef nonnull align 8 nocapt
 declare void @nish_panic(i8* noundef nonnull readonly align 8 nocapture) #3
 declare extern_weak void @nish_panic_overflow(i32 noundef) #3
 declare { i32, i1 } @llvm.sadd.with.overflow.i32(i32, i32) #4
+
+define private i8* @nish.ffi.str(i8* %p) {
+entry:
+  %nul = call i8* @strchr(i8* %p, i32 0)
+  %to = ptrtoint i8* %nul to i64
+  %from = ptrtoint i8* %p to i64
+  %n = sub i64 %to, %from
+  %s = call i8* @nish_str_new(i8* %p, i64 %n)
+  ret i8* %s
+}
 
 define internal noalias noundef nonnull align 8 i8* @nish_alloc_struct(i64 noundef %size) #5 {
 entry:
@@ -230,17 +240,16 @@ ffi.null:
   unreachable
 
 ffi.copy:
-  %7 = call i64 @strlen(i8* %5)
-  %8 = call i8* @nish_str_new(i8* %5, i64 %7)
-  ret i8* %8
+  %7 = call i8* @nish.ffi.str(i8* %5)
+  ret i8* %7
 
 if.end:
   br label %for.inc
 
 for.inc:
-  %9 = load i32, i32* %i.addr, align 4
-  %10 = add nsw i32 %9, 1
-  store i32 %10, i32* %i.addr, align 4
+  %8 = load i32, i32* %i.addr, align 4
+  %9 = add nsw i32 %8, 1
+  store i32 %9, i32* %i.addr, align 4
   br label %for.cond
 
 for.end:
@@ -271,20 +280,19 @@ ffi.null:
   unreachable
 
 ffi.copy:
-  %5 = call i64 @strlen(i8* %3)
-  %6 = call i8* @nish_str_new(i8* %3, i64 %5)
-  store i8* %6, i8** %s.addr, align 8
+  %5 = call i8* @nish.ffi.str(i8* %3)
+  store i8* %5, i8** %s.addr, align 8
   br label %for.inc
 
 for.inc:
-  %7 = load i32, i32* %i.addr, align 4
-  %8 = add nsw i32 %7, 1
-  store i32 %8, i32* %i.addr, align 4
+  %6 = load i32, i32* %i.addr, align 4
+  %7 = add nsw i32 %6, 1
+  store i32 %7, i32* %i.addr, align 4
   br label %for.cond
 
 for.end:
-  %9 = load i8*, i8** %s.addr, align 8
-  ret i8* %9
+  %8 = load i8*, i8** %s.addr, align 8
+  ret i8* %8
 }
 
 define internal noundef nonnull align 8 i8* @whiles(i32 noundef %n) #1 {
@@ -311,17 +319,16 @@ ffi.null:
   unreachable
 
 ffi.copy:
-  %5 = call i64 @strlen(i8* %3)
-  %6 = call i8* @nish_str_new(i8* %3, i64 %5)
-  store i8* %6, i8** %s.addr, align 8
-  %7 = load i32, i32* %i.addr, align 4
-  %8 = add nsw i32 %7, 1
-  store i32 %8, i32* %i.addr, align 4
+  %5 = call i8* @nish.ffi.str(i8* %3)
+  store i8* %5, i8** %s.addr, align 8
+  %6 = load i32, i32* %i.addr, align 4
+  %7 = add nsw i32 %6, 1
+  store i32 %7, i32* %i.addr, align 4
   br label %while.cond
 
 while.end:
-  %9 = load i8*, i8** %s.addr, align 8
-  ret i8* %9
+  %8 = load i8*, i8** %s.addr, align 8
+  ret i8* %8
 }
 
 define internal noundef nonnull align 8 i8* @does(i32 noundef %n) #1 {
@@ -343,27 +350,26 @@ ffi.null:
   unreachable
 
 ffi.copy:
-  %3 = call i64 @strlen(i8* %1)
-  %4 = call i8* @nish_str_new(i8* %1, i64 %3)
-  store i8* %4, i8** %s.addr, align 8
-  %5 = load i32, i32* %i.addr, align 4
-  %6 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %5, i32 1)
-  %7 = extractvalue { i32, i1 } %6, 0
-  %8 = extractvalue { i32, i1 } %6, 1
-  br i1 %8, label %ovf.fail, label %ovf.ok
+  %3 = call i8* @nish.ffi.str(i8* %1)
+  store i8* %3, i8** %s.addr, align 8
+  %4 = load i32, i32* %i.addr, align 4
+  %5 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %4, i32 1)
+  %6 = extractvalue { i32, i1 } %5, 0
+  %7 = extractvalue { i32, i1 } %5, 1
+  br i1 %7, label %ovf.fail, label %ovf.ok
 
 ovf.ok:
-  store i32 %7, i32* %i.addr, align 4
+  store i32 %6, i32* %i.addr, align 4
   br label %do.cond
 
 do.cond:
-  %9 = load i32, i32* %i.addr, align 4
-  %10 = icmp slt i32 %9, %n
-  br i1 %10, label %do.body, label %do.end
+  %8 = load i32, i32* %i.addr, align 4
+  %9 = icmp slt i32 %8, %n
+  br i1 %9, label %do.body, label %do.end
 
 do.end:
-  %11 = load i8*, i8** %s.addr, align 8
-  ret i8* %11
+  %10 = load i8*, i8** %s.addr, align 8
+  ret i8* %10
 
 ovf.fail:
   call void @nish_panic_overflow(i32 0)
@@ -403,20 +409,19 @@ ffi.null:
   unreachable
 
 ffi.copy:
-  %12 = call i64 @strlen(i8* %10)
-  %13 = call i8* @nish_str_new(i8* %10, i64 %12)
-  store i8* %13, i8** %s.addr, align 8
+  %12 = call i8* @nish.ffi.str(i8* %10)
+  store i8* %12, i8** %s.addr, align 8
   br label %forof.inc
 
 forof.inc:
-  %14 = load i64, i64* %forof.idx, align 8
-  %15 = add i64 %14, 1
-  store i64 %15, i64* %forof.idx, align 8
+  %13 = load i64, i64* %forof.idx, align 8
+  %14 = add i64 %13, 1
+  store i64 %14, i64* %forof.idx, align 8
   br label %forof.cond
 
 forof.end:
-  %16 = load i8*, i8** %s.addr, align 8
-  ret i8* %16
+  %15 = load i8*, i8** %s.addr, align 8
+  ret i8* %15
 }
 
 define internal noundef nonnull align 8 i8* @nested(i32 noundef %n) #1 {
@@ -455,29 +460,28 @@ ffi.null:
   unreachable
 
 ffi.copy:
-  %9 = call i64 @strlen(i8* %7)
-  %10 = call i8* @nish_str_new(i8* %7, i64 %9)
-  store i8* %10, i8** %s.addr, align 8
+  %9 = call i8* @nish.ffi.str(i8* %7)
+  store i8* %9, i8** %s.addr, align 8
   br label %for.inc.1
 
 for.inc.1:
-  %11 = load i32, i32* %j.addr, align 4
-  %12 = add nsw i32 %11, 1
-  store i32 %12, i32* %j.addr, align 4
+  %10 = load i32, i32* %j.addr, align 4
+  %11 = add nsw i32 %10, 1
+  store i32 %11, i32* %j.addr, align 4
   br label %for.cond.1
 
 for.end.1:
   br label %for.inc
 
 for.inc:
-  %13 = load i32, i32* %i.addr, align 4
-  %14 = add nsw i32 %13, 1
-  store i32 %14, i32* %i.addr, align 4
+  %12 = load i32, i32* %i.addr, align 4
+  %13 = add nsw i32 %12, 1
+  store i32 %13, i32* %i.addr, align 4
   br label %for.cond
 
 for.end:
-  %15 = load i8*, i8** %s.addr, align 8
-  ret i8* %15
+  %14 = load i8*, i8** %s.addr, align 8
+  ret i8* %14
 }
 
 define internal noundef align 8 i8* @nullable(i32 noundef %n) #1 {
@@ -500,27 +504,26 @@ for.body:
   br i1 %4, label %ffi.none, label %ffi.copy
 
 ffi.copy:
-  %5 = call i64 @strlen(i8* %3)
-  %6 = call i8* @nish_str_new(i8* %3, i64 %5)
+  %5 = call i8* @nish.ffi.str(i8* %3)
   br label %ffi.join
 
 ffi.none:
   br label %ffi.join
 
 ffi.join:
-  %7 = phi i8* [ %6, %ffi.copy ], [ null, %ffi.none ]
-  store i8* %7, i8** %s.addr, align 8
+  %6 = phi i8* [ %5, %ffi.copy ], [ null, %ffi.none ]
+  store i8* %6, i8** %s.addr, align 8
   br label %for.inc
 
 for.inc:
-  %8 = load i32, i32* %i.addr, align 4
-  %9 = add nsw i32 %8, 1
-  store i32 %9, i32* %i.addr, align 4
+  %7 = load i32, i32* %i.addr, align 4
+  %8 = add nsw i32 %7, 1
+  store i32 %8, i32* %i.addr, align 4
   br label %for.cond
 
 for.end:
-  %10 = load i8*, i8** %s.addr, align 8
-  ret i8* %10
+  %9 = load i8*, i8** %s.addr, align 8
+  ret i8* %9
 }
 
 define internal noundef nonnull align 8 dereferenceable(24) %struct.nish_array* @into(i32 noundef %n) #1 {
@@ -556,39 +559,38 @@ ffi.null:
   unreachable
 
 ffi.copy:
-  %11 = call i64 @strlen(i8* %9)
-  %12 = call i8* @nish_str_new(i8* %9, i64 %11)
-  %13 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %7, i64 0, i32 0
-  %14 = load i64, i64* %13, align 8, !alias.scope !3, !noalias !4, !tbaa !10
-  %15 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %7, i64 0, i32 1
-  %16 = load i64, i64* %15, align 8, !alias.scope !3, !noalias !4, !tbaa !11
-  %17 = icmp eq i64 %14, %16
-  br i1 %17, label %push.grow, label %push.store
+  %11 = call i8* @nish.ffi.str(i8* %9)
+  %12 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %7, i64 0, i32 0
+  %13 = load i64, i64* %12, align 8, !alias.scope !3, !noalias !4, !tbaa !10
+  %14 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %7, i64 0, i32 1
+  %15 = load i64, i64* %14, align 8, !alias.scope !3, !noalias !4, !tbaa !11
+  %16 = icmp eq i64 %13, %15
+  br i1 %16, label %push.grow, label %push.store
 
 push.grow:
   call void @nish_array_grow(%struct.nish_array* %7, i64 8)
   br label %push.store
 
 push.store:
-  %18 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %7, i64 0, i32 2
-  %19 = load i8*, i8** %18, align 8, !alias.scope !3, !noalias !4, !tbaa !12
-  %20 = bitcast i8* %19 to i8**
-  %21 = getelementptr inbounds i8*, i8** %20, i64 %14
-  store i8* %12, i8** %21, align 8, !alias.scope !4, !noalias !3, !tbaa !14
-  %22 = add i64 %14, 1
-  store i64 %22, i64* %13, align 8, !alias.scope !3, !noalias !4, !tbaa !10
-  %23 = trunc i64 %22 to i32
+  %17 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %7, i64 0, i32 2
+  %18 = load i8*, i8** %17, align 8, !alias.scope !3, !noalias !4, !tbaa !12
+  %19 = bitcast i8* %18 to i8**
+  %20 = getelementptr inbounds i8*, i8** %19, i64 %13
+  store i8* %11, i8** %20, align 8, !alias.scope !4, !noalias !3, !tbaa !14
+  %21 = add i64 %13, 1
+  store i64 %21, i64* %12, align 8, !alias.scope !3, !noalias !4, !tbaa !10
+  %22 = trunc i64 %21 to i32
   br label %for.inc
 
 for.inc:
-  %24 = load i32, i32* %i.addr, align 4
-  %25 = add nsw i32 %24, 1
-  store i32 %25, i32* %i.addr, align 4
+  %23 = load i32, i32* %i.addr, align 4
+  %24 = add nsw i32 %23, 1
+  store i32 %24, i32* %i.addr, align 4
   br label %for.cond
 
 for.end:
-  %26 = load %struct.nish_array*, %struct.nish_array** %out.addr, align 8
-  ret %struct.nish_array* %26
+  %25 = load %struct.nish_array*, %struct.nish_array** %out.addr, align 8
+  ret %struct.nish_array* %25
 }
 
 define noundef i32 @nish_main() #1 {
@@ -800,20 +802,19 @@ ffi.null:
   unreachable
 
 ffi.copy:
-  %5 = call i64 @strlen(i8* %3)
-  %6 = call i8* @nish_str_new(i8* %3, i64 %5)
-  store i8* %6, i8** %s.addr, align 8
+  %5 = call i8* @nish.ffi.str(i8* %3)
+  store i8* %5, i8** %s.addr, align 8
   br label %for.inc
 
 for.inc:
-  %7 = load i32, i32* %i.addr, align 4
-  %8 = add nsw i32 %7, 1
-  store i32 %8, i32* %i.addr, align 4
+  %6 = load i32, i32* %i.addr, align 4
+  %7 = add nsw i32 %6, 1
+  store i32 %7, i32* %i.addr, align 4
   br label %for.cond
 
 for.end:
-  %9 = load i8*, i8** %s.addr, align 8
-  ret i8* %9
+  %8 = load i8*, i8** %s.addr, align 8
+  ret i8* %8
 }
 
 define noundef i32 @main(i32 noundef %argc, i8** noundef %argv) #1 {
