@@ -1,7 +1,7 @@
-// `jsonLinesCheck` tokenizes each NDJSON record in its own `parallelFrom`
-// element, and its codes are the serial loop's whatever the thread count
+// `jsonLinesCheck` tokenizes NDJSON records 32 to a `parallelMap` element,
+// and its codes are the serial loop's whatever the thread count
 // (tests/run.js reruns a `par_` program at 1, 2 and 8 threads). The corpus is
-// 12000 lines, about 340 groups of 32 records against a grain of 66 groups, so
+// 12000 lines, about 340 groups of 32 records against a grain of 65 groups, so
 // the map divides; it mixes LF and CRLF endings, blank and
 // whitespace-only lines, a malformed record for each of five error codes in
 // the middle, and an unterminated last line. A caller decodes a number from

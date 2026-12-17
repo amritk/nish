@@ -33,7 +33,7 @@ The records of an NDJSON buffer, as offset and length pairs: record `r` starts a
 
 <scalar-card title="json​Lines​Check" icon="phosphor/regular/function" href="#jsonlinescheck">
 
-Check every record `jsonLineSpans` found, in parallel: the records are cut into groups of `JSON_LINES_GROUP`, and each group is a `parallelFrom` element whose one `JsonTokenizer`, under the default `JsonLimits`, checks its records in turn, `reset` to each record's window.
+Check every record `jsonLineSpans` found, in parallel: the records are cut into groups of `JSON_LINES_GROUP`, and each group is a `parallelMap` element whose one `JsonTokenizer`, under the default `JsonLimits`, checks its records in turn, `reset` to each record's window.
 
 </scalar-card>
 
@@ -56,7 +56,7 @@ of tokenizing them.
 <scalar-detail title="Each record is checked on its own">
 
 `jsonLinesCheck` cuts the records
-into groups of 32 and hands each group to a `parallelFrom` element
+into groups of 32 and hands each group to a `parallelMap` element
 (`nish/threads`), whose one `JsonTokenizer`, under the default `JsonLimits`,
 is `reset` to each record of the group in turn. It answers one code per
 record: `0` for a well-formed JSON value, or the record's negative
@@ -142,7 +142,7 @@ two numbers per record, its offset in `src` and its length
 ### jsonLinesCheck
 
 Check every record `jsonLineSpans` found, in parallel: the records are cut
-into groups of `JSON_LINES_GROUP`, and each group is a `parallelFrom` element
+into groups of `JSON_LINES_GROUP`, and each group is a `parallelMap` element
 whose one `JsonTokenizer`, under the default `JsonLimits`, checks its
 records in turn, `reset` to each record's window. A malformed record answers
 its code and the others are still checked; the answer is the same at any

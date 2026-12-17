@@ -19,7 +19,7 @@
  * of tokenizing them.
  *
  * **Each record is checked on its own.** `jsonLinesCheck` cuts the records
- * into groups of 32 and hands each group to a `parallelFrom` element
+ * into groups of 32 and hands each group to a `parallelMap` element
  * (`nish/threads`), whose one `JsonTokenizer`, under the default `JsonLimits`,
  * is `reset` to each record of the group in turn. It answers one code per
  * record: `0` for a well-formed JSON value, or the record's negative
@@ -104,7 +104,7 @@ export const jsonLineSpans = (src: u8[]): i32[] => {
 }
 
 /**
- * How many records one `parallelFrom` element checks. The `for` in
+ * How many records one `parallelMap` element checks. The `for` in
  * `jsonLinesCheck` spells it as the literal `32`, because the grain the
  * compiler picks for the map is read off the body's syntax (`mapGrain` in
  * src/parallel.ts) and counts only a literal bound's trips.
@@ -113,7 +113,7 @@ const JSON_LINES_GROUP: i32 = 32
 
 /**
  * Check every record `jsonLineSpans` found, in parallel: the records are cut
- * into groups of `JSON_LINES_GROUP`, and each group is a `parallelFrom` element
+ * into groups of `JSON_LINES_GROUP`, and each group is a `parallelMap` element
  * whose one `JsonTokenizer`, under the default `JsonLimits`, checks its
  * records in turn, `reset` to each record's window. A malformed record answers
  * its code and the others are still checked; the answer is the same at any

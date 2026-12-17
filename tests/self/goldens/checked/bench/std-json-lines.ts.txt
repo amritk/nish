@@ -6,7 +6,7 @@ import indexOfByte from "nish/bytes" -> function @nish.indexOfByte
 import skipBlank from "nish/bytes" -> function @nish.skipBlank
 import JsonLimits from "nish/json-tokenizer" -> struct JsonLimits
 import JsonTokenizer from "nish/json-tokenizer" -> struct JsonTokenizer
-import parallelFrom from "nish/threads" -> generic function parallelFrom
+import parallelMap from "nish/threads" -> generic function parallelMap
 const JSON_LINES_NEWLINE: u8 = 10
 const JSON_LINES_CARRIAGE_RETURN: u8 = 13
 const JSON_LINES_GROUP: i32 = 32
@@ -26,30 +26,32 @@ function jsonLineSpans(src: u8[]): i32[] -> @nish.jsonLineSpans [exported]
   callee +17:33 skipBlank -> @nish.skipBlank
 function jsonLinesCheck(src: u8[], spans: i32[]): i32[] -> @nish.jsonLinesCheck [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via nish.parallelFrom$arr.i32$fn.26.nish.jsonLinesCheck$arrow0
-  calls: nish.parallelFrom$arr.i32$fn.26.nish.jsonLinesCheck$arrow0 nish_array_grow
+  sharedWrite: via nish.parallelMap$i32$arr.i32$fn.26.nish.jsonLinesCheck$arrow0
+  calls: nish.parallelMap$i32$arr.i32$fn.26.nish.jsonLinesCheck$arrow0 nish_array_grow
   pointer src: size=0 writesThrough=false captured=false
   pointer spans: size=0 writesThrough=false captured=false
-  stackSites=0 stackLocals=0
+  stackSites=1 stackLocals=1
   local +0:9 records: i32 (const)
   local +1:9 groups: i32 (const)
-  local +2:9 parts: i32[][] (const)
-  callee +2:26 parallelFrom<i32[], (g) => ...> -> @nish.parallelFrom$arr.i32$fn.26.nish.jsonLinesCheck$arrow0
-  local +3:11 codes: i32[] (const)
-  local +4:11 t: JsonTokenizer (const)
-  callee +4:15 new JsonTokenizer -> @nish.JsonTokenizer.constructor
-  callee +4:44 new JsonLimits -> @nish.JsonLimits.constructor
-  local +5:11 pairs: i32 (const)
-  local +8:9 r: i32 (let)
-  local +9:14 i: i32 (let)
-  local +11:15 j: i32 (const)
-  callee +13:11 JsonTokenizer.reset -> @nish.JsonTokenizer.reset
-  local +17:15 k: i32 (let)
-  callee +17:24 JsonTokenizer.next -> @nish.JsonTokenizer.next
-  callee +19:17 JsonTokenizer.next -> @nish.JsonTokenizer.next
-  local +28:9 codes: i32[] (const)
-  local +29:14 part: i32[] (const)
-  local +30:16 code: i32 (const)
+  local +4:9 ids: i32[] (const)
+  local +5:12 g: i32 (let)
+  local +8:9 parts: i32[][] (const)
+  callee +8:26 parallelMap<i32, i32[], (g) => ...> -> @nish.parallelMap$i32$arr.i32$fn.26.nish.jsonLinesCheck$arrow0
+  local +9:11 codes: i32[] (const)
+  local +10:11 t: JsonTokenizer (const)
+  callee +10:15 new JsonTokenizer -> @nish.JsonTokenizer.constructor
+  callee +10:44 new JsonLimits -> @nish.JsonLimits.constructor
+  local +11:11 pairs: i32 (const)
+  local +14:9 r: i32 (let)
+  local +15:14 i: i32 (let)
+  local +17:15 j: i32 (const)
+  callee +19:11 JsonTokenizer.reset -> @nish.JsonTokenizer.reset
+  local +23:15 k: i32 (let)
+  callee +23:24 JsonTokenizer.next -> @nish.JsonTokenizer.next
+  callee +25:17 JsonTokenizer.next -> @nish.JsonTokenizer.next
+  local +34:9 codes: i32[] (const)
+  local +35:14 part: i32[] (const)
+  local +36:16 code: i32 (const)
 function (g) => ...(g: i32, src: u8[], spans: i32[]): i32[] -> @nish.jsonLinesCheck$arrow0
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish.JsonLimits.constructor nish.JsonTokenizer.constructor nish.JsonTokenizer.next nish.JsonTokenizer.reset nish_array_grow
@@ -3030,19 +3032,31 @@ function atomicI64ArrayChecked(length: i32): Result<AtomicI64Array, string> -> @
   local +0:9 fault: string (const)
   callee +0:25 atomicArrayLengthFault -> @nish.atomicArrayLengthFault
   callee +4:13 new AtomicI64Array -> @nish.AtomicI64Array.constructor
-function parallelFrom<i32[], (g) => ...>(n: i32, f: void): i32[][] -> @nish.parallelFrom$arr.i32$fn.26.nish.jsonLinesCheck$arrow0 [exported instance]
+function parallelMap<i32, i32[], (g) => ...>(src: i32[], f: void): i32[][] -> @nish.parallelMap$i32$arr.i32$fn.26.nish.jsonLinesCheck$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via nish_parallel_range
-  escaping: f n
-  calls: nish.fromRange$arr.i32$fn.26.nish.jsonLinesCheck$arrow0 nish_panic nish_parallel_range
+  sharedWrite: via nish.parallelMapInto$i32$arr.i32$fn.26.nish.jsonLinesCheck$arrow0
+  calls: nish.parallelMapInto$i32$arr.i32$fn.26.nish.jsonLinesCheck$arrow0
+  pointer src: size=0 writesThrough=true captured=true passedTo=nish.parallelMapInto$i32$arr.i32$fn.26.nish.jsonLinesCheck$arrow0#0
   stackSites=0 stackLocals=0
   local +0:9 dst: i32[][] (const)
-  callee +1:3 fromRange<i32[], (g) => ...> -> @nish.fromRange$arr.i32$fn.26.nish.jsonLinesCheck$arrow0
-function fromRange<i32[], (g) => ...>(dst: i32[][], f: void, lo: i32, hi: i32): void -> @nish.fromRange$arr.i32$fn.26.nish.jsonLinesCheck$arrow0 [instance]
+  callee +1:3 parallelMapInto<i32, i32[], (g) => ...> -> @nish.parallelMapInto$i32$arr.i32$fn.26.nish.jsonLinesCheck$arrow0
+function parallelMapInto<i32, i32[], (g) => ...>(src: i32[], dst: i32[][], f: void): void -> @nish.parallelMapInto$i32$arr.i32$fn.26.nish.jsonLinesCheck$arrow0 [exported instance]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.mapRange$i32$arr.i32$fn.26.nish.jsonLinesCheck$arrow0
+  escaping: dst f src
+  calls: nish.dstTooShort nish.mapRange$i32$arr.i32$fn.26.nish.jsonLinesCheck$arrow0 nish_parallel_range
+  pointer src: size=0 writesThrough=true captured=true passedTo=nish.mapRange$i32$arr.i32$fn.26.nish.jsonLinesCheck$arrow0#0
+  pointer dst: size=0 writesThrough=true captured=true passedTo=nish.mapRange$i32$arr.i32$fn.26.nish.jsonLinesCheck$arrow0#1
+  stackSites=0 stackLocals=0
+  local +0:9 n: i32 (const)
+  callee +2:5 dstTooShort -> @nish.dstTooShort
+  callee +4:3 mapRange<i32, i32[], (g) => ...> -> @nish.mapRange$i32$arr.i32$fn.26.nish.jsonLinesCheck$arrow0
+function mapRange<i32, i32[], (g) => ...>(src: i32[], dst: i32[][], f: void, lo: i32, hi: i32): void -> @nish.mapRange$i32$arr.i32$fn.26.nish.jsonLinesCheck$arrow0 [instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   escaping: lo
   calls: nish.jsonLinesCheck$arrow0
+  pointer src: size=0 writesThrough=true captured=false
   pointer dst: size=0 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local -3:12 i: i32 (let)
