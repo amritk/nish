@@ -59,8 +59,13 @@ for (let i = 2; i < argv.length; i++) {
   }
 }
 
-const valgrind = spawnSync("valgrind", ["--version"], { encoding: "utf8", timeout: 30_000 })
-if (valgrind.status !== 0) {
+/** valgrind on PATH, or null. */
+const valgrind =
+  (process.env.PATH ?? "")
+    .split(path.delimiter)
+    .map((dir) => path.join(dir, "valgrind"))
+    .find((p) => path.isAbsolute(p) && fs.existsSync(p)) ?? null
+if (valgrind === null) {
   fail("needs valgrind (cachegrind) on PATH")
 }
 
@@ -84,7 +89,7 @@ const build = (compiler, label) => {
 const count = (bin, mode, rows) => {
   const file = path.join(outDir, `cg.${process.pid}.out`)
   const r = spawnSync(
-    "valgrind",
+    valgrind,
     ["--tool=cachegrind", "--cache-sim=no", `--cachegrind-out-file=${file}`, bin, mode, String(rows)],
     { encoding: "utf8", timeout: TIMEOUT_MS }
   )
