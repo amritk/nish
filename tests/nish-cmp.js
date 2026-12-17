@@ -105,6 +105,7 @@ import path from "node:path"
 import { spawn, spawnSync } from "node:child_process"
 import { fileURLToPath } from "node:url"
 import { extraArgs, linkPrograms, programs, root } from "./self/corpus.js"
+import { defaultJobs } from "./pool.js"
 import { seedArgs } from "./self/seed.js"
 
 /** The two `--emit-header` comment lines the 0.37.0 seed writes. */
@@ -15716,6 +15717,25 @@ const FLIP_REAL_NAMES_DECLARED = [
 
 const DECLARED = [
   ...FLIP_REAL_NAMES_DECLARED,
+  // GfxActionMap.update reads each step's key and mouse presses, so a tap
+  // within one step presses its action. All but trails-draw.ts are wasm32
+  // programs a default run reports as refused by both for their sidecars.
+  ...[
+    "bench/gfx-arena/main.ts",
+    "examples/gfx/demos/arena-draw.ts",
+    "examples/gfx/demos/arena-run.ts",
+    "examples/gfx/demos/arena.ts",
+    "examples/gfx/demos/trails-draw.ts",
+    "examples/gfx/demos/trails-run.ts",
+    "examples/gfx/demos/trails.ts",
+    "examples/gfx/demos/web/arena.ts",
+    "examples/gfx/demos/web/trails.ts",
+  ].map((program) => ({
+    program,
+    file: "actions.ll",
+    changelog: "Latch a tap that goes down and up within one step in GfxActionMap",
+    why: "std/gfx/actions.ts's update scans the step's key and mouse presses (gfxBindingPressed), so the nish/gfx/actions module every program reaching it writes changes; its own module does not move",
+  })),
   // Diagnostics S4: each negative provokes one of the new rules (NL2868 to
   // NL2872), which the reference does not have.
   ...[
@@ -33046,9 +33066,9 @@ usage: node tests/nish-cmp.js [options] [program.ts ...]
                               for the commits since the last v* tag
       --no-sidecars           compare only the IR, not the four WP8 sidecars
       --lines <n>             differing lines to print per file (default: 3)
-  -j, --jobs <n>              programs compiled at once (default: the number
-                              of cores; each compile uses one, and the largest
-                              peak at about 1.6 GiB per compiler)
+  -j, --jobs <n>              programs compiled at once (default: one per two
+                              cores, at most 8 and one per 3 GiB of half the
+                              memory; the largest peak at about 2.2 GB each)
       --verbose               name every program, not only the differences
   -h, --help                  this text
 
@@ -33062,7 +33082,7 @@ exit codes: 0 agreed (or skipped for want of a seed), 1 undeclared difference,
 
 const main = async (argv) => {
   const options = { lines: 3, sidecars: true }
-  let jobs = os.availableParallelism()
+  let jobs = defaultJobs()
   let referenceSpec = seedFromEnvironment()
   let candidateSpec = null
   let changelog = "CHANGELOG.md"

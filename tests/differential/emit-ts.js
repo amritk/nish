@@ -39,11 +39,10 @@
  */
 import { spawn } from "node:child_process"
 import fs from "node:fs"
-import os from "node:os"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
 import { withAllowPanics } from "../allow-panics.js"
-import { pool } from "../pool.js"
+import { defaultJobs, pool } from "../pool.js"
 import { buildDir, discoverPrograms } from "./lib.js"
 
 const root = path.resolve(import.meta.dirname, "..", "..")
@@ -515,7 +514,7 @@ const main = async (argv) => {
   let update = false
   let verbose = false
   let compiler = path.join(root, "build", "nish")
-  let jobs = Math.min(8, os.cpus().length || 2)
+  let jobs = defaultJobs()
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i]
     if (["--only", "--compiler", "--jobs"].includes(a) && i + 1 >= argv.length) {
