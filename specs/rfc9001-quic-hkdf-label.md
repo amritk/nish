@@ -53,7 +53,7 @@ HKDF-Expand is a reference here: `rfc5869-hkdf-sha256` holds it to RFC 5869's
 own vectors, and the property below reads HKDF-Expand-Label as RFC 8446
 Section 7.1 defines it, HKDF-Expand over the encoded `HkdfLabel`.
 
-Out of scope: hkdfExpandLabelSha384, HKDF-Expand-Label with SHA-384, which no QUIC example of RFC 9001 prints: an AES-256-GCM suite's keys
+Out of scope: hkdfExpandLabelSha384, HKDF-Expand-Label with SHA-384, the hash of an AES-256-GCM suite, whose keys no QUIC example of RFC 9001 prints
 
 # HKDF-Expand-Label
 
@@ -145,7 +145,7 @@ forall (prk: u8[] /* 32..48 */, ctx: u8[] /* 0..64 */, n: i32 /* 0..255 */) =>
 
 # Test Vectors
 
-A string is its UTF-8 bytes. The rows REFUSE-NONASCII, REFUSE-LEADING and REFUSE-EMPTY pass a label that is refused: "quic kéy", whose é is the bytes c3 a9; "équic", whose first byte is c3; and the empty label. REFUSE-NEGATIVE asks for a length of -1.
+A string is its UTF-8 bytes. The rows REFUSE-NONASCII, REFUSE-LEADING and REFUSE-EMPTY pass a label that is refused: "quic kéy", whose é is the bytes c3 a9; "équic", whose first byte is c3; and the empty label. REFUSE-NEGATIVE asks for a length of -1. LONG-CONTEXT asks for the longest output, 255 bytes, over the context 01 02 03; its Source is a command, the `cryptography` package's HKDF-Expand over the HkdfLabel that RFC 8446 Section 7.1 encodes, because no RFC 9001 example prints a context or an output that long.
 
 | Id | Call | Expected | Covers | Source | Title |
 |----|------|----------|--------|--------|-------|
@@ -161,6 +161,7 @@ A string is its UTF-8 bytes. The rows REFUSE-NONASCII, REFUSE-LEADING and REFUSE
 | A5-IV | `hkdfExpandLabelSha256(secret = 9ac312a7f877468ebe69422748ad00a15443f18203a07d6060f688f30f21632b, "quic iv", [], 12)` | `iv = e0459b3474bdd0e44a41c144` | R-EXPAND-LABEL, R-KDF, R-LABEL-ASCII, R-KEY-IV | {{Section A.5 of RFC9001}} | RFC 9001 A.5: a ChaCha20-Poly1305 IV |
 | A5-HP | `hkdfExpandLabelSha256(secret = 9ac312a7f877468ebe69422748ad00a15443f18203a07d6060f688f30f21632b, "quic hp", [], 32)` | `hp = 25a282b9e82f06f21f488917a4fc8f1b73573685608597d0efcb076b0ab7a7a4` | R-EXPAND-LABEL, R-KDF, R-LABEL-ASCII, R-HP | {{Section A.5 of RFC9001}} | RFC 9001 A.5: a ChaCha20 header protection key |
 | A5-KU | `hkdfExpandLabelSha256(secret = 9ac312a7f877468ebe69422748ad00a15443f18203a07d6060f688f30f21632b, "quic ku", [], 32)` | `ku = 1223504755036d556342ee9361d253421a826c9ecdf3c7148684b36b714881f9` | R-EXPAND-LABEL, R-KDF, R-LABEL-ASCII, R-KU | {{Section A.5 of RFC9001}} | RFC 9001 A.5: the next generation's secret after a key update |
+| LONG-CONTEXT | `hkdfExpandLabelSha256([9a c3 12 a7 f8 77 46 8e be 69 42 27 48 ad 00 a1 54 43 f1 82 03 a0 7d 60 60 f6 88 f3 0f 21 63 2b], "quic key", [01 02 03], 255)` | `[56 25 cf 8e 89 34 9f 66 11 bb b8 a8 cc f1 90 1c 0f 3b 73 71 71 c5 0e 87 e6 ea 78 bd 0a 92 2e 11 8a 92 83 96 c9 8c 4a b1 8f d5 67 39 cf c6 e9 2f 3a 07 93 5d 2a 40 86 62 58 f5 54 d6 b1 84 b6 5a fc 05 f5 0d 23 04 fa 70 c4 3e 9c 7a 72 6b d2 ef 11 28 8e 84 4a 28 e5 1e e7 22 07 f6 26 74 e3 64 64 86 4e 68 60 f6 f6 5e e2 19 bd d7 95 ff 9f 60 35 0f 55 7f 6e 5e 81 49 2b d9 75 21 50 87 2a 12 c9 84 57 9d e1 fb 46 7b 55 c7 d2 1a 57 b3 18 7d f2 6a 1a ae a4 58 2b bb 9e 60 03 b3 71 9e 1b d7 45 74 b3 45 0f de 9c 88 6e 51 26 5c 82 a4 31 9c 47 53 92 fa 07 d5 21 af 19 3a 76 fb 38 cd 72 c9 03 b7 72 e1 c3 95 9e d7 d8 ca 08 79 b5 53 89 bb 5e 6d d2 9c 13 64 d2 1f bd 42 07 0a a6 42 a5 6f 09 f3 9e 64 a8 69 37 1e bf 93 46 62 25 4b 4d 2b 0d fd 67 c1 32 f7 fd 93 2c d2 82 e3 8a d0 b8]` | R-EXPAND-LABEL, R-ASCII | `python3 -I -c 'from cryptography.hazmat.primitives.kdf.hkdf import HKDFExpand; from cryptography.hazmat.primitives import hashes; print(HKDFExpand(hashes.SHA256(), 255, bytes.fromhex("00ff0e") + b"tls13 quic key" + bytes.fromhex("03010203")).derive(bytes.fromhex("9ac312a7f877468ebe69422748ad00a15443f18203a07d6060f688f30f21632b")).hex())'` | The longest output, 255 bytes, over a three-byte context: HKDF-Expand with SHA-256 over the encoded HkdfLabel |
 | REFUSE-NONASCII | `hkdfExpandLabelSha256([9a c3 12 a7 f8 77 46 8e be 69 42 27 48 ad 00 a1 54 43 f1 82 03 a0 7d 60 60 f6 88 f3 0f 21 63 2b], "quic k\u00e9y", [], 32)` | `null` | R-LABEL-NULL | {{refused-args}} | a label holding é, the bytes c3 a9, is refused |
 | REFUSE-LEADING | `hkdfExpandLabelSha256([9a c3 12 a7 f8 77 46 8e be 69 42 27 48 ad 00 a1 54 43 f1 82 03 a0 7d 60 60 f6 88 f3 0f 21 63 2b], "\u00e9quic", [], 32)` | `null` | R-LABEL-NULL | {{refused-args}} | a label whose first character is outside ASCII is refused |
 | REFUSE-EMPTY | `hkdfExpandLabelSha256([9a c3 12 a7 f8 77 46 8e be 69 42 27 48 ad 00 a1 54 43 f1 82 03 a0 7d 60 60 f6 88 f3 0f 21 63 2b], "", [], 32)` | `null` | R-LABEL-NULL | {{refused-args}} | an empty label is refused |

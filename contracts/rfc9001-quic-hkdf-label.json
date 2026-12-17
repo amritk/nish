@@ -4,7 +4,7 @@
   "source": {
     "title": "nish/crypto/hkdf — HKDF-Expand-Label for QUIC's packet protection keys",
     "main": "rfc9001-quic-hkdf-label",
-    "sha256": "38b51a74d0db47ccff0fc0b058b97c995fc3777c3ed1257985d9e296ced3c910"
+    "sha256": "688747458d0c2491c65c2bb6522b4df67dc50b0fec88faa5ee752bab8cb88b23"
   },
   "sources": [
     {
@@ -547,6 +547,34 @@
       "expect": {
         "hex": "1223504755036d556342ee9361d253421a826c9ecdf3c7148684b36b714881f9",
         "label": "ku"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "LONG-CONTEXT",
+      "title": "The longest output, 255 bytes, over a three-byte context: HKDF-Expand with SHA-256 over the encoded HkdfLabel",
+      "covers": ["R-EXPAND-LABEL", "R-ASCII"],
+      "source": {
+        "command": "python3 -I -c 'from cryptography.hazmat.primitives.kdf.hkdf import HKDFExpand; from cryptography.hazmat.primitives import hashes; print(HKDFExpand(hashes.SHA256(), 255, bytes.fromhex(\"00ff0e\") + b\"tls13 quic key\" + bytes.fromhex(\"03010203\")).derive(bytes.fromhex(\"9ac312a7f877468ebe69422748ad00a15443f18203a07d6060f688f30f21632b\")).hex())'"
+      },
+      "section": "8",
+      "call": "hkdfExpandLabelSha256",
+      "args": [
+        {
+          "hex": "9ac312a7f877468ebe69422748ad00a15443f18203a07d6060f688f30f21632b"
+        },
+        {
+          "str": "quic key"
+        },
+        {
+          "hex": "010203"
+        },
+        {
+          "int": 255
+        }
+      ],
+      "expect": {
+        "hex": "5625cf8e89349f6611bbb8a8ccf1901c0f3b737171c50e87e6ea78bd0a922e118a928396c98c4ab18fd56739cfc6e92f3a07935d2a40866258f554d6b184b65afc05f50d2304fa70c43e9c7a726bd2ef11288e844a28e51ee72207f62674e36464864e6860f6f65ee219bdd795ff9f60350f557f6e5e81492bd9752150872a12c984579de1fb467b55c7d21a57b3187df26a1aaea4582bbb9e6003b3719e1bd74574b3450fde9c886e51265c82a4319c475392fa07d521af193a76fb38cd72c903b772e1c3959ed7d8ca0879b55389bb5e6dd29c1364d21fbd42070aa642a56f09f39e64a869371ebf934662254b4d2b0dfd67c132f7fd932cd282e38ad0b8"
       }
     },
     {
@@ -1214,7 +1242,7 @@
   "outOfScope": [
     {
       "name": "hkdfExpandLabelSha384",
-      "reason": "HKDF-Expand-Label with SHA-384, which no QUIC example of RFC 9001 prints: an AES-256-GCM suite's keys"
+      "reason": "HKDF-Expand-Label with SHA-384, the hash of an AES-256-GCM suite, whose keys no QUIC example of RFC 9001 prints"
     }
   ],
   "allowSurvivors": [

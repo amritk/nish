@@ -6,7 +6,7 @@
 // parentheses; every requirement's text is quoted above its checks.
 // Property samples were chosen by the solver (boundaries) and a seeded PRNG.
 //
-// vector-contract-sha256: 5cd895cf0d3fdc922cb763bea21918f7a5fbeefacb9af6813989271fd23e79c6
+// vector-contract-sha256: fd1f4183fa8325b0438a75a6ed4b67f1140a46bf3870f6fdee5c2dc89806c0af
 
 import { Suite } from "nish/testing";
 import { hkdfExpandLabelSha256, hkdfExpandSha256 } from "nish/crypto/hkdf";
@@ -433,6 +433,20 @@ const clause_A5_HP = (t: Suite): boolean => t.eqStr("[A5-HP] RFC 9001 A.5: a Cha
  *   This uses the KDF function provided by TLS with a label of "quic ku".
  */
 const clause_A5_KU = (t: Suite): boolean => t.eqStr("[A5-KU] RFC 9001 A.5: the next generation's secret after a key update (R-EXPAND-LABEL, R-KDF, R-LABEL-ASCII, R-KU)", hexOrNull(hkdfExpandLabelSha256(unhex("9ac312a7f877468ebe69422748ad00a15443f18203a07d6060f688f30f21632b"), "quic ku", unhex(""), 32)), "1223504755036d556342ee9361d253421a826c9ecdf3c7148684b36b714881f9");
+
+/**
+ * The longest output, 255 bytes, over a three-byte context: HKDF-Expand with SHA-256 over the encoded HkdfLabel
+ *
+ * R-EXPAND-LABEL — RFC 8446 §7.1, DEFINITION:
+ *   The key derivation process makes use of the HKDF-Extract and HKDF-Expand
+ *   functions as defined for HKDF [RFC5869], as well as the functions
+ *   defined below:
+ *
+ * R-ASCII — RFC 8446 §7.1, DEFINITION:
+ *   The labels specified in this document are all ASCII strings and do not
+ *   include a trailing NUL byte.
+ */
+const clause_LONG_CONTEXT = (t: Suite): boolean => t.eqStr("[LONG-CONTEXT] The longest output, 255 bytes, over a three-byte context: HKDF-Expand with SHA-256 over the encoded HkdfLabel (R-EXPAND-LABEL, R-ASCII)", hexOrNull(hkdfExpandLabelSha256(unhex("9ac312a7f877468ebe69422748ad00a15443f18203a07d6060f688f30f21632b"), "quic key", unhex("010203"), 255)), "5625cf8e89349f6611bbb8a8ccf1901c0f3b737171c50e87e6ea78bd0a922e118a928396c98c4ab18fd56739cfc6e92f3a07935d2a40866258f554d6b184b65afc05f50d2304fa70c43e9c7a726bd2ef11288e844a28e51ee72207f62674e36464864e6860f6f65ee219bdd795ff9f60350f557f6e5e81492bd9752150872a12c984579de1fb467b55c7d21a57b3187df26a1aaea4582bbb9e6003b3719e1bd74574b3450fde9c886e51265c82a4319c475392fa07d521af193a76fb38cd72c903b772e1c3959ed7d8ca0879b55389bb5e6dd29c1364d21fbd42070aa642a56f09f39e64a869371ebf934662254b4d2b0dfd67c132f7fd932cd282e38ad0b8");
 
 /**
  * a label holding é, the bytes c3 a9, is refused
@@ -1086,6 +1100,7 @@ export const main = (): i32 => {
   ran = `${ran}${clause_A5_IV(t) ? "1" : "0"}`;
   ran = `${ran}${clause_A5_HP(t) ? "1" : "0"}`;
   ran = `${ran}${clause_A5_KU(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_LONG_CONTEXT(t) ? "1" : "0"}`;
   ran = `${ran}${clause_REFUSE_NONASCII(t) ? "1" : "0"}`;
   ran = `${ran}${clause_REFUSE_LEADING(t) ? "1" : "0"}`;
   ran = `${ran}${clause_REFUSE_EMPTY(t) ? "1" : "0"}`;
