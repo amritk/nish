@@ -697,7 +697,8 @@ classes the compiler imports.
 | 3 no saving | 79 |
 | 3 no saving that pays | 39 |
 
-Of the 39 that fail test 3's floor, 37 save nothing themselves: only a
+Of the 39 that fail test 3's floor, the survey prints that 37 save only a
+holder's bytes and 2 some of their own under the floor. In the 37 only a
 holder's links would shrink (`Local` compact makes `Fact` 40 → 20 bytes,
 `EntryFacts` makes `ExitFacts` 24 → 12). The other two save under a
 quarter of their own size: `FunctionSig` 336 → 320 and `PanicSite`
@@ -735,8 +736,10 @@ the band and the per-round range and median.
 `std/` classes by file and name, 957 verdict lines in all (a generic class gets a
 line per instantiation, and a class can get different verdicts in
 different programs). `survey.mjs` prints the class count, the line
-tally below, and the count of lines picked, refused by test 5 and saving
-the class's own bytes.
+tally below, the count of lines picked, refused by test 5 and past test 3,
+and test 3's lines split by whose bytes they save. These tallies are
+`survey.mjs --from` over the `--json` file of the run above, at the same
+commit.
 
 | verdict | `std/` class lines |
 | --- | ---: |
@@ -745,9 +748,13 @@ the class's own bytes.
 | 3 no saving | 197 |
 | 3 no saving that pays | 160 |
 
-No program picks a `std/` class, and no `std/` class is refused by test 5.
-Every "no saving that pays" line is a holder-only saving; no `std/` class
-saves any of its own bytes. The "1 native" lines are wasm32 builds, where
+No program picks a `std/` class, and no `std/` line gets past test 3, so
+test 5 never runs on one. Of the 357 test-3 lines (197 + 160; that this
+equals the class count is a coincidence), the survey prints that 197 save
+no bytes, 160 save only a holder's and 0 save some of their own under the
+floor: no `std/` class that reaches test 3 saves any of its own bytes. A
+class's own saving is not printed for the "2 no link" and "1 native"
+lines, so this says nothing of those. The "1 native" lines are wasm32 builds, where
 the rule does not run. With nothing picked, the `std/` benches run the same
 code with and without the rule, so stage 5 has nothing of its own to time
 there; §5.5 already timed the `std/` candidates #1736's rule picked

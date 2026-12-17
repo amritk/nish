@@ -119,8 +119,11 @@ then the compiler itself (`src/compile.ts --profile speed`). It prints how
 many built, which did not and why, every `std/` class verdict with the number
 of programs that reach it, the number of distinct `std/` classes by file and
 name, their verdict lines grouped by verdict, how many of those lines are
-compact, refused by test 5 or save the class's own bytes, and the compiler's
-classes grouped by verdict. Each build has a 600 s timeout.
+compact, refused by test 5 or past test 3, and the compiler's classes grouped
+by verdict. For both it splits test 3's lines into those that save no bytes,
+only a holder's, or some of their own under the floor. Each build has a 600 s
+timeout. `--from <file>` tallies a saved `--json` file again without
+building anything.
 
 [`self.mjs`](self.mjs) measures the compiler's self-build. It builds
 `src/compile.ts` three ways: `rule` (the default), `--compact off`, which it

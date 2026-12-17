@@ -4,10 +4,12 @@
 // test 1 passes, and over the compiler itself (`src/compile.ts`). It prints one
 // line per distinct class verdict, the std/ classes with the number of corpus
 // programs that reach each, the std/ classes by file and name, their lines
-// grouped by verdict and the picks, test-5 refusals and own savings among them,
+// grouped by verdict, the picks, test-5 refusals and lines past test 3 among
+// them, test 3's lines by whose bytes they save,
 // then the compiler's classes grouped by verdict.
 //
 //   node bench/wp48-refs/survey.mjs [--nish build/nish] [--jobs 4] [--json out.json]
+//   node bench/wp48-refs/survey.mjs --from out.json   (tally a saved run again)
 import { spawn } from "node:child_process"
 import fs from "node:fs"
 import os from "node:os"
@@ -23,7 +25,9 @@ const flag = (name, fallback) => {
 const nish = path.resolve(root, flag("--nish", "build/nish"))
 const jobs = Number(flag("--jobs", String(Math.max(1, os.cpus().length))))
 const jsonOut = flag("--json", "")
-const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "nish-survey-"))
+// a `--json` file of an earlier run, tallied again with no build
+const fromJson = flag("--from", "")
+const scratch = fromJson.length > 0 ? "" : fs.mkdtempSync(path.join(os.tmpdir(), "nish-survey-"))
 
 /**
  * The `layout:` lines of one build, or a string, why it did not build: "no
@@ -68,48 +72,64 @@ const explain = (file, index, extra = extraArgs(file)) =>
     })
   })
 
-const files = [
-  ...programs().filter((file) => !file.startsWith(path.join(root, "src") + path.sep)),
-  ...linkPrograms()
-    .filter((each) => each.expectedErr === null)
-    .map((each) => each.main),
-]
-
 // The class line without its position's program, keyed by `std/<file>:L:C`.
 const std = new Map()
 let built = 0
 const failed = []
-let next = 0
-const worker = async () => {
-  while (next < files.length) {
-    const index = next
-    next += 1
-    const lines = await explain(files[index], index)
-    if (typeof lines === "string") {
-      failed.push([path.relative(root, files[index]), lines])
-      continue
-    }
-    built += 1
-    for (const line of lines) {
-      if (!line.startsWith("std/")) {
+const compiler = []
+/** Builds every corpus program and the compiler, filling `std`, `built`, `failed` and `compiler`. */
+const build = async () => {
+  const files = [
+    ...programs().filter((file) => !file.startsWith(path.join(root, "src") + path.sep)),
+    ...linkPrograms()
+      .filter((each) => each.expectedErr === null)
+      .map((each) => each.main),
+  ]
+
+  let next = 0
+  const worker = async () => {
+    while (next < files.length) {
+      const index = next
+      next += 1
+      const lines = await explain(files[index], index)
+      if (typeof lines === "string") {
+        failed.push([path.relative(root, files[index]), lines])
         continue
       }
-      const seen = std.get(line) ?? new Set()
-      seen.add(path.relative(root, files[index]))
-      std.set(line, seen)
+      built += 1
+      for (const line of lines) {
+        if (!line.startsWith("std/")) {
+          continue
+        }
+        const seen = std.get(line) ?? new Set()
+        seen.add(path.relative(root, files[index]))
+        std.set(line, seen)
+      }
     }
   }
-}
-await Promise.all(Array.from({ length: jobs }, worker))
+  await Promise.all(Array.from({ length: jobs }, worker))
 
-// the self-build's profile (scripts/bootstrap.sh); withAllowPanics adds the
-// rest of its flags
-const self = await explain(path.join(root, "src", "compile.ts"), "compiler", ["--profile", "speed"])
-if (typeof self === "string") {
-  throw new Error(`src/compile.ts did not build: ${self}`)
+  // the self-build's profile (scripts/bootstrap.sh); withAllowPanics adds the
+  // rest of its flags
+  const self = await explain(path.join(root, "src", "compile.ts"), "compiler", ["--profile", "speed"])
+  if (typeof self === "string") {
+    throw new Error(`src/compile.ts did not build: ${self}`)
+  }
+  compiler.push(...self)
+  fs.rmSync(scratch, { recursive: true, force: true })
 }
-const compiler = self
-fs.rmSync(scratch, { recursive: true, force: true })
+
+if (fromJson.length > 0) {
+  const saved = JSON.parse(fs.readFileSync(fromJson, "utf8"))
+  built = saved.built
+  failed.push(...saved.failed)
+  compiler.push(...saved.compiler)
+  for (const [line, seen] of Object.entries(saved.std)) {
+    std.set(line, new Set(seen))
+  }
+} else {
+  await build()
+}
 
 const noMain = failed.filter(([, why]) => why === "no main").length
 console.log(
@@ -125,11 +145,6 @@ for (const [line, seen] of [...std.entries()].sort()) {
   console.log(`  ${line}  [${seen.size} programs]`)
 }
 const verdictOf = (line) => line.replace(/^.*?: layout: [^:]*: /, "").replace(/, \d+ → \d+ bytes$/, "")
-// a class's own size before and after, the line's last `A → B bytes`
-const ownOf = (line) => {
-  const match = /, (\d+) → (\d+) bytes$/.exec(line)
-  return match === null ? null : [Number(match[1]), Number(match[2])]
-}
 const stdLines = [...std.keys()]
 const stdClasses = new Set(
   stdLines.map((line) => {
@@ -150,13 +165,21 @@ for (const [key, count] of [...stdGroups.entries()].sort()) {
 }
 const refused = stdLines.filter((line) => verdictOf(line).startsWith("5 ")).length
 const picked = stdLines.filter((line) => verdictOf(line).startsWith("compact")).length
-const own = stdLines.filter((line) => {
-  const size = ownOf(line)
-  return size !== null && size[1] < size[0]
-}).length
-console.log(
-  `std/: ${picked} lines compact, ${refused} refused by test 5, ${own} with a saving of the class's own bytes`
-)
+// a line past test 3 has a verdict from test 4 on, or is compact
+const past = stdLines.filter((line) => /^(4 |5 |compact)/.test(verdictOf(line))).length
+console.log(`std/: ${picked} lines compact, ${refused} refused by test 5, ${past} past test 3`)
+// Test 3's lines: a class's own saving under the floor is named first
+// (`<class> saves A → B, under ...`), and a holder's is named only when the
+// class saves none of its own (src/compact-rule.ts).
+/** Test 3's verdicts in `lines`, counted by whose bytes they save. */
+const thirds = (lines) => {
+  const third = lines.map(verdictOf).filter((verdict) => verdict.startsWith("3 "))
+  const none = third.filter((verdict) => verdict === "3 no saving").length
+  const holder = third.filter((verdict) => / itself$/.test(verdict)).length
+  const under = third.filter((verdict) => /, under [^,]*$/.test(verdict)).length
+  return `of ${third.length} test-3 lines, ${none} save no bytes, ${holder} save only a holder's, ${under} save some of their own under the floor`
+}
+console.log(`std/: ${thirds(stdLines)}`)
 const groups = new Map()
 for (const line of compiler) {
   const key = verdictOf(line).replace(/:.*$/, "")
@@ -166,6 +189,7 @@ console.log(`compiler (src/compile.ts): ${compiler.length} classes`)
 for (const [key, count] of [...groups.entries()].sort()) {
   console.log(`  ${count}  ${key}`)
 }
+console.log(`compiler: ${thirds(compiler)}`)
 for (const line of compiler) {
   if (!verdictOf(line).startsWith("2 ")) {
     console.log(`  ${line}`)
