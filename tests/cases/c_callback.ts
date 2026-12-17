@@ -14,29 +14,29 @@ declare function cb_note(i: i32): void
 declare function cb_noted(): i32
 declare function cb_reset(): void
 
-function visit(i: i32): void {
+const visit = (i: i32): void => {
   cb_note(i)
-}
+};
 
-function add(acc: i32, i: i32): i32 {
+const add = (acc: i32, i: i32): i32 => {
   return acc + i * i
-}
+};
 
-function half(x: f64): f64 {
+const half = (x: f64): f64 => {
   return x / 2.0
-}
+};
 
-function even(i: i32): boolean {
+const even = (i: i32): boolean => {
   return i % 2 === 0
-}
+};
 
-function nested(i: i32): void {
+const nested = (i: i32): void => {
   cb_each(i, visit)
-}
+};
 
-function readBox(box: CPtr | null): i32 {
+const readBox = (box: CPtr | null): i32 => {
   return box === null ? -1 : 1
-}
+};
 
 export const run = (): i32 => {
   cb_each(4, visit)

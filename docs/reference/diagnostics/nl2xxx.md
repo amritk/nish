@@ -16613,5 +16613,5 @@ The message of an error contains:
 The message of an error contains:
 
 ```log
-…, and a callback a declared C function takes is never null, and its parameters are scalars or `CPtr` and its result one or `void`, which is all C passes a function pointer it calls
+…, and a callback a declared C function takes is never null, and its parameters are scalars or `CPtr` and its result a scalar or `void`, which is all C passes a function pointer it calls
 ```

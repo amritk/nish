@@ -194,6 +194,7 @@ import {
   PANIC_CALL,
   PANIC_DIVIDE,
   PANIC_EXPECT,
+  PANIC_FFI_CALLBACK,
   PANIC_FFI_LENGTH,
   PANIC_FFI_NUL,
   PANIC_FFI_NULL,
@@ -4286,6 +4287,14 @@ class FactCollector {
         foreignStringCallees(checks)
         this.addCallees(checks)
         this.noteSite(arg, PANIC_FFI_NUL, false, "")
+      }
+      // WP66 S6: a callback's C entry panics when C calls it on another
+      // thread or after this call returns (`callbackEntry`).
+      if (!host && this.table.isFnRef(callee.paramTypes[i])) {
+        const tail: string[] = []
+        panicTailCallees(tail)
+        this.addCallees(tail)
+        this.noteSite(arg, PANIC_FFI_CALLBACK, false, "")
       }
       i = i + 1
     }

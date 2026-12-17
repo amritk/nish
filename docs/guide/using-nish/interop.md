@@ -1722,7 +1722,8 @@ parameter, and the call names a top-level function of yours whose signature
 matches it. C is given that function's address and calls it with its own
 arguments:
 
-<!-- nish:ok -->
+<!-- allow-panics: shows a callback, whose entry panics if C calls it on another thread or after `cb_each` returns, which nothing proves away -->
+<!-- nish:ok --allow-panics -->
 ```ts
 // C: void cb_each(int n, void (*visit)(int));
 declare function cb_each(n: i32, visit: (i: i32) => void): void;
@@ -1750,8 +1751,10 @@ C called the callback `visit` after the call that registered it returned
 So a callback a library keeps after the call returns, as
 `sqlite3_create_function` keeps one, is not something to hand it. A panic
 inside the callback ends the program as any panic does; it never unwinds
-through C. The callback's parameters and result are numbers, `boolean` or
-`CPtr`, which is all C passes, and a callback is the one function you define
+through C, and a build with `--deny-panics` refuses a call that hands C a
+callback, because nothing can prove C keeps those rules. The callback's
+parameters are numbers, `boolean` or `CPtr`, and its result a number,
+`boolean` or `void`, which is all C passes, and a callback is the one function you define
 that may take a `CPtr`: the pointers C hands it, a user-data argument
 included, are read with `readCString` and `readStruct` as above. Name the
 function at the call itself: an arrow, a method, a generic function, or a

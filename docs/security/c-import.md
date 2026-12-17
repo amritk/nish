@@ -34,12 +34,13 @@ Eight findings were fixed while the code was written or reviewed (CI-5, CI-6 and
 Medium; CI-1, CI-2, CI-3, CI-8 and CI-9, Low); one is open, accepted (CI-4, Low). Four more
 properties of the threat model, each Low, are recorded as accepted under
 [Accepted limits](#accepted-limits) (CI-A1 to CI-A4) and are not counted in
-the index row, and two of a C callback (CI-A5, CI-A6) under
+the index row, and three of a C callback (CI-A5 to CI-A7) under
 [A Nish function C calls back](#a-nish-function-c-calls-back).
 
-A bound library may call back into the program (WP66 S6): a callback runs
-only on the thread and during the call that registered it, and a panic in it
-exits rather than unwinding through C, each pinned by a `tests/link` case.
+A bound library may call back into the program (WP66 S6): in a native build
+a callback runs only on a thread that is inside a call registering that
+function (CI-A5 says why "that function", not "that call"), and a panic in
+it exits rather than unwinding through C, each pinned by a `tests/link` case.
 
 ## Scope
 
@@ -294,14 +295,20 @@ called. What holds:
   `` C called the callback `visit` after the call that registered it returned ``.
   Test: `tests/link/c_callback_after` (C keeps the pointer and calls it from
   a later, unrelated C call; exit 1 and that message).
+- **`--deny-panics` sees the check.** Each call that passes a callback is an
+  `ffi-callback` panic site in `--emit-panics`, never proven, so a
+  `--deny-panics` build that reaches one is refused. Test:
+  `tests/link/c_callback_after`'s `expected.panics` (the site at `keep`'s
+  call of `cb_keep`, and `main`'s call of `keep` through it).
 - **A panic never unwinds through C.** `nish_panic` prints and exits 1.
   Test: `tests/link/c_callback_panic` (an index out of range inside the
   callback: exit 1, the panic's message, and nothing C would print after
   the call).
 - **Only one function, one address.** An arrow, a capture, a method, a
   generic function and a reference held in a variable are refused at
-  compile time (NL2877 to NL2881), and a callback type that is nullable or
-  names a type C does not pass is NL2882. Tests:
+  compile time (NL2877 to NL2881), and a callback type that is nullable,
+  names a type C does not pass, or returns a `CPtr` (which no function the
+  program defines may return) is NL2882. Tests:
   `tests/link/c_callback_reject_arrow`, `_capture`, `_method`, `_generic`,
   `_variable` and `_signature`.
 
@@ -310,10 +317,20 @@ Accepted limits:
 - **CI-A5 (Low). The guard knows a registration is in flight, not which.**
   A library that keeps the pointer from one call and calls it during a later
   call that registers the same function, on the same thread, passes the
-  guard. The function runs in the later call's arena, on the registering
-  thread, so no arena is used across threads or after it is freed; the
-  library breaks its contract with the program only in which call's data it
-  passes, which is C's `void *` and the program's to check.
+  guard. So does its cross-thread variant: the counter is per function, so
+  while thread B is inside its own call that registers the same function, C
+  calling the pointer it kept from thread A's call, on thread B, passes too.
+  In both the function runs on a thread that is inside a registering call,
+  in that thread's arena; the library breaks its contract with the program
+  in which call's data it passes, which is C's `void *` and the program's to
+  check. That no arena is reached across threads or after it is freed in
+  these two cases is read from the code (`callbackEntry` takes no arena of
+  its own); no test drives either case, so it is untested.
+- **CI-A7 (Low). On `wasm32` the thread half is not checked.** The counter
+  is a plain global there, not `thread_local`, so a call from another
+  thread while a registration is in flight passes the guard. The after-return
+  half holds as natively. No `tests/link` case runs a callback on `wasm32`,
+  so this is read from the code (`callbackEntry`'s depth global), untested.
 - **CI-A6 (Low). C's arguments are trusted.** A `CPtr` the callback is
   given is as trusted as one any `declare function` returns: reading it with
   `readCString` or `readStruct` is `nish:unsafe`, and a wrong pointer reads

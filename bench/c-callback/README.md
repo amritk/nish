@@ -8,6 +8,7 @@ same work.
 node bench/c-callback/run.mjs                    # the table
 node bench/c-callback/run.mjs --check            # fails when the scalar row passes its recorded figure
 node bench/c-callback/run.mjs --base <nish>      # adds a column built by another compiler
+node bench/c-callback/run.mjs --rounds <n>      # rounds (default 5)
 ```
 
 It needs valgrind (cachegrind). Binaries go under `build/bench/c-callback/`.
@@ -28,24 +29,31 @@ The three rows:
 Each binary runs under cachegrind at 100 and at 1,100 rows. The difference
 over 1,000 is the instructions one callback costs, so opening the database,
 preparing the statement and starting the process cancel out. Both sides must
-print the same row count and checksum, or the run fails. An instruction count
-is deterministic for one binary on one machine, so each side is measured once:
-there are no rounds and no noise band.
+print the same row count and checksum, or the run fails. A run is 5 rounds
+(`--rounds` changes it). Each round measures C, then Nish (and the `--base`
+column), then C again. The table gives each side's median over the rounds and
+its spread (largest less smallest). `nish-C` is the Nish median less the C
+median. The band is the A-vs-A noise: the largest difference between a
+round's two C measurements.
 
 ## Result
 
-The run of 2026-12-17. Bench code: `bench/c-callback/` as the squash commit of
-the pull request that adds it lands on `main`, built by `build/nish` from that
-commit's `src/`. Machine: Intel(R) Xeon(R) Processor, Linux 6.18, valgrind
-3.22.0, the bundled SQLite.
+The run of 2026-12-17: `node bench/c-callback/run.mjs --rounds 5 --check`.
+Bench code: `bench/c-callback/` as the squash commit of the pull request that
+adds it lands on `main`, built by `build/nish` from that commit's `src/`.
+Machine: an Intel Xeon 6 (family 6, model 173) under KVM, 4 cores, Linux 6.18,
+valgrind 3.22.0, the bundled SQLite.
 
-Instructions per callback, from 100 to 1,100 rows:
+Instructions per callback, from 100 to 1,100 rows, 5 interleaved rounds:
 
-| Row | C | Nish | Nish less C |
-| --- | ---: | ---: | ---: |
-| scalar | 2,671.43 | 2,673.46 | 2.03 |
-| struct | 2,677.43 | 2,738.46 | 61.03 |
-| cstring | 2,687.47 | 2,799.75 | 112.28 |
+| Row | C median | Nish median | C again median | C spread | Nish spread | C again spread | Nish less C | Band |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| scalar | 2,671.47 | 2,673.45 | 2,671.47 | 0.00 | 0.00 | 0.00 | 1.98 | 0.00 |
+| struct | 2,677.48 | 2,738.45 | 2,677.48 | 0.00 | 0.00 | 0.00 | 60.98 | 0.00 |
+| cstring | 2,687.46 | 2,799.77 | 2,687.46 | 0.00 | 0.00 | 0.00 | 112.32 | 0.00 |
+
+Every spread and the band are 0.00: a cachegrind count of one binary repeats
+exactly on this machine.
 
 Most of each row is SQLite stepping the CTE. The two sides share that, so only
 the last column is the callback's own cost.
@@ -55,7 +63,7 @@ thread-local `@f$.cb.depth`, branches on it, and tail-calls the function. In
 the linked binary, link-time optimisation inlines `scalar` into its entry. The
 entry is then C's callback body plus two instructions:
 `cmpl $0x0,%fs:<depth>` (the thread-local load and the compare in one) and the
-`je` to the refusal path. Those are the two instructions over C in the table,
+`je` to the refusal path. Those are the two instructions over C in the table (1.98),
 read from `objdump -d` of `build/bench/c-callback/nish/main`. The entry does no
 arena work. Its refusal path (`@f$.cb.live`, the panic messages) runs only
 when a rule is broken. `run.mjs --check` fails when this row passes

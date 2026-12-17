@@ -705,7 +705,8 @@ const refuseHostParameter = (ctx: CheckContext, sig: FunctionSig, decl: Node, na
 /**
  * WP66 S6: whether the function type `type` is one C can call through a
  * pointer: every parameter a scalar or a `CPtr`, nullable or not, and the
- * result one of those or `void`.
+ * result a scalar or `void`. A `CPtr` result is refused because no function
+ * this program defines may return one, so none could be passed.
  */
 const isCallbackSignature = (table: TypeTable, type: i32): boolean => {
   for (const param of table.fnRefParamsOf(type)) {
@@ -713,7 +714,8 @@ const isCallbackSignature = (table: TypeTable, type: i32): boolean => {
       return false
     }
   }
-  return isForeignType(table, table.fnRefResultOf(type))
+  const result = table.fnRefResultOf(type)
+  return isForeignType(table, result) && table.stripNull(result) !== T_CPTR
 }
 
 /**
@@ -813,7 +815,7 @@ const checkForeignSignature = (ctx: CheckContext, sig: FunctionSig, decl: Node, 
       // and never this program's, so the type is not nullable.
       if (bare !== sig.paramTypes[i] || !isCallbackSignature(ctx.table, bare)) {
         rule =
-          "a callback a declared C function takes is never null, and its parameters are scalars or `CPtr` and its result one or `void`, which is all C passes a function pointer it calls"
+          "a callback a declared C function takes is never null, and its parameters are scalars or `CPtr` and its result a scalar or `void`, which is all C passes a function pointer it calls"
       }
     } else if (!isForeignType(ctx.table, sig.paramTypes[i])) {
       // S3.3: `CPtr | null` passes, because the call site is where a null is

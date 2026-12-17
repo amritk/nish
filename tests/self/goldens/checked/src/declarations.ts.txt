@@ -407,14 +407,16 @@ function refuseHostParameter(ctx: CheckContext, sig: FunctionSig, decl: Node, na
 function isCallbackSignature(table: TypeTable, type: i32): boolean -> @isCallbackSignature
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: type
-  calls: TypeTable.fnRefParamsOf TypeTable.fnRefResultOf isForeignType
-  pointer table: size=176 writesThrough=false captured=false passedTo=TypeTable.fnRefParamsOf#0 isForeignType#0 isForeignType#0 TypeTable.fnRefResultOf#0
+  calls: TypeTable.fnRefParamsOf TypeTable.fnRefResultOf TypeTable.stripNull isForeignType
+  pointer table: size=176 writesThrough=false captured=false passedTo=TypeTable.fnRefParamsOf#0 isForeignType#0 TypeTable.fnRefResultOf#0 isForeignType#0 TypeTable.stripNull#0
   stackSites=0 stackLocals=0
   local +0:14 param: i32 (const)
   callee +0:23 TypeTable.fnRefParamsOf -> @TypeTable.fnRefParamsOf
   callee +1:30 isForeignType -> @isForeignType
-  callee +5:10 isForeignType -> @isForeignType
-  callee +5:31 TypeTable.fnRefResultOf -> @TypeTable.fnRefResultOf
+  local +5:9 result: i32 (const)
+  callee +5:18 TypeTable.fnRefResultOf -> @TypeTable.fnRefResultOf
+  callee +6:10 isForeignType -> @isForeignType
+  callee +6:42 TypeTable.stripNull -> @TypeTable.stripNull
 function checkForeignSignature(ctx: CheckContext, sig: FunctionSig, decl: Node, name: string): void -> @checkForeignSignature
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via CheckContext.error

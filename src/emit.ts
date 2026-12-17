@@ -2136,7 +2136,10 @@ export class Emitter {
       // as the word, exactly as a `return` of one is — or as the arms when the
       // callee uses the private ABI.
       const want = sig.paramTypes[i]
-      const callback: FunctionSig | null = sig.foreign() ? callbackOf(this, args.children[i]) : null
+      // Only a function-typed parameter of a foreign callee takes a callback,
+      // so every other argument skips the scan of `callbackArgs`.
+      const callback: FunctionSig | null =
+        sig.foreign() && this.table.isFnRef(want) ? callbackOf(this, args.children[i]) : null
       if (callback !== null) {
         const entry = callbackEntry(this, callback)
         callbacks.push(callback)
@@ -2624,7 +2627,7 @@ export const emitProgram = (
  * An integer narrower than i32: a wasm host value, which crosses to the page
  * zero-extended, and a C argument or result, which the caller widens.
  */
-const isNarrowAbi = (abi: string): boolean => abi === "i1" || abi === "i8" || abi === "i16"
+export const isNarrowAbi = (abi: string): boolean => abi === "i1" || abi === "i8" || abi === "i16"
 
 /**
  * A C parameter's or result's ABI type with the extension clang gives the same

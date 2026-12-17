@@ -1401,6 +1401,7 @@ checker disagree):
 | `ffi-nul` | no | a check for a NUL byte inside the string, which can fail |
 | `ffi-null` | no | a `NULL` check that can fail |
 | `ffi-length` | no | a length check that can fail |
+| `ffi-callback` | no | the callback entry's check that C calls it on the registering thread while the registering call runs, which can fail |
 | `region` | no | a handle check that can fail |
 | `call` | no | a call into a function that may panic |
 | `unchecked` | yes | the `nish:unsafe` import is the module's opt-in; nothing is checked |
@@ -1903,6 +1904,15 @@ compared unsigned, so a count that wrapped below zero fails too
   `ffi_buffer_late_load`); every other count is checked
   (`tests/cases/panics_ffi_length`, `panics_ffi_length_wrapped`,
   `panics_ffi_length_shrink`).
+
+**`ffi-callback`**: a call to a `declare function` that passes a
+[top-level function as a callback](declarations.md#a-c-callback-a-top-level-function-c-calls-back):
+its C entry ends the program when C calls it on another thread, or after
+the call that registered it returned
+
+- *What proves it away:* nothing: what C does with the pointer is outside
+  the program, so every such call is a site (`tests/link/c_callback_after`'s
+  `expected.panics`)
 
 **`region`**: a call to `nish:region`'s `region`, `regionWith`, `enter`,
 `enterWith` or `free`: a handle that is 0, freed, another thread's or entered

@@ -18,12 +18,12 @@ declare function sqlite3_exec(
   errmsg: CPtr | null,
 ): i32
 
-function row(ctx: CPtr | null, n: i32, values: CPtr, names: CPtr): i32 {
+const row = (ctx: CPtr | null, n: i32, values: CPtr, names: CPtr): i32 => {
   const v: Pair = readStruct(values)
   const k: Pair = readStruct(names)
   console.log(`${n}: ${readCString(k.first)}=${readCString(v.first)} ${readCString(k.second)}=${readCString(v.second)}`)
   return 0
-}
+};
 
 export const listRows = (): i32 => {
   const db = cb_sqlite_open()

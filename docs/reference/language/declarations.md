@@ -6801,7 +6801,13 @@ export const main = (): void => {
   `` C called the callback `visit` after the call that registered it returned ``
   (`tests/link/c_callback_after`). Both exit 1. A registration that outlives
   the call, as `sqlite3_create_function` keeps one, is therefore not a use
-  this rule allows.
+  this rule allows. The counter is per function, not per call: while two
+  threads each run a call that passed the same function, C on either thread
+  may call it, and the check cannot tell which registration it came through.
+  On `wasm32` the counter is a plain global, so the thread half is not
+  checked there. Under `--deny-panics` a call that passes a callback is an
+  `ffi-callback` [panic site](semantics-decisions.md#panic-sites), because no proof removes the
+  check.
 - **A panic inside it ends the program.** It prints and exits 1, as any
   panic does, and never unwinds through C's frames
   (`tests/link/c_callback_panic`).
@@ -6810,9 +6816,11 @@ export const main = (): void => {
   the pointers it holds, such as a user-data argument or `sqlite3_exec`'s
   row arrays. A function never passed as a callback still refuses one
   (`reject_ffi_pointer_param`).
-- **The parameter type is C's.** A callback parameter is never nullable, and
-  its function type takes scalars or `CPtr` and returns one or `void`, which
-  is all C passes a function pointer it calls: anything else is NL2882
+- **The parameter type is C's.** The parameter of the `declare function`
+  that takes the callback is never `| null`, and its function type takes
+  scalars or `CPtr` and returns a scalar or `void` (no function this program
+  defines may return a `CPtr`), which is all C passes a function pointer it
+  calls: anything else is NL2882
   (`c_callback_reject_signature`).
 - **Only a name.** An arrow, even one that captures nothing, is NL2877
   (`c_callback_reject_arrow`) and one that captures is NL2878

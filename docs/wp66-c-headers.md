@@ -453,7 +453,9 @@ What S6 builds for each rule:
   the right function.
 - **Panics.** `nish_panic` prints and exits; it never unwinds, so rule 3
   needs no new path. Under `--deny-panics` a callback's panic sites count as
-  the program's, because the callback is analysed as reachable.
+  the program's, because the callback is analysed as reachable, and each
+  call that passes one is an `ffi-callback` site of its own: the entry's
+  guard, which no proof removes.
 - **The cost.** At the call: a load, an add and a store before C, the same
   after. At each entry over a C callback: the counter's load (a
   `%fs`-relative `mov` natively), a compare and a branch, then the call to
@@ -506,12 +508,13 @@ it, which rule 1 and rule 2 make the arena of a live frame on this thread.
 
 **Measured.** `bench/c-callback` runs `sqlite3_exec` with a Nish row callback
 and with a C one doing the same work, and counts instructions per callback
-under cachegrind. A callback that reads only the column count costs 2.03
-instructions more than C's (2,673.46 against 2,671.43). In the linked binary
+under cachegrind, over 5 interleaved rounds. A callback that reads only the
+column count costs 1.98 instructions more than C's (medians 2,673.45 against
+2,671.47, spread 0.00). In the linked binary
 those are `cmpl $0x0,%fs:<depth>` and the `je` past it: link-time optimisation
 inlines the function into its entry, so the tail call costs nothing. Reading
-the row arrays with `readStruct` adds 61.03 over C's direct reads, and also
-reading a column with `readCString` adds 112.28 over C's `strlen`. Those two
+the row arrays with `readStruct` adds 60.98 over C's direct reads, and also
+reading a column with `readCString` adds 112.32 over C's `strlen`. Those two
 are the readers' cost, not the entry's. `node bench/c-callback/run.mjs --check`
 fails when the first row passes 3 (`bench/c-callback/README.md`).
 

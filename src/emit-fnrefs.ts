@@ -3,7 +3,7 @@
 // (docs/wp51-function-references.md §2.3, §6), and the table a wide set is
 // lowered to (WP93 S2).
 
-import { Emitter, foreignExtended } from "./emit"
+import { Emitter, foreignExtended, isNarrowAbi } from "./emit"
 import { emitPanicTail } from "./emit-builtins"
 import { IRBlock, IRFunction, paramValue } from "./ir"
 import { Node } from "./nodes"
@@ -291,7 +291,10 @@ export const callbackEntry = (emitter: Emitter, sig: FunctionSig): string => {
   const args: string[] = []
   for (let i = 0; i < sig.paramTypes.length; i = i + 1) {
     const inner = emitter.llvmAbi(sig.paramTypes[i], abi)
-    params.push(`${foreignExtended(emitter.llvmAbi(sig.paramTypes[i], ABI_HOST), false)} %p${i}`)
+    // `foreignExtended`, spelled here: a call to it leaves its string behind
+    // on every pass of this loop.
+    const host = emitter.llvmAbi(sig.paramTypes[i], ABI_HOST)
+    params.push(isNarrowAbi(host) ? `${host} zeroext %p${i}` : `${host} %p${i}`)
     args.push(`${inner} %p${i}`)
   }
   const result = emitter.llvmAbi(sig.returnType, abi)
