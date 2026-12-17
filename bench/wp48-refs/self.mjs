@@ -77,11 +77,10 @@ const median = (xs) => {
   return s[s.length >> 1]
 }
 
-execFileSync(process.env.CC ?? "clang", ["-O2", "bench/rss.c", "-o", `${out}/rss`], { timeout: runTimeout })
-
 // a bound on each child, so a hung compile fails the run instead of hanging it
 const buildTimeout = 1_800_000
 const runTimeout = 600_000
+execFileSync(process.env.CC ?? "clang", ["-O2", "bench/rss.c", "-o", `${out}/rss`], { timeout: runTimeout })
 
 /**
  * Links `main` into `dir/nish` with `--explain-layout`, prints the build's
