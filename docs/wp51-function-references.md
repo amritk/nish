@@ -1335,7 +1335,13 @@ program, do.
    share a lifted arrow (NL2875, `reject_fnref_arrow_identity`,
    `tests/link/reject_fnref_arrow_identity_import`) and compile where they
    do not, against a top-level function or another arrow
-   (`fnref_arrow_identity`). NL2336 now names only an arrow outside any
+   (`fnref_arrow_identity`); a test against `undefined` or `null` is no
+   function and is kept (`fnref_arrow_undefined`, the `Map.get` test). An
+   arrow inside a generic function's body is refused (NL2876,
+   `tests/link/reject_fnref_arrow_generic`): `nodeFnRefs` is one table for
+   the module, not one per instantiation, so a second instantiation's lift
+   would replace the first's; a per-instantiation table is left for later.
+   NL2336 now names only an arrow outside any
    function body, which a module constant, a constant table or a class
    field refuses first; it is listed as unreachable. A C parameter refuses
    the arrow by its `CPtr` type (`reject_ffi_callback`).

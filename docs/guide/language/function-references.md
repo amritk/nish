@@ -158,7 +158,10 @@ export const main = (): i32 => {
 ```
 
 An arrow stored with no function type written needs its parameter types
-annotated, and its return type too when its body is a block (`NL2874`).
+annotated, and its return type too when its body is a block (`NL2874`). An
+arrow in a generic function's body would be a different function for each type
+it is called with, so it is refused there (`NL2876`); declare it as a top-level
+function and name it.
 
 In JavaScript each time an arrow is evaluated it makes a new function, so two
 of them are never `===`. Here an arrow is one function however many times it

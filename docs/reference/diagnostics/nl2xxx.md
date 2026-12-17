@@ -2,7 +2,7 @@
 
 # NL2xxx\: the type checker
 
-The 867 codes of band 2. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
+The 868 codes of band 2. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
 
 ## NL2001
 
@@ -16538,4 +16538,32 @@ export function main(): void {
 
 ```log
 `a === b` may compare two evaluations of one arrow: JavaScript makes a new function each time an arrow is evaluated, and a function reference holds the one function it was lifted to; compare top-level functions instead
+```
+
+## NL2876
+
+The message of an error contains:
+
+```log
+…is a new function for each set of type arguments, and a reference names one function: declare it…
+```
+
+[`nl2876_fnref_arrow_generic.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl2876_fnref_arrow_generic.ts):
+
+```ts
+// WP51 stage 3: a generic function's body is checked once per instantiation,
+// so an arrow in it would be a different function for each, and a reference
+// names one. The arrow is refused, and a top-level function is named instead.
+function show<T>(v: T): string {
+  const f = (a: T): string => `${a}`
+  return f(v)
+}
+export function main(): void {
+  console.log(show(true))
+  console.log(show(7))
+}
+```
+
+```log
+An arrow in a generic function's body is a new function for each set of type arguments, and a reference names one function: declare it as a top-level function and name it
 ```

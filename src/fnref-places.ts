@@ -374,6 +374,10 @@ class RefPass {
           this.storeFrom(target, this.localPlace(local, type), node)
           return
         }
+        if (node.text === "undefined") {
+          // `g !== undefined` reads no function: like `null`, it is the 0 tag.
+          return
+        }
         break
       }
       case NodeKind.Member:

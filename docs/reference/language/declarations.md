@@ -2607,7 +2607,13 @@ export const main = (): void => {
   (NL2875, `reject_fnref_arrow_identity`). The check is on the places' sets,
   so it refuses `f === f` for one arrow-holding local as well; a comparison
   with a top-level function, or between places no one arrow reaches both of,
-  compiles and answers as Node does (`fnref_arrow_identity`).
+  compiles and answers as Node does (`fnref_arrow_identity`); a test against
+  `undefined` or `null` compares no function and is kept
+  (`fnref_arrow_undefined`). An arrow in a value position inside a generic
+  function's body would be a new function for each instantiation, so it is
+  refused,
+  `` An arrow in a generic function's body is a new function for each set of type arguments, and a reference names one function: declare it as a top-level function and name it ``
+  (NL2876, `tests/link/reject_fnref_arrow_generic`).
 
 ```typescript
 const double = (x: i32): i32 => x * 2;

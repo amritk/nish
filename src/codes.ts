@@ -49,7 +49,7 @@ export const INTERNAL: string = "NL0003"
  * @public Number of rules that carry a code. Nothing in the compiler reads it;
  * `scripts/gen-diagnostic-codes.mjs --check` holds it to the tables' length.
  */
-export const RULE_COUNT: i32 = 1067
+export const RULE_COUNT: i32 = 1068
 
 /**
  * Fragment, code, fragment, code -- flat because the language has no tuple, and
@@ -839,6 +839,8 @@ const diagnosticRules = (): string[] => [
   "NL3019",
   "`null` needs a contextual `T | null` type (annotate the variable, e.g. `let p: P | null = null`)",
   "NL2145",
+  "is a new function for each set of type arguments, and a reference names one function: declare it",
+  "NL2876",
   ", or fill it with what it was meant to do (a block empty on purpose holds a comment saying why)",
   "NL2870",
   "` has a rest parameter, which a call through a function parameter does not gather; declare it `",

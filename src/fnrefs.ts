@@ -101,6 +101,15 @@ const untypedArrowResultMessage = (): string =>
   "where a function type is written"
 
 /**
+ * The refusal for an arrow in a value position inside a generic function's
+ * body: each instantiation would lift a function of its own from it, and the
+ * reference table holds one function per arrow.
+ */
+const genericArrowMessage = (): string =>
+  "An arrow in a generic function's body is a new function for each set of type arguments, and a reference " +
+  "names one function: declare it as a top-level function and name it"
+
+/**
  * An arrow in a value position (WP51 stage 3): refused as capturing when it
  * reads a name of the function around it (§2.2), else lifted to a generated
  * top-level function that the reference names. Its parameters' types are as
@@ -114,8 +123,13 @@ export const checkValueArrow = (ctx: CheckContext, arrow: Node, scope: Scope, wa
     refuseOnce(ctx, arrow, capturingArrowMessage(captured))
     return T_ERROR
   }
-  if (ctx.current === null) {
+  const current = ctx.current
+  if (current === null) {
     refuseOnce(ctx, arrow, arrowElsewhereMessage())
+    return T_ERROR
+  }
+  if (current.instance !== null) {
+    refuseOnce(ctx, arrow, genericArrowMessage())
     return T_ERROR
   }
   if ((arrow.flags & FLAG_ASYNC) !== 0) {

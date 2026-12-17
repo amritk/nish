@@ -390,6 +390,7 @@ cases/fnref_arrow_field added after R6: no rewriter to freeze it with
 cases/fnref_arrow_identity added after R6: no rewriter to freeze it with
 cases/fnref_arrow_local added after R6: no rewriter to freeze it with
 cases/fnref_arrow_returned added after R6: no rewriter to freeze it with
+cases/fnref_arrow_undefined added after R6: no rewriter to freeze it with
 cases/fnref_assign_value added after R6: no rewriter to freeze it with
 cases/fnref_capture added after R6: no rewriter to freeze it with
 cases/fnref_capture_ctor added after R6: no rewriter to freeze it with

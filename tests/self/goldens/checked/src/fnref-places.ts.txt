@@ -318,32 +318,32 @@ function RefPass.flow(this: RefPass, node: Node, target: i32): void -> @RefPass.
   pointer this: size=224 writesThrough=true captured=false passedTo=RefPass.isRef#0 RefPass.scan#0 RefPass.refType#0 RefPass.flow#0 RefPass.scan#0 RefPass.flow#0 RefPass.flow#0 RefPass.flow#0 RefPass.flow#0 RefPass.newPlace#0 RefPass.flow#0 RefPass.target#0 RefPass.storeFrom#0 RefPass.storeFrom#0 RefPass.storeFrom#0 RefPass.storeOne#0 RefPass.storeOne#0 RefPass.storeFrom#0 RefPass.localPlace#0 RefPass.scan#0 RefPass.storeFrom#0 RefPass.fieldPlace#0 RefPass.scan#0 RefPass.scan#0 RefPass.storeFrom#0 RefPass.elementPlace#0 RefPass.scanCall#0 RefPass.stripType#0 RefPass.storeFrom#0 RefPass.returnPlace#0 RefPass.arrayMethod#0 RefPass.mapGet#0 RefPass.storeFrom#0 RefPass.elementPlace#0 RefPass.scan#0
   pointer node: size=40 writesThrough=true captured=true passedTo=RefPass.isRef#1 RefPass.scan#1 RefPass.refType#1 RefPass.storeFrom#3 RefPass.storeFrom#3 RefPass.storeFrom#3 RefPass.storeOne#3 RefPass.storeOne#3 RefPass.storeFrom#3 RefPass.storeFrom#3 RefPass.storeFrom#3 RefPass.scanCall#1 RefPass.storeFrom#3 RefPass.arrayMethod#1 RefPass.mapGet#1 RefPass.storeFrom#3 RefPass.scan#1
   stackSites=0 stackLocals=0
-  callee -89:24 RefPass.isRef -> @RefPass.isRef
-  callee -88:7 RefPass.scan -> @RefPass.scan
-  local -85:11 type: i32 (const)
-  callee -85:18 RefPass.refType -> @RefPass.refType
+  callee -93:24 RefPass.isRef -> @RefPass.isRef
+  callee -92:7 RefPass.scan -> @RefPass.scan
+  local -89:11 type: i32 (const)
+  callee -89:18 RefPass.refType -> @RefPass.refType
+  callee -85:9 RefPass.flow -> @RefPass.flow
+  callee -82:9 RefPass.scan -> @RefPass.scan
   callee -81:9 RefPass.flow -> @RefPass.flow
-  callee -78:9 RefPass.scan -> @RefPass.scan
-  callee -77:9 RefPass.flow -> @RefPass.flow
-  callee -76:9 RefPass.flow -> @RefPass.flow
-  callee -72:11 RefPass.flow -> @RefPass.flow
-  callee -71:11 RefPass.flow -> @RefPass.flow
-  callee -68:13 isRefAssignment -> @isRefAssignment
-  local -63:17 value: i32 (const)
-  callee -63:25 RefPass.newPlace -> @RefPass.newPlace
-  callee -62:11 RefPass.flow -> @RefPass.flow
-  local -61:17 stored: i32 (const)
-  callee -61:26 RefPass.target -> @RefPass.target
-  callee -59:13 RefPass.storeFrom -> @RefPass.storeFrom
-  callee -57:15 RefPass.storeFrom -> @RefPass.storeFrom
-  callee -54:11 RefPass.storeFrom -> @RefPass.storeFrom
-  local -45:15 lifted: FunctionSig | null (const)
-  callee -43:11 RefPass.storeOne -> @RefPass.storeOne
-  local -38:15 named: FunctionSig | null (const)
-  callee -36:11 RefPass.storeOne -> @RefPass.storeOne
-  local -33:15 local: Local | null (const)
-  callee -31:11 RefPass.storeFrom -> @RefPass.storeFrom
-  callee -31:34 RefPass.localPlace -> @RefPass.localPlace
+  callee -80:9 RefPass.flow -> @RefPass.flow
+  callee -76:11 RefPass.flow -> @RefPass.flow
+  callee -75:11 RefPass.flow -> @RefPass.flow
+  callee -72:13 isRefAssignment -> @isRefAssignment
+  local -67:17 value: i32 (const)
+  callee -67:25 RefPass.newPlace -> @RefPass.newPlace
+  callee -66:11 RefPass.flow -> @RefPass.flow
+  local -65:17 stored: i32 (const)
+  callee -65:26 RefPass.target -> @RefPass.target
+  callee -63:13 RefPass.storeFrom -> @RefPass.storeFrom
+  callee -61:15 RefPass.storeFrom -> @RefPass.storeFrom
+  callee -58:11 RefPass.storeFrom -> @RefPass.storeFrom
+  local -49:15 lifted: FunctionSig | null (const)
+  callee -47:11 RefPass.storeOne -> @RefPass.storeOne
+  local -42:15 named: FunctionSig | null (const)
+  callee -40:11 RefPass.storeOne -> @RefPass.storeOne
+  local -37:15 local: Local | null (const)
+  callee -35:11 RefPass.storeFrom -> @RefPass.storeFrom
+  callee -35:34 RefPass.localPlace -> @RefPass.localPlace
   callee -25:9 RefPass.scan -> @RefPass.scan
   callee -24:9 RefPass.storeFrom -> @RefPass.storeFrom
   callee -24:32 RefPass.fieldPlace -> @RefPass.fieldPlace
