@@ -6956,3 +6956,70 @@ NISH_HUGE_PAGES=eager ./thp madvise node bench/sqlite/run.mjs --base 08fccf340 -
 Under `madvise` a lookup is 2.4% slower than on the base, past the band: its chunks were committed on 4 KiB pages and advised after, and stayed on them for the run, which is about what the section above measured the huge pages to save (2.4%). With `eager`, and under `always`, the two are the same within 17 ns.
 
 What this trades: by default, on a box whose THP is `madvise`, a server gets #3289's huge pages only for what it makes before it serves (a listener's first ring, a reserve) and for what `khugepaged` collapses later, and in return it never compacts memory in a page fault while it serves. A program that makes its tables and fills its cache before it serves, on a machine with memory to spare, can set `NISH_HUGE_PAGES=eager` for the 0.70.0 behaviour. The memory committed is the same at 250,000 connections (88.1 against 88.4 MiB under `madvise`); a ring's tables are now committed whole when made, where 0.70.0 committed them 2 MiB at a time as slots filled (NURING-69).
+
+## nish/sqlite's column reads with no SQLite call
+
+`nishsqlite_column_i64` and `nishsqlite_column_into` in
+`runtime/sqlite/nish-sqlite.c` now read the current row's column from the
+`Mem` SQLite holds for it (`pResultRow[c]`), the way `sqlite3_column_*` reads
+it. They take no lock and write nothing. An integer read is
+`sqlite3VdbeIntValue` on that `Mem`, which is `sqlite3_column_int64`'s own
+conversion. A text read copies a value held only as UTF-8 text from its
+`z` and `n`. Before, it made three calls: `sqlite3_column_type`,
+`sqlite3_column_text` and `sqlite3_column_bytes`. Every other value goes to
+SQLite's calls as before: a NULL, a REAL, a blob, an integer read as text, and
+text held in UTF-16. The failure codes are unchanged. `tests/link/std_sqlite`
+reads each of those through `columnI64` and `columnInto`, a UTF-16 database
+included. Dropping the encoding test fails its 2 UTF-16 checks, and dropping
+the fallback fails 6. `std/sqlite.ts` is unchanged. No API change.
+
+The bench code is `bench/sqlite` at the commit that adds this section (its
+squash commit on `main`). `base` is `main.ts` built on `cc70c182`'s `std/` and
+`runtime/`, and `nish` is the commit that adds this section. CPU "Intel(R)
+Xeon(R) Processor", 4 cores, the default `--cpu`, SQLite 3.54.1.
+
+Instructions per call under cachegrind, from 100 and 1,100 calls
+(`node bench/sqlite/run.mjs --instructions --base cc70c182 --only feed,feed-cursor-walk`;
+the THREADSAFE=2 rows come from the same command without `--base`, run on this
+commit and in a `cc70c182` checkout with this commit's `run.mjs`):
+
+| Workload | nish | base | C | nish − C | base − C |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `feed` | 191,750 (9,587.5 a row) | 197,910 (9,895.5 a row) | 189,143 (`twin.c`) | +2,607 | +8,767 |
+| `feed-cursor-walk` | 122,031 | 122,031 | 122,389 (`twin-cursor.c`) | −358 | −358 |
+| `feed`, THREADSAFE=2 | 194,176 | 203,840 | 193,195 | +981 | +10,641 |
+| `feed-cursor-walk`, THREADSAFE=2 | 127,084 | 127,084 | 122,605 | +4,479 | +4,479 |
+
+`feed`'s overhead over `twin.c` falls by 6,160 instructions a call, 3.1% of
+base's count, and in the THREADSAFE=2 pair by 9,660, from +10,641 to +981. The
+`cc70c182` checkout counts its own C sides, which read 4 more instructions a
+call than this commit's (189,147 and 193,199), as its `nish` reads 4 more than
+the `--base` row's (197,914 against 197,910). The THREADSAFE=2 base − C
+figures are against that checkout's own C sides. `feed-cursor-walk` reads its rows through the cursor entries,
+which this change leaves alone, and counts the same on both sides.
+
+Nanoseconds a call, 12 interleaved rounds
+(`node bench/sqlite/run.mjs --rounds 12 --base cc70c182 --only feed,feed-cursor-walk`).
+`copy` is a byte-identical copy of `nish`, and the band is `nish` against
+`copy`, the A-vs-A noise:
+
+| Workload | nish median (IQR) | copy median (IQR) | base median (IQR) | C median (IQR) | band, min / median | base − nish, min / median |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `feed` | 15,086 (234) | 15,136 (324) | 15,353 (229) | 14,376 (270) | 14 / 50 | +280 / +267 (1.8%) |
+| `feed-cursor-walk` | 8,218 (120) | 8,250 (88) | 8,217 (81) | 8,372 (143), C cursor | 15 / 31 | −18 / −1 (−0.0%) |
+
+On `feed`, base − nish is outside the band on both the minimum and the
+median, and larger than either side's IQR. `nish − C` falls from a median
++977 ns to +710 ns (4.9% of C's median). `feed-cursor-walk` does not move.
+
+Two other cuts were measured and dropped:
+
+- **The page cache's calls by name.** Calling the default page cache's
+  `xFetch` and `xUnpin` directly, not through `nishsqlite_pcache_base`, saved
+  about 1,470 instructions a `feed` call and 470 a `feed-cursor-walk` call.
+  It also bypasses the hooks `tests/runtime/sqlite-pcache-test.c` sets on that
+  table, and that test failed with exit 16. It was taken back out.
+- **A tail call through the mutex macros.** Reshaping the THREADSAFE=2
+  cursor entries so the mutex leave is a tail call made `feed-cursor-walk`'s
+  THREADSAFE=2 count rise, from 126,614 to 127,174 on that session's code. It
+  was reverted.

@@ -104,6 +104,15 @@ PASS  columnBytes
 PASS  columnBytes: NULL is 0
 PASS  columnText
 PASS  columnText: NULL is null
+PASS  columnI64: a REAL converts
+PASS  columnI64: TEXT converts
+PASS  columnI64: NULL is 0
+PASS  columnInto: NULL answers 0
+PASS  columnInto: and writes nothing
+PASS  columnInto: an INTEGER as its text
+PASS  columnInto: its digits
+PASS  columnInto: a REAL as its text
+PASS  columnInto: its digits
 PASS  columnInto: text
 PASS  columnInto: the bytes
 PASS  columnInto: too little room answers the length
@@ -139,4 +148,11 @@ PASS  exec: a handle naming slot 0 is MISUSE
 PASS  error: after close
 PASS  lastInsertRowid: after close is 0
 PASS  changes: after close is 0
-std_sqlite: 141 passed, 0 failed, 0 skipped
+PASS  pragma: encoding UTF-16le
+PASS  exec: a UTF-16 table
+PASS  step: a UTF-16 row
+PASS  columnInto: UTF-16 text answers its UTF-8 length
+PASS  columnInto: its UTF-8 bytes
+PASS  finalize: the UTF-16 read
+PASS  close: the UTF-16 database
+std_sqlite: 157 passed, 0 failed, 0 skipped

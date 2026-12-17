@@ -1136,9 +1136,20 @@ int32_t nishsqlite_column_type(int32_t h, int32_t c) {
   return st ? sqlite3_column_type(st, c) : SQLITE_NULL;
 }
 
+/* `nishsqlite_column_i64` and `nishsqlite_column_into` read the current
+ * row's column `c` as SQLite holds it, the way sqlite3_column_* reads it
+ * (columnMem, `pResultRow[c]`) but with no lock taken and nothing written. A
+ * connection and its statements belong to one thread (the tables above), so
+ * no other thread can step the statement while it is read. Only a read that
+ * needs SQLite to convert the value goes on to sqlite3_column_*, which also
+ * answers the conversion's failure. */
+
 int64_t nishsqlite_column_i64(int32_t h, int32_t c) {
   sqlite3_stmt *st = column_of(h, c);
-  return st ? sqlite3_column_int64(st, c) : 0;
+  /* sqlite3_column_int64's own conversion, which allocates nothing (an
+   * integer is parsed from the bytes in place), so its malloc-failure
+   * follow-up has nothing to report. */
+  return st ? sqlite3VdbeIntValue(&((Vdbe *)st)->pResultRow[c]) : 0;
 }
 
 double nishsqlite_column_f64(int32_t h, int32_t c) {
@@ -1173,15 +1184,28 @@ const char *nishsqlite_column_text(int32_t h, int32_t c) {
 int32_t nishsqlite_column_into(int32_t h, int32_t c, uint8_t *buf, uint64_t n, int32_t at) {
   sqlite3_stmt *st = stmt_of(h);
   if (st == NULL || at < 0 || (uint64_t)at > n) return -SQLITE_MISUSE;
-  /* With a row current sqlite3_data_count is the column count, so the row's
-   * path asks SQLite once where it would ask twice. */
-  int32_t cols = sqlite3_data_count(st);
-  if (cols == 0) return c < 0 || c >= sqlite3_column_count(st) ? -SQLITE_RANGE : 0;
-  if (c < 0 || c >= cols) return -SQLITE_RANGE;
-  int type = sqlite3_column_type(st, c);
-  const void *p = type == SQLITE_BLOB ? sqlite3_column_blob(st, c) : (const void *)sqlite3_column_text(st, c);
-  if (p == NULL && type != SQLITE_NULL && type != SQLITE_BLOB) return -SQLITE_NOMEM;
-  int32_t len = sqlite3_column_bytes(st, c);
+  /* sqlite3_column_count's and sqlite3_data_count's answers, read as they
+   * read them: a column outside the statement's is RANGE, and with no row
+   * current any other column answers 0. */
+  Vdbe *v = (Vdbe *)st;
+  if (c < 0 || c >= v->nResColumn) return -SQLITE_RANGE;
+  if (v->pResultRow == NULL) return 0;
+  /* A value SQLite already holds as UTF-8 text and nothing else is copied
+   * from where it lies, as sqlite3_column_text would answer it but with no
+   * lock, no terminator added and no second and third call for its type and
+   * length (a string's `z` points at its `n` bytes:
+   * sqlite3VdbeCheckMemInvariants). Every other value, a NULL included, takes
+   * SQLite's calls. */
+  Mem *m = &v->pResultRow[c];
+  int kind = m->flags & (MEM_Null | MEM_Str | MEM_Int | MEM_Real | MEM_Blob | MEM_IntReal);
+  const void *p = m->z;
+  int32_t len = m->n;
+  if (kind != MEM_Str || m->enc != SQLITE_UTF8) {
+    int type = sqlite3_column_type(st, c);
+    p = type == SQLITE_BLOB ? sqlite3_column_blob(st, c) : (const void *)sqlite3_column_text(st, c);
+    if (p == NULL && type != SQLITE_NULL && type != SQLITE_BLOB) return -SQLITE_NOMEM;
+    len = sqlite3_column_bytes(st, c);
+  }
   if (p != NULL && (uint64_t)len <= n - (uint64_t)at) memcpy(buf + at, p, (size_t)len);
   return len;
 }
