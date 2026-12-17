@@ -32226,8 +32226,8 @@ const DECLARED = [
   ...["bench/serve-plain/main.ts", "tests/link/net_serve_deadline_default/main.ts"].map((program) => ({
     program,
     file: "bytes.ll",
-    changelog: LOOP_GUARD,
-    why: "a new program that imports std/bytes.ts, whose counted loop adds a loop-invariant value to its counter, so bytes.ll gains that loop's pre-loop overflow test, its unchecked and checked additions, and renumbered values",
+    changelog: "indexOfByte",
+    why: "std/bytes.ts gains indexOfByte, so the program's whole-module copy of nish/bytes gains its define and the llvm.cttz.i32 declare, renumbering what follows",
   })),
   {
     program: "examples/http-get-json.ts",
