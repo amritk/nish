@@ -5342,6 +5342,38 @@ Instructions a call, valgrind 3.25.1 `--tool=cachegrind --cache-sim=no` on the r
 
 A `seekRowid` leaf seek, bounded by the parent's cells either side of the leaf, was measured in the same runs and dropped (`docs/sqlite-cursor.md`, "What a seek costs, and what was tried"). With it, `seek-near` fell 2,184 → 1,356 ns a call (−38%, band 0), but `walk-seek-random` rose 3,224 → 3,315 and 3,196 → 3,271 ns (+2.8% and +2.3%) against bands of 0.6%; in a scratch harness at `-O2 -march=x86-64-v3` its instructions went 958 → 429 a seek on `seek-near` and 1,139 → 1,200 (+5.4%) on random seeks. Each of the two changes was also measured alone, under `NISH_SQLITE_CFLAGS` switches the candidate carried: without the `seekRowid` change, `walk-seek-random` was 0.4% from base against a 1.2% band. The dropped code and its switches are not in this commit, so those figures cannot be rerun from main.
 
+### countRange counted back from the cursor, and its leaf loop
+
+The commit that adds this section changes `count_range` in `runtime/sqlite/nish-sqlite.c`: its leaf walks read each cell from the leaf's fields copied once, in a loop per order, and a count can be made back from where the cursor stands, with no seek (`docs/sqlite-cursor.md`, "Counting back from where the cursor stands"). Its base side is main at `cc70c182`, `main.ts` built on that commit's `std/` and `runtime/`. SQLite 3.54.1 on every side. Host: AMD Ryzen 9 9950X, 32 logical cores, Linux 7.3.7, clang 23.1.5, the bench pinned to one core with `taskset -c 12`.
+
+The run is `node bench/sqlite/run.mjs --cpu x86-64-v3 --base cc70c1824 --no-rust --rounds 12 --only feed,feed-cursor-walk,count-near,count-random,feed-cursor-count`: 12 interleaved rounds of the build, its byte-identical copy (the band) and base. Median (IQR), ns a call:
+
+| Workload | Build | Copy | Base | Band, median | Base − build, median |
+| --- | --- | --- | --- | --- | --- |
+| `count-near` | 1,131 (5) | 1,136 (14) | 1,562 (5) | 5 (0.4%) | **+431 (27.6% of base)** |
+| `feed-cursor-count` | 3,957 (43) | 3,955 (60) | 4,008 (48) | 2 (0.0%); min 15 (0.4%) | **+51 (1.3% of base)** |
+| `count-random` | 14,590 (235) | 14,643 (378) | 14,525 (201) | 54 (0.4%); min 85 (0.6%) | −65 (−0.4%) |
+| `feed` | 11,574 (125) | 11,394 (164) | 11,244 (86) | 180 (1.6%) | −330 (−2.9%) |
+| `feed-cursor-walk` | 5,908 (50) | 5,944 (64) | 5,880 (103) | 36 (0.6%) | −28 (−0.5%) |
+
+Instructions a call, valgrind 3.25.1 `--tool=cachegrind --cache-sim=no` on the run's `nish` (build) and `nish-variant` (base) binaries, as the difference of a 1,000-call and a 3,000-call run over 2,000:
+
+| Workload | Base | Build | Change |
+| --- | ---: | ---: | ---: |
+| `count-near` | 26,829 | 21,168 | −21.1% |
+| `feed-cursor-count` | 75,430 | 73,817 | −2.1% |
+| `count-random` | 61,580 | 62,761 | +1.9% |
+| `feed-cursor-walk` | 118,911 | 118,911 | 0 |
+| `feed` | 194,954 | 194,954 | 0 |
+
+**`count-near` falls 27.6% and `feed-cursor-count` 1.3%, each past its band.**
+- `count-near`'s one-key counts, newest post first, find the cursor just past each count's key, so they count back from it with no seek; its instructions fall 21.1%.
+- `feed-cursor-count`'s one count a call walks forward from a seek, and gains from the leaf loop alone.
+- `count-random`'s counts rarely land on the cursor's leaf: each pays up to three cell reads before the count back declines, about 60 instructions a count, and its time stays inside its band.
+- `feed` and `feed-cursor-walk` do not call `count_range` and run the same instructions on both sides; `feed`'s 2.9% is the adapter's code placement, as in [countRange from the cursor's own leaf](#countrange-from-the-cursors-own-leaf).
+
+On the twelve-dollar server challenge's load (its `load.js` mix of feeds, single posts, likes and posts, the server built with this branch against the 0.71.0 release, exact user instructions an iteration over 60,000 iterations less an empty run, two runs each): 40,417 and 40,509 on 0.71.0, 39,429 and 39,471 here (−2.5%). Its feeds mostly count on a fresh cursor (its writes commit every few milliseconds and close the read's cursors), so the gain there is the leaf loop's.
+
 ### A cursor's open and close
 
 The commit that adds this section adds `open-close` and `open-close-read` to the bench, and to `runtime/sqlite/nish-sqlite.c` a spare cursor block per kept shape, which the next open of the shape takes in place of an allocation, a `KeyInfo` reference and the `Mem` set-up; `main`'s B-tree read from the connection's database 0 in place of the name lookups of `sqlite3_txn_state(db, "main")` and `sqlite3DbNameToBtree(db, "main")`; a first-byte test before each `strcmp` of a kept shape; a table cursor's unused key left alone at close; and an open that fills the cached handle pair (`docs/sqlite-cursor.md`, "Kept shapes"). Its base side is main at `f98deddad`, `main.ts` built on that commit's `std/` and `runtime/`, so the base side has the new workloads too. SQLite 3.54.1 on every side. Host: AMD Ryzen 9 9950X, 32 logical cores, Linux 7.3.7, clang 23.1.5, the bench pinned to one core with `taskset -c 12`.
