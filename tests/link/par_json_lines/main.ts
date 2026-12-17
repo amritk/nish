@@ -1,7 +1,8 @@
 // `jsonLinesCheck` tokenizes each NDJSON record in its own `parallelFrom`
 // element, and its codes are the serial loop's whatever the thread count
 // (tests/run.js reruns a `par_` program at 1, 2 and 8 threads). The corpus is
-// 1200 lines, many times a grain, and mixes LF and CRLF endings, blank and
+// 12000 lines, about 340 groups of 32 records against a grain of 66 groups, so
+// the map divides; it mixes LF and CRLF endings, blank and
 // whitespace-only lines, a malformed record for each of five error codes in
 // the middle, and an unterminated last line. A caller decodes a number from
 // each record the same way, with a top-level function inside its own
@@ -45,19 +46,19 @@ const decodeLine = (src: u8[], spans: i32[], r: i32): i32 => {
 };
 
 const lineAt = (i: i32): string => {
-  if (i === 600) {
+  if (i === 6000) {
     return `{"n":}`;
   }
-  if (i === 601) {
+  if (i === 6001) {
     return `{"n":"abc`;
   }
-  if (i === 602) {
+  if (i === 6002) {
     return `[1] 2`;
   }
-  if (i === 603) {
+  if (i === 6003) {
     return `{"n":1e}`;
   }
-  if (i === 604) {
+  if (i === 6004) {
     return `"\\q"`;
   }
   if (i % 37 === 5) {
@@ -78,11 +79,12 @@ const shown = (xs: i32[]): string => {
 };
 
 export const main = (): i32 => {
-  let text = "";
-  for (let i: i32 = 0; i < 1200; i++) {
-    text = text + lineAt(i) + (i % 3 === 0 ? "\r\n" : "\n");
+  const lines: string[] = [];
+  for (let i: i32 = 0; i < 12000; i++) {
+    lines.push(lineAt(i) + (i % 3 === 0 ? "\r\n" : "\n"));
   }
-  text = text + `{"n":7}`;
+  lines.push(`{"n":7}`);
+  const text = lines.join("");
   const src = bytesOf(text);
   const spans = jsonLineSpans(src);
   const records: i32 = toI32(spans.length) / 2;

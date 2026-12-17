@@ -18,15 +18,18 @@
  * serial: it is one lane-wise pass over the bytes, a small share of the cost
  * of tokenizing them.
  *
- * **Each record is checked on its own.** `jsonLinesCheck` hands each span to
- * a `parallelFrom` body (`nish/threads`), which tokenizes it with a
- * `JsonTokenizer` of its own under the default `JsonLimits`, and answers one
- * code per record: `0` for a well-formed JSON value, or the record's negative
+ * **Each record is checked on its own.** `jsonLinesCheck` cuts the records
+ * into groups of 32 and hands each group to a `parallelFrom` element
+ * (`nish/threads`), whose one `JsonTokenizer`, under the default `JsonLimits`,
+ * is `reset` to each record of the group in turn. It answers one code per
+ * record: `0` for a well-formed JSON value, or the record's negative
  * `JSON_TOK_ERR_*` code (`nish/json-tokenizer`). A malformed record answers
  * its code and never stops the others, and the answer is the same at any
- * thread count, `wasm32`'s serial chunks included. A body writes nothing the
- * caller can see, so the checker's proof that the region is safe covers it:
- * the module adds no `unsafe` and no builtin.
+ * thread count, `wasm32`'s serial chunks included. A group, not a record, is
+ * the element so that a record costs no allocation of its own and the map's
+ * grain, which the compiler reads off the body's syntax, counts a group's
+ * loop. A body writes nothing the caller can see, so the checker's proof that
+ * the region is safe covers it: the module adds no `unsafe` and no builtin.
  *
  * **To decode the records in parallel, write the `parallelFrom` yourself.** A
  * `parallelFrom` arrow may not call a function parameter of the function it
@@ -49,8 +52,9 @@
  * callers build with `--allow-panics`, as every `nish/threads` caller does.
  *
  * **What a call costs.** `jsonLineSpans` allocates the answer, two `i32`s a
- * record. `jsonLinesCheck` allocates the answer, one `i32` a record; each
- * body's tokenizer and limits are released after its record.
+ * record. `jsonLinesCheck` allocates the answer, one `i32` a record, and each
+ * group's codes, which the join copies out and the answer copies again; a
+ * group's tokenizer and limits are released after the group.
  */
 
 import { indexOfByte, skipBlank } from "nish/bytes"
@@ -99,43 +103,21 @@ export const jsonLineSpans = (src: u8[]): i32[] => {
   return spans
 }
 
-/** How many records one `parallelFrom` element checks. */
-const JSON_LINES_GROUP: i32 = 32
-
 /**
- * The codes of group `g`'s records, `JSON_LINES_GROUP` of them or fewer for
- * the last group: one `JsonTokenizer` checks them in turn, `reset` to each
- * record's window, so a record costs no allocation of its own. A code is `0`
- * when the record's bytes are one well-formed JSON value, else the
- * tokenizer's negative `JSON_TOK_ERR_*` code.
+ * How many records one `parallelFrom` element checks. The `for` in
+ * `jsonLinesCheck` spells it as the literal `32`, because the grain the
+ * compiler picks for the map is read off the body's syntax (`mapGrain` in
+ * src/parallel.ts) and counts only a literal bound's trips.
  */
-const jsonLineGroupCodes = (src: u8[], spans: i32[], g: i32): i32[] => {
-  const codes: i32[] = []
-  const records: i32 = toI32(spans.length) / 2
-  const t = new JsonTokenizer(src, 0, 0, new JsonLimits())
-  let r: i32 = g >= 0 && g <= records / JSON_LINES_GROUP ? g * JSON_LINES_GROUP : records
-  const stop: i32 = records - r > JSON_LINES_GROUP ? r + JSON_LINES_GROUP : records
-  while (r >= 0 && r < stop) {
-    const j: i32 = r * 2
-    t.reset(src, spans[j], spans[j + 1])
-    // `next` answers a positive token, `JSON_TOK_END` (0) once the value is
-    // complete, or a negative error that every later call repeats.
-    let k: i32 = t.next()
-    while (k > 0) {
-      k = t.next()
-    }
-    codes.push(t.failed)
-    r = r + 1
-  }
-  return codes
-}
+const JSON_LINES_GROUP: i32 = 32
 
 /**
  * Check every record `jsonLineSpans` found, in parallel: the records are cut
  * into groups of `JSON_LINES_GROUP`, and each group is a `parallelFrom` element
  * whose one `JsonTokenizer`, under the default `JsonLimits`, checks its
- * records in turn. A malformed record answers its code and the others are
- * still checked; the answer is the same at any thread count.
+ * records in turn, `reset` to each record's window. A malformed record answers
+ * its code and the others are still checked; the answer is the same at any
+ * thread count.
  *
  * @param src the NDJSON bytes the spans index; they are not changed
  * @param spans offset and length pairs, as `jsonLineSpans` answers them; a
@@ -147,7 +129,32 @@ const jsonLineGroupCodes = (src: u8[], spans: i32[], g: i32): i32[] => {
 export const jsonLinesCheck = (src: u8[], spans: i32[]): i32[] => {
   const records: i32 = toI32(spans.length) / 2
   const groups: i32 = records / JSON_LINES_GROUP + (records % JSON_LINES_GROUP > 0 ? 1 : 0)
-  const parts: i32[][] = parallelFrom(groups, (g) => jsonLineGroupCodes(src, spans, g))
+  const parts: i32[][] = parallelFrom(groups, (g): i32[] => {
+    const codes: i32[] = []
+    const t = new JsonTokenizer(src, 0, 0, new JsonLimits())
+    const pairs: i32 = toI32(spans.length) / 2
+    // A group past the last starts at `pairs` and checks nothing; the bound
+    // below `2 ** 26` proves `g * 32` fits `i32`.
+    let r: i32 = g >= 0 && g < 67108864 && g <= pairs / JSON_LINES_GROUP ? g * JSON_LINES_GROUP : pairs
+    for (let i = 0; i < 32; i++) {
+      if (r >= 0 && r < pairs) {
+        const j: i32 = r * 2
+        if (j >= 0 && j + 1 < spans.length) {
+          t.reset(src, spans[j], spans[j + 1])
+          // `next` answers a positive token, `JSON_TOK_END` (0) once the
+          // value is complete, or a negative error that every later call
+          // repeats.
+          let k: i32 = t.next()
+          while (k > 0) {
+            k = t.next()
+          }
+          codes.push(t.failed)
+        }
+        r = r + 1
+      }
+    }
+    return codes
+  })
   const codes: i32[] = []
   for (const part of parts) {
     for (const code of part) {

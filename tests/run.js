@@ -45221,6 +45221,7 @@ for (const name of [
   "par_map_reclaim_strings",
   "thread_scope_reclaim",
   "thread_scope_reclaim_escapes",
+  "par_json_lines",
 ]) {
   if (only && !name.includes(only) && !"wasi".includes(only)) {
     continue
