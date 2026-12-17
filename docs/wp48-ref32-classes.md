@@ -467,7 +467,7 @@ The runtime of §3.3 as built, not the prototype's patch:
 three ways at `--profile speed`: `ptr` on the default runtime, `ptr-copy` a
 copy of it, and `ptr-range` with `scripts/build.sh --arena-range`. All three
 print the same checksum. The variants run shuffled in every round, each in a
-fresh process under `bench/rss.c`, on one virtual 4-core machine (Intel Xeon).
+fresh process under `bench/rss.c`, on one virtual 4-core machine.
 
 The protocol was fixed before the run: 21 rounds at both sizes; "wall" is
 build + visit + climb, the program's own timers, not the process's lifetime;
@@ -481,7 +481,7 @@ not sum to it.
 
 `sibling.ts` was run on main at ee070151, after the stage's merge (abbdca8f),
 #1697's in-place array growth and RT-58's realloc guard, with the seed at
-nish 0.70.0, on 2026-12-17. The command, from the repository root:
+nish 0.70.0, on a virtual 4-core Intel Xeon, 2026-12-17. The command, from the repository root:
 
 ```sh
 NISH=build/seed/bin/nish node bench/wp48-refs/range.mjs --rounds 21 --sizes 400000,4000000
@@ -512,8 +512,8 @@ per-round wall gap 6.0%. Verdict: `ptr-range` wall −0.1% against `ptr`,
 within the widest band (13.2%) and within the median band (6.0%).
 
 The gate passes at both sizes under both bands: the range's cost is not told
-apart from the noise of running one binary twice, and peak RSS does not move
-at the printed 0.1 MB. The widest band (one virtual machine, a round's worst
+apart from the noise of running one binary twice, and peak RSS is the same
+to the printed 0.1 MB. The widest band (one virtual machine, a round's worst
 gap) bounds the cost only at 7.6% and 13.2%; the median band bounds it at
 2.1% and 6.0%. These runs replace the pre-merge ones this section recorded
 before (39064a03, nish 0.41.0: −2.8% against a 24.8% widest band at 400k,
