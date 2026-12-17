@@ -8,10 +8,14 @@ declare function cb_scale(x: f64, f: (x: f64) => f64): f64
 declare function cb_count(n: i32, keep: (i: i32) => boolean): i32
 declare function cb_with_box(f: (box: CPtr | null) => i32): i32
 
-let seen: i32 = 0
+// A void callback's effect is kept by C: a Nish module holds no mutable
+// global for it to add into.
+declare function cb_note(i: i32): void
+declare function cb_noted(): i32
+declare function cb_reset(): void
 
 function visit(i: i32): void {
-  seen = seen + i
+  cb_note(i)
 }
 
 function add(acc: i32, i: i32): i32 {
@@ -36,13 +40,13 @@ function readBox(box: CPtr | null): i32 {
 
 export const run = (): i32 => {
   cb_each(4, visit)
-  console.log(`each: ${seen}`)
+  console.log(`each: ${cb_noted()}`)
   console.log(`fold: ${cb_fold(4, add)}`)
   console.log(`scale: ${cb_scale(9.0, half)}`)
   console.log(`count: ${cb_count(10, even)}`)
-  seen = 0
+  cb_reset()
   cb_each(4, nested)
-  console.log(`nested: ${seen}`)
+  console.log(`nested: ${cb_noted()}`)
   console.log(`box: ${cb_with_box(readBox)}`)
   return 0
 }

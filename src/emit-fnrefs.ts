@@ -263,11 +263,11 @@ export const callbackOf = (emitter: Emitter, arg: Node): FunctionSig | null => {
 
 /** The message a callback panics with when C calls it on another thread. */
 const otherThreadMessage = (sig: FunctionSig): string =>
-  `C called the callback \`${sig.name}\` on a thread other than the one that registered it`
+  `C called the callback \`${sig.decl.children[0].text}\` on a thread other than the one that registered it`
 
 /** The message a callback panics with when C calls it after its registering call returned. */
 const afterReturnMessage = (sig: FunctionSig): string =>
-  `C called the callback \`${sig.name}\` after the call that registered it returned`
+  `C called the callback \`${sig.decl.children[0].text}\` after the call that registered it returned`
 
 /**
  * The address C is given for `sig` (WP66 S6, docs/wp66-c-headers.md §S6): a

@@ -6,6 +6,11 @@
 
 int32_t run(void);
 
+static int32_t noted = 0;
+void cb_note(int32_t i) { noted += i; }
+int32_t cb_noted(void) { return noted; }
+void cb_reset(void) { noted = 0; }
+
 void cb_each(int32_t n, void (*f)(int32_t)) {
   for (int32_t i = 0; i < n; i++) {
     f(i);
