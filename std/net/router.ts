@@ -644,7 +644,7 @@ export class Router {
       // The path's bytes as `staticRoute` reads them: the first, then each
       // whole sixteen-byte block after it as four little-endian words, then
       // the rest, each byte a word of its own.
-      const blocks: i32 = 1 + ((length - 1) & -16)
+      const blocks: i32 = length - ((length - 1) & 15)
       let word: u32 = 0
       for (let k: i32 = 0; k < length; k++) {
         const c: i32 = toI32(pattern.charCodeAt(k))
