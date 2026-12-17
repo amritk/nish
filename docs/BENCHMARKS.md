@@ -58,22 +58,23 @@ Peak RSS of one run (`ru_maxrss` from `wait4`, see `bench/rss.c`). String buildi
 
 ## Data parallelism (ms, min / median)
 
-Each kernel is one Nish binary, run as the loop a program writes without `nish/threads` (`seq`) and as `parallelMapInto` (`par`) on all 4 logical cores, par-histogram as a scope of four tasks sharing a `Mutex` and par-histogram-atomic as the same scope sharing an `AtomicI32Array` of the bins; the speedup is the loop's minimum over the map's. Both runs print the same checksum. The kernels are in `bench/par-*.ts`, and wp29 §8a reads the numbers. par-regions is what one divided region costs, and [wp20 §8e](https://github.com/amritk/nish/blob/main/docs/wp20-threads.md#8e-what-a-region-costs-and-why-it-is-not-a-goroutine) has it before and after the worker pool. This table alone was measured on 2026-11-14, on Intel(R) Xeon(R) Processor @ 2.10GHz, at `main` at f8e21091, the base of the branch it was measured on (branch commit c1d3f06f, which a squash merge does not keep), by `node bench/run.mjs --only par`; the rest of the file was measured on the machine in the header.
+Each kernel is one Nish binary, run as the loop a program writes without `nish/threads` (`seq`) and as `parallelMapInto` (`par`) on all 4 logical cores, par-histogram as a scope of four tasks sharing a `Mutex` and par-histogram-atomic as the same scope sharing an `AtomicI32` per bin; the speedup is the loop's minimum over the map's. Both runs print the same checksum. The kernels are in `bench/par-*.ts`, and wp29 §8a reads the numbers. par-regions is what one divided region costs, and [wp20 §8e](https://github.com/amritk/nish/blob/main/docs/wp20-threads.md#8e-what-a-region-costs-and-why-it-is-not-a-goroutine) has it before and after the worker pool. This table alone was measured on 2026-12-17, on Intel(R) Xeon(R) Processor, at `main` at d8089f27a, the base of the branch it was measured on (branch commit 7982ccb6d, which a squash merge does not keep), by `node bench/run.mjs --only par`; the rest of the file was measured on the machine in the header.
 
 | Kernel | What | Loop | `parallelMapInto` | Speedup | Peak RSS loop / map (KB) |
 | --- | --- | ---: | ---: | ---: | ---: |
-| par-compute | 64 square roots per element, 2^21 elements (f64) | 960 / 970 | 264 / 282 | 3.64x | 33,968 / 34,352 |
-| par-alloc | a string formatted and summed per element, 2^22 elements; the body allocates (NL9012) | 210 / 219 | 60.0 / 63.6 | 3.50x | 33,956 / 34,520 |
-| par-nbody | n-body partitioned: 1024 bodies, 16 steps, one map of 3n probes per step | 193 / 196 | 64.6 / 65.0 | 2.99x | 1,588 / 1,896 |
-| par-short | an 8-element map called 2^20 times, each call fed by the last | 65.3 / 80.0 | 67.5 / 73.7 | 0.97x | 1,316 / 1,316 |
-| par-regions | a 2^17-element map called 1,000 times, each call fed by the last: what a region costs | 630 / 669 | 60.4 / 66.0 | 10.44x | 2,212 / 2,776 |
-| par-histogram | 4 tasks bin 50,000 values each into one `Mutex`, a lock per value, 16 rounds: a contended lock | 29.5 / 30.4 | 114 / 167 | 0.26x | 1,320 / 1,628 |
-| par-histogram-atomic | par-histogram with the bins one `AtomicI32Array`, one `add` per value: contended atomics, no lock | 26.9 / 32.4 | 65.5 / 73.8 | 0.41x | 1,316 / 1,752 |
-| par-heavy | 16 integer scramble rounds per element, 2^22 elements, 40 calls; the order-sensitive fold runs on one thread | 2608 / 2654 | 833 / 861 | 3.13x | 34,068 / 34,340 |
-| par-heavy-fold | par-heavy with a fold that vectorises: the same map, a smaller undivided part | 2338 / 2508 | 806 / 844 | 2.90x | 34,072 / 34,340 |
-| par-heavy4 | par-heavy with 64 scramble rounds: four times the divided work, the same fold | 12515 / 12691 | 3552 / 3750 | 3.52x | 34,072 / 34,524 |
-| par-scale | `x * k` over 2^22 elements, 40 calls: a memory-bound map | 386 / 402 | 290 / 297 | 1.33x | 34,072 / 34,344 |
-| par-single | one `x * 3` map over 2^25 elements: a single large region | 257 / 266 | 217 / 226 | 1.18x | 263,332 / 263,896 |
+| par-compute | 64 square roots per element, 2^21 elements (f64) | 664 / 666 | 180 / 182 | 3.68x | 33,968 / 34,512 |
+| par-alloc | a string formatted and summed per element, 2^22 elements; the body allocates (NL9012) | 152 / 152 | 42.4 / 43.8 | 3.58x | 33,956 / 34,340 |
+| par-json-lines | NDJSON records found by `jsonLineSpans`, each decoded into a class by a `JsonDecoder` in the caller's own `parallelFrom`, 400,000 records; the body allocates (NL9012) | 155 / 160 | 92.6 / 98.5 | 1.68x | 135,992 / 33,080 |
+| par-nbody | n-body partitioned: 1024 bodies, 16 steps, one map of 3n probes per step | 142 / 144 | 47.8 / 47.9 | 2.97x | 1,588 / 1,716 |
+| par-short | an 8-element map called 2^20 times, each call fed by the last | 47.3 / 47.5 | 48.0 / 48.1 | 0.98x | 1,316 / 1,316 |
+| par-regions | a 2^17-element map called 1,000 times, each call fed by the last: what a region costs | 452 / 454 | 47.5 / 48.2 | 9.51x | 2,212 / 2,760 |
+| par-histogram | 4 tasks bin 50,000 values each into one `Mutex`, a lock per value, 16 rounds: a contended lock | 19.3 / 19.6 | 588 / 665 | 0.03x | 1,320 / 1,612 |
+| par-histogram-atomic | par-histogram with an `AtomicI32` per bin, one `add` per value: contended atomics, no lock | 16.7 / 16.8 | 145 / 151 | 0.11x | 1,316 / 1,444 |
+| par-heavy | 16 integer scramble rounds per element, 2^22 elements, 40 calls; the order-sensitive fold runs on one thread | 1738 / 1861 | 594 / 608 | 2.93x | 34,072 / 34,344 |
+| par-heavy-fold | par-heavy with a fold that vectorises: the same map, a smaller undivided part | 1518 / 1535 | 471 / 474 | 3.22x | 34,072 / 34,504 |
+| par-heavy4 | par-heavy with 64 scramble rounds: four times the divided work, the same fold | 9368 / 9438 | 2666 / 2699 | 3.51x | 34,068 / 34,508 |
+| par-scale | `x * k` over 2^22 elements, 40 calls: a memory-bound map | 323 / 373 | 265 / 270 | 1.22x | 34,072 / 34,504 |
+| par-single | one `x * 3` map over 2^25 elements: a single large region | 224 / 244 | 200 / 206 | 1.12x | 263,332 / 263,712 |
 
 ## Data parallelism against Rust and Go (ms, min / median)
 
@@ -83,35 +84,35 @@ Five of the kernels above, each ported to Rust and to Go with the same work, the
 
 **How it is timed.** Every binary divides over 4 threads, the count Nish's runtime chooses on this machine: `NISH_NUM_THREADS`, `RAYON_NUM_THREADS`, `GOMAXPROCS` and `PAR_THREADS` (read by the scope twins) are all set to it. The comparison is run 3 time(s), minutes apart, each run 11 interleaved rounds after 1 warm-up: in each round every binary and a byte-identical copy of it run once, in an order rotated by one per round. The times below are process wall time, min / median in ms over every round of every run. In each run, and separately for the minimum and the median, Nish is divided by the fastest other column on that statistic, and the band is the larger of the gaps between Nish and its copy and between that column and its copy. A ratio reads as faster or slower only outside the band, and within 0.5% of its edge as at the edge. The reading takes every run together: runs that fall on both sides of the band make no claim. The Nish column is the `par` run of the table above, timed again here beside seven other binaries rather than in that table's alternation with its loop, so the two tables' Nish figures differ by about as much as this machine moves between runs: compare within a table, not across.
 
-Measured on 2026-11-14, on Intel(R) Xeon(R) Processor @ 2.10GHz, 4 logical cores, 4 threads, linux 6.18.44-fc-v470, by `node bench/run.mjs --only par` at `main` at f8e21091, the base of the branch it was measured on (branch commit c1d3f06f, which a squash merge does not keep). nish 0.39.0; rustc 1.97.0 (2d8144b78 2026-07-07); Rayon 1.12.0, built by cargo with the same profile; go version go1.24.7 linux/amd64.
+Measured on 2026-12-17, on Intel(R) Xeon(R) Processor, 4 logical cores, 4 threads, linux 6.18.44-fc-v2771, by `node bench/run.mjs --only par` at `main` at d8089f27a, the base of the branch it was measured on (branch commit 7982ccb6d, which a squash merge does not keep). nish 0.70.0; rustc 1.97.0 (2d8144b78 2026-07-07); Rayon 1.12.0, built by cargo with the same profile; go version go1.24.7 linux/amd64.
 
 | Kernel | Nish | Rust `thread::scope` | Rust Rayon | Go | Nish / fastest, min, over 3 run(s) | Nish / fastest, median | Reading, min | Reading, median |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | --- | --- |
-| par-compute | 252 / 266 | 241 / 259 | 245 / 259 | 245 / 258 | 1.024x to 1.055x | 1.015x to 1.068x | slower outside the band in all 3 runs; within 1.10x in all 3 runs | slower outside the band in 2 of 3 runs, within it or at its edge in the rest; within 1.10x in all 3 runs |
-| par-nbody | 62.5 / 65.1 | 54.8 / 60.9 | 54.1 / 56.4 | 123 / 131 | 1.147x to 1.175x | 1.135x to 1.156x | slower outside the band in all 3 runs; **past 1.10x in all 3 runs** | slower outside the band in all 3 runs; **past 1.10x in all 3 runs** |
-| par-regions | 60.1 / 64.9 | 133 / 145 | 70.6 / 86.0 | 316 / 390 | 0.794x to 0.851x | 0.732x to 0.768x | faster outside the band in all 3 runs; within 1.10x in all 3 runs | faster outside the band in all 3 runs; within 1.10x in all 3 runs |
-| par-histogram | 139 / 225 | 313 / 384 | 303 / 392 | 187 / 213 | 0.736x to 0.903x | 1.006x to 1.081x | faster outside the band in all 3 runs; within 1.10x in all 3 runs | slower outside the band in 1 of 3 runs, within it or at its edge in the rest; within 1.10x in all 3 runs |
-| par-histogram-atomic | 58.1 / 68.9 | 62.4 / 69.5 | 60.6 / 69.1 | 92.0 / 104 | 0.932x to 1.059x | 0.998x to 1.037x | slower outside the band in 1 of 3 runs, within it or at its edge in the rest; Nish ahead in 1 of 3 runs, behind in 2 of 3 runs; within 1.10x in all 3 runs | slower outside the band in 1 of 3 runs, within it or at its edge in the rest; Nish ahead in 1 of 3 runs, behind in 2 of 3 runs; within 1.10x in all 3 runs |
+| par-compute | 178 / 182 | 173 / 176 | 174 / 177 | 178 / 180 | 1.023x to 1.032x | 1.028x to 1.034x | slower outside the band in all 3 runs; within 1.10x in all 3 runs | slower outside the band in all 3 runs; within 1.10x in all 3 runs |
+| par-nbody | 46.8 / 48.1 | 40.5 / 41.9 | 40.6 / 41.5 | 88.5 / 91.5 | 1.154x to 1.180x | 1.152x to 1.169x | slower outside the band in all 3 runs; **past 1.10x in all 3 runs** | slower outside the band in all 3 runs; **past 1.10x in all 3 runs** |
+| par-regions | 45.1 / 47.0 | 102 / 109 | 56.9 / 67.0 | 239 / 244 | 0.756x to 0.795x | 0.517x to 0.733x | faster outside the band in all 3 runs; within 1.10x in all 3 runs | faster outside the band in all 3 runs; within 1.10x in all 3 runs |
+| par-histogram | 404 / 592 | 390 / 471 | 389 / 470 | 220 / 280 | 1.486x to 1.904x | 2.004x to 2.121x | slower outside the band in all 3 runs; **past 1.10x in all 3 runs** | slower outside the band in all 3 runs; **past 1.10x in all 3 runs** |
+| par-histogram-atomic | 121 / 164 | 77.5 / 108 | 77.7 / 117 | 114 / 157 | 1.513x to 1.566x | 1.526x to 1.653x | slower outside the band in all 3 runs; **past 1.10x in all 3 runs** | slower outside the band in all 3 runs; **past 1.10x in all 3 runs** |
 
 Each run on its own: the fastest other column on each statistic, Nish over it, and that row's band.
 
 | Kernel | Run | Fastest, min | Nish / it | Band | Fastest, median | Nish / it | Band |
 | --- | ---: | --- | ---: | ---: | --- | ---: | ---: |
-| par-compute | 1 | Rust `thread::scope` | 1.024x | 0.4% | Rust `thread::scope` | 1.015x | 1.9% |
-| par-compute | 2 | Rust `thread::scope` | 1.049x | 2.0% | Go | 1.068x | 2.7% |
-| par-compute | 3 | Rust `thread::scope` | 1.055x | 2.9% | Rust Rayon | 1.036x | 2.3% |
-| par-nbody | 1 | Rust Rayon | 1.175x | 1.0% | Rust Rayon | 1.135x | 0.3% |
-| par-nbody | 2 | Rust `thread::scope` | 1.147x | 4.0% | Rust Rayon | 1.156x | 2.0% |
-| par-nbody | 3 | Rust Rayon | 1.155x | 1.2% | Rust Rayon | 1.135x | 1.0% |
-| par-regions | 1 | Rust Rayon | 0.794x | 6.2% | Rust Rayon | 0.753x | 10.2% |
-| par-regions | 2 | Rust Rayon | 0.828x | 1.7% | Rust Rayon | 0.732x | 3.8% |
-| par-regions | 3 | Rust Rayon | 0.851x | 3.1% | Rust Rayon | 0.768x | 6.0% |
-| par-histogram | 1 | Go | 0.835x | 7.7% | Go | 1.006x | 7.7% |
-| par-histogram | 2 | Go | 0.736x | 14.2% | Go | 1.043x | 4.9% |
-| par-histogram | 3 | Go | 0.903x | 3.7% | Go | 1.081x | 2.0% |
-| par-histogram-atomic | 1 | Rust Rayon | 1.036x | 8.5% | Rust Rayon | 0.998x | 5.7% |
-| par-histogram-atomic | 2 | Rust `thread::scope` | 0.932x | 7.4% | Rust `thread::scope` | 1.020x | 3.0% |
-| par-histogram-atomic | 3 | Rust Rayon | 1.059x | 4.5% | Rust Rayon | 1.037x | 3.2% |
+| par-compute | 1 | Rust Rayon | 1.032x | 0.5% | Rust `thread::scope` | 1.028x | 1.2% |
+| par-compute | 2 | Rust Rayon | 1.023x | 0.2% | Rust `thread::scope` | 1.030x | 0.7% |
+| par-compute | 3 | Rust `thread::scope` | 1.026x | 0.7% | Rust `thread::scope` | 1.034x | 0.5% |
+| par-nbody | 1 | Rust `thread::scope` | 1.178x | 0.3% | Rust Rayon | 1.156x | 0.7% |
+| par-nbody | 2 | Rust `thread::scope` | 1.154x | 0.6% | Rust Rayon | 1.169x | 2.2% |
+| par-nbody | 3 | Rust `thread::scope` | 1.180x | 0.1% | Rust Rayon | 1.152x | 0.2% |
+| par-regions | 1 | Rust Rayon | 0.780x | 6.8% | Rust Rayon | 0.733x | 9.8% |
+| par-regions | 2 | Rust Rayon | 0.756x | 6.9% | Rust Rayon | 0.517x | 9.9% |
+| par-regions | 3 | Rust Rayon | 0.795x | 1.3% | Rust Rayon | 0.698x | 1.6% |
+| par-histogram | 1 | Go | 1.816x | 3.8% | Go | 2.004x | 8.6% |
+| par-histogram | 2 | Go | 1.486x | 17.5% | Go | 2.121x | 2.8% |
+| par-histogram | 3 | Go | 1.904x | 6.6% | Go | 2.040x | 9.9% |
+| par-histogram-atomic | 1 | Rust `thread::scope` | 1.513x | 2.6% | Rust `thread::scope` | 1.653x | 10.3% |
+| par-histogram-atomic | 2 | Rust `thread::scope` | 1.544x | 2.6% | Rust `thread::scope` | 1.526x | 0.8% |
+| par-histogram-atomic | 3 | Rust `thread::scope` | 1.566x | 9.7% | Rust Rayon | 1.527x | 3.1% |
 
 Rust flags: `-C opt-level=3 -C panic=abort -C codegen-units=1 -C strip=symbols --edition 2021`, without `target-cpu=native` or LTO; Nish's `--profile speed` has no `-march` either. Go: `go build -trimpath -ldflags=-s -w`. bench/README.md says what each kernel measures and, where Nish loses, what has been measured of why.
 
@@ -120,7 +121,7 @@ The Checksums and Commands sections below are written by a full run, which `--on
 - **par-compute**: `1875749.772460931`
 
   ```
-  nish build/bench/src/par-compute.ts --link build/bench/par-compute --profile speed
+  nish --allow-panics build/bench/src/par-compute.ts --link build/bench/par-compute --profile speed
   rustc -C opt-level=3 -C panic=abort -C codegen-units=1 -C strip=symbols --edition 2021 build/bench/src/par-compute.rs -o build/bench/par-compute-rust
   cargo build --release --quiet --manifest-path build/bench/rayon/Cargo.toml
   go build -trimpath -ldflags=-s -w -o build/bench/par-compute-go build/bench/src/par-compute.go
@@ -129,7 +130,7 @@ The Checksums and Commands sections below are written by a full run, which `--on
 - **par-nbody**: `-534915.1104460816 -536673.7291541903`
 
   ```
-  nish build/bench/src/par-nbody.ts --link build/bench/par-nbody --profile speed
+  nish --allow-panics build/bench/src/par-nbody.ts --link build/bench/par-nbody --profile speed
   rustc -C opt-level=3 -C panic=abort -C codegen-units=1 -C strip=symbols --edition 2021 build/bench/src/par-nbody.rs -o build/bench/par-nbody-rust
   cargo build --release --quiet --manifest-path build/bench/rayon/Cargo.toml
   go build -trimpath -ldflags=-s -w -o build/bench/par-nbody-go build/bench/src/par-nbody.go
@@ -138,7 +139,7 @@ The Checksums and Commands sections below are written by a full run, which `--on
 - **par-regions**: `676527561 507283512`
 
   ```
-  nish build/bench/src/par-regions.ts --link build/bench/par-regions --profile speed
+  nish --allow-panics build/bench/src/par-regions.ts --link build/bench/par-regions --profile speed
   rustc -C opt-level=3 -C panic=abort -C codegen-units=1 -C strip=symbols --edition 2021 build/bench/src/par-regions.rs -o build/bench/par-regions-rust
   cargo build --release --quiet --manifest-path build/bench/rayon/Cargo.toml
   go build -trimpath -ldflags=-s -w -o build/bench/par-regions-go build/bench/src/par-regions.go
@@ -147,7 +148,7 @@ The Checksums and Commands sections below are written by a full run, which `--on
 - **par-histogram**: `56760 3200000`
 
   ```
-  nish build/bench/src/par-histogram.ts --link build/bench/par-histogram --profile speed
+  nish --allow-panics build/bench/src/par-histogram.ts --link build/bench/par-histogram --profile speed
   rustc -C opt-level=3 -C panic=abort -C codegen-units=1 -C strip=symbols --edition 2021 build/bench/src/par-histogram.rs -o build/bench/par-histogram-rust
   cargo build --release --quiet --manifest-path build/bench/rayon/Cargo.toml
   go build -trimpath -ldflags=-s -w -o build/bench/par-histogram-go build/bench/src/par-histogram.go
@@ -156,7 +157,7 @@ The Checksums and Commands sections below are written by a full run, which `--on
 - **par-histogram-atomic**: `56760 3200000`
 
   ```
-  nish build/bench/src/par-histogram-atomic.ts --link build/bench/par-histogram-atomic --profile speed
+  nish --allow-panics build/bench/src/par-histogram-atomic.ts --link build/bench/par-histogram-atomic --profile speed
   rustc -C opt-level=3 -C panic=abort -C codegen-units=1 -C strip=symbols --edition 2021 build/bench/src/par-histogram-atomic.rs -o build/bench/par-histogram-atomic-rust
   cargo build --release --quiet --manifest-path build/bench/rayon/Cargo.toml
   go build -trimpath -ldflags=-s -w -o build/bench/par-histogram-atomic-go build/bench/src/par-histogram-atomic.go
@@ -307,6 +308,7 @@ Every binary of a benchmark printed the same output (numeric tokens compared to 
 - **par-nbody** (loop and map): `-534915.1104460816 -536673.7291541903`
 - **par-short** (loop and map): `4569990`
 - **par-regions** (loop and map): `676527561 507283512`
+- **par-json-lines** (loop and map): `400000 206266376966047182`
 
 ## Commands
 
@@ -418,6 +420,12 @@ nish build/bench/src/par-short.ts --link build/bench/par-short --profile speed
 
 ```
 nish build/bench/src/par-regions.ts --link build/bench/par-regions --profile speed
+```
+
+### par-json-lines
+
+```
+nish --allow-panics build/bench/src/par-json-lines.ts --link build/bench/par-json-lines --profile speed
 ```
 
 Rust flags: `-C opt-level=3 -C panic=abort -C codegen-units=1 -C strip=symbols`, plus `-C target-cpu=native` for the native column. Go has no optimisation level to choose: `-trimpath` and `-ldflags=-s -w` only strip the binary. `nish --link` runs `scripts/build.sh --profile speed` (`clang -O3 -flto` with section GC and stripping; see the README) over the module and `runtime/runtime.c`.
@@ -6784,33 +6792,42 @@ A set wider than eight now calls through a constant table indexed by its tag
 under a power-of-two mask (`bench/wp93-dispatch/`; design and full tables in
 [`docs/wp93-closures.md`](https://github.com/amritk/nish/blob/main/docs/wp93-closures.md#s2-dispatch-for-sets-wider-than-eight-measured)).
 Intel Xeon @ 2.30GHz, 4 threads; best of 7 interleaved rounds, 10^8 calls a
-run; the bench code is this stage's, which main reaches as its squash commit; the base
+run; the bench code is this stage's squash commit, `4b2bf01a`; the base
 is nish 0.68.0 (tag `v0.68.0`, commit `f98deddadc88`). Ratios of best ns/call. `ship` is the table, `base` the
 seed's `switch`, `ind` the same call through a table nothing can see (a WP28
 compat closure's indirect call), `shipat` ship's IR placed where ind's lands.
 
 | stream (A-vs-A) | K | base/ind | ship/ind | shipat/ind | base/ship | placement |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| mono (0.6%) | 16 | 0.766 | 0.761 | 0.799 | 1.008 | 4.8% |
+| mono (0.6%) | 8 | 0.987 | 0.982 | 1.300 | 1.005 | 24.5% |
+| mono | 16 | 0.766 | 0.761 | 0.799 | 1.008 | 4.8% |
 | mono | 32 | 0.761 | 0.758 | 0.766 | 1.004 | 1.1% |
 | mono | 64 | 0.960 | 0.981 | 0.973 | 0.979 | 0.9% |
-| periodic (29.1%) | 16 | 0.569 | 1.154 | 1.044 | 0.493 | 10.6% |
+| periodic (29.1%) | 8 | 0.566 | 0.531 | 0.347 | 1.066 | 53.0% |
+| periodic | 16 | 0.569 | 1.154 | 1.044 | 0.493 | 10.6% |
 | periodic | 32 | 0.298 | 0.989 | 0.887 | 0.301 | 11.5% |
 | periodic | 64 | 0.446 | 1.392 | 1.022 | 0.320 | 36.2% |
-| aperiodic (0.7%) | 16 | 1.061 | 1.011 | 1.006 | 1.050 | 0.4% |
+| aperiodic (0.7%) | 8 | 1.027 | 1.021 | 1.028 | 1.006 | 0.7% |
+| aperiodic | 16 | 1.061 | 1.011 | 1.006 | 1.050 | 0.4% |
 | aperiodic | 32 | 1.094 | 0.995 | 0.994 | 1.099 | 0.1% |
 | aperiodic | 64 | 1.073 | 0.969 | 0.990 | 1.107 | 2.1% |
-| signals (2.8%) | 16 | 0.979 | 1.029 | 1.010 | 0.951 | 1.9% |
+| signals (2.8%) | 8 | 0.922 | 0.916 | 0.922 | 1.006 | 0.7% |
+| signals | 16 | 0.979 | 1.029 | 1.010 | 0.951 | 1.9% |
 | signals | 32 | 1.037 | 0.989 | 1.000 | 1.049 | 1.1% |
 | signals | 64 | 1.047 | 0.981 | 1.004 | 1.067 | 2.3% |
 
-The goal, never more than the indirect call, is not met for the shipped code
-in three cells: periodic 64 (1.392), aperiodic 16 (1.011) and signals 16
+At K=8 the set is not wide: `ship` keeps the `switch` there, as `base` does,
+and `ind` is a table the bench writes in place of it. Aperiodic K=8's ship/ind,
+1.021, is past that stream's 0.7% band; it is the `switch`'s cost, which this
+stage did not change.
+
+The goal, never more than the indirect call, is not met for the shipped table
+in three cells of K = 16 to 64: periodic 64 (1.392), aperiodic 16 (1.011) and signals 16
 (1.029). Each splits as ship/shipat × shipat/ind: 1.362 × 1.022,
 1.004 × 1.006 and 1.019 × 1.010. With placement matched (shipat) every cell
-is within 1 + its stream's band, which points at code placement, but the
+at K ≥ 16 is within 1 + its stream's band, which points at code placement, but the
 cells are recorded as unmet. The periodic stream cannot settle the gate:
-its band is 29.1% and its base column is not monotone in K. The `switch`
+its band is 29.1% and its base column is not monotone in K. At K ≥ 16 the `switch`
 is 2.0 to 3.3× faster on the periodic stream (base/ship 0.301 to 0.493) and
 6.1 to 9.4% slower than the indirect call on the aperiodic stream, past
 that stream's 0.7% band. The plan kept the `switch` unless a K crossed on
@@ -6819,6 +6836,44 @@ breaks the never-more-than-indirect bound on aperiodic and the table's
 misses there and on signals are 1.1% and 2.9%. A set of one is 4 to 7%
 faster than a direct call (k1/direct 0.931 to 0.957), outside the plan's
 ±3%.
+
+### Re-run on `e07b6500`
+
+The same bench re-run on `main` at `e07b6500`, whose bench code is
+`4b2bf01a`'s unchanged, against nish 0.70.0 (commit `89bdba94`, the seed
+then), on the same CPU model: best of 7 interleaved rounds, 10^8 calls a run.
+`max spread` is the largest `(max − min) / min` over the rounds of the row's
+four sides; this version of the bench prints no per-side spread.
+
+| stream (A-vs-A) | K | base/ind | ship/ind | shipat/ind | base/ship | placement | max spread |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| mono (0.2%) | 8 | 1.006 | 0.987 | 1.260 | 1.019 | 21.7% | 18.9% |
+| mono | 16 | 0.782 | 0.774 | 0.816 | 1.010 | 5.1% | 9.7% |
+| mono | 32 | 0.772 | 0.767 | 0.773 | 1.007 | 0.8% | 14.0% |
+| mono | 64 | 0.983 | 0.979 | 0.994 | 1.005 | 1.5% | 65.2% |
+| periodic (10.8%) | 8 | 0.556 | 0.638 | 0.415 | 0.872 | 53.5% | 22.9% |
+| periodic | 16 | 0.685 | 1.172 | 0.979 | 0.585 | 19.7% | 26.5% |
+| periodic | 32 | 0.279 | 1.021 | 0.994 | 0.274 | 2.8% | 94.8% |
+| periodic | 64 | 0.428 | 0.939 | 1.032 | 0.455 | 9.0% | 41.4% |
+| aperiodic (1.0%) | 8 | 1.018 | 1.018 | 1.017 | 1.000 | 0.1% | 5.4% |
+| aperiodic | 16 | 1.041 | 0.991 | 0.994 | 1.050 | 0.3% | 4.8% |
+| aperiodic | 32 | 1.094 | 1.002 | 1.001 | 1.092 | 0.1% | 5.4% |
+| aperiodic | 64 | 1.085 | 0.981 | 1.002 | 1.106 | 2.1% | 12.3% |
+| signals (0.9%) | 8 | 0.919 | 0.914 | 0.918 | 1.006 | 0.5% | 8.1% |
+| signals | 16 | 0.966 | 1.018 | 1.003 | 0.949 | 1.5% | 5.0% |
+| signals | 32 | 1.032 | 0.991 | 0.985 | 1.041 | 0.6% | 6.1% |
+| signals | 64 | 1.041 | 0.981 | 1.014 | 1.061 | 3.2% | 17.3% |
+
+The three cells stay recorded as unmet. Signals 16 misses again, 1.018
+against a 0.9% band. Periodic 64 (0.939) and aperiodic 16 (0.991) read under
+1 here, but two runs that disagree on a cell do not settle it, and the
+periodic stream's band is 10.8%. This run has misses of its own: periodic 16
+at 1.172, past its 10.8% band, and periodic 32 at 1.021 and aperiodic 32 at
+1.002, each inside its band. Aperiodic K=8, the `switch` on both sides, is
+1.018 against a 1.0% band, as it was 1.021 in the S2 run. A set of one is
+3.8 to 5.9% faster than a direct call (k1/direct 0.941 to 0.962). WP28 §7.4's
+serial program is 1.027 through the indirect call (A-vs-A 0.6%), its array
+program 0.981.
 
 ## Huge pages that never stall a server
 
