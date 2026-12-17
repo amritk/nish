@@ -1199,7 +1199,7 @@ export class Compilation {
         failedDecl = imp.decl
         continue
       }
-      const found = pageImport ? this.pageModule() : this.resolveSpecifier(dir, imp.specifier)
+      const found = pageImport ? this.pageModule() : this.resolveImport(unit, identity, dir, imp.specifier)
       if (found.error.length > 0) {
         // At the module specifier, where stage0 points
         // (`imp.node.moduleSpecifier` in stage0's `src/compilation.ts`).
@@ -1276,6 +1276,36 @@ export class Compilation {
       }
     }
     return ok
+  }
+
+  /**
+   * The file `specifier`, imported by `unit` at `identity`, names: what
+   * `resolveSpecifier` answers, except that a relative import from a library
+   * module that lands inside the library's `std/` is answered as its
+   * `nish/` spelling (#3331). A relative specifier names no package, and a
+   * checkout's `std/` path has no `node_modules`, so `packageOf` put such a
+   * module in the root package, and `hostCalls` (`src/panics.ts`) then held
+   * none of its caller contracts. As its `nish/` spelling it is package `nish`
+   * with its `std/...` name, the twin a wasm or Windows build picks, and one
+   * module with that import whichever the program reads first. Every other
+   * importer's relative import, and one that leaves `std/`, is as before.
+   */
+  resolveImport(unit: ModuleUnit, identity: string, dir: string, specifier: string): ResolvedModule {
+    const found = this.resolveSpecifier(dir, specifier)
+    if (
+      found.error.length > 0 ||
+      found.packageName.length > 0 ||
+      unit.packageName !== CLI ||
+      !this.isLibraryFile(identity)
+    ) {
+      return found
+    }
+    const target = this.identityOf(found.path)
+    if (!this.isLibraryFile(target) || !target.endsWith(".ts")) {
+      return found
+    }
+    const name = target.substring(this.stdPrefix.length, target.length - 3)
+    return this.resolveSpecifier(dir, `${STD_PREFIX}${name}`)
   }
 
   /**
