@@ -265,7 +265,39 @@ a fnref thunk and a private relay.
 
 Instructions per call, cachegrind (`(Ir@21,000 − Ir@1,000) / 20,000`) over a
 100,000-row table, `--cpu x86-64-v3`, Intel Xeon, before = e0a77ddd's
-compiler, after = #3293's, both against the same `std/` and runtime:
+compiler, after = #3293's, both against the same `std/` and runtime.
+`bench/sqlite/run.mjs --instructions` does not make these rows: the driver is
+the program below, which opens a database, starts a read, opens a cursor on
+`posts` and makes one call `n` times in the mode its second argument names
+(`seek-same` seeks rowid 7 each time, `seek-back` seeks `90000 - i`, so
+every seek moves back one row; `record` reads a record and steps). The table
+is `posts(id integer primary key, user_id int, body text, created_at int)`
+with rows 1 to 100,000 of `(i, i % 1000, 'post body ' || i, 1700000000 + i)`,
+written by Python's `sqlite3`. Running each mode at 1,000 and at 21,000 calls
+and dividing the difference by 20,000 cancels start-up and the open.
+
+```ts
+
+```
+
+```bash
+nish cg.ts -o cg.ir/ --link cg --cpu x86-64-v3 --allow-panics   # once with each compiler
+valgrind --tool=cachegrind --cache-sim=no --cachegrind-out-file=/dev/null \
+  ./cg t.db <mode> <n>    # read "I refs"; n = 1000 and n = 21000
+```
+
+The raw counts each row comes from:
+
+| mode | before Ir@1,000 | before Ir@21,000 | after Ir@1,000 | after Ir@21,000 |
+| --- | ---: | ---: | ---: | ---: |
+| `next` | 677,558 | 2,178,828 | 671,569 | 2,052,811 |
+| `previous` | 660,987 | 1,824,005 | 654,998 | 1,697,988 |
+| `seek-same` | 666,086 | 1,886,119 | 660,069 | 1,760,116 |
+| `seek-back` | 753,381 | 3,755,751 | 747,365 | 3,629,749 |
+| `record` | 793,865 | 4,658,206 | 791,864 | 4,616,205 |
+| `nextRowid` | 732,903 | 3,377,273 | 732,889 | 3,377,273 |
+
+Per call:
 
 | call | before | after | change |
 | --- | --- | --- | --- |

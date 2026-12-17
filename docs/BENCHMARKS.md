@@ -6599,7 +6599,12 @@ Before is e0a77ddd's compiler; after is this section's commit's compiler, both
 over the same `std/`, runtime and `scripts/build.sh`; Intel(R) Xeon(R)
 Processor, 4 cores, `--cpu x86-64-v3`.
 
-Cachegrind, instructions per call over a 100,000-row table:
+Cachegrind, instructions per call over a 100,000-row table, each
+`(Ir@21,000 − Ir@1,000) / 20,000` calls of one cursor method. The driver
+program, the table, the exact command and the raw `Ir@1,000` and
+`Ir@21,000` counts are in
+[`docs/wp17-result-abi.md`](https://github.com/amritk/nish/blob/main/docs/wp17-result-abi.md#the-module-abi-takes-the-arms-too-3293)
+(`bench/sqlite/run.mjs --instructions` does not make these rows):
 
 | call | before | after | change |
 | --- | ---: | ---: | ---: |
