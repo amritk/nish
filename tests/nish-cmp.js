@@ -32180,6 +32180,28 @@ const DECLARED = [
     changelog: "indexOfByte",
     why: "the program calls indexOfByte, which nish/bytes did not export before, so the reference refuses it and the candidate compiles it",
   },
+  // WP88 S7: std/release.ts imports its modules by package, not by relative path.
+  ...[
+    ["tests/link/std_release_deny_panics/main.ts", "bytes.ll", "a case new in this change: the reference reads its own std/release.ts, whose relative imports make the fetch and text modules this program's package, so their modules are named and their symbols spelled as the program's, and its bindings export their functions; the candidate keeps them the nish package's"],
+    ["tests/link/std_release_deny_panics/main.ts", "dns-config.ll", "a case new in this change: the reference reads its own std/release.ts, whose relative imports make the fetch and text modules this program's package, so their modules are named and their symbols spelled as the program's, and its bindings export their functions; the candidate keeps them the nish package's"],
+    ["tests/link/std_release_deny_panics/main.ts", "dns-message.ll", "a case new in this change: the reference reads its own std/release.ts, whose relative imports make the fetch and text modules this program's package, so their modules are named and their symbols spelled as the program's, and its bindings export their functions; the candidate keeps them the nish package's"],
+    ["tests/link/std_release_deny_panics/main.ts", "dns-resolver.ll", "a case new in this change: the reference reads its own std/release.ts, whose relative imports make the fetch and text modules this program's package, so their modules are named and their symbols spelled as the program's, and its bindings export their functions; the candidate keeps them the nish package's"],
+    ["tests/link/std_release_deny_panics/main.ts", "dns.ll", "a case new in this change: the reference reads its own std/release.ts, whose relative imports make the fetch and text modules this program's package, so their modules are named and their symbols spelled as the program's, and its bindings export their functions; the candidate keeps them the nish package's"],
+    ["tests/link/std_release_deny_panics/main.ts", "fetch.ll", "a case new in this change: the reference reads its own std/release.ts, whose relative imports make the fetch and text modules this program's package, so their modules are named and their symbols spelled as the program's, and its bindings export their functions; the candidate keeps them the nish package's"],
+    ["tests/link/std_release_deny_panics/main.ts", "main.d.ts", "a case new in this change: the reference reads its own std/release.ts, whose relative imports make the fetch and text modules this program's package, so their modules are named and their symbols spelled as the program's, and its bindings export their functions; the candidate keeps them the nish package's"],
+    ["tests/link/std_release_deny_panics/main.ts", "main.h", "a case new in this change: the reference reads its own std/release.ts, whose relative imports make the fetch and text modules this program's package, so their modules are named and their symbols spelled as the program's, and its bindings export their functions; the candidate keeps them the nish package's"],
+    ["tests/link/std_release_deny_panics/main.ts", "main.mjs", "a case new in this change: the reference reads its own std/release.ts, whose relative imports make the fetch and text modules this program's package, so their modules are named and their symbols spelled as the program's, and its bindings export their functions; the candidate keeps them the nish package's"],
+    ["tests/link/std_release_deny_panics/main.ts", "main.napi.c", "a case new in this change: the reference reads its own std/release.ts, whose relative imports make the fetch and text modules this program's package, so their modules are named and their symbols spelled as the program's, and its bindings export their functions; the candidate keeps them the nish package's"],
+    ["tests/link/std_release_deny_panics/main.ts", "release.ll", "a case new in this change: the reference reads its own std/release.ts, whose relative imports make the fetch and text modules this program's package, so their modules are named and their symbols spelled as the program's, and its bindings export their functions; the candidate keeps them the nish package's"],
+    ["tests/link/std_release_no_panics/main.ts", "main.d.ts", "std/release.ts imports nish/net/fetch and nish/text by package where it imported them by relative path, so those modules are no longer the program's package and its JS, N-API and TypeScript bindings stop exporting their functions"],
+    ["tests/link/std_release_no_panics/main.ts", "main.mjs", "std/release.ts imports nish/net/fetch and nish/text by package where it imported them by relative path, so those modules are no longer the program's package and its JS, N-API and TypeScript bindings stop exporting their functions"],
+    ["tests/link/std_release_no_panics/main.ts", "main.napi.c", "std/release.ts imports nish/net/fetch and nish/text by package where it imported them by relative path, so those modules are no longer the program's package and its JS, N-API and TypeScript bindings stop exporting their functions"],
+  ].map(([program, file, why]) => ({
+    program,
+    file,
+    changelog: "import nish/release's modules by package",
+    why,
+  })),
 ]
 
 /**
