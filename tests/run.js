@@ -2074,6 +2074,7 @@ const DEALT_SECTIONS = {
     name: "the file_ programs under --profile wasi",
     selected: !only || "file_".includes(only) || only.startsWith("file_") || "wasi".includes(only),
   },
+  fnrefWasi: { name: "fnref_generic_alias under --profile wasi", selected: selects("fnref_generic_alias", "wasi") },
   fnref: { name: "the fnref section", selected: selects("fnref", "fnref_debug_check") },
   netTlsTcp: { name: "the net_tls_tcp section", selected: selects("net_tls_tcp") },
   http2: { name: "the net_http2_cleartext section", selected: selects("net_http2_cleartext") },
@@ -2109,7 +2110,8 @@ const DEALT_SECTIONS = {
       "yaml-compare",
       "instructions",
       "instruction-raises",
-      "instruction-coverage"
+      "instruction-coverage",
+      "par-json-lines"
     ),
   },
   runtimeCache: { name: "the runtime cache section", selected: selects("runtime-cache") },
@@ -4399,6 +4401,41 @@ if (dealtHere("fileWasi")) {
   } else {
     skip(
       `skipped: file_: no WASI sysroot${has("wasm-ld") ? "" : " and no wasm-ld"} (set WASI_SYSROOT): the wasi builds of the file-window cases are not run`
+    )
+  }
+}
+
+// A generic function-type alias instantiated at each use (WP93) runs on
+// wasm32 as it does natively: the case's own .out, so a wasm32 regression in
+// how an alias-typed parameter is stored or called is red in the wasi shard.
+if (dealtHere("fnrefWasi")) {
+  if (WASI_SYSROOT && has("wasm-ld")) {
+    const dir = path.join(buildDir, "fnref-wasi")
+    fs.rmSync(dir, { recursive: true, force: true })
+    fs.mkdirSync(dir, { recursive: true })
+    const module = path.join(dir, "fnref_generic_alias.wasm")
+    const source = path.join(casesDir, "fnref_generic_alias.ts")
+    const built = spawnNish([source, "-o", dir + path.sep, "--link", module, "--profile", "wasi"], {
+      cwd: root,
+      encoding: "utf8",
+    })
+    const ran =
+      built.status === 0
+        ? spawnSync("node", ["--no-warnings", "examples/wasi-host.mjs", module], {
+            cwd: root,
+            encoding: "utf8",
+            timeout: 60000,
+          })
+        : built
+    const want = fs.readFileSync(path.join(casesDir, "fnref_generic_alias.out"), "utf8")
+    check(
+      `fnref_generic_alias: the \`--profile wasi\` build (sysroot ${WASI_SYSROOT}) prints its .out`,
+      ran.status === 0 && ran.stdout.trim() === want.trim(),
+      shown(ran)
+    )
+  } else {
+    skip(
+      `skipped: fnref_generic_alias: no WASI sysroot${has("wasm-ld") ? "" : " and no wasm-ld"} (set WASI_SYSROOT): its wasi build is not run`
     )
   }
 }
@@ -13975,7 +14012,10 @@ if (dealtHere("bench") && (!only || "bench: the twins' reading".includes(only)))
   }
 }
 
-if (dealtHere("bench") && (!only || "json-compare".includes(only) || "bench".includes(only))) {
+if (
+  dealtHere("bench") &&
+  (!only || "json-compare".includes(only) || "bench".includes(only) || "par-json-lines".includes(only))
+) {
   // The order a round runs its implementations in, over the rounds run.mjs
   // runs by default: each case's count rounded up to a multiple of 2n, over
   // which every implementation takes every position equally often and Nish
@@ -14133,7 +14173,7 @@ if (dealtHere("bench") && (!only || "json-compare".includes(only) || "bench".inc
       "--compiler",
       path.relative(root, NISH),
       "--n",
-      "par-compute=4096,par-alloc=4096,par-nbody=16,par-short=64,par-regions=2,par-histogram=2,par-histogram-atomic=2,par-heavy=4096,par-heavy-fold=4096,par-heavy4=4096,par-scale=4096,par-single=4096",
+      "par-compute=4096,par-alloc=4096,par-nbody=16,par-short=64,par-regions=2,par-histogram=2,par-histogram-atomic=2,par-heavy=4096,par-heavy-fold=4096,par-heavy4=4096,par-scale=4096,par-single=4096,par-json-lines=4096",
       "--no-rayon",
       "--twin-runs",
       "1",
@@ -14159,6 +14199,14 @@ if (dealtHere("bench") && (!only || "json-compare".includes(only) || "bench".inc
         parSection.includes("| par-regions |") &&
         parSection.includes("`node bench/run.mjs --only par`"),
       parRun.status === 0 ? parText : `${parRun.stdout}${parRun.stderr}`
+    )
+    // The harness exits 1 when a kernel's loop and map print different
+    // checksums, so a row means bench/par-json-lines.ts decoded the same
+    // records to the same sum both ways.
+    check(
+      "bench: `--only par` writes the par-json-lines row, its loop and map printing one checksum",
+      parRun.status === 0 && parSection.includes("| par-json-lines |"),
+      parRun.status === 0 ? parSection : `${parRun.stdout}${parRun.stderr}`
     )
     // The report the check builds has no twins' table, so the first run that
     // measures one puts it under the data-parallel table, once; and a run
@@ -30860,6 +30908,15 @@ if (dealtHere("cliChecks")) {
             "half(8) ok 4 via 4 | half(9) err 9 via -9 | C-built 41 -5 | checkPort 0 0 1 | openFile 0 2",
         String(resCc.stderr) + (resRun ? String(resRun.stdout) + String(resRun.stderr) : "")
       )
+      // The header ABI is the host's: a C caller reads one word, so the
+      // sidecar's exports still return the packed `i64` even though a Nish
+      // module caller of the same Result takes its arms (res_module_arms).
+      const resIr = fs.existsSync(sidecar("res_export", "ll")) ? fs.readFileSync(sidecar("res_export", "ll"), "utf8") : ""
+      check(
+        "an export under --emit-header still returns a word-sized Result as the packed i64",
+        /^define noundef i64 @half\(/m.test(resIr) && /^define noundef i64 @checkPort\(/m.test(resIr),
+        resIr.split("\n").filter((l) => /^define .*@(half|checkPort)\(/.test(l)).join("\n") || "no res_export.ll"
+      )
     }
 
     // An all-scalar Result too wide for the word, Result<i64, i32>, passes
@@ -45308,6 +45365,7 @@ for (const name of [
   "par_map_reclaim_strings",
   "thread_scope_reclaim",
   "thread_scope_reclaim_escapes",
+  "par_json_lines",
 ]) {
   if (only && !name.includes(only) && !"wasi".includes(only)) {
     continue
@@ -47074,15 +47132,17 @@ if (!only || "host-import".includes(only)) {
     // its native and wasm32 IR are these bytes (the .d.ts, the loader and both
     // profiles' .wasm are held below, against WASM_PLAIN_DIGESTS). examples-strict S3
     // (#2385) moved both: add and arrays answer their overflows instead of panicking.
+    // #3293 moved both native pins: `add` and `sumI32` return a word-sized
+    // Result as its arms in a plain native build; wasm32 keeps the packed word.
     for (const [src, native, wasm32] of [
       [
         "examples/add.ts",
-        "2d399ccafb6e3e473b5cab1acfd3286e2c7f7a4cf34f36d32db1af5e04b6382e",
+        "9b50150967cae80705f25f46c41f23ad6429430123fee4812b3bd99fe0a60e16",
         "bf638279fc79dc874a8e2f9a8f6c2d7cd247f1bf3899f3b6b2deeb3fdb59fdce",
       ],
       [
         "examples/arrays.ts",
-        "30d8f5e35963681637d3f1aa9e4d69e6a7eb8928b13dac898a95a8a9241c6ae6",
+        "7a55114aa992119f79b08986ee0ea21e95b99fa57550ee8565d7c703b0a4d3e4",
         "709fb6dd012b5f9ccb67a757f795175ba0fada94d13a9825bbd6097b66336703",
       ],
     ]) {
@@ -56263,6 +56323,71 @@ if (!only || "nish:simd".includes(only) || only.includes("simd")) {
       wasm.every((x) => x.r.status === 0 && x.line === ""),
       wasm.map((x) => `${x.name}: ${shown(x.r)}\nfound ${x.line}`).join("\n"),
     )
+  }
+
+  // WP38 S17: the loop recipe the guide teaches ("Writing loops that
+  // vectorise"), held on bench/reduce-recipe.ts, the program its figures were
+  // measured on. Each recommended form holds a vector and no panic call after
+  // `opt -O2`, and the form it replaces holds no vector: a float sum with one
+  // accumulator, a loop counting down with no guard, and a stencil whose bound
+  // is written `i + 1 < n`. The pairs differ only in what the recipe changes,
+  // so a regression that vectorised both, or neither, fails here. Each kernel
+  // is kept out of line, as bench/reduce-recipe.mjs keeps it, so its own body
+  // is read rather than the driver's after inlining.
+  {
+    const recipeDir = path.join(buildDir, "reduce-recipe")
+    fs.mkdirSync(recipeDir, { recursive: true })
+    const ll = path.join(recipeDir, "reduce-recipe.ll")
+    const RECOMMENDED = ["sumFour", "sumF64x2", "sumFourF32", "sumF32x4", "reverseGuard", "stencilMinus"]
+    const REPLACED = ["sumOne", "sumOneF32", "reverseChecked", "stencilPlus"]
+    const kernels = [...RECOMMENDED, ...REPLACED]
+    const built = spawnNish([path.join(root, "bench", "reduce-recipe.ts"), "-o", ll], {
+      cwd: root,
+      encoding: "utf8",
+      timeout: 120_000,
+    })
+    if (!has("opt") || built.status !== 0) {
+      check("reduce-recipe: bench/reduce-recipe.ts compiles", built.status === 0, shown(built))
+      skip("reduce-recipe: the -O2 IR of the recipe's loops (needs opt)")
+    } else {
+      let marked = 0
+      const source = fs
+        .readFileSync(ll, "utf8")
+        .replace(/^(define internal [^\n]*@(\w+)\([^\n]*\)) (#\d+ \{)$/gm, (line, head, fn, tail) => {
+          if (!kernels.includes(fn)) {
+            return line
+          }
+          marked++
+          return `${head} noinline ${tail}`
+        })
+      const outOfLine = path.join(recipeDir, "reduce-recipe.noinline.ll")
+      fs.writeFileSync(outOfLine, source)
+      const o = spawnSync("opt", ["-O2", "-S", "-mtriple=x86_64-unknown-linux-gnu", outOfLine], {
+        encoding: "utf8",
+        timeout: 120_000,
+        maxBuffer: 64 * 1024 * 1024,
+      })
+      const read = (fn) => {
+        const body = o.status === 0 ? (o.stdout.match(new RegExp(`\\ndefine[^\\n]*@${fn}\\([\\s\\S]*?\\n}`))?.[0] ?? "") : ""
+        return {
+          fn,
+          found: body !== "",
+          vector: /<(vscale x )?\d+ x (double|float)>/.test(body),
+          panics: (body.match(/call[^\n]*panic/g) ?? []).length,
+        }
+      }
+      const kept = RECOMMENDED.map(read)
+      const replaced = REPLACED.map(read)
+      check(
+        "reduce-recipe: after opt -O2 each recommended loop holds a vector and no panic call, and each form it replaces holds no vector",
+        marked === kernels.length &&
+          kept.every((k) => k.found && k.vector && k.panics === 0) &&
+          replaced.every((k) => k.found && !k.vector),
+        `${o.stderr ?? ""}marked ${marked} of ${kernels.length} noinline\n${[...kept, ...replaced]
+          .map((k) => `${k.fn}: ${k.found ? (k.vector ? "vector" : "scalar") : "missing"}, ${k.panics} panic calls`)
+          .join("\n")}`,
+      )
+    }
   }
 }
 

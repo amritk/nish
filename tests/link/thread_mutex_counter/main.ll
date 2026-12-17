@@ -15,7 +15,7 @@ declare void @nish.ThreadScope.spawn$$Job$i32$fn.7.addMany(%struct.ThreadScope* 
 declare void @nish.Mutex$$Counter.constructor(%struct.Mutex$$Counter* noundef nonnull noalias align 8 dereferenceable(8) nocapture, %struct.Counter* noundef nonnull align 8 dereferenceable(4)) #0
 declare noundef nonnull align 8 dereferenceable(16) %struct.MutexGuard$$Counter* @nish.Mutex$$Counter.lock(%struct.Mutex$$Counter* noundef nonnull readonly align 8 dereferenceable(8) nocapture) #1
 declare void @nish.MutexGuard$$Counter.constructor(%struct.MutexGuard$$Counter* noundef nonnull noalias align 8 dereferenceable(16) nocapture, %struct.Counter* noundef nonnull align 8 dereferenceable(4)) #0
-declare noundef i64 @nish.ThreadScope.join(%struct.ThreadScope* noundef nonnull readonly align 8 dereferenceable(4) nocapture) #0
+declare { i1, i32, i32 } @nish.ThreadScope.join(%struct.ThreadScope* noundef nonnull readonly align 8 dereferenceable(4) nocapture) #0
 declare noalias noundef nonnull align 8 i8* @nish_arena_grow(i64 noundef) #2
 declare void @nish_free_arena() #0
 declare noundef i64 @nish_arena_mark() #0

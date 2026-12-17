@@ -431,9 +431,9 @@ fold.
 
 - **The range's cost is inside the band.** `ptr-range` is within the band of
   `ptr` at every size, which bounds its cost at the band, not at zero; §5.4's
-  `sibling.ts` runs, of the runtime before #1697 merged in (39064a03), put it at
-  −2.8% and +1.0%, and the `tree.ts` run at this stage's head, the gate
-  evidence for the runtime as merged, at +2.5%. Step one of §4.4 costs nothing this run can tell apart
+  `sibling.ts` runs on main as merged (ee070151) put it at +0.4% and −0.1%,
+  inside both the widest and the median band, and the `tree.ts` run at stage
+  1's head at +2.5%. Step one of §4.4 costs nothing this run can tell apart
   from noise.
 - **Memory is the win, and it is the whole of the arithmetic.** Sibling's node
   drops from 32 to 20 bytes: 0.63x RSS. `tree.ts`'s node drops from 24 to
@@ -463,65 +463,65 @@ allocation and `Wide` can refuse it.
 
 The runtime of §3.3 as built, not the prototype's patch:
 [`bench/wp48-refs/range.mjs`](../bench/wp48-refs/range.mjs) compiles
-`sibling.ts` once with the seed in `build/seed` (nish 0.41.0 for every run
-below; main has since released 0.42.0) and links that one module three ways at
-`--profile speed`: `ptr` on the default runtime, `ptr-copy` a copy of it, and
-`ptr-range` with `scripts/build.sh --arena-range`. All three print the same
-checksum. The variants run shuffled in every round, each in a fresh process
-under `bench/rss.c`, on one virtual 4-core machine, 2026-11-17. These
-`sibling.ts` runs are of the pre-merge head's runtime (39064a03, unchanged
-since 79493153, which recorded them), before the in-place
-array growth (#1697) and RT-58's guard; `bench/goose/tree.ts`, below, was run
-after them, and it is the gate evidence at this stage's head.
+`sibling.ts` once with the seed in `build/seed` and links that one module
+three ways at `--profile speed`: `ptr` on the default runtime, `ptr-copy` a
+copy of it, and `ptr-range` with `scripts/build.sh --arena-range`. All three
+print the same checksum. The variants run shuffled in every round, each in a
+fresh process under `bench/rss.c`, on one virtual 4-core machine.
 
 The protocol was fixed before the run: 21 rounds at both sizes; "wall" is
 build + visit + climb, the program's own timers, not the process's lifetime;
-a figure is the median over the rounds; the band is the widest per-round gap
-between `ptr` and `ptr-copy`, the same binary, over all 21 rounds; the verdict
-is whether `ptr-range`'s median wall lies within that band of `ptr`'s. In the tables,
-"wall vs ptr" is the median of a variant's per-round totals over `ptr`'s; each
-component column is a median of its own, so the components need not sum to
-it. The command, from the repository root, at the pre-merge head:
+a figure is the median over the rounds. Two bands come from the same runs:
+the widest per-round wall gap between `ptr` and `ptr-copy`, the same binary,
+over all 21 rounds, and the median of those per-round gaps. Each verdict is
+whether `ptr-range`'s median wall lies within that band of `ptr`'s. In the
+tables, "wall vs ptr" is the median of a variant's per-round totals over
+`ptr`'s; each component column is a median of its own, so the components need
+not sum to it.
+
+`sibling.ts` was run on main at ee070151, after the stage's merge (abbdca8f),
+#1697's in-place array growth and RT-58's realloc guard, with the seed at
+nish 0.70.0, on a virtual 4-core Intel Xeon, 2026-12-17. The command, from the repository root:
 
 ```sh
 NISH=build/seed/bin/nish node bench/wp48-refs/range.mjs --rounds 21 --sizes 400000,4000000
 ```
 
-At 400,000 nodes, 25 walks of each kind:
+At 400,000 nodes, 25 walks of each kind (checksum −1953826931):
 
 | variant | peak RSS | build ms | visit ms | climb ms | wall vs ptr |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| ptr | 13.7 MB | 7.7 | 58.2 | 103.9 | 1.00x |
-| ptr-copy | 13.7 MB | 7.9 | 58.4 | 103.0 | 1.03x |
-| ptr-range | 13.8 MB | 7.9 | 58.5 | 98.7 | 0.97x |
+| ptr | 13.7 MB | 5.8 | 48.9 | 87.0 | 1.00x |
+| ptr-copy | 13.7 MB | 5.6 | 49.5 | 87.4 | 1.00x |
+| ptr-range | 13.7 MB | 6.0 | 49.3 | 86.9 | 1.00x |
 
-Band: build 29.5%, visit 22.1%, climb 28.2%, wall 24.8%. Verdict: `ptr-range`
-wall −2.8% against `ptr`, within the band.
+Widest band: build 26.6%, visit 15.0%, climb 6.9%, wall 7.6%; median
+per-round wall gap 2.1%. Verdict: `ptr-range` wall +0.4% against `ptr`,
+within the widest band (7.6%) and within the median band (2.1%).
 
-At 4,000,000 nodes, 4 walks of each kind:
+At 4,000,000 nodes, 4 walks of each kind (checksum −1199647466):
 
 | variant | peak RSS | build ms | visit ms | climb ms | wall vs ptr |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| ptr | 123.5 MB | 79.6 | 126.0 | 209.8 | 1.00x |
-| ptr-copy | 123.5 MB | 79.6 | 126.6 | 208.6 | 1.00x |
-| ptr-range | 123.7 MB | 81.8 | 127.7 | 204.8 | 1.01x |
+| ptr | 123.6 MB | 56.6 | 92.8 | 163.6 | 1.00x |
+| ptr-copy | 123.6 MB | 56.4 | 95.9 | 162.2 | 1.01x |
+| ptr-range | 123.6 MB | 58.5 | 93.8 | 158.1 | 1.00x |
 
-Band: build 19.1%, visit 16.3%, climb 15.2%, wall 15.1%. Verdict: `ptr-range`
-wall +1.0% against `ptr`, within the band.
+Widest band: build 11.3%, visit 14.2%, climb 19.4%, wall 13.2%; median
+per-round wall gap 6.0%. Verdict: `ptr-range` wall −0.1% against `ptr`,
+within the widest band (13.2%) and within the median band (6.0%).
 
-The gate passes at both sizes: the range's cost is not told apart from the
-noise of running one binary twice, and peak RSS moves by 0.2 MB at most. The
-band is wide (one virtual machine, a round's worst gap), so the run bounds the
-cost at no more than that band, not at zero. These two runs predate the
-median band `range.mjs` now prints beside the widest, and their per-round
-gaps were not kept, so they have no median-band verdict; the `tree.ts` run
-below has both. An earlier run with a median
-band and unequal rounds is superseded by this one. That was stage 1's gate before the merge; at this stage's head the gate is
-the `tree.ts` run: +2.5%, inside its widest band (16.8%) and its median band
-(3.5%).
+The gate passes at both sizes under both bands: the range's cost is not told
+apart from the noise of running one binary twice, and peak RSS is the same
+to the printed 0.1 MB. The widest band (one virtual machine, a round's worst
+gap) bounds the cost only at 7.6% and 13.2%; the median band bounds it at
+2.1% and 6.0%. These runs replace the pre-merge ones this section recorded
+before (39064a03, nish 0.41.0: −2.8% against a 24.8% widest band at 400k,
++1.0% against 15.1% at 4M, with no median band), which predated #1697 and
+RT-58's guard.
 
-`bench/goose/tree.ts`, after #1697 merged and with RT-58's guard, at the
-stage's head, under the same protocol: 21 rounds at depth 24 (33,554,431
+`bench/goose/tree.ts`, after #1697 merged and with RT-58's guard, at stage
+1's head with the seed at nish 0.41.0, under the same protocol: 21 rounds at depth 24 (33,554,431
 nodes), the program built at that depth from its `bench:n` line. It has no
 timers, so "wall" is the process's lifetime under `bench/rss.c`. The same run
 gives the median of the per-round gaps beside their widest:

@@ -285,10 +285,14 @@ with a test leaf.
   server's sends wait on grpc-go's `WINDOW_UPDATE`s (server streaming).
 - Echo, sent two messages, answers each one's sum, 3 then 11
   (bidirectional).
-- Echo's first reply, 3, reaches grpcurl while its stream is still open:
-  the script holds grpcurl's input open and writes the second message only
-  once the first reply is in ("Echo (bidirectional): the first reply, 3,
-  before the client's stream ends, then 11").
+- Each of Echo's three replies, 3, 11 and -3, reaches grpcurl while its
+  stream is still open: the script holds grpcurl's input open, writes each
+  message only once the previous one's reply is in, and closes the input
+  only after the last reply ("Echo (bidirectional): each reply, 3 then 11
+  then -3, before the next message and before the client's stream ends").
+  A server that holds every reply until END_STREAM, and one that answers
+  the first message at once but holds the rest, both fail it on both
+  listeners; the earlier two-message form passed the second.
 - ghz's 2000 GetSum calls, 10 at a time, are all OK. The job records no
   throughput.
 - ghz's 300 Missing calls, one at a time on one connection, are all

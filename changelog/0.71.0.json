@@ -1,0 +1,529 @@
+{
+  "version": "0.71.0",
+  "date": "2026-12-17",
+  "tag": "v0.71.0",
+  "range": {
+    "from": "v0.70.0",
+    "to": "5a6b0b505"
+  },
+  "entries": [
+    {
+      "id": "bump-the-npm-group-with-2-updates-3080",
+      "type": "build",
+      "scope": "deps-dev",
+      "breaking": false,
+      "title": "bump the npm group with 2 updates",
+      "body": "Bumps the npm group with 2 updates: [@biomejs/biome](https://github.com/biomejs/biome/tree/HEAD/packages/@biomejs/biome) and [knip](https://github.com/webpro-nl/knip/tree/HEAD/packages/knip).\n\n\nUpdates `@biomejs/biome` from 2.6.9 to 2.6.10\n- [Release notes](https://github.com/biomejs/biome/releases)\n- [Changelog](https://github.com/biomejs/biome/blob/main/CHANGELOG_v1.md)\n- [Commits](https://github.com/biomejs/biome/commits/@biomejs/biome@2.6.10/packages/@biomejs/biome)\n\nUpdates `knip` from 6.49.0 to 6.53.0\n- [Release notes](https://github.com/webpro-nl/knip/releases)\n- [Commits](https://github.com/webpro-nl/knip/commits/knip@6.53.0/packages/knip)\n\n---\nupdated-dependencies:\n- dependency-name: \"@biomejs/biome\"\n  dependency-version: 2.6.10\n  dependency-type: direct:development\n  update-type: version-update:semver-patch\n  dependency-group: npm\n- dependency-name: knip\n  dependency-version: 6.53.0\n  dependency-type: direct:development\n  update-type: version-update:semver-minor\n  dependency-group: npm\n...",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "e0a77dd"
+      ],
+      "pr": 3080,
+      "author": "dependabot[bot]",
+      "date": "2026-12-16"
+    },
+    {
+      "id": "cap-nish-cmp-s-and-layout-survey-s",
+      "type": "fix",
+      "scope": "tests",
+      "breaking": false,
+      "title": "cap nish-cmp's and layout-survey's compiles by memory, not cores",
+      "body": "* fix(tests): cap nish-cmp's and layout-survey's compiles by memory, not cores\n\nnish-cmp and scripts/layout-survey.mjs ran one compile per core\n(os.availableParallelism()), unlike every tests/pool.js runner, which caps\nat 8. A compile of one of the compiler's own src/ files takes the whole\nmodule graph and peaks at about 2.2 GB, so on a 32-thread, 60 GB machine\nnish-cmp started 31 compilers at 1.5 to 2.3 GB each and the kernel's OOM\nkiller took the desktop session with it.\n\ndefaultJobs() is now one per core, at most 8 and at most one per 3 GiB\nof total memory, and nish-cmp, layout-survey and the two differential\nrunners that kept their own copy of the 8-cap all read it. --jobs and -j\nstill set any width.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\n\n* fix(tests): leave half the cores and memory free in defaultJobs\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "0d7de1d"
+      ],
+      "pr": 3253,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-16"
+    },
+    {
+      "id": "latch-a-tap-that-goes-down-and-up",
+      "type": "fix",
+      "scope": "gfx",
+      "breaking": false,
+      "title": "latch a tap that goes down and up within one step in GfxActionMap",
+      "body": "GfxActionMap.update read each key and mouse button binding as a level at\nthe end of the step, so a key or button pressed and let go between two\nupdates never showed as down and its action was never pressed: a quick\ntap at a 60 Hz step, or scripted input, was lost. update now also reads\nthe step's press events for the keys and mouse buttons bound to an action.\nAn action that was up and that such a binding tapped within the step is\npressed and released on that update and stays up (down is still the\nlevel). Pad buttons, pad axes and sticks are still read as levels.",
+      "metrics": [],
+      "refs": [],
+      "tests": [
+        "tests/gfx/checks/input.js (\"action tap\"",
+        "\"action click\"",
+        "and the tap mutants)"
+      ],
+      "commits": [
+        "1c45ba0"
+      ],
+      "pr": 3255,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-16"
+    },
+    {
+      "id": "pass-enable-unsafe-swiftshader-so-chrome-159-answers",
+      "type": "test",
+      "scope": "gfx",
+      "breaking": false,
+      "title": "pass --enable-unsafe-swiftshader so Chrome 159 answers a WebGPU adapter",
+      "body": "The ubuntu-26.04 runner image of 2026-12-14 moved Google Chrome from 158 to\n159, and 159's SwiftShader answers no WebGPU adapter unless\n--enable-unsafe-swiftshader opts in. With no adapter every gfx-demos page run\nskipped, and the gallery's own address read \"no-webgpu\" instead of \"idle\", so\nshard 2 failed on main. WEBGPU_FLAGS now carries the flag; 158 answers either way.",
+      "metrics": [],
+      "refs": [],
+      "tests": [
+        "node tests/run.js gfx-demos (60 gfx-demos checks pass on Chrome for Testing 159.0.8154.59)"
+      ],
+      "commits": [
+        "0b5d5b3"
+      ],
+      "pr": 3299,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-16"
+    },
+    {
+      "id": "gpu-md-and-gfx-games-md-list-the",
+      "type": "docs",
+      "scope": "guide",
+      "breaking": false,
+      "title": "gpu.md and gfx-games.md list the Windows gfx commands",
+      "body": "The GPU and game pages now carry the fetch and link commands for\nx86_64-w64-windows-gnu, copied from the cross-compiling page.",
+      "metrics": [],
+      "refs": [
+        "#3256"
+      ],
+      "tests": [],
+      "commits": [
+        "bb82e49"
+      ],
+      "pr": 3297,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-16"
+    },
+    {
+      "id": "the-io-uring-net-crossings-of-a-request",
+      "type": "perf",
+      "scope": "runtime",
+      "breaking": false,
+      "title": "the io_uring/net crossings of a request cost fewer instructions",
+      "body": "A ring set now keeps up to 16,384 drained first-size receive queues for the next receive to reuse, instead of 4,096 (`NR_RCACHE` in `runtime/runtime-net.c`). A server holding more than 4,096 keep-alive connections no longer sends the queues past the cap to `malloc` and `free` on every request: at 10,000 connections on `bench/http-server-ring` a request costs about 305 fewer instructions (process 10,011.4 → 9,710.3 Ir, `malloc`+`free` 579.4 → 274.3). At 64 connections nothing changes. The gain is in instructions; the timed run's wall-clock figures stay inside their noise.\n\nThe cost is memory: after a burst, a set keeps up to 4 MiB of queues (1 MiB before), plus a 128 KiB pointer array (32 KiB before), until the listener closes. It never keeps more queues than were live at once. The NURING-53 row in `docs/security/net-uring.md` records the new bound, which is still untested. No change to semantics, safety checks or error reporting. No API change.\n\n`docs/BENCHMARKS.md` gains \"The io_uring/net crossings of a keep-alive request\": the per-function profile of every Nish→C call a request makes, the cuts measured, and those dropped (K1 under its band; a larger send-record pool, which undoes #2998's memory cap, left for a decision).\n\nMeasured: -305 Ir a request at 10,000 connections (callgrind, base band 7.3 Ir); 0 at 64 connections; srv_us -1.0% against an A-vs-A band of 0.7% with overlapping ranges, 12 interleaved rounds, Intel Xeon 4-vCPU, x86-64-v3\nRefs: docs/BENCHMARKS.md, docs/security/net-uring.md (NURING-53)\nVerified: pr-adversary 1 round, CI green",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "95c60be"
+      ],
+      "pr": 3305,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-16"
+    },
+    {
+      "id": "the-game-starter-runs-natively-in-the-lavapipe",
+      "type": "test",
+      "scope": "gfx",
+      "breaking": false,
+      "title": "the game starter runs natively in the lavapipe lane",
+      "body": "examples/game-starter/native.ts was only linked; now its game is drawn\noffscreen for 5 frames on a fake 60 Hz clock and its last frame is read\nback, as tests/gfx/sprites-offscreen.ts does for the sprites. The gfx\nlavapipe lane checks the frame and step counts, the paddle, parked-ball\nand gradient pixels, and a mutant whose draw paints nothing loses its\npaddle pixel. Exit 77 (no GPU adapter) is a skip. The native links now\nhave a timeout. docs/security/gfx.md names the six new checks.\n\nTests: tests/gfx/game-starter-offscreen.ts, tests/gfx/checks/game.js\nFixes #3138\nVerified: pr-adversary 1 round + 1 delta, CI green",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "0fafd63"
+      ],
+      "pr": 3298,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-16"
+    },
+    {
+      "id": "compile-the-classes-nish-proto-writes-from-benchmark",
+      "type": "test",
+      "scope": "interop",
+      "breaking": false,
+      "title": "compile the classes nish proto writes from benchmark.proto under the default panic rule",
+      "body": "The proto section of tests/run.js compiled only the tests/proto goldens strict; the classes generated from the interop job's benchmark.proto were built only by tests/link/net_proto_getsum, with --allow-panics. The section now writes them fresh from tests/interop/grpc/benchmark.proto and compiles them with no --allow-panics, so a generator change that makes them need it fails CI.\n\nFixes #3283",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "08fccf3"
+      ],
+      "pr": 3302,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-16"
+    },
+    {
+      "id": "wp33-emit-ts-folds-a-u32-constant-table",
+      "type": "fix",
+      "scope": "interop",
+      "breaking": false,
+      "title": "wp33 — emit-ts folds a u32 constant-table element from an i64 constant in the element type",
+      "body": "`--emit-ts` wrote a u16 or u32 constant-table element that reads an i64 constant as the arithmetic it was written with, for example `[0, 1, TOP, ((TOP + 294967295) >>> 0)]` with `TOP = 4000000000n`. In TypeScript an i64 constant is a `bigint`, which a `number[]` element cannot hold and `number` arithmetic refuses to mix with, so the program threw `TypeError: Cannot mix BigInt and other types` where the native build printed its table. Such an element is now written as the value the checker folded in the table's element type (`[0, 1, 4000000000, 4294967295]`). An i64 table still writes its arithmetic as written, and an element that reads only narrower constants keeps its expression.\n\nFixes #1827\n\nTests: tests/emit-ts/numbers/tables, tests/cases/const_table_u16_u32\nVerified: pr-adversary 1 round + delta pass, CI green (shard skip counts equal to main at 08fccf34)",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "8109689"
+      ],
+      "pr": 3308,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-16"
+    },
+    {
+      "id": "indexofbyte-a-lane-wise-byte-search-in-std",
+      "type": "feat",
+      "scope": "std",
+      "breaking": false,
+      "title": "indexOfByte, a lane-wise byte search in std/bytes.ts",
+      "body": "This is NDJSON stage S1 of #3296. `std/bytes.ts` now exports `indexOfByte(b, byte, from, to)`. It answers the first index of `byte` in `[from, to)`, or -1. It compares sixteen bytes at a time with `nish:simd` (`splatU8x16`, `loadU8x16`, `eq`, `bitmask`, then `Math.ctz32` for the lane). A byte-at-a-time loop handles the tail. Every index site is proven by `src/bounds.ts`, so the function is callable under `--deny-panics`.\n\nPart of #3296\nFixes #3163\n\n## Changes\n\n- **`std/bytes.ts`**: `indexOfByte` is added at the end of the file.\n  - Each loop's own test (`i <= b.length - 16 && to >= 16 && i <= to - 16`, then `i < to && i < b.length`) is what proves the load's lanes and `i + lane` in range.\n  - Only a negative `from` is clamped. Mutants showed that separate clamps for `to > len`, `to < 0` and `from > to` changed no answer: the loop tests already stop there. They were removed in e0f0d185.\n  - All 7 of its `--emit-panics` sites are `\"proven\":true`.\n  - The IR of the 16-lane loop:\n    ```llvm\n    %3 = shufflevector <16 x i8> %2, <16 x i8> undef, <16 x i32> zeroinitializer\n    %26 = load <16 x i8>, <16 x i8>* %25, align 1\n    %28 = icmp eq <16 x i8> %26, %27\n    %29 = bitcast <16 x i1> %28 to i16\n    %35 = call i32 @llvm.cttz.i32(i32 %34, i1 false)\n    ```\n- **`tests/link/std_bytes_index_of_byte_simd`**: a twin sweep against a scalar reference over lengths, offsets, ranges (negative, past the end, empty) and byte positions. Its output is `checked 927636, found 268923, mismatches 0`, followed by spot answers.\n- **`tests/link/std_bytes_index_of_byte_deny_panics`**: the same calls compiled with `--deny-panics`.\n- **`bench/std-bytes-index-of-byte.ts`**: a counted program over 64 KiB of NDJSON-shaped lines. Each round finds every newline, then every comma within each line, then searches for one absent byte. It is a new `STD_COUNTED` row in `bench/run.mjs`, pinned in `bench/instructions.json` at 163736644.\n- **Docs**:\n  - `docs/guide/using-nish/standard-library.md` gets a table entry and a checked example, which notes that the answer must be tested before `nl + 1`.\n  - `std/README.md` gets a sentence on `indexOfByte`.\n  - `docs/reference/bytes.md` is regenerated.\n- **Regenerated goldens and declarations**:\n  - `tests/self/goldens/checked/**` is regenerated: 62 modules gain only the new lines, plus the new bench program.\n  - `tests/nish-cmp.js` gets `DECLARED` entries with changelog `indexOfByte`:\n    - 14 `bytes.ll`/`std_bytes.ll` moves, in the programs that carry the whole module;\n    - 3 `exit` flips, for the three new programs that call it.\n\nNo API change: this is an addition only.\n\n## Testing\n\n- `npm run check`, `npm run lint`, `npm run lint:dead` and `node docs/check-links.mjs` exit 0.\n- `node tests/run.js std_bytes_index_of_byte`: both cases pass. `std-panics` 65/0, `performance` 505/0 and `wasi` 144/0 with 45 skipped all match base.\n- `node tests/nish-cmp.js`: 0 undeclared differences. The `gen-reference`, `break-web`, cookbook and diagnostic-code `--check`s are all up to date.\n- The regenerated `std_bytes*`, json and `std_dns_caps` goldens take in the new function's lines and panic sites.\n- CI at 8ac08a33: all nine `test` shards green, each skipping the same count as `main` at 08fccf34 (30, 10, 1, 4, 1, 1, 1, 1, 3).\n- `node bench/run.mjs --instructions --check` was not run across all rows; only the new row was measured.",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "e97c3a6"
+      ],
+      "pr": 3303,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-16"
+    },
+    {
+      "id": "nish-sqlite-cursor-entries-answer-their-hit-paths",
+      "type": "perf",
+      "scope": "runtime",
+      "breaking": false,
+      "title": "nish/sqlite cursor entries answer their hit paths without a frame or a stack canary",
+      "body": "The small nish/sqlite cursor entries in runtime/sqlite/nish-sqlite.c answer a hit on the cached handle with one compare and one load. The miss, the handle lookup and every call that takes a local's address move into cold noinline helpers (`<entry>_miss`, which refreshes the pair through a `preserve_most` `cursor_refresh` and tail-calls the entry again), so a hit runs with no callee-saved frame and no stack-protector canary. Every answer, rc and MISUSE path is unchanged, and -fstack-protector-strong stays on. RUNTIME_SQLITE_TEXT_BUDGET rises to 18,688 bytes (18,531 measured, +1,463).\n\nNo API change.\n\nMeasured: cachegrind per call, base e0a77ddd vs this change: seekRowid on the cached row 62 -> 44, rowid on a table row 42 -> 28 and on an index entry 86 -> 68, record 93 -> 79, columnI64 129 -> 99, columnType 122 -> 84, columnInto 163 -> 135; next, previous and previousRowid unchanged. feed-cursor-walk 129,442 -> 124,742 instructions. bench/sqlite --cpu x86-64-v3 --rounds 12, interleaved against a byte-identical copy: feed-cursor-row +4.9% (band 32 ns), feed-cursor-walk +1.4% (band 4 ns), walk-next +5.7% (band 44 ns), notes-overflow +4.8% (band 441 ns); five rows lose outside their band (lookup, feed-cursor-count, walk-seek-down, walk-seek-down-wide, notes-kb-view) while cachegrind favours nish or ties on each.\nRefs: docs/sqlite-cursor.md, docs/BENCHMARKS.md, docs/security/sqlite.md\nVerified: pr-adversary 2 rounds, CI green",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "0ff6ed0"
+      ],
+      "pr": 3310,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-16"
+    },
+    {
+      "id": "nl4014-stops-refusing-uncalled-generics-whose-zero-or",
+      "type": "fix",
+      "scope": "interop",
+      "breaking": false,
+      "title": "NL4014 stops refusing uncalled generics whose zero or copy every instance writes alike",
+      "body": "--emit-ts refused an uncalled generic with NL4014 even where its body makes no choice that depends on an instance. The rule now refuses only the bodies that do make one: `new Array<T>(0)` fills no slot and so chooses no zero, and a literal (number, bigint, string, template, true, false, null) pushed or stored into an array slot is stored as it is, so it makes no copy choice. An object literal stored into a slot is still written field by field, and the five refused fixtures still refuse at the lines they name.\n\nSuch bodies are no longer refused, but those that still ask for a type the checker never gave them are written as throwing stubs with the NL8012 portability warning.\n\nPart of WP33.\n\nFixes #930\n\nTests: tests/emit-ts/records/uncalled-empty, tests/emit-ts/refused/uncalled-*\nVerified: pr-adversary 1 round + delta pass, CI green (shard skip counts equal to main at 0ff6ed0d)",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "32e9c7b"
+      ],
+      "pr": 3309,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-16"
+    },
+    {
+      "id": "answer-dns-err-argument-for-the-windows-dns",
+      "type": "fix",
+      "scope": "std",
+      "breaking": false,
+      "title": "answer DNS_ERR_ARGUMENT for the windows dns callers compute",
+      "body": "The explicit panics std/net/dns.ts, dns-config.ts, dns-resolver.ts and\ndns-message.ts kept on a caller's arguments now answer through each\nfunction's error answer, so FetchSyncClient.fetch reaches none of them and\nexamples/http-get-json.ts builds without --allow-panics. dnsBuildQuery,\ndnsParseReply, dnsHostsFind, dnsLookupWith and the DnsResolver methods that\nanswer a code return the new DNS_ERR_ARGUMENT (-20) for a window outside its\narray, a port or ID outside 0 to 65535, a query index or lookup handle never\ngiven out, or an out/ttls array shorter than documented. The file parsers\nand dnsParseAddress answer false and leave their table unchanged.\nDnsResolver.cancel and DnsClient.cancel now return boolean (false for a\nlookup not in progress). tests/std-panics.json drops from 323 to 291 sites.\n\nTests: tests/link/std_dns, std_dns_config, std_dns_message\nFixes #2657\nVerified: pr-adversary 2 rounds, CI green",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "fd376eb"
+      ],
+      "pr": 3306,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-16"
+    },
+    {
+      "id": "wp93-s2-call-through-a-set-wider-than",
+      "type": "perf",
+      "scope": "codegen",
+      "breaking": false,
+      "title": "WP93 S2: call through a set wider than eight by a masked table",
+      "body": "A call through a function reference whose set holds more than eight\nmembers (the NL9017 case) now loads the member from a constant table indexed\nby its WP51 tag and calls it through the pointer, when every dispatcher arm\nonly forwards the reference's own arguments. The index is masked to the\ntable's power-of-two size and every gap holds the switch's default member,\nso any i32 tag, a forged one included, reaches a real member of the set; on\nwasm32 the same IR becomes a call_indirect through the set's segment. A set\nwhose arms do more than forward (a string result, which keeps its arena)\nkeeps its switch. NL9017's wording now says the call chooses at run time.\n\nbench/wp93-dispatch measures the switch, the table and an indirect call at\nK = 8, 16, 32 and 64 on monomorphic, periodic, aperiodic and\nsignals-propagation streams, with WP28 7.4's programs re-run at the same\ncommit. The table never costs more than the indirect call except in three\ncells, which docs/wp93-closures.md and docs/BENCHMARKS.md record as unmet for\nthe shipped code, with the placement evidence as the reason: periodic K=64,\naperiodic K=16 and signals K=16. The periodic stream's A-vs-A band is too\nwide to settle it either way. The table gives up the switch's lead on\nperiodic streams to stay within the indirect bound on the others, which\ndeparts from the plan's \"the switch stays unless the table wins on every\nstream\"; the note says so.\n\nFixes #2411\nPart of #3286\n\nRefs: docs/wp93-closures.md#s2-dispatch-for-sets-wider-than-eight-measured\nTests: tests/cases/fnref_wide_table, tests/wordings/nl9017_fnref_wide_set\nVerified: pr-adversary 2 rounds + 4 delta passes, CI green",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "4b2bf01"
+      ],
+      "pr": 3288,
+      "author": "Redis Stasa",
+      "date": "2026-12-16"
+    },
+    {
+      "id": "huge-pages-never-fault-in-while-a-server",
+      "type": "fix",
+      "scope": "runtime",
+      "breaking": false,
+      "title": "huge pages never fault in while a server serves",
+      "body": "nish_huge_alloc and the SQLite page cache's slab now commit a table or 2 MiB chunk whole with MADV_POPULATE_WRITE before they advise it MADV_HUGEPAGE, so no page fault in an advised range comes while a server serves. Under THP defrag madvise, Ubuntu 24.04's default, each such fault compacted memory synchronously: a 1 vCPU / 2 GB server holding 300,000 keep-alive connections stalled 51 to 63 times a run on 0.70.0, and 0 times on 0.69.0.\n\nTables a program makes up front (a listener's first ring, NET_RING_RESERVE, --sandbox's premade rings) still advise first and are huge at once. NISH_HUGE_PAGES=0 puts nothing on huge pages (0.69.0's behaviour); NISH_HUGE_PAGES=eager advises every table and chunk first (0.70.0's). A chunk given back is advised MADV_NOHUGEPAGE until it is made again. bench/http-server-ring gains the ring-eager and ring-off designs and the hg_mib and hg_cold_mib fields.",
+      "metrics": [
+        "under THP madvise, ring-layer dTLB misses 0.59 a request against ref's 0.31 (eager 0.33, off 0.62); process cycles inside the A-vs-A band; lookup-cached 2.4% slower than base by default, inside 0.8% with eager or THP always"
+      ],
+      "refs": [
+        "docs/BENCHMARKS.md#huge-pages-that-never-stall-a-server"
+      ],
+      "tests": [
+        "tests/runtime/uring-test.c",
+        "tests/runtime/sqlite-huge-test.c"
+      ],
+      "commits": [
+        "8faef29"
+      ],
+      "pr": 3311,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-16"
+    },
+    {
+      "id": "compare-net-proto-getsum-s-frames-without-the",
+      "type": "fix",
+      "scope": "tests",
+      "breaking": false,
+      "title": "compare net_proto_getsum's frames without the date header",
+      "body": "link/net_proto_getsum compares the hand codec's and the generated class's\nanswers whole, and both servers stamp a date from the wall clock. When\nthe two answers fell on either side of a second boundary the frames\ndiffered only in that value, and the check failed at random (shard 5 on\n#3254). Each date= value is now written as \"-\" before the comparison.",
+      "metrics": [
+        "under 4 busy loops, 12 of 150 runs failed before, 0 of 150 after"
+      ],
+      "refs": [],
+      "tests": [
+        "tests/link/net_proto_getsum"
+      ],
+      "commits": [
+        "cdc9db8"
+      ],
+      "pr": 3300,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-16"
+    },
+    {
+      "id": "import-nish-release-s-modules-by-package-so",
+      "type": "fix",
+      "scope": "std",
+      "breaking": false,
+      "title": "import nish/release's modules by package, so a nish/release program builds with --deny-panics alone",
+      "body": "std/release.ts imported ./net/fetch and ./text by relative path. A relative import names no package, and a std/ path outside node_modules resolves to the root package, so a program that imported nish/release made std/net/fetch.ts and std/text.ts modules of its own package. The default --deny-panics then held them to no panic, and the caller contracts of HttpBodyReader.read's window check and toFixed's digits check were treated as host-callable and never held, so such a program built only with --allow-panics.\n\nThe two imports are now nish/net/fetch and nish/text, so both modules stay the nish package's and both sites are held as its caller contracts. Neither check changes. A new tests/link case, std_release_deny_panics, builds a nish/release program in a package with no noPanic and no flag and calls releaseLatest; reverting either import alone fails it. docs/security/release.md records this as REL-7.\n\nTests: tests/link/std_release_deny_panics\nFixes #3294\n\nVerified: pr-adversary 1 round, CI green",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "ee7a539"
+      ],
+      "pr": 3318,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-16"
+    },
+    {
+      "id": "link-multi3-into-wasm-modules-that-call-it",
+      "type": "fix",
+      "scope": "runtime",
+      "breaking": false,
+      "title": "link __multi3 into wasm modules that call it",
+      "body": "* fix(runtime): link __multi3 into wasm modules that call it\n\nLLVM calls compiler-rt's __multi3 on wasm32 for an overflow-checked i64\nmultiply (llvm.smul.with.overflow.i64), an i128 multiply, and (clang 23)\na 32x32 high-product pattern it folds back into an i128 multiply. The\nwasm and wasm-host profiles link no compiler-rt, so such a module failed\nat wasm-ld with \"undefined symbol: __multi3\".\n\nruntime-wasm.c now carries a __multi3 under NISH_WASM_MULTI3_ONLY, built\nfrom four 32x32->64 products. scripts/build.sh compiles it alone for\nevery wasm and wasm-host link and passes it between --start-lib and\n--end-lib, so wasm-ld pulls it in only when an object leaves __multi3\nundefined: every other module links the same bytes, and a program that\ndefines its own keeps it.\n\ntests/run.js's new wasm-multi3 section links a checked i64 multiply\nunder both profiles with no runtime named and checks every product and\noverflow against BigInt.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\n\n* build: regenerate the gfx demos and break-web manifests for build.sh's __multi3 link\n\nBoth manifests hash scripts/build.sh; the modules' bytes are unchanged.",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "ee07015"
+      ],
+      "pr": 3254,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-16"
+    },
+    {
+      "id": "check-each-bidirectional-grpc-reply-before-the-next",
+      "type": "test",
+      "scope": "interop",
+      "breaking": false,
+      "title": "check each bidirectional gRPC reply before the next message",
+      "body": "The grpc interop check's Echo step now writes three messages one at a time,\nwaits for each one's reply before writing the next, and closes grpcurl's\ninput only after the last reply, over both the TLS and h2c listeners. It\nused to write the second message and half-close at once, so it showed only\nthe first reply arriving before the client's stream ended (WP72 S7,\ncriterion 6).\n\nA server that holds every Echo reply until END_STREAM, and one that answers\nthe first message at once but holds the rest, both fail the new check on\nboth listeners; the old check passed the second.\n\nFixes #3285",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "4203030"
+      ],
+      "pr": 3326,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-16"
+    },
+    {
+      "id": "hold-quic-s-key-schedule-and-header-protection",
+      "type": "test",
+      "scope": "spec",
+      "breaking": false,
+      "title": "hold QUIC's key schedule and header protection to RFC 9001",
+      "body": "Adds vector specs that hold three `std/crypto` modules to RFC 9001 (Using TLS to Secure QUIC). Each module already cited RFC 9001, but no spec covered it. No `std/` code changes; no API change.\n\n## What is specified\n\n| Spec | Module | Covers | Checks |\n|---|---|---|---|\n| `rfc9001-quic-hkdf-label` | `std/crypto/hkdf.ts` | HKDF-Expand-Label (§5.1): the Appendix A.1 and A.5 key schedule, a 255-byte output over a three-byte context, and refusing a non-ASCII, empty or negative-length label | 22 |\n| `rfc9001-quic-chacha20` | `std/crypto/chacha20poly1305.ts` | The AEAD seal (§5.3) and ChaCha20 header protection (§5.4.4): A.5's packet and mask, an empty payload, and refusing a wrong key or nonce length | 7 |\n| `rfc9001-quic-aes` | `std/crypto/aes.ts` | AES header protection (§5.4.3) for AES-128 and AES-256 | 5 |\n\n- `rfcs/rfc9001.txt` is added byte-identical, with its row in `THIRD_PARTY_NOTICES.md`.\n- `node scripts/rfc-specs.mjs --update-baseline` drops four lines from `scripts/rfc-unspecified.txt`: aes.ts RFC 9001, chacha20poly1305.ts RFC 9001, hkdf.ts RFC 8446 and hkdf.ts RFC 9001. It also moves `PRE_RULE_SHA256` in `scripts/rfc-specs.mjs`.\n- Appendix A.5 prints its nonce, payload and mask with labels padded into a column, which vector does not read as labelled values. Those rows, and LONG-CONTEXT (a length and a context no RFC 9001 example prints), take a `python3 -I -c` command source (the `cryptography` package) instead, checked with `vector spec check --run-sources`.\n\n## Mutation\n\nEach contract was run with `vector spec mutate --base <a commit without the module's specified lines>`:\n\n- **chacha20poly1305.ts** (lines 737–782 and 845–865 removed from the base): OK.\n- **aes.ts** (lines 916–935): OK.\n- **hkdf.ts** (lines 421–490): one survivor, not allowed (below).\n\nThe allowed survivors live in `contracts/rfc9001-quic-*.survivors.json`:\n\n- **Equivalent for every input:**\n  - copies bounded by a 5-byte destination (chacha20poly1305.ts:862, aes.ts:933);\n  - the block-counter check for any array length (chacha20poly1305.ts:763);\n  - the tag-copy loop's remaining bounds (chacha20poly1305.ts:775);\n  - the HKDF label walk under UTF-8, a negative length that `hkdfExpandSha256` refuses as well, and a length's zero high byte (hkdf.ts:428, 446, 461, 464).\n- **The 2^31 − 17 length guard** (chacha20poly1305.ts:757): no QUIC packet reaches it. The `tests/run.js` check \"crypto: chacha20Poly1305Seal answers null on a plaintext longer than 2^31 - 17 bytes (--number-mode f64)\" pins it.\n- **Three `wipe` calls** (chacha20poly1305.ts:779, 780, 863): no output reads them. `tests/wipes/crypto.js` counts them under -O2. Run with `wipe(polyKey)` deleted, \"crypto: the wipes survive opt -O2 (…)\" fails (28 passed, 1 failed), and it passes with the line restored.\n\n**Open survivor:** hkdf.ts:429, the `> 0x7f` boundary. Only a label holding DEL (0x7F) kills it, and vector 0.8.1 refuses a control character in a quoted string. It is left unallowed until vector can write that row.\n\n## Checks run\n\n- `npm run check`: exit 0.\n- `npm run lint`: exit 0.\n- `npm run lint:dead`: exit 0.\n- `node docs/check-links.mjs`: exit 0 (4891 links).\n- `node tests/run.js spec`: 129 passed, 0 failed, 2 skipped. Both skips predate this PR: `test/spec/hex.ts`, since `std/hex.ts` does not exist yet, and the slow RFC 7748 1M-iteration row.\n- Each new `test/spec/*.ts` was also compiled and run natively: 21, 7 and 5 passed.\n\nNo `src/` or `std/` change, so the goldens, the wasi and performance sections, nish-cmp and the reference pages do not move.",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "e07b650"
+      ],
+      "pr": 3325,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-16"
+    },
+    {
+      "id": "nish-json-lines-ndjson-records-found-serially-and",
+      "type": "feat",
+      "scope": "std",
+      "breaking": false,
+      "title": "nish/json-lines, NDJSON records found serially and checked in parallel",
+      "body": "A new standard-library module, nish/json-lines, for NDJSON: one JSON value per line of a buffer.\n\njsonLineSpans(src) finds each record serially with indexOfByte and answers offset/length pairs: a CR before an LF is dropped from the record, a line of only blanks is skipped, and a last line with no LF is kept. jsonLinesCheck(src, spans) tokenizes the records in parallel, 32 to a parallelMap element, and answers one code per record, 0 or the record's JSON_TOK_ERR_* code; a malformed record never stops the others, and the answer is the same at any thread count. Both build under --deny-panics.\n\nThere is no generic jsonLinesMap, because a parallelFrom arrow may not call a function parameter (NL2587); the new guide page shows the caller-side decode pattern instead.",
+      "metrics": [],
+      "refs": [],
+      "tests": [
+        "tests/link/par_json_lines",
+        "tests/link/std_json_lines_deny_panics"
+      ],
+      "commits": [
+        "d8089f2"
+      ],
+      "pr": 3312,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-16"
+    },
+    {
+      "id": "measure-the-reserved-range-arena-on-sibling-ts",
+      "type": "docs",
+      "scope": "runtime",
+      "breaking": false,
+      "title": "measure the reserved-range arena on sibling.ts on main (WP48 S4a)",
+      "body": "The sibling.ts runs in section 5.4 of docs/wp48-ref32-classes.md were taken on the\nruntime from before in-place array growth (#1697) and RT-58's realloc guard\nmerged, with only a widest-band verdict. They are rerun on main at ee070151\n(21 rounds, 400,000 and 4,000,000 nodes) and recorded with both the widest-band\nand the median-band verdict: ptr-range is within both bands at both sizes\n(+0.4% and -0.1% median wall; peak RSS unchanged).\n\nFixes #1718\n\nVerified: pr-adversary 1 round, CI green",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "ccc5568"
+      ],
+      "pr": 3338,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-16"
+    },
+    {
+      "id": "a-word-sized-result-returned-from-a-std",
+      "type": "perf",
+      "scope": "codegen",
+      "breaking": false,
+      "title": "a word-sized Result returned from a std/ export travels as its arms",
+      "body": "A word-sized Result (Result<boolean, i32>, Result<i32, i32>, ...) crossing an ABI_MODULE boundary, which is every std/ export and method and every export of a plain native build, now travels as its arms { i1, i32, i32 }, as ABI_PRIVATE already did, instead of the packed i64. ABI_HOST (--emit-header, --emit-napi, a wasm module build, --no-strict-exports, foreign functions) keeps the packed word byte for byte. The change is two lines in src/types.ts (llvmAbiType, travelsAsArms): every pack and unpack site already asks those two, so calls, returns, fnref and closure thunks, async frames, thread entries and Map methods follow, and nish.ThreadScope.join moves to the arms too.\n\nNo API change.\n\nMeasured: cachegrind per call, base e0a77ddd vs this change: Cursor.next 75.06 -> 69.06, previous 58.15 -> 52.15, seekRowid on the same row 61.00 -> 55.00 and moving back 150.12 -> 144.12, record + next 193.22 -> 191.22, nextRowid (wide arms, control) unchanged. bench/sqlite --cpu x86-64-v3 --rounds 12, interleaved against a byte-identical copy: 27 of 34 workloads faster, twenty outside their band (notes-overflow -5.1%, lookup-cached -4.6%, walk-seek-up-wide -3.4%); count-random +0.7% (band 0.4%), walk-previous +1.5% (band 0.7%) and walk-seek-up +0.2% (band 0.1%) lose outside their band. bench --instructions: no row rises against the base commit's own run.\nRefs: docs/wp17-result-abi.md, docs/BENCHMARKS.md\nTests: tests/cases/res_module_arms\nVerified: pr-adversary 1 round (0 blocking) and 2 delta passes, CI green at 3faf662",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "932480b"
+      ],
+      "pr": 3301,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-17"
+    },
+    {
+      "id": "record-wp93-s2-s-k-8-rows-and",
+      "type": "docs",
+      "scope": "codegen",
+      "breaking": false,
+      "title": "record WP93 S2's K=8 rows and a re-run on main",
+      "body": "The WP93 S2 table in docs/BENCHMARKS.md gains the K=8 rows from the\nrecorded run and names its bench commit, 4b2bf01a. A re-run of\nbench/wp93-dispatch on main e07b6500 against nish 0.70.0 adds a second\ntable with K=8 to 64. The three cells S2 left unmet (periodic K=64,\naperiodic K=16, signals K=16) stay recorded as unmet; the re-run's own\nmisses are listed beside them.\n\nFixes #3321",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "eaa17cf"
+      ],
+      "pr": 3340,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-17"
+    },
+    {
+      "id": "say-what-a-generic-alias-and-a-heap",
+      "type": "docs",
+      "scope": "checker",
+      "breaking": false,
+      "title": "say what a generic alias and a heap argument allow",
+      "body": "docs/AI.md still said every generic alias is refused, in the alias rule and\nin the checklist; a generic alias of a function type has compiled since WP93\nS1. Both lines now say only that alias is allowed. The function-references\nsection gains the two rules a program writer meets there: NL2736's\nheap-argument exception (an argument read from a field or an element is\nalready on the heap, so the join compiles), and that a type parameter an\nalias's function type never uses is bound by nothing (NL2301). The guide's\nNL2736 paragraph gains the same heap-argument sentence.\n\nFixes #3322",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "bf21a4d"
+      ],
+      "pr": 3341,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-17"
+    },
+    {
+      "id": "run-fnref-generic-alias-under-profile-wasi-3342",
+      "type": "test",
+      "scope": "codegen",
+      "breaking": false,
+      "title": "run fnref_generic_alias under --profile wasi",
+      "body": "tests/cases/fnref_generic_alias was only run natively, so a wasm32\nregression in a generic function-type alias reached no CI check. The wasi\nsection now builds it with `--profile wasi`, runs it under\nexamples/wasi-host.mjs and holds its stdout to the case's .out. It is its\nown dealt section (fnrefWasi) with a shard-cost recognizer, and it skips by\nname where no WASI sysroot or wasm-ld is found.\n\nTests: tests/cases/fnref_generic_alias\nFixes #3319",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "998d48d"
+      ],
+      "pr": 3342,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-17"
+    },
+    {
+      "id": "a-measured-recipe-for-loops-that-vectorise-3332",
+      "type": "docs",
+      "scope": "codegen",
+      "breaking": false,
+      "title": "a measured recipe for loops that vectorise",
+      "body": "## Summary\n\nWP38 S17: a measured recipe for writing plain loops that LLVM vectorises by\nitself, before reaching for `nish:simd`. A new bench times each loop shape\nagainst the form it replaces and reads the `-O2` IR of every kernel; the forms\nthat clear the stage's bar (1.5x at the minimum, on x86-64 and AArch64) get a\nsection in the guide, a cookbook entry and a `tests/run.js` check that pins\ntheir vector bodies. The forms that miss it are recorded in\n`docs/wp38-simd.md` §7 as measured, not recommended.\n\nS16 has not shipped, so every figure is the default build's strict IEEE order.\n\nFixes #2233\n\nNo API change.\n\n## Changes\n\n- `bench/reduce-recipe.ts` and `bench/reduce-recipe.mjs`: five rows (f64 sum,\n  f32 sum, forward add, reverse, stencil), each form against the one it\n  replaces and a copy of the replaced form as the A-vs-A band, rotated round by\n  round in one binary. The driver marks every kernel `noinline`, runs\n  `clang -O2` on the IR, and prints each kernel's vector types and panic calls.\n- `tests/run.js` (simd section): \"reduce-recipe: after opt -O2 each\n  recommended loop holds a vector and no panic call, and each form it replaces\n  holds no vector\". It fails when the guard is taken out of `reverseGuard`,\n  which I checked by doing that.\n- `docs/guide/language/simd.md`: a new section, \"Writing loops that\n  vectorise\", covering four accumulators for a float sum, one guard before a\n  loop that counts down, and a neighbour read bounded `i < n - 1`. It also says\n  why a forward loop needs none of this.\n- `docs/cookbook/loop-guard-reverse.ts` and its `docs/IR_COOKBOOK.md` entry,\n  \"A reverse loop: one guard before it\", regenerated.\n- `docs/wp38-simd.md` §7: the S17 record, with both samples on each\n  architecture and the IR verdicts.\n- `.claude/plans/wp38-simd.plan.md`: the S17 todos are done.\n\nThe guarded reverse loop's vector body after `clang -O2` (no bounds check\nand no panic call; the unguarded form keeps one `nish_panic_index` and stays\nscalar):\n\n```llvm\nvector.body:\n  %index = phi i64 [ 0, %vector.ph ], [ %index.next, %vector.body ]\n  %14 = xor i64 %index, -1\n  %15 = add i64 %12, %14\n  %16 = getelementptr inbounds double, ptr %8, i64 %15\n  %17 = getelementptr inbounds double, ptr %16, i64 -1\n  %18 = getelementptr inbounds double, ptr %16, i64 -3\n  %wide.load = load <2 x double>, ptr %17, align 8\n  %wide.load7 = load <2 x double>, ptr %18, align 8\n  %19 = fmul <2 x double> %wide.load, <double 2.000000e+00, double 2.000000e+00>\n  %20 = fmul <2 x double> %wide.load7, <double 2.000000e+00, double 2.000000e+00>\n  %21 = getelementptr inbounds double, ptr %6, i64 %15\n  %22 = getelementptr inbounds double, ptr %21, i64 -1\n  %23 = getelementptr inbounds double, ptr %21, i64 -3\n  store <2 x double> %19, ptr %22, align 8\n  store <2 x double> %20, ptr %23, align 8\n  %index.next = add nuw i64 %index, 4\n  %24 = icmp eq i64 %index.next, %n.vec\n  br i1 %24, label %middle.block, label %vector.body\n```\n\nThe cookbook entry's unoptimised IR is in `docs/IR_COOKBOOK.md`, under\n`loop-guard-reverse`.\n\n## Measurements\n\nx86-64, on an Intel(R) Xeon(R) Processor @ 2.30GHz, with Ubuntu clang 18.1.3.\nThe bench is at `cd22131f`, which is this PR's bench; the guide cites the\nbench as merged here. The sum and add rows ran 24 interleaved rounds of 4 and\nthe reverse and stencil rows 21 of 3, after one warm-up. There are two\nsamples, and every time is in ms (min / median).\n\n| Row | Form | Sample 1 | Sample 2 | Over the replaced form, min |\n| --- | --- | --- | --- | --- |\n| f64 sum | one accumulator | 425.3 / 438.2 | 425.0 / 432.6 | |\n| f64 sum | four accumulators | 110.1 / 113.9 | 109.7 / 112.7 | 3.86x, 3.88x |\n| f64 sum | `f64x2` | 109.4 / 112.5 | 109.5 / 112.5 | 3.89x, 3.88x |\n| f64 sum | one (copy) | 426.7 / 438.6 | 425.0 / 432.9 | 1.00x, 1.00x |\n| f32 sum | one accumulator | 427.0 / 434.8 | 425.0 / 432.9 | |\n| f32 sum | four accumulators | 109.9 / 114.1 | 110.7 / 113.9 | 3.89x, 3.84x |\n| f32 sum | `f32x4` | 104.2 / 107.0 | 104.6 / 108.3 | 4.10x, 4.06x |\n| f32 sum | one (copy) | 427.5 / 438.4 | 426.0 / 432.7 | 1.00x, 1.00x |\n| forward add | checked | 73.7 / 75.8 | 72.7 / 79.8 | |\n| forward add | guard before | 71.2 / 75.4 | 71.5 / 78.5 | 1.04x, 1.02x |\n| forward add | chunks of 64 | 90.7 / 94.8 | 89.5 / 93.9 | 0.81x, 0.81x |\n| forward add | checked (copy) | 72.3 / 76.9 | 70.8 / 78.7 | 0.98x, 0.97x |\n| reverse | checked | 223.1 / 234.6 | 222.1 / 236.0 | |\n| reverse | guard before | 61.9 / 65.4 | 61.1 / 64.6 | 3.60x, 3.63x |\n| reverse | checked (copy) | 222.6 / 238.4 | 220.6 / 227.7 | 1.00x, 0.99x |\n| stencil | `i + 1 < n` | 166.7 / 170.9 | 166.0 / 171.1 | |\n| stencil | `i < n - 1` | 71.2 / 75.8 | 71.0 / 75.8 | 2.34x, 2.34x |\n| stencil | `i + 1 < n` (copy) | 166.5 / 171.9 | 165.9 / 172.6 | 1.00x, 1.00x |\n\nThe copy rows are the A-vs-A band: 0.97x to 1.00x at the minimum. The spread\nis the gap between the min and the median, at most 11.2% (the add row's\ncopy, sample 2), and under 10% for every other row.\n\nAArch64, on the `simd-arm64` CI job's runner, an Arm core of part 0xd49\n(Neoverse N2), with Ubuntu clang 18.1.3. Two samples were taken by a temporary\nstep in that job on this PR's earlier head `21443aaf`, the bench's default 8\ninterleaved rounds of 4 and 9 of 3 after one warm-up; times in ms (min /\nmedian).\n\n| Row | Form | Sample 1 | Sample 2 | Over the replaced form, min |\n| --- | --- | --- | --- | --- |\n| f64 sum | one accumulator | 483.3 / 483.4 | 483.1 / 483.3 | |\n| f64 sum | four accumulators | 304.7 / 304.9 | 304.8 / 304.9 | 1.59x, 1.59x |\n| f64 sum | `f64x2` | 123.3 / 123.4 | 123.3 / 123.5 | 3.92x, 3.92x |\n| f64 sum | one (copy) | 483.2 / 483.5 | 483.1 / 483.2 | 1.00x, 1.00x |\n| f32 sum | one accumulator | 483.3 / 483.7 | 483.2 / 483.7 | |\n| f32 sum | four accumulators | 274.6 / 274.7 | 274.7 / 274.9 | 1.76x, 1.76x |\n| f32 sum | `f32x4` | 123.3 / 123.4 | 123.3 / 123.5 | 3.92x, 3.92x |\n| f32 sum | one (copy) | 483.3 / 483.5 | 483.4 / 483.5 | 1.00x, 1.00x |\n| forward add | checked | 86.0 / 86.6 | 86.5 / 87.0 | |\n| forward add | guard before | 86.3 / 86.3 | 86.4 / 88.2 | 1.00x, 1.00x |\n| forward add | chunks of 64 | 111.8 / 111.9 | 112.0 / 112.1 | 0.77x, 0.77x |\n| forward add | checked (copy) | 86.5 / 86.7 | 86.7 / 86.7 | 1.01x, 1.00x |\n| reverse | checked | 222.2 / 222.3 | 222.2 / 222.5 | |\n| reverse | guard before | 58.8 / 58.9 | 58.8 / 59.0 | 3.78x, 3.78x |\n| reverse | checked (copy) | 222.2 / 222.4 | 222.2 / 222.5 | 1.00x, 1.00x |\n| stencil | `i + 1 < n` | 318.9 / 319.1 | 319.1 / 319.3 | |\n| stencil | `i < n - 1` | 92.8 / 92.9 | 92.8 / 92.9 | 3.44x, 3.44x |\n| stencil | `i + 1 < n` (copy) | 318.9 / 319.0 | 319.2 / 319.4 | 1.00x, 1.00x |\n\nA-vs-A band: 1.00x to 1.01x at the minimum; spread at most 2.1% (the add\nguard row, sample 2). Every recommended form clears 1.5x on both targets.\nFour accumulators clear it by least on AArch64 (1.59x for `f64`): the `-O2` IR\nthere splits wide loads into four strided pairs, each added to its own sum by\nan in-order `llvm.vector.reduce.fadd`, so the gain is four independent chains\nrather than lanes, and the guide says `loadF64x2` (3.92x) stays faster there.\nOn AArch64 the one-accumulator sums also hold a vector type, the same in-order\nreduction, which runs at the scalar speed; the `tests/run.js` check reads the\nx86-64 IR (`-mtriple=x86_64-unknown-linux-gnu`), where they hold none.\n\n## Testing\n\n- [x] `npm run check` passes\n- [ ] Every CI `test (…, shard N/9)` row green on the current head, with skip\n  counts read from the shard summaries\n- [x] `node tests/run.js simd` (352 passed, 0 failed, 4 skipped: no WASI sysroot ×3, no aarch64 static link ×1), `node tests/run.js guide`\n  (1162 passed, 0 failed) and `node tests/run.js ci-scope` (52 passed, 0 failed)\n- [x] `npm run lint`, `npm run lint:dead`\n- [x] `node docs/check-links.mjs` (4893 links), and\n  `NISH=build/nish bash docs/cookbook/regen.sh --check` up to date\n- [x] `node tests/self/goldens.js --update` checked 1989 files and changed 2,\n  the new bench and the cookbook entry\n\nThe AArch64 samples came from a temporary step in the `simd-arm64` job (and a\n`scripts/ci-scope.mjs` path that made the job run); both are removed on the\ncurrent head, so `.github/` and `scripts/` are unchanged from `main`. `main` is\nmerged in (`npm run sync-main`: no golden moved), and after it `npm run lint`,\n`npm run lint:dead`, `npm run check`, `node docs/check-links.mjs` (4918 links),\n`node tests/run.js guide` (1135 passed, 0 failed) and\n`node scripts/gen-diagnostic-codes.mjs --check` pass.\n\nFigures checked: 52 ratios (26 per target: every \"over the replaced form\"\ncell and every copy row) recomputed from the printed minimum times, each within\n0.01x of the bench's own figure; both spreads recomputed from the min/median\npairs; and the guide's 11 rounded figures and the cookbook's 2 read against\nthe tables, which caught one (the x86-64 `f64` four-accumulator sum is 3.9x,\nnot 3.8x, and is fixed).\n\n## Related issues\n\nFixes #2233",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "a62d4be"
+      ],
+      "pr": 3332,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-17"
+    },
+    {
+      "id": "nish-sqlite-cursor-entries-check-a-missed-handle",
+      "type": "perf",
+      "scope": "runtime",
+      "breaking": false,
+      "title": "nish/sqlite cursor entries check a missed handle's slot inline",
+      "body": "A `nish/sqlite` cursor entry that misses the thread's last-handle pair now makes the slot check itself, inline (`cursor_slot`, in `cursor_of`: index, generation, live object), instead of tail-calling a cold `<entry>_miss` that called `cursor_refresh` and then ran the entry again. A hit is unchanged; a miss is about 18 instructions with no call. An entry whose work is a leaf compare (`seekRowid` on the cached row, an in-place `rowid`, a column of the current record) still builds no frame and no canary on either path (`clang -S` listing updated in `docs/sqlite-cursor.md`). A handle that names nothing still leaves the pair as it was (`tests/runtime/sqlite-rowid-test.c` and `sqlite-cursor-reuse-test.c` pin it).\n\nNo API change.\n\n## Numbers\n\nCPU: AMD Ryzen 9 9950X, `--cpu x86-64-v3`. Base `fd376eba8` (the parent before the rebase onto `ee070151d`; nothing between touches the cursor path).\n\n**Timed**: `node bench/sqlite/run.mjs --cpu x86-64-v3 --base fd376eba8 --no-rust --rounds 12`, interleaved, ns per call. The band is the build against its byte-identical copy.\n\n| Workload | Base median (IQR) | This change median (IQR) | Base − this | A-vs-A band (median) |\n| --- | ---: | ---: | ---: | ---: |\n| `feed` | 11,406 (228) | 10,873 (181) | +534 (4.9%) | 103 (0.9%) |\n| `feed-cursor-count` | 4,048 (61) | 3,901 (57) | +146 (3.7%) | 8 (0.2%) |\n| `feed-cursor-walk` | 5,899 (78) | 5,803 (142) | +96 (1.7%) | 31 (0.5%) |\n| `feed-cursor-row` | 6,245 (148) | 6,196 (122) | +49 (0.8%) | 7 (0.1%) |\n| `feed-cursor` | 7,385 (147) | 7,349 (186) | +36 (0.5%) | 8 (0.1%) |\n| `feed-cursor-record` | 2,681 (37) | 2,673 (98) | +8 (0.3%) | 21 (0.8%) |\n| `walk-seek-random` | 3,053 (96) | 3,056 (46) | −2 (−0.1%) | 19 (0.6%) |\n| `walk-next` | 1,392 (57) | 1,417 (64) | −26 (−1.8%) | 24 (1.7%) |\n\n`walk-next` sits at the edge of its band: `next`'s hit runs the same instructions on both sides (its push moves before the compare, see the listing), so I read it as noise. The remaining workloads (notes, insert, open-close) are within their bands.\n\n**Instructions**: `node bench/sqlite/run.mjs --instructions --cpu x86-64-v3 --base fd376eba8` (cachegrind, 1,100 against 100 calls):\n\n| Workload | Base | This change | C cursor twin |\n| --- | ---: | ---: | ---: |\n| `feed-cursor-walk` | 121,861 | 119,700 | 119,986 |\n| `open-close` | 1,332 | 1,318 | |\n| `open-close-read` | 9,309 | 9,259 | |\n\nA micro with one cursor call per loop step (written for the measurement and not committed, so it is described in `docs/sqlite-cursor.md`, \"The miss inline\"; (Ir at 21,000 − Ir at 1,000) / 20,000, loop included):\n\n| Call | Base | This change |\n| --- | ---: | ---: |\n| `rowid`, the cached handle | 23 | 23 |\n| `rowid`, two cursors alternating (every call a miss) | 59 | 41 |\n| `seekRowid`, cached | 25 | 25 |\n| `seekRowid`, two cursors alternating | 61 | 45 |\n| `rowid`, alternating with a handle that names nothing | 38.5 | 21.5 |\n| `rowid`, an index entry | 158 | 158 |\n\n**Size**: `runtime/sqlite/nish-sqlite.c` less `sqlite3.c` at `-Oz`, clang 18.1.3 (docker `nish-rig:0.37.0`): 18,685 → 17,611 (−1,074). The 22 `_miss` stubs, `cursor_refresh`, `cursor_unrefresh` and `cursor_lookup` go; `-Oz` keeps `cursor_of` out of line at 82 bytes. `RUNTIME_SQLITE_TEXT_BUDGET` is lowered 18,688 → 17,664.\n\nAn earlier inline miss was dropped (`docs/sqlite-cursor.md`, \"What a seek costs\"). It was measured against the design before the outlined refresh, where a miss cost one call. Against the outlined refresh, where a miss costs two calls more than a hit, it measures as above.\n\n## Checks\n\n- `node tests/run.js sqlite-link` (82 passed, including the cursor C tests under ASan/UBSan and the `SQLITE_DEBUG` mutex-assert build).\n- `node tests/run.js std_sqlite`: everything passed except the two `--profile wasi` programs, which this machine cannot link (no `libclang_rt.builtins-wasm32.a`); CI covers them.\n- `npm run lint`, `npm run lint:dead`, `node docs/check-links.mjs`.",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "f3f7de0"
+      ],
+      "pr": 3334,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-17"
+    },
+    {
+      "id": "par-json-lines-a-data-parallel-bench-of",
+      "type": "test",
+      "scope": "bench",
+      "breaking": false,
+      "title": "par-json-lines, a data-parallel bench of nish/json-lines",
+      "body": "A data-parallel bench of nish/json-lines joins `node bench/run.mjs --only par`. bench/par-json-lines.ts decodes 400,000 generated NDJSON records (mixed widths, CRLF endings, one in 97 malformed): both sides find the records with jsonLineSpans and decode each with one top-level function; seq is a plain loop over the records, and par is the caller's own parallelFrom over the same function, the pattern the nish/json-lines guide page shows. Both print one checksum, and the Data parallelism tables of docs/BENCHMARKS.md are rewritten from that run with the new row.\n\nNo API change.",
+      "metrics": [],
+      "refs": [],
+      "tests": [
+        "tests/run.js bench (\"bench: `--only par` writes the par-json-lines row",
+        "its loop and map printing one checksum\")"
+      ],
+      "commits": [
+        "5a6b0b5"
+      ],
+      "pr": 3345,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-17"
+    }
+  ]
+}

@@ -77,7 +77,7 @@ declare noundef zeroext i1 @nish.Channel$str.ready(%struct.Channel$str* noundef 
 declare void @nish.Mutex$$Slot.constructor(%struct.Mutex$$Slot* noundef nonnull noalias align 8 dereferenceable(8) nocapture, %struct.Slot* noundef nonnull align 8 dereferenceable(16)) #1
 declare noundef nonnull align 8 dereferenceable(16) %struct.MutexGuard$$Slot* @nish.Mutex$$Slot.lock(%struct.Mutex$$Slot* noundef nonnull readonly align 8 dereferenceable(8) nocapture) #0
 declare void @nish.MutexGuard$$Slot.constructor(%struct.MutexGuard$$Slot* noundef nonnull noalias align 8 dereferenceable(16) nocapture, %struct.Slot* noundef nonnull align 8 dereferenceable(16)) #1
-declare noundef i64 @nish.ThreadScope.join(%struct.ThreadScope* noundef nonnull readonly align 8 dereferenceable(4) nocapture) #1
+declare { i1, i32, i32 } @nish.ThreadScope.join(%struct.ThreadScope* noundef nonnull readonly align 8 dereferenceable(4) nocapture) #1
 declare noalias noundef nonnull align 8 i8* @nish_arena_grow(i64 noundef) #5
 declare void @nish_free_arena() #1
 declare noundef i64 @nish_arena_mark() #1

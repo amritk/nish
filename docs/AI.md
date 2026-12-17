@@ -1213,6 +1213,23 @@ export const main = (): i32 => {
   narrowed (NL2760); `parallelMap`,
   `spawn`, `expose`, `region` and the other runners that check their body take
   only a named function or arrow (NL2734).
+- **A set that mixes keeping a pointer argument with leaving it alone.**
+  When one function a reference can hold keeps a class, array or
+  string argument (stores it, returns it, hands it on to a function that
+  does) and another does not, a call through it
+  that passes a fresh `new` or a local is refused (NL2736): every call would
+  have to allocate that argument in the arena. An argument read out of a field
+  or an element (`h.p`, `ps[i]`) is already on the heap, so the same call on
+  it compiles. Otherwise call the keeping function by name.
+- **A generic alias of a function type**, `type Derive<C, T> = (ctx: C) => T`,
+  is the function type with its arguments put in at each use:
+  `Derive<Todo, i32>` is `(ctx: Todo) => i32`. A generic function, class or
+  constructor can take a `Derive<C, T>` parameter and store it; a call infers
+  `C` and `T` from the reference argument's types. Type arguments are never
+  written at a call site, and an alias is only a second name for its function
+  type, so a type parameter that function type never uses is bound by nothing
+  and the call is refused (NL2301): give every type parameter a place in it.
+  Any other generic alias is NL1054.
 - **It stays in the program**: a `-o` library cannot export it in a
   signature or an exported class's field (NL2733); `--link` can.
 
@@ -2328,8 +2345,10 @@ export const main = (): i32 => {
 
 - A `type` alias is a second name for an existing type, **not a type of its
   own** — the same program with and without its aliases emits byte-identical
-  IR. A generic *alias* is still forbidden even though a generic function,
-  class and interface are not; built-in names may not be aliased.
+  IR. A generic alias is refused (NL1054) unless it aliases a function type,
+  `type Derive<C, T> = (ctx: C) => T`, which is instantiated at each use
+  ([Function references](#function-references)); built-in names may not be
+  aliased.
 - A numeric `enum` is a **distinct type** represented as `i32`, and that is the
   point: `Kind` and `i32` never convert in either direction. Members must be
   numeric literals. `===` and `!==` are the **only** operators — no arithmetic,
@@ -3953,7 +3972,8 @@ Run it. `nish file.ts --json` is one command and it is the only proof.
    local, `x = x`, `a === a` or a repeated `else if` is an error
    ([Lines that type-check and are still refused](#lines-that-type-check-and-are-still-refused)).
 9. Did you use `throw`, `try`, `any`, `undefined` or `??` (outside a `T | null`, a chain or `Map.get`), `?.` without a `??`, a cast, a
-   stored or returned closure, a generic *alias*, or `extends`?
+   stored or returned closure, a generic alias of anything but a function
+   type, or `extends`?
 10. Does it reach only what you meant it to? `nish file.ts --emit-capabilities
    caps.json` lists every capability each function can reach — files, processes,
    the network, the environment, the clock, entropy, signals, `exit`, C calls —

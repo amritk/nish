@@ -635,8 +635,8 @@ not the IETF Trust's: see [RFC 1950 and RFC 1952](#rfc-1950-and-rfc-1952).
 `rfcs/rfc5802.txt`, `rfcs/rfc5869.txt`, `rfcs/rfc6234.txt`,
 `rfcs/rfc6455.txt`, `rfcs/rfc6979.txt`, `rfcs/rfc7578.txt`, `rfcs/rfc7677.txt`,
 `rfcs/rfc7748.txt`, `rfcs/rfc7914.txt`, `rfcs/rfc8017.txt`,
-`rfcs/rfc8032.txt`, `rfcs/rfc8439.txt`, `rfcs/rfc8446.txt` and
-`rfcs/rfc9636.txt` are complete,
+`rfcs/rfc8032.txt`, `rfcs/rfc8439.txt`, `rfcs/rfc8446.txt`,
+`rfcs/rfc9001.txt` and `rfcs/rfc9636.txt` are complete,
 unmodified copies of the RFC Editor's plain-text publications, byte-identical
 to <https://www.rfc-editor.org/rfc/rfc2046.txt>,
 <https://www.rfc-editor.org/rfc/rfc4231.txt>,
@@ -653,7 +653,8 @@ to <https://www.rfc-editor.org/rfc/rfc2046.txt>,
 <https://www.rfc-editor.org/rfc/rfc8017.txt>,
 <https://www.rfc-editor.org/rfc/rfc8032.txt>,
 <https://www.rfc-editor.org/rfc/rfc8439.txt>,
-<https://www.rfc-editor.org/rfc/rfc8446.txt> and
+<https://www.rfc-editor.org/rfc/rfc8446.txt>,
+<https://www.rfc-editor.org/rfc/rfc9001.txt> and
 <https://www.rfc-editor.org/rfc/rfc9636.txt>, with their copyright notices,
 legends and authors' addresses intact. vector's `spec check` reads them, and
 every contract in `contracts/` records the SHA-256 of the RFC it was checked
@@ -680,6 +681,7 @@ against, so a modified copy is caught.
 | 8032 | Edwards-Curve Digital Signature Algorithm (EdDSA) | IRTF | © 2017 IETF Trust and the persons identified as the document authors |
 | 8439 | ChaCha20 and Poly1305 for IETF Protocols | IRTF | © 2018 IETF Trust and the persons identified as the document authors |
 | 8446 | The Transport Layer Security (TLS) Protocol Version 1.3 | IETF | © 2018 IETF Trust and the persons identified as the document authors |
+| 9001 | Using TLS to Secure QUIC | IETF | © 2021 IETF Trust and the persons identified as the document authors |
 | 9636 | The Time Zone Information Format (TZif) | IETF | © 2024 IETF Trust and the persons identified as the document authors |
 | 3986 | Uniform Resource Identifier (URI): Generic Syntax | IETF | © The Internet Society (2005) |
 
