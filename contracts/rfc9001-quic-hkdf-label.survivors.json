@@ -1,0 +1,24 @@
+{
+  "allowSurvivors": [
+    {
+      "file": "std/crypto/hkdf.ts",
+      "line": 428,
+      "reason": "Equivalent: a string is its UTF-8 bytes, and a character outside ASCII is two to four bytes, each above 0x7F. A walk that starts at byte 1 or steps by 2 still reaches one of them, so it refuses the same labels. Every label RFC 9001 and RFC 8446 name is ASCII and passes either walk."
+    },
+    {
+      "file": "std/crypto/hkdf.ts",
+      "line": 446,
+      "reason": "Equivalent: hkdfExpandLabelSha256 passes the same length on to hkdfExpandSha256, which returns null for a length below 0, so a negative length is refused whether or not this test refuses it first. REFUSE-NEGATIVE pins that answer."
+    },
+    {
+      "file": "std/crypto/hkdf.ts",
+      "line": 461,
+      "reason": "Equivalent: the refusals above leave a length of 0 to 255, whose high byte is 0, and length >> 9 and the low byte of length << 8 are 0 too."
+    },
+    {
+      "file": "std/crypto/hkdf.ts",
+      "line": 464,
+      "reason": "Equivalent: p is 3 when the loop starts and grows by one a pass to at most fullLength + 2, below out.length (fullLength + contextLength + 4). So p > 0, p >= 1 and p >= -1 hold whenever p >= 0 does, and p <= out.length whenever p < out.length does."
+    }
+  ]
+}

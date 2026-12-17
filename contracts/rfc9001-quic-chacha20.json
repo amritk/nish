@@ -1,0 +1,464 @@
+{
+  "$schema": "../build/vector/schemas/rfc-contract.json",
+  "contract": "rfc9001-quic-chacha20",
+  "source": {
+    "title": "nish/crypto/chacha20poly1305 — QUIC packet and header protection with ChaCha20",
+    "main": "rfc9001-quic-chacha20",
+    "sha256": "5f5fdf9de75dca4e6eb6db70d02352c3d13e844babdc74af35b7edc611214ac7"
+  },
+  "sources": [
+    {
+      "id": "rfc9001-quic-chacha20",
+      "path": "../specs/rfc9001-quic-chacha20.xml"
+    },
+    {
+      "id": "rfc9001",
+      "rfc": 9001,
+      "path": "../rfcs/rfc9001.txt",
+      "file": "rfcs/rfc9001.txt",
+      "sha256": "3bbaecdf5afd278052a2c48348ce118c4ff8d0cf6b9915549858171b3f98a591"
+    }
+  ],
+  "target": {
+    "module": "nish/crypto/chacha20poly1305"
+  },
+  "requirements": [
+    {
+      "id": "R-AAD",
+      "source": "rfc9001",
+      "section": "5.3",
+      "level": "DEFINITION",
+      "quote": "The associated data, A, for the AEAD is the contents of the QUIC header, starting from the first byte of either the short or long header, up to and including the unprotected packet number."
+    },
+    {
+      "id": "R-CIPHERTEXT",
+      "source": "rfc9001",
+      "section": "5.3",
+      "level": "DEFINITION",
+      "quote": "The output ciphertext, C, of the AEAD is transmitted in place of P."
+    },
+    {
+      "id": "R-TAG",
+      "source": "rfc9001",
+      "section": "5.3",
+      "level": "DEFINITION",
+      "quote": "These cipher suites have a 16-byte authentication tag and produce an output 16 bytes larger than their input."
+    },
+    {
+      "id": "R-RAW",
+      "source": "rfc9001",
+      "section": "5.4.4",
+      "level": "DEFINITION",
+      "quote": "When AEAD_CHACHA20_POLY1305 is in use, header protection uses the raw ChaCha20 function as defined in Section 2.4 of [CHACHA]."
+    },
+    {
+      "id": "R-SIZES",
+      "source": "rfc9001",
+      "section": "5.4.4",
+      "level": "DEFINITION",
+      "quote": "This uses a 256-bit key and 16 bytes sampled from the packet protection output."
+    },
+    {
+      "id": "R-COUNTER",
+      "source": "rfc9001",
+      "section": "5.4.4",
+      "level": "DEFINITION",
+      "quote": "The first 4 bytes of the sampled ciphertext are the block counter."
+    },
+    {
+      "id": "R-COUNTER-LE",
+      "source": "rfc9001",
+      "section": "5.4.4",
+      "level": "DEFINITION",
+      "quote": "A ChaCha20 implementation could take a 32-bit integer in place of a byte sequence, in which case, the byte sequence is interpreted as a little-endian value."
+    },
+    {
+      "id": "R-NONCE",
+      "source": "rfc9001",
+      "section": "5.4.4",
+      "level": "DEFINITION",
+      "quote": "The remaining 12 bytes are used as the nonce."
+    },
+    {
+      "id": "R-MASK",
+      "source": "rfc9001",
+      "section": "5.4.4",
+      "level": "DEFINITION",
+      "quote": "The encryption mask is produced by invoking ChaCha20 to protect 5 zero bytes."
+    },
+    {
+      "id": "R-MASK-SIZES",
+      "section": "4",
+      "level": "MUST",
+      "quote": "chacha20HeaderMask MUST return null for a key other than 32 bytes or a sample other than 16 bytes."
+    }
+  ],
+  "exclusions": [],
+  "functions": [
+    {
+      "name": "chacha20HeaderMask",
+      "params": [
+        {
+          "name": "hpKey",
+          "type": "bytes"
+        },
+        {
+          "name": "sample",
+          "type": "bytes"
+        }
+      ],
+      "returns": "bytes?"
+    },
+    {
+      "name": "chacha20Poly1305Seal",
+      "params": [
+        {
+          "name": "key",
+          "type": "bytes"
+        },
+        {
+          "name": "nonce",
+          "type": "bytes"
+        },
+        {
+          "name": "aad",
+          "type": "bytes"
+        },
+        {
+          "name": "plaintext",
+          "type": "bytes"
+        }
+      ],
+      "returns": "bytes?"
+    },
+    {
+      "name": "chacha20",
+      "params": [
+        {
+          "name": "key",
+          "type": "bytes"
+        },
+        {
+          "name": "counter",
+          "type": "u32"
+        },
+        {
+          "name": "nonce",
+          "type": "bytes"
+        },
+        {
+          "name": "data",
+          "type": "bytes"
+        }
+      ],
+      "returns": "bytes?"
+    }
+  ],
+  "clauses": [
+    {
+      "kind": "vector",
+      "id": "A5-SEAL",
+      "title": "RFC 9001 A.5: the PING payload sealed under the header as associated data",
+      "covers": ["R-AAD", "R-CIPHERTEXT", "R-TAG"],
+      "source": {
+        "command": "python3 -I -c 'from cryptography.hazmat.primitives.ciphers.aead import ChaCha20Poly1305 as C; print(C(bytes.fromhex(\"c6d98ff3441c3fe1b2182094f69caa2ed4b716b65488960a7a984979fb23e1c8\")).encrypt(bytes.fromhex(\"e0459b3474bdd0e46d417eb0\"), b\"\\x01\", bytes.fromhex(\"4200bff4\")).hex())'"
+      },
+      "section": "5",
+      "call": "chacha20Poly1305Seal",
+      "args": [
+        {
+          "hex": "c6d98ff3441c3fe1b2182094f69caa2ed4b716b65488960a7a984979fb23e1c8"
+        },
+        {
+          "hex": "e0459b3474bdd0e46d417eb0"
+        },
+        {
+          "hex": "4200bff4"
+        },
+        {
+          "hex": "01"
+        }
+      ],
+      "expect": {
+        "hex": "655e5cd55c41f69080575d7999c25a5bfb"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "A5-MASK",
+      "title": "RFC 9001 A.5: the header protection mask",
+      "covers": [
+        "R-RAW",
+        "R-SIZES",
+        "R-COUNTER",
+        "R-COUNTER-LE",
+        "R-NONCE",
+        "R-MASK"
+      ],
+      "source": {
+        "command": "python3 -I -c 'from cryptography.hazmat.primitives.ciphers import Cipher, algorithms as A; print(Cipher(A.ChaCha20(bytes.fromhex(\"25a282b9e82f06f21f488917a4fc8f1b73573685608597d0efcb076b0ab7a7a4\"), bytes.fromhex(\"5e5cd55c41f69080575d7999c25a5bfb\")), None).encryptor().update(bytes(5)).hex())'"
+      },
+      "section": "5",
+      "call": "chacha20HeaderMask",
+      "args": [
+        {
+          "hex": "25a282b9e82f06f21f488917a4fc8f1b73573685608597d0efcb076b0ab7a7a4"
+        },
+        {
+          "hex": "5e5cd55c41f69080575d7999c25a5bfb"
+        }
+      ],
+      "expect": {
+        "hex": "aefefe7d03"
+      }
+    },
+    {
+      "kind": "property",
+      "id": "P-SEAL-LENGTH",
+      "title": "the sealed payload is 16 bytes longer than the plaintext",
+      "covers": ["R-TAG"],
+      "forall": [
+        {
+          "name": "key",
+          "type": "bytes",
+          "minLen": 32,
+          "maxLen": 32
+        },
+        {
+          "name": "nonce",
+          "type": "bytes",
+          "minLen": 12,
+          "maxLen": 12
+        },
+        {
+          "name": "aad",
+          "type": "bytes",
+          "minLen": 0,
+          "maxLen": 40
+        },
+        {
+          "name": "p",
+          "type": "bytes",
+          "minLen": 0,
+          "maxLen": 200
+        }
+      ],
+      "assert": {
+        "op": "==",
+        "args": [
+          {
+            "op": "len",
+            "args": [
+              {
+                "op": "unwrap",
+                "args": [
+                  {
+                    "call": "chacha20Poly1305Seal",
+                    "args": [
+                      {
+                        "var": "key"
+                      },
+                      {
+                        "var": "nonce"
+                      },
+                      {
+                        "var": "aad"
+                      },
+                      {
+                        "var": "p"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "op": "+",
+            "args": [
+              {
+                "op": "len",
+                "args": [
+                  {
+                    "var": "p"
+                  }
+                ]
+              },
+              {
+                "int": 16
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "kind": "property",
+      "id": "P-MASK",
+      "title": "the mask is ChaCha20 under the hp key, counter the sample's first 4 bytes little-endian, nonce its other 12, over 5 zero bytes",
+      "covers": ["R-RAW", "R-COUNTER", "R-COUNTER-LE", "R-NONCE", "R-MASK"],
+      "forall": [
+        {
+          "name": "hp",
+          "type": "bytes",
+          "minLen": 32,
+          "maxLen": 32
+        },
+        {
+          "name": "sample",
+          "type": "bytes",
+          "minLen": 16,
+          "maxLen": 16
+        }
+      ],
+      "assert": {
+        "op": "==",
+        "args": [
+          {
+            "op": "unwrap",
+            "args": [
+              {
+                "call": "chacha20HeaderMask",
+                "args": [
+                  {
+                    "var": "hp"
+                  },
+                  {
+                    "var": "sample"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "op": "unwrap",
+            "args": [
+              {
+                "call": "chacha20",
+                "args": [
+                  {
+                    "var": "hp"
+                  },
+                  {
+                    "op": "leU32",
+                    "args": [
+                      {
+                        "op": "slice",
+                        "args": [
+                          {
+                            "var": "sample"
+                          },
+                          {
+                            "int": 0
+                          },
+                          {
+                            "int": 4
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "op": "slice",
+                    "args": [
+                      {
+                        "var": "sample"
+                      },
+                      {
+                        "int": 4
+                      },
+                      {
+                        "int": 16
+                      }
+                    ]
+                  },
+                  {
+                    "op": "zeros",
+                    "args": [
+                      {
+                        "int": 5
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "kind": "property",
+      "id": "P-MASK-SIZES",
+      "title": "a key or a sample of another length has no mask",
+      "covers": ["R-SIZES", "R-MASK-SIZES"],
+      "forall": [
+        {
+          "name": "hp",
+          "type": "bytes",
+          "minLen": 0,
+          "maxLen": 40
+        },
+        {
+          "name": "sample",
+          "type": "bytes",
+          "minLen": 0,
+          "maxLen": 24
+        }
+      ],
+      "where": {
+        "op": "or",
+        "args": [
+          {
+            "op": "!=",
+            "args": [
+              {
+                "op": "len",
+                "args": [
+                  {
+                    "var": "hp"
+                  }
+                ]
+              },
+              {
+                "int": 32
+              }
+            ]
+          },
+          {
+            "op": "!=",
+            "args": [
+              {
+                "op": "len",
+                "args": [
+                  {
+                    "var": "sample"
+                  }
+                ]
+              },
+              {
+                "int": 16
+              }
+            ]
+          }
+        ]
+      },
+      "assert": {
+        "op": "isNull",
+        "args": [
+          {
+            "call": "chacha20HeaderMask",
+            "args": [
+              {
+                "var": "hp"
+              },
+              {
+                "var": "sample"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}
