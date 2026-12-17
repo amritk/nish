@@ -1809,6 +1809,14 @@ jobs:
             $run node bench/sha256/run.mjs --compiler build/nish-test
           done
 
+      # Temporary, for one run (WP38 S17): two samples of the loop recipe on
+      # AArch64 for docs/wp38-simd.md §7. Removed before the PR merges.
+      - name: The loop recipe, natively on AArch64 (two samples)
+        if: needs.scope.outputs.simd != 'false'
+        run: |
+          node bench/reduce-recipe.mjs --compiler build/nish-test
+          node bench/reduce-recipe.mjs --compiler build/nish-test
+
       # WP38 S10 on AArch64: std/crypto/chacha20poly1305.ts's keystream on the
       # NEON kernel, with NISH_CHACHA20 unset and set to soft.
       - name: The lowered ChaCha20 program, natively on AArch64

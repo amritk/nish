@@ -35,20 +35,20 @@ const CHUNK: i32 = 64
 
 const sumOne = (xs: f64[]): f64 => {
   let acc: f64 = 0
-  for (let i: i32 = 0; i < toI32(xs.length); i++) {
+  for (let i: i32 = 0; i < xs.length; i++) {
     acc = acc + xs[i]
   }
   return acc
 }
 
 const sumFour = (xs: f64[]): f64 => {
-  const n = toI32(xs.length)
+  const n = xs.length
   let s0: f64 = 0
   let s1: f64 = 0
   let s2: f64 = 0
   let s3: f64 = 0
   let i: i32 = 0
-  for (; i + 3 < n; i = i + 4) {
+  for (; i < n - 3; i = i + 4) {
     s0 = s0 + xs[i]
     s1 = s1 + xs[i + 1]
     s2 = s2 + xs[i + 2]
@@ -62,11 +62,11 @@ const sumFour = (xs: f64[]): f64 => {
 }
 
 const sumF64x2 = (xs: f64[]): f64 => {
-  const n = toI32(xs.length)
+  const n = xs.length
   let v0 = splatF64x2(0)
   let v1 = splatF64x2(0)
   let i: i32 = 0
-  for (; i + 3 < n; i = i + 4) {
+  for (; i < n - 3; i = i + 4) {
     v0 = add(v0, loadF64x2(xs, i))
     v1 = add(v1, loadF64x2(xs, i + 2))
   }
@@ -81,20 +81,20 @@ const sumF64x2 = (xs: f64[]): f64 => {
 
 const sumOneF32 = (xs: f32[]): f32 => {
   let acc: f32 = 0
-  for (let i: i32 = 0; i < toI32(xs.length); i++) {
+  for (let i: i32 = 0; i < xs.length; i++) {
     acc = acc + xs[i]
   }
   return acc
 }
 
 const sumFourF32 = (xs: f32[]): f32 => {
-  const n = toI32(xs.length)
+  const n = xs.length
   let s0: f32 = 0
   let s1: f32 = 0
   let s2: f32 = 0
   let s3: f32 = 0
   let i: i32 = 0
-  for (; i + 3 < n; i = i + 4) {
+  for (; i < n - 3; i = i + 4) {
     s0 = s0 + xs[i]
     s1 = s1 + xs[i + 1]
     s2 = s2 + xs[i + 2]
@@ -108,10 +108,10 @@ const sumFourF32 = (xs: f32[]): f32 => {
 }
 
 const sumF32x4 = (xs: f32[]): f32 => {
-  const n = toI32(xs.length)
+  const n = xs.length
   let v = splatF32x4(0)
   let i: i32 = 0
-  for (; i + 3 < n; i = i + 4) {
+  for (; i < n - 3; i = i + 4) {
     v = add(v, loadF32x4(xs, i))
   }
   let acc = sum(v)
@@ -124,14 +124,14 @@ const sumF32x4 = (xs: f32[]): f32 => {
 // ---- add -------------------------------------------------------------------------------------
 
 const addChecked = (out: f64[], a: f64[], b: f64[]): void => {
-  for (let i: i32 = 0; i < toI32(a.length); i++) {
+  for (let i: i32 = 0; i < a.length; i++) {
     out[i] = a[i] + b[i]
   }
 }
 
 const addGuard = (out: f64[], a: f64[], b: f64[]): void => {
-  const n = toI32(a.length)
-  if (toI32(b.length) < n || toI32(out.length) < n) {
+  const n = a.length
+  if (b.length < n || out.length < n) {
     return
   }
   for (let i: i32 = 0; i < n; i++) {
@@ -140,11 +140,11 @@ const addGuard = (out: f64[], a: f64[], b: f64[]): void => {
 }
 
 const addChunk = (out: f64[], a: f64[], b: f64[]): void => {
-  const n = toI32(a.length)
+  const n = a.length
   let c: i32 = 0
   for (; c + CHUNK <= n; c = c + CHUNK) {
     const end = c + CHUNK
-    if (end > toI32(b.length) || end > toI32(out.length)) {
+    if (end > b.length || end > out.length) {
       return
     }
     for (let i: i32 = c; i < end; i++) {
@@ -159,14 +159,14 @@ const addChunk = (out: f64[], a: f64[], b: f64[]): void => {
 // ---- reverse ---------------------------------------------------------------------------------
 
 const reverseChecked = (out: f64[], a: f64[]): void => {
-  for (let i: i32 = toI32(a.length) - 1; i >= 0; i--) {
+  for (let i: i32 = a.length - 1; i >= 0; i--) {
     out[i] = a[i] * 2
   }
 }
 
 const reverseGuard = (out: f64[], a: f64[]): void => {
-  const n = toI32(a.length)
-  if (toI32(out.length) < n) {
+  const n = a.length
+  if (out.length < n) {
     return
   }
   for (let i: i32 = n - 1; i >= 0; i--) {
@@ -177,8 +177,8 @@ const reverseGuard = (out: f64[], a: f64[]): void => {
 // ---- stencil ---------------------------------------------------------------------------------
 
 const stencilPlus = (out: f64[], a: f64[]): void => {
-  const n = toI32(a.length)
-  if (toI32(out.length) < n) {
+  const n = a.length
+  if (out.length < n) {
     return
   }
   for (let i: i32 = 1; i + 1 < n; i++) {
@@ -187,8 +187,8 @@ const stencilPlus = (out: f64[], a: f64[]): void => {
 }
 
 const stencilMinus = (out: f64[], a: f64[]): void => {
-  const n = toI32(a.length)
-  if (toI32(out.length) < n) {
+  const n = a.length
+  if (out.length < n) {
     return
   }
   for (let i: i32 = 1; i < n - 1; i++) {

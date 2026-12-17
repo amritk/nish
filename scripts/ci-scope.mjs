@@ -193,6 +193,7 @@ export const LANES = [
       "bench/crc32.mjs",
       "bench/adler32.mjs",
       "bench/chacha20.mjs",
+      "bench/reduce-recipe.*",
       "scripts/build.sh",
     ],
     // tests/run.js's simd, float-corpus and kernel sections, bench/*.mjs and build/test/simd/*.

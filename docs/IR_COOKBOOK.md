@@ -23519,6 +23519,120 @@ attributes #2 = { nounwind willreturn readnone "probe-stack"="inline-asm" }
 ```
 <!-- cookbook:end arr-bounds-offset -->
 
+### A reverse loop: one guard before it
+
+A loop that counts down from `n - 1` to 0 bounds `i` below by its condition,
+`i >= 0`, and above by where it starts. That proves `a[i]` when `n` is
+`a.length`, but nothing bounds `out[i]`: with no guard it keeps its bounds
+check, and LLVM leaves a loop with that exit one element at a time. One test
+before the loop, `out.length < n` returning early, gives `n <= out.length` on
+the path that reaches the loop, so `out[i]` is proven too and the IR below has
+no check and no panic call left. After `-O2` the guarded loop runs on
+`<2 x double>` and the unguarded one stays scalar: `bench/reduce-recipe.ts`'s
+`reverse` row measures the guard at 3.6x on x86-64
+([the guide's figures](guide/language/simd.md#writing-loops-that-vectorise)).
+A forward loop needs no such guard: LLVM runs its vector body up to the
+shortest of the arrays' lengths, after a run-time check that they do not
+overlap, and leaves the bounds checks to the scalar loop that finishes it.
+
+<!-- cookbook:begin loop-guard-reverse -->
+```ts
+const double = (out: f64[], a: f64[]): void => {
+  const n = toI32(a.length)
+  if (toI32(out.length) < n) {
+    return
+  }
+  for (let i: i32 = n - 1; i >= 0; i--) {
+    out[i] = a[i] * 2
+  }
+}
+```
+
+```llvm
+%struct.nish_array = type { i64, i64, i8* }
+
+define internal void @double(%struct.nish_array* noundef nonnull align 8 dereferenceable(24) nocapture %out, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture %a) #0 {
+entry:
+  %n.addr = alloca i32, align 4
+  %i.addr = alloca i32, align 4
+  %0 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %a, i64 0, i32 0
+  %1 = load i64, i64* %0, align 8, !alias.scope !3, !noalias !4, !tbaa !10
+  %2 = trunc i64 %1 to i32
+  store i32 %2, i32* %n.addr, align 4
+  %3 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %out, i64 0, i32 0
+  %4 = load i64, i64* %3, align 8, !alias.scope !3, !noalias !4, !tbaa !10
+  %5 = trunc i64 %4 to i32
+  %6 = load i32, i32* %n.addr, align 4
+  %7 = icmp slt i32 %5, %6
+  br i1 %7, label %if.then, label %if.end
+
+if.then:
+  ret void
+
+if.end:
+  %8 = load i32, i32* %n.addr, align 4
+  %9 = sub nsw i32 %8, 1
+  store i32 %9, i32* %i.addr, align 4
+  %10 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %out, i64 0, i32 2
+  %11 = load i8*, i8** %10, align 8, !alias.scope !3, !noalias !4, !tbaa !11
+  %12 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %a, i64 0, i32 2
+  %13 = load i8*, i8** %12, align 8, !alias.scope !3, !noalias !4, !tbaa !11
+  br label %for.cond
+
+for.cond:
+  %14 = load i32, i32* %i.addr, align 4
+  %15 = icmp sge i32 %14, 0
+  br i1 %15, label %for.body, label %for.end
+
+for.body:
+  %16 = load i32, i32* %i.addr, align 4
+  %17 = sext i32 %16 to i64
+  %18 = load i32, i32* %i.addr, align 4
+  %19 = sext i32 %18 to i64
+  %20 = bitcast i8* %13 to double*
+  %21 = getelementptr inbounds double, double* %20, i64 %19
+  %22 = load double, double* %21, align 8, !alias.scope !4, !noalias !3, !tbaa !13
+  %23 = fmul double %22, 0x4000000000000000
+  %24 = bitcast i8* %11 to double*
+  %25 = getelementptr inbounds double, double* %24, i64 %17
+  store double %23, double* %25, align 8, !alias.scope !4, !noalias !3, !tbaa !13
+  br label %for.inc
+
+for.inc:
+  %26 = load i32, i32* %i.addr, align 4
+  %27 = sub nsw i32 %26, 1
+  store i32 %27, i32* %i.addr, align 4
+  br label %for.cond
+
+for.end:
+  ret void
+}
+
+attributes #0 = { nounwind willreturn "probe-stack"="inline-asm" }
+
+!llvm.module.flags = !{!14, !15, !16, !17, !18}
+!0 = !{!"nish array"}
+!1 = !{!"header", !0}
+!2 = !{!"elements", !0}
+!3 = !{!1}
+!4 = !{!2}
+!5 = !{!"nish TBAA"}
+!6 = !{!"omnipotent char", !5, i64 0}
+!7 = !{!"header i64", !6, i64 0}
+!8 = !{!"header ptr", !6, i64 0}
+!9 = !{!"array header", !7, i64 0, !7, i64 8, !8, i64 16}
+!10 = !{!9, !7, i64 0}
+!11 = !{!9, !8, i64 16}
+!12 = !{!"element double", !6, i64 0}
+!13 = !{!12, !12, i64 0}
+!14 = !{i32 8, !"cf-protection-branch", i32 1}
+!15 = !{i32 8, !"cf-protection-return", i32 1}
+!16 = !{i32 8, !"branch-target-enforcement", i32 1}
+!17 = !{i32 8, !"sign-return-address", i32 1}
+!18 = !{i32 4, !"probe-stack", !"inline-asm"}
+```
+<!-- cookbook:end loop-guard-reverse -->
+
 ### A computed index: proved by its range
 
 `r * 4 + c` is no local and no offset from one, so no guard on it is
