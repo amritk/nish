@@ -2,8 +2,8 @@
 // request's work without the program setting it: a handler parked on a 60 s
 // `sleep` under a fresh `ServeLimits` sees that sleep answer false, and
 // `cancelled()` true, 30 s after its task started, so it answers 503. The
-// client times it: removing the default lets the sleep run its 60 s and
-// answer "in time", and changing it moves the cancel out of the window.
+// client times it: with no default the answer comes no sooner than 40 s, and
+// a shorter default moves the cancel before 29.5 s.
 import { cancelled, readable, sleep, spawn } from "nish:async"
 import { NET_UNIX_STREAM, netClose, netLocalPort, netRead, netWrite, tcpListen, unixSocketPair } from "nish:net"
 import { monotonicNanos } from "nish:process"
