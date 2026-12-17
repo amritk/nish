@@ -1,0 +1,39 @@
+{
+  "allowSurvivors": [
+    {
+      "file": "std/crypto/chacha20poly1305.ts",
+      "line": 757,
+      "reason": "A QUIC payload is one packet's, inside a UDP datagram below 2^16 bytes, so no RFC 9001 input reaches the 2^31 - 17 bound. tests/run.js \"crypto: chacha20Poly1305Seal answers null on a plaintext longer than 2^31 - 17 bytes (--number-mode f64)\" pins the comparison in the IR."
+    },
+    {
+      "file": "std/crypto/chacha20poly1305.ts",
+      "line": 763,
+      "reason": "Equivalent: an array length is below 2^31, so it needs fewer than 2^25 blocks, and a counter of 0, 1 or 2 fits before 2^32 for every length."
+    },
+    {
+      "file": "std/crypto/chacha20poly1305.ts",
+      "line": 775,
+      "reason": "The surviving mutants are equivalent: k starts at len >= 0 and the loop ends at i = 16, where k = len + 16 = sealed.length, so i <= 16, k >= -1, k <= sealed.length and either || leave the 16 copies unchanged. SEAL-EMPTY kills k > 0 and k >= 1."
+    },
+    {
+      "file": "std/crypto/chacha20poly1305.ts",
+      "line": 779,
+      "reason": "The wipe clears the keystream state, which no output reads. tests/wipes/crypto.js pins chacha20Poly1305Seal's 6 wipes under -O2."
+    },
+    {
+      "file": "std/crypto/chacha20poly1305.ts",
+      "line": 780,
+      "reason": "The wipe clears the Poly1305 key, which no output reads. tests/wipes/crypto.js pins chacha20Poly1305Seal's 6 wipes under -O2."
+    },
+    {
+      "file": "std/crypto/chacha20poly1305.ts",
+      "line": 862,
+      "reason": "Equivalent: chacha20XorInto stops at the end of its 5-byte destination, so a count of 6 writes the same 5 bytes."
+    },
+    {
+      "file": "std/crypto/chacha20poly1305.ts",
+      "line": 863,
+      "reason": "The wipe clears the keystream state, which no output reads. tests/wipes/crypto.js pins chacha20HeaderMask's 2 wipes under -O2."
+    }
+  ]
+}
