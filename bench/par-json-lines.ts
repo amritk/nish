@@ -1,6 +1,6 @@
 // NDJSON decoded record by record: `n` records of mixed widths, each
-// `{"id":…,"qty":…,"cents":…,"ok":…}` with an id of 1 to 13 digits, cents of
-// 1 to 9 digits and 0 to 3 spaces around its tokens, drawn by a fixed-seed
+// `{"id":…,"qty":…,"cents":…,"ok":…}` with an id of up to 13 digits, cents of
+// up to 9 digits and 0 to 3 spaces of padding, drawn by a fixed-seed
 // 32-bit LCG from 4096 distinct records, of which one in 61 ends in CRLF and
 // one in 97 is malformed. Both sides find the records with nish/json-lines'
 // `jsonLineSpans` and decode each one with `decodeAt`, a top-level function
