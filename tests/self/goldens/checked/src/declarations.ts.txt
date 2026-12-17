@@ -76,11 +76,13 @@ import isForeignType from "./types" -> function @isForeignType
 import isHostType from "./types" -> function @isHostType
 import isNumeric from "./types" -> function @isNumeric
 import K_ARRAY from "./types" -> const K_ARRAY
+import T_CPTR from "./types" -> const T_CPTR
 import T_ERROR from "./types" -> const T_ERROR
 import T_I32 from "./types" -> const T_I32
 import T_STRING from "./types" -> const T_STRING
 import T_U64 from "./types" -> const T_U64
 import T_VOID from "./types" -> const T_VOID
+import TypeTable from "./types" -> struct TypeTable
 const ENTRY_MAIN_SYMBOL: string = "nish_main"
 const COUNTED_BY: string = "CountedBy"
 const COUNTED_BY_PLACE_MESSAGE: string = "`CountedBy` names the count of a buffer lent to C, so it is written only on a parameter of a `declare function`"
@@ -92,7 +94,7 @@ function isExported(node: Node): boolean -> @isExported [exported]
 function collectParams(ctx: CheckContext, sig: FunctionSig, list: Node, owner: i32, foreign: boolean): void -> @collectParams [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
-  escaping: owner
+  escaping: owner sig
   calls: CheckContext.error TypeTable.isOpaque TypeTable.stripNull collectOptional collectParamForm deferExportedLayout followsDefaultMessage functionParameterFormMessage functionTypeHereMessage isCompatOptional isForeignBuffer isFunctionParameter isSqliteSource isThreadsSource nameLiftedFeature nish_array_grow nish_panic_index nish_str_at nish_str_concat nish_str_eq nish_str_new refuseMixedForms rejectForeignPointer rejectOpaque rejectStoredMask resolveType
   pointer ctx: size=464 writesThrough=true captured=true passedTo=CheckContext.error#0 CheckContext.error#0 CheckContext.error#0 CheckContext.error#0 CheckContext.error#0 CheckContext.error#0 CheckContext.error#0 resolveType#1 CheckContext.error#0 CheckContext.error#0 rejectForeignPointer#0 rejectOpaque#0 rejectStoredMask#0 deferExportedLayout#0 isCompatOptional#0 collectOptional#0 collectParamForm#0 nameLiftedFeature#0 refuseMixedForms#0
   pointer sig: size=336 writesThrough=true captured=true passedTo=collectOptional#1 collectParamForm#1 refuseMixedForms#1
@@ -100,15 +102,14 @@ function collectParams(ctx: CheckContext, sig: FunctionSig, list: Node, owner: i
   stackSites=0 stackLocals=0
   local +3:14 param: Node (const)
   local +4:11 name: string (const)
-  callee +9:9 isFunctionParameter -> @isFunctionParameter
-  callee +13:9 CheckContext.error -> @CheckContext.error
-  callee +13:26 functionParameterFormMessage -> @functionParameterFormMessage
-  callee +15:9 CheckContext.error -> @CheckContext.error
-  callee +15:26 followsDefaultMessage -> @followsDefaultMessage
-  local +21:13 recordReader: boolean (const)
-  callee +22:9 isSqliteSource -> @isSqliteSource
-  callee +23:27 isThreadsSource -> @isThreadsSource
-  local +24:15 what: string (const)
+  callee +10:9 isFunctionParameter -> @isFunctionParameter
+  callee +14:9 CheckContext.error -> @CheckContext.error
+  callee +14:26 functionParameterFormMessage -> @functionParameterFormMessage
+  callee +16:9 CheckContext.error -> @CheckContext.error
+  callee +16:26 followsDefaultMessage -> @followsDefaultMessage
+  local +22:13 recordReader: boolean (const)
+  callee +23:9 isSqliteSource -> @isSqliteSource
+  callee +24:26 isThreadsSource -> @isThreadsSource
   callee +25:9 CheckContext.error -> @CheckContext.error
   callee +25:38 functionTypeHereMessage -> @functionTypeHereMessage
   callee +29:9 CheckContext.error -> @CheckContext.error
@@ -128,20 +129,21 @@ function collectParams(ctx: CheckContext, sig: FunctionSig, list: Node, owner: i
   local +78:9 duplicate: boolean (let)
   local +79:16 seen: string (const)
   callee +85:7 CheckContext.error -> @CheckContext.error
-  callee +89:7 rejectForeignPointer -> @rejectForeignPointer
-  callee +90:7 rejectOpaque -> @rejectOpaque
-  local +94:13 where: string (const)
-  callee +95:7 rejectStoredMask -> @rejectStoredMask
-  callee +99:38 TypeTable.isOpaque -> @TypeTable.isOpaque
-  callee +99:57 TypeTable.stripNull -> @TypeTable.stripNull
-  local +100:13 where: string (const)
-  callee +102:7 deferExportedLayout -> @deferExportedLayout
-  callee +104:9 isCompatOptional -> @isCompatOptional
-  callee +105:7 collectOptional -> @collectOptional
-  local +115:13 before: i32 (const)
-  callee +116:7 collectParamForm -> @collectParamForm
-  callee +117:7 nameLiftedFeature -> @nameLiftedFeature
-  callee +120:3 refuseMixedForms -> @refuseMixedForms
+  callee +93:41 TypeTable.stripNull -> @TypeTable.stripNull
+  callee +97:9 rejectForeignPointer -> @rejectForeignPointer
+  callee +99:7 rejectOpaque -> @rejectOpaque
+  local +103:13 where: string (const)
+  callee +104:7 rejectStoredMask -> @rejectStoredMask
+  callee +108:38 TypeTable.isOpaque -> @TypeTable.isOpaque
+  callee +108:57 TypeTable.stripNull -> @TypeTable.stripNull
+  local +109:13 where: string (const)
+  callee +111:7 deferExportedLayout -> @deferExportedLayout
+  callee +113:9 isCompatOptional -> @isCompatOptional
+  callee +114:7 collectOptional -> @collectOptional
+  local +124:13 before: i32 (const)
+  callee +125:7 collectParamForm -> @collectParamForm
+  callee +126:7 nameLiftedFeature -> @nameLiftedFeature
+  callee +129:3 refuseMixedForms -> @refuseMixedForms
 function collectParamForm(ctx: CheckContext, sig: FunctionSig, param: Node, type: i32, list: Node): void -> @collectParamForm
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
@@ -402,11 +404,22 @@ function refuseHostParameter(ctx: CheckContext, sig: FunctionSig, decl: Node, na
   callee +0:3 CheckContext.error -> @CheckContext.error
   callee +2:5 hostTypeProblem -> @hostTypeProblem
   callee +5:12 TypeTable.typeName -> @TypeTable.typeName
+function isCallbackSignature(table: TypeTable, type: i32): boolean -> @isCallbackSignature
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: type
+  calls: TypeTable.fnRefParamsOf TypeTable.fnRefResultOf isForeignType
+  pointer table: size=176 writesThrough=false captured=false passedTo=TypeTable.fnRefParamsOf#0 isForeignType#0 isForeignType#0 TypeTable.fnRefResultOf#0
+  stackSites=0 stackLocals=0
+  local +0:14 param: i32 (const)
+  callee +0:23 TypeTable.fnRefParamsOf -> @TypeTable.fnRefParamsOf
+  callee +1:30 isForeignType -> @isForeignType
+  callee +5:10 isForeignType -> @isForeignType
+  callee +5:31 TypeTable.fnRefResultOf -> @TypeTable.fnRefResultOf
 function checkForeignSignature(ctx: CheckContext, sig: FunctionSig, decl: Node, name: string): void -> @checkForeignSignature
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via CheckContext.error
   escaping: name
-  calls: CheckContext.error FunctionSig.body TypeTable.isOpaque TypeTable.isRanged TypeTable.kindOf TypeTable.refOf TypeTable.stripNull TypeTable.typeName checkCountedBuffers isForeignBuffer isForeignType layoutClass nish_panic_index nish_panic_overflow nish_str_concat nish_str_eq refuseForeignRange refuseMixedRun
+  calls: CheckContext.error FunctionSig.body TypeTable.isFnRef TypeTable.isOpaque TypeTable.isRanged TypeTable.kindOf TypeTable.refOf TypeTable.stripNull TypeTable.typeName checkCountedBuffers isCallbackSignature isForeignBuffer isForeignType layoutClass nish_panic_index nish_panic_overflow nish_str_concat nish_str_eq refuseForeignRange refuseMixedRun
   pointer ctx: size=464 writesThrough=true captured=false passedTo=CheckContext.error#0 CheckContext.error#0 refuseMixedRun#0 refuseForeignRange#0 CheckContext.error#0 CheckContext.error#0 checkCountedBuffers#0 CheckContext.error#0 refuseForeignRange#0 CheckContext.error#0
   pointer sig: size=336 writesThrough=false captured=false passedTo=FunctionSig.body#0 refuseMixedRun#1 checkCountedBuffers#1
   pointer decl: size=40 writesThrough=true captured=true passedTo=CheckContext.error#1 refuseMixedRun#2 refuseForeignRange#1 CheckContext.error#1 CheckContext.error#1 checkCountedBuffers#2
@@ -432,26 +445,28 @@ function checkForeignSignature(ctx: CheckContext, sig: FunctionSig, decl: Node, 
   callee +64:16 TypeTable.isRanged -> @TypeTable.isRanged
   callee +65:7 refuseForeignRange -> @refuseForeignRange
   callee +66:29 TypeTable.kindOf -> @TypeTable.kindOf
-  callee +69:17 isForeignType -> @isForeignType
-  callee +78:7 CheckContext.error -> @CheckContext.error
-  callee +80:82 TypeTable.typeName -> @TypeTable.typeName
-  callee +86:5 CheckContext.error -> @CheckContext.error
-  callee +91:3 checkCountedBuffers -> @checkCountedBuffers
-  callee +92:7 TypeTable.stripNull -> @TypeTable.stripNull
-  callee +99:7 TypeTable.isOpaque -> @TypeTable.isOpaque
-  callee +99:26 TypeTable.stripNull -> @TypeTable.stripNull
-  callee +104:7 layoutClass -> @layoutClass
-  callee +104:43 TypeTable.stripNull -> @TypeTable.stripNull
-  callee +107:5 CheckContext.error -> @CheckContext.error
-  callee +109:69 TypeTable.typeName -> @TypeTable.typeName
-  callee +109:162 TypeTable.typeName -> @TypeTable.typeName
-  callee +109:181 TypeTable.stripNull -> @TypeTable.stripNull
-  callee +111:14 TypeTable.isRanged -> @TypeTable.isRanged
-  callee +112:5 refuseForeignRange -> @refuseForeignRange
-  callee +113:15 isForeignType -> @isForeignType
-  local +114:11 spelled: string (const)
-  callee +114:21 TypeTable.typeName -> @TypeTable.typeName
-  callee +115:5 CheckContext.error -> @CheckContext.error
+  callee +69:29 TypeTable.isFnRef -> @TypeTable.isFnRef
+  callee +75:42 isCallbackSignature -> @isCallbackSignature
+  callee +79:17 isForeignType -> @isForeignType
+  callee +88:7 CheckContext.error -> @CheckContext.error
+  callee +90:82 TypeTable.typeName -> @TypeTable.typeName
+  callee +96:5 CheckContext.error -> @CheckContext.error
+  callee +101:3 checkCountedBuffers -> @checkCountedBuffers
+  callee +102:7 TypeTable.stripNull -> @TypeTable.stripNull
+  callee +109:7 TypeTable.isOpaque -> @TypeTable.isOpaque
+  callee +109:26 TypeTable.stripNull -> @TypeTable.stripNull
+  callee +114:7 layoutClass -> @layoutClass
+  callee +114:43 TypeTable.stripNull -> @TypeTable.stripNull
+  callee +117:5 CheckContext.error -> @CheckContext.error
+  callee +119:69 TypeTable.typeName -> @TypeTable.typeName
+  callee +119:162 TypeTable.typeName -> @TypeTable.typeName
+  callee +119:181 TypeTable.stripNull -> @TypeTable.stripNull
+  callee +121:14 TypeTable.isRanged -> @TypeTable.isRanged
+  callee +122:5 refuseForeignRange -> @refuseForeignRange
+  callee +123:15 isForeignType -> @isForeignType
+  local +124:11 spelled: string (const)
+  callee +124:21 TypeTable.typeName -> @TypeTable.typeName
+  callee +125:5 CheckContext.error -> @CheckContext.error
 function refuseMixedRun(ctx: CheckContext, sig: FunctionSig, decl: Node, name: string, i: i32, first: string, elem: i32): void -> @refuseMixedRun
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via CheckContext.error
@@ -578,3 +593,13 @@ function refuseDefaultImport(ctx: CheckContext, at: Node, name: string, specifie
   pointer at: size=40 writesThrough=false captured=false passedTo=CheckContext.error#1
   stackSites=0 stackLocals=0
   callee +0:3 CheckContext.error -> @CheckContext.error
+function reportCPtrParams(ctx: CheckContext): void -> @reportCPtrParams [exported]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via rejectForeignPointer
+  calls: FunctionSig.definedIn nish_panic_index rejectForeignPointer
+  pointer ctx: size=464 writesThrough=true captured=false passedTo=rejectForeignPointer#0
+  stackSites=0 stackLocals=0
+  local +0:9 sigs: FunctionSig[] (const)
+  local +1:12 i: i32 (let)
+  callee +2:30 FunctionSig.definedIn -> @FunctionSig.definedIn
+  callee +3:7 rejectForeignPointer -> @rejectForeignPointer

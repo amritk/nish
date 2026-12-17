@@ -2,7 +2,7 @@
 
 # NL2xxx\: the type checker
 
-The 868 codes of band 2. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
+The 874 codes of band 2. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
 
 ## NL2001
 
@@ -16566,4 +16566,52 @@ export const main = (): void => {
 
 ```log
 An arrow in a generic function's body is a new function for each set of type arguments, and a reference names one function: declare it as a top-level function and name it
+```
+
+## NL2877
+
+The message of an error contains:
+
+```log
+` as a callback: C is given the address of a top-level function named at the call, so declare the arrow as a function and name it
+```
+
+## NL2878
+
+The message of an error contains:
+
+```log
+`: C calls a callback with the arguments it passes and nothing else, so a callback has no environment; pass what it needs through C's own context pointer
+```
+
+## NL2879
+
+The message of an error contains:
+
+```log
+` takes a callback C calls with its own arguments, which have no receiver: name a top-level function
+```
+
+## NL2880
+
+The message of an error contains:
+
+```log
+` is generic or takes a function parameter, so it has a body for each instantiation and no one address for `declare function …
+```
+
+## NL2881
+
+The message of an error contains:
+
+```log
+` is given the address of the function named at the call, so a reference held in a variable or computed by an expression cannot be its callback; name the function itself
+```
+
+## NL2882
+
+The message of an error contains:
+
+```log
+…, and a callback a declared C function takes is never null, and its parameters are scalars or `CPtr` and its result one or `void`, which is all C passes a function pointer it calls
 ```

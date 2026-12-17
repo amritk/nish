@@ -392,7 +392,7 @@ function declaresFunction(scope: CheckedProgram, name: string): boolean -> @decl
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: name
   calls: CheckedProgram.importNamed CheckedProgram.template nish_str_eq
-  pointer scope: size=936 writesThrough=false captured=false passedTo=CheckedProgram.template#0 CheckedProgram.importNamed#0
+  pointer scope: size=968 writesThrough=false captured=false passedTo=CheckedProgram.template#0 CheckedProgram.importNamed#0
   stackSites=0 stackLocals=0
   callee +0:7 CheckedProgram.template -> @CheckedProgram.template
   local +3:9 imported: ImportBinding | null (const)

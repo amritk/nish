@@ -30,11 +30,17 @@ function map<string, string, (callee) => ...>(xs: readonly string[], f: void): s
   local +2:12 i: i32 (let)
   callee +3:14 (callee) => ... -> @lowerWideDispatcher$arrow2
 import Emitter from "./emit" -> struct Emitter
+import foreignExtended from "./emit" -> function @foreignExtended
 import emitPanicTail from "./emit-builtins" -> function @emitPanicTail
 import IRBlock from "./ir" -> struct IRBlock
 import IRFunction from "./ir" -> struct IRFunction
 import paramValue from "./ir" -> function @paramValue
+import Node from "./nodes" -> struct Node
+import unwrapParens from "./emit-util" -> function @unwrapParens
 import FunctionSig from "./program" -> struct FunctionSig
+import ABI_HOST from "./types" -> const ABI_HOST
+import T_VOID from "./types" -> const T_VOID
+import isWasmBuild from "./visibility" -> function @isWasmBuild
 import Array.prototype.map from "nish/array" -> generic function map
 const outsideSetMessage: string = "function reference holds a function outside its place's set"
 function emitTagCheck(emitter: Emitter, sig: FunctionSig): void -> @emitTagCheck [exported]
@@ -152,6 +158,79 @@ function withoutDbg(instr: string): string -> @withoutDbg
   calls: nish_panic_slice nish_str_index_of nish_str_index_of_from nish_str_new
   stackSites=0 stackLocals=0
   local +0:9 at: i32 (const)
+function callbackOf(emitter: Emitter, arg: Node): FunctionSig | null -> @callbackOf [exported]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_panic_index unwrapParens
+  pointer emitter: size=456 writesThrough=false captured=false
+  pointer arg: size=40 writesThrough=true captured=true passedTo=unwrapParens#0
+  stackSites=0 stackLocals=0
+  local +0:9 bare: Node (const)
+  callee +0:16 unwrapParens -> @unwrapParens
+  local +1:9 args: Node[] (const)
+  local +2:12 i: i32 (let)
+function otherThreadMessage(sig: FunctionSig): string -> @otherThreadMessage
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_panic_index nish_str_concat
+  pointer sig: size=336 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+function afterReturnMessage(sig: FunctionSig): string -> @afterReturnMessage
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_panic_index nish_str_concat
+  pointer sig: size=336 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+function callbackEntry(emitter: Emitter, sig: FunctionSig): string -> @callbackEntry [exported]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via IRModule.addGlobal
+  calls: Emitter.llvmAbi Emitter.stringConstant Emitter.useRuntime FunctionSig.resultAbi IRModule.addGlobal IRModule.addRawDefinition afterReturnMessage foreignExtended isWasmBuild nish_alloc_struct nish_array_grow nish_panic_index nish_str_concat nish_str_from_i32 otherThreadMessage
+  pointer emitter: size=456 writesThrough=false captured=false passedTo=Emitter.llvmAbi#0 Emitter.llvmAbi#0 Emitter.llvmAbi#0 Emitter.useRuntime#0 Emitter.stringConstant#0 Emitter.stringConstant#0 Emitter.llvmAbi#0
+  pointer sig: size=336 writesThrough=false captured=false passedTo=FunctionSig.resultAbi#0 otherThreadMessage#0 afterReturnMessage#0
+  stackSites=3 stackLocals=3
+  local +0:9 name: string (const)
+  local +1:9 tls: string (const)
+  callee +1:15 isWasmBuild -> @isWasmBuild
+  callee +2:3 IRModule.addGlobal -> @IRModule.addGlobal
+  callee +3:3 IRModule.addGlobal -> @IRModule.addGlobal
+  local +4:9 abi: i32 (const)
+  callee +4:15 FunctionSig.resultAbi -> @FunctionSig.resultAbi
+  local +5:9 params: string[] (const)
+  local +6:9 args: string[] (const)
+  local +7:12 i: i32 (let)
+  local +8:11 inner: string (const)
+  callee +8:19 Emitter.llvmAbi -> @Emitter.llvmAbi
+  callee +9:20 foreignExtended -> @foreignExtended
+  callee +9:36 Emitter.llvmAbi -> @Emitter.llvmAbi
+  local +12:9 result: string (const)
+  callee +12:18 Emitter.llvmAbi -> @Emitter.llvmAbi
+  local +13:9 panic: string (const)
+  callee +13:17 Emitter.useRuntime -> @Emitter.useRuntime
+  local +14:9 thread: string (const)
+  callee +14:18 Emitter.stringConstant -> @Emitter.stringConstant
+  callee +14:41 otherThreadMessage -> @otherThreadMessage
+  local +15:9 after: string (const)
+  callee +15:17 Emitter.stringConstant -> @Emitter.stringConstant
+  callee +15:40 afterReturnMessage -> @afterReturnMessage
+  local +16:9 call: string (const)
+  local +17:9 answer: string (const)
+  local +18:9 lines: string[] (const)
+  callee +19:35 foreignExtended -> @foreignExtended
+  callee +19:51 Emitter.llvmAbi -> @Emitter.llvmAbi
+  callee +38:3 IRModule.addRawDefinition -> @IRModule.addRawDefinition
+function countCallbacks(emitter: Emitter, sigs: FunctionSig[], delta: i32): void -> @countCallbacks [exported]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via IRFunction.emitValue
+  calls: IRFunction.emit IRFunction.emitValue nish_str_concat nish_str_from_i32
+  pointer emitter: size=456 writesThrough=false captured=false
+  pointer sigs: size=0 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 fn: IRFunction (const)
+  local +1:14 sig: FunctionSig (const)
+  local +2:11 depth: string (const)
+  local +3:11 was: string (const)
+  callee +3:17 IRFunction.emitValue -> @IRFunction.emitValue
+  local +4:11 now: string (const)
+  callee +4:17 IRFunction.emitValue -> @IRFunction.emitValue
+  callee +5:5 IRFunction.emit -> @IRFunction.emit
+  callee +6:5 IRFunction.emitValue -> @IRFunction.emitValue
 function (param) => ...(param: IRParam): string -> @lowerWideDispatcher$arrow0
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish_str_concat paramValue

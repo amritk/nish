@@ -50,6 +50,7 @@ import FLAG_REST from "./nodes" -> const FLAG_REST
 import Node from "./nodes" -> struct Node
 import StringSet from "./map" -> struct StringSet
 import ROOT_PACKAGE from "./packages" -> const ROOT_PACKAGE
+import unwrapParens from "./emit-util" -> function @unwrapParens
 const WIDE_SET: i32 = 8 [exported]
 function genericReferenceMessage(name: string): string -> @genericReferenceMessage
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
@@ -210,6 +211,82 @@ function functionReference(ctx: CheckContext, expr: Node): i32 -> @functionRefer
   callee -3:14 CheckContext.errorType -> @CheckContext.errorType
   callee -3:34 guardReferenceMessage -> @guardReferenceMessage
   callee +1:10 referenceTypeOf -> @referenceTypeOf
+function callbackArrowMessage(callee: string): string -> @callbackArrowMessage
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_str_concat
+  stackSites=0 stackLocals=0
+function callbackCaptureMessage(name: string, callee: string): string -> @callbackCaptureMessage
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_str_concat
+  stackSites=0 stackLocals=0
+function callbackMethodMessage(shown: string, callee: string): string -> @callbackMethodMessage
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_str_concat
+  stackSites=0 stackLocals=0
+function callbackTemplateMessage(name: string, callee: string): string -> @callbackTemplateMessage
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_str_concat
+  stackSites=0 stackLocals=0
+function callbackNamedMessage(shown: string, callee: string): string -> @callbackNamedMessage
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_str_concat
+  stackSites=0 stackLocals=0
+function checkCallbackArgument(ctx: CheckContext, arg: Node, scope: Scope, want: i32, callee: string): i32 -> @checkCallbackArgument [exported]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:3
+  escaping: callee want
+  calls: CheckContext.errorType CheckContext.signature CheckContext.template CheckContext.textOf FunctionBindings.get FunctionSig.foreign FunctionSig.isAsync FunctionSig.requiredArity FunctionSig.writtenArity Scope.lookup StringSet.constructor TypeTable.assignable asyncReferenceMessage callbackArrowMessage callbackCaptureMessage callbackMethodMessage callbackNamedMessage callbackTemplateMessage checkExpression declaredNames firstCapture foreignReferenceMessage guardReferenceMessage isGuardType nish_array_grow nish_panic_index nish_str_eq partialReferenceMessage referenceTypeOf unwrapParens
+  pointer ctx: size=464 writesThrough=true captured=true passedTo=CheckContext.errorType#0 CheckContext.errorType#0 checkExpression#0 CheckContext.errorType#0 CheckContext.textOf#0 checkExpression#0 CheckContext.errorType#0 CheckContext.textOf#0 CheckContext.template#0 CheckContext.errorType#0 CheckContext.signature#0 checkExpression#0 CheckContext.errorType#0 CheckContext.errorType#0 CheckContext.errorType#0 CheckContext.errorType#0
+  pointer arg: size=40 writesThrough=true captured=true passedTo=unwrapParens#0
+  pointer scope: size=56 writesThrough=true captured=true passedTo=firstCapture#2 checkExpression#2 Scope.lookup#0 checkExpression#2 checkExpression#2
+  stackSites=1 stackLocals=1
+  local -47:9 bare: Node (const)
+  callee -47:16 unwrapParens -> @unwrapParens
+  local -45:11 own: StringSet (const)
+  callee -45:17 new StringSet -> @StringSet.constructor
+  callee -44:5 declaredNames -> @declaredNames
+  local -43:11 captured: string (const)
+  callee -43:22 firstCapture -> @firstCapture
+  callee -41:14 CheckContext.errorType -> @CheckContext.errorType
+  callee -41:34 callbackCaptureMessage -> @callbackCaptureMessage
+  callee -39:12 CheckContext.errorType -> @CheckContext.errorType
+  callee -39:32 callbackArrowMessage -> @callbackArrowMessage
+  local -36:11 receiver: i32 (const)
+  callee -36:22 checkExpression -> @checkExpression
+  callee -32:12 CheckContext.errorType -> @CheckContext.errorType
+  callee -32:32 callbackMethodMessage -> @callbackMethodMessage
+  callee -32:54 CheckContext.textOf -> @CheckContext.textOf
+  callee -30:39 Scope.lookup -> @Scope.lookup
+  callee -30:75 FunctionBindings.get -> @FunctionBindings.get
+  local -29:11 got: i32 (const)
+  callee -29:17 checkExpression -> @checkExpression
+  callee -25:12 CheckContext.errorType -> @CheckContext.errorType
+  callee -25:32 callbackNamedMessage -> @callbackNamedMessage
+  callee -25:53 CheckContext.textOf -> @CheckContext.textOf
+  local -23:9 name: string (const)
+  callee -22:7 CheckContext.template -> @CheckContext.template
+  callee -21:12 CheckContext.errorType -> @CheckContext.errorType
+  callee -21:32 callbackTemplateMessage -> @callbackTemplateMessage
+  local -19:9 sig: FunctionSig | null (const)
+  callee -19:15 CheckContext.signature -> @CheckContext.signature
+  callee -17:12 checkExpression -> @checkExpression
+  callee -15:7 FunctionSig.foreign -> @FunctionSig.foreign
+  callee -14:12 CheckContext.errorType -> @CheckContext.errorType
+  callee -14:32 foreignReferenceMessage -> @foreignReferenceMessage
+  callee -12:7 FunctionSig.isAsync -> @FunctionSig.isAsync
+  callee -11:12 CheckContext.errorType -> @CheckContext.errorType
+  callee -11:32 asyncReferenceMessage -> @asyncReferenceMessage
+  callee -9:29 FunctionSig.requiredArity -> @FunctionSig.requiredArity
+  callee -9:51 FunctionSig.writtenArity -> @FunctionSig.writtenArity
+  callee -8:12 CheckContext.errorType -> @CheckContext.errorType
+  callee -8:32 partialReferenceMessage -> @partialReferenceMessage
+  local -6:14 param: i32 (const)
+  callee -5:9 isGuardType -> @isGuardType
+  callee -4:14 CheckContext.errorType -> @CheckContext.errorType
+  callee -4:34 guardReferenceMessage -> @guardReferenceMessage
+  local -1:9 type: i32 (const)
+  callee -1:16 referenceTypeOf -> @referenceTypeOf
+  callee +2:8 TypeTable.assignable -> @TypeTable.assignable
 function referenceTypeOf(table: TypeTable, sig: FunctionSig): i32 -> @referenceTypeOf [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via TypeTable.fnRefOf
@@ -327,7 +404,7 @@ function paramList(decl: Node): Node | null -> @paramList
 function refuseHostReferences(contexts: CheckContext[], mode: BuildMode): void -> @refuseHostReferences [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via CheckContext.error
-  calls: CheckContext.error FunctionSig.compileTimeOnly FunctionSig.definedIn FunctionSig.foreign FunctionSig.isCompileTime classesOf fieldNode holdsFnRef hostReferenceMessage hostVisible nish_panic_index nish_str_concat nish_str_eq paramList
+  calls: CheckContext.error FunctionSig.compileTimeOnly FunctionSig.definedIn FunctionSig.foreign FunctionSig.isCompileTime TypeTable.isFnRef classesOf fieldNode holdsFnRef hostReferenceMessage hostVisible nish_panic_index nish_str_concat nish_str_eq paramList
   pointer contexts: size=0 writesThrough=false captured=false
   pointer mode: size=4 writesThrough=false captured=false passedTo=hostVisible#0
   stackSites=1 stackLocals=1
@@ -350,29 +427,32 @@ function refuseHostReferences(contexts: CheckContext[], mode: BuildMode): void -
   local +22:11 i: i32 (let)
   callee +24:14 FunctionSig.isCompileTime -> @FunctionSig.isCompileTime
   local +25:17 at: Node (const)
-  callee +26:15 holdsFnRef -> @holdsFnRef
-  callee +27:13 CheckContext.error -> @CheckContext.error
-  callee +27:27 hostReferenceMessage -> @hostReferenceMessage
-  callee +29:11 classesOf -> @classesOf
-  callee +33:11 holdsFnRef -> @holdsFnRef
-  local +34:15 at: Node (const)
-  callee +38:9 CheckContext.error -> @CheckContext.error
-  callee +38:23 hostReferenceMessage -> @hostReferenceMessage
-  callee +40:7 classesOf -> @classesOf
-  local +44:7 k: i32 (let)
-  local +46:11 cls: i32 (const)
-  local +47:16 ctx: CheckContext (const)
-  local +48:18 info: StructInfo (const)
-  local +50:22 field: FieldInfo (const)
-  callee +51:13 classesOf -> @classesOf
-  local +58:14 ctx: CheckContext (const)
-  local +59:16 info: StructInfo (const)
-  local +62:13 everyLayout: boolean (const)
-  local +66:18 field: FieldInfo (const)
-  callee +67:13 holdsFnRef -> @holdsFnRef
-  callee +68:11 CheckContext.error -> @CheckContext.error
-  callee +69:13 fieldNode -> @fieldNode
-  callee +70:13 hostReferenceMessage -> @hostReferenceMessage
+  local +28:17 callback: boolean (const)
+  callee +28:28 FunctionSig.foreign -> @FunctionSig.foreign
+  callee +28:45 TypeTable.isFnRef -> @TypeTable.isFnRef
+  callee +29:28 holdsFnRef -> @holdsFnRef
+  callee +30:13 CheckContext.error -> @CheckContext.error
+  callee +30:27 hostReferenceMessage -> @hostReferenceMessage
+  callee +32:11 classesOf -> @classesOf
+  callee +36:11 holdsFnRef -> @holdsFnRef
+  local +37:15 at: Node (const)
+  callee +41:9 CheckContext.error -> @CheckContext.error
+  callee +41:23 hostReferenceMessage -> @hostReferenceMessage
+  callee +43:7 classesOf -> @classesOf
+  local +47:7 k: i32 (let)
+  local +49:11 cls: i32 (const)
+  local +50:16 ctx: CheckContext (const)
+  local +51:18 info: StructInfo (const)
+  local +53:22 field: FieldInfo (const)
+  callee +54:13 classesOf -> @classesOf
+  local +61:14 ctx: CheckContext (const)
+  local +62:16 info: StructInfo (const)
+  local +65:13 everyLayout: boolean (const)
+  local +69:18 field: FieldInfo (const)
+  callee +70:13 holdsFnRef -> @holdsFnRef
+  callee +71:11 CheckContext.error -> @CheckContext.error
+  callee +72:13 fieldNode -> @fieldNode
+  callee +73:13 hostReferenceMessage -> @hostReferenceMessage
 function fieldNode(info: StructInfo, name: string): Node -> @fieldNode
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false returnDeref=40
   calls: nish_panic_index nish_str_eq
