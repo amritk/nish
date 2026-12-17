@@ -27,11 +27,13 @@ it found it (`flat arena: 1000 nameserver lines and 1501 hosts lines allocate
 nothing`). The one allocation is the exported `dnsParseAddress`'s, sixteen
 bytes a call, as its documentation says; the file parsers do not call it.
 
-Only the program's own mistakes — a window outside its array, a port or ID that
+The program's own mistakes — a window outside its array, a port or ID that
 is not 16 bits, a query `dnsBuildQuery` did not write, a table or buffer it did
-not size — panic ([Panic sites](#panic-sites)). Four properties
-are recorded as accepted (DNS-1 to DNS-4); none is counted. The panics are not
-yet pinned by a fixture of their own ([Not pinned](#not-pinned)). The resolver
+not size — answer `DNS_ERR_ARGUMENT` (-20), or `false` from the parsers and
+`cancel`, since WP88 S6 ([Panic sites](#panic-sites)). The one explicit panic
+left, `DnsResolver`'s `maxLookups` range, is a caller contract the compiler
+checks at each call. Four properties
+are recorded as accepted (DNS-1 to DNS-4); none is counted. The resolver
 stage closes DNS-1's follow-up and fixed one Medium finding of its own, DNS-5.
 The fallback-and-timeout stage fixed two Low findings, DNS-6 and DNS-7. The Windows stage (WP79 S4) fixed one Medium finding, DNS-8, and records
 DNS-9 open.
@@ -212,7 +214,8 @@ server itself, which may reply slowly, truncate, refuse, loop its CNAMEs or
 drip a TCP reply a byte at a time. A win is an address the program did not ask
 for accepted as the answer, a lookup that never ends, state or an arena that
 grows with what the peer sends, or the caller's loop held inside the client.
-The program driving the core is trusted; its mistakes panic.
+The program driving the core is trusted; its mistakes answer
+`DNS_ERR_ARGUMENT` ([Panic sites](#panic-sites)).
 
 **Each property is pinned by a line of a fixture's `expected.out`.** The checks
 are `link/std_dns_resolver: exits with 0 and stdout matches expected.out` (the
@@ -394,10 +397,10 @@ sites the prover discharges:
 
 | File | Before | After | What is left |
 | --- | --- | --- | --- |
-| `std/net/dns-message.ts` | 80 | 4 | the four explicit panics on the caller's arguments |
-| `std/net/dns.ts` | 55 | 3 | three explicit panics (`tests/std-panics.json` counts `"panic": 3`); `crypto.getRandomValues`'s exit, gone since #2559, which now answers a `Result` the ID's draw handles (`tests/std-panics.json` no longer counts an `io-exit` in the file); the two read windows of `dnsClientReadDatagrams` and `dnsClientReadStream`, proven since WP88 S4 (below; the `dnsClientWrite` window, `sent < length <= output.length`, is proven since WP80 S2) |
-| `std/net/dns-resolver.ts` | 232 | 12 | eleven explicit panics; one overflow, gone since WP82 S9 (below) |
-| `std/net/dns-config.ts` | 117 | 21 | explicit panics on the caller's arguments |
+| `std/net/dns-message.ts` | 80 | 0 | none: the four explicit panics on the caller's arguments answer `DNS_ERR_ARGUMENT` since WP88 S6 |
+| `std/net/dns.ts` | 55 | 0 | none: the three explicit panics answer a code since WP88 S6 (`tests/std-panics.json` no longer lists the file); `crypto.getRandomValues`'s exit, gone since #2559, which now answers a `Result` the ID's draw handles (`tests/std-panics.json` no longer counts an `io-exit` in the file); the two read windows of `dnsClientReadDatagrams` and `dnsClientReadStream`, proven since WP88 S4 (below; the `dnsClientWrite` window, `sent < length <= output.length`, is proven since WP80 S2) |
+| `std/net/dns-resolver.ts` | 232 | 1 | the constructor's `maxLookups` range, a caller contract checked at each call; the other explicit panics answer `DNS_ERR_ARGUMENT` since WP88 S6; one overflow, gone since WP82 S9 (below) |
+| `std/net/dns-config.ts` | 117 | 0 | none: the explicit panics on the caller's arguments answer `false` or `DNS_ERR_ARGUMENT` since WP88 S6 |
 
 Each index the prover could not discharge got a guard on the line before it,
 written with literal bounds (a comment names the constant), since the prover
@@ -423,7 +426,8 @@ Explicit panics go from 14 to 21 in `dns-config.ts` and from 3 to 4 in
 `dns.ts`, 17 to 25 across the two; `dns-message.ts` and `dns-resolver.ts`
 keep theirs. Eleven are new, ten in `dns-config.ts` and one in `dns.ts`, and
 three are gone, each new one a guard on an argument only the caller can
-get wrong, which no byte of a reply or a file reaches:
+get wrong, which no byte of a reply or a file reaches (each answers a
+code since WP88 S6, [below](#the-callers-arguments-answer-a-code-wp88-s6)):
 
 - `dnsParseIpv4: out has no room for four bytes from at`, and
   `dnsParseIpv6: out is shorter than 16 bytes` at its two writes: the address
@@ -470,31 +474,43 @@ dnsClientReadStream: … taken out leaves that call's slice unproven` check, and
 `net_window_s4: std/net/dns.ts has no unproven slice on a net-call line`
 checks the module whole.
 
-## Not pinned
+## The caller's arguments answer a code (WP88 S6)
 
-The panics — `dnsBuildQuery: the id … is not 16 bits`,
-`dnsParseReply: the port … is not 16 bits`,
-`dnsParseReply: the query is not one dnsBuildQuery wrote`,
-`…: the length is outside the array`, `…: the window is outside the array`,
-`dnsParseAddress: at is outside out`, `dnsHostsFind`'s type, room and
-port, and the resolver's — `DnsResolver: … lookups is outside 1 to 64`,
-`DnsResolver.start: the port … is not 16 bits`, `DnsResolver.nextOutgoing: the
-id … is not 16 bits`, `… out, to or meta is too short`, `DnsResolver.receive:
-len is outside buf, or from is shorter than 18 bytes`,
-`DnsResolver.receiveStream: len is outside buf`, `DnsResolver.…: … is not a
-query`, `DnsResolver.result` and `cancel` for a lookup not in progress or an
-`out` with no room, `DnsClient: a token base of … is negative`,
-`DnsClient: … lookups is outside 1 to 64`,
-`DnsClient.ready: the token … is not the client's`, `resolveHost: out or
-ttls has no room for DNS_RESOLVE_MAX_ADDRESSES`, the address parsers'
-`dnsParseIpv4: out has no room for four bytes from at`, `dnsParseIpv6: out is
-shorter than 16 bytes` and `dnsParseAddress: parsed is shorter than 16 bytes`,
-and `dnsHostsFind: hosts is not a table dnsParseHosts filled` — are each a guard on the caller's arguments, reached by no byte of a
-reply or a file.
+Every explicit panic the four files kept on a caller's argument, listed above
+for WP82, answers since WP88 S6, so `fetch` and `examples/http-get-json.ts`
+build without `--allow-panics`. `dnsBuildQuery`, `dnsParseReply`,
+`dnsHostsFind`, `dnsLookupWith` and the `DnsResolver` methods that answer a
+code answer `DNS_ERR_ARGUMENT` (-20) for a window outside its array, a port or
+ID outside 0 to 65535, a query index or lookup handle not given out, or an
+`out` shorter than documented; the file parsers and `dnsParseAddress` answer
+`false` and leave the table as it was; `DnsResolver.cancel` and
+`DnsClient.cancel` answer `false` for a lookup not in progress, and
+`DnsClient.ready` ignores a token the client does not own. A `DnsClient` with
+a negative token base answers `DNS_ERR_ARGUMENT` from every `start` and opens
+no socket; it sizes its per-query arrays from `resolver.queries.length`, the
+array the resolver indexes, so the `maxLookups` panic it kept is gone with its
+cause. `tests/std-panics.json` lists none of the four files.
 
-A panic exits the program, so each needs a fixture of its own
-with an `expected.stderr`, as `std_url_window` is; these stages' fixtures do
-not include one. Their fixtures are a follow-up.
+Each answered arm is pinned by an `argument:` line of a fixture, and each line
+was checked to fail with its guard taken out: `link/std_dns_message`,
+`link/std_dns_config`, `link/std_dns_resolver` and `link/std_dns: exits with 0
+and stdout matches expected.out` (the ID, port, length and question guards of
+the codec; the literal, file and `dnsHostsFind` argument guards; `start`'s port,
+`nextOutgoing`'s ID, the query guard of `receive`, `receiveStream` and `fail`,
+`result`'s free-slot guard; the client's token base and `dnsLookupWith`'s room
+check).
+
+**Open, untested.** No test reaches these arms, each of which answers as
+its function's error answer does:
+
+- `dnsHostsFind`'s guards on a `DnsHosts` whose counts do not fit its own
+  arrays, which only a write to the table's fields gives.
+- Thirteen arms in `dns-config.ts` marked `Never taken` in the code, each a
+  window or count its module's own callers check first (the address parsers'
+  `at`, the line and word readers' windows, `dnsAddSearch`'s stored domain, the
+  `found` cap in `dnsHostsFind`). Two were checked by taking the guard out and
+  survived, `dnsParseIpv4`'s `at` and `dnsAddSearch`'s `last`, which is why they
+  are recorded here rather than counted as pinned.
 
 A forged reply from on the path, which sees the ID and the port, is not
 stopped by any check here: a stub resolver that does not validate DNSSEC trusts

@@ -6331,6 +6331,7 @@ function mediaTypeParam(m: MediaType, name: string): string | null -> @nish.medi
   local +4:7 k: i32 (let)
 module std/net/dns.ts [package nish]
 import DNS_ADDRESS_BYTES from "nish/net/dns-message" -> const DNS_ADDRESS_BYTES
+import DNS_ERR_ARGUMENT from "nish/net/dns-message" -> const DNS_ERR_ARGUMENT
 import DnsConfig from "nish/net/dns-config" -> struct DnsConfig
 import DnsHosts from "nish/net/dns-config" -> struct DnsHosts
 import dnsParseHosts from "nish/net/dns-config" -> function @nish.dnsParseHosts
@@ -6340,7 +6341,6 @@ import DNS_OUTGOING_MAX_BYTES from "nish/net/dns-resolver" -> const DNS_OUTGOING
 import DNS_RESOLVE_MAX_ADDRESSES from "nish/net/dns-resolver" -> const DNS_RESOLVE_MAX_ADDRESSES
 import DNS_RESOLVE_PENDING from "nish/net/dns-resolver" -> const DNS_RESOLVE_PENDING
 import DNS_RESOLVE_TIMEOUT from "nish/net/dns-resolver" -> const DNS_RESOLVE_TIMEOUT
-import DNS_RESOLVER_MAX_LOOKUPS from "nish/net/dns-resolver" -> const DNS_RESOLVER_MAX_LOOKUPS
 import DNS_SEND_TCP from "nish/net/dns-resolver" -> const DNS_SEND_TCP
 import DnsResolver from "nish/net/dns-resolver" -> struct DnsResolver
 import connectResult from "nish:net" -> builtin connectResult
@@ -6397,16 +6397,14 @@ struct DnsClient (class) size=128 align=8 exported
   method pump -> @nish.DnsClient.pump
   method nextOutgoing -> @nish.DnsClient.nextOutgoing
 function DnsClient.constructor(this: DnsClient, resolver: DnsResolver, loop: i32, tokenBase: i32): void -> @nish.DnsClient.constructor [exported constructor]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=true sharedWrite=false
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
   escaping: loop resolver tokenBase
-  calls: nish_array_grow nish_panic nish_str_concat nish_str_from_i32
+  calls: nish_array_grow
   pointer this: size=128 writesThrough=true captured=false
   pointer resolver: size=320 writesThrough=true captured=true
   stackSites=0 stackLocals=0
-  local +0:11 lookups: i32 (const)
-  local +4:11 slots: u16 (const)
-  local +5:11 n: i32 (const)
-  local +13:9 q: i32 (let)
+  local +0:11 n: i32 (const)
+  local +8:9 q: i32 (let)
 function DnsClient.tokens(this: DnsClient): i32 -> @nish.DnsClient.tokens [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer this: size=128 writesThrough=false captured=false
@@ -6419,7 +6417,7 @@ function DnsClient.owns(this: DnsClient, token: i32): boolean -> @nish.DnsClient
   local +0:11 q: i64 (const)
   callee +1:32 DnsClient.tokens -> @nish.DnsClient.tokens
 function DnsClient.start(this: DnsClient, name: string, port: i32, nowNanos: i64): i32 -> @nish.DnsClient.start [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.DnsResolver.start
   escaping: name nowNanos port
   calls: nish.DnsClient.pump nish.DnsResolver.start
@@ -6429,7 +6427,7 @@ function DnsClient.start(this: DnsClient, name: string, port: i32, nowNanos: i64
   callee +0:25 DnsResolver.start -> @nish.DnsResolver.start
   callee +1:5 DnsClient.pump -> @nish.DnsClient.pump
 function DnsClient.result(this: DnsClient, lookup: i32, out: u8[], ttls: i32[]): i32 -> @nish.DnsClient.result [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.DnsResolver.result
   escaping: lookup
   calls: nish.DnsResolver.result
@@ -6438,17 +6436,18 @@ function DnsClient.result(this: DnsClient, lookup: i32, out: u8[], ttls: i32[]):
   pointer ttls: size=0 writesThrough=true captured=false passedTo=nish.DnsResolver.result#3
   stackSites=0 stackLocals=0
   callee +0:12 DnsResolver.result -> @nish.DnsResolver.result
-function DnsClient.cancel(this: DnsClient, lookup: i32, nowNanos: i64): void -> @nish.DnsClient.cancel [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+function DnsClient.cancel(this: DnsClient, lookup: i32, nowNanos: i64): boolean -> @nish.DnsClient.cancel [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.DnsResolver.cancel
   escaping: lookup nowNanos
   calls: nish.DnsClient.pump nish.DnsResolver.cancel
   pointer this: size=128 writesThrough=true captured=false passedTo=nish.DnsClient.pump#0
   stackSites=0 stackLocals=0
-  callee +0:5 DnsResolver.cancel -> @nish.DnsResolver.cancel
+  local +0:11 ended: boolean (const)
+  callee +0:28 DnsResolver.cancel -> @nish.DnsResolver.cancel
   callee +1:5 DnsClient.pump -> @nish.DnsClient.pump
 function DnsClient.settle(this: DnsClient, lookup: i32, nowNanos: i64): boolean -> @nish.DnsClient.settle [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.DnsResolver.settle
   escaping: lookup nowNanos
   calls: nish.DnsClient.pump nish.DnsResolver.settle
@@ -6458,10 +6457,10 @@ function DnsClient.settle(this: DnsClient, lookup: i32, nowNanos: i64): boolean 
   callee +0:27 DnsResolver.settle -> @nish.DnsResolver.settle
   callee +1:5 DnsClient.pump -> @nish.DnsClient.pump
 function DnsClient.ready(this: DnsClient, token: i32, events: i32, nowNanos: i64): void -> @nish.DnsClient.ready [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.dnsClientReadDatagrams
   escaping: nowNanos
-  calls: nish.DnsClient.pump nish.dnsClientReadDatagrams nish.dnsClientReadStream nish.dnsClientWrite nish_arena_mark nish_arena_release nish_panic nish_str_concat nish_str_from_i32
+  calls: nish.DnsClient.pump nish.dnsClientReadDatagrams nish.dnsClientReadStream nish.dnsClientWrite
   pointer this: size=128 writesThrough=true captured=false passedTo=nish.dnsClientReadDatagrams#0 nish.dnsClientWrite#0 nish.dnsClientReadStream#0 nish.DnsClient.pump#0
   stackSites=0 stackLocals=0
   local +0:11 fds: i32[] (const)
@@ -6475,7 +6474,7 @@ function DnsClient.ready(this: DnsClient, token: i32, events: i32, nowNanos: i64
   callee +17:7 dnsClientReadStream -> @nish.dnsClientReadStream
   callee +19:5 DnsClient.pump -> @nish.DnsClient.pump
 function DnsClient.tick(this: DnsClient, nowNanos: i64): void -> @nish.DnsClient.tick [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.DnsResolver.tick
   escaping: nowNanos
   calls: nish.DnsClient.pump nish.DnsResolver.tick
@@ -6494,7 +6493,7 @@ function DnsClient.timeoutMs(this: DnsClient, nowNanos: i64, ownMs: i32): i32 ->
   local +4:9 wait: i64 (let)
   local +8:13 gap: u64 (const)
 function DnsClient.pump(this: DnsClient, nowNanos: i64): void -> @nish.DnsClient.pump [exported method]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.DnsClient.nextOutgoing
   escaping: nowNanos
   calls: nish.DnsClient.nextOutgoing nish.DnsResolver.fail nish.dnsClientClose nish.dnsClientOpenTcp nish.dnsClientSendUdp
@@ -6510,7 +6509,7 @@ function DnsClient.pump(this: DnsClient, nowNanos: i64): void -> @nish.DnsClient
   callee +16:11 dnsClientSendUdp -> @nish.dnsClientSendUdp
   callee +19:11 DnsClient.nextOutgoing -> @nish.DnsClient.nextOutgoing
 function DnsClient.nextOutgoing(this: DnsClient): i32 -> @nish.DnsClient.nextOutgoing [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   calls: nish.DnsResolver.nextOutgoing nish_random_fill
   pointer this: size=128 writesThrough=true captured=false
@@ -6530,7 +6529,7 @@ function dnsClientClose(c: DnsClient, q: i32): void -> @nish.dnsClientClose
   local -7:9 fdState: i32[] (const)
   local -3:9 fd: i32 (const)
 function dnsClientFail(c: DnsClient, q: i32, nowNanos: i64): void -> @nish.dnsClientFail
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
   escaping: nowNanos q
   calls: nish.DnsResolver.fail nish.dnsClientClose nish.dnsClientCount
@@ -6564,7 +6563,7 @@ function dnsClientWatch(c: DnsClient, q: i32, fd: i32, events: i32, modify: bool
   stackSites=0 stackLocals=0
   local +0:9 token: i64 (const)
 function dnsClientSendUdp(c: DnsClient, q: i32, nowNanos: i64): void -> @nish.dnsClientSendUdp
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
   escaping: nowNanos q
   calls: nish.dnsClientCount nish.dnsClientFail nish.dnsClientIsV4 nish.dnsClientTake nish.dnsClientWatch nish_net_close nish_panic_slice nish_udp_bind nish_udp_send_to
@@ -6581,7 +6580,7 @@ function dnsClientSendUdp(c: DnsClient, q: i32, nowNanos: i64): void -> @nish.dn
   callee +14:6 dnsClientWatch -> @nish.dnsClientWatch
   callee +16:5 dnsClientFail -> @nish.dnsClientFail
 function dnsClientOpenTcp(c: DnsClient, q: i32, nowNanos: i64): void -> @nish.dnsClientOpenTcp
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
   escaping: nowNanos q
   calls: nish.dnsClientCount nish.dnsClientFail nish.dnsClientTake nish.dnsClientWatch nish_net_close nish_tcp_connect
@@ -6604,7 +6603,7 @@ function dnsClientOpenTcp(c: DnsClient, q: i32, nowNanos: i64): void -> @nish.dn
   callee +27:8 dnsClientWatch -> @nish.dnsClientWatch
   callee +28:5 dnsClientFail -> @nish.dnsClientFail
 function dnsClientReadDatagrams(c: DnsClient, q: i32, fd: i32, nowNanos: i64): void -> @nish.dnsClientReadDatagrams
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:20
   escaping: nowNanos q
   calls: nish.DnsClient.pump nish.DnsResolver.receive nish_panic_slice nish_udp_recv_from
@@ -6616,7 +6615,7 @@ function dnsClientReadDatagrams(c: DnsClient, q: i32, fd: i32, nowNanos: i64): v
   callee +5:5 DnsResolver.receive -> @nish.DnsResolver.receive
   callee +6:5 DnsClient.pump -> @nish.DnsClient.pump
 function dnsClientWrite(c: DnsClient, q: i32, fd: i32, nowNanos: i64): void -> @nish.dnsClientWrite
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   escaping: fd nowNanos q
   calls: nish.dnsClientFail nish.dnsClientWatch nish_connect_result nish_net_write nish_panic_slice
@@ -6638,7 +6637,7 @@ function dnsClientWrite(c: DnsClient, q: i32, fd: i32, nowNanos: i64): void -> @
   callee +7:8 dnsClientWatch -> @nish.dnsClientWatch
   callee +8:5 dnsClientFail -> @nish.dnsClientFail
 function dnsClientReadStream(c: DnsClient, q: i32, fd: i32, hungUp: boolean, nowNanos: i64): void -> @nish.dnsClientReadStream
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:20
   escaping: nowNanos q
   calls: nish.DnsClient.pump nish.DnsResolver.receiveStream nish.dnsClientFail nish_net_read nish_panic_slice
@@ -6683,7 +6682,7 @@ function dnsLookupWith(config: DnsConfig, hosts: DnsHosts | null, name: string, 
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish_poll_create
   escaping: name port
-  calls: nish.DnsClient.cancel nish.DnsClient.constructor nish.DnsClient.owns nish.DnsClient.ready nish.DnsClient.result nish.DnsClient.settle nish.DnsClient.start nish.DnsClient.tick nish.DnsClient.timeoutMs nish.DnsResolver.constructor nish_alloc_struct nish_monotonic_nanos nish_net_close nish_panic nish_poll_create nish_poll_wait
+  calls: nish.DnsClient.cancel nish.DnsClient.constructor nish.DnsClient.owns nish.DnsClient.ready nish.DnsClient.result nish.DnsClient.settle nish.DnsClient.start nish.DnsClient.tick nish.DnsClient.timeoutMs nish.DnsResolver.constructor nish_alloc_struct nish_monotonic_nanos nish_net_close nish_poll_create nish_poll_wait
   pointer config: size=72 writesThrough=true captured=true passedTo=nish.DnsResolver.constructor#1
   pointer hosts: size=72 writesThrough=true captured=true passedTo=nish.DnsResolver.constructor#2
   pointer out: size=0 writesThrough=true captured=false passedTo=nish.DnsClient.result#2 nish.DnsClient.result#2 nish.DnsClient.result#2
@@ -6754,6 +6753,7 @@ const DNS_ERR_LABEL_TYPE: i32 = -16 [exported]
 const DNS_ERR_RDLENGTH: i32 = -17 [exported]
 const DNS_ERR_RDATA: i32 = -18 [exported]
 const DNS_ERR_RCODE: i32 = -19 [exported]
+const DNS_ERR_ARGUMENT: i32 = -20 [exported]
 const DNS_HEADER_BYTES: i32 = 12
 const DNS_FLAG_QR: i32 = 32768
 const DNS_FLAG_TC: i32 = 512
@@ -6775,9 +6775,8 @@ function DnsReply.constructor(this: DnsReply): void -> @nish.DnsReply.constructo
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
   pointer this: size=56 writesThrough=true captured=false
   stackSites=0 stackLocals=0
-function dnsCheckLength(bytes: u8[], len: i32, who: string): void -> @nish.dnsCheckLength
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=false
-  calls: nish_arena_mark nish_arena_release nish_panic nish_str_concat
+function dnsLengthFits(bytes: u8[], len: i32): boolean -> @nish.dnsLengthFits
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer bytes: size=0 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function dnsBe16(hi: u8, lo: u8): u16 -> @nish.dnsBe16
@@ -6788,9 +6787,8 @@ function dnsLower(b: i32): i32 -> @nish.dnsLower
   escaping: b
   stackSites=0 stackLocals=0
 function dnsBuildQuery(out: u8[], id: i32, name: string, qtype: i32): i32 -> @nish.dnsBuildQuery [exported]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
-  calls: nish_arena_mark nish_arena_release nish_panic nish_str_concat nish_str_from_i32
   pointer out: size=0 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local -18:7 n: i32 (let)
@@ -6865,56 +6863,57 @@ function dnsKeepAddress(msg: u8[], at: i32, size: i32, port: i32, ttl: i32, repl
   local +14:11 from: i32 (const)
   local +18:11 to: i32 (const)
 function dnsParseReply(msg: u8[], len: i32, query: u8[], queryLen: i32, port: i32, reply: DnsReply): i32 -> @nish.dnsParseReply [exported]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
   escaping: len port queryLen
-  calls: nish.dnsBe16 nish.dnsCheckLength nish.dnsCopyName nish.dnsKeepAddress nish.dnsReadName nish.dnsSameName nish_arena_mark nish_arena_release nish_panic nish_str_concat nish_str_from_i32
-  pointer msg: size=0 writesThrough=true captured=false passedTo=nish.dnsCheckLength#0 nish.dnsReadName#0 nish.dnsReadName#0 nish.dnsReadName#0 nish.dnsKeepAddress#0
-  pointer query: size=0 writesThrough=true captured=false passedTo=nish.dnsCheckLength#0 nish.dnsReadName#0
+  calls: nish.dnsBe16 nish.dnsCopyName nish.dnsKeepAddress nish.dnsLengthFits nish.dnsReadName nish.dnsSameName
+  pointer msg: size=0 writesThrough=true captured=false passedTo=nish.dnsLengthFits#0 nish.dnsReadName#0 nish.dnsReadName#0 nish.dnsReadName#0 nish.dnsKeepAddress#0
+  pointer query: size=0 writesThrough=true captured=false passedTo=nish.dnsLengthFits#0 nish.dnsReadName#0
   pointer reply: size=56 writesThrough=true captured=false passedTo=nish.dnsKeepAddress#5
   stackSites=0 stackLocals=0
-  callee -5:3 dnsCheckLength -> @nish.dnsCheckLength
-  callee -4:3 dnsCheckLength -> @nish.dnsCheckLength
-  local +9:9 flags: i32 (const)
-  callee +9:28 dnsBe16 -> @nish.dnsBe16
-  callee +16:52 dnsBe16 -> @nish.dnsBe16
-  callee +16:80 dnsBe16 -> @nish.dnsBe16
-  callee +19:7 dnsBe16 -> @nish.dnsBe16
-  local +22:9 asked: i32 (const)
-  callee +22:22 dnsReadName -> @nish.dnsReadName
-  local +27:9 named: i32 (const)
-  callee +27:22 dnsReadName -> @nish.dnsReadName
-  callee +36:6 dnsSameName -> @nish.dnsSameName
-  local +44:9 qtype: i32 (const)
-  callee +44:28 dnsBe16 -> @nish.dnsBe16
-  local +46:9 rcode: i32 (const)
-  local +56:7 pos: i32 (let)
-  local +57:9 answers: i32 (const)
-  callee +57:30 dnsBe16 -> @nish.dnsBe16
-  local +58:9 records: i32 (const)
-  callee +58:40 dnsBe16 -> @nish.dnsBe16
-  callee +58:73 dnsBe16 -> @nish.dnsBe16
-  local +65:7 dropped: i32 (let)
-  local +66:7 i: i32 (let)
-  local +68:11 fixed: i32 (const)
-  callee +68:24 dnsReadName -> @nish.dnsReadName
-  local +75:11 type: i32 (const)
-  callee +75:29 dnsBe16 -> @nish.dnsBe16
-  local +76:11 klass: i32 (const)
-  callee +76:30 dnsBe16 -> @nish.dnsBe16
-  local +77:11 ttlBits: u32 (const)
-  local +82:11 rawTtl: i32 (const)
-  local +83:11 size: i32 (const)
-  callee +83:29 dnsBe16 -> @nish.dnsBe16
-  local +84:11 data: i32 (const)
-  callee +92:11 dnsSameName -> @nish.dnsSameName
-  local +94:17 target: i32 (const)
-  callee +94:31 dnsReadName -> @nish.dnsReadName
-  callee +101:11 dnsCopyName -> @nish.dnsCopyName
-  callee +102:39 dnsKeepAddress -> @nish.dnsKeepAddress
+  callee +4:8 dnsLengthFits -> @nish.dnsLengthFits
+  callee +4:36 dnsLengthFits -> @nish.dnsLengthFits
+  local +12:9 flags: i32 (const)
+  callee +12:28 dnsBe16 -> @nish.dnsBe16
+  callee +19:52 dnsBe16 -> @nish.dnsBe16
+  callee +19:80 dnsBe16 -> @nish.dnsBe16
+  callee +22:7 dnsBe16 -> @nish.dnsBe16
+  local +25:9 asked: i32 (const)
+  callee +25:22 dnsReadName -> @nish.dnsReadName
+  local +30:9 named: i32 (const)
+  callee +30:22 dnsReadName -> @nish.dnsReadName
+  callee +39:6 dnsSameName -> @nish.dnsSameName
+  local +47:9 qtype: i32 (const)
+  callee +47:28 dnsBe16 -> @nish.dnsBe16
+  local +49:9 rcode: i32 (const)
+  local +59:7 pos: i32 (let)
+  local +60:9 answers: i32 (const)
+  callee +60:30 dnsBe16 -> @nish.dnsBe16
+  local +61:9 records: i32 (const)
+  callee +61:40 dnsBe16 -> @nish.dnsBe16
+  callee +61:73 dnsBe16 -> @nish.dnsBe16
+  local +68:7 dropped: i32 (let)
+  local +69:7 i: i32 (let)
+  local +71:11 fixed: i32 (const)
+  callee +71:24 dnsReadName -> @nish.dnsReadName
+  local +78:11 type: i32 (const)
+  callee +78:29 dnsBe16 -> @nish.dnsBe16
+  local +79:11 klass: i32 (const)
+  callee +79:30 dnsBe16 -> @nish.dnsBe16
+  local +80:11 ttlBits: u32 (const)
+  local +85:11 rawTtl: i32 (const)
+  local +86:11 size: i32 (const)
+  callee +86:29 dnsBe16 -> @nish.dnsBe16
+  local +87:11 data: i32 (const)
+  callee +95:11 dnsSameName -> @nish.dnsSameName
+  local +97:17 target: i32 (const)
+  callee +97:31 dnsReadName -> @nish.dnsReadName
+  callee +104:11 dnsCopyName -> @nish.dnsCopyName
+  callee +105:39 dnsKeepAddress -> @nish.dnsKeepAddress
 module std/net/dns-config.ts [package nish]
 import setU16BE from "nish/bytes" -> function @nish.setU16BE
 import DNS_ADDRESS_BYTES from "nish/net/dns-message" -> const DNS_ADDRESS_BYTES
+import DNS_ERR_ARGUMENT from "nish/net/dns-message" -> const DNS_ERR_ARGUMENT
 import DNS_TYPE_A from "nish/net/dns-message" -> const DNS_TYPE_A
 import DNS_TYPE_AAAA from "nish/net/dns-message" -> const DNS_TYPE_AAAA
 const DNS_MAX_SERVERS: i32 = 3 [exported]
@@ -6977,10 +6976,6 @@ function DnsHosts.constructor(this: DnsHosts): void -> @nish.DnsHosts.constructo
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
   pointer this: size=72 writesThrough=true captured=false
   stackSites=0 stackLocals=0
-function dnsConfigCheckWindow(size: i32, from: i32, to: i32, who: string): void -> @nish.dnsConfigCheckWindow
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=false
-  calls: nish_arena_mark nish_arena_release nish_panic nish_str_concat
-  stackSites=0 stackLocals=0
 function dnsCount(n: i32): i32 -> @nish.dnsCount
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: n
@@ -6992,10 +6987,9 @@ function dnsHexValue(b: i32): i32 -> @nish.dnsHexValue
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0
 function dnsParseIpv4(b: u8[], from: i32, to: i32, out: u8[], at: i32): boolean -> @nish.dnsParseIpv4
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: from
-  calls: nish_panic
   pointer b: size=0 writesThrough=false captured=false
   pointer out: size=0 writesThrough=true captured=false
   stackSites=0 stackLocals=0
@@ -7005,10 +6999,10 @@ function dnsParseIpv4(b: u8[], from: i32, to: i32, out: u8[], at: i32): boolean 
   local -11:9 value: i32 (let)
   local -5:11 digits: i32 (const)
 function dnsParseIpv6(b: u8[], from: i32, to: i32, out: u8[]): boolean -> @nish.dnsParseIpv6
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: from to
-  calls: nish.dnsHexValue nish.dnsParseIpv4 nish_panic
+  calls: nish.dnsHexValue nish.dnsParseIpv4
   pointer b: size=0 writesThrough=false captured=false passedTo=nish.dnsParseIpv4#0
   pointer out: size=0 writesThrough=true captured=false passedTo=nish.dnsParseIpv4#3
   stackSites=0 stackLocals=0
@@ -7025,7 +7019,7 @@ function dnsParseIpv6(b: u8[], from: i32, to: i32, out: u8[]): boolean -> @nish.
   local +32:7 k: i32 (let)
   local +34:11 src: i32 (const)
 function dnsParseAddress(b: u8[], off: i32, len: i32, out: u8[], at: i32, port: i32): boolean -> @nish.dnsParseAddress [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.dnsParseAddressVia
   escaping: at off port
   calls: nish.dnsParseAddressVia
@@ -7034,10 +7028,10 @@ function dnsParseAddress(b: u8[], off: i32, len: i32, out: u8[], at: i32, port: 
   stackSites=1 stackLocals=0
   callee +0:3 dnsParseAddressVia -> @nish.dnsParseAddressVia
 function dnsParseAddressVia(b: u8[], from: i32, to: i32, out: u8[], at: i32, port: i32, parsed: u8[]): boolean -> @nish.dnsParseAddressVia
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   escaping: at from to
-  calls: nish.dnsParseIpv4 nish.dnsParseIpv6 nish.setU16BE nish_arena_mark nish_arena_release nish_panic nish_str_concat nish_str_from_i32
+  calls: nish.dnsParseIpv4 nish.dnsParseIpv6 nish.setU16BE
   pointer b: size=0 writesThrough=false captured=false passedTo=nish.dnsParseIpv4#0 nish.dnsParseIpv6#0
   pointer out: size=0 writesThrough=true captured=false passedTo=nish.setU16BE#0
   pointer parsed: size=0 writesThrough=true captured=false passedTo=nish.dnsParseIpv4#3 nish.dnsParseIpv6#3
@@ -7054,26 +7048,22 @@ function dnsParseAddressVia(b: u8[], from: i32, to: i32, out: u8[], at: i32, por
   local +23:9 portBits: u16 (const)
   callee +27:3 setU16BE -> @nish.setU16BE
 function dnsWordIs(b: u8[], from: i32, to: i32, word: string): boolean -> @nish.dnsWordIs
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
-  escaping: from to
-  calls: nish.dnsConfigCheckWindow
+  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: from
   pointer b: size=0 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-  callee +0:5 dnsConfigCheckWindow -> @nish.dnsConfigCheckWindow
-  local +3:9 n: i32 (const)
-  local +7:7 i: i32 (let)
-  local +8:7 k: i32 (let)
+  local +0:9 n: i32 (const)
+  local +4:7 i: i32 (let)
+  local +5:7 k: i32 (let)
 function dnsCommentCut(b: u8[], from: i32, to: i32): i32 -> @nish.dnsCommentCut
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: from
-  calls: nish_panic
   pointer b: size=0 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:7 i: i32 (let)
 function dnsOption(b: u8[], from: i32, to: i32, prefix: string, low: i32, high: i32, fallback: i32): i32 -> @nish.dnsOption
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: fallback from high low
-  calls: nish_panic
   pointer b: size=0 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 n: i32 (const)
@@ -7082,45 +7072,38 @@ function dnsOption(b: u8[], from: i32, to: i32, prefix: string, low: i32, high: 
   local +13:7 value: i32 (let)
   local +15:11 d: i32 (const)
 function dnsAddSearch(b: u8[], from: i32, to: i32, config: DnsConfig): void -> @nish.dnsAddSearch
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: +0:5
-  escaping: from to
-  calls: nish.dnsConfigCheckWindow nish.dnsCount
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:7
+  escaping: from
+  calls: nish.dnsCount
   pointer b: size=0 writesThrough=false captured=false
   pointer config: size=72 writesThrough=true captured=false
   stackSites=0 stackLocals=0
-  callee -38:5 dnsConfigCheckWindow -> @nish.dnsConfigCheckWindow
-  local -35:7 n: i32 (let)
-  local -34:9 lastByte: i32 (const)
-  local -30:9 search: u8[] (const)
-  local -29:9 starts: i32[] (const)
-  local -28:9 lengths: i32[] (const)
-  local -27:9 size: i32 (const)
-  local -26:9 count: i32 (const)
-  callee -23:5 dnsConfigCheckWindow -> @nish.dnsConfigCheckWindow
-  local -20:7 used: i32 (let)
-  local -18:11 last: i32 (const)
-  callee -16:7 dnsConfigCheckWindow -> @nish.dnsConfigCheckWindow
-  callee -15:7 dnsConfigCheckWindow -> @nish.dnsConfigCheckWindow
-  local -12:11 s: i32 (const)
-  local -11:11 l: i32 (const)
-  callee -7:7 dnsConfigCheckWindow -> @nish.dnsConfigCheckWindow
-  callee +0:28 dnsCount -> @nish.dnsCount
-  callee +5:5 dnsConfigCheckWindow -> @nish.dnsConfigCheckWindow
-  callee +6:5 dnsConfigCheckWindow -> @nish.dnsConfigCheckWindow
-  callee +7:5 dnsConfigCheckWindow -> @nish.dnsConfigCheckWindow
-  local +10:7 p: i32 (let)
-  local +11:7 k: i32 (let)
-  local +13:11 c: i32 (const)
+  local -19:7 n: i32 (let)
+  local -18:9 lastByte: i32 (const)
+  local -14:9 search: u8[] (const)
+  local -13:9 starts: i32[] (const)
+  local -12:9 lengths: i32[] (const)
+  local -11:9 size: i32 (const)
+  local -10:9 count: i32 (const)
+  local -5:7 used: i32 (let)
+  local -3:11 last: i32 (const)
+  callee +0:30 dnsCount -> @nish.dnsCount
+  local +3:11 s: i32 (const)
+  local +4:11 l: i32 (const)
+  callee +14:28 dnsCount -> @nish.dnsCount
+  callee +19:28 dnsCount -> @nish.dnsCount
+  local +22:7 p: i32 (let)
+  local +23:7 k: i32 (let)
+  local +25:11 c: i32 (const)
 function dnsResolvLine(b: u8[], from: i32, to: i32, config: DnsConfig): void -> @nish.dnsResolvLine
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
-  escaping: from to
-  calls: nish.dnsAddSearch nish.dnsConfigCheckWindow nish.dnsCount nish.dnsIsBlank nish.dnsOption nish.dnsParseAddressVia nish.dnsWordIs
+  escaping: from
+  calls: nish.dnsAddSearch nish.dnsCount nish.dnsIsBlank nish.dnsOption nish.dnsParseAddressVia nish.dnsWordIs
   pointer b: size=0 writesThrough=false captured=false passedTo=nish.dnsWordIs#0 nish.dnsParseAddressVia#0 nish.dnsWordIs#0 nish.dnsWordIs#0 nish.dnsWordIs#0 nish.dnsAddSearch#0 nish.dnsWordIs#0 nish.dnsOption#0 nish.dnsOption#0 nish.dnsOption#0
   pointer config: size=72 writesThrough=true captured=false passedTo=nish.dnsAddSearch#3
   stackSites=0 stackLocals=0
-  callee -27:5 dnsConfigCheckWindow -> @nish.dnsConfigCheckWindow
   local -24:7 i: i32 (let)
   callee -23:20 dnsIsBlank -> @nish.dnsIsBlank
   local -20:9 keyStart: i32 (const)
@@ -7148,16 +7131,15 @@ function dnsResolvLine(b: u8[], from: i32, to: i32, config: DnsConfig): void -> 
   callee +32:24 dnsOption -> @nish.dnsOption
   callee +33:25 dnsOption -> @nish.dnsOption
   callee +34:24 dnsIsBlank -> @nish.dnsIsBlank
-function dnsParseResolvConf(b: u8[], off: i32, len: i32, config: DnsConfig): void -> @nish.dnsParseResolvConf [exported]
+function dnsParseResolvConf(b: u8[], off: i32, len: i32, config: DnsConfig): boolean -> @nish.dnsParseResolvConf [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: off
-  calls: nish.dnsCommentCut nish.dnsConfigCheckWindow nish.dnsCount nish.dnsFallbackServers nish.dnsResolvLine
+  calls: nish.dnsCommentCut nish.dnsCount nish.dnsFallbackServers nish.dnsResolvLine
   pointer b: size=0 writesThrough=false captured=false passedTo=nish.dnsResolvLine#0 nish.dnsCommentCut#0
   pointer config: size=72 writesThrough=true captured=false passedTo=nish.dnsResolvLine#3
   stackSites=0 stackLocals=0
-  local -9:9 to: i32 (const)
-  callee -7:5 dnsConfigCheckWindow -> @nish.dnsConfigCheckWindow
+  local -8:9 to: i32 (const)
   local +10:7 i: i32 (let)
   local +12:11 start: i32 (const)
   callee +17:29 dnsCount -> @nish.dnsCount
@@ -7171,14 +7153,13 @@ function dnsFallbackServers(servers: u8[]): void -> @nish.dnsFallbackServers
   stackSites=0 stackLocals=0
   local -2:7 k: i32 (let)
 function dnsAddHostName(b: u8[], from: i32, to: i32, entry: i32, hosts: DnsHosts): void -> @nish.dnsAddHostName
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
-  escaping: entry from to
-  calls: nish.dnsConfigCheckWindow nish.dnsCount
+  escaping: entry from
+  calls: nish.dnsCount
   pointer b: size=0 writesThrough=false captured=false
   pointer hosts: size=72 writesThrough=true captured=false
   stackSites=0 stackLocals=0
-  callee -26:5 dnsConfigCheckWindow -> @nish.dnsConfigCheckWindow
   local -23:7 n: i32 (let)
   local -22:9 lastByte: i32 (const)
   local -18:9 names: u8[] (const)
@@ -7189,22 +7170,18 @@ function dnsAddHostName(b: u8[], from: i32, to: i32, entry: i32, hosts: DnsHosts
   local -11:9 count: i32 (const)
   local -10:9 used: i32 (const)
   callee +0:26 dnsCount -> @nish.dnsCount
-  callee +10:5 dnsConfigCheckWindow -> @nish.dnsConfigCheckWindow
-  callee +11:5 dnsConfigCheckWindow -> @nish.dnsConfigCheckWindow
-  callee +12:5 dnsConfigCheckWindow -> @nish.dnsConfigCheckWindow
-  callee +13:5 dnsConfigCheckWindow -> @nish.dnsConfigCheckWindow
-  local +16:7 p: i32 (let)
-  local +17:7 k: i32 (let)
-  local +19:11 c: i32 (const)
+  callee +10:26 dnsCount -> @nish.dnsCount
+  local +13:7 p: i32 (let)
+  local +14:7 k: i32 (let)
+  local +16:11 c: i32 (const)
 function dnsHostsLine(b: u8[], from: i32, to: i32, hosts: DnsHosts): void -> @nish.dnsHostsLine
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
-  escaping: from to
-  calls: nish.dnsAddHostName nish.dnsConfigCheckWindow nish.dnsCount nish.dnsIsBlank nish.dnsParseAddressVia
+  escaping: from
+  calls: nish.dnsAddHostName nish.dnsCount nish.dnsIsBlank nish.dnsParseAddressVia
   pointer b: size=0 writesThrough=false captured=false passedTo=nish.dnsParseAddressVia#0 nish.dnsAddHostName#0
   pointer hosts: size=72 writesThrough=true captured=false passedTo=nish.dnsAddHostName#4
   stackSites=0 stackLocals=0
-  callee -22:5 dnsConfigCheckWindow -> @nish.dnsConfigCheckWindow
   local -19:7 i: i32 (let)
   callee -18:20 dnsIsBlank -> @nish.dnsIsBlank
   local -15:9 addrStart: i32 (const)
@@ -7218,25 +7195,24 @@ function dnsHostsLine(b: u8[], from: i32, to: i32, hosts: DnsHosts): void -> @ni
   callee +11:23 dnsIsBlank -> @nish.dnsIsBlank
   callee +14:5 dnsAddHostName -> @nish.dnsAddHostName
   callee +15:22 dnsIsBlank -> @nish.dnsIsBlank
-function dnsParseHosts(b: u8[], off: i32, len: i32, hosts: DnsHosts): void -> @nish.dnsParseHosts [exported]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+function dnsParseHosts(b: u8[], off: i32, len: i32, hosts: DnsHosts): boolean -> @nish.dnsParseHosts [exported]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
   escaping: off
-  calls: nish.dnsCommentCut nish.dnsConfigCheckWindow nish.dnsCount nish.dnsHostsLine
+  calls: nish.dnsCommentCut nish.dnsCount nish.dnsHostsLine
   pointer b: size=0 writesThrough=false captured=false passedTo=nish.dnsHostsLine#0 nish.dnsCommentCut#0
   pointer hosts: size=72 writesThrough=true captured=false passedTo=nish.dnsHostsLine#3
   stackSites=0 stackLocals=0
-  local -5:9 to: i32 (const)
-  callee -3:5 dnsConfigCheckWindow -> @nish.dnsConfigCheckWindow
+  local -4:9 to: i32 (const)
   local +6:7 i: i32 (let)
   local +8:11 start: i32 (const)
   callee +13:28 dnsCount -> @nish.dnsCount
   callee +15:7 dnsHostsLine -> @nish.dnsHostsLine
   callee +15:30 dnsCommentCut -> @nish.dnsCommentCut
 function dnsHostsFind(hosts: DnsHosts, name: string, qtype: i32, port: i32, out: u8[], max: i32): i32 -> @nish.dnsHostsFind [exported]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:11
-  calls: nish.setU16BE nish_arena_mark nish_arena_release nish_panic nish_str_concat nish_str_from_i32
+  calls: nish.setU16BE
   pointer hosts: size=72 writesThrough=false captured=false
   pointer out: size=0 writesThrough=true captured=false passedTo=nish.setU16BE#0
   stackSites=0 stackLocals=0
@@ -7272,6 +7248,7 @@ function dnsHostsFind(hosts: DnsHosts, name: string, qtype: i32, port: i32, out:
   callee +5:9 setU16BE -> @nish.setU16BE
 module std/net/dns-resolver.ts [package nish]
 import DNS_ADDRESS_BYTES from "nish/net/dns-message" -> const DNS_ADDRESS_BYTES
+import DNS_ERR_ARGUMENT from "nish/net/dns-message" -> const DNS_ERR_ARGUMENT
 import DNS_ERR_ID from "nish/net/dns-message" -> const DNS_ERR_ID
 import DNS_ERR_QUESTION from "nish/net/dns-message" -> const DNS_ERR_QUESTION
 import DNS_ERR_RCODE from "nish/net/dns-message" -> const DNS_ERR_RCODE
@@ -7386,10 +7363,10 @@ function DnsResolver.constructor(this: DnsResolver, config: DnsConfig, hosts: Dn
   local +21:9 l: i32 (let)
   callee +28:18 new DnsReply -> @nish.DnsReply.constructor
 function DnsResolver.start(this: DnsResolver, name: string, port: i32, nowNanos: i64): i32 -> @nish.DnsResolver.start [exported method]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: name nowNanos port
-  calls: nish.dnsBuildQuery nish.dnsHostsFind nish.dnsResolverCount nish.dnsResolverFinish nish.dnsResolverFinishNow nish.dnsResolverGather nish.dnsResolverIsLocalhost nish.dnsResolverLiteral nish.dnsResolverLoopback nish.dnsResolverNextCandidate nish.dnsResolverZeroTtls nish_arena_mark nish_arena_release nish_panic nish_str_concat nish_str_from_i32
+  calls: nish.dnsBuildQuery nish.dnsHostsFind nish.dnsResolverCount nish.dnsResolverFinish nish.dnsResolverFinishNow nish.dnsResolverGather nish.dnsResolverIsLocalhost nish.dnsResolverLiteral nish.dnsResolverLoopback nish.dnsResolverNextCandidate nish.dnsResolverZeroTtls
   pointer this: size=320 writesThrough=false captured=false passedTo=nish.dnsResolverFinishNow#0 nish.dnsResolverFinishNow#0 nish.dnsResolverGather#0 nish.dnsResolverFinishNow#0 nish.dnsResolverNextCandidate#0 nish.dnsResolverFinish#0
   stackSites=0 stackLocals=0
   local -28:11 lookupState: i32[] (const)
@@ -7440,9 +7417,9 @@ function DnsResolver.start(this: DnsResolver, name: string, port: i32, nowNanos:
   callee +82:10 dnsResolverNextCandidate -> @nish.dnsResolverNextCandidate
   callee +83:7 dnsResolverFinish -> @nish.dnsResolverFinish
 function DnsResolver.nextOutgoing(this: DnsResolver, out: u8[], to: u8[], meta: i32[], id: i32): i32 -> @nish.DnsResolver.nextOutgoing [exported method]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
-  calls: nish.dnsResolverCount nish.dnsResolverFirstPending nish.dnsResolverServerAddress nish_arena_mark nish_arena_release nish_panic nish_str_concat nish_str_from_i32
+  calls: nish.dnsResolverCount nish.dnsResolverFirstPending nish.dnsResolverServerAddress
   pointer this: size=320 writesThrough=true captured=false
   pointer out: size=0 writesThrough=true captured=false
   pointer to: size=0 writesThrough=true captured=false passedTo=nish.dnsResolverServerAddress#2
@@ -7465,16 +7442,16 @@ function DnsResolver.nextOutgoing(this: DnsResolver, out: u8[], to: u8[], meta: 
   local +18:9 o: i32 (let)
   callee +25:5 dnsResolverServerAddress -> @nish.dnsResolverServerAddress
   callee +26:17 dnsResolverCount -> @nish.dnsResolverCount
-function DnsResolver.receive(this: DnsResolver, q: i32, buf: u8[], len: i32, from: u8[], nowNanos: i64): void -> @nish.DnsResolver.receive [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+function DnsResolver.receive(this: DnsResolver, q: i32, buf: u8[], len: i32, from: u8[], nowNanos: i64): i32 -> @nish.DnsResolver.receive [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   escaping: len nowNanos q
-  calls: nish.dnsParseReply nish.dnsResolverAnswer nish.dnsResolverCheckQuery nish.dnsResolverCount nish.dnsResolverSameServer nish.dnsResolverSend nish.dnsResolverServerFailed nish_panic
-  pointer this: size=320 writesThrough=true captured=false passedTo=nish.dnsResolverCheckQuery#0 nish.dnsResolverServerFailed#0 nish.dnsResolverSend#0 nish.dnsResolverAnswer#0
+  calls: nish.dnsParseReply nish.dnsResolverAnswer nish.dnsResolverCount nish.dnsResolverIsQuery nish.dnsResolverSameServer nish.dnsResolverSend nish.dnsResolverServerFailed
+  pointer this: size=320 writesThrough=true captured=false passedTo=nish.dnsResolverIsQuery#0 nish.dnsResolverServerFailed#0 nish.dnsResolverSend#0 nish.dnsResolverAnswer#0
   pointer buf: size=0 writesThrough=true captured=false passedTo=nish.dnsParseReply#0
   pointer from: size=0 writesThrough=false captured=false passedTo=nish.dnsResolverSameServer#2
   stackSites=0 stackLocals=0
-  callee -24:5 dnsResolverCheckQuery -> @nish.dnsResolverCheckQuery
+  callee -27:8 dnsResolverIsQuery -> @nish.dnsResolverIsQuery
   local -20:11 state: i32[] (const)
   local -19:11 server: i32[] (const)
   local -18:11 queries: u8[][] (const)
@@ -7493,15 +7470,15 @@ function DnsResolver.receive(this: DnsResolver, q: i32, buf: u8[], len: i32, fro
   callee +17:25 dnsResolverCount -> @nish.dnsResolverCount
   callee +18:7 dnsResolverSend -> @nish.dnsResolverSend
   callee +20:7 dnsResolverAnswer -> @nish.dnsResolverAnswer
-function DnsResolver.receiveStream(this: DnsResolver, q: i32, buf: u8[], len: i32, nowNanos: i64): void -> @nish.DnsResolver.receiveStream [exported method]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+function DnsResolver.receiveStream(this: DnsResolver, q: i32, buf: u8[], len: i32, nowNanos: i64): i32 -> @nish.DnsResolver.receiveStream [exported method]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:11
   escaping: nowNanos q
-  calls: nish.dnsParseReply nish.dnsResolverAnswer nish.dnsResolverCheckQuery nish.dnsResolverCount nish.dnsResolverServerFailed nish_panic
-  pointer this: size=320 writesThrough=true captured=false passedTo=nish.dnsResolverCheckQuery#0 nish.dnsResolverServerFailed#0 nish.dnsResolverServerFailed#0 nish.dnsResolverAnswer#0
+  calls: nish.dnsParseReply nish.dnsResolverAnswer nish.dnsResolverCount nish.dnsResolverIsQuery nish.dnsResolverServerFailed
+  pointer this: size=320 writesThrough=true captured=false passedTo=nish.dnsResolverIsQuery#0 nish.dnsResolverServerFailed#0 nish.dnsResolverServerFailed#0 nish.dnsResolverAnswer#0
   pointer buf: size=0 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-  callee -38:5 dnsResolverCheckQuery -> @nish.dnsResolverCheckQuery
+  callee -37:10 dnsResolverIsQuery -> @nish.dnsResolverIsQuery
   local -34:11 state: i32[] (const)
   local -33:11 streams: u8[][] (const)
   local -32:11 streamHave: i32[] (const)
@@ -7521,16 +7498,16 @@ function DnsResolver.receiveStream(this: DnsResolver, q: i32, buf: u8[], len: i3
   callee +22:25 dnsParseReply -> @nish.dnsParseReply
   callee +24:7 dnsResolverServerFailed -> @nish.dnsResolverServerFailed
   callee +26:7 dnsResolverAnswer -> @nish.dnsResolverAnswer
-function DnsResolver.fail(this: DnsResolver, q: i32, nowNanos: i64): void -> @nish.DnsResolver.fail [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+function DnsResolver.fail(this: DnsResolver, q: i32, nowNanos: i64): i32 -> @nish.DnsResolver.fail [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.dnsResolverServerFailed
   escaping: nowNanos q
-  calls: nish.dnsResolverCheckQuery nish.dnsResolverServerFailed
-  pointer this: size=320 writesThrough=true captured=false passedTo=nish.dnsResolverCheckQuery#0 nish.dnsResolverServerFailed#0
+  calls: nish.dnsResolverIsQuery nish.dnsResolverServerFailed
+  pointer this: size=320 writesThrough=true captured=false passedTo=nish.dnsResolverIsQuery#0 nish.dnsResolverServerFailed#0
   stackSites=0 stackLocals=0
-  callee +0:5 dnsResolverCheckQuery -> @nish.dnsResolverCheckQuery
-  local +1:11 state: i32[] (const)
-  callee +4:7 dnsResolverServerFailed -> @nish.dnsResolverServerFailed
+  callee +0:10 dnsResolverIsQuery -> @nish.dnsResolverIsQuery
+  local +3:11 state: i32[] (const)
+  callee +6:7 dnsResolverServerFailed -> @nish.dnsResolverServerFailed
 function DnsResolver.tick(this: DnsResolver, nowNanos: i64): void -> @nish.DnsResolver.tick [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:9
@@ -7552,10 +7529,9 @@ function DnsResolver.nextDeadlineNanos(this: DnsResolver): i64 -> @nish.DnsResol
   local +2:9 soonest: i64 (let)
   local +3:9 q: i32 (let)
 function DnsResolver.result(this: DnsResolver, lookup: i32, out: u8[], ttls: i32[]): i32 -> @nish.DnsResolver.result [exported method]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   escaping: lookup
-  calls: nish_arena_mark nish_arena_release nish_panic nish_str_concat nish_str_from_i32
   pointer this: size=320 writesThrough=false captured=false
   pointer out: size=0 writesThrough=true captured=false
   pointer ttls: size=0 writesThrough=true captured=false
@@ -7569,21 +7545,21 @@ function DnsResolver.result(this: DnsResolver, lookup: i32, out: u8[], ttls: i32
   local -8:11 addressTtls: i32[] (const)
   local -6:9 bytes: i32 (let)
   local -2:9 i: i32 (let)
-function DnsResolver.cancel(this: DnsResolver, lookup: i32): void -> @nish.DnsResolver.cancel [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
+function DnsResolver.cancel(this: DnsResolver, lookup: i32): boolean -> @nish.DnsResolver.cancel [exported method]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: lookup
-  calls: nish.dnsResolverStop nish_arena_mark nish_arena_release nish_panic nish_str_concat nish_str_from_i32
+  calls: nish.dnsResolverStop
   pointer this: size=320 writesThrough=false captured=false passedTo=nish.dnsResolverStop#0 nish.dnsResolverStop#0
   stackSites=0 stackLocals=0
   local -14:11 lookupState: i32[] (const)
   callee -2:5 dnsResolverStop -> @nish.dnsResolverStop
   callee -1:5 dnsResolverStop -> @nish.dnsResolverStop
 function DnsResolver.settle(this: DnsResolver, lookup: i32): boolean -> @nish.DnsResolver.settle [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.dnsResolverDone
   escaping: lookup
-  calls: nish.dnsResolverDone nish_arena_mark nish_arena_release nish_panic nish_str_concat nish_str_from_i32
+  calls: nish.dnsResolverDone
   pointer this: size=320 writesThrough=false captured=false passedTo=nish.dnsResolverDone#0
   stackSites=0 stackLocals=0
   local +0:11 lookupState: i32[] (const)
@@ -7601,9 +7577,8 @@ function DnsResolver.active(this: DnsResolver): i32 -> @nish.DnsResolver.active 
   local +1:9 count: i32 (let)
   local +2:9 l: i32 (let)
   callee +5:17 dnsResolverCount -> @nish.dnsResolverCount
-function dnsResolverCheckQuery(r: DnsResolver, q: i32, who: string): void -> @nish.dnsResolverCheckQuery
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=false
-  calls: nish_arena_mark nish_arena_release nish_panic nish_str_concat nish_str_from_i32
+function dnsResolverIsQuery(r: DnsResolver, q: i32): boolean -> @nish.dnsResolverIsQuery
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer r: size=320 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function dnsResolverCount(n: i32): i32 -> @nish.dnsResolverCount
@@ -7625,7 +7600,7 @@ function dnsResolverLoopback(out: u8[], port: i32): void -> @nish.dnsResolverLoo
   stackSites=0 stackLocals=0
   local -2:7 i: i32 (let)
 function dnsResolverLiteral(scratch: u8[], name: string, out: u8[], port: i32): boolean -> @nish.dnsResolverLiteral
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: port
   calls: nish.dnsParseAddress

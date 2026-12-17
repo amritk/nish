@@ -4360,8 +4360,7 @@ waiting. On `DNS_NOERROR`, `reply.count` addresses are in `reply.addresses`,
 most `DNS_MAX_ANSWERS` (8) are kept and `reply.dropped` counts the rest. When
 `reply.truncated` is set, nothing was read: ask again over TCP.
 
-<!-- allow-panics: calls `std/net/dns-message.ts` code that keeps panic sites no proof removes yet -->
-<!-- nish:ok --allow-panics -->
+<!-- nish:ok -->
 ```ts
 import {
   DNS_ERR_NOT_REPLY,
@@ -4408,8 +4407,7 @@ with no usable `nameserver` gives 127.0.0.1 and ::1, as glibc does.
 `dnsHostsFind(hosts, name, qtype, port, out, max)` writes the addresses it
 gives `name`, without case, in file order, and answers how many.
 
-<!-- allow-panics: calls `std/net/dns-config.ts` code that keeps panic sites no proof removes yet -->
-<!-- nish:ok --allow-panics -->
+<!-- nish:ok -->
 ```ts
 import { DnsHosts, dnsHostsFind, dnsParseHosts } from "nish/net/dns-config";
 import { DNS_TYPE_A } from "nish/net/dns-message";
@@ -4475,14 +4473,14 @@ the name asked across replies; a loop inside one reply is
 `DNS_RESOLVE_NOT_FOUND`). `start` itself answers a negative code when it
 cannot begin: `DNS_RESOLVE_BUSY` when every slot is taken, or the `DNS_ERR_*`
 code of `nish/net/dns-message` for a name that is not one, such as `""` or a
-label over 63 bytes. Check it before you pass it to `result`, which panics on a
-number that is not a lookup.
+label over 63 bytes. Check it before you pass it to `result`, which answers
+`DNS_ERR_ARGUMENT` (-20) for a number that is not a lookup, as `start` does for
+a port outside 0 to 65535.
 
 `localhost`, an address literal and a name your hosts table has answer at once,
 with no packet sent:
 
-<!-- allow-panics: calls `std/net/dns-config.ts` and `std/net/dns-resolver.ts` code that keeps panic sites no proof removes yet -->
-<!-- nish:ok --allow-panics -->
+<!-- nish:ok -->
 ```ts
 import { DnsResolver } from "nish/net/dns-resolver";
 import { DnsConfig, dnsParseResolvConf } from "nish/net/dns-config";
@@ -4541,8 +4539,7 @@ until it is not `DNS_RESOLVE_PENDING`. Each query goes out on a fresh socket
 with a random ID, and one `ready` reads at most `DNS_CLIENT_MAX_DATAGRAMS` (32)
 datagrams, so a flood on the port cannot keep your loop inside the client.
 
-<!-- allow-panics: calls `std/net/dns-config.ts`, `std/net/dns-resolver.ts` and `std/net/dns.ts` code that keeps panic sites no proof removes yet -->
-<!-- nish:ok --allow-panics -->
+<!-- nish:ok -->
 ```ts
 import { DnsClient } from "nish/net/dns";
 import { DNS_RESOLVE_PENDING, DnsResolver } from "nish/net/dns-resolver";
@@ -4605,8 +4602,7 @@ returned on its own, and only a lookup with none yet is
 negative errno is the answer; a name `start` refuses answers `start`'s code.
 `dnsLookupWith` is the same with a configuration you give it.
 
-<!-- allow-panics: calls `std/net/dns.ts` code that reaches `std/net/dns-config.ts` panic sites no proof removes yet -->
-<!-- nish:ok --allow-panics -->
+<!-- nish:ok -->
 ```ts
 import { resolveHost } from "nish/net/dns";
 import { DNS_ADDRESS_BYTES } from "nish/net/dns-message";
