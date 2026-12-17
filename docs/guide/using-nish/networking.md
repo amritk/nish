@@ -54,10 +54,9 @@ the program runs unless the compiler can see the window is inside the buffer
 (`buf, 0, buf.length`, or an offset of 0 and a count tested with
 `n >= 0 && n <= buf.length`, or a window `buf, start, end - start` under
 `start >= 0 && start <= end && end <= buf.length`), so the examples test a
-count before they pass it on, as the echo below does. `nish/net/prefork` and
-`nish/net/dns` call standard-library code that keeps
-panic sites until the standard library is made panic-free, so the examples
-that use them build with
+count before they pass it on, as the echo below does. `nish/net/prefork` calls standard-library code that keeps
+panic sites until the standard library is made panic-free, so the example
+that uses it builds with
 [`--allow-panics`](cli.md#asking-what-a-program-can-do) for now.
 
 <!-- nish:ok -->
@@ -1280,8 +1279,7 @@ it opens, and answers each lookup with the 18-byte addresses `tcpConnect` and
 tokens it owns and the time; it never waits and never reads the clock itself,
 so a slow lookup costs your other sockets nothing.
 
-<!-- allow-panics: calls `std/bytes.ts`, `std/net/dns-config.ts`, `std/net/dns-resolver.ts`, `std/net/dns.ts` code that keeps panic sites no proof removes yet -->
-<!-- nish:ok --allow-panics -->
+<!-- nish:ok -->
 ```ts
 import { DnsClient } from "nish/net/dns";
 import { DNS_RESOLVE_PENDING, DnsResolver } from "nish/net/dns-resolver";

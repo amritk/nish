@@ -70,15 +70,20 @@ function slotCopy(walk: Walk, slot: i32): i32 -> @slotCopy
   callee +1:47 recordReference -> @recordReference
   callee +4:23 hasInlineRecords -> @hasInlineRecords
   callee +8:10 inlineRecord -> @inlineRecord
+function plainLiteral(value: Node): boolean -> @plainLiteral
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  pointer value: size=40 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
 function copyKind(walk: Walk, slot: i32, value: Node): i32 -> @copyKind
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via slotCopy
   escaping: slot
-  calls: slotCopy
+  calls: plainLiteral slotCopy
   pointer walk: size=280 writesThrough=true captured=false passedTo=slotCopy#0
-  pointer value: size=40 writesThrough=false captured=false
+  pointer value: size=40 writesThrough=false captured=false passedTo=plainLiteral#0
   stackSites=0 stackLocals=0
-  callee +0:10 slotCopy -> @slotCopy
+  callee +0:75 plainLiteral -> @plainLiteral
+  callee +3:10 slotCopy -> @slotCopy
 function elementOf(walk: Walk, type: i32): i32 -> @elementOf
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: type
@@ -153,7 +158,7 @@ function compoundStore(walk: Walk, node: Node, operands: Operands, args: string)
 function storeRow(walk: Walk, node: Node, operands: Operands): string | null -> @storeRow
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via slotCopy
-  calls: Operands.at Walk.helperName compoundStore elementArguments idxArguments nish_panic_index nish_str_at nish_str_concat nish_str_eq slotCopy slotTypeRaw
+  calls: Operands.at Walk.helperName compoundStore elementArguments idxArguments nish_panic_index nish_str_at nish_str_concat nish_str_eq plainLiteral slotCopy slotTypeRaw
   pointer walk: size=280 writesThrough=true captured=false passedTo=slotCopy#0 slotTypeRaw#0 Walk.helperName#0 Walk.helperName#0 compoundStore#0
   pointer node: size=40 writesThrough=false captured=false passedTo=compoundStore#1
   pointer operands: size=40 writesThrough=false captured=false passedTo=Operands.at#0 Operands.at#0 Operands.at#0 Operands.at#0 compoundStore#2
@@ -163,17 +168,18 @@ function storeRow(walk: Walk, node: Node, operands: Operands): string | null -> 
   callee +4:16 Operands.at -> @Operands.at
   local +5:7 args: string (let)
   callee +5:14 idxArguments -> @idxArguments
-  local +7:11 record: boolean (const)
-  callee +7:20 slotCopy -> @slotCopy
-  callee +7:35 slotTypeRaw -> @slotTypeRaw
-  callee +11:14 elementArguments -> @elementArguments
-  callee +14:17 Walk.helperName -> @Walk.helperName
-  callee +14:57 Operands.at -> @Operands.at
-  callee +17:40 Operands.at -> @Operands.at
-  callee +22:15 Walk.helperName -> @Walk.helperName
-  callee +22:53 Operands.at -> @Operands.at
-  callee +33:12 elementArguments -> @elementArguments
-  callee +35:31 compoundStore -> @compoundStore
+  local +8:11 record: boolean (const)
+  callee +8:21 plainLiteral -> @plainLiteral
+  callee +8:55 slotCopy -> @slotCopy
+  callee +8:70 slotTypeRaw -> @slotTypeRaw
+  callee +12:14 elementArguments -> @elementArguments
+  callee +15:17 Walk.helperName -> @Walk.helperName
+  callee +15:57 Operands.at -> @Operands.at
+  callee +18:40 Operands.at -> @Operands.at
+  callee +23:15 Walk.helperName -> @Walk.helperName
+  callee +23:53 Operands.at -> @Operands.at
+  callee +34:12 elementArguments -> @elementArguments
+  callee +36:31 compoundStore -> @compoundStore
 function arrayMethodRow(walk: Walk, node: Node, method: string): string | null -> @arrayMethodRow
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via slotCopy
@@ -323,10 +329,15 @@ function storageRow(walk: Walk, node: Node, text: string): string -> @storageRow
   local +5:9 element: string (const)
   callee +5:52 typedArrayWidth -> @typedArrayWidth
   callee +9:3 StringSet.add -> @StringSet.add
+function emptyLength(length: Node): boolean -> @emptyLength
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_str_eq
+  pointer length: size=40 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
 function newRow(walk: Walk, node: Node, operands: Operands): string | null -> @newRow
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
-  calls: Operands.at StringSet.add Walk.helperName Walk.spanOf fillZero isSortInstance nish_panic_index nish_str_concat nish_str_eq nish_str_from_i32 storageRow typedArrayWidth typedArrayZero vectorZero
+  calls: Operands.at StringSet.add Walk.helperName Walk.spanOf emptyLength fillZero isSortInstance nish_panic_index nish_str_concat nish_str_eq nish_str_from_i32 storageRow typedArrayWidth typedArrayZero vectorZero
   pointer walk: size=280 writesThrough=true captured=false passedTo=storageRow#0 Walk.spanOf#0 vectorZero#0 Walk.helperName#0 fillZero#0 Walk.helperName#0
   pointer node: size=40 writesThrough=false captured=false passedTo=storageRow#1 vectorZero#1
   pointer operands: size=40 writesThrough=false captured=false passedTo=Operands.at#0 Operands.at#0
@@ -337,18 +348,19 @@ function newRow(walk: Walk, node: Node, operands: Operands): string | null -> @n
   local +7:9 typeArgs: Node[] (const)
   local +8:7 zero: string (let)
   local +9:7 element: string (let)
-  callee +11:15 Walk.spanOf -> @Walk.spanOf
-  local +12:11 vector: string (const)
-  callee +12:20 vectorZero -> @vectorZero
-  callee +15:17 Walk.helperName -> @Walk.helperName
-  callee +15:60 Operands.at -> @Operands.at
-  callee +19:12 isSortInstance -> @isSortInstance
-  callee +19:72 fillZero -> @fillZero
-  callee +21:12 typedArrayZero -> @typedArrayZero
-  callee +22:15 typedArrayWidth -> @typedArrayWidth
-  callee +28:5 StringSet.add -> @StringSet.add
-  callee +32:13 Walk.helperName -> @Walk.helperName
-  callee +32:56 Operands.at -> @Operands.at
+  callee +13:25 emptyLength -> @emptyLength
+  callee +16:15 Walk.spanOf -> @Walk.spanOf
+  local +17:11 vector: string (const)
+  callee +17:20 vectorZero -> @vectorZero
+  callee +20:17 Walk.helperName -> @Walk.helperName
+  callee +20:60 Operands.at -> @Operands.at
+  callee +24:12 isSortInstance -> @isSortInstance
+  callee +24:72 fillZero -> @fillZero
+  callee +26:12 typedArrayZero -> @typedArrayZero
+  callee +27:15 typedArrayWidth -> @typedArrayWidth
+  callee +33:5 StringSet.add -> @StringSet.add
+  callee +37:13 Walk.helperName -> @Walk.helperName
+  callee +37:56 Operands.at -> @Operands.at
 function processArgv(walk: Walk, node: Node): string | null -> @processArgv
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via Walk.missType

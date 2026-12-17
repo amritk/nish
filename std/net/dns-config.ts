@@ -50,15 +50,16 @@
  * line no directive names is ignored, and a line longer than
  * `DNS_CONFIG_MAX_LINE` bytes is skipped whole and counted in
  * `skippedLines`, never cut to a shorter line that means something else.
- * A window outside its array is a bug in the caller and panics; nothing in a
- * file does.
+ * Nothing panics: a window outside its array makes a parser answer false
+ * and leave its table as it was, and a table whose arrays were replaced with
+ * shorter ones counts what no longer fits as dropped.
  *
  * Addresses are the 18-byte form of `docs/LANGUAGE.md`, which
  * `dnsParseAddress` writes from a literal. The record of what this module
  * refuses and why is `docs/security/dns.md`.
  */
 import { setU16BE } from "nish/bytes"
-import { DNS_ADDRESS_BYTES, DNS_TYPE_A, DNS_TYPE_AAAA } from "nish/net/dns-message"
+import { DNS_ADDRESS_BYTES, DNS_ERR_ARGUMENT, DNS_TYPE_A, DNS_TYPE_AAAA } from "nish/net/dns-message"
 
 /** How many `nameserver` lines are kept; glibc's MAXNS. */
 export const DNS_MAX_SERVERS: i32 = 3
@@ -211,13 +212,6 @@ export class DnsHosts {
   }
 }
 
-/** Panics unless `[from, to)` lies inside an array of `size` elements. */
-const dnsConfigCheckWindow = (size: i32, from: i32, to: i32, who: string): void => {
-  if (from < 0 || to < from || to > size) {
-    panic(who + ": the window is outside the array")
-  }
-}
-
 /** `n + 1`, held at the i32 maximum: a count here moves once per byte of a file at most, so it never gets there. */
 const dnsCount = (n: i32): i32 => (n > 2147483646 ? n : n + 1)
 
@@ -245,10 +239,11 @@ const dnsHexValue = (b: i32): i32 => {
  */
 const dnsParseIpv4 = (b: u8[], from: i32, to: i32, out: u8[], at: i32): boolean => {
   if (from < 0 || from > to || to > toI32(b.length)) {
-    panic("dnsParseIpv4: the window is outside the array")
+    return false
   }
   if (at < 0 || at > toI32(out.length) - 4) {
-    panic("dnsParseIpv4: out has no room for four bytes from at")
+    // Never taken: both callers pass an `out` of 16 bytes or more and an `at` of 12 or less.
+    return false
   }
   let i: i32 = from
   let part: i32 = 0
@@ -285,7 +280,7 @@ const dnsParseIpv4 = (b: u8[], from: i32, to: i32, out: u8[], at: i32): boolean 
  */
 const dnsParseIpv6 = (b: u8[], from: i32, to: i32, out: u8[]): boolean => {
   if (from < 0 || to < 0 || from > to || to > toI32(b.length)) {
-    panic("dnsParseIpv6: the window is outside the array")
+    return false
   }
   let i: i32 = from
   let groups: i32 = 0
@@ -320,7 +315,7 @@ const dnsParseIpv6 = (b: u8[], from: i32, to: i32, out: u8[]): boolean => {
       return false
     }
     if (toI32(out.length) < 16) {
-      panic("dnsParseIpv6: out is shorter than 16 bytes")
+      return false
     }
     const g: i32 = groups * 2
     out[g] = toU8(value >> 8)
@@ -349,7 +344,7 @@ const dnsParseIpv6 = (b: u8[], from: i32, to: i32, out: u8[]): boolean => {
     return false
   }
   if (toI32(out.length) < 16) {
-    panic("dnsParseIpv6: out is shorter than 16 bytes")
+    return false
   }
   // The groups after the gap move to the end, and the gap fills with zeros:
   // walking down, byte `k` takes byte `k - shift` while that is past the gap's
@@ -381,14 +376,15 @@ const dnsParseIpv6 = (b: u8[], from: i32, to: i32, out: u8[]): boolean => {
  * @param b The bytes the literal is in.
  * @param off Where the literal starts in `b`.
  * @param len The literal's length in bytes; the whole window must be the literal, with no blank.
- *   A window outside `b` panics.
+ *   A window outside `b` answers false.
  * @param out Where the 18-byte address goes.
- * @param at Where in `out` it starts; `out[at, at + 18)` must lie inside `out`, or this panics.
- * @param port The port written after the address, 0 to 65535; any other value panics.
- * @returns True when the window was an IPv4 or IPv6 literal and `out` now holds it.
+ * @param at Where in `out` it starts; `out[at, at + 18)` must lie inside `out`, or this answers false.
+ * @param port The port written after the address, 0 to 65535; any other value answers false.
+ * @returns True when the window was an IPv4 or IPv6 literal and `out` now holds it; false,
+ *   with `out` unwritten, for anything else, a window, `at` or port outside its range among them.
  */
 export const dnsParseAddress = (b: u8[], off: i32, len: i32, out: u8[], at: i32, port: i32): boolean =>
-  // A negative `len`, or an end past the i32 range, makes `to` fall below `off`, which panics there.
+  // A negative `len`, or an end past the i32 range, makes `to` fall below `off`, which answers false there.
   dnsParseAddressVia(b, off, toI32(toI64(off) + toI64(len)), out, at, port, new Array<u8>(16))
 
 /**
@@ -405,17 +401,17 @@ const dnsParseAddressVia = (
   parsed: u8[]
 ): boolean => {
   if (from < 0 || to < from || to > toI32(b.length)) {
-    panic("dnsParseAddress: the window is outside the array")
+    return false
   }
   const room: i32 = toI32(out.length) - DNS_ADDRESS_BYTES
   if (at < 0 || at > room) {
-    panic("dnsParseAddress: at is outside out")
+    return false
   }
   if (port < 0 || port > 0xffff) {
-    panic(`dnsParseAddress: the port ${port} is not 16 bits`)
+    return false
   }
   if (toI32(parsed.length) < 16) {
-    panic("dnsParseAddress: parsed is shorter than 16 bytes")
+    return false
   }
   let ok: boolean = false
   let i: i32 = from
@@ -459,8 +455,7 @@ const dnsParseAddressVia = (
 /** Whether `b[from, to)` is the ASCII word `word`. */
 const dnsWordIs = (b: u8[], from: i32, to: i32, word: string): boolean => {
   if (from < 0 || to < from || to > toI32(b.length)) {
-    // Never taken: every caller passes a window inside a checked line; this panics as a bad window would.
-    dnsConfigCheckWindow(toI32(b.length), from, to, "dnsParseResolvConf")
+    // Never taken: every caller passes a window inside a checked line.
     return false
   }
   const n: i32 = toI32(word.length)
@@ -482,7 +477,9 @@ const dnsWordIs = (b: u8[], from: i32, to: i32, word: string): boolean => {
 /** Where the line `b[from, to)` ends once a `#` or `;` comment is cut from it. */
 const dnsCommentCut = (b: u8[], from: i32, to: i32): i32 => {
   if (from < 0 || from > to || to > toI32(b.length)) {
-    panic("dnsCommentCut: the window is outside the array")
+    // Never taken: every caller passes a line inside a checked window; the
+    // empty line at `from` is one the line readers refuse.
+    return from
   }
   let i: i32 = from
   while (i < to && toI32(b[i]) !== DNS_HASH && toI32(b[i]) !== DNS_SEMICOLON) {
@@ -498,7 +495,8 @@ const dnsCommentCut = (b: u8[], from: i32, to: i32): i32 => {
  */
 const dnsOption = (b: u8[], from: i32, to: i32, prefix: string, low: i32, high: i32, fallback: i32): i32 => {
   if (from < 0 || from > to || to > toI32(b.length)) {
-    panic("dnsOption: the window is outside the array")
+    // Never taken: the caller passes a word inside a checked line.
+    return fallback
   }
   const n: i32 = toI32(prefix.length)
   if (to - from <= n) {
@@ -536,8 +534,7 @@ const dnsOption = (b: u8[], from: i32, to: i32, prefix: string, low: i32, high: 
 /** Appends `b[from, to)` to `config`'s search list, lowercase, one trailing dot dropped, or counts it dropped. */
 const dnsAddSearch = (b: u8[], from: i32, to: i32, config: DnsConfig): void => {
   if (from < 0 || to < 0 || to < from || to > toI32(b.length)) {
-    // Never taken: the caller passes a word inside a checked line; this panics as a bad window would.
-    dnsConfigCheckWindow(toI32(b.length), from, to, "dnsParseResolvConf")
+    // Never taken: the caller passes a word inside a checked line.
     return
   }
   let n: i32 = to - from
@@ -551,24 +548,22 @@ const dnsAddSearch = (b: u8[], from: i32, to: i32, config: DnsConfig): void => {
   const size: i32 = toI32(search.length)
   const count: i32 = config.searchCount
   if (count < 0) {
-    // Never taken: the line reset the count to 0 and only this adds to it; a negative index panics.
-    dnsConfigCheckWindow(DNS_MAX_SEARCH, count, count, "dnsParseResolvConf: config.searchCount")
+    // Never taken: the parse reset the count to 0 and only this adds to it.
     return
   }
   let used: i32 = 0
   if (count > 0) {
     const last: i32 = count - 1
     if (last >= toI32(starts.length) || last >= toI32(lengths.length)) {
-      dnsConfigCheckWindow(toI32(starts.length), last, count, "dnsParseResolvConf: config.searchStart")
-      dnsConfigCheckWindow(toI32(lengths.length), last, count, "dnsParseResolvConf: config.searchLength")
+      // Never taken: the domain at `last` was stored below both lengths.
+      config.droppedSearch = dnsCount(config.droppedSearch)
       return
     }
     const s: i32 = starts[last]
     const l: i32 = lengths[last]
     // 256 is DNS_MAX_SEARCH_BYTES.
     if (s < 0 || l < 0 || s > 256 || l > 256 || l > 256 - s) {
-      // Never taken: this line wrote the domain, inside the cap; -1 fits no window, so this panics.
-      dnsConfigCheckWindow(DNS_MAX_SEARCH_BYTES, s, -1, "dnsParseResolvConf: config.searchStart")
+      // Never taken: this parse wrote the domain, inside the cap.
       return
     }
     used = s + l
@@ -579,10 +574,8 @@ const dnsAddSearch = (b: u8[], from: i32, to: i32, config: DnsConfig): void => {
     return
   }
   if (count >= toI32(starts.length) || count >= toI32(lengths.length) || n > size - used) {
-    // `config`'s arrays were replaced with shorter ones: the writes below would panic, and this does.
-    dnsConfigCheckWindow(size, used, used + n, "dnsParseResolvConf: config.search")
-    dnsConfigCheckWindow(toI32(starts.length), count, count + 1, "dnsParseResolvConf: config.searchStart")
-    dnsConfigCheckWindow(toI32(lengths.length), count, count + 1, "dnsParseResolvConf: config.searchLength")
+    // `config`'s arrays were replaced with shorter ones: the domain does not fit.
+    config.droppedSearch = dnsCount(config.droppedSearch)
     return
   }
   let p: i32 = used
@@ -601,8 +594,7 @@ const dnsAddSearch = (b: u8[], from: i32, to: i32, config: DnsConfig): void => {
 /** Reads one resolv.conf line, `b[from, to)` with its comment already cut, into `config`. */
 const dnsResolvLine = (b: u8[], from: i32, to: i32, config: DnsConfig): void => {
   if (from < 0 || to < from || to > toI32(b.length)) {
-    // Never taken: the caller cuts the line from a checked window; this panics as a bad window would.
-    dnsConfigCheckWindow(toI32(b.length), from, to, "dnsParseResolvConf")
+    // Never taken: the caller cuts the line from a checked window.
     return
   }
   let i: i32 = from
@@ -676,19 +668,20 @@ const dnsResolvLine = (b: u8[], from: i32, to: i32, config: DnsConfig): void => 
  * nameserver line held an address. It allocates nothing, unless it finds
  * `config.servers` replaced with an array shorter than `DNS_MAX_SERVERS`
  * addresses, when it first gives `config` a new full table. Nothing in the bytes
- * makes it panic or fail: what it cannot use is ignored or counted.
+ * makes it fail: what it cannot use is ignored or counted.
  *
  * @param b The file's bytes, read by the caller.
  * @param off Where the file starts in `b`.
- * @param len The file's length in bytes; a window outside `b` panics.
+ * @param len The file's length in bytes.
  * @param config The table to fill; its counts and options are reset first, so one can be reused.
+ * @returns True once `config` holds the file; false, with `config` as it was, when
+ *   `b[off, off + len)` is not inside `b`.
  */
-export const dnsParseResolvConf = (b: u8[], off: i32, len: i32, config: DnsConfig): void => {
+export const dnsParseResolvConf = (b: u8[], off: i32, len: i32, config: DnsConfig): boolean => {
   // A negative `len`, or an end past the i32 range, makes `to` fall below `off`.
   const to: i32 = toI32(toI64(off) + toI64(len))
   if (off < 0 || to < off || to > toI32(b.length)) {
-    dnsConfigCheckWindow(toI32(b.length), off, to, "dnsParseResolvConf")
-    return
+    return false
   }
   if (toI32(config.servers.length) < 54) {
     // Only a caller that replaced `config.servers` with a shorter array gets
@@ -723,6 +716,7 @@ export const dnsParseResolvConf = (b: u8[], off: i32, len: i32, config: DnsConfi
     dnsFallbackServers(config.servers)
     config.serverCount = 2
   }
+  return true
 }
 
 /**
@@ -753,8 +747,7 @@ const dnsFallbackServers = (servers: u8[]): void => {
 /** Adds `b[from, to)` as a name of entry `entry`, lowercase, one trailing dot dropped, or counts it dropped. */
 const dnsAddHostName = (b: u8[], from: i32, to: i32, entry: i32, hosts: DnsHosts): void => {
   if (from < 0 || to < 0 || to < from || to > toI32(b.length)) {
-    // Never taken: the caller passes a word inside a checked line; this panics as a bad window would.
-    dnsConfigCheckWindow(toI32(b.length), from, to, "dnsParseHosts")
+    // Never taken: the caller passes a word inside a checked line.
     return
   }
   let n: i32 = to - from
@@ -789,11 +782,8 @@ const dnsAddHostName = (b: u8[], from: i32, to: i32, entry: i32, hosts: DnsHosts
     count >= toI32(entries.length) ||
     n > size - used
   ) {
-    // `hosts`' arrays were replaced with shorter ones: the writes below would panic, and this does.
-    dnsConfigCheckWindow(size, used, used + n, "dnsParseHosts: hosts.names")
-    dnsConfigCheckWindow(toI32(starts.length), count, count + 1, "dnsParseHosts: hosts.nameStart")
-    dnsConfigCheckWindow(toI32(lengths.length), count, count + 1, "dnsParseHosts: hosts.nameLength")
-    dnsConfigCheckWindow(toI32(entries.length), count, count + 1, "dnsParseHosts: hosts.nameEntry")
+    // `hosts`' arrays were replaced with shorter ones: the name does not fit.
+    hosts.droppedNames = dnsCount(hosts.droppedNames)
     return
   }
   let p: i32 = used
@@ -814,8 +804,7 @@ const dnsAddHostName = (b: u8[], from: i32, to: i32, entry: i32, hosts: DnsHosts
 /** Reads one hosts line, `b[from, to)` with its comment already cut, into `hosts`. */
 const dnsHostsLine = (b: u8[], from: i32, to: i32, hosts: DnsHosts): void => {
   if (from < 0 || to < from || to > toI32(b.length)) {
-    // Never taken: the caller cuts the line from a checked window; this panics as a bad window would.
-    dnsConfigCheckWindow(toI32(b.length), from, to, "dnsParseHosts")
+    // Never taken: the caller cuts the line from a checked window.
     return
   }
   let i: i32 = from
@@ -865,15 +854,16 @@ const dnsHostsLine = (b: u8[], from: i32, to: i32, hosts: DnsHosts): void => {
  *
  * @param b The file's bytes, read by the caller.
  * @param off Where the file starts in `b`.
- * @param len The file's length in bytes; a window outside `b` panics.
+ * @param len The file's length in bytes.
  * @param hosts The table to fill; it is emptied first, so one can be reused.
+ * @returns True once `hosts` holds the file; false, with `hosts` as it was, when
+ *   `b[off, off + len)` is not inside `b`.
  */
-export const dnsParseHosts = (b: u8[], off: i32, len: i32, hosts: DnsHosts): void => {
+export const dnsParseHosts = (b: u8[], off: i32, len: i32, hosts: DnsHosts): boolean => {
   // A negative `len`, or an end past the i32 range, makes `to` fall below `off`.
   const to: i32 = toI32(toI64(off) + toI64(len))
   if (off < 0 || to < off || to > toI32(b.length)) {
-    dnsConfigCheckWindow(toI32(b.length), off, to, "dnsParseHosts")
-    return
+    return false
   }
   hosts.entryCount = 0
   hosts.nameCount = 0
@@ -896,6 +886,7 @@ export const dnsParseHosts = (b: u8[], off: i32, len: i32, hosts: DnsHosts): voi
       i += 1
     }
   }
+  return true
 }
 /**
  * Writes the addresses `hosts` gives `name`, of `qtype` (`DNS_TYPE_A` or
@@ -907,12 +898,16 @@ export const dnsParseHosts = (b: u8[], off: i32, len: i32, hosts: DnsHosts): voi
  * @param hosts The table `dnsParseHosts` filled.
  * @param name The name to find, without case, one trailing `.` ignored.
  * @param qtype `DNS_TYPE_A` for the IPv4 entries or `DNS_TYPE_AAAA` for the IPv6 ones; any
- *   other type panics.
- * @param port The port written into each address, 0 to 65535; any other value panics.
+ *   other type is `DNS_ERR_ARGUMENT`.
+ * @param port The port written into each address, 0 to 65535; any other value is
+ *   `DNS_ERR_ARGUMENT`.
  * @param out Where the 18-byte addresses go, back to back from offset 0.
  * @param max The most addresses to write, 0 or more; `out` must have room for `max` of them,
- *   or this panics.
- * @returns How many addresses were written, 0 when `hosts` does not name `name`.
+ *   or this is `DNS_ERR_ARGUMENT`.
+ * @returns How many addresses were written, 0 when `hosts` does not name `name`; or
+ *   `DNS_ERR_ARGUMENT` for a `qtype`, `port` or `max` outside its range, with nothing
+ *   written, or for a `hosts` whose arrays or counts were changed by hand, with `out`
+ *   partly written.
  */
 export const dnsHostsFind = (
   hosts: DnsHosts,
@@ -923,13 +918,13 @@ export const dnsHostsFind = (
   max: i32
 ): i32 => {
   if (qtype !== DNS_TYPE_A && qtype !== DNS_TYPE_AAAA) {
-    panic(`dnsHostsFind: the type ${qtype} is not DNS_TYPE_A or DNS_TYPE_AAAA`)
+    return DNS_ERR_ARGUMENT
   }
   if (max < 0 || max > toI32(out.length) / DNS_ADDRESS_BYTES) {
-    panic("dnsHostsFind: out has no room for max addresses")
+    return DNS_ERR_ARGUMENT
   }
   if (port < 0 || port > 0xffff) {
-    panic(`dnsHostsFind: the port ${port} is not 16 bits`)
+    return DNS_ERR_ARGUMENT
   }
   let n: i32 = toI32(name.length)
   if (n > 0 && toI32(name.charCodeAt(n - 1)) === DNS_DOT) {
@@ -947,20 +942,20 @@ export const dnsHostsFind = (
   let i: i32 = 0
   while (i < count && found < max) {
     // A table `dnsParseHosts` filled always passes these; only one whose arrays or counts
-    // were changed by hand can fail them, where the reads below would have panicked.
+    // were changed by hand can fail them, and the reads below need them.
     if (i >= toI32(entries.length) || i >= toI32(lengths.length) || i >= toI32(starts.length)) {
-      panic("dnsHostsFind: hosts is not a table dnsParseHosts filled")
+      return DNS_ERR_ARGUMENT
     }
     const entry: i32 = entries[i]
     if (entry !== last) {
       // 256 is DNS_HOSTS_MAX_ENTRIES.
       if (entry < 0 || entry >= 256) {
-        panic("dnsHostsFind: hosts is not a table dnsParseHosts filled")
+        return DNS_ERR_ARGUMENT
       }
       const at: i32 = entry * DNS_ADDRESS_BYTES
       const room: i32 = toI32(addresses.length) - DNS_ADDRESS_BYTES
       if (at > room) {
-        panic("dnsHostsFind: hosts is not a table dnsParseHosts filled")
+        return DNS_ERR_ARGUMENT
       }
       let p: i32 = at
       let zeros: i32 = 0
@@ -978,7 +973,7 @@ export const dnsHostsFind = (
       if (same) {
         const start: i32 = starts[i]
         if (start < 0 || start > toI32(names.length) - n) {
-          panic("dnsHostsFind: hosts is not a table dnsParseHosts filled")
+          return DNS_ERR_ARGUMENT
         }
         let q: i32 = start
         let k: i32 = 0
@@ -991,9 +986,9 @@ export const dnsHostsFind = (
       }
       if (same) {
         // Never taken: `found < max <= out.length / 18`, so `found` is at most 119304646;
-        // the cap only states it as a literal, and fails as a short `out` would.
+        // the cap only states it as a literal, and answers as a short `out` would.
         if (found < 0 || found > 119304646) {
-          panic("dnsHostsFind: out has no room for max addresses")
+          return DNS_ERR_ARGUMENT
         }
         const base: i32 = found * DNS_ADDRESS_BYTES
         const outRoom: i32 = toI32(out.length) - DNS_ADDRESS_BYTES
@@ -1002,7 +997,7 @@ export const dnsHostsFind = (
         const portAt: i32 = base + 16
         const portBits: u16 = toU16(port)
         if (base > outRoom || portAt > toI32(out.length) - 2) {
-          panic("dnsHostsFind: out has no room for max addresses")
+          return DNS_ERR_ARGUMENT
         }
         let q: i32 = base
         let r: i32 = at

@@ -8,6 +8,7 @@ A DNS query for one A or AAAA question written into the caller's buffer, and the
 import {
   DNS_ADDRESS_BYTES,
   DNS_CLASS_IN,
+  DNS_ERR_ARGUMENT,
   DNS_ERR_COUNT,
   DNS_ERR_EMPTY_LABEL,
   DNS_ERR_HEADER,
@@ -104,7 +105,7 @@ answers and refuses each of those with its own code:
 The query is written into the
 caller's array and the reply read into a `DnsReply` the caller made once and
 passes again; `dnsParseReply` resets it first. A window outside its array is
-a bug in the caller and panics; nothing a peer sends does, and the work is
+`DNS_ERR_ARGUMENT`; nothing panics, whatever a peer sends, and the work is
 linear in the reply's length.
 
 </scalar-detail>
@@ -181,7 +182,7 @@ Where the query goes, from offset 0; `DNS_QUERY_MAX_BYTES` (271)
 
 <scalar-field name="id" type="i32" required>
 
-The query ID, 0 to 0xFFFF; any other value panics.
+The query ID, 0 to 0xFFFF; any other value is `DNS_ERR_ARGUMENT`.
 
 </scalar-field>
 
@@ -202,9 +203,9 @@ The name to ask, such as `"example.com"` or `"example.com."`:
 <scalar-field name="returns" type="i32">
 
 The query's length in bytes, written to `out[0, length)`, or a
-  negative `DNS_ERR_*` code: `DNS_ERR_QTYPE`, `DNS_ERR_EMPTY_LABEL`,
-  `DNS_ERR_LABEL_LONG`, `DNS_ERR_NAME_LONG`, `DNS_ERR_NAME_BYTE` or
-  `DNS_ERR_SPACE`.
+  negative `DNS_ERR_*` code: `DNS_ERR_ARGUMENT`, `DNS_ERR_QTYPE`,
+  `DNS_ERR_EMPTY_LABEL`, `DNS_ERR_LABEL_LONG`, `DNS_ERR_NAME_LONG`,
+  `DNS_ERR_NAME_BYTE` or `DNS_ERR_SPACE`.
 
 </scalar-field>
 
@@ -242,7 +243,7 @@ The datagram (or TCP message, without its length) that came back.
 <scalar-field name="len" type="i32" required>
 
 How many bytes of `msg`, from offset 0, are the reply; a length
-  outside `msg` panics.
+  outside `msg` is `DNS_ERR_ARGUMENT`.
 
 </scalar-field>
 
@@ -252,21 +253,21 @@ The query this reply should answer, as `dnsBuildQuery` wrote
   it: the reply's ID and question are compared with its bytes. A query under
   12 bytes, or with another ID, answers `DNS_ERR_ID`; once the reply passes
   the ID, QR, opcode and QDCOUNT checks, a query whose question cannot be
-  read back panics.
+  read back is `DNS_ERR_ARGUMENT`.
 
 </scalar-field>
 
 <scalar-field name="queryLen" type="i32" required>
 
 The query's length, as `dnsBuildQuery` answered it; a length
-  outside `query` panics.
+  outside `query` is `DNS_ERR_ARGUMENT`.
 
 </scalar-field>
 
 <scalar-field name="port" type="i32" required>
 
 The port, 0 to 0xFFFF, written big-endian into the last two bytes
-  of every kept address; any other value panics.
+  of every kept address; any other value is `DNS_ERR_ARGUMENT`.
 
 </scalar-field>
 
@@ -281,9 +282,10 @@ The caller's reused `DnsReply`, reset and filled in.
 The reply's RCODE when it answers the query (`DNS_NOERROR`,
   `DNS_NXDOMAIN`, `DNS_SERVFAIL` or `DNS_REFUSED`), with the addresses in
   `reply` only under `DNS_NOERROR` with `reply.truncated` clear; or a
-  negative `DNS_ERR_*` code: `DNS_ERR_RCODE` for a reply to this query
-  with any other RCODE (FORMERR, NOTIMP or one undefined), and the others
-  for a reply that is malformed or answers another query.
+  negative `DNS_ERR_*` code: `DNS_ERR_ARGUMENT` for a length, port or
+  query outside the ranges above, `DNS_ERR_RCODE` for a reply to this
+  query with any other RCODE (FORMERR, NOTIMP or one undefined), and the
+  others for a reply that is malformed or answers another query.
 
 </scalar-field>
 
@@ -374,6 +376,16 @@ The bytes of one address: sixteen of IPv6 and two of port.
 `DNS_CLASS_IN: i32`
 
 The Internet class, the only one asked or kept.
+
+</scalar-card>
+
+<scalar-card title="-20" icon="phosphor/regular/hash">
+
+`DNS_ERR_ARGUMENT: i32`
+
+An argument the caller chose is outside its documented range: a length
+outside its array, an ID or port over 16 bits, a buffer too short for what
+it must hold, or a query `dnsBuildQuery` did not write.
 
 </scalar-card>
 

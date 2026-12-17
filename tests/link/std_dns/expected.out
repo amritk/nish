@@ -40,8 +40,15 @@ PASS  localhost: dnsLookupWith answers two
 PASS  localhost: resolveHost answers two
 PASS  localhost: 127.0.0.1 first
 PASS  localhost: then ::1
+PASS  argument: dnsLookupWith with a short out is DNS_ERR_ARGUMENT
+PASS  argument: dnsLookupWith with short ttls is DNS_ERR_ARGUMENT
+PASS  argument: a negative tokenBase makes start DNS_ERR_ARGUMENT
+PASS  argument: and it opened no socket
+PASS  argument: result for an id not given out is DNS_ERR_ARGUMENT
+PASS  argument: cancel of an id not given out is false
+PASS  argument: ready ignores a token not the client's
 PASS  no packet: the server saw nothing
 PASS  timeout: dnsLookupWith gives up
 PASS  timeout: the lookup child starts
 PASS  timeout: dnsLookupWith keeps the A it has when AAAA never answers
-dns: 46 passed, 0 failed, 0 skipped
+dns: 53 passed, 0 failed, 0 skipped
