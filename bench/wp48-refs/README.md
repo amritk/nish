@@ -100,3 +100,34 @@ figure is the median over the rounds. It prints two bands from the same runs,
 each with a verdict on whether `ptr-range`'s median wall is within that band of
 `ptr`'s: the widest per-round gap between `ptr` and `ptr-copy`, which covers a
 round's spread, and the median of those per-round gaps, which is tighter.
+
+## The classes inside Nish: `survey.mjs` and `self.mjs`
+
+WP48 stage 5 ([`docs/wp48-ref32-classes.md`](../../docs/wp48-ref32-classes.md)
+§5.7) asks which of the compiler's and `std/`'s own classes the rule picks.
+Linux only, from the repository root; the compiler is `build/nish`.
+
+```bash
+node bench/wp48-refs/survey.mjs --jobs 4 --json build/wp48-survey.json
+node bench/wp48-refs/self.mjs --rounds 9
+```
+
+[`survey.mjs`](survey.mjs) builds every program of the nish-cmp corpus
+(`tests/self/corpus.js`'s `programs()` outside `src/`, and the positive
+`linkPrograms()`) with `--link` and `--explain-layout`, so test 1 passes, and
+then the compiler itself (`src/compile.ts --profile speed`). It prints how
+many built, which did not and why, every `std/` class verdict with the number
+of programs that reach it, and the compiler's classes grouped by verdict.
+
+[`self.mjs`](self.mjs) measures the compiler's self-build. It builds
+`src/compile.ts` three ways: `rule` (the default), `--compact off`, which it
+requires to be byte-identical to `rule` (so the rule picks nothing in the
+compiler), and `forced`, from a copy of `src/` and `std/` in
+`build/wp48-self/tree` with `implements Compact` on the six classes whose
+compact form saves the most (its `MARKS`). Each must write the same IR for
+`src/compile.ts`. Then each round runs `rule`, `rule-copy` (a byte-identical
+copy, the noise band) and `forced` compiling `src/compile.ts` to IR, in a
+seeded shuffled order, each under [`bench/rss.c`](../rss.c). It prints each
+variant's median wall and peak RSS with their spread, the A-vs-A band (the
+widest per-round `rule` vs `rule-copy` gap) and whether `forced`'s median is
+within it.

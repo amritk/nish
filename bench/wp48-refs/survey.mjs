@@ -6,27 +6,22 @@
 // programs that reach each, then the compiler's classes grouped by verdict.
 //
 //   node bench/wp48-refs/survey.mjs [--nish build/nish] [--jobs 4] [--json out.json]
-import { spawn } from "node:child_process";
-import fs from "node:fs";
-import os from "node:os";
-import path from "node:path";
-import { withAllowPanics } from "../../tests/allow-panics.js";
-import {
-  extraArgs,
-  linkPrograms,
-  programs,
-  root,
-} from "../../tests/self/corpus.js";
+import { spawn } from "node:child_process"
+import fs from "node:fs"
+import os from "node:os"
+import path from "node:path"
+import { withAllowPanics } from "../../tests/allow-panics.js"
+import { extraArgs, linkPrograms, programs, root } from "../../tests/self/corpus.js"
 
-const argv = process.argv.slice(2);
+const argv = process.argv.slice(2)
 const flag = (name, fallback) => {
-  const at = argv.indexOf(name);
-  return at >= 0 && at + 1 < argv.length ? argv[at + 1] : fallback;
-};
-const nish = path.resolve(root, flag("--nish", "build/nish"));
-const jobs = Number(flag("--jobs", String(Math.max(1, os.cpus().length))));
-const jsonOut = flag("--json", "");
-const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "nish-survey-"));
+  const at = argv.indexOf(name)
+  return at >= 0 && at + 1 < argv.length ? argv[at + 1] : fallback
+}
+const nish = path.resolve(root, flag("--nish", "build/nish"))
+const jobs = Number(flag("--jobs", String(Math.max(1, os.cpus().length))))
+const jsonOut = flag("--json", "")
+const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "nish-survey-"))
 
 /**
  * The `layout:` lines of one build, or a string, why it did not build: "no
@@ -34,8 +29,8 @@ const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "nish-survey-"));
  */
 const explain = (file, index, extra = extraArgs(file)) =>
   new Promise((resolve) => {
-    const dir = path.join(scratch, String(index));
-    fs.mkdirSync(dir);
+    const dir = path.join(scratch, String(index))
+    fs.mkdirSync(dir)
     const args = withAllowPanics(nish, [
       file,
       "-o",
@@ -44,120 +39,105 @@ const explain = (file, index, extra = extraArgs(file)) =>
       path.join(dir, "a.out"),
       "--explain-layout",
       ...extra,
-    ]);
+    ])
     const child = spawn(nish, args, {
       cwd: root,
       stdio: ["ignore", "ignore", "pipe"],
-    });
-    let stderr = "";
+    })
+    let stderr = ""
     child.stderr.on("data", (chunk) => {
-      stderr += chunk;
-    });
-    const timer = setTimeout(() => child.kill("SIGKILL"), 600_000);
+      stderr += chunk
+    })
+    const timer = setTimeout(() => child.kill("SIGKILL"), 600_000)
     child.on("close", (status) => {
-      clearTimeout(timer);
-      fs.rmSync(dir, { recursive: true, force: true });
-      const lines = stderr
-        .split("\n")
-        .filter((line) => line.includes(": layout: "));
+      clearTimeout(timer)
+      fs.rmSync(dir, { recursive: true, force: true })
+      const lines = stderr.split("\n").filter((line) => line.includes(": layout: "))
       if (status === 0) {
-        resolve(lines.map((line) => line.split(`${root}/`).join("")));
-        return;
+        resolve(lines.map((line) => line.split(`${root}/`).join("")))
+        return
       }
-      const error =
-        stderr.split("\n").find((line) => line.includes("error")) ??
-        `exit ${status}`;
-      resolve(
-        error.includes("must declare `export const main")
-          ? "no main"
-          : error.split(`${root}/`).join(""),
-      );
-    });
-  });
+      if (stderr.includes("must declare `export const main")) {
+        resolve("no main")
+        return
+      }
+      const error = stderr.split("\n").find((line) => line.includes("error")) ?? `exit ${status}`
+      resolve(error.split(`${root}/`).join(""))
+    })
+  })
 
 const files = [
-  ...programs().filter(
-    (file) => !file.startsWith(path.join(root, "src") + path.sep),
-  ),
+  ...programs().filter((file) => !file.startsWith(path.join(root, "src") + path.sep)),
   ...linkPrograms()
     .filter((each) => each.expectedErr === null)
     .map((each) => each.main),
-];
+]
 
 // The class line without its position's program, keyed by `std/<file>:L:C`.
-const std = new Map();
-let built = 0;
-const failed = [];
-let next = 0;
+const std = new Map()
+let built = 0
+const failed = []
+let next = 0
 const worker = async () => {
   while (next < files.length) {
-    const index = next;
-    next = next + 1;
-    const lines = await explain(files[index], index);
+    const index = next
+    next += 1
+    const lines = await explain(files[index], index)
     if (typeof lines === "string") {
-      failed.push([path.relative(root, files[index]), lines]);
-      continue;
+      failed.push([path.relative(root, files[index]), lines])
+      continue
     }
-    built = built + 1;
+    built += 1
     for (const line of lines) {
       if (!line.startsWith("std/")) {
-        continue;
+        continue
       }
-      const seen = std.get(line) ?? new Set();
-      seen.add(path.relative(root, files[index]));
-      std.set(line, seen);
+      const seen = std.get(line) ?? new Set()
+      seen.add(path.relative(root, files[index]))
+      std.set(line, seen)
     }
   }
-};
-await Promise.all(Array.from({ length: jobs }, worker));
+}
+await Promise.all(Array.from({ length: jobs }, worker))
 
 // the self-build's profile (scripts/bootstrap.sh); withAllowPanics adds the
 // rest of its flags
-const self = await explain(path.join(root, "src", "compile.ts"), "compiler", [
-  "--profile",
-  "speed",
-]);
+const self = await explain(path.join(root, "src", "compile.ts"), "compiler", ["--profile", "speed"])
 if (typeof self === "string") {
-  throw new Error(`src/compile.ts did not build: ${self}`);
+  throw new Error(`src/compile.ts did not build: ${self}`)
 }
-const compiler = self;
-fs.rmSync(scratch, { recursive: true, force: true });
+const compiler = self
+fs.rmSync(scratch, { recursive: true, force: true })
 
-const noMain = failed.filter(([, why]) => why === "no main").length;
+const noMain = failed.filter(([, why]) => why === "no main").length
 console.log(
-  `corpus: ${built} programs built with --link, ${noMain} modules with no main, ${failed.length - noMain} did not build`,
-);
+  `corpus: ${built} programs built with --link, ${noMain} modules with no main, ${failed.length - noMain} did not build`
+)
 for (const [file, why] of failed) {
   if (why !== "no main") {
-    console.log(`  did not build: ${file}: ${why}`);
+    console.log(`  did not build: ${file}: ${why}`)
   }
 }
-console.log(`std/: ${std.size} distinct class lines`);
+console.log(`std/: ${std.size} distinct class lines`)
 for (const [line, seen] of [...std.entries()].sort()) {
-  console.log(`  ${line}  [${seen.size} programs]`);
+  console.log(`  ${line}  [${seen.size} programs]`)
 }
-const verdictOf = (line) =>
-  line.replace(/^.*?: layout: [^:]*: /, "").replace(/, \d+ → \d+ bytes$/, "");
-const groups = new Map();
+const verdictOf = (line) => line.replace(/^.*?: layout: [^:]*: /, "").replace(/, \d+ → \d+ bytes$/, "")
+const groups = new Map()
 for (const line of compiler) {
-  const key = verdictOf(line).replace(/:.*$/, "");
-  groups.set(key, (groups.get(key) ?? 0) + 1);
+  const key = verdictOf(line).replace(/:.*$/, "")
+  groups.set(key, (groups.get(key) ?? 0) + 1)
 }
-console.log(`compiler (src/compile.ts): ${compiler.length} classes`);
+console.log(`compiler (src/compile.ts): ${compiler.length} classes`)
 for (const [key, count] of [...groups.entries()].sort()) {
-  console.log(`  ${count}  ${key}`);
+  console.log(`  ${count}  ${key}`)
 }
 for (const line of compiler) {
   if (!verdictOf(line).startsWith("2 ")) {
-    console.log(`  ${line}`);
+    console.log(`  ${line}`)
   }
 }
 if (jsonOut.length > 0) {
-  const stdOut = Object.fromEntries(
-    [...std.entries()].map(([line, seen]) => [line, [...seen].sort()]),
-  );
-  fs.writeFileSync(
-    jsonOut,
-    `${JSON.stringify({ built, failed, std: stdOut, compiler }, null, 2)}\n`,
-  );
+  const stdOut = Object.fromEntries([...std.entries()].map(([line, seen]) => [line, [...seen].sort()]))
+  fs.writeFileSync(jsonOut, `${JSON.stringify({ built, failed, std: stdOut, compiler }, null, 2)}\n`)
 }
