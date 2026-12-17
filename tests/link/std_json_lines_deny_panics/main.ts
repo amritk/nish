@@ -1,7 +1,7 @@
 // A `--deny-panics` caller of `jsonLineSpans` and `jsonLinesCheck`: the span
 // walk keeps no panic site, and the check's `parallelMap` reaches only the
-// sites `nish/threads` keeps. The input has a CRLF line, a blank and a whitespace-only line, a CR that ends
-// no line and an unterminated last line.
+// sites `nish/threads` keeps. The input has a CRLF line, a blank and a
+// whitespace-only line, a CR that ends no line and an unterminated last line.
 import { jsonLineSpans, jsonLinesCheck } from "nish/json-lines";
 
 export const main = (): i32 => {
