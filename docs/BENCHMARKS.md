@@ -2985,6 +2985,77 @@ async-db vs db-entry (median delta, inside or outside the band; * had failures, 
 noise band (|db-entry - db-entry-copy| / db-entry, medians): 16: 1.9% 64: 8.1% 256: 3.6%
 async-db vs db-entry (median delta, inside or outside the band; * had failures, never inside): 16: +13.1% inside 64: +23.5% inside 256: +19.0% inside
 
+## TechEmpower: the gate after the in-place start and the router's block scan (WP49 stage 6)
+
+This re-runs the gate after two changes that every `serve` and `Router` user takes (#1637):
+
+- **The in-place start.** `serve` starts the task it spawns for a request inline, so it reaches its first suspend without going through the ready queue, and is linked to the executor only if it suspends (`runtime/runtime-async.c`).
+- **The block scan.** `Router.match` splits and hashes a static route's path 16 bytes at a time (`std/net/router.ts`, `staticRoute`) instead of a byte at a time.
+
+The before is `main` at `e0a77ddde` (the branch's base), and the after is the PR's branch commit `3052c8194`, its diff from `e0a77ddde` and nothing else. A squash merge drops that commit, and the squash commit `main` reaches also carries the `main` commits the branch merged after `e0a77ddde`, so it is not the tree measured. Both were built and measured here, one after the other, with `bench/techempower/` unchanged (`git diff e0a77ddde -- bench/techempower` is empty).
+
+| | |
+| --- | --- |
+| Date | 2026-12-17 |
+| nish | before: `build/nish` built from `main` at `e0a77ddde7a1c5775d7f57f595336cdbc3faa000`; after: from the branch commit `3052c8194` (see above); each `npm run build` from the 0.70.0 seed, `--link --profile speed` |
+| CPU | Intel(R) Xeon(R) Processor @ 2.10GHz, 4 logical cores |
+| OS | linux 6.18.44 (x64) |
+| Postgres | 16.15 (Ubuntu's package), a throwaway cluster in each tree's `build/tfb/pg` |
+| Client | wrk 4.1.0 (Debian 4.1.0-4build2), TFB's request headers; `/plaintext` through `bench/techempower/pipeline.lua` 16 deep |
+| Pinning | plaintext and json: server on CPU 0, wrk `-t 3` on CPUs 1-3. Database: server on CPU 0, Postgres on CPU 1, wrk `-t 2` on CPUs 2-3 |
+| Commands | `bash bench/techempower/run.sh --rounds 5` in the after tree, then in the before tree, one run at a time with nothing else running |
+
+Every test ran 5 rounds of 10 s. A judged cell is inside when the async median's delta against the explicit entry is no worse than minus the explicit pair's band, and a `*` cell is never inside. The judged cells are `/plaintext` at 1,024 and 4,096 connections and `/json` at 16. Every other cell is read against its own band: the after run's delta is compared with the before run's.
+
+**Outcome: the gate is not met.** `/json` at 16 is inside in both runs. `/plaintext` at 1,024 and 4,096 stays outside, though the async entry's gap to the explicit one narrowed at both:
+
+| test | connections | band before | async vs entry, before | band after | async vs entry, after | verdict after |
+| --- | ---: | ---: | ---: | ---: | ---: | --- |
+| `/plaintext` | 1024 | 5.5% | −16.0% | 4.1% | −11.6% | outside |
+| `/plaintext` | 4096 | 0.9% | −23.1% | 1.7% | −20.3% | outside |
+| `/json` | 16 | 0.7% | −0.6% | 1.9% | −1.3% | inside |
+
+The async medians, before then after: `/plaintext` 1,171,389 to 1,265,484 at 1,024 (+8.0%) and 1,013,252 to 1,037,630 at 4,096 (+2.4%); `/json` 101,860 to 104,353 at 16 (+2.4%). The explicit entry moved +2.6%, −1.1% and +3.1% on the same cells.
+
+The other cells, async (or async-db) against the explicit entry, before then after, with each run's band:
+
+| test | connections | before | band | after | band | moved by more than the after band |
+| --- | ---: | ---: | ---: | ---: | ---: | --- |
+| `/plaintext` | 256 | −29.4% | 1.6% | −29.9% | 6.4% | no |
+| `/plaintext` | 16384 | −45.6%* | 12.9% | −47.4%* | 2.6% | `*` in both |
+| `/json` | 32 | +1.3% | 7.0% | −1.8% | 2.5% | yes, −3.1 points |
+| `/json` | 64 | −0.8% | 3.2% | +4.5% | 0.5% | yes, +5.3 points (better) |
+| `/json` | 128 | −0.5% | 0.7% | +0.3% | 2.7% | no |
+| `/json` | 256 | −6.9% | 0.2% | −7.3% | 1.3% | no |
+| `/json` | 512 | +2.6% | 13.3% | −13.5% | 9.6% | yes, −16.1 points |
+| `/db` | 16 | −10.3% | 65.8% | +121.7% | 6.9% | yes, +132.0 points (better) |
+| `/db` | 64 | +4.6% | 0.3% | +1.7% | 2.0% | yes, −2.9 points |
+| `/db` | 256 | +15.0% | 2.5% | +16.0% | 0.7% | yes, +1.0 points (better) |
+| `/queries` | 16 | +15.9% | 0.9% | +16.2% | 0.4% | no |
+| `/queries` | 64 | +17.1% | 1.3% | +20.4% | 2.2% | yes, +3.3 points (better) |
+| `/queries` | 256 | −18.8% | 1.6% | −17.8% | 0.4% | yes, +1.0 points (better) |
+| `/updates` | 16 | +2.3% | 1.5% | +1.5% | 1.9% | no |
+| `/updates` | 64 | +14.0% | 1.0% | +18.4% | 2.7% | yes, +4.4 points (better) |
+| `/updates` | 256 | +8.1% | 0.7% | +10.7% | 2.3% | yes, +2.6 points (better) |
+| `/fortunes` | 16 | −29.3% | 0.9% | −27.4% | 1.4% | yes, +1.9 points (better) |
+| `/fortunes` | 64 | −7.6% | 1.2% | −9.4% | 0.1% | yes, −1.8 points |
+| `/fortunes` | 256 | −36.8% | 1.0% | −34.6% | 0.1% | yes, +2.2 points (better) |
+| `/cached-queries` | 16 | +8.2% | 0.8% | +7.3% | 1.5% | no |
+| `/cached-queries` | 64 | +15.6% | 3.6% | +20.6% | 0.5% | yes, +5.0 points (better) |
+| `/cached-queries` | 256 | +1.0% | 1.9% | +16.8% | 8.5% | yes, +15.8 points (better) |
+
+Fifteen cells moved by more than the after run's band: eleven toward the async side and four away from it. Reading the four that moved away:
+
+- **`/json` 32 and 512.** These moved mostly on the explicit side. The async medians moved +4.1% and +1.1% from before to after, and the explicit entry +7.5% and +19.9%. At 512 the explicit pair is the noisiest cell of the test in both runs (bands 13.3% and 9.6%), and the before run's `entry` has a round of 124,967 against a median of 165,781. At 32, the move of 3.1 points is inside the before run's band of 7.0%.
+- **`/db` 64.** async-db moved −2.4% (105,324 to 102,814) and db-entry +0.4%. The after run's async-db rounds spread from 92,143 to its median, against 99,710 before. This is a move of 2.9 points against bands of 0.3% and 2.0%, so it is recorded here as worse than its band, and was not re-run.
+- **`/fortunes` 64.** async-db moved −0.7% (65,160 to 64,724) and db-entry +1.3%: 1.8 points against bands of 1.2% and 0.1%. This is also recorded as worse than its band, and was not re-run.
+
+`/db` 16 is not readable before: its explicit pair is bimodal there (`db-entry`'s median 71,845 against a minimum of 25,401, a band of 65.8%).
+
+Peak RSS is unchanged between the runs: the async entry 40.1 MiB on `/plaintext` in both, the explicit entries 3.4; on `/json` 37.0 against 2.3; async-db 27.2 to 40.7 MiB on the database tests after, and 30.6 to 40.6 before, against db-entry's 67.9 to 68.5 in both.
+
+`bench/serve-plain` measures the same two changes on a plain `serve` and `Router` app: there `/hello` runs 221 fewer instructions a request and `/wait` 60 more ([bench/README.md](https://github.com/amritk/nish/blob/main/bench/README.md#a-plain-serve-and-router-app)). This run does not separate the two changes, and no `profile.sh` run was made for it.
+
 <!-- http-codec-baseline:begin -->
 ## HTTP/1 codec baseline
 

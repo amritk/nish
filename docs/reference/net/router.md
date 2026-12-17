@@ -103,9 +103,9 @@ time, which is what a connection loop does.
 `add`
 also files such a route under a hash of its method and path, in one more
 flat array, and `match` looks there first, for a target no longer than the
-longest such route: one pass over the path, at most `ROUTER_PROBES` slots,
-and a byte comparison for a slot whose method and length agree. The
-tree stays the definition: a literal is tried first at every segment, so
+longest such route: one pass over the path, 16 bytes at a time, at most
+`ROUTER_PROBES` slots, and a byte comparison for a slot whose method and
+length agree. The tree stays the definition: a literal is tried first at every segment, so
 the route the exact table holds for a method and a path is the one the tree
 would have reached, and anything the table does not hold falls through to
 the tree unchanged. `matchTree` is the tree alone, for a test of exactly that.
