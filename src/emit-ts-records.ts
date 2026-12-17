@@ -125,13 +125,22 @@ const slotCopy = (walk: Walk, slot: i32): i32 => {
   return inlineRecord(walk.program, slot) ? COPY_SPREAD : COPY_NONE
 }
 
-/** How `value`, put into an array slot of type `slot`, is copied in. */
+/**
+ * How `value`, put into an array slot of type `slot`, is copied in. A literal
+ * that is no record (a number, a string, a boolean, `null`) is stored as it is
+ * whatever the slot holds, so a body no instance reaches makes no choice there.
+ */
 const copyKind = (walk: Walk, slot: i32, value: Node): i32 => {
   if (
     value.kind === NodeKind.Object ||
     value.kind === NodeKind.Spread ||
     value.kind === NodeKind.Number ||
-    value.kind === NodeKind.Bigint
+    value.kind === NodeKind.Bigint ||
+    value.kind === NodeKind.String ||
+    value.kind === NodeKind.Template ||
+    value.kind === NodeKind.True ||
+    value.kind === NodeKind.False ||
+    value.kind === NodeKind.Null
   ) {
     return COPY_NONE
   }
