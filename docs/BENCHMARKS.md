@@ -6671,6 +6671,48 @@ The per-call micro in `sqlite-cursor.md` is a loop written for that
 measurement and is not in the repository; the two tables above are the ones
 that rerun from `main`.
 
+## WP93 S2: a call through more than eight members, table against switch and indirect call
+
+A set wider than eight now calls through a constant table indexed by its tag
+under a power-of-two mask (`bench/wp93-dispatch/`; design and full tables in
+[`docs/wp93-closures.md`](https://github.com/amritk/nish/blob/main/docs/wp93-closures.md#s2-dispatch-for-sets-wider-than-eight-measured)).
+Intel Xeon @ 2.30GHz, 4 threads; best of 7 interleaved rounds, 10^8 calls a
+run; the bench code is this stage's, which main reaches as its squash commit; the base
+is nish 0.68.0 (tag `v0.68.0`, commit `f98deddadc88`). Ratios of best ns/call. `ship` is the table, `base` the
+seed's `switch`, `ind` the same call through a table nothing can see (a WP28
+compat closure's indirect call), `shipat` ship's IR placed where ind's lands.
+
+| stream (A-vs-A) | K | base/ind | ship/ind | shipat/ind | base/ship | placement |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| mono (0.6%) | 16 | 0.766 | 0.761 | 0.799 | 1.008 | 4.8% |
+| mono | 32 | 0.761 | 0.758 | 0.766 | 1.004 | 1.1% |
+| mono | 64 | 0.960 | 0.981 | 0.973 | 0.979 | 0.9% |
+| periodic (29.1%) | 16 | 0.569 | 1.154 | 1.044 | 0.493 | 10.6% |
+| periodic | 32 | 0.298 | 0.989 | 0.887 | 0.301 | 11.5% |
+| periodic | 64 | 0.446 | 1.392 | 1.022 | 0.320 | 36.2% |
+| aperiodic (0.7%) | 16 | 1.061 | 1.011 | 1.006 | 1.050 | 0.4% |
+| aperiodic | 32 | 1.094 | 0.995 | 0.994 | 1.099 | 0.1% |
+| aperiodic | 64 | 1.073 | 0.969 | 0.990 | 1.107 | 2.1% |
+| signals (2.8%) | 16 | 0.979 | 1.029 | 1.010 | 0.951 | 1.9% |
+| signals | 32 | 1.037 | 0.989 | 1.000 | 1.049 | 1.1% |
+| signals | 64 | 1.047 | 0.981 | 1.004 | 1.067 | 2.3% |
+
+The goal, never more than the indirect call, is not met for the shipped code
+in three cells: periodic 64 (1.392), aperiodic 16 (1.011) and signals 16
+(1.029). Each splits as ship/shipat × shipat/ind: 1.362 × 1.022,
+1.004 × 1.006 and 1.019 × 1.010. With placement matched (shipat) every cell
+is within 1 + its stream's band, which points at code placement, but the
+cells are recorded as unmet. The periodic stream cannot settle the gate:
+its band is 29.1% and its base column is not monotone in K. The `switch`
+is 2.0 to 3.3× faster on the periodic stream (base/ship 0.301 to 0.493) and
+6.1 to 9.4% slower than the indirect call on the aperiodic stream, past
+that stream's 0.7% band. The plan kept the `switch` unless a K crossed on
+every stream; none does, and the table ships anyway because the `switch`
+breaks the never-more-than-indirect bound on aperiodic and the table's
+misses there and on signals are 1.1% and 2.9%. A set of one is 4 to 7%
+faster than a direct call (k1/direct 0.931 to 0.957), outside the plan's
+±3%.
+
 ## Huge pages that never stall a server
 
 [The section above](#huge-pages-for-the-rings-tables-and-a-large-page-cache) advised each large table `MADV_HUGEPAGE` and let its first writes fault the huge pages in, as slots and cache filled. Under THP defrag `madvise`, Ubuntu 24.04's default, a fault in an advised range compacts memory synchronously for its huge page. On a 1 vCPU, 2 GB KVM guest (Ubuntu 24.04, THP `enabled=madvise`, `defrag=madvise`, khugepaged defrag 1) running a Nish HTTP/SQLite server that holds 300,000 keep-alive connections, most of the memory is socket buffers and 100 to 180 MB is free. The program's owner read these `/proc/vmstat` deltas over each 5-minute run there:

@@ -3672,6 +3672,33 @@ function Rng.nextInt(this: Rng, lo: i32, hi: i32): i32 -> @nish.Rng.nextInt [exp
   callee +7:14 unsigned -> @nish.unsigned
   callee +7:23 Rng.nextI32 -> @nish.Rng.nextI32
 module std/array.ts [package nish]
+function map<IRParam, string, (param) => ...>(xs: readonly IRParam[], f: void): string[] -> @nish.map$$IRParam$str$fn.26.lowerWideDispatcher$arrow0 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: lowerWideDispatcher$arrow0 nish_array_grow
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 out: string[] (const)
+  local +1:9 n: i32 (const)
+  local +2:12 i: i32 (let)
+  callee +3:14 (param) => ... -> @lowerWideDispatcher$arrow0
+function map<string, string, (label) => ...>(xs: readonly string[], f: void): string[] -> @nish.map$str$str$fn.26.lowerWideDispatcher$arrow1 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: lowerWideDispatcher$arrow1 nish_array_grow
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 out: string[] (const)
+  local +1:9 n: i32 (const)
+  local +2:12 i: i32 (let)
+  callee +3:14 (label) => ... -> @lowerWideDispatcher$arrow1
+function map<string, string, (callee) => ...>(xs: readonly string[], f: void): string[] -> @nish.map$str$str$fn.26.lowerWideDispatcher$arrow2 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: lowerWideDispatcher$arrow2 nish_array_grow
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 out: string[] (const)
+  local +1:9 n: i32 (const)
+  local +2:12 i: i32 (let)
+  callee +3:14 (callee) => ... -> @lowerWideDispatcher$arrow2
 function filter<ProtoField, (f) => ...>(xs: readonly ProtoField[], pred: void): ProtoField[] -> @nish.filter$$ProtoField$fn.31.ProtoEmitter.emitMessage$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: ProtoEmitter.emitMessage$arrow0 nish_array_grow
