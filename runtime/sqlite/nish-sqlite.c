@@ -1902,12 +1902,24 @@ static int32_t unlocked_cursor_seek(nishsqlite_cursor *cur, int32_t op) {
   return moved(cur, SQLITE_OK, !sqlite3BtreeEof(cur->bt));
 }
 
+/* `preserve_most` and `musttail` where the target has them: x86-64 and
+ * AArch64 do; wasm32 ignores the first and refuses the second without its
+ * tail-call feature, so there the slow paths save registers as any call does
+ * and the miss calls the entry again with a plain call. */
+#if defined(__clang__) && (defined(__x86_64__) || defined(__aarch64__))
+#define NISH_PRESERVE_MOST __attribute__((preserve_most))
+#define NISH_MUSTTAIL __attribute__((musttail))
+#else
+#define NISH_PRESERVE_MOST
+#define NISH_MUSTTAIL
+#endif
+
 /* The current cell parsed, as sqlite3BtreeIntegerKey and
  * sqlite3BtreePayloadSize parse it first, with the test that it is parsed
  * already made here: their `getCellInfo` is kept apart (SQLITE_NOINLINE), so
  * calling it to find the cell parsed would give a read of a row read before a
  * call and the frame that call needs. */
-static __attribute__((noinline, cold, preserve_most)) void parse_cell(BtCursor *bt) { getCellInfo(bt); }
+static __attribute__((noinline, cold)) NISH_PRESERVE_MOST void parse_cell(BtCursor *bt) { getCellInfo(bt); }
 static inline void parsed_cell(BtCursor *bt) {
   if (bt->info.nSize == 0) parse_cell(bt);
 }
@@ -2586,8 +2598,9 @@ static int64_t unlocked_cursor_counts_into(nishsqlite_cursor *cur, int32_t *out,
  * recursive, and NULL (a no-op) when the build or the open asks for none. A
  * cursor entry point looks its handle up once (`cursor_of`, or the compare a
  * `NISH_SQLITE_CURSOR_ENTRY` makes, with its miss), outside the mutex: the
- * tables are the thread's own, and the lookup reads nothing of SQLite's. The work then gets the cursor, NULL for a handle that names none,
- * which every one of them answers as SQLITE_MISUSE. */
+ * tables are the thread's own, and the lookup reads nothing of SQLite's. The
+ * work then gets the cursor, NULL for a handle that names none, which every
+ * one of them answers as SQLITE_MISUSE. */
 static sqlite3_mutex *conn_mutex(int32_t h) {
   nishsqlite_conn *c = conn_of(h);
   return c ? sqlite3_db_mutex(c->db) : NULL;
@@ -2611,11 +2624,11 @@ static NISH_TLS nishsqlite_cursor *nishsqlite_kept_cur;
  * `cur` NULL, the answer for a handle that names nothing, and the pair before
  * it set aside for `cursor_unrefresh` to put back: a handle that names
  * nothing displaces no cached cursor. Both save every register they use
- * (`preserve_most`), so their callers keep their arguments where they are
- * across the call; `cursor_refresh` makes `slot_of`'s checks by hand, the
- * generation before the pointer, an order that leaves it one register to
- * save where `slot_of`'s took three. */
-static __attribute__((noinline, cold, preserve_most)) int32_t cursor_refresh(int32_t h) {
+ * (`preserve_most`, where the target has it), so their callers keep their
+ * arguments where they are across the call; `cursor_refresh` makes
+ * `slot_of`'s checks by hand, the generation before the pointer, an order
+ * that leaves it one register to save where `slot_of`'s took three. */
+static __attribute__((noinline, cold)) NISH_PRESERVE_MOST int32_t cursor_refresh(int32_t h) {
   int32_t i = h & NISH_SQLITE_INDEX;
   if (h > 0 && i < nishsqlite_cursors.len) {
     nishsqlite_slot *s = &nishsqlite_cursors.at[i];
@@ -2632,7 +2645,7 @@ static __attribute__((noinline, cold, preserve_most)) int32_t cursor_refresh(int
   return 0;
 }
 
-static __attribute__((noinline, cold, preserve_most)) void cursor_unrefresh(void) {
+static __attribute__((noinline, cold)) NISH_PRESERVE_MOST void cursor_unrefresh(void) {
   nishsqlite_last_h = nishsqlite_kept_h;
   nishsqlite_last_cur = nishsqlite_kept_cur;
 }
@@ -2646,7 +2659,7 @@ static __attribute__((noinline, cold, preserve_most)) void cursor_unrefresh(void
 #define NISH_SQLITE_CURSOR_ENTRY(type, name, params, args, call)          \
   type name params;                                                       \
   static __attribute__((noinline, cold)) type name##_miss params {        \
-    if (cursor_refresh(h)) __attribute__((musttail)) return name args;    \
+    if (cursor_refresh(h)) NISH_MUSTTAIL return name args;                \
     type r_ = name args;                                                  \
     cursor_unrefresh();                                                   \
     return r_;                                                            \
@@ -2723,7 +2736,7 @@ NISH_SQLITE_CURSOR_ENTRY(int32_t, nishsqlite_cursor_column_into, (int32_t h, int
 /* As a NISH_SQLITE_CURSOR_ENTRY, spelled out for the statement attribute. */
 int64_t nishsqlite_cursor_rowid(int32_t h);
 static __attribute__((noinline, cold)) int64_t nishsqlite_cursor_rowid_miss(int32_t h) {
-  if (cursor_refresh(h)) __attribute__((musttail)) return nishsqlite_cursor_rowid(h);
+  if (cursor_refresh(h)) NISH_MUSTTAIL return nishsqlite_cursor_rowid(h);
   int64_t r = nishsqlite_cursor_rowid(h);
   cursor_unrefresh();
   return r;

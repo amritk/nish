@@ -644,7 +644,10 @@ hit on a cleared pair does; `cursor_unrefresh` then puts the pair back. A
 handle that names nothing so displaces nothing: the next call on the cached
 cursor still hits (`tests/runtime/sqlite-cursor-reuse-test.c` and
 `sqlite-rowid-test.c` pin it). Both helpers are `preserve_most`, so the miss
-saves no register across them. The entry itself makes no call on its own
+saves no register across them, and the miss's call back into the entry is a
+`musttail` jump; on wasm32, which ignores the first and refuses the second
+without its tail-call feature, both are left out and the miss makes an
+ordinary call. The entry itself makes no call on its own
 path: where its work is a leaf compare (a seek to the current row or the one
 before, an in-place `rowid`, a column of the current record) it pushes
 nothing and has no stack canary, and the work that needs a frame
