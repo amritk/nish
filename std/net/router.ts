@@ -1190,7 +1190,10 @@ export class Router {
     let segments: i32 = 0
     let start: i32 = tStart + 1
     let block: i32 = start
-    while (block <= tEnd - 16) {
+    // The last block start that ends inside the path; `block` starts past 0,
+    // so for a path of 16 bytes or fewer no block is read.
+    const lastBlock: i32 = tEnd > 16 ? tEnd - 16 : 0
+    while (block <= lastBlock) {
       const v: u8x16 = loadU8x16(target, block)
       if (bitmask(eq(v, splatU8x16(63))) !== 0) {
         break
