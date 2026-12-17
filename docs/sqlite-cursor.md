@@ -259,9 +259,9 @@ anything other than a plain read runs:
 
 Since every route that ends the read invalidates as it does so, a cursor whose
 slot is live is inside its read. A cursor call therefore checks one thing: that
-its handle names a live slot (`cursor_of`: one compare with the handle the
-thread found last, and on a miss `slot_of`, an index and a generation compare;
-[the hot path](#the-hot-path)). It
+its handle names a live slot (one compare with the handle the thread found
+last, and on a miss `cursor_refresh`'s full slot check, an index and a
+generation compare; [the hot path](#the-hot-path)). It
 reads no transaction state. A handle carried to another thread under
 `--threads` indexes that thread's own table: it names that thread's cursor of
 the same index and generation if there is one (a thread's first cursor has the
@@ -612,11 +612,14 @@ walk down the rowids and the leaf-edge gap with `sqlite3_db_status`.
 A cursor call answers for its handle with one compare and one load when the
 handle is the one the thread's last call named. The adapter keeps, per thread
 (`NISH_TLS`, `_Thread_local` under `--threads`), the last handle a lookup
-answered and its cursor object (`nishsqlite_last_h`, `nishsqlite_last_cur`):
-`cursor_of` compares the handle with the first and returns the second, and on
-a miss `cursor_lookup` makes the full slot check (index, live slot,
-generation) and fills the pair only when that check finds the cursor; an open
-fills it too, with the handle and cursor it has just made, so the program's
+answered and its cursor object (`nishsqlite_last_h`, `nishsqlite_last_cur`).
+Each cursor entry (`NISH_SQLITE_CURSOR_ENTRY`) compares the handle with the
+first and loads the second, and on a miss its cold `<name>_miss` calls
+`cursor_refresh`, which makes the full slot check (index, live slot,
+generation) and fills the pair only when that check finds the cursor, then
+runs the entry again. Only `close` and `nishsqlite_cursor_lend` still go
+through the base `cursor_of` and `cursor_lookup`, which make the same check.
+An open fills it too, with the handle and cursor it has just made, so the program's
 next call, most often on the cursor it opened, compares and loads. The pair
 holds nothing else. Every place a cursor slot goes back, `unlocked_cursor_close`
 and `cursors_invalidate` (`endRead`, `exec`, a writing `step`, the authorizer
@@ -630,33 +633,104 @@ thread's tables for its callback by setting their lengths to 0, which the pair
 would answer past, so the lend clears it too; inside the callback every handle,
 the lent cursor's own included, misses and the slot check answers
 `SQLITE_MISUSE`.
+The give-back (`nishsqlite_cursor_give_back`) puts back the pair the lend
+held, copied from the pair itself only once the lend has succeeded, so a lend
+refused inside another lend keeps nothing and the walk's next call on the lent
+cursor hits as it did before. Without it every `withRecord` cost the next call
+a miss: `bench/sqlite`'s `notesview` on `notes-overflow.db` made 61,269
+instructions a call against base's 60,899, and with it 60,916 (`notes-small.db`
+39,098 against 39,081; cachegrind, 20 against 120 calls).
+`tests/link/std_sqlite_with_record` fails ("after it the cursor reads again")
+when the pair is kept before the lend succeeds.
+
+The entries `NISH_SQLITE_CURSOR_ENTRY` makes (`next`, `previous`, `first`,
+`seekRowid`, `columnInto` and the rest), and `rowid`, keep the miss out of
+the entry. The entry compares the handle and, on a miss, tail-calls its own
+`<entry>_miss`, a cold function that calls `cursor_refresh`. That makes the
+slot check (the generation before the pointer) and, when it finds a live
+cursor, fills the pair, and the miss tail-calls the entry, which now hits.
+When the handle names nothing, `cursor_refresh` sets the pair aside, sets it to
+the handle and NULL, and the miss runs the entry, which answers
+`SQLITE_MISUSE` (or its entry's NULL answer) from the NULL cursor exactly as a
+hit on a cleared pair does; `cursor_unrefresh` then puts the pair back. A
+handle that names nothing so displaces nothing: the next call on the cached
+cursor still hits (`tests/runtime/sqlite-cursor-reuse-test.c` and
+`sqlite-rowid-test.c` pin it). Both helpers are `preserve_most`, so the miss
+saves no register across them, and the miss's call back into the entry is a
+`musttail` jump; on wasm32, which ignores the first and refuses the second
+without its tail-call feature, both are left out and the miss makes an
+ordinary call. The entry itself makes no call on its own
+path: where its work is a leaf compare (a seek to the current row or the one
+before, an in-place `rowid`, a column of the current record) it pushes
+nothing and has no stack canary, and the work that needs a frame
+(`seek_rowid_descend`, `seek_rowid_back`, `index_rowid_walk`,
+`field_value_mem`, the cell parse `parse_cell`) is in noinline helpers it
+tail-calls or calls only when the leaf answer does not hold.
 
 `clang -O2 -S -Iruntime -Iruntime/sqlite -DSQLITE_OMIT_SHARED_CACHE
--DSQLITE_THREADSAFE=0 runtime/sqlite/nish-sqlite.c` gives `nishsqlite_cursor_next` (the default build):
+-DSQLITE_THREADSAFE=0 runtime/sqlite/nish-sqlite.c` gives `nishsqlite_cursor_next`,
+its miss, and `nishsqlite_cursor_seek_rowid` (the default build):
 
 ```asm
 nishsqlite_cursor_next:
-	pushq	%rbx
 	cmpl	%edi, nishsqlite_last_h(%rip)
-	jne	.LBB416_2
+	jne	nishsqlite_cursor_next_miss     # TAILCALL
+	pushq	%rbx
 	movq	nishsqlite_last_cur(%rip), %rbx
-.LBB416_3:
 	movl	$-21, %eax
 	testq	%rbx, %rbx
-	je	.LBB416_6
+	je	.LBB426_4
 	cmpl	$0, 176(%rbx)
-	je	.LBB416_6
+	je	.LBB426_4
 	movq	24(%rbx), %rdi
 	callq	sqlite3BtreeNext
 	...
-.LBB416_6:
+.LBB426_4:
 	popq	%rbx
 	retq
-.LBB416_2:
-	callq	cursor_lookup
-	movq	%rax, %rbx
-	jmp	.LBB416_3
+nishsqlite_cursor_next_miss:
+	pushq	%rax
+	callq	cursor_refresh
+	testl	%eax, %eax
+	je	.LBB427_1
+	popq	%rax
+	jmp	nishsqlite_cursor_next          # TAILCALL
+.LBB427_1:
+	callq	nishsqlite_cursor_next
+	callq	cursor_unrefresh
+	popq	%rcx
+	retq
+nishsqlite_cursor_seek_rowid:
+	cmpl	%edi, nishsqlite_last_h(%rip)
+	jne	nishsqlite_cursor_seek_rowid_miss # TAILCALL
+	movq	nishsqlite_last_cur(%rip), %rdi
+	movl	$-21, %eax
+	testq	%rdi, %rdi
+	je	.LBB430_7
+	cmpl	$0, 168(%rdi)
+	je	.LBB430_3
+.LBB430_7:
+	retq
+.LBB430_3:
+	movq	24(%rdi), %rax
+	cmpb	$0, (%rax)
+	jne	seek_rowid_descend              # TAILCALL
+	testb	$2, 1(%rax)
+	je	seek_rowid_descend              # TAILCALL
+	movq	48(%rax), %rax
+	subq	%rsi, %rax
+	jne	.LBB430_8
+	movq	$1, 176(%rdi)
+	movl	$1, %eax
+	retq
+.LBB430_8:
+	cmpq	$1, %rax
+	je	seek_rowid_back                 # TAILCALL
+	jmp	seek_rowid_descend              # TAILCALL
 ```
+
+`next` pushes `%rbx` after the compare, for the cursor it holds across its
+`sqlite3BtreeNext` call; `seekRowid` on the cached row pushes nothing.
 
 `THREADSAFE=0` defines `sqlite3_mutex_enter` and `sqlite3_mutex_leave` as
 empty, so `NISH_SQLITE_LOCKED` compiles to nothing there. `THREADSAFE=2` (the
@@ -697,6 +771,78 @@ walk by either takes the in-place read too. The answer is the same either way;
 to 11 bytes, a 130-column header, keys on overflow pages) at every integer
 width, by `next` and `rowid` and again by `nextRowid`, and checks every rowid
 against SQL's.
+
+### The hit paths with no frame
+
+What the outlining saves, per call, is cachegrind's instruction count (valgrind
+3.22) on a micro that makes one cursor call a loop (a loop written for this
+measurement, not in the repository; `bench/sqlite`'s `--base` runs in
+[BENCHMARKS.md](BENCHMARKS.md#sqlite-cursor-hit-paths-with-no-frame) are the
+ones that rerun from `main`), as (Ir at 21,000 calls −
+Ir at 1,000) / 20,000, against base `e0a77ddd`; each mode's output at 2,000
+calls is byte-identical on both sides:
+
+| Call | Base | This change |
+| --- | ---: | ---: |
+| `seekRowid`, the cached row | 62.00 | 44.00 |
+| `seekRowid`, the row before | 148.80 | 130.84 |
+| `seekRowid`, a far row | 1,041.61 | 1,039.70 |
+| `rowid`, an index entry | 86.00 | 68.00 |
+| `rowid`, a table row | 42.00 | 28.00 |
+| `next`, a table | 80.67 | 80.67 |
+| `next`, an index | 75.81 | 75.81 |
+| `previous` | 63.87 | 63.87 |
+| `previousRowid` | 120.94 | 120.94 |
+| `record` | 93.00 | 79.00 |
+| `columnI64` | 129.00 | 99.00 |
+| `columnType` | 122.00 | 84.00 |
+| `columnInto` | 163.00 | 135.00 |
+| two cursors, alternating (every call a miss) | 118.00 | 116.00 |
+
+`next`, `previous` and `previousRowid` spend their call in SQLite's
+`sqlite3BtreeNext` and `sqlite3BtreePrevious`, which keep their frames, so
+they do not move. In the `--profile speed` build (`-O3`,
+`-fstack-protector-strong`), `nishsqlite_cursor_` `column_into`,
+`column_type`, `count_at`, `counts_into`, `first`, `next`, `previous`,
+`seek_rowid`, `step_status`, `record` and the `key_` entries make their
+compare with no push and no canary (read from `objdump -d`; `next` and
+`previous` push after it). These keep one: `rowid` pushes one register before
+its compare (the stack alignment for its cold `parse_cell` call);
+`column_i64` saves three registers and `close` one; `last`, `seek`, `lend`
+and `count_range` keep a stack canary; `next_rowid`, `previous_rowid` and
+`read_row` keep a frame for the calls on their path.
+
+Measured and dropped, each against the same micro:
+
+- A miss that ran the entry on a NULL body instead of a second call:
+  +1,770 bytes of `.text` at `-Oz`.
+- The slot lookup inside each entry's miss: +2,004 bytes.
+- One refresh shared in the entry rather than a per-entry miss: the cached
+  seek at 46 against 44, and +871 bytes.
+- `field_value` and `columnI64` forced inline: no instruction fewer, +221
+  bytes. With no forcing at all, `columnType` 130 and `columnInto` 167, both
+  above base.
+- `rowid` outlined before its cell parse: an index entry 80 and a table row
+  35, against 68 and 28.
+- `preserve_most` on the helpers' callers too: no gain.
+- `cursor_refresh` through `cursor_lookup`: the alternating pair at 166
+  against base's 118; with the slot check inlined, 128; with the live miss a
+  tail call, 124. Writing the check by hand, the generation first, leaves
+  one register to save and gives 116.
+- `close` through the entry macro: a close forgets the cached pair, so the
+  next close in `bench/sqlite`'s `open-close` misses, and the refresh and
+  second run of the entry cost 670 instructions an open and close against
+  base's 628 (cachegrind on the build with `close` through the macro, this
+  branch's 605214df, in an earlier container than the figures below).
+  `close` keeps the base lookup (`cursor_of`). On the final code `open-close`
+  costs 1,289 instructions a call on both sides and `open-close-read` 9,409
+  against 9,455 (`node bench/sqlite/run.mjs --instructions --base e0a77ddd`,
+  cachegrind, 100 against 1,100 calls).
+
+Kept: `parse_cell` outlined, `record` 82 → 79 for 40 bytes. The cuts dropped
+before this one, and not redone, are the 16-entry handle cache, reading
+records in place or as JSON from C, `withRecord` lending (#3195), a
+leaf-local `seekRowid` (#3261, below) and an inline cache miss (below).
 
 ### What a seek costs, and what was tried
 

@@ -1277,13 +1277,17 @@ static void shape_empty(nishsqlite_shape *s) {
  * cursor makes one compare and one load before its work. A handle's
  * generation is never reused (`slot_give`), so the pair stays true until its
  * slot is given back, and every place that gives a cursor slot back clears
- * it first (`cursor_forget`), as does a lend, which hides the slots. It
+ * it first (`cursor_forget`), as does a lend, which hides the slots and
+ * whose give-back puts the lent cursor's pair back. It
  * holds only the adapter's own handle and object, never a row or a
  * position: a read's end frees its cursors and so clears it. It is the
  * thread's own, like the tables, so a handle from another thread still
  * names nothing here. While it holds no cursor the
  * handle is 0, which no live cursor has and whose cursor is NULL, so the
- * compare alone refuses 0. */
+ * compare alone refuses 0. A cursor entry's miss sets it too
+ * (`cursor_refresh`): to a live handle for good, or to a handle that names
+ * nothing and NULL for one run of the entry, with the pair before it put
+ * back after. */
 static NISH_TLS int32_t nishsqlite_last_h;
 static NISH_TLS nishsqlite_cursor *nishsqlite_last_cur;
 
@@ -1772,6 +1776,22 @@ static int32_t unlocked_cursor_previous(nishsqlite_cursor *cur) {
   return stepped(cur, sqlite3BtreePrevious(cur->bt, 0));
 }
 
+/* The full seek, apart: its `res` has its address taken, which would give
+ * every caller a stack canary and a frame, the cached-key answer included. */
+static __attribute__((noinline)) int32_t seek_rowid_descend(nishsqlite_cursor *cur, int64_t rowid) {
+  int res = -1;
+  int rc = sqlite3BtreeTableMoveto(cur->bt, rowid, 0, &res);
+  return moved(cur, rc, res == 0);
+}
+
+/* The step back, apart too: its two calls keep the cursor and the rowid in
+ * callee-saved registers, which the cached-key answer has no need to save. */
+static __attribute__((noinline)) int32_t seek_rowid_back(nishsqlite_cursor *cur, int64_t rowid) {
+  int rc = sqlite3BtreePrevious(cur->bt, 0);
+  if (rc == SQLITE_OK && sqlite3BtreeIntegerKey(cur->bt) == rowid) return moved(cur, rc, 1);
+  return seek_rowid_descend(cur, rowid);
+}
+
 /* Moves a table cursor to the row `rowid`: 1 when it is there, 0 when not.
  * An index cursor is SQLITE_MISUSE.
  *
@@ -1799,15 +1819,10 @@ static int32_t unlocked_cursor_seek_rowid(nishsqlite_cursor *cur, int64_t rowid)
      * for the cost of one compare. At rowid INT64_MAX a key of INT64_MIN
      * also differs by 1, and the step back's key check turns it down. */
     uint64_t d = (uint64_t)bt->info.nKey - (uint64_t)rowid;
-    if (d <= 1) {
-      if (d == 0) return moved(cur, SQLITE_OK, 1);
-      int rc = sqlite3BtreePrevious(bt, 0);
-      if (rc == SQLITE_OK && sqlite3BtreeIntegerKey(bt) == rowid) return moved(cur, rc, 1);
-    }
+    if (d == 0) return moved(cur, SQLITE_OK, 1);
+    if (d == 1) return seek_rowid_back(cur, rowid);
   }
-  int res = -1;
-  int rc = sqlite3BtreeTableMoveto(bt, rowid, 0, &res);
-  return moved(cur, rc, res == 0);
+  return seek_rowid_descend(cur, rowid);
 }
 
 /* ---- Seek keys ---------------------------------------------------------- */
@@ -1886,6 +1901,28 @@ static int32_t unlocked_cursor_seek(nishsqlite_cursor *cur, int32_t op) {
   }
   if (res > 0 || (res == 0 && op == NISH_SQLITE_SEEK_LT)) return stepped(cur, sqlite3BtreePrevious(cur->bt, 0));
   return moved(cur, SQLITE_OK, !sqlite3BtreeEof(cur->bt));
+}
+
+/* `preserve_most` and `musttail` where the target has them: x86-64 and
+ * AArch64 do; wasm32 ignores the first and refuses the second without its
+ * tail-call feature, so there the slow paths save registers as any call does
+ * and the miss calls the entry again with a plain call. */
+#if defined(__clang__) && (defined(__x86_64__) || defined(__aarch64__))
+#define NISH_PRESERVE_MOST __attribute__((preserve_most))
+#define NISH_MUSTTAIL __attribute__((musttail))
+#else
+#define NISH_PRESERVE_MOST
+#define NISH_MUSTTAIL
+#endif
+
+/* The current cell parsed, as sqlite3BtreeIntegerKey and
+ * sqlite3BtreePayloadSize parse it first, with the test that it is parsed
+ * already made here: their `getCellInfo` is kept apart (SQLITE_NOINLINE), so
+ * calling it to find the cell parsed would give a read of a row read before a
+ * call and the frame that call needs. */
+static __attribute__((noinline, cold)) NISH_PRESERVE_MOST void parse_cell(BtCursor *bt) { getCellInfo(bt); }
+static inline void parsed_cell(BtCursor *bt) {
+  if (bt->info.nSize == 0) parse_cell(bt);
 }
 
 /* ---- Cursor columns ----------------------------------------------------- */
@@ -1974,6 +2011,23 @@ static int64_t serial_int(u32 t, const u8 *b) {
   }
 }
 
+/* A REAL, or a text or blob read as an integer: a field `field_value`
+ * converts through a Mem, apart from it, as the Mem's address is taken and
+ * would give every column read a stack canary and a frame. */
+typedef struct {
+  int64_t v;
+  int32_t type;
+} nishsqlite_mem_value;
+static __attribute__((noinline)) nishsqlite_mem_value field_value_mem(nishsqlite_cursor *cur, u32 t, const u8 *b) {
+  Mem m;
+  memset(&m, 0, sizeof m);
+  m.enc = cur->ki->enc;
+  m.db = cur->ki->db;
+  sqlite3VdbeSerialGet(b, t, &m);
+  nishsqlite_mem_value r = {sqlite3_value_int64((sqlite3_value *)&m), sqlite3_value_type((sqlite3_value *)&m)};
+  return r;
+}
+
 static inline int32_t field_value(nishsqlite_cursor *cur, int32_t n, uint64_t *v, int bytes, uint8_t *buf, uint64_t room) {
   u32 t = cur->ftype[n];
   const u8 *b = cur->rec + cur->foff[n];
@@ -1990,13 +2044,9 @@ static inline int32_t field_value(nishsqlite_cursor *cur, int32_t n, uint64_t *v
     *v = (uint64_t)serial_int(t, b);
     return SQLITE_INTEGER;
   }
-  Mem m;
-  memset(&m, 0, sizeof m);
-  m.enc = cur->ki->enc;
-  m.db = cur->ki->db;
-  sqlite3VdbeSerialGet(b, t, &m);
-  *v = (uint64_t)sqlite3_value_int64((sqlite3_value *)&m);
-  return sqlite3_value_type((sqlite3_value *)&m);
+  nishsqlite_mem_value m = field_value_mem(cur, t, b);
+  *v = (uint64_t)m.v;
+  return m.type;
 }
 
 /* Whether column `n` of the current row can be read from its record: 0
@@ -2036,26 +2086,27 @@ static int column_field(nishsqlite_cursor *cur, int32_t n, int *alias, int *rc) 
  * `room`. The type is the stored value's: a REAL column holding a whole
  * number stores it as an integer, and answers SQLITE_INTEGER, where a query
  * would convert it. */
-static int32_t column_value(nishsqlite_cursor *cur, int32_t n, uint64_t *v, int bytes, uint8_t *buf, uint64_t room) {
+static inline __attribute__((always_inline)) int32_t column_value(nishsqlite_cursor *cur, int32_t n, uint64_t *v, int bytes, uint8_t *buf, uint64_t room) {
   int alias, rc;
   int ok = column_field(cur, n, &alias, &rc);
   if (alias) {
     if (sqlite3BtreeCursorHasMoved(cur->bt)) return -SQLITE_ABORT;
-    *v = (uint64_t)sqlite3BtreeIntegerKey(cur->bt);
+    parsed_cell(cur->bt);
+    *v = (uint64_t)cur->bt->info.nKey; /* sqlite3BtreeIntegerKey */
     return SQLITE_INTEGER;
   }
   if (!ok) return -rc;
   return field_value(cur, n, v, bytes, buf, room);
 }
 
-static int32_t unlocked_cursor_column_type(nishsqlite_cursor *cur, int32_t n) {
+static inline __attribute__((always_inline)) int32_t unlocked_cursor_column_type(nishsqlite_cursor *cur, int32_t n) {
   uint64_t v;
   return column_value(cur, n, &v, 1, NULL, 0);
 }
 
 /* The column as an integer, converted as `sqlite3_column_int64` converts; 0
  * when it cannot be read. */
-static int64_t unlocked_cursor_column_i64(nishsqlite_cursor *cur, int32_t n) {
+static inline int64_t unlocked_cursor_column_i64(nishsqlite_cursor *cur, int32_t n) {
   uint64_t v;
   return column_value(cur, n, &v, 0, NULL, 0) < 0 ? 0 : (int64_t)v;
 }
@@ -2066,7 +2117,7 @@ static int64_t unlocked_cursor_column_i64(nishsqlite_cursor *cur, int32_t n) {
  * SQLITE_MISMATCH, the INTEGER PRIMARY KEY column among them unless the row
  * has moved, which is SQLITE_ABORT as columnType answers: the cursor answers
  * stored bytes and converts no number to text. Codes are negated. */
-static int32_t unlocked_cursor_column_into(nishsqlite_cursor *cur, int32_t c, uint8_t *buf, uint64_t n, int32_t at) {
+static inline __attribute__((always_inline)) int32_t unlocked_cursor_column_into(nishsqlite_cursor *cur, int32_t c, uint8_t *buf, uint64_t n, int32_t at) {
   if (at < 0 || (uint64_t)at > n) return -SQLITE_MISUSE;
   uint64_t len;
   int32_t type = column_value(cur, c, &len, 1, buf + at, n - (uint64_t)at);
@@ -2076,15 +2127,44 @@ static int32_t unlocked_cursor_column_into(nishsqlite_cursor *cur, int32_t c, ui
   return (int32_t)len;
 }
 
+/* An index entry's rowid read the long way: a record with a longer header,
+ * a rowid of serial type 8 or 9, or one that leaves its page, from
+ * `record_of`'s copy, and an unpacked row or a record that cannot be read so
+ * from its fields. Apart from the in-place read below because `record_of`
+ * and `field_value` take their out-parameters' addresses, which would give
+ * every rowid read a stack canary and a frame. */
+static __attribute__((noinline)) int64_t index_rowid_walk(nishsqlite_cursor *cur) {
+  if (!cur->unpacked) {
+    u32 sz = 0;
+    const void *p = NULL;
+    if (record_of(cur, &sz, &p) != SQLITE_OK) return 0;
+    const u8 *a = p;
+    u32 hdr = 0;
+    if (sz >= 3) getVarint32NR(a, hdr);
+    if (hdr >= 3 && hdr <= sz) {
+      u32 t = a[hdr - 1];
+      if (t >= 1 && t <= 9 && t != 7 && sz >= hdr + sqlite3SmallTypeSizes[t])
+        return serial_int(t, a + sz - sqlite3SmallTypeSizes[t]);
+    }
+  }
+  if (row_of(cur) != SQLITE_OK || cur->nfields < cur->ncol) return 0;
+  uint64_t v;
+  return field_value(cur, cur->ncol - 1, &v, 0, NULL, 0) < 0 ? 0 : (int64_t)v;
+}
+
 /* The current row's rowid: a table row's key, or an index entry's last
  * field. 0 when there is no row or it cannot be read. */
 static int64_t unlocked_cursor_rowid(nishsqlite_cursor *cur) {
   if (cur == NULL || !cur->has_row) return 0;
-  if (!cur->is_index) return sqlite3BtreeCursorHasMoved(cur->bt) ? 0 : sqlite3BtreeIntegerKey(cur->bt);
+  if (!cur->is_index) {
+    if (sqlite3BtreeCursorHasMoved(cur->bt)) return 0;
+    parsed_cell(cur->bt);
+    return cur->bt->info.nKey; /* sqlite3BtreeIntegerKey */
+  }
   /* An index entry's rowid is its record's last field, so it is read off
    * the record's end, as `sqlite3VdbeIdxRowid` reads it, without walking
    * the header: the header's last byte is the rowid's serial type, an
-   * integer's being one byte. Any other record takes the walk below. */
+   * integer's being one byte. Any other record takes `index_rowid_walk`. */
   if (!cur->unpacked) {
     if (sqlite3BtreeCursorHasMoved(cur->bt)) return 0;
     /* The common record first, read in place: all on its page, a one-byte
@@ -2094,7 +2174,8 @@ static int64_t unlocked_cursor_rowid(nishsqlite_cursor *cur) {
      * load, a byte swap and a shift read it; a shorter record has its bytes
      * gathered. Types 8 and 9, a longer header and a record that leaves its
      * page take the read below. */
-    u32 sz = sqlite3BtreePayloadSize(cur->bt), amt = 0;
+    parsed_cell(cur->bt);
+    u32 sz = cur->bt->info.nPayload, amt = 0; /* sqlite3BtreePayloadSize */
     const u8 *a = sqlite3BtreePayloadFetch(cur->bt, &amt);
     if (amt >= sz && sz >= 3 && a[0] < 0x80 && a[0] >= 3 && a[0] <= sz) {
       u32 t = a[a[0] - 1];
@@ -2110,20 +2191,8 @@ static int64_t unlocked_cursor_rowid(nishsqlite_cursor *cur) {
         return (int64_t)(v << shift) >> shift;
       }
     }
-    const void *p = NULL;
-    if (record_of(cur, &sz, &p) != SQLITE_OK) return 0;
-    a = p;
-    u32 hdr = 0;
-    if (sz >= 3) getVarint32NR(a, hdr);
-    if (hdr >= 3 && hdr <= sz) {
-      u32 t = a[hdr - 1];
-      if (t >= 1 && t <= 9 && t != 7 && sz >= hdr + sqlite3SmallTypeSizes[t])
-        return serial_int(t, a + sz - sqlite3SmallTypeSizes[t]);
-    }
   }
-  if (row_of(cur) != SQLITE_OK || cur->nfields < cur->ncol) return 0;
-  uint64_t v;
-  return field_value(cur, cur->ncol - 1, &v, 0, NULL, 0) < 0 ? 0 : (int64_t)v;
+  return index_rowid_walk(cur);
 }
 
 /* nextRowid and previousRowid: the step `next` or `previous` makes, then on
@@ -2528,10 +2597,11 @@ static int64_t unlocked_cursor_counts_into(nishsqlite_cursor *cur, int32_t *out,
  * work, as SQLite's own API functions do: the internal functions the cursors
  * call (the allocator, the decoder, the B-tree) expect it held. The mutex is
  * recursive, and NULL (a no-op) when the build or the open asks for none. A
- * cursor entry point looks its handle up once (`cursor_of`), outside the
- * mutex: the tables are the thread's own, and the lookup reads nothing of
- * SQLite's. The work then gets the cursor, NULL for a handle that names none,
- * which every one of them answers as SQLITE_MISUSE. */
+ * cursor entry point looks its handle up once (`cursor_of`, or the compare a
+ * `NISH_SQLITE_CURSOR_ENTRY` makes, with its miss), outside the mutex: the
+ * tables are the thread's own, and the lookup reads nothing of SQLite's. The
+ * work then gets the cursor, NULL for a handle that names none, which every
+ * one of them answers as SQLITE_MISUSE. */
 static sqlite3_mutex *conn_mutex(int32_t h) {
   nishsqlite_conn *c = conn_of(h);
   return c ? sqlite3_db_mutex(c->db) : NULL;
@@ -2544,78 +2614,121 @@ static sqlite3_mutex *conn_mutex(int32_t h) {
   sqlite3_mutex_leave(mx_);                   \
   return r_
 
-#define NISH_SQLITE_CURSOR(type, call)        \
-  nishsqlite_cursor *cur = cursor_of(h);      \
-  NISH_SQLITE_LOCKED(type, cur ? cur->mutex : NULL, call)
+/* The pair a cursor entry's miss set aside for a handle that names nothing,
+ * kept here while the entry runs again on it (`cursor_refresh`). */
+static NISH_TLS int32_t nishsqlite_kept_h;
+static NISH_TLS nishsqlite_cursor *nishsqlite_kept_cur;
+
+/* Makes `h` the cached pair once it missed the cache, so the entry run again
+ * on it hits: 1 when `h` names a live cursor, now the pair for good, or else
+ * 0, with the pair set to `h` and NULL for that one run, so the entry reads
+ * `cur` NULL, the answer for a handle that names nothing, and the pair before
+ * it set aside for `cursor_unrefresh` to put back: a handle that names
+ * nothing displaces no cached cursor. Both save every register they use
+ * (`preserve_most`, where the target has it), so their callers keep their
+ * arguments where they are across the call; `cursor_refresh` makes
+ * `slot_of`'s checks by hand, the generation before the pointer, an order
+ * that leaves it one register to save where `slot_of`'s took three. */
+static __attribute__((noinline, cold)) NISH_PRESERVE_MOST int32_t cursor_refresh(int32_t h) {
+  int32_t i = h & NISH_SQLITE_INDEX;
+  if (h > 0 && i < nishsqlite_cursors.len) {
+    nishsqlite_slot *s = &nishsqlite_cursors.at[i];
+    if (s->gen == (h >> 16) && s->p != NULL) {
+      nishsqlite_last_h = h;
+      nishsqlite_last_cur = s->p;
+      return 1;
+    }
+  }
+  nishsqlite_kept_h = nishsqlite_last_h;
+  nishsqlite_kept_cur = nishsqlite_last_cur;
+  nishsqlite_last_h = h;
+  nishsqlite_last_cur = NULL;
+  return 0;
+}
+
+static __attribute__((noinline, cold)) NISH_PRESERVE_MOST void cursor_unrefresh(void) {
+  nishsqlite_last_h = nishsqlite_kept_h;
+  nishsqlite_last_cur = nishsqlite_kept_cur;
+}
+
+/* A cursor entry `name`, which runs `call` on the cursor `h` names (`cur`)
+ * under its mutex. The handle used last is answered in the entry itself;
+ * any other goes to `name##_miss`, which refreshes it and calls the entry
+ * again, now a hit. Keeping every call out of the entry leaves a hit path
+ * with nothing to save and no call to align the stack for, so it builds no
+ * frame. */
+#define NISH_SQLITE_CURSOR_ENTRY(type, name, params, args, call)          \
+  type name params;                                                       \
+  static __attribute__((noinline, cold)) type name##_miss params {        \
+    if (cursor_refresh(h)) NISH_MUSTTAIL return name args;                \
+    type r_ = name args;                                                  \
+    cursor_unrefresh();                                                   \
+    return r_;                                                            \
+  }                                                                       \
+  type name params {                                                      \
+    if (__builtin_expect(h != nishsqlite_last_h, 0)) return name##_miss args; \
+    nishsqlite_cursor *cur = nishsqlite_last_cur;                         \
+    NISH_SQLITE_LOCKED(type, cur ? cur->mutex : NULL, call);              \
+  }
 
 int32_t nishsqlite_cursor_open(int32_t h, const char *name, const char *columns) {
   NISH_SQLITE_LOCKED(int32_t, conn_mutex(h), unlocked_cursor_open(h, name, columns));
 }
 
+/* The close looks its handle up as `cursor_of` does, not through the entry
+ * macro: a close forgets the cached pair, so the next close is a miss, and
+ * the miss's refresh and second run of the entry cost more than the lookup
+ * (bench/sqlite open-close, 628 instructions an open and close with the
+ * lookup, 670 with the macro). */
 int32_t nishsqlite_cursor_close(int32_t h) {
-  NISH_SQLITE_CURSOR(int32_t, unlocked_cursor_close(cur, h));
+  nishsqlite_cursor *cur = cursor_of(h);
+  NISH_SQLITE_LOCKED(int32_t, cur ? cur->mutex : NULL, unlocked_cursor_close(cur, h));
 }
 
-int32_t nishsqlite_cursor_first(int32_t h) {
-  NISH_SQLITE_CURSOR(int32_t, unlocked_cursor_first(cur));
-}
+NISH_SQLITE_CURSOR_ENTRY(int32_t, nishsqlite_cursor_first, (int32_t h), (h),
+                         unlocked_cursor_first(cur))
 
-int32_t nishsqlite_cursor_last(int32_t h) {
-  NISH_SQLITE_CURSOR(int32_t, unlocked_cursor_last(cur));
-}
+NISH_SQLITE_CURSOR_ENTRY(int32_t, nishsqlite_cursor_last, (int32_t h), (h),
+                         unlocked_cursor_last(cur))
 
-int32_t nishsqlite_cursor_next(int32_t h) {
-  NISH_SQLITE_CURSOR(int32_t, unlocked_cursor_next(cur));
-}
+NISH_SQLITE_CURSOR_ENTRY(int32_t, nishsqlite_cursor_next, (int32_t h), (h),
+                         unlocked_cursor_next(cur))
 
-int32_t nishsqlite_cursor_previous(int32_t h) {
-  NISH_SQLITE_CURSOR(int32_t, unlocked_cursor_previous(cur));
-}
+NISH_SQLITE_CURSOR_ENTRY(int32_t, nishsqlite_cursor_previous, (int32_t h), (h),
+                         unlocked_cursor_previous(cur))
 
-int32_t nishsqlite_cursor_seek_rowid(int32_t h, int64_t rowid) {
-  NISH_SQLITE_CURSOR(int32_t, unlocked_cursor_seek_rowid(cur, rowid));
-}
+NISH_SQLITE_CURSOR_ENTRY(int32_t, nishsqlite_cursor_seek_rowid, (int32_t h, int64_t rowid), (h, rowid),
+                         unlocked_cursor_seek_rowid(cur, rowid))
 
-int32_t nishsqlite_key_reset(int32_t h) {
-  NISH_SQLITE_CURSOR(int32_t, unlocked_key_reset(cur));
-}
+NISH_SQLITE_CURSOR_ENTRY(int32_t, nishsqlite_key_reset, (int32_t h), (h),
+                         unlocked_key_reset(cur))
 
-int32_t nishsqlite_key_i64(int32_t h, int64_t v) {
-  NISH_SQLITE_CURSOR(int32_t, unlocked_key_i64(cur, v));
-}
+NISH_SQLITE_CURSOR_ENTRY(int32_t, nishsqlite_key_i64, (int32_t h, int64_t v), (h, v),
+                         unlocked_key_i64(cur, v))
 
-int32_t nishsqlite_key_text(int32_t h, const char *text) {
-  NISH_SQLITE_CURSOR(int32_t, unlocked_key_text(cur, text));
-}
+NISH_SQLITE_CURSOR_ENTRY(int32_t, nishsqlite_key_text, (int32_t h, const char *text), (h, text),
+                         unlocked_key_text(cur, text))
 
-int32_t nishsqlite_key_bytes(int32_t h, const uint8_t *buf, uint64_t n, int32_t off, int32_t len) {
-  NISH_SQLITE_CURSOR(int32_t, unlocked_key_bytes(cur, buf, n, off, len));
-}
+NISH_SQLITE_CURSOR_ENTRY(int32_t, nishsqlite_key_bytes, (int32_t h, const uint8_t *buf, uint64_t n, int32_t off, int32_t len), (h, buf, n, off, len),
+                         unlocked_key_bytes(cur, buf, n, off, len))
 
-int32_t nishsqlite_cursor_count_range(int32_t h, int64_t lo, int64_t hi, uint64_t n) {
-  NISH_SQLITE_CURSOR(int32_t, unlocked_cursor_count_range(cur, lo, hi, n));
-}
-int64_t nishsqlite_cursor_count_at(int32_t h, uint64_t i) {
-  NISH_SQLITE_CURSOR(int64_t, unlocked_cursor_count_at(cur, i));
-}
-int64_t nishsqlite_cursor_counts_into(int32_t h, int32_t *out, uint64_t n) {
-  NISH_SQLITE_CURSOR(int64_t, unlocked_cursor_counts_into(cur, out, n));
-}
-int32_t nishsqlite_cursor_seek(int32_t h, int32_t op) {
-  NISH_SQLITE_CURSOR(int32_t, unlocked_cursor_seek(cur, op));
-}
+NISH_SQLITE_CURSOR_ENTRY(int32_t, nishsqlite_cursor_count_range, (int32_t h, int64_t lo, int64_t hi, uint64_t n), (h, lo, hi, n),
+                         unlocked_cursor_count_range(cur, lo, hi, n))
+NISH_SQLITE_CURSOR_ENTRY(int64_t, nishsqlite_cursor_count_at, (int32_t h, uint64_t i), (h, i),
+                         unlocked_cursor_count_at(cur, i))
+NISH_SQLITE_CURSOR_ENTRY(int64_t, nishsqlite_cursor_counts_into, (int32_t h, int32_t *out, uint64_t n), (h, out, n),
+                         unlocked_cursor_counts_into(cur, out, n))
+NISH_SQLITE_CURSOR_ENTRY(int32_t, nishsqlite_cursor_seek, (int32_t h, int32_t op), (h, op),
+                         unlocked_cursor_seek(cur, op))
 
-int32_t nishsqlite_cursor_column_type(int32_t h, int32_t n) {
-  NISH_SQLITE_CURSOR(int32_t, unlocked_cursor_column_type(cur, n));
-}
+NISH_SQLITE_CURSOR_ENTRY(int32_t, nishsqlite_cursor_column_type, (int32_t h, int32_t n), (h, n),
+                         unlocked_cursor_column_type(cur, n))
 
-int64_t nishsqlite_cursor_column_i64(int32_t h, int32_t n) {
-  NISH_SQLITE_CURSOR(int64_t, unlocked_cursor_column_i64(cur, n));
-}
+NISH_SQLITE_CURSOR_ENTRY(int64_t, nishsqlite_cursor_column_i64, (int32_t h, int32_t n), (h, n),
+                         unlocked_cursor_column_i64(cur, n))
 
-int32_t nishsqlite_cursor_column_into(int32_t h, int32_t c, uint8_t *buf, uint64_t n, int32_t at) {
-  NISH_SQLITE_CURSOR(int32_t, unlocked_cursor_column_into(cur, c, buf, n, at));
-}
+NISH_SQLITE_CURSOR_ENTRY(int32_t, nishsqlite_cursor_column_into, (int32_t h, int32_t c, uint8_t *buf, uint64_t n, int32_t at), (h, c, buf, n, at),
+                         unlocked_cursor_column_into(cur, c, buf, n, at))
 
 /* `rowid` keeps its read inline in a speed build, as it was before
  * `step_rowid` became the read's second caller and clang outlined it: the
@@ -2628,8 +2741,17 @@ int32_t nishsqlite_cursor_column_into(int32_t h, int32_t c, uint8_t *buf, uint64
 #define NISH_INLINE_CALL
 #endif
 
+/* As a NISH_SQLITE_CURSOR_ENTRY, spelled out for the statement attribute. */
+int64_t nishsqlite_cursor_rowid(int32_t h);
+static __attribute__((noinline, cold)) int64_t nishsqlite_cursor_rowid_miss(int32_t h) {
+  if (cursor_refresh(h)) NISH_MUSTTAIL return nishsqlite_cursor_rowid(h);
+  int64_t r = nishsqlite_cursor_rowid(h);
+  cursor_unrefresh();
+  return r;
+}
 int64_t nishsqlite_cursor_rowid(int32_t h) {
-  nishsqlite_cursor *cur = cursor_of(h);
+  if (__builtin_expect(h != nishsqlite_last_h, 0)) return nishsqlite_cursor_rowid_miss(h);
+  nishsqlite_cursor *cur = nishsqlite_last_cur;
   sqlite3_mutex *mx = cur ? cur->mutex : NULL;
   sqlite3_mutex_enter(mx);
   int64_t r;
@@ -2638,17 +2760,14 @@ int64_t nishsqlite_cursor_rowid(int32_t h) {
   return r;
 }
 
-int64_t nishsqlite_cursor_next_rowid(int32_t h) {
-  NISH_SQLITE_CURSOR(int64_t, step_rowid(cur, unlocked_cursor_next(cur)));
-}
+NISH_SQLITE_CURSOR_ENTRY(int64_t, nishsqlite_cursor_next_rowid, (int32_t h), (h),
+                         step_rowid(cur, unlocked_cursor_next(cur)))
 
-int64_t nishsqlite_cursor_previous_rowid(int32_t h) {
-  NISH_SQLITE_CURSOR(int64_t, step_rowid(cur, unlocked_cursor_previous(cur)));
-}
+NISH_SQLITE_CURSOR_ENTRY(int64_t, nishsqlite_cursor_previous_rowid, (int32_t h), (h),
+                         step_rowid(cur, unlocked_cursor_previous(cur)))
 
-int32_t nishsqlite_cursor_step_status(int32_t h) {
-  NISH_SQLITE_CURSOR(int32_t, unlocked_step_status(cur));
-}
+NISH_SQLITE_CURSOR_ENTRY(int32_t, nishsqlite_cursor_step_status, (int32_t h), (h),
+                         unlocked_step_status(cur))
 
 /* readRow: reads a list of columns of the current row in one call. `io` holds
  * `n / 11` columns: first their indices, a little-endian u16 each, which it
@@ -2702,9 +2821,8 @@ static int32_t unlocked_cursor_read_row(nishsqlite_cursor *cur, uint8_t *io, uin
   return need > INT32_MAX ? -SQLITE_TOOBIG : (int32_t)need;
 }
 
-int32_t nishsqlite_cursor_read_row(int32_t h, uint8_t *io, uint64_t n, uint8_t *text, uint64_t ntext) {
-  NISH_SQLITE_CURSOR(int32_t, unlocked_cursor_read_row(cur, io, n, text, ntext));
-}
+NISH_SQLITE_CURSOR_ENTRY(int32_t, nishsqlite_cursor_read_row, (int32_t h, uint8_t *io, uint64_t n, uint8_t *text, uint64_t ntext), (h, io, n, text, ntext),
+                         unlocked_cursor_read_row(cur, io, n, text, ntext))
 
 /* Copies the current row's record, SQLite's record format whole (its header
  * of varints, then its fields' bytes), into `buf`, `n` its length, and
@@ -2717,7 +2835,8 @@ int32_t nishsqlite_cursor_read_row(int32_t h, uint8_t *io, uint64_t n, uint8_t *
 static int32_t unlocked_cursor_record(nishsqlite_cursor *cur, uint8_t *buf, uint64_t n) {
   if (cur == NULL || !cur->has_row) return -SQLITE_MISUSE;
   if (sqlite3BtreeCursorHasMoved(cur->bt)) return -SQLITE_ABORT;
-  u32 sz = sqlite3BtreePayloadSize(cur->bt);
+  parsed_cell(cur->bt);
+  u32 sz = cur->bt->info.nPayload; /* sqlite3BtreePayloadSize */
   if (sz > SQLITE_MAX_LENGTH) return -SQLITE_CORRUPT;
   if (sz > n) return (int32_t)sz;
   u32 amt = 0;
@@ -2730,9 +2849,8 @@ static int32_t unlocked_cursor_record(nishsqlite_cursor *cur, uint8_t *buf, uint
   return rc == SQLITE_OK ? (int32_t)sz : -rc;
 }
 
-int32_t nishsqlite_cursor_record(int32_t h, uint8_t *buf, uint64_t n) {
-  NISH_SQLITE_CURSOR(int32_t, unlocked_cursor_record(cur, buf, n));
-}
+NISH_SQLITE_CURSOR_ENTRY(int32_t, nishsqlite_cursor_record, (int32_t h, uint8_t *buf, uint64_t n), (h, buf, n),
+                         unlocked_cursor_record(cur, buf, n))
 
 /* withRecord: lends the current row's record in place, SQLite's record format
  * whole as `nishsqlite_cursor_record` copies it, as the thread's one window
@@ -2759,6 +2877,11 @@ static int unlocked_cursor_lend(nishsqlite_cursor *cur) {
   return SQLITE_OK;
 }
 
+/* The lent cursor's cached pair, which the give-back puts back, so the walk's
+ * next call on it hits the pair as it did before the lend. */
+static NISH_TLS int32_t nishsqlite_lent_h;
+static NISH_TLS nishsqlite_cursor *nishsqlite_lent_cur;
+
 nish_array *nishsqlite_cursor_lend(int32_t h) {
   nishsqlite_cursor *cur = cursor_of(h);
   sqlite3_mutex *mx = cur ? cur->mutex : NULL;
@@ -2777,7 +2900,13 @@ nish_array *nishsqlite_cursor_lend(int32_t h) {
   nishsqlite_dbs.len = nishsqlite_stmts.len = nishsqlite_cursors.len = 0;
   /* The cached pair names the lent cursor (this lookup filled it) and would
    * answer it past the hidden tables; with the tables empty no lookup fills it
-   * again until the give-back. */
+   * again until the give-back, which puts it back: with every handle naming
+   * nothing, no call can give a slot back while the lend holds. It is kept
+   * from the pair itself, not from `h` and `cur`, which would then be held
+   * across the record's read, and only here, so a lend refused inside the
+   * lend (its lookup answered NULL) keeps nothing. */
+  nishsqlite_lent_h = nishsqlite_last_h;
+  nishsqlite_lent_cur = nishsqlite_last_cur;
   cursor_forget();
   return &nishsqlite_window;
 }
@@ -2797,6 +2926,8 @@ int32_t nishsqlite_cursor_give_back(nish_array *window) {
   nishsqlite_stmts.len = nishsqlite_hidden[1];
   nishsqlite_cursors.len = nishsqlite_hidden[2];
   nishsqlite_lending = 0;
+  nishsqlite_last_h = nishsqlite_lent_h;
+  nishsqlite_last_cur = nishsqlite_lent_cur;
   sqlite3_mutex_leave(nishsqlite_lend_mx);
   return SQLITE_OK;
 }
