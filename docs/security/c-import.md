@@ -297,9 +297,11 @@ called. What holds:
   a later, unrelated C call; exit 1 and that message).
 - **`--deny-panics` sees the check.** Each call that passes a callback is an
   `ffi-callback` panic site in `--emit-panics`, never proven, so a
-  `--deny-panics` build that reaches one is refused. Test:
-  `tests/link/c_callback_after`'s `expected.panics` (the site at `keep`'s
-  call of `cb_keep`, and `main`'s call of `keep` through it).
+  `--deny-panics` build that reaches one is refused. Tests:
+  `tests/link/c_callback_deny_panics` (a `--deny-panics` build of a call of
+  `cb_call` with a callback is refused with NL2457 at the argument), and
+  `tests/link/c_callback_after`'s `expected.panics` (the listing: the site at
+  `keep`'s call of `cb_keep`, and `main`'s call of `keep` through it).
 - **A panic never unwinds through C.** `nish_panic` prints and exits 1.
   Test: `tests/link/c_callback_panic` (an index out of range inside the
   callback: exit 1, the panic's message, and nothing C would print after
