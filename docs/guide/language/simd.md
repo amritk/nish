@@ -352,12 +352,12 @@ export const main = (): i32 => {
 
 That prints `7.5`. Each sum still adds its own elements in source order, so
 LLVM may put the four in vector lanes without changing a result, and the loop
-runs 3.8x faster than one accumulator on x86-64, as fast as the `loadF64x2`
+runs 3.9x faster than one accumulator on x86-64, as fast as the `loadF64x2`
 rewrite above, and 1.6x on AArch64, where the rewrite is faster still (3.9x).
-An `f32[]` sum gains 3.8x and 1.8x. The total can differ in its last bits
-from a one-accumulator loop's, as the `nish:simd` rewrite's can. Write the condition `i < n - 3`, not
-`i + 3 < n`: the addition is checked for overflow on every pass, and that exit
-keeps the loop scalar.
+An `f32[]` sum gains 3.8x to 3.9x and 1.8x. The total can differ in its last
+bits from a one-accumulator loop's, as the `nish:simd` rewrite's can. Write
+the condition `i < n - 3`, not `i + 3 < n`: the addition is checked for
+overflow on every pass, and that exit keeps the loop scalar.
 
 **A loop that counts down: one guard before it.** A loop from `n - 1` down to
 0 proves `xs[i]` but not `out[i]`, which keeps its bounds check, and LLVM
