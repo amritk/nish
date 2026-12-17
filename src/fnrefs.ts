@@ -10,13 +10,14 @@
 
 import { CheckContext } from "./context"
 import { checkExpression } from "./expressions"
-import { arrowElsewhereMessage, refuseOnce } from "./generics"
+import { arrowElsewhereMessage, liftValueArrow, refuseOnce } from "./generics"
+import { resolveType } from "./annotations"
 import { FunctionSig, StructInfo } from "./program"
 import { Scope } from "./symbols"
 import { T_ERROR, TypeTable } from "./types"
 import { BuildMode, hostVisible } from "./visibility"
 import { isGuardType } from "./parallel"
-import { Node, NodeKind } from "./nodes"
+import { FLAG_ASYNC, FLAG_DEFAULT, FLAG_OPTIONAL, FLAG_REST, Node, NodeKind } from "./nodes"
 import { StringSet } from "./map"
 import { ROOT_PACKAGE } from "./packages"
 
@@ -89,18 +90,95 @@ const firstCapture = (node: Node, own: StringSet, scope: Scope): string => {
   return ""
 }
 
+/** The refusal for an async arrow in a value position. */
+const asyncArrowMessage = (): string =>
+  "this arrow is `async`: a function reference names a synchronous function, and a call through one returns no promise"
+
+/** The refusal for an arrow parameter with a default, `?` or `...` in a value position. */
+const partialArrowMessage = (name: string): string =>
+  `the arrow's parameter \`${name}\` is optional or rest: a function reference names a function whose every ` +
+  "parameter the caller passes"
+
+/** The refusal for an arrow parameter whose type neither an annotation nor the place says. */
+const untypedArrowParamMessage = (name: string): string =>
+  `Cannot infer the type of the arrow's parameter \`${name}\`: annotate it, or store the arrow where a function ` +
+  "type is written"
+
+/** The refusal for a block-bodied arrow whose result neither an annotation nor the place says. */
+const untypedArrowResultMessage = (): string =>
+  "this arrow needs a return type annotation: its body is a block, and nothing around it says its result"
+
 /**
- * An arrow in a value position, which stage 1 does not make a reference:
- * refused as capturing when it reads a name of the function around it (§2.2),
- * else with the advice to name a top-level function.
+ * An arrow in a value position (WP51 stage 3): refused as capturing when it
+ * reads a name of the function around it (§2.2), else lifted to a generated
+ * top-level function that the reference names. Its parameters' types are as
+ * written, or as `want`'s function type says, and so is its result.
  */
-export const refuseValueArrow = (ctx: CheckContext, arrow: Node, scope: Scope): void => {
+export const checkValueArrow = (ctx: CheckContext, arrow: Node, scope: Scope, want: i32): i32 => {
   const own = new StringSet()
-  if (arrow.kind === NodeKind.Arrow) {
-    declaredNames(arrow, own)
-  }
+  declaredNames(arrow, own)
   const captured = firstCapture(arrow, own, scope)
-  refuseOnce(ctx, arrow, captured !== "" ? capturingArrowMessage(captured) : arrowElsewhereMessage())
+  if (captured !== "") {
+    refuseOnce(ctx, arrow, capturingArrowMessage(captured))
+    return T_ERROR
+  }
+  if (ctx.current === null) {
+    refuseOnce(ctx, arrow, arrowElsewhereMessage())
+    return T_ERROR
+  }
+  if ((arrow.flags & FLAG_ASYNC) !== 0) {
+    return ctx.errorType(arrow, asyncArrowMessage())
+  }
+  const target = want >= 0 ? ctx.table.stripNull(want) : -1
+  const wanted = target >= 0 && ctx.table.isFnRef(target) ? target : -1
+  const params = arrow.children[1].children
+  const wantedParams: i32[] = wanted >= 0 ? ctx.table.fnRefParamsOf(wanted) : []
+  const fits = wanted >= 0 && wantedParams.length === params.length
+  const types: i32[] = []
+  let k = 0
+  while (k < params.length) {
+    const param = params[k]
+    const name = param.children[0].text
+    if ((param.flags & (FLAG_DEFAULT | FLAG_OPTIONAL | FLAG_REST)) !== 0) {
+      return ctx.errorType(param, partialArrowMessage(name))
+    }
+    const annotation = param.children[1]
+    if (annotation.kind !== NodeKind.Empty) {
+      const type = resolveType(annotation, ctx)
+      if (type === T_ERROR) {
+        return T_ERROR
+      }
+      types.push(type)
+    } else if (fits && k < wantedParams.length) {
+      types.push(wantedParams[k])
+    } else {
+      return ctx.errorType(param, untypedArrowParamMessage(name))
+    }
+    k = k + 1
+  }
+  let returnType = -1
+  const annotated = arrow.children[2]
+  if (annotated.kind !== NodeKind.Empty) {
+    returnType = resolveType(annotated, ctx)
+    if (returnType === T_ERROR) {
+      return T_ERROR
+    }
+  } else if (fits) {
+    returnType = ctx.table.fnRefResultOf(wanted)
+  } else if (arrow.children[3].kind === NodeKind.Block) {
+    return ctx.errorType(arrow, untypedArrowResultMessage())
+  }
+  const fn = liftValueArrow(ctx, arrow, types, returnType, scope)
+  if (fn === null) {
+    return T_ERROR
+  }
+  for (const param of fn.paramTypes) {
+    if (isGuardType(ctx.program, ctx.table, param)) {
+      return ctx.errorType(arrow, guardReferenceMessage(fn.sourceName))
+    }
+  }
+  ctx.program.nodeFnRefs[arrow.id] = fn
+  return referenceTypeOf(ctx.table, fn)
 }
 
 /**

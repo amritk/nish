@@ -338,6 +338,15 @@ class RefPass {
         break
       case NodeKind.Null:
         return
+      case NodeKind.Arrow: {
+        // WP51 stage 3: a capture-free arrow is its lifted function; its body
+        // is walked as a function of its own.
+        const lifted = this.fnRefs[node.id]
+        if (lifted !== null) {
+          this.storeOne(target, lifted, node)
+        }
+        return
+      }
       case NodeKind.Ident: {
         const named = this.fnRefs[node.id]
         if (named !== null) {

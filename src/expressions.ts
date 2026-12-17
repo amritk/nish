@@ -107,7 +107,7 @@ import {
   opaqueReferenceMessage,
   outerReference,
   refuseNullableCall,
-  refuseValueArrow,
+  checkValueArrow,
 } from "./fnrefs"
 import { ParentTable } from "./parents"
 import { cArrayField, isOptionalChain, unwrapParens } from "./emit-util"
@@ -995,10 +995,10 @@ const computeType = (ctx: CheckContext, expr: Node, scope: Scope, want: i32): i3
       }
       return checkObjectLiteral(ctx, expr, scope, want)
     case NodeKind.Arrow:
-      // WP29: an arrow is legal as the argument for a function-typed
-      // parameter, which `checkGenericCall` resolves without coming here.
-      refuseValueArrow(ctx, expr, scope)
-      return T_ERROR
+      // WP29: an arrow given for a function-typed parameter of a template
+      // is resolved by `checkGenericCall` without coming here; anywhere else
+      // it is a function reference (WP51 stage 3).
+      return checkValueArrow(ctx, expr, scope, want)
     case NodeKind.Super:
       // WP25. Every spelling of `super` lands here -- `super(...)` and
       // `super.m()` are routed through the callee and the receiver -- so the
