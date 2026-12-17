@@ -10,9 +10,10 @@
 //     --validate  one run of each side at small counts: rows, checksums and
 //                 failures must agree, nothing is timed
 //     --instructions
-//                 feed-cursor-walk's instructions per call under valgrind's
-//                 cachegrind on the build, the C cursor twin and their
-//                 THREADSAFE=2 pair, and open-close's and open-close-read's
+//                 feed's instructions per call under valgrind's cachegrind
+//                 on the build, twin.c and their THREADSAFE=2 pair (and a
+//                 variant), feed-cursor-walk's on the build, the C cursor
+//                 twin and their THREADSAFE=2 pair, and open-close's and open-close-read's
 //                 on the build and a variant: each run at 100 and at 1,100
 //                 calls, and the difference over the 1,000 calls between, so
 //                 start-up and the open cancel; nothing is timed
@@ -822,8 +823,8 @@ const slots = (w) => {
 const ranBy = (w) => slots(w).filter((k) => !(w.noRust && bins[k] === twinRs))
 const byName = new Map(WORKLOADS.map((w, i) => [w.name, i]))
 
-// --instructions: feed-cursor-walk under cachegrind on each binary that runs
-// it, less its copy, at two counts. A run's count covers the whole process
+// --instructions: feed and feed-cursor-walk under cachegrind on each binary
+// that runs them, less the copy (and twin.rs), at two counts. A run's count covers the whole process
 // (start-up, the open, the read transaction and the cursors), so the
 // difference between the two runs over the difference in calls is what one
 // call executes, the rest cancelling; nothing is timed.
@@ -869,6 +870,24 @@ if (instructions) {
   const w = WORKLOADS[walk ?? 0]
   const feed = WORKLOADS[byName.get(w.same) ?? 0]
   const expected = (count) => runOnce(exe, { ...feed, count }).answer
+  // feed on every side that runs it but the copy and twin.rs: the build, a
+  // variant, twin.c and the THREADSAFE=2 pair, each checked against the
+  // build's line at the same count, uncounted.
+  const feedIndex = byName.get("feed")
+  if (feedIndex !== undefined) {
+    const fw = WORKLOADS[feedIndex]
+    console.log(`${fw.name}: instructions per call under cachegrind, from ${lo} and ${hi} calls`)
+    const feedAt = [expected(lo), expected(hi)]
+    const read = Number(/^rows (\d+)/.exec(feedAt[0])[1]) / lo
+    for (const k of ranBy(fw).filter((side) => side !== 1 && bins[side] !== twinRs)) {
+      const [a, b] = [counted(bins[k], fw, lo), counted(bins[k], fw, hi)]
+      if (a.answer !== feedAt[0] || b.answer !== feedAt[1]) {
+        fail(`${labels[k]} printed ${a.answer} and ${b.answer}, not the build's ${feedAt[0]} and ${feedAt[1]}`)
+      }
+      const per = (b.instructions - a.instructions) / (hi - lo)
+      console.log(`  ${labels[k].padEnd(12)} ${per.toFixed(0)} instructions/call, ${(per / read).toFixed(1)}/row`)
+    }
+  }
   if (walk !== undefined) {
     console.log(`${w.name}: instructions per call under cachegrind, from ${lo} and ${hi} calls`)
     const feedAt = [expected(lo), expected(hi)]
