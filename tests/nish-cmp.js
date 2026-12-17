@@ -32217,6 +32217,7 @@ const DECLARED = [
     "tests/cases/fnref_arrow_identity.ts",
     "tests/cases/fnref_arrow_local.ts",
     "tests/cases/fnref_arrow_returned.ts",
+    "tests/cases/fnref_arrow_undefined.ts",
     "docs/cookbook/fnref-arrow.ts",
   ].map((program) => ({
     program,
