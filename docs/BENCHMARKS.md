@@ -6537,7 +6537,7 @@ The change is kept: a word-sized `Result` (`Result<boolean, i32>`,
 packs a word its caller unpacks. Headers, napi, wasm module exports and
 `--no-strict-exports` keep the word byte for byte. The full tables, the
 method and the A/B wrapper are in
-[`docs/wp17-result-abi.md`](wp17-result-abi.md#the-module-abi-takes-the-arms-too-3293).
+[`docs/wp17-result-abi.md`](https://github.com/amritk/nish/blob/main/docs/wp17-result-abi.md#the-module-abi-takes-the-arms-too-3293).
 Before is e0a77ddd's compiler; after is this section's commit's compiler, both
 over the same `std/`, runtime and `scripts/build.sh`; Intel(R) Xeon(R)
 Processor, 4 cores, `--cpu x86-64-v3`.
