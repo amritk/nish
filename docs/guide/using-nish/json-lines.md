@@ -37,6 +37,14 @@ without the flag, under `--deny-panics` too.
 import { jsonLineSpans, jsonLinesCheck } from "nish/json-lines";
 import { JSON_TOK_ERR_SYNTAX } from "nish/json-tokenizer";
 
+const shown = (xs: i32[]): string => {
+  const parts: string[] = [];
+  for (let i: i32 = 0; i < xs.length; i++) {
+    parts.push(`${xs[i]}`);
+  }
+  return parts.join(",");
+};
+
 export const main = (): i32 => {
   const text: string = '{"a":1}\r\n\n{"a":}\n[2]';
   const src: u8[] = [];
@@ -44,10 +52,10 @@ export const main = (): i32 => {
     src.push(toU8(text.charCodeAt(i)));
   }
   const spans: i32[] = jsonLineSpans(src);
-  console.log(`${spans.join(",")}`); // 0,7,10,6,17,3
+  console.log(shown(spans)); // 0,7,10,6,17,3
   const codes: i32[] = jsonLinesCheck(src, spans);
-  console.log(`${codes.join(",")}`); // 0,-1,0
-  console.log(`${codes[1] === JSON_TOK_ERR_SYNTAX}`); // true
+  console.log(shown(codes)); // 0,-1,0
+  console.log(`${codes.length > 1 && codes[1] === JSON_TOK_ERR_SYNTAX}`); // true
   return 0;
 };
 ```
@@ -81,7 +89,14 @@ class Order {
 
 // The quantity of record `r`, or -1 when it is not an order.
 const qtyAt = (src: u8[], spans: i32[], r: i32): i32 => {
-  const d = new JsonDecoder(src, spans[2 * r], spans[2 * r + 1], new JsonLimits());
+  if (r < 0 || r >= 67108864) {
+    return -1;
+  }
+  const j: i32 = r * 2;
+  if (j + 1 >= spans.length) {
+    return -1;
+  }
+  const d = new JsonDecoder(src, spans[j], spans[j + 1], new JsonLimits());
   const o = new Order();
   return jsonDecode(d, o) === 0 ? o.qty : -1;
 };
@@ -98,16 +113,16 @@ export const main = (): i32 => {
   }
   const spans: i32[] = jsonLineSpans(src);
   const qty: i32[] = parallelFrom(toI32(spans.length) / 2, (r) => qtyAt(src, spans, r));
-  let total: i32 = 0;
   let bad: i32 = 0;
+  let empty: i32 = 0;
   for (let r: i32 = 0; r < qty.length; r++) {
     if (qty[r] < 0) {
       bad = bad + 1;
-    } else {
-      total = total + qty[r];
+    } else if (qty[r] === 0) {
+      empty = empty + 1;
     }
   }
-  console.log(`${qty.length} records, ${bad} bad, ${total} in all`); // 1000 records, 10 bad, 1980 in all
+  console.log(`${qty.length} records, ${bad} bad, ${empty} empty`); // 1000 records, 10 bad, 200 empty
   return 0;
 };
 ```
