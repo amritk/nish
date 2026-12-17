@@ -6621,3 +6621,88 @@ and three slow-downs (`count-random` +0.7% against a 0.4% band,
 `walk-previous` +1.5% against 0.7%, `walk-seek-up` +0.2% against 0.1%) are
 wider than the build-against-copy band. The largest gains are `notes-overflow`
 (−5.1%), `lookup-cached` (−4.6%) and `walk-seek-up-wide` (−3.4%).
+
+## SQLite cursor hit paths with no frame
+
+`std/sqlite`'s small cursor entries in `runtime/sqlite/nish-sqlite.c` answer
+their cached-handle hit with a compare and a load: the miss, the handle lookup
+and every call that takes a local's address go to cold noinline helpers, so
+the hit takes no callee-saved frame and no `-fstack-protector-strong` canary
+([sqlite-cursor.md](https://github.com/amritk/nish/blob/main/docs/sqlite-cursor.md#the-hit-paths-with-no-frame)). The bench
+code is `bench/sqlite` at `e0a77ddd`, which this change leaves alone; `base`
+is `e0a77ddd`'s `std/` and `runtime/`, and `nish` is the commit that adds this
+section (its squash commit on `main`). CPU "Intel(R) Xeon(R) Processor", 4
+cores, `--cpu x86-64-v3`, SQLite 3.54.1.
+
+Instructions per call under cachegrind, from 100 and 1,100 calls
+(`node bench/sqlite/run.mjs --instructions --base e0a77ddd --no-rust`):
+
+| Workload | nish | base | C cursor |
+| --- | ---: | ---: | ---: |
+| `feed-cursor-walk` | 124,742 (6,237.1 a row) | 129,442 (6,472.1 a row) | 122,389 (6,119.5 a row) |
+| `open-close` | 1,289 | 1,289 | — |
+| `open-close-read` | 9,409 | 9,455 | — |
+
+Nanoseconds a call, 12 interleaved rounds
+(`node bench/sqlite/run.mjs --cpu x86-64-v3 --base e0a77ddd --no-rust --rounds 12`;
+the `notes*` rows from the same command with
+`--only notes-small,notes-kb,notes-overflow,notes-small-view,notes-kb-view,notes-overflow-view`).
+`copy` is a second build of `nish`; the band is `nish` against `copy`, the
+A-vs-A noise; base − nish is positive where this change is faster. The rows
+without a mark were timed before two later changes, the close keeping its
+base lookup and the give-back restoring the lent cursor's pair: neither path
+is on those workloads (only `open-close*` close a cursor each call, and only
+the `*-view` rows lend one). Rows marked ¹ were rerun on the final code, with
+`--only open-close,open-close-read`, as were the `notes*` rows:
+
+| Workload | nish median (IQR) | copy median (IQR) | base median (IQR) | band, median | base − nish, median | outside the band |
+| --- | ---: | ---: | ---: | ---: | ---: | --- |
+| `lookup` | 4,604 (632) | 4,607 (158) | 4,597 (297) | 3 | -7 (-0.1%) | yes |
+| `lookup-cached` | 3,075 (460) | 3,386 (440) | 3,175 (420) | 311 | +100 (3.3%) | no |
+| `feed` | 15,269 (79) | 15,291 (209) | 15,321 (140) | 22 | +52 (0.3%) | yes |
+| `feed-cursor-walk` | 8,349 (62) | 8,346 (89) | 8,465 (52) | 4 | +115 (1.4%) | yes |
+| `walk-seek-random` | 4,612 (40) | 4,712 (575) | 4,723 (546) | 100 | +112 (2.4%) | yes |
+| `seek-near` | 3,096 (113) | 3,042 (65) | 3,068 (78) | 54 | -28 (-0.9%) | no |
+| `count-near` | 2,384 (17) | 2,381 (20) | 2,400 (8) | 3 | +16 (0.7%) | yes |
+| `count-random` | 20,218 (955) | 19,950 (2,512) | 20,259 (1,310) | 268 | +41 (0.2%) | no |
+| `feed-cursor-count` | 5,710 (37) | 5,704 (33) | 5,690 (29) | 6 | -20 (-0.3%) | yes |
+| `feed-cursor-record` | 3,735 (10) | 3,731 (7) | 3,735 (17) | 4 | +0 (-0.0%) | no |
+| `feed-cursor-row` | 8,330 (42) | 8,298 (48) | 8,737 (80) | 32 | +407 (4.9%) | yes |
+| `feed-cursor` | 10,032 (64) | 10,021 (125) | 10,181 (180) | 11 | +149 (1.5%) | yes |
+| `open-close-read` ¹ | 3,400 (63) | 3,382 (111) | 3,446 (73) | 18 | +46 (1.3%) | yes |
+| `open-close` ¹ | 87 (2) | 86 (2) | 86 (2) | 1 | -1 (-1.1%) | no |
+| `walk-next` | 2,155 (95) | 2,199 (189) | 2,277 (332) | 44 | +122 (5.7%) | yes |
+| `walk-next-rowid` | 2,052 (273) | 1,995 (292) | 2,126 (393) | 57 | +75 (3.6%) | yes |
+| `walk-previous` | 2,038 (332) | 2,006 (339) | 2,095 (327) | 33 | +56 (2.8%) | yes |
+| `walk-previous-rowid` | 1,927 (198) | 2,007 (225) | 1,935 (213) | 80 | +8 (0.4%) | no |
+| `walk-seek-up` | 2,028 (263) | 2,041 (270) | 2,120 (177) | 13 | +92 (4.5%) | yes |
+| `walk-seek-down` | 2,037 (413) | 2,090 (239) | 1,966 (177) | 53 | -70 (-3.5%) | yes |
+| `walk-next-wide` | 243,091 (13,848) | 238,711 (16,844) | 239,044 (16,556) | 4,380 | -4,047 (-1.7%) | no |
+| `walk-next-rowid-wide` | 230,348 (24,701) | 231,084 (17,147) | 231,843 (18,044) | 736 | +1,495 (0.6%) | yes |
+| `walk-previous-wide` | 242,600 (29,377) | 240,318 (23,392) | 247,892 (28,097) | 2,282 | +5,292 (2.2%) | yes |
+| `walk-previous-rowid-wide` | 229,864 (21,798) | 224,151 (19,483) | 234,106 (33,653) | 5,714 | +4,242 (1.8%) | no |
+| `walk-seek-up-wide` | 246,745 (22,784) | 242,167 (28,256) | 247,667 (31,992) | 4,578 | +923 (0.4%) | no |
+| `walk-seek-down-wide` | 241,773 (24,084) | 240,776 (32,606) | 231,064 (19,274) | 997 | -10,708 (-4.4%) | yes |
+| `notes-small` | 3,759 (155) | 3,791 (85) | 3,825 (78) | 33 | +67 (1.8%) | yes |
+| `notes-kb` | 15,936 (597) | 15,872 (965) | 16,501 (1,242) | 64 | +566 (3.6%) | yes |
+| `notes-overflow` | 41,586 (3,035) | 42,027 (5,898) | 43,601 (3,963) | 441 | +2,015 (4.8%) | yes |
+| `notes-small-view` | 3,699 (127) | 3,670 (126) | 3,773 (162) | 29 | +74 (2.0%) | yes |
+| `notes-kb-view` | 16,342 (1,109) | 16,234 (1,115) | 15,645 (1,429) | 108 | -697 (-4.3%) | yes |
+| `notes-overflow-view` | 42,244 (7,118) | 44,954 (5,159) | 42,432 (5,389) | 2,710 | +188 (0.4%) | no |
+| `insert` | 11,412 (129) | 11,368 (94) | 11,438 (169) | 45 | +25 (0.2%) | no |
+| `insert-txn` | 3,620 (93) | 3,653 (98) | 3,630 (108) | 33 | +11 (0.3%) | no |
+
+Five rows lose outside their band: `lookup` (−0.1%), `feed-cursor-count`
+(−0.3%), `walk-seek-down` (−3.5%), `walk-seek-down-wide` (−4.4%) and
+`notes-kb-view` (−4.3%). Cachegrind counts favour `nish` or tie on each:
+`lookup` 13,311 instructions a call on both sides (the 1,100- and 100-call
+totals differ by 13,311,317 against base's 13,311,345), `feed-cursor-count`
+77,795 against 79,596, `walk-seek-down` 5,845 against base's 6,184,
+`walk-seek-down-wide` 779,779 against 868,575, and `notesview` on
+`notes-kb.db` 47,780 against 47,763 (+17), where the run's minimum favours
+`nish`. `lookup`'s −7 ns is also inside either side's IQR (632 and 297 ns).
+They are read as layout or noise, not as a cost.
+
+The per-call micro in `sqlite-cursor.md` is a loop written for that
+measurement and is not in the repository; the two tables above are the ones
+that rerun from `main`.
