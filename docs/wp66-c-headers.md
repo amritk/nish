@@ -1,8 +1,7 @@
 # WP66: C libraries from their headers
 
-**Status: S1 to S5, S7 and S8 are built; S6 is open.** The stages are in
-§11 and on [its open-work issue](https://github.com/amritk/nish/issues/1996). S6 waits on the
-owner (§9). [LANGUAGE.md](LANGUAGE.md#calling-c) stays normative.
+**Status: S1 to S8 are built.** The stages are in
+§11 and on [its open-work issue](https://github.com/amritk/nish/issues/1996). [LANGUAGE.md](LANGUAGE.md#calling-c) stays normative.
 
 Every claim about today's code is anchored at commit `1673f40e`, on `main`,
 and was checked against the released 0.42.0 compiler (`build/seed`) on x86-64
@@ -469,6 +468,42 @@ What S6 builds for each rule:
 Registration that outlives the call (`sqlite3_create_function`,
 `sqlite3_busy_handler`) breaks rule 2 by design and stays out of S6.
 
+**Built.** As decided, with two changes to the sketch above, both found while
+building it:
+
+- **A second counter tells the two refusals apart.** The `thread_local`
+  counter alone reads zero both on another thread and after the call, so the
+  message could not say which. Each callback also gets a process-wide `i32`,
+  `@<fn>.cb.live`, that the registering call raises and lowers with a
+  `monotonic` `atomicrmw` beside the thread's counter. The entry reads it
+  only on the refusing path, after the thread's counter read zero: nonzero
+  there means a registration is in flight on some other thread, zero means
+  none is. The path C takes into a callback that is allowed is unchanged: one
+  `%fs`-relative load, a compare and a branch, then a tail call
+  (`tests/cases/c_callback.ll`). The message names the source function, not
+  its hidden symbol (`` C called the callback `visit` on a thread other than
+  the one that registered it ``, `tests/link/c_callback_thread`;
+  `` ... after the call that registered it returned ``,
+  `tests/link/c_callback_after`).
+- **A callback may take a `CPtr`.** C hands a callback pointers, a
+  `void *` user-data argument or `sqlite3_exec`'s row arrays, so the refusal
+  of a `CPtr` parameter on a function the program defines
+  (`reject_ffi_pointer_param`) waits until the module's bodies are checked
+  and is dropped for a top-level function some call passes as a callback
+  (`reportCPtrParams` in `src/declarations.ts`; `readBox` in
+  `tests/cases/c_callback`, and `tests/link/c_callback_sqlite`, which runs
+  `sqlite3_exec` with a Nish row callback reading both arrays with
+  `readStruct` and `readCString`). An exported function keeps the refusal,
+  since `--emit-header` would have to describe it.
+
+The refusals are NL2877 (an arrow), NL2878 (an arrow that captures), NL2879
+(a method), NL2880 (a generic function or one taking a function parameter),
+NL2881 (a reference held in a variable or computed) and NL2882 (a nullable
+callback parameter, or one whose function type names a type C does not
+pass), each provoked by a `tests/link/c_callback_reject_*` case. The entry
+does no arena work: the callback runs in the arena of the call that passed
+it, which rule 1 and rule 2 make the arena of a live frame on this thread.
+
 ### S7: linking a library from a package
 
 A package says what it links, in its `package.json`:
@@ -516,7 +551,9 @@ and a callback C may keep after the registering call returns (S6's rule 2).
 - **D8, callbacks (decided 2026-11-23, #1997).** Build S6 with the three
   conservative rules of §8 S6: the registering thread only, never after the
   registering call returns, and a panic ends the program. The guard is a
-  per-function `thread_local` counter defined in the emitted IR.
+  per-function `thread_local` counter defined in the emitted IR, with a
+  process-wide atomic count beside it that only the refusal reads, to name
+  which rule C broke (§8 S6, "Built").
 
 ## 10. Security
 

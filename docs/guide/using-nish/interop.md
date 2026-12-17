@@ -1716,6 +1716,49 @@ at, with `readCString` here, while C still holds it. A `CPtr | null` result
 is narrowed with `!== null` before the call. The rules are in
 [`readStruct`](../../reference/language/declarations.md#readstruct-a-struct-out-of-memory-c-owns).
 
+A C function that takes a function pointer, such as `sqlite3_exec`'s row
+callback or `qsort`'s comparator, is declared with a function type for that
+parameter, and the call names a top-level function of yours whose signature
+matches it. C is given that function's address and calls it with its own
+arguments:
+
+<!-- nish:ok -->
+```ts
+// C: void cb_each(int n, void (*visit)(int));
+declare function cb_each(n: i32, visit: (i: i32) => void): void;
+
+function visit(i: i32): void {
+  console.log(`visited ${i}`);
+}
+
+export const main = (): i32 => {
+  cb_each(3, visit);
+  return 0;
+};
+```
+
+C may call it only while the call that handed it over is running, and only
+on the thread that made that call. A C library that calls it from a thread of
+its own, or keeps the pointer and calls it later, stops the program with exit
+status 1 and one of these on stderr:
+
+```log
+C called the callback `visit` on a thread other than the one that registered it
+C called the callback `visit` after the call that registered it returned
+```
+
+So a callback a library keeps after the call returns, as
+`sqlite3_create_function` keeps one, is not something to hand it. A panic
+inside the callback ends the program as any panic does; it never unwinds
+through C. The callback's parameters and result are numbers, `boolean` or
+`CPtr`, which is all C passes, and a callback is the one function you define
+that may take a `CPtr`: the pointers C hands it, a user-data argument
+included, are read with `readCString` and `readStruct` as above. Name the
+function at the call itself: an arrow, a method, a generic function, or a
+function reference kept in a variable is refused, since none of them is one
+function with one address. The rules are in
+[A C callback](../../reference/language/declarations.md#a-c-callback-a-top-level-function-c-calls-back).
+
 Many C libraries hand out a pointer to a struct they never show you:
 `sqlite3 *`, `FILE *`, `DIR *`. A `declare class` with no fields is that
 pointer's type. A `declare function` can take it and return it, as `FILE` or

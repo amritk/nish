@@ -236,7 +236,9 @@ bind today:
 
 - a variadic function (`printf`), one that takes a `va_list`, one that takes
   or returns a function pointer (a callback), and a `static` or `inline`
-  function, which has no symbol to link;
+  function, which has no symbol to link (a function that takes a callback can
+  be declared by hand, with a function type for that parameter: see
+  [a callback C calls](interop.md#calling-c-from-nish-declare-function));
 - a function that takes or returns a struct by value, not through a pointer;
 - a function-like macro, a macro whose value is not an integer or a string,
   an integer macro wider than 8 bytes (`((__int128)1)`), and a string macro
