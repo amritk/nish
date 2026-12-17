@@ -35,6 +35,7 @@ import foreignBufferCountProven from "./attributes" -> function @foreignBufferCo
 import hostFunction from "./attributes" -> function @hostFunction
 import hostWindowProven from "./attributes" -> function @hostWindowProven
 import lentBuffer from "./attributes" -> function @lentBuffer
+import isForeignTextShape from "./bounds" -> function @isForeignTextShape
 import unwrapBoundsParens from "./bounds" -> function @unwrapBoundsParens
 import Emitter from "./emit" -> struct Emitter
 import LoopTarget from "./emit" -> struct LoopTarget
@@ -59,6 +60,7 @@ import CheckedProgram from "./program" -> struct CheckedProgram
 import FunctionSig from "./program" -> struct FunctionSig
 import Local from "./symbols" -> struct Local
 import irEscape from "./strings" -> function @irEscape
+import isWasmBuild from "./visibility" -> function @isWasmBuild
 import foreignCountWidth from "./structs" -> function @foreignCountWidth
 import isFloat from "./types" -> function @isFloat
 import isForeignBuffer from "./types" -> function @isForeignBuffer
@@ -611,12 +613,13 @@ function stringConstructCallees(name: string, proven: boolean): string[] -> @str
   local +0:9 out: string[] (const)
 function foreignStringIsNulFree(program: CheckedProgram, arg: Node): boolean -> @foreignStringIsNulFree [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=false
-  calls: nish_arena_mark nish_arena_release nish_panic_index nish_str_index_of nish_str_index_of_from nish_str_new unwrapBoundsParens
+  calls: isForeignTextShape nish_arena_mark nish_arena_release nish_panic_index nish_str_index_of nish_str_index_of_from nish_str_new unwrapBoundsParens
   pointer program: size=936 writesThrough=false captured=false
   pointer arg: size=40 writesThrough=true captured=true passedTo=unwrapBoundsParens#0
   stackSites=0 stackLocals=0
   local +0:9 inner: Node (const)
   callee +0:17 unwrapBoundsParens -> @unwrapBoundsParens
+  callee +4:6 isForeignTextShape -> @isForeignTextShape
 function foreignStringCallees(out: string[]): void -> @foreignStringCallees [exported]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
@@ -624,12 +627,27 @@ function foreignStringCallees(out: string[]): void -> @foreignStringCallees [exp
   pointer out: size=0 writesThrough=true captured=false passedTo=panicTailCallees#0
   stackSites=0 stackLocals=0
   callee +1:3 panicTailCallees -> @panicTailCallees
+function declareStrchr(emitter: Emitter): void -> @declareStrchr
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via IRModule.addDeclaration
+  calls: Emitter.foreignDeclarationFor FunctionSig.foreign IRModule.addDeclaration nish_str_eq
+  pointer emitter: size=456 writesThrough=false captured=false passedTo=Emitter.foreignDeclarationFor#0
+  stackSites=0 stackLocals=0
+  local +0:14 sig: FunctionSig (const)
+  callee +1:9 FunctionSig.foreign -> @FunctionSig.foreign
+  callee +2:7 IRModule.addDeclaration -> @IRModule.addDeclaration
+  callee +2:37 Emitter.foreignDeclarationFor -> @Emitter.foreignDeclarationFor
+  callee +6:3 IRModule.addDeclaration -> @IRModule.addDeclaration
+function foreignNulTest(): string -> @foreignNulTest
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_alloc_struct
+  stackSites=1 stackLocals=0
 function emitForeignString(emitter: Emitter, arg: Node, value: string, callee: FunctionSig, index: i32): string -> @emitForeignString [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via IRFunction.emitValue
-  escaping: index
-  calls: Emitter.stringConstant Emitter.typeOf Emitter.useRuntime IRFunction.currentBlock IRFunction.emit IRFunction.emitValue IRFunction.newBlock IRFunction.placeBlock TypeTable.isNullable emitPanicTail foreignStringIsNulFree nish_panic_index nish_panic_overflow nish_str_concat nish_str_from_i32 nish_str_new unwrapBoundsParens
-  pointer emitter: size=456 writesThrough=false captured=false passedTo=Emitter.typeOf#0 Emitter.stringConstant#0 Emitter.useRuntime#0 emitPanicTail#0 Emitter.stringConstant#0
+  escaping: index value
+  calls: Emitter.stringConstant Emitter.typeOf Emitter.useRuntime IRFunction.currentBlock IRFunction.emit IRFunction.emitValue IRFunction.newBlock IRFunction.placeBlock IRModule.addRawDefinition TypeTable.isNullable declareStrchr emitPanicTail foreignNulTest foreignStringIsNulFree isWasmBuild loadStringLength nish_panic_index nish_panic_overflow nish_str_concat nish_str_from_i32 nish_str_new stringData unwrapBoundsParens
+  pointer emitter: size=456 writesThrough=false captured=false passedTo=Emitter.typeOf#0 Emitter.stringConstant#0 Emitter.useRuntime#0 declareStrchr#0 stringData#0 loadStringLength#0 emitPanicTail#0 Emitter.stringConstant#0
   pointer arg: size=40 writesThrough=true captured=true passedTo=unwrapBoundsParens#0 foreignStringIsNulFree#1 Emitter.typeOf#1
   pointer callee: size=336 writesThrough=false captured=false
   stackSites=0 stackLocals=0
@@ -650,28 +668,37 @@ function emitForeignString(emitter: Emitter, arg: Node, value: string, callee: F
   callee +14:20 IRFunction.emitValue -> @IRFunction.emitValue
   callee +15:5 IRFunction.emit -> @IRFunction.emit
   callee +16:5 IRFunction.placeBlock -> @IRFunction.placeBlock
-  local +18:9 nul: string (const)
-  callee +18:15 Emitter.stringConstant -> @Emitter.stringConstant
-  local +19:9 at: string (const)
-  callee +19:14 IRFunction.emitValue -> @IRFunction.emitValue
-  callee +19:39 Emitter.useRuntime -> @Emitter.useRuntime
-  local +20:9 holds: string (const)
-  callee +20:17 IRFunction.emitValue -> @IRFunction.emitValue
-  local +21:9 failBlock: IRBlock (const)
-  callee +21:21 IRFunction.newBlock -> @IRFunction.newBlock
-  local +22:9 okBlock: IRBlock (const)
-  callee +22:19 IRFunction.newBlock -> @IRFunction.newBlock
-  callee +23:3 IRFunction.emit -> @IRFunction.emit
-  callee +24:3 IRFunction.placeBlock -> @IRFunction.placeBlock
-  local +25:9 message: string (const)
-  callee +28:3 emitPanicTail -> @emitPanicTail
-  callee +28:26 Emitter.stringConstant -> @Emitter.stringConstant
-  callee +29:3 IRFunction.placeBlock -> @IRFunction.placeBlock
-  local +30:9 data: string (const)
-  callee +30:16 IRFunction.emitValue -> @IRFunction.emitValue
-  callee +34:3 IRFunction.emit -> @IRFunction.emit
-  callee +35:3 IRFunction.placeBlock -> @IRFunction.placeBlock
-  callee +36:10 IRFunction.emitValue -> @IRFunction.emitValue
+  local +18:7 holds: string (let)
+  callee +19:7 isWasmBuild -> @isWasmBuild
+  local +20:11 nul: string (const)
+  callee +20:17 Emitter.stringConstant -> @Emitter.stringConstant
+  local +21:11 at: string (const)
+  callee +21:16 IRFunction.emitValue -> @IRFunction.emitValue
+  callee +21:41 Emitter.useRuntime -> @Emitter.useRuntime
+  callee +22:13 IRFunction.emitValue -> @IRFunction.emitValue
+  callee +24:5 declareStrchr -> @declareStrchr
+  callee +25:5 IRModule.addRawDefinition -> @IRModule.addRawDefinition
+  callee +25:37 foreignNulTest -> @foreignNulTest
+  local +26:11 bytes: string (const)
+  callee +26:19 stringData -> @stringData
+  local +27:11 len: string (const)
+  callee +27:17 loadStringLength -> @loadStringLength
+  callee +28:13 IRFunction.emitValue -> @IRFunction.emitValue
+  local +30:9 failBlock: IRBlock (const)
+  callee +30:21 IRFunction.newBlock -> @IRFunction.newBlock
+  local +31:9 okBlock: IRBlock (const)
+  callee +31:19 IRFunction.newBlock -> @IRFunction.newBlock
+  callee +32:3 IRFunction.emit -> @IRFunction.emit
+  callee +33:3 IRFunction.placeBlock -> @IRFunction.placeBlock
+  local +34:9 message: string (const)
+  callee +37:3 emitPanicTail -> @emitPanicTail
+  callee +37:26 Emitter.stringConstant -> @Emitter.stringConstant
+  callee +38:3 IRFunction.placeBlock -> @IRFunction.placeBlock
+  local +39:9 data: string (const)
+  callee +39:16 IRFunction.emitValue -> @IRFunction.emitValue
+  callee +43:3 IRFunction.emit -> @IRFunction.emit
+  callee +44:3 IRFunction.placeBlock -> @IRFunction.placeBlock
+  callee +45:10 IRFunction.emitValue -> @IRFunction.emitValue
 function emitForeignBuffers(emitter: Emitter, call: Node, callee: FunctionSig, operands: string[], values: string[]): void -> @emitForeignBuffers [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:9
@@ -788,22 +815,24 @@ function foreignResultCallees(out: string[], nullable: boolean): void -> @foreig
   pointer out: size=0 writesThrough=true captured=false passedTo=panicTailCallees#0
   stackSites=0 stackLocals=0
   callee +2:5 panicTailCallees -> @panicTailCallees
-function foreignCopy(newStr: string): string -> @foreignCopy
+function foreignCopy(newStr: string, libc: boolean): string -> @foreignCopy
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish_alloc_struct nish_array_grow nish_str_concat
   stackSites=1 stackLocals=1
   local +0:9 lines: string[] (const)
 function emitCStringCopy(emitter: Emitter, value: string): string -> @emitCStringCopy [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via Emitter.useRuntime
-  calls: Emitter.useRuntime IRFunction.emitValue IRModule.addRawDefinition foreignCopy nish_str_concat
-  pointer emitter: size=456 writesThrough=false captured=false passedTo=Emitter.useRuntime#0
+  sharedWrite: via declareStrchr
+  calls: Emitter.useRuntime IRFunction.emitValue IRModule.addRawDefinition declareStrchr foreignCopy isWasmBuild nish_str_concat
+  pointer emitter: size=456 writesThrough=false captured=false passedTo=declareStrchr#0 Emitter.useRuntime#0
   stackSites=0 stackLocals=0
-  local +0:9 copy: string (const)
-  callee +0:16 Emitter.useRuntime -> @Emitter.useRuntime
-  callee +1:3 IRModule.addRawDefinition -> @IRModule.addRawDefinition
-  callee +1:35 foreignCopy -> @foreignCopy
-  callee +2:10 IRFunction.emitValue -> @IRFunction.emitValue
+  local +0:9 libc: boolean (const)
+  callee +0:17 isWasmBuild -> @isWasmBuild
+  callee +2:5 declareStrchr -> @declareStrchr
+  callee +4:3 IRModule.addRawDefinition -> @IRModule.addRawDefinition
+  callee +4:35 foreignCopy -> @foreignCopy
+  callee +4:47 Emitter.useRuntime -> @Emitter.useRuntime
+  callee +5:10 IRFunction.emitValue -> @IRFunction.emitValue
 function emitForeignStringResult(emitter: Emitter, callee: FunctionSig, value: string): string -> @emitForeignStringResult [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via emitFfiNullTest
