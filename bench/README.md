@@ -1319,6 +1319,51 @@ the cores on those rows (20.4 µs to 30.5 µs), the kernel's share of the
 accept path. Peak RSS is the sum over the workers: 4 MB at 1 core, 8 MB at 2,
 13 MB at 4 on plaintext.
 
+## A plain `serve` and `Router` app
+
+`bench/serve-plain/main.ts` is the app the user guide writes
+([async-server.md](../docs/guide/using-nish/async-server.md)): `routerChecked`
+with the default `RouterLimits`, `serve` with the default `ServeLimits` (so
+every request arms the 30 s deadline), and a handler that switches on
+`req.route`. `GET /hello` answers without suspending, and `GET /wait` answers
+after one `await sleep(0)`, so its task suspends once. It is the bench for a
+change to `serve` or `Router` that the TechEmpower entries in
+`bench/techempower/` would hide, because they use the explicit loop.
+
+```
+bash bench/serve-plain/run.sh --base <checkout of the base>/build/nish
+bash bench/serve-plain/run.sh --base build/nish          # the A-vs-A band
+```
+
+Each round runs base and then head on each path, with a fresh server each
+time pinned to CPU 0 and wrk (64 connections, 5 s after a 1 s warm-up) on
+the other CPUs. Peak RSS is `VmHWM` once wrk stops. After the rounds, each
+side runs once under callgrind while wrk runs for 10 s, and its instructions
+are divided by the responses wrk counted.
+
+WP49 stage 6, on an Intel Xeon Processor @ 2.10GHz with 4 CPUs, 5 rounds.
+Base is `main` at e0a77ddde; head is the squash commit of the PR that adds
+this section, whose `bench/serve-plain/run.sh` printed both tables. Each cell
+is the median with its min–max spread under it:
+
+| path | | base | head | head vs base | A-vs-A |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `/hello` | req/s | 136,962<br>131,170–145,898 | 142,117<br>123,135–147,804 | +3.8% | +5.1% |
+| `/hello` | peak RSS KiB | 14,928<br>14,928–14,948 | 14,920<br>14,908–14,924 | −8 KiB | −4 KiB |
+| `/hello` | Ir per request | 7,054 | 6,833 | −221 | −1 |
+| `/wait` | req/s | 112,933<br>107,589–123,683 | 116,038<br>104,315–126,297 | +2.8% | +3.4% |
+| `/wait` | peak RSS KiB | 15,008<br>15,000–15,032 | 15,000<br>14,992–15,004 | −8 KiB | −8 KiB |
+| `/wait` | Ir per request | 7,937 | 7,997 | +60 | +0 |
+
+The A-vs-A column runs head against itself, and the second side read 3% to 5%
+faster there, so neither req/s change is outside the band. Peak RSS also
+moves by less than the A-vs-A run's own 4 to 8 KiB. Instructions are the
+measured change. `/hello` costs 221 fewer per request (−3.1%), and `/wait`
+60 more (+0.8%). The stage starts a serve task inline and detaches it at its
+first suspend, so a handler that suspends pays for the detach once per
+request. It also changes how the router scans the path. This run measures
+those changes together and does not separate them.
+
 ## The HTTP/1.1 request parser
 
 `http1-parse/` times `nish/net/http1-codec`'s `Http1Parser` in nanoseconds a
