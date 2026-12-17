@@ -6529,6 +6529,63 @@ The counters come from `perf stat -e dTLB-load-misses:u,cycles:u,instructions:u`
 
 Cycles a lookup, `nish` against `base`: −5.0% under `madvise` (band +1.3%), −6.8% under `always` (band −1.4%), and −0.0% under `never` (band −2.7%). The cache's dTLB misses, about 7 a lookup, are gone where THP is on; with THP `never` the slabs are on 4 KiB pages and the lookup costs what it did. The instructions are the same to the unit. The cost is 1.7 MiB more resident (51.5 against 49.8): the slabs' chunks are committed 2 MiB at a time, where glibc committed 4 KiB at a time. The default cache (2,000 KiB) engages nothing.
 
+## The io_uring/net crossings of a keep-alive request
+
+Every call compiled Nish makes into the net and ring runtime for one keep-alive request on `bench/http-server-ring`, counted with `bench/http-server-ring/callgrind.sh` (callgrind, the instructions between `--n1` and `--n2` requests divided by their difference, so start-up and connect drop out). The machine is a 4-vCPU cloud container reporting "Intel(R) Xeon(R) Processor", on 2026-12-17. The base side is `e0a77ddd`, and the bench code is this section's commit, the squash commit of the pull request that added it (its `callgrind.sh` and `run.sh` are `e0a77ddd`'s).
+
+### Where a request's runtime instructions go
+
+At 64 connections (`--conns 64 --n1 2000 --n2 22000`) on `e0a77ddd`, a request costs 9,360.9 instructions in the process, 874.1 of them in the runtime's own functions and none in `malloc` or `free`:
+
+| function (file) | Ir a request |
+| --- | ---: |
+| `nr_pump` (`runtime-uring.c`: completions, receives, send records) | 276.1 |
+| `nr_send` (`runtime-uring.c`, with `nish_uring_send` and `nish_uring_queued` inlined by LTO) | 149.0 |
+| `nr_pump` (`runtime-net.c`: dispatch of each completion to its slot) | 148.9 |
+| `nish_net_read` | 134.0 |
+| `nr_collect_from` | 72.8 |
+| `nish_net_write` (tail-jumps to `nr_send`) | 52.0 |
+| `nr_send` (`runtime-net.c`) | 35.0 |
+| `nr_rbuf_take_sz` | 12.0 |
+| the waits (`nr_pump_all`, `nr_poll_wait`, `nish_uring_wait_direct`, `nish_uring_sleep_ms`) | −6.2 together, start-up noise |
+
+At 10,000 connections (`--conns 10000 --n1 20000 --n2 60000`) the same functions cost what they did, within 15 instructions each, but `malloc` and `free` add 579 a request: a pass drains more receive queues than the set's cache kept (`NR_RCACHE`, 4,096) and holds more 8 KiB send records in flight than a ring's free list keeps (`UR_SENDPOOL_MAX`, 128), and past glibc's per-thread cache they cost 287.7 (`malloc`) and 291.6 (`free`) instructions a request.
+
+### Measured cuts, per request at 10,000 connections
+
+Each row is one callgrind run of `--conns 10000 --n1 20000 --n2 60000 --cpu x86-64-v3`. Two runs of the base give the band: 7.3 instructions for the process, 6.2 for the runtime.
+
+| side | process | runtime | `malloc`+`free` |
+| --- | ---: | ---: | ---: |
+| `e0a77ddd`, run 1 | 10,011.4 | 888.1 | 579.4 |
+| `e0a77ddd`, run 2 | 10,018.7 | 894.3 | 578.8 |
+| R: `NR_RCACHE` 16,384 | 9,710.3 | 893.9 | 274.3 |
+| R and K1 | 9,691.7 | 886.1 | 274.3 |
+| R, K1, `UR_SENDPOOL_MAX` 256 | 9,355.0 | 858.8 | −0.1 |
+| R, K1, `UR_SENDPOOL_MAX` 1,024 | 9,355.7 | 860.4 | −0.1 |
+| `NR_RCACHE` 8,192, K1, `UR_SENDPOOL_MAX` 1,024 | 9,539.7 | 896.9 | 79.2 |
+
+- **R, kept**: a set keeps up to 16,384 drained receive queues instead of 4,096, −305 instructions a request, all of it `malloc` and `free`. A set keeps at most 4 MiB of them after a burst (NURING-53), never more than were live at once.
+- **K1, dropped**: `nish_uring_send` counts the extra pool buffers a write needs without a division when it needs one or none. It changes only `nish_uring_send`, inlined into `nr_send`, and `nr_send` moves 154.0 → 148.5, −5.5, under the runtime's band of 6.2. The rest of the row's move (the runtime −7.8, the process −18.6) is in code K1 does not change, so it is not K1's.
+- **P, dropped**: a ring's send-record free list kept up to 256 records instead of 128, −337 instructions a request on top of R and K1, the rest of the allocator calls. It undoes #2998's cap of 1 MiB a ring (2 MiB at 256), and the cap is pinned by the `tests/run.js` check "uring: a ring's send-record free list keeps one record a live connection within 32 to 128". It is left for a decision on that memory, with these figures.
+
+### R timed
+
+`ring` and its byte-identical copy `ring-copy` are R, so the copy gives the band; `ref` is `e0a77ddd`. 12 interleaved rounds of 20 s windows at 20,000 requests a second over 10,000 connections, every window keeping all 10,000 up with none lost or closed:
+
+```bash
+bash bench/http-server-ring/run.sh --rounds 12 --conns 10000 --rates 20000 \
+  --designs "ring ring-copy ref" --compiler <R>/build/nish --ref-compiler <e0a77ddd>/build/nish --cpu x86-64-v3
+```
+
+| design | srv_us median (lowest–highest) | user_us median (lowest–highest) | sys_us median (lowest–highest) | p99 ms median | RSS MiB median |
+| --- | --- | --- | --- | --- | --- |
+| ring | 7.13 (7.05–7.40) | 1.06 (0.62–1.25) | 6.15 (5.80–6.50) | 0.292 | 10.8 |
+| ring-copy | 7.18 (6.90–7.50) | 1.08 (0.80–1.28) | 6.12 (5.88–6.47) | 0.300 | 10.6 |
+| ref | 7.20 (6.90–7.58) | 1.06 (0.83–1.35) | 6.19 (5.88–6.33) | 0.296 | 10.7 |
+
+`run.sh` printed ring against ref as srv_us −1.0%, user_us −0.5%, sys_us −0.6%, p99 −1.4%, and the band (ring against ring-copy) as srv_us 0.7%, user_us 2.4%, sys_us −0.6%, p99 2.7%. Only srv_us moves past its band, by medians whose ranges overlap; the instructions R removes are about 3% of the process's, and most of a request's time here is the kernel's.
+
 ## SQLite cursor hit paths with no frame
 
 `std/sqlite`'s small cursor entries in `runtime/sqlite/nish-sqlite.c` answer

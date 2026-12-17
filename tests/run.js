@@ -60999,7 +60999,8 @@ export const main = (): i32 => {
 // `tests/proto/goldens.js` holds each `.proto` there to its module and each
 // `tests/proto/refused/*.proto` to the one line it is refused with (exit 1,
 // nothing written); here it runs against the compiler under test. Each golden
-// module compiles under the default panic rule, the link test's checked-in
+// module, and the module written from the interop job's benchmark.proto,
+// compiles under the default panic rule, the link test's checked-in
 // classes are current, and the command line is held to its exit statuses: 0
 // written or current, 1 refused or stale, 2 usage. These spawn `NISH` itself,
 // not `spawnNish`: `proto` is no compile, and `-o out.ts` would otherwise get
@@ -61054,6 +61055,22 @@ if (!only || "proto".includes(only)) {
     "proto: tests/link/net_proto_getsum/benchmark.ts is what nish proto writes from tests/interop/grpc/benchmark.proto (--check exits 0)",
     getsum.status === 0 && getsum.stderr === "",
     shown(getsum)
+  )
+  // ...and what the generator writes from that benchmark.proto compiles
+  // under the default panic rule, like the tests/proto goldens: the link
+  // case builds its copy with `--allow-panics`, so nothing else would fail
+  // if the generated GetSum, SumAll, Count and Echo classes came to need it.
+  const benchProto = path.join(root, "tests", "interop", "grpc", "benchmark.proto")
+  const bench = proto([path.relative(protoDir, benchProto), "-o", "benchmark.ts"])
+  const benchOut = path.join(protoDir, "benchmark-ll")
+  fs.mkdirSync(benchOut, { recursive: true })
+  const benchArgs = [path.join(protoDir, "benchmark.ts"), "-o", `${benchOut}${path.sep}`]
+  // strict: the check is that the generated module compiles under the default panic rule
+  const benchRun = bench.status === 0 ? spawnSync(NISH, benchArgs, { encoding: "utf8", timeout: 120_000 }) : bench
+  check(
+    "proto: the module nish proto writes from tests/interop/grpc/benchmark.proto compiles under the default panic rule",
+    benchRun.status === 0,
+    shown(benchRun)
   )
 
   // Determinism: the same command writes the same bytes, and a different `-o`
