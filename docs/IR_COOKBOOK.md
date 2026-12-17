@@ -23529,7 +23529,7 @@ before the loop, `out.length < n` returning early, gives `n <= out.length` on
 the path that reaches the loop, so `out[i]` is proven too and the IR below has
 no check and no panic call left. After `-O2` the guarded loop runs on
 `<2 x double>` and the unguarded one stays scalar: `bench/reduce-recipe.ts`'s
-`reverse` row measures the guard at 3.6x on x86-64
+`reverse` row measures the guard at 3.6x on x86-64 and 3.8x on AArch64
 ([the guide's figures](guide/language/simd.md#writing-loops-that-vectorise)).
 A forward loop needs no such guard: LLVM runs its vector body up to the
 shortest of the arrays' lengths, after a run-time check that they do not

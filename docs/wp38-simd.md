@@ -2808,7 +2808,7 @@ kernel (each marked `noinline`, so clang keeps it apart) for its vector types
 and panic calls. S16 has not shipped, so every row is the default build's
 strict IEEE order; once it ships, the float rows below hold under
 `--strict-float`, and the others everywhere. The bench is the one merged in
-#PR; each table gives the fastest round and the median, in ms, and the ratio
+[#3332](https://github.com/amritk/nish/pull/3332); each table gives the fastest round and the median, in ms, and the ratio
 at the minimum, with the rows' copy of themselves as the A-vs-A band.
 
 x86-64, Intel(R) Xeon(R) Processor @ 2.30GHz, Ubuntu clang 18.1.3: 24 rounds
@@ -2834,30 +2834,62 @@ after one warm-up, two samples.
 The A-vs-A band at the minimum was 0.97x to 1.00x in both samples (the add
 row's copy, 0.98x and 0.97x, the widest).
 
-AARCH64-PLACEHOLDER
+AArch64, an Arm core of part 0xd49 (Neoverse N2) on the `simd-arm64` CI job's
+runner, Ubuntu clang 18.1.3: the bench's default 8 rounds of 4 and 9 of 3,
+after one warm-up, two samples.
 
-The IR verdicts were the same in every sample. The one-accumulator sums,
-the checked reverse loop and the `i + 1 < n` stencil hold no vector type; the
-four-accumulator sums, `f64x2`, `f32x4`, the guarded reverse loop and the
-`i < n - 1` stencil hold one and no panic call. The checked forward add is
+| Row | Form | Sample 1 min / median | Sample 2 min / median | Over the replaced form, min |
+| --- | --- | --- | --- | --- |
+| f64 sum | one accumulator | 483.3 / 483.4 | 483.1 / 483.3 | |
+| f64 sum | four accumulators | 304.7 / 304.9 | 304.8 / 304.9 | 1.59x, 1.59x |
+| f64 sum | `f64x2` | 123.3 / 123.4 | 123.3 / 123.5 | 3.92x, 3.92x |
+| f32 sum | one accumulator | 483.3 / 483.7 | 483.2 / 483.7 | |
+| f32 sum | four accumulators | 274.6 / 274.7 | 274.7 / 274.9 | 1.76x, 1.76x |
+| f32 sum | `f32x4` | 123.3 / 123.4 | 123.3 / 123.5 | 3.92x, 3.92x |
+| forward add | checked | 86.0 / 86.6 | 86.5 / 87.0 | |
+| forward add | guard before | 86.3 / 86.3 | 86.4 / 88.2 | 1.00x, 1.00x |
+| forward add | chunks of 64 | 111.8 / 111.9 | 112.0 / 112.1 | 0.77x, 0.77x |
+| reverse | checked | 222.2 / 222.3 | 222.2 / 222.5 | |
+| reverse | guard before | 58.8 / 58.9 | 58.8 / 59.0 | 3.78x, 3.78x |
+| stencil | `i + 1 < n` | 318.9 / 319.1 | 319.1 / 319.3 | |
+| stencil | `i < n - 1` | 92.8 / 92.9 | 92.8 / 92.9 | 3.44x, 3.44x |
+
+The A-vs-A band at the minimum was 1.00x to 1.01x (the add row's copy in
+sample 1, the widest). Four accumulators clear the bar on AArch64 by less than
+on x86-64, at 1.59x for `f64`: LLVM there loads eight elements at a time, splits
+them into four strided pairs and adds each pair to its sum with an in-order
+`llvm.vector.reduce.fadd`, so the gain is four independent chains of adds,
+not vector lanes, where `loadF64x2` adds each pair lane by lane and runs
+3.92x. (Read from `opt -O2 -mtriple=aarch64-unknown-linux-gnu` of the same
+module, whose vector types match the CI run's: `<8 x double>` x18.)
+
+The IR verdicts were the same in both samples on each target, and the same
+across the targets but for one: on AArch64 the one-accumulator sums hold a
+vector type, an in-order `llvm.vector.reduce.fadd` with no `reassoc` that
+adds each lane in turn and runs no faster than the scalar loop, where on
+x86-64 they hold none. The `tests/run.js` check below reads the x86-64 IR.
+The checked reverse loop and the `i + 1 < n` stencil hold no vector type on
+either; the four-accumulator sums, `f64x2`, `f32x4`, the guarded reverse loop
+and the `i < n - 1` stencil hold one and no panic call. The checked forward add is
 already vectorised: its trip count is the `umin` of the lengths, behind a
 `vector.memcheck` overlap test, with its two bounds checks left in the scalar
 loop that finishes it. That is why a guard before it gains nothing, and the
 chunked form, whose per-chunk guard the bounds prover does not credit (its
-inner indexes stay NL9007), keeps five panic calls and loses a fifth of the
-speed. A neighbour read bounded `i + 1 < n` and a four-wide step bounded
+inner indexes stay NL9007), keeps five panic calls and loses about a fifth of
+the speed (0.81x on x86-64, 0.77x on AArch64). A neighbour read bounded `i + 1 < n` and a four-wide step bounded
 `i + 3 < n` each add an overflow-checked addition to every pass, an exit that
 keeps the loop scalar; `i < n - 1` and `i < n - 3` compute the bound once.
 
-So the recipe clears the 1.5x bar for four accumulators (and the
-`f64x2`/`f32x4` forms it matches), one guard before a loop that counts down,
+So the recipe clears the 1.5x bar on both targets for four accumulators
+(as fast as `f64x2` and `f32x4` on x86-64, under half their gain on AArch64),
+one guard before a loop that counts down,
 and a bound written `i < n - c`. The chunked loop and the guard before a
 forward loop miss it and are measured, not recommended. An integer sum keeps
 its overflow exit and is outside this stage. The guide's "Writing loops that
 vectorise" section and the cookbook's reverse-loop entry quote these figures,
 and the `tests/run.js` check "reduce-recipe: after opt -O2 each recommended
 loop holds a vector and no panic call, and each form it replaces holds no
-vector" pins the IR verdicts.
+vector" pins the x86-64 IR verdicts.
 
 S0 comes first, because every later bar is a ratio against it. S1 comes before
 S3 because it is cheaper, withdraws nothing, and is aimed at the gap that was

@@ -316,7 +316,7 @@ Before you reach for `nish:simd`, three ways of writing a plain loop let LLVM
 vectorise it by itself. Each figure below is how much faster the loop runs
 than the form it replaces, at the fastest of
 `bench/reduce-recipe.mjs`'s rounds, on x86-64 and on AArch64, with the bench
-as merged in #PR. The IR that `-O2` makes of each form is pinned by a
+as merged in [#3332](https://github.com/amritk/nish/pull/3332). The IR that `-O2` makes of each form is pinned by a
 `tests/run.js` check, so a compiler change that loses the vector body fails it.
 
 **A floating-point sum: four accumulators.** Keep four running sums, each
@@ -352,10 +352,10 @@ export const main = (): i32 => {
 
 That prints `7.5`. Each sum still adds its own elements in source order, so
 LLVM may put the four in vector lanes without changing a result, and the loop
-runs 3.8x faster than one accumulator on x86-64 and SUMA64 on AArch64,
-as fast as the `loadF64x2` rewrite above. An `f32[]` sum gains 3.8x and
-SUMA32. The total can differ in its last bits from a one-accumulator loop's,
-as the `nish:simd` rewrite's can. Write the condition `i < n - 3`, not
+runs 3.8x faster than one accumulator on x86-64, as fast as the `loadF64x2`
+rewrite above, and 1.6x on AArch64, where the rewrite is faster still (3.9x).
+An `f32[]` sum gains 3.8x and 1.8x. The total can differ in its last bits
+from a one-accumulator loop's, as the `nish:simd` rewrite's can. Write the condition `i < n - 3`, not
 `i + 3 < n`: the addition is checked for overflow on every pass, and that exit
 keeps the loop scalar.
 
@@ -384,7 +384,7 @@ export const main = (): i32 => {
 };
 ```
 
-That prints `12`, and the guarded loop runs 3.6x faster on x86-64 and REVA
+That prints `12`, and the guarded loop runs 3.6x faster on x86-64 and 3.8x
 on AArch64. The
 [IR cookbook](https://github.com/amritk/nish/blob/main/docs/IR_COOKBOOK.md#a-reverse-loop-one-guard-before-it) shows
 the IR with and without the guard.
@@ -414,12 +414,12 @@ export const main = (): i32 => {
 };
 ```
 
-That prints `15`, and the loop runs 2.3x faster on x86-64 and STENA on
+That prints `15`, and the loop runs 2.3x faster on x86-64 and 3.4x on
 AArch64 than the same loop bounded `i + 1 < n`.
 
 A loop that counts up over several arrays, such as `out[i] = a[i] + b[i]`,
 needs none of this. LLVM runs its vector body up to the shortest of the
 arrays' lengths, after a run-time check that they do not overlap, and leaves
 the bounds checks to the scalar loop that finishes it. A guard before that loop
-measured 1.0x on x86-64, and splitting it into chunks of 64 elements, each
-with its own guard, made it slower, at 0.8x.
+measured 1.0x on both targets, and splitting it into chunks of 64 elements,
+each with its own guard, made it slower, at 0.8x.
