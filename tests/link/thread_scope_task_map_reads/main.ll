@@ -21,7 +21,7 @@ declare i32 @getentropy(i8* noundef, i64 noundef)
 declare noundef nonnull align 8 dereferenceable(4) %struct.ThreadScope* @nish.scope() #2
 declare void @nish.ThreadScope.spawn$$Index$i32$fn.5.lookA(%struct.ThreadScope* noundef nonnull align 8 dereferenceable(4), %struct.Index* noundef nonnull align 8 dereferenceable(16), %struct.nish_array* noundef nonnull align 8 dereferenceable(24), i32 noundef) #0
 declare void @nish.ThreadScope.spawn$$Index$i32$fn.5.lookB(%struct.ThreadScope* noundef nonnull align 8 dereferenceable(4), %struct.Index* noundef nonnull align 8 dereferenceable(16), %struct.nish_array* noundef nonnull align 8 dereferenceable(24), i32 noundef) #0
-declare noundef i64 @nish.ThreadScope.join(%struct.ThreadScope* noundef nonnull readonly align 8 dereferenceable(4) nocapture) #2
+declare { i1, i32, i32 } @nish.ThreadScope.join(%struct.ThreadScope* noundef nonnull readonly align 8 dereferenceable(4) nocapture) #2
 declare noalias noundef nonnull align 8 i8* @nish_arena_grow(i64 noundef) #5
 declare void @nish_free_arena() #2
 declare noundef i64 @nish_arena_mark() #2

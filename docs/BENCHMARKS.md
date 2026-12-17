@@ -6586,6 +6586,42 @@ bash bench/http-server-ring/run.sh --rounds 12 --conns 10000 --rates 20000 \
 
 `run.sh` printed ring against ref as srv_us −1.0%, user_us −0.5%, sys_us −0.6%, p99 −1.4%, and the band (ring against ring-copy) as srv_us 0.7%, user_us 2.4%, sys_us −0.6%, p99 2.7%. Only srv_us moves past its band, by medians whose ranges overlap; the instructions R removes are about 3% of the process's, and most of a request's time here is the kernel's.
 
+## A word-sized `Result` at a `std/` export as its arms (#3293)
+
+The change is kept: a word-sized `Result` (`Result<boolean, i32>`,
+`Result<i32, i32>`, …) returned from a `std/` export or method now travels as
+`{ i1, i32, i32 }` instead of the packed `i64`, so `Cursor.next()` no longer
+packs a word its caller unpacks. Headers, napi, wasm module exports and
+`--no-strict-exports` keep the word byte for byte. The full tables, the
+method and the A/B wrapper are in
+[`docs/wp17-result-abi.md`](https://github.com/amritk/nish/blob/main/docs/wp17-result-abi.md#the-module-abi-takes-the-arms-too-3293).
+Before is e0a77ddd's compiler; after is this section's commit's compiler, both
+over the same `std/`, runtime and `scripts/build.sh`; Intel(R) Xeon(R)
+Processor, 4 cores, `--cpu x86-64-v3`.
+
+Cachegrind, instructions per call over a 100,000-row table, each
+`(Ir@21,000 − Ir@1,000) / 20,000` calls of one cursor method. The driver
+program, the table, the exact command and the raw `Ir@1,000` and
+`Ir@21,000` counts are in
+[`docs/wp17-result-abi.md`](https://github.com/amritk/nish/blob/main/docs/wp17-result-abi.md#the-module-abi-takes-the-arms-too-3293)
+(`bench/sqlite/run.mjs --instructions` does not make these rows):
+
+| call | before | after | change |
+| --- | ---: | ---: | ---: |
+| `Cursor.next` | 75.06 | 69.06 | −6.00 |
+| `Cursor.previous` | 58.15 | 52.15 | −6.00 |
+| `Cursor.seekRowid`, same row | 61.00 | 55.00 | −6.00 |
+| `Cursor.seekRowid`, moving back | 150.12 | 144.12 | −6.00 |
+| `Cursor.record` + `next` | 193.22 | 191.22 | −2.00 |
+| `Cursor.nextRowid` (control) | 132.22 | 132.22 | 0 |
+
+`node bench/sqlite/run.mjs --base e0a77ddd --cpu x86-64-v3 --no-rust --rounds 12`
+under `taskset -c 2`: of 34 workloads 27 are faster and 7 slower; twenty gains
+and three slow-downs (`count-random` +0.7% against a 0.4% band,
+`walk-previous` +1.5% against 0.7%, `walk-seek-up` +0.2% against 0.1%) are
+wider than the build-against-copy band. The largest gains are `notes-overflow`
+(−5.1%), `lookup-cached` (−4.6%) and `walk-seek-up-wide` (−3.4%).
+
 ## SQLite cursor hit paths with no frame
 
 `std/sqlite`'s small cursor entries in `runtime/sqlite/nish-sqlite.c` answer

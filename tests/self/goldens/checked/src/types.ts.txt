@@ -1093,11 +1093,10 @@ function TypeTable.passesResultByValue(this: TypeTable, type: i32, abi: i32): bo
 function TypeTable.travelsAsArms(this: TypeTable, type: i32, abi: i32): boolean -> @TypeTable.travelsAsArms [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: abi type
-  calls: TypeTable.passesResultByValue TypeTable.resultByValue
-  pointer this: size=176 writesThrough=false captured=false passedTo=TypeTable.passesResultByValue#0 TypeTable.resultByValue#0
+  calls: TypeTable.passesResultByValue
+  pointer this: size=176 writesThrough=false captured=false passedTo=TypeTable.passesResultByValue#0
   stackSites=0 stackLocals=0
-  callee +0:12 TypeTable.passesResultByValue -> @TypeTable.passesResultByValue
-  callee +0:76 TypeTable.resultByValue -> @TypeTable.resultByValue
+  callee +0:32 TypeTable.passesResultByValue -> @TypeTable.passesResultByValue
 function TypeTable.llvmType(this: TypeTable, type: i32): string -> @TypeTable.llvmType [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via TypeTable.llvmType
