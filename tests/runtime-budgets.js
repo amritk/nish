@@ -1390,8 +1390,16 @@ export const SQLITE_BUILD_DEFINES = [
  * `nsh_malloc` 316 → 347, which inlines `nsh_take` and `nsh_ready`; `nsh_free` 195 → 220,
  * the give-back's `MADV_NOHUGEPAGE`; `nishsqlite_pcache_cachesize` 373 → 471, the variable
  * read. Inside the ceiling, with 3 bytes left.
+ * Measured **17,611 bytes** on 2026-12-17 by clang 18.1.3 (-1,074), once a cursor
+ * entry's handle miss makes the slot check itself (`cursor_slot`, inside `cursor_of`,
+ * 20 → 82, which -Oz leaves out of line) instead of the cold `<entry>_miss`
+ * (the 22 of 28 bytes go), `cursor_refresh` (106), `cursor_unrefresh` (29) and
+ * `cursor_lookup` (44); the entries shrink with them (`next`, `previous`, `rowid` and
+ * `key_reset` 22 → 12, `read_row` 381 → 333, `record` 200 → 173, `seek` 312 → 287,
+ * `column_into` 246 → 211; `count_range` 1,693 → 1,701 and `seek_rowid` 99 → 100).
+ * Lowered to the next 256-byte boundary, with 53 bytes left.
  */
-const RUNTIME_SQLITE_TEXT_BUDGET = 18688
+const RUNTIME_SQLITE_TEXT_BUDGET = 17664
 
 /**
  * Ceiling on what `new Http1Server(config, listener, 16384)` takes from the arena

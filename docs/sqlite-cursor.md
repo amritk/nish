@@ -884,7 +884,43 @@ Measured and dropped, each against the same micro:
 Kept: `parse_cell` outlined, `record` 82 → 79 for 40 bytes. The cuts dropped
 before this one, and not redone, are the 16-entry handle cache, reading
 records in place or as JSON from C, `withRecord` lending (#3195), a
-leaf-local `seekRowid` (#3261, below) and an inline cache miss (below).
+leaf-local `seekRowid` (#3261, below) and an inline cache miss (below),
+which the next section takes up again against this design.
+
+### The miss inline
+
+The outlined miss above makes a missed call cost two calls more than a hit:
+`<entry>_miss`, `cursor_refresh` and the entry run again. Making the slot
+check in the entry instead (`cursor_slot`, inlined into `cursor_of`) leaves
+the hits as they were and takes 16 to 18 instructions off each miss.
+Cachegrind (valgrind 3.22) on a micro that makes one cursor call a loop
+(written for this measurement, not in the repository; both sides `clang -O3
+-fstack-protector-strong` with `scripts/build.sh`'s SQLite options), as
+(Ir at 21,000 calls − Ir at 1,000) / 20,000, the loop included, against base
+`fd376eba`:
+
+| Call | Base | This change |
+| --- | ---: | ---: |
+| `rowid`, the cached handle | 23.00 | 23.00 |
+| `rowid`, two cursors alternating (every call a miss) | 59.00 | 41.00 |
+| `seekRowid`, the cached handle and row | 25.00 | 25.00 |
+| `seekRowid`, two cursors alternating | 61.00 | 45.00 |
+| `rowid`, alternating with a handle that names nothing | 38.50 | 21.50 |
+| `rowid`, an index entry | 158.00 | 158.00 |
+
+`bench/sqlite`'s `--instructions` gives `feed-cursor-walk` 119,700
+instructions a call against base's 121,861, level with the C cursor twin's
+119,986. Timed, `node bench/sqlite/run.mjs --cpu x86-64-v3 --base fd376eba8
+--no-rust --rounds 12` on an AMD Ryzen 9 9950X (base minus this change,
+median, then the build-against-its-copy band): `feed` +534 ns (4.9%, band
+0.9%), `feed-cursor-count` +146 ns (3.7%, band 0.2%), `feed-cursor-walk`
++96 ns (1.7%, band 0.5%), `feed-cursor-row` +49 ns (0.8%, band 0.1%);
+`walk-seek-random`, `feed-cursor-record` and `feed-cursor` within their
+bands, and `walk-next` −26 ns against a 24 ns band (its hit runs the same
+instructions on both sides; only its push moves before the compare). At
+`-Oz` the adapter is 1,074 bytes smaller ([`tests/runtime-budgets.js`](../tests/runtime-budgets.js)):
+the 22 misses and the refresh pair go, and `cursor_of`, which `-Oz` leaves
+out of line, takes the check.
 
 ### What a seek costs, and what was tried
 
