@@ -46884,15 +46884,17 @@ if (!only || "host-import".includes(only)) {
     // its native and wasm32 IR are these bytes (the .d.ts, the loader and both
     // profiles' .wasm are held below, against WASM_PLAIN_DIGESTS). examples-strict S3
     // (#2385) moved both: add and arrays answer their overflows instead of panicking.
+    // #3293 moved both native pins: `add` and `sumI32` return a word-sized
+    // Result as its arms in a plain native build; wasm32 keeps the packed word.
     for (const [src, native, wasm32] of [
       [
         "examples/add.ts",
-        "2d399ccafb6e3e473b5cab1acfd3286e2c7f7a4cf34f36d32db1af5e04b6382e",
+        "9b50150967cae80705f25f46c41f23ad6429430123fee4812b3bd99fe0a60e16",
         "bf638279fc79dc874a8e2f9a8f6c2d7cd247f1bf3899f3b6b2deeb3fdb59fdce",
       ],
       [
         "examples/arrays.ts",
-        "30d8f5e35963681637d3f1aa9e4d69e6a7eb8928b13dac898a95a8a9241c6ae6",
+        "7a55114aa992119f79b08986ee0ea21e95b99fa57550ee8565d7c703b0a4d3e4",
         "709fb6dd012b5f9ccb67a757f795175ba0fada94d13a9825bbd6097b66336703",
       ],
     ]) {
