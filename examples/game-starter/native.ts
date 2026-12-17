@@ -9,6 +9,9 @@
 //
 //   NISH_GFX_PREFIX=build/gfx/linux-x86_64 nish examples/game-starter/native.ts --link game && ./game
 //
+// tests/gfx/game-starter-offscreen.ts runs the same game offscreen for 5
+// frames on a fake clock, and tests/gfx/checks/game.js reads its pixels back.
+//
 // smoke: skip links SDL3 and wgpu-native, which the examples job does not install; tests/gfx.js links it
 import { App, runApp } from "nish/gfx"
 import { gfxPresentPixels } from "nish/gfx/framebuffer"
