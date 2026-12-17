@@ -395,9 +395,13 @@ mem_fields() {
   local f="/proc/$pid/smaps_rollup" rss thp_kb
   rss=$(sed -n 's/^Rss:[[:space:]]*\([0-9]*\) kB/\1/p' "$f" 2>/dev/null || true)
   thp_kb=$(sed -n 's/^AnonHugePages:[[:space:]]*\([0-9]*\) kB/\1/p' "$f" 2>/dev/null || true)
-  local hg
-  hg=$(awk '/^[0-9a-f]+-[0-9a-f]+ /{if (adv) {s+=size; c+=size-rss}; adv=0; next} /^Size:/{size=$2} /^Rss:/{rss=$2} /^VmFlags:/{adv=/ hg/} END{if (adv) {s+=size; c+=size-rss}; printf "%d %d", s, c}' "/proc/$pid/smaps" 2>/dev/null || true)
-  echo "rss_kb=${rss:-n/a} thp_kb=${thp_kb:-n/a} hg_kb=${hg% *} hg_cold_kb=${hg#* }"
+  # hg_kb and hg_cold_kb: the mappings advised MADV_HUGEPAGE (VmFlags hg), and
+  # the part of them not yet resident; n/a where the server has gone (gawk runs
+  # END on a file it cannot open, so END prints only after a line was read).
+  local hg hg_kb=n/a hg_cold_kb=n/a
+  hg=$(awk '/^[0-9a-f]+-[0-9a-f]+ /{if (adv) {s+=size; c+=size-rss}; adv=0; next} /^Size:/{size=$2} /^Rss:/{rss=$2} /^VmFlags:/{adv=/ hg/} END{if (!NR) exit; if (adv) {s+=size; c+=size-rss}; printf "%d %d", s, c}' "/proc/$pid/smaps" 2>/dev/null || true)
+  if [ -n "$hg" ]; then hg_kb=${hg% *} hg_cold_kb=${hg#* }; fi
+  echo "rss_kb=${rss:-n/a} thp_kb=${thp_kb:-n/a} hg_kb=$hg_kb hg_cold_kb=$hg_cold_kb"
 }
 
 # One answer to the route, for its length; its body must be the sum, 3.
