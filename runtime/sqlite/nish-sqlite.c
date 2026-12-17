@@ -1277,7 +1277,8 @@ static void shape_empty(nishsqlite_shape *s) {
  * cursor makes one compare and one load before its work. A handle's
  * generation is never reused (`slot_give`), so the pair stays true until its
  * slot is given back, and every place that gives a cursor slot back clears
- * it first (`cursor_forget`), as does a lend, which hides the slots. It
+ * it first (`cursor_forget`), as does a lend, which hides the slots and
+ * whose give-back puts the lent cursor's pair back. It
  * holds only the adapter's own handle and object, never a row or a
  * position: a read's end frees its cursors and so clears it. It is the
  * thread's own, like the tables, so a handle from another thread still
@@ -2876,6 +2877,11 @@ static int unlocked_cursor_lend(nishsqlite_cursor *cur) {
   return SQLITE_OK;
 }
 
+/* The lent cursor's cached pair, which the give-back puts back, so the walk's
+ * next call on it hits the pair as it did before the lend. */
+static NISH_TLS int32_t nishsqlite_lent_h;
+static NISH_TLS nishsqlite_cursor *nishsqlite_lent_cur;
+
 nish_array *nishsqlite_cursor_lend(int32_t h) {
   nishsqlite_cursor *cur = cursor_of(h);
   sqlite3_mutex *mx = cur ? cur->mutex : NULL;
@@ -2894,7 +2900,13 @@ nish_array *nishsqlite_cursor_lend(int32_t h) {
   nishsqlite_dbs.len = nishsqlite_stmts.len = nishsqlite_cursors.len = 0;
   /* The cached pair names the lent cursor (this lookup filled it) and would
    * answer it past the hidden tables; with the tables empty no lookup fills it
-   * again until the give-back. */
+   * again until the give-back, which puts it back: with every handle naming
+   * nothing, no call can give a slot back while the lend holds. It is kept
+   * from the pair itself, not from `h` and `cur`, which would then be held
+   * across the record's read, and only here, so a lend refused inside the
+   * lend (its lookup answered NULL) keeps nothing. */
+  nishsqlite_lent_h = nishsqlite_last_h;
+  nishsqlite_lent_cur = nishsqlite_last_cur;
   cursor_forget();
   return &nishsqlite_window;
 }
@@ -2914,6 +2926,8 @@ int32_t nishsqlite_cursor_give_back(nish_array *window) {
   nishsqlite_stmts.len = nishsqlite_hidden[1];
   nishsqlite_cursors.len = nishsqlite_hidden[2];
   nishsqlite_lending = 0;
+  nishsqlite_last_h = nishsqlite_lent_h;
+  nishsqlite_last_cur = nishsqlite_lent_cur;
   sqlite3_mutex_leave(nishsqlite_lend_mx);
   return SQLITE_OK;
 }

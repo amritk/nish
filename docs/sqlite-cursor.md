@@ -630,6 +630,15 @@ thread's tables for its callback by setting their lengths to 0, which the pair
 would answer past, so the lend clears it too; inside the callback every handle,
 the lent cursor's own included, misses and the slot check answers
 `SQLITE_MISUSE`.
+The give-back (`nishsqlite_cursor_give_back`) puts back the pair the lend
+held, copied from the pair itself only once the lend has succeeded, so a lend
+refused inside another lend keeps nothing and the walk's next call on the lent
+cursor hits as it did before. Without it every `withRecord` cost the next call
+a miss: `bench/sqlite`'s `notesview` on `notes-overflow.db` made 61,269
+instructions a call against base's 60,899, and with it 60,916 (`notes-small.db`
+39,098 against 39,081; cachegrind, 20 against 120 calls).
+`tests/link/std_sqlite_with_record` fails ("after it the cursor reads again")
+when the pair is kept before the lend succeeds.
 
 The entries `NISH_SQLITE_CURSOR_ENTRY` makes (`next`, `previous`, `first`,
 `seekRowid`, `columnInto` and the rest), and `rowid`, keep the miss out of

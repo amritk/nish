@@ -1364,7 +1364,7 @@ export const SQLITE_BUILD_DEFINES = [
  * bytes left), once the slab range is bounded by a finite RLIMIT_AS and published start
  * last: `nishsqlite_pcache_cachesize` 319 → 373, the `getrlimit` bound; `nsh_free`
  * 200 → 195, `nsh_realloc` 133 → 118 and `nsh_size` 55 → 49, with `nsh_mine` (37) inlined.
- * Measured **18,479 bytes** on 2026-12-17 by clang 18.1.3, over that 17,068 (+1,411), once
+ * Measured **18,531 bytes** on 2026-12-17 by clang 18.1.3, over that 17,068 (+1,463), once
  * the cursor entries answer their hit paths with no frame and no stack canary
  * (docs/sqlite-cursor.md, "The hot path"): each entry's handle miss is a cold
  * `<entry>_miss` (28 bytes each, 616 for the 22; `close` keeps the `cursor_of` lookup) that tail-calls the entry again after
@@ -1374,8 +1374,9 @@ export const SQLITE_BUILD_DEFINES = [
  * 33, new and out of line, against `unlocked_cursor_rowid` 508 → 278,
  * `nishsqlite_cursor_seek_rowid` 190 → 99, `field_value` 236 → 155 and `column_value`
  * 174 → 0 (inlined); the column entries `_into` 108 → 246, `_type` 42 → 137 and `_i64`
- * 51 → 137 with their bodies inlined. Raised to the next 256-byte boundary, with 209
- * bytes left.
+ * 51 → 137 with their bodies inlined; `nishsqlite_cursor_lend` 216 → 242 and
+ * `nishsqlite_cursor_give_back` 88 → 114, which keep and put back the lent cursor's
+ * cached pair. Raised to the next 256-byte boundary, with 157 bytes left.
  */
 const RUNTIME_SQLITE_TEXT_BUDGET = 18688
 
