@@ -149,9 +149,9 @@ lor.end:
   ret i1 %2
 }
 
-define noundef i64 @nish.ThreadScope.join(%struct.ThreadScope* noundef nonnull readonly align 8 dereferenceable(4) nocapture %this) #2 {
+define { i1, i32, i32 } @nish.ThreadScope.join(%struct.ThreadScope* noundef nonnull readonly align 8 dereferenceable(4) nocapture %this) #2 {
 entry:
-  ret i64 1
+  ret { i1, i32, i32 } { i1 true, i32 undef, i32 undef }
 }
 
 define noundef nonnull align 8 dereferenceable(4) %struct.ThreadScope* @nish.scope() #2 {

@@ -105,37 +105,34 @@ entry:
   store i32 %4, i32* %5, align 4
   %6 = getelementptr inbounds %struct.nish_result.i32.i32, %struct.nish_result.i32.i32* %nish_result.i32.i32.obj, i32 0, i32 0
   %7 = load i1, i1* %6, align 1
-  %8 = getelementptr inbounds %struct.nish_result.i32.i32, %struct.nish_result.i32.i32* %nish_result.i32.i32.obj, i32 0, i32 2
-  %9 = load i32, i32* %8, align 4
-  %10 = zext i32 %9 to i64
+  %8 = insertvalue { i1, i32, i32 } undef, i1 %7, 0
+  %9 = getelementptr inbounds %struct.nish_result.i32.i32, %struct.nish_result.i32.i32* %nish_result.i32.i32.obj, i32 0, i32 2
+  %10 = load i32, i32* %9, align 4
   %11 = getelementptr inbounds %struct.nish_result.i32.i32, %struct.nish_result.i32.i32* %nish_result.i32.i32.obj, i32 0, i32 1
   %12 = load i32, i32* %11, align 4
-  %13 = zext i32 %12 to i64
-  %14 = select i1 %7, i64 %13, i64 %10
-  %15 = shl i64 %14, 32
-  %16 = zext i1 %7 to i64
-  %17 = or i64 %15, %16
-  %18 = call i64 @identity$res.i32.i32(i64 %17)
-  %19 = trunc i64 %18 to i1
-  %20 = getelementptr inbounds %struct.nish_result.i32.i32, %struct.nish_result.i32.i32* %nish_result.i32.i32.obj.1, i32 0, i32 0
-  store i1 %19, i1* %20, align 1
-  %21 = lshr i64 %18, 32
-  %22 = trunc i64 %21 to i32
-  %23 = getelementptr inbounds %struct.nish_result.i32.i32, %struct.nish_result.i32.i32* %nish_result.i32.i32.obj.1, i32 0, i32 1
-  store i32 %22, i32* %23, align 4
-  %24 = getelementptr inbounds %struct.nish_result.i32.i32, %struct.nish_result.i32.i32* %nish_result.i32.i32.obj.1, i32 0, i32 2
-  store i32 %22, i32* %24, align 4
+  %13 = insertvalue { i1, i32, i32 } %8, i32 %12, 1
+  %14 = insertvalue { i1, i32, i32 } %13, i32 %10, 2
+  %15 = call { i1, i32, i32 } @identity$res.i32.i32({ i1, i32, i32 } %14)
+  %16 = extractvalue { i1, i32, i32 } %15, 0
+  %17 = getelementptr inbounds %struct.nish_result.i32.i32, %struct.nish_result.i32.i32* %nish_result.i32.i32.obj.1, i32 0, i32 0
+  store i1 %16, i1* %17, align 1
+  %18 = extractvalue { i1, i32, i32 } %15, 1
+  %19 = getelementptr inbounds %struct.nish_result.i32.i32, %struct.nish_result.i32.i32* %nish_result.i32.i32.obj.1, i32 0, i32 1
+  store i32 %18, i32* %19, align 4
+  %20 = extractvalue { i1, i32, i32 } %15, 2
+  %21 = getelementptr inbounds %struct.nish_result.i32.i32, %struct.nish_result.i32.i32* %nish_result.i32.i32.obj.1, i32 0, i32 2
+  store i32 %20, i32* %21, align 4
   store %struct.nish_result.i32.i32* %nish_result.i32.i32.obj.1, %struct.nish_result.i32.i32** %same.addr, align 8
-  %25 = load %struct.nish_result.i32.i32*, %struct.nish_result.i32.i32** %same.addr, align 8
-  %26 = getelementptr inbounds %struct.nish_result.i32.i32, %struct.nish_result.i32.i32* %25, i32 0, i32 0
-  %27 = load i1, i1* %26, align 1
-  br i1 %27, label %if.then, label %if.end
+  %22 = load %struct.nish_result.i32.i32*, %struct.nish_result.i32.i32** %same.addr, align 8
+  %23 = getelementptr inbounds %struct.nish_result.i32.i32, %struct.nish_result.i32.i32* %22, i32 0, i32 0
+  %24 = load i1, i1* %23, align 1
+  br i1 %24, label %if.then, label %if.end
 
 if.then:
-  %28 = load %struct.nish_result.i32.i32*, %struct.nish_result.i32.i32** %same.addr, align 8
-  %29 = getelementptr inbounds %struct.nish_result.i32.i32, %struct.nish_result.i32.i32* %28, i32 0, i32 1
-  %30 = load i32, i32* %29, align 4
-  ret i32 %30
+  %25 = load %struct.nish_result.i32.i32*, %struct.nish_result.i32.i32** %same.addr, align 8
+  %26 = getelementptr inbounds %struct.nish_result.i32.i32, %struct.nish_result.i32.i32* %25, i32 0, i32 1
+  %27 = load i32, i32* %26, align 4
+  ret i32 %27
 
 if.end:
   ret i32 %other
@@ -238,31 +235,28 @@ entry:
   ret %struct.Box$i32* %x
 }
 
-define noundef i64 @identity$res.i32.i32(i64 noundef %x) #3 {
+define { i1, i32, i32 } @identity$res.i32.i32({ i1, i32, i32 } %x) #3 {
 entry:
   %nish_result.i32.i32.obj = alloca %struct.nish_result.i32.i32, align 8
-  %0 = trunc i64 %x to i1
+  %0 = extractvalue { i1, i32, i32 } %x, 0
   %1 = getelementptr inbounds %struct.nish_result.i32.i32, %struct.nish_result.i32.i32* %nish_result.i32.i32.obj, i32 0, i32 0
   store i1 %0, i1* %1, align 1
-  %2 = lshr i64 %x, 32
-  %3 = trunc i64 %2 to i32
-  %4 = getelementptr inbounds %struct.nish_result.i32.i32, %struct.nish_result.i32.i32* %nish_result.i32.i32.obj, i32 0, i32 1
-  store i32 %3, i32* %4, align 4
+  %2 = extractvalue { i1, i32, i32 } %x, 1
+  %3 = getelementptr inbounds %struct.nish_result.i32.i32, %struct.nish_result.i32.i32* %nish_result.i32.i32.obj, i32 0, i32 1
+  store i32 %2, i32* %3, align 4
+  %4 = extractvalue { i1, i32, i32 } %x, 2
   %5 = getelementptr inbounds %struct.nish_result.i32.i32, %struct.nish_result.i32.i32* %nish_result.i32.i32.obj, i32 0, i32 2
-  store i32 %3, i32* %5, align 4
+  store i32 %4, i32* %5, align 4
   %6 = getelementptr inbounds %struct.nish_result.i32.i32, %struct.nish_result.i32.i32* %nish_result.i32.i32.obj, i32 0, i32 0
   %7 = load i1, i1* %6, align 1
-  %8 = getelementptr inbounds %struct.nish_result.i32.i32, %struct.nish_result.i32.i32* %nish_result.i32.i32.obj, i32 0, i32 2
-  %9 = load i32, i32* %8, align 4
-  %10 = zext i32 %9 to i64
+  %8 = insertvalue { i1, i32, i32 } undef, i1 %7, 0
+  %9 = getelementptr inbounds %struct.nish_result.i32.i32, %struct.nish_result.i32.i32* %nish_result.i32.i32.obj, i32 0, i32 2
+  %10 = load i32, i32* %9, align 4
   %11 = getelementptr inbounds %struct.nish_result.i32.i32, %struct.nish_result.i32.i32* %nish_result.i32.i32.obj, i32 0, i32 1
   %12 = load i32, i32* %11, align 4
-  %13 = zext i32 %12 to i64
-  %14 = select i1 %7, i64 %13, i64 %10
-  %15 = shl i64 %14, 32
-  %16 = zext i1 %7 to i64
-  %17 = or i64 %15, %16
-  ret i64 %17
+  %13 = insertvalue { i1, i32, i32 } %8, i32 %12, 1
+  %14 = insertvalue { i1, i32, i32 } %13, i32 %10, 2
+  ret { i1, i32, i32 } %14
 }
 
 define noundef nonnull align 8 dereferenceable(4) %struct.Box$i32* @identity$$Box$i32(%struct.Box$i32* noundef nonnull align 8 dereferenceable(4) %x) #3 {
