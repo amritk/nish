@@ -6677,33 +6677,42 @@ A set wider than eight now calls through a constant table indexed by its tag
 under a power-of-two mask (`bench/wp93-dispatch/`; design and full tables in
 [`docs/wp93-closures.md`](https://github.com/amritk/nish/blob/main/docs/wp93-closures.md#s2-dispatch-for-sets-wider-than-eight-measured)).
 Intel Xeon @ 2.30GHz, 4 threads; best of 7 interleaved rounds, 10^8 calls a
-run; the bench code is this stage's, which main reaches as its squash commit; the base
+run; the bench code is this stage's squash commit, `4b2bf01a`; the base
 is nish 0.68.0 (tag `v0.68.0`, commit `f98deddadc88`). Ratios of best ns/call. `ship` is the table, `base` the
 seed's `switch`, `ind` the same call through a table nothing can see (a WP28
 compat closure's indirect call), `shipat` ship's IR placed where ind's lands.
 
 | stream (A-vs-A) | K | base/ind | ship/ind | shipat/ind | base/ship | placement |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| mono (0.6%) | 16 | 0.766 | 0.761 | 0.799 | 1.008 | 4.8% |
+| mono (0.6%) | 8 | 0.987 | 0.982 | 1.300 | 1.005 | 24.5% |
+| mono | 16 | 0.766 | 0.761 | 0.799 | 1.008 | 4.8% |
 | mono | 32 | 0.761 | 0.758 | 0.766 | 1.004 | 1.1% |
 | mono | 64 | 0.960 | 0.981 | 0.973 | 0.979 | 0.9% |
-| periodic (29.1%) | 16 | 0.569 | 1.154 | 1.044 | 0.493 | 10.6% |
+| periodic (29.1%) | 8 | 0.566 | 0.531 | 0.347 | 1.066 | 53.0% |
+| periodic | 16 | 0.569 | 1.154 | 1.044 | 0.493 | 10.6% |
 | periodic | 32 | 0.298 | 0.989 | 0.887 | 0.301 | 11.5% |
 | periodic | 64 | 0.446 | 1.392 | 1.022 | 0.320 | 36.2% |
-| aperiodic (0.7%) | 16 | 1.061 | 1.011 | 1.006 | 1.050 | 0.4% |
+| aperiodic (0.7%) | 8 | 1.027 | 1.021 | 1.028 | 1.006 | 0.7% |
+| aperiodic | 16 | 1.061 | 1.011 | 1.006 | 1.050 | 0.4% |
 | aperiodic | 32 | 1.094 | 0.995 | 0.994 | 1.099 | 0.1% |
 | aperiodic | 64 | 1.073 | 0.969 | 0.990 | 1.107 | 2.1% |
-| signals (2.8%) | 16 | 0.979 | 1.029 | 1.010 | 0.951 | 1.9% |
+| signals (2.8%) | 8 | 0.922 | 0.916 | 0.922 | 1.006 | 0.7% |
+| signals | 16 | 0.979 | 1.029 | 1.010 | 0.951 | 1.9% |
 | signals | 32 | 1.037 | 0.989 | 1.000 | 1.049 | 1.1% |
 | signals | 64 | 1.047 | 0.981 | 1.004 | 1.067 | 2.3% |
 
-The goal, never more than the indirect call, is not met for the shipped code
-in three cells: periodic 64 (1.392), aperiodic 16 (1.011) and signals 16
+At K=8 the set is not wide: `ship` keeps the `switch` there, as `base` does,
+and `ind` is a table the bench writes in place of it. Aperiodic K=8's ship/ind,
+1.021, is past that stream's 0.7% band; it is the `switch`'s cost, which this
+stage did not change.
+
+The goal, never more than the indirect call, is not met for the shipped table
+in three cells of K = 16 to 64: periodic 64 (1.392), aperiodic 16 (1.011) and signals 16
 (1.029). Each splits as ship/shipat × shipat/ind: 1.362 × 1.022,
 1.004 × 1.006 and 1.019 × 1.010. With placement matched (shipat) every cell
-is within 1 + its stream's band, which points at code placement, but the
+at K ≥ 16 is within 1 + its stream's band, which points at code placement, but the
 cells are recorded as unmet. The periodic stream cannot settle the gate:
-its band is 29.1% and its base column is not monotone in K. The `switch`
+its band is 29.1% and its base column is not monotone in K. At K ≥ 16 the `switch`
 is 2.0 to 3.3× faster on the periodic stream (base/ship 0.301 to 0.493) and
 6.1 to 9.4% slower than the indirect call on the aperiodic stream, past
 that stream's 0.7% band. The plan kept the `switch` unless a K crossed on
@@ -6712,6 +6721,44 @@ breaks the never-more-than-indirect bound on aperiodic and the table's
 misses there and on signals are 1.1% and 2.9%. A set of one is 4 to 7%
 faster than a direct call (k1/direct 0.931 to 0.957), outside the plan's
 ±3%.
+
+### Re-run on `e07b6500`
+
+The same bench re-run on `main` at `e07b6500`, whose bench code is
+`4b2bf01a`'s unchanged, against nish 0.70.0 (commit `89bdba94`, the seed
+then), on the same CPU model: best of 7 interleaved rounds, 10^8 calls a run.
+`max spread` is the largest `(max − min) / min` over the rounds of the row's
+four sides; this version of the bench prints no per-side spread.
+
+| stream (A-vs-A) | K | base/ind | ship/ind | shipat/ind | base/ship | placement | max spread |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| mono (0.2%) | 8 | 1.006 | 0.987 | 1.260 | 1.019 | 21.7% | 18.9% |
+| mono | 16 | 0.782 | 0.774 | 0.816 | 1.010 | 5.1% | 9.7% |
+| mono | 32 | 0.772 | 0.767 | 0.773 | 1.007 | 0.8% | 14.0% |
+| mono | 64 | 0.983 | 0.979 | 0.994 | 1.005 | 1.5% | 65.2% |
+| periodic (10.8%) | 8 | 0.556 | 0.638 | 0.415 | 0.872 | 53.5% | 22.9% |
+| periodic | 16 | 0.685 | 1.172 | 0.979 | 0.585 | 19.7% | 26.5% |
+| periodic | 32 | 0.279 | 1.021 | 0.994 | 0.274 | 2.8% | 94.8% |
+| periodic | 64 | 0.428 | 0.939 | 1.032 | 0.455 | 9.0% | 41.4% |
+| aperiodic (1.0%) | 8 | 1.018 | 1.018 | 1.017 | 1.000 | 0.1% | 5.4% |
+| aperiodic | 16 | 1.041 | 0.991 | 0.994 | 1.050 | 0.3% | 4.8% |
+| aperiodic | 32 | 1.094 | 1.002 | 1.001 | 1.092 | 0.1% | 5.4% |
+| aperiodic | 64 | 1.085 | 0.981 | 1.002 | 1.106 | 2.1% | 12.3% |
+| signals (0.9%) | 8 | 0.919 | 0.914 | 0.918 | 1.006 | 0.5% | 8.1% |
+| signals | 16 | 0.966 | 1.018 | 1.003 | 0.949 | 1.5% | 5.0% |
+| signals | 32 | 1.032 | 0.991 | 0.985 | 1.041 | 0.6% | 6.1% |
+| signals | 64 | 1.041 | 0.981 | 1.014 | 1.061 | 3.2% | 17.3% |
+
+The three cells stay recorded as unmet. Signals 16 misses again, 1.018
+against a 0.9% band. Periodic 64 (0.939) and aperiodic 16 (0.991) read under
+1 here, but two runs that disagree on a cell do not settle it, and the
+periodic stream's band is 10.8%. This run has misses of its own: periodic 16
+at 1.172, past its 10.8% band, and periodic 32 at 1.021 and aperiodic 32 at
+1.002, each inside its band. Aperiodic K=8, the `switch` on both sides, is
+1.018 against a 1.0% band, as it was 1.021 in the S2 run. A set of one is
+3.8 to 5.9% faster than a direct call (k1/direct 0.941 to 0.962). WP28 §7.4's
+serial program is 1.027 through the indirect call (A-vs-A 0.6%), its array
+program 0.981.
 
 ## Huge pages that never stall a server
 
