@@ -150,8 +150,9 @@ export const checkValueArrow = (ctx: CheckContext, arrow: Node, scope: Scope, wa
     const param = params[k]
     const name = param.children[0].text
     if ((param.flags & (FLAG_DEFAULT | FLAG_OPTIONAL | FLAG_REST)) !== 0) {
-      // The pass 1 sweep has refused it: an arrow's parameter takes no default,
-      // `?` or `...` (NL2233, NL2235; `refuseBindingForm`).
+      // A guard only: the pass 1 sweep has already refused it, since an arrow's
+      // parameter takes no default, `?` or `...` (NL2233, NL2235;
+      // `refuseBindingForm`), so no program reaches this return.
       return T_ERROR
     }
     const annotation = param.children[1]
