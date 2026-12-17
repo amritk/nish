@@ -613,7 +613,7 @@ const nativeChecks = (helpers) => {
   check("gfx: examples/gfx/sprites.ts links natively", windowed.status === 0, shown(windowed))
   const starter = linked(path.join("examples", "game-starter", "native.ts"), path.join(dir, "game-starter"))
   check("gfx: examples/game-starter/native.ts links natively", starter.status === 0, shown(starter))
-  starterChecks(helpers, prefix, linked, dir)
+  starterChecks(helpers, prefix, dir)
 
   const exe = path.join(dir, "sprites-offscreen")
   const built = linked(path.join("tests", "gfx", "sprites-offscreen.ts"), exe)
@@ -655,10 +655,15 @@ const STARTER_LINES = [
 ]
 
 /** examples/game-starter/game.ts offscreen, and a mutant whose draw paints nothing. */
-const starterChecks = (helpers, prefix, linked, dir) => {
-  const { check, skip, shown } = helpers
+const starterChecks = (helpers, prefix, dir) => {
+  const { check, skip, shown, nish, root } = helpers
   const exe = path.join(dir, "game-starter-offscreen")
-  const built = linked(path.join("tests", "gfx", "game-starter-offscreen.ts"), exe)
+  // The mutant links under --profile debug (demoKit's mutant), so the baseline does too.
+  const built = spawnSync(
+    nish,
+    [path.join("tests", "gfx", "game-starter-offscreen.ts"), "--profile", "debug", "--link", exe],
+    { cwd: root, encoding: "utf8", env: { ...process.env, NISH_GFX_PREFIX: prefix }, timeout: 300000 }
+  )
   const ran = built.status === 0 ? spawnSync(exe, [], { encoding: "utf8", timeout: 120000 }) : built
   if (built.status === 0 && ran.status === 77) {
     skip(
@@ -677,10 +682,10 @@ const starterChecks = (helpers, prefix, linked, dir) => {
   fs.rmSync(from, { recursive: true, force: true })
   fs.mkdirSync(from, { recursive: true })
   const program = fs
-    .readFileSync(path.join(helpers.root, "tests", "gfx", "game-starter-offscreen.ts"), "utf8")
+    .readFileSync(path.join(root, "tests", "gfx", "game-starter-offscreen.ts"), "utf8")
     .replace('"../../examples/game-starter/game.ts"', '"./game.ts"')
   fs.writeFileSync(path.join(from, "main.ts"), program)
-  fs.copyFileSync(path.join(helpers.root, "examples", "game-starter", "game.ts"), path.join(from, "game.ts"))
+  fs.copyFileSync(path.join(root, "examples", "game-starter", "game.ts"), path.join(from, "game.ts"))
   const kit = demoKit(helpers, "game.js")
   const mutant = kit.mutant(
     "starter-draw",

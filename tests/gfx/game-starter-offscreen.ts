@@ -4,8 +4,9 @@
 // FRAMES frames on a fake 60 Hz clock at the game's own 320 by 180, so each
 // pixel read back is the one game.ts painted. It prints the frames drawn,
 // the steps run and three pixels of the last frame, which
-// tests/gfx/checks/game.js compares. The ball waits on the paddle for a serve all run. It answers 77
-// when no GPU adapter answers, which the check reads as a skip.
+// tests/gfx/checks/game.js compares. The ball waits on the paddle for a
+// serve all run. It answers 77 when no GPU adapter answers, which the check
+// reads as a skip.
 import { App, runApp } from "nish/gfx"
 import { gfxPresentPixels } from "nish/gfx/framebuffer"
 import { GAME_FRAME, GAME_SOUNDS, gameHeight, gameWidth } from "nish/host/game"

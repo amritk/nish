@@ -332,7 +332,10 @@ pixel at that point reads otherwise. Its mutant, "gfx:
 a mutant of examples/game-starter/game.ts whose draw paints nothing loses its
 paddle pixel", relinks the program over a copy of `game.ts` whose `draw`
 skips `paint`, and fails unless that copy runs to 0, prints its frame line and
-loses the paddle line. All of them skip when SDL3 and wgpu-native are not
+loses the paddle line. That mutant covers the paddle line only: the frames,
+parked-ball and gradient lines have no mutant, so a change that keeps the
+paddle but breaks one of those is caught by its own check alone, never by a
+mutant that proves the check can fail. All of them skip when SDL3 and wgpu-native are not
 installed, or when the run answers 77 (no GPU adapter).
 
 ## nish/gfx's performance layer (S9)
