@@ -107,9 +107,10 @@ keeps, so a `--deny-panics` caller of both builds
 <scalar-detail title="What a call costs">
 
 `jsonLineSpans` allocates the answer, two `i32`s a
-record. `jsonLinesCheck` allocates the answer, one `i32` a record, and each
-group's codes, which the join copies out and the answer copies again; a
-group's tokenizer and limits are released after the group.
+record. `jsonLinesCheck` allocates the answer, one `i32` a record, the group
+numbers it maps, one `i32` a group, and each group's codes, which the join
+copies out and the answer copies again; a group's tokenizer and limits are
+released after the group.
 
 </scalar-detail>
 
