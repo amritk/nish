@@ -3,7 +3,9 @@
 // `programs()` and the positive `linkPrograms()`), each built with `--link` so
 // test 1 passes, and over the compiler itself (`src/compile.ts`). It prints one
 // line per distinct class verdict, the std/ classes with the number of corpus
-// programs that reach each, then the compiler's classes grouped by verdict.
+// programs that reach each, the std/ classes by file and name, their lines
+// grouped by verdict and the picks, test-5 refusals and own savings among them,
+// then the compiler's classes grouped by verdict.
 //
 //   node bench/wp48-refs/survey.mjs [--nish build/nish] [--jobs 4] [--json out.json]
 import { spawn } from "node:child_process"
@@ -123,6 +125,38 @@ for (const [line, seen] of [...std.entries()].sort()) {
   console.log(`  ${line}  [${seen.size} programs]`)
 }
 const verdictOf = (line) => line.replace(/^.*?: layout: [^:]*: /, "").replace(/, \d+ → \d+ bytes$/, "")
+// a class's own size before and after, the line's last `A → B bytes`
+const ownOf = (line) => {
+  const match = /, (\d+) → (\d+) bytes$/.exec(line)
+  return match === null ? null : [Number(match[1]), Number(match[2])]
+}
+const stdLines = [...std.keys()]
+const stdClasses = new Set(
+  stdLines.map((line) => {
+    const match = /^(\S+?):\d+:\d+: layout: ([^:<]+)/.exec(line)
+    return match === null ? line : `${match[1]} ${match[2].replace(/ \(std\)$/, "")}`
+  })
+)
+console.log(`std/: ${stdClasses.size} distinct classes by file and name (generic arguments dropped)`)
+const stdGroups = new Map()
+for (const line of stdLines) {
+  const key = verdictOf(line)
+    .replace(/:.*$/, "")
+    .replace(/ \(.*$/, "")
+  stdGroups.set(key, (stdGroups.get(key) ?? 0) + 1)
+}
+for (const [key, count] of [...stdGroups.entries()].sort()) {
+  console.log(`  ${count}  ${key}`)
+}
+const refused = stdLines.filter((line) => verdictOf(line).startsWith("5 ")).length
+const picked = stdLines.filter((line) => verdictOf(line).startsWith("compact")).length
+const own = stdLines.filter((line) => {
+  const size = ownOf(line)
+  return size !== null && size[1] < size[0]
+}).length
+console.log(
+  `std/: ${picked} lines compact, ${refused} refused by test 5, ${own} with a saving of the class's own bytes`
+)
 const groups = new Map()
 for (const line of compiler) {
   const key = verdictOf(line).replace(/:.*$/, "")

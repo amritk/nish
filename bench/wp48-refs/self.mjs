@@ -26,7 +26,7 @@
 // the widest per-round gap between `rule` and `rule-copy`, over every round.
 //
 // Linux only (ru_maxrss in KB), run from the repository root.
-import { execFileSync } from "node:child_process"
+import { execFileSync, spawnSync } from "node:child_process"
 import { copyFileSync, cpSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs"
 
 /**
@@ -77,17 +77,32 @@ const median = (xs) => {
   return s[s.length >> 1]
 }
 
-execFileSync(process.env.CC ?? "clang", ["-O2", "bench/rss.c", "-o", `${out}/rss`])
+execFileSync(process.env.CC ?? "clang", ["-O2", "bench/rss.c", "-o", `${out}/rss`], { timeout: runTimeout })
 
-const build = (main, dir, extra) => {
+// a bound on each child, so a hung compile fails the run instead of hanging it
+const buildTimeout = 1_800_000
+const runTimeout = 600_000
+
+/**
+ * Links `main` into `dir/nish` with `--explain-layout`, prints the build's
+ * `explain-layout:` summary line under `name`, and returns the binary's path.
+ */
+const build = (name, main, dir, extra) => {
   mkdirSync(dir, { recursive: true })
-  execFileSync(nish, [main, ...flags, "-o", `${dir}/`, "--link", `${dir}/nish`, ...extra], {
-    stdio: "ignore",
-  })
+  const child = spawnSync(
+    nish,
+    [main, ...flags, "-o", `${dir}/`, "--link", `${dir}/nish`, "--explain-layout", ...extra],
+    { encoding: "utf8", stdio: ["ignore", "ignore", "pipe"], timeout: buildTimeout, maxBuffer: 1 << 28 }
+  )
+  if (child.status !== 0) {
+    throw new Error(`${name}: ${main} did not build (${child.error?.message ?? `exit ${child.status}`})`)
+  }
+  const summary = child.stderr.split("\n").find((line) => line.startsWith("explain-layout: "))
+  console.log(`${name}: ${summary ?? "no explain-layout summary"}`)
   return `${dir}/nish`
 }
-const rule = build("src/compile.ts", `${out}/rule`, [])
-const off = build("src/compile.ts", `${out}/off`, ["--compact", "off"])
+const rule = build("rule", "src/compile.ts", `${out}/rule`, [])
+const off = build("off", "src/compile.ts", `${out}/off`, ["--compact", "off"])
 if (!readFileSync(rule).equals(readFileSync(off))) {
   throw new Error("--compact off changed the compiler's binary: the rule picks a class in src/")
 }
@@ -102,12 +117,11 @@ for (const [file, name] of MARKS) {
   if (!decl.test(text)) {
     throw new Error(`${file}: no \`class ${name} {\` to mark`)
   }
-  writeFileSync(
-    at,
-    `import { Compact } from "nish:compact"\n${text.replace(decl, "$1 implements Compact {")}`
-  )
+  const marked = text.replace(decl, "$1 implements Compact {")
+  const imported = /^import \{[^}]*\bCompact\b[^}]*\} from "nish:compact"/m.test(text)
+  writeFileSync(at, imported ? marked : `import { Compact } from "nish:compact"\n${marked}`)
 }
-const forced = build(`${out}/tree/src/compile.ts`, `${out}/forced`, [])
+const forced = build("forced", `${out}/tree/src/compile.ts`, `${out}/forced`, [])
 
 const variants = { rule, "rule-copy": `${out}/rule-copy`, forced }
 const names = Object.keys(variants)
@@ -121,7 +135,7 @@ const irOf = (name) => {
 }
 for (const name of names) {
   mkdirSync(`${out}/ir-${name}`, { recursive: true })
-  execFileSync(workload(name)[0], workload(name).slice(1), { stdio: "ignore" })
+  execFileSync(workload(name)[0], workload(name).slice(1), { stdio: "ignore", timeout: runTimeout })
 }
 const want = irOf("rule")
 for (const name of names) {
@@ -132,6 +146,8 @@ for (const name of names) {
 
 const runs = Object.fromEntries(names.map((name) => [name, { wall: [], kb: [] }]))
 const gaps = []
+// forced's signed gap from rule in each round
+const forcedGaps = []
 for (let round = 0; round < rounds; round++) {
   const wall = {}
   for (const name of shuffled(names)) {
@@ -139,12 +155,14 @@ for (let round = 0; round < rounds; round++) {
     const text = execFileSync(`${out}/rss`, workload(name), {
       encoding: "utf8",
       stdio: ["ignore", "pipe", "ignore"],
+      timeout: runTimeout,
     })
     wall[name] = Number(process.hrtime.bigint() - t0) / 1e6
     runs[name].wall.push(wall[name])
     runs[name].kb.push(Number(text.trim().split("\n").at(-1)))
   }
   gaps.push(Math.abs(wall["rule-copy"] - wall.rule) / wall.rule)
+  forcedGaps.push(wall.forced / wall.rule - 1)
   console.error(
     `round ${round + 1}: ${names.map((name) => `${name} ${wall[name].toFixed(0)} ms`).join(", ")}`
   )
@@ -164,5 +182,9 @@ for (const name of names) {
   )
 }
 console.log(`A-vs-A band (widest rule vs rule-copy gap): ${(band * 100).toFixed(1)}%`)
+const pct = (x) => `${x >= 0 ? "+" : ""}${(x * 100).toFixed(1)}%`
+console.log(
+  `forced vs rule per round: ${pct(Math.min(...forcedGaps))} to ${pct(Math.max(...forcedGaps))}, median ${pct(median(forcedGaps))}`
+)
 const cost = Math.abs(median(runs.forced.wall) / base - 1)
 console.log(`forced vs rule: ${cost <= band ? "within" : "outside"} the band`)
