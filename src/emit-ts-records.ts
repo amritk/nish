@@ -126,22 +126,25 @@ const slotCopy = (walk: Walk, slot: i32): i32 => {
 }
 
 /**
- * How `value`, put into an array slot of type `slot`, is copied in. A literal
- * that is no record (a number, a string, a boolean, `null`) is stored as it is
- * whatever the slot holds, so a body no instance reaches makes no choice there.
+ * Whether `value` is a literal that is no record (a number, a string, a
+ * boolean, `null`), stored as it is whatever the slot holds, so a body no
+ * instance reaches makes no choice there.
+ */
+const plainLiteral = (value: Node): boolean =>
+  value.kind === NodeKind.Number ||
+  value.kind === NodeKind.Bigint ||
+  value.kind === NodeKind.String ||
+  value.kind === NodeKind.Template ||
+  value.kind === NodeKind.True ||
+  value.kind === NodeKind.False ||
+  value.kind === NodeKind.Null
+
+/**
+ * How `value`, put into an array slot of type `slot`, is copied in. A fresh
+ * object or spread is copied by being built, and a `plainLiteral` is no copy.
  */
 const copyKind = (walk: Walk, slot: i32, value: Node): i32 => {
-  if (
-    value.kind === NodeKind.Object ||
-    value.kind === NodeKind.Spread ||
-    value.kind === NodeKind.Number ||
-    value.kind === NodeKind.Bigint ||
-    value.kind === NodeKind.String ||
-    value.kind === NodeKind.Template ||
-    value.kind === NodeKind.True ||
-    value.kind === NodeKind.False ||
-    value.kind === NodeKind.Null
-  ) {
+  if (value.kind === NodeKind.Object || value.kind === NodeKind.Spread || plainLiteral(value)) {
     return COPY_NONE
   }
   return slotCopy(walk, slot)
@@ -281,7 +284,8 @@ const storeRow = (walk: Walk, node: Node, operands: Operands): string | null => 
   const left = operands.at(0)
   let args = idxArguments(left)
   if (node.text === "=") {
-    const record = slotCopy(walk, slotTypeRaw(walk, target)) !== COPY_NONE
+    // A literal that is no record is stored by `setIdx` whatever the slot holds.
+    const record = !plainLiteral(node.children[1]) && slotCopy(walk, slotTypeRaw(walk, target)) !== COPY_NONE
     // An instance under unchecked indexing writes a plain `a[i]`, but its
     // slot can hold a record inline, which `storeIdx` writes field by field.
     if (record && args === "" && walk.inInstance) {
