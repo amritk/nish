@@ -16502,10 +16502,10 @@ The message of an error contains:
 // WP51 stage 3: a lifted arrow is a top-level function, so each parameter
 // needs a type. Stored in a local with no function type written, an
 // unannotated parameter has none to take.
-export function main(): void {
+export const main = (): void => {
   const f = (x) => 1
   console.log(f(2))
-}
+};
 ```
 
 ```log
@@ -16529,11 +16529,11 @@ The message of an error contains:
 // comparison whose two sides may both hold one lifted arrow is refused.
 const mk = (): ((x: i32) => i32) => (x: i32): i32 => x + 1
 
-export function main(): void {
+export const main = (): void => {
   const a = mk()
   const b = mk()
   console.log(a === b)
-}
+};
 ```
 
 ```log
@@ -16554,14 +16554,14 @@ The message of an error contains:
 // WP51 stage 3: a generic function's body is checked once per instantiation,
 // so an arrow in it would be a different function for each, and a reference
 // names one. The arrow is refused, and a top-level function is named instead.
-function show<T>(v: T): string {
+const show = <T>(v: T): string => {
   const f = (a: T): string => `${a}`
   return f(v)
-}
-export function main(): void {
+};
+export const main = (): void => {
   console.log(show(true))
   console.log(show(7))
-}
+};
 ```
 
 ```log
