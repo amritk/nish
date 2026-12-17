@@ -61064,14 +61064,9 @@ if (!only || "proto".includes(only)) {
   const bench = proto([path.relative(protoDir, benchProto), "-o", "benchmark.ts"])
   const benchOut = path.join(protoDir, "benchmark-ll")
   fs.mkdirSync(benchOut, { recursive: true })
+  const benchArgs = [path.join(protoDir, "benchmark.ts"), "-o", `${benchOut}${path.sep}`]
   // strict: the check is that the generated module compiles under the default panic rule
-  const benchRun =
-    bench.status === 0
-      ? spawnSync(NISH, [path.join(protoDir, "benchmark.ts"), "-o", `${benchOut}${path.sep}`], {
-          encoding: "utf8",
-          timeout: 120_000,
-        })
-      : bench
+  const benchRun = bench.status === 0 ? spawnSync(NISH, benchArgs, { encoding: "utf8", timeout: 120_000 }) : bench
   check(
     "proto: the module nish proto writes from tests/interop/grpc/benchmark.proto compiles under the default panic rule",
     benchRun.status === 0,
