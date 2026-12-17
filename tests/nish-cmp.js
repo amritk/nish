@@ -32177,6 +32177,12 @@ const DECLARED = [
     changelog: "async entries within the explicit ones' noise band",
     why: "a new bench (a plain serve and Router app); the seed's compiler builds it with the older spawn and router code",
   },
+  ...["bench/serve-plain/main.ts", "tests/link/net_serve_deadline_default/main.ts"].map((program) => ({
+    program,
+    file: "bytes.ll",
+    changelog: LOOP_GUARD,
+    why: "a new program that imports std/bytes.ts, whose counted loop adds a loop-invariant value to its counter, so bytes.ll gains that loop's pre-loop overflow test, its unchecked and checked additions, and renumbered values",
+  })),
   {
     program: "examples/http-get-json.ts",
     file: "exit",
