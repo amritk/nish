@@ -132,16 +132,16 @@ stages:
     todos:
       - id: s17-bench
         content: Add bench/reduce-recipe.ts and its driver, timing a one-accumulator f64 sum against a four-accumulator and an f32x4 form, and an element loop against its chunked form, under --strict-float — see WP38 S17 — the reduction recipe
-        status: pending
+        status: done
       - id: s17-measure
         content: Measure on x86-64 and on CI's AArch64 runner, two samples each, and record the table in docs/wp38-simd.md section 7 — see WP38 S17 — the reduction recipe
-        status: pending
+        status: done
       - id: s17-check
         content: Only on the bar — a tests/run.js check that each recipe loop's IR holds a vector body, as the existing vectorisation checks do — see WP38 S17 — the reduction recipe
-        status: pending
+        status: done
       - id: s17-docs
         content: Only on the bar — a section in docs/guide/language/simd.md and a docs/cookbook entry, quoting the measured figures and the commit that produced them — see WP38 S17 — the reduction recipe
-        status: pending
+        status: done
 ---
 
 # WP38 — SIMD, the open acceptance follow-ups

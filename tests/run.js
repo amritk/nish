@@ -56312,6 +56312,71 @@ if (!only || "nish:simd".includes(only) || only.includes("simd")) {
       wasm.map((x) => `${x.name}: ${shown(x.r)}\nfound ${x.line}`).join("\n"),
     )
   }
+
+  // WP38 S17: the loop recipe the guide teaches ("Writing loops that
+  // vectorise"), held on bench/reduce-recipe.ts, the program its figures were
+  // measured on. Each recommended form holds a vector and no panic call after
+  // `opt -O2`, and the form it replaces holds no vector: a float sum with one
+  // accumulator, a loop counting down with no guard, and a stencil whose bound
+  // is written `i + 1 < n`. The pairs differ only in what the recipe changes,
+  // so a regression that vectorised both, or neither, fails here. Each kernel
+  // is kept out of line, as bench/reduce-recipe.mjs keeps it, so its own body
+  // is read rather than the driver's after inlining.
+  {
+    const recipeDir = path.join(buildDir, "reduce-recipe")
+    fs.mkdirSync(recipeDir, { recursive: true })
+    const ll = path.join(recipeDir, "reduce-recipe.ll")
+    const RECOMMENDED = ["sumFour", "sumF64x2", "sumFourF32", "sumF32x4", "reverseGuard", "stencilMinus"]
+    const REPLACED = ["sumOne", "sumOneF32", "reverseChecked", "stencilPlus"]
+    const kernels = [...RECOMMENDED, ...REPLACED]
+    const built = spawnNish([path.join(root, "bench", "reduce-recipe.ts"), "-o", ll], {
+      cwd: root,
+      encoding: "utf8",
+      timeout: 120_000,
+    })
+    if (!has("opt") || built.status !== 0) {
+      check("reduce-recipe: bench/reduce-recipe.ts compiles", built.status === 0, shown(built))
+      skip("reduce-recipe: the -O2 IR of the recipe's loops (needs opt)")
+    } else {
+      let marked = 0
+      const source = fs
+        .readFileSync(ll, "utf8")
+        .replace(/^(define internal [^\n]*@(\w+)\([^\n]*\)) (#\d+ \{)$/gm, (line, head, fn, tail) => {
+          if (!kernels.includes(fn)) {
+            return line
+          }
+          marked++
+          return `${head} noinline ${tail}`
+        })
+      const outOfLine = path.join(recipeDir, "reduce-recipe.noinline.ll")
+      fs.writeFileSync(outOfLine, source)
+      const o = spawnSync("opt", ["-O2", "-S", "-mtriple=x86_64-unknown-linux-gnu", outOfLine], {
+        encoding: "utf8",
+        timeout: 120_000,
+        maxBuffer: 64 * 1024 * 1024,
+      })
+      const read = (fn) => {
+        const body = o.status === 0 ? (o.stdout.match(new RegExp(`\\ndefine[^\\n]*@${fn}\\([\\s\\S]*?\\n}`))?.[0] ?? "") : ""
+        return {
+          fn,
+          found: body !== "",
+          vector: /<(vscale x )?\d+ x (double|float)>/.test(body),
+          panics: (body.match(/call[^\n]*panic/g) ?? []).length,
+        }
+      }
+      const kept = RECOMMENDED.map(read)
+      const replaced = REPLACED.map(read)
+      check(
+        "reduce-recipe: after opt -O2 each recommended loop holds a vector and no panic call, and each form it replaces holds no vector",
+        marked === kernels.length &&
+          kept.every((k) => k.found && k.vector && k.panics === 0) &&
+          replaced.every((k) => k.found && !k.vector),
+        `${o.stderr ?? ""}marked ${marked} of ${kernels.length} noinline\n${[...kept, ...replaced]
+          .map((k) => `${k.fn}: ${k.found ? (k.vector ? "vector" : "scalar") : "missing"}, ${k.panics} panic calls`)
+          .join("\n")}`,
+      )
+    }
+  }
 }
 
 // RT-4 under Node (#405): `runtime/shim.mjs` opens what `writeFileSync`,
