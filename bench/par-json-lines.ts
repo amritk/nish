@@ -1,14 +1,14 @@
-// NDJSON decoded record by record: `n` generated records of mixed widths,
-// each `{"id":…,"qty":…,"cents":…,"ok":…}` with an id of 1 to 13 digits,
-// cents of 1 to 9 digits and 0 to 3 spaces around its tokens, one in 61 ended
-// by CRLF and one in 97 malformed, drawn from 4096 made by a fixed-seed
-// 32-bit LCG. Both sides
-// find the records with nish/json-lines' `jsonLineSpans` and decode each one
-// with `decodeAt`, a top-level function that builds a nish/json-typed
-// `JsonDecoder` over the record's span. `seq` is a plain loop over the
-// records that this bench wrote; `par` is the caller-side pattern
-// docs/guide/using-nish/json-lines.md shows, the caller's own `parallelFrom`
-// over the same function. Both print the sum of the records' values.
+// NDJSON decoded record by record: `n` records of mixed widths, each
+// `{"id":…,"qty":…,"cents":…,"ok":…}` with an id of 1 to 13 digits, cents of
+// 1 to 9 digits and 0 to 3 spaces around its tokens, drawn by a fixed-seed
+// 32-bit LCG from 4096 distinct records, of which one in 61 ends in CRLF and
+// one in 97 is malformed. Both sides find the records with nish/json-lines'
+// `jsonLineSpans` and decode each one with `decodeAt`, a top-level function
+// that builds a nish/json-typed `JsonDecoder` over the record's span. `seq`
+// is a plain loop over the records that this bench wrote; `par` is the
+// caller-side pattern docs/guide/using-nish/json-lines.md shows, the caller's
+// own `parallelFrom` over the same function. Both print the sum of the
+// records' values.
 import { jsonLineSpans } from "nish/json-lines"
 import { JsonLimits } from "nish/json-tokenizer"
 import { JsonDecoder, jsonDecode } from "nish/json-typed"

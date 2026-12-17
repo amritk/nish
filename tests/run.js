@@ -2109,7 +2109,8 @@ const DEALT_SECTIONS = {
       "yaml-compare",
       "instructions",
       "instruction-raises",
-      "instruction-coverage"
+      "instruction-coverage",
+      "par-json-lines"
     ),
   },
   runtimeCache: { name: "the runtime cache section", selected: selects("runtime-cache") },
