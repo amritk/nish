@@ -49,6 +49,7 @@ import {
   isExported,
   isOptionalParameter,
   markEntryMain,
+  reportCPtrParams,
 } from "./declarations"
 import {
   checkDeferredConstraints,
@@ -1393,6 +1394,7 @@ export class Checker {
     // An instantiation a body asked for collects its fields here, after
     // `collectSignatures` drained the list.
     checkExportedLayouts(this.ctx)
+    reportCPtrParams(this.ctx)
   }
 
   /**

@@ -4480,7 +4480,9 @@ export const main = (): void => {
   `` Cannot infer the result of this arrow, whose body is a block: annotate its return type, or store the arrow where a function type is written ``
   (NL2874, `reject_fnref_arrow_untyped`, `reject_fnref_arrow_block_result`).
   An `async` arrow is NL2727 (`reject_fnref_arrow_async`), and a capture-free
-  arrow handed to a C function is no address (`reject_ffi_callback`). Each
+  arrow handed to a C function is no address (`reject_ffi_callback`);
+  [a C callback](#a-c-callback-a-top-level-function-c-calls-back) is a
+  top-level function named at the call, and an arrow there is NL2877. Each
   evaluation of an arrow in JavaScript is a new function object, so two
   evaluations compare unequal; a lifted arrow is one function, so `===`,
   `!==`, and an array's `indexOf`, `lastIndexOf` and `includes`, whose two
@@ -7641,8 +7643,9 @@ declare function free(block: CPtr): void;
 
 - **It may be written in a `declare function` signature and on a local that
   holds one, and nowhere else.** A field, an array element, a `Result` arm, a
-  type argument, and the parameters or return type of a function this program
-  defines are all
+  type argument, and the parameters (except a
+  [callback's](#a-c-callback-a-top-level-function-c-calls-back)) or return
+  type of a function this program defines are all
   `` `CPtr` cannot be ...: a foreign pointer may only appear in a `declare
   function` signature or on a local bound to one ``
   (`reject_ffi_pointer_field`, `reject_ffi_pointer_array`,
@@ -8648,6 +8651,73 @@ ffi.copy:
 - **There is no `writeStruct`.** A struct C should fill is lent to it, as
   above.
 
+#### A C callback: a top-level function C calls back
+
+**A top-level function named at a call of a `declare function` is a
+function pointer C may call.** A parameter of the declaration written as a
+function type, `(ctx: CPtr | null, n: i32) => i32`, is a C function
+pointer, and the argument is the name of a top-level function whose
+signature is that type. C is given the address of a C-ABI entry for it
+(`tests/cases/c_callback`, `tests/link/c_callback_sqlite`):
+
+```ts
+declare function cb_each(n: i32, f: (i: i32) => void): void;
+
+function visit(i: i32): void {
+  console.log(`${i}`);
+}
+
+export const main = (): void => {
+  cb_each(3, visit);
+};
+```
+
+- **C may call it only while the call that passed it runs, and only on
+  that thread.** The call raises a per-function counter before it enters C
+  and lowers it when C returns; the entry reads it. C calling the function
+  on another thread ends the program with
+  `` C called the callback `visit` on a thread other than the one that registered it ``
+  (`tests/link/c_callback_thread`), and calling it after the call returned
+  with
+  `` C called the callback `visit` after the call that registered it returned ``
+  (`tests/link/c_callback_after`). Both exit 1. A registration that outlives
+  the call, as `sqlite3_create_function` keeps one, is therefore not a use
+  this rule allows. The counter is per function, not per call: while two
+  threads each run a call that passed the same function, C on either thread
+  may call it, and the check cannot tell which registration it came through.
+  On `wasm32` the counter is a plain global, so the thread half is not
+  checked there. Under `--deny-panics` a call that passes a callback is an
+  `ffi-callback` [panic site](#panic-sites), because no proof removes the
+  check.
+- **A panic inside it ends the program.** It prints and exits 1, as any
+  panic does, and never unwinds through C's frames
+  (`tests/link/c_callback_panic`).
+- **Its parameters may be `CPtr`.** A callback is the one function this
+  program defines that may take a `CPtr` or `CPtr | null`, because C hands it
+  the pointers it holds, such as a user-data argument or `sqlite3_exec`'s
+  row arrays. A function never passed as a callback still refuses one
+  (`reject_ffi_pointer_param`).
+- **The parameter type is C's.** The parameter of the `declare function`
+  that takes the callback is never `| null`, and its function type takes
+  scalars or `CPtr` and returns a scalar or `void` (no function this program
+  defines may return a `CPtr`), which is all C passes a function pointer it
+  calls: anything else is NL2882
+  (`c_callback_reject_signature`).
+- **Only a name.** An arrow, even one that captures nothing, is NL2877
+  (`c_callback_reject_arrow`) and one that captures is NL2878
+  (`c_callback_reject_capture`); a method is NL2879
+  (`c_callback_reject_method`); a generic function, or one that takes a
+  function parameter, is NL2880 (`c_callback_reject_generic`); and a
+  reference held in a variable or computed by an expression is NL2881
+  (`c_callback_reject_variable`). The address is of the function named at
+  the call, so none of these has one. A [function reference](#function-references)
+  is still a tag this program's dispatchers read, never an address.
+- **The cost.** Around the call: the counter's load, add and store and an
+  atomic add before C, the same after. In the entry, over a C callback: the
+  counter's load, a compare and a branch, then a tail call to the function.
+  The entry touches no arena: the function runs in the arena of the call
+  that passed it.
+
 #### What a declaration cannot say
 
 Each of these is refused, and each refusal is pinned by a case:
@@ -8661,10 +8731,12 @@ Each of these is refused, and each refusal is pinned by a case:
 - **`syscall`, by name**: `` `declare function syscall` is refused ``
   (`reject_ffi_syscall`). It is variadic and bypasses libc; declare the libc
   function that wraps the system call.
-- **A callback.** C never calls into Nish: an arrow passed to a declared C
-  function is refused (`reject_ffi_callback`), and a
+- **A callback as a `CPtr`.** An arrow passed where a declaration takes a
+  `CPtr` is refused (`reject_ffi_callback`), and a
   [function reference](#function-references) is a tag only this program's
-  dispatchers read, not an address, so it is not a `CPtr` either.
+  dispatchers read, not an address, so it is not a `CPtr` either. A callback
+  is a parameter written as a function type, given a top-level function by
+  name ([above](#a-c-callback-a-top-level-function-c-calls-back)).
 - **A read through a `CPtr`.** `p[0]` is `Cannot index a value of type CPtr`
   (`reject_ffi_pointer_deref`); `readCString` and `readStruct` above are the two reads.
 - **Inline assembly.** `asm("nop")` is an unknown function (`reject_ffi_asm`).
@@ -18051,6 +18123,7 @@ checker disagree):
 | `ffi-nul` | no | a check for a NUL byte inside the string, which can fail |
 | `ffi-null` | no | a `NULL` check that can fail |
 | `ffi-length` | no | a length check that can fail |
+| `ffi-callback` | no | the callback entry's check that C calls it on the registering thread while the registering call runs, which can fail |
 | `region` | no | a handle check that can fail |
 | `call` | no | a call into a function that may panic |
 | `unchecked` | yes | the `nish:unsafe` import is the module's opt-in; nothing is checked |
@@ -18553,6 +18626,15 @@ compared unsigned, so a count that wrapped below zero fails too
   `ffi_buffer_late_load`); every other count is checked
   (`tests/cases/panics_ffi_length`, `panics_ffi_length_wrapped`,
   `panics_ffi_length_shrink`).
+
+**`ffi-callback`**: a call to a `declare function` that passes a
+[top-level function as a callback](#a-c-callback-a-top-level-function-c-calls-back):
+its C entry ends the program when C calls it on another thread, or after
+the call that registered it returned
+
+- *What proves it away:* nothing: what C does with the pointer is outside
+  the program, so every such call is a site (`tests/link/c_callback_after`'s
+  `expected.panics`)
 
 **`region`**: a call to `nish:region`'s `region`, `regionWith`, `enter`,
 `enterWith` or `free`: a handle that is 0, freed, another thread's or entered

@@ -1,0 +1,1 @@
+{"file":"tests/link/c_callback_reject_method/main.ts","line":14,"column":14,"endLine":14,"endColumn":19,"severity":"error","code":"NL2879","doc":"docs/reference/diagnostics/nl2xxx.md#nl2879","message":"`c.add` is a method, and `declare function cb_each` takes a callback C calls with its own arguments, which have no receiver: name a top-level function"}

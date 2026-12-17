@@ -1,0 +1,1 @@
+{"file":"tests/link/c_callback_reject_arrow/main.ts","line":6,"column":14,"endLine":6,"endColumn":34,"severity":"error","code":"NL2877","doc":"docs/reference/diagnostics/nl2xxx.md#nl2877","message":"An arrow is passed to `declare function cb_each` as a callback: C is given the address of a top-level function named at the call, so declare the arrow as a function and name it"}

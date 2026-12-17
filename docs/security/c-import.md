@@ -34,7 +34,13 @@ Eight findings were fixed while the code was written or reviewed (CI-5, CI-6 and
 Medium; CI-1, CI-2, CI-3, CI-8 and CI-9, Low); one is open, accepted (CI-4, Low). Four more
 properties of the threat model, each Low, are recorded as accepted under
 [Accepted limits](#accepted-limits) (CI-A1 to CI-A4) and are not counted in
-the index row.
+the index row, and three of a C callback (CI-A5 to CI-A7) under
+[A Nish function C calls back](#a-nish-function-c-calls-back).
+
+A bound library may call back into the program (WP66 S6): in a native build
+a callback runs only on a thread that is inside a call registering that
+function (CI-A5 says why "that function", not "that call"), and a panic in
+it exits rather than unwinding through C, each pinned by a `tests/link` case.
 
 ## Scope
 
@@ -44,6 +50,8 @@ the index row.
 | `src/c-import-json.ts` | `CJson`, the JSON reader the AST, the macro probe's AST and the overrides file go through, with its depth and value limits |
 | `src/c-import-model.ts` | `dataModelOf`, `dataModelRefusal` |
 | `src/compilation.ts` | the call into `dataModelRefusal` that raises NL3062 |
+| `src/fnrefs.ts` | `checkCallbackArgument`, the refusals of a C callback (NL2877 to NL2882) |
+| `src/emit-fnrefs.ts` | `callbackEntry`, the C-ABI entry and its thread and lifetime guard, and the counters around the registering call |
 
 Read but not owned: the spawn the CLI shares with `nish build` (recorded in
 [`cli.md`](cli.md)).
@@ -264,6 +272,71 @@ LP64 build is tested; the other direction is the same comparison.
 
 Tests: `tests/link/c_import_data_model` (an ILP32 module in an LP64 build, the
 whole message), `c-import: the data model is read through CRLF line ends`.
+
+### A Nish function C calls back
+
+A C library a module binds (by hand or with `nish c-import`) may take a
+function pointer, and since WP66 S6 a top-level function named at the call
+is passed as one (`checkCallbackArgument` in `src/fnrefs.ts`, the entry
+`callbackEntry` and the call's counters in `src/emit-fnrefs.ts`). The library
+is the attacker here: it decides when, where and how often the pointer is
+called. What holds:
+
+- **Not on another thread.** Each callback has a `thread_local` counter the
+  registering call raises before C and lowers after, and a process-wide
+  atomic count of the registrations in flight. The entry calls the function
+  only when this thread's counter is above zero; otherwise it panics with
+  `` C called the callback `visit` on a thread other than the one that registered it ``
+  while a registration is in flight anywhere. Test:
+  `tests/link/c_callback_thread` (C calls it from a `pthread` it starts
+  inside the call; exit 1 and that message).
+- **Not after the call returned.** With no registration in flight the entry
+  panics with
+  `` C called the callback `visit` after the call that registered it returned ``.
+  Test: `tests/link/c_callback_after` (C keeps the pointer and calls it from
+  a later, unrelated C call; exit 1 and that message).
+- **`--deny-panics` sees the check.** Each call that passes a callback is an
+  `ffi-callback` panic site in `--emit-panics`, never proven, so a
+  `--deny-panics` build that reaches one is refused. Tests:
+  `tests/link/c_callback_deny_panics` (a `--deny-panics` build of a call of
+  `cb_call` with a callback is refused with NL2457 at the argument), and
+  `tests/link/c_callback_after`'s `expected.panics` (the listing: the site at
+  `keep`'s call of `cb_keep`, and `main`'s call of `keep` through it).
+- **A panic never unwinds through C.** `nish_panic` prints and exits 1.
+  Test: `tests/link/c_callback_panic` (an index out of range inside the
+  callback: exit 1, the panic's message, and nothing C would print after
+  the call).
+- **Only one function, one address.** An arrow, a capture, a method, a
+  generic function and a reference held in a variable are refused at
+  compile time (NL2877 to NL2881), and a callback type that is nullable,
+  names a type C does not pass, or returns a `CPtr` (which no function the
+  program defines may return) is NL2882. Tests:
+  `tests/link/c_callback_reject_arrow`, `_capture`, `_method`, `_generic`,
+  `_variable` and `_signature`.
+
+Accepted limits:
+
+- **CI-A5 (Low). The guard knows a registration is in flight, not which.**
+  A library that keeps the pointer from one call and calls it during a later
+  call that registers the same function, on the same thread, passes the
+  guard. So does its cross-thread variant: the counter is per function, so
+  while thread B is inside its own call that registers the same function, C
+  calling the pointer it kept from thread A's call, on thread B, passes too.
+  In both the function runs on a thread that is inside a registering call,
+  in that thread's arena; the library breaks its contract with the program
+  in which call's data it passes, which is C's `void *` and the program's to
+  check. That no arena is reached across threads or after it is freed in
+  these two cases is read from the code (`callbackEntry` takes no arena of
+  its own); no test drives either case, so it is untested.
+- **CI-A7 (Low). On `wasm32` the thread half is not checked.** The counter
+  is a plain global there, not `thread_local`, so a call from another
+  thread while a registration is in flight passes the guard. The after-return
+  half holds as natively. No `tests/link` case runs a callback on `wasm32`,
+  so this is read from the code (`callbackEntry`'s depth global), untested.
+- **CI-A6 (Low). C's arguments are trusted.** A `CPtr` the callback is
+  given is as trusted as one any `declare function` returns: reading it with
+  `readCString` or `readStruct` is `nish:unsafe`, and a wrong pointer reads
+  the wrong bytes.
 
 ## Accepted limits
 

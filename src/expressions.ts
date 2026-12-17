@@ -108,6 +108,7 @@ import {
   outerReference,
   refuseNullableCall,
   checkValueArrow,
+  checkCallbackArgument,
 } from "./fnrefs"
 import { ParentTable } from "./parents"
 import { cArrayField, isOptionalChain, unwrapParens } from "./emit-util"
@@ -4467,7 +4468,10 @@ const checkCall = (ctx: CheckContext, expr: Node, outer: Scope, want: i32): i32 
       // WP27 S4.1: C borrows a nested layout field by its interior address.
       ctx.embeddedRead = unwrapParens(arg).id
     }
-    const got = checkExpression(ctx, arg, scope, fit.paramTypes[i])
+    const got =
+      foreign && i < fit.paramTypes.length && ctx.table.isFnRef(fit.paramTypes[i])
+        ? checkCallbackArgument(ctx, arg, scope, fit.paramTypes[i], sig.name)
+        : checkExpression(ctx, arg, scope, fit.paramTypes[i])
     ctx.embeddedRead = -1
     gotTypes.push(got)
     const refused = refuseForeignNullable(ctx, fit, i, arg, got, sig.name)
@@ -4582,7 +4586,10 @@ const checkDirectCall = (
   let i = 0
   while (i < args.children.length && i < arity) {
     const want = sig.paramTypes[i]
-    const got = checkExpression(ctx, args.children[i], scope, want)
+    const got =
+      sig.foreign() && ctx.table.isFnRef(want)
+        ? checkCallbackArgument(ctx, args.children[i], scope, want, shown)
+        : checkExpression(ctx, args.children[i], scope, want)
     refuseForeignNullable(ctx, sig, i, args.children[i], got, shown)
     if (bad < 0 && got !== T_ERROR && !ctx.table.assignable(got, want)) {
       bad = i

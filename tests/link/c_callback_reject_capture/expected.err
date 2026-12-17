@@ -1,0 +1,1 @@
+captures `base`: C calls a callback with the arguments it passes and nothing else

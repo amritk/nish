@@ -1,0 +1,6 @@
+each: 6
+fold: 14
+scale: 2.25
+count: 5
+nested: 4
+box: 9

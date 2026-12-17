@@ -1,0 +1,6 @@
+{"functions":[
+{"name":"main","symbol":"nish_main","module":"tests/link/c_callback_after/main.ts","line":7,"panics":[{"kind":"call","line":8,"column":3,"callee":"keep","via":"ffi-callback"}]},
+{"name":"visit","symbol":"visit$","module":"tests/link/c_callback_after/lib.ts","line":5,"panics":[{"kind":"oom","line":6,"column":15,"allowed":true}]},
+{"name":"keep","symbol":"keep","module":"tests/link/c_callback_after/lib.ts","line":9,"panics":[{"kind":"ffi-callback","line":10,"column":11,"proven":false}]},
+{"name":"fireKept","symbol":"fireKept","module":"tests/link/c_callback_after/lib.ts","line":13,"panics":[]}
+]}

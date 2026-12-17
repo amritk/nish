@@ -197,7 +197,7 @@ function temporalImport(out: string, outputs: string[], unit: ModuleUnit, progra
   calls: StringMap.get nish_str_concat noTemporalModule relativeSpecifier usesTemporalGlobal
   pointer outputs: size=0 writesThrough=true captured=false
   pointer unit: size=96 writesThrough=false captured=false
-  pointer program: size=936 writesThrough=false captured=false passedTo=usesTemporalGlobal#0
+  pointer program: size=968 writesThrough=false captured=false passedTo=usesTemporalGlobal#0
   stackSites=0 stackLocals=0
   callee +0:8 usesTemporalGlobal -> @usesTemporalGlobal
   local +3:9 target: i32 (const)
