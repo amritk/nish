@@ -6,7 +6,7 @@
 // parentheses; every requirement's text is quoted above its checks.
 // Property samples were chosen by the solver (boundaries) and a seeded PRNG.
 //
-// vector-contract-sha256: a96b149dc11652bbe04be92f457b7d669392361463ade70202745cfa269a728a
+// vector-contract-sha256: 4a059fa1e2e5c3877ab0f02557c58b0b61385cb129d977740e6190f234cc908e
 
 import { Suite } from "nish/testing";
 import { chacha20, chacha20HeaderMask, chacha20Poly1305Seal } from "nish/crypto/chacha20poly1305";
@@ -164,6 +164,20 @@ const bytesInt = (u: Unwrap, b: u8[], w: i32, be: boolean): u64 => {
  *   output 16 bytes larger than their input.
  */
 const clause_A5_SEAL = (t: Suite): boolean => t.eqStr("[A5-SEAL] RFC 9001 A.5: the PING payload sealed under the header as associated data (R-AAD, R-CIPHERTEXT, R-TAG)", hexOrNull(chacha20Poly1305Seal(unhex("c6d98ff3441c3fe1b2182094f69caa2ed4b716b65488960a7a984979fb23e1c8"), unhex("e0459b3474bdd0e46d417eb0"), unhex("4200bff4"), unhex("01"))), "655e5cd55c41f69080575d7999c25a5bfb");
+
+/**
+ * An empty payload under A.5's key, nonce and header: the tag alone
+ *
+ * R-AAD — RFC 9001 §5.3, DEFINITION:
+ *   The associated data, A, for the AEAD is the contents of the QUIC header,
+ *   starting from the first byte of either the short or long header, up to
+ *   and including the unprotected packet number.
+ *
+ * R-TAG — RFC 9001 §5.3, DEFINITION:
+ *   These cipher suites have a 16-byte authentication tag and produce an
+ *   output 16 bytes larger than their input.
+ */
+const clause_SEAL_EMPTY = (t: Suite): boolean => t.eqStr("[SEAL-EMPTY] An empty payload under A.5's key, nonce and header: the tag alone (R-AAD, R-TAG)", hexOrNull(chacha20Poly1305Seal(unhex("c6d98ff3441c3fe1b2182094f69caa2ed4b716b65488960a7a984979fb23e1c8"), unhex("e0459b3474bdd0e46d417eb0"), unhex("4200bff4"), unhex(""))), "018ff194d1588912706170f41c62a7b0");
 
 /**
  * RFC 9001 A.5: the header protection mask
@@ -369,6 +383,164 @@ const clause_P_SEAL_LENGTH = (t: Suite): boolean => {
     }
   }
   return t.pass("[P-SEAL-LENGTH] the sealed payload is 16 bytes longer than the plaintext (R-TAG) — 35 samples");
+};
+
+/**
+ * a key or a nonce of another length seals nothing
+ *
+ * R-SEAL-SIZES — rfc9001-quic-chacha20 §3, MUST:
+ *   chacha20Poly1305Seal MUST return null for a key other than 32 bytes or a
+ *   nonce other than 12 bytes.
+ */
+const clause_P_SEAL_SIZES = (t: Suite): boolean => {
+  const table_key: string[] = [
+    "cf441f88",
+    "a41c47f588dde49d9b275e876adb62031865e8f49c88039560c210f8c3adb5",
+    "556c3fa1b12cc63022a0a6056a742af0b9ff0620b99403053dd24b9e44ec7bdf",
+    "3a597cc0482e213a151d996b06d5af4419d1b2e0cb36b4a1d0c9602a4c8c2014b5",
+    "0bae93126fc471a383c0dc9c54c721cad846",
+    "fdef06bbfc65c5d3e4",
+    "c58b5a14a5a6937eab09bae660500c3d8477fae9f96e9697fbed",
+    "",
+    "85",
+    "5a517dcf63b56fa02016a21ba5f523c5f9da94e86ca6279aeba9215da898158132e1ebb9895488",
+    "aad210022631dc5f67b7633743d413d82b88eaf8e12cdd25bd693b75516fdbfb7e61edbaf941a73c",
+    "57ee7c53f9059bb024634061848788",
+    "b910",
+    "0301bae205572c6ad3cf33314cdf1e",
+    "c1e1e7cc3a51e2b07491caf39cd0497292",
+    "19815ee8c29dfb842814a145b2",
+    "f340b3f230d21b804be816cef6a7a7fe4526e365473da7b2c593f51f5cc9d2fcb84c",
+    "2941d0d8cb",
+    "59dcf1d725900d12b093d878c30eed73bb85960bc699c9809019a6a0c98a",
+    "2a83ef27ac402f709e49670854b6b75fd83bcc7c0c63c4",
+    "03e47bc0deed6ee20136",
+    "4346c9df0689aea9cc554b991b5f",
+    "934ea3db24515010b3",
+    "c6819ff229a80206a68f090c6a283ce48df7d6534ea617ff80108373a0360b4a6a14",
+    "5ef7591fb06597953fc1428a9d197266d53f0f3db69918c88ed3886c4eaf6468ea4a",
+    "e8e95fa2a4ddb54a21529f6a",
+    "1c00a2f53dbbe5095b73b604eda2a1ae226310ef64b509bbf9ae7a355b0b7cf6ffa2b589d5202768",
+    "bb03e4675dd1d217389ab2",
+    "7a39cf3f12fa",
+    "77de6e61",
+    "9209308b8d3f3d8de9bc3ed1b9521eaf89ce3ba4e671efe643d6c8a15cfb468d5cd4c1",
+    "",
+    "ed83a081da3442319137937712243eb22548bf495a8c5743d7f03052effe424d1e87a24cb3dc72",
+    "a938bddda5fa5a3756e6cb1500f925eabef7f5",
+    "4e1c7bcf3d8e8dd919cf1ff501bb42f38b441630cf0655c9334aec05",
+    "968445bb86f78fffe6b7b79c0f4a8b556440e98d0ad69d55b6a8dc29f5",
+    "1ff4cfcf1dafdb7d1e26f44a877d1f097b2d851c69779793c94d72a55edc1289db3e0cf0f68e",
+    "44170a193f449e6db87a66b53162aa0d462c23806096",
+    "bc3ec2ba9e296263c0ba1ff5a45823269590a0c80374ea",
+    "faca",
+    "f56bf721819f96db19",
+    "c37a2e74ed35d211619de2423859153d",
+    "16a8ae5dfc68e6",
+  ];
+  const table_nonce: string[] = [
+    "32d4acba",
+    "",
+    "8e93d4961326b6a8b4b0c1f610d47c7d",
+    "d401dec7153d925bd84b",
+    "28c010f95250433c9cd5ce",
+    "b3c67aad7d1e1d39966f126a",
+    "9ea780ab1fbfab3274521344a0",
+    "c841e670cb2d",
+    "60b26a8784b4e4b2033d3262a5d8",
+    "eda829e54fc57b1be7928c0f2854",
+    "39d1d2e0555804a84736566d6f",
+    "",
+    "65",
+    "a21ec8b78723e6621a354514b6c656b6b314ca",
+    "0a7b0d26376f39eb320d5e10715c4e25856231e5",
+    "",
+    "40e5939361",
+    "1d0f6c9013c788d63b9896daa583d5ea41",
+    "277369fb00a77f40e851",
+    "836a4ff1065903b9ecd61d036156a75d",
+    "719df194063ec96eb3287592a46e",
+    "951df5fc35b7e2750e557707fd",
+    "dae4546ee7f51cd2a47b37871d8da680b1daaa6d",
+    "3d7cf0",
+    "7943cb2e80d8688e",
+    "899166a4ef7212471e1d9044935afcf74a",
+    "",
+    "ae4724884c69b9a0133136e019",
+    "e023e5fa8bbf04805271cc3c83",
+    "7bea9a01304ed97bea1589ef89c3d25129a3",
+    "beb4",
+    "081a56824a672e654f50f3ca49",
+    "93b1a6e76155",
+    "68c164ab848496cd009384e37b475bdd9c8f9004",
+    "a33f270382cb71c0481fde",
+    "f0a31450e702a4063137cf09ef1693",
+    "919048fc65428d95",
+    "df35146cee025f0b7ac9",
+    "3b9dc57058ddbf387c3dd8c20e91",
+    "4e31a86b402bcab00c3b2b6b20b8cf43",
+    "3109b21662ef5b5f180531c92c1602",
+    "a66cbfeb3d882e779bf6394537",
+    "54cd",
+  ];
+  const table_p: string[] = [
+    "6e1c02c5",
+    "d600713f06009b1f5a31ae284be7fab7cd8ba1",
+    "9bceb6175a9011f957c2057ca179f1ed14a6204996ed71afd125605b7bbfb257",
+    "008512bba7dedc8b18bca35ff34d800f1b1ad2dd35ebad321e8e1d9e4875b74d",
+    "41a91e26b0d04204af7391486a7c",
+    "1e7d9649d1a5",
+    "87f56aa316727333a89e",
+    "18f2a88069de41f7269230e9177458a3373c22b72a87",
+    "00b2204879c60be239f1cf81ae5f7067",
+    "8fe4cb5894000109",
+    "7e9f3a04",
+    "9e8a6ed4af7049f3b77d63",
+    "c1c84bc90b48d57848cea0549cb98944d96eac4b82a460504bb454",
+    "6be750b12934fa2b679d4c4047271a44114c58a7362321f1b81b",
+    "489cfc2801d91930ebd99d251b6d4a10",
+    "",
+    "86",
+    "166848acc1c274bd82409fd8ee44887793e6b672de3a6711e87014da336b03398b65e322a91b0e",
+    "6d8aee39b6401ecf4052cd4aa393cf28f2c6d9635f14598e8a46616a57c3449082ee54c8efa0a3a2",
+    "79f15aad8de0095ff4dda094",
+    "5a43be4d9f0773e4fd24f2214865ee7a3c2d5bef01",
+    "d43ab445f0668aaa5cb95b89faf2bcae4b85b7e62efe41eb2b32adc069",
+    "3adb6898fb9e0f0541baeb78b3c7b392e2b1cdda4326e37632e151b9e7ffe7594cf42ce966",
+    "975ec9114aae7eed483f850611cfe6d3b4f3e0dc7937",
+    "5c03f152c418f0eabd3c81e6a139424a922856a9d590d9e9bd1e6945826bfa7372c0d593",
+    "988fb2d7c002aa16861beb29e6ce6b42ed6c9d205ba7c0ec5ae13a3268df68",
+    "8cc5c28743fd2cd13d16afef04d625df2dfed7083b5f0084d00f7f1ad7dbf6c70c9c0ed9",
+    "b47f24cfa6705ae16ef9566295fc885294a68c576fcd2a4751",
+    "3afa75d9a53112778adb5fd992fb",
+    "1c2455a33a622dcf0e921368f34f34dea37db56867588a07",
+    "30e5d36acc21f145d1c7b9f691dee69aa6c5c45f35ebb7e94113a98a1441abe5fcf33e",
+    "15becb188f799cfa155e9defc5601ca8ee5fd106",
+    "8e4c13dbec0bfeb8",
+    "9c0fc7f95dca7e9f171bf1c45914d018b5bf82e7a074c8c4f56cd09d77c9f93d82a4d3",
+    "52c55c9c054c12143ecb870fb0a804c9",
+    "51273901ebbf40a918df53",
+    "625f778758b408b5f5cc8c40ae7f74b1",
+    "8380e7d8f074ff",
+    "1c48216de6200dd303dfb2d25b56716fe644e31040c7a4",
+    "38c8",
+    "348aef622ec3715877d73a9bcf5840b0",
+    "abd78021794d32222f56ca87f22e871313fd1d4b3f5d",
+    "8a43f4",
+  ];
+  for (let i: i32 = 0; i < 43 && i < table_key.length && i < table_nonce.length && i < table_p.length; i += 1) {
+    const r_key: string = table_key[i];
+    const r_nonce: string = table_nonce[i];
+    const r_p: string = table_p[i];
+    const v_key: u8[] = unhex(r_key);
+    const v_nonce: u8[] = unhex(r_nonce);
+    const v_p: u8[] = unhex(r_p);
+    const holds: boolean = isNullBytes(chacha20Poly1305Seal(v_key, v_nonce, unhex(""), v_p));
+    if (!holds) {
+      return t.fail("[P-SEAL-SIZES] a key or a nonce of another length seals nothing (R-SEAL-SIZES)", `sample ${i + 1} of 43 (len(key) = ${toI32(v_key.length)}, len(nonce) = ${toI32(v_nonce.length)}, len(p) = ${toI32(v_p.length)}): the assertion is false`);
+    }
+  }
+  return t.pass("[P-SEAL-SIZES] a key or a nonce of another length seals nothing (R-SEAL-SIZES) — 43 samples");
 };
 
 /**
@@ -581,8 +753,10 @@ export const main = (): i32 => {
   const t: Suite = new Suite("rfc9001-quic-chacha20");
   let ran: string = "";
   ran = `${ran}${clause_A5_SEAL(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_SEAL_EMPTY(t) ? "1" : "0"}`;
   ran = `${ran}${clause_A5_MASK(t) ? "1" : "0"}`;
   ran = `${ran}${clause_P_SEAL_LENGTH(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_P_SEAL_SIZES(t) ? "1" : "0"}`;
   ran = `${ran}${clause_P_MASK(t) ? "1" : "0"}`;
   ran = `${ran}${clause_P_MASK_SIZES(t) ? "1" : "0"}`;
   const code: i32 = t.done();

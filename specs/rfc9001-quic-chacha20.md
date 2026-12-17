@@ -64,6 +64,15 @@ Section 5.4.4 defines it, the raw ChaCha20 function over five zero bytes.
 forall (key: u8[] /* 32..32 */, nonce: u8[] /* 12..12 */, aad: u8[] /* 0..40 */, p: u8[] /* 0..200 */) => unwrap(chacha20Poly1305Seal(key, nonce, aad, p)).length === p.length + 16
 ~~~
 
+chacha20Poly1305Seal MUST return null for a key other than 32 bytes or a nonce other than 12 bytes.
+{: #R-SEAL-SIZES}
+
+~~~ ts-property
+// P-SEAL-SIZES covers R-SEAL-SIZES — a key or a nonce of another length seals nothing
+forall (key: u8[] /* 0..40 */, nonce: u8[] /* 0..20 */, p: u8[] /* 0..40 */) => chacha20Poly1305Seal(key, nonce, [], p) === null
+where key.length !== 32 || nonce.length !== 12
+~~~
+
 # ChaCha20-Based Header Protection
 
 > When AEAD_CHACHA20_POLY1305 is in use, header protection uses the raw ChaCha20 function as defined in Section 2.4 of [CHACHA].
@@ -106,9 +115,10 @@ where hp.length !== 32 || sample.length !== 16
 
 # Test Vectors
 
-Both rows are RFC 9001 Appendix A.5's own values: its key and header protection key, the nonce, unprotected header and payload of its PING packet, and the ciphertext and mask it prints. Their Source is a command, the `cryptography` package's ChaCha20-Poly1305 and raw ChaCha20 (whose 16-byte nonce is RFC 7539's 4-byte little-endian counter followed by its 12-byte nonce, as RFC 9001 Section 5.4.4 lays out the sample), because Appendix A.5 prints the nonce, the plaintext and the mask with their labels padded into a column (`nonce              = …`), which vector does not read as a labelled value.
+A5-SEAL and A5-MASK are RFC 9001 Appendix A.5's own values: its key and header protection key, the nonce, unprotected header and payload of its PING packet, and the ciphertext and mask it prints. Their Source is a command, the `cryptography` package's ChaCha20-Poly1305 and raw ChaCha20 (whose 16-byte nonce is RFC 7539's 4-byte little-endian counter followed by its 12-byte nonce, as RFC 9001 Section 5.4.4 lays out the sample), because Appendix A.5 prints the nonce, the plaintext and the mask with their labels padded into a column (`nonce              = …`), which vector does not read as a labelled value. SEAL-EMPTY seals an empty payload under A.5's key, nonce and header, so the sealed form is the tag alone.
 
 | Id | Call | Expected | Covers | Source | Title |
 |----|------|----------|--------|--------|-------|
 | A5-SEAL | `chacha20Poly1305Seal([c6 d9 8f f3 44 1c 3f e1 b2 18 20 94 f6 9c aa 2e d4 b7 16 b6 54 88 96 0a 7a 98 49 79 fb 23 e1 c8], [e0 45 9b 34 74 bd d0 e4 6d 41 7e b0], [42 00 bf f4], [01])` | `[65 5e 5c d5 5c 41 f6 90 80 57 5d 79 99 c2 5a 5b fb]` | R-AAD, R-CIPHERTEXT, R-TAG | `python3 -I -c 'from cryptography.hazmat.primitives.ciphers.aead import ChaCha20Poly1305 as C; print(C(bytes.fromhex("c6d98ff3441c3fe1b2182094f69caa2ed4b716b65488960a7a984979fb23e1c8")).encrypt(bytes.fromhex("e0459b3474bdd0e46d417eb0"), b"\x01", bytes.fromhex("4200bff4")).hex())'` | RFC 9001 A.5: the PING payload sealed under the header as associated data |
+| SEAL-EMPTY | `chacha20Poly1305Seal([c6 d9 8f f3 44 1c 3f e1 b2 18 20 94 f6 9c aa 2e d4 b7 16 b6 54 88 96 0a 7a 98 49 79 fb 23 e1 c8], [e0 45 9b 34 74 bd d0 e4 6d 41 7e b0], [42 00 bf f4], [])` | `[01 8f f1 94 d1 58 89 12 70 61 70 f4 1c 62 a7 b0]` | R-AAD, R-TAG | `python3 -I -c 'from cryptography.hazmat.primitives.ciphers.aead import ChaCha20Poly1305 as C; print(C(bytes.fromhex("c6d98ff3441c3fe1b2182094f69caa2ed4b716b65488960a7a984979fb23e1c8")).encrypt(bytes.fromhex("e0459b3474bdd0e46d417eb0"), b"", bytes.fromhex("4200bff4")).hex())'` | An empty payload under A.5's key, nonce and header: the tag alone |
 | A5-MASK | `chacha20HeaderMask([25 a2 82 b9 e8 2f 06 f2 1f 48 89 17 a4 fc 8f 1b 73 57 36 85 60 85 97 d0 ef cb 07 6b 0a b7 a7 a4], [5e 5c d5 5c 41 f6 90 80 57 5d 79 99 c2 5a 5b fb])` | `[ae fe fe 7d 03]` | R-RAW, R-SIZES, R-COUNTER, R-COUNTER-LE, R-NONCE, R-MASK | `python3 -I -c 'from cryptography.hazmat.primitives.ciphers import Cipher, algorithms as A; print(Cipher(A.ChaCha20(bytes.fromhex("25a282b9e82f06f21f488917a4fc8f1b73573685608597d0efcb076b0ab7a7a4"), bytes.fromhex("5e5cd55c41f69080575d7999c25a5bfb")), None).encryptor().update(bytes(5)).hex())'` | RFC 9001 A.5: the header protection mask |

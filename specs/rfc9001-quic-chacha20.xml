@@ -76,6 +76,12 @@ Section 5.4.4 defines it, the raw ChaCha20 function over five zero bytes.</t>
 // P-SEAL-LENGTH covers R-TAG — the sealed payload is 16 bytes longer than the plaintext
 forall (key: u8[] /* 32..32 */, nonce: u8[] /* 12..12 */, aad: u8[] /* 0..40 */, p: u8[] /* 0..200 */) => unwrap(chacha20Poly1305Seal(key, nonce, aad, p)).length === p.length + 16
 ]]></sourcecode>
+      <t anchor="R-SEAL-SIZES">chacha20Poly1305Seal <bcp14>MUST</bcp14> return null for a key other than 32 bytes or a nonce other than 12 bytes.</t>
+      <sourcecode type="ts-property"><![CDATA[
+// P-SEAL-SIZES covers R-SEAL-SIZES — a key or a nonce of another length seals nothing
+forall (key: u8[] /* 0..40 */, nonce: u8[] /* 0..20 */, p: u8[] /* 0..40 */) => chacha20Poly1305Seal(key, nonce, [], p) === null
+where key.length !== 32 || nonce.length !== 12
+]]></sourcecode>
     </section>
     <section anchor="chacha20-based-header-protection">
       <name>ChaCha20-Based Header Protection</name>
@@ -116,7 +122,7 @@ where hp.length !== 32 || sample.length !== 16
     </section>
     <section anchor="test-vectors">
       <name>Test Vectors</name>
-      <t>Both rows are RFC 9001 Appendix A.5's own values: its key and header protection key, the nonce, unprotected header and payload of its PING packet, and the ciphertext and mask it prints. Their Source is a command, the <tt>cryptography</tt> package's ChaCha20-Poly1305 and raw ChaCha20 (whose 16-byte nonce is RFC 7539's 4-byte little-endian counter followed by its 12-byte nonce, as RFC 9001 Section 5.4.4 lays out the sample), because Appendix A.5 prints the nonce, the plaintext and the mask with their labels padded into a column (<tt>nonce              = …</tt>), which vector does not read as a labelled value.</t>
+      <t>A5-SEAL and A5-MASK are RFC 9001 Appendix A.5's own values: its key and header protection key, the nonce, unprotected header and payload of its PING packet, and the ciphertext and mask it prints. Their Source is a command, the <tt>cryptography</tt> package's ChaCha20-Poly1305 and raw ChaCha20 (whose 16-byte nonce is RFC 7539's 4-byte little-endian counter followed by its 12-byte nonce, as RFC 9001 Section 5.4.4 lays out the sample), because Appendix A.5 prints the nonce, the plaintext and the mask with their labels padded into a column (<tt>nonce              = …</tt>), which vector does not read as a labelled value. SEAL-EMPTY seals an empty payload under A.5's key, nonce and header, so the sealed form is the tag alone.</t>
       <table>
         <thead>
           <tr>
@@ -139,6 +145,17 @@ where hp.length !== 32 || sample.length !== 16
             <td align="left">
               <tt>python3 -I -c 'from cryptography.hazmat.primitives.ciphers.aead import ChaCha20Poly1305 as C; print(C(bytes.fromhex("c6d98ff3441c3fe1b2182094f69caa2ed4b716b65488960a7a984979fb23e1c8")).encrypt(bytes.fromhex("e0459b3474bdd0e46d417eb0"), b"\x01", bytes.fromhex("4200bff4")).hex())'</tt></td>
             <td align="left">RFC 9001 A.5: the PING payload sealed under the header as associated data</td>
+          </tr>
+          <tr>
+            <td align="left">SEAL-EMPTY</td>
+            <td align="left">
+              <tt>chacha20Poly1305Seal([c6 d9 8f f3 44 1c 3f e1 b2 18 20 94 f6 9c aa 2e d4 b7 16 b6 54 88 96 0a 7a 98 49 79 fb 23 e1 c8], [e0 45 9b 34 74 bd d0 e4 6d 41 7e b0], [42 00 bf f4], [])</tt></td>
+            <td align="left">
+              <tt>[01 8f f1 94 d1 58 89 12 70 61 70 f4 1c 62 a7 b0]</tt></td>
+            <td align="left">R-AAD, R-TAG</td>
+            <td align="left">
+              <tt>python3 -I -c 'from cryptography.hazmat.primitives.ciphers.aead import ChaCha20Poly1305 as C; print(C(bytes.fromhex("c6d98ff3441c3fe1b2182094f69caa2ed4b716b65488960a7a984979fb23e1c8")).encrypt(bytes.fromhex("e0459b3474bdd0e46d417eb0"), b"", bytes.fromhex("4200bff4")).hex())'</tt></td>
+            <td align="left">An empty payload under A.5's key, nonce and header: the tag alone</td>
           </tr>
           <tr>
             <td align="left">A5-MASK</td>
@@ -200,69 +217,73 @@ where hp.length !== 32 || sample.length !== 16
     </references>
   </back>
   <!-- ##markdown-source:
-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
-iQ0cGgAA
+H4sIAAAAAAAAA+VZ23LjxhF9x1e06YclHYELgLjK1qZoLuNVWbdI2jgbZcsa
+AAMRJRCAcdHFq3XlI/IBecqH5FPyJemeAUCQohQ5eUpFpaKIufT0dJ8+3Q2p
+qqpUcZXwXRikcbl4HRT3eZW9DhYMfw0tz5J7faJZ8M+//BV+/35/BjkLrnkF
+LA1hwVnIC8iLrOJBFWcp3MbVAmYLNqO9A4X5fsFvduE5yUqYBSlbogJhwaJK
+LaLA0zRd/amOA7VdrGqaErCKX2XF/S7EaZQpcV7sQlXUZWVomqcZSln7y7gs
+UY3qPue0KuQ5x4+0UlCHiRKigF0wNMNWdUPVHYXV1SIrdhUAFaQKR6goTMVw
+icMAWXEl1VfSrFiyKr7htP70dzNScldRVRWYX1YFCypFOatYVZe7ZJE8K3k4
+hsMsrMm4ZRU+ZYBxVSrD5yw0GsMPC1bRoUCnAiuvS8iiztBwu+Cp8I7S+KIE
+1jqqTslH0/n07Y+zd1P8NbQfT44PPpBkNOCCizkoOUtIJg3k7D7JWKgMzxq3
+WuPJSHicZh97fYkKQW+xOTZHY+USPemaE2/lxPZCl7DIkrAU0ro7kHihSVSn
+QpCYX5Y8ueGlUmXi+iRvrAirL+MwTLiifAn7aVWgmcUmRTlHodf8Hm6zAo8Y
+HL4/Ox/syL9wdCy+n87RVqfzt/T97N304KD7ojQrzt4dvz94u/q22jk7Pjyc
+H72Vm3EU1oaUweH0A87QZQbHJ+f7x0fTgwFCEe8Sl4BQr5eIR2AFB7ySz3Gq
+4kVe8IqH6Fcl5GVQxD4+4J5vZyf/+JtuwqdPX+DlDV33Pn9uHlzdMfGBHC9P
+y9LkvnlEs90rLM85K0gKSxIIWB5XLClxbQnlIrtN0Y0FR1N+dUGW+bgL3/hB
+rptvmgG68Npga7O1QWGzxyOPNksjbhnackxnzbXxDUuv6zv9sPbc2r03+M1v
+kzjloOrub98oitJF0jQnhojvYDq2oBc7yziNlxgQaKqiUlvEy4AijlOeiqe4
+QjHoUwluwmEbNmmWBlw4B0OyOYqHSiO7ogCP5S5WllkQM0IEUhaTe7KUq/59
+1QVnK1cJ4hxdWfG76mt6TsXqki3zBCHGrnEgKrKlPGC1dqcXykovlPsaU1iP
+YY7BCzc4nRWI1yS7JTVRG0kWyHLIbTwvx00k8iJiAYblL7/8AlWpxt3I69ew
+bMjw2XTA73K0OQRIAPjZzL4Tih4Sz+zBcJF/zzEN1O7Fx53mqvJpJP/AA6R1
+kmwXddIcdEaEh8KuV6KEi9oHxsL2a54wusdd9fJTNiQHWU2GwMeJsXEOuXir
+XLSgoly2Ai/J7AwKHmHc4nYRv5K/KdugV+8b9xRoq7LP1IKekVvWCBpCHmFI
+lIhYiYWC3a7IuOVgyG5QQIRZD37mBRIWIlC6WlD1+5Jdoa/fwPk22E53IMqK
+VYpp4I2GqjhFSJNtRFUhVUVvVqyo4vSqBS3Hwwu0q4A+buAYfFzKFLGJCRqS
+DNe3AuqciJUgHKdBUockayPm2kBO66XPizGq/+lTL9PRMU1+//xZ+bQLX56q
+U1T/Kt4b+EkWXP9Uo6DB5/beWV3l9XpszXbay3UXL1haLuOqksyOiArEfU5e
+dPxs/+Td/PR8/sfzp7TAMJQKQFnH6CNYMPQZA92WrEGlDho9xiKKzqnYlbBR
+LhInTqftNXRbOhkSVlxJYhKUElMuwQUv0vd8+t0WRRtKaOFKjHCins2nB+rB
+/Oi783eIDERbCXI/FZzCzRinwmeS9tCWKxXR8T0VV3GqIO4o7a1CEF5/BRNj
+PJ4Y8NXrtQikGR1ndDnThT2Na+OxqYnhfG0QK04cHcHeG8TVbcHy4TZ2odN3
+Wt5HuShlNBonPL3CInlvbw/y9uE3eCcZ71tZSiRkLBHqIhXUIMKKCa7OmnBA
+C+DVpFnEpDi2P60bbfRKHwnDn+3/aX72rGvEipVnemPkoEaJ3oERYkme2tyN
+/FcCjWEobnfMyswbfhGm3mJ/szP/v7W74O+RMLdg1VviTdK6tf0XOIOme3iQ
+O/rDuiGd8mVHjOq3DMt6kOkITrq8SVH4AyXf7XUBoRajvi5RocflMw6Xz1Aw
+VmySqwVztJFnIIWjsS/kWR83w9KU05uBeTr94QkGQQ2FHgwMCzkD65i2FOjC
+TWbacEXNDY/2riJJ5IXKSBg9RauS980W01Gvrgl7ZCtLaZwSMtpE+0INZsfv
+j87np1t1mK5cEdOhVLdL8sQzklDUVmitiSGMRbxDXNTndiazVsl/qrnAIk7e
+LmIspwJWNqXg2goJk34/gDISTBoJV6lMxSi+YUnNf93tkF2fNHLBl0iZlCNb
+ehD2rEt5ele3vvDEo+Oj2dOH4RWp5us6Rrxtk39CPBtvfpNdkyqd3TGRN9gC
+a63+eJEyh9Oz71+ahcTajuQwSnags1/vK5qSnsQ16YvY1iaq9k6d+rLzFoVY
+DoKTGnT2oPyq3AD6mrsbFsMarWyoXMfyUdRkfYN0rLrIt2a7foks0p2N6c5+
+IoOtSm0U1+4dSQbdWCoWJPz9xBjKZeMyiQM+1HbAHI3avc2guYPn4iCpXQ6t
+0Wi0nvF6Jf5/ku+ajqef8Oz1hEfOej7hrVb0Eh49tr7envnaox+lvgWjxCeA
+sdVFq7y36SFKfOZmjtvumc3UtsgfZ7bGEf3UZrep7Zwj+v4g+rtSUaaWSPHy
+bYwlAU6MsLVjRvDSmwTBSeWuQGmbNB5nOREAvUa4X5A3q0VF2tR5aE2Sd7J/
+9F2TZ3a6xrTP/jgkA69tvMfENVitnmV1ISmVoTeXS1wpz7+UnecVInlxfymE
+YxfzahW4altMCOlrSXl4KzretqpuorMU5nGsiYdSTDm1Tttt4EdZgi1aw3d4
+Pd3oCRIvZzpDr/Nbwu5Lyq496sBY8nnAkKs3X2N07x967xy62nitvZcvbGV5
+nzDsH5GSWRiKUoPaKFQ8qZcpDC/lVdd+9jAQ/n6Jasik1rwjCDMuyj3RhzYp
+jCRT2pbZC0QROT88Of/QVIdoIb7MsYNtvd+8tBQQW1VzPWQh/LN+e4DhtWwb
+TNHcYG9Ar7ceYD/EhnpGsfcA87tcAg5HZIA/tDh5gHN6DQ4PyoOKP+Kj+7P2
+9dEX3AJt3DzA5daS9CKwIfTAjSCagGmCHsAEu1kdfAN0FxBangmRDV6AnQIY
+HEJMCI7gMBssE1wXPBs0Bg4DzwXTA8eDyAdjQkICF6vcC66BaYHnw8QEB7dj
+H64BN8EOwdTBwWJDo2WmAdi++KiJSY+a/nF0SXpf2BZYHKwAQos+cQ8ppIGr
+geWAFdKRngeBARYDy8fjP9JG0R2LJNl1qTtND4dS8/tqkaUTUPdBDeCVqB37
+AThesJ+XrBojarE9jm+Qr2V4l2NGAMLai9r8NgJXoYnx+rXE+nA2lERPwhf8
+bjgI7NBzo2himnowibjuG7praJ4Z2V7AmMFD03d027ct03U9W2MO81zTc7zI
+NyZcD9wB9mlNtbIpmmum5fkT0zH9MNS4aYem7nBfG1A4Dv58p+mDHdjYY2K/
+6EeRSWJpYDR6JQzXceq4eRPfsJ2MgQbZvSqiYcly81ULgbYfVP97IGwhiMYg
+7XRSJNTBcsH1qDR1NLB1+oyE1rYBzCFJa/j7v0Tci9E2/dUcu7vOptDwnKgJ
+ehDrlSUXBprJABcrMw84IioCzYYI0RWBKX3pAEOMBeRm3QdnQtQyscG1wNbo
+03MEYCIIfNAcsH3CG4KQ0UaCyq+lqAZZDDtK8euEoE0a4DSFflfjvbDi/69A
+1uFLPGLOT66yArPwksIaph3CxPRwOm5xuAkLw2KGa/ged41IsyNDjwhausPM
+KHAj3XcmljOxXcvWXMtzEDhR4GuO7WvMdxB+poDPukiLW0FoWYGpI2w1V7Mc
+K3Q8zwvwLMuP/AEV9UcIhQ6rWTEcjeuc/rMq9aPC/nmOe+Lfhw/KvwBaQtEZ
+ix4AAA==
 
 -->
 

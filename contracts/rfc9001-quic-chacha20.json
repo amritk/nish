@@ -4,7 +4,7 @@
   "source": {
     "title": "nish/crypto/chacha20poly1305 — QUIC packet and header protection with ChaCha20",
     "main": "rfc9001-quic-chacha20",
-    "sha256": "5f5fdf9de75dca4e6eb6db70d02352c3d13e844babdc74af35b7edc611214ac7"
+    "sha256": "a17fa363743f8952a6626ca67c12da3f0c9763366b71c443e2f304837ba16e60"
   },
   "sources": [
     {
@@ -43,6 +43,12 @@
       "section": "5.3",
       "level": "DEFINITION",
       "quote": "These cipher suites have a 16-byte authentication tag and produce an output 16 bytes larger than their input."
+    },
+    {
+      "id": "R-SEAL-SIZES",
+      "section": "3",
+      "level": "MUST",
+      "quote": "chacha20Poly1305Seal MUST return null for a key other than 32 bytes or a nonce other than 12 bytes."
     },
     {
       "id": "R-RAW",
@@ -185,6 +191,34 @@
     },
     {
       "kind": "vector",
+      "id": "SEAL-EMPTY",
+      "title": "An empty payload under A.5's key, nonce and header: the tag alone",
+      "covers": ["R-AAD", "R-TAG"],
+      "source": {
+        "command": "python3 -I -c 'from cryptography.hazmat.primitives.ciphers.aead import ChaCha20Poly1305 as C; print(C(bytes.fromhex(\"c6d98ff3441c3fe1b2182094f69caa2ed4b716b65488960a7a984979fb23e1c8\")).encrypt(bytes.fromhex(\"e0459b3474bdd0e46d417eb0\"), b\"\", bytes.fromhex(\"4200bff4\")).hex())'"
+      },
+      "section": "5",
+      "call": "chacha20Poly1305Seal",
+      "args": [
+        {
+          "hex": "c6d98ff3441c3fe1b2182094f69caa2ed4b716b65488960a7a984979fb23e1c8"
+        },
+        {
+          "hex": "e0459b3474bdd0e46d417eb0"
+        },
+        {
+          "hex": "4200bff4"
+        },
+        {
+          "hex": ""
+        }
+      ],
+      "expect": {
+        "hex": "018ff194d1588912706170f41c62a7b0"
+      }
+    },
+    {
+      "kind": "vector",
       "id": "A5-MASK",
       "title": "RFC 9001 A.5: the header protection mask",
       "covers": [
@@ -286,6 +320,91 @@
               },
               {
                 "int": 16
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "kind": "property",
+      "id": "P-SEAL-SIZES",
+      "title": "a key or a nonce of another length seals nothing",
+      "covers": ["R-SEAL-SIZES"],
+      "forall": [
+        {
+          "name": "key",
+          "type": "bytes",
+          "minLen": 0,
+          "maxLen": 40
+        },
+        {
+          "name": "nonce",
+          "type": "bytes",
+          "minLen": 0,
+          "maxLen": 20
+        },
+        {
+          "name": "p",
+          "type": "bytes",
+          "minLen": 0,
+          "maxLen": 40
+        }
+      ],
+      "where": {
+        "op": "or",
+        "args": [
+          {
+            "op": "!=",
+            "args": [
+              {
+                "op": "len",
+                "args": [
+                  {
+                    "var": "key"
+                  }
+                ]
+              },
+              {
+                "int": 32
+              }
+            ]
+          },
+          {
+            "op": "!=",
+            "args": [
+              {
+                "op": "len",
+                "args": [
+                  {
+                    "var": "nonce"
+                  }
+                ]
+              },
+              {
+                "int": 12
+              }
+            ]
+          }
+        ]
+      },
+      "assert": {
+        "op": "isNull",
+        "args": [
+          {
+            "call": "chacha20Poly1305Seal",
+            "args": [
+              {
+                "var": "key"
+              },
+              {
+                "var": "nonce"
+              },
+              {
+                "hex": ""
+              },
+              {
+                "var": "p"
               }
             ]
           }
@@ -459,6 +578,43 @@
           }
         ]
       }
+    }
+  ],
+  "allowSurvivors": [
+    {
+      "file": "std/crypto/chacha20poly1305.ts",
+      "line": 757,
+      "reason": "A QUIC payload is one packet's, inside a UDP datagram below 2^16 bytes, so no RFC 9001 input reaches the 2^31 - 17 bound. tests/run.js \"crypto: chacha20Poly1305Seal answers null on a plaintext longer than 2^31 - 17 bytes (--number-mode f64)\" pins the comparison in the IR."
+    },
+    {
+      "file": "std/crypto/chacha20poly1305.ts",
+      "line": 763,
+      "reason": "Equivalent: an array length is below 2^31, so it needs fewer than 2^25 blocks, and a counter of 0, 1 or 2 fits before 2^32 for every length."
+    },
+    {
+      "file": "std/crypto/chacha20poly1305.ts",
+      "line": 775,
+      "reason": "The surviving mutants are equivalent: k starts at len >= 0 and the loop ends at i = 16, where k = len + 16 = sealed.length, so i <= 16, k >= -1, k <= sealed.length and either || leave the 16 copies unchanged. SEAL-EMPTY kills k > 0 and k >= 1."
+    },
+    {
+      "file": "std/crypto/chacha20poly1305.ts",
+      "line": 779,
+      "reason": "The wipe clears the keystream state, which no output reads. tests/wipes/crypto.js pins chacha20Poly1305Seal's 6 wipes under -O2."
+    },
+    {
+      "file": "std/crypto/chacha20poly1305.ts",
+      "line": 780,
+      "reason": "The wipe clears the Poly1305 key, which no output reads. tests/wipes/crypto.js pins chacha20Poly1305Seal's 6 wipes under -O2."
+    },
+    {
+      "file": "std/crypto/chacha20poly1305.ts",
+      "line": 862,
+      "reason": "Equivalent: chacha20XorInto stops at the end of its 5-byte destination, so a count of 6 writes the same 5 bytes."
+    },
+    {
+      "file": "std/crypto/chacha20poly1305.ts",
+      "line": 863,
+      "reason": "The wipe clears the keystream state, which no output reads. tests/wipes/crypto.js pins chacha20HeaderMask's 2 wipes under -O2."
     }
   ]
 }
