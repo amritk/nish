@@ -117,7 +117,9 @@ module that calls them. Their answers match a browser's `Math` or differ from it
 the last bit only, and `%` is exact. `parseFloat`, `Number(s)` and
 `parseInt`, and so the numbers typed JSON decodes, read the same bits as a
 native build does, correctly rounded; `process.platform` and `process.arch`
-answer `"unknown"`. An export may return a `string`, which the
+answer `"unknown"`. An overflow-checked `i64` multiply, which on wasm32 calls
+compiler-rt's `__multi3`, links too: `scripts/build.sh` links
+`runtime-wasm.c`'s copy into a module that calls it, and into no other. An export may return a `string`, which the
 loader decodes into a JS string, and a host import may take one (see
 [Strings and the page](#strings-and-the-page) below). Functions that *take* a string, or do I/O, are not
 callable from it; the generated `.d.ts` lists them as comments. A `--target wasm32`

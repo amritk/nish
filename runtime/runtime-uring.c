@@ -560,28 +560,56 @@ static int ur_errno(long rc) { return rc < 0 ? -errno : (int)rc; }
 #ifndef MADV_HUGEPAGE
 #define MADV_HUGEPAGE 14
 #endif
+#ifndef MADV_POPULATE_WRITE
+#define MADV_POPULATE_WRITE 23
+#endif
 
-/* `n` zeroed records of `size` bytes, a table indexed by connection, which a server of
- * very many connections reads at random: at 4 KiB a page, every such read
- * that leaves the TLB's reach walks the page table. A table of NISH_HUGE or
- * more is its own anonymous mapping, rounded up to whole huge pages and
- * aligned to one, and advised MADV_HUGEPAGE, so a kernel whose
- * transparent_hugepage is `always` or `madvise` backs each 2 MiB of it with
- * one page and one TLB entry. A smaller table is `calloc(n, size)`, as
- * before.
+/* NISH_HUGE_PAGES, read at each large table: `0` puts none on huge pages
+ * (every table is calloc's, as before 0.70), `eager` makes every table as
+ * a `now` one, and anything else, unset included, is the default. */
+#define NISH_HUGE_OFF 0
+#define NISH_HUGE_SAFE 1
+#define NISH_HUGE_EAGER 2
+static int nish_huge_mode(void) {
+  const char *v = getenv("NISH_HUGE_PAGES");
+  if (v && strcmp(v, "0") == 0) return NISH_HUGE_OFF;
+  if (v && strcmp(v, "eager") == 0) return NISH_HUGE_EAGER;
+  return NISH_HUGE_SAFE;
+}
+
+/* `n` zeroed records of `size` bytes, a table indexed by connection, which a
+ * server of very many connections reads at random: at 4 KiB a page, every
+ * such read that leaves the TLB's reach walks the page table. A table of
+ * NISH_HUGE or more is its own anonymous mapping, rounded up to whole huge
+ * pages and aligned to one, so each 2 MiB of it can be one page and one TLB
+ * entry. A smaller table, and every table under NISH_HUGE_PAGES=0, is
+ * `calloc(n, size)`, as before.
  *
- * Nothing is committed up front: a huge page is faulted in when its first
- * byte is touched, so a table whose slots are used from 0 up commits one
- * 2 MiB page at a time, at most 2 MiB more than 4 KiB pages would. Where the
- * advice fails (THP `never`, a kernel built without it, a process that
- * turned it off with PR_SET_THP_DISABLE) the mapping stays, with 4 KiB
- * pages; where the mapping fails, the table is calloc's. `*map` is the
- * mapping's length for `nish_huge_free`, or 0 for calloc's. NULL when
- * neither can be had. */
-void *nish_huge_alloc(size_t n, size_t size, size_t *map) {
+ * The mapping is committed whole here and never faulted in later. A fault
+ * inside a range advised MADV_HUGEPAGE, under THP defrag `madvise`
+ * (Ubuntu's) or `always`, compacts memory synchronously for its huge page,
+ * and on a machine short of free memory that stalls the thread for
+ * milliseconds and mostly fails: a table faulted in as its slots fill does
+ * so while the server serves. So a table made on demand (`now` 0: a ring a
+ * burst of connections adds, a ring's connection table at its first
+ * accept) is committed with MADV_POPULATE_WRITE first, on 4 KiB pages under
+ * THP `madvise` or on huge ones `always` finds free with no compaction, and
+ * advised only after, for khugepaged, the kernel's own thread, to collapse
+ * into huge pages later; one whose commit fails (ENOMEM, or EINVAL before
+ * Linux 5.14) is never advised, and faults in 4 KiB at a time as calloc's
+ * did. A `now` table, made where a program asks for its memory up front
+ * (a listener's first ring, NET_RING_RESERVE, `--sandbox`'s premade rings),
+ * is advised first and committed after, so it is on huge pages at once and
+ * any compaction runs in this call, once. Where THP is `never`, the kernel
+ * has none or the process turned it off (PR_SET_THP_DISABLE), the mapping
+ * is the same on 4 KiB pages. `*map` is the mapping's length for
+ * `nish_huge_free`, or 0 for calloc's. NULL when neither can be had. */
+void *nish_huge_alloc(size_t n, size_t size, size_t *map, int now) {
   *map = 0;
   size_t len = size && n <= SIZE_MAX / 2 / size ? n * size : 0;
-  if (len >= NISH_HUGE) {
+  int mode = len >= NISH_HUGE ? nish_huge_mode() : NISH_HUGE_OFF;
+  if (mode == NISH_HUGE_SAFE && now) mode = NISH_HUGE_EAGER;
+  if (mode != NISH_HUGE_OFF) {
     size_t m = (len + NISH_HUGE - 1) & ~(NISH_HUGE - 1);
     /* One huge page more than asked, so an aligned run of `m` lies inside;
        the ends past it go back at once. */
@@ -590,7 +618,12 @@ void *nish_huge_alloc(size_t n, size_t size, size_t *map) {
       uint8_t *a = (uint8_t *)(((uintptr_t)p + NISH_HUGE - 1) & ~(uintptr_t)(NISH_HUGE - 1));
       if (a > p) munmap(p, (size_t)(a - p));
       if (p + m + NISH_HUGE > a + m) munmap(a + m, (size_t)(p + m + NISH_HUGE - (a + m)));
-      (void)UR_SYS_MADVISE(a, m, MADV_HUGEPAGE);
+      if (mode == NISH_HUGE_EAGER) {
+        (void)UR_SYS_MADVISE(a, m, MADV_HUGEPAGE);
+        (void)UR_SYS_MADVISE(a, m, MADV_POPULATE_WRITE);
+      } else if (UR_SYS_MADVISE(a, m, MADV_POPULATE_WRITE) == 0) {
+        (void)UR_SYS_MADVISE(a, m, MADV_HUGEPAGE);
+      }
       *map = m;
       return a;
     }
@@ -926,7 +959,7 @@ static int ur_make_keeper(void) {
  * the thread that enabled it, the one that runs `.preinit_array`. Answers 0
  * with the ring in `*out`, or the failing step's negative errno with nothing
  * left behind. */
-static int ur_make_ring(const struct ur_sizes *z, int restricted, struct ur_ring **out) {
+static int ur_make_ring(const struct ur_sizes *z, int restricted, int now, struct ur_ring **out) {
   *out = NULL;
   struct ur_ring *r = calloc(1, sizeof *r);
   if (!r) return -ENOMEM;
@@ -1001,7 +1034,7 @@ static int ur_make_ring(const struct ur_sizes *z, int restricted, struct ur_ring
   r->br_len = (size_t)z->buf_count * sizeof(struct ur_buf);
   r->bufs_len = (size_t)z->buf_count * z->buf_size;
   r->br = mmap(NULL, r->br_len, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
-  r->bufs = nish_huge_alloc(z->buf_count, z->buf_size, &r->bufs_map);
+  r->bufs = nish_huge_alloc(z->buf_count, z->buf_size, &r->bufs_map, now);
   if ((void *)r->br == MAP_FAILED || !r->bufs) {
     rc = -ENOMEM;
     goto fail;
@@ -1018,7 +1051,7 @@ static int ur_make_ring(const struct ur_sizes *z, int restricted, struct ur_ring
    * block, each array at its own offset (`sl` first, for its pointers'
    * alignment). */
   size_t sl_len = (size_t)z->slots * sizeof *r->sl, pk_len = (size_t)z->slots * sizeof *r->parked;
-  r->sl = nish_huge_alloc(z->slots, UR_SLOT_BYTES, &r->sl_map);
+  r->sl = nish_huge_alloc(z->slots, UR_SLOT_BYTES, &r->sl_map, now);
   if (!r->sl) {
     rc = -ENOMEM;
     goto fail;
@@ -1050,7 +1083,7 @@ fail:
  * one (-ENOSPC when the pool is spent), then its buffer ring filled and its
  * eventfd in the set's epoll with the ring's index as its data. Answers the
  * ring's index or a negative errno, and leaves nothing behind on failure. */
-static int ur_add_ring(struct nish_uring_set *s) {
+static int ur_add_ring(struct nish_uring_set *s, int now) {
   if (s->nrings >= s->rings_max) return -ENOSPC;
   struct ur_ring *r;
   if (ur_pool.made) {
@@ -1064,7 +1097,7 @@ static int ur_add_ring(struct nish_uring_set *s) {
     ur_pool.rings[i] = NULL;
   } else {
     struct ur_sizes z = {s->slots, s->buf_count, s->buf_size, s->sq_entries, s->cq_entries};
-    int rc = ur_make_ring(&z, 0, &r);
+    int rc = ur_make_ring(&z, 0, now, &r);
     if (rc < 0) return rc;
   }
   for (uint32_t i = 0; i < s->buf_count; i++) ur_recycle(s, r, i);
@@ -1108,7 +1141,7 @@ int32_t nish_uring_premake(int32_t n, int32_t slots, int32_t *fds) {
   if (slots > UR_MAX_SLOTS) slots = UR_MAX_SLOTS;
   ur_pool.z = (struct ur_sizes){(uint32_t)slots, UR_BUF_COUNT_DEFAULT, UR_BUF_SIZE_DEFAULT, UR_SQ_DEFAULT, UR_CQ_DEFAULT};
   for (int i = 0; i < n; i++) {
-    int rc = ur_make_ring(&ur_pool.z, 1, &ur_pool.rings[i]);
+    int rc = ur_make_ring(&ur_pool.z, 1, 1, &ur_pool.rings[i]);
     if (rc < 0) {
       for (int j = 0; j < i; j++) ur_free_ring(ur_pool.rings[j]);
       memset(ur_pool.rings, 0, sizeof ur_pool.rings);
@@ -1213,7 +1246,7 @@ static void ur_top_up(struct nish_uring_set *s) {
       }
     }
     if (!moved) {
-      int j = ur_add_ring(s);
+      int j = ur_add_ring(s, 0);
       if (j < 0) return;
       s->acceptor = j;
     }
@@ -1673,7 +1706,7 @@ int32_t nish_uring_open(struct nish_uring_set **out, int32_t listener, const str
     free(s);
     return rc;
   }
-  int rc = ur_add_ring(s);
+  int rc = ur_add_ring(s, 1);
   if (rc < 0) {
     close(s->ep);
     free(s->rings);
@@ -2290,7 +2323,7 @@ int32_t nish_uring_reserve(struct nish_uring_set *s, int32_t conns) {
   int64_t want = ((int64_t)conns + s->slots - 1) / s->slots;
   if (want > s->rings_max) return -ENOSPC;
   while (s->nrings < want) {
-    int rc = ur_add_ring(s);
+    int rc = ur_add_ring(s, 1);
     if (rc < 0) return rc;
   }
   for (int64_t i = 0; i < want; i++) {

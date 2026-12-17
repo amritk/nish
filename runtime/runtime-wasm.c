@@ -16,6 +16,31 @@
 #include <stddef.h>
 #include <stdint.h>
 
+/* ---- compiler-rt's `__multi3`, the low 128 bits of a 128-bit product.
+ * LLVM calls it on wasm32 for an overflow-checked i64 multiply
+ * (`llvm.smul.with.overflow.i64`), an i128 multiply, and a high product of
+ * four 32x32 ones it folds back into one, and the wasm links carry no
+ * compiler-rt. scripts/build.sh compiles this alone, with
+ * NISH_WASM_MULTI3_ONLY, and links it as an archive member is linked: only
+ * into a module that calls it, so the rest of the file is left out of that
+ * build and this out of every other. The low 64 bits of `a * b` and their
+ * carry come from four 32x32->64 products, as runtime-text.c's
+ * `nish_umul128` builds them; the cross terms `al * bh + ah * bl` reach only
+ * the high word, mod 2^64. No i128 multiply is written here: it would call
+ * this function. tests/run.js's `wasm-multi3` checks the products. */
+#ifdef NISH_WASM_MULTI3_ONLY
+__int128 __multi3(__int128 a, __int128 b) {
+  uint64_t al = (uint64_t)a, ah = (uint64_t)((unsigned __int128)a >> 64);
+  uint64_t bl = (uint64_t)b, bh = (uint64_t)((unsigned __int128)b >> 64);
+  uint64_t a0 = (uint32_t)al, a1 = al >> 32, b0 = (uint32_t)bl, b1 = bl >> 32;
+  uint64_t p00 = a0 * b0, p01 = a0 * b1, p10 = a1 * b0, p11 = a1 * b1;
+  uint64_t mid = (p00 >> 32) + (uint32_t)p01 + (uint32_t)p10;
+  uint64_t lo = (mid << 32) | (uint32_t)p00;
+  uint64_t hi = p11 + (p01 >> 32) + (p10 >> 32) + (mid >> 32) + al * bh + ah * bl;
+  return (__int128)(((unsigned __int128)hi << 64) | lo);
+}
+#else
+
 /* Thread-local storage for the arena (WP20 T0), mirroring runtime.c and
  * nish.h so the three definitions of this macro cannot drift. Built with
  * `--threads` alone (no NISH_WASM_THREADS) the module still has one thread:
@@ -1010,3 +1035,4 @@ double nish_trunc(double x) { return __builtin_trunc(x); }
 double floor(double x) { return __builtin_floor(x); }
 double ceil(double x) { return __builtin_ceil(x); }
 double trunc(double x) { return __builtin_trunc(x); }
+#endif /* NISH_WASM_MULTI3_ONLY */
