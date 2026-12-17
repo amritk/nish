@@ -153,7 +153,7 @@ every default.
 | Stage | Owns |
 | --- | --- |
 | s1-sqlite-hit-paths | `runtime/sqlite/nish-sqlite.c`, `docs/sqlite-cursor.md`, `docs/security/sqlite.md`, `tests/link/std_sqlite_cursor*/**` |
-| s2-module-result-arms | `src/types.ts`, `src/emit-result.ts`, `src/emit-*.ts` (Result pack/unpack sites only), `docs/wp17-result-abi.md`, `docs/IR_COOKBOOK.md` and `docs/cookbook/**` (generated), `tests/cases/res_*`, `tests/self/goldens/checked/**`, `tests/differential/goldens/**` (generated) |
+| s2-module-result-arms | `src/types.ts`, `src/emit-result.ts`, `src/emit-*.ts` (Result pack/unpack sites only), `docs/wp17-result-abi.md`, `docs/IR_COOKBOOK.md` and `docs/cookbook/**` (generated), `tests/cases/res_*`, `tests/self/goldens/checked/**`, `tests/differential/goldens/**` (generated), `tests/cases/*.ll`, `tests/ir/**` and `tests/link/*/*.ll` (IR goldens a Result ABI change moves; amended after PR #3301 hit four) |
 | s3-net-call-profile | `runtime/runtime-uring.c`, `runtime/runtime-net.c`, `bench/http-server-ring/**`, `docs/security/net-uring.md`, `docs/security/runtime.md` (the records whose scope names those files) |
 
 **Shared (append-only)**, each stage its own entries only: `tests/run.js`,
