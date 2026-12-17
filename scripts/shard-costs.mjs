@@ -297,6 +297,7 @@ const RECOGNIZERS = {
   netUnix: /^net_unix: /,
   netMss: /^net_mss: /,
   fileWasi: /^((file_\w+|mem_file_stream_flat): the `--profile wasi`|skipped: file_: no WASI sysroot)/,
+  fnrefWasi: /^(skipped: )?fnref_generic_alias: (the `--profile wasi` build|no WASI sysroot)/,
   fnref: /^fnref/,
   netTlsTcp: /^net_tls_tcp: /,
   http2: /^net_http2_cleartext: /,

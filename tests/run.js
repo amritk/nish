@@ -2074,6 +2074,7 @@ const DEALT_SECTIONS = {
     name: "the file_ programs under --profile wasi",
     selected: !only || "file_".includes(only) || only.startsWith("file_") || "wasi".includes(only),
   },
+  fnrefWasi: { name: "fnref_generic_alias under --profile wasi", selected: selects("fnref_generic_alias", "wasi") },
   fnref: { name: "the fnref section", selected: selects("fnref", "fnref_debug_check") },
   netTlsTcp: { name: "the net_tls_tcp section", selected: selects("net_tls_tcp") },
   http2: { name: "the net_http2_cleartext section", selected: selects("net_http2_cleartext") },
@@ -4399,6 +4400,41 @@ if (dealtHere("fileWasi")) {
   } else {
     skip(
       `skipped: file_: no WASI sysroot${has("wasm-ld") ? "" : " and no wasm-ld"} (set WASI_SYSROOT): the wasi builds of the file-window cases are not run`
+    )
+  }
+}
+
+// A generic function-type alias instantiated at each use (WP93) runs on
+// wasm32 as it does natively: the case's own .out, so a wasm32 regression in
+// how an alias-typed parameter is stored or called is red in the wasi shard.
+if (dealtHere("fnrefWasi")) {
+  if (WASI_SYSROOT && has("wasm-ld")) {
+    const dir = path.join(buildDir, "fnref-wasi")
+    fs.rmSync(dir, { recursive: true, force: true })
+    fs.mkdirSync(dir, { recursive: true })
+    const module = path.join(dir, "fnref_generic_alias.wasm")
+    const source = path.join(casesDir, "fnref_generic_alias.ts")
+    const built = spawnNish([source, "-o", dir + path.sep, "--link", module, "--profile", "wasi"], {
+      cwd: root,
+      encoding: "utf8",
+    })
+    const ran =
+      built.status === 0
+        ? spawnSync("node", ["--no-warnings", "examples/wasi-host.mjs", module], {
+            cwd: root,
+            encoding: "utf8",
+            timeout: 60000,
+          })
+        : built
+    const want = fs.readFileSync(path.join(casesDir, "fnref_generic_alias.out"), "utf8")
+    check(
+      `fnref_generic_alias: the \`--profile wasi\` build (sysroot ${WASI_SYSROOT}) prints its .out`,
+      ran.status === 0 && ran.stdout.trim() === want.trim(),
+      shown(ran)
+    )
+  } else {
+    skip(
+      `skipped: fnref_generic_alias: no WASI sysroot${has("wasm-ld") ? "" : " and no wasm-ld"} (set WASI_SYSROOT): its wasi build is not run`
     )
   }
 }

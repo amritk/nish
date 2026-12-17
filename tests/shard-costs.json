@@ -9,6 +9,7 @@
   "h1Between": 8,
   "netMss": 1,
   "fileWasi": 6,
+  "fnrefWasi": 1,
   "fnref": 15,
   "netTlsTcp": 15,
   "http2": 2,
