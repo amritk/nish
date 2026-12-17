@@ -49,7 +49,7 @@ export const INTERNAL: string = "NL0003"
  * @public Number of rules that carry a code. Nothing in the compiler reads it;
  * `scripts/gen-diagnostic-codes.mjs --check` holds it to the tables' length.
  */
-export const RULE_COUNT: i32 = 1068
+export const RULE_COUNT: i32 = 1074
 
 /**
  * Fragment, code, fragment, code -- flat because the language has no tuple, and
@@ -291,6 +291,8 @@ const diagnosticRules = (): string[] => [
   "NL2486",
   " cannot hold a function reference as its value: a `Map` value is not yet a place whose functions the compiler tracks; keep the references in an array and store the index in the map",
   "NL2738",
+  ", and a callback a declared C function takes is never null, and its parameters are scalars or `CPtr` and its result one or `void`, which is all C passes a function pointer it calls",
+  "NL2882",
   "` holds a `Secret` field and is made only by `new`: its constructor is the one place that field is set, from `secret(v)`, so an object literal or a decoded document cannot build it",
   "NL2545",
   "`, whose other variants are unwrapped: a decoder picks a union's variant either by the JSON kind of its value or by its tag key, so every variant of a union is unwrapped or none is",
@@ -341,6 +343,8 @@ const diagnosticRules = (): string[] => [
   "NL2703",
   "` runs captures nothing: a capture it could write through would be a channel out of it that its result type does not name; pass the value as `exposeWith`'s argument instead",
   "NL2589",
+  "` is given the address of the function named at the call, so a reference held in a variable or computed by an expression cannot be its callback; name the function itself",
+  "NL2881",
   "`, which could be the array `parallelMapInto` is writing: another thread would be writing it while this one reads, so `dst` may not be reachable from an element of `src`",
   "NL2347",
   '`CountedBy` takes a buffer of `u8`, `u16`, `u32`, `i32` or `f32`, readonly or not, and the name of its count parameter as a string literal, e.g. `CountedBy<u8[], "len">`',
@@ -417,6 +421,8 @@ const diagnosticRules = (): string[] => [
   "NL1066",
   "` that can reach the end of its block neither wiped nor returned: a `Secret` leaves the function that made it returned or wiped, on every path, so `wipe(",
   "NL2441",
+  "`: C calls a callback with the arguments it passes and nothing else, so a callback has no environment; pass what it needs through C's own context pointer",
+  "NL2878",
   "--emit-ts cannot write readable or writable from nish:async: Node has no wait on a descriptor's readiness that a task can await; keep the program native",
   "NL4017",
   "` is generic, and a generic class cannot implement `Compact` in this version: its links would stay full pointers; drop the type parameters or the marker",
@@ -555,6 +561,8 @@ const diagnosticRules = (): string[] => [
   "NL2661",
   ", and this analysis cannot see what it does with memory, so nothing proves that what the block allocated is gone when it releases",
   "NL2425",
+  "` as a callback: C is given the address of a top-level function named at the call, so declare the arrow as a function and name it",
+  "NL2877",
   "` field is one object, written once, whose keys are `noPanic`, `capabilities`, `host`, `compat` and `netRings`, each written once",
   "NL3036",
   "` is `async`: a call to it is awaited where it is made (`await`), or handed to `spawn` or `awaitAll` — a promise is never a value",
@@ -585,6 +593,8 @@ const diagnosticRules = (): string[] => [
   "NL2604",
   "` is a `declare class`, which C lays out with a pointer-wide slot per link, so it cannot implement `Compact`; drop the marker",
   "NL2795",
+  "` is generic or takes a function parameter, so it has a body for each instantiation and no one address for `declare function ",
+  "NL2880",
   ": a C type's size differs between the two data models, so regenerate the module with `nish c-import --target` for this build",
   "NL3062",
   "` is assigned again while the `Secret` it holds is neither wiped nor returned, and that secret would be lost unwiped: `wipe(",
@@ -801,6 +811,8 @@ const diagnosticRules = (): string[] => [
   "NL3035",
   "` is not valid UTF-8: a string enum's values are written to and matched against JSON, which is UTF-8",
   "NL2787",
+  "` takes a callback C calls with its own arguments, which have no receiver: name a top-level function",
+  "NL2879",
   "`case` label must be an integer literal or a module constant (LLVM's `switch` table holds constants)",
   "NL2123",
   "A nested destructuring pattern is not supported; bind the inner value to a name and destructure that",

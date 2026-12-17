@@ -1,0 +1,48 @@
+// WP66 S6: a top-level function named at a call of a `declare function` is a
+// C function pointer. C (`c_callback.c`) calls each one while the registering
+// call runs: a void callback, ones that answer an `i32`, an `f64` and a
+// `boolean`, a callback that registers another, and one handed a `CPtr`.
+declare function cb_each(n: i32, f: (i: i32) => void): void
+declare function cb_fold(n: i32, f: (acc: i32, i: i32) => i32): i32
+declare function cb_scale(x: f64, f: (x: f64) => f64): f64
+declare function cb_count(n: i32, keep: (i: i32) => boolean): i32
+declare function cb_with_box(f: (box: CPtr | null) => i32): i32
+
+let seen: i32 = 0
+
+function visit(i: i32): void {
+  seen = seen + i
+}
+
+function add(acc: i32, i: i32): i32 {
+  return acc + i * i
+}
+
+function half(x: f64): f64 {
+  return x / 2.0
+}
+
+function even(i: i32): boolean {
+  return i % 2 === 0
+}
+
+function nested(i: i32): void {
+  cb_each(i, visit)
+}
+
+function readBox(box: CPtr | null): i32 {
+  return box === null ? -1 : 1
+}
+
+export const run = (): i32 => {
+  cb_each(4, visit)
+  console.log(`each: ${seen}`)
+  console.log(`fold: ${cb_fold(4, add)}`)
+  console.log(`scale: ${cb_scale(9.0, half)}`)
+  console.log(`count: ${cb_count(10, even)}`)
+  seen = 0
+  cb_each(4, nested)
+  console.log(`nested: ${seen}`)
+  console.log(`box: ${cb_with_box(readBox)}`)
+  return 0
+}

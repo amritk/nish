@@ -50,11 +50,13 @@ import {
   isHostType,
   isNumeric,
   K_ARRAY,
+  T_CPTR,
   T_ERROR,
   T_I32,
   T_STRING,
   T_U64,
   T_VOID,
+  TypeTable,
 } from "./types"
 
 /** Symbol the entry module's `export function main` is emitted under. */
@@ -90,8 +92,9 @@ export const collectParams = (
     // WP29: a function-typed parameter is resolved at each call rather than
     // here — it names a callee, not a type — so it takes its position and no
     // more. Only a top-level function may have one; everywhere else the
-    // parameter is refused by what it belongs to.
-    if (isFunctionParameter(param)) {
+    // parameter is refused by what it belongs to. A `declare function`'s is
+    // a C function pointer, a type like any other (WP66 S6), resolved below.
+    if (isFunctionParameter(param) && !foreign) {
       if ((param.flags & (FLAG_DEFAULT | FLAG_REST)) !== 0 && (param.flags & FLAG_SIGNATURE) !== 0) {
         // Reported, and the parameter kept, so the signature still lines up
         // with the arguments each call is matched against.
@@ -105,9 +108,8 @@ export const collectParams = (
       // record; no other method of `nish/sqlite` may.
       const recordReader =
         isSqliteSource(ctx.program) && sig.role === ROLE_METHOD && sig.decl.children[0].text === "withRecord"
-      if ((owner >= 0 && !isThreadsSource(ctx.program) && !recordReader) || foreign) {
-        const what = foreign ? "a `declare function`" : "a method or a constructor"
-        ctx.error(param.children[1], functionTypeHereMessage(name, what))
+      if (owner >= 0 && !isThreadsSource(ctx.program) && !recordReader) {
+        ctx.error(param.children[1], functionTypeHereMessage(name, "a method or a constructor"))
         continue
       }
       if (sig.paramNames.indexOf(name) >= 0) {
@@ -171,7 +173,16 @@ export const collectParams = (
       continue
     }
     if (!foreign) {
-      rejectForeignPointer(ctx, type, "a parameter of a function this program defines", param.children[1])
+      // WP66 S6: a `CPtr` reaches a top-level function only from C, so one
+      // the program registers as a C callback may take it; whether this one
+      // is registered is known once the bodies are checked, so the refusal
+      // waits for `reportCPtrParams`.
+      if (owner < 0 && !sig.exported && ctx.table.stripNull(type) === T_CPTR) {
+        ctx.program.cptrParamSigs.push(sig)
+        ctx.program.cptrParamNodes.push(param.children[1])
+      } else {
+        rejectForeignPointer(ctx, type, "a parameter of a function this program defines", param.children[1])
+      }
       rejectOpaque(ctx, type, "a parameter of a function this program defines", param.children[1])
     }
     // A mask has no layout a header, a `.d.ts` or a class describes (`simd.ts`).
@@ -692,6 +703,20 @@ const refuseHostParameter = (ctx: CheckContext, sig: FunctionSig, decl: Node, na
 }
 
 /**
+ * WP66 S6: whether the function type `type` is one C can call through a
+ * pointer: every parameter a scalar or a `CPtr`, nullable or not, and the
+ * result one of those or `void`.
+ */
+const isCallbackSignature = (table: TypeTable, type: i32): boolean => {
+  for (const param of table.fnRefParamsOf(type)) {
+    if (param === T_VOID || !isForeignType(table, param)) {
+      return false
+    }
+  }
+  return isForeignType(table, table.fnRefResultOf(type))
+}
+
+/**
  * The rules a `declare function` adds (WP27 S1, widened by S2, S3.1 and S3.2):
  * no body, a scalar or a `CPtr` in every position, and a `string` or
  * `string | null` as a parameter or as the result. WP89 S3b lets one be
@@ -780,6 +805,16 @@ const checkForeignSignature = (ctx: CheckContext, sig: FunctionSig, decl: Node, 
     } else if (bare >= 0 && ctx.table.kindOf(bare) === K_ARRAY) {
       rule =
         "the only arrays a declared C function takes are of `u8`, `u16`, `u32`, `i32` or `f32`, readonly or not, whose elements have one layout on every target"
+    } else if (bare >= 0 && ctx.table.isFnRef(bare)) {
+      // WP66 S6: a C function pointer, given the C entry of a top-level
+      // function named at each call (`checkCallbackArgument` in
+      // `src/fnrefs.ts`). C passes and takes its values as machine words, so
+      // the signature holds what one register carries; a null is C's to pass
+      // and never this program's, so the type is not nullable.
+      if (bare !== sig.paramTypes[i] || !isCallbackSignature(ctx.table, bare)) {
+        rule =
+          "a callback a declared C function takes is never null, and its parameters are scalars or `CPtr` and its result one or `void`, which is all C passes a function pointer it calls"
+      }
     } else if (!isForeignType(ctx.table, sig.paramTypes[i])) {
       // S3.3: `CPtr | null` passes, because the call site is where a null is
       // held to the literal one (`refuseForeignNullable` in `expressions.ts`,
@@ -1098,4 +1133,19 @@ export const collectImports = (ctx: CheckContext, decl: Node): void => {
 /** A default import, `import d from` or `import { default as d } from`, naming the spelling that works (NL2190). */
 const refuseDefaultImport = (ctx: CheckContext, at: Node, name: string, specifier: string): void => {
   ctx.error(at, `Default imports are not supported; use \`import { ${name} } from "${specifier}"\``)
+}
+
+/**
+ * Refuses the `CPtr` parameters `collectParams` held back, on every function
+ * of the module being checked that no call of a `declare function` registered
+ * as a C callback (WP66 S6). A function is registered only where it is named,
+ * which is its own module, since an exported one keeps the refusal.
+ */
+export const reportCPtrParams = (ctx: CheckContext): void => {
+  const sigs = ctx.program.cptrParamSigs
+  for (let i = 0; i < sigs.length; i++) {
+    if (!sigs[i].callback && sigs[i].definedIn(ctx.program.source)) {
+      rejectForeignPointer(ctx, T_CPTR, "a parameter of a function this program defines", ctx.program.cptrParamNodes[i])
+    }
+  }
 }

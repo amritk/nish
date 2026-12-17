@@ -148,6 +148,13 @@ export class FunctionSig {
    */
   refHidden: boolean
   /**
+   * WP66 S6: a function some call names as a callback of a `declare function`
+   * (`checkCallbackArgument` in `src/fnrefs.ts`). C calls it through the
+   * entry its module defines beside it, which holds the call to the thread and
+   * the call that registered it; it is `hidden` too, as C is a caller no pass sees.
+   */
+  callback: boolean
+  /**
    * WP51: a dispatcher, `$ref.<S>.<place>`, which the checker generates for
    * every place a call reads a reference from (§2.3). It is artificial: no
    * line of the program is its own.
@@ -429,6 +436,7 @@ export class FunctionSig {
     this.lifted = false
     this.refTag = 0
     this.refHidden = false
+    this.callback = false
     this.dispatcher = false
     this.refMembers = []
     this.refPlace = -1
@@ -2270,6 +2278,16 @@ export class CheckedProgram {
    */
   refCalls: Node[]
   refCallTables: (FunctionSig | null)[][]
+  /**
+   * WP66 S6: every argument this module's calls give a `declare function` as
+   * a callback, the top-level function named there, and beside it the function
+   * it names. The emitter passes that function's C entry for it.
+   */
+  callbackArgs: Node[]
+  callbackFns: FunctionSig[]
+  /** `CPtr` parameters refused unless their function is a C callback (WP66 S6). */
+  cptrParamSigs: FunctionSig[]
+  cptrParamNodes: Node[]
   /** WP51: beside each of `refCalls`, the reference type it calls through. */
   refCallTypes: i32[]
   /**
@@ -2512,6 +2530,10 @@ export class CheckedProgram {
     this.nodeCallees = new Array<FunctionSig | null>(nodeCount)
     this.nodeFnRefs = new Array<FunctionSig | null>(nodeCount)
     this.refCalls = []
+    this.callbackArgs = []
+    this.callbackFns = []
+    this.cptrParamSigs = []
+    this.cptrParamNodes = []
     this.refCallTables = []
     this.refCallTypes = []
     this.refSites = []

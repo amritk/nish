@@ -1,0 +1,1 @@
+{"file":"tests/link/c_callback_reject_generic/main.ts","line":8,"column":14,"endLine":8,"endColumn":19,"severity":"error","code":"NL2880","doc":"docs/reference/diagnostics/nl2xxx.md#nl2880","message":"`visit` is generic or takes a function parameter, so it has a body for each instantiation and no one address for `declare function cb_each` to call: name a function with one body"}
