@@ -13975,7 +13975,10 @@ if (dealtHere("bench") && (!only || "bench: the twins' reading".includes(only)))
   }
 }
 
-if (dealtHere("bench") && (!only || "json-compare".includes(only) || "bench".includes(only))) {
+if (
+  dealtHere("bench") &&
+  (!only || "json-compare".includes(only) || "bench".includes(only) || "par-json-lines".includes(only))
+) {
   // The order a round runs its implementations in, over the rounds run.mjs
   // runs by default: each case's count rounded up to a multiple of 2n, over
   // which every implementation takes every position equally often and Nish
@@ -14133,7 +14136,7 @@ if (dealtHere("bench") && (!only || "json-compare".includes(only) || "bench".inc
       "--compiler",
       path.relative(root, NISH),
       "--n",
-      "par-compute=4096,par-alloc=4096,par-nbody=16,par-short=64,par-regions=2,par-histogram=2,par-histogram-atomic=2,par-heavy=4096,par-heavy-fold=4096,par-heavy4=4096,par-scale=4096,par-single=4096",
+      "par-compute=4096,par-alloc=4096,par-nbody=16,par-short=64,par-regions=2,par-histogram=2,par-histogram-atomic=2,par-heavy=4096,par-heavy-fold=4096,par-heavy4=4096,par-scale=4096,par-single=4096,par-json-lines=4096",
       "--no-rayon",
       "--twin-runs",
       "1",
@@ -14159,6 +14162,14 @@ if (dealtHere("bench") && (!only || "json-compare".includes(only) || "bench".inc
         parSection.includes("| par-regions |") &&
         parSection.includes("`node bench/run.mjs --only par`"),
       parRun.status === 0 ? parText : `${parRun.stdout}${parRun.stderr}`
+    )
+    // The harness exits 1 when a kernel's loop and map print different
+    // checksums, so a row means bench/par-json-lines.ts decoded the same
+    // records to the same sum both ways.
+    check(
+      "bench: `--only par` writes the par-json-lines row, its loop and map printing one checksum",
+      parRun.status === 0 && parSection.includes("| par-json-lines |"),
+      parRun.status === 0 ? parSection : `${parRun.stdout}${parRun.stderr}`
     )
     // The report the check builds has no twins' table, so the first run that
     // measures one puts it under the data-parallel table, once; and a run
