@@ -164,9 +164,12 @@ assembly, so the shorter `shl`/`or` IR stayed (`src/emit-result.ts`).
 A non-exported function takes and answers a by-value `Result` in a private
 shape, on exactly the condition that gives it `internal` linkage: `privateAbi`
 in `src/emit-result.ts` is `strictExports && !exported`, so
-`--no-strict-exports` turns it off with the linkage, a cross-module call is
-always packed, and the interop generators, which see exported functions only,
-are untouched.
+`--no-strict-exports` turns it off with the linkage, and the interop
+generators, which see exported functions only, are untouched. A cross-module
+call was then always packed; since #3293 only an `ABI_HOST` boundary (a
+header, napi, a wasm module export, a foreign function, `--no-strict-exports`)
+packs, and a `std/` or Nish-only export takes the arms too
+([below](#the-module-abi-takes-the-arms-too-3293)).
 
 - **Half one: the tag leaves the word**, `{ i1, i32 }` (rustc's `ScalarPair`).
   `bench/result` went from 650 ms to **464 ms**, level with C's 444, and no

@@ -7,8 +7,9 @@
 // its exports to a host (`--emit-header`, `--emit-napi`, a wasm module) keeps
 // the packed `i64`; `res_export` is compiled that way in the WP17 interop
 // block, which checks the sidecar's IR still packs. Each route a value takes
-// is exercised: a direct call, a parameter, a function value handed
-// on, a private caller that relays the value, and a method, and the `false` arm and a negative error survive the round trip.
+// is exercised: a direct call, a parameter, a function value handed on, a
+// private caller that relays the value, and a method. The `false` arm and a
+// negative error survive the round trip.
 
 export const probe = (n: i32): Result<boolean, i32> => {
   if (n < 0) {
