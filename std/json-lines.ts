@@ -46,10 +46,10 @@
  *
  * as docs/guide/using-nish/json-lines.md shows in full.
  *
- * **Panics.** `jsonLineSpans` keeps no unproven panic site, so a
- * `--deny-panics` caller of it alone builds (tests/link/std_json_lines_deny_panics).
- * `jsonLinesCheck` runs on `nish/threads`, whose own panic sites mean its
- * callers build with `--allow-panics`, as every `nish/threads` caller does.
+ * **Panics.** `jsonLineSpans` keeps no unproven panic site, and
+ * `jsonLinesCheck`'s `parallelMap` reaches only the sites `nish/threads`
+ * keeps, so a `--deny-panics` caller of both builds
+ * (tests/link/std_json_lines_deny_panics).
  *
  * **What a call costs.** `jsonLineSpans` allocates the answer, two `i32`s a
  * record. `jsonLinesCheck` allocates the answer, one `i32` a record, and each

@@ -25,14 +25,10 @@ nesting, 256 bytes of number, 1 MiB of string), so a malformed record answers
 its code and the others are checked as before. The answer is the same at any
 thread count, and on `wasm32`, which runs the work serially.
 
-The examples on this page build with
-[`--allow-panics`](cli.md#asking-what-a-program-can-do): `jsonLinesCheck`
-and `parallelFrom` run on [`nish/threads`](threads.md), which keeps panic
-sites no proof removes yet. A program that calls only `jsonLineSpans` builds
-without the flag, under `--deny-panics` too.
+A program that calls only `jsonLineSpans` and `jsonLinesCheck` builds as it
+stands, under `--deny-panics` too.
 
-<!-- allow-panics: calls `std/threads.ts` code that keeps panic sites no proof removes yet -->
-<!-- nish:ok --allow-panics -->
+<!-- nish:ok -->
 ```ts
 import { jsonLineSpans, jsonLinesCheck } from "nish/json-lines";
 import { JSON_TOK_ERR_SYNTAX } from "nish/json-tokenizer";
