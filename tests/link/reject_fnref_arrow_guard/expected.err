@@ -1,1 +1,1 @@
-main.ts:9:19: error: `(g) => ...` takes a `MutexGuard`: a guard is handed only to a function named at the call, so a function reference cannot name it; call the helper by name
+main.ts:9:20: error: `(g) => ...` takes a `MutexGuard`: a guard is handed only to a function named at the call, so a function reference cannot name it; call the helper by name
