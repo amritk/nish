@@ -36,8 +36,8 @@
  * Nothing here runs under a wasm32 build: it reaches the network and reads file
  * owners. The record of what it defends against is `docs/security/release.md`.
  */
-import { FetchSyncClient, HttpOptions, HttpRequest, HttpResponse } from "./net/fetch"
-import { split } from "./text"
+import { FetchSyncClient, HttpOptions, HttpRequest, HttpResponse } from "nish/net/fetch"
+import { split } from "nish/text"
 
 /**
  * A parsed semantic version. `pre` is the prerelease after the `-`, empty for a
