@@ -1214,7 +1214,7 @@ export class Router {
         cuts = cuts & 65534
       }
       while (cuts !== 0) {
-        const cut: i32 = block + toI32(Math.ctz32(cuts))
+        const cut: i32 = block + (toI32(Math.ctz32(cuts)) & 15)
         this.span(segments, keep, start, cut)
         segments = segments + 1
         start = cut + 1
@@ -1236,8 +1236,8 @@ export class Router {
       block += 16
     }
     if (end < 0) {
-      // The rest a byte at a time, hashed as the blocks are.
-      let word: u32 = 0
+      // The rest a byte at a time, scanned first and then hashed four bytes
+      // to a word as the blocks are, so the scan does no hashing of its own.
       end = block
       while (end < tEnd) {
         const c: i32 = toI32(target[end])
@@ -1249,13 +1249,21 @@ export class Router {
           segments = segments + 1
           start = end + 1
         }
-        const k: i32 = end - block
-        word = word | (toU32(c) << toU32((k & 3) << 3))
-        if ((k & 3) === 3) {
-          hash = routerHashWord(hash, word)
-          word = 0
-        }
         end += 1
+      }
+      let at: i32 = block
+      while (at < end - 3) {
+        const low: u32 = toU32(target[at]) | (toU32(target[at + 1]) << toU32(8))
+        const high: u32 = (toU32(target[at + 2]) << toU32(16)) | (toU32(target[at + 3]) << toU32(24))
+        hash = routerHashWord(hash, low | high)
+        at += 4
+      }
+      let word: u32 = 0
+      let shift: u32 = 0
+      while (at < end) {
+        word = word | (toU32(target[at]) << shift)
+        shift = shift + toU32(8)
+        at += 1
       }
       hash = routerHashTail(hash, word, end - block)
     }
