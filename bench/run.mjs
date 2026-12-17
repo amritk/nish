@@ -176,6 +176,10 @@ const PARALLEL = [
     what: "a string formatted and summed per element, 2^22 elements; the body allocates (NL9012)",
   },
   {
+    name: "par-json-lines",
+    what: "NDJSON records found by `jsonLineSpans`, each decoded into a class by a `JsonDecoder` in the caller's own `parallelFrom`, 400,000 records; the body allocates (NL9012)",
+  },
+  {
     name: "par-nbody",
     what: "n-body partitioned: 1024 bodies, 16 steps, one map of 3n probes per step",
     twins: true,

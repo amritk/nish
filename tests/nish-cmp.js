@@ -32253,6 +32253,12 @@ const DECLARED = [
     changelog: "nish/json-lines",
     why: "the program imports nish/json-lines, which is new in this release, so the seed's standard library has no such module and refuses it",
   },
+  {
+    program: "bench/par-json-lines.ts",
+    file: "exit",
+    changelog: "nish/json-lines",
+    why: "the program imports nish/json-lines, which is new in this release, so the seed's standard library has no such module and refuses it",
+  },
   // WP88 S7: std/release.ts imports its modules by package, not by relative path.
   ...[
     ["tests/link/std_release_deny_panics/main.ts", "bytes.ll", "a case new in this change: the reference reads its own std/release.ts, whose relative imports make the fetch and text modules this program's package, so their modules are named and their symbols spelled as the program's, and its bindings export their functions; the candidate keeps them the nish package's"],
