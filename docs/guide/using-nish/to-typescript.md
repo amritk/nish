@@ -103,7 +103,9 @@ What `tsc` cannot refuse is arithmetic on a handle or an `as` cast.
 the kinds of module that are refused (C functions, NL4010; signals and
 `nish:net`, NL4011; a compound assignment whose index would run twice,
 NL4012; a generic whose instances need different code, NL4013, or that no
-instance reaches and whose body copies or zero-fills an element, NL4014; a
+instance reaches and whose body copies or zero-fills an element, NL4014,
+though `new Array<T>(0)` and a pushed literal such as `"seen"` are no such
+choice; a
 module that imports `nish:region`, whose regions the TypeScript runtime does
 not answer yet, NL4015).
 

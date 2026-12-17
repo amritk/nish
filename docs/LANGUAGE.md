@@ -17938,7 +17938,12 @@ by the caller.
   builtin call included (NL4014, `tests/emit-ts/refused/uncalled-zero.ts`,
   `uncalled-copy.ts`, `uncalled-ctor-zero.ts`, `uncalled-field-zero.ts`,
   `uncalled-wide-zero.ts`); in the standard library the same body is a stub,
-  without a warning, and the program is written. The sixth is a module that
+  without a warning, and the program is written. A body that every instance
+  would write alike is not refused: `new Array<T>(0)`, whose length is the
+  literal `0`, has no slot to fill, and a pushed or stored literal that is no
+  record (a number, a string, a boolean or `null`) is stored as it is
+  whatever `T` is (`tests/emit-ts/records/uncalled-empty.ts`); what else in
+  the body needs a type still makes it a stub. The sixth is a module that
   imports `nish:region`, whose regions the runtime the output imports
   (`nish/runtime`) does not answer yet, though a program run under Node as it
   is written does (NL4015, `reject_emit_ts_region`); keep it native.
