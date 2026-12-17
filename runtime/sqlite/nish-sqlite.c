@@ -1776,6 +1776,22 @@ static int32_t unlocked_cursor_previous(nishsqlite_cursor *cur) {
   return stepped(cur, sqlite3BtreePrevious(cur->bt, 0));
 }
 
+/* The full seek, apart: its `res` has its address taken, which would give
+ * every caller a stack canary and a frame, the cached-key answer included. */
+static __attribute__((noinline)) int32_t seek_rowid_descend(nishsqlite_cursor *cur, int64_t rowid) {
+  int res = -1;
+  int rc = sqlite3BtreeTableMoveto(cur->bt, rowid, 0, &res);
+  return moved(cur, rc, res == 0);
+}
+
+/* The step back, apart too: its two calls keep the cursor and the rowid in
+ * callee-saved registers, which the cached-key answer has no need to save. */
+static __attribute__((noinline)) int32_t seek_rowid_back(nishsqlite_cursor *cur, int64_t rowid) {
+  int rc = sqlite3BtreePrevious(cur->bt, 0);
+  if (rc == SQLITE_OK && sqlite3BtreeIntegerKey(cur->bt) == rowid) return moved(cur, rc, 1);
+  return seek_rowid_descend(cur, rowid);
+}
+
 /* Moves a table cursor to the row `rowid`: 1 when it is there, 0 when not.
  * An index cursor is SQLITE_MISUSE.
  *
@@ -1793,22 +1809,6 @@ static int32_t unlocked_cursor_previous(nishsqlite_cursor *cur) {
  * the cursor's own leaf first, as `countRange` makes, was measured twice and
  * not kept: it slowed far seeks (docs/sqlite-cursor.md, "What a seek costs,
  * and what was tried"). */
-/* The full seek, apart: its `res` has its address taken, which would give
- * every caller a stack canary and a frame, the cached-key answer included. */
-static __attribute__((noinline)) int32_t seek_rowid_descend(nishsqlite_cursor *cur, int64_t rowid) {
-  int res = -1;
-  int rc = sqlite3BtreeTableMoveto(cur->bt, rowid, 0, &res);
-  return moved(cur, rc, res == 0);
-}
-
-/* The step back, apart too: its two calls keep the cursor and the rowid in
- * callee-saved registers, which the cached-key answer has no need to save. */
-static __attribute__((noinline)) int32_t seek_rowid_back(nishsqlite_cursor *cur, int64_t rowid) {
-  int rc = sqlite3BtreePrevious(cur->bt, 0);
-  if (rc == SQLITE_OK && sqlite3BtreeIntegerKey(cur->bt) == rowid) return moved(cur, rc, 1);
-  return seek_rowid_descend(cur, rowid);
-}
-
 static int32_t unlocked_cursor_seek_rowid(nishsqlite_cursor *cur, int64_t rowid) {
   if (cur == NULL || cur->is_index) return -SQLITE_MISUSE;
   BtCursor *bt = cur->bt;

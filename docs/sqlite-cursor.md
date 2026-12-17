@@ -259,9 +259,9 @@ anything other than a plain read runs:
 
 Since every route that ends the read invalidates as it does so, a cursor whose
 slot is live is inside its read. A cursor call therefore checks one thing: that
-its handle names a live slot (`cursor_of`: one compare with the handle the
-thread found last, and on a miss `slot_of`, an index and a generation compare;
-[the hot path](#the-hot-path)). It
+its handle names a live slot (one compare with the handle the thread found
+last, and on a miss `cursor_refresh`'s full slot check, an index and a
+generation compare; [the hot path](#the-hot-path)). It
 reads no transaction state. A handle carried to another thread under
 `--threads` indexes that thread's own table: it names that thread's cursor of
 the same index and generation if there is one (a thread's first cursor has the
@@ -613,10 +613,13 @@ A cursor call answers for its handle with one compare and one load when the
 handle is the one the thread's last call named. The adapter keeps, per thread
 (`NISH_TLS`, `_Thread_local` under `--threads`), the last handle a lookup
 answered and its cursor object (`nishsqlite_last_h`, `nishsqlite_last_cur`).
-`cursor_of` compares the handle with the first and returns the second, and on
-a miss `cursor_lookup` makes the full slot check (index, live slot,
-generation) and fills the pair only when that check finds the cursor. An open
-fills it too, with the handle and cursor it has just made, so the program's
+Each cursor entry (`NISH_SQLITE_CURSOR_ENTRY`) compares the handle with the
+first and loads the second, and on a miss its cold `<name>_miss` calls
+`cursor_refresh`, which makes the full slot check (index, live slot,
+generation) and fills the pair only when that check finds the cursor, then
+runs the entry again. Only `close` and `nishsqlite_cursor_lend` still go
+through the base `cursor_of` and `cursor_lookup`, which make the same check.
+An open fills it too, with the handle and cursor it has just made, so the program's
 next call, most often on the cursor it opened, compares and loads. The pair
 holds nothing else. Every place a cursor slot goes back, `unlocked_cursor_close`
 and `cursors_invalidate` (`endRead`, `exec`, a writing `step`, the authorizer
@@ -829,9 +832,12 @@ Measured and dropped, each against the same micro:
 - `close` through the entry macro: a close forgets the cached pair, so the
   next close in `bench/sqlite`'s `open-close` misses, and the refresh and
   second run of the entry cost 670 instructions an open and close against
-  base's 628. `close` keeps the base lookup (`cursor_of`): `open-close` 1,255
-  instructions a call on both sides, `open-close-read` 9,306 against 9,351
-  (cachegrind, 100 against 1,100 calls).
+  base's 628 (cachegrind on the build with `close` through the macro, this
+  branch's 605214df, in an earlier container than the figures below).
+  `close` keeps the base lookup (`cursor_of`). On the final code `open-close`
+  costs 1,289 instructions a call on both sides and `open-close-read` 9,409
+  against 9,455 (`node bench/sqlite/run.mjs --instructions --base e0a77ddd`,
+  cachegrind, 100 against 1,100 calls).
 
 Kept: `parse_cell` outlined, `record` 82 → 79 for 40 bytes. The cuts dropped
 before this one, and not redone, are the 16-entry handle cache, reading

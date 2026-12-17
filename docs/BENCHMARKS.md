@@ -6656,13 +6656,16 @@ the `*-view` rows lend one). Rows marked ¹ were rerun on the final code, with
 | `insert` | 11,412 (129) | 11,368 (94) | 11,438 (169) | 45 | +25 (0.2%) | no |
 | `insert-txn` | 3,620 (93) | 3,653 (98) | 3,630 (108) | 33 | +11 (0.3%) | no |
 
-Three rows lose outside their band: `walk-seek-down` (−3.5%),
-`walk-seek-down-wide` (−4.4%) and `notes-kb-view` (−4.3%). Cachegrind counts
-favour `nish` or tie on each: `walk-seek-down` 5,845 instructions a call
-against base's 6,184, `walk-seek-down-wide` 779,779 against 868,575, and
-`notesview` on `notes-kb.db` 47,780 against 47,763 (+17), where the run's
-minimum favours `nish`. They are read as layout or noise, not as a cost.
-`feed-cursor-count`'s −0.3% (77,795 instructions against 79,596) is the same.
+Five rows lose outside their band: `lookup` (−0.1%), `feed-cursor-count`
+(−0.3%), `walk-seek-down` (−3.5%), `walk-seek-down-wide` (−4.4%) and
+`notes-kb-view` (−4.3%). Cachegrind counts favour `nish` or tie on each:
+`lookup` 13,311 instructions a call on both sides (the 1,100- and 100-call
+totals differ by 13,311,317 against base's 13,311,345), `feed-cursor-count`
+77,795 against 79,596, `walk-seek-down` 5,845 against base's 6,184,
+`walk-seek-down-wide` 779,779 against 868,575, and `notesview` on
+`notes-kb.db` 47,780 against 47,763 (+17), where the run's minimum favours
+`nish`. `lookup`'s −7 ns is also inside either side's IQR (632 and 297 ns).
+They are read as layout or noise, not as a cost.
 
 The per-call micro in `sqlite-cursor.md` is a loop written for that
 measurement and is not in the repository; the two tables above are the ones
