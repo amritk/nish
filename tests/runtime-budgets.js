@@ -1240,7 +1240,8 @@ const RUNTIME_REGION_THREADS_TEXT_BUDGET = 1792
  * Raised to 4,608 by starting a spawned task in place (stage 6, #1637): `nish_async_start`
  * runs a task inline up to its first suspend and `nish_async_settle` links it only then,
  * with the inline stack a deadline set while inline waits on, split out of
- * `nish_async_spawn` and `nish_async_done`, which stay for the probes and `awaitAll`.
+ * `nish_async_spawn`, which only the probes call now, and `nish_async_done`, which still
+ * finishes a task that suspended.
  * Measured **4,372 bytes** against 3,983 on 2026-12-16 with clang 18.1.3 on linux-x64;
  * the next 256-byte boundary.
  */

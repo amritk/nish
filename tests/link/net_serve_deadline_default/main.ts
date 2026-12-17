@@ -2,8 +2,9 @@
 // request's work without the program setting it: a handler parked on a 60 s
 // `sleep` under a fresh `ServeLimits` sees that sleep answer false, and
 // `cancelled()` true, 30 s after its task started, so it answers 503. The
-// client times it: with no default the answer comes no sooner than 40 s, and
-// a shorter default moves the cancel before 29.5 s.
+// client times it: with no default the sleep runs out and the answer is 200
+// after 60 s, a default of 31 s or more answers at 31 s or later, and a
+// shorter default moves the cancel before 29.5 s.
 import { cancelled, readable, sleep, spawn } from "nish:async"
 import { NET_UNIX_STREAM, netClose, netLocalPort, netRead, netWrite, tcpListen, unixSocketPair } from "nish:net"
 import { monotonicNanos } from "nish:process"
@@ -31,7 +32,7 @@ async function client(port: i32, doneFd: i32): Promise<void> {
   const ms: i64 = (monotonicNanos() - start) / toI64(1000000)
   console.log(`slow: ${b}`)
   console.log(`cancelled no sooner than 29.5 s: ${ms >= toI64(29500)}`)
-  console.log(`and before 40 s: ${ms < toI64(40000)}`)
+  console.log(`and before 31 s: ${ms < toI64(31000)}`)
   hangUp(c)
   const one: u8[] = [1]
   netWrite(doneFd, one, 0, 1)

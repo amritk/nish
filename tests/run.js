@@ -24265,6 +24265,135 @@ if (dealtHere("runtimeChecks")) {
         spawned.detail + spawned.names.join("\n")
       )
     }
+
+    // ---- A task started in place (WP49 stage 6) -------------------------------------
+    // docs/security/async.md, ASYNC-8, ASYNC-20 and ASYNC-24: `nish_async_start`
+    // runs a spawned task inline and `nish_async_settle` links it to the
+    // executor only if it suspends. The program compiles through both and reads
+    // the executor's counters through a shim (a Nish program may not name
+    // `nish_async_stat`). It pins: 20,000 tasks that finish inline reuse four
+    // nodes and count as no live task (settle's recycle with the region
+    // entered); a nested start gives the outer task back to itself; a task
+    // that suspends counts as live and leaves its region (settle's `live++`
+    // and leave); a deadline set before the first suspend is armed on its own
+    // task only, through a nested start (the inline stack); a deadline taken
+    // out before the first suspend arms nothing (disarm's inline branch); and
+    // every count is back to zero at the end. Each of those guards, removed,
+    // changes a line here. Settle's "not cancelled" test is not one of them:
+    // `cancel` already clears the inline deadline through disarm.
+    if (!HAS_CLANG) {
+      skip("async: the in-place start check needs clang to link its shim")
+    } else {
+      const inlineDir = path.join(buildDir, "async-inline")
+      fs.mkdirSync(inlineDir, { recursive: true })
+      const inlineTs = path.join(inlineDir, "async_inline.ts")
+      const inlineShim = path.join(inlineDir, "shim.c")
+      const inlineLl = path.join(inlineDir, "async_inline.ll")
+      const inlineExe = path.join(inlineDir, "async_inline")
+      fs.writeFileSync(
+        inlineTs,
+        [
+          "import { cancel, cancelAfter, cancelled, sleep, spawn, taskId } from \"nish:async\"",
+          "",
+          "declare function inline_stat(which: i32): i32",
+          "",
+          "async function quick(ms: i32): Promise<void> {",
+          "  const s = `task ${ms}`",
+          "  if (ms > 0) await sleep(ms)",
+          "  if (s.length === 0) console.log(\"empty\")",
+          "}",
+          "",
+          "async function outer(i: i32): Promise<void> {",
+          "  const before = taskId()",
+          "  spawn(quick(0))",
+          "  spawn(quick(0))",
+          "  if (i === 0) console.log(`nested: the outer task runs again after its inner ones: ${taskId() === before && before !== 0}`)",
+          "  if (i < 0) await sleep(1)",
+          "}",
+          "",
+          "async function waits(ms: i32): Promise<void> {",
+          "  const s = `waits ${ms}`",
+          "  await sleep(ms)",
+          "  if (s.length === 0) console.log(\"empty\")",
+          "}",
+          "",
+          "async function nestedWaits(ms: i32): Promise<void> {",
+          "  spawn(waits(ms))",
+          "  spawn(quick(0))",
+          "  await sleep(ms)",
+          "}",
+          "",
+          "async function armedOuter(ms: i32): Promise<void> {",
+          "  cancelAfter(taskId(), 1000)",
+          "  spawn(quick(0))",
+          "  spawn(waits(ms))",
+          "  await sleep(ms)",
+          "}",
+          "",
+          "async function unarmed(): Promise<void> {",
+          "  cancelAfter(taskId(), 5)",
+          "  cancelAfter(taskId(), -1)",
+          "  const slept = await sleep(30)",
+          "  console.log(`unarmed: slept ${slept}, cancelled ${cancelled()}`)",
+          "}",
+          "",
+          "async function selfCancelled(): Promise<void> {",
+          "  cancelAfter(taskId(), 1000)",
+          "  cancel(taskId())",
+          "  const slept = await sleep(1000)",
+          "  console.log(`self-cancelled: slept ${slept}`)",
+          "}",
+          "",
+          "export async function main(): Promise<i32> {",
+          "  for (let i = 0; i < 20000; i++) spawn(quick(0))",
+          "  console.log(`inline: allocated ${inline_stat(0)}, live ${inline_stat(2)}, timers ${inline_stat(3)}`)",
+          "  for (let i = 0; i < 20000; i++) spawn(outer(i))",
+          "  console.log(`nested: allocated ${inline_stat(0)}, live ${inline_stat(2)}, timers ${inline_stat(3)}`)",
+          "  for (let i = 0; i < 8; i++) spawn(waits(1))",
+          "  for (let i = 0; i < 4; i++) spawn(nestedWaits(1))",
+          "  console.log(`suspended: live ${inline_stat(2)}, timers ${inline_stat(3)}`)",
+          "  await sleep(10)",
+          "  console.log(`woken: live ${inline_stat(2)}, timers ${inline_stat(3)}`)",
+          "  spawn(armedOuter(1))",
+          "  console.log(`armed through a nested start: live ${inline_stat(2)}, timers ${inline_stat(3)}`)",
+          "  await sleep(10)",
+          "  spawn(unarmed())",
+          "  console.log(`disarmed: live ${inline_stat(2)}, timers ${inline_stat(3)}`)",
+          "  spawn(selfCancelled())",
+          "  console.log(`cancelled before suspending: live ${inline_stat(2)}, timers ${inline_stat(3)}`)",
+          "  await sleep(60)",
+          "  console.log(`done: allocated ${inline_stat(0)}, live ${inline_stat(2)}, timers ${inline_stat(3)}, late ${inline_stat(1)}`)",
+          "  return 0",
+          "}",
+        ].join("\n") + "\n"
+      )
+      fs.writeFileSync(
+        inlineShim,
+        "#include <stdint.h>\nint32_t nish_async_stat(int32_t which);\n" +
+          "int32_t inline_stat(int32_t which) { return nish_async_stat(which); }\n"
+      )
+      const compiled = spawnNish([inlineTs, "-o", inlineLl], { cwd: root, encoding: "utf8", timeout: 120000 })
+      const linked = compiled.status === 0 ? linkNative(inlineExe, inlineLl, { driver: inlineShim, libm: true }) : compiled
+      const ran = linked.status === 0 ? spawnSync(inlineExe, [], { encoding: "utf8", timeout: 60000 }) : null
+      const expected = [
+          "inline: allocated 4, live 0, timers 0",
+          "nested: the outer task runs again after its inner ones: true",
+          "nested: allocated 8, live 0, timers 0",
+          "suspended: live 16, timers 16",
+          "woken: live 0, timers 0",
+          "armed through a nested start: live 2, timers 3",
+          "disarmed: live 1, timers 1",
+          "self-cancelled: slept false",
+          "cancelled before suspending: live 1, timers 1",
+          "unarmed: slept true, cancelled false",
+          "done: allocated 36, live 0, timers 0, late 0",
+      ].join("\n")
+      check(
+        "async: tasks started in place reuse their nodes, count as live only once they suspend, and arm only their own deadlines",
+        ran !== null && ran.status === 0 && ran.stdout.trim() === expected,
+        ran === null ? shown(linked) : shown(ran)
+      )
+    }
   }
 
   // ---- Regions (WP46 stage 1): runtime-region.c from C ---------------------------------

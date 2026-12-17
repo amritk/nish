@@ -10,7 +10,8 @@
  * under wasm this file is empty.
  *
  * **A task is a node.** The compiler sizes each spawned function's frame and
- * hands the size to `nish_async_start` (or `nish_async_spawn`), which
+ * hands the size to `nish_async_start` (`nish_async_spawn`, which only the
+ * probes call, takes it too), which
  * answers a node: this header, then the frame at `NISH_ASYNC_HEADER` bytes. Nodes come from one slab per
  * task kind: a free list, refilled by chunks of nodes whose count doubles, so
  * a program's slab grows to the most tasks it ever had in flight and is then
@@ -958,7 +959,9 @@ void *nish_async_copy_str(const void *s) {
 }
 
 /* 0: nodes the slabs ever allocated; 1: completions dropped because their task
-   had finished; 2: spawned tasks not yet finished, each of which holds a region;
+   had finished; 2: spawned tasks that suspended and are not yet finished, each
+   of which holds a region (one running in place holds one too, but is counted
+   only once it suspends);
    3: timers in the heap (sleeps, bounded waits and armed deadlines). */
 int32_t nish_async_stat(int32_t which) {
   if (which == 0) return nish_async_allocated;

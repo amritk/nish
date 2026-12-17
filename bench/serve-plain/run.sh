@@ -25,7 +25,7 @@
 #
 # Output: build/serve-plain/summary.md, each side's median and spread
 # (min to max) over the rounds, and the raw wrk files beside it. Needs wrk,
-# valgrind, callgrind_control, curl and 2 CPUs.
+# valgrind, callgrind_control, callgrind_annotate, curl, timeout and 2 CPUs.
 set -euo pipefail
 
 here=$(cd "$(dirname "$0")" && pwd)
@@ -56,7 +56,7 @@ done
 [ -x "$base" ] || { echo "run.sh: --base $base is not an executable" >&2; exit 2; }
 head=${NISH:-build/nish}
 [ -x "$head" ] || npm run build
-for tool in wrk valgrind callgrind_control curl taskset; do
+for tool in wrk valgrind callgrind_control callgrind_annotate curl taskset timeout; do
   command -v "$tool" >/dev/null || { echo "run.sh: $tool is not installed" >&2; exit 1; }
 done
 cpus=$(nproc)
@@ -142,9 +142,9 @@ for path in /hello /wait; do
     start valgrind --tool=callgrind --instr-atstart=no --callgrind-out-file="$out/$side${path//\//-}.callgrind" \
       "$out/$side" || exit 1
     drive "$path" 2 >/dev/null
-    callgrind_control -i on "$pid" >/dev/null
+    timeout 30 callgrind_control -i on "$pid" >/dev/null || { stop; echo "callgrind_control -i on did not answer" >&2; exit 1; }
     drive "$path" "$cgSeconds" >"$out/$side${path//\//-}.cg.wrk"
-    callgrind_control -i off "$pid" >/dev/null
+    timeout 30 callgrind_control -i off "$pid" >/dev/null || { stop; echo "callgrind_control -i off did not answer" >&2; exit 1; }
     stop
     callgrind_annotate --auto=no --inclusive=no --threshold=100 "$out/$side${path//\//-}.callgrind" 2>/dev/null |
       awk -v n="$(answered "$out/$side${path//\//-}.cg.wrk")" \

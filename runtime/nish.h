@@ -204,7 +204,9 @@ void nish_region_adopt(uint64_t r);
  * answers the next task to resume, blocking in the kernel until one is ready,
  * or null when nothing is ready and nothing waits. `nish_async_stat` answers
  * 0: nodes allocated, 1: completions dropped because their task had finished,
- * 2: spawned tasks not yet finished.
+ * 2: spawned tasks that suspended and have not yet finished (a task running
+ * in place from `nish_async_start` holds a region but counts only once
+ * `nish_async_settle` finds it suspended), 3: timers in the heap.
  *
  * Cancellation is cooperative. A task's handle (`nish_async_task_id`) is its
  * slot and generation, and `main`'s is 0. `nish_async_cancel` flags a task and

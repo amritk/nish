@@ -1342,8 +1342,12 @@ side runs once under callgrind while wrk runs for 10 s, and its instructions
 are divided by the responses wrk counted.
 
 WP49 stage 6, on an Intel Xeon Processor @ 2.10GHz with 4 CPUs, 5 rounds.
-Base is `main` at e0a77ddde; head is the squash commit of the PR that adds
-this section, whose `bench/serve-plain/run.sh` printed both tables. Each cell
+Base is `main` at e0a77ddde; head is the branch commit 3052c8194 of the PR
+that adds this section, whose `bench/serve-plain/run.sh` printed both tables.
+That commit is on the PR's branch, which a squash merge drops: the squash
+commit `main` reaches also carries the `main` commits the branch merged
+after e0a77ddde, so it is not the tree measured, and the measured change is
+the PR's own diff from e0a77ddde to 3052c8194. Each cell
 is the median with its min–max spread under it:
 
 | path | | base | head | head vs base | A-vs-A |
@@ -1356,8 +1360,9 @@ is the median with its min–max spread under it:
 | `/wait` | Ir per request | 7,937 | 7,997 | +60 | +0 |
 
 The A-vs-A column runs head against itself, and the second side read 3% to 5%
-faster there, so neither req/s change is outside the band. Peak RSS also
-moves by less than the A-vs-A run's own 4 to 8 KiB. Instructions are the
+faster there, so neither req/s change is outside the band. Peak RSS moves
+by 8 KiB on both paths, which is the A-vs-A run's own move on `/wait` and
+twice its 4 KiB on `/hello`: two pages, too few to read as a change. Instructions are the
 measured change. `/hello` costs 221 fewer per request (−3.1%), and `/wait`
 60 more (+0.8%). The stage starts a serve task inline and detaches it at its
 first suspend, so a handler that suspends pays for the detach once per

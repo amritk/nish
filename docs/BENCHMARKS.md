@@ -2984,12 +2984,12 @@ This re-runs the gate after two changes that every `serve` and `Router` user tak
 - **The in-place start.** `serve` starts the task it spawns for a request inline, so it reaches its first suspend without going through the ready queue, and is linked to the executor only if it suspends (`runtime/runtime-async.c`).
 - **The block scan.** `Router.match` splits and hashes a static route's path 16 bytes at a time (`std/net/router.ts`, `staticRoute`) instead of a byte at a time.
 
-The before is `main` at `e0a77ddde` (the branch's base), and the after is the squash commit of the PR that adds this section. Both were built and measured here, one after the other, with `bench/techempower/` unchanged (`git diff e0a77ddde -- bench/techempower` is empty).
+The before is `main` at `e0a77ddde` (the branch's base), and the after is the PR's branch commit `3052c8194`, its diff from `e0a77ddde` and nothing else. A squash merge drops that commit, and the squash commit `main` reaches also carries the `main` commits the branch merged after `e0a77ddde`, so it is not the tree measured. Both were built and measured here, one after the other, with `bench/techempower/` unchanged (`git diff e0a77ddde -- bench/techempower` is empty).
 
 | | |
 | --- | --- |
 | Date | 2026-12-17 |
-| nish | before: `build/nish` built from `main` at `e0a77ddde7a1c5775d7f57f595336cdbc3faa000`; after: from the squash commit of the PR that adds this section; each `npm run build` from the 0.70.0 seed, `--link --profile speed` |
+| nish | before: `build/nish` built from `main` at `e0a77ddde7a1c5775d7f57f595336cdbc3faa000`; after: from the branch commit `3052c8194` (see above); each `npm run build` from the 0.70.0 seed, `--link --profile speed` |
 | CPU | Intel(R) Xeon(R) Processor @ 2.10GHz, 4 logical cores |
 | OS | linux 6.18.44 (x64) |
 | Postgres | 16.15 (Ubuntu's package), a throwaway cluster in each tree's `build/tfb/pg` |
@@ -3016,27 +3016,27 @@ The other cells, async (or async-db) against the explicit entry, before then aft
 | `/plaintext` | 256 | −29.4% | 1.6% | −29.9% | 6.4% | no |
 | `/plaintext` | 16384 | −45.6%* | 12.9% | −47.4%* | 2.6% | `*` in both |
 | `/json` | 32 | +1.3% | 7.0% | −1.8% | 2.5% | yes, −3.1 points |
-| `/json` | 64 | −0.8% | 3.2% | +4.5% | 0.5% | no (better) |
+| `/json` | 64 | −0.8% | 3.2% | +4.5% | 0.5% | yes, +5.3 points (better) |
 | `/json` | 128 | −0.5% | 0.7% | +0.3% | 2.7% | no |
 | `/json` | 256 | −6.9% | 0.2% | −7.3% | 1.3% | no |
 | `/json` | 512 | +2.6% | 13.3% | −13.5% | 9.6% | yes, −16.1 points |
-| `/db` | 16 | −10.3% | 65.8% | +121.7% | 6.9% | no (better) |
+| `/db` | 16 | −10.3% | 65.8% | +121.7% | 6.9% | yes, +132.0 points (better) |
 | `/db` | 64 | +4.6% | 0.3% | +1.7% | 2.0% | yes, −2.9 points |
-| `/db` | 256 | +15.0% | 2.5% | +16.0% | 0.7% | no |
+| `/db` | 256 | +15.0% | 2.5% | +16.0% | 0.7% | yes, +1.0 points (better) |
 | `/queries` | 16 | +15.9% | 0.9% | +16.2% | 0.4% | no |
-| `/queries` | 64 | +17.1% | 1.3% | +20.4% | 2.2% | no |
-| `/queries` | 256 | −18.8% | 1.6% | −17.8% | 0.4% | no |
+| `/queries` | 64 | +17.1% | 1.3% | +20.4% | 2.2% | yes, +3.3 points (better) |
+| `/queries` | 256 | −18.8% | 1.6% | −17.8% | 0.4% | yes, +1.0 points (better) |
 | `/updates` | 16 | +2.3% | 1.5% | +1.5% | 1.9% | no |
-| `/updates` | 64 | +14.0% | 1.0% | +18.4% | 2.7% | no |
-| `/updates` | 256 | +8.1% | 0.7% | +10.7% | 2.3% | no |
-| `/fortunes` | 16 | −29.3% | 0.9% | −27.4% | 1.4% | no |
+| `/updates` | 64 | +14.0% | 1.0% | +18.4% | 2.7% | yes, +4.4 points (better) |
+| `/updates` | 256 | +8.1% | 0.7% | +10.7% | 2.3% | yes, +2.6 points (better) |
+| `/fortunes` | 16 | −29.3% | 0.9% | −27.4% | 1.4% | yes, +1.9 points (better) |
 | `/fortunes` | 64 | −7.6% | 1.2% | −9.4% | 0.1% | yes, −1.8 points |
-| `/fortunes` | 256 | −36.8% | 1.0% | −34.6% | 0.1% | no |
+| `/fortunes` | 256 | −36.8% | 1.0% | −34.6% | 0.1% | yes, +2.2 points (better) |
 | `/cached-queries` | 16 | +8.2% | 0.8% | +7.3% | 1.5% | no |
-| `/cached-queries` | 64 | +15.6% | 3.6% | +20.6% | 0.5% | no |
-| `/cached-queries` | 256 | +1.0% | 1.9% | +16.8% | 8.5% | no |
+| `/cached-queries` | 64 | +15.6% | 3.6% | +20.6% | 0.5% | yes, +5.0 points (better) |
+| `/cached-queries` | 256 | +1.0% | 1.9% | +16.8% | 8.5% | yes, +15.8 points (better) |
 
-Reading the four cells whose delta moved by more than the after run's band:
+Fifteen cells moved by more than the after run's band: eleven toward the async side and four away from it. Reading the four that moved away:
 
 - **`/json` 32 and 512.** These moved mostly on the explicit side. The async medians moved +4.1% and +1.1% from before to after, and the explicit entry +7.5% and +19.9%. At 512 the explicit pair is the noisiest cell of the test in both runs (bands 13.3% and 9.6%), and the before run's `entry` has a round of 124,967 against a median of 165,781. At 32, the move of 3.1 points is inside the before run's band of 7.0%.
 - **`/db` 64.** async-db moved −2.4% (105,324 to 102,814) and db-entry +0.4%. The after run's async-db rounds spread from 92,143 to its median, against 99,710 before. This is a move of 2.9 points against bands of 0.3% and 2.0%, so it is recorded here as worse than its band, and was not re-run.
