@@ -561,6 +561,9 @@ const storageRow = (walk: Walk, node: Node, text: string): string => {
   return `(${text} as ${element}[])`
 }
 
+/** Whether `length`, the argument of `new Array<T>(length)`, is the literal `0`. */
+const emptyLength = (length: Node): boolean => length.kind === NodeKind.Number && length.text === "0"
+
 /** `new Array<T>(n)` or `new Float64Array(n)` as a checked, zero-filled `newArray`, or `null`. */
 const newRow = (walk: Walk, node: Node, operands: Operands): string | null => {
   const stored = walk.storageIds.indexOf(node.id)
@@ -576,6 +579,11 @@ const newRow = (walk: Walk, node: Node, operands: Operands): string | null => {
   let zero = ""
   let element = ""
   if (callee.text === "Array" && typeArgs.length === 1) {
+    // `new Array<T>(0)` has no slot to fill, so a body no instance reaches
+    // writes it as it reads whatever `T` an instance would bind.
+    if (walk.untyped && emptyLength(node.children[2].children[0])) {
+      return null
+    }
     element = walk.spanOf(typeArgs[0])
     const vector = vectorZero(walk, node)
     if (vector !== "") {
