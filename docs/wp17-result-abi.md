@@ -273,7 +273,60 @@ compiler, after = #3293's, both against the same `std/` and runtime:
 | `Cursor.record` + `next` | 193.22 | 191.22 | −2.00 |
 | `Cursor.nextRowid` (wide arms, control) | 132.22 | 132.22 | 0 |
 
-BENCH_TABLE
+`node bench/sqlite/run.mjs --base e0a77ddd --cpu x86-64-v3 --no-rust --rounds 12`,
+pinned to one core with `taskset`, same Intel Xeon. `--base` builds both sides
+with the one compiler it is given, so `--compiler` was a two-line wrapper that
+runs e0a77ddd's compiler when called as the base tree's `build/nish` and this
+change's otherwise; `std/`, `runtime/` and `scripts/build.sh` are identical
+between the two commits, so the sides differ only by the compiler. The change
+column is the run's own `nish base - nish` median line, negated; the band is
+the build against its byte-identical copy (median, % of the median):
+
+| workload | before (e0a77ddd) median | after median, IQR | after − before | copy band |
+| --- | ---: | ---: | ---: | ---: |
+| lookup | 4637 ns | 4588 ns, 159 | -49 ns (-1.1%) | 0.3% |
+| lookup-cached | 3060 ns | 2925 ns, 562 | -134 ns (-4.6%) | 2.6% |
+| feed | 15469 ns | 15430 ns, 139 | -39 ns (-0.3%) | 0.9% |
+| feed-cursor-walk | 426 ns | 423 ns, – | -62 ns (-0.7%) | 0.3% |
+| walk-seek-random | 4791 ns | 4759 ns, 140 | -33 ns (-0.7%) | 0.2% |
+| seek-near | 3088 ns | 3086 ns, 33 | -2 ns (-0.1%) | 0.0% |
+| count-near | 2401 ns | 2399 ns, 31 | -2 ns (-0.1%) | 0.1% |
+| count-random | 20451 ns | 20597 ns, 760 | +146 ns (+0.7%) | 0.4% |
+| feed-cursor-count | 5710 ns | 5708 ns, 48 | -2 ns (-0.0%) | 0.0% |
+| feed-cursor-record | 3746 ns | 3711 ns, 13 | -35 ns (-0.9%) | 0.1% |
+| feed-cursor-row | 8763 ns | 8687 ns, 45 | -77 ns (-0.9%) | 0.1% |
+| feed-cursor | 10241 ns | 10147 ns, 84 | -93 ns (-0.9%) | 0.1% |
+| open-close-read | 3003 ns | 2998 ns, 201 | -5 ns (-0.2%) | 1.4% |
+| open-close | 81 ns | 81 ns, 5 | +0 ns (+0.3%) | 1.4% |
+| walk-next | 2181 ns | 2171 ns, 222 | -10 ns (-0.5%) | 1.8% |
+| walk-next-rowid | 2029 ns | 1990 ns, 132 | -39 ns (-1.9%) | 0.8% |
+| walk-previous | 1999 ns | 2029 ns, 201 | +30 ns (+1.5%) | 0.7% |
+| walk-previous-rowid | 1967 ns | 1953 ns, 234 | -13 ns (-0.7%) | 2.0% |
+| walk-seek-up | 2009 ns | 2013 ns, 199 | +5 ns (+0.2%) | 0.1% |
+| walk-seek-down | 1984 ns | 1950 ns, 264 | -35 ns (-1.8%) | 1.4% |
+| walk-next-wide | 237952 ns | 239680 ns, 21233 | +1728 ns (+0.7%) | 2.3% |
+| walk-next-rowid-wide | 233856 ns | 230601 ns, 13554 | -3255 ns (-1.4%) | 0.1% |
+| walk-previous-wide | 236989 ns | 230505 ns, 15167 | -6483 ns (-2.8%) | 0.1% |
+| walk-previous-rowid-wide | 227019 ns | 220897 ns, 15775 | -6121 ns (-2.8%) | 0.5% |
+| walk-seek-up-wide | 239165 ns | 231392 ns, 23679 | -7773 ns (-3.4%) | 2.1% |
+| walk-seek-down-wide | 229068 ns | 229339 ns, 14318 | +272 ns (+0.1%) | 1.8% |
+| notes-small | 3927 ns | 3821 ns, 234 | -106 ns (-2.8%) | 0.5% |
+| notes-kb | 15525 ns | 15096 ns, 1819 | -429 ns (-2.8%) | 3.3% |
+| notes-overflow | 41368 ns | 39376 ns, 4481 | -1992 ns (-5.1%) | 2.3% |
+| notes-small-view | 3772 ns | 3723 ns, 127 | -48 ns (-1.3%) | 0.0% |
+| notes-kb-view | 15052 ns | 14750 ns, 1564 | -302 ns (-2.0%) | 0.6% |
+| notes-overflow-view | 39563 ns | 39309 ns, 4678 | -254 ns (-0.6%) | 0.3% |
+| insert | 11820 ns | 11676 ns, 842 | -144 ns (-1.2%) | 0.1% |
+| insert-txn | 3683 ns | 3687 ns, 140 | +4 ns (+0.1%) | 0.1% |
+
+Of the 34 workloads, 27 are faster and 7 slower. Three slow-downs are wider
+than their copy band: `count-random` (+0.7% against 0.4%), `walk-previous`
+(+1.5% against 0.7%) and `walk-seek-up` (+0.2% against 0.1%). No call in the
+cachegrind table rose (`previous`, which `walk-previous` makes, fell by 6), so
+the instruction counts do not explain them; they are recorded here, not
+claimed. Twenty gains are wider than their band, among them `lookup`, four of the five
+`feed-cursor*` rows, four of the six `walk-*-wide` rows and five of the six
+`notes-*` rows.
 
 Not taken: threading the tag through the `{ i1, i32, i32 }` phi LLVM builds
 when it merges a callee's two returns (seen in the prototype as a further −4
