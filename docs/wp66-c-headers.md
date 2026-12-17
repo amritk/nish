@@ -504,6 +504,17 @@ pass), each provoked by a `tests/link/c_callback_reject_*` case. The entry
 does no arena work: the callback runs in the arena of the call that passed
 it, which rule 1 and rule 2 make the arena of a live frame on this thread.
 
+**Measured.** `bench/c-callback` runs `sqlite3_exec` with a Nish row callback
+and with a C one doing the same work, and counts instructions per callback
+under cachegrind. A callback that reads only the column count costs 2.03
+instructions more than C's (2,673.46 against 2,671.43). In the linked binary
+those are `cmpl $0x0,%fs:<depth>` and the `je` past it: link-time optimisation
+inlines the function into its entry, so the tail call costs nothing. Reading
+the row arrays with `readStruct` adds 61.03 over C's direct reads, and also
+reading a column with `readCString` adds 112.28 over C's `strlen`. Those two
+are the readers' cost, not the entry's. `node bench/c-callback/run.mjs --check`
+fails when the first row passes 3 (`bench/c-callback/README.md`).
+
 ### S7: linking a library from a package
 
 A package says what it links, in its `package.json`:

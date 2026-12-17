@@ -294,7 +294,11 @@ export const checkCallbackArgument = (
     }
     return ctx.errorType(bare, callbackMethodMessage(ctx.textOf(bare), callee))
   }
-  if (bare.kind !== NodeKind.Ident || scope.lookup(bare.text) !== null || ctx.functionBindings.get(bare.text) !== null) {
+  if (
+    bare.kind !== NodeKind.Ident ||
+    scope.lookup(bare.text) !== null ||
+    ctx.functionBindings.get(bare.text) !== null
+  ) {
     const got = checkExpression(ctx, bare, scope, want)
     if (got === T_ERROR) {
       return T_ERROR

@@ -240,24 +240,24 @@ function checkCallbackArgument(ctx: CheckContext, arg: Node, scope: Scope, want:
   pointer arg: size=40 writesThrough=true captured=true passedTo=unwrapParens#0
   pointer scope: size=56 writesThrough=true captured=true passedTo=firstCapture#2 checkExpression#2 Scope.lookup#0 checkExpression#2 checkExpression#2
   stackSites=1 stackLocals=1
-  local -47:9 bare: Node (const)
-  callee -47:16 unwrapParens -> @unwrapParens
-  local -45:11 own: StringSet (const)
-  callee -45:17 new StringSet -> @StringSet.constructor
-  callee -44:5 declaredNames -> @declaredNames
-  local -43:11 captured: string (const)
-  callee -43:22 firstCapture -> @firstCapture
-  callee -41:14 CheckContext.errorType -> @CheckContext.errorType
-  callee -41:34 callbackCaptureMessage -> @callbackCaptureMessage
-  callee -39:12 CheckContext.errorType -> @CheckContext.errorType
-  callee -39:32 callbackArrowMessage -> @callbackArrowMessage
-  local -36:11 receiver: i32 (const)
-  callee -36:22 checkExpression -> @checkExpression
-  callee -32:12 CheckContext.errorType -> @CheckContext.errorType
-  callee -32:32 callbackMethodMessage -> @callbackMethodMessage
-  callee -32:54 CheckContext.textOf -> @CheckContext.textOf
-  callee -30:39 Scope.lookup -> @Scope.lookup
-  callee -30:75 FunctionBindings.get -> @FunctionBindings.get
+  local -51:9 bare: Node (const)
+  callee -51:16 unwrapParens -> @unwrapParens
+  local -49:11 own: StringSet (const)
+  callee -49:17 new StringSet -> @StringSet.constructor
+  callee -48:5 declaredNames -> @declaredNames
+  local -47:11 captured: string (const)
+  callee -47:22 firstCapture -> @firstCapture
+  callee -45:14 CheckContext.errorType -> @CheckContext.errorType
+  callee -45:34 callbackCaptureMessage -> @callbackCaptureMessage
+  callee -43:12 CheckContext.errorType -> @CheckContext.errorType
+  callee -43:32 callbackArrowMessage -> @callbackArrowMessage
+  local -40:11 receiver: i32 (const)
+  callee -40:22 checkExpression -> @checkExpression
+  callee -36:12 CheckContext.errorType -> @CheckContext.errorType
+  callee -36:32 callbackMethodMessage -> @callbackMethodMessage
+  callee -36:54 CheckContext.textOf -> @CheckContext.textOf
+  callee -32:5 Scope.lookup -> @Scope.lookup
+  callee -31:5 FunctionBindings.get -> @FunctionBindings.get
   local -29:11 got: i32 (const)
   callee -29:17 checkExpression -> @checkExpression
   callee -25:12 CheckContext.errorType -> @CheckContext.errorType

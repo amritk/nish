@@ -1145,7 +1145,12 @@ export const reportCPtrParams = (ctx: CheckContext): void => {
   const sigs = ctx.program.cptrParamSigs
   for (let i = 0; i < sigs.length; i++) {
     if (!sigs[i].callback && sigs[i].definedIn(ctx.program.source)) {
-      rejectForeignPointer(ctx, T_CPTR, "a parameter of a function this program defines", ctx.program.cptrParamNodes[i])
+      rejectForeignPointer(
+        ctx,
+        T_CPTR,
+        "a parameter of a function this program defines",
+        ctx.program.cptrParamNodes[i]
+      )
     }
   }
 }

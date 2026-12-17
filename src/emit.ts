@@ -90,7 +90,14 @@ import {
   emitRangeEntry,
   isIdentifierBuiltinCall,
 } from "./emit-builtins"
-import { callbackEntry, callbackOf, countCallbacks, emitEmptyDispatcher, emitTagCheck, lowerWideDispatcher } from "./emit-fnrefs"
+import {
+  callbackEntry,
+  callbackOf,
+  countCallbacks,
+  emitEmptyDispatcher,
+  emitTagCheck,
+  lowerWideDispatcher,
+} from "./emit-fnrefs"
 import { WIDE_SET } from "./fnrefs"
 import {
   emitBreak,
