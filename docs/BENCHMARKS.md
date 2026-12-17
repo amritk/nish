@@ -6986,18 +6986,23 @@ between the two compilers, which is the A-vs-A band. Instructions a call:
 | a handle class | 11.0 | 11.0 | 11.0 | 0.0 |
 | a literal `string` argument | 11.1 | 11.1 | 11.1 | 0.0 |
 | a `string` local proved NUL-free | 11.1 | 11.1 | 11.1 | 0.0 |
-| an unproved 16-byte `string` | 11.1 | 40.0 | 36.0 | 25.0 |
-| an unproved 1,024-byte `string` | 11.0 | 349.0 | 345.0 | 334.0 |
+| an unproved 16-byte `string` | 11.1 | 40.0 | 31.0 | 20.0 |
+| an unproved 1,024-byte `string` | 11.0 | 349.0 | 214.0 | 203.0 |
 | a `string` result (16 bytes) | 49.1 | 114.0 | 98.0 | 49.0 |
 | a `string \| null` result | 50.1 | 114.0 | 99.0 | 48.9 |
 | a `readonly u8[]`, `u64` buffer pair | 14.1 | 14.0 | 14.0 | 0.0 |
 
 A scalar, a pointer, a handle and a buffer cross at C's cost. An unproved string
-pays its NUL search, 4 instructions a call less than on `main` at both lengths
-(a direct `memchr` in place of `nish_str_index_of`); a result pays its arena
-copy, 16 less (libc `strlen` in place of a byte loop). The C twin's result
+pays its NUL search, 9 instructions a call less than on `main` at 16 bytes
+and 135 less at 1,024 (8-byte words tested in place under 32 bytes, one libc
+`strchr` from 32 on, in place of `nish_str_index_of`); a result pays its arena
+copy, 16 less for `string` and 15 for `string | null` (one `strchr` for the
+terminator in place of a byte loop). The C twin's result
 caller takes `strlen` of the answer and copies nothing, so the 49 left is the
 copy itself, which the safety of a Nish `string` needs.
 [`docs/wp27-ffi.md`](https://github.com/amritk/nish/blob/main/docs/wp27-ffi.md) §8c and §8d record what each change does.
 `--check` fails a scalar, `CPtr` or handle shape that costs more than C, or a
-string shape that rises past its figure in `run.mjs`.
+string shape that rises past its figure in `run.mjs` by more than its `SLACK`
+of 0.5 instructions, which holds with the default `--rounds 1` because every
+cell's spread across rounds was 0.0. Neither `--check` nor its ceilings run in
+`tests/run.js` or CI: they hold only when the bench is run by hand.

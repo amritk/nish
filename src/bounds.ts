@@ -3566,17 +3566,9 @@ const nulSearchOf = (ctx: CheckContext, expr: Node): Local | null => {
 
 /**
  * The string methods whose answer holds only code units of the receiver:
- * a NUL-free receiver gives a NUL-free answer (`nulFreeText`). Case mapping
- * belongs here too, because no letter maps to U+0000.
+ * a NUL-free receiver gives a NUL-free answer (`nulFreeText`).
  */
-const keepsNul = (method: string): boolean =>
-  method === "slice" ||
-  method === "substring" ||
-  method === "trim" ||
-  method === "trimStart" ||
-  method === "trimEnd" ||
-  method === "toLowerCase" ||
-  method === "toUpperCase"
+const keepsNul = (method: string): boolean => method === "slice" || method === "substring"
 
 /**
  * Whether the value `expr` gives, as text, holds no NUL code unit in `state`:
@@ -3584,8 +3576,9 @@ const keepsNul = (method: string): boolean =>
  * local a fact says is NUL-free (`nulFreeFacts`, or an initialiser this
  * judge passed), a `+` of two such strings, a template whose text and holes
  * are such, a number's or a boolean's text (a template hole), or a
- * `slice`, `substring`, trim or case map of a NUL-free string
- * (`keepsNul`). The caller refuses an expression that writes
+ * `slice` or `substring` of a NUL-free string (`keepsNul`; the checker
+ * refuses the trims and case maps as unknown string methods, so they have no
+ * entry). The caller refuses an expression that writes
  * anything (`writesSomething`): the state is the one the whole expression
  * leaves, so a local read before a write in it would be judged by the value
  * after.

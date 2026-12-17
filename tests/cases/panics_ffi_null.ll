@@ -5,11 +5,20 @@
 
 declare i8* @getenv(i8*)
 declare i8* @strchr(i8*, i32)
-declare i64 @strlen(i8*)
 declare noundef i64 @nish_arena_mark() #1
 declare void @nish_arena_release(i64 noundef) #1
 declare noalias noundef nonnull align 8 i8* @nish_str_new(i8* noundef readonly nocapture, i64 noundef) #1
 declare void @nish_panic(i8* noundef nonnull readonly align 8 nocapture) #2
+
+define private i8* @nish.ffi.str(i8* %p) {
+entry:
+  %nul = call i8* @strchr(i8* %p, i32 0)
+  %to = ptrtoint i8* %nul to i64
+  %from = ptrtoint i8* %p to i64
+  %n = sub i64 %to, %from
+  %s = call i8* @nish_str_new(i8* %p, i64 %n)
+  ret i8* %s
+}
 
 define noundef i32 @present() #0 {
 entry:
@@ -24,13 +33,12 @@ ffi.null:
   unreachable
 
 ffi.copy:
-  %3 = call i64 @strlen(i8* %1)
-  %4 = call i8* @nish_str_new(i8* %1, i64 %3)
-  %5 = bitcast i8* %4 to i64*
-  %6 = load i64, i64* %5, align 8
-  %7 = trunc i64 %6 to i32
-  %8 = icmp sgt i32 %7, 0
-  br i1 %8, label %cond.true, label %cond.false
+  %3 = call i8* @nish.ffi.str(i8* %1)
+  %4 = bitcast i8* %3 to i64*
+  %5 = load i64, i64* %4, align 8
+  %6 = trunc i64 %5 to i32
+  %7 = icmp sgt i32 %6, 0
+  br i1 %7, label %cond.true, label %cond.false
 
 cond.true:
   br label %cond.end
@@ -39,9 +47,9 @@ cond.false:
   br label %cond.end
 
 cond.end:
-  %9 = phi i32 [ 1, %cond.true ], [ 0, %cond.false ]
+  %8 = phi i32 [ 1, %cond.true ], [ 0, %cond.false ]
   call void @nish_arena_release(i64 %arena.mark)
-  ret i32 %9
+  ret i32 %8
 }
 
 define noundef i32 @nullable() #0 {
@@ -53,17 +61,16 @@ entry:
   br i1 %2, label %ffi.none, label %ffi.copy
 
 ffi.copy:
-  %3 = call i64 @strlen(i8* %1)
-  %4 = call i8* @nish_str_new(i8* %1, i64 %3)
+  %3 = call i8* @nish.ffi.str(i8* %1)
   br label %ffi.join
 
 ffi.none:
   br label %ffi.join
 
 ffi.join:
-  %5 = phi i8* [ %4, %ffi.copy ], [ null, %ffi.none ]
-  %6 = icmp eq i8* %5, null
-  br i1 %6, label %cond.true, label %cond.false
+  %4 = phi i8* [ %3, %ffi.copy ], [ null, %ffi.none ]
+  %5 = icmp eq i8* %4, null
+  br i1 %5, label %cond.true, label %cond.false
 
 cond.true:
   br label %cond.end
@@ -72,9 +79,9 @@ cond.false:
   br label %cond.end
 
 cond.end:
-  %7 = phi i32 [ 1, %cond.true ], [ 0, %cond.false ]
+  %6 = phi i32 [ 1, %cond.true ], [ 0, %cond.false ]
   call void @nish_arena_release(i64 %arena.mark)
-  ret i32 %7
+  ret i32 %6
 }
 
 define noundef i32 @absent() #0 {
@@ -90,13 +97,12 @@ ffi.null:
   unreachable
 
 ffi.copy:
-  %3 = call i64 @strlen(i8* %1)
-  %4 = call i8* @nish_str_new(i8* %1, i64 %3)
-  %5 = bitcast i8* %4 to i64*
-  %6 = load i64, i64* %5, align 8
-  %7 = trunc i64 %6 to i32
+  %3 = call i8* @nish.ffi.str(i8* %1)
+  %4 = bitcast i8* %3 to i64*
+  %5 = load i64, i64* %4, align 8
+  %6 = trunc i64 %5 to i32
   call void @nish_arena_release(i64 %arena.mark)
-  ret i32 %7
+  ret i32 %6
 }
 
 attributes #0 = { nounwind "probe-stack"="inline-asm" }

@@ -16617,12 +16617,94 @@ export const main = (): i32 => {
 
 declare i32 @puts(i8*)
 declare i64 @strlen(i8*)
-declare i8* @memchr(i8*, i32, i64)
+declare i8* @strchr(i8*, i32)
 declare void @nish_free_arena() #1
 declare noundef i64 @nish_arena_mark() #1
 declare void @nish_arena_release(i64 noundef) #1
 declare noalias noundef nonnull align 8 i8* @nish_str_concat(i8* noundef nonnull readonly align 8 nocapture, i8* noundef nonnull readonly align 8 nocapture) #0
 declare void @nish_panic(i8* noundef nonnull readonly align 8 nocapture) #2
+
+define private i1 @nish.ffi.nul(i8* %p, i64 %n) {
+entry:
+  %short = icmp ult i64 %n, 32
+  br i1 %short, label %small, label %libc
+
+libc:
+  %nul = call i8* @strchr(i8* %p, i32 0)
+  %end = getelementptr inbounds i8, i8* %p, i64 %n
+  %early = icmp ne i8* %nul, %end
+  ret i1 %early
+
+small:
+  %tiny = icmp ult i64 %n, 8
+  br i1 %tiny, label %byte, label %two
+
+two:
+  %last = sub i64 %n, 8
+  %ap = getelementptr inbounds i8, i8* %p, i64 0
+  %aq = bitcast i8* %ap to i64*
+  %a = load i64, i64* %aq, align 1
+  %aless = sub i64 %a, 72340172838076673
+  %aflip = xor i64 %a, -1
+  %aboth = and i64 %aless, %aflip
+  %am = and i64 %aboth, -9187201950435737472
+  %zp = getelementptr inbounds i8, i8* %p, i64 %last
+  %zq = bitcast i8* %zp to i64*
+  %z = load i64, i64* %zq, align 1
+  %zless = sub i64 %z, 72340172838076673
+  %zflip = xor i64 %z, -1
+  %zboth = and i64 %zless, %zflip
+  %zm = and i64 %zboth, -9187201950435737472
+  %az = or i64 %am, %zm
+  %wide = icmp ugt i64 %n, 16
+  br i1 %wide, label %four, label %two.done
+
+two.done:
+  %twohit = icmp ne i64 %az, 0
+  ret i1 %twohit
+
+four:
+  %mid = sub i64 %n, 16
+  %w8p = getelementptr inbounds i8, i8* %p, i64 8
+  %bq = bitcast i8* %w8p to i64*
+  %b = load i64, i64* %bq, align 1
+  %bless = sub i64 %b, 72340172838076673
+  %bflip = xor i64 %b, -1
+  %bboth = and i64 %bless, %bflip
+  %bm = and i64 %bboth, -9187201950435737472
+  %yp = getelementptr inbounds i8, i8* %p, i64 %mid
+  %yq = bitcast i8* %yp to i64*
+  %y = load i64, i64* %yq, align 1
+  %yless = sub i64 %y, 72340172838076673
+  %yflip = xor i64 %y, -1
+  %yboth = and i64 %yless, %yflip
+  %ym = and i64 %yboth, -9187201950435737472
+  %by = or i64 %bm, %ym
+  %all = or i64 %az, %by
+  %fourhit = icmp ne i64 %all, 0
+  ret i1 %fourhit
+
+byte:
+  %j = phi i64 [ 0, %small ], [ %jnext, %bytenext ]
+  %bmore = icmp ult i64 %j, %n
+  br i1 %bmore, label %byteload, label %clean
+
+byteload:
+  %byp = getelementptr inbounds i8, i8* %p, i64 %j
+  %byv = load i8, i8* %byp, align 1
+  %jnext = add i64 %j, 1
+  %bzero = icmp eq i8 %byv, 0
+  br i1 %bzero, label %found, label %bytenext
+
+bytenext:
+  br label %byte
+
+found:
+  ret i1 true
+
+clean:
+  ret i1 false
+}
 
 define internal noundef i64 @greet(i8* noundef nonnull noalias readonly align 8 nocapture %name) #0 {
 entry:
@@ -16631,19 +16713,18 @@ entry:
   %1 = getelementptr inbounds i8, i8* %0, i64 8
   %2 = bitcast i8* %0 to i64*
   %3 = load i64, i64* %2, align 8
-  %4 = call i8* @memchr(i8* %1, i32 0, i64 %3)
-  %5 = icmp ne i8* %4, null
-  br i1 %5, label %ffi.nul, label %ffi.ok
+  %4 = call i1 @nish.ffi.nul(i8* %1, i64 %3)
+  br i1 %4, label %ffi.nul, label %ffi.ok
 
 ffi.nul:
   call void @nish_panic(i8* bitcast ({ i64, [87 x i8] }* @.str.1 to i8*))
   unreachable
 
 ffi.ok:
-  %6 = getelementptr inbounds i8, i8* %0, i64 8
-  %7 = call i64 @strlen(i8* %6)
+  %5 = getelementptr inbounds i8, i8* %0, i64 8
+  %6 = call i64 @strlen(i8* %5)
   call void @nish_arena_release(i64 %arena.mark)
-  ret i64 %7
+  ret i64 %6
 }
 
 define noundef i32 @nish_main() #0 {
@@ -16730,12 +16811,22 @@ export const main = (): i32 => {
 
 declare i8* @strerror(i32)
 declare i8* @getenv(i8*)
-declare i64 @strlen(i8*)
+declare i8* @strchr(i8*, i32)
 declare void @nish_free_arena() #1
 declare noundef i64 @nish_arena_mark() #1
 declare void @nish_arena_release(i64 noundef) #1
 declare noalias noundef nonnull align 8 i8* @nish_str_new(i8* noundef readonly nocapture, i64 noundef) #1
 declare void @nish_panic(i8* noundef nonnull readonly align 8 nocapture) #2
+
+define private i8* @nish.ffi.str(i8* %p) {
+entry:
+  %nul = call i8* @strchr(i8* %p, i32 0)
+  %to = ptrtoint i8* %nul to i64
+  %from = ptrtoint i8* %p to i64
+  %n = sub i64 %to, %from
+  %s = call i8* @nish_str_new(i8* %p, i64 %n)
+  ret i8* %s
+}
 
 define internal noundef i64 @message(i32 noundef %e) #0 {
 entry:
@@ -16749,14 +16840,13 @@ ffi.null:
   unreachable
 
 ffi.copy:
-  %2 = call i64 @strlen(i8* %0)
-  %3 = call i8* @nish_str_new(i8* %0, i64 %2)
-  %4 = bitcast i8* %3 to i64*
-  %5 = load i64, i64* %4, align 8
-  %6 = trunc i64 %5 to i32
-  %7 = sext i32 %6 to i64
+  %2 = call i8* @nish.ffi.str(i8* %0)
+  %3 = bitcast i8* %2 to i64*
+  %4 = load i64, i64* %3, align 8
+  %5 = trunc i64 %4 to i32
+  %6 = sext i32 %5 to i64
   call void @nish_arena_release(i64 %arena.mark)
-  ret i64 %7
+  ret i64 %6
 }
 
 define noundef i32 @nish_main() #0 {
@@ -16769,28 +16859,27 @@ entry:
   br i1 %2, label %ffi.none, label %ffi.copy
 
 ffi.copy:
-  %3 = call i64 @strlen(i8* %1)
-  %4 = call i8* @nish_str_new(i8* %1, i64 %3)
+  %3 = call i8* @nish.ffi.str(i8* %1)
   br label %ffi.join
 
 ffi.none:
   br label %ffi.join
 
 ffi.join:
-  %5 = phi i8* [ %4, %ffi.copy ], [ null, %ffi.none ]
-  store i8* %5, i8** %home.addr, align 8
-  %6 = load i8*, i8** %home.addr, align 8
-  %7 = icmp eq i8* %6, null
-  br i1 %7, label %lor.end, label %lor.rhs
+  %4 = phi i8* [ %3, %ffi.copy ], [ null, %ffi.none ]
+  store i8* %4, i8** %home.addr, align 8
+  %5 = load i8*, i8** %home.addr, align 8
+  %6 = icmp eq i8* %5, null
+  br i1 %6, label %lor.end, label %lor.rhs
 
 lor.rhs:
-  %8 = call i64 @message(i32 2)
-  %9 = icmp eq i64 %8, 25
+  %7 = call i64 @message(i32 2)
+  %8 = icmp eq i64 %7, 25
   br label %lor.end
 
 lor.end:
-  %10 = phi i1 [ true, %ffi.join ], [ %9, %lor.rhs ]
-  br i1 %10, label %cond.true, label %cond.false
+  %9 = phi i1 [ true, %ffi.join ], [ %8, %lor.rhs ]
+  br i1 %9, label %cond.true, label %cond.false
 
 cond.true:
   br label %cond.end
@@ -16799,9 +16888,9 @@ cond.false:
   br label %cond.end
 
 cond.end:
-  %11 = phi i32 [ 0, %cond.true ], [ 1, %cond.false ]
+  %10 = phi i32 [ 0, %cond.true ], [ 1, %cond.false ]
   call void @nish_arena_release(i64 %arena.mark)
-  ret i32 %11
+  ret i32 %10
 }
 
 define noundef i32 @main(i32 noundef %argc, i8** noundef %argv) #0 {
@@ -16876,14 +16965,105 @@ export const main = (): i32 => (resolve("/").length === 1 ? 0 : 1)
 
 declare i8* @realpath(i8*, i8*)
 declare void @free(i8*)
-declare i8* @memchr(i8*, i32, i64)
-declare i64 @strlen(i8*)
+declare i8* @strchr(i8*, i32)
 declare void @nish_free_arena() #1
 declare noundef i64 @nish_arena_mark() #1
 declare void @nish_arena_release(i64 noundef) #1
 declare noundef nonnull align 8 i8* @nish_arena_keep(i64 noundef, i8* noundef nonnull align 8) #1
 declare noalias noundef nonnull align 8 i8* @nish_str_new(i8* noundef readonly nocapture, i64 noundef) #1
 declare void @nish_panic(i8* noundef nonnull readonly align 8 nocapture) #2
+
+define private i1 @nish.ffi.nul(i8* %p, i64 %n) {
+entry:
+  %short = icmp ult i64 %n, 32
+  br i1 %short, label %small, label %libc
+
+libc:
+  %nul = call i8* @strchr(i8* %p, i32 0)
+  %end = getelementptr inbounds i8, i8* %p, i64 %n
+  %early = icmp ne i8* %nul, %end
+  ret i1 %early
+
+small:
+  %tiny = icmp ult i64 %n, 8
+  br i1 %tiny, label %byte, label %two
+
+two:
+  %last = sub i64 %n, 8
+  %ap = getelementptr inbounds i8, i8* %p, i64 0
+  %aq = bitcast i8* %ap to i64*
+  %a = load i64, i64* %aq, align 1
+  %aless = sub i64 %a, 72340172838076673
+  %aflip = xor i64 %a, -1
+  %aboth = and i64 %aless, %aflip
+  %am = and i64 %aboth, -9187201950435737472
+  %zp = getelementptr inbounds i8, i8* %p, i64 %last
+  %zq = bitcast i8* %zp to i64*
+  %z = load i64, i64* %zq, align 1
+  %zless = sub i64 %z, 72340172838076673
+  %zflip = xor i64 %z, -1
+  %zboth = and i64 %zless, %zflip
+  %zm = and i64 %zboth, -9187201950435737472
+  %az = or i64 %am, %zm
+  %wide = icmp ugt i64 %n, 16
+  br i1 %wide, label %four, label %two.done
+
+two.done:
+  %twohit = icmp ne i64 %az, 0
+  ret i1 %twohit
+
+four:
+  %mid = sub i64 %n, 16
+  %w8p = getelementptr inbounds i8, i8* %p, i64 8
+  %bq = bitcast i8* %w8p to i64*
+  %b = load i64, i64* %bq, align 1
+  %bless = sub i64 %b, 72340172838076673
+  %bflip = xor i64 %b, -1
+  %bboth = and i64 %bless, %bflip
+  %bm = and i64 %bboth, -9187201950435737472
+  %yp = getelementptr inbounds i8, i8* %p, i64 %mid
+  %yq = bitcast i8* %yp to i64*
+  %y = load i64, i64* %yq, align 1
+  %yless = sub i64 %y, 72340172838076673
+  %yflip = xor i64 %y, -1
+  %yboth = and i64 %yless, %yflip
+  %ym = and i64 %yboth, -9187201950435737472
+  %by = or i64 %bm, %ym
+  %all = or i64 %az, %by
+  %fourhit = icmp ne i64 %all, 0
+  ret i1 %fourhit
+
+byte:
+  %j = phi i64 [ 0, %small ], [ %jnext, %bytenext ]
+  %bmore = icmp ult i64 %j, %n
+  br i1 %bmore, label %byteload, label %clean
+
+byteload:
+  %byp = getelementptr inbounds i8, i8* %p, i64 %j
+  %byv = load i8, i8* %byp, align 1
+  %jnext = add i64 %j, 1
+  %bzero = icmp eq i8 %byv, 0
+  br i1 %bzero, label %found, label %bytenext
+
+bytenext:
+  br label %byte
+
+found:
+  ret i1 true
+
+clean:
+  ret i1 false
+}
+
+define private i8* @nish.ffi.str(i8* %p) {
+entry:
+  %nul = call i8* @strchr(i8* %p, i32 0)
+  %to = ptrtoint i8* %nul to i64
+  %from = ptrtoint i8* %p to i64
+  %n = sub i64 %to, %from
+  %s = call i8* @nish_str_new(i8* %p, i64 %n)
+  ret i8* %s
+}
 
 define internal noundef nonnull align 8 i8* @resolve(i8* noundef nonnull noalias readonly align 8 %path) #0 {
 entry:
@@ -16892,42 +17072,40 @@ entry:
   %0 = getelementptr inbounds i8, i8* %path, i64 8
   %1 = bitcast i8* %path to i64*
   %2 = load i64, i64* %1, align 8
-  %3 = call i8* @memchr(i8* %0, i32 0, i64 %2)
-  %4 = icmp ne i8* %3, null
-  br i1 %4, label %ffi.nul, label %ffi.ok
+  %3 = call i1 @nish.ffi.nul(i8* %0, i64 %2)
+  br i1 %3, label %ffi.nul, label %ffi.ok
 
 ffi.nul:
   call void @nish_panic(i8* bitcast ({ i64, [92 x i8] }* @.str.0 to i8*))
   unreachable
 
 ffi.ok:
-  %5 = getelementptr inbounds i8, i8* %path, i64 8
-  %6 = call i8* @realpath(i8* %5, i8* null)
-  store i8* %6, i8** %p.addr, align 8
-  %7 = load i8*, i8** %p.addr, align 8
-  %8 = icmp eq i8* %7, null
-  br i1 %8, label %if.then, label %if.end
+  %4 = getelementptr inbounds i8, i8* %path, i64 8
+  %5 = call i8* @realpath(i8* %4, i8* null)
+  store i8* %5, i8** %p.addr, align 8
+  %6 = load i8*, i8** %p.addr, align 8
+  %7 = icmp eq i8* %6, null
+  br i1 %7, label %if.then, label %if.end
 
 if.then:
   ret i8* bitcast ({ i64, [1 x i8] }* @.str.1 to i8*)
 
 if.end:
-  %9 = load i8*, i8** %p.addr, align 8
-  %10 = icmp eq i8* %9, null
-  br i1 %10, label %ffi.null, label %ffi.copy
+  %8 = load i8*, i8** %p.addr, align 8
+  %9 = icmp eq i8* %8, null
+  br i1 %9, label %ffi.null, label %ffi.copy
 
 ffi.null:
   call void @nish_panic(i8* bitcast ({ i64, [34 x i8] }* @.str.2 to i8*))
   unreachable
 
 ffi.copy:
-  %11 = call i64 @strlen(i8* %9)
-  %12 = call i8* @nish_str_new(i8* %9, i64 %11)
-  store i8* %12, i8** %out.addr, align 8
-  %13 = load i8*, i8** %p.addr, align 8
-  call void @free(i8* %13)
-  %14 = load i8*, i8** %out.addr, align 8
-  ret i8* %14
+  %10 = call i8* @nish.ffi.str(i8* %8)
+  store i8* %10, i8** %out.addr, align 8
+  %11 = load i8*, i8** %p.addr, align 8
+  call void @free(i8* %11)
+  %12 = load i8*, i8** %out.addr, align 8
+  ret i8* %12
 }
 
 define noundef i32 @nish_main() #0 {
@@ -17010,10 +17188,92 @@ export const main = (): i32 => (parse("99999999999999999999") === -1 ? 0 : 1)
 @.str.1 = private unnamed_addr constant { i64, [21 x i8] } { i64 20, [21 x i8] c"99999999999999999999\00" }, align 8
 
 declare i64 @strtol(i8*, i8*, i32)
-declare i8* @memchr(i8*, i32, i64)
+declare i8* @strchr(i8*, i32)
 declare void @nish_free_arena() #1
 declare nonnull i32* @nish_errno_ptr() #1
 declare void @nish_panic(i8* noundef nonnull readonly align 8 nocapture) #2
+
+define private i1 @nish.ffi.nul(i8* %p, i64 %n) {
+entry:
+  %short = icmp ult i64 %n, 32
+  br i1 %short, label %small, label %libc
+
+libc:
+  %nul = call i8* @strchr(i8* %p, i32 0)
+  %end = getelementptr inbounds i8, i8* %p, i64 %n
+  %early = icmp ne i8* %nul, %end
+  ret i1 %early
+
+small:
+  %tiny = icmp ult i64 %n, 8
+  br i1 %tiny, label %byte, label %two
+
+two:
+  %last = sub i64 %n, 8
+  %ap = getelementptr inbounds i8, i8* %p, i64 0
+  %aq = bitcast i8* %ap to i64*
+  %a = load i64, i64* %aq, align 1
+  %aless = sub i64 %a, 72340172838076673
+  %aflip = xor i64 %a, -1
+  %aboth = and i64 %aless, %aflip
+  %am = and i64 %aboth, -9187201950435737472
+  %zp = getelementptr inbounds i8, i8* %p, i64 %last
+  %zq = bitcast i8* %zp to i64*
+  %z = load i64, i64* %zq, align 1
+  %zless = sub i64 %z, 72340172838076673
+  %zflip = xor i64 %z, -1
+  %zboth = and i64 %zless, %zflip
+  %zm = and i64 %zboth, -9187201950435737472
+  %az = or i64 %am, %zm
+  %wide = icmp ugt i64 %n, 16
+  br i1 %wide, label %four, label %two.done
+
+two.done:
+  %twohit = icmp ne i64 %az, 0
+  ret i1 %twohit
+
+four:
+  %mid = sub i64 %n, 16
+  %w8p = getelementptr inbounds i8, i8* %p, i64 8
+  %bq = bitcast i8* %w8p to i64*
+  %b = load i64, i64* %bq, align 1
+  %bless = sub i64 %b, 72340172838076673
+  %bflip = xor i64 %b, -1
+  %bboth = and i64 %bless, %bflip
+  %bm = and i64 %bboth, -9187201950435737472
+  %yp = getelementptr inbounds i8, i8* %p, i64 %mid
+  %yq = bitcast i8* %yp to i64*
+  %y = load i64, i64* %yq, align 1
+  %yless = sub i64 %y, 72340172838076673
+  %yflip = xor i64 %y, -1
+  %yboth = and i64 %yless, %yflip
+  %ym = and i64 %yboth, -9187201950435737472
+  %by = or i64 %bm, %ym
+  %all = or i64 %az, %by
+  %fourhit = icmp ne i64 %all, 0
+  ret i1 %fourhit
+
+byte:
+  %j = phi i64 [ 0, %small ], [ %jnext, %bytenext ]
+  %bmore = icmp ult i64 %j, %n
+  br i1 %bmore, label %byteload, label %clean
+
+byteload:
+  %byp = getelementptr inbounds i8, i8* %p, i64 %j
+  %byv = load i8, i8* %byp, align 1
+  %jnext = add i64 %j, 1
+  %bzero = icmp eq i8 %byv, 0
+  br i1 %bzero, label %found, label %bytenext
+
+bytenext:
+  br label %byte
+
+found:
+  ret i1 true
+
+clean:
+  ret i1 false
+}
 
 define internal noundef i64 @parse(i8* noundef nonnull noalias readonly align 8 %s) #0 {
 entry:
@@ -17021,36 +17281,35 @@ entry:
   %0 = getelementptr inbounds i8, i8* %s, i64 8
   %1 = bitcast i8* %s to i64*
   %2 = load i64, i64* %1, align 8
-  %3 = call i8* @memchr(i8* %0, i32 0, i64 %2)
-  %4 = icmp ne i8* %3, null
-  br i1 %4, label %ffi.nul, label %ffi.ok
+  %3 = call i1 @nish.ffi.nul(i8* %0, i64 %2)
+  br i1 %3, label %ffi.nul, label %ffi.ok
 
 ffi.nul:
   call void @nish_panic(i8* bitcast ({ i64, [87 x i8] }* @.str.0 to i8*))
   unreachable
 
 ffi.ok:
-  %5 = getelementptr inbounds i8, i8* %s, i64 8
-  %6 = call i32* @nish_errno_ptr()
-  store i32 0, i32* %6, align 4
-  %7 = call i64 @strtol(i8* %5, i8* null, i32 10)
-  %8 = load i32, i32* %6, align 4
-  store i32 %8, i32* @nish_errno_slot, align 4
-  store i64 %7, i64* %n.addr, align 8
-  %9 = load i32, i32* @nish_errno_slot, align 4
-  %10 = icmp eq i32 %9, 0
-  br i1 %10, label %cond.true, label %cond.false
+  %4 = getelementptr inbounds i8, i8* %s, i64 8
+  %5 = call i32* @nish_errno_ptr()
+  store i32 0, i32* %5, align 4
+  %6 = call i64 @strtol(i8* %4, i8* null, i32 10)
+  %7 = load i32, i32* %5, align 4
+  store i32 %7, i32* @nish_errno_slot, align 4
+  store i64 %6, i64* %n.addr, align 8
+  %8 = load i32, i32* @nish_errno_slot, align 4
+  %9 = icmp eq i32 %8, 0
+  br i1 %9, label %cond.true, label %cond.false
 
 cond.true:
-  %11 = load i64, i64* %n.addr, align 8
+  %10 = load i64, i64* %n.addr, align 8
   br label %cond.end
 
 cond.false:
   br label %cond.end
 
 cond.end:
-  %12 = phi i64 [ %11, %cond.true ], [ -1, %cond.false ]
-  ret i64 %12
+  %11 = phi i64 [ %10, %cond.true ], [ -1, %cond.false ]
+  ret i64 %11
 }
 
 define noundef i32 @nish_main() #0 {
@@ -17514,28 +17773,109 @@ export const firstByte = (k: i32): i32 => {
 declare i8* @fopen(i8*, i8*)
 declare i32 @fclose(i8*)
 declare i32 @fgetc(i8*)
-declare i8* @memchr(i8*, i32, i64)
+declare i8* @strchr(i8*, i32)
 declare void @nish_panic(i8* noundef nonnull readonly align 8 nocapture) #1
+
+define private i1 @nish.ffi.nul(i8* %p, i64 %n) {
+entry:
+  %short = icmp ult i64 %n, 32
+  br i1 %short, label %small, label %libc
+
+libc:
+  %nul = call i8* @strchr(i8* %p, i32 0)
+  %end = getelementptr inbounds i8, i8* %p, i64 %n
+  %early = icmp ne i8* %nul, %end
+  ret i1 %early
+
+small:
+  %tiny = icmp ult i64 %n, 8
+  br i1 %tiny, label %byte, label %two
+
+two:
+  %last = sub i64 %n, 8
+  %ap = getelementptr inbounds i8, i8* %p, i64 0
+  %aq = bitcast i8* %ap to i64*
+  %a = load i64, i64* %aq, align 1
+  %aless = sub i64 %a, 72340172838076673
+  %aflip = xor i64 %a, -1
+  %aboth = and i64 %aless, %aflip
+  %am = and i64 %aboth, -9187201950435737472
+  %zp = getelementptr inbounds i8, i8* %p, i64 %last
+  %zq = bitcast i8* %zp to i64*
+  %z = load i64, i64* %zq, align 1
+  %zless = sub i64 %z, 72340172838076673
+  %zflip = xor i64 %z, -1
+  %zboth = and i64 %zless, %zflip
+  %zm = and i64 %zboth, -9187201950435737472
+  %az = or i64 %am, %zm
+  %wide = icmp ugt i64 %n, 16
+  br i1 %wide, label %four, label %two.done
+
+two.done:
+  %twohit = icmp ne i64 %az, 0
+  ret i1 %twohit
+
+four:
+  %mid = sub i64 %n, 16
+  %w8p = getelementptr inbounds i8, i8* %p, i64 8
+  %bq = bitcast i8* %w8p to i64*
+  %b = load i64, i64* %bq, align 1
+  %bless = sub i64 %b, 72340172838076673
+  %bflip = xor i64 %b, -1
+  %bboth = and i64 %bless, %bflip
+  %bm = and i64 %bboth, -9187201950435737472
+  %yp = getelementptr inbounds i8, i8* %p, i64 %mid
+  %yq = bitcast i8* %yp to i64*
+  %y = load i64, i64* %yq, align 1
+  %yless = sub i64 %y, 72340172838076673
+  %yflip = xor i64 %y, -1
+  %yboth = and i64 %yless, %yflip
+  %ym = and i64 %yboth, -9187201950435737472
+  %by = or i64 %bm, %ym
+  %all = or i64 %az, %by
+  %fourhit = icmp ne i64 %all, 0
+  ret i1 %fourhit
+
+byte:
+  %j = phi i64 [ 0, %small ], [ %jnext, %bytenext ]
+  %bmore = icmp ult i64 %j, %n
+  br i1 %bmore, label %byteload, label %clean
+
+byteload:
+  %byp = getelementptr inbounds i8, i8* %p, i64 %j
+  %byv = load i8, i8* %byp, align 1
+  %jnext = add i64 %j, 1
+  %bzero = icmp eq i8 %byv, 0
+  br i1 %bzero, label %found, label %bytenext
+
+bytenext:
+  br label %byte
+
+found:
+  ret i1 true
+
+clean:
+  ret i1 false
+}
 
 define internal void @File.constructor(%struct.File* noundef nonnull noalias align 8 dereferenceable(8) nocapture %this, i8* noundef nonnull noalias readonly align 8 %path) #0 {
 entry:
   %0 = getelementptr inbounds i8, i8* %path, i64 8
   %1 = bitcast i8* %path to i64*
   %2 = load i64, i64* %1, align 8
-  %3 = call i8* @memchr(i8* %0, i32 0, i64 %2)
-  %4 = icmp ne i8* %3, null
-  br i1 %4, label %ffi.nul, label %ffi.ok
+  %3 = call i1 @nish.ffi.nul(i8* %0, i64 %2)
+  br i1 %3, label %ffi.nul, label %ffi.ok
 
 ffi.nul:
   call void @nish_panic(i8* bitcast ({ i64, [89 x i8] }* @.str.0 to i8*))
   unreachable
 
 ffi.ok:
-  %5 = getelementptr inbounds i8, i8* %path, i64 8
-  %6 = getelementptr inbounds i8, i8* bitcast ({ i64, [2 x i8] }* @.str.1 to i8*), i64 8
-  %7 = call i8* @fopen(i8* %5, i8* %6)
-  %8 = getelementptr inbounds %struct.File, %struct.File* %this, i32 0, i32 0
-  store i8* %7, i8** %8, align 8, !tbaa !4
+  %4 = getelementptr inbounds i8, i8* %path, i64 8
+  %5 = getelementptr inbounds i8, i8* bitcast ({ i64, [2 x i8] }* @.str.1 to i8*), i64 8
+  %6 = call i8* @fopen(i8* %4, i8* %5)
+  %7 = getelementptr inbounds %struct.File, %struct.File* %this, i32 0, i32 0
+  store i8* %6, i8** %7, align 8, !tbaa !4
   ret void
 }
 

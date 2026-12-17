@@ -72,8 +72,8 @@ const SHAPES = [
 const CEILINGS = {
   "str-literal": 0,
   "str-proven": 0,
-  "str-16": 25,
-  "str-1024": 334,
+  "str-16": 20,
+  "str-1024": 203,
   result: 49,
   "result-or-null": 49,
   buffer: 0,

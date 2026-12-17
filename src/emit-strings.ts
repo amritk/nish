@@ -693,8 +693,8 @@ export const foreignStringIsNulFree = (program: CheckedProgram, arg: Node): bool
 
 /**
  * The runtime symbols a checked string argument to C calls, for the attribute
- * pass. The native test's `memchr` is left out: it is libc's, reads only the
- * bytes it is given and returns, so it adds no effect to the caller's.
+ * pass. The native test's `strchr` is left out: it is libc's, reads only the
+ * bytes up to the NUL and returns, so it adds no effect to the caller's.
  */
 export const foreignStringCallees = (out: string[]): void => {
   out.push("nish_str_index_of")
@@ -702,23 +702,123 @@ export const foreignStringCallees = (out: string[]): void => {
 }
 
 /**
- * Declares libc's `name` for a call this module makes on its own (`memchr`
- * for a string argument's NUL test, `strlen` for a result's copy) as
- * `canonical`. A module holds one `declare` per name, and the program may
- * declare the same C function with a signature of its own
- * (`declare function strlen(s: string): i64`): then its `declare` stands, and
- * the call names its own type in full, which LLVM's opaque pointers accept
- * against any `declare` of the symbol.
+ * Declares libc's `strchr` for a call this module makes on its own (a string
+ * argument's NUL test, a result's copy). It is `strchr` and not `memchr` or
+ * `strlen` because its C type, `char *(const char *, int)`, is one IR type on
+ * every target: the IR is target-neutral and `scripts/build.sh` links the same
+ * `.ll` natively and under `--profile wasi`, where `size_t` is 32 bits, and a
+ * `declare` naming `i64` for it links to an `unreachable` stub there. LLVM
+ * rewrites `strchr(p, 0)` to `p + strlen(p)` with the target's own `size_t`
+ * once clang knows the triple. A module holds one `declare` per name, and the
+ * program may declare `strchr` with a signature of its own: then its
+ * `declare` stands, and the call names its own type in full, which LLVM's
+ * opaque pointers accept against any `declare` of the symbol.
  */
-const declareLibc = (emitter: Emitter, name: string, canonical: string): void => {
+const declareStrchr = (emitter: Emitter): void => {
   for (const sig of emitter.program.functions) {
-    if (sig.foreign() && sig.name === name) {
+    if (sig.foreign() && sig.name === "strchr") {
       emitter.module.addDeclaration(emitter.foreignDeclarationFor(sig))
       return
     }
   }
-  emitter.module.addDeclaration(canonical)
+  emitter.module.addDeclaration("declare i8* @strchr(i8*, i32)")
 }
+
+/**
+ * The module's one native NUL test, `@nish.ffi.nul`: whether the `n` bytes at
+ * `p`, which the layout ends with a NUL at `p + n`, hold one before it. From 8
+ * to 31 bytes it reads them as two or four words with no loop, the first
+ * starting at `p` and the last ending at `p + n`, overlapping where `n` is not
+ * a multiple of 8, so no byte past `n` is read; a word holds a zero byte
+ * exactly when `(w - 0x01..01) & ~w & 0x80..80` is not zero. Under 8 bytes it
+ * reads them one at a time; from 32 on it is one `strchr` for the terminator, which
+ * LLVM makes `strlen`. glibc's baseline `strlen` costs more than the words do
+ * on a short string and less on a long one (`bench/ffi-crossing`, WP66 S9).
+ */
+const foreignNulTest = (): string =>
+  [
+    "define private i1 @nish.ffi.nul(i8* %p, i64 %n) {",
+    "entry:",
+    "  %short = icmp ult i64 %n, 32",
+    "  br i1 %short, label %small, label %libc",
+    "",
+    "libc:",
+    "  %nul = call i8* @strchr(i8* %p, i32 0)",
+    "  %end = getelementptr inbounds i8, i8* %p, i64 %n",
+    "  %early = icmp ne i8* %nul, %end",
+    "  ret i1 %early",
+    "",
+    "small:",
+    "  %tiny = icmp ult i64 %n, 8",
+    "  br i1 %tiny, label %byte, label %two",
+    "",
+    "two:",
+    "  %last = sub i64 %n, 8",
+    "  %ap = getelementptr inbounds i8, i8* %p, i64 0",
+    "  %aq = bitcast i8* %ap to i64*",
+    "  %a = load i64, i64* %aq, align 1",
+    "  %aless = sub i64 %a, 72340172838076673",
+    "  %aflip = xor i64 %a, -1",
+    "  %aboth = and i64 %aless, %aflip",
+    "  %am = and i64 %aboth, -9187201950435737472",
+    "  %zp = getelementptr inbounds i8, i8* %p, i64 %last",
+    "  %zq = bitcast i8* %zp to i64*",
+    "  %z = load i64, i64* %zq, align 1",
+    "  %zless = sub i64 %z, 72340172838076673",
+    "  %zflip = xor i64 %z, -1",
+    "  %zboth = and i64 %zless, %zflip",
+    "  %zm = and i64 %zboth, -9187201950435737472",
+    "  %az = or i64 %am, %zm",
+    "  %wide = icmp ugt i64 %n, 16",
+    "  br i1 %wide, label %four, label %two.done",
+    "",
+    "two.done:",
+    "  %twohit = icmp ne i64 %az, 0",
+    "  ret i1 %twohit",
+    "",
+    "four:",
+    "  %mid = sub i64 %n, 16",
+    "  %w8p = getelementptr inbounds i8, i8* %p, i64 8",
+    "  %bq = bitcast i8* %w8p to i64*",
+    "  %b = load i64, i64* %bq, align 1",
+    "  %bless = sub i64 %b, 72340172838076673",
+    "  %bflip = xor i64 %b, -1",
+    "  %bboth = and i64 %bless, %bflip",
+    "  %bm = and i64 %bboth, -9187201950435737472",
+    "  %yp = getelementptr inbounds i8, i8* %p, i64 %mid",
+    "  %yq = bitcast i8* %yp to i64*",
+    "  %y = load i64, i64* %yq, align 1",
+    "  %yless = sub i64 %y, 72340172838076673",
+    "  %yflip = xor i64 %y, -1",
+    "  %yboth = and i64 %yless, %yflip",
+    "  %ym = and i64 %yboth, -9187201950435737472",
+    "  %by = or i64 %bm, %ym",
+    "  %all = or i64 %az, %by",
+    "  %fourhit = icmp ne i64 %all, 0",
+    "  ret i1 %fourhit",
+    "",
+    "byte:",
+    "  %j = phi i64 [ 0, %small ], [ %jnext, %bytenext ]",
+    "  %bmore = icmp ult i64 %j, %n",
+    "  br i1 %bmore, label %byteload, label %clean",
+    "",
+    "byteload:",
+    "  %byp = getelementptr inbounds i8, i8* %p, i64 %j",
+    "  %byv = load i8, i8* %byp, align 1",
+    "  %jnext = add i64 %j, 1",
+    "  %bzero = icmp eq i8 %byv, 0",
+    "  br i1 %bzero, label %found, label %bytenext",
+    "",
+    "bytenext:",
+    "  br label %byte",
+    "",
+    "found:",
+    "  ret i1 true",
+    "",
+    "clean:",
+    "  ret i1 false",
+    "}",
+  ].join("\n")
 
 /**
  * Argument `index` of a call to the `declare function` `callee`, whose
@@ -729,11 +829,13 @@ const declareLibc = (emitter: Emitter, name: string, canonical: string): void =>
  *
  * A string that may hold a NUL is searched for one first, and a hit panics
  * rather than hand C a shorter string than the program holds (§8c). Natively
- * the search is one call of libc's `memchr` over the string's `len` bytes
- * (WP66 S9), where it was `nish_str_index_of` against a one-byte needle, a
- * chain of two runtime calls before the same `memchr`. On `wasm32` it stays
- * `nish_str_index_of`, whose `memchr` is the runtime's own: the sysroot-free
- * build links no libc to call.
+ * the search is a call of the module's one `@nish.ffi.nul` (WP66 S9): under 32
+ * bytes it tests two or four overlapping 8-byte words in place, and from 32 on
+ * it calls libc's `strchr` for the terminator, which holds no NUL before it
+ * exactly when it is `len` bytes in. It was `nish_str_index_of` against a
+ * one-byte needle, a chain of two runtime calls before a `memchr`. A wasm build (`isWasmBuild`: a wasm triple or the `wasi`
+ * profile) keeps `nish_str_index_of`, the runtime's own, because a freestanding
+ * wasm module links no libc to call.
  */
 export const emitForeignString = (
   emitter: Emitter,
@@ -766,11 +868,11 @@ export const emitForeignString = (
     const at = fn.emitValue(`call i64 ${emitter.useRuntime("nish_str_index_of")}(i8* ${value}, i8* ${nul})`)
     holds = fn.emitValue(`icmp sge i64 ${at}, 0`)
   } else {
-    declareLibc(emitter, "memchr", "declare i8* @memchr(i8*, i32, i64)")
+    declareStrchr(emitter)
+    emitter.module.addRawDefinition(foreignNulTest())
     const bytes = stringData(emitter, value)
     const len = loadStringLength(emitter, value)
-    const hit = fn.emitValue(`call i8* @memchr(i8* ${bytes}, i32 0, i64 ${len})`)
-    holds = fn.emitValue(`icmp ne i8* ${hit}, null`)
+    holds = fn.emitValue(`call i1 @nish.ffi.nul(i8* ${bytes}, i64 ${len})`)
   }
   const failBlock = fn.newBlock("ffi.nul")
   const okBlock = fn.newBlock("ffi.ok")
@@ -936,16 +1038,28 @@ export const foreignResultCallees = (out: string[], nullable: boolean): void => 
 }
 
 /**
- * The module's one copy of a C string into the arena on `wasm32`,
- * `@nish.ffi.str`: the bytes up to the NUL, counted here, then `nish_str_new`.
- * It is not `runtime.c`'s, which has no bytes of its `.text` budget left
- * (`tests/runtime-budgets.js`). Natively the count is libc's `strlen`
- * (`emitCStringCopy`).
+ * The module's one copy of a C string into the arena, `@nish.ffi.str`: the
+ * bytes up to the NUL, counted here, then `nish_str_new`'s one `memcpy`. It is
+ * not `runtime.c`'s, which has no bytes of its `.text` budget left
+ * (`tests/runtime-budgets.js`). Natively (`libc`) the count is libc's
+ * `strchr` for the terminator (WP66 S9), which LLVM makes `strlen`, a word at
+ * a time; a wasm build, whose freestanding module links no libc, keeps the
+ * byte loop, one byte per step.
  */
-const foreignCopy = (newStr: string): string => {
+const foreignCopy = (newStr: string, libc: boolean): string => {
   const lines: string[] = []
   lines.push("define private i8* @nish.ffi.str(i8* %p) {")
   lines.push("entry:")
+  if (libc) {
+    lines.push("  %nul = call i8* @strchr(i8* %p, i32 0)")
+    lines.push("  %to = ptrtoint i8* %nul to i64")
+    lines.push("  %from = ptrtoint i8* %p to i64")
+    lines.push("  %n = sub i64 %to, %from")
+    lines.push(`  %s = call i8* ${newStr}(i8* %p, i64 %n)`)
+    lines.push("  ret i8* %s")
+    lines.push("}")
+    return lines.join("\n")
+  }
   lines.push("  br label %scan")
   lines.push("")
   lines.push("scan:")
@@ -965,24 +1079,18 @@ const foreignCopy = (newStr: string): string => {
 
 /**
  * The NUL-terminated bytes at `value`, an `i8*` that is not null, copied into
- * the arena: a `declare function`'s `string` result, and `readCString`'s
- * argument (WP27 S3.3), each once its caller's `NULL` test (`emitFfiNullTest`,
- * or `string | null`'s branch) has passed. The copy makes no test of its own,
- * so neither path tests twice.
- *
- * Natively the count is libc's `strlen` (WP66 S9), a word at a time where the
- * byte loop of `@nish.ffi.str` read one byte per step, then `nish_str_new`'s
- * one `memcpy`. On `wasm32`, with no libc to call, it is `@nish.ffi.str`.
+ * the arena by `@nish.ffi.str` (`foreignCopy`): a `declare function`'s
+ * `string` result, and `readCString`'s argument (WP27 S3.3), each once its
+ * caller's `NULL` test (`emitFfiNullTest`, or `string | null`'s branch) has
+ * passed. The copy makes no test of its own, so neither path tests twice.
  */
 export const emitCStringCopy = (emitter: Emitter, value: string): string => {
-  const copy = emitter.useRuntime("nish_str_new")
-  if (isWasmBuild(emitter.opts)) {
-    emitter.module.addRawDefinition(foreignCopy(copy))
-    return emitter.fn.emitValue(`call i8* @nish.ffi.str(i8* ${value})`)
+  const libc = !isWasmBuild(emitter.opts)
+  if (libc) {
+    declareStrchr(emitter)
   }
-  declareLibc(emitter, "strlen", "declare i64 @strlen(i8*)")
-  const n = emitter.fn.emitValue(`call i64 @strlen(i8* ${value})`)
-  return emitter.fn.emitValue(`call i8* ${copy}(i8* ${value}, i64 ${n})`)
+  emitter.module.addRawDefinition(foreignCopy(emitter.useRuntime("nish_str_new"), libc))
+  return emitter.fn.emitValue(`call i8* @nish.ffi.str(i8* ${value})`)
 }
 
 /**
