@@ -646,6 +646,16 @@
                   "links": [{ "rel": "canonical", "href": "https://nishlang.com/using-nish/dates-and-times" }]
                 }
               },
+              "/json-lines": {
+                "type": "page",
+                "title": "JSON Lines",
+                "filepath": "docs/guide/using-nish/json-lines.md",
+                "head": {
+                  "title": "JSON Lines · Using Nish · Nish",
+                  "meta": [{ "property": "og:title", "content": "JSON Lines · Using Nish" }],
+                  "links": [{ "rel": "canonical", "href": "https://nishlang.com/using-nish/json-lines" }]
+                }
+              },
               "/compression": {
                 "type": "page",
                 "title": "Compression",
