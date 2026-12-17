@@ -8303,6 +8303,8 @@ if (dealtHere("performance")) {
     ["examples/arrays.ts f64", "NL2100"], // `squares`' `i` is f64 there, and its bound `len` an i32
     ["examples/hello.ts f64", "NL2140"],
     ["examples/nbody.ts i32", "NL2008"], // written for f64 (its `// smoke: args` line): `Math.sqrt` of an i32
+    // strict under i32; under f64 fetch reaches sites in std/crypto (sha3.ts, x25519.ts) the prover discharges only under i32
+    ["examples/http-get-json.ts f64", "NL2458"],
   ])
   // The walker the gate reads `std/` through reaches a module in a subdirectory,
   // proven on a tree of its own so the claim does not wait for one to exist.

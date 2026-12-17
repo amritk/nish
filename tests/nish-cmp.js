@@ -32010,6 +32010,54 @@ const DECLARED = [
     changelog: "generic function-type aliases",
     why: "a type alias of a function type may now be generic (NL1054 refused it); with --no-sidecars the candidate compiles it",
   },
+  {
+    program: "examples/http-get-json.ts",
+    file: "exit",
+    changelog: "answer DNS_ERR_ARGUMENT",
+    why: "FetchSyncClient.fetch reaches no explicit panic in std/net/dns*.ts, so the example builds without --allow-panics, which the reference refuses",
+  },
+  {
+    program: "tests/link/std_dns/main.ts",
+    file: "exit",
+    changelog: "answer DNS_ERR_ARGUMENT",
+    why: "the case imports DNS_ERR_ARGUMENT, which the reference's std/net/dns-message.ts does not export",
+  },
+  {
+    program: "tests/link/std_dns_config/main.ts",
+    file: "exit",
+    changelog: "answer DNS_ERR_ARGUMENT",
+    why: "the case imports DNS_ERR_ARGUMENT, which the reference's std/net/dns-message.ts does not export",
+  },
+  {
+    program: "tests/link/std_dns_message/main.ts",
+    file: "exit",
+    changelog: "answer DNS_ERR_ARGUMENT",
+    why: "the case imports DNS_ERR_ARGUMENT, which the reference's std/net/dns-message.ts does not export",
+  },
+  {
+    program: "tests/link/std_fetch_cause/main.ts",
+    file: "dns-config.ll",
+    changelog: "answer DNS_ERR_ARGUMENT",
+    why: "the address and file parsers answer false where they panicked on the caller's window, so their panic blocks and messages leave the module",
+  },
+  {
+    program: "tests/link/std_fetch_cause/main.ts",
+    file: "dns-message.ll",
+    changelog: "answer DNS_ERR_ARGUMENT",
+    why: "dnsBuildQuery and dnsParseReply answer DNS_ERR_ARGUMENT where they panicked on the caller's ID, window or length, so their panic blocks and messages leave the module",
+  },
+  {
+    program: "tests/link/std_release_no_panics/main.ts",
+    file: "dns-config.ll",
+    changelog: "answer DNS_ERR_ARGUMENT",
+    why: "the address and file parsers answer false where they panicked on the caller's window, so their panic blocks and messages leave the module",
+  },
+  {
+    program: "tests/link/std_release_no_panics/main.ts",
+    file: "dns-message.ll",
+    changelog: "answer DNS_ERR_ARGUMENT",
+    why: "dnsBuildQuery and dnsParseReply answer DNS_ERR_ARGUMENT where they panicked on the caller's ID, window or length, so their panic blocks and messages leave the module",
+  },
 ]
 
 /**
