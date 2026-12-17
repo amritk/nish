@@ -104,10 +104,8 @@ time, which is what a connection loop does.
 also files such a route under a hash of its method and path, in one more
 flat array, and `match` looks there first, for a target no longer than the
 longest such route: one pass over the path, 16 bytes at a time, at most
-`ROUTER_PROBES` slots, and a comparison for a slot whose method and length
-agree. `add` keeps each such path zero-padded to a whole 16-byte block, so
-the comparison reads it in blocks too. The
-tree stays the definition: a literal is tried first at every segment, so
+`ROUTER_PROBES` slots, and a byte comparison for a slot whose method and
+length agree. The tree stays the definition: a literal is tried first at every segment, so
 the route the exact table holds for a method and a path is the one the tree
 would have reached, and anything the table does not hold falls through to
 the tree unchanged. `matchTree` is the tree alone, for a test of exactly that.
@@ -140,12 +138,9 @@ the tree unchanged. `matchTree` is the tree alone, for a test of exactly that.
 `routerSameBytes` reads with `nish:unsafe`'s
 `uncheckedGet`, after one check that both ranges are inside their arrays;
 a range that is not compares unequal, as a byte that differs does. It is
-the byte compare a lookup makes for a method of more than seven bytes
-against each known one (a shorter one is one packed word, `routerMethodKey`)
-and a segment against a label. A path against a static route's is
-`routerSameBlocks`: the same one range check, then checked `nish:simd`
-loads of 16 bytes, and `routerSameBytes` for a tail no whole block of the
-target covers.
+the one byte compare a lookup makes: a method of more than seven bytes
+against each known one (a shorter one is one packed word, `routerMethodKey`),
+a path against a static route's, a segment against a label.
 `routerMethodKey` reads its at most seven bytes the same way, after the same
 one range check; a range outside the array packs to 0, which no method is.
 Every other read is checked.
