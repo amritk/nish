@@ -275,7 +275,7 @@ shown).
 | [`nish/pair`](#nishpair) | `Pair<A, B>`, for a function that returns two values |
 | [`nish/map`](#nishmap) | `getOrInsert` and `reserve` for `Map` |
 | [`nish/base64`](#nishbase64) | `base64Encode`, `base64EncodeInto` and `base64EncodeIfFits`: standard base64 with `=` padding, into a string or straight into a byte buffer |
-| [`nish/bytes`](#nishbytes) | `getU32LE`, `setU16BE` and the rest: integers and doubles read from and written into a `u8[]` at an offset, in either byte order; `skipBlank`, `skipDigits`, `skipJsonText`, `skipJsonPlain`, `copyBytes` and `tryCopyBytes` for the runs a parser skips and a writer copies; `putDecimalI32` and `putDecimalI64` for a number's digits |
+| [`nish/bytes`](#nishbytes) | `getU32LE`, `setU16BE` and the rest: integers and doubles read from and written into a `u8[]` at an offset, in either byte order; `skipBlank`, `skipDigits`, `skipJsonText`, `skipJsonPlain`, `copyBytes` and `tryCopyBytes` for the runs a parser skips and a writer copies; `putDecimalI32` and `putDecimalI64` for a number's digits; `indexOfByte` for the first index of a byte, sixteen at a time |
 | [`nish/temporal`](dates-and-times.md) | `PlainDate`, `PlainTime`, `PlainDateTime`, `Instant` and `Duration`: JavaScript's `Temporal`, in the ISO calendar, natively and under Node |
 | [`nish/random`](#nishrandom) | `Rng`, a seeded generator of random numbers and dice (`nextInt`) that answers the same under Node |
 | [`nish/cli`](#nishcli) | `HelpMenu` and `styleFor`: a `--help` menu in the terminal theme's own colours, plain when piped; `nish/cli-flags`' `FlagTable` parses the flags, positionals and subcommand that menu lists |
@@ -3377,6 +3377,33 @@ export const main = (): i32 => {
 They count the digits first, so the room is one test, then write them right
 to left two at a time from a table of the hundred pairs. `JsonWriter`'s
 `i32`, `u32` and `i64` write their numbers with them.
+
+`indexOfByte(b, byte, from, to)` answers the index of the first `byte` in
+`b[from, to)`, or -1 when there is none. `from` and `to` are clamped into the
+array, so an empty or out-of-range window answers -1 rather than a panic, and
+a `--deny-panics` program may call it. It compares sixteen bytes at a time
+(`nish:simd`) and the last few one at a time, which makes it the way to find
+the next newline or separator in a long run of text. The checker does not
+know the answer is below the length, so test it before you add to it, as the
+example does before `nl + 1`.
+
+<!-- nish:ok -->
+```ts
+import { indexOfByte } from "nish/bytes";
+
+export const main = (): i32 => {
+  // "a,b\nc\n"
+  const text: u8[] = [97, 44, 98, 10, 99, 10];
+  const nl = indexOfByte(text, 10, 0, text.length);
+  if (nl < 0 || nl >= text.length) {
+    return 1;
+  }
+  console.log(`${nl}`); // 3
+  console.log(`${indexOfByte(text, 10, nl + 1, text.length)}`); // 5
+  console.log(`${indexOfByte(text, 44, 2, nl)}`); // -1: no comma in "b"
+  return 0;
+};
+```
 
 ## `nish/sqlite`
 
