@@ -788,13 +788,13 @@ function Compilation.discover(this: Compilation, path: string, name: string, pac
   callee +259:26 Compilation.twinMismatchOf -> @Compilation.twinMismatchOf
   callee +261:11 CheckContext.errorAtSpecifier -> @CheckContext.errorAtSpecifier
 function Compilation.resolveImport(this: Compilation, unit: ModuleUnit, identity: string, dir: string, specifier: string): ResolvedModule -> @Compilation.resolveImport [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=32
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=32
   sharedWrite: via Compilation.resolveSpecifier
   escaping: dir identity specifier
   calls: Compilation.identityOf Compilation.isLibraryFile Compilation.resolveSpecifier nish_str_at nish_str_concat nish_str_eq nish_str_new
-  pointer this: size=320 writesThrough=true captured=false passedTo=Compilation.resolveSpecifier#0 Compilation.isLibraryFile#0 Compilation.identityOf#0 Compilation.isLibraryFile#0 Compilation.resolveSpecifier#0
+  pointer this: size=320 writesThrough=true captured=false passedTo=Compilation.resolveSpecifier#0 Compilation.isLibraryFile#0 Compilation.identityOf#0 Compilation.isLibraryFile#0 Compilation.resolveSpecifier#0 Compilation.identityOf#0 Compilation.resolveSpecifier#0
   pointer unit: size=96 writesThrough=false captured=false
-  stackSites=0 stackLocals=0
+  stackSites=1 stackLocals=0
   local +0:11 found: ResolvedModule (const)
   callee +0:19 Compilation.resolveSpecifier -> @Compilation.resolveSpecifier
   callee +5:8 Compilation.isLibraryFile -> @Compilation.isLibraryFile
@@ -802,7 +802,11 @@ function Compilation.resolveImport(this: Compilation, unit: ModuleUnit, identity
   callee +9:20 Compilation.identityOf -> @Compilation.identityOf
   callee +10:10 Compilation.isLibraryFile -> @Compilation.isLibraryFile
   local +13:11 name: string (const)
-  callee +14:12 Compilation.resolveSpecifier -> @Compilation.resolveSpecifier
+  local +18:16 suffix: string (const)
+  local +20:15 paired: ResolvedModule (const)
+  callee +20:24 Compilation.resolveSpecifier -> @Compilation.resolveSpecifier
+  callee +24:42 Compilation.identityOf -> @Compilation.identityOf
+  callee +29:12 Compilation.resolveSpecifier -> @Compilation.resolveSpecifier
 function Compilation.pageModule(this: Compilation): ResolvedModule -> @Compilation.pageModule [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=32
   sharedWrite: +0:5
