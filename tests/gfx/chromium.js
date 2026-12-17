@@ -20,10 +20,16 @@ import { pathToFileURL } from "node:url"
 
 const ROOT = path.resolve(import.meta.dirname, "..", "..")
 
-/** The flags that give a headless Chromium a WebGPU adapter with no GPU. */
+/**
+ * The flags that give a headless Chromium a WebGPU adapter with no GPU.
+ * From Chrome 159 SwiftShader answers no adapter unless
+ * --enable-unsafe-swiftshader opts in: 159.0.8154.59 gave null without it and
+ * `google / swiftshader` with it, and 158 gives the adapter either way.
+ */
 export const WEBGPU_FLAGS = [
   "--enable-unsafe-webgpu",
   "--enable-features=Vulkan",
+  "--enable-unsafe-swiftshader",
   "--use-webgpu-adapter=swiftshader",
 ]
 
