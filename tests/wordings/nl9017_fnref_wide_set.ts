@@ -1,5 +1,5 @@
 // NL9017: a call through a reference whose set holds more than eight
-// functions branches on a `switch` of them where a direct call would not.
+// functions chooses among them at run time where a direct call would not.
 const f0 = (x: i32): i32 => {
   return x + 0;
 };
