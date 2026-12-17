@@ -1314,6 +1314,21 @@ program, do.
    `Result<S | null, E>`, `Result<T, S>`) is refused (NL2762,
    `reject_fnref_result`); `Result<S[], E>` holds the element place and
    compiles (`fnref_result_array`).
+   **Decided on #1476 (2026-11-21, "schedule both").** The owner reviewed
+   the two stage 2 criteria that shipped differently from the plan and
+   scheduled a follow-up for each, both sub-issues of #1892; until they land
+   the "As shipped" behaviour above stands.
+   - *Criterion 2, the callee is instantiated once per call site, not once
+     per set:* `apply$fn.16.nish_main$arrow3` and `arrow4` in
+     `tests/cases/fnref_arg.ll` are two instantiations of one callee. Scheduled:
+     per-set sharing (`$fn.ref.<set>`) in place of per-call-site
+     instantiation, #3361.
+   - *Criterion 1, a field or element passed directly is refused:* NL2759
+     (`tests/cases/reject_fnref_arg_field.err`), because the arrow rewrite
+     would read the place at every call. Scheduled: an evaluate-once
+     lowering, reading the place once into a hidden temporary so that
+     `swapThen(b, b.op, 3)` is admitted, after the escape analysis can see
+     the calls through that temporary, #3362.
 3. **Stage 3 — capture-free arrows in value position**, lifted to a generated
    top-level function and then a reference. Capturing arrows stay refused.
    *As shipped:* `checkValueArrow` (`src/fnrefs.ts`) lifts an arrow written
