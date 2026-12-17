@@ -70,15 +70,20 @@ function slotCopy(walk: Walk, slot: i32): i32 -> @slotCopy
   callee +1:47 recordReference -> @recordReference
   callee +4:23 hasInlineRecords -> @hasInlineRecords
   callee +8:10 inlineRecord -> @inlineRecord
+function plainLiteral(value: Node): boolean -> @plainLiteral
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  pointer value: size=40 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
 function copyKind(walk: Walk, slot: i32, value: Node): i32 -> @copyKind
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via slotCopy
   escaping: slot
-  calls: slotCopy
+  calls: plainLiteral slotCopy
   pointer walk: size=280 writesThrough=true captured=false passedTo=slotCopy#0
-  pointer value: size=40 writesThrough=false captured=false
+  pointer value: size=40 writesThrough=false captured=false passedTo=plainLiteral#0
   stackSites=0 stackLocals=0
-  callee +0:10 slotCopy -> @slotCopy
+  callee +0:75 plainLiteral -> @plainLiteral
+  callee +3:10 slotCopy -> @slotCopy
 function elementOf(walk: Walk, type: i32): i32 -> @elementOf
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: type
@@ -153,7 +158,7 @@ function compoundStore(walk: Walk, node: Node, operands: Operands, args: string)
 function storeRow(walk: Walk, node: Node, operands: Operands): string | null -> @storeRow
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via slotCopy
-  calls: Operands.at Walk.helperName compoundStore elementArguments idxArguments nish_panic_index nish_str_at nish_str_concat nish_str_eq slotCopy slotTypeRaw
+  calls: Operands.at Walk.helperName compoundStore elementArguments idxArguments nish_panic_index nish_str_at nish_str_concat nish_str_eq plainLiteral slotCopy slotTypeRaw
   pointer walk: size=280 writesThrough=true captured=false passedTo=slotCopy#0 slotTypeRaw#0 Walk.helperName#0 Walk.helperName#0 compoundStore#0
   pointer node: size=40 writesThrough=false captured=false passedTo=compoundStore#1
   pointer operands: size=40 writesThrough=false captured=false passedTo=Operands.at#0 Operands.at#0 Operands.at#0 Operands.at#0 compoundStore#2
@@ -163,17 +168,18 @@ function storeRow(walk: Walk, node: Node, operands: Operands): string | null -> 
   callee +4:16 Operands.at -> @Operands.at
   local +5:7 args: string (let)
   callee +5:14 idxArguments -> @idxArguments
-  local +7:11 record: boolean (const)
-  callee +7:20 slotCopy -> @slotCopy
-  callee +7:35 slotTypeRaw -> @slotTypeRaw
-  callee +11:14 elementArguments -> @elementArguments
-  callee +14:17 Walk.helperName -> @Walk.helperName
-  callee +14:57 Operands.at -> @Operands.at
-  callee +17:40 Operands.at -> @Operands.at
-  callee +22:15 Walk.helperName -> @Walk.helperName
-  callee +22:53 Operands.at -> @Operands.at
-  callee +33:12 elementArguments -> @elementArguments
-  callee +35:31 compoundStore -> @compoundStore
+  local +8:11 record: boolean (const)
+  callee +8:21 plainLiteral -> @plainLiteral
+  callee +8:55 slotCopy -> @slotCopy
+  callee +8:70 slotTypeRaw -> @slotTypeRaw
+  callee +12:14 elementArguments -> @elementArguments
+  callee +15:17 Walk.helperName -> @Walk.helperName
+  callee +15:57 Operands.at -> @Operands.at
+  callee +18:40 Operands.at -> @Operands.at
+  callee +23:15 Walk.helperName -> @Walk.helperName
+  callee +23:53 Operands.at -> @Operands.at
+  callee +34:12 elementArguments -> @elementArguments
+  callee +36:31 compoundStore -> @compoundStore
 function arrayMethodRow(walk: Walk, node: Node, method: string): string | null -> @arrayMethodRow
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via slotCopy
