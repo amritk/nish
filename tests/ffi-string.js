@@ -146,7 +146,7 @@ export const runFfiStringChecks = ({ only, check, shown, nish, root, buildDir })
         "",
         "export const main = (): i32 => {",
         "  const m = new Mutex<Counter>(new Counter());",
-        `  const name: string = "n" + \`\${toI32(Date.now()) % 10}\`;`,
+        '  const name: string = Date.now() > 0 ? "n" : "n\\0";',
         "  {",
         "    using g = m.lock();",
         "    g.value.n = toI32(strlen(name));",
@@ -391,12 +391,15 @@ export const runFfiStringChecks = ({ only, check, shown, nish, root, buildDir })
       ownedSites.report === null ? shown(ownedSites.r) : JSON.stringify(ownedSites.report)
     )
     check(
-      "ffi_owned_string: a literal `null` for a `CPtr | null` parameter is `i8* null`, and the copy is `@nish.ffi.str` behind a `NULL` test",
+      "ffi_owned_string: a literal `null` for a `CPtr | null` parameter is `i8* null`, and the copy is one `@strlen` and `@nish_str_new` behind a `NULL` test",
       /call i8\* @realpath\(i8\* %\d+, i8\* null\)/.test(irOf(owned)) &&
         /icmp eq i8\* %\d+, null\n\s+br i1 %\d+, label %ffi\.null\d*, label %ffi\.copy\d*/.test(
           irOf(owned)
         ) &&
-        /call i8\* @nish\.ffi\.str\(i8\* %\d+\)/.test(irOf(owned)),
+        /%(\d+) = call i64 @strlen\(i8\* (%\d+)\)\n\s+%\d+ = call i8\* @nish_str_new\(i8\* \2, i64 %\1\)/.test(
+          irOf(owned)
+        ) &&
+        !irOf(owned).includes("@nish.ffi.str("),
       irOf(owned)
     )
     const ownedDenyPanics = compileFfi(owned, ["--deny-panics"])

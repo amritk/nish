@@ -2,27 +2,11 @@
 
 declare i8* @textPtr()
 declare i8* @nullPtr()
+declare i64 @strlen(i8*)
 declare noundef i64 @nish_arena_mark() #1
 declare void @nish_arena_release(i64 noundef) #1
 declare noalias noundef nonnull align 8 i8* @nish_str_new(i8* noundef readonly nocapture, i64 noundef) #1
 declare void @nish_panic(i8* noundef nonnull readonly align 8 nocapture) #2
-
-define private i8* @nish.ffi.str(i8* %p) {
-entry:
-  br label %scan
-
-scan:
-  %n = phi i64 [ 0, %entry ], [ %next, %scan ]
-  %at = getelementptr inbounds i8, i8* %p, i64 %n
-  %byte = load i8, i8* %at, align 1
-  %next = add i64 %n, 1
-  %end = icmp eq i8 %byte, 0
-  br i1 %end, label %copy, label %scan
-
-copy:
-  %s = call i8* @nish_str_new(i8* %p, i64 %n)
-  ret i8* %s
-}
 
 define noundef i32 @present() #0 {
 entry:
@@ -37,14 +21,15 @@ ffi.null:
   unreachable
 
 ffi.copy:
-  %2 = call i8* @nish.ffi.str(i8* %0)
-  store i8* %2, i8** %s.addr, align 8
-  %3 = load i8*, i8** %s.addr, align 8
-  %4 = bitcast i8* %3 to i64*
-  %5 = load i64, i64* %4, align 8
-  %6 = trunc i64 %5 to i32
+  %2 = call i64 @strlen(i8* %0)
+  %3 = call i8* @nish_str_new(i8* %0, i64 %2)
+  store i8* %3, i8** %s.addr, align 8
+  %4 = load i8*, i8** %s.addr, align 8
+  %5 = bitcast i8* %4 to i64*
+  %6 = load i64, i64* %5, align 8
+  %7 = trunc i64 %6 to i32
   call void @nish_arena_release(i64 %arena.mark)
-  ret i32 %6
+  ret i32 %7
 }
 
 define noundef i32 @absent() #0 {
@@ -60,14 +45,15 @@ ffi.null:
   unreachable
 
 ffi.copy:
-  %2 = call i8* @nish.ffi.str(i8* %0)
-  store i8* %2, i8** %s.addr, align 8
-  %3 = load i8*, i8** %s.addr, align 8
-  %4 = bitcast i8* %3 to i64*
-  %5 = load i64, i64* %4, align 8
-  %6 = trunc i64 %5 to i32
+  %2 = call i64 @strlen(i8* %0)
+  %3 = call i8* @nish_str_new(i8* %0, i64 %2)
+  store i8* %3, i8** %s.addr, align 8
+  %4 = load i8*, i8** %s.addr, align 8
+  %5 = bitcast i8* %4 to i64*
+  %6 = load i64, i64* %5, align 8
+  %7 = trunc i64 %6 to i32
   call void @nish_arena_release(i64 %arena.mark)
-  ret i32 %6
+  ret i32 %7
 }
 
 attributes #0 = { nounwind "probe-stack"="inline-asm" }

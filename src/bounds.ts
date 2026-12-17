@@ -2773,6 +2773,11 @@ const initialiserFacts = (walk: BoundsWalk, state: State, v: Local, init: Node):
   const ctx = walk.ctx
   const out: Fact[] = []
   const e = unwrapBoundsParens(init)
+  // `const name = "conn-" + id`: the local is as NUL-free as its value, the
+  // fact `nulFreeFacts` records for a guard (#2298).
+  if (v.type === T_STRING && !writesSomething(e) && nulFreeText(walk, state, e)) {
+    out.push(new Fact(FACT_EXCLUDES, v, null, 0))
+  }
   if (isIndexType(ctx.table, v.type) && impliesNonNegative(walk, state, e)) {
     out.push(new Fact(FACT_NON_NEGATIVE, v, null, 0))
   }
@@ -3560,21 +3565,119 @@ const nulSearchOf = (ctx: CheckContext, expr: Node): Local | null => {
 }
 
 /**
- * A `string` argument of a call to a `declare function` that names a local a
- * guard proved NUL-free (`nulFreeFacts`), in the state the callee starts in:
- * `emitForeignString` hands it to C without the search, and the attribute
- * pass records no `ffi-nul` site for it (`foreignStringIsNulFree`, #2298).
+ * The string methods whose answer holds only code units of the receiver:
+ * a NUL-free receiver gives a NUL-free answer (`nulFreeText`). Case mapping
+ * belongs here too, because no letter maps to U+0000.
+ */
+const keepsNul = (method: string): boolean =>
+  method === "slice" ||
+  method === "substring" ||
+  method === "trim" ||
+  method === "trimStart" ||
+  method === "trimEnd" ||
+  method === "toLowerCase" ||
+  method === "toUpperCase"
+
+/**
+ * Whether the value `expr` gives, as text, holds no NUL code unit in `state`:
+ * a literal with none in it, a `const` the checker folded to one, a string
+ * local a fact says is NUL-free (`nulFreeFacts`, or an initialiser this
+ * judge passed), a `+` of two such strings, a template whose text and holes
+ * are such, a number's or a boolean's text (a template hole), or a
+ * `slice`, `substring`, trim or case map of a NUL-free string
+ * (`keepsNul`). The caller refuses an expression that writes
+ * anything (`writesSomething`): the state is the one the whole expression
+ * leaves, so a local read before a write in it would be judged by the value
+ * after.
+ */
+const nulFreeText = (walk: BoundsWalk, state: State, expr: Node): boolean => {
+  const ctx = walk.ctx
+  const e = unwrapBoundsParens(expr)
+  const type = ctx.program.nodeTypes[e.id]
+  if (type !== T_STRING) {
+    const base = type < 0 ? type : ctx.table.baseOf(type)
+    return base === T_BOOL || (base >= 0 && isNumeric(base))
+  }
+  if (e.kind === NodeKind.String) {
+    return e.text.indexOf(String.fromCharCode(0)) < 0
+  }
+  if (e.kind === NodeKind.Ident) {
+    const constant = ctx.program.nodeConstants[e.id]
+    if (constant !== null) {
+      return (
+        constant.type === T_STRING &&
+        constant.folded &&
+        constant.textValue.indexOf(String.fromCharCode(0)) < 0
+      )
+    }
+    const v = localOf(ctx.program, e)
+    return v !== null && knownExcludes(state, v, 0)
+  }
+  if (e.kind === NodeKind.Binary && e.text === "+") {
+    return nulFreeText(walk, state, e.children[0]) && nulFreeText(walk, state, e.children[1])
+  }
+  if (e.kind === NodeKind.Template) {
+    for (const part of e.children) {
+      const free =
+        part.kind === NodeKind.TemplateText
+          ? part.text.indexOf(String.fromCharCode(0)) < 0
+          : nulFreeText(walk, state, part)
+      if (!free) {
+        return false
+      }
+    }
+    return true
+  }
+  if (e.kind !== NodeKind.Call) {
+    return false
+  }
+  const callee = unwrapBoundsParens(e.children[0])
+  if (callee.kind !== NodeKind.Member || !keepsNul(callee.text)) {
+    return false
+  }
+  // The receiver types as `string` at the call, so the method is the builtin
+  // one and not a class's own `slice` on a narrowed union (as `nulSearchOf`).
+  const receiver = unwrapBoundsParens(callee.children[0])
+  return ctx.program.nodeTypes[receiver.id] === T_STRING && nulFreeText(walk, state, receiver)
+}
+
+/**
+ * Whether `node` is one of the argument shapes `judgeForeignStrings` marks: a
+ * local, a `+` or a template. `nodeProvenIndex` is shared, and no other judge
+ * marks these (the prover marks a `Binary` only for `/` and `%`), so the
+ * emitter reads a foreign string's proof on them alone
+ * (`foreignStringIsNulFree`). A call is never marked: the mark on
+ * `s.slice(1)` already says its range is in bounds, and a NUL proof there
+ * would drop that check. Such a call is proved through a local it
+ * initialises, or as a part of a `+` or a template.
+ */
+export const isForeignTextShape = (node: Node): boolean =>
+  node.kind === NodeKind.Ident ||
+  node.kind === NodeKind.Template ||
+  (node.kind === NodeKind.Binary && node.text === "+")
+
+/**
+ * A `string` argument of a call to a `declare function` whose text is
+ * NUL-free in the state the callee starts in (`nulFreeText`): `emitForeignString`
+ * hands it to C without the search, and the attribute pass records no
+ * `ffi-nul` site for it (`foreignStringIsNulFree`, #2298). The node marked is
+ * the argument itself, a local, a `+` or a template (`isForeignTextShape`). A call whose
+ * arguments write anything proves none of them: every argument is judged in
+ * the state the last one leaves, so `f(s, (s = "ok"))` would prove the `s`
+ * read before the write.
  */
 const judgeForeignStrings = (walk: BoundsWalk, state: State, call: Node): void => {
   const ctx = walk.ctx
   const target = ctx.program.nodeCallees[call.id]
-  if (target === null || !target.foreign()) {
+  if (target === null || !target.foreign() || writesSomething(call.children[1])) {
     return
   }
   for (const arg of call.children[1].children) {
     const inner = unwrapBoundsParens(arg)
-    const v = localOf(ctx.program, inner)
-    if (v !== null && ctx.program.nodeTypes[inner.id] === T_STRING && knownExcludes(state, v, 0)) {
+    if (ctx.program.nodeTypes[inner.id] !== T_STRING || !isForeignTextShape(inner)) {
+      continue
+    }
+    if (nulFreeText(walk, state, inner)) {
       noteProof(walk, inner)
     }
   }

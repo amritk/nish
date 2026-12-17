@@ -20,7 +20,7 @@ import {
   hostWindowProven,
   lentBuffer,
 } from "./attributes"
-import { unwrapBoundsParens } from "./bounds"
+import { isForeignTextShape, unwrapBoundsParens } from "./bounds"
 import { Emitter, LoopTarget } from "./emit"
 import { emitIndex, emitNumberFromI64, emitOffset, emitRangeCheck, loadData, loadLength } from "./emit-arrays"
 import { emitFfiNullTest, emitPanicTail, panicTailCallees } from "./emit-builtins"
@@ -32,6 +32,7 @@ import { Node, NodeKind } from "./nodes"
 import { CheckedProgram, FunctionSig } from "./program"
 import { Local } from "./symbols"
 import { irEscape } from "./strings"
+import { isWasmBuild } from "./visibility"
 import { foreignCountWidth } from "./structs"
 import {
   isFloat,
@@ -669,29 +670,54 @@ export const stringConstructCallees = (name: string, proven: boolean): string[] 
  * Whether the argument a `declare function` takes as a `string` needs no NUL
  * check (WP27 S3.1, `docs/wp27-ffi.md` §8c): a literal with no NUL byte in it,
  * which the checker reads at compile time, a `null` literal, which passes
- * `NULL`, or a local a `s.indexOf("\u0000") < 0` guard proved NUL-free at the
- * call (`judgeForeignStrings` in `src/bounds.ts`, #2298). Everything else may
- * hold a NUL that C would read as the end. The attribute pass asks this to
- * record the `ffi-nul` site that the emitter makes.
+ * `NULL`, or an argument the prover found NUL-free at the call
+ * (`judgeForeignStrings` in `src/bounds.ts`, #2298): a local a
+ * `s.indexOf("\u0000") < 0` guard or a NUL-free initialiser proved, or a `+`
+ * or template of NUL-free parts. Everything
+ * else may hold a NUL that C would read as the end. The attribute pass asks
+ * this to record the `ffi-nul` site that the emitter makes.
  *
  * `nodeProvenIndex` is shared: the prover also marks an in-range element
  * access, a non-empty `pop()` and the like, and that proof says nothing about
- * the string they answer. Only a bare local is read from it, the one node kind
- * `judgeForeignStrings` marks and no other judge does.
+ * the string they answer. It is read only on the shapes `judgeForeignStrings`
+ * marks (`isForeignTextShape`), none of which another judge marks.
  */
 export const foreignStringIsNulFree = (program: CheckedProgram, arg: Node): boolean => {
   const inner = unwrapBoundsParens(arg)
   return (
     inner.kind === NodeKind.Null ||
     (inner.kind === NodeKind.String && inner.text.indexOf(String.fromCharCode(0)) < 0) ||
-    (inner.kind === NodeKind.Ident && program.nodeProvenIndex[inner.id])
+    (isForeignTextShape(inner) && program.nodeProvenIndex[inner.id])
   )
 }
 
-/** The runtime symbols a checked string argument to C calls, for the attribute pass. */
+/**
+ * The runtime symbols a checked string argument to C calls, for the attribute
+ * pass. The native test's `memchr` is left out: it is libc's, reads only the
+ * bytes it is given and returns, so it adds no effect to the caller's.
+ */
 export const foreignStringCallees = (out: string[]): void => {
   out.push("nish_str_index_of")
   panicTailCallees(out)
+}
+
+/**
+ * Declares libc's `name` for a call this module makes on its own (`memchr`
+ * for a string argument's NUL test, `strlen` for a result's copy) as
+ * `canonical`. A module holds one `declare` per name, and the program may
+ * declare the same C function with a signature of its own
+ * (`declare function strlen(s: string): i64`): then its `declare` stands, and
+ * the call names its own type in full, which LLVM's opaque pointers accept
+ * against any `declare` of the symbol.
+ */
+const declareLibc = (emitter: Emitter, name: string, canonical: string): void => {
+  for (const sig of emitter.program.functions) {
+    if (sig.foreign() && sig.name === name) {
+      emitter.module.addDeclaration(emitter.foreignDeclarationFor(sig))
+      return
+    }
+  }
+  emitter.module.addDeclaration(canonical)
 }
 
 /**
@@ -702,10 +728,12 @@ export const foreignStringCallees = (out: string[]): void => {
  * `NULL`.
  *
  * A string that may hold a NUL is searched for one first, and a hit panics
- * rather than hand C a shorter string than the program holds (§8c). The search
- * is `nish_str_index_of` against a one-byte needle, which is `memchr` over the
- * bytes the callee is about to read: it adds nothing to `runtime.c`, whose
- * size budget a named `nish_ffi_cstr` would have had to grow by 45 bytes.
+ * rather than hand C a shorter string than the program holds (§8c). Natively
+ * the search is one call of libc's `memchr` over the string's `len` bytes
+ * (WP66 S9), where it was `nish_str_index_of` against a one-byte needle, a
+ * chain of two runtime calls before the same `memchr`. On `wasm32` it stays
+ * `nish_str_index_of`, whose `memchr` is the runtime's own: the sysroot-free
+ * build links no libc to call.
  */
 export const emitForeignString = (
   emitter: Emitter,
@@ -732,9 +760,18 @@ export const emitForeignString = (
     fn.emit(`br i1 ${isNull}, label %${join.label}, label %${someBlock.label}`)
     fn.placeBlock(someBlock)
   }
-  const nul = emitter.stringConstant(String.fromCharCode(0))
-  const at = fn.emitValue(`call i64 ${emitter.useRuntime("nish_str_index_of")}(i8* ${value}, i8* ${nul})`)
-  const holds = fn.emitValue(`icmp sge i64 ${at}, 0`)
+  let holds = ""
+  if (isWasmBuild(emitter.opts)) {
+    const nul = emitter.stringConstant(String.fromCharCode(0))
+    const at = fn.emitValue(`call i64 ${emitter.useRuntime("nish_str_index_of")}(i8* ${value}, i8* ${nul})`)
+    holds = fn.emitValue(`icmp sge i64 ${at}, 0`)
+  } else {
+    declareLibc(emitter, "memchr", "declare i8* @memchr(i8*, i32, i64)")
+    const bytes = stringData(emitter, value)
+    const len = loadStringLength(emitter, value)
+    const hit = fn.emitValue(`call i8* @memchr(i8* ${bytes}, i32 0, i64 ${len})`)
+    holds = fn.emitValue(`icmp ne i8* ${hit}, null`)
+  }
   const failBlock = fn.newBlock("ffi.nul")
   const okBlock = fn.newBlock("ffi.ok")
   fn.emit(`br i1 ${holds}, label %${failBlock.label}, label %${okBlock.label}`)
@@ -899,12 +936,11 @@ export const foreignResultCallees = (out: string[], nullable: boolean): void => 
 }
 
 /**
- * The module's one copy of a C string into the arena, `@nish.ffi.str`: the
- * bytes up to the NUL, counted here, then `nish_str_new`. It is a definition
- * rather than a call of `strlen` because the program may declare `strlen`
- * itself, with a signature of its own, and a module holds one `declare` per
- * name; and it is not `runtime.c`'s, which has no bytes of its `.text`
- * budget left (`tests/runtime-budgets.js`).
+ * The module's one copy of a C string into the arena on `wasm32`,
+ * `@nish.ffi.str`: the bytes up to the NUL, counted here, then `nish_str_new`.
+ * It is not `runtime.c`'s, which has no bytes of its `.text` budget left
+ * (`tests/runtime-budgets.js`). Natively the count is libc's `strlen`
+ * (`emitCStringCopy`).
  */
 const foreignCopy = (newStr: string): string => {
   const lines: string[] = []
@@ -929,15 +965,24 @@ const foreignCopy = (newStr: string): string => {
 
 /**
  * The NUL-terminated bytes at `value`, an `i8*` that is not null, copied into
- * the arena by the module's `@nish.ffi.str`: a `declare function`'s `string`
- * result, and `readCString`'s argument (WP27 S3.3), each once its caller's
- * `NULL` test (`emitFfiNullTest`, or `string | null`'s branch) has passed.
- * The copy makes no test of its own, so neither path tests twice.
+ * the arena: a `declare function`'s `string` result, and `readCString`'s
+ * argument (WP27 S3.3), each once its caller's `NULL` test (`emitFfiNullTest`,
+ * or `string | null`'s branch) has passed. The copy makes no test of its own,
+ * so neither path tests twice.
+ *
+ * Natively the count is libc's `strlen` (WP66 S9), a word at a time where the
+ * byte loop of `@nish.ffi.str` read one byte per step, then `nish_str_new`'s
+ * one `memcpy`. On `wasm32`, with no libc to call, it is `@nish.ffi.str`.
  */
 export const emitCStringCopy = (emitter: Emitter, value: string): string => {
   const copy = emitter.useRuntime("nish_str_new")
-  emitter.module.addRawDefinition(foreignCopy(copy))
-  return emitter.fn.emitValue(`call i8* @nish.ffi.str(i8* ${value})`)
+  if (isWasmBuild(emitter.opts)) {
+    emitter.module.addRawDefinition(foreignCopy(copy))
+    return emitter.fn.emitValue(`call i8* @nish.ffi.str(i8* ${value})`)
+  }
+  declareLibc(emitter, "strlen", "declare i64 @strlen(i8*)")
+  const n = emitter.fn.emitValue(`call i64 @strlen(i8* ${value})`)
+  return emitter.fn.emitValue(`call i8* ${copy}(i8* ${value}, i64 ${n})`)
 }
 
 /**

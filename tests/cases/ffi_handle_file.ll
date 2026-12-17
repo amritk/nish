@@ -3,25 +3,24 @@
 %struct.nish_result.i32.i32 = type { i1, i32, i32 }
 %struct.nish_arena = type { i8*, i64, i64, i8* }
 
-@.str.0 = private unnamed_addr constant { i64, [2 x i8] } { i64 1, [2 x i8] c"\00\00" }, align 8
-@.str.1 = private unnamed_addr constant { i64, [97 x i8] } { i64 96, [97 x i8] c"`counted_fopen`: argument 1 (path) holds a NUL byte, which C would read as the end of the string\00" }, align 8
-@.str.2 = private unnamed_addr constant { i64, [2 x i8] } { i64 1, [2 x i8] c"r\00" }, align 8
-@.str.3 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"data\00" }, align 8
+@.str.0 = private unnamed_addr constant { i64, [97 x i8] } { i64 96, [97 x i8] c"`counted_fopen`: argument 1 (path) holds a NUL byte, which C would read as the end of the string\00" }, align 8
+@.str.1 = private unnamed_addr constant { i64, [2 x i8] } { i64 1, [2 x i8] c"r\00" }, align 8
+@.str.2 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"data\00" }, align 8
 @nish_arena = external global %struct.nish_arena, align 8
 
 declare i8* @counted_fopen(i8*, i8*)
 declare i32 @counted_fclose(i8*)
 declare i32 @fgetc(i8*)
+declare i8* @memchr(i8*, i32, i64)
 declare noalias noundef nonnull align 8 i8* @nish_arena_grow(i64 noundef) #2
 declare noundef i64 @nish_arena_mark() #1
 declare void @nish_arena_release(i64 noundef) #1
-declare i64 @nish_str_index_of(i8* noundef nonnull readonly align 8 nocapture, i8* noundef nonnull readonly align 8 nocapture) #3
-declare void @nish_panic(i8* noundef nonnull readonly align 8 nocapture) #4
-declare extern_weak void @nish_panic_overflow(i32 noundef) #4
-declare { i32, i1 } @llvm.sadd.with.overflow.i32(i32, i32) #5
-declare { i32, i1 } @llvm.smul.with.overflow.i32(i32, i32) #5
+declare void @nish_panic(i8* noundef nonnull readonly align 8 nocapture) #3
+declare extern_weak void @nish_panic_overflow(i32 noundef) #3
+declare { i32, i1 } @llvm.sadd.with.overflow.i32(i32, i32) #4
+declare { i32, i1 } @llvm.smul.with.overflow.i32(i32, i32) #4
 
-define internal noalias noundef nonnull align 8 i8* @nish_alloc_struct(i64 noundef %size) #6 {
+define internal noalias noundef nonnull align 8 i8* @nish_alloc_struct(i64 noundef %size) #5 {
 entry:
   %size.p7 = add i64 %size, 7
   %size.aligned = and i64 %size.p7, -8
@@ -49,20 +48,23 @@ define internal void @File.constructor(%struct.File* noundef nonnull noalias ali
 entry:
   %0 = getelementptr inbounds %struct.File, %struct.File* %this, i32 0, i32 1
   store i32 0, i32* %0, align 4, !tbaa !5
-  %1 = call i64 @nish_str_index_of(i8* %path, i8* bitcast ({ i64, [2 x i8] }* @.str.0 to i8*))
-  %2 = icmp sge i64 %1, 0
-  br i1 %2, label %ffi.nul, label %ffi.ok
+  %1 = getelementptr inbounds i8, i8* %path, i64 8
+  %2 = bitcast i8* %path to i64*
+  %3 = load i64, i64* %2, align 8
+  %4 = call i8* @memchr(i8* %1, i32 0, i64 %3)
+  %5 = icmp ne i8* %4, null
+  br i1 %5, label %ffi.nul, label %ffi.ok
 
 ffi.nul:
-  call void @nish_panic(i8* bitcast ({ i64, [97 x i8] }* @.str.1 to i8*))
+  call void @nish_panic(i8* bitcast ({ i64, [97 x i8] }* @.str.0 to i8*))
   unreachable
 
 ffi.ok:
-  %3 = getelementptr inbounds i8, i8* %path, i64 8
-  %4 = getelementptr inbounds i8, i8* bitcast ({ i64, [2 x i8] }* @.str.2 to i8*), i64 8
-  %5 = call i8* @counted_fopen(i8* %3, i8* %4)
-  %6 = getelementptr inbounds %struct.File, %struct.File* %this, i32 0, i32 0
-  store i8* %5, i8** %6, align 8, !tbaa !6
+  %6 = getelementptr inbounds i8, i8* %path, i64 8
+  %7 = getelementptr inbounds i8, i8* bitcast ({ i64, [2 x i8] }* @.str.1 to i8*), i64 8
+  %8 = call i8* @counted_fopen(i8* %6, i8* %7)
+  %9 = getelementptr inbounds %struct.File, %struct.File* %this, i32 0, i32 0
+  store i8* %8, i8** %9, align 8, !tbaa !6
   ret void
 }
 
@@ -111,7 +113,7 @@ cond.true:
   %3 = getelementptr inbounds %struct.nish_result.str.i32, %struct.nish_result.str.i32* %2, i32 0, i32 0
   store i1 true, i1* %3, align 1
   %4 = getelementptr inbounds %struct.nish_result.str.i32, %struct.nish_result.str.i32* %2, i32 0, i32 1
-  store i8* bitcast ({ i64, [5 x i8] }* @.str.3 to i8*), i8** %4, align 8
+  store i8* bitcast ({ i64, [5 x i8] }* @.str.2 to i8*), i8** %4, align 8
   br label %cond.end
 
 cond.false:
@@ -134,7 +136,7 @@ entry:
   %f.addr = alloca %struct.File*, align 8
   %File.obj = alloca %struct.File, align 8
   store i32 0, i32* %c.addr, align 4
-  call void @File.constructor(%struct.File* %File.obj, i8* bitcast ({ i64, [5 x i8] }* @.str.3 to i8*))
+  call void @File.constructor(%struct.File* %File.obj, i8* bitcast ({ i64, [5 x i8] }* @.str.2 to i8*))
   store %struct.File* %File.obj, %struct.File** %f.addr, align 8
   %0 = load %struct.File*, %struct.File** %f.addr, align 8
   %1 = load %struct.File*, %struct.File** %f.addr, align 8
@@ -158,7 +160,7 @@ define noundef i32 @early(i32 noundef %k) #0 {
 entry:
   %f.addr = alloca %struct.File*, align 8
   %File.obj = alloca %struct.File, align 8
-  call void @File.constructor(%struct.File* %File.obj, i8* bitcast ({ i64, [5 x i8] }* @.str.3 to i8*))
+  call void @File.constructor(%struct.File* %File.obj, i8* bitcast ({ i64, [5 x i8] }* @.str.2 to i8*))
   store %struct.File* %File.obj, %struct.File** %f.addr, align 8
   %0 = load %struct.File*, %struct.File** %f.addr, align 8
   %1 = icmp sgt i32 %k, 0
@@ -209,7 +211,7 @@ for.cond:
   br i1 %1, label %for.body, label %for.end
 
 for.body:
-  call void @File.constructor(%struct.File* %File.obj, i8* bitcast ({ i64, [5 x i8] }* @.str.3 to i8*))
+  call void @File.constructor(%struct.File* %File.obj, i8* bitcast ({ i64, [5 x i8] }* @.str.2 to i8*))
   store %struct.File* %File.obj, %struct.File** %f.addr, align 8
   %2 = load %struct.File*, %struct.File** %f.addr, align 8
   %3 = load i32, i32* %i.addr, align 4
@@ -292,7 +294,7 @@ entry:
   %b.addr = alloca %struct.File*, align 8
   %File.obj.1 = alloca %struct.File, align 8
   %arena.mark = call i64 @nish_arena_mark()
-  call void @File.constructor(%struct.File* %File.obj, i8* bitcast ({ i64, [5 x i8] }* @.str.3 to i8*))
+  call void @File.constructor(%struct.File* %File.obj, i8* bitcast ({ i64, [5 x i8] }* @.str.2 to i8*))
   store %struct.File* %File.obj, %struct.File** %a.addr, align 8
   %0 = load %struct.File*, %struct.File** %a.addr, align 8
   %1 = call %struct.nish_result.str.i32* @pathFor(i32 %fail)
@@ -396,7 +398,7 @@ define noundef i32 @doubled(i32 noundef %n) #0 {
 entry:
   %f.addr = alloca %struct.File*, align 8
   %File.obj = alloca %struct.File, align 8
-  call void @File.constructor(%struct.File* %File.obj, i8* bitcast ({ i64, [5 x i8] }* @.str.3 to i8*))
+  call void @File.constructor(%struct.File* %File.obj, i8* bitcast ({ i64, [5 x i8] }* @.str.2 to i8*))
   store %struct.File* %File.obj, %struct.File** %f.addr, align 8
   %0 = load %struct.File*, %struct.File** %f.addr, align 8
   %1 = call i32 @twice(i32 %n)
@@ -446,7 +448,7 @@ define noundef i32 @lent() #0 {
 entry:
   %f.addr = alloca %struct.File*, align 8
   %File.obj = alloca %struct.File, align 8
-  call void @File.constructor(%struct.File* %File.obj, i8* bitcast ({ i64, [5 x i8] }* @.str.3 to i8*))
+  call void @File.constructor(%struct.File* %File.obj, i8* bitcast ({ i64, [5 x i8] }* @.str.2 to i8*))
   store %struct.File* %File.obj, %struct.File** %f.addr, align 8
   %0 = load %struct.File*, %struct.File** %f.addr, align 8
   %1 = load %struct.File*, %struct.File** %f.addr, align 8
@@ -468,7 +470,7 @@ define noundef i32 @counted() #0 {
 entry:
   %f.addr = alloca %struct.File*, align 8
   %File.obj = alloca %struct.File, align 8
-  call void @File.constructor(%struct.File* %File.obj, i8* bitcast ({ i64, [5 x i8] }* @.str.3 to i8*))
+  call void @File.constructor(%struct.File* %File.obj, i8* bitcast ({ i64, [5 x i8] }* @.str.2 to i8*))
   store %struct.File* %File.obj, %struct.File** %f.addr, align 8
   %0 = load %struct.File*, %struct.File** %f.addr, align 8
   %1 = load %struct.File*, %struct.File** %f.addr, align 8
@@ -522,10 +524,9 @@ ovf.fail:
 attributes #0 = { nounwind "probe-stack"="inline-asm" }
 attributes #1 = { nounwind willreturn "probe-stack"="inline-asm" }
 attributes #2 = { nounwind willreturn cold noinline allocsize(0) "probe-stack"="inline-asm" }
-attributes #3 = { nounwind willreturn memory(argmem: read) "probe-stack"="inline-asm" }
-attributes #4 = { nounwind noreturn cold "probe-stack"="inline-asm" }
-attributes #5 = { nounwind willreturn readnone "probe-stack"="inline-asm" }
-attributes #6 = { alwaysinline nounwind willreturn allocsize(0) "probe-stack"="inline-asm" }
+attributes #3 = { nounwind noreturn cold "probe-stack"="inline-asm" }
+attributes #4 = { nounwind willreturn readnone "probe-stack"="inline-asm" }
+attributes #5 = { alwaysinline nounwind willreturn allocsize(0) "probe-stack"="inline-asm" }
 
 !llvm.module.flags = !{!7, !8, !9, !10, !11}
 !0 = !{!"nish TBAA"}

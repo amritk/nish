@@ -14,19 +14,19 @@
 @.str.9 = private unnamed_addr constant { i64, [8 x i8] } { i64 7, [8 x i8] c"matches\00" }, align 8
 @.str.10 = private unnamed_addr constant { i64, [8 x i8] } { i64 7, [8 x i8] c"differs\00" }, align 8
 @.str.11 = private unnamed_addr constant { i64, [2 x i8] } { i64 1, [2 x i8] c" \00" }, align 8
-@.str.12 = private unnamed_addr constant { i64, [2 x i8] } { i64 1, [2 x i8] c"\00\00" }, align 8
-@.str.13 = private unnamed_addr constant { i64, [94 x i8] } { i64 93, [94 x i8] c"`referenceHash`: argument 1 (s) holds a NUL byte, which C would read as the end of the string\00" }, align 8
-@.str.14 = private unnamed_addr constant { i64, [3 x i8] } { i64 2, [3 x i8] c", \00" }, align 8
-@.str.15 = private unnamed_addr constant { i64, [3 x i8] } { i64 2, [3 x i8] c": \00" }, align 8
-@.str.16 = private unnamed_addr constant { i64, [13 x i8] } { i64 12, [13 x i8] c" key compare\00" }, align 8
+@.str.12 = private unnamed_addr constant { i64, [94 x i8] } { i64 93, [94 x i8] c"`referenceHash`: argument 1 (s) holds a NUL byte, which C would read as the end of the string\00" }, align 8
+@.str.13 = private unnamed_addr constant { i64, [3 x i8] } { i64 2, [3 x i8] c", \00" }, align 8
+@.str.14 = private unnamed_addr constant { i64, [3 x i8] } { i64 2, [3 x i8] c": \00" }, align 8
+@.str.15 = private unnamed_addr constant { i64, [13 x i8] } { i64 12, [13 x i8] c" key compare\00" }, align 8
 @nish_hash_key = external global [2 x i64], align 8
-@.str.17 = private unnamed_addr constant { i64, [40 x i8] } { i64 39, [40 x i8] c"Map: the system's entropy source failed\00" }, align 8
+@.str.16 = private unnamed_addr constant { i64, [40 x i8] } { i64 39, [40 x i8] c"Map: the system's entropy source failed\00" }, align 8
 @llvm.global_ctors = appending global [1 x { i32, void ()*, i8* }] [{ i32, void ()*, i8* } { i32 101, void ()* @nish.hash.seed, i8* null }]
 @nish_arena = external global %struct.nish_arena, align 8
 
 declare i32 @mapKeyCompares()
 declare i32 @useTestKey()
 declare i32 @referenceHash(i8*)
+declare i8* @memchr(i8*, i32, i64)
 declare void @llvm.memset.p0i8.i64(i8* nocapture writeonly, i8, i64, i1 immarg)
 declare i32 @getentropy(i8* noundef, i64 noundef)
 declare noalias noundef nonnull align 8 i8* @nish_arena_grow(i64 noundef) #5
@@ -35,7 +35,6 @@ declare noundef i64 @nish_arena_mark() #2
 declare void @nish_arena_release(i64 noundef) #2
 declare noalias noundef nonnull align 8 i8* @nish_str_concat(i8* noundef nonnull readonly align 8 nocapture, i8* noundef nonnull readonly align 8 nocapture) #0
 declare zeroext i1 @nish_str_eq(i8* noundef nonnull readonly align 8 nocapture, i8* noundef nonnull readonly align 8 nocapture) #6
-declare i64 @nish_str_index_of(i8* noundef nonnull readonly align 8 nocapture, i8* noundef nonnull readonly align 8 nocapture) #6
 declare void @nish_print(i8* noundef nonnull readonly align 8 nocapture) #2
 declare noalias noundef nonnull align 8 i8* @nish_str_from_i32(i32 noundef) #2
 declare noalias noundef nonnull align 8 i8* @nish_str_from_u64(i64 noundef) #2
@@ -55,7 +54,7 @@ fill:
   %failed = icmp ne i32 %got, 0
   br i1 %failed, label %fail, label %mark
 fail:
-  call void @nish_panic(i8* bitcast ({ i64, [40 x i8] }* @.str.17 to i8*))
+  call void @nish_panic(i8* bitcast ({ i64, [40 x i8] }* @.str.16 to i8*))
   unreachable
 mark:
   %w = load i64, i64* getelementptr inbounds ([2 x i64], [2 x i64]* @nish_hash_key, i64 0, i64 0), align 8
@@ -219,60 +218,66 @@ ovf.ok.1:
   %62 = load i8*, i8** %stored.addr, align 8
   %63 = call i8* @nish_str_concat(i8* %62, i8* bitcast ({ i64, [2 x i8] }* @.str.11 to i8*))
   %64 = load i8*, i8** %stored.addr, align 8
-  %65 = call i64 @nish_str_index_of(i8* %64, i8* bitcast ({ i64, [2 x i8] }* @.str.12 to i8*))
-  %66 = icmp sge i64 %65, 0
-  br i1 %66, label %ffi.nul, label %ffi.ok
+  %65 = getelementptr inbounds i8, i8* %64, i64 8
+  %66 = bitcast i8* %64 to i64*
+  %67 = load i64, i64* %66, align 8
+  %68 = call i8* @memchr(i8* %65, i32 0, i64 %67)
+  %69 = icmp ne i8* %68, null
+  br i1 %69, label %ffi.nul, label %ffi.ok
 
 ffi.nul:
-  call void @nish_panic(i8* bitcast ({ i64, [94 x i8] }* @.str.13 to i8*))
+  call void @nish_panic(i8* bitcast ({ i64, [94 x i8] }* @.str.12 to i8*))
   unreachable
 
 ffi.ok:
-  %67 = getelementptr inbounds i8, i8* %64, i64 8
-  %68 = call i32 @referenceHash(i8* %67)
-  %69 = zext i32 %68 to i64
-  %70 = call i8* @nish_str_from_u64(i64 %69)
-  %71 = call i8* @nish_str_concat(i8* %63, i8* %70)
-  %72 = call i8* @nish_str_concat(i8* %71, i8* bitcast ({ i64, [3 x i8] }* @.str.14 to i8*))
-  %73 = load i8*, i8** %absent.addr, align 8
-  %74 = call i8* @nish_str_concat(i8* %72, i8* %73)
-  %75 = call i8* @nish_str_concat(i8* %74, i8* bitcast ({ i64, [2 x i8] }* @.str.11 to i8*))
+  %70 = getelementptr inbounds i8, i8* %64, i64 8
+  %71 = call i32 @referenceHash(i8* %70)
+  %72 = zext i32 %71 to i64
+  %73 = call i8* @nish_str_from_u64(i64 %72)
+  %74 = call i8* @nish_str_concat(i8* %63, i8* %73)
+  %75 = call i8* @nish_str_concat(i8* %74, i8* bitcast ({ i64, [3 x i8] }* @.str.13 to i8*))
   %76 = load i8*, i8** %absent.addr, align 8
-  %77 = call i64 @nish_str_index_of(i8* %76, i8* bitcast ({ i64, [2 x i8] }* @.str.12 to i8*))
-  %78 = icmp sge i64 %77, 0
-  br i1 %78, label %ffi.nul.1, label %ffi.ok.1
+  %77 = call i8* @nish_str_concat(i8* %75, i8* %76)
+  %78 = call i8* @nish_str_concat(i8* %77, i8* bitcast ({ i64, [2 x i8] }* @.str.11 to i8*))
+  %79 = load i8*, i8** %absent.addr, align 8
+  %80 = getelementptr inbounds i8, i8* %79, i64 8
+  %81 = bitcast i8* %79 to i64*
+  %82 = load i64, i64* %81, align 8
+  %83 = call i8* @memchr(i8* %80, i32 0, i64 %82)
+  %84 = icmp ne i8* %83, null
+  br i1 %84, label %ffi.nul.1, label %ffi.ok.1
 
 ffi.nul.1:
-  call void @nish_panic(i8* bitcast ({ i64, [94 x i8] }* @.str.13 to i8*))
+  call void @nish_panic(i8* bitcast ({ i64, [94 x i8] }* @.str.12 to i8*))
   unreachable
 
 ffi.ok.1:
-  %79 = getelementptr inbounds i8, i8* %76, i64 8
-  %80 = call i32 @referenceHash(i8* %79)
-  %81 = zext i32 %80 to i64
-  %82 = call i8* @nish_str_from_u64(i64 %81)
-  %83 = call i8* @nish_str_concat(i8* %75, i8* %82)
-  %84 = call i8* @nish_str_concat(i8* %83, i8* bitcast ({ i64, [3 x i8] }* @.str.15 to i8*))
-  %85 = load i32, i32* %found.addr, align 4
-  %86 = call i8* @nish_str_from_i32(i32 %85)
-  %87 = call i8* @nish_str_concat(i8* %84, i8* %86)
-  %88 = call i8* @nish_str_concat(i8* %87, i8* bitcast ({ i64, [3 x i8] }* @.str.14 to i8*))
-  %89 = load i32, i32* %compares.addr, align 4
-  %90 = call i8* @nish_str_from_i32(i32 %89)
-  %91 = call i8* @nish_str_concat(i8* %88, i8* %90)
-  %92 = call i8* @nish_str_concat(i8* %91, i8* bitcast ({ i64, [13 x i8] }* @.str.16 to i8*))
-  call void @nish_print(i8* %92)
+  %85 = getelementptr inbounds i8, i8* %79, i64 8
+  %86 = call i32 @referenceHash(i8* %85)
+  %87 = zext i32 %86 to i64
+  %88 = call i8* @nish_str_from_u64(i64 %87)
+  %89 = call i8* @nish_str_concat(i8* %78, i8* %88)
+  %90 = call i8* @nish_str_concat(i8* %89, i8* bitcast ({ i64, [3 x i8] }* @.str.14 to i8*))
+  %91 = load i32, i32* %found.addr, align 4
+  %92 = call i8* @nish_str_from_i32(i32 %91)
+  %93 = call i8* @nish_str_concat(i8* %90, i8* %92)
+  %94 = call i8* @nish_str_concat(i8* %93, i8* bitcast ({ i64, [3 x i8] }* @.str.13 to i8*))
+  %95 = load i32, i32* %compares.addr, align 4
+  %96 = call i8* @nish_str_from_i32(i32 %95)
+  %97 = call i8* @nish_str_concat(i8* %94, i8* %96)
+  %98 = call i8* @nish_str_concat(i8* %97, i8* bitcast ({ i64, [13 x i8] }* @.str.15 to i8*))
+  call void @nish_print(i8* %98)
   br label %for.inc
 
 for.inc:
-  %93 = load i32, i32* %i.addr, align 4
-  %94 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %93, i32 2)
-  %95 = extractvalue { i32, i1 } %94, 0
-  %96 = extractvalue { i32, i1 } %94, 1
-  br i1 %96, label %ovf.fail, label %ovf.ok.2
+  %99 = load i32, i32* %i.addr, align 4
+  %100 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %99, i32 2)
+  %101 = extractvalue { i32, i1 } %100, 0
+  %102 = extractvalue { i32, i1 } %100, 1
+  br i1 %102, label %ovf.fail, label %ovf.ok.2
 
 ovf.ok.2:
-  store i32 %95, i32* %i.addr, align 4
+  store i32 %101, i32* %i.addr, align 4
   br label %for.cond
 
 for.end:

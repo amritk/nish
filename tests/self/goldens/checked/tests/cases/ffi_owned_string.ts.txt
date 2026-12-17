@@ -100,7 +100,7 @@ function nested(n: i32): string -> @nested
 function findWhile(n: i32): string -> @findWhile
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via strdup
-  calls: free nish_panic nish_str_concat nish_str_from_i32 nish_str_index_of nish_str_new strdup
+  calls: free nish_panic nish_str_concat nish_str_from_i32 nish_str_new strdup
   stackSites=0 stackLocals=0
   local +0:7 i: i32 (let)
   local +2:11 p: CPtr | null (const)
@@ -111,7 +111,7 @@ function findWhile(n: i32): string -> @findWhile
 function findDo(n: i32): string -> @findDo
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via strdup
-  calls: free nish_panic nish_panic_overflow nish_str_concat nish_str_from_i32 nish_str_index_of nish_str_new strdup
+  calls: free nish_panic nish_panic_overflow nish_str_concat nish_str_from_i32 nish_str_new strdup
   stackSites=0 stackLocals=0
   local +0:7 i: i32 (let)
   local +2:11 p: CPtr | null (const)
@@ -122,7 +122,7 @@ function findDo(n: i32): string -> @findDo
 function findOf(xs: i32[]): string -> @findOf
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via strdup
-  calls: free nish_panic nish_str_concat nish_str_from_i32 nish_str_index_of nish_str_new strdup
+  calls: free nish_panic nish_str_concat nish_str_from_i32 nish_str_new strdup
   pointer xs: size=0 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:14 x: i32 (const)
@@ -134,7 +134,7 @@ function findOf(xs: i32[]): string -> @findOf
 function findNested(n: i32): string -> @findNested
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via strdup
-  calls: free nish_panic nish_str_concat nish_str_from_i32 nish_str_index_of nish_str_new strdup
+  calls: free nish_panic nish_str_concat nish_str_from_i32 nish_str_new strdup
   stackSites=0 stackLocals=0
   local +0:12 i: i32 (let)
   local +1:14 j: i32 (let)
@@ -146,7 +146,7 @@ function findNested(n: i32): string -> @findNested
 function into(n: i32): string[] -> @into
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via strdup
-  calls: free nish_array_grow nish_panic nish_str_concat nish_str_from_i32 nish_str_index_of nish_str_new strdup
+  calls: free nish_array_grow nish_panic nish_str_concat nish_str_from_i32 nish_str_new strdup
   stackSites=0 stackLocals=0
   local +0:9 out: string[] (const)
   local +1:12 i: i32 (let)
