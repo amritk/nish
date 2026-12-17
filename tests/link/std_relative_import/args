@@ -1,0 +1,1 @@
+--target wasm32 --host std/gpu/web.ts

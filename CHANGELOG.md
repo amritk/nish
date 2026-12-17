@@ -16,6 +16,56 @@ file per release, and each release's notes and downloads are on the
 
 ## [Unreleased]
 
+## [0.71.0] - 2026-12-17
+
+### Added
+
+- std: IndexOfByte, a lane-wise byte search in std/bytes.ts ([#3303](https://github.com/amritk/nish/pull/3303))
+- std: Nish/json-lines, NDJSON records found serially and checked in parallel ([#3312](https://github.com/amritk/nish/pull/3312))
+
+### Fixed
+
+- tests: Cap nish-cmp's and layout-survey's compiles by memory, not cores ([#3253](https://github.com/amritk/nish/pull/3253))
+- gfx: Latch a tap that goes down and up within one step in GfxActionMap ([#3255](https://github.com/amritk/nish/pull/3255))
+- interop: Wp33 — emit-ts folds a u32 constant-table element from an i64 constant in the element type ([#3308](https://github.com/amritk/nish/pull/3308))
+- interop: NL4014 stops refusing uncalled generics whose zero or copy every instance writes alike ([#3309](https://github.com/amritk/nish/pull/3309))
+- std: Answer DNS_ERR_ARGUMENT for the windows dns callers compute ([#3306](https://github.com/amritk/nish/pull/3306))
+- runtime: Huge pages never fault in while a server serves ([#3311](https://github.com/amritk/nish/pull/3311))
+- tests: Compare net_proto_getsum's frames without the date header ([#3300](https://github.com/amritk/nish/pull/3300))
+- std: Import nish/release's modules by package, so a nish/release program builds with --deny-panics alone ([#3318](https://github.com/amritk/nish/pull/3318))
+- runtime: Link __multi3 into wasm modules that call it ([#3254](https://github.com/amritk/nish/pull/3254))
+
+### Performance
+
+- runtime: The io_uring/net crossings of a request cost fewer instructions ([#3305](https://github.com/amritk/nish/pull/3305))
+- runtime: Nish/sqlite cursor entries answer their hit paths without a frame or a stack canary ([#3310](https://github.com/amritk/nish/pull/3310))
+- codegen: WP93 S2: call through a set wider than eight by a masked table ([#3288](https://github.com/amritk/nish/pull/3288))
+- codegen: A word-sized Result returned from a std/ export travels as its arms ([#3301](https://github.com/amritk/nish/pull/3301))
+- runtime: Nish/sqlite cursor entries check a missed handle's slot inline ([#3334](https://github.com/amritk/nish/pull/3334))
+
+### Documentation
+
+- guide: Gpu.md and gfx-games.md list the Windows gfx commands ([#3297](https://github.com/amritk/nish/pull/3297))
+- runtime: Measure the reserved-range arena on sibling.ts on main (WP48 S4a) ([#3338](https://github.com/amritk/nish/pull/3338))
+- codegen: Record WP93 S2's K=8 rows and a re-run on main ([#3340](https://github.com/amritk/nish/pull/3340))
+- checker: Say what a generic alias and a heap argument allow ([#3341](https://github.com/amritk/nish/pull/3341))
+- codegen: A measured recipe for loops that vectorise ([#3332](https://github.com/amritk/nish/pull/3332))
+
+### Tests
+
+- gfx: Pass --enable-unsafe-swiftshader so Chrome 159 answers a WebGPU adapter ([#3299](https://github.com/amritk/nish/pull/3299))
+- gfx: The game starter runs natively in the lavapipe lane ([#3298](https://github.com/amritk/nish/pull/3298))
+- interop: Compile the classes nish proto writes from benchmark.proto under the default panic rule ([#3302](https://github.com/amritk/nish/pull/3302))
+- interop: Check each bidirectional gRPC reply before the next message ([#3326](https://github.com/amritk/nish/pull/3326))
+- spec: Hold QUIC's key schedule and header protection to RFC 9001 ([#3325](https://github.com/amritk/nish/pull/3325))
+- codegen: Run fnref_generic_alias under --profile wasi ([#3342](https://github.com/amritk/nish/pull/3342))
+- bench: Par-json-lines, a data-parallel bench of nish/json-lines ([#3345](https://github.com/amritk/nish/pull/3345))
+
+### Build
+
+- deps-dev: Bump the npm group with 2 updates ([#3080](https://github.com/amritk/nish/pull/3080))
+
+
 ## [0.70.0] - 2026-12-16
 
 ### Added
@@ -3245,3 +3295,4 @@ file per release, and each release's notes and downloads are on the
 [0.68.1]: https://github.com/amritk/nish/releases/tag/v0.68.1
 [0.69.0]: https://github.com/amritk/nish/releases/tag/v0.69.0
 [0.70.0]: https://github.com/amritk/nish/releases/tag/v0.70.0
+[0.71.0]: https://github.com/amritk/nish/releases/tag/v0.71.0
