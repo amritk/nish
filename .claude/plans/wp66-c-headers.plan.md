@@ -38,6 +38,7 @@ stages:
     goal: Every argument and result shape a declare function takes has a recorded instructions-per-call figure against a C caller of the same library function, and the string shapes (the ffi-nul search and the returned-string copy) cost measurably fewer instructions than on main, with no safety check removed.
     verification: node bench/ffi-crossing/run.mjs --check && node tests/run.js ffi && node tests/run.js c-symbols && node tests/run.js std-panics && node tests/run.js performance && node bench/run.mjs --instructions --check && node examples/break-web/build.mjs --check && WASI_SYSROOT=/usr node tests/run.js wasi && NISH=build/nish bash docs/cookbook/regen.sh --check && npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs
     status: pending
+    issue: 3376
     todos:
       - id: s9-ledger
         content: Add bench/ffi-crossing, a Nish program and its C twin making the same calls to one small C library for each shape, with a cachegrind instructions-per-call table, --base and --check — see WP66 S9 — the crossing ledger
@@ -56,6 +57,7 @@ stages:
     goal: The instructions per call that nish/sqlite pays over its C twin on bench/sqlite's feed and cursor workloads fall by more than the run's spread, with no API change, the same failure codes, and every guard still provoked.
     verification: node bench/sqlite/run.mjs --validate && node bench/sqlite/run.mjs --instructions && node tests/run.js sqlite && node tests/run.js budget && node scripts/gen-reference.mjs --check && node examples/break-web/build.mjs --check && npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs
     status: pending
+    issue: 3377
     todos:
       - id: s10-profile
         content: Add feed against twin.c to bench/sqlite/run.mjs --instructions, then attribute the feed and feed-cursor-walk gaps between the build and twin.c / twin-cursor.c to their sites under callgrind, crossing by crossing — see WP66 S10 — nish/sqlite's crossings
