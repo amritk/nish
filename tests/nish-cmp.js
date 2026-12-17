@@ -32223,12 +32223,6 @@ const DECLARED = [
     changelog: "async entries within the explicit ones' noise band",
     why: "a new bench (a plain serve and Router app); the seed's compiler builds it with the older spawn and router code",
   },
-  ...["bench/serve-plain/main.ts", "tests/link/net_serve_deadline_default/main.ts"].map((program) => ({
-    program,
-    file: "bytes.ll",
-    changelog: "indexOfByte",
-    why: "std/bytes.ts gains indexOfByte, so the program's whole-module copy of nish/bytes gains its define and the llvm.cttz.i32 declare, renumbering what follows",
-  })),
   {
     program: "examples/http-get-json.ts",
     file: "exit",
