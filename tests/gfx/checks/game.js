@@ -5,6 +5,8 @@
 // examples/gfx/sprites.ts is drawn twice, once natively offscreen through
 // tests/gfx/sprites-offscreen.ts and once in headless Chromium through
 // nish/page/gfx, and both are read back against the same reference pixels.
+// examples/game-starter/game.ts is drawn natively offscreen too, through
+// tests/gfx/game-starter-offscreen.ts, with a mutant whose draw paints nothing.
 // docs/security/gfx.md cites each check by its exact name.
 import fs from "node:fs"
 import os from "node:os"
@@ -20,6 +22,7 @@ import {
   GFX_RUN_WAIT_EVENTS,
 } from "../../../runtime/page-gfx.mjs"
 import { typeCheckProject } from "../../typecheck.js"
+import { demoKit } from "../demo-kit.js"
 import { SPRITE_FRAMES_LINE, SPRITE_PIXELS, SPRITE_WAIT_LINE } from "../sprite-pixels.mjs"
 
 // What tests/gfx/clock.ts prints, one line a rule.
@@ -587,7 +590,8 @@ export const gfxPrefix = (root) => {
 }
 
 /** examples/gfx/sprites.ts natively: its window entry links, and its game draws offscreen. */
-const nativeChecks = ({ check, skip, shown, nish, root, buildDir }) => {
+const nativeChecks = (helpers) => {
+  const { check, skip, shown, nish, root, buildDir } = helpers
   const prefix = gfxPrefix(root)
   if (prefix === null) {
     skip(
@@ -603,11 +607,13 @@ const nativeChecks = ({ check, skip, shown, nish, root, buildDir }) => {
       cwd: root,
       encoding: "utf8",
       env: { ...process.env, NISH_GFX_PREFIX: prefix },
+      timeout: 300000,
     })
   const windowed = linked(path.join("examples", "gfx", "sprites.ts"), path.join(dir, "sprites"))
   check("gfx: examples/gfx/sprites.ts links natively", windowed.status === 0, shown(windowed))
   const starter = linked(path.join("examples", "game-starter", "native.ts"), path.join(dir, "game-starter"))
   check("gfx: examples/game-starter/native.ts links natively", starter.status === 0, shown(starter))
+  starterChecks(helpers, prefix, dir)
 
   const exe = path.join(dir, "sprites-offscreen")
   const built = linked(path.join("tests", "gfx", "sprites-offscreen.ts"), exe)
@@ -637,6 +643,70 @@ const nativeChecks = ({ check, skip, shown, nish, root, buildDir }) => {
     lines.includes(SPRITE_WAIT_LINE),
     ran.stdout
   )
+}
+
+// What tests/gfx/game-starter-offscreen.ts prints for examples/game-starter/game.ts's
+// first frames: the parked ball on the paddle at x 160, and the gradient's top row.
+const STARTER_LINES = [
+  ["its frames", "frames 5 steps 4"],
+  ["its paddle", "paddle 240,240,240,255"],
+  ["its parked ball", "ball 255,208,64,255"],
+  ["the gradient's top row", "corner 16,24,48,255"],
+]
+
+/** examples/game-starter/game.ts offscreen, and a mutant whose draw paints nothing. */
+const starterChecks = (helpers, prefix, dir) => {
+  const { check, skip, shown, nish, root } = helpers
+  const exe = path.join(dir, "game-starter-offscreen")
+  // The mutant links under --profile debug (demoKit's mutant), so the baseline does too.
+  const built = spawnSync(
+    nish,
+    [path.join("tests", "gfx", "game-starter-offscreen.ts"), "--profile", "debug", "--link", exe],
+    { cwd: root, encoding: "utf8", env: { ...process.env, NISH_GFX_PREFIX: prefix }, timeout: 300000 }
+  )
+  const ran = built.status === 0 ? spawnSync(exe, [], { encoding: "utf8", timeout: 120000 }) : built
+  if (built.status === 0 && ran.status === 77) {
+    skip(
+      `gfx: no GPU adapter answered (${ran.stderr.trim()}), so examples/game-starter is not drawn natively`
+    )
+    return
+  }
+  check("gfx: tests/gfx/game-starter-offscreen.ts links and runs to 0", ran.status === 0, shown(ran))
+  const lines = ran.stdout.split("\n")
+  for (const [name, line] of STARTER_LINES) {
+    check(`gfx: examples/game-starter natively draws ${name}: ${line}`, lines.includes(line), ran.stdout)
+  }
+
+  // The mutant: game.ts's draw paints nothing, so the frame keeps no paddle.
+  const from = path.join(dir, "game-starter-mutant")
+  fs.rmSync(from, { recursive: true, force: true })
+  fs.mkdirSync(from, { recursive: true })
+  const program = fs
+    .readFileSync(path.join(root, "tests", "gfx", "game-starter-offscreen.ts"), "utf8")
+    .replace('"../../examples/game-starter/game.ts"', '"./game.ts"')
+  fs.writeFileSync(path.join(from, "main.ts"), program)
+  fs.copyFileSync(path.join(root, "examples", "game-starter", "game.ts"), path.join(from, "game.ts"))
+  const kit = demoKit(helpers, "game.js")
+  const mutant = kit.mutant(
+    "starter-draw",
+    {
+      from,
+      program: "main.ts",
+      target: "game.ts",
+      edits: [["paint(BALL, SCORE, alpha)", "if (alpha < 0.0) { paint(BALL, SCORE, alpha) }"]],
+    },
+    { NISH_GFX_PREFIX: prefix }
+  )
+  const blank = mutant.exe === null ? null : kit.run(mutant.exe)
+  const got = (blank?.stdout ?? "").split("\n")
+  // A kill runs to 0 and draws its frames, so the paddle is missing because
+  // draw painted nothing, not because the program died.
+  check(
+    "gfx: a mutant of examples/game-starter/game.ts whose draw paints nothing loses its paddle pixel",
+    blank?.status === 0 && got.includes(STARTER_LINES[0][1]) && !got.includes(STARTER_LINES[1][1]),
+    mutant.exe === null ? mutant.why : `status ${blank?.status}, got: ${got.join(" | ")}`
+  )
+  kit.done()
 }
 
 /** examples/gfx/sprites.ts for wasm32, drawn by nish/page/gfx in headless Chromium. */

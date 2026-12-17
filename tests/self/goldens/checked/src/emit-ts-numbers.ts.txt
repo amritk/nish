@@ -156,8 +156,8 @@ function tableText(walk: Walk, decl: Node, init: Node, type: i32): string | null
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via foldedText
   escaping: type
-  calls: CheckedProgram.constant between foldedText intText nish_alloc_struct nish_array_grow nish_panic_index nish_panic_overflow signedArithmetic
-  pointer walk: size=280 writesThrough=false captured=false passedTo=foldedText#0 between#0 between#0
+  calls: CheckedProgram.constant between foldedText intText nish_alloc_struct nish_array_grow nish_panic_index nish_panic_overflow readsWider signedArithmetic
+  pointer walk: size=280 writesThrough=false captured=false passedTo=readsWider#0 foldedText#0 between#0 between#0
   pointer decl: size=40 writesThrough=false captured=false
   pointer init: size=40 writesThrough=false captured=false
   stackSites=1 stackLocals=1
@@ -170,10 +170,24 @@ function tableText(walk: Walk, decl: Node, init: Node, type: i32): string | null
   local +8:14 element: Node (const)
   local +9:9 value: string | null (let)
   callee +10:9 signedArithmetic -> @signedArithmetic
+  callee +10:39 readsWider -> @readsWider
   callee +11:15 foldedText -> @foldedText
   callee +13:15 intText -> @intText
   callee +19:16 between -> @between
   callee +23:14 between -> @between
+function readsWider(walk: Walk, node: Node, type: i32): boolean -> @readsWider
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: type
+  calls: CheckedProgram.constant isBig readsWider
+  pointer walk: size=280 writesThrough=false captured=false passedTo=readsWider#0
+  pointer node: size=40 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  callee +0:7 isBig -> @isBig
+  local +4:11 constant: ConstInfo | null (const)
+  callee +4:22 CheckedProgram.constant -> @CheckedProgram.constant
+  callee +5:33 isBig -> @isBig
+  local +7:14 child: Node (const)
+  callee +8:9 readsWider -> @readsWider
 function scalarText(walk: Walk, decl: Node, init: Node, type: i32): string | null -> @scalarText
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via foldedText

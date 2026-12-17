@@ -112,8 +112,16 @@ $ NISH_GFX_PREFIX=build/gfx/linux-x86_64 nish square.ts --link square
 $ ./square
 ```
 
-The same game links for Windows from Linux, drawn with Direct3D 12:
-[Cross-compiling](cross-compiling.md#a-program-that-draws) says how.
+The same game links for Windows from Linux, drawn with Direct3D 12, for the
+target `x86_64-w64-windows-gnu`:
+
+```console
+$ sh scripts/fetch-gfx.sh --target x86_64-w64-windows-gnu
+$ nish square.ts --link square.exe --target x86_64-w64-windows-gnu
+```
+
+[Cross-compiling](cross-compiling.md#a-program-that-draws) names the compilers
+the fetch needs and where the libraries go.
 
 ## Sprites
 

@@ -2281,6 +2281,10 @@ function timingSafeEqualAt(a: u8[], aOff: i32, b: u8[], bOff: i32, len: i32): bo
   local +12:7 diff: i32 (let)
   local +13:12 k: i32 (let)
 module std/bytes.ts [package nish]
+import bitmask from "nish:simd" -> builtin bitmask
+import eq from "nish:simd" -> builtin eq
+import loadU8x16 from "nish:simd" -> builtin loadU8x16
+import splatU8x16 from "nish:simd" -> builtin splatU8x16
 const BYTES_SPACE: i32 = 32
 const BYTES_TAB: i32 = 9
 const BYTES_NEWLINE: i32 = 10
@@ -2788,6 +2792,15 @@ function putDecimalI64(dst: u8[], at: i32, v: i64): i32 -> @nish.putDecimalI64 [
   local +6:11 pair: i32 (const)
   local +8:11 p: i32 (const)
   callee +14:3 bytesPutDigits32 -> @nish.bytesPutDigits32
+function indexOfByte(b: u8[], byte: u8, from: i32, to: i32): i32 -> @nish.indexOfByte [exported]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: from
+  calls: llvm.cttz.i32 nish_panic_index
+  pointer b: size=0 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:7 i: i32 (let)
+  local +1:9 needle: u8x16 (const)
+  local +6:11 bits: i32 (const)
 module std/crypto/hkdf.ts [package nish]
 import HmacSha256 from "nish/crypto/hmac" -> struct HmacSha256
 import HmacSha256Scratch from "nish/crypto/hmac" -> struct HmacSha256Scratch
