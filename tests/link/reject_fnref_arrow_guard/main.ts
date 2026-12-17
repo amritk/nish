@@ -5,9 +5,9 @@ class Counter {
   n: i32 = 0
 }
 type Bump = (g: MutexGuard<Counter>) => void
-export function main(): void {
+export const main = (): void => {
   const _f: Bump = (g: MutexGuard<Counter>): void => {
     g.value.n = g.value.n + 1
   }
   console.log(1)
-}
+};

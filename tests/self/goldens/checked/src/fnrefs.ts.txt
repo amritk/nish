@@ -134,34 +134,34 @@ function checkValueArrow(ctx: CheckContext, arrow: Node, scope: Scope, want: i32
   pointer arrow: size=40 writesThrough=true captured=true passedTo=declaredNames#0 firstCapture#0 refuseOnce#1 refuseOnce#1 refuseOnce#1 CheckContext.errorType#1 CheckContext.errorType#1 liftValueArrow#1 CheckContext.errorType#1
   pointer scope: size=56 writesThrough=true captured=true passedTo=firstCapture#2 liftValueArrow#4
   stackSites=4 stackLocals=3
-  local -73:9 own: StringSet (const)
-  callee -73:15 new StringSet -> @StringSet.constructor
-  callee -72:3 declaredNames -> @declaredNames
-  local -71:9 captured: string (const)
-  callee -71:20 firstCapture -> @firstCapture
-  callee -69:5 refuseOnce -> @refuseOnce
-  callee -69:28 capturingArrowMessage -> @capturingArrowMessage
-  local -66:9 current: FunctionSig | null (const)
-  callee -64:5 refuseOnce -> @refuseOnce
-  callee -64:28 arrowElsewhereMessage -> @arrowElsewhereMessage
-  callee -60:5 refuseOnce -> @refuseOnce
-  callee -60:28 genericArrowMessage -> @genericArrowMessage
-  local -56:11 names: string[] (const)
-  local -55:16 param: Node (const)
-  callee -52:12 CheckContext.errorType -> @CheckContext.errorType
-  callee -52:33 asyncReferenceMessage -> @asyncReferenceMessage
-  local -50:9 target: i32 (const)
-  callee -50:30 TypeTable.stripNull -> @TypeTable.stripNull
-  local -49:9 wanted: i32 (const)
-  callee -49:33 TypeTable.isFnRef -> @TypeTable.isFnRef
-  local -48:9 params: Node[] (const)
-  local -47:9 wantedParams: i32[] (const)
-  callee -47:45 TypeTable.fnRefParamsOf -> @TypeTable.fnRefParamsOf
-  local -46:9 fits: boolean (const)
-  local -45:9 types: i32[] (const)
-  local -44:7 k: i32 (let)
-  local -42:11 param: Node (const)
-  local -41:11 name: string (const)
+  local -74:9 own: StringSet (const)
+  callee -74:15 new StringSet -> @StringSet.constructor
+  callee -73:3 declaredNames -> @declaredNames
+  local -72:9 captured: string (const)
+  callee -72:20 firstCapture -> @firstCapture
+  callee -70:5 refuseOnce -> @refuseOnce
+  callee -70:28 capturingArrowMessage -> @capturingArrowMessage
+  local -67:9 current: FunctionSig | null (const)
+  callee -65:5 refuseOnce -> @refuseOnce
+  callee -65:28 arrowElsewhereMessage -> @arrowElsewhereMessage
+  callee -61:5 refuseOnce -> @refuseOnce
+  callee -61:28 genericArrowMessage -> @genericArrowMessage
+  local -57:11 names: string[] (const)
+  local -56:16 param: Node (const)
+  callee -53:12 CheckContext.errorType -> @CheckContext.errorType
+  callee -53:33 asyncReferenceMessage -> @asyncReferenceMessage
+  local -51:9 target: i32 (const)
+  callee -51:30 TypeTable.stripNull -> @TypeTable.stripNull
+  local -50:9 wanted: i32 (const)
+  callee -50:33 TypeTable.isFnRef -> @TypeTable.isFnRef
+  local -49:9 params: Node[] (const)
+  local -48:9 wantedParams: i32[] (const)
+  callee -48:45 TypeTable.fnRefParamsOf -> @TypeTable.fnRefParamsOf
+  local -47:9 fits: boolean (const)
+  local -46:9 types: i32[] (const)
+  local -45:7 k: i32 (let)
+  local -43:11 param: Node (const)
+  local -42:11 name: string (const)
   local -35:11 annotation: Node (const)
   local -33:13 type: i32 (const)
   callee -33:20 resolveType -> @resolveType

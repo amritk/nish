@@ -2,8 +2,8 @@
 // so `a` and `b` would be one reference where Node holds two functions.
 import { make } from "./ops.ts"
 
-export function main(): void {
+export const main = (): void => {
   const a = make()
   const b = make()
   console.log(a !== b)
-}
+};

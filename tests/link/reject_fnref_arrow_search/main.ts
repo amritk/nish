@@ -1,10 +1,10 @@
 // WP51 stage 3 (NL2875): `indexOf` compares its argument with each element by
 // identity, and the elements here are two evaluations of one arrow.
 type F = (x: i32) => i32
-function mk(): F {
+const mk = (): F => {
   return (x: i32) => x + 1
-}
-export function main(): void {
+};
+export const main = (): void => {
   const fs: F[] = [mk(), mk()]
   console.log(fs.indexOf(fs[1]))
-}
+};

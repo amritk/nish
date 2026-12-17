@@ -4,8 +4,8 @@
 // comparison whose two sides may both hold one lifted arrow is refused.
 const mk = (): ((x: i32) => i32) => (x: i32): i32 => x + 1
 
-export function main(): void {
+export const main = (): void => {
   const a = mk()
   const b = mk()
   console.log(a === b)
-}
+};
