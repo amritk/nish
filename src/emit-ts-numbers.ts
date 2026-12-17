@@ -245,8 +245,8 @@ const soleTypeArgument = (ref: Node): Node | null => {
 
 /**
  * A constant table's array literal with every element written at `type`:
- * signed arithmetic as written, and any other element as the value the
- * checker folded for it.
+ * signed arithmetic as written, and any other element, or one that reads a
+ * 64-bit constant in a narrower table, as the value the checker folded for it.
  */
 const tableText = (walk: Walk, decl: Node, init: Node, type: i32): string | null => {
   const constant = walk.program.constant(decl.children[0].text)
@@ -259,7 +259,7 @@ const tableText = (walk: Walk, decl: Node, init: Node, type: i32): string | null
   let i = 0
   for (const element of init.children) {
     let value: string | null = null
-    if (signedArithmetic(element)) {
+    if (signedArithmetic(element) && !readsWider(walk, element, type)) {
       value = foldedText(walk, element, type)
     } else if (folded !== null && i < folded.tableInts.length) {
       value = intText(type, folded.tableInts[i])
@@ -274,6 +274,28 @@ const tableText = (walk: Walk, decl: Node, init: Node, type: i32): string | null
   }
   parts.push(between(walk, at, init.end))
   return parts.join("")
+}
+
+/**
+ * Whether `node` reads an i64 or u64 constant where `type` is narrower: that
+ * constant is a `bigint` in TypeScript, which a `number` element cannot
+ * hold and its arithmetic refuses to mix with, so the element is written as
+ * the value the checker folded in the table's element type (#1827).
+ */
+const readsWider = (walk: Walk, node: Node, type: i32): boolean => {
+  if (isBig(type)) {
+    return false
+  }
+  if (node.kind === NodeKind.Ident) {
+    const constant = walk.program.constant(node.text)
+    return constant !== null && isBig(constant.type)
+  }
+  for (const child of node.children) {
+    if (readsWider(walk, child, type)) {
+      return true
+    }
+  }
+  return false
 }
 
 /** A scalar constant's initializer at `type`: as written where that is exact, else its folded value. */
