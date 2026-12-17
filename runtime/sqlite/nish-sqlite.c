@@ -74,7 +74,10 @@
  * sqlite3.c is never edited and no SQLite struct is written (README.md), so
  * the fix is a page cache of SQLite's public kind: the default methods, as
  * SQLITE_CONFIG_GETPCACHE2 hands them out, behind a handle of our own that
- * keeps `bound`, a key no page of the cache is above. A truncate whose limit
+ * keeps `bound`, a key no page of the cache is above. The fetch and unpin,
+ * which every page read takes, call pcache1's functions by name rather than
+ * through the methods, so they inline: the wrapper is installed only when
+ * those methods are pcache1's. A truncate whose limit
  * is above `bound` has nothing to drop and is not passed on, so pcache1's
  * scan runs only when there are pages to drop: after a rollback, say.
  *
@@ -148,13 +151,13 @@ static int nishsqlite_pcache_pagecount(sqlite3_pcache *p) {
 
 static sqlite3_pcache_page *nishsqlite_pcache_fetch(sqlite3_pcache *p, unsigned int key, int create) {
   nishsqlite_pcache *c = (nishsqlite_pcache *)p;
-  sqlite3_pcache_page *page = nishsqlite_pcache_base.xFetch(c->base, key, create);
+  sqlite3_pcache_page *page = (sqlite3_pcache_page *)pcache1Fetch(c->base, key, create);
   if (page != NULL && key > c->below) nishsqlite_pcache_raise(c, key);
   return page;
 }
 
 static void nishsqlite_pcache_unpin(sqlite3_pcache *p, sqlite3_pcache_page *page, int discard) {
-  nishsqlite_pcache_base.xUnpin(((nishsqlite_pcache *)p)->base, page, discard);
+  pcache1Unpin(((nishsqlite_pcache *)p)->base, page, discard);
 }
 
 static void nishsqlite_pcache_rekey(sqlite3_pcache *p, sqlite3_pcache_page *page, unsigned int from,
@@ -470,6 +473,8 @@ __attribute__((constructor)) static void nishsqlite_pcache_install(void) {
   }
 #endif
   if (sqlite3_config(SQLITE_CONFIG_GETPCACHE2, &nishsqlite_pcache_base) != SQLITE_OK) return;
+  /* The fetch and unpin wrappers call pcache1's own by name (above). */
+  if (nishsqlite_pcache_base.xFetch != pcache1Fetch || nishsqlite_pcache_base.xUnpin != pcache1Unpin) return;
   sqlite3_pcache_methods2 methods = nishsqlite_pcache_base;
   methods.xCreate = nishsqlite_pcache_create;
   methods.xCachesize = nishsqlite_pcache_cachesize;
@@ -1136,9 +1141,26 @@ int32_t nishsqlite_column_type(int32_t h, int32_t c) {
   return st ? sqlite3_column_type(st, c) : SQLITE_NULL;
 }
 
+/* The current row's column `c` as SQLite holds it, read the way
+ * sqlite3_column_* reads it (columnMem) but with no lock taken and nothing
+ * written: NULL when no row is current or there is no column `c`. A
+ * connection and its statements belong to one thread (the tables above), so
+ * no other thread can step the statement while it is read. Only a read that
+ * needs SQLite to convert the value goes on to sqlite3_column_*, which also
+ * answers the conversion's failure. */
+static inline Mem *column_mem(sqlite3_stmt *st, int32_t c) {
+  Vdbe *v = (Vdbe *)st;
+  return v->pResultRow != NULL && c >= 0 && c < v->nResColumn ? &v->pResultRow[c] : NULL;
+}
+
 int64_t nishsqlite_column_i64(int32_t h, int32_t c) {
-  sqlite3_stmt *st = column_of(h, c);
-  return st ? sqlite3_column_int64(st, c) : 0;
+  sqlite3_stmt *st = stmt_of(h);
+  if (st == NULL) return 0;
+  Mem *m = column_mem(st, c);
+  if (m == NULL) return 0;
+  /* sqlite3VdbeIntValue's first answer, with no call. */
+  if (m->flags & (MEM_Int | MEM_IntReal)) return m->u.i;
+  return sqlite3_column_int64(st, c);
 }
 
 double nishsqlite_column_f64(int32_t h, int32_t c) {
@@ -1178,6 +1200,18 @@ int32_t nishsqlite_column_into(int32_t h, int32_t c, uint8_t *buf, uint64_t n, i
   int32_t cols = sqlite3_data_count(st);
   if (cols == 0) return c < 0 || c >= sqlite3_column_count(st) ? -SQLITE_RANGE : 0;
   if (c < 0 || c >= cols) return -SQLITE_RANGE;
+  /* A value SQLite already holds as UTF-8 text and nothing else is copied
+   * from where it lies, as sqlite3_column_text would answer it but with no
+   * lock, no terminator added and no second and third call for its type and
+   * length; and a NULL answers 0. Every other value takes SQLite's calls. */
+  Mem *m = &((Vdbe *)st)->pResultRow[c];
+  int kind = m->flags & (MEM_Null | MEM_Str | MEM_Int | MEM_Real | MEM_Blob | MEM_IntReal);
+  if (kind == MEM_Str && m->enc == SQLITE_UTF8 && (m->z != NULL || m->n == 0)) {
+    int32_t len = m->n;
+    if (len != 0 && (uint64_t)len <= n - (uint64_t)at) memcpy(buf + at, m->z, (size_t)len);
+    return len;
+  }
+  if (kind == MEM_Null) return 0;
   int type = sqlite3_column_type(st, c);
   const void *p = type == SQLITE_BLOB ? sqlite3_column_blob(st, c) : (const void *)sqlite3_column_text(st, c);
   if (p == NULL && type != SQLITE_NULL && type != SQLITE_BLOB) return -SQLITE_NOMEM;
