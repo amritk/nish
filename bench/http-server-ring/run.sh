@@ -113,6 +113,31 @@
 #   bash bench/http-server-ring/run.sh --conns 100000 --rates 30000 --wide --perf \
 #     --designs "ring ring-copy ref" --ref-compiler /base/build/nish --cpu x86-64-v3 --no-syscalls
 #
+# --perf also samples dTLB-load-misses (every PERF_TLB_PERIOD): tlb_req for
+# the whole process and ring_tlb_req for the ring layer, each over the
+# window's answers, the loads that missed the first-level data TLB.
+#
+# Every window also reads the server's /proc/<pid>/smaps_rollup as it ends:
+# rss_kb, its resident memory, and thp_kb, the part of it on transparent
+# huge pages (AnonHugePages). --thp MODE runs every server as a machine whose
+# /sys/kernel/mm/transparent_hugepage/enabled says MODE does (thp.c here:
+# PR_SET_THP_DISABLE, the server process's own setting, nothing
+# system-wide): `madvise`, as Ubuntu 24.04 ships, gives huge pages only to
+# ranges advised MADV_HUGEPAGE (Linux 6.18 or later); `never` gives none.
+# Without it the server runs in this machine's own mode, which a desktop
+# set to `always` makes huge-page backed wherever a 2 MiB range fits:
+#
+#   bash bench/http-server-ring/run.sh --conns 250000 --rates 30000 --wide --perf --thp madvise \
+#     --designs "ring ring-copy ref" --ref-compiler /base/build/nish --cpu x86-64-v3 --no-syscalls
+#
+# ring-eager and ring-off are ring run with NISH_HUGE_PAGES=eager and
+# NISH_HUGE_PAGES=0 (runtime-uring.c, `nish_huge_alloc`): every large table
+# advised first and committed after, and none on huge pages, as before 0.70.
+# Each window also reads the server's /proc/<pid>/smaps as it ends:
+# hg_mib, the mappings advised MADV_HUGEPAGE, and hg_cold_mib, the part of
+# them not resident, where a fault compacts memory for a huge page under
+# THP defrag `madvise`.
+#
 # After the rounds, unless --no-syscalls, each ring design serves one more
 # window under `strace -f`, never timed, and the syscalls table counts every
 # system call the server made between loadgen's two SIGUSR1 marks, per
@@ -142,6 +167,7 @@ body=0
 uring_stats=0
 perf=0
 wide=0
+thp=""
 out="${TMPDIR:-/tmp}/http-server-ring"
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -163,8 +189,9 @@ while [ $# -gt 0 ]; do
   --uring-stats) uring_stats=1 ;;
   --perf) perf=1 ;;
   --wide) wide=1 ;;
+  --thp) thp="$2"; shift ;;
   *)
-    echo "usage: run.sh [--quick] [--rounds N] [--rates \"R ...\"] [--seconds S] [--warmup S] [--conns C] [--designs \"D ...\"] [--server-cpus LIST] [--body N] [--uring-stats] [--perf] [--wide] [--no-syscalls] [--cpu LEVEL] [--compiler nish] [--batch \"MIN US\"] [--ref-compiler nish] [--out DIR]" >&2
+    echo "usage: run.sh [--quick] [--rounds N] [--rates \"R ...\"] [--seconds S] [--warmup S] [--conns C] [--designs \"D ...\"] [--server-cpus LIST] [--body N] [--uring-stats] [--perf] [--wide] [--thp never|madvise|system] [--no-syscalls] [--cpu LEVEL] [--compiler nish] [--batch \"MIN US\"] [--ref-compiler nish] [--out DIR]" >&2
     exit 2
     ;;
   esac
@@ -193,6 +220,7 @@ perf_bin=""
 PERF_CYC_PERIOD=100000
 PERF_INST_PERIOD=200000
 PERF_MISS_PERIOD=1000
+PERF_TLB_PERIOD=1000
 # The ring layer's functions (--perf), by name: runtime-net.c's ring path
 # and every function of runtime-uring.c that LTO leaves out of line.
 RING_SYMS='^(nr_[a-z_0-9]+|ur_[a-z_0-9]+|nish_uring_[a-z_0-9]+|nish_net_(read|write)|nish_poll_wait[a-z_0-9]*)$'
@@ -209,6 +237,20 @@ if [ "$syscalls" = 1 ] && ! command -v strace >/dev/null; then
 fi
 mkdir -p "$out"
 gcc -O2 -Wall -Wextra -o "$out/loadgen" "$root/bench/http-server-ring/loadgen.c"
+thp_run=()
+case "$thp" in
+"") ;;
+never | madvise | system)
+  gcc -O2 -Wall -Wextra -o "$out/thp" "$root/bench/http-server-ring/thp.c"
+  thp_run=("$out/thp" "$thp")
+  # A kernel before 6.18 refuses madvise's flag: fail here, not per window.
+  "${thp_run[@]}" true
+  ;;
+*)
+  echo "run.sh: --thp takes never, madvise or system: $thp" >&2
+  exit 2
+  ;;
+esac
 # A bench program builds the way the suite builds its cases
 # (`scripts/nish-compiler.sh` -> `nish_allow_panics`).
 . "$root/scripts/nish-compiler.sh"
@@ -242,7 +284,7 @@ trap cleanup EXIT
 
 # Starts design $1's server on a fresh port; sets pid, port and ring.
 start() {
-  local bin="$out/server" extra=() these=("${batch_args[@]}") base="$1"
+  local bin="$out/server" extra=() these=("${batch_args[@]}") base="$1" hp=()
   ring=0 # global: the rounds read it
   case "$1" in
   *@*/*)
@@ -254,6 +296,8 @@ start() {
   case "$base" in
   ring) ring=1 ;;
   ring-copy) bin="$out/server-copy" ring=1 ;;
+  ring-eager) ring=1 hp=(NISH_HUGE_PAGES=eager) ;;
+  ring-off) ring=1 hp=(NISH_HUGE_PAGES=0) ;;
   ring-batch) ring=1 extra=("${these[@]}") ;;
   ring-batch-copy) bin="$out/server-copy" ring=1 extra=("${these[@]}") ;;
   ref) bin="$out/server-ref" ring=1 ;;
@@ -271,7 +315,7 @@ start() {
   # NET_LISTEN_RING_WIDE, which still reports `rings 1`.
   local mode="$ring"
   if [ "$ring" = 1 ] && [ "$wide" = 1 ]; then mode=2; fi
-  NISH_URING_STATS=1 ${srv_pin[@]+"${srv_pin[@]}"} "$bin" "$port" "$slots" "$mode" ${extra[@]+"${extra[@]}"} >"$out/server.log" 2>&1 &
+  NISH_URING_STATS=1 ${srv_pin[@]+"${srv_pin[@]}"} ${thp_run[@]+"${thp_run[@]}"} env ${hp[@]+"${hp[@]}"} "$bin" "$port" "$slots" "$mode" ${extra[@]+"${extra[@]}"} >"$out/server.log" 2>&1 &
   pid=$!
   for _ in $(seq 100); do
     if grep -q '^listening' "$out/server.log"; then break; fi
@@ -317,30 +361,47 @@ uring_fields() {
 # and all six n/a for a window perf did not record (loadgen says so).
 perf_fields() {
   if [ ! -s "$out/perf.steady" ]; then
-    echo "cyc_req=n/a inst_req=n/a miss_req=n/a ring_cyc_req=n/a ring_inst_req=n/a ring_miss_req=n/a"
+    echo "cyc_req=n/a inst_req=n/a miss_req=n/a tlb_req=n/a ring_cyc_req=n/a ring_inst_req=n/a ring_miss_req=n/a ring_tlb_req=n/a"
     return 0
   fi
   { "$perf_bin" report -i "$out/perf.steady" --stdio -n --sort sym --percent-limit 0 2>/dev/null |
     node -e '
-      const [line, cycP, instP, missP, re] = process.argv.slice(1)
+      const [line, cycP, instP, missP, tlbP, re] = process.argv.slice(1)
       const kv = Object.fromEntries(line.split(" ").map((t) => t.split("=")))
       const answered = Number(kv.answered)
       const ring = new RegExp(re)
       const tot = {}, sub = {}
       let ev = ""
       for (const l of require("fs").readFileSync(0, "utf8").split("\n")) {
-        const h = /^# Samples: .* of event .(cycles|instructions|cache-misses)\//.exec(l)
+        const h = /^# Samples: .* of event .(cycles|instructions|cache-misses|dTLB-load-misses)\//.exec(l)
         if (h) { ev = h[1]; tot[ev] = 0; sub[ev] = 0; continue }
         const m = /^\s+[0-9.]+%\s+([0-9]+)\s+\[[.k]\]\s+(\S+)/.exec(l)
         if (!m || !ev) continue
         tot[ev] += Number(m[1])
         if (ring.test(m[2])) sub[ev] += Number(m[1])
       }
-      const period = { cycles: Number(cycP), instructions: Number(instP), "cache-misses": Number(missP) }
-      const per = (t, e) => (t[e] !== undefined && answered > 0 ? ((t[e] * period[e]) / answered).toFixed(1) : "n/a")
-      process.stdout.write(`cyc_req=${per(tot, "cycles")} inst_req=${per(tot, "instructions")} miss_req=${per(tot, "cache-misses")} ` +
-        `ring_cyc_req=${per(sub, "cycles")} ring_inst_req=${per(sub, "instructions")} ring_miss_req=${per(sub, "cache-misses")}`)
-    ' "$1" "$PERF_CYC_PERIOD" "$PERF_INST_PERIOD" "$PERF_MISS_PERIOD" "$RING_SYMS"; } || true
+      const period = { cycles: Number(cycP), instructions: Number(instP), "cache-misses": Number(missP), "dTLB-load-misses": Number(tlbP) }
+      // A dTLB figure is a few a request, so it keeps two decimals.
+      const per = (t, e) => (t[e] !== undefined && answered > 0 ? ((t[e] * period[e]) / answered).toFixed(e === "dTLB-load-misses" ? 2 : 1) : "n/a")
+      process.stdout.write(`cyc_req=${per(tot, "cycles")} inst_req=${per(tot, "instructions")} miss_req=${per(tot, "cache-misses")} tlb_req=${per(tot, "dTLB-load-misses")} ` +
+        `ring_cyc_req=${per(sub, "cycles")} ring_inst_req=${per(sub, "instructions")} ring_miss_req=${per(sub, "cache-misses")} ring_tlb_req=${per(sub, "dTLB-load-misses")}`)
+    ' "$1" "$PERF_CYC_PERIOD" "$PERF_INST_PERIOD" "$PERF_MISS_PERIOD" "$PERF_TLB_PERIOD" "$RING_SYMS"; } || true
+}
+
+# The server's resident memory as the window ends, and the part of it on
+# transparent huge pages, in KiB: rss_kb and thp_kb, n/a where the server
+# has gone.
+mem_fields() {
+  local f="/proc/$pid/smaps_rollup" rss thp_kb
+  rss=$(sed -n 's/^Rss:[[:space:]]*\([0-9]*\) kB/\1/p' "$f" 2>/dev/null || true)
+  thp_kb=$(sed -n 's/^AnonHugePages:[[:space:]]*\([0-9]*\) kB/\1/p' "$f" 2>/dev/null || true)
+  # hg_kb and hg_cold_kb: the mappings advised MADV_HUGEPAGE (VmFlags hg), and
+  # the part of them not yet resident; n/a where the server has gone (gawk runs
+  # END on a file it cannot open, so END prints only after a line was read).
+  local hg hg_kb=n/a hg_cold_kb=n/a
+  hg=$(awk '/^[0-9a-f]+-[0-9a-f]+ /{if (adv) {s+=size; c+=size-rss}; adv=0; next} /^Size:/{size=$2} /^Rss:/{rss=$2} /^VmFlags:/{adv=/ hg/} END{if (!NR) exit; if (adv) {s+=size; c+=size-rss}; printf "%d %d", s, c}' "/proc/$pid/smaps" 2>/dev/null || true)
+  if [ -n "$hg" ]; then hg_kb=${hg% *} hg_cold_kb=${hg#* }; fi
+  echo "rss_kb=${rss:-n/a} thp_kb=${thp_kb:-n/a} hg_kb=$hg_kb hg_cold_kb=$hg_cold_kb"
 }
 
 # One answer to the route, for its length; its body must be the sum, 3.
@@ -412,10 +473,11 @@ for round in $(seq "$rounds"); do
       if [ "$perf" = 1 ]; then
         rm -f "$out/perf.steady"
         penv=(env LOADGEN_PERF="$perf_bin" LOADGEN_PERF_OUT="$out/perf" LOADGEN_PERF_RECORD=1
-          LOADGEN_PERF_EVENTS="cycles/period=$PERF_CYC_PERIOD/u,instructions/period=$PERF_INST_PERIOD/u,cache-misses/period=$PERF_MISS_PERIOD/u")
+          LOADGEN_PERF_EVENTS="cycles/period=$PERF_CYC_PERIOD/u,instructions/period=$PERF_INST_PERIOD/u,cache-misses/period=$PERF_MISS_PERIOD/u,dTLB-load-misses/period=$PERF_TLB_PERIOD/u")
       fi
       line=$(${penv[@]+"${penv[@]}"} ${load_pin[@]+"${load_pin[@]}"} "$out/loadgen" -c "$conns" -r "$rate" -p "$port" -w "$warmup" -d "$seconds" -n "$pid" -b "$bytes" -B "$body" -l "$design" ${stats[@]+"${stats[@]}"})
       if [ "$uring_stats" = 1 ] && [ "$ring" = 1 ]; then line="$line $(uring_fields)"; fi
+      line="$line $(mem_fields)"
       if [ "$perf" = 1 ]; then
         line="$line $(perf_fields "$line")"
         # Kept for `perf report` by function: perf.<design>.<round>.data.
@@ -517,7 +579,7 @@ for (const rate of rates) {
   for (const [d, rs] of Object.entries(by)) {
     const m = (k) => median(rs.map((r) => Number(r[k])))
     const er = median(rs.map((r) => Number(r.enters) / Number(r.answered)))
-    med[d] = { srv: m("srv_us"), user: m("srv_user_us"), sys: m("srv_sys_us"), p99: m("p99_ms"), mean: m("mean_ms"), inst: m("inst_req"), cyc: m("cyc_req"), miss: m("miss_req"), rcyc: m("ring_cyc_req"), rinst: m("ring_inst_req"), rmiss: m("ring_miss_req") }
+    med[d] = { srv: m("srv_us"), user: m("srv_user_us"), sys: m("srv_sys_us"), p99: m("p99_ms"), mean: m("mean_ms"), inst: m("inst_req"), cyc: m("cyc_req"), miss: m("miss_req"), rcyc: m("ring_cyc_req"), rinst: m("ring_inst_req"), rmiss: m("ring_miss_req"), tlb: m("tlb_req"), rtlb: m("ring_tlb_req") }
     const sum = (k) => rs.reduce((a, r) => a + Number(r[k]), 0)
     const mx = Math.max(...rs.map((r) => Number(r.max_ms)))
     const ers = Number.isFinite(er) ? er.toFixed(3) : "n/a"
@@ -547,21 +609,32 @@ for (const rate of rates) {
     const one = (k) => {
       const xs = rs.map((r) => Number(r[k])).filter(Number.isFinite)
       if (xs.length === 0) return "n/a"
+      const d = k.endsWith("tlb_req") ? 2 : 1
+      return `${median(xs).toFixed(d)} (${Math.min(...xs).toFixed(d)}..${Math.max(...xs).toFixed(d)})`
+    }
+    console.log(`perf ${d}: cyc_req ${one("cyc_req")}, inst_req ${one("inst_req")}, miss_req ${one("miss_req")}, tlb_req ${one("tlb_req")}`)
+    console.log(`perf ${d} ring layer: ring_cyc_req ${one("ring_cyc_req")}, ring_inst_req ${one("ring_inst_req")}, ring_miss_req ${one("ring_miss_req")}, ring_tlb_req ${one("ring_tlb_req")}`)
+  }
+  // Each design's memory as its windows ended, in MiB: the median over
+  // rounds (lowest to highest).
+  for (const [d, rs] of Object.entries(by)) {
+    const mib = (k) => {
+      const xs = rs.map((r) => Number(r[k]) / 1024).filter(Number.isFinite)
+      if (xs.length === 0) return "n/a"
       return `${median(xs).toFixed(1)} (${Math.min(...xs).toFixed(1)}..${Math.max(...xs).toFixed(1)})`
     }
-    console.log(`perf ${d}: cyc_req ${one("cyc_req")}, inst_req ${one("inst_req")}, miss_req ${one("miss_req")}`)
-    console.log(`perf ${d} ring layer: ring_cyc_req ${one("ring_cyc_req")}, ring_inst_req ${one("ring_inst_req")}, ring_miss_req ${one("ring_miss_req")}`)
+    console.log(`mem ${d}: rss_mib ${mib("rss_kb")}, thp_mib ${mib("thp_kb")}, hg_mib ${mib("hg_kb")}, hg_cold_mib ${mib("hg_cold_kb")}`)
   }
   const pct = (a, b) => `${(((a - b) / b) * 100).toFixed(1)}%`
   const cmp = (a, b) =>
     `srv_us ${pct(a.srv, b.srv)}, user_us ${pct(a.user, b.user)}, sys_us ${pct(a.sys, b.sys)}, p99 ${pct(a.p99, b.p99)}, mean ${pct(a.mean, b.mean)}` +
-    (Number.isFinite(a.inst) && Number.isFinite(b.inst) ? `, cyc_req ${pct(a.cyc, b.cyc)}, inst_req ${pct(a.inst, b.inst)}, miss_req ${pct(a.miss, b.miss)}, ring_cyc_req ${pct(a.rcyc, b.rcyc)}, ring_inst_req ${pct(a.rinst, b.rinst)}, ring_miss_req ${pct(a.rmiss, b.rmiss)}` : "")
+    (Number.isFinite(a.inst) && Number.isFinite(b.inst) ? `, cyc_req ${pct(a.cyc, b.cyc)}, inst_req ${pct(a.inst, b.inst)}, miss_req ${pct(a.miss, b.miss)}, ring_cyc_req ${pct(a.rcyc, b.rcyc)}, ring_inst_req ${pct(a.rinst, b.rinst)}, ring_miss_req ${pct(a.rmiss, b.rmiss)}, tlb_req ${pct(a.tlb, b.tlb)}, ring_tlb_req ${pct(a.rtlb, b.rtlb)}` : "")
   for (const [d, c] of [["ring", "ring-copy"], ["ring-batch", "ring-batch-copy"], ["epoll", "epoll-copy"]]) {
     if (med[d] && med[c]) console.log(`band ${d} vs ${c}: ${cmp(med[c], med[d])}`)
   }
   // A suffixed batch design is set against ring and against the reference
   // runtime at the same window.
-  const pairs = [["ring", "epoll"], ["ring", "ref"], ["ring-batch", "ring"], ["ref-batch", "ref"], ["ring-batch", "ref-batch"]]
+  const pairs = [["ring", "epoll"], ["ring", "ref"], ["ring-eager", "ref"], ["ring-off", "ref"], ["ring", "ring-off"], ["ring-batch", "ring"], ["ref-batch", "ref"], ["ring-batch", "ref-batch"]]
   for (const d of Object.keys(med).filter((d) => d.startsWith("ring-batch@")))
     pairs.push([d, "ring"], [d, d.replace("ring-batch@", "ref-batch@")])
   for (const [a, b] of pairs) {

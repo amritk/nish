@@ -287,13 +287,60 @@ The builtins that check the body they are handed, such as `parallelMap`, a
 scope's `spawn`, `expose` and `region`, take only a function's name or an
 arrow (`NL2734`).
 
+## A generic function type
+
+A type alias of a function type may take type parameters. Each use fills
+them in, so `Derive<Todo, string>` is `(ctx: Todo) => string`. A generic
+function, method or constructor can take a parameter of such a type and keep
+it, and a call works out the type arguments from the function you pass:
+
+<!-- nish:ok -->
+```ts
+type Derive<C, T> = (ctx: C) => T;
+
+class Todo {
+  title: string;
+  constructor(title: string) {
+    this.title = title;
+  }
+}
+
+class Computed<C, T> {
+  ctx: C;
+  fn: Derive<C, T>;
+  constructor(ctx: C, fn: Derive<C, T>) {
+    this.ctx = ctx;
+    this.fn = fn;
+  }
+}
+
+const computed = <C, T>(ctx: C, fn: Derive<C, T>): Computed<C, T> =>
+  new Computed<C, T>(ctx, fn);
+
+const label = (t: Todo): string => `- ${t.title}`;
+
+export const main = (): i32 => {
+  const c = computed(new Todo("write tests"), label); // C = Todo, T = string
+  const f = c.fn;
+  console.log(f(c.ctx));                              // - write tests
+  return 0;
+};
+```
+
+A type parameter the function type never uses, as `T` in
+`type Tagged<C, T> = (ctx: C) => i32`, cannot be worked out from the
+function you pass, and the call is refused with `Cannot infer`: give every
+type parameter a place in the function type. A generic alias of anything but a function type, such as
+`type Pair<T> = [T, T]`, is still refused (`NL1054`): use a generic class.
+
 ## Calls through a reference
 
 A call through a reference compiles to a choice among the functions that
 variable, field or array can hold, followed by an ordinary direct call: there
 is no function pointer. When only one function can reach it, there is no
-choice to make. More than eight is a warning (`NL9017`), because that call is
-then a branch over all of them where a direct call would not branch.
+choice to make. More than eight is a warning (`NL9017`), because that call then chooses at
+run time where a direct call would not: it loads the function from a table
+and calls it through a pointer, or branches over all of them.
 
 Built with `--profile debug`, a call through a reference also checks that
 the reference holds one of those functions, and panics if it does not.

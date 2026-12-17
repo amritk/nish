@@ -21,6 +21,7 @@ import {
   getU32LE,
   getU64BE,
   getU64LE,
+  indexOfByte,
   putDecimalI32,
   putDecimalI64,
   setF32BE,
@@ -157,6 +158,12 @@ The `u64` whose bytes, most significant first, are `b[off]` to `b[off + 7]`.
 <scalar-card title="get​U64​LE" icon="phosphor/regular/function" href="#getu64le">
 
 The `u64` whose bytes, least significant first, are `b[off]` to `b[off + 7]`.
+
+</scalar-card>
+
+<scalar-card title="index​Of​Byte" icon="phosphor/regular/function" href="#indexofbyte">
+
+The index of the first `byte` in `b[from, to)`, or -1 when there is none.
 
 </scalar-card>
 
@@ -847,6 +854,56 @@ Where in `b` its first byte is; it covers `b[off]` to
 <scalar-field name="returns" type="u64">
 
 The number read.
+
+</scalar-field>
+
+### indexOfByte
+
+The index of the first `byte` in `b[from, to)`, or -1 when there is none.
+`from` and `to` are clamped into `[0, b.length]`; an empty range answers -1.
+
+The search compares sixteen bytes at a time with `nish:simd` and the last
+fewer than sixteen one at a time. Each lane-wise load sits behind a length
+test `src/bounds.ts` proves, so the function has no unproven panic site and
+a `--deny-panics` caller needs no opt-out. Variable-time, as `skipBlank` is:
+it is for text, never for secret data.
+
+```ts
+const indexOfByte: (
+  b: u8[],
+  byte: u8,
+  from: i32,
+  to: i32,
+) => i32
+```
+
+<scalar-field name="b" type="u8[]" required>
+
+the bytes to search; they are not changed
+
+</scalar-field>
+
+<scalar-field name="byte" type="u8" required>
+
+the byte to find
+
+</scalar-field>
+
+<scalar-field name="from" type="i32" required>
+
+the first index searched
+
+</scalar-field>
+
+<scalar-field name="to" type="i32" required>
+
+one past the last index searched
+
+</scalar-field>
+
+<scalar-field name="returns" type="i32">
+
+the index of the first match, or -1
 
 </scalar-field>
 

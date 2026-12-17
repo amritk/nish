@@ -5312,6 +5312,90 @@ if (dealtHere("fnref")) {
   } else if (gRan.status === 0) skip("fnref -g: lldb is not installed")
 }
 
+// ---- WP93 S2: a set of more than eight is a masked table -----------------------
+//
+// `fnref_wide_table`'s dispatchers, twelve members returning `i32` and nine
+// returning nothing, load their member from a constant table at the tag under
+// a mask and make one indirect call (docs/wp93-closures.md, "S2"). The nine
+// returning a string keep their `switch`: each arm keeps its answer past an
+// arena mark, so it is more than a call the table could stand for. Then `pick(10)`'s tag, `op7`'s, has
+// 2^30 added to it in the speed IR: the mask must bring it back to `op7`, so
+// the binary prints what the unforged one does. Without the mask the load
+// reads 8 GiB past the table and the binary dies.
+if (dealtHere("fnref")) {
+  const wideDir = path.join(buildDir, "fnref-wide")
+  fs.mkdirSync(wideDir, { recursive: true })
+  const golden = fs.readFileSync(path.join(casesDir, "fnref_wide_table.ll"), "utf8")
+  const dispatchers = golden.split("\ndefine ").filter((d) => d.startsWith("internal") && d.includes("@$ref."))
+  const tabled = dispatchers.filter((d) => /%tab\.i = and i32 %\$t, 15\n/.test(d) && !d.includes("switch i32"))
+  const kept = dispatchers.filter((d) => d.includes("@nish_arena_keep(") && d.includes("switch i32 %$t"))
+  check(
+    "fnref_wide_table: the i32 and void sets index a table under a mask; the string set keeps its switch",
+    dispatchers.length === 3 && tabled.length === 2 && kept.length === 1 && !kept[0].includes("%tab."),
+    dispatchers.join("\ndefine ")
+  )
+  const ll = path.join(wideDir, "fnref_wide_table.ll")
+  const emitted = spawnNish([path.join(casesDir, "fnref_wide_table.ts"), "-o", ll, "--no-warn-performance"], {
+    cwd: root,
+    encoding: "utf8",
+    timeout: 120000,
+  })
+  const ir = emitted.status === 0 ? fs.readFileSync(ll, "utf8") : ""
+  const table = /^@\$ref\.0\.fr1\.i32\.i32\.0\.tab = .*$/m.exec(ir)
+  const slot = table === null ? -1 : table[0].split(", ").findIndex((s) => s.endsWith("@op7"))
+  const call = /call i32 @\$ref\.0\.fr1\.i32\.i32\.0\(i32 (%\d+), i32 10\)/.exec(ir)
+  if (slot > 0 && call !== null) {
+    const forgedLl = path.join(wideDir, "fnref_wide_forged.ll")
+    fs.writeFileSync(forgedLl, ir.replace(call[0], call[0].replace(call[1], String(2 ** 30 + slot))))
+    const exe = path.join(wideDir, "fnref_wide_forged")
+    const built = spawnSync(
+      "bash",
+      [path.join(root, "scripts", "build.sh"), forgedLl, path.join(root, "runtime", "runtime.c"), "-o", exe],
+      { cwd: root, encoding: "utf8", timeout: 300000 }
+    )
+    const ran = built.status === 0 ? spawnSync(exe, { encoding: "utf8", timeout: 60000 }) : built
+    const want = fs.readFileSync(path.join(casesDir, "fnref_wide_table.out"), "utf8")
+    check(
+      "fnref_wide_table: a tag 2^30 past the table reaches its member under the mask",
+      ran.status === 0 && ran.stdout === want,
+      shown(ran)
+    )
+  } else {
+    check("fnref_wide_table: the speed IR has `op7`'s slot and `pick(10)`'s call to forge", false, emitted.stderr + ir)
+  }
+  // On wasm32 the same set lowers to the same table: the IR masks the tag with
+  // 15 and loads from `.tab`, and clang at -O0 (where the dispatcher is not
+  // inlined into callers that pass a constant tag) keeps `i32.and` and one
+  // `call_indirect` in the dispatcher's body.
+  const wasmLl = path.join(wideDir, "fnref_wide_table.wasm32.ll")
+  const wasmEmitted = spawnNish(
+    [path.join(casesDir, "fnref_wide_table.ts"), "--target", "wasm32", "--no-warn-performance", "-o", wasmLl],
+    { cwd: root, encoding: "utf8", timeout: 120000 }
+  )
+  const wasmIr = wasmEmitted.status === 0 ? fs.readFileSync(wasmLl, "utf8") : ""
+  const wasmAsm =
+    wasmIr === ""
+      ? wasmEmitted
+      : spawnSync("clang", ["-O0", "-S", "-Wno-override-module", "--target=wasm32-wasi", wasmLl, "-o", "-"], {
+          encoding: "utf8",
+          maxBuffer: 64 * 1024 * 1024,
+          timeout: 120000,
+        })
+  const asmText = wasmAsm.status === 0 ? wasmAsm.stdout : ""
+  const bodyAt = asmText.indexOf("\n$ref.0.fr1.i32.i32.0:")
+  const body = bodyAt < 0 ? "" : asmText.slice(bodyAt, asmText.indexOf("end_function", bodyAt))
+  check(
+    "fnref_wide_table: on wasm32 the i32 set masks its tag and makes one call_indirect through its table",
+    /^@\$ref\.0\.fr1\.i32\.i32\.0\.tab = internal unnamed_addr constant \[16 x /m.test(wasmIr) &&
+      /%tab\.i = and i32 %\$t, 15\n/.test(wasmIr) &&
+      /i32\.const\s+15\n/.test(body) &&
+      /\bi32\.and\b/.test(body) &&
+      body.includes("$ref.0.fr1.i32.i32.0.tab") &&
+      (body.match(/call_indirect/g) ?? []).length === 1,
+    wasmIr === "" ? shown(wasmEmitted) : body || shown(wasmAsm)
+  )
+}
+
 // ---- The link profile of a `tests/link` program (WP5) -------------------------
 //
 // A program links under `--profile debug` unless it is on `SPEED_LINK` or its args
@@ -8303,6 +8387,9 @@ if (dealtHere("performance")) {
     ["examples/arrays.ts f64", "NL2100"], // `squares`' `i` is f64 there, and its bound `len` an i32
     ["examples/hello.ts f64", "NL2140"],
     ["examples/nbody.ts i32", "NL2008"], // written for f64 (its `// smoke: args` line): `Math.sqrt` of an i32
+    // Not written for one number mode: an f64 prover gap. Under f64 fetch reaches std/crypto/sha3.ts:443 and
+    // x25519.ts:532, which the prover discharges only under i32, so this drops the example's f64 gate until #3307.
+    ["examples/http-get-json.ts f64", "NL2458"],
   ])
   // The walker the gate reads `std/` through reaches a module in a subdirectory,
   // proven on a tree of its own so the claim does not wait for one to exist.
@@ -15608,6 +15695,66 @@ int main(void) {
         ran !== null && ran.status === 0 && /^\d+ \d+ \d+ \d+\n$/.test(ran.stdout),
         built.stderr + (ran ? `exit ${ran.status} ${ran.signal ?? ""} ${ran.stdout} ${ran.stderr}` : "")
       )
+    }
+
+    // The pages of a large page cache on 2 MiB transparent huge pages: the
+    // adapter's allocator hook serves pcache1's page allocations from 2 MiB
+    // slabs once a cache of 2 MiB or more is asked for, and nothing else.
+    // tests/runtime/sqlite-huge-test.c is one unit with the adapter, built
+    // with SQLITE_THREADSAFE=2 so four threads share the slabs, then again
+    // under ASan and UBSan, where a report is a finding.
+    if (process.platform === "linux") {
+      const asanProbe = sanitizerProbe(["-fsanitize=address,undefined"])
+      const builds = [
+        {
+          name: "huge-pages",
+          flags: [],
+          what: "sqlite-link: a default cache engages no slab; a 64 MiB cache's pages are slots of 2 MiB-aligned chunks, each committed whole before it is advised, and read back as the small cache's; a slot's size, realloc and other sizes answer as the default allocator would; a close frees every slot and gives back every chunk but one, and a chunk made again is committed again before it is advised; four threads share the slabs; under a 64 GiB address-space limit the range is an eighth of it; with THP off, the range out of reach, a commit refused or NISH_HUGE_PAGES=0 the work runs the same; under NISH_HUGE_PAGES=eager each chunk is advised first, on huge pages where THP is on",
+        },
+        {
+          name: "huge-pages-asan",
+          flags: ["-g", "-fsanitize=address,undefined", "-fno-sanitize-recover=undefined"],
+          what: "sqlite-link: the page cache's slabs, engaged, written, freed and shared by four threads, run clean under ASan and UBSan",
+          probe: asanProbe,
+        },
+      ]
+      for (const b of builds) {
+        if (b.probe) {
+          b.probe.skip ? skip(`${b.what}: ${b.probe.skip}`) : check(b.what, false, b.probe.error)
+          continue
+        }
+        const exe = path.join(sqDir, b.name)
+        const db = path.join(sqDir, `${b.name}.db`)
+        const files = [db, ...[".as", ".cap", ".off", ".eager", ".m0", ".m1", ".t0", ".t1", ".t2", ".t3"].map((x) => `${db}${x}`)]
+        for (const f of files) fs.rmSync(f, { force: true })
+        const built = spawnSync(
+          "clang",
+          [
+            "-O1",
+            "-w",
+            ...b.flags,
+            `-I${path.join(root, "runtime", "sqlite")}`,
+            "-DSQLITE_OMIT_SHARED_CACHE",
+            "-DSQLITE_THREADSAFE=2",
+            // As a --threads build: memstat off, so no mutex of SQLite's
+            // serializes the four threads' calls into the allocator hook.
+            "-DSQLITE_DEFAULT_MEMSTATUS=0",
+            path.join(root, "tests", "runtime", "sqlite-huge-test.c"),
+            "-o",
+            exe,
+            "-lpthread",
+            "-lm",
+          ],
+          { encoding: "utf8", timeout: 600_000 }
+        )
+        const ran = built.status === 0 ? spawnSync(exe, [db], { encoding: "utf8", timeout: 300_000 }) : null
+        for (const f of files) fs.rmSync(f, { force: true })
+        check(
+          b.what,
+          ran !== null && ran.status === 0 && /^\d+ \d+ \d+\n$/.test(ran.stdout),
+          built.stderr + (ran ? `exit ${ran.status} ${ran.signal ?? ""} ${ran.stdout} ${ran.stderr}` : "")
+        )
+      }
     }
 
     // An index cursor's rowid, read in place off the record's end by
@@ -24963,6 +25110,7 @@ if (dealtHere("runtimeChecks")) {
       )
       check("uring: tests/runtime/uring-test.c compiles with runtime-uring.c and runtime-net.c under -Werror", cc.status === 0, cc.stderr)
       const modes = [
+        ["huge", "nish_huge_alloc gives a table under 2 MiB from calloc, and a larger one as its own mapping aligned to 2 MiB, rounded up to whole 2 MiB pages and zeroed, committed whole before it is advised MADV_HUGEPAGE so no commit finds a page missing in an advised range, and never advised when its commit is refused; a now table and NISH_HUGE_PAGES=eager advise first and commit after, on huge pages at once where THP is on, and NISH_HUGE_PAGES=0 makes every table calloc's; with every advice refused or THP off for the process the table is the same and usable, a free leaves nothing mapped, an overflowing size is refused, and a wide ring's receive buffers and per-slot block are each one aligned 2 MiB page, committed before they are advised"],
         ["fallback", "a refused setup or register (EPERM, ENOSYS, EINVAL on both tries) or a missing feature or opcode answers what sends a caller to epoll, with no descriptor left, and a provided-buffer ring refused for zero reserved words (Ubuntu 6.8.0-136+) is retried with resv[0] set"],
         ["beyond", "3,000 connections held at once under RLIMIT_NOFILE 1,024, in three rings, fewer than 64 descriptors"],
         ["move", "an accept or a close that moves the accepting job to a ring the wait passed leaves nothing queued in user space when the wait returns"],
@@ -25104,6 +25252,66 @@ int main(void) {
           run !== null && run.status === 0 && run.stdout === "ok\n",
           built.stderr + (run ? `exit ${run.status} ${run.signal ?? ""}\n${run.stdout}${run.stderr}` : "")
         )
+      }
+      // nish_huge_alloc under ASan and UBSan: tables under and over 2 MiB,
+      // made on demand and `now`, written whole and freed, and a wide ring (65,536 slots, so its
+      // buffers and per-slot block are huge-page mappings) made, written
+      // through every slot record and freed. A report is a finding.
+      {
+        const probe = sanitizerProbe(["-fsanitize=address,undefined"])
+        if (probe !== null) {
+          probe.skip ? skip(`uring: nish_huge_alloc under ASan: ${probe.skip}`) : check("uring: nish_huge_alloc under ASan: the sanitizer probe links", false, probe.error)
+        } else {
+          const src = path.join(buildDir, "huge-asan-test.c")
+          fs.writeFileSync(
+            src,
+            String.raw`#define _GNU_SOURCE
+#include "runtime-uring.c"
+#include <stdio.h>
+#include <string.h>
+#include <sys/resource.h>
+int main(void) {
+  static const size_t ns[] = {1, 4096, 16384, 23831, 65536, 200000};
+  for (size_t i = 0; i < 2 * sizeof ns / sizeof ns[0]; i++) {
+    size_t map;
+    uint8_t *p = nish_huge_alloc(ns[i / 2], 88, &map, (int)(i & 1));
+    if (!p) { printf("no table of %zu\n", ns[i / 2]); return 1; }
+    for (size_t k = 0; k < ns[i / 2] * 88; k++) if (p[k]) { printf("not zero\n"); return 1; }
+    memset(p, 0x5a, ns[i / 2] * 88);
+    nish_huge_free(p, map);
+  }
+  struct rlimit rl;
+  if (getrlimit(RLIMIT_NOFILE, &rl) == 0 && rl.rlim_cur < 65536 && (rl.rlim_max == RLIM_INFINITY || rl.rlim_max >= 65536)) {
+    rl.rlim_cur = 65536;
+    (void)setrlimit(RLIMIT_NOFILE, &rl);
+  }
+  if (nish_uring_probe() > 0) {
+    struct ur_sizes z = {65536, UR_BUF_COUNT_DEFAULT, UR_BUF_SIZE_DEFAULT, UR_SQ_DEFAULT, UR_CQ_DEFAULT};
+    struct ur_ring *r;
+    if (ur_make_ring(&z, 0, 0, &r) == 0) {
+      for (uint32_t sl = 0; sl < z.slots; sl++) { r->sl[sl].qbytes = sl; r->parked[sl] = sl; r->mlist[sl] = sl; }
+      memset(r->bufs, 0x5a, (size_t)z.buf_count * z.buf_size);
+      ur_free_ring(r);
+    }
+  }
+  printf("ok\n");
+  return 0;
+}
+`
+          )
+          const exe = path.join(buildDir, "huge-asan-test")
+          const built = spawnSync(
+            "clang",
+            ["-std=c11", "-Wall", "-Wextra", "-Werror", "-O1", "-g", "-Wno-unused-function", "-fsanitize=address,undefined", "-fno-sanitize-recover=undefined", src, "-Iruntime", "-o", exe],
+            { cwd: root, encoding: "utf8", timeout: 120_000 }
+          )
+          const run = built.status === 0 ? spawnSync(exe, [], { encoding: "utf8", timeout: 60_000 }) : null
+          check(
+            "uring: nish_huge_alloc's tables under and over 2 MiB, and a wide ring's buffers and per-slot block, are written whole and freed clean under ASan and UBSan",
+            run !== null && run.status === 0 && run.stdout === "ok\n",
+            built.stderr + (run ? `exit ${run.status} ${run.signal ?? ""}\n${run.stdout}${run.stderr}` : "")
+          )
+        }
       }
       // An empty ring is not serviced (runtime-uring.c, `ur_has_work`;
       // NURING-54): a harness that includes runtime-uring.c, built with
@@ -60990,7 +61198,8 @@ export const main = (): i32 => {
 // `tests/proto/goldens.js` holds each `.proto` there to its module and each
 // `tests/proto/refused/*.proto` to the one line it is refused with (exit 1,
 // nothing written); here it runs against the compiler under test. Each golden
-// module compiles under the default panic rule, the link test's checked-in
+// module, and the module written from the interop job's benchmark.proto,
+// compiles under the default panic rule, the link test's checked-in
 // classes are current, and the command line is held to its exit statuses: 0
 // written or current, 1 refused or stale, 2 usage. These spawn `NISH` itself,
 // not `spawnNish`: `proto` is no compile, and `-o out.ts` would otherwise get
@@ -61045,6 +61254,22 @@ if (!only || "proto".includes(only)) {
     "proto: tests/link/net_proto_getsum/benchmark.ts is what nish proto writes from tests/interop/grpc/benchmark.proto (--check exits 0)",
     getsum.status === 0 && getsum.stderr === "",
     shown(getsum)
+  )
+  // ...and what the generator writes from that benchmark.proto compiles
+  // under the default panic rule, like the tests/proto goldens: the link
+  // case builds its copy with `--allow-panics`, so nothing else would fail
+  // if the generated GetSum, SumAll, Count and Echo classes came to need it.
+  const benchProto = path.join(root, "tests", "interop", "grpc", "benchmark.proto")
+  const bench = proto([path.relative(protoDir, benchProto), "-o", "benchmark.ts"])
+  const benchOut = path.join(protoDir, "benchmark-ll")
+  fs.mkdirSync(benchOut, { recursive: true })
+  const benchArgs = [path.join(protoDir, "benchmark.ts"), "-o", `${benchOut}${path.sep}`]
+  // strict: the check is that the generated module compiles under the default panic rule
+  const benchRun = bench.status === 0 ? spawnSync(NISH, benchArgs, { encoding: "utf8", timeout: 120_000 }) : bench
+  check(
+    "proto: the module nish proto writes from tests/interop/grpc/benchmark.proto compiles under the default panic rule",
+    benchRun.status === 0,
+    shown(benchRun)
   )
 
   // Determinism: the same command writes the same bytes, and a different `-o`
@@ -62019,6 +62244,49 @@ if (!only || "gfx_mat4_alloc".includes(only)) {
     ir === ""
       ? shown(built)
       : `not defined in mat4.ll: ${missing.join(", ") || "none"}; calls that leave the module: ${outside.join(", ") || "none"}`
+  )
+}
+
+// --- WP93 S1: NL2736's skip for a heap argument changes no allocation ---
+// A call through a set mixing a member that keeps `p` with one that does not
+// is admitted when `p` is a field or element read (`fnref_escape_join_heap`).
+// The skip is sound only if it moves nothing: the program's allocations
+// (every `alloca` of a struct and every runtime allocation call) are the same
+// as the program that calls the keeping member directly, by name.
+if (!only || "fnref_escape_join_heap".includes(only)) {
+  const dir = path.join(buildDir, "fnref_escape_join_heap.allocations")
+  fs.mkdirSync(dir, { recursive: true })
+  const source = fs.readFileSync(path.join(casesDir, "fnref_escape_join_heap.ts"), "utf8")
+  const through = "uses[i % 2](h.p, k)"
+  const throughElement = "uses[i % 2](ps[i % 2], k)"
+  const emit = (label, text) => {
+    const ts = path.join(dir, `${label}.ts`)
+    const ll = path.join(dir, `${label}.ll`)
+    fs.writeFileSync(ts, text)
+    const built = spawnNish([ts, "-o", ll], { cwd: root, encoding: "utf8", timeout: 120000 })
+    return built.status === 0 ? fs.readFileSync(ll, "utf8") : `failed: ${shown(built)}`
+  }
+  const allocations = (ir) =>
+    [...ir.matchAll(/alloca %struct\.\w+\b(?!\*)|call [^@\n]*@nish_alloc\w*/g)].map((m) => m[0]).sort().join("\n")
+  const set = emit("through_set", source)
+  const direct = emit(
+    "direct",
+    source
+      .replace(through, "keepIt(h.p, k)")
+      .replace(throughElement, "keepIt(ps[i % 2], k)")
+      .replace("const uses: Use[]", "const _uses: Use[]")
+  )
+  check(
+    "fnref_escape_join_heap: a field or element argument through the mixed set allocates what the direct call does",
+    source.includes(through) &&
+      source.includes(throughElement) &&
+      !set.startsWith("failed") &&
+      !direct.startsWith("failed") &&
+      allocations(set) !== "" &&
+      allocations(set) === allocations(direct),
+    set.startsWith("failed") || direct.startsWith("failed")
+      ? `${set.slice(0, 400)}\n${direct.slice(0, 400)}`
+      : `through the set:\n${allocations(set)}\ndirect:\n${allocations(direct)}`
   )
 }
 

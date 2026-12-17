@@ -29,7 +29,7 @@ fragment `tests/run.js` matches and the case that proves it.
 ## Declarations
 
 - **type parameters on a type alias**:
-  `` Generic type parameters are forbidden on a type alias in Nish; a generic function, class or interface is monomorphised, and an alias only renames a type that already exists ``
+  `` Generic type parameters are forbidden on a type alias in Nish unless it aliases a function type; a generic function, class or interface is monomorphised, and any other alias only renames a type that already exists ``
   (`reject_type_alias_generic`)
 - **type parameters on a constructor**:
   `` a constructor cannot have type parameters: it takes its class's, which are written after `new` (`new Box<i32>(v)`) ``

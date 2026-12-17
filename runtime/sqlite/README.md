@@ -40,7 +40,8 @@ for the units and the files the cache key fingerprints (`sqliteUnits`,
 `nish-sqlite.c` installs SQLite's default page cache, pcache1, through
 `SQLITE_CONFIG_PCACHE2` from a constructor, before anything can start SQLite:
 the methods `SQLITE_CONFIG_GETPCACHE2` hands out, behind a handle of the
-adapter's own. No SQLite struct is read or written. pcache1 keeps the largest
+adapter's own. No SQLite struct is read or written; the page memory's
+allocator, below, measures pcache1's page header with `sizeof`. pcache1 keeps the largest
 page number it has held, so that the truncate after a commit visits only the
 hash slots past the database's end; once that span is as wide as the hash
 table, the truncate visits every slot. A B-tree split that hands its new pages
@@ -58,6 +59,43 @@ test of that flag would skip nothing. Pages that leave the cache only make the
 bound looser. `tests/runtime/sqlite-pcache-test.c` (the
 "sqlite-link" section) checks it against a record of every page the default
 cache holds, over commits of random index keys and rollbacks.
+
+## The page cache's memory
+
+The same constructor wraps SQLite's default allocator through
+`SQLITE_CONFIG_MALLOC`. Once a page cache of 2 MiB or more is asked for
+(the handle's `xCachesize`, its page count times `xCreate`'s page size plus
+extra), every `sqlite3_malloc` of exactly that cache's page allocation,
+pcache1's `szAlloc`, is served from slabs: 2 MiB chunks of one range
+reserved `PROT_NONE` and `MAP_NORESERVE` at the first such cache (16 GiB, or
+an eighth of a finite `RLIMIT_AS`, which counts it in full), each chunk
+made writable, advised `MADV_HUGEPAGE` and carved into slots of that size. A
+64 MiB cache's pages then sit on some 33 transparent huge pages, one TLB
+entry each, rather than on 16,384 pages of 4 KiB spread over glibc's heap.
+Every other call, and every call while no cache that large exists (the
+default `cache_size` is 2,000 KiB), is the default allocator's, unchanged.
+A chunk whose slots are all free is given back with `MADV_DONTNEED`, except
+the last of its size. With THP `never` the slabs are the same on 4 KiB pages,
+and where the range cannot be reserved nothing changes.
+
+A chunk is made as the cache fills, which in a server is while it serves, so
+it is written in full (`MADV_POPULATE_WRITE`) before it is advised, never
+after: under THP defrag `madvise`, Ubuntu's default, a page fault in an
+advised range compacts memory synchronously, and on a 1 vCPU, 2 GB box
+holding 300,000 connections, with 100 to 180 MB free, a server built with
+Nish 0.70.0, whose ring tables and cache chunks were advised first and
+faulted in as they filled, showed 51 to 63 `compact_stall`s in five minutes
+against 0 on 0.69.0, nearly all failed, and its event loop stalled on each
+(`docs/BENCHMARKS.md`, "Huge pages that never stall a server"). Committed first, a chunk is on
+whatever pages the kernel has free with no compaction, 4 KiB ones under THP
+`madvise`, and `khugepaged`, the kernel's own thread, collapses it into a
+huge page later; a chunk whose commit fails is never advised. A chunk given
+back is advised `MADV_NOHUGEPAGE` until it is made again, so its next commit
+compacts nothing either. The environment variable `NISH_HUGE_PAGES=eager`
+advises each chunk first, as 0.70.0 did, for a program that fills its cache
+before it serves; `NISH_HUGE_PAGES=0` engages no slab, as before 0.70.0.
+`tests/runtime/sqlite-huge-test.c` (the "sqlite-link" section) checks it.
+`docs/security/sqlite.md` records the memory it keeps (SQL-8).
 
 ## Updating
 

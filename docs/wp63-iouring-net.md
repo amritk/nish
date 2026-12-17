@@ -644,6 +644,103 @@ responses, or fewer task-work passes, which the rejected cut showed changes
 what a pass sees. The sandbox's `io_uring_enter` row is unchanged: every
 enter still names its ring by descriptor.
 
+### 5.9 Huge pages for the per-connection tables
+
+*Landed on 2026-12-16.* A wide ring's tables are each 2 MiB or more: its
+receive buffers (1,024 of 2,048 bytes), its per-slot block (its `ur_slot`
+records, `parked` and `mlist`, 32 bytes a slot, one allocation since this
+change) and `runtime-net.c`'s connection table (88 bytes a slot, 5.5 MiB).
+At 250,000 connections a completion reads one slot's entries out of some
+40 MiB of them, about 10,000 pages of 4 KiB, more than the data TLB holds. `nish_huge_alloc` maps a table
+of 2 MiB or more at a 2 MiB-aligned address, rounded up to whole 2 MiB pages,
+and advises it `MADV_HUGEPAGE`; a smaller table is `calloc`'s, as before, so
+a narrow ring's per-slot block and connection table (16,384 slots: 512 KiB
+and 1.4 MiB) are unchanged and only its 2 MiB of receive buffers is a huge
+page. Nothing is tuned: no sysctl, no hugetlbfs, no `MADV_COLLAPSE`. Where
+THP is `always` or `madvise` a table's first written byte faults in its whole
+2 MiB page; where it is `never`, or the advice fails, the mapping is the
+same on 4 KiB pages, committed as written. The memory this commits is
+NURING-69 in [`security/net-uring.md`](security/net-uring.md).
+
+Measured with `bench/http-server-ring/run.sh --perf` at 250,000 connections
+on four wide rings, 5 interleaved rounds of 10 s at 30,000 requests a
+second, the server on one core's two threads of an AMD Ryzen 9 9950X,
+kernel 7.3.7, THP `always` (`[madvise]` defrag). `--thp madvise` and
+`--thp never` set the server's mode with `PR_SET_THP_DISABLE`
+(`bench/http-server-ring/thp.c`). `ring` and its byte-identical copy are this
+change, `ref` is `1caf3ce2`; the copy's difference is the band
+([`docs/BENCHMARKS.md`](BENCHMARKS.md#huge-pages-for-the-rings-tables-and-a-large-page-cache)
+has every figure):
+
+| THP | ring-layer dTLB misses a request, ring / copy / ref | process cycles a request, ring / copy / ref | AnonHugePages MiB, ring / ref | RSS MiB, ring / ref |
+| --- | --- | --- | --- | --- |
+| `madvise` | 0.37 / 0.31 / 0.74 | 11,699 / 12,131 / 12,142 | 40.0 / 0.0 | 88.6 / 83.3 |
+| `always` | 0.31 / 0.30 / 0.36 | 11,676 / 12,067 / 12,041 | 42.0 / 24.0 | 88.7 / 84.4 |
+| `never` | 0.66 / 0.62 / 0.62 | 12,114 / 11,975 / 11,968 | 0.0 / 0.0 | 83.1 / 83.3 |
+
+Under `madvise` the ring layer's dTLB misses halve, past the band (−50.0%
+against −16.2%); under `always` glibc already mapped `ref`'s large tables on
+huge pages where its `mmap` happened to cover an aligned 2 MiB, and the
+change is −13.9% against −3.2%. Under `never` the ring layer's misses move
++6.5% against −6.1%, by medians whose ranges overlap. The process's cycles a
+request move −3.6%, −3.0% and +1.2% against bands of 3.7%, 3.3% and −1.1%:
+about the noise on this machine. The rest of the process's misses are the program's own heap,
+`HttpServer`'s per-connection objects, which this change leaves alone. The
+cost is about 5 MiB more resident at 250,000 connections where THP is on.
+
+**Never faulted in while serving** (*2026-12-16*, after 0.70.0). As landed,
+a table was advised first and each 2 MiB of it faulted in by its first
+write, as slots filled, so the ring's growth under a burst and each ring's
+connection table at its first accept faulted huge pages in while the server
+served. Under THP defrag `madvise` (Ubuntu 24.04's) such a fault compacts
+memory synchronously. On a 1 vCPU, 2 GB KVM guest holding 300,000
+connections with 100 to 180 MB free, a server built with 0.70.0 showed 51 to
+63 `compact_stall` per 5-minute run against 0 on 0.69.0, nearly all failed,
+`thp_fault_fallback` 15 to 18 against `thp_fault_alloc` 1 to 10, and scored
+270,000 users against 0.69.0's 300,000: its one event-loop thread stalled on
+each compaction. Now `nish_huge_alloc` commits a table whole
+(`MADV_POPULATE_WRITE`) before it advises it, so no fault ever comes in an
+advised range: on 4 KiB pages under THP `madvise` (or huge ones `always`
+finds free without compaction), which `khugepaged` collapses later on its
+own thread. A table made where the program asks for memory up front (the
+listener's first ring, `NET_RING_RESERVE`, `--sandbox`'s premade rings) is
+advised first and committed after, on huge pages at once, any compaction
+inside that call. `NISH_HUGE_PAGES=eager` treats every table that way and
+`NISH_HUGE_PAGES=0` puts none on huge pages. NURING-69 has the checks.
+
+The same run, 5 interleaved rounds at 250,000 connections, with designs
+`ring-eager` and `ring-off` (`NISH_HUGE_PAGES=eager` and `=0`) beside `ring`,
+its copy, and `ref`, the build before this change (`08fccf34`); the medians,
+and [`docs/BENCHMARKS.md`](BENCHMARKS.md#huge-pages-that-never-stall-a-server)
+has the ranges:
+
+| THP | design | ring-layer dTLB misses a request | process cycles a request | AnonHugePages MiB | RSS MiB |
+| --- | --- | --- | --- | --- | --- |
+| `madvise` | ring | 0.59 | 11,942 | 4.0 | 88.1 |
+| `madvise` | ring-copy | 0.59 | 12,045 | 4.0 | 87.4 |
+| `madvise` | ring-eager | 0.33 | 11,879 | 40.0 | 88.5 |
+| `madvise` | ring-off | 0.62 | 11,898 | 0.0 | 83.3 |
+| `madvise` | ref | 0.31 | 12,068 | 40.0 | 88.4 |
+| `always` | ring | 0.32 | 12,039 | 42.0 | 88.5 |
+| `always` | ring-copy | 0.29 | 11,860 | 42.0 | 88.7 |
+| `always` | ref | 0.35 | 11,909 | 42.0 | 88.6 |
+
+Under `always` the tables are huge pages at once, as before. Under `madvise`
+the bench reserves nothing, so only the first ring's buffers and per-slot
+block (4 MiB) are huge; the other rings and every connection table, made
+while connections arrive, stay on 4 KiB pages for the whole run, which
+`khugepaged` on this desktop did not reach, and the ring layer's misses are
+`ring-off`'s (0.59 against 0.62), not `ref`'s (0.31). `ring-eager` keeps
+them (0.33). The process's cycles a request are inside the noise in every
+design, as they were when the change landed. Sampling the server's
+`/proc/<pid>/smaps` every 100 ms through the ramp to 250,000 connections,
+in two rounds (one for `ring`), `ref` faulted 20.0 and 18.0 MiB of advised
+memory in after it started listening, with up to 12.0 MiB advised and not
+yet resident at once; `ring` and `ring-off` left none advised and not
+resident at any sample. `ring-eager` left none either, but its tables made
+during the ramp were faulted in inside the call that made them, which
+100 ms samples cannot see: that is the compaction `eager` accepts.
+
 ## 6. The sandbox
 
 ### 6.1 Today

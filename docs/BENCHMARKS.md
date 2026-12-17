@@ -6458,3 +6458,339 @@ cp build/bench/sqlite-feed/feed.db* /tmp/   # a run changes the database: copy i
 valgrind --tool=callgrind --separate-callers=1 sf/app after /tmp/feed.db 2000   # overflow.db at 100
 ```
 <!-- sqlite-feed-key-inline:end -->
+
+## Huge pages for the ring's tables and a large page cache
+
+Two changes put large tables on 2 MiB transparent huge pages with `mmap` and `madvise(MADV_HUGEPAGE)` alone: no sysctl, no `/sys` write, no hugetlbfs reservation. The ring's receive buffers, per-slot block and connection table, at 2 MiB or more, are mapped 2 MiB-aligned by `nish_huge_alloc` ([wp63-iouring-net.md](https://github.com/amritk/nish/blob/main/docs/wp63-iouring-net.md#59-huge-pages-for-the-per-connection-tables)). A page cache of 2 MiB or more takes its pages from 2 MiB slabs through SQLite's allocator hook ([runtime/sqlite/README.md](https://github.com/amritk/nish/blob/main/runtime/sqlite/README.md#the-page-caches-memory)). Each bench reaches only one of the two: the ring bench opens no database, and the SQLite bench opens no listener.
+
+The machine is an AMD Ryzen 9 9950X (16 cores, 32 threads) with 60 GiB, on kernel 7.3.7, with clang 23.1.5, on 2026-12-16. Its THP setting is `always`, with defrag `madvise`. `--thp madvise` and `--thp never` give the measured process the other two modes with `prctl(PR_SET_THP_DISABLE)`: `PR_THP_DISABLE_EXCEPT_ADVISED` for `madvise` (kernel 6.18 or later), plain for `never` (`bench/http-server-ring/thp.c`). The base side is `1caf3ce2`, and the bench code is this section's commit, the squash commit of the pull request that added it, whose `run.sh` prints the `tlb_req`, `ring_tlb_req`, `rss_mib` and `thp_mib` fields and whose `bench/sqlite` has the `lookup-cached` workload. It is a desktop that was in use during the runs.
+
+### The ring's tables at 250,000 connections
+
+`bench/http-server-ring/run.sh --perf` at 250,000 connections on four wide rings, 5 interleaved rounds of 10 s windows at 30,000 requests a second. `ring` and its byte-identical copy `ring-copy` are this change, so the copy gives the band; `ref` is `1caf3ce2`. `tlb_req` is `dTLB-load-misses` a request for the process (sampled every 1,000), `ring_tlb_req` the same in the ring layer (`run.sh`'s `RING_SYMS`), and RSS and AnonHugePages are the server's `smaps_rollup` at the window's end. The servers ran on CPUs 8 and 24, one core's two threads, and the load on the other 30. Every window kept all 250,000 connections up and closed at most 271 of them. Before the rounds, all three designs answered the identity script (392 bytes) byte for byte as `ref` did. Each mode was this command:
+
+```bash
+bash bench/http-server-ring/run.sh --rounds 5 --seconds 10 --conns 250000 --rates 30000 \
+  --wide --perf --thp <mode> --server-cpus 8,24 --no-syscalls \
+  --designs "ring ring-copy ref" --ref-compiler <1caf3ce2>/build/nish --cpu x86-64-v3
+```
+
+Medians a request over the rounds (lowest to highest):
+
+| THP | design | ring dTLB misses | process dTLB misses | ring cycles | process cycles | process instructions | RSS MiB | AnonHugePages MiB |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `madvise` | ring | 0.37 (0.31–0.46) | 3.40 (3.19–4.52) | 779.8 (744.7–858.9) | 11,698.7 (10,971.9–12,488.0) | 30,397.5 (28,210.3–31,417.0) | 88.6 (88.5–89.1) | 40.0 |
+| `madvise` | ring-copy | 0.31 (0.18–0.34) | 2.97 (2.70–3.67) | 756.0 (728.4–855.9) | 12,130.6 (11,791.7–12,720.3) | 31,323.7 (30,797.9–31,853.8) | 87.7 (85.9–88.7) | 40.0 |
+| `madvise` | ref | 0.74 (0.59–0.77) | 3.81 (3.36–4.32) | 829.8 (738.5–988.3) | 12,141.7 (11,837.3–13,032.2) | 31,583.0 (30,550.0–31,750.5) | 83.3 (82.2–84.4) | 0.0 |
+| `always` | ring | 0.31 (0.29–0.36) | 3.54 (3.09–3.77) | 738.9 (714.0–754.8) | 11,676.2 (11,130.5–12,003.3) | 30,227.0 (29,034.7–31,316.2) | 88.7 (88.5–89.1) | 42.0 |
+| `always` | ring-copy | 0.30 (0.25–0.33) | 3.06 (2.54–3.48) | 783.0 (738.2–813.4) | 12,067.2 (11,497.4–12,202.8) | 31,052.3 (29,734.6–31,346.1) | 88.6 (86.4–88.8) | 42.0 |
+| `always` | ref | 0.36 (0.34–0.45) | 3.38 (3.32–3.55) | 755.0 (734.0–766.9) | 12,041.3 (11,915.7–12,268.1) | 30,979.7 (30,671.7–31,377.8) | 84.4 (82.7–84.5) | 24.0 |
+| `never` | ring | 0.66 (0.62–0.82) | 4.03 (3.68–4.59) | 778.8 (718.0–808.5) | 12,113.9 (11,434.6–12,241.5) | 31,077.4 (29,889.9–31,305.6) | 83.1 (80.7–83.4) | 0.0 |
+| `never` | ring-copy | 0.62 (0.60–0.72) | 4.06 (3.57–4.12) | 767.8 (745.8–774.8) | 11,974.9 (11,493.6–12,363.1) | 31,134.8 (30,362.2–31,291.5) | 83.4 (83.2–83.6) | 0.0 |
+| `never` | ref | 0.62 (0.57–0.66) | 3.70 (3.41–3.91) | 746.6 (722.0–776.2) | 11,968.2 (11,439.7–12,148.2) | 31,158.1 (29,853.7–31,336.7) | 83.3 (82.3–83.4) | 0.0 |
+
+`ring` against `ref`, with the band (`ring` against `ring-copy`) beside it, as `run.sh` printed them:
+
+| THP | ring dTLB misses | process dTLB misses | ring cycles | process cycles |
+| --- | --- | --- | --- | --- |
+| `madvise` | −50.0% (band −16.2%) | −10.8% (band −12.6%) | −6.0% (band −3.1%) | −3.6% (band 3.7%) |
+| `always` | −13.9% (band −3.2%) | 4.7% (band −13.6%) | −2.1% (band 6.0%) | −3.0% (band 3.3%) |
+| `never` | 6.5% (band −6.1%) | 8.9% (band 0.7%) | 4.3% (band −1.4%) | 1.2% (band −1.1%) |
+
+Under `madvise` the ring layer's dTLB misses halve, past the band; its cycles move −6.0% against a band of −3.1%, by medians whose ranges overlap. Under `always`, `ref`'s large `calloc`s already sat partly on huge pages (24 MiB of AnonHugePages), and the change moves the ring layer's misses −13.9%. The process's cycles stay inside the noise in every mode, and so do its misses under `madvise` and `always`: most of the rest are the program's own heap, which neither change touches. Under `never`, where the tables are the same mappings on 4 KiB pages, the process's misses move +8.9% against a band of 0.7% and the ring's cycles +4.3% against −1.4%, each by medians whose ranges overlap (3.68–4.59 against 3.41–3.91; 718.0–808.5 against 722.0–776.2). The ring's instructions move +3.8% against −0.8% there too (1,092.9 against 1,053.2), though no instruction on the request path changed, which puts this sampling's noise at about that size. Where THP is on, the server holds about 5 MiB more (88.6 against 83.3 MiB under `madvise`): each table's huge page is committed whole at its first write.
+
+### A 64 MiB page cache
+
+`bench/sqlite/run.mjs --only lookup-cached`: lookup's post, author and like count by a random id among the first 200,000 posts, on a 64 MiB cache (`PRAGMA cache_size=-65536`), timed after an untimed pass of the same ids fills the cache. `nish` and its byte-identical copy are this change, so the copy gives the band; `nish base` is `bench/sqlite/main.ts` on `1caf3ce2`'s `std/` and `runtime/`. All three printed `rows 200000 checksum 616900542 count 200000`. 12 interleaved rounds, each mode under `thp`:
+
+```bash
+cc -O2 -o thp bench/http-server-ring/thp.c
+./thp <mode> node bench/sqlite/run.mjs --base 1caf3ce2 --only lookup-cached --cpu x86-64-v3 --rounds 12 --no-rust
+```
+
+| THP | nish median (min) | copy median (min) | base median (min) | base − nish, median | band, median (min) |
+| --- | --- | --- | --- | --- | --- |
+| `madvise` | 2,243 ns (2,154) | 2,246 ns (2,195) | 2,297 ns (2,177) | +55 ns (2.4%) | 3 ns, 0.1% (40 ns, 1.9%) |
+| `always` | 2,221 ns (2,091) | 2,236 ns (2,181) | 2,330 ns (2,299) | +110 ns (4.9%) | 16 ns, 0.7% (91 ns, 4.3%) |
+
+The counters come from `perf stat -e dTLB-load-misses:u,cycles:u,instructions:u` on the same three binaries, each run pinned to CPU 30 at 50,000 and at 250,000 calls, the difference over the 400,000 more lookups between them (two passes a run), 5 interleaved rounds a mode. RSS and AnonHugePages are the most `smaps_rollup` showed during the larger run. Medians (lowest to highest):
+
+| THP | side | dTLB misses a lookup | cycles a lookup | instructions a lookup | RSS MiB | AnonHugePages MiB |
+| --- | --- | --- | --- | --- | --- | --- |
+| `madvise` | nish | 0.000 (−0.001–0.009) | 6,668 (6,475–7,066) | 11,385 | 51.5 | 48.0 |
+| `madvise` | copy | 0.000 (−0.001–0.000) | 6,585 (6,550–6,677) | 11,385 | 51.5 | 48.0 |
+| `madvise` | base | 6.919 (6.799–7.056) | 7,020 (6,930–7,399) | 11,385 | 49.8 | 0.0 |
+| `always` | nish | 0.000 (0.000–0.007) | 6,669 (6,582–7,387) | 11,385 | 51.5 | 48.0 |
+| `always` | copy | 0.000 (−0.007–0.007) | 6,767 (6,555–6,990) | 11,385 | 51.5 | 48.0 |
+| `always` | base | 7.158 (6.798–7.506) | 7,158 (7,075–7,937) | 11,385 | 49.8 | 0.0 |
+| `never` | nish | 6.860 (6.654–7.078) | 6,942 (6,881–7,562) | 11,385 | 49.7 | 0.0 |
+| `never` | copy | 6.879 (6.707–6.929) | 7,134 (6,878–7,309) | 11,385 | 49.7 | 0.0 |
+| `never` | base | 6.854 (6.828–6.880) | 6,943 (6,891–7,163) | 11,385 | 49.8 | 0.0 |
+
+Cycles a lookup, `nish` against `base`: −5.0% under `madvise` (band +1.3%), −6.8% under `always` (band −1.4%), and −0.0% under `never` (band −2.7%). The cache's dTLB misses, about 7 a lookup, are gone where THP is on; with THP `never` the slabs are on 4 KiB pages and the lookup costs what it did. The instructions are the same to the unit. The cost is 1.7 MiB more resident (51.5 against 49.8): the slabs' chunks are committed 2 MiB at a time, where glibc committed 4 KiB at a time. The default cache (2,000 KiB) engages nothing.
+
+## The io_uring/net crossings of a keep-alive request
+
+Every call compiled Nish makes into the net and ring runtime for one keep-alive request on `bench/http-server-ring`, counted with `bench/http-server-ring/callgrind.sh` (callgrind, the instructions between `--n1` and `--n2` requests divided by their difference, so start-up and connect drop out). The machine is a 4-vCPU cloud container reporting "Intel(R) Xeon(R) Processor", on 2026-12-17. The base side is `e0a77ddd`, and the bench code is this section's commit, the squash commit of the pull request that added it (its `callgrind.sh` and `run.sh` are `e0a77ddd`'s).
+
+### Where a request's runtime instructions go
+
+At 64 connections (`--conns 64 --n1 2000 --n2 22000`) on `e0a77ddd`, a request costs 9,360.9 instructions in the process, 874.1 of them in the runtime's own functions and none in `malloc` or `free`:
+
+| function (file) | Ir a request |
+| --- | ---: |
+| `nr_pump` (`runtime-uring.c`: completions, receives, send records) | 276.1 |
+| `nr_send` (`runtime-uring.c`, with `nish_uring_send` and `nish_uring_queued` inlined by LTO) | 149.0 |
+| `nr_pump` (`runtime-net.c`: dispatch of each completion to its slot) | 148.9 |
+| `nish_net_read` | 134.0 |
+| `nr_collect_from` | 72.8 |
+| `nish_net_write` (tail-jumps to `nr_send`) | 52.0 |
+| `nr_send` (`runtime-net.c`) | 35.0 |
+| `nr_rbuf_take_sz` | 12.0 |
+| the waits (`nr_pump_all`, `nr_poll_wait`, `nish_uring_wait_direct`, `nish_uring_sleep_ms`) | −6.2 together, start-up noise |
+
+At 10,000 connections (`--conns 10000 --n1 20000 --n2 60000`) the same functions cost what they did, within 15 instructions each, but `malloc` and `free` add 579 a request: a pass drains more receive queues than the set's cache kept (`NR_RCACHE`, 4,096) and holds more 8 KiB send records in flight than a ring's free list keeps (`UR_SENDPOOL_MAX`, 128), and past glibc's per-thread cache they cost 287.7 (`malloc`) and 291.6 (`free`) instructions a request.
+
+### Measured cuts, per request at 10,000 connections
+
+Each row is one callgrind run of `--conns 10000 --n1 20000 --n2 60000 --cpu x86-64-v3`. Two runs of the base give the band: 7.3 instructions for the process, 6.2 for the runtime.
+
+| side | process | runtime | `malloc`+`free` |
+| --- | ---: | ---: | ---: |
+| `e0a77ddd`, run 1 | 10,011.4 | 888.1 | 579.4 |
+| `e0a77ddd`, run 2 | 10,018.7 | 894.3 | 578.8 |
+| R: `NR_RCACHE` 16,384 | 9,710.3 | 893.9 | 274.3 |
+| R and K1 | 9,691.7 | 886.1 | 274.3 |
+| R, K1, `UR_SENDPOOL_MAX` 256 | 9,355.0 | 858.8 | −0.1 |
+| R, K1, `UR_SENDPOOL_MAX` 1,024 | 9,355.7 | 860.4 | −0.1 |
+| `NR_RCACHE` 8,192, K1, `UR_SENDPOOL_MAX` 1,024 | 9,539.7 | 896.9 | 79.2 |
+
+- **R, kept**: a set keeps up to 16,384 drained receive queues instead of 4,096, −305 instructions a request, all of it `malloc` and `free`. A set keeps at most 4 MiB of them after a burst (NURING-53), never more than were live at once.
+- **K1, dropped**: `nish_uring_send` counts the extra pool buffers a write needs without a division when it needs one or none. It changes only `nish_uring_send`, inlined into `nr_send`, and `nr_send` moves 154.0 → 148.5, −5.5, under the runtime's band of 6.2. The rest of the row's move (the runtime −7.8, the process −18.6) is in code K1 does not change, so it is not K1's.
+- **P, dropped**: a ring's send-record free list kept up to 256 records instead of 128, −337 instructions a request on top of R and K1, the rest of the allocator calls. It undoes #2998's cap of 1 MiB a ring (2 MiB at 256), and the cap is pinned by the `tests/run.js` check "uring: a ring's send-record free list keeps one record a live connection within 32 to 128". It is left for a decision on that memory, with these figures.
+
+### R timed
+
+`ring` and its byte-identical copy `ring-copy` are R, so the copy gives the band; `ref` is `e0a77ddd`. 12 interleaved rounds of 20 s windows at 20,000 requests a second over 10,000 connections, every window keeping all 10,000 up with none lost or closed:
+
+```bash
+bash bench/http-server-ring/run.sh --rounds 12 --conns 10000 --rates 20000 \
+  --designs "ring ring-copy ref" --compiler <R>/build/nish --ref-compiler <e0a77ddd>/build/nish --cpu x86-64-v3
+```
+
+| design | srv_us median (lowest–highest) | user_us median (lowest–highest) | sys_us median (lowest–highest) | p99 ms median | RSS MiB median |
+| --- | --- | --- | --- | --- | --- |
+| ring | 7.13 (7.05–7.40) | 1.06 (0.62–1.25) | 6.15 (5.80–6.50) | 0.292 | 10.8 |
+| ring-copy | 7.18 (6.90–7.50) | 1.08 (0.80–1.28) | 6.12 (5.88–6.47) | 0.300 | 10.6 |
+| ref | 7.20 (6.90–7.58) | 1.06 (0.83–1.35) | 6.19 (5.88–6.33) | 0.296 | 10.7 |
+
+`run.sh` printed ring against ref as srv_us −1.0%, user_us −0.5%, sys_us −0.6%, p99 −1.4%, and the band (ring against ring-copy) as srv_us 0.7%, user_us 2.4%, sys_us −0.6%, p99 2.7%. Only srv_us moves past its band, by medians whose ranges overlap; the instructions R removes are about 3% of the process's, and most of a request's time here is the kernel's.
+
+## SQLite cursor hit paths with no frame
+
+`std/sqlite`'s small cursor entries in `runtime/sqlite/nish-sqlite.c` answer
+their cached-handle hit with a compare and a load: the miss, the handle lookup
+and every call that takes a local's address go to cold noinline helpers, so
+the hit takes no callee-saved frame and no `-fstack-protector-strong` canary
+([sqlite-cursor.md](https://github.com/amritk/nish/blob/main/docs/sqlite-cursor.md#the-hit-paths-with-no-frame)). The bench
+code is `bench/sqlite` at `e0a77ddd`, which this change leaves alone; `base`
+is `e0a77ddd`'s `std/` and `runtime/`, and `nish` is the commit that adds this
+section (its squash commit on `main`). CPU "Intel(R) Xeon(R) Processor", 4
+cores, `--cpu x86-64-v3`, SQLite 3.54.1.
+
+Instructions per call under cachegrind, from 100 and 1,100 calls
+(`node bench/sqlite/run.mjs --instructions --base e0a77ddd --no-rust`):
+
+| Workload | nish | base | C cursor |
+| --- | ---: | ---: | ---: |
+| `feed-cursor-walk` | 124,742 (6,237.1 a row) | 129,442 (6,472.1 a row) | 122,389 (6,119.5 a row) |
+| `open-close` | 1,289 | 1,289 | — |
+| `open-close-read` | 9,409 | 9,455 | — |
+
+Nanoseconds a call, 12 interleaved rounds
+(`node bench/sqlite/run.mjs --cpu x86-64-v3 --base e0a77ddd --no-rust --rounds 12`;
+the `notes*` rows from the same command with
+`--only notes-small,notes-kb,notes-overflow,notes-small-view,notes-kb-view,notes-overflow-view`).
+`copy` is a second build of `nish`; the band is `nish` against `copy`, the
+A-vs-A noise; base − nish is positive where this change is faster. The rows
+without a mark were timed before two later changes, the close keeping its
+base lookup and the give-back restoring the lent cursor's pair: neither path
+is on those workloads (only `open-close*` close a cursor each call, and only
+the `*-view` rows lend one). Rows marked ¹ were rerun on the final code, with
+`--only open-close,open-close-read`, as were the `notes*` rows:
+
+| Workload | nish median (IQR) | copy median (IQR) | base median (IQR) | band, median | base − nish, median | outside the band |
+| --- | ---: | ---: | ---: | ---: | ---: | --- |
+| `lookup` | 4,604 (632) | 4,607 (158) | 4,597 (297) | 3 | -7 (-0.1%) | yes |
+| `lookup-cached` | 3,075 (460) | 3,386 (440) | 3,175 (420) | 311 | +100 (3.3%) | no |
+| `feed` | 15,269 (79) | 15,291 (209) | 15,321 (140) | 22 | +52 (0.3%) | yes |
+| `feed-cursor-walk` | 8,349 (62) | 8,346 (89) | 8,465 (52) | 4 | +115 (1.4%) | yes |
+| `walk-seek-random` | 4,612 (40) | 4,712 (575) | 4,723 (546) | 100 | +112 (2.4%) | yes |
+| `seek-near` | 3,096 (113) | 3,042 (65) | 3,068 (78) | 54 | -28 (-0.9%) | no |
+| `count-near` | 2,384 (17) | 2,381 (20) | 2,400 (8) | 3 | +16 (0.7%) | yes |
+| `count-random` | 20,218 (955) | 19,950 (2,512) | 20,259 (1,310) | 268 | +41 (0.2%) | no |
+| `feed-cursor-count` | 5,710 (37) | 5,704 (33) | 5,690 (29) | 6 | -20 (-0.3%) | yes |
+| `feed-cursor-record` | 3,735 (10) | 3,731 (7) | 3,735 (17) | 4 | +0 (-0.0%) | no |
+| `feed-cursor-row` | 8,330 (42) | 8,298 (48) | 8,737 (80) | 32 | +407 (4.9%) | yes |
+| `feed-cursor` | 10,032 (64) | 10,021 (125) | 10,181 (180) | 11 | +149 (1.5%) | yes |
+| `open-close-read` ¹ | 3,400 (63) | 3,382 (111) | 3,446 (73) | 18 | +46 (1.3%) | yes |
+| `open-close` ¹ | 87 (2) | 86 (2) | 86 (2) | 1 | -1 (-1.1%) | no |
+| `walk-next` | 2,155 (95) | 2,199 (189) | 2,277 (332) | 44 | +122 (5.7%) | yes |
+| `walk-next-rowid` | 2,052 (273) | 1,995 (292) | 2,126 (393) | 57 | +75 (3.6%) | yes |
+| `walk-previous` | 2,038 (332) | 2,006 (339) | 2,095 (327) | 33 | +56 (2.8%) | yes |
+| `walk-previous-rowid` | 1,927 (198) | 2,007 (225) | 1,935 (213) | 80 | +8 (0.4%) | no |
+| `walk-seek-up` | 2,028 (263) | 2,041 (270) | 2,120 (177) | 13 | +92 (4.5%) | yes |
+| `walk-seek-down` | 2,037 (413) | 2,090 (239) | 1,966 (177) | 53 | -70 (-3.5%) | yes |
+| `walk-next-wide` | 243,091 (13,848) | 238,711 (16,844) | 239,044 (16,556) | 4,380 | -4,047 (-1.7%) | no |
+| `walk-next-rowid-wide` | 230,348 (24,701) | 231,084 (17,147) | 231,843 (18,044) | 736 | +1,495 (0.6%) | yes |
+| `walk-previous-wide` | 242,600 (29,377) | 240,318 (23,392) | 247,892 (28,097) | 2,282 | +5,292 (2.2%) | yes |
+| `walk-previous-rowid-wide` | 229,864 (21,798) | 224,151 (19,483) | 234,106 (33,653) | 5,714 | +4,242 (1.8%) | no |
+| `walk-seek-up-wide` | 246,745 (22,784) | 242,167 (28,256) | 247,667 (31,992) | 4,578 | +923 (0.4%) | no |
+| `walk-seek-down-wide` | 241,773 (24,084) | 240,776 (32,606) | 231,064 (19,274) | 997 | -10,708 (-4.4%) | yes |
+| `notes-small` | 3,759 (155) | 3,791 (85) | 3,825 (78) | 33 | +67 (1.8%) | yes |
+| `notes-kb` | 15,936 (597) | 15,872 (965) | 16,501 (1,242) | 64 | +566 (3.6%) | yes |
+| `notes-overflow` | 41,586 (3,035) | 42,027 (5,898) | 43,601 (3,963) | 441 | +2,015 (4.8%) | yes |
+| `notes-small-view` | 3,699 (127) | 3,670 (126) | 3,773 (162) | 29 | +74 (2.0%) | yes |
+| `notes-kb-view` | 16,342 (1,109) | 16,234 (1,115) | 15,645 (1,429) | 108 | -697 (-4.3%) | yes |
+| `notes-overflow-view` | 42,244 (7,118) | 44,954 (5,159) | 42,432 (5,389) | 2,710 | +188 (0.4%) | no |
+| `insert` | 11,412 (129) | 11,368 (94) | 11,438 (169) | 45 | +25 (0.2%) | no |
+| `insert-txn` | 3,620 (93) | 3,653 (98) | 3,630 (108) | 33 | +11 (0.3%) | no |
+
+Five rows lose outside their band: `lookup` (−0.1%), `feed-cursor-count`
+(−0.3%), `walk-seek-down` (−3.5%), `walk-seek-down-wide` (−4.4%) and
+`notes-kb-view` (−4.3%). Cachegrind counts favour `nish` or tie on each:
+`lookup` 13,311 instructions a call on both sides (the 1,100- and 100-call
+totals differ by 13,311,317 against base's 13,311,345), `feed-cursor-count`
+77,795 against 79,596, `walk-seek-down` 5,845 against base's 6,184,
+`walk-seek-down-wide` 779,779 against 868,575, and `notesview` on
+`notes-kb.db` 47,780 against 47,763 (+17), where the run's minimum favours
+`nish`. `lookup`'s −7 ns is also inside either side's IQR (632 and 297 ns).
+They are read as layout or noise, not as a cost.
+
+The per-call micro in `sqlite-cursor.md` is a loop written for that
+measurement and is not in the repository; the two tables above are the ones
+that rerun from `main`.
+
+## WP93 S2: a call through more than eight members, table against switch and indirect call
+
+A set wider than eight now calls through a constant table indexed by its tag
+under a power-of-two mask (`bench/wp93-dispatch/`; design and full tables in
+[`docs/wp93-closures.md`](https://github.com/amritk/nish/blob/main/docs/wp93-closures.md#s2-dispatch-for-sets-wider-than-eight-measured)).
+Intel Xeon @ 2.30GHz, 4 threads; best of 7 interleaved rounds, 10^8 calls a
+run; the bench code is this stage's, which main reaches as its squash commit; the base
+is nish 0.68.0 (tag `v0.68.0`, commit `f98deddadc88`). Ratios of best ns/call. `ship` is the table, `base` the
+seed's `switch`, `ind` the same call through a table nothing can see (a WP28
+compat closure's indirect call), `shipat` ship's IR placed where ind's lands.
+
+| stream (A-vs-A) | K | base/ind | ship/ind | shipat/ind | base/ship | placement |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| mono (0.6%) | 16 | 0.766 | 0.761 | 0.799 | 1.008 | 4.8% |
+| mono | 32 | 0.761 | 0.758 | 0.766 | 1.004 | 1.1% |
+| mono | 64 | 0.960 | 0.981 | 0.973 | 0.979 | 0.9% |
+| periodic (29.1%) | 16 | 0.569 | 1.154 | 1.044 | 0.493 | 10.6% |
+| periodic | 32 | 0.298 | 0.989 | 0.887 | 0.301 | 11.5% |
+| periodic | 64 | 0.446 | 1.392 | 1.022 | 0.320 | 36.2% |
+| aperiodic (0.7%) | 16 | 1.061 | 1.011 | 1.006 | 1.050 | 0.4% |
+| aperiodic | 32 | 1.094 | 0.995 | 0.994 | 1.099 | 0.1% |
+| aperiodic | 64 | 1.073 | 0.969 | 0.990 | 1.107 | 2.1% |
+| signals (2.8%) | 16 | 0.979 | 1.029 | 1.010 | 0.951 | 1.9% |
+| signals | 32 | 1.037 | 0.989 | 1.000 | 1.049 | 1.1% |
+| signals | 64 | 1.047 | 0.981 | 1.004 | 1.067 | 2.3% |
+
+The goal, never more than the indirect call, is not met for the shipped code
+in three cells: periodic 64 (1.392), aperiodic 16 (1.011) and signals 16
+(1.029). Each splits as ship/shipat × shipat/ind: 1.362 × 1.022,
+1.004 × 1.006 and 1.019 × 1.010. With placement matched (shipat) every cell
+is within 1 + its stream's band, which points at code placement, but the
+cells are recorded as unmet. The periodic stream cannot settle the gate:
+its band is 29.1% and its base column is not monotone in K. The `switch`
+is 2.0 to 3.3× faster on the periodic stream (base/ship 0.301 to 0.493) and
+6.1 to 9.4% slower than the indirect call on the aperiodic stream, past
+that stream's 0.7% band. The plan kept the `switch` unless a K crossed on
+every stream; none does, and the table ships anyway because the `switch`
+breaks the never-more-than-indirect bound on aperiodic and the table's
+misses there and on signals are 1.1% and 2.9%. A set of one is 4 to 7%
+faster than a direct call (k1/direct 0.931 to 0.957), outside the plan's
+±3%.
+
+## Huge pages that never stall a server
+
+[The section above](#huge-pages-for-the-rings-tables-and-a-large-page-cache) advised each large table `MADV_HUGEPAGE` and let its first writes fault the huge pages in, as slots and cache filled. Under THP defrag `madvise`, Ubuntu 24.04's default, a fault in an advised range compacts memory synchronously for its huge page. On a 1 vCPU, 2 GB KVM guest (Ubuntu 24.04, THP `enabled=madvise`, `defrag=madvise`, khugepaged defrag 1) running a Nish HTTP/SQLite server that holds 300,000 keep-alive connections, most of the memory is socket buffers and 100 to 180 MB is free. The program's owner read these `/proc/vmstat` deltas over each 5-minute run there:
+
+| build | `compact_stall` | `compact_fail` | `thp_fault_alloc` | `thp_fault_fallback` | `allocstall_movable` |
+| --- | --- | --- | --- | --- | --- |
+| Nish 0.69.0 (no advice) | 0 | | | | |
+| Nish 0.70.0 | 51 to 63 | about the same | 1 to 10 | 15 to 18 | 18 to 22 |
+| Nish 0.70.0 with `glibc.malloc.hugetlb=1` | 244 to 292 | about 99% of them | | | |
+
+The server's one event-loop thread stalls on each, and the 0.70.0 build scored 270,000 users where 0.69.0 scored 300,000. Blank cells were not reported. The third row is glibc's own advice of its heap, which this change does not touch.
+
+Now `nish_huge_alloc` and the page cache's chunks are committed whole with `MADV_POPULATE_WRITE` before they are advised, so no fault ever comes in an advised range ([wp63-iouring-net.md](https://github.com/amritk/nish/blob/main/docs/wp63-iouring-net.md#59-huge-pages-for-the-per-connection-tables), [runtime/sqlite/README.md](https://github.com/amritk/nish/blob/main/runtime/sqlite/README.md#the-page-caches-memory)): on 4 KiB pages under THP `madvise`, or huge ones `always` finds free without compaction, and `khugepaged` collapses them later on its own thread. A ring table made where the program asks for its memory up front (the listener's first ring, `NET_RING_RESERVE`, `--sandbox`'s premade rings) is advised first and committed after, so it is huge at once and any compaction runs inside that call. `NISH_HUGE_PAGES=eager` treats every table and chunk that way, as 0.70.0 did; `NISH_HUGE_PAGES=0` puts none on huge pages, as 0.69.0 did.
+
+The machine below is the AMD Ryzen 9 9950X desktop of the section above (16 cores, 32 threads, 60 GiB, kernel 7.3.7, clang 23.1.5), on 2026-12-16, THP `always` with defrag `madvise`, khugepaged `pages_to_scan` 4096 every 10,000 ms. It has 7 GiB free and plenty of free 2 MiB blocks, and its `compact_stall` count has never moved from 0, so no run here can reproduce the stall: what it shows is the property that removes it, and what each design costs in TLB misses. The base side, `ref` and `nish base`, is `08fccf34` (`main` with the section above). The bench code is this section's commit, whose `run.sh` has the `ring-eager` and `ring-off` designs and the `hg_mib` and `hg_cold_mib` fields.
+
+### No advised memory is faulted in while serving
+
+`run.sh` reads `hg_mib` and `hg_cold_mib` from the server's `/proc/<pid>/smaps` as each window ends: the mappings advised `MADV_HUGEPAGE` (`hg` in `VmFlags`) and the part of them not resident, where a fault could still compact. Every design read 0.0 cold at every window's end, `ref` too: by then its tables were written through. The ramp is where they differ. A sampler read the same two figures every 100 ms over two rounds of `--rounds 2 --seconds 10 --conns 250000 --rates 30000 --wide --thp madvise --designs "ring ring-eager ring-off ref"`, from each server's start to its exit, and added up every fall in the cold figure, advised memory faulted in after the server started:
+
+| design | advised MiB | advised MiB faulted in after the start | most advised and cold at once, MiB |
+| --- | --- | --- | --- |
+| ring (one round sampled) | 40.0 | 0.0 | 0.0 |
+| ring-eager | 40.0 | 0.0, 0.0 | 0.0, 0.0 |
+| ring-off | 0.0 | 0.0, 0.0 | 0.0, 0.0 |
+| ref | 40.0 | 20.0, 18.0 | 12.0, 12.0 |
+
+`ref` faulted 18 to 20 MiB of advised tables in while 250,000 connections arrived: nine or ten huge-page faults, each a synchronous compaction on a machine short of free 2 MiB blocks. `ring` left nothing advised and cold. `ring-eager` did too, but its rings made during the ramp were faulted in inside the call that made them, which 100 ms samples cannot catch: that compaction is the one `eager` accepts. The second round's `ring` line was lost when the sampler was stopped.
+
+### The ring's tables at 250,000 connections
+
+The command of the section above, 5 interleaved rounds:
+
+```bash
+bash bench/http-server-ring/run.sh --rounds 5 --seconds 10 --conns 250000 --rates 30000 \
+  --wide --perf --thp <madvise|system> --server-cpus 8,24 --no-syscalls \
+  --designs "ring ring-copy ring-eager ring-off ref" --ref-compiler <08fccf34>/build/nish --cpu x86-64-v3
+```
+
+(`--thp system` ran `ring ring-copy ref`.) Every window kept all 250,000 connections up; the most any design closed over its five was 402. Before the rounds every design answered the identity script (392 bytes) as `ref` did. Medians a request over the rounds (lowest to highest):
+
+| THP | design | ring dTLB misses | process dTLB misses | ring cycles | process cycles | RSS MiB | AnonHugePages MiB |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `madvise` | ring | 0.59 (0.47–0.79) | 3.64 (3.06–4.70) | 761.5 (727.3–782.0) | 11,941.8 (11,045.6–12,116.9) | 88.1 (87.4–89.3) | 4.0 |
+| `madvise` | ring-copy | 0.59 (0.55–0.65) | 3.70 (3.54–4.14) | 758.2 (732.2–782.3) | 12,045.0 (11,847.3–12,073.3) | 87.4 (86.7–88.6) | 4.0 |
+| `madvise` | ring-eager | 0.33 (0.30–0.39) | 3.46 (3.16–3.96) | 747.9 (734.4–774.3) | 11,879.4 (10,711.5–11,953.7) | 88.5 (88.1–88.9) | 40.0 |
+| `madvise` | ring-off | 0.62 (0.52–0.69) | 3.78 (3.06–3.93) | 750.7 (717.5–793.0) | 11,897.9 (11,328.0–12,141.0) | 83.3 (83.0–83.9) | 0.0 |
+| `madvise` | ref | 0.31 (0.24–0.37) | 3.40 (2.82–3.56) | 760.3 (742.9–797.1) | 12,068.1 (11,323.8–12,316.8) | 88.4 (86.7–89.2) | 40.0 |
+| `always` | ring | 0.32 (0.28–0.35) | 3.21 (2.95–3.55) | 750.2 (747.7–772.4) | 12,039.1 (11,875.2–12,181.0) | 88.5 (86.3–88.7) | 42.0 |
+| `always` | ring-copy | 0.29 (0.27–0.37) | 3.15 (2.95–3.30) | 731.4 (716.6–777.0) | 11,860.2 (11,163.0–12,034.4) | 88.7 (88.2–88.8) | 42.0 (40.0–42.0) |
+| `always` | ref | 0.35 (0.28–0.38) | 3.20 (2.84–3.48) | 750.7 (726.0–769.2) | 11,909.0 (11,382.2–12,241.9) | 88.6 (87.3–88.9) | 42.0 |
+
+As `run.sh` printed them, `ring` against `ref` with the band (`ring` against `ring-copy`):
+
+| THP | ring dTLB misses | process dTLB misses | ring cycles | process cycles |
+| --- | --- | --- | --- | --- |
+| `madvise` | +90.3% (band 0.0%) | +7.1% (band +1.6%) | +0.2% (band −0.4%) | −1.0% (band +0.9%) |
+| `always` | −8.6% (band −9.4%) | +0.3% (band −1.9%) | −0.1% (band −2.5%) | +1.1% (band −1.5%) |
+
+and under `madvise`, `ring-eager` against `ref` +6.5% ring dTLB misses and −1.6% process cycles, `ring-off` against `ref` +100.0% and −1.4%.
+
+Under `always` nothing changes: the commit finds huge pages free and every table is on them, as `ref`'s are. Under `madvise` the bench reserves nothing, so only the first ring's receive buffers and per-slot block, made with the listener, are huge (4 MiB); the three rings added during the ramp and all four connection tables are committed on 4 KiB pages and advised after. `khugepaged` did not collapse them within a window here (nor, in a separate test, a 22 MiB table within 120 s, while it scanned the whole desktop's memory), so the ring layer's misses are `ring-off`'s, 0.59 against 0.62, and not `ref`'s 0.31: #3289's halving is gone for a server that neither reserves nor sets `NISH_HUGE_PAGES=eager`, until `khugepaged` reaches its tables. `ring-eager` keeps it, 0.33. The process's cycles a request stay inside the noise in every design, as they did in the section above.
+
+### A 64 MiB page cache
+
+`bench/sqlite/run.mjs --only lookup-cached`, 7 interleaved rounds under `thp` (`bench/http-server-ring/thp.c`), against `08fccf34`; all three sides printed `rows 200000 checksum 616900542 count 200000`:
+
+```bash
+./thp <madvise|system> node bench/sqlite/run.mjs --base 08fccf340 --only lookup-cached --cpu x86-64-v3 --rounds 7 --no-rust
+NISH_HUGE_PAGES=eager ./thp madvise node bench/sqlite/run.mjs --base 08fccf340 --only lookup-cached --cpu x86-64-v3 --rounds 7 --no-rust
+```
+
+| THP | nish median (min) | copy median (min) | base median (min) | base − nish, median | band, median (min) |
+| --- | --- | --- | --- | --- | --- |
+| `madvise` | 2,297 ns (2,245) | 2,290 ns (2,211) | 2,241 ns (2,167) | −56 ns (−2.4%) | 7 ns, 0.3% (34 ns, 1.5%) |
+| `madvise`, `NISH_HUGE_PAGES=eager` | 2,227 ns (2,212) | 2,228 ns (2,208) | 2,244 ns (2,196) | +17 ns (0.8%) | 1 ns, 0.0% (5 ns, 0.2%) |
+| `always` | 2,230 ns (2,173) | 2,239 ns (2,206) | 2,240 ns (2,199) | +10 ns (0.4%) | 9 ns, 0.4% (33 ns, 1.5%) |
+
+Under `madvise` a lookup is 2.4% slower than on the base, past the band: its chunks were committed on 4 KiB pages and advised after, and stayed on them for the run, which is about what the section above measured the huge pages to save (2.4%). With `eager`, and under `always`, the two are the same within 17 ns.
+
+What this trades: by default, on a box whose THP is `madvise`, a server gets #3289's huge pages only for what it makes before it serves (a listener's first ring, a reserve) and for what `khugepaged` collapses later, and in return it never compacts memory in a page fault while it serves. A program that makes its tables and fills its cache before it serves, on a machine with memory to spare, can set `NISH_HUGE_PAGES=eager` for the 0.70.0 behaviour. The memory committed is the same at 250,000 connections (88.1 against 88.4 MiB under `madvise`); a ring's tables are now committed whole when made, where 0.70.0 committed them 2 MiB at a time as slots filled (NURING-69).

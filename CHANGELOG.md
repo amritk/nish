@@ -16,6 +16,13 @@ file per release, and each release's notes and downloads are on the
 
 ## [Unreleased]
 
+## [0.70.0] - 2026-12-16
+
+### Added
+
+- checker: WP93 S1 — generic function-type aliases, so a factory can store its function ([#3287](https://github.com/amritk/nish/pull/3287))
+
+
 ## [0.69.0] - 2026-12-16
 
 ### Added
@@ -3237,3 +3244,4 @@ file per release, and each release's notes and downloads are on the
 [0.68.0]: https://github.com/amritk/nish/releases/tag/v0.68.0
 [0.68.1]: https://github.com/amritk/nish/releases/tag/v0.68.1
 [0.69.0]: https://github.com/amritk/nish/releases/tag/v0.69.0
+[0.70.0]: https://github.com/amritk/nish/releases/tag/v0.70.0

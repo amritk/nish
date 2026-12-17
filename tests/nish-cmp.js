@@ -105,6 +105,7 @@ import path from "node:path"
 import { spawn, spawnSync } from "node:child_process"
 import { fileURLToPath } from "node:url"
 import { extraArgs, linkPrograms, programs, root } from "./self/corpus.js"
+import { defaultJobs } from "./pool.js"
 import { seedArgs } from "./self/seed.js"
 
 /** The two `--emit-header` comment lines the 0.37.0 seed writes. */
@@ -15716,6 +15717,25 @@ const FLIP_REAL_NAMES_DECLARED = [
 
 const DECLARED = [
   ...FLIP_REAL_NAMES_DECLARED,
+  // GfxActionMap.update reads each step's key and mouse presses, so a tap
+  // within one step presses its action. All but trails-draw.ts are wasm32
+  // programs a default run reports as refused by both for their sidecars.
+  ...[
+    "bench/gfx-arena/main.ts",
+    "examples/gfx/demos/arena-draw.ts",
+    "examples/gfx/demos/arena-run.ts",
+    "examples/gfx/demos/arena.ts",
+    "examples/gfx/demos/trails-draw.ts",
+    "examples/gfx/demos/trails-run.ts",
+    "examples/gfx/demos/trails.ts",
+    "examples/gfx/demos/web/arena.ts",
+    "examples/gfx/demos/web/trails.ts",
+  ].map((program) => ({
+    program,
+    file: "actions.ll",
+    changelog: "Latch a tap that goes down and up within one step in GfxActionMap",
+    why: "std/gfx/actions.ts's update scans the step's key and mouse presses (gfxBindingPressed), so the nish/gfx/actions module every program reaching it writes changes; its own module does not move",
+  })),
   // Diagnostics S4: each negative provokes one of the new rules (NL2868 to
   // NL2872), which the reference does not have.
   ...[
@@ -31992,6 +32012,183 @@ const DECLARED = [
     changelog: GZIP_INTO,
     why: "the case calls gzipInto, which the seed's std/compress/gzip.ts does not export",
   },
+  ...[
+    ["tests/cases/fnref_wide_table.ts", "fnref_wide_table.ll"],
+    ["docs/cookbook/fnref-wide-table.ts", "fnref-wide-table.ll"],
+  ].map(([program, file]) => ({
+    program,
+    file,
+    changelog: "call through a set wider than eight by a masked table",
+    why: "a dispatcher over more than eight forwarding members (src/emit-fnrefs.ts lowerWideDispatcher) loads its callee from a constant table indexed by the tag under a power-of-two mask, where the reference emits a switch",
+  })),
+  {
+    program: "tests/cases/fnref_escape_join_heap.ts",
+    file: "exit",
+    changelog: "generic function-type aliases",
+    why: "a mixed reference set called on a field or element argument is no longer refused for the escape join (NL2736): that argument is already on the heap",
+  },
+  {
+    program: "tests/cases/fnref_generic_alias.ts",
+    file: "exit",
+    changelog: "generic function-type aliases",
+    why: "a type alias of a function type may now be generic (NL1054 refused it); with --no-sidecars the candidate compiles it",
+  },
+  {
+    program: "docs/cookbook/fnref-generic-alias.ts",
+    file: "exit",
+    changelog: "generic function-type aliases",
+    why: "a type alias of a function type may now be generic (NL1054 refused it); with --no-sidecars the candidate compiles it",
+  },
+  {
+    program: "examples/http-get-json.ts",
+    file: "exit",
+    changelog: "answer DNS_ERR_ARGUMENT",
+    why: "FetchSyncClient.fetch reaches no explicit panic in std/net/dns*.ts, so the example builds without --allow-panics, which the reference refuses",
+  },
+  {
+    program: "tests/link/std_dns/main.ts",
+    file: "exit",
+    changelog: "answer DNS_ERR_ARGUMENT",
+    why: "the case imports DNS_ERR_ARGUMENT, which the reference's std/net/dns-message.ts does not export",
+  },
+  {
+    program: "tests/link/std_dns_config/main.ts",
+    file: "exit",
+    changelog: "answer DNS_ERR_ARGUMENT",
+    why: "the case imports DNS_ERR_ARGUMENT, which the reference's std/net/dns-message.ts does not export",
+  },
+  {
+    program: "tests/link/std_dns_message/main.ts",
+    file: "exit",
+    changelog: "answer DNS_ERR_ARGUMENT",
+    why: "the case imports DNS_ERR_ARGUMENT, which the reference's std/net/dns-message.ts does not export",
+  },
+  {
+    program: "tests/link/std_fetch_cause/main.ts",
+    file: "dns-config.ll",
+    changelog: "answer DNS_ERR_ARGUMENT",
+    why: "the address and file parsers answer false where they panicked on the caller's window, so their panic blocks and messages leave the module",
+  },
+  {
+    program: "tests/link/std_fetch_cause/main.ts",
+    file: "dns-message.ll",
+    changelog: "answer DNS_ERR_ARGUMENT",
+    why: "dnsBuildQuery and dnsParseReply answer DNS_ERR_ARGUMENT where they panicked on the caller's ID, window or length, so their panic blocks and messages leave the module",
+  },
+  {
+    program: "tests/link/std_release_no_panics/main.ts",
+    file: "dns-config.ll",
+    changelog: "answer DNS_ERR_ARGUMENT",
+    why: "the address and file parsers answer false where they panicked on the caller's window, so their panic blocks and messages leave the module",
+  },
+  {
+    program: "tests/link/std_release_no_panics/main.ts",
+    file: "dns-message.ll",
+    changelog: "answer DNS_ERR_ARGUMENT",
+    why: "dnsBuildQuery and dnsParseReply answer DNS_ERR_ARGUMENT where they panicked on the caller's ID, window or length, so their panic blocks and messages leave the module",
+  },
+  {
+    program: "examples/game-net-chat/main.ts",
+    file: "bytes.ll",
+    changelog: "indexOfByte",
+    why: "std/bytes.ts gains indexOfByte, so the program's whole-module copy of nish/bytes gains its define and the llvm.cttz.i32 declare, renumbering what follows",
+  },
+  {
+    program: "bench/json-fields/main.ts",
+    file: "bytes.ll",
+    changelog: "indexOfByte",
+    why: "std/bytes.ts gains indexOfByte, so the program's whole-module copy of nish/bytes gains its define and the llvm.cttz.i32 declare, renumbering what follows",
+  },
+  {
+    program: "bench/wasm-host-json/main.ts",
+    file: "bytes.ll",
+    changelog: "indexOfByte",
+    why: "std/bytes.ts gains indexOfByte, so the program's whole-module copy of nish/bytes gains its define and the llvm.cttz.i32 declare, renumbering what follows",
+  },
+  {
+    program: "tests/link/json_ref/main.ts",
+    file: "bytes.ll",
+    changelog: "indexOfByte",
+    why: "std/bytes.ts gains indexOfByte, so the program's whole-module copy of nish/bytes gains its define and the llvm.cttz.i32 declare, renumbering what follows",
+  },
+  {
+    program: "tests/link/json_rest/main.ts",
+    file: "bytes.ll",
+    changelog: "indexOfByte",
+    why: "std/bytes.ts gains indexOfByte, so the program's whole-module copy of nish/bytes gains its define and the llvm.cttz.i32 declare, renumbering what follows",
+  },
+  {
+    program: "tests/link/net_grpc_buffer/main.ts",
+    file: "bytes.ll",
+    changelog: "indexOfByte",
+    why: "std/bytes.ts gains indexOfByte, so the program's whole-module copy of nish/bytes gains its define and the llvm.cttz.i32 declare, renumbering what follows",
+  },
+  {
+    program: "tests/link/net_http_server_h3_zero_timeout/main.ts",
+    file: "std_bytes.ll",
+    changelog: "indexOfByte",
+    why: "std/bytes.ts gains indexOfByte, so the program's whole-module copy of nish/bytes gains its define and the llvm.cttz.i32 declare, renumbering what follows",
+  },
+  {
+    program: "tests/link/net_http_server_stream_freed/main.ts",
+    file: "std_bytes.ll",
+    changelog: "indexOfByte",
+    why: "std/bytes.ts gains indexOfByte, so the program's whole-module copy of nish/bytes gains its define and the llvm.cttz.i32 declare, renumbering what follows",
+  },
+  {
+    program: "tests/link/net_proto_getsum/main.ts",
+    file: "std_bytes.ll",
+    changelog: "indexOfByte",
+    why: "std/bytes.ts gains indexOfByte, so the program's whole-module copy of nish/bytes gains its define and the llvm.cttz.i32 declare, renumbering what follows",
+  },
+  {
+    program: "tests/link/par_json_decode/main.ts",
+    file: "bytes.ll",
+    changelog: "indexOfByte",
+    why: "std/bytes.ts gains indexOfByte, so the program's whole-module copy of nish/bytes gains its define and the llvm.cttz.i32 declare, renumbering what follows",
+  },
+  {
+    program: "tests/link/par_json_tokenizer/main.ts",
+    file: "bytes.ll",
+    changelog: "indexOfByte",
+    why: "std/bytes.ts gains indexOfByte, so the program's whole-module copy of nish/bytes gains its define and the llvm.cttz.i32 declare, renumbering what follows",
+  },
+  {
+    program: "tests/link/std_gzip_into/main.ts",
+    file: "bytes.ll",
+    changelog: "indexOfByte",
+    why: "std/bytes.ts gains indexOfByte, so the program's whole-module copy of nish/bytes gains its define and the llvm.cttz.i32 declare, renumbering what follows",
+  },
+  {
+    program: "tests/link/thread_task_json_decode/main.ts",
+    file: "bytes.ll",
+    changelog: "indexOfByte",
+    why: "std/bytes.ts gains indexOfByte, so the program's whole-module copy of nish/bytes gains its define and the llvm.cttz.i32 declare, renumbering what follows",
+  },
+  {
+    program: "tests/link/web_frameworks_entry/main.ts",
+    file: "std_bytes.ll",
+    changelog: "indexOfByte",
+    why: "std/bytes.ts gains indexOfByte, so the program's whole-module copy of nish/bytes gains its define and the llvm.cttz.i32 declare, renumbering what follows",
+  },
+  {
+    program: "bench/std-bytes-index-of-byte.ts",
+    file: "exit",
+    changelog: "indexOfByte",
+    why: "the program calls indexOfByte, which nish/bytes did not export before, so the reference refuses it and the candidate compiles it",
+  },
+  {
+    program: "tests/link/std_bytes_index_of_byte_deny_panics/main.ts",
+    file: "exit",
+    changelog: "indexOfByte",
+    why: "the program calls indexOfByte, which nish/bytes did not export before, so the reference refuses it and the candidate compiles it",
+  },
+  {
+    program: "tests/link/std_bytes_index_of_byte_simd/main.ts",
+    file: "exit",
+    changelog: "indexOfByte",
+    why: "the program calls indexOfByte, which nish/bytes did not export before, so the reference refuses it and the candidate compiles it",
+  },
 ]
 
 /**
@@ -32980,9 +33177,9 @@ usage: node tests/nish-cmp.js [options] [program.ts ...]
                               for the commits since the last v* tag
       --no-sidecars           compare only the IR, not the four WP8 sidecars
       --lines <n>             differing lines to print per file (default: 3)
-  -j, --jobs <n>              programs compiled at once (default: the number
-                              of cores; each compile uses one, and the largest
-                              peak at about 1.6 GiB per compiler)
+  -j, --jobs <n>              programs compiled at once (default: one per two
+                              cores, at most 8 and one per 3 GiB of half the
+                              memory; the largest peak at about 2.2 GB each)
       --verbose               name every program, not only the differences
   -h, --help                  this text
 
@@ -32996,7 +33193,7 @@ exit codes: 0 agreed (or skipped for want of a seed), 1 undeclared difference,
 
 const main = async (argv) => {
   const options = { lines: 3, sidecars: true }
-  let jobs = os.availableParallelism()
+  let jobs = defaultJobs()
   let referenceSpec = seedFromEnvironment()
   let candidateSpec = null
   let changelog = "CHANGELOG.md"

@@ -129,4 +129,30 @@ PASS  cancel: before any send, the sends owed become closes
 PASS  cancel: and nothing was sent
 PASS  ipv6 server: sent to its address
 PASS  close: DNS_CLOSE is its own kind
-dns-resolver: 131 passed, 0 failed, 0 skipped
+PASS  argument: start with port 0x10000 is DNS_ERR_ARGUMENT
+PASS  argument: start with port -1 is DNS_ERR_ARGUMENT
+PASS  argument: a refused start takes no slot
+PASS  argument: nextOutgoing with id 0x10000 is DNS_ERR_ARGUMENT
+PASS  argument: nextOutgoing with id -1 is DNS_ERR_ARGUMENT
+PASS  argument: nextOutgoing with a short out is DNS_ERR_ARGUMENT
+PASS  argument: receive for query 2 of one slot is DNS_ERR_ARGUMENT
+PASS  argument: receive for query -1 is DNS_ERR_ARGUMENT
+PASS  argument: receive with len past the buffer is DNS_ERR_ARGUMENT
+PASS  argument: receive with len -1 is DNS_ERR_ARGUMENT
+PASS  argument: receive with a short from is DNS_ERR_ARGUMENT
+PASS  argument: receiveStream for query 2 is DNS_ERR_ARGUMENT
+PASS  argument: receiveStream with len past the buffer is DNS_ERR_ARGUMENT
+PASS  argument: fail for query 2 is DNS_ERR_ARGUMENT
+PASS  argument: fail for query -1 is DNS_ERR_ARGUMENT
+PASS  argument: result for lookup 1 of one slot is DNS_ERR_ARGUMENT
+PASS  argument: result for lookup -1 is DNS_ERR_ARGUMENT
+PASS  argument: result with a short out is DNS_ERR_ARGUMENT
+PASS  argument: result for the lookup is still pending
+PASS  argument: cancel of lookup 1 is false
+PASS  argument: cancel of lookup -1 is false
+PASS  argument: settle of lookup 1 is true
+PASS  argument: the lookup is still active
+PASS  argument: cancel of the lookup is true
+PASS  argument: cancel of a freed slot is false
+PASS  argument: result for a freed slot is DNS_ERR_ARGUMENT
+dns-resolver: 157 passed, 0 failed, 0 skipped

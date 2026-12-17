@@ -27,7 +27,7 @@
  * **Nothing is allocated per message.** The query is written into the
  * caller's array and the reply read into a `DnsReply` the caller made once and
  * passes again; `dnsParseReply` resets it first. A window outside its array is
- * a bug in the caller and panics; nothing a peer sends does, and the work is
+ * `DNS_ERR_ARGUMENT`; nothing panics, whatever a peer sends, and the work is
  * linear in the reply's length.
  *
  * **A reply must answer the query.** Its ID, its QR bit, opcode 0, exactly one
@@ -125,6 +125,12 @@ export const DNS_ERR_RDLENGTH: i32 = -17
 export const DNS_ERR_RDATA: i32 = -18
 /** The reply's RCODE is none of NOERROR, SERVFAIL, NXDOMAIN and REFUSED (FORMERR, NOTIMP, or one undefined). */
 export const DNS_ERR_RCODE: i32 = -19
+/**
+ * An argument the caller chose is outside its documented range: a length
+ * outside its array, an ID or port over 16 bits, a buffer too short for what
+ * it must hold, or a query `dnsBuildQuery` did not write.
+ */
+export const DNS_ERR_ARGUMENT: i32 = -20
 
 const DNS_HEADER_BYTES: i32 = 12
 const DNS_FLAG_QR: i32 = 0x8000
@@ -187,12 +193,8 @@ export class DnsReply {
   }
 }
 
-/** Panics unless `[0, len)` lies inside `bytes`. */
-const dnsCheckLength = (bytes: u8[], len: i32, who: string): void => {
-  if (len < 0 || len > toI32(bytes.length)) {
-    panic(who + ": the length is outside the array")
-  }
-}
+/** Whether `[0, len)` lies inside `bytes`. */
+const dnsLengthFits = (bytes: u8[], len: i32): boolean => len >= 0 && len <= toI32(bytes.length)
 
 /**
  * The big-endian u16 whose high byte is `hi` and low byte `lo`. The message
@@ -217,19 +219,19 @@ const dnsLower = (b: i32): i32 => (b >= 65 && b <= 90 ? b + 32 : b)
  *
  * @param out Where the query goes, from offset 0; `DNS_QUERY_MAX_BYTES` (271)
  *   bytes always have room for any name that is one.
- * @param id The query ID, 0 to 0xFFFF; any other value panics.
+ * @param id The query ID, 0 to 0xFFFF; any other value is `DNS_ERR_ARGUMENT`.
  * @param name The name to ask, such as `"example.com"` or `"example.com."`:
  *   bytes 33 to 126 (printable ASCII without the space), labels of 1 to 63
  *   bytes, at most 253 bytes without the trailing dot.
  * @param qtype `DNS_TYPE_A` or `DNS_TYPE_AAAA`; any other is `DNS_ERR_QTYPE`.
  * @returns The query's length in bytes, written to `out[0, length)`, or a
- *   negative `DNS_ERR_*` code: `DNS_ERR_QTYPE`, `DNS_ERR_EMPTY_LABEL`,
- *   `DNS_ERR_LABEL_LONG`, `DNS_ERR_NAME_LONG`, `DNS_ERR_NAME_BYTE` or
- *   `DNS_ERR_SPACE`.
+ *   negative `DNS_ERR_*` code: `DNS_ERR_ARGUMENT`, `DNS_ERR_QTYPE`,
+ *   `DNS_ERR_EMPTY_LABEL`, `DNS_ERR_LABEL_LONG`, `DNS_ERR_NAME_LONG`,
+ *   `DNS_ERR_NAME_BYTE` or `DNS_ERR_SPACE`.
  */
 export const dnsBuildQuery = (out: u8[], id: i32, name: string, qtype: i32): i32 => {
   if (id < 0 || id > 0xffff) {
-    panic(`dnsBuildQuery: the id ${id} is not 16 bits`)
+    return DNS_ERR_ARGUMENT
   }
   if (qtype !== DNS_TYPE_A && qtype !== DNS_TYPE_AAAA) {
     return DNS_ERR_QTYPE
@@ -523,23 +525,24 @@ const dnsKeepAddress = (msg: u8[], at: i32, size: i32, port: i32, ttl: i32, repl
  *
  * @param msg The datagram (or TCP message, without its length) that came back.
  * @param len How many bytes of `msg`, from offset 0, are the reply; a length
- *   outside `msg` panics.
+ *   outside `msg` is `DNS_ERR_ARGUMENT`.
  * @param query The query this reply should answer, as `dnsBuildQuery` wrote
  *   it: the reply's ID and question are compared with its bytes. A query under
  *   12 bytes, or with another ID, answers `DNS_ERR_ID`; once the reply passes
  *   the ID, QR, opcode and QDCOUNT checks, a query whose question cannot be
- *   read back panics.
+ *   read back is `DNS_ERR_ARGUMENT`.
  * @param queryLen The query's length, as `dnsBuildQuery` answered it; a length
- *   outside `query` panics.
+ *   outside `query` is `DNS_ERR_ARGUMENT`.
  * @param port The port, 0 to 0xFFFF, written big-endian into the last two bytes
- *   of every kept address; any other value panics.
+ *   of every kept address; any other value is `DNS_ERR_ARGUMENT`.
  * @param reply The caller's reused `DnsReply`, reset and filled in.
  * @returns The reply's RCODE when it answers the query (`DNS_NOERROR`,
  *   `DNS_NXDOMAIN`, `DNS_SERVFAIL` or `DNS_REFUSED`), with the addresses in
  *   `reply` only under `DNS_NOERROR` with `reply.truncated` clear; or a
- *   negative `DNS_ERR_*` code: `DNS_ERR_RCODE` for a reply to this query
- *   with any other RCODE (FORMERR, NOTIMP or one undefined), and the others
- *   for a reply that is malformed or answers another query.
+ *   negative `DNS_ERR_*` code: `DNS_ERR_ARGUMENT` for a length, port or
+ *   query outside the ranges above, `DNS_ERR_RCODE` for a reply to this
+ *   query with any other RCODE (FORMERR, NOTIMP or one undefined), and the
+ *   others for a reply that is malformed or answers another query.
  */
 export const dnsParseReply = (
   msg: u8[],
@@ -549,15 +552,13 @@ export const dnsParseReply = (
   port: i32,
   reply: DnsReply
 ): i32 => {
-  dnsCheckLength(msg, len, "dnsParseReply")
-  dnsCheckLength(query, queryLen, "dnsParseReply")
-  if (port < 0 || port > 0xffff) {
-    panic(`dnsParseReply: the port ${port} is not 16 bits`)
-  }
   reply.count = 0
   reply.dropped = 0
   reply.rcode = 0
   reply.truncated = false
+  if (!dnsLengthFits(msg, len) || !dnsLengthFits(query, queryLen) || port < 0 || port > 0xffff) {
+    return DNS_ERR_ARGUMENT
+  }
   // `len` lies in `msg` (checked above), so the second test is never taken: it
   // is the one the reads below index from.
   if (len < 12 || toI32(msg.length) < 12) {
@@ -579,7 +580,7 @@ export const dnsParseReply = (
   const asked: i32 = dnsReadName(query, queryLen, DNS_HEADER_BYTES, reply.asked)
   // `DNS_QUERY_MAX_BYTES` (271) holds any query dnsBuildQuery writes.
   if (asked < 0 || asked > queryLen - 4 || asked > toI32(query.length) - 4 || asked > 267) {
-    panic("dnsParseReply: the query is not one dnsBuildQuery wrote")
+    return DNS_ERR_ARGUMENT
   }
   const named: i32 = dnsReadName(msg, len, DNS_HEADER_BYTES, reply.chain)
   if (named < 0) {

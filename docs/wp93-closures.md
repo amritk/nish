@@ -1,0 +1,360 @@
+# WP93: Stored callbacks for signals — design note
+
+**Status: S1 in progress.** Plan: `.claude/plans/wp93-closures.plan.md`
+(issue [#2409](https://github.com/amritk/nish/issues/2409)). S1 writes this
+note; S2 and S3 each add only their own `## S2 …` / `## S3 …` section, and
+later stages record their figures here.
+
+## 1. Why
+
+std/ui (WP92, planned) is signals-based: a reactive node keeps a derivation or
+handler and calls it later. Strict Nish today has two blockers to a good API:
+
+- **No factory can store its function.** A parameter whose function type is
+  written inline is a compile-time template (NL2334), and only one typed
+  through a type alias is a reference that may be stored
+  ([WP51 §6](wp51-function-references.md#6-what-leaned-on-no-function-values),
+  the NL2334 row). An alias could not be generic (NL1054), so the stored type
+  could not mention the factory's type parameters, and a
+  `computed(ctx, fn)` that keeps `fn` could not be written.
+- **No inline derivation.** A capturing arrow in value position is refused
+  (NL2731), so `computed(() => count.get() * 2)` cannot be written.
+
+## 2. The two forms
+
+Both forms are WP51 references: an `i32` tag dispatched by a direct call of
+a per-place dispatcher over the set of functions that can flow into that
+place ([LANGUAGE.md → Function references](LANGUAGE.md#function-references)).
+Neither allocates per closure, and neither loses an escape proof.
+
+| | Context form (S1) | Inline closure (S4) |
+| --- | --- | --- |
+| Written as | `computed(rt, t, rowLabel)` | `computed(rt, () => t.done.get())` |
+| Stored as | `i32` tag | `i32` tag + up to four 8-byte captured values |
+| Allocation | none | none |
+| Escape facts | joined over the set for declared arguments; S1 lifts the join for arguments already on the heap | captures go per arm; only declared arguments are joined |
+| New lifetime rule | none | none: storing a closure is storing its captures |
+
+**Why inline, not a region-allocated environment.** A signals runtime's node
+arrays sit outside any scope's region, so an environment allocated in a region
+and stored there is NL2609 (`src/region-rules.ts`), and a computed in a child
+scope reading a parent's signal hits NL2609 or NL2610 whichever way the edge
+points. Inline slots need no new lifetime rule.
+
+**Strict, not WP28 compat.** Both forms are checked whole-program and erase to
+plain TypeScript, where a stored function over `const` values behaves the
+same. WP28's C2b ([wp28-compatibility-mode.md](wp28-compatibility-mode.md))
+shrinks to what strict still refuses (S6).
+
+## 3. S1 — generic function-type aliases
+
+### 3.1 The rule
+
+```ts
+type Derive<C, T> = (ctx: C) => T;
+
+class Computed<C, T> {
+  fn: Derive<C, T> | null = null;
+  ctx: C;
+  constructor(ctx: C) { this.ctx = ctx; }
+}
+
+const computed = <C, T>(ctx: C, fn: Derive<C, T>): Computed<C, T> => {
+  const c = new Computed<C, T>(ctx);
+  c.fn = fn;
+  return c;
+};
+```
+
+- **A generic alias is admitted only when its body is a function type**
+  (parentheses around it allowed). `type Derive<C, T> = (ctx: C) => T` is a
+  family of reference types. Every other generic alias, an array, a union, a
+  nullable, a `Result`, a class instantiation, keeps NL1054
+  (`tests/cases/reject_type_alias_generic`): such an alias would only rename a
+  type the program can already spell, and admitting it is not needed for a
+  stored callback.
+- **Each use is instantiated where it is written**, like a generic class's
+  field type: `Derive<Todo, string>` is the reference type
+  `(ctx: Todo) => string`, and two uses with the same arguments are the same
+  type. Since an alias is never a type of its own, nothing is emitted for it;
+  the program with every use written out emits the same IR.
+- **The body is resolved in the module that wrote the alias**, with its type
+  parameters bound to the use's arguments, as a non-generic alias's body
+  already is.
+- **A use names every type argument.** `Derive<Todo>` or a bare `Derive` is
+  refused with the count the alias declares.
+- **A parameter typed through it is a reference parameter**, which may be
+  stored. That is WP51's existing rule for a parameter typed through a
+  non-generic alias. A parameter whose function type is written inline stays a
+  compile-time template, so an inline arrow passed to such a parameter keeps
+  being inlined ([LANGUAGE.md → Function parameters](LANGUAGE.md#function-parameters)).
+
+### 3.2 Inference
+
+At `computed(t, rowLabel)` the call infers `C` from `t` and `T` from
+`rowLabel`'s return type. A reference argument unifies its function type with
+the parameter's alias instance, parameter by parameter and then the return,
+the way a generic class argument unifies with `Computed<C, T>`. Where
+inference cannot settle a type argument, the call is the existing
+`` Cannot infer `T` `` refusal. The plan's explicit form,
+`computed<Todo, string>(…)`, cannot be offered: Nish writes no type arguments
+at a call site ([LANGUAGE.md → Generic functions](LANGUAGE.md#generic-functions),
+`reject_generic_call_type_args`). In practice only a type parameter the
+alias's function type never uses is left unbound
+(`reject_fnref_generic_alias_infer`); a reference declared with an instance,
+`const f: Derive<Todo, string> = rowLabel`, passes like the function itself.
+
+### 3.3 The escape join for arguments already on the heap
+
+NL2736 refuses a call through a reference when one member of its set keeps a
+pointer argument and another does not, because the dispatcher carries only the
+attributes its members share, so the argument would have to be allocated in
+the arena at every call, also when the member actually reached would have left
+it alone (`src/compilation.ts`, the escape-join loop).
+
+- **When the argument is a field or an element read, the call decides no
+  allocation**: the value already lives wherever its holder put it. A signals
+  node passing its stored context, `this.fn(this.ctx)`, is exactly this case,
+  so the refusal is skipped for it.
+- **A fresh `new`, or a local escape analysis would keep on the stack, is
+  still joined and still refused**: there the call decides where it lives.
+- A `tests/run.js` check proves the skip changes no allocation: the call
+  through the reference allocates the argument exactly as the direct call does
+  (the same IR for the argument).
+
+### 3.4 What S1 does not change
+
+- **Representation.** A reference is still an `i32` tag. A set's tags are
+  numbered per signature, and each instantiation of `Derive<C, T>` is the
+  signature it names, so `Derive<Todo, string>` and `Derive<Todo, i32>` have
+  separate dispatchers.
+- **The host boundary.** A generic alias instance is a reference type, and
+  NL2733 refuses it in a host-visible signature as it refuses any reference.
+
+## 4. The measurement gate (S2)
+
+WP51's own measurements set the details of S2's gate. Every figure below is
+recomputed from [WP51 §3](wp51-function-references.md#3-the-measurements)'s
+tables (best of seven, interleaved, `build/nish` at `350bad84`, Xeon
+2.30 GHz, bands ±3% and ±6%).
+
+| Stream (WP51 table) | `indirect / switch` | Source rows |
+| --- | --- | --- |
+| periodic mixed, `K` = 2, 4, 8 (§3.2 serial, §3.3 array) | 3.1x to 4.7x | serial 4.71x, 3.89x, 3.30x; array 4.09x, 3.67x, 3.10x |
+| aperiodic, `K = 2` (§3.4) | 1.28x | 2,519 / 1,968 ms |
+| aperiodic, `K = 4` (§3.4) | 1.21x | 3,504 / 2,889 ms |
+| aperiodic, `K = 8` (§3.4) | 1.07x, at the ±6% band's edge: read neither way | 3,976 / 3,732 ms |
+
+- `llc` lowers a `switch` to a jump table from five members (four cases and a
+  `default`); only eight was measured (§3.5).
+- The 4.6x at `K = 16` and 12.4x at `K = 32` (switch against **direct**) are
+  in WP51's §1 summary only. No §3 table measures `K` above 8, for the switch
+  or for the indirect call, so whether a table of function pointers beats the
+  switch there is **unmeasured**.
+- WP28 §7.4's 1.26x to 1.40x is one opaque callee against a direct call
+  (serial 616 / 489 ms, array 760 / 543 ms), and names no commit.
+
+So S2's gate is: at every `K` and stream measured, the chosen lowering costs no
+more than an indirect call on the same stream, within that run's band; a set of
+one stays within ±3% of a direct call; and §7.4's programs are re-run at the
+same commit, so the comparison has a pinned baseline.
+
+## 5. Figures checked
+
+Every figure this note cites was recomputed from its source: the nine
+`indirect / switch` ratios (six periodic, three aperiodic) and the six millisecond values of §4's table from
+WP51 §3.2–§3.4, the 4.6x and 12.4x from WP51 §1, and the 1.26x and 1.40x
+with their four millisecond values from WP28 §7.4: 23 figures.
+
+## S2: dispatch for sets wider than eight, measured
+
+A call through a function reference whose set has more than eight members
+(the `NL9017` warning) used to lower, like every set, to a `switch` over the
+reference's tag with a direct call per member. S2 measures that against a
+table and an indirect call and ships the table
+(`lowerWideDispatcher`, `src/emit-fnrefs.ts`, called from `src/emit.ts`).
+
+### The table
+
+- **Indexed by the tag it already has.** WP51 numbers each function in a
+  signature's set from 1, and the dispatcher `$ref.N.frK…` takes that tag as
+  `%$t`. The table is indexed by it directly, so no new numbering is made and
+  the stored reference does not change.
+- **Sized to a power of two above the largest tag.** The size is the least
+  power of two greater than the set's largest tag, the `default` member's
+  included (its tag is in no `case`). A set tagged 1 to 16 gets a table of 32.
+- **Slot 0 and every gap hold the last member.** Tags start at 1, so slot 0
+  is never a member's own; it and every slot past the largest tag hold the
+  member the `switch` sent to `default`, the last one. A tag that reaches a
+  gap calls what the `switch` would have called.
+- **Masked, never bounds-checked.** The index is `and i32 %$t, size-1`, so
+  every 32-bit tag, a forged one included, loads a slot inside the table and
+  calls a member of the set. In `tests/run.js`, "fnref_wide_table: a tag
+  2^30 past the table reaches its member under the mask" runs the case with
+  one call's tag forged to `2^30 + slot`; it fails when the mask is removed.
+  "fnref_wide_table: the i32 and void sets index a table under a mask; the
+  string set keeps its switch" pins the IR's shape.
+- **The table is a constant.** `@<dispatcher>.tab` is `internal unnamed_addr
+  constant`, so LTO sees every target, and on x86-64 the call is
+  `and $0x1f,%ecx; call *(%r13,%rcx,8)`.
+- **Only a forwarding `switch` becomes a table.** Every arm must forward the
+  dispatcher's arguments, unchanged, to one member with the same call head.
+  A set whose arms do more keeps its `switch`: a `string` result, whose arms
+  mark and keep the arena around the call, is one
+  (`tests/cases/fnref_wide_table`: its `i32` and `void` sets are tables, its
+  `string` set is a `switch`).
+- **The debug profile still traps.** Its tag check runs before the table load
+  and panics on a tag outside the set, as it did before the `switch`.
+- **wasm32 gets the same table.** The IR has the same `[16 x …]` constant
+  and `and i32 %$t, 15`, and the dispatcher's body is an `i32.and`, a load
+  from the table and one `call_indirect`. "fnref_wide_table: on wasm32 the
+  i32 set masks its tag and makes one call_indirect through its table" pins
+  both, compiling the case with `--target wasm32` and its IR with clang at
+  `-O0` for `wasm32-wasi`; at `-O2` clang inlines the case's dispatchers into
+  callers whose tags are constants, so no `call_indirect` is left to see.
+
+The escape facts the checker joins over a set are computed before emit and
+read nothing the lowering changes.
+
+Open: `docs/cookbook/fnref-wide-table.ts` is the snippet for an IR cookbook
+entry, but `docs/IR_COOKBOOK.md` has no `fnref-wide-table` marker yet, so
+`docs/cookbook/regen.sh` skips it with a warning. Adding the marker is a hand
+edit of a file outside this stage's, left for a follow-up.
+
+### The bench
+
+`bench/wp93-dispatch/` builds each set four ways from one generated program
+(`gen.mjs`) and times them interleaved (`run.mjs`):
+
+- `ship`: this compiler's code, the table past eight members;
+- `base`: a base compiler's code (`--base`, the seed by default), a `switch`
+  at every K;
+- `ind`: ship's IR with the table moved to a mutable global that a C
+  constructor fills at start-up, so nothing can see the targets: the indirect
+  call a WP28 compat closure makes. At K=8, where ship keeps its `switch`, the
+  bench writes the table itself;
+- `shipat`: ship's IR linked with a constructor shaped like ind's, so its
+  loop lands at ind's addresses. `placement` is `|ship/shipat − 1|`, the move
+  code placement alone makes in the same IR.
+
+`base`, `ship` and `shipat` call the dispatcher their compiler emitted. Three
+pieces are the bench's own, not a compiler's: `ind`'s mutable table and its
+constructor, the K=8 table (`tabled()` in `run.mjs`), and §7.4's indirect
+call site (`s74Indirect()`). The driving loop over the stream is the bench's
+own on every side. Streams: one member (mono), a 1,024-draw periodic pattern, a
+2^20-draw aperiodic one, and a signals graph's propagation order. The A-vs-A
+band is a byte-identical copy of one side against it (`base16copy`, and
+`directcopy` for the set-of-one rows).
+
+### The recorded run
+
+Intel Xeon @ 2.30GHz, 4 threads. Best and median of 7 interleaved rounds,
+10^8 calls a run. The bench code is this stage's (main reaches it as this
+PR's squash commit). The base is nish 0.68.0 (tag `v0.68.0`, commit
+`f98deddadc88`), the seed when the run was made. The tables give best
+ns/call, ratios of bests, and each side's median ms. `max spread` is the
+largest `(max − min) / min` over the rounds of that row's four sides; the
+bench at this commit does not print each side's own spread, and the run was
+not repeated to add it.
+
+#### mono (A-vs-A 0.6%)
+
+| K | base | ship | shipat | ind | base/ind | ship/ind | shipat/ind | base/ship | placement | base median ms | ship median ms | shipat median ms | ind median ms | max spread |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 8 | 1.121 | 1.115 | 1.476 | 1.136 | 0.987 | 0.982 | 1.300 | 1.005 | 24.5% | 115.0 | 112.9 | 152.5 | 127.9 | 55.1% |
+| 16 | 1.121 | 1.113 | 1.169 | 1.463 | 0.766 | 0.761 | 0.799 | 1.008 | 4.8% | 134.0 | 111.9 | 122.5 | 153.1 | 78.3% |
+| 32 | 1.113 | 1.109 | 1.121 | 1.463 | 0.761 | 0.758 | 0.766 | 1.004 | 1.1% | 113.9 | 114.8 | 121.1 | 149.3 | 95.3% |
+| 64 | 1.113 | 1.137 | 1.127 | 1.159 | 0.960 | 0.981 | 0.973 | 0.979 | 0.9% | 113.1 | 118.6 | 117.6 | 121.7 | 64.7% |
+
+#### periodic (A-vs-A 29.1%)
+
+| K | base | ship | shipat | ind | base/ind | ship/ind | shipat/ind | base/ship | placement | base median ms | ship median ms | shipat median ms | ind median ms | max spread |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 8 | 2.967 | 2.785 | 1.819 | 5.243 | 0.566 | 0.531 | 0.347 | 1.066 | 53.0% | 321.5 | 323.9 | 208.2 | 535.4 | 31.9% |
+| 16 | 2.820 | 5.720 | 5.174 | 4.956 | 0.569 | 1.154 | 1.044 | 0.493 | 10.6% | 365.9 | 620.5 | 546.9 | 533.1 | 43.9% |
+| 32 | 1.628 | 5.403 | 4.845 | 5.463 | 0.298 | 0.989 | 0.887 | 0.301 | 11.5% | 181.6 | 596.5 | 604.6 | 606.7 | 35.1% |
+| 64 | 2.022 | 6.314 | 4.637 | 4.537 | 0.446 | 1.392 | 1.022 | 0.320 | 36.2% | 248.4 | 647.0 | 683.5 | 664.9 | 67.8% |
+
+#### aperiodic (A-vs-A 0.7%)
+
+| K | base | ship | shipat | ind | base/ind | ship/ind | shipat/ind | base/ship | placement | base median ms | ship median ms | shipat median ms | ind median ms | max spread |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 8 | 9.744 | 9.683 | 9.750 | 9.487 | 1.027 | 1.021 | 1.028 | 1.006 | 0.7% | 986.7 | 982.2 | 993.3 | 971.6 | 11.2% |
+| 16 | 10.667 | 10.160 | 10.118 | 10.054 | 1.061 | 1.011 | 1.006 | 1.050 | 0.4% | 1105.2 | 1036.5 | 1026.8 | 1039.0 | 13.0% |
+| 32 | 11.382 | 10.352 | 10.343 | 10.401 | 1.094 | 0.995 | 0.994 | 1.099 | 0.1% | 1155.6 | 1063.4 | 1044.9 | 1064.2 | 10.9% |
+| 64 | 11.681 | 10.555 | 10.780 | 10.890 | 1.073 | 0.969 | 0.990 | 1.107 | 2.1% | 1185.9 | 1074.2 | 1119.2 | 1105.0 | 15.3% |
+
+#### signals (A-vs-A 2.8%)
+
+| K | base | ship | shipat | ind | base/ind | ship/ind | shipat/ind | base/ship | placement | base median ms | ship median ms | shipat median ms | ind median ms | max spread |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 8 | 7.637 | 7.588 | 7.638 | 8.285 | 0.922 | 0.916 | 0.922 | 1.006 | 0.7% | 773.7 | 797.0 | 779.1 | 854.1 | 12.9% |
+| 16 | 8.330 | 8.756 | 8.593 | 8.510 | 0.979 | 1.029 | 1.010 | 0.951 | 1.9% | 843.3 | 893.5 | 880.2 | 869.2 | 16.5% |
+| 32 | 9.068 | 8.643 | 8.736 | 8.740 | 1.037 | 0.989 | 1.000 | 1.049 | 1.1% | 945.6 | 880.6 | 896.8 | 883.5 | 17.0% |
+| 64 | 9.416 | 8.828 | 9.036 | 8.996 | 1.047 | 0.981 | 1.004 | 1.067 | 2.3% | 948.3 | 886.9 | 916.7 | 929.7 | 14.6% |
+
+#### A set of one, and WP28 §7.4
+
+| stream | set of one ns/call | direct ns/call | k1/direct |
+| --- | ---: | ---: | ---: |
+| mono | 1.044 | 1.102 | 0.948 |
+| periodic | 1.049 | 1.097 | 0.956 |
+| aperiodic | 1.083 | 1.163 | 0.931 |
+| signals | 1.088 | 1.138 | 0.957 |
+
+| §7.4 shape | known best ms | known median | indirect best ms | indirect median | ratio | A-vs-A |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| serial | 418.3 | 423.3 | 427.6 | 439.6 | 1.022 | 0.1% |
+| array | 450.1 | 452.0 | 443.1 | 452.8 | 0.984 | 0.0% |
+
+### What the run says
+
+- **The gate is not met for the shipped code in three cells.** The goal is a
+  call that never costs more than the indirect call on the same stream. At
+  K = 16, 32 and 64, ship/ind is past 1 + the stream's band in three cells:
+  periodic K=64 at 1.392, aperiodic K=16 at 1.011 and signals K=16 at 1.029.
+  Each splits as ship/shipat × shipat/ind: 1.362 × 1.022 = 1.392,
+  1.004 × 1.006 ≈ 1.011 and 1.019 × 1.010 ≈ 1.029. The placement factor is
+  the larger part of the periodic and signals misses; on aperiodic the two
+  factors, 0.4% and 0.6%, are each inside the stream's 0.7% band. Every
+  shipat/ind at K ≥ 16 is within 1 + its stream's band (the largest are 1.044 on periodic, 1.006 on aperiodic and
+  1.010 on signals), so the evidence points at where the linker put the
+  code, not at what it does: ship16 and ind16 run byte-identical loops at
+  different addresses. That is a reason, not a pass. The three cells are
+  recorded as unmet.
+- **The periodic stream cannot settle the gate.** Its A-vs-A band is 29.1%,
+  a byte-identical copy of base16 against base16, and its base column is
+  not monotone in K (2.820, 1.628, 2.022 ns/call at K = 16, 32, 64). A ratio
+  on it within 29.1% of 1 does not separate two sides.
+- **The `switch` is faster on a periodic stream and slower on a random one.**
+  base/ship is 0.30 to 0.49 on periodic at K ≥ 16: the branch predictor
+  learns a 1,024-draw pattern over direct branches better than over one
+  indirect call. On aperiodic, base/ind is 1.061 to 1.094 at K ≥ 16, past
+  its 0.7% band, so the `switch` costs more than the indirect call there. On
+  signals at K = 32 and 64 it costs 4 to 5% more.
+- **Shipping the table departs from the plan's rule.** The plan says that if
+  no K crosses on every stream, the `switch` stays. No K does: the `switch`
+  wins on periodic. The table ships anyway because the stage's goal is the
+  bound "never more than the indirect call", and the `switch` breaks it on
+  aperiodic at every K ≥ 16 by 6.1 to 9.4%, nine to thirteen times that
+  stream's band, while the table's own misses on aperiodic and signals are
+  1.1% and 2.9%. The cost is periodic's gain, given up.
+- **A set of one does not meet the ±3% gate.** k1/direct is 0.931 to 0.957:
+  4 to 7% faster than a direct call, outside ±3% on the fast side. It costs
+  no more than the direct call on every stream. Why it is faster was not
+  established.
+- **§7.4.** The indirect call against the known one is 1.022 on the serial
+  shape and 0.984 on the array shape, against A-vs-A bands of 0.1% and 0.0%:
+  2.2% more on one, 1.6% less on the other.
+
+Reproduce, from `main`, with nish 0.68.0 as the base:
+
+```sh
+npm run build
+bash scripts/fetch-seed.sh 0.68.0
+node bench/wp93-dispatch/run.mjs --rounds 7 --base build/seed/bin/nish
+```
+
+`fetch-seed.sh 0.68.0` is a no-op when the seed is already 0.68.0; once a
+later release is the seed, it fetches 0.68.0 again. Any other `--base`
+compares against that compiler instead.
