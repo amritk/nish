@@ -814,6 +814,12 @@ Measured and dropped, each against the same micro:
   against base's 118; with the slot check inlined, 128; with the live miss a
   tail call, 124. Writing the check by hand, the generation first, leaves
   one register to save and gives 116.
+- `close` through the entry macro: a close forgets the cached pair, so the
+  next close in `bench/sqlite`'s `open-close` misses, and the refresh and
+  second run of the entry cost 670 instructions an open and close against
+  base's 628. `close` keeps the base lookup (`cursor_of`): `open-close` 1,255
+  instructions a call on both sides, `open-close-read` 9,306 against 9,351
+  (cachegrind, 100 against 1,100 calls).
 
 Kept: `parse_cell` outlined, `record` 82 → 79 for 40 bytes. The cuts dropped
 before this one, and not redone, are the 16-entry handle cache, reading

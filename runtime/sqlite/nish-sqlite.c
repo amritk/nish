@@ -2674,8 +2674,15 @@ int32_t nishsqlite_cursor_open(int32_t h, const char *name, const char *columns)
   NISH_SQLITE_LOCKED(int32_t, conn_mutex(h), unlocked_cursor_open(h, name, columns));
 }
 
-NISH_SQLITE_CURSOR_ENTRY(int32_t, nishsqlite_cursor_close, (int32_t h), (h),
-                         unlocked_cursor_close(cur, h))
+/* The close looks its handle up as `cursor_of` does, not through the entry
+ * macro: a close forgets the cached pair, so the next close is a miss, and
+ * the miss's refresh and second run of the entry cost more than the lookup
+ * (bench/sqlite open-close, 628 instructions an open and close with the
+ * lookup, 670 with the macro). */
+int32_t nishsqlite_cursor_close(int32_t h) {
+  nishsqlite_cursor *cur = cursor_of(h);
+  NISH_SQLITE_LOCKED(int32_t, cur ? cur->mutex : NULL, unlocked_cursor_close(cur, h));
+}
 
 NISH_SQLITE_CURSOR_ENTRY(int32_t, nishsqlite_cursor_first, (int32_t h), (h),
                          unlocked_cursor_first(cur))
