@@ -37,6 +37,13 @@ import { T_ERROR, T_I32, T_VOID, TypeTable } from "./types"
 /** Whether `op` stores a reference into its left side: `=` or a logical assignment. */
 const isRefAssignment = (op: string): boolean => op === "=" || op === "??=" || op === "||=" || op === "&&="
 
+const isIdentity = (op: string): boolean => op === "===" || op === "!==" || op === "==" || op === "!="
+
+/** The refusal for comparing two references that may both hold one arrow. */
+const identityArrowMessage = (shown: string): string =>
+  `\`${shown}\` may compare two evaluations of one arrow: JavaScript makes a new function each time an arrow is ` +
+  "evaluated, and a function reference holds the one function it was lifted to; compare top-level functions instead"
+
 /** One module as the pass sees it: what it checked, its context, its tree and its parents. */
 export class RefModule {
   program: CheckedProgram
@@ -88,6 +95,11 @@ class RefPass {
   siteTables: (FunctionSig | null)[][]
   siteModules: i32[]
   sitePlaces: i32[]
+  /** The identity comparisons between two references (`===`, `includes`): each side's place, the node and its module. */
+  compareLeft: i32[]
+  compareRight: i32[]
+  compareNodes: Node[]
+  compareModules: i32[]
   // The body being walked: its tables, its module, and its function (null for a module's own code).
   types: i32[]
   locals: (Local | null)[]
@@ -117,6 +129,10 @@ class RefPass {
     this.siteTables = []
     this.siteModules = []
     this.sitePlaces = []
+    this.compareLeft = []
+    this.compareRight = []
+    this.compareNodes = []
+    this.compareModules = []
     this.types = first.nodeTypes
     this.locals = first.nodeLocals
     this.constants = first.nodeConstants
@@ -469,8 +485,46 @@ class RefPass {
       k = k + 1
     }
     this.scan(callee)
-    this.scanArgs(this.callees[call.id], args, this.arrayMethod(call, true))
+    const element = this.arrayMethod(call, true)
+    const name = callee.kind === NodeKind.Member ? callee.text : ""
+    if (element >= 0 && (name === "includes" || name === "indexOf" || name === "lastIndexOf")) {
+      // A search compares its argument with each element by identity.
+      const sought = this.newPlace(element)
+      const held = this.elementPlace(element)
+      for (const arg of args.children) {
+        if (this.isRef(arg)) {
+          this.flow(arg, sought)
+          this.storeFrom(held, sought, arg)
+        } else {
+          this.scan(arg)
+        }
+      }
+      this.compare(sought, held, call)
+      return false
+    }
+    this.scanArgs(this.callees[call.id], args, element)
     return false
+  }
+
+  compare(left: i32, right: i32, node: Node): void {
+    this.compareLeft.push(left)
+    this.compareRight.push(right)
+    this.compareNodes.push(node)
+    this.compareModules.push(this.module)
+  }
+
+  /**
+   * A lifted arrow both sides of comparison `c` can hold, or -1. Each
+   * evaluation of an arrow is a new function in JavaScript, and one tag
+   * names them all, so such a comparison is refused (WP51 stage 3).
+   */
+  sharedArrow(c: i32): i32 {
+    for (const k of this.placeMembers[this.compareLeft[c]]) {
+      if (this.members[k].lifted && this.placeMembers[this.compareRight[c]].indexOf(k) >= 0) {
+        return k
+      }
+    }
+    return -1
   }
 
   /**
@@ -569,6 +623,14 @@ class RefPass {
         if (isRefAssignment(op) && this.isRef(node.children[1])) {
           const place = this.target(node.children[0], this.refType(node.children[1]))
           this.flow(node.children[1], place)
+          return
+        }
+        if (isIdentity(op) && this.isRef(node.children[0]) && this.isRef(node.children[1])) {
+          const left = this.newPlace(this.refType(node.children[0]))
+          const right = this.newPlace(this.refType(node.children[1]))
+          this.flow(node.children[0], left)
+          this.flow(node.children[1], right)
+          this.compare(left, right, node)
           return
         }
         break
@@ -1121,6 +1183,16 @@ export const resolveReferences = (table: TypeTable, modules: RefModule[]): boole
     m = m + 1
   }
   pass.solve()
+  let c = 0
+  while (c < pass.compareNodes.length) {
+    if (pass.sharedArrow(c) >= 0) {
+      const module = modules[pass.compareModules[c]]
+      const node = pass.compareNodes[c]
+      const shown = module.program.source.text.substring(node.start, node.end)
+      module.ctx.sink.report(module.program.source, node.start, node.end, identityArrowMessage(shown))
+    }
+    c = c + 1
+  }
   // One dispatcher per module and member set.
   const dispatchers = new StringMap()
   const made: FunctionSig[] = []

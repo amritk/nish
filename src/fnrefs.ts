@@ -90,14 +90,6 @@ const firstCapture = (node: Node, own: StringSet, scope: Scope): string => {
   return ""
 }
 
-/** The refusal for an async arrow in a value position. */
-const asyncArrowMessage = (): string =>
-  "this arrow is `async`: a function reference names a synchronous function, and a call through one returns no promise"
-
-/** The refusal for an arrow parameter with a default, `?` or `...` in a value position. */
-const partialArrowMessage = (name: string): string =>
-  `the arrow's parameter \`${name}\` is optional or rest: a function reference names a function whose every ` +
-  "parameter the caller passes"
 
 /** The refusal for an arrow parameter whose type neither an annotation nor the place says. */
 const untypedArrowParamMessage = (name: string): string =>
@@ -106,7 +98,8 @@ const untypedArrowParamMessage = (name: string): string =>
 
 /** The refusal for a block-bodied arrow whose result neither an annotation nor the place says. */
 const untypedArrowResultMessage = (): string =>
-  "this arrow needs a return type annotation: its body is a block, and nothing around it says its result"
+  "Cannot infer the result of this arrow, whose body is a block: annotate its return type, or store the arrow " +
+  "where a function type is written"
 
 /**
  * An arrow in a value position (WP51 stage 3): refused as capturing when it
@@ -127,7 +120,11 @@ export const checkValueArrow = (ctx: CheckContext, arrow: Node, scope: Scope, wa
     return T_ERROR
   }
   if ((arrow.flags & FLAG_ASYNC) !== 0) {
-    return ctx.errorType(arrow, asyncArrowMessage())
+    const names: string[] = []
+    for (const param of arrow.children[1].children) {
+      names.push(param.children[0].text)
+    }
+    return ctx.errorType(arrow, asyncReferenceMessage(`async (${names.join(", ")}) => …`))
   }
   const target = want >= 0 ? ctx.table.stripNull(want) : -1
   const wanted = target >= 0 && ctx.table.isFnRef(target) ? target : -1
@@ -140,7 +137,9 @@ export const checkValueArrow = (ctx: CheckContext, arrow: Node, scope: Scope, wa
     const param = params[k]
     const name = param.children[0].text
     if ((param.flags & (FLAG_DEFAULT | FLAG_OPTIONAL | FLAG_REST)) !== 0) {
-      return ctx.errorType(param, partialArrowMessage(name))
+      // The pass 1 sweep has refused it: an arrow's parameter takes no default,
+      // `?` or `...` (NL2233, NL2235; `refuseBindingForm`).
+      return T_ERROR
     }
     const annotation = param.children[1]
     if (annotation.kind !== NodeKind.Empty) {

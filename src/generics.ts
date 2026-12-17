@@ -2842,11 +2842,12 @@ export const refuseOnce = (ctx: CheckContext, node: Node, message: string): void
 }
 
 /**
- * The refusal for an arrow anywhere but as a function argument: stage 1 of
- * WP51 makes a named top-level function a reference, not an arrow.
+ * The refusal for an arrow written outside any function body: WP51 stage 3
+ * lifts a capture-free arrow from the function it is written in, and there is
+ * none.
  */
 export const arrowElsewhereMessage = (): string =>
-  "an arrow in value position is not yet a function reference: declare it as a top-level function and name it"
+  "an arrow outside a function has no body to be lifted from: declare it as a top-level function and name it"
 
 /** The refusal for an arrow given to `expose` or `exposeWith` that reads a name of the function it is written in. */
 const capturedMessage = (name: string): string =>
