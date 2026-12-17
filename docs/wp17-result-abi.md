@@ -19,7 +19,8 @@ boundary" block in `tests/run.js`, and `bench/result`.
 
 **A `Result` whose two payloads are each a scalar of at most four bytes
 travels by value, packed into a single `i64`** — returned and passed. Every
-other `Result` keeps WP16's pointer. Eight bytes is not a tuning knob: it is
+other `Result` keeps WP16's pointer. The word is the host's contract; between
+Nish functions the same `Result` now passes as its arms (§4). Eight bytes is not a tuning knob: it is
 the largest value the six supported targets agree about (§2).
 
 ```
@@ -202,7 +203,7 @@ the rest of the lowering already reads. `TypeTable.passesResultByValue` and
 | ABI (`FunctionSig.resultAbi`) | who | word-sized `Result` | wide all-scalar `Result` |
 | --- | --- | --- | --- |
 | `ABI_PRIVATE` | not exported, `--strict-exports` | `{ i1, i32, i32 }` | `{ i1, i64, i64 }` |
-| `ABI_MODULE` | exported and seen only by Nish callers: every export of a plain native build, and every `std/` or dependency export in any build | packed `i64` | `{ i1, i64, i64 }` |
+| `ABI_MODULE` | exported and seen only by Nish callers: every export of a plain native build, and every `std/` or dependency export in any build | `{ i1, i32, i32 }` (the packed `i64` until #3293) | `{ i1, i64, i64 }` |
 | `ABI_HOST` | a root-package export the build describes to a host (`--emit-header`, `--emit-napi`, a wasm module build); every function under `--no-strict-exports`; a foreign function | packed `i64` | the arena pointer, as before |
 
 `FunctionSig.described` marks the functions a host is handed: the root
@@ -237,6 +238,48 @@ Measured on Linux x64, `--profile speed`, 10M calls (`leak6` / `ctl6`):
 | `nextRowid` after | 2,664 kB | 138.69 |
 | `next()` + `rowid()` | 2,728 kB | 141.30 |
 
+### The module ABI takes the arms too (#3293)
+
+Until #3293 a word-sized `Result` crossing an `ABI_MODULE` boundary was the
+packed `i64` (the table above, before), although every caller of such a
+function is Nish: every `std/` export and method, and every export of a plain
+native build. `Cursor.next()` built the word from its arms, and the caller,
+in the program's module, shifted and masked it back into them. It now travels
+as `{ i1, i32, i32 }`, as it does for `ABI_PRIVATE`: `llvmAbiType` and
+`travelsAsArms` in `src/types.ts` give the word only to `ABI_HOST`. Every site
+that packs or unpacks asks those two (call, return, fnref and closure thunks,
+async frames, thread entries), so none changed but the answer; `entryOperands`
+in `src/emit-parallel.ts` already converts by the operand's LLVM type.
+
+`ABI_HOST` is unchanged byte for byte: the 28 `tests/cases` programs with an
+export that both compilers build under `--emit-header` and
+`--target wasm32-unknown-unknown` emit identical `.ll` files before and
+after, as do `res_export` under `--emit-napi` and `--no-strict-exports`. The
+WP17 block of `tests/run.js` pins it ("an export under --emit-header still
+returns a word-sized Result as the packed i64"), and
+`tests/cases/res_module_arms` is the golden of the arms at an export, a method,
+a fnref thunk and a private relay.
+
+Instructions per call, cachegrind (`(Ir@21,000 − Ir@1,000) / 20,000`) over a
+100,000-row table, `--cpu x86-64-v3`, Intel Xeon, before = e0a77ddd's
+compiler, after = #3293's, both against the same `std/` and runtime:
+
+| call | before | after | change |
+| --- | --- | --- | --- |
+| `Cursor.next` | 75.06 | 69.06 | −6.00 |
+| `Cursor.previous` | 58.15 | 52.15 | −6.00 |
+| `Cursor.seekRowid`, same row | 61.00 | 55.00 | −6.00 |
+| `Cursor.seekRowid`, moving back | 150.12 | 144.12 | −6.00 |
+| `Cursor.record` + `next` | 193.22 | 191.22 | −2.00 |
+| `Cursor.nextRowid` (wide arms, control) | 132.22 | 132.22 | 0 |
+
+BENCH_TABLE
+
+Not taken: threading the tag through the `{ i1, i32, i32 }` phi LLVM builds
+when it merges a callee's two returns (seen in the prototype as a further −4
+in `next`). The phi is the optimizer's, not a pack or unpack site, so it is a
+separate change.
+
 ## 5. What is *not* by value
 
 - **A `Result` with a pointer payload** (a string, array, class, nullable or
@@ -260,7 +303,7 @@ arena:
 | function | `Result` | verdict |
 | --- | --- | --- |
 | `Cursor.nextRowid`, `previousRowid` (`steppedRowid`) | `Result<i64, i32>` | was the arena pointer; now the wide arms (§4) in every build: 231,024 kB → 2,664 kB over 10M calls |
-| the other `Database`, `Statement` and `Cursor` methods | `Result<void \| boolean \| i32, i32>` | already the word or the private arms; no allocation |
+| the other `Database`, `Statement` and `Cursor` methods | `Result<void \| boolean \| i32, i32>` | no allocation; the packed word until #3293, now the arms (§4, "The module ABI takes the arms too") |
 | `Cursor.withRecord<R>` | `Result<R, i32>` | by value when `R` is a scalar; the pointer otherwise |
 | `tryGetU32LE`, `tryGetU64LE`, `tryGetI32LE`, `tryGetI64LE` (`std/bytes.ts`) | `Result<…, string>` | **still the arena pointer**: the string error arm is a pointer. 10M calls each of `tryGetU64LE` and `tryGetI64LE` in one frame peak at 705,072 kB, before and after this change |
 | any `Result<f64, …>` or `Result<f32, …>` in `std/` | — | none exists |
