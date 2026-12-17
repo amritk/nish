@@ -4,9 +4,10 @@
 // `null`) is no record, stored as it is whatever `T` is. Neither is refused
 // with NL4014. Each body still asks for a type the checker never gave it
 // (`none`'s `0`, a number literal's width, and `tag`'s `names.length`), so
-// both are written to throw, with a portability warning. `keep` pushes a
-// string and asks for no type, so its body is written as it reads; `put`
-// stores a string and `null` into a slot, which copies nothing either.
+// both are written to throw, with a portability warning. `put` stores a
+// string and `null` into a slot, which copies nothing either: it is not
+// refused, though its store asks for a type and makes it a stub too. `keep`
+// asks for no type, so its body is written as it reads.
 interface P {
   x: i32
 }
@@ -25,9 +26,7 @@ const tag = <T>(names: string[], flags: boolean[], held: (string | null)[], x: T
   return names.length
 }
 
-const keep = <T>(names: string[], x: T): void => {
-  names.push("kept")
-}
+const keep = <T>(x: T): T => x
 
 const put = <T>(held: (string | null)[], at: i32, x: T): void => {
   held[at] = "put"
