@@ -646,6 +646,16 @@
                   "links": [{ "rel": "canonical", "href": "https://nishlang.com/using-nish/dates-and-times" }]
                 }
               },
+              "/json-lines": {
+                "type": "page",
+                "title": "JSON Lines",
+                "filepath": "docs/guide/using-nish/json-lines.md",
+                "head": {
+                  "title": "JSON Lines · Nish",
+                  "meta": [{ "property": "og:title", "content": "JSON Lines" }],
+                  "links": [{ "rel": "canonical", "href": "https://nishlang.com/using-nish/json-lines" }]
+                }
+              },
               "/compression": {
                 "type": "page",
                 "title": "Compression",
@@ -1302,6 +1312,21 @@
                             {
                               "rel": "canonical",
                               "href": "https://nishlang.com/reference/library/json-format"
+                            }
+                          ]
+                        }
+                      },
+                      "/json-lines": {
+                        "type": "page",
+                        "title": "json-lines",
+                        "filepath": "docs/reference/json-lines.md",
+                        "head": {
+                          "title": "json-lines · Nish",
+                          "meta": [{ "property": "og:title", "content": "json-lines" }],
+                          "links": [
+                            {
+                              "rel": "canonical",
+                              "href": "https://nishlang.com/reference/library/json-lines"
                             }
                           ]
                         }

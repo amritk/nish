@@ -32,7 +32,7 @@ Numbers, bytes, array loops, sorting, randomness, dates and times, and the test 
 
 <scalar-card title="Text" icon="phosphor/regular/text-aa" href="#text">
 
-Strings, regular expressions, JSON and YAML: 14 modules.
+Strings, regular expressions, JSON and YAML: 15 modules.
 
 </scalar-card>
 
@@ -143,6 +143,7 @@ Every field Nish reads in `package.json`, and the capability lockfile it writes.
 | --- | --- |
 | [`nish/json-equal`](json-equal.md) | Whether two JSON values are equal by JSON Schema's rule, a canonical text and a hash that agree with it, and the first repeated element of an array, which is what `const`, `enum` and `uniqueItems` ask. |
 | [`nish/json-format`](json-format.md) | The string formats of JSON Schema draft 2020-12 (§7.3 of the validation vocabulary), each a predicate, and one dispatcher that answers valid, invalid or unknown for a format named in a schema. |
+| [`nish/json-lines`](json-lines.md) | NDJSON (JSON Lines): one JSON value per line of a buffer, the records found serially and checked in parallel. |
 | [`nish/json-number`](json-number.md) | JSON number text compared and divided exactly, the arithmetic JSON Schema's `minimum`, `maximum`, `exclusiveMinimum`, `exclusiveMaximum`, `multipleOf`, `const` and `enum` ask for. |
 | [`nish/json-pointer`](json-pointer.md) | RFC 6901 JSON Pointers: parsed into their tokens, escaped, resolved against a `JsonDocument`, and checked, with JSON Schema's relative JSON Pointer beside them. |
 | [`nish/json-tokenizer`](json-tokenizer.md) | A validating, streaming tokenizer for RFC 8259 JSON held in a window of a `u8[]`. |
