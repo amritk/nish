@@ -32211,6 +32211,23 @@ const DECLARED = [
     changelog: "import nish/release's modules by package",
     why,
   })),
+  // WP48 S4b: the programs both compilers refuse for their sidecars are
+  // compared under `--no-sidecars` (CI's nish-cmp job runs both), and these
+  // six reach nish/bytes, so #3303's indexOfByte moves them as it moved the
+  // programs it declared.
+  ...[
+    ["docs/cookbook/json-kind-union.ts", "bytes.ll"],
+    ["tests/link/json_kind_union/main.ts", "bytes.ll"],
+    ["tests/link/net_http_server_h2c_lazy_cost/main.ts", "std_bytes.ll"],
+    ["tests/link/net_http_server_h2c_lazy_mixed/main.ts", "std_bytes.ll"],
+    ["tests/link/net_http_server_h2c_lazy_refused/main.ts", "std_bytes.ll"],
+    ["tests/link/net_http_server_h2c_lazy_reuse/main.ts", "std_bytes.ll"],
+  ].map(([program, file]) => ({
+    program,
+    file,
+    changelog: "indexOfByte",
+    why: "std/bytes.ts gains indexOfByte, so the program's whole-module copy of nish/bytes gains its define and the llvm.cttz.i32 declare, renumbering what follows; a sidecar both compilers refuse hides it unless --no-sidecars",
+  })),
 ]
 
 /**
