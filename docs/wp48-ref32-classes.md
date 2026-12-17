@@ -705,26 +705,24 @@ quarter of their own size: `FunctionSig` 336 → 320 and `PanicSite`
 build is byte-identical to the default one: `self.mjs` throws if it is not.
 
 **The misses, forced.** `node bench/wp48-refs/self.mjs --rounds 9` builds a
-`forced` compiler with `implements Compact` on the six classes whose compact
-form saves the most: `Local`, `FunctionSig`, `PanicSite`, `ParamStance`,
-`EntryFacts` and `ScalarReader`. Its explain line reads `6 of 336 classes
-compact`. All three variants write the same IR for `src/compile.ts`. Each
-round then runs each variant once compiling `src/compile.ts` to IR, in a
-seeded shuffled order, each a fresh process under `bench/rss.c`, process
-wall.
+`forced` compiler with `implements Compact` on the seven classes whose
+compact form saves the most: `StringSet` (24 bytes off a `FunctionFacts`),
+`Local`, `FunctionSig`, `PanicSite`, `ParamStance`, `EntryFacts` and
+`ScalarReader`. Its explain line reads `7 of 336 classes compact`. All
+three variants write the same IR for `src/compile.ts`. Each round then runs
+each variant once compiling `src/compile.ts` to IR, in a seeded shuffled
+order, each a fresh process under `bench/rss.c`, process wall.
 
 | variant | median wall ms | spread ms | vs `rule` | median peak RSS MB | spread MB |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| `rule` | 3410 | 829 | 0.0% | 2822.7 | 0.2 |
-| `rule-copy` | 3419 | 557 | +0.3% | 2822.8 | 0.3 |
-| `forced` | 3368 | 1140 | −1.2% | 2820.5 | 0.2 |
+| `rule` | 3489 | 753 | 0.0% | 2822.6 | 0.4 |
+| `rule-copy` | 3554 | 730 | +1.9% | 2822.8 | 0.2 |
+| `forced` | 3443 | 596 | −1.3% | 2820.3 | 0.1 |
 
 The A-vs-A band, the widest per-round gap between `rule` and its
-byte-identical copy, is 9.4%. `forced`'s per-round gaps from `rule` run
-from −9.1% to +15.4%, median −1.1%, and cross zero: its time is noise. Its
-peak RSS is 2.2 MB lower out of 2,823 MB, 0.08%. That is the size of the
-saving the rule's floor predicts for classes whose own objects do not
-shrink.
+byte-identical copy, is 13.9%. `forced`'s per-round gaps from `rule` run
+from −17.1% to +12.2%, median +0.8%, and cross zero: its time is noise. Its
+median peak RSS is 2.3 MB lower out of 2,823 MB, 0.08%.
 
 **`std/` in user programs.** `survey.mjs` built 2,561 of the corpus's
 3,089 programs with `--link`. 513 are modules with no
@@ -751,7 +749,7 @@ there; §5.5 already timed the `std/` candidates #1736's rule picked
 forced compact, and found noise in time and a loss in memory.
 
 **Decision.** No measurement disagrees with the rule, so stage 5 adds no
-`implements Compact` and no `implements Wide`. The compiler's six largest
+`implements Compact` and no `implements Wide`. The compiler's seven largest
 misses forced compact move its time by less than its noise band and its
 memory by 0.08%, and `std/` has no class whose own saving reaches the floor.
 
