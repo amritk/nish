@@ -30773,6 +30773,15 @@ if (dealtHere("cliChecks")) {
             "half(8) ok 4 via 4 | half(9) err 9 via -9 | C-built 41 -5 | checkPort 0 0 1 | openFile 0 2",
         String(resCc.stderr) + (resRun ? String(resRun.stdout) + String(resRun.stderr) : "")
       )
+      // The header ABI is the host's: a C caller reads one word, so the
+      // sidecar's exports still return the packed `i64` even though a Nish
+      // module caller of the same Result takes its arms (res_module_arms).
+      const resIr = fs.existsSync(sidecar("res_export", "ll")) ? fs.readFileSync(sidecar("res_export", "ll"), "utf8") : ""
+      check(
+        "an export under --emit-header still returns a word-sized Result as the packed i64",
+        /^define noundef i64 @half\(/m.test(resIr) && /^define noundef i64 @checkPort\(/m.test(resIr),
+        resIr.split("\n").filter((l) => /^define .*@(half|checkPort)\(/.test(l)).join("\n") || "no res_export.ll"
+      )
     }
 
     // An all-scalar Result too wide for the word, Result<i64, i32>, passes
