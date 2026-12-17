@@ -32037,6 +32037,25 @@ const DECLARED = [
     changelog: "a word-sized Result returned from a std/ export travels as its arms",
     why: "a word-sized Result returned across the module ABI (std/threads.ts's ThreadScope.join, or a package's exported method such as pkg_q.Space.take) travels as its arms { i1, i32, i32 } instead of the packed i64, so its define, ret, declare, call and extractvalue lines move",
   })),
+  ...[
+    ["tests/cases/interop_generic_fn.ts", "interop_generic_fn.ll"],
+    ["tests/cases/res_export.ts", "res_export.ll"],
+    ["tests/cases/res_module_arms.ts", "res_module_arms.ll"],
+    ["examples/add.ts", "add.ll"],
+    ["examples/multi/main.ts", "main.ll"],
+    ["examples/multi/main.ts", "math.ll"],
+    ["examples/results.ts", "results.ll"],
+    ["tests/link/cause_kept/main.ts", "lib.ll"],
+    ["tests/link/cause_kept/main.ts", "main.ll"],
+    ["tests/link/fnarg_private/main.ts", "lib.ll"],
+    ["tests/link/fnarg_private/main.ts", "main.ll"],
+    ["tests/link/using_declarator_exit/main.ts", "main.ll"],
+  ].map(([program, file]) => ({
+    program,
+    file,
+    changelog: "a word-sized Result returned from a std/ export travels as its arms",
+    why: "with --no-sidecars, a Nish-only export returning or taking a word-sized Result (no --emit-header, so the module ABI) travels as its arms { i1, i32, i32 } instead of the packed i64, as does std/threads.ts's ThreadScope.join declare; the header build keeps the word",
+  })),
 ]
 
 /**
