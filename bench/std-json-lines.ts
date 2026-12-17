@@ -35,7 +35,14 @@ const text = (n: i32): u8[] => {
     x = x * toU32(1103515245) + toU32(12345)
     const pick: i32 = toI32((x >>> 16) % toU32(64))
     i = put(out, i, `{"id":${id},"tag":"t${pick}","v":[${pick},${id % 7},true,null,1.5e3]`)
-    i = put(out, i, pick === 0 ? "\n" : pick % 16 === 1 ? "}\r\n" : "}\n")
+    // A record cut short, a CRLF ending, or a plain one.
+    let end = "}\n"
+    if (pick === 0) {
+      end = "\n"
+    } else if (pick % 16 === 1) {
+      end = "}\r\n"
+    }
+    i = put(out, i, end)
     if (pick % 32 === 2) {
       i = put(out, i, "\n")
     }
