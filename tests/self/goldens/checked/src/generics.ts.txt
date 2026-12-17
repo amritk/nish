@@ -1003,49 +1003,49 @@ function checkGenericCallBound(ctx: CheckContext, expr: Node, template: Template
   callee +80:19 TypeTable.typeName -> @TypeTable.typeName
   local +81:13 where: Node (const)
   local +86:13 unused: string (const)
-  callee +86:36 unusedAliasParameter -> @unusedAliasParameter
-  callee +88:16 CheckContext.errorType -> @CheckContext.errorType
-  callee +94:14 CheckContext.errorType -> @CheckContext.errorType
-  callee +102:8 matchFunctionArguments -> @matchFunctionArguments
-  local +107:9 refused: string (const)
-  callee +107:19 reduceElementMessage -> @reduceElementMessage
-  callee +109:12 CheckContext.errorType -> @CheckContext.errorType
-  local +113:9 secretRefusal: string (const)
-  callee +113:25 secretArgumentShapeMessage -> @secretArgumentShapeMessage
-  callee +115:12 CheckContext.errorType -> @CheckContext.errorType
-  local +117:9 sig: FunctionSig | null (const)
-  callee +117:15 instantiate -> @instantiate
-  local +123:9 route: i32 (const)
-  callee +123:17 jsonRouteOf -> @jsonRouteOf
-  local +125:11 refusal: string (const)
-  callee +125:21 jsonRefusal -> @jsonRefusal
-  callee +127:14 CheckContext.errorType -> @CheckContext.errorType
-  callee +129:5 noteJsonRoute -> @noteJsonRoute
-  local +132:9 offset: i32 (const)
-  local +135:7 bad: i32 (let)
-  callee +139:8 FunctionSig.isCompileTime -> @FunctionSig.isCompileTime
-  callee +141:8 recordRangeEntry -> @recordRangeEntry
-  callee +142:8 recordMemberEntry -> @recordMemberEntry
-  callee +143:8 TypeTable.assignable -> @TypeTable.assignable
-  callee +144:8 recordCoercion -> @recordCoercion
-  local +151:11 param: i32 (const)
-  callee +152:9 TypeTable.isEnumMemberType -> @TypeTable.isEnumMemberType
-  callee +153:7 enterMember -> @enterMember
-  local +156:11 want: string (const)
-  callee +156:18 TypeTable.typeName -> @TypeTable.typeName
-  callee +157:5 CheckContext.error -> @CheckContext.error
-  callee +159:10 argumentLead -> @argumentLead
-  callee +159:76 TypeTable.typeName -> @TypeTable.typeName
-  local +169:9 caller: FunctionSig | null (const)
-  callee +170:27 isParallelEntry -> @isParallelEntry
-  callee +171:5 recordParallelCall -> @recordParallelCall
-  local +174:9 role: i32 (const)
-  callee +174:16 secretRoleOf -> @secretRoleOf
-  callee +176:5 recordExposeCall -> @recordExposeCall
-  local +179:9 regionRole: i32 (const)
-  callee +179:22 regionRoleOf -> @regionRoleOf
-  callee +180:7 isRunnerRole -> @isRunnerRole
-  callee +181:5 recordRegionCall -> @recordRegionCall
+  callee +87:23 unusedAliasParameter -> @unusedAliasParameter
+  callee +89:16 CheckContext.errorType -> @CheckContext.errorType
+  callee +95:14 CheckContext.errorType -> @CheckContext.errorType
+  callee +103:8 matchFunctionArguments -> @matchFunctionArguments
+  local +108:9 refused: string (const)
+  callee +108:19 reduceElementMessage -> @reduceElementMessage
+  callee +110:12 CheckContext.errorType -> @CheckContext.errorType
+  local +114:9 secretRefusal: string (const)
+  callee +114:25 secretArgumentShapeMessage -> @secretArgumentShapeMessage
+  callee +116:12 CheckContext.errorType -> @CheckContext.errorType
+  local +118:9 sig: FunctionSig | null (const)
+  callee +118:15 instantiate -> @instantiate
+  local +124:9 route: i32 (const)
+  callee +124:17 jsonRouteOf -> @jsonRouteOf
+  local +126:11 refusal: string (const)
+  callee +126:21 jsonRefusal -> @jsonRefusal
+  callee +128:14 CheckContext.errorType -> @CheckContext.errorType
+  callee +130:5 noteJsonRoute -> @noteJsonRoute
+  local +133:9 offset: i32 (const)
+  local +136:7 bad: i32 (let)
+  callee +140:8 FunctionSig.isCompileTime -> @FunctionSig.isCompileTime
+  callee +142:8 recordRangeEntry -> @recordRangeEntry
+  callee +143:8 recordMemberEntry -> @recordMemberEntry
+  callee +144:8 TypeTable.assignable -> @TypeTable.assignable
+  callee +145:8 recordCoercion -> @recordCoercion
+  local +152:11 param: i32 (const)
+  callee +153:9 TypeTable.isEnumMemberType -> @TypeTable.isEnumMemberType
+  callee +154:7 enterMember -> @enterMember
+  local +157:11 want: string (const)
+  callee +157:18 TypeTable.typeName -> @TypeTable.typeName
+  callee +158:5 CheckContext.error -> @CheckContext.error
+  callee +160:10 argumentLead -> @argumentLead
+  callee +160:76 TypeTable.typeName -> @TypeTable.typeName
+  local +170:9 caller: FunctionSig | null (const)
+  callee +171:27 isParallelEntry -> @isParallelEntry
+  callee +172:5 recordParallelCall -> @recordParallelCall
+  local +175:9 role: i32 (const)
+  callee +175:16 secretRoleOf -> @secretRoleOf
+  callee +177:5 recordExposeCall -> @recordExposeCall
+  local +180:9 regionRole: i32 (const)
+  callee +180:22 regionRoleOf -> @regionRoleOf
+  callee +181:7 isRunnerRole -> @isRunnerRole
+  callee +182:5 recordRegionCall -> @recordRegionCall
 function unwrapTypeParens(node: Node): Node -> @unwrapTypeParens
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false returnDeref=40
   escaping: node
