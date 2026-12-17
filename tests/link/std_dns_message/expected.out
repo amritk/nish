@@ -24,6 +24,16 @@ PASS  captured example.com A: 172.66.147.243 on 443
 PASS  captured example.com A: TTL 300
 PASS  captured example.com A: not truncated
 PASS  captured example.com A against an AAAA query: the question differs
+PASS  argument: a query ID of 0x10000
+PASS  argument: a negative query ID
+PASS  argument: a reply length past the array
+PASS  argument: a negative reply length
+PASS  argument: a query length past the array
+PASS  argument: a port of 0x10000
+PASS  argument: a negative port
+PASS  argument: a query cut inside its name
+PASS  argument: a query cut inside its type and class
+PASS  argument: the same reply parses again after them
 PASS  captured www.microsoft.com A: the CNAME chain is followed
 PASS  captured www.microsoft.com A: one address, at the chain's end
 PASS  captured www.microsoft.com A: 23.54.42.39
@@ -92,4 +102,4 @@ PASS  malformed: a name of 17 hops
 mutation tally: 0=795 2=3 5=1 -7=140 -8=50 -9=46 -10=221 -11=1196 -12=248 -13=494 -14=231 -16=249 -17=15 -18=269 -19=42
 PASS  mutation: every round answers a status or a documented code
 PASS  mutation: every round keeps at most DNS_MAX_ANSWERS, and none on TC
-dns-message: 93 passed, 0 failed, 0 skipped
+dns-message: 103 passed, 0 failed, 0 skipped

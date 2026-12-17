@@ -66,16 +66,19 @@
  * given, not a copy, and reads them while lookups run: parse new bytes into
  * them between lookups, not during one.
  *
- * **Misuse panics; a server's bytes do not.** A query or lookup number the
- * resolver did not give out, a buffer too short, a port or ID that is not 16
- * bits all panic, while anything a server sends is dropped, counted or fails
- * that server. Every counter stops at the i32 maximum rather than wrapping.
+ * **Misuse answers a code; a server's bytes fail only that server.** A query
+ * or lookup number the resolver did not give out, a buffer too short, a port
+ * or ID that is not 16 bits all answer `DNS_ERR_ARGUMENT` and change nothing,
+ * while anything a server sends is dropped, counted or fails that server. A
+ * `maxLookups` outside 1 to 64 is refused where the compiler can see it. Every
+ * counter stops at the i32 maximum rather than wrapping.
  *
  * Private helpers share the importing program's flat symbol namespace
  * (`docs/wp26-stdlib.md` §3e), which is why each one carries the module's name.
  */
 import {
   DNS_ADDRESS_BYTES,
+  DNS_ERR_ARGUMENT,
   DNS_ERR_ID,
   DNS_ERR_QUESTION,
   DNS_ERR_RCODE,
@@ -254,7 +257,7 @@ export class DnsResolver {
   /** @internal Used by `dnsResolverFinishNow` and `dnsResolverFinish` in this module. */
   lookupResult: i32[]
   private lookupPort: i32[]
-  /** @internal Used by `dnsResolverCheckQuery` in this module; DnsClient's constructor and `DnsClient.tokens` in std/net/dns.ts. */
+  /** @internal Used by `dnsResolverIsQuery` in this module. */
   maxLookups: i32 = 0
   /** Where `nextOutgoing` looks first, so no query waits behind another forever. */
   private cursor: i32 = 0
@@ -367,21 +370,22 @@ export class DnsResolver {
    * `localhost` and any name under it answer 127.0.0.1 and ::1 (RFC 6761
    * §6.3), an address literal answers itself, and a name in `hosts` answers
    * its entries, each at once and with no packet: `result` has them now,
-   * with TTL 0. Panics when `port` is not 16 bits.
+   * with TTL 0.
    *
    * @param name The name to look up: a host name, relative or with a trailing
    *   dot, or an IPv4 or IPv6 literal.
    * @param port The port, 0 to 0xFFFF, written into every address `result`
-   *   gives.
+   *   gives; any other value is `DNS_ERR_ARGUMENT`.
    * @param nowNanos The caller's monotonic clock now, in nanoseconds; the first
    *   tries' deadlines are `timeout` seconds after it.
    * @returns The lookup's slot, 0 to `maxLookups - 1`, to pass to `result` or
-   *   `cancel`; or `DNS_RESOLVE_BUSY`, or a negative `DNS_ERR_*` code from
-   *   `dnsBuildQuery`, when no lookup was started.
+   *   `cancel`; or `DNS_RESOLVE_BUSY`, `DNS_ERR_ARGUMENT` for a port over 16
+   *   bits, or a negative `DNS_ERR_*` code from `dnsBuildQuery`, when no lookup
+   *   was started.
    */
   start(name: string, port: i32, nowNanos: i64): i32 {
     if (port < 0 || port > 0xffff) {
-      panic(`DnsResolver.start: the port ${port} is not 16 bits`)
+      return DNS_ERR_ARGUMENT
     }
     const lookupState: i32[] = this.lookupState
     let l: i32 = 0
@@ -524,18 +528,20 @@ export class DnsResolver {
    * @param id The ID for this send, 0 to 0xFFFF: fresh and random each call.
    *   A close or no action does not use it.
    * @returns The query the action is for, 0 to `2 * maxLookups - 1` (its
-   *   lookup is the query divided by 2), or -1 when nothing is owed.
+   *   lookup is the query divided by 2), or -1 when nothing is owed; or
+   *   `DNS_ERR_ARGUMENT`, with nothing written or handed out, for an `id` over
+   *   16 bits or an `out`, `to` or `meta` shorter than the above.
    */
   nextOutgoing(out: u8[], to: u8[], meta: i32[], id: i32): i32 {
     if (id < 0 || id > 0xffff) {
-      panic(`DnsResolver.nextOutgoing: the id ${id} is not 16 bits`)
+      return DNS_ERR_ARGUMENT
     }
     if (
       toI32(out.length) < DNS_OUTGOING_MAX_BYTES ||
       toI32(to.length) < DNS_ADDRESS_BYTES ||
       toI32(meta.length) < 2
     ) {
-      panic("DnsResolver.nextOutgoing: out, to or meta is too short")
+      return DNS_ERR_ARGUMENT
     }
     // Queries take turns: the first owed one from the cursor on, then from 0.
     const pending: i32[] = this.pending
@@ -602,9 +608,8 @@ export class DnsResolver {
    * server's, with another ID or question, or malformed, is dropped and
    * counted, and the query keeps waiting. One that answers the query with an
    * RCODE the resolver does not read, FORMERR or NOTIMP, or with SERVFAIL or
-   * REFUSED, fails the server. A truncated reply asks again over TCP. Panics
-   * when `q` is not a query, `len` is outside `buf` or `from` is shorter than
-   * 18 bytes. `buf` is read only during the call.
+   * REFUSED, fails the server. A truncated reply asks again over TCP. `buf` is
+   * read only during the call.
    *
    * @param q The query whose socket the datagram arrived on, as `nextOutgoing`
    *   answered it.
@@ -613,11 +618,18 @@ export class DnsResolver {
    * @param from The sender's 18-byte address, IPv6 form and port, compared with
    *   the server's.
    * @param nowNanos The caller's monotonic clock now, in nanoseconds.
+   * @returns 0 once the datagram is read, dropped or failed; or `DNS_ERR_ARGUMENT`,
+   *   with nothing read, when `q` is not a query, `len` is outside `buf` or
+   *   `from` is shorter than 18 bytes.
    */
-  receive(q: i32, buf: u8[], len: i32, from: u8[], nowNanos: i64): void {
-    dnsResolverCheckQuery(this, q, "receive")
-    if (len < 0 || len > toI32(buf.length) || toI32(from.length) < DNS_ADDRESS_BYTES) {
-      panic("DnsResolver.receive: len is outside buf, or from is shorter than 18 bytes")
+  receive(q: i32, buf: u8[], len: i32, from: u8[], nowNanos: i64): i32 {
+    if (
+      !dnsResolverIsQuery(this, q) ||
+      len < 0 ||
+      len > toI32(buf.length) ||
+      toI32(from.length) < DNS_ADDRESS_BYTES
+    ) {
+      return DNS_ERR_ARGUMENT
     }
     const state: i32[] = this.state
     const server: i32[] = this.server
@@ -636,15 +648,15 @@ export class DnsResolver {
       l < 0 ||
       l >= toI32(lookupPort.length)
     ) {
-      return
+      return 0
     }
     if (state[q] !== DNS_Q_UDP) {
       this.droppedMalformed = dnsResolverCount(this.droppedMalformed)
-      return
+      return 0
     }
     if (!dnsResolverSameServer(this.config.servers, server[q], from)) {
       this.droppedSource = dnsResolverCount(this.droppedSource)
-      return
+      return 0
     }
     const status: i32 = dnsParseReply(buf, len, queries[q], queryLength[q], lookupPort[l], this.reply)
     if (status === DNS_ERR_ID) {
@@ -661,6 +673,7 @@ export class DnsResolver {
     } else {
       dnsResolverAnswer(this, q, status, nowNanos)
     }
+    return 0
   }
 
   /**
@@ -669,19 +682,20 @@ export class DnsResolver {
    * or answers another question, or one still truncated fails the server,
    * since a stream cannot carry a second, true reply after it. So does a
    * length under the 12-byte header. Bytes for a query not waiting on TCP, or
-   * past the reply's length, are ignored. Panics when `q` is not a query or
-   * `len` is outside `buf`. The bytes are copied, so `buf` may be reused.
+   * past the reply's length, are ignored. The bytes are copied, so `buf` may
+   * be reused.
    *
    * @param q The query whose TCP socket the bytes came from.
    * @param buf The bytes read, from offset 0, in any slicing of the stream:
    *   the two-byte length and the reply may arrive a byte at a time.
    * @param len How many bytes of `buf` were read.
    * @param nowNanos The caller's monotonic clock now, in nanoseconds.
+   * @returns 0 once the bytes are taken or ignored; or `DNS_ERR_ARGUMENT`, with
+   *   nothing taken, when `q` is not a query or `len` is outside `buf`.
    */
-  receiveStream(q: i32, buf: u8[], len: i32, nowNanos: i64): void {
-    dnsResolverCheckQuery(this, q, "receiveStream")
-    if (len < 0 || len > toI32(buf.length)) {
-      panic("DnsResolver.receiveStream: len is outside buf")
+  receiveStream(q: i32, buf: u8[], len: i32, nowNanos: i64): i32 {
+    if (!dnsResolverIsQuery(this, q) || len < 0 || len > toI32(buf.length)) {
+      return DNS_ERR_ARGUMENT
     }
     const state: i32[] = this.state
     const streams: u8[][] = this.streams
@@ -704,10 +718,10 @@ export class DnsResolver {
       l < 0 ||
       l >= toI32(lookupPort.length)
     ) {
-      return
+      return 0
     }
     if (state[q] !== DNS_Q_TCP) {
-      return
+      return 0
     }
     const stream: u8[] = streams[q]
     let have: i32 = streamHave[q]
@@ -720,7 +734,7 @@ export class DnsResolver {
           streamHave[q] = have
           streamWant[q] = want
           dnsResolverServerFailed(this, q, nowNanos)
-          return
+          return 0
         }
       } else {
         // `want` passed the check above, so the stream, DNS_TCP_MAX_REPLY
@@ -737,7 +751,7 @@ export class DnsResolver {
     streamHave[q] = have
     streamWant[q] = want
     if (have < 2 || have - 2 < want) {
-      return
+      return 0
     }
     const status: i32 = dnsParseReply(stream, want, queries[q], queryLength[q], lookupPort[l], this.reply)
     if (status < 0 || this.reply.truncated) {
@@ -745,6 +759,7 @@ export class DnsResolver {
     } else {
       dnsResolverAnswer(this, q, status, nowNanos)
     }
+    return 0
   }
 
   /**
@@ -753,18 +768,23 @@ export class DnsResolver {
    * ended before the reply did. The query moves to the next server, or after
    * `attempts` rounds this query ends as `DNS_RESOLVE_NO_ANSWER` (its lookup
    * moves to the next candidate when its other query was NXDOMAIN). A query
-   * not waiting on a socket ignores it. Panics when `q` is not a query.
+   * not waiting on a socket ignores it.
    *
    * @param q The query whose socket failed.
    * @param nowNanos The caller's monotonic clock now, in nanoseconds.
+   * @returns 0 once the word is taken or ignored; or `DNS_ERR_ARGUMENT`, with
+   *   nothing changed, when `q` is not a query.
    */
-  fail(q: i32, nowNanos: i64): void {
-    dnsResolverCheckQuery(this, q, "fail")
+  fail(q: i32, nowNanos: i64): i32 {
+    if (!dnsResolverIsQuery(this, q)) {
+      return DNS_ERR_ARGUMENT
+    }
     const state: i32[] = this.state
     // The check above holds `q` to a query, so `q` is always in `state`.
     if (q >= 0 && q < toI32(state.length) && (state[q] === DNS_Q_UDP || state[q] === DNS_Q_TCP)) {
       dnsResolverServerFailed(this, q, nowNanos)
     }
+    return 0
   }
 
   /**
@@ -813,10 +833,7 @@ export class DnsResolver {
    * it has finished, its address count with the addresses written to `out`
    * (A first, then AAAA, 18 bytes each, with the port `start` was given) and
    * their TTLs in seconds to `ttls`, or a negative `DNS_RESOLVE_*` code. A
-   * finished lookup's slot is free again once this has answered it. Panics
-   * when `lookup` is not a lookup in progress (never started, cancelled, or
-   * its answer already read), or when `out` or `ttls` has no room for
-   * `DNS_RESOLVE_MAX_ADDRESSES`.
+   * finished lookup's slot is free again once this has answered it.
    *
    * @param lookup The slot `start` answered.
    * @param out Where the addresses go, from offset 0: at least
@@ -825,7 +842,10 @@ export class DnsResolver {
    *   needed no packet: at least `DNS_RESOLVE_MAX_ADDRESSES` long.
    * @returns `DNS_RESOLVE_PENDING` while the lookup runs; then the address
    *   count, 1 to `DNS_RESOLVE_MAX_ADDRESSES`, or `DNS_RESOLVE_NOT_FOUND`,
-   *   `DNS_RESOLVE_NO_ANSWER` or `DNS_RESOLVE_CNAME`.
+   *   `DNS_RESOLVE_NO_ANSWER` or `DNS_RESOLVE_CNAME`; or `DNS_ERR_ARGUMENT`,
+   *   with nothing written and no slot freed, when `lookup` is not a lookup in
+   *   progress (never started, cancelled, or its answer already read) or `out`
+   *   or `ttls` is shorter than the above.
    */
   result(lookup: i32, out: u8[], ttls: i32[]): i32 {
     const lookupState: i32[] = this.lookupState
@@ -838,13 +858,13 @@ export class DnsResolver {
       lookup > 63 ||
       lookupState[lookup] === DNS_L_FREE
     ) {
-      panic(`DnsResolver.result: ${lookup} is not a lookup in progress`)
+      return DNS_ERR_ARGUMENT
     }
     if (
       toI32(out.length) < DNS_RESOLVE_MAX_ADDRESSES * DNS_ADDRESS_BYTES ||
       toI32(ttls.length) < DNS_RESOLVE_MAX_ADDRESSES
     ) {
-      panic("DnsResolver.result: out or ttls has no room for DNS_RESOLVE_MAX_ADDRESSES")
+      return DNS_ERR_ARGUMENT
     }
     if (lookupState[lookup] !== DNS_L_DONE) {
       return DNS_RESOLVE_PENDING
@@ -885,12 +905,14 @@ export class DnsResolver {
   /**
    * Ends `lookup` now, whether or not it has finished, and frees its slot;
    * each of its queries that may hold a socket is owed a `DNS_CLOSE`, which
-   * `nextOutgoing` hands out in its turn. Panics when `lookup` is not a lookup in
-   * progress, as `result` does.
+   * `nextOutgoing` hands out in its turn.
    *
    * @param lookup The slot `start` answered.
+   * @returns True once the lookup is ended; false, with nothing changed, when
+   *   `lookup` is not a lookup in progress, the ids `result` answers
+   *   `DNS_ERR_ARGUMENT` for.
    */
-  cancel(lookup: i32): void {
+  cancel(lookup: i32): boolean {
     const lookupState: i32[] = this.lookupState
     // `lookupState` holds `maxLookups` slots, at most 64, so the last two
     // tests add nothing; they bound `lookup` for the panic prover.
@@ -901,11 +923,12 @@ export class DnsResolver {
       lookup > 63 ||
       lookupState[lookup] === DNS_L_FREE
     ) {
-      panic(`DnsResolver.cancel: ${lookup} is not a lookup in progress`)
+      return false
     }
     dnsResolverStop(this, lookup * 2)
     dnsResolverStop(this, lookup * 2 + 1)
     lookupState[lookup] = DNS_L_FREE
+    return true
   }
 
   /**
@@ -914,12 +937,12 @@ export class DnsResolver {
    * still asking; the one still asking is owed a `DNS_CLOSE`, as `cancel`
    * owes one. Otherwise the lookup is left as it was. A driver whose own time
    * is up calls this before `cancel`, so a network that never answers AAAA
-   * still gives the A addresses it found. Panics when `lookup` is not a
-   * lookup in progress, as `result` does.
+   * still gives the A addresses it found.
    *
    * @param lookup The slot `start` answered.
-   * @returns Whether the lookup has now finished, its answer for `result`
-   *   to read; true for one that had finished already.
+   * @returns Whether `result` now has the lookup's answer to read: true for one
+   *   that had finished already, and true for an id that is not a lookup in
+   *   progress, whose answer from `result` is `DNS_ERR_ARGUMENT`.
    */
   settle(lookup: i32): boolean {
     const lookupState: i32[] = this.lookupState
@@ -932,7 +955,7 @@ export class DnsResolver {
       lookup > 63 ||
       lookupState[lookup] === DNS_L_FREE
     ) {
-      panic(`DnsResolver.settle: ${lookup} is not a lookup in progress`)
+      return true
     }
     if (lookupState[lookup] === DNS_L_DONE) {
       return true
@@ -978,13 +1001,10 @@ export class DnsResolver {
   }
 }
 
-/** Panics unless `q` names one of `r`'s queries. */
-const dnsResolverCheckQuery = (r: DnsResolver, q: i32, who: string): void => {
-  // `q / 2 >= maxLookups` is `q >= 2 * maxLookups` without the product.
-  if (q < 0 || q / 2 >= r.maxLookups) {
-    panic(`DnsResolver.${who}: ${q} is not a query`)
-  }
-}
+/** Whether `q` names one of `r`'s queries. */
+const dnsResolverIsQuery = (r: DnsResolver, q: i32): boolean =>
+  // `q / 2 < maxLookups` is `q < 2 * maxLookups` without the product.
+  q >= 0 && q / 2 < r.maxLookups
 
 /** `n` plus one, held at the i32 maximum, so a counter a peer drives never overflows. */
 const dnsResolverCount = (n: i32): i32 => (n < 2147483647 ? n + 1 : n)

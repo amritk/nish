@@ -56,22 +56,24 @@
  *
  * **The caller owns `out` and `ttls`.** Both need room for
  * `DNS_RESOLVE_MAX_ADDRESSES` entries (18 bytes each in `out`), or the call
- * that reads the answer panics; they are written only when it answers a
- * count. Reading a finished lookup's answer frees its slot, so read it once.
+ * that reads the answer is `DNS_ERR_ARGUMENT`; they are written only when it
+ * answers a count. Reading a finished lookup's answer frees its slot, so read it once.
  *
  * **Errors are negative numbers.** `start` answers `DNS_RESOLVE_BUSY` when
  * every slot is in use or the `DNS_ERR_*` code of a name that is not one; a
  * finished lookup answers `DNS_RESOLVE_NOT_FOUND`, `DNS_RESOLVE_NO_ANSWER` or
  * `DNS_RESOLVE_CNAME`. A socket that cannot be opened, written or connected
  * fails that one try, counted in `socketFailures`, and the query moves to
- * the next server. A token outside the client's range, a negative token base
- * and an `out` or `ttls` that is too short are bugs in the caller and panic.
+ * the next server. A port over 16 bits, a lookup id `start` did not give out
+ * and an `out` or `ttls` that is too short are `DNS_ERR_ARGUMENT`, a token
+ * outside the client's range is ignored, and a client made with a negative
+ * token base answers `DNS_ERR_ARGUMENT` from every `start`.
  *
  * Private helpers share the importing program's flat symbol namespace
  * (`docs/wp26-stdlib.md` §3e), which is why each one carries the module's name.
  */
 
-import { DNS_ADDRESS_BYTES } from "nish/net/dns-message"
+import { DNS_ADDRESS_BYTES, DNS_ERR_ARGUMENT } from "nish/net/dns-message"
 import { DnsConfig, DnsHosts, dnsParseHosts, dnsParseResolvConf } from "nish/net/dns-config"
 import {
   DNS_CLOSE,
@@ -79,7 +81,6 @@ import {
   DNS_RESOLVE_MAX_ADDRESSES,
   DNS_RESOLVE_PENDING,
   DNS_RESOLVE_TIMEOUT,
-  DNS_RESOLVER_MAX_LOOKUPS,
   DNS_SEND_TCP,
   DnsResolver,
 } from "nish/net/dns-resolver"
@@ -178,42 +179,33 @@ export class DnsClient {
   /**
    * A client for `resolver` whose sockets join the loop `loop` under tokens
    * from `tokenBase`. Every buffer the client uses is made here, one TCP
-   * output buffer per query among them. Panics when `tokenBase` is negative,
-   * or when `resolver.maxLookups` was written outside 1 to `DNS_RESOLVER_MAX_LOOKUPS`.
+   * output buffer per query among them, one per buffer `resolver.queries` holds.
    *
    * @param resolver The core the client drives; the client owns it from now on, so go through
    *   the client's `start`, `result` and `cancel` rather than the resolver's.
    * @param loop The `pollCreate` loop the client's sockets join; the caller keeps it and closes it.
    * @param tokenBase The first of `tokens()` consecutive tokens the client watches its sockets
-   *   under; pick a range none of the caller's own sockets use.
+   *   under, 0 or more; pick a range none of the caller's own sockets use. With a negative
+   *   base every `start` answers `DNS_ERR_ARGUMENT`.
    */
   constructor(resolver: DnsResolver, loop: i32, tokenBase: i32) {
-    if (tokenBase < 0) {
-      panic(`DnsClient: a token base of ${tokenBase} is negative`)
-    }
-    // `DnsResolver`'s constructor holds `maxLookups` to this range; only a
-    // write to the field leaves it, and the resolver's own arrays are then the
-    // wrong size too. Inside it the `u16` count of slots, at most 128, is exact.
-    const lookups: i32 = resolver.maxLookups
-    if (lookups < 1 || lookups > DNS_RESOLVER_MAX_LOOKUPS) {
-      panic(`DnsClient: ${lookups} lookups is outside 1 to ${DNS_RESOLVER_MAX_LOOKUPS}`)
-    }
-    const slots: u16 = toU16(lookups) * 2
-    const n: i32 = toI32(slots)
+    // One slot per query buffer the resolver holds, two per lookup: the
+    // resolver indexes its queries by these slots, so the two always agree.
+    const n: i32 = toI32(resolver.queries.length)
     this.resolver = resolver
     this.loop = loop
     this.tokenBase = tokenBase
-    this.fds = new Array<i32>(slots)
+    this.fds = new Array<i32>(n)
     this.fds.fill(-1)
-    this.fdState = new Array<i32>(slots)
+    this.fdState = new Array<i32>(n)
     this.outputs = []
     let q: i32 = 0
     while (q < n) {
       this.outputs.push(new Array<u8>(DNS_OUTGOING_MAX_BYTES))
       q += 1
     }
-    this.outputLength = new Array<i32>(slots)
-    this.outputSent = new Array<i32>(slots)
+    this.outputLength = new Array<i32>(n)
+    this.outputSent = new Array<i32>(n)
     this.out = new Array<u8>(DNS_OUTGOING_MAX_BYTES)
     this.to = new Array<u8>(DNS_ADDRESS_BYTES)
     this.meta = new Array<i32>(2)
@@ -230,8 +222,8 @@ export class DnsClient {
    * @returns The width of the client's token range.
    */
   tokens(): i32 {
-    // The constructor made one socket slot per query, so this is
-    // `maxLookups * 2` without the multiply.
+    // The constructor made one socket slot per query buffer the resolver
+    // holds, two per lookup.
     return toI32(this.fds.length)
   }
 
@@ -255,12 +247,16 @@ export class DnsClient {
    *
    * @param name The name to look up, as the search list and `ndots` will read it.
    * @param port The port, 0 to 65535, written into every address the lookup answers; any other
-   *   value panics.
+   *   value is `DNS_ERR_ARGUMENT`.
    * @param nowNanos The caller's monotonic clock now, in nanoseconds.
    * @returns The lookup's id, 0 or more, to pass to `result` and `cancel`; or `DNS_RESOLVE_BUSY`
-   *   when every slot is in use, or the negative `DNS_ERR_*` code of a name that is not one.
+   *   when every slot is in use, or the negative `DNS_ERR_*` code of a name that is not one,
+   *   `DNS_ERR_ARGUMENT` for a client made with a negative `tokenBase`.
    */
   start(name: string, port: i32, nowNanos: i64): i32 {
+    if (this.tokenBase < 0) {
+      return DNS_ERR_ARGUMENT
+    }
     const lookup: i32 = this.resolver.start(name, port, nowNanos)
     this.pump(nowNanos)
     return lookup
@@ -269,15 +265,16 @@ export class DnsClient {
   /**
    * `DnsResolver.result`; a finished lookup's sockets are already closed.
    * Answering a finished lookup frees its slot, so a second call for it, or
-   * one for an id `start` did not give out, panics.
+   * one for an id `start` did not give out, is `DNS_ERR_ARGUMENT`.
    *
    * @param lookup An id `start` answered.
    * @param out Where the addresses go, 18 bytes each from offset 0, A first, with the lookup's
-   *   port; it needs room for `DNS_RESOLVE_MAX_ADDRESSES`, or this panics.
+   *   port; it needs room for `DNS_RESOLVE_MAX_ADDRESSES`, or this is `DNS_ERR_ARGUMENT`.
    * @param ttls Where each address's TTL goes, in seconds; room for
-   *   `DNS_RESOLVE_MAX_ADDRESSES`, or this panics.
+   *   `DNS_RESOLVE_MAX_ADDRESSES`, or this is `DNS_ERR_ARGUMENT`.
    * @returns `DNS_RESOLVE_PENDING` while the lookup runs; once it has finished, the count of
-   *   addresses written, or a negative `DNS_RESOLVE_*` code.
+   *   addresses written, or a negative `DNS_RESOLVE_*` code; or `DNS_ERR_ARGUMENT`, with
+   *   nothing written, for an id or buffer above that is not one.
    */
   result(lookup: i32, out: u8[], ttls: i32[]): i32 {
     return this.resolver.result(lookup, out, ttls)
@@ -285,15 +282,17 @@ export class DnsClient {
 
   /**
    * `DnsResolver.cancel`, closing the lookup's sockets now and freeing its
-   * slot, whether or not it had finished. Panics for an id that is not a
-   * lookup in progress, as `result` does.
+   * slot, whether or not it had finished.
    *
    * @param lookup An id `start` answered whose answer has not been read.
    * @param nowNanos The caller's monotonic clock now, in nanoseconds.
+   * @returns True once the lookup is ended; false, with nothing changed, for an id that is not
+   *   a lookup in progress, the ids `result` answers `DNS_ERR_ARGUMENT` for.
    */
-  cancel(lookup: i32, nowNanos: i64): void {
-    this.resolver.cancel(lookup)
+  cancel(lookup: i32, nowNanos: i64): boolean {
+    const ended: boolean = this.resolver.cancel(lookup)
     this.pump(nowNanos)
+    return ended
   }
 
   /**
@@ -304,7 +303,8 @@ export class DnsClient {
    * @param lookup An id `start` answered whose answer has not been read.
    * @param nowNanos The caller's monotonic clock now, in nanoseconds.
    * @returns Whether the lookup has finished, so `result` answers it rather than
-   *   `DNS_RESOLVE_PENDING`.
+   *   `DNS_RESOLVE_PENDING`; true for an id that is not a lookup in progress, whose
+   *   answer is `DNS_ERR_ARGUMENT`.
    */
   settle(lookup: i32, nowNanos: i64): boolean {
     const done: boolean = this.resolver.settle(lookup)
@@ -316,8 +316,8 @@ export class DnsClient {
    * The pair `token`, `events` that `pollWait` reported at `nowNanos`, for a
    * token `owns` answers true for: reads the datagrams (at most
    * `DNS_CLIENT_MAX_DATAGRAMS`) or stream bytes that are waiting, finishes a
-   * connection or a write, and sends whatever the core asks next. Panics for a token that is not the client's.
-   * A token whose try has already ended is ignored.
+   * connection or a write, and sends whatever the core asks next. A token
+   * that is not the client's, or whose try has already ended, is ignored.
    *
    * @param token The ready token, one `owns` answers true for.
    * @param events The events `pollWait` reported with it: 1 readable, 2 writable, with 4 added
@@ -332,7 +332,7 @@ export class DnsClient {
     const slot: i64 = toI64(token) - toI64(this.tokenBase)
     const q: i32 = slot >= 0 && slot < toI64(fds.length) ? toI32(slot) : -1
     if (q < 0 || q >= toI32(fds.length) || q >= toI32(fdState.length)) {
-      panic(`DnsClient.ready: the token ${token} is not the client's`)
+      return
     }
     const fd: i32 = fds[q]
     if (fd < 0) {
@@ -708,14 +708,15 @@ const dnsClientReadStream = (c: DnsClient, q: i32, fd: i32, hungUp: boolean, now
  * **It blocks the thread** until the lookup ends, on a loop of its own, so
  * it is for a CLI or a program's start-up; a server resolves with a
  * `DnsClient` on its own loop. `out` and `ttls` need room for
- * `DNS_RESOLVE_MAX_ADDRESSES`, or it panics. Each call reads both files and
+ * `DNS_RESOLVE_MAX_ADDRESSES`, or it is `DNS_ERR_ARGUMENT`. Each call reads both files and
  * makes its own configuration, resolver and loop, closing the loop before
  * it returns.
  *
  * @param name The name to look up; `localhost`, an address literal and a hosts entry answer
  *   without a packet, even with a `timeoutMs` of 0.
  * @param timeoutMs The most the whole lookup may take, in milliseconds, on the monotonic clock.
- * @param port The port, 0 to 65535, written into every address; any other value panics.
+ * @param port The port, 0 to 65535, written into every address; any other value is
+ *   `DNS_ERR_ARGUMENT`.
  * @param out Where the addresses go, from offset 0, A first; at least
  *   `DNS_RESOLVE_MAX_ADDRESSES * 18` bytes.
  * @param ttls Where each address's TTL goes, in seconds; at least `DNS_RESOLVE_MAX_ADDRESSES`.
@@ -769,11 +770,12 @@ export const dnsLoadSystem = (config: DnsConfig | null, hosts: DnsHosts): void =
  * @param hosts The hosts file to consult first, as `dnsParseHosts` filled it, or null for none.
  * @param name The name to look up.
  * @param timeoutMs The most the whole lookup may take, in milliseconds, on the monotonic clock.
- * @param port The port, 0 to 65535, written into every address; any other value panics.
+ * @param port The port, 0 to 65535, written into every address; any other value is
+ *   `DNS_ERR_ARGUMENT`.
  * @param out Where the addresses go, from offset 0, A first; at least
- *   `DNS_RESOLVE_MAX_ADDRESSES * 18` bytes, or this panics.
+ *   `DNS_RESOLVE_MAX_ADDRESSES * 18` bytes, or this is `DNS_ERR_ARGUMENT`.
  * @param ttls Where each address's TTL goes, in seconds; at least `DNS_RESOLVE_MAX_ADDRESSES`,
- *   or this panics.
+ *   or this is `DNS_ERR_ARGUMENT`.
  * @returns What `resolveHost` answers: the address count, or a negative `DNS_RESOLVE_*`,
  *   `DNS_ERR_*` or errno code.
  */
@@ -790,7 +792,7 @@ export const dnsLookupWith = (
     toI32(out.length) < DNS_RESOLVE_MAX_ADDRESSES * DNS_ADDRESS_BYTES ||
     toI32(ttls.length) < DNS_RESOLVE_MAX_ADDRESSES
   ) {
-    panic("resolveHost: out or ttls has no room for DNS_RESOLVE_MAX_ADDRESSES")
+    return DNS_ERR_ARGUMENT
   }
   const loop: i32 = pollCreate()
   if (loop < 0) {
