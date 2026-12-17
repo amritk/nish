@@ -1347,20 +1347,20 @@ function Emitter.emitRawExpression(this: Emitter, expr: Node): string -> @Emitte
   callee +18:16 emitTemplate -> @emitTemplate
   callee +20:16 Emitter.emitIdentifier -> @Emitter.emitIdentifier
   local +24:15 lifted: FunctionSig | null (const)
-  callee +26:24 internalErrorFor -> @internalErrorFor
-  callee +33:16 emitUnary -> @emitUnary
-  callee +35:16 Emitter.emitBinaryExpression -> @Emitter.emitBinaryExpression
-  callee +37:16 emitConditional -> @emitConditional
-  callee +39:16 Emitter.emitCall -> @Emitter.emitCall
-  callee +41:16 emitNew -> @emitNew
-  callee +43:16 Emitter.guardedRead -> @Emitter.guardedRead
-  callee +43:39 Emitter.emitMember -> @Emitter.emitMember
+  callee +27:13 internalErrorFor -> @internalErrorFor
+  callee +35:16 emitUnary -> @emitUnary
+  callee +37:16 Emitter.emitBinaryExpression -> @Emitter.emitBinaryExpression
+  callee +39:16 emitConditional -> @emitConditional
+  callee +41:16 Emitter.emitCall -> @Emitter.emitCall
+  callee +43:16 emitNew -> @emitNew
   callee +45:16 Emitter.guardedRead -> @Emitter.guardedRead
-  callee +45:39 emitElementAccess -> @emitElementAccess
-  callee +47:16 emitArrayLiteral -> @emitArrayLiteral
-  callee +49:16 emitObjectLiteral -> @emitObjectLiteral
-  callee +52:11 internalErrorFor -> @internalErrorFor
-  callee +52:62 nodeName -> @nodeName
+  callee +45:39 Emitter.emitMember -> @Emitter.emitMember
+  callee +47:16 Emitter.guardedRead -> @Emitter.guardedRead
+  callee +47:39 emitElementAccess -> @emitElementAccess
+  callee +49:16 emitArrayLiteral -> @emitArrayLiteral
+  callee +51:16 emitObjectLiteral -> @emitObjectLiteral
+  callee +54:11 internalErrorFor -> @internalErrorFor
+  callee +54:62 nodeName -> @nodeName
 function Emitter.emitIdentifier(this: Emitter, expr: Node): string -> @Emitter.emitIdentifier [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via storageDeclaration

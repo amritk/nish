@@ -1876,7 +1876,9 @@ export class Emitter {
         // function it was lifted to.
         const lifted = this.program.nodeFnRefs[expr.id]
         if (lifted === null) {
-          process.exit(internalErrorFor("emitter: an arrow in a value position names no function", this.opts.json))
+          process.exit(
+            internalErrorFor("emitter: an arrow in a value position names no function", this.opts.json)
+          )
         }
         return `${lifted.refTag}`
       }

@@ -90,7 +90,6 @@ const firstCapture = (node: Node, own: StringSet, scope: Scope): string => {
   return ""
 }
 
-
 /** The refusal for an arrow parameter whose type neither an annotation nor the place says. */
 const untypedArrowParamMessage = (name: string): string =>
   `Cannot infer the type of the arrow's parameter \`${name}\`: annotate it, or store the arrow where a function ` +
