@@ -10,7 +10,7 @@
 import { DNS_RESOLVE_NO_ANSWER, DNS_RESOLVE_NOT_FOUND, DNS_RESOLVE_PENDING, DNS_RESOLVE_TIMEOUT, DnsResolver } from "nish/net/dns-resolver"
 import { DNS_CLIENT_MAX_DATAGRAMS, DnsClient, dnsLookupWith, resolveHost } from "nish/net/dns"
 import { DnsConfig, DnsHosts, dnsParseHosts, dnsParseResolvConf } from "nish/net/dns-config"
-import { DNS_ADDRESS_BYTES, DNS_TYPE_A, DNS_TYPE_AAAA, DNS_TYPE_CNAME } from "nish/net/dns-message"
+import { DNS_ADDRESS_BYTES, DNS_ERR_ARGUMENT, DNS_TYPE_A, DNS_TYPE_AAAA, DNS_TYPE_CNAME } from "nish/net/dns-message"
 import { setU16BE } from "nish/bytes"
 import {
   netClose,
@@ -695,6 +695,8 @@ export const main = (): number => {
   t.eqI32("localhost: resolveHost answers two", resolveHost("localhost", 1000, 80, out, ttls), 2)
   t.eqStr("localhost: 127.0.0.1 first", toHex(out, 0, DNS_ADDRESS_BYTES), `${LOOPBACK4}0050`)
   t.eqStr("localhost: then ::1", toHex(out, DNS_ADDRESS_BYTES, DNS_ADDRESS_BYTES), "00000000000000000000000000000001" + "0050")
+  t.eqI32("argument: dnsLookupWith with a short out is DNS_ERR_ARGUMENT", dnsLookupWith(live, null, "www.test", 1000, 80, new Array<u8>(4), ttls), DNS_ERR_ARGUMENT)
+  t.eqI32("argument: dnsLookupWith with short ttls is DNS_ERR_ARGUMENT", dnsLookupWith(live, null, "www.test", 1000, 80, out, new Array<i32>(1)), DNS_ERR_ARGUMENT)
   serverUdp(s)
   serverAccept(s, loop)
   let slot: i32 = 0
@@ -702,6 +704,15 @@ export const main = (): number => {
     serverStream(s, slot)
     slot += 1
   }
+  // Arguments a caller computes answer DNS_ERR_ARGUMENT, with nothing sent.
+  const negative: DnsClient = new DnsClient(new DnsResolver(live, null, 1), loop, -1)
+  t.eqI32("argument: a negative tokenBase makes start DNS_ERR_ARGUMENT", negative.start("www.test", 80, monotonicNanos()), DNS_ERR_ARGUMENT)
+  t.eqI32("argument: and it opened no socket", negative.socketsOpened, 0)
+  t.eqI32("argument: result for an id not given out is DNS_ERR_ARGUMENT", local.result(5, out, ttls), DNS_ERR_ARGUMENT)
+  t.ok("argument: cancel of an id not given out is false", !local.cancel(-1, monotonicNanos()))
+  local.ready(399, 1, monotonicNanos())
+  local.ready(2147483647, 1, monotonicNanos())
+  t.eqI32("argument: ready ignores a token not the client's", local.socketsOpened, 0)
   t.eqI32("no packet: the server saw nothing", s.udpQueries + s.tcpQueries, queriesBefore)
   const silentConfig: DnsConfig = config(deadOnly, [s.deadPort])
   t.eqI32("timeout: dnsLookupWith gives up", dnsLookupWith(silentConfig, null, "www.test", 300, 80, out, ttls), DNS_RESOLVE_TIMEOUT)

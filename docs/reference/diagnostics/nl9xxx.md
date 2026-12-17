@@ -392,14 +392,14 @@ export const lastLine = (rows: i32): i32 => {
 The message of a warning `--no-warn-performance` turns off contains:
 
 ```log
-… functions, more than eight, so it branches on a `switch` of them where a direct call would not…
+… functions, more than eight, so it chooses among them at run time where a direct call would not…
 ```
 
 [`nl9017_fnref_wide_set.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl9017_fnref_wide_set.ts):
 
 ```ts
 // NL9017: a call through a reference whose set holds more than eight
-// functions branches on a `switch` of them where a direct call would not.
+// functions chooses among them at run time where a direct call would not.
 const f0 = (x: i32): i32 => {
   return x + 0;
 };
@@ -447,7 +447,7 @@ export const main = (): i32 => {
 ```
 
 ```log
-this call through `op` can reach 9 functions, more than eight, so it branches on a `switch` of them where a direct call would not; they came in through `ops: ((x: i32) => i32)[] = [f0, f1, f2, f3, f4, f5, f6, f7, f8]` (nl9017_fnref_wide_set.ts:40)
+this call through `op` can reach 9 functions, more than eight, so it chooses among them at run time where a direct call would not; they came in through `ops: ((x: i32) => i32)[] = [f0, f1, f2, f3, f4, f5, f6, f7, f8]` (nl9017_fnref_wide_set.ts:40)
 ```
 
 ## NL9018

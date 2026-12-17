@@ -6599,3 +6599,187 @@ The counters come from `perf stat -e dTLB-load-misses:u,cycles:u,instructions:u`
 | `never` | base | 6.854 (6.828–6.880) | 6,943 (6,891–7,163) | 11,385 | 49.8 | 0.0 |
 
 Cycles a lookup, `nish` against `base`: −5.0% under `madvise` (band +1.3%), −6.8% under `always` (band −1.4%), and −0.0% under `never` (band −2.7%). The cache's dTLB misses, about 7 a lookup, are gone where THP is on; with THP `never` the slabs are on 4 KiB pages and the lookup costs what it did. The instructions are the same to the unit. The cost is 1.7 MiB more resident (51.5 against 49.8): the slabs' chunks are committed 2 MiB at a time, where glibc committed 4 KiB at a time. The default cache (2,000 KiB) engages nothing.
+
+## The io_uring/net crossings of a keep-alive request
+
+Every call compiled Nish makes into the net and ring runtime for one keep-alive request on `bench/http-server-ring`, counted with `bench/http-server-ring/callgrind.sh` (callgrind, the instructions between `--n1` and `--n2` requests divided by their difference, so start-up and connect drop out). The machine is a 4-vCPU cloud container reporting "Intel(R) Xeon(R) Processor", on 2026-12-17. The base side is `e0a77ddd`, and the bench code is this section's commit, the squash commit of the pull request that added it (its `callgrind.sh` and `run.sh` are `e0a77ddd`'s).
+
+### Where a request's runtime instructions go
+
+At 64 connections (`--conns 64 --n1 2000 --n2 22000`) on `e0a77ddd`, a request costs 9,360.9 instructions in the process, 874.1 of them in the runtime's own functions and none in `malloc` or `free`:
+
+| function (file) | Ir a request |
+| --- | ---: |
+| `nr_pump` (`runtime-uring.c`: completions, receives, send records) | 276.1 |
+| `nr_send` (`runtime-uring.c`, with `nish_uring_send` and `nish_uring_queued` inlined by LTO) | 149.0 |
+| `nr_pump` (`runtime-net.c`: dispatch of each completion to its slot) | 148.9 |
+| `nish_net_read` | 134.0 |
+| `nr_collect_from` | 72.8 |
+| `nish_net_write` (tail-jumps to `nr_send`) | 52.0 |
+| `nr_send` (`runtime-net.c`) | 35.0 |
+| `nr_rbuf_take_sz` | 12.0 |
+| the waits (`nr_pump_all`, `nr_poll_wait`, `nish_uring_wait_direct`, `nish_uring_sleep_ms`) | −6.2 together, start-up noise |
+
+At 10,000 connections (`--conns 10000 --n1 20000 --n2 60000`) the same functions cost what they did, within 15 instructions each, but `malloc` and `free` add 579 a request: a pass drains more receive queues than the set's cache kept (`NR_RCACHE`, 4,096) and holds more 8 KiB send records in flight than a ring's free list keeps (`UR_SENDPOOL_MAX`, 128), and past glibc's per-thread cache they cost 287.7 (`malloc`) and 291.6 (`free`) instructions a request.
+
+### Measured cuts, per request at 10,000 connections
+
+Each row is one callgrind run of `--conns 10000 --n1 20000 --n2 60000 --cpu x86-64-v3`. Two runs of the base give the band: 7.3 instructions for the process, 6.2 for the runtime.
+
+| side | process | runtime | `malloc`+`free` |
+| --- | ---: | ---: | ---: |
+| `e0a77ddd`, run 1 | 10,011.4 | 888.1 | 579.4 |
+| `e0a77ddd`, run 2 | 10,018.7 | 894.3 | 578.8 |
+| R: `NR_RCACHE` 16,384 | 9,710.3 | 893.9 | 274.3 |
+| R and K1 | 9,691.7 | 886.1 | 274.3 |
+| R, K1, `UR_SENDPOOL_MAX` 256 | 9,355.0 | 858.8 | −0.1 |
+| R, K1, `UR_SENDPOOL_MAX` 1,024 | 9,355.7 | 860.4 | −0.1 |
+| `NR_RCACHE` 8,192, K1, `UR_SENDPOOL_MAX` 1,024 | 9,539.7 | 896.9 | 79.2 |
+
+- **R, kept**: a set keeps up to 16,384 drained receive queues instead of 4,096, −305 instructions a request, all of it `malloc` and `free`. A set keeps at most 4 MiB of them after a burst (NURING-53), never more than were live at once.
+- **K1, dropped**: `nish_uring_send` counts the extra pool buffers a write needs without a division when it needs one or none. It changes only `nish_uring_send`, inlined into `nr_send`, and `nr_send` moves 154.0 → 148.5, −5.5, under the runtime's band of 6.2. The rest of the row's move (the runtime −7.8, the process −18.6) is in code K1 does not change, so it is not K1's.
+- **P, dropped**: a ring's send-record free list kept up to 256 records instead of 128, −337 instructions a request on top of R and K1, the rest of the allocator calls. It undoes #2998's cap of 1 MiB a ring (2 MiB at 256), and the cap is pinned by the `tests/run.js` check "uring: a ring's send-record free list keeps one record a live connection within 32 to 128". It is left for a decision on that memory, with these figures.
+
+### R timed
+
+`ring` and its byte-identical copy `ring-copy` are R, so the copy gives the band; `ref` is `e0a77ddd`. 12 interleaved rounds of 20 s windows at 20,000 requests a second over 10,000 connections, every window keeping all 10,000 up with none lost or closed:
+
+```bash
+bash bench/http-server-ring/run.sh --rounds 12 --conns 10000 --rates 20000 \
+  --designs "ring ring-copy ref" --compiler <R>/build/nish --ref-compiler <e0a77ddd>/build/nish --cpu x86-64-v3
+```
+
+| design | srv_us median (lowest–highest) | user_us median (lowest–highest) | sys_us median (lowest–highest) | p99 ms median | RSS MiB median |
+| --- | --- | --- | --- | --- | --- |
+| ring | 7.13 (7.05–7.40) | 1.06 (0.62–1.25) | 6.15 (5.80–6.50) | 0.292 | 10.8 |
+| ring-copy | 7.18 (6.90–7.50) | 1.08 (0.80–1.28) | 6.12 (5.88–6.47) | 0.300 | 10.6 |
+| ref | 7.20 (6.90–7.58) | 1.06 (0.83–1.35) | 6.19 (5.88–6.33) | 0.296 | 10.7 |
+
+`run.sh` printed ring against ref as srv_us −1.0%, user_us −0.5%, sys_us −0.6%, p99 −1.4%, and the band (ring against ring-copy) as srv_us 0.7%, user_us 2.4%, sys_us −0.6%, p99 2.7%. Only srv_us moves past its band, by medians whose ranges overlap; the instructions R removes are about 3% of the process's, and most of a request's time here is the kernel's.
+
+## SQLite cursor hit paths with no frame
+
+`std/sqlite`'s small cursor entries in `runtime/sqlite/nish-sqlite.c` answer
+their cached-handle hit with a compare and a load: the miss, the handle lookup
+and every call that takes a local's address go to cold noinline helpers, so
+the hit takes no callee-saved frame and no `-fstack-protector-strong` canary
+([sqlite-cursor.md](https://github.com/amritk/nish/blob/main/docs/sqlite-cursor.md#the-hit-paths-with-no-frame)). The bench
+code is `bench/sqlite` at `e0a77ddd`, which this change leaves alone; `base`
+is `e0a77ddd`'s `std/` and `runtime/`, and `nish` is the commit that adds this
+section (its squash commit on `main`). CPU "Intel(R) Xeon(R) Processor", 4
+cores, `--cpu x86-64-v3`, SQLite 3.54.1.
+
+Instructions per call under cachegrind, from 100 and 1,100 calls
+(`node bench/sqlite/run.mjs --instructions --base e0a77ddd --no-rust`):
+
+| Workload | nish | base | C cursor |
+| --- | ---: | ---: | ---: |
+| `feed-cursor-walk` | 124,742 (6,237.1 a row) | 129,442 (6,472.1 a row) | 122,389 (6,119.5 a row) |
+| `open-close` | 1,289 | 1,289 | — |
+| `open-close-read` | 9,409 | 9,455 | — |
+
+Nanoseconds a call, 12 interleaved rounds
+(`node bench/sqlite/run.mjs --cpu x86-64-v3 --base e0a77ddd --no-rust --rounds 12`;
+the `notes*` rows from the same command with
+`--only notes-small,notes-kb,notes-overflow,notes-small-view,notes-kb-view,notes-overflow-view`).
+`copy` is a second build of `nish`; the band is `nish` against `copy`, the
+A-vs-A noise; base − nish is positive where this change is faster. The rows
+without a mark were timed before two later changes, the close keeping its
+base lookup and the give-back restoring the lent cursor's pair: neither path
+is on those workloads (only `open-close*` close a cursor each call, and only
+the `*-view` rows lend one). Rows marked ¹ were rerun on the final code, with
+`--only open-close,open-close-read`, as were the `notes*` rows:
+
+| Workload | nish median (IQR) | copy median (IQR) | base median (IQR) | band, median | base − nish, median | outside the band |
+| --- | ---: | ---: | ---: | ---: | ---: | --- |
+| `lookup` | 4,604 (632) | 4,607 (158) | 4,597 (297) | 3 | -7 (-0.1%) | yes |
+| `lookup-cached` | 3,075 (460) | 3,386 (440) | 3,175 (420) | 311 | +100 (3.3%) | no |
+| `feed` | 15,269 (79) | 15,291 (209) | 15,321 (140) | 22 | +52 (0.3%) | yes |
+| `feed-cursor-walk` | 8,349 (62) | 8,346 (89) | 8,465 (52) | 4 | +115 (1.4%) | yes |
+| `walk-seek-random` | 4,612 (40) | 4,712 (575) | 4,723 (546) | 100 | +112 (2.4%) | yes |
+| `seek-near` | 3,096 (113) | 3,042 (65) | 3,068 (78) | 54 | -28 (-0.9%) | no |
+| `count-near` | 2,384 (17) | 2,381 (20) | 2,400 (8) | 3 | +16 (0.7%) | yes |
+| `count-random` | 20,218 (955) | 19,950 (2,512) | 20,259 (1,310) | 268 | +41 (0.2%) | no |
+| `feed-cursor-count` | 5,710 (37) | 5,704 (33) | 5,690 (29) | 6 | -20 (-0.3%) | yes |
+| `feed-cursor-record` | 3,735 (10) | 3,731 (7) | 3,735 (17) | 4 | +0 (-0.0%) | no |
+| `feed-cursor-row` | 8,330 (42) | 8,298 (48) | 8,737 (80) | 32 | +407 (4.9%) | yes |
+| `feed-cursor` | 10,032 (64) | 10,021 (125) | 10,181 (180) | 11 | +149 (1.5%) | yes |
+| `open-close-read` ¹ | 3,400 (63) | 3,382 (111) | 3,446 (73) | 18 | +46 (1.3%) | yes |
+| `open-close` ¹ | 87 (2) | 86 (2) | 86 (2) | 1 | -1 (-1.1%) | no |
+| `walk-next` | 2,155 (95) | 2,199 (189) | 2,277 (332) | 44 | +122 (5.7%) | yes |
+| `walk-next-rowid` | 2,052 (273) | 1,995 (292) | 2,126 (393) | 57 | +75 (3.6%) | yes |
+| `walk-previous` | 2,038 (332) | 2,006 (339) | 2,095 (327) | 33 | +56 (2.8%) | yes |
+| `walk-previous-rowid` | 1,927 (198) | 2,007 (225) | 1,935 (213) | 80 | +8 (0.4%) | no |
+| `walk-seek-up` | 2,028 (263) | 2,041 (270) | 2,120 (177) | 13 | +92 (4.5%) | yes |
+| `walk-seek-down` | 2,037 (413) | 2,090 (239) | 1,966 (177) | 53 | -70 (-3.5%) | yes |
+| `walk-next-wide` | 243,091 (13,848) | 238,711 (16,844) | 239,044 (16,556) | 4,380 | -4,047 (-1.7%) | no |
+| `walk-next-rowid-wide` | 230,348 (24,701) | 231,084 (17,147) | 231,843 (18,044) | 736 | +1,495 (0.6%) | yes |
+| `walk-previous-wide` | 242,600 (29,377) | 240,318 (23,392) | 247,892 (28,097) | 2,282 | +5,292 (2.2%) | yes |
+| `walk-previous-rowid-wide` | 229,864 (21,798) | 224,151 (19,483) | 234,106 (33,653) | 5,714 | +4,242 (1.8%) | no |
+| `walk-seek-up-wide` | 246,745 (22,784) | 242,167 (28,256) | 247,667 (31,992) | 4,578 | +923 (0.4%) | no |
+| `walk-seek-down-wide` | 241,773 (24,084) | 240,776 (32,606) | 231,064 (19,274) | 997 | -10,708 (-4.4%) | yes |
+| `notes-small` | 3,759 (155) | 3,791 (85) | 3,825 (78) | 33 | +67 (1.8%) | yes |
+| `notes-kb` | 15,936 (597) | 15,872 (965) | 16,501 (1,242) | 64 | +566 (3.6%) | yes |
+| `notes-overflow` | 41,586 (3,035) | 42,027 (5,898) | 43,601 (3,963) | 441 | +2,015 (4.8%) | yes |
+| `notes-small-view` | 3,699 (127) | 3,670 (126) | 3,773 (162) | 29 | +74 (2.0%) | yes |
+| `notes-kb-view` | 16,342 (1,109) | 16,234 (1,115) | 15,645 (1,429) | 108 | -697 (-4.3%) | yes |
+| `notes-overflow-view` | 42,244 (7,118) | 44,954 (5,159) | 42,432 (5,389) | 2,710 | +188 (0.4%) | no |
+| `insert` | 11,412 (129) | 11,368 (94) | 11,438 (169) | 45 | +25 (0.2%) | no |
+| `insert-txn` | 3,620 (93) | 3,653 (98) | 3,630 (108) | 33 | +11 (0.3%) | no |
+
+Five rows lose outside their band: `lookup` (−0.1%), `feed-cursor-count`
+(−0.3%), `walk-seek-down` (−3.5%), `walk-seek-down-wide` (−4.4%) and
+`notes-kb-view` (−4.3%). Cachegrind counts favour `nish` or tie on each:
+`lookup` 13,311 instructions a call on both sides (the 1,100- and 100-call
+totals differ by 13,311,317 against base's 13,311,345), `feed-cursor-count`
+77,795 against 79,596, `walk-seek-down` 5,845 against base's 6,184,
+`walk-seek-down-wide` 779,779 against 868,575, and `notesview` on
+`notes-kb.db` 47,780 against 47,763 (+17), where the run's minimum favours
+`nish`. `lookup`'s −7 ns is also inside either side's IQR (632 and 297 ns).
+They are read as layout or noise, not as a cost.
+
+The per-call micro in `sqlite-cursor.md` is a loop written for that
+measurement and is not in the repository; the two tables above are the ones
+that rerun from `main`.
+
+## WP93 S2: a call through more than eight members, table against switch and indirect call
+
+A set wider than eight now calls through a constant table indexed by its tag
+under a power-of-two mask (`bench/wp93-dispatch/`; design and full tables in
+[`docs/wp93-closures.md`](https://github.com/amritk/nish/blob/main/docs/wp93-closures.md#s2-dispatch-for-sets-wider-than-eight-measured)).
+Intel Xeon @ 2.30GHz, 4 threads; best of 7 interleaved rounds, 10^8 calls a
+run; the bench code is this stage's, which main reaches as its squash commit; the base
+is nish 0.68.0 (tag `v0.68.0`, commit `f98deddadc88`). Ratios of best ns/call. `ship` is the table, `base` the
+seed's `switch`, `ind` the same call through a table nothing can see (a WP28
+compat closure's indirect call), `shipat` ship's IR placed where ind's lands.
+
+| stream (A-vs-A) | K | base/ind | ship/ind | shipat/ind | base/ship | placement |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| mono (0.6%) | 16 | 0.766 | 0.761 | 0.799 | 1.008 | 4.8% |
+| mono | 32 | 0.761 | 0.758 | 0.766 | 1.004 | 1.1% |
+| mono | 64 | 0.960 | 0.981 | 0.973 | 0.979 | 0.9% |
+| periodic (29.1%) | 16 | 0.569 | 1.154 | 1.044 | 0.493 | 10.6% |
+| periodic | 32 | 0.298 | 0.989 | 0.887 | 0.301 | 11.5% |
+| periodic | 64 | 0.446 | 1.392 | 1.022 | 0.320 | 36.2% |
+| aperiodic (0.7%) | 16 | 1.061 | 1.011 | 1.006 | 1.050 | 0.4% |
+| aperiodic | 32 | 1.094 | 0.995 | 0.994 | 1.099 | 0.1% |
+| aperiodic | 64 | 1.073 | 0.969 | 0.990 | 1.107 | 2.1% |
+| signals (2.8%) | 16 | 0.979 | 1.029 | 1.010 | 0.951 | 1.9% |
+| signals | 32 | 1.037 | 0.989 | 1.000 | 1.049 | 1.1% |
+| signals | 64 | 1.047 | 0.981 | 1.004 | 1.067 | 2.3% |
+
+The goal, never more than the indirect call, is not met for the shipped code
+in three cells: periodic 64 (1.392), aperiodic 16 (1.011) and signals 16
+(1.029). Each splits as ship/shipat × shipat/ind: 1.362 × 1.022,
+1.004 × 1.006 and 1.019 × 1.010. With placement matched (shipat) every cell
+is within 1 + its stream's band, which points at code placement, but the
+cells are recorded as unmet. The periodic stream cannot settle the gate:
+its band is 29.1% and its base column is not monotone in K. The `switch`
+is 2.0 to 3.3× faster on the periodic stream (base/ship 0.301 to 0.493) and
+6.1 to 9.4% slower than the indirect call on the aperiodic stream, past
+that stream's 0.7% band. The plan kept the `switch` unless a K crossed on
+every stream; none does, and the table ships anyway because the `switch`
+breaks the never-more-than-indirect bound on aperiodic and the table's
+misses there and on signals are 1.1% and 2.9%. A set of one is 4 to 7%
+faster than a direct call (k1/direct 0.931 to 0.957), outside the plan's
+±3%.

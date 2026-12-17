@@ -232,6 +232,16 @@ map.update(gfxReadInput())
 console.log(\`action held \${map.down(jump)} \${map.pressed(jump)}\`)
 map.update(step(win(3, 32, 0, 4, 4, 0, 0)))
 console.log(\`action up \${map.down(jump)} \${map.released(jump)}\`)
+// A key and a mouse button pressed and let go within one step: the level
+// reads up at the update, so only the step's press events show the tap.
+gfxPushWindowEvent(win(2, 32, 0, 4, 4, 0, 0))
+map.update(step(win(3, 32, 0, 4, 4, 0, 0)))
+console.log(\`action tap \${map.down(jump)} \${map.pressed(jump)} \${map.released(jump)}\`)
+map.update(gfxReadInput())
+console.log(\`action tap after \${map.down(jump)} \${map.pressed(jump)} \${map.released(jump)}\`)
+gfxPushWindowEvent(win(5, 0, 1, 4, 4, 0, 0))
+map.update(step(win(6, 0, 1, 4, 4, 0, 0)))
+console.log(\`action click \${map.down(fire)} \${map.pressed(fire)} \${map.released(fire)} \${map.lastDevice}\`)
 const pads = new GfxInput()
 const pad = pads.pad(0)
 if (pad !== null && pad.axes.length > 1) {
@@ -403,6 +413,15 @@ const NATIVE_LINES = [
   ["a key's action is down and pressed on its press, from the keyboard", "action key true true 1"],
   ["a held key's action is down and not pressed again", "action held true false"],
   ["a key's action is released on its release", "action up false true"],
+  ["a key pressed and let go within one step presses and releases its action", "action tap false true true"],
+  [
+    "a tapped action is neither pressed nor released again on the next step",
+    "action tap after false false false",
+  ],
+  [
+    "a mouse button pressed and let go within one step presses and releases its action",
+    "action click false true true 2",
+  ],
   ["a pad stick's action reads 0 in its dead zone and rescales past it", "action stick 0 true 3"],
   ["GfxActionMap binds a pad axis, a pad stick and a pad button", "action bound pads true"],
   ["a stick bound to one pad reads only that pad", "action one pad 0 true true true"],
@@ -669,6 +688,25 @@ const NATIVE_MUTANTS = [
         was: "          v = v < 1.0 ? v : 1.0\n",
         to: "",
         line: "action capped true true",
+      },
+    ],
+  },
+  {
+    name: "tap",
+    target: "actions.ts",
+    picked: true,
+    edits: [
+      {
+        guard: "a key's press within the step",
+        was: "const tap = !active && gfxBindingPressed(input, b, mousePressed)",
+        to: "const tap = !active && (!PICKED || b.kind !== GFX_BIND_KEY) && gfxBindingPressed(input, b, mousePressed)",
+        line: "action tap false true true",
+      },
+      {
+        guard: "a mouse button's press within the step",
+        was: "          mousePressed = mousePressed | bit\n",
+        to: "          mousePressed = PICKED ? 0 : mousePressed | bit\n",
+        line: "action click false true true 2",
       },
     ],
   },

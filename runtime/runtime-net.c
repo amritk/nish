@@ -1585,8 +1585,11 @@ struct nr_set {
 /* Receive queues of NR_RECV_FIRST bytes a set keeps for reuse. Nearly every
    request is one receive into a fresh queue that its read drains and frees,
    and a pass holds more of them than malloc's per-thread cache keeps, so
-   kept here they come back hot and cost no allocator call. */
-#define NR_RCACHE 4096
+   kept here they come back hot and cost no allocator call. A pass of 10,000
+   keep-alive connections drains about that many at once, so 4,096 sent the
+   rest to malloc and free, about 300 instructions a request; 16,384 keep
+   them all, at most 4 MiB a set after a burst (NURING-53). */
+#define NR_RCACHE 16384
 
 /* The queue a first doubling makes, and how many of them a set keeps: a
    request a little over NR_RECV_FIRST takes one from the cache rather than

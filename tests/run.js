@@ -5312,6 +5312,90 @@ if (dealtHere("fnref")) {
   } else if (gRan.status === 0) skip("fnref -g: lldb is not installed")
 }
 
+// ---- WP93 S2: a set of more than eight is a masked table -----------------------
+//
+// `fnref_wide_table`'s dispatchers, twelve members returning `i32` and nine
+// returning nothing, load their member from a constant table at the tag under
+// a mask and make one indirect call (docs/wp93-closures.md, "S2"). The nine
+// returning a string keep their `switch`: each arm keeps its answer past an
+// arena mark, so it is more than a call the table could stand for. Then `pick(10)`'s tag, `op7`'s, has
+// 2^30 added to it in the speed IR: the mask must bring it back to `op7`, so
+// the binary prints what the unforged one does. Without the mask the load
+// reads 8 GiB past the table and the binary dies.
+if (dealtHere("fnref")) {
+  const wideDir = path.join(buildDir, "fnref-wide")
+  fs.mkdirSync(wideDir, { recursive: true })
+  const golden = fs.readFileSync(path.join(casesDir, "fnref_wide_table.ll"), "utf8")
+  const dispatchers = golden.split("\ndefine ").filter((d) => d.startsWith("internal") && d.includes("@$ref."))
+  const tabled = dispatchers.filter((d) => /%tab\.i = and i32 %\$t, 15\n/.test(d) && !d.includes("switch i32"))
+  const kept = dispatchers.filter((d) => d.includes("@nish_arena_keep(") && d.includes("switch i32 %$t"))
+  check(
+    "fnref_wide_table: the i32 and void sets index a table under a mask; the string set keeps its switch",
+    dispatchers.length === 3 && tabled.length === 2 && kept.length === 1 && !kept[0].includes("%tab."),
+    dispatchers.join("\ndefine ")
+  )
+  const ll = path.join(wideDir, "fnref_wide_table.ll")
+  const emitted = spawnNish([path.join(casesDir, "fnref_wide_table.ts"), "-o", ll, "--no-warn-performance"], {
+    cwd: root,
+    encoding: "utf8",
+    timeout: 120000,
+  })
+  const ir = emitted.status === 0 ? fs.readFileSync(ll, "utf8") : ""
+  const table = /^@\$ref\.0\.fr1\.i32\.i32\.0\.tab = .*$/m.exec(ir)
+  const slot = table === null ? -1 : table[0].split(", ").findIndex((s) => s.endsWith("@op7"))
+  const call = /call i32 @\$ref\.0\.fr1\.i32\.i32\.0\(i32 (%\d+), i32 10\)/.exec(ir)
+  if (slot > 0 && call !== null) {
+    const forgedLl = path.join(wideDir, "fnref_wide_forged.ll")
+    fs.writeFileSync(forgedLl, ir.replace(call[0], call[0].replace(call[1], String(2 ** 30 + slot))))
+    const exe = path.join(wideDir, "fnref_wide_forged")
+    const built = spawnSync(
+      "bash",
+      [path.join(root, "scripts", "build.sh"), forgedLl, path.join(root, "runtime", "runtime.c"), "-o", exe],
+      { cwd: root, encoding: "utf8", timeout: 300000 }
+    )
+    const ran = built.status === 0 ? spawnSync(exe, { encoding: "utf8", timeout: 60000 }) : built
+    const want = fs.readFileSync(path.join(casesDir, "fnref_wide_table.out"), "utf8")
+    check(
+      "fnref_wide_table: a tag 2^30 past the table reaches its member under the mask",
+      ran.status === 0 && ran.stdout === want,
+      shown(ran)
+    )
+  } else {
+    check("fnref_wide_table: the speed IR has `op7`'s slot and `pick(10)`'s call to forge", false, emitted.stderr + ir)
+  }
+  // On wasm32 the same set lowers to the same table: the IR masks the tag with
+  // 15 and loads from `.tab`, and clang at -O0 (where the dispatcher is not
+  // inlined into callers that pass a constant tag) keeps `i32.and` and one
+  // `call_indirect` in the dispatcher's body.
+  const wasmLl = path.join(wideDir, "fnref_wide_table.wasm32.ll")
+  const wasmEmitted = spawnNish(
+    [path.join(casesDir, "fnref_wide_table.ts"), "--target", "wasm32", "--no-warn-performance", "-o", wasmLl],
+    { cwd: root, encoding: "utf8", timeout: 120000 }
+  )
+  const wasmIr = wasmEmitted.status === 0 ? fs.readFileSync(wasmLl, "utf8") : ""
+  const wasmAsm =
+    wasmIr === ""
+      ? wasmEmitted
+      : spawnSync("clang", ["-O0", "-S", "-Wno-override-module", "--target=wasm32-wasi", wasmLl, "-o", "-"], {
+          encoding: "utf8",
+          maxBuffer: 64 * 1024 * 1024,
+          timeout: 120000,
+        })
+  const asmText = wasmAsm.status === 0 ? wasmAsm.stdout : ""
+  const bodyAt = asmText.indexOf("\n$ref.0.fr1.i32.i32.0:")
+  const body = bodyAt < 0 ? "" : asmText.slice(bodyAt, asmText.indexOf("end_function", bodyAt))
+  check(
+    "fnref_wide_table: on wasm32 the i32 set masks its tag and makes one call_indirect through its table",
+    /^@\$ref\.0\.fr1\.i32\.i32\.0\.tab = internal unnamed_addr constant \[16 x /m.test(wasmIr) &&
+      /%tab\.i = and i32 %\$t, 15\n/.test(wasmIr) &&
+      /i32\.const\s+15\n/.test(body) &&
+      /\bi32\.and\b/.test(body) &&
+      body.includes("$ref.0.fr1.i32.i32.0.tab") &&
+      (body.match(/call_indirect/g) ?? []).length === 1,
+    wasmIr === "" ? shown(wasmEmitted) : body || shown(wasmAsm)
+  )
+}
+
 // ---- The link profile of a `tests/link` program (WP5) -------------------------
 //
 // A program links under `--profile debug` unless it is on `SPEED_LINK` or its args
@@ -8303,6 +8387,9 @@ if (dealtHere("performance")) {
     ["examples/arrays.ts f64", "NL2100"], // `squares`' `i` is f64 there, and its bound `len` an i32
     ["examples/hello.ts f64", "NL2140"],
     ["examples/nbody.ts i32", "NL2008"], // written for f64 (its `// smoke: args` line): `Math.sqrt` of an i32
+    // Not written for one number mode: an f64 prover gap. Under f64 fetch reaches std/crypto/sha3.ts:443 and
+    // x25519.ts:532, which the prover discharges only under i32, so this drops the example's f64 gate until #3307.
+    ["examples/http-get-json.ts f64", "NL2458"],
   ])
   // The walker the gate reads `std/` through reaches a module in a subdirectory,
   // proven on a tree of its own so the claim does not wait for one to exist.
@@ -60999,7 +61086,8 @@ export const main = (): i32 => {
 // `tests/proto/goldens.js` holds each `.proto` there to its module and each
 // `tests/proto/refused/*.proto` to the one line it is refused with (exit 1,
 // nothing written); here it runs against the compiler under test. Each golden
-// module compiles under the default panic rule, the link test's checked-in
+// module, and the module written from the interop job's benchmark.proto,
+// compiles under the default panic rule, the link test's checked-in
 // classes are current, and the command line is held to its exit statuses: 0
 // written or current, 1 refused or stale, 2 usage. These spawn `NISH` itself,
 // not `spawnNish`: `proto` is no compile, and `-o out.ts` would otherwise get
@@ -61054,6 +61142,22 @@ if (!only || "proto".includes(only)) {
     "proto: tests/link/net_proto_getsum/benchmark.ts is what nish proto writes from tests/interop/grpc/benchmark.proto (--check exits 0)",
     getsum.status === 0 && getsum.stderr === "",
     shown(getsum)
+  )
+  // ...and what the generator writes from that benchmark.proto compiles
+  // under the default panic rule, like the tests/proto goldens: the link
+  // case builds its copy with `--allow-panics`, so nothing else would fail
+  // if the generated GetSum, SumAll, Count and Echo classes came to need it.
+  const benchProto = path.join(root, "tests", "interop", "grpc", "benchmark.proto")
+  const bench = proto([path.relative(protoDir, benchProto), "-o", "benchmark.ts"])
+  const benchOut = path.join(protoDir, "benchmark-ll")
+  fs.mkdirSync(benchOut, { recursive: true })
+  const benchArgs = [path.join(protoDir, "benchmark.ts"), "-o", `${benchOut}${path.sep}`]
+  // strict: the check is that the generated module compiles under the default panic rule
+  const benchRun = bench.status === 0 ? spawnSync(NISH, benchArgs, { encoding: "utf8", timeout: 120_000 }) : bench
+  check(
+    "proto: the module nish proto writes from tests/interop/grpc/benchmark.proto compiles under the default panic rule",
+    benchRun.status === 0,
+    shown(benchRun)
   )
 
   // Determinism: the same command writes the same bytes, and a different `-o`

@@ -1,15 +1,8 @@
-// Opt-out (`--allow-panics`): `FetchSyncClient.fetch` resolves its host
-// through `std/net/{dns,dns-config,dns-resolver,dns-message}`, which keep
-// explicit contract `panic`s (`kept` in `tests/std-panics.json`: a window or
-// count the caller computes); the build reaches 39 of them and no other
-// unproven site. Follow-up: those calls answering a code, then build this
-// file without `--allow-panics`.
-//
 // Fetches a JSON document over HTTP or HTTPS with `nish/net/fetch` and
 // prints the fields named on the command line, or the whole document when
 // none are named:
 //
-//     build/nish --allow-panics examples/http-get-json.ts --link build/http-get-json
+//     build/nish examples/http-get-json.ts --link build/http-get-json
 //     build/http-get-json https://api.github.com/repos/amritk/nish full_name stargazers_count
 //
 // It follows a redirect on the same origin, refuses a body past 4 MiB, and
@@ -17,7 +10,6 @@
 // chain is checked against the system's roots, or the PEM file
 // `SSL_CERT_FILE` names. It exits 0 on a 2xx JSON answer, 1 on any failure,
 // and 2, with how to run it, without a URL.
-// smoke: args --allow-panics
 // smoke: exit 2
 import { jsonField } from "nish/json"
 import { FetchSyncClient, HttpOptions, HttpRequest, HttpResponse } from "nish/net/fetch"

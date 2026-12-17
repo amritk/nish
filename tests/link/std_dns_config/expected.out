@@ -113,6 +113,39 @@ PASS  hosts: the empty name
 PASS  hosts: max stops the search
 PASS  hosts: max 1 keeps the first
 PASS  hosts: max 0 writes none
+PASS  argument: a literal window from -1
+PASS  argument: a literal window past the array
+PASS  argument: a literal of negative length
+PASS  argument: at with no room for an address
+PASS  argument: a negative at
+PASS  argument: a port of 0x10000
+PASS  argument: the same literal parses after them
+PASS  argument: the whole resolv.conf parses
+PASS  argument: and keeps its server
+PASS  argument: a resolv.conf window past the array
+PASS  argument: a resolv.conf window from -1
+PASS  argument: a refused resolv.conf leaves the table as it was
+PASS  argument: the whole hosts file parses
+PASS  argument: and keeps its entry
+PASS  argument: a hosts window past the array
+PASS  argument: a hosts window of negative length
+PASS  argument: a refused hosts file leaves the table as it was
+PASS  argument: and its names
+PASS  argument: a qtype that is neither A nor AAAA
+PASS  argument: a max past out's room
+PASS  argument: a negative max
+PASS  argument: a port of 0x10000
+PASS  argument: a negative port
+PASS  argument: the same find answers after them
+PASS  hand-changed hosts: nameEntry shorter than nameCount
+PASS  hand-changed hosts: an entry past DNS_HOSTS_MAX_ENTRIES
+PASS  hand-changed hosts: addresses with no room for the entry
+PASS  hand-changed hosts: a name start of -1
+PASS  replaced hosts arrays: the file still parses
+PASS  replaced hosts arrays: the name is dropped
+PASS  replaced hosts arrays: and counted
+PASS  replaced search arrays: the domain is dropped
+PASS  replaced search arrays: and counted
 PASS  hosts: a 254-byte name dropped and counted
 PASS  hosts: 253-byte names kept, one with a trailing dot
 PASS  hosts: a 253-byte name found
@@ -136,4 +169,4 @@ PASS  flat arena: 1000 nameserver lines and 1501 hosts lines allocate nothing
 PASS  flat arena: no nameserver parsed, so the two fallbacks
 PASS  flat arena: the first fallback is 127.0.0.1:53
 PASS  flat arena: the second fallback is [::1]:53
-dns-config: 138 passed, 0 failed, 0 skipped
+dns-config: 171 passed, 0 failed, 0 skipped

@@ -275,7 +275,7 @@ shown).
 | [`nish/pair`](#nishpair) | `Pair<A, B>`, for a function that returns two values |
 | [`nish/map`](#nishmap) | `getOrInsert` and `reserve` for `Map` |
 | [`nish/base64`](#nishbase64) | `base64Encode`, `base64EncodeInto` and `base64EncodeIfFits`: standard base64 with `=` padding, into a string or straight into a byte buffer |
-| [`nish/bytes`](#nishbytes) | `getU32LE`, `setU16BE` and the rest: integers and doubles read from and written into a `u8[]` at an offset, in either byte order; `skipBlank`, `skipDigits`, `skipJsonText`, `skipJsonPlain`, `copyBytes` and `tryCopyBytes` for the runs a parser skips and a writer copies; `putDecimalI32` and `putDecimalI64` for a number's digits |
+| [`nish/bytes`](#nishbytes) | `getU32LE`, `setU16BE` and the rest: integers and doubles read from and written into a `u8[]` at an offset, in either byte order; `skipBlank`, `skipDigits`, `skipJsonText`, `skipJsonPlain`, `copyBytes` and `tryCopyBytes` for the runs a parser skips and a writer copies; `putDecimalI32` and `putDecimalI64` for a number's digits; `indexOfByte` for the first index of a byte, sixteen at a time |
 | [`nish/temporal`](dates-and-times.md) | `PlainDate`, `PlainTime`, `PlainDateTime`, `Instant` and `Duration`: JavaScript's `Temporal`, in the ISO calendar, natively and under Node |
 | [`nish/random`](#nishrandom) | `Rng`, a seeded generator of random numbers and dice (`nextInt`) that answers the same under Node |
 | [`nish/cli`](#nishcli) | `HelpMenu` and `styleFor`: a `--help` menu in the terminal theme's own colours, plain when piped; `nish/cli-flags`' `FlagTable` parses the flags, positionals and subcommand that menu lists |
@@ -3378,6 +3378,33 @@ They count the digits first, so the room is one test, then write them right
 to left two at a time from a table of the hundred pairs. `JsonWriter`'s
 `i32`, `u32` and `i64` write their numbers with them.
 
+`indexOfByte(b, byte, from, to)` answers the index of the first `byte` in
+`b[from, to)`, or -1 when there is none. `from` and `to` are clamped into the
+array, so an empty or out-of-range window answers -1 rather than a panic, and
+a `--deny-panics` program may call it. It compares sixteen bytes at a time
+(`nish:simd`) and the last few one at a time, which makes it the way to find
+the next newline or separator in a long run of text. The checker does not
+know the answer is below the length, so test it before you add to it, as the
+example does before `nl + 1`.
+
+<!-- nish:ok -->
+```ts
+import { indexOfByte } from "nish/bytes";
+
+export const main = (): i32 => {
+  // "a,b\nc\n"
+  const text: u8[] = [97, 44, 98, 10, 99, 10];
+  const nl = indexOfByte(text, 10, 0, text.length);
+  if (nl < 0 || nl >= text.length) {
+    return 1;
+  }
+  console.log(`${nl}`); // 3
+  console.log(`${indexOfByte(text, 10, nl + 1, text.length)}`); // 5
+  console.log(`${indexOfByte(text, 44, 2, nl)}`); // -1: no comma in "b"
+  return 0;
+};
+```
+
 ## `nish/sqlite`
 
 A SQLite database in a file or in memory: `openDatabase` for a `Database`,
@@ -4360,8 +4387,7 @@ waiting. On `DNS_NOERROR`, `reply.count` addresses are in `reply.addresses`,
 most `DNS_MAX_ANSWERS` (8) are kept and `reply.dropped` counts the rest. When
 `reply.truncated` is set, nothing was read: ask again over TCP.
 
-<!-- allow-panics: calls `std/net/dns-message.ts` code that keeps panic sites no proof removes yet -->
-<!-- nish:ok --allow-panics -->
+<!-- nish:ok -->
 ```ts
 import {
   DNS_ERR_NOT_REPLY,
@@ -4408,8 +4434,7 @@ with no usable `nameserver` gives 127.0.0.1 and ::1, as glibc does.
 `dnsHostsFind(hosts, name, qtype, port, out, max)` writes the addresses it
 gives `name`, without case, in file order, and answers how many.
 
-<!-- allow-panics: calls `std/net/dns-config.ts` code that keeps panic sites no proof removes yet -->
-<!-- nish:ok --allow-panics -->
+<!-- nish:ok -->
 ```ts
 import { DnsHosts, dnsHostsFind, dnsParseHosts } from "nish/net/dns-config";
 import { DNS_TYPE_A } from "nish/net/dns-message";
@@ -4475,14 +4500,14 @@ the name asked across replies; a loop inside one reply is
 `DNS_RESOLVE_NOT_FOUND`). `start` itself answers a negative code when it
 cannot begin: `DNS_RESOLVE_BUSY` when every slot is taken, or the `DNS_ERR_*`
 code of `nish/net/dns-message` for a name that is not one, such as `""` or a
-label over 63 bytes. Check it before you pass it to `result`, which panics on a
-number that is not a lookup.
+label over 63 bytes. Check it before you pass it to `result`, which answers
+`DNS_ERR_ARGUMENT` (-20) for a number that is not a lookup, as `start` does for
+a port outside 0 to 65535.
 
 `localhost`, an address literal and a name your hosts table has answer at once,
 with no packet sent:
 
-<!-- allow-panics: calls `std/net/dns-config.ts` and `std/net/dns-resolver.ts` code that keeps panic sites no proof removes yet -->
-<!-- nish:ok --allow-panics -->
+<!-- nish:ok -->
 ```ts
 import { DnsResolver } from "nish/net/dns-resolver";
 import { DnsConfig, dnsParseResolvConf } from "nish/net/dns-config";
@@ -4541,8 +4566,7 @@ until it is not `DNS_RESOLVE_PENDING`. Each query goes out on a fresh socket
 with a random ID, and one `ready` reads at most `DNS_CLIENT_MAX_DATAGRAMS` (32)
 datagrams, so a flood on the port cannot keep your loop inside the client.
 
-<!-- allow-panics: calls `std/net/dns-config.ts`, `std/net/dns-resolver.ts` and `std/net/dns.ts` code that keeps panic sites no proof removes yet -->
-<!-- nish:ok --allow-panics -->
+<!-- nish:ok -->
 ```ts
 import { DnsClient } from "nish/net/dns";
 import { DNS_RESOLVE_PENDING, DnsResolver } from "nish/net/dns-resolver";
@@ -4605,8 +4629,7 @@ returned on its own, and only a lookup with none yet is
 negative errno is the answer; a name `start` refuses answers `start`'s code.
 `dnsLookupWith` is the same with a configuration you give it.
 
-<!-- allow-panics: calls `std/net/dns.ts` code that reaches `std/net/dns-config.ts` panic sites no proof removes yet -->
-<!-- nish:ok --allow-panics -->
+<!-- nish:ok -->
 ```ts
 import { resolveHost } from "nish/net/dns";
 import { DNS_ADDRESS_BYTES } from "nish/net/dns-message";
