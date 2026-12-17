@@ -32132,6 +32132,24 @@ const DECLARED = [
     changelog: "indexOfByte",
     why: "the program calls indexOfByte, which nish/bytes did not export before, so the reference refuses it and the candidate compiles it",
   },
+  {
+    program: "bench/std-json-lines.ts",
+    file: "exit",
+    changelog: "nish/json-lines",
+    why: "the program imports nish/json-lines, which is new in this release, so the seed's standard library has no such module and refuses it",
+  },
+  {
+    program: "tests/link/par_json_lines/main.ts",
+    file: "exit",
+    changelog: "nish/json-lines",
+    why: "the program imports nish/json-lines, which is new in this release, so the seed's standard library has no such module and refuses it",
+  },
+  {
+    program: "tests/link/std_json_lines_deny_panics/main.ts",
+    file: "exit",
+    changelog: "nish/json-lines",
+    why: "the program imports nish/json-lines, which is new in this release, so the seed's standard library has no such module and refuses it",
+  },
 ]
 
 /**
