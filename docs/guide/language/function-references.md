@@ -144,15 +144,15 @@ type Op = (x: i32) => i32;
 
 const double = (x: i32): i32 => x * 2;
 
-const pick = (big: boolean): Op => big ? double : (x: i32): i32 => x + 1;
+const pick = (big: boolean): Op => big ? double : (x: i32): i32 => x | 1;
 
 export const main = (): i32 => {
-  let f: Op = (x) => x - 1;
-  console.log(`${f(10)}`);              // 9
+  let f: Op = (x) => x >> 1;
+  console.log(`${f(10)}`);              // 5
   f = pick(false);
   console.log(`${f(10)}`);              // 11
-  const ops: Op[] = [double, (x) => x * x];
-  console.log(`${ops[1](5)}`);          // 25
+  const ops: Op[] = [double, (x) => x & 7];
+  console.log(`${ops[1](13)}`);         // 5
   return 0;
 };
 ```
