@@ -367,6 +367,7 @@ struct Compilation (class) size=320 align=8 exported
   method settleLoad -> @Compilation.settleLoad
   method reach -> @Compilation.reach
   method discover -> @Compilation.discover
+  method resolveImport -> @Compilation.resolveImport
   method pageModule -> @Compilation.pageModule
   method tzdataSpecifier -> @Compilation.tzdataSpecifier
   method isTzdataModule -> @Compilation.isTzdataModule
@@ -681,8 +682,8 @@ function Compilation.discover(this: Compilation, path: string, name: string, pac
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:9
   escaping: name packageOverride path
-  calls: CheckContext.errorAtSpecifier Checker.constructor Checker.declareNames Compilation.discover Compilation.hostModules Compilation.identityOf Compilation.isLibraryFile Compilation.libraryRoot Compilation.manifestDirAbove Compilation.markDependency Compilation.packageOf Compilation.pageModule Compilation.resolveSpecifier Compilation.twinMismatchOf Compilation.tzdataText Compilation.tzdataWaits DiagnosticSink.add DiagnosticSink.count DiagnosticSink.report DiagnosticSink.reportFix ModuleUnit.constructor Parser.constructor Parser.parseSourceFile SourceFile.constructor StringMap.get StringMap.has StringMap.set StringSet.has buildsPageModule dataModelRefusal dirname dropRefused fsSpecifierFix hostModuleText hostSignatureProblems isBuiltinSpecifier isFreestandingWasmBuild isStdModule isWasmBuild liftDefaults liftScript markHostFunctions nish_alloc_struct nish_arena_release nish_array_grow nish_getenv nish_panic_overflow nish_read_file nish_str_at nish_str_concat nish_str_eq normalizePath packageDirOf recordOverloads relativePath stdModuleNames threadsModuleName validate
-  pointer this: size=320 writesThrough=true captured=false passedTo=Compilation.identityOf#0 Compilation.tzdataText#0 Compilation.manifestDirAbove#0 Compilation.packageOf#0 Compilation.markDependency#0 Compilation.libraryRoot#0 Compilation.hostModules#0 Compilation.isLibraryFile#0 Compilation.pageModule#0 Compilation.resolveSpecifier#0 Compilation.identityOf#0 Compilation.identityOf#0 Compilation.tzdataWaits#0 Compilation.discover#0 Compilation.twinMismatchOf#0
+  calls: CheckContext.errorAtSpecifier Checker.constructor Checker.declareNames Compilation.discover Compilation.hostModules Compilation.identityOf Compilation.isLibraryFile Compilation.libraryRoot Compilation.manifestDirAbove Compilation.markDependency Compilation.packageOf Compilation.pageModule Compilation.resolveImport Compilation.twinMismatchOf Compilation.tzdataText Compilation.tzdataWaits DiagnosticSink.add DiagnosticSink.count DiagnosticSink.report DiagnosticSink.reportFix ModuleUnit.constructor Parser.constructor Parser.parseSourceFile SourceFile.constructor StringMap.get StringMap.has StringMap.set StringSet.has buildsPageModule dataModelRefusal dirname dropRefused fsSpecifierFix hostModuleText hostSignatureProblems isBuiltinSpecifier isFreestandingWasmBuild isStdModule isWasmBuild liftDefaults liftScript markHostFunctions nish_alloc_struct nish_arena_release nish_array_grow nish_getenv nish_panic_overflow nish_read_file nish_str_at nish_str_concat nish_str_eq normalizePath packageDirOf recordOverloads relativePath stdModuleNames threadsModuleName validate
+  pointer this: size=320 writesThrough=true captured=false passedTo=Compilation.identityOf#0 Compilation.tzdataText#0 Compilation.manifestDirAbove#0 Compilation.packageOf#0 Compilation.markDependency#0 Compilation.libraryRoot#0 Compilation.hostModules#0 Compilation.isLibraryFile#0 Compilation.pageModule#0 Compilation.resolveImport#0 Compilation.identityOf#0 Compilation.identityOf#0 Compilation.tzdataWaits#0 Compilation.discover#0 Compilation.twinMismatchOf#0
   stackSites=1 stackLocals=1
   local -14:11 identity: string (const)
   callee -14:22 Compilation.identityOf -> @Compilation.identityOf
@@ -763,7 +764,7 @@ function Compilation.discover(this: Compilation, path: string, name: string, pac
   callee +186:9 CheckContext.errorAtSpecifier -> @CheckContext.errorAtSpecifier
   local +191:13 found: ResolvedModule (const)
   callee +191:34 Compilation.pageModule -> @Compilation.pageModule
-  callee +191:54 Compilation.resolveSpecifier -> @Compilation.resolveSpecifier
+  callee +191:54 Compilation.resolveImport -> @Compilation.resolveImport
   local +195:15 fix: Edit[] (const)
   callee +197:13 fsSpecifierFix -> @fsSpecifierFix
   callee +200:11 DiagnosticSink.reportFix -> @DiagnosticSink.reportFix
@@ -786,6 +787,22 @@ function Compilation.discover(this: Compilation, path: string, name: string, pac
   local +259:15 mismatch: string (const)
   callee +259:26 Compilation.twinMismatchOf -> @Compilation.twinMismatchOf
   callee +261:11 CheckContext.errorAtSpecifier -> @CheckContext.errorAtSpecifier
+function Compilation.resolveImport(this: Compilation, unit: ModuleUnit, identity: string, dir: string, specifier: string): ResolvedModule -> @Compilation.resolveImport [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=32
+  sharedWrite: via Compilation.resolveSpecifier
+  escaping: dir identity specifier
+  calls: Compilation.identityOf Compilation.isLibraryFile Compilation.resolveSpecifier nish_str_at nish_str_concat nish_str_eq nish_str_new
+  pointer this: size=320 writesThrough=true captured=false passedTo=Compilation.resolveSpecifier#0 Compilation.isLibraryFile#0 Compilation.identityOf#0 Compilation.isLibraryFile#0 Compilation.resolveSpecifier#0
+  pointer unit: size=96 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:11 found: ResolvedModule (const)
+  callee +0:19 Compilation.resolveSpecifier -> @Compilation.resolveSpecifier
+  callee +5:8 Compilation.isLibraryFile -> @Compilation.isLibraryFile
+  local +9:11 target: string (const)
+  callee +9:20 Compilation.identityOf -> @Compilation.identityOf
+  callee +10:10 Compilation.isLibraryFile -> @Compilation.isLibraryFile
+  local +13:11 name: string (const)
+  callee +14:12 Compilation.resolveSpecifier -> @Compilation.resolveSpecifier
 function Compilation.pageModule(this: Compilation): ResolvedModule -> @Compilation.pageModule [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=32
   sharedWrite: +0:5

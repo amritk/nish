@@ -32211,6 +32211,13 @@ const DECLARED = [
     changelog: "import nish/release's modules by package",
     why,
   })),
+  // #3331: a relative import from a std/ module into std/ resolves as its nish/ spelling.
+  {
+    program: "tests/link/std_relative_import/main.ts",
+    file: "exit",
+    changelog: "keep a std/ module's relative import of std/ in package nish",
+    why: "a case new in this change: it closes nish/gpu's handle classes with `using`, which the reference refuses (`GpuContext` cannot declare `[Symbol.dispose]`), and the candidate compiles it",
+  },
 ]
 
 /**
