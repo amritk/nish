@@ -78,6 +78,15 @@ const shown = (xs: i32[]): string => {
   return s + "]";
 };
 
+/** `s` written `n` times. */
+const times = (s: string, n: i32): string => {
+  const parts: string[] = [];
+  for (let i = 0; i < n; i++) {
+    parts.push(s);
+  }
+  return parts.join("");
+};
+
 export const main = (): i32 => {
   const lines: string[] = [];
   for (let i: i32 = 0; i < 12000; i++) {
@@ -120,5 +129,12 @@ export const main = (): i32 => {
   // answers JSON_TOK_ERR_WINDOW.
   console.log(shown(jsonLinesCheck(bytesOf("[1]"), [0, 3, 1])));
   console.log(shown(jsonLinesCheck(bytesOf("[1]"), [2, 5])));
+  // Each record is held to the default JsonLimits: 128 levels pass and 129
+  // answer JSON_TOK_ERR_DEPTH, 256 digits pass and 257 answer
+  // JSON_TOK_ERR_NUMBER_LIMIT.
+  const deep: string = `${times("[", 128)}${times("]", 128)}\n${times("[", 129)}${times("]", 129)}`;
+  const long: string = `\n${times("1", 256)}\n${times("1", 257)}`;
+  const limited: u8[] = bytesOf(`${deep}${long}`);
+  console.log(shown(jsonLinesCheck(limited, jsonLineSpans(limited))));
   return 0;
 };
