@@ -384,14 +384,10 @@ and tests each for a zero byte with the borrow trick
 (`(w - 0x01…01) & ~w & 0x80…80`); under 8 it reads a byte at a time. From 32
 bytes on it calls `strchr(data, 0)`, which an optimised build turns into `strlen`, and
 compares the answer with `data + len`: the string's own terminator is where a
-string with no NUL inside it stops. Both are needed because glibc's baseline
-`strlen` costs more than the words below 32 bytes and less than `memchr` above
-them (60 against 49 instructions at 16 bytes, 220 against 361 at 1,024, under
-the bench's SSE2 pin). It never reads at or past `len` under 32 bytes, nor past
-the terminator from 32 on. `strchr` takes and gives only pointers and an
-`i32`, so the same IR links on wasm32, where a libc function with a 64-bit
-`size_t` would not; wasm32 still keeps `nish_str_index_of`, whose glue the page
-runtime already carries. A program that declares `strchr` itself has its own
+string with no NUL inside it stops. It never reads at or past `len` under 32
+bytes, nor past the terminator from 32 on. wasm32 and wasi builds emit
+neither path (`isWasmBuild` in `src/emit-strings.ts`): they keep
+`nish_str_index_of`, whose glue the page runtime already carries. A program that declares `strchr` itself has its own
 declaration reused, as long as it is C's. "ffi_string: `@nish.ffi.nul` finds a
 NUL at every place in strings of 0 to 80 bytes, none where there is none, and
 reads no byte at or past `n` under 32" in `tests/ffi-string.js` runs the helper
@@ -415,6 +411,10 @@ cachegrind, against a C caller of the same library function
 | a local proved NUL-free | 11.1 | 11.1 | 11.1 | 0 |
 | an unproved 16-byte string | 11.1 | 40.0 | 31.0 | 20.0 |
 | an unproved 1,024-byte string | 11.0 | 349.0 | 214.0 | 203.0 |
+
+The over-C column is the bench's own figure, computed from the unrounded
+counts before rounding, so a cell can differ by 0.1 from the rounded columns
+beside it (the 16-byte string's 31.0 less 11.1 prints 20.0).
 
 The search is 9 instructions a call cheaper at 16 bytes and 135 at
 1,024. What is left over C is the search itself, and stays wherever nothing
@@ -485,11 +485,10 @@ costs some 10 ns on top of glibc's `strerror`, which is most of the time.
 **As measured (WP66 S9), natively the count is libc's.** `@nish.ffi.str`
 stays, but its native body is `strchr(p, 0)`, a pointer subtraction for the
 length, then `nish_str_new(p, n)`, in place of the byte loop; an optimised
-build turns the `strchr` into `strlen`. It calls `strchr` rather than `strlen`
-for the reason §8c's test does: `strchr`'s signature has no `size_t`, so the
-module links on wasm32 too, and a program that declares `strchr` itself has
-that declaration reused (it is C's `strchr`, or the program would not link).
-wasm32 keeps the byte loop, because the page runtime has no `strchr`.
+build turns the `strchr` into `strlen`. A program that declares `strchr`
+itself has that declaration reused (it is C's `strchr`, or the program would
+not link). wasm32 and wasi builds never emit `strchr` (`isWasmBuild`) and keep
+the byte loop.
 `readCString` shares the same helper (`emitCStringCopy`). The `NULL` test and
 the arena copy are unchanged, so the copy is still two passes over the bytes, a
 count and a `memcpy`; one pass would need a new runtime function, which this
@@ -503,6 +502,10 @@ C caller that takes the answer's `strlen` and does not copy it:
 | --- | --- | --- | --- | --- |
 | `string` | 49.1 | 114.0 | 98.0 | 49.0 |
 | `string \| null` | 50.1 | 114.0 | 99.0 | 48.9 |
+
+The over-C column is the bench's own figure, computed from the unrounded
+counts before rounding, so a cell can differ by 0.1 from the rounded columns
+beside it (the `string` result's 98.0 less 49.1 prints 49.0).
 
 That is 16 instructions a call less for `string` and 15 for
 `string | null`. What is left over C is the arena copy, `nish_str_new`'s

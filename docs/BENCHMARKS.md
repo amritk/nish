@@ -7024,6 +7024,10 @@ between the two compilers, which is the A-vs-A band. Instructions a call:
 | a `string \| null` result | 50.1 | 114.0 | 99.0 | 48.9 |
 | a `readonly u8[]`, `u64` buffer pair | 14.1 | 14.0 | 14.0 | 0.0 |
 
+The over-C column is the bench's own figure, computed from the unrounded
+counts before rounding, so a cell can differ by 0.1 from the rounded columns
+beside it (the `string` result's 98.0 less 49.1 prints 49.0).
+
 A scalar, a pointer, a handle and a buffer cross at C's cost. An unproved string
 pays its NUL search, 9 instructions a call less than on `main` at 16 bytes
 and 135 less at 1,024 (8-byte words tested in place under 32 bytes, one libc
