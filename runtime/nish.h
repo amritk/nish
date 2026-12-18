@@ -193,14 +193,20 @@ void nish_region_adopt(uint64_t r);
  * in, with a region of its own; `nish_async_enter` makes a node the running
  * task and enters its region, answering the task it displaced, which
  * `nish_async_leave` restores; `nish_async_done` empties a finished task's
- * region and reuses its node, region and all. `nish_async_wait_fd` (`dir` 0
+ * region and reuses its node, region and all. A spawn the compiler emits
+ * takes `nish_async_start` instead, which answers the node already running,
+ * displaced task in `*prev`, and `nish_async_settle`, after the first resume,
+ * which recycles a task that `finished` there and links one that suspended.
+ * `nish_async_wait_fd` (`dir` 0
  * readable, 1 writable) and `nish_async_sleep` answer a token
  * `nish_async_poll` reads: -1 pending, 1 ready, 0 failed (a bad descriptor, or
  * a poller the system cannot make or wait on). `nish_async_next`
  * answers the next task to resume, blocking in the kernel until one is ready,
  * or null when nothing is ready and nothing waits. `nish_async_stat` answers
  * 0: nodes allocated, 1: completions dropped because their task had finished,
- * 2: spawned tasks not yet finished.
+ * 2: spawned tasks that suspended and have not yet finished (a task running
+ * in place from `nish_async_start` holds a region but counts only once
+ * `nish_async_settle` finds it suspended), 3: timers in the heap.
  *
  * Cancellation is cooperative. A task's handle (`nish_async_task_id`) is its
  * slot and generation, and `main`'s is 0. `nish_async_cancel` flags a task and
@@ -214,6 +220,8 @@ void *nish_async_spawn(int32_t kind, uint64_t bytes);
 void *nish_async_enter(void *node);
 void nish_async_leave(void *node, void *prev);
 void nish_async_done(void *node);
+void *nish_async_start(int32_t kind, uint64_t bytes, void **prev);
+void nish_async_settle(void *node, void *prev, int32_t finished);
 uint64_t nish_async_wait_fd(int32_t fd, int32_t dir);
 uint64_t nish_async_sleep(int32_t ms);
 int32_t nish_async_poll(uint64_t token);

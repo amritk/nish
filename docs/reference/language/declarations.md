@@ -121,11 +121,12 @@ spelling; the two compile to identical IR, instruction for instruction
   can be held in a local, a field, an array element, a return value or a type
   alias, passed, called and compared with `===` and `!==`, and nothing else
   (`tests/cases/fnref_field`, `fnref_array`, `fnref_eq`, `fnref_stores`). An
-  arrow that is not a top-level `const` is no reference: one that captures is
+  arrow written in a value position inside a function is a reference too when
+  it captures nothing: it is lifted to a generated top-level function
+  ([Function references](#function-references), `tests/cases/fnref_arrow_local`).
+  One that captures is
   `` this arrow captures `k`: a function reference names a top-level function and carries no environment ``
-  (`tests/cases/reject_arrow_as_value`), and one that does not is
-  `` an arrow in value position is not yet a function reference: declare it as a top-level function and name it ``
-  (`reject_fnarg_arrow_value`).
+  (`tests/cases/reject_arrow_as_value`).
 - Every parameter and the return type must be annotated
   (`` Parameter `x` needs a type annotation ``;
   `` Function `f` needs an explicit return type annotation ``,
@@ -176,8 +177,9 @@ spelling; the two compile to identical IR, instruction for instruction
   `Functions must have a body`; the compatibility dialect's `overloads`
   feature accepts signatures before the implementation), an anonymous `export default function ()`
   (`Functions must be named`, `reject_fn_anonymous`),
-  function expressions, an arrow anywhere but as a top-level `const` or a
-  function argument (`reject_fnarg_arrow_value`, `reject_arrow_as_value`),
+  function expressions, an arrow that captures anywhere but as a function
+  argument (`reject_arrow_as_value`; one that captures nothing is a
+  [function reference](#function-references)),
   and nested function declarations (`Unsupported statement in Phase 1:
   FunctionDeclaration`, `reject_fn_nested`, in a template nothing
   instantiates too, `reject_fn_nested_template`; an `import` in a body is
@@ -2418,9 +2420,8 @@ export const main = (): i32 => {
   `tests/link/mem_capture_parallel_forward`, `mem_capture_async`), and a
   captured `parts` array is not released by `join`, whose release depends on
   order rather than escape (`mem_join_parts_captured`). An arrow anywhere but
-  as such an argument or as a top-level `const` is
-  `` an arrow in value position is not yet a function reference: declare it as a top-level function and name it ``
-  (`tests/cases/reject_fnarg_arrow_value`), or NL2731 when it captures
+  as such an argument or as a top-level `const` is a function reference when
+  it captures nothing, and NL2731 when it captures
   ([Function references](#function-references)).
 - **A function argument has exactly its parameter's type**, once the type
   parameters are bound, because the body calls it with those types and reads
@@ -2580,10 +2581,56 @@ export const main = (): void => {
     (NL2732, `tests/cases/reject_fnarg_alias`);
   - an arrow that captures,
     `` this arrow captures `k`: a function reference names a top-level function and carries no environment ``
-    (NL2731, `reject_arrow_as_value`, `reject_fnref_capture`), and one that
-    does not but is not a top-level `const`,
-    `` an arrow in value position is not yet a function reference: declare it as a top-level function and name it ``
-    (NL2336, `reject_fnarg_arrow_value`).
+    (NL2731, `reject_arrow_as_value`, `reject_fnref_capture`).
+- **A capture-free arrow in a value position is a reference** (WP51 stage 3).
+  Written inside a function — bound to a local, stored in a field or an array
+  element, returned, or passed where a function type is written — an arrow
+  that reads no local, parameter or `this` of the function around it is
+  lifted to a generated top-level function, `<function>$arrow<n>`, and the
+  reference names that function. It joins its place's set like any other
+  member, so an arrow and a top-level function stored in one place share one
+  dispatcher (`tests/cases/fnref_arrow_local`, `fnref_arrow_field`,
+  `fnref_arrow_returned`). Its parameters and result take their types from the
+  arrow's annotations, or else from the function type the place writes
+  (`const f: (x: i32) => i32 = (x) => x + 1`); with neither, a parameter is
+  `` Cannot infer the type of the arrow's parameter `x`: annotate it, or store the arrow where a function type is written ``
+  and a block body's result
+  `` Cannot infer the result of this arrow, whose body is a block: annotate its return type, or store the arrow where a function type is written ``
+  (NL2874, `reject_fnref_arrow_untyped`, `reject_fnref_arrow_block_result`).
+  An `async` arrow is NL2727 (`reject_fnref_arrow_async`), and a capture-free
+  arrow handed to a C function is no address (`reject_ffi_callback`);
+  [a C callback](#a-c-callback-a-top-level-function-c-calls-back) is a
+  top-level function named at the call, and an arrow there is NL2877. Each
+  evaluation of an arrow in JavaScript is a new function object, so two
+  evaluations compare unequal; a lifted arrow is one function, so `===`,
+  `!==`, and an array's `indexOf`, `lastIndexOf` and `includes`, whose two
+  sides may both hold one lifted arrow, are refused,
+  `` `a === b` may compare two evaluations of one arrow: JavaScript makes a new function each time an arrow is evaluated, and a function reference holds the one function it was lifted to; compare top-level functions instead ``
+  (NL2875, `reject_fnref_arrow_identity`). The check is on the places' sets,
+  so it refuses `f === f` for one arrow-holding local as well; a comparison
+  with a top-level function, or between places no one arrow reaches both of,
+  compiles and answers as Node does (`fnref_arrow_identity`); a test against
+  `undefined` or `null` compares no function and is kept
+  (`fnref_arrow_undefined`). An arrow in a value position inside a generic
+  function's body would be a new function for each instantiation, so it is
+  refused,
+  `` An arrow in a generic function's body is a new function for each set of type arguments, and a reference names one function: declare it as a top-level function and name it ``
+  (NL2876, `tests/link/reject_fnref_arrow_generic`).
+
+```typescript
+const double = (x: i32): i32 => x * 2;
+
+const pick = (big: boolean): ((x: i32) => i32) =>
+  big ? double : (x: i32): i32 => x + 1;
+
+export const main = (): void => {
+  let f: (x: i32) => i32 = (x) => x - 1;  // typed by its place
+  console.log(`${f(10)}`);                 // 9
+  f = pick(false);
+  console.log(`${f(10)}`);                 // 11
+  console.log(`${f === double}`);          // false
+};
+```
 - **Where a reference goes.** It is held in a local, a field (of a class or an
   interface), an array element, a `Map` value or a return value, and passed as
   an argument to a parameter typed through an alias, of a function, a method
@@ -2706,8 +2753,13 @@ export const main = (): void => {
   (`reject_fnref_generic_alias_cycle`). A
   type parameter the function type never uses, as `T` in
   `type Tagged<C, T> = (ctx: C) => i32`, is bound by nothing a call passes,
-  and the call is the ordinary `` Cannot infer `T` for `tagged` `` refusal
-  (`reject_fnref_generic_alias_infer`). Every other generic alias is still
+  and the call is refused with a message that names the unused parameter:
+  `` Cannot infer `T` for `tagged`: `T` appears nowhere in the function type of the alias `Tagged<C, T>`; give it a place there or drop the parameter ``
+  (`reject_fnref_generic_alias_infer`). Annotating the argument through the
+  alias does not help, since the alias only renames its function type. An
+  argument that does not have the alias's shape keeps the ordinary
+  `` Cannot infer `T` for `computed`: argument 2 is i32, which does not match the declared `Derive<C, T>` `` refusal
+  (`reject_fnref_generic_alias_shape`). Every other generic alias is still
   NL1054. The IR is in
   [IR_COOKBOOK.md](https://github.com/amritk/nish/blob/main/docs/IR_COOKBOOK.md#a-generic-function-type-alias).
 
@@ -5715,8 +5767,9 @@ declare function free(block: CPtr): void;
 
 - **It may be written in a `declare function` signature and on a local that
   holds one, and nowhere else.** A field, an array element, a `Result` arm, a
-  type argument, and the parameters or return type of a function this program
-  defines are all
+  type argument, and the parameters (except a
+  [callback's](#a-c-callback-a-top-level-function-c-calls-back)) or return
+  type of a function this program defines are all
   `` `CPtr` cannot be ...: a foreign pointer may only appear in a `declare
   function` signature or on a local bound to one ``
   (`reject_ffi_pointer_field`, `reject_ffi_pointer_array`,
@@ -6722,6 +6775,73 @@ ffi.copy:
 - **There is no `writeStruct`.** A struct C should fill is lent to it, as
   above.
 
+### A C callback: a top-level function C calls back
+
+**A top-level function named at a call of a `declare function` is a
+function pointer C may call.** A parameter of the declaration written as a
+function type, `(ctx: CPtr | null, n: i32) => i32`, is a C function
+pointer, and the argument is the name of a top-level function whose
+signature is that type. C is given the address of a C-ABI entry for it
+(`tests/cases/c_callback`, `tests/link/c_callback_sqlite`):
+
+```ts
+declare function cb_each(n: i32, f: (i: i32) => void): void;
+
+function visit(i: i32): void {
+  console.log(`${i}`);
+}
+
+export const main = (): void => {
+  cb_each(3, visit);
+};
+```
+
+- **C may call it only while the call that passed it runs, and only on
+  that thread.** The call raises a per-function counter before it enters C
+  and lowers it when C returns; the entry reads it. C calling the function
+  on another thread ends the program with
+  `` C called the callback `visit` on a thread other than the one that registered it ``
+  (`tests/link/c_callback_thread`), and calling it after the call returned
+  with
+  `` C called the callback `visit` after the call that registered it returned ``
+  (`tests/link/c_callback_after`). Both exit 1. A registration that outlives
+  the call, as `sqlite3_create_function` keeps one, is therefore not a use
+  this rule allows. The counter is per function, not per call: while two
+  threads each run a call that passed the same function, C on either thread
+  may call it, and the check cannot tell which registration it came through.
+  On `wasm32` the counter is a plain global, so the thread half is not
+  checked there. Under `--deny-panics` a call that passes a callback is an
+  `ffi-callback` [panic site](semantics-decisions.md#panic-sites), because no proof removes the
+  check.
+- **A panic inside it ends the program.** It prints and exits 1, as any
+  panic does, and never unwinds through C's frames
+  (`tests/link/c_callback_panic`).
+- **Its parameters may be `CPtr`.** A callback is the one function this
+  program defines that may take a `CPtr` or `CPtr | null`, because C hands it
+  the pointers it holds, such as a user-data argument or `sqlite3_exec`'s
+  row arrays. A function never passed as a callback still refuses one
+  (`reject_ffi_pointer_param`).
+- **The parameter type is C's.** The parameter of the `declare function`
+  that takes the callback is never `| null`, and its function type takes
+  scalars or `CPtr` and returns a scalar or `void` (no function this program
+  defines may return a `CPtr`), which is all C passes a function pointer it
+  calls: anything else is NL2882
+  (`c_callback_reject_signature`).
+- **Only a name.** An arrow, even one that captures nothing, is NL2877
+  (`c_callback_reject_arrow`) and one that captures is NL2878
+  (`c_callback_reject_capture`); a method is NL2879
+  (`c_callback_reject_method`); a generic function, or one that takes a
+  function parameter, is NL2880 (`c_callback_reject_generic`); and a
+  reference held in a variable or computed by an expression is NL2881
+  (`c_callback_reject_variable`). The address is of the function named at
+  the call, so none of these has one. A [function reference](#function-references)
+  is still a tag this program's dispatchers read, never an address.
+- **The cost.** Around the call: the counter's load, add and store and an
+  atomic add before C, the same after. In the entry, over a C callback: the
+  counter's load, a compare and a branch, then a tail call to the function.
+  The entry touches no arena: the function runs in the arena of the call
+  that passed it.
+
 ### What a declaration cannot say
 
 Each of these is refused, and each refusal is pinned by a case:
@@ -6735,10 +6855,12 @@ Each of these is refused, and each refusal is pinned by a case:
 - **`syscall`, by name**: `` `declare function syscall` is refused ``
   (`reject_ffi_syscall`). It is variadic and bypasses libc; declare the libc
   function that wraps the system call.
-- **A callback.** C never calls into Nish: an arrow passed to a declared C
-  function is refused (`reject_ffi_callback`), and a
+- **A callback as a `CPtr`.** An arrow passed where a declaration takes a
+  `CPtr` is refused (`reject_ffi_callback`), and a
   [function reference](#function-references) is a tag only this program's
-  dispatchers read, not an address, so it is not a `CPtr` either.
+  dispatchers read, not an address, so it is not a `CPtr` either. A callback
+  is a parameter written as a function type, given a top-level function by
+  name ([above](#a-c-callback-a-top-level-function-c-calls-back)).
 - **A read through a `CPtr`.** `p[0]` is `Cannot index a value of type CPtr`
   (`reject_ffi_pointer_deref`); `readCString` and `readStruct` above are the two reads.
 - **Inline assembly.** `asm("nop")` is an unknown function (`reject_ffi_asm`).

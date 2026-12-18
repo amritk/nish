@@ -126,8 +126,10 @@ export enum NodeKind {
   // body walker read it by the same positions: children: name (always EMPTY),
   // LIST of PARAM (whose type is EMPTY when it was omitted), return type (EMPTY
   // when omitted), BLOCK or the concise body's expression, LIST of type
-  // parameters (always empty). Legal only as the argument for a function-typed
-  // parameter; it is never a value.
+  // parameters (always empty). As the argument for a function-typed parameter
+  // it is inlined; anywhere else, capturing nothing, it is lifted to a
+  // generated top-level function and is that function's reference (WP51
+  // stage 3, `checkValueArrow` in src/fnrefs.ts).
   Arrow = 62,
   // A numeric literal written as a type, `255` or `-128` (WP31,
   // docs/wp31-ranged-integers.md §4): text: the literal as written, with the

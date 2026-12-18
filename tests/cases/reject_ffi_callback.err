@@ -1,1 +1,1 @@
-an arrow in value position is not yet a function reference: declare it as a top-level function and name it
+Argument 1 of `atexit`: expected CPtr, got () => void

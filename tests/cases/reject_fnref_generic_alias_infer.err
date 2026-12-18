@@ -1,1 +1,1 @@
-Cannot infer `T` for `tagged`: argument 2 is (Todo) => i32, which does not match the declared `Tagged<C, T>`
+Cannot infer `T` for `tagged`: `T` appears nowhere in the function type of the alias `Tagged<C, T>`; give it a place there or drop the parameter

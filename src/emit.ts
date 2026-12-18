@@ -90,7 +90,14 @@ import {
   emitRangeEntry,
   isIdentifierBuiltinCall,
 } from "./emit-builtins"
-import { emitEmptyDispatcher, emitTagCheck, lowerWideDispatcher } from "./emit-fnrefs"
+import {
+  callbackEntry,
+  callbackOf,
+  countCallbacks,
+  emitEmptyDispatcher,
+  emitTagCheck,
+  lowerWideDispatcher,
+} from "./emit-fnrefs"
 import { WIDE_SET } from "./fnrefs"
 import {
   emitBreak,
@@ -1231,10 +1238,12 @@ export class Emitter {
     let i = 0
     while (i < sig.paramNames.length) {
       // WP53 B1.2: C takes a buffer's bytes, not its header (`emitForeignBuffers`).
+      // WP66 S6: a callback is a C function pointer (`callbackEntry`).
+      const type = sig.paramTypes[i]
       params.push(
-        isForeignBuffer(this.table, sig.paramTypes[i])
+        isForeignBuffer(this.table, type) || this.table.isFnRef(type)
           ? "i8*"
-          : foreignExtended(this.llvmAbi(sig.paramTypes[i], ABI_HOST), false)
+          : foreignExtended(this.llvmAbi(type, ABI_HOST), false)
       )
       i = i + 1
     }
@@ -1871,6 +1880,17 @@ export class Emitter {
         return emitTemplate(this, expr)
       case NodeKind.Ident:
         return this.emitIdentifier(expr)
+      case NodeKind.Arrow: {
+        // WP51 stage 3: an arrow in a value position is a reference to the
+        // function it was lifted to.
+        const lifted = this.program.nodeFnRefs[expr.id]
+        if (lifted === null) {
+          process.exit(
+            internalErrorFor("emitter: an arrow in a value position names no function", this.opts.json)
+          )
+        }
+        return `${lifted.refTag}`
+      }
       case NodeKind.This:
         return "%this"
       case NodeKind.Unary:
@@ -2101,6 +2121,8 @@ export class Emitter {
     // A non-exported callee takes and answers one slot per arm (WP15).
     const calleeAbi = sig.resultAbi(this.table)
     const passed: string[] = []
+    // WP66 S6: the callbacks this call registers, counted around it.
+    const callbacks: FunctionSig[] = []
     let i = 0
     while (i < args.children.length) {
       // WP29: a function argument chose which function this call reaches, and
@@ -2114,6 +2136,20 @@ export class Emitter {
       // as the word, exactly as a `return` of one is — or as the arms when the
       // callee uses the private ABI.
       const want = sig.paramTypes[i]
+      // Only a function-typed parameter of a foreign callee takes a callback,
+      // so every other argument skips the scan of `callbackArgs`.
+      const callback: FunctionSig | null =
+        sig.foreign() && this.table.isFnRef(want) ? callbackOf(this, args.children[i]) : null
+      if (callback !== null) {
+        const entry = callbackEntry(this, callback)
+        callbacks.push(callback)
+        operands.push(`i8* ${entry}`)
+        operandTypes.push("i8*")
+        operandValues.push(entry)
+        passed.push(entry)
+        i = i + 1
+        continue
+      }
       let value = this.table.passesResultByValue(want, calleeAbi)
         ? emitPackedResult(this, args.children[i], want, calleeAbi)
         : this.emitArgument(args.children[i], sig, i)
@@ -2283,8 +2319,10 @@ export class Emitter {
     const returnAbi = this.llvmAbi(sig.returnType, calleeAbi)
     const callResult = sig.foreign() ? foreignExtended(returnAbi, true) : returnAbi
     const call = `${marker}call ${callResult} @${sig.name}(${operands.join(", ")})`
+    countCallbacks(this, callbacks, 1)
     if (sig.returnType === T_VOID) {
       this.fn.emit(call)
+      countCallbacks(this, callbacks, -1)
       this.saveErrno(errno)
       if (kernelJoin !== null) {
         this.fn.emit(`br label %${kernelJoin.label}`)
@@ -2298,6 +2336,7 @@ export class Emitter {
       return emitResultReturningCall(this, call, sig.returnType, expr, calleeAbi)
     }
     let answer = this.fn.emitValue(call)
+    countCallbacks(this, callbacks, -1)
     this.saveErrno(errno)
     if (sumKernel.length > 0) {
       answer = this.joinSumArms(sumKernel, answer)
@@ -2588,7 +2627,7 @@ export const emitProgram = (
  * An integer narrower than i32: a wasm host value, which crosses to the page
  * zero-extended, and a C argument or result, which the caller widens.
  */
-const isNarrowAbi = (abi: string): boolean => abi === "i1" || abi === "i8" || abi === "i16"
+export const isNarrowAbi = (abi: string): boolean => abi === "i1" || abi === "i8" || abi === "i16"
 
 /**
  * A C parameter's or result's ABI type with the extension clang gives the same
@@ -2601,7 +2640,7 @@ const isNarrowAbi = (abi: string): boolean => abi === "i1" || abi === "i8" || ab
  * has no signed narrow integer, so `signext` does not arise; an `i8` or `i16`
  * would take `signext` under the same rule.
  */
-const foreignExtended = (abi: string, prefix: boolean): string => {
+export const foreignExtended = (abi: string, prefix: boolean): string => {
   if (!isNarrowAbi(abi)) {
     return abi
   }

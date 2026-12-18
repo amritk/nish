@@ -10,15 +10,17 @@
 
 import { CheckContext } from "./context"
 import { checkExpression } from "./expressions"
-import { arrowElsewhereMessage, refuseOnce } from "./generics"
+import { arrowElsewhereMessage, liftValueArrow, refuseOnce } from "./generics"
+import { resolveType } from "./annotations"
 import { FunctionSig, StructInfo } from "./program"
 import { Scope } from "./symbols"
 import { T_ERROR, TypeTable } from "./types"
 import { BuildMode, hostVisible } from "./visibility"
 import { isGuardType } from "./parallel"
-import { Node, NodeKind } from "./nodes"
+import { FLAG_ASYNC, FLAG_DEFAULT, FLAG_OPTIONAL, FLAG_REST, Node, NodeKind } from "./nodes"
 import { StringSet } from "./map"
 import { ROOT_PACKAGE } from "./packages"
+import { unwrapParens } from "./emit-util"
 
 /** The refusal for a generic function named in a value position. */
 const genericReferenceMessage = (name: string): string =>
@@ -89,18 +91,108 @@ const firstCapture = (node: Node, own: StringSet, scope: Scope): string => {
   return ""
 }
 
+/** The refusal for an arrow parameter whose type neither an annotation nor the place says. */
+const untypedArrowParamMessage = (name: string): string =>
+  `Cannot infer the type of the arrow's parameter \`${name}\`: annotate it, or store the arrow where a function ` +
+  "type is written"
+
+/** The refusal for a block-bodied arrow whose result neither an annotation nor the place says. */
+const untypedArrowResultMessage = (): string =>
+  "Cannot infer the result of this arrow, whose body is a block: annotate its return type, or store the arrow " +
+  "where a function type is written"
+
 /**
- * An arrow in a value position, which stage 1 does not make a reference:
- * refused as capturing when it reads a name of the function around it (§2.2),
- * else with the advice to name a top-level function.
+ * The refusal for an arrow in a value position inside a generic function's
+ * body: each instantiation would lift a function of its own from it, and the
+ * reference table holds one function per arrow.
  */
-export const refuseValueArrow = (ctx: CheckContext, arrow: Node, scope: Scope): void => {
+const genericArrowMessage = (): string =>
+  "An arrow in a generic function's body is a new function for each set of type arguments, and a reference " +
+  "names one function: declare it as a top-level function and name it"
+
+/**
+ * An arrow in a value position (WP51 stage 3): refused as capturing when it
+ * reads a name of the function around it (§2.2), else lifted to a generated
+ * top-level function that the reference names. Its parameters' types are as
+ * written, or as `want`'s function type says, and so is its result.
+ */
+export const checkValueArrow = (ctx: CheckContext, arrow: Node, scope: Scope, want: i32): i32 => {
   const own = new StringSet()
-  if (arrow.kind === NodeKind.Arrow) {
-    declaredNames(arrow, own)
-  }
+  declaredNames(arrow, own)
   const captured = firstCapture(arrow, own, scope)
-  refuseOnce(ctx, arrow, captured !== "" ? capturingArrowMessage(captured) : arrowElsewhereMessage())
+  if (captured !== "") {
+    refuseOnce(ctx, arrow, capturingArrowMessage(captured))
+    return T_ERROR
+  }
+  const current = ctx.current
+  if (current === null) {
+    refuseOnce(ctx, arrow, arrowElsewhereMessage())
+    return T_ERROR
+  }
+  if (current.instance !== null) {
+    refuseOnce(ctx, arrow, genericArrowMessage())
+    return T_ERROR
+  }
+  if ((arrow.flags & FLAG_ASYNC) !== 0) {
+    const names: string[] = []
+    for (const param of arrow.children[1].children) {
+      names.push(param.children[0].text)
+    }
+    return ctx.errorType(arrow, asyncReferenceMessage(`async (${names.join(", ")}) => …`))
+  }
+  const target = want >= 0 ? ctx.table.stripNull(want) : -1
+  const wanted = target >= 0 && ctx.table.isFnRef(target) ? target : -1
+  const params = arrow.children[1].children
+  const wantedParams: i32[] = wanted >= 0 ? ctx.table.fnRefParamsOf(wanted) : []
+  const fits = wanted >= 0 && wantedParams.length === params.length
+  const types: i32[] = []
+  let k = 0
+  while (k < params.length) {
+    const param = params[k]
+    const name = param.children[0].text
+    if ((param.flags & (FLAG_DEFAULT | FLAG_OPTIONAL | FLAG_REST)) !== 0) {
+      // A guard only: the pass 1 sweep has already refused it, since an arrow's
+      // parameter takes no default, `?` or `...` (NL2233, NL2235;
+      // `refuseBindingForm`), so no program reaches this return.
+      return T_ERROR
+    }
+    const annotation = param.children[1]
+    if (annotation.kind !== NodeKind.Empty) {
+      const type = resolveType(annotation, ctx)
+      if (type === T_ERROR) {
+        return T_ERROR
+      }
+      types.push(type)
+    } else if (fits && k < wantedParams.length) {
+      types.push(wantedParams[k])
+    } else {
+      return ctx.errorType(param, untypedArrowParamMessage(name))
+    }
+    k = k + 1
+  }
+  let returnType = -1
+  const annotated = arrow.children[2]
+  if (annotated.kind !== NodeKind.Empty) {
+    returnType = resolveType(annotated, ctx)
+    if (returnType === T_ERROR) {
+      return T_ERROR
+    }
+  } else if (fits) {
+    returnType = ctx.table.fnRefResultOf(wanted)
+  } else if (arrow.children[3].kind === NodeKind.Block) {
+    return ctx.errorType(arrow, untypedArrowResultMessage())
+  }
+  const fn = liftValueArrow(ctx, arrow, types, returnType, scope)
+  if (fn === null) {
+    return T_ERROR
+  }
+  for (const param of fn.paramTypes) {
+    if (isGuardType(ctx.program, ctx.table, param)) {
+      return ctx.errorType(arrow, guardReferenceMessage(fn.sourceName))
+    }
+  }
+  ctx.program.nodeFnRefs[arrow.id] = fn
+  return referenceTypeOf(ctx.table, fn)
 }
 
 /**
@@ -139,6 +231,115 @@ export const functionReference = (ctx: CheckContext, expr: Node): i32 => {
   }
   ctx.program.nodeFnRefs[expr.id] = sig
   return referenceTypeOf(ctx.table, sig)
+}
+
+/** WP66 S6: the refusal for an arrow given to C as a callback, capture-free or not. */
+const callbackArrowMessage = (callee: string): string =>
+  `An arrow is passed to \`declare function ${callee}\` as a callback: C is given the address of a ` +
+  "top-level function named at the call, so declare the arrow as a function and name it"
+
+/** WP66 S6: the refusal for an arrow given to C as a callback that reads a name of the function around it. */
+const callbackCaptureMessage = (name: string, callee: string): string =>
+  `This arrow passed to \`declare function ${callee}\` captures \`${name}\`: C calls a callback with the ` +
+  "arguments it passes and nothing else, so a callback has no environment; pass what it needs through C's own " +
+  "context pointer"
+
+/** WP66 S6: the refusal for a method given to C as a callback. */
+const callbackMethodMessage = (shown: string, callee: string): string =>
+  `\`${shown}\` is a method, and \`declare function ${callee}\` takes a callback C calls with its own ` +
+  "arguments, which have no receiver: name a top-level function"
+
+/** WP66 S6: the refusal for a generic function, or one taking a function parameter, given to C as a callback. */
+const callbackTemplateMessage = (name: string, callee: string): string =>
+  `\`${name}\` is generic or takes a function parameter, so it has a body for each instantiation and no one ` +
+  `address for \`declare function ${callee}\` to call: name a function with one body`
+
+/** WP66 S6: the refusal for a callback held in a variable or computed by an expression. */
+const callbackNamedMessage = (shown: string, callee: string): string =>
+  `\`${shown}\` is not a top-level function's name: \`declare function ${callee}\` is given the address of the ` +
+  "function named at the call, so a reference held in a variable or computed by an expression cannot be its " +
+  "callback; name the function itself"
+
+/**
+ * WP66 S6: the argument `arg` of a call of the C function `callee` at a
+ * parameter of the function type `want`, which C calls back while the call
+ * runs (`docs/wp66-c-headers.md` D8). Only a top-level function named at the
+ * call is one: the emitter passes the address of its C entry, which is known
+ * at the call, where a reference held in a variable is a tag no C caller can
+ * use. The function is recorded, and marked `callback` and `hidden`, since C
+ * calls it with values no pass of this compiler sees. The type the argument
+ * has, or `T_ERROR` after a refusal.
+ */
+export const checkCallbackArgument = (
+  ctx: CheckContext,
+  arg: Node,
+  scope: Scope,
+  want: i32,
+  callee: string
+): i32 => {
+  const bare = unwrapParens(arg)
+  if (bare.kind === NodeKind.Arrow) {
+    const own = new StringSet()
+    declaredNames(bare, own)
+    const captured = firstCapture(bare, own, scope)
+    if (captured !== "") {
+      return ctx.errorType(bare, callbackCaptureMessage(captured, callee))
+    }
+    return ctx.errorType(bare, callbackArrowMessage(callee))
+  }
+  if (bare.kind === NodeKind.Member) {
+    const receiver = checkExpression(ctx, bare.children[0], scope, -1)
+    if (receiver === T_ERROR) {
+      return T_ERROR
+    }
+    return ctx.errorType(bare, callbackMethodMessage(ctx.textOf(bare), callee))
+  }
+  if (
+    bare.kind !== NodeKind.Ident ||
+    scope.lookup(bare.text) !== null ||
+    ctx.functionBindings.get(bare.text) !== null
+  ) {
+    const got = checkExpression(ctx, bare, scope, want)
+    if (got === T_ERROR) {
+      return T_ERROR
+    }
+    return ctx.errorType(bare, callbackNamedMessage(ctx.textOf(bare), callee))
+  }
+  const name = bare.text
+  if (ctx.template(name) !== null) {
+    return ctx.errorType(bare, callbackTemplateMessage(name, callee))
+  }
+  const sig = ctx.signature(name)
+  if (sig === null) {
+    return checkExpression(ctx, bare, scope, want)
+  }
+  if (sig.foreign()) {
+    return ctx.errorType(bare, foreignReferenceMessage(name))
+  }
+  if (sig.isAsync()) {
+    return ctx.errorType(bare, asyncReferenceMessage(name))
+  }
+  if (sig.restIndex >= 0 || sig.requiredArity() < sig.writtenArity()) {
+    return ctx.errorType(bare, partialReferenceMessage(name, sig.restIndex >= 0))
+  }
+  for (const param of sig.paramTypes) {
+    if (isGuardType(ctx.program, ctx.table, param)) {
+      return ctx.errorType(bare, guardReferenceMessage(name))
+    }
+  }
+  const type = referenceTypeOf(ctx.table, sig)
+  ctx.program.nodeTypes[bare.id] = type
+  ctx.program.nodeTypes[arg.id] = type
+  if (!ctx.table.assignable(type, want)) {
+    return type
+  }
+  sig.callback = true
+  if (!sig.exported) {
+    sig.hidden = true
+  }
+  ctx.program.callbackArgs.push(bare)
+  ctx.program.callbackFns.push(sig)
+  return type
 }
 
 /**
@@ -300,7 +501,8 @@ const paramList = (decl: Node): Node | null => {
  * class where the build hands out every layout -- is refused, since a host
  * could store or pass a tag no dispatcher's set holds. A compile-time
  * function parameter is bound at a call this compiler checked, so it is not
- * in scope.
+ * in scope, and neither is a `declare function`'s callback parameter, which
+ * C is given an address for (WP66 S6).
  */
 export const refuseHostReferences = (contexts: CheckContext[], mode: BuildMode): void => {
   const reached: i32[] = []
@@ -329,7 +531,10 @@ export const refuseHostReferences = (contexts: CheckContext[], mode: BuildMode):
       while (i < sig.paramTypes.length) {
         if (!sig.isCompileTime(i)) {
           const at = params !== null && i < params.children.length ? params.children[i] : sig.decl
-          if (holdsFnRef(table, sig.paramTypes[i])) {
+          // A `declare function`'s function-typed parameter is a C function
+          // pointer, given an address and never a tag (WP66 S6).
+          const callback = sig.foreign() && table.isFnRef(sig.paramTypes[i])
+          if (!callback && holdsFnRef(table, sig.paramTypes[i])) {
             ctx.error(at, hostReferenceMessage(`Parameter \`${sig.paramNames[i]}\` of \`${sig.sourceName}\``))
           }
           classesOf(table, sig.paramTypes[i], reached)

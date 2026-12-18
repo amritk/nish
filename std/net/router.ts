@@ -30,9 +30,9 @@
  * **A route with no parameter and no `*` is answered without the tree.** `add`
  * also files such a route under a hash of its method and path, in one more
  * flat array, and `match` looks there first, for a target no longer than the
- * longest such route: one pass over the path, at most `ROUTER_PROBES` slots,
- * and a byte comparison for a slot whose method and length agree. The
- * tree stays the definition: a literal is tried first at every segment, so
+ * longest such route: one pass over the path, 16 bytes at a time, at most
+ * `ROUTER_PROBES` slots, and a byte comparison for a slot whose method and
+ * length agree. The tree stays the definition: a literal is tried first at every segment, so
  * the route the exact table holds for a method and a path is the one the tree
  * would have reached, and anything the table does not hold falls through to
  * the tree unchanged. `matchTree` is the tree alone, for a test of exactly that.
@@ -75,6 +75,7 @@
  * Private helpers share the importing program's flat symbol namespace
  * (`docs/wp26-stdlib.md` §3e), which is why each one carries the module's name.
  */
+import { asU32x4, bitmask, eq, extract, loadU8x16, splatU8x16, u32x4, u8x16 } from "nish:simd"
 import { uncheckedGet, wrappingAdd } from "nish:unsafe"
 
 /** `add`: the pattern is empty, does not start with `/`, or misuses `:`, `*`, `%`, `?` or a byte outside `!` to `~`. */
@@ -640,10 +641,23 @@ export class Router {
     const pathStart: i32 = toI32(this.staticPaths.length)
     let hash: u32 = routerHashOf(methodId)
     if (params === 0) {
+      // The path's bytes as `staticRoute` reads them: the first, then each
+      // whole sixteen-byte block after it as four little-endian words, then
+      // the rest, each byte a word of its own.
+      const blocks: i32 = length - ((length - 1) & 15)
+      let word: u32 = 0
       for (let k: i32 = 0; k < length; k++) {
         const c: i32 = toI32(pattern.charCodeAt(k))
         this.staticPaths.push(toU8(c))
-        hash = routerHashWith(hash, c)
+        if (k === 0 || k >= blocks) {
+          hash = routerHashWord(hash, toU32(c))
+        } else {
+          word = word | (toU32(toU8(c)) << toU32(((k - 1) & 3) << 3))
+          if (((k - 1) & 3) === 3) {
+            hash = routerHashWord(hash, word)
+            word = 0
+          }
+        }
       }
     }
     const entry: RouterRoute = {
@@ -1147,11 +1161,13 @@ export class Router {
    * `ROUTER_NOT_FOUND` before any split.
    *
    * `match` calls this only for a target no longer than the longest static
-   * route. One pass hashes and splits the path; then at most `ROUTER_PROBES` slots are
-   * read, and a slot's path is compared only when its method and length
-   * agree. The hash picks the slot and decides nothing else: a route is
-   * answered for its method and its bytes. The cost is bounded by the longest static route's length,
-   * whatever the target and however many routes the table holds.
+   * route. One pass hashes and splits the path, 16 bytes at a time while a
+   * block ends inside it (`nish:simd`, each load inside the array) and a byte
+   * at a time for the rest; then at most `ROUTER_PROBES` slots are read, and a
+   * slot's path is compared only when its method and length agree. The hash picks the slot and
+   * decides nothing else: a route is answered for its method and its bytes.
+   * The cost is bounded by the longest static route's length, whatever the
+   * target and however many routes the table holds.
    */
   private staticRoute(target: u8[], tStart: i32, tEnd: i32): i32 {
     // Never true from `lookup`, and kept for the reason `descend`'s is. It
@@ -1159,9 +1175,6 @@ export class Router {
     if (tStart < 0 || tStart >= tEnd || tEnd > toI32(target.length)) {
       return ROUTER_NOT_FOUND
     }
-    // The first byte is the `/` `enter` found; each later one is hashed, and
-    // a `/` among them also closes a segment, as in `descend`.
-    let hash: u32 = routerHashWith(routerHashOf(this.wanted), 47)
     // `deepest` counts a route's segments, which the constructor caps at 512,
     // so this is never true; it is the bound the count below needs.
     const deepest: i32 = this.deepest
@@ -1169,21 +1182,63 @@ export class Router {
       return ROUTER_NONE
     }
     const keep: i32 = deepest + 1
+    // The first byte is the `/` `enter` found. After it, a block of sixteen
+    // bytes at a time while one ends inside the path: its `/` lanes close
+    // segments, as in `descend`, and its four little-endian words are hashed.
+    // A block holding a `?` is left to the loop after, which scans the rest.
+    let hash: u32 = routerHashWord(routerHashOf(this.wanted), toU32(47))
     let segments: i32 = 0
     let start: i32 = tStart + 1
-    let end: i32 = start
+    let block: i32 = start
+    // The last block start that ends inside the path; `block` starts past 0,
+    // so for a path of 16 bytes or fewer no block is read. The array's own
+    // bound repeats the entry test's `tEnd` one for the prover.
+    const lastBlock: i32 = tEnd > 16 ? tEnd - 16 : 0
+    while (block <= lastBlock && block <= toI32(target.length) - 16) {
+      const v: u8x16 = loadU8x16(target, block)
+      if (bitmask(eq(v, splatU8x16(63))) !== 0) {
+        break
+      }
+      let cuts: i32 = bitmask(eq(v, splatU8x16(47)))
+      // Each cut is a byte of its own in `target`, so the count stays far
+      // below the bound; the test is the proof its increment needs.
+      while (cuts > 0 && segments < 1073741823) {
+        const cut: i32 = block + (toI32(Math.ctz32(cuts)) & 15)
+        this.span(segments, keep, start, cut)
+        segments = segments + 1
+        start = cut + 1
+        cuts = cuts & (cuts - 1)
+      }
+      const words: u32x4 = asU32x4(v)
+      hash = routerHashWord(hash, extract(words, 0))
+      hash = routerHashWord(hash, extract(words, 1))
+      hash = routerHashWord(hash, extract(words, 2))
+      hash = routerHashWord(hash, extract(words, 3))
+      block += 16
+    }
+    // The rest a byte at a time, each hashed as a word of its own.
+    let end: i32 = block
     while (end < tEnd) {
       const c: i32 = toI32(target[end])
       if (c === 63) {
         break
       }
       if (c === 47) {
+        // Never true: each segment ends at a byte of its own in `target`.
+        // The test is the bound the count needs after the block loop.
+        if (segments > 1073741822) {
+          return ROUTER_NONE
+        }
         this.span(segments, keep, start, end)
         segments = segments + 1
         start = end + 1
       }
-      hash = routerHashWith(hash, c)
+      hash = routerHashWord(hash, toU32(c))
       end += 1
+    }
+    // Never true, for the reason the loop's test is.
+    if (segments > 1073741822) {
+      return ROUTER_NONE
     }
     this.span(segments, keep, start, end)
     this.segments = segments + 1
@@ -1403,12 +1458,14 @@ const routerMethodKey = (bytes: u8[], at: i32, length: i32): u64 => {
 }
 
 /**
- * `hash` with the path byte `byte` taken in, as FNV-1a takes one: an exclusive
- * or and a product with its 32-bit prime. `u32` arithmetic wraps.
+ * `hash` with the path word `word` taken in, as FNV-1a takes a byte: an
+ * exclusive or and a product with its 32-bit prime. A path is taken in as
+ * its first byte, the whole sixteen-byte blocks after it, each four
+ * little-endian words, then its other bytes, each a word of its own. `u32` arithmetic wraps.
  */
-const routerHashWith = (hash: u32, byte: i32): u32 => {
+const routerHashWord = (hash: u32, word: u32): u32 => {
   const prime: u32 = 16777619
-  return (hash ^ toU32(byte)) * prime
+  return (hash ^ word) * prime
 }
 
 /**

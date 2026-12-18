@@ -1320,6 +1320,56 @@ the cores on those rows (20.4 µs to 30.5 µs), the kernel's share of the
 accept path. Peak RSS is the sum over the workers: 4 MB at 1 core, 8 MB at 2,
 13 MB at 4 on plaintext.
 
+## A plain `serve` and `Router` app
+
+`bench/serve-plain/main.ts` is the app the user guide writes
+([async-server.md](../docs/guide/using-nish/async-server.md)): `routerChecked`
+with the default `RouterLimits`, `serve` with the default `ServeLimits` (so
+every request arms the 30 s deadline), and a handler that switches on
+`req.route`. `GET /hello` answers without suspending, and `GET /wait` answers
+after one `await sleep(0)`, so its task suspends once. It is the bench for a
+change to `serve` or `Router` that the TechEmpower entries in
+`bench/techempower/` would hide, because they use the explicit loop.
+
+```
+bash bench/serve-plain/run.sh --base <checkout of the base>/build/nish
+bash bench/serve-plain/run.sh --base build/nish          # the A-vs-A band
+```
+
+Each round runs base and then head on each path, with a fresh server each
+time pinned to CPU 0 and wrk (64 connections, 5 s after a 1 s warm-up) on
+the other CPUs. Peak RSS is `VmHWM` once wrk stops. After the rounds, each
+side runs once under callgrind while wrk runs for 10 s, and its instructions
+are divided by the responses wrk counted.
+
+WP49 stage 6, on an Intel Xeon Processor @ 2.10GHz with 4 CPUs, 5 rounds.
+Base is `main` at e0a77ddde; head is the branch commit 3052c8194 of the PR
+that adds this section, whose `bench/serve-plain/run.sh` printed both tables.
+That commit is on the PR's branch, which a squash merge drops: the squash
+commit `main` reaches also carries the `main` commits the branch merged
+after e0a77ddde, so it is not the tree measured, and the measured change is
+the PR's own diff from e0a77ddde to 3052c8194. Each cell
+is the median with its min–max spread under it:
+
+| path | | base | head | head vs base | A-vs-A |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `/hello` | req/s | 136,962<br>131,170–145,898 | 142,117<br>123,135–147,804 | +3.8% | +5.1% |
+| `/hello` | peak RSS KiB | 14,928<br>14,928–14,948 | 14,920<br>14,908–14,924 | −8 KiB | −4 KiB |
+| `/hello` | Ir per request | 7,054 | 6,833 | −221 | −1 |
+| `/wait` | req/s | 112,933<br>107,589–123,683 | 116,038<br>104,315–126,297 | +2.8% | +3.4% |
+| `/wait` | peak RSS KiB | 15,008<br>15,000–15,032 | 15,000<br>14,992–15,004 | −8 KiB | −8 KiB |
+| `/wait` | Ir per request | 7,937 | 7,997 | +60 | +0 |
+
+The A-vs-A column runs head against itself, and the second side read 3% to 5%
+faster there, so neither req/s change is outside the band. Peak RSS moves
+by 8 KiB on both paths, which is the A-vs-A run's own move on `/wait` and
+twice its 4 KiB on `/hello`: two pages, too few to read as a change. Instructions are the
+measured change. `/hello` costs 221 fewer per request (−3.1%), and `/wait`
+60 more (+0.8%). The stage starts a serve task inline and detaches it at its
+first suspend, so a handler that suspends pays for the detach once per
+request. It also changes how the router scans the path. This run measures
+those changes together and does not separate them.
+
 ## The HTTP/1.1 request parser
 
 `http1-parse/` times `nish/net/http1-codec`'s `Http1Parser` in nanoseconds a
@@ -2611,6 +2661,27 @@ ns per call.
   6 instructions a cycle on both sides, so the core runs faster than that.
   Compare the fractions, not cycles. Both binaries are stripped, so callgrind
   cannot say which functions the extra instructions are in.
+
+### Instructions a call
+
+`--instructions` times nothing. It runs `feed` and `feed-cursor-walk` under
+cachegrind at 100 and 1,100 calls on every side that runs them except the
+copy and `twin.rs`, and prints the difference over 1,000 calls, so start-up,
+the open and the read transaction cancel. Each run is checked against the
+build's own output at the same count first. `feed` is counted on the build,
+`twin.c` and the THREADSAFE=2 pair; `feed-cursor-walk` on the build and the
+cursor twins. With `--base REV` it also counts `main.ts` built on REV's
+`std/` and `runtime/`, and leaves out the THREADSAFE=2 pair.
+
+```bash
+node bench/sqlite/run.mjs --instructions [--base REV] [--only feed,feed-cursor-walk]
+```
+
+The adapter reads a row's integer and UTF-8 text columns from SQLite's own
+`Mem` with no `sqlite3_column_*` call. This cut `feed`'s overhead over
+`twin.c` from 8,767 to 2,607 instructions a call. The figures, the timed
+rounds and the two cuts that were tried and dropped are in
+[docs/BENCHMARKS.md](../docs/BENCHMARKS.md#nishsqlites-column-reads-with-no-sqlite-call).
 
 ### Variants: PGO and the CPU level
 

@@ -1,0 +1,7 @@
+{
+  "name": "bench-c-callback",
+  "private": true,
+  "nish": {
+    "link": { "sources": ["twin.c", "sink.c"] }
+  }
+}

@@ -1,0 +1,1 @@
+main.ts:4:13: error: Cannot infer the result of this arrow, whose body is a block: annotate its return type, or store the arrow where a function type is written

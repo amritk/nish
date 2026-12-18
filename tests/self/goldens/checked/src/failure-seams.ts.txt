@@ -56,7 +56,7 @@ function genericSeam(name: string): i32 -> @genericSeam
 function failureSeamOf(program: CheckedProgram, sig: FunctionSig): i32 -> @failureSeamOf [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: genericSeam isFailureModule nish_str_eq
-  pointer program: size=936 writesThrough=false captured=false
+  pointer program: size=968 writesThrough=false captured=false
   pointer sig: size=336 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 instance: Instantiation | null (const)

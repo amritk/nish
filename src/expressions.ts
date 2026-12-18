@@ -107,7 +107,8 @@ import {
   opaqueReferenceMessage,
   outerReference,
   refuseNullableCall,
-  refuseValueArrow,
+  checkValueArrow,
+  checkCallbackArgument,
 } from "./fnrefs"
 import { ParentTable } from "./parents"
 import { cArrayField, isOptionalChain, unwrapParens } from "./emit-util"
@@ -995,10 +996,10 @@ const computeType = (ctx: CheckContext, expr: Node, scope: Scope, want: i32): i3
       }
       return checkObjectLiteral(ctx, expr, scope, want)
     case NodeKind.Arrow:
-      // WP29: an arrow is legal as the argument for a function-typed
-      // parameter, which `checkGenericCall` resolves without coming here.
-      refuseValueArrow(ctx, expr, scope)
-      return T_ERROR
+      // WP29: an arrow given for a function-typed parameter of a template
+      // is resolved by `checkGenericCall` without coming here; anywhere else
+      // it is a function reference (WP51 stage 3).
+      return checkValueArrow(ctx, expr, scope, want)
     case NodeKind.Super:
       // WP25. Every spelling of `super` lands here -- `super(...)` and
       // `super.m()` are routed through the callee and the receiver -- so the
@@ -4467,7 +4468,10 @@ const checkCall = (ctx: CheckContext, expr: Node, outer: Scope, want: i32): i32 
       // WP27 S4.1: C borrows a nested layout field by its interior address.
       ctx.embeddedRead = unwrapParens(arg).id
     }
-    const got = checkExpression(ctx, arg, scope, fit.paramTypes[i])
+    const got =
+      foreign && i < fit.paramTypes.length && ctx.table.isFnRef(fit.paramTypes[i])
+        ? checkCallbackArgument(ctx, arg, scope, fit.paramTypes[i], sig.name)
+        : checkExpression(ctx, arg, scope, fit.paramTypes[i])
     ctx.embeddedRead = -1
     gotTypes.push(got)
     const refused = refuseForeignNullable(ctx, fit, i, arg, got, sig.name)
@@ -4582,7 +4586,10 @@ const checkDirectCall = (
   let i = 0
   while (i < args.children.length && i < arity) {
     const want = sig.paramTypes[i]
-    const got = checkExpression(ctx, args.children[i], scope, want)
+    const got =
+      sig.foreign() && ctx.table.isFnRef(want)
+        ? checkCallbackArgument(ctx, args.children[i], scope, want, shown)
+        : checkExpression(ctx, args.children[i], scope, want)
     refuseForeignNullable(ctx, sig, i, args.children[i], got, shown)
     if (bad < 0 && got !== T_ERROR && !ctx.table.assignable(got, want)) {
       bad = i

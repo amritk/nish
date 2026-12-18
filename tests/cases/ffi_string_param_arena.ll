@@ -2,24 +2,105 @@
 
 @.str.0 = private unnamed_addr constant { i64, [4 x i8] } { i64 3, [4 x i8] c"id-\00" }, align 8
 @.str.1 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"-end\00" }, align 8
-@.str.2 = private unnamed_addr constant { i64, [2 x i8] } { i64 1, [2 x i8] c"\00\00" }, align 8
-@.str.3 = private unnamed_addr constant { i64, [89 x i8] } { i64 88, [89 x i8] c"`remember`: argument 1 (s) holds a NUL byte, which C would read as the end of the string\00" }, align 8
-@.str.4 = private unnamed_addr constant { i64, [17 x i8] } { i64 16, [17 x i8] c"xxxxxxxxxxxxxxxx\00" }, align 8
-@.str.5 = private unnamed_addr constant { i64, [87 x i8] } { i64 86, [87 x i8] c"`isNull`: argument 1 (s) holds a NUL byte, which C would read as the end of the string\00" }, align 8
+@.str.2 = private unnamed_addr constant { i64, [89 x i8] } { i64 88, [89 x i8] c"`remember`: argument 1 (s) holds a NUL byte, which C would read as the end of the string\00" }, align 8
+@.str.3 = private unnamed_addr constant { i64, [17 x i8] } { i64 16, [17 x i8] c"xxxxxxxxxxxxxxxx\00" }, align 8
+@.str.4 = private unnamed_addr constant { i64, [87 x i8] } { i64 86, [87 x i8] c"`isNull`: argument 1 (s) holds a NUL byte, which C would read as the end of the string\00" }, align 8
 @nish_arena = external global %struct.nish_arena, align 8
 
 declare i32 @remember(i8*)
 declare i32 @isNull(i8*)
+declare i8* @strchr(i8*, i32)
 declare noundef i64 @nish_arena_mark() #1
 declare void @nish_arena_release(i64 noundef) #1
 declare noundef nonnull align 8 i8* @nish_arena_keep(i64 noundef, i8* noundef nonnull align 8) #1
 declare noalias noundef nonnull align 8 i8* @nish_str_concat(i8* noundef nonnull readonly align 8 nocapture, i8* noundef nonnull readonly align 8 nocapture) #0
-declare i64 @nish_str_index_of(i8* noundef nonnull readonly align 8 nocapture, i8* noundef nonnull readonly align 8 nocapture) #2
 declare noalias noundef nonnull align 8 i8* @nish_str_from_i32(i32 noundef) #1
-declare void @nish_panic(i8* noundef nonnull readonly align 8 nocapture) #3
-declare extern_weak void @nish_panic_overflow(i32 noundef) #3
-declare { i32, i1 } @llvm.sadd.with.overflow.i32(i32, i32) #4
-declare { i32, i1 } @llvm.smul.with.overflow.i32(i32, i32) #4
+declare void @nish_panic(i8* noundef nonnull readonly align 8 nocapture) #2
+declare extern_weak void @nish_panic_overflow(i32 noundef) #2
+declare { i32, i1 } @llvm.sadd.with.overflow.i32(i32, i32) #3
+declare { i32, i1 } @llvm.smul.with.overflow.i32(i32, i32) #3
+
+define private i1 @nish.ffi.nul(i8* %p, i64 %n) {
+entry:
+  %short = icmp ult i64 %n, 32
+  br i1 %short, label %small, label %libc
+
+libc:
+  %nul = call i8* @strchr(i8* %p, i32 0)
+  %end = getelementptr inbounds i8, i8* %p, i64 %n
+  %early = icmp ne i8* %nul, %end
+  ret i1 %early
+
+small:
+  %tiny = icmp ult i64 %n, 8
+  br i1 %tiny, label %byte, label %two
+
+two:
+  %last = sub i64 %n, 8
+  %ap = getelementptr inbounds i8, i8* %p, i64 0
+  %aq = bitcast i8* %ap to i64*
+  %a = load i64, i64* %aq, align 1
+  %aless = sub i64 %a, 72340172838076673
+  %aflip = xor i64 %a, -1
+  %aboth = and i64 %aless, %aflip
+  %am = and i64 %aboth, -9187201950435737472
+  %zp = getelementptr inbounds i8, i8* %p, i64 %last
+  %zq = bitcast i8* %zp to i64*
+  %z = load i64, i64* %zq, align 1
+  %zless = sub i64 %z, 72340172838076673
+  %zflip = xor i64 %z, -1
+  %zboth = and i64 %zless, %zflip
+  %zm = and i64 %zboth, -9187201950435737472
+  %az = or i64 %am, %zm
+  %wide = icmp ugt i64 %n, 16
+  br i1 %wide, label %four, label %two.done
+
+two.done:
+  %twohit = icmp ne i64 %az, 0
+  ret i1 %twohit
+
+four:
+  %mid = sub i64 %n, 16
+  %w8p = getelementptr inbounds i8, i8* %p, i64 8
+  %bq = bitcast i8* %w8p to i64*
+  %b = load i64, i64* %bq, align 1
+  %bless = sub i64 %b, 72340172838076673
+  %bflip = xor i64 %b, -1
+  %bboth = and i64 %bless, %bflip
+  %bm = and i64 %bboth, -9187201950435737472
+  %yp = getelementptr inbounds i8, i8* %p, i64 %mid
+  %yq = bitcast i8* %yp to i64*
+  %y = load i64, i64* %yq, align 1
+  %yless = sub i64 %y, 72340172838076673
+  %yflip = xor i64 %y, -1
+  %yboth = and i64 %yless, %yflip
+  %ym = and i64 %yboth, -9187201950435737472
+  %by = or i64 %bm, %ym
+  %all = or i64 %az, %by
+  %fourhit = icmp ne i64 %all, 0
+  ret i1 %fourhit
+
+byte:
+  %j = phi i64 [ 0, %small ], [ %jnext, %bytenext ]
+  %bmore = icmp ult i64 %j, %n
+  br i1 %bmore, label %byteload, label %clean
+
+byteload:
+  %byp = getelementptr inbounds i8, i8* %p, i64 %j
+  %byv = load i8, i8* %byp, align 1
+  %jnext = add i64 %j, 1
+  %bzero = icmp eq i8 %byv, 0
+  br i1 %bzero, label %found, label %bytenext
+
+bytenext:
+  br label %byte
+
+found:
+  ret i1 true
+
+clean:
+  ret i1 false
+}
 
 define internal noundef nonnull align 8 i8* @digits(i32 noundef %n) #0 {
 entry:
@@ -55,19 +136,21 @@ entry:
   %4 = call i8* @nish_str_concat(i8* %3, i8* bitcast ({ i64, [5 x i8] }* @.str.1 to i8*))
   store i8* %4, i8** %label.addr, align 8
   %5 = load i8*, i8** %label.addr, align 8
-  %6 = call i64 @nish_str_index_of(i8* %5, i8* bitcast ({ i64, [2 x i8] }* @.str.2 to i8*))
-  %7 = icmp sge i64 %6, 0
-  br i1 %7, label %ffi.nul, label %ffi.ok
+  %6 = getelementptr inbounds i8, i8* %5, i64 8
+  %7 = bitcast i8* %5 to i64*
+  %8 = load i64, i64* %7, align 8
+  %9 = call i1 @nish.ffi.nul(i8* %6, i64 %8)
+  br i1 %9, label %ffi.nul, label %ffi.ok
 
 ffi.nul:
-  call void @nish_panic(i8* bitcast ({ i64, [89 x i8] }* @.str.3 to i8*))
+  call void @nish_panic(i8* bitcast ({ i64, [89 x i8] }* @.str.2 to i8*))
   unreachable
 
 ffi.ok:
-  %8 = getelementptr inbounds i8, i8* %5, i64 8
-  %9 = call i32 @remember(i8* %8)
+  %10 = getelementptr inbounds i8, i8* %5, i64 8
+  %11 = call i32 @remember(i8* %10)
   call void @nish_arena_release(i64 %arena.mark)
-  ret i32 %9
+  ret i32 %11
 }
 
 define internal noundef i32 @churn(i32 noundef %n) #0 {
@@ -94,7 +177,7 @@ for.body:
   %7 = call i64 @nish_arena_mark()
   %8 = call i8* @digits(i32 %6)
   %9 = call i8* @nish_arena_keep(i64 %7, i8* %8)
-  %10 = call i8* @nish_str_concat(i8* bitcast ({ i64, [17 x i8] }* @.str.4 to i8*), i8* %9)
+  %10 = call i8* @nish_str_concat(i8* bitcast ({ i64, [17 x i8] }* @.str.3 to i8*), i8* %9)
   store i8* %10, i8** %noise.addr, align 8
   %11 = load i32, i32* %total.addr, align 4
   %12 = load i8*, i8** %noise.addr, align 8
@@ -175,85 +258,89 @@ entry:
   br i1 %2, label %ffi.join, label %ffi.some
 
 ffi.some:
-  %3 = call i64 @nish_str_index_of(i8* %1, i8* bitcast ({ i64, [2 x i8] }* @.str.2 to i8*))
-  %4 = icmp sge i64 %3, 0
-  br i1 %4, label %ffi.nul, label %ffi.ok
+  %3 = getelementptr inbounds i8, i8* %1, i64 8
+  %4 = bitcast i8* %1 to i64*
+  %5 = load i64, i64* %4, align 8
+  %6 = call i1 @nish.ffi.nul(i8* %3, i64 %5)
+  br i1 %6, label %ffi.nul, label %ffi.ok
 
 ffi.nul:
-  call void @nish_panic(i8* bitcast ({ i64, [87 x i8] }* @.str.5 to i8*))
+  call void @nish_panic(i8* bitcast ({ i64, [87 x i8] }* @.str.4 to i8*))
   unreachable
 
 ffi.ok:
-  %5 = getelementptr inbounds i8, i8* %1, i64 8
+  %7 = getelementptr inbounds i8, i8* %1, i64 8
   br label %ffi.join
 
 ffi.join:
-  %6 = phi i8* [ null, %entry ], [ %5, %ffi.ok ]
-  %7 = call i32 @isNull(i8* %6)
-  store i32 %7, i32* %absent.addr, align 4
-  %8 = call { i32, i1 } @llvm.smul.with.overflow.i32(i32 %n, i32 10)
-  %9 = extractvalue { i32, i1 } %8, 0
-  %10 = extractvalue { i32, i1 } %8, 1
-  br i1 %10, label %ovf.fail, label %ovf.ok
+  %8 = phi i8* [ null, %entry ], [ %7, %ffi.ok ]
+  %9 = call i32 @isNull(i8* %8)
+  store i32 %9, i32* %absent.addr, align 4
+  %10 = call { i32, i1 } @llvm.smul.with.overflow.i32(i32 %n, i32 10)
+  %11 = extractvalue { i32, i1 } %10, 0
+  %12 = extractvalue { i32, i1 } %10, 1
+  br i1 %12, label %ovf.fail, label %ovf.ok
 
 ovf.ok:
-  %11 = call i8* @maybe(i32 %9)
-  %12 = icmp eq i8* %11, null
-  br i1 %12, label %ffi.join.1, label %ffi.some.1
+  %13 = call i8* @maybe(i32 %11)
+  %14 = icmp eq i8* %13, null
+  br i1 %14, label %ffi.join.1, label %ffi.some.1
 
 ffi.some.1:
-  %13 = call i64 @nish_str_index_of(i8* %11, i8* bitcast ({ i64, [2 x i8] }* @.str.2 to i8*))
-  %14 = icmp sge i64 %13, 0
-  br i1 %14, label %ffi.nul.1, label %ffi.ok.1
+  %15 = getelementptr inbounds i8, i8* %13, i64 8
+  %16 = bitcast i8* %13 to i64*
+  %17 = load i64, i64* %16, align 8
+  %18 = call i1 @nish.ffi.nul(i8* %15, i64 %17)
+  br i1 %18, label %ffi.nul.1, label %ffi.ok.1
 
 ffi.nul.1:
-  call void @nish_panic(i8* bitcast ({ i64, [87 x i8] }* @.str.5 to i8*))
+  call void @nish_panic(i8* bitcast ({ i64, [87 x i8] }* @.str.4 to i8*))
   unreachable
 
 ffi.ok.1:
-  %15 = getelementptr inbounds i8, i8* %11, i64 8
+  %19 = getelementptr inbounds i8, i8* %13, i64 8
   br label %ffi.join.1
 
 ffi.join.1:
-  %16 = phi i8* [ null, %ovf.ok ], [ %15, %ffi.ok.1 ]
-  %17 = call i32 @isNull(i8* %16)
-  store i32 %17, i32* %present.addr, align 4
-  %18 = load i32, i32* %read.addr, align 4
-  %19 = call i32 @churn(i32 64)
-  %20 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %18, i32 %19)
-  %21 = extractvalue { i32, i1 } %20, 0
-  %22 = extractvalue { i32, i1 } %20, 1
-  br i1 %22, label %ovf.fail, label %ovf.ok.1
-
-ovf.ok.1:
-  %23 = load i32, i32* %absent.addr, align 4
-  %24 = call { i32, i1 } @llvm.smul.with.overflow.i32(i32 %23, i32 1000)
+  %20 = phi i8* [ null, %ovf.ok ], [ %19, %ffi.ok.1 ]
+  %21 = call i32 @isNull(i8* %20)
+  store i32 %21, i32* %present.addr, align 4
+  %22 = load i32, i32* %read.addr, align 4
+  %23 = call i32 @churn(i32 64)
+  %24 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %22, i32 %23)
   %25 = extractvalue { i32, i1 } %24, 0
   %26 = extractvalue { i32, i1 } %24, 1
-  br i1 %26, label %ovf.fail, label %ovf.ok.2
+  br i1 %26, label %ovf.fail, label %ovf.ok.1
+
+ovf.ok.1:
+  %27 = load i32, i32* %absent.addr, align 4
+  %28 = call { i32, i1 } @llvm.smul.with.overflow.i32(i32 %27, i32 1000)
+  %29 = extractvalue { i32, i1 } %28, 0
+  %30 = extractvalue { i32, i1 } %28, 1
+  br i1 %30, label %ovf.fail, label %ovf.ok.2
 
 ovf.ok.2:
-  %27 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %21, i32 %25)
-  %28 = extractvalue { i32, i1 } %27, 0
-  %29 = extractvalue { i32, i1 } %27, 1
-  br i1 %29, label %ovf.fail, label %ovf.ok.3
-
-ovf.ok.3:
-  %30 = load i32, i32* %present.addr, align 4
-  %31 = call { i32, i1 } @llvm.smul.with.overflow.i32(i32 %30, i32 100)
+  %31 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %25, i32 %29)
   %32 = extractvalue { i32, i1 } %31, 0
   %33 = extractvalue { i32, i1 } %31, 1
-  br i1 %33, label %ovf.fail, label %ovf.ok.4
+  br i1 %33, label %ovf.fail, label %ovf.ok.3
+
+ovf.ok.3:
+  %34 = load i32, i32* %present.addr, align 4
+  %35 = call { i32, i1 } @llvm.smul.with.overflow.i32(i32 %34, i32 100)
+  %36 = extractvalue { i32, i1 } %35, 0
+  %37 = extractvalue { i32, i1 } %35, 1
+  br i1 %37, label %ovf.fail, label %ovf.ok.4
 
 ovf.ok.4:
-  %34 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %28, i32 %32)
-  %35 = extractvalue { i32, i1 } %34, 0
-  %36 = extractvalue { i32, i1 } %34, 1
-  br i1 %36, label %ovf.fail, label %ovf.ok.5
+  %38 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %32, i32 %36)
+  %39 = extractvalue { i32, i1 } %38, 0
+  %40 = extractvalue { i32, i1 } %38, 1
+  br i1 %40, label %ovf.fail, label %ovf.ok.5
 
 ovf.ok.5:
   call void @nish_arena_release(i64 %arena.mark)
-  ret i32 %35
+  ret i32 %39
 
 ovf.fail:
   %ovf.op = phi i32 [ 2, %ffi.join ], [ 0, %ffi.join.1 ], [ 2, %ovf.ok.1 ], [ 0, %ovf.ok.2 ], [ 2, %ovf.ok.3 ], [ 0, %ovf.ok.4 ]
@@ -263,9 +350,8 @@ ovf.fail:
 
 attributes #0 = { nounwind "probe-stack"="inline-asm" }
 attributes #1 = { nounwind willreturn "probe-stack"="inline-asm" }
-attributes #2 = { nounwind willreturn memory(argmem: read) "probe-stack"="inline-asm" }
-attributes #3 = { nounwind noreturn cold "probe-stack"="inline-asm" }
-attributes #4 = { nounwind willreturn readnone "probe-stack"="inline-asm" }
+attributes #2 = { nounwind noreturn cold "probe-stack"="inline-asm" }
+attributes #3 = { nounwind willreturn readnone "probe-stack"="inline-asm" }
 
 !llvm.module.flags = !{!0, !1, !2, !3, !4}
 !0 = !{i32 8, !"cf-protection-branch", i32 1}

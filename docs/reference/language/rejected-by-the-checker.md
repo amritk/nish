@@ -53,11 +53,10 @@ messages are exact for the cases cited; other entries quote the checker
 - **an arrow inside another arrow that reads the function's locals**:
   `` The arrow reads `k` from outside the arrow it is written in: ... ``
   (`reject_fnarg_capture_nested`)
-- **an arrow anywhere but as a function argument or a top-level `const`**:
-  `` an arrow in value position is not yet a function reference: declare it as a top-level function and name it ``
-  (`reject_fnarg_arrow_value`), or, when it captures,
+- **an arrow that captures, anywhere but as a function argument**:
   `` this arrow captures `k`: a function reference names a top-level function and carries no environment ``
-  (`reject_arrow_as_value`, `reject_fnref_capture`)
+  (`reject_arrow_as_value`, `reject_fnref_capture`); one that captures nothing
+  is a [function reference](declarations.md#function-references)
 - **a function type written inline on a parameter of a method, a constructor
   or a function type**:
   `` `f` cannot have a function type here: ... `` (`reject_fnarg_method`,

@@ -200,6 +200,21 @@ const reads = (t: Suite, db: Database): void => {
   const name = q.columnText(1);
   t.eqStr("columnText", name === null ? "<null>" : name, "ada");
   t.ok("columnText: NULL is null", q.columnText(3) === null);
+  // The adapter answers an integer, UTF-8 text and NULL from the row itself
+  // and gives every other read to SQLite to convert: these reach both.
+  t.eqI64("columnI64: a REAL converts", q.columnI64(2), toI64(1));
+  t.eqI64("columnI64: TEXT converts", q.columnI64(1), toI64(0));
+  t.eqI64("columnI64: NULL is 0", q.columnI64(3), toI64(0));
+  buf[0] = 7;
+  const none = q.columnInto(3, buf, 0);
+  t.ok("columnInto: NULL answers 0", none.isOk() && none.value === 0);
+  t.eqI32("columnInto: and writes nothing", toI32(buf[0]), 7);
+  const id = q.columnInto(0, buf, 0);
+  t.ok("columnInto: an INTEGER as its text", id.isOk() && id.value === 1);
+  t.eqStr("columnInto: its digits", String.fromBytes(buf, 0, 1), "1");
+  const real = q.columnInto(2, buf, 0);
+  t.ok("columnInto: a REAL as its text", real.isOk() && real.value === 3);
+  t.eqStr("columnInto: its digits", String.fromBytes(buf, 0, 3), "1.5");
   const got = q.columnInto(1, buf, 2);
   t.ok("columnInto: text", got.isOk() && got.value === 3);
   t.eqStr("columnInto: the bytes", String.fromBytes(buf, 2, 5), "ada");
@@ -394,6 +409,28 @@ const flat = (t: Suite, db: Database): void => {
   t.ok("finalize: 100,000 rows", q.finalize().isOk());
 };
 
+// A UTF-16 database keeps its text as UTF-16, which the adapter leaves to
+// SQLite to convert: columnInto copies the UTF-8 bytes, never the stored ones.
+const utf16 = (t: Suite): void => {
+  const opened = openDatabase(":memory:", OPEN_READWRITE | OPEN_CREATE);
+  if (opened.isErr()) {
+    t.fail("open: a UTF-16 database", opened.error.message);
+    return;
+  }
+  const db = opened.value;
+  t.ok("pragma: encoding UTF-16le", db.exec("PRAGMA encoding = 'UTF-16le'").isOk());
+  t.ok("exec: a UTF-16 table", db.exec("CREATE TABLE w (s TEXT); INSERT INTO w VALUES ('h\u00e9')").isOk());
+  const q = db.prepare("SELECT s FROM w").expect("prepare a UTF-16 read");
+  const row = q.step();
+  t.ok("step: a UTF-16 row", row.isOk() && row.value);
+  const buf: u8[] = [0, 0, 0, 0, 0, 0];
+  const got = q.columnInto(0, buf, 0);
+  t.ok("columnInto: UTF-16 text answers its UTF-8 length", got.isOk() && got.value === 3);
+  t.eqStr("columnInto: its UTF-8 bytes", String.fromBytes(buf, 0, 3), "h\u00e9");
+  t.ok("finalize: the UTF-16 read", q.finalize().isOk());
+  t.ok("close: the UTF-16 database", db.close().isOk());
+};
+
 export const main = (): i32 => {
   const t = new Suite("std_sqlite");
   opens(t);
@@ -409,5 +446,6 @@ export const main = (): i32 => {
   execs(t, db);
   binds(t, db);
   reads(t, db);
+  utf16(t);
   return t.done();
 };

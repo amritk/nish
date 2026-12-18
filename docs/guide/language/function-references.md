@@ -3,8 +3,9 @@
 A top-level function is a value: you can keep one in a variable, a field or
 an array, return it from a function, pass it on, call it later and compare
 two of them. Such a value is a **function reference**. It names a function
-you declared at the top level of a module and nothing more, so it carries no
-captured variables. The normative rules are in the reference's
+you declared at the top level of a module, or an arrow that reads nothing of
+the function it is written in, and nothing more, so it carries no captured
+variables. The normative rules are in the reference's
 [Function references](../../reference/language/declarations.md#function-references)
 section.
 
@@ -112,10 +113,9 @@ and naming one where a value is expected is an error:
   `(x: i32, y?: i32) => i32` (`NL2729`): a call through a reference passes
   every parameter;
 - a **method**, `c.step`, which needs its object (`NL2732`);
-- an **arrow written inside a function**. One that reads a variable of the
-  function around it would need to carry that variable with it, which a
-  reference cannot (`NL2731`); one that reads nothing is refused too
-  (`NL2336`): declare it at the top level and name it.
+- an **arrow written inside a function that reads a variable of the
+  function around it**: the reference would need to carry that variable
+  with it, which it cannot (`NL2731`).
 
 <!-- nish:err NL2731 -->
 ```ts
@@ -129,6 +129,58 @@ export const main = (): i32 => {
 Pass `k` as an argument instead, or, when the function is only handed to
 another function, write the arrow at that call; there it may read `k`
 ([Passing a function to a function](functions.md#passing-a-function-to-a-function)).
+
+## An arrow as a reference
+
+An arrow written inside a function that reads none of its variables is a
+reference too: the compiler turns it into a top-level function of its own
+and the reference names that. Keep it in a variable, a field or an array,
+return it, or pass it on, as you would a named function. Its parameter types
+come from the arrow, or from the function type written where you store it:
+
+<!-- nish:ok -->
+```ts
+type Op = (x: i32) => i32;
+
+const double = (x: i32): i32 => x * 2;
+
+const pick = (big: boolean): Op => big ? double : (x: i32): i32 => x | 1;
+
+export const main = (): i32 => {
+  let f: Op = (x) => x >> 1;
+  console.log(`${f(10)}`);              // 5
+  f = pick(false);
+  console.log(`${f(10)}`);              // 11
+  const ops: Op[] = [double, (x) => x & 7];
+  console.log(`${ops[1](13)}`);         // 5
+  return 0;
+};
+```
+
+An arrow stored with no function type written needs its parameter types
+annotated, and its return type too when its body is a block (`NL2874`). An
+arrow in a generic function's body would be a different function for each type
+it is called with, so it is refused there (`NL2876`); declare it as a top-level
+function and name it.
+
+In JavaScript each time an arrow is evaluated it makes a new function, so two
+of them are never `===`. Here an arrow is one function however many times it
+runs, so a comparison that might see the same arrow on both sides is refused
+(`NL2875`); compare against a named function instead:
+
+<!-- nish:err NL2875 -->
+```ts
+type Op = (x: i32) => i32;
+
+const make = (): Op => (x: i32): i32 => x + 1;
+
+export const main = (): i32 => {
+  const a = make();
+  const b = make();
+  console.log(`${a === b}`);
+  return 0;
+};
+```
 
 ## What a reference does
 
@@ -332,8 +384,16 @@ export const main = (): i32 => {
 
 A type parameter the function type never uses, as `T` in
 `type Tagged<C, T> = (ctx: C) => i32`, cannot be worked out from the
-function you pass, and the call is refused with `Cannot infer`: give every
-type parameter a place in the function type. A generic alias of anything but a function type, such as
+function you pass. Annotating the argument through the alias does not help,
+because the alias only renames its function type. The call is refused, and
+the message names the parameter:
+
+```log
+Cannot infer `T` for `tagged`: `T` appears nowhere in the function type of the alias `Tagged<C, T>`; give it a place there or drop the parameter
+```
+
+Give every type parameter a place in the function type, or drop the ones it
+does not use. A generic alias of anything but a function type, such as
 `type Pair<T> = [T, T]`, is still refused (`NL1054`): use a generic class.
 
 ## Calls through a reference

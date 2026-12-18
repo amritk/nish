@@ -296,10 +296,10 @@ declared in C (NL2728), takes no rest parameter (NL2729), and whose arrow
 captures nothing (NL2731); an
 optional hook is a field typed `Hook | null`, which a class field may be but
 module storage may not (NL2686, `reject_fnref_storage_nullable`); a module
-constant may not hold a reference at all. An arrow bound to a local is a value, which
-WP51's first stage does not lift: even one capturing nothing is refused
-today (NL2336, `reject_fnarg_arrow_value`); lifting it waits on WP51 S3.
-That, and the browser's need to
+constant may not hold a reference at all. An arrow bound to a local that captures
+nothing is a reference since WP51 stage 3, lifted to a generated top-level
+function (`fnref_arrow_local`); one that captures stays refused (NL2731).
+The module-constant rule, and the browser's need to
 call them by export name, is why the hooks above are top-level `const`s.
 The settings are an `App` built by its constructor and set field by field,
 not an object literal, because a literal must set every field (optional

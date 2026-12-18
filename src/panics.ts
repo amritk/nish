@@ -186,6 +186,15 @@ const PANIC_THREAD_STACK: i32 = 24
  */
 export const PANIC_MAP_SEED: i32 = 27
 
+/**
+ * WP66 S6: a top-level function handed to a `declare function` as a C
+ * callback. Its C entry (`callbackEntry` in `src/emit-fnrefs.ts`) panics when
+ * C calls it on a thread other than the registering one, or after the
+ * registering call returned. When and where C calls a function pointer is
+ * not something the compiler can see, so every such argument holds the site.
+ */
+export const PANIC_FFI_CALLBACK: i32 = 28
+
 /** The name a kind is written as in `--emit-panics`. */
 const panicKindName = (kind: i32): string => {
   switch (kind) {
@@ -236,6 +245,8 @@ const panicKindName = (kind: i32): string => {
       return "thread-stack"
     case PANIC_MAP_SEED:
       return "map-seed"
+    case PANIC_FFI_CALLBACK:
+      return "ffi-callback"
     default:
       return "oom"
   }
@@ -1525,6 +1536,12 @@ const siteAdvice = (program: CheckedProgram, table: TypeTable, site: PanicSite):
         "declare the result `string | null` and narrow it with `!== null`, which needs no check"
       )
     }
+    case PANIC_FFI_CALLBACK:
+      return (
+        "a callback panics when C calls it on another thread or after the call that registered it returned, " +
+        "and no proof removes that check: " +
+        OUT_OF_SCOPE
+      )
     case PANIC_FFI_LENGTH:
       return (
         "a C function reads or writes as many bytes of the buffer as the count says, so a count larger than " +

@@ -1,0 +1,7 @@
+{
+  "name": "c-callback-sqlite",
+  "private": true,
+  "nish": {
+    "link": { "sources": ["c/open.c"] }
+  }
+}

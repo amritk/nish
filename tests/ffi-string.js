@@ -60,6 +60,7 @@ export const runFfiStringChecks = ({ only, check, shown, nish, root, buildDir })
       lit.report !== null &&
         fnSites(lit.report, "main").every((p) => p.kind !== "ffi-nul") &&
         !irOf(literal).includes("@nish_str_index_of(") &&
+        !irOf(literal).includes("@nish.ffi.nul(") &&
         /= getelementptr inbounds i8, i8\* bitcast \(\{ i64, \[6 x i8\] \}\* @\.str\.\d+ to i8\*\), i64 8\n\s+%\d+ = call i32 @puts\(/.test(
           irOf(literal)
         ),
@@ -146,7 +147,7 @@ export const runFfiStringChecks = ({ only, check, shown, nish, root, buildDir })
         "",
         "export const main = (): i32 => {",
         "  const m = new Mutex<Counter>(new Counter());",
-        `  const name: string = "n" + \`\${toI32(Date.now()) % 10}\`;`,
+        '  const name: string = Date.now() > 0 ? "n" : "n\\0";',
         "  {",
         "    using g = m.lock();",
         "    g.value.n = toI32(strlen(name));",
@@ -391,12 +392,17 @@ export const runFfiStringChecks = ({ only, check, shown, nish, root, buildDir })
       ownedSites.report === null ? shown(ownedSites.r) : JSON.stringify(ownedSites.report)
     )
     check(
-      "ffi_owned_string: a literal `null` for a `CPtr | null` parameter is `i8* null`, and the copy is `@nish.ffi.str` behind a `NULL` test",
+      "ffi_owned_string: a literal `null` for a `CPtr | null` parameter is `i8* null`, and the copy is `@nish.ffi.str` behind a `NULL` test: one `@strchr` for the terminator and `@nish_str_new`",
       /call i8\* @realpath\(i8\* %\d+, i8\* null\)/.test(irOf(owned)) &&
         /icmp eq i8\* %\d+, null\n\s+br i1 %\d+, label %ffi\.null\d*, label %ffi\.copy\d*/.test(
           irOf(owned)
         ) &&
-        /call i8\* @nish\.ffi\.str\(i8\* %\d+\)/.test(irOf(owned)),
+        /call i8\* @nish\.ffi\.str\(i8\* %\d+\)/.test(irOf(owned)) &&
+        /define private i8\* @nish\.ffi\.str\(i8\* %p\) \{\nentry:\n\s+%nul = call i8\* @strchr\(i8\* %p, i32 0\)\n(?:.*\n){3}\s+%s = call i8\* @nish_str_new\(i8\* %p, i64 %n\)\n/.test(
+          irOf(owned)
+        ) &&
+        !irOf(owned).includes("@strlen(") &&
+        !irOf(owned).includes("@memchr("),
       irOf(owned)
     )
     const ownedDenyPanics = compileFfi(owned, ["--deny-panics"])
@@ -588,6 +594,130 @@ export const runFfiStringChecks = ({ only, check, shown, nish, root, buildDir })
       "ffi_string: C string results through a function parameter are copied and survive churn",
       passedRun.status === 0 && passedRun.stdout === "true\nNo such file or directory|unset\n",
       shown(passedRun)
+    )
+
+    // What the prover keeps NUL-free (`judgeForeignStrings` in src/bounds.ts):
+    // a `+` or template of NUL-free parts, a local initialised to one, and a
+    // local initialised to a `slice` or `substring` of such a local, and a
+    // number's or a boolean's text in a template hole (a bare `slice` argument
+    // is a call, which `foreignStringIsNulFree` does not read, so it is checked). Each form below is a call the prover marks proven,
+    // so it has no `ffi-nul` site; the `Date.now()` string beside it may hold a
+    // NUL and keeps its site, as do its slice and an argument that writes.
+    const provenForms = [
+      "proven-concat",
+      "proven-template",
+      "proven-local",
+      "proven-slice",
+      "proven-substring",
+      "proven-boolean-hole",
+    ]
+    const shapes = write(
+      "nul_shapes.ts",
+      [
+        "declare function puts(s: string): i32;",
+        "",
+        "export const main = (): i32 => {",
+        '  const word = "word";',
+        "  const n: i32 = 7;",
+        '  const unknown: string = Date.now() > 0 ? "x" : "x\\0";',
+        '  puts("a" + word);',
+        "  puts(`n=${n} ${word}`);",
+        "  puts(word);",
+        "  const tail = word.slice(1);",
+        "  puts(tail);",
+        "  const mid = word.substring(1, 3);",
+        "  puts(mid);",
+        "  const big = n > 3;",
+        "  puts(`big=${big}`);",
+        "  puts(unknown);",
+        "  puts(unknown.slice(1));",
+        "  let i: i32 = 0;",
+        "  puts(`${(i = i + 1)}`);",
+        "  return i;",
+        "};",
+        "",
+      ].join("\n")
+    )
+    const shapeSites = sitesOf(shapes)
+    const nulLines = fnSites(shapeSites.report, "main")
+      .filter((p) => p.kind === "ffi-nul")
+      .map((p) => `${p.line}:${p.proven}`)
+    check(
+      `ffi_string: ${provenForms.join(", ")} arguments have no \`ffi-nul\` site; an unproven string, its slice and a writing argument keep theirs`,
+      shapeSites.report !== null && nulLines.join(",") === "16:false,17:false,19:false",
+      shapeSites.report === null ? shown(shapeSites.r) : nulLines.join(",")
+    )
+    const shapesIr = irOf(shapes)
+    const nulHelper = /define private i1 @nish\.ffi\.nul\(i8\* %p, i64 %n\) \{\n[\s\S]*?\n\}\n/.exec(shapesIr)
+    check(
+      "ffi_string: a native NUL test is a call of the module's one `@nish.ffi.nul`, words under 32 bytes and `strchr` from 32 on, not `nish_str_index_of`",
+      /call i1 @nish\.ffi\.nul\(i8\* %\d+, i64 %\d+\)/.test(shapesIr) &&
+        shapesIr.split("define private i1 @nish.ffi.nul(").length === 2 &&
+        nulHelper !== null &&
+        nulHelper[0].includes("icmp ult i64 %n, 32") &&
+        nulHelper[0].includes("call i8* @strchr(i8* %p, i32 0)") &&
+        !shapesIr.includes("@memchr(") &&
+        !shapesIr.includes("@nish_str_index_of("),
+      shapesIr
+    )
+
+    // The helper run on its own, against every length 0..80 and every place
+    // a NUL can sit: a C driver links the module's `@nish.ffi.nul`, made
+    // external, and fills each string with bytes 1..255 (0x80 and 0x01 beside
+    // each other included, the near misses of the word test). Under 32 bytes
+    // the string ends at a page with no access, so a read of `p + n` or past
+    // it faults; from 32 on the NUL `strchr` stops at sits just before it.
+    const driver = write(
+      "nul_driver.c",
+      [
+        "#include <stdint.h>",
+        "#include <stdio.h>",
+        "#include <string.h>",
+        "#include <sys/mman.h>",
+        "#include <unistd.h>",
+        '_Bool nish_ffi_nul(const char *p, int64_t n) __asm__("nish.ffi.nul");',
+        "int main(void) {",
+        "  long page = sysconf(_SC_PAGESIZE);",
+        "  char *map = mmap(0, 2 * page, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);",
+        "  if (map == MAP_FAILED || mprotect(map + page, page, PROT_NONE) != 0) return 2;",
+        "  int bad = 0;",
+        "  for (int64_t n = 0; n <= 80; n++) {",
+        "    char *p = map + page - n - (n >= 32 ? 1 : 0);",
+        "    for (int64_t at = -1; at < n; at++) {",
+        "      for (int64_t i = 0; i < n; i++) p[i] = (char)(i % 3 == 0 ? 0x80 : i % 3 == 1 ? 0x01 : 1 + (i * 37) % 255);",
+        "      if (n >= 32) p[n] = 0;",
+        "      if (at >= 0) p[at] = 0;",
+        '      if (nish_ffi_nul(p, n) != (at >= 0)) { printf("n=%lld at=%lld\\n", (long long)n, (long long)at); bad++; }',
+        "    }",
+        "  }",
+        '  printf("%d wrong\\n", bad);',
+        "  return bad != 0;",
+        "}",
+        "",
+      ].join("\n")
+    )
+    const helperLl = path.join(ffiDir, "nul_helper.ll")
+    fs.writeFileSync(
+      helperLl,
+      nulHelper === null
+        ? ""
+        : `declare i8* @strchr(i8*, i32)\n\n${nulHelper[0].replace("define private i1", "define i1")}`
+    )
+    const driverExe = path.join(ffiDir, "nul_driver")
+    const driverBuilt = spawnSync(
+      process.env.CC ?? "clang",
+      ["-O2", "-Wno-override-module", driver, helperLl, "-o", driverExe],
+      {
+        encoding: "utf8",
+        timeout: 120000,
+      }
+    )
+    const driverRun =
+      driverBuilt.status === 0 ? spawnSync(driverExe, [], { encoding: "utf8", timeout: 60000 }) : driverBuilt
+    check(
+      "ffi_string: `@nish.ffi.nul` finds a NUL at every place in strings of 0 to 80 bytes, none where there is none, and reads no byte at or past `n` under 32",
+      nulHelper !== null && driverRun.status === 0 && driverRun.stdout === "0 wrong\n",
+      shown(driverRun)
     )
   }
 }

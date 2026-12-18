@@ -1136,9 +1136,20 @@ int32_t nishsqlite_column_type(int32_t h, int32_t c) {
   return st ? sqlite3_column_type(st, c) : SQLITE_NULL;
 }
 
+/* `nishsqlite_column_i64` and `nishsqlite_column_into` read the current
+ * row's column `c` as SQLite holds it, the way sqlite3_column_* reads it
+ * (columnMem, `pResultRow[c]`) but with no lock taken and nothing written. A
+ * connection and its statements belong to one thread (the tables above), so
+ * no other thread can step the statement while it is read. Only a read that
+ * needs SQLite to convert the value goes on to sqlite3_column_*, which also
+ * answers the conversion's failure. */
+
 int64_t nishsqlite_column_i64(int32_t h, int32_t c) {
   sqlite3_stmt *st = column_of(h, c);
-  return st ? sqlite3_column_int64(st, c) : 0;
+  /* sqlite3_column_int64's own conversion, which allocates nothing (an
+   * integer is parsed from the bytes in place), so its malloc-failure
+   * follow-up has nothing to report. */
+  return st ? sqlite3VdbeIntValue(&((Vdbe *)st)->pResultRow[c]) : 0;
 }
 
 double nishsqlite_column_f64(int32_t h, int32_t c) {
@@ -1173,15 +1184,28 @@ const char *nishsqlite_column_text(int32_t h, int32_t c) {
 int32_t nishsqlite_column_into(int32_t h, int32_t c, uint8_t *buf, uint64_t n, int32_t at) {
   sqlite3_stmt *st = stmt_of(h);
   if (st == NULL || at < 0 || (uint64_t)at > n) return -SQLITE_MISUSE;
-  /* With a row current sqlite3_data_count is the column count, so the row's
-   * path asks SQLite once where it would ask twice. */
-  int32_t cols = sqlite3_data_count(st);
-  if (cols == 0) return c < 0 || c >= sqlite3_column_count(st) ? -SQLITE_RANGE : 0;
-  if (c < 0 || c >= cols) return -SQLITE_RANGE;
-  int type = sqlite3_column_type(st, c);
-  const void *p = type == SQLITE_BLOB ? sqlite3_column_blob(st, c) : (const void *)sqlite3_column_text(st, c);
-  if (p == NULL && type != SQLITE_NULL && type != SQLITE_BLOB) return -SQLITE_NOMEM;
-  int32_t len = sqlite3_column_bytes(st, c);
+  /* sqlite3_column_count's and sqlite3_data_count's answers, read as they
+   * read them: a column outside the statement's is RANGE, and with no row
+   * current any other column answers 0. */
+  Vdbe *v = (Vdbe *)st;
+  if (c < 0 || c >= v->nResColumn) return -SQLITE_RANGE;
+  if (v->pResultRow == NULL) return 0;
+  /* A value SQLite already holds as UTF-8 text and nothing else is copied
+   * from where it lies, as sqlite3_column_text would answer it but with no
+   * lock, no terminator added and no second and third call for its type and
+   * length (a string's `z` points at its `n` bytes:
+   * sqlite3VdbeCheckMemInvariants). Every other value, a NULL included, takes
+   * SQLite's calls. */
+  Mem *m = &v->pResultRow[c];
+  int kind = m->flags & (MEM_Null | MEM_Str | MEM_Int | MEM_Real | MEM_Blob | MEM_IntReal);
+  const void *p = m->z;
+  int32_t len = m->n;
+  if (kind != MEM_Str || m->enc != SQLITE_UTF8) {
+    int type = sqlite3_column_type(st, c);
+    p = type == SQLITE_BLOB ? sqlite3_column_blob(st, c) : (const void *)sqlite3_column_text(st, c);
+    if (p == NULL && type != SQLITE_NULL && type != SQLITE_BLOB) return -SQLITE_NOMEM;
+    len = sqlite3_column_bytes(st, c);
+  }
   if (p != NULL && (uint64_t)len <= n - (uint64_t)at) memcpy(buf + at, p, (size_t)len);
   return len;
 }
@@ -2465,18 +2489,212 @@ static inline int count_next(BtCursor *bt) {
   return sqlite3BtreeNext(bt, 0);
 }
 
+/* The count's per-cell read and loops: inlined into each loop and each
+ * order in a speed build, where that is the loops' cost; one copy each in a
+ * size build, which `RUNTIME_SQLITE_TEXT_BUDGET` measures. */
+#ifndef __OPTIMIZE_SIZE__
+#define COUNT_INLINE __attribute__((always_inline))
+#else
+#define COUNT_INLINE __attribute__((noinline))
+#endif
+
+/* The fields of an index leaf that the count's loops read each cell by,
+ * loaded once a leaf. Read through the `MemPage` instead, each would be
+ * loaded again for every cell: the loops store into the counts, an
+ * `int64_t` array the compiler cannot tell apart from the page's own
+ * fields. */
+typedef struct {
+  const u8 *data;  /* aData: the page, which an in-place load may not start before */
+  const u8 *cells; /* aDataOfst: where a cell's offset counts from */
+  const u8 *end;   /* aDataEnd */
+  const u8 *idx;   /* aCellIdx */
+  u32 mask;        /* maskPage */
+  u32 max_local;   /* maxLocal */
+  u32 max1;        /* max1bytePayload */
+} leaf_view;
+
+static inline void leaf_view_of(leaf_view *lv, const MemPage *pg) {
+  lv->data = pg->aData;
+  lv->cells = pg->aDataOfst;
+  lv->end = pg->aDataEnd;
+  lv->idx = pg->aCellIdx;
+  lv->mask = pg->maskPage;
+  lv->max_local = pg->maxLocal;
+  lv->max1 = pg->max1bytePayload;
+}
+
+/* Cell `i`'s first field as an integer, read in place: 1 with `*v` set for
+ * the cells `cell_local` and `first_int` read together (a record all on the
+ * page whose first field is an integer of serial type 1 to 6, 8 or 9), with
+ * the same reads and bounds; 0 for any other cell, which the caller hands to
+ * the general read. A field of type 1 to 6 is read with one 8-byte load
+ * ending where it ends; where that load would start before the page, which
+ * only a corrupt page's cell offset gives, the cell is declined instead of
+ * read by `serial_int`. The cell's offset is read as one 2-byte load, byte
+ * swapped, where SQLite's `get2byteAligned` reads two bytes under clang. */
+static inline COUNT_INLINE int leaf_int(const leaf_view *lv, int i, int64_t *v) {
+  u16 o;
+  memcpy(&o, lv->idx + 2 * i, 2);
+  const u8 *c = lv->cells + (lv->mask & __builtin_bswap16(o));
+  u32 m = c[0];
+  if (m <= lv->max1) {
+    c += 1;
+  } else if (!(c[1] & 0x80) && (m = ((m & 0x7f) << 7) + c[1]) <= lv->max_local) {
+    c += 2;
+  } else {
+    return 0;
+  }
+  if (m == 0 || c + m > lv->end) return 0;
+  u32 hdr = c[0], t = c[1];
+  if (hdr - 2 >= 0x7e) return 0; /* a header of 2 to 127 bytes */
+  if (t - 1 < 6) {
+    u32 w = sqlite3SmallTypeSizes[t];
+    const u8 *q = c + hdr + w; /* where the field ends */
+    if (hdr + w > m || q < lv->data + 8) return 0;
+    uint64_t u;
+    memcpy(&u, q - 8, 8);
+    u32 shift = 64 - 8 * w;
+    *v = (int64_t)(__builtin_bswap64(u) << shift) >> shift;
+    return 1;
+  }
+  if ((t != 8 && t != 9) || hdr >= m) return 0;
+  *v = t - 8; /* the constants 0 and 1, no bytes */
+  return 1;
+}
+
+/* The forward walk over one leaf's cells from `*ip`, for `count_range`: each
+ * cell read by `leaf_int`, an entry past hi (below lo under DESC) ending the
+ * count (2), one before the k the walk is on (`*atp`) not counted, any other
+ * counted at its value, with k moved on to it, as the record compare answers
+ * for it. A cell `leaf_int` declines stops the walk on it (1), as does a
+ * leaf with fewer than its cells' worth of room left below INT32_MAX
+ * entries, so that the general read, which checks each, counts there; the
+ * leaf's last cell read stops it with 0. `*ip`, `*atp` and `*totalp` are
+ * written back once. `desc` is a constant at each call, so each order gets a
+ * loop of its own with no test of it per cell. */
+static inline COUNT_INLINE int leaf_count(const leaf_view *lv, int *ip, int last, int64_t lo, int64_t hi,
+                                                            uint64_t *atp, int64_t *out, int32_t *totalp, const int desc) {
+  int i = *ip, stop = 0;
+  uint64_t at = *atp;
+  int32_t total = *totalp;
+  if (INT32_MAX - total <= last - i) return 1;
+  for (;;) {
+    int64_t v = 0;
+    if (!leaf_int(lv, i, &v)) {
+      stop = 1;
+      break;
+    }
+    if (desc ? v < lo : v > hi) {
+      stop = 2;
+      break;
+    }
+    if (desc ? v <= lo + (int64_t)at : v >= lo + (int64_t)at) {
+      at = (uint64_t)v - (uint64_t)lo;
+      out[at]++;
+      total++;
+    }
+    if (i == last) break;
+    i++;
+  }
+  *ip = i;
+  *atp = at;
+  *totalp = total;
+  return stop;
+}
+
+/* Entries past the span a backward count steps over: a cursor further past
+ * it leaves the count to the seek, whose binary search of the leaf costs
+ * about as much as this many steps. */
+#define COUNT_BACK_SKIP 8
+
+/* The walk back over one leaf, for `count_back`: from cell `i` down, each
+ * cell read by `leaf_int`, an entry past the span (above hi, below lo under
+ * DESC) stepped over, one in it counted at its value, and one before it
+ * (below lo, above hi under DESC) or the leaf's start ending the walk.
+ * Answers the entries counted, with `*past` set to the lowest cell stepped
+ * over (-1 when none was), or -1 when a cell `leaf_int` declines, or an
+ * entry past the span comes after one in it or after COUNT_BACK_SKIP others,
+ * which an index's order gives only on a corrupt page. `desc` is a constant
+ * at each call, as in `leaf_count`. */
+static inline COUNT_INLINE int32_t leaf_count_back(const leaf_view *lv, int i, int64_t lo, int64_t hi, int64_t *out,
+                                                                     int *past, const int desc) {
+  int32_t total = 0;
+  int skipped = 0;
+  *past = -1;
+  for (; i >= 0; i--) {
+    int64_t v = 0;
+    if (!leaf_int(lv, i, &v)) return -1;
+    if (desc ? v > hi : v < lo) break;
+    if (desc ? v < lo : v > hi) {
+      if (total > 0 || ++skipped > COUNT_BACK_SKIP) return -1;
+      *past = i;
+      continue;
+    }
+    out[(uint64_t)v - (uint64_t)lo]++;
+    total++;
+  }
+  return total;
+}
+
+/* The count made backward from where the cursor stands, with no seek: 1 with
+ * the counts in `out` and `*totalp` set, 0 (counts untouched) or -1 (counts
+ * written) when it declines, and the caller counts from a seek. It is taken
+ * when the cursor is `CURSOR_VALID` on an index leaf whose entry is past the
+ * span in index order, or is the index's last entry (the last cell of the
+ * last leaf, `cursorOnLastPage`), where a forward count's walk leaves it;
+ * when the leaf's first entry is before the span, or the leaf is the root,
+ * which holds the whole index; and when the entry COUNT_BACK_SKIP cells back
+ * from the cursor's is not past the span. Index entries are ordered across
+ * leaves, so then every entry in the span is on that leaf, between its
+ * first entry and the cursor's, and the walk back steps over at most
+ * COUNT_BACK_SKIP entries before it. A count of the same span again, or of
+ * one just before it, as a feed page's newest-first posts give, is then a
+ * walk of the span's own entries and the few after it; any other count
+ * declines after reading at most three cells, untouched.
+ *
+ * The cursor ends where a forward count's walk would leave it: on the first
+ * entry past the span when the walk stepped over one, else where it was (the
+ * index's last entry). It holds the leaf's pages current for the same
+ * reasons `leaf_seek` gives, and reads and sets the same fields of SQLite's
+ * `BtCursor` and `MemPage`. */
+static int count_back(BtCursor *bt, int64_t lo, int64_t hi, int desc, int64_t *out, int32_t *totalp) {
+  if (bt->eState != CURSOR_VALID) return 0;
+  MemPage *pg = bt->pPage;
+  int last = pg->nCell - 1, ix = bt->ix;
+  if (!pg->leaf || pg->intKey || !pg->isInit || ix > last) return 0;
+  leaf_view lv;
+  leaf_view_of(&lv, pg);
+  int64_t v = 0;
+  if (!leaf_int(&lv, ix, &v)) return 0;
+  /* In or before the span, a cursor anywhere but on the index's last entry
+   * may have entries of the span after it. */
+  if (!(desc ? v < lo : v > hi) && (ix != last || !cursorOnLastPage(bt))) return 0;
+  /* Off the root, the span must start on this leaf. */
+  if (bt->iPage > 0 && (!leaf_int(&lv, 0, &v) || !(desc ? v > hi : v < lo))) return 0;
+  /* And the cursor must be at most COUNT_BACK_SKIP entries past it. */
+  if (ix >= COUNT_BACK_SKIP && (!leaf_int(&lv, ix - COUNT_BACK_SKIP, &v) || (desc ? v < lo : v > hi))) return 0;
+  int past = -1;
+  int32_t total = desc ? leaf_count_back(&lv, ix, lo, hi, out, &past, 1) : leaf_count_back(&lv, ix, lo, hi, out, &past, 0);
+  if (total < 0) return -1;
+  if (past >= 0 && past != ix) leaf_place(bt, past);
+  *totalp = total;
+  return 1;
+}
+
 /* Counts an index's entries whose first key column is k, for each k in
  * [lo, hi], into the cursor's `counts[k - lo]` (read back with
- * `count_at`), in one seek and one forward walk: each entry's record is
- * read where it lies on its leaf (`cell_local`), its first field read in
- * place as an integer (`first_int`) and placed in the span by its value, or,
+ * `count_at`): with no seek, back from where the cursor stands, when that
+ * is just past the span on a leaf that holds all of it (`count_back`); else
+ * in one seek and one forward walk. Each entry's record is read where it
+ * lies on its leaf (`leaf_int`, or `cell_local` and `first_int`), its first
+ * field read in place as an integer and placed in the span by its value, or,
  * for any other record, compared with k by SQLite's record compare; no
  * record is unpacked. It uses the kept key's first value, so it leaves no seek key
  * set, and leaves the cursor on no row: `next`, `previous` and every read
  * answer SQLITE_MISUSE after it. Its B-tree cursor stays on the entry the
  * walk stopped at, the first past the span or the index's last
- * (`count_next`), so the next count's seek can start from that leaf
- * (`leaf_seek`), and on the last leaf so can SQLite's own. `n` is the
+ * (`count_next`), so the next count can start from that leaf (`count_back`,
+ * `leaf_seek`), and on the last leaf so can SQLite's own seek. `n` is the
  * caller's room, which bounds the buffer: it grows to the largest span asked
  * and is kept. It answers the entries counted, or negated: SQLITE_MISUSE
  * for a table cursor, SQLITE_MISMATCH for an index whose first key column
@@ -2500,6 +2718,14 @@ static int32_t unlocked_cursor_count_range(nishsqlite_cursor *cur, int64_t lo, i
   (void)unlocked_key_reset(cur);
   /* In index order: lo up to hi, or hi down to lo under DESC. */
   int desc = (cur->ki->aSortFlags[0] & KEYINFO_ORDER_DESC) != 0;
+  int32_t total = 0;
+  int back = count_back(cur->bt, lo, hi, desc, out, &total);
+  if (back > 0) {
+    moved(cur, SQLITE_OK, 0);
+    cur->ncounts = span;
+    return total;
+  }
+  if (back < 0) memset(out, 0, (size_t)span * sizeof *out);
   uint64_t at = desc ? span - 1 : 0; /* k - lo for the k the walk is on */
   Mem *k = &cur->key[0];
   sqlite3VdbeMemSetInt64(k, desc ? hi : lo);
@@ -2512,55 +2738,26 @@ static int32_t unlocked_cursor_count_range(nishsqlite_cursor *cur, int64_t lo, i
   /* A compare `leaf_seek` made may have failed and left the seek to SQLite;
    * the walk's own in-place reads set no error, so it is read here once. */
   if (rc == SQLITE_OK && key->errCode) rc = key->errCode;
-  int32_t total = 0;
   BtCursor *bt = cur->bt;
   while (rc == SQLITE_OK) {
     MemPage *pg = bt->pPage;
     if (bt->eState == CURSOR_VALID && pg->leaf && bt->ix < pg->nCell) {
-      /* The leaf's entries from the cursor's on, each record read where it
-       * lies (`cell_local`) and its first field in place (`first_int`), in
-       * a loop that keeps its cell index to itself: the step within the
-       * leaf is `count_next`'s, written back to the cursor once, below. An
-       * integer entry is placed in the span by its value, in index order:
-       * past hi (below lo under DESC) it ends the count, before the k the
-       * walk is on it is not counted, else k moves on to it and it is
-       * counted, what the record compare below answers for it. An entry
-       * either read cannot take stops the loop on it for that compare. */
-      int i = bt->ix, last = pg->nCell - 1, stop = 0;
-      for (;;) {
-        u32 sz = 0;
-        int64_t v = 0;
-        const u8 *p = cell_local(pg, i, &sz);
-        if (p == NULL || !first_int(p, sz, pg->aData, &v)) {
-          stop = 1;
-          break;
-        }
-        if (desc ? v < lo : v > hi) {
-          stop = 2;
-          break;
-        }
-        if (desc ? v <= lo + (int64_t)at : v >= lo + (int64_t)at) {
-          if (total == INT32_MAX) {
-            stop = 3;
-            break;
-          }
-          at = (uint64_t)v - (uint64_t)lo;
-          out[at]++;
-          total++;
-        }
-        if (i == last) break;
-        i++;
-      }
+      /* The leaf's entries from the cursor's on, by `leaf_count`, which
+       * keeps its cell index to itself: the step within the leaf is
+       * `count_next`'s, written back to the cursor once, below. An entry it
+       * cannot read in place, or the last room below INT32_MAX entries,
+       * stops it on that entry for the general read below. */
+      leaf_view lv;
+      leaf_view_of(&lv, pg);
+      int i = bt->ix, last = pg->nCell - 1;
+      int stop = desc ? leaf_count(&lv, &i, last, lo, hi, &at, out, &total, 1)
+                      : leaf_count(&lv, &i, last, lo, hi, &at, out, &total, 0);
       if (i != bt->ix) {
         bt->ix = (u16)i;
         bt->info.nSize = 0;
         bt->curFlags &= ~(BTCF_ValidNKey | BTCF_ValidOvfl);
       }
       if (stop == 2) goto done;
-      if (stop == 3) {
-        rc = SQLITE_TOOBIG;
-        break;
-      }
       if (stop == 0) {
         rc = count_next(bt);
         continue;

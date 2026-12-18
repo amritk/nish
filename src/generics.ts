@@ -822,6 +822,42 @@ const unifyAlias = (
   }
 }
 
+/**
+ * WP93 S1: for `annotation` written as a generic alias, `Tagged<C, T>`, the
+ * name of the alias's own parameter whose type argument mentions one of
+ * `names` but which the alias's function type never uses, or "" when there is
+ * none or the annotation is not a generic alias.
+ */
+const unusedAliasParameter = (home: CheckContext, annotation: Node, names: StringSet): string => {
+  if (annotation.kind !== NodeKind.TypeRef) {
+    return ""
+  }
+  const written = annotation.children[0]
+  if (written.kind !== NodeKind.List || written.children.length === 0) {
+    return ""
+  }
+  const alias = home.program.alias(annotation.text)
+  if (alias === null || !isGenericAlias(alias)) {
+    return ""
+  }
+  const params = alias.decl.children[2].children
+  if (params.length !== written.children.length) {
+    return ""
+  }
+  let i = 0
+  for (const param of params) {
+    if (i < written.children.length && mentionsTypeParam(written.children[i], names)) {
+      const own = new StringSet()
+      own.add(param.text)
+      if (!mentionsTypeParam(alias.decl.children[1], own)) {
+        return param.text
+      }
+    }
+    i = i + 1
+  }
+  return ""
+}
+
 /** Whether an annotation mentions one of `names`, i.e. whether it needs an instantiation to resolve. */
 const mentionsTypeParam = (annotation: Node, names: StringSet): boolean => {
   if (annotation.kind === NodeKind.TypeRef) {
@@ -1768,6 +1804,19 @@ export const checkGenericCallBound = (
       const shown = at < 0 ? "T" : template.home.textOf(parameters.children[named].children[1])
       const got = ctx.table.typeName(argTypes[named])
       const where = at < 0 ? expr : args.children[named]
+      // WP93 S1: a generic alias whose function type never uses the parameter
+      // written for `name` binds it from nothing any call passes, and annotating
+      // the argument through the alias does not help, so the message names the
+      // alias's unused parameter instead of the argument's shape.
+      const unused =
+        at < 0 ? "" : unusedAliasParameter(template.home, parameters.children[named].children[1], only)
+      if (unused.length > 0) {
+        return ctx.errorType(
+          where,
+          `Cannot infer \`${name}\` for \`${template.sourceName}\`: \`${unused}\` appears nowhere in the function ` +
+            `type of the alias \`${shown}\`; give it a place there or drop the parameter`
+        )
+      }
       return ctx.errorType(
         where,
         `Cannot infer \`${name}\` for \`${template.sourceName}\`: argument ${at + 1} is ${got}, ` +
@@ -2813,6 +2862,25 @@ const liftArrow = (
 }
 
 /**
+ * An arrow in a value position, lifted capturing nothing (WP51 stage 3): the
+ * generated function a reference to it names, or null after a refusal.
+ *
+ * @param ctx The checking context, inside the function the arrow is written in.
+ * @param arrow The arrow.
+ * @param types Its parameters' types.
+ * @param returnType Its result type, or -1 when its concise body's type is.
+ * @param outer The scope the arrow is written in.
+ * @returns The lifted function, or null.
+ */
+export const liftValueArrow = (
+  ctx: CheckContext,
+  arrow: Node,
+  types: i32[],
+  returnType: i32,
+  outer: Scope
+): FunctionSig | null => liftArrow(ctx, arrow, types, returnType, outer, CAPTURE_NONE, false)
+
+/**
  * Report a refusal about a function argument once per node (WP29). The call
  * that makes it may sit in a template's body, which is checked once per
  * instantiation, and a mistake written once is reported once: the same rule
@@ -2823,11 +2891,12 @@ export const refuseOnce = (ctx: CheckContext, node: Node, message: string): void
 }
 
 /**
- * The refusal for an arrow anywhere but as a function argument: stage 1 of
- * WP51 makes a named top-level function a reference, not an arrow.
+ * The refusal for an arrow written outside any function body: WP51 stage 3
+ * lifts a capture-free arrow from the function it is written in, and there is
+ * none.
  */
 export const arrowElsewhereMessage = (): string =>
-  "an arrow in value position is not yet a function reference: declare it as a top-level function and name it"
+  "an arrow outside a function has no body to be lifted from: declare it as a top-level function and name it"
 
 /** The refusal for an arrow given to `expose` or `exposeWith` that reads a name of the function it is written in. */
 const capturedMessage = (name: string): string =>

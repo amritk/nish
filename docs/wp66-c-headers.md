@@ -1,8 +1,7 @@
 # WP66: C libraries from their headers
 
-**Status: S1 to S5, S7 and S8 are built; S6 is open.** The stages are in
-§11 and on [its open-work issue](https://github.com/amritk/nish/issues/1996). S6 waits on the
-owner (§9). [LANGUAGE.md](LANGUAGE.md#calling-c) stays normative.
+**Status: S1 to S8 are built.** The stages are in
+§11 and on [its open-work issue](https://github.com/amritk/nish/issues/1996). [LANGUAGE.md](LANGUAGE.md#calling-c) stays normative.
 
 Every claim about today's code is anchored at commit `1673f40e`, on `main`,
 and was checked against the released 0.42.0 compiler (`build/seed`) on x86-64
@@ -235,8 +234,8 @@ reasons.
    diff.
 
 The cost is that a generated file is per target (§6.1). That is the one
-argument for a compile-time import, and it is recorded as the open question
-S6, to be decided once S2 has been used.
+argument for a compile-time import, which stays under §8's "Not planned
+here" until S2 has been used.
 
 ## 6. The mapping
 
@@ -410,7 +409,7 @@ field, and keeps the check WP53 makes: the count is compared with the
 buffer's length before C runs, and proved away where it is the buffer's
 own length.
 
-### S6: callbacks (open question)
+### S6: callbacks
 
 46 of `sqlite3.h`'s functions and 15 of `png.h`'s take a function pointer.
 A WP51 function reference is an `i32` tag, not an address, and WP51 refuses
@@ -431,6 +430,94 @@ A `void *` user-data argument stays a `CPtr`. With S3, the program can put
 an opaque handle of its own there. `SQLITE_TRANSIENT` (§2.2), a
 function-pointer constant, is the same question in miniature.
 
+**Decided (owner, 2026-11-23, [#1997](https://github.com/amritk/nish/issues/1997)):
+build it, with conservative rules.** A callback is a top-level function
+named at the call, analysed like an export, and
+
+1. C may call it only on the thread that registered it;
+2. never after the registering call has returned;
+3. a panic inside it ends the program (exit 1), never unwinding through C's
+   frames.
+
+What S6 builds for each rule:
+
+- **The guard.** Each function passed as a callback gets one counter of the
+  registrations in flight, a `thread_local(initialexec)` `i32` the
+  emitted IR defines itself, in the same model as the runtime's
+  `@nish_arena`, so the runtime does not change. The registering call adds one before it calls C
+  and subtracts one when C returns. The function's C entry loads the
+  counter and branches: zero means C called it on another thread (whose
+  counter was never raised) or after the call returned (the counter is back
+  to zero), and the program ends with a message naming the callback. One
+  counter per function rather than one per program costs the same and names
+  the right function.
+- **Panics.** `nish_panic` prints and exits; it never unwinds, so rule 3
+  needs no new path. Under `--deny-panics` a callback's panic sites count as
+  the program's, because the callback is analysed as reachable, and each
+  call that passes one is an `ffi-callback` site of its own: the entry's
+  guard, which no proof removes.
+- **The cost.** At the call: a load, an add and a store before C, the same
+  after. At each entry over a C callback: the counter's load (a
+  `%fs`-relative `mov` natively), a compare and a branch, then the call to
+  the function itself or, where its signature is already C's, no call: the
+  entry is the function. `bench/c-callback` measures it against a C twin
+  and `--check` keeps it.
+- **Refused**, each with its own code: an arrow (even a capture-free one,
+  which #3354 accepts in value position elsewhere), a method, a function
+  that captures, a generic or compile-time-parameter function, and a
+  reference held in a variable.
+
+Registration that outlives the call (`sqlite3_create_function`,
+`sqlite3_busy_handler`) breaks rule 2 by design and stays out of S6.
+
+**Built.** As decided, with two changes to the sketch above, both found while
+building it:
+
+- **A second counter tells the two refusals apart.** The `thread_local`
+  counter alone reads zero both on another thread and after the call, so the
+  message could not say which. Each callback also gets a process-wide `i32`,
+  `@<fn>.cb.live`, that the registering call raises and lowers with a
+  `monotonic` `atomicrmw` beside the thread's counter. The entry reads it
+  only on the refusing path, after the thread's counter read zero: nonzero
+  there means a registration is in flight on some other thread, zero means
+  none is. The path C takes into a callback that is allowed is unchanged: one
+  `%fs`-relative load, a compare and a branch, then a tail call
+  (`tests/cases/c_callback.ll`). The message names the source function, not
+  its hidden symbol (`` C called the callback `visit` on a thread other than
+  the one that registered it ``, `tests/link/c_callback_thread`;
+  `` ... after the call that registered it returned ``,
+  `tests/link/c_callback_after`).
+- **A callback may take a `CPtr`.** C hands a callback pointers, a
+  `void *` user-data argument or `sqlite3_exec`'s row arrays, so the refusal
+  of a `CPtr` parameter on a function the program defines
+  (`reject_ffi_pointer_param`) waits until the module's bodies are checked
+  and is dropped for a top-level function some call passes as a callback
+  (`reportCPtrParams` in `src/declarations.ts`; `readBox` in
+  `tests/cases/c_callback`, and `tests/link/c_callback_sqlite`, which runs
+  `sqlite3_exec` with a Nish row callback reading both arrays with
+  `readStruct` and `readCString`). An exported function keeps the refusal,
+  since `--emit-header` would have to describe it.
+
+The refusals are NL2877 (an arrow), NL2878 (an arrow that captures), NL2879
+(a method), NL2880 (a generic function or one taking a function parameter),
+NL2881 (a reference held in a variable or computed) and NL2882 (a nullable
+callback parameter, or one whose function type names a type C does not
+pass), each provoked by a `tests/link/c_callback_reject_*` case. The entry
+does no arena work: the callback runs in the arena of the call that passed
+it, which rule 1 and rule 2 make the arena of a live frame on this thread.
+
+**Measured.** `bench/c-callback` runs `sqlite3_exec` with a Nish row callback
+and with a C one doing the same work, and counts instructions per callback
+under cachegrind, over 5 interleaved rounds. A callback that reads only the
+column count costs 1.98 instructions more than C's (medians 2,673.45 against
+2,671.47, spread 0.00). In the linked binary
+those are `cmpl $0x0,%fs:<depth>` and the `je` past it: link-time optimisation
+inlines the function into its entry, so the tail call costs nothing. Reading
+the row arrays with `readStruct` adds 60.98 over C's direct reads, and also
+reading a column with `readCString` adds 112.32 over C's `strlen`. Those two
+are the readers' cost, not the entry's. `node bench/c-callback/run.mjs --check`
+fails when the first row passes 3 (`bench/c-callback/README.md`).
+
 ### S7: linking a library from a package
 
 A package says what it links, in its `package.json`:
@@ -446,8 +533,8 @@ mechanism. Whether to read `pkg-config` is part of D6.
 ### Not planned here
 
 Variadic functions (8 in `sqlite3.h`, 1 in `zlib.h`), function-like macros,
-unions, bitfields, `long double`, C++ headers, and a compile-time
-`import` unless S6's question is answered for it.
+unions, bitfields, `long double`, C++ headers, a compile-time `import`,
+and a callback C may keep after the registering call returns (S6's rule 2).
 
 ## 9. Decisions for the owner
 
@@ -475,6 +562,12 @@ unions, bitfields, `long double`, C++ headers, and a compile-time
 - **D7, the standard library.** Whether `std/sqlite.ts` is regenerated from
   the vendored header with S2, keeping the adapter only for what S3 and S6
   have not yet replaced. That would be S2's best test.
+- **D8, callbacks (decided 2026-11-23, #1997).** Build S6 with the three
+  conservative rules of §8 S6: the registering thread only, never after the
+  registering call returns, and a panic ends the program. The guard is a
+  per-function `thread_local` counter defined in the emitted IR, with a
+  process-wide atomic count beside it that only the refusal reads, to name
+  which rule C broke (§8 S6, "Built").
 
 ## 10. Security
 
@@ -506,7 +599,7 @@ unions, bitfields, `long double`, C++ headers, and a compile-time
 | S3 | opaque classes | S2 (to measure), D5 |
 | S4 | fixed-size array fields in a `declare class` | — |
 | S5 | buffers paired by name, any unsigned count width | — |
-| S6 | callbacks *(open question)* | S3 |
+| S6 | callbacks, the registering thread and call only (D8) | S3 |
 | S7 | a package links a library or its own C | D6 |
 | S8 | `nish c-import` writes S3's opaque classes, S4's array fields and S5's named buffer pairs *(done)* | S2, S3, S4, S5 |
 

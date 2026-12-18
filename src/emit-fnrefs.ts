@@ -3,10 +3,14 @@
 // (docs/wp51-function-references.md §2.3, §6), and the table a wide set is
 // lowered to (WP93 S2).
 
-import { Emitter } from "./emit"
+import { Emitter, foreignExtended, isNarrowAbi } from "./emit"
 import { emitPanicTail } from "./emit-builtins"
 import { IRBlock, IRFunction, paramValue } from "./ir"
+import { Node } from "./nodes"
+import { unwrapParens } from "./emit-util"
 import { FunctionSig } from "./program"
+import { ABI_HOST, T_VOID } from "./types"
+import { isWasmBuild } from "./visibility"
 
 /** The message a debug build panics with when a tag is outside its dispatcher's set. */
 const outsideSetMessage: string = "function reference holds a function outside its place's set"
@@ -239,4 +243,101 @@ const forwardedCallee = (fn: IRFunction, label: string, forwarded: string): stri
 const withoutDbg = (instr: string): string => {
   const at = instr.indexOf(", !dbg ")
   return at < 0 ? instr : instr.slice(0, at)
+}
+
+/**
+ * The function a `declare function`'s callback argument names (WP66 S6), as
+ * the checker recorded it (`checkCallbackArgument`), or null for any other
+ * argument.
+ */
+export const callbackOf = (emitter: Emitter, arg: Node): FunctionSig | null => {
+  const bare = unwrapParens(arg)
+  const args = emitter.program.callbackArgs
+  for (let i = 0; i < args.length; i = i + 1) {
+    if (args[i].id === bare.id) {
+      return emitter.program.callbackFns[i]
+    }
+  }
+  return null
+}
+
+/** The message a callback panics with when C calls it on another thread. */
+const otherThreadMessage = (sig: FunctionSig): string =>
+  `C called the callback \`${sig.decl.children[0].text}\` on a thread other than the one that registered it`
+
+/** The message a callback panics with when C calls it after its registering call returned. */
+const afterReturnMessage = (sig: FunctionSig): string =>
+  `C called the callback \`${sig.decl.children[0].text}\` after the call that registered it returned`
+
+/**
+ * The address C is given for `sig` (WP66 S6, docs/wp66-c-headers.md §S6): a
+ * C-ABI entry that checks the two rules a callback keeps and then makes the
+ * direct call. `@<name>.cb.depth`, one per thread, counts the registering
+ * calls this thread is inside; a call with it zero is refused, and
+ * `@<name>.cb.live`, one per process, tells which rule it broke: non-zero
+ * means another thread is inside one, so this call came from the wrong
+ * thread; zero means none is, so it came after the call returned. A panic
+ * in the callback is `nish_panic`, which exits and never unwinds into C. The
+ * entry and both counters are `linkonce_odr`, so every module that registers
+ * the same function shares one of each.
+ */
+export const callbackEntry = (emitter: Emitter, sig: FunctionSig): string => {
+  const name = sig.name
+  const tls = isWasmBuild(emitter.opts) ? "" : "thread_local(initialexec) "
+  emitter.module.addGlobal(`@${name}.cb.depth = linkonce_odr hidden ${tls}global i32 0, align 4`)
+  emitter.module.addGlobal(`@${name}.cb.live = linkonce_odr hidden global i32 0, align 4`)
+  const abi = sig.resultAbi(emitter.table)
+  const params: string[] = []
+  const args: string[] = []
+  for (let i = 0; i < sig.paramTypes.length; i = i + 1) {
+    const inner = emitter.llvmAbi(sig.paramTypes[i], abi)
+    // `foreignExtended`, spelled here: a call to it leaves its string behind
+    // on every pass of this loop.
+    const host = emitter.llvmAbi(sig.paramTypes[i], ABI_HOST)
+    params.push(isNarrowAbi(host) ? `${host} zeroext %p${i}` : `${host} %p${i}`)
+    args.push(`${inner} %p${i}`)
+  }
+  const result = emitter.llvmAbi(sig.returnType, abi)
+  const panic = emitter.useRuntime("nish_panic")
+  const thread = emitter.stringConstant(otherThreadMessage(sig))
+  const after = emitter.stringConstant(afterReturnMessage(sig))
+  const call = `tail call ${result} @${name}(${args.join(", ")})`
+  const answer = sig.returnType === T_VOID ? `  ${call}\n  ret void` : `  %r = ${call}\n  ret ${result} %r`
+  const lines: string[] = [
+    `define linkonce_odr hidden ${foreignExtended(emitter.llvmAbi(sig.returnType, ABI_HOST), true)} @${name}.cb.entry(${params.join(", ")}) {`,
+    "entry:",
+    `  %depth = load i32, i32* @${name}.cb.depth, align 4`,
+    "  %inside = icmp ne i32 %depth, 0",
+    "  br i1 %inside, label %call, label %refuse",
+    "call:",
+    answer,
+    "refuse:",
+    `  %live = load atomic i32, i32* @${name}.cb.live monotonic, align 4`,
+    "  %elsewhere = icmp ne i32 %live, 0",
+    "  br i1 %elsewhere, label %thread, label %after",
+    "thread:",
+    `  call void ${panic}(i8* ${thread})`,
+    "  unreachable",
+    "after:",
+    `  call void ${panic}(i8* ${after})`,
+    "  unreachable",
+    "}",
+  ]
+  emitter.module.addRawDefinition(lines.join("\n"))
+  return `@${name}.cb.entry`
+}
+
+/**
+ * Moves the counters `callbackEntry` reads by `delta` for each of `sigs`, the
+ * callbacks one call registers: +1 before the call, -1 after it returns.
+ */
+export const countCallbacks = (emitter: Emitter, sigs: FunctionSig[], delta: i32): void => {
+  const fn = emitter.fn
+  for (const sig of sigs) {
+    const depth = `@${sig.name}.cb.depth`
+    const was = fn.emitValue(`load i32, i32* ${depth}, align 4`)
+    const now = fn.emitValue(`add i32 ${was}, ${delta}`)
+    fn.emit(`store i32 ${now}, i32* ${depth}, align 4`)
+    fn.emitValue(`atomicrmw add i32* @${sig.name}.cb.live, i32 ${delta} monotonic`)
+  }
 }

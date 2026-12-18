@@ -58,13 +58,13 @@ Peak RSS of one run (`ru_maxrss` from `wait4`, see `bench/rss.c`). String buildi
 
 ## Data parallelism (ms, min / median)
 
-Each kernel is one Nish binary, run as the loop a program writes without `nish/threads` (`seq`) and as `parallelMapInto` (`par`) on all 4 logical cores, par-histogram as a scope of four tasks sharing a `Mutex` and par-histogram-atomic as the same scope sharing an `AtomicI32` per bin; the speedup is the loop's minimum over the map's. Both runs print the same checksum. The kernels are in `bench/par-*.ts`, and wp29 §8a reads the numbers. par-regions is what one divided region costs, and [wp20 §8e](https://github.com/amritk/nish/blob/main/docs/wp20-threads.md#8e-what-a-region-costs-and-why-it-is-not-a-goroutine) has it before and after the worker pool. This table alone was measured on 2026-12-17, on Intel(R) Xeon(R) Processor, at `main` at d8089f27a, the base of the branch it was measured on (branch commit 7982ccb6d, which a squash merge does not keep), by `node bench/run.mjs --only par`; the rest of the file was measured on the machine in the header.
+Each kernel is one Nish binary, run as the loop a program writes without `nish/threads` (`seq`) and as `parallelMapInto` (`par`) on all 4 logical cores, par-histogram as a scope of four tasks sharing a `Mutex` and par-histogram-atomic as the same scope sharing an `AtomicI32` per bin; the speedup is the loop's minimum over the map's. Both runs print the same checksum. The kernels are in `bench/par-*.ts`, and wp29 §8a reads the numbers. par-regions is what one divided region costs, and [wp20 §8e](https://github.com/amritk/nish/blob/main/docs/wp20-threads.md#8e-what-a-region-costs-and-why-it-is-not-a-goroutine) has it before and after the worker pool. This table alone was measured on 2026-12-17, on Intel(R) Xeon(R) Processor, at `main` at d8089f27a, the base of the branch it was measured on (branch commit 7982ccb6d, which a squash merge does not keep), by `node bench/run.mjs --only par`; the rest of the file was measured on the machine in the header. The par-json-lines row alone is from `node bench/par-json-lines/run.mjs --rounds 11`, which runs `seq`, `par` and a byte-identical copy of each in turn, the order rotated every round, 11 rounds after one warm-up, on the same Intel(R) Xeon(R) Processor with 4 logical cores and `par` on all 4, on 2026-12-17: the compiler and `bench/par-json-lines.ts` at `main` at a753ee00, the runner this PR's squash commit (branch commit 4d450cca, which a squash merge does not keep). Its medians are 153.7 ms `seq` (spread 7.6, 152.7–160.2) and 92.7 ms `par` (spread 3.6, 91.1–94.7); the copies' are 154.8 and 91.4, an A-vs-A band of 0.7% for `seq` and 1.4% for `par`, and the speedup is 1.66x on those medians, outside the band, and 1.68x on minima. Its peak RSS is one more run of each mode under `bench/rss.c`.
 
 | Kernel | What | Loop | `parallelMapInto` | Speedup | Peak RSS loop / map (KB) |
 | --- | --- | ---: | ---: | ---: | ---: |
 | par-compute | 64 square roots per element, 2^21 elements (f64) | 664 / 666 | 180 / 182 | 3.68x | 33,968 / 34,512 |
 | par-alloc | a string formatted and summed per element, 2^22 elements; the body allocates (NL9012) | 152 / 152 | 42.4 / 43.8 | 3.58x | 33,956 / 34,340 |
-| par-json-lines | NDJSON records found by `jsonLineSpans`, each decoded into a class by a `JsonDecoder` in the caller's own `parallelFrom`, 400,000 records; the body allocates (NL9012) | 155 / 160 | 92.6 / 98.5 | 1.68x | 135,992 / 33,080 |
+| par-json-lines | NDJSON records found by `jsonLineSpans`, each decoded into a class by a `JsonDecoder` in the caller's own `parallelFrom`, 400,000 records; the body allocates (NL9012) | 153 / 154 | 91.1 / 92.7 | 1.68x | 135,992 / 33,236 |
 | par-nbody | n-body partitioned: 1024 bodies, 16 steps, one map of 3n probes per step | 142 / 144 | 47.8 / 47.9 | 2.97x | 1,588 / 1,716 |
 | par-short | an 8-element map called 2^20 times, each call fed by the last | 47.3 / 47.5 | 48.0 / 48.1 | 0.98x | 1,316 / 1,316 |
 | par-regions | a 2^17-element map called 1,000 times, each call fed by the last: what a region costs | 452 / 454 | 47.5 / 48.2 | 9.51x | 2,212 / 2,760 |
@@ -178,7 +178,7 @@ Measured on 2026-10-20 on the machine of the data-parallelism table above (Intel
 | 3 chunks above the grain | par-heavy at 600,000 elements, 300 calls: three chunks of the grain | 1053 | 1036 | 1071 | 1174 |
 | 8 chunks above the grain | par-heavy at 2^21 elements, 80 calls: eight chunks | 843 | 781 | 815 | 787 |
 
-par-heavy at one thread is 2172 (2108–2315), within main's band. Over that one-thread loop, on the medians of the same rounds, par-heavy goes from about 2.6x on `main` (2172 / 846) to about 2.7x (2172 / 792), about 6% faster at four threads and outside the copy band (846 / 834 against 792 / 771); the data-parallelism table above, on minima, has 2.91x. par-alloc, whose body allocates, is the largest gain: 79–88 ms on `main`, 51–52 here, and the gain is the pieces' own: the same runtime with the arena reset between pieces taken out measures 53, the same. par-histogram is a scope of tasks, not a divided region, and its contended lock spreads each binary over 89–258 ms; its medians, 223–229 on `main` and 199–206 here over 15 rounds, are no difference. The others are unchanged.
+par-heavy at one thread is 2172 (2108–2315), within main's band. Over that one-thread loop, on the medians of the same rounds, par-heavy goes from about 2.6x on `main` (2172 / 846) to about 2.7x (2172 / 792), about 6% faster at four threads and outside the copy band (846 / 834 against 792 / 771); the data-parallelism table above, on minima, has 2.93x (1738 / 594). par-alloc, whose body allocates, is the largest gain: 79–88 ms on `main`, 51–52 here, and the gain is the pieces' own: the same runtime with the arena reset between pieces taken out measures 53, the same. par-histogram is a scope of tasks, not a divided region, and its contended lock spreads each binary over 89–258 ms; its medians, 223–229 on `main` and 199–206 here over 15 rounds, are no difference. The others are unchanged.
 
 A single 2^25 map is not slower than at efbbd8c8 (212 / 211) or on `main`, and workers touching their own pages first (first-touch) measured within the band, so it is not shipped.
 
@@ -427,6 +427,8 @@ nish build/bench/src/par-regions.ts --link build/bench/par-regions --profile spe
 ```
 nish --allow-panics build/bench/src/par-json-lines.ts --link build/bench/par-json-lines --profile speed
 ```
+
+The row's timings and peak RSS are from `node bench/par-json-lines/run.mjs --rounds 11`, which builds `bench/par-json-lines.ts` itself with `--allow-panics -o build/bench/par-json-lines-interleaved/ --link build/bench/par-json-lines-interleaved/main --profile speed` and copies the binary for the A-vs-A side.
 
 Rust flags: `-C opt-level=3 -C panic=abort -C codegen-units=1 -C strip=symbols`, plus `-C target-cpu=native` for the native column. Go has no optimisation level to choose: `-trimpath` and `-ldflags=-s -w` only strip the binary. `nish --link` runs `scripts/build.sh --profile speed` (`clang -O3 -flto` with section GC and stripping; see the README) over the module and `runtime/runtime.c`.
 
@@ -2985,6 +2987,77 @@ async-db vs db-entry (median delta, inside or outside the band; * had failures, 
 noise band (|db-entry - db-entry-copy| / db-entry, medians): 16: 1.9% 64: 8.1% 256: 3.6%
 async-db vs db-entry (median delta, inside or outside the band; * had failures, never inside): 16: +13.1% inside 64: +23.5% inside 256: +19.0% inside
 
+## TechEmpower: the gate after the in-place start and the router's block scan (WP49 stage 6)
+
+This re-runs the gate after two changes that every `serve` and `Router` user takes (#1637):
+
+- **The in-place start.** `serve` starts the task it spawns for a request inline, so it reaches its first suspend without going through the ready queue, and is linked to the executor only if it suspends (`runtime/runtime-async.c`).
+- **The block scan.** `Router.match` splits and hashes a static route's path 16 bytes at a time (`std/net/router.ts`, `staticRoute`) instead of a byte at a time.
+
+The before is `main` at `e0a77ddde` (the branch's base), and the after is the PR's branch commit `3052c8194`, its diff from `e0a77ddde` and nothing else. A squash merge drops that commit, and the squash commit `main` reaches also carries the `main` commits the branch merged after `e0a77ddde`, so it is not the tree measured. Both were built and measured here, one after the other, with `bench/techempower/` unchanged (`git diff e0a77ddde -- bench/techempower` is empty).
+
+| | |
+| --- | --- |
+| Date | 2026-12-17 |
+| nish | before: `build/nish` built from `main` at `e0a77ddde7a1c5775d7f57f595336cdbc3faa000`; after: from the branch commit `3052c8194` (see above); each `npm run build` from the 0.70.0 seed, `--link --profile speed` |
+| CPU | Intel(R) Xeon(R) Processor @ 2.10GHz, 4 logical cores |
+| OS | linux 6.18.44 (x64) |
+| Postgres | 16.15 (Ubuntu's package), a throwaway cluster in each tree's `build/tfb/pg` |
+| Client | wrk 4.1.0 (Debian 4.1.0-4build2), TFB's request headers; `/plaintext` through `bench/techempower/pipeline.lua` 16 deep |
+| Pinning | plaintext and json: server on CPU 0, wrk `-t 3` on CPUs 1-3. Database: server on CPU 0, Postgres on CPU 1, wrk `-t 2` on CPUs 2-3 |
+| Commands | `bash bench/techempower/run.sh --rounds 5` in the after tree, then in the before tree, one run at a time with nothing else running |
+
+Every test ran 5 rounds of 10 s. A judged cell is inside when the async median's delta against the explicit entry is no worse than minus the explicit pair's band, and a `*` cell is never inside. The judged cells are `/plaintext` at 1,024 and 4,096 connections and `/json` at 16. Every other cell is read against its own band: the after run's delta is compared with the before run's.
+
+**Outcome: the gate is not met.** `/json` at 16 is inside in both runs. `/plaintext` at 1,024 and 4,096 stays outside, though the async entry's gap to the explicit one narrowed at both:
+
+| test | connections | band before | async vs entry, before | band after | async vs entry, after | verdict after |
+| --- | ---: | ---: | ---: | ---: | ---: | --- |
+| `/plaintext` | 1024 | 5.5% | −16.0% | 4.1% | −11.6% | outside |
+| `/plaintext` | 4096 | 0.9% | −23.1% | 1.7% | −20.3% | outside |
+| `/json` | 16 | 0.7% | −0.6% | 1.9% | −1.3% | inside |
+
+The async medians, before then after: `/plaintext` 1,171,389 to 1,265,484 at 1,024 (+8.0%) and 1,013,252 to 1,037,630 at 4,096 (+2.4%); `/json` 101,860 to 104,353 at 16 (+2.4%). The explicit entry moved +2.6%, −1.1% and +3.1% on the same cells.
+
+The other cells, async (or async-db) against the explicit entry, before then after, with each run's band:
+
+| test | connections | before | band | after | band | moved by more than the after band |
+| --- | ---: | ---: | ---: | ---: | ---: | --- |
+| `/plaintext` | 256 | −29.4% | 1.6% | −29.9% | 6.4% | no |
+| `/plaintext` | 16384 | −45.6%* | 12.9% | −47.4%* | 2.6% | `*` in both |
+| `/json` | 32 | +1.3% | 7.0% | −1.8% | 2.5% | yes, −3.1 points |
+| `/json` | 64 | −0.8% | 3.2% | +4.5% | 0.5% | yes, +5.3 points (better) |
+| `/json` | 128 | −0.5% | 0.7% | +0.3% | 2.7% | no |
+| `/json` | 256 | −6.9% | 0.2% | −7.3% | 1.3% | no |
+| `/json` | 512 | +2.6% | 13.3% | −13.5% | 9.6% | yes, −16.1 points |
+| `/db` | 16 | −10.3% | 65.8% | +121.7% | 6.9% | yes, +132.0 points (better) |
+| `/db` | 64 | +4.6% | 0.3% | +1.7% | 2.0% | yes, −2.9 points |
+| `/db` | 256 | +15.0% | 2.5% | +16.0% | 0.7% | yes, +1.0 points (better) |
+| `/queries` | 16 | +15.9% | 0.9% | +16.2% | 0.4% | no |
+| `/queries` | 64 | +17.1% | 1.3% | +20.4% | 2.2% | yes, +3.3 points (better) |
+| `/queries` | 256 | −18.8% | 1.6% | −17.8% | 0.4% | yes, +1.0 points (better) |
+| `/updates` | 16 | +2.3% | 1.5% | +1.5% | 1.9% | no |
+| `/updates` | 64 | +14.0% | 1.0% | +18.4% | 2.7% | yes, +4.4 points (better) |
+| `/updates` | 256 | +8.1% | 0.7% | +10.7% | 2.3% | yes, +2.6 points (better) |
+| `/fortunes` | 16 | −29.3% | 0.9% | −27.4% | 1.4% | yes, +1.9 points (better) |
+| `/fortunes` | 64 | −7.6% | 1.2% | −9.4% | 0.1% | yes, −1.8 points |
+| `/fortunes` | 256 | −36.8% | 1.0% | −34.6% | 0.1% | yes, +2.2 points (better) |
+| `/cached-queries` | 16 | +8.2% | 0.8% | +7.3% | 1.5% | no |
+| `/cached-queries` | 64 | +15.6% | 3.6% | +20.6% | 0.5% | yes, +5.0 points (better) |
+| `/cached-queries` | 256 | +1.0% | 1.9% | +16.8% | 8.5% | yes, +15.8 points (better) |
+
+Fifteen cells moved by more than the after run's band: eleven toward the async side and four away from it. Reading the four that moved away:
+
+- **`/json` 32 and 512.** These moved mostly on the explicit side. The async medians moved +4.1% and +1.1% from before to after, and the explicit entry +7.5% and +19.9%. At 512 the explicit pair is the noisiest cell of the test in both runs (bands 13.3% and 9.6%), and the before run's `entry` has a round of 124,967 against a median of 165,781. At 32, the move of 3.1 points is inside the before run's band of 7.0%.
+- **`/db` 64.** async-db moved −2.4% (105,324 to 102,814) and db-entry +0.4%. The after run's async-db rounds spread from 92,143 to its median, against 99,710 before. This is a move of 2.9 points against bands of 0.3% and 2.0%, so it is recorded here as worse than its band, and was not re-run.
+- **`/fortunes` 64.** async-db moved −0.7% (65,160 to 64,724) and db-entry +1.3%: 1.8 points against bands of 1.2% and 0.1%. This is also recorded as worse than its band, and was not re-run.
+
+`/db` 16 is not readable before: its explicit pair is bimodal there (`db-entry`'s median 71,845 against a minimum of 25,401, a band of 65.8%).
+
+Peak RSS is unchanged between the runs: the async entry 40.1 MiB on `/plaintext` in both, the explicit entries 3.4; on `/json` 37.0 against 2.3; async-db 27.2 to 40.7 MiB on the database tests after, and 30.6 to 40.6 before, against db-entry's 67.9 to 68.5 in both.
+
+`bench/serve-plain` measures the same two changes on a plain `serve` and `Router` app: there `/hello` runs 221 fewer instructions a request and `/wait` 60 more ([bench/README.md](https://github.com/amritk/nish/blob/main/bench/README.md#a-plain-serve-and-router-app)). This run does not separate the two changes, and no `profile.sh` run was made for it.
+
 <!-- http-codec-baseline:begin -->
 ## HTTP/1 codec baseline
 
@@ -5271,6 +5344,38 @@ Instructions a call, valgrind 3.25.1 `--tool=cachegrind --cache-sim=no` on the r
 
 A `seekRowid` leaf seek, bounded by the parent's cells either side of the leaf, was measured in the same runs and dropped (`docs/sqlite-cursor.md`, "What a seek costs, and what was tried"). With it, `seek-near` fell 2,184 → 1,356 ns a call (−38%, band 0), but `walk-seek-random` rose 3,224 → 3,315 and 3,196 → 3,271 ns (+2.8% and +2.3%) against bands of 0.6%; in a scratch harness at `-O2 -march=x86-64-v3` its instructions went 958 → 429 a seek on `seek-near` and 1,139 → 1,200 (+5.4%) on random seeks. Each of the two changes was also measured alone, under `NISH_SQLITE_CFLAGS` switches the candidate carried: without the `seekRowid` change, `walk-seek-random` was 0.4% from base against a 1.2% band. The dropped code and its switches are not in this commit, so those figures cannot be rerun from main.
 
+### countRange counted back from the cursor, and its leaf loop
+
+The commit that adds this section changes `count_range` in `runtime/sqlite/nish-sqlite.c`: its leaf walks read each cell from the leaf's fields copied once, in a loop per order, and a count can be made back from where the cursor stands, with no seek (`docs/sqlite-cursor.md`, "Counting back from where the cursor stands"). Its base side is main at `cc70c182`, `main.ts` built on that commit's `std/` and `runtime/`. SQLite 3.54.1 on every side. Host: AMD Ryzen 9 9950X, 32 logical cores, Linux 7.3.7, clang 23.1.5, the bench pinned to one core with `taskset -c 12`.
+
+The run is `node bench/sqlite/run.mjs --cpu x86-64-v3 --base cc70c1824 --no-rust --rounds 12 --only feed,feed-cursor-walk,count-near,count-random,feed-cursor-count`: 12 interleaved rounds of the build, its byte-identical copy (the band) and base. Median (IQR), ns a call:
+
+| Workload | Build | Copy | Base | Band, median | Base − build, median |
+| --- | --- | --- | --- | --- | --- |
+| `count-near` | 1,131 (5) | 1,136 (14) | 1,562 (5) | 5 (0.4%) | **+431 (27.6% of base)** |
+| `feed-cursor-count` | 3,957 (43) | 3,955 (60) | 4,008 (48) | 2 (0.0%); min 15 (0.4%) | **+51 (1.3% of base)** |
+| `count-random` | 14,590 (235) | 14,643 (378) | 14,525 (201) | 54 (0.4%); min 85 (0.6%) | −65 (−0.4%) |
+| `feed` | 11,574 (125) | 11,394 (164) | 11,244 (86) | 180 (1.6%) | −330 (−2.9%) |
+| `feed-cursor-walk` | 5,908 (50) | 5,944 (64) | 5,880 (103) | 36 (0.6%) | −28 (−0.5%) |
+
+Instructions a call, valgrind 3.25.1 `--tool=cachegrind --cache-sim=no` on the run's `nish` (build) and `nish-variant` (base) binaries, as the difference of a 1,000-call and a 3,000-call run over 2,000:
+
+| Workload | Base | Build | Change |
+| --- | ---: | ---: | ---: |
+| `count-near` | 26,829 | 21,168 | −21.1% |
+| `feed-cursor-count` | 75,430 | 73,817 | −2.1% |
+| `count-random` | 61,580 | 62,761 | +1.9% |
+| `feed-cursor-walk` | 118,911 | 118,911 | 0 |
+| `feed` | 194,954 | 194,954 | 0 |
+
+**`count-near` falls 27.6% and `feed-cursor-count` 1.3%, each past its band.**
+- `count-near`'s one-key counts, newest post first, find the cursor just past each count's key, so they count back from it with no seek; its instructions fall 21.1%.
+- `feed-cursor-count`'s one count a call walks forward from a seek, and gains from the leaf loop alone.
+- `count-random`'s counts rarely land on the cursor's leaf: each pays up to three cell reads before the count back declines, about 60 instructions a count, and its time stays inside its band.
+- `feed` and `feed-cursor-walk` do not call `count_range` and run the same instructions on both sides; `feed`'s 2.9% is the adapter's code placement, as in [countRange from the cursor's own leaf](#countrange-from-the-cursors-own-leaf).
+
+On the twelve-dollar server challenge's load (its `load.js` mix of feeds, single posts, likes and posts, the server built with this branch against the 0.71.0 release, exact user instructions an iteration over 60,000 iterations less an empty run, two runs each): 40,417 and 40,509 on 0.71.0, 39,429 and 39,471 here (−2.5%). Its feeds mostly count on a fresh cursor (its writes commit every few milliseconds and close the read's cursors), so the gain there is the leaf loop's.
+
 ### A cursor's open and close
 
 The commit that adds this section adds `open-close` and `open-close-read` to the bench, and to `runtime/sqlite/nish-sqlite.c` a spare cursor block per kept shape, which the next open of the shape takes in place of an allocation, a `KeyInfo` reference and the `Mem` set-up; `main`'s B-tree read from the connection's database 0 in place of the name lookups of `sqlite3_txn_state(db, "main")` and `sqlite3DbNameToBtree(db, "main")`; a first-byte test before each `strcmp` of a kept shape; a table cursor's unused key left alone at close; and an open that fills the cached handle pair (`docs/sqlite-cursor.md`, "Kept shapes"). Its base side is main at `f98deddad`, `main.ts` built on that commit's `std/` and `runtime/`, so the base side has the new workloads too. SQLite 3.54.1 on every side. Host: AMD Ryzen 9 9950X, 32 logical cores, Linux 7.3.7, clang 23.1.5, the bench pinned to one core with `taskset -c 12`.
@@ -6885,3 +6990,124 @@ NISH_HUGE_PAGES=eager ./thp madvise node bench/sqlite/run.mjs --base 08fccf340 -
 Under `madvise` a lookup is 2.4% slower than on the base, past the band: its chunks were committed on 4 KiB pages and advised after, and stayed on them for the run, which is about what the section above measured the huge pages to save (2.4%). With `eager`, and under `always`, the two are the same within 17 ns.
 
 What this trades: by default, on a box whose THP is `madvise`, a server gets #3289's huge pages only for what it makes before it serves (a listener's first ring, a reserve) and for what `khugepaged` collapses later, and in return it never compacts memory in a page fault while it serves. A program that makes its tables and fills its cache before it serves, on a machine with memory to spare, can set `NISH_HUGE_PAGES=eager` for the 0.70.0 behaviour. The memory committed is the same at 250,000 connections (88.1 against 88.4 MiB under `madvise`); a ring's tables are now committed whole when made, where 0.70.0 committed them 2 MiB at a time as slots filled (NURING-69).
+
+## FFI crossings
+
+What a call from Nish into C costs, shape by shape, against a C caller of the
+same library function (WP66 S9). `bench/ffi-crossing` builds one C library
+(`lib.c`), a Nish program that calls it through `declare function`
+(`main.ts`), and a C twin that makes the same calls (`twin.c`); `run.mjs` counts
+instructions under cachegrind for 100 and 1,100 calls and prints the difference
+over 1,000, so start-up and the loop's set-up cancel. The loop around each call
+is in both sides, and the twin's sum uses a checked add, as Nish's `+=` is.
+
+```bash
+node bench/ffi-crossing/run.mjs --rounds 5 --check --base <main's build/nish>
+```
+
+Base: `main` at `cc70c182`. After: this PR's squash commit, whose bench code
+produced the table. CPU `Intel(R) Xeon(R) Processor`, 5 rounds, median shown;
+the widest spread of any cell across rounds was 0.0, and the rows the change
+cannot reach (the scalars, `CPtr`, a handle, the buffer pair) are identical
+between the two compilers, which is the A-vs-A band. Instructions a call:
+
+| shape | C | base | after | after over C |
+| --- | --- | --- | --- | --- |
+| `i32` | 8.0 | 7.0 | 7.0 | −1.0 |
+| `f64` | 6.0 | 6.0 | 6.0 | 0.0 |
+| `u8` | 7.0 | 7.0 | 7.0 | 0.0 |
+| `CPtr` | 7.1 | 7.0 | 7.0 | −0.1 |
+| a handle class | 11.0 | 11.0 | 11.0 | 0.0 |
+| a literal `string` argument | 11.1 | 11.1 | 11.1 | 0.0 |
+| a `string` local proved NUL-free | 11.1 | 11.1 | 11.1 | 0.0 |
+| an unproved 16-byte `string` | 11.1 | 40.0 | 31.0 | 20.0 |
+| an unproved 1,024-byte `string` | 11.0 | 349.0 | 214.0 | 203.0 |
+| a `string` result (16 bytes) | 49.1 | 114.0 | 98.0 | 49.0 |
+| a `string \| null` result | 50.1 | 114.0 | 99.0 | 48.9 |
+| a `readonly u8[]`, `u64` buffer pair | 14.1 | 14.0 | 14.0 | 0.0 |
+
+The over-C column is the bench's own figure, computed from the unrounded
+counts before rounding, so a cell can differ by 0.1 from the rounded columns
+beside it (the `string` result's 98.0 less 49.1 prints 49.0).
+
+A scalar, a pointer, a handle and a buffer cross at C's cost. An unproved string
+pays its NUL search, 9 instructions a call less than on `main` at 16 bytes
+and 135 less at 1,024 (8-byte words tested in place under 32 bytes, one libc
+`strchr` from 32 on, in place of `nish_str_index_of`); a result pays its arena
+copy, 16 less for `string` and 15 for `string | null` (one `strchr` for the
+terminator in place of a byte loop). The C twin's result
+caller takes `strlen` of the answer and copies nothing, so the 49 left is the
+copy itself, which the safety of a Nish `string` needs.
+[`docs/wp27-ffi.md`](https://github.com/amritk/nish/blob/main/docs/wp27-ffi.md) §8c and §8d record what each change does.
+`--check` fails a scalar, `CPtr` or handle shape that costs more than C, or a
+string shape that rises past its figure in `run.mjs` by more than its `SLACK`
+of 0.5 instructions, which holds with the default `--rounds 1` because every
+cell's spread across rounds was 0.0. Neither `--check` nor its ceilings run in
+`tests/run.js` or CI: they hold only when the bench is run by hand.
+
+## nish/sqlite's column reads with no SQLite call
+
+`nishsqlite_column_i64` and `nishsqlite_column_into` in
+`runtime/sqlite/nish-sqlite.c` now read the current row's column from the
+`Mem` SQLite holds for it (`pResultRow[c]`), the way `sqlite3_column_*` reads
+it. They take no lock and write nothing. An integer read is
+`sqlite3VdbeIntValue` on that `Mem`, which is `sqlite3_column_int64`'s own
+conversion. A text read copies a value held only as UTF-8 text from its
+`z` and `n`. Before, it made three calls: `sqlite3_column_type`,
+`sqlite3_column_text` and `sqlite3_column_bytes`. Every other value goes to
+SQLite's calls as before: a NULL, a REAL, a blob, an integer read as text, and
+text held in UTF-16. The failure codes are unchanged. `tests/link/std_sqlite`
+reads each of those through `columnI64` and `columnInto`, a UTF-16 database
+included. Dropping the encoding test fails its 2 UTF-16 checks, and dropping
+the fallback fails 6. `std/sqlite.ts` is unchanged. No API change.
+
+The bench code is `bench/sqlite` at the commit that adds this section (its
+squash commit on `main`). `base` is `main.ts` built on `cc70c182`'s `std/` and
+`runtime/`, and `nish` is the commit that adds this section. CPU "Intel(R)
+Xeon(R) Processor", 4 cores, the default `--cpu`, SQLite 3.54.1.
+
+Instructions per call under cachegrind, from 100 and 1,100 calls
+(`node bench/sqlite/run.mjs --instructions --base cc70c182 --only feed,feed-cursor-walk`;
+the THREADSAFE=2 rows come from the same command without `--base`, run on this
+commit and in a `cc70c182` checkout with this commit's `run.mjs`):
+
+| Workload | nish | base | C | nish − C | base − C |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `feed` | 191,750 (9,587.5 a row) | 197,910 (9,895.5 a row) | 189,143 (`twin.c`) | +2,607 | +8,767 |
+| `feed-cursor-walk` | 122,031 | 122,031 | 122,389 (`twin-cursor.c`) | −358 | −358 |
+| `feed`, THREADSAFE=2 | 194,176 | 203,840 | 193,195 | +981 | +10,641 |
+| `feed-cursor-walk`, THREADSAFE=2 | 127,084 | 127,084 | 122,605 | +4,479 | +4,479 |
+
+`feed`'s overhead over `twin.c` falls by 6,160 instructions a call, 3.1% of
+base's count, and in the THREADSAFE=2 pair by 9,660, from +10,641 to +981. The
+`cc70c182` checkout counts its own C sides, which read 4 more instructions a
+call than this commit's (189,147 and 193,199), as its `nish` reads 4 more than
+the `--base` row's (197,914 against 197,910). The THREADSAFE=2 base − C
+figures are against that checkout's own C sides. `feed-cursor-walk` reads its rows through the cursor entries,
+which this change leaves alone, and counts the same on both sides.
+
+Nanoseconds a call, 12 interleaved rounds
+(`node bench/sqlite/run.mjs --rounds 12 --base cc70c182 --only feed,feed-cursor-walk`).
+`copy` is a byte-identical copy of `nish`, and the band is `nish` against
+`copy`, the A-vs-A noise:
+
+| Workload | nish median (IQR) | copy median (IQR) | base median (IQR) | C median (IQR) | band, min / median | base − nish, min / median |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `feed` | 15,086 (234) | 15,136 (324) | 15,353 (229) | 14,376 (270) | 14 / 50 | +280 / +267 (1.8%) |
+| `feed-cursor-walk` | 8,218 (120) | 8,250 (88) | 8,217 (81) | 8,372 (143), C cursor | 15 / 31 | −18 / −1 (−0.0%) |
+
+On `feed`, base − nish is outside the band on both the minimum and the
+median, and larger than either side's IQR. `nish − C` falls from a median
++977 ns to +710 ns (4.9% of C's median). `feed-cursor-walk` does not move.
+
+Two other cuts were measured and dropped:
+
+- **The page cache's calls by name.** Calling the default page cache's
+  `xFetch` and `xUnpin` directly, not through `nishsqlite_pcache_base`, saved
+  about 1,470 instructions a `feed` call and 470 a `feed-cursor-walk` call.
+  It also bypasses the hooks `tests/runtime/sqlite-pcache-test.c` sets on that
+  table, and that test failed with exit 16. It was taken back out.
+- **A tail call through the mutex macros.** Reshaping the THREADSAFE=2
+  cursor entries so the mutex leave is a tail call made `feed-cursor-walk`'s
+  THREADSAFE=2 count rise, from 126,614 to 127,174 on that session's code. It
+  was reverted.
