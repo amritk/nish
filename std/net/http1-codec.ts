@@ -760,17 +760,17 @@ const http1ReserveInput = (p: Http1Parser, want: i32): i32 => {
     return 0
   }
   // Checks `0 <= start <= end <= buf.length` (a 400 when a caller broke it),
-  // so `fit` below is the real count of bytes not live.
+  // so the unsigned counts below are the real ones and never wrap.
   if (!http1Reserve(p, 0)) {
     return 0
   }
-  const fit: i32 = toI32(p.buf.length) - (p.end - p.start)
-  const ask: i32 = fit <= 0 ? 1 : want < fit ? want : fit
+  const fit: u32 = toU32(p.buf.length) - (toU32(p.end) - toU32(p.start))
+  const ask: i32 = fit === toU32(0) ? 1 : toU32(want) < fit ? want : toI32(fit)
   if (!http1Reserve(p, ask)) {
     return 0
   }
-  const room: i32 = toI32(p.buf.length) - p.end
-  return want < room ? want : room
+  const room: u32 = toU32(p.buf.length) - toU32(p.end)
+  return toU32(want) < room ? want : toI32(room)
 }
 
 /**
@@ -780,19 +780,20 @@ const http1ReserveInput = (p: Http1Parser, want: i32): i32 => {
  */
 const http1Commit = (p: Http1Parser, n: i32): boolean => {
   const at: i32 = p.end
-  if (n < 0 || p.start < 0 || at < p.start) {
+  if (n < 0 || p.start < 0 || at < p.start || at > toI32(p.buf.length)) {
     return false
   }
-  // `at` is non-negative, so the subtraction cannot overflow.
-  const room: i32 = toI32(p.buf.length) - at
-  if (n > room) {
+  // `0 <= at <= buf.length`, checked above, so the unsigned room is the real one.
+  const room: u32 = toU32(p.buf.length) - toU32(at)
+  if (toU32(n) > room) {
     return false
   }
   if (p.state === HTTP1_S_CLOSED || p.state === HTTP1_S_ERROR) {
     return true
   }
-  // `room - n` is between 0 and `room`, so the new end is at most `buf.length`.
-  p.end = toI32(p.buf.length) - (room - n)
+  // `n` fits in the room, so the u32 sum is exact: at most `buf.length`.
+  const end: u32 = toU32(at) + toU32(n)
+  p.end = toI32(end)
   return true
 }
 

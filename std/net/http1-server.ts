@@ -1516,7 +1516,14 @@ export class Http1Connection {
     if (ask <= 0) {
       return H1_INVALID
     }
-    const n: i32 = netRead(fd, p.inputBytes(), p.inputEnd(), ask)
+    const buf: u8[] = p.inputBytes()
+    const off: i32 = p.inputEnd()
+    // `reserveInput` left `ask` free bytes after `off`; spelled out so the
+    // read's window is checked here rather than trusted across the call.
+    if (off < 0 || off > toI32(buf.length) || ask > toI32(buf.length) - off) {
+      return H1_INVALID
+    }
+    const n: i32 = netRead(fd, buf, off, ask)
     // `netRead` answers at most `ask`, which the parser made room for; a
     // count past it is a broken read, and the connection is aborted rather
     // than left holding bytes it never read.
@@ -3372,6 +3379,11 @@ export class Http1Server {
       let n: i32 = conn.fillFrom(fd, want)
       const inPlace: boolean = n !== H1_INVALID
       if (!inPlace) {
+        // Spelled again at the read: the prover does not carry the
+        // scratch's length across the call to `fillFrom` above.
+        if (want > toI32(scratch.length)) {
+          break
+        }
         n = netRead(fd, scratch, 0, want)
       }
       if (n <= 0) {
