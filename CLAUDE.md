@@ -148,6 +148,12 @@ The citation rules above bind rows of `docs/security/*.md`. A limit a
 names a `tests/link` case and the `expected.out` line holding the value
 already names its check.
 
+**A record's counts and citations move together.** A PR that changes a
+count, a `file:line` or a claim in a `docs/security/*.md` record greps the
+same record, its `docs/security/README.md` row and the `tests/run.js`
+comments that cite it for the old figure, and rereads the sentences on
+either side of each edit for one the edit now contradicts.
+
 **An "allocates nothing" claim names its cases and its pin.** A doc, comment
 or record that says code allocates nothing states the types or paths it holds
 for, names any that still allocate (a packed `Result`, a computed message), and
