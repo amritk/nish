@@ -47,7 +47,8 @@
 # take valgrind's `size,assoc,line_size` (bytes) and size the modelled cache,
 # --LL 1048576,16,64 for a 1 MiB, 16-way last level; left out, valgrind
 # models the host's. Callgrind models no hardware prefetcher, so a miss here
-# is a line the program first touched, not a stall measured on a CPU.
+# is a line the model did not hold, which a CPU's prefetcher may have fetched
+# early: a count, not a stall measured on a CPU.
 # Callgrind runs with --cache-sim=yes --branch-sim=yes, and each line also
 # gives callgrind's cycle estimate, Ir + 10 x (L1 misses + mispredicted
 # branches) + 100 x LL misses: a model of a cache and a predictor, not a
