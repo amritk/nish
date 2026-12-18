@@ -9,10 +9,12 @@
 // must be byte for byte the answer to the same request sent whole, and the
 // whole one must be the answer the parent expects.
 //
-// The pause is only evidence if the two writes really arrive as two
-// receives, so the child also counts, without a parser, the reads that
-// return bytes on ten split connections per listener, and fails by name on
-// any count but two. On a ring listener the child also reads 100 bytes and
+// The pause makes separate receives likely, not certain, so the child also
+// counts, without a parser, the reads that return bytes on ten split
+// connections per listener, and fails by name on any count but two. There
+// the child answers each read with one byte and the parent sends the second
+// piece only once it has the first piece's answer, so the two receives hold
+// however late the child runs. On a ring listener the child also reads 100 bytes and
 // then 2000 bytes with `netRead` lengths of 1 to 7 at offsets above 0 of a
 // larger array, and checks every byte, its order and the bytes around it.
 import { realpathSync } from "nish:fs"
@@ -89,6 +91,8 @@ const RAWS: i32 = 1000
 const SHORTS: i32 = 2000
 /** What a raw connection sends, whole, to end the child. */
 const QUIT: string = "QUIT"
+/** The byte the child answers each raw read with. */
+const ACK: string = "!"
 /** The `Date` every response carries, pinned so a whole and a split answer match. */
 const PINNED_MS: i64 = 1700000000000
 
@@ -306,7 +310,7 @@ class Child {
   }
 
   /** Reads a raw connection to its end, counting the reads that returned bytes. */
-  raw(loop: i32, k: i32, buf: u8[]): void {
+  raw(loop: i32, k: i32, buf: u8[], ack: u8[]): void {
     const r: Raw = this.raws[k]
     let n: i32 = netRead(r.fd, buf, 0, toI32(buf.length))
     while (n > 0) {
@@ -314,6 +318,9 @@ class Child {
       for (let i: i32 = 0; i < n; i++) {
         r.got.push(buf[i])
       }
+      // The parent waits for this before its next piece; after QUIT nobody
+      // reads it, and a write to a closed peer only fails.
+      netWrite(r.fd, ack, 0, 1)
       n = netRead(r.fd, buf, 0, toI32(buf.length))
     }
     if (n === WOULD_BLOCK) {
@@ -470,6 +477,7 @@ const child = (ports: i32[]): i32 => {
   const ready: i32[] = new Array<i32>(64)
   const peer: u8[] = new Array<u8>(18)
   const buf: u8[] = new Array<u8>(4096)
+  const ack: u8[] = bytes(ACK)
   const deadline: i64 = monotonicNanos() + PATIENCE
   while (!c.quit && monotonicNanos() < deadline) {
     const n: i32 = pollWait(loop, ready, 100)
@@ -496,7 +504,7 @@ const child = (ports: i32[]): i32 => {
       } else if (token >= SHORTS) {
         c.short(loop, token - SHORTS)
       } else if (token >= RAWS) {
-        c.raw(loop, token - RAWS, buf)
+        c.raw(loop, token - RAWS, buf, ack)
       } else if (token >= PLAIN_SLOTS) {
         c.serve(loop, plain, c.plainStates, token - PLAIN_SLOTS, token, events)
       } else if (token >= 0) {
@@ -810,7 +818,7 @@ const runHttp = (client: Client, label: string, addr: u8[], seed: u32): boolean 
   return runCase(client, label, addr, wsCase, everyOffset(toI32(frame.length)), `at all ${frame.length - 1} splits`)
 }
 
-/** The raw splits: a request cut in two at ten offsets, which the child counts receives for. */
+/** The raw splits: a request cut in two at ten offsets, each piece sent once the child has read the last, which the child counts receives for. */
 const runRaw = (client: Client, label: string, addr: u8[]): boolean => {
   const msg: u8[] = bytes(head("GET", "/raw", "Connection: close", GET_LENGTH))
   for (let k: i32 = 0; k < RAW_SPLITS; k++) {
@@ -820,10 +828,8 @@ const runRaw = (client: Client, label: string, addr: u8[]): boolean => {
       console.log(`${label}: a raw connection failed with ${fd}`)
       return false
     }
-    const ok: boolean = client.send(fd, msg, 0, cut)
-    client.pause(GAP_MS)
-    const rest: boolean = ok && client.send(fd, msg, cut, toI32(msg.length))
-    client.pause(GAP_MS)
+    const ok: boolean = client.send(fd, msg, 0, cut) && client.read(fd, ACK) !== null
+    const rest: boolean = ok && client.send(fd, msg, cut, toI32(msg.length)) && client.read(fd, ACK) !== null
     netClose(fd)
     if (!rest) {
       console.log(`${label}: a raw split at ${cut} could not be sent`)
