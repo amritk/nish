@@ -41,8 +41,8 @@ with its own `WS_HS_*` code; it adds no finding.
 
 | File | Functions |
 | --- | --- |
-| `std/net/http1-codec.ts` | `Http1Parser` (`feed`, `next`, `restart`, the span accessors `header`, `headerIndex`, `headerIs`, `methodIs`, `targetIs`, `upgradeIs`, `buffered`, `resting`) and its helpers (`http1TakeLine`, `http1RequestLine`, `http1FieldLine`, `http1EndOfHead` (with `nish/net/url`'s `urlIsHostPort` for the `Host` value), `http1Tally`, `http1ContentLength`, `http1ChunkSize`, `http1ChunkExtValid`, `http1QuotedStringEnd`, `http1SkipOws`, `http1BodyWindow`, `http1HeadAppend`, `http1HeadGrow`, `http1FramingField`); the writers `http1ResponseHead`, `http1WriteResponseHead`, `http1Chunk`, `http1WriteChunk`, `http1LastChunk` |
-| `std/net/http1-server.ts` | `Http1Connection`: `feed`, `inputRoom`, `next`, `nextRequest`, `nextFrame`, `fail`, `respond`, `write`, `sendBody`, `end`, `acceptWebSocket`, `sendFrame`, `closeWebSocket`, `sendPong`, `sendClose`, `restart`, `acquire`, `release`, `park`, `unpark`; the kept response head (`sameHead`, `keepHead`, `http1ServerKept`, `http1ServerSame8`, `http1ServerSame4`, `http1ServerSameByByte`); `Http1OutputPool` (`take`, `give`); `Http1Server` and `Http1TlsServer`: `accept`, `readable`, `writable`, `next`, `flush`, `send`, `close`, `expire`, `refused`; `Http1Server.rearm`, `Http1Server.release`; `HttpDate` (`current`, `pin`, `unpin`) |
+| `std/net/http1-codec.ts` | `Http1Parser` (`feed`, `reserveInput`, `inputBytes`, `inputEnd`, `commitInput`, `next`, `restart`, the span accessors `header`, `headerIndex`, `headerIs`, `methodIs`, `targetIs`, `upgradeIs`, `buffered`, `resting`) and its helpers (`http1ReserveInput`, `http1Commit`, `http1TakeLine`, `http1RequestLine`, `http1FieldLine`, `http1EndOfHead` (with `nish/net/url`'s `urlIsHostPort` for the `Host` value), `http1Tally`, `http1ContentLength`, `http1ChunkSize`, `http1ChunkExtValid`, `http1QuotedStringEnd`, `http1SkipOws`, `http1BodyWindow`, `http1HeadAppend`, `http1HeadGrow`, `http1FramingField`); the writers `http1ResponseHead`, `http1WriteResponseHead`, `http1Chunk`, `http1WriteChunk`, `http1LastChunk` |
+| `std/net/http1-server.ts` | `Http1Connection`: `feed`, `fillFrom`, `inputRoom`, `next`, `nextRequest`, `nextFrame`, `fail`, `respond`, `write`, `sendBody`, `end`, `acceptWebSocket`, `sendFrame`, `closeWebSocket`, `sendPong`, `sendClose`, `restart`, `acquire`, `release`, `park`, `unpark`; the kept response head (`sameHead`, `keepHead`, `http1ServerKept`, `http1ServerSame8`, `http1ServerSame4`, `http1ServerSameByByte`); `Http1OutputPool` (`take`, `give`); `Http1Server` and `Http1TlsServer`: `accept`, `readable`, `writable`, `next`, `flush`, `send`, `close`, `expire`, `refused`; `Http1Server.rearm`, `Http1Server.release`; `HttpDate` (`current`, `pin`, `unpin`) |
 | `std/net/http-fields.ts` | `httpDateWrite` and its helpers (`httpFieldsPutName`, `httpFieldsPutTwo`) — the date alone; the header model is `docs/security/http2.md`'s |
 | `std/net/websocket.ts` | `WsDecoder` (`feed`, `next`, `reset`), `websocketWriteFrame`, `websocketFrame`, `websocketRequestKey`, `websocketUpgradeResponse`, the allocation-free `WsAcceptKey`, `websocketRequestKeyField` and `websocketWriteUpgradeResponse` they are built on, `websocketClosePayload`, `websocketIsUtf8`; the handshake's `websocketAcceptKey`, `websocketKeyIsValid`, `websocketOfferedProtocols`, `websocketOriginAllowed` (with `websocketSpanFolds`); the client's `websocketClientKey`, `websocketUpgradeRequest`, `WsHandshake`, `websocketCheckResponse` and their helpers (`websocketSpanIs`, `websocketListInto`, `websocketListHas`) |
 
@@ -117,6 +117,44 @@ The other targets each ran for 31 minutes (1,861 s, one core each, four at a tim
 ## Properties verified
 
 Each property below is pinned by a test that fails if it stops holding.
+
+**A read in place moves the input's end only inside the buffer**
+(`tests/link/net_http1_commit_window`): `Http1Server.readable` reads a
+socket straight into the parser's input through `Http1Connection.fillFrom`,
+which asks `Http1Parser.reserveInput` for a free tail of at most what the
+connection has room for, reads into it, and hands the count to
+`commitInput`. `commitInput(n)` takes nothing and answers false when `n` is
+negative or more than the free tail between the input's end and the
+buffer's end, so a count the window did not hold never moves the end past
+the buffer; the parser keeps no record of what was reserved, so the guard is
+the free tail, which is never less than what `reserveInput` answered. The
+case commits one byte past the free tail and a negative count and expects
+both refused with nothing taken (`free tail: 1024, past it refused: true,
+buffered 0`, `negative refused: true, buffered 0`), then reads a request in
+two windows. It fails when the guard is loosened by one byte
+(`toU32(n) > room + toU32(1)` in `http1Commit`): the end moves to 1025 in a
+buffer of 1024 and the request is never read.
+
+**A read in place grows the buffer only for bytes that came**
+(`tests/link/net_http1_commit_window`): when a read in place fills the
+parser's buffer, `Http1Server.readable` makes its next read into the
+scratch, so `reserveInput` is not asked for room before the socket has
+bytes for it. The case sends one request of exactly 1024 bytes, the size of
+a connection's first input buffer, and expects the buffer still 1024 after
+`readable` (`exact fill: sent 1024, input buffer 1024, request: true`). It
+fails when that read goes in place again, as it did before: the buffer
+doubles to 2048 and the read answers -11. An exact fill still costs that one
+-11 read, now into the scratch.
+
+Untested, because no input reaches them: `fillFrom` aborts the connection
+when `netRead` answers more than it asked for or `commitInput` refuses a
+count inside the window it just reserved. Each guards a broken read or a
+broken window, which the code before them rules out. Also untested here,
+read from the code only: a WebSocket connection, or a parser that has closed
+or refused, reads into the server's scratch and is fed from it; `feed`
+moves the input's end itself (`http1Append`), not through `commitInput`;
+and the TLS carrier, `nish/net/http-server`'s `listenHttp1` and the clients
+still call `feed`.
 
 **A released slot was never read** (`tests/link/net_http_server_h2c_preface`, `_release`):
 `Http1Server.release` frees a slot without closing its socket only while the

@@ -7126,9 +7126,8 @@ and reused when its last record is released.
 Both sides were measured on one machine: 4 vCPUs of an "Intel(R) Xeon(R)
 Processor @ 2.10GHz", kernel 6.18.44. The base side is `main` at `c082cd0a`
 (`ref` below, and "base" in the callgrind tables); the arena side is this
-section's commit, the squash commit of the PR that adds it, whose hash is
-filled in here once it lands (`ring` and its byte-identical copy
-`ring-copy`). The bench code, `run.sh`'s `pool_new_win`
+section's commit, the squash commit of the PR that adds it (`ring` and its
+byte-identical copy `ring-copy`). The bench code, `run.sh`'s `pool_new_win`
 included, is this section's commit's.
 
 **Time, 10,000 connections.**
@@ -7239,8 +7238,38 @@ base runs' mean, 6.7 apart) to 9,355.3 instructions a request, 3.6%.
 At 4 KiB it falls from 11,243.3 (the two base runs' mean, 8.8 apart) to
 10,913.1, 2.9%.
 These are instruction counts, not time: the timed run above, on the same
-machine and shape, puts the change inside its band.
+machine and shape, shows no measurable change in total server CPU (srv) or
+latency, and a sys drop that its rounds' spread does not separate.
 
 The alternative rejected, and not built or measured: pool records in size
 classes, each class's free list sized to what is in flight
 (`docs/wp63-iouring-net.md` §5.10 gives the reasons).
+
+## io_uring receives of 256 bytes or more read in place
+
+On a `NET_LISTEN_RING` connection a receive is held as a view of the ring's
+provided buffer, and copied once into the caller's array by `netRead`, from
+256 bytes instead of 1,024 (`NR_VIEW_MIN` in `runtime/runtime-net.c`,
+NURING-63). The floor was swept over 0, 128, 256 and 1,024 bytes; 256 is the
+lowest that raised no case. The sweep, the `http-server-ring` callgrind and
+`--uring-stats` runs and two wall-time runs are in
+[`bench/runtime-copies/README.md`](https://github.com/amritk/nish/blob/main/bench/runtime-copies/README.md#the-floor-small-ring-receives-read-in-place).
+
+Instructions per iteration (`node bench/runtime-copies/run.mjs --instructions
+--base-compiler <main's build/nish>`), bench code at the commit that adds
+this section, `nish` at floor 256, `base` at 011bb752 (floor 1,024). A build
+at floor 1,024 against base reads 0.0% on every case:
+
+| Case | base | nish | change |
+| --- | ---: | ---: | ---: |
+| `ring-16` | 2,867 | 2,867 | 0 |
+| `ring-100` | 2,915 | 2,915 | 0 |
+| `ring-200` | 3,020 | 3,020 | 0 |
+| `ring-512` | 3,200 | 3,164 | −1.1% |
+| `ring-1000` | 3,611 | 3,356 | −7.1% |
+| `ring-65536` | 41,854 | 41,854 | 0 |
+| `epoll-100` | 681 | 681 | 0 |
+
+Wall time is not claimed: on this container (Intel Xeon @ 2.10GHz, 4 cores)
+`ring-1000` read 2.3% slower in one 16-round run and 2.0% faster in another,
+and `ring-200`, which runs the same code at both floors, moved up to 3.7%.

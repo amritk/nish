@@ -1489,6 +1489,50 @@ export class Http1Connection {
     return n
   }
 
+  /**
+   * `feed` without the copy: reads at most `want` bytes from the socket `fd`
+   * straight into the parser's input, and no more than `inputRoom` allows.
+   * The parser makes the room (`Http1Parser.reserveInput`), so the read may
+   * come back shorter than `want` because its window, not the socket, ran
+   * out: then the parser's input has no free byte left after the read. A
+   * WebSocket, and a parser that has closed or refused, read no window: the
+   * carrier reads into a buffer of its own and calls `feed`, as before.
+   *
+   * @param fd the connection's socket
+   * @param want the most bytes to read
+   * @returns the count `netRead` answered (0 at end of input, a negative
+   *   errno such as `H1_AGAIN`), or `H1_INVALID`, reading nothing, when the
+   *   connection reads no window now
+   */
+  fillFrom(fd: i32, want: i32): i32 {
+    const room: i32 = this.inputRoom()
+    const most: i32 = want < room ? want : room
+    if (most <= 0 || this.state === H1_S_WEBSOCKET) {
+      return H1_INVALID
+    }
+    this.unpark()
+    const p: Http1Parser = this.parser
+    const ask: i32 = p.reserveInput(most)
+    if (ask <= 0) {
+      return H1_INVALID
+    }
+    const buf: u8[] = p.inputBytes()
+    const off: i32 = p.inputEnd()
+    // `reserveInput` left `ask` free bytes after `off`; spelled out so the
+    // read's window is checked here rather than trusted across the call.
+    if (off < 0 || off > toI32(buf.length) || ask > toI32(buf.length) - off) {
+      return H1_INVALID
+    }
+    const n: i32 = netRead(fd, buf, off, ask)
+    // `netRead` answers at most `ask`, which the parser made room for; a
+    // count past it is a broken read, and the connection is aborted rather
+    // than left holding bytes it never read.
+    if (n > 0 && (n > ask || !p.commitInput(n))) {
+      this.abort()
+    }
+    return n
+  }
+
   /** The peer's byte stream has ended: once what it sent is answered, the connection is done. */
   endInput(): void {
     this.inputEnded = true
@@ -3322,6 +3366,9 @@ export class Http1Server {
     const fd: i32 = conn.fd
     let moved: boolean = false
     const scratch: u8[] = this.scratch
+    // The last read in place filled the parser's buffer: the next one goes
+    // to the scratch, so the buffer grows only for bytes that came.
+    let full: boolean = false
     while (true) {
       const room: i32 = conn.inputRoom()
       const size: i32 = toI32(scratch.length)
@@ -3330,7 +3377,18 @@ export class Http1Server {
       if (want <= 0 || want > toI32(scratch.length)) {
         break
       }
-      const n: i32 = netRead(fd, scratch, 0, want)
+      // Straight into the parser's input; a WebSocket, or a parser that has
+      // closed or refused, reads into the scratch and is fed from it.
+      let n: i32 = full ? H1_INVALID : conn.fillFrom(fd, want)
+      const inPlace: boolean = n !== H1_INVALID
+      if (!inPlace) {
+        // Spelled again at the read: the prover does not carry the
+        // scratch's length across the call to `fillFrom` above.
+        if (want > toI32(scratch.length)) {
+          break
+        }
+        n = netRead(fd, scratch, 0, want)
+      }
       if (n <= 0) {
         if (n === 0) {
           conn.endInput()
@@ -3346,12 +3404,18 @@ export class Http1Server {
         break
       }
       moved = true
-      conn.feed(scratch, toI32(0), n)
+      if (!inPlace) {
+        conn.feed(scratch, toI32(0), n)
+      }
       // A short read emptied the socket. The loop's readiness is
       // level-triggered, so more input, or the peer's close, wakes it again;
       // reading once more here would only answer -11, at the price of a
-      // system call on every request.
-      if (n < want) {
+      // system call on every request. A read in place is short also when
+      // the parser's free tail ran out first; that one leaves no free byte,
+      // and the loop reads again, into the scratch: reserving more room
+      // first would grow the buffer for bytes the socket may not have.
+      full = inPlace && conn.parser.inputEnd() >= toI32(conn.parser.inputBytes().length)
+      if (n < want && !full) {
         break
       }
     }

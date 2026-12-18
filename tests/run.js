@@ -25319,7 +25319,7 @@ if (dealtHere("runtimeChecks")) {
         ["bigsend", "steady 64 KiB responses leave as one SEND per chained pool buffer and allocate nothing after a warm-up, a shutdown's included (NURING-51)"],
         ["netwrite", "netWrite2 through runtime-net.c's ring slots, and three back-to-back netWrites, each leave as one SEND (NURING-40)"],
         ["keep", "a ring refuses a keep of a place its wait did not lend, keeps at most half its buffers out past later waits, their bytes intact, and receives into all again once they are given back (NURING-63)"],
-        ["netviews", "runtime-net.c reads receives of 1,024 bytes or more in place, in order across 7-byte reads and behind a short receive, and a pollWait, a close, a listener's close and a 4 MiB stream leave no buffer kept past its due (NURING-63)"],
+        ["netviews", "runtime-net.c reads receives of 256 bytes or more in place, in order across 7-byte reads and behind a short receive, and a pollWait, a close, a listener's close and a 4 MiB stream leave no buffer kept past its due (NURING-63)"],
         ["batchnoext", "pollWaitBatch on a ring listener whose ring has no EXT_ARG waits in poll(2) slices: a wait for 4 answers 4 well inside its window, and an unfilled one answers at its maxWaitMs (NURING-45)"],
         ["batchcap", "pollWaitBatch fills one batch from at most 256 events (NISH_POLL_CHUNK): a wait for 320 with 300 ready and room for 350 answers 256 at once, not 300 at its maxWaitMs (NURING-67)"],
         ["idlesleep", "a pollWait whose pump took bytes with nish_uring_poll, which reads no eventfd, and that then sleeps 300 ms idle in epoll, a pipe beside its slots, sleeps on little CPU and leaves nish_uring_fd unreadable after (NURING-54)"],
@@ -25332,6 +25332,9 @@ if (dealtHere("runtimeChecks")) {
         ["arena_recycle", "2,000 steady head+body responses after a warm-up allocate nothing and reuse one page, its tip back at its start after each is sent (NURING-70)"],
         ["arena_closed", "a slot closed with its arena record's SEND submitted keeps the record until that SEND completes, then recycles its page, twice with no page made after the first (NURING-70)"],
         ["arena_free", "a ring's arena pages, its current one, one pinned and two on the free list, are freed by its destroy and none before it (NURING-70)"],
+        ["smallviews", "runtime-net.c reads a receive in place exactly when it brings NR_VIEW_MIN (256) bytes or more and copies one below it, and holds receives of 256, 300 and 1,000 bytes as views at once, read back in order across 3-byte reads (NURING-63)"],
+        ["viewsnobufs", "a set of 8 provided buffers holding 4 as views copies the receives of 8 more connections that run the ring dry, wakes their parked recvs with every byte in order, and keeps the views held until their bytes are read (NURING-63, NURING-61)"],
+        ["viewshup", "receives of 1,000 and 300 bytes before a peer's close are held as views and read back in order before the read that answers 0, which every later read repeats, with no buffer left kept (NURING-63)"],
       ]
       for (const [mode, what] of cc.status === 0 ? modes : []) {
         const run = spawnSync(exe, [mode], { encoding: "utf8", timeout: 180_000 })
@@ -25358,6 +25361,40 @@ if (dealtHere("runtimeChecks")) {
         } else if (run) {
           check(
             "uring: runtime-net.c viewcap: a set built with NR_VIEWS 4 fills its four views, copies the receives after them, never keeps more than four buffers, and reads every byte in order (NURING-63)",
+            run.status === 0,
+            `exit ${run.status} ${run.signal ?? ""}\n${run.stdout}${run.stderr}`
+          )
+        }
+        // NURING-63's cap across connections: six connections each send
+        // 1,000 bytes before one pump (`viewsover`).
+        const over = capCc.status === 0 ? spawnSync(capExe, ["viewsover"], { encoding: "utf8", timeout: 120_000 }) : null
+        if (over && over.status === 77) {
+          skip(`uring: runtime-net.c viewsover: ${over.stdout.trim()}`)
+        } else if (over) {
+          check(
+            "uring: runtime-net.c viewsover: six connections' receives of 1,000 bytes on a set built with NR_VIEWS 4 take its four views, the two past them are copied, no more than four buffers are kept, and every connection's bytes read back in order (NURING-63)",
+            over.status === 0,
+            `exit ${over.status} ${over.signal ?? ""}\n${over.stdout}${over.stderr}`
+          )
+        }
+      }
+      // NURING-63 with the floor at 1 byte: runtime-net.c and the harness
+      // built with -DNR_VIEW_MIN=1 read every receive in place
+      // (uring-test.c, `smallviews`).
+      {
+        const minExe = path.join(buildDir, "uring-test-viewmin")
+        const minCc = spawnSync(
+          "clang",
+          ["-std=c11", "-Wall", "-Wextra", "-Werror", "-O2", "-DNR_VIEW_MIN=1", "tests/runtime/uring-test.c", "runtime/runtime-net.c", "-Iruntime", "-o", minExe],
+          { cwd: root, encoding: "utf8", timeout: 120_000 }
+        )
+        check("uring: tests/runtime/uring-test.c and runtime-net.c compile with NR_VIEW_MIN 1 under -Werror", minCc.status === 0, minCc.stderr)
+        const run = minCc.status === 0 ? spawnSync(minExe, ["smallviews"], { encoding: "utf8", timeout: 120_000 }) : null
+        if (run && run.status === 77) {
+          skip(`uring: runtime-net.c smallviews at NR_VIEW_MIN 1: ${run.stdout.trim()}`)
+        } else if (run) {
+          check(
+            "uring: runtime-net.c smallviews: built with NR_VIEW_MIN 1, receives of 1 to 1,000 bytes are each read in place and come back in order (NURING-63)",
             run.status === 0,
             `exit ${run.status} ${run.signal ?? ""}\n${run.stdout}${run.stderr}`
           )
@@ -36011,7 +36048,7 @@ if (dealtHere("releaseChecks")) {
      * Type-check `files` against the ambient declarations with a project of their
      * own: `tsc -p` on the config written here, in this process (tests/typecheck.js).
      */
-    const typeCheck = (name, files, fallthrough = false) => {
+    const typeCheck = (name, files, fallthrough = false, options = {}) => {
       const config = path.join(ambientDir, `tsconfig.${name}.json`)
       fs.writeFileSync(
         config,
@@ -36028,6 +36065,7 @@ if (dealtHere("releaseChecks")) {
             noUnusedLocals: false,
             noUnusedParameters: false,
             ...(fallthrough ? { noFallthroughCasesInSwitch: false } : {}),
+            ...options,
           },
           include: [],
           files: [declarations, ...files],
@@ -36266,11 +36304,20 @@ if (dealtHere("releaseChecks")) {
         .filter((f) => f.endsWith(".ts"))
         .map((f) => path.join(root, "tests", "nish", f)),
     ]
-    const library = typeCheck("library", libraryModules)
+    // The wasm32 twins are typed as `npm run check` types them
+    // (tsconfig.wasm32.json): a project of their own whose `nish/` imports find
+    // the twin first, because a twin imports its siblings by `nish/` path and
+    // their native modules have other types (#3368).
+    const isTwin = (f) => f.endsWith(".wasm32.ts")
+    const twinModules = libraryModules.filter(isTwin)
+    const library = typeCheck("library", libraryModules.filter((f) => !isTwin(f)))
+    const twins = typeCheck("library-wasm32", twinModules, false, {
+      paths: { "nish/*": [path.join(root, "std/*.wasm32"), path.join(root, "std/*")] },
+    })
     check(
-      `tsc accepts std/ and the harnesses written on it against the ambient declarations (${libraryModules.length} modules)`,
-      library.ok,
-      library.output
+      `tsc accepts std/ and the harnesses written on it against the ambient declarations (${libraryModules.length} modules, the ${twinModules.length} wasm32 twins against their twins)`,
+      library.ok && twins.ok && twinModules.length > 0,
+      library.output + twins.output
     )
   }
 
@@ -54307,6 +54354,56 @@ if (!only || "speed-link".includes(only)) {
   )
 }
 
+// #3344: a relative import from one std/ module to another stays in package
+// `nish`, with its `std/...` name, as its `nish/` spelling would
+// (`resolveImport` in src/compilation.ts). std/ itself now spells every such
+// import `nish/...` (#3368), so this check puts one back: a copied package
+// whose std/gpu/frame.wasm32.ts reaches buffer.wasm32.ts as `./buffer.wasm32`,
+// with tests/link/std_relative_import compiled against it by that case's own
+// args. Put in the root package, buffer's `createBuffer` would collide with
+// the program's and the compile would stop on that instead of the case's one
+// refusal, so the case's expected.err and expected.json must still hold.
+if (!only || "std_relative_import".includes(only) || "std-relative-copy".includes(only)) {
+  const name = "std_relative_import"
+  const copy = path.join(buildDir, "std-relative-copy")
+  fs.rmSync(copy, { recursive: true, force: true })
+  fs.mkdirSync(path.join(copy, "bin"), { recursive: true })
+  fs.copyFileSync(NISH, path.join(copy, "bin", "nish"))
+  fs.chmodSync(path.join(copy, "bin", "nish"), 0o755)
+  for (const dir of ["scripts", "runtime", "std", path.join("tests", "link", name)]) {
+    fs.cpSync(path.join(root, dir), path.join(copy, dir), { recursive: true })
+  }
+  const frame = path.join(copy, "std", "gpu", "frame.wasm32.ts")
+  const spelled = 'import { Buffer } from "nish/gpu/buffer"\n'
+  const source = fs.readFileSync(frame, "utf8")
+  fs.writeFileSync(frame, source.replace(spelled, 'import { Buffer } from "./buffer.wasm32"\n'))
+  const caseDir = path.join(copy, "tests", "link", name)
+  const read = (f) => fs.readFileSync(path.join(caseDir, f), "utf8").trim()
+  const args = read("args").split(/\s+/).filter(Boolean)
+  const compile = (extra) =>
+    // strict: the check is the copied package's strict refusal, which the case's expected.err pins
+    spawnSync(
+      path.join(copy, "bin", "nish"),
+      [path.join(caseDir, "main.ts"), "-o", path.join(copy, "out"), ...extra, ...args],
+      { cwd: copy, encoding: "utf8", timeout: 120_000, killSignal: "SIGKILL" }
+    )
+  const refused = compile([])
+  const json = compile(["--json"])
+  const got = json.stdout.split(`${copy}/`).join("").trim()
+  check(
+    "std_relative_import: a std/ module's relative import of a sibling twin stays in package nish (a copied package)",
+    source.includes(spelled) &&
+      refused.status === 1 &&
+      refused.stderr.includes(read("expected.err")) &&
+      json.status === 1 &&
+      got === read("expected.json"),
+    `frame.wasm32.ts imports buffer as ${source.includes(spelled) ? "nish/gpu/buffer" : "something else"}; ` +
+      `exit ${refused.status} and ${json.status}\n${refused.stderr}\n--- expected\n${read("expected.json")}\n` +
+      `--- actual\n${got}`
+  )
+  fs.rmSync(copy, { recursive: true, force: true })
+}
+
 // The GNU build-id note (scripts/build.sh, `--build-id=sha1`): what perf, gdb
 // and debuginfod match a stripped binary to its debug file by. Every native ELF
 // profile carries one, the size and debug links included, and it is a hash of
@@ -62656,6 +62753,62 @@ if (guideJsonLines) {
       built.status === 0 && ran.status === 0 && ran.stdout === `${want}\n`,
       shown(ran)
     )
+  }
+}
+
+// net read in place S1 (#3405): requests split across receives. The program
+// in tests/link/net_read_split starts itself as a child that serves
+// `Http1Server` on a `NET_LISTEN_RING` listener and on a plain (epoll) one.
+// The parent sends a 300-byte GET split at every offset, a pipelined pair
+// split at every offset, a 3000-byte POST at 24 seeded splits (its seed is
+// printed; `split --seed N` reruns it) and a WebSocket frame split at every
+// offset, each pausing 20 ms between the pieces, and each answer must match
+// the answer to the request sent whole. The child counts the receives of ten
+// raw splits per listener and fails by name on any count but two, so a pause
+// too short to split the receive is a red check, never a quiet pass; and it
+// reads a ring connection's 100 and then 2000 bytes with `netRead` lengths of
+// 1 to 7 at an offset above 0. Exit 2 with "rings refused: " is the kernel
+// refusing io_uring, a counted skip.
+if (!only || "net_read_split".includes(only)) {
+  const name = "net_read_split: split requests on ring and epoll listeners"
+  if (!HAS_CLANG || process.platform !== "linux") {
+    skip("net_read_split: io_uring listeners are Linux's, and this host has no clang or is not Linux")
+  } else {
+    const dir = path.join(buildDir, "net_read_split")
+    fs.rmSync(dir, { recursive: true, force: true })
+    fs.mkdirSync(dir, { recursive: true })
+    const exe = path.join(dir, "split")
+    const c = spawnNish([path.join(linkDir, "net_read_split", "split.ts"), "--link", exe], {
+      cwd: root,
+      encoding: "utf8",
+      timeout: 300000,
+    })
+    const r = c.status === 0 ? spawnSync(exe, [], { encoding: "utf8", timeout: 180000 }) : null
+    if (r !== null && r.status === 2 && r.stdout.includes("rings refused: ")) {
+      skip(`${name}: this kernel refuses io_uring (${r.stdout.trim().split("\n")[0]})`)
+    } else {
+      const detail = r === null ? `does not compile and link\n${shown(c)}` : `signal ${r.signal}\n${shown(r)}`
+      check(`${name}: the program exits 0`, r !== null && r.status === 0, detail)
+      for (const line of [
+        "ring: the GET answered alike at all 299 splits",
+        "ring: the pipelined pair answered alike at all 169 splits",
+        "ring: the POST answered alike at 24 seeded splits",
+        "ring: the WebSocket frame answered alike at all 45 splits",
+        "epoll: the GET answered alike at all 299 splits",
+        "epoll: the pipelined pair answered alike at all 169 splits",
+        "epoll: the POST answered alike at 24 seeded splits",
+        "epoll: the WebSocket frame answered alike at all 45 splits",
+        "ring: 10 raw splits each came as two receives",
+        "epoll: 10 raw splits each came as two receives",
+      ]) {
+        check(`${name}: ${line}`, r !== null && r.stdout.includes(`${line}\n`), detail)
+      }
+      check(
+        `${name}: ring: short reads of 1 to 7 bytes at offset 5 took 2100 bytes in order`,
+        r !== null && /^ring: short reads of 1 to 7 bytes at offset 5 took 2100 bytes in order in \d+ reads$/m.test(r.stdout),
+        detail
+      )
+    }
   }
 }
 
