@@ -744,10 +744,10 @@ const http1Append = (p: Http1Parser, data: u8[], off: i32, len: i32): void => {
     http1Fail(p, 413, "the buffer could not take the input")
     return
   }
-  // The move fit, so the commit does too: `commitInput` takes the same path.
-  if (!http1Commit(p, len)) {
-    http1Fail(p, 400, "the input window is out of order")
-  }
+  // The move fit, so `at` and `len` are non-negative i32s and their u32 sum
+  // is exact: at most `buf.length`.
+  const end: u32 = toU32(at) + toU32(len)
+  p.end = toI32(end)
 }
 
 /**

@@ -133,19 +133,16 @@ both refused with nothing taken (`free tail: 1024, past it refused: true,
 buffered 0`, `negative refused: true, buffered 0`), then reads a request in
 two windows. It fails when the guard is loosened by one byte
 (`toU32(n) > room + toU32(1)` in `http1Commit`): the end moves to 1025 in a
-buffer of 1024 and the request is never read. `feed` now moves the end
-through the same `http1Commit`. A WebSocket connection, or a parser that has
+buffer of 1024 and the request is never read. `feed` keeps its own store of
+the end, after the move `http1Reserve` made room for. A WebSocket connection, or a parser that has
 closed or refused, still reads into the server's scratch and is fed from it;
 the TLS carrier, `nish/net/http-server`'s `listenHttp1` and the clients still
 call `feed`.
 
 Untested, because no input reaches them: `fillFrom` aborts the connection
 when `netRead` answers more than it asked for or `commitInput` refuses a
-count inside the window it just reserved, and `http1Append` (under `feed`)
-fails the parser with 400 ("the input window is out of order") when
-`http1Commit` refuses the length `http1Reserve` just made room for. Each
-guards a broken read or a broken window, which the code before them rules
-out.
+count inside the window it just reserved. Each guards a broken read or a
+broken window, which the code before them rules out.
 
 **A released slot was never read** (`tests/link/net_http_server_h2c_preface`, `_release`):
 `Http1Server.release` frees a slot without closing its socket only while the
