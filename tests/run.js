@@ -25330,6 +25330,7 @@ if (dealtHere("runtimeChecks")) {
         ["arena_evacnomem", "with pool buffers refused, an arena record sent short stays at the head with its offset moved, and its rest still arrives in order (NURING-70)"],
         ["arena_cap", "a ring pins at most UR_ARENA_PINNED_MAX full pages: a burst past nine pages takes pool buffers and counts as capped, and a second burst reuses the freed pages and allocates none (NURING-70)"],
         ["arena_recycle", "2,000 steady head+body responses after a warm-up allocate nothing and reuse one page, its tip back at its start after each is sent (NURING-70)"],
+        ["arena_closed", "a slot closed with its arena record's SEND submitted keeps the record until that SEND completes, then recycles its page, twice with no page made after the first (NURING-70)"],
       ]
       for (const [mode, what] of cc.status === 0 ? modes : []) {
         const run = spawnSync(exe, [mode], { encoding: "utf8", timeout: 180_000 })

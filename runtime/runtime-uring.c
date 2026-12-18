@@ -949,8 +949,10 @@ static void ur_free_ring(struct ur_ring *r) {
     r->pool = q->next;
     free(q);
   }
-  /* The ring is closed, so no page is in the kernel's hands any more: the
-     records still in them go with them. */
+  /* The ring is closed, so it reads no new SEND, and its pages go with the
+     records still in them. As with the pool buffers above, closing the fd
+     starts the kernel's cancel of a SEND still waiting but does not wait for
+     it (NURING-42). */
   free(r->cur);
   for (struct ur_page *l = r->pinned; l;) {
     struct ur_page *g = l;

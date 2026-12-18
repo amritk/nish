@@ -148,6 +148,9 @@
  *    current one; writes past them take pool buffers.
  *  - `arena_recycle`: steady small responses allocate nothing after a
  *    warm-up and reuse one page.
+ *  - `arena_closed`: a slot closed with its arena record's SEND in the
+ *    kernel's hands releases the record at that SEND's completion, and the
+ *    page is reused.
  *  `coalesce`, `inflight`, `pool`, `bigsend` and the `arena_` modes drive
  *  their set and clients in one process, as `move` does.
  */
@@ -2947,6 +2950,50 @@ static int arena_evac(int nomem) {
 static int arena_evacuate(void) { return arena_evac(0); }
 static int arena_evacnomem(void) { return arena_evac(1); }
 
+/* A slot closed with its arena record submitted, the kernel still holding
+ * its SEND: the close drops the slot's queue but leaves that record, and the
+ * SEND's own completion, which no longer matches the slot's generation,
+ * releases it, so the page is recycled, its tip back at its start, and the
+ * next connection's record reuses it. Twice, so no page is made after the
+ * first (NURING-70). */
+static int arena_closed(void) {
+  int p = nish_uring_probe();
+  if (probe_skips(p)) return SKIP;
+  if (p < 0) return 1;
+  alarm(60);
+  enum { N = 2 };
+  struct nish_uring_set *s;
+  int l, fd[N], ring[N], slot[N];
+  if (ar_open(N, &s, &l, fd, ring, slot) != 0) return 1;
+  struct ur_ring *r = s->rings[ring[0]];
+  uint8_t out[102];
+  for (int c = 0; c < N; c++) {
+    ar_fill(out, 102, c);
+    if (nish_uring_send(s, ring[c], slot[c], out, 102) != 102) return fail("a write was refused");
+    struct ur_send *q = r->sl[slot[c]].first;
+    if (!q || !q->arena) return fail("a small write to an empty queue did not take an arena record");
+    struct ur_page *g = q->page;
+    if (nish_uring_close(s, ring[c], slot[c]) != 0) return fail("close");
+    if (g->refs != 1) return fail("a close released an arena record the kernel still held");
+    long long deadline = now_ms() + 10000;
+    while (g->refs != 0) {
+      if (now_ms() > deadline) return fail("a closed slot's in-flight arena record kept its page");
+      struct nish_uring_event ev[EVENTS_MAX];
+      if (nish_uring_wait(s, 10, ev, EVENTS_MAX) < 0) return fail("wait");
+    }
+    struct nish_uring_stats st;
+    nish_uring_stats(s, &st);
+    printf("close %d: the page's records %u, tip at %s, %ld pages made, %u pinned\n", c + 1, g->refs,
+           g->tip == sizeof(struct ur_page) ? "its start" : "not its start", (long)st.arena_pages, r->npinned);
+    if (r->cur != g || g->tip != sizeof(struct ur_page) || st.arena_pages != 1 || r->npinned != 0)
+      return fail("a closed slot's arena page was not recycled once its SEND completed");
+    close(fd[c]);
+  }
+  nish_uring_destroy(s);
+  close(l);
+  return 0;
+}
+
 #define AC_CLIENTS (AR_PER_PAGE * ((int)UR_ARENA_PINNED_MAX + 1) + 25)
 
 /* A ring pins at most UR_ARENA_PINNED_MAX full pages beside its current one.
@@ -4031,6 +4078,7 @@ int main(int argc, char **argv) {
   if (strcmp(argv[1], "arena_evacnomem") == 0) return arena_evacnomem();
   if (strcmp(argv[1], "arena_cap") == 0) return arena_cap();
   if (strcmp(argv[1], "arena_recycle") == 0) return arena_recycle();
+  if (strcmp(argv[1], "arena_closed") == 0) return arena_closed();
   if (strcmp(argv[1], "parked") == 0) return parked();
   if (strcmp(argv[1], "keep") == 0) return keep();
   if (strcmp(argv[1], "netviews") == 0) return netviews();
