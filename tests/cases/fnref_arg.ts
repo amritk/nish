@@ -1,8 +1,8 @@
 // WP51 stage 2: a function reference held in a local or a `let`, or read
 // from a field, an element or `this`'s field into a `const`, is passed for an
-// inline function-typed parameter. The call passes an arrow that calls the
-// reference, so `apply` is instantiated per call and calls through the
-// place's dispatcher.
+// inline function-typed parameter. `apply` is instantiated once per set of
+// functions the argument's place may hold, and calls through that set's
+// dispatcher.
 type F = (x: i32) => i32;
 
 const square = (x: i32): i32 => x * x;

@@ -4196,8 +4196,9 @@ A parameter of a top-level function may have a **function type** written
 inline in its annotation, and its argument is then a function the checker can
 name at the call: a top-level
 function written by name, an arrow written right there, or a local holding a
-function reference, which the call wraps in an arrow that calls it
-([Function references](#function-references)). Such a function is
+function reference, for which the callee is instantiated once per set of
+functions the reference's place may hold, its body calling that set's
+dispatcher ([Function references](#function-references)). Such a function is
 a template, with or without type parameters, and **each callee it is given is
 an instantiation of its own**, exactly as each type-argument tuple is: one
 `define` per (template, type arguments, function arguments), whose body calls
@@ -4518,9 +4519,14 @@ export const main = (): void => {
   an argument to a parameter typed through an alias, of a function, a method
   or a constructor (`tests/cases/fnref_field`, `fnref_array`, `fnref_stores`,
   `fnref_generic`, `fnref_map`), or to an inline function-typed parameter
-  ([Function parameters](#function-parameters), `fnref_arg`): that call
-  passes an arrow that calls the reference, so the callee is instantiated for
-  the call and calls through the dispatcher of the argument's place. A `Map`
+  ([Function parameters](#function-parameters), `fnref_arg`): the callee
+  is instantiated once per set of functions the argument's place may hold
+  (`<callee>$fn.ref.<n>`), and every call whose argument holds the same set
+  shares that instance, which calls through the set's dispatcher
+  (`fnref_arg_set_shared`). A reference forwarded through such a parameter
+  into `parallelMap`, `parallelMapInto`, `parallelReduce`, a scope's `spawn`,
+  `expose`, `exposeWith`, `region` or `enterWith` is refused as one passed to
+  it directly is (`reject_fnarg_ref_parallel_forwarded`). A `Map`
   may hold an array of references or a nullable of either as its value
   (`fnref_map_array`, `fnref_map_nullable`); `??` on a nullable reference
   tests it against `null`, tag 0 (`fnref_nullable_coalesce`); a `Map` key may not be a reference,
