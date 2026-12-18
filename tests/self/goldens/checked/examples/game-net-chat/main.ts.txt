@@ -7077,19 +7077,18 @@ function Http1Parser.declineUpgrade(this: Http1Parser): void -> @nish.Http1Parse
   callee +0:7 http1StartRequest -> @nish.http1StartRequest
 function http1Append(p: Http1Parser, data: u8[], off: i32, len: i32): void -> @nish.http1Append
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via nish.http1Reserve
+  sharedWrite: +0:3
   escaping: len off
-  calls: nish.http1Commit nish.http1Fail nish.http1Reserve nish.tryCopyBytes
-  pointer p: size=232 writesThrough=true captured=false passedTo=nish.http1Reserve#0 nish.http1Fail#0 nish.http1Commit#0 nish.http1Fail#0
+  calls: nish.http1Fail nish.http1Reserve nish.tryCopyBytes
+  pointer p: size=232 writesThrough=true captured=false passedTo=nish.http1Reserve#0 nish.http1Fail#0
   pointer data: size=0 writesThrough=false captured=false passedTo=nish.tryCopyBytes#2
   stackSites=0 stackLocals=0
-  callee +0:8 http1Reserve -> @nish.http1Reserve
-  local +3:9 buf: u8[] (const)
-  local +4:9 at: i32 (const)
-  callee +8:8 tryCopyBytes -> @nish.tryCopyBytes
-  callee +9:5 http1Fail -> @nish.http1Fail
-  callee +13:8 http1Commit -> @nish.http1Commit
-  callee +14:5 http1Fail -> @nish.http1Fail
+  callee -15:8 http1Reserve -> @nish.http1Reserve
+  local -12:9 buf: u8[] (const)
+  local -11:9 at: i32 (const)
+  callee -7:8 tryCopyBytes -> @nish.tryCopyBytes
+  callee -6:5 http1Fail -> @nish.http1Fail
+  local -1:9 end: u32 (const)
 function http1ReserveInput(p: Http1Parser, want: i32): i32 -> @nish.http1ReserveInput
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.http1Reserve
