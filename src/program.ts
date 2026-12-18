@@ -2329,12 +2329,17 @@ export class CheckedProgram {
    * warning read them after the attribute fixpoint. `refSiteCallees` is the
    * dispatcher identifier each site's call was given, which `--emit-ts` swaps
    * back out while it reads the call as written (`writtenReferenceCalls`).
+   * `refSiteAt` and `refSiteAtSource` are where a diagnostic about the site
+   * points: the call, or, for a call through a reference slot (#3361), the
+   * argument the instance's first caller passed, in that caller's module.
    */
   refSites: Node[]
   refSiteCallees: Node[]
   refSiteDispatchers: FunctionSig[]
   refSiteShown: string[]
   refSiteVia: string[][]
+  refSiteAt: Node[]
+  refSiteAtSource: SourceFile[]
   /**
    * Call or identifier node id -> the canonical builtin it resolved to, for
    * the names a `nish:` import brought in, and `""` for every other node. The
@@ -2573,6 +2578,8 @@ export class CheckedProgram {
     this.refSiteDispatchers = []
     this.refSiteShown = []
     this.refSiteVia = []
+    this.refSiteAt = []
+    this.refSiteAtSource = []
     this.floatRemainder = null
     this.nodeBuiltins = []
     this.builtinImports = new StringMap()
@@ -2923,7 +2930,7 @@ export class CheckedProgram {
     this.instantiations = new StringMap()
     this.instantiationList = []
     let i = 0
-    while (i < list.length) {
+    while (i < list.length && i < keep.length) {
       if (keep[i]) {
         this.addInstantiation(list[i].sig.name, list[i])
       }

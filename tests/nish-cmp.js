@@ -32483,6 +32483,8 @@ const DECLARED = [
   })),
   // #3361 (WP51): a callee taking a function reference is instantiated once per reference set, `<callee>$fn.ref.<n>`, its slot holding the set's dispatcher.
   ...[
+    ["tests/cases/fnref_arg.ts", "fnref_arg.ll"],
+    ["tests/cases/fnref_arg_reassign.ts", "fnref_arg_reassign.ll"],
     ["tests/cases/fnref_arg_capture.ts", "fnref_arg_capture.ll"],
     ["tests/cases/fnref_arg_param.ts", "fnref_arg_param.ll"],
     ["tests/cases/fnref_arg_set_shared.ts", "fnref_arg_set_shared.ll"],

@@ -62545,4 +62545,24 @@ if (!only || "fnref_escape_join_heap".includes(only)) {
   )
 }
 
+// --- WP51 #3361: a shared instance reports each panic site once ---
+// `reject_fnref_set_member_panics` passes `apply` one reference set from two
+// calls. Each `may panic here` is reported once per site: the instance kept
+// for the set has `apply`'s multiply, and the one merged into it is not
+// checked again. One instance per call reported that site twice.
+if (!only || "reject_fnref_set_member_panics".includes(only)) {
+  const out = path.join(buildDir, "reject_fnref_set_member_panics.count.ll")
+  const r = spawnSync(NISH, [path.join(casesDir, "reject_fnref_set_member_panics.ts"), "--deny-panics", "-o", out], {
+    cwd: root,
+    encoding: "utf8",
+    timeout: 120000,
+  })
+  const sites = [...String(r.stderr).matchAll(/^(\S+): error: `overflow` may panic here/gm)].map((m) => m[1])
+  check(
+    "reject_fnref_set_member_panics: two calls passing one set report each panic site once",
+    r.status === 1 && sites.length === 2 && new Set(sites).size === 2,
+    shown(r)
+  )
+}
+
 summarise()

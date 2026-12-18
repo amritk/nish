@@ -1,1 +1,2 @@
-`overflow` may panic here
+reject_fnref_set_member_panics.ts:9:31: error: `overflow` may panic here
+reject_fnref_set_member_panics.ts:11:52: error: `overflow` may panic here

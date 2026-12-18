@@ -4203,7 +4203,9 @@ a template, with or without type parameters, and **each callee it is given is
 an instantiation of its own**, exactly as each type-argument tuple is: one
 `define` per (template, type arguments, function arguments), whose body calls
 its callee directly (`tests/cases/fnarg_named`). There is no function pointer
-and no indirect call; the parameter has no LLVM parameter at all, and the whole-program fixpoint sees an ordinary direct call
+and no indirect call; a parameter bound to a named function or an arrow has no
+LLVM parameter at all, one given a reference is its `i32` tag, called through
+its set's dispatcher, and the whole-program fixpoint sees an ordinary direct call
 it can prove things through ([wp23-language-surface.md](wp23-language-surface.md)
 §6, and [wp28-compatibility-mode.md](wp28-compatibility-mode.md) §7.4 for what
 the other kind of callee would cost). A parameter whose function type comes

@@ -1782,7 +1782,7 @@ export const checkGenericCallBound = (
         return T_ERROR
       }
       functions.push(fn)
-      if (fn.refSlotType >= 0) {
+      if (fn.refSlotType >= 0 && i < argTypes.length) {
         // A reference is passed as the value it is (#3361).
         argTypes[i] = fn.refSlotType
       }
@@ -2057,7 +2057,7 @@ const takeReferenceSlots = (sig: FunctionSig, info: Instantiation, functions: Fu
   let i = 0
   while (i < sig.compileTime.length) {
     if (sig.compileTime[i]) {
-      if (k < functions.length && functions[k].refSlotType >= 0) {
+      if (k < functions.length && i < sig.paramTypes.length && functions[k].refSlotType >= 0) {
         sig.paramTypes[i] = functions[k].refSlotType
         sig.compileTime[i] = false
         info.refSlots.push(i)
@@ -2340,10 +2340,10 @@ const resolveFunctionArgument = (
     return liftArrowArgument(ctx, call, template, index, written, names, bindings, scope)
   }
   const lead = `${argumentLead(call, template.sourceName, index)} must be the name of a top-level function or an arrow written at the call, because \`${param.children[0].text}\` is a function parameter, resolved at compile time`
-  // WP51 stage 2: a reference held in a local is passed as the arrow that
-  // calls it, so the template is instantiated once per call over the
-  // reference's place and calls it through a dispatcher. A field or element
-  // is refused: it would be read again at each call.
+  // WP51 (#3361): a reference held in a local is passed as its tag, and the
+  // template is instantiated once per set of the reference's place, calling
+  // it through that set's dispatcher. A field or element is refused: the
+  // call would read it again where JavaScript reads it once.
   let inLocal: Local | null = null
   if (written.kind === NodeKind.Ident) {
     inLocal = scope.lookup(written.text)
@@ -2363,9 +2363,9 @@ const resolveFunctionArgument = (
       return referenceArgument(ctx, call, template, index, arg, written, type, names, bindings, scope)
     }
     if (inLocal === null && ctx.table.isFnRef(ctx.table.stripNull(type))) {
-      // The arrow the call is rewritten into reads the field or element at
-      // each call the callee makes, where JavaScript reads it once at the
-      // call, so a callee that stores into that place would see the change.
+      // A field or element passed here would be read again at each call
+      // the callee makes, where JavaScript reads it once at the call, so a
+      // callee that stores into that place would see the change.
       refuseOnce(
         ctx,
         arg,
@@ -2609,9 +2609,11 @@ const referenceStandIn = (ctx: CheckContext, written: Node, type: i32): Function
   const instance = ctx.currentInstance
   if (instance !== null && written.kind === NodeKind.Ident) {
     let k = 0
-    while (k < instance.refSlots.length) {
+    const names = instance.sig.paramNames
+    const types = instance.sig.paramTypes
+    while (k < instance.refSlots.length && k < instance.refStandIns.length) {
       const slot = instance.refSlots[k]
-      if (instance.sig.paramNames[slot] === written.text && instance.sig.paramTypes[slot] === type) {
+      if (slot >= 0 && slot < names.length && slot < types.length && names[slot] === written.text && types[slot] === type) {
         return instance.refStandIns[k]
       }
       k = k + 1
@@ -2625,6 +2627,7 @@ const referenceStandIn = (ctx: CheckContext, written: Node, type: i32): Function
   )
   counter.refSlotCount = counter.refSlotCount + 1
   fn.refSlotType = type
+  fn.origin = ctx.source
   fn.returnType = ctx.table.fnRefResultOf(type)
   const params = ctx.table.fnRefParamsOf(type)
   let i = 0

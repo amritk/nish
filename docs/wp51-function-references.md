@@ -920,8 +920,8 @@ reference never crosses the boundary in either direction:
   scope, in any build.** `sortWith` (`std/sort.ts:162`) and `expose`
   (`std/secret.ts:77`) take function-typed parameters; such a parameter is
   bound when its function is instantiated (NL2587's wording), to a named
-  callee or, from stage 2, to the arrow a reference argument is rewritten
-  into, one instantiation per call site, and a function holding one has no single body a host could
+  callee or, from stage 2, to the dispatcher of a reference argument's set,
+  one instantiation per set (#3361), and a function holding one has no single body a host could
   call (§2.2). Every instantiation is made at a call the compiler checked,
   so its callers are in the program whatever the build mode. What is
   refused is a reference a host could hold: a return, a field, or a
@@ -1264,8 +1264,9 @@ program, do.
    reachable from a host-visible signature taking a reference is refused
    (§5.2).
 2. **Stage 2 — references as arguments, `| null` and `Map` values.** *As
-   shipped: a reference argument instantiates the callee once per call site,
-   with an arrow that captures the local by value, not once per set; a field
+   shipped: a reference argument instantiates the callee once per set of its
+   place, `<callee>$fn.ref.<n>` (#3361; stage 2 first shipped one per call
+   site, through an arrow that captured the local by value); a field
    or element argument is refused (NL2759), so it is read once as in
    JavaScript; `Map` values share the set of the arrays of their type.* A
    function-typed parameter accepts a reference, instantiating
@@ -1321,10 +1322,11 @@ program, do.
    scheduled a follow-up for each, both sub-issues of #1892; until they land
    the "As shipped" behaviour above stands.
    - *Criterion 2, the callee is instantiated once per call site, not once
-     per set:* `apply$fn.16.nish_main$arrow3` and `arrow4` in
-     `tests/cases/fnref_arg.ll` are two instantiations of one callee. Scheduled:
-     per-set sharing (`$fn.ref.<set>`) in place of per-call-site
-     instantiation, #3361.
+     per set:* stage 2 made two instantiations of `apply` for two calls
+     through references. **Settled by #3361:** the callee is instantiated
+     once per set, `apply$fn.ref.<n>` in `tests/cases/fnref_arg.ll`, and two
+     calls whose arguments hold one set share one instantiation
+     (`tests/cases/fnref_arg_set_shared.ll`).
    - *Criterion 1, a field or element passed directly is refused:* NL2759
      (`tests/cases/reject_fnref_arg_field.err`), because the arrow rewrite
      would read the place at every call. Scheduled: an evaluate-once
@@ -1353,8 +1355,10 @@ program, do.
    given a function at compile time, each reference instance checks a copy of
    the declaration (`copyBody`), and its per-node tables are its own. After
    resolution (`src/fnref-places.ts`), each instance is named for the set its
-   slot's place holds, which is that one call's argument set, never a union
-   over calls; the instances that come out the same are one: the first is
+   slot's place holds: that call's argument set, except where a template
+   passes its own slot on by the same name and type, which reuses the slot's
+   stand-in, so the slot's place also takes in what that call passes (a
+   local shadowing the parameter included); the instances that come out the same are one: the first is
    kept as `<callee>$fn.ref.<n>`, every call of the others is repointed to
    it, and the others are dropped (`refileInstantiations`,
    `src/program.ts`). Each slot's `functionArgs` entry becomes the set's

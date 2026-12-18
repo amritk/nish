@@ -17,6 +17,7 @@
 
 import { checkSignatureBody } from "./checker"
 import { CheckContext } from "./context"
+import { SourceFile } from "./diagnostics"
 import { referenceTypeOf } from "./fnrefs"
 import { isMapOwner, withFunctionArguments } from "./generics"
 import { StringMap, StringSet } from "./map"
@@ -114,6 +115,8 @@ class RefPass {
   siteSigs: (FunctionSig | null)[]
   siteModules: i32[]
   sitePlaces: i32[]
+  /** The place of the local each site calls through, or -1 when its callee is no local. */
+  siteLocals: i32[]
   /** The identity comparisons between two references (`===`, `includes`): each side's place, the node and its module. */
   compareLeft: i32[]
   compareRight: i32[]
@@ -149,6 +152,7 @@ class RefPass {
     this.siteSigs = []
     this.siteModules = []
     this.sitePlaces = []
+    this.siteLocals = []
     this.compareLeft = []
     this.compareRight = []
     this.compareNodes = []
@@ -489,6 +493,22 @@ class RefPass {
     return owner !== null && isMapOwner(owner)
   }
 
+  /** The place of the local `callee` names, through parentheses, or -1. */
+  calleeLocal(callee: Node, type: i32): i32 {
+    let node = callee
+    while (node.kind === NodeKind.Paren && node.children.length > 0) {
+      node = node.children[0]
+    }
+    if (node.kind !== NodeKind.Ident || node.id < 0 || node.id >= this.locals.length) {
+      return -1
+    }
+    const local = this.locals[node.id]
+    if (local === null) {
+      return -1
+    }
+    return this.localPlace(local, type)
+  }
+
   /** A call: a call through a reference is recorded; arguments flow to their parameters. Whether it was one. */
   scanCall(call: Node): boolean {
     const callee = call.children[0]
@@ -505,6 +525,7 @@ class RefPass {
         this.siteSigs.push(this.sig)
         this.siteModules.push(this.module)
         this.sitePlaces.push(place)
+        this.siteLocals.push(this.calleeLocal(callee, type))
         return true
       }
       k = k + 1
@@ -1189,10 +1210,14 @@ const shareSetInstances = (sets: RefSets): FunctionSig[] => {
         functions.push(fn)
       }
       let k = 0
-      while (k < info.refSlots.length) {
+      while (k < info.refSlots.length && k < info.refArgs.length) {
         const slot = info.refSlots[k]
-        const dispatcher = sets.dispatcher(pass.paramPlace(sig, slot, sig.paramTypes[slot]), m)
         const at = info.refArgs[k]
+        if (slot < 0 || slot >= sig.paramTypes.length || at < 0 || at >= functions.length || at >= info.functionArgs.length) {
+          k = k + 1
+          continue
+        }
+        const dispatcher = sets.dispatcher(pass.paramPlace(sig, slot, sig.paramTypes[slot]), m)
         const named = new FunctionSig(
           `${sets.made.indexOf(dispatcher)}`,
           dispatcher.sourceName,
@@ -1205,7 +1230,7 @@ const shareSetInstances = (sets: RefSets): FunctionSig[] => {
       }
       const symbol = withFunctionArguments(info.refBase, functions)
       const first = keptBy.get(symbol, -1)
-      if (first < 0) {
+      if (first < 0 || first >= kept.length) {
         keptBy.set(symbol, kept.length)
         kept.push(sig)
         sig.name = symbol
@@ -1214,8 +1239,12 @@ const shareSetInstances = (sets: RefSets): FunctionSig[] => {
       const into = kept[first]
       const intoInfo = into.instance
       let c = 0
-      while (c < info.refCalls.length) {
-        info.refTables[c][info.refCalls[c].id] = into
+      while (c < info.refCalls.length && c < info.refTables.length) {
+        const table = info.refTables[c]
+        const id = info.refCalls[c].id
+        if (id >= 0 && id < table.length) {
+          table[id] = into
+        }
         if (intoInfo !== null) {
           intoInfo.refCalls.push(info.refCalls[c])
           intoInfo.refTables.push(info.refTables[c])
@@ -1248,13 +1277,37 @@ const shareSetInstances = (sets: RefSets): FunctionSig[] => {
     program.externalInstanceNames = new StringSet()
     for (const fn of external) {
       const at = dropped.indexOf(fn)
-      const use = at < 0 ? fn : droppedInto[at]
+      const use = at >= 0 && at < droppedInto.length ? droppedInto[at] : fn
       if (program.externalInstanceNames.add(use.name)) {
         program.externalInstances.push(use)
       }
     }
   }
   return dropped
+}
+
+/**
+ * The stand-in of the reference slot of `sig`'s instantiation whose
+ * parameter's place is `place`, the argument its first caller passed (#3361),
+ * or null when the place is no slot's.
+ */
+const slotStandIn = (pass: RefPass, sig: FunctionSig, place: i32): FunctionSig | null => {
+  if (place < 0) {
+    return null
+  }
+  const info = sig.instance
+  if (info === null) {
+    return null
+  }
+  let k = 0
+  while (k < info.refSlots.length && k < info.refStandIns.length) {
+    const slot = info.refSlots[k]
+    if (slot >= 0 && slot < sig.paramTypes.length && pass.paramPlace(sig, slot, sig.paramTypes[slot]) === place) {
+      return info.refStandIns[k]
+    }
+    k = k + 1
+  }
+  return null
 }
 
 /**
@@ -1405,8 +1458,30 @@ export const resolveReferences = (table: TypeTable, modules: RefModule[]): boole
     module.program.refSites.push(call)
     module.program.refSiteCallees.push(call.children[0])
     module.program.refSiteDispatchers.push(dispatcher)
-    module.program.refSiteShown.push(module.program.source.text.substring(shown.start, shown.end))
     module.program.refSiteVia.push(via)
+    // A call through a reference slot is the caller's call through the
+    // reference it passed, so it is named and placed where that was written.
+    let standIn: FunctionSig | null = null
+    if (sig !== null) {
+      let local = -1
+      if (s < pass.siteLocals.length) {
+        local = pass.siteLocals[s]
+      }
+      standIn = slotStandIn(pass, sig, local)
+    }
+    let from: SourceFile | null = null
+    if (standIn !== null) {
+      from = standIn.origin
+    }
+    if (standIn !== null && from !== null) {
+      module.program.refSiteShown.push(standIn.sourceName)
+      module.program.refSiteAt.push(standIn.decl)
+      module.program.refSiteAtSource.push(from)
+    } else {
+      module.program.refSiteShown.push(module.program.source.text.substring(shown.start, shown.end))
+      module.program.refSiteAt.push(call)
+      module.program.refSiteAtSource.push(module.program.source)
+    }
     s = s + 1
   }
   // The parents of every new node, and of the arguments that moved.
