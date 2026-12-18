@@ -36002,7 +36002,7 @@ if (dealtHere("releaseChecks")) {
      * Type-check `files` against the ambient declarations with a project of their
      * own: `tsc -p` on the config written here, in this process (tests/typecheck.js).
      */
-    const typeCheck = (name, files, fallthrough = false) => {
+    const typeCheck = (name, files, fallthrough = false, options = {}) => {
       const config = path.join(ambientDir, `tsconfig.${name}.json`)
       fs.writeFileSync(
         config,
@@ -36019,6 +36019,7 @@ if (dealtHere("releaseChecks")) {
             noUnusedLocals: false,
             noUnusedParameters: false,
             ...(fallthrough ? { noFallthroughCasesInSwitch: false } : {}),
+            ...options,
           },
           include: [],
           files: [declarations, ...files],
@@ -36257,11 +36258,20 @@ if (dealtHere("releaseChecks")) {
         .filter((f) => f.endsWith(".ts"))
         .map((f) => path.join(root, "tests", "nish", f)),
     ]
-    const library = typeCheck("library", libraryModules)
+    // The wasm32 twins are typed as `npm run check` types them
+    // (tsconfig.wasm32.json): a project of their own whose `nish/` imports find
+    // the twin first, because a twin imports its siblings by `nish/` path and
+    // their native modules have other types (#3368).
+    const isTwin = (f) => f.endsWith(".wasm32.ts")
+    const twinModules = libraryModules.filter(isTwin)
+    const library = typeCheck("library", libraryModules.filter((f) => !isTwin(f)))
+    const twins = typeCheck("library-wasm32", twinModules, false, {
+      paths: { "nish/*": [path.join(root, "std/*.wasm32"), path.join(root, "std/*")] },
+    })
     check(
-      `tsc accepts std/ and the harnesses written on it against the ambient declarations (${libraryModules.length} modules)`,
-      library.ok,
-      library.output
+      `tsc accepts std/ and the harnesses written on it against the ambient declarations (${libraryModules.length} modules, the ${twinModules.length} wasm32 twins against their twins)`,
+      library.ok && twins.ok && twinModules.length > 0,
+      library.output + twins.output
     )
   }
 
@@ -54287,6 +54297,56 @@ if (!only || "speed-link".includes(only)) {
     ownProfile.length === 0,
     `args name a profile: ${ownProfile.join(", ")}`
   )
+}
+
+// #3344: a relative import from one std/ module to another stays in package
+// `nish`, with its `std/...` name, as its `nish/` spelling would
+// (`resolveImport` in src/compilation.ts). std/ itself now spells every such
+// import `nish/...` (#3368), so this check puts one back: a copied package
+// whose std/gpu/frame.wasm32.ts reaches buffer.wasm32.ts as `./buffer.wasm32`,
+// with tests/link/std_relative_import compiled against it by that case's own
+// args. Put in the root package, buffer's `createBuffer` would collide with
+// the program's and the compile would stop on that instead of the case's one
+// refusal, so the case's expected.err and expected.json must still hold.
+if (!only || "std_relative_import".includes(only) || "std-relative-copy".includes(only)) {
+  const name = "std_relative_import"
+  const copy = path.join(buildDir, "std-relative-copy")
+  fs.rmSync(copy, { recursive: true, force: true })
+  fs.mkdirSync(path.join(copy, "bin"), { recursive: true })
+  fs.copyFileSync(NISH, path.join(copy, "bin", "nish"))
+  fs.chmodSync(path.join(copy, "bin", "nish"), 0o755)
+  for (const dir of ["scripts", "runtime", "std", path.join("tests", "link", name)]) {
+    fs.cpSync(path.join(root, dir), path.join(copy, dir), { recursive: true })
+  }
+  const frame = path.join(copy, "std", "gpu", "frame.wasm32.ts")
+  const spelled = 'import { Buffer } from "nish/gpu/buffer"\n'
+  const source = fs.readFileSync(frame, "utf8")
+  fs.writeFileSync(frame, source.replace(spelled, 'import { Buffer } from "./buffer.wasm32"\n'))
+  const caseDir = path.join(copy, "tests", "link", name)
+  const read = (f) => fs.readFileSync(path.join(caseDir, f), "utf8").trim()
+  const args = read("args").split(/\s+/).filter(Boolean)
+  const compile = (extra) =>
+    // strict: the check is the copied package's strict refusal, which the case's expected.err pins
+    spawnSync(
+      path.join(copy, "bin", "nish"),
+      [path.join(caseDir, "main.ts"), "-o", path.join(copy, "out"), ...extra, ...args],
+      { cwd: copy, encoding: "utf8", timeout: 120_000, killSignal: "SIGKILL" }
+    )
+  const refused = compile([])
+  const json = compile(["--json"])
+  const got = json.stdout.split(`${copy}/`).join("").trim()
+  check(
+    "std_relative_import: a std/ module's relative import of a sibling twin stays in package nish (a copied package)",
+    source.includes(spelled) &&
+      refused.status === 1 &&
+      refused.stderr.includes(read("expected.err")) &&
+      json.status === 1 &&
+      got === read("expected.json"),
+    `frame.wasm32.ts imports buffer as ${source.includes(spelled) ? "nish/gpu/buffer" : "something else"}; ` +
+      `exit ${refused.status} and ${json.status}\n${refused.stderr}\n--- expected\n${read("expected.json")}\n` +
+      `--- actual\n${got}`
+  )
+  fs.rmSync(copy, { recursive: true, force: true })
 }
 
 // The GNU build-id note (scripts/build.sh, `--build-id=sha1`): what perf, gdb

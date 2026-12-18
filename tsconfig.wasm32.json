@@ -1,0 +1,8 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "paths": { "nish/*": ["./std/*.wasm32", "./std/*"] }
+  },
+  "include": ["runtime/nish.d.ts", "std/**/*.wasm32.ts"],
+  "exclude": []
+}
