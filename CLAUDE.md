@@ -143,6 +143,11 @@ or `tests/link` case that fails when that property's guard is removed. A
 claim that no other route reaches a resource lists the exported functions it
 checked, and how many.
 
+The citation rules above bind rows of `docs/security/*.md`. A limit a
+`docs/guide/` page states needs no failing check of its own, and a row that
+names a `tests/link` case and the `expected.out` line holding the value
+already names its check.
+
 **A record's counts and citations move together.** A PR that changes a
 count, a `file:line` or a claim in a `docs/security/*.md` record greps the
 same record, its `docs/security/README.md` row and the `tests/run.js`
