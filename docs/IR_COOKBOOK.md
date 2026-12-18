@@ -1748,22 +1748,16 @@ entry:
 
 if.then:
   %3 = load i32, i32* %h.addr, align 4
-  %4 = call i32 @apply$fn.10.run$arrow0(i32 %x, i32 %3)
+  %4 = call i32 @apply$fn.ref.0(i32 %3, i32 %x)
   ret i32 %4
 
 if.end:
   ret i32 -1
 }
 
-define internal noundef i32 @run$arrow0(i32 noundef %$a0, i32 noundef %h) #0 {
+define internal noundef i32 @apply$fn.ref.0(i32 noundef %f, i32 noundef %x) #0 {
 entry:
-  %0 = call i32 @$ref.0.fr1.i32.i32.0(i32 %h, i32 %$a0)
-  ret i32 %0
-}
-
-define internal noundef i32 @apply$fn.10.run$arrow0(i32 noundef %x, i32 noundef %cap.0) #0 {
-entry:
-  %0 = call i32 @run$arrow0(i32 %x, i32 %cap.0)
+  %0 = call i32 @$ref.0.fr1.i32.i32.0(i32 %f, i32 %x)
   ret i32 %0
 }
 
