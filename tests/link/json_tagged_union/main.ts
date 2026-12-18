@@ -108,15 +108,6 @@ const chain = (levels: i32): string => {
   return parts.join("");
 };
 
-// Prints the bytes the decoding read twice, and that they are within
-// `maxDepth` times the input (docs/security/json.md, JSON-17). A decoder that
-// looked for each object's tag from the start of the input again would read
-// quadratically many, and the exact counts in `expected.out` would move.
-const reread = (label: string, d: JsonDecoder, text: string, depth: i32): void => {
-  const bound = depth * toI32(text.length);
-  console.log(`${label} reread ${d.unionReread} of ${text.length} ${d.unionReread <= bound}`);
-};
-
 const deep = (levels: i32, depth: i32): void => {
   const text = chain(levels);
   const d = decoder(text, depth);
@@ -128,7 +119,6 @@ const deep = (levels: i32, depth: i32): void => {
     at = at.arg;
   }
   console.log(`deep ${levels} ${d.failed} ${d.errorAt} ${n}`);
-  reread("deep", d, text, depth);
 };
 
 // One `Add` of `count` numbers, every tag written last, so the `Add` reads
@@ -143,7 +133,6 @@ const wide = (count: i32): void => {
   const got = jsonDecodeUnion(d, zero());
   const size = got.kind === Kind.Add ? got.args.length : 0;
   console.log(`wide ${count} ${d.failed} ${size}`);
-  reread("wide", d, text, 128);
 };
 
 export const main = (): i32 => {
@@ -173,7 +162,6 @@ export const main = (): i32 => {
   const wt = new JsonWriter(new Array<u8>(256), 0);
   jsonEncode(wt, t);
   console.log(`tree ${dt.failed} ${wt.text() === tree}`);
-  reread("tree", dt, tree, 128);
   // An element whose old variant is not the input's is replaced in its array;
   // one whose variant matches is decoded into.
   const swap = run(

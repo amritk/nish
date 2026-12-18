@@ -1573,9 +1573,13 @@ const emitJsonDecodeUnionBody = (emitter: Emitter, part: JsonPart): void => {
   const dispatch = fn.newBlock("json.tag")
   const failed = fn.newBlock("json.failed")
   const unknown = fn.newBlock("json.unknown")
-  const found = jsonCallMethod(emitter, part.receiver, "unionTag", "%r", [
+  // The union's own state: `-1` when its tag was the first key, the offset
+  // of its `{` when the tag was read ahead to, `-2` after an error. It stays
+  // in this function, so a decoder that decodes no union holds none.
+  const start = jsonCallMethod(emitter, part.receiver, "unionTag", "%r", [
     `i8* ${emitter.stringConstant(key)}`,
   ])
+  const found = fn.emitValue(`icmp sge i32 ${start}, -1`)
   jsonBranch(emitter, found, dispatch.label, failed.label)
   fn.placeBlock(dispatch)
   emitJsonDispatch(emitter, part, new JsonDispatch(wires, targets, unknown.label))
@@ -1611,7 +1615,7 @@ const emitJsonDecodeUnionBody = (emitter: Emitter, part: JsonPart): void => {
     fn.emit(`br label %${into.label}`)
     fn.placeBlock(into)
     const target = fn.emitValue(`phi ${object} [ ${old}, %${reuse.label} ], [ ${made}, %${madeEdge} ]`)
-    const first = jsonCallMethod(emitter, part.receiver, "enterUnion", "%r", [])
+    const first = jsonCallMethod(emitter, part.receiver, "enterUnion", "%r", [`i32 ${start}`])
     const callee = jsonRequestIn(emitter, info, tagName, part)
     fn.emit(`call void @${callee}(${self}, ${object} ${target}, i1 ${first})`)
     fn.emit(`ret ${UNION_TYPE} ${fn.emitValue(`bitcast ${object} ${target} to ${UNION_TYPE}`)}`)
