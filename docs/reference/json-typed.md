@@ -605,7 +605,7 @@ kept, and the object is read again from its first key once the variant is
 known. A nested union does the same inside the bytes its parent read ahead
 over only when it is decoded, so each byte of the input is read again at
 most once per level of nesting above it: at most `maxDepth` times
-(docs/security/json.md, JSON-17).
+(docs/security/json.md, JSON-17), counted in `JsonTokenizer.unionReread`.
 
 `jsonDecode` decodes into the object it is given and cannot change which
 class that is, so a union is decoded with `jsonDecodeUnion(d, prev)`, which
