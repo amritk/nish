@@ -6707,15 +6707,15 @@ Where a keep-alive request on `bench/http-server-ring` misses the cache, and how
 - a 1 MiB 16-way LL (`--LL 1048576,16,64`), the size of one core's L2 on the Xeon 8260 rig;
 - no hardware prefetcher, so a sequential copy that a real core would prefetch counts every line it touches.
 
-The rig itself was not reachable, so no hardware counter backs these figures. The machine is a 4-vCPU cloud container reporting "Intel(R) Xeon(R) Processor @ 2.10GHz", with valgrind 3.22.0, on 2026-12-18. The server is `e2326f82`'s runtime and `std/`; the pull request that added this section changes neither. The bench code is this section's commit, the squash commit of that pull request. Its `callgrind.sh` differs from the one these runs used in one line only: it now picks its port below the ephemeral range (one 18,000-connection attempt failed with `listen failed: -98`).
+The rig itself was not reachable, so no hardware counter backs these figures. The machine is a 4-vCPU cloud container reporting "Intel(R) Xeon(R) Processor @ 2.10GHz", with valgrind 3.22.0, on 2026-12-18. The server is `e2326f82`'s runtime and `std/`; the pull request that added this section changes neither. The bench code is this section's commit, the squash commit of that pull request. Its `callgrind.sh` differs from the one these runs used in one code line and the two-line comment above it: it now picks its port below the ephemeral range (one 18,000-connection attempt failed with `listen failed: -98`).
 
-Each figure is per request: the count after `--n2` requests less the count after `--n1`, from two separate server runs, divided by their difference. The A-vs-A band comes from running every point twice, a and b. The four servers are byte-identical (sha256 `30ba2e62…a084`):
+Each figure is per request: the count after `--n2` requests less the count after `--n1`, from two separate server runs, divided by their difference. The A-vs-A band comes from running every point twice, a and b. The four servers are byte-identical (sha256 `30ba2e62b88d9acb74b0ede368e63d0e2a04793b4f6e7b017c9dc5e5aee2a084`):
 
 ```bash
 bash bench/http-server-ring/callgrind.sh --conns 10000 --n1 20000 --n2 60000 --LL 1048576,16,64 --top 25 --out "$TMPDIR/cg-10000-a"
 ```
 
-The other runs use `cg-10000-b`, `cg-18000-a` and `cg-18000-b`. 50,000 connections could not run here. The container's hard limit on open files is 20,000, so the load generator stops with `reqs: connect: Too many open files`, and 18,000 is the second point instead.
+The other runs use `cg-10000-b`, `cg-18000-a` and `cg-18000-b`. 50,000 connections could not run here. The container's hard limit on open files is 20,000, so the load generator stops with `reqs: connect: Too many open files`, and 18,000 is the second point instead. The 50,000-connection point is left as a step for the owner's Xeon 8260 rig, where the descriptor limit allows it.
 
 ### The process and the runtime
 
