@@ -12,10 +12,9 @@ function plus1(x: i32): i32 -> @plus1
 function outer(f: (i32) => i32, x: i32): i32 -> @outer
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: f x
-  calls: apply$fn.12.outer$arrow0
+  calls: apply$fn.ref.0
   stackSites=0 stackLocals=0
-  callee +0:38 apply<($a0) => ...> -> @apply$fn.12.outer$arrow0
-  callee +0:44 $ref.0.fr1.i32.i32.0 -> @$ref.0.fr1.i32.i32.0
+  callee +0:38 apply<f> -> @apply$fn.ref.0
 function main(): void -> @nish_main [exported entry]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: via nish_print
@@ -23,18 +22,12 @@ function main(): void -> @nish_main [exported entry]
   stackSites=0 stackLocals=0
   callee +0:18 outer -> @outer
   callee +0:38 outer -> @outer
-function ($a0) => ...($a0: i32, f: (i32) => i32): i32 -> @outer$arrow0
+function apply<f>(f: (i32) => i32, x: i32): i32 -> @apply$fn.ref.0 [instance]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
-  escaping: $a0 f
+  escaping: f x
   calls: $ref.0.fr1.i32.i32.0
   stackSites=0 stackLocals=0
-  callee +0:44 $ref.0.fr1.i32.i32.0 -> @$ref.0.fr1.i32.i32.0
-function apply<($a0) => ...>(f: void, x: i32): i32 -> @apply$fn.12.outer$arrow0 [instance]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
-  escaping: x
-  calls: outer$arrow0
-  stackSites=0 stackLocals=0
-  callee +0:52 ($a0) => ... -> @outer$arrow0
+  callee +0:52 $ref.0.fr1.i32.i32.0 -> @$ref.0.fr1.i32.i32.0
 function $ref.0.fr1.i32.i32.0($t: i32, $a0: i32): i32 -> @$ref.0.fr1.i32.i32.0
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: $a0 $t

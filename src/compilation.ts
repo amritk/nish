@@ -3677,6 +3677,12 @@ export class Compilation {
         const members = program.refSiteDispatchers[s].refMembers
         const via = program.refSiteVia[s]
         const shown = program.refSiteShown[s]
+        let atNode = call
+        let atSource = program.source
+        if (s < program.refSiteAt.length && s < program.refSiteAtSource.length) {
+          atNode = program.refSiteAt[s]
+          atSource = program.refSiteAtSource[s]
+        }
         const arity = members.length > 0 ? members[0].writtenArity() : 0
         let refused = false
         let i = 0
@@ -3729,16 +3735,16 @@ export class Compilation {
               passedOnlyTo(facts.get(keeperSig.name), keeperSig.paramNames[i]),
               via[keeper]
             )
-            this.sink.report(program.source, call.start, call.end, message)
+            this.sink.report(atSource, atNode.start, atNode.end, message)
             refused = true
           }
           i = i + 1
         }
         if (!refused && members.length > WIDE_SET) {
           this.sink.reportPerformance(
-            program.source,
-            call.start,
-            call.end,
+            atSource,
+            atNode.start,
+            atNode.end,
             wideSetMessage(shown, members.length, via)
           )
         }

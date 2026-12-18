@@ -42,7 +42,7 @@ ovf.fail:
 
 define internal noundef i32 @outer(i32 noundef %f, i32 noundef %x) #0 {
 entry:
-  %0 = call i32 @apply$fn.12.outer$arrow0(i32 %x, i32 %f)
+  %0 = call i32 @apply$fn.ref.0(i32 %f, i32 %x)
   ret i32 %0
 }
 
@@ -60,15 +60,9 @@ entry:
   ret void
 }
 
-define internal noundef i32 @outer$arrow0(i32 noundef %$a0, i32 noundef %f) #0 {
+define internal noundef i32 @apply$fn.ref.0(i32 noundef %f, i32 noundef %x) #0 {
 entry:
-  %0 = call i32 @$ref.0.fr1.i32.i32.0(i32 %f, i32 %$a0)
-  ret i32 %0
-}
-
-define internal noundef i32 @apply$fn.12.outer$arrow0(i32 noundef %x, i32 noundef %cap.0) #0 {
-entry:
-  %0 = call i32 @outer$arrow0(i32 %x, i32 %cap.0)
+  %0 = call i32 @$ref.0.fr1.i32.i32.0(i32 %f, i32 %x)
   ret i32 %0
 }
 

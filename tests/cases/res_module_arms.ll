@@ -276,7 +276,7 @@ entry:
   %84 = call i8* @nish_arena_keep(i64 %82, i8* %83)
   call void @nish_print(i8* %84)
   %85 = load i32, i32* %pick.addr, align 4
-  %86 = call { i1, i32, i32 } @apply$fn.16.nish_main$arrow0(i32 12, i32 %85)
+  %86 = call { i1, i32, i32 } @apply$fn.ref.0(i32 %85, i32 12)
   %87 = extractvalue { i1, i32, i32 } %86, 0
   %88 = getelementptr inbounds %struct.nish_result.bool.i32, %struct.nish_result.bool.i32* %nish_result.bool.i32.obj.4, i32 0, i32 0
   store i1 %87, i1* %88, align 1
@@ -410,34 +410,7 @@ entry:
   ret i32 0
 }
 
-define internal { i1, i32, i32 } @nish_main$arrow0(i32 noundef %$a0, i32 noundef %pick) #0 {
-entry:
-  %nish_result.bool.i32.obj = alloca %struct.nish_result.bool.i32, align 8
-  %0 = call { i1, i32, i32 } @$ref.0.fr1.i32.res.bool.i32.0(i32 %pick, i32 %$a0)
-  %1 = extractvalue { i1, i32, i32 } %0, 0
-  %2 = getelementptr inbounds %struct.nish_result.bool.i32, %struct.nish_result.bool.i32* %nish_result.bool.i32.obj, i32 0, i32 0
-  store i1 %1, i1* %2, align 1
-  %3 = extractvalue { i1, i32, i32 } %0, 1
-  %4 = trunc i32 %3 to i1
-  %5 = getelementptr inbounds %struct.nish_result.bool.i32, %struct.nish_result.bool.i32* %nish_result.bool.i32.obj, i32 0, i32 1
-  store i1 %4, i1* %5, align 1
-  %6 = extractvalue { i1, i32, i32 } %0, 2
-  %7 = getelementptr inbounds %struct.nish_result.bool.i32, %struct.nish_result.bool.i32* %nish_result.bool.i32.obj, i32 0, i32 2
-  store i32 %6, i32* %7, align 4
-  %8 = getelementptr inbounds %struct.nish_result.bool.i32, %struct.nish_result.bool.i32* %nish_result.bool.i32.obj, i32 0, i32 0
-  %9 = load i1, i1* %8, align 1
-  %10 = insertvalue { i1, i32, i32 } undef, i1 %9, 0
-  %11 = getelementptr inbounds %struct.nish_result.bool.i32, %struct.nish_result.bool.i32* %nish_result.bool.i32.obj, i32 0, i32 2
-  %12 = load i32, i32* %11, align 4
-  %13 = getelementptr inbounds %struct.nish_result.bool.i32, %struct.nish_result.bool.i32* %nish_result.bool.i32.obj, i32 0, i32 1
-  %14 = load i1, i1* %13, align 1
-  %15 = zext i1 %14 to i32
-  %16 = insertvalue { i1, i32, i32 } %10, i32 %15, 1
-  %17 = insertvalue { i1, i32, i32 } %16, i32 %12, 2
-  ret { i1, i32, i32 } %17
-}
-
-define internal { i1, i32, i32 } @apply$fn.16.nish_main$arrow0(i32 noundef %n, i32 noundef %cap.0) #1 {
+define internal { i1, i32, i32 } @apply$fn.ref.0(i32 noundef %f, i32 noundef %n) #1 {
 entry:
   %nish_result.bool.i32.obj = alloca %struct.nish_result.bool.i32, align 8
   %0 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %n, i32 1)
@@ -446,7 +419,7 @@ entry:
   br i1 %2, label %ovf.fail, label %ovf.ok
 
 ovf.ok:
-  %3 = call { i1, i32, i32 } @nish_main$arrow0(i32 %1, i32 %cap.0)
+  %3 = call { i1, i32, i32 } @$ref.0.fr1.i32.res.bool.i32.0(i32 %f, i32 %1)
   %4 = extractvalue { i1, i32, i32 } %3, 0
   %5 = getelementptr inbounds %struct.nish_result.bool.i32, %struct.nish_result.bool.i32* %nish_result.bool.i32.obj, i32 0, i32 0
   store i1 %4, i1* %5, align 1
