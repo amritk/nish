@@ -54257,6 +54257,54 @@ if (!only || "speed-link".includes(only)) {
   )
 }
 
+// #3344: a relative import from one std/ module to another stays in package
+// `nish`, with its `std/...` name, as its `nish/` spelling would
+// (`resolveImport` in src/compilation.ts). std/ itself now spells every such
+// import `nish/...` (#3368), so this check puts one back: a copied package
+// whose std/gpu/frame.wasm32.ts reaches buffer.wasm32.ts as `./buffer.wasm32`,
+// with tests/link/std_relative_import compiled against it by that case's own
+// args. Put in the root package, buffer's `createBuffer` would collide with
+// the program's and the compile would stop on that instead of the case's one
+// refusal, so the case's expected.err and expected.json must still hold.
+if (!only || "std_relative_import".includes(only) || "std-relative-copy".includes(only)) {
+  const name = "std_relative_import"
+  const copy = path.join(buildDir, "std-relative-copy")
+  fs.rmSync(copy, { recursive: true, force: true })
+  fs.mkdirSync(path.join(copy, "bin"), { recursive: true })
+  fs.copyFileSync(NISH, path.join(copy, "bin", "nish"))
+  fs.chmodSync(path.join(copy, "bin", "nish"), 0o755)
+  for (const dir of ["scripts", "runtime", "std", path.join("tests", "link", name)]) {
+    fs.cpSync(path.join(root, dir), path.join(copy, dir), { recursive: true })
+  }
+  const frame = path.join(copy, "std", "gpu", "frame.wasm32.ts")
+  const spelled = 'import { Buffer } from "nish/gpu/buffer"\n'
+  const source = fs.readFileSync(frame, "utf8")
+  fs.writeFileSync(frame, source.replace(spelled, 'import { Buffer } from "./buffer.wasm32"\n'))
+  const caseDir = path.join(copy, "tests", "link", name)
+  const read = (f) => fs.readFileSync(path.join(caseDir, f), "utf8").trim()
+  const args = read("args").split(/\s+/).filter(Boolean)
+  const compile = (extra) =>
+    spawnSync(
+      path.join(copy, "bin", "nish"),
+      [path.join(caseDir, "main.ts"), "-o", path.join(copy, "out"), ...extra, ...args],
+      { cwd: copy, encoding: "utf8", timeout: 120_000, killSignal: "SIGKILL" }
+    )
+  const refused = compile([])
+  const json = compile(["--json"])
+  const got = json.stdout.split(`${copy}/`).join("").trim()
+  check(
+    "std_relative_import: a std/ module's relative import of a sibling twin stays in package nish (a copied package)",
+    source.includes(spelled) &&
+      refused.status === 1 &&
+      refused.stderr.includes(read("expected.err")) &&
+      json.status === 1 &&
+      got === read("expected.json"),
+    `frame.wasm32.ts imports buffer as ${source.includes(spelled) ? "nish/gpu/buffer" : "something else"}; ` +
+      `exit ${refused.status} and ${json.status}\n${refused.stderr}\n--- expected\n${read("expected.json")}\n` +
+      `--- actual\n${got}`
+  )
+}
+
 // The GNU build-id note (scripts/build.sh, `--build-id=sha1`): what perf, gdb
 // and debuginfod match a stripped binary to its debug file by. Every native ELF
 // profile carries one, the size and debug links included, and it is a hash of
