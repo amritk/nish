@@ -1213,25 +1213,21 @@ const shareSetInstances = (sets: RefSets): FunctionSig[] => {
       while (k < info.refSlots.length && k < info.refArgs.length) {
         const slot = info.refSlots[k]
         const at = info.refArgs[k]
-        if (
-          slot < 0 ||
-          slot >= sig.paramTypes.length ||
-          at < 0 ||
-          at >= functions.length ||
-          at >= info.functionArgs.length
-        ) {
-          k = k + 1
-          continue
+        if (slot >= 0 && slot < sig.paramTypes.length) {
+          const dispatcher = sets.dispatcher(pass.paramPlace(sig, slot, sig.paramTypes[slot]), m)
+          const named = new FunctionSig(
+            `${sets.made.indexOf(dispatcher)}`,
+            dispatcher.sourceName,
+            dispatcher.decl
+          )
+          named.refSlotType = sig.paramTypes[slot]
+          if (at >= 0 && at < functions.length) {
+            functions[at] = named
+          }
+          if (at >= 0 && at < info.functionArgs.length) {
+            info.functionArgs[at] = dispatcher
+          }
         }
-        const dispatcher = sets.dispatcher(pass.paramPlace(sig, slot, sig.paramTypes[slot]), m)
-        const named = new FunctionSig(
-          `${sets.made.indexOf(dispatcher)}`,
-          dispatcher.sourceName,
-          dispatcher.decl
-        )
-        named.refSlotType = sig.paramTypes[slot]
-        functions[at] = named
-        info.functionArgs[at] = dispatcher
         k = k + 1
       }
       const symbol = withFunctionArguments(info.refBase, functions)

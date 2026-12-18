@@ -2055,17 +2055,21 @@ const copyTree = (program: CheckedProgram, node: Node): Node => {
 const takeReferenceSlots = (sig: FunctionSig, info: Instantiation, functions: FunctionSig[]): void => {
   let k = 0
   let i = 0
-  while (i < sig.compileTime.length) {
-    if (sig.compileTime[i]) {
-      if (k < functions.length && i < sig.paramTypes.length && functions[k].refSlotType >= 0) {
-        sig.paramTypes[i] = functions[k].refSlotType
-        sig.compileTime[i] = false
-        info.refSlots.push(i)
-        info.refStandIns.push(functions[k])
-        info.refArgs.push(k)
-      }
-      k = k + 1
+  for (const fn of functions) {
+    while (i < sig.compileTime.length && !sig.compileTime[i]) {
+      i = i + 1
     }
+    if (i >= sig.compileTime.length) {
+      break
+    }
+    if (i < sig.paramTypes.length && fn.refSlotType >= 0) {
+      sig.paramTypes[i] = fn.refSlotType
+      sig.compileTime[i] = false
+      info.refSlots.push(i)
+      info.refStandIns.push(fn)
+      info.refArgs.push(k)
+    }
+    k = k + 1
     i = i + 1
   }
   if (sig.compileTime.indexOf(true) < 0) {
@@ -2637,9 +2641,9 @@ const referenceStandIn = (ctx: CheckContext, written: Node, type: i32): Function
   fn.returnType = ctx.table.fnRefResultOf(type)
   const params = ctx.table.fnRefParamsOf(type)
   let i = 0
-  while (i < params.length) {
+  for (const param of params) {
     fn.paramNames.push(`$a${i}`)
-    fn.paramTypes.push(params[i])
+    fn.paramTypes.push(param)
     i = i + 1
   }
   return fn

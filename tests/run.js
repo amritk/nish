@@ -62584,6 +62584,7 @@ if (!only || "fnref_escape_join_heap".includes(only)) {
 // checked again. One instance per call reported that site twice.
 if (!only || "reject_fnref_set_member_panics".includes(only)) {
   const out = path.join(buildDir, "reject_fnref_set_member_panics.count.ll")
+  // strict: the check counts the errors --deny-panics reports, so it must deny panics
   const r = spawnSync(NISH, [path.join(casesDir, "reject_fnref_set_member_panics.ts"), "--deny-panics", "-o", out], {
     cwd: root,
     encoding: "utf8",
