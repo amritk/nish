@@ -25323,6 +25323,13 @@ if (dealtHere("runtimeChecks")) {
         ["batchnoext", "pollWaitBatch on a ring listener whose ring has no EXT_ARG waits in poll(2) slices: a wait for 4 answers 4 well inside its window, and an unfilled one answers at its maxWaitMs (NURING-45)"],
         ["batchcap", "pollWaitBatch fills one batch from at most 256 events (NISH_POLL_CHUNK): a wait for 320 with 300 ready and room for 350 answers 256 at once, not 300 at its maxWaitMs (NURING-67)"],
         ["idlesleep", "a pollWait whose pump took bytes with nish_uring_poll, which reads no eventfd, and that then sleeps 300 ms idle in epoll, a pipe beside its slots, sleeps on little CPU and leaves nish_uring_fd unreadable after (NURING-54)"],
+        ["arena_extend", "a 96-byte head and a 200-byte body make one arena record and one SEND, extended in place at its page's tip, and a write that would carry the record past its page's end moves it to a fresh page (NURING-70)"],
+        ["arena_relocate", "a write behind an arena record another slot's record followed moves both into one new arena record and takes no pool buffer (NURING-70)"],
+        ["arena_chunks", "a write that would carry an arena record past UR_ARENA_REC_MAX moves it and the write into pool buffers and releases the record (NURING-51, NURING-70)"],
+        ["arena_evacuate", "an arena record sent short or answered -EAGAIN moves its rest into a pool buffer at the queue's head and releases its page; the rest arrives in order (NURING-70)"],
+        ["arena_evacnomem", "with pool buffers refused, an arena record sent short stays at the head with its offset moved, and its rest still arrives in order (NURING-70)"],
+        ["arena_cap", "a ring pins at most UR_ARENA_PINNED_MAX full pages: a burst past nine pages takes pool buffers and counts as capped, and a second burst reuses the freed pages and allocates none (NURING-70)"],
+        ["arena_recycle", "2,000 steady head+body responses after a warm-up allocate nothing and reuse one page, its tip back at its start after each is sent (NURING-70)"],
       ]
       for (const [mode, what] of cc.status === 0 ? modes : []) {
         const run = spawnSync(exe, [mode], { encoding: "utf8", timeout: 180_000 })
