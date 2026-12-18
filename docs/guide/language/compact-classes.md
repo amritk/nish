@@ -309,4 +309,7 @@ built for: on Linux it is the offset times four, and on macOS it is counted
 from the runtime's `nish_ref_base`. Each printer picks the decode from the
 program it is debugging. To force one, run `set nish-ref32-shape zero` or
 `based` in gdb, or start lldb with `NISH_REF32_SHAPE=zero` or `based` in its
-environment.
+environment. A forced decode that does not match the build reads the wrong
+cells: on Linux `nish_ref_base` is still set, to the start of the range the
+runtime mapped, so `based` there adds that address to an offset that already
+names the cell and does not walk the same chain.
