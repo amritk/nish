@@ -484,6 +484,56 @@ export class Http1Parser {
   }
 
   /**
+   * Makes room to read straight into the input, for a caller that would
+   * otherwise read into a buffer of its own and `tryFeed` it: read up to the
+   * answer into `inputBytes()` at `inputEnd()`, then `commitInput` the count.
+   * The room is the buffer's free tail; when that is shorter than `want` the
+   * live bytes move to the front first, and only a buffer with no room at all
+   * grows, doubling, as `feed` grows it. A closed or refused parser makes no
+   * room, and one that cannot grow refuses with a 413, as `feed` does.
+   *
+   * @param want the most bytes the caller means to read
+   * @returns how many bytes from `inputEnd()` may be read, between 1 and
+   *   `want`; 0 when `want` is not positive or the parser has closed or refused
+   */
+  reserveInput(want: i32): i32 {
+    return http1ReserveInput(this, want)
+  }
+
+  /**
+   * The input buffer `reserveInput` made room in. It is the parser's own and
+   * is replaced when the input grows, so read it again after each
+   * `reserveInput`.
+   *
+   * @returns the buffer whose bytes from `inputEnd()` the caller may write
+   */
+  inputBytes(): u8[] {
+    return this.buf
+  }
+
+  /**
+   * Where in `inputBytes()` the next bytes go.
+   *
+   * @returns the index one past the last byte the parser holds
+   */
+  inputEnd(): i32 {
+    return this.end
+  }
+
+  /**
+   * Takes `n` bytes the caller wrote into `inputBytes()` at `inputEnd()`, as
+   * `tryFeed` takes the bytes it copies there: they are parsed by the next
+   * `next()`. Once the parser has closed or refused, the bytes are dropped.
+   *
+   * @param n how many bytes were written, at most the last `reserveInput`'s answer
+   * @returns false, taking nothing, when `n` is negative or runs past the
+   *   buffer's end; true otherwise, the bytes taken or dropped
+   */
+  commitInput(n: i32): boolean {
+    return http1Commit(this, n)
+  }
+
+  /**
    * The next event the input holds; see the module comment.
    * @returns one of the `HTTP1_` events, `HTTP1_NEED_MORE` when the input must grow before anything more can happen
    */
@@ -694,10 +744,56 @@ const http1Append = (p: Http1Parser, data: u8[], off: i32, len: i32): void => {
     http1Fail(p, 413, "the buffer could not take the input")
     return
   }
-  // The move fit, so `at` and `len` are non-negative i32s and their u32 sum
-  // is exact: at most `buf.length`.
-  const end: u32 = toU32(at) + toU32(len)
-  p.end = toI32(end)
+  // The move fit, so the commit does too: `commitInput` takes the same path.
+  if (!http1Commit(p, len)) {
+    http1Fail(p, 400, "the input window is out of order")
+  }
+}
+
+/**
+ * `reserveInput`: room for at most `want` bytes at `p.end`. A buffer with
+ * any free byte is only compacted, so a read never makes the parser hold more
+ * than it is sent; a full one grows by doubling through `http1Reserve`.
+ */
+const http1ReserveInput = (p: Http1Parser, want: i32): i32 => {
+  if (want <= 0 || p.state === HTTP1_S_CLOSED || p.state === HTTP1_S_ERROR) {
+    return 0
+  }
+  // Checks `0 <= start <= end <= buf.length` (a 400 when a caller broke it),
+  // so `fit` below is the real count of bytes not live.
+  if (!http1Reserve(p, 0)) {
+    return 0
+  }
+  const fit: i32 = toI32(p.buf.length) - (p.end - p.start)
+  const ask: i32 = fit <= 0 ? 1 : want < fit ? want : fit
+  if (!http1Reserve(p, ask)) {
+    return 0
+  }
+  const room: i32 = toI32(p.buf.length) - p.end
+  return want < room ? want : room
+}
+
+/**
+ * `commitInput`, and `feed`'s last step: `n` bytes written at `p.end` become
+ * input. False, taking nothing, when they would run past `buf` or the window
+ * is out of order; a closed or refused parser drops them.
+ */
+const http1Commit = (p: Http1Parser, n: i32): boolean => {
+  const at: i32 = p.end
+  if (n < 0 || p.start < 0 || at < p.start) {
+    return false
+  }
+  // `at` is non-negative, so the subtraction cannot overflow.
+  const room: i32 = toI32(p.buf.length) - at
+  if (n > room) {
+    return false
+  }
+  if (p.state === HTTP1_S_CLOSED || p.state === HTTP1_S_ERROR) {
+    return true
+  }
+  // `room - n` is between 0 and `room`, so the new end is at most `buf.length`.
+  p.end = toI32(p.buf.length) - (room - n)
+  return true
 }
 
 /**
