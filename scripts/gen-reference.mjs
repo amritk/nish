@@ -84,11 +84,20 @@ const Kind = {
 
 // ---- TypeDoc --------------------------------------------------------------
 
+/** The wasm32 twins (relative to std/), and where their `nish/` imports look: the twin first (tsconfig.wasm32.json). */
+const wasm32Glob = "**/*.wasm32.ts"
+const wasm32Paths = [path.join(root, "std/*.wasm32"), path.join(root, "std/*")]
+
 const readProject = async () => {
   const app = await Application.bootstrapWithPlugins(
     {
-      // Against the checkout, wherever the script is run from.
-      entryPoints: ["std/**/*.ts", "runtime/nish.d.ts"].map((p) => path.join(root, p)),
+      // Against the checkout, wherever the script is run from. The wasm32
+      // twins are entry points of a program of their own, below: an
+      // `exclude` would drop their reflections too.
+      entryPoints: [
+        ...ts.sys.readDirectory(path.join(root, "std"), [".ts"], [wasm32Glob]),
+        path.join(root, "runtime/nish.d.ts"),
+      ],
       plugin: [path.join(root, "scripts/typedoc-nish-widths.mjs")],
       excludePrivate: true,
       excludeInternal: true,
@@ -135,6 +144,26 @@ const readProject = async () => {
   // path, stay warnings.) Its notDocumented warnings are taken, not logged:
   // each names one undocumented reflection, and findGaps weighs them against
   // the baseline.
+  // A `std/**/*.wasm32.ts` file is typed as tsconfig.wasm32.json types it:
+  // its `nish/` imports name the wasm32 twin where there is one, so a
+  // wasm32 file that imports `nish/gpu/context` gets context.wasm32.ts's
+  // types and not the native module's.
+  const nativeEntryPoints = app.getEntryPoints.bind(app)
+  app.getEntryPoints = () => {
+    const native = nativeEntryPoints()
+    if (native === undefined) {
+      return undefined
+    }
+    const twins = ts.sys.readDirectory(path.join(root, "std"), [".ts"], undefined, [wasm32Glob]).sort()
+    const options = { ...app.options.getCompilerOptions(app.logger), paths: { "nish/*": wasm32Paths } }
+    const program = ts.createProgram({ rootNames: [path.join(root, "runtime/nish.d.ts"), ...twins], options })
+    const wasm32 = twins.map((file) => ({
+      displayName: path.relative(root, file).replace(/\.ts$/, ""),
+      sourceFile: program.getSourceFile(file),
+      program,
+    }))
+    return [...native, ...wasm32]
+  }
   const unresolved = []
   const undocumented = []
   const warn = app.logger.validationWarning.bind(app.logger)
