@@ -126,7 +126,7 @@ function JsonPart.constructor(this: JsonPart, kind: i32, info: StructInfo | null
   pointer info: size=208 writesThrough=true captured=true
   pointer value: size=64 writesThrough=true captured=true
   pointer receiver: size=208 writesThrough=true captured=true
-  pointer home: size=968 writesThrough=true captured=true
+  pointer home: size=992 writesThrough=true captured=true
   stackSites=0 stackLocals=0
 function jsonPartName(kind: i32, subject: string): string -> @jsonPartName
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
@@ -473,7 +473,7 @@ function jsonLibraryReach(emitter: Emitter, library: CheckedProgram): FunctionSi
   sharedWrite: via jsonMapCallees
   calls: FactsTable.get FunctionSig.definedIn StringSet.add StringSet.at StringSet.constructor StringSet.has StringSet.size jsonMapCallees libraryReach mapIntrinsicOf nish_array_grow
   pointer emitter: size=456 writesThrough=false captured=false passedTo=jsonMapCallees#0 libraryReach#0
-  pointer library: size=968 writesThrough=false captured=false passedTo=libraryReach#1
+  pointer library: size=992 writesThrough=false captured=false passedTo=libraryReach#1
   stackSites=5 stackLocals=4
   local +0:9 bySymbol: StringSet (const)
   callee +0:20 new StringSet -> @StringSet.constructor

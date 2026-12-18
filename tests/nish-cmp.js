@@ -32498,6 +32498,21 @@ const DECLARED = [
     changelog: "test a string for NUL in place under 32 bytes",
     why: "a foreign call's string crossing: an unproved string argument now calls the module's one @nish.ffi.nul (8-byte words tested in place under 32 bytes, libc strchr from 32 on) in place of nish_str_index_of, and a returned or read C string is copied by @nish.ffi.str after one strchr in place of a byte loop; no NUL or NULL check is removed",
   })),
+  // #3361 (WP51): a callee taking a function reference is instantiated once per reference set, `<callee>$fn.ref.<n>`, its slot holding the set's dispatcher.
+  ...[
+    ["tests/cases/fnref_arg.ts", "fnref_arg.ll"],
+    ["tests/cases/fnref_arg_reassign.ts", "fnref_arg_reassign.ll"],
+    ["tests/cases/fnref_arg_capture.ts", "fnref_arg_capture.ll"],
+    ["tests/cases/fnref_arg_param.ts", "fnref_arg_param.ll"],
+    ["tests/cases/fnref_arg_set_shared.ts", "fnref_arg_set_shared.ll"],
+    ["tests/cases/fnref_place_set_arg.ts", "fnref_place_set_arg.ll"],
+    ["docs/cookbook/fnref-arg-nullable.ts", "fnref-arg-nullable.ll"],
+  ].map(([program, file]) => ({
+    program,
+    file,
+    changelog: "one instantiation per reference set",
+    why: "a function reference passed to a function-typed parameter instantiates the callee once per reference set as <callee>$fn.ref.<n>, taking the set's dispatcher value as a parameter, where the reference instantiated it once per call site through a forwarding arrow",
+  })),
 ]
 
 /**

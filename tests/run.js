@@ -62614,6 +62614,27 @@ if (!only || "fnref_escape_join_heap".includes(only)) {
   )
 }
 
+// --- WP51 #3361: a shared instance reports each panic site once ---
+// `reject_fnref_set_member_panics` passes `apply` one reference set from two
+// calls. Each `may panic here` is reported once per site: the instance kept
+// for the set has `apply`'s multiply, and the one merged into it is not
+// checked again. One instance per call reported that site twice.
+if (!only || "reject_fnref_set_member_panics".includes(only)) {
+  const out = path.join(buildDir, "reject_fnref_set_member_panics.count.ll")
+  // strict: the check counts the errors --deny-panics reports, so it must deny panics
+  const r = spawnSync(NISH, [path.join(casesDir, "reject_fnref_set_member_panics.ts"), "--deny-panics", "-o", out], {
+    cwd: root,
+    encoding: "utf8",
+    timeout: 120000,
+  })
+  const sites = [...String(r.stderr).matchAll(/^(\S+): error: `overflow` may panic here/gm)].map((m) => m[1])
+  check(
+    "reject_fnref_set_member_panics: two calls passing one set report each panic site once",
+    r.status === 1 && sites.length === 2 && new Set(sites).size === 2,
+    shown(r)
+  )
+}
+
 // --- json-lines follow-up S1: the guide's parallel decode prints what it says ---
 // The guide checker compiles docs/guide/using-nish/json-lines.md's fences but
 // never runs them, so the line the "Decoding the records in parallel" example
@@ -62654,6 +62675,62 @@ if (guideJsonLines) {
       built.status === 0 && ran.status === 0 && ran.stdout === `${want}\n`,
       shown(ran)
     )
+  }
+}
+
+// net read in place S1 (#3405): requests split across receives. The program
+// in tests/link/net_read_split starts itself as a child that serves
+// `Http1Server` on a `NET_LISTEN_RING` listener and on a plain (epoll) one.
+// The parent sends a 300-byte GET split at every offset, a pipelined pair
+// split at every offset, a 3000-byte POST at 24 seeded splits (its seed is
+// printed; `split --seed N` reruns it) and a WebSocket frame split at every
+// offset, each pausing 20 ms between the pieces, and each answer must match
+// the answer to the request sent whole. The child counts the receives of ten
+// raw splits per listener and fails by name on any count but two, so a pause
+// too short to split the receive is a red check, never a quiet pass; and it
+// reads a ring connection's 100 and then 2000 bytes with `netRead` lengths of
+// 1 to 7 at an offset above 0. Exit 2 with "rings refused: " is the kernel
+// refusing io_uring, a counted skip.
+if (!only || "net_read_split".includes(only)) {
+  const name = "net_read_split: split requests on ring and epoll listeners"
+  if (!HAS_CLANG || process.platform !== "linux") {
+    skip("net_read_split: io_uring listeners are Linux's, and this host has no clang or is not Linux")
+  } else {
+    const dir = path.join(buildDir, "net_read_split")
+    fs.rmSync(dir, { recursive: true, force: true })
+    fs.mkdirSync(dir, { recursive: true })
+    const exe = path.join(dir, "split")
+    const c = spawnNish([path.join(linkDir, "net_read_split", "split.ts"), "--link", exe], {
+      cwd: root,
+      encoding: "utf8",
+      timeout: 300000,
+    })
+    const r = c.status === 0 ? spawnSync(exe, [], { encoding: "utf8", timeout: 180000 }) : null
+    if (r !== null && r.status === 2 && r.stdout.includes("rings refused: ")) {
+      skip(`${name}: this kernel refuses io_uring (${r.stdout.trim().split("\n")[0]})`)
+    } else {
+      const detail = r === null ? `does not compile and link\n${shown(c)}` : `signal ${r.signal}\n${shown(r)}`
+      check(`${name}: the program exits 0`, r !== null && r.status === 0, detail)
+      for (const line of [
+        "ring: the GET answered alike at all 299 splits",
+        "ring: the pipelined pair answered alike at all 169 splits",
+        "ring: the POST answered alike at 24 seeded splits",
+        "ring: the WebSocket frame answered alike at all 45 splits",
+        "epoll: the GET answered alike at all 299 splits",
+        "epoll: the pipelined pair answered alike at all 169 splits",
+        "epoll: the POST answered alike at 24 seeded splits",
+        "epoll: the WebSocket frame answered alike at all 45 splits",
+        "ring: 10 raw splits each came as two receives",
+        "epoll: 10 raw splits each came as two receives",
+      ]) {
+        check(`${name}: ${line}`, r !== null && r.stdout.includes(`${line}\n`), detail)
+      }
+      check(
+        `${name}: ring: short reads of 1 to 7 bytes at offset 5 took 2100 bytes in order`,
+        r !== null && /^ring: short reads of 1 to 7 bytes at offset 5 took 2100 bytes in order in \d+ reads$/m.test(r.stdout),
+        detail
+      )
+    }
   }
 }
 

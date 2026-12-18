@@ -111,7 +111,7 @@ import {
   referencedStructTypes,
   rejectOpaque,
 } from "./structs"
-import { FLAG_ASYNC, FLAG_FOREIGN, FLAG_REFERENCE_ARROW, isGatheredRest, Node, NodeKind } from "./nodes"
+import { FLAG_ASYNC, FLAG_FOREIGN, isGatheredRest, Node, NodeKind } from "./nodes"
 import {
   AliasInfo,
   CheckedProgram,
@@ -1537,9 +1537,12 @@ const instantiateHere = (
       : `${home.program.symbolPrefix}${owner.name}.${template.decl.children[0].text}`
   // WP29: a callee another module defines has to be callable from this one.
   for (const fn of functions) {
-    exposeTo(ctx, fn)
+    if (fn.refSlotType < 0) {
+      exposeTo(ctx, fn)
+    }
   }
-  const symbol = withFunctionArguments(instanceSymbol(ctx.table, base, args), functions)
+  const typed = instanceSymbol(ctx.table, base, args)
+  const symbol = withFunctionArguments(typed, functions)
   const existing = ctx.program.instantiation(symbol)
   if (existing !== null) {
     // One symbol is one (template, tuple): the mangling is injective because
@@ -1627,10 +1630,11 @@ const instantiateHere = (
   const display = functionInstanceDisplayName(ctx.table, template.sourceName, args, functions)
   const saved = ctx.typeBindings
   ctx.typeBindings = bindings
+  const decl = takesReference(functions) ? copyBody(ctx.program, template.decl) : template.decl
   const sig =
     owner === null
-      ? collectFunctionSignature(ctx, template.decl)
-      : collectMethodSignature(ctx, owner, template.decl, symbol, display)
+      ? collectFunctionSignature(ctx, decl)
+      : collectMethodSignature(ctx, owner, decl, symbol, display)
   ctx.typeBindings = saved
   sig.name = symbol
   sig.sourceName = display
@@ -1640,6 +1644,8 @@ const instantiateHere = (
   info.from = site.fromFunction
   info.functionArgs = functions
   info.functionBindings = bindFunctionParameters(template.decl, functions)
+  takeReferenceSlots(sig, info, functions)
+  info.refBase = typed
   info.parallel = parallelRole(template)
   info.mapIntrinsic = mapIntrinsicRole(template)
   info.jsonRoute = jsonRouteRole(template)
@@ -1776,6 +1782,10 @@ export const checkGenericCallBound = (
         return T_ERROR
       }
       functions.push(fn)
+      if (fn.refSlotType >= 0 && i < argTypes.length) {
+        // A reference is passed as the value it is (#3361).
+        argTypes[i] = fn.refSlotType
+      }
     }
     i = i + 1
   }
@@ -1887,6 +1897,12 @@ export const checkGenericCallBound = (
     return T_ERROR
   }
   ctx.program.nodeCallees[expr.id] = sig
+  const instance = sig.instance
+  if (instance !== null && instance.refSlots.length > 0) {
+    // A merge of instantiations that share a set repoints this call.
+    instance.refCalls.push(expr)
+    instance.refTables.push(ctx.program.nodeCallees)
+  }
   // WP29 P1: whether the body may run on several threads at once is a
   // question about the whole program, so it is asked once the fixpoint has an
   // answer (`Compilation.checkParallel`); the call is where it will be told.
@@ -1989,12 +2005,76 @@ export const refuseNestedFunctionTypes = (ctx: CheckContext, decl: Node): boolea
  * so a symbol that holds a `$` of its own cannot run into the next segment, and
  * no type mangles to anything starting `fn.`, so the encoding stays injective.
  */
-const withFunctionArguments = (symbol: string, functions: FunctionSig[]): string => {
+export const withFunctionArguments = (symbol: string, functions: FunctionSig[]): string => {
   const parts: string[] = [symbol]
   for (const fn of functions) {
-    parts.push(`fn.${fn.name.length}.${fn.name}`)
+    // A reference's stand-in is no symbol: `ref.` cannot start a length (#3361).
+    parts.push(fn.refSlotType >= 0 ? `fn.ref.${fn.name}` : `fn.${fn.name.length}.${fn.name}`)
   }
   return parts.join("$")
+}
+
+/** Whether a function argument is a reference's stand-in (#3361). */
+const takesReference = (functions: FunctionSig[]): boolean => {
+  for (const fn of functions) {
+    if (fn.refSlotType >= 0) {
+      return true
+    }
+  }
+  return false
+}
+
+/**
+ * A copy of a template's declaration for an instantiation whose slot takes a
+ * reference (#3361). A call through the slot is rewritten to call the set's
+ * dispatcher once every body is checked, and the template's own nodes are
+ * also the body of every instantiation given a function at compile time,
+ * which calls it directly: the copy keeps the rewrite to this one.
+ */
+const copyBody = (program: CheckedProgram, decl: Node): Node => {
+  const made = copyTree(program, decl)
+  program.grewNodes()
+  return made
+}
+
+const copyTree = (program: CheckedProgram, node: Node): Node => {
+  const children: Node[] = []
+  for (const child of node.children) {
+    children.push(copyTree(program, child))
+  }
+  const made = program.newNode(node.kind, node.start, node.end, node.text, children)
+  made.flags = node.flags
+  return made
+}
+
+/**
+ * Each function parameter given a reference's stand-in takes the reference
+ * at run time (#3361): its slot is a parameter of the reference's type, no
+ * longer compile-time, and its calls go through the set's dispatcher.
+ */
+const takeReferenceSlots = (sig: FunctionSig, info: Instantiation, functions: FunctionSig[]): void => {
+  let k = 0
+  let i = 0
+  for (const fn of functions) {
+    while (i < sig.compileTime.length && !sig.compileTime[i]) {
+      i = i + 1
+    }
+    if (i >= sig.compileTime.length) {
+      break
+    }
+    if (i < sig.paramTypes.length && fn.refSlotType >= 0) {
+      sig.paramTypes[i] = fn.refSlotType
+      sig.compileTime[i] = false
+      info.refSlots.push(i)
+      info.refStandIns.push(fn)
+      info.refArgs.push(k)
+    }
+    k = k + 1
+    i = i + 1
+  }
+  if (sig.compileTime.indexOf(true) < 0) {
+    sig.compileTime = []
+  }
 }
 
 /** `apply<i32, square>`: the source spelling of a request that takes functions (WP29). */
@@ -2023,7 +2103,10 @@ const bindFunctionParameters = (decl: Node, functions: FunctionSig[]): FunctionB
   let k = 0
   for (const param of decl.children[1].children) {
     if (isFunctionParameter(param) && k < functions.length) {
-      out.add(param.children[0].text, functions[k])
+      // A reference's slot is a parameter the body reads, not a binding.
+      if (functions[k].refSlotType < 0) {
+        out.add(param.children[0].text, functions[k])
+      }
       k = k + 1
     }
   }
@@ -2261,10 +2344,10 @@ const resolveFunctionArgument = (
     return liftArrowArgument(ctx, call, template, index, written, names, bindings, scope)
   }
   const lead = `${argumentLead(call, template.sourceName, index)} must be the name of a top-level function or an arrow written at the call, because \`${param.children[0].text}\` is a function parameter, resolved at compile time`
-  // WP51 stage 2: a reference held in a local is passed as the arrow that
-  // calls it, so the template is instantiated once per call over the
-  // reference's place and calls it through a dispatcher. A field or element
-  // is refused: it would be read again at each call.
+  // WP51 (#3361): a reference held in a local is passed as its tag, and the
+  // template is instantiated once per set of the reference's place, calling
+  // it through that set's dispatcher. A field or element is refused: the
+  // call would read it again where JavaScript reads it once.
   let inLocal: Local | null = null
   if (written.kind === NodeKind.Ident) {
     inLocal = scope.lookup(written.text)
@@ -2284,9 +2367,9 @@ const resolveFunctionArgument = (
       return referenceArgument(ctx, call, template, index, arg, written, type, names, bindings, scope)
     }
     if (inLocal === null && ctx.table.isFnRef(ctx.table.stripNull(type))) {
-      // The arrow the call is rewritten into reads the field or element at
-      // each call the callee makes, where JavaScript reads it once at the
-      // call, so a callee that stores into that place would see the change.
+      // A field or element passed here would be read again at each call
+      // the callee makes, where JavaScript reads it once at the call, so a
+      // callee that stores into that place would see the change.
       refuseOnce(
         ctx,
         arg,
@@ -2503,44 +2586,67 @@ const referenceArgument = (
     names,
     bindings
   )
-  const program = ctx.program
-  const none: Node[] = []
-  const formals: Node[] = []
-  const actuals: Node[] = []
-  k = 0
-  while (k < wanted.length) {
-    const name = program.newNode(NodeKind.Ident, written.start, written.end, `$a${k}`, none)
-    const blank = program.newNode(NodeKind.Empty, written.start, written.end, "", none)
-    formals.push(program.newNode(NodeKind.Param, written.start, written.end, "", [name, blank]))
-    actuals.push(program.newNode(NodeKind.Ident, written.start, written.end, `$a${k}`, none))
-    k = k + 1
+  // The reference is a value: the call passes it, read once at its place
+  // among the arguments, and the instance calls it through its slot's set.
+  let paren = arg
+  ctx.program.nodeTypes[paren.id] = -1
+  while (paren.kind === NodeKind.Paren) {
+    paren = paren.children[0]
+    ctx.program.nodeTypes[paren.id] = -1
   }
-  const list = program.newNode(NodeKind.List, written.start, written.end, "", actuals)
-  const body = program.newNode(NodeKind.Call, written.start, written.end, "", [written, list])
-  const arrow = program.newNode(NodeKind.Arrow, arg.start, arg.end, "", [
-    program.newNode(NodeKind.Empty, arg.start, arg.start, "", none),
-    program.newNode(NodeKind.List, arg.start, arg.end, "", formals),
-    program.newNode(NodeKind.Empty, arg.end, arg.end, "", none),
-    body,
-    program.newNode(NodeKind.List, arg.end, arg.end, "", none),
-  ])
-  arrow.flags = FLAG_REFERENCE_ARROW
-  program.grewNodes()
-  for (const child of call.children) {
-    if (child.kind === NodeKind.List) {
-      let at = 0
-      while (at < child.children.length) {
-        if (child.children[at] === arg) {
-          child.children[at] = arrow
-        }
-        at = at + 1
+  if (checkExpression(ctx, arg, scope, -1) === T_ERROR) {
+    return null
+  }
+  return referenceStandIn(ctx, written, type)
+}
+
+/**
+ * The stand-in `functionArgs` holds for a reference passed to a function
+ * parameter (#3361): a signature of the reference's type, named apart from
+ * every other, which the instantiation keys and mangles as `fn.ref.<name>`
+ * and `src/fnref-places.ts` renames for the set the slot holds. A slot of
+ * the instance being checked passes on its own stand-in, so a template that
+ * passes its reference to itself, or round a cycle of templates, makes no
+ * new instantiation each time.
+ */
+const referenceStandIn = (ctx: CheckContext, written: Node, type: i32): FunctionSig => {
+  const instance = ctx.currentInstance
+  if (instance !== null && written.kind === NodeKind.Ident) {
+    let k = 0
+    const names = instance.sig.paramNames
+    const types = instance.sig.paramTypes
+    while (k < instance.refSlots.length && k < instance.refStandIns.length) {
+      const slot = instance.refSlots[k]
+      if (
+        slot >= 0 &&
+        slot < names.length &&
+        slot < types.length &&
+        names[slot] === written.text &&
+        types[slot] === type
+      ) {
+        return instance.refStandIns[k]
       }
+      k = k + 1
     }
   }
-  // The parents are linked again after checking, as for a gathered rest.
-  program.gathered = true
-  program.nodeTypes[arrow.id] = T_VOID
-  return liftArrowArgument(ctx, call, template, index, arrow, names, bindings, scope)
+  const counter = ctx.peers.length > 0 ? ctx.peers[0].program : ctx.program
+  const fn = new FunctionSig(
+    `s${counter.refSlotCount}`,
+    ctx.source.text.slice(written.start, written.end),
+    written
+  )
+  counter.refSlotCount = counter.refSlotCount + 1
+  fn.refSlotType = type
+  fn.origin = ctx.source
+  fn.returnType = ctx.table.fnRefResultOf(type)
+  const params = ctx.table.fnRefParamsOf(type)
+  let i = 0
+  for (const param of params) {
+    fn.paramNames.push(`$a${i}`)
+    fn.paramTypes.push(param)
+    i = i + 1
+  }
+  return fn
 }
 
 /**
@@ -2975,14 +3081,11 @@ export const captureOuter = (ctx: CheckContext, expr: Node, name: string): Local
   }
   // A scope's task is told about itself: it runs when the scope joins.
   const task = mode === CAPTURE_TASK
-  // The arrow written for a reference argument reads the reference as the call
-  // passes it, so a `let` it names is read once, at the call.
-  const passed = ctx.arrowFns.length > 0 && (ctx.arrowFns[0].decl.flags & FLAG_REFERENCE_ARROW) !== 0
   if (name === "this") {
     refuseOnce(ctx, expr, thisCaptureMessageFor(mode))
     return null
   }
-  if (outer.mutable && !passed) {
+  if (outer.mutable) {
     let message = letCaptureMessage(name)
     if (task) {
       message = taskLetCaptureMessage(name)
