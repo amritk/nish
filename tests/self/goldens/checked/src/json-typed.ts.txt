@@ -283,10 +283,10 @@ function jsonDefaultProblem(ctx: CheckContext, type: i32, value: Node, path: str
   stackSites=0 stackLocals=0
   callee +0:43 TypeTable.isArray -> @TypeTable.isArray
   callee +0:71 TypeTable.isNullable -> @TypeTable.isNullable
-  callee +6:12 jsonMapOf -> @jsonMapOf
-  local +8:9 made: StructInfo | null (const)
-  callee +8:35 CheckedProgram.struct -> @CheckedProgram.struct
-  callee +12:10 jsonResetProblem -> @jsonResetProblem
+  callee +12:12 jsonMapOf -> @jsonMapOf
+  local +14:9 made: StructInfo | null (const)
+  callee +14:35 CheckedProgram.struct -> @CheckedProgram.struct
+  callee +18:10 jsonResetProblem -> @jsonResetProblem
 function jsonResetProblem(ctx: CheckContext, cls: StructInfo, path: string[]): string -> @jsonResetProblem
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
@@ -295,7 +295,7 @@ function jsonResetProblem(ctx: CheckContext, cls: StructInfo, path: string[]): s
   pointer cls: size=208 writesThrough=false captured=false passedTo=jsonCtorOnlyDefaults#0
   pointer path: size=0 writesThrough=true captured=false passedTo=jsonDefaultProblem#3
   stackSites=0 stackLocals=0
-  local -12:14 outer: string (const)
+  local -19:14 outer: string (const)
   local -4:9 ctor: FunctionSig | null (const)
   local +1:7 problem: string (let)
   callee +1:17 jsonCtorOnlyDefaults -> @jsonCtorOnlyDefaults
@@ -469,7 +469,7 @@ function jsonUnknownPolicy(info: StructInfo): i32 -> @jsonUnknownPolicy [exporte
   stackSites=0 stackLocals=0
   local +0:9 decl: Node | null (const)
   local +4:14 prop: Node (const)
-  callee +6:14 jsonUnknownValue -> @jsonUnknownValue
+  callee +11:14 jsonUnknownValue -> @jsonUnknownValue
 function jsonUnknownMisuse(ctx: CheckContext, info: StructInfo, node: Node, detail: string): void -> @jsonUnknownMisuse
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via CheckContext.error
