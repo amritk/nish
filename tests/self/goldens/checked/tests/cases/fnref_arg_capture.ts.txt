@@ -15,7 +15,7 @@ function pick(k: i32): (i32) => i32 -> @pick
 function main(): void -> @nish_main [exported entry]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: via nish_print
-  calls: apply$fn.16.nish_main$arrow0 apply$fn.16.nish_main$arrow1 apply$fn.16.nish_main$arrow2 nish_arena_mark nish_arena_release nish_print nish_str_concat nish_str_from_i32 pick
+  calls: apply$fn.16.nish_main$arrow0 apply$fn.16.nish_main$arrow1 apply$fn.ref.0 nish_arena_mark nish_arena_release nish_print nish_str_concat nish_str_from_i32 pick
   stackSites=0 stackLocals=0
   local +0:9 h: (i32) => i32 (const)
   callee +0:13 pick -> @pick
@@ -25,8 +25,7 @@ function main(): void -> @nish_main [exported entry]
   callee +2:41 $ref.0.fr1.i32.i32.0 -> @$ref.0.fr1.i32.i32.0
   callee +4:20 apply<(y) => ...> -> @apply$fn.16.nish_main$arrow1
   callee +4:43 $ref.0.fr1.i32.i32.0 -> @$ref.0.fr1.i32.i32.0
-  callee +4:59 apply<($a0) => ...> -> @apply$fn.16.nish_main$arrow2
-  callee +4:65 $ref.0.fr1.i32.i32.0 -> @$ref.0.fr1.i32.i32.0
+  callee +4:59 apply<g> -> @apply$fn.ref.0
 function (y) => ...(y: i32, h: (i32) => i32): i32 -> @nish_main$arrow0
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: h y
@@ -39,12 +38,6 @@ function (y) => ...(y: i32, g: (i32) => i32): i32 -> @nish_main$arrow1
   calls: $ref.0.fr1.i32.i32.0 nish_panic_overflow
   stackSites=0 stackLocals=0
   callee +0:43 $ref.0.fr1.i32.i32.0 -> @$ref.0.fr1.i32.i32.0
-function ($a0) => ...($a0: i32, g: (i32) => i32): i32 -> @nish_main$arrow2
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
-  escaping: $a0 g
-  calls: $ref.0.fr1.i32.i32.0
-  stackSites=0 stackLocals=0
-  callee +0:65 $ref.0.fr1.i32.i32.0 -> @$ref.0.fr1.i32.i32.0
 function apply<(y) => ...>(f: void, x: i32): i32 -> @apply$fn.16.nish_main$arrow0 [instance]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: x
@@ -57,12 +50,12 @@ function apply<(y) => ...>(f: void, x: i32): i32 -> @apply$fn.16.nish_main$arrow
   calls: nish_main$arrow1
   stackSites=0 stackLocals=0
   callee +0:52 (y) => ... -> @nish_main$arrow1
-function apply<($a0) => ...>(f: void, x: i32): i32 -> @apply$fn.16.nish_main$arrow2 [instance]
+function apply<g>(f: (i32) => i32, x: i32): i32 -> @apply$fn.ref.0 [instance]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
-  escaping: x
-  calls: nish_main$arrow2
+  escaping: f x
+  calls: $ref.0.fr1.i32.i32.0
   stackSites=0 stackLocals=0
-  callee +0:52 ($a0) => ... -> @nish_main$arrow2
+  callee +0:52 $ref.0.fr1.i32.i32.0 -> @$ref.0.fr1.i32.i32.0
 function $ref.0.fr1.i32.i32.0($t: i32, $a0: i32): i32 -> @$ref.0.fr1.i32.i32.0
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: $a0 $t

@@ -44,22 +44,20 @@ function keepIt(p: P, k: Keep): i32 -> @keepIt
   stackSites=0 stackLocals=0
 function run(uses: ((P, Keep) => i32)[], k: Keep): i32 -> @run
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
-  escaping: uses
-  calls: P.constructor apply$fn.10.run$arrow0 nish_panic_index nish_panic_overflow
-  pointer uses: size=0 writesThrough=true captured=true
-  pointer k: size=8 writesThrough=false captured=false passedTo=apply$fn.10.run$arrow0#2
+  calls: P.constructor apply$fn.ref.0 nish_panic_index nish_panic_overflow
+  pointer uses: size=0 writesThrough=false captured=false
+  pointer k: size=8 writesThrough=false captured=false passedTo=apply$fn.ref.0#2
   stackSites=1 stackLocals=0
   local +0:7 sum: i32 (let)
   local +1:7 i: i32 (let)
   local +3:11 h: (P, Keep) => i32 (const)
-  callee +4:17 apply<($a0, $a1) => ...> -> @apply$fn.10.run$arrow0
-  callee +4:23 $ref.0.fr2.$P.$Keep.i32.1 -> @$ref.0.fr2.$P.$Keep.i32.1
+  callee +4:17 apply<h> -> @apply$fn.ref.0
   callee +4:26 new P -> @P.constructor
 function main(): void -> @nish_main [exported entry]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: via keepIt
-  calls: $ref.0.fr2.$P.$Keep.i32.0 Keep.constructor P.constructor keepIt nish_alloc_struct nish_arena_mark nish_arena_release nish_panic_overflow nish_print nish_str_concat nish_str_from_i32 run
-  stackSites=1 stackLocals=1
+  calls: $ref.0.fr2.$P.$Keep.i32.1 Keep.constructor P.constructor keepIt nish_alloc_struct nish_arena_mark nish_arena_release nish_panic_overflow nish_print nish_str_concat nish_str_from_i32 run
+  stackSites=2 stackLocals=2
   local +0:9 k: Keep (const)
   callee +0:13 new Keep -> @Keep.constructor
   local +1:9 hot: ((P, Keep) => i32)[] (const)
@@ -69,32 +67,17 @@ function main(): void -> @nish_main [exported entry]
   local +4:9 e: i32 (const)
   callee +4:13 keepIt -> @keepIt
   callee +4:20 new P -> @P.constructor
-  callee +4:35 $ref.0.fr2.$P.$Keep.i32.0 -> @$ref.0.fr2.$P.$Keep.i32.0
+  callee +4:35 $ref.0.fr2.$P.$Keep.i32.1 -> @$ref.0.fr2.$P.$Keep.i32.1
   callee +4:40 new P -> @P.constructor
-function ($a0, $a1) => ...($a0: P, $a1: Keep, h: (P, Keep) => i32): i32 -> @run$arrow0
+function apply<h>(f: (P, Keep) => i32, p: P, k: Keep): i32 -> @apply$fn.ref.0 [instance]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
-  escaping: h
-  calls: $ref.0.fr2.$P.$Keep.i32.1
-  pointer $a0: size=4 writesThrough=false captured=false passedTo=$ref.0.fr2.$P.$Keep.i32.1#1
-  pointer $a1: size=8 writesThrough=false captured=false passedTo=$ref.0.fr2.$P.$Keep.i32.1#2
+  escaping: f
+  calls: $ref.0.fr2.$P.$Keep.i32.0
+  pointer p: size=4 writesThrough=false captured=false passedTo=$ref.0.fr2.$P.$Keep.i32.0#1
+  pointer k: size=8 writesThrough=false captured=false passedTo=$ref.0.fr2.$P.$Keep.i32.0#2
   stackSites=0 stackLocals=0
-  callee +0:23 $ref.0.fr2.$P.$Keep.i32.1 -> @$ref.0.fr2.$P.$Keep.i32.1
-function apply<($a0, $a1) => ...>(f: void, p: P, k: Keep): i32 -> @apply$fn.10.run$arrow0 [instance]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
-  calls: run$arrow0
-  pointer p: size=4 writesThrough=false captured=false passedTo=run$arrow0#0
-  pointer k: size=8 writesThrough=false captured=false passedTo=run$arrow0#1
-  stackSites=0 stackLocals=0
-  callee +0:66 ($a0, $a1) => ... -> @run$arrow0
+  callee +0:66 $ref.0.fr2.$P.$Keep.i32.0 -> @$ref.0.fr2.$P.$Keep.i32.0
 function $ref.0.fr2.$P.$Keep.i32.0($t: i32, $a0: P, $a1: Keep): i32 -> @$ref.0.fr2.$P.$Keep.i32.0
-  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via keepIt
-  calls: keepIt
-  pointer $a0: size=4 writesThrough=true captured=true passedTo=keepIt#0
-  pointer $a1: size=8 writesThrough=true captured=false passedTo=keepIt#1
-  stackSites=0 stackLocals=0
-  callee +0:1 keepIt -> @keepIt
-function $ref.0.fr2.$P.$Keep.i32.1($t: i32, $a0: P, $a1: Keep): i32 -> @$ref.0.fr2.$P.$Keep.i32.1
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: $t
   calls: readThrice readTwice readX
@@ -104,3 +87,11 @@ function $ref.0.fr2.$P.$Keep.i32.1($t: i32, $a0: P, $a1: Keep): i32 -> @$ref.0.f
   callee +0:1 readX -> @readX
   callee +0:1 readTwice -> @readTwice
   callee +0:1 readThrice -> @readThrice
+function $ref.0.fr2.$P.$Keep.i32.1($t: i32, $a0: P, $a1: Keep): i32 -> @$ref.0.fr2.$P.$Keep.i32.1
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via keepIt
+  calls: keepIt
+  pointer $a0: size=4 writesThrough=true captured=true passedTo=keepIt#0
+  pointer $a1: size=8 writesThrough=true captured=false passedTo=keepIt#1
+  stackSites=0 stackLocals=0
+  callee +0:1 keepIt -> @keepIt

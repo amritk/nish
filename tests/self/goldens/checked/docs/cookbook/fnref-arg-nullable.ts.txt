@@ -15,24 +15,17 @@ function pick(k: i32): (i32) => i32 | null -> @pick
 function run(k: i32, x: i32): i32 -> @run [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: k x
-  calls: apply$fn.10.run$arrow0 pick
+  calls: apply$fn.ref.0 pick
   stackSites=0 stackLocals=0
   local +0:9 h: (i32) => i32 | null (const)
   callee +0:13 pick -> @pick
-  callee +2:12 apply<($a0) => ...> -> @apply$fn.10.run$arrow0
-  callee +2:18 $ref.0.fr1.i32.i32.0 -> @$ref.0.fr1.i32.i32.0
-function ($a0) => ...($a0: i32, h: (i32) => i32): i32 -> @run$arrow0
+  callee +2:12 apply<h> -> @apply$fn.ref.0
+function apply<h>(f: (i32) => i32, x: i32): i32 -> @apply$fn.ref.0 [instance]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
-  escaping: $a0 h
+  escaping: f x
   calls: $ref.0.fr1.i32.i32.0
   stackSites=0 stackLocals=0
-  callee +0:18 $ref.0.fr1.i32.i32.0 -> @$ref.0.fr1.i32.i32.0
-function apply<($a0) => ...>(f: void, x: i32): i32 -> @apply$fn.10.run$arrow0 [instance]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
-  escaping: x
-  calls: run$arrow0
-  stackSites=0 stackLocals=0
-  callee +0:52 ($a0) => ... -> @run$arrow0
+  callee +0:52 $ref.0.fr1.i32.i32.0 -> @$ref.0.fr1.i32.i32.0
 function $ref.0.fr1.i32.i32.0($t: i32, $a0: i32): i32 -> @$ref.0.fr1.i32.i32.0
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: $a0 $t

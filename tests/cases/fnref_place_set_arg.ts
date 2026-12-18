@@ -1,6 +1,6 @@
 // WP51 stage 2, §4.1 case C through an argument: `apply` receives each
-// reference as an arrow that calls it, and that arrow's dispatcher reads
-// the place `uses`'s elements, `{readX, readTwice, readThrice}`, none of
+// reference in one instance, `apply$fn.ref.<n>`, that calls the dispatcher
+// of the place `uses`'s elements, `{readX, readTwice, readThrice}`, none of
 // which keeps `p`, so `P` stays on the stack; `keepIt` is in the
 // program, called by name after the loop and stored in a place of its own.
 class P {

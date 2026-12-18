@@ -1499,13 +1499,15 @@ void nish_uring_give(struct nish_uring_set *s, int32_t token);
 #ifndef NR_VIEWS
 #define NR_VIEWS 512
 #endif
-/* The fewest bytes a receive brings for it to be read in place: half the
-   ring's 2,048-byte buffer. A shorter one costs less to copy than a view
-   costs to keep and give back, and copying it gives its buffer back to the
-   ring at once, which a server of many connections sending small requests
-   wants. */
+/* The fewest bytes a receive brings for it to be read in place. Below it a
+   copy costs less than a view costs to keep and give back: in
+   bench/runtime-copies' ring echo cases a view gains from 512 bytes and
+   costs instructions at 16 and 200 bytes, so the floor sits at 256, the
+   lowest of the floors swept (0, 128, 256, 1,024) that raised no case. A
+   copied receive also gives its buffer back to the ring at once, which a
+   server of many connections sending small requests wants. */
 #ifndef NR_VIEW_MIN
-#define NR_VIEW_MIN 1024
+#define NR_VIEW_MIN 256
 #endif
 
 /* A loop's record of one virtual source, a slot or a ring listener: the loop

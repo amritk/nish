@@ -1,13 +1,13 @@
 // #3331: a std/ module that another std/ module reaches by a relative import
 // is package `nish`, with its `std/...` name, as through a `nish/` specifier.
 // This program imports nish/gpu/context and nish/gpu/frame and nothing else of
-// nish/gpu: the wasm32 frame twin reaches std/gpu/buffer.wasm32.ts only through
-// its own import of it. Had that import put buffer in the root package, its
-// exported `createBuffer` would collide with this program's, and the wasm32
-// compile would stop there ("exported names must be unique across the
-// program"); as package `nish` it is `nish.createBuffer`. Held to no panic by
-// default, the program's one refusal is then its own `bump`, the refusal the
-// same program spelled with `nish/` imports throughout gets, and no other.
+// nish/gpu. std/ spells every sibling import `nish/gpu/...` (#3368), so this
+// case reaches no relative one itself: the tests/run.js check "std_relative_import:
+// a std/ module's relative import of a sibling twin stays in package nish" puts
+// `./buffer.wasm32` back in a copied package's frame twin and compiles this
+// program against it. In the root package buffer's `createBuffer` would collide
+// with this program's; as package `nish` the program's one refusal is its own
+// `bump`, the refusal it gets with every import spelled `nish/`, and no other.
 import { GpuContext, GpuError, openGpu } from "nish/gpu/context"
 import { beginFrame, createRenderTarget } from "nish/gpu/frame"
 

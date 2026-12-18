@@ -45,6 +45,13 @@ A change to `std/` or `src/` that moves any nish-cmp corpus program's IR adds
 narrow `DECLARED` entries to `tests/nish-cmp.js` (program + file, the PR's
 release-note words) in the same PR; run nish-cmp before pushing.
 
+**A PR that moves IR lists what it regenerated.** Its body names each pin
+command it ran with its exit status: `node tests/nish-cmp.js --no-sidecars`
+on the programs it moves, `NISH=build/nish bash docs/cookbook/regen.sh
+--check` (a new `docs/cookbook/*.ts` snippet needs its `cookbook:begin`
+marker, which `--check` does not enforce), and an `--emit-panics` run on each
+new runtime check the emitter writes outside the panic-site path.
+
 A change that makes a refused program compile (or a compiling one refuse)
 adds `file: "exit"` `DECLARED` entries to `tests/nish-cmp.js` for each corpus
 program it flips, and greps `docs/wp*.md`, `docs/MASTER_PLAN.md` and
@@ -143,6 +150,11 @@ or `tests/link` case that fails when that property's guard is removed. A
 claim that no other route reaches a resource lists the exported functions it
 checked, and how many.
 
+The citation rules above bind rows of `docs/security/*.md`. A limit a
+`docs/guide/` page states needs no failing check of its own, and a row that
+names a `tests/link` case and the `expected.out` line holding the value
+already names its check.
+
 **A record's counts and citations move together.** A PR that changes a
 count, a `file:line` or a claim in a `docs/security/*.md` record greps the
 same record, its `docs/security/README.md` row and the `tests/run.js`
@@ -170,6 +182,12 @@ more), each side's median and spread, the A-vs-A band and the CPU target. A
 one-round run is never the evidence, and a pointer to `docs/BENCHMARKS.md`
 does not replace the table. The body also says "No API change" or links the
 migration note.
+
+**A measurement table states its own evidence.** A table a PR adds to
+`docs/BENCHMARKS.md`, a `bench/*/README.md` or a WP note gives, in or under
+the table, its rounds (5 or more, interleaved), each side's median and
+spread, the A-vs-A band and the CPU model string, and the bench's default
+`--rounds` is 5 or more: one cachegrind run is one round, not a table.
 
 **A slower row past its band names its measured cause.** A perf PR whose
 interleaved table leaves any workload slower than its A-vs-A band gives that

@@ -308,7 +308,9 @@ export const main = (): void => {
 
 A parameter whose function type is written out in the parameter list, as in
 `apply` below, takes a function's name, an arrow, or a variable holding a
-reference. The call passes an arrow that calls the reference:
+reference. For a variable, `apply` is compiled once for each set of
+functions the variable may hold, and calls through that set; two calls whose
+variables may hold the same functions share one copy:
 
 <!-- nish:ok -->
 ```ts
@@ -329,8 +331,7 @@ export const main = (): i32 => {
 };
 ```
 
-A field or array element is refused (`NL2759`): the arrow would read it
-again each time the callee calls it, where JavaScript reads it once. Read it
+A field or array element is refused (`NL2759`). Read it
 into a `const` first and pass the `const`, as in `const op = ops[0]` then
 `apply(op, 1)`. A variable that may be `null` is passed once a test such as
 `h !== null` has narrowed it (`NL2760`). And a variable that a later
@@ -340,7 +341,10 @@ JavaScript reads it before; read it into a `const` first.
 
 The builtins that check the body they are handed, such as `parallelMap`, a
 scope's `spawn`, `expose` and `region`, take only a function's name or an
-arrow (`NL2734`).
+arrow (`NL2734`), and so does a function-typed parameter that passes its
+function on to one: `const go = (f: (x: i32) => i32, xs: i32[]) =>
+parallelMap(xs, f)` compiles when `go` is given a function's name, and is
+refused when it is given a variable holding a reference.
 
 ## A generic function type
 

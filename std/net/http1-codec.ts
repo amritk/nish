@@ -484,6 +484,56 @@ export class Http1Parser {
   }
 
   /**
+   * Makes room to read straight into the input, for a caller that would
+   * otherwise read into a buffer of its own and `tryFeed` it: read up to the
+   * answer into `inputBytes()` at `inputEnd()`, then `commitInput` the count.
+   * The room is the buffer's free tail; when that is shorter than `want` the
+   * live bytes move to the front first, and only a buffer with no room at all
+   * grows, doubling, as `feed` grows it. A closed or refused parser makes no
+   * room, and one that cannot grow refuses with a 413, as `feed` does.
+   *
+   * @param want the most bytes the caller means to read
+   * @returns how many bytes from `inputEnd()` may be read, between 1 and
+   *   `want`; 0 when `want` is not positive or the parser has closed or refused
+   */
+  reserveInput(want: i32): i32 {
+    return http1ReserveInput(this, want)
+  }
+
+  /**
+   * The input buffer `reserveInput` made room in. It is the parser's own and
+   * is replaced when the input grows, so read it again after each
+   * `reserveInput`.
+   *
+   * @returns the buffer whose bytes from `inputEnd()` the caller may write
+   */
+  inputBytes(): u8[] {
+    return this.buf
+  }
+
+  /**
+   * Where in `inputBytes()` the next bytes go.
+   *
+   * @returns the index one past the last byte the parser holds
+   */
+  inputEnd(): i32 {
+    return this.end
+  }
+
+  /**
+   * Takes `n` bytes the caller wrote into `inputBytes()` at `inputEnd()`, as
+   * `tryFeed` takes the bytes it copies there: they are parsed by the next
+   * `next()`. Once the parser has closed or refused, the bytes are dropped.
+   *
+   * @param n how many bytes were written, at most the last `reserveInput`'s answer
+   * @returns false, taking nothing, when `n` is negative or runs past the
+   *   buffer's end; true otherwise, the bytes taken or dropped
+   */
+  commitInput(n: i32): boolean {
+    return http1Commit(this, n)
+  }
+
+  /**
    * The next event the input holds; see the module comment.
    * @returns one of the `HTTP1_` events, `HTTP1_NEED_MORE` when the input must grow before anything more can happen
    */
@@ -698,6 +748,56 @@ const http1Append = (p: Http1Parser, data: u8[], off: i32, len: i32): void => {
   // is exact: at most `buf.length`.
   const end: u32 = toU32(at) + toU32(len)
   p.end = toI32(end)
+}
+
+/**
+ * `reserveInput`: room for at most `want` bytes at `p.end`. A buffer with
+ * any free byte is only compacted, so a read never makes the parser hold more
+ * than it is sent; a full one grows by doubling through `http1Reserve`.
+ */
+const http1ReserveInput = (p: Http1Parser, want: i32): i32 => {
+  if (want <= 0 || p.state === HTTP1_S_CLOSED || p.state === HTTP1_S_ERROR) {
+    return 0
+  }
+  // Checks `0 <= start <= end <= buf.length` (a 400 when a caller broke it),
+  // so the unsigned counts below are the real ones and never wrap.
+  if (!http1Reserve(p, 0)) {
+    return 0
+  }
+  const fit: u32 = toU32(p.buf.length) - (toU32(p.end) - toU32(p.start))
+  let ask: i32 = 1
+  if (fit !== toU32(0)) {
+    ask = toU32(want) < fit ? want : toI32(fit)
+  }
+  if (!http1Reserve(p, ask)) {
+    return 0
+  }
+  const room: u32 = toU32(p.buf.length) - toU32(p.end)
+  return toU32(want) < room ? want : toI32(room)
+}
+
+/**
+ * `commitInput`: `n` bytes written at `p.end` become input (`feed` moves the
+ * end itself, in `http1Append`). False, taking nothing, when they would run
+ * past `buf` or the window is out of order; a closed or refused parser drops them.
+ */
+const http1Commit = (p: Http1Parser, n: i32): boolean => {
+  const at: i32 = p.end
+  if (n < 0 || p.start < 0 || at < p.start || at > toI32(p.buf.length)) {
+    return false
+  }
+  // `0 <= at <= buf.length`, checked above, so the unsigned room is the real one.
+  const room: u32 = toU32(p.buf.length) - toU32(at)
+  if (toU32(n) > room) {
+    return false
+  }
+  if (p.state === HTTP1_S_CLOSED || p.state === HTTP1_S_ERROR) {
+    return true
+  }
+  // `n` fits in the room, so the u32 sum is exact: at most `buf.length`.
+  const end: u32 = toU32(at) + toU32(n)
+  p.end = toI32(end)
+  return true
 }
 
 /**

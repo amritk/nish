@@ -17,9 +17,10 @@
 
 import { checkSignatureBody } from "./checker"
 import { CheckContext } from "./context"
+import { SourceFile } from "./diagnostics"
 import { referenceTypeOf } from "./fnrefs"
-import { isMapOwner } from "./generics"
-import { StringMap } from "./map"
+import { isMapOwner, withFunctionArguments } from "./generics"
+import { StringMap, StringSet } from "./map"
 import { Node, NodeKind } from "./nodes"
 import { ParentTable } from "./parents"
 import { basename } from "./paths"
@@ -58,6 +59,13 @@ export class RefModule {
     this.file = file
     this.parents = parents
     this.nodeCount = nodeCount
+    // An instantiation whose slot takes a reference checks a copy of its
+    // template's body, which no module's tree holds (#3361).
+    for (const sig of program.functions) {
+      if (copiedBody(sig)) {
+        parents.link(sig.decl)
+      }
+    }
   }
 
   /** Grow the module's node tables, and each generic instance's, to cover the nodes the pass added. */
@@ -70,6 +78,16 @@ export class RefModule {
       }
     }
   }
+}
+
+/** Whether `sig` is an instantiation that checks a copy of its template's body (#3361). */
+const copiedBody = (sig: FunctionSig): boolean => {
+  const instance = sig.instance
+  if (instance === null) {
+    return false
+  }
+  const template = instance.template
+  return template !== null && sig.decl !== template.decl
 }
 
 /** The places, the stores between them, and the calls through a reference the walk found. */
@@ -93,8 +111,12 @@ class RefPass {
   /** The calls through a reference: the node, its table, its module, and the place its callee's value went to. */
   siteCalls: Node[]
   siteTables: (FunctionSig | null)[][]
+  /** The function each site's call is written in, or `null` for a module's own code. */
+  siteSigs: (FunctionSig | null)[]
   siteModules: i32[]
   sitePlaces: i32[]
+  /** The place of the local each site calls through, or -1 when its callee is no local. */
+  siteLocals: i32[]
   /** The identity comparisons between two references (`===`, `includes`): each side's place, the node and its module. */
   compareLeft: i32[]
   compareRight: i32[]
@@ -127,8 +149,10 @@ class RefPass {
     this.sigCount = 0
     this.siteCalls = []
     this.siteTables = []
+    this.siteSigs = []
     this.siteModules = []
     this.sitePlaces = []
+    this.siteLocals = []
     this.compareLeft = []
     this.compareRight = []
     this.compareNodes = []
@@ -469,6 +493,22 @@ class RefPass {
     return owner !== null && isMapOwner(owner)
   }
 
+  /** The place of the local `callee` names, through parentheses, or -1. */
+  calleeLocal(callee: Node, type: i32): i32 {
+    let node = callee
+    while (node.kind === NodeKind.Paren && node.children.length > 0) {
+      node = node.children[0]
+    }
+    if (node.kind !== NodeKind.Ident || node.id < 0 || node.id >= this.locals.length) {
+      return -1
+    }
+    const local = this.locals[node.id]
+    if (local === null) {
+      return -1
+    }
+    return this.localPlace(local, type)
+  }
+
   /** A call: a call through a reference is recorded; arguments flow to their parameters. Whether it was one. */
   scanCall(call: Node): boolean {
     const callee = call.children[0]
@@ -482,8 +522,10 @@ class RefPass {
         this.scanRefArgs(type, args)
         this.siteCalls.push(call)
         this.siteTables.push(this.callees)
+        this.siteSigs.push(this.sig)
         this.siteModules.push(this.module)
         this.sitePlaces.push(place)
+        this.siteLocals.push(this.calleeLocal(callee, type))
         return true
       }
       k = k + 1
@@ -1092,6 +1134,188 @@ const dispatcherFor = (
   return dispatcher
 }
 
+/** The dispatchers of a program, one per module and member set. */
+class RefSets {
+  table: TypeTable
+  pass: RefPass
+  modules: RefModule[]
+  keys: StringMap
+  made: FunctionSig[]
+
+  constructor(table: TypeTable, pass: RefPass, modules: RefModule[]) {
+    this.table = table
+    this.pass = pass
+    this.modules = modules
+    this.keys = new StringMap()
+    this.made = []
+  }
+
+  /** The dispatcher over the set `place` holds, in module `m`. */
+  dispatcher(place: i32, m: i32): FunctionSig {
+    const pass = this.pass
+    const type = pass.placeTypes[place]
+    const members: FunctionSig[] = []
+    const parts: string[] = [`${m}`, `${type}`]
+    for (const k of pass.placeMembers[place]) {
+      members.push(pass.members[k])
+      parts.push(`${k}`)
+    }
+    const name = `$ref.${m}.${this.table.fnRefMangle(type)}.${this.made.length}`
+    return dispatcherFor(
+      this.table,
+      this.modules[m],
+      this.keys,
+      this.made,
+      parts.join(":"),
+      name,
+      type,
+      members
+    )
+  }
+}
+
+/**
+ * One instantiation per reference set (#3361). A template given a reference
+ * is instantiated once per call, each with a stand-in of its own in the slot
+ * (`referenceStandIn`); now the sets are known, each is named for the set its
+ * slot holds, and those that come out the same are one: the first is kept,
+ * every call of the others calls it, and the others are dropped. Each slot's
+ * entry in `functionArgs` becomes the set's dispatcher, which is the function
+ * a call through the slot runs.
+ *
+ * @returns The dropped instantiations' signatures, whose sites are not the
+ *   program's any more.
+ */
+const shareSetInstances = (sets: RefSets): FunctionSig[] => {
+  const pass = sets.pass
+  const modules = sets.modules
+  const dropped: FunctionSig[] = []
+  const droppedInto: FunctionSig[] = []
+  const keptBy = new StringMap()
+  const kept: FunctionSig[] = []
+  let m = 0
+  while (m < modules.length) {
+    const program = modules[m].program
+    const keep: boolean[] = []
+    let any = false
+    for (const info of program.instantiationList) {
+      keep.push(true)
+      if (info.refSlots.length === 0) {
+        continue
+      }
+      any = true
+      const sig = info.sig
+      const functions: FunctionSig[] = []
+      for (const fn of info.functionArgs) {
+        functions.push(fn)
+      }
+      let k = 0
+      while (k < info.refSlots.length && k < info.refArgs.length) {
+        const slot = info.refSlots[k]
+        const at = info.refArgs[k]
+        if (slot >= 0 && slot < sig.paramTypes.length) {
+          const dispatcher = sets.dispatcher(pass.paramPlace(sig, slot, sig.paramTypes[slot]), m)
+          const named = new FunctionSig(
+            `${sets.made.indexOf(dispatcher)}`,
+            dispatcher.sourceName,
+            dispatcher.decl
+          )
+          named.refSlotType = sig.paramTypes[slot]
+          if (at >= 0 && at < functions.length) {
+            functions[at] = named
+          }
+          if (at >= 0 && at < info.functionArgs.length) {
+            info.functionArgs[at] = dispatcher
+          }
+        }
+        k = k + 1
+      }
+      const symbol = withFunctionArguments(info.refBase, functions)
+      const first = keptBy.get(symbol, -1)
+      if (first < 0 || first >= kept.length) {
+        keptBy.set(symbol, kept.length)
+        kept.push(sig)
+        sig.name = symbol
+        continue
+      }
+      const into = kept[first]
+      const intoInfo = into.instance
+      let c = 0
+      while (c < info.refCalls.length && c < info.refTables.length) {
+        const table = info.refTables[c]
+        const id = info.refCalls[c].id
+        if (id >= 0 && id < table.length) {
+          table[id] = into
+        }
+        if (intoInfo !== null) {
+          intoInfo.refCalls.push(info.refCalls[c])
+          intoInfo.refTables.push(info.refTables[c])
+        }
+        c = c + 1
+      }
+      dropped.push(sig)
+      droppedInto.push(into)
+      keep[keep.length - 1] = false
+    }
+    if (any) {
+      program.refileInstantiations(keep)
+    }
+    m = m + 1
+  }
+  if (dropped.length === 0) {
+    return dropped
+  }
+  for (const module of modules) {
+    const program = module.program
+    const functions: FunctionSig[] = []
+    for (const fn of program.functions) {
+      if (dropped.indexOf(fn) < 0) {
+        functions.push(fn)
+      }
+    }
+    program.functions = functions
+    const external: FunctionSig[] = program.externalInstances
+    program.externalInstances = []
+    program.externalInstanceNames = new StringSet()
+    for (const fn of external) {
+      const at = dropped.indexOf(fn)
+      const use = at >= 0 && at < droppedInto.length ? droppedInto[at] : fn
+      if (program.externalInstanceNames.add(use.name)) {
+        program.externalInstances.push(use)
+      }
+    }
+  }
+  return dropped
+}
+
+/**
+ * The stand-in of the reference slot of `sig`'s instantiation whose
+ * parameter's place is `place`, the argument its first caller passed (#3361),
+ * or null when the place is no slot's.
+ */
+const slotStandIn = (pass: RefPass, sig: FunctionSig, place: i32): FunctionSig | null => {
+  if (place < 0) {
+    return null
+  }
+  const info = sig.instance
+  if (info === null) {
+    return null
+  }
+  let k = 0
+  while (k < info.refSlots.length && k < info.refStandIns.length) {
+    const slot = info.refSlots[k]
+    if (
+      slot >= 0 &&
+      slot < sig.paramTypes.length &&
+      pass.paramPlace(sig, slot, sig.paramTypes[slot]) === place
+    ) {
+      return info.refStandIns[k]
+    }
+    k = k + 1
+  }
+  return null
+}
+
 /**
  * A member another module defines is declared in this one, and one that
  * module does not export is given a symbol the link can reach (`refHidden`),
@@ -1198,23 +1422,21 @@ export const resolveReferences = (table: TypeTable, modules: RefModule[]): boole
     c = c + 1
   }
   // One dispatcher per module and member set.
-  const dispatchers = new StringMap()
-  const made: FunctionSig[] = []
+  const sets = new RefSets(table, pass, modules)
+  const dropped = shareSetInstances(sets)
   const rewritten: Node[] = []
   let s = 0
   while (s < pass.siteCalls.length) {
+    const sig = pass.siteSigs[s]
+    if (sig !== null && dropped.indexOf(sig) >= 0) {
+      // Merged into the instantiation of the same set, which has the site.
+      s = s + 1
+      continue
+    }
     const call = pass.siteCalls[s]
     const module = modules[pass.siteModules[s]]
     const place = pass.sitePlaces[s]
-    const type = pass.placeTypes[place]
-    const members: FunctionSig[] = []
-    const parts: string[] = [`${pass.siteModules[s]}`, `${type}`]
-    for (const k of pass.placeMembers[place]) {
-      members.push(pass.members[k])
-      parts.push(`${k}`)
-    }
-    const name = `$ref.${pass.siteModules[s]}.${table.fnRefMangle(type)}.${made.length}`
-    const dispatcher = dispatcherFor(table, module, dispatchers, made, parts.join(":"), name, type, members)
+    const dispatcher = sets.dispatcher(place, pass.siteModules[s])
     // A generic body checked once per instantiation is one site per instance
     // but one node: it is rewritten once, and each instance's table names its
     // own dispatcher.
@@ -1242,8 +1464,30 @@ export const resolveReferences = (table: TypeTable, modules: RefModule[]): boole
     module.program.refSites.push(call)
     module.program.refSiteCallees.push(call.children[0])
     module.program.refSiteDispatchers.push(dispatcher)
-    module.program.refSiteShown.push(module.program.source.text.substring(shown.start, shown.end))
     module.program.refSiteVia.push(via)
+    // A call through a reference slot is the caller's call through the
+    // reference it passed, so it is named and placed where that was written.
+    let standIn: FunctionSig | null = null
+    if (sig !== null) {
+      let local = -1
+      if (s < pass.siteLocals.length) {
+        local = pass.siteLocals[s]
+      }
+      standIn = slotStandIn(pass, sig, local)
+    }
+    let from: SourceFile | null = null
+    if (standIn !== null) {
+      from = standIn.origin
+    }
+    if (standIn !== null && from !== null) {
+      module.program.refSiteShown.push(standIn.sourceName)
+      module.program.refSiteAt.push(standIn.decl)
+      module.program.refSiteAtSource.push(from)
+    } else {
+      module.program.refSiteShown.push(module.program.source.text.substring(shown.start, shown.end))
+      module.program.refSiteAt.push(call)
+      module.program.refSiteAtSource.push(module.program.source)
+    }
     s = s + 1
   }
   // The parents of every new node, and of the arguments that moved.
@@ -1254,7 +1498,7 @@ export const resolveReferences = (table: TypeTable, modules: RefModule[]): boole
     }
     module.parents.link(module.file)
     for (const sig of module.program.functions) {
-      if (sig.dispatcher && sig.definedIn(module.program.source)) {
+      if ((sig.dispatcher && sig.definedIn(module.program.source)) || copiedBody(sig)) {
         module.parents.link(sig.decl)
       }
     }

@@ -1285,12 +1285,15 @@ export class Compilation {
    * `nish/` spelling (#3331). A relative specifier names no package, and a
    * checkout's `std/` path has no `node_modules`, so `packageOf` put such a
    * module in the root package: its symbols lost their `nish.` prefix, so its
-   * exports collided with the program's own (std/gpu/frame.wasm32.ts reaching
-   * buffer.wasm32.ts, tests/link/std_relative_import), and the package rules a
-   * `nish` module is held to did not hold it. As its `nish/` spelling it is package `nish`
-   * with its `std/...` name, the twin a wasm or Windows build picks, and one
-   * module with that import whichever the program reads first. Every other
-   * importer's relative import, and one that leaves `std/`, is as before.
+   * exports collided with the program's own, and the package rules a `nish`
+   * module is held to did not hold it (std/ now spells frame.wasm32.ts's
+   * `./buffer.wasm32` as `nish/gpu/buffer`; the tests/run.js check
+   * "std_relative_import: a std/ module's relative import of a sibling twin
+   * stays in package nish" puts it back in a copied package). As its `nish/`
+   * spelling it is package `nish` with its `std/...` name, the twin a wasm or
+   * Windows build picks, and one module with that import whichever the
+   * program reads first. Every other importer's relative import, and one that
+   * leaves `std/`, is as before.
    */
   resolveImport(unit: ModuleUnit, identity: string, dir: string, specifier: string): ResolvedModule {
     const found = this.resolveSpecifier(dir, specifier)
@@ -3677,6 +3680,12 @@ export class Compilation {
         const members = program.refSiteDispatchers[s].refMembers
         const via = program.refSiteVia[s]
         const shown = program.refSiteShown[s]
+        let atNode = call
+        let atSource = program.source
+        if (s < program.refSiteAt.length && s < program.refSiteAtSource.length) {
+          atNode = program.refSiteAt[s]
+          atSource = program.refSiteAtSource[s]
+        }
         const arity = members.length > 0 ? members[0].writtenArity() : 0
         let refused = false
         let i = 0
@@ -3729,16 +3738,16 @@ export class Compilation {
               passedOnlyTo(facts.get(keeperSig.name), keeperSig.paramNames[i]),
               via[keeper]
             )
-            this.sink.report(program.source, call.start, call.end, message)
+            this.sink.report(atSource, atNode.start, atNode.end, message)
             refused = true
           }
           i = i + 1
         }
         if (!refused && members.length > WIDE_SET) {
           this.sink.reportPerformance(
-            program.source,
-            call.start,
-            call.end,
+            atSource,
+            atNode.start,
+            atNode.end,
             wideSetMessage(shown, members.length, via)
           )
         }
