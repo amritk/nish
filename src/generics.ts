@@ -1630,10 +1630,11 @@ const instantiateHere = (
   const display = functionInstanceDisplayName(ctx.table, template.sourceName, args, functions)
   const saved = ctx.typeBindings
   ctx.typeBindings = bindings
+  const decl = takesReference(functions) ? copyBody(ctx.program, template.decl) : template.decl
   const sig =
     owner === null
-      ? collectFunctionSignature(ctx, template.decl)
-      : collectMethodSignature(ctx, owner, template.decl, symbol, display)
+      ? collectFunctionSignature(ctx, decl)
+      : collectMethodSignature(ctx, owner, decl, symbol, display)
   ctx.typeBindings = saved
   sig.name = symbol
   sig.sourceName = display
@@ -2011,6 +2012,39 @@ export const withFunctionArguments = (symbol: string, functions: FunctionSig[]):
     parts.push(fn.refSlotType >= 0 ? `fn.ref.${fn.name}` : `fn.${fn.name.length}.${fn.name}`)
   }
   return parts.join("$")
+}
+
+/** Whether a function argument is a reference's stand-in (#3361). */
+const takesReference = (functions: FunctionSig[]): boolean => {
+  for (const fn of functions) {
+    if (fn.refSlotType >= 0) {
+      return true
+    }
+  }
+  return false
+}
+
+/**
+ * A copy of a template's declaration for an instantiation whose slot takes a
+ * reference (#3361). A call through the slot is rewritten to call the set's
+ * dispatcher once every body is checked, and the template's own nodes are
+ * also the body of every instantiation given a function at compile time,
+ * which calls it directly: the copy keeps the rewrite to this one.
+ */
+const copyBody = (program: CheckedProgram, decl: Node): Node => {
+  const made = copyTree(program, decl)
+  program.grewNodes()
+  return made
+}
+
+const copyTree = (program: CheckedProgram, node: Node): Node => {
+  const children: Node[] = []
+  for (const child of node.children) {
+    children.push(copyTree(program, child))
+  }
+  const made = program.newNode(node.kind, node.start, node.end, node.text, children)
+  made.flags = node.flags
+  return made
 }
 
 /**

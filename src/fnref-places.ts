@@ -58,6 +58,13 @@ export class RefModule {
     this.file = file
     this.parents = parents
     this.nodeCount = nodeCount
+    // An instantiation whose slot takes a reference checks a copy of its
+    // template's body, which no module's tree holds (#3361).
+    for (const sig of program.functions) {
+      if (copiedBody(sig)) {
+        parents.link(sig.decl)
+      }
+    }
   }
 
   /** Grow the module's node tables, and each generic instance's, to cover the nodes the pass added. */
@@ -70,6 +77,16 @@ export class RefModule {
       }
     }
   }
+}
+
+/** Whether `sig` is an instantiation that checks a copy of its template's body (#3361). */
+const copiedBody = (sig: FunctionSig): boolean => {
+  const instance = sig.instance
+  if (instance === null) {
+    return false
+  }
+  const template = instance.template
+  return template !== null && sig.decl !== template.decl
 }
 
 /** The places, the stores between them, and the calls through a reference the walk found. */
@@ -1387,7 +1404,7 @@ export const resolveReferences = (table: TypeTable, modules: RefModule[]): boole
     }
     module.parents.link(module.file)
     for (const sig of module.program.functions) {
-      if (sig.dispatcher && sig.definedIn(module.program.source)) {
+      if ((sig.dispatcher && sig.definedIn(module.program.source)) || copiedBody(sig)) {
         module.parents.link(sig.decl)
       }
     }
