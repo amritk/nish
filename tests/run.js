@@ -25319,10 +25319,13 @@ if (dealtHere("runtimeChecks")) {
         ["bigsend", "steady 64 KiB responses leave as one SEND per chained pool buffer and allocate nothing after a warm-up, a shutdown's included (NURING-51)"],
         ["netwrite", "netWrite2 through runtime-net.c's ring slots, and three back-to-back netWrites, each leave as one SEND (NURING-40)"],
         ["keep", "a ring refuses a keep of a place its wait did not lend, keeps at most half its buffers out past later waits, their bytes intact, and receives into all again once they are given back (NURING-63)"],
-        ["netviews", "runtime-net.c reads receives of 1,024 bytes or more in place, in order across 7-byte reads and behind a short receive, and a pollWait, a close, a listener's close and a 4 MiB stream leave no buffer kept past its due (NURING-63)"],
+        ["netviews", "runtime-net.c reads receives of 256 bytes or more in place, in order across 7-byte reads and behind a short receive, and a pollWait, a close, a listener's close and a 4 MiB stream leave no buffer kept past its due (NURING-63)"],
         ["batchnoext", "pollWaitBatch on a ring listener whose ring has no EXT_ARG waits in poll(2) slices: a wait for 4 answers 4 well inside its window, and an unfilled one answers at its maxWaitMs (NURING-45)"],
         ["batchcap", "pollWaitBatch fills one batch from at most 256 events (NISH_POLL_CHUNK): a wait for 320 with 300 ready and room for 350 answers 256 at once, not 300 at its maxWaitMs (NURING-67)"],
         ["idlesleep", "a pollWait whose pump took bytes with nish_uring_poll, which reads no eventfd, and that then sleeps 300 ms idle in epoll, a pipe beside its slots, sleeps on little CPU and leaves nish_uring_fd unreadable after (NURING-54)"],
+        ["smallviews", "runtime-net.c reads a receive in place exactly when it brings NR_VIEW_MIN (256) bytes or more and copies one below it, and holds receives of 256, 300 and 1,000 bytes as views at once, read back in order across 3-byte reads (NURING-63)"],
+        ["viewsnobufs", "a set of 8 provided buffers holding 4 as views copies the receives of 8 more connections that run the ring dry, wakes their parked recvs with every byte in order, and keeps the views held until their bytes are read (NURING-63, NURING-61)"],
+        ["viewshup", "receives of 1,000 and 300 bytes before a peer's close are held as views and read back in order before the read that answers 0, which every later read repeats, with no buffer left kept (NURING-63)"],
       ]
       for (const [mode, what] of cc.status === 0 ? modes : []) {
         const run = spawnSync(exe, [mode], { encoding: "utf8", timeout: 180_000 })
@@ -25349,6 +25352,40 @@ if (dealtHere("runtimeChecks")) {
         } else if (run) {
           check(
             "uring: runtime-net.c viewcap: a set built with NR_VIEWS 4 fills its four views, copies the receives after them, never keeps more than four buffers, and reads every byte in order (NURING-63)",
+            run.status === 0,
+            `exit ${run.status} ${run.signal ?? ""}\n${run.stdout}${run.stderr}`
+          )
+        }
+        // NURING-63's cap across connections: six connections each send
+        // 1,000 bytes before one pump (`viewsover`).
+        const over = capCc.status === 0 ? spawnSync(capExe, ["viewsover"], { encoding: "utf8", timeout: 120_000 }) : null
+        if (over && over.status === 77) {
+          skip(`uring: runtime-net.c viewsover: ${over.stdout.trim()}`)
+        } else if (over) {
+          check(
+            "uring: runtime-net.c viewsover: six connections' receives of 1,000 bytes on a set built with NR_VIEWS 4 take its four views, the two past them are copied, no more than four buffers are kept, and every connection's bytes read back in order (NURING-63)",
+            over.status === 0,
+            `exit ${over.status} ${over.signal ?? ""}\n${over.stdout}${over.stderr}`
+          )
+        }
+      }
+      // NURING-63 with the floor at 1 byte: runtime-net.c and the harness
+      // built with -DNR_VIEW_MIN=1 read every receive in place
+      // (uring-test.c, `smallviews`).
+      {
+        const minExe = path.join(buildDir, "uring-test-viewmin")
+        const minCc = spawnSync(
+          "clang",
+          ["-std=c11", "-Wall", "-Wextra", "-Werror", "-O2", "-DNR_VIEW_MIN=1", "tests/runtime/uring-test.c", "runtime/runtime-net.c", "-Iruntime", "-o", minExe],
+          { cwd: root, encoding: "utf8", timeout: 120_000 }
+        )
+        check("uring: tests/runtime/uring-test.c and runtime-net.c compile with NR_VIEW_MIN 1 under -Werror", minCc.status === 0, minCc.stderr)
+        const run = minCc.status === 0 ? spawnSync(minExe, ["smallviews"], { encoding: "utf8", timeout: 120_000 }) : null
+        if (run && run.status === 77) {
+          skip(`uring: runtime-net.c smallviews at NR_VIEW_MIN 1: ${run.stdout.trim()}`)
+        } else if (run) {
+          check(
+            "uring: runtime-net.c smallviews: built with NR_VIEW_MIN 1, receives of 1 to 1,000 bytes are each read in place and come back in order (NURING-63)",
             run.status === 0,
             `exit ${run.status} ${run.signal ?? ""}\n${run.stdout}${run.stderr}`
           )
