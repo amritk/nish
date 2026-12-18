@@ -136,8 +136,25 @@
  *    (PR_SET_THP_DISABLE, as `never` leaves it) the table is the same and
  *    usable, on 4 KiB pages. A free leaves nothing mapped, and a size that
  *    overflows is refused. It needs no io_uring.
- *  `coalesce`, `inflight`, `pool` and `bigsend` drive their set and clients
- *  in one process, as `move` does.
+ *  - `arena_extend`, `arena_relocate`, `arena_chunks`: a write behind an
+ *    arena record not yet sent grows it at its page's tip, moves it to a
+ *    fresh page or a new arena record, or moves both into pool buffers past
+ *    UR_ARENA_REC_MAX; every byte arrives in order.
+ *  - `arena_evacuate`, `arena_evacnomem`: an arena record completed short or
+ *    with -EAGAIN (the completion made by the test, as loopback takes small
+ *    sends whole) moves its rest into a pool buffer, or with pool buffers
+ *    refused stays, its offset moved.
+ *  - `arena_cap`: a ring pins at most UR_ARENA_PINNED_MAX pages beside its
+ *    current one; writes past them take pool buffers.
+ *  - `arena_recycle`: steady small responses allocate nothing after a
+ *    warm-up and reuse one page.
+ *  - `arena_closed`: a slot closed with its arena record's SEND in the
+ *    kernel's hands releases the record at that SEND's completion, and the
+ *    page is reused.
+ *  - `arena_free`: a ring's arena pages, current, pinned and free, are
+ *    freed with the ring and not before.
+ *  `coalesce`, `inflight`, `pool`, `bigsend` and the `arena_` modes drive
+ *  their set and clients in one process, as `move` does.
  */
 #define _GNU_SOURCE
 /* The hooks the layer calls in place of io_uring_setup and io_uring_register,
@@ -178,9 +195,30 @@ static volatile int ut_calloc_keeps, ut_ncallocs, ut_refused;
 static volatile size_t ut_calloc_refuse, ut_ring_size;
 static void *ut_calloc_at[8];
 static size_t ut_calloc_len[8];
+/* The arena modes refuse every malloc of this size while it is set. */
+static volatile size_t ut_malloc_refuse;
+/* `arena_free` keeps, while `ut_page_track` is set, each malloc of an arena
+ * page's size (UR_ARENA_PAGE, checked once runtime-uring.c is in), up to
+ * sixteen, and `free` counts in `ut_page_frees` each kept one given back. */
+extern void __libc_free(void *p);
+#define UT_PAGE_BYTES 65536u
+static volatile int ut_page_track, ut_npages, ut_page_frees;
+static void *ut_page_at[16];
 void *malloc(size_t n) {
   if (ut_counting) ut_allocs++;
-  return __libc_malloc(n);
+  if (ut_malloc_refuse && n == ut_malloc_refuse) return NULL;
+  void *p = __libc_malloc(n);
+  if (ut_page_track && p && n == UT_PAGE_BYTES && ut_npages < 16) ut_page_at[ut_npages++] = p;
+  return p;
+}
+void free(void *p) {
+  if (p)
+    for (int i = 0; i < ut_npages; i++)
+      if (ut_page_at[i] == p) {
+        ut_page_at[i] = NULL;
+        ut_page_frees++;
+      }
+  __libc_free(p);
 }
 void *calloc(size_t k, size_t n) {
   if (ut_counting) ut_allocs++;
@@ -204,6 +242,8 @@ void *realloc(void *p, size_t n) {
 #define nish_uring_open ut_uring_open_real
 #define nish_uring_give ut_uring_give_real
 #include "../../runtime/runtime-uring.c"
+_Static_assert(UT_PAGE_BYTES == UR_ARENA_PAGE, "arena_free tracks mallocs of an arena page's size");
+_Static_assert(UR_ARENA_PINNED_MAX == 8, "arena_cap's message and NURING-70 say a ring holds at most nine pages");
 #undef nish_uring_open
 #undef nish_uring_give
 
@@ -2421,7 +2461,11 @@ static int drain_slot(struct nish_uring_set *s, int ring, int slot) {
 
 #define CO_RESPONSES 200
 #define CO_HEAD 96
-#define CO_BODY 1200
+/* Past UR_ARENA_REC_MAX, so the head's arena record moves into one pool chunk
+ * when the body arrives: these modes, and tests/run.js's free-list check that
+ * reuses them, measure the pool path. The arena's own head+body shapes are the
+ * `arena_extend` and `arena_relocate` modes'. */
+#define CO_BODY ((int)UR_ARENA_REC_MAX + 104)
 
 /* A head+body response is two sends in one pass, as `netWrite2` and two
  * back-to-back `netWrite`s make them. The ring must hand the kernel one SEND
@@ -2681,6 +2725,11 @@ static int bigsend(void) {
   if (steady != 0) return fail("a steady 64 KiB response allocated after the warm-up");
   if (st.sends - sends < bufs * BS_ROUNDS) return fail("a 64 KiB response took fewer SENDs than the pool buffers it fills");
   if (st.pool_held != 0) return fail("an idle slot held a pool buffer after a 64 KiB response");
+  /* One byte goes to the ring's arena page; send one first so the page exists
+   * and the counted write below reuses it. */
+  if (nish_uring_send(s, ring, slot, out, 1) != 1) return fail("a warm-up byte was refused");
+  if (drain_slot(s, ring, slot) != 0) return 1;
+  if (read_all(fd, in, 1) != 0 || in[0] != out[0]) return fail("the warm-up byte did not arrive");
   ut_allocs = 0;
   ut_counting = 1;
   if (nish_uring_send(s, ring, slot, out, 1) != 1 || nish_uring_shutdown(s, ring, slot, 1) != 0) {
@@ -2690,12 +2739,448 @@ static int bigsend(void) {
   ut_counting = 0;
   nish_uring_stats(s, &st);
   printf("a write and a shutdown: %ld held, %ld allocations\n", (long)st.pool_held, (long)ut_allocs);
-  if (st.pool_held != 2 || ut_allocs != 0) return fail("a shutdown did not take its record from the pool");
+  if (st.pool_held != 1 || ut_allocs != 0) return fail("a shutdown did not take its record from the pool");
   if (drain_slot(s, ring, slot) != 0) return 1;
   if (read_all(fd, in, 1) != 0 || in[0] != out[0]) return fail("the byte before the shutdown did not arrive");
   if (read(fd, in, 1) != 0) return fail("the client read past the shutdown");
   nish_uring_destroy(s);
   close(fd);
+  close(l);
+  return 0;
+}
+
+/* The arena modes' set: `n` clients, each accepted into a slot of the one
+ * ring, nothing yet sent to any. */
+static int ar_open(int n, struct nish_uring_set **s, int *l, int *fd, int *ring, int *slot) {
+  struct sockaddr_in a;
+  if (inproc_open(n, s, l, &a) != 0) return 1;
+  for (int c = 0; c < n; c++) {
+    if (move_accept(*s, c, &a, &fd[c], &ring[c], &slot[c]) != 0) return 1;
+    if (ring[c] != ring[0]) return fail("a one-ring set accepted a client into a second ring");
+  }
+  return 0;
+}
+
+/* Sends (ring, slot) its queue and has client `fd` read `n` bytes of it,
+ * which must be `want`'s. */
+static int ar_take(struct nish_uring_set *s, int ring, int slot, int fd, const uint8_t *want, int n, const char *what) {
+  static uint8_t in[1 << 16];
+  if (drain_slot(s, ring, slot) != 0) return 1;
+  if (read_all(fd, in, n) != 0 || memcmp(in, want, (size_t)n) != 0) return fail(what);
+  return 0;
+}
+
+static void ar_fill(uint8_t *out, int n, int seed) {
+  for (int i = 0; i < n; i++) out[i] = pattern(seed, i);
+}
+
+/* How many records of UR_ARENA_REC_MAX bytes one arena page holds. */
+#define AR_PER_PAGE ((int)((UR_ARENA_PAGE - sizeof(struct ur_page)) / UR_ARENA_SPAN(UR_ARENA_REC_MAX)))
+
+/* A write to a slot whose arena record has not gone yet extends that record
+ * where it ends at its page's tip: a 96-byte head and a 200-byte body make
+ * one arena record and one SEND, and take no pool buffer. One that would
+ * carry the record past its page's end moves it to a fresh page instead, the
+ * full page retired onto the pinned list (NURING-70). */
+static int arena_extend(void) {
+  int p = nish_uring_probe();
+  if (probe_skips(p)) return SKIP;
+  if (p < 0) return 1;
+  alarm(60);
+  enum { N = AR_PER_PAGE + 2 };
+  struct nish_uring_set *s;
+  int l, fd[N], ring[N], slot[N];
+  if (ar_open(N, &s, &l, fd, ring, slot) != 0) return 1;
+  struct ur_ring *r = s->rings[ring[0]];
+  struct ur_slot *sl = &r->sl[slot[0]];
+  static uint8_t out[UR_ARENA_REC_MAX];
+  struct nish_uring_stats st;
+  nish_uring_stats(s, &st);
+  int64_t sends = st.sends, arena = st.arena_sends;
+  ar_fill(out, 296, 1);
+  if (nish_uring_send(s, ring[0], slot[0], out, 96) != 96 || nish_uring_send(s, ring[0], slot[0], out + 96, 200) != 200)
+    return fail("a head or a body was refused");
+  nish_uring_stats(s, &st);
+  printf("head+body: %ld arena records, record of %u bytes, tip %u, %ld pool buffers held\n",
+         (long)(st.arena_sends - arena), sl->first ? sl->first->len : 0, r->cur ? r->cur->tip : 0, (long)st.pool_held);
+  if (st.arena_sends - arena != 1 || !sl->first || sl->first != sl->last || !sl->first->arena || sl->first->len != 296 ||
+      r->cur->tip != sizeof(struct ur_page) + UR_ARENA_SPAN(296u) || st.pool_held != 0)
+    return fail("a body behind its head's arena record was not added to that record in place");
+  if (ar_take(s, ring[0], slot[0], fd[0], out, 296, "the head and the body did not arrive in order") != 0) return 1;
+  nish_uring_stats(s, &st);
+  if (st.sends - sends != 1) return fail("an extended record took more than one SEND");
+  /* Fill the page with other slots' records, then put slot 0's last, so a
+     write that extends it past the page's end cannot stay in place. */
+  ar_fill(out, UR_ARENA_REC_MAX, 2);
+  for (int c = 1; c < N - 1; c++)
+    if (nish_uring_send(s, ring[c], slot[c], out, UR_ARENA_REC_MAX) != (int)UR_ARENA_REC_MAX)
+      return fail("a page-filling write was refused");
+  struct ur_page *first = r->cur;
+  if (nish_uring_send(s, ring[0], slot[0], out, 100) != 100) return fail("a write was refused");
+  if (sl->first->page != first || r->cur->tip + UR_ARENA_SPAN(3600u) - UR_ARENA_SPAN(100u) <= UR_ARENA_PAGE)
+    return fail("the page-end case did not set up: slot 0's record is not last on a near-full page");
+  nish_uring_stats(s, &st);
+  int64_t pages = st.arena_pages;
+  if (nish_uring_send(s, ring[0], slot[0], out + 100, 3500) != 3500) return fail("a write past the page's end was refused");
+  nish_uring_stats(s, &st);
+  printf("past the page's end: record of %u bytes on %s page, %ld pages made, %u pinned, first page's tip %u\n",
+         sl->first->len, sl->first->page == first ? "the full" : "a fresh", (long)(st.arena_pages - pages), r->npinned,
+         first->tip);
+  if (first->tip > UR_ARENA_PAGE) return fail("a record was extended past its page's end");
+  if (sl->first->page == first || sl->first->len != 3600 || st.arena_pages - pages != 1 || r->npinned != 1 ||
+      r->pinned != first)
+    return fail("a write that would cross its record's page's end did not move the record to a fresh page");
+  for (int c = 0; c < N - 1; c++)
+    if (ar_take(s, ring[c], slot[c], fd[c], out, c ? (int)UR_ARENA_REC_MAX : 3600, "a record's bytes did not arrive in order") != 0)
+      return 1;
+  if (r->npinned != 0 || r->nfree != 1 || r->cur->refs != 0) return fail("the retired page was not freed once its records were sent");
+  nish_uring_destroy(s);
+  for (int c = 0; c < N; c++) close(fd[c]);
+  close(l);
+  return 0;
+}
+
+/* A write behind an arena record that does not end at its page's tip, as
+ * when another slot's record followed it, moves the record's bytes and its
+ * own into one new arena record and releases the old: one record, no pool
+ * buffer (NURING-70). */
+static int arena_relocate(void) {
+  int p = nish_uring_probe();
+  if (probe_skips(p)) return SKIP;
+  if (p < 0) return 1;
+  alarm(60);
+  struct nish_uring_set *s;
+  int l, fd[2], ring[2], slot[2];
+  if (ar_open(2, &s, &l, fd, ring, slot) != 0) return 1;
+  struct ur_ring *r = s->rings[ring[0]];
+  struct ur_slot *sl = &r->sl[slot[0]];
+  uint8_t a[200], b[100];
+  ar_fill(a, 200, 3);
+  ar_fill(b, 100, 4);
+  struct nish_uring_stats st;
+  nish_uring_stats(s, &st);
+  int64_t arena = st.arena_sends;
+  if (nish_uring_send(s, ring[0], slot[0], a, 100) != 100 || nish_uring_send(s, ring[1], slot[1], b, 100) != 100 ||
+      nish_uring_send(s, ring[0], slot[0], a + 100, 100) != 100)
+    return fail("a write was refused");
+  nish_uring_stats(s, &st);
+  printf("%ld arena records, slot 0's of %u bytes, %u live on the page, %ld pool buffers held\n",
+         (long)(st.arena_sends - arena), sl->first ? sl->first->len : 0, r->cur->refs, (long)st.pool_held);
+  if (st.arena_sends - arena != 3 || !sl->first || sl->first != sl->last || !sl->first->arena || sl->first->len != 200 ||
+      r->cur->refs != 2 || st.pool_held != 0)
+    return fail("a write behind an arena record that did not end at its page's tip did not move both into one new arena record");
+  if (ar_take(s, ring[0], slot[0], fd[0], a, 200, "the moved record's bytes did not arrive in order") != 0 ||
+      ar_take(s, ring[1], slot[1], fd[1], b, 100, "the other slot's bytes did not arrive") != 0)
+    return 1;
+  if (r->cur->refs != 0 || r->cur->tip != sizeof(struct ur_page)) return fail("the page did not reset once its records were sent");
+  nish_uring_destroy(s);
+  close(fd[0]);
+  close(fd[1]);
+  close(l);
+  return 0;
+}
+
+/* A write that would carry an arena record past UR_ARENA_REC_MAX moves the
+ * record's bytes and its own into pool buffers, as many as they fill, and
+ * releases the record (NURING-51, NURING-70). */
+static int arena_chunks(void) {
+  int p = nish_uring_probe();
+  if (probe_skips(p)) return SKIP;
+  if (p < 0) return 1;
+  alarm(60);
+  struct nish_uring_set *s;
+  int l, fd[1], ring[1], slot[1];
+  if (ar_open(1, &s, &l, fd, ring, slot) != 0) return 1;
+  struct ur_ring *r = s->rings[ring[0]];
+  struct ur_slot *sl = &r->sl[slot[0]];
+  static uint8_t out[13000];
+  static const int second[] = {200, 9000};
+  for (int k = 0; k < 2; k++) {
+    int n = 4000 + second[k];
+    ar_fill(out, n, 5 + k);
+    if (nish_uring_send(s, ring[0], slot[0], out, 4000) != 4000 ||
+        nish_uring_send(s, ring[0], slot[0], out + 4000, second[k]) != second[k])
+      return fail("a write was refused");
+    struct nish_uring_stats st;
+    nish_uring_stats(s, &st);
+    int64_t bufs = (n + (int)UR_CHUNK_DATA - 1) / (int)UR_CHUNK_DATA;
+    printf("4,000 then %d bytes: %ld pool buffers held, first record %s, %u live on the page\n", second[k],
+           (long)st.pool_held, sl->first && sl->first->arena ? "an arena one" : "a pool buffer", r->cur->refs);
+    if (st.pool_held != bufs || !sl->first || sl->first->arena || sl->first->len != (uint32_t)(n < (int)UR_CHUNK_DATA ? n : (int)UR_CHUNK_DATA) ||
+        r->cur->refs != 0 || r->cur->tip != sizeof(struct ur_page))
+      return fail("a write past UR_ARENA_REC_MAX behind an arena record did not move both into pool buffers and release the record");
+    if (ar_take(s, ring[0], slot[0], fd[0], out, n, "the bytes moved into pool buffers did not arrive in order") != 0) return 1;
+  }
+  nish_uring_destroy(s);
+  close(fd[0]);
+  close(l);
+  return 0;
+}
+
+/* Completes (ring, slot)'s queued head as the kernel would with `res`,
+ * without the kernel: loopback takes a send of UR_ARENA_REC_MAX bytes or
+ * fewer whole, so a short one is made here. The record was queued, never
+ * submitted, so no other completion names it. */
+static void ae_complete(struct nish_uring_set *s, int ring, int slot, int res) {
+  struct ur_send *q = s->rings[ring]->sl[slot].first;
+  struct ur_cqe c;
+  memset(&c, 0, sizeof c);
+  c.user_data = (uint64_t)(uintptr_t)q | UR_SEND;
+  c.res = res;
+  q->in_flight = 1;
+  struct nish_uring_event ev;
+  (void)ur_complete(s, ring, &c, &ev);
+}
+
+/* An arena record the kernel takes short, or answers -EAGAIN for, moves its
+ * unsent bytes into a pool buffer at the head of its queue and is released,
+ * so a peer that reads slowly holds a pool buffer, never a page. With
+ * `nomem`, every pool buffer's malloc is refused: the record stays, its
+ * offset moved, and its rest still arrives (NURING-70). */
+static int arena_evac(int nomem) {
+  int p = nish_uring_probe();
+  if (probe_skips(p)) return SKIP;
+  if (p < 0) return 1;
+  alarm(60);
+  struct nish_uring_set *s;
+  int l, fd[1], ring[1], slot[1];
+  if (ar_open(1, &s, &l, fd, ring, slot) != 0) return 1;
+  struct ur_ring *r = s->rings[ring[0]];
+  struct ur_slot *sl = &r->sl[slot[0]];
+  if (r->pool) return fail("a fresh ring already caches pool buffers");
+  static uint8_t out[UR_ARENA_REC_MAX];
+  static const int answer[] = {1000, -EAGAIN};
+  for (int k = 0; k < 2; k++) {
+    ar_fill(out, 4000, 8 + k);
+    if (nish_uring_send(s, ring[0], slot[0], out, 4000) != 4000) return fail("a write was refused");
+    struct ur_page *g = sl->first->page;
+    ut_malloc_refuse = nomem ? UR_CHUNK : 0;
+    ae_complete(s, ring[0], slot[0], answer[k]);
+    ut_malloc_refuse = 0;
+    int sent = answer[k] > 0 ? answer[k] : 0;
+    struct nish_uring_stats st;
+    nish_uring_stats(s, &st);
+    printf("%s: head is %s of %u bytes at offset %u, %u live on the page, %ld pool buffers held\n",
+           answer[k] > 0 ? "1,000 of 4,000 sent" : "-EAGAIN", sl->first->arena ? "the arena record" : "a pool buffer",
+           sl->first->len, sl->first->off, g->refs, (long)st.pool_held);
+    if (!nomem && (sl->first->arena || sl->first != sl->last || sl->first->len != (uint32_t)(4000 - sent) ||
+                   sl->first->off != 0 || g->refs != 0 || st.pool_held != 1))
+      return fail("an arena record the kernel did not take whole stayed at its queue's head");
+    if (nomem && (!sl->first->arena || sl->first->off != (uint32_t)sent || g->refs != 1 || st.pool_held != 0))
+      return fail("with pool buffers refused, an arena record not taken whole did not stay");
+    if (ar_take(s, ring[0], slot[0], fd[0], out + sent, 4000 - sent, "the rest of a record not taken whole did not arrive in order") != 0)
+      return 1;
+    if (r->npinned != 0 || r->cur->refs != 0) return fail("a page stayed held once its record was sent");
+  }
+  nish_uring_destroy(s);
+  close(fd[0]);
+  close(l);
+  return 0;
+}
+
+static int arena_evacuate(void) { return arena_evac(0); }
+static int arena_evacnomem(void) { return arena_evac(1); }
+
+/* A slot closed with its arena record submitted, the kernel still holding
+ * its SEND: the close drops the slot's queue but leaves that record, and the
+ * SEND's own completion, which no longer matches the slot's generation,
+ * releases it, so the page is recycled, its tip back at its start, and the
+ * next connection's record reuses it. Twice, so no page is made after the
+ * first (NURING-70). */
+static int arena_closed(void) {
+  int p = nish_uring_probe();
+  if (probe_skips(p)) return SKIP;
+  if (p < 0) return 1;
+  alarm(60);
+  enum { N = 2 };
+  struct nish_uring_set *s;
+  int l, fd[N], ring[N], slot[N];
+  if (ar_open(N, &s, &l, fd, ring, slot) != 0) return 1;
+  struct ur_ring *r = s->rings[ring[0]];
+  uint8_t out[102];
+  for (int c = 0; c < N; c++) {
+    ar_fill(out, 102, c);
+    if (nish_uring_send(s, ring[c], slot[c], out, 102) != 102) return fail("a write was refused");
+    struct ur_send *q = r->sl[slot[c]].first;
+    if (!q || !q->arena) return fail("a small write to an empty queue did not take an arena record");
+    struct ur_page *g = q->page;
+    if (nish_uring_close(s, ring[c], slot[c]) != 0) return fail("close");
+    if (g->refs != 1) return fail("a close released an arena record the kernel still held");
+    long long deadline = now_ms() + 10000;
+    while (g->refs != 0) {
+      if (now_ms() > deadline) return fail("a closed slot's in-flight arena record kept its page");
+      struct nish_uring_event ev[EVENTS_MAX];
+      if (nish_uring_wait(s, 10, ev, EVENTS_MAX) < 0) return fail("wait");
+    }
+    struct nish_uring_stats st;
+    nish_uring_stats(s, &st);
+    printf("close %d: the page's records %u, tip at %s, %ld pages made, %u pinned\n", c + 1, g->refs,
+           g->tip == sizeof(struct ur_page) ? "its start" : "not its start", (long)st.arena_pages, r->npinned);
+    if (r->cur != g || g->tip != sizeof(struct ur_page) || st.arena_pages != 1 || r->npinned != 0)
+      return fail("a closed slot's arena page was not recycled once its SEND completed");
+    close(fd[c]);
+  }
+  nish_uring_destroy(s);
+  close(l);
+  return 0;
+}
+
+#define AC_CLIENTS (AR_PER_PAGE * ((int)UR_ARENA_PINNED_MAX + 1) + 25)
+
+/* A ring pins at most UR_ARENA_PINNED_MAX full pages beside its current one.
+ * One write of UR_ARENA_REC_MAX bytes to each of more clients than nine
+ * pages hold, in one pass, fills nine pages; each write after them takes a
+ * pool buffer and counts as capped. Once all are sent the eight retired
+ * pages wait on the free list, and a second burst takes them from it and
+ * allocates none (NURING-70). */
+static int arena_cap(void) {
+  int p = nish_uring_probe();
+  if (probe_skips(p)) return SKIP;
+  if (p < 0) return 1;
+  alarm(120);
+  static int fd[AC_CLIENTS], ring[AC_CLIENTS], slot[AC_CLIENTS];
+  struct nish_uring_set *s;
+  int l;
+  if (ar_open(AC_CLIENTS, &s, &l, fd, ring, slot) != 0) return 1;
+  struct ur_ring *r = s->rings[ring[0]];
+  const int fit = AR_PER_PAGE * ((int)UR_ARENA_PINNED_MAX + 1);
+  static uint8_t out[UR_ARENA_REC_MAX];
+  for (int burst = 0; burst < 2; burst++) {
+    struct nish_uring_stats st;
+    nish_uring_stats(s, &st);
+    int64_t pages = st.arena_pages, capped = st.arena_capped;
+    for (int c = 0; c < AC_CLIENTS; c++) {
+      ar_fill(out, UR_ARENA_REC_MAX, c + burst);
+      if (nish_uring_send(s, ring[c], slot[c], out, UR_ARENA_REC_MAX) != (int)UR_ARENA_REC_MAX)
+        return fail("a burst write was refused");
+    }
+    nish_uring_stats(s, &st);
+    printf("burst %d: %d writes, %ld pages made, %u pinned, %u free, %ld capped, %ld pool buffers held\n", burst + 1,
+           AC_CLIENTS, (long)(st.arena_pages - pages), r->npinned, r->nfree, (long)(st.arena_capped - capped),
+           (long)st.pool_held);
+    if (r->npinned + r->nfree > UR_ARENA_PINNED_MAX) return fail("a ring held more than UR_ARENA_PINNED_MAX pages beside its current one");
+    if (r->npinned != UR_ARENA_PINNED_MAX || st.arena_capped - capped != AC_CLIENTS - fit || st.pool_held != AC_CLIENTS - fit)
+      return fail("the writes past nine pages did not take pool buffers");
+    if (st.arena_pages - pages != (burst ? 0 : (int)UR_ARENA_PINNED_MAX + 1))
+      return fail(burst ? "a burst after the pages were freed allocated a page" : "the first burst did not make exactly nine pages");
+    for (int c = 0; c < AC_CLIENTS; c++) {
+      ar_fill(out, UR_ARENA_REC_MAX, c + burst);
+      if (ar_take(s, ring[c], slot[c], fd[c], out, UR_ARENA_REC_MAX, "a burst write did not arrive") != 0) return 1;
+    }
+    if (r->npinned != 0 || r->nfree != UR_ARENA_PINNED_MAX || r->cur->refs != 0)
+      return fail("the retired pages did not go to the free list once their records were sent");
+  }
+  nish_uring_destroy(s);
+  for (int c = 0; c < AC_CLIENTS; c++) close(fd[c]);
+  close(l);
+  return 0;
+}
+
+#define AF_CLIENTS (AR_PER_PAGE * 3 + 1)
+
+/* A ring's pages are freed with the ring and only then (NURING-70). One
+ * write of UR_ARENA_REC_MAX bytes to each of AF_CLIENTS clients fills three
+ * pages and starts a fourth; once all are sent three wait on the free list.
+ * A second write to one page's worth of clients and one more fills the
+ * current page and takes a free one, so at the destroy the ring holds a page
+ * in each place it keeps one: the current page, one pinned and two free. No
+ * page is freed before the destroy and every one is freed by it: with any of
+ * `ur_free_ring`'s three page frees removed, a page is left. */
+static int arena_free(void) {
+  int p = nish_uring_probe();
+  if (probe_skips(p)) return SKIP;
+  if (p < 0) return 1;
+  alarm(60);
+  static int fd[AF_CLIENTS], ring[AF_CLIENTS], slot[AF_CLIENTS];
+  struct nish_uring_set *s;
+  int l;
+  if (ar_open(AF_CLIENTS, &s, &l, fd, ring, slot) != 0) return 1;
+  struct ur_ring *r = s->rings[ring[0]];
+  static uint8_t out[UR_ARENA_REC_MAX];
+  ut_page_track = 1;
+  for (int round = 0; round < 2; round++) {
+    int n = round ? AR_PER_PAGE + 1 : AF_CLIENTS;
+    for (int c = 0; c < n; c++) {
+      ar_fill(out, UR_ARENA_REC_MAX, c + round);
+      if (nish_uring_send(s, ring[c], slot[c], out, UR_ARENA_REC_MAX) != (int)UR_ARENA_REC_MAX) {
+        ut_page_track = 0;
+        return fail("a write was refused");
+      }
+    }
+    for (int c = 0; !round && c < n; c++) {
+      ar_fill(out, UR_ARENA_REC_MAX, c);
+      if (ar_take(s, ring[c], slot[c], fd[c], out, UR_ARENA_REC_MAX, "a write did not arrive") != 0) {
+        ut_page_track = 0;
+        return 1;
+      }
+    }
+  }
+  ut_page_track = 0;
+  struct nish_uring_stats st;
+  nish_uring_stats(s, &st);
+  int before = ut_page_frees;
+  printf("two rounds of writes: %d pages made (%ld counted), current %s, %u pinned, %u free, %d freed before the destroy\n",
+         ut_npages, (long)st.arena_pages, r->cur ? "held" : "none", r->npinned, r->nfree, before);
+  if (ut_npages != 4 || st.arena_pages != 4 || !r->cur || r->npinned != 1 || r->nfree != 2)
+    return fail("the writes did not leave a current page, one pinned and two free");
+  if (before != 0) return fail("a page was freed before its ring");
+  nish_uring_destroy(s);
+  printf("the destroy freed %d of %d pages\n", ut_page_frees, ut_npages);
+  if (ut_page_frees != ut_npages) return fail("a ring's destroy left one of its arena pages unfreed");
+  for (int c = 0; c < AF_CLIENTS; c++) close(fd[c]);
+  close(l);
+  return 0;
+}
+
+#define AR_WARM 20
+#define AR_ROUNDS 2000
+
+/* Steady head+body responses of 96 and 200 bytes on one slot: after a
+ * warm-up they allocate nothing (malloc, calloc and realloc counted), the
+ * ring's one page is never replaced, and its tip is back at its start after
+ * each response is sent, so 2,000 responses, past 180 a page holds, reuse
+ * it (NURING-70). */
+static int arena_recycle(void) {
+  int p = nish_uring_probe();
+  if (probe_skips(p)) return SKIP;
+  if (p < 0) return 1;
+  alarm(60);
+  struct nish_uring_set *s;
+  int l, fd[1], ring[1], slot[1];
+  if (ar_open(1, &s, &l, fd, ring, slot) != 0) return 1;
+  struct ur_ring *r = s->rings[ring[0]];
+  uint8_t out[296];
+  struct nish_uring_stats st;
+  int64_t pool = 0;
+  for (int k = 0; k < AR_WARM + AR_ROUNDS; k++) {
+    if (k == AR_WARM) {
+      nish_uring_stats(s, &st);
+      pool = st.pool_new;
+      ut_allocs = 0;
+      ut_counting = 1;
+    }
+    ar_fill(out, 296, k);
+    if (nish_uring_send(s, ring[0], slot[0], out, 96) != 96 || nish_uring_send(s, ring[0], slot[0], out + 96, 200) != 200) {
+      ut_counting = 0;
+      return fail("a steady response was refused");
+    }
+    if (ar_take(s, ring[0], slot[0], fd[0], out, 296, "a steady response did not arrive in order") != 0) {
+      ut_counting = 0;
+      return 1;
+    }
+    if (r->cur->tip != sizeof(struct ur_page)) {
+      ut_counting = 0;
+      return fail("the page's tip did not go back to its start once its last record was sent");
+    }
+  }
+  ut_counting = 0;
+  nish_uring_stats(s, &st);
+  printf("%d responses: %ld allocations after the warm-up, %ld pages made, %ld pool buffers made after the warm-up\n",
+         AR_ROUNDS, ut_allocs, (long)st.arena_pages, (long)(st.pool_new - pool));
+  if (ut_allocs != 0 || st.arena_pages != 1 || st.pool_new != pool || r->npinned != 0)
+    return fail("a steady small response allocated after the warm-up");
+  nish_uring_destroy(s);
+  close(fd[0]);
   close(l);
   return 0;
 }
@@ -3910,6 +4395,15 @@ int main(int argc, char **argv) {
   if (strcmp(argv[1], "shutpool") == 0) return shutpool();
   if (strcmp(argv[1], "bigsend") == 0) return bigsend();
   if (strcmp(argv[1], "netwrite") == 0) return netwrite();
+  if (strcmp(argv[1], "arena_extend") == 0) return arena_extend();
+  if (strcmp(argv[1], "arena_relocate") == 0) return arena_relocate();
+  if (strcmp(argv[1], "arena_chunks") == 0) return arena_chunks();
+  if (strcmp(argv[1], "arena_evacuate") == 0) return arena_evacuate();
+  if (strcmp(argv[1], "arena_evacnomem") == 0) return arena_evacnomem();
+  if (strcmp(argv[1], "arena_cap") == 0) return arena_cap();
+  if (strcmp(argv[1], "arena_recycle") == 0) return arena_recycle();
+  if (strcmp(argv[1], "arena_closed") == 0) return arena_closed();
+  if (strcmp(argv[1], "arena_free") == 0) return arena_free();
   if (strcmp(argv[1], "parked") == 0) return parked();
   if (strcmp(argv[1], "keep") == 0) return keep();
   if (strcmp(argv[1], "netviews") == 0) return netviews();

@@ -1466,6 +1466,7 @@ struct nish_uring_stats {
   int64_t accept_errors, accept_pauses, bound_violations, max_accepting_rings, direct_waits, sends;
   int64_t pool_new, pool_held, pool_cached, enters, parked, parked_peak, parked_rearms, taskrun_stale;
   int64_t enters_by[5]; /* submit, wait, taskrun, overflow, wake */
+  int64_t arena_sends, arena_pages, arena_capped;
 };
 void nish_uring_stats(const struct nish_uring_set *s, struct nish_uring_stats *st);
 int32_t nish_uring_keep(struct nish_uring_set *s, int32_t lent);

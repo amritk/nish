@@ -7,6 +7,10 @@
 // refused rings (the section's skip), and 1 is a failure, with its line.
 // With NET_RING_WIDE=1 it listens with NET_LISTEN_RING_WIDE as well, and
 // with NET_RING_SPREAD=1 with NET_LISTEN_RING_SPREAD and SO_REUSEPORT.
+// With NET_RING_BULK=1 the first echo is followed by one write of BULK
+// bytes, past the ring's largest arena record (UR_ARENA_REC_MAX, 4,096), so
+// the `NISH_URING_STATS` check sees that write take pool buffers while the
+// 5-byte echoes take arena records.
 import { readdirSync } from "nish:fs"
 import {
   NET_LISTEN_RING,
@@ -29,12 +33,15 @@ import { getenv } from "nish:process"
 const CLIENTS: i32 = 3000
 /** The bytes each one sends, and is sent back. */
 const EACH: i32 = 5
+/** The bytes of the NET_RING_BULK write: more than UR_ARENA_REC_MAX. */
+const BULK: i32 = 6000
 /** The token the listener is reported under; a slot handle is never negative. */
 const LISTENER: i32 = -1
 
 export const main = (): i32 => {
   const wide: boolean = (getenv("NET_RING_WIDE") ?? "") === "1"
   const spread: boolean = (getenv("NET_RING_SPREAD") ?? "") === "1"
+  let bulk: boolean = (getenv("NET_RING_BULK") ?? "") === "1"
   const flags: i32 = (wide ? NET_LISTEN_RING | NET_LISTEN_RING_WIDE : NET_LISTEN_RING) | (spread ? NET_LISTEN_RING_SPREAD | 1 : 0)
   const listener: i32 = tcpListenFlags("127.0.0.1", 0, 4096, flags)
   if (listener < 0) {
@@ -89,6 +96,15 @@ export const main = (): i32 => {
         if (sent !== got) {
           console.log(`netWrite of ${got} answered ${sent}`)
           return 1
+        }
+        if (bulk) {
+          bulk = false
+          const big: u8[] = new Array<u8>(BULK)
+          const put: i32 = netWrite(token, big, 0, BULK)
+          if (put !== BULK) {
+            console.log(`netWrite of ${BULK} answered ${put}`)
+            return 1
+          }
         }
         echoed += got
         if (echoed === CLIENTS * EACH) {

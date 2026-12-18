@@ -741,6 +741,61 @@ resident at any sample. `ring-eager` left none either, but its tables made
 during the ramp were faulted in inside the call that made them, which
 100 ms samples cannot see: that is the compaction `eager` accepts.
 
+### 5.10 Send records in per-ring arena pages
+
+*Built for #3401.* Before this, every queued write was an 8 KiB pool
+buffer (`UR_CHUNK`, 8,144 bytes of data behind a 48-byte header), taken
+from its ring's free list or `malloc`ed when the list was empty. The free
+list keeps at most `UR_SENDPOOL_MAX` buffers a ring, so on a server with
+many connections in flight some sends allocated a fresh 8 KiB buffer (about
+one in 30 on the 10,000-connection rig the change was measured on, where
+nearly every page fault the server took came from those buffers), and a
+102-byte response held a whole buffer.
+
+Now a write to a slot whose send queue is empty, of at most
+`UR_ARENA_REC_MAX` (4,096) bytes, is copied into an exact-size record
+(`UR_ARENA_SPAN`: the header and the bytes, rounded up to 16) bump-allocated
+in its ring's current 64 KiB page (`UR_ARENA_PAGE`, `ur_arena_take`). Each
+page counts its live records; when the last is released
+(`ur_arena_release`), a page that is still current has its bump point
+reset to its start, and a retired one goes to the ring's free-page list.
+At steady state a ring sends every response out of one page, with no
+`malloc` or `free` per response and `pool_new` flat.
+
+A write behind a queued arena record that is not in flight joins it: in
+place when the record is the last one bumped and the page has room, or by
+moving both into a new arena record when together they fit in
+`UR_ARENA_REC_MAX`. Larger writes, and writes behind anything else, keep
+the pool buffers and `ur_chain` as before. A record the kernel sends short,
+or answers `-EAGAIN`, `-EINTR` or `-ENOBUFS`, has its unsent bytes moved
+into a pool buffer at its queue's head and is released (`ur_evacuate`), so
+a peer that reads slowly holds a pool buffer, not an arena page.
+
+A page cannot be reused while any record in it is queued, so a peer that
+never reads pins the page its first record sits in. A ring keeps at most
+`UR_ARENA_PINNED_MAX` (8) retired or spare pages beside its current one:
+nine pages, 576 KiB a ring. A write that would need a tenth takes a pool
+buffer and counts as `arena_capped`. Spare pages are kept until the ring
+is freed. The bound and its checks are NURING-70 in
+[`docs/security/net-uring.md`](security/net-uring.md).
+
+Rejected: pool records in size classes, each class's free list sized to
+what is in flight. A response still fills only part of its class's record,
+each list still allocates when a burst outgrows it, and every record is
+still a separate block for the allocator, where the arena's records share
+one page that steady traffic never gives back.
+
+Measured in a 4-vCPU container
+([`docs/BENCHMARKS.md`](BENCHMARKS.md#ring-sends-from-per-ring-arena-pages-uring-send-arena-s1-3401)):
+at 10,000 connections the arena takes `malloc` and `free` from about 274
+instructions a request to none, and the process from 9,700 to 9,355 at a
+102-byte response. At 64 connections, where the pool never runs dry, the
+send path falls from 149.0 to 130.0 instructions a request at 102 B but the
+ring runtime rises from 874.2 to 904.0 and the process by 37.9. Timed at
+10,000 connections, its server CPU a request (srv) and its latency are inside
+the run's A-vs-A band; its sys time is 5.4% below `main`'s, outside a 1.3%
+band but within the rounds' spread, so that container shows no timed gain.
+
 ## 6. The sandbox
 
 ### 6.1 Today

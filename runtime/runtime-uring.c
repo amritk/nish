@@ -167,6 +167,9 @@ struct nish_uring_stats {
    * as TASKRUN, so the overflow count is the drains made with TASKRUN down,
    * while `overflow_drains` counts both. */
   int64_t enters_by[5];
+  int64_t arena_sends;  /* writes copied into an arena record, relocations included */
+  int64_t arena_pages;  /* arena pages the rings ever allocated */
+  int64_t arena_capped; /* writes that took pool buffers because the ring's pages were all pinned */
 };
 
 struct nish_uring_set;
@@ -388,10 +391,16 @@ _Static_assert(EVENTS_MAX <= INT16_MAX, "an event's `lent` is an int16_t");
  * record carries none and goes to the kernel as a SHUTDOWN once the sends
  * queued before it are done, so the peer reads them before the FIN. */
 struct ur_send {
-  struct ur_send *next, *prev_all, *next_all;
+  struct ur_send *next;
+  union {
+    struct ur_send *prev_all; /* a pool buffer's */
+    struct ur_page *page;     /* an arena record's: the page it lies in */
+  };
+  struct ur_send *next_all;
   uint32_t slot, gen;
-  uint32_t off, len; /* `data` holds UR_CHUNK_DATA bytes; [off, len) are unsent */
-  int in_flight, how;
+  uint32_t off, len; /* a pool buffer's `data` holds UR_CHUNK_DATA bytes; [off, len) are unsent */
+  uint16_t in_flight, arena;
+  int32_t how;
   uint8_t data[];
 };
 
@@ -411,6 +420,33 @@ struct ur_send {
 #define UR_CHUNK_DATA ((uint32_t)(UR_CHUNK - sizeof(struct ur_send)))
 #define UR_SENDPOOL_MIN 32
 #define UR_SENDPOOL_MAX 128
+
+/* An arena page: a ring's small writes, each in an exact-size record
+ * bump-allocated from `tip` (`arena` set, not on the set's all-records list).
+ * `refs` counts the records not yet released. A write of at most
+ * UR_ARENA_REC_MAX bytes to a slot with nothing queued takes one, so a
+ * response costs no malloc, no free and no 8 KiB buffer it fills a sliver of.
+ * The ring's current page resets its tip when its last record is released;
+ * a full one is retired onto `pinned` until its records are all released,
+ * then waits on the ring's free list. Pinned and free pages together stay
+ * within UR_ARENA_PINNED_MAX, so a ring holds at most UR_ARENA_PINNED_MAX + 1
+ * pages, 576 KiB, whatever its peers do: at the cap a write takes pool
+ * buffers, as every write did before (NURING-70). UR_ARENA_REC_MAX keeps at
+ * least fifteen records to a page and covers a response head with a typical
+ * small body; a larger write fills most of a pool buffer anyway. */
+struct ur_page {
+  struct ur_page *next, *prev;
+  uint32_t refs, tip;
+  uint64_t pad; /* records start 16-byte aligned */
+};
+#define UR_ARENA_PAGE 65536u
+#define UR_ARENA_REC_MAX 4096u
+#define UR_ARENA_PINNED_MAX 8u
+/* The bytes a record of `len` takes in a page: its header and data, rounded
+ * to 16. */
+#define UR_ARENA_SPAN(len) (((uint32_t)sizeof(struct ur_send) + (len) + 15u) & ~15u)
+_Static_assert(sizeof(struct ur_page) % 16 == 0, "records start 16-byte aligned");
+_Static_assert(sizeof(struct ur_send) == 48, "a pool buffer holds UR_CHUNK_DATA bytes");
 
 struct ur_slot {
   uint32_t st;           /* its state bits and generation */
@@ -476,6 +512,11 @@ struct ur_ring {
   /* ur_pool_cap(r), kept with `live`: only an accept and a close move `live`,
    * and each sets this after it, so a release reads one field (NURING-41). */
   uint32_t pool_cap;
+  /* The arena: the page small writes go to, the retired pages that records
+   * still hold (`npinned`), and released pages kept for reuse (`nfree`).
+   * npinned + nfree <= UR_ARENA_PINNED_MAX (NURING-70). */
+  struct ur_page *cur, *pinned, *pfree;
+  uint32_t npinned, nfree;
 };
 
 /* The most listeners one set accepts from: SO_REUSEPORT sockets of one
@@ -886,6 +927,15 @@ static void ur_arm1(struct ur_ring *r, uint32_t slot) {
   r->sl[slot].st |= ST_ARMED;
 }
 
+/* Free a list of arena pages linked by `next`. */
+static void ur_free_pages(struct ur_page *l) {
+  while (l) {
+    struct ur_page *g = l;
+    l = l->next;
+    free(g);
+  }
+}
+
 static void ur_free_ring(struct ur_ring *r) {
   if (r->efd >= 0) close(r->efd);
   /* A pooled ring's number stays a restricted ring's: `dup3` drops the ring
@@ -908,6 +958,13 @@ static void ur_free_ring(struct ur_ring *r) {
     r->pool = q->next;
     free(q);
   }
+  /* The ring is closed, so it reads no new SEND, and its pages go with the
+     records still in them. As with the pool buffers above, closing the fd
+     starts the kernel's cancel of a SEND still waiting but does not wait for
+     it (NURING-42). */
+  free(r->cur);
+  ur_free_pages(r->pinned);
+  ur_free_pages(r->pfree);
   free(r);
 }
 
@@ -1342,6 +1399,7 @@ static struct ur_send *ur_record(struct nish_uring_set *s, struct ur_ring *r) {
     s->stats.pool_new++;
   }
   s->stats.pool_held++;
+  q->arena = 0;
   return q;
 }
 
@@ -1368,11 +1426,90 @@ static void ur_release(struct nish_uring_set *s, struct ur_ring *r, struct ur_se
   free(q);
 }
 
+/* Put pool buffer `q` on the set's list of records. */
+static void ur_link_all(struct nish_uring_set *s, struct ur_send *q) {
+  q->prev_all = NULL;
+  q->next_all = s->all;
+  if (s->all) s->all->prev_all = q;
+  s->all = q;
+}
+
+/* Release an arena record. Its page's last one resets the tip of the
+ * current page, or moves a retired page from `pinned` to the free list. */
+static void ur_arena_release(struct ur_ring *r, struct ur_send *q) {
+  struct ur_page *g = q->page;
+  if (--g->refs) return;
+  g->tip = sizeof(struct ur_page);
+  if (g == r->cur) return;
+  if (g->prev) g->prev->next = g->next;
+  else r->pinned = g->next;
+  if (g->next) g->next->prev = g->prev;
+  r->npinned--;
+  g->next = r->pfree;
+  r->pfree = g;
+  r->nfree++;
+}
+
+/* Give back a record the kernel no longer holds (NURING-42): an arena
+ * record to its page, a pool buffer off the all-records list to the pool. */
 static void ur_unlink_all(struct nish_uring_set *s, struct ur_ring *r, struct ur_send *q) {
+  if (q->arena) {
+    ur_arena_release(r, q);
+    return;
+  }
   if (q->prev_all) q->prev_all->next_all = q->next_all;
   else s->all = q->next_all;
   if (q->next_all) q->next_all->prev_all = q->prev_all;
   ur_release(s, r, q);
+}
+
+/* An arena record of `len` bytes for `slot`, its page counted, set up but not
+ * filled or queued: in the current page, or in a fresh one when that is full
+ * and the ring may pin one more. NULL when every page the cap allows is pinned (the caller takes pool
+ * buffers instead) or memory is short. */
+static struct ur_send *ur_arena_take(struct nish_uring_set *s, struct ur_ring *r, uint32_t slot, uint32_t len) {
+  uint32_t span = UR_ARENA_SPAN(len);
+  struct ur_page *g = r->cur;
+  if (!g || g->tip + span > UR_ARENA_PAGE) {
+    if (g && !r->nfree && r->npinned >= UR_ARENA_PINNED_MAX) {
+      s->stats.arena_capped++;
+      return NULL;
+    }
+    struct ur_page *n = r->pfree;
+    if (n) {
+      r->pfree = n->next;
+      r->nfree--;
+    } else {
+      n = malloc(UR_ARENA_PAGE);
+      if (!n) return NULL;
+      s->stats.arena_pages++;
+      n->refs = 0;
+      n->tip = sizeof(struct ur_page);
+    }
+    if (g) {
+      /* A full page has records in it, or its tip would have reset. */
+      g->prev = NULL;
+      g->next = r->pinned;
+      if (r->pinned) r->pinned->prev = g;
+      r->pinned = g;
+      r->npinned++;
+    }
+    r->cur = g = n;
+  }
+  struct ur_send *q = (struct ur_send *)((uint8_t *)g + g->tip);
+  g->tip += span;
+  g->refs++;
+  q->page = g;
+  q->arena = 1;
+  q->next = NULL;
+  q->slot = slot;
+  q->gen = ST_GEN(r->sl[slot].st);
+  q->in_flight = 0;
+  q->how = -1;
+  q->off = 0;
+  q->len = len;
+  s->stats.arena_sends++;
+  return q;
 }
 
 /* Drop a slot's queued sends. The one the kernel holds, if any, is left on
@@ -1388,6 +1525,29 @@ static void ur_drop_sends(struct nish_uring_set *s, struct ur_ring *r, uint32_t 
     if (!q->in_flight) ur_unlink_all(s, r, q);
     q = next;
   }
+}
+
+/* Move the unsent bytes of head record `q`, an arena record the kernel took
+ * only part of or must be given again, into a pool buffer in its place, and
+ * release it, so only a record's first SEND pins its page: a peer that reads
+ * slowly holds a pool buffer, as before, never a page (NURING-70). When
+ * memory is short the record stays, and its page stays pinned. */
+static void ur_evacuate(struct nish_uring_set *s, struct ur_ring *r, struct ur_send *q) {
+  if (!q->arena) return;
+  struct ur_send *c = ur_record(s, r);
+  if (!c) return;
+  memcpy(c->data, q->data + q->off, q->len - q->off);
+  c->slot = q->slot;
+  c->gen = q->gen;
+  c->off = 0;
+  c->len = q->len - q->off;
+  c->in_flight = 0;
+  c->how = -1;
+  c->next = q->next;
+  ur_link_all(s, c);
+  r->sl[q->slot].first = c;
+  if (r->sl[q->slot].last == q) r->sl[q->slot].last = c;
+  ur_arena_release(r, q);
 }
 
 /* An accept that failed for this one peer; the next is submitted at once. */
@@ -1430,8 +1590,10 @@ static int ur_complete(struct nish_uring_set *s, int ri, const struct ur_cqe *c,
     if (res > 0 && q->off + (uint32_t)res < q->len) {
       q->off += (uint32_t)res;
       s->stats.send_requeues++;
+      ur_evacuate(s, r, q);
     } else if (res == -EINTR || res == -EAGAIN || res == -ENOBUFS) {
       s->stats.send_requeues++;
+      ur_evacuate(s, r, q);
     } else if (res < 0) {
       /* q is the head and no longer in flight, so this frees it with the rest. */
       ur_drop_sends(s, r, slot);
@@ -2086,10 +2248,7 @@ static struct ur_ring *ur_open_slot(struct nish_uring_set *s, int32_t ring, int3
  * mark the slot, so the ring submits it once it is the head. */
 static void ur_enqueue(struct nish_uring_set *s, struct ur_ring *r, uint32_t slot, struct ur_send *q) {
   q->next = NULL;
-  q->prev_all = NULL;
-  q->next_all = s->all;
-  if (s->all) s->all->prev_all = q;
-  s->all = q;
+  if (!q->arena) ur_link_all(s, q);
   if (r->sl[slot].last) {
     r->sl[slot].last->next = q;
   } else {
@@ -2099,21 +2258,109 @@ static void ur_enqueue(struct nish_uring_set *s, struct ur_ring *r, uint32_t slo
   ur_mark(r, slot);
 }
 
+/* Pool buffers for `na` bytes from `a` and then `nb` from `b`, filled and
+ * linked by `next` in order but not queued, every one taken before any byte
+ * is copied. NULL, with nothing held, when memory is short (NURING-51). */
+static struct ur_send *ur_chain(struct nish_uring_set *s, struct ur_ring *r, uint32_t slot, const uint8_t *a,
+                                uint32_t na, const uint8_t *b, uint32_t nb) {
+  struct ur_send *chain = NULL;
+  for (uint32_t k = (na + nb + UR_CHUNK_DATA - 1) / UR_CHUNK_DATA; k; k--) {
+    struct ur_send *q = ur_record(s, r);
+    if (!q) {
+      while (chain) {
+        q = chain;
+        chain = q->next;
+        ur_release(s, r, q);
+      }
+      return NULL;
+    }
+    q->next = chain;
+    chain = q;
+  }
+  uint32_t gen = ST_GEN(r->sl[slot].st);
+  for (struct ur_send *q = chain; q; q = q->next) {
+    uint32_t c = 0;
+    while (c < UR_CHUNK_DATA && (na || nb)) {
+      const uint8_t **src = na ? &a : &b;
+      uint32_t *left = na ? &na : &nb;
+      uint32_t m = *left < UR_CHUNK_DATA - c ? *left : UR_CHUNK_DATA - c;
+      memcpy(q->data + c, *src, m);
+      *src += m;
+      *left -= m;
+      c += m;
+    }
+    q->slot = slot;
+    q->gen = gen;
+    q->off = 0;
+    q->len = c;
+    q->in_flight = 0;
+    q->how = -1;
+  }
+  return chain;
+}
+
 /* Queue `n` bytes for (ring, slot). They are copied, so the caller's buffer
  * is free on return; a failure comes back later as a SEND_FAILED event.
  * Bytes queued before the ring next submits join the slot's last record
- * while the kernel does not hold it (NURING-40): in its room, after moving
- * its unsent bytes to the front if that makes room. What does not fit goes
- * into pool buffers chained behind it (NURING-51), every one taken before
- * any byte is copied, so -ENOMEM queues nothing. */
+ * while the kernel does not hold it (NURING-40), so a slot sends once a pass.
+ * A write of at most UR_ARENA_REC_MAX bytes to an empty queue goes into an
+ * exact-size arena record (NURING-70); one that joins such a record extends
+ * it where it ends at its page's tip, and otherwise moves its unsent bytes
+ * and the new ones into one new record, or into pool buffers past
+ * UR_ARENA_REC_MAX. A pool buffer takes bytes in its room, after moving its
+ * unsent bytes to the front if that makes room. What does not fit goes into
+ * pool buffers chained behind it (NURING-51), every one taken before any
+ * byte is copied, so -ENOMEM queues nothing. */
 int32_t nish_uring_send(struct nish_uring_set *s, int32_t ring, int32_t slot, const uint8_t *p, int32_t n) {
   struct ur_ring *r = ur_open_slot(s, ring, slot);
   if (!r) return -EBADF;
   if (n < 0) return -EINVAL;
   if (n == 0) return 0;
   uint32_t left = (uint32_t)n, room = 0;
-  struct ur_send *t = r->sl[slot].last;
-  if (t && !t->in_flight && t->how < 0) {
+  struct ur_slot *sl = &r->sl[slot];
+  struct ur_send *t = sl->last;
+  if (!t && left <= UR_ARENA_REC_MAX) {
+    struct ur_send *q = ur_arena_take(s, r, (uint32_t)slot, left);
+    if (q) {
+      memcpy(q->data, p, left);
+      ur_enqueue(s, r, (uint32_t)slot, q);
+      sl->qbytes += left;
+      return n;
+    }
+  } else if (t && t->arena && !t->in_flight) {
+    /* An arena record not in flight is the queue's only record: one is made
+       for an empty queue, and a write behind it joins it. */
+    struct ur_page *g = t->page;
+    uint32_t have = t->len - t->off, at = (uint32_t)((uint8_t *)t - (uint8_t *)g);
+    struct ur_send *q = NULL;
+    if (have + left <= UR_ARENA_REC_MAX) {
+      if (!t->off && at + UR_ARENA_SPAN(t->len) == g->tip && at + UR_ARENA_SPAN(t->len + left) <= UR_ARENA_PAGE) {
+        g->tip = at + UR_ARENA_SPAN(t->len + left);
+        memcpy(t->data + t->len, p, left);
+        t->len += left;
+        sl->qbytes += left;
+        ur_mark(r, (uint32_t)slot);
+        return n;
+      }
+      q = ur_arena_take(s, r, (uint32_t)slot, have + left);
+      if (q) {
+        memcpy(q->data, t->data + t->off, have);
+        memcpy(q->data + have, p, left);
+      }
+    }
+    if (!q) q = ur_chain(s, r, (uint32_t)slot, t->data + t->off, have, p, left);
+    if (!q) return -ENOMEM;
+    sl->first = sl->last = NULL;
+    ur_arena_release(r, t);
+    while (q) {
+      struct ur_send *next = q->next;
+      ur_enqueue(s, r, (uint32_t)slot, q);
+      q = next;
+    }
+    sl->qbytes += left;
+    return n;
+  }
+  if (t && !t->in_flight && t->how < 0 && !t->arena) {
     if (UR_CHUNK_DATA - t->len < left && t->off) {
       memmove(t->data, t->data + t->off, t->len - t->off);
       t->len -= t->off;
@@ -2122,42 +2369,21 @@ int32_t nish_uring_send(struct nish_uring_set *s, int32_t ring, int32_t slot, co
     room = UR_CHUNK_DATA - t->len;
   }
   struct ur_send *chain = NULL;
-  for (uint32_t k = left > room ? (left - room + UR_CHUNK_DATA - 1) / UR_CHUNK_DATA : 0; k; k--) {
-    struct ur_send *q = ur_record(s, r);
-    if (!q) {
-      while (chain) {
-        q = chain;
-        chain = q->next;
-        ur_release(s, r, q);
-      }
-      return -ENOMEM;
-    }
-    q->next = chain;
-    chain = q;
+  if (left > room) {
+    chain = ur_chain(s, r, (uint32_t)slot, p + room, left - room, NULL, 0);
+    if (!chain) return -ENOMEM;
   }
   if (room) {
     uint32_t c = left < room ? left : room;
     memcpy(t->data + t->len, p, c);
     t->len += c;
-    p += c;
-    left -= c;
   }
   while (chain) {
     struct ur_send *q = chain;
-    uint32_t c = left < UR_CHUNK_DATA ? left : UR_CHUNK_DATA;
     chain = q->next;
-    memcpy(q->data, p, c);
-    p += c;
-    left -= c;
-    q->slot = (uint32_t)slot;
-    q->gen = ST_GEN(r->sl[slot].st);
-    q->off = 0;
-    q->len = c;
-    q->in_flight = 0;
-    q->how = -1;
     ur_enqueue(s, r, (uint32_t)slot, q);
   }
-  r->sl[slot].qbytes += (uint32_t)n;
+  sl->qbytes += left;
   ur_mark(r, (uint32_t)slot);
   return n;
 }

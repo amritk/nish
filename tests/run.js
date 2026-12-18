@@ -25323,6 +25323,15 @@ if (dealtHere("runtimeChecks")) {
         ["batchnoext", "pollWaitBatch on a ring listener whose ring has no EXT_ARG waits in poll(2) slices: a wait for 4 answers 4 well inside its window, and an unfilled one answers at its maxWaitMs (NURING-45)"],
         ["batchcap", "pollWaitBatch fills one batch from at most 256 events (NISH_POLL_CHUNK): a wait for 320 with 300 ready and room for 350 answers 256 at once, not 300 at its maxWaitMs (NURING-67)"],
         ["idlesleep", "a pollWait whose pump took bytes with nish_uring_poll, which reads no eventfd, and that then sleeps 300 ms idle in epoll, a pipe beside its slots, sleeps on little CPU and leaves nish_uring_fd unreadable after (NURING-54)"],
+        ["arena_extend", "a 96-byte head and a 200-byte body make one arena record and one SEND, extended in place at its page's tip, and a write that would carry the record past its page's end moves it to a fresh page (NURING-70)"],
+        ["arena_relocate", "a write behind an arena record another slot's record followed moves both into one new arena record and takes no pool buffer (NURING-70)"],
+        ["arena_chunks", "a write that would carry an arena record past UR_ARENA_REC_MAX moves it and the write into pool buffers and releases the record (NURING-51, NURING-70)"],
+        ["arena_evacuate", "an arena record sent short or answered -EAGAIN moves its rest into a pool buffer at the queue's head and releases its page; the rest arrives in order (NURING-70)"],
+        ["arena_evacnomem", "with pool buffers refused, an arena record sent short stays at the head with its offset moved, and its rest still arrives in order (NURING-70)"],
+        ["arena_cap", "a ring pins at most UR_ARENA_PINNED_MAX full pages: a burst past nine pages takes pool buffers and counts as capped, and a second burst reuses the freed pages and allocates none (NURING-70)"],
+        ["arena_recycle", "2,000 steady head+body responses after a warm-up allocate nothing and reuse one page, its tip back at its start after each is sent (NURING-70)"],
+        ["arena_closed", "a slot closed with its arena record's SEND submitted keeps the record until that SEND completes, then recycles its page, twice with no page made after the first (NURING-70)"],
+        ["arena_free", "a ring's arena pages, its current one, one pinned and two on the free list, are freed by its destroy and none before it (NURING-70)"],
         ["smallviews", "runtime-net.c reads a receive in place exactly when it brings NR_VIEW_MIN (256) bytes or more and copies one below it, and holds receives of 256, 300 and 1,000 bytes as views at once, read back in order across 3-byte reads (NURING-63)"],
         ["viewsnobufs", "a set of 8 provided buffers holding 4 as views copies the receives of 8 more connections that run the ring dry, wakes their parked recvs with every byte in order, and keeps the views held until their bytes are read (NURING-63, NURING-61)"],
         ["viewshup", "receives of 1,000 and 300 bytes before a peer's close are held as views and read back in order before the read that answers 0, which every later read repeats, with no buffer left kept (NURING-63)"],
@@ -43866,8 +43875,12 @@ if (!only || "net_ring".includes(only)) {
       { NET_RING_SPREAD: "1" }
     )
     // The stats dump (runtime-net.c, NISH_URING_STATS): `echo.ts` again,
-    // driven by a client written here, which reads the server's stderr. Once
-    // all 3,000 connections have echoed it sends SIGUSR1 and one more byte,
+    // driven by a client written here, which reads the server's stderr. The
+    // server runs with NET_RING_BULK=1, so one connection also gets a
+    // 6,000-byte write: the 5-byte echoes are arena records and never touch
+    // the 8 KiB pool, and that write is what `pool_new` and `pool_cached`
+    // count. Once all 3,000 connections have echoed and the bulk write is
+    // in, it sends SIGUSR1 and one more byte,
     // so a loop asleep in its wait pumps again, and ends the connections once
     // the `signal` line is out; closing the listener prints `close`. The
     // figures pin the struct runtime-net.c declares against runtime-uring.c's:
@@ -43887,8 +43900,9 @@ delete env.NISH_URING_STATS
 delete env.NET_RING_WIDE
 if (knob) env.NISH_URING_STATS = knob
 if (wide) env.NET_RING_WIDE = wide
+env.NET_RING_BULK = "1"
 const server = spawn("bash", ["-c", 'ulimit -n "$1" && exec "$0"', exe, limit], { stdio: ["ignore", "pipe", "pipe"], env })
-let out = "", err = "", echoed = 0, asked = false
+let out = "", err = "", echoed = 0, total = 0, asked = false, fired = false
 const sockets = []
 const finish = (why) => {
   process.stdout.write(JSON.stringify({ why, out, err }))
@@ -43918,8 +43932,12 @@ server.stdout.on("data", (d) => {
     s.on("error", () => {})
     s.on("connect", () => s.write("ping\\n"))
     s.on("data", (x) => {
+      const was = got
       got += x.length
-      if (got !== 5 || ++echoed !== 3000) return
+      total += x.length
+      if (was < 5 && got >= 5) echoed++
+      if (fired || echoed !== 3000 || total !== 3000 * 5 + 6000) return
+      fired = true
       if (!knob) {
         server.kill("SIGUSR1")
         return

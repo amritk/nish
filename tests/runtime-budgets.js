@@ -1178,8 +1178,18 @@ const RUNTIME_SHM_TEXT_BUDGET = 3072
  * tables"): `nish_huge_alloc` 233 → 399; `ur_make_ring` 986 → 1,019, `nish_uring_premake`
  * 472 → 482, `nish_uring_open` 691 → 694, `ur_add_ring` 292 → 294 and `nish_uring_reserve`
  * 221 → 223, which pass `now` on. Raised to 13,056, the next 256-byte boundary, leaving 158.
+ *
+ * **14,423 bytes** on 2026-12-18 with clang 18.1.3 on linux-x64, 12,898 on `main` before,
+ * once a write of at most `UR_ARENA_REC_MAX` bytes to an empty send queue is copied into an
+ * exact-size record in its ring's current 64 KiB arena page, with a cap on the pages a ring
+ * keeps pinned (docs/wp63-iouring-net.md, "Send records in per-ring arena pages"): under
+ * `-ffunction-sections`, `nish_uring_send` 547 → 915 with the pool chain out of line as
+ * `ur_chain` 400; `ur_arena_take` 293, `ur_evacuate` 217 and `ur_arena_release` 109, new;
+ * `ur_free_ring` 253 → 324, which frees the pages; `ur_service` +31, `ur_unlink_all` +18,
+ * `ur_enqueue` +10 and `ur_record` +5. Raised to 14,592, the next 256-byte boundary,
+ * leaving 169.
  */
-const RUNTIME_URING_TEXT_BUDGET = 13056
+const RUNTIME_URING_TEXT_BUDGET = 14592
 /**
  * Ceiling on the sum of the `.text*` sections of `clang -Oz -c runtime/runtime-region.c`
  * -- the regions of docs/wp46-long-running-memory.md (stage 1, the runtime): the handle

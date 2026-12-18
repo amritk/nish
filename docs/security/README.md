@@ -648,7 +648,10 @@ the record that found it. The notes below the table name each such finding.
     twice `maxWaitMs` after it came, is open, its bound pinned: open +1 Low.
     NURING-67 (Low), the 256-event cap on one batch, is decided and moves no
     count. NURING-68 (Low), `pollWaitBatch`'s Darwin branch, never run in CI,
-    is decided, untested, and moves no count.
+    is decided, untested, and moves no count. NURING-70 (Low), exact-size
+    send records in recycled per-ring arena pages, is decided and moves no
+    count; the untested paths its row lists lie within its nine-page bound
+    and are not counted as open findings.
 39. SHA3-6 (Low), a one-shot's output allocated at the caller's length, and
     SHA3-4 (Low), the f64 absorb path for an array over 2^31 − 1 bytes, which
     no test reaches, are open, and so is SHA3-7 (Low), the sponge functions
