@@ -7,7 +7,7 @@ issue: 1869
 stages:
   - id: json-union-state-cost
     title: WP61 — decide the cost of tagged-union state in JsonDecoder and the re-pinned typed-JSON wordings
-    goal: The owner has accepted the 8-byte JsonDecoder growth and the longer wordings, or a follow-up keeps union state outside JsonDecoder.
+    goal: JsonDecoder holds no tagged-union state — unionStart and unionReread live in the tagged-union decode path, JsonDecoder is back to 32 bytes and reset stores no union fields — with the goldens regenerated and the re-pinned wordings kept.
     verification: node tests/run.js json && node tests/run.js wordings && WASI_SYSROOT=/usr node tests/run.js wasi && node tests/run.js performance && npm run check && npm run lint && npm run lint:dead
     status: pending
     issue: 1406
