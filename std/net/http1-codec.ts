@@ -765,7 +765,10 @@ const http1ReserveInput = (p: Http1Parser, want: i32): i32 => {
     return 0
   }
   const fit: u32 = toU32(p.buf.length) - (toU32(p.end) - toU32(p.start))
-  const ask: i32 = fit === toU32(0) ? 1 : toU32(want) < fit ? want : toI32(fit)
+  let ask: i32 = 1
+  if (fit !== toU32(0)) {
+    ask = toU32(want) < fit ? want : toI32(fit)
+  }
   if (!http1Reserve(p, ask)) {
     return 0
   }
