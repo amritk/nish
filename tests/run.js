@@ -25331,6 +25331,7 @@ if (dealtHere("runtimeChecks")) {
         ["arena_cap", "a ring pins at most UR_ARENA_PINNED_MAX full pages: a burst past nine pages takes pool buffers and counts as capped, and a second burst reuses the freed pages and allocates none (NURING-70)"],
         ["arena_recycle", "2,000 steady head+body responses after a warm-up allocate nothing and reuse one page, its tip back at its start after each is sent (NURING-70)"],
         ["arena_closed", "a slot closed with its arena record's SEND submitted keeps the record until that SEND completes, then recycles its page, twice with no page made after the first (NURING-70)"],
+        ["arena_free", "a ring's arena pages, its current one, one pinned and two on the free list, are freed by its destroy and none before it (NURING-70)"],
       ]
       for (const [mode, what] of cc.status === 0 ? modes : []) {
         const run = spawnSync(exe, [mode], { encoding: "utf8", timeout: 180_000 })
@@ -43827,8 +43828,12 @@ if (!only || "net_ring".includes(only)) {
       { NET_RING_SPREAD: "1" }
     )
     // The stats dump (runtime-net.c, NISH_URING_STATS): `echo.ts` again,
-    // driven by a client written here, which reads the server's stderr. Once
-    // all 3,000 connections have echoed it sends SIGUSR1 and one more byte,
+    // driven by a client written here, which reads the server's stderr. The
+    // server runs with NET_RING_BULK=1, so one connection also gets a
+    // 6,000-byte write: the 5-byte echoes are arena records and never touch
+    // the 8 KiB pool, and that write is what `pool_new` and `pool_cached`
+    // count. Once all 3,000 connections have echoed and the bulk write is
+    // in, it sends SIGUSR1 and one more byte,
     // so a loop asleep in its wait pumps again, and ends the connections once
     // the `signal` line is out; closing the listener prints `close`. The
     // figures pin the struct runtime-net.c declares against runtime-uring.c's:
@@ -43848,8 +43853,9 @@ delete env.NISH_URING_STATS
 delete env.NET_RING_WIDE
 if (knob) env.NISH_URING_STATS = knob
 if (wide) env.NET_RING_WIDE = wide
+env.NET_RING_BULK = "1"
 const server = spawn("bash", ["-c", 'ulimit -n "$1" && exec "$0"', exe, limit], { stdio: ["ignore", "pipe", "pipe"], env })
-let out = "", err = "", echoed = 0, asked = false
+let out = "", err = "", echoed = 0, total = 0, asked = false, fired = false
 const sockets = []
 const finish = (why) => {
   process.stdout.write(JSON.stringify({ why, out, err }))
@@ -43879,8 +43885,12 @@ server.stdout.on("data", (d) => {
     s.on("error", () => {})
     s.on("connect", () => s.write("ping\\n"))
     s.on("data", (x) => {
+      const was = got
       got += x.length
-      if (got !== 5 || ++echoed !== 3000) return
+      total += x.length
+      if (was < 5 && got >= 5) echoed++
+      if (fired || echoed !== 3000 || total !== 3000 * 5 + 6000) return
+      fired = true
       if (!knob) {
         server.kill("SIGUSR1")
         return

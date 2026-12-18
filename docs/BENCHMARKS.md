@@ -7126,8 +7126,9 @@ and reused when its last record is released.
 Both sides were measured on one machine: 4 vCPUs of an "Intel(R) Xeon(R)
 Processor @ 2.10GHz", kernel 6.18.44. The base side is `main` at `c082cd0a`
 (`ref` below, and "base" in the callgrind tables); the arena side is this
-section's commit, the squash commit of the PR that adds it (`ring` and its
-byte-identical copy `ring-copy`). The bench code, `run.sh`'s `pool_new_win`
+section's commit, the squash commit of the PR that adds it, whose hash is
+filled in here once it lands (`ring` and its byte-identical copy
+`ring-copy`). The bench code, `run.sh`'s `pool_new_win`
 included, is this section's commit's.
 
 **Time, 10,000 connections.**
@@ -7170,15 +7171,22 @@ Medians of the 5 rounds, the spread (lowest to highest) in brackets:
 | ring-copy | 8.90 (8.65..9.52) | 1.45 (1.42..1.80) | 7.47 (7.20..7.80) | 0.420 | 0.155 | 13.696 | 14.1 | 0.329 |
 | ref | 9.80 (8.85..10.22) | 1.75 (1.35..1.97) | 8.00 (7.50..8.25) | 0.484 | 0.172 | 11.136 | 13.7 | 0.336 |
 
+Each pair is `ring`'s median relative to the other side's, (ring − other) /
+other:
+
 | Pair | srv | user | sys | p99 | mean |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| ring vs ring-copy (A-vs-A band) | −4.8% | −17.1% | −1.3% | −19.2% | −7.7% |
+| ring vs ring-copy (A-vs-A band) | +5.1% | +20.7% | +1.3% | +23.8% | +8.4% |
 | ring vs ref | −4.6% | 0.0% | −5.4% | +7.4% | −2.3% |
 
-Every ring-vs-ref figure is inside the A-vs-A band, so on this machine the
-arena shows **no measurable change in server CPU or latency**: by the rule the
-stage set, a result inside the band is a reject on this machine, and the
-owner's rig A/B decides whether it lands. `pool_new_win` (8 KiB pool buffers
+srv, user, p99 and mean against `ref` are inside the A-vs-A band. sys is
+not: `ring` is 5.4% below `ref`, against a 1.3% band, though the two sides'
+sys rounds overlap (7.30 to 8.25 and 7.50 to 8.25). srv, which holds sys, is
+4.6% below `ref` inside a 5.1% band, so on this machine the arena shows **no
+measurable change in total server CPU or in latency**, and a sys drop that
+five rounds do not separate from the rounds' spread. By the rule the stage
+set, a result inside the band is a reject on this machine, and the owner's
+rig A/B decides whether it lands. `pool_new_win` (8 KiB pool buffers
 the window allocated) was 0 in every round for `ring` and `ring-copy`, and
 0, 35, 0, 120 and 173 for `ref`: a median of 35, 0.087 per 1,000 answers. One
 window under `strace -f` after the rounds counted 0.834 system calls a request
@@ -7207,6 +7215,10 @@ At 64 connections the pool never runs dry, so `malloc` and `free` cost about
 nothing a request on either side. The send path (`runtime-uring.c:nr_send`
 with `ur_arena_take`) falls from 149.0 to 130.0 instructions a request at
 102 B (1.59% of the process to 1.38%) and to 131.2 at 4 KiB (1.37% to 1.21%).
+The whole at 102 B rises all the same: the ring runtime from 874.2 to 904.0
+instructions a request (+29.8, 3.4%) and the process from 9,363.3 to 9,401.2
+(+37.9), against base runs 0.3 and 0.2 apart; at 4 KiB the ring runtime falls
+from 908.7 to 853.5 and the process from 10,893.5 to 10,829.9.
 
 **Instructions, 10,000 connections.** The same, with `--conns 10000 --n1
 20000 --n2 60000` (requests 20,000 to 60,000):

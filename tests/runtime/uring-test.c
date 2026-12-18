@@ -151,6 +151,8 @@
  *  - `arena_closed`: a slot closed with its arena record's SEND in the
  *    kernel's hands releases the record at that SEND's completion, and the
  *    page is reused.
+ *  - `arena_free`: a ring's arena pages, current, pinned and free, are
+ *    freed with the ring and not before.
  *  `coalesce`, `inflight`, `pool`, `bigsend` and the `arena_` modes drive
  *  their set and clients in one process, as `move` does.
  */
@@ -195,10 +197,28 @@ static void *ut_calloc_at[8];
 static size_t ut_calloc_len[8];
 /* The arena modes refuse every malloc of this size while it is set. */
 static volatile size_t ut_malloc_refuse;
+/* `arena_free` keeps, while `ut_page_track` is set, each malloc of an arena
+ * page's size (UR_ARENA_PAGE, checked once runtime-uring.c is in), up to
+ * sixteen, and `free` counts in `ut_page_frees` each kept one given back. */
+extern void __libc_free(void *p);
+#define UT_PAGE_BYTES 65536u
+static volatile int ut_page_track, ut_npages, ut_page_frees;
+static void *ut_page_at[16];
 void *malloc(size_t n) {
   if (ut_counting) ut_allocs++;
   if (ut_malloc_refuse && n == ut_malloc_refuse) return NULL;
-  return __libc_malloc(n);
+  void *p = __libc_malloc(n);
+  if (ut_page_track && p && n == UT_PAGE_BYTES && ut_npages < 16) ut_page_at[ut_npages++] = p;
+  return p;
+}
+void free(void *p) {
+  if (p)
+    for (int i = 0; i < ut_npages; i++)
+      if (ut_page_at[i] == p) {
+        ut_page_at[i] = NULL;
+        ut_page_frees++;
+      }
+  __libc_free(p);
 }
 void *calloc(size_t k, size_t n) {
   if (ut_counting) ut_allocs++;
@@ -222,6 +242,8 @@ void *realloc(void *p, size_t n) {
 #define nish_uring_open ut_uring_open_real
 #define nish_uring_give ut_uring_give_real
 #include "../../runtime/runtime-uring.c"
+_Static_assert(UT_PAGE_BYTES == UR_ARENA_PAGE, "arena_free tracks mallocs of an arena page's size");
+_Static_assert(UR_ARENA_PINNED_MAX == 8, "arena_cap's message and NURING-70 say a ring holds at most nine pages");
 #undef nish_uring_open
 #undef nish_uring_give
 
@@ -3045,6 +3067,62 @@ static int arena_cap(void) {
   return 0;
 }
 
+#define AF_CLIENTS (AR_PER_PAGE * 3 + 1)
+
+/* A ring's pages are freed with the ring and only then (NURING-70). One
+ * write of UR_ARENA_REC_MAX bytes to each of AF_CLIENTS clients fills three
+ * pages and starts a fourth; once all are sent three wait on the free list.
+ * A second write to one page's worth of clients and one more fills the
+ * current page and takes a free one, so at the destroy the ring holds a page
+ * in each place it keeps one: the current page, one pinned and two free. No
+ * page is freed before the destroy and every one is freed by it: with any of
+ * `ur_free_ring`'s three page frees removed, a page is left. */
+static int arena_free(void) {
+  int p = nish_uring_probe();
+  if (probe_skips(p)) return SKIP;
+  if (p < 0) return 1;
+  alarm(60);
+  static int fd[AF_CLIENTS], ring[AF_CLIENTS], slot[AF_CLIENTS];
+  struct nish_uring_set *s;
+  int l;
+  if (ar_open(AF_CLIENTS, &s, &l, fd, ring, slot) != 0) return 1;
+  struct ur_ring *r = s->rings[ring[0]];
+  static uint8_t out[UR_ARENA_REC_MAX];
+  ut_page_track = 1;
+  for (int round = 0; round < 2; round++) {
+    int n = round ? AR_PER_PAGE + 1 : AF_CLIENTS;
+    for (int c = 0; c < n; c++) {
+      ar_fill(out, UR_ARENA_REC_MAX, c + round);
+      if (nish_uring_send(s, ring[c], slot[c], out, UR_ARENA_REC_MAX) != (int)UR_ARENA_REC_MAX) {
+        ut_page_track = 0;
+        return fail("a write was refused");
+      }
+    }
+    for (int c = 0; !round && c < n; c++) {
+      ar_fill(out, UR_ARENA_REC_MAX, c);
+      if (ar_take(s, ring[c], slot[c], fd[c], out, UR_ARENA_REC_MAX, "a write did not arrive") != 0) {
+        ut_page_track = 0;
+        return 1;
+      }
+    }
+  }
+  ut_page_track = 0;
+  struct nish_uring_stats st;
+  nish_uring_stats(s, &st);
+  int before = ut_page_frees;
+  printf("two rounds of writes: %d pages made (%ld counted), current %s, %u pinned, %u free, %d freed before the destroy\n",
+         ut_npages, (long)st.arena_pages, r->cur ? "held" : "none", r->npinned, r->nfree, before);
+  if (ut_npages != 4 || st.arena_pages != 4 || !r->cur || r->npinned != 1 || r->nfree != 2)
+    return fail("the writes did not leave a current page, one pinned and two free");
+  if (before != 0) return fail("a page was freed before its ring");
+  nish_uring_destroy(s);
+  printf("the destroy freed %d of %d pages\n", ut_page_frees, ut_npages);
+  if (ut_page_frees != ut_npages) return fail("a ring's destroy left one of its arena pages unfreed");
+  for (int c = 0; c < AF_CLIENTS; c++) close(fd[c]);
+  close(l);
+  return 0;
+}
+
 #define AR_WARM 20
 #define AR_ROUNDS 2000
 
@@ -4079,6 +4157,7 @@ int main(int argc, char **argv) {
   if (strcmp(argv[1], "arena_cap") == 0) return arena_cap();
   if (strcmp(argv[1], "arena_recycle") == 0) return arena_recycle();
   if (strcmp(argv[1], "arena_closed") == 0) return arena_closed();
+  if (strcmp(argv[1], "arena_free") == 0) return arena_free();
   if (strcmp(argv[1], "parked") == 0) return parked();
   if (strcmp(argv[1], "keep") == 0) return keep();
   if (strcmp(argv[1], "netviews") == 0) return netviews();

@@ -743,7 +743,7 @@ during the ramp were faulted in inside the call that made them, which
 
 ### 5.10 Send records in per-ring arena pages
 
-*Landed for #3401.* Before this, every queued write was an 8 KiB pool
+*Built for #3401.* Before this, every queued write was an 8 KiB pool
 buffer (`UR_CHUNK`, 8,144 bytes of data behind a 48-byte header), taken
 from its ring's free list or `malloc`ed when the list was empty. The free
 list keeps at most `UR_SENDPOOL_MAX` buffers a ring, so on a server with
@@ -789,8 +789,12 @@ Measured in a 4-vCPU container
 ([`docs/BENCHMARKS.md`](BENCHMARKS.md#ring-sends-from-per-ring-arena-pages-uring-send-arena-s1-3401)):
 at 10,000 connections the arena takes `malloc` and `free` from about 274
 instructions a request to none, and the process from 9,700 to 9,355 at a
-102-byte response, but its server CPU a request is inside the run's A-vs-A
-band, so that container shows no timed gain.
+102-byte response. At 64 connections, where the pool never runs dry, the
+send path falls from 149.0 to 130.0 instructions a request at 102 B but the
+ring runtime rises from 874.2 to 904.0 and the process by 37.9. Timed at
+10,000 connections, its server CPU a request (srv) and its latency are inside
+the run's A-vs-A band; its sys time is 5.4% below `main`'s, outside a 1.3%
+band but within the rounds' spread, so that container shows no timed gain.
 
 ## 6. The sandbox
 
