@@ -2412,7 +2412,11 @@ static int drain_slot(struct nish_uring_set *s, int ring, int slot) {
 
 #define CO_RESPONSES 200
 #define CO_HEAD 96
-#define CO_BODY 1200
+/* Past UR_ARENA_REC_MAX, so the head's arena record moves into one pool chunk
+ * when the body arrives: these modes, and tests/run.js's free-list check that
+ * reuses them, measure the pool path. The arena's own head+body shape is the
+ * `arena` mode's. */
+#define CO_BODY ((int)UR_ARENA_REC_MAX + 104)
 
 /* A head+body response is two sends in one pass, as `netWrite2` and two
  * back-to-back `netWrite`s make them. The ring must hand the kernel one SEND
@@ -2672,6 +2676,11 @@ static int bigsend(void) {
   if (steady != 0) return fail("a steady 64 KiB response allocated after the warm-up");
   if (st.sends - sends < bufs * BS_ROUNDS) return fail("a 64 KiB response took fewer SENDs than the pool buffers it fills");
   if (st.pool_held != 0) return fail("an idle slot held a pool buffer after a 64 KiB response");
+  /* One byte goes to the ring's arena page; send one first so the page exists
+   * and the counted write below reuses it. */
+  if (nish_uring_send(s, ring, slot, out, 1) != 1) return fail("a warm-up byte was refused");
+  if (drain_slot(s, ring, slot) != 0) return 1;
+  if (read_all(fd, in, 1) != 0 || in[0] != out[0]) return fail("the warm-up byte did not arrive");
   ut_allocs = 0;
   ut_counting = 1;
   if (nish_uring_send(s, ring, slot, out, 1) != 1 || nish_uring_shutdown(s, ring, slot, 1) != 0) {
@@ -2681,7 +2690,7 @@ static int bigsend(void) {
   ut_counting = 0;
   nish_uring_stats(s, &st);
   printf("a write and a shutdown: %ld held, %ld allocations\n", (long)st.pool_held, (long)ut_allocs);
-  if (st.pool_held != 2 || ut_allocs != 0) return fail("a shutdown did not take its record from the pool");
+  if (st.pool_held != 1 || ut_allocs != 0) return fail("a shutdown did not take its record from the pool");
   if (drain_slot(s, ring, slot) != 0) return 1;
   if (read_all(fd, in, 1) != 0 || in[0] != out[0]) return fail("the byte before the shutdown did not arrive");
   if (read(fd, in, 1) != 0) return fail("the client read past the shutdown");
