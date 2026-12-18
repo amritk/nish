@@ -26,14 +26,17 @@
 //         id:   if (seen.id) d.duplicateField() else { seen.id = true; out.id = d.i32() }
 //         name: ... out.name = d.string(out.name)
 //         age:  ...
-//         unknown: d.unknownField()
+//         unknown: d.unknownField(), or d.unknownFieldAs(ignore) under `unknown`
 //       }
 //       if (!seen.id) d.missingField() else if (!seen.name) ... else if (!seen.age) ...
 //     }
 //
 // A field's key is its name, or the one its class's `static readonly json`
 // gives it (`FieldInfo.wireName`), and a field the options make optional
-// stores its initializer where any other missing field calls `missingField`.
+// stores its initializer where any other missing field calls `missingField`,
+// or, with none, resets the default its constructor assigns in place
+// (`emitJsonReset`). A class's `unknown` option passes its own answer to
+// `unknownFieldAs` in place of the decoder's `ignoreUnknown`.
 // A field the options record (`FieldInfo.jsonPresence`) has its `seen` flag
 // stored into its presence field once the object closes, one `store i1` per
 // recorded field and nothing for a class that records none; a presence field
@@ -87,7 +90,10 @@ import { unpackReturnedResult } from "./emit-result"
 import { emitEnumStringOf } from "./emit-strings"
 import { internalErrorFor } from "./ice"
 import { IRBlock, IRFunction, IRParam } from "./ir"
+import { NodeKind } from "./nodes"
 import {
+  JSON_UNKNOWN_DECODER,
+  JSON_UNKNOWN_IGNORE,
   JSON_FIELD_ARRAY,
   JSON_FIELD_CLASS,
   JSON_FIELD_CLASS_ARRAY,
@@ -105,6 +111,7 @@ import {
   jsonOnWire,
   jsonRootsOf,
   jsonScalarMethod,
+  jsonUnknownPolicy,
   jsonUnwrapKind,
   jsonWireTag,
 } from "./json-typed"
@@ -567,6 +574,37 @@ const jsonMapCallees = (emitter: Emitter): FunctionSig[] => {
     }
   }
   return out
+}
+
+/**
+ * Sets `field` of `obj`, an object of `info`, back to what a new object holds,
+ * in place: a literal initializer is stored again, an array's length goes to
+ * `0`, a `Map` is cleared, a `JsonNumber` goes back to `0`, and an object is
+ * reset field by field. Nothing is allocated, so an object decoded into again
+ * keeps its arrays' and maps' room; `checkJsonDefaults` (`src/json-typed.ts`)
+ * holds every class a reset reaches to these forms.
+ */
+const emitJsonReset = (emitter: Emitter, part: JsonPart, info: StructInfo, obj: string, field: FieldInfo): void => {
+  const init = field.initializer
+  if (init !== null && init.kind !== NodeKind.Array && init.kind !== NodeKind.New) {
+    storeField(emitter, info, obj, field, initializerValue(emitter, field))
+    return
+  }
+  const value = loadField(emitter, info, obj, field)
+  if (emitter.table.isArray(field.type)) {
+    storeHeaderField(emitter, value, 0, "0", "i64")
+    return
+  }
+  const cls = structInfoOf(emitter, field.type)
+  if (cls.jsonNumber) {
+    jsonCallMethod(emitter, part.receiver, "resetNumber", "%r", [`${jsonObjectType(cls)} ${value}`])
+  } else if (cls.instance !== null) {
+    jsonCallMethod(emitter, cls, "clear", value, [])
+  } else {
+    for (const inner of cls.fields) {
+      emitJsonReset(emitter, part, cls, value, inner)
+    }
+  }
 }
 
 /** The names of the rest field's `Map` methods one written function calls. */
@@ -1064,10 +1102,16 @@ const emitJsonDecodeBody = (emitter: Emitter, part: JsonPart): void => {
   }
 
   fn.placeBlock(unknown)
+  const policy = jsonUnknownPolicy(info)
   if (restMap !== null) {
     emitJsonDecodeRestKey(emitter, part, restMap, rest, loop.label, duplicate.label)
-  } else {
+  } else if (policy === JSON_UNKNOWN_DECODER) {
     jsonCallMethod(emitter, part.receiver, "unknownField", "%r", [])
+    fn.emit(`br label %${loop.label}`)
+  } else {
+    // The class's `unknown` option decides, whatever the decoder was told.
+    const ignore = policy === JSON_UNKNOWN_IGNORE ? "true" : "false"
+    jsonCallMethod(emitter, part.receiver, "unknownFieldAs", "%r", [`i1 ${ignore}`])
     fn.emit(`br label %${loop.label}`)
   }
 
@@ -1076,7 +1120,7 @@ const emitJsonDecodeBody = (emitter: Emitter, part: JsonPart): void => {
   fn.emit(`br label %${loop.label}`)
 
   // The object has closed, or the decoding failed and the calls below do
-  // nothing. A missing optional field is set to its initializer, so an object
+  // nothing. A missing optional field is set to its default, so an object
   // decoded into again does not keep what an earlier input gave it, and a
   // recorded field's presence field is set to whether its key was given.
   fn.placeBlock(check)
@@ -1096,7 +1140,11 @@ const emitJsonDecodeBody = (emitter: Emitter, part: JsonPart): void => {
       const absent = fn.newBlock("json.default")
       jsonBranch(emitter, given, next.label, absent.label)
       fn.placeBlock(absent)
-      storeField(emitter, info, "%v", field, initializerValue(emitter, field))
+      if (field.initializer !== null) {
+        storeField(emitter, info, "%v", field, initializerValue(emitter, field))
+      } else {
+        emitJsonReset(emitter, part, info, "%v", field)
+      }
       fn.emit(`br label %${next.label}`)
     } else {
       jsonBranch(emitter, given, next.label, missing.label)

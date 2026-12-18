@@ -1,5 +1,5 @@
-// A missing optional key sets its field to the initializer, so an optional
-// field without one is refused (NL2498).
+// A missing optional key sets its field to its default, so an optional field
+// with no initializer that its constructor never assigns is refused (NL2498).
 import { JsonWriter } from "nish/json";
 import { jsonEncode } from "nish/json-typed";
 
@@ -7,10 +7,6 @@ class User {
   static readonly json = { optional: ["name"] };
   id: i32 = 0;
   name: string;
-
-  constructor() {
-    this.name = "";
-  }
 }
 
 export const main = (): i32 => {
