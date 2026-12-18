@@ -171,6 +171,11 @@ one-round run is never the evidence, and a pointer to `docs/BENCHMARKS.md`
 does not replace the table. The body also says "No API change" or links the
 migration note.
 
+**A slower row past its band names its measured cause.** A perf PR whose
+interleaved table leaves any workload slower than its A-vs-A band gives that
+row's cachegrind per-call figure on both sides (or a layout check that moves
+it back), never only "layout" or "noise", and names the `taskset` CPU it ran on.
+
 **A settled follow-up links its answer.** A PR that settles a
 `docs/BENCHMARKS.md` follow-up bullet edits that bullet to link the new
 section.
