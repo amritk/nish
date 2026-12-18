@@ -133,16 +133,28 @@ both refused with nothing taken (`free tail: 1024, past it refused: true,
 buffered 0`, `negative refused: true, buffered 0`), then reads a request in
 two windows. It fails when the guard is loosened by one byte
 (`toU32(n) > room + toU32(1)` in `http1Commit`): the end moves to 1025 in a
-buffer of 1024 and the request is never read. `feed` keeps its own store of
-the end, after the move `http1Reserve` made room for. A WebSocket connection, or a parser that has
-closed or refused, still reads into the server's scratch and is fed from it;
-the TLS carrier, `nish/net/http-server`'s `listenHttp1` and the clients still
-call `feed`.
+buffer of 1024 and the request is never read.
+
+**A read in place grows the buffer only for bytes that came**
+(`tests/link/net_http1_commit_window`): when a read in place fills the
+parser's buffer, `Http1Server.readable` makes its next read into the
+scratch, so `reserveInput` is not asked for room before the socket has
+bytes for it. The case sends one request of exactly 1024 bytes, the size of
+a connection's first input buffer, and expects the buffer still 1024 after
+`readable` (`exact fill: sent 1024, input buffer 1024, request: true`). It
+fails when that read goes in place again, as it did before: the buffer
+doubles to 2048 and the read answers -11. An exact fill still costs that one
+-11 read, now into the scratch.
 
 Untested, because no input reaches them: `fillFrom` aborts the connection
 when `netRead` answers more than it asked for or `commitInput` refuses a
 count inside the window it just reserved. Each guards a broken read or a
-broken window, which the code before them rules out.
+broken window, which the code before them rules out. Also untested here,
+read from the code only: a WebSocket connection, or a parser that has closed
+or refused, reads into the server's scratch and is fed from it; `feed`
+moves the input's end itself (`http1Append`), not through `commitInput`;
+and the TLS carrier, `nish/net/http-server`'s `listenHttp1` and the clients
+still call `feed`.
 
 **A released slot was never read** (`tests/link/net_http_server_h2c_preface`, `_release`):
 `Http1Server.release` frees a slot without closing its socket only while the

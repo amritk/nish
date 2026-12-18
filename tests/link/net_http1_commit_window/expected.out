@@ -5,3 +5,4 @@ negative refused: true, buffered 0
 committed: true, buffered 10, event need more
 room for 18: 18, committed: true
 head: true, target /a, end: true
+exact fill: sent 1024, input buffer 1024, request: true

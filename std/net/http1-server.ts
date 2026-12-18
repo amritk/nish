@@ -3366,6 +3366,9 @@ export class Http1Server {
     const fd: i32 = conn.fd
     let moved: boolean = false
     const scratch: u8[] = this.scratch
+    // The last read in place filled the parser's buffer: the next one goes
+    // to the scratch, so the buffer grows only for bytes that came.
+    let full: boolean = false
     while (true) {
       const room: i32 = conn.inputRoom()
       const size: i32 = toI32(scratch.length)
@@ -3376,7 +3379,7 @@ export class Http1Server {
       }
       // Straight into the parser's input; a WebSocket, or a parser that has
       // closed or refused, reads into the scratch and is fed from it.
-      let n: i32 = conn.fillFrom(fd, want)
+      let n: i32 = full ? H1_INVALID : conn.fillFrom(fd, want)
       const inPlace: boolean = n !== H1_INVALID
       if (!inPlace) {
         // Spelled again at the read: the prover does not carry the
@@ -3409,8 +3412,10 @@ export class Http1Server {
       // reading once more here would only answer -11, at the price of a
       // system call on every request. A read in place is short also when
       // the parser's free tail ran out first; that one leaves no free byte,
-      // and the loop reads again.
-      if (n < want && (!inPlace || conn.parser.inputEnd() < toI32(conn.parser.inputBytes().length))) {
+      // and the loop reads again, into the scratch: reserving more room
+      // first would grow the buffer for bytes the socket may not have.
+      full = inPlace && conn.parser.inputEnd() >= toI32(conn.parser.inputBytes().length)
+      if (n < want && !full) {
         break
       }
     }

@@ -10085,29 +10085,30 @@ function Http1Server.readable(this: Http1Server, slot: i32): i32 -> @nish.Http1S
   calls: nish.Http1Connection.abort nish.Http1Connection.endInput nish.Http1Connection.feed nish.Http1Connection.fillFrom nish.Http1Connection.headArrived nish.Http1Connection.inputRoom nish.Http1Parser.inputBytes nish.Http1Parser.inputEnd nish.Http1Server.attach nish.Http1Server.clock nish.Http1Server.settle nish.HttpDate.hold nish_net_read nish_panic_slice
   pointer this: size=168 writesThrough=false captured=false passedTo=nish.Http1Server.attach#0 nish.Http1Server.clock#0 nish.Http1Server.settle#0
   stackSites=0 stackLocals=0
-  local -26:11 conn: Http1Connection | null (const)
-  callee -26:42 Http1Server.attach -> @nish.Http1Server.attach
-  callee -22:5 HttpDate.hold -> @nish.HttpDate.hold
-  local -21:11 fd: i32 (const)
-  local -20:9 moved: boolean (let)
-  local -19:11 scratch: u8[] (const)
+  local -29:11 conn: Http1Connection | null (const)
+  callee -29:42 Http1Server.attach -> @nish.Http1Server.attach
+  callee -25:5 HttpDate.hold -> @nish.HttpDate.hold
+  local -24:11 fd: i32 (const)
+  local -23:9 moved: boolean (let)
+  local -22:11 scratch: u8[] (const)
+  local -19:9 full: boolean (let)
   local -17:13 room: i32 (const)
   callee -17:25 Http1Connection.inputRoom -> @nish.Http1Connection.inputRoom
   local -16:13 size: i32 (const)
   local -15:13 want: i32 (const)
   local -8:11 n: i32 (let)
-  callee -8:20 Http1Connection.fillFrom -> @nish.Http1Connection.fillFrom
+  callee -8:40 Http1Connection.fillFrom -> @nish.Http1Connection.fillFrom
   local -7:13 inPlace: boolean (const)
   callee +4:11 Http1Connection.endInput -> @nish.Http1Connection.endInput
   callee +6:11 Http1Connection.abort -> @nish.Http1Connection.abort
   callee +13:9 Http1Connection.abort -> @nish.Http1Connection.abort
   callee +18:9 Http1Connection.feed -> @nish.Http1Connection.feed
-  callee +26:36 Http1Parser.inputEnd -> @nish.Http1Parser.inputEnd
-  callee +26:67 Http1Parser.inputBytes -> @nish.Http1Parser.inputBytes
-  local +31:13 now: i64 (const)
-  callee +31:24 Http1Server.clock -> @nish.Http1Server.clock
-  callee +33:7 Http1Connection.headArrived -> @nish.Http1Connection.headArrived
-  callee +35:12 Http1Server.settle -> @nish.Http1Server.settle
+  callee +27:25 Http1Parser.inputEnd -> @nish.Http1Parser.inputEnd
+  callee +27:57 Http1Parser.inputBytes -> @nish.Http1Parser.inputBytes
+  local +33:13 now: i64 (const)
+  callee +33:24 Http1Server.clock -> @nish.Http1Server.clock
+  callee +35:7 Http1Connection.headArrived -> @nish.Http1Connection.headArrived
+  callee +37:12 Http1Server.settle -> @nish.Http1Server.settle
 function Http1Server.writable(this: Http1Server, slot: i32): i32 -> @nish.Http1Server.writable [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.HttpDate.hold

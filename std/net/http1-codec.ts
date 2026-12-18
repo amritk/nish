@@ -777,9 +777,9 @@ const http1ReserveInput = (p: Http1Parser, want: i32): i32 => {
 }
 
 /**
- * `commitInput`, and `feed`'s last step: `n` bytes written at `p.end` become
- * input. False, taking nothing, when they would run past `buf` or the window
- * is out of order; a closed or refused parser drops them.
+ * `commitInput`: `n` bytes written at `p.end` become input (`feed` moves the
+ * end itself, in `http1Append`). False, taking nothing, when they would run
+ * past `buf` or the window is out of order; a closed or refused parser drops them.
  */
 const http1Commit = (p: Http1Parser, n: i32): boolean => {
   const at: i32 = p.end
