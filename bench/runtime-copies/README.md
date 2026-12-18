@@ -36,6 +36,7 @@ inside the band is noise.
 | `checked` | An indexed read-modify-write over a stride (`at = (at + 389) & 1023`) whose index the prover cannot bound | The checks that stay. It carries its one performance warning on purpose |
 | `json-strings` | A `JsonWriter` object of sixteen 24-byte string members (the mean; 17 to 29 bytes) | `nish_plain_base` in `http1-request json4k`, whose strings average 24 bytes |
 | `ring-100`, `ring-65536` | One echo an iteration of 100 or 65,536 bytes through a connection a `NET_LISTEN_RING` listener accepted: a client descriptor writes, the slot reads on `pollWait`'s word and writes the bytes back, and the client reads them. One process, one loop | `runtime-net.c`'s receive copies (the ring buffer into the connection's queue, the queue into the program's array) and `netWrite`'s copy into the send area |
+| `ring-16`, `ring-200`, `ring-512`, `ring-1000` | The ring echo at 16, 200, 512 and 1,000 bytes: the sizes around a view's floor, which [the floor](#the-floor-small-ring-receives-read-in-place) was swept over | The same copies, for the receives below the old 1,024-byte floor |
 | `epoll-100`, `epoll-65536` | The same echoes through a descriptor listener | The fallback's path, which shares `pollWait` and `netRead` with the rings |
 
 Each case folds every byte it leaves behind, every iteration, into an FNV-1a
@@ -264,7 +265,8 @@ identical in both builds, so their wall times are not compared here.
 On a connection a `NET_LISTEN_RING` listener accepted, a receive used to be
 copied twice: from the ring's provided buffer into the connection's receive
 buffer when the completion was dispatched, then from there into the caller's
-array by `netRead`. A receive of at least 1,024 bytes that arrives while the
+array by `netRead`. A receive of at least 1,024 bytes (256 since
+[the floor](#the-floor-small-ring-receives-read-in-place)) that arrives while the
 connection's receive queue is empty now stays in the provided buffer as a
 view (`nish_uring_keep`), and `netRead` copies it once, straight into the
 caller's array, then gives the buffer back (`nish_uring_give`) once its
@@ -333,6 +335,123 @@ moved only inside its bands against base, which reach 19%.
 this build with every body byte-identical. Its listener is a descriptor
 listener, so it checks that the shared `netRead` path is intact; the views
 themselves only apply on a ring listener.
+
+## The floor: small ring receives read in place
+
+[The cut above](#the-cut-a-large-ring-receive-is-read-in-place) held a ring
+receive as a view only from 1,024 bytes (`NR_VIEW_MIN` in
+`runtime/runtime-net.c`), and copied every smaller one. This stage swept that
+floor over 0, 128, 256 and 1,024 bytes and kept the lowest that raised no case
+past its band: **256**. A receive of 256 bytes or more that arrives while its
+connection's receive queue is empty is now a view; a smaller one is copied, as
+before. `ring-16`, `ring-200`, `ring-512` and `ring-1000` were added to
+`run.mjs` for the sweep: the sizes either side of each floor.
+
+Every table here was measured with the bench code of the commit that adds
+this section (the PR's squash commit on `main`): `nish` is a compiler built
+at that commit with the floor shown, `base` is `main` at 011bb752, whose
+floor is 1,024. CPU: Intel Xeon Processor @ 2.10GHz, 4 cores, with avx2,
+bmi2, avx512f and sha_ni. Ubuntu clang 18.
+
+### Instruction counts
+
+`run.mjs --instructions --base-compiler <main's build/nish>` per floor, one
+iteration (a run of 1000 less a run of 500, over 500). A build at 1,024
+against base read 0.0% on every case, so the band is zero: any move is the
+floor's.
+
+| Case | base (1,024) | floor 0 | floor 128 | floor 256 | floor 1,024 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `ring-16` | 2,867 | 2,937 (+2.4%) | 2,867 | 2,867 | 2,867 |
+| `ring-100` | 2,915 | 2,969 (+1.9%) | 2,915 | 2,915 | 2,915 |
+| `ring-200` | 3,020 | 3,038 (+0.6%) | 3,043 (+0.8%) | 3,020 | 3,020 |
+| `ring-512` | 3,200 | 3,159 (−1.3%) | 3,164 (−1.1%) | 3,164 (**−1.1%**) | 3,200 |
+| `ring-1000` | 3,611 | 3,351 (−7.2%) | 3,356 (−7.1%) | 3,356 (**−7.1%**) | 3,611 |
+| `ring-65536` | 41,854 | 41,694 (−0.4%) | 41,854 | 41,854 | 41,854 |
+| `epoll-100` | 681 | 681 | 681 | 681 | 681 |
+
+A view costs more to keep and give back than a copy of a few hundred bytes
+costs: at 16, 100 and 200 bytes a view raises the count, from 512 bytes it
+lowers it. Floors 0 and 128 raise `ring-200` (and floor 0 every case below
+it), so 256 is the lowest floor that raises none. Floor 0 also lowers
+`ring-65536` by 160 instructions; that fall was not traced.
+
+### `http-server-ring` under callgrind
+
+`bash bench/http-server-ring/callgrind.sh` at 64 and at 10,000 connections,
+the server process's `Ir` per request, `cycles~` (its estimate with cache
+misses), D1 and last-level misses per request, and the `Ir` per request spent
+in `malloc` and `free`. The requests are about 60 bytes, below every floor but
+0, so only floor 0 takes views here.
+
+| Conns | Floor | `Ir`/req | `cycles~`/req | D1 read / write misses | LL read / write misses | malloc+free `Ir`/req |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 64 | 1,024 | 9,399.1 | 11,289.5 | 43.69 / 19.18 | 0.05 / 0 | 0 |
+| 64 | 1,024 again | 9,398.3 | 11,283.3 | 43.30 / 19.09 | 0.05 / 0 | 0 |
+| 64 | 0 | 9,464.8 (+0.7%) | 11,167.3 | 42.91 / 17.76 | 0.05 / 0 | 0 |
+| 64 | 128 | 9,396.0 | 11,286.5 | 43.72 / 19.35 | 0.05 / 0 | 0 |
+| 64 | 256 | 9,399.4 | 11,287.6 | 43.37 / 19.14 | 0.05 / 0 | 0 |
+| 10,000 | 1,024 | 9,793.6 | 11,776.2 | 52.30 / 21.68 | 0 / 0 | 274.3 |
+| 10,000 | 1,024 again | 9,712.9 | 11,690.1 | 52.05 / 21.61 | 0 / 0 | 274.2 |
+| 10,000 | 0 | 9,689.2 | 11,623.8 | 51.90 / 21.45 | 0 / 0 | 268.2 |
+| 10,000 | 128 | 9,804.0 | 11,794.4 | 52.41 / 21.77 | 0 / 0 | 269.2 |
+| 10,000 | 256 | 9,709.6 | 11,690.2 | 52.47 / 21.61 | 0 / 0 | 274.1 |
+
+At 64 connections the run is steady (A-vs-A 0.01%), and floor 0 raises
+`Ir` by 0.7%: the view's bookkeeping on every request. 128 and 256 move
+inside the band. At 10,000 connections how the completions batch varies from
+run to run, so each of floors 1,024 and 256 was run more times, interleaved:
+seven runs at 1,024 read 9,712.9 to 9,793.6 (median 9,726.5), five at 256
+read 9,709.6 to 9,866.7 (median 9,719.7). One run at 256 sits above the
+1,024 range by 0.8%; the medians are 0.07% apart, so the floor is not
+claimed to move this server.
+
+`bash bench/http-server-ring/run.sh --conns 10000 --rates 20000 --rounds 3
+--designs "ring ref" --uring-stats`, floor 256 (`ring`) against base (`ref`),
+interleaved:
+
+| Design | `nobufs_s` (each round) | `parked_peak` (each round) | `srv_us` median (spread) | RSS MiB median (spread) |
+| --- | --- | --- | ---: | ---: |
+| `ring`, floor 256 | 0, 0, 0 | 0, 0, 0 | 11.23 (11.22–11.57) | 15.0 (14.6–19.4) |
+| `ref`, base | 0, 0, 0 | 0, 0, 0 | 11.38 (10.97–11.73) | 13.6 (11.9–14.0) |
+
+No round of either ran its ring short of buffers or parked a connection.
+These requests take no view at either floor, so the two run the same receive
+path; `srv_us` moves inside both spreads, and the RSS difference, outside them,
+is not claimed for the floor, which this load does not reach. A load whose
+requests are 256 bytes or more at 10,000 connections was not measured.
+
+### Wall time
+
+16 interleaved rounds of four columns a case, `--cpu x86-64`, `--profile
+speed`, floor 256 against base. Medians in ns per iteration, with the
+min–max spread. The band is a copy's median against its own build's.
+
+| Case | nish | base | base vs nish | band (nish, base) |
+| --- | ---: | ---: | ---: | ---: |
+| `ring-16` | 4,506.5 (3,507.0–4,649.1) | 4,607.8 (4,030.9–4,873.1) | +2.2% | ±2.0%, ±2.3% |
+| `ring-100` | 4,525.7 (3,665.9–4,761.5) | 4,514.4 (3,964.0–4,859.0) | −0.2% | ±0.9%, ±0.1% |
+| `ring-200` | 4,529.5 (3,512.9–5,087.4) | 4,441.8 (3,810.2–4,814.5) | −1.9% | ±0.5%, ±2.2% |
+| `ring-512` | 4,657.7 (4,021.5–5,066.6) | 4,611.4 (3,573.9–4,802.4) | −1.0% | ±0.4%, ±2.6% |
+| `ring-1000` | 4,814.1 (3,743.7–5,152.7) | 4,704.8 (3,847.8–5,399.7) | −2.3% | ±1.3%, ±1.3% |
+| `ring-65536` | 36,255.3 (28,688.3–39,506.0) | 36,553.8 (29,425.4–39,469.8) | +0.8% | ±3.3%, ±0.0% |
+| `epoll-100` | 3,215.1 (2,469.3–3,358.2) | 3,128.1 (2,815.1–3,248.2) | −2.7% | ±2.7%, ±0.8% |
+
+A second run of 16 rounds, of `ring-200`, `ring-512` and `ring-1000` only:
+
+| Case | nish | base | base vs nish | band (nish, base) |
+| --- | ---: | ---: | ---: | ---: |
+| `ring-200` | 4,768.0 (3,780.8–5,664.2) | 4,593.8 (3,546.0–6,139.3) | −3.7% | ±2.4%, ±2.2% |
+| `ring-512` | 4,670.7 (3,567.9–4,861.6) | 4,616.4 (3,557.4–5,899.7) | −1.2% | ±1.1%, ±0.4% |
+| `ring-1000` | 4,718.3 (3,596.8–5,022.3) | 4,811.4 (3,767.5–5,098.9) | +2.0% | ±1.1%, ±1.2% |
+
+An iteration is about 4.5 µs, almost all of it in the kernel, and the 36 to
+255 instructions the floor saves are under 0.1 µs of it. `ring-1000` read
+2.3% slower in the first run and 2.0% faster in the second, each just outside
+both bands; `ring-200`, whose code is the same at both floors (it is copied
+either way), read 1.9% and 3.7% faster in base. So this container's noise on
+these cases reaches about 4%, and no wall-time change is claimed for the
+floor: the instruction counts are its evidence.
 
 ## What is left, ranked
 

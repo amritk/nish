@@ -230,8 +230,17 @@ void *realloc(void *p, size_t n) {
 #include "nish.h"
 
 static struct nish_uring_set *ut_last_set;
+/* A mode's provided-buffer count for the sets runtime-net.c opens, which
+ * leaves it 0 (the runtime's default): `viewsnobufs` runs its ring dry. */
+static int32_t ut_buf_count;
 int32_t nish_uring_open(struct nish_uring_set **out, int32_t listener, const struct nish_uring_opts *opts);
 int32_t nish_uring_open(struct nish_uring_set **out, int32_t listener, const struct nish_uring_opts *opts) {
+  struct nish_uring_opts o;
+  if (opts && ut_buf_count) {
+    o = *opts;
+    o.buf_count = ut_buf_count;
+    opts = &o;
+  }
   int32_t r = ut_uring_open_real(out, listener, opts);
   if (r >= 0) ut_last_set = *out;
   return r;
@@ -3192,6 +3201,243 @@ static int viewcap(void) {
 #endif
 }
 
+/* runtime-net.c's floor, which tests/run.js passes to both files when it
+ * builds them with another: a receive of at least this many bytes that finds
+ * its queue empty is read in place. */
+#ifdef NR_VIEW_MIN
+#define NV_FLOOR NR_VIEW_MIN
+#else
+#define NV_FLOOR 256
+#endif
+
+/* A ring listener on 127.0.0.1, or -1 (SKIP in `*skip`) when the kernel or
+ * runtime-net.c makes no ring. */
+static int32_t nv_listen(int *skip) {
+  *skip = 0;
+  int p = nish_uring_probe();
+  if (probe_skips(p)) return *skip = 1, -1;
+  if (p < 0) return -1;
+  static nish_str *host;
+  if (!host && !(host = malloc(sizeof *host + 9))) return fail("malloc"), -1;
+  host->len = 9;
+  memcpy(host->data, "127.0.0.1", 9);
+  int32_t l = nish_tcp_listen_flags(host, 0, 64, 8);
+  if (l < 0) return fail("a ring listener was refused"), -1;
+  if (nish_net_ring_state() != 1 || !ut_last_set) {
+    printf("runtime-net.c made no ring (state %d)\n", nish_net_ring_state());
+    return *skip = 1, -1;
+  }
+  return l;
+}
+
+/* One read of no bytes from `h`: with nothing queued it pumps the set, so
+ * what the kernel has received is a view or copied, and nothing is read. */
+static int nv_pump(int32_t h) {
+  char none[1];
+  nish_array rd = {1, 1, none};
+  return nish_net_read(h, &rd, 0, 0) == 0 ? 0 : fail("a read of no bytes failed");
+}
+
+/* NURING-63 at the floor: receives of 1, 7, 100, 255, 256, 300 and 1,000
+ * bytes, each alone, are read in place exactly when they reach NV_FLOOR and
+ * copied below it; then the sizes that reach it, received one after another
+ * before any read, are all held as views at once and read back in 3-byte
+ * reads across their boundaries, every byte in order. A read on a connection
+ * with views does not pump, so a second connection's read pumps between the
+ * writes, which also keeps the kernel from joining two writes into one
+ * receive. tests/run.js also runs it built with -DNR_VIEW_MIN=1, where every
+ * size is a view. */
+static int smallviews(void) {
+  static const int sizes[] = {1, 7, 100, 255, 256, 300, 1000};
+  enum { NS = sizeof sizes / sizeof sizes[0] };
+  int skip;
+  alarm(60);
+  int32_t l = nv_listen(&skip);
+  if (l < 0) return skip ? SKIP : 1;
+  int fd;
+  int32_t h = nv_accept(l, &fd);
+  if (h < 0) return 1;
+  int fd2;
+  int32_t h2 = nv_accept(l, &fd2);
+  if (h2 < 0) return 1;
+  static uint8_t out[4096];
+  for (int i = 0; i < (int)sizeof out; i++) out[i] = pattern(11, i);
+  for (int i = 0; i < NS; i++) {
+    if (write(fd, out, (size_t)sizes[i]) != sizes[i]) return fail("client write");
+    poll(NULL, 0, 50);
+    if (nv_pump(h) != 0) return 1;
+    uint32_t want = sizes[i] >= NV_FLOOR;
+    if (nv_kept() != want) {
+      fprintf(stderr, "uring-test: a %d-byte receive left %u buffers kept, not %u (floor %d)\n", sizes[i], nv_kept(),
+              want, NV_FLOOR);
+      return fail(want ? "a receive at the floor was copied" : "a receive below the floor was read in place");
+    }
+    if (nv_read(h, out, sizes[i], 3, NULL) != 0) return 1;
+    if (nv_kept() != 0) return fail("a buffer stayed kept once its bytes were all read");
+  }
+  int total = 0;
+  uint32_t views = 0;
+  for (int i = 0; i < NS; i++) {
+    if (sizes[i] < NV_FLOOR) continue;
+    if (write(fd, out + total, (size_t)sizes[i]) != sizes[i]) return fail("client write");
+    total += sizes[i];
+    views++;
+    poll(NULL, 0, 20);
+    if (nv_pump(h2) != 0) return 1;
+  }
+  if (nv_kept() != views) {
+    fprintf(stderr, "uring-test: %u receives in a row left %u buffers kept\n", views, nv_kept());
+    return fail("receives at the floor in a row were not all read in place");
+  }
+  if (nv_read(h, out, total, 3, NULL) != 0) return 1;
+  if (nv_kept() != 0) return fail("a buffer stayed kept once its bytes were all read");
+  printf("smallviews: floor %d, %u views in a row, %d bytes in order\n", NV_FLOOR, views, total);
+  nish_net_close(h);
+  close(fd);
+  nish_net_close(h2);
+  close(fd2);
+  nish_net_close(l);
+  return 0;
+}
+
+#define VN_HELD 4
+#define VN_MORE 8
+
+/* NURING-63 with NURING-61: a set of 8 provided buffers holds 4 as views (a
+ * ring keeps at most half its buffers), and 8 more connections send at once
+ * before the next pump, so the kernel runs out of buffers and parks the recvs
+ * it ends with -ENOBUFS. The views stay held through that pump, each parked
+ * recv is woken and its bytes arrive whole and in order, the views' bytes
+ * read back after, and once every byte is read no buffer is kept. */
+static int viewsnobufs(void) {
+  int skip;
+  alarm(60);
+  ut_buf_count = 8;
+  int32_t l = nv_listen(&skip);
+  if (l < 0) return skip ? SKIP : 1;
+  int fd[VN_HELD + VN_MORE];
+  int32_t h[VN_HELD + VN_MORE];
+  for (int i = 0; i < VN_HELD + VN_MORE; i++)
+    if ((h[i] = nv_accept(l, &fd[i])) < 0) return 1;
+  static uint8_t out[VN_HELD + VN_MORE][1500];
+  for (int i = 0; i < VN_HELD + VN_MORE; i++)
+    for (int j = 0; j < (int)sizeof out[i]; j++) out[i][j] = pattern(i + 1, j);
+  for (int i = 0; i < VN_HELD; i++)
+    if (write(fd[i], out[i], sizeof out[i]) != (ssize_t)sizeof out[i]) return fail("client write");
+  poll(NULL, 0, 50);
+  if (nv_pump(h[0]) != 0) return 1;
+  if (nv_kept() != VN_HELD) return fail("four receives did not take the ring's four keepable buffers");
+  struct nish_uring_stats st;
+  nish_uring_stats(ut_last_set, &st);
+  int64_t nobufs = st.nobufs_rearms + st.parked_rearms;
+  for (int i = VN_HELD; i < VN_HELD + VN_MORE; i++)
+    if (write(fd[i], out[i], sizeof out[i]) != (ssize_t)sizeof out[i]) return fail("client write");
+  poll(NULL, 0, 50);
+  for (int i = VN_HELD; i < VN_HELD + VN_MORE; i++) {
+    if (nv_read(h[i], out[i], (int)sizeof out[i], 7, NULL) != 0) return 1;
+    if (nv_kept() < VN_HELD) return fail("a view was given back before its bytes were read");
+  }
+  nish_uring_stats(ut_last_set, &st);
+  if (st.nobufs_rearms + st.parked_rearms == nobufs) return fail("eight receives on four free buffers never ran dry");
+  if (nv_kept() != VN_HELD) return fail("the copied receives left a buffer kept");
+  for (int i = 0; i < VN_HELD; i++)
+    if (nv_read(h[i], out[i], (int)sizeof out[i], 7, NULL) != 0) return 1;
+  if (nv_kept() != 0) return fail("a buffer stayed kept once its bytes were all read");
+  printf("viewsnobufs: %d views held while the ring ran dry, %lld recvs woken, every byte in order\n", VN_HELD,
+         (long long)(st.nobufs_rearms + st.parked_rearms - nobufs));
+  for (int i = 0; i < VN_HELD + VN_MORE; i++) {
+    nish_net_close(h[i]);
+    close(fd[i]);
+  }
+  nish_net_close(l);
+  return 0;
+}
+
+/* NURING-63 at a hangup: the peer sends 1,000 bytes and 300 more and closes,
+ * all before a read of this connection, so both receives are views (a second
+ * connection's read pumps after each) and the hangup is noted behind them.
+ * Reads bring every byte of the views, in order, and only then 0, which every
+ * later read repeats; no buffer stays kept. */
+static int viewshup(void) {
+  int skip;
+  alarm(60);
+  int32_t l = nv_listen(&skip);
+  if (l < 0) return skip ? SKIP : 1;
+  int fd;
+  int32_t h = nv_accept(l, &fd);
+  if (h < 0) return 1;
+  int fd2;
+  int32_t h2 = nv_accept(l, &fd2);
+  if (h2 < 0) return 1;
+  static uint8_t out[1300];
+  for (int i = 0; i < (int)sizeof out; i++) out[i] = pattern(13, i);
+  if (write(fd, out, 1000) != 1000) return fail("client write");
+  poll(NULL, 0, 20);
+  if (nv_pump(h2) != 0) return 1;
+  if (write(fd, out + 1000, 300) != 300) return fail("client write");
+  poll(NULL, 0, 20);
+  if (nv_pump(h2) != 0) return 1;
+  close(fd);
+  poll(NULL, 0, 50);
+  if (nv_pump(h2) != 0) return 1;
+  if (nv_kept() != 2) return fail("the receives before the hangup were not read in place");
+  if (nv_read(h, out, (int)sizeof out, 7, NULL) != 0) return 1;
+  static char in[16];
+  nish_array rd = {sizeof in, sizeof in, in};
+  for (int i = 0; i < 2; i++)
+    if (nish_net_read(h, &rd, 0, sizeof in) != 0) return fail("a read after the views' bytes did not answer 0");
+  if (nv_kept() != 0) return fail("a buffer stayed kept past the hangup");
+  printf("viewshup: 2 views read after the hangup, then 0\n");
+  nish_net_close(h);
+  nish_net_close(h2);
+  close(fd2);
+  nish_net_close(l);
+  return 0;
+}
+
+#define VO_CONNS 6
+
+/* NURING-63's view cap across connections, under -DNR_VIEWS=4: six
+ * connections each receive 1,000 bytes before one pump. The first four take
+ * the set's four views; the two past the cap are copied, and every
+ * connection's bytes come back whole and in order, with never more than four
+ * buffers kept. */
+static int viewsover(void) {
+#ifndef NR_VIEWS
+  printf("viewsover needs runtime-net.c and this file built with -DNR_VIEWS=4\n");
+  return SKIP;
+#else
+  int skip;
+  alarm(60);
+  int32_t l = nv_listen(&skip);
+  if (l < 0) return skip ? SKIP : 1;
+  int fd[VO_CONNS];
+  int32_t h[VO_CONNS];
+  for (int i = 0; i < VO_CONNS; i++)
+    if ((h[i] = nv_accept(l, &fd[i])) < 0) return 1;
+  static uint8_t out[VO_CONNS][1000];
+  for (int i = 0; i < VO_CONNS; i++) {
+    for (int j = 0; j < (int)sizeof out[i]; j++) out[i][j] = pattern(i + 21, j);
+    if (write(fd[i], out[i], sizeof out[i]) != (ssize_t)sizeof out[i]) return fail("client write");
+  }
+  poll(NULL, 0, 50);
+  if (nv_pump(h[0]) != 0) return 1;
+  if (nv_kept() != NR_VIEWS) return fail("six receives did not fill the set's four views");
+  for (int i = VO_CONNS - 1; i >= 0; i--) {
+    if (nv_read(h[i], out[i], (int)sizeof out[i], 7, NULL) != 0) return 1;
+    if (nv_kept() > NR_VIEWS) return fail("a set read more receives in place than NR_VIEWS");
+  }
+  if (nv_kept() != 0) return fail("a buffer stayed kept once its bytes were all read");
+  printf("viewsover: %d views, %d receives past them copied, every byte in order\n", NR_VIEWS, VO_CONNS - NR_VIEWS);
+  for (int i = 0; i < VO_CONNS; i++) {
+    nish_net_close(h[i]);
+    close(fd[i]);
+  }
+  nish_net_close(l);
+  return 0;
+#endif
+}
+
 /* NURING-45 under `pollWaitBatch`: a ring listener whose ring has no
  * EXT_ARG cannot take the direct wait (`nish_uring_wait_direct` answers
  * -EOPNOTSUPP), so nr_batch waits out its window in poll(2) slices of an
@@ -3671,6 +3917,10 @@ int main(int argc, char **argv) {
   if (strcmp(argv[1], "batchcap") == 0) return batchcap();
   if (strcmp(argv[1], "idlesleep") == 0) return idlesleep();
   if (strcmp(argv[1], "viewcap") == 0) return viewcap();
+  if (strcmp(argv[1], "smallviews") == 0) return smallviews();
+  if (strcmp(argv[1], "viewsnobufs") == 0) return viewsnobufs();
+  if (strcmp(argv[1], "viewshup") == 0) return viewshup();
+  if (strcmp(argv[1], "viewsover") == 0) return viewsover();
   static const struct mode modes[] = {
       {"beyond", {0, 8, 0, 0, 0, 0, 0}, 3000, 1024, 0, 64, 0, 0, 0},
       {"bound", {8, 1, 0, 0, 0, 0, 0}, 50, 0, 1, 64, 0, 0, 0},

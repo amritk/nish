@@ -76,7 +76,7 @@
     "test": "node tests/run.js",
     "size-report": "build/nish examples/add.ts -o build/add.ll && bash scripts/size-report.sh build/add.ll examples/main.c",
     "smoke": "bash scripts/smoke.sh",
-    "check": "tsc -p tsconfig.json",
+    "check": "tsc -p tsconfig.json && tsc -p tsconfig.wasm32.json",
     "test:update": "UPDATE_GOLDENS=1 node tests/run.js",
     "test:diff": "node tests/differential/run.js",
     "test:nish": "bash scripts/nish-harness.sh tests/nish/run.ts build/nish-runner",
