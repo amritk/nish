@@ -401,7 +401,13 @@ const jsonIsFieldAssignment = (node: Node): boolean =>
   node.children[0].children[0].kind === NodeKind.This
 
 /** An optional field whose constructor's assignment is not a default: the words after the detail are NL2883's. */
-const jsonBadDefault = (ctx: CheckContext, info: StructInfo, field: FieldInfo, node: Node, detail: string): void => {
+const jsonBadDefault = (
+  ctx: CheckContext,
+  info: StructInfo,
+  field: FieldInfo,
+  node: Node,
+  detail: string
+): void => {
   ctx.error(
     node,
     `\`${info.name}.${JSON_OPTIONS}\` makes \`${field.name}\` optional, and its constructor ${detail}: ` +
@@ -460,9 +466,15 @@ const JSON_NOT_DEFAULT: string = "-"
  */
 const jsonDefaultProblem = (ctx: CheckContext, type: i32, value: Node, path: string[]): string => {
   if (value.kind === NodeKind.Array) {
-    return value.children.length === 0 && ctx.table.isArray(type) && !ctx.table.isNullable(type) ? "" : JSON_NOT_DEFAULT
+    return value.children.length === 0 && ctx.table.isArray(type) && !ctx.table.isNullable(type)
+      ? ""
+      : JSON_NOT_DEFAULT
   }
-  if (value.kind !== NodeKind.New || value.children[2].children.length > 0 || value.children[0].kind !== NodeKind.Ident) {
+  if (
+    value.kind !== NodeKind.New ||
+    value.children[2].children.length > 0 ||
+    value.children[0].kind !== NodeKind.Ident
+  ) {
     return JSON_NOT_DEFAULT
   }
   if (value.children[0].text === "Map") {
@@ -490,7 +502,14 @@ const jsonResetProblem = (ctx: CheckContext, cls: StructInfo, path: string[]): s
       return `a new \`${cls.name}\` builds another`
     }
   }
-  if (cls.kind !== STRUCT_CLASS || cls.instance !== null || cls.handle || cls.layout || cls.jsonRaw || cls.atomic) {
+  if (
+    cls.kind !== STRUCT_CLASS ||
+    cls.instance !== null ||
+    cls.handle ||
+    cls.layout ||
+    cls.jsonRaw ||
+    cls.atomic
+  ) {
     return `\`${cls.name}\` is not a plain class`
   }
   const ctor: FunctionSig | null = cls.ctor
@@ -792,7 +811,10 @@ const jsonUnknownValue = (value: Node): i32 => {
     return JSON_UNKNOWN_DECODER
   }
   const text = jsonStringLiteral(value)
-  return text === "ignore" ? JSON_UNKNOWN_IGNORE : text === "error" ? JSON_UNKNOWN_ERROR : JSON_UNKNOWN_DECODER
+  if (text === "ignore") {
+    return JSON_UNKNOWN_IGNORE
+  }
+  return text === "error" ? JSON_UNKNOWN_ERROR : JSON_UNKNOWN_DECODER
 }
 
 /**
@@ -808,7 +830,12 @@ export const jsonUnknownPolicy = (info: StructInfo): i32 => {
     return JSON_UNKNOWN_DECODER
   }
   for (const prop of decl.children[2].children) {
-    if (prop.kind === NodeKind.Property && (prop.flags & FLAG_COMPUTED) === 0 && prop.text === "unknown" && prop.children.length > 0) {
+    if (
+      prop.kind === NodeKind.Property &&
+      (prop.flags & FLAG_COMPUTED) === 0 &&
+      prop.text === "unknown" &&
+      prop.children.length > 0
+    ) {
       return jsonUnknownValue(prop.children[0])
     }
   }
@@ -820,7 +847,7 @@ const jsonUnknownMisuse = (ctx: CheckContext, info: StructInfo, node: Node, deta
   ctx.error(
     node,
     `\`${info.name}.${JSON_OPTIONS}\`'s \`unknown\` ${detail}: \`unknown\` is \`"ignore"\`, which skips a key the class ` +
-      "does not declare, or `\"error\"`, which refuses it, and a class whose `rest` keeps those keys takes neither"
+      'does not declare, or `"error"`, which refuses it, and a class whose `rest` keeps those keys takes neither'
   )
 }
 
@@ -967,7 +994,7 @@ export const checkJsonOptions = (ctx: CheckContext, info: StructInfo): void => {
       jsonReadRest(ctx, info, prop.children[0])
     } else if (option === "unknown") {
       if (jsonUnknownValue(prop.children[0]) === JSON_UNKNOWN_DECODER) {
-        jsonUnknownMisuse(ctx, info, prop.children[0], "is not `\"ignore\"` or `\"error\"`")
+        jsonUnknownMisuse(ctx, info, prop.children[0], 'is not `"ignore"` or `"error"`')
       }
     } else {
       jsonReadPresence(ctx, info, prop.children[0])

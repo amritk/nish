@@ -8933,7 +8933,7 @@ export const main = (): i32 => {
 ```
 
 ```log
-`User.json` has no option `renames`: typed JSON's options are `rename` and `optional`, and `presence`, `tag`, `unwrap`, `ref` and `rest`
+`User.json` has no option `renames`: typed JSON's options are `rename` and `optional`, and `presence`, `tag`, `unwrap`, `ref`, `rest` and `unknown`
 ```
 
 ## NL2495
