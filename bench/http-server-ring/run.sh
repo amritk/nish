@@ -50,9 +50,11 @@
 # server already runs with NISH_URING_STATS=1 and is signalled at both edges
 # of the window, by loadgen -s) nobufs_s, the -ENOBUFS completions a second
 # over the window, and parked_peak, the longest its parked FIFO grew since
-# the server started (docs/security/net-uring.md, NURING-61), and by_submit,
-# by_wait, by_taskrun, by_overflow and by_wake, the enters the window made for
-# each cause (the summary prints each per request). The epoll
+# the server started (docs/security/net-uring.md, NURING-61), pool_new_win,
+# the 8 KiB send records the window allocated (the stats line's pool_new at
+# its two edges; NURING-41, NURING-70), and by_submit, by_wait, by_taskrun,
+# by_overflow and by_wake, the enters the window made for each cause (the
+# summary prints each per request, and pool_new per 1,000 answers). The epoll
 # designs are not signalled: SIGUSR1 would end them.
 #
 # The load is loadgen.c here, a copy of bench/fd-limit/loadgen.c that sends
@@ -331,8 +333,8 @@ stop() {
   wait "$pid" 2>/dev/null || true
   pid=""
 }
-# The two `uring-stats` lines loadgen -U asked for, as nobufs_s and
-# parked_peak, and the two `uring-enters` lines as the window's enters by
+# The two `uring-stats` lines loadgen -U asked for, as nobufs_s,
+# parked_peak and pool_new_win, and the two `uring-enters` lines as the window's enters by
 # cause (by_submit, by_wait, by_taskrun, by_overflow, by_wake); n/a where the
 # server printed fewer or lacks the field.
 uring_fields() {
@@ -350,7 +352,9 @@ uring_fields() {
     const en = require("fs").readFileSync(process.argv[1], "utf8").split("\n").filter((l) => l.startsWith("uring-enters signal"))
     const [c, d] = [kv(en[0]), kv(en[1])]
     const by = ["submit", "wait", "taskrun", "overflow", "wake"].map((k) => `by_${k}=${c[k] !== undefined && d[k] !== undefined ? d[k] - c[k] : "n/a"}`)
-    process.stdout.write(`nobufs_s=${nb} parked_peak=${b.parked_peak ?? "n/a"} ${by.join(" ")}`)
+    // The send records the window allocated (pool_new is a running count).
+    const pn = a.pool_new !== undefined && b.pool_new !== undefined ? b.pool_new - a.pool_new : "n/a"
+    process.stdout.write(`nobufs_s=${nb} parked_peak=${b.parked_peak ?? "n/a"} pool_new_win=${pn} ${by.join(" ")}`)
   ' "$out/server.log" "$seconds"
 }
 
@@ -592,6 +596,14 @@ for (const rate of rates) {
     if (!rs.some((r) => r.by_submit !== undefined)) continue
     const per = (k) => median(rs.map((r) => Number(r[k]) / Number(r.answered)))
     console.log(`enters_by ${d}: ${["submit", "wait", "taskrun", "overflow", "wake"].map((k) => `${k} ${per("by_" + k).toFixed(4)}`).join(", ")} per request`)
+  }
+  // With --uring-stats, the send records each design's window allocated:
+  // the median over rounds (lowest to highest), and per 1,000 answers.
+  for (const [d, rs] of Object.entries(by)) {
+    const xs = rs.map((r) => Number(r.pool_new_win)).filter(Number.isFinite)
+    if (xs.length === 0) continue
+    const k = median(rs.map((r) => (Number(r.pool_new_win) * 1000) / Number(r.answered)).filter(Number.isFinite))
+    console.log(`pool_new ${d}: ${median(xs)} (${Math.min(...xs)}..${Math.max(...xs)}) in the window, ${k.toFixed(3)} per 1,000 answers`)
   }
   // The spread over rounds of each design's user and sys µs per request,
   // lowest to highest: what one round can move by on its own.
