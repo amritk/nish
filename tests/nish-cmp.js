@@ -32564,6 +32564,31 @@ const DECLARED = [
     changelog: "one instantiation per reference set",
     why: "a function reference passed to a function-typed parameter instantiates the callee once per reference set as <callee>$fn.ref.<n>, taking the set's dispatcher value as a parameter, where the reference instantiated it once per call site through a forwarding arrow",
   })),
+  // #1406 (WP61): a tagged union's read-ahead offset travels from unionTag to enterUnion as a value, so JsonDecoder loses unionStart and unionReread and is 32 bytes again.
+  ...[
+    ["bench/par-json-lines.ts", "json-typed.ll"],
+    ["bench/par-json-lines.ts", "par-json-lines.h"],
+    ["bench/par-json-lines.ts", "par-json-lines.ll"],
+    ["bench/wasm-host-json/main.ts", "main.h"],
+    ["docs/cookbook/json-kind-union.ts", "json-kind-union.ll"],
+    ["docs/cookbook/json-kind-union.ts", "json-typed.ll"],
+    ["tests/link/json_kind_union/main.ts", "json-typed.ll"],
+    ["tests/link/json_kind_union/main.ts", "main.ll"],
+    ["tests/link/json_ref/main.ts", "main.h"],
+    ["tests/link/json_rest/main.ts", "json-typed.ll"],
+    ["tests/link/json_rest/main.ts", "main.h"],
+    ["tests/link/json_rest/main.ts", "main.ll"],
+    ["tests/link/par_json_decode/main.ts", "main.h"],
+    ["tests/link/par_json_lines/main.ts", "json-typed.ll"],
+    ["tests/link/par_json_lines/main.ts", "main.h"],
+    ["tests/link/par_json_lines/main.ts", "main.ll"],
+    ["tests/link/thread_task_json_decode/main.ts", "main.h"],
+  ].map(([program, file]) => ({
+    program,
+    file,
+    changelog: "tagged-union state",
+    why: "JsonDecoder drops its two trailing i32 fields, unionStart and unionReread, so it is 32 bytes where the reference lays it out in 40: unionTag answers the read-ahead offset as an i32 and enterUnion takes it, every module that lays out or declares the decoder moves, and a C header loses the two fields",
+  })),
 ]
 
 /**
