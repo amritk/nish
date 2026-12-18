@@ -32532,6 +32532,11 @@ const DECLARED = [
     ["tests/link/net_http_server_h2c_lazy_refused/main.ts", "peers.ll"],
     ["tests/link/net_http_server_h2c_lazy_refused/main.ts", "rig.ll"],
     ["tests/link/net_http_server_h2c_lazy_refused/main.ts", "taken.ll"],
+    ["tests/link/net_http_server_h2c_lazy_reuse/main.ts", "handler.ll"],
+    ["tests/link/net_http_server_h2c_lazy_reuse/main.ts", "main.ll"],
+    ["tests/link/net_http_server_h2c_lazy_reuse/main.ts", "peers.ll"],
+    ["tests/link/net_http_server_h2c_lazy_reuse/main.ts", "rig.ll"],
+    ["tests/link/net_http_server_h2c_lazy_reuse/main.ts", "taken.ll"],
   ].map(([program, file]) => ({
     program,
     file,
