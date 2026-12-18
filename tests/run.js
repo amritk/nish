@@ -36002,7 +36002,7 @@ if (dealtHere("releaseChecks")) {
      * Type-check `files` against the ambient declarations with a project of their
      * own: `tsc -p` on the config written here, in this process (tests/typecheck.js).
      */
-    const typeCheck = (name, files, fallthrough = false) => {
+    const typeCheck = (name, files, fallthrough = false, options = {}) => {
       const config = path.join(ambientDir, `tsconfig.${name}.json`)
       fs.writeFileSync(
         config,
@@ -36019,6 +36019,7 @@ if (dealtHere("releaseChecks")) {
             noUnusedLocals: false,
             noUnusedParameters: false,
             ...(fallthrough ? { noFallthroughCasesInSwitch: false } : {}),
+            ...options,
           },
           include: [],
           files: [declarations, ...files],
@@ -36257,11 +36258,20 @@ if (dealtHere("releaseChecks")) {
         .filter((f) => f.endsWith(".ts"))
         .map((f) => path.join(root, "tests", "nish", f)),
     ]
-    const library = typeCheck("library", libraryModules)
+    // The wasm32 twins are typed as `npm run check` types them
+    // (tsconfig.wasm32.json): a project of their own whose `nish/` imports find
+    // the twin first, because a twin imports its siblings by `nish/` path and
+    // their native modules have other types (#3368).
+    const isTwin = (f) => f.endsWith(".wasm32.ts")
+    const twinModules = libraryModules.filter(isTwin)
+    const library = typeCheck("library", libraryModules.filter((f) => !isTwin(f)))
+    const twins = typeCheck("library-wasm32", twinModules, false, {
+      paths: { "nish/*": [path.join(root, "std/*.wasm32"), path.join(root, "std/*")] },
+    })
     check(
-      `tsc accepts std/ and the harnesses written on it against the ambient declarations (${libraryModules.length} modules)`,
-      library.ok,
-      library.output
+      `tsc accepts std/ and the harnesses written on it against the ambient declarations (${libraryModules.length} modules, the ${twinModules.length} wasm32 twins against their twins)`,
+      library.ok && twins.ok && twinModules.length > 0,
+      library.output + twins.output
     )
   }
 
@@ -54284,6 +54294,7 @@ if (!only || "std_relative_import".includes(only) || "std-relative-copy".include
   const read = (f) => fs.readFileSync(path.join(caseDir, f), "utf8").trim()
   const args = read("args").split(/\s+/).filter(Boolean)
   const compile = (extra) =>
+    // strict: the check is the copied package's strict refusal, which the case's expected.err pins
     spawnSync(
       path.join(copy, "bin", "nish"),
       [path.join(caseDir, "main.ts"), "-o", path.join(copy, "out"), ...extra, ...args],
@@ -54303,6 +54314,7 @@ if (!only || "std_relative_import".includes(only) || "std-relative-copy".include
       `exit ${refused.status} and ${json.status}\n${refused.stderr}\n--- expected\n${read("expected.json")}\n` +
       `--- actual\n${got}`
   )
+  fs.rmSync(copy, { recursive: true, force: true })
 }
 
 // The GNU build-id note (scripts/build.sh, `--build-id=sha1`): what perf, gdb
