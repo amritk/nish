@@ -2194,6 +2194,24 @@ lines and a ranking, each per request:
   highest self cost, each named by the file that defines it, with what was
   inlined into it counted in.
 
+Three more lines and a ranking follow, each per request, from the same two
+runs' simulated cache:
+
+- `process-miss`: the whole process's D1 read and write misses and LL read and
+  write misses (callgrind's `D1mr`, `D1mw`, `DLmr` and `DLmw`), printed as
+  `D1r x D1w x LLr x LLw x`; instruction fetch misses are left out;
+- `runtime-miss`: the same four for the self cost of the functions the
+  `runtime` line lists, callees' misses not counted;
+- `top-miss N`: the `--top` functions of the whole process with the most self
+  LL misses (`DLmr + DLmw`), each as `file:function LL x (LLr x LLw x)`.
+
+The first line names the D1 and LL caches callgrind modelled. `--LL` and
+`--D1` take valgrind's `size,assoc,line_size` in bytes and size the modelled
+cache (`--LL 1048576,16,64` is a 1 MiB, 16-way last level with 64-byte lines);
+left out, valgrind models the host's. Callgrind models no hardware prefetcher,
+so a miss here is a line the model did not hold, which a CPU's prefetcher may
+have fetched early: a count, not a stall measured on a CPU.
+
 `--cpu LEVEL` builds the server for that x86-64 level (`nish --cpu`).
 
 Callgrind runs with `--cache-sim=yes --branch-sim=yes`, and each line also

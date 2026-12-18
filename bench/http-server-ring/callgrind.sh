@@ -35,6 +35,20 @@
 #             cost, each as `file:function Ir`, where file is the one that
 #             defines the function and the cost counts what was inlined into
 #             it: the user-space ranking a cost plan works down.
+# and then the simulated cache misses, each per request:
+#   process-miss  the whole process's D1 read and write misses and LL read
+#             and write misses (callgrind's D1mr, D1mw, DLmr and DLmw), as
+#             `D1r x D1w x LLr x LLw x`; instruction fetches are left out;
+#   runtime-miss  the same four, for the self cost of the functions the
+#             `runtime` line lists (callees' misses not counted);
+#   top-miss  the --top functions of the whole process by self LL misses
+#             (DLmr + DLmw), each as `file:function LL x (LLr x LLw x)`.
+# The first line names the D1 and LL caches callgrind modelled. --LL and --D1
+# take valgrind's `size,assoc,line_size` (bytes) and size the modelled cache,
+# --LL 1048576,16,64 for a 1 MiB, 16-way last level; left out, valgrind
+# models the host's. Callgrind models no hardware prefetcher, so a miss here
+# is a line the model did not hold, which a CPU's prefetcher may have fetched
+# early: a count, not a stall measured on a CPU.
 # Callgrind runs with --cache-sim=yes --branch-sim=yes, and each line also
 # gives callgrind's cycle estimate, Ir + 10 x (L1 misses + mispredicted
 # branches) + 100 x LL misses: a model of a cache and a predictor, not a
@@ -54,6 +68,8 @@ n2=22000
 cpu=""
 top=15
 resp_body=""
+ll=""
+d1=""
 out="${TMPDIR:-/tmp}/http-server-ring-callgrind"
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -65,8 +81,10 @@ while [ $# -gt 0 ]; do
   --cpu) cpu="$2"; shift ;;
   --top) top="$2"; shift ;;
   --resp-body) resp_body="$2"; shift ;;
+  --LL) ll="$2"; shift ;;
+  --D1) d1="$2"; shift ;;
   *)
-    echo "usage: callgrind.sh [--compiler nish] [--conns C] [--n1 N] [--n2 N] [--cpu LEVEL] [--top N] [--resp-body N] [--out DIR]" >&2
+    echo "usage: callgrind.sh [--compiler nish] [--conns C] [--n1 N] [--n2 N] [--cpu LEVEL] [--top N] [--resp-body N] [--LL size,assoc,line] [--D1 size,assoc,line] [--out DIR]" >&2
     exit 2
     ;;
   esac
@@ -85,7 +103,9 @@ nish_allow_panics "${compiler[@]}"
 # shellcheck disable=SC2154 # nish_allow_panics sets allow_panics
 "${compiler[@]}" ${allow_panics[@]+"${allow_panics[@]}"} ${cpu:+--cpu "$cpu"} -g "$root/bench/http-server-ring/server.ts" --link "$out/server" >/dev/null 2>&1
 
-port=$((20000 + RANDOM % 20000))
+# Below Linux's default ephemeral range (32768-60999), where the load
+# generator's own connections can already hold the port (listen -98).
+port=$((20000 + RANDOM % 12000))
 pid=""
 cleanup() { if [ -n "$pid" ]; then kill "$pid" 2>/dev/null || true; fi; }
 trap cleanup EXIT
@@ -94,7 +114,7 @@ trap cleanup EXIT
 start() {
   port=$((port + 1))
   if [ -n "$1" ]; then
-    valgrind --tool=callgrind --cache-sim=yes --branch-sim=yes --callgrind-out-file="$1" "$out/server" "$port" $((conns + 1024)) 1 ${resp_body:+1 0 "$resp_body"} >"$out/server.log" 2>&1 &
+    valgrind --tool=callgrind --cache-sim=yes --branch-sim=yes ${ll:+--LL="$ll"} ${d1:+--D1="$d1"} --callgrind-out-file="$1" "$out/server" "$port" $((conns + 1024)) 1 ${resp_body:+1 0 "$resp_body"} >"$out/server.log" 2>&1 &
   else
     "$out/server" "$port" $((conns + 1024)) 1 ${resp_body:+1 0 "$resp_body"} >"$out/server.log" 2>&1 &
   fi
@@ -162,6 +182,7 @@ const read = (path) => {
     return names.get(key)
   }
   let events = []
+  const caches = []
   let total = null
   let fl = ""
   let file = ""
@@ -215,7 +236,8 @@ const read = (path) => {
       else if (k === "calls") inCall = true
       continue
     }
-    if (line.startsWith("events:")) events = line.slice(7).trim().split(/\s+/)
+    if (/^desc: (D1|LL) cache:/.test(line)) caches.push(line.slice(6).replace(/\s+/g, " "))
+    else if (line.startsWith("events:")) events = line.slice(7).trim().split(/\s+/)
     else if (line.startsWith("summary:") || line.startsWith("totals:")) total = line.split(":")[1].trim().split(/\s+/).map(Number)
   }
   // A call whose callee callgrind gives no file for is to the runtime when the
@@ -223,7 +245,7 @@ const read = (path) => {
   for (const k of self.keys()) defined.add(k.slice(k.indexOf(":") + 1))
   for (const k of [...out.keys()]) if (defined.has(k)) out.delete(k)
   for (const [k, ob] of objs) if (out.has(k)) out.set(`${k} [${ob}]`, out.get(k)), out.delete(k)
-  return { events, total, self, out, alloc, every }
+  return { events, caches, total, self, out, alloc, every }
 }
 const lo = read(f1)
 const hi = read(f2)
@@ -240,7 +262,7 @@ const sum = (vs) => vs.reduce((s, v) => s.map((x, i) => x + v[i]), zero)
 const rows = (l, h) =>
   [...new Set([...l.keys(), ...h.keys()])].map((k) => [k, diff(l.get(k), h.get(k) ?? zero)]).sort((x, y) => y[1][0] - x[1][0])
 const show = (label, v) => console.log(`${label} ${at(v, "Ir").toFixed(1)} cycles~ ${cycles(v).toFixed(1)}`)
-console.log(`# N1 ${n1}, N2 ${n2}, ${conns} connections; per request: Ir, then callgrind's cycle estimate`)
+console.log(`# N1 ${n1}, N2 ${n2}, ${conns} connections; per request: Ir, then callgrind's cycle estimate; ${hi.caches.join("; ")}`)
 show("process", diff(lo.total, hi.total))
 const self = rows(lo.self, hi.self)
 for (const [k, v] of self) if (Math.abs(v[0]) >= 0.5) console.log(`  ${k} ${v[0].toFixed(1)}`)
@@ -253,5 +275,14 @@ const allocs = rows(lo.alloc, hi.alloc)
 for (const [k, v] of allocs) console.log(`  ${k} ${v[0].toFixed(1)}`)
 show("malloc+free", sum(allocs.map((r) => r[1])))
 console.log(`top ${top}`)
-for (const [k, v] of rows(lo.every, hi.every).slice(0, Number(top))) console.log(`  ${k} ${v[0].toFixed(1)}`)
+const every = rows(lo.every, hi.every)
+for (const [k, v] of every.slice(0, Number(top))) console.log(`  ${k} ${v[0].toFixed(1)}`)
+const misses = (label, v) =>
+  console.log(`${label} D1r ${at(v, "D1mr").toFixed(2)} D1w ${at(v, "D1mw").toFixed(2)} LLr ${at(v, "DLmr").toFixed(2)} LLw ${at(v, "DLmw").toFixed(2)}`)
+misses("process-miss", diff(lo.total, hi.total))
+misses("runtime-miss", rt)
+const ll = (v) => at(v, "DLmr") + at(v, "DLmw")
+console.log(`top-miss ${top}`)
+for (const [k, v] of [...every].sort((x, y) => ll(y[1]) - ll(x[1])).slice(0, Number(top)))
+  console.log(`  ${k} LL ${ll(v).toFixed(2)} (LLr ${at(v, "DLmr").toFixed(2)} LLw ${at(v, "DLmw").toFixed(2)})`)
 EOF

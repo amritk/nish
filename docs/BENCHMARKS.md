@@ -6699,6 +6699,89 @@ bash bench/http-server-ring/run.sh --rounds 12 --conns 10000 --rates 20000 \
 
 `run.sh` printed ring against ref as srv_us −1.0%, user_us −0.5%, sys_us −0.6%, p99 −1.4%, and the band (ring against ring-copy) as srv_us 0.7%, user_us 2.4%, sys_us −0.6%, p99 2.7%. Only srv_us moves past its band, by medians whose ranges overlap; the instructions R removes are about 3% of the process's, and most of a request's time here is the kernel's.
 
+## The cache misses of a keep-alive request
+
+Where a keep-alive request on `bench/http-server-ring` misses the cache, and how much of that is the ring runtime's own structures. The figures come from `bench/http-server-ring/callgrind.sh`'s `process-miss`, `runtime-miss` and `top-miss` lines. These are **callgrind's simulated cache, not a hardware count**:
+
+- a 48 KiB 12-way D1 (callgrind's default for this host);
+- a 1 MiB 16-way LL (`--LL 1048576,16,64`), the size of one core's L2 on the Xeon 8260 rig;
+- no hardware prefetcher, so a sequential copy that a real core would prefetch counts every line it touches.
+
+The rig itself was not reachable, so no hardware counter backs these figures. The machine is a 4-vCPU cloud container reporting "Intel(R) Xeon(R) Processor @ 2.10GHz", with valgrind 3.22.0, on 2026-12-18. The server is `e2326f82`'s runtime and `std/`; the pull request that added this section changes neither. The bench code is this section's commit, the squash commit of that pull request. Its `callgrind.sh` differs from the one these runs used in one code line and the two-line comment above it: it now picks its port below the ephemeral range (one 18,000-connection attempt failed with `listen failed: -98`).
+
+Each figure is per request: the count after `--n2` requests less the count after `--n1`, from two separate server runs, divided by their difference. The A-vs-A band comes from running every point twice, a and b. The four servers are byte-identical (sha256 `30ba2e62b88d9acb74b0ede368e63d0e2a04793b4f6e7b017c9dc5e5aee2a084`):
+
+```bash
+bash bench/http-server-ring/callgrind.sh --conns 10000 --n1 20000 --n2 60000 --LL 1048576,16,64 --top 25 --out "$TMPDIR/cg-10000-a"
+```
+
+The other runs use `cg-10000-b`, `cg-18000-a` and `cg-18000-b`. 50,000 connections could not run here. The container's hard limit on open files is 20,000, so the load generator stops with `reqs: connect: Too many open files`, and 18,000 is the second point instead. The 50,000-connection point is left as a step for the owner's Xeon 8260 rig, where the descriptor limit allows it.
+
+### The process and the runtime
+
+| run | process Ir | process D1 r / w | process LL r / w | runtime D1 r / w | runtime LL r / w |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 10,000 a | 9,787.5 | 52.75 / 21.67 | 35.76 / 12.27 | 7.85 / 3.08 | 4.58 / 1.11 |
+| 10,000 b | 9,794.0 | 52.41 / 21.68 | 35.38 / 12.32 | 7.86 / 3.09 | 4.54 / 1.12 |
+| 18,000 a | 9,843.6 | 57.74 / 21.41 | 39.30 / 12.19 | 7.87 / 2.80 | 4.62 / 1.14 |
+| 18,000 b | 9,986.8 | 57.49 / 21.46 | 40.41 / 13.08 | 7.83 / 2.75 | 4.66 / 1.47 |
+
+The runtime columns count misses in the functions `runtime-net.c` and `runtime-uring.c` define. The `memcpy` calls they make are not counted there, because callgrind books those to libc.
+
+The process's LL misses are 48.03 and 47.70 a request at 10,000 connections, a band of 0.33. At 18,000 they are 51.49 and 53.49, a band of 2.00. Between the two points the process's LL read misses rise by 3.5 to 5.0, more than either band. Most of that rise is outside the runtime: `HttpServer.turnWith` goes from 7.25 and 6.96 to 10.38 and 10.56 LL misses a request.
+
+The rest of the 10,000-connection `top-miss` list, run a, is:
+
+| function | LL a request |
+| --- | ---: |
+| `Http1Connection.nextRequest` | 8.92 |
+| `Http1Connection.respond` | 7.18 |
+| `__memcpy_avx_unaligned_erms` | 6.75 |
+| `Http1Server.attach` | 3.84 |
+| `runtime-net.c:nr_pump` | 3.51 |
+
+### The runtime's misses by structure
+
+The LL misses of the runtime's own lines, plus those of the `memcpy` calls the runtime makes, each assigned to the structure the line touches. These are per request, read / write:
+
+| structure | 10,000 a | 10,000 b | 18,000 a | 18,000 b | band at 10,000 | band at 18,000 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `nr_conn` | 2.33 / 0.64 | 2.30 / 0.65 | 2.37 / 0.66 | 2.38 / 0.66 | 0.02 | 0.01 |
+| receive queue (`rbuf`) | 1.49 / 1.46 | 1.48 / 1.49 | 1.50 / 1.50 | 1.50 / 1.55 | 0.02 | 0.05 |
+| send record (`ur_send`) | 0.86 / 1.01 | 0.86 / 1.02 | 0.77 / 0.80 | 0.83 / 0.86 | 0.02 | 0.12 |
+| ring buffer (`bufs`) | 1.00 / 0.03 | 1.00 / 0.03 | 1.00 / 0.03 | 1.00 / 0.03 | 0.00 | 0.00 |
+| `ur_slot` | 0.76 / 0.02 | 0.75 / 0.02 | 0.81 / 0.05 | 0.81 / 0.05 | 0.00 | 0.00 |
+| completion queue (`cqes`) | 0.51 / 0.00 | 0.49 / 0.00 | 0.50 / 0.00 | 0.48 / 0.00 | 0.01 | 0.02 |
+| other runtime lines | 0.13 / 0.28 | 0.13 / 0.29 | 0.16 / 0.22 | 0.16 / 0.55 | 0.01 | 0.33 |
+| all (r + w) | 10.51 | 10.53 | 10.38 | 10.86 | 0.02 | 0.48 |
+
+Each band is the difference between the twins' r + w totals.
+
+The runtime's share is 20 to 22% of the process's LL misses in every run. `nr_conn` and the receive queue together are 56 to 58% of the runtime's share. At 18,000 the runtime's total stays inside its 18,000 band (10.38 and 10.86 against 10.51 and 10.53). Under it, `nr_conn`, the receive queue and `ur_slot` each gain 0.03 to 0.10 a request, past their 10,000 bands, and the send record loses 0.18 to 0.31, past its 0.12 band at 18,000; all of these are small beside the 3.5 to 5.0 rise in the process's read misses.
+
+How each line is assigned, with run a at 10,000 connections as the example (LL read / write a request):
+
+- **`nr_conn`**:
+  - the first touch of a connection's record in a request: `runtime-net.c` 1911 (`if (!c->open)`, 0.75 r), 1787 (0.62 r), 1924 (0.38 r), 1836 (0.15 r), 1918, 1926 and 2435 (0.13 r each);
+  - 1755, a ready-list unlink that writes a neighbour's `prev` (0.64 w);
+  - also 1615, 1776 and 2254.
+- **Receive queue**:
+  - the reads of the `memcpy` out of `rbuf` called from `nish_net_read` (`runtime-net.c` 2258, 1.49 r);
+  - the writes of the `memcpy` into `rbuf` called from `nr_pump` (1941, 1.35 w);
+  - 1618, the store of a drained queue into the set's cache (0.11 w).
+- **Send record**:
+  - `runtime-uring.c` 1287 (`q->in_flight`, 0.46 r), 1336 (the free-list pop, 0.29 r), 1441 (the `q->next` read, 0.12 r);
+  - 1418 and 2135;
+  - the writes of the `memcpy` into the record called from `nr_send` (0.99 w).
+- **Ring buffer**:
+  - the reads of `nr_pump`'s `memcpy` (1941), whose source is `r->bufs` (1.00 r);
+  - 828, the buffer-ring entry the buffer is handed back through (0.03 w).
+- **`ur_slot`**: `runtime-uring.c` 1504, the stale check (0.38 r); 2115 (0.25 r); 2271 (0.13 r); and 1286, 1312, 1314, 1324 and 1325 (the mark list).
+- **Completion queue**: 1565, the read of the completion (0.51 r).
+- **Other**: lines callgrind could not place (`runtime-uring.c` 0.16 w, `runtime-net.c` 0.11 r) and 2443, the store into the caller's `out` array (0.10 w). The 18,000 b run's 0.55 w is mostly the unplaced `runtime-uring.c` lines (0.51 w).
+
+The per-line figures come from `callgrind_annotate --auto=yes --context=0 --show=DLmr,DLmw --threshold=100` on each run's `cg.20000` and `cg.60000`. The `memcpy` callers come from `--tree=caller` with the same `--show`. `callgrind_annotate` prints its source sections in Perl's hash order. A parser that keys each count to the last `-- line N` header has to stop at the `events annotated` totals row, or a run whose last section is `runtime-uring.c` books the file's totals to its last line. With that stop, the assignment is identical under `PERL_HASH_SEED` 3 and 5.
+
 ## A word-sized `Result` at a `std/` export as its arms (#3293)
 
 The change is kept: a word-sized `Result` (`Result<boolean, i32>`,
