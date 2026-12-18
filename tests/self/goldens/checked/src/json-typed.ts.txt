@@ -259,19 +259,21 @@ function jsonBadDefault(ctx: CheckContext, info: StructInfo, field: FieldInfo, n
 function checkJsonDefaults(ctx: CheckContext, info: StructInfo): void -> @checkJsonDefaults
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via jsonCtorAssignment
-  calls: CheckContext.error jsonBadDefault jsonCtorAssignment jsonDefaultProblem nish_panic_index nish_str_concat nish_str_eq
-  pointer ctx: size=464 writesThrough=true captured=false passedTo=jsonDefaultProblem#0 jsonBadDefault#0 CheckContext.error#0
-  pointer info: size=208 writesThrough=false captured=false passedTo=jsonBadDefault#1
+  calls: CheckContext.error jsonBadDefault jsonCtorAssignment jsonCtorOnlyDefaults jsonDefaultProblem nish_panic_index nish_str_concat nish_str_eq
+  pointer ctx: size=464 writesThrough=true captured=false passedTo=jsonBadDefault#0 jsonDefaultProblem#0 jsonBadDefault#0 CheckContext.error#0
+  pointer info: size=208 writesThrough=false captured=false passedTo=jsonCtorOnlyDefaults#0 jsonBadDefault#1 jsonBadDefault#1
   stackSites=1 stackLocals=1
   local +0:14 field: FieldInfo (const)
   local +4:11 assigned: Node | null (const)
   callee +4:22 jsonCtorAssignment -> @jsonCtorAssignment
   local +8:11 value: Node (const)
-  local +9:11 path: string[] (const)
-  local +10:11 problem: string (const)
-  callee +10:21 jsonDefaultProblem -> @jsonDefaultProblem
+  callee +11:9 jsonCtorOnlyDefaults -> @jsonCtorOnlyDefaults
   callee +12:7 jsonBadDefault -> @jsonBadDefault
-  callee +21:7 CheckContext.error -> @CheckContext.error
+  local +15:11 path: string[] (const)
+  local +16:11 problem: string (const)
+  callee +16:21 jsonDefaultProblem -> @jsonDefaultProblem
+  callee +18:7 jsonBadDefault -> @jsonBadDefault
+  callee +27:7 CheckContext.error -> @CheckContext.error
 function jsonDefaultProblem(ctx: CheckContext, type: i32, value: Node, path: string[]): string -> @jsonDefaultProblem
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via jsonResetProblem
@@ -301,8 +303,8 @@ function jsonResetProblem(ctx: CheckContext, cls: StructInfo, path: string[]): s
   callee +1:17 jsonCtorOnlyDefaults -> @jsonCtorOnlyDefaults
   local +2:14 field: FieldInfo (const)
   local +6:11 init: Node | null (const)
-  local +10:11 assigned: Node | null (const)
-  callee +10:58 jsonCtorAssignment -> @jsonCtorAssignment
+  local +12:11 assigned: Node | null (const)
+  callee +12:58 jsonCtorAssignment -> @jsonCtorAssignment
   local +14:13 value: Node (const)
   callee +15:17 jsonDefaultProblem -> @jsonDefaultProblem
 function jsonCtorOnlyDefaults(cls: StructInfo): string -> @jsonCtorOnlyDefaults
@@ -509,17 +511,18 @@ function checkJsonRests(ctx: CheckContext): void -> @checkJsonRests [exported]
   calls: StructInfo.field checkJsonDefaults jsonMapOf jsonRawOf jsonRestMisuse nish_panic_index nish_str_concat
   pointer ctx: size=464 writesThrough=true captured=false passedTo=checkJsonDefaults#0 jsonRestMisuse#0
   stackSites=0 stackLocals=0
-  local -2:14 info: StructInfo (const)
+  local -3:14 info: StructInfo (const)
+  local -1:13 errored: boolean (const)
   callee +1:7 checkJsonDefaults -> @checkJsonDefaults
-  local +3:11 value: Node | null (const)
-  local +7:11 field: FieldInfo | null (const)
-  callee +7:19 StructInfo.field -> @StructInfo.field
-  local +8:11 map: StructInfo | null (const)
-  callee +8:60 jsonMapOf -> @jsonMapOf
-  local +9:11 instance: StructInstantiation | null (const)
-  local +10:11 raw: StructInfo | null (const)
-  callee +11:34 jsonRawOf -> @jsonRawOf
-  callee +16:7 jsonRestMisuse -> @jsonRestMisuse
+  local +4:11 value: Node | null (const)
+  local +8:11 field: FieldInfo | null (const)
+  callee +8:19 StructInfo.field -> @StructInfo.field
+  local +9:11 map: StructInfo | null (const)
+  callee +9:60 jsonMapOf -> @jsonMapOf
+  local +10:11 instance: StructInstantiation | null (const)
+  local +11:11 raw: StructInfo | null (const)
+  callee +12:34 jsonRawOf -> @jsonRawOf
+  callee +17:7 jsonRestMisuse -> @jsonRestMisuse
 function jsonRawOf(program: CheckedProgram, table: TypeTable, type: i32): StructInfo | null -> @jsonRawOf
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: type

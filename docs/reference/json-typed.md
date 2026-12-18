@@ -486,10 +486,10 @@ NL2867  a `ref` that is not `true` or `false`, or on a class whose
 NL2873  a `rest` that is not a string literal, names a field that is
         not a `Map<string, JsonRaw>`, or names one another option names
 NL2883  an optional field with no initializer whose constructor
-        assigns it more than once, under a condition, or a value that
-        is not `[]`, `new Map()` or `new C()`
+        assigns it twice, under a condition or a value other than
+        `[]`, `new Map()` or `new C()`, or does more than assign them
 NL2884  an optional field's `new C()` default whose class takes
-        constructor arguments or has a field with no default
+        constructor arguments or does more than assign defaults
 NL2885  an `unknown` that is not `"ignore"` or `"error"`, or given with
         `rest`
 ```
