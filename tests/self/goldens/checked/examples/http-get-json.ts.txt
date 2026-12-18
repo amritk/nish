@@ -3399,6 +3399,10 @@ struct Http1Parser (class) size=232 align=8 exported
   constructor -> @nish.Http1Parser.constructor
   method feed -> @nish.Http1Parser.feed
   method tryFeed -> @nish.Http1Parser.tryFeed
+  method reserveInput -> @nish.Http1Parser.reserveInput
+  method inputBytes -> @nish.Http1Parser.inputBytes
+  method inputEnd -> @nish.Http1Parser.inputEnd
+  method commitInput -> @nish.Http1Parser.commitInput
   method next -> @nish.Http1Parser.next
   method header -> @nish.Http1Parser.header
   method headerIndex -> @nish.Http1Parser.headerIndex
@@ -3446,6 +3450,30 @@ function Http1Parser.tryFeed(this: Http1Parser, data: u8[], off: i32, len: i32):
   stackSites=0 stackLocals=0
   local +0:11 size: i32 (const)
   callee +4:5 http1Append -> @nish.http1Append
+function Http1Parser.reserveInput(this: Http1Parser, want: i32): i32 -> @nish.Http1Parser.reserveInput [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.http1ReserveInput
+  escaping: want
+  calls: nish.http1ReserveInput
+  pointer this: size=232 writesThrough=true captured=false passedTo=nish.http1ReserveInput#0
+  stackSites=0 stackLocals=0
+  callee +0:12 http1ReserveInput -> @nish.http1ReserveInput
+function Http1Parser.inputBytes(this: Http1Parser): u8[] -> @nish.Http1Parser.inputBytes [exported method]
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  pointer this: size=232 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+function Http1Parser.inputEnd(this: Http1Parser): i32 -> @nish.Http1Parser.inputEnd [exported method]
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  pointer this: size=232 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+function Http1Parser.commitInput(this: Http1Parser, n: i32): boolean -> @nish.Http1Parser.commitInput [exported method]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.http1Commit
+  escaping: n
+  calls: nish.http1Commit
+  pointer this: size=232 writesThrough=true captured=false passedTo=nish.http1Commit#0
+  stackSites=0 stackLocals=0
+  callee +0:12 http1Commit -> @nish.http1Commit
 function Http1Parser.next(this: Http1Parser): i32 -> @nish.Http1Parser.next [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.http1Next
@@ -3557,6 +3585,26 @@ function http1Append(p: Http1Parser, data: u8[], off: i32, len: i32): void -> @n
   local -11:9 at: i32 (const)
   callee -7:8 tryCopyBytes -> @nish.tryCopyBytes
   callee -6:5 http1Fail -> @nish.http1Fail
+  local -1:9 end: u32 (const)
+function http1ReserveInput(p: Http1Parser, want: i32): i32 -> @nish.http1ReserveInput
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.http1Reserve
+  escaping: want
+  calls: nish.http1Reserve
+  pointer p: size=232 writesThrough=true captured=false passedTo=nish.http1Reserve#0 nish.http1Reserve#0
+  stackSites=0 stackLocals=0
+  callee +0:8 http1Reserve -> @nish.http1Reserve
+  local +3:9 fit: u32 (const)
+  local +4:7 ask: i32 (let)
+  callee +8:8 http1Reserve -> @nish.http1Reserve
+  local +11:9 room: u32 (const)
+function http1Commit(p: Http1Parser, n: i32): boolean -> @nish.http1Commit
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:3
+  pointer p: size=232 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local -14:9 at: i32 (const)
+  local -9:9 room: u32 (const)
   local -1:9 end: u32 (const)
 function http1WindowEnd(bytes: u8[], off: i32, len: i32): i32 -> @nish.http1WindowEnd
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false

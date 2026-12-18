@@ -957,13 +957,17 @@ class Http1Parser
 | `upgrading: boolean` | Whether the request asked to switch protocols (`upgrade` is its value when `keepText`). |
 | `values: string[]` | The field values, in the order they arrived, each at its name's index in `names`; filled only when `keepText`. |
 | `buffered(): i32` | How many bytes were fed and not consumed yet: what a caller bounds its reads by. |
+| `commitInput(n: i32): boolean` | Takes `n` bytes the caller wrote into `inputBytes()` at `inputEnd()`, as `tryFeed` takes the bytes it copies there: they are parsed by the next `next()`. Once the parser has closed or refused, the bytes are dropped. |
 | `declineUpgrade(): void` | After `HTTP1_UPGRADE`: the server answered without switching, so the bytes that follow are the next HTTP request. Anywhere else it does nothing. |
 | `feed(data: u8[], off: i32, len: i32): void` | Appends `data[off .. off + len)` to the input. A window outside `data` panics, as the crypto modules' `update` does. Once the parser has closed or refused, the input is dropped; once it has upgraded, it is kept for `upgradeBytes()`. |
 | `header(name: string): string \| null` | The value of the first field named `name` (any case), or `null`. A field that may repeat is read through the spans. The answer is a fresh string; `headerIndex` and `headerIs` allocate nothing. |
 | `headerIndex(name: string): i32` | The index of the first field named `name` (any case), or -1. |
 | `headerIs(name: string, value: string): boolean` | Whether the first field named `name` (any case) has exactly the value `value`. |
+| `inputBytes(): u8[]` | The input buffer `reserveInput` made room in. It is the parser's own and is replaced when the input grows, so read it again after each `reserveInput`. |
+| `inputEnd(): i32` | Where in `inputBytes()` the next bytes go. |
 | `methodIs(text: string): boolean` | Whether the method is exactly `text` (methods are case-sensitive, RFC 9110 §9.1). |
 | `next(): i32` | The next event the input holds; see the module comment. |
+| `reserveInput(want: i32): i32` | Makes room to read straight into the input, for a caller that would otherwise read into a buffer of its own and `tryFeed` it: read up to the answer into `inputBytes()` at `inputEnd()`, then `commitInput` the count. The room is the buffer's free tail; when that is shorter than `want` the live bytes move to the front first, and only a buffer with no room at all grows, doubling, as `feed` grows it. A closed or refused parser makes no room, and one that cannot grow refuses with a 413, as `feed` does. |
 | `restart(): void` | Puts the parser back as the constructor left it, for the next connection, keeping every buffer it has grown: a slot that is reused allocates nothing to start over. |
 | `resting(): boolean` | Whether the parser waits for a request line with nothing fed and unread, so its input and head buffers hold nothing it needs: a caller may lend them out and leave empty arrays in `buf`, `body` and `head`, which the next feed and head make or the caller puts back first. |
 | `targetIs(text: string): boolean` | Whether the request target is exactly `text`. |
