@@ -1,0 +1,7 @@
+nothing asked: 0
+room for 10: 10, buffer 1024
+free tail: 1024, past it refused: true, buffered 0
+negative refused: true, buffered 0
+committed: true, buffered 10, event need more
+room for 18: 18, committed: true
+head: true, target /a, end: true

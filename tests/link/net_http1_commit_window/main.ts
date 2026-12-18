@@ -8,10 +8,15 @@ import { HTTP1_END, HTTP1_HEAD, HTTP1_NEED_MORE, Http1Parser } from "nish/net/ht
 
 const write = (p: Http1Parser, text: string, at: i32): i32 => {
   const bytes: u8[] = p.inputBytes();
+  if (at < 0 || at > toI32(bytes.length)) {
+    return 0;
+  }
   let i: i32 = 0;
-  while (i < text.length) {
-    bytes[at + i] = toU8(text.charCodeAt(i));
+  let j: i32 = at;
+  while (i < text.length && j < toI32(bytes.length)) {
+    bytes[j] = toU8(text.charCodeAt(i));
     i = i + 1;
+    j = j + 1;
   }
   return i;
 };
@@ -23,8 +28,11 @@ export const main = (): i32 => {
   console.log(`room for 10: ${room}, buffer ${p.inputBytes().length}`);
   const at: i32 = p.inputEnd();
   const n: i32 = write(p, "GET /a HTTP/1.1\r\nHost: x\r\n\r\n".substring(0, room), at);
-  const tail: i32 = toI32(p.inputBytes().length) - p.inputEnd();
-  console.log(`past the tail refused: ${!p.commitInput(tail + 1)}, buffered ${p.buffered()}`);
+  const end: i32 = p.inputEnd();
+  const size: i32 = toI32(p.inputBytes().length);
+  const tail: i32 = end >= 0 && end < size ? size - end : 0;
+  const past: i32 = tail < 1 << 20 ? tail + 1 : 1 << 20;
+  console.log(`free tail: ${tail}, past it refused: ${!p.commitInput(past)}, buffered ${p.buffered()}`);
   console.log(`negative refused: ${!p.commitInput(-1)}, buffered ${p.buffered()}`);
   console.log(`committed: ${p.commitInput(n)}, buffered ${p.buffered()}, event ${p.next() === HTTP1_NEED_MORE ? "need more" : "other"}`);
   const rest: string = "GET /a HTTP/1.1\r\nHost: x\r\n\r\n".substring(n);
