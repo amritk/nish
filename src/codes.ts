@@ -383,7 +383,7 @@ const diagnosticRules = (): string[] => [
   "NL4012",
   "` has methods, so it is made only by `new`: an object literal would be a plain object under Node, with none of the methods the class is used through. Write `new ",
   "NL2556",
-  ": `unknown` is `\"ignore\"`, which skips a key the class does not declare, or `\"error\"`, which refuses it, and a class whose `rest` keeps those keys takes neither",
+  ': `unknown` is `"ignore"`, which skips a key the class does not declare, or `"error"`, which refuses it, and a class whose `rest` keeps those keys takes neither',
   "NL2885",
   "` can only be the receiver of a `spawn` statement or of its `join()`: passed, stored, returned or copied, it could be given a task after its block has joined it",
   "NL2389",

@@ -584,7 +584,13 @@ const jsonMapCallees = (emitter: Emitter): FunctionSig[] => {
  * keeps its arrays' and maps' room; `checkJsonDefaults` (`src/json-typed.ts`)
  * holds every class a reset reaches to these forms.
  */
-const emitJsonReset = (emitter: Emitter, part: JsonPart, info: StructInfo, obj: string, field: FieldInfo): void => {
+const emitJsonReset = (
+  emitter: Emitter,
+  part: JsonPart,
+  info: StructInfo,
+  obj: string,
+  field: FieldInfo
+): void => {
   const init = field.initializer
   if (init !== null && init.kind !== NodeKind.Array && init.kind !== NodeKind.New) {
     storeField(emitter, info, obj, field, initializerValue(emitter, field))

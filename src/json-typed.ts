@@ -784,7 +784,7 @@ const jsonReadRef = (ctx: CheckContext, info: StructInfo, prop: Node): void => {
 /** `jsonUnknownPolicy`'s answers: the decoder's `ignoreUnknown` decides, the class ignores, the class refuses. */
 export const JSON_UNKNOWN_DECODER: i32 = 0
 export const JSON_UNKNOWN_IGNORE: i32 = 1
-export const JSON_UNKNOWN_ERROR: i32 = 2
+const JSON_UNKNOWN_ERROR: i32 = 2
 
 /** What an `unknown` option's value says, `JSON_UNKNOWN_DECODER` for anything but the two literals. */
 const jsonUnknownValue = (value: Node): i32 => {

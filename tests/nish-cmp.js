@@ -15715,6 +15715,33 @@ const FLIP_REAL_NAMES_DECLARED = [
   })),
 ]
 
+/** WP62 S1's release-note words: typed JSON optional fields take constructor defaults. */
+const JSON_CTOR_DEFAULTS = "Typed JSON optional fields take constructor defaults"
+
+/** WP62 S1: what the typed JSON decoder's reset and unknown-key policy move in the corpus. */
+const JSON_CTOR_DEFAULTS_DECLARED = [
+  ...[
+    ["docs/cookbook/json-kind-union.ts", "json-kind-union.ll json-typed.ll"],
+    ["bench/par-json-lines.ts", "json-typed.ll par-json-lines.ll"],
+    ["tests/link/json_kind_union/main.ts", "json-typed.ll main.ll"],
+    ["tests/link/json_rest/main.ts", "json-typed.ll main.ll"],
+    ["tests/link/par_json_lines/main.ts", "json-typed.ll main.ll"],
+  ].flatMap(([program, files]) =>
+    files.split(" ").map((file) => ({
+      program,
+      file,
+      changelog: JSON_CTOR_DEFAULTS,
+      why: "std/json-typed.ts's JsonDecoder gains unknownFieldAs and resetNumber, so nish/json-typed's unknownField calls unknownFieldAs and every program decoding a class declares both",
+    }))
+  ),
+  {
+    program: "tests/link/json_optional_default/main.ts",
+    file: "exit",
+    changelog: JSON_CTOR_DEFAULTS,
+    why: "the program gives optional fields a default its constructor assigns and sets `unknown`, which the reference refuses as an optional field with no initializer",
+  },
+]
+
 const DECLARED = [
   ...FLIP_REAL_NAMES_DECLARED,
   // GfxActionMap.update reads each step's key and mouse presses, so a tap
@@ -15773,6 +15800,7 @@ const DECLARED = [
   ...PQ_HYBRID_SERVER_DECLARED,
   ...CONSTANT_CONTRACTS_DECLARED,
   ...CONTRACT_BREAKS_DECLARED,
+  ...JSON_CTOR_DEFAULTS_DECLARED,
   // #2595: the std panics that are input or environment errors answer an
   // Err, so prefork's module moves and the carrier test calls a new opener.
   {
