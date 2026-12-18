@@ -36,6 +36,7 @@ inside the band is noise.
 | `checked` | An indexed read-modify-write over a stride (`at = (at + 389) & 1023`) whose index the prover cannot bound | The checks that stay. It carries its one performance warning on purpose |
 | `json-strings` | A `JsonWriter` object of sixteen 24-byte string members (the mean; 17 to 29 bytes) | `nish_plain_base` in `http1-request json4k`, whose strings average 24 bytes |
 | `ring-100`, `ring-65536` | One echo an iteration of 100 or 65,536 bytes through a connection a `NET_LISTEN_RING` listener accepted: a client descriptor writes, the slot reads on `pollWait`'s word and writes the bytes back, and the client reads them. One process, one loop | `runtime-net.c`'s receive copies (the ring buffer into the connection's queue, the queue into the program's array) and `netWrite`'s copy into the send area |
+| `ring-16`, `ring-200`, `ring-512`, `ring-1000` | The ring echo at 16, 200, 512 and 1,000 bytes: the sizes around a view's floor, which [the floor](#the-floor-small-ring-receives-read-in-place) was swept over | The same copies, for the receives below the old 1,024-byte floor |
 | `epoll-100`, `epoll-65536` | The same echoes through a descriptor listener | The fallback's path, which shares `pollWait` and `netRead` with the rings |
 
 Each case folds every byte it leaves behind, every iteration, into an FNV-1a
@@ -264,7 +265,8 @@ identical in both builds, so their wall times are not compared here.
 On a connection a `NET_LISTEN_RING` listener accepted, a receive used to be
 copied twice: from the ring's provided buffer into the connection's receive
 buffer when the completion was dispatched, then from there into the caller's
-array by `netRead`. A receive of at least 1,024 bytes that arrives while the
+array by `netRead`. A receive of at least 1,024 bytes (256 since
+[the floor](#the-floor-small-ring-receives-read-in-place)) that arrives while the
 connection's receive queue is empty now stays in the provided buffer as a
 view (`nish_uring_keep`), and `netRead` copies it once, straight into the
 caller's array, then gives the buffer back (`nish_uring_give`) once its
