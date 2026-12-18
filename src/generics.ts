@@ -2613,7 +2613,13 @@ const referenceStandIn = (ctx: CheckContext, written: Node, type: i32): Function
     const types = instance.sig.paramTypes
     while (k < instance.refSlots.length && k < instance.refStandIns.length) {
       const slot = instance.refSlots[k]
-      if (slot >= 0 && slot < names.length && slot < types.length && names[slot] === written.text && types[slot] === type) {
+      if (
+        slot >= 0 &&
+        slot < names.length &&
+        slot < types.length &&
+        names[slot] === written.text &&
+        types[slot] === type
+      ) {
         return instance.refStandIns[k]
       }
       k = k + 1

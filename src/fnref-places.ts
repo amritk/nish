@@ -1213,7 +1213,13 @@ const shareSetInstances = (sets: RefSets): FunctionSig[] => {
       while (k < info.refSlots.length && k < info.refArgs.length) {
         const slot = info.refSlots[k]
         const at = info.refArgs[k]
-        if (slot < 0 || slot >= sig.paramTypes.length || at < 0 || at >= functions.length || at >= info.functionArgs.length) {
+        if (
+          slot < 0 ||
+          slot >= sig.paramTypes.length ||
+          at < 0 ||
+          at >= functions.length ||
+          at >= info.functionArgs.length
+        ) {
           k = k + 1
           continue
         }
@@ -1302,7 +1308,11 @@ const slotStandIn = (pass: RefPass, sig: FunctionSig, place: i32): FunctionSig |
   let k = 0
   while (k < info.refSlots.length && k < info.refStandIns.length) {
     const slot = info.refSlots[k]
-    if (slot >= 0 && slot < sig.paramTypes.length && pass.paramPlace(sig, slot, sig.paramTypes[slot]) === place) {
+    if (
+      slot >= 0 &&
+      slot < sig.paramTypes.length &&
+      pass.paramPlace(sig, slot, sig.paramTypes[slot]) === place
+    ) {
       return info.refStandIns[k]
     }
     k = k + 1

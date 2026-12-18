@@ -1654,8 +1654,8 @@ with no indirect call (docs/LANGUAGE.md, "Function references").
 ```ts
 // A nullable reference narrowed and passed for an inline function parameter.
 // `null` is tag 0, `h !== null` compares the tag with 0, and `apply(h, x)`
-// passes an arrow that calls `h`, so `apply` is instantiated for the call and
-// calls through the dispatcher of `h`'s place.
+// passes `h`'s tag, so `apply` is instantiated once for the set of `h`'s
+// place and calls through that set's dispatcher.
 type Op = (x: i32) => i32
 
 const double = (x: i32): i32 => x * 2
