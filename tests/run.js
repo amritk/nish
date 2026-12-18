@@ -52025,7 +52025,7 @@ if (selects("ci-scope", "ci.yml")) {
   const srcDecision = on(["src/compile.ts"])
   check(
     "ci-scope: a pull request defers exactly the pullRequests: false lanes and the other platforms' rows, unless it changes a lane's own paths",
-    deferred.join() === "simd,sha256_macos,postgres,gfx_macos,gfx_windows" &&
+    deferred.join() === "simd,sha256_macos,postgres,gfx_macos,gfx_windows,ref32_macos" &&
       deferred.every((l) => srcByReads.lanes[l] === true) &&
       srcDecision.deferred.join() === deferred.join() &&
       ownPathWrong.length === 0 &&
@@ -52425,6 +52425,27 @@ if (selects("ci-scope", "ci.yml")) {
       ),
     JSON.stringify({ badLabels: badLabels.lines, goodLabels: goodLabels.lines, carriage: carriage.lines, err: carriage.ran.stderr })
   )
+  // WP48 S4b: the one job that decodes a based ref32 link runs on a pull
+  // request that changes the formatters, the case it walks or the code that
+  // lays the link out, and is deferred for one that changes only std/.
+  const ref32Own = [
+    "tools/lldb/ref32.py",
+    "tools/gdb/ref32.py",
+    "tests/cases/compact_list.ts",
+    "src/target.ts",
+    "src/debug.ts",
+    "src/emit-classes.ts",
+    "runtime/runtime.c",
+  ].filter((f) => {
+    const r = on([f])
+    return r.lanes.ref32_macos !== true || r.deferred.includes("ref32_macos")
+  })
+  const ref32Std = on(["std/json.ts"])
+  check(
+    "ci-scope: ref32_macos runs on a pull request that changes tools/lldb, tools/gdb or the ref32 layout, and is deferred otherwise",
+    ref32Own.length === 0 && ref32Std.lanes.ref32_macos === false && ref32Std.deferred.includes("ref32_macos"),
+    `own paths that do not run it: ${ref32Own.join(", ") || "none"}\nstd/json.ts: ${JSON.stringify(ref32Std.lanes)} deferred ${ref32Std.deferred.join()}`
+  )
   // The why= line names the lanes that are off, in LANES order, and says so
   // when none is; a full-run reason replaces both. The partial case is pinned
   // to its literal text so the names come from the test, not the output.
@@ -52433,12 +52454,12 @@ if (selects("ci-scope", "ci.yml")) {
   const whyOf = (run) => run.lines.find((l) => l.startsWith("why="))
   const unread = "every changed path of each is on its allowlist of paths it does not read"
   const rowsWhy = "the other platforms' bootstrap and nish-cmp elision rows"
-  const deferredWhy = `deferred: simd, sha256_macos, postgres, gfx_macos, gfx_windows, ${rowsWhy}; ${ciScope.DEFERRED}`
+  const deferredWhy = `deferred: simd, sha256_macos, postgres, gfx_macos, gfx_windows, ref32_macos, ${rowsWhy}; ${ciScope.DEFERRED}`
   check(
     "ci-scope: the why= output of a change some lanes read names exactly the lanes that are off, then what is deferred",
     someOff.ran.status === 0 &&
       whyOf(someOff) ===
-        `why=lanes off: nish_cmp, elision, bootstrap; ${unread}; deferred: simd, sha256_macos, gfx_macos, gfx_windows, ${rowsWhy}; ${ciScope.DEFERRED}`,
+        `why=lanes off: nish_cmp, elision, bootstrap; ${unread}; deferred: simd, sha256_macos, gfx_macos, gfx_windows, ref32_macos, ${rowsWhy}; ${ciScope.DEFERRED}`,
     JSON.stringify(someOff.lines)
   )
   check(
@@ -53311,6 +53332,17 @@ if (selects("ci.yml", "ci-scope", "bootstrap", "runtime_sanitize", "fuzz", "nish
         "tests/windows/dacl.c",
       ],
       "node tests/windows/run-manifest.mjs": ["tests/windows/run-manifest.mjs"],
+    },
+    ref32_macos: {
+      "compiler-cache": compilerCache,
+      // The section links tests/cases/compact_list.ts with -g and imports
+      // tools/lldb/ref32.py into lldb (and tools/gdb/ref32.py where gdb is).
+      'node tests/run.js "compact debugger"': [
+        ...importsOf("tests/run.js"),
+        "tests/cases/compact_list.ts",
+        "tools/lldb/ref32.py",
+        "tools/gdb/ref32.py",
+      ],
     },
   }
   const commandGaps = Object.entries(laneCommands).flatMap(([lane, commands]) => [

@@ -352,6 +352,33 @@ export const LANES = [
     unread: RUN_JS_UNREAD,
     inert: [...INERT, "CHANGELOG.md", "changelog/**"],
   },
+  {
+    name: "ref32_macos",
+    jobs: ["ref32-macos"],
+    names: ["compact links in lldb (macos-latest)"],
+    // An estimate until a run records the job: a seed fetch, one -g link
+    // and two lldb sessions.
+    minutes: 3,
+    // The one job that decodes a based ref32 link (a target that is not
+    // *-linux-gnu), so a pull request that changes the formatters, the
+    // link's DWARF or nish_ref_base still runs it.
+    pullRequests: false,
+    pullRequestPaths: [
+      "tools/lldb/**",
+      "tools/gdb/**",
+      "tests/cases/compact_list.ts",
+      "src/target.ts",
+      "src/debug.ts",
+      "src/emit-classes.ts",
+      "runtime/runtime.c",
+      "scripts/build.sh",
+    ],
+    // tests/run.js "compact debugger" (tests/cases/compact_list.ts and
+    // tools/lldb/ref32.py); tests/run.js imports bench/*.mjs before any section runs.
+    reads: [...COMPILER, ...RUN_JS, "bench/**", "examples/**", "tools/lldb/**", "tools/gdb/**"],
+    unread: RUN_JS_UNREAD,
+    inert: [...INERT, "CHANGELOG.md", "changelog/**"],
+  },
 ]
 
 /** Why a pull request turns a `pullRequests: false` lane off. */
