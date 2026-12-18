@@ -103,7 +103,9 @@ nish_allow_panics "${compiler[@]}"
 # shellcheck disable=SC2154 # nish_allow_panics sets allow_panics
 "${compiler[@]}" ${allow_panics[@]+"${allow_panics[@]}"} ${cpu:+--cpu "$cpu"} -g "$root/bench/http-server-ring/server.ts" --link "$out/server" >/dev/null 2>&1
 
-port=$((20000 + RANDOM % 20000))
+# Below Linux's default ephemeral range (32768-60999), where the load
+# generator's own connections can already hold the port (listen -98).
+port=$((20000 + RANDOM % 12000))
 pid=""
 cleanup() { if [ -n "$pid" ]; then kill "$pid" 2>/dev/null || true; fi; }
 trap cleanup EXIT
