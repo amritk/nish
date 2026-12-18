@@ -927,6 +927,15 @@ static void ur_arm1(struct ur_ring *r, uint32_t slot) {
   r->sl[slot].st |= ST_ARMED;
 }
 
+/* Free a list of arena pages linked by `next`. */
+static void ur_free_pages(struct ur_page *l) {
+  while (l) {
+    struct ur_page *g = l;
+    l = l->next;
+    free(g);
+  }
+}
+
 static void ur_free_ring(struct ur_ring *r) {
   if (r->efd >= 0) close(r->efd);
   /* A pooled ring's number stays a restricted ring's: `dup3` drops the ring
@@ -954,16 +963,8 @@ static void ur_free_ring(struct ur_ring *r) {
      starts the kernel's cancel of a SEND still waiting but does not wait for
      it (NURING-42). */
   free(r->cur);
-  for (struct ur_page *l = r->pinned; l;) {
-    struct ur_page *g = l;
-    l = l->next;
-    free(g);
-  }
-  for (struct ur_page *l = r->pfree; l;) {
-    struct ur_page *g = l;
-    l = l->next;
-    free(g);
-  }
+  ur_free_pages(r->pinned);
+  ur_free_pages(r->pfree);
   free(r);
 }
 
@@ -1438,15 +1439,12 @@ static void ur_link_all(struct nish_uring_set *s, struct ur_send *q) {
 static void ur_arena_release(struct ur_ring *r, struct ur_send *q) {
   struct ur_page *g = q->page;
   if (--g->refs) return;
-  if (g == r->cur) {
-    g->tip = sizeof(struct ur_page);
-    return;
-  }
+  g->tip = sizeof(struct ur_page);
+  if (g == r->cur) return;
   if (g->prev) g->prev->next = g->next;
   else r->pinned = g->next;
   if (g->next) g->next->prev = g->prev;
   r->npinned--;
-  g->tip = sizeof(struct ur_page);
   g->next = r->pfree;
   r->pfree = g;
   r->nfree++;
@@ -1465,11 +1463,11 @@ static void ur_unlink_all(struct nish_uring_set *s, struct ur_ring *r, struct ur
   ur_release(s, r, q);
 }
 
-/* Room for an arena record of `len` bytes, its page counted: in the current
- * page, or in a fresh one when that is full and the ring may pin one more.
- * NULL when every page the cap allows is pinned (the caller takes pool
+/* An arena record of `len` bytes for `slot`, its page counted, set up but not
+ * filled or queued: in the current page, or in a fresh one when that is full
+ * and the ring may pin one more. NULL when every page the cap allows is pinned (the caller takes pool
  * buffers instead) or memory is short. */
-static struct ur_send *ur_arena_take(struct nish_uring_set *s, struct ur_ring *r, uint32_t len) {
+static struct ur_send *ur_arena_take(struct nish_uring_set *s, struct ur_ring *r, uint32_t slot, uint32_t len) {
   uint32_t span = UR_ARENA_SPAN(len);
   struct ur_page *g = r->cur;
   if (!g || g->tip + span > UR_ARENA_PAGE) {
@@ -1503,6 +1501,9 @@ static struct ur_send *ur_arena_take(struct nish_uring_set *s, struct ur_ring *r
   g->refs++;
   q->page = g;
   q->arena = 1;
+  q->next = NULL;
+  q->slot = slot;
+  q->gen = ST_GEN(r->sl[slot].st);
   q->in_flight = 0;
   q->how = -1;
   q->off = 0;
@@ -2276,6 +2277,7 @@ static struct ur_send *ur_chain(struct nish_uring_set *s, struct ur_ring *r, uin
     q->next = chain;
     chain = q;
   }
+  uint32_t gen = ST_GEN(r->sl[slot].st);
   for (struct ur_send *q = chain; q; q = q->next) {
     uint32_t c = 0;
     while (c < UR_CHUNK_DATA && (na || nb)) {
@@ -2288,7 +2290,7 @@ static struct ur_send *ur_chain(struct nish_uring_set *s, struct ur_ring *r, uin
       c += m;
     }
     q->slot = slot;
-    q->gen = ST_GEN(r->sl[slot].st);
+    q->gen = gen;
     q->off = 0;
     q->len = c;
     q->in_flight = 0;
@@ -2318,11 +2320,9 @@ int32_t nish_uring_send(struct nish_uring_set *s, int32_t ring, int32_t slot, co
   struct ur_slot *sl = &r->sl[slot];
   struct ur_send *t = sl->last;
   if (!t && left <= UR_ARENA_REC_MAX) {
-    struct ur_send *q = ur_arena_take(s, r, left);
+    struct ur_send *q = ur_arena_take(s, r, (uint32_t)slot, left);
     if (q) {
       memcpy(q->data, p, left);
-      q->slot = (uint32_t)slot;
-      q->gen = ST_GEN(sl->st);
       ur_enqueue(s, r, (uint32_t)slot, q);
       sl->qbytes += left;
       return n;
@@ -2342,13 +2342,10 @@ int32_t nish_uring_send(struct nish_uring_set *s, int32_t ring, int32_t slot, co
         ur_mark(r, (uint32_t)slot);
         return n;
       }
-      q = ur_arena_take(s, r, have + left);
+      q = ur_arena_take(s, r, (uint32_t)slot, have + left);
       if (q) {
         memcpy(q->data, t->data + t->off, have);
         memcpy(q->data + have, p, left);
-        q->slot = (uint32_t)slot;
-        q->gen = t->gen;
-        q->next = NULL;
       }
     }
     if (!q) q = ur_chain(s, r, (uint32_t)slot, t->data + t->off, have, p, left);

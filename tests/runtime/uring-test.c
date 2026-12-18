@@ -2432,8 +2432,8 @@ static int drain_slot(struct nish_uring_set *s, int ring, int slot) {
 #define CO_HEAD 96
 /* Past UR_ARENA_REC_MAX, so the head's arena record moves into one pool chunk
  * when the body arrives: these modes, and tests/run.js's free-list check that
- * reuses them, measure the pool path. The arena's own head+body shape is the
- * `arena` mode's. */
+ * reuses them, measure the pool path. The arena's own head+body shapes are the
+ * `arena_extend` and `arena_relocate` modes'. */
 #define CO_BODY ((int)UR_ARENA_REC_MAX + 104)
 
 /* A head+body response is two sends in one pass, as `netWrite2` and two
@@ -2743,7 +2743,7 @@ static void ar_fill(uint8_t *out, int n, int seed) {
   for (int i = 0; i < n; i++) out[i] = pattern(seed, i);
 }
 
-/* The arena's bytes of `len` a record takes, as the layer counts them. */
+/* How many records of UR_ARENA_REC_MAX bytes one arena page holds. */
 #define AR_PER_PAGE ((int)((UR_ARENA_PAGE - sizeof(struct ur_page)) / UR_ARENA_SPAN(UR_ARENA_REC_MAX)))
 
 /* A write to a slot whose arena record has not gone yet extends that record
