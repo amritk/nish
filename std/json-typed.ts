@@ -340,7 +340,7 @@
  * known. A nested union does the same inside the bytes its parent read ahead
  * over only when it is decoded, so each byte of the input is read again at
  * most once per level of nesting above it: at most `maxDepth` times
- * (docs/security/json.md, JSON-17).
+ * (docs/security/json.md, JSON-17), counted in `JsonTokenizer.unionReread`.
  *
  * `jsonDecode` decodes into the object it is given and cannot change which
  * class that is, so a union is decoded with `jsonDecodeUnion(d, prev)`, which
@@ -1156,6 +1156,20 @@ export class JsonDecoder {
     }
     this.tok.rewindObject(start)
     return false
+  }
+
+  /**
+   * The bytes this decoding has read twice, `JsonTokenizer.unionReread` of
+   * its tokenizer: at most `maxDepth` times the input's length
+   * (docs/security/json.md, JSON-17). A method, not a field, so the count
+   * costs a decoder no byte and `reset` no store.
+   *
+   * @returns The bytes read again since the decoder last started over.
+   *
+   * @internal Read by tests/link/json_tagged_union, which pins the counts.
+   */
+  unionReread(): i32 {
+    return this.tok.unionReread
   }
 
   /**
