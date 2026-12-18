@@ -32498,6 +32498,37 @@ const DECLARED = [
     changelog: "test a string for NUL in place under 32 bytes",
     why: "a foreign call's string crossing: an unproved string argument now calls the module's one @nish.ffi.nul (8-byte words tested in place under 32 bytes, libc strchr from 32 on) in place of nish_str_index_of, and a returned or read C string is copied by @nish.ffi.str after one strchr in place of a byte loop; no NUL or NULL check is removed",
   })),
+  // #3405 (net read in place S2): Http1Parser gains reserveInput, inputBytes,
+  // inputEnd and commitInput, and Http1Connection gains fillFrom, so a module
+  // that declares Http1Connection's methods declares one more, renumbering
+  // what follows.
+  ...[
+    ["bench/serve-plain/main.ts", "handler.ll"],
+    ["tests/link/net_grpc_buffer/main.ts", "grpc.ll"],
+    ["tests/link/net_grpc_buffer/main.ts", "handler.ll"],
+    ["tests/link/net_grpc_buffer/main.ts", "main.ll"],
+    ["tests/link/net_http_server_stream_freed/main.ts", "handler.ll"],
+    ["tests/link/net_http_server_stream_freed/main.ts", "main.ll"],
+    ["tests/link/net_http_server_stream_freed/main.ts", "net_http_server_stream_client.ll"],
+    ["tests/link/net_http_server_stream_freed/main.ts", "rig.ll"],
+    ["tests/link/net_proto_getsum/main.ts", "grpc.ll"],
+    ["tests/link/net_proto_getsum/main.ts", "handler.ll"],
+    ["tests/link/net_proto_getsum/main.ts", "main.ll"],
+    ["tests/link/net_proto_getsum/main.ts", "net_grpc_client.ll"],
+    ["tests/link/net_proto_getsum/main.ts", "rig.ll"],
+    ["tests/link/net_serve_deadline_default/main.ts", "handler.ll"],
+  ].map(([program, file]) => ({
+    program,
+    file,
+    changelog: "read http1 server sockets straight into the parser's input",
+    why: "Http1Connection gains fillFrom (and Http1Parser the input window it reads into), so a module that declares Http1Connection's methods declares one more, renumbering the declarations and attributes after it",
+  })),
+  {
+    program: "tests/link/net_http1_commit_window/main.ts",
+    file: "exit",
+    changelog: "read http1 server sockets straight into the parser's input",
+    why: "a case new in this change: it calls Http1Parser.reserveInput, inputBytes, inputEnd and commitInput, which the reference's std/net/http1-codec.ts does not have, and the candidate compiles it",
+  },
 ]
 
 /**
