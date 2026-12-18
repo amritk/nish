@@ -165,6 +165,14 @@ export class FunctionSig {
   /** WP51: this function's number among the places of `src/fnref-places.ts`, or -1 before it has one. */
   refPlace: i32
   /**
+   * WP51 (#3361): on the stand-in a reference argument gives a generic call,
+   * the reference's type; -1 on every real function. The callee's
+   * instantiation takes the reference at run time in that slot, and
+   * `src/fnref-places.ts` names it for the slot's set and merges the
+   * instantiations that share one.
+   */
+  refSlotType: i32
+  /**
    * WP49: the async functions this one's body awaits or awaits all of, each
    * beside the call that does it — the await graph, which may not have a
    * cycle (`src/async-check.ts`, `rejectAwaitCycles`). A `spawn` is not an
@@ -440,6 +448,7 @@ export class FunctionSig {
     this.dispatcher = false
     this.refMembers = []
     this.refPlace = -1
+    this.refSlotType = -1
     this.arrowCount = 0
     this.awaits = []
     this.awaitMark = 0
@@ -1006,6 +1015,20 @@ export class Instantiation {
    * (`src/emit-parallel.ts`). Empty for everything else.
    */
   channelSenders: string[]
+  /**
+   * WP51 (#3361): the parameter index of each slot that takes a reference at
+   * run time instead of a function at compile time, beside the stand-in
+   * `functionArgs` holds for it. Empty for everything else.
+   */
+  refSlots: i32[]
+  refStandIns: FunctionSig[]
+  /** Each slot's index into `functionArgs`. */
+  refArgs: i32[]
+  /** The symbol before its function arguments' segments, which a merge renames from. */
+  refBase: string
+  /** WP51 (#3361): the calls that name this instantiation, each beside the callee table it is recorded in, so a merge can repoint them. */
+  refCalls: Node[]
+  refTables: (FunctionSig | null)[][]
 
   constructor(
     template: TemplateInfo | null,
@@ -1022,6 +1045,12 @@ export class Instantiation {
     this.mapIntrinsic = MAP_NONE
     this.jsonRoute = JSON_NONE
     this.channelSenders = []
+    this.refSlots = []
+    this.refStandIns = []
+    this.refArgs = []
+    this.refBase = ""
+    this.refCalls = []
+    this.refTables = []
     this.typeArgs = typeArgs
     this.sig = sig
     this.bindings = bindings
@@ -2052,6 +2081,8 @@ export class CheckedProgram {
   templates: StringMap
   templateList: TemplateInfo[]
   instantiations: StringMap
+  /** WP51 (#3361): how many reference stand-ins the entry module has named, for the whole program (`referenceStandIn`). */
+  refSlotCount: i32
   instantiationList: Instantiation[]
   /**
    * Generic classes and interfaces this module declares, by source name, and
@@ -2298,12 +2329,17 @@ export class CheckedProgram {
    * warning read them after the attribute fixpoint. `refSiteCallees` is the
    * dispatcher identifier each site's call was given, which `--emit-ts` swaps
    * back out while it reads the call as written (`writtenReferenceCalls`).
+   * `refSiteAt` and `refSiteAtSource` are where a diagnostic about the site
+   * points: the call, or, for a call through a reference slot (#3361), the
+   * argument the instance's first caller passed, in that caller's module.
    */
   refSites: Node[]
   refSiteCallees: Node[]
   refSiteDispatchers: FunctionSig[]
   refSiteShown: string[]
   refSiteVia: string[][]
+  refSiteAt: Node[]
+  refSiteAtSource: SourceFile[]
   /**
    * Call or identifier node id -> the canonical builtin it resolved to, for
    * the names a `nish:` import brought in, and `""` for every other node. The
@@ -2464,6 +2500,7 @@ export class CheckedProgram {
     this.templateList = []
     this.instantiations = new StringMap()
     this.instantiationList = []
+    this.refSlotCount = 0
     this.structTemplates = new StringMap()
     this.structTemplateList = []
     this.structInstantiations = new StringMap()
@@ -2541,6 +2578,8 @@ export class CheckedProgram {
     this.refSiteDispatchers = []
     this.refSiteShown = []
     this.refSiteVia = []
+    this.refSiteAt = []
+    this.refSiteAtSource = []
     this.floatRemainder = null
     this.nodeBuiltins = []
     this.builtinImports = new StringMap()
@@ -2880,6 +2919,23 @@ export class CheckedProgram {
   instantiation(symbol: string): Instantiation | null {
     const at = this.instantiations.get(symbol, -1)
     return at < 0 ? null : this.instantiationList[at]
+  }
+
+  /**
+   * WP51 (#3361): drop the instantiations `keep` says to drop, and file the
+   * rest again under their symbols, which a merge may have renamed.
+   */
+  refileInstantiations(keep: boolean[]): void {
+    const list = this.instantiationList
+    this.instantiations = new StringMap()
+    this.instantiationList = []
+    let i = 0
+    while (i < list.length && i < keep.length) {
+      if (keep[i]) {
+        this.addInstantiation(list[i].sig.name, list[i])
+      }
+      i = i + 1
+    }
   }
 
   addInstantiation(symbol: string, info: Instantiation): void {

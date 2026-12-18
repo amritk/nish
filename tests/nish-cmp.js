@@ -32549,6 +32549,21 @@ const DECLARED = [
     changelog: "read http1 server sockets straight into the parser's input",
     why: "a case new in this change: it calls Http1Parser.reserveInput, inputBytes, inputEnd and commitInput, which the reference's std/net/http1-codec.ts does not have, and the candidate compiles it",
   },
+  // #3361 (WP51): a callee taking a function reference is instantiated once per reference set, `<callee>$fn.ref.<n>`, its slot holding the set's dispatcher.
+  ...[
+    ["tests/cases/fnref_arg.ts", "fnref_arg.ll"],
+    ["tests/cases/fnref_arg_reassign.ts", "fnref_arg_reassign.ll"],
+    ["tests/cases/fnref_arg_capture.ts", "fnref_arg_capture.ll"],
+    ["tests/cases/fnref_arg_param.ts", "fnref_arg_param.ll"],
+    ["tests/cases/fnref_arg_set_shared.ts", "fnref_arg_set_shared.ll"],
+    ["tests/cases/fnref_place_set_arg.ts", "fnref_place_set_arg.ll"],
+    ["docs/cookbook/fnref-arg-nullable.ts", "fnref-arg-nullable.ll"],
+  ].map(([program, file]) => ({
+    program,
+    file,
+    changelog: "one instantiation per reference set",
+    why: "a function reference passed to a function-typed parameter instantiates the callee once per reference set as <callee>$fn.ref.<n>, taking the set's dispatcher value as a parameter, where the reference instantiated it once per call site through a forwarding arrow",
+  })),
 ]
 
 /**

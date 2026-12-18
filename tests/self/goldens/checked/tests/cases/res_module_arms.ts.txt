@@ -31,7 +31,7 @@ function Gate.admit(this: Gate, n: i32): Result<boolean, i32> -> @Gate.admit [ex
 function main(): i32 -> @nish_main [exported entry]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: via nish_print
-  calls: $ref.0.fr1.i32.res.bool.i32.0 Gate.admit Gate.constructor apply$fn.16.nish_main$arrow0 nish_arena_mark nish_arena_release nish_print probe shifted show
+  calls: $ref.0.fr1.i32.res.bool.i32.0 Gate.admit Gate.constructor apply$fn.ref.0 nish_arena_mark nish_arena_release nish_print probe shifted show
   stackSites=10 stackLocals=1
   callee +0:15 show -> @show
   callee +0:20 probe -> @probe
@@ -43,8 +43,7 @@ function main(): i32 -> @nish_main [exported entry]
   callee +4:15 show -> @show
   callee +4:20 $ref.0.fr1.i32.res.bool.i32.0 -> @$ref.0.fr1.i32.res.bool.i32.0
   callee +5:15 show -> @show
-  callee +5:20 apply<($a0) => ...> -> @apply$fn.16.nish_main$arrow0
-  callee +5:26 $ref.0.fr1.i32.res.bool.i32.0 -> @$ref.0.fr1.i32.res.bool.i32.0
+  callee +5:20 apply<pick> -> @apply$fn.ref.0
   callee +6:15 show -> @show
   callee +6:20 shifted -> @shifted
   local +7:9 gate: Gate (const)
@@ -55,17 +54,12 @@ function main(): i32 -> @nish_main [exported entry]
   callee +9:20 Gate.admit -> @Gate.admit
   callee +10:15 show -> @show
   callee +10:20 Gate.admit -> @Gate.admit
-function ($a0) => ...($a0: i32, pick: (i32) => Result<boolean, i32>): Result<boolean, i32> -> @nish_main$arrow0
-  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false returnDeref=8
-  escaping: $a0 pick
-  calls: $ref.0.fr1.i32.res.bool.i32.0
-  stackSites=1 stackLocals=0
-  callee +0:26 $ref.0.fr1.i32.res.bool.i32.0 -> @$ref.0.fr1.i32.res.bool.i32.0
-function apply<($a0) => ...>(f: void, n: i32): Result<boolean, i32> -> @apply$fn.16.nish_main$arrow0 [instance]
+function apply<pick>(f: (i32) => Result<boolean, i32>, n: i32): Result<boolean, i32> -> @apply$fn.ref.0 [instance]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false returnDeref=8
-  calls: nish_main$arrow0 nish_panic_overflow
+  escaping: f
+  calls: $ref.0.fr1.i32.res.bool.i32.0 nish_panic_overflow
   stackSites=1 stackLocals=0
-  callee +0:86 ($a0) => ... -> @nish_main$arrow0
+  callee +0:86 $ref.0.fr1.i32.res.bool.i32.0 -> @$ref.0.fr1.i32.res.bool.i32.0
 function $ref.0.fr1.i32.res.bool.i32.0($t: i32, $a0: i32): Result<boolean, i32> -> @$ref.0.fr1.i32.res.bool.i32.0
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false returnDeref=8
   escaping: $a0

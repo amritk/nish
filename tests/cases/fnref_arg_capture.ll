@@ -80,7 +80,7 @@ if.then:
   %9 = call i8* @nish_str_from_i32(i32 %8)
   %10 = call i8* @nish_str_concat(i8* %9, i8* bitcast ({ i64, [2 x i8] }* @.str.0 to i8*))
   %11 = load i32, i32* %g.addr, align 4
-  %12 = call i32 @apply$fn.16.nish_main$arrow2(i32 5, i32 %11)
+  %12 = call i32 @apply$fn.ref.0(i32 %11, i32 5)
   %13 = call i8* @nish_str_from_i32(i32 %12)
   %14 = call i8* @nish_str_concat(i8* %10, i8* %13)
   call void @nish_print(i8* %14)
@@ -123,12 +123,6 @@ ovf.fail:
   unreachable
 }
 
-define internal noundef i32 @nish_main$arrow2(i32 noundef %$a0, i32 noundef %g) #0 {
-entry:
-  %0 = call i32 @$ref.0.fr1.i32.i32.0(i32 %g, i32 %$a0)
-  ret i32 %0
-}
-
 define internal noundef i32 @apply$fn.16.nish_main$arrow0(i32 noundef %x, i32 noundef %cap.0) #0 {
 entry:
   %0 = call i32 @nish_main$arrow0(i32 %x, i32 %cap.0)
@@ -141,9 +135,9 @@ entry:
   ret i32 %0
 }
 
-define internal noundef i32 @apply$fn.16.nish_main$arrow2(i32 noundef %x, i32 noundef %cap.0) #0 {
+define internal noundef i32 @apply$fn.ref.0(i32 noundef %f, i32 noundef %x) #0 {
 entry:
-  %0 = call i32 @nish_main$arrow2(i32 %x, i32 %cap.0)
+  %0 = call i32 @$ref.0.fr1.i32.i32.0(i32 %f, i32 %x)
   ret i32 %0
 }
 

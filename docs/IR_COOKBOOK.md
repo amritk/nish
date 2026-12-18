@@ -1654,8 +1654,8 @@ with no indirect call (docs/LANGUAGE.md, "Function references").
 ```ts
 // A nullable reference narrowed and passed for an inline function parameter.
 // `null` is tag 0, `h !== null` compares the tag with 0, and `apply(h, x)`
-// passes an arrow that calls `h`, so `apply` is instantiated for the call and
-// calls through the dispatcher of `h`'s place.
+// passes `h`'s tag, so `apply` is instantiated once for the set of `h`'s
+// place and calls through that set's dispatcher.
 type Op = (x: i32) => i32
 
 const double = (x: i32): i32 => x * 2
@@ -1748,22 +1748,16 @@ entry:
 
 if.then:
   %3 = load i32, i32* %h.addr, align 4
-  %4 = call i32 @apply$fn.10.run$arrow0(i32 %x, i32 %3)
+  %4 = call i32 @apply$fn.ref.0(i32 %3, i32 %x)
   ret i32 %4
 
 if.end:
   ret i32 -1
 }
 
-define internal noundef i32 @run$arrow0(i32 noundef %$a0, i32 noundef %h) #0 {
+define internal noundef i32 @apply$fn.ref.0(i32 noundef %f, i32 noundef %x) #0 {
 entry:
-  %0 = call i32 @$ref.0.fr1.i32.i32.0(i32 %h, i32 %$a0)
-  ret i32 %0
-}
-
-define internal noundef i32 @apply$fn.10.run$arrow0(i32 noundef %x, i32 noundef %cap.0) #0 {
-entry:
-  %0 = call i32 @run$arrow0(i32 %x, i32 %cap.0)
+  %0 = call i32 @$ref.0.fr1.i32.i32.0(i32 %f, i32 %x)
   ret i32 %0
 }
 

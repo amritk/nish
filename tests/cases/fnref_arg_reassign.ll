@@ -65,7 +65,7 @@ entry:
   store i32 %2, i32* %op.addr, align 4
   %3 = load %struct.Box*, %struct.Box** %b.addr, align 8
   %4 = load i32, i32* %op.addr, align 4
-  %5 = call i32 @swapThen$fn.16.nish_main$arrow0(%struct.Box* %3, i32 3, i32 %4)
+  %5 = call i32 @swapThen$fn.ref.0(%struct.Box* %3, i32 %4, i32 3)
   store i32 %5, i32* %first.addr, align 4
   %6 = load %struct.Box*, %struct.Box** %b.addr, align 8
   %7 = getelementptr inbounds %struct.Box, %struct.Box* %6, i32 0, i32 0
@@ -83,17 +83,11 @@ entry:
   ret void
 }
 
-define internal noundef i32 @nish_main$arrow0(i32 noundef %$a0, i32 noundef %op) #0 {
-entry:
-  %0 = call i32 @$ref.0.fr1.i32.i32.0(i32 %op, i32 %$a0)
-  ret i32 %0
-}
-
-define internal noundef i32 @swapThen$fn.16.nish_main$arrow0(%struct.Box* noundef nonnull align 8 dereferenceable(4) nocapture %b, i32 noundef %x, i32 noundef %cap.0) #0 {
+define internal noundef i32 @swapThen$fn.ref.0(%struct.Box* noundef nonnull align 8 dereferenceable(4) nocapture %b, i32 noundef %f, i32 noundef %x) #0 {
 entry:
   %0 = getelementptr inbounds %struct.Box, %struct.Box* %b, i32 0, i32 0
   store i32 2, i32* %0, align 4, !tbaa !4
-  %1 = call i32 @nish_main$arrow0(i32 %x, i32 %cap.0)
+  %1 = call i32 @$ref.0.fr1.i32.i32.0(i32 %f, i32 %x)
   ret i32 %1
 }
 
