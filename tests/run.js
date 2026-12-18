@@ -62577,4 +62577,47 @@ if (!only || "fnref_escape_join_heap".includes(only)) {
   )
 }
 
+// --- json-lines follow-up S1: the guide's parallel decode prints what it says ---
+// The guide checker compiles docs/guide/using-nish/json-lines.md's fences but
+// never runs them, so the line the "Decoding the records in parallel" example
+// says it prints could drift from what it does. This runs the page's own fence,
+// read from the page rather than copied, and holds stdout to that line.
+const guideJsonLines = !only || "guide_json_lines".includes(only) || "guide-json-lines".includes(only)
+if (guideJsonLines) {
+  const page = path.join(root, "docs", "guide", "using-nish", "json-lines.md")
+  const want = "1000 records, 10 bad, 200 empty"
+  const fence = [
+    ...fs.readFileSync(page, "utf8").matchAll(/^<!-- nish:ok((?: --?[\w-]+)*) -->\n```ts\n([\s\S]*?)```/gm),
+  ].find((m) => m[2].includes("parallelFrom"))
+  const lastLog = [...(fence?.[2] ?? "").matchAll(/^\s*console\.log\(.*$/gm)].at(-1)?.[0]
+  const said = lastLog?.match(/\); \/\/ (.*)$/)?.[1]
+  const saysWant = check(
+    `guide_json_lines: json-lines.md has a nish:ok fence calling parallelFrom whose last log says "${want}"`,
+    said === want,
+    fence === undefined ? "no such fence" : `its last log is ${JSON.stringify(lastLog)}`
+  )
+  if (saysWant && !HAS_CLANG) {
+    skip("guide_json_lines: needs clang to link the guide's example")
+  } else if (saysWant) {
+    const dir = path.join(buildDir, "guide_json_lines")
+    fs.rmSync(dir, { recursive: true, force: true })
+    fs.mkdirSync(dir, { recursive: true })
+    const src = path.join(dir, "main.ts")
+    const exe = path.join(dir, "app")
+    fs.writeFileSync(src, fence[2])
+    const flags = fence[1].trim().split(/\s+/).filter(Boolean)
+    const built = spawnNish([src, ...flags, "-o", dir + path.sep, "--link", exe], {
+      cwd: root,
+      encoding: "utf8",
+      timeout: 300000,
+    })
+    const ran = built.status === 0 ? spawnSync(exe, [], { encoding: "utf8", ...NATIVE_RUN_LIMIT }) : built
+    check(
+      `guide_json_lines: the guide's parallel decode example builds and prints "${want}"`,
+      built.status === 0 && ran.status === 0 && ran.stdout === `${want}\n`,
+      shown(ran)
+    )
+  }
+}
+
 summarise()
