@@ -39,17 +39,24 @@ export class Opt {
   }
 }
 
+/** No `unknown` option: an unknown key here is the decoder's to decide. */
+export class Plain {
+  a: i32 = 0;
+}
+
 /** An unknown key is an error here, whatever the decoder says. */
 export class Strict {
-  static readonly json = { unknown: "error" };
+  static readonly json = { unknown: "error", optional: ["plain"] };
   a: i32 = 0;
+  plain: Plain = new Plain();
 }
 
 /** An unknown key is stepped over here, whatever the decoder says. */
 export class Loose {
-  static readonly json = { unknown: "ignore" };
+  static readonly json = { unknown: "ignore", optional: ["plain"] };
   a: i32 = 0;
   inner: Strict = new Strict();
+  plain: Plain = new Plain();
 }
 
 const bytes = (s: string): u8[] => {
@@ -83,7 +90,10 @@ export const main = (): i32 => {
 
   const empty = new Opt();
   t.eqI32("new: decodes only the required key", decode(`{"id":0}`, empty, false), JSON_DECODE_OK);
-  t.ok("new: each field holds its default", empty.xs.length === 0 && empty.map.size === 0 && empty.inner.n === 7);
+  t.ok("new: each field holds its default",
+    empty.xs.length === 0 && empty.names.length === 0 && empty.map.size === 0 &&
+    empty.inner.n === 7 && empty.inner.s === "s" && empty.inner.xs.length === 0);
+  t.eqStr("new: the number holds 0", empty.num.text(), "0");
 
   // The same object decoded again: every missing key resets its field.
   const kept = o.xs;
@@ -101,6 +111,13 @@ export const main = (): i32 => {
   t.ok("partial: the given keys hold the input", o.xs.length === 1 && o.xs[0] === 5);
   t.eqStr("partial: the number holds its text", o.num.text(), "-1.5e3");
 
+  // Two values share one nested object: a missing key in either resets it.
+  const other = new Opt();
+  other.inner = o.inner;
+  o.inner.n = 9;
+  t.eqI32("shared: decodes only the required key", decode(`{"id":4}`, other, false), JSON_DECODE_OK);
+  t.eqI32("shared: a reset reaches the other value's field", o.inner.n, 7);
+
   t.eqI32("error: an unknown key is an error when the decoder ignores them",
     decode(`{"a":1,"b":2}`, new Strict(), true), JSON_DECODE_UNKNOWN);
   t.eqI32("error: a known key decodes", decode(`{"a":1}`, new Strict(), true), JSON_DECODE_OK);
@@ -110,6 +127,10 @@ export const main = (): i32 => {
   t.eqI32("ignore: the known key decodes", loose.a, 3);
   t.eqI32("ignore: a nested class keeps its own policy",
     decode(`{"a":1,"inner":{"z":1}}`, new Loose(), false), JSON_DECODE_UNKNOWN);
+  t.eqI32("ignore: a nested class without the option follows the decoder",
+    decode(`{"plain":{"a":1,"z":1}}`, new Loose(), false), JSON_DECODE_UNKNOWN);
+  t.eqI32("error: a nested class without the option follows the decoder",
+    decode(`{"a":1,"plain":{"a":1,"z":1}}`, new Strict(), true), JSON_DECODE_OK);
 
   return t.done();
 };

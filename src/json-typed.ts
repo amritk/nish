@@ -433,6 +433,12 @@ const checkJsonDefaults = (ctx: CheckContext, info: StructInfo): void => {
       continue
     }
     const value = assigned.children[1]
+    // A statement besides the assignments (`this.xs.push(1)`) would give a
+    // new object a default the reset does not restore.
+    if (jsonCtorOnlyDefaults(info) !== "") {
+      jsonBadDefault(ctx, info, field, value, "does more than assign defaults")
+      continue
+    }
     const path: string[] = []
     const problem = jsonDefaultProblem(ctx, field.type, value, path)
     if (problem === JSON_NOT_DEFAULT) {
@@ -526,10 +532,10 @@ const jsonResetProblem = (ctx: CheckContext, cls: StructInfo, path: string[]): s
     if (init !== null && init.kind !== NodeKind.Array && init.kind !== NodeKind.New) {
       continue
     }
+    // A field no constructor assigns is refused by the class rule already,
+    // and one assigned twice or in another statement by `jsonCtorOnlyDefaults`.
     const assigned: Node | null = init !== null ? init : jsonCtorAssignment(cls.decl, field.name)
-    if (assigned === null) {
-      problem = `\`${cls.name}.${field.name}\` has no default`
-    } else {
+    if (assigned !== null) {
       const value = assigned.kind === NodeKind.Binary ? assigned.children[1] : assigned
       problem = jsonDefaultProblem(ctx, field.type, value, path)
       if (problem === JSON_NOT_DEFAULT) {
@@ -889,8 +895,10 @@ const jsonReadRest = (ctx: CheckContext, info: StructInfo, value: Node): void =>
 export const checkJsonRests = (ctx: CheckContext): void => {
   for (const info of ctx.program.structList) {
     if (info.jsonOptions !== null && info.origin === ctx.program.source) {
+      const errored = ctx.errored
       ctx.errored = false
       checkJsonDefaults(ctx, info)
+      ctx.errored = ctx.errored || errored
     }
     const value = info.jsonRestNode
     if (value === null || info.origin !== ctx.program.source) {
