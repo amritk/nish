@@ -16,6 +16,54 @@ file per release, and each release's notes and downloads are on the
 
 ## [Unreleased]
 
+## [0.72.0] - 2026-12-18
+
+### Added
+
+- checker: Capture-free arrows in value position ([#3354](https://github.com/amritk/nish/pull/3354))
+- interop: Pass a top-level function to C as a callback ([#3383](https://github.com/amritk/nish/pull/3383))
+
+### Fixed
+
+- self: Keep a std/ module's relative import of std/ in package nish ([#3344](https://github.com/amritk/nish/pull/3344))
+- checker: Name a generic alias's unused type parameter in NL2301 ([#3380](https://github.com/amritk/nish/pull/3380))
+- self: Std/gpu wasm32 twins import each other by nish/ path ([#3404](https://github.com/amritk/nish/pull/3404))
+
+### Performance
+
+- runtime: Start async tasks in place and hash static routes in 16-byte blocks, toward the async entries within the explicit ones' noise band ([#3317](https://github.com/amritk/nish/pull/3317))
+- runtime: Read nish/sqlite's integer and UTF-8 text columns without SQLite's locked calls ([#3381](https://github.com/amritk/nish/pull/3381))
+- runtime: CountRange counts back from where the cursor stands, and reads a leaf's cells from fields loaded once ([#3379](https://github.com/amritk/nish/pull/3379))
+- codegen: Test a string for NUL in place under 32 bytes and with one strchr above, and copy a C string after one strchr ([#3382](https://github.com/amritk/nish/pull/3382))
+- codegen: One instantiation per reference set ([#3402](https://github.com/amritk/nish/pull/3402))
+- runtime: Hold small io_uring receives as views instead of copying them ([#3410](https://github.com/amritk/nish/pull/3410))
+- runtime: Send small ring writes from per-ring arena pages ([#3414](https://github.com/amritk/nish/pull/3414))
+
+### Changed
+
+- interop: Read http1 server sockets straight into the parser's input ([#3419](https://github.com/amritk/nish/pull/3419))
+
+### Documentation
+
+- Measure which compiler and std classes the compact-ref rule picks ([#3359](https://github.com/amritk/nish/pull/3359))
+- WP51 S2 acceptance — per-call-site instantiation and refused field or element arguments ([#3363](https://github.com/amritk/nish/pull/3363))
+- Re-measure the par-json-lines row with a noise band ([#3387](https://github.com/amritk/nish/pull/3387))
+- A record's counts and citations move together ([#3335](https://github.com/amritk/nish/pull/3335))
+- Scope the security-row citation rules to docs/security rows ([#3386](https://github.com/amritk/nish/pull/3386))
+- Require measurement tables to state their evidence and IR-moving PRs to list their reruns ([#3398](https://github.com/amritk/nish/pull/3398))
+- Require a perf PR's slower rows past their band to name a measured cause ([#3423](https://github.com/amritk/nish/pull/3423))
+
+### Tests
+
+- cli: Pin the json-lines guide example's printed line ([#3388](https://github.com/amritk/nish/pull/3388))
+- interop: Split-request and short-read tests for nish:net reads on ring and epoll ([#3409](https://github.com/amritk/nish/pull/3409))
+- runtime: Count cache misses per request in callgrind.sh ([#3403](https://github.com/amritk/nish/pull/3403))
+
+### CI
+
+- Nish-cmp compares the compact programs without sidecars, and the based ref32 decode runs on macOS ([`257b49c`](https://github.com/amritk/nish/commit/257b49c))
+
+
 ## [0.71.0] - 2026-12-17
 
 ### Added
@@ -3296,3 +3344,4 @@ file per release, and each release's notes and downloads are on the
 [0.69.0]: https://github.com/amritk/nish/releases/tag/v0.69.0
 [0.70.0]: https://github.com/amritk/nish/releases/tag/v0.70.0
 [0.71.0]: https://github.com/amritk/nish/releases/tag/v0.71.0
+[0.72.0]: https://github.com/amritk/nish/releases/tag/v0.72.0
