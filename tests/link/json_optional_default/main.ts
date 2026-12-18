@@ -82,12 +82,12 @@ export const main = (): i32 => {
   t.eqStr("full: the number holds its text", o.num.text(), "12345678901234567890123");
 
   const empty = new Opt();
-  t.eqI32("new: decodes {}", decode(`{}`, empty, false), JSON_DECODE_OK);
+  t.eqI32("new: decodes only the required key", decode(`{"id":0}`, empty, false), JSON_DECODE_OK);
   t.ok("new: each field holds its default", empty.xs.length === 0 && empty.map.size === 0 && empty.inner.n === 7);
 
   // The same object decoded again: every missing key resets its field.
   const kept = o.xs;
-  t.eqI32("again: decodes {}", decode(`{"id":2}`, o, false), JSON_DECODE_OK);
+  t.eqI32("again: decodes only the required key", decode(`{"id":2}`, o, false), JSON_DECODE_OK);
   t.eqI32("again: the array is empty", toI32(o.xs.length), 0);
   t.eqI32("again: the string array is empty", toI32(o.names.length), 0);
   t.eqI32("again: the map is empty", toI32(o.map.size), 0);
@@ -97,7 +97,7 @@ export const main = (): i32 => {
   t.ok("again: the reset is in place, so a kept reference sees it", kept === o.xs && kept.length === 0);
 
   // A key given resets nothing else, and a longer number reuses nothing it must not.
-  t.eqI32("partial: decodes", decode(`{"xs":[5],"num":-1.5e3}`, o, false), JSON_DECODE_OK);
+  t.eqI32("partial: decodes", decode(`{"id":3,"xs":[5],"num":-1.5e3}`, o, false), JSON_DECODE_OK);
   t.ok("partial: the given keys hold the input", o.xs.length === 1 && o.xs[0] === 5);
   t.eqStr("partial: the number holds its text", o.num.text(), "-1.5e3");
 
@@ -106,10 +106,10 @@ export const main = (): i32 => {
   t.eqI32("error: a known key decodes", decode(`{"a":1}`, new Strict(), true), JSON_DECODE_OK);
   const loose = new Loose();
   t.eqI32("ignore: an unknown key is stepped over when the decoder refuses them",
-    decode(`{"b":{"c":[1]},"a":3}`, loose, false), JSON_DECODE_OK);
+    decode(`{"b":{"c":[1]},"a":3,"inner":{"a":4}}`, loose, false), JSON_DECODE_OK);
   t.eqI32("ignore: the known key decodes", loose.a, 3);
   t.eqI32("ignore: a nested class keeps its own policy",
-    decode(`{"inner":{"z":1}}`, new Loose(), false), JSON_DECODE_UNKNOWN);
+    decode(`{"a":1,"inner":{"z":1}}`, new Loose(), false), JSON_DECODE_UNKNOWN);
 
   return t.done();
 };
