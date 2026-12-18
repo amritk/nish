@@ -24983,6 +24983,10 @@ struct Http1Parser (class) size=232 align=8 exported
   constructor -> @nish.Http1Parser.constructor
   method feed -> @nish.Http1Parser.feed
   method tryFeed -> @nish.Http1Parser.tryFeed
+  method reserveInput -> @nish.Http1Parser.reserveInput
+  method inputBytes -> @nish.Http1Parser.inputBytes
+  method inputEnd -> @nish.Http1Parser.inputEnd
+  method commitInput -> @nish.Http1Parser.commitInput
   method next -> @nish.Http1Parser.next
   method header -> @nish.Http1Parser.header
   method headerIndex -> @nish.Http1Parser.headerIndex
@@ -25030,6 +25034,30 @@ function Http1Parser.tryFeed(this: Http1Parser, data: u8[], off: i32, len: i32):
   stackSites=0 stackLocals=0
   local +0:11 size: i32 (const)
   callee +4:5 http1Append -> @nish.http1Append
+function Http1Parser.reserveInput(this: Http1Parser, want: i32): i32 -> @nish.Http1Parser.reserveInput [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.http1ReserveInput
+  escaping: want
+  calls: nish.http1ReserveInput
+  pointer this: size=232 writesThrough=true captured=false passedTo=nish.http1ReserveInput#0
+  stackSites=0 stackLocals=0
+  callee +0:12 http1ReserveInput -> @nish.http1ReserveInput
+function Http1Parser.inputBytes(this: Http1Parser): u8[] -> @nish.Http1Parser.inputBytes [exported method]
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  pointer this: size=232 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+function Http1Parser.inputEnd(this: Http1Parser): i32 -> @nish.Http1Parser.inputEnd [exported method]
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  pointer this: size=232 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+function Http1Parser.commitInput(this: Http1Parser, n: i32): boolean -> @nish.Http1Parser.commitInput [exported method]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.http1Commit
+  escaping: n
+  calls: nish.http1Commit
+  pointer this: size=232 writesThrough=true captured=false passedTo=nish.http1Commit#0
+  stackSites=0 stackLocals=0
+  callee +0:12 http1Commit -> @nish.http1Commit
 function Http1Parser.next(this: Http1Parser): i32 -> @nish.Http1Parser.next [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.http1Next
@@ -25130,17 +25158,38 @@ function Http1Parser.declineUpgrade(this: Http1Parser): void -> @nish.Http1Parse
   callee +0:7 http1StartRequest -> @nish.http1StartRequest
 function http1Append(p: Http1Parser, data: u8[], off: i32, len: i32): void -> @nish.http1Append
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: +0:3
+  sharedWrite: via nish.http1Reserve
   escaping: len off
-  calls: nish.http1Fail nish.http1Reserve nish.tryCopyBytes
-  pointer p: size=232 writesThrough=true captured=false passedTo=nish.http1Reserve#0 nish.http1Fail#0
+  calls: nish.http1Commit nish.http1Fail nish.http1Reserve nish.tryCopyBytes
+  pointer p: size=232 writesThrough=true captured=false passedTo=nish.http1Reserve#0 nish.http1Fail#0 nish.http1Commit#0 nish.http1Fail#0
   pointer data: size=0 writesThrough=false captured=false passedTo=nish.tryCopyBytes#2
   stackSites=0 stackLocals=0
-  callee -15:8 http1Reserve -> @nish.http1Reserve
-  local -12:9 buf: u8[] (const)
-  local -11:9 at: i32 (const)
-  callee -7:8 tryCopyBytes -> @nish.tryCopyBytes
-  callee -6:5 http1Fail -> @nish.http1Fail
+  callee +0:8 http1Reserve -> @nish.http1Reserve
+  local +3:9 buf: u8[] (const)
+  local +4:9 at: i32 (const)
+  callee +8:8 tryCopyBytes -> @nish.tryCopyBytes
+  callee +9:5 http1Fail -> @nish.http1Fail
+  callee +13:8 http1Commit -> @nish.http1Commit
+  callee +14:5 http1Fail -> @nish.http1Fail
+function http1ReserveInput(p: Http1Parser, want: i32): i32 -> @nish.http1ReserveInput
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.http1Reserve
+  escaping: want
+  calls: nish.http1Reserve
+  pointer p: size=232 writesThrough=true captured=false passedTo=nish.http1Reserve#0 nish.http1Reserve#0
+  stackSites=0 stackLocals=0
+  callee +0:8 http1Reserve -> @nish.http1Reserve
+  local +3:9 fit: u32 (const)
+  local +4:7 ask: i32 (let)
+  callee +8:8 http1Reserve -> @nish.http1Reserve
+  local +11:9 room: u32 (const)
+function http1Commit(p: Http1Parser, n: i32): boolean -> @nish.http1Commit
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:3
+  pointer p: size=232 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local -14:9 at: i32 (const)
+  local -9:9 room: u32 (const)
   local -1:9 end: u32 (const)
 function http1WindowEnd(bytes: u8[], off: i32, len: i32): i32 -> @nish.http1WindowEnd
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
@@ -32909,6 +32958,7 @@ struct Http1Connection (class) size=312 align=8 exported
   method inputLimit -> @nish.Http1Connection.inputLimit
   method inputRoom -> @nish.Http1Connection.inputRoom
   method feed -> @nish.Http1Connection.feed
+  method fillFrom -> @nish.Http1Connection.fillFrom
   method endInput -> @nish.Http1Connection.endInput
   method ended -> @nish.Http1Connection.ended
   method abort -> @nish.Http1Connection.abort
@@ -33422,6 +33472,27 @@ function Http1Connection.feed(this: Http1Connection, buf: u8[], off: i32, len: i
   callee +16:7 Http1Connection.unpark -> @nish.Http1Connection.unpark
   callee +19:12 Http1Parser.tryFeed -> @nish.Http1Parser.tryFeed
   callee +20:9 Http1Connection.abort -> @nish.Http1Connection.abort
+function Http1Connection.fillFrom(this: Http1Connection, fd: i32, want: i32): i32 -> @nish.Http1Connection.fillFrom [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:20
+  escaping: want
+  calls: nish.Http1Connection.abort nish.Http1Connection.inputRoom nish.Http1Connection.unpark nish.Http1Parser.commitInput nish.Http1Parser.inputBytes nish.Http1Parser.inputEnd nish.Http1Parser.reserveInput nish_net_read nish_panic_slice
+  pointer this: size=312 writesThrough=true captured=false passedTo=nish.Http1Connection.inputRoom#0 nish.Http1Connection.unpark#0 nish.Http1Connection.abort#0
+  stackSites=0 stackLocals=0
+  local -18:11 room: i32 (const)
+  callee -18:23 Http1Connection.inputRoom -> @nish.Http1Connection.inputRoom
+  local -17:11 most: i32 (const)
+  callee -13:5 Http1Connection.unpark -> @nish.Http1Connection.unpark
+  local -12:11 p: Http1Parser (const)
+  local -11:11 ask: i32 (const)
+  callee -11:22 Http1Parser.reserveInput -> @nish.Http1Parser.reserveInput
+  local -7:11 buf: u8[] (const)
+  callee -7:23 Http1Parser.inputBytes -> @nish.Http1Parser.inputBytes
+  local -6:11 off: i32 (const)
+  callee -6:22 Http1Parser.inputEnd -> @nish.Http1Parser.inputEnd
+  local +0:11 n: i32 (const)
+  callee +4:31 Http1Parser.commitInput -> @nish.Http1Parser.commitInput
+  callee +5:7 Http1Connection.abort -> @nish.Http1Connection.abort
 function Http1Connection.endInput(this: Http1Connection): void -> @nish.Http1Connection.endInput [exported method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
@@ -34153,30 +34224,34 @@ function Http1Server.clock(this: Http1Server): i64 -> @nish.Http1Server.clock [e
   stackSites=0 stackLocals=0
 function Http1Server.readable(this: Http1Server, slot: i32): i32 -> @nish.Http1Server.readable [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: +0:22
+  sharedWrite: +0:13
   escaping: slot
-  calls: nish.Http1Connection.abort nish.Http1Connection.endInput nish.Http1Connection.feed nish.Http1Connection.headArrived nish.Http1Connection.inputRoom nish.Http1Server.attach nish.Http1Server.clock nish.Http1Server.settle nish.HttpDate.hold nish_net_read nish_panic_slice
+  calls: nish.Http1Connection.abort nish.Http1Connection.endInput nish.Http1Connection.feed nish.Http1Connection.fillFrom nish.Http1Connection.headArrived nish.Http1Connection.inputRoom nish.Http1Parser.inputBytes nish.Http1Parser.inputEnd nish.Http1Server.attach nish.Http1Server.clock nish.Http1Server.settle nish.HttpDate.hold nish_net_read nish_panic_slice
   pointer this: size=168 writesThrough=false captured=false passedTo=nish.Http1Server.attach#0 nish.Http1Server.clock#0 nish.Http1Server.settle#0
   stackSites=0 stackLocals=0
-  local -16:11 conn: Http1Connection | null (const)
-  callee -16:42 Http1Server.attach -> @nish.Http1Server.attach
-  callee -12:5 HttpDate.hold -> @nish.HttpDate.hold
-  local -11:11 fd: i32 (const)
-  local -10:9 moved: boolean (let)
-  local -9:11 scratch: u8[] (const)
-  local -7:13 room: i32 (const)
-  callee -7:25 Http1Connection.inputRoom -> @nish.Http1Connection.inputRoom
-  local -6:13 size: i32 (const)
-  local -5:13 want: i32 (const)
-  local +0:13 n: i32 (const)
-  callee +3:11 Http1Connection.endInput -> @nish.Http1Connection.endInput
-  callee +5:11 Http1Connection.abort -> @nish.Http1Connection.abort
-  callee +12:9 Http1Connection.abort -> @nish.Http1Connection.abort
-  callee +16:7 Http1Connection.feed -> @nish.Http1Connection.feed
-  local +26:13 now: i64 (const)
-  callee +26:24 Http1Server.clock -> @nish.Http1Server.clock
-  callee +28:7 Http1Connection.headArrived -> @nish.Http1Connection.headArrived
-  callee +30:12 Http1Server.settle -> @nish.Http1Server.settle
+  local -26:11 conn: Http1Connection | null (const)
+  callee -26:42 Http1Server.attach -> @nish.Http1Server.attach
+  callee -22:5 HttpDate.hold -> @nish.HttpDate.hold
+  local -21:11 fd: i32 (const)
+  local -20:9 moved: boolean (let)
+  local -19:11 scratch: u8[] (const)
+  local -17:13 room: i32 (const)
+  callee -17:25 Http1Connection.inputRoom -> @nish.Http1Connection.inputRoom
+  local -16:13 size: i32 (const)
+  local -15:13 want: i32 (const)
+  local -8:11 n: i32 (let)
+  callee -8:20 Http1Connection.fillFrom -> @nish.Http1Connection.fillFrom
+  local -7:13 inPlace: boolean (const)
+  callee +4:11 Http1Connection.endInput -> @nish.Http1Connection.endInput
+  callee +6:11 Http1Connection.abort -> @nish.Http1Connection.abort
+  callee +13:9 Http1Connection.abort -> @nish.Http1Connection.abort
+  callee +18:9 Http1Connection.feed -> @nish.Http1Connection.feed
+  callee +26:36 Http1Parser.inputEnd -> @nish.Http1Parser.inputEnd
+  callee +26:67 Http1Parser.inputBytes -> @nish.Http1Parser.inputBytes
+  local +31:13 now: i64 (const)
+  callee +31:24 Http1Server.clock -> @nish.Http1Server.clock
+  callee +33:7 Http1Connection.headArrived -> @nish.Http1Connection.headArrived
+  callee +35:12 Http1Server.settle -> @nish.Http1Server.settle
 function Http1Server.writable(this: Http1Server, slot: i32): i32 -> @nish.Http1Server.writable [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.HttpDate.hold
