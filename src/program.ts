@@ -2924,7 +2924,9 @@ export class CheckedProgram {
     this.instantiationList = []
     let i = 0
     while (i < list.length) {
-      if (keep[i]) this.addInstantiation(list[i].sig.name, list[i])
+      if (keep[i]) {
+        this.addInstantiation(list[i].sig.name, list[i])
+      }
       i = i + 1
     }
   }

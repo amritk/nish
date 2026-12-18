@@ -1140,7 +1140,16 @@ class RefSets {
       parts.push(`${k}`)
     }
     const name = `$ref.${m}.${this.table.fnRefMangle(type)}.${this.made.length}`
-    return dispatcherFor(this.table, this.modules[m], this.keys, this.made, parts.join(":"), name, type, members)
+    return dispatcherFor(
+      this.table,
+      this.modules[m],
+      this.keys,
+      this.made,
+      parts.join(":"),
+      name,
+      type,
+      members
+    )
   }
 }
 
@@ -1184,7 +1193,11 @@ const shareSetInstances = (sets: RefSets): FunctionSig[] => {
         const slot = info.refSlots[k]
         const dispatcher = sets.dispatcher(pass.paramPlace(sig, slot, sig.paramTypes[slot]), m)
         const at = info.refArgs[k]
-        const named = new FunctionSig(`${sets.made.indexOf(dispatcher)}`, dispatcher.sourceName, dispatcher.decl)
+        const named = new FunctionSig(
+          `${sets.made.indexOf(dispatcher)}`,
+          dispatcher.sourceName,
+          dispatcher.decl
+        )
         named.refSlotType = sig.paramTypes[slot]
         functions[at] = named
         info.functionArgs[at] = dispatcher

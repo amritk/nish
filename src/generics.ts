@@ -2618,7 +2618,11 @@ const referenceStandIn = (ctx: CheckContext, written: Node, type: i32): Function
     }
   }
   const counter = ctx.peers.length > 0 ? ctx.peers[0].program : ctx.program
-  const fn = new FunctionSig(`s${counter.refSlotCount}`, ctx.source.text.slice(written.start, written.end), written)
+  const fn = new FunctionSig(
+    `s${counter.refSlotCount}`,
+    ctx.source.text.slice(written.start, written.end),
+    written
+  )
   counter.refSlotCount = counter.refSlotCount + 1
   fn.refSlotType = type
   fn.returnType = ctx.table.fnRefResultOf(type)
