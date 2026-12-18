@@ -7111,3 +7111,124 @@ Two other cuts were measured and dropped:
   cursor entries so the mutex leave is a tail call made `feed-cursor-walk`'s
   THREADSAFE=2 count rise, from 126,614 to 127,174 on that session's code. It
   was reverted.
+
+## Ring sends from per-ring arena pages (uring send arena S1, #3401)
+
+A write to a ring slot with an empty send queue, of at most
+`UR_ARENA_REC_MAX` (4,096) bytes, now goes into an exact-size record
+bump-allocated in its ring's current 64 KiB arena page, in place of an 8 KiB
+pool buffer (`docs/wp63-iouring-net.md` §5.10, NURING-70 in
+`docs/security/net-uring.md`). A ring keeps at most `UR_SENDPOOL_MAX` (128)
+free pool buffers, so when more than that are released together the rest go
+back to `free`, and a later send `malloc`s a new one; an arena page is kept
+and reused when its last record is released.
+
+Both sides were measured on one machine: 4 vCPUs of an "Intel(R) Xeon(R)
+Processor @ 2.10GHz", kernel 6.18.44. The base side is `main` at `c082cd0a`
+(`ref` below, and "base" in the callgrind tables); the arena side is this
+section's commit, the squash commit of the PR that adds it (`ring` and its
+byte-identical copy `ring-copy`). The bench code, `run.sh`'s `pool_new_win`
+included, is this section's commit's.
+
+**Time, 10,000 connections.**
+
+```
+bash bench/http-server-ring/run.sh --rounds 5 --conns 10000 --rates 20000 \
+  --designs "ring ring-copy ref" --ref-compiler <main c082cd0a>/build/nish \
+  --cpu x86-64-v3 --uring-stats
+```
+
+The response is 102 bytes, each window 20 s after a 3 s warm-up, the server
+on CPU 0. All three answered the identity script (392 bytes) as `ref` does.
+Every window answered between 400,001 and 400,025 requests, with none closed,
+starved or lost. Rounds, in the order each ran (srv, user and sys are µs of
+server CPU a request):
+
+| Round | Design | srv µs | user µs | sys µs | p99 ms |
+| ---: | --- | ---: | ---: | ---: | ---: |
+| 1 | ring | 9.62 | 2.02 | 7.60 | 0.552 |
+| 1 | ring-copy | 9.52 | 1.72 | 7.80 | 0.484 |
+| 1 | ref | 9.90 | 1.75 | 8.15 | 0.468 |
+| 2 | ring-copy | 9.30 | 1.80 | 7.50 | 0.468 |
+| 2 | ref | 10.22 | 1.97 | 8.25 | 0.484 |
+| 2 | ring | 9.35 | 1.77 | 7.57 | 0.520 |
+| 3 | ref | 9.80 | 1.80 | 8.00 | 0.492 |
+| 3 | ring | 10.00 | 1.75 | 8.25 | 0.600 |
+| 3 | ring-copy | 8.90 | 1.42 | 7.47 | 0.420 |
+| 4 | ring | 8.92 | 1.62 | 7.30 | 0.404 |
+| 4 | ring-copy | 8.77 | 1.42 | 7.35 | 0.388 |
+| 4 | ref | 9.50 | 1.70 | 7.80 | 1.360 |
+| 5 | ring-copy | 8.65 | 1.45 | 7.20 | 0.388 |
+| 5 | ref | 8.85 | 1.35 | 7.50 | 0.476 |
+| 5 | ring | 8.82 | 1.45 | 7.37 | 0.404 |
+
+Medians of the 5 rounds, the spread (lowest to highest) in brackets:
+
+| Design | srv µs | user µs | sys µs | p99 ms | mean ms | max ms (max) | rss MiB | enters a request |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| ring | 9.35 (8.82..10.00) | 1.75 (1.45..2.02) | 7.57 (7.30..8.25) | 0.520 | 0.168 | 19.200 | 12.5 | 0.337 |
+| ring-copy | 8.90 (8.65..9.52) | 1.45 (1.42..1.80) | 7.47 (7.20..7.80) | 0.420 | 0.155 | 13.696 | 14.1 | 0.329 |
+| ref | 9.80 (8.85..10.22) | 1.75 (1.35..1.97) | 8.00 (7.50..8.25) | 0.484 | 0.172 | 11.136 | 13.7 | 0.336 |
+
+| Pair | srv | user | sys | p99 | mean |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| ring vs ring-copy (A-vs-A band) | −4.8% | −17.1% | −1.3% | −19.2% | −7.7% |
+| ring vs ref | −4.6% | 0.0% | −5.4% | +7.4% | −2.3% |
+
+Every ring-vs-ref figure is inside the A-vs-A band, so on this machine the
+arena shows **no measurable change in server CPU or latency**: by the rule the
+stage set, a result inside the band is a reject on this machine, and the
+owner's rig A/B decides whether it lands. `pool_new_win` (8 KiB pool buffers
+the window allocated) was 0 in every round for `ring` and `ring-copy`, and
+0, 35, 0, 120 and 173 for `ref`: a median of 35, 0.087 per 1,000 answers. One
+window under `strace -f` after the rounds counted 0.834 system calls a request
+for `ref`, 0.845 for `ring` and 0.842 for `ring-copy`, all `io_uring_enter`.
+
+100,000 connections was not run: this container's hard `RLIMIT_NOFILE` is
+20,000, so the run is left to the owner's rig.
+
+**Instructions, 64 connections.** `bash bench/http-server-ring/callgrind.sh
+--compiler <build> --cpu x86-64-v3 --top 25` (requests 2,000 to 22,000,
+valgrind 3.22.0), with `--resp-body 3992` for a 4,096-byte response; the base
+build twice, for callgrind's own band. Instructions a request (callgrind's
+cycle estimate in brackets); `nish_uring_send` is inlined into
+`runtime-uring.c:nr_send`:
+
+| Side, response | process | ring runtime | `runtime-uring.c:nr_send` | `ur_arena_take` | `runtime-net.c:nr_send` | `memcpy` |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| base, 102 B | 9,363.3 (10,962.9) | 874.2 | 149.0 | — | 35.0 | 141.0 |
+| base again, 102 B | 9,363.5 (10,958.8) | 874.5 | 149.0 | — | 35.0 | 141.0 |
+| arena, 102 B | 9,401.2 (10,991.2) | 904.0 | 95.0 | 35.0 | 34.0 | 141.0 |
+| base, 4 KiB | 10,893.5 (13,215.6) | 908.7 | 149.0 | — | 35.0 | 916.7 |
+| base again, 4 KiB | 10,893.3 (13,214.5) | 908.3 | 149.0 | — | 35.0 | 917.0 |
+| arena, 4 KiB | 10,829.9 (13,142.7) | 853.5 | 95.0 | 36.2 | 34.0 | 917.0 |
+
+At 64 connections the pool never runs dry, so `malloc` and `free` cost about
+nothing a request on either side. The send path (`runtime-uring.c:nr_send`
+with `ur_arena_take`) falls from 149.0 to 130.0 instructions a request at
+102 B (1.59% of the process to 1.38%) and to 131.2 at 4 KiB (1.37% to 1.21%).
+
+**Instructions, 10,000 connections.** The same, with `--conns 10000 --n1
+20000 --n2 60000` (requests 20,000 to 60,000):
+
+| Side, response | process | ring runtime | `runtime-uring.c:nr_send` | `ur_arena_take` | `malloc` + `free` | `memcpy` |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| base, 102 B | 9,703.5 (11,406.5) | 890.2 | 154.0 | — | 273.3 | 141.0 |
+| base again, 102 B | 9,696.8 (11,401.0) | 885.2 | 154.0 | — | 274.0 | 141.0 |
+| arena, 102 B | 9,355.3 (10,944.1) | 847.7 | 95.0 | 35.0 | −0.1 | 141.0 |
+| base, 4 KiB | 11,238.9 (13,672.9) | 904.1 | 154.0 | — | 273.8 | 916.7 |
+| base again, 4 KiB | 11,247.7 (13,674.9) | 906.2 | 154.0 | — | 274.4 | 916.7 |
+| arena, 4 KiB | 10,913.1 (13,221.8) | 912.4 | 112.4 | 33.3 | −0.2 | 916.9 |
+
+With 10,000 connections a ring has more sends in flight than its pool keeps,
+so on `main` about 274 instructions a request go to `malloc` and `free`; the
+arena takes them to zero. At 102 B the process falls from 9,700.2 (the two
+base runs' mean, 6.7 apart) to 9,355.3 instructions a request, 3.6%.
+At 4 KiB it falls from 11,243.3 (the two base runs' mean, 8.8 apart) to
+10,913.1, 2.9%.
+These are instruction counts, not time: the timed run above, on the same
+machine and shape, puts the change inside its band.
+
+The alternative rejected, and not built or measured: pool records in size
+classes, each class's free list sized to what is in flight
+(`docs/wp63-iouring-net.md` §5.10 gives the reasons).

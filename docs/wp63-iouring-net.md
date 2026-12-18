@@ -785,6 +785,13 @@ each list still allocates when a burst outgrows it, and every record is
 still a separate block for the allocator, where the arena's records share
 one page that steady traffic never gives back.
 
+Measured in a 4-vCPU container
+([`docs/BENCHMARKS.md`](BENCHMARKS.md#ring-sends-from-per-ring-arena-pages-uring-send-arena-s1-3401)):
+at 10,000 connections the arena takes `malloc` and `free` from about 274
+instructions a request to none, and the process from 9,700 to 9,355 at a
+102-byte response, but its server CPU a request is inside the run's A-vs-A
+band, so that container shows no timed gain.
+
 ## 6. The sandbox
 
 ### 6.1 Today
