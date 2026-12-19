@@ -1360,8 +1360,8 @@ Reads a value's ref: the field a class's `ref: true` option
 ### JsonDecoder
 
 One decoding: a tokenizer over the input and the sticky error. Make one per
-connection and `reset` it per request; nothing it does allocates but the
-strings it decodes, the arrays it grows and the objects it makes.
+connection and `reset` it per request. Besides what it decodes, it allocates
+for a `pattern` or `uniqueItems` constraint: the regex, its match, the set.
 
 ```ts
 class JsonDecoder

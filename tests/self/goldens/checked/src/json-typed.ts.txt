@@ -3347,7 +3347,6 @@ import CheckContext from "./context" -> struct CheckContext
 import StringBuilder from "./strings" -> struct StringBuilder
 import jsonQuote from "./strings" -> function @jsonQuote
 import withoutSeparators from "./lexer" -> function @withoutSeparators
-import numericLiteralValue from "./constants" -> function @numericLiteralValue
 import parseIntegerLiteral from "./constants" -> function @parseIntegerLiteral
 import regexCompile from "nish/regex" -> function @nish.regexCompile
 import jsonFormatId from "nish/json-format" -> function @nish.jsonFormatId
@@ -3425,6 +3424,8 @@ struct JsonDecimal (class) size=24 align=8
   field digits: string index=1 offset=8
   field exponent: i32 index=2 offset=16
   constructor -> @JsonDecimal.constructor
+  method compare -> @JsonDecimal.compare
+  method sign -> @JsonDecimal.sign
   method integer -> @JsonDecimal.integer
   method magnitude -> @JsonDecimal.magnitude
   method exactF64 -> @JsonDecimal.exactF64
@@ -3925,6 +3926,27 @@ function JsonDecimal.constructor(this: JsonDecimal, text: string): void -> @Json
   callee +35:15 StringBuilder.toText -> @StringBuilder.toText
   local +36:9 from: i32 (let)
   local +40:9 to: i32 (let)
+function JsonDecimal.compare(this: JsonDecimal, other: JsonDecimal): i32 -> @JsonDecimal.compare [method]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: JsonDecimal.sign llvm.smax.i32 nish_panic_overflow
+  pointer this: size=24 writesThrough=false captured=false passedTo=JsonDecimal.sign#0
+  pointer other: size=24 writesThrough=false captured=false passedTo=JsonDecimal.sign#0
+  stackSites=0 stackLocals=0
+  local +0:11 sign: i32 (const)
+  callee +0:18 JsonDecimal.sign -> @JsonDecimal.sign
+  local +1:11 otherSign: i32 (const)
+  callee +1:23 JsonDecimal.sign -> @JsonDecimal.sign
+  local +6:9 order: i32 (let)
+  local +7:11 length: i32 (const)
+  local +8:11 otherLength: i32 (const)
+  local +12:13 longest: i32 (const)
+  local +13:16 i: i32 (let)
+  local +14:15 a: i32 (const)
+  local +15:15 b: i32 (const)
+function JsonDecimal.sign(this: JsonDecimal): i32 -> @JsonDecimal.sign [method]
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  pointer this: size=24 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
 function JsonDecimal.integer(this: JsonDecimal): boolean -> @JsonDecimal.integer [method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer this: size=24 writesThrough=false captured=false
@@ -4087,37 +4109,31 @@ function jsonConstraintOf(field: FieldInfo, keyword: i32): JsonConstraint | null
   pointer field: size=120 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:14 c: JsonConstraint (const)
-function jsonSignedValue(text: string): f64 -> @jsonSignedValue
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
-  escaping: text
-  calls: nish_panic_index nish_str_new numericLiteralValue
-  stackSites=0 stackLocals=0
-  callee +0:32 numericLiteralValue -> @numericLiteralValue
-  callee +0:82 numericLiteralValue -> @numericLiteralValue
 function jsonCheckRange(ctx: CheckContext, info: StructInfo, node: Node, field: FieldInfo, low: i32, high: i32, lowName: string, highName: string): void -> @jsonCheckRange
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via CheckContext.error
   escaping: high low
-  calls: CheckContext.error jsonConstraintOf jsonSignedValue nish_str_concat
+  calls: CheckContext.error JsonDecimal.compare JsonDecimal.constructor jsonConstraintOf nish_str_concat
   pointer ctx: size=464 writesThrough=true captured=false passedTo=CheckContext.error#0
   pointer info: size=216 writesThrough=false captured=false
   pointer node: size=40 writesThrough=false captured=false passedTo=CheckContext.error#1
   pointer field: size=120 writesThrough=false captured=false passedTo=jsonConstraintOf#0 jsonConstraintOf#0
-  stackSites=0 stackLocals=0
+  stackSites=2 stackLocals=0
   local +0:9 lo: JsonConstraint | null (const)
   callee +0:14 jsonConstraintOf -> @jsonConstraintOf
   local +1:9 hi: JsonConstraint | null (const)
   callee +1:14 jsonConstraintOf -> @jsonConstraintOf
   local +5:9 above: boolean (const)
-  callee +5:38 jsonSignedValue -> @jsonSignedValue
-  callee +5:65 jsonSignedValue -> @jsonSignedValue
-  callee +8:5 CheckContext.error -> @CheckContext.error
+  callee +6:26 JsonDecimal.compare -> @JsonDecimal.compare
+  callee +6:26 new JsonDecimal -> @JsonDecimal.constructor
+  callee +6:59 new JsonDecimal -> @JsonDecimal.constructor
+  callee +9:5 CheckContext.error -> @CheckContext.error
 function jsonReadConstraints(ctx: CheckContext, info: StructInfo, value: Node): void -> @jsonReadConstraints
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via jsonNotLiteral
-  calls: StringSet.add StringSet.constructor jsonCheckRange jsonDuplicate jsonHoldsOf jsonNotLiteral jsonOptionField jsonReadConstraint jsonSpread nish_panic_index nish_str_concat
-  pointer ctx: size=464 writesThrough=true captured=false passedTo=jsonNotLiteral#0 jsonSpread#0 jsonOptionField#0 jsonDuplicate#0 jsonNotLiteral#0 jsonHoldsOf#0 jsonSpread#0 jsonDuplicate#0 jsonReadConstraint#0 jsonCheckRange#0 jsonCheckRange#0 jsonCheckRange#0 jsonCheckRange#0
-  pointer info: size=216 writesThrough=false captured=false passedTo=jsonNotLiteral#1 jsonSpread#1 jsonOptionField#1 jsonDuplicate#1 jsonNotLiteral#1 jsonSpread#1 jsonDuplicate#1 jsonReadConstraint#1 jsonCheckRange#1 jsonCheckRange#1 jsonCheckRange#1 jsonCheckRange#1
+  calls: StringSet.add StringSet.constructor jsonCheckRange jsonDuplicate jsonHoldsOf jsonNotLiteral jsonOptionField jsonReadConstraint jsonRestMisuse jsonSpread nish_panic_index nish_str_concat nish_str_eq
+  pointer ctx: size=464 writesThrough=true captured=false passedTo=jsonNotLiteral#0 jsonSpread#0 jsonOptionField#0 jsonRestMisuse#0 jsonDuplicate#0 jsonNotLiteral#0 jsonHoldsOf#0 jsonSpread#0 jsonDuplicate#0 jsonReadConstraint#0 jsonCheckRange#0 jsonCheckRange#0 jsonCheckRange#0 jsonCheckRange#0
+  pointer info: size=216 writesThrough=false captured=false passedTo=jsonNotLiteral#1 jsonSpread#1 jsonOptionField#1 jsonRestMisuse#1 jsonDuplicate#1 jsonNotLiteral#1 jsonSpread#1 jsonDuplicate#1 jsonReadConstraint#1 jsonCheckRange#1 jsonCheckRange#1 jsonCheckRange#1 jsonCheckRange#1
   pointer value: size=40 writesThrough=false captured=false passedTo=jsonNotLiteral#2
   stackSites=2 stackLocals=2
   callee +0:5 jsonNotLiteral -> @jsonNotLiteral
@@ -4127,23 +4143,24 @@ function jsonReadConstraints(ctx: CheckContext, info: StructInfo, value: Node): 
   callee +9:7 jsonSpread -> @jsonSpread
   local +15:11 field: FieldInfo | null (const)
   callee +15:19 jsonOptionField -> @jsonOptionField
-  callee +19:10 StringSet.add -> @StringSet.add
-  callee +20:7 jsonDuplicate -> @jsonDuplicate
-  local +23:11 keywords: Node (const)
-  callee +25:7 jsonNotLiteral -> @jsonNotLiteral
-  local +28:11 holds: i32 (const)
-  callee +28:19 jsonHoldsOf -> @jsonHoldsOf
-  local +29:11 given: StringSet (const)
-  callee +29:19 new StringSet -> @StringSet.constructor
-  local +30:16 kw: Node (const)
-  callee +35:9 jsonSpread -> @jsonSpread
-  callee +41:12 StringSet.add -> @StringSet.add
-  callee +42:9 jsonDuplicate -> @jsonDuplicate
-  callee +45:7 jsonReadConstraint -> @jsonReadConstraint
-  callee +47:5 jsonCheckRange -> @jsonCheckRange
-  callee +48:5 jsonCheckRange -> @jsonCheckRange
-  callee +58:5 jsonCheckRange -> @jsonCheckRange
-  callee +68:5 jsonCheckRange -> @jsonCheckRange
+  callee +22:7 jsonRestMisuse -> @jsonRestMisuse
+  callee +25:10 StringSet.add -> @StringSet.add
+  callee +26:7 jsonDuplicate -> @jsonDuplicate
+  local +29:11 keywords: Node (const)
+  callee +31:7 jsonNotLiteral -> @jsonNotLiteral
+  local +34:11 holds: i32 (const)
+  callee +34:19 jsonHoldsOf -> @jsonHoldsOf
+  local +35:11 given: StringSet (const)
+  callee +35:19 new StringSet -> @StringSet.constructor
+  local +36:16 kw: Node (const)
+  callee +41:9 jsonSpread -> @jsonSpread
+  callee +47:12 StringSet.add -> @StringSet.add
+  callee +48:9 jsonDuplicate -> @jsonDuplicate
+  callee +51:7 jsonReadConstraint -> @jsonReadConstraint
+  callee +53:5 jsonCheckRange -> @jsonCheckRange
+  callee +54:5 jsonCheckRange -> @jsonCheckRange
+  callee +64:5 jsonCheckRange -> @jsonCheckRange
+  callee +74:5 jsonCheckRange -> @jsonCheckRange
 function checkJsonOptions(ctx: CheckContext, info: StructInfo): void -> @checkJsonOptions [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7

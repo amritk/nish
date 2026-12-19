@@ -5521,7 +5521,7 @@ export const main = (): i32 => {
   | a `constraints` keyword that is not one of the sixteen JSON Schema keywords typed JSON checks | NL2886 | `tests/link/json_reject_constraint_keyword` |
   | a keyword on a field whose type it does not apply to, `minLength` on an `i32` say | NL2887 | `tests/link/json_reject_constraint_type` |
   | a keyword's value not the literal it takes: a bound the field's type does not hold exactly, a negative length or count, a `multipleOf` that is not positive | NL2888 | `tests/link/json_reject_constraint_value` |
-  | a low bound above its high bound, `minLength` above `maxLength` say, so no value passes | NL2889 | `tests/link/json_reject_constraint_range` |
+  | `minimum` above `maximum`, `minLength` above `maxLength`, `minItems` above `maxItems` or `minProperties` above `maxProperties`, so no value passes both (the exclusive bounds and `const` are not compared) | NL2889 | `tests/link/json_reject_constraint_range` |
   | a `pattern` that `nish/regex` does not compile | NL2890 | `tests/link/json_reject_constraint_pattern` |
   | a `format` that `nish/json-format` does not check | NL2891 | `tests/link/json_reject_constraint_format` |
   | an `enum` or `const` value that is not a literal of the field's type | NL2892 | `tests/link/json_reject_constraint_enum` |
