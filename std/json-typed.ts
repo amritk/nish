@@ -505,6 +505,23 @@ import {
 } from "nish/json-tokenizer"
 import { Regex, regexCompile } from "nish/regex"
 
+/**
+ * Any total order on strings, for `uniqueString`'s sort: shorter first, then
+ * by UTF-16 unit. Equal strings compare 0, which is all the check needs.
+ */
+const jsonOrderStrings = (a: string, b: string): number => {
+  if (a.length !== b.length) {
+    return a.length - b.length
+  }
+  for (let i = 0; i < a.length; i++) {
+    const d = a.charCodeAt(i) - b.charCodeAt(i)
+    if (d !== 0) {
+      return d
+    }
+  }
+  return 0
+}
+
 /** Nothing has failed. */
 export const JSON_DECODE_OK: i32 = 0
 /**
@@ -1125,13 +1142,13 @@ export class JsonDecoder {
    *   class's `constraints`, src/emit-json.ts.
    */
   uniqueI32(xs: i32[], at: i32): void {
-    const seen = new Set<i32>()
-    for (const x of xs) {
-      if (seen.has(x)) {
+    const ys: i32[] = xs.slice()
+    ys.sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))
+    for (let i = 1; i < ys.length; i++) {
+      if (ys[i] === ys[i - 1]) {
         this.constraintFailed(JSON_KEYWORD_UNIQUE_ITEMS, at)
         return
       }
-      seen.add(x)
     }
   }
 
@@ -1145,13 +1162,13 @@ export class JsonDecoder {
    *   class's `constraints`, src/emit-json.ts.
    */
   uniqueU32(xs: u32[], at: i32): void {
-    const seen = new Set<u32>()
-    for (const x of xs) {
-      if (seen.has(x)) {
+    const ys: u32[] = xs.slice()
+    ys.sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))
+    for (let i = 1; i < ys.length; i++) {
+      if (ys[i] === ys[i - 1]) {
         this.constraintFailed(JSON_KEYWORD_UNIQUE_ITEMS, at)
         return
       }
-      seen.add(x)
     }
   }
 
@@ -1165,13 +1182,13 @@ export class JsonDecoder {
    *   class's `constraints`, src/emit-json.ts.
    */
   uniqueI64(xs: i64[], at: i32): void {
-    const seen = new Set<i64>()
-    for (const x of xs) {
-      if (seen.has(x)) {
+    const ys: i64[] = xs.slice()
+    ys.sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))
+    for (let i = 1; i < ys.length; i++) {
+      if (ys[i] === ys[i - 1]) {
         this.constraintFailed(JSON_KEYWORD_UNIQUE_ITEMS, at)
         return
       }
-      seen.add(x)
     }
   }
 
@@ -1185,13 +1202,13 @@ export class JsonDecoder {
    *   class's `constraints`, src/emit-json.ts.
    */
   uniqueU64(xs: u64[], at: i32): void {
-    const seen = new Set<u64>()
-    for (const x of xs) {
-      if (seen.has(x)) {
+    const ys: u64[] = xs.slice()
+    ys.sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))
+    for (let i = 1; i < ys.length; i++) {
+      if (ys[i] === ys[i - 1]) {
         this.constraintFailed(JSON_KEYWORD_UNIQUE_ITEMS, at)
         return
       }
-      seen.add(x)
     }
   }
 
@@ -1205,13 +1222,9 @@ export class JsonDecoder {
    *   class's `constraints`, src/emit-json.ts.
    */
   uniqueBoolean(xs: boolean[], at: i32): void {
-    const seen = new Set<boolean>()
-    for (const x of xs) {
-      if (seen.has(x)) {
-        this.constraintFailed(JSON_KEYWORD_UNIQUE_ITEMS, at)
-        return
-      }
-      seen.add(x)
+    // Two booleans at most can differ.
+    if (xs.length > 2 || (xs.length === 2 && xs[0] === xs[1])) {
+      this.constraintFailed(JSON_KEYWORD_UNIQUE_ITEMS, at)
     }
   }
 
@@ -1225,10 +1238,10 @@ export class JsonDecoder {
    *   class's `constraints`, src/emit-json.ts.
    */
   uniqueString(xs: string[], at: i32): void {
-    // A sorted copy, not a `Set<string>`: a string key's hash needs the
-    // runtime's seeded key, which a `wasm-host` link lacks.
+    // A sorted copy, not a `Set`: a hashed key needs the runtime's seeded
+    // hash key, which a `wasm-host` link lacks; so do the other `unique*`.
     const ys: string[] = xs.slice()
-    ys.sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))
+    ys.sort(jsonOrderStrings)
     for (let i = 1; i < ys.length; i++) {
       if (ys[i] === ys[i - 1]) {
         this.constraintFailed(JSON_KEYWORD_UNIQUE_ITEMS, at)

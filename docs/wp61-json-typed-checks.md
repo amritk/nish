@@ -44,7 +44,7 @@ The owner has decided the following, and this note does not reopen it:
 ## 1. The problem
 
 A Nish program that receives JSON from a peer writes a class and calls
-`jsonDecode` (`std/json-typed.ts:2458`). The decoder the compiler writes for
+`jsonDecode` (`std/json-typed.ts:2479`). The decoder the compiler writes for
 it checks the *shape*:
 
 - every key names a field (`JSON_DECODE_UNKNOWN`, `:524`);
@@ -72,7 +72,7 @@ value, and a TypeScript program checks or coerces it by hand or with a
 validator, which is a second walk over the tree. Nish's strict decode refuses
 `{"id":"7"}` for `id: i32`: `d.i32()` reads the token, finds a string, and
 fails with `JSON_DECODE_TYPE` at byte 6, the string's first byte. The read is
-`integer` (`std/json-typed.ts:1767`), which calls `wrongType` (`:927`), which
+`integer` (`std/json-typed.ts:1788`), which calls `wrongType` (`:927`), which
 fails at `this.tok.tokStart`. That stays the default.
 
 ## 2. What exists today
@@ -159,7 +159,7 @@ same fact, and the same per-field `seen` flags and after-the-loop block that
 | `nish/json-number` | exact decimal comparison and `multipleOf`, never through `f64` | `jsonNumberCompare`, `std/json-number.ts:295`; `jsonNumberMultipleOf`, `:445` |
 | `nish/regex` | a compiled regex that never backtracks | `regexCompile`, `std/regex.ts:4940`; `test`, `:4626` |
 
-`JsonNumber` (`std/json-typed.ts:648`) already keeps a number's text exactly.
+`JsonNumber` (`std/json-typed.ts:665`) already keeps a number's text exactly.
 
 ## 3. The decision
 
@@ -243,7 +243,7 @@ Why the class literal:
 | `format` | `string` | `jsonFormatCheck(id, s)`, with `id` folded to a constant at build time |
 | `enum`, `const` | `string`, `i32`, `i64` | a `switch`: on length and then bytes for strings, as key dispatch is (`emitJsonDispatch`, `src/emit-json.ts:1003`); on value for integers |
 | `minItems`, `maxItems` | arrays | the decoded array's length |
-| `uniqueItems` | arrays of integers, strings, booleans | a `Set` over the elements as they are read |
+| `uniqueItems` | arrays of integers, strings, booleans | a sorted copy of the decoded array, compared neighbour to neighbour |
 | `minProperties`, `maxProperties` | `Map<string, V>` | the map's size |
 
 **Diagnostics.** Each of these is a diagnostic at the keyword:
@@ -275,7 +275,7 @@ check branches to one block. In strict mode that block calls a new
 constraintFailed(keyword: i32): void
 ```
 
-This is the twin of `wrongType` (`std/json-typed.ts:927`). It records
+This is the twin of `wrongType` (`std/json-typed.ts:950`). It records
 `JSON_DECODE_CONSTRAINT = -27` at `tok.tokStart` through the same sticky
 `fail`, so a program that checks `d.failed` needs no change.
 
@@ -286,9 +286,8 @@ This is the twin of `wrongType` (`std/json-typed.ts:927`). It records
   once the array closes, with `errorAt` at the array's `[`. The array part
   saves that offset first in one `i32` local. The same holds for a `Map`'s
   `minProperties` and `maxProperties`.
-- **`uniqueItems`.** It inserts each element into a `Set` that the array part
-  owns and resets per decode. A repeat fails at the repeated element's first
-  byte. `uniqueItems` on an array of objects is refused: equality of two
+- **`uniqueItems`.** It sorts a copy of the decoded array and compares
+  neighbours. A repeat fails at the array's `[`. `uniqueItems` on an array of objects is refused: equality of two
   decoded objects would be a deep compare, which is a second walk.
 
 ### 4.3 What a keyword means here
@@ -367,7 +366,7 @@ no variant is the obvious default.
   class. Its own fields then convert and default by the rules below.
 
 **The top-level union entry never fails either.** `jsonDecodeUnion(d, prev)`
-(`std/json-typed.ts:2479`) is in coercion mode when the union's variants are
+(`std/json-typed.ts:2500`) is in coercion mode when the union's variants are
 coerce classes. A union mixing coerce and strict variants is refused, by the
 transitivity rule above. It answers as follows:
 
@@ -509,7 +508,7 @@ written back as `7`.
 In coercion mode, a field takes its default (§5.4) when any of these happens:
 
 1. **The value has no conversion.** The value is stepped over with the same
-   `skipValue` that `unknownField` uses (`std/json-typed.ts:1509`). Its cost is
+   `skipValue` that `unknownField` uses (`std/json-typed.ts:1530`). Its cost is
    bounded by the same limits.
 2. **Out of range.** A number, or a converted string, is out of the field's
    range: `RANGE` in strict mode.
@@ -617,7 +616,7 @@ A new diagnostic covers each of these:
 **Inside the decode, `failed` is still the stop.** Today every read is
 bounded by one sticky field:
 
-- `fail` records a code only while `failed` is `OK` (`std/json-typed.ts:913`);
+- `fail` records a code only while `failed` is `OK` (`std/json-typed.ts:936`);
 - `take` returns at once once `failed` is not `OK` (`:1288`), and so does
   every read built on it;
 - the generated code branches on `failed` through `jsonDecoderOk`
@@ -907,9 +906,9 @@ accepted spelling of §5.2 and pins the refusals (`"0x7"`, `" 7"`, `"+7"`,
 `"True"`, `"yes"`, `"\u0037"`). Each spelling the owner adds to the boolean
 set (§9, question 5) gets its own row.
 
-**`uniqueItems`** hashes peer-chosen strings into a `Set`, which uses the
-keyed SipHash that JSON-13 put in place. The set's size is the array's, which
-the caller's limits bound.
+**`uniqueItems`** sorts a copy of the peer-chosen array, `O(n log n)`
+comparisons whatever the order, with no hashing (JSON-26). The copy's size is
+the array's, which the caller's limits bound.
 
 ## 9. Decisions for the owner
 
@@ -947,7 +946,7 @@ The repair log's default (§5.6) is not a question: the measurement decides it.
   after an `OK`. Today the table lives only in the module header
   (`std/json-typed.ts:416` to `:429`).
 - **The encode helpers.** A note in the reference says that
-  `jsonEncodeI32Array` (`std/json-typed.ts:2574`) and its kin,
+  `jsonEncodeI32Array` (`std/json-typed.ts:2595`) and its kin,
   `jsonEncodeStringOrNull`, `jsonEncodeU64` and `jsonEncodeNumber` are the
   helpers the generated encoder calls, not an API a program is meant to call.
 - **The header's count.** The header says a class has "three" options
@@ -1011,8 +1010,9 @@ above, each the smaller change:
   size and its `declare` list (the cost §6 accepts). No decode body moves:
   an unconstrained field emits no check, which
   `tests/link/json_constraints`'s `Plain` decoder pins in `main.ll`.
-- **`uniqueItems` checks after the read** (§4.1 says "a Set over the
-  elements as they are read"): the decoded array goes to `uniqueString`,
+- **`uniqueItems` checks after the read** (§4.1 first said "a Set over the
+  elements as they are read"; a sorted copy needs no hash key, which a
+  `wasm-host` link lacks): the decoded array goes to `uniqueString`,
   `uniqueBoolean` or the integer `unique*` method. Like every array and map
   check it reports at the value's `[` or `{`, not at the repeated element.
 - **An integer bound on an `i64` or `u64` stops at 2^63-1**: the checker
