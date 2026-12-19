@@ -55,7 +55,13 @@ import { computeLayout } from "./structs"
 import { handleDisposes, handleFindings } from "./handles"
 import { realPath } from "./files"
 import { RefModule, resolveReferences } from "./fnref-places"
-import { escapeJoinMessage, refuseHostReferences, WIDE_SET, wideSetMessage } from "./fnrefs"
+import {
+  closureCompareMessage,
+  escapeJoinMessage,
+  refuseHostReferences,
+  WIDE_SET,
+  wideSetMessage,
+} from "./fnrefs"
 import { analyzeFunctions, AnalysisUnit, FactsTable, FunctionFacts, PointerParamFacts } from "./attributes"
 import {
   arenaBlockFindings,
@@ -242,6 +248,7 @@ import {
   bodyLockMessageFor,
   channelSummaries,
   taskMutexMessageFor,
+  taskArgumentHoldsClosure,
   taskArgumentMessage,
   isVoidSpawn,
   voidTaskResultMessage,
@@ -2022,6 +2029,37 @@ export class Compilation {
         r = r + 1
       }
       if (this.sink.hasErrors()) {
+        return false
+      }
+    }
+    // WP93 S4: a closure's width is the most captures any arrow stored as its
+    // type carries, known only now every body is checked, so a class with a
+    // field of that type is laid out again.
+    // The first compare of a closure type is refused; one is enough to stop.
+    if (this.table.anyClosure()) {
+      let unitAt = -1
+      let compareAt = -1
+      let u = 0
+      while (u < this.modules.length) {
+        const program = this.modules[u].checker.program
+        for (const info of program.structList) {
+          computeLayout(this.modules[u].checker.ctx, info)
+        }
+        let c = 0
+        while (unitAt < 0 && c < program.referenceCompares.length) {
+          if (this.table.fnRefWidth(program.referenceCompareTypes[c]) > 0) {
+            unitAt = u
+            compareAt = c
+          }
+          c = c + 1
+        }
+        u = u + 1
+      }
+      if (unitAt >= 0) {
+        const program = this.modules[unitAt].checker.program
+        const node = program.referenceCompares[compareAt]
+        const shown = this.table.typeName(program.referenceCompareTypes[compareAt])
+        this.sink.report(program.source, node.start, node.end, closureCompareMessage(node.text, shown))
         return false
       }
     }
@@ -3964,7 +4002,7 @@ export class Compilation {
           continue
         }
         const messages: string[] = []
-        messages.push(taskArgumentMessage(this.table, call.sig))
+        messages.push(taskArgumentMessage(program, this.table, call.sig))
         messages.push(taskMutexMessageFor(this.table, program, call.sig, call.node))
         // A task with no destination answers nothing; one with a destination answers a scalar.
         messages.push(
@@ -3972,7 +4010,10 @@ export class Compilation {
             ? voidTaskResultMessage(program, this.table, fn, call.node)
             : taskResultMessage(program, this.table, fn, fn.returnType, call.node)
         )
-        messages.push(sharedWriteMessage(program, this.table, call.sig, fn, facts, call.node))
+        // A task handed a closure is refused for that (NL2893), and its call through it is the same mistake.
+        if (!taskArgumentHoldsClosure(program, this.table, call.sig)) {
+          messages.push(sharedWriteMessage(program, this.table, call.sig, fn, facts, call.node))
+        }
         messages.push(arenaMessage(call.sig, fn, facts))
         // The one with a fix: a scalar answer nothing stores gets a destination to store it in.
         const none: Edit[] = []

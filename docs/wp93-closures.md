@@ -365,3 +365,85 @@ node bench/wp93-dispatch/run.mjs --rounds 7 --base build/seed/bin/nish
 `fetch-seed.sh 0.68.0` is a no-op when the seed is already 0.68.0; once a
 later release is the seed, it fetches 0.68.0 again. Any other `--base`
 compares against that compiler instead.
+
+## S4: inline-environment closures
+
+**Status: done** (issue [#2413](https://github.com/amritk/nish/issues/2413), PR [#3459](https://github.com/amritk/nish/pull/3459)).
+
+An arrow in a value position that reads only `const` locals and parameters of
+the function it is written in is a *closure*: a reference whose value carries
+the values it read next to its tag. NL2731 now refuses only an arrow with
+nowhere to keep its captures: at module level, in a generic function or a
+method of a generic class (`reject_closure_generic_method`), and an arrow that
+is itself `async`. An arrow in an `async` function's body is a closure
+(`tests/cases/closure_async_body`). What a closure may not capture has its own
+codes: a `let` (NL2889), a write to a capture (NL2890), `this` (NL2891), more
+than four captures (NL2886), a capture no 8-byte slot holds (NL2888), and a
+scope, lock, guard or channel (NL2892).
+
+The plan's todo refused handing a closure to a generic function's parameter.
+S4 drops that refusal: a generic callee is instantiated for the reference
+type it is handed, and its call goes through that type's dispatcher, which
+passes the slots like any other call (`tests/cases/closure_generic_callee`).
+Only an arrow written in a generic body is refused, since that body has no
+one set of capture types.
+
+### The layout
+
+A reference type whose program stores no closure stays an `i32` tag, so a
+program with no closure compiles to the IR it did before S4. A reference
+type that some closure of the program has (its *width* `N` is the most
+captures any of them reads, at most four) is `{ i32, [N x i64] }`: the tag,
+then one 8-byte slot per capture, each value widened or cast into its slot.
+A member with fewer captures leaves the rest zero, and null is the zero
+value, so tag 0 still means null.
+
+The width is per reference type, not per place: a value moves between a
+local, a field, an element and a `Map` value of one type with no repacking,
+and the per-place sets still decide which arms each dispatcher has.
+
+### What a closure may not reach
+
+A closure's captures ride in its reference, so every rule that follows a
+pointer into a place must see through a closure to them, and every place
+whose reader cannot follow them refuses a closure type:
+
+| Place | Code | Case |
+| --- | --- | --- |
+| compared with `===` / `!==` | NL2887 | `tests/link/closure_reject_compare` |
+| printed or interpolated | NL2737 | `tests/link/closure_reject_print` |
+| a `Map` key | NL2353 | `tests/link/closure_reject_map_key` |
+| sent on a `Channel` | NL2475 | `tests/link/closure_reject_channel` |
+| a C ABI signature | NL2881 | `tests/link/closure_reject_c_abi` |
+| reachable by a wasm32 host | NL2733 | `tests/link/closure_reject_host` |
+| a `spawn` task's argument | NL2893 | `tests/link/closure_reject_spawn` |
+| reached from a task's argument through a field, an element or a `Map` value | NL2893 | `tests/link/closure_reject_spawn_field`, `_array`, `_nested`, `_map`, `_generic` |
+| called inside a `spawn` task or a `parallel*` body | NL2471, NL2345 | `tests/link/closure_reject_spawn_call`, `tests/link/closure_reject_parallel_call` |
+| called by a helper a `spawn` task or a `parallel*` body hands it to | NL2471, NL2345 | `tests/link/closure_reject_spawn_helper`, `tests/link/closure_reject_parallel_helper` |
+
+A call through a closure is a call to its reference set's dispatcher, and the
+facts walk cannot see the lifted arrow's captures, which may be memory the
+caller holds. So `src/attributes.ts` counts such a call as a shared write,
+which a task or a parallel body may not make. This is conservative: a closure
+that only reads is refused there too. A task whose argument already holds a
+closure gets NL2893 alone, not NL2471 beside it.
+
+### Lifetimes
+
+A captured value is copied into the reference, and the reference may be
+stored or returned anywhere, so a captured local escapes its frame
+(`src/escape.ts`: `tests/cases/closure_escape`, which reads a stack slot
+after `smash` reuses it when the escape is dropped). The facts walk marks a
+captured parameter as escaping (`src/attributes.ts`), so a caller's `using
+arena()` block refuses a value it hands to a function that returns a closure
+over it (`tests/cases/reject_closure_arena_outer_local`). The region rule
+needed no new branch: a closure's origin is unknown, and a function
+reference is not a scalar, so storing one into memory outside the region is
+already refused (`tests/cases/reject_closure_region_keep` pins it).
+
+### TypeScript output
+
+`--emit-ts` needs no new lowering: a stored closure is written as the arrow
+it was, and JavaScript's own closure carries the captures.
+`node tests/differential/emit-ts.js --only closure_` reports
+`closure_basic` and `closure_escape` agreeing with their native builds.

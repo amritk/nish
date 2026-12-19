@@ -535,6 +535,17 @@ class EscapeAnalysis {
       if (lifted !== null && lifted.capturesForCall) {
         this.noteCaptures(node, lifted)
       }
+      // WP93 S4: an arrow stored as a value carries a copy of each capture in
+      // its reference, which may be stored anywhere and outlive this frame, so
+      // each captured local escapes (a null target).
+      const stored = program.nodeFnRefs[node.id]
+      if (stored !== null) {
+        for (const captured of stored.captures) {
+          const escapes: CaptureTarget | null = null
+          this.captured.push(captured)
+          this.captureTargets.push(escapes)
+        }
+      }
       return
     }
     if (node.kind === NodeKind.Ident) {
