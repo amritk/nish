@@ -1,0 +1,1 @@
+schema: refused/ref-missing.json: #/properties/a/$ref: `#/$defs/nope` names nothing in this document

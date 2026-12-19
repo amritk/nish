@@ -1,0 +1,91 @@
+{
+  "title": "NullableRecursion",
+  "type": "object",
+  "required": [
+    "list",
+    "tree",
+    "u"
+  ],
+  "properties": {
+    "list": {
+      "$ref": "#/$defs/Link"
+    },
+    "tree": {
+      "$ref": "#/$defs/Tree"
+    },
+    "u": {
+      "$ref": "#/$defs/U"
+    }
+  },
+  "$defs": {
+    "Link": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "required": [
+        "value",
+        "next"
+      ],
+      "properties": {
+        "value": {
+          "type": "integer"
+        },
+        "next": {
+          "$ref": "#/$defs/Link"
+        }
+      }
+    },
+    "Tree": {
+      "type": "object",
+      "nullable": true,
+      "required": [
+        "left"
+      ],
+      "properties": {
+        "left": {
+          "$ref": "#/$defs/Tree"
+        }
+      }
+    },
+    "U": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "$ref": "#/$defs/A"
+        },
+        {
+          "$ref": "#/$defs/B"
+        }
+      ]
+    },
+    "A": {
+      "type": "object",
+      "required": [
+        "kind",
+        "u"
+      ],
+      "properties": {
+        "kind": {
+          "const": "a"
+        },
+        "u": {
+          "$ref": "#/$defs/U"
+        }
+      }
+    },
+    "B": {
+      "type": "object",
+      "required": [
+        "kind"
+      ],
+      "properties": {
+        "kind": {
+          "const": "b"
+        }
+      }
+    }
+  }
+}

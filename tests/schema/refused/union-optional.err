@@ -1,0 +1,1 @@
+schema: refused/union-optional.json: #/properties/a: an optional field of union `UnionOptionalA` has no typed-JSON form; list it in `required` or allow `null`

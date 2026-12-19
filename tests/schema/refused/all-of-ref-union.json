@@ -1,0 +1,1 @@
+{"type":"object","properties":{"a":{"allOf":[{"$ref":"#/$defs/U"},{"type":"object","properties":{"y":{"type":"string"}}}]}},"$defs":{"U":{"oneOf":[{"type":"object","required":["k"],"properties":{"k":{"const":"a"}}},{"type":"object","required":["k"],"properties":{"k":{"const":"b"}}}]}}}

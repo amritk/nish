@@ -1,0 +1,1 @@
+schema: refused/all-of-ref-string.json: #/properties/a/allOf/0: this `$ref` names a schema that is not a plain object schema, which the flat merge copies

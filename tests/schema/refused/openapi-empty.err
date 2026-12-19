@@ -1,0 +1,1 @@
+schema: refused/openapi-empty.json: #/components/schemas: an OpenAPI document with no `components.schemas` has no class to write

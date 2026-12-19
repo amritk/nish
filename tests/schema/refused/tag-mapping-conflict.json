@@ -1,0 +1,1 @@
+{"type":"object","required":["a"],"properties":{"a":{"oneOf":[{"$ref":"#/$defs/Cat"},{"$ref":"#/$defs/Dog"}],"discriminator":{"propertyName":"kind","mapping":{"kitty":"#/$defs/Cat"}}}},"$defs":{"Cat":{"type":"object","required":["kind"],"properties":{"kind":{"const":"cat"}}},"Dog":{"type":"object","required":["kind"],"properties":{"kind":{"const":"dog"}}}}}

@@ -1,1 +1,1 @@
-schema: refused/prefix-items.json: #/properties/a/prefixItems: `prefixItems` lands in WP62 S3
+schema: refused/prefix-items.json: #/properties/a/prefixItems: `prefixItems` has no typed-JSON form

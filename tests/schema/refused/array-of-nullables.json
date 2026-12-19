@@ -1,0 +1,15 @@
+{
+  "title": "T",
+  "type": "object",
+  "properties": {
+    "s": {
+      "type": "array",
+      "items": {
+        "type": [
+          "string",
+          "null"
+        ]
+      }
+    }
+  }
+}

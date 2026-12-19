@@ -1,0 +1,1 @@
+schema: refused/ref-external.json: #/properties/a/$ref: `other.json#/$defs/x` is outside this document; nish schema follows only a `$ref` within the one document

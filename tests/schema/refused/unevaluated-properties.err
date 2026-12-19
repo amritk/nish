@@ -1,1 +1,1 @@
-schema: refused/unevaluated-properties.json: #/unevaluatedProperties: `unevaluatedProperties` lands in WP62 S3
+schema: refused/unevaluated-properties.json: #/unevaluatedProperties: `unevaluatedProperties` has no typed-JSON form

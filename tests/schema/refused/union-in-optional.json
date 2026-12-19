@@ -1,0 +1,1 @@
+{"type":"object","properties":{"h":{"$ref":"#/$defs/H"}},"$defs":{"H":{"type":"object","required":["u"],"properties":{"u":{"oneOf":[{"type":"object","required":["kind"],"properties":{"kind":{"const":"b"}}},{"type":"object","required":["kind"],"properties":{"kind":{"const":"c"}}}]}}}}}

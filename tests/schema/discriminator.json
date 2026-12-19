@@ -1,0 +1,15 @@
+{
+  "openapi": "3.1.0",
+  "info": { "title": "Pets", "version": "1" },
+  "components": {
+    "schemas": {
+      "Pet": {
+        "oneOf": [{ "$ref": "#/components/schemas/Cat" }, { "$ref": "#/components/schemas/Dog" }],
+        "discriminator": { "propertyName": "petType", "mapping": { "kitty": "#/components/schemas/Cat" } }
+      },
+      "Cat": { "type": "object", "required": ["petType"], "properties": { "petType": { "type": "string" }, "name": { "type": "string" } } },
+      "Dog": { "type": "object", "required": ["petType", "bark"], "properties": { "petType": { "type": "string" }, "bark": { "type": "boolean" } } },
+      "Owner": { "type": "object", "required": ["pet"], "properties": { "pet": { "$ref": "#/components/schemas/Pet" } } }
+    }
+  }
+}

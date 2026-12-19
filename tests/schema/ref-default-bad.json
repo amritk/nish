@@ -1,0 +1,10 @@
+{
+  "title": "Counter",
+  "type": "object",
+  "properties": {
+    "n": { "$ref": "#/$defs/Count" }
+  },
+  "$defs": {
+    "Count": { "type": "integer", "default": "x" }
+  }
+}
