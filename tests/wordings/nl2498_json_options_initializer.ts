@@ -1,4 +1,4 @@
-// NL2498: an optional field with no initializer.
+// NL2498: an optional field with no initializer and no constructor default.
 import { JsonWriter } from "nish/json";
 import { jsonEncode } from "nish/json-typed";
 
@@ -6,10 +6,6 @@ class User {
   static readonly json = { optional: ["name"] };
   id: i32 = 0;
   name: string;
-
-  constructor() {
-    this.name = "";
-  }
 }
 
 export const main = (): i32 => {

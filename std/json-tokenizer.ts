@@ -619,11 +619,21 @@ export class JsonTokenizer {
   /** One byte per open container, `JSON_TOK_IN_OBJECT` or `JSON_TOK_IN_ARRAY`, `maxDepth` long. */
   private stack: u8[]
   /**
-   * The window: bytes `[off, end)` of `src`.
+   * The bytes `rewindObject` has gone back over since `reset`: for each
+   * tagged union whose tag was not its first key, those from its `{` to the
+   * end of its tag, which its decoder read ahead over and then reads again
+   * as the variant's fields. A byte is read again once for each union object
+   * it is inside, so this is at most `maxDepth` times the input's length
+   * (docs/security/json.md, JSON-17), and it stops at `i32`'s largest value,
+   * 2147483647, which only raised limits reach. It counts the spans read
+   * again, not the keys `JsonDecoder.unionTag` steps over to find a tag.
    *
-   * @internal Dead: written by the constructor and `reset`, never read.
+   * @internal Read by tests/link/json_tagged_union, which pins the counts.
+   *   It takes the slot of the window's start, which nothing read, so a
+   *   tokenizer that never rewinds is no larger and stores no more.
    */
-  off: i32
+  unionReread: i32
+  /** One past the window's last byte in `src`: the text is `src[off, end)` for the `off` `reset` was given. */
   private end: JsonTokEnd
   /** The next byte `next()` reads. */
   private pos: i32
@@ -700,7 +710,7 @@ export class JsonTokenizer {
     this.maxTotalBytes = limits.maxTotalBytes < 0 ? 0 : limits.maxTotalBytes
     this.stack = jsonTokDepthStack(this.maxDepth)
     this.src = src
-    this.off = 0
+    this.unionReread = 0
     this.end = 0
     this.stringFrom = ~this.maxStringBytes
     this.pos = 0
@@ -751,7 +761,7 @@ export class JsonTokenizer {
     // At most the length of `src` whenever it is kept, so it fits.
     const last: i32 = toI32(stop)
     if (off < 0 || len < 0 || stop > toI64(toI32(src.length)) || last < 0 || last > 2147483583) {
-      this.off = 0
+      this.unionReread = 0
       this.end = 0
       // `-1 - maxStringBytes`, which a complement cannot overflow.
       this.stringFrom = ~this.maxStringBytes
@@ -759,7 +769,7 @@ export class JsonTokenizer {
       this.fail(JSON_TOK_ERR_WINDOW, off)
       return
     }
-    this.off = off
+    this.unionReread = 0
     this.end = last
     // At least `-1 - maxStringBytes`, which fits because `maxStringBytes` is
     // at least 0.
@@ -1853,7 +1863,8 @@ export class JsonTokenizer {
    * Goes back to just after the `{` at `start`, the opener of the innermost
    * open object, so that the next `next()` answers that object's first key
    * again. The decoder of a tagged union reads ahead to the tag and then
-   * decodes the object from its start; the bytes between are read twice.
+   * decodes the object from its start; the bytes between are read twice,
+   * and are added to `unionReread`.
    * Call it only while that object is still the innermost one open, and
    * before any error: the depth stack is as it was when the `{` was read.
    *
@@ -1869,6 +1880,11 @@ export class JsonTokenizer {
       this.fail(JSON_TOK_ERR_SYNTAX, start)
       return
     }
+    // Held at `i32`'s largest value, where raised limits could carry a sum
+    // past it: nothing an input holds may panic. The sum of three `i32`s
+    // cannot wrap an `i64`, and below the cap it is the `i32` it was.
+    const total: i64 = toI64(this.unionReread) + toI64(this.tokEnd) - toI64(start)
+    this.unionReread = total > toI64(2147483647) ? 2147483647 : toI32(total)
     this.kind = JSON_TOK_OBJECT_BEGIN
     this.tokStart = start
     this.tokEnd = start + 1
