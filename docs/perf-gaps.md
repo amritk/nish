@@ -320,8 +320,8 @@ index-check half belongs to S4's `src/bounds.ts` and `src/ranges.ts`, but
 alone it saves 200M of the 535M gap. Proving the indexes in the source
 (the length written as a literal) made it worse in the speed build:
 3,653M in all, because the mark loop's `composite[j]` line rose from 457M to
-1,371M with its index check kept inside the loop. The row is escalated above until a stage owns
-the element type.
+1,371M with its index check kept inside the loop. S4 below takes both
+halves.
 
 Rust executes 2.4x Nish's instructions and is still slower, so instruction
 count alone does not set this row.
@@ -348,7 +348,8 @@ LLVM already counts it and the guard stops `arr_sum` vectorising at `-O2`
 The compiled sieve runs 2,364,216,617 instructions, against C's 2,403,881,326
 and main's 2,939,215,996. Timed, interleaved, 7 rounds after 1 warm-up,
 pinned to CPU 2 (taskset) of an Intel(R) Xeon(R) Processor @ 2.30GHz with
-AVX-512, at commit bf2a2390:
+AVX-512. The bench code is `main`'s at `774ac937` (S4 changes no `bench/`
+file); the compiler is S4's branch, which its squash commit lands whole:
 
 | side | median | spread | Nish ratio | verdict |
 | --- | ---: | ---: | ---: | --- |
@@ -410,7 +411,7 @@ to the link (`scripts/build.sh` unchanged), which leaves 19 packed-double
 instructions in the binary against 39, and timed it against the normal build
 with `bench/run.mjs --interleaved --base <wrapper>`: 7 rounds after 1 warm-up,
 pinned to CPU 2 (taskset) of an Intel(R) Xeon(R) Processor @ 2.30GHz with
-AVX-512, at commit bf2a2390.
+AVX-512, with `main`'s bench code at `774ac937` and S4's compiler.
 
 | program | SLP on | spread | SLP off | spread | on / off | A-vs-A band |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -419,12 +420,13 @@ AVX-512, at commit bf2a2390.
 | spectral | 378.6 ms | 2.0% | 379.0 ms | 0.8% | 0.999 | ±0.1% |
 
 In the same run C ran vec3 in 262.5 ms (spread 4.5%): with SLP off Nish's
-vec3 is faster than C. Turning SLP off for every program costs nbody 12%, so
-the fix is a per-program choice, not a flag. LLVM has no function attribute
-that turns SLP off, so the choice sits in the speed profile's link flags in
+vec3 runs 4.1% under C, inside C's own 4.5% spread, so level rather than
+faster. Turning SLP off for every program costs nbody 12%, so the fix is a
+per-program choice, not a flag. LLVM has no function attribute that turns SLP
+off, so the choice sits in the speed profile's link flags in
 `scripts/build.sh`, outside S4's files; the row stays escalated on that.
 
-In S4's gate run (same CPU and commit, 7 rounds) vec3 measured 279.5 ms
+In S4's gate run (same CPU and code, 7 rounds) vec3 measured 279.5 ms
 (spread 3.4%) against main's compiler at 275.2 ms (4.1%), 1.016 against a
 ±0.8% band. The two binaries are byte-identical (`cmp`) and run
 2,450,264,129 and 2,450,264,143 instructions under cachegrind, so that gap is

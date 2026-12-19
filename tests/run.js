@@ -63379,4 +63379,36 @@ if (!only || "fb_s4_counted_panics".includes(only)) {
   }
 }
 
+// Fastest S4: the early index test's other terms. Each case sets the
+// preheader's flag through one term alone (a negative start, a negative step,
+// a `<` limit past `xs.length` with a step) and must still panic where the
+// unguarded loop would: drop that term and the site skips its check.
+for (const [name, out, msg] of [
+  ["fb_s4_counted_negstart", "", "index out of range: 18446744073709551615 >= 3"],
+  ["fb_s4_counted_negstep", "1", "index out of range: 18446744073709551615 >= 3"],
+  ["fb_s4_counted_ltstep", "1,3", "index out of range: 4 >= 4"],
+]) {
+  if (only && !name.includes(only)) continue
+  if (!has("clang")) continue
+  const ll = caseLl(name)
+  if (!fs.existsSync(ll)) continue
+  const exe = path.join(buildDir, name)
+  const cc = spawnSync("clang", ["-Wno-override-module", "-O2", ll, "runtime/runtime.c", "runtime/runtime-text.c", "-o", exe], {
+    cwd: root,
+    timeout: 120000,
+  })
+  const run = cc.status === 0 ? spawnSync(exe, [], { timeout: 30000 }) : null
+  check(
+    `${name}: one guard term alone still reaches the panic`,
+    run !== null &&
+      run.status === 1 &&
+      String(run.stderr).includes(msg) &&
+      String(run.stdout)
+        .split("\n")
+        .filter((l) => l.length > 0)
+        .join(",") === out,
+    run ? `exit ${run.status}\nstdout: ${run.stdout}\nstderr: ${run.stderr}` : String(cc.stderr)
+  )
+}
+
 summarise()
