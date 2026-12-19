@@ -32588,6 +32588,12 @@ const DECLARED = [
     changelog: "a UTC Date object under the compatibility dialect's date feature",
     why: "a case new in this change: its package.json turns on `date`, which binds `Date` to std/date.ts's class; the reference has no such feature and refuses `Date` as a type",
   },
+  {
+    program: "bench/std-date.ts",
+    file: "exit",
+    changelog: "a UTC Date object under the compatibility dialect's date feature",
+    why: "a counted program new in this change that imports `nish/date`, which the reference's standard library does not have",
+  },
 ]
 
 /**

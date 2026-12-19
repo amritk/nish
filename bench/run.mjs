@@ -845,6 +845,10 @@ const STD_COUNTED = [
     name: "std-json-lines",
     what: "jsonLineSpans and jsonLinesCheck over 64 KiB of NDJSON with CRLF, blank and cut-short records",
   },
+  {
+    name: "std-date",
+    what: "dateUTC, the UTC field readers and toISOString of 256 dates across four centuries",
+  },
 ]
 
 /**
