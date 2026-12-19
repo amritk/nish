@@ -294,20 +294,30 @@ export const closeAccumulation = (emitter: Emitter, acc: RecursionLoop): void =>
   const types: string[] = []
   const initials: string[] = []
   const operands: string[] = []
+  // Each name's incoming copy is kept whole and prefixed in a pass of its
+  // own, so no pass drops a string a call made.
+  const incoming: string[] = []
   for (let i = 0; i < names.length; i++) {
+    const name = names[i]
     const type = i < acc.types.length ? acc.types[i] : "i32"
-    values.push(paramValue(names[i]))
+    values.push(paramValue(name))
     types.push(type)
-    initials.push(`%${incomingName(names[i])}`)
-    operands.push(paramOperand(names[i], type))
+    incoming.push(incomingName(name))
+    operands.push(paramOperand(name, type))
+  }
+  for (const name of incoming) {
+    initials.push(`%${name}`)
   }
   const own = ["%rec.room", "%rec.last", "%rec.cold", "%rec.sum"]
   const ownTypes = [width, width, "i1", width]
   const ownInitials = [max, "0", "false", "0"]
   for (let k = 0; k < own.length && k < ownTypes.length && k < ownInitials.length; k++) {
-    values.push(own[k])
-    types.push(ownTypes[k])
-    initials.push(ownInitials[k])
+    const value = own[k]
+    const type = ownTypes[k]
+    const initial = ownInitials[k]
+    values.push(value)
+    types.push(type)
+    initials.push(initial)
   }
   // The test comes first and the body's own code moves to `rec.body`, so a
   // cold entry runs none of it before the call does. Tested first, the borrow
@@ -330,14 +340,17 @@ export const closeAccumulation = (emitter: Emitter, acc: RecursionLoop): void =>
   }
   const rotated = rotate(fn, acc, body, rest.label, values, types, initials)
   const lines: string[] = []
-  for (let i = 0; i < names.length && i < values.length && i < initials.length; i++) {
+  for (let i = 0; i < names.length && i < values.length && i < types.length && i < initials.length; i++) {
+    const value = values[i]
+    const type = types[i]
+    const initial = initials[i]
     const passed: string[] = []
     for (const args of acc.args) {
       if (i < args.length) {
         passed.push(args[i])
       }
     }
-    lines.push(headPhi(acc, values[i], types[i], rotated ? "" : initials[i], passed))
+    lines.push(headPhi(acc, value, type, rotated ? "" : initial, passed))
   }
   lines.push(headPhi(acc, "%rec.room", width, rotated ? "" : max, acc.lefts))
   lines.push(headPhi(acc, "%rec.last", width, rotated ? "" : "0", acc.addends))
@@ -532,6 +545,10 @@ const rotate = (
         copied.push(def)
       }
     }
+  }
+  // A pass of its own, which keeps nothing, so each terminator's labels go
+  // back when the pass ends.
+  for (const block of done) {
     const count = block.instructions.length
     if (count > 0) {
       for (const label of labelsOf(block.instructions[count - 1])) {
@@ -567,8 +584,10 @@ const rotate = (
     clones.push(fn.newBlock(`${label}.enter`))
   }
   for (let b = 0; b < done.length && b < clones.length; b++) {
+    const original = done[b]
+    const clone = clones[b]
     const lines: string[] = []
-    for (const line of done[b].instructions) {
+    for (const line of original.instructions) {
       let text = line
       for (let d = 0; d < copied.length; d++) {
         text = renameValue(text, copied[d], `%rec.enter.${d}`)
@@ -586,13 +605,15 @@ const rotate = (
       }
       lines[count - 1] = last
     }
-    clones[b].instructions = lines
+    clone.instructions = lines
     const edges = fn.overflowEdges.length
     for (let k = 0; k < edges && k < fn.overflowOwners.length && k < fn.overflowCodes.length; k++) {
-      if (fn.overflowEdges[k] === done[b].label) {
-        fn.overflowEdges.push(clones[b].label)
-        fn.overflowOwners.push(fn.overflowOwners[k])
-        fn.overflowCodes.push(fn.overflowCodes[k])
+      const owner = fn.overflowOwners[k]
+      const code = fn.overflowCodes[k]
+      if (fn.overflowEdges[k] === original.label) {
+        fn.overflowEdges.push(clone.label)
+        fn.overflowOwners.push(owner)
+        fn.overflowCodes.push(code)
       }
     }
   }
@@ -649,6 +670,8 @@ const openSide = (
   const phis: string[] = []
   for (let v = 0; v < values.length && v < types.length && v < initials.length; v++) {
     const value = values[v]
+    const type = types[v]
+    const initial = initials[v]
     const renamed = `${value}${suffix}`
     let read = false
     for (const block of side) {
@@ -669,7 +692,7 @@ const openSide = (
       read = renameAll(args, value, renamed) || read
     }
     if (read) {
-      phis.push(`${renamed} = phi ${types[v]} [ ${initials[v]}, %${acc.entry} ], [ ${value}, %${rest} ]`)
+      phis.push(`${renamed} = phi ${type} [ ${initial}, %${acc.entry} ], [ ${value}, %${rest} ]`)
     }
   }
   const first = side[0]
@@ -699,11 +722,18 @@ const reachedFrom = (fn: IRFunction, first: IRBlock, stop: string): IRBlock[] =>
     const block = reached[k]
     const count = block.instructions.length
     if (count > 0) {
-      for (const label of labelsOf(block.instructions[count - 1])) {
-        const next = blockNamed(fn, label)
-        if (label !== stop && next !== null && reached.indexOf(next) < 0) {
+      // Read in place, not through `labelsOf`: this pass keeps what it
+      // reaches, so a label list it made would stay behind.
+      const line = block.instructions[count - 1]
+      let at = line.indexOf(LABEL_MARK)
+      while (at >= 0) {
+        const from = at + LABEL_MARK.length
+        const end = nameEnd(line, from)
+        const next = blockAt(fn, line, from, end)
+        if (next !== null && next.label !== stop && reached.indexOf(next) < 0) {
           reached.push(next)
         }
+        at = line.indexOf(LABEL_MARK, end)
       }
     }
     k = k + 1
@@ -721,19 +751,39 @@ const blockNamed = (fn: IRFunction, label: string): IRBlock | null => {
   return null
 }
 
+/** What comes before each label a terminator names. */
+const LABEL_MARK: string = "label %"
+
+/** Where the value name starting at `from` in `line` ends. */
+const nameEnd = (line: string, from: number): number => {
+  let end = from
+  while (end >= 0 && end < line.length && continuesName(line.charCodeAt(end))) {
+    end = end + 1
+  }
+  return end
+}
+
+/** The placed block whose label `line` holds from `from` to `end`, or null. */
+const blockAt = (fn: IRFunction, line: string, from: number, end: number): IRBlock | null => {
+  for (const block of fn.blocks) {
+    if (block.label.length === end - from && line.indexOf(block.label, from) === from) {
+      return block
+    }
+  }
+  return null
+}
+
 /** The labels a terminator names, in order. */
 const labelsOf = (line: string): string[] => {
   const labels: string[] = []
-  const mark = "label %"
-  let at = line.indexOf(mark)
+  let at = line.indexOf(LABEL_MARK)
   while (at >= 0) {
-    const from = at + mark.length
-    let end = from
-    while (end < line.length && continuesName(line.charCodeAt(end))) {
-      end = end + 1
+    const from = at + LABEL_MARK.length
+    const end = nameEnd(line, from)
+    if (from >= 0 && from <= line.length && end >= 0 && end <= line.length && from <= end) {
+      labels.push(line.substring(from, end))
     }
-    labels.push(line.substring(from, end))
-    at = line.indexOf(mark, end)
+    at = line.indexOf(LABEL_MARK, end)
   }
   return labels
 }
@@ -774,7 +824,10 @@ const renameValue = (line: string, from: string, to: string): string => {
   let done = 0
   let at = findValue(line, from, 0)
   while (at >= 0) {
-    parts.push(line.substring(done, at))
+    // `findValue` answers from `done` on, so this always holds.
+    if (done >= 0 && done <= line.length && at >= 0 && at <= line.length && done <= at) {
+      parts.push(line.substring(done, at))
+    }
     parts.push(to)
     done = at + from.length
     at = findValue(line, from, done)

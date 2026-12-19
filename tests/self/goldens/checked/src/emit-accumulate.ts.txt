@@ -45,6 +45,7 @@ import ACC_SPLIT from "./program" -> const ACC_SPLIT
 import ACC_STEP from "./program" -> const ACC_STEP
 import FunctionSig from "./program" -> struct FunctionSig
 import ROLE_METHOD from "./program" -> const ROLE_METHOD
+const LABEL_MARK: string = "label %"
 struct RecursionLoop (class) size=80 align=8 exported
   field sig: FunctionSig index=0 offset=0
   field entry: string index=1 offset=8
@@ -113,39 +114,48 @@ function openAccumulation(emitter: Emitter, sig: FunctionSig): void -> @openAccu
 function closeAccumulation(emitter: Emitter, acc: RecursionLoop): void -> @closeAccumulation [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
-  calls: IRFunction.emit IRFunction.emitValue IRFunction.newBlock IRFunction.placeBlock checkedAdd headPhi incomingName internalError maxOf nish_alloc_struct nish_arena_release nish_array_grow nish_exit nish_panic_index nish_str_concat nish_str_eq paramOperand paramValue placeAfter releaseScope renameEdges rotate
+  calls: IRFunction.emit IRFunction.emitValue IRFunction.newBlock IRFunction.placeBlock checkedAdd headPhi incomingName internalError maxOf nish_alloc_struct nish_arena_release nish_array_grow nish_exit nish_str_concat nish_str_eq paramOperand paramValue placeAfter releaseScope renameEdges rotate
   pointer emitter: size=456 writesThrough=true captured=false passedTo=checkedAdd#0 checkedAdd#0 releaseScope#0
   pointer acc: size=80 writesThrough=false captured=false passedTo=rotate#1 headPhi#0 headPhi#0 headPhi#0 headPhi#0 checkedAdd#1 checkedAdd#1
-  stackSites=8 stackLocals=8
-  local -59:9 fn: IRFunction (const)
-  local -58:9 width: string (const)
-  local -57:9 max: string (const)
-  callee -57:15 maxOf -> @maxOf
-  local -56:9 names: string[] (const)
-  local -53:9 values: string[] (const)
-  local -52:9 types: string[] (const)
-  local -51:9 initials: string[] (const)
-  local -50:9 operands: string[] (const)
-  local -49:12 i: i32 (let)
-  local -48:11 type: string (const)
-  callee -47:17 paramValue -> @paramValue
-  callee -45:23 incomingName -> @incomingName
-  callee -44:19 paramOperand -> @paramOperand
-  local -42:9 own: string[] (const)
-  local -41:9 ownTypes: string[] (const)
-  local -40:9 ownInitials: string[] (const)
-  local -39:12 k: i32 (let)
-  local -30:9 body: string[] (const)
-  local -29:9 call: IRBlock (const)
-  callee -29:16 IRFunction.newBlock -> @IRFunction.newBlock
-  local -28:9 rest: IRBlock (const)
-  callee -28:16 IRFunction.newBlock -> @IRFunction.newBlock
-  local -24:14 edge: string (const)
-  callee -21:9 internalError -> @internalError
-  local -15:9 rotated: boolean (const)
-  callee -15:19 rotate -> @rotate
-  local -14:9 lines: string[] (const)
-  local -13:12 i: i32 (let)
+  stackSites=9 stackLocals=9
+  local -72:9 fn: IRFunction (const)
+  local -71:9 width: string (const)
+  local -70:9 max: string (const)
+  callee -70:15 maxOf -> @maxOf
+  local -69:9 names: string[] (const)
+  local -66:9 values: string[] (const)
+  local -65:9 types: string[] (const)
+  local -64:9 initials: string[] (const)
+  local -63:9 operands: string[] (const)
+  local -60:9 incoming: string[] (const)
+  local -59:12 i: i32 (let)
+  local -58:11 name: string (const)
+  local -57:11 type: string (const)
+  callee -56:17 paramValue -> @paramValue
+  callee -54:19 incomingName -> @incomingName
+  callee -53:19 paramOperand -> @paramOperand
+  local -51:14 name: string (const)
+  local -48:9 own: string[] (const)
+  local -47:9 ownTypes: string[] (const)
+  local -46:9 ownInitials: string[] (const)
+  local -45:12 k: i32 (let)
+  local -44:11 value: string (const)
+  local -43:11 type: string (const)
+  local -42:11 initial: string (const)
+  local -33:9 body: string[] (const)
+  local -32:9 call: IRBlock (const)
+  callee -32:16 IRFunction.newBlock -> @IRFunction.newBlock
+  local -31:9 rest: IRBlock (const)
+  callee -31:16 IRFunction.newBlock -> @IRFunction.newBlock
+  local -27:14 edge: string (const)
+  callee -24:9 internalError -> @internalError
+  local -18:9 rotated: boolean (const)
+  callee -18:19 rotate -> @rotate
+  local -17:9 lines: string[] (const)
+  local -16:12 i: i32 (let)
+  local -15:11 value: string (const)
+  local -14:11 type: string (const)
+  local -13:11 initial: string (const)
   local -12:11 passed: string[] (const)
   local -11:16 args: string[] (const)
   callee -6:16 headPhi -> @headPhi
@@ -182,7 +192,7 @@ function rotate(fn: IRFunction, acc: RecursionLoop, body: string[], rest: string
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:9
   escaping: rest
-  calls: IRFunction.newBlock blockNamed definedBy findValue isOverflowBlock labelsOf nish_array_grow nish_panic_index nish_panic_overflow nish_str_at nish_str_concat nish_str_eq nish_str_from_i32 nish_str_index_of nish_str_index_of_from openSide placeAfter reachedFrom renameLabel renameValue
+  calls: IRFunction.newBlock blockNamed definedBy findValue isOverflowBlock labelsOf nish_arena_release nish_array_grow nish_panic_index nish_panic_overflow nish_str_at nish_str_concat nish_str_eq nish_str_from_i32 nish_str_index_of nish_str_index_of_from openSide placeAfter reachedFrom renameLabel renameValue
   pointer fn: size=184 writesThrough=true captured=false passedTo=blockNamed#0 reachedFrom#0 blockNamed#0 isOverflowBlock#0 IRFunction.newBlock#0 placeAfter#0
   pointer acc: size=80 writesThrough=false captured=false passedTo=openSide#0
   pointer body: size=0 writesThrough=false captured=false
@@ -190,74 +200,79 @@ function rotate(fn: IRFunction, acc: RecursionLoop, body: string[], rest: string
   pointer types: size=0 writesThrough=false captured=false passedTo=openSide#5
   pointer initials: size=0 writesThrough=true captured=false passedTo=openSide#6
   stackSites=6 stackLocals=6
-  local -183:9 entry: IRBlock (const)
-  local -182:9 enter: i32 (const)
-  local -178:9 test: string (const)
-  local -174:9 targets: string[] (const)
-  callee -174:19 labelsOf -> @labelsOf
-  local -168:9 defs: string[] (const)
-  local -167:14 line: string (const)
-  local -157:11 def: string (const)
-  callee -157:17 definedBy -> @definedBy
-  local -152:9 sides: IRBlock[][] (const)
-  local -151:14 target: string (const)
-  local -150:11 first: IRBlock | null (const)
-  callee -150:19 blockNamed -> @blockNamed
-  local -146:16 line: string (const)
-  callee -141:16 reachedFrom -> @reachedFrom
-  local -134:7 loops: i32 (let)
-  local -133:12 s: i32 (let)
-  local -132:9 steps: i32 (let)
-  local -131:16 block: IRBlock (const)
-  local -116:14 block: IRBlock (const)
-  local -109:14 block: IRBlock (const)
-  local -105:16 line: string (const)
-  local -104:18 value: string (const)
-  callee -103:13 findValue -> @findValue
-  local -97:14 block: IRBlock (const)
-  local -93:16 line: string (const)
-  local -92:18 def: string (const)
-  callee -91:13 findValue -> @findValue
-  local -82:9 done: IRBlock[] (const)
-  local -78:7 size: i32 (let)
-  local -77:9 cloned: string[] (const)
+  local -191:9 entry: IRBlock (const)
+  local -190:9 enter: i32 (const)
+  local -186:9 test: string (const)
+  local -182:9 targets: string[] (const)
+  callee -182:19 labelsOf -> @labelsOf
+  local -176:9 defs: string[] (const)
+  local -175:14 line: string (const)
+  local -165:11 def: string (const)
+  callee -165:17 definedBy -> @definedBy
+  local -160:9 sides: IRBlock[][] (const)
+  local -159:14 target: string (const)
+  local -158:11 first: IRBlock | null (const)
+  callee -158:19 blockNamed -> @blockNamed
+  local -154:16 line: string (const)
+  callee -149:16 reachedFrom -> @reachedFrom
+  local -142:7 loops: i32 (let)
+  local -141:12 s: i32 (let)
+  local -140:9 steps: i32 (let)
+  local -139:16 block: IRBlock (const)
+  local -124:14 block: IRBlock (const)
+  local -117:14 block: IRBlock (const)
+  local -113:16 line: string (const)
+  local -112:18 value: string (const)
+  callee -111:13 findValue -> @findValue
+  local -105:14 block: IRBlock (const)
+  local -101:16 line: string (const)
+  local -100:18 def: string (const)
+  callee -99:13 findValue -> @findValue
+  local -90:9 done: IRBlock[] (const)
+  local -86:7 size: i32 (let)
+  local -85:9 cloned: string[] (const)
+  local -84:14 block: IRBlock (const)
+  local -77:9 copied: string[] (const)
   local -76:14 block: IRBlock (const)
-  local -69:9 copied: string[] (const)
-  local -68:14 block: IRBlock (const)
-  local -67:16 line: string (const)
-  local -63:13 def: string (const)
-  callee -63:19 definedBy -> @definedBy
-  local -58:11 count: i32 (const)
-  local -56:18 label: string (const)
-  callee -56:27 labelsOf -> @labelsOf
-  local -55:15 next: IRBlock | null (const)
-  callee -55:22 blockNamed -> @blockNamed
-  callee -54:31 isOverflowBlock -> @isOverflowBlock
-  local -50:22 line: string (const)
-  local -39:9 guard: string[] (const)
-  local -38:14 line: string (const)
-  local -37:9 text: string (let)
-  local -36:14 d: i32 (let)
-  callee -35:14 renameValue -> @renameValue
-  local -33:14 v: i32 (let)
-  callee -32:14 renameValue -> @renameValue
-  local -28:9 clones: IRBlock[] (const)
-  local -27:14 label: string (const)
-  callee -26:17 IRFunction.newBlock -> @IRFunction.newBlock
-  local -24:12 b: i32 (let)
-  local -23:11 lines: string[] (const)
-  local -22:16 line: string (const)
-  local -21:11 text: string (let)
-  local -20:16 d: i32 (let)
-  callee -19:16 renameValue -> @renameValue
-  local -17:16 v: i32 (let)
-  callee -16:16 renameValue -> @renameValue
-  local -12:11 count: i32 (const)
-  local -10:11 last: string (let)
-  local -9:16 c: i32 (let)
-  callee -8:16 renameLabel -> @renameLabel
-  local -3:11 edges: i32 (const)
-  local -2:14 k: i32 (let)
+  local -75:16 line: string (const)
+  local -71:13 def: string (const)
+  callee -71:19 definedBy -> @definedBy
+  local -63:14 block: IRBlock (const)
+  local -62:11 count: i32 (const)
+  local -60:18 label: string (const)
+  callee -60:27 labelsOf -> @labelsOf
+  local -59:15 next: IRBlock | null (const)
+  callee -59:22 blockNamed -> @blockNamed
+  callee -58:31 isOverflowBlock -> @isOverflowBlock
+  local -54:22 line: string (const)
+  local -43:9 guard: string[] (const)
+  local -42:14 line: string (const)
+  local -41:9 text: string (let)
+  local -40:14 d: i32 (let)
+  callee -39:14 renameValue -> @renameValue
+  local -37:14 v: i32 (let)
+  callee -36:14 renameValue -> @renameValue
+  local -32:9 clones: IRBlock[] (const)
+  local -31:14 label: string (const)
+  callee -30:17 IRFunction.newBlock -> @IRFunction.newBlock
+  local -28:12 b: i32 (let)
+  local -27:11 original: IRBlock (const)
+  local -26:11 clone: IRBlock (const)
+  local -25:11 lines: string[] (const)
+  local -24:16 line: string (const)
+  local -23:11 text: string (let)
+  local -22:16 d: i32 (let)
+  callee -21:16 renameValue -> @renameValue
+  local -19:16 v: i32 (let)
+  callee -18:16 renameValue -> @renameValue
+  local -14:11 count: i32 (const)
+  local -12:11 last: string (let)
+  local -11:16 c: i32 (let)
+  callee -10:16 renameLabel -> @renameLabel
+  local -5:11 edges: i32 (const)
+  local -4:14 k: i32 (let)
+  local -3:13 owner: i32 (const)
+  local -2:13 code: i32 (const)
   local +6:9 target: string (const)
   local +7:7 last: string (let)
   callee +9:12 renameLabel -> @renameLabel
@@ -288,9 +303,11 @@ function openSide(acc: RecursionLoop, side: IRBlock[], suffix: string, rest: str
   pointer types: size=0 writesThrough=false captured=false
   pointer initials: size=0 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-  local -14:9 phis: string[] (const)
-  local -13:12 v: i32 (let)
-  local -12:11 value: string (const)
+  local -16:9 phis: string[] (const)
+  local -15:12 v: i32 (let)
+  local -14:11 value: string (const)
+  local -13:11 type: string (const)
+  local -12:11 initial: string (const)
   local -11:11 renamed: string (const)
   local -10:9 read: boolean (let)
   local -9:16 block: IRBlock (const)
@@ -317,34 +334,50 @@ function renameAll(values: string[], from: string, to: string): boolean -> @rena
 function reachedFrom(fn: IRFunction, first: IRBlock, stop: string): IRBlock[] -> @reachedFrom
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: first
-  calls: blockNamed labelsOf nish_array_grow nish_str_eq
-  pointer fn: size=184 writesThrough=false captured=false passedTo=blockNamed#0
+  calls: blockAt nameEnd nish_array_grow nish_panic_overflow nish_str_eq nish_str_index_of nish_str_index_of_from
+  pointer fn: size=184 writesThrough=false captured=false passedTo=blockAt#0
   pointer first: size=16 writesThrough=true captured=true
   stackSites=0 stackLocals=0
   local +0:9 reached: IRBlock[] (const)
   local +1:7 k: i32 (let)
   local +3:11 block: IRBlock (const)
   local +4:11 count: i32 (const)
-  local +6:18 label: string (const)
-  callee +6:27 labelsOf -> @labelsOf
-  local +7:15 next: IRBlock | null (const)
-  callee +7:22 blockNamed -> @blockNamed
+  local +8:13 line: string (const)
+  local +9:11 at: i32 (let)
+  local +11:15 from: i32 (const)
+  local +12:15 end: i32 (const)
+  callee +12:21 nameEnd -> @nameEnd
+  local +13:15 next: IRBlock | null (const)
+  callee +13:22 blockAt -> @blockAt
 function blockNamed(fn: IRFunction, label: string): IRBlock | null -> @blockNamed
   facts: effect=read willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish_str_eq
   pointer fn: size=184 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:14 block: IRBlock (const)
+function nameEnd(line: string, from: i32): i32 -> @nameEnd
+  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: from
+  calls: continuesName
+  stackSites=0 stackLocals=0
+  local +0:7 end: i32 (let)
+  callee +1:43 continuesName -> @continuesName
+function blockAt(fn: IRFunction, line: string, from: i32, end: i32): IRBlock | null -> @blockAt
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_panic_overflow nish_str_index_of nish_str_index_of_from
+  pointer fn: size=184 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:14 block: IRBlock (const)
 function labelsOf(line: string): string[] -> @labelsOf
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
-  calls: continuesName nish_array_grow nish_panic_overflow nish_str_index_of nish_str_index_of_from nish_str_new
+  escaping: line
+  calls: nameEnd nish_array_grow nish_panic_overflow nish_str_index_of nish_str_index_of_from nish_str_new
   stackSites=0 stackLocals=0
   local +0:9 labels: string[] (const)
-  local +1:9 mark: string (const)
-  local +2:7 at: i32 (let)
-  local +4:11 from: i32 (const)
-  local +5:9 end: i32 (let)
-  callee +6:33 continuesName -> @continuesName
+  local +1:7 at: i32 (let)
+  local +3:11 from: i32 (const)
+  local +4:11 end: i32 (const)
+  callee +4:17 nameEnd -> @nameEnd
 function definedBy(line: string): string -> @definedBy
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish_str_at nish_str_index_of nish_str_index_of_from nish_str_new
@@ -369,7 +402,7 @@ function renameValue(line: string, from: string, to: string): string -> @renameV
   local +1:7 done: i32 (let)
   local +2:7 at: i32 (let)
   callee +2:12 findValue -> @findValue
-  callee +7:10 findValue -> @findValue
+  callee +10:10 findValue -> @findValue
 function placeAfter(fn: IRFunction, anchor: IRBlock, block: IRBlock): void -> @placeAfter
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
