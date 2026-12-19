@@ -3329,6 +3329,297 @@ function jsonFormatValidate(name: string, value: string): i32 -> @nish.jsonForma
   stackSites=0 stackLocals=0
   callee +0:3 jsonFormatCheck -> @nish.jsonFormatCheck
   callee +0:19 jsonFormatId -> @nish.jsonFormatId
+module std/collections.ts [package nish]
+struct Set<string> (class) size=48 align=8 exported
+  field size: i32 index=0 offset=0 initialized
+  field slots: u32[] index=1 offset=8
+  field mask: i32 index=2 offset=16 initialized
+  field live: i32 index=3 offset=20 initialized
+  field entryKeys: string[] index=4 offset=24
+  field entryHashes: u32[] index=5 offset=32
+  field walks: u32 index=6 offset=40 initialized
+  constructor -> @nish.Set$str.constructor
+  method probe -> @nish.Set$str.probe
+  method has -> @nish.Set$str.has
+  method add -> @nish.Set$str.add
+  method delete -> @nish.Set$str.delete
+  method clear -> @nish.Set$str.clear
+  method walkOpen -> @nish.Set$str.walkOpen
+  method walkNext -> @nish.Set$str.walkNext
+  method walkClose -> @nish.Set$str.walkClose
+  method keyAt -> @nish.Set$str.keyAt
+  method insertAt -> @nish.Set$str.insertAt
+  method addOne -> @nish.Set$str.addOne
+  method dropOne -> @nish.Set$str.dropOne
+  method rebuild -> @nish.Set$str.rebuild
+  method walkKeys -> @nish.Set$str.walkKeys
+function homeBucket(h: u32, mask: i32): i32 -> @nish.homeBucket
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  stackSites=0 stackLocals=0
+function slotWord(h: u32, mask: i32, index: i32): u32 -> @nish.slotWord
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  stackSites=0 stackLocals=0
+function tombstone(mask: i32): u32 -> @nish.tombstone
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  stackSites=0 stackLocals=0
+function foundAt(bucket: i32, index: i32): i64 -> @nish.foundAt
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  stackSites=0 stackLocals=0
+function absentAt(bucket: i32, h: u32): i64 -> @nish.absentAt
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  stackSites=0 stackLocals=0
+function fileEntry(slots: u32[], mask: i32, h: u32, index: i32): void -> @nish.fileEntry
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:7
+  escaping: h index mask
+  calls: nish.homeBucket nish.slotWord
+  pointer slots: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local -6:9 word: u32 (const)
+  callee -6:16 slotWord -> @nish.slotWord
+  local -5:9 low: u32 (const)
+  local -4:7 bucket: u32 (let)
+  callee -4:22 homeBucket -> @nish.homeBucket
+  local -3:7 b: i32 (let)
+function compactHashes(hashes: u32[]): void -> @nish.compactHashes
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:7
+  pointer hashes: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local -5:9 used: i32 (const)
+  local -4:7 to: i32 (let)
+  local -3:12 from: i32 (let)
+  local -2:11 h: u32 (const)
+function rebuiltSlots(slots: u32[], live: i32, used: i32): u32[] -> @nish.rebuiltSlots
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.clearSlots
+  escaping: slots
+  calls: nish.clearSlots nish.widenSlots
+  pointer slots: size=0 writesThrough=true captured=true passedTo=nish.clearSlots#0 nish.widenSlots#0 nish.clearSlots#0
+  stackSites=0 stackLocals=0
+  callee +0:5 clearSlots -> @nish.clearSlots
+  local +3:9 n: i32 (const)
+  callee +8:3 widenSlots -> @nish.widenSlots
+  callee +9:3 clearSlots -> @nish.clearSlots
+function widenSlots(slots: u32[], times: i32): void -> @nish.widenSlots
+  facts: effect=write willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:7
+  calls: nish_array_grow
+  pointer slots: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local -3:9 n: i32 (const)
+  local -2:12 k: i32 (let)
+  local -1:14 i: i32 (let)
+function refile(slots: u32[], hashes: u32[]): void -> @nish.refile
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.fileEntry
+  calls: nish.fileEntry
+  pointer slots: size=0 writesThrough=true captured=false passedTo=nish.fileEntry#0
+  pointer hashes: size=0 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 mask: i32 (const)
+  local +1:12 i: i32 (let)
+  local +2:11 h: u32 (const)
+  callee +4:7 fileEntry -> @nish.fileEntry
+function killEntry(slots: u32[], mask: i32, hashes: u32[], found: i64): void -> @nish.killEntry
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  escaping: mask
+  calls: nish.tombstone
+  pointer slots: size=0 writesThrough=true captured=false
+  pointer hashes: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local -3:9 at: i32 (const)
+  local -2:9 bucket: i32 (const)
+  callee +0:21 tombstone -> @nish.tombstone
+function clearSlots(slots: u32[]): void -> @nish.clearSlots
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  pointer slots: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local -1:12 i: i32 (let)
+function nextLive(hashes: u32[], from: i32): i32 -> @nish.nextLive
+  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: from
+  pointer hashes: size=0 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:12 i: i32 (let)
+function fileAppended(slots: u32[], mask: i32, bucket: i32, hashes: u32[]): boolean -> @nish.fileAppended
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  escaping: bucket mask
+  calls: nish.slotWord
+  pointer slots: size=0 writesThrough=true captured=false
+  pointer hashes: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local -6:9 used: i32 (const)
+  local -5:9 size: i32 (const)
+  callee +0:21 slotWord -> @nish.slotWord
+function Set<string>.constructor(this: Set<string>): void -> @nish.Set$str.constructor [exported constructor instance]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
+  pointer this: size=48 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+function Set<string>.probe(this: Set<string>, key: string): i64 -> @nish.Set$str.probe [exported method instance]
+  facts: effect=read willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: key
+  calls: nish.probeTable$str
+  pointer this: size=48 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  callee +0:12 probeTable<string> -> @nish.probeTable$str
+function Set<string>.has(this: Set<string>, key: string): boolean -> @nish.Set$str.has [exported method instance]
+  facts: effect=read willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: key
+  calls: nish.Set$str.probe
+  pointer this: size=48 writesThrough=false captured=false passedTo=nish.Set$str.probe#0
+  stackSites=0 stackLocals=0
+  callee +0:12 Set<string>.probe -> @nish.Set$str.probe
+function Set<string>.add(this: Set<string>, key: string): Set<string> -> @nish.Set$str.add [exported method instance]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=48
+  sharedWrite: via nish.Set$str.insertAt
+  escaping: key this
+  calls: nish.Set$str.insertAt nish.Set$str.probe
+  pointer this: size=48 writesThrough=true captured=true passedTo=nish.Set$str.probe#0 nish.Set$str.insertAt#0
+  stackSites=0 stackLocals=0
+  local +0:11 found: i64 (const)
+  callee +0:19 Set<string>.probe -> @nish.Set$str.probe
+  callee +2:7 Set<string>.insertAt -> @nish.Set$str.insertAt
+function Set<string>.delete(this: Set<string>, key: string): boolean -> @nish.Set$str.delete [exported method instance]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.killEntry
+  escaping: key
+  calls: nish.Set$str.dropOne nish.Set$str.probe nish.killEntry
+  pointer this: size=48 writesThrough=true captured=false passedTo=nish.Set$str.probe#0 nish.Set$str.dropOne#0
+  stackSites=0 stackLocals=0
+  local +0:11 found: i64 (const)
+  callee +0:19 Set<string>.probe -> @nish.Set$str.probe
+  callee +4:5 killEntry -> @nish.killEntry
+  callee +5:5 Set<string>.dropOne -> @nish.Set$str.dropOne
+function Set<string>.clear(this: Set<string>): void -> @nish.Set$str.clear [exported method instance]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  calls: nish.clearSlots nish.truncate$str nish.truncate$u32
+  pointer this: size=48 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  callee -7:5 clearSlots -> @nish.clearSlots
+  callee -5:7 clearSlots -> @nish.clearSlots
+  callee -3:7 truncate<string> -> @nish.truncate$str
+  callee -2:7 truncate<u32> -> @nish.truncate$u32
+function Set<string>.walkOpen(this: Set<string>): void -> @nish.Set$str.walkOpen [exported method instance]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  pointer this: size=48 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+function Set<string>.walkNext(this: Set<string>, from: i32): i32 -> @nish.Set$str.walkNext [exported method instance]
+  facts: effect=read willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: from
+  calls: nish.nextLive
+  pointer this: size=48 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  callee +0:12 nextLive -> @nish.nextLive
+function Set<string>.walkClose(this: Set<string>): void -> @nish.Set$str.walkClose [exported method instance]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  pointer this: size=48 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+function Set<string>.keyAt(this: Set<string>, index: i32, none: string): string -> @nish.Set$str.keyAt [exported method instance]
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: index none
+  pointer this: size=48 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+function Set<string>.insertAt(this: Set<string>, absent: i64, key: string): void -> @nish.Set$str.insertAt [exported method instance]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  escaping: key
+  calls: nish.Set$str.addOne nish.Set$str.rebuild nish.fileAppended nish.storedKey$str nish_array_grow
+  pointer this: size=48 writesThrough=true captured=false passedTo=nish.Set$str.addOne#0 nish.Set$str.rebuild#0
+  stackSites=0 stackLocals=0
+  local -1:11 packed: i64 (const)
+  callee +0:25 storedKey<string> -> @nish.storedKey$str
+  callee +2:5 Set<string>.addOne -> @nish.Set$str.addOne
+  callee +5:10 fileAppended -> @nish.fileAppended
+  callee +6:7 Set<string>.rebuild -> @nish.Set$str.rebuild
+function Set<string>.addOne(this: Set<string>): void -> @nish.Set$str.addOne [exported method instance]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:7
+  pointer this: size=48 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local -2:11 live: i32 (const)
+  local +2:11 size: i32 (const)
+function Set<string>.dropOne(this: Set<string>): void -> @nish.Set$str.dropOne [exported method instance]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:7
+  pointer this: size=48 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local -2:11 live: i32 (const)
+  local +2:11 size: i32 (const)
+function Set<string>.rebuild(this: Set<string>): void -> @nish.Set$str.rebuild [exported method instance]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  calls: nish.compactEntries$str nish.compactHashes nish.rebuiltSlots nish.refile
+  pointer this: size=48 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local -7:11 used: i32 (const)
+  local -6:11 walking: boolean (const)
+  local -5:11 slots: u32[] (const)
+  callee -5:19 rebuiltSlots -> @nish.rebuiltSlots
+  callee -3:7 compactEntries<string> -> @nish.compactEntries$str
+  callee -2:7 compactHashes -> @nish.compactHashes
+  callee +2:5 refile -> @nish.refile
+function Set<string>.walkKeys(this: Set<string>): string[] -> @nish.Set$str.walkKeys [exported method instance]
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  pointer this: size=48 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+function probeTable<string>(slots: u32[], mask: i32, hashes: u32[], keys: string[], key: string): i64 -> @nish.probeTable$str [instance]
+  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: key mask
+  calls: nish.absentAt nish.foundAt nish.hashKey$str nish.homeBucket nish.sameKey$str
+  pointer slots: size=0 writesThrough=false captured=false
+  pointer hashes: size=0 writesThrough=false captured=false
+  pointer keys: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 h: u32 (const)
+  callee +0:13 hashKey<string> -> @nish.hashKey$str
+  local +1:9 low: u32 (const)
+  local +2:9 fingerprint: u32 (const)
+  local +3:7 bucket: u32 (let)
+  callee +3:22 homeBucket -> @nish.homeBucket
+  local +10:7 b: i32 (let)
+  local +12:11 word: u32 (const)
+  callee +14:14 absentAt -> @nish.absentAt
+  local +17:13 at: i32 (const)
+  callee +23:9 sameKey<string> -> @nish.sameKey$str
+  callee +25:16 foundAt -> @nish.foundAt
+  callee +31:10 absentAt -> @nish.absentAt
+function truncate<string>(items: string[]): void -> @nish.truncate$str [instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  pointer items: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+function truncate<u32>(items: u32[]): void -> @nish.truncate$u32 [instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  pointer items: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+function storedKey<string>(key: string): string -> @nish.storedKey$str [instance]
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: key
+  stackSites=0 stackLocals=0
+function compactEntries<string>(items: string[], hashes: u32[]): void -> @nish.compactEntries$str [instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:7
+  pointer items: size=0 writesThrough=true captured=false
+  pointer hashes: size=0 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local -4:9 used: i32 (const)
+  local -3:7 to: i32 (let)
+  local -2:12 from: i32 (let)
+function hashKey<string>(_key: string): u32 -> @nish.hashKey$str [instance]
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  stackSites=0 stackLocals=0
+function sameKey<string>(a: string, b: string): boolean -> @nish.sameKey$str [instance]
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_str_eq
+  stackSites=0 stackLocals=0
 import CheckedProgram from "./program" -> struct CheckedProgram
 import FieldInfo from "./program" -> struct FieldInfo
 import FunctionSig from "./program" -> struct FunctionSig
@@ -3348,12 +3639,14 @@ import StringBuilder from "./strings" -> struct StringBuilder
 import jsonQuote from "./strings" -> function @jsonQuote
 import withoutSeparators from "./lexer" -> function @withoutSeparators
 import parseIntegerLiteral from "./constants" -> function @parseIntegerLiteral
+import JSON_CONSTRAINTS_SPECIFIER from "./std-modules" -> const JSON_CONSTRAINTS_SPECIFIER
 import regexCompile from "nish/regex" -> function @nish.regexCompile
 import jsonFormatId from "nish/json-format" -> function @nish.jsonFormatId
 import FLAG_COMPUTED from "./nodes" -> const FLAG_COMPUTED
 import FLAG_DEFINITE from "./nodes" -> const FLAG_DEFINITE
 import FLAG_OPTIONAL from "./nodes" -> const FLAG_OPTIONAL
 import FLAG_READONLY from "./nodes" -> const FLAG_READONLY
+import FLAG_STATIC from "./nodes" -> const FLAG_STATIC
 import Node from "./nodes" -> struct Node
 import T_BOOL from "./types" -> const T_BOOL
 import T_F64 from "./types" -> const T_F64
@@ -3363,6 +3656,7 @@ import T_STRING from "./types" -> const T_STRING
 import T_U32 from "./types" -> const T_U32
 import T_U64 from "./types" -> const T_U64
 import TypeTable from "./types" -> struct TypeTable
+import Set from "nish/collections" -> generic class Set
 const JSON_FIELD_SCALAR: i32 = 1 [exported]
 const JSON_FIELD_CLASS: i32 = 2 [exported]
 const JSON_FIELD_ARRAY: i32 = 3 [exported]
@@ -4128,11 +4422,39 @@ function jsonCheckRange(ctx: CheckContext, info: StructInfo, node: Node, field: 
   callee +6:26 new JsonDecimal -> @JsonDecimal.constructor
   callee +6:59 new JsonDecimal -> @JsonDecimal.constructor
   callee +9:5 CheckContext.error -> @CheckContext.error
+function jsonCheckName(keyword: i32, holds: i32, scalar: i32): string -> @jsonCheckName
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  stackSites=0 stackLocals=0
+function jsonBindChecks(ctx: CheckContext, field: FieldInfo, holds: i32): void -> @jsonBindChecks
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:9
+  escaping: holds
+  calls: jsonCheckName jsonFieldOf nish_str_eq
+  pointer ctx: size=464 writesThrough=false captured=false
+  pointer field: size=120 writesThrough=true captured=true passedTo=jsonFieldOf#2
+  stackSites=0 stackLocals=0
+  local -9:9 f: JsonField | null (const)
+  callee -9:13 jsonFieldOf -> @jsonFieldOf
+  local -8:9 scalar: i32 (const)
+  local -7:14 c: JsonConstraint (const)
+  local -6:11 name: string (const)
+  callee -6:18 jsonCheckName -> @jsonCheckName
+  local -2:16 imp: ImportBinding (const)
+function jsonConstraintsAt(node: Node): Node | null -> @jsonConstraintsAt [exported]
+  facts: effect=read willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: jsonConstraintsAt nish_str_eq
+  pointer node: size=40 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:11 literal: Node (const)
+  local +2:18 prop: Node (const)
+  local +10:14 child: Node (const)
+  local +11:11 found: Node | null (const)
+  callee +11:19 jsonConstraintsAt -> @jsonConstraintsAt
 function jsonReadConstraints(ctx: CheckContext, info: StructInfo, value: Node): void -> @jsonReadConstraints
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via jsonNotLiteral
-  calls: StringSet.add StringSet.constructor jsonCheckRange jsonDuplicate jsonHoldsOf jsonNotLiteral jsonOptionField jsonReadConstraint jsonRestMisuse jsonSpread nish_panic_index nish_str_concat nish_str_eq
-  pointer ctx: size=464 writesThrough=true captured=false passedTo=jsonNotLiteral#0 jsonSpread#0 jsonOptionField#0 jsonRestMisuse#0 jsonDuplicate#0 jsonNotLiteral#0 jsonHoldsOf#0 jsonSpread#0 jsonDuplicate#0 jsonReadConstraint#0 jsonCheckRange#0 jsonCheckRange#0 jsonCheckRange#0 jsonCheckRange#0
+  calls: StringSet.add StringSet.constructor jsonBindChecks jsonCheckRange jsonDuplicate jsonHoldsOf jsonNotLiteral jsonOptionField jsonReadConstraint jsonRestMisuse jsonSpread nish_panic_index nish_str_concat nish_str_eq
+  pointer ctx: size=464 writesThrough=true captured=false passedTo=jsonNotLiteral#0 jsonSpread#0 jsonOptionField#0 jsonRestMisuse#0 jsonDuplicate#0 jsonNotLiteral#0 jsonHoldsOf#0 jsonSpread#0 jsonDuplicate#0 jsonReadConstraint#0 jsonBindChecks#0 jsonCheckRange#0 jsonCheckRange#0 jsonCheckRange#0 jsonCheckRange#0
   pointer info: size=216 writesThrough=false captured=false passedTo=jsonNotLiteral#1 jsonSpread#1 jsonOptionField#1 jsonRestMisuse#1 jsonDuplicate#1 jsonNotLiteral#1 jsonSpread#1 jsonDuplicate#1 jsonReadConstraint#1 jsonCheckRange#1 jsonCheckRange#1 jsonCheckRange#1 jsonCheckRange#1
   pointer value: size=40 writesThrough=false captured=false passedTo=jsonNotLiteral#2
   stackSites=2 stackLocals=2
@@ -4157,10 +4479,11 @@ function jsonReadConstraints(ctx: CheckContext, info: StructInfo, value: Node): 
   callee +47:12 StringSet.add -> @StringSet.add
   callee +48:9 jsonDuplicate -> @jsonDuplicate
   callee +51:7 jsonReadConstraint -> @jsonReadConstraint
-  callee +53:5 jsonCheckRange -> @jsonCheckRange
+  callee +53:5 jsonBindChecks -> @jsonBindChecks
   callee +54:5 jsonCheckRange -> @jsonCheckRange
-  callee +64:5 jsonCheckRange -> @jsonCheckRange
-  callee +74:5 jsonCheckRange -> @jsonCheckRange
+  callee +55:5 jsonCheckRange -> @jsonCheckRange
+  callee +65:5 jsonCheckRange -> @jsonCheckRange
+  callee +75:5 jsonCheckRange -> @jsonCheckRange
 function checkJsonOptions(ctx: CheckContext, info: StructInfo): void -> @checkJsonOptions [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
@@ -4751,12 +5074,30 @@ function jsonRouteNames(program: CheckedProgram, table: TypeTable, role: i32, ro
   callee +108:7 StringSet.add -> @StringSet.add
   callee +111:7 StringSet.add -> @StringSet.add
   callee +112:7 StringSet.add -> @StringSet.add
+function jsonAddChecks(program: CheckedProgram, table: TypeTable, roots: StructInfo[], out: FunctionSig[]): void -> @jsonAddChecks
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:9
+  calls: jsonValues nish.Set$str.add nish.Set$str.constructor nish.Set$str.has nish_alloc_struct nish_array_grow
+  pointer program: size=1008 writesThrough=false captured=false passedTo=jsonValues#0
+  pointer table: size=184 writesThrough=false captured=false passedTo=jsonValues#1
+  pointer roots: size=0 writesThrough=false captured=false passedTo=jsonValues#2
+  pointer out: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local -10:9 seen: Set<string> (const)
+  callee -10:16 new Set<string> -> @nish.Set$str.constructor
+  local -9:14 f: JsonField (const)
+  callee -9:19 jsonValues -> @jsonValues
+  local -8:11 field: FieldInfo | null (const)
+  local -4:16 c: JsonConstraint (const)
+  local -3:13 check: FunctionSig | null (const)
+  callee -2:30 Set<string>.has -> @nish.Set$str.has
+  callee -1:9 Set<string>.add -> @nish.Set$str.add
 function jsonRouteCallees(program: CheckedProgram, table: TypeTable, sig: FunctionSig): FunctionSig[] -> @jsonRouteCallees [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via jsonRouteNames
-  calls: CheckedProgram.struct FunctionSig.definedIn StringSet.at StringSet.has StringSet.size StructInfo.method TypeTable.isUnion TypeTable.nameOf TypeTable.stripNull jsonMadeClasses jsonMapMethods jsonMaps jsonRootsOf jsonRouteNames nish_array_grow nish_panic_index
-  pointer program: size=1008 writesThrough=false captured=false passedTo=CheckedProgram.struct#0 jsonRootsOf#0 jsonRouteNames#0 jsonMaps#0 jsonMadeClasses#0 jsonMaps#0
-  pointer table: size=184 writesThrough=false captured=false passedTo=TypeTable.nameOf#0 jsonRootsOf#1 TypeTable.isUnion#0 TypeTable.stripNull#0 jsonRouteNames#1 jsonMaps#1 jsonMadeClasses#1 jsonMaps#1
+  calls: CheckedProgram.struct FunctionSig.definedIn StringSet.at StringSet.has StringSet.size StructInfo.method TypeTable.isUnion TypeTable.nameOf TypeTable.stripNull jsonAddChecks jsonMadeClasses jsonMapMethods jsonMaps jsonRootsOf jsonRouteNames nish_array_grow nish_panic_index
+  pointer program: size=1008 writesThrough=false captured=false passedTo=CheckedProgram.struct#0 jsonRootsOf#0 jsonRouteNames#0 jsonMaps#0 jsonAddChecks#0 jsonMadeClasses#0 jsonMaps#0
+  pointer table: size=184 writesThrough=false captured=false passedTo=TypeTable.nameOf#0 jsonRootsOf#1 TypeTable.isUnion#0 TypeTable.stripNull#0 jsonRouteNames#1 jsonMaps#1 jsonAddChecks#1 jsonMadeClasses#1 jsonMaps#1
   pointer sig: size=336 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 out: FunctionSig[] (const)
@@ -4787,9 +5128,10 @@ function jsonRouteCallees(program: CheckedProgram, table: TypeTable, sig: Functi
   local +28:16 name: string (const)
   local +29:13 method: FunctionSig | null (const)
   callee +29:22 StructInfo.method -> @StructInfo.method
-  local +36:16 info: StructInfo (const)
-  callee +36:24 jsonMadeClasses -> @jsonMadeClasses
-  local +37:13 ctor: FunctionSig | null (const)
-  local +42:16 map: StructInfo (const)
-  callee +42:23 jsonMaps -> @jsonMaps
-  local +43:13 ctor: FunctionSig | null (const)
+  callee +36:5 jsonAddChecks -> @jsonAddChecks
+  local +37:16 info: StructInfo (const)
+  callee +37:24 jsonMadeClasses -> @jsonMadeClasses
+  local +38:13 ctor: FunctionSig | null (const)
+  local +43:16 map: StructInfo (const)
+  callee +43:23 jsonMaps -> @jsonMaps
+  local +44:13 ctor: FunctionSig | null (const)
