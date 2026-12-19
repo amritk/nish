@@ -10,7 +10,6 @@ import { CLI } from "./branding"
 import { basename, basenameWithout } from "./paths"
 import { emitSchema, generateSchema, SchemaGen, SchemaOptions } from "./schema-emit"
 import { sha256Hex } from "./run-cache"
-import { StringBuilder } from "./strings"
 
 const SCHEMA_USAGE: string = "schema <schema.json> -o <out.ts> [--check] [flags]"
 
@@ -184,14 +183,7 @@ const flagsLine = (opts: SchemaOptions): string => {
   if (opts.dropVendor) {
     flags.push("--drop-vendor")
   }
-  const out = new StringBuilder()
-  for (let i = 0; i < flags.length; i++) {
-    if (i > 0) {
-      out.add(" ")
-    }
-    out.add(flags[i])
-  }
-  return out.toText()
+  return flags.join(" ")
 }
 
 /** Runs `nish schema`; its exit status. */

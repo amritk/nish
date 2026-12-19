@@ -8796,6 +8796,143 @@ function jsonNumberMultipleOf(value: string, divisor: string): i32 -> @nish.json
   local +31:9 steps: i32 (const)
   callee +33:12 jsonNumberDividesShort -> @nish.jsonNumberDividesShort
   callee +35:10 jsonNumberDividesLong -> @nish.jsonNumberDividesLong
+module std/json-pointer.ts [package nish]
+import JSON_VALUE_ARRAY from "nish/json-value" -> const JSON_VALUE_ARRAY
+import JSON_VALUE_NONE from "nish/json-value" -> const JSON_VALUE_NONE
+import JSON_VALUE_OBJECT from "nish/json-value" -> const JSON_VALUE_OBJECT
+import JsonDocument from "nish/json-value" -> struct JsonDocument
+const JSON_POINTER_NONE: i32 = -1 [exported]
+const JSON_POINTER_ERR_SYNTAX: i32 = -2 [exported]
+const JSON_POINTER_HASH: i32 = 35
+const JSON_POINTER_PLUS: i32 = 43
+const JSON_POINTER_MINUS: i32 = 45
+const JSON_POINTER_SLASH: i32 = 47
+const JSON_POINTER_DIGIT_0: i32 = 48
+const JSON_POINTER_DIGIT_1: i32 = 49
+const JSON_POINTER_DIGIT_9: i32 = 57
+const JSON_POINTER_TILDE: i32 = 126
+function jsonPointerByte(s: string, i: i32): i32 -> @nish.jsonPointerByte
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  stackSites=0 stackLocals=0
+function jsonPointerWellFormed(s: string, from: i32): boolean -> @nish.jsonPointerWellFormed
+  facts: effect=read willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: from s
+  calls: nish.jsonPointerByte
+  stackSites=0 stackLocals=0
+  local +0:9 n: i32 (const)
+  callee +1:19 jsonPointerByte -> @nish.jsonPointerByte
+  local +4:12 i: i32 (let)
+  callee +5:9 jsonPointerByte -> @nish.jsonPointerByte
+  local +6:13 next: i32 (const)
+  callee +6:25 jsonPointerByte -> @nish.jsonPointerByte
+function isJsonPointer(s: string): boolean -> @nish.isJsonPointer [exported]
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: s
+  calls: nish.jsonPointerWellFormed
+  stackSites=0 stackLocals=0
+  callee +0:54 jsonPointerWellFormed -> @nish.jsonPointerWellFormed
+function jsonPointerIntegerEnd(s: string, from: i32): i32 -> @nish.jsonPointerIntegerEnd
+  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: from s
+  calls: nish.jsonPointerByte
+  stackSites=0 stackLocals=0
+  local +0:9 n: i32 (const)
+  local +5:9 first: i32 (const)
+  callee +5:22 jsonPointerByte -> @nish.jsonPointerByte
+  local +9:7 i: i32 (let)
+  callee +13:7 jsonPointerByte -> @nish.jsonPointerByte
+  callee +14:7 jsonPointerByte -> @nish.jsonPointerByte
+function isRelativeJsonPointer(s: string): boolean -> @nish.isRelativeJsonPointer [exported]
+  facts: effect=read willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: s
+  calls: nish.jsonPointerByte nish.jsonPointerIntegerEnd nish.jsonPointerWellFormed
+  stackSites=0 stackLocals=0
+  local +0:9 n: i32 (const)
+  local +1:7 i: i32 (let)
+  callee +1:16 jsonPointerIntegerEnd -> @nish.jsonPointerIntegerEnd
+  callee +7:12 jsonPointerWellFormed -> @nish.jsonPointerWellFormed
+  local +9:9 next: i32 (const)
+  callee +9:21 jsonPointerByte -> @nish.jsonPointerByte
+  callee +14:9 jsonPointerIntegerEnd -> @nish.jsonPointerIntegerEnd
+  callee +19:10 jsonPointerWellFormed -> @nish.jsonPointerWellFormed
+function jsonPointerPiece(s: string, from: i32, to: i32): string -> @nish.jsonPointerPiece
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_str_new
+  stackSites=0 stackLocals=0
+function jsonPointerToken(p: string, from: i32, end: i32): string -> @nish.jsonPointerToken
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  escaping: end from p
+  calls: nish.jsonPointerByte nish.jsonPointerPiece nish_alloc_struct nish_array_grow
+  stackSites=1 stackLocals=1
+  local +0:9 parts: string[] (const)
+  local +1:7 run: i32 (let)
+  local +2:7 i: i32 (let)
+  local +4:11 next: i32 (const)
+  callee +6:23 jsonPointerByte -> @nish.jsonPointerByte
+  callee +7:18 jsonPointerPiece -> @nish.jsonPointerPiece
+  callee +8:18 jsonPointerByte -> @nish.jsonPointerByte
+  callee +15:14 jsonPointerPiece -> @nish.jsonPointerPiece
+function jsonPointerTokenEnd(p: string, from: i32): i32 -> @nish.jsonPointerTokenEnd
+  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: from p
+  calls: nish.jsonPointerByte
+  stackSites=0 stackLocals=0
+  local +0:7 i: i32 (let)
+  callee +1:33 jsonPointerByte -> @nish.jsonPointerByte
+function jsonPointerParse(p: string): string[] | null -> @nish.jsonPointerParse [exported]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  escaping: p
+  calls: nish.isJsonPointer nish.jsonPointerToken nish.jsonPointerTokenEnd nish_array_grow
+  stackSites=0 stackLocals=0
+  callee +0:8 isJsonPointer -> @nish.isJsonPointer
+  local +3:9 tokens: string[] (const)
+  local +4:7 i: i32 (let)
+  local +6:11 end: i32 (const)
+  callee +6:22 jsonPointerTokenEnd -> @nish.jsonPointerTokenEnd
+  callee +7:17 jsonPointerToken -> @nish.jsonPointerToken
+function jsonPointerEscape(token: string): string -> @nish.jsonPointerEscape [exported]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  escaping: token
+  calls: nish.jsonPointerByte nish.jsonPointerPiece nish_alloc_struct nish_array_grow
+  stackSites=1 stackLocals=1
+  local +0:9 parts: string[] (const)
+  local +1:7 run: i32 (let)
+  local +2:12 i: i32 (let)
+  local +3:11 c: i32 (const)
+  callee +3:20 jsonPointerByte -> @nish.jsonPointerByte
+  callee +5:18 jsonPointerPiece -> @nish.jsonPointerPiece
+  callee +10:14 jsonPointerPiece -> @nish.jsonPointerPiece
+function jsonPointerIndex(p: string, from: i32, end: i32, length: i32): i32 -> @nish.jsonPointerIndex
+  facts: effect=read willReturn=true hasLoops=true loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: from p
+  calls: nish.jsonPointerByte
+  stackSites=0 stackLocals=0
+  local +0:7 value: i32 (let)
+  local +1:12 i: i32 (let)
+  local +2:11 c: i32 (const)
+  callee +2:20 jsonPointerByte -> @nish.jsonPointerByte
+  local +11:11 next: i64 (const)
+function jsonPointerResolve(doc: JsonDocument, root: i32, p: string): i32 -> @nish.jsonPointerResolve [exported]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  escaping: p root
+  calls: nish.JsonDocument.at nish.JsonDocument.get nish.JsonDocument.kind nish.JsonDocument.length nish.isJsonPointer nish.jsonPointerIndex nish.jsonPointerToken nish.jsonPointerTokenEnd
+  pointer doc: size=248 writesThrough=false captured=false passedTo=nish.JsonDocument.kind#0 nish.JsonDocument.kind#0 nish.JsonDocument.get#0 nish.JsonDocument.length#0 nish.JsonDocument.at#0 nish.JsonDocument.kind#0
+  stackSites=0 stackLocals=0
+  callee +0:8 isJsonPointer -> @nish.isJsonPointer
+  local +3:7 at: i32 (let)
+  local +4:7 i: i32 (let)
+  callee +5:10 JsonDocument.kind -> @nish.JsonDocument.kind
+  local +6:11 end: i32 (const)
+  callee +6:22 jsonPointerTokenEnd -> @nish.jsonPointerTokenEnd
+  local +7:11 kind: i32 (const)
+  callee +7:23 JsonDocument.kind -> @nish.JsonDocument.kind
+  callee +9:12 JsonDocument.get -> @nish.JsonDocument.get
+  callee +9:24 jsonPointerToken -> @nish.jsonPointerToken
+  local +12:13 index: i32 (const)
+  callee +12:26 jsonPointerIndex -> @nish.jsonPointerIndex
+  callee +12:58 JsonDocument.length -> @nish.JsonDocument.length
+  callee +13:44 JsonDocument.at -> @nish.JsonDocument.at
+  callee +19:10 JsonDocument.kind -> @nish.JsonDocument.kind
 import realPath from "./files" -> function @realPath
 import writeTextFile from "./files" -> function @writeTextFile
 import astText from "./ast-text" -> function @astText

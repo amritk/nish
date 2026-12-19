@@ -18,6 +18,8 @@ import {
   JsonDocument,
 } from "nish/json-value"
 import { jsonNumberCompare } from "nish/json-number"
+import { jsonPointerEscape } from "nish/json-pointer"
+import { isDigit } from "./lexer"
 import { addJsonQuoted, StringBuilder } from "./strings"
 
 /** The flags that change what `nish schema` writes (§9.2). */
@@ -217,7 +219,6 @@ const listHas = (list: string[], s: string): boolean => {
 }
 
 const isLetter = (c: i32): boolean => (c >= 65 && c <= 90) || (c >= 97 && c <= 122)
-const isAsciiDigit = (c: i32): boolean => c >= 48 && c <= 57
 const isLower = (c: i32): boolean => c >= 97 && c <= 122
 
 /**
@@ -230,7 +231,7 @@ const identifierOf = (key: string, camel: boolean): string => {
   let upper = false
   for (let i = 0; i < key.length; i++) {
     const c = key.charCodeAt(i)
-    const legal = isLetter(c) || isAsciiDigit(c) || (c === 95 && !(camel && !out.isEmpty()))
+    const legal = isLetter(c) || isDigit(c) || (c === 95 && !(camel && !out.isEmpty()))
     if (!legal) {
       upper = !out.isEmpty()
     } else if (upper && isLower(c)) {
@@ -245,7 +246,7 @@ const identifierOf = (key: string, camel: boolean): string => {
   if (name.length === 0) {
     return "field"
   }
-  if (isAsciiDigit(name.charCodeAt(0))) {
+  if (isDigit(name.charCodeAt(0))) {
     name = `_${name}`
   }
   return name
@@ -257,7 +258,7 @@ const pascalOf = (text: string): string => {
   let upper = true
   for (let i = 0; i < text.length; i++) {
     const c = text.charCodeAt(i)
-    if (isLetter(c) || isAsciiDigit(c)) {
+    if (isLetter(c) || isDigit(c)) {
       out.addChar(upper && isLower(c) ? c - 32 : c)
       upper = false
     } else {
@@ -268,26 +269,10 @@ const pascalOf = (text: string): string => {
   if (name.length === 0) {
     return "Schema"
   }
-  if (isAsciiDigit(name.charCodeAt(0))) {
+  if (isDigit(name.charCodeAt(0))) {
     return `_${name}`
   }
   return name
-}
-
-/** A JSON Pointer reference token: `~` as `~0`, `/` as `~1`. */
-const pointerToken = (key: string): string => {
-  const out = new StringBuilder()
-  for (let i = 0; i < key.length; i++) {
-    const c = key.charCodeAt(i)
-    if (c === 126) {
-      out.add("~0")
-    } else if (c === 47) {
-      out.add("~1")
-    } else {
-      out.addChar(c)
-    }
-  }
-  return out.toText()
 }
 
 /** One line of a JSDoc body, made safe: `*\/` for `*` `/`, `\@` for a leading `@`. */
@@ -408,6 +393,9 @@ export class SchemaGen {
 
   /** The `--name` given for `pointer`, marked used, or "". */
   nameFor(pointer: string): string {
+    if (this.options.namePointers.length === 0) {
+      return ""
+    }
     const full = `#${pointer}`
     for (let i = 0; i < this.options.namePointers.length && i < this.options.nameValues.length; i++) {
       if (this.options.namePointers[i] === full) {
@@ -426,10 +414,10 @@ export class SchemaGen {
     const n = doc.length(v)
     for (let i = 0; i < n; i++) {
       const key = doc.keyAt(v, i)
-      const at = `${pointer}/${pointerToken(key)}`
       if (listHas(KNOWN_KEYWORDS(), key)) {
         continue
       }
+      const at = `${pointer}/${jsonPointerEscape(key)}`
       if (key === "$schema" || key === "$id") {
         if (!root) {
           return this.refuse(at, `\`${key}\` is read only at the root`)
@@ -806,7 +794,7 @@ export class SchemaGen {
         const vendor = key.startsWith("x-") && !this.options.dropVendor
         if (vendor || listHas(notes, key) || listHas(this.options.allowUnknown, key)) {
           this.refuse(
-            `${at}/${pointerToken(key)}`,
+            `${at}/${jsonPointerEscape(key)}`,
             "an annotation on a non-object `items` has nowhere to go; move it to the array"
           )
           return null
@@ -880,7 +868,9 @@ export class SchemaGen {
     const n = props >= 0 ? doc.length(props) : 0
     for (let i = 0; i < n; i++) {
       const key = doc.keyAt(props, i)
-      if (!this.field(cls, doc.at(props, i), key, `${pointer}/properties/${pointerToken(key)}`, required)) {
+      if (
+        !this.field(cls, doc.at(props, i), key, `${pointer}/properties/${jsonPointerEscape(key)}`, required)
+      ) {
         return ""
       }
     }
@@ -907,7 +897,9 @@ export class SchemaGen {
     const f = new SchemaField()
     f.key = key
     f.pointer = pointer
-    const given = doc.kind(v) === JSON_VALUE_OBJECT && this.isObjectSchema(v) ? "" : this.nameFor(pointer)
+    // An object schema's --name names its class, which objectClass reads.
+    const objectField = this.isObjectSchema(v)
+    const given = objectField ? "" : this.nameFor(pointer)
     let name = given.length > 0 ? given : identifierOf(key, this.options.camel)
     if (listHas(RESERVED(), name)) {
       if (given.length > 0) {
@@ -938,12 +930,8 @@ export class SchemaGen {
     f.type = t.text
     f.ctorValue = t.ctorValue
     f.optional = !this.isRequired(required, key)
-    const objectField = this.isObjectSchema(v)
+    // The class carries an object schema's own annotations.
     const notes = objectField ? new SchemaDoc() : this.annotations(v)
-    if (objectField) {
-      // The class carries the object schema's own annotations.
-      notes.comments = []
-    }
     f.comments = notes.comments
     const value = objectField ? t.zero : this.defaultValue(v, pointer, t)
     if (this.failure.length > 0) {
