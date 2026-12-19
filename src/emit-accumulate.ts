@@ -130,8 +130,9 @@
 // parameter, not through the sum, not through older memory. The release
 // frees only what the recursion's frame would have freed on its return, and
 // earlier. Between a release and the next test the header runs nothing but
-// its `phi`s and the sum's `sub`, so a cold entry has allocated nothing. Its release before the `ret` is the epilogue's, after the call
-// returns. A base reached through the loop releases as it did before
+// its `phi`s and the sum's `sub`, so a cold entry has allocated nothing.
+// Its release before the `ret` is the epilogue's, after the call returns.
+// A base reached through the loop releases as it did before
 // (`emitScopeExit`). A panic releases nothing, in either form.
 //
 // What differs is only the bump position. The recursion's i-th frame starts
@@ -276,10 +277,11 @@ export const closeAccumulation = (emitter: Emitter, acc: RecursionLoop): void =>
     operands.push(paramOperand(name, type))
   }
   const width = acc.width
-  lines.push(headPhi(acc, "%rec.room", width, maxOf(width), acc.lefts))
+  const max = maxOf(width)
+  lines.push(headPhi(acc, "%rec.room", width, max, acc.lefts))
   lines.push(headPhi(acc, "%rec.last", width, "0", acc.addends))
   lines.push(headPhi(acc, "%rec.cold", "i1", "false", acc.borrows))
-  lines.push(`%rec.sum = sub ${width} ${maxOf(width)}, %rec.room`)
+  lines.push(`%rec.sum = sub ${width} ${max}, %rec.room`)
   // The test comes first and the body's own code moves to `rec.body`, so a
   // cold entry runs none of it before the call does. Tested first, the borrow
   // is the hot loop's one branch per step once LLVM threads the edge through

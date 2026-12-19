@@ -207,7 +207,7 @@ A-vs-A band ±2.1%.
 | Nish, decoding into the same objects | 1,393,138 | 21.0% | 1.00x | - |
 | Nish (byte-identical copy) | 1,364,043 | 35.0% | 1.02x | the A-vs-A band |
 
-## fib: within 0.7% of C and Rust; the gap is the kept overflow check
+## fib: within 0.7% of C and Rust, with the overflow check kept
 
 `node bench/run.mjs --interleaved --only fib --rounds 7 --base build/base-nish
 --gate`, pinned with `taskset -c 2` on an "Intel(R) Xeon(R) Processor @
@@ -226,7 +226,8 @@ that PR's squash commit); `--base` is `main` at 774ac937. A-vs-A band ±0.1%.
 
 The gap is 1.6 to 1.7 ms, past the ±0.1% band. Rust's build has no overflow
 check (`rustc -C opt-level=3` without `-C debug-assertions`, as in a release
-profile), and C's `int` add has none either; Nish's `+` panics on overflow, and that check is kept.
+profile), and C's `int` add has none either; Nish's `+` panics on overflow,
+and that check is kept.
 
 **Cachegrind.** fib(40) makes 331,160,281 calls.
 
@@ -242,12 +243,13 @@ profile), and C's `int` add has none either; Nish's `+` panics on overflow, and 
 `X + fib(n - 2)` step is the accumulator loop: `fib(n - 1)` stays a call. The
 loop carries the sum's headroom below `i32` MAX and takes each step's
 `llvm.usub.with.overflow` borrow (`sub; jae`) as its exit to the checked
-replay, beside the `n < 2` test (`cmp $1; jle`). C fuses the `n < 2` test into
-its latch and runs one branch per call; Nish runs two. The leaf exit adds the
-last value with a checked add (`xor; add; jo`). Those are the extra 0.50
-instructions per call. The borrow is the only guard when an intermediate sum
-passes MAX and the wrapped sum would come back into range
-(`tests/cases/fb_s2_fib_overflow.ts`, run 1).
+replay, beside the `n < 2` test (`cmp $1; jle`). In the disassembly, C fuses
+the `n < 2` test into its latch and runs one branch per call; Nish runs one
+more. The leaf exit adds the last value with a checked add (`xor; add; jo`).
+Read from the disassembly, those are where the extra 0.50 instructions per
+call come from; cachegrind's totals above do not split them by line. The
+borrow is the only guard when an intermediate sum passes MAX and the wrapped
+sum would come back into range (`tests/cases/fb_s2_fib_overflow.ts`, run 1).
 
 **Without the check, slower.** A build of the same loop with the borrow and
 the checked leaf add removed has C's shape and runs 3,603,935,417
@@ -271,9 +273,13 @@ phis instead of deriving the sum from the headroom: 9 rounds interleaved,
 | Nish, separate sum phi | 307.2 ms | 1.6% | 307.5 ms | 1.3% |
 | C -O3 | 258.9 ms | 0.8% | 258.7 ms | 0.4% |
 
-**Route.** The remaining 0.6 to 0.7% is the kept overflow check: the borrow
-branch and the checked leaf add. The two shapes that drop or move it were
-measured slower above. Whether that gap is accepted is the lead's decision.
+**Route.** What Nish runs beyond C is the kept overflow check: the borrow
+branch and the checked leaf add, 0.50 instructions and one branch per call.
+That these set the 0.6 to 0.7% is a hypothesis, not a measurement: the build
+without them runs fewer instructions than C and is still 10.8% slower than
+the build with them, so instruction count alone does not explain the time.
+The two shapes that drop or move the check were measured slower above; no
+measured shape closes the gap with the check kept.
 
 ## sieve: slower than C (1.090)
 
