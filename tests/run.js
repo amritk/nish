@@ -64515,4 +64515,99 @@ if (!only || "closure_no_alloc".includes(only)) {
   )
 }
 
+// --- WP93 S5: the signals graph on native and wasm32, in both forms ---
+// `closure_signals` (context form) and `closure_signals_inline` (closure form)
+// are one counter, doubled, filtered-list and effect graph. The case loop runs
+// each natively against its `.out`; here both are linked with
+// `--profile wasi`, run under Node's WASI, and must print that same `.out`,
+// and the two `.out` files must be equal, so the forms agree on both targets.
+if (!only || "closure_signals wasi".includes(only)) {
+  const forms = ["closure_signals", "closure_signals_inline"]
+  const outs = forms.map((form) => fs.readFileSync(path.join(casesDir, `${form}.out`), "utf8"))
+  check(
+    "closure_signals: the context and closure forms expect the same stdout",
+    outs[0] === outs[1] && outs[0].includes("doubled ran"),
+    outs.join("\n---\n")
+  )
+  if (WASI_SYSROOT && has("wasm-ld")) {
+    for (const [i, form] of forms.entries()) {
+      const dir = path.join(buildDir, `${form}.wasi`)
+      fs.mkdirSync(dir, { recursive: true })
+      const module = path.join(dir, `${form}.wasm`)
+      const built = spawnNish(
+        [path.join(casesDir, `${form}.ts`), "-o", dir + path.sep, "--link", module, "--profile", "wasi"],
+        { cwd: root, encoding: "utf8", timeout: 300000 }
+      )
+      const ran =
+        built.status === 0
+          ? spawnSync("node", ["--no-warnings", "examples/wasi-host.mjs", module], {
+              cwd: root,
+              encoding: "utf8",
+              timeout: 60000,
+            })
+          : built
+      check(
+        `${form}: the \`--profile wasi\` build (sysroot ${WASI_SYSROOT}) prints its native .out under Node's WASI`,
+        ran.status === 0 && ran.stdout === outs[i],
+        shown(ran)
+      )
+    }
+  } else {
+    skip(
+      `skipped: closure_signals: no WASI sysroot${has("wasm-ld") ? "" : " and no wasm-ld"} (set WASI_SYSROOT): the wasm32 runs of the signals graph are not run`
+    )
+  }
+}
+
+// --- WP93 S5: the closure form's derivations allocate nothing to be made ---
+// In `closure_signals_inline`'s main, the three closures handed to
+// `computed` and `effect` are built as `{ i32, [N x i64] }` values with one,
+// two and three captures, and no allocator is called from the first closure
+// built to the `effect` call. A copy whose effect reads its counter through a
+// boxed environment (`const env = [count]`) calls one there, so the window
+// is shown to find an allocation where there is one. What the graph's
+// objects (`Computed`, the effects list, each recomputed list) allocate is
+// outside the window and is not what this pins.
+if (!only || "closure_signals_inline".includes(only)) {
+  const dir = path.join(buildDir, "closure_signals_inline.allocations")
+  fs.mkdirSync(dir, { recursive: true })
+  const source = fs.readFileSync(path.join(casesDir, "closure_signals_inline.ts"), "utf8")
+  const emit = (label, text) => {
+    const ts = path.join(dir, `${label}.ts`)
+    const ll = path.join(dir, `${label}.ll`)
+    fs.writeFileSync(ts, text)
+    const built = spawnNish([ts, "-o", ll], { cwd: root, encoding: "utf8", timeout: 120000 })
+    return built.status === 0 ? fs.readFileSync(ll, "utf8") : `failed: ${shown(built)}`
+  }
+  // From the first closure value main builds to the call that hands the last
+  // one to `effect`.
+  const window = (ir) => {
+    const body = /^define [^\n]*@nish_main\(\)[^\n]*\{\n([\s\S]*?)\n\}/m.exec(ir)?.[1] ?? ""
+    const start = body.search(/insertvalue \{ i32, \[\d+ x i64\] \} zeroinitializer/)
+    const end = body.indexOf("call void @effect(")
+    return start < 0 || end < start ? null : body.slice(start, end)
+  }
+  const allocations = (text) => [...text.matchAll(/call [^@\n]*@nish_alloc\w*/g)].map((m) => m[0])
+  const plain = emit("plain", source)
+  const effectAt = "  effect(rt, (): void => {\n    console.log(`count ${count.get()}"
+  const boxed = emit(
+    "boxed",
+    source.replace(effectAt, "  const env = [count]\n  effect(rt, (): void => {\n    console.log(`count ${env[0].get()}")
+  )
+  const shape = window(plain)
+  check(
+    "closure_signals_inline: main builds its 1-, 2- and 3-capture closures and calls no allocator to make them",
+    shape !== null &&
+      [1, 2, 3].every((n) => shape.includes(`insertvalue { i32, [${n} x i64] } zeroinitializer`)) &&
+      allocations(shape).length === 0,
+    plain.startsWith("failed") ? plain.slice(0, 600) : (shape ?? "no window").slice(0, 2000)
+  )
+  const boxedShape = window(boxed)
+  check(
+    "closure_signals_inline: a copy whose effect captures a boxed environment calls an allocator in that window",
+    source.includes(effectAt) && boxedShape !== null && allocations(boxedShape).length > 0,
+    boxed.startsWith("failed") ? boxed.slice(0, 600) : (boxedShape ?? "no window").slice(0, 2000)
+  )
+}
+
 summarise()
