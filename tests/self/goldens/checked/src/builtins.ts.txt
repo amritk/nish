@@ -605,15 +605,17 @@ function checkBoundStatic(ctx: CheckContext, call: Node, args: Node, sig: Functi
   pointer sig: size=336 writesThrough=true captured=true passedTo=fitArguments#3
   pointer scope: size=56 writesThrough=true captured=true passedTo=checkExpression#2
   stackSites=0 stackLocals=0
-  callee -15:8 fitArguments -> @fitArguments
-  local -12:7 i: i32 (let)
-  local -10:11 arg: Node (const)
-  local -9:11 got: i32 (const)
-  callee -9:17 checkExpression -> @checkExpression
-  callee -8:29 TypeTable.assignable -> @TypeTable.assignable
-  callee -7:7 CheckContext.error -> @CheckContext.error
-  callee -5:55 TypeTable.typeName -> @TypeTable.typeName
-  callee -5:101 TypeTable.typeName -> @TypeTable.typeName
+  callee -21:8 fitArguments -> @fitArguments
+  local -18:7 bad: i32 (let)
+  local -17:7 badType: i32 (let)
+  local -16:7 i: i32 (let)
+  local -14:11 got: i32 (const)
+  callee -14:17 checkExpression -> @checkExpression
+  callee -13:40 TypeTable.assignable -> @TypeTable.assignable
+  local -6:11 want: string (const)
+  callee -6:18 TypeTable.typeName -> @TypeTable.typeName
+  callee -5:5 CheckContext.error -> @CheckContext.error
+  callee -3:68 TypeTable.typeName -> @TypeTable.typeName
 function checkCrypto(ctx: CheckContext, call: Node, args: Node, name: string, member: string, scope: Scope): i32 -> @checkCrypto
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via CheckContext.errorType

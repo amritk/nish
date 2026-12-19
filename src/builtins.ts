@@ -1016,17 +1016,23 @@ const checkBoundStatic = (
   if (!fitArguments(ctx, call, args, sig, 0, name)) {
     return T_ERROR
   }
+  let bad = -1
+  let badType = T_ERROR
   let i = 0
   while (i < args.children.length) {
-    const arg = args.children[i]
-    const got = checkExpression(ctx, arg, scope, sig.paramTypes[i])
-    if (got !== T_ERROR && !ctx.table.assignable(got, sig.paramTypes[i])) {
-      ctx.error(
-        arg,
-        `Argument ${i + 1} of \`${name}\`: expected ${ctx.table.typeName(sig.paramTypes[i])}, got ${ctx.table.typeName(got)}`
-      )
+    const got = checkExpression(ctx, args.children[i], scope, sig.paramTypes[i])
+    if (bad < 0 && got !== T_ERROR && !ctx.table.assignable(got, sig.paramTypes[i])) {
+      bad = i
+      badType = got
     }
     i = i + 1
+  }
+  if (bad >= 0 && bad < args.children.length && bad < sig.paramTypes.length) {
+    const want = ctx.table.typeName(sig.paramTypes[bad])
+    ctx.error(
+      args.children[bad],
+      `Argument ${bad + 1} of \`${name}\`: expected ${want}, got ${ctx.table.typeName(badType)}`
+    )
   }
   ctx.program.nodeCallees[call.id] = sig
   return sig.returnType
