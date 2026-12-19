@@ -672,6 +672,9 @@ const serveFinished = (c: ServeConns, st: ServeState, stats: ServeStats): boolea
   return n > 0
 }
 
+/** Connections whose answered bursts the loop holds before it sends them together. */
+const SERVE_SEND_BATCH: i32 = 32
+
 const serveFreeSlot = (st: ServeState, limits: ServeLimits, rec: HttpRequest): i32 => {
   const free: i32[] = st.free
   const top: i32 = st.freeCount
@@ -1380,6 +1383,16 @@ class ServeConns {
     }
   }
 
+  /**
+   * Sends what is owed once `SERVE_SEND_BATCH` connections owe it and `e`'s
+   * burst is answered, so the loop holds that many output buffers at most.
+   */
+  flushFull(e: ServeExchange): void {
+    if (e.state === SERVE_IDLE && this.owedCount >= SERVE_SEND_BATCH) {
+      this.flush()
+    }
+  }
+
   /** Runs slot `s`'s events until it needs bytes, then owes or makes its send. */
   drive(s: i32): void {
     const ex: ServeExchange[] = this.ex
@@ -1437,8 +1450,7 @@ class ServeConns {
       conn.wantsWrite() &&
       !conn.writeHeld &&
       this.roomy(conn) &&
-      e.state !== SERVE_PARKED &&
-      e.state !== SERVE_IDLE
+      e.state !== SERVE_PARKED
     ) {
       // A request of the burst is queued, so the send waits for the turn's
       // end, to go out with the answers after it; a connection whose burst
@@ -1447,6 +1459,7 @@ class ServeConns {
       const owed: i32[] = this.owed
       const at: i32 = this.owedCount
       if (s >= 0 && s < toI32(owing.length) && owing[s]) {
+        this.flushFull(e)
         return
       }
       // A slot is owed once, so `owed` has room for every slot `owing` has.
@@ -1454,6 +1467,7 @@ class ServeConns {
         owing[s] = true
         owed[at] = s
         this.owedCount = at + 1
+        this.flushFull(e)
         return
       }
     }
