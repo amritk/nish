@@ -2176,6 +2176,8 @@ export class SchemaGen {
     t.zero = t.ctorValue
     this.remember(v, t)
     const required: string[] = []
+    // A `$ref` met inside the class's keys or fields is a recursive type,
+    // not a cycle of `$ref`s: `refType` stops its search at this marker.
     this.refStack.push(-1)
     for (let s = 0; s < sources.length && s < pointers.length; s++) {
       if (!this.readClassKeys(cls, sources[s], pointers[s], required, s !== refSource)) {
@@ -2183,7 +2185,6 @@ export class SchemaGen {
         return null
       }
     }
-    this.refStack.pop()
     // A union's variant decodes its tag into `kind`, which `unionType` types.
     const variant = this.variantHandles.indexOf(v)
     const tagKey = variant >= 0 && variant < this.variantKeys.length ? this.variantKeys[variant] : ""
@@ -2211,11 +2212,13 @@ export class SchemaGen {
         }
         if (!this.property(cls, props, i, pointers[s], required)) {
           this.frames.pop()
+          this.refStack.pop()
           return null
         }
       }
     }
     this.frames.pop()
+    this.refStack.pop()
     return t
   }
 

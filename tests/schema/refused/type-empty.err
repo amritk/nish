@@ -1,0 +1,1 @@
+schema: refused/type-empty.json: #/properties/a/type: `type` is an empty list, which no value matches
