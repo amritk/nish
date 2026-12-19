@@ -15,7 +15,11 @@ const members = (k) => {
     muls.push(s | 1)
     shifts.push(5 + ((s >>> 27) % 15))
   }
-  return Array.from({ length: k }, (_, i) => ({ name: `t${i}`, mul: muls[i], shift: shifts[i] }))
+  return Array.from({ length: k }, (_, i) => ({
+    name: `t${i}`,
+    mul: muls[i],
+    shift: shifts[i],
+  }))
 }
 
 const STEP = (m) => `function ${m.name}(x: i32, acc: i32): i32 {
@@ -170,6 +174,170 @@ export function main(): i32 {
   const r = run(${shape === "serial" ? 400000000 : 0} + toI32(process.argv.length) - 1, init);
   const dt: i64 = monotonicNanos() - t;
   console.log(\`\${r} \${dt}\`);
+  return 0;
+}
+`
+}
+
+/** A derivation member: WP51 §12.1's step on the value its input cell holds. */
+const DERIVE = (m) => `function d${m.name.slice(1)}(c: Cell): i32 {
+  const x: i32 = c.value;
+  const m: i32 = x ^ wrappingMul(x, ${m.mul});
+  return wrappingAdd((m >> ${m.shift}) ^ m, 1);
+}
+`
+
+/** Node `j`'s derivation in each form: a reference, an arrow, or a `case`. */
+const SIGNAL_NODE = {
+  context: (ms) => `type Derive<C, T> = (ctx: C) => T;
+
+class Node<C, T> {
+  ctx: C;
+  fn: Derive<C, T>;
+  out: Cell;
+  constructor(ctx: C, fn: Derive<C, T>, out: Cell) {
+    this.ctx = ctx;
+    this.fn = fn;
+    this.out = out;
+  }
+}
+
+function make(input: Cell, kind: i32, out: Cell): Node<Cell, i32> {
+  const fns: Derive<Cell, i32>[] = [${ms.map((m) => `d${m.name.slice(1)}`).join(", ")}];
+  return new Node<Cell, i32>(input, fns[kind], out);
+}
+
+function propagate(nodes: Node<Cell, i32>[]): i32 {
+  let acc: i32 = 0;
+  for (const n of nodes) {
+    const v: i32 = n.fn(n.ctx);
+    n.out.value = v;
+    acc = acc ^ v;
+  }
+  return acc;
+}
+`,
+  closure: (ms) => `type Thunk<T> = () => T;
+
+class Node<T> {
+  fn: Thunk<T>;
+  out: Cell;
+  constructor(fn: Thunk<T>, out: Cell) {
+    this.fn = fn;
+    this.out = out;
+  }
+}
+
+// One arrow per member, each capturing the node's input cell: a closure's
+// environment is its value, so making one allocates nothing (WP93 S4). The
+// last member is the fall-through, so the set is exactly the eight arrows.
+function make(input: Cell, kind: i32, out: Cell): Node<i32> {
+${ms
+  .slice(0, -1)
+  .map(
+    (m, i) =>
+      `  if (kind === ${i}) {\n    return new Node<i32>((): i32 => d${m.name.slice(1)}(input), out);\n  }\n`
+  )
+  .join("")}  return new Node<i32>((): i32 => d${ms.length - 1}(input), out);
+}
+
+function propagate(nodes: Node<i32>[]): i32 {
+  let acc: i32 = 0;
+  for (const n of nodes) {
+    const v: i32 = n.fn();
+    n.out.value = v;
+    acc = acc ^ v;
+  }
+  return acc;
+}
+`,
+  switch: (ms) => `class Node {
+  input: Cell;
+  kind: i32;
+  out: Cell;
+  constructor(input: Cell, kind: i32, out: Cell) {
+    this.input = input;
+    this.kind = kind;
+    this.out = out;
+  }
+}
+
+function make(input: Cell, kind: i32, out: Cell): Node {
+  return new Node(input, kind, out);
+}
+
+// The floor: the same members called by name from a hand-written \`switch\`,
+// the last one as \`default\` as the compiler's dispatcher writes it (eight
+// \`case\`s and an empty default ran several times slower: the indirect predictor).
+function propagate(nodes: Node[]): i32 {
+  let acc: i32 = 0;
+  for (const n of nodes) {
+    let v: i32 = 0;
+    switch (n.kind) {
+${ms.map((m, i) => `      ${i === ms.length - 1 ? "default" : `case ${i}`}:\n        v = d${m.name.slice(1)}(n.input);\n        break;\n`).join("")}    }
+    n.out.value = v;
+    acc = acc ^ v;
+  }
+  return acc;
+}
+`,
+}
+
+/**
+ * WP93 S5's signals graph in `form` ("context", "closure" or "switch"): 1,000
+ * derivations, node j reading the output of one of the 64 nodes before it or
+ * the source (one in eight), each running one of eight members drawn at
+ * random. A propagation writes the source and recomputes every node in index
+ * order, a topological one. Its argument is the number of propagations; it
+ * prints the answer, the nanoseconds the propagations took, the bytes one
+ * further propagation moved the arena by, and the bytes building the graph did.
+ */
+export const signalsProgram = (form) => {
+  const ms = members(8)
+  return `import { wrappingAdd, wrappingMul } from "nish:unsafe";
+
+class Cell {
+  value: i32 = 0;
+}
+
+${ms.map(DERIVE).join("\n")}
+${SIGNAL_NODE[form](ms)}
+function next(s: i32): i32 {
+  let t: i32 = s ^ (s << 13);
+  t = t ^ (t >>> 17);
+  return t ^ (t << 5);
+}
+
+export function main(): i32 {
+  const n: i32 = toI32(parseInt(process.argv[1]));
+  const before: i64 = Arena.used();
+  const source = new Cell();
+  const cells: Cell[] = [source];
+  const nodes = [make(source, 0, new Cell())];
+  nodes.pop();
+  let s: i32 = 463534242;
+  for (let j: i32 = 0; j < 1000; j++) {
+    s = next(s);
+    const back: i32 = 1 + ((s >>> 4) & 63);
+    const input: Cell = j >= back && ((s >>> 12) & 7) !== 0 ? cells[j + 1 - back] : source;
+    s = next(s);
+    const out = new Cell();
+    nodes.push(make(input, (s >>> 8) & 7, out));
+    cells.push(out);
+  }
+  const built: i64 = Arena.used() - before;
+  let acc: i32 = 0;
+  const t: i64 = monotonicNanos();
+  for (let r: i32 = 0; r < n; r++) {
+    source.value = r;
+    acc = wrappingAdd(acc, propagate(nodes));
+  }
+  const dt: i64 = monotonicNanos() - t;
+  const at: i64 = Arena.used();
+  source.value = n;
+  acc = wrappingAdd(acc, propagate(nodes));
+  const moved: i64 = Arena.used() - at;
+  console.log(\`\${acc} \${dt} \${moved} \${built}\`);
   return 0;
 }
 `
