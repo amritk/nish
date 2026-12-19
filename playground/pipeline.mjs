@@ -230,6 +230,8 @@ export const createPipeline = async ({ compiler, toolchain, asset, fetchProgress
         diagnostics,
       }
     }
-    return { stage: "run", status, stdout: host.stdoutText, stderr: host.stderrText, diagnostics }
+    // `proc_exit` takes any i32, and a process's status is its low 8 bits:
+    // a program whose main returns -1 exits 255, as its native build does.
+    return { stage: "run", status: status & 0xff, stdout: host.stdoutText, stderr: host.stderrText, diagnostics }
   }
 }
