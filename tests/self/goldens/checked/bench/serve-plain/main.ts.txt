@@ -62,6 +62,7 @@ const SERVE_QUEUED: i32 = 3
 const SERVE_HELD: i32 = 4
 const SERVE_FLUSHING: i32 = 5
 const SERVE_FAILED: i32 = 500
+const SERVE_SEND_BATCH: i32 = 32
 const I32_MOST: i32 = 2147483647
 struct ServeLimits (class) size=48 align=8 exported
   field connections: i32 index=0 offset=0 initialized
@@ -203,6 +204,7 @@ struct ServeConns (class) size=264 align=8
   method drain -> @nish.ServeConns.drain
   method acceptAll -> @nish.ServeConns.acceptAll
   method flush -> @nish.ServeConns.flush
+  method flushFull -> @nish.ServeConns.flushFull
   method drive -> @nish.ServeConns.drive
   method driveOn -> @nish.ServeConns.driveOn
   method settle -> @nish.ServeConns.settle
@@ -738,6 +740,14 @@ function ServeConns.flush(this: ServeConns): void -> @nish.ServeConns.flush [met
   callee +9:67 Http1Server.holds -> @nish.Http1Server.holds
   local +10:15 ex: ServeExchange[] (const)
   callee +12:11 ServeConns.settle -> @nish.ServeConns.settle
+function ServeConns.flushFull(this: ServeConns, e: ServeExchange): void -> @nish.ServeConns.flushFull [method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.ServeConns.flush
+  calls: nish.ServeConns.flush
+  pointer this: size=264 writesThrough=true captured=false passedTo=nish.ServeConns.flush#0
+  pointer e: size=48 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  callee +0:7 ServeConns.flush -> @nish.ServeConns.flush
 function ServeConns.drive(this: ServeConns, s: i32): void -> @nish.ServeConns.drive [method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.ServeConns.driveOn
@@ -751,9 +761,9 @@ function ServeConns.driveOn(this: ServeConns, s: i32, e: ServeExchange): void ->
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: s
-  calls: nish.Http1Connection.wantsWrite nish.Http1Server.connection nish.Http1Server.next nish.ServeConns.begin nish.ServeConns.closeSlot nish.ServeConns.enqueue nish.ServeConns.finish nish.ServeConns.release nish.ServeConns.roomy nish.ServeConns.settle nish.copyBytes nish.serveGrown nish.serveU8s
-  pointer this: size=264 writesThrough=true captured=false passedTo=nish.ServeConns.begin#0 nish.ServeConns.closeSlot#0 nish.ServeConns.roomy#0 nish.ServeConns.enqueue#0 nish.ServeConns.finish#0 nish.ServeConns.release#0 nish.ServeConns.roomy#0 nish.ServeConns.settle#0
-  pointer e: size=48 writesThrough=true captured=false passedTo=nish.ServeConns.finish#1
+  calls: nish.Http1Connection.wantsWrite nish.Http1Server.connection nish.Http1Server.next nish.ServeConns.begin nish.ServeConns.closeSlot nish.ServeConns.enqueue nish.ServeConns.finish nish.ServeConns.flushFull nish.ServeConns.release nish.ServeConns.roomy nish.ServeConns.settle nish.copyBytes nish.serveGrown nish.serveU8s
+  pointer this: size=264 writesThrough=true captured=false passedTo=nish.ServeConns.begin#0 nish.ServeConns.closeSlot#0 nish.ServeConns.roomy#0 nish.ServeConns.enqueue#0 nish.ServeConns.finish#0 nish.ServeConns.release#0 nish.ServeConns.roomy#0 nish.ServeConns.flushFull#0 nish.ServeConns.flushFull#0 nish.ServeConns.settle#0
+  pointer e: size=48 writesThrough=true captured=false passedTo=nish.ServeConns.finish#1 nish.ServeConns.flushFull#1 nish.ServeConns.flushFull#1
   stackSites=0 stackLocals=0
   local -1:11 conn: Http1Connection (const)
   callee -1:35 Http1Server.connection -> @nish.Http1Server.connection
@@ -777,10 +787,12 @@ function ServeConns.driveOn(this: ServeConns, s: i32, e: ServeExchange): void ->
   callee +37:9 ServeConns.release -> @nish.ServeConns.release
   callee +41:7 Http1Connection.wantsWrite -> @nish.Http1Connection.wantsWrite
   callee +43:7 ServeConns.roomy -> @nish.ServeConns.roomy
-  local +50:13 owing: boolean[] (const)
-  local +51:13 owed: i32[] (const)
-  local +52:13 at: i32 (const)
-  callee +64:5 ServeConns.settle -> @nish.ServeConns.settle
+  local +49:13 owing: boolean[] (const)
+  local +50:13 owed: i32[] (const)
+  local +51:13 at: i32 (const)
+  callee +53:9 ServeConns.flushFull -> @nish.ServeConns.flushFull
+  callee +61:9 ServeConns.flushFull -> @nish.ServeConns.flushFull
+  callee +65:5 ServeConns.settle -> @nish.ServeConns.settle
 function ServeConns.settle(this: ServeConns, s: i32, conn: Http1Connection): void -> @nish.ServeConns.settle [method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
