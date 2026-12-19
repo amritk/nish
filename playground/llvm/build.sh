@@ -172,9 +172,27 @@ cmake -G Ninja -S "$src/llvm" -B "$work/wasm" \
 # tool the options above leave in.
 cmake --build "$work/wasm" --target clang lld
 
+# The cross build can name a program with the release's major version
+# (clang-22) or CMake's WASI suffix (.wasm): take whichever is there, so a
+# naming change fails here by name instead of copying nothing.
+llvm_major=${LLVM_RELEASE#llvmorg-}
+llvm_major=${llvm_major%%.*}
+built_program() {
+  local name
+  for name in "$1" "$1.wasm" "$1-$llvm_major" "$1-$llvm_major.wasm"; do
+    if [ -f "$work/wasm/bin/$name" ]; then
+      echo "$work/wasm/bin/$name"
+      return
+    fi
+  done
+  echo "build.sh: no $1 in $work/wasm/bin: $(ls "$work/wasm/bin" | tr '\n' ' ')" >&2
+  return 1
+}
+clang_program=$(built_program clang)
+lld_program=$(built_program lld)
 # lld picks its flavour from argv[0], so the page runs this module as wasm-ld.
-cp -L "$work/wasm/bin/clang" "$out/clang.wasm"
-cp -L "$work/wasm/bin/lld" "$out/wasm-ld.wasm"
+cp -L "$clang_program" "$out/clang.wasm"
+cp -L "$lld_program" "$out/wasm-ld.wasm"
 built=$SECONDS
 
 # --- YoWASP, the size to beat ----------------------------------------------
