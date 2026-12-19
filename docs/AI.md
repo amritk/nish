@@ -1138,8 +1138,8 @@ export const main = (): i32 => {
 - **Only a top-level function's parameter, written inline**, is one. On a
   method or constructor parameter an inline function type is refused; type it
   through an alias and it is an ordinary [function reference](#function-references)
-  parameter. A local holding a reference is a function argument too (a field
-  or element is refused, NL2759: read it into a `const`); the runners that check their body (`parallelMap`,
+  parameter. A local, field or element holding a reference is a function
+  argument too, read once at the call as JavaScript reads it; the runners that check their body (`parallelMap`,
   `parallelReduce`, `spawn`, `expose`, `region`, ...) refuse one (NL2734).
 
 <!-- nish:err NL2585 -->
@@ -1207,10 +1207,10 @@ export const main = (): i32 => {
   class that holds the reference.
 - **Called, compared, stored, passed — nothing else.** Not printed or
   interpolated (NL2737), ordered, joined or encoded as JSON.
-- **A function argument**: a local holding one fills an inline
-  function-typed parameter (`const op = ops[0]; apply(op, 3)`); a field or
-  element passed directly is refused (NL2759), a nullable local until it is
-  narrowed (NL2760); `parallelMap`,
+- **A function argument**: a local, field or element holding one fills an
+  inline function-typed parameter (`apply(ops[0], 3)`), read once at the
+  call; a nullable one is refused until a `const` holding it is narrowed
+  (NL2760); `parallelMap`,
   `spawn`, `expose`, `region` and the other runners that check their body take
   only a named function or arrow (NL2734).
 - **A set that mixes keeping a pointer argument with leaving it alone.**
