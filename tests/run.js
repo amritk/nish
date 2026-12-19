@@ -63758,8 +63758,11 @@ if (!only || "playground".includes(only)) {
           const end = Date.now() + ms
           for (;;) {
             const seen = await terminalText(page)
-            if (test(seen, await status(page))) return seen
-            if (Date.now() > end) throw new Error(what + ": not within " + ms + " ms; the terminal shows:\n" + seen)
+            const line = await status(page)
+            if (test(seen, line)) return seen
+            if (Date.now() > end) {
+              throw new Error(what + ": not within " + ms + " ms; the status reads " + JSON.stringify(line) + "; the terminal shows:\n" + seen)
+            }
             await page.waitForTimeout(100)
           }
         }
@@ -63771,7 +63774,15 @@ if (!only || "playground".includes(only)) {
         }
         const runAndWait = async (what, ms, page) => {
           await page.click("#run")
-          return waitFor(what, ms, page, (seen, line) => /^(exit -?\d+|refused: .*|stopped|the build failed.*)$/.test(line))
+          // xterm.js renders a write after the status line has changed, so an
+          // exit waits for its own line in the terminal too.
+          return waitFor(
+            what,
+            ms,
+            page,
+            (seen, line) =>
+              /^(refused: .*|stopped|the build failed.*)$/.test(line) || (/^exit -?\d+$/.test(line) && seen.includes(line))
+          )
         }
         const attempt = async (names, body) => {
           try {
