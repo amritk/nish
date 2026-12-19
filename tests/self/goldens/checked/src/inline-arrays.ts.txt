@@ -150,7 +150,7 @@ function mayInline(table: TypeTable, program: CheckedProgram, mode: BuildMode, i
   calls: TypeTable.isArray TypeTable.refOf hostVisible inlineElementStruct
   pointer table: size=176 writesThrough=false captured=false passedTo=TypeTable.isArray#0 inlineElementStruct#1 TypeTable.refOf#0
   pointer program: size=992 writesThrough=false captured=false passedTo=inlineElementStruct#0
-  pointer mode: size=4 writesThrough=false captured=false passedTo=hostVisible#0
+  pointer mode: size=3 writesThrough=false captured=false passedTo=hostVisible#0
   pointer info: size=208 writesThrough=false captured=false
   pointer field: size=112 writesThrough=false captured=false
   stackSites=0 stackLocals=0
@@ -486,7 +486,7 @@ function layoutInlineArrays(contexts: CheckContext[], mode: BuildMode): void -> 
   sharedWrite: via InlineWalk.add
   calls: FunctionSig.body FunctionSig.definedIn InlineWalk.add InlineWalk.constructor TypeTable.alignOf TypeTable.refOf checkOrder computeLayout mayInline nish_array_grow nish_panic_index nish_panic_overflow spoilJsonRoutes visitInline visitInstance
   pointer contexts: size=0 writesThrough=true captured=true passedTo=InlineWalk.constructor#1
-  pointer mode: size=4 writesThrough=false captured=false passedTo=mayInline#2
+  pointer mode: size=3 writesThrough=false captured=false passedTo=mayInline#2
   stackSites=2 stackLocals=2
   local +0:9 walk: InlineWalk (const)
   callee +0:16 new InlineWalk -> @InlineWalk.constructor
