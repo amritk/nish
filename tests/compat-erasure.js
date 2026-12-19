@@ -120,6 +120,8 @@ const GOLDEN_FLAGS = [
  */
 const ADMITTED = new Map([
   ["reject_arr_forof_non_array", "for-of-string"],
+  ["reject_os_date_new", "date"],
+  ["reject_os_date_utc", "date"],
   ["reject_ffi_handle_walk_optional_param", "optional-params"],
   ["reject_nullish", "nullish"],
   ["reject_nullish_nullable", "nullish"],
@@ -223,9 +225,10 @@ const numberModeOf = (args) => {
  * A file the case's `.args` send to `build/test/` goes to that directory
  * instead: this runner shares a build tree with `tests/run.js`, and writes
  * nothing another section reads. `WORK` at the head of an extra flag's value
- * is that directory too.
+ * is that directory too. `perModule` writes one `.ll` per module into it, for
+ * an admitted case whose feature binds a standard module.
  */
-const compile = async (name, extra) => {
+const compile = async (name, extra, perModule = false) => {
   const work = path.join(outDir, name)
   fs.rmSync(work, { recursive: true, force: true })
   fs.mkdirSync(work, { recursive: true })
@@ -242,7 +245,13 @@ const compile = async (name, extra) => {
   // A compile that hangs is killed, and its signal is then part of its answer.
   const r = await run(
     compiler,
-    withAllowPanics(compiler, [source, "-o", path.join(work, `${name}.ll`), ...args, ...placed]),
+    withAllowPanics(compiler, [
+      source,
+      "-o",
+      perModule ? `${work}/` : path.join(work, `${name}.ll`),
+      ...args,
+      ...placed,
+    ]),
     {
       cwd: root,
       timeout: COMPILE_TIMEOUT_MS,
@@ -401,7 +410,8 @@ const admit = async (name, feature, strict, result) => {
   // A reject case was written for the strict dialect's number, and keeps it;
   // a case written for the dialect keeps the dialect's.
   const number = result.reject ? [NUMBER_MODE, numberModeOf(caseArgs(name))] : []
-  const linked = await compile(name, [`${FLAG}=${feature}`, ...number, "--link", `${WORK}${name}`])
+  // One `.ll` per module: a feature may bind a standard module (`date` binds `std/date.ts`).
+  const linked = await compile(name, [`${FLAG}=${feature}`, ...number, "--link", `${WORK}${name}`], true)
   if (linked.status !== 0) {
     return `${name}: \`${FLAG}=${feature}\` does not compile it (exit ${linked.status})\n${linked.stderr.toString("utf8")}`
   }

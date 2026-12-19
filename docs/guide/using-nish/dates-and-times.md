@@ -12,7 +12,9 @@ global's rules are in the
 
 The language has no `Date` object: `Date.now()` is the only member it keeps
 ([the clock](../../reference/language/builtins.md#the-host-the-wall-clock-entropy-file-times-and-signals)).
-For anything beyond a timestamp in milliseconds, use `Temporal`.
+For anything beyond a timestamp in milliseconds, use `Temporal`. Code being
+moved over from Node can keep a UTC `Date` under the compatibility dialect's
+[`date` feature](compat.md#a-utc-date-object).
 
 A call that can fail returns a `Result` where JavaScript's `Temporal` throws a
 `RangeError`: `from`, `of`, and the methods that add, subtract, measure, round

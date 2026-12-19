@@ -109,9 +109,11 @@ export const receiverIsValue = (program: CheckedProgram, receiver: Node): boolea
 
 /**
  * Whether `call` is a static the checker bound to a `std/` function through
- * a global's import, `Math.atan2(y, x)` or `Temporal.PlainDate.from(s)`
- * (`Checker.importMath`, `Checker.importTemporal`): the emitter lowers it as
- * an ordinary call to its signature, though its receiver is no value.
+ * a global's import, `Math.atan2(y, x)`, `Date.UTC(y, m)` or
+ * `Temporal.PlainDate.from(s)` (`Checker.importMath`, `Checker.importDate`,
+ * `Checker.importTemporal`): the emitter lowers it as an ordinary call to its
+ * signature, though its receiver is no value. `Date.now()` binds nothing and
+ * stays a builtin.
  */
 export const isBoundStaticCall = (program: CheckedProgram, call: Node): boolean => {
   const callee = call.children[0]
@@ -119,7 +121,7 @@ export const isBoundStaticCall = (program: CheckedProgram, call: Node): boolean 
     isTemporalStaticCall(program, call) ||
     (callee.kind === NodeKind.Member &&
       callee.children[0].kind === NodeKind.Ident &&
-      callee.children[0].text === "Math" &&
+      (callee.children[0].text === "Math" || callee.children[0].text === "Date") &&
       program.nodeCallees[call.id] !== null)
   )
 }

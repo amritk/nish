@@ -6642,13 +6642,13 @@ export const main = (): i32 => {
 The message of an error contains:
 
 ```log
-…` is refused: Nish has no `Date` object; the one `Date` member is `Date.now()`, the wall clock in milliseconds
+` follows a parameter with a default, so it needs a default too: a call leaves out arguments only from the end
 ```
 
 [`nl2401_date_object.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl2401_date_object.ts):
 
 ```ts
-// NL2401: Nish has no `Date` object; `Date.now()` is its one member.
+// NL2597: strict Nish has no `Date` object; `Date.now()` is its one member.
 export const main = (): i32 => {
   const d = new Date();
   return 0;
@@ -6656,7 +6656,7 @@ export const main = (): i32 => {
 ```
 
 ```log
-`new Date()` is refused: Nish has no `Date` object; the one `Date` member is `Date.now()`, the wall clock in milliseconds
+`new Date()` is refused: Nish's `Date` reads no time zone and parses no string; it is `Date.now()`, the wall clock in milliseconds, and under the compatibility dialect's `date` feature a UTC `Date` object
 ```
 
 ## NL2402
@@ -11354,7 +11354,7 @@ The arrow reads `k`, a `let` of the function it is written in: an arrow argument
 The message of an error contains:
 
 ```log
-…`, which belongs to the function it is written in: an arrow argument is handed what it captures as an argument when the call is made, so an assignment would change only its own copy; make the arrow answer the value and assign it after the call, or write through an object the function holds (`box.n = v`, `list.push(v)`)
+` is refused: Nish's `Date` reads no time zone and parses no string; it is `Date.now()`, the wall clock in milliseconds, and under the compatibility dialect's `date` feature a UTC `Date` object, made by `new Date()`, `new Date(ms)` or `Date.UTC(...)` and read by `getTime`, `toISOString` and the `getUTC*` methods
 ```
 
 [`nl2586_fnarg_capture_write.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl2586_fnarg_capture_write.ts):
@@ -11599,7 +11599,7 @@ Parameter `y` has a type parameter's type, so a default cannot be one value: the
 The message of an error contains:
 
 ```log
-…` follows a parameter with a default, so it needs a default too: a call leaves out arguments only from the end
+`, which belongs to the function it is written in: an arrow argument is handed what it captures as an argument when the call is made, so an assignment would change only its own copy; make the arrow answer the value and assign it after the call, or write through an object the function holds (`box.n = v`, `list.push(v)`)
 ```
 
 [`nl2597_default_order.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl2597_default_order.ts):

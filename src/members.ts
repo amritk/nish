@@ -37,6 +37,7 @@ import {
   secretFieldOf,
 } from "./secret"
 import { checkBuiltinArity, checkNamespaceProperty, dateRefusal } from "./builtins"
+import { dateNewRefused, isBoundDate } from "./compat-date"
 import { checkResultMethod, checkResultProperty } from "./result"
 import { CheckContext } from "./context"
 import { errorTagMessage } from "./failure"
@@ -280,6 +281,10 @@ const checkEnumMember = (ctx: CheckContext, expr: Node, info: EnumInfo): i32 => 
   return info.type
 }
 
+/** How NL2597 names a `new Date(...)` the `date` feature does not take. */
+const dateNewForm = (args: Node): string =>
+  args.children.length > 1 ? "new Date(year, month, ...)" : "new Date(string)"
+
 const checkStructProperty = (
   ctx: CheckContext,
   expr: Node,
@@ -293,6 +298,11 @@ const checkStructProperty = (
   }
   if (refuseCollectionMember(ctx, info, expr, false)) {
     return T_ERROR // WP32: only the JavaScript members of a `Map` or `Set`
+  }
+  if (isBoundDate(info) && ctx.program.source.path !== info.origin.path) {
+    // WP28 C-lib: Node's `Date` has no property but its methods.
+    ctx.errorAtProperty(expr, dateRefusal(`Date.prototype.${expr.text}`))
+    return T_ERROR
   }
   const field = info.field(expr.text)
   if (field === null) {
@@ -512,6 +522,11 @@ export const checkMethodCall = (ctx: CheckContext, expr: Node, scope: Scope): i3
     }
     if (ctx.table.isOpaque(info.type)) {
       ctx.errorAtProperty(access, opaqueMemberMessage(ctx.table.typeName(info.type), access.text))
+      return T_ERROR
+    }
+    if (isBoundDate(info)) {
+      // WP28 C-lib: a local-time or formatting method JavaScript's `Date` has.
+      ctx.errorAtProperty(access, dateRefusal(`Date.prototype.${access.text}`))
       return T_ERROR
     }
     const hint = field !== null ? " (it is a field, not a method)" : ""
@@ -818,9 +833,17 @@ export const checkNew = (ctx: CheckContext, expr: Node, scope: Scope): i32 => {
     // WP34 N3: the one `new` a TypeScript reader reaches for most, named by
     // its rule rather than as a class this program forgot to declare.
     if (name === "Date") {
-      return ctx.errorType(expr, dateRefusal("new Date()"))
+      // WP28 C-lib: the `date` feature takes `new Date()` and `new Date(ms)`.
+      if (dateNewRefused(args) && args.children.length > 0) {
+        return ctx.errorType(expr, dateRefusal(dateNewForm(args)))
+      }
+      ctx.errorFeature(expr, dateRefusal("new Date()"), "date")
+      return T_ERROR
     }
     return ctx.errorType(callee, `Unknown class \`${name}\``)
+  }
+  if (isBoundDate(info) && dateNewRefused(args)) {
+    return ctx.errorType(expr, dateRefusal(dateNewForm(args)))
   }
   // WP66 S3: C makes an opaque class's values; there is nothing here to build.
   if (ctx.table.isOpaque(info.type)) {
@@ -996,6 +1019,7 @@ const checkSpreadSource = (
     source === null ||
     isCollectionStruct(source) ||
     isThreadsStruct(source) ||
+    isBoundDate(source) ||
     ctx.table.secretInner(got) >= 0
   ) {
     const target = ctx.table.typeName(info.type)
@@ -1321,6 +1345,10 @@ export const checkMemberAssignment = (ctx: CheckContext, expr: Node, scope: Scop
     )
   }
   if (refuseCollectionMember(ctx, info, target, false)) {
+    return T_ERROR
+  }
+  if (isBoundDate(info) && ctx.program.source.path !== info.origin.path) {
+    ctx.errorAtProperty(target, dateRefusal(`Date.prototype.${target.text}`))
     return T_ERROR
   }
   const field = info.field(target.text)

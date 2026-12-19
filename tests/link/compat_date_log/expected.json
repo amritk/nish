@@ -1,0 +1,1 @@
+{"file":"tests/link/compat_date_log/main.ts","line":5,"column":15,"endLine":5,"endColumn":16,"severity":"error","code":"NL2041","doc":"docs/reference/diagnostics/nl2xxx.md#nl2041","message":"`console.log` accepts string, number, or boolean, got Date"}
