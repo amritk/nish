@@ -42399,6 +42399,106 @@ if (dealtHere("runCache")) {
         `${(fs.statSync(moduleRoot).mode & 0o777).toString(8)}, compiled ${reopenedCompiled.join(",")}: ${reopened.stderr}`,
       )
 
+      // WP21 S4: a debug `--link` build links each module's object from the same
+      // cache, a package's modules included (src/compile.ts, `linkProgram`'s
+      // `irs`). The package is imported by name through `node_modules`, and its
+      // version never enters the key: an edit to its source under `node_modules`
+      // that keeps `package.json` as it was still recompiles its module.
+      {
+        const linkApp = path.join(mcDir, "link-app")
+        const pkgDir = path.join(linkApp, "node_modules", "s4_pkg")
+        fs.mkdirSync(path.join(pkgDir, "src"), { recursive: true })
+        fs.writeFileSync(
+          path.join(pkgDir, "package.json"),
+          JSON.stringify({ name: "s4_pkg", version: "1.0.0", exports: { ".": { nish: "./src/index.ts" } } }),
+        )
+        const writePkg = (k) =>
+          fs.writeFileSync(path.join(pkgDir, "src", "index.ts"), `export const scale = (n: number): number => n * ${k}\n`)
+        writePkg(3)
+        const linkMain = path.join(linkApp, "main.ts")
+        const writeLinkMain = (n) =>
+          fs.writeFileSync(
+            linkMain,
+            `import { scale } from "s4_pkg"\n\nexport const main = (): number => {\n  console.log(\`scale ${n}: \${scale(${n})}\`)\n  return 0\n}\n`,
+          )
+        writeLinkMain(2)
+        const linkWith = (out, xdg, flags = ["--profile", "debug"]) => {
+          const r = spawnNish([linkMain, ...flags, "--link", out], {
+            cwd: root,
+            encoding: "utf8",
+            env: { ...process.env, XDG_CACHE_HOME: xdg, CC: "cc-log", PATH: `${tools}:${process.env.PATH}` },
+          })
+          const ran = r.status === 0 ? spawnSync(out, [], { encoding: "utf8", timeout: 30000 }) : { stdout: "" }
+          return { status: r.status, err: r.stdout + r.stderr, stdout: ran.stdout ?? "" }
+        }
+        const sameBytes = (a, b) => fs.existsSync(a) && fs.existsSync(b) && fs.readFileSync(a).equals(fs.readFileSync(b))
+        const coldCache = path.join(mcDir, "link-cold-cache")
+        const coldOut = path.join(linkApp, "cold")
+        const cold = linkWith(coldOut, coldCache)
+        compiled()
+        const warmOut = path.join(linkApp, "warm")
+        linkWith(warmOut, cache)
+        compiled()
+        const warm = linkWith(warmOut, cache)
+        const warmCompiled = compiled()
+        check(
+          "module cache: a warm debug `--link` compiles no module and its binary equals a cold one byte for byte",
+          cold.status === 0 &&
+            cold.stdout === "scale 2: 6\n" &&
+            warm.status === 0 &&
+            warm.stdout === "scale 2: 6\n" &&
+            warmCompiled.length === 0 &&
+            sameBytes(coldOut, warmOut),
+          `cold ${cold.status}, warm ${warm.status} compiled ${warmCompiled.join(",")}, same ${sameBytes(coldOut, warmOut)}: ${cold.err}${warm.err}`,
+        )
+
+        writePkg(5)
+        const pkgEdit = linkWith(warmOut, cache)
+        const pkgEditCompiled = compiled()
+        check(
+          "module cache: an edit to a package's source under node_modules, its version unchanged, recompiles that module alone under `--link`",
+          pkgEdit.status === 0 &&
+            pkgEdit.stdout === "scale 2: 10\n" &&
+            pkgEditCompiled.length === 1 &&
+            !pkgEditCompiled.includes("main.ll"),
+          `compiled ${pkgEditCompiled.join(",")}: ${pkgEdit.stdout}${pkgEdit.err}`,
+        )
+
+        // The objects are staged inside the cache root, never beside the `.ll`
+        // files, which under `--link` are the caller's: an object standing there
+        // under a module's name is neither linked nor kept, and the staging
+        // directory is gone after the link.
+        const modulesDir = `${warmOut}.modules`
+        fs.writeFileSync(path.join(modulesDir, "main.o"), "not an object\n")
+        writeLinkMain(4)
+        const stray = linkWith(warmOut, cache)
+        const strayCompiled = compiled()
+        check(
+          "module cache: a debug `--link` stages objects in the cache root, not beside the `.ll` files, and removes them after",
+          stray.status === 0 &&
+            stray.stdout === "scale 4: 20\n" &&
+            strayCompiled.join(",") === "main.ll" &&
+            fs.readFileSync(path.join(modulesDir, "main.o"), "utf8") === "not an object\n" &&
+            fs.readdirSync(modulesDir).filter((f) => f.endsWith(".o")).join(",") === "main.o" &&
+            moduleEntries().every((e) => /^[0-9a-f]{64}$/.test(e)),
+          `compiled ${strayCompiled.join(",")}; ${fs.readdirSync(modulesDir).join(",")}; root ${moduleEntries().filter((e) => !/^[0-9a-f]{64}$/.test(e)).join(",")}: ${stray.stdout}${stray.err}`,
+        )
+
+        const beforeLinkSpeed = moduleEntries().join(",")
+        writeLinkMain(6)
+        const linkSpeed = linkWith(path.join(linkApp, "fast"), cache, ["--profile", "speed"])
+        const linkSpeedCompiled = compiled()
+        check(
+          "module cache: `--profile speed --link` neither reads nor writes the module cache",
+          linkSpeed.status === 0 &&
+            linkSpeed.stdout === "scale 6: 30\n" &&
+            moduleEntries().join(",") === beforeLinkSpeed &&
+            linkSpeedCompiled.includes("main.ll") &&
+            linkSpeedCompiled.length === 2,
+          `compiled ${linkSpeedCompiled.join(",")}: ${linkSpeed.stdout}${linkSpeed.err}`,
+        )
+      }
+
       const speedObjects = spawnSync(
         "bash",
         [
