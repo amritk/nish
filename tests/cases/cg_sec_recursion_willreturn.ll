@@ -1,6 +1,7 @@
 @.str.0 = private unnamed_addr constant { i64, [2 x i8] } { i64 1, [2 x i8] c"1\00" }, align 8
 @.str.1 = private unnamed_addr constant { i64, [3 x i8] } { i64 2, [3 x i8] c"10\00" }, align 8
 
+declare { i32, i1 } @llvm.usub.with.overflow.i32(i32, i32)
 declare noundef double @nish_parse_number(i8* noundef nonnull readonly align 8 nocapture, i32 noundef) #1
 declare extern_weak void @nish_panic_overflow(i32 noundef) #2
 declare i32 @llvm.fptosi.sat.i32.f64(double) #3
@@ -82,14 +83,15 @@ entry:
 
 rec.head:
   %n = phi i32 [ %n.in, %entry ], [ %4, %rec.false ]
-  %rec.prev = phi i32 [ 0, %entry ], [ %rec.sum, %rec.false ]
+  %rec.room = phi i32 [ 2147483647, %entry ], [ %6, %rec.false ]
   %rec.last = phi i32 [ 0, %entry ], [ 1, %rec.false ]
-  %rec.sum = add i32 %rec.prev, %rec.last
-  %rec.signs = or i32 %rec.last, %rec.sum
-  %rec.cold = icmp slt i32 %rec.signs, 0
+  %rec.cold = phi i1 [ false, %entry ], [ %7, %rec.false ]
+  %rec.sum = sub i32 2147483647, %rec.room
+  br i1 %rec.cold, label %rec.call, label %rec.body
+
+rec.body:
   %0 = icmp sle i32 %n, 0
-  %rec.leave = or i1 %0, %rec.cold
-  br i1 %rec.leave, label %rec.exit, label %rec.false
+  br i1 %0, label %rec.true, label %rec.false
 
 rec.true:
   %1 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %rec.sum, i32 0)
@@ -102,26 +104,28 @@ ovf.ok:
 
 rec.false:
   %4 = sub nsw i32 %n, 1
+  %5 = call { i32, i1 } @llvm.usub.with.overflow.i32(i32 %rec.room, i32 1)
+  %6 = extractvalue { i32, i1 } %5, 0
+  %7 = extractvalue { i32, i1 } %5, 1
   br label %rec.head
 
-rec.exit:
-  br i1 %rec.cold, label %rec.call, label %rec.true
-
 rec.call:
-  %5 = call i32 @countdown(i32 %n)
-  %6 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %rec.last, i32 %5)
-  %7 = extractvalue { i32, i1 } %6, 0
-  %8 = extractvalue { i32, i1 } %6, 1
-  br i1 %8, label %ovf.fail, label %ovf.ok.1
-
-ovf.ok.1:
-  %9 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %rec.prev, i32 %7)
+  %rec.spent = add i32 %rec.last, %rec.room
+  %rec.prev = sub i32 2147483647, %rec.spent
+  %8 = call i32 @countdown(i32 %n)
+  %9 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %rec.last, i32 %8)
   %10 = extractvalue { i32, i1 } %9, 0
   %11 = extractvalue { i32, i1 } %9, 1
-  br i1 %11, label %ovf.fail, label %ovf.ok.2
+  br i1 %11, label %ovf.fail, label %ovf.ok.1
+
+ovf.ok.1:
+  %12 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %rec.prev, i32 %10)
+  %13 = extractvalue { i32, i1 } %12, 0
+  %14 = extractvalue { i32, i1 } %12, 1
+  br i1 %14, label %ovf.fail, label %ovf.ok.2
 
 ovf.ok.2:
-  ret i32 %10
+  ret i32 %13
 
 ovf.fail:
   call void @nish_panic_overflow(i32 0)

@@ -346,6 +346,9 @@ cases/failure_query_has_code_enum added after R6: no rewriter to freeze it with
 cases/failure_render_log_json added after R6: no rewriter to freeze it with
 cases/failure_render_public added after R6: no rewriter to freeze it with
 cases/failure_time_stamp added after R6: no rewriter to freeze it with
+cases/fb_s2_fib added after R6: no rewriter to freeze it with
+cases/fb_s2_fib_edges added after R6: no rewriter to freeze it with
+cases/fb_s2_fib_overflow added after R6: no rewriter to freeze it with
 cases/fb_s4_counted_guard added after R6: no rewriter to freeze it with
 cases/fb_s4_counted_i64 added after R6: no rewriter to freeze it with
 cases/fb_s4_counted_kept added after R6: no rewriter to freeze it with

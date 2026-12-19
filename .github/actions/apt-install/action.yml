@@ -104,12 +104,31 @@ runs:
           echo "apt: full cache hit, installing offline; apt-get update skipped"
           index -exec rm -rf {} +
           sudo cp -R "$lists/." /var/lib/apt/lists/
+          # Under --no-download, apt looks for a .deb named by path in the
+          # archive cache, under the name it would have fetched it to
+          # (package_version_arch.deb, `:` quoted as %3a), and stops with
+          # "Internal Error, Pathname to install is not absolute" when it is
+          # not there (noble's apt 2.8.4). That sent every tshark install in
+          # interop.yml to the network path, whose `apt-get update` stalled
+          # past the step's limit on main (run 50456601823). So each one is
+          # copied there under that name first, and removed again after.
+          placed=()
+          for p in $PKGS; do
+            case "$p" in
+              /*.deb)
+                name="$(dpkg-deb -f "$p" Package)_$(dpkg-deb -f "$p" Version | sed 's/:/%3a/g')_$(dpkg-deb -f "$p" Architecture).deb"
+                sudo cp "$p" "$archives/$name"
+                placed+=("$archives/$name")
+                ;;
+            esac
+          done
           if sudo DEBIAN_FRONTEND=noninteractive apt-get $APT_OPTS $apt_cache install -y --no-install-recommends \
             --no-download $PKGS; then
             installed=1
           else
             echo "::warning::apt: the offline install failed; updating from the network instead"
           fi
+          sudo rm -f "${placed[@]}"
         else
           case "$CACHE_HIT" in
             true) why="exact key restored without an index" ;;

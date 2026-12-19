@@ -6,7 +6,8 @@
 ([#178](https://github.com/amritk/nish/pull/178)) and its package identity in
 0.10.0 ([#202](https://github.com/amritk/nish/pull/202)). Open: S3's last two
 items — a builtin the target has no runtime for, and a compile error attributed
-to a dependency — then S4, the build cache, and S5, prebuilt distribution (§8).
+to a dependency — and S4, the build cache, narrowed to the module objects of a
+debug build (§3, §12). S5, prebuilt distribution, is deferred (§8).
 The rules that shipped are normative in
 [LANGUAGE.md](LANGUAGE.md#export-and-import); where this note and
 LANGUAGE.md disagree, LANGUAGE.md wins.
@@ -98,7 +99,37 @@ object can only be dropped whole.
 ### The cost, stated honestly
 
 Compile time grows with the transitive dependency tree, the C++ and Rust cost.
-S4 is the mitigation, and it is a cache, not a change of format.
+S4 is the mitigation, and it is a cache, not a change of format. It is
+narrower than this note first planned. The plan was an entry per package,
+keyed by (package version, number mode, target, profile, compiler version).
+No such key can hold, because a package's compiled code is not its own:
+
+- **Entry facts come from the importers.** The closed-world range analysis
+  (`src/ranges.ts`) narrows a function's parameters by what its callers pass,
+  and those callers are in the program that imports the package. The same
+  package version compiles to different code under two programs.
+- **Linkage comes from the importers.** A private function that another
+  module's instantiation calls is given a program-wide symbol (`exposeTo` in
+  `src/generics.ts`), so whether a dependency's function is `internal` depends
+  on which generics the program instantiates.
+- **One module changes every module's calls.** When any module names
+  `cErrno`, every foreign call in the program captures errno (`capturesErrno`,
+  set program-wide in `Compilation.analyze`, `src/compilation.ts`).
+- **A version does not pin the sources.** An edit under `node_modules` keeps
+  `package.json` as it was, so a key with the version in it would serve the
+  old object for the new source.
+
+What S4 keeps instead is WP52's module cache
+([wp52-run-rebuilds.md](wp52-run-rebuilds.md)), which is keyed by each
+module's IR. The front end still reads, checks and emits the whole program
+every build, which is what produces the facts above. Then, in the debug
+profile, every module whose IR is unchanged links the object it compiled to
+last time, a dependency's modules as much as the program's own. Number mode
+and target already live in the IR, and the profile, CPU, cross sysroot and C
+compiler in the recipe the key names, so the IR decides a hit (§12). The
+speed, size and profile-guided links stay uncached: they compile to LTO
+bitcode for one whole-program link, which no per-module object can stand in
+for.
 
 ## 4. What a source package may contain
 
@@ -244,7 +275,7 @@ report, not a hunt through their own code. That obligation is still open (§8).
 | S1 | Package-scoped symbols (§5a) | **Shipped**, 0.2.0, #57. §9. |
 | S2 | Bare specifiers and the `nish` condition (§5b) | **Shipped**, 0.3.0. §10. |
 | S3 | The boundary diagnostics (§5c, §6) | **Shipped.** Resolution half 0.9.0, #178; identity half 0.10.0, #202; the hostless-builtin refusal and dependency attribution after them. §11. |
-| S4 | The build cache | Open. Content-addressed by (package version, number mode, target, profile, compiler version); invisible to the package author, and the answer to §3's stated cost. `nish run`'s cache is not it: that keeps the linked binary of a whole program and recompiles every run. |
+| S4 | The build cache | **Narrowed** by the owner's decision on #1911: no per-package key, for §3's four reasons. A debug build, `nish run` or `--profile debug --link`, links each unchanged module's object, a dependency's included, from WP52's IR-keyed module cache. The front end and the speed, size and PGO links stay uncached. §12. |
 | S5 | Prebuilt distribution | Deferred, possibly permanently (§7). |
 
 **S3 was the stage to resist over-building**: §6 talked one manifest out of
@@ -359,7 +390,7 @@ root package's `"nish"` policy field is read strictly and separately (#458).
   only turn that refusal into an acceptance for two copies of one version.
   What stays lexical is a relative specifier: `./x` is joined to its importer's
   *name*, not its real directory.
-- **No cache** (S4).
+- **No cache** (S4, §12).
 - **A target that names a directory is a missing module**, at the specifier
   (`tests/link/package_dir_target`); a `package.json` that is a directory is
   stepped past (`tests/link/package_dir_manifest`). The second needed a runtime
@@ -448,3 +479,34 @@ without reading the path (`tests/link/package_dependency_error`).
 **Where it stops.** `process.argv` and console output carry no capability, so a
 freestanding wasm program that uses them still fails at the link, with the
 linker's undefined symbol rather than this message.
+
+## 12. S4 as built
+
+A `--profile debug --link` build hands `linkProgram` (`src/compile.ts`) each
+emitted module's IR, as `nish run` does. `stageModules` then looks each one up
+in `$XDG_CACHE_HOME/nish/module`. A hit's object is copied into a new staging
+directory inside that root, and `scripts/build.sh --module-objects` links it
+without compiling the module. After a link that succeeded, `keepModules` moves
+each object it did compile into its entry. The staging directory is removed
+either way. It is never the directory of the `.ll` files, which under `--link`
+is the caller's: an object left there under a module's name would otherwise be
+linked as that module's.
+
+The key is WP52's, unchanged: the recipe (the runtime cache's key, which names
+the profile, CPU, `-g`, threads, arena flags, cross triple and sysroot, and
+the C compiler and its version), the module's stem, and the SHA-256 of its
+IR. No package version, number mode or target enters it apart from the IR
+(`src/build-cache.ts`). `linkProgram`'s gate stages and keeps objects under
+the debug profile alone, so a speed or size link compiles every module and its
+binary is what `scripts/build.sh` links without a cache; a profile-guided link
+is speed or size, since `pgoProblem` refuses one under debug.
+
+The `module cache:` checks in `tests/run.js` pin it:
+
+- "a warm debug `--link` compiles no module and its binary equals a cold one
+  byte for byte";
+- "an edit to a package's source under node_modules, its version unchanged,
+  recompiles that module alone under `--link`";
+- "a debug `--link` stages objects in the cache root, not beside the `.ll`
+  files, and removes them after";
+- "`--profile speed --link` neither reads nor writes the module cache".
