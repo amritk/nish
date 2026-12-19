@@ -111,6 +111,7 @@ _Static_assert(sizeof(nish_chunk_link) == 16, "runtime.c's nish_chunk: { next, c
 _Static_assert(offsetof(nish_chunk_link, next) == 0, "runtime.c's nish_chunk: next first");
 _Static_assert(offsetof(nish_chunk_link, cap) == 8, "runtime.c's nish_chunk: cap second");
 #define NISH_CHUNK_CARVED 1
+#define NISH_CHUNK_CAP(c) ((c)->cap & ~(uint64_t)NISH_CHUNK_CARVED)
 
 /* The least a caller's chunk must have left for `nish_region_adopt` to carve
    it into a chunk of its own: below it the bytes are given up, so an adopt
@@ -290,10 +291,10 @@ uint64_t nish_region_new(void) {
    starts empty. */
 uint64_t nish_region_lane(void *at) {
   uint64_t r = nish_region_new();
-  nish_region_slot *s = nish_region_at((uint32_t)(r & (NISH_REGION_SLOTS - 1)) + 1);
+  nish_region_slot *s = nish_region_slot_of(r);
   nish_chunk_link *h = at, *c = nish_arena.chunks, *above = 0;
   char *from = (char *)(h + 1);
-  while (c && !(from >= (char *)(c + 1) && from <= (char *)(c + 1) + (c->cap & ~(uint64_t)NISH_CHUNK_CARVED))) {
+  while (c && !(from >= (char *)(c + 1) && from <= (char *)(c + 1) + NISH_CHUNK_CAP(c))) {
     above = c;
     c = c->next;
   }
@@ -308,7 +309,7 @@ uint64_t nish_region_lane(void *at) {
     }
     return r;
   }
-  uint64_t cap = c->cap & ~(uint64_t)NISH_CHUNK_CARVED;
+  uint64_t cap = NISH_CHUNK_CAP(c);
   h->next = 0;
   h->cap = (uint64_t)((char *)(c + 1) + cap - from) | NISH_CHUNK_CARVED;
   above->next = h;
@@ -446,7 +447,7 @@ void nish_region_adopt(uint64_t r) {
     if (!(head->cap & NISH_CHUNK_CARVED)) free(head);
 #endif
     head = next;
-    uint64_t cap = head ? head->cap & ~(uint64_t)NISH_CHUNK_CARVED : 0;
+    uint64_t cap = head ? NISH_CHUNK_CAP(head) : 0;
     s->arena = head ? (struct nish_arena){ (char *)(head + 1), cap, cap, (void *)head } : (struct nish_arena){ 0 };
   }
   if (head) {

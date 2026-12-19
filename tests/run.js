@@ -55509,17 +55509,19 @@ if (!only || "thread_scope_reclaim".includes(only)) {
   }
 }
 
-// An `awaitAll` member runs in a region of its own from its first resume,
-// which the awaiting function's arena adopts when the member finishes.
+// An `awaitAll` member that waits takes a region of its own at its first wait,
+// with what it bumped in the caller's arena until then (ASYNC-16), and the
+// awaiting function's arena adopts that region when the member finishes.
 // Adopting carves what the caller's chunk has left into a chunk above the
 // region's and frees a chunk the lane released back to empty, so a loop with no
 // per-pass release keeps what the lanes answered and a small constant per round
 // (docs/security/async.md, ASYNC-15). `async_await_all_retain` joins, 2000
 // times in a loop of a function that calls `Arena.mark()`, a lane that answers
 // 100 elements and one that makes a 4 KB temporary and answers a number; both
-// sleep 1 ms, so each certainly suspends. It peaks at 3.2 to 3.3 MB over five
-// runs. With the lane's mark taken in the caller's arena, the temporary moved
-// into the caller each round: 11.1 to 11.2 MB. `Arena.used()` cannot see a
+// sleep 1 ms, so each certainly suspends. It peaked at 3.2 to 3.3 MB over five
+// runs before ASYNC-16. With the lane's mark taken in the caller's arena and
+// no region taking the member's bytes, the temporary moved into the caller
+// each round: 11.1 to 11.2 MB. `Arena.used()` cannot see a
 // buried chunk, so the peak is what is checked, bounded at 6 MB.
 if (!only || "async_await_all_retain".includes(only)) {
   const fixture = linkTests.includes("async_await_all_retain")
