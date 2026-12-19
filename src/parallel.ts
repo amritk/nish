@@ -2930,7 +2930,7 @@ export const taskArgumentMessage = (program: CheckedProgram, table: TypeTable, s
 /**
  * The path from a value of `type`, named `root`, to a slot of a function type
  * some closure is stored as (WP93 S4), through fields, elements (a `Map`'s
- * values among them) and a `Result`'s arms, or "" when there is none. `seen`
+ * values among them, a `Channel`'s queue not) and a `Result`'s arms, or "" when there is none. `seen`
  * keeps a recursive class from being walked twice.
  */
 const closurePath = (table: TypeTable, program: CheckedProgram, type: i32, root: string, seen: StringSet): string => {
