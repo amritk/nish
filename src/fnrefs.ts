@@ -56,9 +56,14 @@ const guardReferenceMessage = (name: string): string =>
 export const zeroFilledReferenceMessage = (spelled: string): string =>
   `\`new Array<${spelled}>(n)\` would zero-fill with 0, which names no function; build it with \`[]\` and \`push\` instead`
 
-/** The refusal for an arrow in a value position that reads a name of the function it is written in. */
+/**
+ * The refusal for an arrow in a value position that reads a name around it
+ * where no closure can carry it: at module level, in a generic body or `async`.
+ */
 const capturingArrowMessage = (name: string): string =>
-  `this arrow captures \`${name}\`: a function reference names a top-level function and carries no environment`
+  `this arrow captures \`${name}\`: only an arrow written in the body of a function that is neither generic nor ` +
+  "`async` carries what it captures; at module level, in a generic function or as an `async` arrow, a function " +
+  "reference names a top-level function and carries no environment"
 
 /** The refusal for a method named as a value. */
 export const methodReferenceMessage = (shown: string): string =>
