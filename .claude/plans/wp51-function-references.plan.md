@@ -42,8 +42,8 @@ Likely files: `src/` per-place pass and dispatcher generation, `docs/LANGUAGE.md
 
 ## WP51 S2 acceptance — per-call-site instantiation and refused field or element arguments
 #1476 is the acceptance pass of stage 2. Two criteria differ from the plan, both deliberate:
-- Criterion 2: the callee is instantiated once per call site (`apply$fn.16.nish_main$arrow3` and `arrow4` in `tests/cases/fnref_arg.ll`), not once per set as `$fn.ref.<set>`. A code-size cost, not a correctness one; the note's §9 records it.
-- Criterion 1: a field read or array element passed directly is refused with NL2759 (`tests/cases/reject_fnref_arg_field.err`), because the arrow rewrite would read the place at every call; read it into a `const` first.
+- Criterion 2: the callee is instantiated once per call site (`apply$fn.16.nish_main$arrow3` and `arrow4` in `tests/cases/fnref_arg.ll`), not once per set as `$fn.ref.<set>`. A code-size cost, not a correctness one; the note's §9 records it. Settled by #3361: one instance per set.
+- Criterion 1: a field read or array element passed directly is refused with NL2759 (`tests/cases/reject_fnref_arg_field.err`), because the arrow rewrite would read the place at every call; read it into a `const` first. Settled by #3362: the argument is read once at the call, and NL2759 is retired.
 Related: NL2761 (a later argument assigns a reference argument) and NL2762 (a reference inside a `Result`; making a `Result` arm a place of the per-place pass would lift it).
 
 ### Decision needed
