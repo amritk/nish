@@ -15,8 +15,8 @@ issue is [#3444](https://github.com/amritk/nish/issues/3444).
 with no error and no warning other than the one `nish` already silences
 (`-Woverride-module`). It built them with the playground's two commands, and
 each module printed the same stdout and exited with the same status as
-`build/nish --profile wasi`'s build. Its typed-pointer IR (`double*`, `i8*`)
-parses as opaque pointers, so no `src/` change is needed for LLVM 22. S6 (our
+`build/nish --profile wasi`'s build. Nish's typed-pointer IR (`double*`,
+`i8*`) parses as opaque pointers, so no `src/` change is needed for LLVM 22. S6 (our
 own WebAssembly-only LLVM) stays the follow-up for size, not a blocker.
 
 Every figure in this section was measured at commit `857ba2b8` (`nish
@@ -164,9 +164,9 @@ native gap above is far outside that band: a warm YoWASP build takes 1.9 to
 What the times say for the page: a warm build takes 0.1 to 1.7 s, almost all
 of it `clang -c`, which grows with the IR (1 MB of IR is 1.7 s); `wasm-ld`'s
 medians stay under 50 ms. The first build takes 0.55 to 0.88 s longer than
-the warm one (compiling LLVM's wasm, unpacking the sysroot and the engine's
-first pass over LLVM's code), before any download. Whether a browser's wasm engine matches
-Node's on these is for S3 to measure.
+the warm one, before any download; that gap holds compiling LLVM's wasm and
+unpacking the sysroot, and this run does not split it further. Whether a
+browser's wasm engine matches Node's on these is for S3 to measure.
 
 ### Peak memory
 
