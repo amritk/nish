@@ -63685,6 +63685,8 @@ if (!only || "playground".includes(only)) {
       const watchdog = setTimeout(() => {
         record("watchdog", false, "the browser checks did not finish within 840 s")
         report()
+        // Chromium leaves with its pipe when this process exits.
+        server?.kill()
         process.exit(1)
       }, 840000)
       const within = (what, ms, promise) => {
@@ -64034,8 +64036,12 @@ if (!only || "playground".includes(only)) {
       const { get } = await import("node:http")
       const [builder, dist] = process.argv.slice(-2)
       const server = spawn("node", [builder, "--serve", "--port", "0", "--out", dist], { stdio: ["ignore", "pipe", "inherit"] })
-      const deadline = (what, ms, promise) =>
-        Promise.race([promise, new Promise((_, no) => setTimeout(() => no(new Error(what + " took over " + ms + " ms")), ms))])
+      const deadline = (what, ms, promise) => {
+        let timer
+        return Promise.race([promise, new Promise((_, no) => {
+          timer = setTimeout(() => no(new Error(what + " took over " + ms + " ms")), ms)
+        })]).finally(() => clearTimeout(timer))
+      }
       try {
         const origin = await deadline(
           "the server's address",

@@ -151,14 +151,17 @@ terminal.onData((data) => {
   if (reading === null) {
     return
   }
-  for (const char of data) {
-    if (char === "\r") {
+  // Keys xterm sends as escape sequences (arrows, Home, Delete, F-keys) are
+  // not text: drop the whole sequence, not only its ESC.
+  const text = data.replace(/\x1b(?:\[[0-?]*[ -/]*[@-~]|O.|.)?/gs, "")
+  for (const char of text) {
+    if (char === "\r" || char === "\n") {
       terminal.write("\r\n")
       queued.push(encoder.encode(`${typed}\n`))
       typed = ""
     } else if (char === "\x7f") {
       if (typed.length > 0) {
-        typed = typed.slice(0, -1)
+        typed = Array.from(typed).slice(0, -1).join("")
         terminal.write("\b \b")
       }
     } else if (char === "\x04") {
@@ -198,6 +201,9 @@ const buildWorker = () => {
     }
     builder.onerror = (event) => {
       event.preventDefault()
+      // A worker that failed to load or threw at the top is not reused.
+      builder?.terminate()
+      builder = null
       if (pending !== null) {
         const { resolve } = pending
         pending = null
