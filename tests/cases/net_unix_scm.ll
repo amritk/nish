@@ -5,6 +5,7 @@
 @.str.1 = private unnamed_addr constant { i64, [6 x i8] } { i64 5, [6 x i8] c".sock\00" }, align 8
 
 declare void @llvm.memset.p0i8.i64(i8* nocapture writeonly, i8, i64, i1 immarg)
+declare i1 @llvm.expect.i1(i1, i1)
 declare noundef i64 @nish_arena_mark() #2
 declare void @nish_arena_release(i64 noundef) #2
 declare noundef nonnull align 8 i8* @nish_arena_keep(i64 noundef, i8* noundef nonnull align 8) #2
@@ -1273,32 +1274,33 @@ if.then:
   store i32 %7, i32* %10, align 4
   %11 = getelementptr inbounds %struct.nish_result.void.i32, %struct.nish_result.void.i32* %nish_result.void.i32.obj, i32 0, i32 0
   %12 = load i1, i1* %11, align 1
-  %13 = call i64 @nish_arena_mark()
-  %14 = call i8* @pathOf(i32 %pid)
-  %15 = call i8* @nish_arena_keep(i64 %13, i8* %14)
-  %16 = call i32 @nish_unix_listen(i8* %15, i32 4, i32 0)
+  %13 = call i1 @llvm.expect.i1(i1 %12, i1 true)
+  %14 = call i64 @nish_arena_mark()
+  %15 = call i8* @pathOf(i32 %pid)
+  %16 = call i8* @nish_arena_keep(i64 %14, i8* %15)
+  %17 = call i32 @nish_unix_listen(i8* %16, i32 4, i32 0)
   call void @nish_arena_release(i64 %arena.mark)
-  ret i32 %16
+  ret i32 %17
 
 if.end:
-  %17 = icmp eq i32 %k, 1
-  br i1 %17, label %cond.true, label %cond.false
+  %18 = icmp eq i32 %k, 1
+  br i1 %18, label %cond.true, label %cond.false
 
 cond.true:
-  %18 = call i64 @nish_arena_mark()
-  %19 = call i8* @pathOf(i32 %pid)
-  %20 = call i8* @nish_arena_keep(i64 %18, i8* %19)
-  %21 = call i32 @nish_unix_connect(i8* %20)
+  %19 = call i64 @nish_arena_mark()
+  %20 = call i8* @pathOf(i32 %pid)
+  %21 = call i8* @nish_arena_keep(i64 %19, i8* %20)
+  %22 = call i32 @nish_unix_connect(i8* %21)
   br label %cond.end
 
 cond.false:
-  %22 = call i32 @nish_unix_accept(i32 %listener)
+  %23 = call i32 @nish_unix_accept(i32 %listener)
   br label %cond.end
 
 cond.end:
-  %23 = phi i32 [ %21, %cond.true ], [ %22, %cond.false ]
+  %24 = phi i32 [ %22, %cond.true ], [ %23, %cond.false ]
   call void @nish_arena_release(i64 %arena.mark)
-  ret i32 %23
+  ret i32 %24
 }
 
 define noundef i32 @release(i32 noundef %pid) #0 {

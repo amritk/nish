@@ -354,6 +354,7 @@ cases/failure_time_stamp added after R6: no rewriter to freeze it with
 cases/fb_s2_fib added after R6: no rewriter to freeze it with
 cases/fb_s2_fib_edges added after R6: no rewriter to freeze it with
 cases/fb_s2_fib_overflow added after R6: no rewriter to freeze it with
+cases/fb_s3_ok_expected added after R6: no rewriter to freeze it with
 cases/ffi_buffer_call_sites added after R6: no rewriter to freeze it with
 cases/ffi_buffer_count_proved added after R6: no rewriter to freeze it with
 cases/ffi_buffer_declared added after R6: no rewriter to freeze it with

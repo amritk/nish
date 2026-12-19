@@ -6,7 +6,7 @@ function make(k: i32): (i32) => i32 -> @make
   escaping: k
   stackSites=0 stackLocals=0
 function apply(k: i32, x: i32): i32 -> @apply [exported]
-  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:10
   escaping: k x
   calls: $ref.0.fr1.i32.i32.0 make

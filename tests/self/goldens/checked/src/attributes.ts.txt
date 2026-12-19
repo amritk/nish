@@ -2446,45 +2446,45 @@ function FactCollector.visit(this: FactCollector, node: Node): void -> @FactColl
   callee +24:9 FactCollector.addCallee -> @FactCollector.addCallee
   callee +25:9 FactCollector.noteCall -> @FactCollector.noteCall
   callee +26:66 TypeTable.fnRefWidth -> @TypeTable.fnRefWidth
-  callee +32:11 FactCollector.noteSharedWrite -> @FactCollector.noteSharedWrite
-  local +37:13 reads: FunctionSig | null (const)
-  callee +38:28 TypeTable.isMaybe -> @TypeTable.isMaybe
-  callee +38:77 valueReaderOf -> @valueReaderOf
-  callee +40:9 FactCollector.addUserCallee -> @FactCollector.addUserCallee
-  callee +41:9 FactCollector.noteCall -> @FactCollector.noteCall
-  callee +42:9 FactCollector.noteWholeReach -> @FactCollector.noteWholeReach
-  callee +42:41 methodReceiver -> @methodReceiver
-  local +46:11 rem: FunctionSig | null (const)
-  callee +46:17 CheckedProgram.floatRemainderOf -> @CheckedProgram.floatRemainderOf
-  callee +48:7 FactCollector.addUserCallee -> @FactCollector.addUserCallee
-  local +53:13 read: FunctionSig | null (const)
-  callee +54:28 isChannelReader -> @isChannelReader
-  callee +59:9 StringSet.add -> @StringSet.add
-  local +61:20 sig: FunctionSig (const)
-  callee +61:27 walkMethodsOf -> @walkMethodsOf
-  callee +62:11 FactCollector.addUserCallee -> @FactCollector.addUserCallee
-  callee +63:11 FactCollector.noteCall -> @FactCollector.noteCall
-  callee +64:11 FactCollector.noteWholeReach -> @FactCollector.noteWholeReach
-  callee +64:41 walkTable -> @walkTable
-  local +68:11 param: string (const)
-  callee +68:19 FactCollector.paramRef -> @FactCollector.paramRef
-  callee +70:7 FactCollector.noteUse -> @FactCollector.noteUse
-  callee +72:5 FactCollector.collectStringFacts -> @FactCollector.collectStringFacts
-  callee +73:5 FactCollector.noteOwnStore -> @FactCollector.noteOwnStore
-  callee +74:5 FactCollector.noteEscape -> @FactCollector.noteEscape
-  callee +75:5 FactCollector.collectClassFacts -> @FactCollector.collectClassFacts
-  callee +76:5 FactCollector.collectResultFacts -> @FactCollector.collectResultFacts
-  callee +77:5 FactCollector.collectArrayFacts -> @FactCollector.collectArrayFacts
-  callee +78:5 FactCollector.collectDivisionFacts -> @FactCollector.collectDivisionFacts
-  callee +79:5 FactCollector.collectOverflowFacts -> @FactCollector.collectOverflowFacts
-  callee +80:5 FactCollector.collectRangeFacts -> @FactCollector.collectRangeFacts
-  callee +81:5 FactCollector.collectNamespacePropertyFacts -> @FactCollector.collectNamespacePropertyFacts
-  callee +82:5 FactCollector.collectIdentifierBuiltinFacts -> @FactCollector.collectIdentifierBuiltinFacts
-  local +83:11 ownEnd: i32 (const)
-  callee +85:7 FactCollector.orderSites -> @FactCollector.orderSites
-  local +87:16 child: Node (const)
-  callee +88:7 FactCollector.visit -> @FactCollector.visit
-  callee +91:7 FactCollector.orderSites -> @FactCollector.orderSites
+  callee +31:11 FactCollector.noteSharedWrite -> @FactCollector.noteSharedWrite
+  local +36:13 reads: FunctionSig | null (const)
+  callee +37:28 TypeTable.isMaybe -> @TypeTable.isMaybe
+  callee +37:77 valueReaderOf -> @valueReaderOf
+  callee +39:9 FactCollector.addUserCallee -> @FactCollector.addUserCallee
+  callee +40:9 FactCollector.noteCall -> @FactCollector.noteCall
+  callee +41:9 FactCollector.noteWholeReach -> @FactCollector.noteWholeReach
+  callee +41:41 methodReceiver -> @methodReceiver
+  local +45:11 rem: FunctionSig | null (const)
+  callee +45:17 CheckedProgram.floatRemainderOf -> @CheckedProgram.floatRemainderOf
+  callee +47:7 FactCollector.addUserCallee -> @FactCollector.addUserCallee
+  local +52:13 read: FunctionSig | null (const)
+  callee +53:28 isChannelReader -> @isChannelReader
+  callee +58:9 StringSet.add -> @StringSet.add
+  local +60:20 sig: FunctionSig (const)
+  callee +60:27 walkMethodsOf -> @walkMethodsOf
+  callee +61:11 FactCollector.addUserCallee -> @FactCollector.addUserCallee
+  callee +62:11 FactCollector.noteCall -> @FactCollector.noteCall
+  callee +63:11 FactCollector.noteWholeReach -> @FactCollector.noteWholeReach
+  callee +63:41 walkTable -> @walkTable
+  local +67:11 param: string (const)
+  callee +67:19 FactCollector.paramRef -> @FactCollector.paramRef
+  callee +69:7 FactCollector.noteUse -> @FactCollector.noteUse
+  callee +71:5 FactCollector.collectStringFacts -> @FactCollector.collectStringFacts
+  callee +72:5 FactCollector.noteOwnStore -> @FactCollector.noteOwnStore
+  callee +73:5 FactCollector.noteEscape -> @FactCollector.noteEscape
+  callee +74:5 FactCollector.collectClassFacts -> @FactCollector.collectClassFacts
+  callee +75:5 FactCollector.collectResultFacts -> @FactCollector.collectResultFacts
+  callee +76:5 FactCollector.collectArrayFacts -> @FactCollector.collectArrayFacts
+  callee +77:5 FactCollector.collectDivisionFacts -> @FactCollector.collectDivisionFacts
+  callee +78:5 FactCollector.collectOverflowFacts -> @FactCollector.collectOverflowFacts
+  callee +79:5 FactCollector.collectRangeFacts -> @FactCollector.collectRangeFacts
+  callee +80:5 FactCollector.collectNamespacePropertyFacts -> @FactCollector.collectNamespacePropertyFacts
+  callee +81:5 FactCollector.collectIdentifierBuiltinFacts -> @FactCollector.collectIdentifierBuiltinFacts
+  local +82:11 ownEnd: i32 (const)
+  callee +84:7 FactCollector.orderSites -> @FactCollector.orderSites
+  local +86:16 child: Node (const)
+  callee +87:7 FactCollector.visit -> @FactCollector.visit
+  callee +90:7 FactCollector.orderSites -> @FactCollector.orderSites
 function FactCollector.addUserCallee(this: FactCollector, callee: string, site: Node): void -> @FactCollector.addUserCallee [method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via StringSet.add
