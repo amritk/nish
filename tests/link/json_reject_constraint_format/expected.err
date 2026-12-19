@@ -1,0 +1,1 @@
+main.ts:6:59: error: `Doc.json` gives `name` the `format` "e-mail", which `nish/json-format` does not check: a format is one of `date-time`, `date`, `time`, `duration`, `email`, `hostname`, `ipv4`, `ipv6`, `uuid`, `uri`, `uri-reference`, `iri`, `iri-reference`, `uri-template` and `regex`

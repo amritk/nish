@@ -28,6 +28,7 @@
 import {
   CheckedProgram,
   FieldInfo,
+  JsonConstraint,
   FunctionSig,
   JSON_DECODE,
   JSON_DECODE_UNION,
@@ -40,7 +41,11 @@ import {
 } from "./program"
 import { StringMap, StringSet } from "./map"
 import { CheckContext } from "./context"
-import { jsonQuote } from "./strings"
+import { StringBuilder, jsonQuote } from "./strings"
+import { withoutSeparators } from "./lexer"
+import { numericLiteralValue, parseIntegerLiteral } from "./constants"
+import { regexCompile } from "nish/regex"
+import { jsonFormatId } from "nish/json-format"
 import { FLAG_COMPUTED, FLAG_DEFINITE, FLAG_OPTIONAL, FLAG_READONLY, Node, NodeKind } from "./nodes"
 import { T_BOOL, T_F64, T_I32, T_I64, T_STRING, T_U32, T_U64, TypeTable } from "./types"
 
@@ -888,9 +893,10 @@ const jsonReadRest = (ctx: CheckContext, info: StructInfo, value: Node): void =>
 
 /**
  * Refuse every `rest` this module's classes name whose field is not a
- * `Map<string, JsonRaw>`. Options are read while a class's members are
- * collected, before imports are bound, when neither `JsonRaw` nor the field's
- * `Map` instance resolves yet, so the type is checked here, once they do.
+ * `Map<string, JsonRaw>`, and read each class's `constraints`. Options are
+ * read while a class's members are collected, before imports are bound, when
+ * neither `JsonRaw`, `JsonNumber` nor a field's `Map` instance resolves yet,
+ * so the types are checked here, once they do.
  */
 export const checkJsonRests = (ctx: CheckContext): void => {
   for (const info of ctx.program.structList) {
@@ -898,6 +904,10 @@ export const checkJsonRests = (ctx: CheckContext): void => {
       const errored = ctx.errored
       ctx.errored = false
       checkJsonDefaults(ctx, info)
+      const constraints = info.jsonConstraintsNode
+      if (constraints !== null) {
+        jsonReadConstraints(ctx, info, constraints)
+      }
       ctx.errored = ctx.errored || errored
     }
     const value = info.jsonRestNode
@@ -926,6 +936,685 @@ const jsonRawOf = (program: CheckedProgram, table: TypeTable, type: i32): Struct
   }
   const info = program.struct(table.nameOf(type))
   return info !== null && info.jsonRaw ? info : null
+}
+
+/*
+ * WP61 S1: the keywords of `constraints`, numbered as `JSON_KEYWORD_*` in
+ * `std/json-typed.ts` numbers them, since the decoder records the one that
+ * failed in `failedKeyword`.
+ */
+export const JSON_KEYWORD_MINIMUM: i32 = 1
+export const JSON_KEYWORD_MAXIMUM: i32 = 2
+export const JSON_KEYWORD_EXCLUSIVE_MINIMUM: i32 = 3
+// 4 is exclusiveMaximum: the emitter reads it as the fallback of exclusiveMinimum.
+export const JSON_KEYWORD_MULTIPLE_OF: i32 = 5
+export const JSON_KEYWORD_MIN_LENGTH: i32 = 6
+export const JSON_KEYWORD_MAX_LENGTH: i32 = 7
+export const JSON_KEYWORD_PATTERN: i32 = 8
+export const JSON_KEYWORD_FORMAT: i32 = 9
+export const JSON_KEYWORD_ENUM: i32 = 10
+export const JSON_KEYWORD_CONST: i32 = 11
+export const JSON_KEYWORD_MIN_ITEMS: i32 = 12
+export const JSON_KEYWORD_MAX_ITEMS: i32 = 13
+export const JSON_KEYWORD_UNIQUE_ITEMS: i32 = 14
+export const JSON_KEYWORD_MIN_PROPERTIES: i32 = 15
+export const JSON_KEYWORD_MAX_PROPERTIES: i32 = 16
+
+/** The keyword `name` spells, or 0 for none. */
+const jsonKeywordOf = (name: string): i32 => {
+  const names = [
+    "minimum",
+    "maximum",
+    "exclusiveMinimum",
+    "exclusiveMaximum",
+    "multipleOf",
+    "minLength",
+    "maxLength",
+    "pattern",
+    "format",
+    "enum",
+    "const",
+    "minItems",
+    "maxItems",
+    "uniqueItems",
+    "minProperties",
+    "maxProperties",
+  ]
+  for (let i = 0; i < names.length; i = i + 1) {
+    if (names[i] === name) {
+      return i + 1
+    }
+  }
+  return 0
+}
+
+/* What a constrained field holds, as far as which keywords apply to it. */
+const JSON_HOLDS_NONE: i32 = 0
+const JSON_HOLDS_INTEGER: i32 = 1
+const JSON_HOLDS_F64: i32 = 2
+const JSON_HOLDS_NUMBER: i32 = 3
+const JSON_HOLDS_STRING: i32 = 4
+const JSON_HOLDS_ARRAY: i32 = 5
+const JSON_HOLDS_MAP: i32 = 6
+
+/** What `field` holds, for the keywords that apply to it; `JSON_HOLDS_NONE` for a field no keyword applies to. */
+const jsonHoldsOf = (ctx: CheckContext, field: FieldInfo): i32 => {
+  const f = jsonFieldOf(ctx.program, ctx.table, field)
+  if (f === null) {
+    return JSON_HOLDS_NONE
+  }
+  if (f.kind === JSON_FIELD_SCALAR) {
+    if (f.scalar === T_STRING) {
+      return JSON_HOLDS_STRING
+    }
+    if (f.scalar === T_F64) {
+      return JSON_HOLDS_F64
+    }
+    return f.scalar === T_BOOL ? JSON_HOLDS_NONE : JSON_HOLDS_INTEGER
+  }
+  if (
+    f.kind === JSON_FIELD_ARRAY ||
+    f.kind === JSON_FIELD_CLASS_ARRAY ||
+    f.kind === JSON_FIELD_ENUM_ARRAY ||
+    f.kind === JSON_FIELD_UNION_ARRAY
+  ) {
+    return JSON_HOLDS_ARRAY
+  }
+  if (f.kind === JSON_FIELD_MAP) {
+    return JSON_HOLDS_MAP
+  }
+  const cls = f.cls
+  if (f.kind === JSON_FIELD_CLASS && cls !== null && cls.jsonNumber) {
+    return JSON_HOLDS_NUMBER
+  }
+  return JSON_HOLDS_NONE
+}
+
+/** Whether `keyword` applies to a field that holds `holds`; `uniqueItems` is narrowed further by its element. */
+const jsonKeywordFits = (keyword: i32, holds: i32): boolean => {
+  if (keyword <= JSON_KEYWORD_MULTIPLE_OF) {
+    return holds === JSON_HOLDS_INTEGER || holds === JSON_HOLDS_F64 || holds === JSON_HOLDS_NUMBER
+  }
+  if (keyword <= JSON_KEYWORD_FORMAT) {
+    return holds === JSON_HOLDS_STRING
+  }
+  if (keyword <= JSON_KEYWORD_CONST) {
+    return holds === JSON_HOLDS_STRING || holds === JSON_HOLDS_INTEGER
+  }
+  if (keyword <= JSON_KEYWORD_UNIQUE_ITEMS) {
+    return holds === JSON_HOLDS_ARRAY
+  }
+  return holds === JSON_HOLDS_MAP
+}
+
+/** A number literal's text without `_`, its `-` included; "" when `node` is not one. */
+const jsonNumberLiteralText = (node: Node): string => {
+  if (node.kind === NodeKind.Number) {
+    return withoutSeparators(node.text)
+  }
+  if (
+    node.kind === NodeKind.Unary &&
+    node.text === "-" &&
+    node.children.length > 0 &&
+    node.children[0].kind === NodeKind.Number
+  ) {
+    return `-${withoutSeparators(node.children[0].text)}`
+  }
+  return ""
+}
+
+/** Whether `text` is a JSON number: `-`, then `0` or digits without a leading zero, then a fraction and an exponent, each optional. */
+const jsonIsNumberText = (text: string): boolean => {
+  const n = text.length
+  let i = 0
+  if (i < n && text.charCodeAt(i) === 45) {
+    i = i + 1
+  }
+  const digitsAt = i
+  while (i < n && text.charCodeAt(i) >= 48 && text.charCodeAt(i) <= 57) {
+    i = i + 1
+  }
+  if (i === digitsAt || (text.charCodeAt(digitsAt) === 48 && i - digitsAt > 1)) {
+    return false
+  }
+  if (i < n && text.charCodeAt(i) === 46) {
+    i = i + 1
+    const fractionAt = i
+    while (i < n && text.charCodeAt(i) >= 48 && text.charCodeAt(i) <= 57) {
+      i = i + 1
+    }
+    if (i === fractionAt) {
+      return false
+    }
+  }
+  if (i < n && (text.charCodeAt(i) === 101 || text.charCodeAt(i) === 69)) {
+    i = i + 1
+    if (i < n && (text.charCodeAt(i) === 43 || text.charCodeAt(i) === 45)) {
+      i = i + 1
+    }
+    const exponentAt = i
+    while (i < n && text.charCodeAt(i) >= 48 && text.charCodeAt(i) <= 57) {
+      i = i + 1
+    }
+    if (i === exponentAt) {
+      return false
+    }
+  }
+  return i === n
+}
+
+/**
+ * A JSON number's value as `digits` times ten to `exponent`, with `digits`
+ * free of leading and trailing zeros ("" for zero), so two spellings of one
+ * value read alike and whether it is an integer is `exponent >= 0`.
+ */
+class JsonDecimal {
+  negative: boolean
+  digits: string
+  exponent: i32
+
+  constructor(text: string) {
+    this.negative = text.length > 0 && text.charCodeAt(0) === 45
+    const digits = new StringBuilder()
+    let exponent = 0
+    let i = this.negative ? 1 : 0
+    let fraction = false
+    while (i < text.length) {
+      const c = text.charCodeAt(i)
+      if (c === 46) {
+        fraction = true
+      } else if (c === 101 || c === 69) {
+        break
+      } else {
+        digits.addChar(c)
+        if (fraction) {
+          exponent = exponent - 1
+        }
+      }
+      i = i + 1
+    }
+    if (i < text.length) {
+      // The exponent, read to a bound past any value a field holds, so a long one cannot overflow.
+      i = i + 1
+      let sign = 1
+      if (text.charCodeAt(i) === 43 || text.charCodeAt(i) === 45) {
+        sign = text.charCodeAt(i) === 45 ? -1 : 1
+        i = i + 1
+      }
+      let e = 0
+      while (i < text.length) {
+        if (e < 100000) {
+          e = e * 10 + (text.charCodeAt(i) - 48)
+        }
+        i = i + 1
+      }
+      exponent = exponent + sign * e
+    }
+    let all = digits.toText()
+    let from = 0
+    while (from < all.length && all.charCodeAt(from) === 48) {
+      from = from + 1
+    }
+    let to = all.length
+    while (to > from && all.charCodeAt(to - 1) === 48) {
+      to = to - 1
+      exponent = exponent + 1
+    }
+    all = all.slice(from, to)
+    this.digits = all
+    this.exponent = all.length === 0 ? 0 : exponent
+  }
+
+  /** Whether the value is a whole number. */
+  integer(): boolean {
+    return this.exponent >= 0
+  }
+
+  /** The value's magnitude when it is an integer no larger than 2^63 - 1, else -1. */
+  magnitude(): i64 {
+    if (this.exponent < 0 || this.digits.length + this.exponent > 19) {
+      return toI64(-1)
+    }
+    const max: i64 = 9223372036854775807
+    let value = toI64(0)
+    for (let i = 0; i < this.digits.length + this.exponent; i = i + 1) {
+      const digit = toI64(i < this.digits.length ? this.digits.charCodeAt(i) - 48 : 0)
+      if (value > (max - digit) / toI64(10)) {
+        return toI64(-1)
+      }
+      value = value * toI64(10) + digit
+    }
+    return value
+  }
+
+  /**
+   * Whether the value is exactly a double: an integer times a power of two,
+   * the integer no larger than 2^53. With the digits `d` and a negative
+   * exponent `-k`, the value is `d / 5^k / 2^k`, so `5^k` divides `d`.
+   */
+  exactF64(): boolean {
+    if (this.digits.length === 0) {
+      return true
+    }
+    if (this.digits.length > 18) {
+      return false
+    }
+    const limit: i64 = 9007199254740992
+    let d = toI64(0)
+    for (let i = 0; i < this.digits.length; i = i + 1) {
+      d = d * toI64(10) + toI64(this.digits.charCodeAt(i) - 48)
+    }
+    if (this.exponent >= 0) {
+      for (let i = 0; i < this.exponent; i = i + 1) {
+        if (d > limit / toI64(10)) {
+          return false
+        }
+        d = d * toI64(10)
+      }
+      return d <= limit
+    }
+    const k = -this.exponent
+    // 5^23 is past 2^53, so a larger power divides no digits that are left to test.
+    if (k > 22) {
+      return false
+    }
+    let power = toI64(1)
+    for (let i = 0; i < k; i = i + 1) {
+      power = power * toI64(5)
+    }
+    return d % power === toI64(0) && d / power <= limit
+  }
+}
+
+/** The bounds of the integers a field of `type` holds that a bound may name: an `i64`'s and a `u64`'s stop at 2^63 - 1. */
+const jsonIntegerFits = (type: i32, negative: boolean, magnitude: i64): boolean => {
+  if (magnitude < toI64(0)) {
+    return false
+  }
+  if (type === T_I32) {
+    const low: i64 = 2147483648
+    const high: i64 = 2147483647
+    return negative ? magnitude <= low : magnitude <= high
+  }
+  if (type === T_U32) {
+    const high: i64 = 4294967295
+    return !negative || magnitude === toI64(0) ? magnitude <= high : false
+  }
+  if (type === T_U64) {
+    return !negative || magnitude === toI64(0)
+  }
+  return true
+}
+
+/** The decimal text of an integer bound that fits `type`, or "" when `text` spells none. */
+const jsonIntegerBound = (type: i32, text: string): string => {
+  if (!jsonIsNumberText(text)) {
+    return ""
+  }
+  const value = new JsonDecimal(text)
+  if (!value.integer()) {
+    return ""
+  }
+  const magnitude = value.magnitude()
+  if (!jsonIntegerFits(type, value.negative, magnitude)) {
+    return ""
+  }
+  return value.negative && magnitude !== toI64(0) ? `-${magnitude}` : `${magnitude}`
+}
+
+/** A count's value: a non-negative integer literal no larger than 2^31 - 1, or -1. */
+const jsonCountOf = (node: Node): i32 => {
+  const text = jsonNumberLiteralText(node)
+  const bound = text.length === 0 ? "" : jsonIntegerBound(T_I32, text)
+  if (bound.length === 0 || bound.charCodeAt(0) === 45) {
+    return -1
+  }
+  return toI32(parseIntegerLiteral(bound))
+}
+
+/** A `constraints` value that is not a literal its keyword can check (NL2888); `why` says what is wrong. */
+const jsonConstraintValue = (
+  ctx: CheckContext,
+  info: StructInfo,
+  node: Node,
+  field: string,
+  keyword: string,
+  why: string
+): void => {
+  // The words after `why` are NL2888's.
+  ctx.error(
+    node,
+    `\`${info.name}.${JSON_OPTIONS}\` gives \`${field}\`'s \`${keyword}\` a value it cannot check (${why}): ` +
+      "a bound is a number literal the field's type holds exactly, a length or a count a non-negative integer, " +
+      "`multipleOf` a positive number, `pattern` and `format` a string literal, `enum` an array literal, `const` one literal, and `uniqueItems` `true` or `false`"
+  )
+}
+
+/** A value of `enum` or `const` that is not a literal of the field's type (NL2892). */
+const jsonEnumValue = (
+  ctx: CheckContext,
+  info: StructInfo,
+  node: Node,
+  field: FieldInfo,
+  keyword: string
+): void => {
+  // The words after the type are NL2892's.
+  ctx.error(
+    node,
+    `\`${info.name}.${JSON_OPTIONS}\` gives \`${field.name}\`'s \`${keyword}\` a value not of its type \`${ctx.table.typeName(ctx.table.stripNull(field.type))}\`: ` +
+      "each value of `enum` and `const` is a literal of the field's own type, written as it decodes, so a decoded value can equal it"
+  )
+}
+
+/** The text an `enum` or `const` value of `field` is compared with, or `null` when it is no literal of the field's type, reported. */
+const jsonEnumText = (
+  ctx: CheckContext,
+  info: StructInfo,
+  node: Node,
+  field: FieldInfo,
+  holds: i32,
+  keyword: string
+): string | null => {
+  if (holds === JSON_HOLDS_STRING) {
+    if (jsonIsStringLiteral(node)) {
+      return jsonStringLiteral(node)
+    }
+  } else {
+    const text = jsonNumberLiteralText(node)
+    const bound = text.length === 0 ? "" : jsonIntegerBound(ctx.table.stripNull(field.type), text)
+    if (bound.length > 0) {
+      return bound
+    }
+  }
+  jsonEnumValue(ctx, info, node, field, keyword)
+  return null
+}
+
+/** One keyword of one field's `constraints`: checked against the field, and recorded on it. */
+const jsonReadConstraint = (
+  ctx: CheckContext,
+  info: StructInfo,
+  field: FieldInfo,
+  holds: i32,
+  prop: Node
+): void => {
+  const name = prop.text
+  const keyword = jsonKeywordOf(name)
+  const value = prop.children[0]
+  if (keyword === 0) {
+    // The words after the keyword are NL2886's.
+    ctx.error(
+      prop,
+      `\`${info.name}.${JSON_OPTIONS}\` constrains \`${field.name}\` by \`${name}\`, which is no keyword typed JSON checks: ` +
+        "a constraint is one of `minimum`, `maximum`, `exclusiveMinimum`, `exclusiveMaximum`, `multipleOf`, `minLength`, `maxLength`, " +
+        "`pattern`, `format`, `enum`, `const`, `minItems`, `maxItems`, `uniqueItems`, `minProperties` and `maxProperties`"
+    )
+    return
+  }
+  const type = ctx.table.stripNull(field.type)
+  let fits = jsonKeywordFits(keyword, holds)
+  if (fits && keyword === JSON_KEYWORD_UNIQUE_ITEMS) {
+    const f = jsonFieldOf(ctx.program, ctx.table, field)
+    fits = f !== null && f.kind === JSON_FIELD_ARRAY && f.scalar !== T_F64
+  }
+  if (!fits) {
+    // The words after the type are NL2887's.
+    ctx.error(
+      prop,
+      `\`${info.name}.${JSON_OPTIONS}\` constrains \`${field.name}\` by \`${name}\`, which does not apply to its type \`${ctx.table.typeName(type)}\`: ` +
+        "the bounds and `multipleOf` apply to a number, `minLength`, `maxLength`, `pattern` and `format` to a string, " +
+        "`enum` and `const` to a string or an integer, `minItems` and `maxItems` to an array, " +
+        "`uniqueItems` to an array of integers, strings or booleans, and `minProperties` and `maxProperties` to a `Map`"
+    )
+    return
+  }
+  if (keyword <= JSON_KEYWORD_MULTIPLE_OF) {
+    const text = jsonNumberLiteralText(value)
+    if (text.length === 0 || !jsonIsNumberText(text)) {
+      jsonConstraintValue(ctx, info, value, field.name, name, "it is not a decimal number literal")
+      return
+    }
+    const decimal = new JsonDecimal(text)
+    if (keyword === JSON_KEYWORD_MULTIPLE_OF && (decimal.negative || decimal.digits.length === 0)) {
+      jsonConstraintValue(ctx, info, value, field.name, name, "it is not above zero")
+      return
+    }
+    let bound = text
+    if (holds === JSON_HOLDS_INTEGER) {
+      bound = jsonIntegerBound(type, text)
+      if (bound.length === 0) {
+        jsonConstraintValue(
+          ctx,
+          info,
+          value,
+          field.name,
+          name,
+          `it is not an integer a \`${ctx.table.typeName(type)}\` holds`
+        )
+        return
+      }
+    } else if (holds === JSON_HOLDS_F64 && keyword !== JSON_KEYWORD_MULTIPLE_OF && !decimal.exactF64()) {
+      jsonConstraintValue(
+        ctx,
+        info,
+        value,
+        field.name,
+        name,
+        "it is not exactly an `f64`, so the bound would round"
+      )
+      return
+    }
+    field.jsonConstraints.push(new JsonConstraint(keyword, bound, 0))
+    return
+  }
+  if (keyword === JSON_KEYWORD_PATTERN || keyword === JSON_KEYWORD_FORMAT) {
+    if (!jsonIsStringLiteral(value)) {
+      jsonConstraintValue(ctx, info, value, field.name, name, "it is not a string literal")
+      return
+    }
+    const text = jsonStringLiteral(value)
+    if (keyword === JSON_KEYWORD_PATTERN) {
+      const compiled = regexCompile(text, "")
+      if (compiled.isErr()) {
+        // The words after the reason are NL2890's.
+        ctx.error(
+          value,
+          `\`${info.name}.${JSON_OPTIONS}\` gives \`${field.name}\` a \`pattern\` that \`nish/regex\` refuses (${compiled.error}): ` +
+            "a pattern is compiled with the program, so it is one `regexCompile` accepts"
+        )
+        return
+      }
+      field.jsonConstraints.push(new JsonConstraint(keyword, text, 0))
+      return
+    }
+    const id = jsonFormatId(text)
+    if (id < 0) {
+      // The words after the format's name are NL2891's.
+      ctx.error(
+        value,
+        `\`${info.name}.${JSON_OPTIONS}\` gives \`${field.name}\` the \`format\` ${jsonQuote(text)}, which \`nish/json-format\` does not check: ` +
+          "a format is one of `date-time`, `date`, `time`, `duration`, `email`, `hostname`, `ipv4`, `ipv6`, `uuid`, " +
+          "`uri`, `uri-reference`, `iri`, `iri-reference`, `uri-template` and `regex`"
+      )
+      return
+    }
+    field.jsonConstraints.push(new JsonConstraint(keyword, text, id))
+    return
+  }
+  if (keyword === JSON_KEYWORD_ENUM || keyword === JSON_KEYWORD_CONST) {
+    const constraint = new JsonConstraint(keyword, "", 0)
+    if (keyword === JSON_KEYWORD_CONST) {
+      const text = jsonEnumText(ctx, info, value, field, holds, name)
+      if (text === null) {
+        return
+      }
+      constraint.values.push(text)
+    } else {
+      if (value.kind !== NodeKind.Array || value.children.length === 0) {
+        jsonConstraintValue(
+          ctx,
+          info,
+          value,
+          field.name,
+          name,
+          "it is not an array literal of one value or more"
+        )
+        return
+      }
+      for (const element of value.children) {
+        if (element.kind === NodeKind.Spread) {
+          jsonSpread(ctx, info, element, `'s \`constraints\``)
+          return
+        }
+        const text = jsonEnumText(ctx, info, element, field, holds, name)
+        if (text === null) {
+          return
+        }
+        constraint.values.push(text)
+      }
+    }
+    field.jsonConstraints.push(constraint)
+    return
+  }
+  if (keyword === JSON_KEYWORD_UNIQUE_ITEMS) {
+    if (value.kind === NodeKind.True) {
+      field.jsonConstraints.push(new JsonConstraint(keyword, "", 1))
+    } else if (value.kind !== NodeKind.False) {
+      jsonConstraintValue(ctx, info, value, field.name, name, "it is not `true` or `false`")
+    }
+    return
+  }
+  const count = jsonCountOf(value)
+  if (count < 0) {
+    jsonConstraintValue(ctx, info, value, field.name, name, "it is not a non-negative integer below 2^31")
+    return
+  }
+  field.jsonConstraints.push(new JsonConstraint(keyword, "", count))
+}
+
+/** The constraint `keyword` of `field`, or `null`. */
+export const jsonConstraintOf = (field: FieldInfo, keyword: i32): JsonConstraint | null => {
+  for (const c of field.jsonConstraints) {
+    if (c.keyword === keyword) {
+      return c
+    }
+  }
+  return null
+}
+
+/** The value of a bound's text, its `-` included, as an `f64`: close enough to order two bounds the checker accepted. */
+const jsonSignedValue = (text: string): f64 =>
+  text.charCodeAt(0) === 45 ? -numericLiteralValue(text.slice(1, text.length)) : numericLiteralValue(text)
+
+/** NL2889 when `field`'s lower bound `low` is above its upper bound `high`, so no value passes both. */
+const jsonCheckRange = (
+  ctx: CheckContext,
+  info: StructInfo,
+  node: Node,
+  field: FieldInfo,
+  low: i32,
+  high: i32,
+  lowName: string,
+  highName: string
+): void => {
+  const lo = jsonConstraintOf(field, low)
+  const hi = jsonConstraintOf(field, high)
+  if (lo === null || hi === null || ctx.errored) {
+    return
+  }
+  const above = lo.text.length > 0 ? jsonSignedValue(lo.text) > jsonSignedValue(hi.text) : lo.value > hi.value
+  if (above) {
+    // The words after the upper bound's name are NL2889's.
+    ctx.error(
+      node,
+      `\`${info.name}.${JSON_OPTIONS}\` gives \`${field.name}\` a \`${lowName}\` above its \`${highName}\`: ` +
+        "no value passes both, so every decoding that reads the field would fail"
+    )
+  }
+}
+
+/** `constraints: { field: { keyword: value, ... }, ... }`: what the decoder checks each field's value against. */
+const jsonReadConstraints = (ctx: CheckContext, info: StructInfo, value: Node): void => {
+  if (value.kind !== NodeKind.Object) {
+    jsonNotLiteral(ctx, info, value, "'s `constraints`")
+    return
+  }
+  const constrained = new StringSet()
+  for (const prop of value.children) {
+    if (ctx.errored) {
+      return
+    }
+    if (prop.kind === NodeKind.Spread) {
+      jsonSpread(ctx, info, prop, "'s `constraints`")
+      return
+    }
+    if (prop.kind !== NodeKind.Property || (prop.flags & FLAG_COMPUTED) !== 0 || prop.children.length === 0) {
+      continue
+    }
+    const field = jsonOptionField(ctx, info, prop, "constraints", prop.text)
+    if (field === null) {
+      return
+    }
+    if (!constrained.add(field.name)) {
+      jsonDuplicate(ctx, info, prop, `constrains \`${field.name}\` twice`)
+      return
+    }
+    const keywords = prop.children[0]
+    if (keywords.kind !== NodeKind.Object) {
+      jsonNotLiteral(ctx, info, keywords, `'s \`constraints\` for \`${field.name}\``)
+      return
+    }
+    const holds = jsonHoldsOf(ctx, field)
+    const given = new StringSet()
+    for (const kw of keywords.children) {
+      if (ctx.errored) {
+        return
+      }
+      if (kw.kind === NodeKind.Spread) {
+        jsonSpread(ctx, info, kw, "'s `constraints`")
+        return
+      }
+      if (kw.kind !== NodeKind.Property || (kw.flags & FLAG_COMPUTED) !== 0 || kw.children.length === 0) {
+        continue
+      }
+      if (!given.add(kw.text)) {
+        jsonDuplicate(ctx, info, kw, `gives \`${field.name}\` \`${kw.text}\` twice`)
+        return
+      }
+      jsonReadConstraint(ctx, info, field, holds, kw)
+    }
+    jsonCheckRange(ctx, info, prop, field, JSON_KEYWORD_MINIMUM, JSON_KEYWORD_MAXIMUM, "minimum", "maximum")
+    jsonCheckRange(
+      ctx,
+      info,
+      prop,
+      field,
+      JSON_KEYWORD_MIN_LENGTH,
+      JSON_KEYWORD_MAX_LENGTH,
+      "minLength",
+      "maxLength"
+    )
+    jsonCheckRange(
+      ctx,
+      info,
+      prop,
+      field,
+      JSON_KEYWORD_MIN_ITEMS,
+      JSON_KEYWORD_MAX_ITEMS,
+      "minItems",
+      "maxItems"
+    )
+    jsonCheckRange(
+      ctx,
+      info,
+      prop,
+      field,
+      JSON_KEYWORD_MIN_PROPERTIES,
+      JSON_KEYWORD_MAX_PROPERTIES,
+      "minProperties",
+      "maxProperties"
+    )
+  }
 }
 
 /**
@@ -975,12 +1664,13 @@ export const checkJsonOptions = (ctx: CheckContext, info: StructInfo): void => {
       option !== "unwrap" &&
       option !== "ref" &&
       option !== "rest" &&
-      option !== "unknown"
+      option !== "unknown" &&
+      option !== "constraints"
     ) {
       // The words after the option's name are NL2494's.
       ctx.error(
         prop,
-        `\`${info.name}.${JSON_OPTIONS}\` has no option \`${option}\`: typed JSON's options are \`rename\` and \`optional\`, and \`presence\`, \`tag\`, \`unwrap\`, \`ref\`, \`rest\` and \`unknown\``
+        `\`${info.name}.${JSON_OPTIONS}\` has no option \`${option}\`: typed JSON's options are \`rename\` and \`optional\`, and \`presence\`, \`tag\`, \`unwrap\`, \`ref\`, \`rest\`, \`unknown\` and \`constraints\``
       )
       return
     }
@@ -1000,6 +1690,9 @@ export const checkJsonOptions = (ctx: CheckContext, info: StructInfo): void => {
       jsonReadRef(ctx, info, prop)
     } else if (option === "rest") {
       jsonReadRest(ctx, info, prop.children[0])
+    } else if (option === "constraints") {
+      // Read in `checkJsonRests`, once an imported field type resolves.
+      info.jsonConstraintsNode = prop.children[0]
     } else if (option === "unknown") {
       if (jsonUnknownValue(prop.children[0]) === JSON_UNKNOWN_DECODER) {
         jsonUnknownMisuse(ctx, info, prop.children[0], 'is not `"ignore"` or `"error"`')

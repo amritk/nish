@@ -5424,6 +5424,7 @@ export const main = (): i32 => {
   | a field the object does not give | `JSON_DECODE_MISSING` (-24) | the object's `}` |
   | more keys, over every `Map` field of the decoding, than `d.maxMapKeys` (4,096 unless set) | `JSON_DECODE_MAP_LIMIT` (-25) | the first key past it |
   | a union's tag missing, not a string, or a string no variant writes | `JSON_DECODE_TAG` (-26) | the tag's value, or the object's `{` when it has none |
+  | a value one of its field's `constraints` refuses; `d.failedKeyword` names the keyword | `JSON_DECODE_CONSTRAINT` (-27) | the value, an array's `[` or a map's `{` |
   | text that is not JSON, or that crosses a `JsonLimits` limit | the tokenizer's `JSON_TOK_ERR_*` (-1 to -13) | the tokenizer's |
 
   Nothing an input holds panics: the recursion is the data's, so the
@@ -5508,7 +5509,7 @@ export const main = (): i32 => {
   | --- | --- | --- |
   | `static json` without `readonly` but with a type, `static readonly json` with a type annotation, or on a generic class | NL2492 | `json_reject_options_mutable_typed`, `json_reject_options_annotated`, `json_reject_options_generic`, and on a generic class nothing instantiates, `json_reject_options_generic_unused` |
   | options, `rename`, a key or an `optional` entry not written as the literal it must be: a module constant, an array for the object, a string for `optional`'s array | NL2493 | `json_reject_options_alias`, `json_reject_options_alias_whole`, `json_reject_options_not_object`, `json_reject_options_optional_not_array` |
-  | an option other than `rename`, `optional`, `presence`, `tag`, `unwrap`, `ref`, `rest` and `unknown` | NL2494 | `json_reject_options_unknown` |
+  | an option other than `rename`, `optional`, `presence`, `tag`, `unwrap`, `ref`, `rest`, `unknown` and `constraints` | NL2494 | `json_reject_options_unknown` |
   | an `unwrap` that is not a string literal naming the one field the class has besides its tag, or one given with another option | NL2863 | `json_reject_unwrap_misuse` |
   | a name that is not one of the class's fields | NL2495 | `json_reject_options_misspelt_rename`, `json_reject_options_misspelt_optional` |
   | a rename to a value that is not a string | NL2496 | `json_reject_options_rename_number` |
@@ -5517,6 +5518,13 @@ export const main = (): i32 => {
   | an optional field with no initializer whose constructor assigns it more than once, under a condition, or a value that is not `[]`, `new Map()` or `new C()` with no arguments, or whose constructor does more than assign defaults | NL2883 | `tests/link/json_reject_default_value`, `tests/link/json_reject_default_twice`, `tests/link/json_reject_default_conditional`, `tests/link/json_reject_default_ctor_extra` |
   | an optional field's `new C()` default whose class takes constructor arguments or does more than assign defaults in its constructor | NL2884 | `tests/link/json_reject_default_ctor_args`, `tests/link/json_reject_default_nested_extra` |
   | `unknown` that is not `"ignore"` or `"error"`, or given with `rest` | NL2885 | `tests/link/json_reject_unknown_value`, `tests/link/json_reject_unknown_rest` |
+  | a `constraints` keyword that is not one of the sixteen JSON Schema keywords typed JSON checks | NL2886 | `tests/link/json_reject_constraint_keyword` |
+  | a keyword on a field whose type it does not apply to, `minLength` on an `i32` say | NL2887 | `tests/link/json_reject_constraint_type` |
+  | a keyword's value not the literal it takes: a bound the field's type does not hold exactly, a negative length or count, a `multipleOf` that is not positive | NL2888 | `tests/link/json_reject_constraint_value` |
+  | a low bound above its high bound, `minLength` above `maxLength` say, so no value passes | NL2889 | `tests/link/json_reject_constraint_range` |
+  | a `pattern` that `nish/regex` does not compile | NL2890 | `tests/link/json_reject_constraint_pattern` |
+  | a `format` that `nish/json-format` does not check | NL2891 | `tests/link/json_reject_constraint_format` |
+  | an `enum` or `const` value that is not a literal of the field's type | NL2892 | `tests/link/json_reject_constraint_enum` |
   | a rename to a key that is not valid UTF-8, a lone surrogate such as `"\ud800"` included, which no input could give | NL2499 | `json_reject_options_surrogate` |
   | `presence` or one of its entries not written as an object literal of string literals | NL2493 | `json_reject_presence_not_object`, `json_reject_presence_not_literal` |
   | `presence` naming a field, or a presence field, the class does not declare | NL2495 | `json_reject_presence_misspelt_field`, `json_reject_presence_misspelt_flag` |
@@ -5647,6 +5655,43 @@ export const main = (): i32 => {
   and one with it follows its own (`tests/link/json_optional_default`,
   "ignore: a nested class keeps its own policy"). A class with `rest` keeps
   every unknown key, so the two together are NL2885, as is any other value.
+- **`constraints` checks a value as it is read.** One map per class names a
+  field's JSON Schema keywords, and decoding checks each straight after the
+  field's value is read:
+
+  ```typescript
+  class Person {
+    static readonly json = {
+      constraints: { age: { minimum: 0, maximum: 150 }, name: { minLength: 1, pattern: "^[a-z]+$" } },
+    };
+    age: i32 = 0;
+    name: string = "";
+  }
+  ```
+
+  The bounds (`minimum`, `maximum`, `exclusiveMinimum`, `exclusiveMaximum`)
+  and `multipleOf` apply to an integer, an `f64` or a `JsonNumber`;
+  `minLength`, `maxLength`, `pattern` and `format` to a string; `enum` and
+  `const` to a string or an integer; `minItems` and `maxItems` to an array,
+  and `uniqueItems` to an array of integers, strings or booleans;
+  `minProperties` and `maxProperties` to a `Map`. A value that fails one is
+  `JSON_DECODE_CONSTRAINT`, with `errorAt` at the value (an array's `[`, a
+  map's `{`) and `d.failedKeyword` set to the keyword's `JSON_KEYWORD_*`
+  constant, `JSON_KEYWORD_MINIMUM` (1) to `JSON_KEYWORD_MAX_PROPERTIES` (16);
+  the first failure wins, as every decode error's does. An integer bound is an
+  `icmp`, and an `i64` or `u64` bound stops at 2^63 - 1. An `f64` bound fails
+  unless the ordered comparison holds (`fcmp ult` for a minimum, `fcmp ugt`
+  for a maximum), so `NaN` fails every bound. A `JsonNumber`'s bounds and
+  `multipleOf` on an `f64` or a `JsonNumber` are decided exactly on the
+  number's text (an integer's is a remainder),
+  and a number too long to decide fails. A length counts code points. A
+  pattern is compiled once per decoder, on its first use, and matched in time
+  linear in the string; a format is `nish/json-format`'s check. A `null` in a
+  `| null` field is not checked, and encoding checks nothing. Every keyword
+  and value is checked where the class is declared (NL2886 to NL2892, in the
+  table above), and a class without `constraints` compiles to the decoder it
+  did before (`tests/link/json_constraints`, whose `Plain` decoder holds no
+  check).
 - **A `JsonNumber` is a number's text.** `JsonNumber`, from `nish/json-typed`,
   holds a number as the bytes it was written in, so a field of it decodes and
   encodes any number byte for byte: an integer wider than a `u64`, a fraction

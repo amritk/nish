@@ -4886,6 +4886,11 @@ export class Parser {
         this.advance()
       } else if ((this.at(TOK_STRING) || this.at(TOK_NUMBER)) && this.peek() === TOK_COLON) {
         key = this.parseMemberNameNode()
+      } else if (this.at(TOK_CONST) && this.peek() === TOK_COLON) {
+        // `{ const: 2 }`, as a JSON Schema keyword in a class's `json`
+        // `constraints` spells it: TypeScript takes a reserved word as a key.
+        property.text = "const"
+        this.advance()
       } else {
         this.report("an object literal key must be a plain identifier", this.start, this.end)
         this.advance()

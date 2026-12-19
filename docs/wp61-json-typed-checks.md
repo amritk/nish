@@ -44,7 +44,7 @@ The owner has decided the following, and this note does not reopen it:
 ## 1. The problem
 
 A Nish program that receives JSON from a peer writes a class and calls
-`jsonDecode` (`std/json-typed.ts:1626`). The decoder the compiler writes for
+`jsonDecode` (`std/json-typed.ts:2032`). The decoder the compiler writes for
 it checks the *shape*:
 
 - every key names a field (`JSON_DECODE_UNKNOWN`, `:419`);
@@ -72,7 +72,7 @@ value, and a TypeScript program checks or coerces it by hand or with a
 validator, which is a second walk over the tree. Nish's strict decode refuses
 `{"id":"7"}` for `id: i32`: `d.i32()` reads the token, finds a string, and
 fails with `JSON_DECODE_TYPE` at byte 6, the string's first byte. The read is
-`integer` (`std/json-typed.ts:1077`), which calls `wrongType` (`:673`), which
+`integer` (`std/json-typed.ts:1483`), which calls `wrongType` (`:673`), which
 fails at `this.tok.tokStart`. That stays the default.
 
 ## 2. What exists today
@@ -111,7 +111,7 @@ fails at `this.tok.tokStart`. That stays the default.
 **The checker half**, `src/json-typed.ts`:
 
 - `checkJsonOptions` (`:507`) reads the `static readonly json` literal. Its
-  whitelist is one line, `src/json-typed.ts:542`: `option !== "rename" &&
+  whitelist is one line, `src/json-typed.ts:547`: `option !== "rename" &&
   option !== "optional" && option !== "presence" && option !== "tag"`.
   Anything else is NL2494.
 - Each option has its own reader: `jsonReadRename` (`:267`),
@@ -159,7 +159,7 @@ same fact, and the same per-field `seen` flags and after-the-loop block that
 | `nish/json-number` | exact decimal comparison and `multipleOf`, never through `f64` | `jsonNumberCompare`, `std/json-number.ts:295`; `jsonNumberMultipleOf`, `:445` |
 | `nish/regex` | a compiled regex that never backtracks | `regexCompile`, `std/regex.ts:4940`; `test`, `:4626` |
 
-`JsonNumber` (`std/json-typed.ts:467`) already keeps a number's text exactly.
+`JsonNumber` (`std/json-typed.ts:496`) already keeps a number's text exactly.
 
 ## 3. The decision
 
@@ -220,7 +220,7 @@ Why the class literal:
 
 `constraints` maps a field name to an object of keywords.
 
-- **Checker.** `checkJsonOptions` (`src/json-typed.ts:507`) admits it in the
+- **Checker.** `checkJsonOptions` (`src/json-typed.ts:512`) admits it in the
   whitelist at `:542` and reads it in a new `jsonReadConstraints`, beside
   `jsonReadRename` (`:267`).
 - **Values.** Every value is a literal:
@@ -241,7 +241,7 @@ Why the class literal:
 | `minLength`, `maxLength` | `string` | the length in code points, as JSON Schema counts it: the bytes that are not UTF-8 continuation bytes |
 | `pattern` | `string` | the module's compiled `Regex`, `test` |
 | `format` | `string` | `jsonFormatCheck(id, s)`, with `id` folded to a constant at build time |
-| `enum`, `const` | `string`, `i32`, `i64` | a `switch`: on length and then bytes for strings, as key dispatch is (`emitJsonDispatch`, `src/emit-json.ts:858`); on value for integers |
+| `enum`, `const` | `string`, `i32`, `i64` | a `switch`: on length and then bytes for strings, as key dispatch is (`emitJsonDispatch`, `src/emit-json.ts:877`); on value for integers |
 | `minItems`, `maxItems` | arrays | the decoded array's length |
 | `uniqueItems` | arrays of integers, strings, booleans | a `Set` over the elements as they are read |
 | `minProperties`, `maxProperties` | `Map<string, V>` | the map's size |
@@ -264,7 +264,7 @@ check, written after the decode as today.
 
 ### 4.2 Where the check goes, and the strict error
 
-For a field with constraints, `emitJsonDecodeValue` (`src/emit-json.ts:1054`)
+For a field with constraints, `emitJsonDecodeValue` (`src/emit-json.ts:1073`)
 writes the read as today and then the checks, in the order of the table. Each
 check branches to one block. In strict mode that block calls a new
 `@internal` method:
@@ -274,7 +274,7 @@ check branches to one block. In strict mode that block calls a new
 constraintFailed(keyword: i32): void
 ```
 
-This is the twin of `wrongType` (`std/json-typed.ts:673`). It records
+This is the twin of `wrongType` (`std/json-typed.ts:741`). It records
 `JSON_DECODE_CONSTRAINT = -27` at `tok.tokStart` through the same sticky
 `fail`, so a program that checks `d.failed` needs no change.
 
@@ -366,7 +366,7 @@ no variant is the obvious default.
   class. Its own fields then convert and default by the rules below.
 
 **The top-level union entry never fails either.** `jsonDecodeUnion(d, prev)`
-(`std/json-typed.ts:1647`) is in coercion mode when the union's variants are
+(`std/json-typed.ts:2053`) is in coercion mode when the union's variants are
 coerce classes. A union mixing coerce and strict variants is refused, by the
 transitivity rule above. It answers as follows:
 
@@ -398,7 +398,7 @@ object it concerns:
 
 - a conversion inside the read;
 - a field's default in the existing after-the-loop block, where a missing
-  `optional` field takes its initializer today (`src/emit-json.ts:1005`);
+  `optional` field takes its initializer today (`src/emit-json.ts:1024`);
 - a constraint's default straight after the check.
 
 Nothing reads the document twice or walks the decoded object.
@@ -508,7 +508,7 @@ written back as `7`.
 In coercion mode, a field takes its default (§5.4) when any of these happens:
 
 1. **The value has no conversion.** The value is stepped over with the same
-   `skipValue` that `unknownField` uses (`std/json-typed.ts:852`). Its cost is
+   `skipValue` that `unknownField` uses (`std/json-typed.ts:928`). Its cost is
    bounded by the same limits.
 2. **Out of range.** A number, or a converted string, is out of the field's
    range: `RANGE` in strict mode.
@@ -616,11 +616,11 @@ A new diagnostic covers each of these:
 **Inside the decode, `failed` is still the stop.** Today every read is
 bounded by one sticky field:
 
-- `fail` records a code only while `failed` is `OK` (`std/json-typed.ts:659`);
+- `fail` records a code only while `failed` is `OK` (`std/json-typed.ts:727`);
 - `take` returns at once once `failed` is not `OK` (`:683`), and so does
   every read built on it;
 - the generated code branches on `failed` through `jsonDecoderOk`
-  (`src/emit-json.ts:390`), for example in `emitJsonEnumCheck` (`:1040`).
+  (`src/emit-json.ts:409`), for example in `emitJsonEnumCheck` (`:1040`).
 
 Coercion mode keeps that machinery exactly and changes only what reaches it:
 
@@ -829,7 +829,7 @@ simdjson, yyjson, RapidJSON, serde and Go over twitter, citm and canada:
 - **Reuse.**
   - Strict mode: a decode that fails a constraint leaves the object as a
     failed decode does today: it "leaves what it read" (the header,
-    `std/json-typed.ts:312`).
+    `std/json-typed.ts:322`).
   - Coercion mode: no field keeps a value from an earlier decode. Every field
     is either read or defaulted, which is stronger than today's `optional`
     alone.
@@ -944,9 +944,9 @@ The repair log's default (§5.6) is not a question: the measurement decides it.
   and the tokenizer codes it can surface, and what `errorAt` points at for
   each. It also covers coercion mode: which codes can appear in `reason`
   after an `OK`. Today the table lives only in the module header
-  (`std/json-typed.ts:314` to `:335`).
+  (`std/json-typed.ts:324` to `:335`).
 - **The encode helpers.** A note in the reference says that
-  `jsonEncodeI32Array` (`std/json-typed.ts:1730`) and its kin,
+  `jsonEncodeI32Array` (`std/json-typed.ts:2136`) and its kin,
   `jsonEncodeStringOrNull`, `jsonEncodeU64` and `jsonEncodeNumber` are the
   helpers the generated encoder calls, not an API a program is meant to call.
 - **The header's count.** The header says a class has "three" options
@@ -995,6 +995,35 @@ when it lands. A stage that adds a construct follows
 
 **Exit:** every keyword of §4.1 is checked in the one pass, at the value's
 offset, and unconstrained IR is unmoved.
+
+**As built (#1880).** S1 landed with these departures from the sections
+above, each the smaller change:
+
+- **The pattern cache is the decoder's, not the module's** (§4.4). `std/`
+  has no module globals, and one `Regex` shared by every decoder would race
+  under `par_json_decode`, where each task decodes on its own. Each
+  `JsonDecoder` holds a `Map<string, Regex> | null` it creates on the first
+  `pattern` it checks and fills one entry per distinct pattern;
+  `docs/security/json.md` JSON-25 records the cost.
+- **The decoder's layout grows** by that map and `failedKeyword`, so every
+  typed-JSON program's IR moves in its `%struct.JsonDecoder`, its allocation
+  size and its `declare` list (the cost §6 accepts). No decode body moves:
+  an unconstrained field emits no check, which
+  `tests/link/json_constraints`'s `Plain` decoder pins in `main.ll`.
+- **`uniqueItems` checks after the read** (§4.1 says "a Set over the
+  elements as they are read"): the decoded array goes to `uniqueString`,
+  `uniqueBoolean` or the integer `unique*` method. Like every array and map
+  check it reports at the value's `[` or `{`, not at the repeated element.
+- **An integer bound on an `i64` or `u64` stops at 2^63-1**: the checker
+  reads a bound as an `i64`, so a `u64` bound above that is NL2888.
+- **`const` is accepted as an object key** by the parser, so `{ const: 3 }`
+  can be written.
+- **Constraints are read in `checkJsonRests`**, once imports are bound, not
+  while classes are collected: a field's `Map` or `JsonNumber` type is only
+  known then.
+- **One golden holds every family.** A class's decoder is emitted in the
+  module that decodes it, so `tests/link/json_constraints/main.ll` holds the
+  number, string, array and map decoders and the `Plain` zero-cost one.
 
 ### S2: coercion
 
