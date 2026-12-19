@@ -44,9 +44,10 @@ import { CheckContext } from "./context"
 import { StringBuilder, jsonQuote } from "./strings"
 import { withoutSeparators } from "./lexer"
 import { parseIntegerLiteral } from "./constants"
+import { JSON_CONSTRAINTS_SPECIFIER } from "./std-modules"
 import { regexCompile } from "nish/regex"
 import { jsonFormatId } from "nish/json-format"
-import { FLAG_COMPUTED, FLAG_DEFINITE, FLAG_OPTIONAL, FLAG_READONLY, Node, NodeKind } from "./nodes"
+import { FLAG_COMPUTED, FLAG_DEFINITE, FLAG_OPTIONAL, FLAG_READONLY, FLAG_STATIC, Node, NodeKind } from "./nodes"
 import { T_BOOL, T_F64, T_I32, T_I64, T_STRING, T_U32, T_U64, TypeTable } from "./types"
 
 /** A value that is one scalar: an integer, an `f64`, a `boolean` or a `string`. */
@@ -1568,6 +1569,95 @@ const jsonCheckRange = (
   }
 }
 
+/**
+ * The `nish/json-constraints` function that checks `keyword` on a field that
+ * holds `holds` (an array's elements `scalar`s), or "" for a check the decoder
+ * writes inline: an integer's or an `f64`'s bound, and `enum` and `const`.
+ */
+const jsonCheckName = (keyword: i32, holds: i32, scalar: i32): string => {
+  if (keyword === JSON_KEYWORD_MIN_LENGTH || keyword === JSON_KEYWORD_MAX_LENGTH) {
+    return "jsonCheckLength"
+  }
+  if (keyword >= JSON_KEYWORD_MIN_ITEMS && keyword <= JSON_KEYWORD_MAX_PROPERTIES && keyword !== JSON_KEYWORD_UNIQUE_ITEMS) {
+    return "jsonCheckCount"
+  }
+  if (keyword === JSON_KEYWORD_PATTERN) {
+    return "jsonCheckPattern"
+  }
+  if (keyword === JSON_KEYWORD_FORMAT) {
+    return "jsonCheckFormat"
+  }
+  if (keyword === JSON_KEYWORD_UNIQUE_ITEMS) {
+    if (scalar === T_STRING) {
+      return "jsonUniqueString"
+    }
+    if (scalar === T_BOOL) {
+      return "jsonUniqueBoolean"
+    }
+    if (scalar === T_I64) {
+      return "jsonUniqueI64"
+    }
+    if (scalar === T_U64) {
+      return "jsonUniqueU64"
+    }
+    return scalar === T_U32 ? "jsonUniqueU32" : "jsonUniqueI32"
+  }
+  if (keyword === JSON_KEYWORD_MULTIPLE_OF && (holds === JSON_HOLDS_NUMBER || holds === JSON_HOLDS_F64)) {
+    return "jsonCheckMultipleOf"
+  }
+  if (keyword <= JSON_KEYWORD_MULTIPLE_OF && holds === JSON_HOLDS_NUMBER) {
+    return "jsonCheckNumber"
+  }
+  return ""
+}
+
+/**
+ * Bind each of `field`'s constraints to the `nish/json-constraints` function
+ * that checks it, imported into the class's module by the checker's
+ * `importJsonConstraints`; the decoder that reads the field calls it.
+ */
+const jsonBindChecks = (ctx: CheckContext, field: FieldInfo, holds: i32): void => {
+  const f = jsonFieldOf(ctx.program, ctx.table, field)
+  const scalar = f === null ? T_I32 : f.scalar
+  for (const c of field.jsonConstraints) {
+    const name = jsonCheckName(c.keyword, holds, scalar)
+    if (name.length === 0) {
+      continue
+    }
+    for (const imp of ctx.program.imports) {
+      if (imp.specifier === JSON_CONSTRAINTS_SPECIFIER && imp.importedName === name) {
+        c.check = imp.sig
+      }
+    }
+  }
+}
+
+/**
+ * The node of the first `constraints` a class's `static readonly json` in
+ * `node` gives, or `null`: a syntax scan, so it can run before any class's
+ * members are collected, for the checker to import `nish/json-constraints`.
+ */
+export const jsonConstraintsAt = (node: Node): Node | null => {
+  if (node.kind === NodeKind.Field && (node.flags & FLAG_STATIC) !== 0 && node.children.length > 2) {
+    const literal = node.children[2]
+    if (node.children[0].text === JSON_OPTIONS && literal.kind === NodeKind.Object) {
+      for (const prop of literal.children) {
+        if (prop.kind === NodeKind.Property && prop.text === "constraints") {
+          return prop
+        }
+      }
+    }
+    return null
+  }
+  for (const child of node.children) {
+    const found = jsonConstraintsAt(child)
+    if (found !== null) {
+      return found
+    }
+  }
+  return null
+}
+
 /** `constraints: { field: { keyword: value, ... }, ... }`: what the decoder checks each field's value against. */
 const jsonReadConstraints = (ctx: CheckContext, info: StructInfo, value: Node): void => {
   if (value.kind !== NodeKind.Object) {
@@ -1624,6 +1714,7 @@ const jsonReadConstraints = (ctx: CheckContext, info: StructInfo, value: Node): 
       }
       jsonReadConstraint(ctx, info, field, holds, kw)
     }
+    jsonBindChecks(ctx, field, holds)
     jsonCheckRange(ctx, info, prop, field, JSON_KEYWORD_MINIMUM, JSON_KEYWORD_MAXIMUM, "minimum", "maximum")
     jsonCheckRange(
       ctx,
@@ -2803,6 +2894,33 @@ const jsonRouteNames = (
 }
 
 /**
+ * Adds to `out` the `nish/json-constraints` check of each constraint on a
+ * field `roots` reach, once each: they are functions of that module, not
+ * methods of the decoder, so the caller declares them as it does a helper.
+ */
+const jsonAddChecks = (
+  program: CheckedProgram,
+  table: TypeTable,
+  roots: StructInfo[],
+  out: FunctionSig[]
+): void => {
+  const seen = new Set<string>()
+  for (const f of jsonValues(program, table, roots)) {
+    const field = f.field
+    if (field === null) {
+      continue
+    }
+    for (const c of field.jsonConstraints) {
+      const check = c.check
+      if (check !== null && !seen.has(check.name)) {
+        seen.add(check.name)
+        out.push(check)
+      }
+    }
+  }
+}
+
+/**
  * Everything the code written for `sig` calls, besides its own functions and
  * the runtime's: the receiver's methods (`JsonDecoder`'s or `JsonWriter`'s)
  * and `nish/json-typed`'s helpers that it names, the methods of each `Map` it
@@ -2851,6 +2969,7 @@ export const jsonRouteCallees = (
     }
   }
   if (decode) {
+    jsonAddChecks(program, table, roots, out)
     for (const info of jsonMadeClasses(program, table, roots, union)) {
       const ctor = info.ctor
       if (ctor !== null) {

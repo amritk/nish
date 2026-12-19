@@ -683,8 +683,10 @@ is `JSON_DECODE_CONSTRAINT`, and `failedKeyword` names the keyword with
 its `JSON_KEYWORD_*` constant. An integer bound is an `icmp`; an `f64`
 bound fails unless the ordered test passes, so `NaN` fails every one; a
 `JsonNumber` and `multipleOf` on a fraction are compared exactly on the
-number's text. A length counts code points. A pattern is compiled once
-per decoder, on its first use, and tested in time linear in the string.
+number's text. A length counts code points. A pattern is compiled on
+each check and tested in time linear in the string. The checks are
+`nish/json-constraints`'s, linked only into a program with a class that
+declares `constraints`.
 A `null` in a `| null` field is not checked. Encoding checks nothing.
 
 </scalar-detail>
@@ -1360,8 +1362,10 @@ Reads a value's ref: the field a class's `ref: true` option
 ### JsonDecoder
 
 One decoding: a tokenizer over the input and the sticky error. Make one per
-connection and `reset` it per request. Besides what it decodes, it allocates
-for a `pattern` or `uniqueItems` constraint: the regex, its match, the set.
+connection and `reset` it per request. Besides what it decodes, a
+`pattern`, `uniqueItems` or `multipleOf` constraint allocates in
+`nish/json-constraints`: the regex and its match, the sorted copy, the
+number's text.
 
 ```ts
 class JsonDecoder

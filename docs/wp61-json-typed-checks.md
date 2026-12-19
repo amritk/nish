@@ -999,21 +999,26 @@ offset, and unconstrained IR is unmoved.
 **As built (#1880).** S1 landed with these departures from the sections
 above, each the smaller change:
 
-- **The pattern cache is the decoder's, not the module's** (§4.4). `std/`
-  has no module globals, and one `Regex` shared by every decoder would race
-  under `par_json_decode`, where each task decodes on its own. Each
-  `JsonDecoder` holds a `Map<string, Regex> | null` it creates on the first
-  `pattern` it checks and fills one entry per distinct pattern;
+- **The checks are a module of their own, `std/json-constraints.ts`, and a
+  pattern has no cache** (§4.4). The checker imports the module's functions
+  (`importJsonConstraints`) only into a module whose class gives
+  `constraints`, and the decoder calls them with itself as the first
+  argument, so a program with none links neither them nor the `nish/regex`,
+  `nish/json-format` and `nish/json-number` they reach. `std/` has no module
+  globals, and a cache on the decoder would pull `Regex` into every
+  typed-JSON program, so a `pattern` is compiled on each check;
   `docs/security/json.md` JSON-25 records the cost.
-- **The decoder's layout grows** by that map and `failedKeyword`, so every
-  typed-JSON program's IR moves in its `%struct.JsonDecoder`, its allocation
-  size and its `declare` list (the cost §6 accepts). No decode body moves:
-  an unconstrained field emits no check, which
-  `tests/link/json_constraints`'s `Plain` decoder pins in `main.ll`.
+- **The decoder's layout grows** by `failedKeyword` (one `i32`, owner
+  decision 2), and `nish/json-typed` gains `constraintFailed`, `valueAt`,
+  `tokenAt` and `tokenText`, so every typed-JSON program's IR moves in its
+  `%struct.JsonDecoder`, its allocation size and its `json-typed.ll` (the
+  cost §6 accepts). No decode body moves: an unconstrained field emits no
+  check, which `tests/link/json_constraints`'s `Plain` decoder pins in
+  `main.ll`.
 - **`uniqueItems` checks after the read** (§4.1 first said "a Set over the
   elements as they are read"; a sorted copy needs no hash key, which a
-  `wasm-host` link lacks): the decoded array goes to `uniqueString`,
-  `uniqueBoolean` or the integer `unique*` method. Like every array and map
+  `wasm-host` link lacks): the decoded array goes to `jsonUniqueString`,
+  `jsonUniqueBoolean` or the integer `jsonUnique*` function. Like every array and map
   check it reports at the value's `[` or `{`, not at the repeated element.
 - **An integer bound on an `i64` or `u64` stops at 2^63-1**: the checker
   reads a bound as an `i64`, so a `u64` bound above that is NL2896.

@@ -27172,6 +27172,7 @@ int main(void) {
             .map((file) => [file, fs.readFileSync(path.join(referenceDir, file), "utf8")])
           const run = spawnSync("node", ["web/compile.mjs", compilerWasm, `examples/${name}.ts`, "--target", target], {
             cwd: root,
+            maxBuffer: 64 * 1024 * 1024,
           })
           // One module prints bare; several print each under a `; ---- out/<file> ----` line.
           const parts = String(run.stdout).split(/^; ---- out\/(.*) ----\n/m)

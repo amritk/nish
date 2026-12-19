@@ -145,7 +145,7 @@ import {
 import { StringSet } from "./map"
 import { ARRAY_TYPE } from "./runtime"
 import { jsonQuote } from "./strings"
-import { T_BOOL, T_F64, T_I32, T_I64, T_STRING, T_U32, T_U64, T_VOID, UNION_TYPE, isUnsigned } from "./types"
+import { T_F64, T_I32, T_STRING, T_VOID, UNION_TYPE, isUnsigned } from "./types"
 import { numericConstant } from "./emit-ops"
 
 /** What one written function is for. */
@@ -1313,7 +1313,7 @@ const emitJsonDecodeField = (emitter: Emitter, part: JsonPart, f: JsonField, pla
     if (kw === JSON_KEYWORD_MIN_LENGTH || kw === JSON_KEYWORD_MAX_LENGTH) {
       if (!lengths) {
         lengths = true
-        jsonCallMethod(emitter, part.receiver, "checkLength", "%r", [
+        jsonCallCheck(emitter, part, c, [
           `i8* ${value}`,
           `i32 ${jsonCountBound(field, JSON_KEYWORD_MIN_LENGTH)}`,
           `i32 ${jsonCountBound(field, JSON_KEYWORD_MAX_LENGTH)}`,
@@ -1323,7 +1323,7 @@ const emitJsonDecodeField = (emitter: Emitter, part: JsonPart, f: JsonField, pla
       if (!counts) {
         counts = true
         const length = fn.emitValue(`trunc i64 ${loadLength(emitter, value)} to i32`)
-        emitJsonCheckCount(emitter, part, field, length, at, JSON_KEYWORD_MIN_ITEMS)
+        emitJsonCheckCount(emitter, part, c, field, length, at, JSON_KEYWORD_MIN_ITEMS)
       }
     } else if (kw === JSON_KEYWORD_MIN_PROPERTIES || kw === JSON_KEYWORD_MAX_PROPERTIES) {
       if (!counts) {
@@ -1331,6 +1331,7 @@ const emitJsonDecodeField = (emitter: Emitter, part: JsonPart, f: JsonField, pla
         emitJsonCheckCount(
           emitter,
           part,
+          c,
           field,
           jsonMapSize(emitter, f, value),
           at,
@@ -1338,14 +1339,14 @@ const emitJsonDecodeField = (emitter: Emitter, part: JsonPart, f: JsonField, pla
         )
       }
     } else if (kw === JSON_KEYWORD_PATTERN) {
-      jsonCallMethod(emitter, part.receiver, "checkPattern", "%r", [
+      jsonCallCheck(emitter, part, c, [
         `i8* ${value}`,
         `i8* ${emitter.stringConstant(c.text)}`,
       ])
     } else if (kw === JSON_KEYWORD_FORMAT) {
-      jsonCallMethod(emitter, part.receiver, "checkFormat", "%r", [`i8* ${value}`, `i32 ${c.value}`])
+      jsonCallCheck(emitter, part, c, [`i8* ${value}`, `i32 ${c.value}`])
     } else if (kw === JSON_KEYWORD_UNIQUE_ITEMS) {
-      jsonCallMethod(emitter, part.receiver, jsonUniqueMethod(f.scalar), "%r", [
+      jsonCallCheck(emitter, part, c, [
         `${ty} ${value}`,
         `i32 ${at}`,
       ])
@@ -1357,12 +1358,12 @@ const emitJsonDecodeField = (emitter: Emitter, part: JsonPart, f: JsonField, pla
       }
     } else if (kw === JSON_KEYWORD_MULTIPLE_OF && (f.kind === JSON_FIELD_CLASS || type === T_F64)) {
       // A `JsonNumber` or an `f64`: divided exactly on the decimal text.
-      jsonCallMethod(emitter, part.receiver, "checkMultipleOf", "%r", [
+      jsonCallCheck(emitter, part, c, [
         `i8* ${emitter.stringConstant(c.text)}`,
       ])
     } else if (f.kind === JSON_FIELD_CLASS) {
       // A `JsonNumber`: compared exactly on its text.
-      jsonCallMethod(emitter, part.receiver, "checkNumber", "%r", [
+      jsonCallCheck(emitter, part, c, [
         `${ty} ${value}`,
         `i8* ${emitter.stringConstant(c.text)}`,
         `i32 ${kw}`,
@@ -1410,21 +1411,22 @@ const jsonBoundBroken = (keyword: i32): string => {
   return keyword === JSON_KEYWORD_EXCLUSIVE_MINIMUM ? "le" : "ge"
 }
 
-/** The decoder's `unique*` method for an array of `scalar`s. */
-const jsonUniqueMethod = (scalar: i32): string => {
-  if (scalar === T_STRING) {
-    return "uniqueString"
+/**
+ * A call of `c`'s check from `nish/json-constraints` (`JsonConstraint.check`)
+ * on the decoder, with `args` after it. The checks live there, not on the
+ * decoder, so a program whose classes declare no `constraints` links none.
+ */
+const jsonCallCheck = (emitter: Emitter, part: JsonPart, c: JsonConstraint, args: string[]): void => {
+  const sig = c.check
+  if (sig === null) {
+    jsonFail(emitter, `keyword ${c.keyword} has no \`nish/json-constraints\` check`)
+    return
   }
-  if (scalar === T_BOOL) {
-    return "uniqueBoolean"
+  const operands: string[] = [`${jsonObjectType(part.receiver)} %r`]
+  for (const arg of args) {
+    operands.push(arg)
   }
-  if (scalar === T_I64) {
-    return "uniqueI64"
-  }
-  if (scalar === T_U64) {
-    return "uniqueU64"
-  }
-  return scalar === T_U32 ? "uniqueU32" : "uniqueI32"
+  jsonCallSig(emitter, sig, operands)
 }
 
 /** A map's `size` as an `i32`. */
@@ -1446,16 +1448,17 @@ const jsonMapSize = (emitter: Emitter, f: JsonField, map: string): string => {
   return emitter.fn.emitValue(`trunc ${ty} ${value} to i32`)
 }
 
-/** `checkCount` on an array's length or a map's size, with both of the field's bounds. */
+/** `jsonCheckCount` on an array's length or a map's size, with both of the field's bounds. */
 const emitJsonCheckCount = (
   emitter: Emitter,
   part: JsonPart,
+  c: JsonConstraint,
   field: FieldInfo,
   count: string,
   at: string,
   minKeyword: i32
 ): void => {
-  jsonCallMethod(emitter, part.receiver, "checkCount", "%r", [
+  jsonCallCheck(emitter, part, c, [
     `i32 ${count}`,
     `i32 ${jsonCountBound(field, minKeyword)}`,
     `i32 ${jsonCountBound(field, minKeyword + 1)}`,

@@ -16136,13 +16136,14 @@ export const main = (): i32 => {
   `multipleOf` on an `f64` or a `JsonNumber` are decided exactly on the
   number's text (an integer's is a remainder),
   and a number too long to decide fails. A length counts code points. A
-  pattern is compiled once per decoder, on its first use, and matched in time
-  linear in the string; a format is `nish/json-format`'s check. A `null` in a
+  pattern is compiled on each check and matched in time linear in the
+  string; a format is `nish/json-format`'s check. A `null` in a
   `| null` field is not checked, and encoding checks nothing. Every keyword
   and value is checked where the class is declared (NL2894 to NL2900, in the
   table above), and a class without `constraints` compiles to the decoder it
   did before (`tests/link/json_constraints`, whose `Plain` decoder holds no
-  check).
+  check). The checks are `nish/json-constraints`'s, which the compiler links
+  only into a program whose classes give `constraints`.
 - **A `JsonNumber` is a number's text.** `JsonNumber`, from `nish/json-typed`,
   holds a number as the bytes it was written in, so a field of it decodes and
   encodes any number byte for byte: an integer wider than a `u64`, a fraction

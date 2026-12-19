@@ -1168,12 +1168,18 @@ export class JsonConstraint {
   keyword: i32
   /** `format`'s id from `jsonFormatId`; the count for a length, item or property bound. */
   value: i32
+  /**
+   * The `nish/json-constraints` function the decoder calls to check it, bound
+   * in the class's module; `null` for a check the decoder writes inline.
+   */
+  check: FunctionSig | null
 
   constructor(keyword: i32, text: string, value: i32) {
     this.keyword = keyword
     this.text = text
     this.values = []
     this.value = value
+    this.check = null
   }
 }
 

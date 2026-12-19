@@ -1528,9 +1528,11 @@ keyword a field's type cannot take, a value of the wrong kind, a `minimum`
 above its `maximum` (and the same for the lengths, item and property counts), a pattern `nish/regex` cannot compile and a format
 `nish/json-format` does not know. A `NaN` fails every bound, a `null` in a
 `| null` field is not checked, and the first failure in the document is the
-one reported. A pattern is compiled once per decoder and matches in time
+one reported. A pattern is compiled on each check and matches in time
 linear in the string. Encoding checks nothing, and a field with no
-constraints gets no check.
+constraints gets no check: the checks live in `nish/json-constraints`, which
+is linked only into a program whose classes give `constraints`, and is never
+imported by hand.
 
 These calls need the compiler: under Node, where the types are erased, they end
 the program with an error. The rules in full are in

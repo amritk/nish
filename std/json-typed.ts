@@ -399,8 +399,10 @@
  * its `JSON_KEYWORD_*` constant. An integer bound is an `icmp`; an `f64`
  * bound fails unless the ordered test passes, so `NaN` fails every one; a
  * `JsonNumber` and `multipleOf` on a fraction are compared exactly on the
- * number's text. A length counts code points. A pattern is compiled once
- * per decoder, on its first use, and tested in time linear in the string.
+ * number's text. A length counts code points. A pattern is compiled on
+ * each check and tested in time linear in the string. The checks are
+ * `nish/json-constraints`'s, linked only into a program with a class that
+ * declares `constraints`.
  * A `null` in a `| null` field is not checked. Encoding checks nothing.
  *
  * **Errors are sticky codes**, as the tokenizer's and the writer's are. The
@@ -487,8 +489,6 @@
  * code is an `i32`, so the module is the same under `--number-mode f64`.
  */
 import { JsonWriter } from "nish/json"
-import { jsonFormatCheck } from "nish/json-format"
-import { jsonNumberCompare, jsonNumberMultipleOf } from "nish/json-number"
 import {
   JSON_TOK_ARRAY_BEGIN,
   JSON_TOK_ARRAY_END,
@@ -503,24 +503,6 @@ import {
   JsonLimits,
   JsonTokenizer,
 } from "nish/json-tokenizer"
-import { Regex, regexCompile } from "nish/regex"
-
-/**
- * Any total order on strings, for `uniqueString`'s sort: shorter first, then
- * by UTF-16 unit. Equal strings compare 0, which is all the check needs.
- */
-const jsonOrderStrings = (a: string, b: string): number => {
-  if (a.length !== b.length) {
-    return a.length - b.length
-  }
-  for (let i = 0; i < a.length && i < b.length; i++) {
-    const d = a.charCodeAt(i) - b.charCodeAt(i)
-    if (d !== 0) {
-      return d
-    }
-  }
-  return 0
-}
 
 /** Nothing has failed. */
 export const JSON_DECODE_OK: i32 = 0
@@ -857,8 +839,10 @@ export class JsonRaw {
 
 /**
  * One decoding: a tokenizer over the input and the sticky error. Make one per
- * connection and `reset` it per request. Besides what it decodes, it allocates
- * for a `pattern` or `uniqueItems` constraint: the regex, its match, the set.
+ * connection and `reset` it per request. Besides what it decodes, a
+ * `pattern`, `uniqueItems` or `multipleOf` constraint allocates in
+ * `nish/json-constraints`: the regex and its match, the sorted copy, the
+ * number's text.
  */
 export class JsonDecoder {
   /** The tokenizer over the input, under the caller's `JsonLimits`. */
@@ -889,14 +873,6 @@ export class JsonDecoder {
    * `reset` leaves it.
    */
   failedKeyword: i32 = 0
-  /**
-   * The `pattern`s this decoder has compiled, `patternRegexes[i]` for
-   * `patternTexts[i]`. Arrays, not a `Map<string, Regex>`: a string key's
-   * hash needs the runtime's seeded key, which a `wasm-host` link lacks, and
-   * a class names a handful of patterns at most.
-   */
-  private patternTexts: string[] = []
-  private patternRegexes: Regex[] = []
 
   /**
    * A decoder over `src[off, off + len)`, with no error and no map key taken.
@@ -999,284 +975,24 @@ export class JsonDecoder {
   }
 
   /**
-   * `minLength` and `maxLength` on the string just read: its length in code
-   * points, the bytes that are not UTF-8 continuation bytes, as JSON Schema
-   * counts it.
+   * The text of the current token, the bytes of the value a read just took,
+   * or `""` when there is none.
    *
-   * @param s The decoded string.
-   * @param min The `minLength`, or `-1` for none.
-   * @param max The `maxLength`, or `-1` for none.
+   * @returns The token's text.
    *
-   * @internal Called by name by the decoder the compiler writes for a
-   *   class's `constraints`, src/emit-json.ts.
+   * @internal Called by `nish/json-constraints`'s `jsonCheckMultipleOf`,
+   *   which the decoder the compiler writes for a class's `constraints`
+   *   calls.
    */
-  checkLength(s: string, min: i32, max: i32): void {
-    let points: i32 = 0
-    const n: i32 = toI32(s.length)
-    for (let i: i32 = 0; i < n; i += 1) {
-      if ((toI32(s.charCodeAt(i)) & 0xc0) !== 0x80) {
-        points += 1
-      }
-    }
-    if (min >= 0 && points < min) {
-      this.constraintFailed(JSON_KEYWORD_MIN_LENGTH, this.tok.tokStart)
-    } else if (max >= 0 && points > max) {
-      this.constraintFailed(JSON_KEYWORD_MAX_LENGTH, this.tok.tokStart)
-    }
-  }
-
-  /**
-   * `pattern` on the string just read.
-   *
-   * @param s The decoded string.
-   * @param pattern The `pattern`'s text, which the compiler checked compiles.
-   *
-   * @internal Called by name by the decoder the compiler writes for a
-   *   class's `constraints`, src/emit-json.ts.
-   */
-  checkPattern(s: string, pattern: string): void {
-    if (!this.matches(s, pattern)) {
-      this.constraintFailed(JSON_KEYWORD_PATTERN, this.tok.tokStart)
-    }
-  }
-
-  /**
-   * `format` on the string just read.
-   *
-   * @param s The decoded string.
-   * @param id The format's `JSON_FORMAT_*` id, which the compiler resolved.
-   *
-   * @internal Called by name by the decoder the compiler writes for a
-   *   class's `constraints`, src/emit-json.ts.
-   */
-  checkFormat(s: string, id: i32): void {
-    if (jsonFormatCheck(id, s) !== 1) {
-      this.constraintFailed(JSON_KEYWORD_FORMAT, this.tok.tokStart)
-    }
-  }
-
-  /**
-   * A bound on the `JsonNumber` just read, compared exactly on its text; a
-   * number `jsonNumberCompare` cannot compare fails the bound.
-   *
-   * @param n The decoded number.
-   * @param bound The bound's JSON number text.
-   * @param keyword `JSON_KEYWORD_MINIMUM`, `_MAXIMUM`, `_EXCLUSIVE_MINIMUM` or `_EXCLUSIVE_MAXIMUM`.
-   *
-   * @internal Called by name by the decoder the compiler writes for a
-   *   class's `constraints`, src/emit-json.ts.
-   */
-  checkNumber(n: JsonNumber, bound: string, keyword: i32): void {
-    const c: i32 = jsonNumberCompare(n.text(), bound)
-    let pass: boolean = false
-    if (c >= -1) {
-      if (keyword === JSON_KEYWORD_MINIMUM) {
-        pass = c >= 0
-      } else if (keyword === JSON_KEYWORD_MAXIMUM) {
-        pass = c <= 0
-      } else if (keyword === JSON_KEYWORD_EXCLUSIVE_MINIMUM) {
-        pass = c > 0
-      } else {
-        pass = c < 0
-      }
-    }
-    if (!pass) {
-      this.constraintFailed(keyword, this.tok.tokStart)
-    }
-  }
-
-  /**
-   * `multipleOf` on the number just read, `JsonNumber` or `f64`, exactly on
-   * the token's text; a number `jsonNumberMultipleOf` cannot decide fails.
-   *
-   * @param divisor The `multipleOf`'s JSON number text.
-   *
-   * @internal Called by name by the decoder the compiler writes for a
-   *   class's `constraints`, src/emit-json.ts.
-   */
-  checkMultipleOf(divisor: string): void {
+  tokenText(): string {
     const tok: JsonTokenizer = this.tok
     const src: u8[] = tok.src
     const start: i32 = tok.tokStart
     const end: i32 = tok.tokEnd
-    let pass: boolean = false
     if (start >= 0 && start <= end && end <= toI32(src.length)) {
-      pass = jsonNumberMultipleOf(String.fromBytes(src, start, end), divisor) === 1
+      return String.fromBytes(src, start, end)
     }
-    if (!pass) {
-      this.constraintFailed(JSON_KEYWORD_MULTIPLE_OF, start)
-    }
-  }
-
-  /**
-   * `minItems` and `maxItems` on an array just read, or `minProperties` and
-   * `maxProperties` on a map.
-   *
-   * @param count The array's length or the map's size.
-   * @param min The minimum, or `-1` for none.
-   * @param max The maximum, or `-1` for none.
-   * @param at The array's `[` or the map's `{`.
-   * @param minKeyword `JSON_KEYWORD_MIN_ITEMS` or `JSON_KEYWORD_MIN_PROPERTIES`; the maximum's is the next.
-   *
-   * @internal Called by name by the decoder the compiler writes for a
-   *   class's `constraints`, src/emit-json.ts.
-   */
-  checkCount(count: i32, min: i32, max: i32, at: i32, minKeyword: i32): void {
-    if (min >= 0 && count < min) {
-      this.constraintFailed(minKeyword, at)
-    } else if (max >= 0 && count > max) {
-      this.constraintFailed(
-        minKeyword === JSON_KEYWORD_MIN_ITEMS ? JSON_KEYWORD_MAX_ITEMS : JSON_KEYWORD_MAX_PROPERTIES,
-        at
-      )
-    }
-  }
-
-  /**
-   * `uniqueItems` on a `i32[]` just read.
-   *
-   * @param xs The decoded array.
-   * @param at The array's `[`.
-   *
-   * @internal Called by name by the decoder the compiler writes for a
-   *   class's `constraints`, src/emit-json.ts.
-   */
-  uniqueI32(xs: i32[], at: i32): void {
-    const ys: i32[] = xs.slice()
-    ys.sort((a, b) => (a < b ? -1 : 1))
-    for (let i = 1; i < ys.length; i++) {
-      if (ys[i] === ys[i - 1]) {
-        this.constraintFailed(JSON_KEYWORD_UNIQUE_ITEMS, at)
-        return
-      }
-    }
-  }
-
-  /**
-   * `uniqueItems` on a `u32[]` just read.
-   *
-   * @param xs The decoded array.
-   * @param at The array's `[`.
-   *
-   * @internal Called by name by the decoder the compiler writes for a
-   *   class's `constraints`, src/emit-json.ts.
-   */
-  uniqueU32(xs: u32[], at: i32): void {
-    const ys: u32[] = xs.slice()
-    ys.sort((a, b) => (a < b ? -1 : 1))
-    for (let i = 1; i < ys.length; i++) {
-      if (ys[i] === ys[i - 1]) {
-        this.constraintFailed(JSON_KEYWORD_UNIQUE_ITEMS, at)
-        return
-      }
-    }
-  }
-
-  /**
-   * `uniqueItems` on a `i64[]` just read.
-   *
-   * @param xs The decoded array.
-   * @param at The array's `[`.
-   *
-   * @internal Called by name by the decoder the compiler writes for a
-   *   class's `constraints`, src/emit-json.ts.
-   */
-  uniqueI64(xs: i64[], at: i32): void {
-    const ys: i64[] = xs.slice()
-    ys.sort((a, b) => (a < b ? -1 : 1))
-    for (let i = 1; i < ys.length; i++) {
-      if (ys[i] === ys[i - 1]) {
-        this.constraintFailed(JSON_KEYWORD_UNIQUE_ITEMS, at)
-        return
-      }
-    }
-  }
-
-  /**
-   * `uniqueItems` on a `u64[]` just read.
-   *
-   * @param xs The decoded array.
-   * @param at The array's `[`.
-   *
-   * @internal Called by name by the decoder the compiler writes for a
-   *   class's `constraints`, src/emit-json.ts.
-   */
-  uniqueU64(xs: u64[], at: i32): void {
-    const ys: u64[] = xs.slice()
-    ys.sort((a, b) => (a < b ? -1 : 1))
-    for (let i = 1; i < ys.length; i++) {
-      if (ys[i] === ys[i - 1]) {
-        this.constraintFailed(JSON_KEYWORD_UNIQUE_ITEMS, at)
-        return
-      }
-    }
-  }
-
-  /**
-   * `uniqueItems` on a `boolean[]` just read.
-   *
-   * @param xs The decoded array.
-   * @param at The array's `[`.
-   *
-   * @internal Called by name by the decoder the compiler writes for a
-   *   class's `constraints`, src/emit-json.ts.
-   */
-  uniqueBoolean(xs: boolean[], at: i32): void {
-    // Two booleans at most can differ.
-    if (xs.length > 2 || (xs.length === 2 && xs[0] === xs[1])) {
-      this.constraintFailed(JSON_KEYWORD_UNIQUE_ITEMS, at)
-    }
-  }
-
-  /**
-   * `uniqueItems` on a `string[]` just read.
-   *
-   * @param xs The decoded array.
-   * @param at The array's `[`.
-   *
-   * @internal Called by name by the decoder the compiler writes for a
-   *   class's `constraints`, src/emit-json.ts.
-   */
-  uniqueString(xs: string[], at: i32): void {
-    // A sorted copy, not a `Set`: a hashed key needs the runtime's seeded
-    // hash key, which a `wasm-host` link lacks; so do the other `unique*`.
-    const ys: string[] = xs.slice()
-    ys.sort(jsonOrderStrings)
-    for (let i = 1; i < ys.length; i++) {
-      if (ys[i] === ys[i - 1]) {
-        this.constraintFailed(JSON_KEYWORD_UNIQUE_ITEMS, at)
-        return
-      }
-    }
-  }
-
-  /**
-   * Whether `s` matches `pattern` anywhere, as JSON Schema's unanchored
-   * `pattern` does. The compiler checked the pattern compiles; it is
-   * compiled once per decoder.
-   *
-   * @param s The decoded string.
-   * @param pattern The `pattern`'s text.
-   * @returns `true` at a match.
-   *
-   * @internal Called by name by the decoder the compiler writes for a
-   *   class's `constraints`, src/emit-json.ts.
-   */
-  matches(s: string, pattern: string): boolean {
-    const texts: string[] = this.patternTexts
-    for (let i = 0; i < texts.length; i++) {
-      if (texts[i] === pattern && i < this.patternRegexes.length) {
-        return this.patternRegexes[i].test(s)
-      }
-    }
-    const compiled = regexCompile(pattern, "")
-    if (compiled.isErr()) {
-      return false
-    }
-    const re: Regex = compiled.value
-    texts.push(pattern)
-    this.patternRegexes.push(re)
-    return re.test(s)
+    return ""
   }
 
   /**
