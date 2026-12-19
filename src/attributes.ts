@@ -896,6 +896,12 @@ export class FunctionFacts {
    */
   writeVia: string
   /**
+   * WP93 S4: `writeSite` is a call through a closure (`callsClosure`), which
+   * is counted as a write because its captures are not followed: the message
+   * says so rather than that the body writes memory.
+   */
+  writeCallsClosure: boolean
+  /**
    * `nish:secret`: the first thing this body *itself* does that reaches the
    * world — a builtin that reads or writes a file, a process, the
    * environment, a socket, the clock, entropy or a stream, or a `panic`,
@@ -1168,6 +1174,7 @@ export class FunctionFacts {
     this.writesOutput = false
     this.writeSite = null
     this.writeVia = ""
+    this.writeCallsClosure = false
     this.worldVia = ""
     this.effect = EFFECT_NONE
     this.willReturn = true
@@ -4047,6 +4054,14 @@ class FactCollector {
       if (lifted !== null && lifted.capturesForCall) {
         this.noteCaptures(node, lifted)
       }
+      // WP93 S4: an arrow stored as a value carries a copy of each capture,
+      // and the reference may be stored or returned anywhere: each escapes.
+      const stored = program.nodeFnRefs[node.id]
+      if (stored !== null) {
+        for (const captured of stored.captures) {
+          this.noteCaptured(captured, null, "")
+        }
+      }
       return
     }
     if (
@@ -4081,6 +4096,18 @@ class FactCollector {
       if (callee !== null) {
         this.addCallee(callee, node)
         this.noteCall(node, callee)
+        if (callsClosure(this.table, callee)) {
+          // WP93 S4: a call through a closure runs a lifted arrow whose
+          // captures this walk cannot see, and they may be memory the caller
+          // holds: the call counts as a shared write past this function's
+          // parameters, so no task or parallel body makes one, directly
+          // (`closure_reject_spawn_call`) or through a helper it hands the
+          // closure to (`closure_reject_spawn_helper`).
+          if (!this.facts.sharedWrite) {
+            this.facts.writeCallsClosure = true
+          }
+          this.notePastWrite(node)
+        }
       }
       // WP32: `m.get(k)`, whose type is a maybe, is a `probe` and, when it
       // finds the key, that table's `valueAt` (`checkMapGet`).
@@ -7253,6 +7280,14 @@ const relaxEdge = (f: FunctionFacts, e: i32, g: FunctionFacts): boolean => {
   }
   return moved
 }
+
+/**
+ * WP93 S4: `callee` is the dispatcher a call through a closure was rewritten
+ * to (`shapeReferenceCalls`), which runs a lifted arrow whose captures the
+ * facts walk cannot see. The reference is its first argument.
+ */
+const callsClosure = (table: TypeTable, callee: FunctionSig): boolean =>
+  callee.dispatcher && callee.paramTypes.length > 0 && table.fnRefWidth(callee.paramTypes[0]) > 0
 
 /**
  * WP29 P1: calling `callee` from `f`, whose facts and runtime entry the caller

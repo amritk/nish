@@ -93,7 +93,11 @@ import {
 import {
   callbackEntry,
   callbackOf,
+  closureConstant,
+  closureSlotValue,
+  closureValue,
   countCallbacks,
+  DISPATCH_ENV,
   emitEmptyDispatcher,
   emitTagCheck,
   lowerWideDispatcher,
@@ -692,6 +696,13 @@ export class Emitter {
       const name = sig.paramNames[i]
       const type = sig.paramTypes[i]
       let attrs: string[] = []
+      if (sig.dispatcher && i === 0 && this.table.fnRefWidth(type) > 0) {
+        // WP93 S4: a closure's tag and environment arrive together; the tag
+        // is taken out below, and each arm reads its captures from the rest.
+        params.push(new IRParam(DISPATCH_ENV, this.llvm(type), attrs))
+        i = i + 1
+        continue
+      }
       if (optimize) {
         attrs = paramAttributes(this.table, name, type, facts, abi)
       }
@@ -805,6 +816,10 @@ export class Emitter {
     // `wipe` has a body only the emitter can write (`src/emit-secret.ts`).
     if (looped) {
       openAccumulation(this, sig) // issue #1582
+    }
+    if (sig.dispatcher && sig.paramTypes.length > 0 && this.table.fnRefWidth(sig.paramTypes[0]) > 0) {
+      const ty = this.llvm(sig.paramTypes[0])
+      this.fn.emit(`${paramValue(sig.paramNames[0])} = extractvalue ${ty} %${DISPATCH_ENV}, 0`)
     }
     if (sig.dispatcher && this.opts.profile === "debug" && sig.refMembers.length > 0) {
       emitTagCheck(this, sig) // WP51 §6
@@ -1873,6 +1888,10 @@ export class Emitter {
       case NodeKind.Null:
         // `null` of a `T | null` type: the pointer constant, or tag 0 of a
         // function reference, which names no function (WP51 stage 2).
+        // A closure reference is all zeroes, tag and environment (WP93 S4).
+        if (this.table.fnRefWidth(this.typeOf(expr)) > 0) {
+          return "zeroinitializer"
+        }
         return this.table.isFnRef(this.table.stripNull(this.typeOf(expr))) ? "0" : "null"
       case NodeKind.String:
         return this.stringConstant(expr.text)
@@ -1888,6 +1907,9 @@ export class Emitter {
           process.exit(
             internalErrorFor("emitter: an arrow in a value position names no function", this.opts.json)
           )
+        }
+        if (this.table.fnRefWidth(this.typeOf(expr)) > 0) {
+          return closureValue(this, this.typeOf(expr), lifted) // WP93 S4
         }
         return `${lifted.refTag}`
       }
@@ -1945,6 +1967,9 @@ export class Emitter {
     // WP51 §2.1: a function named in a value position is its tag.
     const named = this.program.nodeFnRefs[expr.id]
     if (named !== null) {
+      if (this.table.fnRefWidth(this.typeOf(expr)) > 0) {
+        return closureConstant(this, this.typeOf(expr), named.refTag) // WP93 S4
+      }
       return `${named.refTag}`
     }
     // `import { argv } from "nish:process"`: the same load as `process.argv`,
@@ -2542,6 +2567,9 @@ export class Emitter {
       }
       const ty = this.llvm(local.type)
       return this.fn.emitValue(`load ${ty}, ${ty}* ${this.slotOf(local)}${this.alignSuffix(local.type)}`)
+    }
+    if (caller !== null && caller.dispatcher && caller.refMembers.indexOf(arrow) >= 0) {
+      return closureSlotValue(this, caller.paramTypes[0], `%${DISPATCH_ENV}`, slot)
     }
     if (caller !== null && !caller.lifted) {
       const own = capturesOf(caller)

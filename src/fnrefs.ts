@@ -56,9 +56,15 @@ const guardReferenceMessage = (name: string): string =>
 export const zeroFilledReferenceMessage = (spelled: string): string =>
   `\`new Array<${spelled}>(n)\` would zero-fill with 0, which names no function; build it with \`[]\` and \`push\` instead`
 
-/** The refusal for an arrow in a value position that reads a name of the function it is written in. */
+/**
+ * The refusal for an arrow in a value position that reads a name around it
+ * where no closure can carry it: at module level, in a generic function or a method of a
+ * generic class, or as an `async` arrow.
+ */
 const capturingArrowMessage = (name: string): string =>
-  `this arrow captures \`${name}\`: a function reference names a top-level function and carries no environment`
+  `this arrow captures \`${name}\`: only an arrow written in the body of a function that is not generic and not a ` +
+  "method of a generic class carries what it captures; at module level, in a generic function or method, or as an " +
+  "`async` arrow, a function reference names a top-level function and carries no environment"
 
 /** The refusal for a method named as a value. */
 export const methodReferenceMessage = (shown: string): string =>
@@ -120,11 +126,18 @@ export const checkValueArrow = (ctx: CheckContext, arrow: Node, scope: Scope, wa
   const own = new StringSet()
   declaredNames(arrow, own)
   const captured = firstCapture(arrow, own, scope)
-  if (captured !== "") {
+  const current = ctx.current
+  // WP93 S4: an arrow written in a plain function's body may capture, and is
+  // stored as a closure (an arrow in an `async` function too); one at module
+  // level, in a generic function or method, or itself `async` still names a
+  // top-level function and carries nothing.
+  if (
+    captured !== "" &&
+    (current === null || current.instance !== null || (arrow.flags & FLAG_ASYNC) !== 0)
+  ) {
     refuseOnce(ctx, arrow, capturingArrowMessage(captured))
     return T_ERROR
   }
-  const current = ctx.current
   if (current === null) {
     refuseOnce(ctx, arrow, arrowElsewhereMessage())
     return T_ERROR
@@ -191,9 +204,79 @@ export const checkValueArrow = (ctx: CheckContext, arrow: Node, scope: Scope, wa
       return ctx.errorType(arrow, guardReferenceMessage(fn.sourceName))
     }
   }
+  const reference = referenceTypeOf(ctx.table, fn)
+  if (fn.captures.length > 0 && !closureFits(ctx, arrow, fn)) {
+    return T_ERROR
+  }
   ctx.program.nodeFnRefs[arrow.id] = fn
-  return referenceTypeOf(ctx.table, fn)
+  ctx.table.widenFnRef(reference, fn.captures.length)
+  return reference
 }
+
+/** WP93 S4: the most captures a closure carries, one 8-byte slot each. */
+const CLOSURE_SLOTS: i32 = 4
+
+/** Whether a value of LLVM type `llvm` fits one 8-byte closure slot. */
+const closureSlotFits = (llvm: string): boolean =>
+  llvm === "i1" ||
+  llvm === "i8" ||
+  llvm === "i16" ||
+  llvm === "i32" ||
+  llvm === "i64" ||
+  llvm === "float" ||
+  llvm === "double" ||
+  llvm.endsWith("*")
+
+/** The refusal for a closure with more captures than it has slots. */
+const closureWidthMessage = (count: i32): string =>
+  `This arrow captures ${count} values, and an arrow stored as a value carries at most four: its captures ` +
+  "travel inline with the reference, one 8-byte slot each, so that storing it allocates nothing; capture an " +
+  "object that holds the values instead"
+
+/**
+ * The refusal for `===` or `!==` on a closure type, whose values the tag alone
+ * does not tell apart.
+ */
+export const closureCompareMessage = (op: string, shown: string): string =>
+  `\`${op}\` cannot compare two \`${shown}\` values: an arrow stored as this type captures values, and ` +
+  "two references to one arrow with different captures are different functions; compare each with `null`, " +
+  "or compare the values the arrows read"
+
+/** The refusal for a capture no slot holds. */
+const closureSlotMessage = (name: string, shown: string): string =>
+  `The arrow reads \`${name}\`, which is \`${shown}\`, and an arrow stored as a value carries each capture ` +
+  "in one 8-byte slot, which holds a number, a `boolean`, a string, an array or an object and nothing wider; " +
+  "capture the object that holds it, or the field of it the arrow reads"
+
+/**
+ * Whether the closure `fn`, lifted from `arrow`, fits its slots: at most
+ * `CLOSURE_SLOTS` captures, each a value one slot holds. A function reference
+ * is refused too, as it may itself become a closure wider than a slot.
+ */
+const closureFits = (ctx: CheckContext, arrow: Node, fn: FunctionSig): boolean => {
+  if (fn.captures.length > CLOSURE_SLOTS) {
+    refuseOnce(ctx, arrow, closureWidthMessage(fn.captures.length))
+    return false
+  }
+  const first = fn.writtenArity()
+  let k = 0
+  while (k < fn.captures.length && slotHolds(ctx, fn.paramTypes[first + k])) {
+    k = k + 1
+  }
+  if (k < fn.captures.length) {
+    refuseOnce(
+      ctx,
+      arrow,
+      closureSlotMessage(fn.paramNames[first + k], ctx.table.typeName(fn.paramTypes[first + k]))
+    )
+    return false
+  }
+  return true
+}
+
+/** Whether one closure slot holds a capture of `type`: not a function reference, and no wider than 8 bytes. */
+const slotHolds = (ctx: CheckContext, type: i32): boolean =>
+  !ctx.table.isFnRef(ctx.table.stripNull(type)) && closureSlotFits(ctx.table.llvmType(type))
 
 /**
  * `name` in a value position, where it names a top-level function: the

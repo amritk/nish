@@ -401,6 +401,30 @@ const intrinsicName = (sig: FunctionSig): string => {
 }
 
 /**
+ * WP93 S4: the write `sharedWriteMessage` names is a call through a closure,
+ * made by `own` itself or by the callee chain `writeVia` follows to its site.
+ */
+const writeIsClosureCall = (facts: FactsTable, own: FunctionFacts): boolean => {
+  let f = own
+  let steps = 0
+  while (steps < 4096) {
+    if (f.writeSite !== null) {
+      return f.writeCallsClosure
+    }
+    if (f.writeVia.length === 0) {
+      return false
+    }
+    const next = facts.get(f.writeVia)
+    if (next === null) {
+      return false
+    }
+    f = next
+    steps = steps + 1
+  }
+  return false
+}
+
+/**
  * The body writes memory its caller could observe, which two threads running
  * it at once could both write. It names the first such write the fixpoint
  * found: the node, or the callee that carries it.
@@ -436,11 +460,14 @@ export const sharedWriteMessage = (
     result = instance.typeArgs[instance.typeArgs.length - 1]
   }
   const serial = serialRemedy(program, table, intrinsicName(sig), call, result)
+  const writes = writeIsClosureCall(facts, own)
+    ? `calls a closure${where}, whose captures the checker does not follow and counts as memory its caller can see`
+    : `writes memory its caller can see${where}`
   if (parallelRoleOf(sig) === PAR_SPAWN) {
-    return `\`${fn.sourceName}\` writes memory its caller can see${where}${TASK_WRITE_TAIL}${withSerial(TASK_WRITE_ADVICE, serial)}`
+    return `\`${fn.sourceName}\` ${writes}${TASK_WRITE_TAIL}${withSerial(TASK_WRITE_ADVICE, serial)}`
   }
   return (
-    `\`${fn.sourceName}\` writes memory its caller can see${where}, and \`${intrinsicName(sig)}\` runs it on several ` +
+    `\`${fn.sourceName}\` ${writes}, and \`${intrinsicName(sig)}\` runs it on several ` +
     "threads at once: a parallel body may read what its caller owns and write nothing but its result; " +
     withSerial("make it answer what it computes and do the write after the call", serial)
   )
@@ -1176,6 +1203,12 @@ export const CAPTURE_TASK: i32 = 3
  * code that allocates in it; the mode is its own so the refusal can say why.
  */
 export const CAPTURE_REGION: i32 = 4
+/**
+ * WP93 S4: an arrow stored as a value (a closure). It carries a copy of each
+ * capture, taken when the arrow is made, for as long as the value lives, so
+ * it may read what `CAPTURE_CALL` may and nothing a handle owns.
+ */
+export const CAPTURE_VALUE: i32 = 5
 
 /** Whether an arrow given for a parameter of mode `mode` may capture nothing at all. */
 export const capturesNothing = (mode: i32): boolean => mode === CAPTURE_NONE || mode === CAPTURE_REGION
@@ -1426,6 +1459,26 @@ export const callCaptureWriteMessage = (name: string, forEach: boolean): string 
     ? `; a \`forEach\` is a \`for...of\` loop, whose body may assign \`${name}\`, so write that loop instead`
     : "")
 
+/** The refusal for a `let` an arrow stored as a value reads. */
+export const valueLetCaptureMessage = (name: string): string =>
+  `The arrow reads \`${name}\`, a \`let\` of the function it is written in: an arrow stored as a value carries ` +
+  "a copy of what it captures, taken when the arrow is made, so it may read only a `const` or a parameter of " +
+  "that function, whose value no later assignment can make differ from the copy; bind the value to a `const` " +
+  `before the arrow, \`const ${name}Now = ${name}\`, and read \`${name}Now\` in the arrow`
+
+/** The refusal for an assignment to a name an arrow stored as a value captures. */
+export const valueCaptureWriteMessage = (name: string): string =>
+  `The arrow assigns to \`${name}\`, which belongs to the function it is written in: an arrow stored as a ` +
+  "value carries a copy of what it captures, taken when the arrow is made, so an assignment would change only " +
+  "its own copy; make the arrow answer the value and assign it where the arrow is called, or write through an " +
+  "object the function holds (`box.n = v`, `list.push(v)`)"
+
+/** The refusal for `this` in an arrow stored as a value. */
+export const valueThisCaptureMessage = (): string =>
+  "The arrow reads `this`: an arrow stored as a value may read the `const` locals and the parameters of the " +
+  "function it is written in, and `this` is neither; bind it, or what the arrow needs of it, to a `const` " +
+  "before the arrow (`const self = this`, `const k = this.k`)"
+
 /** The refusal for a function parameter of the function around an arrow, which the arrow calls or names. */
 export const functionParamCaptureMessage = (name: string): string =>
   `The arrow names \`${name}\`, a function parameter of the function it is written in: a function parameter ` +
@@ -1564,7 +1617,7 @@ const captureObstacle = (
   mode: i32
 ): string => {
   const task = mode === CAPTURE_TASK
-  const call = mode === CAPTURE_CALL
+  const call = mode === CAPTURE_CALL || mode === CAPTURE_VALUE
   const bare = table.stripNull(type)
   if (call && (bare === T_CPTR || table.isOpaque(bare))) {
     return "a foreign pointer is named only where the handle rules can follow it, never in an arrow"
@@ -1632,6 +1685,12 @@ export const captureTypeMessage = (
   }
   if (mode === CAPTURE_TASK) {
     return `The arrow reads \`${name}\`, which is \`${table.typeName(type)}\`, and a task cannot capture it: ${why}`
+  }
+  if (mode === CAPTURE_VALUE) {
+    return (
+      `The arrow reads \`${name}\`, which is \`${table.typeName(type)}\`, and an arrow stored as a value cannot ` +
+      `capture it: ${why}`
+    )
   }
   if (mode !== CAPTURE_PARALLEL) {
     return (
@@ -2863,9 +2922,43 @@ const voidTaskRemedy = (program: CheckedProgram, element: string, node: Node): s
   )
 }
 
-/** The argument of a task is a `Result` the ABI passes as its parts. */
-export const taskArgumentMessage = (table: TypeTable, sig: FunctionSig): string => {
+/**
+ * Whether a task's argument is, or holds, a closure (WP93 S4): NL2893 refuses
+ * it, and the shared write its body's call through that closure makes is the
+ * same mistake, so it is not reported again.
+ */
+export const taskArgumentHoldsClosure = (
+  program: CheckedProgram,
+  table: TypeTable,
+  sig: FunctionSig
+): boolean => {
   const arg = taskArgTypeOf(sig)
+  return arg >= 0 && closurePath(table, program, arg, "argument", new StringSet()).length > 0
+}
+
+/**
+ * The argument of a task is a `Result` the ABI passes as its parts, or a
+ * closure (WP93 S4), whose captures the sharing rules below do not follow,
+ * nor may it reach one through a field, an element or a `Map` value.
+ */
+export const taskArgumentMessage = (program: CheckedProgram, table: TypeTable, sig: FunctionSig): string => {
+  const arg = taskArgTypeOf(sig)
+  if (arg >= 0 && table.fnRefWidth(arg) > 0) {
+    return (
+      `The argument of \`spawn\` is \`${table.typeName(arg)}\`, which an arrow that captures values is stored as: ` +
+      "a task is handed its argument to read on another thread, and the rules that decide what a task may share " +
+      "do not follow a closure's captures; hand the task the captured values, or an object that holds them"
+    )
+  }
+  const path = arg >= 0 ? closurePath(table, program, arg, "argument", new StringSet()) : ""
+  if (path.length > 0) {
+    return (
+      `The argument of \`spawn\` holds \`${path}\`, which an arrow that captures values is stored as: ` +
+      "a task is handed its argument to read on another thread, and the rules that decide what a task may share " +
+      "and write do not follow a closure's captures; hand the task the captured values, or an object that holds " +
+      "them and no closure"
+    )
+  }
   if (arg < 0 || !table.resultByValue(arg)) {
     return ""
   }
@@ -2873,6 +2966,47 @@ export const taskArgumentMessage = (table: TypeTable, sig: FunctionSig): string 
     `The argument of \`spawn\` is \`${table.typeName(arg)}\`, which a task cannot be handed: ` +
     "a `Result` is passed as its parts rather than as one value, so hand the task the value it holds"
   )
+}
+
+/**
+ * The path from a value of `type`, named `root`, to a slot of a function type
+ * some closure is stored as (WP93 S4), through fields, elements (a `Map`'s
+ * values among them, a `Channel`'s queue not) and a `Result`'s arms, or "" when there is none. `seen`
+ * keeps a recursive class from being walked twice.
+ */
+const closurePath = (
+  table: TypeTable,
+  program: CheckedProgram,
+  type: i32,
+  root: string,
+  seen: StringSet
+): string => {
+  if (table.fnRefWidth(type) > 0) {
+    return root
+  }
+  const kind = table.kindOf(type)
+  if (kind === K_NULLABLE) {
+    return closurePath(table, program, table.refOf(type), root, seen)
+  }
+  if (kind === K_ARRAY) {
+    return closurePath(table, program, table.refOf(type), `${root}[i]`, seen)
+  }
+  if (kind === K_RESULT) {
+    const ok = closurePath(table, program, table.okOf(type), `${root}.value`, seen)
+    return ok.length > 0 ? ok : closurePath(table, program, table.errOf(type), `${root}.error`, seen)
+  }
+  const info = classLayoutOf(program, table, type)
+  // A `Channel`'s element type is NL2475's to refuse: its queue is not walked, so one mistake gets one error.
+  if (info === null || isChannelClass(info) || !seen.add(info.name)) {
+    return ""
+  }
+  for (const field of info.fields) {
+    const path = closurePath(table, program, field.type, `${root}.${field.name}`, seen)
+    if (path.length > 0) {
+      return path
+    }
+  }
+  return ""
 }
 
 /** Whether `program` loaded `nish/threads`, without which there is no scope to check. */

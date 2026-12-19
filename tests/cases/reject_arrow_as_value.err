@@ -1,1 +1,1 @@
-this arrow captures `k`: a function reference names a top-level function and carries no environment
+The arrow reads `k`, a `let` of the function it is written in
