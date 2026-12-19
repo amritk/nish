@@ -32564,6 +32564,30 @@ const DECLARED = [
     changelog: "one instantiation per reference set",
     why: "a function reference passed to a function-typed parameter instantiates the callee once per reference set as <callee>$fn.ref.<n>, taking the set's dispatcher value as a parameter, where the reference instantiated it once per call site through a forwarding arrow",
   })),
+  // WP28 C-lib: the `date` feature joins the dialect, and its UTC `Date` object compiles.
+  ...[
+    "compat_for_of_string",
+    "compat_for_of_string_fresh",
+    "compat_for_of_string_invalid",
+    "compat_nullish_narrowed",
+    "compat_nullish_never_missing",
+    "compat_optional_chain_element",
+    "compat_optional_params",
+    "compat_overloads",
+    "compat_string_switch",
+    "compat_string_switch_flow",
+  ].map((name) => ({
+    program: `tests/cases/${name}.ts`,
+    file: `${name}.ll`,
+    changelog: "a UTC Date object under the compatibility dialect's date feature",
+    why: 'the case is compiled under --compat, which turns on every feature, and the `!nish.compat` mark lists `date` after `overloads`, `!{..., !"overloads", !"date"}`, which the reference\'s mark does not',
+  })),
+  {
+    program: "tests/link/compat_date/main.ts",
+    file: "exit",
+    changelog: "a UTC Date object under the compatibility dialect's date feature",
+    why: "a case new in this change: its package.json turns on `date`, which binds `Date` to std/date.ts's class; the reference has no such feature and refuses `Date` as a type",
+  },
 ]
 
 /**
