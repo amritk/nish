@@ -4261,12 +4261,12 @@ function emitJsonEnumRead(emitter: Emitter, part: JsonPart, f: JsonField, member
 function emitJsonDecodeField(emitter: Emitter, part: JsonPart, f: JsonField, place: JsonPlace): void -> @emitJsonDecodeField
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via emitJsonDecodeValue
-  calls: Emitter.llvm Emitter.stringConstant IRFunction.emit IRFunction.emitValue IRFunction.newBlock IRFunction.placeBlock TypeTable.stripNull emitJsonCheckCount emitJsonCheckIntegerIn emitJsonCheckStringIn emitJsonDecodeValue emitJsonFailIf floatText isUnsigned jsonBranch jsonCallMethod jsonCountBound jsonDecoderOk jsonFloatBroken jsonIntegerBroken jsonIsArrayField jsonLoad jsonMapSize jsonUniqueMethod loadLength nish_str_concat nish_str_from_i32 numericLiteralValue
-  pointer emitter: size=456 writesThrough=true captured=false passedTo=emitJsonDecodeValue#0 jsonCallMethod#0 emitJsonDecodeValue#0 jsonBranch#0 jsonDecoderOk#0 jsonLoad#0 Emitter.llvm#0 jsonBranch#0 jsonCallMethod#0 loadLength#0 emitJsonCheckCount#0 emitJsonCheckCount#0 jsonMapSize#0 jsonCallMethod#0 Emitter.stringConstant#0 jsonCallMethod#0 jsonCallMethod#0 emitJsonCheckStringIn#0 emitJsonCheckIntegerIn#0 jsonCallMethod#0 Emitter.stringConstant#0 jsonCallMethod#0 Emitter.stringConstant#0 jsonCallMethod#0 Emitter.stringConstant#0 emitJsonFailIf#0 emitJsonFailIf#0 emitJsonFailIf#0
+  calls: Emitter.llvm Emitter.stringConstant IRFunction.emit IRFunction.emitValue IRFunction.newBlock IRFunction.placeBlock TypeTable.stripNull emitJsonCheckCount emitJsonCheckIntegerIn emitJsonCheckStringIn emitJsonDecodeValue emitJsonFailIf floatText isUnsigned jsonBoundBroken jsonBranch jsonCallMethod jsonCountBound jsonDecoderOk jsonIsArrayField jsonLoad jsonMapSize jsonUniqueMethod loadLength nish_str_concat nish_str_from_i32 numericLiteralValue
+  pointer emitter: size=456 writesThrough=true captured=false passedTo=emitJsonDecodeValue#0 jsonCallMethod#0 emitJsonDecodeValue#0 jsonBranch#0 jsonDecoderOk#0 jsonLoad#0 Emitter.llvm#0 jsonBranch#0 jsonCallMethod#0 loadLength#0 emitJsonCheckCount#0 emitJsonCheckCount#0 jsonMapSize#0 jsonCallMethod#0 Emitter.stringConstant#0 jsonCallMethod#0 jsonCallMethod#0 emitJsonCheckStringIn#0 emitJsonCheckIntegerIn#0 jsonCallMethod#0 Emitter.stringConstant#0 jsonCallMethod#0 Emitter.stringConstant#0 emitJsonFailIf#0 emitJsonFailIf#0 emitJsonFailIf#0
   pointer part: size=56 writesThrough=false captured=false passedTo=emitJsonDecodeValue#1 emitJsonDecodeValue#1 jsonDecoderOk#1 emitJsonCheckCount#1 emitJsonCheckCount#1 emitJsonCheckStringIn#1 emitJsonCheckIntegerIn#1 emitJsonFailIf#1 emitJsonFailIf#1 emitJsonFailIf#1
   pointer f: size=64 writesThrough=true captured=true passedTo=emitJsonDecodeValue#2 jsonIsArrayField#0 emitJsonDecodeValue#2 jsonMapSize#1
   pointer place: size=40 writesThrough=false captured=false passedTo=emitJsonDecodeValue#3 emitJsonDecodeValue#3 jsonLoad#1
-  stackSites=8 stackLocals=0
+  stackSites=7 stackLocals=0
   local +0:9 field: FieldInfo | null (const)
   callee +2:5 emitJsonDecodeValue -> @emitJsonDecodeValue
   local +5:9 fn: IRFunction (const)
@@ -4313,31 +4313,30 @@ function emitJsonDecodeField(emitter: Emitter, part: JsonPart, f: JsonField, pla
   callee +66:46 jsonUniqueMethod -> @jsonUniqueMethod
   callee +72:9 emitJsonCheckStringIn -> @emitJsonCheckStringIn
   callee +74:9 emitJsonCheckIntegerIn -> @emitJsonCheckIntegerIn
-  callee +79:9 jsonCallMethod -> @jsonCallMethod
-  callee +80:18 Emitter.stringConstant -> @Emitter.stringConstant
-  callee +83:9 jsonCallMethod -> @jsonCallMethod
-  callee +85:18 Emitter.stringConstant -> @Emitter.stringConstant
-  callee +91:9 jsonCallMethod -> @jsonCallMethod
-  callee +92:18 Emitter.stringConstant -> @Emitter.stringConstant
-  local +96:15 bound: string (const)
-  callee +96:23 floatText -> @floatText
-  callee +96:33 numericLiteralValue -> @numericLiteralValue
-  local +97:15 broken: string (const)
-  callee +97:24 IRFunction.emitValue -> @IRFunction.emitValue
-  callee +97:45 jsonFloatBroken -> @jsonFloatBroken
-  callee +98:9 emitJsonFailIf -> @emitJsonFailIf
-  local +101:13 rem: string (const)
-  callee +101:19 IRFunction.emitValue -> @IRFunction.emitValue
-  callee +101:35 isUnsigned -> @isUnsigned
-  callee +102:7 emitJsonFailIf -> @emitJsonFailIf
-  callee +102:37 IRFunction.emitValue -> @IRFunction.emitValue
-  local +104:13 broken: string (const)
-  callee +104:22 IRFunction.emitValue -> @IRFunction.emitValue
-  callee +104:43 jsonIntegerBroken -> @jsonIntegerBroken
-  callee +104:65 isUnsigned -> @isUnsigned
-  callee +105:7 emitJsonFailIf -> @emitJsonFailIf
-  callee +108:3 IRFunction.emit -> @IRFunction.emit
-  callee +109:3 IRFunction.placeBlock -> @IRFunction.placeBlock
+  callee +78:7 jsonCallMethod -> @jsonCallMethod
+  callee +79:16 Emitter.stringConstant -> @Emitter.stringConstant
+  callee +83:7 jsonCallMethod -> @jsonCallMethod
+  callee +85:16 Emitter.stringConstant -> @Emitter.stringConstant
+  local +90:13 bound: string (const)
+  callee +90:21 floatText -> @floatText
+  callee +90:31 numericLiteralValue -> @numericLiteralValue
+  local +91:13 broken: string (const)
+  callee +91:22 IRFunction.emitValue -> @IRFunction.emitValue
+  callee +91:44 jsonBoundBroken -> @jsonBoundBroken
+  callee +92:7 emitJsonFailIf -> @emitJsonFailIf
+  local +94:13 rem: string (const)
+  callee +94:19 IRFunction.emitValue -> @IRFunction.emitValue
+  callee +94:35 isUnsigned -> @isUnsigned
+  callee +95:7 emitJsonFailIf -> @emitJsonFailIf
+  callee +95:37 IRFunction.emitValue -> @IRFunction.emitValue
+  local +97:13 sign: string (const)
+  callee +97:20 isUnsigned -> @isUnsigned
+  local +98:13 broken: string (const)
+  callee +98:22 IRFunction.emitValue -> @IRFunction.emitValue
+  callee +98:50 jsonBoundBroken -> @jsonBoundBroken
+  callee +99:7 emitJsonFailIf -> @emitJsonFailIf
+  callee +102:3 IRFunction.emit -> @IRFunction.emit
+  callee +103:3 IRFunction.placeBlock -> @IRFunction.placeBlock
 function jsonIsArrayField(f: JsonField): boolean -> @jsonIsArrayField
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer f: size=64 writesThrough=false captured=false
@@ -4350,14 +4349,9 @@ function jsonCountBound(field: FieldInfo, keyword: i32): i32 -> @jsonCountBound
   stackSites=0 stackLocals=0
   local +0:9 c: JsonConstraint | null (const)
   callee +0:13 jsonConstraintOf -> @jsonConstraintOf
-function jsonFloatBroken(keyword: i32): string -> @jsonFloatBroken
+function jsonBoundBroken(keyword: i32): string -> @jsonBoundBroken
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0
-function jsonIntegerBroken(keyword: i32, unsigned: boolean): string -> @jsonIntegerBroken
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
-  calls: nish_str_concat
-  stackSites=0 stackLocals=0
-  local +0:9 sign: string (const)
 function jsonUniqueMethod(scalar: i32): string -> @jsonUniqueMethod
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0
