@@ -1,0 +1,1 @@
+schema: refused/items-on-string.json: #/properties/a/items: `items` on a `string` schema

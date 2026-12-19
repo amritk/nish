@@ -1,0 +1,1 @@
+schema: refused/structural-on-string.json: #/properties/a/properties: `properties` on a `string` schema

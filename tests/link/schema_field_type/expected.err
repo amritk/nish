@@ -1,0 +1,1 @@
+main.ts:8:8: error: Cannot assign string to u32 field `id`

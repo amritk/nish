@@ -1,0 +1,16 @@
+{
+  "type": "object",
+  "title": "\u2028",
+  "description": "\u2029 ",
+  "properties": {
+    "a": {
+      "type": "string",
+      "description": "first\u2028@deprecated",
+      "$comment": "hi\u2028export const P = 1",
+      "default": "x\u2029@readOnly",
+      "examples": ["e\u2028@see"],
+      "externalDocs": { "url": "u\u2028@since" },
+      "x-kind": "p\u2028@throws"
+    }
+  }
+}
