@@ -16,6 +16,63 @@ file per release, and each release's notes and downloads are on the
 
 ## [Unreleased]
 
+## [0.73.0] - 2026-12-19
+
+### Breaking changes
+
+- checker: Remove the twelve file builtin Result bridges ([#3460](https://github.com/amritk/nish/pull/3460))
+
+### Added
+
+- checker: Typed JSON optional fields take constructor defaults ([#3441](https://github.com/amritk/nish/pull/3441))
+- checker: Allow function-typed class fields in sidecar builds ([#3451](https://github.com/amritk/nish/pull/3451))
+- checker: Pass a field or element reference argument, read once at the call ([#3448](https://github.com/amritk/nish/pull/3448))
+- cli: WP62 S2 — nish schema for plain objects, tagged-union state ([#3454](https://github.com/amritk/nish/pull/3454))
+- cli: Reuse cached module objects in debug --link builds (WP21 S4) ([#3466](https://github.com/amritk/nish/pull/3466))
+- checker: A UTC Date object under the compatibility dialect's date feature ([#3452](https://github.com/amritk/nish/pull/3452))
+- checker: Store capturing arrows as inline-environment closures ([#3459](https://github.com/amritk/nish/pull/3459))
+- cli: WP62 S3 — nish schema follows $ref, $defs, maps, nullables, tagged unions and the allOf merge ([#3489](https://github.com/amritk/nish/pull/3489))
+- Add the playground page with editor, terminal, Run and Stop, diagnostics, examples and share links (WP98 S3) ([#3467](https://github.com/amritk/nish/pull/3467))
+
+### Fixed
+
+- runtime: ReopenCursorCode reopens a cursor without allocating ([#3461](https://github.com/amritk/nish/pull/3461))
+
+### Performance
+
+- codegen: Hold tagged-union state only in the union decoder ([#3440](https://github.com/amritk/nish/pull/3440))
+- runtime: Prefetch each completion's connection state on ring listeners ([#3455](https://github.com/amritk/nish/pull/3455))
+- bench: Interleaved headline harness, fresh JSON baseline and gap attribution ([#3453](https://github.com/amritk/nish/pull/3453))
+- runtime: Cheaper par partitioner for par-nbody ([#3462](https://github.com/amritk/nish/pull/3462))
+- codegen: Fib 5% faster than C and Rust native, overflow check kept ([#3458](https://github.com/amritk/nish/pull/3458))
+- interop: Call a C handle without an arena scope, and survey what c-import binds ([#3450](https://github.com/amritk/nish/pull/3450))
+- codegen: Hint Ok as the likely Result outcome, result 2.3x faster ([#3464](https://github.com/amritk/nish/pull/3464))
+
+### Documentation
+
+- plan: Plan typed JSON for whole OpenAPI documents ([#3439](https://github.com/amritk/nish/pull/3439))
+- Mark WP48, 32-bit references for linked classes, landed ([#3445](https://github.com/amritk/nish/pull/3445))
+- Measure YoWASP clang and wasm-ld on Nish's wasm32 IR for the playground (WP98 S1) ([#3446](https://github.com/amritk/nish/pull/3446))
+- Sweep the guide, AI.md and README for claims the compiler has outgrown ([#3456](https://github.com/amritk/nish/pull/3456))
+- bench: Re-record the headline tables and close the gaps note ([#3481](https://github.com/amritk/nish/pull/3481))
+- Narrow WP28 C2b to what strict mode now covers ([#3492](https://github.com/amritk/nish/pull/3492))
+
+### Tests
+
+- codegen: Add a signals-shaped closure acceptance program and its cost ([#3493](https://github.com/amritk/nish/pull/3493))
+
+### Build
+
+- Run playground programs from source to output in Node, held to nish --profile wasi (WP98 S2) ([#3449](https://github.com/amritk/nish/pull/3449))
+- Add a script and a manual workflow for our own WebAssembly-only LLVM (WP98 S6) ([#3447](https://github.com/amritk/nish/pull/3447))
+- deps-dev: Bump the npm group with 3 updates ([#3476](https://github.com/amritk/nish/pull/3476))
+
+### CI
+
+- Install tshark's local .debs offline on an apt cache hit ([#3475](https://github.com/amritk/nish/pull/3475))
+- Bump the actions group with 2 updates ([#3477](https://github.com/amritk/nish/pull/3477))
+
+
 ## [0.72.0] - 2026-12-18
 
 ### Added
@@ -3345,3 +3402,4 @@ file per release, and each release's notes and downloads are on the
 [0.70.0]: https://github.com/amritk/nish/releases/tag/v0.70.0
 [0.71.0]: https://github.com/amritk/nish/releases/tag/v0.71.0
 [0.72.0]: https://github.com/amritk/nish/releases/tag/v0.72.0
+[0.73.0]: https://github.com/amritk/nish/releases/tag/v0.73.0
