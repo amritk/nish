@@ -368,7 +368,7 @@ compares against that compiler instead.
 
 ## S4: inline-environment closures
 
-**Status: in progress** (issue [#2413](https://github.com/amritk/nish/issues/2413)).
+**Status: done** (issue [#2413](https://github.com/amritk/nish/issues/2413), PR [#3459](https://github.com/amritk/nish/pull/3459)).
 
 An arrow in a value position that reads only `const` locals and parameters of
 the function it is written in is a *closure*: a reference whose value carries
@@ -418,3 +418,10 @@ over it (`tests/cases/reject_closure_arena_outer_local`). The region rule
 needed no new branch: a closure's origin is unknown, and a function
 reference is not a scalar, so storing one into memory outside the region is
 already refused (`tests/cases/reject_closure_region_keep` pins it).
+
+### TypeScript output
+
+`--emit-ts` needs no new lowering: a stored closure is written as the arrow
+it was, and JavaScript's own closure carries the captures.
+`node tests/differential/emit-ts.js --only closure_` reports
+`closure_basic` and `closure_escape` agreeing with their native builds.
