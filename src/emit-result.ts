@@ -792,6 +792,7 @@ const emitDiscriminantTest = (emitter: Emitter, expr: Node, receiver: i32, posit
   // Ok is the expected outcome. The hint keeps SimplifyCFG from folding the
   // test's diamond into a select: a select on a loop-carried value becomes a
   // cmov chain that bounds the loop by its latency (docs/perf-gaps.md, result).
+  // Only isOk()/isErr() carry it; the other loadOk readers stay unhinted.
   emitter.declare("declare i1 @llvm.expect.i1(i1, i1)")
   return emitter.fn.emitValue(`call i1 @llvm.expect.i1(i1 ${test}, i1 ${positive ? "true" : "false"})`)
 }

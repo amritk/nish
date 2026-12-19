@@ -449,6 +449,9 @@ Every binary prints 15873. A-vs-A: `as compiled`, built twice, differs by
 | Rust -O3 | 233.6 ms | 1.2% | 2.64 |
 | Rust -O3 native | 88.5 ms | 2.5% | 1.00 |
 
+This is the variants run; the `--base` gate run below is a separate run of
+the shipped hint and records the same median, 101.2 ms, at a 6.5% spread.
+
 So the `cmov` chain is the cause: each change that takes it out of the loop
 takes 57% to 64% off the time. The Ok-expected hint lays the `Err` side,
 which this bench takes on almost every iteration, out of line: the x2
@@ -524,7 +527,9 @@ no `tune-cpu`, `target-cpu`, `-march`, `-mtune` or fast-math flag.
 
 **S3: the hint alone, every row.** `build/nish` with the Ok-expected hint
 against the base compiler, same CPU and core, `--no-regress`, 5 rounds
-(result 7):
+(result 7), bench code of commit 4d30a370. This gate run is separate from the
+variants run above, whose shipped-hint row also has a 101.2 ms median but an
+11.5% spread:
 
 | row | A-vs-A band | hint | base | ratio |
 | --- | ---: | ---: | ---: | ---: |
@@ -537,9 +542,18 @@ against the base compiler, same CPU and core, `--no-regress`, 5 rounds
 | vec3 | ±0.8% | 273.8 ms (4.3%) | 275.7 ms (3.3%) | 0.993 |
 
 sieve holds no `Result`, and its binary is byte-identical on both sides
-(`cmp`), so its row is the run's noise (both spreads above 20%), not the
+(`cmp` of the two `--profile speed` builds, one by this branch's `build/nish`
+at its head and one by the base compiler), so its row is the run's noise (both spreads above 20%), not the
 hint. The par rows are level (ratios 0.975 to 1.003, each inside its band)
 and json-fields is level (27.73 against 27.78 ns per object, band 0.5%).
+
+**Which tests carry the hint.** `emitDiscriminantTest` is the only site
+that adds it, so it reaches only the `isOk()` and `isErr()` tests. The other
+readers of the Ok flag do not pass through it and stay unhinted: `packObject`,
+`armsForObject`, `.ok`, `emitOrReturn` (`orReturn()`, the `?` propagation),
+`emitUnwrapOr` and `emitExpect`. An `unwrapOr` (or any of those) on a
+loop-carried `Result` can still fold to the `cmov` chain this section
+measures; none of them is timed.
 
 **Left open.** result runs at 101.2 ms with the hint against Rust native's
 89.0 ms in the same run (1.137): the `Err` side the hint lays out of line is
