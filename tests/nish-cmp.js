@@ -32564,6 +32564,19 @@ const DECLARED = [
     changelog: "one instantiation per reference set",
     why: "a function reference passed to a function-typed parameter instantiates the callee once per reference set as <callee>$fn.ref.<n>, taking the set's dispatcher value as a parameter, where the reference instantiated it once per call site through a forwarding arrow",
   })),
+  // #2791 (WP99 S0): a `declare function` answering an opaque class or a `declare class` pointer is no allocation site, so a function holding a C handle loses its arena scope.
+  ...[
+    ["tests/cases/ffi_handle_lent.ts", "ffi_handle_lent.ll"],
+    ["tests/cases/ffi_opaque_handle.ts", "ffi_opaque_handle.ll"],
+    ["bench/gfx-arena/main.ts", "gfx.ll"],
+    ["tests/link/export_declare_handle/main.ts", "lib.ll"],
+    ["tests/link/export_declare_header/main.ts", "meter.ll"],
+  ].map(([program, file]) => ({
+    program,
+    file,
+    changelog: "call a C handle without an arena scope",
+    why: "a call of a declare function whose result is an opaque class or a declare class pointer is C's memory, no allocation site, so a function holding one no longer marks and releases the arena around it and the module stops declaring nish_arena_mark and nish_arena_release",
+  })),
 ]
 
 /**
