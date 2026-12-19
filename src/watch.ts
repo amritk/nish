@@ -102,7 +102,7 @@ class Watch {
 }
 
 const stampOf = (path: string): f64 => {
-  const m = statMtimeSyncResult(path)
+  const m = statMtimeSync(path)
   return m.isOk() && m.value === m.value ? m.value : -1
 }
 
@@ -325,8 +325,8 @@ export const main = (): number => {
   }
   // The state file and the driver's pid file beside it: a Ctrl-C ends the
   // driver too, before it can remove them.
-  unlinkSyncResult(w.state).isOk()
-  unlinkSyncResult(w.state.slice(0, toI32(w.state.length) - 6)).isOk()
+  unlinkSync(w.state).isOk()
+  unlinkSync(w.state.slice(0, toI32(w.state.length) - 6)).isOk()
   return 128 + w.stop
 }
 `

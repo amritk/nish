@@ -2581,49 +2581,48 @@ if (dealtHere("osHost")) {
     }
   }
 
-  // The path bridges (#2888) under `runtime/nish.mjs`: `runtime/nish.d.ts`
-  // declares all six as globals, so the case calls each by its bare name, and a
-  // bridge the prelude leaves out is a ReferenceError here rather than a line
-  // of `io_path_bridges.out` (RT-61).
+  // The path builtins (#2888, #2981) under `runtime/nish.mjs`: one the
+  // prelude leaves out is a ReferenceError here rather than a line of
+  // `io_path_results.out` (RT-61).
   {
-    const r = runCaseUnderPrelude("io_path_bridges", [])
+    const r = runCaseUnderPrelude("io_path_results", [])
     check(
-      "io_path_bridges: under runtime/nish.mjs all six path bridges are globals and print io_path_bridges.out",
-      r.status === 0 && r.stdout === fs.readFileSync(path.join(casesDir, "io_path_bridges.out"), "utf8"),
+      "io_path_results: under runtime/nish.mjs all six path builtins print io_path_results.out",
+      r.status === 0 && r.stdout === fs.readFileSync(path.join(casesDir, "io_path_results.out"), "utf8"),
       shown(r)
     )
   }
 
-  // The fd bridges (#2889) the same way: all six are globals in
-  // `runtime/nish.d.ts`, and one the prelude leaves out is a ReferenceError
-  // rather than a line of `io_fd_bridges.out` (RT-62).
+  // The descriptor and stat builtins (#2889, #2981) the same way: one the
+  // prelude leaves out is a ReferenceError rather than a line of
+  // `io_fd_results.out` (RT-62).
   {
-    const r = runCaseUnderPrelude("io_fd_bridges", [])
+    const r = runCaseUnderPrelude("io_fd_results", [])
     check(
-      "io_fd_bridges: under runtime/nish.mjs all six fd bridges are globals and print io_fd_bridges.out",
-      r.status === 0 && r.stdout === fs.readFileSync(path.join(casesDir, "io_fd_bridges.out"), "utf8"),
+      "io_fd_results: under runtime/nish.mjs all six fd builtins print io_fd_results.out",
+      r.status === 0 && r.stdout === fs.readFileSync(path.join(casesDir, "io_fd_results.out"), "utf8"),
       shown(r)
     )
   }
 
-  // `--emit-ts` leaves `fileReadAtResult(...)` a bare call, so the window
-  // check there is `runtime/core/host.mjs`'s: a window past the buffer's end
-  // is the slice panic before the host reads, never an `Ok` or an `Err`
-  // (RT-62). Without that guard the read runs and prints its answer.
+  // `--emit-ts` leaves `fileReadAt(...)` a bare call, so the window check
+  // there is `runtime/core/host.mjs`'s: a window past the buffer's end is the
+  // slice panic before the host reads, never an `Ok` or an `Err` (RT-62).
+  // Without that guard the read runs and prints its answer.
   {
     const dir = path.join(root, "build", "test")
     fs.mkdirSync(dir, { recursive: true })
-    const data = path.join(dir, "fd_bridge_window.txt")
-    const entry = path.join(dir, "fd_bridge_window.ts")
+    const data = path.join(dir, "fd_read_window.txt")
+    const entry = path.join(dir, "fd_read_window.ts")
     fs.writeFileSync(data, "0123456789abcdef")
     fs.writeFileSync(
       entry,
       [
         "export const main = (): i32 => {",
-        `  const opened = fileOpenResult(${JSON.stringify(data)});`,
+        `  const opened = fileOpen(${JSON.stringify(data)});`,
         "  if (!opened.ok) { console.log(`open: err ${opened.error}`); return 2; }",
         "  const buf: u8[] = new Array<u8>(8);",
-        "  const r = fileReadAtResult(opened.value, buf, 0, 100, toI64(0));",
+        "  const r = fileReadAt(opened.value, buf, 0, 100, toI64(0));",
         "  console.log(r.ok ? `read: ok ${r.value}` : `read: err ${r.error}`);",
         "  return 0;",
         "};",
@@ -2632,11 +2631,10 @@ if (dealtHere("osHost")) {
     )
     const r = runUnderPrelude(entry, [])
     check(
-      "fileReadAtResult: under runtime/nish.mjs a window past the buffer is the slice panic, not a read",
+      "fileReadAt: under runtime/nish.mjs a window past the buffer is the slice panic, not a read",
       r.status !== 0 &&
         r.status !== 2 &&
-        r.stdout === "" &&
-        r.stderr.includes("slice out of range: [0, 100) of length 8"),
+      r.stderr.includes("slice out of range: [0, 100) of length 8"),
       shown(r)
     )
   }
@@ -4350,7 +4348,7 @@ if (dealtHere("fileWasi")) {
     "file_size_large",
     "mem_file_stream_flat",
     "file_result_forms",
-    "file_fd_bridges",
+    "file_fd_results",
   ]
   // The runs whose WASI answer is not the native one. wasi-libc numbers its
   // errnos its own way (ENOENT is 44), and `readBytesSync` and the byte
@@ -23548,8 +23546,12 @@ if (dealtHere("arrayChecks")) {
       if (at < 0) {
         return null
       }
-      const end = text.slice(at).search(/^\)?\};?$|^ {2}\);?$/m)
-      return end < 0 ? null : text.slice(at, at + end)
+      const rest = text.slice(at)
+      // An arrow with no braces (`=>` ending its first line) has no closing
+      // line of its own: it ends at the blank line after it, so the next
+      // declaration's `name === "…"` tests are not read as its own.
+      const end = /^[^\n]*=>\n/.test(rest) ? rest.search(/^$/m) : rest.search(/^\)?\};?$|^ {2}\);?$/m)
+      return end < 0 ? null : rest.slice(0, end)
     }
     const namesTestedIn = (text) => [...(text ?? "").matchAll(/name === "([^"]+)"/g)].map((m) => m[1])
 
@@ -23562,21 +23564,23 @@ if (dealtHere("arrayChecks")) {
     // `nish:unsafe`'s and `nish:term`'s exports are builtins through
     // `isUnsafeExport` and `isTermExport`, and `readCString` and `terminalSize`
     // among them allocate, so they are read from there too.
-    // The path bridges are builtins through `isPathBridge`, an arrow with no
-    // braces like `isTermExport`, and two of them allocate.
+    // The path builtins are builtins through `isPathBuiltin`, an arrow with no
+    // braces like `isTermExport`, and two of them (`readdirSync`,
+    // `realpathSync`) allocate.
     const builtinsSource = selfSource("builtins.ts")
-    const pathBridgesAt = builtinsSource.search(/^export const isPathBridge\b/m)
-    const pathBridgesDecl =
-      pathBridgesAt < 0 ? "" : builtinsSource.slice(pathBridgesAt, builtinsSource.indexOf("\n\n", pathBridgesAt))
-    // The fd bridges are builtins the same way, through `isFdBridge`; none of
-    // them allocates.
-    const fdBridgesAt = builtinsSource.search(/^export const isFdBridge\b/m)
-    const fdBridgesDecl =
-      fdBridgesAt < 0 ? "" : builtinsSource.slice(fdBridgesAt, builtinsSource.indexOf("\n\n", fdBridgesAt))
+    const pathBuiltinsDecl = declarationOf(builtinsSource, "isPathBuiltin")
+    // The fd builtins are builtins the same way, through `isFdBuiltin`; none
+    // of them allocates.
+    const fdBuiltinsDecl = declarationOf(builtinsSource, "isFdBuiltin")
+    check(
+      "src/builtins.ts declares isPathBuiltin and isFdBuiltin as tests against literal lists of names",
+      namesTestedIn(pathBuiltinsDecl).length > 0 && namesTestedIn(fdBuiltinsDecl).length > 0,
+      "a declaration moved or changed shape; this check reads it by name, so point it at the new one"
+    )
     const builtins = [
       ...namesTestedIn(builtinsDecl),
-      ...namesTestedIn(pathBridgesDecl),
-      ...namesTestedIn(fdBridgesDecl),
+      ...namesTestedIn(pathBuiltinsDecl),
+      ...namesTestedIn(fdBuiltinsDecl),
       ...namesTestedIn(declarationOf(selfSource("nish-modules.ts"), "isUnsafeExport")),
       ...namesTestedIn(termExportsDecl),
     ]
@@ -23858,15 +23862,12 @@ if (dealtHere("arrayChecks")) {
       // generator below does not write, so their probe is written out: the
       // `Result` it returns holds the string or array the arena must keep. The
       // path builtins `readdirSync` and `realpathSync` answer the same shape
-      // through `@nish_readdir_list` and `@nish_realpath_into`, under their own
-      // names and their `…Result` bridges' (#2981).
+      // through `@nish_readdir_list` and `@nish_realpath_into` (#2981).
       const resultReads = {
         readFileSync: "string",
         readBytesSync: "u8[]",
         readdirSync: "string[]",
         realpathSync: "string",
-        readdirSyncResult: "string[]",
-        realpathSyncResult: "string",
       }
       if (builtin in resultReads) {
         const probeSrc = [

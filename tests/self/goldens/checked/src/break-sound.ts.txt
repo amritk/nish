@@ -2221,5 +2221,5 @@ function closeSound(s: BreakSound): void -> @closeSound [exported]
   pointer s: size=40 writesThrough=true captured=false
   stackSites=1 stackLocals=0
   local -7:12 id: i32 (let)
-  callee -6:22 soundFile -> @soundFile
+  callee -6:16 soundFile -> @soundFile
   local -4:9 argv: string[] (const)

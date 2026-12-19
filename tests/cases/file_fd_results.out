@@ -1,9 +1,7 @@
-twin open: same
-twin size: same
+open: a descriptor
 size: 11
-twin read: same
 read: "file"
-twin close: same
+close: ok
 close again: err 9
 size closed: err 9
 read closed: err 9

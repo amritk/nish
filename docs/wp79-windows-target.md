@@ -119,11 +119,11 @@ system and work from S2 unchanged; they are not listed again.
 | `monotonicNanos`, `wallClockNanos`, `Date.now` | S2 | `QueryPerformanceCounter`, `GetSystemTimePreciseAsFileTime` |
 | `crypto.getRandomValues`, `Math.random`'s seed | S2 | `BCryptGenRandom` |
 | `availableParallelism`, `totalMemory` | S2 | `GetActiveProcessorCount`, `GlobalMemoryStatusEx` |
-| `readFileSync`, `readFileBytesSync`, `readBytesSync`, `fileOpen`, `fileReadAt`, `fileSize`, `fileClose` (each answers a `Result` since #2981; its `<name>Result` bridge is the same call) | S3 | `CreateFileW` (`FILE_SHARE_READ \| FILE_SHARE_WRITE \| FILE_SHARE_DELETE`), `ReadFile` with an `OVERLAPPED` offset for `fileReadAt`, `GetFileSizeEx` |
+| `readFileSync`, `readFileBytesSync`, `readBytesSync`, `fileOpen`, `fileReadAt`, `fileSize`, `fileClose` (each answers a `Result` since #2981) | S3 | `CreateFileW` (`FILE_SHARE_READ \| FILE_SHARE_WRITE \| FILE_SHARE_DELETE`), `ReadFile` with an `OVERLAPPED` offset for `fileReadAt`, `GetFileSizeEx` |
 | `writeFileSync`, `appendFileSync`, `writeFileBytesSync`, `createFileSync` | S3 | `CreateFileW` with the reparse-point refusal of §4.3 |
 | `createFileExclusiveSync` | S3 | `CreateFileW` with `CREATE_NEW` |
-| `renameSync`, `unlinkSync` (each answers a `Result` since #2981; its `<name>Result` bridge is the same call) | S3 | `SetFileInformationByHandle` with `FileRenameInfoEx` and `FileDispositionInfoEx`, POSIX semantics; `MoveFileExW`/`DeleteFileW` only where the filesystem refuses those (§4.4) |
-| `mkdirSync`, `isDirectorySync`, `readdirSync`, `realpathSync`, `statMtimeSync` (all but `isDirectorySync` answer a `Result` since #2981; each `<name>Result` bridge is the same call) | S3 | `CreateDirectoryW`, `GetFileAttributesW`, `FindFirstFileW`/`FindNextFileW` (sorted as today), `GetFinalPathNameByHandleW`, `GetFileInformationByHandle` (§7) |
+| `renameSync`, `unlinkSync` (each answers a `Result` since #2981) | S3 | `SetFileInformationByHandle` with `FileRenameInfoEx` and `FileDispositionInfoEx`, POSIX semantics; `MoveFileExW`/`DeleteFileW` only where the filesystem refuses those (§4.4) |
+| `mkdirSync`, `isDirectorySync`, `readdirSync`, `realpathSync`, `statMtimeSync` (all but `isDirectorySync` answer a `Result` since #2981) | S3 | `CreateDirectoryW`, `GetFileAttributesW`, `FindFirstFileW`/`FindNextFileW` (sorted as today), `GetFinalPathNameByHandleW`, `GetFileInformationByHandle` (§7) |
 | `spawnSync`, `spawnSyncTo`, `spawnPiped`, `spawnPipedWithin`, `spawn`, `waitPid`, `kill` | S3 | `CreateProcessW` with an explicit application name, the command line of §4.6, `STARTUPINFOEX` with a handle list, and pipes waited on as §4.8 says; a table of the children it spawned for `waitPid`, and `OpenProcess` for `kill` (§4.7) |
 | `getenv` | S3 | `GetEnvironmentVariableW`, converted to UTF-8 |
 | `setNice`, `setIdlePriority`, `setCpuAffinity` | S3 | `SetPriorityClass` (a nice value maps to the nearest class: 0 `NORMAL`, 1 to 9 `BELOW_NORMAL`, 10 to 19 `IDLE`; outside 0 to 19 is `EINVAL` (22), as on the other hosts, §7), `IDLE_PRIORITY_CLASS`, `SetThreadAffinityMask` (narrow-only, as on Linux, within the first processor group of 64) |
@@ -146,7 +146,7 @@ failure in production.
 | Builtin or module | Why |
 | --- | --- |
 | `signalFd`, `readSignal` | POSIX signals; a console's Ctrl+C reaches a program through `SetConsoleCtrlHandler`, which is a different API WP79 does not add |
-| `lstatOwnerModeSync` (a `Result` since #2981, as its `lstatOwnerModeSyncResult` bridge is), `geteuid` | Windows files have an owner SID and a DACL, not a uid and mode bits; a check written against them (`std/crypto/pki-roots.ts`'s owner test of a roots file, `std/release.ts`'s) would pass on meaningless numbers |
+| `lstatOwnerModeSync` (a `Result` since #2981), `geteuid` | Windows files have an owner SID and a DACL, not a uid and mode bits; a check written against them (`std/crypto/pki-roots.ts`'s owner test of a roots file, `std/release.ts`'s) would pass on meaningless numbers |
 | `spawnWithFds` | it maps chosen descriptors into the child; Windows passes only the three standard handles through `STARTUPINFO` |
 | `sendFd`, `recvFd`, `peerCredentials`, `unixListenMode` | Windows `AF_UNIX` has no `SCM_RIGHTS`, no `SO_PEERCRED` and no mode on the socket file. No `std/` module a server or client is built from calls them: `std/net/prefork.ts`, refused below, is the only one |
 | `nish/sync/shm`, `nish/sync/ring` | `runtime-shm.c` is not linked |

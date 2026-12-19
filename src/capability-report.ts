@@ -18,7 +18,6 @@
 // behind (the NL9011 performance warning); pushed, it is part of the report.
 
 import { realPath, writeTextFile } from "./files"
-import { bridgeTwin } from "./builtins"
 import { FactsTable, FunctionFacts } from "./attributes"
 import { CLI } from "./branding"
 import {
@@ -409,7 +408,7 @@ export class LiteralReach {
  */
 const reachArguments = (name: string, c: i32): i32 => {
   if (c === capabilityIndex("fs.read") || c === capabilityIndex("fs.write")) {
-    return bridgeTwin(name) === "renameSync" ? 3 : 1
+    return name === "renameSync" ? 3 : 1
   }
   if (c === capabilityIndex("process.spawn")) {
     return name === "spawnSync" ||

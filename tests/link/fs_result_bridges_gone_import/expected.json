@@ -1,0 +1,1 @@
+{"file":"tests/link/fs_result_bridges_gone_import/main.ts","line":3,"column":20,"endLine":3,"endColumn":34,"severity":"error","code":"NL2311","doc":"docs/reference/diagnostics/nl2xxx.md#nl2311","message":"Module `nish:fs` has no export `fileOpenResult`: it was removed; use `fileOpen(path)`, which answers `Result<i32, i32>`"}

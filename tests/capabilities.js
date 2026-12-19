@@ -58,22 +58,22 @@ const results = read("result.ts")
 const table = read("capabilities.ts")
 
 // The plain callees: the conversions, everything else `isBuiltinFunction`
-// names, the path bridges (#2888) it admits through `isPathBridge`, and the
-// fd bridges (#2889) it admits through `isFdBridge`.
+// names, the path builtins it admits through `isPathBuiltin`, and the
+// descriptor and stat builtins it admits through `isFdBuiltin`.
 const plain = [
   ...comparedNames(declaration(builtins, "conversionTarget", "builtins.ts")),
   ...comparedNames(declaration(builtins, "isBuiltinFunction", "builtins.ts")),
-  ...comparedNames(declaration(builtins, "isPathBridge", "builtins.ts")),
-  ...comparedNames(declaration(builtins, "isFdBridge", "builtins.ts")),
+  ...comparedNames(declaration(builtins, "isPathBuiltin", "builtins.ts")),
+  ...comparedNames(declaration(builtins, "isFdBuiltin", "builtins.ts")),
 ]
-if (!declaration(builtins, "isBuiltinFunction", "builtins.ts").includes("isPathBridge(name)")) {
+if (!declaration(builtins, "isBuiltinFunction", "builtins.ts").includes("isPathBuiltin(name)")) {
   problems.push(
-    "builtins.ts: `isBuiltinFunction` no longer admits `isPathBridge(name)`; read its new shape here"
+    "builtins.ts: `isBuiltinFunction` no longer admits `isPathBuiltin(name)`; read its new shape here"
   )
 }
-if (!declaration(builtins, "isBuiltinFunction", "builtins.ts").includes("isFdBridge(name)")) {
+if (!declaration(builtins, "isBuiltinFunction", "builtins.ts").includes("isFdBuiltin(name)")) {
   problems.push(
-    "builtins.ts: `isBuiltinFunction` no longer admits `isFdBridge(name)`; read its new shape here"
+    "builtins.ts: `isBuiltinFunction` no longer admits `isFdBuiltin(name)`; read its new shape here"
   )
 }
 // The `nish:net` option ids (`NET_TCP_NODELAY`, ...): properties the checker

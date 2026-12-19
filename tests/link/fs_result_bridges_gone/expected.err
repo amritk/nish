@@ -1,0 +1,1 @@
+main.ts:19:7: error: Unknown function `statMtimeSyncResult`: it was removed; use `statMtimeSync(path)`
