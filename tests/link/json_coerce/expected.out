@@ -44,6 +44,45 @@ PASS  pointer: each converted value, nested ones included
 PASS  pointer: ~ and / escaped, indices counted
 PASS  pointer: the root
 PASS  pointer: an array's ] names the array
+PASS  pointer: keys escaped as jsonPointerEscape writes them
+PASS  shape: decodes 0
+PASS  shape: converted iff the tokenizer reads a number: 0
+PASS  shape: decodes -0
+PASS  shape: converted iff the tokenizer reads a number: -0
+PASS  shape: decodes 12
+PASS  shape: converted iff the tokenizer reads a number: 12
+PASS  shape: decodes 1.5
+PASS  shape: converted iff the tokenizer reads a number: 1.5
+PASS  shape: decodes -2.5e3
+PASS  shape: converted iff the tokenizer reads a number: -2.5e3
+PASS  shape: decodes 1E+2
+PASS  shape: converted iff the tokenizer reads a number: 1E+2
+PASS  shape: decodes 01
+PASS  shape: converted iff the tokenizer reads a number: 01
+PASS  shape: decodes 1.
+PASS  shape: converted iff the tokenizer reads a number: 1.
+PASS  shape: decodes .5
+PASS  shape: converted iff the tokenizer reads a number: .5
+PASS  shape: decodes +1
+PASS  shape: converted iff the tokenizer reads a number: +1
+PASS  shape: decodes -
+PASS  shape: converted iff the tokenizer reads a number: -
+PASS  shape: decodes 1e
+PASS  shape: converted iff the tokenizer reads a number: 1e
+PASS  shape: decodes 1e+
+PASS  shape: converted iff the tokenizer reads a number: 1e+
+PASS  shape: decodes 0x10
+PASS  shape: converted iff the tokenizer reads a number: 0x10
+PASS  shape: decodes --1
+PASS  shape: converted iff the tokenizer reads a number: --1
+PASS  shape: decodes 1.5.5
+PASS  shape: converted iff the tokenizer reads a number: 1.5.5
+PASS  shape: decodes Infinity
+PASS  shape: converted iff the tokenizer reads a number: Infinity
+PASS  shape: decodes NaN
+PASS  shape: converted iff the tokenizer reads a number: NaN
+PASS  shape: decodes 
+PASS  shape: converted iff the tokenizer reads a number: 
 PASS  constraint: decodes
 PASS  constraint: the field takes its default
 PASS  constraint: logged as a constraint
@@ -55,4 +94,5 @@ PASS  strict: a string for an i32 is a type error
 PASS  strict: an unknown key is an error
 PASS  strict: after reset, the strict twin refuses
 PASS  strict: and logs nothing
-json_coerce: 57 passed, 0 failed, 0 skipped
+json_coerce: 96 passed, 0 failed, 0 skipped
+

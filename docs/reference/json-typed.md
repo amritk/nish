@@ -212,7 +212,7 @@ Writes `null`, or the array as `jsonEncodeU64Array` writes it.
 
 <scalar-card title="json​Pointer​At" icon="phosphor/regular/function" href="#jsonpointerat">
 
-The JSON Pointer (RFC 6901) of the value that starts at byte `at` of `src[off, off + len)`, such as `/tags/3`: the root is `""`, a key is written with `~` as `~0` and `/` as `~1`, and an array element is its index.
+The JSON Pointer of the value that starts at byte `at` of `src[off, off + len)`, such as `/tags/3`: the root is `""`, a key is written as `nish/json-pointer`'s `jsonPointerEscape` writes it (`~` as `~0`, `/` as `~1`), and an array element is its index.
 
 </scalar-card>
 
@@ -1294,10 +1294,10 @@ The elements, or `null`.
 
 ### jsonPointerAt
 
-The JSON Pointer (RFC 6901) of the value that starts at byte `at` of
+The JSON Pointer of the value that starts at byte `at` of
 `src[off, off + len)`, such as `/tags/3`: the root is `""`, a key is
-written with `~` as `~0` and `/` as `~1`, and an array element is its
-index. An offset at an object's or array's closing bracket answers that
+written as `nish/json-pointer`'s `jsonPointerEscape` writes it (`~` as
+`~0`, `/` as `~1`), and an array element is its index. An offset at an object's or array's closing bracket answers that
 object's or array's own pointer, which is where a decoder's repair log puts
 a missing key. It answers the pointer of the value an offset that starts no
 value comes before, and, past the end or past bytes that are not JSON, the

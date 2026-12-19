@@ -640,10 +640,10 @@ const jsonTypedZeroBytes = (n: i32): u8[] => {
 }
 
 /**
- * The JSON Pointer (RFC 6901) of the value that starts at byte `at` of
+ * The JSON Pointer of the value that starts at byte `at` of
  * `src[off, off + len)`, such as `/tags/3`: the root is `""`, a key is
- * written with `~` as `~0` and `/` as `~1`, and an array element is its
- * index. An offset at an object's or array's closing bracket answers that
+ * written as `nish/json-pointer`'s `jsonPointerEscape` writes it (`~` as
+ * `~0`, `/` as `~1`), and an array element is its index. An offset at an object's or array's closing bracket answers that
  * object's or array's own pointer, which is where a decoder's repair log puts
  * a missing key. It answers the pointer of the value an offset that starts no
  * value comes before, and, past the end or past bytes that are not JSON, the
@@ -976,8 +976,8 @@ const JSON_NUMERIC_OTHER: i32 = 2
 const jsonIsDigit = (b: u8): boolean => b >= 48 && b <= 57
 
 /**
- * Whether `src[from, end)` is exactly one JSON number, by RFC 8259's
- * grammar, and how `coerce` reads it. It stands on no tokenizer: a second
+ * Whether `src[from, end)` is exactly one JSON number, by the grammar
+ * `nish/json-tokenizer` reads numbers with, and how `coerce` reads it. It stands on no tokenizer: a second
  * tokenizer on the decode path would store the input into memory the decoder
  * owns, and `parallelFrom` could then no longer prove a decode keeps to its
  * own memory. One pass, one state a byte: 0 before the number, 1 after its

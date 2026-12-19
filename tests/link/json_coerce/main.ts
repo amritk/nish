@@ -7,7 +7,8 @@
 // repair, `stopped` the problem reading stopped at, and the repair log each
 // repair in order. `Strict` is the same class without the option: each input
 // it refuses is one `Loose` repairs.
-import { JsonLimits } from "nish/json-tokenizer";
+import { jsonPointerEscape } from "nish/json-pointer";
+import { JSON_TOK_END, JSON_TOK_NUMBER, JsonLimits, JsonTokenizer } from "nish/json-tokenizer";
 import {
   JSON_DECODE_CONSTRAINT,
   JSON_DECODE_DUPLICATE,
@@ -181,6 +182,24 @@ export const main = (): i32 => {
   t.eqStr("pointer: ~ and / escaped, indices counted", at(esc, 22), "/a~1b/c~0d/1/e");
   t.eqStr("pointer: the root", at(esc, 0), "");
   t.eqStr("pointer: an array's ] names the array", at(esc, 24), "/a~1b/c~0d");
+  // jsonPointerAt escapes keys itself; nish/json-pointer is the escape its spec covers.
+  t.eqStr("pointer: keys escaped as jsonPointerEscape writes them", at(esc, 22),
+    "/" + jsonPointerEscape("a/b") + "/" + jsonPointerEscape("c~d") + "/1/e");
+
+  // A number in a string converts exactly when the tokenizer reads its text
+  // as one JSON number: coerce's own number check agrees with the grammar.
+  const shapes: string[] = ["0", "-0", "12", "1.5", "-2.5e3", "1E+2", "01", "1.", ".5", "+1",
+    "-", "1e", "1e+", "0x10", "--1", "1.5.5", "Infinity", "NaN", ""];
+  for (let i: i32 = 0; i < toI32(shapes.length); i += 1) {
+    const s: string = shapes[i];
+    const sb = bytes(s);
+    const tok = new JsonTokenizer(sb, 0, toI32(sb.length), new JsonLimits());
+    const isNumber: boolean = tok.next() === JSON_TOK_NUMBER && tok.next() === JSON_TOK_END;
+    const sd = decoder(`{"ratio":"` + s + `"}`);
+    t.eqI32("shape: decodes " + s, jsonDecode(sd, new Loose()), JSON_DECODE_OK);
+    t.eqBool("shape: converted iff the tokenizer reads a number: " + s,
+      sd.repairAction(0) === JSON_REPAIR_CONVERTED, isNumber);
+  }
 
   // A value that fails a constraint takes its default, logged with its keyword.
   const bd = decoder(`{"age":200}`);
