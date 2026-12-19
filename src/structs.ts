@@ -94,17 +94,14 @@ import {
  */
 const pointerBytes = (ctx: CheckContext): i32 => (ctx.wasm ? 4 : 8)
 
-/** The alignment of a value stored in a struct field, on the target being checked for. */
-const alignOfField = (ctx: CheckContext, type: i32): i32 =>
-  ctx.table.alignWithPointer(type, pointerBytes(ctx))
-
 /**
  * Size in bytes of a value stored in a struct field. `bool` is one byte
  * (`i1` has store size 1 in LLVM's data layout, matching C's `_Bool`);
  * every other type is its own alignment, which is right for every scalar
- * and every pointer.
+ * and every pointer, except a closure-carrying reference (`byteSize`).
  */
-const sizeOfField = (ctx: CheckContext, type: i32): i32 => alignOfField(ctx, type)
+const sizeOfField = (ctx: CheckContext, type: i32): i32 =>
+  ctx.table.widthWithPointer(type, pointerBytes(ctx))
 
 /**
  * The width and alignment the padding warning gives a field: four bytes for a
@@ -169,13 +166,13 @@ const fieldWidth = (table: TypeTable, field: FieldInfo, pointer: i32): i32 => {
     return SLICE_BYTES
   }
   if (!field.inline()) {
-    return table.alignWithPointer(field.type, pointer)
+    return table.widthWithPointer(field.type, pointer)
   }
   // Only a native build gets here: `layoutInlineArrays` inlines nothing in a
   // build that shares layouts, wasm among them, so `pointer` is 8 and the
   // stride is `elementStride`'s, which sizes the slots' memset and memcpy.
   const align = fieldAlign(table, field, pointer)
-  const stride = table.alignWithPointer(table.refOf(field.type), pointer)
+  const stride = table.widthWithPointer(table.refOf(field.type), pointer)
   const slots = roundUpTo(INLINE_HEADER_BYTES, align)
   return roundUpTo(slots + field.inlineCapacity * stride, align)
 }

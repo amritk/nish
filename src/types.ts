@@ -456,6 +456,12 @@ export class TypeTable {
    * `resolveReferences` has numbered them. `-g` names its enumerators from it.
    */
   fnRefMembers: string[][]
+  /**
+   * WP93 S4: parallel to `fnRefParams`, the 8-byte slots a value of that type
+   * carries after its tag: the most captures any closure of the type reads,
+   * 0 while none does. A type with no slots stays a bare `i32` tag.
+   */
+  fnRefWidths: i32[]
 
   constructor() {
     this.json = false
@@ -465,6 +471,7 @@ export class TypeTable {
     this.unionTags = []
     this.fnRefParams = []
     this.fnRefMembers = []
+    this.fnRefWidths = []
     this.kinds = []
     this.refs = []
     this.names = []
@@ -1003,6 +1010,7 @@ export class TypeTable {
     this.fnRefParams.push(copy)
     const named: string[] = []
     this.fnRefMembers.push(named)
+    this.fnRefWidths.push(0)
     const id = this.intern(K_FNREF, this.fnRefParams.length - 1, "")
     this.errs[id] = result
     this.index.set(key, id)
@@ -1012,6 +1020,46 @@ export class TypeTable {
   /** Whether `type` is a function reference; -1 is not. */
   isFnRef(type: i32): boolean {
     return type >= 0 && this.kinds[type] === K_FNREF
+  }
+
+  /**
+   * WP93 S4: the capture slots a reference of `type` carries after its tag,
+   * looked through `| null`; 0 for a bare tag and for any other type.
+   */
+  fnRefWidth(type: i32): i32 {
+    let inner = type
+    while (inner >= 0 && this.kinds[inner] === K_NULLABLE) {
+      inner = this.refs[inner]
+    }
+    return this.isFnRef(inner) ? this.fnRefWidths[this.refs[inner]] : 0
+  }
+
+  /** WP93 S4: widen reference type `type` to carry at least `slots` capture slots. */
+  widenFnRef(type: i32, slots: i32): void {
+    const at = this.refs[type]
+    if (this.fnRefWidths[at] < slots) {
+      this.fnRefWidths[at] = slots
+    }
+  }
+
+  /** WP93 S4: whether any reference type of the program carries capture slots. */
+  anyClosure(): boolean {
+    for (const width of this.fnRefWidths) {
+      if (width > 0) {
+        return true
+      }
+    }
+    return false
+  }
+
+  /**
+   * The bytes a value of `type` occupies in memory: its alignment, as for
+   * every scalar, except a reference that carries capture slots, whose tag is
+   * padded to one 8-byte slot ahead of its captures (WP93 S4).
+   */
+  byteSize(type: i32): i32 {
+    const width = this.fnRefWidth(type)
+    return width > 0 ? 8 + 8 * width : this.alignOf(type)
   }
 
   /** A function reference's parameter types, in order. */
@@ -1315,6 +1363,11 @@ export class TypeTable {
     return this.isPointerValue(type) ? pointer : this.alignOf(type)
   }
 
+  /** `byteSize` on a target whose pointer is `pointer` bytes: the bytes a field of `type` occupies. */
+  widthWithPointer(type: i32, pointer: i32): i32 {
+    return this.isPointerValue(type) ? pointer : this.byteSize(type)
+  }
+
   isNullable(type: i32): boolean {
     return this.kinds[type] === K_NULLABLE
   }
@@ -1575,7 +1628,9 @@ export class TypeTable {
       case K_HOST_HANDLE:
         return "i32"
       case K_FNREF:
-        return "i32" // the tag its dispatcher switches on (WP51 §2.4)
+        // The tag its dispatcher switches on (WP51 §2.4), and after it the
+        // captures of a closure the type may hold (WP93 S4).
+        return this.fnRefWidths[this.refs[type]] > 0 ? `{ i32, [${this.fnRefWidths[this.refs[type]]} x i64] }` : "i32"
       default:
         process.exit(internalErrorFor(`internal error: llvmType of kind ${this.kinds[type]}`, this.json))
     }
@@ -1607,7 +1662,7 @@ export class TypeTable {
       case K_HOST_HANDLE:
         return 4 // an i32
       case K_FNREF:
-        return 4 // an i32 tag
+        return this.fnRefWidths[this.refs[type]] > 0 ? 8 : 4 // an i32 tag, then any i64 capture slots
       case K_NULLABLE:
         return this.alignOf(this.refs[type]) // its llvmType is its inner type's
       case K_MAYBE:

@@ -70,6 +70,7 @@ import {
   CAPTURE_PARALLEL,
   CAPTURE_TASK,
   CAPTURE_REGION,
+  CAPTURE_VALUE,
   assignsName,
   capturesNothing,
   callLetCaptureMessage,
@@ -89,6 +90,8 @@ import {
   taskLetCaptureMessage,
   taskThisCaptureMessage,
   thisCaptureMessage,
+  valueLetCaptureMessage,
+  valueThisCaptureMessage,
 } from "./parallel"
 import { isRegionRunner, isRunnerRole, regionRoleOf } from "./region-check"
 import { recordRegionCall } from "./region-rules"
@@ -2968,8 +2971,9 @@ const liftArrow = (
 }
 
 /**
- * An arrow in a value position, lifted capturing nothing (WP51 stage 3): the
- * generated function a reference to it names, or null after a refusal.
+ * An arrow in a value position (WP51 stage 3), lifted capturing what a stored
+ * arrow may (WP93 S4, `CAPTURE_VALUE`): the generated function a reference to
+ * it names, or null after a refusal.
  *
  * @param ctx The checking context, inside the function the arrow is written in.
  * @param arrow The arrow.
@@ -2984,7 +2988,7 @@ export const liftValueArrow = (
   types: i32[],
   returnType: i32,
   outer: Scope
-): FunctionSig | null => liftArrow(ctx, arrow, types, returnType, outer, CAPTURE_NONE, false)
+): FunctionSig | null => liftArrow(ctx, arrow, types, returnType, outer, CAPTURE_VALUE, false)
 
 /**
  * Report a refusal about a function argument once per node (WP29). The call
@@ -3032,6 +3036,9 @@ export const thisCaptureMessageFor = (mode: i32): string => {
   }
   if (mode === CAPTURE_PARALLEL) {
     return thisCaptureMessage()
+  }
+  if (mode === CAPTURE_VALUE) {
+    return valueThisCaptureMessage()
   }
   return mode === CAPTURE_CALL ? callThisCaptureMessage() : noCaptureMessage(mode, "this")
 }
@@ -3091,6 +3098,8 @@ export const captureOuter = (ctx: CheckContext, expr: Node, name: string): Local
       message = taskLetCaptureMessage(name)
     } else if (mode === CAPTURE_CALL) {
       message = callLetCaptureMessage(name)
+    } else if (mode === CAPTURE_VALUE) {
+      message = valueLetCaptureMessage(name)
     }
     // The fix binds the value to a `const`, which only a capture the rule then admits makes progress.
     const host = ctx.arrowFns[0].captureHost

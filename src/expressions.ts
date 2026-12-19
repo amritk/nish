@@ -57,10 +57,12 @@ import {
   CAPTURE_CALL,
   CAPTURE_PARALLEL,
   CAPTURE_TASK,
+  CAPTURE_VALUE,
   callCaptureWriteMessage,
   captureWriteMessage,
   captureWriteRemedy,
   taskCaptureWriteMessage,
+  valueCaptureWriteMessage,
 } from "./parallel"
 import { checkArrayLiteral, checkIndex, checkIndexAssignment } from "./arrays"
 import {
@@ -1328,6 +1330,8 @@ const refuseOuterWrite = (ctx: CheckContext, target: Node): i32 => {
     message = captureWriteMessage(target.text, captureWriteRemedy(ctx.program, target))
   } else if (mode === CAPTURE_CALL) {
     message = callCaptureWriteMessage(target.text, arrow !== null && arrow.forEachCallback)
+  } else if (mode === CAPTURE_VALUE) {
+    message = valueCaptureWriteMessage(target.text)
   }
   refuseOnce(ctx, target, message)
   return T_ERROR

@@ -2022,6 +2022,16 @@ export class Compilation {
         return false
       }
     }
+    // WP93 S4: a closure's width is the most captures any arrow stored as its
+    // type carries, known only now every body is checked, so a class with a
+    // field of that type is laid out again.
+    if (this.table.anyClosure()) {
+      for (const unit of this.modules) {
+        for (const info of unit.checker.program.structList) {
+          computeLayout(unit.checker.ctx, info)
+        }
+      }
+    }
     // WP53 §4: the handle rules read the checked tables, so they run once
     // every body, every instance's included, has checked clean.
     // The first pass settles each class's closes, which the second reads for

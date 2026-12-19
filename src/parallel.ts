@@ -1176,6 +1176,12 @@ export const CAPTURE_TASK: i32 = 3
  * code that allocates in it; the mode is its own so the refusal can say why.
  */
 export const CAPTURE_REGION: i32 = 4
+/**
+ * WP93 S4: an arrow stored as a value (a closure). It carries a copy of each
+ * capture, taken when the arrow is made, for as long as the value lives, so
+ * it may read what `CAPTURE_CALL` may and nothing a handle owns.
+ */
+export const CAPTURE_VALUE: i32 = 5
 
 /** Whether an arrow given for a parameter of mode `mode` may capture nothing at all. */
 export const capturesNothing = (mode: i32): boolean => mode === CAPTURE_NONE || mode === CAPTURE_REGION
@@ -1426,6 +1432,26 @@ export const callCaptureWriteMessage = (name: string, forEach: boolean): string 
     ? `; a \`forEach\` is a \`for...of\` loop, whose body may assign \`${name}\`, so write that loop instead`
     : "")
 
+/** The refusal for a `let` an arrow stored as a value reads. */
+export const valueLetCaptureMessage = (name: string): string =>
+  `The arrow reads \`${name}\`, a \`let\` of the function it is written in: an arrow stored as a value carries ` +
+  "a copy of what it captures, taken when the arrow is made, so it may read only a `const` or a parameter of " +
+  "that function, whose value no later assignment can make differ from the copy; bind the value to a `const` " +
+  `before the arrow, \`const ${name}Now = ${name}\`, and read \`${name}Now\` in the arrow`
+
+/** The refusal for an assignment to a name an arrow stored as a value captures. */
+export const valueCaptureWriteMessage = (name: string): string =>
+  `The arrow assigns to \`${name}\`, which belongs to the function it is written in: an arrow stored as a ` +
+  "value carries a copy of what it captures, taken when the arrow is made, so an assignment would change only " +
+  "its own copy; make the arrow answer the value and assign it where the arrow is called, or write through an " +
+  "object the function holds (`box.n = v`, `list.push(v)`)"
+
+/** The refusal for `this` in an arrow stored as a value. */
+export const valueThisCaptureMessage = (): string =>
+  "The arrow reads `this`: an arrow stored as a value may read the `const` locals and the parameters of the " +
+  "function it is written in, and `this` is neither; bind it, or what the arrow needs of it, to a `const` " +
+  "before the arrow (`const self = this`, `const k = this.k`)"
+
 /** The refusal for a function parameter of the function around an arrow, which the arrow calls or names. */
 export const functionParamCaptureMessage = (name: string): string =>
   `The arrow names \`${name}\`, a function parameter of the function it is written in: a function parameter ` +
@@ -1564,7 +1590,7 @@ const captureObstacle = (
   mode: i32
 ): string => {
   const task = mode === CAPTURE_TASK
-  const call = mode === CAPTURE_CALL
+  const call = mode === CAPTURE_CALL || mode === CAPTURE_VALUE
   const bare = table.stripNull(type)
   if (call && (bare === T_CPTR || table.isOpaque(bare))) {
     return "a foreign pointer is named only where the handle rules can follow it, never in an arrow"
@@ -1632,6 +1658,12 @@ export const captureTypeMessage = (
   }
   if (mode === CAPTURE_TASK) {
     return `The arrow reads \`${name}\`, which is \`${table.typeName(type)}\`, and a task cannot capture it: ${why}`
+  }
+  if (mode === CAPTURE_VALUE) {
+    return (
+      `The arrow reads \`${name}\`, which is \`${table.typeName(type)}\`, and an arrow stored as a value cannot ` +
+      `capture it: ${why}`
+    )
   }
   if (mode !== CAPTURE_PARALLEL) {
     return (

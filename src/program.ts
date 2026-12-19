@@ -3178,7 +3178,7 @@ export const inlineElementStruct = (
 /** Bytes from one element to the next: `sizeof` for an inline class, the value's size otherwise. */
 export const elementStride = (program: CheckedProgram, table: TypeTable, elem: i32): i32 => {
   const info = inlineElementStruct(program, table, elem)
-  return info === null ? table.alignOf(elem) : info.size
+  return info === null ? table.byteSize(elem) : info.size
 }
 
 /** The LLVM type of one element slot: `%struct.P` inline, the value type otherwise. */

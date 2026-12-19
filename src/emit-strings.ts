@@ -1141,6 +1141,14 @@ export const emitStrictEquality = (emitter: Emitter, expr: Node): string => {
   // `T | null` compares against the literal `null` by pointer; the checker
   // allows nothing else.
   let opcode = negate ? "icmp ne" : "icmp eq"
+  if (emitter.table.fnRefWidth(type) > 0) {
+    // WP93 S4: a closure is null when its tag is 0, and the checker lets a
+    // closure meet only `null`, so the tags decide.
+    const ty = emitter.llvm(type)
+    const left = emitter.fn.emitValue(`extractvalue ${ty} ${lhs}, 0`)
+    const right = emitter.fn.emitValue(`extractvalue ${ty} ${rhs}, 0`)
+    return emitter.fn.emitValue(`${opcode} i32 ${left}, ${right}`)
+  }
   if (isFloat(type)) {
     opcode = negate ? "fcmp une" : "fcmp oeq"
   }
