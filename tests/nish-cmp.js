@@ -32845,6 +32845,7 @@ const DECLARED = [
     ["src/region-rules.ts", "regex.ll"],
     ["src/result.ts", "regex.ll"],
     ["src/run-cache.ts", "regex.ll"],
+    ["src/schema-cli.ts", "regex.ll"],
     ["src/secret.ts", "regex.ll"],
     ["src/shm-window.ts", "regex.ll"],
     ["src/simd-hints.ts", "regex.ll"],
