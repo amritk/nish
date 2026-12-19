@@ -2874,7 +2874,7 @@ struct JsonTokenizer (class) size=120 align=8 exported
   field unsignedValue: u64 index=2 offset=16
   field numberMantissa: u64 index=3 offset=24
   field stack: u8[] index=4 offset=32
-  field off: i32 index=5 offset=40
+  field unionReread: i32 index=5 offset=40
   field end: integer<0, 2147483583> index=6 offset=44
   field pos: i32 index=7 offset=48
   field maxDepth: i32 index=8 offset=52
@@ -3499,8 +3499,9 @@ function JsonTokenizer.rewindObject(this: JsonTokenizer, start: i32): void -> @n
   calls: nish.JsonTokenizer.fail
   pointer this: size=120 writesThrough=true captured=false passedTo=nish.JsonTokenizer.fail#0
   stackSites=0 stackLocals=0
-  local -7:11 window: integer<0, 2147483583> (const)
-  callee -3:7 JsonTokenizer.fail -> @nish.JsonTokenizer.fail
+  local -11:11 window: integer<0, 2147483583> (const)
+  callee -7:7 JsonTokenizer.fail -> @nish.JsonTokenizer.fail
+  local -1:11 total: i64 (const)
 function JsonTokenizer.skipValue(this: JsonTokenizer): i32 -> @nish.JsonTokenizer.skipValue [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.JsonTokenizer.next
@@ -5226,6 +5227,15 @@ function jsonPointerResolve(doc: JsonDocument, root: i32, p: string): i32 -> @ni
   callee +13:44 JsonDocument.at -> @nish.JsonDocument.at
   callee +19:10 JsonDocument.kind -> @nish.JsonDocument.kind
 module std/array.ts [package nish]
+function map<string, string, (line) => ...>(xs: readonly string[], f: void): string[] -> @nish.map$str$str$fn.15.docLines$arrow0 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: docLines$arrow0 nish_array_grow
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 out: string[] (const)
+  local +1:9 n: i32 (const)
+  local +2:12 i: i32 (let)
+  callee +3:14 (line) => ... -> @docLines$arrow0
 function map<IRParam, string, (param) => ...>(xs: readonly IRParam[], f: void): string[] -> @nish.map$$IRParam$str$fn.26.lowerWideDispatcher$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: lowerWideDispatcher$arrow0 nish_array_grow
@@ -5260,6 +5270,7 @@ import writeTextFile from "./files" -> function @writeTextFile
 import CLI from "./branding" -> const CLI
 import basename from "./paths" -> function @basename
 import basenameWithout from "./paths" -> function @basenameWithout
+import splitByte from "./strings" -> function @splitByte
 import emitSchema from "./schema-emit" -> function @emitSchema
 import generateSchema from "./schema-emit" -> function @generateSchema
 import SchemaGen from "./schema-emit" -> struct SchemaGen
@@ -5302,7 +5313,7 @@ function flagValue(argv: string[], i: i32): string -> @flagValue
 function schemaArgs(argv: string[]): SchemaArgs -> @schemaArgs
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=32
   sharedWrite: via schemaHelp
-  calls: LATER_FLAGS flagValue isRenameIdentifier nish_alloc_struct nish_array_grow nish_panic_overflow nish_str_at nish_str_concat nish_str_eq nish_str_index_of nish_str_index_of_from nish_str_new schemaHelp schemaUsage
+  calls: LATER_FLAGS flagValue isRenameIdentifier nish_alloc_struct nish_array_grow nish_panic_overflow nish_str_at nish_str_concat nish_str_eq nish_str_new schemaHelp schemaUsage
   pointer argv: size=0 writesThrough=true captured=false passedTo=flagValue#0
   stackSites=0 stackLocals=0
   local +0:9 args: SchemaArgs (const)
@@ -5318,25 +5329,48 @@ function schemaArgs(argv: string[]): SchemaArgs -> @schemaArgs
   callee +25:16 schemaUsage -> @schemaUsage
   callee +27:12 isRenameIdentifier -> @isRenameIdentifier
   callee +28:16 schemaUsage -> @schemaUsage
-  local +33:13 eq: i32 (const)
-  callee +35:16 schemaUsage -> @schemaUsage
-  callee +37:12 isRenameIdentifier -> @isRenameIdentifier
-  callee +38:16 schemaUsage -> @schemaUsage
-  callee +45:16 schemaUsage -> @schemaUsage
-  callee +61:16 LATER_FLAGS -> @LATER_FLAGS
-  callee +62:14 schemaUsage -> @schemaUsage
-  callee +64:14 schemaUsage -> @schemaUsage
-  callee +66:14 schemaUsage -> @schemaUsage
-  callee +73:12 schemaUsage -> @schemaUsage
-  callee +76:12 schemaUsage -> @schemaUsage
+  local +34:11 eq: i32 (let)
+  callee +39:16 schemaUsage -> @schemaUsage
+  local +41:13 pointer: string (const)
+  local +42:13 name: string (const)
+  callee +43:12 isRenameIdentifier -> @isRenameIdentifier
+  callee +44:16 schemaUsage -> @schemaUsage
+  callee +47:16 schemaUsage -> @schemaUsage
+  callee +54:16 schemaUsage -> @schemaUsage
+  callee +70:16 LATER_FLAGS -> @LATER_FLAGS
+  callee +71:14 schemaUsage -> @schemaUsage
+  callee +73:14 schemaUsage -> @schemaUsage
+  callee +75:14 schemaUsage -> @schemaUsage
+  callee +82:12 schemaUsage -> @schemaUsage
+  callee +85:12 schemaUsage -> @schemaUsage
+function quotedWord(word: string): string -> @quotedWord
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  escaping: word
+  calls: nish_alloc_struct nish_str_at nish_str_concat splitByte
+  stackSites=0 stackLocals=0
+  local +0:7 plain: boolean (let)
+  local +1:7 i: i32 (let)
+  local +3:11 c: i32 (const)
+  callee +17:29 splitByte -> @splitByte
+function pushFlag(flags: string[], flag: string, word: string): void -> @pushFlag
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:3
+  escaping: word
+  calls: nish_array_grow nish_str_concat quotedWord
+  pointer flags: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  callee +0:25 quotedWord -> @quotedWord
 function flagsLine(opts: SchemaOptions): string -> @flagsLine
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
-  calls: nish_alloc_struct nish_array_grow nish_panic_index nish_str_concat
-  pointer opts: size=48 writesThrough=false captured=false
+  calls: nish_alloc_struct nish_array_grow nish_panic_index nish_str_concat pushFlag
+  pointer opts: size=40 writesThrough=false captured=false
   stackSites=1 stackLocals=1
   local +0:9 flags: string[] (const)
+  callee +2:5 pushFlag -> @pushFlag
   local +4:12 i: i32 (let)
+  callee +5:5 pushFlag -> @pushFlag
   local +13:12 i: i32 (let)
+  callee +14:5 pushFlag -> @pushFlag
 function schemaCommand(argv: string[]): i32 -> @schemaCommand [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via schemaArgs
@@ -5348,26 +5382,25 @@ function schemaCommand(argv: string[]): i32 -> @schemaCommand [exported]
   local +4:9 inAbs: string | null (const)
   callee +4:17 realPath -> @realPath
   local +5:9 read: Result<string, i32> (const)
-  callee +7:5 schemaUsage -> @schemaUsage
-  local +10:9 text: string (const)
-  local +11:9 outAbs: string | null (const)
-  callee +11:18 realPath -> @realPath
-  callee +13:5 schemaUsage -> @schemaUsage
-  local +16:9 doc: JsonDocument (const)
-  callee +16:15 new JsonDocument -> @nish.JsonDocument.constructor
-  callee +16:32 new JsonLimits -> @nish.JsonLimits.constructor
-  local +17:9 root: i32 (const)
-  callee +17:16 JsonDocument.parseText -> @nish.JsonDocument.parseText
-  local +22:9 gen: SchemaGen (const)
-  callee +22:15 new SchemaGen -> @SchemaGen.constructor
-  callee +23:3 generateSchema -> @generateSchema
-  callee +23:29 basenameWithout -> @basenameWithout
-  callee +23:45 basename -> @basename
-  local +28:12 i: i32 (let)
-  local +31:9 module: string (const)
-  callee +31:18 emitSchema -> @emitSchema
-  callee +31:34 basename -> @basename
-  callee +31:56 sha256Hex -> @sha256Hex
-  callee +31:73 flagsLine -> @flagsLine
-  local +33:11 old: Result<string, i32> (const)
-  callee +40:3 writeTextFile -> @writeTextFile
+  local +12:9 text: string (const)
+  local +13:9 outAbs: string | null (const)
+  callee +13:18 realPath -> @realPath
+  callee +15:5 schemaUsage -> @schemaUsage
+  local +18:9 doc: JsonDocument (const)
+  callee +18:15 new JsonDocument -> @nish.JsonDocument.constructor
+  callee +18:32 new JsonLimits -> @nish.JsonLimits.constructor
+  local +19:9 root: i32 (const)
+  callee +19:16 JsonDocument.parseText -> @nish.JsonDocument.parseText
+  local +24:9 gen: SchemaGen (const)
+  callee +24:15 new SchemaGen -> @SchemaGen.constructor
+  callee +25:3 generateSchema -> @generateSchema
+  callee +25:29 basenameWithout -> @basenameWithout
+  callee +25:45 basename -> @basename
+  local +30:12 i: i32 (let)
+  local +33:9 module: string (const)
+  callee +33:18 emitSchema -> @emitSchema
+  callee +33:34 basename -> @basename
+  callee +33:56 sha256Hex -> @sha256Hex
+  callee +33:73 flagsLine -> @flagsLine
+  local +35:11 old: Result<string, i32> (const)
+  callee +42:3 writeTextFile -> @writeTextFile

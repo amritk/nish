@@ -3709,6 +3709,15 @@ function filter<ProtoField, (f) => ...>(xs: readonly ProtoField[], pred: void): 
   local +2:12 i: i32 (let)
   local +3:11 x: ProtoField (const)
   callee +4:9 (f) => ... -> @ProtoEmitter.emitMessage$arrow0
+function map<string, string, (line) => ...>(xs: readonly string[], f: void): string[] -> @nish.map$str$str$fn.15.docLines$arrow0 [exported instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: docLines$arrow0 nish_array_grow
+  pointer xs: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 out: string[] (const)
+  local +1:9 n: i32 (const)
+  local +2:12 i: i32 (let)
+  callee +3:14 (line) => ... -> @docLines$arrow0
 module std/json-value.ts [package nish]
 import JSON_WRITE_FULL from "nish/json" -> const JSON_WRITE_FULL
 import JSON_WRITE_OK from "nish/json" -> const JSON_WRITE_OK
@@ -6582,7 +6591,7 @@ struct JsonTokenizer (class) size=120 align=8 exported
   field unsignedValue: u64 index=2 offset=16
   field numberMantissa: u64 index=3 offset=24
   field stack: u8[] index=4 offset=32
-  field off: i32 index=5 offset=40
+  field unionReread: i32 index=5 offset=40
   field end: integer<0, 2147483583> index=6 offset=44
   field pos: i32 index=7 offset=48
   field maxDepth: i32 index=8 offset=52
@@ -7207,8 +7216,9 @@ function JsonTokenizer.rewindObject(this: JsonTokenizer, start: i32): void -> @n
   calls: nish.JsonTokenizer.fail
   pointer this: size=120 writesThrough=true captured=false passedTo=nish.JsonTokenizer.fail#0
   stackSites=0 stackLocals=0
-  local -7:11 window: integer<0, 2147483583> (const)
-  callee -3:7 JsonTokenizer.fail -> @nish.JsonTokenizer.fail
+  local -11:11 window: integer<0, 2147483583> (const)
+  callee -7:7 JsonTokenizer.fail -> @nish.JsonTokenizer.fail
+  local -1:11 total: i64 (const)
 function JsonTokenizer.skipValue(this: JsonTokenizer): i32 -> @nish.JsonTokenizer.skipValue [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.JsonTokenizer.next
