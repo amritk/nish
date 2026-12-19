@@ -62812,4 +62812,126 @@ if (!only || "net_read_split".includes(only)) {
   }
 }
 
+// WP98 S6: playground/llvm/build.sh builds the playground's own clang and
+// wasm-ld from one pinned LLVM release with only the WebAssembly target, and a
+// hand-run workflow uploads them. Nothing here builds LLVM: the checks read the
+// script and the workflow, and each guard is run against a mutant that drops it.
+if (!only || "playground-llvm".includes(only)) {
+  const llvmScriptRel = "playground/llvm/build.sh"
+  const llvmWorkflowRel = ".github/workflows/playground-llvm.yml"
+  // A shell script's commands with each backslash continuation joined.
+  const shellCommands = (text) => text.replace(/\\\n\s*/g, " ").split("\n")
+  const llvmScriptProblems = (text) => {
+    const problems = []
+    const releases = new Set(text.match(/\bllvmorg-\d+\.\d+\.\d+\b/g) ?? [])
+    if (releases.size !== 1) {
+      problems.push(`names ${releases.size} LLVM release tags, not one: ${[...releases].join(", ")}`)
+    }
+    if (!/^LLVM_RELEASE=llvmorg-\d+\.\d+\.\d+$/m.test(text)) {
+      problems.push("has no LLVM_RELEASE=llvmorg-X.Y.Z pin")
+    }
+    if (!/^LLVM_RELEASE_COMMIT=[0-9a-f]{40}$/m.test(text) || !/^WASI_PATCH_COMMIT=[0-9a-f]{40}$/m.test(text)) {
+      problems.push("does not pin the release's commit and the WASI patch commit by full hash")
+    }
+    if (!/rev-parse HEAD\^\)\n\s*if \[ "\$parent" != "\$LLVM_RELEASE_COMMIT" \]/.test(text)) {
+      problems.push("does not refuse a patch whose parent is not the release's commit")
+    }
+    if (!/^WASI_SDK_SHA256=[0-9a-f]{64}$/m.test(text) || !/sha256sum -c/.test(text)) {
+      problems.push("does not check the wasi-sdk archive against a pinned sha256")
+    }
+    const cmakes = shellCommands(text).filter((line) => /^\s*cmake -G /.test(line))
+    const cross = cmakes.filter((line) => line.includes("-DCMAKE_TOOLCHAIN_FILE="))
+    if (cross.length !== 1) {
+      problems.push(`has ${cross.length} cross-compiling cmake configures, not one`)
+    }
+    for (const line of cmakes) {
+      const targets = [...line.matchAll(/-DLLVM_TARGETS_TO_BUILD=(\S+)/g)].map((m) => m[1])
+      if (targets.length !== 1 || targets[0] !== "WebAssembly") {
+        problems.push(`a cmake configure sets LLVM_TARGETS_TO_BUILD to ${targets.join(", ") || "nothing"}`)
+      }
+    }
+    if (/LLVM_EXPERIMENTAL_TARGETS_TO_BUILD/.test(text)) {
+      problems.push("adds an experimental target")
+    }
+    return problems
+  }
+  const llvmWorkflowProblems = (text) => {
+    const problems = []
+    const on = /^on:\n((?: {2}.*\n|\n)*)/m.exec(text)?.[1] ?? ""
+    const triggers = [...on.matchAll(/^ {2}([\w-]+):/gm)].map((m) => m[1])
+    if (triggers.join(",") !== "workflow_dispatch") {
+      problems.push(`runs on ${triggers.join(", ") || "nothing"}, not only workflow_dispatch`)
+    }
+    if (!/^\s+run: bash playground\/llvm\/build\.sh /m.test(text)) {
+      problems.push("does not run playground/llvm/build.sh")
+    }
+    const upload = /uses: actions\/upload-artifact@[0-9a-f]{40}[^\n]*\n((?:\s{8,}.*\n)*)/.exec(text)?.[1] ?? ""
+    for (const file of ["clang.wasm", "wasm-ld.wasm", "sizes.json"]) {
+      if (!upload.includes(`/out/${file}`)) {
+        problems.push(`does not upload ${file}`)
+      }
+    }
+    if (!/^permissions:\n {2}contents: read$/m.test(text)) {
+      problems.push("does not limit its token to contents: read")
+    }
+    return problems
+  }
+
+  const llvmScript = fs.readFileSync(path.join(root, llvmScriptRel), "utf8")
+  const llvmWorkflow = fs.readFileSync(path.join(root, llvmWorkflowRel), "utf8")
+  const scriptProblems = llvmScriptProblems(llvmScript)
+  check(
+    `playground-llvm: ${llvmScriptRel} pins one LLVM release and builds only the WebAssembly target`,
+    scriptProblems.length === 0,
+    scriptProblems.join("\n")
+  )
+  const workflowProblems = llvmWorkflowProblems(llvmWorkflow)
+  check(
+    `playground-llvm: ${llvmWorkflowRel} runs only by hand and uploads the build`,
+    workflowProblems.length === 0,
+    workflowProblems.join("\n")
+  )
+
+  // Each guard against the mutant it is for: the check above fails on every one.
+  const scriptMutants = [
+    ["a second release tag", (t) => t.replace("LLVM_RELEASE=llvmorg-", "# was llvmorg-21.1.8\nLLVM_RELEASE=llvmorg-")],
+    ["no release pin", (t) => t.replace(/^LLVM_RELEASE=.*$/m, 'LLVM_RELEASE="$1"')],
+    ["a branch for the patch", (t) => t.replace(/^WASI_PATCH_COMMIT=.*$/m, "WASI_PATCH_COMMIT=main")],
+    ["no parent check", (t) => t.replace('if [ "$parent" != "$LLVM_RELEASE_COMMIT" ]', "if false")],
+    ["no wasi-sdk checksum", (t) => t.replace("sha256sum -c", "true")],
+    [
+      "a second target",
+      (t) => t.replace(/(-B "\$work\/wasm"[^]*?)-DLLVM_TARGETS_TO_BUILD=WebAssembly/, "$1-DLLVM_TARGETS_TO_BUILD=WebAssembly;X86"),
+    ],
+    [
+      "no target restriction on the cross build",
+      (t) => t.replace(/(-B "\$work\/wasm"[^]*?)\s*-DLLVM_TARGETS_TO_BUILD=WebAssembly \\\n/, "$1\n"),
+    ],
+    ["all targets on tablegen", (t) => t.replace("-DLLVM_TARGETS_TO_BUILD=WebAssembly", "-DLLVM_TARGETS_TO_BUILD=all")],
+    ["an experimental target", (t) => t.replace("-DLLVM_TARGETS_TO_BUILD=WebAssembly", "-DLLVM_EXPERIMENTAL_TARGETS_TO_BUILD=X \\\n  -DLLVM_TARGETS_TO_BUILD=WebAssembly")],
+  ]
+  const workflowMutants = [
+    ["a push trigger", (t) => t.replace("  workflow_dispatch:\n", "  workflow_dispatch:\n  push:\n")],
+    ["a schedule", (t) => t.replace("  workflow_dispatch:\n", "  schedule:\n    - cron: '0 3 * * 1'\n  workflow_dispatch:\n")],
+    ["no build step", (t) => t.replace("run: bash playground/llvm/build.sh", "run: echo")],
+    ["no wasm-ld upload", (t) => t.replace(/^.*\/out\/wasm-ld\.wasm\n/m, "")],
+    ["a write token", (t) => t.replace("contents: read", "contents: write")],
+  ]
+  const survivors = [
+    ...scriptMutants.filter(([, mutate]) => {
+      const mutant = mutate(llvmScript)
+      return mutant === llvmScript || llvmScriptProblems(mutant).length === 0
+    }),
+    ...workflowMutants.filter(([, mutate]) => {
+      const mutant = mutate(llvmWorkflow)
+      return mutant === llvmWorkflow || llvmWorkflowProblems(mutant).length === 0
+    }),
+  ].map(([name]) => name)
+  check(
+    `playground-llvm: the script and workflow checks fail on each of ${scriptMutants.length + workflowMutants.length} mutants`,
+    survivors.length === 0,
+    `survived (or did not apply): ${survivors.join(", ")}`
+  )
+}
+
 summarise()
