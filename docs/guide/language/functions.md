@@ -34,8 +34,11 @@ export const main = (): i32 => {
 
 - **Annotate every parameter and the return type.** A function's signature
   is never inferred from its body.
-- **Functions live at the top level.** A function declared inside another
-  one is refused; so is a `let` bound to an arrow.
+- **Named functions live at the top level.** A `function` declared inside
+  another one is refused, and so is an arrow kept in a local that reads a
+  variable of the function around it. An arrow that captures nothing is a
+  [function reference](function-references.md#an-arrow-as-a-reference) and
+  may be kept in a `const` or a `let`.
 - **Order does not matter.** A top-level function is in scope for the whole
   file, so two functions may call each other whichever is written first.
 - **A call passes every argument it has no default for**, each of exactly
@@ -218,9 +221,8 @@ returned, as a [function reference](function-references.md). When a function
 only needs to call the one it is given, give it a **parameter of function
 type** written out in its parameter list instead, and pass it a named
 top-level function, an arrow written right at the call, or a variable that
-holds a [function reference](function-references.md#as-a-function-argument).
-A field or element is refused (`NL2759`): read it into a `const` first, as in
-`const op = ops[0]`, and pass the `const`:
+holds a [function reference](function-references.md#as-a-function-argument),
+in a variable, a field or an array element, such as `ops[0]`:
 
 <!-- nish:ok -->
 ```ts

@@ -456,11 +456,11 @@ kernels of `nish/compress/checksum`, `runtime-sandbox.c` the confinement a
 ceiling; the core is three files that call each other — `runtime-os.c` builds strings
 with `runtime-text.c`'s `nish_str_new` — and calls into none of the others, so a
 line that names only `runtime.c`, `runtime-text.c` and `runtime-os.c` links a
-program that uses none of the other fourteen. Leave out `runtime-text.c` and it
+program that uses none of the other fifteen. Leave out `runtime-text.c` and it
 does not link at all: `nish_str_new` is undefined.
 
 `scripts/build.sh` compiles the other
-sixteen beside any
+seventeen (and `runtime-async.c`, when the IR spawns or waits) beside any
 `runtime.c` it is handed, so a build that goes through it — every `--link`,
 and every `--profile` recipe in these documents — needs to name only the one.
 
@@ -487,7 +487,7 @@ export const main = (): number => {
 ```bash
 nish hello.ts --link hello
 # wrote hello.ll
-# linked hello: 5104 bytes (speed)
+# linked hello: about 5 KB (speed)
 ./hello
 # hello from Nish
 ```
@@ -523,7 +523,7 @@ Every link with the debug, speed or size profile, `nish run`'s and `--link`'s
 alike, keeps the compiled C runtime in `$XDG_CACHE_HOME/nish/runtime` (or
 `~/.cache/nish/runtime`), one entry per profile, `-g`, `--threads`, `CC` and
 the version that compiler reports, made `0700` the same way. The first link
-compiles the runtime's six files at once into it, and every later link compiles
+compiles the runtime's files at once into it, and every later link compiles
 only the program's modules, also at once, and links against the entry: a
 `hello.ts` debug link goes from about half a second to about a tenth. `--link`
 with no absolute `HOME` or `XDG_CACHE_HOME`, or with a root it cannot make

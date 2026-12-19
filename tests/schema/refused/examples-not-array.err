@@ -1,0 +1,1 @@
+schema: refused/examples-not-array.json: #/properties/a/examples: `examples` is not an array

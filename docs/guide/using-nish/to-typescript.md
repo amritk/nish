@@ -107,7 +107,9 @@ instance reaches and whose body copies or zero-fills an element, NL4014,
 though `new Array<T>(0)` and a pushed literal such as `"seen"` are no such
 choice; a
 module that imports `nish:region`, whose regions the TypeScript runtime does
-not answer yet, NL4015).
+not answer yet, NL4015; an `await` of `readable` or `writable` from
+`nish:async`, NL4017; and a call of `readableWithin`, `writableWithin`,
+`taskId`, `cancel`, `cancelled` or `cancelAfter`, NL4018).
 
 An `async` program is written as the async/await it already is and runs on
 Node's own, so its tasks resume in Node's order: see
@@ -134,7 +136,7 @@ difference is one of these:
 | host | A call Node has no synchronous reading of: `spawn`, `waitPid`, `readStdin`, `waitStdin` and `setRawMode` throw, naming themselves, and so does `setTerminalRestore`. The arena counters (`arenaUsed`, `arenaMark`) count nothing, since Node has a collector and no arena. A lone surrogate in a string is three bytes natively and U+FFFD's three under Node. |
 | range | A ranged integer (`integer<0, 255>`) is a `number`, and its range is not checked, so a value that would panic natively leaving its range runs on. |
 | libm | `Math.atan2`, `Math.hypot` and their siblings are the engine's, which can differ from the native libm in the last bit. |
-| refused | The program is refused with NL4010 to NL4015 and nothing is written. |
+| refused | The program is refused with NL4010 to NL4015, NL4017 or NL4018 and nothing is written. |
 | order | Spawned tasks print the same lines in another order: Node runs `spawn(f(x))`'s `f` only to its first `await`, where the native build runs it until it first waits. |
 
 The divisions that truncate here and divide exactly there are not in the

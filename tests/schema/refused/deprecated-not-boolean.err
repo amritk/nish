@@ -1,0 +1,1 @@
+schema: refused/deprecated-not-boolean.json: #/properties/a/deprecated: `deprecated` is not a boolean

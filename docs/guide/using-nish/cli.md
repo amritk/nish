@@ -5,8 +5,8 @@ Everything Nish does goes through one command, `nish`. It has two shapes:
 `nish <files>`, which writes LLVM IR, a native binary or the files another
 language needs to call your code. This page covers the flags you will reach
 for; `nish --help` prints the whole list on stdout and exits 0, grouped by what
-the flags are for (Build, Check, Capabilities, Interop, Inspect, Code
-generation) and followed by the exit codes and a few examples. The
+the flags are for (Dialect, Build, Output, Diagnostics, Policy, Agents) and
+followed by the exit codes and a few examples. The
 [command-line reference](../../reference/command-line.md) is that list as a
 page, generated from the same source.
 
@@ -17,6 +17,7 @@ usage: nish <file.ts> [more.ts ...] [flags]   compile to LLVM IR
        nish upgrade [<version>] [--check]     install a newer release
        nish c-import <header> -o <file.ts>    write declarations from a C header
        nish proto <file.proto> -o <out.ts>    write message classes from .proto
+       nish schema <schema.json> -o <out.ts>  write JSON classes from a schema
        nish -v, --version | -h, --help
 ```
 
@@ -357,7 +358,7 @@ $ nish run version.ts
   `insert` and the copy's `lookup` rose 4.9%, so how much it costs is not
   settled. Use it for a program that
   creates its own databases and declares no `*16` function.
-- **`--profile napi` links it with hidden visibility.** The addon uses SQLite
+- **`scripts/build.sh --profile napi` links it with hidden visibility.** The addon uses SQLite
   but does not export its functions to Node or to other addons.
 - **`--profile wasi` links it.** There SQLite locks a database with lock
   files and has no WAL mode across processes. `scripts/build.sh --profile
@@ -454,7 +455,7 @@ Some constructs JavaScript spells differently are rewritten too:
 The flag also turns on `--warn-portability`. Those warnings name the places
 where your program can answer differently under Node.
 
-Seven kinds of module cannot be written. In each case `nish` exits 1 and
+Eight kinds of module cannot be written. In each case `nish` exits 1 and
 writes no file:
 
 ```log
@@ -464,7 +465,8 @@ app.ts:6:3: error: --emit-ts cannot write this compound assignment, whose target
 app.ts:9:1: error: --emit-ts cannot write this generic, whose instances would be written as different TypeScript: an element held inline in one and by reference in another, or two element types with different zeros; write a function per element type
 app.ts:12:15: error: --emit-ts cannot write this generic, which no instance reaches: its body copies or zero-fills an element whose type only an instance would say; call it with the element type it is for, or write a function per element type
 app.ts:1:1: error: --emit-ts cannot yet write a module that imports nish:region, whose regions the TypeScript runtime does not answer; keep it native
-app.ts:3:1: error: --emit-ts cannot yet write an async function, whose resume order the TypeScript runtime does not answer yet; keep it native
+app.ts:5:13: error: --emit-ts cannot write readable or writable from nish:async: Node has no wait on a descriptor's readiness that a task can await; keep the program native
+app.ts:7:9: error: --emit-ts cannot write readableWithin, writableWithin, taskId, cancel, cancelled or cancelAfter from nish:async: a Node promise is not a task the executor can cancel; keep the program native
 ```
 
 The second is reported at each `nish:net` import and at each call to a
@@ -505,6 +507,12 @@ nothing whatever `T` is, so neither is refused.
 The same body in the standard library is a stub, and the program is written.
 The sixth (NL4015) is a program that imports `nish:region`: the TypeScript
 runtime has no regions to allocate into yet, so keep that program native.
+The seventh (NL4017) is a program that awaits `readable` or `writable` from
+`nish:async`, and the eighth (NL4018) one that calls `readableWithin`,
+`writableWithin`, `taskId`, `cancel`, `cancelled` or `cancelAfter`: Node has no
+wait on a descriptor and a Node promise is not a task the executor can cancel,
+so keep that program native. An `async` function that only awaits other
+`async` functions and `sleep` is written as Node async/await.
 
 The `nish:unsafe` functions are imports from `nish/runtime` too:
 `uncheckedGet`, `uncheckedSet` and the `wrapping*` arithmetic run under Node,
@@ -789,12 +797,126 @@ does not support is refused by name and line, and nothing is written.
 would write. [Message classes from a .proto file](protobuf-classes.md) is the
 whole story.
 
+## Generating typed JSON classes: `nish schema`
+
+`nish schema <schema.json> -o <file.ts>` reads a JSON Schema (draft 2020-12,
+or draft-07) and writes a Nish module of
+[typed JSON](standard-library.md#nishjson-typed) classes: one class per object
+schema, one field per property, ready for `jsonDecode` and `jsonEncode`.
+
+From this `user.schema.json`:
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "User",
+  "description": "A user of the service.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "name", "tags"],
+  "properties": {
+    "id": { "type": "integer", "minimum": 0, "maximum": 4294967295 },
+    "name": { "type": "string" },
+    "nickname": { "type": "string" },
+    "tags": { "type": "array", "items": { "type": "string" } }
+  }
+}
+```
+
+```sh
+nish schema user.schema.json -o user.ts
+```
+
+writes `user.ts`:
+
+
+```ts
+// Generated by nish schema from user.schema.json; do not edit.
+// Schema sha256: 95d44187735bb7657c1d9b2dc98c6079034fc78b6c8692202045ace30bee47ca
+// Flags: (none)
+
+/**
+ * User
+ *
+ * A user of the service.
+ */
+export class User {
+  static readonly json = {
+    optional: ["nickname"],
+    unknown: "error",
+  };
+  id: u32 = 0;
+  name: string = "";
+  /** Written by encode even when the input left it out. */
+  nickname: string = "";
+  tags: string[];
+
+  constructor() {
+    this.tags = [];
+  }
+}
+```
+
+What it maps today:
+
+- `integer` is `i64`; `u32`, `i32`, `u64` or `i64` when `minimum` and
+  `maximum` are exactly that type's range, and `u64` for a `minimum` of 0
+  alone. `number` is `f64`. `--exact-numbers` makes both `JsonNumber`, so no
+  digit is lost.
+- `string`, `boolean`, and `array` with `items` of any of these or of an
+  object schema, which becomes a class of its own.
+- A property `required` does not list is optional: the field starts at its
+  `default`, its first `examples` entry, or its type's zero, and is written by
+  `encode` either way. A `default` the field cannot hold is a warning on
+  stderr naming its pointer; the run still writes the module. An `integer`
+  default is spelled in digits: `1E2` or `100.0` is refused.
+- `additionalProperties: false` makes an unknown key fail the decode in that
+  class; absent or `true`, the key is stepped over.
+- `title`, `description`, `examples`, `deprecated`, `readOnly`, `writeOnly`,
+  `externalDocs` and `x-*` keywords become the class's or field's JSDoc;
+  `$comment` becomes a `//` line above it. One of the wrong kind (a
+  `title` that is not a string, a `deprecated` that is not a boolean,
+  `examples` that is not an array) is refused rather than dropped.
+
+Any other keyword (`$ref`, `oneOf`, `allOf`, `patternProperties`,
+`minLength`, `enum` on a string, a schema as `additionalProperties`, ...) is
+refused with its JSON Pointer, and nothing is
+written:
+
+```
+schema: user.schema.json: #/properties/name/minLength: `minLength` is a validation keyword; validation lands in WP62 S4
+```
+
+An annotation on the `items` of an array of scalars is refused too, since a
+field has nowhere to keep it, and so is an object class whose name a decoding
+program already has (`Error`, `Array`, `Map`, `Result`, `JsonNumber`, ...):
+give the class another name with `--root`, or `--name` for a nested one.
+
+A property whose name is not an identifier is renamed (`first-name` becomes
+`firstName`, `class` becomes `class_`) and the class's `rename` keeps its JSON
+key. The flags:
+
+| Flag | What it does |
+| --- | --- |
+| `--check` | write nothing; exit 1 if the module is missing or not what this run would write |
+| `--root <Name>` | the root class's name (else the schema's `title`, else the file name) |
+| `--name <#pointer>=<Name>` | the class or field name for the schema at a pointer, such as `--name '#/properties/home=Place'`; the last `=` ends the pointer, and a pointer named twice is a usage error |
+| `--exact-numbers` | `JsonNumber` for every number and integer |
+| `--camel` | `snake_case` properties as `camelCase` fields |
+| `--allow-unknown <name>` | keep an unknown keyword as a JSDoc tag instead of refusing it |
+| `--drop-vendor` | leave `x-*` keywords out of the JSDoc |
+
+The module's header names the schema's file, its `$id`, its SHA-256 and the
+flags that shaped it, quoted so the line pastes back into a shell, so
+`--check` in CI fails when either the schema or the
+command line moved since the module was written.
+
 ## Exit codes
 
 | Code | Meaning |
 | ---: | --- |
 | 0 | success |
-| 1 | the program was rejected: a compile error, or an input file that does not exist; for `nish proto`, a refused `.proto` file, or `--check` finding the module stale |
+| 1 | the program was rejected: a compile error, or an input file that does not exist; for `nish proto` and `nish schema`, a refused `.proto` file or schema, or `--check` finding the module stale |
 | 2 | usage error: an unknown flag, a missing argument, no input files |
 | 3 | toolchain error: no usable `clang`, or the link failed (the `.ll` files are still written); for `nish upgrade`, no answer from the release server, or the installer failed; for `nish c-import`, `clang` cannot run |
 | 70 | internal compiler error: a bug in `nish`, not in your program — please [report it](https://github.com/amritk/nish/issues) with the input, the command line and the message it printed |
@@ -884,7 +1006,8 @@ leaves the IR unchanged.
 - **`--compat`** selects the compatibility dialect, which accepts more of
   TypeScript than Nish does by default: a bare `number` is a 64-bit float, as
   `--number-mode f64` makes it, and its features (`nullish`,
-  `optional-chaining`, `string-switch`, `for-of-string`) admit forms the strict dialect refuses.
+  `optional-chaining`, `string-switch`, `for-of-string`, `optional-params`,
+  `overloads`) admit forms the strict dialect refuses.
   `--compat=<feature>,...` allows only the features it names, and a
   name that is no feature is a usage error (exit 2). `"compat"` in your
   `package.json`'s `"nish"` field selects the dialect without the flag.

@@ -54,3 +54,11 @@ export const canonical = (line) =>
     .split(" ")
     .map((t, i) => (line.startsWith("tokenize ") && i === 3 ? canonicalDouble(t) : t))
     .join(" ")
+
+/**
+ * The implementations `--gate` holds Nish to: a case fails when Nish is slower
+ * than one of these past its A-vs-A band. simdjson's partial scan, which reads
+ * only `performances`, and yyjson and RapidJSON are shown and not gated.
+ * serde-native is serde_json built with `-C target-cpu=native`.
+ */
+export const GATE_COLUMNS = ["simdjson-full", "serde", "serde-native", "go"]

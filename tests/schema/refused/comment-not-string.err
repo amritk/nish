@@ -1,0 +1,1 @@
+schema: refused/comment-not-string.json: #/$comment: `$comment` is not a string

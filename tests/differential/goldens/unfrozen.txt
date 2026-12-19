@@ -384,6 +384,8 @@ cases/fnref_arg added after R6: no rewriter to freeze it with
 cases/fnref_arg_capture added after R6: no rewriter to freeze it with
 cases/fnref_arg_capture_host added after R6: no rewriter to freeze it with
 cases/fnref_arg_capture_param added after R6: no rewriter to freeze it with
+cases/fnref_arg_element added after R6: no rewriter to freeze it with
+cases/fnref_arg_field added after R6: no rewriter to freeze it with
 cases/fnref_arg_param added after R6: no rewriter to freeze it with
 cases/fnref_arg_reassign added after R6: no rewriter to freeze it with
 cases/fnref_arg_set_shared added after R6: no rewriter to freeze it with

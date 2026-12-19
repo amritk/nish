@@ -90,7 +90,7 @@ nish hello.ts --link hello
 
 ```log
 wrote hello.ll
-linked hello: 4712 bytes (speed)
+linked hello: 5312 bytes (speed)
 hello from Nish
 ```
 

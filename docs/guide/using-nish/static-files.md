@@ -193,7 +193,7 @@ their limits, so changing the `StaticLimits` afterwards changes nothing. A file 
 [`--sandbox`](sandbox.md) grants it `fs.read` for the directory:
 
 ```sh
-nish --link server.ts --sandbox --allow net,clock,fs.read=./public -o server
+nish server.ts --link server --sandbox --allow net,clock,fs.read=./public
 ```
 
 On a kernel with Landlock, the program then cannot read outside `./public`,
