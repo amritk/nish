@@ -45,7 +45,9 @@ const schemaHelp = (): void => {
   console.log(`usage: ${CLI} ${SCHEMA_USAGE}`)
   console.log("  writes a Nish module of typed JSON classes from a JSON Schema (draft 2020-12 or draft-07)")
   console.log("  -o <file>                 the module to write; it may not be the schema itself")
-  console.log("  --check                   write nothing; exit 1 if the module is missing or not what this run would write")
+  console.log(
+    "  --check                   write nothing; exit 1 if the module is missing or not what this run would write"
+  )
   console.log("  --root <Name>             the root class's name")
   console.log("  --name <#pointer>=<Name>  the class or field name for the schema at a pointer")
   console.log("  --exact-numbers           JsonNumber for every number and integer")
@@ -55,7 +57,7 @@ const schemaHelp = (): void => {
 }
 
 /** Whether `name` can name a class or field: ASCII letters, digits and `_`, no leading digit. */
-const isIdentifier = (name: string): boolean => {
+const isRenameIdentifier = (name: string): boolean => {
   if (name.length === 0) {
     return false
   }
@@ -107,7 +109,7 @@ const schemaArgs = (argv: string[]): SchemaArgs => {
       if (opts.root.length > 0) {
         return schemaUsage(args, "one --root at most")
       }
-      if (!isIdentifier(value)) {
+      if (!isRenameIdentifier(value)) {
         return schemaUsage(args, `--root ${value}: the name is not an identifier`)
       }
       opts.root = value
@@ -117,7 +119,7 @@ const schemaArgs = (argv: string[]): SchemaArgs => {
       if (eq < 1 || !value.startsWith("#") || eq === value.length - 1) {
         return schemaUsage(args, "--name needs <#pointer>=<Name>")
       }
-      if (!isIdentifier(value.substring(eq + 1))) {
+      if (!isRenameIdentifier(value.substring(eq + 1))) {
         return schemaUsage(args, `--name ${value}: the name is not an identifier`)
       }
       opts.namePointers.push(value.substring(0, eq))

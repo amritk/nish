@@ -200,9 +200,14 @@ const INT_MIN = (): string[] => ["0", "-2147483648", "0", "-9223372036854775808"
 const INT_MAX = (): string[] => ["4294967295", "2147483647", "18446744073709551615", "9223372036854775807"]
 /** One below each minimum and one above each maximum: the exclusive spellings. */
 const INT_MIN_EXCL = (): string[] => ["-1", "-2147483649", "-1", "-9223372036854775809"]
-const INT_MAX_EXCL = (): string[] => ["4294967296", "2147483648", "18446744073709551616", "9223372036854775808"]
+const INT_MAX_EXCL = (): string[] => [
+  "4294967296",
+  "2147483648",
+  "18446744073709551616",
+  "9223372036854775808",
+]
 
-const contains = (list: string[], s: string): boolean => {
+const listHas = (list: string[], s: string): boolean => {
   for (let i = 0; i < list.length; i++) {
     if (list[i] === s) {
       return true
@@ -212,7 +217,7 @@ const contains = (list: string[], s: string): boolean => {
 }
 
 const isLetter = (c: i32): boolean => (c >= 65 && c <= 90) || (c >= 97 && c <= 122)
-const isDigit = (c: i32): boolean => c >= 48 && c <= 57
+const isAsciiDigit = (c: i32): boolean => c >= 48 && c <= 57
 const isLower = (c: i32): boolean => c >= 97 && c <= 122
 
 /**
@@ -225,7 +230,7 @@ const identifierOf = (key: string, camel: boolean): string => {
   let upper = false
   for (let i = 0; i < key.length; i++) {
     const c = key.charCodeAt(i)
-    const legal = isLetter(c) || isDigit(c) || (c === 95 && !(camel && !out.isEmpty()))
+    const legal = isLetter(c) || isAsciiDigit(c) || (c === 95 && !(camel && !out.isEmpty()))
     if (!legal) {
       upper = !out.isEmpty()
     } else if (upper && isLower(c)) {
@@ -240,7 +245,7 @@ const identifierOf = (key: string, camel: boolean): string => {
   if (name.length === 0) {
     return "field"
   }
-  if (isDigit(name.charCodeAt(0))) {
+  if (isAsciiDigit(name.charCodeAt(0))) {
     name = `_${name}`
   }
   return name
@@ -252,7 +257,7 @@ const pascalOf = (text: string): string => {
   let upper = true
   for (let i = 0; i < text.length; i++) {
     const c = text.charCodeAt(i)
-    if (isLetter(c) || isDigit(c)) {
+    if (isLetter(c) || isAsciiDigit(c)) {
       out.addChar(upper && isLower(c) ? c - 32 : c)
       upper = false
     } else {
@@ -263,7 +268,7 @@ const pascalOf = (text: string): string => {
   if (name.length === 0) {
     return "Schema"
   }
-  if (isDigit(name.charCodeAt(0))) {
+  if (isAsciiDigit(name.charCodeAt(0))) {
     return `_${name}`
   }
   return name
@@ -388,7 +393,7 @@ export class SchemaGen {
     for (let i = 0; i < n; i++) {
       const key = doc.keyAt(v, i)
       const at = `${pointer}/${pointerToken(key)}`
-      if (contains(KNOWN_KEYWORDS(), key)) {
+      if (listHas(KNOWN_KEYWORDS(), key)) {
         continue
       }
       if (key === "$schema" || key === "$id") {
@@ -397,19 +402,19 @@ export class SchemaGen {
         }
         continue
       }
-      if (contains(REF_KEYWORDS(), key)) {
+      if (listHas(REF_KEYWORDS(), key)) {
         return this.refuse(at, `\`${key}\`: references and definitions land in WP62 S3`)
       }
-      if (contains(S3_KEYWORDS(), key)) {
+      if (listHas(S3_KEYWORDS(), key)) {
         return this.refuse(at, `\`${key}\` lands in WP62 S3`)
       }
-      if (contains(S4_KEYWORDS(), key)) {
+      if (listHas(S4_KEYWORDS(), key)) {
         if (this.allowedBound(v, key)) {
           continue
         }
         return this.refuse(at, `\`${key}\` is a validation keyword; validation lands in WP62 S4`)
       }
-      if (key.startsWith("x-") || contains(this.options.allowUnknown, key)) {
+      if (key.startsWith("x-") || listHas(this.options.allowUnknown, key)) {
         continue
       }
       return this.refuse(at, `unknown keyword \`${key}\`; --allow-unknown ${key} keeps it as a JSDoc tag`)
@@ -592,7 +597,7 @@ export class SchemaGen {
     for (let i = 0; i < n; i++) {
       const key = doc.keyAt(v, i)
       const vendor = key.startsWith("x-") && !this.options.dropVendor
-      if (vendor || contains(this.options.allowUnknown, key)) {
+      if (vendor || listHas(this.options.allowUnknown, key)) {
         out.tags.push(`@${docLine(key)} ${docLine(doc.stringify(doc.at(v, i)))}`)
       }
     }
@@ -864,7 +869,7 @@ export class SchemaGen {
     f.pointer = pointer
     const given = doc.kind(v) === JSON_VALUE_OBJECT && this.isObjectSchema(v) ? "" : this.nameFor(pointer)
     let name = given.length > 0 ? given : identifierOf(key, this.options.camel)
-    if (contains(RESERVED(), name)) {
+    if (listHas(RESERVED(), name)) {
       if (given.length > 0) {
         return this.refuse(pointer, `--name gives the field \`${name}\`, a reserved word`)
       }
@@ -1059,11 +1064,14 @@ const SCHEMA_2020 = (): string[] => [
 export const generateSchema = (gen: SchemaGen, root: i32, fileStem: string): void => {
   const doc = gen.doc
   if (doc.kind(root) !== JSON_VALUE_OBJECT || !gen.isObjectSchema(root)) {
-    gen.refuse("", "the root is not an object schema (`\"type\": \"object\"`)")
+    gen.refuse("", 'the root is not an object schema (`"type": "object"`)')
     return
   }
   const version = doc.get(root, "$schema")
-  if (version >= 0 && (doc.kind(version) !== JSON_VALUE_STRING || !contains(SCHEMA_2020(), doc.string(version)))) {
+  if (
+    version >= 0 &&
+    (doc.kind(version) !== JSON_VALUE_STRING || !listHas(SCHEMA_2020(), doc.string(version)))
+  ) {
     gen.refuse("/$schema", `${doc.stringify(version)} is not draft 2020-12 or draft-07`)
     return
   }

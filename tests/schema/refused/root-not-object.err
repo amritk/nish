@@ -1,0 +1,1 @@
+schema: refused/root-not-object.json: #: the root is not an object schema (`"type": "object"`)
