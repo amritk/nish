@@ -24551,25 +24551,42 @@ if (dealtHere("arrayChecks")) {
     const effectsText = fs.existsSync(effects) ? fs.readFileSync(effects, "utf8") : ""
     // Each loop's header holds only its phis, the sum's `sub` and the test: it
     // branches on `%rec.cold`, which each step sets to the borrow of a `usub`
-    // taking its addend from `%rec.room`, before `rec.body` runs the body.
+    // taking its addend from the room, before `rec.body` runs the body. Only
+    // `swing`, whose body opens with its test, is written rotated: `entry`
+    // tests `n.in` and jumps to the step or the base, so its header takes
+    // only the latch's values (`%rec.cold = phi i1 [ %c, %latch ]`, no
+    // `false` from `entry`) and the step reads the room from `%rec.room.loop`.
+    const rotatedFns = []
     const testedLoops = effectsText.split("\ndefine ").filter((fnText) => {
       const head = fnText.split("\nrec.head:\n")[1]?.split("\n\n")[0] ?? ""
       const lines = head.split("\n").map((line) => line.trim())
       const coldLine = lines.find((line) => line.startsWith("%rec.cold = ")) ?? ""
-      const cold = /^%rec\.cold = phi i1 \[ false, %entry \], \[ (%\d+), %[\w.]+ \]$/.exec(coldLine)
+      const plain = /^%rec\.cold = phi i1 \[ false, %entry \], \[ (%\d+), %[\w.]+ \]$/.exec(coldLine)
+      const turned = /^%rec\.cold = phi i1 \[ (%\d+), %[\w.]+ \]$/.exec(coldLine)
+      const cold = plain ?? turned
       const pair = cold === null ? null : new RegExp(`\\n {2}${cold[1]} = extractvalue \\{ i32, i1 \\} (%\\d+), 1\\n`).exec(fnText)
-      return (
+      const room = turned === null ? "%rec.room" : "%rec.room.loop"
+      const entry = fnText.split("\nentry:\n")[1]?.split("\n\n")[0] ?? ""
+      const guarded =
+        entry.startsWith("  %rec.guard.0 = icmp ") &&
+        entry.endsWith("\n  br i1 %rec.guard.0, label %if.then.enter, label %if.end") &&
+        fnText.includes("\nif.end:\n  %n.loop = phi i32 [ %n.in, %entry ], [ %n, %rec.body ]\n")
+      const tested =
         pair !== null &&
-        fnText.includes(`\n  ${pair[1]} = call { i32, i1 } @llvm.usub.with.overflow.i32(i32 %rec.room, `) &&
+        fnText.includes(`\n  ${pair[1]} = call { i32, i1 } @llvm.usub.with.overflow.i32(i32 ${room}, `) &&
         lines[lines.length - 1] === "br i1 %rec.cold, label %rec.call, label %rec.body" &&
         lines.slice(0, -1).every((line) => line.includes(" = phi ") || line === "%rec.sum = sub i32 2147483647, %rec.room") &&
-        fnText.includes("\nrec.body:\n")
-      )
+        fnText.includes("\nrec.body:\n") &&
+        (turned === null ? entry.endsWith("  br label %rec.head") && !entry.includes("%rec.guard") : guarded)
+      if (tested && turned !== null) {
+        rotatedFns.push(fnText.split("(")[0].split(" ").pop())
+      }
+      return tested
     }).length
     check(
-      "acc_effects: three loops, each testing a step's usub borrow in its header ahead of the body's call (rec.body), none folding it (rec.exit)",
-      effectsText.split("\nrec.head:").length === 4 && testedLoops === 3 && !effectsText.includes("\nrec.exit:"),
-      `loops tested in the header: ${testedLoops}`
+      "acc_effects: three loops, each testing a step's usub borrow in its header ahead of the body's call (rec.body), none folding it (rec.exit), and only @swing's written rotated with its guard in entry",
+      effectsText.split("\nrec.head:").length === 4 && testedLoops === 3 && !effectsText.includes("\nrec.exit:") && rotatedFns.join(" ") === "@swing",
+      `loops tested in the header: ${testedLoops}; rotated: ${rotatedFns.join(" ")}`
     )
     check("acc_soundness: each of its six sums is a loop", looped("acc_soundness") === 6, String(looped("acc_soundness")))
 
@@ -63492,6 +63509,83 @@ if (!only || "fb_s2_fib_overflow".includes(only)) {
       loop === null ? failed : `--- loop\n${shown(loop)}\n--- --no-elision\n${shown(recursion)}`
     )
   }
+}
+
+// Fastest S2 (#3442): fib's loop is written rotated (src/emit-accumulate.ts),
+// so LLVM has no rotation to decline: entry runs a copy of the n < 2 test on
+// the incoming n and leaves for a copy of the base (if.then.enter, which adds
+// the incoming n to a sum of 0) or enters the loop, and rec.body, after the
+// header's borrow test, runs the original as the latch's. The cold call's
+// prev is MAX - (last + room), the spelling that keeps llc from merging the
+// exit's add into the cold block's. A build that loses either test, branches
+// from entry to rec.head again, sends the guard to the loop's own base, or
+// spells prev as rec.sum - rec.last fails here. tests/cases/fb_s2_fib_edges.ts
+// takes each exit, and its run 0 passes MAX at the latch's base, where it must
+// panic as its --no-elision build does.
+if (!only || "fb_s2_fib_edges".includes(only)) {
+  const name = "fb_s2_fib_edges"
+  const dir = path.join(buildDir, "fb-s2")
+  fs.mkdirSync(dir, { recursive: true })
+  const shaped = path.join(dir, "fb_s2_fib-rotated.ll")
+  const built = spawnNish([path.join(casesDir, "fb_s2_fib.ts"), "-o", shaped], {
+    cwd: root,
+    encoding: "utf8",
+    timeout: 120000,
+  })
+  const ir = built.status === 0 ? fs.readFileSync(shaped, "utf8") : ""
+  const start = ir.indexOf("define internal noundef i32 @fib(")
+  const fib = start < 0 ? "" : ir.slice(start, ir.indexOf("\n}\n", start))
+  const block = (label) => {
+    const at = fib.indexOf(`\n${label}:\n`)
+    if (at < 0) {
+      return ""
+    }
+    const end = fib.indexOf("\n\n", at + 1)
+    return fib.slice(at, end < 0 ? fib.length : end)
+  }
+  const entry = fib.slice(0, fib.indexOf("\n\n") < 0 ? fib.length : fib.indexOf("\n\n"))
+  check(
+    `${name}: fib's loop is rotated, entry testing n.in < 2 for its own base copy and the latch in rec.body testing n < 2 after the header's borrow test`,
+    built.status === 0 &&
+      entry.includes("icmp slt i32 %n.in, 2") &&
+      entry.includes("label %if.then.enter, label %if.end") &&
+      !entry.includes("br label %rec.head") &&
+      block("if.then.enter").includes("@llvm.sadd.with.overflow.i32(i32 0, i32 %n.in)") &&
+      block("rec.call").includes("%rec.spent = add i32 %rec.last, %rec.room") &&
+      block("rec.head").includes("br i1 %rec.cold, label %rec.call, label %rec.body") &&
+      block("rec.body").includes("icmp slt i32 %n, 2") &&
+      fib.includes("@llvm.usub.with.overflow.i32"),
+    built.status === 0 ? fib : shown(built)
+  )
+  const src = path.join(casesDir, `${name}.ts`)
+  const exes = []
+  let failed = null
+  for (const [side, flags] of [
+    ["loop", []],
+    ["recursion", ["--no-elision"]],
+  ]) {
+    const base = path.join(dir, `${name}-${side}`)
+    const made = spawnNish([src, "-o", `${base}.ll`, ...flags], { cwd: root, encoding: "utf8", timeout: 120000 })
+    const linked = made.status === 0 ? linkNative(base, `${base}.ll`) : null
+    if (linked === null || linked.status !== 0) {
+      failed = `${side} build:\n${shown(linked ?? made)}`
+      break
+    }
+    exes.push(base)
+  }
+  const [loop, recursion] = failed === null ? exes.map((exe) => spawnSync(exe, ["0"], { timeout: 60000 })) : [null, null]
+  check(
+    `${name} 0: MAX passed at the latch's base panics with "attempt to add with overflow", exit 1, as its --no-elision build does`,
+    loop !== null &&
+      fs.readFileSync(`${exes[0]}.ll`, "utf8").includes("\nrec.head:") &&
+      loop.status === 1 &&
+      String(loop.stdout) === "" &&
+      String(loop.stderr).includes("attempt to add with overflow") &&
+      loop.status === recursion.status &&
+      loop.stdout.equals(recursion.stdout) &&
+      loop.stderr.equals(recursion.stderr),
+    loop === null ? failed : `--- loop\n${shown(loop)}\n--- --no-elision\n${shown(recursion)}`
+  )
 }
 
 // WP98 S2 (#2784): the playground's build in Node. `playground/pipeline.mjs`

@@ -19,14 +19,15 @@ declare { i32, i1 } @llvm.sadd.with.overflow.i32(i32, i32) #3
 
 define internal noundef i32 @fib(i32 noundef %n.in, i32 noundef %k.in) #0 {
 entry:
-  br label %rec.head
+  %rec.guard.0 = icmp slt i32 %n.in, 2
+  br i1 %rec.guard.0, label %if.then.enter, label %if.end
 
 rec.head:
-  %n = phi i32 [ %n.in, %entry ], [ %7, %if.end ]
-  %k = phi i32 [ %k.in, %entry ], [ %k, %if.end ]
-  %rec.room = phi i32 [ 2147483647, %entry ], [ %9, %if.end ]
-  %rec.last = phi i32 [ 0, %entry ], [ %6, %if.end ]
-  %rec.cold = phi i1 [ false, %entry ], [ %10, %if.end ]
+  %n = phi i32 [ %7, %if.end ]
+  %k = phi i32 [ %k.loop, %if.end ]
+  %rec.room = phi i32 [ %9, %if.end ]
+  %rec.last = phi i32 [ %6, %if.end ]
+  %rec.cold = phi i1 [ %10, %if.end ]
   %rec.sum = sub i32 2147483647, %rec.room
   br i1 %rec.cold, label %rec.call, label %rec.body
 
@@ -44,17 +45,31 @@ if.then:
 ovf.ok:
   ret i32 %3
 
+if.then.enter:
+  %rec.enter.0 = mul nsw i32 %n.in, %k.in
+  %rec.enter.1 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 0, i32 %rec.enter.0)
+  %rec.enter.2 = extractvalue { i32, i1 } %rec.enter.1, 0
+  %rec.enter.3 = extractvalue { i32, i1 } %rec.enter.1, 1
+  br i1 %rec.enter.3, label %ovf.fail, label %ovf.ok.enter
+
+ovf.ok.enter:
+  ret i32 %rec.enter.2
+
 if.end:
-  %5 = sub nsw i32 %n, 1
-  %6 = call i32 @fib(i32 %5, i32 %k)
-  %7 = sub nsw i32 %n, 2
-  %8 = call { i32, i1 } @llvm.usub.with.overflow.i32(i32 %rec.room, i32 %6)
+  %n.loop = phi i32 [ %n.in, %entry ], [ %n, %rec.body ]
+  %k.loop = phi i32 [ %k.in, %entry ], [ %k, %rec.body ]
+  %rec.room.loop = phi i32 [ 2147483647, %entry ], [ %rec.room, %rec.body ]
+  %5 = sub nsw i32 %n.loop, 1
+  %6 = call i32 @fib(i32 %5, i32 %k.loop)
+  %7 = sub nsw i32 %n.loop, 2
+  %8 = call { i32, i1 } @llvm.usub.with.overflow.i32(i32 %rec.room.loop, i32 %6)
   %9 = extractvalue { i32, i1 } %8, 0
   %10 = extractvalue { i32, i1 } %8, 1
   br label %rec.head
 
 rec.call:
-  %rec.prev = sub i32 %rec.sum, %rec.last
+  %rec.spent = add i32 %rec.last, %rec.room
+  %rec.prev = sub i32 2147483647, %rec.spent
   %11 = call i32 @fib(i32 %n, i32 %k)
   %12 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %rec.last, i32 %11)
   %13 = extractvalue { i32, i1 } %12, 0

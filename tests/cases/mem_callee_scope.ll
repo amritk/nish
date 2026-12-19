@@ -91,7 +91,8 @@ if.end:
   br label %rec.head
 
 rec.call:
-  %rec.prev = sub i32 %rec.sum, %rec.last
+  %rec.spent = add i32 %rec.last, %rec.room
+  %rec.prev = sub i32 2147483647, %rec.spent
   %11 = call i32 @Element.length(%struct.Element* %this)
   %12 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %rec.last, i32 %11)
   %13 = extractvalue { i32, i1 } %12, 0

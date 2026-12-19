@@ -53,13 +53,14 @@ entry:
 
 define internal noundef i32 @sum(%struct.TreeNode* noundef readonly align 8 nocapture %t.in) #1 {
 entry:
-  br label %rec.head
+  %rec.guard.0 = icmp eq %struct.TreeNode* %t.in, null
+  br i1 %rec.guard.0, label %if.then.enter, label %if.end
 
 rec.head:
-  %t = phi %struct.TreeNode* [ %t.in, %entry ], [ %13, %ovf.ok.1 ]
-  %rec.room = phi i32 [ 2147483647, %entry ], [ %15, %ovf.ok.1 ]
-  %rec.last = phi i32 [ 0, %entry ], [ %10, %ovf.ok.1 ]
-  %rec.cold = phi i1 [ false, %entry ], [ %16, %ovf.ok.1 ]
+  %t = phi %struct.TreeNode* [ %13, %ovf.ok.1 ]
+  %rec.room = phi i32 [ %15, %ovf.ok.1 ]
+  %rec.last = phi i32 [ %10, %ovf.ok.1 ]
+  %rec.cold = phi i1 [ %16, %ovf.ok.1 ]
   %rec.sum = sub i32 2147483647, %rec.room
   br i1 %rec.cold, label %rec.call, label %rec.body
 
@@ -76,10 +77,21 @@ if.then:
 ovf.ok:
   ret i32 %2
 
+if.then.enter:
+  %rec.enter.0 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 0, i32 0)
+  %rec.enter.1 = extractvalue { i32, i1 } %rec.enter.0, 0
+  %rec.enter.2 = extractvalue { i32, i1 } %rec.enter.0, 1
+  br i1 %rec.enter.2, label %ovf.fail, label %ovf.ok.enter
+
+ovf.ok.enter:
+  ret i32 %rec.enter.1
+
 if.end:
-  %4 = getelementptr inbounds %struct.TreeNode, %struct.TreeNode* %t, i32 0, i32 0
+  %t.loop = phi %struct.TreeNode* [ %t.in, %entry ], [ %t, %rec.body ]
+  %rec.room.loop = phi i32 [ 2147483647, %entry ], [ %rec.room, %rec.body ]
+  %4 = getelementptr inbounds %struct.TreeNode, %struct.TreeNode* %t.loop, i32 0, i32 0
   %5 = load i32, i32* %4, align 4, !tbaa !5
-  %6 = getelementptr inbounds %struct.TreeNode, %struct.TreeNode* %t, i32 0, i32 1
+  %6 = getelementptr inbounds %struct.TreeNode, %struct.TreeNode* %t.loop, i32 0, i32 1
   %7 = load %struct.TreeNode*, %struct.TreeNode** %6, align 8, !tbaa !6
   %8 = call i32 @sum(%struct.TreeNode* %7)
   %9 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %5, i32 %8)
@@ -88,15 +100,16 @@ if.end:
   br i1 %11, label %ovf.fail, label %ovf.ok.1
 
 ovf.ok.1:
-  %12 = getelementptr inbounds %struct.TreeNode, %struct.TreeNode* %t, i32 0, i32 2
+  %12 = getelementptr inbounds %struct.TreeNode, %struct.TreeNode* %t.loop, i32 0, i32 2
   %13 = load %struct.TreeNode*, %struct.TreeNode** %12, align 8, !tbaa !7
-  %14 = call { i32, i1 } @llvm.usub.with.overflow.i32(i32 %rec.room, i32 %10)
+  %14 = call { i32, i1 } @llvm.usub.with.overflow.i32(i32 %rec.room.loop, i32 %10)
   %15 = extractvalue { i32, i1 } %14, 0
   %16 = extractvalue { i32, i1 } %14, 1
   br label %rec.head
 
 rec.call:
-  %rec.prev = sub i32 %rec.sum, %rec.last
+  %rec.spent = add i32 %rec.last, %rec.room
+  %rec.prev = sub i32 2147483647, %rec.spent
   %17 = call i32 @sum(%struct.TreeNode* %t)
   %18 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %rec.last, i32 %17)
   %19 = extractvalue { i32, i1 } %18, 0

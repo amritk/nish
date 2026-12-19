@@ -129,7 +129,8 @@ ovf.ok.2:
   br label %rec.head
 
 rec.call:
-  %rec.prev = sub i32 %rec.sum, %rec.last
+  %rec.spent = add i32 %rec.last, %rec.room
+  %rec.prev = sub i32 2147483647, %rec.spent
   %30 = call i32 @TreeNode.sum(%struct.TreeNode* %this)
   %31 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %rec.last, i32 %30)
   %32 = extractvalue { i32, i1 } %31, 0
@@ -159,14 +160,15 @@ entry:
 
 define internal noundef i32 @Counter.total(%struct.Counter* noundef nonnull align 8 dereferenceable(4) nocapture %this.in, i32 noundef %n.in) #1 {
 entry:
-  br label %rec.head
+  %rec.guard.0 = icmp sle i32 %n.in, 0
+  br i1 %rec.guard.0, label %if.then.enter, label %if.end
 
 rec.head:
-  %this = phi %struct.Counter* [ %this.in, %entry ], [ %this, %ovf.ok.1 ]
-  %n = phi i32 [ %n.in, %entry ], [ %10, %ovf.ok.1 ]
-  %rec.room = phi i32 [ 2147483647, %entry ], [ %12, %ovf.ok.1 ]
-  %rec.last = phi i32 [ 0, %entry ], [ %n, %ovf.ok.1 ]
-  %rec.cold = phi i1 [ false, %entry ], [ %13, %ovf.ok.1 ]
+  %this = phi %struct.Counter* [ %this.loop, %ovf.ok.1 ]
+  %n = phi i32 [ %10, %ovf.ok.1 ]
+  %rec.room = phi i32 [ %12, %ovf.ok.1 ]
+  %rec.last = phi i32 [ %n.loop, %ovf.ok.1 ]
+  %rec.cold = phi i1 [ %13, %ovf.ok.1 ]
   %rec.sum = sub i32 2147483647, %rec.room
   br i1 %rec.cold, label %rec.call, label %rec.body
 
@@ -183,8 +185,20 @@ if.then:
 ovf.ok:
   ret i32 %2
 
+if.then.enter:
+  %rec.enter.0 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 0, i32 0)
+  %rec.enter.1 = extractvalue { i32, i1 } %rec.enter.0, 0
+  %rec.enter.2 = extractvalue { i32, i1 } %rec.enter.0, 1
+  br i1 %rec.enter.2, label %ovf.fail, label %ovf.ok.enter
+
+ovf.ok.enter:
+  ret i32 %rec.enter.1
+
 if.end:
-  %4 = getelementptr inbounds %struct.Counter, %struct.Counter* %this, i32 0, i32 0
+  %this.loop = phi %struct.Counter* [ %this.in, %entry ], [ %this, %rec.body ]
+  %n.loop = phi i32 [ %n.in, %entry ], [ %n, %rec.body ]
+  %rec.room.loop = phi i32 [ 2147483647, %entry ], [ %rec.room, %rec.body ]
+  %4 = getelementptr inbounds %struct.Counter, %struct.Counter* %this.loop, i32 0, i32 0
   %5 = load i32, i32* %4, align 4, !tbaa !9
   %6 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %5, i32 1)
   %7 = extractvalue { i32, i1 } %6, 0
@@ -192,16 +206,17 @@ if.end:
   br i1 %8, label %ovf.fail, label %ovf.ok.1
 
 ovf.ok.1:
-  %9 = getelementptr inbounds %struct.Counter, %struct.Counter* %this, i32 0, i32 0
+  %9 = getelementptr inbounds %struct.Counter, %struct.Counter* %this.loop, i32 0, i32 0
   store i32 %7, i32* %9, align 4, !tbaa !9
-  %10 = sub nsw i32 %n, 1
-  %11 = call { i32, i1 } @llvm.usub.with.overflow.i32(i32 %rec.room, i32 %n)
+  %10 = sub nsw i32 %n.loop, 1
+  %11 = call { i32, i1 } @llvm.usub.with.overflow.i32(i32 %rec.room.loop, i32 %n.loop)
   %12 = extractvalue { i32, i1 } %11, 0
   %13 = extractvalue { i32, i1 } %11, 1
   br label %rec.head
 
 rec.call:
-  %rec.prev = sub i32 %rec.sum, %rec.last
+  %rec.spent = add i32 %rec.last, %rec.room
+  %rec.prev = sub i32 2147483647, %rec.spent
   %14 = call i32 @Counter.total(%struct.Counter* %this, i32 %n)
   %15 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %rec.last, i32 %14)
   %16 = extractvalue { i32, i1 } %15, 0
@@ -224,15 +239,16 @@ ovf.fail:
 
 define internal noundef i32 @Counter.twice(%struct.Counter* noundef nonnull readonly align 8 dereferenceable(4) nocapture %this.in, i32 noundef %n.in, i32 noundef %k.in) #1 {
 entry:
-  br label %rec.head
+  %rec.guard.0 = icmp sle i32 %n.in, 0
+  br i1 %rec.guard.0, label %if.then.enter, label %if.end
 
 rec.head:
-  %this = phi %struct.Counter* [ %this.in, %entry ], [ %this, %if.end ]
-  %n = phi i32 [ %n.in, %entry ], [ %6, %if.end ]
-  %k = phi i32 [ %k.in, %entry ], [ %k, %if.end ]
-  %rec.room = phi i32 [ 2147483647, %entry ], [ %8, %if.end ]
-  %rec.last = phi i32 [ 0, %entry ], [ %k, %if.end ]
-  %rec.cold = phi i1 [ false, %entry ], [ %9, %if.end ]
+  %this = phi %struct.Counter* [ %this.loop, %if.end ]
+  %n = phi i32 [ %6, %if.end ]
+  %k = phi i32 [ %k.loop, %if.end ]
+  %rec.room = phi i32 [ %8, %if.end ]
+  %rec.last = phi i32 [ %k.loop, %if.end ]
+  %rec.cold = phi i1 [ %9, %if.end ]
   %rec.sum = sub i32 2147483647, %rec.room
   br i1 %rec.cold, label %rec.call, label %rec.body
 
@@ -251,15 +267,31 @@ if.then:
 ovf.ok:
   ret i32 %4
 
+if.then.enter:
+  %rec.enter.0 = getelementptr inbounds %struct.Counter, %struct.Counter* %this.in, i32 0, i32 0
+  %rec.enter.1 = load i32, i32* %rec.enter.0, align 4, !tbaa !9
+  %rec.enter.2 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 0, i32 %rec.enter.1)
+  %rec.enter.3 = extractvalue { i32, i1 } %rec.enter.2, 0
+  %rec.enter.4 = extractvalue { i32, i1 } %rec.enter.2, 1
+  br i1 %rec.enter.4, label %ovf.fail, label %ovf.ok.enter
+
+ovf.ok.enter:
+  ret i32 %rec.enter.3
+
 if.end:
-  %6 = sub nsw i32 %n, 1
-  %7 = call { i32, i1 } @llvm.usub.with.overflow.i32(i32 %rec.room, i32 %k)
+  %this.loop = phi %struct.Counter* [ %this.in, %entry ], [ %this, %rec.body ]
+  %n.loop = phi i32 [ %n.in, %entry ], [ %n, %rec.body ]
+  %k.loop = phi i32 [ %k.in, %entry ], [ %k, %rec.body ]
+  %rec.room.loop = phi i32 [ 2147483647, %entry ], [ %rec.room, %rec.body ]
+  %6 = sub nsw i32 %n.loop, 1
+  %7 = call { i32, i1 } @llvm.usub.with.overflow.i32(i32 %rec.room.loop, i32 %k.loop)
   %8 = extractvalue { i32, i1 } %7, 0
   %9 = extractvalue { i32, i1 } %7, 1
   br label %rec.head
 
 rec.call:
-  %rec.prev = sub i32 %rec.sum, %rec.last
+  %rec.spent = add i32 %rec.last, %rec.room
+  %rec.prev = sub i32 2147483647, %rec.spent
   %10 = call i32 @Counter.twice(%struct.Counter* %this, i32 %n, i32 %k)
   %11 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %rec.last, i32 %10)
   %12 = extractvalue { i32, i1 } %11, 0
@@ -289,14 +321,15 @@ entry:
 
 define internal noundef i32 @Stepper.total(%struct.Stepper* noundef nonnull readonly align 8 dereferenceable(4) nocapture %this.in, i32 noundef %n.in) #1 {
 entry:
-  br label %rec.head
+  %rec.guard.0 = icmp sle i32 %n.in, 0
+  br i1 %rec.guard.0, label %if.then.enter, label %if.end
 
 rec.head:
-  %this = phi %struct.Stepper* [ %this.in, %entry ], [ %this, %if.end ]
-  %n = phi i32 [ %n.in, %entry ], [ %6, %if.end ]
-  %rec.room = phi i32 [ 2147483647, %entry ], [ %8, %if.end ]
-  %rec.last = phi i32 [ 0, %entry ], [ %5, %if.end ]
-  %rec.cold = phi i1 [ false, %entry ], [ %9, %if.end ]
+  %this = phi %struct.Stepper* [ %this.loop, %if.end ]
+  %n = phi i32 [ %6, %if.end ]
+  %rec.room = phi i32 [ %8, %if.end ]
+  %rec.last = phi i32 [ %5, %if.end ]
+  %rec.cold = phi i1 [ %9, %if.end ]
   %rec.sum = sub i32 2147483647, %rec.room
   br i1 %rec.cold, label %rec.call, label %rec.body
 
@@ -313,17 +346,30 @@ if.then:
 ovf.ok:
   ret i32 %2
 
+if.then.enter:
+  %rec.enter.0 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 0, i32 0)
+  %rec.enter.1 = extractvalue { i32, i1 } %rec.enter.0, 0
+  %rec.enter.2 = extractvalue { i32, i1 } %rec.enter.0, 1
+  br i1 %rec.enter.2, label %ovf.fail, label %ovf.ok.enter
+
+ovf.ok.enter:
+  ret i32 %rec.enter.1
+
 if.end:
-  %4 = getelementptr inbounds %struct.Stepper, %struct.Stepper* %this, i32 0, i32 0
+  %this.loop = phi %struct.Stepper* [ %this.in, %entry ], [ %this, %rec.body ]
+  %n.loop = phi i32 [ %n.in, %entry ], [ %n, %rec.body ]
+  %rec.room.loop = phi i32 [ 2147483647, %entry ], [ %rec.room, %rec.body ]
+  %4 = getelementptr inbounds %struct.Stepper, %struct.Stepper* %this.loop, i32 0, i32 0
   %5 = load i32, i32* %4, align 4, !tbaa !11
-  %6 = sub nsw i32 %n, 1
-  %7 = call { i32, i1 } @llvm.usub.with.overflow.i32(i32 %rec.room, i32 %5)
+  %6 = sub nsw i32 %n.loop, 1
+  %7 = call { i32, i1 } @llvm.usub.with.overflow.i32(i32 %rec.room.loop, i32 %5)
   %8 = extractvalue { i32, i1 } %7, 0
   %9 = extractvalue { i32, i1 } %7, 1
   br label %rec.head
 
 rec.call:
-  %rec.prev = sub i32 %rec.sum, %rec.last
+  %rec.spent = add i32 %rec.last, %rec.room
+  %rec.prev = sub i32 2147483647, %rec.spent
   %10 = call i32 @Stepper.total(%struct.Stepper* %this, i32 %n)
   %11 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %rec.last, i32 %10)
   %12 = extractvalue { i32, i1 } %11, 0

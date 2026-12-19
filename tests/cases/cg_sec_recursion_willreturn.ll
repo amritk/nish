@@ -110,7 +110,8 @@ rec.false:
   br label %rec.head
 
 rec.call:
-  %rec.prev = sub i32 %rec.sum, %rec.last
+  %rec.spent = add i32 %rec.last, %rec.room
+  %rec.prev = sub i32 2147483647, %rec.spent
   %8 = call i32 @countdown(i32 %n)
   %9 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %rec.last, i32 %8)
   %10 = extractvalue { i32, i1 } %9, 0

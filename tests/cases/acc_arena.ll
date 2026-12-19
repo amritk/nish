@@ -25,13 +25,14 @@ define internal noundef i32 @digits(i32 noundef %n.in) #0 {
 entry:
   %s.addr = alloca i8*, align 8
   %arena.mark = call i64 @nish_arena_mark()
-  br label %rec.head
+  %rec.guard.0 = icmp sle i32 %n.in, 0
+  br i1 %rec.guard.0, label %if.then.enter, label %if.end
 
 rec.head:
-  %n = phi i32 [ %n.in, %entry ], [ %9, %if.end ]
-  %rec.room = phi i32 [ 2147483647, %entry ], [ %11, %if.end ]
-  %rec.last = phi i32 [ 0, %entry ], [ %8, %if.end ]
-  %rec.cold = phi i1 [ false, %entry ], [ %12, %if.end ]
+  %n = phi i32 [ %9, %if.end ]
+  %rec.room = phi i32 [ %11, %if.end ]
+  %rec.last = phi i32 [ %8, %if.end ]
+  %rec.cold = phi i1 [ %12, %if.end ]
   %rec.sum = sub i32 2147483647, %rec.room
   br i1 %rec.cold, label %rec.call, label %rec.body
 
@@ -49,22 +50,35 @@ ovf.ok:
   call void @nish_arena_release(i64 %arena.mark)
   ret i32 %2
 
+if.then.enter:
+  %rec.enter.0 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 0, i32 0)
+  %rec.enter.1 = extractvalue { i32, i1 } %rec.enter.0, 0
+  %rec.enter.2 = extractvalue { i32, i1 } %rec.enter.0, 1
+  br i1 %rec.enter.2, label %ovf.fail, label %ovf.ok.enter
+
+ovf.ok.enter:
+  call void @nish_arena_release(i64 %arena.mark)
+  ret i32 %rec.enter.1
+
 if.end:
-  %4 = call i8* @nish_str_from_i32(i32 %n)
+  %n.loop = phi i32 [ %n.in, %entry ], [ %n, %rec.body ]
+  %rec.room.loop = phi i32 [ 2147483647, %entry ], [ %rec.room, %rec.body ]
+  %4 = call i8* @nish_str_from_i32(i32 %n.loop)
   store i8* %4, i8** %s.addr, align 8
   %5 = load i8*, i8** %s.addr, align 8
   %6 = bitcast i8* %5 to i64*
   %7 = load i64, i64* %6, align 8
   %8 = trunc i64 %7 to i32
-  %9 = sub nsw i32 %n, 1
-  %10 = call { i32, i1 } @llvm.usub.with.overflow.i32(i32 %rec.room, i32 %8)
+  %9 = sub nsw i32 %n.loop, 1
+  %10 = call { i32, i1 } @llvm.usub.with.overflow.i32(i32 %rec.room.loop, i32 %8)
   %11 = extractvalue { i32, i1 } %10, 0
   %12 = extractvalue { i32, i1 } %10, 1
   call void @nish_arena_release(i64 %arena.mark)
   br label %rec.head
 
 rec.call:
-  %rec.prev = sub i32 %rec.sum, %rec.last
+  %rec.spent = add i32 %rec.last, %rec.room
+  %rec.prev = sub i32 2147483647, %rec.spent
   %13 = call i32 @digits(i32 %n)
   %14 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %rec.last, i32 %13)
   %15 = extractvalue { i32, i1 } %14, 0
@@ -90,14 +104,15 @@ define internal noundef i32 @tagged(i8* noundef nonnull noalias readonly align 8
 entry:
   %s.addr = alloca i8*, align 8
   %arena.mark = call i64 @nish_arena_mark()
-  br label %rec.head
+  %rec.guard.0 = icmp sle i32 %n.in, 0
+  br i1 %rec.guard.0, label %if.then.enter, label %if.end
 
 rec.head:
-  %tag = phi i8* [ %tag.in, %entry ], [ %tag, %if.end ]
-  %n = phi i32 [ %n.in, %entry ], [ %13, %if.end ]
-  %rec.room = phi i32 [ 2147483647, %entry ], [ %15, %if.end ]
-  %rec.last = phi i32 [ 0, %entry ], [ %12, %if.end ]
-  %rec.cold = phi i1 [ false, %entry ], [ %16, %if.end ]
+  %tag = phi i8* [ %tag.loop, %if.end ]
+  %n = phi i32 [ %13, %if.end ]
+  %rec.room = phi i32 [ %15, %if.end ]
+  %rec.last = phi i32 [ %12, %if.end ]
+  %rec.cold = phi i1 [ %16, %if.end ]
   %rec.sum = sub i32 2147483647, %rec.room
   br i1 %rec.cold, label %rec.call, label %rec.body
 
@@ -118,23 +133,40 @@ ovf.ok:
   call void @nish_arena_release(i64 %arena.mark)
   ret i32 %5
 
+if.then.enter:
+  %rec.enter.0 = bitcast i8* %tag.in to i64*
+  %rec.enter.1 = load i64, i64* %rec.enter.0, align 8
+  %rec.enter.2 = trunc i64 %rec.enter.1 to i32
+  %rec.enter.3 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 0, i32 %rec.enter.2)
+  %rec.enter.4 = extractvalue { i32, i1 } %rec.enter.3, 0
+  %rec.enter.5 = extractvalue { i32, i1 } %rec.enter.3, 1
+  br i1 %rec.enter.5, label %ovf.fail, label %ovf.ok.enter
+
+ovf.ok.enter:
+  call void @nish_arena_release(i64 %arena.mark)
+  ret i32 %rec.enter.4
+
 if.end:
-  %7 = call i8* @nish_str_from_i32(i32 %n)
-  %8 = call i8* @nish_str_concat(i8* %tag, i8* %7)
+  %tag.loop = phi i8* [ %tag.in, %entry ], [ %tag, %rec.body ]
+  %n.loop = phi i32 [ %n.in, %entry ], [ %n, %rec.body ]
+  %rec.room.loop = phi i32 [ 2147483647, %entry ], [ %rec.room, %rec.body ]
+  %7 = call i8* @nish_str_from_i32(i32 %n.loop)
+  %8 = call i8* @nish_str_concat(i8* %tag.loop, i8* %7)
   store i8* %8, i8** %s.addr, align 8
   %9 = load i8*, i8** %s.addr, align 8
   %10 = bitcast i8* %9 to i64*
   %11 = load i64, i64* %10, align 8
   %12 = trunc i64 %11 to i32
-  %13 = sub nsw i32 %n, 1
-  %14 = call { i32, i1 } @llvm.usub.with.overflow.i32(i32 %rec.room, i32 %12)
+  %13 = sub nsw i32 %n.loop, 1
+  %14 = call { i32, i1 } @llvm.usub.with.overflow.i32(i32 %rec.room.loop, i32 %12)
   %15 = extractvalue { i32, i1 } %14, 0
   %16 = extractvalue { i32, i1 } %14, 1
   call void @nish_arena_release(i64 %arena.mark)
   br label %rec.head
 
 rec.call:
-  %rec.prev = sub i32 %rec.sum, %rec.last
+  %rec.spent = add i32 %rec.last, %rec.room
+  %rec.prev = sub i32 2147483647, %rec.spent
   %17 = call i32 @tagged(i8* %tag, i32 %n)
   %18 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %rec.last, i32 %17)
   %19 = extractvalue { i32, i1 } %18, 0

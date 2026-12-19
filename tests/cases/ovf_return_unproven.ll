@@ -61,13 +61,14 @@ if.end:
 
 define internal noundef i32 @depth(i32 noundef %n.in) #3 {
 entry:
-  br label %rec.head
+  %rec.guard.0 = icmp sle i32 %n.in, 0
+  br i1 %rec.guard.0, label %if.then.enter, label %if.end
 
 rec.head:
-  %n = phi i32 [ %n.in, %entry ], [ %4, %if.end ]
-  %rec.room = phi i32 [ 2147483647, %entry ], [ %6, %if.end ]
-  %rec.last = phi i32 [ 0, %entry ], [ 1, %if.end ]
-  %rec.cold = phi i1 [ false, %entry ], [ %7, %if.end ]
+  %n = phi i32 [ %4, %if.end ]
+  %rec.room = phi i32 [ %6, %if.end ]
+  %rec.last = phi i32 [ 1, %if.end ]
+  %rec.cold = phi i1 [ %7, %if.end ]
   %rec.sum = sub i32 2147483647, %rec.room
   br i1 %rec.cold, label %rec.call, label %rec.body
 
@@ -84,15 +85,27 @@ if.then:
 ovf.ok:
   ret i32 %2
 
+if.then.enter:
+  %rec.enter.0 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 0, i32 0)
+  %rec.enter.1 = extractvalue { i32, i1 } %rec.enter.0, 0
+  %rec.enter.2 = extractvalue { i32, i1 } %rec.enter.0, 1
+  br i1 %rec.enter.2, label %ovf.fail, label %ovf.ok.enter
+
+ovf.ok.enter:
+  ret i32 %rec.enter.1
+
 if.end:
-  %4 = sub nsw i32 %n, 1
-  %5 = call { i32, i1 } @llvm.usub.with.overflow.i32(i32 %rec.room, i32 1)
+  %n.loop = phi i32 [ %n.in, %entry ], [ %n, %rec.body ]
+  %rec.room.loop = phi i32 [ 2147483647, %entry ], [ %rec.room, %rec.body ]
+  %4 = sub nsw i32 %n.loop, 1
+  %5 = call { i32, i1 } @llvm.usub.with.overflow.i32(i32 %rec.room.loop, i32 1)
   %6 = extractvalue { i32, i1 } %5, 0
   %7 = extractvalue { i32, i1 } %5, 1
   br label %rec.head
 
 rec.call:
-  %rec.prev = sub i32 %rec.sum, %rec.last
+  %rec.spent = add i32 %rec.last, %rec.room
+  %rec.prev = sub i32 2147483647, %rec.spent
   %8 = call i32 @depth(i32 %n)
   %9 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %rec.last, i32 %8)
   %10 = extractvalue { i32, i1 } %9, 0

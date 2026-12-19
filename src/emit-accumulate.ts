@@ -21,7 +21,7 @@
 //   (base)     ret i32 (%rec.sum + n, checked)
 //   (step)     x = fib(n - 1); n' = n - 2; usub.with.overflow(%rec.room, x);
 //              br label %rec.head
-//   rec.call:  %rec.prev = sub i32 %rec.sum, %rec.last
+//   rec.call:  %rec.prev = sub i32 MAX, (%rec.last + %rec.room)
 //              ret i32 (%rec.prev + (%rec.last + fib(n), checked), checked)
 //
 // Each parameter is a `phi` of the header, so the body reads it as before:
@@ -106,6 +106,29 @@
 // so the borrow of the step's `sub` is the branch that loops: on x86 a
 // `sub` and a `jae`, which fuse. A cold call may itself loop, and each cold
 // entry makes one more call, never more frames than the recursion had.
+//
+// Rotation. Where the body's test only computes from the parameters, the
+// loop is written with that test at its latch, the do-while form, so that
+// nothing is left for LLVM's loop rotation to decline:
+//
+//   entry:          %rec.guard.0 = icmp slt i32 %n.in, 2
+//                   br i1 %rec.guard.0, label %if.then.enter, label %if.end
+//   if.then.enter:  the base, cloned: `%n` read as `%n.in`, the sum as 0
+//   if.end:         %n.loop = phi i32 [ %n.in, %entry ], [ %n, %rec.body ]
+//                   (the step, reading `%n.loop`) br label %rec.head
+//   rec.body:       %0 = icmp slt i32 %n, 2   (the latch's test)
+//                   br i1 %0, label %if.then, label %if.end
+//
+// The guard is the test's copy with the header's values read as `entry`
+// passes them, so it answers what the header's first test would have. The
+// first entry is never cold, and its sum is 0, so the side that leaves is
+// cloned for the guard with those values put in: its checked add of 0 folds,
+// where one exit shared with the latch would keep it live. The side that
+// loops opens with a `phi` of each header value it reads, `entry`'s or the
+// header's. Every way out answers what the unrotated loop did: the guard's
+// base what the first header's would, the latch's and the cold call's as
+// before. `tests/cases/fb_s2_fib_edges` pins the values at n = 0, 1, 2 and at
+// the overflow edge, and its `tests/run.js` checks the shape.
 //
 // Arena scope (issue #1612). A function with an automatic arena scope
 // (`arenaScope` in `src/attributes.ts`) marks the arena in its prologue and
@@ -257,41 +280,43 @@ export const openAccumulation = (emitter: Emitter, sig: FunctionSig): void => {
 /**
  * Close the loop once every edge back into the header is known: write the
  * header's `phi`s and its test of the last step, and the call that takes
- * over when that test fails.
+ * over when that test fails. Where the body's test can be copied ahead of
+ * the loop, the loop is written rotated ("Rotation" above).
  */
 export const closeAccumulation = (emitter: Emitter, acc: RecursionLoop): void => {
   const fn = emitter.fn
-  const lines: string[] = []
-  const operands: string[] = []
-  const names = acc.sig.paramNames
-  for (let i = 0; i < names.length; i++) {
-    const name = names[i]
-    const type = i < acc.types.length ? acc.types[i] : "i32"
-    const passed: string[] = []
-    for (const args of acc.args) {
-      if (i < args.length) {
-        passed.push(args[i])
-      }
-    }
-    lines.push(paramPhi(acc, name, type, passed))
-    operands.push(paramOperand(name, type))
-  }
   const width = acc.width
   const max = maxOf(width)
-  lines.push(headPhi(acc, "%rec.room", width, max, acc.lefts))
-  lines.push(headPhi(acc, "%rec.last", width, "0", acc.addends))
-  lines.push(headPhi(acc, "%rec.cold", "i1", "false", acc.borrows))
-  lines.push(`%rec.sum = sub ${width} ${max}, %rec.room`)
+  const names = acc.sig.paramNames
+  // Every value the header defines and the body may read, its type and what
+  // it holds on the way in from `entry`.
+  const values: string[] = []
+  const types: string[] = []
+  const initials: string[] = []
+  const operands: string[] = []
+  for (let i = 0; i < names.length; i++) {
+    const type = i < acc.types.length ? acc.types[i] : "i32"
+    values.push(paramValue(names[i]))
+    types.push(type)
+    initials.push(`%${incomingName(names[i])}`)
+    operands.push(paramOperand(names[i], type))
+  }
+  const own = ["%rec.room", "%rec.last", "%rec.cold", "%rec.sum"]
+  const ownTypes = [width, width, "i1", width]
+  const ownInitials = [max, "0", "false", "0"]
+  for (let k = 0; k < own.length && k < ownTypes.length && k < ownInitials.length; k++) {
+    values.push(own[k])
+    types.push(ownTypes[k])
+    initials.push(ownInitials[k])
+  }
   // The test comes first and the body's own code moves to `rec.body`, so a
   // cold entry runs none of it before the call does. Tested first, the borrow
   // is the hot loop's one branch per step once LLVM threads the edge through
   // the header: `sub` sets the carry `jae` reads.
   const body = acc.head.instructions
-  acc.head.instructions = lines
   const call = fn.newBlock("rec.call")
   const rest = fn.newBlock("rec.body")
-  rest.instructions = body
-  // The phis above name each step's block; one leaving from the header's
+  // The phis below name each step's block; one leaving from the header's
   // own code would now leave from `rec.body`. No step can: its tail sits
   // after the base's test or a split's branch, each a block of its own.
   for (const edge of acc.edges) {
@@ -303,13 +328,33 @@ export const closeAccumulation = (emitter: Emitter, acc: RecursionLoop): void =>
       )
     }
   }
+  const rotated = rotate(fn, acc, body, rest.label, values, types, initials)
+  const lines: string[] = []
+  for (let i = 0; i < names.length && i < values.length && i < initials.length; i++) {
+    const passed: string[] = []
+    for (const args of acc.args) {
+      if (i < args.length) {
+        passed.push(args[i])
+      }
+    }
+    lines.push(headPhi(acc, values[i], types[i], rotated ? "" : initials[i], passed))
+  }
+  lines.push(headPhi(acc, "%rec.room", width, rotated ? "" : max, acc.lefts))
+  lines.push(headPhi(acc, "%rec.last", width, rotated ? "" : "0", acc.addends))
+  lines.push(headPhi(acc, "%rec.cold", "i1", rotated ? "" : "false", acc.borrows))
+  lines.push(`%rec.sum = sub ${width} ${max}, %rec.room`)
+  acc.head.instructions = lines
+  rest.instructions = body
   acc.head.instructions.push(`br i1 %rec.cold, label %${call.label}, label %${rest.label}`)
   renameEdges(fn, acc.head.label, rest.label)
   placeAfter(fn, acc.head, rest)
   fn.placeBlock(call)
   // The sum before the cold step's `X`, S_(i-1): what the header's sum, which
-  // took `X` in with a wrap, was before it did.
-  fn.emit(`%rec.prev = sub ${width} %rec.sum, %rec.last`)
+  // took `X` in with a wrap, was before it did. `MAX - (last + room)` is
+  // `%rec.sum - %rec.last` with the same wrap; spelled this way, llc keeps the
+  // rotated loop's exit add apart from this block's (`docs/perf-gaps.md`, fib).
+  fn.emit(`%rec.spent = add ${width} %rec.last, %rec.room`)
+  fn.emit(`%rec.prev = sub ${width} ${max}, %rec.spent`)
   const answer = fn.emitValue(`call ${width} @${acc.sig.name}(${operands.join(", ")})`)
   const total = checkedAdd(emitter, acc, "%rec.prev", checkedAdd(emitter, acc, "%rec.last", answer))
   releaseScope(emitter)
@@ -317,14 +362,10 @@ export const closeAccumulation = (emitter: Emitter, acc: RecursionLoop): void =>
   emitter.accumulator = null
 }
 
-/** The header's `phi` of parameter `name`: the entry passes the incoming value, a step what it passed. */
-const paramPhi = (acc: RecursionLoop, name: string, type: string, passed: string[]): string =>
-  headPhi(acc, paramValue(name), type, `%${incomingName(name)}`, passed)
-
 /** Parameter `name` as an operand of the cold call. */
 const paramOperand = (name: string, type: string): string => `${type} ${paramValue(name)}`
 
-/** The header's `phi` named `value`: `entry` passes `initial`, edge `e` passes `incoming[e]`. */
+/** The header's `phi` named `value`: `entry` passes `initial` (none when it is empty), edge `e` passes `incoming[e]`. */
 const headPhi = (
   acc: RecursionLoop,
   value: string,
@@ -332,10 +373,413 @@ const headPhi = (
   initial: string,
   incoming: string[]
 ): string => {
-  const parts: string[] = [`${value} = phi ${type} [ ${initial}, %${acc.entry} ]`]
-  for (let e = 0; e < acc.edges.length && e < incoming.length; e++) {
-    parts.push(`, [ ${incoming[e]}, %${acc.edges[e]} ]`)
+  const parts: string[] = []
+  if (initial !== "") {
+    parts.push(`[ ${initial}, %${acc.entry} ]`)
   }
+  for (let e = 0; e < acc.edges.length && e < incoming.length; e++) {
+    parts.push(`[ ${incoming[e]}, %${acc.edges[e]} ]`)
+  }
+  return `${value} = phi ${type} ${parts.join(", ")}`
+}
+
+/**
+ * Write the loop rotated, when the body's test allows it ("Rotation" above):
+ * `entry` runs a copy of the test, `rec.body` keeps the original as the
+ * latch's, the leaving side is cloned for `entry` with its first values put
+ * in, and the looping side opens with `phi`s of the header's values that it
+ * reads, `entry`'s first values or the header's. Answers whether it did;
+ * when it did not, nothing has changed.
+ *
+ * `body` is the header's code before it moves to `rest`; `values`, `types`
+ * and `initials` are the header's values, their types and what `entry`
+ * passes for each.
+ */
+const rotate = (
+  fn: IRFunction,
+  acc: RecursionLoop,
+  body: string[],
+  rest: string,
+  values: string[],
+  types: string[],
+  initials: string[]
+): boolean => {
+  if (body.length === 0 || fn.blocks.length === 0) {
+    return false
+  }
+  const entry = fn.blocks[0]
+  const enter = entry.instructions.length
+  if (enter === 0 || entry.instructions[enter - 1] !== `br label %${acc.head.label}`) {
+    return false
+  }
+  const test = body[body.length - 1]
+  if (!test.startsWith("br i1 ")) {
+    return false
+  }
+  const targets = labelsOf(test)
+  if (targets.length !== 2 || targets[0] === targets[1]) {
+    return false
+  }
+  // The test may only compute: a copy that called, stored or read the loop's
+  // own values would not be the same test on the way in.
+  const defs: string[] = []
+  for (const line of body) {
+    if (
+      line.indexOf("call ") >= 0 ||
+      line.indexOf("store ") >= 0 ||
+      line.indexOf("alloca ") >= 0 ||
+      line.indexOf(" = phi ") >= 0 ||
+      line.indexOf("%rec.") >= 0
+    ) {
+      return false
+    }
+    const def = definedBy(line)
+    if (def !== "") {
+      defs.push(def)
+    }
+  }
+  const sides: IRBlock[][] = []
+  for (const target of targets) {
+    const first = blockNamed(fn, target)
+    if (first === null || first === entry || first === acc.head) {
+      return false
+    }
+    for (const line of first.instructions) {
+      if (line.indexOf(" = phi ") >= 0) {
+        return false
+      }
+    }
+    sides.push(reachedFrom(fn, first, acc.head.label))
+  }
+  if (sides.length !== 2) {
+    return false
+  }
+  // One side loops back and the other leaves, and they share no block: each
+  // side's values have one source then, entry's test or the latch's.
+  let loops = -1
+  for (let s = 0; s < sides.length; s++) {
+    let steps = 0
+    for (const block of sides[s]) {
+      if (acc.edges.indexOf(block.label) >= 0) {
+        steps = steps + 1
+      }
+    }
+    if (steps > 0) {
+      if (loops >= 0) {
+        return false
+      }
+      loops = s
+    }
+  }
+  if (loops < 0) {
+    return false
+  }
+  for (const block of sides[0]) {
+    if (sides[1].indexOf(block) >= 0) {
+      return false
+    }
+  }
+  // No block outside the two sides may read the header's values or the
+  // test's, which only the header and the latch would still define.
+  for (const block of fn.blocks) {
+    if (block === acc.head || sides[0].indexOf(block) >= 0 || sides[1].indexOf(block) >= 0) {
+      continue
+    }
+    for (const line of block.instructions) {
+      for (const value of values) {
+        if (findValue(line, value, 0) >= 0) {
+          return false
+        }
+      }
+    }
+  }
+  for (const block of fn.blocks) {
+    if (block === acc.head) {
+      continue
+    }
+    for (const line of block.instructions) {
+      for (const def of defs) {
+        if (findValue(line, def, 0) >= 0) {
+          return false
+        }
+      }
+    }
+  }
+  // The leaving side, cloned for the way in: entry's values are constants
+  // there (the sum is 0), so its checks fold, where a shared exit would merge
+  // them with the latch's and keep every check live on the base case.
+  const done = sides[1 - loops]
+  if (done.length > 4) {
+    return false
+  }
+  let size = 0
+  const cloned: string[] = []
+  for (const block of done) {
+    cloned.push(block.label)
+    size = size + block.instructions.length
+  }
+  if (size > 32) {
+    return false
+  }
+  const copied: string[] = []
+  for (const block of done) {
+    for (const line of block.instructions) {
+      if (line.indexOf(" = phi ") >= 0) {
+        return false
+      }
+      const def = definedBy(line)
+      if (def !== "") {
+        copied.push(def)
+      }
+    }
+    const count = block.instructions.length
+    if (count > 0) {
+      for (const label of labelsOf(block.instructions[count - 1])) {
+        const next = blockNamed(fn, label)
+        if (next === null && !isOverflowBlock(fn, label)) {
+          return false
+        }
+        if (next !== null && cloned.indexOf(label) < 0) {
+          for (const line of next.instructions) {
+            if (line.indexOf(" = phi ") >= 0) {
+              return false
+            }
+          }
+        }
+      }
+    }
+  }
+  // The guard: the test's copy, its values renamed and the header's read as
+  // entry passes them.
+  const guard: string[] = []
+  for (const line of body) {
+    let text = line
+    for (let d = 0; d < defs.length; d++) {
+      text = renameValue(text, defs[d], `%rec.guard.${d}`)
+    }
+    for (let v = 0; v < values.length && v < initials.length; v++) {
+      text = renameValue(text, values[v], initials[v])
+    }
+    guard.push(text)
+  }
+  const clones: IRBlock[] = []
+  for (const label of cloned) {
+    clones.push(fn.newBlock(`${label}.enter`))
+  }
+  for (let b = 0; b < done.length && b < clones.length; b++) {
+    const lines: string[] = []
+    for (const line of done[b].instructions) {
+      let text = line
+      for (let d = 0; d < copied.length; d++) {
+        text = renameValue(text, copied[d], `%rec.enter.${d}`)
+      }
+      for (let v = 0; v < values.length && v < initials.length; v++) {
+        text = renameValue(text, values[v], initials[v])
+      }
+      lines.push(text)
+    }
+    const count = lines.length
+    if (count > 0) {
+      let last = lines[count - 1]
+      for (let c = 0; c < cloned.length && c < clones.length; c++) {
+        last = renameLabel(last, cloned[c], clones[c].label)
+      }
+      lines[count - 1] = last
+    }
+    clones[b].instructions = lines
+    const edges = fn.overflowEdges.length
+    for (let k = 0; k < edges && k < fn.overflowOwners.length && k < fn.overflowCodes.length; k++) {
+      if (fn.overflowEdges[k] === done[b].label) {
+        fn.overflowEdges.push(clones[b].label)
+        fn.overflowOwners.push(fn.overflowOwners[k])
+        fn.overflowCodes.push(fn.overflowCodes[k])
+      }
+    }
+  }
+  const target = targets[1 - loops]
+  let last = guard[guard.length - 1]
+  if (clones.length > 0) {
+    last = renameLabel(last, target, clones[0].label)
+  }
+  guard[guard.length - 1] = last
+  entry.instructions.pop()
+  for (const line of guard) {
+    entry.instructions.push(line)
+  }
+  let anchor = done[done.length - 1]
+  for (const clone of clones) {
+    placeAfter(fn, anchor, clone)
+    anchor = clone
+  }
+  openSide(acc, sides[loops], ".loop", rest, values, types, initials)
+  return true
+}
+
+/** Whether `label` names one of `fn`'s overflow blocks, written after the body. */
+const isOverflowBlock = (fn: IRFunction, label: string): boolean => {
+  for (const block of fn.overflowFails) {
+    if (block.label === label) {
+      return true
+    }
+  }
+  return false
+}
+
+/** `line` with every branch to `%from` written to `%to`. */
+const renameLabel = (line: string, from: string, to: string): string =>
+  renameValue(line, `label %${from}`, `label %${to}`)
+
+/**
+ * Open the looping side of the test: each header value it reads becomes a
+ * `phi` at its first block, `entry`'s value or the header's, and its code
+ * and the step edges read that `phi` instead.
+ */
+const openSide = (
+  acc: RecursionLoop,
+  side: IRBlock[],
+  suffix: string,
+  rest: string,
+  values: string[],
+  types: string[],
+  initials: string[]
+): void => {
+  if (side.length === 0) {
+    return
+  }
+  const phis: string[] = []
+  for (let v = 0; v < values.length && v < types.length && v < initials.length; v++) {
+    const value = values[v]
+    const renamed = `${value}${suffix}`
+    let read = false
+    for (const block of side) {
+      const lines: string[] = []
+      for (const line of block.instructions) {
+        const text = renameValue(line, value, renamed)
+        if (text !== line) {
+          read = true
+        }
+        lines.push(text)
+      }
+      block.instructions = lines
+    }
+    read = renameAll(acc.addends, value, renamed) || read
+    read = renameAll(acc.lefts, value, renamed) || read
+    read = renameAll(acc.borrows, value, renamed) || read
+    for (const args of acc.args) {
+      read = renameAll(args, value, renamed) || read
+    }
+    if (read) {
+      phis.push(`${renamed} = phi ${types[v]} [ ${initials[v]}, %${acc.entry} ], [ ${value}, %${rest} ]`)
+    }
+  }
+  const first = side[0]
+  for (const line of first.instructions) {
+    phis.push(line)
+  }
+  first.instructions = phis
+}
+
+/** Replace every `values` entry that is `from` with `to`; answers whether one was. */
+const renameAll = (values: string[], from: string, to: string): boolean => {
+  let any = false
+  for (let k = 0; k < values.length; k++) {
+    if (values[k] === from) {
+      values[k] = to
+      any = true
+    }
+  }
+  return any
+}
+
+/** The blocks reached from `first` by branches that do not pass the block `stop`, `first` first. */
+const reachedFrom = (fn: IRFunction, first: IRBlock, stop: string): IRBlock[] => {
+  const reached: IRBlock[] = [first]
+  let k = 0
+  while (k < reached.length) {
+    const block = reached[k]
+    const count = block.instructions.length
+    if (count > 0) {
+      for (const label of labelsOf(block.instructions[count - 1])) {
+        const next = blockNamed(fn, label)
+        if (label !== stop && next !== null && reached.indexOf(next) < 0) {
+          reached.push(next)
+        }
+      }
+    }
+    k = k + 1
+  }
+  return reached
+}
+
+/** The placed block labelled `label`, or null: an overflow block is written after the body. */
+const blockNamed = (fn: IRFunction, label: string): IRBlock | null => {
+  for (const block of fn.blocks) {
+    if (block.label === label) {
+      return block
+    }
+  }
+  return null
+}
+
+/** The labels a terminator names, in order. */
+const labelsOf = (line: string): string[] => {
+  const labels: string[] = []
+  const mark = "label %"
+  let at = line.indexOf(mark)
+  while (at >= 0) {
+    const from = at + mark.length
+    let end = from
+    while (end < line.length && continuesName(line.charCodeAt(end))) {
+      end = end + 1
+    }
+    labels.push(line.substring(from, end))
+    at = line.indexOf(mark, end)
+  }
+  return labels
+}
+
+/** The value a line defines (`%x` of `%x = ...`), or "" for none. */
+const definedBy = (line: string): string => {
+  const at = line.indexOf(" = ")
+  if (!line.startsWith("%") || at < 0) {
+    return ""
+  }
+  return line.substring(0, at)
+}
+
+/** Whether `code` continues an LLVM value name: a letter, a digit, `_` or `.`. */
+const continuesName = (code: number): boolean =>
+  (code >= 48 && code <= 57) ||
+  (code >= 65 && code <= 90) ||
+  (code >= 97 && code <= 122) ||
+  code === 95 ||
+  code === 46
+
+/** Where `value` (`%name`) is next used whole in `line` from `from`, or -1: `%n` is not in `%n.in` or `%n2`. */
+const findValue = (line: string, value: string, from: number): number => {
+  let at = line.indexOf(value, from)
+  while (at >= 0) {
+    const end = at + value.length
+    if (end >= line.length || !continuesName(line.charCodeAt(end))) {
+      return at
+    }
+    at = line.indexOf(value, end)
+  }
+  return -1
+}
+
+/** `line` with every whole use of `from` written as `to`. */
+const renameValue = (line: string, from: string, to: string): string => {
+  const parts: string[] = []
+  let done = 0
+  let at = findValue(line, from, 0)
+  while (at >= 0) {
+    parts.push(line.substring(done, at))
+    parts.push(to)
+    done = at + from.length
+    at = findValue(line, from, done)
+  }
+  parts.push(line.substring(done))
   return parts.join("")
 }
 

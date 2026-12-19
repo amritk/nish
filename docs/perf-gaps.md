@@ -205,14 +205,33 @@ A-vs-A band ±2.1%.
 | Nish, decoding into the same objects | 1,393,138 | 21.0% | 1.00x | - |
 | Nish (byte-identical copy) | 1,364,043 | 35.0% | 1.02x | the A-vs-A band |
 
-## fib: within 0.7% of C and Rust native, overflow check kept
+## fib: 5% faster than C and Rust native, overflow check kept
 
 `node bench/run.mjs --interleaved --only fib --rounds 7 --base build/base-nish
 --gate`, pinned with `taskset -c 2` on an "Intel(R) Xeon(R) Processor @
 2.10GHz" (4 logical cores). 7 rounds after 1 warm-up, rotated order. The Nish
-side is the compiler built at b52da925, the PR's last commit to touch `src/`
-or `bench/`; the PR's squash commit lands the same `src/`, and is the commit
-this table names. `--base` is `main` at 774ac937. A-vs-A band ±0.3%.
+side is the compiler built at 63ee1008, the PR's last commit to touch the
+emitter; the PR's squash commit lands the same `src/`, and is the commit this
+table names. `--base` is `main` at 774ac937. A-vs-A band ±0.2%. The gate
+passes (exit 0).
+
+| side | median | spread | Nish ratio | verdict |
+| --- | ---: | ---: | ---: | --- |
+| Nish | 245.3 ms | 0.6% | | |
+| C -O3 | 258.3 ms | 1.8% | 0.950 | faster |
+| Rust -O3 | 258.6 ms | 0.9% | 0.949 | faster |
+| Rust -O3 native | 258.6 ms | 0.6% | 0.949 | faster |
+| Go | 422.3 ms | 4.5% | 0.581 | faster |
+| Nish at 774ac937 (`--base`) | 275.2 ms | 3.2% | 0.892 | faster |
+
+Rust's build has no overflow check (`rustc -C opt-level=3` without
+`-C debug-assertions`, as in a release profile), and C's `int` add has none
+either; Nish's `+` panics on overflow, and that check is kept. The sections
+below are how the row got here: the unrotated loop first, then the rotation.
+
+### Before the rotation
+
+The same gate at b52da925, the loop tested at its head. A-vs-A band ±0.3%.
 
 | side | median | spread | Nish ratio | verdict |
 | --- | ---: | ---: | ---: | --- |
@@ -223,11 +242,8 @@ this table names. `--base` is `main` at 774ac937. A-vs-A band ±0.3%.
 | Go | 421.7 ms | 0.7% | 0.617 | faster |
 | Nish at 774ac937 (`--base`) | 275.3 ms | 1.4% | 0.946 | faster |
 
-The gate fails: Nish is 1.3 to 1.8 ms slower than C and Rust, past the ±0.3%
-band. Rust's build has no overflow
-check (`rustc -C opt-level=3` without `-C debug-assertions`, as in a release
-profile), and C's `int` add has none either; Nish's `+` panics on overflow,
-and that check is kept.
+That gate failed: Nish was 1.3 to 1.8 ms slower than C and Rust, past the
+±0.3% band.
 
 **Cachegrind.** fib(40) makes 331,160,281 calls.
 
@@ -312,13 +328,35 @@ A-vs-A band ±0.2%.
 | C -O3 | 259.1 ms | 1.8% | 259.4 ms | 1.2% |
 | Rust -O3 native | 259.1 ms | 1.2% | 259.5 ms | 1.2% |
 
-**Route.** The gap is the loop's layout, not the overflow check: with the
-check kept and the loop rotated, fib runs 5.2% faster than C and Rust
-native. An emitter change that sent the borrow straight to the replay block
-left LLVM's loop unrotated (the same machine code as above), so the emitter
-has to write the rotated loop itself: the base test once before the loop and
-once at its latch, which means emitting the body's test twice. That is the
-next step for this row; it is not in this PR.
+**The emitter writes it rotated.** The gap was the loop's layout, not the
+overflow check. LLVM's loop rotation declines this loop because its latch
+already exits to the checked replay, so the emitter writes the rotated shape
+itself (`src/emit-accumulate.ts`, "Rotation"): `entry` tests a copy of the
+body's `n < 2` and goes to a clone of the base side with the first values put
+in, so its checked add of 0 folds; `rec.body` keeps the test at the latch.
+The borrow, its `usub.with.overflow` and the cold replay in `rec.call` are
+kept. `tests/cases/fb_s2_fib_edges` pins the answer at n = 0, 1, 2, at MAX and
+past it, and its `tests/run.js` checks pin the shape and the panic at the
+latch's base.
+
+Two emitted forms came before the one gated above, each the same gate:
+
+| emitted form | Nish median | spread | C -O3 | band | verdict |
+| --- | ---: | ---: | ---: | ---: | --- |
+| guard into the latch's base, one shared exit (1c1de9d2) | 301.1 ms | 0.5% | 258.7 ms | ±0.2% | slower |
+| base side cloned for the guard (547f3b02) | 266.0 ms | 0.9% | 259.5 ms | ±0.3% | slower |
+| cloned base, `%rec.prev` spelled `MAX - (last + room)` (63ee1008) | 245.3 ms | 0.6% | 258.3 ms | ±0.2% | faster |
+
+The shared exit kept the base's checked add live on the guard's path. The
+cloned form's IR after `opt -O3` matched the hand-rotated loop's but for
+block order, phi operand order and one operand order: the cold block's
+`%rec.prev`, written `%rec.sum - %rec.last`, came out as `add %8, %5` where
+the hand version had `add %v5, %v8`. Reordering the blocks alone changed
+nothing; with the add's operands swapped, or `%rec.prev` written as
+`MAX - (%rec.last + %rec.room)`, the same value with the same wrap, `llc`
+stopped tail-merging the loop exit's `add; jo` into the cold block, which had
+put a taken `jmp` on every exit of a call with n ≥ 2. The written form's
+disassembly differs from the hand version's only in a block-label comment.
 
 ## sieve: slower than C (1.090)
 

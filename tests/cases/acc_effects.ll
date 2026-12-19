@@ -64,7 +64,8 @@ if.end:
   br label %rec.head
 
 rec.call:
-  %rec.prev = sub i32 %rec.sum, %rec.last
+  %rec.spent = add i32 %rec.last, %rec.room
+  %rec.prev = sub i32 2147483647, %rec.spent
   %8 = call i32 @noisy(i32 %n, i32 %x)
   %9 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %rec.last, i32 %8)
   %10 = extractvalue { i32, i1 } %9, 0
@@ -129,7 +130,8 @@ if.end:
   br label %rec.head
 
 rec.call:
-  %rec.prev = sub i32 %rec.sum, %rec.last
+  %rec.spent = add i32 %rec.last, %rec.room
+  %rec.prev = sub i32 2147483647, %rec.spent
   %13 = call i32 @lower(i32 %n, i32 %step)
   %14 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %rec.last, i32 %13)
   %15 = extractvalue { i32, i1 } %14, 0
@@ -153,13 +155,14 @@ ovf.fail:
 
 define internal noundef i32 @swing(i32 noundef %n.in) #0 {
 entry:
-  br label %rec.head
+  %rec.guard.0 = icmp eq i32 %n.in, 0
+  br i1 %rec.guard.0, label %if.then.enter, label %if.end
 
 rec.head:
-  %n = phi i32 [ %n.in, %entry ], [ %8, %cond.end ]
-  %rec.room = phi i32 [ 2147483647, %entry ], [ %10, %cond.end ]
-  %rec.last = phi i32 [ 0, %entry ], [ %7, %cond.end ]
-  %rec.cold = phi i1 [ false, %entry ], [ %11, %cond.end ]
+  %n = phi i32 [ %8, %cond.end ]
+  %rec.room = phi i32 [ %10, %cond.end ]
+  %rec.last = phi i32 [ %7, %cond.end ]
+  %rec.cold = phi i1 [ %11, %cond.end ]
   %rec.sum = sub i32 2147483647, %rec.room
   br i1 %rec.cold, label %rec.call, label %rec.body
 
@@ -176,28 +179,40 @@ if.then:
 ovf.ok:
   ret i32 %2
 
+if.then.enter:
+  %rec.enter.0 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 0, i32 1)
+  %rec.enter.1 = extractvalue { i32, i1 } %rec.enter.0, 0
+  %rec.enter.2 = extractvalue { i32, i1 } %rec.enter.0, 1
+  br i1 %rec.enter.2, label %ovf.fail, label %ovf.ok.enter
+
+ovf.ok.enter:
+  ret i32 %rec.enter.1
+
 if.end:
-  %4 = srem i32 %n, 3
+  %n.loop = phi i32 [ %n.in, %entry ], [ %n, %rec.body ]
+  %rec.room.loop = phi i32 [ 2147483647, %entry ], [ %rec.room, %rec.body ]
+  %4 = srem i32 %n.loop, 3
   %5 = icmp eq i32 %4, 0
   br i1 %5, label %cond.true, label %cond.false
 
 cond.true:
-  %6 = sub nsw i32 0, %n
+  %6 = sub nsw i32 0, %n.loop
   br label %cond.end
 
 cond.false:
   br label %cond.end
 
 cond.end:
-  %7 = phi i32 [ %6, %cond.true ], [ %n, %cond.false ]
-  %8 = sub nsw i32 %n, 1
-  %9 = call { i32, i1 } @llvm.usub.with.overflow.i32(i32 %rec.room, i32 %7)
+  %7 = phi i32 [ %6, %cond.true ], [ %n.loop, %cond.false ]
+  %8 = sub nsw i32 %n.loop, 1
+  %9 = call { i32, i1 } @llvm.usub.with.overflow.i32(i32 %rec.room.loop, i32 %7)
   %10 = extractvalue { i32, i1 } %9, 0
   %11 = extractvalue { i32, i1 } %9, 1
   br label %rec.head
 
 rec.call:
-  %rec.prev = sub i32 %rec.sum, %rec.last
+  %rec.spent = add i32 %rec.last, %rec.room
+  %rec.prev = sub i32 2147483647, %rec.spent
   %12 = call i32 @swing(i32 %n)
   %13 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %rec.last, i32 %12)
   %14 = extractvalue { i32, i1 } %13, 0

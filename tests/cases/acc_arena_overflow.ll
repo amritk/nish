@@ -173,7 +173,8 @@ ovf.ok.1:
   br label %rec.head
 
 rec.call:
-  %rec.prev = sub i32 %rec.sum, %rec.last
+  %rec.spent = add i32 %rec.last, %rec.room
+  %rec.prev = sub i32 2147483647, %rec.spent
   %22 = call i32 @chain(i32 %c, i32 %i)
   %23 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %rec.last, i32 %22)
   %24 = extractvalue { i32, i1 } %23, 0

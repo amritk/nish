@@ -186,14 +186,15 @@ if.end.3:
 
 define internal noundef i32 @chain(i32 noundef %c.in, i32 noundef %i.in) #1 {
 entry:
-  br label %rec.head
+  %rec.guard.0 = icmp eq i32 %i.in, 0
+  br i1 %rec.guard.0, label %if.then.enter, label %if.end
 
 rec.head:
-  %c = phi i32 [ %c.in, %entry ], [ %c, %ovf.ok.1 ]
-  %i = phi i32 [ %i.in, %entry ], [ %7, %ovf.ok.1 ]
-  %rec.room = phi i32 [ 2147483647, %entry ], [ %10, %ovf.ok.1 ]
-  %rec.last = phi i32 [ 0, %entry ], [ %5, %ovf.ok.1 ]
-  %rec.cold = phi i1 [ false, %entry ], [ %11, %ovf.ok.1 ]
+  %c = phi i32 [ %c.loop, %ovf.ok.1 ]
+  %i = phi i32 [ %7, %ovf.ok.1 ]
+  %rec.room = phi i32 [ %10, %ovf.ok.1 ]
+  %rec.last = phi i32 [ %5, %ovf.ok.1 ]
+  %rec.cold = phi i1 [ %11, %ovf.ok.1 ]
   %rec.sum = sub i32 2147483647, %rec.room
   br i1 %rec.cold, label %rec.call, label %rec.body
 
@@ -211,21 +212,35 @@ if.then:
 ovf.ok:
   ret i32 %3
 
+if.then.enter:
+  %rec.enter.0 = call i32 @last(i32 %c.in)
+  %rec.enter.1 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 0, i32 %rec.enter.0)
+  %rec.enter.2 = extractvalue { i32, i1 } %rec.enter.1, 0
+  %rec.enter.3 = extractvalue { i32, i1 } %rec.enter.1, 1
+  br i1 %rec.enter.3, label %ovf.fail, label %ovf.ok.enter
+
+ovf.ok.enter:
+  ret i32 %rec.enter.2
+
 if.end:
-  %5 = call i32 @term(i32 %c, i32 %i)
-  %6 = call { i32, i1 } @llvm.ssub.with.overflow.i32(i32 %i, i32 1)
+  %c.loop = phi i32 [ %c.in, %entry ], [ %c, %rec.body ]
+  %i.loop = phi i32 [ %i.in, %entry ], [ %i, %rec.body ]
+  %rec.room.loop = phi i32 [ 2147483647, %entry ], [ %rec.room, %rec.body ]
+  %5 = call i32 @term(i32 %c.loop, i32 %i.loop)
+  %6 = call { i32, i1 } @llvm.ssub.with.overflow.i32(i32 %i.loop, i32 1)
   %7 = extractvalue { i32, i1 } %6, 0
   %8 = extractvalue { i32, i1 } %6, 1
   br i1 %8, label %ovf.fail, label %ovf.ok.1
 
 ovf.ok.1:
-  %9 = call { i32, i1 } @llvm.usub.with.overflow.i32(i32 %rec.room, i32 %5)
+  %9 = call { i32, i1 } @llvm.usub.with.overflow.i32(i32 %rec.room.loop, i32 %5)
   %10 = extractvalue { i32, i1 } %9, 0
   %11 = extractvalue { i32, i1 } %9, 1
   br label %rec.head
 
 rec.call:
-  %rec.prev = sub i32 %rec.sum, %rec.last
+  %rec.spent = add i32 %rec.last, %rec.room
+  %rec.prev = sub i32 2147483647, %rec.spent
   %12 = call i32 @chain(i32 %c, i32 %i)
   %13 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %rec.last, i32 %12)
   %14 = extractvalue { i32, i1 } %13, 0
@@ -242,7 +257,7 @@ ovf.ok.3:
   ret i32 %17
 
 ovf.fail:
-  %ovf.op = phi i32 [ 0, %if.then ], [ 1, %if.end ], [ 0, %rec.call ], [ 0, %ovf.ok.2 ]
+  %ovf.op = phi i32 [ 0, %if.then ], [ 1, %if.end ], [ 0, %if.then.enter ], [ 0, %rec.call ], [ 0, %ovf.ok.2 ]
   call void @nish_panic_overflow(i32 %ovf.op)
   unreachable
 }

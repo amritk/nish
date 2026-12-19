@@ -12,14 +12,15 @@ declare { i32, i1 } @llvm.sadd.with.overflow.i32(i32, i32) #3
 
 define internal noundef i32 @shape(i32 noundef %n.in, i32 noundef %k.in) #0 {
 entry:
-  br label %rec.head
+  %rec.guard.0 = icmp sle i32 %n.in, 0
+  br i1 %rec.guard.0, label %if.then.enter, label %if.end
 
 rec.head:
-  %n = phi i32 [ %n.in, %entry ], [ %15, %rec.false ], [ %21, %if.then.3 ], [ %25, %ovf.ok.3 ]
-  %k = phi i32 [ %k.in, %entry ], [ %k, %rec.false ], [ %k, %if.then.3 ], [ %27, %ovf.ok.3 ]
-  %rec.room = phi i32 [ 2147483647, %entry ], [ %17, %rec.false ], [ %23, %if.then.3 ], [ %30, %ovf.ok.3 ]
-  %rec.last = phi i32 [ 0, %entry ], [ %14, %rec.false ], [ %n, %if.then.3 ], [ %k, %ovf.ok.3 ]
-  %rec.cold = phi i1 [ false, %entry ], [ %18, %rec.false ], [ %24, %if.then.3 ], [ %31, %ovf.ok.3 ]
+  %n = phi i32 [ %15, %rec.false ], [ %21, %if.then.3 ], [ %25, %ovf.ok.3 ]
+  %k = phi i32 [ %k.loop, %rec.false ], [ %k.loop, %if.then.3 ], [ %27, %ovf.ok.3 ]
+  %rec.room = phi i32 [ %17, %rec.false ], [ %23, %if.then.3 ], [ %30, %ovf.ok.3 ]
+  %rec.last = phi i32 [ %14, %rec.false ], [ %n.loop, %if.then.3 ], [ %k.loop, %ovf.ok.3 ]
+  %rec.cold = phi i1 [ %18, %rec.false ], [ %24, %if.then.3 ], [ %31, %ovf.ok.3 ]
   %rec.sum = sub i32 2147483647, %rec.room
   br i1 %rec.cold, label %rec.call, label %rec.body
 
@@ -36,12 +37,25 @@ if.then:
 ovf.ok:
   ret i32 %2
 
+if.then.enter:
+  %rec.enter.0 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 0, i32 %k.in)
+  %rec.enter.1 = extractvalue { i32, i1 } %rec.enter.0, 0
+  %rec.enter.2 = extractvalue { i32, i1 } %rec.enter.0, 1
+  br i1 %rec.enter.2, label %ovf.fail, label %ovf.ok.enter
+
+ovf.ok.enter:
+  ret i32 %rec.enter.1
+
 if.end:
-  %4 = icmp eq i32 %n, 7
+  %n.loop = phi i32 [ %n.in, %entry ], [ %n, %rec.body ]
+  %k.loop = phi i32 [ %k.in, %entry ], [ %k, %rec.body ]
+  %rec.room.loop = phi i32 [ 2147483647, %entry ], [ %rec.room, %rec.body ]
+  %rec.sum.loop = phi i32 [ 0, %entry ], [ %rec.sum, %rec.body ]
+  %4 = icmp eq i32 %n.loop, 7
   br i1 %4, label %if.then.1, label %if.end.1
 
 if.then.1:
-  %5 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %rec.sum, i32 100)
+  %5 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %rec.sum.loop, i32 100)
   %6 = extractvalue { i32, i1 } %5, 0
   %7 = extractvalue { i32, i1 } %5, 1
   br i1 %7, label %ovf.fail, label %ovf.ok.1
@@ -50,16 +64,16 @@ ovf.ok.1:
   ret i32 %6
 
 if.end.1:
-  %8 = icmp sgt i32 %n, 40
+  %8 = icmp sgt i32 %n.loop, 40
   br i1 %8, label %if.then.2, label %if.end.2
 
 if.then.2:
-  %9 = srem i32 %n, 3
+  %9 = srem i32 %n.loop, 3
   %10 = icmp eq i32 %9, 0
   br i1 %10, label %rec.true, label %rec.false
 
 rec.true:
-  %11 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %rec.sum, i32 1000)
+  %11 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %rec.sum.loop, i32 1000)
   %12 = extractvalue { i32, i1 } %11, 0
   %13 = extractvalue { i32, i1 } %11, 1
   br i1 %13, label %ovf.fail, label %ovf.ok.2
@@ -68,40 +82,41 @@ ovf.ok.2:
   ret i32 %12
 
 rec.false:
-  %14 = mul nsw i32 2, %n
-  %15 = sub nsw i32 %n, 3
-  %16 = call { i32, i1 } @llvm.usub.with.overflow.i32(i32 %rec.room, i32 %14)
+  %14 = mul nsw i32 2, %n.loop
+  %15 = sub nsw i32 %n.loop, 3
+  %16 = call { i32, i1 } @llvm.usub.with.overflow.i32(i32 %rec.room.loop, i32 %14)
   %17 = extractvalue { i32, i1 } %16, 0
   %18 = extractvalue { i32, i1 } %16, 1
   br label %rec.head
 
 if.end.2:
-  %19 = srem i32 %n, 2
+  %19 = srem i32 %n.loop, 2
   %20 = icmp eq i32 %19, 0
   br i1 %20, label %if.then.3, label %if.end.3
 
 if.then.3:
-  %21 = sub nsw i32 %n, 1
-  %22 = call { i32, i1 } @llvm.usub.with.overflow.i32(i32 %rec.room, i32 %n)
+  %21 = sub nsw i32 %n.loop, 1
+  %22 = call { i32, i1 } @llvm.usub.with.overflow.i32(i32 %rec.room.loop, i32 %n.loop)
   %23 = extractvalue { i32, i1 } %22, 0
   %24 = extractvalue { i32, i1 } %22, 1
   br label %rec.head
 
 if.end.3:
-  %25 = sub nsw i32 %n, 2
-  %26 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %k, i32 1)
+  %25 = sub nsw i32 %n.loop, 2
+  %26 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %k.loop, i32 1)
   %27 = extractvalue { i32, i1 } %26, 0
   %28 = extractvalue { i32, i1 } %26, 1
   br i1 %28, label %ovf.fail, label %ovf.ok.3
 
 ovf.ok.3:
-  %29 = call { i32, i1 } @llvm.usub.with.overflow.i32(i32 %rec.room, i32 %k)
+  %29 = call { i32, i1 } @llvm.usub.with.overflow.i32(i32 %rec.room.loop, i32 %k.loop)
   %30 = extractvalue { i32, i1 } %29, 0
   %31 = extractvalue { i32, i1 } %29, 1
   br label %rec.head
 
 rec.call:
-  %rec.prev = sub i32 %rec.sum, %rec.last
+  %rec.spent = add i32 %rec.last, %rec.room
+  %rec.prev = sub i32 2147483647, %rec.spent
   %32 = call i32 @shape(i32 %n, i32 %k)
   %33 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %rec.last, i32 %32)
   %34 = extractvalue { i32, i1 } %33, 0

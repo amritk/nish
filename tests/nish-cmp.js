@@ -32752,17 +32752,18 @@ const DECLARED = [
     changelog: "tagged-union state",
     why: "the case reads JsonDecoder.unionReread(), a method the reference's std/json-typed.ts does not have (there unionReread is a decoder field), so the reference refuses it and the candidate compiles it",
   },
-  // Fastest S2: the accumulator loop carries the sum's headroom below MAX and
-  // tests each step's usub borrow in its header.
+  // Fastest S2: the accumulator loop carries the sum's headroom below MAX,
+  // tests each step's usub borrow in its header, and is written rotated.
   ...[
     ["tests/cases/compact_list.ts", "compact_list.ll"],
     ["tests/cases/fb_s2_fib.ts", "fb_s2_fib.ll"],
     ["tests/cases/fb_s2_fib_overflow.ts", "fb_s2_fib_overflow.ll"],
+    ["tests/cases/fb_s2_fib_edges.ts", "fb_s2_fib_edges.ll"],
   ].map(([program, file]) => ({
     program,
     file,
-    changelog: "fib within 0.7% of C and Rust native, overflow check kept",
-    why: "a self-recursive checked sum's loop carries the sum's headroom below the type's largest value instead of the previous sum, subtracts each step's value with llvm.usub.with.overflow, and leaves for the checked call in rec.call on the borrow, so the module declares the usub and its loop's phis and header test move",
+    changelog: "fib 5% faster than C and Rust native, overflow check kept",
+    why: "a self-recursive checked sum's loop carries the sum's headroom below the type's largest value instead of the previous sum, subtracts each step's value with llvm.usub.with.overflow, and leaves for the checked call in rec.call on the borrow; where the body's test only reads the parameters, the loop is written rotated, entry testing a copy of it ahead of a cloned base and rec.body testing it at the latch, so the module declares the usub and its loop's phis, tests and blocks move",
   })),
 ]
 
