@@ -207,6 +207,9 @@ because a squash merge does not keep the branch's own commits.
   Nish still makes the checks above (an overflow check on `v * 75 + 74` and a
   bounds check per `add`) where Rust makes neither; under this much contention
   the locked add, not the checks, sets the pace.
+  A later unpinned run puts it 1.53x to 1.67x behind Rust, with spreads of 45% to 70%
+  ([docs/perf-gaps.md](../docs/perf-gaps.md#par-histogram-atomic-slower-than-every-column-111-to-167)):
+  the two records disagree, and neither is settled until a quiet-host run.
 - `par-nbody`: 1.11x to 1.17x behind Rayon, past 1.10x in all three runs,
   where on `main` at a1a5bf8a it was 0.96x to 1.06x. Part of that is
   [#731](https://github.com/amritk/nish/pull/731), which cuts a divided region
@@ -3905,3 +3908,47 @@ suite.
   wire, an HTTP/1.1 server answering 0.5 to 8 KB JSON under five settings, in
   CPU, bytes, TCP segments and ACKs per response.
   Results in [http-compress/README.md](http-compress/README.md).
+
+## The interleaved verdict table
+
+`node bench/run.mjs --interleaved` times the seven headline rows (fib,
+nbody, spectral, sieve, strbuild, vec3, result) against C, C written the
+naive way, Rust, Rust with `-C target-cpu=native` and Go. With `--only par`
+it times the parallel twins against Rust `thread::scope`, Rayon (each also
+with `-C target-cpu=native`) and Go. Each binary and a byte-identical copy
+of it run once per round, in an order rotated by one each round. The
+headline rows run `--rounds` rounds (default 5, at least 5); the twins keep
+their own table's timing, `--runs` rounds (default 11) in each of
+`--twin-runs` passes (default 3), pooled, and the header says both. The
+A-vs-A band is the widest gap between a binary's median and its copy's.
+
+For each row it prints:
+
+- each side's median and spread;
+- Nish's median over each column's, with a verdict: `faster` or `slower`
+  past the band, `level` inside it;
+- the CPU model string, and the CPUs it was pinned to when its affinity
+  mask is narrower than the machine (as under `taskset`).
+
+It writes `--out` or stdout and never `docs/BENCHMARKS.md`.
+
+`--gate` runs the same table and exits 1 on a row slower than any column
+past its band, on a row no column was measured for, and when no row ran.
+`bench/json-compare/run.mjs --gate` does the same per case.
+Its gate columns are `GATE_COLUMNS` in `bench/json-compare/rounds.mjs`:
+simdjson's full scan, serde_json, serde_json native and Go. The partial-scan
+simdjson row is shown but does not gate.
+
+A row that [`docs/perf-gaps.md`](../docs/perf-gaps.md) marks with a line
+opening ``escalated: `<row>` `` is held only to `--base <compiler>`: the same
+row built by that compiler, also in the rounds (the par twins included). It
+fails only when it is slower than the base past the band, and it cannot
+pass without `--base`. `--no-regress` holds every row to the base this way.
+A line inside a fenced code block is an example and marks nothing, and an
+escalated name that is no row the gate can time (a single-kernel row, a par
+kernel with twins, a `json` case) fails the gate, so a typo cannot hold
+nothing. A bare `--gate` judges the headline rows; `--gate --only par`
+judges the par rows.
+
+`node tests/run.js bench-verdict` pins the verdicts, the escalation read and
+the native columns.

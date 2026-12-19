@@ -637,8 +637,9 @@ export const cResultWord = (table: TypeTable, t: i32): string => `${cResultName(
 
 /**
  * C spelling of a struct field. Everything a field can hold has one: the
- * scalars, `nish_str *`, a pointer to another struct, and `nish_array *` for
- * `T[]` (the header type from nish.h; the element type is a comment).
+ * scalars, `nish_str *`, a pointer to another struct, `nish_array *` for
+ * `T[]` (the header type from nish.h; the element type is a comment), and
+ * `int32_t` for a function reference's tag.
  */
 export const cFieldType = (table: TypeTable, t: i32): string => {
   if (table.kindOf(t) === K_ARRAY) {
@@ -647,6 +648,12 @@ export const cFieldType = (table: TypeTable, t: i32): string => {
   // A field holds the in-memory `Result`, never the packed return word.
   if (table.kindOf(t) === K_RESULT) {
     return `struct ${cResultName(table, t)} *`
+  }
+  // A function reference, or a nullable one, is laid out as the `i32` tag its
+  // dispatcher switches on on every target (WP51 §2.4), never an address. A
+  // header lists it only in a class no host-visible signature reaches (WP93 S3).
+  if (table.isFnRef(table.stripNull(t))) {
+    return "int32_t"
   }
   const c = cType(table, t, POS_RETURN, false)
   return c.length > 0 ? c : "void *"
@@ -787,7 +794,15 @@ export const tsKeyword = (table: TypeTable, t: i32): string => {
   // A discriminated union crosses nowhere either, and reads as written; so
   // does a `nish:simd` vector, which no C, N-API or wasm signature carries,
   // and a `nish:region` handle, which names memory only this process holds.
-  if (table.isUnion(t) || table.isVector(t) || table.isRegion(t) || table.isHostHandle(t)) {
+  // A function reference reads as its signature too: the field that holds
+  // its tag in a header says what the tag stands for (WP93 S3).
+  if (
+    table.isUnion(t) ||
+    table.isVector(t) ||
+    table.isRegion(t) ||
+    table.isHostHandle(t) ||
+    table.isFnRef(t)
+  ) {
     return table.typeName(t)
   }
   switch (table.kindOf(t)) {
@@ -811,8 +826,13 @@ export const tsKeyword = (table: TypeTable, t: i32): string => {
       return table.isReadonlyArray(t)
         ? `readonly ${tsKeyword(table, table.refOf(t))}[]`
         : `${tsKeyword(table, table.refOf(t))}[]`
+    // A function type's `=>` binds looser than `| null`, so a nullable
+    // reference parenthesises it: `((f64) => f64) | null`, not a function
+    // returning `f64 | null` (WP93 S3).
     case K_NULLABLE:
-      return `${tsKeyword(table, table.refOf(t))} | null`
+      return table.isFnRef(table.refOf(t))
+        ? `(${tsKeyword(table, table.refOf(t))}) | null`
+        : `${tsKeyword(table, table.refOf(t))} | null`
     // WP17: the type as the programmer wrote it, for the comment above the
     // declaration; `cType` / `wasmType` decide how it actually crosses.
     case K_RESULT:

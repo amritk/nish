@@ -32622,6 +32622,43 @@ const DECLARED = [
     changelog: "a UTC Date object under the compatibility dialect's date feature",
     why: "a counted program new in this change that imports `nish/date`, which the reference's standard library does not have",
   },
+  // #2412 (WP93 S3): --emit-dts and --emit-napi refuse a function-typed field only in a class a host-visible signature reaches.
+  ...["tests/link/fnref_sidecar_emit_dts/main.ts", "tests/link/fnref_sidecar_emit_napi/main.ts"].map((program) => ({
+    program,
+    file: "exit",
+    changelog: "function-typed class fields in sidecar builds",
+    why: "a case new in this change: `Stage`'s function-typed field is reached by no exported signature, so the candidate compiles it, where the reference refused the field in every class of a sidecar build (NL2733)",
+  })),
+  // #2412 (WP93 S3): --emit-header lists the same field as its int32_t tag.
+  {
+    program: "tests/link/fnref_sidecar_emit_header/main.ts",
+    file: "exit",
+    changelog: "function-typed class fields in sidecar builds",
+    why: "`Stage`'s function-typed field is reached by no exported signature, so the candidate compiles it and its header spells the field as the `int32_t` tag, where the reference refused the field in every class of a `--emit-header` build (NL2733)",
+  },
+  // #2412 (WP93 S3): a default run builds sidecars, where the reference refused every function-typed field (NL2733) and the candidate refuses one only in a class a host-visible signature reaches.
+  ...[
+    "docs/cookbook/fnref-field.ts",
+    "tests/cases/acc_method_ineligible.ts",
+    "tests/cases/fnref_arg.ts",
+    "tests/cases/fnref_arg_reassign.ts",
+    "tests/cases/fnref_escape_join.ts",
+    "tests/cases/fnref_field.ts",
+    "tests/cases/fnref_nullable.ts",
+    "tests/cases/fnref_nullable_field_align.ts",
+    "tests/cases/fnref_row_generic_class.ts",
+    "tests/cases/fnref_row_interface.ts",
+    "tests/cases/fnref_row_nullish.ts",
+    "tests/cases/fnref_stores.ts",
+    "tests/link/caller_contract_value_field/main.ts",
+    "tests/link/fnref_sidecar_emit_header_nullable/main.ts",
+    "tests/link/fnref_sidecar_wasm32/main.ts",
+  ].map((program) => ({
+    program,
+    file: "exit",
+    changelog: "function-typed class fields in sidecar builds",
+    why: "its function-typed field sits in a class no exported signature reaches, so the candidate builds its sidecars, where the reference refused the field in every class of a sidecar build (NL2733)",
+  })),
   // #1406 (WP61): a tagged union's read-ahead offset travels from unionTag to enterUnion as a value, so JsonDecoder loses unionStart and unionReread and is 32 bytes again.
   ...[
     ["bench/par-json-lines.ts", "json-typed.ll"],
