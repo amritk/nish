@@ -9639,8 +9639,8 @@ function commandMain(): i32 -> @commandMain
   callee +1151:5 writeTextFile -> @writeTextFile
   callee +1157:22 writeSidecars -> @writeSidecars
   local +1168:9 irs: string[] (const)
-  local +1170:16 module: EmittedModule (const)
-  callee +1174:10 linkProgram -> @linkProgram
+  local +1169:14 module: EmittedModule (const)
+  callee +1172:10 linkProgram -> @linkProgram
 function programOnPath(program: string): string -> @programOnPath
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish_getenv
