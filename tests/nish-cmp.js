@@ -32705,6 +32705,42 @@ const DECLARED = [
     changelog: "tagged-union state",
     why: "the case reads JsonDecoder.unionReread(), a method the reference's std/json-typed.ts does not have (there unionReread is a decoder field), so the reference refuses it and the candidate compiles it",
   },
+  {
+    changelog: "hint Ok as the likely Result outcome",
+    why: "each Ok/Err test, and each `?` propagation test, passes through llvm.expect.i1 (Ok expected), which adds one call and its declare and renumbers the values after it; removing the calls gives the reference's IR",
+    undo: (text) => {
+      const hint = /^ {2}%(\d+) = call i1 @llvm\.expect\.i1\(i1 (%[\w.]+), i1 (?:true|false)\)(?:, !dbg !\d+)?$/
+      const out = []
+      let body = null
+      const unhint = () => {
+        for (let i = body.length - 1; i >= 0; i--) {
+          const call = hint.exec(body[i])
+          if (call === null) continue
+          const n = Number(call[1])
+          body.splice(i, 1)
+          for (let j = i; j < body.length; j++) {
+            body[j] = body[j].replace(/%(\d+)\b/g, (whole, k) =>
+              Number(k) === n ? call[2] : Number(k) > n ? `%${Number(k) - 1}` : whole
+            )
+          }
+        }
+        out.push(...body)
+        body = null
+      }
+      for (const line of text.split("\n")) {
+        if (body !== null) {
+          body.push(line)
+          if (line === "}") unhint()
+        } else if (line.startsWith("define ")) body = [line]
+        else out.push(line)
+      }
+      if (body !== null) out.push(...body)
+      return out
+        .join("\n")
+        .replace(/\n\ndeclare i1 @llvm\.expect\.i1\(i1, i1\)\n\n/, "\n\n")
+        .replace(/^declare i1 @llvm\.expect\.i1\(i1, i1\)\n/m, "")
+    },
+  },
 ]
 
 /**

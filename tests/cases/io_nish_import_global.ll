@@ -13,6 +13,7 @@
 @.str.6 = private unnamed_addr constant { i64, [2 x i8] } { i64 1, [2 x i8] c"\0A\00" }, align 8
 @nish_arena = external global %struct.nish_arena, align 8
 
+declare i1 @llvm.expect.i1(i1, i1)
 declare noalias noundef nonnull align 8 i8* @nish_arena_grow(i64 noundef) #1
 declare void @nish_free_arena() #2
 declare noundef i64 @nish_arena_mark() #2
@@ -61,48 +62,49 @@ entry:
   %4 = getelementptr inbounds %struct.nish_result.void.i32, %struct.nish_result.void.i32* %nish_result.void.i32.obj, i32 0, i32 0
   %5 = load i1, i1* %4, align 1
   %6 = xor i1 %5, true
-  br i1 %6, label %if.then, label %if.end
+  %7 = call i1 @llvm.expect.i1(i1 %6, i1 false)
+  br i1 %7, label %if.then, label %if.end
 
 if.then:
   call void @nish_arena_release(i64 %arena.mark)
   ret i32 1
 
 if.end:
-  %7 = call i32 @nish_read_file(i8* bitcast ({ i64, [30 x i8] }* @.str.0 to i8*), i8** %read.out)
-  %8 = load i8*, i8** %read.out, align 8
-  %9 = call i8* @nish_alloc_struct(i64 24)
-  %10 = bitcast i8* %9 to %struct.nish_result.str.i32*
-  %11 = icmp eq i32 %7, 0
-  %12 = getelementptr inbounds %struct.nish_result.str.i32, %struct.nish_result.str.i32* %10, i32 0, i32 0
-  store i1 %11, i1* %12, align 1
-  %13 = getelementptr inbounds %struct.nish_result.str.i32, %struct.nish_result.str.i32* %10, i32 0, i32 1
-  store i8* %8, i8** %13, align 8
-  %14 = getelementptr inbounds %struct.nish_result.str.i32, %struct.nish_result.str.i32* %10, i32 0, i32 2
-  store i32 %7, i32* %14, align 4
-  %15 = getelementptr inbounds %struct.nish_result.str.i32, %struct.nish_result.str.i32* %10, i32 0, i32 0
-  %16 = load i1, i1* %15, align 1
-  br i1 %16, label %res.ok, label %res.alt
+  %8 = call i32 @nish_read_file(i8* bitcast ({ i64, [30 x i8] }* @.str.0 to i8*), i8** %read.out)
+  %9 = load i8*, i8** %read.out, align 8
+  %10 = call i8* @nish_alloc_struct(i64 24)
+  %11 = bitcast i8* %10 to %struct.nish_result.str.i32*
+  %12 = icmp eq i32 %8, 0
+  %13 = getelementptr inbounds %struct.nish_result.str.i32, %struct.nish_result.str.i32* %11, i32 0, i32 0
+  store i1 %12, i1* %13, align 1
+  %14 = getelementptr inbounds %struct.nish_result.str.i32, %struct.nish_result.str.i32* %11, i32 0, i32 1
+  store i8* %9, i8** %14, align 8
+  %15 = getelementptr inbounds %struct.nish_result.str.i32, %struct.nish_result.str.i32* %11, i32 0, i32 2
+  store i32 %8, i32* %15, align 4
+  %16 = getelementptr inbounds %struct.nish_result.str.i32, %struct.nish_result.str.i32* %11, i32 0, i32 0
+  %17 = load i1, i1* %16, align 1
+  br i1 %17, label %res.ok, label %res.alt
 
 res.ok:
-  %17 = getelementptr inbounds %struct.nish_result.str.i32, %struct.nish_result.str.i32* %10, i32 0, i32 1
-  %18 = load i8*, i8** %17, align 8
+  %18 = getelementptr inbounds %struct.nish_result.str.i32, %struct.nish_result.str.i32* %11, i32 0, i32 1
+  %19 = load i8*, i8** %18, align 8
   br label %res.end
 
 res.alt:
   br label %res.end
 
 res.end:
-  %19 = phi i8* [ %18, %res.ok ], [ bitcast ({ i64, [1 x i8] }* @.str.2 to i8*), %res.alt ]
-  call void @nish_write(i8* %19, i32 1, i1 false)
-  %20 = load %struct.nish_array*, %struct.nish_array** @nish_argv, align 8
-  %21 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %20, i64 0, i32 0
-  %22 = load i64, i64* %21, align 8, !alias.scope !3, !noalias !4, !tbaa !10
-  %23 = trunc i64 %22 to i32
-  %24 = icmp sgt i32 %23, 0
-  %25 = select i1 %24, i8* bitcast ({ i64, [5 x i8] }* @.str.4 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.5 to i8*)
-  %26 = call i8* @nish_str_concat(i8* bitcast ({ i64, [7 x i8] }* @.str.3 to i8*), i8* %25)
-  %27 = call i8* @nish_str_concat(i8* %26, i8* bitcast ({ i64, [2 x i8] }* @.str.6 to i8*))
-  call void @nish_write(i8* %27, i32 1, i1 false)
+  %20 = phi i8* [ %19, %res.ok ], [ bitcast ({ i64, [1 x i8] }* @.str.2 to i8*), %res.alt ]
+  call void @nish_write(i8* %20, i32 1, i1 false)
+  %21 = load %struct.nish_array*, %struct.nish_array** @nish_argv, align 8
+  %22 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %21, i64 0, i32 0
+  %23 = load i64, i64* %22, align 8, !alias.scope !3, !noalias !4, !tbaa !10
+  %24 = trunc i64 %23 to i32
+  %25 = icmp sgt i32 %24, 0
+  %26 = select i1 %25, i8* bitcast ({ i64, [5 x i8] }* @.str.4 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.5 to i8*)
+  %27 = call i8* @nish_str_concat(i8* bitcast ({ i64, [7 x i8] }* @.str.3 to i8*), i8* %26)
+  %28 = call i8* @nish_str_concat(i8* %27, i8* bitcast ({ i64, [2 x i8] }* @.str.6 to i8*))
+  call void @nish_write(i8* %28, i32 1, i1 false)
   call void @nish_arena_release(i64 %arena.mark)
   ret i32 0
 }

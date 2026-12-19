@@ -1,5 +1,6 @@
 %struct.nish_result.i32.i32 = type { i1, i32, i32 }
 
+declare i1 @llvm.expect.i1(i1, i1)
 declare extern_weak void @nish_panic_overflow(i32 noundef) #4
 declare { i32, i1 } @llvm.sadd.with.overflow.i32(i32, i32) #0
 declare { i32, i1 } @llvm.smul.with.overflow.i32(i32, i32) #0
@@ -47,15 +48,16 @@ entry:
   %6 = getelementptr inbounds %struct.nish_result.i32.i32, %struct.nish_result.i32.i32* %nish_result.i32.i32.obj, i32 0, i32 0
   %7 = load i1, i1* %6, align 1
   %8 = xor i1 %7, true
-  br i1 %8, label %if.then, label %if.end
+  %9 = call i1 @llvm.expect.i1(i1 %8, i1 false)
+  br i1 %9, label %if.then, label %if.end
 
 if.then:
   ret i32 -1
 
 if.end:
-  %9 = getelementptr inbounds %struct.nish_result.i32.i32, %struct.nish_result.i32.i32* %nish_result.i32.i32.obj, i32 0, i32 1
-  %10 = load i32, i32* %9, align 4
-  ret i32 %10
+  %10 = getelementptr inbounds %struct.nish_result.i32.i32, %struct.nish_result.i32.i32* %nish_result.i32.i32.obj, i32 0, i32 1
+  %11 = load i32, i32* %10, align 4
+  ret i32 %11
 }
 
 define internal noundef i32 @depth(i32 noundef %n.in) #3 {

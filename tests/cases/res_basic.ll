@@ -4,6 +4,7 @@
 @.str.0 = private unnamed_addr constant { i64, [4 x i8] } { i64 3, [4 x i8] c"odd\00" }, align 8
 @nish_arena = external global %struct.nish_arena, align 8
 
+declare i1 @llvm.expect.i1(i1, i1)
 declare noalias noundef nonnull align 8 i8* @nish_arena_grow(i64 noundef) #2
 declare void @nish_free_arena() #0
 declare noundef i64 @nish_arena_mark() #0
@@ -72,43 +73,44 @@ entry:
   %2 = getelementptr inbounds %struct.nish_result.i32.str, %struct.nish_result.i32.str* %1, i32 0, i32 0
   %3 = load i1, i1* %2, align 1
   %4 = xor i1 %3, true
-  br i1 %4, label %if.then, label %if.end
+  %5 = call i1 @llvm.expect.i1(i1 %4, i1 false)
+  br i1 %5, label %if.then, label %if.end
 
 if.then:
-  %5 = load %struct.nish_result.i32.str*, %struct.nish_result.i32.str** %good.addr, align 8
-  %6 = getelementptr inbounds %struct.nish_result.i32.str, %struct.nish_result.i32.str* %5, i32 0, i32 2
-  %7 = load i8*, i8** %6, align 8
-  call void @nish_print(i8* %7)
+  %6 = load %struct.nish_result.i32.str*, %struct.nish_result.i32.str** %good.addr, align 8
+  %7 = getelementptr inbounds %struct.nish_result.i32.str, %struct.nish_result.i32.str* %6, i32 0, i32 2
+  %8 = load i8*, i8** %7, align 8
+  call void @nish_print(i8* %8)
   call void @nish_arena_release(i64 %arena.mark)
   ret i32 1
 
 if.end:
-  %8 = load %struct.nish_result.i32.str*, %struct.nish_result.i32.str** %good.addr, align 8
-  %9 = getelementptr inbounds %struct.nish_result.i32.str, %struct.nish_result.i32.str* %8, i32 0, i32 1
-  %10 = load i32, i32* %9, align 4
-  %11 = call i8* @nish_str_from_i32(i32 %10)
-  call void @nish_print(i8* %11)
-  %12 = call %struct.nish_result.i32.str* @half(i32 7)
-  store %struct.nish_result.i32.str* %12, %struct.nish_result.i32.str** %bad.addr, align 8
-  %13 = load %struct.nish_result.i32.str*, %struct.nish_result.i32.str** %bad.addr, align 8
-  %14 = getelementptr inbounds %struct.nish_result.i32.str, %struct.nish_result.i32.str* %13, i32 0, i32 0
-  %15 = load i1, i1* %14, align 1
-  br i1 %15, label %if.then.1, label %if.end.1
+  %9 = load %struct.nish_result.i32.str*, %struct.nish_result.i32.str** %good.addr, align 8
+  %10 = getelementptr inbounds %struct.nish_result.i32.str, %struct.nish_result.i32.str* %9, i32 0, i32 1
+  %11 = load i32, i32* %10, align 4
+  %12 = call i8* @nish_str_from_i32(i32 %11)
+  call void @nish_print(i8* %12)
+  %13 = call %struct.nish_result.i32.str* @half(i32 7)
+  store %struct.nish_result.i32.str* %13, %struct.nish_result.i32.str** %bad.addr, align 8
+  %14 = load %struct.nish_result.i32.str*, %struct.nish_result.i32.str** %bad.addr, align 8
+  %15 = getelementptr inbounds %struct.nish_result.i32.str, %struct.nish_result.i32.str* %14, i32 0, i32 0
+  %16 = load i1, i1* %15, align 1
+  br i1 %16, label %if.then.1, label %if.end.1
 
 if.then.1:
-  %16 = load %struct.nish_result.i32.str*, %struct.nish_result.i32.str** %bad.addr, align 8
-  %17 = getelementptr inbounds %struct.nish_result.i32.str, %struct.nish_result.i32.str* %16, i32 0, i32 1
-  %18 = load i32, i32* %17, align 4
-  %19 = call i8* @nish_str_from_i32(i32 %18)
-  call void @nish_print(i8* %19)
+  %17 = load %struct.nish_result.i32.str*, %struct.nish_result.i32.str** %bad.addr, align 8
+  %18 = getelementptr inbounds %struct.nish_result.i32.str, %struct.nish_result.i32.str* %17, i32 0, i32 1
+  %19 = load i32, i32* %18, align 4
+  %20 = call i8* @nish_str_from_i32(i32 %19)
+  call void @nish_print(i8* %20)
   call void @nish_arena_release(i64 %arena.mark)
   ret i32 1
 
 if.end.1:
-  %20 = load %struct.nish_result.i32.str*, %struct.nish_result.i32.str** %bad.addr, align 8
-  %21 = getelementptr inbounds %struct.nish_result.i32.str, %struct.nish_result.i32.str* %20, i32 0, i32 2
-  %22 = load i8*, i8** %21, align 8
-  call void @nish_print(i8* %22)
+  %21 = load %struct.nish_result.i32.str*, %struct.nish_result.i32.str** %bad.addr, align 8
+  %22 = getelementptr inbounds %struct.nish_result.i32.str, %struct.nish_result.i32.str* %21, i32 0, i32 2
+  %23 = load i8*, i8** %22, align 8
+  call void @nish_print(i8* %23)
   call void @nish_arena_release(i64 %arena.mark)
   ret i32 0
 }
