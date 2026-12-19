@@ -32902,6 +32902,16 @@ const DECLARED = [
     changelog: "constraints in decode",
     why: "a counted bench program new in this change: its class gives static readonly json a constraints option, which the reference refuses as an unknown option and the candidate compiles",
   },
+  // #1880 (WP61 S1): the optional-default cases the reference now compiles link nish/json-typed, whose JsonDecoder this change widens.
+  ...["tests/link/json_optional_default/main.ts", "tests/link/schema_decode/main.ts", "tests/link/schema_refs/main.ts"].flatMap(
+    (program) =>
+      ["json-typed.ll", "main.ll", "main.h"].map((file) => ({
+        program,
+        file,
+        changelog: "constraints in decode",
+        why: "std/json-typed.ts's JsonDecoder gains a trailing i32 failedKeyword and the constraintFailed, valueAt, tokenAt and tokenText methods, so the module, the program and its C header lay the decoder out one field wider and declare the new methods, every later function id and value renumbering",
+      }))
+  ),
   ...[
     ["docs/cookbook/cls-inline-array.ts", "cls-inline-array.ll"],
     ["src/caller-contract.ts", "emit-ops.ll"],
