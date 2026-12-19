@@ -1095,7 +1095,7 @@ const widenIndex = (emitter: Emitter, value: string, type: i32): string =>
  */
 const emitIndexGuards = (emitter: Emitter, loop: Node, start: i32): void => {
   const headers = emitter.current.hoistedHeaders
-  if (loop.kind !== NodeKind.For || headers.length === start) {
+  if (loop.kind !== NodeKind.For || start < 0 || headers.length === start) {
     return
   }
   const counted = countedLoop(emitter.program, loop)
