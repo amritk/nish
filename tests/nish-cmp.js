@@ -32707,7 +32707,7 @@ const DECLARED = [
   ].map(([program, file]) => ({
     program,
     file,
-    changelog: "fib level with C and Rust native",
+    changelog: "fib within 0.7% of C and Rust native, overflow check kept",
     why: "a self-recursive checked sum's loop carries the sum's headroom below the type's largest value instead of the previous sum, subtracts each step's value with llvm.usub.with.overflow, and leaves for the checked call in rec.call on the borrow, so the module declares the usub and its loop's phis and header test move",
   })),
 ]
