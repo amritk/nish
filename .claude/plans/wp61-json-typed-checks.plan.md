@@ -9,12 +9,12 @@ stages:
     title: WP61 — decide the cost of tagged-union state in JsonDecoder and the re-pinned typed-JSON wordings
     goal: JsonDecoder holds no tagged-union state — unionStart and unionReread live in the tagged-union decode path, JsonDecoder is back to 32 bytes and reset stores no union fields — with the goldens regenerated and the re-pinned wordings kept.
     verification: node tests/run.js json && node tests/run.js wordings && WASI_SYSROOT=/usr node tests/run.js wasi && node tests/run.js performance && npm run check && npm run lint && npm run lint:dead
-    status: pending
+    status: done
     issue: 1406
     todos:
       - id: union-state-decide
         content: Move unionStart and unionReread out of JsonDecoder into the tagged-union decode path in std/json-typed.ts and src/, as the owner decided, and regenerate the goldens — see WP61 — decide the cost of tagged-union state in JsonDecoder and the re-pinned typed-JSON wordings
-        status: pending
+        status: done
   - id: s1-constraints
     title: WP61 S1 — constraints in decode
     goal: A constraints option in static readonly json checks bounds, lengths, pattern, format, enum, item counts and uniqueItems straight after each field read and fails with JSON_DECODE_CONSTRAINT (-27), with unconstrained IR byte-identical.
@@ -95,8 +95,10 @@ Derived from the plan's goals and the design note, not given separately.
 Spec: [§4](../../docs/wp61-json-typed-checks.md#4-constraints). Each constraint is checked right after its field's read and fails with `JSON_DECODE_CONSTRAINT` (-27) at the value; unconstrained IR stays byte-identical (a zero-cost golden). `f64` bounds are emitted as the negated ordered pass test so `NaN` fails. Includes the `docs/security/json.md` and `regex.md` updates.
 Likely files: `std/json-typed.ts`, `src/` typed-JSON checker and emitter, `docs/LANGUAGE.md`.
 
-**Owns:** `std/json-typed.ts` `src/**` `tests/link/json_*/**` `tests/link/std_json_typed*/**` `tests/link/par_json_decode/**` `tests/link/thread_task_json_decode/**` `tests/cases/json_*` `tests/wordings/**` `tests/fuzz/targets/json-typed.ts` `docs/LANGUAGE.md` `docs/AI.md` `docs/guide/using-nish/standard-library.md` `docs/guide/using-nish/typed-json.md` `docs/security/json.md` `docs/cookbook/json-*.ts` `docs/wp61-json-typed-checks.md` `docs/security/regex.md` `std/regex.ts` `tests/cases/reject_json_*` `tests/cases/reject_union_generic_json.ts` `tests/std-panics.json` `tests/host-import/numbers/numbers.ts` `docs/cookbook/json-*.args` `docs/wp62-json-schema-classes.md` `docs/wp69-json-schema-runtime.md`
-**Depends on:** json-union-state-cost (starts after it merges)
+**Owns:** `std/json-typed.ts` `src/**` `tests/link/json_*/**` `tests/link/std_json_typed*/**` `tests/link/par_json_decode/**` `tests/link/thread_task_json_decode/**` `tests/cases/json_*` `tests/wordings/**` `tests/fuzz/targets/json-typed.ts` `docs/LANGUAGE.md` `docs/AI.md` `docs/guide/using-nish/standard-library.md` `docs/guide/using-nish/typed-json.md` `docs/security/json.md` `docs/cookbook/json-*.ts` `docs/wp61-json-typed-checks.md` `docs/security/regex.md` `std/regex.ts` `tests/cases/reject_json_*` `tests/cases/reject_union_generic_json.ts` `tests/std-panics.json` `tests/host-import/numbers/numbers.ts` `docs/cookbook/json-*.args` `docs/wp62-json-schema-classes.md` `docs/wp69-json-schema-runtime.md` `bench/instructions-exempt.txt`
+**Depends on:** json-union-state-cost (merged, #3440)
+
+**Owns amended (run 2):** `bench/instructions-exempt.txt`: the instruction-coverage check on #3474 needs the exemption lines this stage's new benches cover removed, and `EXEMPT_LINES` in `tests/run.js` lowered to match (an edit to that constant, allowed beside the shared append-only rule). The performance ratchet's NL9011 at `src/emit-json.ts:1372:21` is this stage's own fix. Run 2 resumes PR #3474 on `feature/wp61-json-typed-checks/s1-constraints` rather than opening a new PR, merging `main` first.
 
 ### Decided
 One `constraints` map per class (a field's rules kept together, mirroring the schema nesting WP62 copies); a `failedKeyword` `i32` records which keyword failed; no constraint checks on encode, in `-g` builds or otherwise (§9 items 1–3, #1880).
