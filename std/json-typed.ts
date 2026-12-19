@@ -178,7 +178,7 @@
  * without it, and the program cannot read it. It is the one `static` member a
  * class may declare. A class without it is decoded exactly as before. Its
  * options are checked where the class is declared, whether or not any call
- * decodes the class. There are five, each a literal and none a default
+ * decodes the class. There are nine, each a literal and none a default
  * other than being absent:
  *
  *  - `rename`, an object mapping a field to its key on the wire, a string
@@ -217,6 +217,9 @@
  *    declare is, stepped over or `JSON_DECODE_UNKNOWN`, whatever the
  *    decoder's `ignoreUnknown` says. It is the class's alone: a nested class
  *    follows its own. Without it the decoder decides.
+ *  - `constraints`, an object mapping a field to an object of JSON Schema
+ *    validation keywords, described below. Without it a field is checked
+ *    for its type alone, by exactly the code a class without it has.
  *
  * Each misuse has its own diagnostic:
  *
@@ -227,7 +230,7 @@
  *             object, a string for `optional`'s array); `presence` or one of
  *             its entries not an object literal of string literals
  *     NL2494  an option other than `rename`, `optional`, `presence`, `tag`,
- *             `unwrap`, `ref`, `rest` and `unknown`
+ *             `unwrap`, `ref`, `rest`, `unknown` and `constraints`
  *     NL2495  a name that is not one of the class's fields; `presence` naming
  *             a field or a presence field the class does not declare
  *     NL2496  a rename to a value that is not a string
@@ -260,6 +263,13 @@
  *             constructor arguments or does more than assign defaults
  *     NL2885  an `unknown` that is not `"ignore"` or `"error"`, or given with
  *             `rest`
+ *     NL2886  a `constraints` keyword that is not one this option checks
+ *     NL2887  a keyword on a field whose type it does not apply to
+ *     NL2888  a keyword's value that is not a literal it can check
+ *     NL2889  a lower bound above its upper bound
+ *     NL2890  a `pattern` that `regexCompile` refuses
+ *     NL2891  a `format` that `jsonFormatId` does not know
+ *     NL2892  an `enum` or `const` value that is not of the field's type
  *
  * A spread in the literal is refused (NL2711), a computed key as it is
  * anywhere (NL1041), a subclass by `extends`, and a second `static readonly
@@ -378,6 +388,21 @@
  * variant when the failure comes, decoded up to it, as any failed `jsonDecode`
  * leaves what it read: check `d.failed` before using the object.
  *
+ * **Constraints.** `constraints: { age: { minimum: 0, maximum: 150 } }`
+ * checks a field's value straight after it is read, with JSON Schema's
+ * keywords: `minimum`, `maximum`, `exclusiveMinimum`, `exclusiveMaximum` and
+ * `multipleOf` on an integer, `f64` or `JsonNumber`; `minLength`,
+ * `maxLength`, `pattern` and `format` on a string; `enum` and `const` on a
+ * string or an integer; `minItems`, `maxItems` and `uniqueItems` on an
+ * array; `minProperties` and `maxProperties` on a map. A value that fails one
+ * is `JSON_DECODE_CONSTRAINT`, and `failedKeyword` names the keyword with
+ * its `JSON_KEYWORD_*` constant. An integer bound is an `icmp`; an `f64`
+ * bound fails unless the ordered test passes, so `NaN` fails every one; a
+ * `JsonNumber` and `multipleOf` on a fraction are compared exactly on the
+ * number's text. A length counts code points. A pattern is compiled once
+ * per decoder, on its first use, and tested in time linear in the string.
+ * A `null` in a `| null` field is not checked. Encoding checks nothing.
+ *
  * **Errors are sticky codes**, as the tokenizer's and the writer's are. The
  * first error sets `failed` to a negative code — a `JSON_DECODE_*` code here,
  * or the tokenizer's own `JSON_TOK_ERR_*` code when the text is not JSON or
@@ -398,6 +423,8 @@
  *     JSON_DECODE_MAP_LIMIT     -25   more than maxMapKeys map keys   the first key past it
  *     JSON_DECODE_TAG           -26   a union's tag missing, not a    the tag's value, or
  *                                     string, or no variant's         the object's `{`
+ *     JSON_DECODE_CONSTRAINT    -27   a value one of its field's      the value: an array's
+ *                                     `constraints` refuses           `[`, a map's `{`
  *     JSON_TOK_ERR_*        -1 to -13 text that is not JSON, or past  the tokenizer's
  *                                     a JsonLimits limit
  *
@@ -460,6 +487,8 @@
  * code is an `i32`, so the module is the same under `--number-mode f64`.
  */
 import { JsonWriter } from "nish/json"
+import { jsonFormatCheck } from "nish/json-format"
+import { jsonNumberCompare, jsonNumberMultipleOf } from "nish/json-number"
 import {
   JSON_TOK_ARRAY_BEGIN,
   JSON_TOK_ARRAY_END,
@@ -474,6 +503,24 @@ import {
   JsonLimits,
   JsonTokenizer,
 } from "nish/json-tokenizer"
+import { Regex, regexCompile } from "nish/regex"
+
+/**
+ * Any total order on strings, for `uniqueString`'s sort: shorter first, then
+ * by UTF-16 unit. Equal strings compare 0, which is all the check needs.
+ */
+const jsonOrderStrings = (a: string, b: string): number => {
+  if (a.length !== b.length) {
+    return a.length - b.length
+  }
+  for (let i = 0; i < a.length && i < b.length; i++) {
+    const d = a.charCodeAt(i) - b.charCodeAt(i)
+    if (d !== 0) {
+      return d
+    }
+  }
+  return 0
+}
 
 /** Nothing has failed. */
 export const JSON_DECODE_OK: i32 = 0
@@ -515,6 +562,44 @@ export const JSON_DECODE_MAP_LIMIT: i32 = -25
  * tag is missing.
  */
 export const JSON_DECODE_TAG: i32 = -26
+/**
+ * A value that breaks one of its field's `constraints`: `failedKeyword` is
+ * the keyword's `JSON_KEYWORD_*` constant, and `errorAt` is the value's first
+ * byte, an array's `[` or a map's `{`.
+ */
+export const JSON_DECODE_CONSTRAINT: i32 = -27
+/** `failedKeyword` for `minimum`. */
+export const JSON_KEYWORD_MINIMUM: i32 = 1
+/** `failedKeyword` for `maximum`. */
+export const JSON_KEYWORD_MAXIMUM: i32 = 2
+/** `failedKeyword` for `exclusiveMinimum`. */
+export const JSON_KEYWORD_EXCLUSIVE_MINIMUM: i32 = 3
+/** `failedKeyword` for `exclusiveMaximum`. */
+export const JSON_KEYWORD_EXCLUSIVE_MAXIMUM: i32 = 4
+/** `failedKeyword` for `multipleOf`. */
+export const JSON_KEYWORD_MULTIPLE_OF: i32 = 5
+/** `failedKeyword` for `minLength`. */
+export const JSON_KEYWORD_MIN_LENGTH: i32 = 6
+/** `failedKeyword` for `maxLength`. */
+export const JSON_KEYWORD_MAX_LENGTH: i32 = 7
+/** `failedKeyword` for `pattern`. */
+export const JSON_KEYWORD_PATTERN: i32 = 8
+/** `failedKeyword` for `format`. */
+export const JSON_KEYWORD_FORMAT: i32 = 9
+/** `failedKeyword` for `enum`. */
+export const JSON_KEYWORD_ENUM: i32 = 10
+/** `failedKeyword` for `const`. */
+export const JSON_KEYWORD_CONST: i32 = 11
+/** `failedKeyword` for `minItems`. */
+export const JSON_KEYWORD_MIN_ITEMS: i32 = 12
+/** `failedKeyword` for `maxItems`. */
+export const JSON_KEYWORD_MAX_ITEMS: i32 = 13
+/** `failedKeyword` for `uniqueItems`. */
+export const JSON_KEYWORD_UNIQUE_ITEMS: i32 = 14
+/** `failedKeyword` for `minProperties`. */
+export const JSON_KEYWORD_MIN_PROPERTIES: i32 = 15
+/** `failedKeyword` for `maxProperties`. */
+export const JSON_KEYWORD_MAX_PROPERTIES: i32 = 16
 /**
  * A `$ref` that does not start with `#`: it names another document, a file
  * or a URL, and `jsonResolveRef` never reads anything but the table it is
@@ -772,8 +857,8 @@ export class JsonRaw {
 
 /**
  * One decoding: a tokenizer over the input and the sticky error. Make one per
- * connection and `reset` it per request; nothing it does allocates but the
- * strings it decodes, the arrays it grows and the objects it makes.
+ * connection and `reset` it per request. Besides what it decodes, it allocates
+ * for a `pattern` or `uniqueItems` constraint: the regex, its match, the set.
  */
 export class JsonDecoder {
   /** The tokenizer over the input, under the caller's `JsonLimits`. */
@@ -798,6 +883,20 @@ export class JsonDecoder {
    * ended, or a value `takeNull` found was not `null`.
    */
   private held: boolean = false
+  /**
+   * The `JSON_KEYWORD_*` constant of the `constraints` keyword a value broke;
+   * it means something only while `failed` is `JSON_DECODE_CONSTRAINT`, and
+   * `reset` leaves it.
+   */
+  failedKeyword: i32 = 0
+  /**
+   * The `pattern`s this decoder has compiled, `patternRegexes[i]` for
+   * `patternTexts[i]`. Arrays, not a `Map<string, Regex>`: a string key's
+   * hash needs the runtime's seeded key, which a `wasm-host` link lacks, and
+   * a class names a handful of patterns at most.
+   */
+  private patternTexts: string[] = []
+  private patternRegexes: Regex[] = []
 
   /**
    * A decoder over `src[off, off + len)`, with no error and no map key taken.
@@ -850,6 +949,334 @@ export class JsonDecoder {
    */
   wrongType(): void {
     this.fail(JSON_DECODE_TYPE, this.tok.tokStart)
+  }
+
+  /**
+   * `JSON_DECODE_CONSTRAINT` at `at`, naming `keyword` in `failedKeyword`,
+   * unless a read failed already.
+   *
+   * @param keyword The `JSON_KEYWORD_*` constant of the broken keyword.
+   * @param at The byte offset of the value that broke it.
+   *
+   * @internal Called by name by the decoder the compiler writes for a
+   *   class's `constraints`, src/emit-json.ts.
+   */
+  constraintFailed(keyword: i32, at: i32): void {
+    if (this.failed === JSON_DECODE_OK) {
+      this.failedKeyword = keyword
+      this.fail(JSON_DECODE_CONSTRAINT, at)
+    }
+  }
+
+  /**
+   * Takes the next value's first token and holds it for the read that
+   * follows, so a constraint on an array or a map can name its `[` or `{`.
+   *
+   * @returns The token's byte offset.
+   *
+   * @internal Called by name by the decoder the compiler writes for a
+   *   class's `constraints`, src/emit-json.ts.
+   */
+  valueAt(): i32 {
+    const k: i32 = this.take()
+    if (k >= 0) {
+      this.held = true
+    }
+    return this.tok.tokStart
+  }
+
+  /**
+   * The offset of the current token, the first byte of the value a read
+   * just took.
+   *
+   * @returns The byte offset.
+   *
+   * @internal Called by name by the decoder the compiler writes for a
+   *   class's `constraints`, src/emit-json.ts.
+   */
+  tokenAt(): i32 {
+    return this.tok.tokStart
+  }
+
+  /**
+   * `minLength` and `maxLength` on the string just read: its length in code
+   * points, the bytes that are not UTF-8 continuation bytes, as JSON Schema
+   * counts it.
+   *
+   * @param s The decoded string.
+   * @param min The `minLength`, or `-1` for none.
+   * @param max The `maxLength`, or `-1` for none.
+   *
+   * @internal Called by name by the decoder the compiler writes for a
+   *   class's `constraints`, src/emit-json.ts.
+   */
+  checkLength(s: string, min: i32, max: i32): void {
+    let points: i32 = 0
+    const n: i32 = toI32(s.length)
+    for (let i: i32 = 0; i < n; i += 1) {
+      if ((toI32(s.charCodeAt(i)) & 0xc0) !== 0x80) {
+        points += 1
+      }
+    }
+    if (min >= 0 && points < min) {
+      this.constraintFailed(JSON_KEYWORD_MIN_LENGTH, this.tok.tokStart)
+    } else if (max >= 0 && points > max) {
+      this.constraintFailed(JSON_KEYWORD_MAX_LENGTH, this.tok.tokStart)
+    }
+  }
+
+  /**
+   * `pattern` on the string just read.
+   *
+   * @param s The decoded string.
+   * @param pattern The `pattern`'s text, which the compiler checked compiles.
+   *
+   * @internal Called by name by the decoder the compiler writes for a
+   *   class's `constraints`, src/emit-json.ts.
+   */
+  checkPattern(s: string, pattern: string): void {
+    if (!this.matches(s, pattern)) {
+      this.constraintFailed(JSON_KEYWORD_PATTERN, this.tok.tokStart)
+    }
+  }
+
+  /**
+   * `format` on the string just read.
+   *
+   * @param s The decoded string.
+   * @param id The format's `JSON_FORMAT_*` id, which the compiler resolved.
+   *
+   * @internal Called by name by the decoder the compiler writes for a
+   *   class's `constraints`, src/emit-json.ts.
+   */
+  checkFormat(s: string, id: i32): void {
+    if (jsonFormatCheck(id, s) !== 1) {
+      this.constraintFailed(JSON_KEYWORD_FORMAT, this.tok.tokStart)
+    }
+  }
+
+  /**
+   * A bound on the `JsonNumber` just read, compared exactly on its text; a
+   * number `jsonNumberCompare` cannot compare fails the bound.
+   *
+   * @param n The decoded number.
+   * @param bound The bound's JSON number text.
+   * @param keyword `JSON_KEYWORD_MINIMUM`, `_MAXIMUM`, `_EXCLUSIVE_MINIMUM` or `_EXCLUSIVE_MAXIMUM`.
+   *
+   * @internal Called by name by the decoder the compiler writes for a
+   *   class's `constraints`, src/emit-json.ts.
+   */
+  checkNumber(n: JsonNumber, bound: string, keyword: i32): void {
+    const c: i32 = jsonNumberCompare(n.text(), bound)
+    let pass: boolean = false
+    if (c >= -1) {
+      if (keyword === JSON_KEYWORD_MINIMUM) {
+        pass = c >= 0
+      } else if (keyword === JSON_KEYWORD_MAXIMUM) {
+        pass = c <= 0
+      } else if (keyword === JSON_KEYWORD_EXCLUSIVE_MINIMUM) {
+        pass = c > 0
+      } else {
+        pass = c < 0
+      }
+    }
+    if (!pass) {
+      this.constraintFailed(keyword, this.tok.tokStart)
+    }
+  }
+
+  /**
+   * `multipleOf` on the number just read, `JsonNumber` or `f64`, exactly on
+   * the token's text; a number `jsonNumberMultipleOf` cannot decide fails.
+   *
+   * @param divisor The `multipleOf`'s JSON number text.
+   *
+   * @internal Called by name by the decoder the compiler writes for a
+   *   class's `constraints`, src/emit-json.ts.
+   */
+  checkMultipleOf(divisor: string): void {
+    const tok: JsonTokenizer = this.tok
+    const src: u8[] = tok.src
+    const start: i32 = tok.tokStart
+    const end: i32 = tok.tokEnd
+    let pass: boolean = false
+    if (start >= 0 && start <= end && end <= toI32(src.length)) {
+      pass = jsonNumberMultipleOf(String.fromBytes(src, start, end), divisor) === 1
+    }
+    if (!pass) {
+      this.constraintFailed(JSON_KEYWORD_MULTIPLE_OF, start)
+    }
+  }
+
+  /**
+   * `minItems` and `maxItems` on an array just read, or `minProperties` and
+   * `maxProperties` on a map.
+   *
+   * @param count The array's length or the map's size.
+   * @param min The minimum, or `-1` for none.
+   * @param max The maximum, or `-1` for none.
+   * @param at The array's `[` or the map's `{`.
+   * @param minKeyword `JSON_KEYWORD_MIN_ITEMS` or `JSON_KEYWORD_MIN_PROPERTIES`; the maximum's is the next.
+   *
+   * @internal Called by name by the decoder the compiler writes for a
+   *   class's `constraints`, src/emit-json.ts.
+   */
+  checkCount(count: i32, min: i32, max: i32, at: i32, minKeyword: i32): void {
+    if (min >= 0 && count < min) {
+      this.constraintFailed(minKeyword, at)
+    } else if (max >= 0 && count > max) {
+      this.constraintFailed(
+        minKeyword === JSON_KEYWORD_MIN_ITEMS ? JSON_KEYWORD_MAX_ITEMS : JSON_KEYWORD_MAX_PROPERTIES,
+        at
+      )
+    }
+  }
+
+  /**
+   * `uniqueItems` on a `i32[]` just read.
+   *
+   * @param xs The decoded array.
+   * @param at The array's `[`.
+   *
+   * @internal Called by name by the decoder the compiler writes for a
+   *   class's `constraints`, src/emit-json.ts.
+   */
+  uniqueI32(xs: i32[], at: i32): void {
+    const ys: i32[] = xs.slice()
+    ys.sort((a, b) => (a < b ? -1 : 1))
+    for (let i = 1; i < ys.length; i++) {
+      if (ys[i] === ys[i - 1]) {
+        this.constraintFailed(JSON_KEYWORD_UNIQUE_ITEMS, at)
+        return
+      }
+    }
+  }
+
+  /**
+   * `uniqueItems` on a `u32[]` just read.
+   *
+   * @param xs The decoded array.
+   * @param at The array's `[`.
+   *
+   * @internal Called by name by the decoder the compiler writes for a
+   *   class's `constraints`, src/emit-json.ts.
+   */
+  uniqueU32(xs: u32[], at: i32): void {
+    const ys: u32[] = xs.slice()
+    ys.sort((a, b) => (a < b ? -1 : 1))
+    for (let i = 1; i < ys.length; i++) {
+      if (ys[i] === ys[i - 1]) {
+        this.constraintFailed(JSON_KEYWORD_UNIQUE_ITEMS, at)
+        return
+      }
+    }
+  }
+
+  /**
+   * `uniqueItems` on a `i64[]` just read.
+   *
+   * @param xs The decoded array.
+   * @param at The array's `[`.
+   *
+   * @internal Called by name by the decoder the compiler writes for a
+   *   class's `constraints`, src/emit-json.ts.
+   */
+  uniqueI64(xs: i64[], at: i32): void {
+    const ys: i64[] = xs.slice()
+    ys.sort((a, b) => (a < b ? -1 : 1))
+    for (let i = 1; i < ys.length; i++) {
+      if (ys[i] === ys[i - 1]) {
+        this.constraintFailed(JSON_KEYWORD_UNIQUE_ITEMS, at)
+        return
+      }
+    }
+  }
+
+  /**
+   * `uniqueItems` on a `u64[]` just read.
+   *
+   * @param xs The decoded array.
+   * @param at The array's `[`.
+   *
+   * @internal Called by name by the decoder the compiler writes for a
+   *   class's `constraints`, src/emit-json.ts.
+   */
+  uniqueU64(xs: u64[], at: i32): void {
+    const ys: u64[] = xs.slice()
+    ys.sort((a, b) => (a < b ? -1 : 1))
+    for (let i = 1; i < ys.length; i++) {
+      if (ys[i] === ys[i - 1]) {
+        this.constraintFailed(JSON_KEYWORD_UNIQUE_ITEMS, at)
+        return
+      }
+    }
+  }
+
+  /**
+   * `uniqueItems` on a `boolean[]` just read.
+   *
+   * @param xs The decoded array.
+   * @param at The array's `[`.
+   *
+   * @internal Called by name by the decoder the compiler writes for a
+   *   class's `constraints`, src/emit-json.ts.
+   */
+  uniqueBoolean(xs: boolean[], at: i32): void {
+    // Two booleans at most can differ.
+    if (xs.length > 2 || (xs.length === 2 && xs[0] === xs[1])) {
+      this.constraintFailed(JSON_KEYWORD_UNIQUE_ITEMS, at)
+    }
+  }
+
+  /**
+   * `uniqueItems` on a `string[]` just read.
+   *
+   * @param xs The decoded array.
+   * @param at The array's `[`.
+   *
+   * @internal Called by name by the decoder the compiler writes for a
+   *   class's `constraints`, src/emit-json.ts.
+   */
+  uniqueString(xs: string[], at: i32): void {
+    // A sorted copy, not a `Set`: a hashed key needs the runtime's seeded
+    // hash key, which a `wasm-host` link lacks; so do the other `unique*`.
+    const ys: string[] = xs.slice()
+    ys.sort(jsonOrderStrings)
+    for (let i = 1; i < ys.length; i++) {
+      if (ys[i] === ys[i - 1]) {
+        this.constraintFailed(JSON_KEYWORD_UNIQUE_ITEMS, at)
+        return
+      }
+    }
+  }
+
+  /**
+   * Whether `s` matches `pattern` anywhere, as JSON Schema's unanchored
+   * `pattern` does. The compiler checked the pattern compiles; it is
+   * compiled once per decoder.
+   *
+   * @param s The decoded string.
+   * @param pattern The `pattern`'s text.
+   * @returns `true` at a match.
+   *
+   * @internal Called by name by the decoder the compiler writes for a
+   *   class's `constraints`, src/emit-json.ts.
+   */
+  matches(s: string, pattern: string): boolean {
+    const texts: string[] = this.patternTexts
+    for (let i = 0; i < texts.length; i++) {
+      if (texts[i] === pattern && i < this.patternRegexes.length) {
+        return this.patternRegexes[i].test(s)
+      }
+    }
+    const compiled = regexCompile(pattern, "")
+    if (compiled.isErr()) {
+      return false
+    }
+    const re: Regex = compiled.value
+    texts.push(pattern)
+    this.patternRegexes.push(re)
+    return re.test(s)
   }
 
   /**

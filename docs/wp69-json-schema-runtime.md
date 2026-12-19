@@ -49,7 +49,7 @@ Neither could be stretched to cover this:
   `unevaluated*` keywords, because a class has no place for them.
 - **`jsonDecode` reads text, not a tree.** The linter validates a node of a
   document it has already parsed, often many nodes of one document.
-- **`jsonDecode` keeps one error** (`std/json-typed.ts:673`, `fail` records
+- **`jsonDecode` keeps one error** (`std/json-typed.ts:936`, `fail` records
   only the first). That is Spectral's default too (§3), but Spectral can report
   every error, and the linter must be able to.
 

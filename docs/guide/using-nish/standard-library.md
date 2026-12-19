@@ -1470,6 +1470,69 @@ tag, and `$ref` under `ref: true`. A key given twice fails with
 may not be optional, renamed or a presence field, and an `unwrap` variant
 cannot have one.
 
+### Checking values as they are read: `constraints`
+
+A type says a field is a string or an `i32`; a schema usually says more. The
+option `constraints` maps a field to the JSON Schema keywords it must meet,
+and the decoder checks each one right after it reads that field's value. A
+value that breaks one fails the decode with `JSON_DECODE_CONSTRAINT`,
+`errorAt` at the value's first byte (an array's `[`, a map's `{`), and the
+keyword in `failedKeyword`, one of the `JSON_KEYWORD_*` constants.
+
+<!-- nish:ok -->
+```ts
+import { JsonLimits } from "nish/json-tokenizer";
+import { JsonDecoder, jsonDecode } from "nish/json-typed";
+
+class Signup {
+  static readonly json = {
+    constraints: {
+      name: { minLength: 2, maxLength: 20 },
+      code: { pattern: "^[A-Z]{2}[0-9]+$" },
+      age: { minimum: 13, maximum: 130 },
+      tags: { maxItems: 3, uniqueItems: true },
+    },
+  };
+  name: string = "";
+  code: string = "";
+  age: i32 = 0;
+  tags: string[];
+
+  constructor() {
+    this.tags = [];
+  }
+}
+
+const bytesOf = (text: string): u8[] => {
+  const out = new Array<u8>(toI32(text.length));
+  for (let i: i32 = 0; i < toI32(out.length) && i < toI32(text.length); i += 1) {
+    out[i] = toU8(text.charCodeAt(i));
+  }
+  return out;
+};
+
+export const main = (): i32 => {
+  const body = bytesOf(`{"name":"Ada","code":"QX42","age":12,"tags":["a"]}`);
+  const d = new JsonDecoder(body, 0, toI32(body.length), new JsonLimits());
+  jsonDecode(d, new Signup());
+  console.log(`${d.failed} ${d.errorAt} ${d.failedKeyword}`); // -27 34 1
+  return 0;
+};
+```
+
+The keywords are `minimum`, `maximum`, `exclusiveMinimum`,
+`exclusiveMaximum` and `multipleOf` on a number; `minLength`, `maxLength`
+(in code points), `pattern` and `format` on a string; `enum` and `const` on a
+string or an integer; `minItems` and `maxItems` on an array, and
+`uniqueItems` on an array of integers, strings or booleans; and `minProperties` and `maxProperties` on a `Map`. The compiler refuses a
+keyword a field's type cannot take, a value of the wrong kind, a `minimum`
+above its `maximum` (and the same for the lengths, item and property counts), a pattern `nish/regex` cannot compile and a format
+`nish/json-format` does not know. A `NaN` fails every bound, a `null` in a
+`| null` field is not checked, and the first failure in the document is the
+one reported. A pattern is compiled once per decoder and matches in time
+linear in the string. Encoding checks nothing, and a field with no
+constraints gets no check.
+
 These calls need the compiler: under Node, where the types are erased, they end
 the program with an error. The rules in full are in
 [Typed JSON](../../reference/language/builtins.md#typed-json-nishjson-typed).

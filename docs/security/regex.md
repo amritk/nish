@@ -49,6 +49,13 @@ documented difference from JavaScript, not a gap; under `i` the two are word
 characters to `\w`, `\W`, `\b` and `\B`, as JavaScript's `iu` has them, and
 `tests/link/std_regex_unicode` pins that view of `\w`, `\W`, `\b` and `\B` against Node; nish's own answers elsewhere are pinned in `tests/link/std_regex`.
 
+A caller in this tree matches attacker bytes without the program choosing
+when: a typed-JSON class's `constraints` `pattern` (#1880), which
+`JsonDecoder.matches` in `std/json-typed.ts` compiles once per decoder and
+runs with `test` on each decoded string. That is this record's first case,
+the pattern the program's and the subject the attacker's, so one search per
+value is linear; the caching is recorded as JSON-25 in [json.md](json.md). A class's `format: "regex"` is the other case: it compiles the body's string as a pattern (`isRegex` in `std/json-format.ts`) and runs nothing against it, so the attacker chooses a pattern this record's compile limits bound (`REGEX_MAX_INSTRUCTIONS`, the 4 MiB slot table).
+
 ## Threat model
 
 The attacker writes the subject: every byte, in any length, including invalid
