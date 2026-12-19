@@ -459,6 +459,15 @@ if (opts.interleaved && (opts.instructions || opts.validate)) {
 if (opts.interleaved && !opts.only) {
   opts.only = new Set(HEADLINE)
 }
+// A row with kernels runs each kernel as its own argument, which the
+// interleaved rounds do not pass, so they take only single-kernel rows.
+if (opts.interleaved) {
+  for (const name of opts.only) {
+    if (BENCHMARKS.some((b) => b.name === name && b.kernels !== undefined)) {
+      fail(`--interleaved times single-kernel rows; ${name} runs kernels, so leave it out`)
+    }
+  }
+}
 // Counting runs only the Nish builds, so the other languages are not looked up.
 if (opts.instructions) {
   opts.rust = false

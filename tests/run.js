@@ -2106,6 +2106,7 @@ const DEALT_SECTIONS = {
       "bench",
       "wp9",
       "bench: the twins' reading",
+      "bench-verdict",
       "json-compare",
       "yaml-compare",
       "instructions",
@@ -14010,6 +14011,116 @@ if (dealtHere("bench") && (!only || "bench: the twins' reading".includes(only)))
     const got = readAcross(verdicts)
     check(`bench: the twins' reading, ${what}`, got === want, `got:  ${got}\nwant: ${want}`)
   }
+}
+
+if (dealtHere("bench") && (!only || "bench-verdict".includes(only))) {
+  // The interleaved harness's verdicts (bench/run.mjs --interleaved, the par
+  // twins and bench/json-compare --gate) on fixed samples: Nish's median over
+  // each column's, against the band its copy's gap sets.
+  const { copyBand, escalatedRows, gateRow, TWIN_COLUMNS, verdictsOf } = await import(
+    pathToFileURL(path.join(root, "bench", "par-reading.mjs")).href
+  )
+  const { GATE_COLUMNS } = await import(pathToFileURL(path.join(root, "bench", "json-compare", "rounds.mjs")).href)
+  // Nish 100 against its copy 102: a 2% band (copyBand takes |100/102 - 1|).
+  const samples = new Map([
+    ["nish", [99, 100, 101]],
+    ["nish-copy", [101, 102, 103]],
+    ["fast", [120, 121, 122]],
+    ["even", [100.5, 101, 101.5]],
+    ["slow", [90, 91, 92]],
+    ["base", [100, 100, 100]],
+    ["base-slow", [80, 80, 80]],
+  ])
+  const band = copyBand([[samples.get("nish"), samples.get("nish-copy")]])
+  check(
+    "bench-verdict: the A-vs-A band is the gap between Nish's median and its copy's",
+    Math.abs(band - 2 / 102) < 1e-12,
+    String(band)
+  )
+  const columns = ["fast", "even", "slow"].map((id) => ({ id, label: id, gate: true }))
+  const verdicts = verdictsOf(samples, columns, band)
+  check(
+    "bench-verdict: a column reads faster past the band, level inside it and slower past it",
+    verdicts.map((v) => v.verdict).join(",") === "faster,level,slower",
+    JSON.stringify(verdicts)
+  )
+  // A band of zero (the copy dropped) turns the level column into a verdict.
+  check(
+    "bench-verdict: the band is what keeps a 1% gap level",
+    verdictsOf(samples, columns, 0)[1].verdict === "faster",
+    JSON.stringify(verdictsOf(samples, columns, 0))
+  )
+  const winning = verdicts.slice(0, 2)
+  check(
+    "bench-verdict: --gate passes a row slower than no gate column and fails one slower than any",
+    gateRow({ verdicts: winning }).pass && !gateRow({ verdicts }).pass,
+    JSON.stringify([gateRow({ verdicts: winning }), gateRow({ verdicts })])
+  )
+  check(
+    "bench-verdict: a column outside the gate never fails a row",
+    gateRow({ verdicts: verdicts.map((v) => ({ ...v, gate: v.id !== "slow" })) }).pass,
+    JSON.stringify(verdicts)
+  )
+  const gaps = [
+    "# Gaps",
+    "",
+    "escalated: `fib` waits on its stage",
+    "A line that mentions escalated: `nbody` mid-sentence is no mark.",
+  ].join("\n")
+  const escalated = escalatedRows(gaps)
+  check(
+    "bench-verdict: docs/perf-gaps.md marks a row escalated only by a line that opens with it",
+    escalated.has("fib") && !escalated.has("nbody") && escalated.size === 1,
+    JSON.stringify([...escalated])
+  )
+  const [level] = verdictsOf(samples, [{ id: "base", label: "--base", gate: true }], band)
+  const [behind] = verdictsOf(samples, [{ id: "base-slow", label: "--base", gate: true }], band)
+  const held = (base) => gateRow({ verdicts, base, escalated: escalated.has("fib") })
+  check(
+    "bench-verdict: an escalated row slower than a column passes when not slower than --base",
+    held(level).pass,
+    JSON.stringify(held(level))
+  )
+  check(
+    "bench-verdict: an escalated row fails when slower than --base past the band, or with no --base",
+    !held(behind).pass && !held(null).pass,
+    JSON.stringify([held(behind), held(null)])
+  )
+  check(
+    "bench-verdict: --no-regress holds a row to --base alone",
+    gateRow({ verdicts, base: level, noRegress: true }).pass &&
+      !gateRow({ verdicts, base: behind, noRegress: true }).pass,
+    JSON.stringify(gateRow({ verdicts, base: behind, noRegress: true }))
+  )
+  const twinIds = TWIN_COLUMNS.map(([id]) => id)
+  check(
+    "bench-verdict: the par twins keep their -C target-cpu=native Rust columns",
+    ["rust", "rust-native", "rayon", "rayon-native", "go"].every((id) => twinIds.includes(id)),
+    JSON.stringify(twinIds)
+  )
+  check(
+    "bench-verdict: json-compare gates on the full simdjson scan, serde_json, its native build and Go, never the partial scan",
+    ["simdjson-full", "serde", "serde-native", "go"].every((id) => GATE_COLUMNS.includes(id)) &&
+      !GATE_COLUMNS.includes("simdjson"),
+    JSON.stringify(GATE_COLUMNS)
+  )
+  // The columns above are labels; the builds behind them are in the sources.
+  const runSrc = fs.readFileSync(path.join(root, "bench", "run.mjs"), "utf8")
+  const jsonSrc = fs.readFileSync(path.join(root, "bench", "json-compare", "run.mjs"), "utf8")
+  check(
+    "bench-verdict: run.mjs builds the twins' rust-native and rayon-native binaries with -C target-cpu=native",
+    runSrc.includes('variants.push({ id: "rust-native"') &&
+      runSrc.includes('"target-cpu=native"') &&
+      runSrc.includes('id: "rayon-native"') &&
+      runSrc.includes('RUSTFLAGS: "-C target-cpu=native"'),
+    "bench/run.mjs"
+  )
+  check(
+    "bench-verdict: json-compare builds serde-native with -C target-cpu=native in its own target dir",
+    jsonSrc.includes('name: "serde-native"') &&
+      jsonSrc.includes('serde("target-native", { RUSTFLAGS: "-C target-cpu=native" })'),
+    "bench/json-compare/run.mjs"
+  )
 }
 
 if (
