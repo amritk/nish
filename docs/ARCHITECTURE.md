@@ -133,16 +133,26 @@ syntactic category (wp14 §3a D2), and the family modules hold the handlers:
 | `checkMember`, `checkMethodCall` (`members.ts`), then `checkArrayProperty`, `checkStringProperty`, `checkResultProperty` | `emitMethodCall` (`emit-classes.ts`), `emitArrayMethodCall`, `emitStringMethodCall`, `emitResultProperty` | receiver type kind (`string`, `array`, `struct`, `result`) |
 | `checkBuiltinCall`, `checkNamespaceProperty` (`builtins.ts`) | `emitBuiltinCall`, `emitIdentifierBuiltinCall`, `emitNamespaceProperty` (`emit-builtins.ts`) | dotted name (`console.log`, `Math.*`, `process.exit`) or bare builtin, consulted only when no user function has that name |
 
-Nish-0 has no closures as values (a function reference is a tag that a
-dispatcher switches on, never an address), so there are no tables of
-closures: the emitter is one `Emitter` class that the family modules are handed, and a new
-construct is a new `case` in the switch plus a function in its family.
-**2026-10-30:** an arrow passed to a function-typed parameter may read its
-enclosing function's `const` locals and parameters; each capture is one more
-argument of a direct call (`generics.ts`, `liftArrow`), so there is still no
-closure value, environment struct or indirect call. The analyses read it as
-that: an argument to the arrow, at its parameter for the capture
-(`captureTarget`, the attributes table below).
+A function reference is a tag that a dispatcher switches on, never an
+address, so there are no tables of closures: the emitter is one `Emitter`
+class that the family modules are handed, and a new construct is a new
+`case` in the switch plus a function in its family. An arrow passed to a
+function-typed parameter may read its enclosing function's `const` locals
+and parameters (2026-10-30); each capture is one more argument of a direct
+call (`generics.ts`, `liftArrow`), and the analyses read it as that: an
+argument to the arrow, at its parameter for the capture (`captureTarget`, the
+attributes table below). An arrow stored as a value that reads the same
+captures is a closure (WP93 S4): a function type some closure is stored as is
+`{ i32, [N x i64] }`, the tag and the copies inline (`fnrefs.ts`,
+`closureFits`; `emit-fnrefs.ts`), and the dispatcher hands the slots to the
+lifted function as its extra arguments; a type no closure is stored as stays
+an `i32`. There is no environment struct and no indirect call, so the
+analyses cannot follow a call through a closure to the captures it reaches:
+they count its captures as escaped where it is made and the call as a shared
+write past the caller's parameters (`attributes.ts`). Every caller of a
+function that makes such a call inherits the write, so neither a closure nor a
+helper that calls one runs in a task or a parallel body.
+
 Narrowing is `narrow` in `expressions.ts`, which `T | null` guards and
 `result.ts`'s `narrowResultTest` both go through.
 

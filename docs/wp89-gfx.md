@@ -292,13 +292,17 @@ module's loader does not export `main`, so the page calls `start` itself.
 fields of the `App` class and called from a loop written in Nish in
 `std/gfx/app.ts`. Their limits are the language's: each hook names a
 top-level function that is not generic (NL2725), not `async` (NL2727), not
-declared in C (NL2728), takes no rest parameter (NL2729), and whose arrow
-captures nothing (NL2731); an
+declared in C (NL2728), takes no rest parameter (NL2729), and an arrow
+reads the code around it only where it can carry a copy of what it reads, as
+a closure (NL2731 at module level, in a generic function or a method of a
+generic class, and for an `async` arrow); an
 optional hook is a field typed `Hook | null`, which a class field may be but
 module storage may not (NL2686, `reject_fnref_storage_nullable`); a module
 constant may not hold a reference at all. An arrow bound to a local that captures
 nothing is a reference since WP51 stage 3, lifted to a generated top-level
-function (`fnref_arrow_local`); one that captures stays refused (NL2731).
+function (`fnref_arrow_local`); one that captures is a closure since WP93 S4,
+carrying its captures inline (`closure_basic`), and is refused (NL2731) only at
+module level, in a generic function or as an `async` arrow.
 The module-constant rule, and the browser's need to
 call them by export name, is why the hooks above are top-level `const`s.
 The settings are an `App` built by its constructor and set field by field,
