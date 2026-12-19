@@ -108,7 +108,7 @@ function Part.use(this: Part, chain: Chain): i32 -> @Part.use [method]
   stackSites=0 stackLocals=0
   callee +0:12 slot_use -> @slot_use
 function Gpu.constructor(this: Gpu, fail: i32): void -> @Gpu.constructor [constructor]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=true
   sharedWrite: via inst_open
   escaping: fail
   calls: dev_open inst_open
@@ -118,7 +118,7 @@ function Gpu.constructor(this: Gpu, fail: i32): void -> @Gpu.constructor [constr
   local +1:11 i: Inst | null (const)
   callee +2:29 dev_open -> @dev_open
 function Buffer.constructor(this: Buffer, gpu: Gpu, n: i32): void -> @Buffer.constructor [constructor]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=true
   sharedWrite: +0:29
   escaping: n
   calls: buf_open
@@ -163,10 +163,10 @@ function chain(): i32 -> @chain [exported]
   callee +2:10 Chain.use -> @Chain.use
   callee +2:20 Part.use -> @Part.use
 function buffer(fail: i32): i32 -> @buffer [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via Gpu.constructor
   escaping: fail
-  calls: Buffer.constructor Buffer.size Gpu.constructor buf_close dev_close inst_close nish_arena_mark nish_arena_release
+  calls: Buffer.constructor Buffer.size Gpu.constructor buf_close dev_close inst_close
   stackSites=2 stackLocals=2
   local +0:9 g: Gpu (const)
   callee +0:13 new Gpu -> @Gpu.constructor

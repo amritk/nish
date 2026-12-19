@@ -65,6 +65,7 @@ node scripts/arrow-verify.mjs --applied src/  # the same, for a rewrite the tree
 node scripts/gen-diagnostic-codes.mjs --check  # src/codes.ts well formed, every code unique (CI + npm test)
 node scripts/security-scope.mjs                # every std/net, std/crypto, runtime C file in a docs/security/ scope (CI + npm test)
 node scripts/rfc-specs.mjs                     # every RFC std/ cites has a vector spec of its module, or a scripts/rfc-unspecified.txt line (npm run lint)
+node scripts/interop-survey.mjs [--vendored]  # WP99: what c-import binds, types and calls at C's cost, per header
 node scripts/ci-profile.mjs                  # which check a CI job's wall clock went to
 node scripts/ci-profile.mjs -- npm run test:nish   # ...for any suite command
 ```

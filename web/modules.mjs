@@ -20,7 +20,8 @@
 // same in-memory root.
 //
 // Some library modules are loaded with no import at all: naming `Map` loads
-// `nish/collections`, `new Error` loads `nish/failure`, `Temporal` loads
+// `nish/collections`, `new Error` loads `nish/failure`, `Date` under the
+// `date` compatibility feature loads `nish/date`, `Temporal` loads
 // `nish/temporal` (the checker's `import*` methods, `src/checker.ts`). Those are
 // `IMPLICIT`, read for every program, and `nish/temporal` for a file that names
 // `Temporal`, the checker's own test. `nish:secret` and `nish:region` are the
@@ -38,11 +39,18 @@ const STD_PREFIX = "nish/"
 
 /**
  * The library modules the checker binds a program to without an import, small
- * enough (about 35 KB gzipped together) to read for every program rather than
+ * enough (about 40 KB gzipped together) to read for every program rather than
  * guess at from its text. `tests/run.js` fails when the checker binds one this
  * does not list.
  */
-export const IMPLICIT = ["nish/array", "nish/collections", "nish/failure", "nish/math", "nish/sort"]
+export const IMPLICIT = [
+  "nish/array",
+  "nish/collections",
+  "nish/date",
+  "nish/failure",
+  "nish/math",
+  "nish/sort",
+]
 
 /** The global that loads `nish/temporal`, and the module, ten times the size of any of `IMPLICIT`. */
 const TEMPORAL = { global: "Temporal", specifier: "nish/temporal" }

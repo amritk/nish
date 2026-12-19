@@ -8,11 +8,9 @@ declare void @db_close(i8*)
 declare i8* @stmt_prepare(i8*, i32)
 declare i32 @stmt_step(i8*)
 declare void @stmt_close(i8*)
-declare noundef i64 @nish_arena_mark() #1
-declare void @nish_arena_release(i64 noundef) #1
-declare void @nish_panic(i8* noundef nonnull readonly align 8 nocapture) #2
-declare extern_weak void @nish_panic_overflow(i32 noundef) #2
-declare { i32, i1 } @llvm.sadd.with.overflow.i32(i32, i32) #3
+declare void @nish_panic(i8* noundef nonnull readonly align 8 nocapture) #1
+declare extern_weak void @nish_panic_overflow(i32 noundef) #1
+declare { i32, i1 } @llvm.sadd.with.overflow.i32(i32, i32) #2
 
 define noundef i32 @run(i32 noundef %flags, i32 noundef %n) #0 {
 entry:
@@ -20,7 +18,6 @@ entry:
   %stmt.addr = alloca i8*, align 8
   %sum.addr = alloca i32, align 4
   %row.addr = alloca i32, align 4
-  %arena.mark = call i64 @nish_arena_mark()
   %0 = call i8* @db_open(i32 %flags)
   store i8* %0, i8** %db.addr, align 8
   %1 = load i8*, i8** %db.addr, align 8
@@ -28,7 +25,6 @@ entry:
   br i1 %2, label %if.then, label %if.end
 
 if.then:
-  call void @nish_arena_release(i64 %arena.mark)
   ret i32 -1
 
 if.end:
@@ -75,7 +71,6 @@ while.end:
   %18 = load i8*, i8** %db.addr, align 8
   call void @db_close(i8* %18)
   %19 = load i32, i32* %sum.addr, align 4
-  call void @nish_arena_release(i64 %arena.mark)
   ret i32 %19
 
 ovf.fail:
@@ -117,9 +112,8 @@ ffi.copy:
 }
 
 attributes #0 = { nounwind "probe-stack"="inline-asm" }
-attributes #1 = { nounwind willreturn "probe-stack"="inline-asm" }
-attributes #2 = { nounwind noreturn cold "probe-stack"="inline-asm" }
-attributes #3 = { nounwind willreturn readnone "probe-stack"="inline-asm" }
+attributes #1 = { nounwind noreturn cold "probe-stack"="inline-asm" }
+attributes #2 = { nounwind willreturn readnone "probe-stack"="inline-asm" }
 
 !llvm.module.flags = !{!0, !1, !2, !3, !4}
 !0 = !{i32 8, !"cf-protection-branch", i32 1}
