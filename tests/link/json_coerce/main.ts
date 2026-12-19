@@ -9,16 +9,19 @@
 // it refuses is one `Loose` repairs.
 import { JsonLimits } from "nish/json-tokenizer";
 import {
+  JSON_DECODE_CONSTRAINT,
   JSON_DECODE_DUPLICATE,
   JSON_DECODE_MISSING,
   JSON_DECODE_OK,
   JSON_DECODE_RANGE,
   JSON_DECODE_TYPE,
+  JSON_KEYWORD_MAXIMUM,
   JSON_REPAIR_CONVERTED,
   JSON_REPAIR_DEFAULTED,
   JSON_REPAIR_DROPPED,
   JsonDecoder,
   jsonDecode,
+  jsonPointerAt,
 } from "nish/json-typed";
 import { Suite } from "nish/testing";
 
@@ -49,6 +52,12 @@ export class Loose {
 }
 
 /** `Loose` without `coerce`: the strict twin. */
+/** A coerce class with a bound: a value past it takes the default. */
+export class Bounded {
+  static readonly json = { coerce: true, constraints: { age: { maximum: 130 } } };
+  age: i32 = 0;
+}
+
 export class Strict {
   id: i32 = -1;
   on: boolean = false;
@@ -154,6 +163,37 @@ export const main = (): i32 => {
   t.eqI32("cap: decodes", jsonDecode(many, new Loose()), JSON_DECODE_OK);
   t.eqI32("cap: every repair counted, the three missing keys too", many.repairCount, 8);
   t.eqI32("cap: past the log answers -1", many.repairAt(2), -1);
+
+  // jsonPointerAt names a log entry's value after the decode.
+  const btext = bytes(`{"id":1.5,"on":2,"name":{"a":[1]},"inner":[1,2],"big":-1,"id":3,"zz":1}`);
+  const at = (text: u8[], i: i32): string => jsonPointerAt(text, 0, toI32(text.length), i);
+  t.eqStr("pointer: a field", at(btext, b.repairAt(0)), "/id");
+  t.eqStr("pointer: a class's value", at(btext, b.repairAt(3)), "/inner");
+  t.eqStr("pointer: a missing key names its object", at(btext, b.repairAt(6)), "");
+  const dtext = bytes(`{"id":"42","big":"18446744073709551615","ratio":"2.5","on":"true","name":12,"tags":[true,3],"inner":{"n":3.0,"s":false},"note":null}`);
+  let paths = "";
+  for (let i: i32 = 0; i < d.repairCount && i < d.maxRepairs; i += 1) {
+    paths = paths + at(dtext, d.repairAt(i)) + " ";
+  }
+  t.eqStr("pointer: each converted value, nested ones included", paths,
+    "/id /big /ratio /on /name /tags/0 /tags/1 /inner/n /inner/s ");
+  const esc = bytes(`{"a/b":{"c~d":[0,{"e":1}]}}`);
+  t.eqStr("pointer: ~ and / escaped, indices counted", at(esc, 22), "/a~1b/c~0d/1/e");
+  t.eqStr("pointer: the root", at(esc, 0), "");
+  t.eqStr("pointer: an array's ] names the array", at(esc, 24), "/a~1b/c~0d");
+
+  // A value that fails a constraint takes its default, logged with its keyword.
+  const bd = decoder(`{"age":200}`);
+  const bo = new Bounded();
+  bo.age = 9;
+  t.eqI32("constraint: decodes", jsonDecode(bd, bo), JSON_DECODE_OK);
+  t.eqI32("constraint: the field takes its default", bo.age, 0);
+  t.eqI32("constraint: logged as a constraint", bd.repairCode(0), JSON_DECODE_CONSTRAINT);
+  t.eqI32("constraint: with its keyword", bd.repairKeyword(0), JSON_KEYWORD_MAXIMUM);
+  t.eqI32("constraint: defaulted", bd.repairAction(0), JSON_REPAIR_DEFAULTED);
+  const bk = decoder(`{"age":"42"}`);
+  t.eqI32("constraint: a converted value in bounds decodes", jsonDecode(bk, bo), JSON_DECODE_OK);
+  t.eqI32("constraint: and is kept", bo.age, 42);
 
   // A decoder reused for a strict class is strict again.
   t.eqI32("strict: a string for an i32 is a type error",

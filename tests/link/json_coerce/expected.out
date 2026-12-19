@@ -37,8 +37,22 @@ PASS  stop: and is the reason
 PASS  cap: decodes
 PASS  cap: every repair counted, the three missing keys too
 PASS  cap: past the log answers -1
+PASS  pointer: a field
+PASS  pointer: a class's value
+PASS  pointer: a missing key names its object
+PASS  pointer: each converted value, nested ones included
+PASS  pointer: ~ and / escaped, indices counted
+PASS  pointer: the root
+PASS  pointer: an array's ] names the array
+PASS  constraint: decodes
+PASS  constraint: the field takes its default
+PASS  constraint: logged as a constraint
+PASS  constraint: with its keyword
+PASS  constraint: defaulted
+PASS  constraint: a converted value in bounds decodes
+PASS  constraint: and is kept
 PASS  strict: a string for an i32 is a type error
 PASS  strict: an unknown key is an error
 PASS  strict: after reset, the strict twin refuses
 PASS  strict: and logs nothing
-json_coerce: 43 passed, 0 failed, 0 skipped
+json_coerce: 57 passed, 0 failed, 0 skipped

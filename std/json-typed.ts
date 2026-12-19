@@ -499,6 +499,7 @@ import {
   JSON_TOK_NULL,
   JSON_TOK_NUMBER,
   JSON_TOK_OBJECT_BEGIN,
+  JSON_TOK_OBJECT_END,
   JSON_TOK_STRING,
   JSON_TOK_TRUE,
   JsonLimits,
@@ -636,6 +637,115 @@ const jsonTypedZeroBytes = (n: i32): u8[] => {
     bytes.push(toU8(0))
   }
   return bytes
+}
+
+/**
+ * The JSON Pointer (RFC 6901) of the value that starts at byte `at` of
+ * `src[off, off + len)`, such as `/tags/3`: the root is `""`, a key is
+ * written with `~` as `~0` and `/` as `~1`, and an array element is its
+ * index. An offset at an object's or array's closing bracket answers that
+ * object's or array's own pointer, which is where a decoder's repair log puts
+ * a missing key. It answers the pointer of the value an offset that starts no
+ * value comes before, and, past the end or past bytes that are not JSON, the
+ * pointer of the place the scan stopped.
+ *
+ * It scans the bytes up to `at` under the default `JsonLimits`, after the
+ * decode and only when it is called: the decoder's log holds offsets so the
+ * decode itself never builds a path.
+ *
+ * @param src The bytes the decoder read.
+ * @param off Where the text starts in `src`, as given to the decoder.
+ * @param len How many bytes of `src` the text is, as given to the decoder.
+ * @param at The offset, in `src`, of the value to name: a `repairAt` or an `errorAt`.
+ * @returns The value's JSON Pointer.
+ */
+export function jsonPointerAt(src: u8[], off: i32, len: i32, at: i32): string {
+  const tok: JsonTokenizer = new JsonTokenizer(src, off, len, new JsonLimits())
+  // One entry per open object or array: its kind, its next index, and the
+  // escaped segment of the member being read (empty until one starts).
+  const kinds: i32[] = []
+  const next: i32[] = []
+  const segs: string[] = []
+  const key: u8[] = []
+  while (true) {
+    const kind: i32 = tok.next()
+    const start: i32 = tok.tokStart
+    // The three stacks move together; `top` is the open container's entry.
+    const top: i32 = toI32(segs.length) - 1
+    if (kind === JSON_TOK_KEY) {
+      const n: i32 = tok.stringLength()
+      while (toI32(key.length) < n) {
+        key.push(toU8(0))
+      }
+      const got: i32 = tok.stringInto(key, 0)
+      const escaped: u8[] = []
+      for (let k: i32 = 0; k < got && k < toI32(key.length); k += 1) {
+        const b: u8 = key[k]
+        if (b === toU8(126)) {
+          escaped.push(toU8(126))
+          escaped.push(toU8(48))
+        } else if (b === toU8(47)) {
+          escaped.push(toU8(126))
+          escaped.push(toU8(49))
+        } else {
+          escaped.push(b)
+        }
+      }
+      const seg: string = String.fromBytes(escaped, 0, escaped.length)
+      if (top >= 0 && top < toI32(segs.length)) {
+        segs[top] = seg
+      }
+      continue
+    }
+    const isValue: boolean =
+      kind === JSON_TOK_OBJECT_BEGIN || kind === JSON_TOK_ARRAY_BEGIN || kind >= JSON_TOK_STRING
+    const isClose: boolean = kind === JSON_TOK_OBJECT_END || kind === JSON_TOK_ARRAY_END
+    if (
+      isValue &&
+      top >= 0 &&
+      top < toI32(kinds.length) &&
+      top < toI32(next.length) &&
+      top < toI32(segs.length)
+    ) {
+      if (kinds[top] === JSON_TOK_ARRAY_BEGIN) {
+        const i: i32 = next[top]
+        segs[top] = `${i}`
+        // An array's count stays below its byte length, which an `i32` holds.
+        if (i < 2147483647) {
+          next[top] = i + 1
+        }
+      }
+    }
+    // A value names itself; a closing bracket names its own container, whose
+    // segment is the entry below the one it closes; anything else (the end,
+    // a tokenizer error) names where the scan is.
+    let named: i32 = top + 1
+    if (isClose && top >= 0) {
+      named = top
+    }
+    if (start >= at || !(isValue || isClose)) {
+      const parts: string[] = [""]
+      for (let k: i32 = 0; k < named && k < toI32(segs.length); k += 1) {
+        parts.push(segs[k])
+      }
+      return parts.length > 1 ? parts.join("/") : ""
+    }
+    if (kind === JSON_TOK_OBJECT_BEGIN || kind === JSON_TOK_ARRAY_BEGIN) {
+      kinds.push(kind)
+      next.push(0)
+      segs.push("")
+    } else if (isClose) {
+      if (kinds.length > 0) {
+        kinds.pop()
+      }
+      if (next.length > 0) {
+        next.pop()
+      }
+      if (segs.length > 0) {
+        segs.pop()
+      }
+    }
+  }
 }
 
 /**
@@ -866,7 +976,7 @@ const JSON_NUMERIC_OTHER: i32 = 2
 const jsonIsDigit = (b: u8): boolean => b >= 48 && b <= 57
 
 /**
- * Whether `src[from, from + len)` is exactly one JSON number, by RFC 8259's
+ * Whether `src[from, end)` is exactly one JSON number, by RFC 8259's
  * grammar, and how `coerce` reads it. It stands on no tokenizer: a second
  * tokenizer on the decode path would store the input into memory the decoder
  * owns, and `parallelFrom` could then no longer prove a decode keeps to its
@@ -876,11 +986,16 @@ const jsonIsDigit = (b: u8): boolean => b >= 48 && b <= 57
  *
  * @param src The bytes.
  * @param from Where the number starts.
- * @param len How many bytes it must take, at most `JSON_DEFAULT_MAX_NUMBER_BYTES`.
+ * @param end Where it must end, at most `JSON_DEFAULT_MAX_NUMBER_BYTES` past `from`.
  * @returns `JSON_NUMERIC_DIGITS`, `JSON_NUMERIC_OTHER`, or `JSON_NUMERIC_NONE`.
  */
-const jsonNumericShape = (src: u8[], from: i32, len: i32): i32 => {
-  if (from < 0 || len < 1 || len > JSON_DEFAULT_MAX_NUMBER_BYTES || from > toI32(src.length) - len) {
+const jsonNumericShape = (src: u8[], from: i32, end: i32): i32 => {
+  if (
+    from < 0 ||
+    end <= from ||
+    end > toI32(src.length) ||
+    end - from > JSON_DEFAULT_MAX_NUMBER_BYTES
+  ) {
     return JSON_NUMERIC_NONE
   }
   const ten: u64 = toU64(10)
@@ -889,7 +1004,7 @@ const jsonNumericShape = (src: u8[], from: i32, len: i32): i32 => {
   let fits: boolean = true
   let v: u64 = toU64(0)
   let read: i32 = 0
-  for (let i: i32 = from; i >= 0 && i < from + len && i < toI32(src.length); i += 1) {
+  for (let i: i32 = from; i >= 0 && i < end && i < toI32(src.length); i += 1) {
     const b: u8 = src[i]
     const digit: boolean = jsonIsDigit(b)
     read += 1
@@ -921,7 +1036,7 @@ const jsonNumericShape = (src: u8[], from: i32, len: i32): i32 => {
       return JSON_NUMERIC_NONE
     }
   }
-  if (read !== len) {
+  if (read !== end - from) {
     return JSON_NUMERIC_NONE
   }
   if (state === 2 || state === 3) {
@@ -936,14 +1051,14 @@ const jsonNumericShape = (src: u8[], from: i32, len: i32): i32 => {
  *
  * @param src The bytes.
  * @param from Where the number starts.
- * @param len How many bytes it takes.
+ * @param end Where it ends.
  * @returns The magnitude.
  */
-const jsonNumericDigits = (src: u8[], from: i32, len: i32): u64 => {
+const jsonNumericDigits = (src: u8[], from: i32, end: i32): u64 => {
   const ten: u64 = toU64(10)
   const most: u64 = ~toU64(0)
   let v: u64 = toU64(0)
-  for (let i: i32 = from; i >= 0 && i < from + len && i < toI32(src.length); i += 1) {
+  for (let i: i32 = from; i >= 0 && i < end && i < toI32(src.length); i += 1) {
     const b: u8 = src[i]
     if (jsonIsDigit(b)) {
       const d: u64 = toU64(b - 48)
@@ -963,14 +1078,14 @@ const jsonNumericDigits = (src: u8[], from: i32, len: i32): u64 => {
  *
  * @param src The bytes.
  * @param from Where the number starts.
- * @param len How many bytes it takes.
+ * @param end Where it ends.
  * @returns The nearest `f64`.
  */
-const jsonNumericF64 = (src: u8[], from: i32, len: i32): f64 => {
-  if (from < 0 || len < 0 || from > toI32(src.length) - len) {
+const jsonNumericF64 = (src: u8[], from: i32, end: i32): f64 => {
+  if (from < 0 || end < from || end > toI32(src.length)) {
     return 0
   }
-  return parseFloat(String.fromBytes(src, from, from + len))
+  return parseFloat(String.fromBytes(src, from, end))
 }
 
 /**
@@ -1130,15 +1245,16 @@ export class JsonDecoder {
     }
     this.errorAt = this.firstAt
     const n: i32 = this.logged
-    if (n < this.maxRepairs && n < JSON_REPAIR_LOG_CAP) {
+    if (n >= 0 && n < this.maxRepairs && n < JSON_REPAIR_LOG_CAP) {
       this.logPut(n * 4, at)
       this.logPut(n * 4 + 1, code)
       this.logPut(n * 4 + 2, keyword)
       this.logPut(n * 4 + 3, action)
       this.logged = n + 1
     }
-    if (this.repairCount < 2147483647) {
-      this.repairCount += 1
+    const count: i32 = this.repairCount
+    if (count < 2147483647) {
+      this.repairCount = count + 1
     }
   }
 
@@ -1166,7 +1282,7 @@ export class JsonDecoder {
    * @returns The field, or `none`.
    */
   private logGet(i: i32, field: i32, none: i32): i32 {
-    if (i >= 0 && i < this.logged && i < JSON_REPAIR_LOG_CAP) {
+    if (i >= 0 && i < this.logged && i < JSON_REPAIR_LOG_CAP && field >= 0 && field < 4) {
       const j: i32 = i * 4 + field
       const log: i32[] = this.repairs
       if (j >= 0 && j < toI32(log.length)) {
@@ -1228,7 +1344,33 @@ export class JsonDecoder {
     if (tok.kind !== JSON_TOK_STRING) {
       return JSON_NUMERIC_NONE
     }
-    return jsonNumericShape(tok.src, tok.tokStart + 1, tok.tokEnd - tok.tokStart - 2)
+    return jsonNumericShape(tok.src, this.stringFrom(), this.stringEnd())
+  }
+
+  /**
+   * Where the current string token's text starts: past its opening quote.
+   *
+   * @returns The offset, or `0` for a token the tokenizer did not place.
+   */
+  private stringFrom(): i32 {
+    const s: i32 = this.tok.tokStart
+    if (s >= 0 && s < 2147483647) {
+      return s + 1
+    }
+    return 0
+  }
+
+  /**
+   * Where the current string token's text ends: at its closing quote.
+   *
+   * @returns The offset, or `0` for a token the tokenizer did not place.
+   */
+  private stringEnd(): i32 {
+    const e: i32 = this.tok.tokEnd
+    if (e > 0) {
+      return e - 1
+    }
+    return 0
   }
 
   /**
@@ -1239,7 +1381,7 @@ export class JsonDecoder {
    */
   private stringF64(): f64 {
     const tok: JsonTokenizer = this.tok
-    return jsonNumericF64(tok.src, tok.tokStart + 1, tok.tokEnd - tok.tokStart - 2)
+    return jsonNumericF64(tok.src, this.stringFrom(), this.stringEnd())
   }
 
   /**
@@ -1267,8 +1409,10 @@ export class JsonDecoder {
       }
       code = JSON_DECODE_TYPE
       if (shape === JSON_NUMERIC_DIGITS) {
-        const u: u64 = jsonNumericDigits(tok.src, at + 1, tok.tokEnd - at - 2)
-        const negative: boolean = tok.src[at + 1] === 45
+        const src: u8[] = tok.src
+        const from: i32 = this.stringFrom()
+        const u: u64 = jsonNumericDigits(src, from, this.stringEnd())
+        const negative: boolean = from >= 0 && from < toI32(src.length) && src[from] === 45
         // Summed against the bound for its sign, 2^63 for a negative number
         // and 2^63 - 1 for a positive one, as the tokenizer's own scan is.
         const one: u64 = toU64(1)
@@ -1328,8 +1472,11 @@ export class JsonDecoder {
       }
       code = JSON_DECODE_TYPE
       if (shape === JSON_NUMERIC_DIGITS) {
-        const u: u64 = jsonNumericDigits(tok.src, at + 1, tok.tokEnd - at - 2)
-        if (tok.src[at + 1] === 45 && u !== toU64(0)) {
+        const src: u8[] = tok.src
+        const from: i32 = this.stringFrom()
+        const u: u64 = jsonNumericDigits(src, from, this.stringEnd())
+        const negative: boolean = from >= 0 && from < toI32(src.length) && src[from] === 45
+        if (negative && u !== toU64(0)) {
           this.fail(JSON_DECODE_RANGE, at)
           return toU64(0)
         }
@@ -2201,8 +2348,8 @@ export class JsonDecoder {
         return
       }
       this.repair(JSON_DECODE_TYPE, start, 0, JSON_REPAIR_CONVERTED)
-      start += 1
-      end -= 1
+      start = this.stringFrom()
+      end = this.stringEnd()
     }
     const src: u8[] = tok.src
     const bytes: u8[] = n.bytes

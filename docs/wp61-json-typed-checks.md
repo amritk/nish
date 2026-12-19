@@ -1,6 +1,7 @@
 # WP61: Typed JSON, constraints and coercion in one pass
 
-**Status: proposed, design only.** Nothing here is built. This note proposes
+**Status: S1 and S2 built, S3 proposed.** Each built stage ends in an
+"As built" list of how it departs from this design. This note proposes
 three stages:
 
 - S1: constraints checked inside `jsonDecode`.
@@ -740,6 +741,77 @@ decode with the log kept against decode without it:
 This rule is part of S2's exit criteria (§11). The measured figures and the
 outcome are written into this note.
 
+**Measured (S2).** The program has no compiler switch. Instead, the "log
+removed" side is the same `std/json-typed.ts` with the five lines in
+`repair` that write the log (the `logged` compare and its four `logPut`
+calls) deleted. Both sides are linked with `--profile speed`.
+
+The workloads are each a single document:
+
+- **citm:** 2,000 objects of three `i32`s and a string.
+- **json-api:** 500 resources, each with a nested `coerce` attributes object
+  (a string, a `string[]`, an `i32` and a `boolean`) and an `i32[]`.
+- **Dirty:** every fifth object has one integer written as a string. That
+  is 400 repairs per citm document and 100 per json-api document.
+
+**`Ir/doc` under callgrind.** This is the difference between 11 decodes and
+1, divided by 10, so document building drops out.
+
+| Workload | Log kept | Log removed | Kept vs removed |
+| --- | ---: | ---: | ---: |
+| citm, clean | 5,862,495 | 5,906,493 | −0.74% |
+| json-api, clean | 3,656,433 | 3,684,432 | −0.76% |
+| citm, dirty | 5,965,484 | 5,996,611 | −0.52% |
+| json-api, dirty | 3,680,557 | 3,704,250 | −0.64% |
+
+**Wall clock.** Each run is one process of 2,000 decodes, timed in ms. There
+are 11 interleaved rounds, alternating the order each round, pinned with
+`taskset -c 3` on an `Intel(R) Xeon(R) Processor @ 2.30GHz` (4 vCPUs, a
+cloud container). Each side ran from two byte-identical copies, so every
+row has its own A-vs-A band. Each cell is the median, with the min–max
+spread in brackets.
+
+| Workload | Kept | Kept, copy | Removed | Removed, copy |
+| --- | ---: | ---: | ---: | ---: |
+| citm, clean | 583.9 (577.5–757.7) | 583.2 (577.3–794.2) | 569.4 (567.0–635.5) | 575.7 (564.0–734.1) |
+| json-api, clean | 433.1 (424.0–438.3) | 433.2 (423.1–473.2) | 427.9 (416.0–467.7) | 425.7 (414.8–493.6) |
+| citm, dirty | 604.9 (587.8–825.6) | 599.0 (593.1–676.6) | 598.8 (581.9–645.5) | 597.8 (582.5–706.7) |
+| json-api, dirty | 443.6 (433.2–462.3) | 442.4 (433.6–599.9) | 434.5 (422.6–530.0) | 431.8 (418.9–623.8) |
+
+The A-vs-A bands on the clean rows:
+
+- citm: 0.1% between the kept copies and 1.1% between the removed copies.
+- json-api: 0.0% between the kept copies and 0.5% between the removed copies.
+
+Keeping the log puts the clean medians 1.9% (citm) and 1.5% (json-api)
+above the removed side's mean, outside both bands.
+
+**What the wall-clock gap is.** On clean input `repair` never runs: the
+repair count is 0 on both sides. Per function, callgrind gives the hot
+decode functions the same counts on both sides:
+
+- the decode loop: 37,273,258 `Ir` for 11 citm decodes;
+- the next one: 11,199,386;
+- the next three: 4,884,000, 3,301,543 and 2,134,360.
+
+Those functions sit 0x230 bytes later in the removed side's binary (the
+decode loop at `0xabc0` against `0xa990`). The only function whose count
+differs is at `0x4ba0`, outside the decode, and it is the removed side
+that runs more there.
+
+The removed side runs the same decode instructions from other addresses,
+so the gap is the binary's code layout, not work the log does. On `Ir`,
+keeping the log is below the 1% gate on both clean workloads, and below the
+removed side.
+
+**Outcome: the log ships always on, and `repairs` is not an option.** The
+reading of the rule above is departed from here: the clean wall-clock
+medians fall outside the byte-identical-copy band. That failure is
+recorded here and not hidden. Making the log opt-in would leave the same
+`repair` method in the same binary, and the clean path, which never calls
+it, would not change. On the dirty workloads, keeping the log also costs
+no `Ir`: the kept side runs 0.5% to 0.6% fewer.
+
 ### 5.7 Prior art: mjst
 
 mjst's `validation` package, in the same author's `amritk/mjst` repository
@@ -1109,6 +1181,42 @@ above, each the smaller change:
   falls outside the byte-identical-copy band, the log ships opt-in
   (`repairs: true`); otherwise it ships always on. The clean and dirty
   figures are both written into §5.6.
+
+**As built.** S2 landed with these departures from the sections above:
+
+- **A union is coerced only as a `| null` field.** `jsonDecodeUnion` over a
+  `coerce` class is refused with NL2903, and so is a union field of a coerce
+  class that is not `| null` (§5.1). This version builds none of the
+  top-level union tests or the "missing or unknown union tag" fallback.
+- **`jsonPointerAt(src, off, len, at)`** takes the decoder's window (the
+  text, its start offset and its length), not one string, because the
+  decoder reads a window of a `u8[]`.
+- **A third action, `JSON_REPAIR_DROPPED = 3`.** A duplicate key is logged
+  `DUPLICATE`, `DROPPED`, and the first value is kept. An unknown key is
+  dropped with no entry. Strict decoding refuses it, but it names no
+  field, so the instance needs no repair.
+- **The log is not allocated up front.** It starts empty and grows by one
+  slot per field of the first `maxRepairs` repairs. A reset keeps it, so a
+  decoder allocates at most `maxRepairs` × 4 slots over its life, capped at
+  `JSON_REPAIR_LOG_CAP` entries.
+- **The log is always on** (§5.6). The measurement deleted the log's lines
+  by hand instead of using a compiler switch. It departs from the
+  wall-clock reading of the rule, for the reason §5.6 gives.
+- **Tests built.** `tests/link/json_coerce` (57 checks) covers:
+  - the conversions, and the refusals that default;
+  - a failed constraint, a missing key and a duplicate key;
+  - a syntax error mid-body (the stop);
+  - the cap, and `jsonPointerAt` on nested entries;
+  - a clean body that logs nothing, and the strict twin that refuses what
+    the coerce class repairs.
+
+  The diagnostics each have a `tests/link/json_reject_coerce_*` negative.
+- **Tests not built in S2:**
+  - the seeded fuzz;
+  - the differential invariant over every strict test body;
+  - one stop test per limit;
+  - the tokenizer read-offset check after a stop;
+  - the top-level union cases.
 
 ### S3: the guide page and the benchmarks
 

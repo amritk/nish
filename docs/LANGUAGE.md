@@ -16144,6 +16144,30 @@ export const main = (): i32 => {
   did before (`tests/link/json_constraints`, whose `Plain` decoder holds no
   check). The checks are `nish/json-constraints`'s, which the compiler links
   only into a program whose classes give `constraints`.
+- **`coerce: true` takes what can be read and defaults the rest.** A class
+  with `static readonly json = { coerce: true }` decodes to an instance on
+  any input that is one JSON value: a field's value of the wrong type is
+  converted where nothing is lost (a numeric string to an integer or an
+  `f64`, a whole-valued number such as `42.0` to an integer that holds it,
+  `"true"`/`"false"` or a `0`/`1` to a `boolean`, a number or `true`/`false`
+  to its text in a `string`) and otherwise takes the field's initializer, as
+  does a missing field and a value that fails a `constraints` keyword; a
+  repeated key keeps its first value and an unknown key is skipped. Each repair is logged on the decoder, always:
+  `d.repairCount()`, and per entry `repairAt(i)` (the value's byte offset),
+  `repairCode(i)` (the `JSON_DECODE_*` code strict decoding would give),
+  `repairKeyword(i)` and `repairAction(i)` (`JSON_REPAIR_CONVERTED`,
+  `JSON_REPAIR_DEFAULTED` or `JSON_REPAIR_DROPPED`); `jsonPointerAt` turns an
+  offset into the RFC 6901 pointer of the value there. The log keeps
+  `maxRepairs` entries (16 by default, at most `JSON_REPAIR_LOG_CAP`) and
+  counts the rest. Text that is not one JSON value still fails, with its
+  `reason` and `errorAt` as before. Every field of a coerce class has a
+  default it can take: a scalar, string or enum field with no initializer,
+  a nested class that cannot be reset in place, or a union other than
+  `T | null` is NL2902; `coerce` that is not `true` or `false`, or given
+  with `unknown`, is NL2901; a decode that mixes coerce and strict classes,
+  and `jsonDecodeUnion` over a coerce class, is NL2903
+  (`tests/link/json_coerce`, `json_reject_coerce_option`,
+  `json_reject_coerce_default`, `json_reject_coerce_mixed`).
 - **A `JsonNumber` is a number's text.** `JsonNumber`, from `nish/json-typed`,
   holds a number as the bytes it was written in, so a field of it decodes and
   encodes any number byte for byte: an integer wider than a `u64`, a fraction
