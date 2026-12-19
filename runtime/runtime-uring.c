@@ -190,6 +190,7 @@ int32_t nish_uring_poll_events(struct nish_uring_set *s, int32_t take);
 int32_t nish_uring_send(struct nish_uring_set *s, int32_t ring, int32_t slot, const uint8_t *p, int32_t n);
 int32_t nish_uring_close(struct nish_uring_set *s, int32_t ring, int32_t slot);
 int64_t nish_uring_queued(const struct nish_uring_set *s, int32_t ring, int32_t slot);
+void nish_uring_prefetch(const struct nish_uring_set *s, int32_t ring, int32_t slot);
 int32_t nish_uring_full(const struct nish_uring_set *s);
 int32_t nish_uring_hold(struct nish_uring_set *s, int32_t ring, int32_t slot, int32_t on);
 int32_t nish_uring_keep(struct nish_uring_set *s, int32_t lent);
@@ -379,6 +380,10 @@ enum { UR_ACCEPT = 1, UR_RECV = 2, UR_SEND = 3, UR_CLOSE = 4, UR_CANCEL = 5, UR_
 #define ACCEPT_BACKOFF_MIN_MS 10
 #define ACCEPT_BACKOFF_MAX_MS 640
 #define EVENTS_MAX 256
+/* How many completions (or marked slots) ahead of the one being handled
+ * `ur_reap` (or `ur_send_marked`) asks the cache for the state that one
+ * will read. */
+#define UR_AHEAD 8
 _Static_assert(EVENTS_MAX <= INT16_MAX, "an event's `lent` is an int16_t");
 /* A `lent_ring` entry whose buffer `nish_uring_keep` took, so the next wait
  * does not give it back. */
@@ -1377,7 +1382,13 @@ static void ur_mark(struct ur_ring *r, uint32_t slot) {
 static void ur_send_marked(struct nish_uring_set *s, struct ur_ring *r) {
   uint32_t n = r->nmarked;
   r->nmarked = 0;
+  /* Each marked slot's entry and its head record are read at random, as in
+   * `ur_reap`: the entry is asked for 2 * UR_AHEAD slots early, and its head
+   * record, through the entry that has arrived by then, UR_AHEAD early. */
+  for (uint32_t i = 0; i < n && i < 2 * UR_AHEAD; i++) __builtin_prefetch(&r->sl[r->mlist[i]], 1);
   for (uint32_t i = 0; i < n; i++) {
+    if (i + 2 * UR_AHEAD < n) __builtin_prefetch(&r->sl[r->mlist[i + 2 * UR_AHEAD]], 1);
+    if (i + UR_AHEAD < n) __builtin_prefetch(r->sl[r->mlist[i + UR_AHEAD]].first, 1);
     uint32_t slot = r->mlist[i];
     r->sl[slot].st &= ~ST_MARKED;
     ur_send_head(r, slot, s);
@@ -1391,6 +1402,8 @@ static struct ur_send *ur_record(struct nish_uring_set *s, struct ur_ring *r) {
   if (r->pool) {
     q = r->pool;
     r->pool = q->next;
+    /* The next send takes the new head and reads its link first. */
+    __builtin_prefetch(r->pool, 1);
     r->npool--;
     s->stats.pool_cached--;
   } else {
@@ -1714,17 +1727,39 @@ static int ur_complete(struct nish_uring_set *s, int ri, const struct ur_cqe *c,
   return 1;
 }
 
+/* Ask the cache for what handling the completion `c` will read first: a
+ * send's record, or a recv's slot. Both are one entry among a ring's
+ * thousands, read at random, so at 100,000 connections each is a miss to
+ * memory that stalls the handler; asked for UR_AHEAD completions early,
+ * it arrives while the ones between are handled. A prefetch never faults,
+ * so an entry that the handler finds stale costs nothing but the line. */
+static void ur_prefetch(const struct nish_uring_set *s, const struct ur_ring *r, const struct ur_cqe *c) {
+  uint64_t ud = c->user_data;
+  if ((ud & 7) == UR_SEND) {
+    __builtin_prefetch((const void *)(uintptr_t)(ud & ~(uint64_t)7), 1);
+    return;
+  }
+  uint32_t slot = (uint32_t)(ud >> 32);
+  if ((ud & 0xff) == UR_RECV && slot < s->slots) __builtin_prefetch(&r->sl[slot], 1);
+}
+
 /* Take completions until the CQ is empty or `cap` events are written; what
  * does not fit stays in the CQ for the next wait. */
 static int ur_reap(struct nish_uring_set *s, int ri, struct nish_uring_event *ev, int cap) {
   struct ur_ring *r = s->rings[ri];
   int n = 0;
-  uint32_t head = *r->cq_head;
-  if (head != __atomic_load_n(r->cq_tail, __ATOMIC_ACQUIRE)) r->stale_ms = 0;
+  uint32_t head = *r->cq_head, mask = *r->cq_mask;
+  uint32_t ahead = __atomic_load_n(r->cq_tail, __ATOMIC_ACQUIRE);
+  if (head != ahead) r->stale_ms = 0;
+  /* The first UR_AHEAD completions' state, asked for before any is handled;
+   * the loop asks for each later one as it handles the one UR_AHEAD behind. */
+  if (ahead - head > UR_AHEAD) ahead = head + UR_AHEAD;
+  for (uint32_t h = head; h != ahead; h++) ur_prefetch(s, r, &r->cqes[h & mask]);
   for (;;) {
     uint32_t tail = __atomic_load_n(r->cq_tail, __ATOMIC_ACQUIRE);
     if (head == tail || n >= cap) break;
-    struct ur_cqe c = r->cqes[head & *r->cq_mask];
+    if (tail - head > UR_AHEAD) ur_prefetch(s, r, &r->cqes[(head + UR_AHEAD) & mask]);
+    struct ur_cqe c = r->cqes[head & mask];
     head++;
     /* Give the entry back before handling it, so a completion's handler that
      * flushes (an accept topping up) frees room in the CQ for what it makes. */
@@ -2497,6 +2532,15 @@ int64_t nish_uring_queued(const struct nish_uring_set *s, int32_t ring, int32_t 
   return (r->sl[slot].st & ST_OPEN) ? (int64_t)r->sl[slot].qbytes : -1;
 }
 
+/* Ask the cache for (ring, slot)'s entry, which a send to it reads first
+ * (`nish_uring_queued`, then `nish_uring_send`): runtime-net.c asks when a
+ * read drains the slot's request, so the entry arrives while the program
+ * answers it. Out of range asks for nothing. */
+void nish_uring_prefetch(const struct nish_uring_set *s, int32_t ring, int32_t slot) {
+  if (ring < 0 || ring >= s->nrings || slot < 0 || (uint32_t)slot >= s->slots) return;
+  __builtin_prefetch(&s->rings[ring]->sl[slot], 1);
+}
+
 /* 1 when no accept is in flight and none can be: every ring's table is full
  * and the set has `rings_max` rings or could not make another. A connection
  * then waits in the listener's backlog, and tcpAccept answers -23
@@ -2731,6 +2775,11 @@ int64_t nish_uring_queued(const struct nish_uring_set *s, int32_t ring, int32_t 
   (void)ring;
   (void)slot;
   return -1;
+}
+void nish_uring_prefetch(const struct nish_uring_set *s, int32_t ring, int32_t slot) {
+  (void)s;
+  (void)ring;
+  (void)slot;
 }
 int32_t nish_uring_full(const struct nish_uring_set *s) {
   (void)s;
