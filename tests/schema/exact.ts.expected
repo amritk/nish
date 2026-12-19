@@ -20,7 +20,6 @@ export class Exact {
   constructor() {
     this.amount = new JsonNumber();
     this.count = new JsonNumber();
-    this.count.setText("7");
     this.history = [];
   }
 }

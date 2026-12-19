@@ -1,0 +1,1 @@
+schema: exact.json: warning: #/properties/count/default: a `JsonNumber` field cannot hold 7; it starts at 0
