@@ -884,13 +884,13 @@ reference never crosses the boundary in either direction:
   returns (the same diagnostic, against the field);
 - a function type in a return, a field, or a reference-typed parameter or
   local of any declaration `hostVisible`
-  (`src/visibility.ts:141`–`142`) answers yes for, which is the one place the
+  (`src/visibility.ts:153`–`154`) answers yes for, which is the one place the
   compiler decides who besides this program can call a function or see a
   layout. A foreign caller could hand in a function no set holds, which
   breaks the closed-set premise everything else rests on. Read from that
   rule, the refusal covers:
   - **every exported function of an open-world build.** `buildModeOf`
-    (`src/visibility.ts:121`–`131`) makes a build closed only under `--link`,
+    (`src/visibility.ts:133`–`143`) makes a build closed only under `--link`,
     native, with no sidecar (`--emit-header`, `--emit-dts`, `--emit-napi`,
     `--emit-napi-async`) and no `declare function`; any other build, `-o`
     alone included, leaves `export` host-visible;
@@ -900,10 +900,17 @@ reference never crosses the boundary in either direction:
     no function-typed parameter today, and must not take a reference;
   - **a function-typed field of a class reachable from a host-visible
     signature**, a parameter, return or field type, since a host that holds
-    the object can store into the field. Where `layoutsShared` holds (a
-    sidecar, a `declare function` or a wasm build), every class's layout is
-    handed out, so the field is refused in every class of such a build, not
-    only the reachable ones.
+    the object can store into the field. An `--emit-dts`, `--emit-napi` or
+    `--emit-header` build hands a host only what those signatures reach, so
+    its field is refused only where a signature reaches it, as in a plain
+    wasm build (WP93 S3, `tests/link/fnref_sidecar_emit_dts`,
+    `fnref_sidecar_emit_napi`, `fnref_sidecar_emit_header`,
+    `tests/link/fnref_host_field_emit_dts`, `fnref_host_field_emit_header`).
+    A header still lists every class's layout, and spells such a field as
+    the `int32_t` tag the `i32` is on every target. A host that writes a tag
+    into such a field through memory anyway reaches a member of the set,
+    since a dispatcher reads any `i32` as one (`docs/security/wasm-host.md`,
+    WH-11; `docs/security/runtime.md`, RT-63).
 
   **As shipped**, the export rule reads only the root package: a function
   of a dependency package is skipped even when it is exported

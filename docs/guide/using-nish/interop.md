@@ -1026,6 +1026,23 @@ export const roleOf = (admin: boolean): Role => (admin ? Role.Admin : Role.Guest
 Give the host the member's text instead, a `string` from `String(r)`, or an
 `i32` of your own choosing.
 
+A [function reference](../language/function-references.md) does not cross:
+an exported function that takes or returns one, or a class it reaches with a
+field of one, is refused (NL2733). The header still lists every class, so a
+class no exported function reaches can keep such a field, and the header
+shows it as an `int32_t` with its signature in a comment:
+
+```c
+struct Stage {
+  int32_t op; /* op: (f64) => f64 */
+  struct Stage *next;
+};
+```
+
+The number is a tag only your program's code can read. C never gets a
+`Stage` from an exported function, so leave the field alone: a value C wrote
+there would call one of the program's functions, not one of yours.
+
 A compact class crosses as an opaque handle, and its host links the range
 runtime: see [A compact class in a C host](../language/compact-classes.md#a-compact-class-in-a-c-host).
 

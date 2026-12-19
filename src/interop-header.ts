@@ -221,9 +221,13 @@ const structDefinitions = (compilation: Compilation): string[] => {
       const t = cFieldType(table, f.type)
       // A C keyword as a field name gets the same `_` suffix as a parameter.
       const name = cParamName(f.name)
-      // An array names its element type, and a ranged field (WP31) its range.
+      // An array names its element type, a ranged field (WP31) its range, and
+      // a function reference (WP93 S3) the type its tag stands for.
       const note =
-        table.kindOf(f.type) === K_ARRAY || table.isRanged(f.type) || name !== f.name
+        table.kindOf(f.type) === K_ARRAY ||
+        table.isRanged(f.type) ||
+        table.isFnRef(table.stripNull(f.type)) ||
+        name !== f.name
           ? ` /* ${f.name}: ${tsKeyword(table, f.type)} */`
           : ""
       lines.push(`  ${t}${spaceAfter(t)}${name};${note}`)
