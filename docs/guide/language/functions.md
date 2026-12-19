@@ -34,8 +34,11 @@ export const main = (): i32 => {
 
 - **Annotate every parameter and the return type.** A function's signature
   is never inferred from its body.
-- **Functions live at the top level.** A function declared inside another
-  one is refused; so is a `let` bound to an arrow.
+- **Named functions live at the top level.** A `function` declared inside
+  another one is refused, and so is an arrow kept in a local that reads a
+  variable of the function around it. An arrow that captures nothing is a
+  [function reference](function-references.md#an-arrow-as-a-reference) and
+  may be kept in a `const` or a `let`.
 - **Order does not matter.** A top-level function is in scope for the whole
   file, so two functions may call each other whichever is written first.
 - **A call passes every argument it has no default for**, each of exactly

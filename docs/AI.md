@@ -940,7 +940,8 @@ export const main = (): i32 => (areaOf(new Circle(2)) === 12 ? 0 : 1);   // 0
   interface, and in a template nothing calls too.
 - **Not supported yet**: a default type argument (`<T = string>`) and type
   parameters on a **constructor**, each with its own message, and a generic
-  **type alias**, which is only the syntax error `` expected `=`, found `<` ``.
+  **type alias** of anything but a function type (NL1054; see
+  [Function references](#function-references)).
   A generic `main` is refused. There are no multiple bounds (`T extends A & B`)
   and no bound that mentions another parameter.
 - **`$` may not appear in a function, class or interface name** — it is what
@@ -1237,8 +1238,10 @@ export const main = (): i32 => {
 
 `async` compiles natively: a function that awaits becomes a frame and a resume
 switch, one that awaits nothing a plain function, and `export async function
-main` runs to its end, then finishes every task it spawned. Nothing waits on
-sockets or timers in this release, so every task runs to completion.
+main` runs to its end, then finishes every task it spawned. A task waits on
+the outside world only through `nish:async`: `await sleep(ms)`,
+`await readable(fd)` or `await writable(fd)` (and their `...Within` forms)
+suspend it while the executor runs the others.
 `--emit-ts` writes it as Node async/await, where `spawn`ed tasks resume in
 Node's order, not the native one. A call
 that can fail answers `Promise<Result<T, E>>`: test the `Result` after the
@@ -2691,7 +2694,8 @@ export const main = (): i32 => {
   followed by a line break returns nothing. Here, the value left on the next
   line is an unreachable-code error rather than a silent bug.
 - `for (init; cond; update)` with every clause optional, and
-  `for (const x of xs)` over an **array** only — `x` gets the element type and
+  `for (const x of xs)` over an **array**, a `Set`, a `Map`'s `keys()` or
+  `values()` and a `Channel` — over an array `x` gets the element type and
   must not be annotated. The array's `length` is re-read each iteration, so a
   `push` inside the body extends the loop. `for...in`, `for await` and
   `for (x of xs)` over an existing `x` are each refused by name.
@@ -3083,8 +3087,9 @@ backlog)`, `tcpAccept(fd, peer)`, `netRead(fd, buf, off, len)`,
 `i32`: **a negative number is a failure, not an exception** — `-11` means "would
 block, call again", `-32` a peer that has gone (never SIGPIPE), `-98` the port
 is in use, `-111` refused, `-22` a bad argument. Every socket is non-blocking,
-and there is no callback, and an `async` function cannot wait on a socket yet
-(its tasks run on an in-process queue): your `main` is the loop. A client calls
+and there is no callback: either your `main` is the loop, or an `async`
+function waits on a socket with `await readable(fd)` / `await writable(fd)`
+from `nish:async`. A client calls
 `tcpConnect(addr)`, which answers the descriptor while it is still connecting;
 wait for it to be writable, then `connectResult(fd)` is 0 or the failure. Buffers
 are `u8[]` only; an address is 18 bytes of one (IPv4 as `::ffff:a.b.c.d`, then
@@ -3602,8 +3607,8 @@ exactly as above. It is for returning two values, not storing them — a struct
 kept in an array or a field wants named fields.
 
 **A map or a set** — the global `Map` and `Set` ([Map and Set](#map-and-set)).
-Read a value with `m.get(k) ?? d`, and keep the keys in an array beside it when
-you need to walk them, since there is no iteration yet.
+Read a value with `m.get(k) ?? d`, and walk it with
+`for (const k of m.keys())`, `m.values()` or `forEach`.
 
 **Find the next byte of a few** — `indexOfAny(text, bytes, from)` from
 `nish/text` answers the first index at or after `from` whose byte is one of

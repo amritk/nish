@@ -16,7 +16,7 @@ The rules are in the reference, under
 Pass the flag where you would build or run the program:
 
 ```sh
-nish --link app.ts --sandbox -o app
+nish app.ts --sandbox --link app
 nish run --sandbox app.ts
 nish app.ts --sandbox          # IR only: the .ll carries the sandbox
 ```
@@ -123,8 +123,8 @@ you can grant either beneath one directory instead, with a scope in
 `--allow`:
 
 ```sh
-nish --link app.ts --sandbox --allow fs.read=/srv/data -o app
-nish --link app.ts --sandbox --allow fs.read=/srv/data,fs.write=/srv/data/out -o app
+nish app.ts --sandbox --link app --allow fs.read=/srv/data
+nish app.ts --sandbox --link app --allow fs.read=/srv/data,fs.write=/srv/data/out
 ```
 
 Built with `--allow fs.read=/srv/data`, the program above could read
