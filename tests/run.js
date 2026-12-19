@@ -62689,12 +62689,16 @@ if (!only || "schema".includes(only)) {
   // refuses a string in its `u32` field.
   // schema_refs decodes the module refs.json writes: a recursive tree, a map,
   // nullables and one `$ref` named twice. schema_unions decodes the tagged
-  // unions unions.json writes.
+  // unions unions.json writes. schema_discriminator decodes the OpenAPI
+  // discriminator discriminator.json writes and the flat class all-of.json
+  // writes.
   for (const [linkCase, input, module] of [
     ["schema_decode", "basic", "user"],
     ["schema_field_type", "basic", "user"],
     ["schema_refs", "refs", "order"],
     ["schema_unions", "unions", "zoo"],
+    ["schema_discriminator", "discriminator", "pets"],
+    ["schema_discriminator", "all-of", "doc"],
   ]) {
     const linked = schema(
       [`../../schema/${input}.json`, "-o", `${module}.ts`, "--check"],
@@ -63922,6 +63926,50 @@ if (!only || "net_read_split".includes(only)) {
   }
 }
 
+// Fastest S4: the early index test decides once whether a counted loop's
+// checks can fire; it never drops one. In `fb_s4_counted_panics` the limit
+// reaches `xs.length`; each other case sets the preheader's flag through one
+// term alone (a negative start, a negative step, a `<` limit past
+// `xs.length` with a step), so dropping that term lets the site skip its
+// check. `fb_s4_counted_i64` takes the test with an `i64` counter, and
+// `fb_s4_counted_resize` pops its array mid-loop, so it must keep the plain
+// check against the length it has then. Every case must still panic where
+// the unguarded loop would. The link
+// is spelled out rather than `linkNative`, which sets no timeout.
+for (const [name, out, msg] of [
+  ["fb_s4_counted_panics", "1,2,3", "index out of range: 3 >= 3"],
+  ["fb_s4_counted_negstart", "", "index out of range: 18446744073709551615 >= 3"],
+  ["fb_s4_counted_negstep", "1", "index out of range: 18446744073709551615 >= 3"],
+  ["fb_s4_counted_ltstep", "1,3", "index out of range: 4 >= 4"],
+  ["fb_s4_counted_i64", "1,2,3", "index out of range: 3 >= 3"],
+  ["fb_s4_counted_resize", "1,2,3", "index out of range: 3 >= 3"],
+]) {
+  if (only && !name.includes(only)) continue
+  if (!HAS_CLANG) {
+    skip(`${name}: clang not found`)
+    continue
+  }
+  const ll = caseLl(name)
+  if (!fs.existsSync(ll)) continue
+  const exe = path.join(buildDir, name)
+  const cc = spawnSync("clang", ["-Wno-override-module", "-O2", ll, "runtime/runtime.c", "runtime/runtime-text.c", "-o", exe], {
+    cwd: root,
+    timeout: 120000,
+  })
+  const run = cc.status === 0 ? spawnSync(exe, [], { timeout: 30000 }) : null
+  check(
+    `${name}: the guarded counted loop still reaches its panic`,
+    run !== null &&
+      run.status === 1 &&
+      String(run.stderr).includes(msg) &&
+      String(run.stdout)
+        .split("\n")
+        .filter((l) => l.length > 0)
+        .join(",") === out,
+    run ? `exit ${run.status}\nstdout: ${run.stdout}\nstderr: ${run.stderr}` : String(cc.stderr)
+  )
+}
+
 // Fastest S2 (#3442): fib's accumulator loop keeps its overflow check. The
 // loop carries the sum's headroom below MAX and leaves for the checked replay
 // in rec.call on a step's borrow (src/emit-accumulate.ts), so each run of
@@ -65089,6 +65137,101 @@ if (!only || "closure_no_alloc".includes(only)) {
     "closure_no_alloc: the same program keeping a closure in a Map calls an allocator",
     source.includes(kept) && !mapped.startsWith("failed") && allocations(mapped).length > 0,
     mapped.slice(0, 600)
+  )
+}
+
+// --- WP93 S5: the signals graph on native and wasm32, in both forms ---
+// `closure_signals` (context form) and `closure_signals_inline` (closure form)
+// are one counter, doubled, filtered-list and effect graph. The case loop runs
+// each natively against its `.out`; here both are linked with
+// `--profile wasi`, run under Node's WASI, and must print that same `.out`,
+// and the two `.out` files must be equal, so the forms agree on both targets.
+if (!only || "closure_signals wasi".includes(only)) {
+  const forms = ["closure_signals", "closure_signals_inline"]
+  const outs = forms.map((form) => fs.readFileSync(path.join(casesDir, `${form}.out`), "utf8"))
+  check(
+    "closure_signals: the context and closure forms expect the same stdout",
+    outs[0] === outs[1] && outs[0].includes("doubled ran"),
+    outs.join("\n---\n")
+  )
+  if (WASI_SYSROOT && has("wasm-ld")) {
+    for (const [i, form] of forms.entries()) {
+      const dir = path.join(buildDir, `${form}.wasi`)
+      fs.mkdirSync(dir, { recursive: true })
+      const module = path.join(dir, `${form}.wasm`)
+      const built = spawnNish(
+        [path.join(casesDir, `${form}.ts`), "-o", dir + path.sep, "--link", module, "--profile", "wasi"],
+        { cwd: root, encoding: "utf8", timeout: 300000 }
+      )
+      const ran =
+        built.status === 0
+          ? spawnSync("node", ["--no-warnings", "examples/wasi-host.mjs", module], {
+              cwd: root,
+              encoding: "utf8",
+              timeout: 60000,
+            })
+          : built
+      check(
+        `${form}: the \`--profile wasi\` build (sysroot ${WASI_SYSROOT}) prints its native .out under Node's WASI`,
+        ran.status === 0 && ran.stdout === outs[i],
+        shown(ran)
+      )
+    }
+  } else {
+    skip(
+      `skipped: closure_signals: no WASI sysroot${has("wasm-ld") ? "" : " and no wasm-ld"} (set WASI_SYSROOT): the wasm32 runs of the signals graph are not run`
+    )
+  }
+}
+
+// --- WP93 S5: the closure form's derivations allocate nothing to be made ---
+// In `closure_signals_inline`'s main, the three closures handed to
+// `computed` and `effect` are built as `{ i32, [N x i64] }` values with one,
+// two and three captures, and no allocator is called from the first closure
+// built to the `effect` call. A copy whose effect reads its counter through a
+// boxed environment (`const env = [count]`) calls one there, so the window
+// is shown to find an allocation where there is one. What the graph's
+// objects (`Computed`, the effects list, each recomputed list) allocate is
+// outside the window and is not what this pins.
+if (!only || "closure_signals_inline".includes(only)) {
+  const dir = path.join(buildDir, "closure_signals_inline.allocations")
+  fs.mkdirSync(dir, { recursive: true })
+  const source = fs.readFileSync(path.join(casesDir, "closure_signals_inline.ts"), "utf8")
+  const emit = (label, text) => {
+    const ts = path.join(dir, `${label}.ts`)
+    const ll = path.join(dir, `${label}.ll`)
+    fs.writeFileSync(ts, text)
+    const built = spawnNish([ts, "-o", ll], { cwd: root, encoding: "utf8", timeout: 120000 })
+    return built.status === 0 ? fs.readFileSync(ll, "utf8") : `failed: ${shown(built)}`
+  }
+  // From the first closure value main builds to the call that hands the last
+  // one to `effect`.
+  const window = (ir) => {
+    const body = /^define [^\n]*@nish_main\(\)[^\n]*\{\n([\s\S]*?)\n\}/m.exec(ir)?.[1] ?? ""
+    const start = body.search(/insertvalue \{ i32, \[\d+ x i64\] \} zeroinitializer/)
+    const end = body.indexOf("call void @effect(")
+    return start < 0 || end < start ? null : body.slice(start, end)
+  }
+  const allocations = (text) => [...text.matchAll(/call [^@\n]*@nish_alloc\w*/g)].map((m) => m[0])
+  const plain = emit("plain", source)
+  const effectAt = "  effect(rt, (): void => {\n    console.log(`count ${count.get()}"
+  const boxed = emit(
+    "boxed",
+    source.replace(effectAt, "  const env = [count]\n  effect(rt, (): void => {\n    console.log(`count ${env[0].get()}")
+  )
+  const shape = window(plain)
+  check(
+    "closure_signals_inline: main builds its 1-, 2- and 3-capture closures and calls no allocator to make them",
+    shape !== null &&
+      [1, 2, 3].every((n) => shape.includes(`insertvalue { i32, [${n} x i64] } zeroinitializer`)) &&
+      allocations(shape).length === 0,
+    plain.startsWith("failed") ? plain.slice(0, 600) : (shape ?? "no window").slice(0, 2000)
+  )
+  const boxedShape = window(boxed)
+  check(
+    "closure_signals_inline: a copy whose effect captures a boxed environment calls an allocator in that window",
+    source.includes(effectAt) && boxedShape !== null && allocations(boxedShape).length > 0,
+    boxed.startsWith("failed") ? boxed.slice(0, 600) : (boxedShape ?? "no window").slice(0, 2000)
   )
 }
 

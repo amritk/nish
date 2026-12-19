@@ -214,10 +214,11 @@ bounds.fail:
 bounds.ok:
   %46 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %42, i64 0, i32 2
   %47 = load i8*, i8** %46, align 8, !alias.scope !3, !noalias !4, !tbaa !14
-  %48 = bitcast i8* %47 to i1*
-  %49 = getelementptr inbounds i1, i1* %48, i64 0
-  %50 = load i1, i1* %49, align 1, !alias.scope !4, !noalias !3, !tbaa !19
-  br i1 %50, label %cond.true, label %cond.false
+  %48 = bitcast i8* %47 to i8*
+  %49 = getelementptr inbounds i8, i8* %48, i64 0
+  %50 = load i8, i8* %49, align 1, !alias.scope !4, !noalias !3, !tbaa !19, !range !20
+  %51 = trunc i8 %50 to i1
+  br i1 %51, label %cond.true, label %cond.false
 
 cond.true:
   br label %cond.end
@@ -226,99 +227,99 @@ cond.false:
   br label %cond.end
 
 cond.end:
-  %51 = phi i32 [ 1, %cond.true ], [ 0, %cond.false ]
-  %52 = call i8* @nish_str_from_i32(i32 %51)
-  call void @nish_print(i8* %52)
-  %53 = load %struct.nish_array*, %struct.nish_array** %counts.addr, align 8
-  %54 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %53, i64 0, i32 0
-  %55 = load i64, i64* %54, align 8, !alias.scope !3, !noalias !4, !tbaa !13
-  %56 = icmp ult i64 1, %55
-  br i1 %56, label %bounds.ok.1, label %bounds.fail.1
+  %52 = phi i32 [ 1, %cond.true ], [ 0, %cond.false ]
+  %53 = call i8* @nish_str_from_i32(i32 %52)
+  call void @nish_print(i8* %53)
+  %54 = load %struct.nish_array*, %struct.nish_array** %counts.addr, align 8
+  %55 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %54, i64 0, i32 0
+  %56 = load i64, i64* %55, align 8, !alias.scope !3, !noalias !4, !tbaa !13
+  %57 = icmp ult i64 1, %56
+  br i1 %57, label %bounds.ok.1, label %bounds.fail.1
 
 bounds.fail.1:
-  call void @nish_panic_index(i64 1, i64 %55)
+  call void @nish_panic_index(i64 1, i64 %56)
   unreachable
 
 bounds.ok.1:
-  %57 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %53, i64 0, i32 2
-  %58 = load i8*, i8** %57, align 8, !alias.scope !3, !noalias !4, !tbaa !14
-  %59 = bitcast i8* %58 to i32*
-  %60 = getelementptr inbounds i32, i32* %59, i64 1
-  %61 = load i32, i32* %60, align 4, !alias.scope !4, !noalias !3, !tbaa !21
-  %62 = load %struct.nish_array*, %struct.nish_array** %bytes.addr, align 8
-  %63 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %62, i64 0, i32 0
-  %64 = load i64, i64* %63, align 8, !alias.scope !3, !noalias !4, !tbaa !13
-  %65 = icmp ult i64 2, %64
-  br i1 %65, label %bounds.ok.2, label %bounds.fail.2
+  %58 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %54, i64 0, i32 2
+  %59 = load i8*, i8** %58, align 8, !alias.scope !3, !noalias !4, !tbaa !14
+  %60 = bitcast i8* %59 to i32*
+  %61 = getelementptr inbounds i32, i32* %60, i64 1
+  %62 = load i32, i32* %61, align 4, !alias.scope !4, !noalias !3, !tbaa !22
+  %63 = load %struct.nish_array*, %struct.nish_array** %bytes.addr, align 8
+  %64 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %63, i64 0, i32 0
+  %65 = load i64, i64* %64, align 8, !alias.scope !3, !noalias !4, !tbaa !13
+  %66 = icmp ult i64 2, %65
+  br i1 %66, label %bounds.ok.2, label %bounds.fail.2
 
 bounds.fail.2:
-  call void @nish_panic_index(i64 2, i64 %64)
+  call void @nish_panic_index(i64 2, i64 %65)
   unreachable
 
 bounds.ok.2:
-  %66 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %62, i64 0, i32 2
-  %67 = load i8*, i8** %66, align 8, !alias.scope !3, !noalias !4, !tbaa !14
-  %68 = bitcast i8* %67 to i8*
-  %69 = getelementptr inbounds i8, i8* %68, i64 2
-  %70 = load i8, i8* %69, align 1, !alias.scope !4, !noalias !3, !tbaa !23
-  %71 = zext i8 %70 to i32
-  %72 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %61, i32 %71)
-  %73 = extractvalue { i32, i1 } %72, 0
-  %74 = extractvalue { i32, i1 } %72, 1
-  br i1 %74, label %ovf.fail, label %ovf.ok
+  %67 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %63, i64 0, i32 2
+  %68 = load i8*, i8** %67, align 8, !alias.scope !3, !noalias !4, !tbaa !14
+  %69 = bitcast i8* %68 to i8*
+  %70 = getelementptr inbounds i8, i8* %69, i64 2
+  %71 = load i8, i8* %70, align 1, !alias.scope !4, !noalias !3, !tbaa !24
+  %72 = zext i8 %71 to i32
+  %73 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %62, i32 %72)
+  %74 = extractvalue { i32, i1 } %73, 0
+  %75 = extractvalue { i32, i1 } %73, 1
+  br i1 %75, label %ovf.fail, label %ovf.ok
 
 ovf.ok:
-  %75 = load %struct.Grid*, %struct.Grid** %grid.addr, align 8
-  %76 = getelementptr inbounds %struct.Grid, %struct.Grid* %75, i32 0, i32 0
-  %77 = getelementptr inbounds { i64, i8* }, { i64, i8* }* %76, i32 0, i32 0
-  %78 = load i64, i64* %77, align 8, !alias.scope !3, !noalias !4, !tbaa !10
-  %79 = icmp ult i64 3, %78
-  br i1 %79, label %bounds.ok.3, label %bounds.fail.3
+  %76 = load %struct.Grid*, %struct.Grid** %grid.addr, align 8
+  %77 = getelementptr inbounds %struct.Grid, %struct.Grid* %76, i32 0, i32 0
+  %78 = getelementptr inbounds { i64, i8* }, { i64, i8* }* %77, i32 0, i32 0
+  %79 = load i64, i64* %78, align 8, !alias.scope !3, !noalias !4, !tbaa !10
+  %80 = icmp ult i64 3, %79
+  br i1 %80, label %bounds.ok.3, label %bounds.fail.3
 
 bounds.fail.3:
-  call void @nish_panic_index(i64 3, i64 %78)
+  call void @nish_panic_index(i64 3, i64 %79)
   unreachable
 
 bounds.ok.3:
-  %80 = getelementptr inbounds { i64, i8* }, { i64, i8* }* %76, i32 0, i32 1
-  %81 = load i8*, i8** %80, align 8, !alias.scope !3, !noalias !4, !tbaa !11
-  %82 = bitcast i8* %81 to i32*
-  %83 = getelementptr inbounds i32, i32* %82, i64 3
-  %84 = load i32, i32* %83, align 4, !alias.scope !4, !noalias !3, !tbaa !21
-  %85 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %73, i32 %84)
-  %86 = extractvalue { i32, i1 } %85, 0
-  %87 = extractvalue { i32, i1 } %85, 1
-  br i1 %87, label %ovf.fail, label %ovf.ok.1
+  %81 = getelementptr inbounds { i64, i8* }, { i64, i8* }* %77, i32 0, i32 1
+  %82 = load i8*, i8** %81, align 8, !alias.scope !3, !noalias !4, !tbaa !11
+  %83 = bitcast i8* %82 to i32*
+  %84 = getelementptr inbounds i32, i32* %83, i64 3
+  %85 = load i32, i32* %84, align 4, !alias.scope !4, !noalias !3, !tbaa !22
+  %86 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %74, i32 %85)
+  %87 = extractvalue { i32, i1 } %86, 0
+  %88 = extractvalue { i32, i1 } %86, 1
+  br i1 %88, label %ovf.fail, label %ovf.ok.1
 
 ovf.ok.1:
-  %88 = load %struct.nish_array*, %struct.nish_array** %ints.addr, align 8
-  %89 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %88, i64 0, i32 0
-  %90 = load i64, i64* %89, align 8, !alias.scope !3, !noalias !4, !tbaa !13
-  %91 = icmp ult i64 0, %90
-  br i1 %91, label %bounds.ok.4, label %bounds.fail.4
+  %89 = load %struct.nish_array*, %struct.nish_array** %ints.addr, align 8
+  %90 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %89, i64 0, i32 0
+  %91 = load i64, i64* %90, align 8, !alias.scope !3, !noalias !4, !tbaa !13
+  %92 = icmp ult i64 0, %91
+  br i1 %92, label %bounds.ok.4, label %bounds.fail.4
 
 bounds.fail.4:
-  call void @nish_panic_index(i64 0, i64 %90)
+  call void @nish_panic_index(i64 0, i64 %91)
   unreachable
 
 bounds.ok.4:
-  %92 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %88, i64 0, i32 2
-  %93 = load i8*, i8** %92, align 8, !alias.scope !3, !noalias !4, !tbaa !14
-  %94 = bitcast i8* %93 to i32*
-  %95 = getelementptr inbounds i32, i32* %94, i64 0
-  %96 = load i32, i32* %95, align 4, !alias.scope !4, !noalias !3, !tbaa !21
-  %97 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %86, i32 %96)
-  %98 = extractvalue { i32, i1 } %97, 0
-  %99 = extractvalue { i32, i1 } %97, 1
-  br i1 %99, label %ovf.fail, label %ovf.ok.2
+  %93 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %89, i64 0, i32 2
+  %94 = load i8*, i8** %93, align 8, !alias.scope !3, !noalias !4, !tbaa !14
+  %95 = bitcast i8* %94 to i32*
+  %96 = getelementptr inbounds i32, i32* %95, i64 0
+  %97 = load i32, i32* %96, align 4, !alias.scope !4, !noalias !3, !tbaa !22
+  %98 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %87, i32 %97)
+  %99 = extractvalue { i32, i1 } %98, 0
+  %100 = extractvalue { i32, i1 } %98, 1
+  br i1 %100, label %ovf.fail, label %ovf.ok.2
 
 ovf.ok.2:
-  %100 = call i8* @nish_str_from_i32(i32 %98)
-  call void @nish_print(i8* %100)
-  %101 = load %struct.nish_array*, %struct.nish_array** %floats.addr, align 8
-  %102 = call double @total(%struct.nish_array* %101)
-  %103 = call i8* @nish_str_from_f64(double %102)
-  call void @nish_print(i8* %103)
+  %101 = call i8* @nish_str_from_i32(i32 %99)
+  call void @nish_print(i8* %101)
+  %102 = load %struct.nish_array*, %struct.nish_array** %floats.addr, align 8
+  %103 = call double @total(%struct.nish_array* %102)
+  %104 = call i8* @nish_str_from_f64(double %103)
+  call void @nish_print(i8* %104)
   call void @nish_arena_release(i64 %arena.mark)
   ret i32 0
 
@@ -410,7 +411,7 @@ bounds.ok:
   %14 = load i8*, i8** %13, align 8, !alias.scope !3, !noalias !4, !tbaa !14
   %15 = bitcast i8* %14 to i32*
   %16 = getelementptr inbounds i32, i32* %15, i64 0
-  store i32 %first, i32* %16, align 4, !alias.scope !4, !noalias !3, !tbaa !21
+  store i32 %first, i32* %16, align 4, !alias.scope !4, !noalias !3, !tbaa !22
   %17 = load %struct.nish_array*, %struct.nish_array** %out.addr, align 8
   ret %struct.nish_array* %17
 }
@@ -430,7 +431,7 @@ attributes #4 = { nounwind noreturn cold "probe-stack"="inline-asm" }
 attributes #5 = { nounwind willreturn readnone "probe-stack"="inline-asm" }
 attributes #6 = { alwaysinline nounwind willreturn allocsize(0) "probe-stack"="inline-asm" }
 
-!llvm.module.flags = !{!24, !25, !26, !27, !28}
+!llvm.module.flags = !{!25, !26, !27, !28, !29}
 !0 = !{!"nish array"}
 !1 = !{!"header", !0}
 !2 = !{!"elements", !0}
@@ -451,12 +452,13 @@ attributes #6 = { alwaysinline nounwind willreturn allocsize(0) "probe-stack"="i
 !17 = !{!12, !7, i64 8}
 !18 = !{!"element i1", !6, i64 0}
 !19 = !{!18, !18, i64 0}
-!20 = !{!"element i32", !6, i64 0}
-!21 = !{!20, !20, i64 0}
-!22 = !{!"element i8", !6, i64 0}
-!23 = !{!22, !22, i64 0}
-!24 = !{i32 8, !"cf-protection-branch", i32 1}
-!25 = !{i32 8, !"cf-protection-return", i32 1}
-!26 = !{i32 8, !"branch-target-enforcement", i32 1}
-!27 = !{i32 8, !"sign-return-address", i32 1}
-!28 = !{i32 4, !"probe-stack", !"inline-asm"}
+!20 = !{i8 0, i8 2}
+!21 = !{!"element i32", !6, i64 0}
+!22 = !{!21, !21, i64 0}
+!23 = !{!"element i8", !6, i64 0}
+!24 = !{!23, !23, i64 0}
+!25 = !{i32 8, !"cf-protection-branch", i32 1}
+!26 = !{i32 8, !"cf-protection-return", i32 1}
+!27 = !{i32 8, !"branch-target-enforcement", i32 1}
+!28 = !{i32 8, !"sign-return-address", i32 1}
+!29 = !{i32 4, !"probe-stack", !"inline-asm"}
