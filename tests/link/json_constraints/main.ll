@@ -1,5 +1,5 @@
 %struct.JsonLimits = type { i32, i32, i32, i32 }
-%struct.JsonDecoder = type { %struct.JsonTokenizer*, i32, i32, i32, i32, i1, i1, i32, %struct.nish_array*, %struct.nish_array* }
+%struct.JsonDecoder = type { %struct.JsonTokenizer*, i32, i32, i32, i32, i1, i1, i32 }
 %struct.Lists = type { %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.Map$str$i32* }
 %struct.Big = type { %struct.JsonNumber* }
 %struct.Floats = type { double, double, double }
@@ -11,10 +11,7 @@
 %struct.JsonNumber = type { %struct.nish_array*, i32 }
 %struct.JsonTokenizer = type { %struct.nish_array*, i64, i64, i64, %struct.nish_array*, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i1, i1 }
 %struct.Map$str$i32 = type { i32, %struct.nish_array*, i32, i32, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, i32 }
-%struct.Regex = type { i8*, i8*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, i8*, i8*, i8*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, i32, double, double, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i1, i1, i1, i1, i1, i1, i1, i1, i1, i1, i1, i1, i1, i1 }
 %struct.JsonRaw = type { %struct.nish_array*, i32 }
-%struct.RegexParser = type { i8*, i8*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i1, i1, i1, i1, i1 }
-%struct.RegexMatch = type { i8*, %struct.nish_array*, %struct.nish_array* }
 %struct.nish_array = type { i64, i64, i8* }
 %struct.nish_arena = type { i8*, i64, i64, i8* }
 
@@ -178,78 +175,76 @@
 declare void @llvm.memset.p0i8.i64(i8* nocapture writeonly, i8, i64, i1 immarg)
 declare i32 @getentropy(i8* noundef, i64 noundef)
 declare void @nish.JsonLimits.constructor(%struct.JsonLimits* noundef nonnull noalias align 8 dereferenceable(16) nocapture) #2
-declare void @nish.JsonDecoder.constructor(%struct.JsonDecoder* noundef nonnull noalias align 8 dereferenceable(48) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24), i32 noundef, i32 noundef, %struct.JsonLimits* noundef nonnull readonly align 8 dereferenceable(16) nocapture) #0
-declare void @nish.JsonDecoder.reset(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(48) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24), i32 noundef, i32 noundef) #2
-declare void @nish.JsonDecoder.fail(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(48) nocapture, i32 noundef, i32 noundef) #2
-declare void @nish.JsonDecoder.wrongType(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(48) nocapture) #2
-declare void @nish.JsonDecoder.constraintFailed(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(48) nocapture, i32 noundef, i32 noundef) #2
-declare noundef i32 @nish.JsonDecoder.valueAt(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(48) nocapture) #0
-declare noundef i32 @nish.JsonDecoder.tokenAt(%struct.JsonDecoder* noundef nonnull readonly align 8 dereferenceable(48) nocapture) #4
-declare void @nish.JsonDecoder.checkLength(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(48) nocapture, i8* noundef nonnull noalias readonly align 8 nocapture, i32 noundef, i32 noundef) #2
-declare void @nish.JsonDecoder.checkPattern(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(48) nocapture, i8* noundef nonnull noalias readonly align 8, i8* noundef nonnull noalias readonly align 8) #0
-declare void @nish.JsonDecoder.checkFormat(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(48) nocapture, i8* noundef nonnull noalias readonly align 8, i32 noundef) #0
-declare void @nish.JsonDecoder.checkNumber(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(48) nocapture, %struct.JsonNumber* noundef nonnull readonly align 8 dereferenceable(16) nocapture, i8* noundef nonnull noalias readonly align 8, i32 noundef) #0
-declare void @nish.JsonDecoder.checkMultipleOf(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(48) nocapture, i8* noundef nonnull noalias readonly align 8) #0
-declare void @nish.JsonDecoder.checkCount(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(48) nocapture, i32 noundef, i32 noundef, i32 noundef, i32 noundef, i32 noundef) #2
-declare void @nish.JsonDecoder.uniqueI32(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(48) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture, i32 noundef) #0
-declare void @nish.JsonDecoder.uniqueU32(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(48) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture, i32 noundef) #0
-declare void @nish.JsonDecoder.uniqueI64(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(48) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture, i32 noundef) #0
-declare void @nish.JsonDecoder.uniqueU64(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(48) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture, i32 noundef) #0
-declare void @nish.JsonDecoder.uniqueBoolean(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(48) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture, i32 noundef) #2
-declare void @nish.JsonDecoder.uniqueString(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(48) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture, i32 noundef) #0
-declare noundef zeroext i1 @nish.JsonDecoder.matches(%struct.JsonDecoder* noundef nonnull readonly align 8 dereferenceable(48) nocapture, i8* noundef nonnull noalias readonly align 8, i8* noundef nonnull noalias readonly align 8) #0
-declare noundef zeroext i1 @nish.JsonDecoder.enumString(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(48) nocapture) #0
-declare noundef i32 @nish.JsonDecoder.take(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(48) nocapture) #0
-declare noundef zeroext i1 @nish.JsonDecoder.beginObject(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(48) nocapture) #0
-declare noundef zeroext i1 @nish.JsonDecoder.nextField(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(48) nocapture) #0
-declare noundef zeroext i1 @nish.JsonDecoder.keyIs(%struct.JsonDecoder* noundef nonnull readonly align 8 dereferenceable(48) nocapture, i8* noundef nonnull noalias readonly align 8) #0
-declare noundef i32 @nish.JsonDecoder.keyLength(%struct.JsonDecoder* noundef nonnull readonly align 8 dereferenceable(48) nocapture) #4
-declare noundef i32 @nish.JsonDecoder.keyByte(%struct.JsonDecoder* noundef nonnull readonly align 8 dereferenceable(48) nocapture, i32 noundef) #4
-declare noundef zeroext i1 @nish.JsonDecoder.mapRoom(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(48) nocapture) #2
-declare noundef nonnull align 8 i8* @nish.JsonDecoder.key(%struct.JsonDecoder* noundef nonnull readonly align 8 dereferenceable(48) nocapture) #0
-declare noundef nonnull align 8 i8* @nish.JsonDecoder.text(%struct.JsonDecoder* noundef nonnull readonly align 8 dereferenceable(48) nocapture) #0
-declare void @nish.JsonDecoder.unknownField(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(48) nocapture) #0
-declare void @nish.JsonDecoder.unknownFieldAs(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(48) nocapture, i1 noundef zeroext) #0
-declare noundef i32 @nish.JsonDecoder.unionTag(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(48) nocapture, i8* noundef nonnull noalias readonly align 8) #0
-declare void @nish.JsonDecoder.unknownTag(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(48) nocapture) #2
-declare noundef zeroext i1 @nish.JsonDecoder.enterUnion(%struct.JsonDecoder* noundef nonnull readonly align 8 dereferenceable(48) nocapture, i32 noundef) #2
-declare noundef i32 @nish.JsonDecoder.unionReread(%struct.JsonDecoder* noundef nonnull readonly align 8 dereferenceable(48) nocapture) #4
-declare void @nish.JsonDecoder.tagValue(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(48) nocapture, i8* noundef nonnull noalias readonly align 8) #0
-declare noundef nonnull align 8 dereferenceable(16) %struct.JsonRaw* @nish.JsonDecoder.restRaw(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(48) nocapture) #0
-declare void @nish.JsonDecoder.duplicateField(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(48) nocapture) #2
-declare void @nish.JsonDecoder.missingField(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(48) nocapture) #2
-declare noundef i32 @nish.JsonDecoder.finish(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(48) nocapture) #0
-declare noundef zeroext i1 @nish.JsonDecoder.takeNull(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(48) nocapture) #0
-declare noundef zeroext i1 @nish.JsonDecoder.beginArray(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(48) nocapture) #0
-declare noundef zeroext i1 @nish.JsonDecoder.nextElement(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(48) nocapture) #0
-declare noundef i64 @nish.JsonDecoder.integer(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(48) nocapture, i64 noundef, i64 noundef, i1 noundef zeroext) #0
-declare noundef i32 @nish.JsonDecoder.i32(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(48) nocapture) #0
-declare noundef i32 @nish.JsonDecoder.u32(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(48) nocapture) #0
-declare noundef i64 @nish.JsonDecoder.i64(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(48) nocapture) #0
-declare noundef i64 @nish.JsonDecoder.u64(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(48) nocapture) #0
-declare void @nish.JsonDecoder.resetNumber(%struct.JsonDecoder* noundef nonnull readonly align 8 dereferenceable(48) nocapture, %struct.JsonNumber* noundef nonnull align 8 dereferenceable(16) nocapture) #2
-declare void @nish.JsonDecoder.number(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(48) nocapture, %struct.JsonNumber* noundef nonnull align 8 dereferenceable(16) nocapture) #0
-declare void @nish.JsonDecoder.raw(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(48) nocapture, %struct.JsonRaw* noundef nonnull align 8 dereferenceable(16) nocapture) #0
-declare noundef i32 @nish.JsonDecoder.unionKind(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(48) nocapture, i32 noundef) #0
-declare noundef double @nish.JsonDecoder.f64(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(48) nocapture) #0
-declare noundef zeroext i1 @nish.JsonDecoder.boolean(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(48) nocapture) #0
-declare noundef nonnull align 8 i8* @nish.JsonDecoder.string(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(48) nocapture, i8* noundef nonnull noalias readonly align 8) #0
-declare noundef nonnull align 8 dereferenceable(24) %struct.nish_array* @nish.JsonDecoder.i32Array(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(48) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24)) #0
-declare noundef nonnull align 8 dereferenceable(24) %struct.nish_array* @nish.JsonDecoder.u32Array(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(48) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24)) #0
-declare noundef nonnull align 8 dereferenceable(24) %struct.nish_array* @nish.JsonDecoder.i64Array(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(48) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24)) #0
-declare noundef nonnull align 8 dereferenceable(24) %struct.nish_array* @nish.JsonDecoder.u64Array(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(48) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24)) #0
-declare noundef nonnull align 8 dereferenceable(24) %struct.nish_array* @nish.JsonDecoder.f64Array(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(48) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24)) #0
-declare noundef nonnull align 8 dereferenceable(24) %struct.nish_array* @nish.JsonDecoder.booleanArray(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(48) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24)) #0
-declare noundef nonnull align 8 dereferenceable(24) %struct.nish_array* @nish.JsonDecoder.stringArray(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(48) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24)) #0
-declare noundef align 8 %struct.nish_array* @nish.JsonDecoder.i32ArrayOrNull(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(48) nocapture, %struct.nish_array* noundef align 8) #0
-declare noundef align 8 %struct.nish_array* @nish.JsonDecoder.u32ArrayOrNull(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(48) nocapture, %struct.nish_array* noundef align 8) #0
-declare noundef align 8 %struct.nish_array* @nish.JsonDecoder.i64ArrayOrNull(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(48) nocapture, %struct.nish_array* noundef align 8) #0
-declare noundef align 8 %struct.nish_array* @nish.JsonDecoder.u64ArrayOrNull(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(48) nocapture, %struct.nish_array* noundef align 8) #0
-declare noundef align 8 %struct.nish_array* @nish.JsonDecoder.f64ArrayOrNull(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(48) nocapture, %struct.nish_array* noundef align 8) #0
-declare noundef align 8 %struct.nish_array* @nish.JsonDecoder.booleanArrayOrNull(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(48) nocapture, %struct.nish_array* noundef align 8) #0
-declare noundef align 8 %struct.nish_array* @nish.JsonDecoder.stringArrayOrNull(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(48) nocapture, %struct.nish_array* noundef align 8) #0
+declare void @nish.JsonDecoder.constructor(%struct.JsonDecoder* noundef nonnull noalias align 8 dereferenceable(32) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24), i32 noundef, i32 noundef, %struct.JsonLimits* noundef nonnull readonly align 8 dereferenceable(16) nocapture) #0
+declare void @nish.JsonDecoder.reset(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(32) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24), i32 noundef, i32 noundef) #2
+declare void @nish.JsonDecoder.fail(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(32) nocapture, i32 noundef, i32 noundef) #2
+declare void @nish.JsonDecoder.wrongType(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(32) nocapture) #2
+declare void @nish.JsonDecoder.constraintFailed(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(32) nocapture, i32 noundef, i32 noundef) #2
+declare noundef i32 @nish.JsonDecoder.valueAt(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(32) nocapture) #0
+declare noundef i32 @nish.JsonDecoder.tokenAt(%struct.JsonDecoder* noundef nonnull readonly align 8 dereferenceable(32) nocapture) #4
+declare noundef nonnull align 8 i8* @nish.JsonDecoder.tokenText(%struct.JsonDecoder* noundef nonnull readonly align 8 dereferenceable(32) nocapture) #0
+declare noundef zeroext i1 @nish.JsonDecoder.enumString(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(32) nocapture) #0
+declare noundef i32 @nish.JsonDecoder.take(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(32) nocapture) #0
+declare noundef zeroext i1 @nish.JsonDecoder.beginObject(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(32) nocapture) #0
+declare noundef zeroext i1 @nish.JsonDecoder.nextField(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(32) nocapture) #0
+declare noundef zeroext i1 @nish.JsonDecoder.keyIs(%struct.JsonDecoder* noundef nonnull readonly align 8 dereferenceable(32) nocapture, i8* noundef nonnull noalias readonly align 8) #0
+declare noundef i32 @nish.JsonDecoder.keyLength(%struct.JsonDecoder* noundef nonnull readonly align 8 dereferenceable(32) nocapture) #4
+declare noundef i32 @nish.JsonDecoder.keyByte(%struct.JsonDecoder* noundef nonnull readonly align 8 dereferenceable(32) nocapture, i32 noundef) #4
+declare noundef zeroext i1 @nish.JsonDecoder.mapRoom(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(32) nocapture) #2
+declare noundef nonnull align 8 i8* @nish.JsonDecoder.key(%struct.JsonDecoder* noundef nonnull readonly align 8 dereferenceable(32) nocapture) #0
+declare noundef nonnull align 8 i8* @nish.JsonDecoder.text(%struct.JsonDecoder* noundef nonnull readonly align 8 dereferenceable(32) nocapture) #0
+declare void @nish.JsonDecoder.unknownField(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(32) nocapture) #0
+declare void @nish.JsonDecoder.unknownFieldAs(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(32) nocapture, i1 noundef zeroext) #0
+declare noundef i32 @nish.JsonDecoder.unionTag(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(32) nocapture, i8* noundef nonnull noalias readonly align 8) #0
+declare void @nish.JsonDecoder.unknownTag(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(32) nocapture) #2
+declare noundef zeroext i1 @nish.JsonDecoder.enterUnion(%struct.JsonDecoder* noundef nonnull readonly align 8 dereferenceable(32) nocapture, i32 noundef) #2
+declare noundef i32 @nish.JsonDecoder.unionReread(%struct.JsonDecoder* noundef nonnull readonly align 8 dereferenceable(32) nocapture) #4
+declare void @nish.JsonDecoder.tagValue(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(32) nocapture, i8* noundef nonnull noalias readonly align 8) #0
+declare noundef nonnull align 8 dereferenceable(16) %struct.JsonRaw* @nish.JsonDecoder.restRaw(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(32) nocapture) #0
+declare void @nish.JsonDecoder.duplicateField(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(32) nocapture) #2
+declare void @nish.JsonDecoder.missingField(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(32) nocapture) #2
+declare noundef i32 @nish.JsonDecoder.finish(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(32) nocapture) #0
+declare noundef zeroext i1 @nish.JsonDecoder.takeNull(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(32) nocapture) #0
+declare noundef zeroext i1 @nish.JsonDecoder.beginArray(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(32) nocapture) #0
+declare noundef zeroext i1 @nish.JsonDecoder.nextElement(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(32) nocapture) #0
+declare noundef i64 @nish.JsonDecoder.integer(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(32) nocapture, i64 noundef, i64 noundef, i1 noundef zeroext) #0
+declare noundef i32 @nish.JsonDecoder.i32(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(32) nocapture) #0
+declare noundef i32 @nish.JsonDecoder.u32(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(32) nocapture) #0
+declare noundef i64 @nish.JsonDecoder.i64(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(32) nocapture) #0
+declare noundef i64 @nish.JsonDecoder.u64(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(32) nocapture) #0
+declare void @nish.JsonDecoder.resetNumber(%struct.JsonDecoder* noundef nonnull readonly align 8 dereferenceable(32) nocapture, %struct.JsonNumber* noundef nonnull align 8 dereferenceable(16) nocapture) #2
+declare void @nish.JsonDecoder.number(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(32) nocapture, %struct.JsonNumber* noundef nonnull align 8 dereferenceable(16) nocapture) #0
+declare void @nish.JsonDecoder.raw(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(32) nocapture, %struct.JsonRaw* noundef nonnull align 8 dereferenceable(16) nocapture) #0
+declare noundef i32 @nish.JsonDecoder.unionKind(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(32) nocapture, i32 noundef) #0
+declare noundef double @nish.JsonDecoder.f64(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(32) nocapture) #0
+declare noundef zeroext i1 @nish.JsonDecoder.boolean(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(32) nocapture) #0
+declare noundef nonnull align 8 i8* @nish.JsonDecoder.string(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(32) nocapture, i8* noundef nonnull noalias readonly align 8) #0
+declare noundef nonnull align 8 dereferenceable(24) %struct.nish_array* @nish.JsonDecoder.i32Array(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(32) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24)) #0
+declare noundef nonnull align 8 dereferenceable(24) %struct.nish_array* @nish.JsonDecoder.u32Array(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(32) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24)) #0
+declare noundef nonnull align 8 dereferenceable(24) %struct.nish_array* @nish.JsonDecoder.i64Array(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(32) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24)) #0
+declare noundef nonnull align 8 dereferenceable(24) %struct.nish_array* @nish.JsonDecoder.u64Array(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(32) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24)) #0
+declare noundef nonnull align 8 dereferenceable(24) %struct.nish_array* @nish.JsonDecoder.f64Array(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(32) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24)) #0
+declare noundef nonnull align 8 dereferenceable(24) %struct.nish_array* @nish.JsonDecoder.booleanArray(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(32) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24)) #0
+declare noundef nonnull align 8 dereferenceable(24) %struct.nish_array* @nish.JsonDecoder.stringArray(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(32) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24)) #0
+declare noundef align 8 %struct.nish_array* @nish.JsonDecoder.i32ArrayOrNull(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(32) nocapture, %struct.nish_array* noundef align 8) #0
+declare noundef align 8 %struct.nish_array* @nish.JsonDecoder.u32ArrayOrNull(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(32) nocapture, %struct.nish_array* noundef align 8) #0
+declare noundef align 8 %struct.nish_array* @nish.JsonDecoder.i64ArrayOrNull(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(32) nocapture, %struct.nish_array* noundef align 8) #0
+declare noundef align 8 %struct.nish_array* @nish.JsonDecoder.u64ArrayOrNull(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(32) nocapture, %struct.nish_array* noundef align 8) #0
+declare noundef align 8 %struct.nish_array* @nish.JsonDecoder.f64ArrayOrNull(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(32) nocapture, %struct.nish_array* noundef align 8) #0
+declare noundef align 8 %struct.nish_array* @nish.JsonDecoder.booleanArrayOrNull(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(32) nocapture, %struct.nish_array* noundef align 8) #0
+declare noundef align 8 %struct.nish_array* @nish.JsonDecoder.stringArrayOrNull(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(32) nocapture, %struct.nish_array* noundef align 8) #0
 declare void @Lists.constructor(%struct.Lists* noundef nonnull noalias align 8 dereferenceable(40) nocapture) #2
 declare void @Big.constructor(%struct.Big* noundef nonnull noalias align 8 dereferenceable(8) nocapture) #2
+declare void @nish.jsonCheckMultipleOf(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(32) nocapture, i8* noundef nonnull noalias readonly align 8) #0
+declare void @nish.jsonCheckNumber(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(32) nocapture, %struct.JsonNumber* noundef nonnull readonly align 8 dereferenceable(16) nocapture, i8* noundef nonnull noalias readonly align 8, i32 noundef) #0
+declare void @nish.jsonCheckLength(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(32) nocapture, i8* noundef nonnull noalias readonly align 8 nocapture, i32 noundef, i32 noundef) #2
+declare void @nish.jsonCheckPattern(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(32) nocapture, i8* noundef nonnull noalias readonly align 8, i8* noundef nonnull noalias readonly align 8) #0
+declare void @nish.jsonCheckFormat(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(32) nocapture, i8* noundef nonnull noalias readonly align 8, i32 noundef) #0
+declare void @nish.jsonCheckCount(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(32) nocapture, i32 noundef, i32 noundef, i32 noundef, i32 noundef, i32 noundef) #2
+declare void @nish.jsonUniqueString(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(32) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture, i32 noundef) #0
+declare void @nish.jsonUniqueI32(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(32) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture, i32 noundef) #0
+declare void @nish.jsonUniqueBoolean(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(32) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture, i32 noundef) #2
+declare void @nish.jsonUniqueU64(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(32) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture, i32 noundef) #0
 declare void @nish.JsonNumber.constructor(%struct.JsonNumber* noundef nonnull noalias align 8 dereferenceable(16) nocapture) #2
 declare noundef nonnull align 8 i8* @nish.JsonNumber.text(%struct.JsonNumber* noundef nonnull readonly align 8 dereferenceable(16) nocapture) #0
 declare noundef nonnull align 8 dereferenceable(120) %struct.JsonTokenizer* @nish.JsonNumber.reader(%struct.JsonNumber* noundef nonnull readonly align 8 dereferenceable(16) nocapture) #0
@@ -289,135 +284,20 @@ declare noundef double @nish.JsonTokenizer.numberWalk(%struct.JsonTokenizer* nou
 declare noundef double @nish.JsonTokenizer.numberSlow(%struct.JsonTokenizer* noundef nonnull readonly align 8 dereferenceable(120) nocapture) #0
 declare void @nish.JsonTokenizer.rewindObject(%struct.JsonTokenizer* noundef nonnull align 8 dereferenceable(120) nocapture, i32 noundef) #2
 declare noundef i32 @nish.JsonTokenizer.skipValue(%struct.JsonTokenizer* noundef nonnull align 8 dereferenceable(120) nocapture) #0
-declare void @nish.Regex.constructor(%struct.Regex* noundef nonnull noalias align 8 dereferenceable(520) nocapture, i8* noundef nonnull noalias readonly align 8, i8* noundef nonnull noalias readonly align 8) #2
-declare noundef i32 @nish.Regex.groupCount(%struct.Regex* noundef nonnull readonly align 8 dereferenceable(520) nocapture) #4
-declare noundef i32 @nish.Regex.groupIndex(%struct.Regex* noundef nonnull readonly align 8 dereferenceable(520) nocapture, i8* noundef nonnull noalias readonly align 8 nocapture) #4
-declare noundef i32 @nish.Regex.emit(%struct.Regex* noundef nonnull align 8 dereferenceable(520) nocapture, i32 noundef, i32 noundef, i32 noundef) #2
-declare noundef i32 @nish.Regex.pc(%struct.Regex* noundef nonnull readonly align 8 dereferenceable(520) nocapture) #4
-declare void @nish.Regex.branch(%struct.Regex* noundef nonnull readonly align 8 dereferenceable(520) nocapture, i32 noundef, i1 noundef zeroext, i32 noundef) #2
-declare void @nish.Regex.compileIteration(%struct.Regex* noundef nonnull align 8 dereferenceable(520) nocapture, %struct.RegexParser* noundef nonnull readonly align 8 dereferenceable(200) nocapture, i32 noundef, i1 noundef zeroext) #0
-declare void @nish.Regex.compileNode(%struct.Regex* noundef nonnull align 8 dereferenceable(520) nocapture, %struct.RegexParser* noundef nonnull readonly align 8 dereferenceable(200) nocapture, i32 noundef, i1 noundef zeroext) #0
-declare void @nish.Regex.compileEmptyCheckedRepeat(%struct.Regex* noundef nonnull align 8 dereferenceable(520) nocapture, %struct.RegexParser* noundef nonnull readonly align 8 dereferenceable(200) nocapture, i32 noundef, i32 noundef, i32 noundef, i1 noundef zeroext, i1 noundef zeroext) #0
-declare void @nish.Regex.compileMarked(%struct.Regex* noundef nonnull align 8 dereferenceable(520) nocapture, %struct.RegexParser* noundef nonnull readonly align 8 dereferenceable(200) nocapture, i32 noundef, i32 noundef, i1 noundef zeroext) #0
-declare noundef nonnull align 8 i8* @nish.Regex.build(%struct.Regex* noundef nonnull align 8 dereferenceable(520) nocapture, %struct.RegexParser* noundef nonnull readonly align 8 dereferenceable(200) nocapture, i32 noundef) #0
-declare void @nish.Regex.findInner(%struct.Regex* noundef nonnull align 8 dereferenceable(520) nocapture, %struct.RegexParser* noundef nonnull readonly align 8 dereferenceable(200) nocapture, i32 noundef) #0
-declare noundef zeroext i1 @nish.Regex.isAsciiChar(%struct.Regex* noundef nonnull readonly align 8 dereferenceable(520) nocapture, %struct.RegexParser* noundef nonnull readonly align 8 dereferenceable(200) nocapture, i32 noundef) #4
-declare noundef zeroext i1 @nish.Regex.canConsume(%struct.Regex* noundef nonnull readonly align 8 dereferenceable(520) nocapture, %struct.RegexParser* noundef nonnull readonly align 8 dereferenceable(200) nocapture, i32 noundef, i32 noundef) #3
-declare void @nish.Regex.findPrefilters(%struct.Regex* noundef nonnull align 8 dereferenceable(520) nocapture) #0
-declare void @nish.Regex.findScan(%struct.Regex* noundef nonnull align 8 dereferenceable(520) nocapture) #0
-declare noundef zeroext i1 @nish.Regex.prefixIsScan(%struct.Regex* noundef nonnull readonly align 8 dereferenceable(520) nocapture) #3
-declare noundef zeroext i1 @nish.Regex.classHas(%struct.Regex* noundef nonnull readonly align 8 dereferenceable(520) nocapture, i32 noundef, i32 noundef) #3
-declare noundef zeroext i1 @nish.Regex.assertHolds(%struct.Regex* noundef nonnull readonly align 8 dereferenceable(520) nocapture, i32 noundef, i8* noundef nonnull noalias readonly align 8, i32 noundef) #4
-declare void @nish.Regex.newGeneration(%struct.Regex* noundef nonnull align 8 dereferenceable(520) nocapture) #0
-declare noundef i32 @nish.Regex.addThread(%struct.Regex* noundef nonnull readonly align 8 dereferenceable(520) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) nocapture, i32 noundef, i32 noundef, i8* noundef nonnull noalias readonly align 8, i32 noundef, i32 noundef) #0
-declare noundef i32 @nish.Regex.findPrefix(%struct.Regex* noundef nonnull readonly align 8 dereferenceable(520) nocapture, i8* noundef nonnull noalias readonly align 8, i32 noundef) #3
-declare noundef i32 @nish.Regex.findPrefixScan(%struct.Regex* noundef nonnull readonly align 8 dereferenceable(520) nocapture, i8* noundef nonnull noalias readonly align 8, i32 noundef) #3
-declare noundef i32 @nish.Regex.scanTo(%struct.Regex* noundef nonnull readonly align 8 dereferenceable(520) nocapture, i8* noundef nonnull noalias readonly align 8, i32 noundef) #3
-declare noundef i32 @nish.Regex.dSkipTo(%struct.Regex* noundef nonnull readonly align 8 dereferenceable(520) nocapture, i8* noundef nonnull noalias readonly align 8, i32 noundef) #3
-declare void @nish.Regex.dfaInit(%struct.Regex* noundef nonnull align 8 dereferenceable(520) nocapture) #0
-declare noundef i32 @nish.Regex.dRefine(%struct.Regex* noundef nonnull readonly align 8 dereferenceable(520) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture, i32 noundef, i32 noundef, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) nocapture) #0
-declare noundef i32 @nish.Regex.dHashSize(%struct.Regex* noundef nonnull readonly align 8 dereferenceable(520) nocapture, i32 noundef) #5
-declare noundef i32 @nish.Regex.dWideClass(%struct.Regex* noundef nonnull readonly align 8 dereferenceable(520) nocapture, i32 noundef) #3
-declare noundef zeroext i1 @nish.Regex.dAssert(%struct.Regex* noundef nonnull readonly align 8 dereferenceable(520) nocapture, i32 noundef, i32 noundef, i32 noundef) #1
-declare noundef i32 @nish.Regex.dClose(%struct.Regex* noundef nonnull readonly align 8 dereferenceable(520) nocapture, i32 noundef, i32 noundef, i32 noundef, i32 noundef) #0
-declare noundef i32 @nish.Regex.dStep(%struct.Regex* noundef nonnull align 8 dereferenceable(520) nocapture, i32 noundef, i32 noundef, i32 noundef) #0
-declare noundef i32 @nish.Regex.dHashOf(%struct.Regex* noundef nonnull readonly align 8 dereferenceable(520) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture, i32 noundef, i32 noundef, i32 noundef) #3
-declare noundef i32 @nish.Regex.dIntern(%struct.Regex* noundef nonnull align 8 dereferenceable(520) nocapture, i32 noundef, i32 noundef, i32 noundef) #0
-declare void @nish.Regex.dGrow(%struct.Regex* noundef nonnull align 8 dereferenceable(520) nocapture) #0
-declare noundef zeroext i1 @nish.Regex.dFlush(%struct.Regex* noundef nonnull align 8 dereferenceable(520) nocapture, i32 noundef) #2
-declare noundef i32 @nish.Regex.dStartAt(%struct.Regex* noundef nonnull align 8 dereferenceable(520) nocapture, i32 noundef, i32 noundef, i32 noundef) #0
-declare noundef i32 @nish.Regex.dAfterPrefix(%struct.Regex* noundef nonnull align 8 dereferenceable(520) nocapture, i32 noundef) #0
-declare noundef i32 @nish.Regex.ctxBefore(%struct.Regex* noundef nonnull readonly align 8 dereferenceable(520) nocapture, i8* noundef nonnull noalias readonly align 8, i32 noundef) #4
-declare noundef i32 @nish.Regex.ctxAt(%struct.Regex* noundef nonnull readonly align 8 dereferenceable(520) nocapture, i8* noundef nonnull noalias readonly align 8, i32 noundef) #4
-declare noundef i32 @nish.Regex.dfaForward(%struct.Regex* noundef nonnull align 8 dereferenceable(520) nocapture, i8* noundef nonnull noalias readonly align 8, i32 noundef, i1 noundef zeroext, i1 noundef zeroext) #0
-declare noundef i32 @nish.Regex.dfaReverse(%struct.Regex* noundef nonnull align 8 dereferenceable(520) nocapture, i8* noundef nonnull noalias readonly align 8, i32 noundef, i32 noundef, i32 noundef) #0
-declare noundef i32 @nish.Regex.dfaInner(%struct.Regex* noundef nonnull align 8 dereferenceable(520) nocapture, i8* noundef nonnull noalias readonly align 8, i32 noundef, i1 noundef zeroext) #0
-declare noundef zeroext i1 @nish.Regex.run(%struct.Regex* noundef nonnull align 8 dereferenceable(520) nocapture, i8* noundef nonnull noalias readonly align 8, i32 noundef, i32 noundef) #0
-declare void @nish.Regex.setBounds(%struct.Regex* noundef nonnull readonly align 8 dereferenceable(520) nocapture, i32 noundef, i32 noundef) #2
-declare noundef zeroext i1 @nish.Regex.vm(%struct.Regex* noundef nonnull align 8 dereferenceable(520) nocapture, i8* noundef nonnull noalias readonly align 8, i32 noundef, i32 noundef, i1 noundef zeroext) #0
-declare noundef zeroext i1 @nish.Regex.test(%struct.Regex* noundef nonnull align 8 dereferenceable(520) nocapture, i8* noundef nonnull noalias readonly align 8) #0
-declare noundef zeroext i1 @nish.Regex.exec(%struct.Regex* noundef nonnull align 8 dereferenceable(520) nocapture, i8* noundef nonnull noalias readonly align 8, i32 noundef, %struct.RegexMatch* noundef nonnull align 8 dereferenceable(24) nocapture) #0
-declare noundef align 8 %struct.RegexMatch* @nish.Regex.find(%struct.Regex* noundef nonnull align 8 dereferenceable(520) nocapture, i8* noundef nonnull noalias readonly align 8, i32 noundef) #0
-declare noundef nonnull align 8 dereferenceable(24) %struct.nish_array* @nish.Regex.findAll(%struct.Regex* noundef nonnull align 8 dereferenceable(520) nocapture, i8* noundef nonnull noalias readonly align 8) #0
-declare noundef i32 @nish.Regex.count(%struct.Regex* noundef nonnull align 8 dereferenceable(520) nocapture, i8* noundef nonnull noalias readonly align 8) #0
-declare noundef nonnull align 8 i8* @nish.Regex.replace(%struct.Regex* noundef nonnull align 8 dereferenceable(520) nocapture, i8* noundef nonnull noalias readonly align 8, i8* noundef nonnull noalias readonly align 8) #0
-declare noundef nonnull align 8 i8* @nish.Regex.replaceAll(%struct.Regex* noundef nonnull align 8 dereferenceable(520) nocapture, i8* noundef nonnull noalias readonly align 8, i8* noundef nonnull noalias readonly align 8) #0
-declare noundef nonnull align 8 i8* @nish.Regex.replaceMatches(%struct.Regex* noundef nonnull align 8 dereferenceable(520) nocapture, i8* noundef nonnull noalias readonly align 8, i8* noundef nonnull noalias readonly align 8, i1 noundef zeroext) #0
-declare noundef i32 @nish.Regex.groupSlots(%struct.Regex* noundef nonnull readonly align 8 dereferenceable(520) nocapture) #4
-declare noundef i32 @nish.Regex.slotOf(%struct.Regex* noundef nonnull readonly align 8 dereferenceable(520) nocapture, i32 noundef) #4
-declare noundef i32 @nish.Regex.pastEmpty(%struct.Regex* noundef nonnull readonly align 8 dereferenceable(520) nocapture, i8* noundef nonnull noalias readonly align 8, i32 noundef) #4
-declare noundef nonnull align 8 i8* @nish.Regex.namedText(%struct.Regex* noundef nonnull readonly align 8 dereferenceable(520) nocapture, i8* noundef nonnull noalias readonly align 8, i32 noundef, i8* noundef nonnull noalias readonly align 8 nocapture, i32 noundef, i32 noundef) #2
-declare noundef nonnull align 8 i8* @nish.Regex.slotText(%struct.Regex* noundef nonnull readonly align 8 dereferenceable(520) nocapture, i8* noundef nonnull noalias readonly align 8, i32 noundef, i32 noundef) #2
-declare void @nish.Regex.expand(%struct.Regex* noundef nonnull readonly align 8 dereferenceable(520) nocapture, i8* noundef nonnull noalias readonly align 8, i8* noundef nonnull noalias readonly align 8, i32 noundef, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) nocapture) #0
-declare noundef nonnull align 8 dereferenceable(24) %struct.nish_array* @nish.Regex.split(%struct.Regex* noundef nonnull align 8 dereferenceable(520) nocapture, i8* noundef nonnull noalias readonly align 8) #0
 declare void @nish.JsonRaw.constructor(%struct.JsonRaw* noundef nonnull noalias align 8 dereferenceable(16) nocapture) #2
 declare noundef nonnull align 8 i8* @nish.JsonRaw.text(%struct.JsonRaw* noundef nonnull readonly align 8 dereferenceable(16) nocapture) #0
 declare noundef zeroext i1 @nish.JsonRaw.setBytes(%struct.JsonRaw* noundef nonnull align 8 dereferenceable(16) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24), i32 noundef, i32 noundef) #0
-declare void @nish.RegexParser.constructor(%struct.RegexParser* noundef nonnull noalias align 8 dereferenceable(200) nocapture, i8* noundef nonnull noalias readonly align 8, i1 noundef zeroext, i1 noundef zeroext, i1 noundef zeroext) #2
-declare noundef i32 @nish.RegexParser.fail(%struct.RegexParser* noundef nonnull align 8 dereferenceable(200) nocapture, i8* noundef nonnull noalias readonly align 8, i32 noundef) #2
-declare void @nish.RegexParser.skip(%struct.RegexParser* noundef nonnull align 8 dereferenceable(200) nocapture, i32 noundef) #2
-declare noundef i32 @nish.RegexParser.ahead(%struct.RegexParser* noundef nonnull readonly align 8 dereferenceable(200) nocapture, i32 noundef) #4
-declare noundef i32 @nish.RegexParser.byteAt(%struct.RegexParser* noundef nonnull readonly align 8 dereferenceable(200) nocapture, i32 noundef) #4
-declare noundef i32 @nish.RegexParser.kindOf(%struct.RegexParser* noundef nonnull readonly align 8 dereferenceable(200) nocapture, i32 noundef) #4
-declare noundef i32 @nish.RegexParser.aOf(%struct.RegexParser* noundef nonnull readonly align 8 dereferenceable(200) nocapture, i32 noundef) #4
-declare noundef i32 @nish.RegexParser.bOf(%struct.RegexParser* noundef nonnull readonly align 8 dereferenceable(200) nocapture, i32 noundef) #4
-declare noundef i32 @nish.RegexParser.cOf(%struct.RegexParser* noundef nonnull readonly align 8 dereferenceable(200) nocapture, i32 noundef) #4
-declare noundef i32 @nish.RegexParser.dOf(%struct.RegexParser* noundef nonnull readonly align 8 dereferenceable(200) nocapture, i32 noundef) #4
-declare noundef i32 @nish.RegexParser.eOf(%struct.RegexParser* noundef nonnull readonly align 8 dereferenceable(200) nocapture, i32 noundef) #4
-declare noundef i32 @nish.RegexParser.kidOf(%struct.RegexParser* noundef nonnull readonly align 8 dereferenceable(200) nocapture, i32 noundef) #4
-declare noundef i32 @nish.RegexParser.nextOf(%struct.RegexParser* noundef nonnull readonly align 8 dereferenceable(200) nocapture, i32 noundef) #4
-declare void @nish.RegexParser.setKid(%struct.RegexParser* noundef nonnull readonly align 8 dereferenceable(200) nocapture, i32 noundef, i32 noundef) #2
-declare void @nish.RegexParser.setNext(%struct.RegexParser* noundef nonnull readonly align 8 dereferenceable(200) nocapture, i32 noundef, i32 noundef) #2
-declare void @nish.RegexParser.setRepeat(%struct.RegexParser* noundef nonnull readonly align 8 dereferenceable(200) nocapture, i32 noundef, i32 noundef, i32 noundef, i32 noundef) #2
-declare noundef i32 @nish.RegexParser.node(%struct.RegexParser* noundef nonnull readonly align 8 dereferenceable(200) nocapture, i32 noundef, i32 noundef, i32 noundef) #2
-declare noundef i32 @nish.RegexParser.charNode(%struct.RegexParser* noundef nonnull align 8 dereferenceable(200) nocapture, i32 noundef) #0
-declare noundef i32 @nish.RegexParser.tableNumber(%struct.RegexParser* noundef nonnull align 8 dereferenceable(200) nocapture, i8* noundef nonnull noalias readonly align 8 nocapture) #0
-declare noundef i32 @nish.RegexParser.foldSeek(%struct.RegexParser* noundef nonnull align 8 dereferenceable(200) nocapture, i32 noundef) #0
-declare noundef i32 @nish.RegexParser.foldStepOf(%struct.RegexParser* noundef nonnull align 8 dereferenceable(200) nocapture, i32 noundef) #0
-declare noundef i32 @nish.RegexParser.parseAlt(%struct.RegexParser* noundef nonnull align 8 dereferenceable(200) nocapture, i32 noundef) #0
-declare noundef i32 @nish.RegexParser.parseSeq(%struct.RegexParser* noundef nonnull align 8 dereferenceable(200) nocapture, i32 noundef) #0
-declare noundef i32 @nish.RegexParser.parseTerm(%struct.RegexParser* noundef nonnull align 8 dereferenceable(200) nocapture, i32 noundef) #0
-declare noundef zeroext i1 @nish.RegexParser.parseBraces(%struct.RegexParser* noundef nonnull align 8 dereferenceable(200) nocapture) #0
-declare noundef i32 @nish.RegexParser.decimal(%struct.RegexParser* noundef nonnull align 8 dereferenceable(200) nocapture, i32 noundef) #0
-declare noundef i32 @nish.RegexParser.parseAtom(%struct.RegexParser* noundef nonnull align 8 dereferenceable(200) nocapture, i32 noundef) #0
-declare noundef i32 @nish.RegexParser.parseGroup(%struct.RegexParser* noundef nonnull align 8 dereferenceable(200) nocapture, i32 noundef) #0
-declare noundef i32 @nish.RegexParser.parseEscape(%struct.RegexParser* noundef nonnull align 8 dereferenceable(200) nocapture) #0
-declare noundef i32 @nish.RegexParser.parseCharEscape(%struct.RegexParser* noundef nonnull align 8 dereferenceable(200) nocapture, i1 noundef zeroext) #0
-declare noundef i32 @nish.RegexParser.parseHex(%struct.RegexParser* noundef nonnull align 8 dereferenceable(200) nocapture, i32 noundef) #0
-declare noundef i32 @nish.RegexParser.parseUnicodeEscape(%struct.RegexParser* noundef nonnull align 8 dereferenceable(200) nocapture, i32 noundef) #0
-declare void @nish.RegexParser.addRange(%struct.RegexParser* noundef nonnull align 8 dereferenceable(200) nocapture, i32 noundef, i32 noundef) #2
-declare void @nish.RegexParser.addSet(%struct.RegexParser* noundef nonnull align 8 dereferenceable(200) nocapture, i32 noundef) #0
-declare void @nish.RegexParser.addProperty(%struct.RegexParser* noundef nonnull align 8 dereferenceable(200) nocapture, i32 noundef, i1 noundef zeroext) #0
-declare void @nish.RegexParser.countPropertyRanges(%struct.RegexParser* noundef nonnull align 8 dereferenceable(200) nocapture, i32 noundef, i32 noundef) #2
-declare noundef i32 @nish.RegexParser.parseClassAtom(%struct.RegexParser* noundef nonnull align 8 dereferenceable(200) nocapture) #0
-declare noundef i32 @nish.RegexParser.parseClass(%struct.RegexParser* noundef nonnull align 8 dereferenceable(200) nocapture) #0
-declare noundef i32 @nish.RegexParser.finishClass(%struct.RegexParser* noundef nonnull align 8 dereferenceable(200) nocapture, i1 noundef zeroext) #0
-declare noundef i32 @nish.RegexParser.storeRanges(%struct.RegexParser* noundef nonnull readonly align 8 dereferenceable(200) nocapture) #0
-declare void @nish.RegexParser.mergeSort(%struct.RegexParser* noundef nonnull readonly align 8 dereferenceable(200) nocapture, i32 noundef, i32 noundef) #0
-declare noundef zeroext i1 @nish.RegexParser.foldRanges(%struct.RegexParser* noundef nonnull align 8 dereferenceable(200) nocapture, i32 noundef, i32 noundef) #0
-declare noundef zeroext i1 @nish.RegexParser.rangesHave(%struct.RegexParser* noundef nonnull readonly align 8 dereferenceable(200) nocapture, i32 noundef, i32 noundef, i32 noundef) #3
-declare void @nish.RegexMatch.constructor(%struct.RegexMatch* noundef nonnull noalias align 8 dereferenceable(24) nocapture) #2
-declare noundef i32 @nish.RegexMatch.start(%struct.RegexMatch* noundef nonnull readonly align 8 dereferenceable(24) nocapture) #4
-declare noundef i32 @nish.RegexMatch.end(%struct.RegexMatch* noundef nonnull readonly align 8 dereferenceable(24) nocapture) #4
-declare noundef nonnull align 8 i8* @nish.RegexMatch.text(%struct.RegexMatch* noundef nonnull readonly align 8 dereferenceable(24) nocapture) #2
-declare noundef i32 @nish.RegexMatch.groupCount(%struct.RegexMatch* noundef nonnull readonly align 8 dereferenceable(24) nocapture) #4
-declare noundef zeroext i1 @nish.RegexMatch.matched(%struct.RegexMatch* noundef nonnull readonly align 8 dereferenceable(24) nocapture, i32 noundef) #4
-declare noundef i32 @nish.RegexMatch.slotOf(%struct.RegexMatch* noundef nonnull readonly align 8 dereferenceable(24) nocapture, i32 noundef, i1 noundef zeroext) #4
-declare noundef i32 @nish.RegexMatch.groupStart(%struct.RegexMatch* noundef nonnull readonly align 8 dereferenceable(24) nocapture, i32 noundef) #4
-declare noundef i32 @nish.RegexMatch.groupEnd(%struct.RegexMatch* noundef nonnull readonly align 8 dereferenceable(24) nocapture, i32 noundef) #4
-declare noundef nonnull align 8 i8* @nish.RegexMatch.group(%struct.RegexMatch* noundef nonnull readonly align 8 dereferenceable(24) nocapture, i32 noundef) #2
-declare noundef nonnull align 8 i8* @nish.RegexMatch.named(%struct.RegexMatch* noundef nonnull readonly align 8 dereferenceable(24) nocapture, i8* noundef nonnull noalias readonly align 8 nocapture) #2
-declare noalias noundef nonnull align 8 i8* @nish_arena_grow(i64 noundef) #6
+declare noalias noundef nonnull align 8 i8* @nish_arena_grow(i64 noundef) #5
 declare void @nish_free_arena() #2
 declare noundef i64 @nish_arena_mark() #2
 declare void @nish_arena_release(i64 noundef) #2
 declare noundef nonnull align 8 i8* @nish_arena_keep(i64 noundef, i8* noundef nonnull align 8) #2
 declare noalias noundef nonnull align 8 i8* @nish_str_concat(i8* noundef nonnull readonly align 8 nocapture, i8* noundef nonnull readonly align 8 nocapture) #0
-declare zeroext i1 @nish_str_eq(i8* noundef nonnull readonly align 8 nocapture, i8* noundef nonnull readonly align 8 nocapture) #7
+declare zeroext i1 @nish_str_eq(i8* noundef nonnull readonly align 8 nocapture, i8* noundef nonnull readonly align 8 nocapture) #6
 declare void @nish_print(i8* noundef nonnull readonly align 8 nocapture) #2
 declare noalias noundef nonnull align 8 i8* @nish_str_from_i32(i32 noundef) #2
 declare void @nish_array_grow(%struct.nish_array* noundef nonnull align 8 nocapture, i64 noundef) #2
-declare void @nish_panic(i8* noundef nonnull readonly align 8 nocapture) #8
+declare void @nish_panic(i8* noundef nonnull readonly align 8 nocapture) #7
 
 define internal void @nish.hash.seed() nounwind {
 entry:
@@ -440,7 +320,7 @@ done:
   ret void
 }
 
-define internal noalias noundef nonnull align 8 i8* @nish_alloc_struct(i64 noundef %size) #9 {
+define internal noalias noundef nonnull align 8 i8* @nish_alloc_struct(i64 noundef %size) #8 {
 entry:
   %size.p7 = add i64 %size, 7
   %size.aligned = and i64 %size.p7, -8
@@ -558,19 +438,11 @@ entry:
   %Ints.obj.8 = alloca %struct.Ints, align 8
   %Ints.obj.9 = alloca %struct.Ints, align 8
   %Ints.obj.10 = alloca %struct.Ints, align 8
-  %Floats.obj = alloca %struct.Floats, align 8
-  %Floats.obj.1 = alloca %struct.Floats, align 8
-  %Floats.obj.2 = alloca %struct.Floats, align 8
-  %Floats.obj.3 = alloca %struct.Floats, align 8
-  %Floats.obj.4 = alloca %struct.Floats, align 8
-  %Floats.obj.5 = alloca %struct.Floats, align 8
   %Levels.obj = alloca %struct.Levels, align 8
   %Levels.obj.1 = alloca %struct.Levels, align 8
   %Levels.obj.2 = alloca %struct.Levels, align 8
   %Ints.obj.11 = alloca %struct.Ints, align 8
   %Ints.obj.12 = alloca %struct.Ints, align 8
-  %Floats.obj.6 = alloca %struct.Floats, align 8
-  %Floats.obj.7 = alloca %struct.Floats, align 8
   %Ints.obj.13 = alloca %struct.Ints, align 8
   %evil.addr = alloca i8*, align 8
   %i.addr = alloca i32, align 4
@@ -707,463 +579,479 @@ entry:
   store i32 0, i32* %64, align 4, !tbaa !22
   %65 = call i8* @decode$$Ints(i8* bitcast ({ i64, [15 x i8] }* @.str.22 to i8*), %struct.Ints* %Ints.obj.10)
   call void @show(i8* bitcast ({ i64, [19 x i8] }* @.str.21 to i8*), i8* %65)
-  %66 = getelementptr inbounds %struct.Floats, %struct.Floats* %Floats.obj, i32 0, i32 0
-  store double 0x3FF0000000000000, double* %66, align 8, !tbaa !25
-  %67 = getelementptr inbounds %struct.Floats, %struct.Floats* %Floats.obj, i32 0, i32 1
-  store double 0x0000000000000000, double* %67, align 8, !tbaa !26
-  %68 = getelementptr inbounds %struct.Floats, %struct.Floats* %Floats.obj, i32 0, i32 2
-  store double 0x0000000000000000, double* %68, align 8, !tbaa !27
-  %69 = call i8* @decode$$Floats(i8* bitcast ({ i64, [29 x i8] }* @.str.24 to i8*), %struct.Floats* %Floats.obj)
-  call void @show(i8* bitcast ({ i64, [12 x i8] }* @.str.23 to i8*), i8* %69)
-  %70 = getelementptr inbounds %struct.Floats, %struct.Floats* %Floats.obj.1, i32 0, i32 0
-  store double 0x3FF0000000000000, double* %70, align 8, !tbaa !25
-  %71 = getelementptr inbounds %struct.Floats, %struct.Floats* %Floats.obj.1, i32 0, i32 1
-  store double 0x0000000000000000, double* %71, align 8, !tbaa !26
-  %72 = getelementptr inbounds %struct.Floats, %struct.Floats* %Floats.obj.1, i32 0, i32 2
-  store double 0x0000000000000000, double* %72, align 8, !tbaa !27
-  %73 = call i8* @decode$$Floats(i8* bitcast ({ i64, [13 x i8] }* @.str.26 to i8*), %struct.Floats* %Floats.obj.1)
-  call void @show(i8* bitcast ({ i64, [12 x i8] }* @.str.25 to i8*), i8* %73)
-  %74 = getelementptr inbounds %struct.Floats, %struct.Floats* %Floats.obj.2, i32 0, i32 0
+  %66 = call i8* @nish_alloc_struct(i64 24)
+  %67 = bitcast i8* %66 to %struct.Floats*
+  %68 = getelementptr inbounds %struct.Floats, %struct.Floats* %67, i32 0, i32 0
+  store double 0x3FF0000000000000, double* %68, align 8, !tbaa !25
+  %69 = getelementptr inbounds %struct.Floats, %struct.Floats* %67, i32 0, i32 1
+  store double 0x0000000000000000, double* %69, align 8, !tbaa !26
+  %70 = getelementptr inbounds %struct.Floats, %struct.Floats* %67, i32 0, i32 2
+  store double 0x0000000000000000, double* %70, align 8, !tbaa !27
+  %71 = call i8* @decode$$Floats(i8* bitcast ({ i64, [29 x i8] }* @.str.24 to i8*), %struct.Floats* %67)
+  call void @show(i8* bitcast ({ i64, [12 x i8] }* @.str.23 to i8*), i8* %71)
+  %72 = call i8* @nish_alloc_struct(i64 24)
+  %73 = bitcast i8* %72 to %struct.Floats*
+  %74 = getelementptr inbounds %struct.Floats, %struct.Floats* %73, i32 0, i32 0
   store double 0x3FF0000000000000, double* %74, align 8, !tbaa !25
-  %75 = getelementptr inbounds %struct.Floats, %struct.Floats* %Floats.obj.2, i32 0, i32 1
+  %75 = getelementptr inbounds %struct.Floats, %struct.Floats* %73, i32 0, i32 1
   store double 0x0000000000000000, double* %75, align 8, !tbaa !26
-  %76 = getelementptr inbounds %struct.Floats, %struct.Floats* %Floats.obj.2, i32 0, i32 2
+  %76 = getelementptr inbounds %struct.Floats, %struct.Floats* %73, i32 0, i32 2
   store double 0x0000000000000000, double* %76, align 8, !tbaa !27
-  %77 = call i8* @decode$$Floats(i8* bitcast ({ i64, [16 x i8] }* @.str.28 to i8*), %struct.Floats* %Floats.obj.2)
-  call void @show(i8* bitcast ({ i64, [12 x i8] }* @.str.27 to i8*), i8* %77)
-  %78 = getelementptr inbounds %struct.Floats, %struct.Floats* %Floats.obj.3, i32 0, i32 0
-  store double 0x3FF0000000000000, double* %78, align 8, !tbaa !25
-  %79 = getelementptr inbounds %struct.Floats, %struct.Floats* %Floats.obj.3, i32 0, i32 1
-  store double 0x0000000000000000, double* %79, align 8, !tbaa !26
-  %80 = getelementptr inbounds %struct.Floats, %struct.Floats* %Floats.obj.3, i32 0, i32 2
-  store double 0x0000000000000000, double* %80, align 8, !tbaa !27
-  %81 = call i8* @decode$$Floats(i8* bitcast ({ i64, [9 x i8] }* @.str.30 to i8*), %struct.Floats* %Floats.obj.3)
-  call void @show(i8* bitcast ({ i64, [21 x i8] }* @.str.29 to i8*), i8* %81)
-  %82 = getelementptr inbounds %struct.Floats, %struct.Floats* %Floats.obj.4, i32 0, i32 0
-  store double 0x3FF0000000000000, double* %82, align 8, !tbaa !25
-  %83 = getelementptr inbounds %struct.Floats, %struct.Floats* %Floats.obj.4, i32 0, i32 1
-  store double 0x0000000000000000, double* %83, align 8, !tbaa !26
-  %84 = getelementptr inbounds %struct.Floats, %struct.Floats* %Floats.obj.4, i32 0, i32 2
-  store double 0x0000000000000000, double* %84, align 8, !tbaa !27
-  %85 = call i8* @decode$$Floats(i8* bitcast ({ i64, [10 x i8] }* @.str.32 to i8*), %struct.Floats* %Floats.obj.4)
-  call void @show(i8* bitcast ({ i64, [21 x i8] }* @.str.31 to i8*), i8* %85)
-  %86 = getelementptr inbounds %struct.Floats, %struct.Floats* %Floats.obj.5, i32 0, i32 0
+  %77 = call i8* @decode$$Floats(i8* bitcast ({ i64, [13 x i8] }* @.str.26 to i8*), %struct.Floats* %73)
+  call void @show(i8* bitcast ({ i64, [12 x i8] }* @.str.25 to i8*), i8* %77)
+  %78 = call i8* @nish_alloc_struct(i64 24)
+  %79 = bitcast i8* %78 to %struct.Floats*
+  %80 = getelementptr inbounds %struct.Floats, %struct.Floats* %79, i32 0, i32 0
+  store double 0x3FF0000000000000, double* %80, align 8, !tbaa !25
+  %81 = getelementptr inbounds %struct.Floats, %struct.Floats* %79, i32 0, i32 1
+  store double 0x0000000000000000, double* %81, align 8, !tbaa !26
+  %82 = getelementptr inbounds %struct.Floats, %struct.Floats* %79, i32 0, i32 2
+  store double 0x0000000000000000, double* %82, align 8, !tbaa !27
+  %83 = call i8* @decode$$Floats(i8* bitcast ({ i64, [16 x i8] }* @.str.28 to i8*), %struct.Floats* %79)
+  call void @show(i8* bitcast ({ i64, [12 x i8] }* @.str.27 to i8*), i8* %83)
+  %84 = call i8* @nish_alloc_struct(i64 24)
+  %85 = bitcast i8* %84 to %struct.Floats*
+  %86 = getelementptr inbounds %struct.Floats, %struct.Floats* %85, i32 0, i32 0
   store double 0x3FF0000000000000, double* %86, align 8, !tbaa !25
-  %87 = getelementptr inbounds %struct.Floats, %struct.Floats* %Floats.obj.5, i32 0, i32 1
+  %87 = getelementptr inbounds %struct.Floats, %struct.Floats* %85, i32 0, i32 1
   store double 0x0000000000000000, double* %87, align 8, !tbaa !26
-  %88 = getelementptr inbounds %struct.Floats, %struct.Floats* %Floats.obj.5, i32 0, i32 2
+  %88 = getelementptr inbounds %struct.Floats, %struct.Floats* %85, i32 0, i32 2
   store double 0x0000000000000000, double* %88, align 8, !tbaa !27
-  %89 = call i8* @decode$$Floats(i8* bitcast ({ i64, [10 x i8] }* @.str.34 to i8*), %struct.Floats* %Floats.obj.5)
-  call void @show(i8* bitcast ({ i64, [15 x i8] }* @.str.33 to i8*), i8* %89)
-  %90 = call i8* @nish_alloc_struct(i64 8)
-  %91 = bitcast i8* %90 to %struct.Big*
-  call void @Big.constructor(%struct.Big* %91)
-  %92 = call i8* @decode$$Big(i8* bitcast ({ i64, [32 x i8] }* @.str.36 to i8*), %struct.Big* %91)
-  call void @show(i8* bitcast ({ i64, [16 x i8] }* @.str.35 to i8*), i8* %92)
-  %93 = call i8* @nish_alloc_struct(i64 8)
-  %94 = bitcast i8* %93 to %struct.Big*
-  call void @Big.constructor(%struct.Big* %94)
-  %95 = call i8* @decode$$Big(i8* bitcast ({ i64, [33 x i8] }* @.str.38 to i8*), %struct.Big* %94)
-  call void @show(i8* bitcast ({ i64, [26 x i8] }* @.str.37 to i8*), i8* %95)
-  %96 = call i8* @nish_alloc_struct(i64 8)
-  %97 = bitcast i8* %96 to %struct.Big*
-  call void @Big.constructor(%struct.Big* %97)
-  %98 = call i8* @decode$$Big(i8* bitcast ({ i64, [11 x i8] }* @.str.40 to i8*), %struct.Big* %97)
-  call void @show(i8* bitcast ({ i64, [19 x i8] }* @.str.39 to i8*), i8* %98)
-  %99 = call i8* @nish_alloc_struct(i64 8)
-  %100 = bitcast i8* %99 to %struct.Big*
-  call void @Big.constructor(%struct.Big* %100)
-  %101 = call i8* @decode$$Big(i8* bitcast ({ i64, [11 x i8] }* @.str.42 to i8*), %struct.Big* %100)
-  call void @show(i8* bitcast ({ i64, [29 x i8] }* @.str.41 to i8*), i8* %101)
-  %102 = call i8* @nish_alloc_struct(i64 48)
-  %103 = bitcast i8* %102 to %struct.Names*
-  %104 = getelementptr inbounds %struct.Names, %struct.Names* %103, i32 0, i32 0
-  store i8* bitcast ({ i64, [3 x i8] }* @.str.45 to i8*), i8** %104, align 8, !tbaa !30
-  %105 = getelementptr inbounds %struct.Names, %struct.Names* %103, i32 0, i32 1
-  store i8* bitcast ({ i64, [4 x i8] }* @.str.46 to i8*), i8** %105, align 8, !tbaa !31
-  %106 = getelementptr inbounds %struct.Names, %struct.Names* %103, i32 0, i32 2
-  store i8* bitcast ({ i64, [6 x i8] }* @.str.47 to i8*), i8** %106, align 8, !tbaa !32
-  %107 = getelementptr inbounds %struct.Names, %struct.Names* %103, i32 0, i32 3
-  store i8* bitcast ({ i64, [7 x i8] }* @.str.48 to i8*), i8** %107, align 8, !tbaa !33
-  %108 = getelementptr inbounds %struct.Names, %struct.Names* %103, i32 0, i32 4
-  store i8* bitcast ({ i64, [5 x i8] }* @.str.49 to i8*), i8** %108, align 8, !tbaa !34
-  %109 = getelementptr inbounds %struct.Names, %struct.Names* %103, i32 0, i32 5
-  store i8* null, i8** %109, align 8, !tbaa !35
-  %110 = call i8* @decode$$Names(i8* bitcast ({ i64, [97 x i8] }* @.str.44 to i8*), %struct.Names* %103)
-  call void @show(i8* bitcast ({ i64, [13 x i8] }* @.str.43 to i8*), i8* %110)
-  %111 = call i8* @nish_alloc_struct(i64 48)
-  %112 = bitcast i8* %111 to %struct.Names*
-  %113 = getelementptr inbounds %struct.Names, %struct.Names* %112, i32 0, i32 0
-  store i8* bitcast ({ i64, [3 x i8] }* @.str.45 to i8*), i8** %113, align 8, !tbaa !30
-  %114 = getelementptr inbounds %struct.Names, %struct.Names* %112, i32 0, i32 1
-  store i8* bitcast ({ i64, [4 x i8] }* @.str.46 to i8*), i8** %114, align 8, !tbaa !31
-  %115 = getelementptr inbounds %struct.Names, %struct.Names* %112, i32 0, i32 2
-  store i8* bitcast ({ i64, [6 x i8] }* @.str.47 to i8*), i8** %115, align 8, !tbaa !32
-  %116 = getelementptr inbounds %struct.Names, %struct.Names* %112, i32 0, i32 3
-  store i8* bitcast ({ i64, [7 x i8] }* @.str.48 to i8*), i8** %116, align 8, !tbaa !33
-  %117 = getelementptr inbounds %struct.Names, %struct.Names* %112, i32 0, i32 4
-  store i8* bitcast ({ i64, [5 x i8] }* @.str.49 to i8*), i8** %117, align 8, !tbaa !34
-  %118 = getelementptr inbounds %struct.Names, %struct.Names* %112, i32 0, i32 5
-  store i8* null, i8** %118, align 8, !tbaa !35
-  %119 = call i8* @decode$$Names(i8* bitcast ({ i64, [13 x i8] }* @.str.51 to i8*), %struct.Names* %112)
-  call void @show(i8* bitcast ({ i64, [10 x i8] }* @.str.50 to i8*), i8* %119)
-  %120 = call i8* @nish_alloc_struct(i64 48)
-  %121 = bitcast i8* %120 to %struct.Names*
-  %122 = getelementptr inbounds %struct.Names, %struct.Names* %121, i32 0, i32 0
-  store i8* bitcast ({ i64, [3 x i8] }* @.str.45 to i8*), i8** %122, align 8, !tbaa !30
-  %123 = getelementptr inbounds %struct.Names, %struct.Names* %121, i32 0, i32 1
-  store i8* bitcast ({ i64, [4 x i8] }* @.str.46 to i8*), i8** %123, align 8, !tbaa !31
-  %124 = getelementptr inbounds %struct.Names, %struct.Names* %121, i32 0, i32 2
-  store i8* bitcast ({ i64, [6 x i8] }* @.str.47 to i8*), i8** %124, align 8, !tbaa !32
-  %125 = getelementptr inbounds %struct.Names, %struct.Names* %121, i32 0, i32 3
-  store i8* bitcast ({ i64, [7 x i8] }* @.str.48 to i8*), i8** %125, align 8, !tbaa !33
-  %126 = getelementptr inbounds %struct.Names, %struct.Names* %121, i32 0, i32 4
-  store i8* bitcast ({ i64, [5 x i8] }* @.str.49 to i8*), i8** %126, align 8, !tbaa !34
-  %127 = getelementptr inbounds %struct.Names, %struct.Names* %121, i32 0, i32 5
-  store i8* null, i8** %127, align 8, !tbaa !35
-  %128 = call i8* @decode$$Names(i8* bitcast ({ i64, [17 x i8] }* @.str.53 to i8*), %struct.Names* %121)
-  call void @show(i8* bitcast ({ i64, [29 x i8] }* @.str.52 to i8*), i8* %128)
-  %129 = call i8* @nish_alloc_struct(i64 48)
-  %130 = bitcast i8* %129 to %struct.Names*
-  %131 = getelementptr inbounds %struct.Names, %struct.Names* %130, i32 0, i32 0
-  store i8* bitcast ({ i64, [3 x i8] }* @.str.45 to i8*), i8** %131, align 8, !tbaa !30
-  %132 = getelementptr inbounds %struct.Names, %struct.Names* %130, i32 0, i32 1
-  store i8* bitcast ({ i64, [4 x i8] }* @.str.46 to i8*), i8** %132, align 8, !tbaa !31
-  %133 = getelementptr inbounds %struct.Names, %struct.Names* %130, i32 0, i32 2
-  store i8* bitcast ({ i64, [6 x i8] }* @.str.47 to i8*), i8** %133, align 8, !tbaa !32
-  %134 = getelementptr inbounds %struct.Names, %struct.Names* %130, i32 0, i32 3
-  store i8* bitcast ({ i64, [7 x i8] }* @.str.48 to i8*), i8** %134, align 8, !tbaa !33
-  %135 = getelementptr inbounds %struct.Names, %struct.Names* %130, i32 0, i32 4
-  store i8* bitcast ({ i64, [5 x i8] }* @.str.49 to i8*), i8** %135, align 8, !tbaa !34
-  %136 = getelementptr inbounds %struct.Names, %struct.Names* %130, i32 0, i32 5
-  store i8* null, i8** %136, align 8, !tbaa !35
-  %137 = call i8* @decode$$Names(i8* bitcast ({ i64, [16 x i8] }* @.str.55 to i8*), %struct.Names* %130)
-  call void @show(i8* bitcast ({ i64, [8 x i8] }* @.str.54 to i8*), i8* %137)
-  %138 = call i8* @nish_alloc_struct(i64 48)
-  %139 = bitcast i8* %138 to %struct.Names*
-  %140 = getelementptr inbounds %struct.Names, %struct.Names* %139, i32 0, i32 0
-  store i8* bitcast ({ i64, [3 x i8] }* @.str.45 to i8*), i8** %140, align 8, !tbaa !30
-  %141 = getelementptr inbounds %struct.Names, %struct.Names* %139, i32 0, i32 1
-  store i8* bitcast ({ i64, [4 x i8] }* @.str.46 to i8*), i8** %141, align 8, !tbaa !31
-  %142 = getelementptr inbounds %struct.Names, %struct.Names* %139, i32 0, i32 2
-  store i8* bitcast ({ i64, [6 x i8] }* @.str.47 to i8*), i8** %142, align 8, !tbaa !32
-  %143 = getelementptr inbounds %struct.Names, %struct.Names* %139, i32 0, i32 3
-  store i8* bitcast ({ i64, [7 x i8] }* @.str.48 to i8*), i8** %143, align 8, !tbaa !33
-  %144 = getelementptr inbounds %struct.Names, %struct.Names* %139, i32 0, i32 4
-  store i8* bitcast ({ i64, [5 x i8] }* @.str.49 to i8*), i8** %144, align 8, !tbaa !34
-  %145 = getelementptr inbounds %struct.Names, %struct.Names* %139, i32 0, i32 5
-  store i8* null, i8** %145, align 8, !tbaa !35
-  %146 = call i8* @decode$$Names(i8* bitcast ({ i64, [22 x i8] }* @.str.57 to i8*), %struct.Names* %139)
-  call void @show(i8* bitcast ({ i64, [7 x i8] }* @.str.56 to i8*), i8* %146)
-  %147 = call i8* @nish_alloc_struct(i64 48)
-  %148 = bitcast i8* %147 to %struct.Names*
-  %149 = getelementptr inbounds %struct.Names, %struct.Names* %148, i32 0, i32 0
-  store i8* bitcast ({ i64, [3 x i8] }* @.str.45 to i8*), i8** %149, align 8, !tbaa !30
-  %150 = getelementptr inbounds %struct.Names, %struct.Names* %148, i32 0, i32 1
-  store i8* bitcast ({ i64, [4 x i8] }* @.str.46 to i8*), i8** %150, align 8, !tbaa !31
-  %151 = getelementptr inbounds %struct.Names, %struct.Names* %148, i32 0, i32 2
-  store i8* bitcast ({ i64, [6 x i8] }* @.str.47 to i8*), i8** %151, align 8, !tbaa !32
-  %152 = getelementptr inbounds %struct.Names, %struct.Names* %148, i32 0, i32 3
-  store i8* bitcast ({ i64, [7 x i8] }* @.str.48 to i8*), i8** %152, align 8, !tbaa !33
-  %153 = getelementptr inbounds %struct.Names, %struct.Names* %148, i32 0, i32 4
-  store i8* bitcast ({ i64, [5 x i8] }* @.str.49 to i8*), i8** %153, align 8, !tbaa !34
-  %154 = getelementptr inbounds %struct.Names, %struct.Names* %148, i32 0, i32 5
-  store i8* null, i8** %154, align 8, !tbaa !35
-  %155 = call i8* @decode$$Names(i8* bitcast ({ i64, [17 x i8] }* @.str.59 to i8*), %struct.Names* %148)
-  call void @show(i8* bitcast ({ i64, [5 x i8] }* @.str.58 to i8*), i8* %155)
-  %156 = call i8* @nish_alloc_struct(i64 48)
-  %157 = bitcast i8* %156 to %struct.Names*
-  %158 = getelementptr inbounds %struct.Names, %struct.Names* %157, i32 0, i32 0
-  store i8* bitcast ({ i64, [3 x i8] }* @.str.45 to i8*), i8** %158, align 8, !tbaa !30
-  %159 = getelementptr inbounds %struct.Names, %struct.Names* %157, i32 0, i32 1
-  store i8* bitcast ({ i64, [4 x i8] }* @.str.46 to i8*), i8** %159, align 8, !tbaa !31
-  %160 = getelementptr inbounds %struct.Names, %struct.Names* %157, i32 0, i32 2
-  store i8* bitcast ({ i64, [6 x i8] }* @.str.47 to i8*), i8** %160, align 8, !tbaa !32
-  %161 = getelementptr inbounds %struct.Names, %struct.Names* %157, i32 0, i32 3
-  store i8* bitcast ({ i64, [7 x i8] }* @.str.48 to i8*), i8** %161, align 8, !tbaa !33
-  %162 = getelementptr inbounds %struct.Names, %struct.Names* %157, i32 0, i32 4
-  store i8* bitcast ({ i64, [5 x i8] }* @.str.49 to i8*), i8** %162, align 8, !tbaa !34
-  %163 = getelementptr inbounds %struct.Names, %struct.Names* %157, i32 0, i32 5
-  store i8* null, i8** %163, align 8, !tbaa !35
-  %164 = call i8* @decode$$Names(i8* bitcast ({ i64, [17 x i8] }* @.str.61 to i8*), %struct.Names* %157)
-  call void @show(i8* bitcast ({ i64, [6 x i8] }* @.str.60 to i8*), i8* %164)
-  %165 = call i8* @nish_alloc_struct(i64 48)
-  %166 = bitcast i8* %165 to %struct.Names*
-  %167 = getelementptr inbounds %struct.Names, %struct.Names* %166, i32 0, i32 0
-  store i8* bitcast ({ i64, [3 x i8] }* @.str.45 to i8*), i8** %167, align 8, !tbaa !30
-  %168 = getelementptr inbounds %struct.Names, %struct.Names* %166, i32 0, i32 1
-  store i8* bitcast ({ i64, [4 x i8] }* @.str.46 to i8*), i8** %168, align 8, !tbaa !31
-  %169 = getelementptr inbounds %struct.Names, %struct.Names* %166, i32 0, i32 2
-  store i8* bitcast ({ i64, [6 x i8] }* @.str.47 to i8*), i8** %169, align 8, !tbaa !32
-  %170 = getelementptr inbounds %struct.Names, %struct.Names* %166, i32 0, i32 3
-  store i8* bitcast ({ i64, [7 x i8] }* @.str.48 to i8*), i8** %170, align 8, !tbaa !33
-  %171 = getelementptr inbounds %struct.Names, %struct.Names* %166, i32 0, i32 4
-  store i8* bitcast ({ i64, [5 x i8] }* @.str.49 to i8*), i8** %171, align 8, !tbaa !34
-  %172 = getelementptr inbounds %struct.Names, %struct.Names* %166, i32 0, i32 5
-  store i8* null, i8** %172, align 8, !tbaa !35
-  %173 = call i8* @decode$$Names(i8* bitcast ({ i64, [16 x i8] }* @.str.63 to i8*), %struct.Names* %166)
-  call void @show(i8* bitcast ({ i64, [28 x i8] }* @.str.62 to i8*), i8* %173)
-  %174 = getelementptr inbounds %struct.Levels, %struct.Levels* %Levels.obj, i32 0, i32 0
-  store i32 1, i32* %174, align 4, !tbaa !37
-  %175 = getelementptr inbounds %struct.Levels, %struct.Levels* %Levels.obj, i32 0, i32 1
-  store i64 2, i64* %175, align 8, !tbaa !38
-  %176 = call i8* @decode$$Levels(i8* bitcast ({ i64, [25 x i8] }* @.str.65 to i8*), %struct.Levels* %Levels.obj)
-  call void @show(i8* bitcast ({ i64, [18 x i8] }* @.str.64 to i8*), i8* %176)
-  %177 = getelementptr inbounds %struct.Levels, %struct.Levels* %Levels.obj.1, i32 0, i32 0
-  store i32 1, i32* %177, align 4, !tbaa !37
-  %178 = getelementptr inbounds %struct.Levels, %struct.Levels* %Levels.obj.1, i32 0, i32 1
-  store i64 2, i64* %178, align 8, !tbaa !38
-  %179 = call i8* @decode$$Levels(i8* bitcast ({ i64, [12 x i8] }* @.str.67 to i8*), %struct.Levels* %Levels.obj.1)
-  call void @show(i8* bitcast ({ i64, [13 x i8] }* @.str.66 to i8*), i8* %179)
-  %180 = getelementptr inbounds %struct.Levels, %struct.Levels* %Levels.obj.2, i32 0, i32 0
-  store i32 1, i32* %180, align 4, !tbaa !37
-  %181 = getelementptr inbounds %struct.Levels, %struct.Levels* %Levels.obj.2, i32 0, i32 1
-  store i64 2, i64* %181, align 8, !tbaa !38
-  %182 = call i8* @decode$$Levels(i8* bitcast ({ i64, [14 x i8] }* @.str.69 to i8*), %struct.Levels* %Levels.obj.2)
-  call void @show(i8* bitcast ({ i64, [14 x i8] }* @.str.68 to i8*), i8* %182)
-  %183 = call i8* @nish_alloc_struct(i64 40)
-  %184 = bitcast i8* %183 to %struct.Lists*
-  call void @Lists.constructor(%struct.Lists* %184)
-  %185 = call i8* @decode$$Lists(i8* bitcast ({ i64, [101 x i8] }* @.str.71 to i8*), %struct.Lists* %184)
-  call void @show(i8* bitcast ({ i64, [11 x i8] }* @.str.70 to i8*), i8* %185)
-  %186 = call i8* @nish_alloc_struct(i64 40)
-  %187 = bitcast i8* %186 to %struct.Lists*
-  call void @Lists.constructor(%struct.Lists* %187)
-  %188 = call i8* @decode$$Lists(i8* bitcast ({ i64, [12 x i8] }* @.str.73 to i8*), %struct.Lists* %187)
-  call void @show(i8* bitcast ({ i64, [9 x i8] }* @.str.72 to i8*), i8* %188)
-  %189 = call i8* @nish_alloc_struct(i64 40)
-  %190 = bitcast i8* %189 to %struct.Lists*
-  call void @Lists.constructor(%struct.Lists* %190)
-  %191 = call i8* @decode$$Lists(i8* bitcast ({ i64, [27 x i8] }* @.str.75 to i8*), %struct.Lists* %190)
-  call void @show(i8* bitcast ({ i64, [9 x i8] }* @.str.74 to i8*), i8* %191)
-  %192 = call i8* @nish_alloc_struct(i64 40)
-  %193 = bitcast i8* %192 to %struct.Lists*
-  call void @Lists.constructor(%struct.Lists* %193)
-  %194 = call i8* @decode$$Lists(i8* bitcast ({ i64, [23 x i8] }* @.str.77 to i8*), %struct.Lists* %193)
-  call void @show(i8* bitcast ({ i64, [20 x i8] }* @.str.76 to i8*), i8* %194)
+  %89 = call i8* @decode$$Floats(i8* bitcast ({ i64, [9 x i8] }* @.str.30 to i8*), %struct.Floats* %85)
+  call void @show(i8* bitcast ({ i64, [21 x i8] }* @.str.29 to i8*), i8* %89)
+  %90 = call i8* @nish_alloc_struct(i64 24)
+  %91 = bitcast i8* %90 to %struct.Floats*
+  %92 = getelementptr inbounds %struct.Floats, %struct.Floats* %91, i32 0, i32 0
+  store double 0x3FF0000000000000, double* %92, align 8, !tbaa !25
+  %93 = getelementptr inbounds %struct.Floats, %struct.Floats* %91, i32 0, i32 1
+  store double 0x0000000000000000, double* %93, align 8, !tbaa !26
+  %94 = getelementptr inbounds %struct.Floats, %struct.Floats* %91, i32 0, i32 2
+  store double 0x0000000000000000, double* %94, align 8, !tbaa !27
+  %95 = call i8* @decode$$Floats(i8* bitcast ({ i64, [10 x i8] }* @.str.32 to i8*), %struct.Floats* %91)
+  call void @show(i8* bitcast ({ i64, [21 x i8] }* @.str.31 to i8*), i8* %95)
+  %96 = call i8* @nish_alloc_struct(i64 24)
+  %97 = bitcast i8* %96 to %struct.Floats*
+  %98 = getelementptr inbounds %struct.Floats, %struct.Floats* %97, i32 0, i32 0
+  store double 0x3FF0000000000000, double* %98, align 8, !tbaa !25
+  %99 = getelementptr inbounds %struct.Floats, %struct.Floats* %97, i32 0, i32 1
+  store double 0x0000000000000000, double* %99, align 8, !tbaa !26
+  %100 = getelementptr inbounds %struct.Floats, %struct.Floats* %97, i32 0, i32 2
+  store double 0x0000000000000000, double* %100, align 8, !tbaa !27
+  %101 = call i8* @decode$$Floats(i8* bitcast ({ i64, [10 x i8] }* @.str.34 to i8*), %struct.Floats* %97)
+  call void @show(i8* bitcast ({ i64, [15 x i8] }* @.str.33 to i8*), i8* %101)
+  %102 = call i8* @nish_alloc_struct(i64 8)
+  %103 = bitcast i8* %102 to %struct.Big*
+  call void @Big.constructor(%struct.Big* %103)
+  %104 = call i8* @decode$$Big(i8* bitcast ({ i64, [32 x i8] }* @.str.36 to i8*), %struct.Big* %103)
+  call void @show(i8* bitcast ({ i64, [16 x i8] }* @.str.35 to i8*), i8* %104)
+  %105 = call i8* @nish_alloc_struct(i64 8)
+  %106 = bitcast i8* %105 to %struct.Big*
+  call void @Big.constructor(%struct.Big* %106)
+  %107 = call i8* @decode$$Big(i8* bitcast ({ i64, [33 x i8] }* @.str.38 to i8*), %struct.Big* %106)
+  call void @show(i8* bitcast ({ i64, [26 x i8] }* @.str.37 to i8*), i8* %107)
+  %108 = call i8* @nish_alloc_struct(i64 8)
+  %109 = bitcast i8* %108 to %struct.Big*
+  call void @Big.constructor(%struct.Big* %109)
+  %110 = call i8* @decode$$Big(i8* bitcast ({ i64, [11 x i8] }* @.str.40 to i8*), %struct.Big* %109)
+  call void @show(i8* bitcast ({ i64, [19 x i8] }* @.str.39 to i8*), i8* %110)
+  %111 = call i8* @nish_alloc_struct(i64 8)
+  %112 = bitcast i8* %111 to %struct.Big*
+  call void @Big.constructor(%struct.Big* %112)
+  %113 = call i8* @decode$$Big(i8* bitcast ({ i64, [11 x i8] }* @.str.42 to i8*), %struct.Big* %112)
+  call void @show(i8* bitcast ({ i64, [29 x i8] }* @.str.41 to i8*), i8* %113)
+  %114 = call i8* @nish_alloc_struct(i64 48)
+  %115 = bitcast i8* %114 to %struct.Names*
+  %116 = getelementptr inbounds %struct.Names, %struct.Names* %115, i32 0, i32 0
+  store i8* bitcast ({ i64, [3 x i8] }* @.str.45 to i8*), i8** %116, align 8, !tbaa !30
+  %117 = getelementptr inbounds %struct.Names, %struct.Names* %115, i32 0, i32 1
+  store i8* bitcast ({ i64, [4 x i8] }* @.str.46 to i8*), i8** %117, align 8, !tbaa !31
+  %118 = getelementptr inbounds %struct.Names, %struct.Names* %115, i32 0, i32 2
+  store i8* bitcast ({ i64, [6 x i8] }* @.str.47 to i8*), i8** %118, align 8, !tbaa !32
+  %119 = getelementptr inbounds %struct.Names, %struct.Names* %115, i32 0, i32 3
+  store i8* bitcast ({ i64, [7 x i8] }* @.str.48 to i8*), i8** %119, align 8, !tbaa !33
+  %120 = getelementptr inbounds %struct.Names, %struct.Names* %115, i32 0, i32 4
+  store i8* bitcast ({ i64, [5 x i8] }* @.str.49 to i8*), i8** %120, align 8, !tbaa !34
+  %121 = getelementptr inbounds %struct.Names, %struct.Names* %115, i32 0, i32 5
+  store i8* null, i8** %121, align 8, !tbaa !35
+  %122 = call i8* @decode$$Names(i8* bitcast ({ i64, [97 x i8] }* @.str.44 to i8*), %struct.Names* %115)
+  call void @show(i8* bitcast ({ i64, [13 x i8] }* @.str.43 to i8*), i8* %122)
+  %123 = call i8* @nish_alloc_struct(i64 48)
+  %124 = bitcast i8* %123 to %struct.Names*
+  %125 = getelementptr inbounds %struct.Names, %struct.Names* %124, i32 0, i32 0
+  store i8* bitcast ({ i64, [3 x i8] }* @.str.45 to i8*), i8** %125, align 8, !tbaa !30
+  %126 = getelementptr inbounds %struct.Names, %struct.Names* %124, i32 0, i32 1
+  store i8* bitcast ({ i64, [4 x i8] }* @.str.46 to i8*), i8** %126, align 8, !tbaa !31
+  %127 = getelementptr inbounds %struct.Names, %struct.Names* %124, i32 0, i32 2
+  store i8* bitcast ({ i64, [6 x i8] }* @.str.47 to i8*), i8** %127, align 8, !tbaa !32
+  %128 = getelementptr inbounds %struct.Names, %struct.Names* %124, i32 0, i32 3
+  store i8* bitcast ({ i64, [7 x i8] }* @.str.48 to i8*), i8** %128, align 8, !tbaa !33
+  %129 = getelementptr inbounds %struct.Names, %struct.Names* %124, i32 0, i32 4
+  store i8* bitcast ({ i64, [5 x i8] }* @.str.49 to i8*), i8** %129, align 8, !tbaa !34
+  %130 = getelementptr inbounds %struct.Names, %struct.Names* %124, i32 0, i32 5
+  store i8* null, i8** %130, align 8, !tbaa !35
+  %131 = call i8* @decode$$Names(i8* bitcast ({ i64, [13 x i8] }* @.str.51 to i8*), %struct.Names* %124)
+  call void @show(i8* bitcast ({ i64, [10 x i8] }* @.str.50 to i8*), i8* %131)
+  %132 = call i8* @nish_alloc_struct(i64 48)
+  %133 = bitcast i8* %132 to %struct.Names*
+  %134 = getelementptr inbounds %struct.Names, %struct.Names* %133, i32 0, i32 0
+  store i8* bitcast ({ i64, [3 x i8] }* @.str.45 to i8*), i8** %134, align 8, !tbaa !30
+  %135 = getelementptr inbounds %struct.Names, %struct.Names* %133, i32 0, i32 1
+  store i8* bitcast ({ i64, [4 x i8] }* @.str.46 to i8*), i8** %135, align 8, !tbaa !31
+  %136 = getelementptr inbounds %struct.Names, %struct.Names* %133, i32 0, i32 2
+  store i8* bitcast ({ i64, [6 x i8] }* @.str.47 to i8*), i8** %136, align 8, !tbaa !32
+  %137 = getelementptr inbounds %struct.Names, %struct.Names* %133, i32 0, i32 3
+  store i8* bitcast ({ i64, [7 x i8] }* @.str.48 to i8*), i8** %137, align 8, !tbaa !33
+  %138 = getelementptr inbounds %struct.Names, %struct.Names* %133, i32 0, i32 4
+  store i8* bitcast ({ i64, [5 x i8] }* @.str.49 to i8*), i8** %138, align 8, !tbaa !34
+  %139 = getelementptr inbounds %struct.Names, %struct.Names* %133, i32 0, i32 5
+  store i8* null, i8** %139, align 8, !tbaa !35
+  %140 = call i8* @decode$$Names(i8* bitcast ({ i64, [17 x i8] }* @.str.53 to i8*), %struct.Names* %133)
+  call void @show(i8* bitcast ({ i64, [29 x i8] }* @.str.52 to i8*), i8* %140)
+  %141 = call i8* @nish_alloc_struct(i64 48)
+  %142 = bitcast i8* %141 to %struct.Names*
+  %143 = getelementptr inbounds %struct.Names, %struct.Names* %142, i32 0, i32 0
+  store i8* bitcast ({ i64, [3 x i8] }* @.str.45 to i8*), i8** %143, align 8, !tbaa !30
+  %144 = getelementptr inbounds %struct.Names, %struct.Names* %142, i32 0, i32 1
+  store i8* bitcast ({ i64, [4 x i8] }* @.str.46 to i8*), i8** %144, align 8, !tbaa !31
+  %145 = getelementptr inbounds %struct.Names, %struct.Names* %142, i32 0, i32 2
+  store i8* bitcast ({ i64, [6 x i8] }* @.str.47 to i8*), i8** %145, align 8, !tbaa !32
+  %146 = getelementptr inbounds %struct.Names, %struct.Names* %142, i32 0, i32 3
+  store i8* bitcast ({ i64, [7 x i8] }* @.str.48 to i8*), i8** %146, align 8, !tbaa !33
+  %147 = getelementptr inbounds %struct.Names, %struct.Names* %142, i32 0, i32 4
+  store i8* bitcast ({ i64, [5 x i8] }* @.str.49 to i8*), i8** %147, align 8, !tbaa !34
+  %148 = getelementptr inbounds %struct.Names, %struct.Names* %142, i32 0, i32 5
+  store i8* null, i8** %148, align 8, !tbaa !35
+  %149 = call i8* @decode$$Names(i8* bitcast ({ i64, [16 x i8] }* @.str.55 to i8*), %struct.Names* %142)
+  call void @show(i8* bitcast ({ i64, [8 x i8] }* @.str.54 to i8*), i8* %149)
+  %150 = call i8* @nish_alloc_struct(i64 48)
+  %151 = bitcast i8* %150 to %struct.Names*
+  %152 = getelementptr inbounds %struct.Names, %struct.Names* %151, i32 0, i32 0
+  store i8* bitcast ({ i64, [3 x i8] }* @.str.45 to i8*), i8** %152, align 8, !tbaa !30
+  %153 = getelementptr inbounds %struct.Names, %struct.Names* %151, i32 0, i32 1
+  store i8* bitcast ({ i64, [4 x i8] }* @.str.46 to i8*), i8** %153, align 8, !tbaa !31
+  %154 = getelementptr inbounds %struct.Names, %struct.Names* %151, i32 0, i32 2
+  store i8* bitcast ({ i64, [6 x i8] }* @.str.47 to i8*), i8** %154, align 8, !tbaa !32
+  %155 = getelementptr inbounds %struct.Names, %struct.Names* %151, i32 0, i32 3
+  store i8* bitcast ({ i64, [7 x i8] }* @.str.48 to i8*), i8** %155, align 8, !tbaa !33
+  %156 = getelementptr inbounds %struct.Names, %struct.Names* %151, i32 0, i32 4
+  store i8* bitcast ({ i64, [5 x i8] }* @.str.49 to i8*), i8** %156, align 8, !tbaa !34
+  %157 = getelementptr inbounds %struct.Names, %struct.Names* %151, i32 0, i32 5
+  store i8* null, i8** %157, align 8, !tbaa !35
+  %158 = call i8* @decode$$Names(i8* bitcast ({ i64, [22 x i8] }* @.str.57 to i8*), %struct.Names* %151)
+  call void @show(i8* bitcast ({ i64, [7 x i8] }* @.str.56 to i8*), i8* %158)
+  %159 = call i8* @nish_alloc_struct(i64 48)
+  %160 = bitcast i8* %159 to %struct.Names*
+  %161 = getelementptr inbounds %struct.Names, %struct.Names* %160, i32 0, i32 0
+  store i8* bitcast ({ i64, [3 x i8] }* @.str.45 to i8*), i8** %161, align 8, !tbaa !30
+  %162 = getelementptr inbounds %struct.Names, %struct.Names* %160, i32 0, i32 1
+  store i8* bitcast ({ i64, [4 x i8] }* @.str.46 to i8*), i8** %162, align 8, !tbaa !31
+  %163 = getelementptr inbounds %struct.Names, %struct.Names* %160, i32 0, i32 2
+  store i8* bitcast ({ i64, [6 x i8] }* @.str.47 to i8*), i8** %163, align 8, !tbaa !32
+  %164 = getelementptr inbounds %struct.Names, %struct.Names* %160, i32 0, i32 3
+  store i8* bitcast ({ i64, [7 x i8] }* @.str.48 to i8*), i8** %164, align 8, !tbaa !33
+  %165 = getelementptr inbounds %struct.Names, %struct.Names* %160, i32 0, i32 4
+  store i8* bitcast ({ i64, [5 x i8] }* @.str.49 to i8*), i8** %165, align 8, !tbaa !34
+  %166 = getelementptr inbounds %struct.Names, %struct.Names* %160, i32 0, i32 5
+  store i8* null, i8** %166, align 8, !tbaa !35
+  %167 = call i8* @decode$$Names(i8* bitcast ({ i64, [17 x i8] }* @.str.59 to i8*), %struct.Names* %160)
+  call void @show(i8* bitcast ({ i64, [5 x i8] }* @.str.58 to i8*), i8* %167)
+  %168 = call i8* @nish_alloc_struct(i64 48)
+  %169 = bitcast i8* %168 to %struct.Names*
+  %170 = getelementptr inbounds %struct.Names, %struct.Names* %169, i32 0, i32 0
+  store i8* bitcast ({ i64, [3 x i8] }* @.str.45 to i8*), i8** %170, align 8, !tbaa !30
+  %171 = getelementptr inbounds %struct.Names, %struct.Names* %169, i32 0, i32 1
+  store i8* bitcast ({ i64, [4 x i8] }* @.str.46 to i8*), i8** %171, align 8, !tbaa !31
+  %172 = getelementptr inbounds %struct.Names, %struct.Names* %169, i32 0, i32 2
+  store i8* bitcast ({ i64, [6 x i8] }* @.str.47 to i8*), i8** %172, align 8, !tbaa !32
+  %173 = getelementptr inbounds %struct.Names, %struct.Names* %169, i32 0, i32 3
+  store i8* bitcast ({ i64, [7 x i8] }* @.str.48 to i8*), i8** %173, align 8, !tbaa !33
+  %174 = getelementptr inbounds %struct.Names, %struct.Names* %169, i32 0, i32 4
+  store i8* bitcast ({ i64, [5 x i8] }* @.str.49 to i8*), i8** %174, align 8, !tbaa !34
+  %175 = getelementptr inbounds %struct.Names, %struct.Names* %169, i32 0, i32 5
+  store i8* null, i8** %175, align 8, !tbaa !35
+  %176 = call i8* @decode$$Names(i8* bitcast ({ i64, [17 x i8] }* @.str.61 to i8*), %struct.Names* %169)
+  call void @show(i8* bitcast ({ i64, [6 x i8] }* @.str.60 to i8*), i8* %176)
+  %177 = call i8* @nish_alloc_struct(i64 48)
+  %178 = bitcast i8* %177 to %struct.Names*
+  %179 = getelementptr inbounds %struct.Names, %struct.Names* %178, i32 0, i32 0
+  store i8* bitcast ({ i64, [3 x i8] }* @.str.45 to i8*), i8** %179, align 8, !tbaa !30
+  %180 = getelementptr inbounds %struct.Names, %struct.Names* %178, i32 0, i32 1
+  store i8* bitcast ({ i64, [4 x i8] }* @.str.46 to i8*), i8** %180, align 8, !tbaa !31
+  %181 = getelementptr inbounds %struct.Names, %struct.Names* %178, i32 0, i32 2
+  store i8* bitcast ({ i64, [6 x i8] }* @.str.47 to i8*), i8** %181, align 8, !tbaa !32
+  %182 = getelementptr inbounds %struct.Names, %struct.Names* %178, i32 0, i32 3
+  store i8* bitcast ({ i64, [7 x i8] }* @.str.48 to i8*), i8** %182, align 8, !tbaa !33
+  %183 = getelementptr inbounds %struct.Names, %struct.Names* %178, i32 0, i32 4
+  store i8* bitcast ({ i64, [5 x i8] }* @.str.49 to i8*), i8** %183, align 8, !tbaa !34
+  %184 = getelementptr inbounds %struct.Names, %struct.Names* %178, i32 0, i32 5
+  store i8* null, i8** %184, align 8, !tbaa !35
+  %185 = call i8* @decode$$Names(i8* bitcast ({ i64, [16 x i8] }* @.str.63 to i8*), %struct.Names* %178)
+  call void @show(i8* bitcast ({ i64, [28 x i8] }* @.str.62 to i8*), i8* %185)
+  %186 = getelementptr inbounds %struct.Levels, %struct.Levels* %Levels.obj, i32 0, i32 0
+  store i32 1, i32* %186, align 4, !tbaa !37
+  %187 = getelementptr inbounds %struct.Levels, %struct.Levels* %Levels.obj, i32 0, i32 1
+  store i64 2, i64* %187, align 8, !tbaa !38
+  %188 = call i8* @decode$$Levels(i8* bitcast ({ i64, [25 x i8] }* @.str.65 to i8*), %struct.Levels* %Levels.obj)
+  call void @show(i8* bitcast ({ i64, [18 x i8] }* @.str.64 to i8*), i8* %188)
+  %189 = getelementptr inbounds %struct.Levels, %struct.Levels* %Levels.obj.1, i32 0, i32 0
+  store i32 1, i32* %189, align 4, !tbaa !37
+  %190 = getelementptr inbounds %struct.Levels, %struct.Levels* %Levels.obj.1, i32 0, i32 1
+  store i64 2, i64* %190, align 8, !tbaa !38
+  %191 = call i8* @decode$$Levels(i8* bitcast ({ i64, [12 x i8] }* @.str.67 to i8*), %struct.Levels* %Levels.obj.1)
+  call void @show(i8* bitcast ({ i64, [13 x i8] }* @.str.66 to i8*), i8* %191)
+  %192 = getelementptr inbounds %struct.Levels, %struct.Levels* %Levels.obj.2, i32 0, i32 0
+  store i32 1, i32* %192, align 4, !tbaa !37
+  %193 = getelementptr inbounds %struct.Levels, %struct.Levels* %Levels.obj.2, i32 0, i32 1
+  store i64 2, i64* %193, align 8, !tbaa !38
+  %194 = call i8* @decode$$Levels(i8* bitcast ({ i64, [14 x i8] }* @.str.69 to i8*), %struct.Levels* %Levels.obj.2)
+  call void @show(i8* bitcast ({ i64, [14 x i8] }* @.str.68 to i8*), i8* %194)
   %195 = call i8* @nish_alloc_struct(i64 40)
   %196 = bitcast i8* %195 to %struct.Lists*
   call void @Lists.constructor(%struct.Lists* %196)
-  %197 = call i8* @decode$$Lists(i8* bitcast ({ i64, [17 x i8] }* @.str.79 to i8*), %struct.Lists* %196)
-  call void @show(i8* bitcast ({ i64, [16 x i8] }* @.str.78 to i8*), i8* %197)
+  %197 = call i8* @decode$$Lists(i8* bitcast ({ i64, [101 x i8] }* @.str.71 to i8*), %struct.Lists* %196)
+  call void @show(i8* bitcast ({ i64, [11 x i8] }* @.str.70 to i8*), i8* %197)
   %198 = call i8* @nish_alloc_struct(i64 40)
   %199 = bitcast i8* %198 to %struct.Lists*
   call void @Lists.constructor(%struct.Lists* %199)
-  %200 = call i8* @decode$$Lists(i8* bitcast ({ i64, [22 x i8] }* @.str.81 to i8*), %struct.Lists* %199)
-  call void @show(i8* bitcast ({ i64, [20 x i8] }* @.str.80 to i8*), i8* %200)
+  %200 = call i8* @decode$$Lists(i8* bitcast ({ i64, [12 x i8] }* @.str.73 to i8*), %struct.Lists* %199)
+  call void @show(i8* bitcast ({ i64, [9 x i8] }* @.str.72 to i8*), i8* %200)
   %201 = call i8* @nish_alloc_struct(i64 40)
   %202 = bitcast i8* %201 to %struct.Lists*
   call void @Lists.constructor(%struct.Lists* %202)
-  %203 = call i8* @decode$$Lists(i8* bitcast ({ i64, [52 x i8] }* @.str.83 to i8*), %struct.Lists* %202)
-  call void @show(i8* bitcast ({ i64, [16 x i8] }* @.str.82 to i8*), i8* %203)
+  %203 = call i8* @decode$$Lists(i8* bitcast ({ i64, [27 x i8] }* @.str.75 to i8*), %struct.Lists* %202)
+  call void @show(i8* bitcast ({ i64, [9 x i8] }* @.str.74 to i8*), i8* %203)
   %204 = call i8* @nish_alloc_struct(i64 40)
   %205 = bitcast i8* %204 to %struct.Lists*
   call void @Lists.constructor(%struct.Lists* %205)
-  %206 = call i8* @decode$$Lists(i8* bitcast ({ i64, [13 x i8] }* @.str.85 to i8*), %struct.Lists* %205)
-  call void @show(i8* bitcast ({ i64, [14 x i8] }* @.str.84 to i8*), i8* %206)
+  %206 = call i8* @decode$$Lists(i8* bitcast ({ i64, [23 x i8] }* @.str.77 to i8*), %struct.Lists* %205)
+  call void @show(i8* bitcast ({ i64, [20 x i8] }* @.str.76 to i8*), i8* %206)
   %207 = call i8* @nish_alloc_struct(i64 40)
   %208 = bitcast i8* %207 to %struct.Lists*
   call void @Lists.constructor(%struct.Lists* %208)
-  %209 = call i8* @decode$$Lists(i8* bitcast ({ i64, [30 x i8] }* @.str.87 to i8*), %struct.Lists* %208)
-  call void @show(i8* bitcast ({ i64, [14 x i8] }* @.str.86 to i8*), i8* %209)
+  %209 = call i8* @decode$$Lists(i8* bitcast ({ i64, [17 x i8] }* @.str.79 to i8*), %struct.Lists* %208)
+  call void @show(i8* bitcast ({ i64, [16 x i8] }* @.str.78 to i8*), i8* %209)
   %210 = call i8* @nish_alloc_struct(i64 40)
   %211 = bitcast i8* %210 to %struct.Lists*
   call void @Lists.constructor(%struct.Lists* %211)
-  %212 = call i8* @decode$$Lists(i8* bitcast ({ i64, [26 x i8] }* @.str.89 to i8*), %struct.Lists* %211)
-  call void @show(i8* bitcast ({ i64, [22 x i8] }* @.str.88 to i8*), i8* %212)
-  %213 = getelementptr inbounds %struct.Ints, %struct.Ints* %Ints.obj.11, i32 0, i32 0
-  store i32 0, i32* %213, align 4, !tbaa !18
-  %214 = getelementptr inbounds %struct.Ints, %struct.Ints* %Ints.obj.11, i32 0, i32 1
-  store i32 2, i32* %214, align 4, !tbaa !19
-  %215 = getelementptr inbounds %struct.Ints, %struct.Ints* %Ints.obj.11, i32 0, i32 2
-  store i64 0, i64* %215, align 8, !tbaa !20
-  %216 = getelementptr inbounds %struct.Ints, %struct.Ints* %Ints.obj.11, i32 0, i32 3
-  store i64 0, i64* %216, align 8, !tbaa !21
-  %217 = getelementptr inbounds %struct.Ints, %struct.Ints* %Ints.obj.11, i32 0, i32 4
-  store i32 0, i32* %217, align 4, !tbaa !22
-  %218 = call i8* @decode$$Ints(i8* bitcast ({ i64, [16 x i8] }* @.str.91 to i8*), %struct.Ints* %Ints.obj.11)
-  %219 = call i8* @nish_str_concat(i8* %218, i8* bitcast ({ i64, [4 x i8] }* @.str.92 to i8*))
-  %220 = getelementptr inbounds %struct.Ints, %struct.Ints* %Ints.obj.12, i32 0, i32 0
-  store i32 0, i32* %220, align 4, !tbaa !18
-  %221 = getelementptr inbounds %struct.Ints, %struct.Ints* %Ints.obj.12, i32 0, i32 1
-  store i32 2, i32* %221, align 4, !tbaa !19
-  %222 = getelementptr inbounds %struct.Ints, %struct.Ints* %Ints.obj.12, i32 0, i32 2
-  store i64 0, i64* %222, align 8, !tbaa !20
-  %223 = getelementptr inbounds %struct.Ints, %struct.Ints* %Ints.obj.12, i32 0, i32 3
-  store i64 0, i64* %223, align 8, !tbaa !21
-  %224 = getelementptr inbounds %struct.Ints, %struct.Ints* %Ints.obj.12, i32 0, i32 4
-  store i32 0, i32* %224, align 4, !tbaa !22
-  %225 = call i8* @decode$$Ints(i8* bitcast ({ i64, [8 x i8] }* @.str.93 to i8*), %struct.Ints* %Ints.obj.12)
-  %226 = call i8* @nish_str_concat(i8* %219, i8* %225)
-  call void @show(i8* bitcast ({ i64, [22 x i8] }* @.str.90 to i8*), i8* %226)
-  %227 = getelementptr inbounds %struct.Floats, %struct.Floats* %Floats.obj.6, i32 0, i32 0
-  store double 0x3FF0000000000000, double* %227, align 8, !tbaa !25
-  %228 = getelementptr inbounds %struct.Floats, %struct.Floats* %Floats.obj.6, i32 0, i32 1
-  store double 0x0000000000000000, double* %228, align 8, !tbaa !26
-  %229 = getelementptr inbounds %struct.Floats, %struct.Floats* %Floats.obj.6, i32 0, i32 2
-  store double 0x0000000000000000, double* %229, align 8, !tbaa !27
-  %230 = call i8* @decode$$Floats(i8* bitcast ({ i64, [10 x i8] }* @.str.95 to i8*), %struct.Floats* %Floats.obj.6)
+  %212 = call i8* @decode$$Lists(i8* bitcast ({ i64, [22 x i8] }* @.str.81 to i8*), %struct.Lists* %211)
+  call void @show(i8* bitcast ({ i64, [20 x i8] }* @.str.80 to i8*), i8* %212)
+  %213 = call i8* @nish_alloc_struct(i64 40)
+  %214 = bitcast i8* %213 to %struct.Lists*
+  call void @Lists.constructor(%struct.Lists* %214)
+  %215 = call i8* @decode$$Lists(i8* bitcast ({ i64, [52 x i8] }* @.str.83 to i8*), %struct.Lists* %214)
+  call void @show(i8* bitcast ({ i64, [16 x i8] }* @.str.82 to i8*), i8* %215)
+  %216 = call i8* @nish_alloc_struct(i64 40)
+  %217 = bitcast i8* %216 to %struct.Lists*
+  call void @Lists.constructor(%struct.Lists* %217)
+  %218 = call i8* @decode$$Lists(i8* bitcast ({ i64, [13 x i8] }* @.str.85 to i8*), %struct.Lists* %217)
+  call void @show(i8* bitcast ({ i64, [14 x i8] }* @.str.84 to i8*), i8* %218)
+  %219 = call i8* @nish_alloc_struct(i64 40)
+  %220 = bitcast i8* %219 to %struct.Lists*
+  call void @Lists.constructor(%struct.Lists* %220)
+  %221 = call i8* @decode$$Lists(i8* bitcast ({ i64, [30 x i8] }* @.str.87 to i8*), %struct.Lists* %220)
+  call void @show(i8* bitcast ({ i64, [14 x i8] }* @.str.86 to i8*), i8* %221)
+  %222 = call i8* @nish_alloc_struct(i64 40)
+  %223 = bitcast i8* %222 to %struct.Lists*
+  call void @Lists.constructor(%struct.Lists* %223)
+  %224 = call i8* @decode$$Lists(i8* bitcast ({ i64, [26 x i8] }* @.str.89 to i8*), %struct.Lists* %223)
+  call void @show(i8* bitcast ({ i64, [22 x i8] }* @.str.88 to i8*), i8* %224)
+  %225 = getelementptr inbounds %struct.Ints, %struct.Ints* %Ints.obj.11, i32 0, i32 0
+  store i32 0, i32* %225, align 4, !tbaa !18
+  %226 = getelementptr inbounds %struct.Ints, %struct.Ints* %Ints.obj.11, i32 0, i32 1
+  store i32 2, i32* %226, align 4, !tbaa !19
+  %227 = getelementptr inbounds %struct.Ints, %struct.Ints* %Ints.obj.11, i32 0, i32 2
+  store i64 0, i64* %227, align 8, !tbaa !20
+  %228 = getelementptr inbounds %struct.Ints, %struct.Ints* %Ints.obj.11, i32 0, i32 3
+  store i64 0, i64* %228, align 8, !tbaa !21
+  %229 = getelementptr inbounds %struct.Ints, %struct.Ints* %Ints.obj.11, i32 0, i32 4
+  store i32 0, i32* %229, align 4, !tbaa !22
+  %230 = call i8* @decode$$Ints(i8* bitcast ({ i64, [16 x i8] }* @.str.91 to i8*), %struct.Ints* %Ints.obj.11)
   %231 = call i8* @nish_str_concat(i8* %230, i8* bitcast ({ i64, [4 x i8] }* @.str.92 to i8*))
-  %232 = getelementptr inbounds %struct.Floats, %struct.Floats* %Floats.obj.7, i32 0, i32 0
-  store double 0x3FF0000000000000, double* %232, align 8, !tbaa !25
-  %233 = getelementptr inbounds %struct.Floats, %struct.Floats* %Floats.obj.7, i32 0, i32 1
-  store double 0x0000000000000000, double* %233, align 8, !tbaa !26
-  %234 = getelementptr inbounds %struct.Floats, %struct.Floats* %Floats.obj.7, i32 0, i32 2
-  store double 0x0000000000000000, double* %234, align 8, !tbaa !27
-  %235 = call i8* @decode$$Floats(i8* bitcast ({ i64, [10 x i8] }* @.str.96 to i8*), %struct.Floats* %Floats.obj.7)
-  %236 = call i8* @nish_str_concat(i8* %231, i8* %235)
-  call void @show(i8* bitcast ({ i64, [18 x i8] }* @.str.94 to i8*), i8* %236)
-  %237 = call i8* @nish_alloc_struct(i64 48)
-  %238 = bitcast i8* %237 to %struct.Names*
-  %239 = getelementptr inbounds %struct.Names, %struct.Names* %238, i32 0, i32 0
-  store i8* bitcast ({ i64, [3 x i8] }* @.str.45 to i8*), i8** %239, align 8, !tbaa !30
-  %240 = getelementptr inbounds %struct.Names, %struct.Names* %238, i32 0, i32 1
-  store i8* bitcast ({ i64, [4 x i8] }* @.str.46 to i8*), i8** %240, align 8, !tbaa !31
-  %241 = getelementptr inbounds %struct.Names, %struct.Names* %238, i32 0, i32 2
-  store i8* bitcast ({ i64, [6 x i8] }* @.str.47 to i8*), i8** %241, align 8, !tbaa !32
-  %242 = getelementptr inbounds %struct.Names, %struct.Names* %238, i32 0, i32 3
-  store i8* bitcast ({ i64, [7 x i8] }* @.str.48 to i8*), i8** %242, align 8, !tbaa !33
-  %243 = getelementptr inbounds %struct.Names, %struct.Names* %238, i32 0, i32 4
-  store i8* bitcast ({ i64, [5 x i8] }* @.str.49 to i8*), i8** %243, align 8, !tbaa !34
-  %244 = getelementptr inbounds %struct.Names, %struct.Names* %238, i32 0, i32 5
-  store i8* null, i8** %244, align 8, !tbaa !35
-  %245 = call i8* @decode$$Names(i8* bitcast ({ i64, [14 x i8] }* @.str.98 to i8*), %struct.Names* %238)
-  %246 = call i8* @nish_str_concat(i8* %245, i8* bitcast ({ i64, [4 x i8] }* @.str.92 to i8*))
-  %247 = call i8* @nish_alloc_struct(i64 48)
-  %248 = bitcast i8* %247 to %struct.Names*
-  %249 = getelementptr inbounds %struct.Names, %struct.Names* %248, i32 0, i32 0
-  store i8* bitcast ({ i64, [3 x i8] }* @.str.45 to i8*), i8** %249, align 8, !tbaa !30
-  %250 = getelementptr inbounds %struct.Names, %struct.Names* %248, i32 0, i32 1
-  store i8* bitcast ({ i64, [4 x i8] }* @.str.46 to i8*), i8** %250, align 8, !tbaa !31
-  %251 = getelementptr inbounds %struct.Names, %struct.Names* %248, i32 0, i32 2
-  store i8* bitcast ({ i64, [6 x i8] }* @.str.47 to i8*), i8** %251, align 8, !tbaa !32
-  %252 = getelementptr inbounds %struct.Names, %struct.Names* %248, i32 0, i32 3
-  store i8* bitcast ({ i64, [7 x i8] }* @.str.48 to i8*), i8** %252, align 8, !tbaa !33
-  %253 = getelementptr inbounds %struct.Names, %struct.Names* %248, i32 0, i32 4
-  store i8* bitcast ({ i64, [5 x i8] }* @.str.49 to i8*), i8** %253, align 8, !tbaa !34
-  %254 = getelementptr inbounds %struct.Names, %struct.Names* %248, i32 0, i32 5
-  store i8* null, i8** %254, align 8, !tbaa !35
-  %255 = call i8* @decode$$Names(i8* bitcast ({ i64, [16 x i8] }* @.str.99 to i8*), %struct.Names* %248)
-  %256 = call i8* @nish_str_concat(i8* %246, i8* %255)
-  call void @show(i8* bitcast ({ i64, [21 x i8] }* @.str.97 to i8*), i8* %256)
-  %257 = call i8* @nish_alloc_struct(i64 48)
-  %258 = bitcast i8* %257 to %struct.Names*
-  %259 = getelementptr inbounds %struct.Names, %struct.Names* %258, i32 0, i32 0
-  store i8* bitcast ({ i64, [3 x i8] }* @.str.45 to i8*), i8** %259, align 8, !tbaa !30
-  %260 = getelementptr inbounds %struct.Names, %struct.Names* %258, i32 0, i32 1
-  store i8* bitcast ({ i64, [4 x i8] }* @.str.46 to i8*), i8** %260, align 8, !tbaa !31
-  %261 = getelementptr inbounds %struct.Names, %struct.Names* %258, i32 0, i32 2
-  store i8* bitcast ({ i64, [6 x i8] }* @.str.47 to i8*), i8** %261, align 8, !tbaa !32
-  %262 = getelementptr inbounds %struct.Names, %struct.Names* %258, i32 0, i32 3
-  store i8* bitcast ({ i64, [7 x i8] }* @.str.48 to i8*), i8** %262, align 8, !tbaa !33
-  %263 = getelementptr inbounds %struct.Names, %struct.Names* %258, i32 0, i32 4
-  store i8* bitcast ({ i64, [5 x i8] }* @.str.49 to i8*), i8** %263, align 8, !tbaa !34
-  %264 = getelementptr inbounds %struct.Names, %struct.Names* %258, i32 0, i32 5
-  store i8* null, i8** %264, align 8, !tbaa !35
-  %265 = call i8* @decode$$Names(i8* bitcast ({ i64, [12 x i8] }* @.str.101 to i8*), %struct.Names* %258)
-  call void @show(i8* bitcast ({ i64, [24 x i8] }* @.str.100 to i8*), i8* %265)
-  %266 = call i8* @nish_alloc_struct(i64 48)
-  %267 = bitcast i8* %266 to %struct.Names*
-  %268 = getelementptr inbounds %struct.Names, %struct.Names* %267, i32 0, i32 0
-  store i8* bitcast ({ i64, [3 x i8] }* @.str.45 to i8*), i8** %268, align 8, !tbaa !30
-  %269 = getelementptr inbounds %struct.Names, %struct.Names* %267, i32 0, i32 1
-  store i8* bitcast ({ i64, [4 x i8] }* @.str.46 to i8*), i8** %269, align 8, !tbaa !31
-  %270 = getelementptr inbounds %struct.Names, %struct.Names* %267, i32 0, i32 2
-  store i8* bitcast ({ i64, [6 x i8] }* @.str.47 to i8*), i8** %270, align 8, !tbaa !32
-  %271 = getelementptr inbounds %struct.Names, %struct.Names* %267, i32 0, i32 3
-  store i8* bitcast ({ i64, [7 x i8] }* @.str.48 to i8*), i8** %271, align 8, !tbaa !33
-  %272 = getelementptr inbounds %struct.Names, %struct.Names* %267, i32 0, i32 4
-  store i8* bitcast ({ i64, [5 x i8] }* @.str.49 to i8*), i8** %272, align 8, !tbaa !34
-  %273 = getelementptr inbounds %struct.Names, %struct.Names* %267, i32 0, i32 5
-  store i8* null, i8** %273, align 8, !tbaa !35
-  %274 = call i8* @decode$$Names(i8* bitcast ({ i64, [60 x i8] }* @.str.103 to i8*), %struct.Names* %267)
-  call void @show(i8* bitcast ({ i64, [40 x i8] }* @.str.102 to i8*), i8* %274)
-  %275 = call i8* @nish_alloc_struct(i64 48)
-  %276 = bitcast i8* %275 to %struct.Names*
-  %277 = getelementptr inbounds %struct.Names, %struct.Names* %276, i32 0, i32 0
-  store i8* bitcast ({ i64, [3 x i8] }* @.str.45 to i8*), i8** %277, align 8, !tbaa !30
-  %278 = getelementptr inbounds %struct.Names, %struct.Names* %276, i32 0, i32 1
-  store i8* bitcast ({ i64, [4 x i8] }* @.str.46 to i8*), i8** %278, align 8, !tbaa !31
-  %279 = getelementptr inbounds %struct.Names, %struct.Names* %276, i32 0, i32 2
-  store i8* bitcast ({ i64, [6 x i8] }* @.str.47 to i8*), i8** %279, align 8, !tbaa !32
-  %280 = getelementptr inbounds %struct.Names, %struct.Names* %276, i32 0, i32 3
-  store i8* bitcast ({ i64, [7 x i8] }* @.str.48 to i8*), i8** %280, align 8, !tbaa !33
-  %281 = getelementptr inbounds %struct.Names, %struct.Names* %276, i32 0, i32 4
-  store i8* bitcast ({ i64, [5 x i8] }* @.str.49 to i8*), i8** %281, align 8, !tbaa !34
-  %282 = getelementptr inbounds %struct.Names, %struct.Names* %276, i32 0, i32 5
-  store i8* null, i8** %282, align 8, !tbaa !35
-  %283 = call i8* @decode$$Names(i8* bitcast ({ i64, [72 x i8] }* @.str.105 to i8*), %struct.Names* %276)
-  call void @show(i8* bitcast ({ i64, [35 x i8] }* @.str.104 to i8*), i8* %283)
-  %284 = call i8* @nish_alloc_struct(i64 40)
-  %285 = bitcast i8* %284 to %struct.Lists*
-  call void @Lists.constructor(%struct.Lists* %285)
-  %286 = call i8* @decode$$Lists(i8* bitcast ({ i64, [15 x i8] }* @.str.107 to i8*), %struct.Lists* %285)
-  call void @show(i8* bitcast ({ i64, [25 x i8] }* @.str.106 to i8*), i8* %286)
-  %287 = call i8* @nish_alloc_struct(i64 40)
-  %288 = bitcast i8* %287 to %struct.Lists*
-  call void @Lists.constructor(%struct.Lists* %288)
-  %289 = call i8* @decode$$Lists(i8* bitcast ({ i64, [27 x i8] }* @.str.109 to i8*), %struct.Lists* %288)
-  call void @show(i8* bitcast ({ i64, [37 x i8] }* @.str.108 to i8*), i8* %289)
-  %290 = getelementptr inbounds %struct.Ints, %struct.Ints* %Ints.obj.13, i32 0, i32 0
-  store i32 0, i32* %290, align 4, !tbaa !18
-  %291 = getelementptr inbounds %struct.Ints, %struct.Ints* %Ints.obj.13, i32 0, i32 1
-  store i32 2, i32* %291, align 4, !tbaa !19
-  %292 = getelementptr inbounds %struct.Ints, %struct.Ints* %Ints.obj.13, i32 0, i32 2
-  store i64 0, i64* %292, align 8, !tbaa !20
-  %293 = getelementptr inbounds %struct.Ints, %struct.Ints* %Ints.obj.13, i32 0, i32 3
-  store i64 0, i64* %293, align 8, !tbaa !21
-  %294 = getelementptr inbounds %struct.Ints, %struct.Ints* %Ints.obj.13, i32 0, i32 4
-  store i32 0, i32* %294, align 4, !tbaa !22
-  %295 = call i8* @decode$$Ints(i8* bitcast ({ i64, [10 x i8] }* @.str.111 to i8*), %struct.Ints* %Ints.obj.13)
-  call void @show(i8* bitcast ({ i64, [39 x i8] }* @.str.110 to i8*), i8* %295)
+  %232 = getelementptr inbounds %struct.Ints, %struct.Ints* %Ints.obj.12, i32 0, i32 0
+  store i32 0, i32* %232, align 4, !tbaa !18
+  %233 = getelementptr inbounds %struct.Ints, %struct.Ints* %Ints.obj.12, i32 0, i32 1
+  store i32 2, i32* %233, align 4, !tbaa !19
+  %234 = getelementptr inbounds %struct.Ints, %struct.Ints* %Ints.obj.12, i32 0, i32 2
+  store i64 0, i64* %234, align 8, !tbaa !20
+  %235 = getelementptr inbounds %struct.Ints, %struct.Ints* %Ints.obj.12, i32 0, i32 3
+  store i64 0, i64* %235, align 8, !tbaa !21
+  %236 = getelementptr inbounds %struct.Ints, %struct.Ints* %Ints.obj.12, i32 0, i32 4
+  store i32 0, i32* %236, align 4, !tbaa !22
+  %237 = call i8* @decode$$Ints(i8* bitcast ({ i64, [8 x i8] }* @.str.93 to i8*), %struct.Ints* %Ints.obj.12)
+  %238 = call i8* @nish_str_concat(i8* %231, i8* %237)
+  call void @show(i8* bitcast ({ i64, [22 x i8] }* @.str.90 to i8*), i8* %238)
+  %239 = call i8* @nish_alloc_struct(i64 24)
+  %240 = bitcast i8* %239 to %struct.Floats*
+  %241 = getelementptr inbounds %struct.Floats, %struct.Floats* %240, i32 0, i32 0
+  store double 0x3FF0000000000000, double* %241, align 8, !tbaa !25
+  %242 = getelementptr inbounds %struct.Floats, %struct.Floats* %240, i32 0, i32 1
+  store double 0x0000000000000000, double* %242, align 8, !tbaa !26
+  %243 = getelementptr inbounds %struct.Floats, %struct.Floats* %240, i32 0, i32 2
+  store double 0x0000000000000000, double* %243, align 8, !tbaa !27
+  %244 = call i8* @decode$$Floats(i8* bitcast ({ i64, [10 x i8] }* @.str.95 to i8*), %struct.Floats* %240)
+  %245 = call i8* @nish_str_concat(i8* %244, i8* bitcast ({ i64, [4 x i8] }* @.str.92 to i8*))
+  %246 = call i8* @nish_alloc_struct(i64 24)
+  %247 = bitcast i8* %246 to %struct.Floats*
+  %248 = getelementptr inbounds %struct.Floats, %struct.Floats* %247, i32 0, i32 0
+  store double 0x3FF0000000000000, double* %248, align 8, !tbaa !25
+  %249 = getelementptr inbounds %struct.Floats, %struct.Floats* %247, i32 0, i32 1
+  store double 0x0000000000000000, double* %249, align 8, !tbaa !26
+  %250 = getelementptr inbounds %struct.Floats, %struct.Floats* %247, i32 0, i32 2
+  store double 0x0000000000000000, double* %250, align 8, !tbaa !27
+  %251 = call i8* @decode$$Floats(i8* bitcast ({ i64, [10 x i8] }* @.str.96 to i8*), %struct.Floats* %247)
+  %252 = call i8* @nish_str_concat(i8* %245, i8* %251)
+  call void @show(i8* bitcast ({ i64, [18 x i8] }* @.str.94 to i8*), i8* %252)
+  %253 = call i8* @nish_alloc_struct(i64 48)
+  %254 = bitcast i8* %253 to %struct.Names*
+  %255 = getelementptr inbounds %struct.Names, %struct.Names* %254, i32 0, i32 0
+  store i8* bitcast ({ i64, [3 x i8] }* @.str.45 to i8*), i8** %255, align 8, !tbaa !30
+  %256 = getelementptr inbounds %struct.Names, %struct.Names* %254, i32 0, i32 1
+  store i8* bitcast ({ i64, [4 x i8] }* @.str.46 to i8*), i8** %256, align 8, !tbaa !31
+  %257 = getelementptr inbounds %struct.Names, %struct.Names* %254, i32 0, i32 2
+  store i8* bitcast ({ i64, [6 x i8] }* @.str.47 to i8*), i8** %257, align 8, !tbaa !32
+  %258 = getelementptr inbounds %struct.Names, %struct.Names* %254, i32 0, i32 3
+  store i8* bitcast ({ i64, [7 x i8] }* @.str.48 to i8*), i8** %258, align 8, !tbaa !33
+  %259 = getelementptr inbounds %struct.Names, %struct.Names* %254, i32 0, i32 4
+  store i8* bitcast ({ i64, [5 x i8] }* @.str.49 to i8*), i8** %259, align 8, !tbaa !34
+  %260 = getelementptr inbounds %struct.Names, %struct.Names* %254, i32 0, i32 5
+  store i8* null, i8** %260, align 8, !tbaa !35
+  %261 = call i8* @decode$$Names(i8* bitcast ({ i64, [14 x i8] }* @.str.98 to i8*), %struct.Names* %254)
+  %262 = call i8* @nish_str_concat(i8* %261, i8* bitcast ({ i64, [4 x i8] }* @.str.92 to i8*))
+  %263 = call i8* @nish_alloc_struct(i64 48)
+  %264 = bitcast i8* %263 to %struct.Names*
+  %265 = getelementptr inbounds %struct.Names, %struct.Names* %264, i32 0, i32 0
+  store i8* bitcast ({ i64, [3 x i8] }* @.str.45 to i8*), i8** %265, align 8, !tbaa !30
+  %266 = getelementptr inbounds %struct.Names, %struct.Names* %264, i32 0, i32 1
+  store i8* bitcast ({ i64, [4 x i8] }* @.str.46 to i8*), i8** %266, align 8, !tbaa !31
+  %267 = getelementptr inbounds %struct.Names, %struct.Names* %264, i32 0, i32 2
+  store i8* bitcast ({ i64, [6 x i8] }* @.str.47 to i8*), i8** %267, align 8, !tbaa !32
+  %268 = getelementptr inbounds %struct.Names, %struct.Names* %264, i32 0, i32 3
+  store i8* bitcast ({ i64, [7 x i8] }* @.str.48 to i8*), i8** %268, align 8, !tbaa !33
+  %269 = getelementptr inbounds %struct.Names, %struct.Names* %264, i32 0, i32 4
+  store i8* bitcast ({ i64, [5 x i8] }* @.str.49 to i8*), i8** %269, align 8, !tbaa !34
+  %270 = getelementptr inbounds %struct.Names, %struct.Names* %264, i32 0, i32 5
+  store i8* null, i8** %270, align 8, !tbaa !35
+  %271 = call i8* @decode$$Names(i8* bitcast ({ i64, [16 x i8] }* @.str.99 to i8*), %struct.Names* %264)
+  %272 = call i8* @nish_str_concat(i8* %262, i8* %271)
+  call void @show(i8* bitcast ({ i64, [21 x i8] }* @.str.97 to i8*), i8* %272)
+  %273 = call i8* @nish_alloc_struct(i64 48)
+  %274 = bitcast i8* %273 to %struct.Names*
+  %275 = getelementptr inbounds %struct.Names, %struct.Names* %274, i32 0, i32 0
+  store i8* bitcast ({ i64, [3 x i8] }* @.str.45 to i8*), i8** %275, align 8, !tbaa !30
+  %276 = getelementptr inbounds %struct.Names, %struct.Names* %274, i32 0, i32 1
+  store i8* bitcast ({ i64, [4 x i8] }* @.str.46 to i8*), i8** %276, align 8, !tbaa !31
+  %277 = getelementptr inbounds %struct.Names, %struct.Names* %274, i32 0, i32 2
+  store i8* bitcast ({ i64, [6 x i8] }* @.str.47 to i8*), i8** %277, align 8, !tbaa !32
+  %278 = getelementptr inbounds %struct.Names, %struct.Names* %274, i32 0, i32 3
+  store i8* bitcast ({ i64, [7 x i8] }* @.str.48 to i8*), i8** %278, align 8, !tbaa !33
+  %279 = getelementptr inbounds %struct.Names, %struct.Names* %274, i32 0, i32 4
+  store i8* bitcast ({ i64, [5 x i8] }* @.str.49 to i8*), i8** %279, align 8, !tbaa !34
+  %280 = getelementptr inbounds %struct.Names, %struct.Names* %274, i32 0, i32 5
+  store i8* null, i8** %280, align 8, !tbaa !35
+  %281 = call i8* @decode$$Names(i8* bitcast ({ i64, [12 x i8] }* @.str.101 to i8*), %struct.Names* %274)
+  call void @show(i8* bitcast ({ i64, [24 x i8] }* @.str.100 to i8*), i8* %281)
+  %282 = call i8* @nish_alloc_struct(i64 48)
+  %283 = bitcast i8* %282 to %struct.Names*
+  %284 = getelementptr inbounds %struct.Names, %struct.Names* %283, i32 0, i32 0
+  store i8* bitcast ({ i64, [3 x i8] }* @.str.45 to i8*), i8** %284, align 8, !tbaa !30
+  %285 = getelementptr inbounds %struct.Names, %struct.Names* %283, i32 0, i32 1
+  store i8* bitcast ({ i64, [4 x i8] }* @.str.46 to i8*), i8** %285, align 8, !tbaa !31
+  %286 = getelementptr inbounds %struct.Names, %struct.Names* %283, i32 0, i32 2
+  store i8* bitcast ({ i64, [6 x i8] }* @.str.47 to i8*), i8** %286, align 8, !tbaa !32
+  %287 = getelementptr inbounds %struct.Names, %struct.Names* %283, i32 0, i32 3
+  store i8* bitcast ({ i64, [7 x i8] }* @.str.48 to i8*), i8** %287, align 8, !tbaa !33
+  %288 = getelementptr inbounds %struct.Names, %struct.Names* %283, i32 0, i32 4
+  store i8* bitcast ({ i64, [5 x i8] }* @.str.49 to i8*), i8** %288, align 8, !tbaa !34
+  %289 = getelementptr inbounds %struct.Names, %struct.Names* %283, i32 0, i32 5
+  store i8* null, i8** %289, align 8, !tbaa !35
+  %290 = call i8* @decode$$Names(i8* bitcast ({ i64, [60 x i8] }* @.str.103 to i8*), %struct.Names* %283)
+  call void @show(i8* bitcast ({ i64, [40 x i8] }* @.str.102 to i8*), i8* %290)
+  %291 = call i8* @nish_alloc_struct(i64 48)
+  %292 = bitcast i8* %291 to %struct.Names*
+  %293 = getelementptr inbounds %struct.Names, %struct.Names* %292, i32 0, i32 0
+  store i8* bitcast ({ i64, [3 x i8] }* @.str.45 to i8*), i8** %293, align 8, !tbaa !30
+  %294 = getelementptr inbounds %struct.Names, %struct.Names* %292, i32 0, i32 1
+  store i8* bitcast ({ i64, [4 x i8] }* @.str.46 to i8*), i8** %294, align 8, !tbaa !31
+  %295 = getelementptr inbounds %struct.Names, %struct.Names* %292, i32 0, i32 2
+  store i8* bitcast ({ i64, [6 x i8] }* @.str.47 to i8*), i8** %295, align 8, !tbaa !32
+  %296 = getelementptr inbounds %struct.Names, %struct.Names* %292, i32 0, i32 3
+  store i8* bitcast ({ i64, [7 x i8] }* @.str.48 to i8*), i8** %296, align 8, !tbaa !33
+  %297 = getelementptr inbounds %struct.Names, %struct.Names* %292, i32 0, i32 4
+  store i8* bitcast ({ i64, [5 x i8] }* @.str.49 to i8*), i8** %297, align 8, !tbaa !34
+  %298 = getelementptr inbounds %struct.Names, %struct.Names* %292, i32 0, i32 5
+  store i8* null, i8** %298, align 8, !tbaa !35
+  %299 = call i8* @decode$$Names(i8* bitcast ({ i64, [72 x i8] }* @.str.105 to i8*), %struct.Names* %292)
+  call void @show(i8* bitcast ({ i64, [35 x i8] }* @.str.104 to i8*), i8* %299)
+  %300 = call i8* @nish_alloc_struct(i64 40)
+  %301 = bitcast i8* %300 to %struct.Lists*
+  call void @Lists.constructor(%struct.Lists* %301)
+  %302 = call i8* @decode$$Lists(i8* bitcast ({ i64, [15 x i8] }* @.str.107 to i8*), %struct.Lists* %301)
+  call void @show(i8* bitcast ({ i64, [25 x i8] }* @.str.106 to i8*), i8* %302)
+  %303 = call i8* @nish_alloc_struct(i64 40)
+  %304 = bitcast i8* %303 to %struct.Lists*
+  call void @Lists.constructor(%struct.Lists* %304)
+  %305 = call i8* @decode$$Lists(i8* bitcast ({ i64, [27 x i8] }* @.str.109 to i8*), %struct.Lists* %304)
+  call void @show(i8* bitcast ({ i64, [37 x i8] }* @.str.108 to i8*), i8* %305)
+  %306 = getelementptr inbounds %struct.Ints, %struct.Ints* %Ints.obj.13, i32 0, i32 0
+  store i32 0, i32* %306, align 4, !tbaa !18
+  %307 = getelementptr inbounds %struct.Ints, %struct.Ints* %Ints.obj.13, i32 0, i32 1
+  store i32 2, i32* %307, align 4, !tbaa !19
+  %308 = getelementptr inbounds %struct.Ints, %struct.Ints* %Ints.obj.13, i32 0, i32 2
+  store i64 0, i64* %308, align 8, !tbaa !20
+  %309 = getelementptr inbounds %struct.Ints, %struct.Ints* %Ints.obj.13, i32 0, i32 3
+  store i64 0, i64* %309, align 8, !tbaa !21
+  %310 = getelementptr inbounds %struct.Ints, %struct.Ints* %Ints.obj.13, i32 0, i32 4
+  store i32 0, i32* %310, align 4, !tbaa !22
+  %311 = call i8* @decode$$Ints(i8* bitcast ({ i64, [10 x i8] }* @.str.111 to i8*), %struct.Ints* %Ints.obj.13)
+  call void @show(i8* bitcast ({ i64, [39 x i8] }* @.str.110 to i8*), i8* %311)
   store i8* bitcast ({ i64, [1 x i8] }* @.str.112 to i8*), i8** %evil.addr, align 8
   store i32 0, i32* %i.addr, align 4
   br label %for.cond
 
 for.cond:
-  %296 = load i32, i32* %i.addr, align 4
-  %297 = icmp slt i32 %296, 1000
-  br i1 %297, label %for.body, label %for.end
+  %312 = load i32, i32* %i.addr, align 4
+  %313 = icmp slt i32 %312, 1000
+  br i1 %313, label %for.body, label %for.end
 
 for.body:
-  %298 = load i8*, i8** %evil.addr, align 8
-  %299 = call i8* @nish_str_concat(i8* %298, i8* bitcast ({ i64, [21 x i8] }* @.str.113 to i8*))
-  store i8* %299, i8** %evil.addr, align 8
+  %314 = load i8*, i8** %evil.addr, align 8
+  %315 = call i8* @nish_str_concat(i8* %314, i8* bitcast ({ i64, [21 x i8] }* @.str.113 to i8*))
+  store i8* %315, i8** %evil.addr, align 8
   br label %for.inc
 
 for.inc:
-  %300 = load i32, i32* %i.addr, align 4
-  %301 = add nsw i32 %300, 1
-  store i32 %301, i32* %i.addr, align 4
+  %316 = load i32, i32* %i.addr, align 4
+  %317 = add nsw i32 %316, 1
+  store i32 %317, i32* %i.addr, align 4
   br label %for.cond
 
 for.end:
-  %302 = load i8*, i8** %evil.addr, align 8
-  %303 = call i8* @nish_str_concat(i8* bitcast ({ i64, [7 x i8] }* @.str.115 to i8*), i8* %302)
-  %304 = call i8* @nish_str_concat(i8* %303, i8* bitcast ({ i64, [4 x i8] }* @.str.116 to i8*))
-  %305 = call i8* @nish_alloc_struct(i64 8)
-  %306 = bitcast i8* %305 to %struct.Evil*
-  %307 = getelementptr inbounds %struct.Evil, %struct.Evil* %306, i32 0, i32 0
-  store i8* bitcast ({ i64, [1 x i8] }* @.str.112 to i8*), i8** %307, align 8, !tbaa !40
-  %308 = call i8* @decode$$Evil(i8* %304, %struct.Evil* %306)
-  call void @show(i8* bitcast ({ i64, [23 x i8] }* @.str.114 to i8*), i8* %308)
-  %309 = load i8*, i8** %evil.addr, align 8
-  %310 = call i8* @nish_str_concat(i8* bitcast ({ i64, [7 x i8] }* @.str.115 to i8*), i8* %309)
-  %311 = call i8* @nish_str_concat(i8* %310, i8* bitcast ({ i64, [3 x i8] }* @.str.118 to i8*))
-  %312 = call i8* @nish_alloc_struct(i64 8)
-  %313 = bitcast i8* %312 to %struct.Evil*
-  %314 = getelementptr inbounds %struct.Evil, %struct.Evil* %313, i32 0, i32 0
-  store i8* bitcast ({ i64, [1 x i8] }* @.str.112 to i8*), i8** %314, align 8, !tbaa !40
-  %315 = call i8* @decode$$Evil(i8* %311, %struct.Evil* %313)
-  call void @show(i8* bitcast ({ i64, [32 x i8] }* @.str.117 to i8*), i8* %315)
-  %316 = call i8* @nish_alloc_struct(i64 16)
-  %317 = bitcast i8* %316 to %struct.Plain*
-  %318 = getelementptr inbounds %struct.Plain, %struct.Plain* %317, i32 0, i32 0
-  store i32 0, i32* %318, align 4, !tbaa !42
-  %319 = getelementptr inbounds %struct.Plain, %struct.Plain* %317, i32 0, i32 1
-  store i8* bitcast ({ i64, [1 x i8] }* @.str.112 to i8*), i8** %319, align 8, !tbaa !43
-  %320 = call i8* @decode$$Plain(i8* bitcast ({ i64, [17 x i8] }* @.str.120 to i8*), %struct.Plain* %317)
-  call void @show(i8* bitcast ({ i64, [14 x i8] }* @.str.119 to i8*), i8* %320)
+  %318 = load i8*, i8** %evil.addr, align 8
+  %319 = call i8* @nish_str_concat(i8* bitcast ({ i64, [7 x i8] }* @.str.115 to i8*), i8* %318)
+  %320 = call i8* @nish_str_concat(i8* %319, i8* bitcast ({ i64, [4 x i8] }* @.str.116 to i8*))
+  %321 = call i8* @nish_alloc_struct(i64 8)
+  %322 = bitcast i8* %321 to %struct.Evil*
+  %323 = getelementptr inbounds %struct.Evil, %struct.Evil* %322, i32 0, i32 0
+  store i8* bitcast ({ i64, [1 x i8] }* @.str.112 to i8*), i8** %323, align 8, !tbaa !40
+  %324 = call i8* @decode$$Evil(i8* %320, %struct.Evil* %322)
+  call void @show(i8* bitcast ({ i64, [23 x i8] }* @.str.114 to i8*), i8* %324)
+  %325 = load i8*, i8** %evil.addr, align 8
+  %326 = call i8* @nish_str_concat(i8* bitcast ({ i64, [7 x i8] }* @.str.115 to i8*), i8* %325)
+  %327 = call i8* @nish_str_concat(i8* %326, i8* bitcast ({ i64, [3 x i8] }* @.str.118 to i8*))
+  %328 = call i8* @nish_alloc_struct(i64 8)
+  %329 = bitcast i8* %328 to %struct.Evil*
+  %330 = getelementptr inbounds %struct.Evil, %struct.Evil* %329, i32 0, i32 0
+  store i8* bitcast ({ i64, [1 x i8] }* @.str.112 to i8*), i8** %330, align 8, !tbaa !40
+  %331 = call i8* @decode$$Evil(i8* %327, %struct.Evil* %329)
+  call void @show(i8* bitcast ({ i64, [32 x i8] }* @.str.117 to i8*), i8* %331)
+  %332 = call i8* @nish_alloc_struct(i64 16)
+  %333 = bitcast i8* %332 to %struct.Plain*
+  %334 = getelementptr inbounds %struct.Plain, %struct.Plain* %333, i32 0, i32 0
+  store i32 0, i32* %334, align 4, !tbaa !42
+  %335 = getelementptr inbounds %struct.Plain, %struct.Plain* %333, i32 0, i32 1
+  store i8* bitcast ({ i64, [1 x i8] }* @.str.112 to i8*), i8** %335, align 8, !tbaa !43
+  %336 = call i8* @decode$$Plain(i8* bitcast ({ i64, [17 x i8] }* @.str.120 to i8*), %struct.Plain* %333)
+  call void @show(i8* bitcast ({ i64, [14 x i8] }* @.str.119 to i8*), i8* %336)
   call void @nish_arena_release(i64 %arena.mark)
   ret i32 0
 }
@@ -1206,42 +1094,43 @@ entry:
   ret i8* %23
 }
 
-define internal noundef nonnull align 8 i8* @decode$$Floats(i8* noundef nonnull noalias readonly align 8 %text, %struct.Floats* noundef nonnull align 8 dereferenceable(24) nocapture %out) #0 {
+define internal noundef nonnull align 8 i8* @decode$$Floats(i8* noundef nonnull noalias readonly align 8 %text, %struct.Floats* noundef nonnull align 8 dereferenceable(24) %out) #0 {
 entry:
   %src.addr = alloca %struct.nish_array*, align 8
   %d.addr = alloca %struct.JsonDecoder*, align 8
-  %JsonDecoder.obj = alloca %struct.JsonDecoder, align 8
   %JsonLimits.obj = alloca %struct.JsonLimits, align 8
   %0 = call %struct.nish_array* @bytes(i8* %text)
   store %struct.nish_array* %0, %struct.nish_array** %src.addr, align 8
-  %1 = load %struct.nish_array*, %struct.nish_array** %src.addr, align 8
-  %2 = load %struct.nish_array*, %struct.nish_array** %src.addr, align 8
-  %3 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %2, i64 0, i32 0
-  %4 = load i64, i64* %3, align 8, !alias.scope !3, !noalias !4, !tbaa !10
-  %5 = trunc i64 %4 to i32
+  %1 = call i8* @nish_alloc_struct(i64 32)
+  %2 = bitcast i8* %1 to %struct.JsonDecoder*
+  %3 = load %struct.nish_array*, %struct.nish_array** %src.addr, align 8
+  %4 = load %struct.nish_array*, %struct.nish_array** %src.addr, align 8
+  %5 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %4, i64 0, i32 0
+  %6 = load i64, i64* %5, align 8, !alias.scope !3, !noalias !4, !tbaa !10
+  %7 = trunc i64 %6 to i32
   call void @nish.JsonLimits.constructor(%struct.JsonLimits* %JsonLimits.obj)
-  call void @nish.JsonDecoder.constructor(%struct.JsonDecoder* %JsonDecoder.obj, %struct.nish_array* %1, i32 0, i32 %5, %struct.JsonLimits* %JsonLimits.obj)
-  store %struct.JsonDecoder* %JsonDecoder.obj, %struct.JsonDecoder** %d.addr, align 8
-  %6 = load %struct.JsonDecoder*, %struct.JsonDecoder** %d.addr, align 8
-  call void @.json.decode.Floats(%struct.JsonDecoder* %6, %struct.Floats* %out)
-  %7 = call i32 @nish.JsonDecoder.finish(%struct.JsonDecoder* %6)
+  call void @nish.JsonDecoder.constructor(%struct.JsonDecoder* %2, %struct.nish_array* %3, i32 0, i32 %7, %struct.JsonLimits* %JsonLimits.obj)
+  store %struct.JsonDecoder* %2, %struct.JsonDecoder** %d.addr, align 8
   %8 = load %struct.JsonDecoder*, %struct.JsonDecoder** %d.addr, align 8
-  %9 = getelementptr inbounds %struct.JsonDecoder, %struct.JsonDecoder* %8, i32 0, i32 1
-  %10 = load i32, i32* %9, align 4, !tbaa !46
-  %11 = call i8* @nish_str_from_i32(i32 %10)
-  %12 = call i8* @nish_str_concat(i8* %11, i8* bitcast ({ i64, [2 x i8] }* @.str.121 to i8*))
-  %13 = load %struct.JsonDecoder*, %struct.JsonDecoder** %d.addr, align 8
-  %14 = getelementptr inbounds %struct.JsonDecoder, %struct.JsonDecoder* %13, i32 0, i32 2
-  %15 = load i32, i32* %14, align 4, !tbaa !47
-  %16 = call i8* @nish_str_from_i32(i32 %15)
-  %17 = call i8* @nish_str_concat(i8* %12, i8* %16)
-  %18 = call i8* @nish_str_concat(i8* %17, i8* bitcast ({ i64, [2 x i8] }* @.str.121 to i8*))
-  %19 = load %struct.JsonDecoder*, %struct.JsonDecoder** %d.addr, align 8
-  %20 = getelementptr inbounds %struct.JsonDecoder, %struct.JsonDecoder* %19, i32 0, i32 7
-  %21 = load i32, i32* %20, align 4, !tbaa !48
-  %22 = call i8* @nish_str_from_i32(i32 %21)
-  %23 = call i8* @nish_str_concat(i8* %18, i8* %22)
-  ret i8* %23
+  call void @.json.decode.Floats(%struct.JsonDecoder* %8, %struct.Floats* %out)
+  %9 = call i32 @nish.JsonDecoder.finish(%struct.JsonDecoder* %8)
+  %10 = load %struct.JsonDecoder*, %struct.JsonDecoder** %d.addr, align 8
+  %11 = getelementptr inbounds %struct.JsonDecoder, %struct.JsonDecoder* %10, i32 0, i32 1
+  %12 = load i32, i32* %11, align 4, !tbaa !46
+  %13 = call i8* @nish_str_from_i32(i32 %12)
+  %14 = call i8* @nish_str_concat(i8* %13, i8* bitcast ({ i64, [2 x i8] }* @.str.121 to i8*))
+  %15 = load %struct.JsonDecoder*, %struct.JsonDecoder** %d.addr, align 8
+  %16 = getelementptr inbounds %struct.JsonDecoder, %struct.JsonDecoder* %15, i32 0, i32 2
+  %17 = load i32, i32* %16, align 4, !tbaa !47
+  %18 = call i8* @nish_str_from_i32(i32 %17)
+  %19 = call i8* @nish_str_concat(i8* %14, i8* %18)
+  %20 = call i8* @nish_str_concat(i8* %19, i8* bitcast ({ i64, [2 x i8] }* @.str.121 to i8*))
+  %21 = load %struct.JsonDecoder*, %struct.JsonDecoder** %d.addr, align 8
+  %22 = getelementptr inbounds %struct.JsonDecoder, %struct.JsonDecoder* %21, i32 0, i32 7
+  %23 = load i32, i32* %22, align 4, !tbaa !48
+  %24 = call i8* @nish_str_from_i32(i32 %23)
+  %25 = call i8* @nish_str_concat(i8* %20, i8* %24)
+  ret i8* %25
 }
 
 define internal noundef nonnull align 8 i8* @decode$$Big(i8* noundef nonnull noalias readonly align 8 %text, %struct.Big* noundef nonnull align 8 dereferenceable(8) %out) #0 {
@@ -1251,7 +1140,7 @@ entry:
   %JsonLimits.obj = alloca %struct.JsonLimits, align 8
   %0 = call %struct.nish_array* @bytes(i8* %text)
   store %struct.nish_array* %0, %struct.nish_array** %src.addr, align 8
-  %1 = call i8* @nish_alloc_struct(i64 48)
+  %1 = call i8* @nish_alloc_struct(i64 32)
   %2 = bitcast i8* %1 to %struct.JsonDecoder*
   %3 = load %struct.nish_array*, %struct.nish_array** %src.addr, align 8
   %4 = load %struct.nish_array*, %struct.nish_array** %src.addr, align 8
@@ -1290,7 +1179,7 @@ entry:
   %JsonLimits.obj = alloca %struct.JsonLimits, align 8
   %0 = call %struct.nish_array* @bytes(i8* %text)
   store %struct.nish_array* %0, %struct.nish_array** %src.addr, align 8
-  %1 = call i8* @nish_alloc_struct(i64 48)
+  %1 = call i8* @nish_alloc_struct(i64 32)
   %2 = bitcast i8* %1 to %struct.JsonDecoder*
   %3 = load %struct.nish_array*, %struct.nish_array** %src.addr, align 8
   %4 = load %struct.nish_array*, %struct.nish_array** %src.addr, align 8
@@ -1367,7 +1256,7 @@ entry:
   %JsonLimits.obj = alloca %struct.JsonLimits, align 8
   %0 = call %struct.nish_array* @bytes(i8* %text)
   store %struct.nish_array* %0, %struct.nish_array** %src.addr, align 8
-  %1 = call i8* @nish_alloc_struct(i64 48)
+  %1 = call i8* @nish_alloc_struct(i64 32)
   %2 = bitcast i8* %1 to %struct.JsonDecoder*
   %3 = load %struct.nish_array*, %struct.nish_array** %src.addr, align 8
   %4 = load %struct.nish_array*, %struct.nish_array** %src.addr, align 8
@@ -1406,7 +1295,7 @@ entry:
   %JsonLimits.obj = alloca %struct.JsonLimits, align 8
   %0 = call %struct.nish_array* @bytes(i8* %text)
   store %struct.nish_array* %0, %struct.nish_array** %src.addr, align 8
-  %1 = call i8* @nish_alloc_struct(i64 48)
+  %1 = call i8* @nish_alloc_struct(i64 32)
   %2 = bitcast i8* %1 to %struct.JsonDecoder*
   %3 = load %struct.nish_array*, %struct.nish_array** %src.addr, align 8
   %4 = load %struct.nish_array*, %struct.nish_array** %src.addr, align 8
@@ -1445,7 +1334,7 @@ entry:
   %JsonLimits.obj = alloca %struct.JsonLimits, align 8
   %0 = call %struct.nish_array* @bytes(i8* %text)
   store %struct.nish_array* %0, %struct.nish_array** %src.addr, align 8
-  %1 = call i8* @nish_alloc_struct(i64 48)
+  %1 = call i8* @nish_alloc_struct(i64 32)
   %2 = bitcast i8* %1 to %struct.JsonDecoder*
   %3 = load %struct.nish_array*, %struct.nish_array** %src.addr, align 8
   %4 = load %struct.nish_array*, %struct.nish_array** %src.addr, align 8
@@ -1942,7 +1831,7 @@ json.take.2:
 json.check.3:
   %40 = getelementptr inbounds %struct.Floats, %struct.Floats* %v, i32 0, i32 2
   %41 = load double, double* %40, align 8, !tbaa !27
-  call void @nish.JsonDecoder.checkMultipleOf(%struct.JsonDecoder* %r, i8* bitcast ({ i64, [5 x i8] }* @.str.130 to i8*))
+  call void @nish.jsonCheckMultipleOf(%struct.JsonDecoder* %r, i8* bitcast ({ i64, [5 x i8] }* @.str.130 to i8*))
   br label %json.checked.2
 
 json.checked.2:
@@ -2026,9 +1915,9 @@ json.take:
 json.check.1:
   %9 = getelementptr inbounds %struct.Big, %struct.Big* %v, i32 0, i32 0
   %10 = load %struct.JsonNumber*, %struct.JsonNumber** %9, align 8, !tbaa !50
-  call void @nish.JsonDecoder.checkNumber(%struct.JsonDecoder* %r, %struct.JsonNumber* %10, i8* bitcast ({ i64, [2 x i8] }* @.str.132 to i8*), i32 1)
-  call void @nish.JsonDecoder.checkNumber(%struct.JsonDecoder* %r, %struct.JsonNumber* %10, i8* bitcast ({ i64, [25 x i8] }* @.str.133 to i8*), i32 2)
-  call void @nish.JsonDecoder.checkMultipleOf(%struct.JsonDecoder* %r, i8* bitcast ({ i64, [4 x i8] }* @.str.134 to i8*))
+  call void @nish.jsonCheckNumber(%struct.JsonDecoder* %r, %struct.JsonNumber* %10, i8* bitcast ({ i64, [2 x i8] }* @.str.132 to i8*), i32 1)
+  call void @nish.jsonCheckNumber(%struct.JsonDecoder* %r, %struct.JsonNumber* %10, i8* bitcast ({ i64, [25 x i8] }* @.str.133 to i8*), i32 2)
+  call void @nish.jsonCheckMultipleOf(%struct.JsonDecoder* %r, i8* bitcast ({ i64, [4 x i8] }* @.str.134 to i8*))
   br label %json.checked
 
 json.checked:
@@ -2155,7 +2044,7 @@ json.take:
 json.check.1:
   %26 = getelementptr inbounds %struct.Names, %struct.Names* %v, i32 0, i32 0
   %27 = load i8*, i8** %26, align 8, !tbaa !30
-  call void @nish.JsonDecoder.checkLength(%struct.JsonDecoder* %r, i8* %27, i32 2, i32 4)
+  call void @nish.jsonCheckLength(%struct.JsonDecoder* %r, i8* %27, i32 2, i32 4)
   br label %json.checked
 
 json.checked:
@@ -2182,7 +2071,7 @@ json.take.1:
 json.check.2:
   %38 = getelementptr inbounds %struct.Names, %struct.Names* %v, i32 0, i32 1
   %39 = load i8*, i8** %38, align 8, !tbaa !31
-  call void @nish.JsonDecoder.checkPattern(%struct.JsonDecoder* %r, i8* %39, i8* bitcast ({ i64, [17 x i8] }* @.str.141 to i8*))
+  call void @nish.jsonCheckPattern(%struct.JsonDecoder* %r, i8* %39, i8* bitcast ({ i64, [17 x i8] }* @.str.141 to i8*))
   br label %json.checked.1
 
 json.checked.1:
@@ -2209,7 +2098,7 @@ json.take.2:
 json.check.3:
   %50 = getelementptr inbounds %struct.Names, %struct.Names* %v, i32 0, i32 2
   %51 = load i8*, i8** %50, align 8, !tbaa !32
-  call void @nish.JsonDecoder.checkFormat(%struct.JsonDecoder* %r, i8* %51, i32 4)
+  call void @nish.jsonCheckFormat(%struct.JsonDecoder* %r, i8* %51, i32 4)
   br label %json.checked.2
 
 json.checked.2:
@@ -2334,7 +2223,7 @@ json.check.6:
   br i1 %97, label %json.checked.5, label %json.present
 
 json.present:
-  call void @nish.JsonDecoder.checkLength(%struct.JsonDecoder* %r, i8* %96, i32 -1, i32 3)
+  call void @nish.jsonCheckLength(%struct.JsonDecoder* %r, i8* %96, i32 -1, i32 3)
   br label %json.checked.5
 
 json.checked.5:
@@ -2597,8 +2486,8 @@ json.check.1:
   %19 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %18, i64 0, i32 0
   %20 = load i64, i64* %19, align 8, !alias.scope !3, !noalias !4, !tbaa !10
   %21 = trunc i64 %20 to i32
-  call void @nish.JsonDecoder.checkCount(%struct.JsonDecoder* %r, i32 %21, i32 1, i32 3, i32 %9, i32 12)
-  call void @nish.JsonDecoder.uniqueString(%struct.JsonDecoder* %r, %struct.nish_array* %18, i32 %9)
+  call void @nish.jsonCheckCount(%struct.JsonDecoder* %r, i32 %21, i32 1, i32 3, i32 %9, i32 12)
+  call void @nish.jsonUniqueString(%struct.JsonDecoder* %r, %struct.nish_array* %18, i32 %9)
   br label %json.checked
 
 json.checked:
@@ -2628,7 +2517,7 @@ json.check.2:
   br i1 %33, label %json.checked.1, label %json.present
 
 json.present:
-  call void @nish.JsonDecoder.uniqueI32(%struct.JsonDecoder* %r, %struct.nish_array* %32, i32 %23)
+  call void @nish.jsonUniqueI32(%struct.JsonDecoder* %r, %struct.nish_array* %32, i32 %23)
   br label %json.checked.1
 
 json.checked.1:
@@ -2658,7 +2547,7 @@ json.check.3:
   br i1 %45, label %json.checked.2, label %json.present.1
 
 json.present.1:
-  call void @nish.JsonDecoder.uniqueBoolean(%struct.JsonDecoder* %r, %struct.nish_array* %44, i32 %35)
+  call void @nish.jsonUniqueBoolean(%struct.JsonDecoder* %r, %struct.nish_array* %44, i32 %35)
   br label %json.checked.2
 
 json.checked.2:
@@ -2688,7 +2577,7 @@ json.check.4:
   br i1 %57, label %json.checked.3, label %json.present.2
 
 json.present.2:
-  call void @nish.JsonDecoder.uniqueU64(%struct.JsonDecoder* %r, %struct.nish_array* %56, i32 %47)
+  call void @nish.jsonUniqueU64(%struct.JsonDecoder* %r, %struct.nish_array* %56, i32 %47)
   br label %json.checked.3
 
 json.checked.3:
@@ -2741,7 +2630,7 @@ json.check.5:
 json.present.3:
   %74 = getelementptr inbounds %struct.Map$str$i32, %struct.Map$str$i32* %72, i32 0, i32 0
   %75 = load i32, i32* %74, align 4, !tbaa !58
-  call void @nish.JsonDecoder.checkCount(%struct.JsonDecoder* %r, i32 %75, i32 1, i32 2, i32 %59, i32 15)
+  call void @nish.jsonCheckCount(%struct.JsonDecoder* %r, i32 %75, i32 1, i32 2, i32 %59, i32 15)
   br label %json.checked.4
 
 json.checked.4:
@@ -2849,7 +2738,7 @@ json.take:
 json.check.1:
   %13 = getelementptr inbounds %struct.Evil, %struct.Evil* %v, i32 0, i32 0
   %14 = load i8*, i8** %13, align 8, !tbaa !40
-  call void @nish.JsonDecoder.checkPattern(%struct.JsonDecoder* %r, i8* %14, i8* bitcast ({ i64, [9 x i8] }* @.str.151 to i8*))
+  call void @nish.jsonCheckPattern(%struct.JsonDecoder* %r, i8* %14, i8* bitcast ({ i64, [9 x i8] }* @.str.151 to i8*))
   br label %json.checked
 
 json.checked:
@@ -4664,11 +4553,10 @@ attributes #1 = { nounwind willreturn readnone "probe-stack"="inline-asm" }
 attributes #2 = { nounwind willreturn "probe-stack"="inline-asm" }
 attributes #3 = { nounwind readonly "probe-stack"="inline-asm" }
 attributes #4 = { nounwind willreturn readonly "probe-stack"="inline-asm" }
-attributes #5 = { nounwind readnone "probe-stack"="inline-asm" }
-attributes #6 = { nounwind willreturn cold noinline allocsize(0) "probe-stack"="inline-asm" }
-attributes #7 = { nounwind willreturn memory(argmem: read) "probe-stack"="inline-asm" }
-attributes #8 = { nounwind noreturn cold "probe-stack"="inline-asm" }
-attributes #9 = { alwaysinline nounwind willreturn allocsize(0) "probe-stack"="inline-asm" }
+attributes #5 = { nounwind willreturn cold noinline allocsize(0) "probe-stack"="inline-asm" }
+attributes #6 = { nounwind willreturn memory(argmem: read) "probe-stack"="inline-asm" }
+attributes #7 = { nounwind noreturn cold "probe-stack"="inline-asm" }
+attributes #8 = { alwaysinline nounwind willreturn allocsize(0) "probe-stack"="inline-asm" }
 
 !llvm.module.flags = !{!70, !71, !72, !73, !74}
 !0 = !{!"nish array"}
@@ -4716,7 +4604,7 @@ attributes #9 = { alwaysinline nounwind willreturn allocsize(0) "probe-stack"="i
 !42 = !{!41, !15, i64 0}
 !43 = !{!41, !28, i64 8}
 !44 = !{!"i1", !6, i64 0}
-!45 = !{!"JsonDecoder", !28, i64 0, !15, i64 8, !15, i64 12, !15, i64 16, !15, i64 20, !44, i64 24, !44, i64 25, !15, i64 28, !28, i64 32, !28, i64 40}
+!45 = !{!"JsonDecoder", !28, i64 0, !15, i64 8, !15, i64 12, !15, i64 16, !15, i64 20, !44, i64 24, !44, i64 25, !15, i64 28}
 !46 = !{!45, !15, i64 8}
 !47 = !{!45, !15, i64 12}
 !48 = !{!45, !15, i64 28}
