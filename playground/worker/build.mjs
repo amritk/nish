@@ -38,7 +38,10 @@ const cachedFetch = async (input, init) => {
   }
   const response = await network(request)
   if (response.ok) {
-    await cache.put(request, response.clone())
+    // Not awaited: the caller reads the body, and shows its progress, while
+    // the cache takes its own copy. A store that fails (a full quota) costs
+    // only the copy: the next Run downloads the file again.
+    cache.put(request, response.clone()).catch(() => undefined)
   }
   return response
 }

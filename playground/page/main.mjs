@@ -380,7 +380,11 @@ const stop = () => {
     stopped = true
     builder.terminate()
     builder = null
+    // Answer the waiting Run, which sees `stopped` and returns, so its
+    // promise does not wait forever.
+    const { resolve } = pending
     pending = null
+    resolve({ type: "failed", message: "stopped" })
     progress.hidden = true
     terminal.write(`\r\n${DIM}stopped${RESET}\r\n`)
     setStatus("stopped", true)
@@ -436,6 +440,10 @@ const load = async () => {
     setStatus("this page is not cross-origin isolated: a program cannot read stdin", true)
   }
 }
+
+// A share link pasted over this page's own address, or Back to an earlier
+// one, changes only the hash: load it as a fresh visit does, without running.
+addEventListener("hashchange", () => load())
 
 setRunning(false)
 await load()

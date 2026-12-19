@@ -252,7 +252,9 @@ export const createBuilder = async ({ compiler, toolchain, asset, fetchProgress 
  * @param {(text: string) => void} [options.stdout] told each piece of stdout as it is written
  * @param {(text: string) => void} [options.stderr] told each piece of stderr as it is written
  * @param {(room: number) => Uint8Array} [options.stdin] at most `room` bytes of input, empty at its end
- * @returns {Promise<{ stage: "run", status: number, stdout: string, stderr: string }>}
+ * @returns {Promise<{ stage: "run", status: number, stdout: string, stderr: string }>} the
+ *   exit status, and the text of each stream that has no callback: a stream given a
+ *   callback answers `""`, save that a trap's message is added to `stderr` either way
  */
 export const runModule = async (wasm, { entry = "main.ts", argv = [], stdout, stderr, stdin } = {}) => {
   const host = new WasiHost({ args: [baseName(entry).replace(/\.ts$/, ""), ...argv], stdout, stderr, stdin })

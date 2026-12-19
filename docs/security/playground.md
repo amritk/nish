@@ -70,14 +70,14 @@ is the run worker's imports, which `web/wasi.mjs` and `worker/run.mjs` give it.
 
 | Property | Holds by | Test that fails without it |
 | --- | --- | --- |
-| Opening a share link starts no worker and writes nothing to the terminal: the source goes to the editor and Run waits for the person | `load` (`main.mjs:423`) calls `decodeShare` and `setSource` and nothing else | `${name}: Chromium: a share link runs nothing: no worker starts and the terminal stays empty` (`runonload`) |
-| A malformed link is refused in the status line, the first example is shown, and nothing runs | `load`'s `shared?.error` branch (`main.mjs:433`) | `${name}: Chromium: a malformed share link is refused in the status line and runs nothing` (`runonload`) |
+| Opening a share link starts no worker and writes nothing to the terminal: the source goes to the editor and Run waits for the person | `load` (`main.mjs:427`) calls `decodeShare` and `setSource` and nothing else | `${name}: Chromium: a share link runs nothing: no worker starts and the terminal stays empty` (`runonload`) |
+| A malformed link is refused in the status line, the first example is shown, and nothing runs | `load`'s `shared?.error` branch (`main.mjs:437`) | `${name}: Chromium: a malformed share link is refused in the status line and runs nothing` (`runonload`) |
 | A hash longer than 128 Ki characters is refused before it is decoded or inflated | `decodeShare`'s length test (`share.mjs:78`) | `${name}: a share link longer than the hash cap is refused before it is inflated` (`len`) |
 | A link that inflates past 256 KiB is refused, and the inflate stops there | the running size test and `reader.cancel()` (`share.mjs:95`) | `${name}: a small share link that inflates past 256 KiB is refused` (`cap`) |
 | Bytes that are not UTF-8 are refused, not replaced | `TextDecoder` with `fatal: true` (`share.mjs:105`) | `${name}: a share link whose bytes are not UTF-8 is refused` (`fatal`) |
 | Stop ends a program that never returns within a second, and its worker closes | `finish` terminates the run worker (`main.mjs:364`) | `${name}: Chromium: Stop answers within a second for a program that never returns, and its worker closes` (`noterm`) |
-| The page is cross-origin isolated under `--serve`, so stdin's `SharedArrayBuffer` exists | the COOP and COEP headers (`build.mjs:308`) | `${name}: Chromium: the server sends COOP and COEP, so the page is cross-origin isolated` (`nocoop`) |
-| `--serve` answers a file under its directory and 404s a path that leaves it, a sibling directory whose name starts with the same text included | `file.startsWith(base + sep)` (`build.mjs:304`) | `${name}: the serve mode answers a file under its directory and 404s a path that leaves it` (`pfx`, `any`) |
+| The page is cross-origin isolated under `--serve`, so stdin's `SharedArrayBuffer` exists | the COOP and COEP headers (`build.mjs:330`) | `${name}: Chromium: the server sends COOP and COEP, so the page is cross-origin isolated` (`nocoop`) |
+| `--serve` answers a file under its directory and 404s a path that leaves it, a sibling directory whose name starts with the same text included | `file.startsWith(base + sep)` (`build.mjs:326`) | `${name}: the serve mode answers a file under its directory and 404s a path that leaves it` (`pfx`, `any`) |
 
 `${name}` is `playground`. The share link's round trip is pinned by
 `${name}: a share link carries a source with non-ASCII text back exactly` and

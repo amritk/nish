@@ -19,6 +19,8 @@
 //   --nish <path>                        the compiler that builds nish.wasm
 //                                        (default build/nish; the suite passes
 //                                        its stage1, build/nish-test)
+//   node playground/build.mjs --version  print the cache name a page built into
+//                                        dist/ (or --out) uses, from the files there
 //   node playground/build.mjs --serve    serve dist/ (or --out) on 127.0.0.1,
 //                                        cross-origin isolated as the page needs;
 //                                        --port <n> picks the port (default
@@ -61,6 +63,7 @@ const fail = (message) => {
 }
 
 let checking = false
+let versioning = false
 let serving = false
 let port = 8098
 let dist = join(here, "dist")
@@ -70,6 +73,8 @@ while (argv.length > 0) {
   const name = argv.shift()
   if (name === "--check") {
     checking = true
+  } else if (name === "--version") {
+    versioning = true
   } else if (name === "--serve") {
     serving = true
   } else if (name === "--port" && /^\d+$/.test(argv[0] ?? "")) {
@@ -83,7 +88,7 @@ while (argv.length > 0) {
     }
   } else {
     fail(
-      `unknown argument ${name}; the flags are --check, --serve, --port <n>, --out <dir> and --nish <path>`
+      `unknown argument ${name}; the flags are --check, --version, --serve, --port <n>, --out <dir> and --nish <path>`
     )
   }
 }
@@ -210,7 +215,30 @@ const build = (out) => {
   })
 
   writeFileSync(join(out, MANIFEST), `${JSON.stringify({ runtime, libs }, null, 2)}\n`)
-  page(out, [join(out, "nish.wasm"), join(out, MANIFEST), ...runtime.map((object) => join(out, object))])
+  page(out)
+}
+
+/** The top-level files and folders of an output a Run downloads: everything but the page itself and YoWASP. */
+const DOWNLOADED = ["nish.wasm", MANIFEST, "std/", "runtime/", "lib/"]
+
+/**
+ * The cache name for the files in `out`: a hash of every file a Run downloads,
+ * by path and content, and of YoWASP's package.json. A page built from another
+ * compiler, library, runtime or sysroot gets another name, so it never reads
+ * this one's cached files.
+ */
+const assetVersion = (out) => {
+  const version = createHash("sha256")
+  const files = walk(out).filter((file) =>
+    DOWNLOADED.some((name) => (name.endsWith("/") ? file.startsWith(name) : file === name))
+  )
+  for (const file of files) {
+    const bytes = readFileSync(join(out, file))
+    version.update(`${file}\0${bytes.length}\0`)
+    version.update(bytes)
+  }
+  version.update(readFileSync(join(here, "node_modules", "@yowasp", "clang", "package.json")))
+  return version.digest("hex").slice(0, 16)
 }
 
 /** A package of playground/node_modules, or a failure that says how to install it. */
@@ -231,20 +259,14 @@ const examples = () =>
     .map((name) => ({ name, source: readFileSync(join(here, "examples", name), "utf8") }))
 
 /**
- * The page: its HTML and CSS, the bundles, and YoWASP's files. The cache name
- * the build worker uses hashes everything a Run downloads, so a page built
- * from another compiler or toolchain never reads this one's cached files.
+ * The page: its HTML and CSS, the bundles, and YoWASP's files. The build
+ * worker's cache name is `assetVersion` of the files already in `out`.
  */
-const page = (out, downloaded) => {
+const page = (out) => {
   const esbuild = load("esbuild")
   const yowasp = join(here, "node_modules", "@yowasp", "clang")
-  const version = createHash("sha256")
-  for (const file of downloaded) {
-    version.update(readFileSync(file))
-  }
-  version.update(readFileSync(join(yowasp, "package.json")))
   const define = {
-    PLAYGROUND_VERSION: JSON.stringify(version.digest("hex").slice(0, 16)),
+    PLAYGROUND_VERSION: JSON.stringify(assetVersion(out)),
     PLAYGROUND_EXAMPLES: JSON.stringify(examples()),
   }
   for (const [entry, output] of [
@@ -320,7 +342,12 @@ const serve = async (dir) => {
 }
 
 const label = relative(root, dist) || "."
-if (serving) {
+if (versioning) {
+  if (!existsSync(join(dist, "nish.wasm"))) {
+    fail(`${label}/ has no build; run node playground/build.mjs`)
+  }
+  console.log(assetVersion(dist))
+} else if (serving) {
   if (!existsSync(join(dist, "index.html"))) {
     fail(`${label}/ has no page; run node playground/build.mjs`)
   }

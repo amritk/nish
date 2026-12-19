@@ -590,6 +590,11 @@ export class WasiHost {
   #stdinRead(chunks, readPointer) {
     const room = chunks.reduce((total, chunk) => total + chunk.length, 0)
     const data = room === 0 ? new Uint8Array(0) : this.readStdin(room)
+    if (!(data instanceof Uint8Array) || data.length > room) {
+      // A reader that breaks its contract would lose the bytes past `room`
+      // without a word: fail the read instead.
+      return EINVAL
+    }
     let read = 0
     for (const chunk of chunks) {
       if (read >= data.length) {

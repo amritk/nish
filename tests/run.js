@@ -63517,6 +63517,31 @@ if (!only || "playground".includes(only)) {
     })
     check(`${name}: playground/build.mjs --check finds them equal to a fresh build`, checked.status === 0, shown(checked))
 
+    // The cache name must move with every file a Run downloads: a page that
+    // kept its name across a std/ change would run the old library from a
+    // returning visitor's cache. One std/ file, one byte, a copy of the build.
+    const versionOf = (out) =>
+      spawnSync("node", [builder, "--version", "--out", out], { cwd: root, encoding: "utf8", env, timeout: 60000 })
+    const before = versionOf(dist)
+    const edited = path.join(dir, "edited")
+    fs.cpSync(dist, edited, { recursive: true })
+    const stdFile = path.join(edited, "std", "base64.ts")
+    fs.appendFileSync(stdFile, "\n")
+    const after = versionOf(edited)
+    fs.rmSync(edited, { recursive: true, force: true })
+    const bundled = fs.existsSync(path.join(dist, "build-worker.js"))
+      ? fs.readFileSync(path.join(dist, "build-worker.js"), "utf8")
+      : ""
+    check(
+      `${name}: changing one dist/std file changes PLAYGROUND_VERSION`,
+      before.status === 0 &&
+        after.status === 0 &&
+        /^[0-9a-f]{16}$/.test(before.stdout.trim()) &&
+        bundled.includes(before.stdout.trim()) &&
+        before.stdout.trim() !== after.stdout.trim(),
+      `${shown(before)}\n${shown(after)}`
+    )
+
     // The sample: integers, i64, f64 under --number-mode, strings and
     // Unicode, arrays, argv, exit codes, a division by zero and a program of
     // several modules. Programs that read files are left out: a page has none.
@@ -63838,10 +63863,25 @@ if (!only || "playground".includes(only)) {
           await waitFor("the endless program starts", 120000, page, (seen, line) => line === "running" || /^(exit|refused)/.test(line))
           await page.waitForTimeout(1000)
           const still = await status(page)
-          const began = Date.now()
+          // Timed in the page, from the click's dispatch to the status line's
+          // change, so Playwright's click and this harness's 100 ms polling
+          // are not counted against Stop.
+          await page.evaluate(() => {
+            const line = document.getElementById("status")
+            const times = (window.stopTimes = {})
+            document.getElementById("stop").addEventListener("click", () => (times.clicked = performance.now()), { capture: true, once: true })
+            const watch = new MutationObserver(() => {
+              if (line.textContent === "stopped") {
+                times.shown = performance.now()
+                watch.disconnect()
+              }
+            })
+            watch.observe(line, { childList: true, characterData: true, subtree: true })
+          })
           await page.click("#stop")
-          await waitFor("Stop answers", 1000, page, (seen, line) => line === "stopped")
-          const took = Date.now() - began
+          await waitFor("Stop answers", 5000, page, (seen, line) => line === "stopped")
+          const times = await page.evaluate(() => window.stopTimes)
+          const took = typeof times.clicked === "number" && typeof times.shown === "number" ? Math.round(times.shown - times.clicked) : Infinity
           // The status line alone would pass with the worker left spinning:
           // Stop must end the worker itself. Chromium reports a terminated
           // busy worker closed about two seconds later; an unterminated one
