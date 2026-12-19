@@ -5521,7 +5521,7 @@ export const main = (): i32 => {
   | a `constraints` keyword that is not one of the sixteen JSON Schema keywords typed JSON checks | NL2886 | `tests/link/json_reject_constraint_keyword` |
   | a keyword on a field whose type it does not apply to, `minLength` on an `i32` say | NL2887 | `tests/link/json_reject_constraint_type` |
   | a keyword's value not the literal it takes: a bound the field's type does not hold exactly, a negative length or count, a `multipleOf` that is not positive | NL2888 | `tests/link/json_reject_constraint_value` |
-  | `minimum` above `maximum`, `minLength` above `maxLength`, `minItems` above `maxItems` or `minProperties` above `maxProperties`, so no value passes both (the exclusive bounds and `const` are not compared) | NL2889 | `tests/link/json_reject_constraint_range` |
+  | `minimum` above `maximum`, `minLength` above `maxLength`, `minItems` above `maxItems` or `minProperties` above `maxProperties`, so no value passes both (the exclusive bounds and `const` are not compared) | NL2889 | `tests/link/json_reject_constraint_range`, `json_reject_constraint_range_exact` |
   | a `pattern` that `nish/regex` does not compile | NL2890 | `tests/link/json_reject_constraint_pattern` |
   | a `format` that `nish/json-format` does not check | NL2891 | `tests/link/json_reject_constraint_format` |
   | an `enum` or `const` value that is not a literal of the field's type | NL2892 | `tests/link/json_reject_constraint_enum` |
@@ -5530,7 +5530,7 @@ export const main = (): i32 => {
   | `presence` naming a field, or a presence field, the class does not declare | NL2495 | `json_reject_presence_misspelt_field`, `json_reject_presence_misspelt_flag` |
   | a presence field that is not a `boolean`, is `readonly`, is the field it records, records two fields, is recorded by a presence field of its own or is renamed or made optional; a field recorded twice | NL2592 | `json_reject_presence_not_boolean`, `json_reject_presence_readonly`, `json_reject_presence_itself`, `json_reject_presence_shared`, `json_reject_presence_of_presence`, `json_reject_presence_recorded`, `json_reject_presence_renamed`, `json_reject_presence_optional`, `reject_json_presence_twice` |
   | `ref` that is not `true` or `false`, or `ref: true` on a class with no field `ref`, whose `ref` is not a `string \| null`, has no initializer, or is renamed or made optional by another option | NL2867 | `json_reject_ref_not_boolean`, `json_reject_ref_no_field`, `json_reject_ref_type`, `json_reject_ref_no_initializer`, `json_reject_ref_optional`, `json_reject_ref_renamed`, `tests/link/json_ref_refused` |
-  | `rest` that is not a string literal, names a field that is not a `Map<string, JsonRaw>`, or names a field another option names | NL2873 | `json_reject_rest_not_literal`, `json_reject_rest_type`, `json_reject_rest_optional` |
+  | `rest` that is not a string literal, names a field that is not a `Map<string, JsonRaw>`, or names a field another option names (`constraints` included) | NL2873 | `json_reject_rest_not_literal`, `json_reject_rest_type`, `json_reject_rest_optional`, `json_reject_constraint_rest` |
 
   A spread in the literal is
   `` `User.json` spreads another value into the typed JSON options: … ``,
