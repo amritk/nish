@@ -161,9 +161,9 @@ the last digit.
 come from S7's run, not from the unpinned JSON run above. The command was
 `taskset -c 2 node bench/json-compare/run.mjs --rounds 5 --gate --base
 <base>/build/nish`: 18 interleaved rounds per case, 128 MB of input per run,
-on CPU "Intel(R) Xeon(R) Processor @ 2.30GHz". It ran at S7's branch commit
-`57a87ce6`. A squash merge drops that commit, so it is named only for the
-run.
+on CPU "Intel(R) Xeon(R) Processor @ 2.30GHz". The after side is this PR's squash
+commit; the run itself was taken at the branch commit `57a87ce6`, whose
+`std/json-tokenizer.ts` that squash commit carries unchanged.
 
 `<base>` is a worktree of `main` at `774ac937`, with that commit's compiler
 copied to `build/nish`. The compiler reads `std/` from its own package root,
@@ -223,20 +223,138 @@ band ±0.2%.
 
 **What S7 tried and did not keep.**
 
-- *A SWAR number scan.* It read eight digits at a time in
-  `std/json-number.ts`. It ran fewer instructions on canada but was slower
-  in a quick wall-time check. That check was not an interleaved 5-round
-  table, so no figure is claimed, and the byte loop stays. canada's
-  remaining 1.21x to yyjson has no attributed cause on this page.
+The candidates below were each timed against this branch's head `ab1b302d`
+with `taskset -c 2 node bench/json-compare/run.mjs --only nish --compiler
+<candidate>/build/nish --base <head>/build/nish`, both sides worktrees with
+their own compiler in `build/nish`, interleaved, on CPU "Intel(R) Xeon(R)
+Processor @ 2.30GHz". Instruction counts are cachegrind's per document:
+`(I(15 iterations) - I(5 iterations)) / 10` on `bench/json-compare/main.ts
+tokenize`, built `--profile speed`.
+
+- *A 16-lane digit mask before the number scan (candidate B).* The number
+  scan already reads eight digits a word at a time: `number()` in
+  `std/json-tokenizer.ts` folds them with `jsonTokLoad8`,
+  `jsonTokEightDigits` and `jsonTokParseEight`, and `numberF64` converts up
+  to 19 digits with the Eisel-Lemire fast path, `jsonTokEiselLemire`. Both
+  were there at `774ac937`, so S7 has no SWAR or Eisel-Lemire change to make.
+  `std/json-number.ts` is imported only by `std/json-equal.ts`, so it is not
+  on the tokenize path. Candidate B classified 16 bytes with `nish:simd`
+  (`lt` `0x30` or `ge` `0x3a`), took the run length from the mask, and folded
+  one or two eight-digit words without their per-word check. It was slower
+  on all three corpora, canada by 1.12x, so it is not kept:
+
+  *tokenize, twitter.json.* 6 rounds, 213 documents per run. A-vs-A band ±0.2%.
+
+  | Implementation | ns/doc median | spread | ratio | verdict |
+  | --- | ---: | ---: | ---: | --- |
+  | Nish with candidate B | 524,617 | 7.0% | 1.00x | - |
+  | Nish (byte-identical copy) | 523,829 | 4.8% | 1.00x | the A-vs-A band |
+  | Nish, branch head `ab1b302d` | 520,476 | 5.1% | 1.01x | slower |
+
+  *tokenize, citm_catalog.json.* 6 rounds, 78 documents per run. A-vs-A band ±0.3%.
+
+  | Implementation | ns/doc median | spread | ratio | verdict |
+  | --- | ---: | ---: | ---: | --- |
+  | Nish with candidate B | 1,066,490 | 7.4% | 1.00x | - |
+  | Nish (byte-identical copy) | 1,070,004 | 7.2% | 1.00x | the A-vs-A band |
+  | Nish, branch head `ab1b302d` | 1,020,776 | 5.5% | 1.04x | slower |
+
+  *tokenize, canada.json.* 6 rounds, 60 documents per run. A-vs-A band ±0.2%.
+
+  | Implementation | ns/doc median | spread | ratio | verdict |
+  | --- | ---: | ---: | ---: | --- |
+  | Nish with candidate B | 3,491,379 | 2.7% | 1.00x | - |
+  | Nish (byte-identical copy) | 3,498,281 | 3.5% | 1.00x | the A-vs-A band |
+  | Nish, branch head `ab1b302d` | 3,119,542 | 5.1% | 1.12x | slower |
+
+- *A whitespace mask in `jsonTokSkipBlank` (candidates A, A2 and A3).*
+  `jsonTokSkipBlank` checks two bytes, then hands a longer run to
+  `skipBlank` from `nish/bytes`, whose native kernel
+  `nish_bytes_skip_blank` (`runtime/runtime-bytes.c`) already steps 16 or
+  32 bytes at a time. Candidate A classified the next 16 bytes (space, tab,
+  newline, carriage return) with `nish:simd` and answered the first
+  non-blank lane, calling the kernel only past a fully blank block. It was
+  faster on twitter (0.89x) and slower on citm and canada:
+
+  *tokenize, twitter.json.* 6 rounds, 213 documents per run. A-vs-A band ±0.8%.
+
+  | Implementation | ns/doc median | spread | ratio | verdict |
+  | --- | ---: | ---: | ---: | --- |
+  | Nish with candidate A | 459,648 | 4.3% | 1.00x | - |
+  | Nish (byte-identical copy) | 463,338 | 4.8% | 0.99x | the A-vs-A band |
+  | Nish, branch head `ab1b302d` | 517,063 | 5.4% | 0.89x | faster |
+
+  *tokenize, citm_catalog.json.* 6 rounds, 78 documents per run. A-vs-A band ±0.4%.
+
+  | Implementation | ns/doc median | spread | ratio | verdict |
+  | --- | ---: | ---: | ---: | --- |
+  | Nish with candidate A | 1,005,819 | 5.8% | 1.00x | - |
+  | Nish (byte-identical copy) | 1,001,898 | 5.3% | 1.00x | the A-vs-A band |
+  | Nish, branch head `ab1b302d` | 993,994 | 5.2% | 1.01x | slower |
+
+  *tokenize, canada.json.* 6 rounds, 60 documents per run. A-vs-A band ±0.6%.
+
+  | Implementation | ns/doc median | spread | ratio | verdict |
+  | --- | ---: | ---: | ---: | --- |
+  | Nish with candidate A | 3,081,224 | 5.9% | 1.00x | - |
+  | Nish (byte-identical copy) | 3,098,690 | 6.5% | 0.99x | the A-vs-A band |
+  | Nish, branch head `ab1b302d` | 3,051,924 | 5.9% | 1.01x | slower |
+
+  Candidate A2 first answered a third non-blank byte with no vector load.
+  twitter kept its gain (0.91x), but citm, and typed decoding of citm, stayed
+  slower past their bands:
+
+  *tokenize, twitter.json.* 12 rounds, 213 documents per run. A-vs-A band ±0.0%.
+
+  | Implementation | ns/doc median | spread | ratio | verdict |
+  | --- | ---: | ---: | ---: | --- |
+  | Nish with candidate A2 | 462,405 | 4.8% | 1.00x | - |
+  | Nish (byte-identical copy) | 462,510 | 5.3% | 1.00x | the A-vs-A band |
+  | Nish, branch head `ab1b302d` | 508,084 | 4.1% | 0.91x | faster |
+
+  *tokenize, citm_catalog.json.* 12 rounds, 78 documents per run. A-vs-A band ±0.7%.
+
+  | Implementation | ns/doc median | spread | ratio | verdict |
+  | --- | ---: | ---: | ---: | --- |
+  | Nish with candidate A2 | 1,032,452 | 5.8% | 1.00x | - |
+  | Nish (byte-identical copy) | 1,039,454 | 7.2% | 0.99x | the A-vs-A band |
+  | Nish, branch head `ab1b302d` | 1,018,539 | 6.9% | 1.01x | slower |
+
+  *tokenize, canada.json.* 12 rounds, 60 documents per run. A-vs-A band ±0.0%.
+
+  | Implementation | ns/doc median | spread | ratio | verdict |
+  | --- | ---: | ---: | ---: | --- |
+  | Nish with candidate A2 | 3,094,428 | 4.0% | 1.00x | - |
+  | Nish (byte-identical copy) | 3,093,323 | 5.1% | 1.00x | the A-vs-A band |
+  | Nish, branch head `ab1b302d` | 3,093,579 | 2.6% | 1.00x | level |
+
+  *typed, citm_catalog.json.* 12 rounds, 78 documents per run. A-vs-A band ±0.5%.
+
+  | Implementation | ns/doc median | spread | ratio | verdict |
+  | --- | ---: | ---: | ---: | --- |
+  | Nish with candidate A2 | 1,434,547 | 3.0% | 1.00x | - |
+  | Nish (byte-identical copy) | 1,441,332 | 4.8% | 1.00x | the A-vs-A band |
+  | Nish, branch head `ab1b302d` | 1,404,191 | 4.6% | 1.02x | slower |
+
+  The cause on citm is instructions, not memory: A2 ran 21,956,903 per
+  document against the head's 20,967,965 (+4.7%), with the same D1 and LL
+  data misses. citm's indentation runs are longer than 16 bytes, so they pay
+  the vector block and then the kernel call. On twitter A2 ran 9,957,730
+  against 10,134,395 (-1.7%). Candidate A3 kept stepping 16 lanes in Nish
+  instead of calling the kernel; cachegrind still put citm at 21,520,018
+  (+2.6%), twitter at 10,056,605 (-0.8%) and canada level (117,194,771
+  against 117,194,785). A3 was not timed, since its citm count was already a
+  rise. None of A, A2 or A3 is kept: citm is a gate corpus. A and A2
+  timed slower on it, and A3 ran more instructions on it.
 - *A whole-document 64-byte stage 1, as simdjson builds it.* This was not
   attempted. [wp38](wp38-simd.md) S6c designed one for
   `JsonTokenizer`: a bitmap per 64-byte block, built ahead of the token
   loop. Its callgrind gate priced the ceiling at 1.37x on twitter and 1.22x
   on citm, short of that stage's 1.5x bar. S6d found that no set of
-  per-value cuts lifted both corpora to 1.5x, so S6c was not built. S7 took
-  the scalar-side win instead: a 16-byte probe in the string scan, which
-  needs no index. `src/bounds.ts` proves every lane access in it, under the
-  guard `i <= n - 16`.
+  per-value cuts lifted both corpora to 1.5x, so S6c was not built. S7 did
+  not re-measure those figures. It took the scalar-side win instead: a
+  16-byte probe in the string scan, which needs no index. `src/bounds.ts`
+  proves every lane access in it, under the guard `i <= n - 16`.
 
 These losses remain under S7's goal and are not closed: twitter against
 simdjson On-Demand (1.31x), and yyjson on all three corpora (1.70x, 1.07x,
