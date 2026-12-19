@@ -32788,6 +32788,19 @@ const DECLARED = [
     changelog: "tagged-union state",
     why: "JsonTokenizer's dead i32 field off becomes unionReread in the same slot, so the module's C header names the field unionReread where the reference names it off; one line, no layout change",
   })),
+  // #2791 (WP99 S0): a `declare function` answering an opaque class or a `declare class` pointer is no allocation site, so a function holding a C handle loses its arena scope.
+  ...[
+    ["tests/cases/ffi_handle_lent.ts", "ffi_handle_lent.ll"],
+    ["tests/cases/ffi_opaque_handle.ts", "ffi_opaque_handle.ll"],
+    ["bench/gfx-arena/main.ts", "gfx.ll"],
+    ["tests/link/export_declare_handle/main.ts", "lib.ll"],
+    ["tests/link/export_declare_header/main.ts", "meter.ll"],
+  ].map(([program, file]) => ({
+    program,
+    file,
+    changelog: "call a C handle without an arena scope",
+    why: "a call of a declare function whose result is an opaque class or a declare class pointer is C's memory, no allocation site, so a function holding one no longer marks and releases the arena around it and the module stops declaring nish_arena_mark and nish_arena_release",
+  })),
 ]
 
 /**
