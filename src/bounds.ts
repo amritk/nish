@@ -3046,7 +3046,11 @@ export const countedLoop = (program: CheckedProgram, stmt: Node): CountedLoop | 
     return null
   }
   const limit = unwrapBoundsParens(cond.children[1])
-  if (step.kind === NodeKind.Unary && step.text === "++" && isLocal(localOf(program, step.children[0]), counter)) {
+  if (
+    step.kind === NodeKind.Unary &&
+    step.text === "++" &&
+    isLocal(localOf(program, step.children[0]), counter)
+  ) {
     return new CountedLoop(counter, counterRead, limit, cond.text === "<=", null)
   }
   if (
@@ -3056,7 +3060,13 @@ export const countedLoop = (program: CheckedProgram, stmt: Node): CountedLoop | 
     !writesName(step.children[1], name) &&
     holdsAcrossCountedLoop(program, step.children[1], stmt, counter.type)
   ) {
-    return new CountedLoop(counter, counterRead, limit, cond.text === "<=", unwrapBoundsParens(step.children[1]))
+    return new CountedLoop(
+      counter,
+      counterRead,
+      limit,
+      cond.text === "<=",
+      unwrapBoundsParens(step.children[1])
+    )
   }
   return null
 }

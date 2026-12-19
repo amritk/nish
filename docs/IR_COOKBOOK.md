@@ -25117,19 +25117,21 @@ bounds.fail:
 bounds.ok:
   %5 = getelementptr inbounds %struct.Rows, %struct.Rows* %this, i32 0, i32 0, i32 1, i64 0
   %6 = bitcast i1* %5 to i8*
-  %7 = bitcast i8* %6 to i1*
-  %8 = getelementptr inbounds i1, i1* %7, i64 %1
-  %9 = load i1, i1* %8, align 1, !alias.scope !4, !noalias !3, !tbaa !12
-  store i1 %9, i1* %was.addr, align 1
-  %10 = getelementptr inbounds %struct.Rows, %struct.Rows* %this, i32 0, i32 0, i32 0
-  %11 = sext i32 %r to i64
-  %12 = getelementptr inbounds %struct.Rows, %struct.Rows* %this, i32 0, i32 0, i32 1, i64 0
-  %13 = bitcast i1* %12 to i8*
-  %14 = bitcast i8* %13 to i1*
-  %15 = getelementptr inbounds i1, i1* %14, i64 %11
-  store i1 false, i1* %15, align 1, !alias.scope !4, !noalias !3, !tbaa !12
-  %16 = load i1, i1* %was.addr, align 1
-  ret i1 %16
+  %7 = bitcast i8* %6 to i8*
+  %8 = getelementptr inbounds i8, i8* %7, i64 %1
+  %9 = load i8, i8* %8, align 1, !alias.scope !4, !noalias !3, !tbaa !12, !range !13
+  %10 = trunc i8 %9 to i1
+  store i1 %10, i1* %was.addr, align 1
+  %11 = getelementptr inbounds %struct.Rows, %struct.Rows* %this, i32 0, i32 0, i32 0
+  %12 = sext i32 %r to i64
+  %13 = getelementptr inbounds %struct.Rows, %struct.Rows* %this, i32 0, i32 0, i32 1, i64 0
+  %14 = bitcast i1* %13 to i8*
+  %15 = bitcast i8* %14 to i8*
+  %16 = getelementptr inbounds i8, i8* %15, i64 %12
+  %17 = zext i1 false to i8
+  store i8 %17, i8* %16, align 1, !alias.scope !4, !noalias !3, !tbaa !12
+  %18 = load i1, i1* %was.addr, align 1
+  ret i1 %18
 }
 
 define noundef zeroext i1 @run() #1 {
@@ -25141,11 +25143,11 @@ entry:
   %1 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %0, i64 0, i32 0
   store i64 0, i64* %1, align 8, !alias.scope !3, !noalias !4, !tbaa !10
   %2 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %0, i64 0, i32 1
-  store i64 8, i64* %2, align 8, !alias.scope !3, !noalias !4, !tbaa !13
+  store i64 8, i64* %2, align 8, !alias.scope !3, !noalias !4, !tbaa !14
   %3 = getelementptr inbounds %struct.Rows, %struct.Rows* %Rows.obj, i32 0, i32 0, i32 1, i64 0
   %4 = bitcast i1* %3 to i8*
   %5 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %0, i64 0, i32 2
-  store i8* %4, i8** %5, align 8, !alias.scope !3, !noalias !4, !tbaa !14
+  store i8* %4, i8** %5, align 8, !alias.scope !3, !noalias !4, !tbaa !15
   call void @Rows.constructor(%struct.Rows* %Rows.obj)
   store %struct.Rows* %Rows.obj, %struct.Rows** %rows.addr, align 8
   %6 = load %struct.Rows*, %struct.Rows** %rows.addr, align 8
@@ -25160,7 +25162,7 @@ attributes #0 = { nounwind willreturn "probe-stack"="inline-asm" }
 attributes #1 = { nounwind "probe-stack"="inline-asm" }
 attributes #2 = { nounwind noreturn cold "probe-stack"="inline-asm" }
 
-!llvm.module.flags = !{!15, !16, !17, !18, !19}
+!llvm.module.flags = !{!16, !17, !18, !19, !20}
 !0 = !{!"nish array"}
 !1 = !{!"header", !0}
 !2 = !{!"elements", !0}
@@ -25174,13 +25176,14 @@ attributes #2 = { nounwind noreturn cold "probe-stack"="inline-asm" }
 !10 = !{!9, !7, i64 0}
 !11 = !{!"element i1", !6, i64 0}
 !12 = !{!11, !11, i64 0}
-!13 = !{!9, !7, i64 8}
-!14 = !{!9, !8, i64 16}
-!15 = !{i32 8, !"cf-protection-branch", i32 1}
-!16 = !{i32 8, !"cf-protection-return", i32 1}
-!17 = !{i32 8, !"branch-target-enforcement", i32 1}
-!18 = !{i32 8, !"sign-return-address", i32 1}
-!19 = !{i32 4, !"probe-stack", !"inline-asm"}
+!13 = !{i8 0, i8 2}
+!14 = !{!9, !7, i64 8}
+!15 = !{!9, !8, i64 16}
+!16 = !{i32 8, !"cf-protection-branch", i32 1}
+!17 = !{i32 8, !"cf-protection-return", i32 1}
+!18 = !{i32 8, !"branch-target-enforcement", i32 1}
+!19 = !{i32 8, !"sign-return-address", i32 1}
+!20 = !{i32 4, !"probe-stack", !"inline-asm"}
 ```
 <!-- cookbook:end cls-inline-array -->
 
