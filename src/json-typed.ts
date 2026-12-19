@@ -936,7 +936,9 @@ const jsonCoerceDefaultProblem = (ctx: CheckContext, info: StructInfo, field: Fi
   const init = field.initializer
   const literal = init !== null && init.kind !== NodeKind.Array && init.kind !== NodeKind.New
   if (f.kind === JSON_FIELD_SCALAR || f.kind === JSON_FIELD_ENUM) {
-    return literal ? "" : `\`${info.name}.${field.name}\` is \`${ctx.table.typeName(field.type)}\` with no initializer`
+    return literal
+      ? ""
+      : `\`${info.name}.${field.name}\` is \`${ctx.table.typeName(field.type)}\` with no initializer`
   }
   if (f.kind === JSON_FIELD_UNION) {
     return `\`${info.name}.${field.name}\` is a union that is not \`| null\``
@@ -945,7 +947,9 @@ const jsonCoerceDefaultProblem = (ctx: CheckContext, info: StructInfo, field: Fi
   if (f.kind === JSON_FIELD_CLASS && cls !== null) {
     const path: string[] = [info.name]
     const problem = jsonResetProblem(ctx, cls, path)
-    return problem === "" ? "" : `\`${info.name}.${field.name}\`'s object cannot be reset in place: ${problem}`
+    return problem === ""
+      ? ""
+      : `\`${info.name}.${field.name}\`'s object cannot be reset in place: ${problem}`
   }
   return ""
 }

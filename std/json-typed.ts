@@ -659,7 +659,7 @@ const jsonTypedZeroBytes = (n: i32): u8[] => {
  * @param at The offset, in `src`, of the value to name: a `repairAt` or an `errorAt`.
  * @returns The value's JSON Pointer.
  */
-export function jsonPointerAt(src: u8[], off: i32, len: i32, at: i32): string {
+export const jsonPointerAt = (src: u8[], off: i32, len: i32, at: i32): string => {
   const tok: JsonTokenizer = new JsonTokenizer(src, off, len, new JsonLimits())
   // One entry per open object or array: its kind, its next index, and the
   // escaped segment of the member being read (empty until one starts).
@@ -990,12 +990,7 @@ const jsonIsDigit = (b: u8): boolean => b >= 48 && b <= 57
  * @returns `JSON_NUMERIC_DIGITS`, `JSON_NUMERIC_OTHER`, or `JSON_NUMERIC_NONE`.
  */
 const jsonNumericShape = (src: u8[], from: i32, end: i32): i32 => {
-  if (
-    from < 0 ||
-    end <= from ||
-    end > toI32(src.length) ||
-    end - from > JSON_DEFAULT_MAX_NUMBER_BYTES
-  ) {
+  if (from < 0 || end <= from || end > toI32(src.length) || end - from > JSON_DEFAULT_MAX_NUMBER_BYTES) {
     return JSON_NUMERIC_NONE
   }
   const ten: u64 = toU64(10)
@@ -1422,7 +1417,12 @@ export class JsonDecoder {
           return toI64(0)
         }
         // `~(u - 1)` is `-u` for `u` at least 1, 2^63 included.
-        v = !negative ? toI64(u) : u === toU64(0) ? toI64(0) : ~toI64(u - one)
+        v = toI64(0)
+        if (!negative) {
+          v = toI64(u)
+        } else if (u !== toU64(0)) {
+          v = ~toI64(u - one)
+        }
         exact = true
       } else {
         f = this.stringF64()

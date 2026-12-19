@@ -617,7 +617,7 @@ A new diagnostic covers each of these:
 **Inside the decode, `failed` is still the stop.** Today every read is
 bounded by one sticky field:
 
-- `fail` records a code only while `failed` is `OK` (`std/json-typed.ts:1218`);
+- `fail` records a code only while `failed` is `OK` (`std/json-typed.ts:1213`);
 - `take` returns at once once `failed` is not `OK` (`:1288`), and so does
   every read built on it;
 - the generated code branches on `failed` through `jsonDecoderOk`
