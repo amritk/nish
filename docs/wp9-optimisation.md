@@ -134,7 +134,10 @@ test of the previous sum and the last `X` (`or; test; jns`) in the fastest
 benchmarks' S2 ([#3442](https://github.com/amritk/nish/issues/3442)): the
 borrow is the step's own `sub`, so the test costs one `jae` and no
 instruction of its own (fib's measurements are in
-[`docs/perf-gaps.md`](perf-gaps.md#fib-within-07-of-c-and-rust-with-the-overflow-check-kept)). A
+[`docs/perf-gaps.md`](perf-gaps.md#fib-within-07-of-c-and-rust-native-overflow-check-kept),
+where the 0.7% left is measured to be the loop's layout: LLVM does not
+rotate a loop whose latch exits, and the same IR rotated by hand runs 5%
+faster than C with the check kept). A
 recursion deep enough to exhaust the stack is the one difference: the loop
 completes it, or makes its cold call only every 2^31 or so steps. The proof is
 the header comment of `src/emit-accumulate.ts`.

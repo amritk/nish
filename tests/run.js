@@ -63367,7 +63367,6 @@ if (!only || "net_read_split".includes(only)) {
   }
 }
 
-
 // Fastest S2 (#3442): fib's accumulator loop keeps its overflow check. The
 // loop carries the sum's headroom below MAX and leaves for the checked replay
 // in rec.call on a step's borrow (src/emit-accumulate.ts), so each run of

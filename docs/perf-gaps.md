@@ -207,24 +207,26 @@ A-vs-A band ±2.1%.
 | Nish, decoding into the same objects | 1,393,138 | 21.0% | 1.00x | - |
 | Nish (byte-identical copy) | 1,364,043 | 35.0% | 1.02x | the A-vs-A band |
 
-## fib: within 0.7% of C and Rust, with the overflow check kept
+## fib: within 0.7% of C and Rust native, overflow check kept
 
 `node bench/run.mjs --interleaved --only fib --rounds 7 --base build/base-nish
 --gate`, pinned with `taskset -c 2` on an "Intel(R) Xeon(R) Processor @
 2.10GHz" (4 logical cores). 7 rounds after 1 warm-up, rotated order. The Nish
-side is the accumulator loop of the PR that brings this section (it lands as
-that PR's squash commit); `--base` is `main` at 774ac937. A-vs-A band ±0.1%.
+side is the compiler built at b52da925, the PR's last commit to touch `src/`
+or `bench/`; the PR's squash commit lands the same `src/`, and is the commit
+this table names. `--base` is `main` at 774ac937. A-vs-A band ±0.3%.
 
 | side | median | spread | Nish ratio | verdict |
 | --- | ---: | ---: | ---: | --- |
-| Nish | 260.6 ms | 0.4% | | |
-| C -O3 | 259.0 ms | 0.6% | 1.006 | slower |
-| Rust -O3 | 259.0 ms | 0.5% | 1.006 | slower |
-| Rust -O3 native | 258.9 ms | 0.4% | 1.007 | slower |
-| Go | 422.1 ms | 0.5% | 0.617 | faster |
-| Nish at 774ac937 (`--base`) | 275.9 ms | 1.2% | 0.945 | faster |
+| Nish | 260.3 ms | 0.9% | | |
+| C -O3 | 258.5 ms | 0.9% | 1.007 | slower |
+| Rust -O3 | 258.6 ms | 0.9% | 1.007 | slower |
+| Rust -O3 native | 259.0 ms | 1.4% | 1.005 | slower |
+| Go | 421.7 ms | 0.7% | 0.617 | faster |
+| Nish at 774ac937 (`--base`) | 275.3 ms | 1.4% | 0.946 | faster |
 
-The gap is 1.6 to 1.7 ms, past the ±0.1% band. Rust's build has no overflow
+The gate fails: Nish is 1.3 to 1.8 ms slower than C and Rust, past the ±0.3%
+band. Rust's build has no overflow
 check (`rustc -C opt-level=3` without `-C debug-assertions`, as in a release
 profile), and C's `int` add has none either; Nish's `+` panics on overflow,
 and that check is kept.
@@ -273,13 +275,52 @@ phis instead of deriving the sum from the headroom: 9 rounds interleaved,
 | Nish, separate sum phi | 307.2 ms | 1.6% | 307.5 ms | 1.3% |
 | C -O3 | 258.9 ms | 0.8% | 258.7 ms | 0.4% |
 
-**Route.** What Nish runs beyond C is the kept overflow check: the borrow
-branch and the checked leaf add, 0.50 instructions and one branch per call.
-That these set the 0.6 to 0.7% is a hypothesis, not a measurement: the build
-without them runs fewer instructions than C and is still 10.8% slower than
-the build with them, so instruction count alone does not explain the time.
-The two shapes that drop or move the check were measured slower above; no
-measured shape closes the gap with the check kept.
+**Callgrind, per branch.** `valgrind --tool=callgrind --branch-sim=yes` on
+the same three binaries, fib(40). Bc is conditional branches executed, Bcm
+the simulator's mispredicts; per-address counts read from `--dump-instr=yes`.
+
+| side | branch | Bc | Bcm |
+| --- | --- | ---: | ---: |
+| Nish | loop head, `n < 2` (`cmp $1; jle`) | 331,160,281 | 89,582,122 |
+| Nish | step borrow, the check (`sub; jae`) | 165,580,140 | 16 |
+| Nish | leaf add, the check (`add; jo`) | 165,580,141 | 0 |
+| Nish | total | 662,379,120 | 89,587,750 |
+| C -O3 | entry, `n < 2` (`cmp $2; jge`) | 165,580,141 | 29,860,723 |
+| C -O3 | latch (`cmp $3; ja`) | 165,580,140 | 9 |
+| C -O3 | total | 331,223,277 | 29,866,874 |
+| Rust -O3 native | entry | 165,580,141 | 29,860,725 |
+| Rust -O3 native | latch | 165,580,140 | 7 |
+| Rust -O3 native | total | 331,247,872 | 29,868,001 |
+
+The check's two branches run 16 simulated mispredicts between them. The
+extra branches and mispredicts are the `n < 2` test: C and Rust rotate the
+loop (one test before it, one at its latch), while Nish's loop tests at its
+head, and LLVM does not rotate it because the latch already exits to the
+checked replay. Callgrind's predictor is a model, not this CPU's, so the
+counts name the branch; the timing below measures it.
+
+**Rotated by hand, with the check kept.** The same function's IR, edited by
+hand to the rotated shape: `entry` tests `n < 2` and returns `n`; the loop
+body makes the call, takes `n - 2` and the borrow (to the checked replay on a
+borrow); a latch tests the new `n < 2` and leaves through the same checked
+leaf add. Both checks are kept; only the test's place moves. 9 rounds
+interleaved, `taskset -c 2`, each side beside a byte-identical copy,
+A-vs-A band ±0.2%.
+
+| side | median | spread | copy median | copy spread |
+| --- | ---: | ---: | ---: | ---: |
+| Nish | 260.6 ms | 0.6% | 260.2 ms | 0.7% |
+| Nish, rotated by hand | 245.6 ms | 0.6% | 246.1 ms | 3.9% |
+| C -O3 | 259.1 ms | 1.8% | 259.4 ms | 1.2% |
+| Rust -O3 native | 259.1 ms | 1.2% | 259.5 ms | 1.2% |
+
+**Route.** The gap is the loop's layout, not the overflow check: with the
+check kept and the loop rotated, fib runs 5.2% faster than C and Rust
+native. An emitter change that sent the borrow straight to the replay block
+left LLVM's loop unrotated (the same machine code as above), so the emitter
+has to write the rotated loop itself: the base test once before the loop and
+once at its latch, which means emitting the body's test twice. That is the
+next step for this row; it is not in this PR.
 
 ## sieve: slower than C (1.090)
 
