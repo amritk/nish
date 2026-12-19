@@ -1,0 +1,1 @@
+schema: refused/json-number-name.json: #: class `JsonNumber` would clash with the import --exact-numbers needs; --name #=<Name> settles it
