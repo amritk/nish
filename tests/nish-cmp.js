@@ -32771,6 +32771,9 @@ const DECLARED = [
   ...[
     ["bench/adler32.ts", "adler32.ll"],
     ["tests/cases/fb_s4_counted_guard.ts", "fb_s4_counted_guard.ll"],
+    ["tests/cases/fb_s4_counted_ltstep.ts", "fb_s4_counted_ltstep.ll"],
+    ["tests/cases/fb_s4_counted_negstart.ts", "fb_s4_counted_negstart.ll"],
+    ["tests/cases/fb_s4_counted_negstep.ts", "fb_s4_counted_negstep.ll"],
     ["tests/cases/fb_s4_counted_panics.ts", "fb_s4_counted_panics.ll"],
     ["tests/link/std_compress_checked_sums/main.ts", "main.ll"],
   ].map(([program, file]) => ({

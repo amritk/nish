@@ -330,8 +330,10 @@ count alone does not set this row.
 element as an `i8` slot in `src/emit-arrays.ts`: a store widens the `i1`
 with `zext`, a load reads the byte with `!range !{i8 0, i8 2}` and
 truncates it, and a `boolean` scalar stays `i1`. The byte in memory is the
-same 0 or 1 as before. The goldens it moves (`port_array_quiet` and
-`port_array_quiet_f64`) are regenerated; no `tests/link` golden moves.
+same 0 or 1 as before. It moves the golden IR of the 13 `tests/cases`
+and 2 `tests/link` programs that index a `boolean[]` (from
+`arr_bounds_returned` to `tests/link/thread_task_string`), regenerated with
+the suite's tooling.
 
 For the index checks, `src/bounds.ts` (`countedLoop`) recognises a counted
 `for` loop (`v <= L` or `v < L`, stepped by `++` or `+= s`) whose limit and
