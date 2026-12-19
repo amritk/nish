@@ -1,0 +1,391 @@
+{
+  "version": "0.73.0",
+  "date": "2026-12-19",
+  "tag": "v0.73.0",
+  "range": {
+    "from": "v0.72.0",
+    "to": "0fa2cd5f0"
+  },
+  "entries": [
+    {
+      "id": "plan-typed-json-for-whole-openapi-documents-3439",
+      "type": "docs",
+      "scope": "plan",
+      "breaking": false,
+      "title": "plan typed JSON for whole OpenAPI documents",
+      "body": "Files the plan that closes the gaps stopping a hand-written class model\nfrom decoding, coercing and re-encoding a real OpenAPI 3.0/3.1 document:\narrays of maps and nested arrays, nullable booleans and enums, deep $ref\npointers, a typed map that keeps x- extensions, and omitting absent\nfields on encode. It also brings the WP62 note up to date and extends\nWP61's coercion to the newer options. Parent issue #3430, stages #3431\nto #3438 and #3265, queued after WP61 and WP62.",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "857ba2b"
+      ],
+      "pr": 3439,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-18"
+    },
+    {
+      "id": "mark-wp48-32-bit-references-for-linked-classes",
+      "type": "docs",
+      "breaking": false,
+      "title": "mark WP48, 32-bit references for linked classes, landed",
+      "body": "Every stage of WP48 has shipped: the reserved-range arena, the 32-bit\nlink layout with its TBAA, debug types and opaque header, the rule with\n`implements Wide` and `--compact off`, the ports, the survey of the\ncompiler's and std/'s own classes, the wasm32 layout fix, and nish-cmp's\ncomparison of the compact programs with the macOS based-decode job. The\ndesign note's status line now says so and names each stage's PR, the\nMASTER_PLAN row no longer reads \"in progress\", and the plan file marks\nits stages completed.\n\nFixes #1893",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "f16ef99"
+      ],
+      "pr": 3445,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-18"
+    },
+    {
+      "id": "typed-json-optional-fields-take-constructor-defaults-3441",
+      "type": "feat",
+      "scope": "checker",
+      "breaking": false,
+      "title": "Typed JSON optional fields take constructor defaults",
+      "body": "A field that a class's `static readonly json` makes optional no longer needs an initializer: its constructor may assign it a default once, unconditionally (`[]`, `new Map()`, `new C()` with no arguments, or `new JsonNumber()`). When the key is missing, the decoder resets that field in place to what a new object holds, allocating nothing, so an object decoded into twice keeps nothing from the first input. NL2883 and NL2884 refuse the forms the reset cannot handle, and NL2498 is reworded.\n\nA class may also set `unknown: \"ignore\" | \"error\"`, overriding the decoder's `ignoreUnknown` for its own keys; a nested class keeps its own policy. NL2885 refuses any other value, and refuses `unknown` together with `rest`.\n\nRefs: docs/LANGUAGE.md, docs/security/json.md (JSON-23, JSON-24)\nTests: tests/link/json_optional_default, tests/cases/reject_json_*\nVerified: pr-adversary 3 rounds, CI green",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "b38fd0e"
+      ],
+      "pr": 3441,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-18"
+    },
+    {
+      "id": "measure-yowasp-clang-and-wasm-ld-on-nish",
+      "type": "docs",
+      "breaking": false,
+      "title": "measure YoWASP clang and wasm-ld on Nish's wasm32 IR for the playground (WP98 S1)",
+      "body": "Records WP98 S1 in a new `docs/wp98-playground.md`: the playground's two build commands (`clang -c` and `wasm-ld` from `@yowasp/clang` 22.0.0-git20695-13) were run in Node on the wasm32 IR of three corpus programs. LLVM 22 accepts all of the IR, typed pointers included, with no `src/` change, and each linked module's exit status and stdout match `build/nish --profile wasi`'s build, so YoWASP is confirmed for v1.\n\nThe record gives the download size per file (104.4 MB raw, 26.8 MB gzipped), cold and warm build times against native clang 18 over 5 interleaved rounds with an A-vs-A band, and peak memory per process. One finding for S2: use `--target=wasm32-wasip1`, because YoWASP's sysroot has no `wasm32-wasi` directories.\n\nFixes #2783\n\nVerified: pr-adversary 1 round, CI green",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "35db59f"
+      ],
+      "pr": 3446,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-18"
+    },
+    {
+      "id": "hold-tagged-union-state-only-in-the-union",
+      "type": "perf",
+      "scope": "codegen",
+      "breaking": false,
+      "title": "hold tagged-union state only in the union decoder",
+      "body": "## What changed\n\nThe owner decided on #1406: tagged-union state lives only in the union decode path, and costs nothing unless a union class is passed in.\n\n- **`std/json-typed.ts`:** `JsonDecoder` drops its `unionStart` and `unionReread` fields.\n  - The struct is 32 bytes again; it was 40.\n  - `reset` stores no union fields.\n  - `unionTag(key)` now returns an `i32`:\n    - `-1` when the tag was the first key;\n    - the offset of the object's `{` when it read ahead to the tag;\n    - `-2` after an error.\n  - `enterUnion(start)` takes that value. `unknownTag` no longer clears anything.\n  - A new `@internal` method, `unionReread()`, returns the tokenizer's count for the test (`tok` is private).\n- **`src/emit-json.ts`:** `emitJsonDecodeUnionBody` keeps `unionTag`'s answer as an SSA value in `.json.decode.union.<U>`. It branches on `start >= -1` and hands `start` to `enterUnion`. A decoder that decodes no union holds no union state.\n- **`std/json-tokenizer.ts` (JSON-17 reread count, review round 1):** the count now lives in `JsonTokenizer` as `unionReread`.\n  - It is bumped in `rewindObject`, whose only caller is `JsonDecoder.enterUnion`, by the span it goes back over. The sum is an `i64`, held at 2147483647, so no input can make it panic.\n  - It takes the slot of the tokenizer's dead `off` field: written by the constructor and `reset`, never read.\n  - **Cost to a tokenizer that never rewinds: nothing.** `JsonTokenizer` stays 120 bytes, and the layout pin in `tests/run.js` is unchanged. The constructor and `reset` make the same number of stores, writing `0` to the slot where they wrote `off`. Only `rewindObject`, which runs once per tag-last union object, adds a load, an `i64` add and compare, and a store.\n  - The four `reread` pins in `tests/link/json_tagged_union` are restored with their old values (`tree reread 0 of 153`, `deep reread 3248 of 384`, `deep reread 0 of 408`, `wide reread 1014 of 545`).\n  - Mutation check: with `rewindObject`'s sum made to add nothing (`+ start - start`), the case compiles and fails at \"exits with 0 and stdout matches expected.out\".\n- **`docs/security/json.md`:** JSON-17 cites the counter and its pinned counts again. The scope row names `unionReread` on both classes, and the `std/json-tokenizer.ts` and `std/json-typed.ts` line citations are refreshed. No count changed, so its `docs/security/README.md` row is unchanged.\n- **Kept:** the re-pinned wordings `nl2485`, `nl2488` and `nl2494` are unchanged (`node tests/run.js wordings` passes).\n\n## Verification\n\nAll of these were run locally on this branch, and each exited 0:\n\n| Command | Result |\n| --- | --- |\n| `node tests/run.js json_tagged_union` | 36 passed, 0 failed |\n| `node tests/run.js std_json` | 359 passed, 0 failed |\n| `node tests/run.js json` | 845 passed, 0 failed, 2 skipped |\n| `node tests/run.js par_json_decode` / `thread_task_json_decode` | 38 / 36 passed, 0 failed |\n| `node tests/run.js wordings` | 18 passed, 0 failed |\n| `node tests/run.js performance` | 506 passed, 0 failed |\n| `WASI_SYSROOT=/usr node tests/run.js wasi` | 144 passed, 0 failed, 47 skipped |\n| `npm run check` | exit 0 |\n| `npm run lint` | exit 0 |\n| `npm run lint:dead` | exit 0 |\n| `node docs/check-links.mjs` | exit 0 |\n| `node tests/self/goldens.js` | 2007 golden files agree |\n\n**Instruction counts:** `node bench/run.mjs --instructions --check` was run on this branch and at base `15fdf477`, in the same container, one after the other.\n- All 77 rows agree between the two runs to within 0.01%.\n- Both runs exit 1 on the same 25 rows above `bench/instructions.json`. This is the container's drift from the committed baseline, and it shows at base too.\n- No raise is recorded, and `bench/instructions.json` is unchanged.\n\n## Regenerated pins\n\n| Command | Exit status | What it rewrote |\n| --- | --- | --- |\n| `node tests/run.js json_s3_no_panic --update-link-goldens` | 0 | `expected.panics` (`std/json-tokenizer.ts` line moves) |\n| `node tests/run.js std_json_proven_stores --update-link-goldens` | 0 | `expected.panics` (`std/json-tokenizer.ts` line moves) |\n| `node tests/run.js std_json_typed --update-link-goldens` | 0 | `tests/link/std_json_typed/{main,renamed,tag}.ll`: still `dereferenceable(32)`, new signatures and the `unionReread` declaration |\n| `node tests/self/goldens.js --update` | 0 | the changed `tests/self/goldens/checked/**` files |\n| `node scripts/gen-reference.mjs` | 0 | `docs/reference/json-typed.md`; `--check` exits 0 |\n| `NISH=build/nish bash docs/cookbook/regen.sh` | 0 | `docs/IR_COOKBOOK.md`; `--check` exits 0 |\n| `node examples/break-web/build.mjs --check` | 0 | up to date |\n\nThe `std/json-tokenizer.ts:LINE` citations in `docs/security/json.md` and `docs/wp61-json-typed-checks.md` were moved by hand to the lines the compiler reports. The tokenizer's layout pin in `tests/run.js` (`std/json-tokenizer.ts:606:14`, 120 → 120) did not move.\n\n**nish-cmp, full corpus:**\n- Before the new entries: `node tests/nish-cmp.js` and `node tests/nish-cmp.js --candidate build/self/compile --no-sidecars` both exited 1, with 28 and 21 undeclared differences. Every one is this change:\n  - `json-tokenizer.ll`, where `reset` stores `0` in the slot that held `off`, and `rewindObject` adds the sum;\n  - the C headers, which name the field `unionReread`;\n  - `json_tagged_union`'s exit, since the reference's `JsonDecoder` has no `unionReread()` method.\n- 30 narrow program + file entries and one `file: \"exit\"` entry are appended to `tests/nish-cmp.js` with the changelog text \"tagged-union state\". That is on top of the 17 entries from the previous round.\n- After the first 26 of the 30, the two modes found 4 and 1 undeclared differences. Those were the last three `main.h` headers and `web_frameworks_entry`'s `json-tokenizer.ll`, now declared too.\n- Third run, on head 51d87713: `node tests/nish-cmp.js` exited 0 (2997/3050 agree, 153 declared, 0 undeclared), and `node tests/nish-cmp.js --candidate build/self/compile --no-sidecars` exited 0 (3193/3252 agree, 118 declared, 0 undeclared).\n\nNo API change for users: `unionTag`, `enterUnion`, `unionReread()` and `JsonTokenizer.unionReread` are all `@internal`. The decoder the compiler writes calls the first two, and the test reads the counter.\n\nPart of #3428\n\nFixes #1406\n\nVerified: pr-adversary 2 rounds + 1 delta pass, CI green",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "c53c68a"
+      ],
+      "pr": 3440,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-18"
+    },
+    {
+      "id": "prefetch-each-completion-s-connection-state-on-ring",
+      "type": "perf",
+      "scope": "runtime",
+      "breaking": false,
+      "title": "prefetch each completion's connection state on ring listeners",
+      "body": "The ring layer's hot loops now ask the cache for each connection's state\nbefore they read it: ur_reap 8 completions ahead, nr_pump 8 events ahead,\nur_send_marked 16 and 8 marked slots ahead, the send pool's next head after\nur_record, and a drained read's slot entry (new nish_uring_prefetch). This\nis the prefetch-all candidate from bench/http-server-ring/candidates, kept\nafter a run on a 1-vCPU Xeon Platinum 8260 at 300,000 virtual users:\np95 and p99 lower than main's and its twin's in every round, CPU inside the\nnoise. prefetch-reap, a subset, is not kept; both patches are removed.\n\nruntime-net.c 17,505 -> 17,704 bytes (NET_TEXT_BUDGET 17,664 -> 17,920);\nruntime-uring.c 14,349 -> 14,586, inside 14,592 (clang 18.1.3).",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "fc033f7"
+      ],
+      "pr": 3455,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-18"
+    },
+    {
+      "id": "allow-function-typed-class-fields-in-sidecar-builds",
+      "type": "feat",
+      "scope": "checker",
+      "breaking": false,
+      "title": "allow function-typed class fields in sidecar builds",
+      "body": "A build with --emit-dts, --emit-napi or --emit-header now refuses a\nfunction-typed field (NL2733) only in a class that a host-visible\nsignature reaches, as a plain -o or wasm32 build already did; before,\nNL2733 refused the field in every class of a sidecar build.\n\nThe C header now lists such a class and spells the field int32_t, the tag\nthe program's dispatcher switches on, with a comment naming its signature\n(a nullable one parenthesised: `((f64) => f64) | null`). A host that\nwrites the field reaches only a member of the dispatcher's set (WH-11,\nRT-63).\n\nTests: tests/link/fnref_sidecar_emit_header, tests/link/fnref_sidecar_emit_dts, tests/link/fnref_sidecar_emit_napi, tests/link/fnref_host_field_emit_header\nFixes #2412",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "db43cf7"
+      ],
+      "pr": 3451,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-18"
+    },
+    {
+      "id": "interleaved-headline-harness-fresh-json-baseline-and-gap",
+      "type": "perf",
+      "scope": "bench",
+      "breaking": false,
+      "title": "interleaved headline harness, fresh JSON baseline and gap attribution",
+      "body": "Adds the measurement step every later \"fastest\" stage is judged by. `bench/run.mjs --interleaved` runs each binary beside a byte-identical copy in a per-round rotated order and prints each side's median and spread, the A-vs-A band and a slower/faster/level verdict per column. `--gate` fails a row slower than any gate column past its band; `--judge <fixture>` runs the same gate path on fixed samples so the wiring has a behavioural test.\n\n`bench/json-compare` gains a full-scan simdjson side, a `-C target-cpu=native` serde_json build, a Nish A-vs-A copy and `--gate`/`--judge`. `docs/perf-gaps.md` attributes each row that loses past its band to a measured cause or marks it unattributed, and escalates five rows (sieve, vec3, par-nbody, par-histogram, json serialize citm_catalog) whose fix lies outside their stage; those are held only to `--base`.\n\n`tests/run.js` gains the `bench-verdict` section. `scripts/ci-scope.mjs` lists `docs/perf-gaps.md` in `SUITE_READ`. No `src/` or `std/` change; no API change.\n\nRefs: #3442\nVerified: pr-adversary 3+1 rounds, CI green",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "774ac93"
+      ],
+      "pr": 3453,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-18"
+    },
+    {
+      "id": "pass-a-field-or-element-reference-argument-read",
+      "type": "feat",
+      "scope": "checker",
+      "breaking": false,
+      "title": "pass a field or element reference argument, read once at the call",
+      "body": "A field or array element that holds a function reference can now be passed\nfor a function-typed parameter, as a local already could: `apply(b.op, 2)`,\n`twice(ops[next(b)], 1)`. The argument is read once, at its place among the\narguments, as JavaScript reads it, so `next` runs once however often the\ncallee calls `f`, and a store into `b.op` while the callee runs, or in a later\nargument, does not change the function it was given.\n\nThe refusal (NL2759) existed because stage 2 passed a reference through an\narrow that read its place at every call. Since the callee is instantiated\nonce per reference set and takes the reference as a value, nothing reads the\nplace again, so the refusal is lifted and NL2759 retired. A nullable field\nor element is still refused until it is narrowed (NL2760), with a message\nthat names the `const` to narrow, since a test narrows a variable and not a\nfield or an element.\n\nFixes #3362",
+      "metrics": [],
+      "refs": [
+        "docs/wp51-function-references.md",
+        "docs/guide/language/function-references.md"
+      ],
+      "tests": [
+        "tests/cases/fnref_arg_field",
+        "tests/cases/fnref_arg_element",
+        "tests/cases/reject_fnref_arg_element_nullable",
+        "tests/wordings/nl2760_fnarg_nullable_field"
+      ],
+      "commits": [
+        "3327901"
+      ],
+      "pr": 3448,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-18"
+    },
+    {
+      "id": "cheaper-par-partitioner-for-par-nbody-3462",
+      "type": "perf",
+      "scope": "runtime",
+      "breaking": false,
+      "title": "cheaper par partitioner for par-nbody",
+      "body": "nish_parallel_range used to give a grain-capped region one piece per grain chunk. It now rounds that count down to a multiple of the threads the region uses (pieces = chunks - chunks % n), so every thread claims the same number of pieces. For par-nbody (3072 probes at grain 250, so 13 chunks on 4 threads), one thread used to run a 4th piece while the other three waited at the join. It now runs 12 pieces, three per thread. A rounded piece stays under two grains. Regions the grain does not cap keep n * NISH_PAR_PIECES, which was already a multiple of n. par-compute is not grain-capped and is unchanged. Its remaining gap is the new Array<f64> zero-fill.\n\nA new runtime-parallel check in tests/run.js builds a C driver over an uneven body under 3 and 4 threads. It checks that each element ran once with its sequential answer, and that the number of pieces divides by the thread count.\n\nNo API change.\n\nMeasured: par-nbody 0.860x of main (42.7 ms vs 49.7 ms median, 5x11 interleaved rounds, A-vs-A band +/-1.5%), now faster than Rust scope, Rayon and Go; par-compute level (0.980, band +/-3.0%)\nTests: tests/run.js runtime-parallel\nVerified: pr-adversary 1 round, CI green",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "2777c9e"
+      ],
+      "pr": 3462,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-18"
+    },
+    {
+      "id": "reopencursorcode-reopens-a-cursor-without-allocating-3461",
+      "type": "fix",
+      "scope": "runtime",
+      "breaking": false,
+      "title": "reopenCursorCode reopens a cursor without allocating",
+      "body": "Database.reopenCursorCode does what reopenCursor does but answers a packed Result<void, i32>, so a loop that reopens a cursor per request leaves nothing in the arena; db.error(code) gives the message on the failure path. reopenCursor keeps its signature and now leaves 16 bytes per success instead of 32, since cursorHandle answers a plain i32. Cursor.selectRow empties and refills its buffer, so it allocates only for a column list longer than any chosen before. Errors are unchanged: a reopen on a missing table or with other columns answers SCHEMA with openCursor's message.",
+      "metrics": [],
+      "refs": [
+        "#2776"
+      ],
+      "tests": [
+        "tests/link/std_sqlite_cursor_record"
+      ],
+      "commits": [
+        "1e6610d"
+      ],
+      "pr": 3461,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-18"
+    },
+    {
+      "id": "sweep-the-guide-ai-md-and-readme-for",
+      "type": "docs",
+      "breaking": false,
+      "title": "sweep the guide, AI.md and README for claims the compiler has outgrown",
+      "body": "A pass over the user-facing docs against the 0.72 compiler. Most of what\nwas stale dates from async socket waits, function references and the new\n`--emit-ts` refusals landing without every page that described the old rule.\n\n- AI.md, SKILL.md, llms.txt, networking.md: an async task can wait on a\n  socket or a timer through `nish:async`; function values exist (capture-free\n  functions and arrows), only closures do not; `for...of` walks Sets, Map\n  `keys()`/`values()` and Channels; a generic function-type alias compiles.\n- functions.md, generics.md: the same two rules on the language pages.\n- cli.md, to-typescript.md, async.md: `--emit-ts` refuses with NL4017 and\n  NL4018, async otherwise emits as Node async/await; the help groups include\n  Agents; compat lists all six features; `--profile napi` is a\n  `scripts/build.sh` profile.\n- sandbox.md, static-files.md, compat.md: `--link` takes the output name.\n- gfx-games.md: the user module is `nish/threads`, and `scripts/build.sh` is\n  what refuses it on wasm.\n- README: the script and `sumOf` examples compiled only with\n  `--allow-panics`; they now build under the strict default.\n- FAQ, RUN_UNDER_NODE: `Math.min`/`max` with NaN and `Math.round(-0.3)` match\n  JavaScript now; the Node prelude resolves seven `nish:` imports; the list of\n  programs that differ under Node matches tests/differential/unmodified.js.\n- INSTALL, first-program, README, FAQ: runtime file counts and sizes.\n- std/README: the Nish-written test runner's coverage and skips; Temporal's\n  option bags.\n- postgres.md: the PG_ERR_TLS row.",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "a6a0be4"
+      ],
+      "pr": 3456,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-18"
+    },
+    {
+      "id": "run-playground-programs-from-source-to-output-in",
+      "type": "build",
+      "breaking": false,
+      "title": "run playground programs from source to output in Node, held to nish --profile wasi (WP98 S2)",
+      "body": "* build(playground): pin @yowasp/clang for the playground toolchain\n\nThe playground compiles and links a program's IR in the page with clang\nand wasm-ld built to WebAssembly. Its own package.json and lockfile pin\n@yowasp/clang 22.0.0-git20695-13 exactly, so the toolchain a page loads\nis the one the parity check ran.\n\n* build(web): add playground/build.mjs, the playground's assets\n\nWrites playground/dist/: nish.wasm from src/compile.ts, the std/ modules\nweb/modules.mjs fetches, the runtime objects compiled for wasm32-wasi with\nthe driver's flags, and wasi-libc and compiler-rt's pieces. --check rebuilds\ninto a temporary directory and fails on any difference.\n\n* feat(web): add playground/pipeline.mjs, source to output in WebAssembly\n\nOne function a page and Node share: web/modules.mjs collects the imports,\nnish.wasm checks and writes IR with diagnostics as data, YoWASP's clang and\nwasm-ld compile and link it, and web/wasi.mjs runs it, capturing stdout,\nstderr and the exit status.\n\n* test(web): hold the playground to nish --profile wasi\n\nA playground section in tests/run.js pins the pipeline's clang and wasm-ld\nflags to scripts/build.sh's wasi link, runs playground/build.mjs and its\n--check, and runs a corpus sample and every playground example through the\npipeline, comparing stdout and exit status with nish --profile wasi's build.\nCI's shard 1 installs the playground's dependencies so the section runs.\n\n* test(web): read the playground child's jobs from stdin synchronously\n\n* fix(web): report a playground program's exit status in 8 bits, as a process's is\n\n* style(web): format the playground pipeline's run result\n\n* fix(web): give each playground run its own link tree, and bound build.mjs's children\n\nTwo runs in flight shared one file tree and could overwrite each other's\nmain.o; each now links from its own copy. A program's argv[0] is its\nentry's name without directories, as a native build's is. build.mjs's\nclang and nish children get timeouts inside the 900 s the suite allows.",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "afdb9bd"
+      ],
+      "pr": 3449,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-18"
+    },
+    {
+      "id": "wp62-s2-nish-schema-for-plain-objects-tagged",
+      "type": "feat",
+      "scope": "cli",
+      "breaking": false,
+      "title": "WP62 S2 — nish schema for plain objects, tagged-union state",
+      "body": "## Summary\n\nWP62 S2: `nish schema` turns a JSON Schema for plain objects into a deterministic Nish class module, ready for the typed JSON decoder S1 added.\n\n- **Header and `--check`.** The module opens with a header naming the schema, its SHA-256 and a `Flags:` line. `nish schema --check` exits 1 when the module on disk is stale.\n- **What it reads:**\n  - scalars, strings, and arrays of these or of objects;\n  - required and optional fields;\n  - `additionalProperties` as the class's `unknown`;\n  - annotations as JSDoc, and `$comment` as a `//` line.\n- **Everything else is refused.** Any other keyword is refused with its JSON Pointer, and nothing is written.\n\nPart of #3429\nFixes #1933\n\n## Changes\n\n- **`src/schema-emit.ts`: the generator.**\n  - It reads a fixed set of keywords. S3 and S4 keywords and the reference keywords are refused, each refusal naming the stage that will take it.\n  - It builds names and renames: `--name #/ptr=Name`, `--camel`, a reserved word gets a trailing `_`, and an array's item class drops a final `s`.\n  - It narrows integers: `u32`, `i32` or `u64` when the bounds are exactly that type's range (or the minimum is 0, for `u64`), else `i64`.\n  - It follows `--exact-numbers` to `JsonNumber`.\n  - Annotations become JSDoc, kept safe: `*/` and a leading `@` are escaped, and comments split at U+2028 and U+2029 in the compiled compiler too, where strings are bytes.\n- **`src/schema-cli.ts`, `src/compile.ts`, `src/cli-style.ts`: the command.** These hold argument parsing, the `Flags:` line, `--check`, and `-o` refusing to overwrite the input. The `nish --help` text is updated, and with it the regenerated `docs/reference/command-line.md`, `examples/break-web/help.ts` and `docs/site/break/`.\n- **`tests/schema/`: byte-exact goldens.** It holds positive schemas (`basic`, `naming`, `numbers`, `exact`, `doc-text`, `line-separator`) and refused ones, one `.err` per refusal with its pointer. `goldens.js` also checks that every fixture has a golden and every golden a fixture.\n- **`tests/link/schema_decode`: a native round trip.** A generated module decodes real JSON through S1's typed decoder.\n- **`tests/run.js`: 84 `schema` checks.** They cover determinism, `--check` (current, stale, and current but warning), exit codes, a missing input, `-o` errors, and an output path that cannot be written.\n- **`tests/link/schema_field_type`: a negative.** It pins the diagnostic a hand-edited field type gets.\n- **Docs:** the guide's `nish schema` section in `docs/guide/using-nish/cli.md`, and the WP62 status line.\n\n### Where this departs from the design note\n\n- **Integer narrowing.** §4.3 says to take the first type whose range holds `[minimum, maximum]`. S2 narrows only when the bounds equal a type's exact range (or the minimum is 0, for `u64`). Any other bound is a constraint, so it is refused as S4 validation rather than silently dropped.\n- **`JsonNumber` defaults.** A non-zero `default` on a `JsonNumber` field is a warning, and the field starts at 0. S1's decoder has no non-zero `JsonNumber` initializer the generator can write today.\n- **Schema drafts.** `$schema` accepts 2020-12 and draft-07 only. 2019-09 and draft-04 are refused.\n\n## Testing\n\n| Command | Result |\n| --- | --- |\n| `node tests/run.js schema` | 84 passed, 0 failed, exit 0 |\n| `node tests/run.js schema_decode` / `schema_field_type` | 35 / 19 passed, 0 failed |\n| `node tests/run.js allow-panics` / `ci-scope` / `help` | 30 / 53 / 148 passed, 0 failed |\n| `node tests/nish-cmp.js --no-sidecars -c build/nish` (the schema modules and `tests/link/schema_decode`) | exit 0: 4 declared, 0 undeclared |\n| `node tests/schema/goldens.js --nish build/nish` | all ok |\n| `npm run check` | exit 0 |\n| `npm run lint` | exit 0 |\n| `npm run lint:dead` | exit 0 |\n| `node docs/check-links.mjs` | exit 0 |\n| `node scripts/gen-reference.mjs --check` | exit 0 |\n| `node examples/break-web/build.mjs --check` | exit 0 |\n| `node scripts/gen-diagnostic-codes.mjs --check` | exit 0 |\n| `NISH=build/nish bash docs/cookbook/regen.sh --check` | exit 0 |\n| `node tests/run.js performance` | 506 passed, 0 failed, exit 0 |\n| `WASI_SYSROOT=/usr node tests/run.js wasi` | 144 passed, 0 failed, 47 skipped, exit 0 |\n| `node tests/self/goldens.js --update` | 2009 checked, 0 failed |\n\n- **wasi skips.** The run skipped 47 sections, against the 45 the brief expected. I did not compare that count with the base commit in this container.\n- **nish-cmp entries.** Appended to `DECLARED` in `tests/nish-cmp.js`:\n  - `src/compile.ts`, `src/schema-cli.ts` and `src/schema-emit.ts`, file `json-tokenizer.ll`, changelog \"tagged-union state\". They link `std/json-tokenizer`, whose field layout moved on main (#3440).\n  - `tests/link/schema_decode/main.ts`, file `exit`, changelog \"nish schema for plain objects\". It is a new case, which the reference refuses because an optional field takes its default in the constructor.\n- **Regenerated pins**, each exit 0:\n  - `node tests/self/goldens.js --update`\n  - `node scripts/gen-reference.mjs`\n  - `node examples/break-web/build.mjs`\n  - `NISH=build/nish bash docs/cookbook/regen.sh --check`, which reported up to date.\n- **Coverage.** The repo has no line-coverage tool for the compiled compiler, so coverage of added lines was not measured. The goldens and `tests/run.js` checks reach every refusal message. The only known unreached code is the `i < length` guards in `nameFor`, which keep the parallel `--name` arrays in step.\n- **Full suite.** It is left to CI's shards.\n\n### Review passes\n\n- **`/check-iterate --max-loops 2`** stopped at its loop cap.\n  - **Fixed:** findings E1–E4, C3 and C4; the U+2028/U+2029 comment split, which never fired in the compiled compiler; and the `@default` and keyed JSDoc tags.\n  - **Refuted:** E5, C2, C5 and C6.\n  - **Skipped:** C1, a hardlinked `-o` path. It follows `--emit-ts`'s rule that paths are compared, not inodes (`src/compile.ts`).\n- **`/simplify`** made these changes, with byte-identical output:\n  - It reuses the lexer's `isDigit` and std's `jsonPointerEscape`.\n  - The `Flags:` line is a join.\n  - The `--name` scan stops early when no `--name` is given.\n  - A refusal's pointer is built only when a keyword is refused.\n  - `field` computes whether its schema is an object once.\n\n  These were skipped: moving JSDoc cleanup into one `SchemaDoc` method, a general reserved-class-name set in place of the `JsonNumber` check, merging the tests' compile runs, and a goldens helper shared with `tests/proto/` (outside this stage's files).\n\n### Review round 1\n\n- **New refusals**, each with a `tests/schema/refused/*.err` golden (23 new):\n  - wrong-shaped keywords: `additionalProperties`, `properties`, `required` and its entries, `items`, `title`, `deprecated`, `examples`, and an unknown `type`;\n  - an integer `default` written as a decimal or an exponent;\n  - class names that shadow a built-in, such as `Error` or `Array`, from a title or from `--name`. This closes the open finding from the first push.\n- **A missing input** now exits 1 with `schema: cannot read <input>`.\n- **The `Flags:` line** quotes a value that is not a plain word.\n- **The `--help` line** now reads \"write JSON classes from a JSON Schema\", which fits in 80 columns.\n- **Main is merged** (`npm run sync-main`), and the goldens are regenerated.\n- **Follow-up, not in this PR.** The check that the design note's keyword table matches the keyword sets is dropped. It read `docs/wp62-json-schema-classes.md`, which CI's scoped lanes do not list. Bringing it back needs that file in `SUITE_READ` in `scripts/ci-scope.mjs`, which is outside this stage's files.\n\n### Review round 2\n\n- **`--help` width** (blocking 1). Round 1's line was still 83 columns; it now reads \"write JSON classes from a schema\". `node tests/run.js exit-codes` passes both width checks (60 passed, 0 failed). `examples/break-web/help.ts`, `docs/site/break/` and `docs/reference/command-line.md` are regenerated.\n- **Unreached refusal branches** (blocking 2). Each now has a refused fixture: `structural-on-string`, `items-on-string`, `object-default`, `array-no-items` and `class-collision`. `integer-examples` pins `literalOf`'s plain-integer guard: `1E2` and `100.0` examples are skipped.\n- **Keyword table.** Round 1's follow-up is settled without the design note. A new check in `tests/run.js` holds a literal list of every keyword, by row (read, root-only, references, S3, S4, unknown). It asserts each non-read keyword is refused with its row's reason and each read one is never refused as a keyword.\n- **Reserved names.** The class names `integer` and `undefined` are refused (`class-integer`, `class-undefined`). A field named `undefined` becomes `undefined_`, with a rename entry, and `--name` to `undefined` is refused (`field-undefined`).\n- **Wrong-kind fixtures** for `description`, `$comment`, `readOnly` and `writeOnly`.\n- **`Flags:` quoting.** `flags-quoting` pins the `'\\''` escape and the quoting of a leading `~`.\n- **Mutants.** One rebuild with `integer`, `undefined` (class and field) and `nullable` removed from their lists failed `integer-examples`, `class-integer`, `class-undefined`, `field-undefined` and the keyword-table check (`s3 nullable` read as unknown). Restored and rebuilt afterwards.\n- **nish-cmp** (CI red at 43756bd). The `off` to `unionReread` tokenizer rename also moves one line of `schema-cli.h` and `schema-emit.h`. Two narrow `DECLARED` entries were appended under the existing \"tagged-union state\" changelog. Locally, against the container's seed, `node tests/nish-cmp.js --no-sidecars -c build/nish src/schema-cli.ts src/schema-emit.ts` exits 0, with 0 undeclared differences. The headers do not differ against that seed, so CI is the check for the new entries.\n- **Checks run before the push** (all exit 0):\n  - `npm run check`, `npm run lint`, `npm run lint:dead`, `node docs/check-links.mjs`\n  - the `--check` runs of gen-reference, break-web, gen-diagnostic-codes and `NISH=build/nish bash docs/cookbook/regen.sh`\n  - `node tests/run.js` sections: `schema` (87 passed), `exit-codes` (60), `allow-panics` (30), `ci-scope` (53), `performance` (506)\n  - `WASI_SYSROOT=/usr node tests/run.js wasi`: 144 passed, 47 skipped, because no WASI sysroot links here\n  - self goldens: unchanged\n\nVerified: pr-adversary 3 rounds, CI green",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "29c1d0b"
+      ],
+      "pr": 3454,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-18"
+    },
+    {
+      "id": "add-a-script-and-a-manual-workflow-for",
+      "type": "build",
+      "breaking": false,
+      "title": "add a script and a manual workflow for our own WebAssembly-only LLVM (WP98 S6)",
+      "body": "## Summary\n\nThe playground's second compile step (LLVM IR to a wasm object, then the link) runs YoWASP's prebuilt `@yowasp/clang`. That package carries every LLVM target and several tools in one multicall module. This PR adds the means to build our own replacement, with only the WebAssembly target. Nothing is swapped in yet: that is `s6-swap`, which is not in this run.\n\nThis is WP98 stage S6.\n\n### Origin and licence\n\n`build.sh` is adapted from [YoWASP/clang](https://github.com/YoWASP/clang)'s `build.sh` at commit `944dd7c774954180e621cc8e12984023a7f8bcbe`, under Apache-2.0. The upstream LICENSE is kept as `playground/llvm/LICENSE-yowasp-clang.txt`, and the script's header names its origin and what changed.\n\n**For S5:** `THIRD_PARTY_NOTICES.md` is outside this stage's files. It needs a row for `playground/llvm/build.sh`: YoWASP/clang build script, Apache License 2.0, licence text in `playground/llvm/LICENSE-yowasp-clang.txt`.\n\n### Review note\n\nThis adds a GitHub Actions workflow. It runs by hand only and has a read-only token, but it is a new workflow file, so this PR waits for a human to review and merge it.\n\n## Changes\n\n- `playground/llvm/build.sh` builds clang (the page runs only its `-cc1` code generator) and wasm-ld as two `wasm32-wasip1` modules. It pins:\n  - one LLVM release: `llvmorg-22.1.0`, commit `4434dabb…`;\n  - YoWASP's WASI host patch `97196c8e…`. The script refuses that commit unless its parent is the release commit and upstream's tag names the same commit;\n  - wasi-sdk 35, checked by sha256.\n\n  It builds with `LLVM_TARGETS_TO_BUILD=WebAssembly`, at `-Oz` without assertions, with LTO and `--strip-all`, and without llvm-driver, other tools, runtimes or headers. It then measures both modules and YoWASP's four `llvm.core*.wasm` files (pinned `@yowasp/clang@22.0.0-git20695-13`, sha1-checked, only downloaded) and writes `sizes.json` and `sizes.md`.\n- `.github/workflows/playground-llvm.yml` runs only on `workflow_dispatch`, with a `contents: read` token and actions pinned by SHA. It runs the script, writes `sizes.md` to the run summary, and uploads the `playground-llvm` artifact.\n- `playground/llvm/README.md` records the pins, how to run it, and the outputs. **Sizes are unmeasured**: LLVM was not built in this session. Once the owner runs the workflow, its `sizes.md` goes in the README. The YoWASP baseline row is filled in: 74511495 bytes raw, 22516228 gzip -9, measured from the pinned tarball with the script's own `measure` step.\n- `tests/run.js` gets a new `playground-llvm` section (appended). It checks that the script names exactly one `llvmorg-X.Y.Z` tag, pins both commits by full hash, checks the parent and the wasi-sdk sha256, and gives every cmake configure `LLVM_TARGETS_TO_BUILD=WebAssembly` and no experimental target. It also checks that the workflow triggers only on `workflow_dispatch`, runs the script, uploads the outputs and keeps a read-only token. Each guard is run against a mutant that removes it: 14 mutants, none survive.\n\nThe S2 and S3 checks are untouched. No file outside `playground/llvm/**`, the workflow, and the appended `tests/run.js` section changes.\n\n## Testing\n\n| Command | Result |\n| --- | --- |\n| `bash -n playground/llvm/build.sh` | exit 0 |\n| `node tests/run.js playground-llvm` | exit 0, 21 passed, 0 failed (3 new checks) |\n| `npm run lint` | exit 0 (warnings only, none in changed files) |\n| `npm run lint:dead` | exit 0 |\n| `node docs/check-links.mjs` | exit 0, 4961 links in 432 Markdown files |\n| `npm run check` | exit 0 |\n\nThe record step (`measure`, `sizes.json`, `sizes.md`) was run on stand-in modules against the real pinned YoWASP tarball. The `built_program` lookup was run on a stand-in `bin/` with `clang`, `clang-22` and a missing `lld`. The full LLVM build was not run.\n\n- [x] `npm run check` passes\n- [ ] Every CI `test (…, shard N/9)` row green and undegraded on the current head: CI pending\n- [x] `node tests/run.js playground-llvm` passes\n- [x] `npm run lint` passes\n- [x] Markdown changed: `node docs/check-links.mjs` passes\n- New construct, runtime size: not applicable (no `src/`, `std/` or `runtime/` change)\n\n## Related issues\n\nPart of #3444\nRefs #2788",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "464fa14"
+      ],
+      "pr": 3447,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-18"
+    },
+    {
+      "id": "reuse-cached-module-objects-in-debug-link-builds",
+      "type": "feat",
+      "scope": "cli",
+      "breaking": false,
+      "title": "reuse cached module objects in debug --link builds (WP21 S4)",
+      "body": "A `--profile debug --link` build now links each unchanged module's object, a package's modules included, from WP52's IR-keyed module cache, as `nish run` already does. A warm link compiles no module, and its binary equals a cold one byte for byte. An edit to a package's source under node_modules recompiles that module alone, even when the package's version is unchanged. Speed and size links (`--link` still defaults to speed) and PGO links neither read nor write the cache, so their binaries are unchanged.\n\nThe build cache keeps WP52's key: the recipe, the module's stem, and the SHA-256 of the module's IR. A per-package key cannot hold, because:\n\n- a module's IR depends on its importers (entry facts, `exposeTo` linkage, `capturesErrno`);\n- a package's version does not pin its sources.\n\nCache hits are now staged in a fresh private directory inside the cache root, never beside the `.ll` files in the caller's `<out>.modules/`, so a stray `<stem>.o` there is neither linked nor kept. The staging directory is removed after the link. A link killed mid-way leaves it behind; this is recorded as an open finding in CLI-12.\n\nRefs: docs/wp21-packages.md#12, docs/security/cli.md (CLI-12)\nTests: tests/run.js \"module cache: \" (warm debug --link, node_modules edit, staging, speed --link)\nVerified: pr-adversary 2 rounds, CI green\nFixes #1937",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "d5520ff"
+      ],
+      "pr": 3466,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-19"
+    },
+    {
+      "id": "install-tshark-s-local-debs-offline-on-an",
+      "type": "ci",
+      "breaking": false,
+      "title": "install tshark's local .debs offline on an apt cache hit",
+      "body": "On an exact apt cache hit, apt-install installs with --no-download, and\napt (noble's 2.8.4) then looks for a .deb named by path in the archive\ncache under its canonical name, failing with \"Internal Error, Pathname to\ninstall is not absolute\" when it is not there. Every Interop job's tshark\ninstall therefore fell back to the network path, and on main's run for\n464fa14f that path's apt-get update stalled past the step's five-minute\nlimit in all three ngtcp2 jobs. The offline path now copies each local\n.deb into the archive cache under that name first, and removes it after.\n\nInterop's pull_request paths now include the action and apt-mirror.sh,\nso a labelled pull request that changes how tshark installs runs it.",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "7db3498"
+      ],
+      "pr": 3475,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-19"
+    },
+    {
+      "id": "fib-5-faster-than-c-and-rust-native",
+      "type": "perf",
+      "scope": "codegen",
+      "breaking": false,
+      "title": "fib 5% faster than C and Rust native, overflow check kept",
+      "body": "Self-recursive functions that accumulate a result through two recursive calls are rotated into a loop with one remaining call: an entry guard with a cloned base case, the base test at the latch, and a cold replay path, with the overflow check kept.\n\nOn the bench gate fib runs at 245.3 ms against C at 258.3 ms (0.950), Rust -O3 and Rust native at 258.6 ms, and Go at 422.3 ms. src/emit-accumulate.ts proves every index it reads, so the performance ratchet's baseline is unchanged.\n\nVerified: pr-adversary 2 rounds, CI green",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "93e731c"
+      ],
+      "pr": 3458,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-19"
+    },
+    {
+      "id": "call-a-c-handle-without-an-arena-scope",
+      "type": "perf",
+      "scope": "interop",
+      "breaking": false,
+      "title": "call a C handle without an arena scope, and survey what c-import binds",
+      "body": "* perf(interop): call a C handle without an arena scope, and survey what c-import binds\n\nA call of a `declare function` that answers an opaque class or a\n`declare class` pointer no longer counts as an allocation site in the\nescape pass. That pointer is C's memory, which no arena holds, but\ncounting it gave every function that held a C handle in a local an arena\nscope: a `nish_arena_mark` and a `nish_arena_release` around the call\nthat the same C program does not pay. With it gone, every call\n`c-import` binds over the surveyed headers costs what C's own call\ncosts, except a `const char *` result, which is still copied into a Nish\nstring.\n\n`scripts/interop-survey.mjs` (WP99 S0) runs `c-import` over a corpus of\nsystem headers and the vendored ones. For each header it counts what is\nbound, what is typed (no `CPtr` or `OutPtr` in the signature) and what\nis not bound, grouped by reason. It compiles a caller for every bound\nfunction and reads the caller's IR for any call beyond the C function's\nown. `tests/c-import/survey.h` is a fixture with one declaration of each\nshape WP99's later stages bind, and `tests/run.js` pins the counts for\nboth vendored headers.\n\nRefs: docs/wp99-native-interop.md#31-the-survey-s0\nTests: tests/c-import/survey.h, tests/run.js \"interop survey: ...\"\n\n* test(interop): declare the IR the arena-scope change moves in nish-cmp\n\nFive corpus programs that hold a C handle drop their arena mark and release.\n\n* test(interop): regenerate the two ffi handle goldens without the arena scope\n\nThe functions that hold a C handle no longer mark and release the arena, so\nthe golden IR drops the two calls and their declarations.\n\n* test(interop): regenerate export_declare_handle's capabilities without the arena scope\n\nThe arena mark the handle-holding functions no longer take was their oom\npanic site; the capabilities report drops it.",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "d7f98b3"
+      ],
+      "pr": 3450,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-19"
+    },
+    {
+      "id": "a-utc-date-object-under-the-compatibility-dialect",
+      "type": "feat",
+      "scope": "checker",
+      "breaking": false,
+      "title": "a UTC Date object under the compatibility dialect's date feature",
+      "body": "* feat(checker): a UTC Date object under the compatibility dialect's date feature\n\nWP28 C-lib, the Date slice. A program whose `nish.compat` lists `date` (or\nthat builds with `--compat`) gets JavaScript's `Date` as a class from the new\n`std/date.ts`: `new Date()`, `new Date(ms)` and `Date.UTC(...)` make one, with\nJavaScript's clipping, field defaults and carries, and `getTime`, `valueOf`,\n`setTime`, `toISOString` and the eight `getUTC*` methods read it, printing what\nNode prints. `toISOString` of an invalid time panics where Node throws\n`RangeError: Invalid time value`.\n\nWhat needs a time zone or a parser stays refused with or without the feature\n(NL2597): the local-time methods, `new Date(year, month, ...)`,\n`new Date(string)` and `Date.parse`, as do the object's own field and a\n`Date` as a spread source. The strict refusal now names the feature, and its\nmessage says what the feature admits.\n\nThe erasure invariant holds: `reject_os_date_new` and `reject_os_date_utc`\nare admitted by `date` and run as under Node, and every other case compiles\nand refuses byte-for-byte as before apart from the feature list in\n`!nish.compat`. JSON, RegExp and Buffer remain for the stage.\n\nRefs: docs/LANGUAGE.md#the-compatibility-dialect\nTests: tests/link/compat_date, tests/link/compat_date_*, tests/compat-erasure.js\n\n* test(checker): declare the date feature's corpus moves and audit Date.UTC\n\nThe capability audit reads the statics `checkDate` binds through\n`checkBoundStatic`, so `Date.UTC`'s row names a builtin it accepts. The web\nplayground reads `nish/date` with the other modules the checker binds with no\nimport. nish-cmp declares the ten compat cases whose `!nish.compat` mark gains\n`date` and the new `compat_date` program the seed refuses.\n\n* test(checker): count std/date.ts under the instruction ratchet\n\nbench/std-date.ts builds 256 dates a round with dateUTC across four\ncenturies, reads each one's UTC fields back and writes its toISOString,\nso the instruction-coverage check reaches the new module rather than\ngrowing the exempt list, which only shrinks. Its baseline is a new row\nin bench/instructions.json, not a raise.\n\nTests: bench/std-date.ts\n\n* fix(checker): give the Date refusal its own code slot and keep std/date.ts panic-free\n\nThe merge with main put the widened Date refusal's fragment in the wrong\nslot of `diagnosticRules`, shifting NL2586 and NL2597 onto their\nneighbours' messages; the pair now sits where the longest-first order\nputs it, under NL2401 as before.\n\n`toISOString` of an invalid time answers `Invalid Date` where\nJavaScript throws `RangeError: Invalid time value`, so std/date.ts, a\nnew module, keeps no panic site and compat_date and the std-date bench\nbuild without `--allow-panics`.\n\nTests: tests/link/compat_date\n\n* fix(checker): report a bound static's first bad argument after its loop\n\n`checkBoundStatic` built its argument-mismatch message inside the\nargument loop, which the performance ratchet counts as arena memory left\nbehind on every pass (two NL9011 in src/builtins.ts, where the baseline\nallows none). It now records the first bad argument and reports it after\nthe loop, as a direct call's arguments are reported.\n\n* test(checker): pin the whole Date refusal and CI's std-date count\n\nThe nl2401_date_object wording pinned only the start of the widened\nrefusal; tests/diagnostic-coverage.js compares the whole message, so it\nnow holds all of it.\n\nThe std-date row's baseline was counted in a container with\nvalgrind 3.22, which reads 1.76% under CI's valgrind 3.26 for this\nprogram; the row is new here, so it takes CI's count of the same source.",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "cd39842"
+      ],
+      "pr": 3452,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-19"
+    },
+    {
+      "id": "hint-ok-as-the-likely-result-outcome-result",
+      "type": "perf",
+      "scope": "codegen",
+      "breaking": false,
+      "title": "hint Ok as the likely Result outcome, result 2.3x faster",
+      "body": "isOk() and isErr() now pass their tag test through llvm.expect.i1 with Ok as the expected outcome. Without the hint, the test folds into a select on a loop-carried value, which llc lowers to a cmov chain whose latency set the result loop's speed. --profile speed stays untuned: every whole-module tune-cpu that removed the cmov slowed nbody past its band, and a new speed-flags check pins the flags clang receives.\n\nOn the bench gate, result runs at 101.2 ms against 235.6 ms at the base (0.430), Rust -O3 234.8 ms, C -O3 427.4 ms and Go 565.8 ms (7 rounds, A-vs-A ±1.3%). Rust -O3 native is still faster at 89.0 ms (1.137): this bench takes the Err side on almost every iteration, which the hint lays out of line.\n\nVerified: pr-adversary 2 rounds, CI green",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "28151d5"
+      ],
+      "pr": 3464,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-19"
+    },
+    {
+      "id": "re-record-the-headline-tables-and-close-the",
+      "type": "docs",
+      "scope": "bench",
+      "breaking": false,
+      "title": "re-record the headline tables and close the gaps note",
+      "body": "Re-records the headline benchmark tables in README.md and docs/BENCHMARKS.md at main 28151d57 (5 interleaved rounds, taskset CPU 3), updates the IR cookbook prose for the fib loop blocks, and closes docs/perf-gaps.md's settled rows while escalating the rows still slower than C or Rust native (sieve, vec3, result) with their cachegrind per-call figures.\n\nVerified: pr-adversary 1 round, CI green",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "0fa2cd5"
+      ],
+      "pr": 3481,
+      "author": "Amrit Kahlon",
+      "date": "2026-12-19"
+    }
+  ]
+}
