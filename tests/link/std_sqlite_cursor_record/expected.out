@@ -35,7 +35,9 @@ PASS  endRead
 PASS  200 passes reopen both and read
 PASS    each seek finds its row
 PASS    and the arena grows by one 16-byte Ok a reopen
+PASS  selectRow chooses `a`'s columns
 PASS  200 passes of reopenCursorCode reopen both and read
+PASS    and selectRow and readRow read each row's id
 PASS    and the arena does not grow
 PASS  reopen while the cursor is still open
 PASS    closes the old one and reads
@@ -49,4 +51,4 @@ PASS    which reopens
 PASS  endRead
 PASS  finalize
 PASS  close the database
-std_sqlite_cursor_record: 51 passed, 0 failed, 0 skipped
+std_sqlite_cursor_record: 53 passed, 0 failed, 0 skipped

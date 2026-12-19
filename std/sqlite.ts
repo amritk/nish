@@ -1342,9 +1342,11 @@ export class Cursor {
   /**
    * Chooses the columns `readRow` reads, in order; a column may repeat. The
    * list holds until the next `selectRow`, so a loop chooses it once and
-   * calls `readRow` per row. It allocates one buffer of 11 bytes per column
-   * and checks no index: `readRow` answers `SQLITE_RANGE` for one outside the
-   * cursor's columns.
+   * calls `readRow` per row. It keeps one buffer of 11 bytes per column,
+   * which grows to the longest list chosen and is otherwise reused, so a
+   * loop that reopens the cursor and chooses its columns again allocates
+   * nothing; it checks no index: `readRow` answers `SQLITE_RANGE` for one
+   * outside the cursor's columns.
    *
    * @param cols The columns' indices, from 0.
    * @returns `Ok()`, or `Err` with `SQLITE_MISUSE` for over 65535 columns,
@@ -1358,7 +1360,13 @@ export class Cursor {
     // Each index goes to the adapter as a little-endian u16; one outside
     // 0..65535 is sent as 65535, which no cursor has, so it is RANGE there.
     // A slot of 9 bytes per column follows, which `readRow` fills.
-    const io: u8[] = []
+    // The last list's buffer is emptied and refilled, which keeps its
+    // storage, so choosing the same columns again after a reopen allocates
+    // nothing.
+    const io: u8[] = this.rowIo
+    while (io.length > 0) {
+      io.pop()
+    }
     for (let i: i32 = 0; i < k && i < toI32(cols.length); i++) {
       const c: i32 = cols[i] < 0 || cols[i] > 0xffff ? 0xffff : cols[i]
       io.push(toU8(c & 0xff))
@@ -1369,7 +1377,6 @@ export class Cursor {
         io.push(0)
       }
     }
-    this.rowIo = io
     this.nsel = k
     return Ok()
   }

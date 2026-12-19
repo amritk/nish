@@ -465,6 +465,8 @@ export const main = (): i32 => {
   refusal is the code `columnType` gives the first column it refuses, so a
   column the cursor does not have is `Err(SQLITE_RANGE)` here, not from
   `selectRow`; `readRow` before any `selectRow` is `Err(SQLITE_MISUSE)`.
+  A reopen forgets the choice, so choose again after one; `selectRow` reuses
+  its buffer and allocates only for a list longer than any chosen before.
 - **`record` copies a row's raw record; `withRecord` reads it in place.**
   A program that decodes SQLite's record format itself reads the whole row
   with `record(buf)`, which copies it into `buf` and answers its length (grow
@@ -748,6 +750,23 @@ module's own checks.
   join and the commit.
 - **The protocol and the full figures are in
   [bench/README.md](https://github.com/amritk/nish/blob/main/bench/README.md#sqlite).**
+
+### In a loop that never returns
+
+A server's event loop never returns, so what a pass leaves in its arena adds
+up for as long as it runs. These calls leave something every time:
+
+- `openDatabase`, `prepare` and `openCursor` make a new object. Call them
+  once, before the loop, and reuse what they give back: `reset` a statement
+  to run it again, and `reopenCursor` a cursor in each read transaction.
+- `reopenCursor` leaves a 16-byte `Ok()` on each success. `reopenCursorCode`
+  reopens the same way and allocates nothing, a refusal included.
+- `error(code)` builds a `SqliteError` and its message. Keep the bare code
+  in the loop, and ask for the error only on the path that reports it.
+- `columnText` makes a new string. `columnInto` copies the bytes into a
+  buffer you keep.
+- `withRecord` whose `fn` answers anything but a number or a `boolean`
+  leaves that answer's `Ok`.
 
 ## Threads, capabilities and where it runs
 

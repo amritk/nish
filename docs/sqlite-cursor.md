@@ -413,8 +413,10 @@ memory high-water mark does not move. Another
 of integer seeks and range counts leaves SQLite's memory in use and its
 high-water mark where the first pass left them. `selectRow` allocates the `Cursor`'s
 byte buffer, 11 bytes a column: the list's indices, 2 bytes each, then a
-9-byte slot each for `readRow`'s answers. It allocates once per
-`selectRow`; `readRow` then copies text and blob bytes into the caller's
+9-byte slot each for `readRow`'s answers. It empties and refills that
+buffer, which keeps its storage, so it allocates only for a list longer than
+any chosen before, and a loop that reopens the cursor (which forgets the
+choice) and chooses the same columns again allocates nothing; `readRow` then copies text and blob bytes into the caller's
 `text` and allocates nothing. A test walks 2,000 rows, one in four
 on overflow pages, with `readRow` twice after a first pass and checks the
 same high-water mark, which counts SQLite's allocator only, not the Nish
