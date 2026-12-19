@@ -12,7 +12,7 @@ nish run [flags] <file.ts> [args ...]  build, cache and run it
 nish run --watch <file.ts> [args ...]  rebuild and rerun it on each edit
 nish upgrade [<version>] [--check]     install a newer release
 nish proto <file.proto> -o <out.ts>    write message classes from .proto
-nish schema <schema.json> -o <out.ts>  write typed JSON classes from a JSON Schema
+nish schema <schema.json> -o <out.ts>  write JSON classes from a JSON Schema
 nish -v, --version | -h, --help
 ```
 
