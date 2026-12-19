@@ -1507,9 +1507,6 @@ export class JsonDecoder {
         return u
       }
       f = this.stringF64()
-    } else if (tok.isU64()) {
-      this.repair(code, at, 0, JSON_REPAIR_CONVERTED)
-      return tok.numberU64()
     } else if (tok.isIntegral()) {
       f = this.tokenF64()
     } else {

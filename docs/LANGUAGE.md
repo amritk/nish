@@ -16153,7 +16153,7 @@ export const main = (): i32 => {
   to its text in a `string`) and otherwise takes the field's initializer, as
   does a missing field and a value that fails a `constraints` keyword; a
   repeated key keeps its first value and an unknown key is skipped. Each repair is logged on the decoder, always:
-  `d.repairCount()`, and per entry `repairAt(i)` (the value's byte offset),
+  `d.repairCount`, and per entry `repairAt(i)` (the value's byte offset),
   `repairCode(i)` (the `JSON_DECODE_*` code strict decoding would give),
   `repairKeyword(i)` and `repairAction(i)` (`JSON_REPAIR_CONVERTED`,
   `JSON_REPAIR_DEFAULTED` or `JSON_REPAIR_DROPPED`); `jsonPointerAt` turns an

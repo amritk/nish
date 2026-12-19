@@ -3318,7 +3318,12 @@ those, or a `string`, class, array or map `| null`; anything else is refused at
 the call (NL2485), a `Map` with non-`string` keys and a `Set` included, and so
 is a value that is not a class (NL2486). Decoding is strict: every field
 required, each key once, an unknown key an error unless `d.ignoreUnknown`, and
-every outcome a sticky negative code in `d.failed`, never a panic. An enum is
+every outcome a sticky negative code in `d.failed`, never a panic. A class
+that says `static readonly json = { coerce: true }` is decoded leniently
+instead: the decode answers OK, a lossless conversion is made and logged, and
+a value that cannot convert, a missing key or a broken body leaves its fields
+their defaults, with `d.reason`, `d.errorAt`, `d.stopped` and the repair log
+saying what was repaired. An enum is
 read and written as a numeric one's number or a string one's string, and a
 value that is no member's is `JSON_DECODE_TYPE` (the field keeps its member) —
 so a string enum field is how a program checks a closed set of strings from

@@ -23,9 +23,83 @@ PASS  default: an object for a string defaults
 PASS  default: an array for a class defaults it
 PASS  default: a negative u64 defaults
 PASS  default: a missing nullable field is null
+PASS  default: a missing f64 takes its initializer
+PASS  default: a missing array is empty
 PASS  default: reason is the first problem
 PASS  default: errorAt is its offset
 PASS  default: the log
+PASS  edge: decodes "w":"9223372036854775807"
+PASS  edge: value "w":"9223372036854775807"
+PASS  edge: logged "w":"9223372036854775807"
+PASS  edge: decodes "w":"-9223372036854775808"
+PASS  edge: value "w":"-9223372036854775808"
+PASS  edge: logged "w":"-9223372036854775808"
+PASS  edge: decodes "w":"9223372036854775808"
+PASS  edge: value "w":"9223372036854775808"
+PASS  edge: logged "w":"9223372036854775808"
+PASS  edge: decodes "w":"-9223372036854775809"
+PASS  edge: value "w":"-9223372036854775809"
+PASS  edge: logged "w":"-9223372036854775809"
+PASS  edge: decodes "w":"1e300"
+PASS  edge: value "w":"1e300"
+PASS  edge: logged "w":"1e300"
+PASS  edge: decodes "w":1e300
+PASS  edge: value "w":1e300
+PASS  edge: logged "w":1e300
+PASS  edge: decodes "w":"1e3"
+PASS  edge: value "w":"1e3"
+PASS  edge: logged "w":"1e3"
+PASS  edge: decodes "u":"4294967295"
+PASS  edge: value "u":"4294967295"
+PASS  edge: logged "u":"4294967295"
+PASS  edge: decodes "u":"4294967296"
+PASS  edge: value "u":"4294967296"
+PASS  edge: logged "u":"4294967296"
+PASS  edge: decodes "u":"-1"
+PASS  edge: value "u":"-1"
+PASS  edge: logged "u":"-1"
+PASS  edge: decodes "u":-1.0
+PASS  edge: value "u":-1.0
+PASS  edge: logged "u":-1.0
+PASS  edge: decodes "big":"-1"
+PASS  edge: value "big":"-1"
+PASS  edge: logged "big":"-1"
+PASS  edge: decodes "big":"-0"
+PASS  edge: value "big":"-0"
+PASS  edge: logged "big":"-0"
+PASS  edge: decodes "big":1e300
+PASS  edge: value "big":1e300
+PASS  edge: logged "big":1e300
+PASS  edge: decodes "n":"2147483648"
+PASS  edge: value "n":"2147483648"
+PASS  edge: logged "n":"2147483648"
+PASS  edge: decodes "n":"-2147483648"
+PASS  edge: value "n":"-2147483648"
+PASS  edge: logged "n":"-2147483648"
+PASS  bool: decodes 1
+PASS  bool: value 1
+PASS  bool: converted 1
+PASS  bool: at the value 1
+PASS  bool: decodes 0
+PASS  bool: value 0
+PASS  bool: converted 0
+PASS  bool: at the value 0
+PASS  bool: decodes "1"
+PASS  bool: value "1"
+PASS  bool: converted "1"
+PASS  bool: at the value "1"
+PASS  bool: decodes "0"
+PASS  bool: value "0"
+PASS  bool: converted "0"
+PASS  bool: at the value "0"
+PASS  bool: decodes "false"
+PASS  bool: value "false"
+PASS  bool: converted "false"
+PASS  bool: at the value "false"
+PASS  bool: decodes "true"
+PASS  bool: value "true"
+PASS  bool: converted "true"
+PASS  bool: at the value "true"
 PASS  missing: decodes
 PASS  missing: reason
 PASS  missing: errorAt is the }
@@ -94,5 +168,4 @@ PASS  strict: a string for an i32 is a type error
 PASS  strict: an unknown key is an error
 PASS  strict: after reset, the strict twin refuses
 PASS  strict: and logs nothing
-json_coerce: 96 passed, 0 failed, 0 skipped
-
+json_coerce: 170 passed, 0 failed, 0 skipped

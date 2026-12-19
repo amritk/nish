@@ -926,11 +926,24 @@ const jsonReadCoerce = (ctx: CheckContext, info: StructInfo, value: Node): void 
  * Why `field` of a `coerce` class has no default a coerced decode can give it,
  * or `""`: a `| null` field gets its literal initializer or `null`, an array
  * no elements and a `Map` no keys; a scalar, `string` or enum field needs an
- * initializer, a class field one that resets in place, and a union is `| null`.
+ * initializer, a class field one that resets in place, and a union is a `| null`
+ * field of its own, never an array's element or a `Map`'s value.
  */
 const jsonCoerceDefaultProblem = (ctx: CheckContext, info: StructInfo, field: FieldInfo): string => {
   const f = jsonFieldOf(ctx.program, ctx.table, field)
-  if (f === null || f.nullable || f.kind === JSON_FIELD_TAG || f.map !== null) {
+  if (f === null) {
+    return ""
+  }
+  // A union is coerced only as a `| null` field of its own: an array of one,
+  // a `Map` of one and `U[] | null` have no repair for a value no variant reads.
+  const value = f.value
+  const mapUnion = value !== null && value.union >= 0
+  if ((f.union >= 0 || mapUnion) && !(f.kind === JSON_FIELD_UNION && f.nullable)) {
+    return f.kind === JSON_FIELD_UNION
+      ? `\`${info.name}.${field.name}\` is a union that is not \`| null\``
+      : `\`${info.name}.${field.name}\` holds a union not as a \`| null\` field of its own`
+  }
+  if (f.nullable || f.kind === JSON_FIELD_TAG || f.map !== null) {
     return ""
   }
   const init = field.initializer
@@ -939,9 +952,6 @@ const jsonCoerceDefaultProblem = (ctx: CheckContext, info: StructInfo, field: Fi
     return literal
       ? ""
       : `\`${info.name}.${field.name}\` is \`${ctx.table.typeName(field.type)}\` with no initializer`
-  }
-  if (f.kind === JSON_FIELD_UNION) {
-    return `\`${info.name}.${field.name}\` is a union that is not \`| null\``
   }
   const cls = f.cls
   if (f.kind === JSON_FIELD_CLASS && cls !== null) {

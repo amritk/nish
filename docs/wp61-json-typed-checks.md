@@ -45,7 +45,7 @@ The owner has decided the following, and this note does not reopen it:
 ## 1. The problem
 
 A Nish program that receives JSON from a peer writes a class and calls
-`jsonDecode` (`std/json-typed.ts:2952`). The decoder the compiler writes for
+`jsonDecode` (`std/json-typed.ts:2949`). The decoder the compiler writes for
 it checks the *shape*:
 
 - every key names a field (`JSON_DECODE_UNKNOWN`, `:524`);
@@ -73,7 +73,7 @@ value, and a TypeScript program checks or coerces it by hand or with a
 validator, which is a second walk over the tree. Nish's strict decode refuses
 `{"id":"7"}` for `id: i32`: `d.i32()` reads the token, finds a string, and
 fails with `JSON_DECODE_TYPE` at byte 6, the string's first byte. The read is
-`integer` (`std/json-typed.ts:2241`), which calls `wrongType` (`:1203`), which
+`integer` (`std/json-typed.ts:2238`), which calls `wrongType` (`:1203`), which
 fails at `this.tok.tokStart`. That stays the default.
 
 ## 2. What exists today
@@ -112,7 +112,7 @@ fails at `this.tok.tokStart`. That stays the default.
 **The checker half**, `src/json-typed.ts`:
 
 - `checkJsonOptions` (`:1664`) reads the `static readonly json` literal. Its
-  whitelist is one line, `src/json-typed.ts:1697`: `option !== "rename" &&
+  whitelist is one line, `src/json-typed.ts:1889`: `option !== "rename" &&
   option !== "optional" && option !== "presence" && option !== "tag"`.
   Anything else is NL2494.
 - Each option has its own reader: `jsonReadRename` (`:272`),
@@ -221,7 +221,7 @@ Why the class literal:
 
 `constraints` maps a field name to an object of keywords.
 
-- **Checker.** `checkJsonOptions` (`src/json-typed.ts:1664`) admits it in the
+- **Checker.** `checkJsonOptions` (`src/json-typed.ts:1856`) admits it in the
   whitelist at `:1697` and reads it in a new `jsonReadConstraints`, beside
   `jsonReadRename` (`:272`).
 - **Values.** Every value is a literal:
@@ -367,7 +367,7 @@ no variant is the obvious default.
   class. Its own fields then convert and default by the rules below.
 
 **The top-level union entry never fails either.** `jsonDecodeUnion(d, prev)`
-(`std/json-typed.ts:2973`) is in coercion mode when the union's variants are
+(`std/json-typed.ts:2970`) is in coercion mode when the union's variants are
 coerce classes. A union mixing coerce and strict variants is refused, by the
 transitivity rule above. It answers as follows:
 
@@ -509,7 +509,7 @@ written back as `7`.
 In coercion mode, a field takes its default (§5.4) when any of these happens:
 
 1. **The value has no conversion.** The value is stepped over with the same
-   `skipValue` that `unknownField` uses (`std/json-typed.ts:1983`). Its cost is
+   `skipValue` that `unknownField` uses (`std/json-typed.ts:1980`). Its cost is
    bounded by the same limits.
 2. **Out of range.** A number, or a converted string, is out of the field's
    range: `RANGE` in strict mode.
@@ -1018,7 +1018,7 @@ The repair log's default (§5.6) is not a question: the measurement decides it.
   after an `OK`. Today the table lives only in the module header
   (`std/json-typed.ts:416` to `:429`).
 - **The encode helpers.** A note in the reference says that
-  `jsonEncodeI32Array` (`std/json-typed.ts:3068`) and its kin,
+  `jsonEncodeI32Array` (`std/json-typed.ts:3065`) and its kin,
   `jsonEncodeStringOrNull`, `jsonEncodeU64` and `jsonEncodeNumber` are the
   helpers the generated encoder calls, not an API a program is meant to call.
 - **The header's count.** The header says a class has "three" options

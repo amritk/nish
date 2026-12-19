@@ -52,13 +52,22 @@ export class Loose {
   }
 }
 
-/** `Loose` without `coerce`: the strict twin. */
 /** A coerce class with a bound: a value past it takes the default. */
 export class Bounded {
   static readonly json = { coerce: true, constraints: { age: { maximum: 130 } } };
   age: i32 = 0;
 }
 
+/** Integers at the edges of their types. */
+export class Ints {
+  static readonly json = { coerce: true };
+  w: i64 = 1;
+  u: u32 = 2;
+  big: u64 = 3;
+  n: i32 = 4;
+}
+
+/** `Loose` without `coerce`: the strict twin. */
 export class Strict {
   id: i32 = -1;
   on: boolean = false;
@@ -118,7 +127,14 @@ export const main = (): i32 => {
   // What cannot convert takes its default.
   const bad = new Loose();
   bad.id = 5;
+  bad.big = toU64(77);
+  bad.ratio = 9.0;
+  bad.on = true;
   bad.name = "x";
+  bad.tags = ["q"];
+  bad.inner.n = 1;
+  bad.inner.s = "z";
+  bad.note = "x";
   const b = decoder(`{"id":1.5,"on":2,"name":{"a":[1]},"inner":[1,2],"big":-1,"id":3,"zz":1}`);
   t.eqI32("default: decodes", jsonDecode(b, bad), JSON_DECODE_OK);
   t.eqI32("default: a non-integral float defaults", bad.id, -1);
@@ -127,6 +143,8 @@ export const main = (): i32 => {
   t.eqStr("default: an array for a class defaults it", `${bad.inner.n} ${bad.inner.s}`, "7 s");
   t.ok("default: a negative u64 defaults", bad.big === toU64(9));
   t.ok("default: a missing nullable field is null", bad.note === null);
+  t.ok("default: a missing f64 takes its initializer", bad.ratio === 0.5);
+  t.eqI32("default: a missing array is empty", toI32(bad.tags.length), 0);
   t.eqI32("default: reason is the first problem", b.reason, JSON_DECODE_RANGE);
   t.eqI32("default: errorAt is its offset", b.errorAt, 6);
   t.eqStr("default: the log", log(b),
@@ -139,6 +157,57 @@ export const main = (): i32 => {
     `70:${JSON_DECODE_MISSING}:${JSON_REPAIR_DEFAULTED};` +
     `70:${JSON_DECODE_MISSING}:${JSON_REPAIR_DEFAULTED};` +
     `70:${JSON_DECODE_MISSING}:${JSON_REPAIR_DEFAULTED};`);
+
+  // An integer converts only when its type holds it exactly: each edge, one
+  // past it, a float too big and a negative unsigned take the default.
+  const edges: string[] = [
+    `"w":"9223372036854775807"`, "9223372036854775807", `${JSON_REPAIR_CONVERTED}`,
+    `"w":"-9223372036854775808"`, "-9223372036854775808", `${JSON_REPAIR_CONVERTED}`,
+    `"w":"9223372036854775808"`, "1", `${JSON_DECODE_RANGE}`,
+    `"w":"-9223372036854775809"`, "1", `${JSON_DECODE_RANGE}`,
+    `"w":"1e300"`, "1", `${JSON_DECODE_RANGE}`,
+    `"w":1e300`, "1", `${JSON_DECODE_RANGE}`,
+    `"w":"1e3"`, "1000", `${JSON_REPAIR_CONVERTED}`,
+    `"u":"4294967295"`, "4294967295", `${JSON_REPAIR_CONVERTED}`,
+    `"u":"4294967296"`, "2", `${JSON_DECODE_RANGE}`,
+    `"u":"-1"`, "2", `${JSON_DECODE_RANGE}`,
+    `"u":-1.0`, "2", `${JSON_DECODE_RANGE}`,
+    `"big":"-1"`, "3", `${JSON_DECODE_RANGE}`,
+    `"big":"-0"`, "0", `${JSON_REPAIR_CONVERTED}`,
+    `"big":1e300`, "3", `${JSON_DECODE_RANGE}`,
+    `"n":"2147483648"`, "4", `${JSON_DECODE_RANGE}`,
+    `"n":"-2147483648"`, "-2147483648", `${JSON_REPAIR_CONVERTED}`,
+  ];
+  for (let i: i32 = 0; i + 2 < toI32(edges.length); i += 3) {
+    const ed = decoder("{" + edges[i] + "}");
+    const eo = new Ints();
+    eo.w = toI64(5);
+    eo.u = toU32(6);
+    eo.big = toU64(7);
+    eo.n = 8;
+    t.eqI32("edge: decodes " + edges[i], jsonDecode(ed, eo), JSON_DECODE_OK);
+    const key = edges[i].substring(1, edges[i].indexOf("\"", 1));
+    const got = key === "w" ? `${eo.w}` : key === "u" ? `${eo.u}` : key === "big" ? `${eo.big}` : `${eo.n}`;
+    t.eqStr("edge: value " + edges[i], got, edges[i + 1]);
+    const want = edges[i + 2];
+    const seen = want === `${JSON_REPAIR_CONVERTED}`
+      ? `${ed.repairAction(0)}`
+      : ed.repairAction(0) === JSON_REPAIR_DEFAULTED ? `${ed.repairCode(0)}` : "not defaulted";
+    t.eqStr("edge: logged " + edges[i], seen, want);
+  }
+
+  // A boolean converts from "true"/"false" and from 1/0, as a number or in a string.
+  const bools: string[] = ["1", "true", "0", "false", `"1"`, "true", `"0"`, "false", `"false"`, "false", `"true"`, "true"];
+  for (let i: i32 = 0; i + 1 < toI32(bools.length); i += 2) {
+    const bdd = decoder(`{"on":` + bools[i] + "}");
+    const bo2 = new Loose();
+    // Preset to the opposite of the answer, so a value left alone fails.
+    bo2.on = bools[i + 1] !== "true";
+    t.eqI32("bool: decodes " + bools[i], jsonDecode(bdd, bo2), JSON_DECODE_OK);
+    t.eqStr("bool: value " + bools[i], `${bo2.on}`, bools[i + 1]);
+    t.eqI32("bool: converted " + bools[i], bdd.repairAction(0), JSON_REPAIR_CONVERTED);
+    t.eqI32("bool: at the value " + bools[i], bdd.repairAt(0), 6);
+  }
 
   // A missing key is logged at the object's `}`; an array for a class is one
   // repair, its fields defaulted with no entry each.

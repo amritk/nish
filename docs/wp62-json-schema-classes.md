@@ -93,8 +93,8 @@ compiler half in [`src/json-typed.ts`](../src/json-typed.ts):
   `` `i32 | null` is not supported `` (`docs/LANGUAGE.md:319`).
 - **The options literal**, `static readonly json = { ... }`
   (`std/json-typed.ts:175`, rules at `docs/LANGUAGE.md:13539`), read by
-  `checkJsonOptions` (`src/json-typed.ts:1664`), which admits exactly `rename`,
-  `optional`, `presence` and `tag` (`src/json-typed.ts:1697`):
+  `checkJsonOptions` (`src/json-typed.ts:1856`), which admits exactly `rename`,
+  `optional`, `presence` and `tag` (`src/json-typed.ts:1889`):
   - `rename` maps a field to its wire key, any UTF-8 string
     (`std/json-typed.ts:184`, read at `src/json-typed.ts:272`);
   - `optional` lists fields whose key may be missing; a missing one is set back
@@ -439,7 +439,7 @@ decoder today:
 The new rule: a class's literal may say `unknown: "ignore"` or
 `unknown: "error"`. The generated key dispatch reads the option. Its no-match
 branch calls `unknownField` today (`src/emit-json.ts:1134`,
-`std/json-typed.ts:1962`):
+`std/json-typed.ts:1959`):
 
 - `"ignore"` steps over the value, as `ignoreUnknown` does;
 - `"error"` fails with `JSON_DECODE_UNKNOWN` at the key.
