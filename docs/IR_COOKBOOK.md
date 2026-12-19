@@ -38053,7 +38053,7 @@ instruction it replaces: `const OVER: i32 = 2147483647 + 1` is
 `` attempt to compute with overflow in a constant ``, and
 `const OVER: i32 = wrappingAdd(2147483647, 1)` folds to `-2147483648`.
 
-#### A self-recursive sum: one loop, a sign test per step
+#### A self-recursive sum: one loop, a borrow test per step
 
 A checked `+` stops LLVM's tail-recursion elimination: it folds
 `return x + f(...)` into a loop and an accumulator only when the `+` is a plain
@@ -38081,26 +38081,36 @@ step, before the cold call's `ret` and before the base's
 recursion (`tests/cases/acc_arena_ineligible`). `self(args) - X`,
 `X - self(args)` and `self(args) + f()` stay recursion.
 
-Each parameter becomes a `phi` of `rec.head`, and a step evaluates `X` and the
-arguments in the source's order and branches back. Two more `phi`s carry the
-sum before the last step, `%rec.prev`, and that step's `X`, `%rec.last`. The
-header adds them with a wrapping `add` and calls the step cold when `X` or the
-sum is negative: while no step is cold the sum is exact and in `[0, MAX]`, so
-the base's one checked add panics exactly when the recursion would. Where the
-recursion would overflow, the loop panics at the same add with the same
-output; where it would exhaust the stack, the loop instead runs on, making
-its cold call only every 2^31 or so steps. A cold
-step goes to `rec.call`, which makes the call the step replaced and adds
-`%rec.last` and `%rec.prev` to its answer, each checked, so its panic is the
-recursion's too. When the header's own code only computes, the test is folded
-into the branch that ends it (`%rec.leave`) and `rec.exit` sorts a cold step
-from a base, so the hot loop takes no branch of its own. Code with an effect
-(a call) runs after the test instead, in `rec.body`. In `fib`, `fib(n - 1)`
-stays a call and `fib(n - 2)` is the back edge. `--no-elision` and a debug or
+Each parameter becomes a `phi` in `rec.head` (`%n`, fed by the step), and
+in the rotated form below a second `phi` in `if.end`, where a step starts,
+merges it with the incoming argument from `entry` (`%n.loop`). A step
+evaluates `X` and the arguments in the source's order and branches back. Two
+more `phi`s in `rec.head` carry the sum's headroom below the type's largest
+value, `%rec.room` (MAX minus the sum so far, which `if.end` meets with MAX
+from `entry` as `%rec.room.loop`), and the last step's `X`, `%rec.last`. Each step takes its `X` from
+the headroom with `llvm.usub.with.overflow`, and a third `phi`, `%rec.cold`,
+carries the borrow into `rec.head`. A step whose `X` is negative or larger than the headroom
+borrows, and the header sends it to `rec.call`. While no step borrows, the sum
+the header recovers, `%rec.sum = MAX - %rec.room`, is exact and in `[0, MAX]`,
+so the base's one checked add panics exactly when the recursion would. Where
+the recursion would overflow, the loop panics at the same add with the same
+output; where it would exhaust the stack, the loop instead runs on.
+`rec.call` makes the call the step replaced and adds `%rec.last` and the sum
+before that step to its answer, each checked, so its panic is the
+recursion's too. It spells that sum `%rec.prev = MAX - %rec.spent`, where
+`%rec.spent = %rec.last + %rec.room`, a form that keeps llc from merging the
+base's add into the cold block. When the body's test only reads the
+parameters, the loop is written rotated: `entry` runs a copy of the test on
+the incoming arguments (`%rec.guard.0`) and either leaves for a cloned base
+(`if.then.enter`, which adds them to a sum of 0, checked) or enters the loop,
+and `rec.body` runs the test again at the latch, after the header's borrow
+test. Where code with an effect (a call) runs ahead of the test, the loop is
+not rotated and the test runs in `rec.body`. In `fib`, `fib(n - 1)` stays a
+call and `fib(n - 2)` is the back edge. `--no-elision` and a debug or
 wasm-panic-site build keep the recursion (`tests/cases/acc_fib`, `acc_tree`,
 `acc_shapes`, `acc_overflow`, `acc_effects`, `acc_soundness`,
 `acc_width_i64`, `acc_width_unsigned`, `acc_ineligible`,
-`acc_ineligible_f64`).
+`acc_ineligible_f64`, `fb_s2_fib_edges`).
 
 <!-- cookbook:begin opt-recursion-loop -->
 ```ts
@@ -38207,8 +38217,8 @@ attributes #2 = { nounwind willreturn readnone "probe-stack"="inline-asm" }
 ```
 <!-- cookbook:end opt-recursion-loop -->
 
-An `i64` sum is the same loop at `i64`: the `phi`s, the wrapping add and the
-sign test are at the return type's width, and every checked add is
+An `i64` sum is the same loop at `i64`: the `phi`s and the usub borrow test
+are at the return type's width, and every checked add is
 `llvm.sadd.with.overflow.i64`, the instruction the recursion's own `+` is.
 The proof only needs MAX and MIN of the width (`src/emit-accumulate.ts`,
 "Widths").
