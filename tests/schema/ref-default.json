@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Config",
+  "type": "object",
+  "properties": {
+    "retries": { "$ref": "#/$defs/Count" },
+    "mode": { "$ref": "#/$defs/Mode" }
+  },
+  "$defs": {
+    "Count": { "type": "integer", "default": 3 },
+    "Mode": { "type": "string", "default": "fast" }
+  }
+}

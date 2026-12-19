@@ -867,7 +867,7 @@ export const layoutInlineArrays = (contexts: CheckContext[], mode: BuildMode): v
     if (!c.ok || c.sites.length === 0) {
       continue
     }
-    const stride = walk.table.alignOf(walk.table.refOf(c.field.type))
+    const stride = walk.table.byteSize(walk.table.refOf(c.field.type))
     const unsized = c.lengths.indexOf(UNSIZED) >= 0
     if (unsized || c.capacity * stride > INLINE_SLOT_BYTES) {
       // The slots cannot be sized, or would be too many: the field keeps

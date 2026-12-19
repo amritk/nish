@@ -327,9 +327,9 @@ const writeNoticeCache = (path: string, nowMs: i64, newer: string): boolean => {
   const parent = dirname(dir)
   // The two levels above are made when missing and need not be private: a
   // failure here shows as the `mkdir` below failing.
-  mkdirSyncResult(dirname(parent)).isOk()
-  mkdirSyncResult(parent).isOk()
-  const made = mkdirSyncModeResult(dir, 0o700)
+  mkdirSync(dirname(parent)).isOk()
+  mkdirSync(parent).isOk()
+  const made = mkdirSyncMode(dir, 0o700)
   const existed = made.isErr() && made.error === 17
   if (made.isErr() && !existed) {
     return false
@@ -339,11 +339,8 @@ const writeNoticeCache = (path: string, nowMs: i64, newer: string): boolean => {
     return false
   }
   const temp = `${path}.${wallClockNanos()}.tmp`
-  if (
-    writeFileSync(temp, formatNoticeCache(nowMs, newer), 0o600).isErr() ||
-    renameSyncResult(temp, path).isErr()
-  ) {
-    unlinkSyncResult(temp).isOk()
+  if (writeFileSync(temp, formatNoticeCache(nowMs, newer), 0o600).isErr() || renameSync(temp, path).isErr()) {
+    unlinkSync(temp).isOk()
     return false
   }
   return true

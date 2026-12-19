@@ -1,0 +1,1 @@
+schema: refused/tag-enum-discriminator.json: #/properties/a/oneOf/0: this branch's `kind` does not hold just the tag `Cat` it is given; make it `const` that tag, or leave it unconstrained

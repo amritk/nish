@@ -1,1 +1,1 @@
-schema: refused/any-of.json: #/properties/a/anyOf: `anyOf` lands in WP62 S3
+schema: refused/any-of.json: #/properties/a/anyOf: an untagged union has no typed-JSON form; give every branch one property with a `const`, or a `discriminator`

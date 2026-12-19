@@ -555,13 +555,13 @@ const CLANG_OUTPUT_MAX: i64 = 16777216
 
 /** The bytes of `path`, or null when it cannot be read or holds more than `CLANG_OUTPUT_MAX`. */
 const readCapped = (path: string): u8[] | null => {
-  const opened = fileOpenResult(path)
+  const opened = fileOpen(path)
   if (opened.isErr()) {
     return null
   }
   const fd = opened.value
-  const size = fileSizeResult(fd)
-  fileCloseResult(fd).isOk()
+  const size = fileSize(fd)
+  fileClose(fd).isOk()
   if (size.isErr() || size.value > CLANG_OUTPUT_MAX) {
     return null
   }
@@ -598,7 +598,7 @@ const runClang = (argv: string[], scratch: string): ClangRun => {
 const scratchBeside = (out: string): string => {
   for (let attempt = 0; attempt < 8; attempt++) {
     const dir = `${dirname(out)}/.nish-c-import-${hexOfI64(monotonicNanos(), 16)}`
-    if (mkdirSyncModeResult(dir, 448).isOk()) {
+    if (mkdirSyncMode(dir, 448).isOk()) {
       return dir
     }
   }

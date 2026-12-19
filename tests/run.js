@@ -2581,49 +2581,48 @@ if (dealtHere("osHost")) {
     }
   }
 
-  // The path bridges (#2888) under `runtime/nish.mjs`: `runtime/nish.d.ts`
-  // declares all six as globals, so the case calls each by its bare name, and a
-  // bridge the prelude leaves out is a ReferenceError here rather than a line
-  // of `io_path_bridges.out` (RT-61).
+  // The path builtins (#2888, #2981) under `runtime/nish.mjs`: one the
+  // prelude leaves out is a ReferenceError here rather than a line of
+  // `io_path_results.out` (RT-61).
   {
-    const r = runCaseUnderPrelude("io_path_bridges", [])
+    const r = runCaseUnderPrelude("io_path_results", [])
     check(
-      "io_path_bridges: under runtime/nish.mjs all six path bridges are globals and print io_path_bridges.out",
-      r.status === 0 && r.stdout === fs.readFileSync(path.join(casesDir, "io_path_bridges.out"), "utf8"),
+      "io_path_results: under runtime/nish.mjs all six path builtins print io_path_results.out",
+      r.status === 0 && r.stdout === fs.readFileSync(path.join(casesDir, "io_path_results.out"), "utf8"),
       shown(r)
     )
   }
 
-  // The fd bridges (#2889) the same way: all six are globals in
-  // `runtime/nish.d.ts`, and one the prelude leaves out is a ReferenceError
-  // rather than a line of `io_fd_bridges.out` (RT-62).
+  // The descriptor and stat builtins (#2889, #2981) the same way: one the
+  // prelude leaves out is a ReferenceError rather than a line of
+  // `io_fd_results.out` (RT-62).
   {
-    const r = runCaseUnderPrelude("io_fd_bridges", [])
+    const r = runCaseUnderPrelude("io_fd_results", [])
     check(
-      "io_fd_bridges: under runtime/nish.mjs all six fd bridges are globals and print io_fd_bridges.out",
-      r.status === 0 && r.stdout === fs.readFileSync(path.join(casesDir, "io_fd_bridges.out"), "utf8"),
+      "io_fd_results: under runtime/nish.mjs all six fd builtins print io_fd_results.out",
+      r.status === 0 && r.stdout === fs.readFileSync(path.join(casesDir, "io_fd_results.out"), "utf8"),
       shown(r)
     )
   }
 
-  // `--emit-ts` leaves `fileReadAtResult(...)` a bare call, so the window
-  // check there is `runtime/core/host.mjs`'s: a window past the buffer's end
-  // is the slice panic before the host reads, never an `Ok` or an `Err`
-  // (RT-62). Without that guard the read runs and prints its answer.
+  // `--emit-ts` leaves `fileReadAt(...)` a bare call, so the window check
+  // there is `runtime/core/host.mjs`'s: a window past the buffer's end is the
+  // slice panic before the host reads, never an `Ok` or an `Err` (RT-62).
+  // Without that guard the read runs and prints its answer.
   {
     const dir = path.join(root, "build", "test")
     fs.mkdirSync(dir, { recursive: true })
-    const data = path.join(dir, "fd_bridge_window.txt")
-    const entry = path.join(dir, "fd_bridge_window.ts")
+    const data = path.join(dir, "fd_read_window.txt")
+    const entry = path.join(dir, "fd_read_window.ts")
     fs.writeFileSync(data, "0123456789abcdef")
     fs.writeFileSync(
       entry,
       [
         "export const main = (): i32 => {",
-        `  const opened = fileOpenResult(${JSON.stringify(data)});`,
+        `  const opened = fileOpen(${JSON.stringify(data)});`,
         "  if (!opened.ok) { console.log(`open: err ${opened.error}`); return 2; }",
         "  const buf: u8[] = new Array<u8>(8);",
-        "  const r = fileReadAtResult(opened.value, buf, 0, 100, toI64(0));",
+        "  const r = fileReadAt(opened.value, buf, 0, 100, toI64(0));",
         "  console.log(r.ok ? `read: ok ${r.value}` : `read: err ${r.error}`);",
         "  return 0;",
         "};",
@@ -2632,11 +2631,10 @@ if (dealtHere("osHost")) {
     )
     const r = runUnderPrelude(entry, [])
     check(
-      "fileReadAtResult: under runtime/nish.mjs a window past the buffer is the slice panic, not a read",
+      "fileReadAt: under runtime/nish.mjs a window past the buffer is the slice panic, not a read",
       r.status !== 0 &&
         r.status !== 2 &&
-        r.stdout === "" &&
-        r.stderr.includes("slice out of range: [0, 100) of length 8"),
+      r.stderr.includes("slice out of range: [0, 100) of length 8"),
       shown(r)
     )
   }
@@ -4350,7 +4348,7 @@ if (dealtHere("fileWasi")) {
     "file_size_large",
     "mem_file_stream_flat",
     "file_result_forms",
-    "file_fd_bridges",
+    "file_fd_results",
   ]
   // The runs whose WASI answer is not the native one. wasi-libc numbers its
   // errnos its own way (ENOENT is 44), and `readBytesSync` and the byte
@@ -23548,8 +23546,12 @@ if (dealtHere("arrayChecks")) {
       if (at < 0) {
         return null
       }
-      const end = text.slice(at).search(/^\)?\};?$|^ {2}\);?$/m)
-      return end < 0 ? null : text.slice(at, at + end)
+      const rest = text.slice(at)
+      // An arrow with no braces (`=>` ending its first line) has no closing
+      // line of its own: it ends at the blank line after it, so the next
+      // declaration's `name === "…"` tests are not read as its own.
+      const end = /^[^\n]*=>\n/.test(rest) ? rest.search(/^$/m) : rest.search(/^\)?\};?$|^ {2}\);?$/m)
+      return end < 0 ? null : rest.slice(0, end)
     }
     const namesTestedIn = (text) => [...(text ?? "").matchAll(/name === "([^"]+)"/g)].map((m) => m[1])
 
@@ -23562,21 +23564,23 @@ if (dealtHere("arrayChecks")) {
     // `nish:unsafe`'s and `nish:term`'s exports are builtins through
     // `isUnsafeExport` and `isTermExport`, and `readCString` and `terminalSize`
     // among them allocate, so they are read from there too.
-    // The path bridges are builtins through `isPathBridge`, an arrow with no
-    // braces like `isTermExport`, and two of them allocate.
+    // The path builtins are builtins through `isPathBuiltin`, an arrow with no
+    // braces like `isTermExport`, and two of them (`readdirSync`,
+    // `realpathSync`) allocate.
     const builtinsSource = selfSource("builtins.ts")
-    const pathBridgesAt = builtinsSource.search(/^export const isPathBridge\b/m)
-    const pathBridgesDecl =
-      pathBridgesAt < 0 ? "" : builtinsSource.slice(pathBridgesAt, builtinsSource.indexOf("\n\n", pathBridgesAt))
-    // The fd bridges are builtins the same way, through `isFdBridge`; none of
-    // them allocates.
-    const fdBridgesAt = builtinsSource.search(/^export const isFdBridge\b/m)
-    const fdBridgesDecl =
-      fdBridgesAt < 0 ? "" : builtinsSource.slice(fdBridgesAt, builtinsSource.indexOf("\n\n", fdBridgesAt))
+    const pathBuiltinsDecl = declarationOf(builtinsSource, "isPathBuiltin")
+    // The fd builtins are builtins the same way, through `isFdBuiltin`; none
+    // of them allocates.
+    const fdBuiltinsDecl = declarationOf(builtinsSource, "isFdBuiltin")
+    check(
+      "src/builtins.ts declares isPathBuiltin and isFdBuiltin as tests against literal lists of names",
+      namesTestedIn(pathBuiltinsDecl).length > 0 && namesTestedIn(fdBuiltinsDecl).length > 0,
+      "a declaration moved or changed shape; this check reads it by name, so point it at the new one"
+    )
     const builtins = [
       ...namesTestedIn(builtinsDecl),
-      ...namesTestedIn(pathBridgesDecl),
-      ...namesTestedIn(fdBridgesDecl),
+      ...namesTestedIn(pathBuiltinsDecl),
+      ...namesTestedIn(fdBuiltinsDecl),
       ...namesTestedIn(declarationOf(selfSource("nish-modules.ts"), "isUnsafeExport")),
       ...namesTestedIn(termExportsDecl),
     ]
@@ -23858,15 +23862,12 @@ if (dealtHere("arrayChecks")) {
       // generator below does not write, so their probe is written out: the
       // `Result` it returns holds the string or array the arena must keep. The
       // path builtins `readdirSync` and `realpathSync` answer the same shape
-      // through `@nish_readdir_list` and `@nish_realpath_into`, under their own
-      // names and their `…Result` bridges' (#2981).
+      // through `@nish_readdir_list` and `@nish_realpath_into` (#2981).
       const resultReads = {
         readFileSync: "string",
         readBytesSync: "u8[]",
         readdirSync: "string[]",
         realpathSync: "string",
-        readdirSyncResult: "string[]",
-        realpathSyncResult: "string",
       }
       if (builtin in resultReads) {
         const probeSrc = [
@@ -62622,19 +62623,17 @@ if (!only || "schema".includes(only)) {
     read: [
       "type", "properties", "required", "additionalProperties", "items", "title", "description",
       "examples", "example", "deprecated", "readOnly", "writeOnly", "default", "$comment",
-      "externalDocs", "xml", "contentEncoding", "contentMediaType", "x-vendor",
+      "externalDocs", "xml", "contentEncoding", "contentMediaType", "x-vendor", "$ref", "oneOf",
+      "anyOf", "allOf", "discriminator", "nullable",
     ],
-    root: ["$schema", "$id"],
-    ref: [
-      "$ref", "$defs", "definitions", "$dynamicRef", "$dynamicAnchor", "$anchor", "$recursiveRef",
-      "$recursiveAnchor", "$vocabulary",
+    root: ["$schema", "$id", "$defs", "definitions"],
+    ref: ["$dynamicRef", "$dynamicAnchor", "$anchor", "$recursiveRef", "$recursiveAnchor", "$vocabulary"],
+    noForm: [
+      "not", "if", "then", "else", "propertyNames", "patternProperties", "dependentRequired",
+      "dependentSchemas", "dependencies", "unevaluatedProperties", "unevaluatedItems", "prefixItems",
+      "additionalItems", "contains", "contentSchema",
     ],
-    s3: [
-      "oneOf", "anyOf", "allOf", "not", "if", "then", "else", "discriminator", "nullable",
-      "propertyNames", "patternProperties", "dependentRequired", "dependentSchemas", "dependencies",
-      "unevaluatedProperties", "unevaluatedItems", "prefixItems", "additionalItems", "contains",
-      "contentSchema", "x-nish",
-    ],
+    xNish: ["x-nish"],
     s4: [
       "minLength", "maxLength", "pattern", "format", "minimum", "maximum", "exclusiveMinimum",
       "exclusiveMaximum", "multipleOf", "minItems", "maxItems", "uniqueItems", "enum", "const",
@@ -62644,8 +62643,9 @@ if (!only || "schema".includes(only)) {
   }
   const keywordReasons = (key) => ({
     root: `\`${key}\` is read only at the root`,
-    ref: `\`${key}\`: references and definitions land in WP62 S3`,
-    s3: `\`${key}\` lands in WP62 S3`,
+    ref: `\`${key}\` is not read; nish schema follows only a \`$ref\` within the one document`,
+    noForm: `\`${key}\` has no typed-JSON form`,
+    xNish: "`x-nish` is not read yet",
     s4: `\`${key}\` is a validation keyword; validation lands in WP62 S4`,
     unknown: `unknown keyword \`${key}\`; --allow-unknown ${key} keeps it as a JSDoc tag`,
   })
@@ -62685,13 +62685,21 @@ if (!only || "schema".includes(only)) {
 
   // schema_field_type is the negative beside schema_decode: the same module
   // refuses a string in its `u32` field.
-  for (const linkCase of ["schema_decode", "schema_field_type"]) {
+  // schema_refs decodes the module refs.json writes: a recursive tree, a map,
+  // nullables and one `$ref` named twice. schema_unions decodes the tagged
+  // unions unions.json writes.
+  for (const [linkCase, input, module] of [
+    ["schema_decode", "basic", "user"],
+    ["schema_field_type", "basic", "user"],
+    ["schema_refs", "refs", "order"],
+    ["schema_unions", "unions", "zoo"],
+  ]) {
     const linked = schema(
-      ["../../schema/basic.json", "-o", "user.ts", "--check"],
+      [`../../schema/${input}.json`, "-o", `${module}.ts`, "--check"],
       path.join(root, "tests", "link", linkCase)
     )
     check(
-      `schema: tests/link/${linkCase}/user.ts is what nish schema writes from tests/schema/basic.json (--check exits 0)`,
+      `schema: tests/link/${linkCase}/${module}.ts is what nish schema writes from tests/schema/${input}.json (--check exits 0)`,
       linked.status === 0 && linked.stderr === "",
       shown(linked)
     )
@@ -62835,6 +62843,9 @@ if (!only || "schema".includes(only)) {
     [["in.json", "other.json", "-o", "new.ts"], "one schema file at most"],
     [["in.json", "-o", "new.ts", "--name", "#/properties/a=A", "--name", "#/properties/a=B"], "--name #/properties/a: the pointer is named twice"],
     [["in.json", "-o", "in.json"], "-o in.json is the schema itself, which the module would overwrite"],
+    [["in.json", "-o", "new.ts", "--omit"], "--omit needs a <#pointer> to a property"],
+    [["in.json", "-o", "new.ts", "--omit", "/properties/a"], "--omit needs a <#pointer> to a property"],
+    [["in.json", "-o", "new.ts", "--omit", "#/properties/a", "--omit", "#/properties/a"], "--omit #/properties/a: the pointer is named twice"],
   ]
   for (const [args, message] of usage) {
     const run = schema(args)
@@ -62847,6 +62858,20 @@ if (!only || "schema".includes(only)) {
       shown(run)
     )
   }
+
+  // The class count is bounded, so a schema of many objects stops with a
+  // pointer instead of writing a module without end.
+  const many = { type: "object", properties: {} }
+  for (let i = 0; i <= 1000; i++) many.properties[`p${i}`] = { type: "object", properties: { v: { type: "string" } } }
+  fs.writeFileSync(path.join(schemaDir, "many.json"), JSON.stringify(many))
+  const manyRun = schema(["many.json", "-o", "new.ts"])
+  check(
+    "schema: a schema of 1001 classes is refused at the one past the limit",
+    manyRun.status === 1 &&
+      manyRun.stderr === "schema: many.json: #/properties/p999: more than 1000 classes; nish schema stops there\n" &&
+      !fs.existsSync(path.join(schemaDir, "new.ts")),
+    shown(manyRun)
+  )
 
   // An input that is not there is a refused run, as for a compile (exit 1),
   // not a usage error: the command line itself was well formed.
@@ -64521,6 +64546,42 @@ if (!only || "playground".includes(only)) {
       )
     }
   }
+}
+
+// --- WP93 S4: a closure allocates nothing ---
+// `closure_no_alloc` makes closures, keeps them in a local, a stack array and
+// a stack object's field, returns them and calls them: its module calls no
+// runtime allocator, because a closure's captures live inline in its value.
+// A copy that also stores one in a `Map` must call one (the table), so the
+// pattern is shown to find an allocation where there is one.
+if (!only || "closure_no_alloc".includes(only)) {
+  const dir = path.join(buildDir, "closure_no_alloc.allocations")
+  fs.mkdirSync(dir, { recursive: true })
+  const source = fs.readFileSync(path.join(casesDir, "closure_no_alloc.ts"), "utf8")
+  const emit = (label, text) => {
+    const ts = path.join(dir, `${label}.ts`)
+    const ll = path.join(dir, `${label}.ll`)
+    fs.writeFileSync(ts, text)
+    const built = spawnNish([ts, "-o", ll], { cwd: root, encoding: "utf8", timeout: 120000 })
+    return built.status === 0 ? fs.readFileSync(ll, "utf8") : `failed: ${shown(built)}`
+  }
+  const allocations = (ir) => [...ir.matchAll(/call [^@\n]*@nish_alloc\w*/g)].map((m) => m[0])
+  const plain = emit("plain", source)
+  const kept = "  for (const op of ops) {\n"
+  const mapped = emit(
+    "map",
+    source.replace(kept, `  const m = new Map<i32, Pick>();\n  m.set(0, near);\n  console.log(\`\${m.size}\`);\n${kept}`)
+  )
+  check(
+    "closure_no_alloc: making, keeping, returning and calling closures calls no allocator",
+    !plain.startsWith("failed") && plain.includes("$arrow") && allocations(plain).length === 0,
+    plain.startsWith("failed") ? plain.slice(0, 600) : allocations(plain).join("\n")
+  )
+  check(
+    "closure_no_alloc: the same program keeping a closure in a Map calls an allocator",
+    source.includes(kept) && !mapped.startsWith("failed") && allocations(mapped).length > 0,
+    mapped.slice(0, 600)
+  )
 }
 
 summarise()

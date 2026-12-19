@@ -1,0 +1,10 @@
+{
+  "title": "T",
+  "type": "object",
+  "properties": {
+    "s": {
+      "type": "string",
+      "nullable": "yes"
+    }
+  }
+}

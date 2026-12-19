@@ -1,0 +1,1 @@
+{"type":"object","properties":{"b":{"$ref":"#/properties/a/enum/0"},"a":{"type":"string","enum":["x"]}}}

@@ -57,10 +57,12 @@ import {
   CAPTURE_CALL,
   CAPTURE_PARALLEL,
   CAPTURE_TASK,
+  CAPTURE_VALUE,
   callCaptureWriteMessage,
   captureWriteMessage,
   captureWriteRemedy,
   taskCaptureWriteMessage,
+  valueCaptureWriteMessage,
 } from "./parallel"
 import { checkArrayLiteral, checkIndex, checkIndexAssignment } from "./arrays"
 import {
@@ -72,7 +74,7 @@ import {
   cryptoRefusal,
   dateRefusal,
   isBuiltinFunction,
-  removedFileTwin,
+  removedFileBuiltin,
 } from "./builtins"
 import { BuiltinExport, isSimdExport, isSimdOp, netOption } from "./nish-modules"
 import { checkResultConstructor, isResultConstructor, narrowResultTest } from "./result"
@@ -1328,6 +1330,8 @@ const refuseOuterWrite = (ctx: CheckContext, target: Node): i32 => {
     message = captureWriteMessage(target.text, captureWriteRemedy(ctx.program, target))
   } else if (mode === CAPTURE_CALL) {
     message = callCaptureWriteMessage(target.text, arrow !== null && arrow.forEachCallback)
+  } else if (mode === CAPTURE_VALUE) {
+    message = valueCaptureWriteMessage(target.text)
   }
   refuseOnce(ctx, target, message)
   return T_ERROR
@@ -1966,6 +1970,10 @@ const checkEquality = (
       expr,
       `Cannot compare two \`${ctx.table.typeName(left)}\` values; compare each with \`null\` and then compare the narrowed values`
     )
+  }
+  if (ctx.table.isFnRef(left) && leftNode.kind !== NodeKind.Null && rightNode.kind !== NodeKind.Null) {
+    ctx.program.referenceCompares.push(expr)
+    ctx.program.referenceCompareTypes.push(left)
   }
   return T_BOOL
 }
@@ -4436,10 +4444,10 @@ const checkCall = (ctx: CheckContext, expr: Node, outer: Scope, want: i32): i32 
       return ctx.errorType(callee, simdImportMessage(callee.text))
     }
     // A removed file twin names the `Result` form that replaced it.
-    if (local === null && removedFileTwin(callee.text) !== "") {
+    if (local === null && removedFileBuiltin(callee.text) !== "") {
       return ctx.errorType(
         callee,
-        `Unknown function \`${callee.text}\`: it was removed; ${removedFileTwin(callee.text)}`
+        `Unknown function \`${callee.text}\`: it was removed; ${removedFileBuiltin(callee.text)}`
       )
     }
     ctx.errorFix(

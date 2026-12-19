@@ -49,7 +49,7 @@ export const INTERNAL: string = "NL0003"
  * @public Number of rules that carry a code. Nothing in the compiler reads it;
  * `scripts/gen-diagnostic-codes.mjs --check` holds it to the tables' length.
  */
-export const RULE_COUNT: i32 = 1077
+export const RULE_COUNT: i32 = 1085
 
 /**
  * Fragment, code, fragment, code -- flat because the language has no tuple, and
@@ -67,6 +67,8 @@ const diagnosticRules = (): string[] => [
   "NL2387",
   "` is a class of `nish/threads`, and its objects are made only as the module makes them: `new AtomicI32(v)`, `new AtomicI64(v)`, `new AtomicI32Array(n)`, `new AtomicI64Array(n)`, `new Mutex(v)`, `new Channel()`, `m.lock()` and `scope()`. An object literal would be a plain record under Node, with none of the methods the class is used through",
   "NL2515",
+  "`, which belongs to the function it is written in: an arrow stored as a value carries a copy of what it captures, taken when the arrow is made, so an assignment would change only its own copy; make the arrow answer the value and assign it where the arrow is called, or write through an object the function holds (`box.n = v`, `list.push(v)`)",
+  "NL2890",
   "`new Mutex` takes a value that is fresh all the way down — a `new` expression or a literal whose every argument or element is a number, a `boolean`, an enum, a string literal or itself fresh — because the data a `Mutex` owns is reachable only through its guard, and a value the program already holds would be a path to it that skips the lock",
   "NL2463",
   "`: each field a handle class owns is a `CPtr`, an opaque `declare class`, a `HostHandle` or another handle class that does not hold this one, each but a `HostHandle` perhaps `| null` (a `HostHandle` is a scalar, whose none is `0`), `readonly` and with no initialiser, so it is written once by the constructor and closed once by the dispose",
@@ -83,6 +85,8 @@ const diagnosticRules = (): string[] => [
   "NL2516",
   "`, which belongs to the function it is written in: an arrow argument is handed what it captures as an argument when the call is made, so an assignment would change only its own copy; make the arrow answer the value and assign it after the call, or write through an object the function holds (`box.n = v`, `list.push(v)`)",
   "NL2586",
+  "`, a `let` of the function it is written in: an arrow stored as a value carries a copy of what it captures, taken when the arrow is made, so it may read only a `const` or a parameter of that function, whose value no later assignment can make differ from the copy; bind the value to a `const` before the arrow, `const ",
+  "NL2889",
   "` is refused: Nish's `Date` reads no time zone and parses no string; it is `Date.now()`, the wall clock in milliseconds, and under the compatibility dialect's `date` feature a UTC `Date` object, made by `new Date()`, `new Date(ms)` or `Date.UTC(...)` and read by `getTime`, `toISOString` and the `getUTC*` methods",
   "NL2401",
   "`, which could be the array `parallelMapInto` is writing: another thread would be writing it while this one reads; a captured array is known not to be `dst` only when one of the two is a `const` bound to an array of its own, such as a literal or a `new Array`, and the other is another such `const` or a parameter",
@@ -91,6 +95,8 @@ const diagnosticRules = (): string[] => [
   "NL2766",
   "` go further than indexing: storage keeps its length, so a callee it is lent to only indexes the parameter, reads its `length`, loops over it, calls a method that reads it, or lends it on the same way — never passes it elsewhere, binds, returns or stores it, where it could be spelled `T[]` and resized",
   "NL2684",
+  "`: only an arrow written in the body of a function that is not generic and not a method of a generic class carries what it captures; at module level, in a generic function or method, or as an `async` arrow, a function reference names a top-level function and carries no environment",
+  "NL2731",
   "` cannot be kept in a build that writes a native shim (`--emit-napi`, `--emit-napi-async` or `--emit-header`): the shim releases the arena after a call that passes a string or an array, which would free what the root reaches; keep root storage in a native program or a page module",
   "NL2769",
   "`, a `let` of the function it is written in: an arrow argument is handed what it captures as an argument when the call is made, so it may read only a `const` or a parameter of that function, whose value is the one the arrow is handed; bind the value to a `const` before the call",
@@ -109,6 +115,8 @@ const diagnosticRules = (): string[] => [
   "NL2335",
   ": a channel is used only as the receiver of `send`, the iterable of a `for...of`, an argument, or a field its class's constructor sets from a parameter, so it is never bound, stored, returned or captured, and which tasks reach it is a question the checker can answer",
   "NL2477",
+  "The arrow reads `this`: an arrow stored as a value may read the `const` locals and the parameters of the function it is written in, and `this` is neither; bind it, or what the arrow needs of it, to a `const` before the arrow (`const self = this`, `const k = this.k`)",
+  "NL2891",
   ", which lives in the spawner's region and is freed when the spawner returns, while the task may still wait: a spawned task takes numbers, `boolean`s, enums and `string`s, which are copied into its own region, and objects and arrays, which it shares with the spawner",
   "NL2673",
   "` runs it on several threads that each have an arena of their own: a parallel body may not call `Arena.mark` or `Arena.used`, nor open a `using a = arena()` block, nor call `region`, `regionWith`, `child`, `childWith`, `enter`, `enterWith` or `free` (`nish:region`)",
@@ -165,6 +173,8 @@ const diagnosticRules = (): string[] => [
   "NL3031",
   "--emit-ts cannot write this generic, whose instances would be written as different TypeScript: an element held inline in one and by reference in another, or two element types with different zeros; write a function per element type",
   "NL4013",
+  "`, and an arrow stored as a value carries each capture in one 8-byte slot, which holds a number, a `boolean`, a string, an array or an object and nothing wider; capture the object that holds it, or the field of it the arrow reads",
+  "NL2888",
   "` cannot be kept in a program that loads `nish/threads` or `nish:region`: a thread and a region allocate from arenas of their own, and a root could be left pointing into one that is freed; keep that work in a program of its own",
   "NL2768",
   "` cannot cross an export of the entry module: the entry's exports are C symbols, and a foreign caller that is given or lent a handle runs no close; export the class and the functions that take it from a module the entry imports",
@@ -189,6 +199,8 @@ const diagnosticRules = (): string[] => [
   "NL2542",
   "A `Channel` is used inside an arrow here: an arrow is lifted into a function of its own that the channel rules do not follow, so a channel is declared, sent on and received from only in a top-level function's own body",
   "NL2484",
+  "values, and an arrow stored as a value carries at most four: its captures travel inline with the reference, one 8-byte slot each, so that storing it allocates nothing; capture an object that holds the values instead",
+  "NL2886",
   "` is an error type, and an error is built by `new`, by `new Error(message)` or by a `Failure` factory, never by an object literal or spread: under Node a literal is a plain object, not an `Error`, and has no stack",
   "NL2841",
   "`: a key is hashed and compared by value, or by identity for a class instance, so it is a string, a number of any width, a boolean, an enum or a class, and not an interface, an array, a nullable type or a `Result`",
@@ -219,6 +231,8 @@ const diagnosticRules = (): string[] => [
   "NL2706",
   "` is called through a guard, which reads and stores fields and elements and calls no method: a method could keep what it reaches, or grow an array into a task's arena, which is freed when it is joined",
   "NL2469",
+  "` values: an arrow stored as this type captures values, and two references to one arrow with different captures are different functions; compare each with `null`, or compare the values the arrows read",
+  "NL2887",
   "A `Secret` can be compared only with another `Secret` or with `null`: comparing it with a value would answer a question about the key, in time that depends on it. Use `timingSafeEqual` inside `expose`",
   "NL2433",
   " holds its lock: a receive waits, and nothing waits while a lock is held, so there is no receive inside a guard's block, directly or through any function it calls (a `send` never waits, and may stay)",
@@ -997,6 +1011,8 @@ const diagnosticRules = (): string[] => [
   "NL2517",
   "` takes an integer vector, a `u8x16`, `u16x8`, `i32x4` or `u32x4`, or a mask, got ",
   "NL2626",
+  "`, which an arrow that captures values is stored as: a task is handed its argument",
+  "NL2893",
   "`, which holds a `Region`, and a region is entered only on the thread that made it",
   "NL2613",
   "`; check the nullable side against `null` first, then compare the narrowed values",
@@ -1029,8 +1045,6 @@ const diagnosticRules = (): string[] => [
   "NL2129",
   "` is not available: index it, and keep a count beside it for the slots in use",
   "NL2688",
-  "`: a function reference names a top-level function and carries no environment",
-  "NL2731",
   "`: test a `CPtr | null` field through a `const` first, as in `const p = this.",
   "NL2571",
   "`ReadonlyArray` needs exactly one type argument, e.g. `ReadonlyArray<number>`",
@@ -1371,6 +1385,8 @@ const diagnosticRules = (): string[] => [
   "NL2874",
   '"`) are not supported; modules have no top-level code',
   "NL2033",
+  "`, and an arrow stored as a value cannot capture it: ",
+  "NL2892",
   "Generic type parameters are forbidden on a method in ",
   "NL1055",
   "` must start with `super(...)`: the constructor of `",

@@ -1,0 +1,36 @@
+{
+  "title": "T",
+  "type": "object",
+  "required": [
+    "a"
+  ],
+  "properties": {
+    "a": {
+      "$ref": "#/$defs/A"
+    }
+  },
+  "$defs": {
+    "A": {
+      "type": "object",
+      "required": [
+        "b"
+      ],
+      "properties": {
+        "b": {
+          "$ref": "#/$defs/B"
+        }
+      }
+    },
+    "B": {
+      "type": "object",
+      "required": [
+        "a"
+      ],
+      "properties": {
+        "a": {
+          "$ref": "#/$defs/A"
+        }
+      }
+    }
+  }
+}

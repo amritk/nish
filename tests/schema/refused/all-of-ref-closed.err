@@ -1,0 +1,1 @@
+schema: refused/all-of-ref-closed.json: #/$defs/A/additionalProperties: `additionalProperties: false` here refuses #/properties/a/allOf/1's properties, which JSON Schema validates branch by branch, so no object passes both; drop it, or write the branches as one schema

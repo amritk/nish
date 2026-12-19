@@ -1,0 +1,1 @@
+stores `(): i32 => name.length` into `out.say`: region memory kept by memory outside the region

@@ -1,1 +1,1 @@
-{"type":"object","properties":{"a":{"type":["string","null"]}}}
+{"type":"object","properties":{"a":{"type":["string","integer"]}}}

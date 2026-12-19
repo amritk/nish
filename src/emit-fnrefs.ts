@@ -8,6 +8,7 @@ import { emitPanicTail } from "./emit-builtins"
 import { IRBlock, IRFunction, paramValue } from "./ir"
 import { Node } from "./nodes"
 import { unwrapParens } from "./emit-util"
+import { CaptureSlot, capturesOf } from "./parallel"
 import { FunctionSig } from "./program"
 import { ABI_HOST, T_VOID } from "./types"
 import { isWasmBuild } from "./visibility"
@@ -341,3 +342,89 @@ export const countCallbacks = (emitter: Emitter, sigs: FunctionSig[], delta: i32
     fn.emitValue(`atomicrmw add i32* @${sig.name}.cb.live, i32 ${delta} monotonic`)
   }
 }
+
+// ---- Closures (WP93 S4) ----------------------------------------------------------------------
+//
+// A reference type that some capturing arrow is stored as has a width, the
+// most captures any of them reads (`TypeTable.fnRefWidth`), and its value is
+// `{ i32 tag, [W x i64] slots }` rather than the bare tag. Each capture takes
+// one slot, widened to `i64` on the way in and narrowed back on the way out:
+// the checker admits only captures whose LLVM type is an integer of 64 bits or
+// fewer, a `float`, a `double` or a pointer (`closureSlotFits` in `fnrefs.ts`).
+
+/** The name of a closure dispatcher's first parameter, its tag and environment together. */
+export const DISPATCH_ENV: string = "$env"
+
+/** `value` of LLVM type `llvm`, widened to the `i64` a slot holds. */
+const intoSlot = (emitter: Emitter, value: string, llvm: string): string => {
+  const fn = emitter.fn
+  if (llvm === "i64") {
+    return value
+  }
+  if (llvm === "double") {
+    return fn.emitValue(`bitcast double ${value} to i64`)
+  }
+  if (llvm === "float") {
+    const bits = fn.emitValue(`bitcast float ${value} to i32`)
+    return fn.emitValue(`zext i32 ${bits} to i64`)
+  }
+  if (llvm.endsWith("*")) {
+    return fn.emitValue(`ptrtoint ${llvm} ${value} to i64`)
+  }
+  return fn.emitValue(`zext ${llvm} ${value} to i64`)
+}
+
+/** A slot's `i64` `raw`, narrowed back to the LLVM type `llvm` it was stored from. */
+const outOfSlot = (emitter: Emitter, raw: string, llvm: string): string => {
+  const fn = emitter.fn
+  if (llvm === "i64") {
+    return raw
+  }
+  if (llvm === "double") {
+    return fn.emitValue(`bitcast i64 ${raw} to double`)
+  }
+  if (llvm === "float") {
+    const bits = fn.emitValue(`trunc i64 ${raw} to i32`)
+    return fn.emitValue(`bitcast i32 ${bits} to float`)
+  }
+  if (llvm.endsWith("*")) {
+    return fn.emitValue(`inttoptr i64 ${raw} to ${llvm}`)
+  }
+  return fn.emitValue(`trunc i64 ${raw} to ${llvm}`)
+}
+
+/** Capture `slot.index` of a closure `env` of reference type `type`, as its own type. */
+export const closureSlotValue = (emitter: Emitter, type: i32, env: string, slot: CaptureSlot): string => {
+  const raw = emitter.fn.emitValue(`extractvalue ${emitter.llvm(type)} ${env}, 1, ${slot.index}`)
+  return outOfSlot(emitter, raw, emitter.llvm(slot.type()))
+}
+
+/** The constant value of reference type `type` that holds tag `tag` and no captures. */
+export const closureConstant = (emitter: Emitter, type: i32, tag: i32): string => {
+  const width = emitter.table.fnRefWidth(type)
+  return `{ i32 ${tag}, [${width} x i64] zeroinitializer }`
+}
+
+/**
+ * The value of reference type `type` for `member`, written in the function
+ * being emitted: its tag and each capture's current value (`captureValue`).
+ * A member without captures is a constant.
+ */
+export const closureValue = (emitter: Emitter, type: i32, member: FunctionSig): string => {
+  if (member.captures.length === 0) {
+    return closureConstant(emitter, type, member.refTag)
+  }
+  const ty = emitter.llvm(type)
+  let value = emitter.fn.emitValue(`insertvalue ${ty} zeroinitializer, i32 ${member.refTag}, 0`)
+  for (const slot of capturesOf(member)) {
+    const raw = intoSlot(emitter, emitter.captureValue(slot), emitter.llvm(slot.type()))
+    value = emitter.fn.emitValue(`insertvalue ${ty} ${value}, i64 ${raw}, 1, ${slot.index}`)
+  }
+  return value
+}
+
+/** The tag of `value`, of reference type `type`: the value itself unless the type holds closures. */
+export const referenceTag = (emitter: Emitter, type: i32, value: string): string =>
+  emitter.table.fnRefWidth(type) > 0
+    ? emitter.fn.emitValue(`extractvalue ${emitter.llvm(type)} ${value}, 0`)
+    : value

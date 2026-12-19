@@ -1,0 +1,1 @@
+schema: refused/map-root.json: #/additionalProperties: the root is a map; typed JSON decodes a class, so wrap the map in a property

@@ -1,0 +1,1 @@
+schema: refused/openapi-no-class.json: #/components/schemas: no entry of `components.schemas` is an object schema, so there is no class to write

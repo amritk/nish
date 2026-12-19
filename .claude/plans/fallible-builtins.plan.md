@@ -212,13 +212,13 @@ stages:
     todos:
       - id: db-seed
         content: Run bash scripts/fetch-seed.sh --force and confirm the seed types the twelve real names as Result; stop if it does not — see Move src back to the real file builtin names and remove the bridges
-        status: pending
+        status: done
       - id: db-src
         content: Move every src/ bridge call back to the real name, build src/ with the seed, then remove the bridges and every remaining caller — see Move src back to the real file builtin names and remove the bridges
-        status: pending
+        status: done
       - id: db-docs
         content: Add the negative that calls a removed bridge, the DECLARED entries, and update runtime/nish.d.ts, docs/LANGUAGE.md, the guide, docs/AI.md and docs/reference — see Move src back to the real file builtin names and remove the bridges
-        status: pending
+        status: done
 ---
 
 ## Context

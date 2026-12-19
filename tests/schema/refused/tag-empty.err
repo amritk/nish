@@ -1,0 +1,1 @@
+schema: refused/tag-empty.json: #/properties/a/oneOf/0: an empty tag names no enum member

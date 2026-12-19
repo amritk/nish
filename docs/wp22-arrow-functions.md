@@ -49,7 +49,7 @@ none, and cannot change the output of any program.
 **The IR is identical by construction.** The parser normalises both spellings
 to one `NodeKind.FunctionDecl` node. The name comes from the `const`, and the parameters,
 return type and body come from the arrow. So nothing after the parser can tell
-the two apart. There is no closure, no `this` binding and no allocation. The
+the two apart. There is no `this` binding and no allocation; the arrow lowered here captures nothing (a capturing arrow stored as a value is a closure since WP93 S4, which this migration does not touch). The
 existing goldens are therefore the migration's oracle: a rewrite that moves any
 `.ll` byte is wrong.
 
