@@ -358,6 +358,23 @@ index has it, and then `rowid`. Column `n` is the `n`th name. If the list
 does not match the schema, the open fails with `SQLITE_SCHEMA`, so a
 changed schema cannot be misread.
 
+Each `openCursor` makes a new `Cursor`, which stays allocated, so a loop that
+never returns, a server's, opens its cursors once and then reuses them:
+`reopenCursor(cur, name, columns)` opens a cursor as `openCursor` does into the
+`Cursor` you hold, closing the one it held. A refusal answers a `SqliteError`
+and leaves `cur` closed. Its success still leaves a 16-byte `Ok()` in your
+arena, as any `Result` whose error is a class does, so the loop itself reopens
+with `reopenCursorCode`, which answers the bare result code as `exec` does and
+allocates nothing:
+
+```ts
+db.beginRead().expect("begin")
+const r = db.reopenCursorCode(cur, "t", "id,name")
+if (r.isErr()) {
+  console.log(db.error(r.error).message)
+}
+```
+
 <!-- nish:ok -->
 ```ts
 import { Cursor, Database, OPEN_CREATE, OPEN_READWRITE, SEEK_GE, SqliteError, openDatabase } from "nish/sqlite";
@@ -476,7 +493,9 @@ export const main = (): i32 => {
   about 77 instructions a row at 1 KB and about 250 at 2.8 KB, while on
   small rows the call costs about what the copy saves, and a record too long
   for its page (an overflow record) is copied either way, so `record` stays
-  the reader for those.
+  the reader for those. When `fn` answers a number or a `boolean`, the call
+  allocates nothing; any other answer (a string, an array, an object) comes
+  back in an `Ok` that stays in your arena, one a call.
 - **Anything that could change what a cursor reads closes it.** That includes
   `exec`, `commit`, `rollback`, stepping a statement that writes, and
   `endRead`. A closed cursor answers `Err(SQLITE_MISUSE)`, and `rowid` and

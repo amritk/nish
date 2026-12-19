@@ -327,6 +327,13 @@ const codeOf = (r: i32): i32 => {
   return m < 2147483647 ? m + 1 : SQLITE_INTERNAL
 }
 
+/**
+ * `cursorHandle`'s answer for a name or column list holding a NUL byte, which
+ * it refuses before the adapter would read the NUL as the string's end. The
+ * least `i32`, which the adapter never answers (`codeOf`).
+ */
+const NUL_REFUSED: i32 = -2147483648
+
 /** A cursor move's answer: 1 on a row, 0 for none, the negated code. */
 const moved = (r: i32): Result<boolean, i32> => {
   if (r < 0) {
@@ -497,29 +504,36 @@ export class Database {
    *   also for a `name` or `columns` holding a NUL byte.
    */
   openCursor(name: string, columns: string): Result<Cursor, SqliteError> {
-    const h = this.cursorHandle(name, columns)
-    if (h.isErr()) {
-      return Err(h.error)
+    const h: i32 = this.cursorHandle(name, columns)
+    if (h < 0) {
+      return Err(this.cursorError(h, name, columns))
     }
-    return Ok(new Cursor(h.value))
+    return Ok(new Cursor(h))
   }
 
-  /** The adapter's cursor on `name`, as `openCursor` opens it, or its refusal. */
-  private cursorHandle(name: string, columns: string): Result<i32, SqliteError> {
+  /**
+   * The adapter's cursor on `name`, as `openCursor` opens it: its handle, 0 or
+   * above, or a negative answer `cursorError` turns into the refusal. A plain
+   * `i32` rather than a `Result`, whose `SqliteError` would make it an arena
+   * object on every call, `reopenCursorCode`'s included.
+   */
+  private cursorHandle(name: string, columns: string): i32 {
     if (name.indexOf("\u0000") >= 0 || columns.indexOf("\u0000") >= 0) {
-      return Err(new SqliteError(SQLITE_MISUSE, "bad parameter or other API misuse"))
+      return NUL_REFUSED
     }
-    const h: i32 = nishsqlite_cursor_open(this.handle, name, columns)
-    if (h < 0) {
-      const code: i32 = codeOf(h)
-      if (code === SQLITE_SCHEMA) {
-        return Err(
-          new SqliteError(code, `no table or index ${name} with columns "${columns}" that a cursor reads`)
-        )
-      }
-      return Err(this.error(code))
+    return nishsqlite_cursor_open(this.handle, name, columns)
+  }
+
+  /** The `SqliteError` for `h`, a negative answer of `cursorHandle` on `name` and `columns`. */
+  private cursorError(h: i32, name: string, columns: string): SqliteError {
+    if (h === NUL_REFUSED) {
+      return new SqliteError(SQLITE_MISUSE, "bad parameter or other API misuse")
     }
-    return Ok(h)
+    const code: i32 = codeOf(h)
+    if (code === SQLITE_SCHEMA) {
+      return new SqliteError(code, `no table or index ${name} with columns "${columns}" that a cursor reads`)
+    }
+    return this.error(code)
   }
 
   /**
@@ -527,8 +541,12 @@ export class Database {
    * the new cursor: the one it held before, open or already ended with its
    * read, is closed first. There is no garbage collector, so a loop that
    * opens the same cursors in every read transaction keeps one `Cursor` each
-   * this way and allocates nothing, where `openCursor`'s new object a time
-   * would stay allocated for good.
+   * this way, where `openCursor`'s new object a time would stay allocated for
+   * good. A success still allocates its `Ok()`, 16 bytes that stay in the
+   * caller's arena, since a `Result` whose error is a class is an arena
+   * object; a loop that never returns, such as a server's, reopens with
+   * `reopenCursorCode`, which allocates nothing. A refusal allocates its
+   * `SqliteError`.
    *
    * @param cur The cursor to reopen.
    * @param name The table or index, as `openCursor` takes it.
@@ -537,21 +555,56 @@ export class Database {
    *   closed.
    */
   reopenCursor(cur: Cursor, name: string, columns: string): Result<void, SqliteError> {
-    // A cursor whose read has ended is gone already, and its close answers
-    // SQLITE_MISUSE: nothing is open to lose either way.
-    // The close's code is the whole failure, and the `SqliteError` below
-    // keeps it as its `code`.
-    const closed = cur.close()
-    const code: i32 = closed.isErr() ? closed.error : SQLITE_OK
-    if (code !== SQLITE_OK && code !== SQLITE_MISUSE) {
+    const code: i32 = this.closeToReopen(cur)
+    if (code !== SQLITE_OK) {
       return Err(this.error(code))
     }
-    const h = this.cursorHandle(name, columns)
-    if (h.isErr()) {
-      return Err(h.error)
+    const h: i32 = this.cursorHandle(name, columns)
+    if (h < 0) {
+      return Err(this.cursorError(h, name, columns))
     }
-    cur.rebind(h.value)
+    cur.rebind(h)
     return Ok()
+  }
+
+  /**
+   * `reopenCursor`, answering the bare result code as `exec` does rather than
+   * a `SqliteError`, so that a call allocates nothing, a refusal included:
+   * the loop a server never leaves reopens its cursors with this.
+   * `error(code)` builds the message for a caller who wants one, though not
+   * the table and columns a refused `reopenCursor` names.
+   *
+   * @param cur The cursor to reopen.
+   * @param name The table or index, as `openCursor` takes it.
+   * @param columns Its columns, as `openCursor` takes them.
+   * @returns `Ok()`, or `Err` with the extended result code of the refusal
+   *   `openCursor` would answer, when `cur` is left closed: `SQLITE_MISUSE`
+   *   outside a read transaction or for a `name` or `columns` holding a NUL
+   *   byte, `SQLITE_SCHEMA` for an object a cursor does not read or other
+   *   columns.
+   */
+  reopenCursorCode(cur: Cursor, name: string, columns: string): Result<void, i32> {
+    const code: i32 = this.closeToReopen(cur)
+    if (code !== SQLITE_OK) {
+      return Err(code)
+    }
+    const h: i32 = this.cursorHandle(name, columns)
+    if (h < 0) {
+      return Err(h === NUL_REFUSED ? SQLITE_MISUSE : codeOf(h))
+    }
+    cur.rebind(h)
+    return Ok()
+  }
+
+  /**
+   * Closes `cur` for a reopen: `SQLITE_OK`, or the code of a close that
+   * failed. A cursor whose read has ended is gone already, and its close
+   * answers `SQLITE_MISUSE`: nothing is open to lose either way.
+   */
+  private closeToReopen(cur: Cursor): i32 {
+    const closed = cur.close()
+    const code: i32 = closed.isErr() ? closed.error : SQLITE_OK
+    return code === SQLITE_MISUSE ? SQLITE_OK : code
   }
 
   /**
@@ -1205,7 +1258,9 @@ export class Cursor {
    * so nothing can move the cursor or end its read under the view, and the
    * view is emptied when `fn` returns. The checker keeps the view inside the
    * call: `fn` may index it, read its length and pass it to a parameter that
-   * is itself only read, never keep it.
+   * is itself only read, never keep it. A call whose `fn` answers a number or
+   * a `boolean` allocates nothing; any other answer (a string, an array, an
+   * object) travels in an `Ok` that stays in the caller's arena, one a call.
    *
    * @param fn Reads the record; its answer is `withRecord`'s.
    * @returns `Ok` with what `fn` answered, or `Err` with the code, `fn` not

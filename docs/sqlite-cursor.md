@@ -30,6 +30,7 @@ db.beginRead(): Result<void, i32>     // BEGIN, then start the main database's r
 db.endRead(): Result<void, i32>       // close every cursor on the connection, then COMMIT
 db.openCursor(name: string, columns: string): Result<Cursor, SqliteError>
 db.reopenCursor(cur: Cursor, name: string, columns: string): Result<void, SqliteError>
+db.reopenCursorCode(cur: Cursor, name: string, columns: string): Result<void, i32>  // the bare code; allocates nothing
 //   db.openCursor("posts", "id,user_id,body,created_at")
 //   db.openCursor("posts_created_at_id_idx", "created_at DESC,id DESC,rowid")
 
@@ -200,7 +201,12 @@ class RowRecord {                     // a record `record` copied, decoded
   (one already ended with its read is fine). Nish has no garbage collector, so
   a server that opens its cursors in every read transaction keeps one object
   for each this way, where a new `Cursor` a transaction would stay allocated.
-  A refused open leaves `cur` closed, and its calls answer `MISUSE`.
+  A success leaves its 16-byte `Ok()` in the caller's arena, since a `Result`
+  whose error is a class is an arena object; `reopenCursorCode` answers the
+  bare code instead and allocates nothing, so the arena does not grow however
+  many reads reopen (`tests/link/std_sqlite_cursor_record`, "and the arena
+  does not grow"). A refused open allocates `reopenCursor`'s `SqliteError` and
+  leaves `cur` closed, and its calls answer `MISUSE`.
 - A cursor call on a closed, stale or invalidated cursor answers `MISUSE`
   (`Err(SQLITE_MISUSE)`, or 0 from `rowid` and `columnI64`). So does `next` or
   `previous` when the cursor has no current row, and a column read then.
