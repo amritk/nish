@@ -32592,6 +32592,13 @@ const DECLARED = [
     changelog: "one instantiation per reference set",
     why: "a function reference passed to a function-typed parameter instantiates the callee once per reference set as <callee>$fn.ref.<n>, taking the set's dispatcher value as a parameter, where the reference instantiated it once per call site through a forwarding arrow",
   })),
+  // #3362 (WP51): a field or element holding a function reference is passed for a function parameter, read once at its place among the arguments.
+  ...["tests/cases/fnref_arg_field.ts", "tests/cases/fnref_arg_element.ts"].map((program) => ({
+    program,
+    file: "exit",
+    changelog: "pass a field or element reference argument",
+    why: "a case new in this change: it passes a field or an array element holding a function reference for a function parameter, which the reference refuses as read again at each call (NL2759)",
+  })),
   // #2412 (WP93 S3): --emit-dts and --emit-napi refuse a function-typed field only in a class a host-visible signature reaches.
   ...["tests/link/fnref_sidecar_emit_dts/main.ts", "tests/link/fnref_sidecar_emit_napi/main.ts"].map((program) => ({
     program,

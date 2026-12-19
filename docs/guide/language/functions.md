@@ -218,9 +218,8 @@ returned, as a [function reference](function-references.md). When a function
 only needs to call the one it is given, give it a **parameter of function
 type** written out in its parameter list instead, and pass it a named
 top-level function, an arrow written right at the call, or a variable that
-holds a [function reference](function-references.md#as-a-function-argument).
-A field or element is refused (`NL2759`): read it into a `const` first, as in
-`const op = ops[0]`, and pass the `const`:
+holds a [function reference](function-references.md#as-a-function-argument),
+in a variable, a field or an array element, such as `ops[0]`:
 
 <!-- nish:ok -->
 ```ts

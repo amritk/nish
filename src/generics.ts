@@ -2344,10 +2344,10 @@ const resolveFunctionArgument = (
     return liftArrowArgument(ctx, call, template, index, written, names, bindings, scope)
   }
   const lead = `${argumentLead(call, template.sourceName, index)} must be the name of a top-level function or an arrow written at the call, because \`${param.children[0].text}\` is a function parameter, resolved at compile time`
-  // WP51 (#3361): a reference held in a local is passed as its tag, and the
-  // template is instantiated once per set of the reference's place, calling
-  // it through that set's dispatcher. A field or element is refused: the
-  // call would read it again where JavaScript reads it once.
+  // WP51 (#3361): a reference held in a local, a field or an element is
+  // passed as its tag, read once at its place among the arguments as
+  // JavaScript reads it (#3362), and the template is instantiated once per
+  // set of the slot's place, calling it through that set's dispatcher.
   let inLocal: Local | null = null
   if (written.kind === NodeKind.Ident) {
     inLocal = scope.lookup(written.text)
@@ -2366,17 +2366,6 @@ const resolveFunctionArgument = (
     if (!runsAtCall && ctx.table.isFnRef(ctx.table.stripNull(type))) {
       return referenceArgument(ctx, call, template, index, arg, written, type, names, bindings, scope)
     }
-    if (inLocal === null && ctx.table.isFnRef(ctx.table.stripNull(type))) {
-      // A field or element passed here would be read again at each call
-      // the callee makes, where JavaScript reads it once at the call, so a
-      // callee that stores into that place would see the change.
-      refuseOnce(
-        ctx,
-        arg,
-        `\`${ctx.source.text.slice(written.start, written.end)}\` is read again at each call \`${calleeSpelling(call, template)}\` makes, where JavaScript reads it once at the call: read it into a \`const\` first and pass the \`const\``
-      )
-      return null
-    }
     if (ctx.table.isFnRef(type)) {
       return referenceArgument(ctx, call, template, index, arg, written, type, names, bindings, scope)
     }
@@ -2386,6 +2375,16 @@ const resolveFunctionArgument = (
         ctx,
         arg,
         `\`${written.text}\` may be \`null\`, and \`${calleeSpelling(call, template)}\` calls it: pass it once a test such as \`${written.text} !== null\` has narrowed it`
+      )
+      return null
+    }
+    if (ctx.table.isFnRef(ctx.table.stripNull(type))) {
+      // A test narrows a variable, not a field or an element, so a nullable
+      // one is narrowed through a `const` that holds it.
+      refuseOnce(
+        ctx,
+        arg,
+        `\`${ctx.source.text.slice(written.start, written.end)}\` may be \`null\`, and \`${calleeSpelling(call, template)}\` calls it: pass it once a test such as \`f !== null\` has narrowed it, after \`const f = ${ctx.source.text.slice(written.start, written.end)}\``
       )
       return null
     }
@@ -2518,13 +2517,12 @@ const laterArgumentAssigns = (call: Node, arg: Node, name: string): boolean => {
 }
 
 /**
- * WP51 stage 2: the reference `written` (a local of reference type `type`) given for the function parameter at `index`,
- * rewritten in the call into the arrow `($a0, ...) => written($a0, ...)` and
- * lifted as an arrow written there is. The arrow captures the local by value
- * at the call; a field or element is refused before this, since the arrow
- * would read it again at each call the callee makes. Each call through
- * the reference is a call through a reference, resolved over its place's set
- * like any other (`src/fnref-places.ts`). A form that runs its function away
+ * WP51 stage 2: the reference `written` (a local, field or element of
+ * reference type `type`) given for the function parameter at `index`, passed
+ * as a value: the call reads it once, at its place among the arguments, and
+ * the instance takes it in a reference slot (`referenceStandIn`, #3361). Each
+ * call through the slot is a call through a reference, resolved over its
+ * place's set like any other (`src/fnref-places.ts`). A form that runs its function away
  * from the call — on another thread, in a task, a region or over a secret —
  * takes no reference: its arrow captures by its own rules, and a reference
  * call is no part of them (NL2734).
