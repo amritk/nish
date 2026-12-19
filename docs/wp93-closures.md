@@ -389,3 +389,32 @@ value, so tag 0 still means null.
 The width is per reference type, not per place: a value moves between a
 local, a field, an element and a `Map` value of one type with no repacking,
 and the per-place sets still decide which arms each dispatcher has.
+
+### What a closure may not reach
+
+A closure's captures ride in its reference, so every rule that follows a
+pointer into a place must see through a closure to them, and every place
+whose reader cannot follow them refuses a closure type:
+
+| Place | Code | Case |
+| --- | --- | --- |
+| compared with `===` / `!==` | NL2887 | `tests/link/closure_reject_compare` |
+| printed or interpolated | NL2737 | `tests/link/closure_reject_print` |
+| a `Map` key | NL2353 | `tests/link/closure_reject_map_key` |
+| sent on a `Channel` | NL2475 | `tests/link/closure_reject_channel` |
+| a C ABI signature | NL2881 | `tests/link/closure_reject_c_abi` |
+| reachable by a wasm32 host | NL2733 | `tests/link/closure_reject_host` |
+| a `spawn` task's argument | NL2893 | `tests/link/closure_reject_spawn` |
+
+### Lifetimes
+
+A captured value is copied into the reference, and the reference may be
+stored or returned anywhere, so a captured local escapes its frame
+(`src/escape.ts`: `tests/cases/closure_escape`, which reads a stack slot
+after `smash` reuses it when the escape is dropped). The facts walk marks a
+captured parameter as escaping (`src/attributes.ts`), so a caller's `using
+arena()` block refuses a value it hands to a function that returns a closure
+over it (`tests/cases/reject_closure_arena_outer_local`). The region rule
+needed no new branch: a closure's origin is unknown, and a function
+reference is not a scalar, so storing one into memory outside the region is
+already refused (`tests/cases/reject_closure_region_keep` pins it).
