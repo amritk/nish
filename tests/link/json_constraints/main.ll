@@ -109,48 +109,70 @@
 @.str.87 = private unnamed_addr constant { i64, [30 x i8] } { i64 29, [30 x i8] c"{\22props\22:{\22a\22:1,\22b\22:2,\22c\22:3}}\00" }, align 8
 @.str.88 = private unnamed_addr constant { i64, [22 x i8] } { i64 21, [22 x i8] c"null skips the checks\00" }, align 8
 @.str.89 = private unnamed_addr constant { i64, [26 x i8] } { i64 25, [26 x i8] c"{\22ids\22:null,\22props\22:null}\00" }, align 8
-@.str.90 = private unnamed_addr constant { i64, [1 x i8] } { i64 0, [1 x i8] c"\00" }, align 8
-@.str.91 = private unnamed_addr constant { i64, [21 x i8] } { i64 20, [21 x i8] c"aaaaaaaaaaaaaaaaaaaa\00" }, align 8
-@.str.92 = private unnamed_addr constant { i64, [23 x i8] } { i64 22, [23 x i8] c"pattern in linear time\00" }, align 8
-@.str.93 = private unnamed_addr constant { i64, [7 x i8] } { i64 6, [7 x i8] c"{\22s\22:\22\00" }, align 8
-@.str.94 = private unnamed_addr constant { i64, [4 x i8] } { i64 3, [4 x i8] c"b\22}\00" }, align 8
-@.str.95 = private unnamed_addr constant { i64, [32 x i8] } { i64 31, [32 x i8] c"pattern in linear time, passing\00" }, align 8
-@.str.96 = private unnamed_addr constant { i64, [3 x i8] } { i64 2, [3 x i8] c"\22}\00" }, align 8
-@.str.97 = private unnamed_addr constant { i64, [14 x i8] } { i64 13, [14 x i8] c"unconstrained\00" }, align 8
-@.str.98 = private unnamed_addr constant { i64, [17 x i8] } { i64 16, [17 x i8] c"{\22a\22:-99,\22s\22:\22\22}\00" }, align 8
-@.str.99 = private unnamed_addr constant { i64, [2 x i8] } { i64 1, [2 x i8] c" \00" }, align 8
-@.str.100 = private unnamed_addr constant { i64, [2 x i8] } { i64 1, [2 x i8] c"a\00" }, align 8
-@.str.101 = private unnamed_addr constant { i64, [2 x i8] } { i64 1, [2 x i8] c"b\00" }, align 8
-@.str.102 = private unnamed_addr constant { i64, [2 x i8] } { i64 1, [2 x i8] c"c\00" }, align 8
-@.str.103 = private unnamed_addr constant { i64, [2 x i8] } { i64 1, [2 x i8] c"d\00" }, align 8
-@.str.104 = private unnamed_addr constant { i64, [2 x i8] } { i64 1, [2 x i8] c"m\00" }, align 8
-@.str.105 = private unnamed_addr constant { i64, [2 x i8] } { i64 1, [2 x i8] c"x\00" }, align 8
-@.str.106 = private unnamed_addr constant { i64, [2 x i8] } { i64 1, [2 x i8] c"y\00" }, align 8
-@.str.107 = private unnamed_addr constant { i64, [2 x i8] } { i64 1, [2 x i8] c"z\00" }, align 8
-@.str.108 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"0.25\00" }, align 8
-@.str.109 = private unnamed_addr constant { i64, [2 x i8] } { i64 1, [2 x i8] c"n\00" }, align 8
-@.str.110 = private unnamed_addr constant { i64, [2 x i8] } { i64 1, [2 x i8] c"0\00" }, align 8
-@.str.111 = private unnamed_addr constant { i64, [25 x i8] } { i64 24, [25 x i8] c"100000000000000000000000\00" }, align 8
-@.str.112 = private unnamed_addr constant { i64, [4 x i8] } { i64 3, [4 x i8] c"0.1\00" }, align 8
-@.str.113 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"name\00" }, align 8
-@.str.114 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"code\00" }, align 8
-@.str.115 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"mail\00" }, align 8
-@.str.116 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"role\00" }, align 8
-@.str.117 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"kind\00" }, align 8
-@.str.118 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"nick\00" }, align 8
-@.str.119 = private unnamed_addr constant { i64, [17 x i8] } { i64 16, [17 x i8] c"^[A-Z]{2}[0-9]+$\00" }, align 8
-@.str.120 = private unnamed_addr constant { i64, [6 x i8] } { i64 5, [6 x i8] c"admin\00" }, align 8
-@.str.121 = private unnamed_addr constant { i64, [6 x i8] } { i64 5, [6 x i8] c"level\00" }, align 8
-@.str.122 = private unnamed_addr constant { i64, [8 x i8] } { i64 7, [8 x i8] c"version\00" }, align 8
-@.str.123 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"tags\00" }, align 8
-@.str.124 = private unnamed_addr constant { i64, [4 x i8] } { i64 3, [4 x i8] c"ids\00" }, align 8
-@.str.125 = private unnamed_addr constant { i64, [4 x i8] } { i64 3, [4 x i8] c"big\00" }, align 8
-@.str.126 = private unnamed_addr constant { i64, [6 x i8] } { i64 5, [6 x i8] c"flags\00" }, align 8
-@.str.127 = private unnamed_addr constant { i64, [6 x i8] } { i64 5, [6 x i8] c"props\00" }, align 8
-@.str.128 = private unnamed_addr constant { i64, [2 x i8] } { i64 1, [2 x i8] c"s\00" }, align 8
-@.str.129 = private unnamed_addr constant { i64, [9 x i8] } { i64 8, [9 x i8] c"^(a|a)*$\00" }, align 8
+@.str.90 = private unnamed_addr constant { i64, [22 x i8] } { i64 21, [22 x i8] c"at the integer bounds\00" }, align 8
+@.str.91 = private unnamed_addr constant { i64, [16 x i8] } { i64 15, [16 x i8] c"{\22a\22:-5,\22m\22:-3}\00" }, align 8
+@.str.92 = private unnamed_addr constant { i64, [4 x i8] } { i64 3, [4 x i8] c" / \00" }, align 8
+@.str.93 = private unnamed_addr constant { i64, [8 x i8] } { i64 7, [8 x i8] c"{\22a\22:5}\00" }, align 8
+@.str.94 = private unnamed_addr constant { i64, [18 x i8] } { i64 17, [18 x i8] c"at the f64 bounds\00" }, align 8
+@.str.95 = private unnamed_addr constant { i64, [10 x i8] } { i64 9, [10 x i8] c"{\22x\22:0.5}\00" }, align 8
+@.str.96 = private unnamed_addr constant { i64, [10 x i8] } { i64 9, [10 x i8] c"{\22x\22:1.5}\00" }, align 8
+@.str.97 = private unnamed_addr constant { i64, [21 x i8] } { i64 20, [21 x i8] c"at the length bounds\00" }, align 8
+@.str.98 = private unnamed_addr constant { i64, [14 x i8] } { i64 13, [14 x i8] c"{\22name\22:\22ab\22}\00" }, align 8
+@.str.99 = private unnamed_addr constant { i64, [16 x i8] } { i64 15, [16 x i8] c"{\22name\22:\22abcd\22}\00" }, align 8
+@.str.100 = private unnamed_addr constant { i64, [24 x i8] } { i64 23, [24 x i8] c"minLength, empty string\00" }, align 8
+@.str.101 = private unnamed_addr constant { i64, [12 x i8] } { i64 11, [12 x i8] c"{\22name\22:\22\22}\00" }, align 8
+@.str.102 = private unnamed_addr constant { i64, [40 x i8] } { i64 39, [40 x i8] c"maxLength, four astral code points pass\00" }, align 8
+@.str.103 = private unnamed_addr constant { i64, [60 x i8] } { i64 59, [60 x i8] c"{\22name\22:\22\5Cud83d\5Cude00\5Cud83d\5Cude00\5Cud83d\5Cude00\5Cud83d\5Cude00\22}\00" }, align 8
+@.str.104 = private unnamed_addr constant { i64, [35 x i8] } { i64 34, [35 x i8] c"maxLength, five astral code points\00" }, align 8
+@.str.105 = private unnamed_addr constant { i64, [72 x i8] } { i64 71, [72 x i8] c"{\22name\22:\22\5Cud83d\5Cude00\5Cud83d\5Cude00\5Cud83d\5Cude00\5Cud83d\5Cude00\5Cud83d\5Cude00\22}\00" }, align 8
+@.str.106 = private unnamed_addr constant { i64, [25 x i8] } { i64 24, [25 x i8] c"uniqueItems, one element\00" }, align 8
+@.str.107 = private unnamed_addr constant { i64, [15 x i8] } { i64 14, [15 x i8] c"{\22tags\22:[\22a\22]}\00" }, align 8
+@.str.108 = private unnamed_addr constant { i64, [37 x i8] } { i64 36, [37 x i8] c"maxItems and uniqueItems both broken\00" }, align 8
+@.str.109 = private unnamed_addr constant { i64, [27 x i8] } { i64 26, [27 x i8] c"{\22tags\22:[\22a\22,\22a\22,\22a\22,\22a\22]}\00" }, align 8
+@.str.110 = private unnamed_addr constant { i64, [39 x i8] } { i64 38, [39 x i8] c"wrong type is not a constraint failure\00" }, align 8
+@.str.111 = private unnamed_addr constant { i64, [10 x i8] } { i64 9, [10 x i8] c"{\22a\22:\22x\22}\00" }, align 8
+@.str.112 = private unnamed_addr constant { i64, [1 x i8] } { i64 0, [1 x i8] c"\00" }, align 8
+@.str.113 = private unnamed_addr constant { i64, [21 x i8] } { i64 20, [21 x i8] c"aaaaaaaaaaaaaaaaaaaa\00" }, align 8
+@.str.114 = private unnamed_addr constant { i64, [23 x i8] } { i64 22, [23 x i8] c"pattern in linear time\00" }, align 8
+@.str.115 = private unnamed_addr constant { i64, [7 x i8] } { i64 6, [7 x i8] c"{\22s\22:\22\00" }, align 8
+@.str.116 = private unnamed_addr constant { i64, [4 x i8] } { i64 3, [4 x i8] c"b\22}\00" }, align 8
+@.str.117 = private unnamed_addr constant { i64, [32 x i8] } { i64 31, [32 x i8] c"pattern in linear time, passing\00" }, align 8
+@.str.118 = private unnamed_addr constant { i64, [3 x i8] } { i64 2, [3 x i8] c"\22}\00" }, align 8
+@.str.119 = private unnamed_addr constant { i64, [14 x i8] } { i64 13, [14 x i8] c"unconstrained\00" }, align 8
+@.str.120 = private unnamed_addr constant { i64, [17 x i8] } { i64 16, [17 x i8] c"{\22a\22:-99,\22s\22:\22\22}\00" }, align 8
+@.str.121 = private unnamed_addr constant { i64, [2 x i8] } { i64 1, [2 x i8] c" \00" }, align 8
+@.str.122 = private unnamed_addr constant { i64, [2 x i8] } { i64 1, [2 x i8] c"a\00" }, align 8
+@.str.123 = private unnamed_addr constant { i64, [2 x i8] } { i64 1, [2 x i8] c"b\00" }, align 8
+@.str.124 = private unnamed_addr constant { i64, [2 x i8] } { i64 1, [2 x i8] c"c\00" }, align 8
+@.str.125 = private unnamed_addr constant { i64, [2 x i8] } { i64 1, [2 x i8] c"d\00" }, align 8
+@.str.126 = private unnamed_addr constant { i64, [2 x i8] } { i64 1, [2 x i8] c"m\00" }, align 8
+@.str.127 = private unnamed_addr constant { i64, [2 x i8] } { i64 1, [2 x i8] c"x\00" }, align 8
+@.str.128 = private unnamed_addr constant { i64, [2 x i8] } { i64 1, [2 x i8] c"y\00" }, align 8
+@.str.129 = private unnamed_addr constant { i64, [2 x i8] } { i64 1, [2 x i8] c"z\00" }, align 8
+@.str.130 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"0.25\00" }, align 8
+@.str.131 = private unnamed_addr constant { i64, [2 x i8] } { i64 1, [2 x i8] c"n\00" }, align 8
+@.str.132 = private unnamed_addr constant { i64, [2 x i8] } { i64 1, [2 x i8] c"0\00" }, align 8
+@.str.133 = private unnamed_addr constant { i64, [25 x i8] } { i64 24, [25 x i8] c"100000000000000000000000\00" }, align 8
+@.str.134 = private unnamed_addr constant { i64, [4 x i8] } { i64 3, [4 x i8] c"0.1\00" }, align 8
+@.str.135 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"name\00" }, align 8
+@.str.136 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"code\00" }, align 8
+@.str.137 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"mail\00" }, align 8
+@.str.138 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"role\00" }, align 8
+@.str.139 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"kind\00" }, align 8
+@.str.140 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"nick\00" }, align 8
+@.str.141 = private unnamed_addr constant { i64, [17 x i8] } { i64 16, [17 x i8] c"^[A-Z]{2}[0-9]+$\00" }, align 8
+@.str.142 = private unnamed_addr constant { i64, [6 x i8] } { i64 5, [6 x i8] c"admin\00" }, align 8
+@.str.143 = private unnamed_addr constant { i64, [6 x i8] } { i64 5, [6 x i8] c"level\00" }, align 8
+@.str.144 = private unnamed_addr constant { i64, [8 x i8] } { i64 7, [8 x i8] c"version\00" }, align 8
+@.str.145 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"tags\00" }, align 8
+@.str.146 = private unnamed_addr constant { i64, [4 x i8] } { i64 3, [4 x i8] c"ids\00" }, align 8
+@.str.147 = private unnamed_addr constant { i64, [4 x i8] } { i64 3, [4 x i8] c"big\00" }, align 8
+@.str.148 = private unnamed_addr constant { i64, [6 x i8] } { i64 5, [6 x i8] c"flags\00" }, align 8
+@.str.149 = private unnamed_addr constant { i64, [6 x i8] } { i64 5, [6 x i8] c"props\00" }, align 8
+@.str.150 = private unnamed_addr constant { i64, [2 x i8] } { i64 1, [2 x i8] c"s\00" }, align 8
+@.str.151 = private unnamed_addr constant { i64, [9 x i8] } { i64 8, [9 x i8] c"^(a|a)*$\00" }, align 8
 @nish_hash_key = external global [2 x i64], align 8
-@.str.130 = private unnamed_addr constant { i64, [40 x i8] } { i64 39, [40 x i8] c"Map: the system's entropy source failed\00" }, align 8
+@.str.152 = private unnamed_addr constant { i64, [40 x i8] } { i64 39, [40 x i8] c"Map: the system's entropy source failed\00" }, align 8
 @llvm.global_ctors = appending global [1 x { i32, void ()*, i8* }] [{ i32, void ()*, i8* } { i32 101, void ()* @nish.hash.seed, i8* null }]
 @nish_arena = external global %struct.nish_arena, align 8
 
@@ -408,7 +430,7 @@ fill:
   %failed = icmp ne i32 %got, 0
   br i1 %failed, label %fail, label %mark
 fail:
-  call void @nish_panic(i8* bitcast ({ i64, [40 x i8] }* @.str.130 to i8*))
+  call void @nish_panic(i8* bitcast ({ i64, [40 x i8] }* @.str.152 to i8*))
   unreachable
 mark:
   %w = load i64, i64* getelementptr inbounds ([2 x i64], [2 x i64]* @nish_hash_key, i64 0, i64 0), align 8
@@ -546,6 +568,11 @@ entry:
   %Levels.obj = alloca %struct.Levels, align 8
   %Levels.obj.1 = alloca %struct.Levels, align 8
   %Levels.obj.2 = alloca %struct.Levels, align 8
+  %Ints.obj.11 = alloca %struct.Ints, align 8
+  %Ints.obj.12 = alloca %struct.Ints, align 8
+  %Floats.obj.6 = alloca %struct.Floats, align 8
+  %Floats.obj.7 = alloca %struct.Floats, align 8
+  %Ints.obj.13 = alloca %struct.Ints, align 8
   %evil.addr = alloca i8*, align 8
   %i.addr = alloca i32, align 4
   %arena.mark = call i64 @nish_arena_mark()
@@ -945,54 +972,199 @@ entry:
   call void @Lists.constructor(%struct.Lists* %211)
   %212 = call i8* @decode$$Lists(i8* bitcast ({ i64, [26 x i8] }* @.str.89 to i8*), %struct.Lists* %211)
   call void @show(i8* bitcast ({ i64, [22 x i8] }* @.str.88 to i8*), i8* %212)
-  store i8* bitcast ({ i64, [1 x i8] }* @.str.90 to i8*), i8** %evil.addr, align 8
+  %213 = getelementptr inbounds %struct.Ints, %struct.Ints* %Ints.obj.11, i32 0, i32 0
+  store i32 0, i32* %213, align 4, !tbaa !18
+  %214 = getelementptr inbounds %struct.Ints, %struct.Ints* %Ints.obj.11, i32 0, i32 1
+  store i32 2, i32* %214, align 4, !tbaa !19
+  %215 = getelementptr inbounds %struct.Ints, %struct.Ints* %Ints.obj.11, i32 0, i32 2
+  store i64 0, i64* %215, align 8, !tbaa !20
+  %216 = getelementptr inbounds %struct.Ints, %struct.Ints* %Ints.obj.11, i32 0, i32 3
+  store i64 0, i64* %216, align 8, !tbaa !21
+  %217 = getelementptr inbounds %struct.Ints, %struct.Ints* %Ints.obj.11, i32 0, i32 4
+  store i32 0, i32* %217, align 4, !tbaa !22
+  %218 = call i8* @decode$$Ints(i8* bitcast ({ i64, [16 x i8] }* @.str.91 to i8*), %struct.Ints* %Ints.obj.11)
+  %219 = call i8* @nish_str_concat(i8* %218, i8* bitcast ({ i64, [4 x i8] }* @.str.92 to i8*))
+  %220 = getelementptr inbounds %struct.Ints, %struct.Ints* %Ints.obj.12, i32 0, i32 0
+  store i32 0, i32* %220, align 4, !tbaa !18
+  %221 = getelementptr inbounds %struct.Ints, %struct.Ints* %Ints.obj.12, i32 0, i32 1
+  store i32 2, i32* %221, align 4, !tbaa !19
+  %222 = getelementptr inbounds %struct.Ints, %struct.Ints* %Ints.obj.12, i32 0, i32 2
+  store i64 0, i64* %222, align 8, !tbaa !20
+  %223 = getelementptr inbounds %struct.Ints, %struct.Ints* %Ints.obj.12, i32 0, i32 3
+  store i64 0, i64* %223, align 8, !tbaa !21
+  %224 = getelementptr inbounds %struct.Ints, %struct.Ints* %Ints.obj.12, i32 0, i32 4
+  store i32 0, i32* %224, align 4, !tbaa !22
+  %225 = call i8* @decode$$Ints(i8* bitcast ({ i64, [8 x i8] }* @.str.93 to i8*), %struct.Ints* %Ints.obj.12)
+  %226 = call i8* @nish_str_concat(i8* %219, i8* %225)
+  call void @show(i8* bitcast ({ i64, [22 x i8] }* @.str.90 to i8*), i8* %226)
+  %227 = getelementptr inbounds %struct.Floats, %struct.Floats* %Floats.obj.6, i32 0, i32 0
+  store double 0x3FF0000000000000, double* %227, align 8, !tbaa !25
+  %228 = getelementptr inbounds %struct.Floats, %struct.Floats* %Floats.obj.6, i32 0, i32 1
+  store double 0x0000000000000000, double* %228, align 8, !tbaa !26
+  %229 = getelementptr inbounds %struct.Floats, %struct.Floats* %Floats.obj.6, i32 0, i32 2
+  store double 0x0000000000000000, double* %229, align 8, !tbaa !27
+  %230 = call i8* @decode$$Floats(i8* bitcast ({ i64, [10 x i8] }* @.str.95 to i8*), %struct.Floats* %Floats.obj.6)
+  %231 = call i8* @nish_str_concat(i8* %230, i8* bitcast ({ i64, [4 x i8] }* @.str.92 to i8*))
+  %232 = getelementptr inbounds %struct.Floats, %struct.Floats* %Floats.obj.7, i32 0, i32 0
+  store double 0x3FF0000000000000, double* %232, align 8, !tbaa !25
+  %233 = getelementptr inbounds %struct.Floats, %struct.Floats* %Floats.obj.7, i32 0, i32 1
+  store double 0x0000000000000000, double* %233, align 8, !tbaa !26
+  %234 = getelementptr inbounds %struct.Floats, %struct.Floats* %Floats.obj.7, i32 0, i32 2
+  store double 0x0000000000000000, double* %234, align 8, !tbaa !27
+  %235 = call i8* @decode$$Floats(i8* bitcast ({ i64, [10 x i8] }* @.str.96 to i8*), %struct.Floats* %Floats.obj.7)
+  %236 = call i8* @nish_str_concat(i8* %231, i8* %235)
+  call void @show(i8* bitcast ({ i64, [18 x i8] }* @.str.94 to i8*), i8* %236)
+  %237 = call i8* @nish_alloc_struct(i64 48)
+  %238 = bitcast i8* %237 to %struct.Names*
+  %239 = getelementptr inbounds %struct.Names, %struct.Names* %238, i32 0, i32 0
+  store i8* bitcast ({ i64, [3 x i8] }* @.str.45 to i8*), i8** %239, align 8, !tbaa !30
+  %240 = getelementptr inbounds %struct.Names, %struct.Names* %238, i32 0, i32 1
+  store i8* bitcast ({ i64, [4 x i8] }* @.str.46 to i8*), i8** %240, align 8, !tbaa !31
+  %241 = getelementptr inbounds %struct.Names, %struct.Names* %238, i32 0, i32 2
+  store i8* bitcast ({ i64, [6 x i8] }* @.str.47 to i8*), i8** %241, align 8, !tbaa !32
+  %242 = getelementptr inbounds %struct.Names, %struct.Names* %238, i32 0, i32 3
+  store i8* bitcast ({ i64, [7 x i8] }* @.str.48 to i8*), i8** %242, align 8, !tbaa !33
+  %243 = getelementptr inbounds %struct.Names, %struct.Names* %238, i32 0, i32 4
+  store i8* bitcast ({ i64, [5 x i8] }* @.str.49 to i8*), i8** %243, align 8, !tbaa !34
+  %244 = getelementptr inbounds %struct.Names, %struct.Names* %238, i32 0, i32 5
+  store i8* null, i8** %244, align 8, !tbaa !35
+  %245 = call i8* @decode$$Names(i8* bitcast ({ i64, [14 x i8] }* @.str.98 to i8*), %struct.Names* %238)
+  %246 = call i8* @nish_str_concat(i8* %245, i8* bitcast ({ i64, [4 x i8] }* @.str.92 to i8*))
+  %247 = call i8* @nish_alloc_struct(i64 48)
+  %248 = bitcast i8* %247 to %struct.Names*
+  %249 = getelementptr inbounds %struct.Names, %struct.Names* %248, i32 0, i32 0
+  store i8* bitcast ({ i64, [3 x i8] }* @.str.45 to i8*), i8** %249, align 8, !tbaa !30
+  %250 = getelementptr inbounds %struct.Names, %struct.Names* %248, i32 0, i32 1
+  store i8* bitcast ({ i64, [4 x i8] }* @.str.46 to i8*), i8** %250, align 8, !tbaa !31
+  %251 = getelementptr inbounds %struct.Names, %struct.Names* %248, i32 0, i32 2
+  store i8* bitcast ({ i64, [6 x i8] }* @.str.47 to i8*), i8** %251, align 8, !tbaa !32
+  %252 = getelementptr inbounds %struct.Names, %struct.Names* %248, i32 0, i32 3
+  store i8* bitcast ({ i64, [7 x i8] }* @.str.48 to i8*), i8** %252, align 8, !tbaa !33
+  %253 = getelementptr inbounds %struct.Names, %struct.Names* %248, i32 0, i32 4
+  store i8* bitcast ({ i64, [5 x i8] }* @.str.49 to i8*), i8** %253, align 8, !tbaa !34
+  %254 = getelementptr inbounds %struct.Names, %struct.Names* %248, i32 0, i32 5
+  store i8* null, i8** %254, align 8, !tbaa !35
+  %255 = call i8* @decode$$Names(i8* bitcast ({ i64, [16 x i8] }* @.str.99 to i8*), %struct.Names* %248)
+  %256 = call i8* @nish_str_concat(i8* %246, i8* %255)
+  call void @show(i8* bitcast ({ i64, [21 x i8] }* @.str.97 to i8*), i8* %256)
+  %257 = call i8* @nish_alloc_struct(i64 48)
+  %258 = bitcast i8* %257 to %struct.Names*
+  %259 = getelementptr inbounds %struct.Names, %struct.Names* %258, i32 0, i32 0
+  store i8* bitcast ({ i64, [3 x i8] }* @.str.45 to i8*), i8** %259, align 8, !tbaa !30
+  %260 = getelementptr inbounds %struct.Names, %struct.Names* %258, i32 0, i32 1
+  store i8* bitcast ({ i64, [4 x i8] }* @.str.46 to i8*), i8** %260, align 8, !tbaa !31
+  %261 = getelementptr inbounds %struct.Names, %struct.Names* %258, i32 0, i32 2
+  store i8* bitcast ({ i64, [6 x i8] }* @.str.47 to i8*), i8** %261, align 8, !tbaa !32
+  %262 = getelementptr inbounds %struct.Names, %struct.Names* %258, i32 0, i32 3
+  store i8* bitcast ({ i64, [7 x i8] }* @.str.48 to i8*), i8** %262, align 8, !tbaa !33
+  %263 = getelementptr inbounds %struct.Names, %struct.Names* %258, i32 0, i32 4
+  store i8* bitcast ({ i64, [5 x i8] }* @.str.49 to i8*), i8** %263, align 8, !tbaa !34
+  %264 = getelementptr inbounds %struct.Names, %struct.Names* %258, i32 0, i32 5
+  store i8* null, i8** %264, align 8, !tbaa !35
+  %265 = call i8* @decode$$Names(i8* bitcast ({ i64, [12 x i8] }* @.str.101 to i8*), %struct.Names* %258)
+  call void @show(i8* bitcast ({ i64, [24 x i8] }* @.str.100 to i8*), i8* %265)
+  %266 = call i8* @nish_alloc_struct(i64 48)
+  %267 = bitcast i8* %266 to %struct.Names*
+  %268 = getelementptr inbounds %struct.Names, %struct.Names* %267, i32 0, i32 0
+  store i8* bitcast ({ i64, [3 x i8] }* @.str.45 to i8*), i8** %268, align 8, !tbaa !30
+  %269 = getelementptr inbounds %struct.Names, %struct.Names* %267, i32 0, i32 1
+  store i8* bitcast ({ i64, [4 x i8] }* @.str.46 to i8*), i8** %269, align 8, !tbaa !31
+  %270 = getelementptr inbounds %struct.Names, %struct.Names* %267, i32 0, i32 2
+  store i8* bitcast ({ i64, [6 x i8] }* @.str.47 to i8*), i8** %270, align 8, !tbaa !32
+  %271 = getelementptr inbounds %struct.Names, %struct.Names* %267, i32 0, i32 3
+  store i8* bitcast ({ i64, [7 x i8] }* @.str.48 to i8*), i8** %271, align 8, !tbaa !33
+  %272 = getelementptr inbounds %struct.Names, %struct.Names* %267, i32 0, i32 4
+  store i8* bitcast ({ i64, [5 x i8] }* @.str.49 to i8*), i8** %272, align 8, !tbaa !34
+  %273 = getelementptr inbounds %struct.Names, %struct.Names* %267, i32 0, i32 5
+  store i8* null, i8** %273, align 8, !tbaa !35
+  %274 = call i8* @decode$$Names(i8* bitcast ({ i64, [60 x i8] }* @.str.103 to i8*), %struct.Names* %267)
+  call void @show(i8* bitcast ({ i64, [40 x i8] }* @.str.102 to i8*), i8* %274)
+  %275 = call i8* @nish_alloc_struct(i64 48)
+  %276 = bitcast i8* %275 to %struct.Names*
+  %277 = getelementptr inbounds %struct.Names, %struct.Names* %276, i32 0, i32 0
+  store i8* bitcast ({ i64, [3 x i8] }* @.str.45 to i8*), i8** %277, align 8, !tbaa !30
+  %278 = getelementptr inbounds %struct.Names, %struct.Names* %276, i32 0, i32 1
+  store i8* bitcast ({ i64, [4 x i8] }* @.str.46 to i8*), i8** %278, align 8, !tbaa !31
+  %279 = getelementptr inbounds %struct.Names, %struct.Names* %276, i32 0, i32 2
+  store i8* bitcast ({ i64, [6 x i8] }* @.str.47 to i8*), i8** %279, align 8, !tbaa !32
+  %280 = getelementptr inbounds %struct.Names, %struct.Names* %276, i32 0, i32 3
+  store i8* bitcast ({ i64, [7 x i8] }* @.str.48 to i8*), i8** %280, align 8, !tbaa !33
+  %281 = getelementptr inbounds %struct.Names, %struct.Names* %276, i32 0, i32 4
+  store i8* bitcast ({ i64, [5 x i8] }* @.str.49 to i8*), i8** %281, align 8, !tbaa !34
+  %282 = getelementptr inbounds %struct.Names, %struct.Names* %276, i32 0, i32 5
+  store i8* null, i8** %282, align 8, !tbaa !35
+  %283 = call i8* @decode$$Names(i8* bitcast ({ i64, [72 x i8] }* @.str.105 to i8*), %struct.Names* %276)
+  call void @show(i8* bitcast ({ i64, [35 x i8] }* @.str.104 to i8*), i8* %283)
+  %284 = call i8* @nish_alloc_struct(i64 40)
+  %285 = bitcast i8* %284 to %struct.Lists*
+  call void @Lists.constructor(%struct.Lists* %285)
+  %286 = call i8* @decode$$Lists(i8* bitcast ({ i64, [15 x i8] }* @.str.107 to i8*), %struct.Lists* %285)
+  call void @show(i8* bitcast ({ i64, [25 x i8] }* @.str.106 to i8*), i8* %286)
+  %287 = call i8* @nish_alloc_struct(i64 40)
+  %288 = bitcast i8* %287 to %struct.Lists*
+  call void @Lists.constructor(%struct.Lists* %288)
+  %289 = call i8* @decode$$Lists(i8* bitcast ({ i64, [27 x i8] }* @.str.109 to i8*), %struct.Lists* %288)
+  call void @show(i8* bitcast ({ i64, [37 x i8] }* @.str.108 to i8*), i8* %289)
+  %290 = getelementptr inbounds %struct.Ints, %struct.Ints* %Ints.obj.13, i32 0, i32 0
+  store i32 0, i32* %290, align 4, !tbaa !18
+  %291 = getelementptr inbounds %struct.Ints, %struct.Ints* %Ints.obj.13, i32 0, i32 1
+  store i32 2, i32* %291, align 4, !tbaa !19
+  %292 = getelementptr inbounds %struct.Ints, %struct.Ints* %Ints.obj.13, i32 0, i32 2
+  store i64 0, i64* %292, align 8, !tbaa !20
+  %293 = getelementptr inbounds %struct.Ints, %struct.Ints* %Ints.obj.13, i32 0, i32 3
+  store i64 0, i64* %293, align 8, !tbaa !21
+  %294 = getelementptr inbounds %struct.Ints, %struct.Ints* %Ints.obj.13, i32 0, i32 4
+  store i32 0, i32* %294, align 4, !tbaa !22
+  %295 = call i8* @decode$$Ints(i8* bitcast ({ i64, [10 x i8] }* @.str.111 to i8*), %struct.Ints* %Ints.obj.13)
+  call void @show(i8* bitcast ({ i64, [39 x i8] }* @.str.110 to i8*), i8* %295)
+  store i8* bitcast ({ i64, [1 x i8] }* @.str.112 to i8*), i8** %evil.addr, align 8
   store i32 0, i32* %i.addr, align 4
   br label %for.cond
 
 for.cond:
-  %213 = load i32, i32* %i.addr, align 4
-  %214 = icmp slt i32 %213, 1000
-  br i1 %214, label %for.body, label %for.end
+  %296 = load i32, i32* %i.addr, align 4
+  %297 = icmp slt i32 %296, 1000
+  br i1 %297, label %for.body, label %for.end
 
 for.body:
-  %215 = load i8*, i8** %evil.addr, align 8
-  %216 = call i8* @nish_str_concat(i8* %215, i8* bitcast ({ i64, [21 x i8] }* @.str.91 to i8*))
-  store i8* %216, i8** %evil.addr, align 8
+  %298 = load i8*, i8** %evil.addr, align 8
+  %299 = call i8* @nish_str_concat(i8* %298, i8* bitcast ({ i64, [21 x i8] }* @.str.113 to i8*))
+  store i8* %299, i8** %evil.addr, align 8
   br label %for.inc
 
 for.inc:
-  %217 = load i32, i32* %i.addr, align 4
-  %218 = add nsw i32 %217, 1
-  store i32 %218, i32* %i.addr, align 4
+  %300 = load i32, i32* %i.addr, align 4
+  %301 = add nsw i32 %300, 1
+  store i32 %301, i32* %i.addr, align 4
   br label %for.cond
 
 for.end:
-  %219 = load i8*, i8** %evil.addr, align 8
-  %220 = call i8* @nish_str_concat(i8* bitcast ({ i64, [7 x i8] }* @.str.93 to i8*), i8* %219)
-  %221 = call i8* @nish_str_concat(i8* %220, i8* bitcast ({ i64, [4 x i8] }* @.str.94 to i8*))
-  %222 = call i8* @nish_alloc_struct(i64 8)
-  %223 = bitcast i8* %222 to %struct.Evil*
-  %224 = getelementptr inbounds %struct.Evil, %struct.Evil* %223, i32 0, i32 0
-  store i8* bitcast ({ i64, [1 x i8] }* @.str.90 to i8*), i8** %224, align 8, !tbaa !40
-  %225 = call i8* @decode$$Evil(i8* %221, %struct.Evil* %223)
-  call void @show(i8* bitcast ({ i64, [23 x i8] }* @.str.92 to i8*), i8* %225)
-  %226 = load i8*, i8** %evil.addr, align 8
-  %227 = call i8* @nish_str_concat(i8* bitcast ({ i64, [7 x i8] }* @.str.93 to i8*), i8* %226)
-  %228 = call i8* @nish_str_concat(i8* %227, i8* bitcast ({ i64, [3 x i8] }* @.str.96 to i8*))
-  %229 = call i8* @nish_alloc_struct(i64 8)
-  %230 = bitcast i8* %229 to %struct.Evil*
-  %231 = getelementptr inbounds %struct.Evil, %struct.Evil* %230, i32 0, i32 0
-  store i8* bitcast ({ i64, [1 x i8] }* @.str.90 to i8*), i8** %231, align 8, !tbaa !40
-  %232 = call i8* @decode$$Evil(i8* %228, %struct.Evil* %230)
-  call void @show(i8* bitcast ({ i64, [32 x i8] }* @.str.95 to i8*), i8* %232)
-  %233 = call i8* @nish_alloc_struct(i64 16)
-  %234 = bitcast i8* %233 to %struct.Plain*
-  %235 = getelementptr inbounds %struct.Plain, %struct.Plain* %234, i32 0, i32 0
-  store i32 0, i32* %235, align 4, !tbaa !42
-  %236 = getelementptr inbounds %struct.Plain, %struct.Plain* %234, i32 0, i32 1
-  store i8* bitcast ({ i64, [1 x i8] }* @.str.90 to i8*), i8** %236, align 8, !tbaa !43
-  %237 = call i8* @decode$$Plain(i8* bitcast ({ i64, [17 x i8] }* @.str.98 to i8*), %struct.Plain* %234)
-  call void @show(i8* bitcast ({ i64, [14 x i8] }* @.str.97 to i8*), i8* %237)
+  %302 = load i8*, i8** %evil.addr, align 8
+  %303 = call i8* @nish_str_concat(i8* bitcast ({ i64, [7 x i8] }* @.str.115 to i8*), i8* %302)
+  %304 = call i8* @nish_str_concat(i8* %303, i8* bitcast ({ i64, [4 x i8] }* @.str.116 to i8*))
+  %305 = call i8* @nish_alloc_struct(i64 8)
+  %306 = bitcast i8* %305 to %struct.Evil*
+  %307 = getelementptr inbounds %struct.Evil, %struct.Evil* %306, i32 0, i32 0
+  store i8* bitcast ({ i64, [1 x i8] }* @.str.112 to i8*), i8** %307, align 8, !tbaa !40
+  %308 = call i8* @decode$$Evil(i8* %304, %struct.Evil* %306)
+  call void @show(i8* bitcast ({ i64, [23 x i8] }* @.str.114 to i8*), i8* %308)
+  %309 = load i8*, i8** %evil.addr, align 8
+  %310 = call i8* @nish_str_concat(i8* bitcast ({ i64, [7 x i8] }* @.str.115 to i8*), i8* %309)
+  %311 = call i8* @nish_str_concat(i8* %310, i8* bitcast ({ i64, [3 x i8] }* @.str.118 to i8*))
+  %312 = call i8* @nish_alloc_struct(i64 8)
+  %313 = bitcast i8* %312 to %struct.Evil*
+  %314 = getelementptr inbounds %struct.Evil, %struct.Evil* %313, i32 0, i32 0
+  store i8* bitcast ({ i64, [1 x i8] }* @.str.112 to i8*), i8** %314, align 8, !tbaa !40
+  %315 = call i8* @decode$$Evil(i8* %311, %struct.Evil* %313)
+  call void @show(i8* bitcast ({ i64, [32 x i8] }* @.str.117 to i8*), i8* %315)
+  %316 = call i8* @nish_alloc_struct(i64 16)
+  %317 = bitcast i8* %316 to %struct.Plain*
+  %318 = getelementptr inbounds %struct.Plain, %struct.Plain* %317, i32 0, i32 0
+  store i32 0, i32* %318, align 4, !tbaa !42
+  %319 = getelementptr inbounds %struct.Plain, %struct.Plain* %317, i32 0, i32 1
+  store i8* bitcast ({ i64, [1 x i8] }* @.str.112 to i8*), i8** %319, align 8, !tbaa !43
+  %320 = call i8* @decode$$Plain(i8* bitcast ({ i64, [17 x i8] }* @.str.120 to i8*), %struct.Plain* %317)
+  call void @show(i8* bitcast ({ i64, [14 x i8] }* @.str.119 to i8*), i8* %320)
   call void @nish_arena_release(i64 %arena.mark)
   ret i32 0
 }
@@ -1020,13 +1192,13 @@ entry:
   %9 = getelementptr inbounds %struct.JsonDecoder, %struct.JsonDecoder* %8, i32 0, i32 1
   %10 = load i32, i32* %9, align 4, !tbaa !46
   %11 = call i8* @nish_str_from_i32(i32 %10)
-  %12 = call i8* @nish_str_concat(i8* %11, i8* bitcast ({ i64, [2 x i8] }* @.str.99 to i8*))
+  %12 = call i8* @nish_str_concat(i8* %11, i8* bitcast ({ i64, [2 x i8] }* @.str.121 to i8*))
   %13 = load %struct.JsonDecoder*, %struct.JsonDecoder** %d.addr, align 8
   %14 = getelementptr inbounds %struct.JsonDecoder, %struct.JsonDecoder* %13, i32 0, i32 2
   %15 = load i32, i32* %14, align 4, !tbaa !47
   %16 = call i8* @nish_str_from_i32(i32 %15)
   %17 = call i8* @nish_str_concat(i8* %12, i8* %16)
-  %18 = call i8* @nish_str_concat(i8* %17, i8* bitcast ({ i64, [2 x i8] }* @.str.99 to i8*))
+  %18 = call i8* @nish_str_concat(i8* %17, i8* bitcast ({ i64, [2 x i8] }* @.str.121 to i8*))
   %19 = load %struct.JsonDecoder*, %struct.JsonDecoder** %d.addr, align 8
   %20 = getelementptr inbounds %struct.JsonDecoder, %struct.JsonDecoder* %19, i32 0, i32 7
   %21 = load i32, i32* %20, align 4, !tbaa !48
@@ -1058,13 +1230,13 @@ entry:
   %9 = getelementptr inbounds %struct.JsonDecoder, %struct.JsonDecoder* %8, i32 0, i32 1
   %10 = load i32, i32* %9, align 4, !tbaa !46
   %11 = call i8* @nish_str_from_i32(i32 %10)
-  %12 = call i8* @nish_str_concat(i8* %11, i8* bitcast ({ i64, [2 x i8] }* @.str.99 to i8*))
+  %12 = call i8* @nish_str_concat(i8* %11, i8* bitcast ({ i64, [2 x i8] }* @.str.121 to i8*))
   %13 = load %struct.JsonDecoder*, %struct.JsonDecoder** %d.addr, align 8
   %14 = getelementptr inbounds %struct.JsonDecoder, %struct.JsonDecoder* %13, i32 0, i32 2
   %15 = load i32, i32* %14, align 4, !tbaa !47
   %16 = call i8* @nish_str_from_i32(i32 %15)
   %17 = call i8* @nish_str_concat(i8* %12, i8* %16)
-  %18 = call i8* @nish_str_concat(i8* %17, i8* bitcast ({ i64, [2 x i8] }* @.str.99 to i8*))
+  %18 = call i8* @nish_str_concat(i8* %17, i8* bitcast ({ i64, [2 x i8] }* @.str.121 to i8*))
   %19 = load %struct.JsonDecoder*, %struct.JsonDecoder** %d.addr, align 8
   %20 = getelementptr inbounds %struct.JsonDecoder, %struct.JsonDecoder* %19, i32 0, i32 7
   %21 = load i32, i32* %20, align 4, !tbaa !48
@@ -1097,13 +1269,13 @@ entry:
   %11 = getelementptr inbounds %struct.JsonDecoder, %struct.JsonDecoder* %10, i32 0, i32 1
   %12 = load i32, i32* %11, align 4, !tbaa !46
   %13 = call i8* @nish_str_from_i32(i32 %12)
-  %14 = call i8* @nish_str_concat(i8* %13, i8* bitcast ({ i64, [2 x i8] }* @.str.99 to i8*))
+  %14 = call i8* @nish_str_concat(i8* %13, i8* bitcast ({ i64, [2 x i8] }* @.str.121 to i8*))
   %15 = load %struct.JsonDecoder*, %struct.JsonDecoder** %d.addr, align 8
   %16 = getelementptr inbounds %struct.JsonDecoder, %struct.JsonDecoder* %15, i32 0, i32 2
   %17 = load i32, i32* %16, align 4, !tbaa !47
   %18 = call i8* @nish_str_from_i32(i32 %17)
   %19 = call i8* @nish_str_concat(i8* %14, i8* %18)
-  %20 = call i8* @nish_str_concat(i8* %19, i8* bitcast ({ i64, [2 x i8] }* @.str.99 to i8*))
+  %20 = call i8* @nish_str_concat(i8* %19, i8* bitcast ({ i64, [2 x i8] }* @.str.121 to i8*))
   %21 = load %struct.JsonDecoder*, %struct.JsonDecoder** %d.addr, align 8
   %22 = getelementptr inbounds %struct.JsonDecoder, %struct.JsonDecoder* %21, i32 0, i32 7
   %23 = load i32, i32* %22, align 4, !tbaa !48
@@ -1136,13 +1308,13 @@ entry:
   %11 = getelementptr inbounds %struct.JsonDecoder, %struct.JsonDecoder* %10, i32 0, i32 1
   %12 = load i32, i32* %11, align 4, !tbaa !46
   %13 = call i8* @nish_str_from_i32(i32 %12)
-  %14 = call i8* @nish_str_concat(i8* %13, i8* bitcast ({ i64, [2 x i8] }* @.str.99 to i8*))
+  %14 = call i8* @nish_str_concat(i8* %13, i8* bitcast ({ i64, [2 x i8] }* @.str.121 to i8*))
   %15 = load %struct.JsonDecoder*, %struct.JsonDecoder** %d.addr, align 8
   %16 = getelementptr inbounds %struct.JsonDecoder, %struct.JsonDecoder* %15, i32 0, i32 2
   %17 = load i32, i32* %16, align 4, !tbaa !47
   %18 = call i8* @nish_str_from_i32(i32 %17)
   %19 = call i8* @nish_str_concat(i8* %14, i8* %18)
-  %20 = call i8* @nish_str_concat(i8* %19, i8* bitcast ({ i64, [2 x i8] }* @.str.99 to i8*))
+  %20 = call i8* @nish_str_concat(i8* %19, i8* bitcast ({ i64, [2 x i8] }* @.str.121 to i8*))
   %21 = load %struct.JsonDecoder*, %struct.JsonDecoder** %d.addr, align 8
   %22 = getelementptr inbounds %struct.JsonDecoder, %struct.JsonDecoder* %21, i32 0, i32 7
   %23 = load i32, i32* %22, align 4, !tbaa !48
@@ -1174,13 +1346,13 @@ entry:
   %9 = getelementptr inbounds %struct.JsonDecoder, %struct.JsonDecoder* %8, i32 0, i32 1
   %10 = load i32, i32* %9, align 4, !tbaa !46
   %11 = call i8* @nish_str_from_i32(i32 %10)
-  %12 = call i8* @nish_str_concat(i8* %11, i8* bitcast ({ i64, [2 x i8] }* @.str.99 to i8*))
+  %12 = call i8* @nish_str_concat(i8* %11, i8* bitcast ({ i64, [2 x i8] }* @.str.121 to i8*))
   %13 = load %struct.JsonDecoder*, %struct.JsonDecoder** %d.addr, align 8
   %14 = getelementptr inbounds %struct.JsonDecoder, %struct.JsonDecoder* %13, i32 0, i32 2
   %15 = load i32, i32* %14, align 4, !tbaa !47
   %16 = call i8* @nish_str_from_i32(i32 %15)
   %17 = call i8* @nish_str_concat(i8* %12, i8* %16)
-  %18 = call i8* @nish_str_concat(i8* %17, i8* bitcast ({ i64, [2 x i8] }* @.str.99 to i8*))
+  %18 = call i8* @nish_str_concat(i8* %17, i8* bitcast ({ i64, [2 x i8] }* @.str.121 to i8*))
   %19 = load %struct.JsonDecoder*, %struct.JsonDecoder** %d.addr, align 8
   %20 = getelementptr inbounds %struct.JsonDecoder, %struct.JsonDecoder* %19, i32 0, i32 7
   %21 = load i32, i32* %20, align 4, !tbaa !48
@@ -1213,13 +1385,13 @@ entry:
   %11 = getelementptr inbounds %struct.JsonDecoder, %struct.JsonDecoder* %10, i32 0, i32 1
   %12 = load i32, i32* %11, align 4, !tbaa !46
   %13 = call i8* @nish_str_from_i32(i32 %12)
-  %14 = call i8* @nish_str_concat(i8* %13, i8* bitcast ({ i64, [2 x i8] }* @.str.99 to i8*))
+  %14 = call i8* @nish_str_concat(i8* %13, i8* bitcast ({ i64, [2 x i8] }* @.str.121 to i8*))
   %15 = load %struct.JsonDecoder*, %struct.JsonDecoder** %d.addr, align 8
   %16 = getelementptr inbounds %struct.JsonDecoder, %struct.JsonDecoder* %15, i32 0, i32 2
   %17 = load i32, i32* %16, align 4, !tbaa !47
   %18 = call i8* @nish_str_from_i32(i32 %17)
   %19 = call i8* @nish_str_concat(i8* %14, i8* %18)
-  %20 = call i8* @nish_str_concat(i8* %19, i8* bitcast ({ i64, [2 x i8] }* @.str.99 to i8*))
+  %20 = call i8* @nish_str_concat(i8* %19, i8* bitcast ({ i64, [2 x i8] }* @.str.121 to i8*))
   %21 = load %struct.JsonDecoder*, %struct.JsonDecoder** %d.addr, align 8
   %22 = getelementptr inbounds %struct.JsonDecoder, %struct.JsonDecoder* %21, i32 0, i32 7
   %23 = load i32, i32* %22, align 4, !tbaa !48
@@ -1252,13 +1424,13 @@ entry:
   %11 = getelementptr inbounds %struct.JsonDecoder, %struct.JsonDecoder* %10, i32 0, i32 1
   %12 = load i32, i32* %11, align 4, !tbaa !46
   %13 = call i8* @nish_str_from_i32(i32 %12)
-  %14 = call i8* @nish_str_concat(i8* %13, i8* bitcast ({ i64, [2 x i8] }* @.str.99 to i8*))
+  %14 = call i8* @nish_str_concat(i8* %13, i8* bitcast ({ i64, [2 x i8] }* @.str.121 to i8*))
   %15 = load %struct.JsonDecoder*, %struct.JsonDecoder** %d.addr, align 8
   %16 = getelementptr inbounds %struct.JsonDecoder, %struct.JsonDecoder* %15, i32 0, i32 2
   %17 = load i32, i32* %16, align 4, !tbaa !47
   %18 = call i8* @nish_str_from_i32(i32 %17)
   %19 = call i8* @nish_str_concat(i8* %14, i8* %18)
-  %20 = call i8* @nish_str_concat(i8* %19, i8* bitcast ({ i64, [2 x i8] }* @.str.99 to i8*))
+  %20 = call i8* @nish_str_concat(i8* %19, i8* bitcast ({ i64, [2 x i8] }* @.str.121 to i8*))
   %21 = load %struct.JsonDecoder*, %struct.JsonDecoder** %d.addr, align 8
   %22 = getelementptr inbounds %struct.JsonDecoder, %struct.JsonDecoder* %21, i32 0, i32 7
   %23 = load i32, i32* %22, align 4, !tbaa !48
@@ -1291,13 +1463,13 @@ entry:
   %11 = getelementptr inbounds %struct.JsonDecoder, %struct.JsonDecoder* %10, i32 0, i32 1
   %12 = load i32, i32* %11, align 4, !tbaa !46
   %13 = call i8* @nish_str_from_i32(i32 %12)
-  %14 = call i8* @nish_str_concat(i8* %13, i8* bitcast ({ i64, [2 x i8] }* @.str.99 to i8*))
+  %14 = call i8* @nish_str_concat(i8* %13, i8* bitcast ({ i64, [2 x i8] }* @.str.121 to i8*))
   %15 = load %struct.JsonDecoder*, %struct.JsonDecoder** %d.addr, align 8
   %16 = getelementptr inbounds %struct.JsonDecoder, %struct.JsonDecoder* %15, i32 0, i32 2
   %17 = load i32, i32* %16, align 4, !tbaa !47
   %18 = call i8* @nish_str_from_i32(i32 %17)
   %19 = call i8* @nish_str_concat(i8* %14, i8* %18)
-  %20 = call i8* @nish_str_concat(i8* %19, i8* bitcast ({ i64, [2 x i8] }* @.str.99 to i8*))
+  %20 = call i8* @nish_str_concat(i8* %19, i8* bitcast ({ i64, [2 x i8] }* @.str.121 to i8*))
   %21 = load %struct.JsonDecoder*, %struct.JsonDecoder** %d.addr, align 8
   %22 = getelementptr inbounds %struct.JsonDecoder, %struct.JsonDecoder* %21, i32 0, i32 7
   %23 = load i32, i32* %22, align 4, !tbaa !48
@@ -1341,43 +1513,43 @@ json.length:
   switch i32 %3, label %json.unknown [ i32 97, label %json.byte i32 98, label %json.byte.1 i32 99, label %json.byte.2 i32 100, label %json.byte.3 i32 109, label %json.byte.4 i32 -1, label %json.escaped ]
 
 json.byte:
-  %4 = call i1 @nish.JsonDecoder.keyIs(%struct.JsonDecoder* %r, i8* bitcast ({ i64, [2 x i8] }* @.str.100 to i8*))
+  %4 = call i1 @nish.JsonDecoder.keyIs(%struct.JsonDecoder* %r, i8* bitcast ({ i64, [2 x i8] }* @.str.122 to i8*))
   br i1 %4, label %json.field, label %json.unknown
 
 json.byte.1:
-  %5 = call i1 @nish.JsonDecoder.keyIs(%struct.JsonDecoder* %r, i8* bitcast ({ i64, [2 x i8] }* @.str.101 to i8*))
+  %5 = call i1 @nish.JsonDecoder.keyIs(%struct.JsonDecoder* %r, i8* bitcast ({ i64, [2 x i8] }* @.str.123 to i8*))
   br i1 %5, label %json.field.1, label %json.unknown
 
 json.byte.2:
-  %6 = call i1 @nish.JsonDecoder.keyIs(%struct.JsonDecoder* %r, i8* bitcast ({ i64, [2 x i8] }* @.str.102 to i8*))
+  %6 = call i1 @nish.JsonDecoder.keyIs(%struct.JsonDecoder* %r, i8* bitcast ({ i64, [2 x i8] }* @.str.124 to i8*))
   br i1 %6, label %json.field.2, label %json.unknown
 
 json.byte.3:
-  %7 = call i1 @nish.JsonDecoder.keyIs(%struct.JsonDecoder* %r, i8* bitcast ({ i64, [2 x i8] }* @.str.103 to i8*))
+  %7 = call i1 @nish.JsonDecoder.keyIs(%struct.JsonDecoder* %r, i8* bitcast ({ i64, [2 x i8] }* @.str.125 to i8*))
   br i1 %7, label %json.field.3, label %json.unknown
 
 json.byte.4:
-  %8 = call i1 @nish.JsonDecoder.keyIs(%struct.JsonDecoder* %r, i8* bitcast ({ i64, [2 x i8] }* @.str.104 to i8*))
+  %8 = call i1 @nish.JsonDecoder.keyIs(%struct.JsonDecoder* %r, i8* bitcast ({ i64, [2 x i8] }* @.str.126 to i8*))
   br i1 %8, label %json.field.4, label %json.unknown
 
 json.escaped:
-  %9 = call i1 @nish.JsonDecoder.keyIs(%struct.JsonDecoder* %r, i8* bitcast ({ i64, [2 x i8] }* @.str.100 to i8*))
+  %9 = call i1 @nish.JsonDecoder.keyIs(%struct.JsonDecoder* %r, i8* bitcast ({ i64, [2 x i8] }* @.str.122 to i8*))
   br i1 %9, label %json.field, label %json.next
 
 json.next:
-  %10 = call i1 @nish.JsonDecoder.keyIs(%struct.JsonDecoder* %r, i8* bitcast ({ i64, [2 x i8] }* @.str.101 to i8*))
+  %10 = call i1 @nish.JsonDecoder.keyIs(%struct.JsonDecoder* %r, i8* bitcast ({ i64, [2 x i8] }* @.str.123 to i8*))
   br i1 %10, label %json.field.1, label %json.next.1
 
 json.next.1:
-  %11 = call i1 @nish.JsonDecoder.keyIs(%struct.JsonDecoder* %r, i8* bitcast ({ i64, [2 x i8] }* @.str.102 to i8*))
+  %11 = call i1 @nish.JsonDecoder.keyIs(%struct.JsonDecoder* %r, i8* bitcast ({ i64, [2 x i8] }* @.str.124 to i8*))
   br i1 %11, label %json.field.2, label %json.next.2
 
 json.next.2:
-  %12 = call i1 @nish.JsonDecoder.keyIs(%struct.JsonDecoder* %r, i8* bitcast ({ i64, [2 x i8] }* @.str.103 to i8*))
+  %12 = call i1 @nish.JsonDecoder.keyIs(%struct.JsonDecoder* %r, i8* bitcast ({ i64, [2 x i8] }* @.str.125 to i8*))
   br i1 %12, label %json.field.3, label %json.next.3
 
 json.next.3:
-  %13 = call i1 @nish.JsonDecoder.keyIs(%struct.JsonDecoder* %r, i8* bitcast ({ i64, [2 x i8] }* @.str.104 to i8*))
+  %13 = call i1 @nish.JsonDecoder.keyIs(%struct.JsonDecoder* %r, i8* bitcast ({ i64, [2 x i8] }* @.str.126 to i8*))
   br i1 %13, label %json.field.4, label %json.unknown
 
 json.field:
@@ -1651,27 +1823,27 @@ json.length:
   switch i32 %3, label %json.unknown [ i32 120, label %json.byte i32 121, label %json.byte.1 i32 122, label %json.byte.2 i32 -1, label %json.escaped ]
 
 json.byte:
-  %4 = call i1 @nish.JsonDecoder.keyIs(%struct.JsonDecoder* %r, i8* bitcast ({ i64, [2 x i8] }* @.str.105 to i8*))
+  %4 = call i1 @nish.JsonDecoder.keyIs(%struct.JsonDecoder* %r, i8* bitcast ({ i64, [2 x i8] }* @.str.127 to i8*))
   br i1 %4, label %json.field, label %json.unknown
 
 json.byte.1:
-  %5 = call i1 @nish.JsonDecoder.keyIs(%struct.JsonDecoder* %r, i8* bitcast ({ i64, [2 x i8] }* @.str.106 to i8*))
+  %5 = call i1 @nish.JsonDecoder.keyIs(%struct.JsonDecoder* %r, i8* bitcast ({ i64, [2 x i8] }* @.str.128 to i8*))
   br i1 %5, label %json.field.1, label %json.unknown
 
 json.byte.2:
-  %6 = call i1 @nish.JsonDecoder.keyIs(%struct.JsonDecoder* %r, i8* bitcast ({ i64, [2 x i8] }* @.str.107 to i8*))
+  %6 = call i1 @nish.JsonDecoder.keyIs(%struct.JsonDecoder* %r, i8* bitcast ({ i64, [2 x i8] }* @.str.129 to i8*))
   br i1 %6, label %json.field.2, label %json.unknown
 
 json.escaped:
-  %7 = call i1 @nish.JsonDecoder.keyIs(%struct.JsonDecoder* %r, i8* bitcast ({ i64, [2 x i8] }* @.str.105 to i8*))
+  %7 = call i1 @nish.JsonDecoder.keyIs(%struct.JsonDecoder* %r, i8* bitcast ({ i64, [2 x i8] }* @.str.127 to i8*))
   br i1 %7, label %json.field, label %json.next
 
 json.next:
-  %8 = call i1 @nish.JsonDecoder.keyIs(%struct.JsonDecoder* %r, i8* bitcast ({ i64, [2 x i8] }* @.str.106 to i8*))
+  %8 = call i1 @nish.JsonDecoder.keyIs(%struct.JsonDecoder* %r, i8* bitcast ({ i64, [2 x i8] }* @.str.128 to i8*))
   br i1 %8, label %json.field.1, label %json.next.1
 
 json.next.1:
-  %9 = call i1 @nish.JsonDecoder.keyIs(%struct.JsonDecoder* %r, i8* bitcast ({ i64, [2 x i8] }* @.str.107 to i8*))
+  %9 = call i1 @nish.JsonDecoder.keyIs(%struct.JsonDecoder* %r, i8* bitcast ({ i64, [2 x i8] }* @.str.129 to i8*))
   br i1 %9, label %json.field.2, label %json.unknown
 
 json.field:
@@ -1771,7 +1943,7 @@ json.take.2:
 json.check.3:
   %40 = getelementptr inbounds %struct.Floats, %struct.Floats* %v, i32 0, i32 2
   %41 = load double, double* %40, align 8, !tbaa !27
-  call void @nish.JsonDecoder.checkMultipleOf(%struct.JsonDecoder* %r, i8* bitcast ({ i64, [5 x i8] }* @.str.108 to i8*))
+  call void @nish.JsonDecoder.checkMultipleOf(%struct.JsonDecoder* %r, i8* bitcast ({ i64, [5 x i8] }* @.str.130 to i8*))
   br label %json.checked.2
 
 json.checked.2:
@@ -1835,7 +2007,7 @@ json.loop:
   br i1 %1, label %json.key, label %json.check
 
 json.key:
-  %2 = call i1 @nish.JsonDecoder.keyIs(%struct.JsonDecoder* %r, i8* bitcast ({ i64, [2 x i8] }* @.str.109 to i8*))
+  %2 = call i1 @nish.JsonDecoder.keyIs(%struct.JsonDecoder* %r, i8* bitcast ({ i64, [2 x i8] }* @.str.131 to i8*))
   br i1 %2, label %json.field, label %json.unknown
 
 json.field:
@@ -1855,9 +2027,9 @@ json.take:
 json.check.1:
   %9 = getelementptr inbounds %struct.Big, %struct.Big* %v, i32 0, i32 0
   %10 = load %struct.JsonNumber*, %struct.JsonNumber** %9, align 8, !tbaa !50
-  call void @nish.JsonDecoder.checkNumber(%struct.JsonDecoder* %r, %struct.JsonNumber* %10, i8* bitcast ({ i64, [2 x i8] }* @.str.110 to i8*), i32 1)
-  call void @nish.JsonDecoder.checkNumber(%struct.JsonDecoder* %r, %struct.JsonNumber* %10, i8* bitcast ({ i64, [25 x i8] }* @.str.111 to i8*), i32 2)
-  call void @nish.JsonDecoder.checkMultipleOf(%struct.JsonDecoder* %r, i8* bitcast ({ i64, [4 x i8] }* @.str.112 to i8*))
+  call void @nish.JsonDecoder.checkNumber(%struct.JsonDecoder* %r, %struct.JsonNumber* %10, i8* bitcast ({ i64, [2 x i8] }* @.str.132 to i8*), i32 1)
+  call void @nish.JsonDecoder.checkNumber(%struct.JsonDecoder* %r, %struct.JsonNumber* %10, i8* bitcast ({ i64, [25 x i8] }* @.str.133 to i8*), i32 2)
+  call void @nish.JsonDecoder.checkMultipleOf(%struct.JsonDecoder* %r, i8* bitcast ({ i64, [4 x i8] }* @.str.134 to i8*))
   br label %json.checked
 
 json.checked:
@@ -1916,51 +2088,51 @@ json.length:
   switch i32 %3, label %json.unknown [ i32 109, label %json.byte i32 100, label %json.byte.1 i32 105, label %json.byte.2 i32 108, label %json.byte.3 i32 110, label %json.byte.4 i32 99, label %json.byte.5 i32 -1, label %json.escaped ]
 
 json.byte:
-  %4 = call i1 @nish.JsonDecoder.keyIs(%struct.JsonDecoder* %r, i8* bitcast ({ i64, [5 x i8] }* @.str.113 to i8*))
+  %4 = call i1 @nish.JsonDecoder.keyIs(%struct.JsonDecoder* %r, i8* bitcast ({ i64, [5 x i8] }* @.str.135 to i8*))
   br i1 %4, label %json.field, label %json.unknown
 
 json.byte.1:
-  %5 = call i1 @nish.JsonDecoder.keyIs(%struct.JsonDecoder* %r, i8* bitcast ({ i64, [5 x i8] }* @.str.114 to i8*))
+  %5 = call i1 @nish.JsonDecoder.keyIs(%struct.JsonDecoder* %r, i8* bitcast ({ i64, [5 x i8] }* @.str.136 to i8*))
   br i1 %5, label %json.field.1, label %json.unknown
 
 json.byte.2:
-  %6 = call i1 @nish.JsonDecoder.keyIs(%struct.JsonDecoder* %r, i8* bitcast ({ i64, [5 x i8] }* @.str.115 to i8*))
+  %6 = call i1 @nish.JsonDecoder.keyIs(%struct.JsonDecoder* %r, i8* bitcast ({ i64, [5 x i8] }* @.str.137 to i8*))
   br i1 %6, label %json.field.2, label %json.unknown
 
 json.byte.3:
-  %7 = call i1 @nish.JsonDecoder.keyIs(%struct.JsonDecoder* %r, i8* bitcast ({ i64, [5 x i8] }* @.str.116 to i8*))
+  %7 = call i1 @nish.JsonDecoder.keyIs(%struct.JsonDecoder* %r, i8* bitcast ({ i64, [5 x i8] }* @.str.138 to i8*))
   br i1 %7, label %json.field.3, label %json.unknown
 
 json.byte.4:
-  %8 = call i1 @nish.JsonDecoder.keyIs(%struct.JsonDecoder* %r, i8* bitcast ({ i64, [5 x i8] }* @.str.117 to i8*))
+  %8 = call i1 @nish.JsonDecoder.keyIs(%struct.JsonDecoder* %r, i8* bitcast ({ i64, [5 x i8] }* @.str.139 to i8*))
   br i1 %8, label %json.field.4, label %json.unknown
 
 json.byte.5:
-  %9 = call i1 @nish.JsonDecoder.keyIs(%struct.JsonDecoder* %r, i8* bitcast ({ i64, [5 x i8] }* @.str.118 to i8*))
+  %9 = call i1 @nish.JsonDecoder.keyIs(%struct.JsonDecoder* %r, i8* bitcast ({ i64, [5 x i8] }* @.str.140 to i8*))
   br i1 %9, label %json.field.5, label %json.unknown
 
 json.escaped:
-  %10 = call i1 @nish.JsonDecoder.keyIs(%struct.JsonDecoder* %r, i8* bitcast ({ i64, [5 x i8] }* @.str.113 to i8*))
+  %10 = call i1 @nish.JsonDecoder.keyIs(%struct.JsonDecoder* %r, i8* bitcast ({ i64, [5 x i8] }* @.str.135 to i8*))
   br i1 %10, label %json.field, label %json.next
 
 json.next:
-  %11 = call i1 @nish.JsonDecoder.keyIs(%struct.JsonDecoder* %r, i8* bitcast ({ i64, [5 x i8] }* @.str.114 to i8*))
+  %11 = call i1 @nish.JsonDecoder.keyIs(%struct.JsonDecoder* %r, i8* bitcast ({ i64, [5 x i8] }* @.str.136 to i8*))
   br i1 %11, label %json.field.1, label %json.next.1
 
 json.next.1:
-  %12 = call i1 @nish.JsonDecoder.keyIs(%struct.JsonDecoder* %r, i8* bitcast ({ i64, [5 x i8] }* @.str.115 to i8*))
+  %12 = call i1 @nish.JsonDecoder.keyIs(%struct.JsonDecoder* %r, i8* bitcast ({ i64, [5 x i8] }* @.str.137 to i8*))
   br i1 %12, label %json.field.2, label %json.next.2
 
 json.next.2:
-  %13 = call i1 @nish.JsonDecoder.keyIs(%struct.JsonDecoder* %r, i8* bitcast ({ i64, [5 x i8] }* @.str.116 to i8*))
+  %13 = call i1 @nish.JsonDecoder.keyIs(%struct.JsonDecoder* %r, i8* bitcast ({ i64, [5 x i8] }* @.str.138 to i8*))
   br i1 %13, label %json.field.3, label %json.next.3
 
 json.next.3:
-  %14 = call i1 @nish.JsonDecoder.keyIs(%struct.JsonDecoder* %r, i8* bitcast ({ i64, [5 x i8] }* @.str.117 to i8*))
+  %14 = call i1 @nish.JsonDecoder.keyIs(%struct.JsonDecoder* %r, i8* bitcast ({ i64, [5 x i8] }* @.str.139 to i8*))
   br i1 %14, label %json.field.4, label %json.next.4
 
 json.next.4:
-  %15 = call i1 @nish.JsonDecoder.keyIs(%struct.JsonDecoder* %r, i8* bitcast ({ i64, [5 x i8] }* @.str.118 to i8*))
+  %15 = call i1 @nish.JsonDecoder.keyIs(%struct.JsonDecoder* %r, i8* bitcast ({ i64, [5 x i8] }* @.str.140 to i8*))
   br i1 %15, label %json.field.5, label %json.unknown
 
 json.field:
@@ -2011,7 +2183,7 @@ json.take.1:
 json.check.2:
   %38 = getelementptr inbounds %struct.Names, %struct.Names* %v, i32 0, i32 1
   %39 = load i8*, i8** %38, align 8, !tbaa !31
-  call void @nish.JsonDecoder.checkPattern(%struct.JsonDecoder* %r, i8* %39, i8* bitcast ({ i64, [17 x i8] }* @.str.119 to i8*))
+  call void @nish.JsonDecoder.checkPattern(%struct.JsonDecoder* %r, i8* %39, i8* bitcast ({ i64, [17 x i8] }* @.str.141 to i8*))
   br label %json.checked.1
 
 json.checked.1:
@@ -2065,7 +2237,7 @@ json.take.3:
 json.check.4:
   %62 = getelementptr inbounds %struct.Names, %struct.Names* %v, i32 0, i32 3
   %63 = load i8*, i8** %62, align 8, !tbaa !33
-  %64 = call zeroext i1 @nish_str_eq(i8* %63, i8* bitcast ({ i64, [6 x i8] }* @.str.120 to i8*))
+  %64 = call zeroext i1 @nish_str_eq(i8* %63, i8* bitcast ({ i64, [6 x i8] }* @.str.142 to i8*))
   br i1 %64, label %json.kept, label %json.next.5
 
 json.next.5:
@@ -2142,7 +2314,7 @@ json.null:
 
 json.value:
   %86 = icmp eq i8* %83, null
-  %87 = select i1 %86, i8* bitcast ({ i64, [1 x i8] }* @.str.90 to i8*), i8* %83
+  %87 = select i1 %86, i8* bitcast ({ i64, [1 x i8] }* @.str.112 to i8*), i8* %83
   %88 = call i64 @nish_arena_mark()
   %89 = call i8* @nish.JsonDecoder.string(%struct.JsonDecoder* %r, i8* %87)
   %90 = call i8* @nish_arena_keep(i64 %88, i8* %89)
@@ -2256,11 +2428,11 @@ json.loop:
   br i1 %1, label %json.key, label %json.check
 
 json.key:
-  %2 = call i1 @nish.JsonDecoder.keyIs(%struct.JsonDecoder* %r, i8* bitcast ({ i64, [6 x i8] }* @.str.121 to i8*))
+  %2 = call i1 @nish.JsonDecoder.keyIs(%struct.JsonDecoder* %r, i8* bitcast ({ i64, [6 x i8] }* @.str.143 to i8*))
   br i1 %2, label %json.field, label %json.next
 
 json.next:
-  %3 = call i1 @nish.JsonDecoder.keyIs(%struct.JsonDecoder* %r, i8* bitcast ({ i64, [8 x i8] }* @.str.122 to i8*))
+  %3 = call i1 @nish.JsonDecoder.keyIs(%struct.JsonDecoder* %r, i8* bitcast ({ i64, [8 x i8] }* @.str.144 to i8*))
   br i1 %3, label %json.field.1, label %json.unknown
 
 json.field:
@@ -2384,23 +2556,23 @@ json.key:
   switch i32 %2, label %json.unknown [ i32 4, label %json.length i32 3, label %json.length.1 i32 5, label %json.length.2 ]
 
 json.length:
-  %3 = call i1 @nish.JsonDecoder.keyIs(%struct.JsonDecoder* %r, i8* bitcast ({ i64, [5 x i8] }* @.str.123 to i8*))
+  %3 = call i1 @nish.JsonDecoder.keyIs(%struct.JsonDecoder* %r, i8* bitcast ({ i64, [5 x i8] }* @.str.145 to i8*))
   br i1 %3, label %json.field, label %json.unknown
 
 json.length.1:
-  %4 = call i1 @nish.JsonDecoder.keyIs(%struct.JsonDecoder* %r, i8* bitcast ({ i64, [4 x i8] }* @.str.124 to i8*))
+  %4 = call i1 @nish.JsonDecoder.keyIs(%struct.JsonDecoder* %r, i8* bitcast ({ i64, [4 x i8] }* @.str.146 to i8*))
   br i1 %4, label %json.field.1, label %json.next
 
 json.next:
-  %5 = call i1 @nish.JsonDecoder.keyIs(%struct.JsonDecoder* %r, i8* bitcast ({ i64, [4 x i8] }* @.str.125 to i8*))
+  %5 = call i1 @nish.JsonDecoder.keyIs(%struct.JsonDecoder* %r, i8* bitcast ({ i64, [4 x i8] }* @.str.147 to i8*))
   br i1 %5, label %json.field.3, label %json.unknown
 
 json.length.2:
-  %6 = call i1 @nish.JsonDecoder.keyIs(%struct.JsonDecoder* %r, i8* bitcast ({ i64, [6 x i8] }* @.str.126 to i8*))
+  %6 = call i1 @nish.JsonDecoder.keyIs(%struct.JsonDecoder* %r, i8* bitcast ({ i64, [6 x i8] }* @.str.148 to i8*))
   br i1 %6, label %json.field.2, label %json.next.1
 
 json.next.1:
-  %7 = call i1 @nish.JsonDecoder.keyIs(%struct.JsonDecoder* %r, i8* bitcast ({ i64, [6 x i8] }* @.str.127 to i8*))
+  %7 = call i1 @nish.JsonDecoder.keyIs(%struct.JsonDecoder* %r, i8* bitcast ({ i64, [6 x i8] }* @.str.149 to i8*))
   br i1 %7, label %json.field.4, label %json.unknown
 
 json.field:
@@ -2654,7 +2826,7 @@ json.loop:
   br i1 %1, label %json.key, label %json.check
 
 json.key:
-  %2 = call i1 @nish.JsonDecoder.keyIs(%struct.JsonDecoder* %r, i8* bitcast ({ i64, [2 x i8] }* @.str.128 to i8*))
+  %2 = call i1 @nish.JsonDecoder.keyIs(%struct.JsonDecoder* %r, i8* bitcast ({ i64, [2 x i8] }* @.str.150 to i8*))
   br i1 %2, label %json.field, label %json.unknown
 
 json.field:
@@ -2678,7 +2850,7 @@ json.take:
 json.check.1:
   %13 = getelementptr inbounds %struct.Evil, %struct.Evil* %v, i32 0, i32 0
   %14 = load i8*, i8** %13, align 8, !tbaa !40
-  call void @nish.JsonDecoder.checkPattern(%struct.JsonDecoder* %r, i8* %14, i8* bitcast ({ i64, [9 x i8] }* @.str.129 to i8*))
+  call void @nish.JsonDecoder.checkPattern(%struct.JsonDecoder* %r, i8* %14, i8* bitcast ({ i64, [9 x i8] }* @.str.151 to i8*))
   br label %json.checked
 
 json.checked:
@@ -2721,11 +2893,11 @@ json.loop:
   br i1 %1, label %json.key, label %json.check
 
 json.key:
-  %2 = call i1 @nish.JsonDecoder.keyIs(%struct.JsonDecoder* %r, i8* bitcast ({ i64, [2 x i8] }* @.str.100 to i8*))
+  %2 = call i1 @nish.JsonDecoder.keyIs(%struct.JsonDecoder* %r, i8* bitcast ({ i64, [2 x i8] }* @.str.122 to i8*))
   br i1 %2, label %json.field, label %json.next
 
 json.next:
-  %3 = call i1 @nish.JsonDecoder.keyIs(%struct.JsonDecoder* %r, i8* bitcast ({ i64, [2 x i8] }* @.str.128 to i8*))
+  %3 = call i1 @nish.JsonDecoder.keyIs(%struct.JsonDecoder* %r, i8* bitcast ({ i64, [2 x i8] }* @.str.150 to i8*))
   br i1 %3, label %json.field.1, label %json.unknown
 
 json.field:
@@ -2777,7 +2949,7 @@ json.given:
 
 json.default.1:
   %17 = getelementptr inbounds %struct.Plain, %struct.Plain* %v, i32 0, i32 1
-  store i8* bitcast ({ i64, [1 x i8] }* @.str.90 to i8*), i8** %17, align 8, !tbaa !43
+  store i8* bitcast ({ i64, [1 x i8] }* @.str.112 to i8*), i8** %17, align 8, !tbaa !43
   br label %json.given.1
 
 json.given.1:

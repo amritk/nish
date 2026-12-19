@@ -28,12 +28,12 @@
 import {
   CheckedProgram,
   FieldInfo,
-  JsonConstraint,
   FunctionSig,
   JSON_DECODE,
   JSON_DECODE_UNION,
   JSON_ENCODE,
   JSON_NONE,
+  JsonConstraint,
   STRUCT_CLASS,
   StructInfo,
   StructInstantiation,
@@ -1423,7 +1423,8 @@ const jsonReadConstraint = (
           value,
           field.name,
           name,
-          `it is not an integer a \`${ctx.table.typeName(type)}\` holds`
+          `it is not an integer a \`${ctx.table.typeName(type)}\` holds` +
+            (type === T_I64 || type === T_U64 ? " no larger than 2^63 - 1 in magnitude" : "")
         )
         return
       }

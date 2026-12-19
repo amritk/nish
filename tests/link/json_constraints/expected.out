@@ -40,6 +40,15 @@ uniqueItems u64: -27 7 14
 minProperties: -27 9 15
 maxProperties: -27 9 16
 null skips the checks: 0 -1 0
+at the integer bounds: 0 -1 0 / 0 -1 0
+at the f64 bounds: 0 -1 0 / 0 -1 0
+at the length bounds: 0 -1 0 / 0 -1 0
+minLength, empty string: -27 8 6
+maxLength, four astral code points pass: 0 -1 0
+maxLength, five astral code points: -27 8 7
+uniqueItems, one element: 0 -1 0
+maxItems and uniqueItems both broken: -27 8 13
+wrong type is not a constraint failure: -20 5 0
 pattern in linear time: -27 5 8
 pattern in linear time, passing: 0 -1 0
 unconstrained: 0 -1 0
