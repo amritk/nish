@@ -63352,44 +63352,23 @@ if (!only || "net_read_split".includes(only)) {
 }
 
 // Fastest S4: the early index test decides once whether a counted loop's
-// checks can fire; it never drops one. `show`'s limit reaches `xs.length`, so
-// the preheader's flag is set and the last pass still panics.
-if (!only || "fb_s4_counted_panics".includes(only)) {
-  if (has("clang")) {
-    const ll = caseLl("fb_s4_counted_panics")
-    if (fs.existsSync(ll)) {
-      const exe = path.join(buildDir, "fb_s4_counted_panics")
-      const cc = spawnSync("clang", ["-Wno-override-module", "-O2", ll, "runtime/runtime.c", "runtime/runtime-text.c", "-o", exe], {
-        cwd: root,
-        timeout: 120000,
-      })
-      const run = cc.status === 0 ? spawnSync(exe, [], { timeout: 30000 }) : null
-      check(
-        "fb_s4_counted_panics: a guarded counted loop still panics on its last pass",
-        run !== null &&
-          run.status === 1 &&
-          String(run.stderr).includes("index out of range: 3 >= 3") &&
-          String(run.stdout)
-            .split("\n")
-            .filter((l) => l.length > 0)
-            .join(",") === "1,2,3",
-        run ? `exit ${run.status}\nstdout: ${run.stdout}\nstderr: ${run.stderr}` : String(cc.stderr)
-      )
-    }
-  }
-}
-
-// Fastest S4: the early index test's other terms. Each case sets the
-// preheader's flag through one term alone (a negative start, a negative step,
-// a `<` limit past `xs.length` with a step) and must still panic where the
-// unguarded loop would: drop that term and the site skips its check.
+// checks can fire; it never drops one. In `fb_s4_counted_panics` the limit
+// reaches `xs.length`; each other case sets the preheader's flag through one
+// term alone (a negative start, a negative step, a `<` limit past
+// `xs.length` with a step), so dropping that term lets the site skip its
+// check. Every case must still panic where the unguarded loop would. The link
+// is spelled out rather than `linkNative`, which sets no timeout.
 for (const [name, out, msg] of [
+  ["fb_s4_counted_panics", "1,2,3", "index out of range: 3 >= 3"],
   ["fb_s4_counted_negstart", "", "index out of range: 18446744073709551615 >= 3"],
   ["fb_s4_counted_negstep", "1", "index out of range: 18446744073709551615 >= 3"],
   ["fb_s4_counted_ltstep", "1,3", "index out of range: 4 >= 4"],
 ]) {
   if (only && !name.includes(only)) continue
-  if (!has("clang")) continue
+  if (!HAS_CLANG) {
+    skip(`${name}: clang not found`)
+    continue
+  }
   const ll = caseLl(name)
   if (!fs.existsSync(ll)) continue
   const exe = path.join(buildDir, name)
@@ -63399,7 +63378,7 @@ for (const [name, out, msg] of [
   })
   const run = cc.status === 0 ? spawnSync(exe, [], { timeout: 30000 }) : null
   check(
-    `${name}: one guard term alone still reaches the panic`,
+    `${name}: the guarded counted loop still reaches its panic`,
     run !== null &&
       run.status === 1 &&
       String(run.stderr).includes(msg) &&
