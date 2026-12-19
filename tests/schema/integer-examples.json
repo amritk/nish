@@ -1,0 +1,1 @@
+{"type":"object","properties":{"n":{"type":"integer","examples":[1E2,7]},"m":{"type":"integer","example":100.0},"undefined":{"type":"string"}}}

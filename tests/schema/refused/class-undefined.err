@@ -1,0 +1,1 @@
+schema: refused/class-undefined.json: #/properties/a: class `undefined` is a name a decoding program already has; --name #/properties/a=<Name> settles it

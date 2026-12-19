@@ -1,0 +1,1 @@
+schema: refused/integer-default-decimal.json: #/properties/a/default: an integer default is spelled in digits, not 100.0

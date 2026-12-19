@@ -1,0 +1,25 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "title": "ignored: --root names the class",
+  "description": "A comment that ends */ early is escaped.\n@inline at a line's start is escaped too.",
+  "$comment": "Kept as a line comment.",
+  "x-dropped": "--drop-vendor drops it",
+  "flavour": "kept by --allow-unknown",
+  "properties": {
+    "first_name": { "type": "string" },
+    "last_name": { "type": "string", "readOnly": true },
+    "2fa": { "type": "boolean", "writeOnly": true },
+    "!!": { "type": "string", "deprecated": true },
+    "home": {
+      "type": "object",
+      "properties": { "a/b": { "type": "string", "examples": [{ "nested": [1, 2] }, "street"] } }
+    },
+    "entries": { "type": "array", "items": { "type": "object", "properties": {} } },
+    "blob": {
+      "type": "string",
+      "contentEncoding": "base64",
+      "externalDocs": { "url": "https://example.com/blob", "description": "the format" }
+    }
+  }
+}
