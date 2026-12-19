@@ -1,0 +1,2 @@
+schema: warning.json: warning: #/properties/port/default: a `u32` field cannot hold "80"; it starts at 8080
+schema: warning.json: warning: #/properties/name/default: a `string` field cannot hold 1; it starts at ""

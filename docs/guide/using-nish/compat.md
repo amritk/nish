@@ -19,7 +19,7 @@ The rules are in the reference, under
 Pass `--compat` where you would build or run the program:
 
 ```sh
-nish --link app.ts --compat -o app
+nish app.ts --link app --compat
 nish run --compat app.ts
 ```
 

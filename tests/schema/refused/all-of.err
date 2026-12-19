@@ -1,0 +1,1 @@
+schema: refused/all-of.json: #/properties/a/allOf: `allOf` lands in WP62 S3

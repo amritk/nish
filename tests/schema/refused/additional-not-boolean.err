@@ -1,0 +1,1 @@
+schema: refused/additional-not-boolean.json: #/additionalProperties: `additionalProperties` is not a boolean or a schema

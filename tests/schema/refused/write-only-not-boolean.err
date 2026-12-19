@@ -1,0 +1,1 @@
+schema: refused/write-only-not-boolean.json: #/properties/a/writeOnly: `writeOnly` is not a boolean

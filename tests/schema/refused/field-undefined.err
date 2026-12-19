@@ -1,0 +1,1 @@
+schema: refused/field-undefined.json: #/properties/a: --name gives the field `undefined`, a reserved word

@@ -1,0 +1,1 @@
+schema: refused/id-not-string.json: #/$id: `$id` is not a string

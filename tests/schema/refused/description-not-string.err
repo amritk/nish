@@ -1,0 +1,1 @@
+schema: refused/description-not-string.json: #/description: `description` is not a string
