@@ -199,6 +199,7 @@ import {
   manifestCompat,
 } from "./manifest"
 import { compatFeatureNames, compatHasFeature, compatKnownText } from "./compat"
+import { liftDateNow } from "./compat-date"
 import {
   ARRAY_SPECIFIER,
   COLLECTIONS_SPECIFIER,
@@ -1078,6 +1079,8 @@ export class Compilation {
       // takes its ids from the same parser.
       liftScript(parser, file)
     }
+    // WP28 `date`: `new Date()` reads the clock, before the checker too.
+    liftDateNow(parser, file, read === null && this.opts.compatFeatures.indexOf("date") >= 0)
     // WP28 `optional-params`: before the checker too, for the same reason.
     const lifted = liftDefaults(
       parser,

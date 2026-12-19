@@ -1,1 +1,1 @@
-`Date()` is refused: Nish has no `Date` object; the one `Date` member is `Date.now()`, the wall clock in milliseconds
+`Date()` is refused: Nish's `Date` reads no time zone and parses no string; it is `Date.now()`, the wall clock in milliseconds, and under the compatibility dialect's `date` feature a UTC `Date` object

@@ -1972,9 +1972,18 @@ const commandMain = (): number => {
   if (link.length === 0) {
     return 0
   }
+  // Each module's IR goes to `linkProgram`, whose gate lets only the debug
+  // recipe link its objects from the module cache, as `nish run` does (WP21
+  // S4): the IR is the whole of what a module's object depends on, package and
+  // all. Speed and size compile every module, and `pgoProblem` refuses a
+  // profile-guided debug link, so that gate is the only one.
+  const irs: string[] = []
+  for (const module of emitted) {
+    irs.push(module.ir)
+  }
   return linkProgram(
     outputs,
-    [],
+    irs,
     pkg,
     link,
     profile,
@@ -3056,7 +3065,8 @@ const buildIntoCache = (
  * start.
  *
  * `irs` is the IR of each of `outputs`, in their order, when the caller wants
- * the module cache (`nish run`), and empty otherwise; see `stageModules`.
+ * the module cache (`nish run`, and a debug `--link`), and empty otherwise;
+ * see `stageModules`.
  * `pgo` is `--pgo-generate`, or `--pgo-use` and the profile's real path, for
  * build.sh, or empty; `nish run` refuses both flags, so it passes none.
  */
@@ -3140,7 +3150,7 @@ const linkProgram = (
   // against the cached runtime has, and only the debug recipe uses it.
   let staged: StagedModules | null = null
   if (profile === "debug" && runtime.length > 0 && irs.length > 0 && irs.length === outputs.length) {
-    staged = stageModules(outputs, irs, cached.key, link)
+    staged = stageModules(outputs, irs, cached.key)
   }
   if (staged !== null) {
     argv.push("--module-objects")
@@ -3168,6 +3178,15 @@ const linkProgram = (
     argv.push(flag)
   }
   const status = spawnSync(argv)
+  // The objects build.sh compiled go into their entries, and the staging
+  // directory goes either way: it holds nothing the caller asked for.
+  if (staged !== null) {
+    if (status === 0) {
+      keepModules(staged)
+    }
+    const clean: string[] = ["rm", "-rf", "--", staged.dir]
+    spawnSyncTo(clean, "/dev/null", "/dev/null")
+  }
   if (status !== 0) {
     const why = status < 0 ? "could not run bash" : `exit ${status}`
     // An instrumented link needs compiler-rt's profile runtime, which
@@ -3182,9 +3201,6 @@ const linkProgram = (
       json
     )
     return 3
-  }
-  if (staged !== null) {
-    keepModules(staged)
   }
   if (quiet) {
     return 0
@@ -3582,33 +3598,28 @@ const stageModule = (
 /**
  * The module cache's lookup (src/build-cache.ts): each of `outputs` whose IR,
  * in `irs`, has an entry under this recipe (`recipe`, the runtime entry's key)
- * gets that entry's object copied beside it as `<stem>.o`, which
- * `scripts/build.sh --module-objects` links as it stands; every other module
- * is compiled there by the link, and `keepModules` moves its object into a
- * new entry once the link succeeded. The outputs are one scratch directory's
+ * gets that entry's object copied as `<stem>.o` into a staging directory,
+ * which `scripts/build.sh --module-objects` links as it stands; every other
+ * module is compiled there by the link, and `keepModules` moves its object
+ * into a new entry once the link succeeded. The outputs are one directory's
  * `<stem>.ll` files, so the stems differ.
+ *
+ * The staging directory is a new one inside the cache root, made private by
+ * `makeScratchDirectory` and removed by `linkProgram` after the link: never
+ * the directory of the `.ll` files, which under `--link` is the caller's, where
+ * an object already standing as `<stem>.o` would be linked as the module's and
+ * kept as its entry. Inside the root, the moves into entries stay renames.
  *
  * The root is made, `chmod 700`'d and its owner and mode checked first, as the
  * runtime cache's is on every link (docs/security/cli.md, CLI-12), because a
  * hit links whatever object stands beside a matching key. Null, and the link
  * compiles every module as it did without the cache, when the root is not
  * there and cannot be made private to this user, when the copies could not be
- * run, or when `link`, the binary's path, could stand where an object does.
+ * run, or when no staging directory can be made.
  */
-const stageModules = (
-  outputs: string[],
-  irs: string[],
-  recipe: string,
-  link: string
-): StagedModules | null => {
+const stageModules = (outputs: string[], irs: string[], recipe: string): StagedModules | null => {
   const cacheRoot = moduleCacheRoot()
   if (recipe.length === 0 || cacheRoot.length === 0 || !makeDirectory(cacheRoot)) {
-    return null
-  }
-  // A binary named `<stem>.o` in the scratch directory would be linked over a
-  // module's object and then kept as it.
-  const dir = dirname(outputs[0])
-  if (link.endsWith(".o") && dirname(link) === dir) {
     return null
   }
   const privateRoot: string[] = ["chmod", "700", cacheRoot]
@@ -3618,12 +3629,17 @@ const stageModules = (
   if (distrustOf(cacheRoot, false, true).length > 0) {
     return null
   }
+  const dir = makeScratchDirectory(cacheRoot)
+  if (dir.length === 0) {
+    return null
+  }
   const staged = new StagedModules(dir)
   // One `sh` copies every hit. An object that will not copy, as when a cache
   // cleaner took it and left its key, has its key removed and whatever part of
-  // it did copy deleted: this link compiles the module, which finds no object
-  // beside its `.ll`, and the next one keeps it again, rather than a failed
-  // copy turning the cache off for good or a truncated copy being linked.
+  // it did copy deleted: this link compiles the module, which finds no
+  // object in the staging directory, and the next one keeps it again, rather
+  // than a failed copy turning the cache off for good or a truncated copy
+  // being linked.
   const copy: string[] = [
     "sh",
     "-c",
@@ -3637,6 +3653,8 @@ const stageModules = (
     i = i + 1
   }
   if (copy.length > 5 && spawnSyncTo(copy, "/dev/null", "/dev/null") !== 0) {
+    const clean: string[] = ["rm", "-rf", "--", dir]
+    spawnSyncTo(clean, "/dev/null", "/dev/null")
     return null
   }
   return staged
@@ -3645,8 +3663,8 @@ const stageModules = (
 /**
  * After a link that succeeded, each object build.sh compiled for a module
  * `stageModules` found no entry for is moved into that entry: its key emptied
- * first, the object moved in by one `mv` (a `rename` inside the cache's
- * filesystem when the scratch directory shares it), the key written last, so a
+ * first, the object moved in by one `mv` (a `rename`, since the staging
+ * directory is inside the cache root), the key written last, so a
  * key on disk always stands beside a whole object of its own (CLI-5's rule).
  * The moves are one `sh` running one `mv` each, not one spawn per module, and
  * when any fails no key is written: those entries are then misses, compiled

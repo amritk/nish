@@ -1166,7 +1166,7 @@ function GfxNative.endFrame(this: GfxNative, gpu: GpuContext, message: u8[]): Gp
   callee +0:7 nishgfx_surface_present -> @nishgfx_surface_present
   callee +2:12 GfxNative.drainErrors -> @nish.GfxNative.drainErrors
 function GfxNative.present(this: GfxNative, gpu: GpuContext, target: RenderTarget, pipeline: RenderPipeline, group: BindGroup, upscale: boolean, instances: Buffer, offset: i32, partBytes: i32, framebuffer: boolean, overlayPipeline: RenderPipeline, overlayGroup: BindGroup, from: i32, to: i32): void -> @nish.GfxNative.present [method]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:14
   calls: nish.gfxRunDrawable nishgfx_encoder_create nishgfx_encoder_finish nishgfx_offscreen_view nishgfx_pass_begin nishgfx_pass_draw nishgfx_pass_end nishgfx_pass_set_bind_group nishgfx_pass_set_pipeline nishgfx_pass_set_vertex_buffer nishgfx_surface_acquire
   pointer this: size=8 writesThrough=false captured=false
@@ -1219,7 +1219,7 @@ function GfxNative.present(this: GfxNative, gpu: GpuContext, target: RenderTarge
   callee +67:7 nishgfx_pass_end -> @nishgfx_pass_end
   callee +69:5 nishgfx_encoder_finish -> @nishgfx_encoder_finish
 function GfxScenePipeline.constructor(this: GfxScenePipeline, gpu: GpuContext, shader: ShaderModule, format: u32, on: boolean): void -> @nish.GfxScenePipeline.constructor [constructor]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=true
   sharedWrite: +0:11
   escaping: format
   calls: nishgfx_pipeline_create nishgfx_pipeline_desc_attribute nishgfx_pipeline_desc_blend nishgfx_pipeline_desc_new nishgfx_pipeline_desc_step
@@ -1239,7 +1239,7 @@ function GfxScenePipeline.constructor(this: GfxScenePipeline, gpu: GpuContext, s
   callee +8:7 nishgfx_pipeline_desc_blend -> @nishgfx_pipeline_desc_blend
   callee +11:51 nishgfx_pipeline_create -> @nishgfx_pipeline_create
 function GfxScene.constructor(this: GfxScene, gpu: GpuContext, scenePipeline: GfxScenePipeline, format: u32, on: boolean): void -> @nish.GfxScene.constructor [constructor]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=true
   sharedWrite: +0:11
   escaping: format
   calls: nishgfx_bind_group_new nishgfx_offscreen_create_format
@@ -1286,9 +1286,9 @@ function GfxScene.bindInto(this: GfxScene, up: BindGroup): void -> @nish.GfxScen
   local -2:11 o: NishGfxOffscreen | null (const)
   callee +0:7 nishgfx_bind_group_offscreen -> @nishgfx_bind_group_offscreen
 function GfxScene.record(this: GfxScene, gpu: GpuContext, scenePipeline: GfxScenePipeline, instances: Buffer, offset: i32, partBytes: i32, framebuffer: boolean, keep: boolean, to: i32): void -> @nish.GfxScene.record [method]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:15
-  calls: nish.gfxRunDrawable nish_arena_mark nish_arena_release nishgfx_encoder_create nishgfx_encoder_finish nishgfx_offscreen_view nishgfx_pass_begin nishgfx_pass_draw nishgfx_pass_end nishgfx_pass_set_bind_group nishgfx_pass_set_pipeline nishgfx_pass_set_vertex_buffer
+  calls: nish.gfxRunDrawable nishgfx_encoder_create nishgfx_encoder_finish nishgfx_offscreen_view nishgfx_pass_begin nishgfx_pass_draw nishgfx_pass_end nishgfx_pass_set_bind_group nishgfx_pass_set_pipeline nishgfx_pass_set_vertex_buffer
   pointer this: size=16 writesThrough=false captured=false
   pointer gpu: size=56 writesThrough=false captured=false
   pointer scenePipeline: size=8 writesThrough=false captured=false
@@ -1341,10 +1341,10 @@ function gfxPassDeepMode(depth: i32): i32 -> @nish.gfxPassDeepMode
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0
 function GfxPassPipeline.constructor(this: GfxPassPipeline, gpu: GpuContext, i: i32, message: u8[]): void -> @nish.GfxPassPipeline.constructor [constructor]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=true sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=true sharedWrite=true
   sharedWrite: +0:67
   escaping: i
-  calls: nish.GpuContext.poll nish.gfxPassAnyTargetDeep nish.gfxPassDeepMode nish.gfxPassShaderBuilt nish.gfxPassShaderSource nish_str_index_of nish_str_index_of_from nishgfx_error_next nishgfx_pipeline_create nishgfx_pipeline_desc_blend nishgfx_pipeline_desc_depth nishgfx_pipeline_desc_new nishgfx_pipeline_desc_pass_layout nishgfx_shader_create nishgfx_shader_release
+  calls: nish.GpuContext.poll nish.gfxPassAnyTargetDeep nish.gfxPassDeepMode nish.gfxPassShaderBuilt nish.gfxPassShaderSource nish_arena_mark nish_arena_release nish_str_index_of nish_str_index_of_from nishgfx_error_next nishgfx_pipeline_create nishgfx_pipeline_desc_blend nishgfx_pipeline_desc_depth nishgfx_pipeline_desc_new nishgfx_pipeline_desc_pass_layout nishgfx_shader_create nishgfx_shader_release
   pointer this: size=24 writesThrough=true captured=false
   pointer gpu: size=56 writesThrough=false captured=false passedTo=nish.GpuContext.poll#0
   pointer message: size=0 writesThrough=true captured=false passedTo=nishgfx_error_next#1 nish.gfxPassShaderBuilt#2 nishgfx_error_next#1
@@ -1456,7 +1456,7 @@ function gfxPassTargetU32(i: i32, field: i32): u32 -> @nish.gfxPassTargetU32
   stackSites=0 stackLocals=0
   local +0:9 at: i32 (const)
 function GfxPassTargets.constructor(this: GfxPassTargets, gpu: GpuContext, on: boolean): void -> @nish.GfxPassTargets.constructor [constructor]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=true
   sharedWrite: +0:11
   escaping: on
   calls: nish.gfxPassTargetMade nish.gfxPassTargetU32 nishgfx_offscreen_create_depth
@@ -1555,7 +1555,7 @@ function GfxPassTargets.bindUp(this: GfxPassTargets, up: BindGroup, t: i32, scen
   local +31:13 o: NishGfxOffscreen | null (const)
   callee +32:28 nishgfx_bind_group_offscreen -> @nishgfx_bind_group_offscreen
 function GfxPassKit.constructor(this: GfxPassKit, gpu: GpuContext, on: boolean): void -> @nish.GfxPassKit.constructor [constructor]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=true
   sharedWrite: +0:43
   calls: nishgfx_buffer_new nishgfx_sampler_create nishgfx_texture_create
   pointer this: size=32 writesThrough=true captured=false
@@ -1651,7 +1651,7 @@ function GfxPassStorages.count(this: GfxPassStorages): i32 -> @nish.GfxPassStora
   stackSites=0 stackLocals=0
   local +0:9 made: i32 (let)
 function GfxPassStorage.constructor(this: GfxPassStorage, gpu: GpuContext, on: boolean, i: i32): void -> @nish.GfxPassStorage.constructor [constructor]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=true
   sharedWrite: +0:11
   escaping: i on
   calls: llvm.fptosi.sat.i64.f64 nish.gfxPassStorageBytes nishgfx_buffer_new
@@ -1709,10 +1709,10 @@ function gfxPassMessage(message: u8[], text: string): void -> @nish.gfxPassMessa
   local -3:9 n: i32 (const)
   local -2:7 i: i32 (let)
 function GfxPassCompute.constructor(this: GfxPassCompute, gpu: GpuContext, i: i32, storages: GfxPassStorages, kit: GfxPassKit, message: u8[]): void -> @nish.GfxPassCompute.constructor [constructor]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=true sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=true sharedWrite=true
   sharedWrite: +0:11
   escaping: i
-  calls: nish.GfxPassStorages.count nish.GpuContext.poll nish.gfxPassComputeBuilt nish.gfxPassComputeEntry nish.gfxPassComputeSource nish.gfxPassMessage nish_str_index_of nish_str_index_of_from nishgfx_bind_group_buffer nishgfx_bind_group_new_compute nishgfx_compute_pipeline_create_storage nishgfx_error_next nishgfx_shader_create nishgfx_shader_release
+  calls: nish.GfxPassStorages.count nish.GpuContext.poll nish.gfxPassComputeBuilt nish.gfxPassComputeEntry nish.gfxPassComputeSource nish.gfxPassMessage nish_arena_mark nish_arena_release nish_str_index_of nish_str_index_of_from nishgfx_bind_group_buffer nishgfx_bind_group_new_compute nishgfx_compute_pipeline_create_storage nishgfx_error_next nishgfx_shader_create nishgfx_shader_release
   pointer this: size=24 writesThrough=true captured=false
   pointer gpu: size=56 writesThrough=false captured=false passedTo=nish.GpuContext.poll#0
   pointer storages: size=72 writesThrough=false captured=false passedTo=nish.GfxPassStorages.count#0
@@ -1830,7 +1830,7 @@ function GfxPassComputes.dispatchAt(this: GfxPassComputes, run: GfxComputeRun, a
   callee +18:7 GfxPassCompute.dispatch -> @nish.GfxPassCompute.dispatch
   callee +20:7 GfxPassCompute.dispatch -> @nish.GfxPassCompute.dispatch
 function GfxPassGroup.constructor(this: GfxPassGroup, gpu: GpuContext, on: boolean, linear: Sampler, kit: GfxPassKit): void -> @nish.GfxPassGroup.constructor [constructor]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=true
   sharedWrite: +0:11
   calls: nishgfx_bind_group_buffer nishgfx_bind_group_new_pass nishgfx_bind_group_sampler
   pointer this: size=8 writesThrough=true captured=false
@@ -2025,7 +2025,7 @@ function GfxPassGroups.setOn(this: GfxPassGroups, k: i32, run: GfxPassRun, slot:
   callee +42:14 GfxPassGroup.setOn -> @nish.GfxPassGroup.setOn
   callee +45:14 GfxPassGroup.setOn -> @nish.GfxPassGroup.setOn
 function GfxPassEncoder.constructor(this: GfxPassEncoder, gpu: GpuContext): void -> @nish.GfxPassEncoder.constructor [constructor]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=true
   sharedWrite: +0:33
   calls: nishgfx_encoder_create
   pointer this: size=8 writesThrough=true captured=false
@@ -2042,7 +2042,7 @@ function gfxPassActiveSide(t: i32, active: f64, height: boolean): f64 -> @nish.g
   local +4:9 whole: f64 (const)
   local +5:9 divisor: f64 (const)
 function GfxComputeRun.constructor(this: GfxComputeRun, enc: GfxPassEncoder): void -> @nish.GfxComputeRun.constructor [constructor]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=true
   sharedWrite: +0:30
   calls: nishgfx_compute_pass_begin
   pointer this: size=8 writesThrough=true captured=false
@@ -2051,7 +2051,7 @@ function GfxComputeRun.constructor(this: GfxComputeRun, enc: GfxPassEncoder): vo
   local -1:11 e: NishGfxEncoder | null (const)
   callee +0:30 nishgfx_compute_pass_begin -> @nishgfx_compute_pass_begin
 function GfxPassRun.constructor(this: GfxPassRun, enc: GfxPassEncoder, targets: GfxPassTargets, scene: GfxScene, at: i32, activeWidth: f64, activeHeight: f64): void -> @nish.GfxPassRun.constructor [constructor]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=true
   sharedWrite: +0:13
   escaping: activeHeight activeWidth
   calls: llvm.fptosi.sat.i32.f64 nish.______std_gfx$.gfxPassTargetDeep nish.gfxPassActiveSide nishgfx_offscreen_view nishgfx_pass_begin nishgfx_pass_set_viewport
@@ -2178,7 +2178,7 @@ function gfxReplayDraw(run: GfxPassRun, at: i32, shaders: GfxPassShaders, target
   callee +19:5 GfxPassGroups.setOn -> @nish.GfxPassGroups.setOn
   callee +21:5 GfxPassRun.draw -> @nish.GfxPassRun.draw
 function gfxReplayDispatches(gpu: GpuContext, count: i32, computes: GfxPassComputes): void -> @nish.gfxReplayDispatches
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.GfxPassEncoder.constructor
   calls: nish.GfxComputeRun.constructor nish.GfxPassComputes.dispatchAt nish.GfxPassEncoder.constructor nishgfx_compute_pass_end nishgfx_encoder_finish
   pointer gpu: size=56 writesThrough=false captured=false passedTo=nish.GfxPassEncoder.constructor#1
@@ -2195,7 +2195,7 @@ function gfxReplayDispatches(gpu: GpuContext, count: i32, computes: GfxPassCompu
   local +11:11 at: i32 (const)
   callee +13:7 GfxPassComputes.dispatchAt -> @nish.GfxPassComputes.dispatchAt
 function gfxReplay(gpu: GpuContext, from: i32, to: i32, shaders: GfxPassShaders, targets: GfxPassTargets, groups: GfxPassGroups, scene: GfxScene, storages: GfxPassStorages, kit: GfxPassKit, activeWidth: f64, activeHeight: f64): void -> @nish.gfxReplay
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.GfxPassEncoder.constructor
   escaping: activeHeight activeWidth from
   calls: nish.GfxPassEncoder.constructor nish.GfxPassRun.constructor nish.gfxReplayDraw nishgfx_encoder_finish nishgfx_pass_end
@@ -2436,7 +2436,7 @@ function messageOf(msg: u8[]): string -> @nish.messageOf
   stackSites=0 stackLocals=0
   local +0:7 end: i32 (let)
 function GpuContext.constructor(this: GpuContext, title: string, width: u32, height: u32, windowed: boolean, vsync: boolean): void -> @nish.GpuContext.constructor [exported constructor]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=true
   sharedWrite: +0:33
   escaping: height title vsync width windowed
   calls: nish_str_index_of nish_str_index_of_from nishgfx_adapter_request nishgfx_device_request nishgfx_instance_create nishgfx_surface_configure nishgfx_surface_create nishgfx_window_create
@@ -3182,7 +3182,7 @@ struct Buffer (class) size=16 align=8 exported
   method writeU16 -> @nish.Buffer.writeU16
   method readInto -> @nish.Buffer.readInto
 function Buffer.constructor(this: Buffer, gpu: GpuContext, size: u64, usage: u32): void -> @nish.Buffer.constructor [exported constructor]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=true
   sharedWrite: +0:32
   escaping: size
   calls: nishgfx_buffer_new
@@ -3347,7 +3347,7 @@ function isEntryName(s: string): boolean -> @nish.isEntryName
   calls: nish_str_index_of nish_str_index_of_from
   stackSites=0 stackLocals=0
 function ShaderModule.constructor(this: ShaderModule, gpu: GpuContext, wgsl: string): void -> @nish.ShaderModule.constructor [exported constructor]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=true
   sharedWrite: +0:62
   escaping: wgsl
   calls: nish_str_index_of nish_str_index_of_from nishgfx_shader_create
@@ -3407,7 +3407,7 @@ function builderProblem(b: RenderPipelineBuilder): string -> @nish.builderProble
   callee +32:18 formatBytes -> @nish.formatBytes
   local +33:11 at: i32 (const)
 function RenderPipeline.constructor(this: RenderPipeline, gpu: GpuContext, shader: ShaderModule, b: RenderPipelineBuilder): void -> @nish.RenderPipeline.constructor [exported constructor]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=true
   sharedWrite: +0:11
   calls: nish.GpuContext.colorFormat nish_str_index_of nish_str_index_of_from nishgfx_pipeline_create nishgfx_pipeline_desc_attribute nishgfx_pipeline_desc_blend nishgfx_pipeline_desc_new nishgfx_pipeline_desc_step nishgfx_pipeline_desc_topology
   pointer this: size=8 writesThrough=true captured=false
@@ -3450,7 +3450,7 @@ function createRenderPipeline(gpu: GpuContext, shader: ShaderModule, b: RenderPi
   callee +8:16 new GpuError -> @nish.GpuError.constructor
   callee +10:13 new RenderPipeline -> @nish.RenderPipeline.constructor
 function ComputePipeline.constructor(this: ComputePipeline, gpu: GpuContext, shader: ShaderModule, entry: string): void -> @nish.ComputePipeline.constructor [exported constructor]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=true
   sharedWrite: +0:11
   escaping: entry
   calls: nish_str_index_of nish_str_index_of_from nishgfx_compute_pipeline_create
@@ -3534,7 +3534,7 @@ struct ComputeBindGroup (class) size=8 align=8 exported
   method ready -> @nish.ComputeBindGroup.ready
   method bindBuffer -> @nish.ComputeBindGroup.bindBuffer
 function Texture.constructor(this: Texture, gpu: GpuContext, width: u32, height: u32): void -> @nish.Texture.constructor [exported constructor]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=true
   sharedWrite: +0:33
   escaping: height width
   calls: nishgfx_texture_create
@@ -3574,7 +3574,7 @@ function createTexture(gpu: GpuContext, width: i32, height: i32): Result<Texture
   callee +4:16 new GpuError -> @nish.GpuError.constructor
   callee +6:13 new Texture -> @nish.Texture.constructor
 function Sampler.constructor(this: Sampler, gpu: GpuContext, filter: u32): void -> @nish.Sampler.constructor [exported constructor]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=true
   sharedWrite: +0:33
   escaping: filter
   calls: nishgfx_sampler_create
@@ -3599,7 +3599,7 @@ function createSampler(gpu: GpuContext, filter: i32): Result<Sampler, GpuError> 
   callee +4:16 new GpuError -> @nish.GpuError.constructor
   callee +6:13 new Sampler -> @nish.Sampler.constructor
 function BindGroup.constructor(this: BindGroup, gpu: GpuContext, pipeline: RenderPipeline, index: u32): void -> @nish.BindGroup.constructor [exported constructor]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=true
   sharedWrite: +0:45
   escaping: index
   calls: nishgfx_bind_group_new
@@ -3678,7 +3678,7 @@ function createBindGroup(gpu: GpuContext, pipeline: RenderPipeline, index: i32):
   callee +7:16 new GpuError -> @nish.GpuError.constructor
   callee +9:13 new BindGroup -> @nish.BindGroup.constructor
 function ComputeBindGroup.constructor(this: ComputeBindGroup, gpu: GpuContext, pipeline: ComputePipeline, index: u32): void -> @nish.ComputeBindGroup.constructor [exported constructor]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=true
   sharedWrite: +0:45
   escaping: index
   calls: nishgfx_bind_group_new_compute
@@ -3792,7 +3792,7 @@ struct ComputePass (class) size=16 align=8 exported
   method setBindGroup -> @nish.ComputePass.setBindGroup
   method dispatch -> @nish.ComputePass.dispatch
 function RenderTarget.constructor(this: RenderTarget, gpu: GpuContext, width: u32, height: u32, format: i32, surface: boolean): void -> @nish.RenderTarget.constructor [exported constructor]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=true
   sharedWrite: +0:32
   escaping: format height surface width
   calls: nishgfx_offscreen_create_format
@@ -3841,7 +3841,7 @@ function createRenderTexture(gpu: GpuContext, width: i32, height: i32, format: i
   callee +8:7 new GpuError -> @nish.GpuError.constructor
   callee +11:13 new RenderTarget -> @nish.RenderTarget.constructor
 function RenderPass.constructor(this: RenderPass, gpu: GpuContext, target: RenderTarget, load: i32, r: f64, g: f64, b: f64, a: f64): void -> @nish.RenderPass.constructor [exported constructor]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=true
   sharedWrite: +0:14
   escaping: a b g r
   calls: nishgfx_encoder_create nishgfx_offscreen_view nishgfx_pass_begin nishgfx_surface_acquire
@@ -3958,7 +3958,7 @@ function beginPass(gpu: GpuContext, target: RenderTarget, load: i32, r: f64, g: 
   callee +7:16 new GpuError -> @nish.GpuError.constructor
   callee +9:13 new RenderPass -> @nish.RenderPass.constructor
 function ComputePass.constructor(this: ComputePass, gpu: GpuContext): void -> @nish.ComputePass.constructor [exported constructor]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=true
   sharedWrite: +0:33
   calls: nishgfx_compute_pass_begin nishgfx_encoder_create
   pointer this: size=16 writesThrough=true captured=false
