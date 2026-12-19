@@ -512,13 +512,13 @@ NL2884  an optional field's `new C()` default whose class takes
         constructor arguments or does more than assign defaults
 NL2885  an `unknown` that is not `"ignore"` or `"error"`, or given with
         `rest`
-NL2886  a `constraints` keyword that is not one this option checks
-NL2887  a keyword on a field whose type it does not apply to
-NL2888  a keyword's value that is not a literal it can check
-NL2889  a lower bound above its upper bound
-NL2890  a `pattern` that `regexCompile` refuses
-NL2891  a `format` that `jsonFormatId` does not know
-NL2892  an `enum` or `const` value that is not of the field's type
+NL2894  a `constraints` keyword that is not one this option checks
+NL2895  a keyword on a field whose type it does not apply to
+NL2896  a keyword's value that is not a literal it can check
+NL2897  a lower bound above its upper bound
+NL2898  a `pattern` that `regexCompile` refuses
+NL2899  a `format` that `jsonFormatId` does not know
+NL2900  an `enum` or `const` value that is not of the field's type
 ```
 
 A spread in the literal is refused (NL2711), a computed key as it is

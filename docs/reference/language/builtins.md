@@ -5487,13 +5487,13 @@ export const main = (): i32 => {
   | an optional field with no initializer whose constructor assigns it more than once, under a condition, or a value that is not `[]`, `new Map()` or `new C()` with no arguments, or whose constructor does more than assign defaults | NL2883 | `tests/link/json_reject_default_value`, `tests/link/json_reject_default_twice`, `tests/link/json_reject_default_conditional`, `tests/link/json_reject_default_ctor_extra` |
   | an optional field's `new C()` default whose class takes constructor arguments or does more than assign defaults in its constructor | NL2884 | `tests/link/json_reject_default_ctor_args`, `tests/link/json_reject_default_nested_extra` |
   | `unknown` that is not `"ignore"` or `"error"`, or given with `rest` | NL2885 | `tests/link/json_reject_unknown_value`, `tests/link/json_reject_unknown_rest` |
-  | a `constraints` keyword that is not one of the sixteen JSON Schema keywords typed JSON checks | NL2886 | `tests/link/json_reject_constraint_keyword` |
-  | a keyword on a field whose type it does not apply to, `minLength` on an `i32` say | NL2887 | `tests/link/json_reject_constraint_type`, `json_reject_constraint_unique_f64` |
-  | a keyword's value not the literal it takes: a bound the field's type does not hold exactly, a negative length or count, a `multipleOf` that is not positive | NL2888 | `tests/link/json_reject_constraint_value`, `json_reject_constraint_f64_inexact`, `json_reject_constraint_int_fits`, `json_reject_constraint_i64_edge` (an `i64` or `u64` bound stops at 2^63 - 1 in magnitude), `json_reject_constraint_multiple_zero`, `json_reject_constraint_count`, `json_reject_constraint_enum_empty`, `json_reject_constraint_unique_value`, `json_reject_constraint_pattern_literal` |
-  | `minimum` above `maximum`, `minLength` above `maxLength`, `minItems` above `maxItems` or `minProperties` above `maxProperties`, so no value passes both (only these four pairs are compared: an exclusive bound is compared with no other bound, and an `enum` or `const` value with no bound, so a contradiction among them compiles and every decoding of the field fails) | NL2889 | `tests/link/json_reject_constraint_range`, `json_reject_constraint_range_exact`, `json_reject_constraint_items_range`, `json_reject_constraint_properties_range` |
-  | a `pattern` that `nish/regex` does not compile | NL2890 | `tests/link/json_reject_constraint_pattern` |
-  | a `format` that `nish/json-format` does not check | NL2891 | `tests/link/json_reject_constraint_format` |
-  | an `enum` or `const` value that is not a literal of the field's type | NL2892 | `tests/link/json_reject_constraint_enum`, `json_reject_constraint_const_type` |
+  | a `constraints` keyword that is not one of the sixteen JSON Schema keywords typed JSON checks | NL2894 | `tests/link/json_reject_constraint_keyword` |
+  | a keyword on a field whose type it does not apply to, `minLength` on an `i32` say | NL2895 | `tests/link/json_reject_constraint_type`, `json_reject_constraint_unique_f64` |
+  | a keyword's value not the literal it takes: a bound the field's type does not hold exactly, a negative length or count, a `multipleOf` that is not positive | NL2896 | `tests/link/json_reject_constraint_value`, `json_reject_constraint_f64_inexact`, `json_reject_constraint_int_fits`, `json_reject_constraint_i64_edge` (an `i64` or `u64` bound stops at 2^63 - 1 in magnitude), `json_reject_constraint_multiple_zero`, `json_reject_constraint_count`, `json_reject_constraint_enum_empty`, `json_reject_constraint_unique_value`, `json_reject_constraint_pattern_literal` |
+  | `minimum` above `maximum`, `minLength` above `maxLength`, `minItems` above `maxItems` or `minProperties` above `maxProperties`, so no value passes both (only these four pairs are compared: an exclusive bound is compared with no other bound, and an `enum` or `const` value with no bound, so a contradiction among them compiles and every decoding of the field fails) | NL2897 | `tests/link/json_reject_constraint_range`, `json_reject_constraint_range_exact`, `json_reject_constraint_items_range`, `json_reject_constraint_properties_range` |
+  | a `pattern` that `nish/regex` does not compile | NL2898 | `tests/link/json_reject_constraint_pattern` |
+  | a `format` that `nish/json-format` does not check | NL2899 | `tests/link/json_reject_constraint_format` |
+  | an `enum` or `const` value that is not a literal of the field's type | NL2900 | `tests/link/json_reject_constraint_enum`, `json_reject_constraint_const_type` |
   | a rename to a key that is not valid UTF-8, a lone surrogate such as `"\ud800"` included, which no input could give | NL2499 | `json_reject_options_surrogate` |
   | `presence` or one of its entries not written as an object literal of string literals | NL2493 | `json_reject_presence_not_object`, `json_reject_presence_not_literal` |
   | `presence` naming a field, or a presence field, the class does not declare | NL2495 | `json_reject_presence_misspelt_field`, `json_reject_presence_misspelt_flag` |
@@ -5657,7 +5657,7 @@ export const main = (): i32 => {
   pattern is compiled once per decoder, on its first use, and matched in time
   linear in the string; a format is `nish/json-format`'s check. A `null` in a
   `| null` field is not checked, and encoding checks nothing. Every keyword
-  and value is checked where the class is declared (NL2886 to NL2892, in the
+  and value is checked where the class is declared (NL2894 to NL2900, in the
   table above), and a class without `constraints` compiles to the decoder it
   did before (`tests/link/json_constraints`, whose `Plain` decoder holds no
   check).
