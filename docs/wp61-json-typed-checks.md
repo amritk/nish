@@ -45,7 +45,7 @@ The owner has decided the following, and this note does not reopen it:
 ## 1. The problem
 
 A Nish program that receives JSON from a peer writes a class and calls
-`jsonDecode` (`std/json-typed.ts:3226`). The decoder the compiler writes for
+`jsonDecode` (`std/json-typed.ts:2952`). The decoder the compiler writes for
 it checks the *shape*:
 
 - every key names a field (`JSON_DECODE_UNKNOWN`, `:524`);
@@ -73,7 +73,7 @@ value, and a TypeScript program checks or coerces it by hand or with a
 validator, which is a second walk over the tree. Nish's strict decode refuses
 `{"id":"7"}` for `id: i32`: `d.i32()` reads the token, finds a string, and
 fails with `JSON_DECODE_TYPE` at byte 6, the string's first byte. The read is
-`integer` (`std/json-typed.ts:2535`), which calls `wrongType` (`:927`), which
+`integer` (`std/json-typed.ts:2241`), which calls `wrongType` (`:1203`), which
 fails at `this.tok.tokStart`. That stays the default.
 
 ## 2. What exists today
@@ -84,27 +84,27 @@ fails at `this.tok.tokStart`. That stays the default.
 
 **The library**, `std/json-typed.ts`:
 
-- `jsonDecode(d, out)` (`:2458`), `jsonDecodeUnion(d, prev)` (`:2479`) and
-  `jsonEncode(w, v)` (`:2494`) are generic functions. The compiler lowers each
+- `jsonDecode(d, out)` (`:2952`), `jsonDecodeUnion(d, prev)` (`:2973`) and
+  `jsonEncode(w, v)` (`:2988`) are generic functions. The compiler lowers each
   in place, per module, into one internal function (a "part") per class,
   array, map and union it meets. Under Node, where the types are erased, the
   three end the program with an error.
-- `JsonDecoder` (`:846`) holds the tokenizer, two sticky fields (`failed` and
-  `errorAt`), `ignoreUnknown` (`:862`) and the map-key budget `maxMapKeys`.
-  `fail(code, at)` (`:913`) records only the first error. After a failure,
-  `take` (`:1288`) returns at once, so every later read is a no-op.
-- `wrongType()` (`:927`) and `unknownField()` (`:1488`) are `@internal` and
+- `JsonDecoder` (`:1093`) holds the tokenizer, two sticky fields (`failed` and
+  `errorAt`), `ignoreUnknown` (`:1111`) and the map-key budget `maxMapKeys`.
+  `fail(code, at)` (`:1189`) records only the first error. After a failure,
+  `take` (`:1762`) returns at once, so every later read is a no-op.
+- `wrongType()` (`:1203`) and `unknownField()` (`:1962`) are `@internal` and
   called by name by the generated decoder. `unknownField()` steps over an
   unknown key's value with the tokenizer's `skipValue` when `ignoreUnknown` is
-  set (`:1509`).
-- The value reads are methods: `i32()` (`:1793`), `u32()`, `i64()` (`:1821`),
-  `u64()`, `number(n)` (`:1875`), `f64()` (`:1996`), `boolean()` (`:2012`),
-  `string(cur)` (`:2030`), and the array and `| null` variants after them. The
-  four integer reads share `integer(lo, hi, bounded)` (`:1767`). It already
+  set (`:1983`).
+- The value reads are methods: `i32()` (`:2260`), `u32()`, `i64()` (`:2288`),
+  `u64()`, `number(n)` (`:2348`), `f64()` (`:2474`), `boolean()` (`:2496`),
+  `string(cur)` (`:2520`), and the array and `| null` variants after them. The
+  four integer reads share `integer(lo, hi, bounded)` (`:2241`). It already
   compares a value with a range and fails with `JSON_DECODE_RANGE` at
   `tok.tokStart`.
-- The codes are `JSON_DECODE_OK = 0` (`:509`) and `TYPE = -20` through
-  `TAG = -26` (`:516` to `:547`). **The next free code is -27.** The
+- The codes are `JSON_DECODE_OK = 0` (`:510`) and `TYPE = -20` through
+  `TAG = -26` (`:517` to `:548`). **The next free code is -27.** The
   tokenizer's own codes are -1 to -13 (`std/json-tokenizer.ts:132` to `:156`).
   Its limits, `JsonLimits`, are nesting depth, bytes in one string, bytes in
   one number and bytes in the whole window (`std/json-tokenizer.ts:182`).
@@ -160,7 +160,7 @@ same fact, and the same per-field `seen` flags and after-the-loop block that
 | `nish/json-number` | exact decimal comparison and `multipleOf`, never through `f64` | `jsonNumberCompare`, `std/json-number.ts:295`; `jsonNumberMultipleOf`, `:445` |
 | `nish/regex` | a compiled regex that never backtracks | `regexCompile`, `std/regex.ts:4940`; `test`, `:4626` |
 
-`JsonNumber` (`std/json-typed.ts:788`) already keeps a number's text exactly.
+`JsonNumber` (`std/json-typed.ts:770`) already keeps a number's text exactly.
 
 ## 3. The decision
 
@@ -276,7 +276,7 @@ check branches to one block. In strict mode that block calls a new
 constraintFailed(keyword: i32): void
 ```
 
-This is the twin of `wrongType` (`std/json-typed.ts:1664`). It records
+This is the twin of `wrongType` (`std/json-typed.ts:1203`). It records
 `JSON_DECODE_CONSTRAINT = -27` at `tok.tokStart` through the same sticky
 `fail`, so a program that checks `d.failed` needs no change.
 
@@ -367,7 +367,7 @@ no variant is the obvious default.
   class. Its own fields then convert and default by the rules below.
 
 **The top-level union entry never fails either.** `jsonDecodeUnion(d, prev)`
-(`std/json-typed.ts:3247`) is in coercion mode when the union's variants are
+(`std/json-typed.ts:2973`) is in coercion mode when the union's variants are
 coerce classes. A union mixing coerce and strict variants is refused, by the
 transitivity rule above. It answers as follows:
 
@@ -509,7 +509,7 @@ written back as `7`.
 In coercion mode, a field takes its default (§5.4) when any of these happens:
 
 1. **The value has no conversion.** The value is stepped over with the same
-   `skipValue` that `unknownField` uses (`std/json-typed.ts:2250`). Its cost is
+   `skipValue` that `unknownField` uses (`std/json-typed.ts:1983`). Its cost is
    bounded by the same limits.
 2. **Out of range.** A number, or a converted string, is out of the field's
    range: `RANGE` in strict mode.
@@ -617,8 +617,8 @@ A new diagnostic covers each of these:
 **Inside the decode, `failed` is still the stop.** Today every read is
 bounded by one sticky field:
 
-- `fail` records a code only while `failed` is `OK` (`std/json-typed.ts:1213`);
-- `take` returns at once once `failed` is not `OK` (`:1288`), and so does
+- `fail` records a code only while `failed` is `OK` (`std/json-typed.ts:1189`);
+- `take` returns at once once `failed` is not `OK` (`:1762`), and so does
   every read built on it;
 - the generated code branches on `failed` through `jsonDecoderOk`
   (`src/emit-json.ts:433`), for example in `emitJsonEnumCheck` (`:1207`).
@@ -1018,7 +1018,7 @@ The repair log's default (§5.6) is not a question: the measurement decides it.
   after an `OK`. Today the table lives only in the module header
   (`std/json-typed.ts:416` to `:429`).
 - **The encode helpers.** A note in the reference says that
-  `jsonEncodeI32Array` (`std/json-typed.ts:3342`) and its kin,
+  `jsonEncodeI32Array` (`std/json-typed.ts:3068`) and its kin,
   `jsonEncodeStringOrNull`, `jsonEncodeU64` and `jsonEncodeNumber` are the
   helpers the generated encoder calls, not an API a program is meant to call.
 - **The header's count.** The header says a class has "three" options

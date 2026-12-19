@@ -10823,7 +10823,8 @@ declare noundef i32 @nish.JsonDecoder.stringShape(%struct.JsonDecoder* noundef n
 declare noundef i32 @nish.JsonDecoder.stringFrom(%struct.JsonDecoder* noundef nonnull readonly align 8 dereferenceable(72) nocapture) #2
 declare noundef i32 @nish.JsonDecoder.stringEnd(%struct.JsonDecoder* noundef nonnull readonly align 8 dereferenceable(72) nocapture) #2
 declare noundef double @nish.JsonDecoder.stringF64(%struct.JsonDecoder* noundef nonnull readonly align 8 dereferenceable(72) nocapture) #1
-declare noundef i64 @nish.JsonDecoder.coerceInteger(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(72) nocapture, i64 noundef, i64 noundef, i1 noundef zeroext) #1
+declare noundef double @nish.JsonDecoder.tokenF64(%struct.JsonDecoder* noundef nonnull readonly align 8 dereferenceable(72) nocapture) #1
+declare noundef i64 @nish.JsonDecoder.integerMiss(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(72) nocapture, i32 noundef, i64 noundef, i64 noundef, i1 noundef zeroext) #1
 declare noundef i64 @nish.JsonDecoder.coerceU64(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(72) nocapture) #1
 declare noundef i32 @nish.JsonDecoder.coerceBoolean(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(72) nocapture, i32 noundef) #1
 declare noundef i32 @nish.JsonDecoder.coerceMark(%struct.JsonDecoder* noundef nonnull readonly align 8 dereferenceable(72) nocapture) #2
@@ -11448,7 +11449,8 @@ declare noundef i32 @nish.JsonDecoder.stringShape(%struct.JsonDecoder* noundef n
 declare noundef i32 @nish.JsonDecoder.stringFrom(%struct.JsonDecoder* noundef nonnull readonly align 8 dereferenceable(72) nocapture) #2
 declare noundef i32 @nish.JsonDecoder.stringEnd(%struct.JsonDecoder* noundef nonnull readonly align 8 dereferenceable(72) nocapture) #2
 declare noundef double @nish.JsonDecoder.stringF64(%struct.JsonDecoder* noundef nonnull readonly align 8 dereferenceable(72) nocapture) #0
-declare noundef i64 @nish.JsonDecoder.coerceInteger(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(72) nocapture, i64 noundef, i64 noundef, i1 noundef zeroext) #0
+declare noundef double @nish.JsonDecoder.tokenF64(%struct.JsonDecoder* noundef nonnull readonly align 8 dereferenceable(72) nocapture) #0
+declare noundef i64 @nish.JsonDecoder.integerMiss(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(72) nocapture, i32 noundef, i64 noundef, i64 noundef, i1 noundef zeroext) #0
 declare noundef i64 @nish.JsonDecoder.coerceU64(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(72) nocapture) #0
 declare noundef i32 @nish.JsonDecoder.coerceBoolean(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(72) nocapture, i32 noundef) #0
 declare noundef i32 @nish.JsonDecoder.coerceMark(%struct.JsonDecoder* noundef nonnull readonly align 8 dereferenceable(72) nocapture) #2
@@ -12020,7 +12022,8 @@ declare noundef i32 @nish.JsonDecoder.stringShape(%struct.JsonDecoder* noundef n
 declare noundef i32 @nish.JsonDecoder.stringFrom(%struct.JsonDecoder* noundef nonnull readonly align 8 dereferenceable(72) nocapture) #2
 declare noundef i32 @nish.JsonDecoder.stringEnd(%struct.JsonDecoder* noundef nonnull readonly align 8 dereferenceable(72) nocapture) #2
 declare noundef double @nish.JsonDecoder.stringF64(%struct.JsonDecoder* noundef nonnull readonly align 8 dereferenceable(72) nocapture) #0
-declare noundef i64 @nish.JsonDecoder.coerceInteger(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(72) nocapture, i64 noundef, i64 noundef, i1 noundef zeroext) #0
+declare noundef double @nish.JsonDecoder.tokenF64(%struct.JsonDecoder* noundef nonnull readonly align 8 dereferenceable(72) nocapture) #0
+declare noundef i64 @nish.JsonDecoder.integerMiss(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(72) nocapture, i32 noundef, i64 noundef, i64 noundef, i1 noundef zeroext) #0
 declare noundef i64 @nish.JsonDecoder.coerceU64(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(72) nocapture) #0
 declare noundef i32 @nish.JsonDecoder.coerceBoolean(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(72) nocapture, i32 noundef) #0
 declare noundef i32 @nish.JsonDecoder.coerceMark(%struct.JsonDecoder* noundef nonnull readonly align 8 dereferenceable(72) nocapture) #2
@@ -12424,7 +12427,8 @@ declare noundef i32 @nish.JsonDecoder.stringShape(%struct.JsonDecoder* noundef n
 declare noundef i32 @nish.JsonDecoder.stringFrom(%struct.JsonDecoder* noundef nonnull readonly align 8 dereferenceable(72) nocapture) #2
 declare noundef i32 @nish.JsonDecoder.stringEnd(%struct.JsonDecoder* noundef nonnull readonly align 8 dereferenceable(72) nocapture) #2
 declare noundef double @nish.JsonDecoder.stringF64(%struct.JsonDecoder* noundef nonnull readonly align 8 dereferenceable(72) nocapture) #0
-declare noundef i64 @nish.JsonDecoder.coerceInteger(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(72) nocapture, i64 noundef, i64 noundef, i1 noundef zeroext) #0
+declare noundef double @nish.JsonDecoder.tokenF64(%struct.JsonDecoder* noundef nonnull readonly align 8 dereferenceable(72) nocapture) #0
+declare noundef i64 @nish.JsonDecoder.integerMiss(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(72) nocapture, i32 noundef, i64 noundef, i64 noundef, i1 noundef zeroext) #0
 declare noundef i64 @nish.JsonDecoder.coerceU64(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(72) nocapture) #0
 declare noundef i32 @nish.JsonDecoder.coerceBoolean(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(72) nocapture, i32 noundef) #0
 declare noundef i32 @nish.JsonDecoder.coerceMark(%struct.JsonDecoder* noundef nonnull readonly align 8 dereferenceable(72) nocapture) #2
@@ -12698,7 +12702,8 @@ declare noundef i32 @nish.JsonDecoder.stringShape(%struct.JsonDecoder* noundef n
 declare noundef i32 @nish.JsonDecoder.stringFrom(%struct.JsonDecoder* noundef nonnull readonly align 8 dereferenceable(72) nocapture) #2
 declare noundef i32 @nish.JsonDecoder.stringEnd(%struct.JsonDecoder* noundef nonnull readonly align 8 dereferenceable(72) nocapture) #2
 declare noundef double @nish.JsonDecoder.stringF64(%struct.JsonDecoder* noundef nonnull readonly align 8 dereferenceable(72) nocapture) #0
-declare noundef i64 @nish.JsonDecoder.coerceInteger(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(72) nocapture, i64 noundef, i64 noundef, i1 noundef zeroext) #0
+declare noundef double @nish.JsonDecoder.tokenF64(%struct.JsonDecoder* noundef nonnull readonly align 8 dereferenceable(72) nocapture) #0
+declare noundef i64 @nish.JsonDecoder.integerMiss(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(72) nocapture, i32 noundef, i64 noundef, i64 noundef, i1 noundef zeroext) #0
 declare noundef i64 @nish.JsonDecoder.coerceU64(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(72) nocapture) #0
 declare noundef i32 @nish.JsonDecoder.coerceBoolean(%struct.JsonDecoder* noundef nonnull align 8 dereferenceable(72) nocapture, i32 noundef) #0
 declare noundef i32 @nish.JsonDecoder.coerceMark(%struct.JsonDecoder* noundef nonnull readonly align 8 dereferenceable(72) nocapture) #2

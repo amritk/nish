@@ -1380,16 +1380,39 @@ export class JsonDecoder {
   }
 
   /**
-   * `coerce`'s integer read, for a value `integer` refused: an integral
-   * number however it is written, or a string that is one; the value must
-   * fit 2^53 when it is not spelt as an integer, so nothing is rounded.
+   * The value of the current number token, for `coerce`'s reads. It parses
+   * the token's text rather than calling the tokenizer's `numberF64`, so the
+   * strict `f64` read stays that function's one caller and keeps it inlined.
    *
+   * @returns The nearest `f64`.
+   */
+  private tokenF64(): f64 {
+    const tok: JsonTokenizer = this.tok
+    return jsonNumericF64(tok.src, tok.tokStart, tok.tokEnd)
+  }
+
+  /**
+   * The rest of `integer`, for a value that is not an integer token, kept out
+   * of it so the read of a plain integer stays small enough to inline. Without
+   * `coerce` it is the strict error. With it, an integral number however it
+   * is written, or a string that is one, is read; the value must fit 2^53
+   * when it is not spelt as an integer, so nothing is rounded.
+   *
+   * @param k The token kind `take` answered.
    * @param lo The least value accepted when `bounded`.
    * @param hi The greatest value accepted when `bounded`.
    * @param bounded Whether `lo` and `hi` apply.
    * @returns The value, logged as converted; `0` with the strict error otherwise.
    */
-  private coerceInteger(lo: i64, hi: i64, bounded: boolean): i64 {
+  private integerMiss(k: i32, lo: i64, hi: i64, bounded: boolean): i64 {
+    if (!this.coerce || (k !== JSON_TOK_NUMBER && k !== JSON_TOK_STRING)) {
+      if (k === JSON_TOK_NUMBER) {
+        this.fail(JSON_DECODE_RANGE, this.tok.tokStart)
+      } else if (k >= 0) {
+        this.wrongType()
+      }
+      return toI64(0)
+    }
     const tok: JsonTokenizer = this.tok
     const at: i32 = tok.tokStart
     let code: i32 = JSON_DECODE_RANGE
@@ -1431,7 +1454,7 @@ export class JsonDecoder {
       v = tok.numberI64()
       exact = true
     } else if (tok.isIntegral()) {
-      f = tok.numberF64()
+      f = this.tokenF64()
     } else {
       this.fail(JSON_DECODE_RANGE, at)
       return toI64(0)
@@ -1454,7 +1477,7 @@ export class JsonDecoder {
   }
 
   /**
-   * `coerce`'s `u64` read, for a value `u64` refused: as `coerceInteger`,
+   * `coerce`'s `u64` read, for a value `u64` refused: as `integerMiss`,
    * with no negative value but `-0`.
    *
    * @returns The value, logged as converted; `0` with the strict error otherwise.
@@ -1488,7 +1511,7 @@ export class JsonDecoder {
       this.repair(code, at, 0, JSON_REPAIR_CONVERTED)
       return tok.numberU64()
     } else if (tok.isIntegral()) {
-      f = tok.numberF64()
+      f = this.tokenF64()
     } else {
       this.fail(JSON_DECODE_RANGE, at)
       return toU64(0)
@@ -1528,7 +1551,7 @@ export class JsonDecoder {
     } else if (k !== JSON_TOK_NUMBER || !t.isIntegral()) {
       return -1
     } else {
-      f = t.numberF64()
+      f = this.tokenF64()
     }
     if (f === 0 || f === 1) {
       this.repair(JSON_DECODE_TYPE, at, 0, JSON_REPAIR_CONVERTED)
@@ -2217,21 +2240,8 @@ export class JsonDecoder {
    */
   private integer(lo: i64, hi: i64, bounded: boolean): i64 {
     const k: i32 = this.take()
-    if (k !== JSON_TOK_NUMBER) {
-      if (k === JSON_TOK_STRING && this.coerce) {
-        return this.coerceInteger(lo, hi, bounded)
-      }
-      if (k >= 0) {
-        this.wrongType()
-      }
-      return toI64(0)
-    }
-    if (!this.tok.isInteger()) {
-      if (this.coerce) {
-        return this.coerceInteger(lo, hi, bounded)
-      }
-      this.fail(JSON_DECODE_RANGE, this.tok.tokStart)
-      return toI64(0)
+    if (k !== JSON_TOK_NUMBER || !this.tok.isInteger()) {
+      return this.integerMiss(k, lo, hi, bounded)
     }
     const v: i64 = this.tok.numberI64()
     if (bounded && (v < lo || v > hi)) {
