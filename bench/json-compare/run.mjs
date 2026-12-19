@@ -97,6 +97,11 @@
 // escalated `json …` name no case has, and when no case ran. --base <compiler> (a path
 // from the working directory) adds that build as one more side. Neither
 // writes docs/BENCHMARKS.md.
+//
+// --judge <fixture> gives --gate's verdict on samples a test wrote, with no
+// compiler, build or run: `{ gaps?, cases: [{ workload, corpus, samples:
+// { <implementation>: [ns], "nish-copy": [ns] } }] }`, `gaps` standing in for
+// docs/perf-gaps.md.
 import { spawnSync } from "node:child_process"
 import fs from "node:fs"
 import os from "node:os"
@@ -111,28 +116,35 @@ import { canonical, DEFAULT_ROUNDS, GATE_COLUMNS, roundOrder, roundsFor } from "
 const here = import.meta.dirname
 const root = path.resolve(here, "..", "..")
 const outDir = path.join(root, "build", "json-compare")
-const nishc = compilerFrom(process.argv.slice(2))
-
 const fail = (msg) => {
   console.error(`bench/json-compare/run.mjs: ${msg}`)
   process.exit(2)
 }
 
-const opts = { rounds: DEFAULT_ROUNDS, mb: 128, only: null, record: false, gate: false, base: null }
-for (let i = 0; i < nishc.rest.length; i++) {
-  const arg = nishc.rest[i]
-  if (arg === "--rounds") {
-    opts.rounds = Number(nishc.rest[++i])
+// Options are read and refused before the compiler is looked up, so a bad
+// command line is refused on a host with no build/nish, and --judge needs none.
+const argv = process.argv.slice(2)
+const opts = { rounds: DEFAULT_ROUNDS, mb: 128, only: null, record: false, gate: false, base: null, judge: null }
+const given = new Set()
+for (let i = 0; i < argv.length; i++) {
+  const arg = argv[i]
+  given.add(arg)
+  if (arg === "--compiler") {
+    i++
+  } else if (arg === "--rounds") {
+    opts.rounds = Number(argv[++i])
   } else if (arg === "--mb") {
-    opts.mb = Number(nishc.rest[++i])
+    opts.mb = Number(argv[++i])
   } else if (arg === "--only") {
-    opts.only = String(nishc.rest[++i]).split(",")
+    opts.only = String(argv[++i]).split(",")
   } else if (arg === "--record") {
     opts.record = true
   } else if (arg === "--gate") {
     opts.gate = true
   } else if (arg === "--base") {
-    opts.base = String(nishc.rest[++i])
+    opts.base = String(argv[++i])
+  } else if (arg === "--judge") {
+    opts.judge = path.resolve(String(argv[++i]))
   } else {
     fail(`unknown option ${arg}`)
   }
@@ -143,6 +155,14 @@ if (!(Number.isInteger(opts.rounds) && opts.rounds >= 1 && opts.mb > 0)) {
 if (opts.record && (opts.gate || opts.base !== null)) {
   fail("--gate and --base never write docs/BENCHMARKS.md: drop --record")
 }
+if (opts.judge !== null) {
+  const clash = ["--rounds", "--mb", "--only", "--record", "--base", "--compiler"].filter((o) => given.has(o))
+  if (clash.length > 0) {
+    fail(`--judge takes its cases, their samples and its gaps from the fixture: drop ${clash.join(", ")}`)
+  }
+  opts.gate = true
+}
+const nishc = opts.judge === null ? compilerFrom(argv) : null
 
 /**
  * The workloads: the offset of the digit each iteration rewrites (-1 for
@@ -185,7 +205,7 @@ const build = (what, cmd, args, cwd = root) => {
 /** Each toolchain's command and the version it answers, null when it is not installed. */
 const tool = (cmd, args) => ({ cmd, version: versionOf(cmd, args) })
 const tools = {
-  nish: tool(nishc.cmd, [...nishc.prefix, "--version"]),
+  nish: nishc === null ? { cmd: null, version: null } : tool(nishc.cmd, [...nishc.prefix, "--version"]),
   cc: tool(process.env.CC ?? "clang", ["--version"]),
   cxx: tool(process.env.CXX ?? "clang++", ["--version"]),
   cargo: tool("cargo", ["--version"]),
@@ -539,22 +559,31 @@ const main = () => {
     process.exitCode = 1
   }
   if (opts.gate) {
-    const failed = cases.filter((c) => !c.gate.pass)
-    for (const c of failed) {
-      process.stderr.write(`gate: ${caseRow(c)}: ${c.gate.why}\n`)
-    }
-    // The other escalated rows are bench/run.mjs's to check.
-    const ours = new Set([...escalated].filter((name) => name.startsWith("json ")))
-    const typos = unknownRows(ours, CASES.map(caseRow))
-    for (const name of typos) {
-      process.stderr.write(`gate: docs/perf-gaps.md escalates \`${name}\`, which no case is named\n`)
-    }
-    if (cases.length === 0) {
-      process.stderr.write("gate: no case was measured, so nothing was judged\n")
-    }
-    if (failed.length > 0 || typos.length > 0 || cases.length === 0) {
-      process.exitCode = 1
-    }
+    gateVerdict(cases, escalated)
+  }
+}
+
+/**
+ * The gate's answer on judged cases: each failing case and each escalated
+ * `json ` row that names no case on stderr, and exit status 1 when there is
+ * any, or when no case was measured.
+ */
+const gateVerdict = (cases, held) => {
+  const failed = cases.filter((c) => !c.gate.pass)
+  for (const c of failed) {
+    process.stderr.write(`gate: ${caseRow(c)}: ${c.gate.why}\n`)
+  }
+  // The other escalated rows are bench/run.mjs's to check.
+  const ours = new Set([...held].filter((name) => name.startsWith("json ")))
+  const typos = unknownRows(ours, CASES.map(caseRow))
+  for (const name of typos) {
+    process.stderr.write(`gate: docs/perf-gaps.md escalates \`${name}\`, which no case is named\n`)
+  }
+  if (cases.length === 0) {
+    process.stderr.write("gate: no case was measured, so nothing was judged\n")
+  }
+  if (failed.length > 0 || typos.length > 0 || cases.length === 0) {
+    process.exitCode = 1
   }
 }
 
@@ -610,6 +639,45 @@ const command = () =>
     ...(opts.base === null ? [] : [`--base ${opts.base}`]),
   ].join(" ")
 
+/**
+ * Judges one case against the gate columns with judgeRow and sets `c.gate`:
+ * Nish against its copy for the band, every gate column the run asked for
+ * expected, and `held` the rows docs/perf-gaps.md escalates.
+ */
+const judgeCase = (c, held) => {
+  const per = (name) => (c.runs.get(name) ?? []).map((r) => r.ns / c.iterations)
+  const samples = new Map(c.impls.map((impl) => [impl.name, per(impl.name)]))
+  const copy = per("nish-copy")
+  const columns = c.impls
+    .filter((impl) => !["nish", "nish-copy", "base"].includes(impl.name))
+    .map((impl) => ({
+      id: impl.name,
+      label: impl.labels?.[c.workload] ?? impl.label,
+      gate: GATE_COLUMNS.includes(impl.name),
+    }))
+  // A gate column the run asked for (--only) that has this workload must
+  // answer: one whose toolchain is missing or whose build failed fails the case.
+  const gateImpls = IMPLS.filter((impl) => opts.only === null || opts.only.includes(impl.name)).filter(
+    (impl) => GATE_COLUMNS.includes(impl.name) && impl.workloads.includes(c.workload)
+  )
+  const judged =
+    copy.length > 0 && samples.has("nish")
+      ? judgeRow({
+          name: caseRow(c),
+          samples,
+          columns,
+          pairs: [[per("nish"), copy]],
+          escalated: held,
+          expected: gateImpls.map((impl) => impl.name),
+          nishOnly: !IMPLS.some(
+            (impl) => GATE_COLUMNS.includes(impl.name) && impl.workloads.includes(c.workload)
+          ),
+        })
+      : null
+  c.gate = judged?.gate ?? { pass: false, why: "no A-vs-A band: run with nish in --only" }
+  return judged
+}
+
 const tables = (cases, skipped) => {
   // The toolchains the run used, not every one installed.
   const used = new Set(cases.flatMap((c) => c.impls.map((impl) => impl.tool)))
@@ -638,41 +706,12 @@ const tables = (cases, skipped) => {
   if (skipped.length > 0) {
     lines.push(`| Skipped | ${skipped.join(", ")}: toolchain missing |`)
   }
-  const held = escalated
   for (const c of cases) {
     const per = (name) => (c.runs.get(name) ?? []).map((r) => r.ns / c.iterations)
-    const samples = new Map(c.impls.map((impl) => [impl.name, per(impl.name)]))
-    const copy = per("nish-copy")
-    const columns = c.impls
-      .filter((impl) => !["nish", "nish-copy", "base"].includes(impl.name))
-      .map((impl) => ({
-        id: impl.name,
-        label: impl.labels?.[c.workload] ?? impl.label,
-        gate: GATE_COLUMNS.includes(impl.name),
-      }))
-    // A gate column the run asked for (--only) that has this workload must
-    // answer: one whose toolchain is missing or whose build failed fails the case.
-    const gateImpls = IMPLS.filter((impl) => opts.only === null || opts.only.includes(impl.name)).filter(
-      (impl) => GATE_COLUMNS.includes(impl.name) && impl.workloads.includes(c.workload)
-    )
-    const judged =
-      copy.length > 0 && samples.has("nish")
-        ? judgeRow({
-            name: caseRow(c),
-            samples,
-            columns,
-            pairs: [[per("nish"), copy]],
-            escalated: held,
-            expected: gateImpls.map((impl) => impl.name),
-            nishOnly: !IMPLS.some(
-              (impl) => GATE_COLUMNS.includes(impl.name) && impl.workloads.includes(c.workload)
-            ),
-          })
-        : null
+    const judged = judgeCase(c, escalated)
     const band = judged?.band ?? Number.NaN
     const verdicts = judged?.verdicts ?? []
     const base = judged?.base ?? null
-    c.gate = judged?.gate ?? { pass: false, why: "no A-vs-A band: run with nish in --only" }
     const what = `${fmt(c.bytes)} bytes${WORKLOADS[c.workload].written ? " written" : ""}`
     lines.push(
       "",
@@ -754,4 +793,40 @@ const record = (report) => {
   process.stderr.write(`recorded in ${path.relative(root, file)}\n`)
 }
 
-main()
+/**
+ * `--judge <fixture>`: the gate on samples a test wrote, with no compiler,
+ * build or run. The fixture is `{ gaps?, cases: [{ workload, corpus,
+ * samples: { <implementation>: [ns, ...], "nish-copy": [...] } }] }`; `gaps`
+ * stands in for docs/perf-gaps.md. Each case goes through judgeCase and
+ * gateVerdict, the code main() judges a measured run with.
+ */
+const judgeFixture = () => {
+  const fixture = JSON.parse(fs.readFileSync(opts.judge, "utf8"))
+  const held = fixture.gaps === undefined ? escalated : escalatedRows(fixture.gaps)
+  const nish = IMPLS.find((impl) => impl.name === "nish")
+  const known = [
+    ...IMPLS,
+    { ...nish, name: "nish-copy", label: "Nish (byte-identical copy)", labels: {} },
+    { ...nish, name: "base", label: "Nish built by --base", labels: {} },
+  ]
+  const cases = (fixture.cases ?? []).map((f) => {
+    if (!CASES.some((k) => k.workload === f.workload && k.corpus === f.corpus)) {
+      fail(`--judge: json ${f.workload}, ${f.corpus} is no case this bench times`)
+    }
+    const impls = Object.keys(f.samples).map(
+      (name) => known.find((impl) => impl.name === name) ?? fail(`--judge: ${name} is no implementation`)
+    )
+    const runs = new Map(impls.map((impl) => [impl.name, f.samples[impl.name].map((ns) => ({ ns, checksum: "" }))]))
+    const c = { workload: f.workload, corpus: f.corpus, iterations: 1, impls, runs }
+    judgeCase(c, held)
+    process.stdout.write(`${caseRow(c)}: ${c.gate.pass ? "pass" : "fail"}, ${c.gate.why}\n`)
+    return c
+  })
+  gateVerdict(cases, held)
+}
+
+if (opts.judge === null) {
+  main()
+} else {
+  judgeFixture()
+}

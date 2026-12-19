@@ -14303,17 +14303,94 @@ if (dealtHere("bench") && (!only || "bench-verdict".includes(only))) {
     alone(true).pass && alone(true).why.includes("Nish only") && !alone(false).pass,
     JSON.stringify([alone(true), alone(false)])
   )
-  // Both harnesses judge through judgeRow, not a gate of their own.
-  const harnesses = ["bench/run.mjs", "bench/json-compare/run.mjs"].map((f) => [
-    f,
-    fs.readFileSync(path.join(root, f), "utf8"),
-  ])
+  // Both harnesses' --judge mode runs their own gate path (the expected
+  // columns, the escalation read, the exit status) on samples written here,
+  // so a harness that drops `expected`, holds no row escalated or stops
+  // computing Nish-only cases turns one of these red.
+  const judgeDir = fs.mkdtempSync(path.join(os.tmpdir(), "nish-bench-judge-"))
+  const five = (ms) => [ms, ms, ms + 1, ms, ms]
+  const sides = (names, ms, copies = true) =>
+    Object.fromEntries(names.flatMap((n) => [[n, five(ms)], ...(copies ? [[`${n}-copy`, five(ms)]] : [])]))
+  const judged = (script, fixture, args = []) => {
+    const file = path.join(judgeDir, `${fs.readdirSync(judgeDir).length}.json`)
+    fs.writeFileSync(file, JSON.stringify(fixture))
+    const r = spawnSync(process.execPath, [path.join(root, "bench", ...script), "--judge", file, ...args], {
+      cwd: root,
+      encoding: "utf8",
+      timeout: 60_000,
+    })
+    return { status: r.status, out: `${r.stdout}${r.stderr}` }
+  }
+  const headline = (gaps, names) => ({
+    gaps,
+    rows: [{ name: "fib", samples: { ...sides(["nish", "base"], 110), ...sides(names, 100) } }],
+  })
+  const fibColumns = ["c", "rust", "rust-native", "go"]
+  const fibOpen = judged(["run.mjs"], headline("", fibColumns))
+  const fibHeld = judged(["run.mjs"], headline("escalated: `fib`\n", fibColumns))
   check(
-    "bench-verdict: bench/run.mjs and bench/json-compare/run.mjs judge every row with judgeRow, passing what they expected",
-    harnesses.every(([, text]) => text.includes("judgeRow({") && text.includes("expected:") && !/\bgateRow\(/.test(text)) &&
-      harnesses[1][1].includes("nishOnly:"),
-    harnesses.map(([f, text]) => `${f}: judgeRow ${text.includes("judgeRow({")}, gateRow ${/\bgateRow\(/.test(text)}`).join("; ")
+    "bench-verdict: bench/run.mjs --judge fails fib slower than C, and passes it when docs/perf-gaps.md escalates fib and --base is level",
+    fibOpen.status === 1 && fibOpen.out.includes("gate: fib: slower than") && fibHeld.status === 0,
+    JSON.stringify([fibOpen, fibHeld])
   )
+  // Nish faster than every column it has, so only the missing Rust fails it.
+  const noRust = { gaps: "", rows: [{ name: "fib", samples: { ...sides(["nish", "base"], 100), ...sides(["c", "go"], 110) } }] }
+  const fibNoRust = judged(["run.mjs"], noRust)
+  const fibNoRustAsked = judged(["run.mjs"], noRust, ["--no-rust"])
+  check(
+    "bench-verdict: bench/run.mjs --judge fails fib with no Rust samples, naming them, unless --no-rust leaves Rust out",
+    fibNoRust.status === 1 && fibNoRust.out.includes("expected rust, rust-native but not measured") && fibNoRustAsked.status === 0,
+    JSON.stringify([fibNoRust, fibNoRustAsked])
+  )
+  const twins = { gaps: "", rows: [{ name: "par-compute", samples: { ...sides(["nish"], 100), ...sides(["rust", "rust-native", "go"], 110) } }] }
+  const twinsRayon = judged(["run.mjs"], twins)
+  const twinsNoRayon = judged(["run.mjs"], twins, ["--no-rayon"])
+  check(
+    "bench-verdict: bench/run.mjs --judge expects the par twins' Rayon columns unless --no-rayon leaves them out",
+    twinsRayon.status === 1 && twinsRayon.out.includes("expected rayon, rayon-native but not measured") && twinsNoRayon.status === 0,
+    JSON.stringify([twinsRayon, twinsNoRayon])
+  )
+  const jsonCase = (workload, samples, gaps = "") => ({ gaps, cases: [{ workload, corpus: "citm_catalog.json", samples }] })
+  const typedGates = sides(["serde", "serde-native", "go"], 110, false)
+  const typedPair = { ...sides(["nish"], 100) }
+  const typedNoFull = judged(["json-compare", "run.mjs"], jsonCase("typed", { ...typedPair, ...typedGates }))
+  const typedFull = judged(
+    ["json-compare", "run.mjs"],
+    jsonCase("typed", { ...typedPair, ...typedGates, "simdjson-full": five(110) })
+  )
+  check(
+    "bench-verdict: json-compare --judge fails the typed case with no simdjson-full samples, naming the column, and passes it with them",
+    typedNoFull.status === 1 && typedNoFull.out.includes("expected simdjson-full but not measured") && typedFull.status === 0,
+    JSON.stringify([typedNoFull, typedFull])
+  )
+  const slowTyped = { ...sides(["nish", "base"], 110, false), "nish-copy": five(110), ...sides(["serde", "serde-native", "go", "simdjson-full"], 100, false) }
+  const typedOpen = judged(["json-compare", "run.mjs"], jsonCase("typed", slowTyped))
+  const typedHeld = judged(["json-compare", "run.mjs"], jsonCase("typed", slowTyped, "escalated: `json typed, citm_catalog.json`\n"))
+  check(
+    "bench-verdict: json-compare --judge fails a typed case slower than serde_json, and passes it when escalated and level with --base",
+    typedOpen.status === 1 && typedOpen.out.includes("gate: json typed, citm_catalog.json: slower than") && typedHeld.status === 0,
+    JSON.stringify([typedOpen, typedHeld])
+  )
+  const reuse = judged(["json-compare", "run.mjs"], jsonCase("typed-reuse", typedPair))
+  const tokenizeAlone = judged(["json-compare", "run.mjs"], { gaps: "", cases: [{ workload: "tokenize", corpus: "twitter.json", samples: typedPair }] })
+  check(
+    "bench-verdict: json-compare --judge passes Nish-only typed-reuse as not gated and fails tokenize with no gate column",
+    reuse.status === 0 && reuse.out.includes("Nish only") && tokenizeAlone.status === 1,
+    JSON.stringify([reuse, tokenizeAlone])
+  )
+  for (const args of [["--judge", "x.json", "--rounds", "5"], ["--judge", "x.json", "--only", "nish"]]) {
+    const r = spawnSync(process.execPath, [path.join(root, "bench", "json-compare", "run.mjs"), ...args], {
+      cwd: root,
+      encoding: "utf8",
+      timeout: 60_000,
+    })
+    check(
+      `bench-verdict: bench/json-compare/run.mjs ${args.join(" ")} is refused before anything runs`,
+      r.status === 2 && r.stderr.includes("--judge takes its cases"),
+      JSON.stringify({ status: r.status, err: r.stderr })
+    )
+  }
+  fs.rmSync(judgeDir, { recursive: true, force: true })
   // A --gate over a name it would time nothing for, or --no-regress with no
   // gate, is refused before anything is built.
   for (const [args, words] of [

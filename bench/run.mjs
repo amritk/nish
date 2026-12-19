@@ -43,6 +43,11 @@
 //                       only when slower than --base, and an escalated name no
 //                       row has fails the gate
 //     --no-regress      with --gate: every row fails only when slower than --base
+//     --judge <file>    the --gate verdict on samples a fixture holds, with no
+//                       compiler, build or run: { gaps?, rows: [{ name, samples:
+//                       { <column>: [ms], <column>-copy: [ms] } }] }, gaps
+//                       standing in for docs/perf-gaps.md; --rust, --go,
+//                       --no-rayon and --no-regress set what is expected
 //     --compiler <nish> the compiler under test (default build/nish; a
 //                       native nish runs directly, a .js entry under node)
 //     --instructions    count the instructions each of the 75 programs executes
@@ -110,22 +115,19 @@ import {
   BAND_EDGE,
   TWIN_COLUMNS,
   cgroupCpus,
-  escalatedRows,
   judge,
-  judgeRow,
-  unknownRows,
   medianOf,
   readAcross,
   spreadOf,
   timeSpread,
   times3,
 } from "./par-reading.mjs"
+import { HEADLINE_COLUMNS, cpuModel, headCommit, headlineExpected, judgeTable, pinnedTo, twinsExpected } from "./headline/gate.mjs"
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
 const benchDir = path.join(root, "bench")
 const outDir = path.join(root, "build", "bench")
 const srcDir = path.join(outDir, "src")
-const nishc = compilerFrom(process.argv)
 
 // ---- Benchmarks -------------------------------------------------------------------
 
@@ -330,13 +332,17 @@ const opts = {
   base: null,
   gate: false,
   noRegress: false,
+  judge: null,
 }
 const fail = (msg) => {
   console.error(`bench/run.mjs: ${msg}`)
   process.exit(2)
 }
 
-const argv = nishc.rest
+// The options are read, and refused, before the compiler is looked up, so a
+// bad option answers where build/nish has not been built.
+const compilerAt = process.argv.indexOf("--compiler")
+const argv = compilerAt >= 0 ? [...process.argv.slice(0, compilerAt), ...process.argv.slice(compilerAt + 2)] : process.argv
 for (let i = 2; i < argv.length; i++) {
   const a = argv[i]
   const next = () => {
@@ -414,6 +420,8 @@ for (let i = 2; i < argv.length; i++) {
     opts.gate = true
   } else if (a === "--no-regress") {
     opts.noRegress = true
+  } else if (a === "--judge") {
+    opts.judge = path.resolve(next())
   } else if (a === "-h" || a === "--help") {
     // The banner is this file's leading comment block, minus the shebang: it
     // ends at the first line that is not a comment, so adding an option above
@@ -449,6 +457,14 @@ if (opts.raise.size > 0 !== (opts.why !== null && opts.why.trim() !== "")) {
 }
 if (opts.pr !== null && opts.raise.size === 0) {
   fail("--pr names the pull request of a --raise")
+}
+// `--judge` is `--gate` on samples it is given: the fixture's `base` samples
+// stand for `--base`'s build, and nothing is built or timed.
+if (opts.judge !== null && (opts.base !== null || opts.roundsGiven || opts.only !== null || opts.outGiven)) {
+  fail("--judge takes its rows, their samples and its base from the fixture: no --base, --rounds, --only or --out")
+}
+if (opts.judge !== null) {
+  opts.gate = true
 }
 // `--gate` judges the interleaved table, so it runs one; `--base` and
 // `--no-regress` only mean something to that table.
@@ -520,6 +536,73 @@ if (opts.interleaved) {
 const baseCompiler = opts.base === null ? null : resolveSeed(path.resolve(opts.base))
 if (baseCompiler?.error !== undefined) {
   fail(`--base: ${baseCompiler.error}`)
+}
+if (opts.judge !== null) {
+  judgeFixture()
+}
+const nishc = compilerFrom(process.argv)
+
+/**
+ * The interleaved table's report and verdict over `rows` (see
+ * bench/headline/gate.mjs's `judgeTable`), after the `preamble` lines; `missing`
+ * are failures found before any row was judged and `gaps` is
+ * docs/perf-gaps.md's text. Writes `--out` or stdout and exits: under
+ * `--gate`, 1 on any failure.
+ */
+function gateReport(rows, preamble, missing, gaps) {
+  // Only a row this table can time can be held to --base: a single-kernel
+  // row or a par kernel with twins.
+  const timeable = [
+    ...BENCHMARKS.filter((b) => b.kernels === undefined).map((b) => b.name),
+    ...PARALLEL.filter((b) => b.twins).map((b) => b.name),
+  ]
+  const { lines, failures } = judgeTable({ rows, gaps, timeable, noRegress: opts.noRegress })
+  const report = `${[...preamble, ...lines].join("\n")}\n`
+  if (opts.outGiven) {
+    fs.writeFileSync(opts.out, report)
+    console.error(`wrote ${path.relative(root, opts.out)}`)
+  } else {
+    process.stdout.write(report)
+  }
+  if (opts.gate) {
+    for (const f of [...missing, ...failures]) {
+      console.error(`gate: ${f}`)
+    }
+    process.exit(missing.length + failures.length === 0 ? 0 : 1)
+  }
+  process.exit(0)
+}
+
+/**
+ * `--judge <fixture>`: the gate run on the fixture's samples, a JSON
+ * `{ gaps?, rows: [{ name, samples: { <id>: [ms…], <id>-copy: [ms…] } }] }`,
+ * with each row's expected columns taken from its definition here as a timed
+ * run takes them. `gaps` stands for docs/perf-gaps.md's text, which is read
+ * when it is left out.
+ */
+function judgeFixture() {
+  let fixture
+  try {
+    fixture = JSON.parse(fs.readFileSync(opts.judge, "utf8"))
+  } catch (e) {
+    fail(`--judge: ${e.message}`)
+  }
+  const rows = (fixture.rows ?? []).map((r) => {
+    const samples = new Map(Object.entries(r.samples))
+    const ids = [...samples.keys()].filter((id) => !id.endsWith("-copy"))
+    const bench = BENCHMARKS.find((b) => b.name === r.name && b.kernels === undefined)
+    if (bench !== undefined) {
+      const expected = headlineExpected(bench, { benchDir, rust: opts.rust, go: opts.go })
+      return { name: r.name, ids, samples, labels: new Map(HEADLINE_COLUMNS), expected }
+    }
+    if (PARALLEL.some((b) => b.name === r.name && b.twins)) {
+      return { name: r.name, ids, samples, labels: new Map(TWIN_COLUMNS), expected: twinsExpected(opts) }
+    }
+    return fail(`--judge: ${r.name} is no row the interleaved table times`)
+  })
+  const gapsPath = path.join(root, "docs", "perf-gaps.md")
+  const gaps = fixture.gaps ?? (fs.existsSync(gapsPath) ? fs.readFileSync(gapsPath, "utf8") : "")
+  gateReport(rows, [], [], gaps)
 }
 
 // Counting runs only the Nish builds, so the other languages are not looked up.
@@ -2090,65 +2173,6 @@ const twins = runParallelTwins()
  * exits 1 on a row `gateRow` fails. It writes only `--out`, never
  * docs/BENCHMARKS.md.
  */
-const HEADLINE_COLUMNS = [
-  ["nish", "Nish"],
-  ["c", "C -O3"],
-  ["c-naive", "C -O3 (naive)"],
-  ["rust", "Rust -O3"],
-  ["rust-native", "Rust -O3 native"],
-  ["go", "Go"],
-]
-const gapsPath = path.join(root, "docs", "perf-gaps.md")
-const asMs = (x) => `${x.toFixed(1)} ms`
-/** The CPU model string, as `/proc/cpuinfo` names it. */
-const cpuModel = () => {
-  try {
-    return (
-      fs
-        .readFileSync("/proc/cpuinfo", "utf8")
-        .match(/^model name\s*:\s*(.+)$/m)?.[1]
-        .trim() ?? os.cpus()[0]?.model
-    )
-  } catch {
-    return os.cpus()[0]?.model ?? "unknown"
-  }
-}
-/** `, pinned to CPUs …` when the process runs under `taskset` (fewer CPUs allowed than online). */
-const pinnedTo = () => {
-  let status = ""
-  try {
-    status = fs.readFileSync("/proc/self/status", "utf8")
-  } catch {
-    return ""
-  }
-  const m = status.match(/^Cpus_allowed_list:\s*(.+)$/m)
-  return m && os.availableParallelism() < os.cpus().length ? `, pinned to CPU ${m[1].trim()} (taskset)` : ""
-}
-const headCommit = () => {
-  try {
-    return execFileSync("git", ["rev-parse", "--short", "HEAD"], { cwd: root, encoding: "utf8" }).trim()
-  } catch {
-    return "unknown"
-  }
-}
-/**
- * The columns a headline row must have measured: C and its extra sources
- * always, Rust and Go wherever the row has a source for them and the run did
- * not leave the language out with `--no-rust` or `--no-go`. A toolchain the
- * run could not find is still expected, so `--gate` fails on it instead of
- * passing a row it judged against fewer columns.
- */
-const headlineExpected = (bench) => [
-  "c",
-  ...(bench.extraC ?? []).map((extra) => `c-${extra.replace(`${bench.name}_`, "")}`),
-  ...(opts.rust && fs.existsSync(path.join(benchDir, `${bench.name}.rs`)) ? ["rust", "rust-native"] : []),
-  ...(opts.go && fs.existsSync(path.join(benchDir, `${bench.name}.go`)) ? ["go"] : []),
-]
-/** The twins' columns a par row must have measured, by the same rule: Rayon's native build included. */
-const twinsExpected = [
-  ...(opts.rust ? ["rust", "rust-native", "rayon", "rayon-native"] : []),
-  ...(opts.go ? ["go"] : []),
-]
 const runInterleaved = () => {
   const rows = []
   for (const bench of selected) {
@@ -2190,23 +2214,22 @@ const runInterleaved = () => {
     }
     rows.push({
       name: bench.name,
-      variants,
+      ids: variants.map((v) => v.id),
       samples,
       labels: new Map(HEADLINE_COLUMNS),
-      expected: headlineExpected(bench),
+      expected: headlineExpected(bench, { benchDir, rust: opts.rust, go: opts.go }),
     })
   }
   for (const k of twins?.rows ?? []) {
     rows.push({
       name: k.bench.name,
-      variants: [...k.ids, ...(k.samples.has("base") ? ["base"] : [])].map((id) => ({ id })),
+      ids: [...k.ids, ...(k.samples.has("base") ? ["base"] : [])],
       samples: k.samples,
       labels: new Map(TWIN_COLUMNS),
-      expected: twinsExpected,
+      expected: twinsExpected(opts),
     })
   }
-  const escalated = fs.existsSync(gapsPath) ? escalatedRows(fs.readFileSync(gapsPath, "utf8")) : new Set()
-  const lines = [
+  const preamble = [
     `Interleaved: ${opts.rounds} rounds after ${opts.warmup} warm-up, each binary and a byte-identical copy in one rotated order per round; the A-vs-A band is the widest gap between a binary's median and its copy's. A ratio is Nish's median over the column's: under 1 is Nish faster.`,
     "",
     ...(twins === null
@@ -2215,73 +2238,15 @@ const runInterleaved = () => {
           `The data-parallel rows pool ${twins.passes} run(s) of ${twins.rounds} rounds each (${twins.passes * twins.rounds} samples per side), as the twins' table times them.`,
           "",
         ]),
-    `CPU: ${cpuModel()}, ${os.cpus().length} logical cores${pinnedTo()}; commit ${headCommit()}.`,
+    `CPU: ${cpuModel()}, ${os.cpus().length} logical cores${pinnedTo()}; commit ${headCommit(root)}.`,
     "",
   ]
-  const failures = []
-  if (rows.length === 0) {
-    failures.push("no row was measured, so nothing was judged")
-  }
-  if (twins === null && parallelRows.some((r) => r.bench.twins)) {
-    failures.push("the data-parallel rows have no twins (no rustc and no go), so they were not judged")
-  }
-  // Only a row this table can time can be held to --base: a single-kernel
-  // row or a par kernel with twins.
-  const timeable = [
-    ...BENCHMARKS.filter((b) => b.kernels === undefined).map((b) => b.name),
-    ...PARALLEL.filter((b) => b.twins).map((b) => b.name),
-  ]
-  // The `json …` rows are bench/json-compare/run.mjs's to check.
-  const ours = new Set([...escalated].filter((name) => !name.startsWith("json ")))
-  for (const name of unknownRows(ours, timeable)) {
-    failures.push(`docs/perf-gaps.md escalates \`${name}\`, which names no row this table times`)
-  }
-  for (const row of rows) {
-    const labels = row.labels
-    const ids = row.variants.map((v) => v.id)
-    const { band, verdicts, base, held, gate } = judgeRow({
-      name: row.name,
-      samples: row.samples,
-      columns: ids
-        .filter((id) => id !== "nish" && id !== "base")
-        .map((id) => ({ id, label: labels.get(id) ?? id, gate: true })),
-      pairs: ids.map((id) => [row.samples.get(id), row.samples.get(`${id}-copy`)]),
-      escalated,
-      noRegress: opts.noRegress,
-      expected: row.expected,
-    })
-    if (!gate.pass) {
-      failures.push(`${row.name}: ${gate.why}`)
-    }
-    lines.push(
-      `### ${row.name}${held ? " (escalated)" : ""}`,
-      "",
-      `A-vs-A band: ±${pct1(band)}`,
-      "",
-      "| side | median | spread | Nish ratio | verdict |",
-      "| --- | ---: | ---: | ---: | --- |",
-      `| ${labels.get("nish")} | ${asMs(medianOf(row.samples.get("nish")))} | ${pct1(timeSpread(row.samples.get("nish")))} | | |`,
-      ...[...verdicts, ...(base === null ? [] : [base])].map(
-        (v) =>
-          `| ${v.label} | ${asMs(medianOf(row.samples.get(v.id)))} | ${pct1(timeSpread(row.samples.get(v.id)))} | ${v.ratio.toFixed(3)} | ${v.verdict} |`
-      ),
-      ""
-    )
-  }
-  const report = `${lines.join("\n")}\n`
-  if (opts.outGiven) {
-    fs.writeFileSync(opts.out, report)
-    console.error(`wrote ${path.relative(root, opts.out)}`)
-  } else {
-    process.stdout.write(report)
-  }
-  if (opts.gate) {
-    for (const f of failures) {
-      console.error(`gate: ${f}`)
-    }
-    process.exit(failures.length === 0 ? 0 : 1)
-  }
-  process.exit(0)
+  const missing =
+    twins === null && parallelRows.some((r) => r.bench.twins)
+      ? ["the data-parallel rows have no twins (no rustc and no go), so they were not judged"]
+      : []
+  const gapsPath = path.join(root, "docs", "perf-gaps.md")
+  gateReport(rows, preamble, missing, fs.existsSync(gapsPath) ? fs.readFileSync(gapsPath, "utf8") : "")
 }
 if (opts.interleaved) {
   runInterleaved()
@@ -2368,7 +2333,7 @@ const ratio = (result, id) => {
 
 const lines = []
 const cpu = cpuModel()
-const commit = headCommit()
+const commit = headCommit(root)
 
 /**
  * Where on `main` a measurement was taken. A commit on a branch is orphaned
