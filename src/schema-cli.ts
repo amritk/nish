@@ -172,14 +172,13 @@ const schemaArgs = (argv: string[]): SchemaArgs => {
   return args
 }
 
-/** `Flags:`'s text: every flag that shapes the module, in §9.2's order, with its arguments. */
 /**
  * `word` as one shell word: as it is when every byte is one a shell reads
  * literally, else in single quotes, so the Flags line pastes back into a
  * command line. A leading `#` starts a shell comment and a leading `~` a home
  * directory, so every `--name` pointer is quoted.
  */
-const shellWord = (word: string): string => {
+const quotedWord = (word: string): string => {
   let plain = word.length > 0 && !word.startsWith("#") && !word.startsWith("~")
   let i = 0
   while (plain && i >= 0 && i < word.length) {
@@ -200,13 +199,19 @@ const shellWord = (word: string): string => {
   return plain ? word : `'${splitByte(word, 39).join("'\\''")}'`
 }
 
+/** Pushes `flag word` onto `flags`, with `word` quoted as one shell word. */
+const pushFlag = (flags: string[], flag: string, word: string): void => {
+  flags.push(`${flag} ${quotedWord(word)}`)
+}
+
+/** `Flags:`'s text: every flag that shapes the module, in §9.2's order, with its arguments. */
 const flagsLine = (opts: SchemaOptions): string => {
   const flags: string[] = []
   if (opts.root.length > 0) {
-    flags.push(`--root ${shellWord(opts.root)}`)
+    pushFlag(flags, "--root", opts.root)
   }
   for (let i = 0; i < opts.namePointers.length; i++) {
-    flags.push(`--name ${shellWord(`${opts.namePointers[i]}=${opts.nameValues[i]}`)}`)
+    pushFlag(flags, "--name", `${opts.namePointers[i]}=${opts.nameValues[i]}`)
   }
   if (opts.exactNumbers) {
     flags.push("--exact-numbers")
@@ -215,7 +220,7 @@ const flagsLine = (opts: SchemaOptions): string => {
     flags.push("--camel")
   }
   for (let i = 0; i < opts.allowUnknown.length; i++) {
-    flags.push(`--allow-unknown ${shellWord(opts.allowUnknown[i])}`)
+    pushFlag(flags, "--allow-unknown", opts.allowUnknown[i])
   }
   if (opts.dropVendor) {
     flags.push("--drop-vendor")

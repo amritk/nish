@@ -1,0 +1,1 @@
+schema: refused/title-not-string.json: #/properties/a/title: `title` is not a string

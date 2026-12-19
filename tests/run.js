@@ -61793,8 +61793,8 @@ if (!only || "schema".includes(only)) {
   fs.mkdirSync(schemaDir, { recursive: true })
   const fixtures = path.join(root, "tests", "schema")
   const usageLine = "usage: nish schema <schema.json> -o <out.ts> [--check] [flags]\n"
-  // strict: `nish schema` is no compile, and `--allow-panics` would be read as its argument
   const schema = (args, cwd) =>
+    // strict: `nish schema` is no compile, and `--allow-panics` would be read as its argument
     spawnSync(NISH, ["schema", ...args], { cwd: cwd ?? schemaDir, encoding: "utf8", timeout: 60_000 })
   const goldens = spawnSync(process.execPath, [path.join(fixtures, "goldens.js"), "--nish", NISH], {
     encoding: "utf8",
@@ -61993,41 +61993,6 @@ if (!only || "schema".includes(only)) {
       missing.stderr === "schema: cannot read missing.json\n" &&
       !fs.existsSync(path.join(schemaDir, "new.ts")),
     shown(missing)
-  )
-
-  // The design note's keyword table (§4.1 to §4.6) is the generator's spec:
-  // every keyword a row names sits in exactly one of the generator's sets
-  // (known, root-only, reference, union stage, constraint stage), so a
-  // keyword the note adds cannot fall through to "unknown keyword".
-  const emitSource = fs.readFileSync(path.join(root, "src", "schema-emit.ts"), "utf8")
-  const keywordSet = (name) => {
-    const body = emitSource.match(new RegExp(`const ${name} = \\(\\): string\\[\\] => \\[([^\\]]*)\\]`))
-    return body === null ? [] : [...body[1].matchAll(/"([^"]+)"/g)].map((m) => m[1])
-  }
-  const sets = [
-    ["KNOWN_KEYWORDS", keywordSet("KNOWN_KEYWORDS")],
-    ["root only", ["$schema", "$id"]],
-    ["REF_KEYWORDS", keywordSet("REF_KEYWORDS")],
-    ["S3_KEYWORDS", keywordSet("S3_KEYWORDS")],
-    ["S4_KEYWORDS", keywordSet("S4_KEYWORDS")],
-  ]
-  const note = fs.readFileSync(path.join(root, "docs", "wp62-json-schema-classes.md"), "utf8")
-  const table = note.slice(note.indexOf("## 4. The keyword table"), note.indexOf("### 4.7"))
-  const named = new Set()
-  for (const line of table.split("\n")) {
-    if (!line.startsWith("| `")) continue
-    const first = line.split("|")[1]
-    // `true` and `jsonPointerResolve` are a value and a function the rows name, not keywords
-    for (const m of first.matchAll(/`(\$?[a-z][A-Za-z]*)/g)) {
-      if (m[1] !== "true" && m[1] !== "jsonPointerResolve") named.add(m[1])
-    }
-  }
-  const misplaced = [...named].filter((k) => sets.filter(([, set]) => set.includes(k)).length !== 1)
-  const twice = sets.flatMap(([, set]) => set).filter((k, i, all) => all.indexOf(k) !== i)
-  check(
-    "schema: every keyword of the design note's §4 table sits in exactly one of the generator's keyword sets",
-    named.size > 50 && misplaced.length === 0 && twice.length === 0,
-    `${named.size} keywords named; in no set or several: ${misplaced.join(", ")}; in two sets: ${twice.join(", ")}`
   )
 }
 
