@@ -78,6 +78,18 @@ export const main = (): i32 => {
   show("maxProperties", decode(`{"props":{"a":1,"b":2,"c":3}}`, new Lists()));
   show("null skips the checks", decode(`{"ids":null,"props":null}`, new Lists()));
 
+  // At a bound a value passes; a value of the wrong type fails as it does
+  // with no constraint, not as a constraint.
+  show("at the integer bounds", decode(`{"a":-5,"m":-3}`, new Ints()) + " / " + decode(`{"a":5}`, new Ints()));
+  show("at the f64 bounds", decode(`{"x":0.5}`, new Floats()) + " / " + decode(`{"x":1.5}`, new Floats()));
+  show("at the length bounds", decode(`{"name":"ab"}`, new Names()) + " / " + decode(`{"name":"abcd"}`, new Names()));
+  show("minLength, empty string", decode(`{"name":""}`, new Names()));
+  show("maxLength, four astral code points pass", decode(`{"name":"\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00"}`, new Names()));
+  show("maxLength, five astral code points", decode(`{"name":"\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00"}`, new Names()));
+  show("uniqueItems, one element", decode(`{"tags":["a"]}`, new Lists()));
+  show("maxItems and uniqueItems both broken", decode(`{"tags":["a","a","a","a"]}`, new Lists()));
+  show("wrong type is not a constraint failure", decode(`{"a":"x"}`, new Ints()));
+
   // 20,000 `a`s and a `b`: linear time answers at once, where a backtracking
   // matcher would not finish.
   let evil = "";

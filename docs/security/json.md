@@ -291,7 +291,7 @@ taken as a type it is not. The recursion is the data's, so the tokenizer's
 depth limit bounds it, and an encoding of an object that holds itself stops at
 the writer's depth limit. Nothing an input holds panics.
 
-Fifteen findings are accepted, all Low, JSON-17, JSON-23 (a class's `unknown` option), JSON-24 (the in-place reset of an optional field's default) and JSON-25 (a `constraints` pattern compiled per decoder) among them, and JSON-13 (Medium), the map keys a body
+Sixteen findings are accepted, all Low, JSON-17, JSON-23 (a class's `unknown` option), JSON-24 (the in-place reset of an optional field's default), JSON-25 (a `constraints` pattern compiled per decoder) and JSON-26 (a `uniqueItems` set) among them, and JSON-13 (Medium), the map keys a body
 can make collide, is fixed by a keyed string hash, with the limit on the keys
 of one decoding kept. JSON-15 (Medium), the same flood through integer keys, is
 fixed by a keyed integer hash; JSON-16 (Low), float keys, is open. JSON-17,

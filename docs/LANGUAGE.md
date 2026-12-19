@@ -15907,23 +15907,23 @@ export const main = (): i32 => {
   | Misuse | Code | Case |
   | --- | --- | --- |
   | `static json` without `readonly` but with a type, `static readonly json` with a type annotation, or on a generic class | NL2492 | `json_reject_options_mutable_typed`, `json_reject_options_annotated`, `json_reject_options_generic`, and on a generic class nothing instantiates, `json_reject_options_generic_unused` |
-  | options, `rename`, a key or an `optional` entry not written as the literal it must be: a module constant, an array for the object, a string for `optional`'s array | NL2493 | `json_reject_options_alias`, `json_reject_options_alias_whole`, `json_reject_options_not_object`, `json_reject_options_optional_not_array` |
+  | options, `rename`, a key or an `optional` entry not written as the literal it must be: a module constant, an array for the object, a string for `optional`'s array | NL2493 | `json_reject_options_alias`, `json_reject_options_alias_whole`, `json_reject_options_not_object`, `json_reject_options_optional_not_array`, `json_reject_constraint_not_literal` |
   | an option other than `rename`, `optional`, `presence`, `tag`, `unwrap`, `ref`, `rest`, `unknown` and `constraints` | NL2494 | `json_reject_options_unknown` |
   | an `unwrap` that is not a string literal naming the one field the class has besides its tag, or one given with another option | NL2863 | `json_reject_unwrap_misuse` |
   | a name that is not one of the class's fields | NL2495 | `json_reject_options_misspelt_rename`, `json_reject_options_misspelt_optional` |
   | a rename to a value that is not a string | NL2496 | `json_reject_options_rename_number` |
-  | two fields with one key, a rename to another field's own name included, or a field renamed or made optional twice | NL2497 | `json_reject_options_wire_collides`, `json_reject_options_wire_twice`, `json_reject_options_optional_twice` |
+  | two fields with one key, a rename to another field's own name included, or a field renamed or made optional twice | NL2497 | `json_reject_options_wire_collides`, `json_reject_options_wire_twice`, `json_reject_options_optional_twice`, `json_reject_constraint_duplicate_field`, `json_reject_constraint_duplicate_keyword` |
   | an optional field with no initializer that its constructor does not assign | NL2498 | `reject_json_options_no_initializer` |
   | an optional field with no initializer whose constructor assigns it more than once, under a condition, or a value that is not `[]`, `new Map()` or `new C()` with no arguments, or whose constructor does more than assign defaults | NL2883 | `tests/link/json_reject_default_value`, `tests/link/json_reject_default_twice`, `tests/link/json_reject_default_conditional`, `tests/link/json_reject_default_ctor_extra` |
   | an optional field's `new C()` default whose class takes constructor arguments or does more than assign defaults in its constructor | NL2884 | `tests/link/json_reject_default_ctor_args`, `tests/link/json_reject_default_nested_extra` |
   | `unknown` that is not `"ignore"` or `"error"`, or given with `rest` | NL2885 | `tests/link/json_reject_unknown_value`, `tests/link/json_reject_unknown_rest` |
   | a `constraints` keyword that is not one of the sixteen JSON Schema keywords typed JSON checks | NL2886 | `tests/link/json_reject_constraint_keyword` |
-  | a keyword on a field whose type it does not apply to, `minLength` on an `i32` say | NL2887 | `tests/link/json_reject_constraint_type` |
-  | a keyword's value not the literal it takes: a bound the field's type does not hold exactly, a negative length or count, a `multipleOf` that is not positive | NL2888 | `tests/link/json_reject_constraint_value` |
-  | `minimum` above `maximum`, `minLength` above `maxLength`, `minItems` above `maxItems` or `minProperties` above `maxProperties`, so no value passes both (the exclusive bounds and `const` are not compared) | NL2889 | `tests/link/json_reject_constraint_range`, `json_reject_constraint_range_exact` |
+  | a keyword on a field whose type it does not apply to, `minLength` on an `i32` say | NL2887 | `tests/link/json_reject_constraint_type`, `json_reject_constraint_unique_f64` |
+  | a keyword's value not the literal it takes: a bound the field's type does not hold exactly, a negative length or count, a `multipleOf` that is not positive | NL2888 | `tests/link/json_reject_constraint_value`, `json_reject_constraint_f64_inexact`, `json_reject_constraint_int_fits`, `json_reject_constraint_multiple_zero`, `json_reject_constraint_count`, `json_reject_constraint_enum_empty`, `json_reject_constraint_unique_value`, `json_reject_constraint_pattern_literal` |
+  | `minimum` above `maximum`, `minLength` above `maxLength`, `minItems` above `maxItems` or `minProperties` above `maxProperties`, so no value passes both (only these four pairs are compared: an exclusive bound is compared with no other bound, and an `enum` or `const` value with no bound, so a contradiction among them compiles and every decoding of the field fails) | NL2889 | `tests/link/json_reject_constraint_range`, `json_reject_constraint_range_exact`, `json_reject_constraint_items_range`, `json_reject_constraint_properties_range` |
   | a `pattern` that `nish/regex` does not compile | NL2890 | `tests/link/json_reject_constraint_pattern` |
   | a `format` that `nish/json-format` does not check | NL2891 | `tests/link/json_reject_constraint_format` |
-  | an `enum` or `const` value that is not a literal of the field's type | NL2892 | `tests/link/json_reject_constraint_enum` |
+  | an `enum` or `const` value that is not a literal of the field's type | NL2892 | `tests/link/json_reject_constraint_enum`, `json_reject_constraint_const_type` |
   | a rename to a key that is not valid UTF-8, a lone surrogate such as `"\ud800"` included, which no input could give | NL2499 | `json_reject_options_surrogate` |
   | `presence` or one of its entries not written as an object literal of string literals | NL2493 | `json_reject_presence_not_object`, `json_reject_presence_not_literal` |
   | `presence` naming a field, or a presence field, the class does not declare | NL2495 | `json_reject_presence_misspelt_field`, `json_reject_presence_misspelt_flag` |
@@ -15934,7 +15934,7 @@ export const main = (): i32 => {
   A spread in the literal is
   `` `User.json` spreads another value into the typed JSON options: … ``,
   because the options are read from the class's text, where a spread names
-  nothing (NL2711, `reject_json_options_spread`), and a computed key is
+  nothing (NL2711, `reject_json_options_spread`, and in `constraints` `json_reject_constraint_spread` and `json_reject_constraint_keyword_spread`), and a computed key is
   refused by Phase 0 as it is anywhere (NL1041,
   `json_reject_options_computed`), a subclass by `extends`
   (`json_reject_options_subclass`), and a second `static readonly json` is a

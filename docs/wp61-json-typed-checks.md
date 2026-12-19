@@ -138,10 +138,10 @@ fails at `this.tok.tokStart`. That stays the default.
   initializer must be a literal"), so an initializer is always a constant. An
   array, map or nested-class field is set in the constructor
   (`examples/merge-patch.ts`, `Profile`).
-- `emitJsonDecodeValue` (`:1559`) writes one field's read. An enum field is
+- `emitJsonDecodeValue` (`:1545`) writes one field's read. An enum field is
   read with `d.i32()` and checked by a `switch` on its members
   (`emitJsonEnumCheck`, `:1196`), whose other arm calls `wrongType`
-  (`:1573`).
+  (`:1559`).
 
 **The key fact for this note:** every read takes exactly one token. After
 `d.i32()` or `d.string(cur)` returns, `tok.tokStart` still points at the first
@@ -264,7 +264,7 @@ check, written after the decode as today.
 
 ### 4.2 Where the check goes, and the strict error
 
-For a field with constraints, `emitJsonDecodeValue` (`src/emit-json.ts:1559`)
+For a field with constraints, `emitJsonDecodeValue` (`src/emit-json.ts:1545`)
 writes the read as today and then the checks, in the order the class's
 `constraints` literal gives them (`emitJsonDecodeField`, `src/emit-json.ts`). Each
 check branches to one block. In strict mode that block calls a new
