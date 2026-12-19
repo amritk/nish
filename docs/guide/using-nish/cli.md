@@ -893,7 +893,9 @@ What it maps today:
   is refused.
 - `[T, "null"]`, OpenAPI's `nullable: true`, and `oneOf` or `anyOf` of `null`
   and one schema make a `T | null` field (a nullable `boolean` is refused: a
-  string enum names its three states).
+  string enum names its three states). `nullable: true` beside `allOf`,
+  `oneOf` or `anyOf` makes the merged class or the union nullable; beside a
+  `$ref` or at the root it is refused.
 - An OpenAPI document (an `openapi` key at the root) has no root class: each
   `components.schemas` entry is a class named by its key.
 - A `oneOf` or `anyOf` of object schemas is a tagged union when one property
@@ -908,7 +910,8 @@ What it maps today:
 - `allOf` of object schemas (a `$ref` to one among them) is one class with
   every branch's properties and `required`; two branches that define the same
   property or set the same class keyword are refused, and so is a branch
-  that sets `additionalProperties: false` while another adds properties.
+  that sets `additionalProperties: false` while another adds properties. A
+  `$ref` branch that is closed keeps the merged class closed.
 - A nested object's `default` is kept only when it is what a new value of
   its class already holds: `{}`, or members that each equal the default of
   their field. Any other object default is a warning, and the field starts

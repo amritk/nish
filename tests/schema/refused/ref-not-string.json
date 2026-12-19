@@ -1,0 +1,9 @@
+{
+  "title": "T",
+  "type": "object",
+  "properties": {
+    "s": {
+      "$ref": 5
+    }
+  }
+}

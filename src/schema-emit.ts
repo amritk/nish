@@ -565,6 +565,8 @@ export class SchemaGen {
    * built, and each one's tag key: its class gets the `kind` field.
    */
   variantHandles: i32[] = []
+  /** The schema whose `$ref` `typeOf` is following, where a cycle through it is refused; "" for none. */
+  refSite: string = ""
   variantKeys: string[] = []
 
   constructor(doc: JsonDocument, options: SchemaOptions) {
@@ -968,12 +970,20 @@ export class SchemaGen {
    * array; an object schema makes its class, named `className`.
    */
   typeOf(v: i32, pointer: string, className: string, root: boolean): SchemaType | null {
+    // Read once, here: a schema reached inside this one is not at the `$ref`.
+    const site = this.refSite.length > 0 ? this.refSite : pointer
+    this.refSite = ""
     const hit = this.cacheHandles.indexOf(v)
     if (hit >= 0 && hit < this.cacheTypes.length) {
       const known = this.cacheTypes[hit]
+      // A schema that admits `null` is cached as its class before its own
+      // fields are read, so a use inside them is `| null`, not a cycle.
+      if (this.declaresNull(v)) {
+        return this.nullableOf(known, pointer)
+      }
       if (this.reachesItself(v)) {
         this.refuse(
-          pointer,
+          site,
           `class \`${known.text}\` reaches itself through a field that is not \`| null\`, an array or a map`
         )
         return null
@@ -1017,6 +1027,53 @@ export class SchemaGen {
     return false
   }
 
+  /**
+   * Whether the schema `v` admits `null` beside its type: a `type` list
+   * naming `"null"`, `nullable: true`, or a `null` branch of `oneOf` or
+   * `anyOf`.
+   */
+  declaresNull(v: i32): boolean {
+    const doc = this.doc
+    if (doc.kind(v) !== JSON_VALUE_OBJECT) {
+      return false
+    }
+    const flag = doc.get(v, "nullable")
+    if (flag >= 0 && doc.kind(flag) === JSON_VALUE_BOOLEAN && doc.boolean(flag)) {
+      return true
+    }
+    const type = doc.get(v, "type")
+    for (let i = 0; type >= 0 && doc.kind(type) === JSON_VALUE_ARRAY && i < doc.length(type); i++) {
+      const entry = doc.at(type, i)
+      if (doc.kind(entry) === JSON_VALUE_STRING && doc.string(entry) === "null") {
+        return true
+      }
+    }
+    const ones = ["oneOf", "anyOf"]
+    for (let o = 0; o < ones.length; o++) {
+      const list = doc.get(v, ones[o])
+      for (let i = 0; list >= 0 && doc.kind(list) === JSON_VALUE_ARRAY && i < doc.length(list); i++) {
+        if (this.isNullSchema(doc.at(list, i))) {
+          return true
+        }
+      }
+    }
+    return false
+  }
+
+  /** The `nullable` keyword of `v`: 1 for `true`, 0 for `false` or none, -1 refused. */
+  nullableFlag(v: i32, pointer: string): i32 {
+    const doc = this.doc
+    const flag = doc.get(v, "nullable")
+    if (flag < 0) {
+      return 0
+    }
+    if (doc.kind(flag) !== JSON_VALUE_BOOLEAN) {
+      this.refuse(`${pointer}/nullable`, "`nullable` is not a boolean")
+      return -1
+    }
+    return doc.boolean(flag) ? 1 : 0
+  }
+
   /** The type of the schema `v`, not yet typed: see `typeOf`. */
   typeOfNew(v: i32, pointer: string, className: string, root: boolean): SchemaType | null {
     const doc = this.doc
@@ -1030,14 +1087,28 @@ export class SchemaGen {
     if (doc.get(v, "$ref") >= 0) {
       return this.refType(v, pointer)
     }
+    const flag = this.nullableFlag(v, pointer)
+    if (flag < 0) {
+      return null
+    }
+    if (flag > 0 && root) {
+      this.refuse(`${pointer}/nullable`, "the root is a class, never `null`")
+      return null
+    }
     if (doc.get(v, "allOf") >= 0) {
-      return this.allOfType(v, pointer, className)
+      if (flag === 0) {
+        return this.allOfType(v, pointer, className)
+      }
+      this.frames.push(-1)
+      const merged = this.allOfType(v, pointer, className)
+      this.frames.pop()
+      return merged === null ? null : this.nullableOf(merged, pointer)
     }
     if (doc.get(v, "oneOf") >= 0) {
-      return this.choiceType(v, pointer, className, "oneOf")
+      return this.choiceType(v, pointer, className, "oneOf", flag > 0)
     }
     if (doc.get(v, "anyOf") >= 0) {
-      return this.choiceType(v, pointer, className, "anyOf")
+      return this.choiceType(v, pointer, className, "anyOf", flag > 0)
     }
     if (doc.get(v, "discriminator") >= 0) {
       this.refuse(`${pointer}/discriminator`, "`discriminator` without `oneOf` or `anyOf` names no variants")
@@ -1076,14 +1147,7 @@ export class SchemaGen {
       this.refuse(`${pointer}/type`, "`type` is not a string or a list of strings")
       return null
     }
-    const flag = doc.get(v, "nullable")
-    if (flag >= 0) {
-      if (doc.kind(flag) !== JSON_VALUE_BOOLEAN) {
-        this.refuse(`${pointer}/nullable`, "`nullable` is not a boolean")
-        return null
-      }
-      nullable = nullable || doc.boolean(flag)
-    }
+    nullable = nullable || flag > 0
     if (name.length === 0 || name === "null") {
       this.refuse(
         `${pointer}/type`,
@@ -1155,7 +1219,7 @@ export class SchemaGen {
       if (extra >= 0 && doc.kind(extra) === JSON_VALUE_OBJECT) {
         return this.mapType(v, pointer, className, root, t)
       }
-      return this.classType(v, pointer, className, [v], [pointer], t, v, -1)
+      return this.classType(v, pointer, className, [v], [pointer], t, v)
     }
     this.refuse(`${pointer}/type`, `unknown type ${doc.stringify(doc.get(v, "type"))}`)
     return null
@@ -1187,7 +1251,7 @@ export class SchemaGen {
     const pointers: string[] = []
     const keys: string[] = []
     const keyAt: string[] = []
-    let refIndex = -1
+    let refSeen = false
     let notesFrom = v
     let extraAt = ""
     let closedAt = ""
@@ -1197,7 +1261,7 @@ export class SchemaGen {
       let source = branch
       let sourcePointer = bp
       if (doc.kind(branch) === JSON_VALUE_OBJECT && doc.get(branch, "$ref") >= 0) {
-        if (refIndex >= 0) {
+        if (refSeen) {
           this.refuse(
             bp,
             "a second `$ref` in `allOf` is beyond the flat merge; one `$ref` and inline objects merge"
@@ -1209,7 +1273,7 @@ export class SchemaGen {
           return null
         }
         sourcePointer = this.refPointer
-        refIndex = sources.length
+        refSeen = true
         const extra = doc.get(source, "additionalProperties")
         if (extra >= 0 && doc.kind(extra) === JSON_VALUE_BOOLEAN && !doc.boolean(extra)) {
           closedAt = sourcePointer
@@ -1280,13 +1344,16 @@ export class SchemaGen {
         }
       }
     }
-    return this.classType(v, pointer, className, sources, pointers, new SchemaType(), notesFrom, refIndex)
+    return this.classType(v, pointer, className, sources, pointers, new SchemaType(), notesFrom)
   }
 
   /** The object schema the `$ref` branch `branch` of an `allOf` names, or -1. */
   allOfTarget(branch: i32, pointer: string): i32 {
     const doc = this.doc
     let target = branch
+    // Where `target` sits: the branch, then each schema a `$ref` named, so a
+    // refusal points at the `$ref` it reads rather than the branch's.
+    let at = pointer
     for (let hop = 0; hop < 8; hop++) {
       const ref = doc.get(target, "$ref")
       if (ref < 0) {
@@ -1297,20 +1364,20 @@ export class SchemaGen {
           )
           return -1
         }
-        const at = this.refPointer
         if (!this.checkKeywords(target, at, false) || !this.checkAnnotations(target, at)) {
           return -1
         }
         return target
       }
       if (doc.kind(ref) !== JSON_VALUE_STRING) {
-        this.refuse(`${pointer}/$ref`, "`$ref` is not a string")
+        this.refuse(`${at}/$ref`, "`$ref` is not a string")
         return -1
       }
-      target = this.resolveRef(doc.string(ref), `${pointer}/$ref`)
+      target = this.resolveRef(doc.string(ref), `${at}/$ref`)
       if (target < 0) {
         return -1
       }
+      at = this.refPointer
       if (doc.kind(target) !== JSON_VALUE_OBJECT) {
         this.refuse(
           pointer,
@@ -1859,7 +1926,7 @@ export class SchemaGen {
    * The type of `oneOf` or `anyOf` at `v`: a nullable when one branch is
    * `{ "type": "null" }` and there is one other, else a tagged union.
    */
-  choiceType(v: i32, pointer: string, className: string, one: string): SchemaType | null {
+  choiceType(v: i32, pointer: string, className: string, one: string, nullable: boolean): SchemaType | null {
     const doc = this.doc
     const list = doc.get(v, one)
     const at = `${pointer}/${one}`
@@ -1881,7 +1948,7 @@ export class SchemaGen {
       }
     }
     if (nulls < 0 || doc.length(list) !== 2) {
-      return this.unionType(v, pointer, className, one, nulls >= 0)
+      return this.unionType(v, pointer, className, one, nullable || nulls >= 0)
     }
     if (doc.get(v, "discriminator") >= 0) {
       this.refuse(`${pointer}/discriminator`, "`discriminator` on a nullable names no variants")
@@ -1986,6 +2053,7 @@ export class SchemaGen {
       return null
     }
     this.refStack.push(v)
+    this.refSite = pointer
     const t = this.typeAt(target, this.refPointer)
     this.refStack.pop()
     return t
@@ -2160,8 +2228,7 @@ export class SchemaGen {
     sources: i32[],
     pointers: string[],
     t: SchemaType,
-    notesFrom: i32,
-    refSource: i32
+    notesFrom: i32
   ): SchemaType | null {
     const doc = this.doc
     const given = this.nameFor(pointer)
@@ -2187,7 +2254,7 @@ export class SchemaGen {
     // not a cycle of `$ref`s: `refType` stops its search at this marker.
     this.refStack.push(-1)
     for (let s = 0; s < sources.length && s < pointers.length; s++) {
-      if (!this.readClassKeys(cls, sources[s], pointers[s], required, s !== refSource)) {
+      if (!this.readClassKeys(cls, sources[s], pointers[s], required)) {
         this.refStack.pop()
         return null
       }
@@ -2231,14 +2298,19 @@ export class SchemaGen {
 
   /**
    * Checks `additionalProperties`, `properties` and `required` of the class
-   * source `v`, and adds its required keys to `required`. Without
-   * `classKeys` (an `allOf` branch's `$ref`), its `additionalProperties`
-   * is not the class's.
+   * source `v`, an `allOf` branch's `$ref` target among them, and adds its
+   * required keys to `required`.
    */
-  readClassKeys(cls: SchemaClass, v: i32, pointer: string, required: string[], classKeys: boolean): boolean {
+  readClassKeys(cls: SchemaClass, v: i32, pointer: string, required: string[]): boolean {
     const doc = this.doc
     const extra = doc.get(v, "additionalProperties")
-    if (extra >= 0 && classKeys) {
+    if (extra >= 0) {
+      if (doc.kind(extra) === JSON_VALUE_OBJECT) {
+        return this.refuse(
+          `${pointer}/additionalProperties`,
+          "an `additionalProperties` schema in a merged class: a class with a map of the rest has no typed-JSON form"
+        )
+      }
       if (doc.kind(extra) !== JSON_VALUE_BOOLEAN) {
         return this.refuse(
           `${pointer}/additionalProperties`,

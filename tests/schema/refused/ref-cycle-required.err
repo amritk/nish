@@ -1,0 +1,1 @@
+schema: refused/ref-cycle-required.json: #/$defs/B/properties/a: class `A` reaches itself through a field that is not `| null`, an array or a map

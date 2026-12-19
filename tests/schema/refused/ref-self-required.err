@@ -1,1 +1,1 @@
-schema: refused/ref-self-required.json: #: class `RefSelfRequired` reaches itself through a field that is not `| null`, an array or a map
+schema: refused/ref-self-required.json: #/properties/next: class `RefSelfRequired` reaches itself through a field that is not `| null`, an array or a map
