@@ -4148,12 +4148,7 @@ const windowCallName = (ctx: CheckContext, call: Node): string => {
   }
   const imported = ctx.program.nodeBuiltins[call.id]
   const name = imported.length > 0 ? imported : callee.text
-  if (
-    name !== "writeBytes" &&
-    name !== "readStdin" &&
-    name !== "fileReadAt" &&
-    !isNetExport(name)
-  ) {
+  if (name !== "writeBytes" && name !== "readStdin" && name !== "fileReadAt" && !isNetExport(name)) {
     return ""
   }
   return netRangeBuffer(name) >= 0 ? name : ""
