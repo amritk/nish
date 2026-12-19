@@ -2,19 +2,47 @@
 %frame.sum.rest = type { [0 x <2 x i64>], i32, i32 }
 %frame.nish_main = type { i32, i32, %frame.nish_main.rest }
 %frame.nish_main.rest = type { [4 x <2 x i64>], i64, i64, i32, i32, i32, i32, i64 }
+%struct.nish_arena = type { i8*, i64, i64, i8* }
+
+@nish_arena = external global %struct.nish_arena, align 8
 
 declare void @llvm.trap()
-declare void @nish_free_arena() #2
-declare noundef i64 @nish_arena_mark() #2
-declare void @nish_arena_release(i64 noundef) #2
-declare noundef i64 @nish_region_new() #2
-declare i8* @nish_region_enter(i64 noundef) #2
-declare void @nish_region_leave(i64 noundef, i8*) #2
-declare void @nish_region_adopt(i64 noundef) #2
-declare void @nish_print(i8* noundef nonnull readonly align 8 nocapture) #2
-declare noalias noundef nonnull align 8 i8* @nish_str_from_i32(i32 noundef) #2
-declare extern_weak void @nish_panic_overflow(i32 noundef) #3
+declare noalias noundef nonnull align 8 i8* @nish_arena_grow(i64 noundef) #2
+declare void @nish_free_arena() #3
+declare noundef i64 @nish_arena_mark() #3
+declare void @nish_arena_release(i64 noundef) #3
+declare i8* @nish_region_enter(i64 noundef) #3
+declare void @nish_region_leave(i64 noundef, i8*) #3
+declare void @nish_region_adopt(i64 noundef) #3
+declare noundef i64 @nish_region_lane(i8* noundef) #3
+declare void @nish_print(i8* noundef nonnull readonly align 8 nocapture) #3
+declare noalias noundef nonnull align 8 i8* @nish_str_from_i32(i32 noundef) #3
+declare extern_weak void @nish_panic_overflow(i32 noundef) #4
 declare { i32, i1 } @llvm.sadd.with.overflow.i32(i32, i32) #0
+
+define internal noalias noundef nonnull align 8 i8* @nish_alloc_struct(i64 noundef %size) #5 {
+entry:
+  %size.p7 = add i64 %size, 7
+  %size.aligned = and i64 %size.p7, -8
+  %off.ptr = getelementptr inbounds %struct.nish_arena, %struct.nish_arena* @nish_arena, i64 0, i32 1
+  %off = load i64, i64* %off.ptr, align 8
+  %new.off = add i64 %off, %size.aligned
+  %cap.ptr = getelementptr inbounds %struct.nish_arena, %struct.nish_arena* @nish_arena, i64 0, i32 2
+  %cap = load i64, i64* %cap.ptr, align 8
+  %fits = icmp ule i64 %new.off, %cap
+  br i1 %fits, label %fast, label %slow
+
+fast:
+  store i64 %new.off, i64* %off.ptr, align 8
+  %buf.ptr = getelementptr inbounds %struct.nish_arena, %struct.nish_arena* @nish_arena, i64 0, i32 0
+  %buf = load i8*, i8** %buf.ptr, align 8
+  %obj = getelementptr inbounds i8, i8* %buf, i64 %off
+  ret i8* %obj
+
+slow:
+  %grown = call i8* @nish_arena_grow(i64 %size.aligned)
+  ret i8* %grown
+}
 
 define internal noundef i32 @square(i32 noundef %x) #0 {
 entry:
@@ -96,18 +124,16 @@ entry:
   store i32 1, i32* %2
   %3 = getelementptr inbounds { i32, i32, i32, i32 }, { i32, i32, i32, i32 }* %0, i32 0, i32 2
   store i32 2, i32* %3
-  %4 = call i64 @nish_region_new()
-  %5 = call i8* @nish_region_enter(i64 %4)
-  %6 = call i1 @sum.resume(i8* %async.kids)
-  call void @nish_region_leave(i64 %4, i8* null)
-  br i1 %6, label %lane.ran, label %lane.new
+  %4 = call i8* @nish_alloc_struct(i64 16)
+  %5 = call i1 @sum.resume(i8* %async.kids)
+  br i1 %5, label %lane.ran, label %lane.new
 
 lane.new:
-  store i64 %4, i64* %async.lane
+  %6 = call i64 @nish_region_lane(i8* %4)
+  store i64 %6, i64* %async.lane
   br label %lane.started
 
 lane.ran:
-  call void @nish_region_adopt(i64 %4)
   store i64 0, i64* %async.lane
   br label %lane.started
 
@@ -122,18 +148,16 @@ lane.started:
   store i32 2, i32* %11
   %12 = getelementptr inbounds { i32, i32, i32, i32 }, { i32, i32, i32, i32 }* %9, i32 0, i32 2
   store i32 3, i32* %12
-  %13 = call i64 @nish_region_new()
-  %14 = call i8* @nish_region_enter(i64 %13)
-  %15 = call i1 @sum.resume(i8* %8)
-  call void @nish_region_leave(i64 %13, i8* null)
-  br i1 %15, label %lane.ran.1, label %lane.new.1
+  %13 = call i8* @nish_alloc_struct(i64 16)
+  %14 = call i1 @sum.resume(i8* %8)
+  br i1 %14, label %lane.ran.1, label %lane.new.1
 
 lane.new.1:
-  store i64 %13, i64* %async.lane.1
+  %15 = call i64 @nish_region_lane(i8* %13)
+  store i64 %15, i64* %async.lane.1
   br label %lane.started.1
 
 lane.ran.1:
-  call void @nish_region_adopt(i64 %13)
   store i64 0, i64* %async.lane.1
   br label %lane.started.1
 
@@ -252,8 +276,10 @@ async.done:
 
 attributes #0 = { nounwind willreturn readnone "probe-stack"="inline-asm" }
 attributes #1 = { nounwind "probe-stack"="inline-asm" }
-attributes #2 = { nounwind willreturn "probe-stack"="inline-asm" }
-attributes #3 = { nounwind noreturn cold "probe-stack"="inline-asm" }
+attributes #2 = { nounwind willreturn cold noinline allocsize(0) "probe-stack"="inline-asm" }
+attributes #3 = { nounwind willreturn "probe-stack"="inline-asm" }
+attributes #4 = { nounwind noreturn cold "probe-stack"="inline-asm" }
+attributes #5 = { alwaysinline nounwind willreturn allocsize(0) "probe-stack"="inline-asm" }
 
 !llvm.module.flags = !{!0, !1, !2, !3, !4}
 !0 = !{i32 8, !"cf-protection-branch", i32 1}

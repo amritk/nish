@@ -1234,8 +1234,13 @@ const RUNTIME_URING_TEXT_BUDGET = 14592
  * bytes** on 2026-11-17 with clang 18.1.3 on linux-x64, 15 more for the 8-byte realign
  * of the caller's offset before adopt carves its chunk (RT-55). It shares this ceiling,
  * as its threads build shares the one below (1,748 against 1,733).
+ * Raised to 1,792 by ASYNC-16's lazy lane region (docs/security/async.md):
+ * `nish_region_lane` makes an `awaitAll` member's region only when it first waits and
+ * carves what it bumped in the caller's chunk into the region. Measured **1,695 bytes**
+ * against 1,486 (1,710 against 1,501 under `-DNISH_ARENA_RANGE=1`) on 2026-12-19 with
+ * clang 18.1.3 on linux-x64; the next 256-byte boundary.
  */
-const RUNTIME_REGION_TEXT_BUDGET = 1536
+const RUNTIME_REGION_TEXT_BUDGET = 1792
 /**
  * The same file with `-DNISH_THREADS=1`: the table's spin lock, the thread number taken
  * from a process-wide counter, and the innermost entered handle, which is thread-local.
@@ -1245,8 +1250,11 @@ const RUNTIME_REGION_TEXT_BUDGET = 1536
  * 2026-11-09 with clang 18.1.3 on linux-x64; the next 256-byte boundary.
  * Raised to 1,792 by parent/child regions (as above): measured **1,733 bytes** against
  * 1,099 on 2026-11-10 with clang 18.1.3 on linux-x64; the next 256-byte boundary.
+ * Raised to 2,048 by ASYNC-16's lazy lane region (as above): measured **1,959 bytes**
+ * against 1,733 (1,974 against 1,748 under `-DNISH_ARENA_RANGE=1`) on 2026-12-19 with
+ * clang 18.1.3 on linux-x64; the next 256-byte boundary.
  */
-const RUNTIME_REGION_THREADS_TEXT_BUDGET = 1792
+const RUNTIME_REGION_THREADS_TEXT_BUDGET = 2048
 
 /**
  * Ceiling on the sum of the `.text*` sections of `clang -Oz -c runtime/runtime-async.c`

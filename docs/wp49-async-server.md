@@ -912,16 +912,21 @@ The three debts stage 4 left are paid:
   the arena.
   An `awaitAll` call gets one too (the `awaitall-regions` stage, HF-13): it
   ran in its caller's arena before, so the first call to finish and release
-  freed what a sibling still held. Its region is made before its first
-  resume, entered around every resume, and handed to the caller's arena when
+  freed what a sibling still held. Its region is made when it first waits
+  (`nish_region_lane`, which moves into it what the call bumped in the
+  caller's arena until then), entered around every later resume, and handed
+  to the caller's arena when
   the call finishes (`nish_region_adopt`, which frees the empty chunk a
   release at return leaves), so its answer stays readable and its
   temporaries are freed (`tests/link/async_await_all_lanes`,
   `async_await_all_lanes_large`, `tests/link/async_await_all_retain`). A
-  call that finishes at once still pays for the region, about 179
-  instructions or 25 to 29 ns (ASYNC-16, open), and a loop that takes no
-  release keeps about 1.3 KB per joined call beyond its answer, the unused
-  end of the region's first chunk (ASYNC-17, open).
+  call that finishes at once takes no region, a 16-byte block in the
+  caller's arena instead (ASYNC-16, fixed in S7: 20.66 ms to 4.56 ms over a
+  million rounds of two such calls), and a loop that takes no release keeps
+  beyond its answer only that block, since a region's first chunk is
+  exactly its first allocation (ASYNC-17, fixed), and the tail of a chunk a
+  call doubled into (ASYNC-25, decided: a free list for those tails was
+  measured in S7 and took none).
 - **(b) Spawn arguments outlive the spawner.** A `string` argument is copied
   into the task's region before the task first runs (`nish_async_copy_str`);
   numbers, booleans and enums are copied by value; any other type is refused,

@@ -6,8 +6,9 @@
  * allocations land in it and not in the thread's arena, its chunks start at
  * the first allocation's size and double up to 1 MiB, `enter` answers the root `leave`
  * recorded, nesting restores each arena, a freed slot is reused under a new
- * handle, and making, filling and freeing 100,000 regions ten times over
- * leaves the resident set where the first round put it.
+ * handle, making, filling and freeing 100,000 regions ten times over
+ * leaves the resident set where the first round put it, and an `awaitAll`
+ * lane's region takes the bytes its member bumped before it first waited.
  *
  * With a mode it does one thing the runtime must refuse and should not
  * return: each mode is expected to exit 1 with its panic on stderr, which the
@@ -229,6 +230,116 @@ static void positive(void) {
   children();
 }
 
+/* runtime.c's chunk header, and the bit that marks a carved one. */
+typedef struct chunk { struct chunk *next; uint64_t cap; } chunk;
+#define CARVED 1u
+
+/* `nish_region_lane`: an `awaitAll` member's region, made when it first
+   waits, takes what the member bumped in the thread's arena since the 16
+   bytes the caller bumped before starting it (docs/security/async.md,
+   ASYNC-16). */
+static void lanes(void) {
+  /* The member stopped in the chunk it started in: a carved chunk over its
+     bytes is the region's bottom, and the caller bumps on past them. */
+  nish_arena_release(0);
+  chunk *start = nish_arena.chunks;
+  chunk *h = nish_alloc_struct(16);
+  char *from = (char *)(h + 1);
+  memset(nish_alloc_struct(40), 3, 40);
+  uint64_t top = nish_arena.off;
+  CHECK(nish_arena.chunks == start, "the member's bytes share the caller's chunk");
+  uint64_t r = nish_region_lane(h);
+  CHECK(nish_arena.chunks == start && nish_arena.off == top, "the caller's arena is as the member left it");
+  CHECK(h->next == NULL && h->cap == (40 | CARVED), "the header is a carved chunk over the member's 40 bytes, cap %llu",
+        (unsigned long long)h->cap);
+  CHECK(nish_region_enter(r) == NULL, "a lane's root is null");
+  CHECK(nish_arena.chunks == h && nish_arena.buf == from && nish_arena.off == 40 && nish_arena.cap == 40,
+        "the region's arena is the carved chunk, full");
+  nish_alloc_struct(24);
+  CHECK(nish_arena.chunks != h && ((chunk *)nish_arena.chunks)->next == h, "the region grows above the carved chunk");
+  nish_arena_release((uintptr_t)from);
+  CHECK(nish_arena.chunks == h && nish_arena.off == 0, "a release to the member's first mark finds the carved chunk");
+  nish_region_leave(r, NULL);
+  nish_region_adopt(r);
+  CHECK(from[0] == 3 && from[39] == 3, "adopting the lane keeps the member's bytes");
+
+  /* The member waited before it bumped anything: the carved chunk holds no
+     bytes, and a release to its first mark still finds it. */
+  h = nish_alloc_struct(16);
+  from = (char *)(h + 1);
+  r = nish_region_lane(h);
+  nish_region_enter(r);
+  CHECK(nish_arena.chunks == h && nish_arena.buf == from && nish_arena.off == 0 && h->cap == CARVED,
+        "a member that bumped nothing still gets the carved chunk");
+  nish_alloc_struct(24);
+  nish_arena_release((uintptr_t)from);
+  CHECK(nish_arena.chunks == h, "and a release to its first mark lands there");
+  nish_region_leave(r, NULL);
+  nish_region_adopt(r);
+
+  /* The member grew a chunk: that chunk goes to the region above the carved
+     one, and the caller is left in the chunk it started in, full. */
+  nish_arena_release(0);
+  start = nish_arena.chunks;
+  h = nish_alloc_struct(16);
+  from = (char *)(h + 1);
+  char *big = nish_alloc_struct(70000);
+  chunk *grown = nish_arena.chunks;
+  CHECK(grown != start && grown->next == start, "a 70,000-byte block takes a chunk of its own");
+  r = nish_region_lane(h);
+  CHECK(nish_arena.chunks == start && nish_arena.off == nish_arena.cap && nish_arena.cap == (start->cap & ~(uint64_t)CARVED),
+        "the caller is left in its first chunk, full");
+  CHECK(h->next == NULL && h->cap == ((uint64_t)((char *)(start + 1) + nish_arena.cap - from) | CARVED),
+        "the carved chunk runs from the header to the end of the caller's chunk");
+  nish_region_enter(r);
+  CHECK(nish_arena.chunks == grown && grown->next == h && nish_arena.buf + nish_arena.off == big + 70000,
+        "the region holds the grown chunk above the carved one");
+  nish_region_leave(r, NULL);
+  nish_region_adopt(r);
+
+  /* The caller's block fills its chunk to the end, so the member's first
+     byte is that chunk's end and its first bump grows a chunk: the walk still
+     finds the chunk it started in, and the carved chunk holds no bytes. */
+  nish_arena_release(0);
+  /* A reused head keeps 8 bytes past `nish_arena.cap` (NISH_REUSE_CAP), so
+     the caller fills a chunk it grew, whose cap the arena's matches. */
+  nish_alloc_struct(nish_arena.cap - nish_arena.off + 8);
+  start = nish_arena.chunks;
+  CHECK(start->cap == nish_arena.cap, "a grown chunk's cap is the arena's");
+  nish_alloc_struct(nish_arena.cap - nish_arena.off - 16);
+  h = nish_alloc_struct(16);
+  from = (char *)(h + 1);
+  CHECK(nish_arena.chunks == start && nish_arena.off == nish_arena.cap, "the caller's block ends its chunk");
+  big = nish_alloc_struct(64);
+  grown = nish_arena.chunks;
+  CHECK(grown != start, "the member's first bump grows a chunk");
+  r = nish_region_lane(h);
+  CHECK(nish_arena.chunks == start && h->next == NULL && h->cap == CARVED,
+        "a member starting at its chunk's end gets an empty carved chunk, cap %llu", (unsigned long long)h->cap);
+  nish_region_enter(r);
+  CHECK(nish_arena.chunks == grown && grown->next == h && nish_arena.buf + nish_arena.off == big + 64,
+        "and its region holds the chunk it grew");
+  nish_arena_release((uintptr_t)from);
+  CHECK(nish_arena.chunks == h, "a release to its first mark lands on the carved chunk");
+  nish_region_leave(r, NULL);
+  nish_region_adopt(r);
+
+  /* A member that released below its own start leaves no chunk of its own:
+     its region starts empty, and its header is not written. */
+  nish_arena_release(0);
+  nish_alloc_struct(8);
+  uint64_t mark = nish_arena_mark();
+  h = nish_alloc_struct(16);
+  h->cap = 7;
+  nish_arena_release(mark);
+  r = nish_region_lane(h);
+  CHECK(h->cap == 7, "a header past the caller's bump is not written");
+  nish_region_enter(r);
+  CHECK(nish_arena.chunks == NULL, "a lane over released bytes is empty");
+  nish_region_leave(r, NULL);
+  nish_region_free(r);
+}
+
 #ifdef NISH_THREADS
 static void *enter_elsewhere(void *arg) {
   nish_region_enter(*(uint64_t *)arg);
@@ -270,6 +381,7 @@ static void oom_in_new(uint64_t r) {
 int main(int argc, char **argv) {
   if (argc < 2) {
     positive();
+    lanes();
     if (failures) fprintf(stderr, "%d region check(s) failed\n", failures);
     return failures ? 1 : 0;
   }

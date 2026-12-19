@@ -33194,6 +33194,33 @@ const DECLARED = [
     changelog: "call a C handle without an arena scope",
     why: "a call of a declare function whose result is an opaque class or a declare class pointer is C's memory, no allocation site, so a function holding one no longer marks and releases the arena around it and the module stops declaring nish_arena_mark and nish_arena_release",
   })),
+  // WP49 S7: an awaitAll member bumps its 16-byte lane block in the caller's arena and asks for a region only when it first waits.
+  {
+    program: "tests/cases/async_await_all_arrays.ts",
+    file: "async_await_all_arrays.ll",
+    changelog: "a lazy region for members that never wait",
+    why: "each awaitAll member now resumes in the caller's arena from a nish_alloc_struct block and calls nish_region_lane only on its first wait, so the function drops nish_region_new and gains the inline bump and the lane call",
+  },
+  {
+    program: "bench/await-all-nowait.ts",
+    file: "await-all-nowait.ll",
+    changelog: "a lazy region for members that never wait",
+    why: "the counted bench of an awaitAll whose members never wait: each member resumes in the caller's arena from a nish_alloc_struct block and calls nish_region_lane only on a first wait, so main drops nish_region_new and half its enter, leave and adopt calls and gains the two blocks and two lane calls",
+  },
+  // #3457's boolean[] slots, in the typed-JSON programs its list missed: they show once the reference is a 0.73.0 seed, whose own json-typed declarations no longer hold.
+  ...[
+    ["tests/link/json_optional_default/main.ts", "json-typed.ll"],
+    ["tests/link/schema_decode/main.ts", "json-typed.ll"],
+    ["tests/link/schema_decode/main.ts", "main.ll"],
+    ["tests/link/schema_discriminator/main.ts", "json-typed.ll"],
+    ["tests/link/schema_refs/main.ts", "json-typed.ll"],
+    ["tests/link/schema_unions/main.ts", "json-typed.ll"],
+  ].map(([program, file]) => ({
+    program,
+    file,
+    changelog: "boolean[] elements as i8 slots",
+    why: "a boolean[] element is an i8 slot, not i1: its alloca and bitcast name i8, a store zero-extends the i1, and a load reads the byte with !range [0, 2) and truncates it, so the typed-JSON decoder's boolean[] stores and the values after them renumber",
+  })),
 ]
 
 /**
