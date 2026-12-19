@@ -32698,6 +32698,18 @@ const DECLARED = [
     changelog: "tagged-union state",
     why: "the case reads JsonDecoder.unionReread(), a method the reference's std/json-typed.ts does not have (there unionReread is a decoder field), so the reference refuses it and the candidate compiles it",
   },
+  // Fastest S2: the accumulator loop carries the sum's headroom below MAX and
+  // tests each step's usub borrow in its header.
+  ...[
+    ["tests/cases/compact_list.ts", "compact_list.ll"],
+    ["tests/cases/fb_s2_fib.ts", "fb_s2_fib.ll"],
+    ["tests/cases/fb_s2_fib_overflow.ts", "fb_s2_fib_overflow.ll"],
+  ].map(([program, file]) => ({
+    program,
+    file,
+    changelog: "fib level with C and Rust native",
+    why: "a self-recursive checked sum's loop carries the sum's headroom below the type's largest value instead of the previous sum, subtracts each step's value with llvm.usub.with.overflow, and leaves for the checked call in rec.call on the borrow, so the module declares the usub and its loop's phis and header test move",
+  })),
 ]
 
 /**
