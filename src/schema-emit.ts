@@ -324,16 +324,34 @@ const commentLines = (text: string): string[] => {
   const lines: string[] = []
   let start = 0
   for (let i = 0; i <= text.length; i++) {
-    const c = i < text.length ? text.charCodeAt(i) : 10
-    if (c === 10 || c === 13 || c === 0x2028 || c === 0x2029) {
+    const width = i < text.length ? lineBreakWidth(text, i) : 1
+    if (width > 0) {
       lines.push(text.substring(start, i))
-      if (c === 13 && i + 1 < text.length && text.charCodeAt(i + 1) === 10) {
-        i++
-      }
+      i += width - 1
       start = i + 1
     }
   }
   return lines
+}
+
+/**
+ * How many code units the line terminator at `i` spans, or 0 when there is
+ * none: `\r\n` is one, and U+2028 and U+2029 are one UTF-16 unit or, where
+ * strings are UTF-8 bytes as in the compiled compiler, three.
+ */
+const lineBreakWidth = (text: string, i: number): number => {
+  const c = text.charCodeAt(i)
+  if (c === 10 || c === 0x2028 || c === 0x2029) {
+    return 1
+  }
+  if (c === 13) {
+    return i + 1 < text.length && text.charCodeAt(i + 1) === 10 ? 2 : 1
+  }
+  if (c === 0xe2 && i + 2 < text.length && text.charCodeAt(i + 1) === 0x80) {
+    const last = text.charCodeAt(i + 2)
+    return last === 0xa8 || last === 0xa9 ? 3 : 0
+  }
+  return 0
 }
 
 /** `text`'s lines, each made safe for a JSDoc body. */
@@ -349,9 +367,11 @@ const docLines = (text: string): string[] => {
 const isBlankSchemaText = (text: string): boolean => {
   for (let i = 0; i < text.length; i++) {
     const c = text.charCodeAt(i)
-    if (c !== 32 && c !== 9 && c !== 10 && c !== 13 && c !== 0x2028 && c !== 0x2029) {
+    const width = c === 32 || c === 9 ? 1 : lineBreakWidth(text, i)
+    if (width === 0) {
       return false
     }
+    i += width - 1
   }
   return true
 }
@@ -579,7 +599,7 @@ export class SchemaGen {
     }
     const dflt = doc.get(v, "default")
     if (dflt >= 0) {
-      out.tags.push(`@default ${docLine(doc.stringify(dflt))}`)
+      out.tags.push(`@default ${schemaDocText(doc.stringify(dflt))}`)
     }
     const examples = doc.get(v, "examples")
     if (examples >= 0 && doc.kind(examples) === JSON_VALUE_ARRAY) {
@@ -608,7 +628,7 @@ export class SchemaGen {
     for (let k = 0; k < keyed.length; k++) {
       const x = doc.get(v, keyed[k])
       if (x >= 0) {
-        out.tags.push(`@${keyed[k]} ${docLine(doc.stringify(x))}`)
+        out.tags.push(`@${keyed[k]} ${schemaDocText(doc.stringify(x))}`)
       }
     }
     const n = doc.length(v)
