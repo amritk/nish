@@ -1748,13 +1748,14 @@ export const RUNTIME_BUDGETS = [
  * chunk list in place of the single arena chunk, the recorded worker panic and its replay
  * on the main thread, and the exports the page's pool calls (`nish_thread_block`). The
  * parallel unit is the spinlocked queue, the `wait32` sleep of a worker, `nish_worker_run`
- * with its stack canary, and the partitioner and scope, 1,805 bytes (1,791 before
- * `nish_scope_try_join` returned a status, #2592): a lock's contended
+ * with its stack canary, and the partitioner and scope, 1,828 bytes (1,791 before
+ * `nish_scope_try_join` returned a status, #2592, and 1,805 before a grain-capped region's
+ * piece count was rounded to a multiple of its threads): a lock's contended
  * path and the channels are left out of this build (§21, "Left out"), 615 bytes; the cross unit is its threaded form compiled for wasm32.
  */
 export const WASM_THREADS_CODE_BUDGETS = [
   ["runtime/runtime-wasm.c", 3464],
-  ["runtime/runtime-parallel.c", 1805],
+  ["runtime/runtime-parallel.c", 1828],
   ["runtime/runtime-cross.c", 1936],
 ].map(([src, budget]) => ({ src, budget }))
 
