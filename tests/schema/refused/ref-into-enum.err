@@ -1,0 +1,1 @@
+schema: refused/ref-into-enum.json: #/properties/b/$ref: `#/properties/a/enum/0` points into `enum`, which holds a value, not a schema

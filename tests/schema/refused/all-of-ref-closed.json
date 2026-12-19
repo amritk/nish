@@ -1,0 +1,1 @@
+{"type":"object","properties":{"a":{"allOf":[{"$ref":"#/$defs/A"},{"type":"object","properties":{"b":{"type":"string"}}}]}},"$defs":{"A":{"type":"object","properties":{"x":{"type":"string"}},"additionalProperties":false}}}

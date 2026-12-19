@@ -1,1 +1,1 @@
-schema: refused/pattern-properties.json: #/patternProperties: `patternProperties` lands in WP62 S3
+schema: refused/pattern-properties.json: #/patternProperties: `patternProperties` has no typed-JSON form

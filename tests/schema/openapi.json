@@ -1,0 +1,19 @@
+{
+  "openapi": "3.1.0",
+  "info": { "title": "Pets", "version": "1" },
+  "paths": {},
+  "components": {
+    "schemas": {
+      "Pet": {
+        "type": "object",
+        "required": ["name"],
+        "properties": {
+          "name": { "type": "string" },
+          "owner": { "$ref": "#/components/schemas/Owner" },
+          "nickname": { "type": "string", "nullable": true }
+        }
+      },
+      "Owner": { "type": "object", "properties": { "email": { "type": "string" } } }
+    }
+  }
+}

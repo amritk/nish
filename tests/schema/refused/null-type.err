@@ -1,1 +1,1 @@
-schema: refused/null-type.json: #/properties/a/type: a `null` type is a nullable, which lands in WP62 S3
+schema: refused/null-type.json: #/properties/a/type: a `null` type alone has no typed-JSON form; `[T, "null"]` is a nullable T

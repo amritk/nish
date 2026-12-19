@@ -19,7 +19,6 @@ const LATER_FLAGS = (): string[] => [
   "--defs-only",
   "--presence",
   "--coerce",
-  "--omit",
   "--formats-as-tags",
   "--before-constraints",
 ]
@@ -52,6 +51,7 @@ const schemaHelp = (): void => {
   console.log("  --name <#pointer>=<Name>  the class or field name for the schema at a pointer")
   console.log("  --exact-numbers           JsonNumber for every number and integer")
   console.log("  --camel                   snake_case properties as camelCase fields")
+  console.log("  --omit <#pointer>         leave out the property at a pointer")
   console.log("  --allow-unknown <name>    keep an unknown keyword as a JSDoc tag")
   console.log("  --drop-vendor             drop x-* keywords")
 }
@@ -133,6 +133,15 @@ const schemaArgs = (argv: string[]): SchemaArgs => {
       }
       opts.namePointers.push(pointer)
       opts.nameValues.push(name)
+      i += 2
+    } else if (arg === "--omit") {
+      if (!value.startsWith("#")) {
+        return schemaUsage(args, "--omit needs a <#pointer> to a property")
+      }
+      if (opts.omit.indexOf(value) >= 0) {
+        return schemaUsage(args, `--omit ${value}: the pointer is named twice`)
+      }
+      opts.omit.push(value)
       i += 2
     } else if (arg === "--allow-unknown") {
       if (value.length === 0) {
@@ -218,6 +227,9 @@ const flagsLine = (opts: SchemaOptions): string => {
   }
   if (opts.camel) {
     flags.push("--camel")
+  }
+  for (let i = 0; i < opts.omit.length; i++) {
+    pushFlag(flags, "--omit", opts.omit[i])
   }
   for (let i = 0; i < opts.allowUnknown.length; i++) {
     pushFlag(flags, "--allow-unknown", opts.allowUnknown[i])

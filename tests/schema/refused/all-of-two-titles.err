@@ -1,0 +1,1 @@
+schema: refused/all-of-two-titles.json: #/properties/a/allOf/1/title: two `allOf` branches set `title`; one class has one

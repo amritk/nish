@@ -1,0 +1,1 @@
+schema: refused/all-of-overlap.json: #/properties/a/allOf/1/properties/x: property `x` is also #/properties/a/allOf/0's; the flat merge takes each property from one branch

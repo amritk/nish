@@ -1,0 +1,1 @@
+schema: refused/ref-escape.json: #/properties/a/$ref: `#/$defs/a%ZZ` has a `%` escape that is not one ASCII byte

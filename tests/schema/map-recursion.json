@@ -1,0 +1,37 @@
+{
+  "title": "MapTree",
+  "type": "object",
+  "required": [
+    "children"
+  ],
+  "properties": {
+    "children": {
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#"
+      }
+    },
+    "named": {
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/$defs/Dir"
+      }
+    }
+  },
+  "$defs": {
+    "Dir": {
+      "type": "object",
+      "required": [
+        "entries"
+      ],
+      "properties": {
+        "entries": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/Dir"
+          }
+        }
+      }
+    }
+  }
+}

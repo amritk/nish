@@ -1,0 +1,1 @@
+{"type":"object","properties":{"a":{"oneOf":[{"type":"object","required":["kind"],"properties":{"kind":{"const":"a-b"}}},{"type":"object","required":["kind"],"properties":{"kind":{"const":"a_b"}}}]}}}

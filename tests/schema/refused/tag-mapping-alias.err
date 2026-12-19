@@ -1,0 +1,1 @@
+schema: refused/tag-mapping-alias.json: #/properties/a/discriminator/mapping/kitty: a second `mapping` key names `#/$defs/Cat`; typed JSON gives a class one tag

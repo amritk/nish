@@ -1,0 +1,1 @@
+schema: refused/all-of-not-array.json: #/properties/a/allOf: `allOf` is not a list of schemas

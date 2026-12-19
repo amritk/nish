@@ -1,1 +1,1 @@
-schema: refused/ref.json: #/properties/a/$ref: `$ref`: references and definitions land in WP62 S3
+schema: refused/ref.json: #/properties/a/$ref: `#/$defs/x` names nothing in this document

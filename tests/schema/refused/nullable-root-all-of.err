@@ -1,0 +1,1 @@
+schema: refused/nullable-root-all-of.json: #/nullable: the root is a class, never `null`
