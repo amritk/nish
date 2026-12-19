@@ -44,7 +44,7 @@ export const helpText = (style: Style, guide: string): string => {
   menu.usage("run --watch <file.ts> [args ...]", "rebuild and rerun it on each edit")
   menu.usage("upgrade [<version>] [--check]", "install a newer release")
   menu.usage("proto <file.proto> -o <out.ts>", "write message classes from .proto")
-  menu.usage("schema <schema.json> -o <out.ts>", "write JSON classes from a JSON Schema")
+  menu.usage("schema <schema.json> -o <out.ts>", "write JSON classes from a schema")
   menu.usage("-v, --version | -h, --help", "")
 
   menu.section("Dialect")

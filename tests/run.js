@@ -61806,6 +61806,63 @@ if (!only || "schema".includes(only)) {
     shown(goldens)
   )
 
+  // The design note's §4 keyword table, pinned by what `nish schema` does with
+  // each keyword on a nested string schema: a keyword read in this stage is
+  // never refused as a keyword, and every other one is refused with its row's
+  // reason. The table is written out here, not read from the note, so moving a
+  // keyword between src/schema-emit.ts's lists fails this check.
+  const keywordTable = {
+    read: [
+      "type", "properties", "required", "additionalProperties", "items", "title", "description",
+      "examples", "example", "deprecated", "readOnly", "writeOnly", "default", "$comment",
+      "externalDocs", "xml", "contentEncoding", "contentMediaType", "x-vendor",
+    ],
+    root: ["$schema", "$id"],
+    ref: [
+      "$ref", "$defs", "definitions", "$dynamicRef", "$dynamicAnchor", "$anchor", "$recursiveRef",
+      "$recursiveAnchor", "$vocabulary",
+    ],
+    s3: [
+      "oneOf", "anyOf", "allOf", "not", "if", "then", "else", "discriminator", "nullable",
+      "propertyNames", "patternProperties", "dependentRequired", "dependentSchemas", "dependencies",
+      "unevaluatedProperties", "unevaluatedItems", "prefixItems", "additionalItems", "contains",
+      "contentSchema", "x-nish",
+    ],
+    s4: [
+      "minLength", "maxLength", "pattern", "format", "minimum", "maximum", "exclusiveMinimum",
+      "exclusiveMaximum", "multipleOf", "minItems", "maxItems", "uniqueItems", "enum", "const",
+      "minProperties", "maxProperties", "minContains", "maxContains",
+    ],
+    unknown: ["flavour"],
+  }
+  const keywordReasons = (key) => ({
+    root: `\`${key}\` is read only at the root`,
+    ref: `\`${key}\`: references and definitions land in WP62 S3`,
+    s3: `\`${key}\` lands in WP62 S3`,
+    s4: `\`${key}\` is a validation keyword; validation lands in WP62 S4`,
+    unknown: `unknown keyword \`${key}\`; --allow-unknown ${key} keeps it as a JSDoc tag`,
+  })
+  const keywordMisses = []
+  for (const [row, keys] of Object.entries(keywordTable)) {
+    for (const key of keys) {
+      const nested = { type: "string", [key]: true }
+      fs.writeFileSync(path.join(schemaDir, "keyword.json"), JSON.stringify({ type: "object", properties: { a: nested } }))
+      const run = schema(["keyword.json", "-o", "keyword.ts"])
+      const said = run.stderr ?? ""
+      const reasons = keywordReasons(key)
+      const ok =
+        row === "read"
+          ? Object.values(reasons).every((reason) => !said.includes(reason))
+          : run.status === 1 && said.includes(`#/properties/a/${key}: ${reasons[row]}`)
+      if (!ok) keywordMisses.push(`${row} ${key}: exit ${run.status}: ${said.trim()}`)
+    }
+  }
+  check(
+    "schema: each keyword of the design note's table is read, or refused with its row's reason",
+    keywordMisses.length === 0,
+    keywordMisses.join("\n")
+  )
+
   // A generated module is a library a deny-panics program may import: it
   // compiles with no `--allow-panics`.
   for (const golden of fs.readdirSync(fixtures).filter((f) => f.endsWith(".ts.expected"))) {

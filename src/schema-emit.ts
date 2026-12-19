@@ -196,6 +196,8 @@ const TAKEN_CLASS_NAMES = (): string[] => [
   "Uint32Array",
   "Uint8Array",
   "Uint8ClampedArray",
+  "integer",
+  "undefined",
 ]
 
 /** Words a field may not be named; such a name gets a trailing `_`. */
@@ -235,6 +237,7 @@ const RESERVED = (): string[] => [
   "true",
   "try",
   "typeof",
+  "undefined",
   "var",
   "void",
   "while",
@@ -242,7 +245,6 @@ const RESERVED = (): string[] => [
   "yield",
 ]
 
-/** The integer types an integer schema narrows to, with their ranges (§4.3). */
 /**
  * Whether `text` is a JSON integer in plain digits: `1E2` and `100.0` are
  * integral, but `JsonDocument.i64` reads them as 0.
@@ -262,6 +264,7 @@ const isPlainInteger = (text: string): boolean => {
   return true
 }
 
+/** The integer types an integer schema narrows to, with their ranges (§4.3). */
 const INT_TYPES = (): string[] => ["u32", "i32", "u64", "i64"]
 const INT_MIN = (): string[] => ["0", "-2147483648", "0", "-9223372036854775808"]
 const INT_MAX = (): string[] => ["4294967295", "2147483647", "18446744073709551615", "9223372036854775807"]

@@ -17,7 +17,7 @@ usage: nish <file.ts> [more.ts ...] [flags]   compile to LLVM IR
        nish upgrade [<version>] [--check]     install a newer release
        nish c-import <header> -o <file.ts>    write declarations from a C header
        nish proto <file.proto> -o <out.ts>    write message classes from .proto
-       nish schema <schema.json> -o <out.ts>  write JSON classes from a JSON Schema
+       nish schema <schema.json> -o <out.ts>  write JSON classes from a schema
        nish -v, --version | -h, --help
 ```
 

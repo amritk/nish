@@ -32674,6 +32674,16 @@ const DECLARED = [
     changelog: "nish schema for plain objects",
     why: "a case new in this change: it decodes the classes `nish schema` writes, whose optional fields take their default in the constructor, which the reference refuses as an optional field with no initializer",
   },
+  // WP62 S2: the same field rename reaches the C header each schema module declares JsonTokenizer in.
+  ...[
+    ["src/schema-cli.ts", "schema-cli.h"],
+    ["src/schema-emit.ts", "schema-emit.h"],
+  ].map(([program, file]) => ({
+    program,
+    file,
+    changelog: "tagged-union state",
+    why: "JsonTokenizer's dead i32 field off becomes unionReread in the same slot, so the module's C header names the field unionReread where the reference names it off; one line, no layout change",
+  })),
 ]
 
 /**
