@@ -32890,6 +32890,13 @@ const DECLARED = [
     changelog: "call a C handle without an arena scope",
     why: "a call of a declare function whose result is an opaque class or a declare class pointer is C's memory, no allocation site, so a function holding one no longer marks and releases the arena around it and the module stops declaring nish_arena_mark and nish_arena_release",
   })),
+  // WP49 S7: an awaitAll member bumps its 16-byte lane block in the caller's arena and asks for a region only when it first waits.
+  {
+    program: "tests/cases/async_await_all_arrays.ts",
+    file: "async_await_all_arrays.ll",
+    changelog: "a lazy region for members that never wait",
+    why: "each awaitAll member now resumes in the caller's arena from a nish_alloc_struct block and calls nish_region_lane only on its first wait, so the function drops nish_region_new and gains the inline bump and the lane call",
+  },
 ]
 
 /**
