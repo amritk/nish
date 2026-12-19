@@ -124,9 +124,11 @@ spelling; the two compile to identical IR, instruction for instruction
   arrow written in a value position inside a function is a reference too when
   it captures nothing: it is lifted to a generated top-level function
   ([Function references](#function-references), `tests/cases/fnref_arrow_local`).
-  One that captures is
-  `` this arrow captures `k`: a function reference names a top-level function and carries no environment ``
-  (`tests/cases/reject_arrow_as_value`).
+  One that captures is a [closure](#closures), which carries a copy of what
+  it reads; at module level, in a generic function or as an `async` arrow it
+  is
+  `` this arrow captures `k`: only an arrow written in the body of a function that is not generic and not a method of a generic class carries what it captures; ... ``
+  (`tests/cases/reject_fnref_capture`).
 - Every parameter and the return type must be annotated
   (`` Parameter `x` needs a type annotation ``;
   `` Function `f` needs an explicit return type annotation ``,
@@ -177,9 +179,11 @@ spelling; the two compile to identical IR, instruction for instruction
   `Functions must have a body`; the compatibility dialect's `overloads`
   feature accepts signatures before the implementation), an anonymous `export default function ()`
   (`Functions must be named`, `reject_fn_anonymous`),
-  function expressions, an arrow that captures anywhere but as a function
-  argument (`reject_arrow_as_value`; one that captures nothing is a
-  [function reference](#function-references)),
+  function expressions, an arrow that captures at module level, in a generic
+  function or a method of a generic class, or that is itself `async`
+  (NL2731, `reject_fnref_capture`; one that captures nothing is a
+  [function reference](#function-references), and one in any other function
+  is a [closure](#closures)),
   and nested function declarations (`Unsupported statement in Phase 1:
   FunctionDeclaration`, `reject_fn_nested`, in a template nothing
   instantiates too, `reject_fn_nested_template`; an `import` in a body is
@@ -2424,8 +2428,7 @@ export const main = (): i32 => {
   captured `parts` array is not released by `join`, whose release depends on
   order rather than escape (`mem_join_parts_captured`). An arrow anywhere but
   as such an argument or as a top-level `const` is a function reference when
-  it captures nothing, and NL2731 when it captures
-  ([Function references](#function-references)).
+  it captures nothing, and a [closure](#closures) when it captures.
 - **A function argument has exactly its parameter's type**, once the type
   parameters are bound, because the body calls it with those types and reads
   that result:
@@ -2566,7 +2569,8 @@ export const main = (): void => {
 - **What a reference can hold.** A function this program defines, at the top
   level of a module, that is not generic, not `async`, has no rest parameter
   and takes no function parameter, and whose arrow, if it is one, captures
-  nothing. Each other kind is refused where it is named:
+  nothing or is a [closure](#closures). Each other kind is refused where it
+  is named:
   - `` `id` is generic: a function reference names one non-generic top-level function ``
     (NL2725, `tests/cases/reject_fnref_generic`);
   - `` `later` is async: a function reference cannot hold it, because its call is a promise ``
@@ -2587,9 +2591,10 @@ export const main = (): void => {
     (NL2735, `tests/wordings/nl2735_fnref_type_function_param`);
   - a method, `` `c.step` is a method: a function reference names a top-level function, and a method needs its receiver ``
     (NL2732, `tests/cases/reject_fnarg_alias`);
-  - an arrow that captures,
-    `` this arrow captures `k`: a function reference names a top-level function and carries no environment ``
-    (NL2731, `reject_arrow_as_value`, `reject_fnref_capture`).
+  - an arrow that captures where it cannot carry its captures, at module
+    level, in a generic function or as an `async` arrow,
+    `` this arrow captures `k`: only an arrow written in the body of a function that is not generic and not a method of a generic class carries what it captures; ... ``
+    (NL2731, `reject_fnref_capture`, `tests/wordings/nl2731_fnref_capturing_arrow`).
 - **A capture-free arrow in a value position is a reference** (WP51 stage 3).
   Written inside a function — bound to a local, stored in a field or an array
   element, returned, or passed where a function type is written — an arrow
@@ -2757,7 +2762,9 @@ export const main = (): void => {
   `--emit-header` follows the same rule
   (`tests/link/fnref_sidecar_emit_header`, `fnref_host_field_emit_header`);
   its header lists every class's layout, and spells the field as the
-  `int32_t` tag it holds on every target.
+  `int32_t` tag it holds on every target, or, where some closure is stored
+  as the field's function type, as `struct { int32_t tag; int64_t slots[N]; }`,
+  the tag and that type's `N` capture slots ([Closures](#closures)).
 
 - **Generic function-type aliases.** An alias of a function type may take
   type parameters, `type Derive<C, T> = (ctx: C) => T`, and each use
@@ -2786,9 +2793,85 @@ export const main = (): void => {
   NL1054. The IR is in
   [IR_COOKBOOK.md](https://github.com/amritk/nish/blob/main/docs/IR_COOKBOOK.md#a-generic-function-type-alias).
 
-Still refused: a closure (an arrow that captures), a reference to a method, a
-generic or an `async` function, and a reference as a `Map` key
-(`reject_fnref_map_key`).
+Still refused: a reference to a method, a generic or an `async` function,
+and a reference as a `Map` key (`reject_fnref_map_key`). An arrow that
+captures is a closure, below.
+
+### Closures
+
+An arrow in a value position in the body of a function that is not generic
+and not a method of a generic class (an `async` function's body counts), and
+that is not itself `async`, which reads `const` locals or parameters of that
+function, is a **closure** (WP93 S4): a function reference that carries a copy
+of each value it reads, taken when the arrow is evaluated. It is lifted like a
+capture-free arrow, to `<function>$arrow<n>`, with one more parameter per
+capture, and the reference holds the lifted function's tag and the copies
+inline: a function type that some closure is stored as is
+`{ i32, [N x i64] }`, where N is the most captures any closure stored as that
+type carries, and every other function type stays `i32`. No environment is
+ever allocated: making a closure, keeping it in a local, in a stack array or a
+stack object's field, returning it and calling it allocate nothing
+(`tests/cases/closure_no_alloc`, whose module `tests/run.js` checks calls no
+`nish_alloc*`). What holds a closure allocates as it would for any value: a
+`Map`'s table, a heap object or a growing array. A call through a closure
+passes the slots to the dispatcher, which hands each to its function
+(`tests/cases/closure_basic`).
+
+```typescript
+type Pick = (x: i32) => i32;
+
+const atLeast = (k: i32): Pick => (x: i32): i32 => (x > k ? x : k);
+
+export const main = (): void => {
+  const three = atLeast(3);
+  console.log(`${three(1)} ${three(7)}`);  // 3 7
+};
+```
+
+- **It copies, so it reads only what cannot change.** A `let` of the function
+  is `` The arrow reads `k`, a `let` of the function it is written in: ... ``
+  (NL2889, `tests/link/closure_reject_let`), an assignment to a capture
+  `` The arrow assigns to `k`, which belongs to the function it is written in: ... ``
+  (NL2890, `closure_reject_write`), and `this`
+  `` The arrow reads `this`: an arrow stored as a value may read the `const` locals and the parameters of the function it is written in, ... ``
+  (NL2891, `closure_reject_this`).
+- **Four slots of 8 bytes.** More than four captures is NL2886
+  (`closure_reject_width`). Each capture is a number, a `boolean`, a string, an
+  array or an object; anything else, a function reference among them, is
+  NL2888 (`closure_reject_slot`), and a scope, lock, guard or channel is
+  NL2892 (`closure_reject_guard`).
+- **It is not compared.** `===` and `!==` on a function type some closure is
+  stored as are NL2887 (`closure_reject_compare`); a test against `null` is
+  kept.
+- It goes where a function reference goes, and nowhere else: it is not
+  printed (NL2737, `closure_reject_print`), not a `Map` key (NL2353,
+  `closure_reject_map_key`), not sent on a `Channel` (NL2475,
+  `closure_reject_channel`), and not passed to C (NL2881,
+  `closure_reject_c_abi`) or the host (NL2733, `closure_reject_host`).
+- **It is not a task's argument.** `spawn`'s sharing rules read the
+  argument's type, which does not show a closure's captures, so a closure
+  there, or one the argument reaches through a field, an element, a `Map`
+  value or a `Result`'s arm, is NL2893 (`closure_reject_spawn`,
+  `closure_reject_spawn_field`).
+- **A task or a parallel body does not call one.** A call through a closure
+  runs code whose captures the analyses do not follow, so it counts as a
+  write to memory the caller can see, and so does a call of any function that
+  makes one: a task or a `parallel*` body that captures a closure and calls
+  it, hands it to a helper that calls it, or calls one it reaches any other
+  way, is refused as a shared write (`closure_reject_spawn_call`,
+  `closure_reject_parallel_call`, `closure_reject_spawn_helper`,
+  `closure_reject_parallel_helper`).
+- **What it captures escapes.** A captured object, string or array is
+  reachable from the reference, wherever it is stored, so it is never put on
+  the stack, and an arena block refuses a closure that keeps a value it
+  allocated, as it refuses storing that value
+  (`tests/cases/closure_escape`, `reject_closure_arena_outer_local`).
+- **Where it may not capture.** At module level, in a generic function, in a
+  method of a generic class, or as an arrow that is itself `async`, an arrow
+  that reads the code around it is NL2731 (`reject_fnref_capture`). A generic
+  function may still be *handed* a closure through a parameter and call it
+  (`closure_generic_callee`), and an arrow in an `async` function's body is a
+  closure (`closure_async_body`).
 
 ## Async functions: `async` and `await`
 

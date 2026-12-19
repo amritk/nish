@@ -157,6 +157,10 @@ const bitsOfIn = (table: TypeTable, type: i32): i32 => {
   if (table.isHostHandle(type)) {
     return 32
   }
+  // WP93 S4: a closure is its tag and its capture slots.
+  if (table.fnRefWidth(type) > 0) {
+    return 8 * table.byteSize(type)
+  }
   return table.enumBase(type) >= 0 || table.isRanged(type) ? 32 : bitsOf(type)
 }
 

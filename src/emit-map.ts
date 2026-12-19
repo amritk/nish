@@ -60,6 +60,7 @@ import {
   StructInfo,
 } from "./program"
 import { packResultObject, unpackReturnedResult } from "./emit-result"
+import { referenceTag } from "./emit-fnrefs"
 import { isMapOwner } from "./generics"
 import { Local, STORAGE_PARAM } from "./symbols"
 import { isUndefined } from "./validator"
@@ -747,7 +748,7 @@ const zeroOf = (emitter: Emitter, type: i32): string => {
   if (type === T_BOOL) {
     return "false"
   }
-  if (emitter.table.isVector(type) || emitter.table.isMask(type)) {
+  if (emitter.table.isVector(type) || emitter.table.isMask(type) || emitter.table.fnRefWidth(type) > 0) {
     return "zeroinitializer"
   }
   // A `Result` is a pointer to its tagged box (#233).
@@ -964,8 +965,10 @@ export const emitChainTest = (emitter: Emitter, receiver: Node, value: string): 
  * function reference, which names no function (WP51 stage 2).
  */
 const isSet = (emitter: Emitter, type: i32, value: string): string => {
-  const empty = emitter.table.isFnRef(emitter.table.stripNull(type)) ? "0" : "null"
-  return emitter.fn.emitValue(`icmp ne ${emitter.llvm(type)} ${value}, ${empty}`)
+  if (emitter.table.isFnRef(emitter.table.stripNull(type))) {
+    return emitter.fn.emitValue(`icmp ne i32 ${referenceTag(emitter, type, value)}, 0`)
+  }
+  return emitter.fn.emitValue(`icmp ne ${emitter.llvm(type)} ${value}, null`)
 }
 
 /** A literal, a local or a module constant: evaluating it has no effect, so it may be evaluated whether or not it is used. */
