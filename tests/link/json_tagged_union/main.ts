@@ -114,7 +114,7 @@ const chain = (levels: i32): string => {
 // quadratically many, and the exact counts in `expected.out` would move.
 const reread = (label: string, d: JsonDecoder, text: string, depth: i32): void => {
   const bound = depth * toI32(text.length);
-  console.log(`${label} reread ${d.unionReread} of ${text.length} ${d.unionReread <= bound}`);
+  console.log(`${label} reread ${d.unionReread()} of ${text.length} ${d.unionReread() <= bound}`);
 };
 
 const deep = (levels: i32, depth: i32): void => {

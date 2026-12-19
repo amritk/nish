@@ -408,6 +408,12 @@ New diagnostics, taking the next free codes in `src/codes.ts` when S1 lands:
 - `C`'s constructor takes parameters;
 - one of `C`'s fields has no default by this rule.
 
+As built (S1), these are NL2883 (the field's own constructor, which also may
+not do more than assign defaults) and NL2884 (`C`'s constructor takes
+parameters or does more than assign defaults). The last item needs no code:
+a class field with no initializer that no constructor assigns is refused by
+the class rule before the JSON check runs.
+
 **Tests:** a positive case with a golden `.ll` and a native round trip. It
 decodes `{}` into a reused object whose array held elements, whose map held
 keys and whose nested object held values. Expected: an empty array, an empty

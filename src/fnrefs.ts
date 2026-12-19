@@ -497,9 +497,11 @@ const paramList = (decl: Node): Node | null => {
 /**
  * §5.2: no reference crosses into code this compiler did not see. A
  * parameter or return of a function `hostVisible` answers yes for, the entry
- * point among them, or of a `declare function`, and a field of a class reachable from one -- of every
- * class where the build hands out every layout -- is refused, since a host
- * could store or pass a tag no dispatcher's set holds. A compile-time
+ * point among them, or of a `declare function`, and a field of a class reachable from one is
+ * refused, since a host could store or pass a tag no dispatcher's set holds.
+ * A C header lists every class's layout (WP93 S3), but a host is handed an
+ * object only through those signatures, so a class none reaches is not in
+ * scope there either. A compile-time
  * function parameter is bound at a call this compiler checked, so it is not
  * in scope, and neither is a `declare function`'s callback parameter, which
  * C is given an address for (WP66 S6).
@@ -568,10 +570,7 @@ export const refuseHostReferences = (contexts: CheckContext[], mode: BuildMode):
   }
   for (const ctx of contexts) {
     for (const info of ctx.program.structList) {
-      // Every layout is handed out only for the root package's classes; a
-      // dependency's class is shared where a signature reaches it.
-      const everyLayout = mode.everyLayoutShared && ctx.program.packageName === ROOT_PACKAGE
-      if (info.origin !== ctx.program.source || (!everyLayout && reached.indexOf(info.type) < 0)) {
+      if (info.origin !== ctx.program.source || reached.indexOf(info.type) < 0) {
         continue
       }
       for (const field of info.fields) {

@@ -1012,7 +1012,12 @@ When the JSON's keys are not the names you want for your fields, or some keys
 may be left out, say so in one `static readonly json` object literal in the
 class. `rename` gives a field the key it has on the wire, and `optional` lists
 the fields whose key may be missing: a missing one sets the field back to its
-initializer, so an optional field needs one. Every other key is still required.
+default. The default is the field's initializer or, for a field with none, the
+`[]`, `new Map()` or `new C()` with no arguments that its constructor assigns
+it once, unconditionally. A missing key resets that value in place (the array
+or map is emptied, the object's fields go back to their own defaults), so a
+reference you kept to it sees the reset, and a class default needs a class
+that takes no constructor arguments. Every other key is still required.
 
 The literal is read by the compiler and is not a field. A name that is not one
 of the class's fields, two fields with the same key, or anything that is not
@@ -1410,6 +1415,10 @@ export const main = (): i32 => {
 ### Keeping unknown keys: `rest`
 
 A class refuses a key it does not declare, or skips it under `ignoreUnknown`.
+A class can decide for itself, whatever the decoder says: `unknown: "ignore"`
+in its `static readonly json` skips such a key and `unknown: "error"` refuses
+it with `JSON_DECODE_UNKNOWN`. The option holds for that class's own
+keys only; a class it nests keeps its own.
 Documents such as OpenAPI's are open-ended (an `info` object, vendor `x-*`
 keys, keys from a newer version of the spec), and either way decoding then
 encoding loses them. The option `rest: "extra"` names a

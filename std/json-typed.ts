@@ -132,9 +132,10 @@
  *     }
  *
  * The compiler reads that literal; it is not a field. Every field is required
- * but an optional one, whose missing key sets it to its initializer, a key may
+ * but an optional one, whose missing key sets it to its default, a key may
  * appear once, and a key that names no field is an error unless `ignoreUnknown`
- * is set, when its value is stepped over, checked but not kept. A number must
+ * is set, when its value is stepped over, checked but not kept; the `unknown`
+ * option decides that for one class instead. A number must
  * fit its field: an integer field takes an integer written without a fraction
  * or an exponent and in the field's range, and `f64` takes any number.
  *
@@ -186,10 +187,15 @@
  *    no field has. The key is dispatched like any other, escapes and
  *    non-ASCII included. Without it a field's key is its name.
  *  - `optional`, an array of field names whose key may be missing. A missing
- *    one sets the field to its initializer, on a fresh object and on one
+ *    one sets the field to its default, on a fresh object and on one
  *    decoded into again, so a reused object keeps nothing an earlier input
- *    gave it, and allocates nothing to do it. An optional field needs an
- *    initializer. A key that is given is read like any other: once, and of
+ *    gave it, and allocates nothing to do it. An optional field's default is
+ *    its initializer, or, with none, what its constructor assigns it once and
+ *    unconditionally: `[]`, `new Map()`, or `new C()` with no arguments for a
+ *    class (`JsonNumber` included) whose constructor only assigns defaults.
+ *    Such a default is reset in place: the array or map is emptied and the
+ *    object's fields reset, so a reference kept to it from an earlier
+ *    decoding sees the reset. A key that is given is read like any other: once, and of
  *    its field's type. Without it every field is required and a missing key is
  *    `JSON_DECODE_MISSING`.
  *  - `presence`, described below. Without it nothing is recorded.
@@ -205,8 +211,12 @@
  *    with `ref: false`, `$ref` is a key like any other.
  *  - `rest`, a string literal: the class's `Map<string, JsonRaw>` field that
  *    keeps every key the class does not declare, described below. Without it
- *    such a key is `JSON_DECODE_UNKNOWN_FIELD`, or skipped under
+ *    such a key is `JSON_DECODE_UNKNOWN`, or skipped under
  *    `ignoreUnknown`.
+ *  - `unknown`, `"ignore"` or `"error"`: what a key the class does not
+ *    declare is, stepped over or `JSON_DECODE_UNKNOWN`, whatever the
+ *    decoder's `ignoreUnknown` says. It is the class's alone: a nested class
+ *    follows its own. Without it the decoder decides.
  *
  * Each misuse has its own diagnostic:
  *
@@ -217,13 +227,14 @@
  *             object, a string for `optional`'s array); `presence` or one of
  *             its entries not an object literal of string literals
  *     NL2494  an option other than `rename`, `optional`, `presence`, `tag`,
- *             `unwrap`, `ref` and `rest`
+ *             `unwrap`, `ref`, `rest` and `unknown`
  *     NL2495  a name that is not one of the class's fields; `presence` naming
  *             a field or a presence field the class does not declare
  *     NL2496  a rename to a value that is not a string
  *     NL2497  two fields with one key (a rename to another field's own name
  *             included), or a field renamed or made optional twice
- *     NL2498  an optional field with no initializer
+ *     NL2498  an optional field with no initializer that its constructor
+ *             does not assign
  *     NL2499  a rename to a key that is not valid UTF-8, a lone surrogate such
  *             as `"\ud800"` included, which no input could give
  *     NL2592  a presence field that is not a `boolean`, is `readonly`, is the
@@ -242,6 +253,13 @@
  *             `null`, or made optional or renamed by another option
  *     NL2873  a `rest` that is not a string literal, names a field that is
  *             not a `Map<string, JsonRaw>`, or names one another option names
+ *     NL2883  an optional field with no initializer whose constructor
+ *             assigns it twice, under a condition or a value other than
+ *             `[]`, `new Map()` or `new C()`, or does more than assign them
+ *     NL2884  an optional field's `new C()` default whose class takes
+ *             constructor arguments or does more than assign defaults
+ *     NL2885  an `unknown` that is not `"ignore"` or `"error"`, or given with
+ *             `rest`
  *
  * A spread in the literal is refused (NL2711), a computed key as it is
  * anywhere (NL1041), a subclass by `extends`, and a second `static readonly
@@ -256,7 +274,7 @@
  * property of the class that nothing reads.
  *
  * **Which keys were given.** An optional field's missing key and a key given
- * the field's initializer leave the same value; the `presence` option tells
+ * the field's default leave the same value; the `presence` option tells
  * them apart. It names, for a field, a `boolean` field of the same class that
  * each decoding sets to whether the input gave that field's key — true for a
  * key given `null` too:
@@ -340,7 +358,7 @@
  * known. A nested union does the same inside the bytes its parent read ahead
  * over only when it is decoded, so each byte of the input is read again at
  * most once per level of nesting above it: at most `maxDepth` times
- * (docs/security/json.md, JSON-17), counted in `JsonDecoder.unionReread`.
+ * (docs/security/json.md, JSON-17), counted in `JsonTokenizer.unionReread`.
  *
  * `jsonDecode` decodes into the object it is given and cannot change which
  * class that is, so a union is decoded with `jsonDecodeUnion(d, prev)`, which
@@ -780,20 +798,6 @@ export class JsonDecoder {
    * ended, or a value `takeNull` found was not `null`.
    */
   private held: boolean = false
-  /** The `{` of the union object `unionTag` read ahead in, or `-1` when its tag was the first key. */
-  private unionStart: i32 = -1
-  /**
-   * The bytes this decoding has read twice: for each tagged union whose tag
-   * was not its first key, those from its `{` to the end of its tag, which
-   * the decoder read ahead over and then reads again as the variant's
-   * fields. A byte is read again once for each union object it is inside,
-   * so this is at most `maxDepth` times the input's length
-   * (docs/security/json.md, JSON-17), and it stops at `i32`'s largest
-   * value, 2147483647, which only raised limits reach; `reset` clears it.
-   * It counts the spans `enterUnion` reads again, not the keys `unionTag`
-   * steps over to find a tag.
-   */
-  unionReread: i32 = 0
 
   /**
    * A decoder over `src[off, off + len)`, with no error and no map key taken.
@@ -822,8 +826,6 @@ export class JsonDecoder {
     this.errorAt = -1
     this.held = false
     this.mapKeys = 0
-    this.unionStart = -1
-    this.unionReread = 0
   }
 
   /**
@@ -1078,10 +1080,23 @@ export class JsonDecoder {
    *   `jsonDecode`, src/emit-json.ts.
    */
   unknownField(): void {
+    this.unknownFieldAs(this.ignoreUnknown)
+  }
+
+  /**
+   * Handles a key that names no field of a class whose `unknown` option
+   * decides it, whatever `ignoreUnknown` says: steps over the key's value
+   * when `ignore`, and otherwise records `JSON_DECODE_UNKNOWN` at the key.
+   *
+   * @param ignore Whether the class's option is `"ignore"`.
+   * @internal Called by name by the decoder the compiler writes for
+   *   `jsonDecode`, src/emit-json.ts.
+   */
+  unknownFieldAs(ignore: boolean): void {
     if (this.failed !== JSON_DECODE_OK) {
       return
     }
-    if (!this.ignoreUnknown) {
+    if (!ignore) {
       this.fail(JSON_DECODE_UNKNOWN, this.tok.tokStart)
       return
     }
@@ -1094,20 +1109,25 @@ export class JsonDecoder {
   /**
    * Opens a tagged union's object and reads ahead to its tag, the key `key`,
    * stepping over the values of the keys before it, and leaves the tag's
-   * string as the current token for `keyLength`, `keyByte` and `keyIs`.
-   * When the tag was not the first key, `enterUnion` goes back to the
-   * object's first key. A missing tag, or one that is not a string, is
-   * `JSON_DECODE_TAG`; any other value than an object is `JSON_DECODE_TYPE`.
+   * string as the current token for `keyLength`, `keyByte` and `keyIs`. A
+   * missing tag, or one that is not a string, is `JSON_DECODE_TAG`; any other
+   * value than an object is `JSON_DECODE_TYPE`.
+   *
+   * What it answers is the union's own state, held by the decoder the
+   * compiler writes for the union and handed to `enterUnion`, so a decoder
+   * that decodes no union keeps none.
    *
    * @param key The tag's key on the wire.
-   * @returns `true` at the tag's string; `false` after any error.
+   * @returns At the tag's string, `-1` when the tag was the object's first
+   *   key, or else the offset of the object's `{`, where `enterUnion` goes
+   *   back to; `-2` after any error.
    *
    * @internal Called by name by the decoder the compiler writes for a union,
    *   src/emit-json.ts.
    */
-  unionTag(key: string): boolean {
+  unionTag(key: string): i32 {
     if (!this.beginObject()) {
-      return false
+      return -2
     }
     const tok: JsonTokenizer = this.tok
     const start: i32 = tok.tokStart
@@ -1117,24 +1137,23 @@ export class JsonDecoder {
         const k: i32 = tok.next()
         if (k < 0) {
           this.fail(k, tok.errorAt)
-          return false
+          return -2
         }
         if (k !== JSON_TOK_STRING) {
           this.fail(JSON_DECODE_TAG, tok.tokStart)
-          return false
+          return -2
         }
-        this.unionStart = first ? -1 : start
-        return true
+        return first ? -1 : start
       }
       first = false
       const k: i32 = tok.skipValue()
       if (k < 0) {
         this.fail(k, tok.errorAt)
-        return false
+        return -2
       }
     }
     this.fail(JSON_DECODE_TAG, start)
-    return false
+    return -2
   }
 
   /**
@@ -1145,7 +1164,6 @@ export class JsonDecoder {
    *   src/emit-json.ts.
    */
   unknownTag(): void {
-    this.unionStart = -1
     this.fail(JSON_DECODE_TAG, this.tok.tokStart)
   }
 
@@ -1153,26 +1171,36 @@ export class JsonDecoder {
    * Readies the object `unionTag` read the tag of for its variant's fields:
    * when the tag was the first key, the next key is the one after it; when it
    * was not, the object starts over from its first key, and the tag is read
-   * again as a field.
+   * again as a field. The bytes from the `{` to the end of the tag are read
+   * twice, once for each union object they are inside, so a decoding reads
+   * its input at most `maxDepth` + 1 times (docs/security/json.md, JSON-17).
    *
+   * @param start What `unionTag` answered for this object: `-1`, or its `{`.
    * @returns `true` when the tag is already read; `false` when it is still to come.
    *
    * @internal Called by name by the decoder the compiler writes for a union,
    *   src/emit-json.ts.
    */
-  enterUnion(): boolean {
-    const start: i32 = this.unionStart
+  enterUnion(start: i32): boolean {
     if (start < 0) {
       return true
     }
-    this.unionStart = -1
-    // Held at `i32`'s largest value, where raised limits could carry a sum
-    // past it: nothing an input holds may panic. The sum of three `i32`s
-    // cannot wrap an `i64`, and below the cap it is the `i32` it was.
-    const total: i64 = toI64(this.unionReread) + toI64(this.tok.tokEnd) - toI64(start)
-    this.unionReread = total > toI64(2147483647) ? 2147483647 : toI32(total)
     this.tok.rewindObject(start)
     return false
+  }
+
+  /**
+   * The bytes this decoding has read twice, `JsonTokenizer.unionReread` of
+   * its tokenizer: at most `maxDepth` times the input's length
+   * (docs/security/json.md, JSON-17). A method, not a field, so the count
+   * costs a decoder no byte and `reset` no store.
+   *
+   * @returns The bytes read again since the decoder last started over.
+   *
+   * @internal Read by tests/link/json_tagged_union, which pins the counts.
+   */
+  unionReread(): i32 {
+    return this.tok.unionReread
   }
 
   /**
@@ -1409,6 +1437,25 @@ export class JsonDecoder {
       return toU64(0)
     }
     return this.tok.numberU64()
+  }
+
+  /**
+   * Sets `n` back to the `0` a new `JsonNumber` holds, keeping its bytes for
+   * the next number, so nothing is allocated.
+   *
+   * @param n The number a missing optional key resets.
+   * @internal Called by name by the decoder the compiler writes for
+   *   `jsonDecode`, src/emit-json.ts, when an optional key whose default is
+   *   `new JsonNumber()` is missing.
+   */
+  resetNumber(n: JsonNumber): void {
+    const b: u8[] = n.bytes
+    if (b.length > 0) {
+      b[0] = 48
+    } else {
+      b.push(48)
+    }
+    n.count = 1
   }
 
   /**

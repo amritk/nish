@@ -422,6 +422,7 @@ export const SUITE_READ = [
   "docs/RUN_UNDER_NODE.md",
   "docs/crypto-performance.md",
   "docs/h3-multicore.md",
+  "docs/perf-gaps.md",
   "docs/wp10-ci.md",
   "docs/wp12-release.md",
   "docs/wp13-differential.md",

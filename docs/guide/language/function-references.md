@@ -331,13 +331,45 @@ export const main = (): i32 => {
 };
 ```
 
-A field or array element is refused (`NL2759`). Read it
-into a `const` first and pass the `const`, as in `const op = ops[0]` then
-`apply(op, 1)`. A variable that may be `null` is passed once a test such as
-`h !== null` has narrowed it (`NL2760`). And a variable that a later
-argument of the same call assigns, as in `apply(h, k((h = inc)))`, is
-refused (`NL2761`): the call would read it after that assignment, where
-JavaScript reads it before; read it into a `const` first.
+A field or array element that holds a reference is passed the same way, as
+in `apply(b.op, 1)` or `apply(ops[next()], 1)`. As in JavaScript it is read
+once, where it stands among the arguments: `next()` runs once however often
+`apply` calls `f`, and a store into `b.op` while `apply` runs does not change
+the function it was given:
+
+<!-- nish:ok -->
+```ts
+type F = (x: i32) => i32;
+
+class Box {
+  op: F;
+  constructor(op: F) {
+    this.op = op;
+  }
+}
+
+const apply = (f: (x: i32) => i32, x: i32): i32 => f(x);
+const flip = (x: i32): i32 => x ^ 1;
+const low = (x: i32): i32 => x & 7;
+
+export const main = (): i32 => {
+  const b = new Box(flip);
+  const ops: F[] = [flip, low];
+  console.log(`${apply(b.op, 4)}`);       // 5
+  if (ops.length > 1) {
+    console.log(`${apply(ops[1], 12)}`);  // 4
+  }
+  return 0;
+};
+```
+
+A variable that may be `null` is passed once a test such as `h !== null` has
+narrowed it (`NL2760`). A test narrows a variable, not a field or an element,
+so read a nullable one into a `const` (`const f = ops[0]`), narrow the
+`const`, and pass that. And a variable that a later argument of the same call
+assigns, as in `apply(h, k((h = inc)))`, is refused (`NL2761`): the call
+would read it after that assignment, where JavaScript reads it before; read
+it into a `const` first.
 
 The builtins that check the body they are handed, such as `parallelMap`, a
 scope's `spawn`, `expose` and `region`, take only a function's name or an
@@ -422,8 +454,11 @@ choosers:
 (gdb) skip -rfu '^\$ref\.'
 ```
 
-A reference stays inside your program. A library built with `-o` cannot
-export a function whose parameter or return type holds one, or whose
-classes have a field of one, because code outside the program could hand back a value
-that names no function (`NL2733`). A program built from several modules
+A reference stays inside your program. A library built with `-o`, `--emit-dts`
+or `--emit-napi` cannot export a function whose parameter or return type
+holds one, or whose classes have a field of one, because code outside the
+program could hand back a value that names no function (`NL2733`). A class
+no exported function reaches may still hold one: the host never sees it.
+`--emit-header` follows the same rule; its header lists every class, and
+shows such a field as an `int32_t`, a number only your program can read. A program built from several modules
 together with `--link` may pass references between them.

@@ -110,14 +110,14 @@ export const main = (): i32 => {
 | `throw`, `try` / `catch` | `return Err(m)`, `isErr()`, or `panic(m)` |
 | `any`, `unknown`, `undefined` | name the real type; `T \| null` for absence |
 | `x as T`, `x!`, `typeof`, `instanceof` | there are no casts and no runtime types |
-| `xs.reduce`, `.forEach`, `.find` | a `for` loop; `map`, `filter`, `some`, `every`, `findIndex`, `slice` work |
+| `xs.reduce`, `.find` | a `for` loop, or `findIndex`; `map`, `filter`, `forEach`, `some`, `every`, `findIndex`, `slice` work |
 | `s.split()`, `s.trim()`, `s.toUpperCase()` | index bytes with `charCodeAt` / `substring` |
 | `String(n)`, `n.toString()` | `` `${n}` `` |
-| a callback in a variable or field | there are no function values; pass an arrow straight to a function-typed parameter |
+| a closure (an arrow that captures a local) in a variable or field | a function value names a capture-free top-level function; pass a capturing arrow straight to a function-typed parameter |
 | `class B extends A`, `static`, getters | repeat the fields and `implements` an interface; module `const`s and plain methods |
 | `A \| B` of anything but tagged variants | a discriminated union, a tag field first in each variant |
 | top-level `let`, top-level code | a module `const`, or a local inside `main` |
-| destructuring, optional parameters, spread arguments | one name per binding; `n: i32 = 1` for a default |
+| destructured parameters, nested or defaulted destructuring, optional parameters, spread arguments | one name per parameter (a local may destructure: `const { x, y } = p`); `n: i32 = 1` for a default |
 | `import fs from "fs"`, `export default` | `readFileSync` is a global (or `nish:fs`); a named `export const` |
 | `let v = m.get(k)` on a `Map` | `m.get(k) ?? 0`, or narrow with `!== undefined` first |
 | `JSON.parse`, `RegExp`, `Promise`, `new Date()` | `nish/json-typed`, `nish/regex`, `await` at the call, `Date.now()` |

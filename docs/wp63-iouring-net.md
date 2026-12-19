@@ -592,7 +592,7 @@ at the narrow width.
 
 ### 5.7 The per-completion and send paths (#3189)
 
-*Measured on 2026-12-15, nothing kept.* Five changes to the ring layer's
+*Measured on 2026-12-15, nothing kept then; H kept on 2026-12-18.* Five changes to the ring layer's
 hot loop were tried, each alone, against the 10,000-connection baseline of
 #3189 ([`docs/BENCHMARKS.md`](BENCHMARKS.md#the-per-cqe-and-send-path-candidates-3189)
 has every figure). Two more, G and H, were measured later at 100,000 and
@@ -607,8 +607,8 @@ cycles
 | C | `nr_send` finds the slot once (queued bytes and send in one call); `nish_net_write2` likewise | rejected | +12.5 instructions a request in the send path (201.5 against 189.0, the same in both base runs); its timed run (+12.4%) is not attributed to it, as `ref` moved in that run (1.93 µs against 2.47 and 2.45) |
 | E | `nr_pump` drops its trailing pass that answers 0 | rejected unbuilt | that pass's catch-up gives the lent buffers back; without it `nish_uring_sleep_ms` answers 0 and a batch window sleeps a poll slice |
 | F | `nr_pump` reads events without the `NR_EVENTS` array | rejected unbuilt | about 50 instructions a request on a generous estimate (the event's 11.0 of stores and 39.0 on the lines of `nr_dispatch` that read it, compares included), under the base's own bands of 71.0 (ring runtime) and 163.8 (process); the alternative is a callback into `nr_*` state from inside a reap |
-| G | `ur_reap`, `nr_pump` and `ur_send_marked` prefetch each completion's slot entry or send record, each event's connection record and each marked slot's head record, 8 ahead (`prefetch-reap`) | rejected | at 100,000 and 250,000 connections the ring layer's cycles a request are 2.7% and 2.6% under the base's, against bands of 0.9% and 14.7%, with the per-round ranges overlapping; about 100 more instructions a request ([`docs/BENCHMARKS.md`](BENCHMARKS.md#the-per-completion-prefetch-candidates-at-100000-and-250000-connections)) |
-| H | G, and the send pool's next head and a drained read's slot entry prefetched too (`prefetch-all`) | rejected | 2.5% under at 100,000; 8.3% and 10.6% under at 250,000, past bands of 3.0% and 3.8% at the medians, but every run's per-round ranges overlap the base's, and it costs 3.7 to 12.2% more ring instructions; its patch stays for a machine with less cache per connection |
+| G | `ur_reap`, `nr_pump` and `ur_send_marked` prefetch each completion's slot entry or send record, each event's connection record and each marked slot's head record, 8 ahead (`prefetch-reap`) | rejected | at 100,000 and 250,000 connections the ring layer's cycles a request are 2.7% and 2.6% under the base's, against bands of 0.9% and 14.7%, with the per-round ranges overlapping; about 100 more instructions a request. On the Xeon run in H's row, its p95 and p99 were higher than the base's in every round; H includes all of it ([`docs/BENCHMARKS.md`](BENCHMARKS.md#the-per-completion-prefetch-candidates-at-100000-and-250000-connections)) |
+| H | G, and the send pool's next head and a drained read's slot entry prefetched too (`prefetch-all`) | kept (2026-12-18) | on the bench, 2.5% under at 100,000; 8.3% and 10.6% under at 250,000, past bands of 3.0% and 3.8% at the medians, but every run's per-round ranges overlap the base's, and it costs 3.7 to 12.2% more ring instructions. Kept after a run on a 1-vCPU Xeon Platinum 8260 at 300,000 virtual users, three rounds: p95 and p99 lower than the base's and its twin's in every round (p99 median 350 ms against 685 and 610), user samples 2.8% under the base's at the mean, CPU inside the noise ([`docs/BENCHMARKS.md`](BENCHMARKS.md#prefetch-all-on-a-1-vcpu-xeon-platinum-8260-at-300000-virtual-users)) |
 
 No candidate changes the number of `io_uring_enter` calls a request (every
 system call in a window is one, counted by the runtime's counter and by

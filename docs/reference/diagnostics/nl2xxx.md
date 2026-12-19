@@ -2,7 +2,7 @@
 
 # NL2xxx\: the type checker
 
-The 874 codes of band 2. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
+The 877 codes of band 2. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
 
 ## NL2001
 
@@ -8933,7 +8933,7 @@ export const main = (): i32 => {
 ```
 
 ```log
-`User.json` has no option `renames`: typed JSON's options are `rename` and `optional`, and `presence`, `tag`, `unwrap`, `ref` and `rest`
+`User.json` has no option `renames`: typed JSON's options are `rename` and `optional`, and `presence`, `tag`, `unwrap`, `ref`, `rest` and `unknown`
 ```
 
 ## NL2495
@@ -9035,13 +9035,13 @@ export const main = (): i32 => {
 The message of an error contains:
 
 ```log
-…` optional, and the field has no initializer: a missing optional key sets its field to the field's initializer, so an optional field declares one
+…` optional, and the field has no default: a missing optional key sets its field to its default, a literal initializer or the `[]`, `new Map()` or `new C()` its constructor assigns
 ```
 
 [`nl2498_json_options_initializer.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl2498_json_options_initializer.ts):
 
 ```ts
-// NL2498: an optional field with no initializer.
+// NL2498: an optional field with no initializer and no constructor default.
 import { JsonWriter } from "nish/json";
 import { jsonEncode } from "nish/json-typed";
 
@@ -9049,10 +9049,6 @@ class User {
   static readonly json = { optional: ["name"] };
   id: i32 = 0;
   name: string;
-
-  constructor() {
-    this.name = "";
-  }
 }
 
 export const main = (): i32 => {
@@ -9063,7 +9059,7 @@ export const main = (): i32 => {
 ```
 
 ```log
-`User.json` makes `name` optional, and the field has no initializer: a missing optional key sets its field to the field's initializer, so an optional field declares one
+`User.json` makes `name` optional, and the field has no default: a missing optional key sets its field to its default, a literal initializer or the `[]`, `new Map()` or `new C()` its constructor assigns
 ```
 
 ## NL2499
@@ -14285,36 +14281,10 @@ export const main = (): i32 => run(null)
 The message of an error contains:
 
 ```log
-…` makes, where JavaScript reads it once at the call: read it into a `const` first and pass the `const`
+` makes, where JavaScript reads it once at the call: read it into a `const` first and pass the `const`
 ```
 
-[`nl2759_fnarg_reference_field.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl2759_fnarg_reference_field.ts):
-
-```ts
-// NL2759: a field of function reference type passed for a function parameter
-// would be read again at each call the callee makes; pass a `const` instead.
-type F = (x: i32) => i32;
-
-const inc = (x: i32): i32 => x + 1;
-
-class Box {
-  op: F;
-  constructor(op: F) {
-    this.op = op;
-  }
-}
-
-const apply = (f: (x: i32) => i32, x: i32): i32 => f(x);
-
-export const main = (): i32 => {
-  const b = new Box(inc);
-  return apply(b.op, 2);
-};
-```
-
-```log
-`b.op` is read again at each call `apply` makes, where JavaScript reads it once at the call: read it into a `const` first and pass the `const`
-```
+**Retired**: `... is read again at each call ... makes, where JavaScript reads it once at the call`, the refusal of a field or element reference argument; since #3362 the argument is read once at its place among the arguments and passed as a value (tests/cases/fnref_arg_field, tests/cases/fnref_arg_element)
 
 ## NL2760
 
@@ -14322,6 +14292,33 @@ The message of an error contains:
 
 ```log
 …` calls it: pass it once a test such as `…
+```
+
+[`nl2760_fnarg_nullable_field.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl2760_fnarg_nullable_field.ts):
+
+```ts
+// NL2760: a nullable function reference held in a field, passed for a
+// function parameter. A test narrows a variable, not a field, so the message
+// names the `const` that narrows it.
+type F = (x: i32) => i32;
+
+const inc = (x: i32): i32 => x + 1;
+
+const apply = (f: (x: i32) => i32, x: i32): i32 => f(x);
+
+class Box {
+  op: F | null = null;
+}
+
+export const main = (): i32 => {
+  const b = new Box();
+  b.op = inc;
+  return apply(b.op, 2);
+};
+```
+
+```log
+`b.op` may be `null`, and `apply` calls it: pass it once a test such as `f !== null` has narrowed it, after `const f = b.op`
 ```
 
 [`nl2760_fnarg_nullable_reference.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl2760_fnarg_nullable_reference.ts):
@@ -16614,4 +16611,28 @@ The message of an error contains:
 
 ```log
 …, and a callback a declared C function takes is never null, and its parameters are scalars or `CPtr` and its result a scalar or `void`, which is all C passes a function pointer it calls
+```
+
+## NL2883
+
+The message of an error contains:
+
+```log
+…: a field with no initializer has the default its constructor assigns once, unconditionally, as `[]`, `new Map()` or `new C()` with no arguments
+```
+
+## NL2884
+
+The message of an error contains:
+
+```log
+…: a missing optional key resets the field's object to what a new one holds, so its class takes no constructor arguments and every field it has gets a default
+```
+
+## NL2885
+
+The message of an error contains:
+
+```log
+…: `unknown` is `"ignore"`, which skips a key the class does not declare, or `"error"`, which refuses it, and a class whose `rest` keeps those keys takes neither
 ```
