@@ -61986,13 +61986,13 @@ if (!only || "schema".includes(only)) {
 
   // An input that is not there is a refused run, as for a compile (exit 1),
   // not a usage error: the command line itself was well formed.
-  const missing = schema(["missing.json", "-o", "new.ts"])
+  const noInput = schema(["missing.json", "-o", "new.ts"])
   check(
     'schema: `missing.json -o new.ts` exits 1 with "cannot read missing.json" and writes nothing',
-    missing.status === 1 &&
-      missing.stderr === "schema: cannot read missing.json\n" &&
+    noInput.status === 1 &&
+      noInput.stderr === "schema: cannot read missing.json\n" &&
       !fs.existsSync(path.join(schemaDir, "new.ts")),
-    shown(missing)
+    shown(noInput)
   )
 }
 

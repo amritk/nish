@@ -247,7 +247,7 @@ const RESERVED = (): string[] => [
  * Whether `text` is a JSON integer in plain digits: `1E2` and `100.0` are
  * integral, but `JsonDocument.i64` reads them as 0.
  */
-function isPlainInteger(text: string): boolean {
+const isPlainInteger = (text: string): boolean => {
   let i = text.startsWith("-") ? 1 : 0
   if (i >= text.length) {
     return false
@@ -415,9 +415,7 @@ const lineBreakWidth = (text: string, i: number): number => {
 }
 
 /** `text`'s lines, each made safe for a JSDoc body. */
-const docLines = (text: string): string[] => {
-  return commentLines(text).map((line) => docLine(line))
-}
+const docLines = (text: string): string[] => commentLines(text).map((line) => docLine(line))
 
 /** Whether `text` holds nothing but spaces, tabs and line terminators. */
 const isBlankSchemaText = (text: string): boolean => {
