@@ -2979,8 +2979,7 @@ const emitFill = (emitter: Emitter, expr: Node, arr: string, elem: i32): string 
     const count = fn.emitValue(`call i64 ${emitter.useRuntime("llvm.smax.i64")}(i64 ${span}, i64 0)`)
     emitter.declare(`declare void @${MEMSET}(i8* nocapture writeonly, i8, i64, i1 immarg)`)
     const at = elementBytes(emitter, arr, elem, from)
-    const byte = elem === T_BOOL ? fn.emitValue(`zext i1 ${value} to i8`) : value
-    fn.emit(`call void @${MEMSET}(i8* ${at}, i8 ${byte}, i64 ${count}, i1 false)${elementAccess(emitter)}`)
+    fn.emit(`call void @${MEMSET}(i8* ${at}, i8 ${value}, i64 ${count}, i1 false)${elementAccess(emitter)}`)
     return "void"
   }
   const slot = fn.emitAlloca("fill.at", "i64", 8)
