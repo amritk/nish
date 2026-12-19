@@ -50495,6 +50495,90 @@ if (!only || "runtime-parallel".includes(only)) {
 }
 }
 
+// ---- An even split of a grain-capped region (fastest-benchmarks S5, #3442) ---------
+// Where the grain leaves fewer chunks than `NISH_PAR_PIECES` a thread,
+// `nish_parallel_range` rounds the piece count down to a multiple of the threads, so
+// no thread runs one piece more than the rest while they wait at the join:
+// bench/par-nbody's 3072 probes at grain 250 are 13 chunks, cut into 12 pieces on four
+// threads rather than 13. The driver runs an uneven body (element i costs i % 97 steps)
+// over that shape and over 1000 at grain 100 (10 chunks), and exits non-zero unless
+// every element holds its sequential answer, the pieces recorded cover the range once
+// each with no piece run twice, and their count divides by the threads the region used.
+// With the rounding taken out, 13 and 10 pieces on 3 or 4 threads fail the last test.
+if (!only || "runtime-parallel".includes(only)) {
+  if (!has("clang")) {
+    skip("runtime-parallel: clang not installed: the even split of a grain-capped region is not checked")
+  } else {
+    const dir = path.join(buildDir, "runtime_parallel_even")
+    fs.mkdirSync(dir, { recursive: true })
+    const src = path.join(dir, "even.c")
+    fs.writeFileSync(
+      src,
+      `#include <stdint.h>
+#include <stdio.h>
+#include <string.h>
+#include "nish.h"
+#define MAXN 4096
+#define MAXP 1024
+static uint64_t out[MAXN];
+static int seen[MAXN];
+static int64_t lo_of[MAXP], hi_of[MAXP];
+static int64_t claimed;
+static uint64_t work(int64_t i) {
+  uint64_t x = (uint64_t)i * 2654435761u + 1;
+  for (int64_t k = 0; k < i % 97; k++) x = x * 6364136223846793005u + 1442695040888963407u;
+  return x;
+}
+static void body(int64_t lo, int64_t hi, void *ctx) {
+  (void)ctx;
+  int64_t at = __atomic_fetch_add(&claimed, 1, __ATOMIC_RELAXED);
+  if (at < MAXP) { lo_of[at] = lo; hi_of[at] = hi; }
+  for (int64_t i = lo; i < hi; i++) { out[i] = work(i); __atomic_fetch_add(&seen[i], 1, __ATOMIC_RELAXED); }
+}
+static int region(int64_t len, int64_t grain) {
+  memset(out, 0, sizeof out); memset(seen, 0, sizeof seen); claimed = 0;
+  nish_parallel_range(body, 0, len, grain);
+  for (int64_t i = 0; i < len; i++)
+    if (seen[i] != 1 || out[i] != work(i)) { printf("len %lld: element %lld ran %d times\\n", (long long)len, (long long)i, seen[i]); return 1; }
+  if (claimed > MAXP) { printf("len %lld: %lld pieces\\n", (long long)len, (long long)claimed); return 1; }
+  for (int64_t a = 0; a < claimed; a++)
+    for (int64_t b = a + 1; b < claimed; b++)
+      if (lo_of[a] == lo_of[b]) { printf("len %lld: the piece at %lld ran twice\\n", (long long)len, (long long)lo_of[a]); return 1; }
+  int64_t covered = 0;
+  for (int64_t a = 0; a < claimed; a++) covered += hi_of[a] - lo_of[a];
+  int64_t chunks = len / grain + (len % grain != 0), n = nish_cpu_count();
+  if (n > chunks) n = chunks;
+  printf("len %lld grain %lld: %lld pieces on %lld threads\\n", (long long)len, (long long)grain, (long long)claimed, (long long)n);
+  if (covered != len) return 1;
+  return n > 1 && claimed % n != 0;
+}
+int main(void) { return region(3072, 250) | region(1000, 100); }
+`
+    )
+    const exe = path.join(dir, "even")
+    const threaded = runtimeObjects(["-DNISH_THREADS=1"])
+    const built =
+      threaded.error === null
+        ? spawnSync(
+            "clang",
+            ["-O2", "-DNISH_THREADS=1", "-pthread", "-Iruntime", src, ...threaded.objects, "-lm", "-o", exe],
+            { cwd: root, encoding: "utf8", timeout: 120_000 }
+          )
+        : { status: 1, stdout: "", stderr: threaded.error }
+    for (const threads of ["3", "4"]) {
+      const r =
+        built.status === 0
+          ? spawnSync(exe, [], { encoding: "utf8", env: envWithThreads(threads), timeout: 60_000 })
+          : built
+      check(
+        `runtime-parallel: an uneven body over a grain-capped region runs every piece once, with a piece count that divides by the threads, under NISH_NUM_THREADS=${threads}`,
+        built.status === 0 && r.status === 0,
+        shown(r)
+      )
+    }
+  }
+}
+
 // ---- Profile-guided builds ----------------------------------------------------------
 // `--pgo-generate` and `--pgo-use <file>` (docs/LANGUAGE.md, "Profile-guided
 // builds") are link flags: build.sh puts -fprofile-generate or -fprofile-use
