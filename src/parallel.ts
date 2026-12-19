@@ -2896,6 +2896,16 @@ const voidTaskRemedy = (program: CheckedProgram, element: string, node: Node): s
 }
 
 /**
+ * Whether a task's argument is, or holds, a closure (WP93 S4): NL2893 refuses
+ * it, and the shared write its body's call through that closure makes is the
+ * same mistake, so it is not reported again.
+ */
+export const taskArgumentHoldsClosure = (program: CheckedProgram, table: TypeTable, sig: FunctionSig): boolean => {
+  const arg = taskArgTypeOf(sig)
+  return arg >= 0 && closurePath(table, program, arg, "argument", new StringSet()).length > 0
+}
+
+/**
  * The argument of a task is a `Result` the ABI passes as its parts, or a
  * closure (WP93 S4), whose captures the sharing rules below do not follow,
  * nor may it reach one through a field, an element or a `Map` value.

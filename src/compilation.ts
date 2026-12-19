@@ -248,6 +248,7 @@ import {
   bodyLockMessageFor,
   channelSummaries,
   taskMutexMessageFor,
+  taskArgumentHoldsClosure,
   taskArgumentMessage,
   isVoidSpawn,
   voidTaskResultMessage,
@@ -4009,7 +4010,10 @@ export class Compilation {
             ? voidTaskResultMessage(program, this.table, fn, call.node)
             : taskResultMessage(program, this.table, fn, fn.returnType, call.node)
         )
-        messages.push(sharedWriteMessage(program, this.table, call.sig, fn, facts, call.node))
+        // A task handed a closure is refused for that (NL2893), and its call through it is the same mistake.
+        if (!taskArgumentHoldsClosure(program, this.table, call.sig)) {
+          messages.push(sharedWriteMessage(program, this.table, call.sig, fn, facts, call.node))
+        }
         messages.push(arenaMessage(call.sig, fn, facts))
         // The one with a fix: a scalar answer nothing stores gets a destination to store it in.
         const none: Edit[] = []
