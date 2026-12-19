@@ -131,44 +131,36 @@ len.ok:
   %10 = load i64, i64* %9, align 8, !alias.scope !10, !noalias !11, !tbaa !15
   %11 = getelementptr inbounds { i64, i8* }, { i64, i8* }* %8, i32 0, i32 1
   %12 = load i8*, i8** %11, align 8, !alias.scope !10, !noalias !11, !tbaa !16
-  %13 = load i32, i32* %k.addr, align 4
-  %14 = sext i32 %13 to i64
-  %15 = icmp slt i64 %14, 0
-  %16 = sext i32 %size to i64
-  %17 = icmp sgt i64 %16, %10
-  %18 = or i1 %15, %17
   br label %for.cond
 
 for.cond:
-  %19 = load i32, i32* %k.addr, align 4
-  %20 = icmp slt i32 %19, %size
-  br i1 %20, label %for.body, label %for.end
+  %13 = load i32, i32* %k.addr, align 4
+  %14 = icmp slt i32 %13, %size
+  br i1 %14, label %for.body, label %for.end
 
 for.body:
-  %21 = load i32, i32* %k.addr, align 4
-  %22 = sext i32 %21 to i64
-  %23 = load i32, i32* %k.addr, align 4
-  %24 = add nsw i32 %23, 1
-  %25 = trunc i32 %24 to i8
-  %26 = icmp ult i64 %22, %10
-  %27 = xor i1 %18, true
-  %28 = or i1 %27, %26
-  br i1 %28, label %bounds.ok, label %bounds.fail
+  %15 = load i32, i32* %k.addr, align 4
+  %16 = sext i32 %15 to i64
+  %17 = load i32, i32* %k.addr, align 4
+  %18 = add nsw i32 %17, 1
+  %19 = trunc i32 %18 to i8
+  %20 = icmp ult i64 %16, %10
+  br i1 %20, label %bounds.ok, label %bounds.fail
 
 bounds.fail:
-  call void @nish_panic_index(i64 %22, i64 %10)
+  call void @nish_panic_index(i64 %16, i64 %10)
   unreachable
 
 bounds.ok:
-  %29 = bitcast i8* %12 to i8*
-  %30 = getelementptr inbounds i8, i8* %29, i64 %22
-  store i8 %25, i8* %30, align 1, !alias.scope !11, !noalias !10, !tbaa !18
+  %21 = bitcast i8* %12 to i8*
+  %22 = getelementptr inbounds i8, i8* %21, i64 %16
+  store i8 %19, i8* %22, align 1, !alias.scope !11, !noalias !10, !tbaa !18
   br label %for.inc
 
 for.inc:
-  %31 = load i32, i32* %k.addr, align 4
-  %32 = add nsw i32 %31, 1
-  store i32 %32, i32* %k.addr, align 4
+  %23 = load i32, i32* %k.addr, align 4
+  %24 = add nsw i32 %23, 1
+  store i32 %24, i32* %k.addr, align 4
   br label %for.cond
 
 for.end:

@@ -1291,8 +1291,11 @@ export const emitRangeCheck = (emitter: Emitter, idx: string, len: string): void
 }
 
 /**
- * `emitRangeCheck`, passed as well when `may` (an `i1`, or the empty string
- * for none) is clear: the early index test of `emitIndexGuards`.
+ * `emitRangeCheck` behind a branch on `may` (an `i1`, or the empty string for
+ * none): the early index test of `emitIndexGuards`. A clear flag goes straight
+ * to the ok block and a set one runs the full check, so no check is dropped;
+ * a branch, unlike an `or` of the two tests, lets LLVM unswitch the loop on
+ * the flag and count the clear copy.
  */
 const emitGuardedRangeCheck = (emitter: Emitter, idx: string, len: string, may: string): void => {
   const fn = emitter.fn

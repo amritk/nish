@@ -63351,4 +63351,32 @@ if (!only || "net_read_split".includes(only)) {
   }
 }
 
+// Fastest S4: the early index test decides once whether a counted loop's
+// checks can fire; it never drops one. `show`'s limit reaches `xs.length`, so
+// the preheader's flag is set and the last pass still panics.
+if (!only || "fb_s4_counted_panics".includes(only)) {
+  if (has("clang")) {
+    const ll = caseLl("fb_s4_counted_panics")
+    if (fs.existsSync(ll)) {
+      const exe = path.join(buildDir, "fb_s4_counted_panics")
+      const cc = spawnSync("clang", ["-Wno-override-module", "-O2", ll, "runtime/runtime.c", "runtime/runtime-text.c", "-o", exe], {
+        cwd: root,
+        timeout: 120000,
+      })
+      const run = cc.status === 0 ? spawnSync(exe, [], { timeout: 30000 }) : null
+      check(
+        "fb_s4_counted_panics: a guarded counted loop still panics on its last pass",
+        run !== null &&
+          run.status === 1 &&
+          String(run.stderr).includes("index out of range: 3 >= 3") &&
+          String(run.stdout)
+            .split("\n")
+            .filter((l) => l.length > 0)
+            .join(",") === "1,2,3",
+        run ? `exit ${run.status}\nstdout: ${run.stdout}\nstderr: ${run.stderr}` : String(cc.stderr)
+      )
+    }
+  }
+}
+
 summarise()

@@ -346,6 +346,9 @@ cases/failure_query_has_code_enum added after R6: no rewriter to freeze it with
 cases/failure_render_log_json added after R6: no rewriter to freeze it with
 cases/failure_render_public added after R6: no rewriter to freeze it with
 cases/failure_time_stamp added after R6: no rewriter to freeze it with
+cases/fb_s4_counted_guard added after R6: no rewriter to freeze it with
+cases/fb_s4_counted_kept added after R6: no rewriter to freeze it with
+cases/fb_s4_counted_panics added after R6: no rewriter to freeze it with
 cases/ffi_buffer_call_sites added after R6: no rewriter to freeze it with
 cases/ffi_buffer_count_proved added after R6: no rewriter to freeze it with
 cases/ffi_buffer_declared added after R6: no rewriter to freeze it with

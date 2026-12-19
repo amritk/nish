@@ -46,42 +46,34 @@ entry:
   %1 = load i64, i64* %0, align 8, !alias.scope !3, !noalias !4, !tbaa !10
   %2 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %xs, i64 0, i32 2
   %3 = load i8*, i8** %2, align 8, !alias.scope !3, !noalias !4, !tbaa !11
-  %4 = load i32, i32* %i.addr, align 4
-  %5 = sext i32 %4 to i64
-  %6 = icmp slt i64 %5, 0
-  %7 = sext i32 %n to i64
-  %8 = icmp sgt i64 %7, %1
-  %9 = or i1 %6, %8
   br label %for.cond
 
 for.cond:
-  %10 = load i32, i32* %i.addr, align 4
-  %11 = icmp slt i32 %10, %n
-  br i1 %11, label %for.body, label %for.end
+  %4 = load i32, i32* %i.addr, align 4
+  %5 = icmp slt i32 %4, %n
+  br i1 %5, label %for.body, label %for.end
 
 for.body:
-  %12 = load i32, i32* %i.addr, align 4
-  %13 = sext i32 %12 to i64
-  %14 = load i32, i32* %i.addr, align 4
-  %15 = icmp ult i64 %13, %1
-  %16 = xor i1 %9, true
-  %17 = or i1 %16, %15
-  br i1 %17, label %bounds.ok, label %bounds.fail
+  %6 = load i32, i32* %i.addr, align 4
+  %7 = sext i32 %6 to i64
+  %8 = load i32, i32* %i.addr, align 4
+  %9 = icmp ult i64 %7, %1
+  br i1 %9, label %bounds.ok, label %bounds.fail
 
 bounds.fail:
-  call void @nish_panic_index(i64 %13, i64 %1)
+  call void @nish_panic_index(i64 %7, i64 %1)
   unreachable
 
 bounds.ok:
-  %18 = bitcast i8* %3 to i32*
-  %19 = getelementptr inbounds i32, i32* %18, i64 %13
-  store i32 %14, i32* %19, align 4, !alias.scope !4, !noalias !3, !tbaa !13
+  %10 = bitcast i8* %3 to i32*
+  %11 = getelementptr inbounds i32, i32* %10, i64 %7
+  store i32 %8, i32* %11, align 4, !alias.scope !4, !noalias !3, !tbaa !13
   br label %for.inc
 
 for.inc:
-  %20 = load i32, i32* %i.addr, align 4
-  %21 = add nsw i32 %20, 1
-  store i32 %21, i32* %i.addr, align 4
+  %12 = load i32, i32* %i.addr, align 4
+  %13 = add nsw i32 %12, 1
+  store i32 %13, i32* %i.addr, align 4
   br label %for.cond
 
 for.end:
@@ -98,54 +90,46 @@ entry:
   %1 = load i64, i64* %0, align 8, !alias.scope !3, !noalias !4, !tbaa !10
   %2 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %xs, i64 0, i32 2
   %3 = load i8*, i8** %2, align 8, !alias.scope !3, !noalias !4, !tbaa !11
-  %4 = load i32, i32* %i.addr, align 4
-  %5 = sext i32 %4 to i64
-  %6 = icmp slt i64 %5, 0
-  %7 = sext i32 %n to i64
-  %8 = icmp sgt i64 %7, %1
-  %9 = or i1 %6, %8
   br label %for.cond
 
 for.cond:
-  %10 = load i32, i32* %i.addr, align 4
-  %11 = icmp slt i32 %10, %n
-  br i1 %11, label %for.body, label %for.end
+  %4 = load i32, i32* %i.addr, align 4
+  %5 = icmp slt i32 %4, %n
+  br i1 %5, label %for.body, label %for.end
 
 for.body:
-  %12 = load i32, i32* %total.addr, align 4
-  %13 = load i32, i32* %i.addr, align 4
-  %14 = sext i32 %13 to i64
-  %15 = icmp ult i64 %14, %1
-  %16 = xor i1 %9, true
-  %17 = or i1 %16, %15
-  br i1 %17, label %bounds.ok, label %bounds.fail
+  %6 = load i32, i32* %total.addr, align 4
+  %7 = load i32, i32* %i.addr, align 4
+  %8 = sext i32 %7 to i64
+  %9 = icmp ult i64 %8, %1
+  br i1 %9, label %bounds.ok, label %bounds.fail
 
 bounds.fail:
-  call void @nish_panic_index(i64 %14, i64 %1)
+  call void @nish_panic_index(i64 %8, i64 %1)
   unreachable
 
 bounds.ok:
-  %18 = bitcast i8* %3 to i32*
-  %19 = getelementptr inbounds i32, i32* %18, i64 %14
-  %20 = load i32, i32* %19, align 4, !alias.scope !4, !noalias !3, !tbaa !13
-  %21 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %12, i32 %20)
-  %22 = extractvalue { i32, i1 } %21, 0
-  %23 = extractvalue { i32, i1 } %21, 1
-  br i1 %23, label %ovf.fail, label %ovf.ok
+  %10 = bitcast i8* %3 to i32*
+  %11 = getelementptr inbounds i32, i32* %10, i64 %8
+  %12 = load i32, i32* %11, align 4, !alias.scope !4, !noalias !3, !tbaa !13
+  %13 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %6, i32 %12)
+  %14 = extractvalue { i32, i1 } %13, 0
+  %15 = extractvalue { i32, i1 } %13, 1
+  br i1 %15, label %ovf.fail, label %ovf.ok
 
 ovf.ok:
-  store i32 %22, i32* %total.addr, align 4
+  store i32 %14, i32* %total.addr, align 4
   br label %for.inc
 
 for.inc:
-  %24 = load i32, i32* %i.addr, align 4
-  %25 = add nsw i32 %24, 1
-  store i32 %25, i32* %i.addr, align 4
+  %16 = load i32, i32* %i.addr, align 4
+  %17 = add nsw i32 %16, 1
+  store i32 %17, i32* %i.addr, align 4
   br label %for.cond
 
 for.end:
-  %26 = load i32, i32* %total.addr, align 4
-  ret i32 %26
+  %18 = load i32, i32* %total.addr, align 4
+  ret i32 %18
 
 ovf.fail:
   call void @nish_panic_overflow(i32 0)
