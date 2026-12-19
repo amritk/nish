@@ -295,7 +295,9 @@ export const closeAccumulation = (emitter: Emitter, acc: RecursionLoop): void =>
   for (const edge of acc.edges) {
     if (edge === acc.head.label) {
       process.exit(
-        internalError(`emit: a step of \`${acc.sig.name}\` loops back from its own header (closeAccumulation)`)
+        internalError(
+          `emit: a step of \`${acc.sig.name}\` loops back from its own header (closeAccumulation)`
+        )
       )
     }
   }
