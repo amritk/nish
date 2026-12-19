@@ -230,7 +230,7 @@
  *             object, a string for `optional`'s array); `presence` or one of
  *             its entries not an object literal of string literals
  *     NL2494  an option other than `rename`, `optional`, `presence`, `tag`,
- *             `unwrap`, `ref`, `rest`, `unknown` and `constraints`
+ *             `unwrap`, `ref`, `rest`, `unknown`, `constraints` and `coerce`
  *     NL2495  a name that is not one of the class's fields; `presence` naming
  *             a field or a presence field the class does not declare
  *     NL2496  a rename to a value that is not a string

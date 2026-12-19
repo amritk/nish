@@ -15960,7 +15960,7 @@ export const main = (): i32 => {
   | --- | --- | --- |
   | `static json` without `readonly` but with a type, `static readonly json` with a type annotation, or on a generic class | NL2492 | `json_reject_options_mutable_typed`, `json_reject_options_annotated`, `json_reject_options_generic`, and on a generic class nothing instantiates, `json_reject_options_generic_unused` |
   | options, `rename`, a key or an `optional` entry not written as the literal it must be: a module constant, an array for the object, a string for `optional`'s array | NL2493 | `json_reject_options_alias`, `json_reject_options_alias_whole`, `json_reject_options_not_object`, `json_reject_options_optional_not_array`, `json_reject_constraint_not_literal` |
-  | an option other than `rename`, `optional`, `presence`, `tag`, `unwrap`, `ref`, `rest`, `unknown` and `constraints` | NL2494 | `json_reject_options_unknown` |
+  | an option other than `rename`, `optional`, `presence`, `tag`, `unwrap`, `ref`, `rest`, `unknown`, `constraints` and `coerce` | NL2494 | `json_reject_options_unknown` |
   | an `unwrap` that is not a string literal naming the one field the class has besides its tag, or one given with another option | NL2863 | `json_reject_unwrap_misuse` |
   | a name that is not one of the class's fields | NL2495 | `json_reject_options_misspelt_rename`, `json_reject_options_misspelt_optional` |
   | a rename to a value that is not a string | NL2496 | `json_reject_options_rename_number` |

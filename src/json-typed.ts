@@ -936,7 +936,7 @@ const jsonCoerceDefaultProblem = (ctx: CheckContext, info: StructInfo, field: Fi
   const init = field.initializer
   const literal = init !== null && init.kind !== NodeKind.Array && init.kind !== NodeKind.New
   if (f.kind === JSON_FIELD_SCALAR || f.kind === JSON_FIELD_ENUM) {
-    return literal ? "" : `\`${info.name}.${field.name}\` is a \`${ctx.table.typeName(field.type)}\` with no initializer`
+    return literal ? "" : `\`${info.name}.${field.name}\` is \`${ctx.table.typeName(field.type)}\` with no initializer`
   }
   if (f.kind === JSON_FIELD_UNION) {
     return `\`${info.name}.${field.name}\` is a union that is not \`| null\``
