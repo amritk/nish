@@ -27,7 +27,7 @@ stages:
         content: Explain or fix the /queries?queries=20 c=64 cell that fell from 31,287 to 28,382 req/s in bench/techempower — see WP49 S6
         status: completed
       - id: s6-spike-a
-        content: Revive spike-a (#1620, branch feature/wp49-s6-resume/spike-a, on origin only: `git fetch origin feature/wp49-s6-resume/spike-a`) on main — a serve-spawned task starts inline, detaches at its first suspend, with the region switch inlined — measure it with profile.sh and a plain serve and Router app on a handler that never suspends and one that suspends once, and raise RUNTIME_ASYNC_TEXT_BUDGET with its measured docs/wp7-runtime.md row — see WP49 S6, The further stage
+        content: Revive spike-a (#1620, branch feature/wp49-s6-resume/spike-a, on origin only, `git fetch origin feature/wp49-s6-resume/spike-a`) on main — a serve-spawned task starts inline, detaches at its first suspend, with the region switch inlined — measure it with profile.sh and a plain serve and Router app on a handler that never suspends and one that suspends once, and raise RUNTIME_ASYNC_TEXT_BUDGET with its measured docs/wp7-runtime.md row — see WP49 S6, The further stage
         status: completed
       - id: s6-router-match
         content: Cut Router.match's per-request instructions (about 455 on plaintext, 348 on json) in std/net/router.ts, every answered byte identical and the public API source-compatible — see WP49 S6, The further stage
