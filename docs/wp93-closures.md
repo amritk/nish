@@ -447,3 +447,109 @@ already refused (`tests/cases/reject_closure_region_keep` pins it).
 it was, and JavaScript's own closure carries the captures.
 `node tests/differential/emit-ts.js --only closure_` reports
 `closure_basic` and `closure_escape` agreeing with their native builds.
+
+## S5: a signals graph in both forms, and its cost
+
+**Status: in review** (issue [#2414](https://github.com/amritk/nish/issues/2414)).
+
+### The program
+
+`tests/cases/closure_signals` (context form: `Derive<C, T>` references, S1)
+and `tests/cases/closure_signals_inline` (closure form: capturing arrows, S4)
+are one small graph: a counter signal, a computed `doubled`, a computed
+filtered list and an effect that prints them, run through four writes. Each
+runs natively against its `.out`, and `tests/run.js` links each with
+`--profile wasi` and runs it under Node's WASI:
+
+- "closure_signals: the context and closure forms expect the same stdout"
+  fails if the two `.out` files differ;
+- "closure_signals: the \`--profile wasi\` build (sysroot …) prints its native
+  .out under Node's WASI", and the same for `closure_signals_inline`, fail
+  if a wasm32 run prints anything else.
+
+### No allocation to make a closure
+
+In `closure_signals_inline`'s `main`, the three closures handed to
+`computed` and `effect` capture one, two and three object references and are
+built as `{ i32, [1 x i64] }`, `{ i32, [2 x i64] }` and `{ i32, [3 x i64] }`
+values. The check "closure_signals_inline: main builds its 1-, 2- and
+3-capture closures and calls no allocator to make them" fails if any
+`@nish_alloc*` call appears in `@nish_main` from the first closure built to
+the `effect` call. Its mutant, "closure_signals_inline: a copy whose effect
+captures a boxed environment calls an allocator in that window", shows the
+window finds an allocation where there is one. The graph's own objects
+(`Computed`, the effects list and each recomputed list) are outside the
+window and do allocate; the check does not cover them.
+
+### The cost
+
+`node bench/wp93-dispatch/run.mjs --signals` times 100,000 propagations
+through 1,000 derivations over eight members, written three ways. In context
+form a node holds its input and a `Derive<C, T>` reference. In closure form
+it holds an arrow over its input and output. In the floor, a hand-written
+`switch` calls the same members by name. Every form is timed against a byte
+copy of itself for the A-vs-A band, and WP28 §7.4's programs are re-run in
+the same rounds.
+
+The run: Intel(R) Xeon(R) Processor @ 2.10GHz, 4 threads, pinned with
+`taskset -c 2`. 7 interleaved rounds. `ns/derivation` is the best round over
+10^8 derivations. `spread` is `(max − min) / min` over the rounds. The bench
+code is this stage's squash commit; the run was at branch commit `355de661`,
+whose bench code the squash carries unchanged. The time A-vs-A band is 1.1%;
+the peak-resident band is 0.0%.
+
+| form | ns/derivation | median ms | spread | vs switch | vs §7.4 known call | vs §7.4 opaque call | peak resident KiB (median) | arena bytes a propagation | arena bytes building |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| context | 1.778 | 180.6 | 4.3% | 1.144 | 1.270 | 1.217 | 1572 | 0 | 64776 |
+| closure | 1.809 | 182.5 | 5.1% | 1.163 | 1.291 | 1.237 | 1572 | 0 | 64776 |
+| switch | 1.555 | 156.4 | 15.0% | 1.000 | 1.110 | 1.064 | 1572 | 0 | 64776 |
+
+WP28 §7.4 in the same rounds: the serial known call is 1.401 ns (best
+560.3 ms, median 563.9 ms over 4×10^8 calls). The opaque call is 1.462 ns
+(584.7 ms, 589.1 ms). Their ratio is 1.044, with a 0.2% band. The array
+program's ratio is 0.983 (known 607.2 ms, indirect 597.0 ms best), with a
+0.6% band.
+
+All three forms reach the same peak resident set and take the same 64,776
+bytes to build the graph. A propagation moves the arena by 0 bytes in each.
+A derivation is a load of its input, one of eight members and a store, so it
+costs more than §7.4's bare call. The closure form is 1.237× the opaque call
+per derivation, against the context form's 1.217×.
+
+**Why the context and closure rows are past the band.** They are 1.144× and
+1.163× the floor, against a 1.1% band. The cause was measured with
+`valgrind --tool=cachegrind --branch-sim=yes`, taking the difference between
+3,000 and 1,000 propagations (2×10^6 derivations):
+
+- Context and closure each run 22.517 instructions a derivation, the floor
+  21.517.
+- All three run 0.836 indirect branches a derivation.
+- The modelled mispredicts are the same in all three: about 85.3% of
+  indirect and 9.8% of conditional branches.
+
+A floor written with the compiler's own tags (kinds 1 to 8, `case`s 1 to 7
+plus `default`) compiles to a `propagate` loop that matches the context
+form's instruction for instruction, register names aside, jump table
+included. Cachegrind counts it at 22.517 instructions a derivation, and it
+still times like the floor: 151 to 170 ms, against the context form's 180 to
+194 ms in the same interleaved runs on CPU 2.
+
+Linking the context form with a C pad of 0, 16, 32, 48, 64 or 96 bytes
+ahead of it does not recover the floor's time (177 to 192 ms). So the gap is
+neither in the loop's instructions nor in its modelled branches. It is placed
+outside the loop's code, in where code or data lands, and is not pinned
+further here.
+
+### Findings
+
+- **Nine closures crash the compiler.** Nine or more capturing closures
+  that reach one call site stop `build/nish` with `slice out of range:
+  [26, 24) of length 24`, after the "can reach 9 functions" note. Eight
+  compile, and nine plain function references compile. The bench keeps
+  eight members for this. The crash is in `src/`, outside this stage, and is
+  open.
+- **The floor's shape moves it 4×.** A hand-written `switch` with eight
+  `case`s and an empty `default` ran 598 to 615 ms, against 156 to 162 ms for
+  the same members with the last one as `default`, the form the compiler's
+  dispatcher writes. Both printed the same answers. The bench's floor uses
+  the second.

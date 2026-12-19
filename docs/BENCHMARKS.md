@@ -7483,3 +7483,48 @@ at floor 1,024 against base reads 0.0% on every case:
 Wall time is not claimed: on this container (Intel Xeon @ 2.10GHz, 4 cores)
 `ring-1000` read 2.3% slower in one 16-round run and 2.0% faster in another,
 and `ring-200`, which runs the same code at both floors, moved up to 3.7%.
+
+## WP93 S5: a signals graph's propagation in context and closure form
+
+Propagation through 1,000 derivations over eight members, in context form
+(`Derive<C, T>` references), closure form (capturing arrows) and a
+hand-written `switch` calling the members by name (the floor):
+`node bench/wp93-dispatch/run.mjs --signals`. Design and the cause
+measurements are in
+[`docs/wp93-closures.md`](https://github.com/amritk/nish/blob/main/docs/wp93-closures.md#s5-a-signals-graph-in-both-forms-and-its-cost).
+
+The run: Intel(R) Xeon(R) Processor @ 2.10GHz, 4 threads, `taskset -c 2`.
+7 interleaved rounds of 100,000 propagations (10^8 derivations) a run.
+`ns/derivation` is the best round. `spread` is `(max − min) / min`. The A-vs-A
+bands, each form against a byte copy of itself, are 1.1% for time and 0.0%
+for peak resident. The bench code is this stage's squash commit; the run was
+at branch commit `355de661`, whose bench code the squash carries unchanged.
+
+| form | ns/derivation | median ms | spread | vs switch | vs §7.4 known call | vs §7.4 opaque call | peak resident KiB (median) | arena bytes a propagation | arena bytes building |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| context | 1.778 | 180.6 | 4.3% | 1.144 | 1.270 | 1.217 | 1572 | 0 | 64776 |
+| closure | 1.809 | 182.5 | 5.1% | 1.163 | 1.291 | 1.237 | 1572 | 0 | 64776 |
+| switch | 1.555 | 156.4 | 15.0% | 1.000 | 1.110 | 1.064 | 1572 | 0 | 64776 |
+
+WP28 §7.4, re-run in the same rounds:
+
+| shape | known best ms | known median | indirect best ms | indirect median | ratio | A-vs-A |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| serial | 560.3 | 563.9 | 584.7 | 589.1 | 1.044 | 0.2% |
+| array | 607.2 | 610.7 | 597.0 | 605.1 | 0.983 | 0.6% |
+
+The serial program's known call is 1.401 ns and its opaque call 1.462 ns,
+each the best round over 4×10^8 calls.
+
+A propagation allocates nothing in any form: 0 arena bytes. The
+`tests/run.js` check "closure_signals_inline: main builds its 1-, 2- and
+3-capture closures and calls no allocator to make them" fails if building a
+closure allocates.
+
+The context and closure rows are 1.144× and 1.163× the floor, past the 1.1%
+band. Cachegrind on CPU 2 counts 22.517 instructions a derivation on both
+sides and 21.517 for the floor. It finds the same 0.836 indirect branches a
+derivation and the same modelled mispredicts in all three. A floor that
+compiles to the context form's loop instruction for instruction still times
+like the floor, so the gap is code or data placement, not the loop. The
+design note has the figures.
