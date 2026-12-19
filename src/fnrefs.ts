@@ -264,7 +264,11 @@ const closureFits = (ctx: CheckContext, arrow: Node, fn: FunctionSig): boolean =
     k = k + 1
   }
   if (k < fn.captures.length) {
-    refuseOnce(ctx, arrow, closureSlotMessage(fn.paramNames[first + k], ctx.table.typeName(fn.paramTypes[first + k])))
+    refuseOnce(
+      ctx,
+      arrow,
+      closureSlotMessage(fn.paramNames[first + k], ctx.table.typeName(fn.paramTypes[first + k]))
+    )
     return false
   }
   return true
