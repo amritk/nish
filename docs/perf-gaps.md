@@ -207,52 +207,73 @@ A-vs-A band ±2.1%.
 | Nish, decoding into the same objects | 1,393,138 | 21.0% | 1.00x | - |
 | Nish (byte-identical copy) | 1,364,043 | 35.0% | 1.02x | the A-vs-A band |
 
-## fib: slower than C (1.035) and Rust native (1.072)
+## fib: within 0.7% of C and Rust; the gap is the kept overflow check
 
-`taskset -c 2 node bench/run.mjs --interleaved --rounds 9` (9 rounds, 1
-warm-up, rotated order). A-vs-A band ±3.3%.
+`node bench/run.mjs --interleaved --only fib --rounds 7 --base build/base-nish
+--gate`, pinned with `taskset -c 2` on an "Intel(R) Xeon(R) Processor @
+2.10GHz" (4 logical cores). 7 rounds after 1 warm-up, rotated order. The Nish
+side is the accumulator loop of the PR that brings this section (it lands as
+that PR's squash commit); `--base` is `main` at 774ac937. A-vs-A band ±0.1%.
 
 | side | median | spread | Nish ratio | verdict |
 | --- | ---: | ---: | ---: | --- |
-| Nish | 309.3 ms | 16.7% | | |
-| C -O3 | 298.7 ms | 21.6% | 1.035 | slower |
-| Rust -O3 | 304.1 ms | 14.7% | 1.017 | level |
-| Rust -O3 native | 288.4 ms | 11.1% | 1.072 | slower |
-| Go | 494.0 ms | 22.6% | 0.626 | faster |
+| Nish | 260.6 ms | 0.4% | | |
+| C -O3 | 259.0 ms | 0.6% | 1.006 | slower |
+| Rust -O3 | 259.0 ms | 0.5% | 1.006 | slower |
+| Rust -O3 native | 258.9 ms | 0.4% | 1.007 | slower |
+| Go | 422.1 ms | 0.5% | 0.617 | faster |
+| Nish at 774ac937 (`--base`) | 275.9 ms | 1.2% | 0.945 | faster |
+
+The gap is 1.6 to 1.7 ms, past the ±0.1% band. Rust's build has no overflow
+check (`rustc -C opt-level=3` without `-C debug-assertions`, as in a release
+profile), and C's `int` add has none either; Nish's `+` panics on overflow, and that check is kept.
 
 **Cachegrind.** fib(40) makes 331,160,281 calls.
 
-| side | I refs | per call |
-| --- | ---: | ---: |
-| Nish | 4,549,101,468 | 13.74 |
-| C | 3,643,050,653 | 11.00 |
-| Rust | 3,643,194,452 | 11.00 |
-| Rust native | 3,643,194,474 | 11.00 |
+| side | I refs | per call | branches per call |
+| --- | ---: | ---: | ---: |
+| Nish | 3,808,604,572 | 11.50 | 2.00 |
+| Nish at 774ac937 | 4,549,101,468 | 13.74 | 1.81 |
+| C | 3,643,050,667 | 11.00 | 1.00 |
+| Rust | 3,643,194,452 | 11.00 | |
+| Rust native | 3,643,194,460 | 11.00 | |
 
-**Against C: 2.7 more instructions per call.** Nish's `+` is a
-checked `i32` add. `src/accumulate.ts` and `src/emit-accumulate.ts` turn the
-recursion into a loop with an accumulator. That loop keeps three extra
-things that C's `lea; call; lea; add; cmp $3; ja` does not have:
-- the overflow check (`add; jo` to the panic);
-- the `(last | sum) < 0` "cold" test (`or; test; jns`);
-- a branch that leaves the loop for the recursive call on a negative sum.
+**What the 0.50 instructions and the one branch are.** Only the
+`X + fib(n - 2)` step is the accumulator loop: `fib(n - 1)` stays a call. The
+loop carries the sum's headroom below `i32` MAX and takes each step's
+`llvm.usub.with.overflow` borrow (`sub; jae`) as its exit to the checked
+replay, beside the `n < 2` test (`cmp $1; jle`). C fuses the `n < 2` test into
+its latch and runs one branch per call; Nish runs two. The leaf exit adds the
+last value with a checked add (`xor; add; jo`). Those are the extra 0.50
+instructions per call. The borrow is the only guard when an intermediate sum
+passes MAX and the wrapped sum would come back into range
+(`tests/cases/fb_s2_fib_overflow.ts`, run 1).
 
-The count is measured. That these instructions set the 1.035 is a
-hypothesis: no build without them was timed.
+**Without the check, slower.** A build of the same loop with the borrow and
+the checked leaf add removed has C's shape and runs 3,603,935,417
+instructions (10.88 per call), yet it is slower. 9 rounds interleaved,
+`taskset -c 2`; each side beside a byte-identical copy, A-vs-A band ±0.1%.
 
-**Against Rust native: not instructions.** Rust and Rust native run the
-same number of instructions, yet native is 5% faster than Rust. Code
-placement is the hypothesis for that gap. It rests only on the equal
-counts: no run varied placement. The headline run does not separate how
-much of Nish's 1.072 is the extra 2.7 instructions and how much is
-something else.
+| side | median | spread | copy median | copy spread |
+| --- | ---: | ---: | ---: | ---: |
+| Nish | 260.3 ms | 0.4% | 260.2 ms | 1.2% |
+| Nish, no check | 288.3 ms | 0.7% | 288.4 ms | 0.3% |
+| C -O3 | 258.5 ms | 0.6% | 258.2 ms | 0.7% |
+| Nish at 774ac937 | 273.7 ms | 0.9% | | |
 
-**Route.** The panic on overflow is the language's semantics, so the check
-stays. The cold test exists only so the loop can panic exactly where the
-recursion would. Narrowing it to the sign of the sum, or proving the sum
-cannot go negative on that path, is the candidate change. It lands in
-`src/emit-accumulate.ts`; the proof beside that emitter says what must hold.
-This is not yet measured.
+**A separate sum phi, slower.** Carrying the sum and the headroom as two
+phis instead of deriving the sum from the headroom: 9 rounds interleaved,
+`taskset -c 2`, A-vs-A band ±0.2%.
+
+| side | median | spread | copy median | copy spread |
+| --- | ---: | ---: | ---: | ---: |
+| Nish | 261.0 ms | 2.4% | 260.5 ms | 7.9% |
+| Nish, separate sum phi | 307.2 ms | 1.6% | 307.5 ms | 1.3% |
+| C -O3 | 258.9 ms | 0.8% | 258.7 ms | 0.4% |
+
+**Route.** The remaining 0.6 to 0.7% is the kept overflow check: the borrow
+branch and the checked leaf add. The two shapes that drop or move it were
+measured slower above. Whether that gap is accepted is the lead's decision.
 
 ## sieve: slower than C (1.090)
 

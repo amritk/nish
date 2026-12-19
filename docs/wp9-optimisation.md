@@ -122,12 +122,19 @@ A function whose recursive returns are `X + self(args)` over a checked `+`
 `src/emit-accumulate.ts` writes it). LLVM's tail-recursion elimination does
 this only for a plain `add`; `llvm.sadd.with.overflow` and its branch defeat
 it, which is what made fib 1.68x Rust after #426. The loop's header carries
-the previous partial sum and the last `X` as phis and tests their signs: while
-every `X` and every partial sum is non-negative, the sum the recursion would
-build from the base outwards is monotone, so one checked add at the base is
-exact. A step whose sign test fails hands itself to one ordinary call of the
-function and adds the call's answer with checked adds, so where the recursion
-would overflow the program panics at the same add, with the same output. A
+the sum's headroom below MAX and the last `X` as phis. Each step takes its `X`
+from the headroom with `llvm.usub.with.overflow`, and the borrow is the
+header's one test: while no step borrows, every `X` is non-negative and no
+partial sum passes MAX, so the sum the recursion would build from the base
+outwards is monotone, and one checked add at the base is exact. A step that
+borrows hands itself to one ordinary call of the function and adds the call's
+answer with checked adds, so where the recursion would overflow the program
+panics at the same add, with the same output. The headroom replaced a sign
+test of the previous sum and the last `X` (`or; test; jns`) in the fastest
+benchmarks' S2 ([#3442](https://github.com/amritk/nish/issues/3442)): the
+borrow is the step's own `sub`, so the test costs one `jae` and no
+instruction of its own (fib's measurements are in
+[`docs/perf-gaps.md`](perf-gaps.md#fib-within-07-of-c-and-rust-the-gap-is-the-kept-overflow-check)). A
 recursion deep enough to exhaust the stack is the one difference: the loop
 completes it, or makes its cold call only every 2^31 or so steps. The proof is
 the header comment of `src/emit-accumulate.ts`.

@@ -63367,4 +63367,58 @@ if (!only || "net_read_split".includes(only)) {
   }
 }
 
+
+// Fastest S2 (#3442): fib's accumulator loop keeps its overflow check. The
+// loop carries the sum's headroom below MAX and leaves for the checked replay
+// in rec.call on a step's borrow (src/emit-accumulate.ts), so each run of
+// tests/cases/fb_s2_fib_overflow.ts that passes MAX or MIN must panic as its
+// --no-elision build does, byte for byte, with "attempt to add with
+// overflow" and exit 1; and the default build must be the loop with its
+// borrow test, or there is no loop under test.
+if (!only || "fb_s2_fib_overflow".includes(only)) {
+  const name = "fb_s2_fib_overflow"
+  const dir = path.join(buildDir, "fb-s2")
+  fs.mkdirSync(dir, { recursive: true })
+  const src = path.join(casesDir, `${name}.ts`)
+  const exes = []
+  let failed = null
+  for (const [side, flags] of [
+    ["loop", []],
+    ["recursion", ["--no-elision"]],
+  ]) {
+    const base = path.join(dir, `${name}-${side}`)
+    const built = spawnNish([src, "-o", `${base}.ll`, ...flags], { cwd: root, encoding: "utf8", timeout: 120000 })
+    const linked = built.status === 0 ? linkNative(base, `${base}.ll`) : null
+    if (linked === null || linked.status !== 0) {
+      failed = `${side} build:\n${shown(linked ?? built)}`
+      break
+    }
+    exes.push(base)
+  }
+  const ir = failed === null ? fs.readFileSync(`${exes[0]}.ll`, "utf8") : ""
+  check(
+    `${name}: the default build is the loop, testing a usub borrow, and the --no-elision build the recursion`,
+    failed === null &&
+      ir.includes("\nrec.head:") &&
+      ir.includes("@llvm.usub.with.overflow.i32") &&
+      !fs.readFileSync(`${exes[1]}.ll`, "utf8").includes("\nrec.head:"),
+    failed ?? ir
+  )
+  for (const argv of [["0"], ["1"], ["2"], ["3"]]) {
+    const [loop, recursion] =
+      failed === null ? exes.map((exe) => spawnSync(exe, argv, { timeout: 60000 })) : [null, null]
+    check(
+      `${name} ${argv[0]}: panics with "attempt to add with overflow", exit 1, as its --no-elision build does`,
+      loop !== null &&
+        loop.status === 1 &&
+        String(loop.stdout) === "" &&
+        String(loop.stderr).includes("attempt to add with overflow") &&
+        loop.status === recursion.status &&
+        loop.stdout.equals(recursion.stdout) &&
+        loop.stderr.equals(recursion.stderr),
+      loop === null ? failed : `--- loop\n${shown(loop)}\n--- --no-elision\n${shown(recursion)}`
+    )
+  }
+}
+
 summarise()
