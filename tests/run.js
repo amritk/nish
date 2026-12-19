@@ -62687,12 +62687,16 @@ if (!only || "schema".includes(only)) {
   // refuses a string in its `u32` field.
   // schema_refs decodes the module refs.json writes: a recursive tree, a map,
   // nullables and one `$ref` named twice. schema_unions decodes the tagged
-  // unions unions.json writes.
+  // unions unions.json writes. schema_discriminator decodes the OpenAPI
+  // discriminator discriminator.json writes and the flat class all-of.json
+  // writes.
   for (const [linkCase, input, module] of [
     ["schema_decode", "basic", "user"],
     ["schema_field_type", "basic", "user"],
     ["schema_refs", "refs", "order"],
     ["schema_unions", "unions", "zoo"],
+    ["schema_discriminator", "discriminator", "pets"],
+    ["schema_discriminator", "all-of", "doc"],
   ]) {
     const linked = schema(
       [`../../schema/${input}.json`, "-o", `${module}.ts`, "--check"],
