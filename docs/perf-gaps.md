@@ -88,9 +88,7 @@ record, adds result, whose stage merged and left a residual gap. Each line
 says why; the row's section has the evidence and its cachegrind figure on
 both sides.
 
-escalated: `sieve` the fix (`boolean[]` elements as `i8` slots, with early index guards) is S4's [#3457](https://github.com/amritk/nish/pull/3457), unmerged when this record was taken; until it lands, the element type `src/types.ts` chooses keeps the loops scalar
-
-escalated: `vec3` no cause in the counts; the candidate flag is in `scripts/build.sh`, outside S4's files and in no stage's todo
+escalated: `vec3` the cost is SLP packing (timed: 10% faster with it off), but turning it off costs nbody 12%, and the per-program switch is in `scripts/build.sh`, outside S4's files
 
 escalated: `par-histogram` the loss did not reproduce here, and the mutex hypothesis needs a quiet host
 
@@ -472,11 +470,60 @@ index-check half belongs to S4's `src/bounds.ts` and `src/ranges.ts`, but
 alone it saves 200M of the 535M gap. Proving the indexes in the source
 (the length written as a literal) made it worse in the speed build:
 3,653M in all, because the mark loop's `composite[j]` line rose from 457M to
-1,371M with its index check kept inside the loop. The row is escalated above until a stage owns
-the element type.
+1,371M with its index check kept inside the loop. S4 below takes both
+halves.
 
 Rust executes 2.4x Nish's instructions and is still slower, so instruction
 count alone does not set this row.
+
+**S4: both halves landed, sieve level with C.** S4 stores a `boolean[]`
+element as an `i8` slot in `src/emit-arrays.ts`: a store widens the `i1`
+with `zext`, a load reads the byte with `!range !{i8 0, i8 2}` and
+truncates it, and a `boolean` scalar stays `i1`. The byte in memory is the
+same 0 or 1 as before. It moves the golden IR of the 13 `tests/cases`
+and 2 `tests/link` programs that index a `boolean[]` (from
+`arr_bounds_returned` to `tests/link/thread_task_string`), regenerated with
+the suite's tooling.
+
+For the index checks, `src/bounds.ts` (`countedLoop`) recognises a counted
+`for` loop (`v <= L` or `v < L`, stepped by `++` or `+= s`) whose limit and
+step are literals or locals the loop does not write, and `emitIndexGuards`
+in `src/emit-arrays.ts` computes one flag in the preheader: `may = first < 0 | step < 0 | limit >= len` for `<=` (`>` for
+`<`). Each in-loop check of an array indexed by the counter becomes
+`br i1 may, bounds.test, bounds.ok`, and `bounds.test` runs the full check:
+no check is dropped, and the loop still panics on the pass that reaches a bad
+index (`tests/cases/fb_s4_counted_panics`, and `fb_s4_counted_i64` with an
+`i64` counter). A loop that pushes or pops its array keeps the plain check,
+because no guard is computed for it (`tests/cases/fb_s4_counted_resize`). LLVM unswitches the loop on the
+flag and counts the clear copy. A unit-step `<` loop is left alone, because
+LLVM already counts it and the guard stops `arr_sum` vectorising at `-O2`
+(`tests/cases/fb_s4_counted_kept`).
+
+Under cachegrind (`--cache-sim=no`, whole program, one round each), the
+compiled sieve runs 2,364,216,617 instructions, against C's 2,403,881,326
+and main's 2,939,215,996: a 19.6% fall from main. `node bench/run.mjs
+--instructions --check`, the harness behind `bench/instructions.json`, counts
+its own sieve row 26.865% lower than at base `774ac937` in the same container;
+the two figures come from different harnesses and are not
+compared. Timed, interleaved, 7 rounds after 1 warm-up,
+pinned to CPU 2 (taskset) of an Intel(R) Xeon(R) Processor @ 2.30GHz with
+AVX-512. The bench code is `main`'s at `774ac937` (S4 changes no `bench/`
+file); the compiler is S4's branch, which its squash commit lands whole:
+
+| side | median | spread | Nish ratio | verdict |
+| --- | ---: | ---: | ---: | --- |
+| Nish | 801.7 ms | 27.3% | | |
+| C -O3 | 813.1 ms | 33.3% | 0.986 | level |
+| Rust -O3 | 1060.9 ms | 24.8% | 0.756 | faster |
+| Rust -O3 native | 1061.7 ms | 25.1% | 0.755 | faster |
+| Go | 895.4 ms | 30.1% | 0.895 | faster |
+| main's compiler | 833.1 ms | 34.7% | 0.962 | level |
+
+A-vs-A band ±5.1%. The gate passes for this row, so its `escalated:` line is
+gone. Every side's spread is 25 to 35%, wider than any gap in the table, so
+the verdicts above are medians only. The gain over main's compiler rests on
+the instruction counts above (2,364M against main's 2,939M), not on its timed
+0.962.
 
 ## vec3: slower than C (1.055 at `main` `28151d57`), escalated
 
@@ -488,9 +535,9 @@ Rust native (0.930) and Go (0.837). The full table is in
 The quieter run confirms the loss this section first read as 1.0 point past
 a ±4.3% band. Cachegrind on that run's binaries, 50,000,000 iterations: Nish
 2,450,263,457 instructions (49.0 per iteration), C 2,800,296,961 (56.0), so
-Nish is slower while running fewer instructions. What blocks the row is the
-same as below: the `-fno-slp-vectorize` hypothesis is still untimed, and the
-flag sits in `scripts/build.sh`'s speed profile, which no stage of this plan
+Nish is slower while running fewer instructions. S4's timed run below
+finds SLP packing the cost, and the per-program switch that would turn it
+off sits in `scripts/build.sh`'s speed profile, which no stage of this plan
 owns.
 
 ### Before S9
@@ -535,12 +582,32 @@ relink with SLP off gave the same program output (its printed result),
 and 24.05 predicted cycles per iteration on both models. That is a hypothesis:
 no build was timed against it.
 
-The gap is 1.0 point past the band with a 22% spread on both sides. The flag
-that would test the hypothesis is in `scripts/build.sh` (the speed profile's
-clang flags), outside S4's files. S3 owns that file for result's tuning, but
-the flag would change every program's build and no stage's todo covers it.
-The row is escalated for a timed run on a quiet host against
-`-fno-slp-vectorize`.
+**S4: timed, SLP is the cost.** S4 relinked the speed build through a
+`clang` wrapper that adds `-fno-slp-vectorize` and `-mllvm -vectorize-slp=false`
+to the link (`scripts/build.sh` unchanged), which leaves 19 packed-double
+instructions in the binary against 39, and timed it against the normal build
+with `bench/run.mjs --interleaved --base <wrapper>`: 7 rounds after 1 warm-up,
+pinned to CPU 2 (taskset) of an Intel(R) Xeon(R) Processor @ 2.30GHz with
+AVX-512, with `main`'s bench code at `774ac937` and S4's compiler.
+
+| program | SLP on | spread | SLP off | spread | on / off | A-vs-A band |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| vec3 | 280.1 ms | 2.7% | 251.7 ms | 1.4% | 1.113 | ±1.6% |
+| nbody | 788.2 ms | 4.1% | 882.8 ms | 2.5% | 0.893 | ±0.7% |
+| spectral | 378.6 ms | 2.0% | 379.0 ms | 0.8% | 0.999 | ±0.1% |
+
+In the same run C ran vec3 in 262.5 ms (spread 4.5%): with SLP off Nish's
+vec3 runs 4.1% under C, inside C's own 4.5% spread, so level rather than
+faster. Turning SLP off for every program costs nbody 12%, so the fix is a
+per-program choice, not a flag. LLVM has no function attribute that turns SLP
+off, so the choice sits in the speed profile's link flags in
+`scripts/build.sh`, outside S4's files; the row stays escalated on that.
+
+In S4's gate run (same CPU and code, 7 rounds) vec3 measured 279.5 ms
+(spread 3.4%) against main's compiler at 275.2 ms (4.1%), 1.016 against a
+±0.8% band. The two binaries are byte-identical (`cmp`) and run
+2,450,264,129 and 2,450,264,143 instructions under cachegrind, so that gap is
+between copies of one program, not a change S4 made.
 
 ## result: 1.137 × Rust native after the Ok hint, escalated
 

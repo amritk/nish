@@ -3334,7 +3334,9 @@ import ARRAY_HEADER_BYTES from "./attributes" -> const ARRAY_HEADER_BYTES
 import HoistedHeader from "./attributes" -> struct HoistedHeader
 import isResizeCall from "./attributes" -> function @isResizeCall
 import NO_RECORD from "./bounds" -> const NO_RECORD
+import countedLoop from "./bounds" -> function @countedLoop
 import isAwait from "./bounds" -> function @isAwait
+import isLocal from "./bounds" -> function @isLocal
 import isBuiltinConversion from "./bounds" -> function @isBuiltinConversion
 import recordReaches from "./bounds" -> function @recordReaches
 import recordStoreType from "./bounds" -> function @recordStoreType
@@ -3493,7 +3495,37 @@ function slotType(emitter: Emitter, elem: i32): string -> @slotType
   calls: elementLLVMType
   pointer emitter: size=456 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-  callee +0:3 elementLLVMType -> @elementLLVMType
+  callee +0:28 elementLLVMType -> @elementLLVMType
+function loadSlot(emitter: Emitter, ptr: string, elem: i32, attrs: string): string -> @emit_arrays$.loadSlot
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via Emitter.llvm
+  escaping: elem
+  calls: Emitter.alignSuffix Emitter.llvm Emitter.metadata IRFunction.emitValue nish_str_concat
+  pointer emitter: size=456 writesThrough=false captured=false passedTo=Emitter.llvm#0 Emitter.alignSuffix#0 Emitter.metadata#0 Emitter.alignSuffix#0
+  stackSites=0 stackLocals=0
+  local +0:11 ty: string (const)
+  callee +0:16 Emitter.llvm -> @Emitter.llvm
+  callee +1:12 IRFunction.emitValue -> @IRFunction.emitValue
+  callee +1:61 Emitter.alignSuffix -> @Emitter.alignSuffix
+  local +3:9 range: string (const)
+  callee +3:17 Emitter.metadata -> @Emitter.metadata
+  local +4:9 byte: string (const)
+  callee +4:16 IRFunction.emitValue -> @IRFunction.emitValue
+  callee +5:27 Emitter.alignSuffix -> @Emitter.alignSuffix
+  callee +7:10 IRFunction.emitValue -> @IRFunction.emitValue
+function storeSlot(emitter: Emitter, ptr: string, elem: i32, value: string, attrs: string): void -> @emit_arrays$.storeSlot
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via Emitter.llvm
+  escaping: elem value
+  calls: Emitter.alignSuffix Emitter.llvm IRFunction.emit IRFunction.emitValue nish_str_concat
+  pointer emitter: size=456 writesThrough=false captured=false passedTo=Emitter.llvm#0 Emitter.alignSuffix#0
+  stackSites=0 stackLocals=0
+  local +0:7 ty: string (let)
+  callee +0:12 Emitter.llvm -> @Emitter.llvm
+  local +1:7 stored: string (let)
+  callee +4:14 IRFunction.emitValue -> @IRFunction.emitValue
+  callee +6:3 IRFunction.emit -> @IRFunction.emit
+  callee +6:58 Emitter.alignSuffix -> @Emitter.alignSuffix
 function scopePair(emitter: Emitter, wantHeader: boolean): string -> @scopePair
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via Emitter.metadata
@@ -4006,9 +4038,9 @@ function pathIsShadowed(expr: Node, names: string[]): boolean -> @pathIsShadowed
 function openHeaderScope(emitter: Emitter, loop: Node): void -> @openHeaderScope [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
-  calls: Emitter.declareType Emitter.emitExpression HoistedHeader.constructor arrayUses baseData baseLength inlineFieldBase loadHeaderField localsDeclaredIn mayResize nish_alloc_struct nish_array_grow pathHoldsRecord pathIsShadowed storedFields
-  pointer emitter: size=456 writesThrough=true captured=false passedTo=mayResize#0 arrayUses#0 storedFields#0 localsDeclaredIn#0 pathHoldsRecord#0 Emitter.declareType#0 inlineFieldBase#0 Emitter.emitExpression#0 baseLength#0 loadHeaderField#0 baseData#0 loadHeaderField#0
-  pointer loop: size=40 writesThrough=false captured=false passedTo=mayResize#1 arrayUses#1 storedFields#1 localsDeclaredIn#1
+  calls: Emitter.declareType Emitter.emitExpression HoistedHeader.constructor arrayUses baseData baseLength emitIndexGuards inlineFieldBase loadHeaderField localsDeclaredIn mayResize nish_alloc_struct nish_array_grow nish_panic_index pathHoldsRecord pathIsShadowed storedFields
+  pointer emitter: size=456 writesThrough=true captured=false passedTo=mayResize#0 arrayUses#0 storedFields#0 localsDeclaredIn#0 pathHoldsRecord#0 Emitter.declareType#0 inlineFieldBase#0 Emitter.emitExpression#0 baseLength#0 loadHeaderField#0 baseData#0 loadHeaderField#0 emitIndexGuards#0
+  pointer loop: size=40 writesThrough=false captured=false passedTo=mayResize#1 arrayUses#1 storedFields#1 localsDeclaredIn#1 emitIndexGuards#1
   stackSites=4 stackLocals=4
   local -1:9 facts: FunctionFacts (const)
   callee +1:43 mayResize -> @mayResize
@@ -4038,6 +4070,75 @@ function openHeaderScope(emitter: Emitter, loop: Node): void -> @openHeaderScope
   callee +46:32 baseData -> @baseData
   callee +46:60 loadHeaderField -> @loadHeaderField
   callee +48:31 new HoistedHeader -> @HoistedHeader.constructor
+  callee +50:3 emitIndexGuards -> @emitIndexGuards
+function collectCounterIndexes(emitter: Emitter, node: Node, counter: Local, out: Node[]): void -> @collectCounterIndexes
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  escaping: node
+  calls: collectCounterIndexes isLocal nish_array_grow nish_panic_index unwrapParens
+  pointer emitter: size=456 writesThrough=false captured=false passedTo=collectCounterIndexes#0
+  pointer node: size=40 writesThrough=true captured=true
+  pointer counter: size=64 writesThrough=false captured=false passedTo=isLocal#1 collectCounterIndexes#2
+  pointer out: size=0 writesThrough=true captured=false passedTo=collectCounterIndexes#3
+  stackSites=0 stackLocals=0
+  callee -2:5 isLocal -> @isLocal
+  callee -2:40 unwrapParens -> @unwrapParens
+  local +2:14 child: Node (const)
+  callee +3:5 collectCounterIndexes -> @collectCounterIndexes
+function widenIndex(emitter: Emitter, value: string, type: i32): string -> @widenIndex
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via IRFunction.emitValue
+  escaping: value
+  calls: IRFunction.emitValue nish_str_concat
+  pointer emitter: size=456 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  callee +0:28 IRFunction.emitValue -> @IRFunction.emitValue
+function emitIndexGuards(emitter: Emitter, loop: Node, start: i32): void -> @emitIndexGuards
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:7
+  escaping: start
+  calls: Emitter.emitExpression IRFunction.emitValue collectCounterIndexes countedLoop isLocal nish_array_grow nish_panic_index nish_str_concat nish_str_eq pathOf widenIndex
+  pointer emitter: size=456 writesThrough=true captured=false passedTo=collectCounterIndexes#0 widenIndex#0 Emitter.emitExpression#0 widenIndex#0 Emitter.emitExpression#0 widenIndex#0 Emitter.emitExpression#0 pathOf#0
+  pointer loop: size=40 writesThrough=false captured=false passedTo=countedLoop#1
+  stackSites=1 stackLocals=1
+  local -41:9 headers: HoistedHeader[] (const)
+  local -37:9 counted: CountedLoop | null (const)
+  callee -37:19 countedLoop -> @countedLoop
+  local -30:9 sites: Node[] (const)
+  callee -29:3 collectCounterIndexes -> @collectCounterIndexes
+  local -25:9 fn: IRFunction (const)
+  local -24:9 type: i32 (const)
+  local -23:9 first: string (const)
+  callee -23:17 widenIndex -> @widenIndex
+  callee -23:37 Emitter.emitExpression -> @Emitter.emitExpression
+  local -22:7 below: string (let)
+  callee -22:15 IRFunction.emitValue -> @IRFunction.emitValue
+  local -21:9 stepNode: Node | null (const)
+  local -19:11 step: string (const)
+  callee -19:18 widenIndex -> @widenIndex
+  callee -19:38 Emitter.emitExpression -> @Emitter.emitExpression
+  callee -18:13 IRFunction.emitValue -> @IRFunction.emitValue
+  callee -18:45 IRFunction.emitValue -> @IRFunction.emitValue
+  local -16:9 limit: string (const)
+  callee -16:17 widenIndex -> @widenIndex
+  callee -16:37 Emitter.emitExpression -> @Emitter.emitExpression
+  local -15:9 reach: string (const)
+  local -14:12 k: i32 (let)
+  local -13:11 header: HoistedHeader (const)
+  local -9:9 may: string (let)
+  local -8:16 site: Node (const)
+  local -7:13 path: ArrayPath (const)
+  callee -7:20 pathOf -> @pathOf
+  callee -6:12 isLocal -> @isLocal
+  callee -2:15 IRFunction.emitValue -> @IRFunction.emitValue
+  callee -2:47 IRFunction.emitValue -> @IRFunction.emitValue
+function indexGuardOf(emitter: Emitter, site: Node): string -> @indexGuardOf
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_panic_index
+  pointer emitter: size=456 writesThrough=false captured=false
+  pointer site: size=40 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:7 k: i32 (let)
 function closeHeaderScope(emitter: Emitter): void -> @closeHeaderScope [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
@@ -4110,46 +4211,40 @@ function elementPointer(emitter: Emitter, base: ArrayBase, elem: i32, idx: strin
   callee +2:17 IRFunction.emitValue -> @IRFunction.emitValue
   callee +3:10 IRFunction.emitValue -> @IRFunction.emitValue
 function loadElement(emitter: Emitter, base: ArrayBase, elem: i32, idx: string): string -> @loadElement
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via elementPointer
   escaping: elem idx
-  calls: Emitter.alignSuffix Emitter.llvm IRFunction.emitValue arrayLoadFacts elementPointer inlineStruct nish_str_concat valueSlotAccess
-  pointer emitter: size=456 writesThrough=false captured=false passedTo=elementPointer#0 inlineStruct#0 Emitter.llvm#0 Emitter.alignSuffix#0 valueSlotAccess#0 arrayLoadFacts#0
+  calls: arrayLoadFacts elementPointer emit_arrays$.loadSlot inlineStruct nish_str_concat valueSlotAccess
+  pointer emitter: size=456 writesThrough=false captured=false passedTo=elementPointer#0 inlineStruct#0 emit_arrays$.loadSlot#0 valueSlotAccess#0 arrayLoadFacts#0
   pointer base: size=48 writesThrough=false captured=false passedTo=elementPointer#1
   stackSites=0 stackLocals=0
   local +0:9 slot: string (const)
   callee +0:16 elementPointer -> @elementPointer
   callee +1:7 inlineStruct -> @inlineStruct
-  local +4:9 ty: string (const)
-  callee +4:14 Emitter.llvm -> @Emitter.llvm
-  callee +5:10 IRFunction.emitValue -> @IRFunction.emitValue
-  callee +6:34 Emitter.alignSuffix -> @Emitter.alignSuffix
-  callee +6:62 valueSlotAccess -> @valueSlotAccess
-  callee +6:95 arrayLoadFacts -> @arrayLoadFacts
+  callee +4:10 loadSlot -> @emit_arrays$.loadSlot
+  callee +4:43 valueSlotAccess -> @valueSlotAccess
+  callee +4:76 arrayLoadFacts -> @arrayLoadFacts
 function storeElement(emitter: Emitter, ptr: string, elem: i32, value: string): void -> @storeElement
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via Emitter.llvm
-  escaping: elem
-  calls: Emitter.alignSuffix Emitter.declare Emitter.llvm IRFunction.emit IRFunction.emitValue accessAlign elementAccess inlineStruct nish_str_concat nish_str_from_i32 valueSlotAccess
-  pointer emitter: size=456 writesThrough=false captured=false passedTo=inlineStruct#0 Emitter.llvm#0 Emitter.alignSuffix#0 valueSlotAccess#0 Emitter.declare#0 elementAccess#0
+  sharedWrite: via emit_arrays$.storeSlot
+  escaping: elem ptr value
+  calls: Emitter.declare IRFunction.emit IRFunction.emitValue accessAlign elementAccess emit_arrays$.storeSlot inlineStruct nish_str_concat nish_str_from_i32 valueSlotAccess
+  pointer emitter: size=456 writesThrough=false captured=false passedTo=inlineStruct#0 emit_arrays$.storeSlot#0 valueSlotAccess#0 Emitter.declare#0 elementAccess#0
   stackSites=0 stackLocals=0
   local +0:9 info: StructInfo | null (const)
   callee +0:16 inlineStruct -> @inlineStruct
-  local +2:11 ty: string (const)
-  callee +2:16 Emitter.llvm -> @Emitter.llvm
-  callee +3:5 IRFunction.emit -> @IRFunction.emit
-  callee +4:45 Emitter.alignSuffix -> @Emitter.alignSuffix
-  callee +4:73 valueSlotAccess -> @valueSlotAccess
-  local +8:9 ty: string (const)
-  callee +9:3 Emitter.declare -> @Emitter.declare
-  local +12:9 dst: string (const)
-  callee +12:15 IRFunction.emitValue -> @IRFunction.emitValue
-  local +13:9 src: string (const)
-  callee +13:15 IRFunction.emitValue -> @IRFunction.emitValue
-  local +14:9 a: string (const)
-  callee +14:56 accessAlign -> @accessAlign
-  callee +15:3 IRFunction.emit -> @IRFunction.emit
-  callee +16:88 elementAccess -> @elementAccess
+  callee +2:5 storeSlot -> @emit_arrays$.storeSlot
+  callee +2:42 valueSlotAccess -> @valueSlotAccess
+  local +5:9 ty: string (const)
+  callee +6:3 Emitter.declare -> @Emitter.declare
+  local +9:9 dst: string (const)
+  callee +9:15 IRFunction.emitValue -> @IRFunction.emitValue
+  local +10:9 src: string (const)
+  callee +10:15 IRFunction.emitValue -> @IRFunction.emitValue
+  local +11:9 a: string (const)
+  callee +11:56 accessAlign -> @accessAlign
+  callee +12:3 IRFunction.emit -> @IRFunction.emit
+  callee +13:88 elementAccess -> @elementAccess
 function emitIndex(emitter: Emitter, expr: Node): string -> @emitIndex [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via Emitter.typeOf
@@ -4183,35 +4278,49 @@ function emitNumberFromI64(emitter: Emitter, value: string, expr: Node): string 
   callee +1:12 IRFunction.emitValue -> @IRFunction.emitValue
   callee +3:10 IRFunction.emitValue -> @IRFunction.emitValue
 function emitRangeCheck(emitter: Emitter, idx: string, len: string): void -> @emitRangeCheck [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via emitGuardedRangeCheck
+  escaping: idx len
+  calls: emitGuardedRangeCheck
+  pointer emitter: size=456 writesThrough=false captured=false passedTo=emitGuardedRangeCheck#0
+  stackSites=0 stackLocals=0
+  callee +0:3 emitGuardedRangeCheck -> @emitGuardedRangeCheck
+function emitGuardedRangeCheck(emitter: Emitter, idx: string, len: string, may: string): void -> @emitGuardedRangeCheck
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via IRFunction.emitValue
-  calls: Emitter.useRuntime IRFunction.emit IRFunction.emitValue IRFunction.newBlock IRFunction.placeBlock nish_str_concat
+  sharedWrite: via IRFunction.newBlock
+  calls: Emitter.useRuntime IRFunction.emit IRFunction.emitValue IRFunction.newBlock IRFunction.placeBlock nish_str_concat nish_str_eq
   pointer emitter: size=456 writesThrough=false captured=false passedTo=Emitter.useRuntime#0
   stackSites=0 stackLocals=0
   local +0:9 fn: IRFunction (const)
-  local +1:9 inRange: string (const)
-  callee +1:19 IRFunction.emitValue -> @IRFunction.emitValue
-  local +2:9 failBlock: IRBlock (const)
-  callee +2:21 IRFunction.newBlock -> @IRFunction.newBlock
-  local +3:9 okBlock: IRBlock (const)
-  callee +3:19 IRFunction.newBlock -> @IRFunction.newBlock
-  callee +4:3 IRFunction.emit -> @IRFunction.emit
-  callee +5:3 IRFunction.placeBlock -> @IRFunction.placeBlock
-  callee +6:3 IRFunction.emit -> @IRFunction.emit
-  callee +6:24 Emitter.useRuntime -> @Emitter.useRuntime
-  callee +7:3 IRFunction.emit -> @IRFunction.emit
-  callee +8:3 IRFunction.placeBlock -> @IRFunction.placeBlock
+  local +1:9 failBlock: IRBlock (const)
+  callee +1:21 IRFunction.newBlock -> @IRFunction.newBlock
+  local +2:9 okBlock: IRBlock (const)
+  callee +2:19 IRFunction.newBlock -> @IRFunction.newBlock
+  local +4:11 testBlock: IRBlock (const)
+  callee +4:23 IRFunction.newBlock -> @IRFunction.newBlock
+  callee +5:5 IRFunction.emit -> @IRFunction.emit
+  callee +6:5 IRFunction.placeBlock -> @IRFunction.placeBlock
+  local +8:9 inRange: string (const)
+  callee +8:19 IRFunction.emitValue -> @IRFunction.emitValue
+  callee +9:3 IRFunction.emit -> @IRFunction.emit
+  callee +10:3 IRFunction.placeBlock -> @IRFunction.placeBlock
+  callee +11:3 IRFunction.emit -> @IRFunction.emit
+  callee +11:24 Emitter.useRuntime -> @Emitter.useRuntime
+  callee +12:3 IRFunction.emit -> @IRFunction.emit
+  callee +13:3 IRFunction.placeBlock -> @IRFunction.placeBlock
 function emitBoundsCheck(emitter: Emitter, base: ArrayBase, idx: string, site: Node): void -> @emitBoundsCheck
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via emitRangeCheck
+  sharedWrite: via emitGuardedRangeCheck
   escaping: idx
-  calls: baseLength emitRangeCheck nish_panic_index
-  pointer emitter: size=456 writesThrough=false captured=false passedTo=emitRangeCheck#0 baseLength#0
+  calls: baseLength emitGuardedRangeCheck indexGuardOf nish_panic_index
+  pointer emitter: size=456 writesThrough=false captured=false passedTo=indexGuardOf#0 emitGuardedRangeCheck#0 baseLength#0
   pointer base: size=48 writesThrough=false captured=false passedTo=baseLength#1
-  pointer site: size=40 writesThrough=false captured=false
+  pointer site: size=40 writesThrough=false captured=false passedTo=indexGuardOf#1
   stackSites=0 stackLocals=0
-  callee +0:3 emitRangeCheck -> @emitRangeCheck
-  callee +0:32 baseLength -> @baseLength
+  local +0:9 may: string (const)
+  callee +0:38 indexGuardOf -> @indexGuardOf
+  callee +1:3 emitGuardedRangeCheck -> @emitGuardedRangeCheck
+  callee +1:39 baseLength -> @baseLength
 function checkedFieldElement(emitter: Emitter, info: StructInfo, receiver: string, field: FieldInfo, arr: string, idx: string): string -> @checkedFieldElement [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
@@ -4588,62 +4697,58 @@ function emitVectorAccess(emitter: Emitter, expr: Node, store: boolean): string 
 function emitElementAssignment(emitter: Emitter, expr: Node): string -> @emitElementAssignment [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via Emitter.typeOf
-  calls: Emitter.alignSuffix Emitter.declareType Emitter.emitExpression Emitter.llvm Emitter.typeOf IRFunction.emit IRFunction.emitValue TypeTable.stripNull baseLength cArrayElementPointer compoundIntegerOpcode elementPointer emitArrayBase emitBitwiseCombine emitBoundsCheck emitCArrayAssignment emitFloatArithmetic emitIndex emitIntBinary emitRangeCheck emitRangedStore guardKeep isBitwiseAssignment isFloat isGuardedAccess mayResize nish_panic_index nish_str_concat nish_str_eq storeElement valueSlotAccess withoutEquals
-  pointer emitter: size=456 writesThrough=true captured=false passedTo=Emitter.typeOf#0 Emitter.llvm#0 cArrayElementPointer#0 emitCArrayAssignment#0 Emitter.declareType#0 emitArrayBase#0 emitIndex#0 Emitter.emitExpression#0 emitBoundsCheck#0 elementPointer#0 Emitter.alignSuffix#0 storeElement#0 guardKeep#0 storeElement#0 emitBoundsCheck#0 elementPointer#0 Emitter.alignSuffix#0 valueSlotAccess#0 emitBitwiseCombine#0 Emitter.emitExpression#0 emitFloatArithmetic#0 emitIntBinary#0 emitRangedStore#0 mayResize#0 emitRangeCheck#0 baseLength#0 elementPointer#0 Emitter.alignSuffix#0 valueSlotAccess#0
+  calls: Emitter.alignSuffix Emitter.declareType Emitter.emitExpression Emitter.typeOf IRFunction.emitValue TypeTable.stripNull baseLength cArrayElementPointer compoundIntegerOpcode elementPointer emitArrayBase emitBitwiseCombine emitBoundsCheck emitCArrayAssignment emitFloatArithmetic emitIndex emitIntBinary emitRangeCheck emitRangedStore emit_arrays$.loadSlot emit_arrays$.storeSlot guardKeep isBitwiseAssignment isFloat isGuardedAccess mayResize nish_panic_index nish_str_concat nish_str_eq storeElement valueSlotAccess withoutEquals
+  pointer emitter: size=456 writesThrough=true captured=false passedTo=Emitter.typeOf#0 cArrayElementPointer#0 emitCArrayAssignment#0 Emitter.declareType#0 emitArrayBase#0 emitIndex#0 Emitter.emitExpression#0 emitBoundsCheck#0 elementPointer#0 Emitter.alignSuffix#0 storeElement#0 guardKeep#0 storeElement#0 emitBoundsCheck#0 elementPointer#0 emit_arrays$.loadSlot#0 valueSlotAccess#0 emitBitwiseCombine#0 Emitter.emitExpression#0 emitFloatArithmetic#0 emitIntBinary#0 emitRangedStore#0 mayResize#0 emitRangeCheck#0 baseLength#0 elementPointer#0 emit_arrays$.storeSlot#0 valueSlotAccess#0
   pointer expr: size=40 writesThrough=false captured=false passedTo=emitCArrayAssignment#1 emitFloatArithmetic#5 emitIntBinary#5 emitRangedStore#1
   stackSites=0 stackLocals=0
   local +0:9 target: Node (const)
   local +1:9 elem: i32 (const)
   callee +1:16 Emitter.typeOf -> @Emitter.typeOf
-  local +2:9 ty: string (const)
-  callee +2:14 Emitter.llvm -> @Emitter.llvm
-  local +3:9 field: string | null (const)
-  callee +3:17 cArrayElementPointer -> @cArrayElementPointer
-  callee +5:12 emitCArrayAssignment -> @emitCArrayAssignment
-  callee +7:3 Emitter.declareType -> @Emitter.declareType
-  local +8:9 base: ArrayBase (const)
-  callee +8:16 emitArrayBase -> @emitArrayBase
-  local +9:9 idx: string (const)
-  callee +9:15 emitIndex -> @emitIndex
-  local +11:11 value: string (const)
-  callee +11:19 Emitter.emitExpression -> @Emitter.emitExpression
-  callee +12:5 emitBoundsCheck -> @emitBoundsCheck
-  local +13:11 at: string (const)
-  callee +13:16 elementPointer -> @elementPointer
-  callee +15:7 TypeTable.stripNull -> @TypeTable.stripNull
-  callee +16:7 isGuardedAccess -> @isGuardedAccess
-  local +18:13 old: string (const)
-  callee +18:19 IRFunction.emitValue -> @IRFunction.emitValue
-  callee +18:63 Emitter.alignSuffix -> @Emitter.alignSuffix
-  callee +19:7 storeElement -> @storeElement
-  callee +19:39 guardKeep -> @guardKeep
-  callee +22:5 storeElement -> @storeElement
-  callee +28:3 emitBoundsCheck -> @emitBoundsCheck
-  local +29:9 slot: string (const)
-  callee +29:16 elementPointer -> @elementPointer
-  local +30:9 old: string (const)
-  callee +30:15 IRFunction.emitValue -> @IRFunction.emitValue
-  callee +31:34 Emitter.alignSuffix -> @Emitter.alignSuffix
-  callee +31:62 valueSlotAccess -> @valueSlotAccess
-  local +33:7 value: string (let)
-  callee +34:7 isBitwiseAssignment -> @isBitwiseAssignment
-  callee +35:13 emitBitwiseCombine -> @emitBitwiseCombine
-  local +37:11 rhs: string (const)
-  callee +37:17 Emitter.emitExpression -> @Emitter.emitExpression
-  callee +38:13 isFloat -> @isFloat
-  callee +39:9 emitFloatArithmetic -> @emitFloatArithmetic
-  callee +39:38 withoutEquals -> @withoutEquals
-  callee +40:9 emitIntBinary -> @emitIntBinary
-  callee +40:32 compoundIntegerOpcode -> @compoundIntegerOpcode
-  callee +42:3 emitRangedStore -> @emitRangedStore
-  local +45:7 store: string (let)
-  callee +46:54 mayResize -> @mayResize
-  callee +47:5 emitRangeCheck -> @emitRangeCheck
-  callee +47:34 baseLength -> @baseLength
-  callee +48:13 elementPointer -> @elementPointer
-  callee +50:3 IRFunction.emit -> @IRFunction.emit
-  callee +51:45 Emitter.alignSuffix -> @Emitter.alignSuffix
-  callee +51:73 valueSlotAccess -> @valueSlotAccess
+  local +2:9 field: string | null (const)
+  callee +2:17 cArrayElementPointer -> @cArrayElementPointer
+  callee +4:12 emitCArrayAssignment -> @emitCArrayAssignment
+  callee +6:3 Emitter.declareType -> @Emitter.declareType
+  local +7:9 base: ArrayBase (const)
+  callee +7:16 emitArrayBase -> @emitArrayBase
+  local +8:9 idx: string (const)
+  callee +8:15 emitIndex -> @emitIndex
+  local +10:11 value: string (const)
+  callee +10:19 Emitter.emitExpression -> @Emitter.emitExpression
+  callee +11:5 emitBoundsCheck -> @emitBoundsCheck
+  local +12:11 at: string (const)
+  callee +12:16 elementPointer -> @elementPointer
+  callee +14:7 TypeTable.stripNull -> @TypeTable.stripNull
+  callee +15:7 isGuardedAccess -> @isGuardedAccess
+  local +17:13 old: string (const)
+  callee +17:19 IRFunction.emitValue -> @IRFunction.emitValue
+  callee +17:63 Emitter.alignSuffix -> @Emitter.alignSuffix
+  callee +18:7 storeElement -> @storeElement
+  callee +18:39 guardKeep -> @guardKeep
+  callee +21:5 storeElement -> @storeElement
+  callee +27:3 emitBoundsCheck -> @emitBoundsCheck
+  local +28:9 slot: string (const)
+  callee +28:16 elementPointer -> @elementPointer
+  local +29:9 old: string (const)
+  callee +29:15 loadSlot -> @emit_arrays$.loadSlot
+  callee +29:45 valueSlotAccess -> @valueSlotAccess
+  local +30:7 value: string (let)
+  callee +31:7 isBitwiseAssignment -> @isBitwiseAssignment
+  callee +32:13 emitBitwiseCombine -> @emitBitwiseCombine
+  local +34:11 rhs: string (const)
+  callee +34:17 Emitter.emitExpression -> @Emitter.emitExpression
+  callee +35:13 isFloat -> @isFloat
+  callee +36:9 emitFloatArithmetic -> @emitFloatArithmetic
+  callee +36:38 withoutEquals -> @withoutEquals
+  callee +37:9 emitIntBinary -> @emitIntBinary
+  callee +37:32 compoundIntegerOpcode -> @compoundIntegerOpcode
+  callee +39:3 emitRangedStore -> @emitRangedStore
+  local +42:7 store: string (let)
+  callee +43:54 mayResize -> @mayResize
+  callee +44:5 emitRangeCheck -> @emitRangeCheck
+  callee +44:34 baseLength -> @baseLength
+  callee +45:13 elementPointer -> @elementPointer
+  callee +47:3 storeSlot -> @emit_arrays$.storeSlot
+  callee +47:42 valueSlotAccess -> @valueSlotAccess
 function emitCArrayAssignment(emitter: Emitter, expr: Node, elem: i32, slot: string): string -> @emitCArrayAssignment
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via Emitter.llvm

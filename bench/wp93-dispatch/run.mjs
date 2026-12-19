@@ -4,6 +4,7 @@
 // members; and WP28 §7.4's two programs, re-run at the same commit.
 //
 //   npm run build && node bench/wp93-dispatch/run.mjs [--rounds N] [--calls N] [--compiler <nish>] [--base <nish>]
+//   npm run build && node bench/wp93-dispatch/run.mjs --signals [--rounds N] [--propagations N] [--compiler <nish>]
 //     --rounds N     timed rounds (default 7), each binary once per round, the
 //                    order turning round by round; the best and the median
 //                    are reported
@@ -12,6 +13,20 @@
 //     --base         the compiler to compare it with (default the seed,
 //                    build/seed/bin/nish, whose dispatcher is a `switch` at
 //                    every K)
+//     --signals      WP93 S5 instead: the signals graph below, and §7.4
+//     --propagations N   with --signals, propagations a run (default 100,000)
+//
+// --signals (WP93 S5) times propagation through a graph of 1,000 derivations
+// (gen.mjs `signalsProgram`) in three forms: context (a node holds its input
+// and a `Derive<C, T>` reference, S1), closure (a node holds an arrow over
+// its input, S4) and switch (a node holds its input and a kind, and
+// `propagate` is a hand-written `switch` calling the same members by name:
+// the floor). Each form is built twice byte for byte for the A-vs-A band, and
+// runs under bench/union-result/peak.c for its peak resident set; a run also
+// prints the arena bytes one propagation took (Arena.used(), 0 when nothing
+// is allocated per closure call) and the bytes building the graph took. The
+// per-derivation figures are set against WP28 §7.4's known and opaque call,
+// re-run in the same rounds.
 //
 // The sides, each built with `scripts/build.sh … --profile speed`:
 //   base     the base compiler's output as it is: a `switch` on the tag with a
@@ -49,7 +64,7 @@ import path from "node:path"
 
 import { resolveSeed } from "../../tests/self/seed.js"
 import { compileArgv, compilerFrom } from "../compiler.mjs"
-import { s74Program, streamProgram } from "./gen.mjs"
+import { s74Program, signalsProgram, streamProgram } from "./gen.mjs"
 
 const root = path.resolve(import.meta.dirname, "..", "..")
 const outDir = path.join(root, "build", "bench", "wp93-dispatch")
@@ -63,20 +78,26 @@ const fail = (msg) => {
 let rounds = 7
 let calls = 100000000
 let baseSpec = path.join(root, "build", "seed", "bin", "nish")
+let signals = false
+let propagations = 100000
 const argv = nishc.rest
 for (let i = 2; i < argv.length; i++) {
   if (argv[i] === "--rounds") {
     rounds = Number(argv[++i])
   } else if (argv[i] === "--calls") {
     calls = Number(argv[++i])
+  } else if (argv[i] === "--signals") {
+    signals = true
+  } else if (argv[i] === "--propagations") {
+    propagations = Number(argv[++i])
   } else if (argv[i] === "--base" && argv[i + 1] !== undefined) {
     baseSpec = path.resolve(argv[++i])
   } else {
     fail(`unknown option ${argv[i]}`)
   }
 }
-if (!(rounds >= 2 && calls >= 1 && calls < 2 ** 31)) {
-  fail("--rounds needs at least 2 and --calls 1 to 2^31-1")
+if (!(rounds >= 2 && calls >= 1 && calls < 2 ** 31 && propagations >= 1 && propagations * 1000 < 2 ** 31)) {
+  fail("--rounds needs at least 2, --calls 1 to 2^31-1 and --propagations 1 to 2,147,483")
 }
 
 const baseSeed = resolveSeed(baseSpec)
@@ -270,7 +291,14 @@ const sides = []
 const add = (name, bin, group) => sides.push({ name, bin, group })
 
 console.log("building…")
-for (const k of KS) {
+const SIGNAL_FORMS = ["context", "closure", "switch"]
+const KS_RUN = signals ? [] : KS
+for (const form of SIGNAL_FORMS.filter(() => signals)) {
+  const ll = compile(`sig.${form}`, signalsProgram(form))
+  add(`sig.${form}`, link(`sig.${form}`, ll), "signals")
+  add(`sig.${form}copy`, link(`sig.${form}copy`, ll), "signals")
+}
+for (const k of KS_RUN) {
   const ll = compile(`k${k}`, streamProgram(k))
   const baseLl = compile(`k${k}.base`, streamProgram(k), basec)
   if (k > 8 && !TABLE.test(ll)) {
@@ -289,7 +317,7 @@ for (const k of KS) {
     add("base16copy", link("base16copy", baseLl), "stream")
   }
 }
-{
+if (!signals) {
   const ll = compile("direct", streamProgram(1, true))
   add("direct", link("direct", ll), "stream")
   add("directcopy", link("directcopy", ll), "stream")
@@ -303,14 +331,42 @@ for (const shape of ["serial", "array"]) {
   add(`${shape}.indirect`, link(`${shape}.indirect`, ind.ll, ind.c), shape)
 }
 
-/** One run: its answer and the ms its loop took. */
-const runOnce = (bin, args) => {
-  const r = spawnSync(bin, args, { encoding: "utf8", timeout: 600000 })
-  const m = /^(-?\d+) (\d+)$/.exec(r.stdout.trim())
-  if (r.status !== 0 || m === null) {
+const peakBin = path.join(outDir, "peak")
+if (signals) {
+  const r = spawnSync(
+    process.env.CC ?? "cc",
+    ["-O2", path.join(root, "bench", "union-result", "peak.c"), "-o", peakBin],
+    {
+      encoding: "utf8",
+      timeout: 120000,
+    }
+  )
+  if (r.status !== 0) {
+    fail(`building peak.c failed (exit ${r.status})\n${r.stderr}`)
+  }
+}
+
+/**
+ * One run: its answer and the ms its loop took; under `peak` (a signals
+ * run), also the KiB of its peak resident set, the arena bytes one more
+ * propagation took and the bytes building its graph took.
+ */
+const runOnce = (bin, args, underPeak = false) => {
+  const r = underPeak
+    ? spawnSync(peakBin, [bin, ...args], { encoding: "utf8", timeout: 600000 })
+    : spawnSync(bin, args, { encoding: "utf8", timeout: 600000 })
+  const m = /^(-?\d+) (\d+)(?: (\d+) (\d+))?$/.exec(r.stdout.trim())
+  const kib = /^peak (\d+)$/m.exec(r.stderr)
+  if (r.status !== 0 || m === null || (underPeak && (kib === null || m[3] === undefined))) {
     fail(`${bin} ${args.join(" ")} exited ${r.status} printing ${JSON.stringify(r.stdout)}${r.stderr}`)
   }
-  return { answer: m[1], ms: Number(m[2]) / 1e6 }
+  return {
+    answer: m[1],
+    ms: Number(m[2]) / 1e6,
+    kib: kib === null ? null : Number(kib[1]),
+    moved: m[3] === undefined ? null : Number(m[3]),
+    built: m[4] === undefined ? null : Number(m[4]),
+  }
 }
 
 // Every (side, stream) pair is one job; a round runs each job once, the order
@@ -326,18 +382,37 @@ for (const s of sides) {
         args: [String(kind), String(calls)],
       })
     })
+  } else if (s.group === "signals") {
+    jobs.push({
+      side: s.name,
+      stream: s.group,
+      bin: s.bin,
+      args: [String(propagations)],
+      peak: true,
+    })
   } else {
     jobs.push({ side: s.name, stream: s.group, bin: s.bin, args: [] })
   }
 }
 const times = new Map(jobs.map((j) => [`${j.side}/${j.stream}`, []]))
 const answers = new Map()
+const kibs = new Map(jobs.map((j) => [`${j.side}/${j.stream}`, []]))
+const bytes = new Map()
 for (let r = 0; r < rounds; r++) {
   for (let i = 0; i < jobs.length; i++) {
     const j = jobs[(i + r * 7) % jobs.length]
-    const { answer, ms } = runOnce(j.bin, j.args)
-    times.get(`${j.side}/${j.stream}`).push(ms)
-    answers.set(`${j.side}/${j.stream}`, answer)
+    const key = `${j.side}/${j.stream}`
+    const { answer, ms, kib, moved, built } = runOnce(j.bin, j.args, j.peak === true)
+    times.get(key).push(ms)
+    answers.set(key, answer)
+    if (kib !== null) {
+      kibs.get(key).push(kib)
+      const seen = bytes.get(key)
+      if (seen !== undefined && (seen.moved !== moved || seen.built !== built)) {
+        fail(`${key} allocated differently from one round to the next`)
+      }
+      bytes.set(key, { moved, built })
+    }
   }
   console.log(`round ${r + 1}/${rounds} done`)
 }
@@ -357,7 +432,7 @@ const same = (keys) => {
     fail(`${keys.join(", ")} printed different answers: ${[...seen].join(", ")}`)
   }
 }
-for (const stream of STREAMS) {
+for (const stream of STREAMS.filter(() => !signals)) {
   for (const k of KS) {
     same([`base${k}/${stream}`, `ship${k}/${stream}`, `shipat${k}/${stream}`, `ind${k}/${stream}`])
   }
@@ -377,10 +452,10 @@ const ns = (key) => ((best(key) * 1e6) / calls).toFixed(3)
 const x = (a, b) => (best(a) / best(b)).toFixed(3)
 
 console.log(
-  `\nCPU ${cpu}, ${os.cpus().length} threads; bench at ${commit}; best and median of ${rounds} interleaved rounds; ${calls} calls a run; base ${baseVersion}`
+  `\nCPU ${cpu}, ${os.cpus().length} threads; bench at ${commit}; best and median of ${rounds} interleaved rounds; ${signals ? `${propagations} propagations` : `${calls} calls`} a run; base ${baseVersion}`
 )
 let band = 0
-for (const stream of STREAMS) {
+for (const stream of STREAMS.filter(() => !signals)) {
   const pairBand = Math.max(
     Math.abs(best(`base16copy/${stream}`) / best(`base16/${stream}`) - 1),
     Math.abs(best(`directcopy/${stream}`) / best(`direct/${stream}`) - 1)
@@ -405,6 +480,46 @@ for (const stream of STREAMS) {
   )
   console.log(
     `| direct | ${ns(`direct/${stream}`)} | | | | | | | | | ${median(`direct/${stream}`).toFixed(1)} | | | | |`
+  )
+}
+if (signals) {
+  const keys = SIGNAL_FORMS.flatMap((f) => [`sig.${f}/signals`, `sig.${f}copy/signals`])
+  same(keys)
+  const derivations = propagations * 1000
+  const nsd = (key) => ((best(key) * 1e6) / derivations).toFixed(3)
+  const s74 = (shape, side) =>
+    (best(`${shape}.${side}/${shape}`) * 1e6) / (shape === "serial" ? 400000000 : 409600000)
+  const knownNs = s74("serial", "known")
+  const opaqueNs = s74("serial", "indirect")
+  const medianOf = (v) => {
+    const w = [...v].sort((a, b) => a - b)
+    return w.length % 2 === 1 ? w[(w.length - 1) / 2] : (w[w.length / 2 - 1] + w[w.length / 2]) / 2
+  }
+  let sigBand = 0
+  let rssBand = 0
+  for (const f of SIGNAL_FORMS) {
+    sigBand = Math.max(sigBand, Math.abs(best(`sig.${f}copy/signals`) / best(`sig.${f}/signals`) - 1))
+    const a = medianOf(kibs.get(`sig.${f}/signals`))
+    rssBand = Math.max(rssBand, Math.abs(medianOf(kibs.get(`sig.${f}copy/signals`)) / a - 1))
+  }
+  band = Math.max(band, sigBand)
+  console.log(
+    `\n## Signals: ${propagations} propagations through 1,000 derivations (A-vs-A ${(sigBand * 100).toFixed(1)}% time, ${(rssBand * 100).toFixed(1)}% peak resident)`
+  )
+  console.log(
+    "| form | ns/derivation | median ms | spread | vs switch | vs §7.4 known call | vs §7.4 opaque call | peak resident KiB (median) | arena bytes a propagation | arena bytes building |"
+  )
+  console.log("| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |")
+  for (const f of SIGNAL_FORMS) {
+    const key = `sig.${f}/signals`
+    const perD = (best(key) * 1e6) / derivations
+    const b = bytes.get(key)
+    console.log(
+      `| ${f} | ${nsd(key)} | ${median(key).toFixed(1)} | ${(spread(key) * 100).toFixed(1)}% | ${x(key, "sig.switch/signals")} | ${(perD / knownNs).toFixed(3)} | ${(perD / opaqueNs).toFixed(3)} | ${medianOf(kibs.get(key))} | ${b.moved} | ${b.built} |`
+    )
+  }
+  console.log(
+    `\n§7.4 serial: known call ${knownNs.toFixed(3)} ns, opaque call ${opaqueNs.toFixed(3)} ns (best of ${rounds})`
   )
 }
 console.log("\n## WP28 §7.4, re-run")

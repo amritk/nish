@@ -1,0 +1,10 @@
+PASS  dog: decodes
+PASS  dog: the discriminator picks the variant by the schema's name
+PASS  kitty: decodes
+PASS  kitty: the mapping's name picks the variant
+PASS  bird: a tag no variant names is refused
+PASS  Cat: a schema the mapping renamed is refused by its old name
+PASS  allOf: decodes
+PASS  allOf: one class holds every branch's fields
+PASS  allOf: a field one branch requires is required
+schema_discriminator: 9 passed, 0 failed, 0 skipped

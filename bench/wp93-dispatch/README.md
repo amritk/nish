@@ -15,8 +15,18 @@ monomorphic, periodic (1,024 draws), aperiodic (2^20 draws) and a signals
 graph's propagation order. It also times a set of one against a direct call
 and re-runs WP28 §7.4's serial and array programs.
 
+`--signals` (WP93 S5) times something else: propagation through a graph of
+1,000 derivations over eight members, written three ways — context form
+(`Derive<C, T>` references, S1), closure form (capturing arrows, S4) and a
+hand-written `switch` calling each member by name (the floor) — each against
+a copy of itself for the A-vs-A band, with each run's peak resident set
+(`bench/union-result/peak.c`) and the `Arena` bytes a propagation and the
+build take. It prints the same §7.4 re-run beside it, so every side is timed
+at one commit.
+
 ```sh
 npm run build && node bench/wp93-dispatch/run.mjs [--rounds N] [--calls N] [--compiler <nish>] [--base <nish>]
+node bench/wp93-dispatch/run.mjs --signals [--rounds N] [--propagations N]
 ```
 
 `--base` defaults to the seed (`build/seed/bin/nish`), so a before/after
