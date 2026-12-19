@@ -63351,4 +63351,249 @@ if (!only || "net_read_split".includes(only)) {
   }
 }
 
+// Fastest S7 (#3442): the tokenizer's string probe classifies sixteen bytes at
+// once, so a stop byte (an escape, a control byte, a high byte, a quote) at
+// lane 15, lane 16 or past the window's end must land where the scalar kernel
+// put it. The program walks every such placement in four shapes (an array
+// element, a bare string, a window cut before the closing quote with a quote
+// past it, an unaligned key) and Node holds each line against JSON.parse, or,
+// for a document JSON.parse refuses, against the first bad byte of the string.
+if (!only || "json_tok_lanes".includes(only)) {
+  if (!HAS_CLANG) {
+    skip("skipped: json_tok_lanes: no clang, so there is no native tokenizer to hold against JSON.parse")
+  } else {
+    const dir = path.join(buildDir, "json_tok_lanes")
+    fs.rmSync(dir, { recursive: true, force: true })
+    fs.mkdirSync(dir, { recursive: true })
+    const src = path.join(dir, "main.ts")
+    const exe = path.join(dir, "app")
+    const rel = (p) => path.relative(dir, p).split(path.sep).join("/")
+    const tok = rel(path.join(root, "std", "json-tokenizer"))
+    const common = rel(path.join(linkDir, "std_json_tokenizer", "common"))
+    const program = [
+    "// Strings whose stop byte sits at every lane around the tokenizer's 16-byte",
+    "// probe: one line per document, the hex of its bytes, the window's length,",
+    "// then the token words `jtWord` gives with `hex`, and the verdict.",
+    "import { JSON_TOK_END, JsonLimits, JsonTokenizer } from \"${tok}\";",
+    "import { jtCodeName, jtHex, jtWord } from \"${common}\";",
+    "",
+    "/**",
+    " * Appends one special to `out`: 0 `\\\"`, 1 `\\\\`, 2 `\\n`, 3 `\\u00e9`, 4 to 6 a",
+    " * well-formed sequence of two, three and four bytes, 7 a control byte, 8 the",
+    " * byte 0xff, 9 a quote.",
+    " */",
+    "const putSpecial = (out: u8[], sp: i32): void => {",
+    "  if (sp === 0) {",
+    "    out.push(0x5c);",
+    "    out.push(0x22);",
+    "  } else if (sp === 1) {",
+    "    out.push(0x5c);",
+    "    out.push(0x5c);",
+    "  } else if (sp === 2) {",
+    "    out.push(0x5c);",
+    "    out.push(0x6e);",
+    "  } else if (sp === 3) {",
+    "    out.push(0x5c);",
+    "    out.push(0x75);",
+    "    out.push(0x30);",
+    "    out.push(0x30);",
+    "    out.push(0x65);",
+    "    out.push(0x39);",
+    "  } else if (sp === 4) {",
+    "    out.push(0xc3);",
+    "    out.push(0xa9);",
+    "  } else if (sp === 5) {",
+    "    out.push(0xe2);",
+    "    out.push(0x82);",
+    "    out.push(0xac);",
+    "  } else if (sp === 6) {",
+    "    out.push(0xf0);",
+    "    out.push(0x9f);",
+    "    out.push(0x98);",
+    "    out.push(0x80);",
+    "  } else if (sp === 7) {",
+    "    out.push(0x01);",
+    "  } else if (sp === 8) {",
+    "    out.push(0xff);",
+    "  } else {",
+    "    out.push(0x22);",
+    "  }",
+    "};",
+    "",
+    "/** Prints one line for `doc` read through a window of its first `end` bytes. */",
+    "const emit = (doc: u8[], end: i32, scratch: u8[]): void => {",
+    "  const t = new JsonTokenizer(doc, 0, end, new JsonLimits());",
+    "  const words: string[] = [];",
+    "  let steps: i32 = 0;",
+    "  let k: i32 = t.next();",
+    "  while (k > 0 && steps <= end + 2) {",
+    "    words.push(jtWord(t, k, scratch, true));",
+    "    steps += 1;",
+    "    k = t.next();",
+    "  }",
+    "  words.push(k === JSON_TOK_END ? \"END\" : `${jtCodeName(k)}@${t.errorAt}`);",
+    "  console.log(`${jtHex(doc, toI32(doc.length))} ${end} ${words.join(\" \")}`);",
+    "};",
+    "",
+    "export function main(): i32 {",
+    "  const scratch = new Array<u8>(256);",
+    "  let lines: i32 = 0;",
+    "  for (let shape: i32 = 0; shape < 4; shape += 1) {",
+    "    for (let len: i32 = 0; len <= 36; len += 1) {",
+    "      for (let at: i32 = 0; at <= len; at += 1) {",
+    "        for (let s: i32 = 0; s < 10; s += 1) {",
+    "          const doc: u8[] = [];",
+    "          // 0: an array element after a blank; 1: the whole document; 2: the",
+    "          // document cut short before its closing quote, with a quote past the",
+    "          // window; 3: a key, unaligned by three blanks.",
+    "          if (shape === 0) {",
+    "            doc.push(0x5b);",
+    "            doc.push(0x20);",
+    "          } else if (shape === 3) {",
+    "            doc.push(0x7b);",
+    "            doc.push(0x20);",
+    "            doc.push(0x20);",
+    "            doc.push(0x20);",
+    "          }",
+    "          doc.push(0x22);",
+    "          for (let j: i32 = 0; j < at; j += 1) {",
+    "            doc.push(0x61);",
+    "          }",
+    "          putSpecial(doc, s);",
+    "          for (let j: i32 = at; j < len; j += 1) {",
+    "            doc.push(0x62);",
+    "          }",
+    "          let end: i32 = toI32(doc.length);",
+    "          if (shape === 2) {",
+    "            end = toI32(doc.length);",
+    "            for (let j: i32 = 0; j < (len % 3 === 0 ? 20 : len % 8); j += 1) {",
+    "              doc.push(0x63);",
+    "            }",
+    "            doc.push(0x22);",
+    "          } else {",
+    "            doc.push(0x22);",
+    "            if (shape === 0) {",
+    "              doc.push(0x2c);",
+    "              doc.push(0x22);",
+    "              doc.push(0x7a);",
+    "              doc.push(0x22);",
+    "              doc.push(0x5d);",
+    "            } else if (shape === 3) {",
+    "              doc.push(0x3a);",
+    "              doc.push(0x30);",
+    "              doc.push(0x7d);",
+    "            }",
+    "            end = toI32(doc.length);",
+    "          }",
+    "          emit(doc, end, scratch);",
+    "          lines += 1;",
+    "        }",
+    "      }",
+    "    }",
+    "  }",
+    "  console.log(`lines ${lines}`);",
+    "  return 0;",
+    "}"
+    ]
+    fs.writeFileSync(src, `${program.map((l) => l.replace("${tok}", tok).replace("${common}", common)).join("\n")}\n`)
+    const built = spawnNish([src, "--allow-panics", "-o", dir + path.sep, "--link", exe], {
+      cwd: root,
+      encoding: "utf8",
+      timeout: 300000,
+    })
+    const ran =
+      built.status === 0
+        ? spawnSync(exe, [], { encoding: "utf8", maxBuffer: 64 * 1024 * 1024, ...NATIVE_RUN_LIMIT })
+        : built
+    check("json_tok_lanes: the lane program builds and runs", ran.status === 0, shown(ran))
+    const out = ran.status === 0 ? ran.stdout.trimEnd().split("\n") : []
+    check("json_tok_lanes: the program wrote all 28120 lines", out.at(-1) === "lines 28120" && out.length === 28121, out.at(-1))
+    const bits = (x) => {
+      const view = new DataView(new ArrayBuffer(8))
+      view.setFloat64(0, x)
+      return String(view.getBigInt64(0))
+    }
+    const hex = (s) => Buffer.from(s, "utf8").toString("hex")
+    const walk = (v, words) => {
+      if (Array.isArray(v)) {
+        words.push("[")
+        for (const e of v) {
+          walk(e, words)
+        }
+        words.push("]")
+      } else if (v === null) {
+        words.push("z")
+      } else if (typeof v === "object") {
+        words.push("{")
+        for (const k of Object.keys(v)) {
+          words.push(`k:${hex(k)}`)
+          walk(v[k], words)
+        }
+        words.push("}")
+      } else if (typeof v === "string") {
+        words.push(`s:${hex(v)}`)
+      } else if (typeof v === "number") {
+        words.push(`n:${bits(v)}`)
+      } else {
+        words.push(v ? "t" : "f")
+      }
+      return words
+    }
+    const fatal = new TextDecoder("utf-8", { fatal: true })
+    // The whole line for a document JSON.parse takes; otherwise the verdict the
+    // string's first bad byte gives, or null where the string closes early and
+    // only some refusal is owed (the bare quote).
+    const expected = (window) => {
+      try {
+        return `${walk(JSON.parse(fatal.decode(window)), []).join(" ")} END`
+      } catch {}
+      let p = window.indexOf(0x22) + 1
+      while (p < window.length) {
+        const b = window[p]
+        if (b === 0x22) {
+          return null
+        }
+        if (b === 0x5c) {
+          p += window[p + 1] === 0x75 ? 6 : 2
+        } else if (b < 0x20) {
+          return `CONTROL@${p}`
+        } else if (b >= 0x80) {
+          const n = b >= 0xf0 ? 4 : b >= 0xe0 ? 3 : 2
+          try {
+            fatal.decode(window.subarray(p, p + n))
+          } catch {
+            return `UTF8@${p}`
+          }
+          p += n
+        } else {
+          p += 1
+        }
+      }
+      return `TRUNCATED@${window.length}`
+    }
+    let wrong = 0
+    let first = ""
+    let refused = 0
+    for (const line of out.slice(0, -1)) {
+      const [docHex, endText, ...words] = line.split(" ")
+      const want = expected(Buffer.from(docHex, "hex").subarray(0, Number(endText)))
+      const got = words.join(" ")
+      const verdict = words.at(-1)
+      const ok = want === null ? verdict !== "END" : want.endsWith(" END") ? got === want : verdict === want
+      if (want === null || !want.endsWith(" END")) {
+        refused += 1
+      }
+      if (!ok) {
+        wrong += 1
+        first ||= `${line} (want ${want ?? "a refusal"})`
+      }
+    }
+    check(
+      "json_tok_lanes: every stop byte at every lane around the 16-byte probe tokenizes as JSON.parse reads it, and each refusal names the first bad byte",
+      out.length === 28121 && wrong === 0 && refused > 10000,
+      `${wrong} wrong, ${refused} refused; first: ${first}`
+    )
+  }
+}
+
 summarise()
