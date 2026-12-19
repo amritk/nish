@@ -114,8 +114,8 @@ and naming one where a value is expected is an error:
   every parameter;
 - a **method**, `c.step`, which needs its object (`NL2732`);
 - an **arrow that reads a variable of the code around it** where it cannot
-  carry that variable: in a **generic** function, as an **`async`** arrow or
-  at module level (`NL2731`). In the body of any other function the arrow
+  carry that variable: in a **generic** function, in a **method of a generic
+  class**, as an **`async`** arrow or at module level (`NL2731`). In the body of any other function the arrow
   carries what it reads
   ([An arrow that captures](functions.md#an-arrow-that-captures)).
 

@@ -35,10 +35,12 @@ export const main = (): i32 => {
 - **Annotate every parameter and the return type.** A function's signature
   is never inferred from its body.
 - **Named functions live at the top level.** A `function` declared inside
-  another one is refused, and so is an arrow kept in a local that reads a
-  variable of the function around it. An arrow that captures nothing is a
-  [function reference](function-references.md#an-arrow-as-a-reference) and
-  may be kept in a `const` or a `let`.
+  another one is refused. An arrow may be kept in a `const` or a `let`
+  instead: one that captures nothing is a
+  [function reference](function-references.md#an-arrow-as-a-reference), and
+  one that reads `const` locals or parameters of the function around it is a
+  closure that carries a copy of them ([An arrow that
+  captures](#an-arrow-that-captures)).
 - **Order does not matter.** A top-level function is in scope for the whole
   file, so two functions may call each other whichever is written first.
 - **A call passes every argument it has no default for**, each of exactly
@@ -319,7 +321,9 @@ An arrow written in the body of a function may also be **kept**: stored in a
 [function reference](function-references.md) type. When it reads `const`
 locals or parameters of the function around it, the reference carries a copy
 of each, taken when the arrow is made, inline beside the function it names.
-Making and storing it allocates nothing:
+No environment is allocated: making one, keeping it in a local, an array or a
+field, returning it and calling it allocate nothing beyond what the array, the
+object or a `Map` holding it allocates as usual:
 
 <!-- nish:ok -->
 ```ts
@@ -357,3 +361,8 @@ The copy decides the rules:
 - It cannot be a task's argument (`NL2893`): `spawn` checks what a task may
   share by its argument's type, and a reference hides its captures. Hand the
   task the captured values, or an object that holds them.
+- A **task or a parallel body does not call one**: the captures it carries
+  may be memory the caller holds, so the call counts as a write the caller
+  can see, and `spawn` and the `parallel*` functions refuse it as they refuse
+  any shared write. Call the closure before the task, or hand the task what
+  the closure reads.

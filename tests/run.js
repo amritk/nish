@@ -64374,4 +64374,40 @@ if (!only || "playground".includes(only)) {
   }
 }
 
+// --- WP93 S4: a closure allocates nothing ---
+// `closure_no_alloc` makes closures, keeps them in a local, a stack array and
+// a stack object's field, returns them and calls them: its module calls no
+// runtime allocator, because a closure's captures live inline in its value.
+// A copy that also stores one in a `Map` must call one (the table), so the
+// pattern is shown to find an allocation where there is one.
+if (!only || "closure_no_alloc".includes(only)) {
+  const dir = path.join(buildDir, "closure_no_alloc.allocations")
+  fs.mkdirSync(dir, { recursive: true })
+  const source = fs.readFileSync(path.join(casesDir, "closure_no_alloc.ts"), "utf8")
+  const emit = (label, text) => {
+    const ts = path.join(dir, `${label}.ts`)
+    const ll = path.join(dir, `${label}.ll`)
+    fs.writeFileSync(ts, text)
+    const built = spawnNish([ts, "-o", ll], { cwd: root, encoding: "utf8", timeout: 120000 })
+    return built.status === 0 ? fs.readFileSync(ll, "utf8") : `failed: ${shown(built)}`
+  }
+  const allocations = (ir) => [...ir.matchAll(/call [^@\n]*@nish_alloc\w*/g)].map((m) => m[0])
+  const plain = emit("plain", source)
+  const kept = "  let total = 0;\n"
+  const mapped = emit(
+    "map",
+    source.replace(kept, `  const m = new Map<i32, Pick>();\n  m.set(0, near);\n  console.log(\`\${m.size}\`);\n${kept}`)
+  )
+  check(
+    "closure_no_alloc: making, keeping, returning and calling closures calls no allocator",
+    !plain.startsWith("failed") && plain.includes("$arrow") && allocations(plain).length === 0,
+    plain.startsWith("failed") ? plain.slice(0, 600) : allocations(plain).join("\n")
+  )
+  check(
+    "closure_no_alloc: the same program keeping a closure in a Map calls an allocator",
+    source.includes(kept) && !mapped.startsWith("failed") && allocations(mapped).length > 0,
+    mapped.slice(0, 600)
+  )
+}
+
 summarise()

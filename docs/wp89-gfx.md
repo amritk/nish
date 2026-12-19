@@ -292,8 +292,10 @@ module's loader does not export `main`, so the page calls `start` itself.
 fields of the `App` class and called from a loop written in Nish in
 `std/gfx/app.ts`. Their limits are the language's: each hook names a
 top-level function that is not generic (NL2725), not `async` (NL2727), not
-declared in C (NL2728), takes no rest parameter (NL2729), and whose arrow
-captures nothing or is a closure (NL2731); an
+declared in C (NL2728), takes no rest parameter (NL2729), and an arrow
+reads the code around it only where it can carry a copy of what it reads, as
+a closure (NL2731 at module level, in a generic function or a method of a
+generic class, and for an `async` arrow); an
 optional hook is a field typed `Hook | null`, which a class field may be but
 module storage may not (NL2686, `reject_fnref_storage_nullable`); a module
 constant may not hold a reference at all. An arrow bound to a local that captures
