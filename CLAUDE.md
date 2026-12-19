@@ -219,6 +219,11 @@ against the same check run at the base commit in the same container, never
 against `bench/instructions.json` alone: the container's counts drift from the
 committed baseline with no source change.
 
+A `std/` change that makes a counted bench program reach a module listed in
+`bench/instructions-exempt.txt` takes that line out and lowers `EXEMPT_LINES`
+in `tests/run.js` in the same PR: the `instruction-coverage` check fails on an
+exemption a counted program reaches.
+
 A public declaration of `std/` or `runtime/nish.d.ts` lands with a doc
 comment, a `@param` per parameter and a `@returns` for a non-`void` return:
 `node scripts/gen-reference.mjs --check` fails on any gap
