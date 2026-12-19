@@ -1,0 +1,1 @@
+schema: refused/tag-constrained-extra.json: #/properties/pet/oneOf/0: this branch's `k` does not hold just the tag `Cat` it is given; make it `const` that tag, or leave it unconstrained

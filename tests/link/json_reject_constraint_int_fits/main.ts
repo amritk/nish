@@ -1,4 +1,4 @@
-// NL2888: an `i32` bound is an integer an `i32` holds, and 3000000000 is past its maximum.
+// NL2896: an `i32` bound is an integer an `i32` holds, and 3000000000 is past its maximum.
 import { JsonWriter } from "nish/json";
 import { jsonEncode } from "nish/json-typed";
 

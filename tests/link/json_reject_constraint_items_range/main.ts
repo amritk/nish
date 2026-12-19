@@ -1,4 +1,4 @@
-// NL2889: a `minItems` above the `maxItems` leaves no array that passes.
+// NL2897: a `minItems` above the `maxItems` leaves no array that passes.
 import { JsonWriter } from "nish/json";
 import { jsonEncode } from "nish/json-typed";
 

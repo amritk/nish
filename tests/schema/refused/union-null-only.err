@@ -1,0 +1,1 @@
+schema: refused/union-null-only.json: #/properties/a/oneOf: every branch is `null`, so the union has no class to tag

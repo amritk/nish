@@ -88,6 +88,9 @@ const stopped = (stage, status, stderr, diagnostics = []) => ({
   diagnostics,
 })
 
+/** A path's last component: YoWASP's trees and the program's name want it bare. */
+const baseName = (path) => path.slice(path.lastIndexOf("/") + 1)
+
 /** A YoWASP tool's run: its output files, or the `Exit` it threw, as a status and text. */
 const runTool = async (tool, args, files) => {
   let stderr = ""
@@ -111,16 +114,25 @@ const runTool = async (tool, args, files) => {
 }
 
 /**
- * Make the playground's build.
+ * The time since `from`, in milliseconds: `performance` is a global in a page,
+ * a worker and Node alike.
+ *
+ * @param {number} from
+ */
+const since = (from) => performance.now() - from
+
+/**
+ * Make the playground's build without its run: a page builds in one worker and
+ * runs in another, so Stop can end a program without throwing away LLVM.
  *
  * @param {object} deps
  * @param {Uint8Array | WebAssembly.Module | string} deps.compiler `nish.wasm`: bytes, a module or a URL
  * @param {{ commands: Record<string, Function> }} deps.toolchain the `@yowasp/clang` module
  * @param {(path: string) => Promise<Uint8Array | null>} deps.asset a file of `dist/` by its relative path, or null
  * @param {(status: { totalLength: number, doneLength: number }) => void} [deps.fetchProgress] told as the toolchain downloads
- * @returns {Promise<(program: Program) => Promise<Result>>}
+ * @returns {Promise<(program: Program) => Promise<Built>>}
  */
-export const createPipeline = async ({ compiler, toolchain, asset, fetchProgress = () => undefined }) => {
+export const createBuilder = async ({ compiler, toolchain, asset, fetchProgress = () => undefined }) => {
   await handle({ id: "load", wasm: compiler })
   // A tool's first run fetches the toolchain (100 MB), and YoWASP's clang
   // drops the caller's fetchProgress on the way, printing its own; a run with
@@ -135,7 +147,6 @@ export const createPipeline = async ({ compiler, toolchain, asset, fetchProgress
   // YoWASP's file trees nest a directory as an object, so each input goes in
   // flat, under its own name, which build.mjs keeps distinct.
   const linkFiles = {}
-  const baseName = (path) => path.slice(path.lastIndexOf("/") + 1)
   for (const name of [...manifest.runtime, ...manifest.libs]) {
     const bytes = await asset(name)
     if (bytes === null) {
@@ -165,14 +176,17 @@ export const createPipeline = async ({ compiler, toolchain, asset, fetchProgress
    * @property {string[]} [flags] compiler flags in place of `PAGE_FLAGS`
    * @property {string[]} [argv] the running program's arguments, after its name
    *
-   * @typedef {object} Result
-   * @property {"check" | "compile" | "link" | "run"} stage the last step reached
-   * @property {number} status the compiler's, a tool's or the program's exit status
+   * @typedef {object} Built
+   * @property {"check" | "compile" | "link"} stage the last step reached
+   * @property {number} status the compiler's or a tool's exit status, 0 when linked
    * @property {string} stdout
    * @property {string} stderr
    * @property {object[]} diagnostics the compiler's, one object each
+   * @property {Uint8Array} [wasm] the linked module, when the link succeeded
+   * @property {{ compile: number, link: number }} [times] milliseconds: the check and clang, then wasm-ld
    */
-  return async ({ files, entry = "main.ts", flags = PAGE_FLAGS, argv = [] }) => {
+  return async ({ files, entry = "main.ts", flags = PAGE_FLAGS }) => {
+    const started = performance.now()
     const sources = await collectModules({ ...files }, read)
     const checked = await handle({
       id: "compile",
@@ -203,9 +217,11 @@ export const createPipeline = async ({ compiler, toolchain, asset, fetchProgress
       inputs[object] = compiled.files[object]
       objects.push(object)
     }
+    const compile = since(started)
 
     // clang's own wasm32-wasi link, spelled out: crt1 first, the program,
     // the runtime, then libc and the builtins libc's strtoll reaches.
+    const linking = performance.now()
     const linked = await runTool(
       toolchain.commands["wasm-ld"],
       ["-m", "wasm32", crt1, ...LINK_FLAGS, ...objects, ...runtime, ...libraries, "-o", "main.wasm"],
@@ -214,30 +230,74 @@ export const createPipeline = async ({ compiler, toolchain, asset, fetchProgress
     if (linked.status !== 0) {
       return stopped("link", linked.status, linked.stderr, diagnostics)
     }
-
-    const host = new WasiHost({ args: [baseName(entry).replace(/\.ts$/, ""), ...argv] })
-    const { instance } = await WebAssembly.instantiate(linked.files["main.wasm"], host.imports())
-    let status
-    try {
-      status = host.start(instance)
-    } catch (error) {
-      // A trap is the program's: a native build dies of a signal there.
-      return {
-        stage: "run",
-        status: 134,
-        stdout: host.stdoutText,
-        stderr: `${host.stderrText}${error?.message ?? error}\n`,
-        diagnostics,
-      }
-    }
-    // `proc_exit` takes any i32, and a process's status is its low 8 bits:
-    // a program whose main returns -1 exits 255, as its native build does.
     return {
-      stage: "run",
-      status: status & 0xff,
-      stdout: host.stdoutText,
-      stderr: host.stderrText,
+      stage: "link",
+      status: 0,
+      stdout: "",
+      stderr: "",
       diagnostics,
+      wasm: linked.files["main.wasm"],
+      times: { compile, link: since(linking) },
     }
+  }
+}
+
+/**
+ * Run a linked module under `web/wasi.mjs` and answer how it ended.
+ *
+ * @param {Uint8Array | WebAssembly.Module} wasm the module `createBuilder` linked
+ * @param {object} [options]
+ * @param {string} [options.entry] the entry module's path: the program's name is its base name
+ * @param {string[]} [options.argv] the program's arguments, after its name
+ * @param {(text: string) => void} [options.stdout] told each piece of stdout as it is written
+ * @param {(text: string) => void} [options.stderr] told each piece of stderr as it is written
+ * @param {(room: number) => Uint8Array} [options.stdin] at most `room` bytes of input, empty at its end
+ * @returns {Promise<{ stage: "run", status: number, stdout: string, stderr: string }>} the
+ *   exit status, and the text of each stream that has no callback: a stream given a
+ *   callback answers `""`, save that a trap's message is added to `stderr` either way
+ */
+export const runModule = async (wasm, { entry = "main.ts", argv = [], stdout, stderr, stdin } = {}) => {
+  const host = new WasiHost({ args: [baseName(entry).replace(/\.ts$/, ""), ...argv], stdout, stderr, stdin })
+  const module = wasm instanceof WebAssembly.Module ? wasm : await WebAssembly.compile(wasm)
+  const instance = await WebAssembly.instantiate(module, host.imports())
+  let status
+  try {
+    status = host.start(instance)
+  } catch (error) {
+    // A trap is the program's: a native build dies of a signal there.
+    const message = `${error?.message ?? error}\n`
+    if (stderr) {
+      stderr(message)
+    }
+    return { stage: "run", status: 134, stdout: host.stdoutText, stderr: `${host.stderrText}${message}` }
+  }
+  // `proc_exit` takes any i32, and a process's status is its low 8 bits:
+  // a program whose main returns -1 exits 255, as its native build does.
+  return { stage: "run", status: status & 0xff, stdout: host.stdoutText, stderr: host.stderrText }
+}
+
+/**
+ * Make the playground's build and run as one function, as Node's checks use it.
+ *
+ * @param {Parameters<typeof createBuilder>[0]} deps
+ * @returns {Promise<(program: Program) => Promise<Result>>}
+ */
+export const createPipeline = async (deps) => {
+  const build = await createBuilder(deps)
+  /**
+   * @typedef {object} Result
+   * @property {"check" | "compile" | "link" | "run"} stage the last step reached
+   * @property {number} status the compiler's, a tool's or the program's exit status
+   * @property {string} stdout
+   * @property {string} stderr
+   * @property {object[]} diagnostics the compiler's, one object each
+   */
+  return async (program) => {
+    const built = await build(program)
+    if (built.wasm === undefined) {
+      return built
+    }
+    const ran = await runModule(built.wasm, { entry: program.entry, argv: program.argv })
+    return { ...ran, diagnostics: built.diagnostics }
   }
 }

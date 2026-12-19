@@ -326,8 +326,6 @@ export const builtinCapability = (name: string): i32 => {
     name === "readBytesSync" ||
     name === "readdirSync" ||
     name === "realpathSync" ||
-    name === "readdirSyncResult" ||
-    name === "realpathSyncResult" ||
     name === "isDirectorySync" ||
     name === "lstatOwnerModeSync" ||
     name === "isExecutableSync" ||
@@ -336,12 +334,7 @@ export const builtinCapability = (name: string): i32 => {
     name === "fileOpen" ||
     name === "fileReadAt" ||
     name === "fileSize" ||
-    name === "fileClose" ||
-    name === "fileOpenResult" ||
-    name === "fileReadAtResult" ||
-    name === "fileSizeResult" ||
-    name === "fileCloseResult" ||
-    name === "lstatOwnerModeSyncResult"
+    name === "fileClose"
   ) {
     return CAP_FS_READ
   }
@@ -354,11 +347,7 @@ export const builtinCapability = (name: string): i32 => {
     name === "renameSync" ||
     name === "unlinkSync" ||
     name === "createFileSync" ||
-    name === "mkdirSyncMode" ||
-    name === "renameSyncResult" ||
-    name === "unlinkSyncResult" ||
-    name === "mkdirSyncResult" ||
-    name === "mkdirSyncModeResult"
+    name === "mkdirSyncMode"
   ) {
     return CAP_FS_WRITE
   }
@@ -404,8 +393,7 @@ export const builtinCapability = (name: string): i32 => {
     name === "Date.now" ||
     name === "monotonicNanos" ||
     name === "wallClockNanos" ||
-    name === "statMtimeSync" ||
-    name === "statMtimeSyncResult"
+    name === "statMtimeSync"
   ) {
     return CAP_CLOCK
   }
@@ -439,7 +427,7 @@ export const windowsRefusal = (name: string): string => {
   if (name === "signalFd" || name === "readSignal") {
     return "POSIX signals"
   }
-  if (name === "lstatOwnerModeSync" || name === "lstatOwnerModeSyncResult" || name === "geteuid") {
+  if (name === "lstatOwnerModeSync" || name === "geteuid") {
     return "POSIX user ids and mode bits"
   }
   if (name === "spawnWithFds") {

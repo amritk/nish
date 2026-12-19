@@ -1,8 +1,13 @@
 # WP62: Nish classes from a JSON Schema, keeping everything the schema says
 
-**Status: S1 and S2 built.** S1 is the two typed JSON options (§5.0); S2 is
-`nish schema` for plain objects (`src/schema-emit.ts`, `src/schema-cli.ts`,
-`tests/schema/`, `tests/link/schema_decode`). S3 to S5 are design only. The stages are in
+**Status: S1, S2 and S3 built.** S1 is the two typed JSON options
+(§5.0); S2 is `nish schema` for plain objects (`src/schema-emit.ts`,
+`src/schema-cli.ts`, `tests/schema/`, `tests/link/schema_decode`). S3
+follows `$ref` and `$defs` within the document, OpenAPI `components.schemas`,
+maps, nullables, recursion, object defaults and `--omit`
+(`tests/link/schema_refs`), and writes tagged unions (a `const` tag or the
+OpenAPI `discriminator`) and the flat `allOf` merge (`tests/link/schema_unions`).
+S4 and S5 are design only. The stages are in
 §12 and on [its open-work issue](https://github.com/amritk/nish/issues/1860). S5 waits
 on the owner (§10). The plan that tracks the stages is
 [`.claude/plans/wp62-json-schema-classes.plan.md`](../.claude/plans/wp62-json-schema-classes.plan.md).
@@ -263,7 +268,7 @@ the generator translates nothing: WP61's "The decision" takes JSON Schema's keyw
 | --- | --- | --- |
 | `oneOf`/`anyOf` of objects, each with a `const` or a one-value `enum` on one shared property, the values distinct across branches (found structurally, as mjst does), or with OpenAPI's `discriminator.propertyName` | typed | a tagged union: a numeric `enum` with a member per tag, one class per variant with `readonly kind: Tag.X = Tag.X`, `tag: "<wire string>"`, and a `rename` when the property is not called `kind` (`docs/LANGUAGE.md:13675`). `discriminator.mapping` names each variant's tag. **An empty tag is refused**: `tag: ""` means "use the member's name" (`std/json-typed.ts:202` to `:204`), so a `const: ""` cannot be written as a tag. S3 |
 | `oneOf`/`anyOf` of `S` and `{type: "null"}` | typed | `S' \| null` (§4.3). S3 |
-| `allOf` of a `$ref` and an object, or of objects whose properties do not overlap | typed | one class with the properties of each branch, branch by branch, in order. **This flat merge is WP62's own rule.** `required` is the union of the branches' lists. Class-level keywords (`additionalProperties`, `title`, `description`) are taken from the branch that is not a `$ref`. If two branches both set the same class-level keyword, the merge is refused. If the branch that is not a `$ref` sets `additionalProperties: false` and the merge brings in properties from another branch, the merge is refused too, with a diagnostic naming that branch's pointer: under the schema, that branch refuses the other branches' keys, so no instance with them is valid, and the merged class would accept them. The `$ref`'s class is copied into the merged class, not extended: a class with options cannot be extended (`json_reject_options_subclass`). S3 |
+| `allOf` of a `$ref` and an object, or of objects whose properties do not overlap | typed | one class with the properties of each branch, branch by branch, in order. **This flat merge is WP62's own rule.** `required` is the union of the branches' lists. Class-level keywords (`additionalProperties`, `title`, `description`) are taken from the branch that is not a `$ref`. If two branches both set the same class-level keyword, the merge is refused. If the branch that is not a `$ref` sets `additionalProperties: false` and the merge brings in properties from another branch, the merge is refused too, with a diagnostic naming that branch's pointer: under the schema, that branch refuses the other branches' keys, so no instance with them is valid, and the merged class would accept them. A `$ref` branch keeps its own `additionalProperties: false`: the merged class refuses unknown keys, and a `$ref` target whose `additionalProperties` is a schema is refused, since a class with a map of the rest has no typed-JSON form. The `$ref`'s class is copied into the merged class, not extended: a class with options cannot be extended (`json_reject_options_subclass`). S3 |
 | `allOf` beyond that | refused | overlapping or conflicting branches |
 | `oneOf`/`anyOf` without a tag ("untagged") | refused | it would need trial decoding, a second walk. A union whose branches differ by JSON type (a string or an object, as `package.json`'s `exports`) needs no trial — the first token decides — but the decoder has no field kind for it (§10 question 5) |
 | `not`, `if`/`then`/`else` | refused | no place in a class |
@@ -278,7 +283,7 @@ OpenAPI 3.1's Schema Object is draft 2020-12 plus these:
 | `externalDocs` | kept | `@see <url> <description>`. S2 |
 | `example` (singular, deprecated in 3.1) | kept | one `@example`, as `examples`. S2 |
 | `xml` | kept | a `@xml` tag holding the object as compact JSON, so the reverse generator can restore it; nothing in Nish reads XML. S2 |
-| `nullable: true` (OpenAPI 3.0) | typed | folded by the normalising pass into `type: [T, "null"]` (or a `oneOf` with `null` beside a `$ref`), then mapped as §4.3. The rest of a 3.0 document is not read. S3 |
+| `nullable: true` (OpenAPI 3.0) | typed | folded by the normalising pass into `type: [T, "null"]` (or a `oneOf` with `null` beside a `$ref`), then mapped as §4.3. Beside `allOf`, `oneOf` or `anyOf` it makes the merged class or the union `| null`, and it may sit on a `$defs` entry its own fields reach (a recursive nullable). Beside a `$ref`, and at the root (a class, never `null`), it is refused; a `nullable` that is not a boolean is refused. The rest of a 3.0 document is not read. S3 |
 
 The rest of an OpenAPI document — paths, operations, parameters, security —
 is not read. This package generates types, not a server (WP43's router) or a
@@ -1000,8 +1005,9 @@ The schema is a file the developer chose, read at build time; the generated
 module is source the compiler checks like any other. The generator still
 bounds what it reads: the schema is parsed with `JsonLimits` (depth, string
 and number lengths), `$ref` resolution keeps a visiting set so a cycle of
-references is a refusal, not a loop, and a class count limit stops a schema
-that would expand without end. The escaping of §9.3 keeps schema text inside
+references is a refusal, not a loop, and a class count limit (1000,
+`SCHEMA_MAX_CLASSES` in `src/schema-emit.ts`) stops a schema that would
+expand without end. The escaping of §9.3 keeps schema text inside
 the comments and literals it is written into. The decoder the classes get is
 `jsonDecode`'s, whose record is `docs/security/json.md`; a `pattern` it checks
 is WP61's, bounded there. The generator reads no network, terminal or other

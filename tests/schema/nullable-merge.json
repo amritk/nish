@@ -1,0 +1,64 @@
+{
+  "title": "NullableMerge",
+  "type": "object",
+  "required": [
+    "s",
+    "o",
+    "f"
+  ],
+  "properties": {
+    "s": {
+      "nullable": true,
+      "allOf": [
+        {
+          "type": "object",
+          "properties": {
+            "a": {
+              "type": "string"
+            }
+          }
+        }
+      ]
+    },
+    "o": {
+      "nullable": true,
+      "anyOf": [
+        {
+          "type": "object",
+          "required": [
+            "kind"
+          ],
+          "properties": {
+            "kind": {
+              "const": "x"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "kind"
+          ],
+          "properties": {
+            "kind": {
+              "const": "y"
+            }
+          }
+        }
+      ]
+    },
+    "f": {
+      "nullable": false,
+      "allOf": [
+        {
+          "type": "object",
+          "properties": {
+            "b": {
+              "type": "string"
+            }
+          }
+        }
+      ]
+    }
+  }
+}

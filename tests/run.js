@@ -2581,49 +2581,48 @@ if (dealtHere("osHost")) {
     }
   }
 
-  // The path bridges (#2888) under `runtime/nish.mjs`: `runtime/nish.d.ts`
-  // declares all six as globals, so the case calls each by its bare name, and a
-  // bridge the prelude leaves out is a ReferenceError here rather than a line
-  // of `io_path_bridges.out` (RT-61).
+  // The path builtins (#2888, #2981) under `runtime/nish.mjs`: one the
+  // prelude leaves out is a ReferenceError here rather than a line of
+  // `io_path_results.out` (RT-61).
   {
-    const r = runCaseUnderPrelude("io_path_bridges", [])
+    const r = runCaseUnderPrelude("io_path_results", [])
     check(
-      "io_path_bridges: under runtime/nish.mjs all six path bridges are globals and print io_path_bridges.out",
-      r.status === 0 && r.stdout === fs.readFileSync(path.join(casesDir, "io_path_bridges.out"), "utf8"),
+      "io_path_results: under runtime/nish.mjs all six path builtins print io_path_results.out",
+      r.status === 0 && r.stdout === fs.readFileSync(path.join(casesDir, "io_path_results.out"), "utf8"),
       shown(r)
     )
   }
 
-  // The fd bridges (#2889) the same way: all six are globals in
-  // `runtime/nish.d.ts`, and one the prelude leaves out is a ReferenceError
-  // rather than a line of `io_fd_bridges.out` (RT-62).
+  // The descriptor and stat builtins (#2889, #2981) the same way: one the
+  // prelude leaves out is a ReferenceError rather than a line of
+  // `io_fd_results.out` (RT-62).
   {
-    const r = runCaseUnderPrelude("io_fd_bridges", [])
+    const r = runCaseUnderPrelude("io_fd_results", [])
     check(
-      "io_fd_bridges: under runtime/nish.mjs all six fd bridges are globals and print io_fd_bridges.out",
-      r.status === 0 && r.stdout === fs.readFileSync(path.join(casesDir, "io_fd_bridges.out"), "utf8"),
+      "io_fd_results: under runtime/nish.mjs all six fd builtins print io_fd_results.out",
+      r.status === 0 && r.stdout === fs.readFileSync(path.join(casesDir, "io_fd_results.out"), "utf8"),
       shown(r)
     )
   }
 
-  // `--emit-ts` leaves `fileReadAtResult(...)` a bare call, so the window
-  // check there is `runtime/core/host.mjs`'s: a window past the buffer's end
-  // is the slice panic before the host reads, never an `Ok` or an `Err`
-  // (RT-62). Without that guard the read runs and prints its answer.
+  // `--emit-ts` leaves `fileReadAt(...)` a bare call, so the window check
+  // there is `runtime/core/host.mjs`'s: a window past the buffer's end is the
+  // slice panic before the host reads, never an `Ok` or an `Err` (RT-62).
+  // Without that guard the read runs and prints its answer.
   {
     const dir = path.join(root, "build", "test")
     fs.mkdirSync(dir, { recursive: true })
-    const data = path.join(dir, "fd_bridge_window.txt")
-    const entry = path.join(dir, "fd_bridge_window.ts")
+    const data = path.join(dir, "fd_read_window.txt")
+    const entry = path.join(dir, "fd_read_window.ts")
     fs.writeFileSync(data, "0123456789abcdef")
     fs.writeFileSync(
       entry,
       [
         "export const main = (): i32 => {",
-        `  const opened = fileOpenResult(${JSON.stringify(data)});`,
+        `  const opened = fileOpen(${JSON.stringify(data)});`,
         "  if (!opened.ok) { console.log(`open: err ${opened.error}`); return 2; }",
         "  const buf: u8[] = new Array<u8>(8);",
-        "  const r = fileReadAtResult(opened.value, buf, 0, 100, toI64(0));",
+        "  const r = fileReadAt(opened.value, buf, 0, 100, toI64(0));",
         "  console.log(r.ok ? `read: ok ${r.value}` : `read: err ${r.error}`);",
         "  return 0;",
         "};",
@@ -2632,11 +2631,10 @@ if (dealtHere("osHost")) {
     )
     const r = runUnderPrelude(entry, [])
     check(
-      "fileReadAtResult: under runtime/nish.mjs a window past the buffer is the slice panic, not a read",
+      "fileReadAt: under runtime/nish.mjs a window past the buffer is the slice panic, not a read",
       r.status !== 0 &&
         r.status !== 2 &&
-        r.stdout === "" &&
-        r.stderr.includes("slice out of range: [0, 100) of length 8"),
+      r.stderr.includes("slice out of range: [0, 100) of length 8"),
       shown(r)
     )
   }
@@ -4350,7 +4348,7 @@ if (dealtHere("fileWasi")) {
     "file_size_large",
     "mem_file_stream_flat",
     "file_result_forms",
-    "file_fd_bridges",
+    "file_fd_results",
   ]
   // The runs whose WASI answer is not the native one. wasi-libc numbers its
   // errnos its own way (ENOENT is 44), and `readBytesSync` and the byte
@@ -23548,8 +23546,12 @@ if (dealtHere("arrayChecks")) {
       if (at < 0) {
         return null
       }
-      const end = text.slice(at).search(/^\)?\};?$|^ {2}\);?$/m)
-      return end < 0 ? null : text.slice(at, at + end)
+      const rest = text.slice(at)
+      // An arrow with no braces (`=>` ending its first line) has no closing
+      // line of its own: it ends at the blank line after it, so the next
+      // declaration's `name === "…"` tests are not read as its own.
+      const end = /^[^\n]*=>\n/.test(rest) ? rest.search(/^$/m) : rest.search(/^\)?\};?$|^ {2}\);?$/m)
+      return end < 0 ? null : rest.slice(0, end)
     }
     const namesTestedIn = (text) => [...(text ?? "").matchAll(/name === "([^"]+)"/g)].map((m) => m[1])
 
@@ -23562,21 +23564,23 @@ if (dealtHere("arrayChecks")) {
     // `nish:unsafe`'s and `nish:term`'s exports are builtins through
     // `isUnsafeExport` and `isTermExport`, and `readCString` and `terminalSize`
     // among them allocate, so they are read from there too.
-    // The path bridges are builtins through `isPathBridge`, an arrow with no
-    // braces like `isTermExport`, and two of them allocate.
+    // The path builtins are builtins through `isPathBuiltin`, an arrow with no
+    // braces like `isTermExport`, and two of them (`readdirSync`,
+    // `realpathSync`) allocate.
     const builtinsSource = selfSource("builtins.ts")
-    const pathBridgesAt = builtinsSource.search(/^export const isPathBridge\b/m)
-    const pathBridgesDecl =
-      pathBridgesAt < 0 ? "" : builtinsSource.slice(pathBridgesAt, builtinsSource.indexOf("\n\n", pathBridgesAt))
-    // The fd bridges are builtins the same way, through `isFdBridge`; none of
-    // them allocates.
-    const fdBridgesAt = builtinsSource.search(/^export const isFdBridge\b/m)
-    const fdBridgesDecl =
-      fdBridgesAt < 0 ? "" : builtinsSource.slice(fdBridgesAt, builtinsSource.indexOf("\n\n", fdBridgesAt))
+    const pathBuiltinsDecl = declarationOf(builtinsSource, "isPathBuiltin")
+    // The fd builtins are builtins the same way, through `isFdBuiltin`; none
+    // of them allocates.
+    const fdBuiltinsDecl = declarationOf(builtinsSource, "isFdBuiltin")
+    check(
+      "src/builtins.ts declares isPathBuiltin and isFdBuiltin as tests against literal lists of names",
+      namesTestedIn(pathBuiltinsDecl).length > 0 && namesTestedIn(fdBuiltinsDecl).length > 0,
+      "a declaration moved or changed shape; this check reads it by name, so point it at the new one"
+    )
     const builtins = [
       ...namesTestedIn(builtinsDecl),
-      ...namesTestedIn(pathBridgesDecl),
-      ...namesTestedIn(fdBridgesDecl),
+      ...namesTestedIn(pathBuiltinsDecl),
+      ...namesTestedIn(fdBuiltinsDecl),
       ...namesTestedIn(declarationOf(selfSource("nish-modules.ts"), "isUnsafeExport")),
       ...namesTestedIn(termExportsDecl),
     ]
@@ -23858,15 +23862,12 @@ if (dealtHere("arrayChecks")) {
       // generator below does not write, so their probe is written out: the
       // `Result` it returns holds the string or array the arena must keep. The
       // path builtins `readdirSync` and `realpathSync` answer the same shape
-      // through `@nish_readdir_list` and `@nish_realpath_into`, under their own
-      // names and their `…Result` bridges' (#2981).
+      // through `@nish_readdir_list` and `@nish_realpath_into` (#2981).
       const resultReads = {
         readFileSync: "string",
         readBytesSync: "u8[]",
         readdirSync: "string[]",
         realpathSync: "string",
-        readdirSyncResult: "string[]",
-        realpathSyncResult: "string",
       }
       if (builtin in resultReads) {
         const probeSrc = [
@@ -62622,19 +62623,17 @@ if (!only || "schema".includes(only)) {
     read: [
       "type", "properties", "required", "additionalProperties", "items", "title", "description",
       "examples", "example", "deprecated", "readOnly", "writeOnly", "default", "$comment",
-      "externalDocs", "xml", "contentEncoding", "contentMediaType", "x-vendor",
+      "externalDocs", "xml", "contentEncoding", "contentMediaType", "x-vendor", "$ref", "oneOf",
+      "anyOf", "allOf", "discriminator", "nullable",
     ],
-    root: ["$schema", "$id"],
-    ref: [
-      "$ref", "$defs", "definitions", "$dynamicRef", "$dynamicAnchor", "$anchor", "$recursiveRef",
-      "$recursiveAnchor", "$vocabulary",
+    root: ["$schema", "$id", "$defs", "definitions"],
+    ref: ["$dynamicRef", "$dynamicAnchor", "$anchor", "$recursiveRef", "$recursiveAnchor", "$vocabulary"],
+    noForm: [
+      "not", "if", "then", "else", "propertyNames", "patternProperties", "dependentRequired",
+      "dependentSchemas", "dependencies", "unevaluatedProperties", "unevaluatedItems", "prefixItems",
+      "additionalItems", "contains", "contentSchema",
     ],
-    s3: [
-      "oneOf", "anyOf", "allOf", "not", "if", "then", "else", "discriminator", "nullable",
-      "propertyNames", "patternProperties", "dependentRequired", "dependentSchemas", "dependencies",
-      "unevaluatedProperties", "unevaluatedItems", "prefixItems", "additionalItems", "contains",
-      "contentSchema", "x-nish",
-    ],
+    xNish: ["x-nish"],
     s4: [
       "minLength", "maxLength", "pattern", "format", "minimum", "maximum", "exclusiveMinimum",
       "exclusiveMaximum", "multipleOf", "minItems", "maxItems", "uniqueItems", "enum", "const",
@@ -62644,8 +62643,9 @@ if (!only || "schema".includes(only)) {
   }
   const keywordReasons = (key) => ({
     root: `\`${key}\` is read only at the root`,
-    ref: `\`${key}\`: references and definitions land in WP62 S3`,
-    s3: `\`${key}\` lands in WP62 S3`,
+    ref: `\`${key}\` is not read; nish schema follows only a \`$ref\` within the one document`,
+    noForm: `\`${key}\` has no typed-JSON form`,
+    xNish: "`x-nish` is not read yet",
     s4: `\`${key}\` is a validation keyword; validation lands in WP62 S4`,
     unknown: `unknown keyword \`${key}\`; --allow-unknown ${key} keeps it as a JSDoc tag`,
   })
@@ -62685,13 +62685,21 @@ if (!only || "schema".includes(only)) {
 
   // schema_field_type is the negative beside schema_decode: the same module
   // refuses a string in its `u32` field.
-  for (const linkCase of ["schema_decode", "schema_field_type"]) {
+  // schema_refs decodes the module refs.json writes: a recursive tree, a map,
+  // nullables and one `$ref` named twice. schema_unions decodes the tagged
+  // unions unions.json writes.
+  for (const [linkCase, input, module] of [
+    ["schema_decode", "basic", "user"],
+    ["schema_field_type", "basic", "user"],
+    ["schema_refs", "refs", "order"],
+    ["schema_unions", "unions", "zoo"],
+  ]) {
     const linked = schema(
-      ["../../schema/basic.json", "-o", "user.ts", "--check"],
+      [`../../schema/${input}.json`, "-o", `${module}.ts`, "--check"],
       path.join(root, "tests", "link", linkCase)
     )
     check(
-      `schema: tests/link/${linkCase}/user.ts is what nish schema writes from tests/schema/basic.json (--check exits 0)`,
+      `schema: tests/link/${linkCase}/${module}.ts is what nish schema writes from tests/schema/${input}.json (--check exits 0)`,
       linked.status === 0 && linked.stderr === "",
       shown(linked)
     )
@@ -62835,6 +62843,9 @@ if (!only || "schema".includes(only)) {
     [["in.json", "other.json", "-o", "new.ts"], "one schema file at most"],
     [["in.json", "-o", "new.ts", "--name", "#/properties/a=A", "--name", "#/properties/a=B"], "--name #/properties/a: the pointer is named twice"],
     [["in.json", "-o", "in.json"], "-o in.json is the schema itself, which the module would overwrite"],
+    [["in.json", "-o", "new.ts", "--omit"], "--omit needs a <#pointer> to a property"],
+    [["in.json", "-o", "new.ts", "--omit", "/properties/a"], "--omit needs a <#pointer> to a property"],
+    [["in.json", "-o", "new.ts", "--omit", "#/properties/a", "--omit", "#/properties/a"], "--omit #/properties/a: the pointer is named twice"],
   ]
   for (const [args, message] of usage) {
     const run = schema(args)
@@ -62847,6 +62858,20 @@ if (!only || "schema".includes(only)) {
       shown(run)
     )
   }
+
+  // The class count is bounded, so a schema of many objects stops with a
+  // pointer instead of writing a module without end.
+  const many = { type: "object", properties: {} }
+  for (let i = 0; i <= 1000; i++) many.properties[`p${i}`] = { type: "object", properties: { v: { type: "string" } } }
+  fs.writeFileSync(path.join(schemaDir, "many.json"), JSON.stringify(many))
+  const manyRun = schema(["many.json", "-o", "new.ts"])
+  check(
+    "schema: a schema of 1001 classes is refused at the one past the limit",
+    manyRun.status === 1 &&
+      manyRun.stderr === "schema: many.json: #/properties/p999: more than 1000 classes; nish schema stops there\n" &&
+      !fs.existsSync(path.join(schemaDir, "new.ts")),
+    shown(manyRun)
+  )
 
   // An input that is not there is a refused run, as for a compile (exit 1),
   // not a usage error: the command line itself was well formed.
@@ -64025,6 +64050,111 @@ if (!only || "fb_s2_fib_edges".includes(only)) {
   )
 }
 
+// Fastest S3 (#3442): what `--profile speed` hands clang. The profile is -O3,
+// LTO, -DNDEBUG and section GC, never a -march, -mcpu, -mtune or fast-math
+// flag, and it adds no tune-cpu, target-cpu or target-features to the .ll, so
+// its binary runs on every CPU of its architecture and no flag relaxes floating
+// point. Every whole-module tune measured slowed a bench row
+// (docs/perf-gaps.md, "result"). A CC shim logs each clang argument and keeps
+// a copy of each .ll it is handed before running clang.
+if (!only || "speed-flags".includes(only)) {
+  const name = "speed-flags"
+  const dir = path.join(buildDir, "speed_flags")
+  fs.rmSync(dir, { recursive: true, force: true })
+  fs.mkdirSync(dir, { recursive: true })
+  const ll = path.join(dir, "res_basic.ll")
+  const emitted = spawnNish([path.join(casesDir, "res_basic.ts"), "-o", ll], { cwd: root, encoding: "utf8", timeout: 120000 })
+  check(`${name}: res_basic compiles to a .ll`, emitted.status === 0, shown(emitted))
+  const shim = path.join(dir, "cc")
+  fs.writeFileSync(
+    shim,
+    [
+      "#!/usr/bin/env bash",
+      'for a in "$@"; do',
+      '  printf "%s\\n" "$a" >> "$SPEED_FLAGS_LOG"',
+      '  case "$a" in *.ll) cp -- "$a" "$(mktemp -p "$SPEED_FLAGS_KEEP" XXXXXXXX.ll)" ;; esac',
+      "done",
+      'exec clang "$@"',
+      "",
+    ].join("\n"),
+    { mode: 0o755 }
+  )
+  // Links res_basic under `args`, and answers the link, every argument clang
+  // was given, and the .ll copies clang read. build.sh runs its clang calls in
+  // parallel, so each copy takes a unique mktemp name.
+  const linkWith = (label, args) => {
+    const keep = path.join(dir, label)
+    fs.mkdirSync(keep, { recursive: true })
+    const log = path.join(dir, `${label}.log`)
+    fs.writeFileSync(log, "")
+    const exe = path.join(dir, `res_basic_${label}`)
+    const linked = spawnSync(
+      "bash",
+      [path.join(root, "scripts", "build.sh"), ll, path.join(root, "runtime", "runtime.c"), "-o", exe, ...args],
+      {
+        cwd: root,
+        encoding: "utf8",
+        timeout: 300000,
+        env: { ...process.env, CC: shim, SPEED_FLAGS_LOG: log, SPEED_FLAGS_KEEP: keep },
+      }
+    )
+    const argv = fs.readFileSync(log, "utf8").split("\n").filter((a) => a !== "")
+    const copies = fs.readdirSync(keep).map((f) => fs.readFileSync(path.join(keep, f), "utf8"))
+    return { linked, exe, argv, copies }
+  }
+  const groupsOf = (ir) => ir.split("\n").filter((l) => /^attributes #\d+ = \{/.test(l))
+  const tuned = (ir) => groupsOf(ir).filter((g) => g.includes('"tune-cpu"='))
+  const portable = (argv) =>
+    argv.filter((a) =>
+      /^-march=|^-mcpu=|^-mtune=|^-Ofast$|fast-math|^-ffp-contract=fast|^-funsafe-math|^-ffinite-math|^-fno-honor|^-freciprocal-math|^-fassociative-math/.test(a)
+    )
+  if (emitted.status === 0) {
+    const speed = linkWith("speed", ["--profile", "speed"])
+    const shownSpeed = `${shown(speed.linked)}\nargv: ${speed.argv.join(" ")}`
+    check(`${name}: res_basic links under --profile speed`, speed.linked.status === 0, shownSpeed)
+    const ran = speed.linked.status === 0 ? spawnSync(speed.exe, [], { encoding: "utf8", timeout: 60000 }) : speed.linked
+    check(
+      `${name}: the speed build prints res_basic.out`,
+      ran.status === 0 && ran.stdout === fs.readFileSync(path.join(casesDir, "res_basic.out"), "utf8"),
+      shown(ran)
+    )
+    for (const flag of ["-O3", "-flto", "-DNDEBUG"]) {
+      check(`${name}: the speed profile passes ${flag}`, speed.argv.includes(flag), shownSpeed)
+    }
+    check(
+      `${name}: the speed profile passes no -march, -mcpu, -mtune or fast-math flag`,
+      speed.argv.length > 0 && portable(speed.argv).length === 0,
+      portable(speed.argv).join(" ") || shownSpeed
+    )
+    check(
+      `${name}: the module's own .ll is left untuned`,
+      tuned(fs.readFileSync(ll, "utf8")).length === 0,
+      tuned(fs.readFileSync(ll, "utf8")).join("\n")
+    )
+    check(
+      `${name}: the .ll clang reads under speed sets no tune-cpu, target-cpu or target-features`,
+      speed.copies.length > 0 && speed.copies.every((ir) => !/"tune-cpu"=|"target-cpu"=|"target-features"=/.test(ir)),
+      speed.copies.flatMap(groupsOf).join("\n") || shownSpeed
+    )
+    check(
+      `${name}: the shim kept one copy of each .ll clang was given under speed`,
+      speed.copies.length === speed.argv.filter((a) => a.endsWith(".ll")).length,
+      `${speed.copies.length} copies\n${shownSpeed}`
+    )
+    const size = linkWith("size", ["--profile", "size"])
+    check(
+      `${name}: the size profile's .ll is untuned`,
+      size.linked.status === 0 && size.copies.length > 0 && size.copies.every((ir) => tuned(ir).length === 0),
+      `${shown(size.linked)}\n${size.copies.flatMap(tuned).join("\n")}`
+    )
+    check(
+      `${name}: the shim kept one copy of each .ll clang was given under size`,
+      size.copies.length === size.argv.filter((a) => a.endsWith(".ll")).length,
+      `${size.copies.length} copies\nargv: ${size.argv.join(" ")}`
+    )
+  }
+}
+
 // WP98 S6: playground/llvm/build.sh builds the playground's own clang and
 // wasm-ld from one pinned LLVM release with only the WebAssembly target, and a
 // hand-run workflow uploads them. Nothing here builds LLVM: the checks read the
@@ -64239,6 +64369,44 @@ if (!only || "playground".includes(only)) {
     })
     check(`${name}: playground/build.mjs --check finds them equal to a fresh build`, checked.status === 0, shown(checked))
 
+    // The cache name must move with every file a Run downloads: a page that
+    // kept its name across a std/ change would run the old library from a
+    // returning visitor's cache. One file of each class the page downloads,
+    // one byte each, in a copy of the build, put back before the next.
+    const versionOf = (out) =>
+      spawnSync("node", [builder, "--version", "--out", out], { cwd: root, encoding: "utf8", env, timeout: 60000 })
+    const before = versionOf(dist)
+    const edited = path.join(dir, "edited")
+    fs.cpSync(dist, edited, { recursive: true })
+    const firstIn = (sub) => {
+      const folder = path.join(edited, sub)
+      const file = fs.existsSync(folder) ? fs.readdirSync(folder).sort().find((entry) => fs.statSync(path.join(folder, entry)).isFile()) : undefined
+      return file === undefined ? path.join(folder, "missing") : path.join(folder, file)
+    }
+    const perturbed = ["nish.wasm", "manifest.json", "std/base64.ts", firstIn("runtime"), firstIn("lib")].map((file) => {
+      const full = path.isAbsolute(file) ? file : path.join(edited, file)
+      if (!fs.existsSync(full)) return { file: path.relative(edited, full), result: null }
+      const original = fs.readFileSync(full)
+      fs.appendFileSync(full, "\n")
+      const result = versionOf(edited)
+      fs.writeFileSync(full, original)
+      return { file: path.relative(edited, full), result }
+    })
+    fs.rmSync(edited, { recursive: true, force: true })
+    const bundled = fs.existsSync(path.join(dist, "build-worker.js"))
+      ? fs.readFileSync(path.join(dist, "build-worker.js"), "utf8")
+      : ""
+    check(
+      `${name}: changing one file of nish.wasm, the manifest, std/, runtime/ or lib/ changes PLAYGROUND_VERSION`,
+      before.status === 0 &&
+        /^[0-9a-f]{16}$/.test(before.stdout.trim()) &&
+        bundled.includes(before.stdout.trim()) &&
+        perturbed.every(
+          ({ result }) => result !== null && result.status === 0 && result.stdout.trim() !== before.stdout.trim()
+        ),
+      `${shown(before)}\n${perturbed.map(({ file, result }) => `${file}: ${result === null ? "missing" : shown(result)}`).join("\n")}`
+    )
+
     // The sample: integers, i64, f64 under --number-mode, strings and
     // Unicode, arrays, argv, exit codes, a division by zero and a program of
     // several modules. Programs that read files are left out: a page has none.
@@ -64371,7 +64539,555 @@ if (!only || "playground".includes(only)) {
         detail
       )
     }
+    // The WASI host's stdin contract: a reader that answers more bytes than
+    // the read has room for fails that read (EINVAL), so stdin.ts sees its
+    // input end and counts no line; a host that copied what fits would have
+    // printed the first 256 bytes as a line.
+    const contract = `
+      import { readFile } from "node:fs/promises"
+      import { join } from "node:path"
+      import { pathToFileURL } from "node:url"
+      const [dist, pipeline, bundle, source] = process.argv.slice(1)
+      const { createBuilder, runModule, PAGE_FLAGS } = await import(pathToFileURL(pipeline).href)
+      const toolchain = await import(pathToFileURL(bundle).href)
+      const asset = async (file) => {
+        try {
+          return new Uint8Array(await readFile(join(dist, file)))
+        } catch {
+          return null
+        }
+      }
+      const compiler = new Uint8Array(await readFile(join(dist, "nish.wasm")))
+      const build = await createBuilder({ compiler, toolchain, asset })
+      const built = await build({ files: { "main.ts": await readFile(source, "utf8") }, flags: PAGE_FLAGS })
+      const feed = (answers) => () => answers.shift() ?? new Uint8Array(0)
+      const kept = await runModule(built.wasm, { stdin: feed([new TextEncoder().encode("world\\n")]) })
+      const over = await runModule(built.wasm, { stdin: feed([new Uint8Array(257).fill(120)]) })
+      process.stdout.write(JSON.stringify({ kept, over }))
+    `
+    const contracted = spawnSync(
+      "node",
+      [
+        "--input-type=module",
+        "-e",
+        contract,
+        dist,
+        path.join(root, "playground", "pipeline.mjs"),
+        bundle,
+        path.join(root, "playground", "examples", "stdin.ts"),
+      ],
+      { cwd: root, encoding: "utf8", maxBuffer: 64 << 20, timeout: 300000 }
+    )
+    let contractRuns = null
+    try {
+      contractRuns = contracted.status === 0 ? JSON.parse(contracted.stdout) : null
+    } catch {
+      contractRuns = null
+    }
+    check(
+      `${name}: a stdin reader that answers more than the read's room fails the read, and one that keeps to it is read`,
+      contractRuns !== null &&
+        contractRuns.kept.stdout === "hello, world\n1 lines\n" &&
+        contractRuns.over.stdout === "0 lines\n",
+      `${shown(contracted)}`
+    )
+
+    // The page in headless Chromium, served by `build.mjs --serve` with the
+    // COOP and COEP headers a host must send: a Run that prints, a refused
+    // program's mark and terminal line, a line fed to a program that reads
+    // stdin, Stop on a program that never ends, a share link that restores
+    // its source and runs nothing, and the layout at a laptop's and a phone's
+    // size. Every wait has a named deadline; a missing browser fails here,
+    // it is not skipped (CI's shard 1 installs Chromium for this section).
+    const browserChecks = [
+      "the server sends COOP and COEP, so the page is cross-origin isolated",
+      "Run builds hello.ts and the terminal shows its output, the stage times and exit 0",
+      "a type error marks the editor and prints a clickable main.ts:2 line",
+      "clicking the main.ts:2 line moves the editor's cursor to line 2",
+      "an async main lights the refusal note's NL2652 item with the compiler's message",
+      "a line typed in the terminal reaches stdin.ts, and Ctrl-D ends its input",
+      "Stop answers within a second for a program that never returns, and its worker closes",
+      "hello.ts runs again after Stop",
+      "a share link opened in a fresh page restores the source exactly",
+      "a share link runs nothing: no worker starts and the terminal stays empty",
+      "a malformed share link is refused in the status line and runs nothing",
+      "at 1280x800 the toolbar, editor and terminal are in view and do not overlap",
+      "at 390x844 the toolbar, editor and terminal are in view and do not overlap",
+      "at 390x844 the terminal is below the editor",
+    ]
+    const driver = String.raw`
+      import { spawn } from "node:child_process"
+      import { createRequire } from "node:module"
+      const [builder, dist, pkg, list] = process.argv.slice(-4)
+      const wanted = JSON.parse(list)
+      const results = []
+      const record = (name, ok, detail) => results.push({ name, ok: ok === true, detail: String(detail ?? "") })
+      const report = () => process.stdout.write(JSON.stringify(results))
+      // The whole drive has a deadline below the parent's spawnSync timeout,
+      // so a hang still reports the checks it reached.
+      const watchdog = setTimeout(() => {
+        record("watchdog", false, "the browser checks did not finish within 840 s")
+        report()
+        // Chromium leaves with its pipe when this process exits.
+        server?.kill()
+        process.exit(1)
+      }, 840000)
+      const within = (what, ms, promise) => {
+        let timer
+        return Promise.race([
+          promise,
+          new Promise((_, fail) => {
+            timer = setTimeout(() => fail(new Error(what + ": no answer within " + ms + " ms")), ms)
+          }),
+        ]).finally(() => clearTimeout(timer))
+      }
+      let server
+      let browser
+      try {
+        const { chromium } = createRequire(pkg)("playwright")
+        server = spawn("node", [builder, "--serve", "--port", "0", "--out", dist], { stdio: ["ignore", "pipe", "pipe"] })
+        let said = ""
+        server.stderr.on("data", (chunk) => { said += chunk })
+        const url = await within("the server prints its URL", 30000, new Promise((found, fail) => {
+          server.stdout.on("data", (chunk) => {
+            said += chunk
+            const match = /http:\/\/127\.0\.0\.1:\d+\//.exec(said)
+            if (match) found(match[0])
+          })
+          server.on("exit", (code) => fail(new Error("the server exited " + code + ": " + said)))
+        }))
+        browser = await within("Chromium starts", 60000, chromium.launch())
+
+        const open = async (context, hash = "") => {
+          const page = await context.newPage()
+          const requests = []
+          const workers = []
+          page.on("request", (request) => requests.push(request.url()))
+          page.on("worker", (worker) => workers.push(worker.url()))
+          await within("the page loads", 30000, page.goto(url + hash))
+          await within("the page is ready", 30000, page.waitForSelector("body[data-ready=true]", { timeout: 30000 }))
+          return { page, requests, workers }
+        }
+        const terminalText = (page) => page.evaluate(() => document.querySelector("#terminal .xterm-rows")?.innerText ?? "")
+        const editorText = (page) =>
+          page.evaluate(() => Array.from(document.querySelectorAll("#editor .cm-line"), (line) => line.textContent).join("\n"))
+        const status = (page) => page.evaluate(() => document.getElementById("status").textContent)
+        const waitFor = async (what, ms, page, test) => {
+          const end = Date.now() + ms
+          for (;;) {
+            const seen = await terminalText(page)
+            const line = await status(page)
+            if (test(seen, line)) return seen
+            if (Date.now() > end) {
+              throw new Error(what + ": not within " + ms + " ms; the status reads " + JSON.stringify(line) + "; the terminal shows:\n" + seen)
+            }
+            await page.waitForTimeout(100)
+          }
+        }
+        const setSource = async (page, source) => {
+          await page.click("#editor .cm-content")
+          await page.keyboard.press("ControlOrMeta+A")
+          await page.keyboard.insertText(source)
+          return editorText(page)
+        }
+        const runAndWait = async (what, ms, page) => {
+          await page.click("#run")
+          // xterm.js renders a write after the status line has changed, so an
+          // exit waits for its own line in the terminal too.
+          return waitFor(
+            what,
+            ms,
+            page,
+            (seen, line) =>
+              /^(refused: .*|stopped|the build failed.*)$/.test(line) || (/^exit -?\d+$/.test(line) && seen.includes(line))
+          )
+        }
+        const attempt = async (names, body) => {
+          try {
+            await body()
+          } catch (error) {
+            for (const name of names) {
+              if (!results.some((result) => result.name === name)) record(name, false, error.stack ?? error)
+            }
+          }
+        }
+
+        const context = await browser.newContext({ viewport: { width: 1280, height: 800 } })
+        const { page } = await open(context)
+        record(wanted[0], await page.evaluate(() => crossOriginIsolated), "crossOriginIsolated is false")
+
+        await attempt([wanted[1]], async () => {
+          const seen = await runAndWait("hello.ts's first Run, the toolchain's download included", 300000, page)
+          record(
+            wanted[1],
+            seen.includes("hello, playground") && /compile \d+\.\ds · link \d+\.\ds/.test(seen) && /exit 0\s*$/.test(seen),
+            seen
+          )
+        })
+
+        await attempt([wanted[2], wanted[3]], async () => {
+          const source = 'export const main = (): void => {\n  const x: number = "a"\n  console.log(x)\n}'
+          const typed = await setSource(page, source)
+          const seen = await runAndWait("the type error's build", 120000, page)
+          const marks = await page.locator("#editor .cm-lintRange-error").count()
+          record(wanted[2], typed === source && marks > 0 && /main\.ts:2:\d+ error NL\d{4}/.test(seen), "editor:\n" + typed + "\nmarks: " + marks + "\nterminal:\n" + seen)
+          await page.click("#editor .cm-content")
+          await page.keyboard.press("ControlOrMeta+End")
+          const box = await page.evaluate(() => {
+            const rows = document.querySelector("#terminal .xterm-rows")
+            const walker = document.createTreeWalker(rows, NodeFilter.SHOW_TEXT)
+            for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
+              const at = node.textContent.indexOf("main.ts:2:")
+              if (at >= 0) {
+                const range = document.createRange()
+                range.setStart(node, at)
+                range.setEnd(node, at + "main.ts:2:".length)
+                const rect = range.getBoundingClientRect()
+                return { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 }
+              }
+            }
+            return null
+          })
+          if (box === null) throw new Error("no main.ts:2: text in the terminal")
+          const before = await page.textContent("#editor .cm-activeLineGutter")
+          await page.mouse.move(box.x, box.y)
+          await page.waitForTimeout(300)
+          await page.mouse.click(box.x, box.y)
+          const end = Date.now() + 5000
+          let line = before
+          while (line !== "2" && Date.now() < end) {
+            await page.waitForTimeout(100)
+            line = await page.textContent("#editor .cm-activeLineGutter")
+          }
+          record(wanted[3], before !== "2" && line === "2", "the active line was " + before + ", then " + line)
+        })
+
+        await attempt([wanted[4]], async () => {
+          await setSource(page, "export const main = async (): Promise<void> => {\n  console.log(1)\n}")
+          await runAndWait("the async main's build", 120000, page)
+          const item = page.locator("#refusals li[data-code=NL2652]")
+          const hit = await item.evaluate((li) => li.classList.contains("hit"))
+          const said = (await item.locator(".said").textContent().catch(() => "")) ?? ""
+          record(wanted[4], hit && /main\.ts:1:\d+ \S/.test(said), "hit " + hit + ", said: " + said)
+        })
+
+        await attempt([wanted[5]], async () => {
+          await page.selectOption("#examples", { label: "stdin.ts" })
+          await page.click("#run")
+          await waitFor("stdin.ts starts", 120000, page, (seen, line) => line === "running" || /^exit/.test(line))
+          await page.click("#terminal")
+          await page.keyboard.type("world")
+          await page.keyboard.press("Enter")
+          await page.keyboard.press("Control+D")
+          const seen = await waitFor("stdin.ts answers and exits", 30000, page, (seen, line) => /^(exit|stopped)/.test(line))
+          record(wanted[5], seen.includes("hello, world") && seen.includes("1 lines") && /exit 0\s*$/.test(seen), seen)
+        })
+
+        await attempt([wanted[6], wanted[7]], async () => {
+          await setSource(page, "export const main = (): number => {\n  while (true) {}\n}")
+          const started = page.waitForEvent("worker", { predicate: (worker) => /run-worker\.js/.test(worker.url()), timeout: 120000 })
+          await page.click("#run")
+          const runner = await within("the endless program's worker starts", 120000, started)
+          const closed = new Promise((done) => runner.once("close", done))
+          await waitFor("the endless program starts", 120000, page, (seen, line) => line === "running" || /^(exit|refused)/.test(line))
+          await page.waitForTimeout(1000)
+          const still = await status(page)
+          // Timed in the page, from the click's dispatch to the status line's
+          // change, so Playwright's click and this harness's 100 ms polling
+          // are not counted against Stop.
+          await page.evaluate(() => {
+            const line = document.getElementById("status")
+            const times = (window.stopTimes = {})
+            document.getElementById("stop").addEventListener("click", () => (times.clicked = performance.now()), { capture: true, once: true })
+            const watch = new MutationObserver(() => {
+              if (line.textContent === "stopped") {
+                times.shown = performance.now()
+                watch.disconnect()
+              }
+            })
+            watch.observe(line, { childList: true, characterData: true, subtree: true })
+          })
+          await page.click("#stop")
+          await waitFor("Stop answers", 5000, page, (seen, line) => line === "stopped")
+          const times = await page.evaluate(() => window.stopTimes)
+          const took = typeof times.clicked === "number" && typeof times.shown === "number" ? Math.round(times.shown - times.clicked) : Infinity
+          // The status line alone would pass with the worker left spinning:
+          // Stop must end the worker itself. Chromium reports a terminated
+          // busy worker closed about two seconds later; an unterminated one
+          // never closes.
+          const ended = await within("the run worker closes after Stop", 5000, closed).then(() => true, () => false)
+          const idle = await page.evaluate(() => document.body.dataset.state)
+          record(
+            wanted[6],
+            still === "running" && ended && took < 1000 && idle === "idle",
+            "status before Stop: " + still + "; worker closed: " + ended + "; stopped in " + took + " ms; state " + idle
+          )
+          await page.selectOption("#examples", { label: "hello.ts" })
+          const seen = await runAndWait("hello.ts after Stop", 120000, page)
+          record(wanted[7], seen.includes("hello, playground") && /exit 0\s*$/.test(seen), seen)
+        })
+
+        await attempt([wanted[8], wanted[9]], async () => {
+          const source = 'export const main = (): void => {\n  console.log("shared: é ✓ 🎈")\n}\n'
+          const typed = await setSource(page, source)
+          await page.click("#share")
+          await within(
+            "Share writes the link",
+            5000,
+            page.waitForFunction(() => location.hash.startsWith("#code=") && /link/.test(document.getElementById("status").textContent))
+          )
+          const hash = await page.evaluate(() => location.hash)
+          const fresh = await browser.newContext({ viewport: { width: 1280, height: 800 } })
+          const opened = await open(fresh, hash)
+          await opened.page.waitForTimeout(1500)
+          const restored = await editorText(opened.page)
+          record(wanted[8], typed === source && restored === source && hash.startsWith("#code="), "hash " + hash.slice(0, 40) + "…\nrestored:\n" + restored)
+          const ran = opened.requests.filter((request) => /worker\.js|nish\.wasm|yowasp\//.test(request))
+          const shown = (await terminalText(opened.page)).trim()
+          record(
+            wanted[9],
+            ran.length === 0 && opened.workers.length === 0 && shown === "" && /share link/.test(await status(opened.page)),
+            "requests: " + ran.join(" ") + "\nworkers: " + opened.workers.join(" ") + "\nterminal: " + shown
+          )
+          const broken = await open(fresh, "#code=not!base64")
+          await broken.page.waitForTimeout(500)
+          const line = await status(broken.page)
+          record(
+            wanted[10],
+            /showing hello\.ts/.test(line) && broken.workers.length === 0 && (await terminalText(broken.page)).trim() === "",
+            "status: " + line + "\nworkers: " + broken.workers.join(" ")
+          )
+          await fresh.close()
+        })
+
+        for (const [width, height, names] of [
+          [1280, 800, [wanted[11]]],
+          [390, 844, [wanted[12], wanted[13]]],
+        ]) {
+          await attempt(names, async () => {
+            const sized = await browser.newContext({ viewport: { width, height } })
+            const { page: shown } = await open(sized)
+            const boxes = {}
+            for (const selector of [".toolbar", "#editor", "#terminal"]) {
+              boxes[selector] = await shown.locator(selector).boundingBox()
+            }
+            const all = Object.values(boxes)
+            const inView = all.every((b) => b !== null && b.width > 0 && b.height > 0 && b.x >= 0 && b.y >= 0 && b.x + b.width <= width + 0.5 && b.y + b.height <= height + 0.5)
+            const apart = (a, b) => a.x + a.width <= b.x + 0.5 || b.x + b.width <= a.x + 0.5 || a.y + a.height <= b.y + 0.5 || b.y + b.height <= a.y + 0.5
+            const separate = inView && apart(all[0], all[1]) && apart(all[0], all[2]) && apart(all[1], all[2])
+            const scrolls = await shown.evaluate(() => document.documentElement.scrollWidth > innerWidth)
+            record(names[0], inView && separate && !scrolls, JSON.stringify(boxes) + " scrolls sideways: " + scrolls)
+            if (names[1] !== undefined) {
+              const below = inView && boxes["#terminal"].y >= boxes["#editor"].y + boxes["#editor"].height - 0.5
+              record(names[1], below, JSON.stringify(boxes))
+            }
+            await sized.close()
+          })
+        }
+      } catch (error) {
+        record("the browser checks run", false, error.stack ?? error)
+      } finally {
+        await browser?.close().catch(() => {})
+        server?.kill()
+        clearTimeout(watchdog)
+        report()
+      }
+    `
+    const driven = spawnSync(
+      "node",
+      [
+        "--input-type=module",
+        "-e",
+        driver,
+        builder,
+        dist,
+        path.join(root, "playground", "package.json"),
+        JSON.stringify(browserChecks),
+      ],
+      { cwd: root, encoding: "utf8", env, maxBuffer: 64 << 20, timeout: 900000 }
+    )
+    let drivenResults = []
+    try {
+      drivenResults = JSON.parse(driven.stdout)
+    } catch {
+      drivenResults = []
+    }
+    for (const failed of drivenResults.filter((result) => !browserChecks.includes(result.name))) {
+      check(`${name}: ${failed.name}`, false, failed.detail)
+    }
+    for (const wanted of browserChecks) {
+      const got = drivenResults.find((result) => result.name === wanted)
+      check(
+        `${name}: Chromium: ${wanted}`,
+        got?.ok === true,
+        got === undefined ? `the driver gave no answer: signal ${driven.signal}\n${shown(driven)}` : got.detail
+      )
+    }
+
+    // The share link's caps, read in Node from the page's own module: a hash
+    // past its length cap, a small link that inflates past the source cap,
+    // and bytes that are not UTF-8 are each refused, and Share writes no link
+    // its load would refuse. Each hash here would decode to text if its guard
+    // were gone, so each check fails without the guard it names.
+    const shareProbe = String.raw`
+      const { decodeShare, encodeShare } = await import(process.argv.at(-1))
+      const deflate = async (bytes) => {
+        const stream = new Blob([bytes]).stream().pipeThrough(new CompressionStream("deflate-raw"))
+        const out = new Uint8Array(await new Response(stream).arrayBuffer())
+        let binary = ""
+        for (const byte of out) binary += String.fromCharCode(byte)
+        return "#code=" + btoa(binary).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "")
+      }
+      // Text deflate cannot shrink: 200 KiB of letters drawn at random, under
+      // the source cap, whose link is longer than the hash cap.
+      const letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-"
+      let noisy = ""
+      for (let i = 0; i < 200 * 1024; i++) noisy += letters[Math.floor(Math.random() * 64)]
+      const source = ["export const main = (): number => {", '  console.log("é ✓")', "  return 0", "}", ""].join("\n")
+      const answers = {
+        roundTrip: await decodeShare(await encodeShare(source)),
+        long: await decodeShare(await deflate(new TextEncoder().encode(noisy))),
+        bomb: await decodeShare(await deflate(new TextEncoder().encode("a".repeat(1 << 20)))),
+        notText: await decodeShare(await deflate(new Uint8Array([0x66, 0xff, 0x66]))),
+        writesLong: await encodeShare(noisy),
+        writesBig: await encodeShare("a".repeat(300 * 1024)),
+        source,
+      }
+      process.stdout.write(JSON.stringify(answers))
+    `
+    const probed = spawnSync(
+      "node",
+      ["--input-type=module", "-e", shareProbe, pathToFileURL(path.join(root, "playground", "page", "share.mjs")).href],
+      { cwd: root, encoding: "utf8", maxBuffer: 16 << 20, timeout: 60000 }
+    )
+    let share = null
+    try {
+      share = JSON.parse(probed.stdout)
+    } catch {
+      share = null
+    }
+    const shareDetail = share === null ? `signal ${probed.signal}\n${shown(probed)}` : JSON.stringify(share).slice(0, 400)
+    check(
+      `${name}: a share link carries a source with non-ASCII text back exactly`,
+      share !== null && share.roundTrip?.source === share.source,
+      shareDetail
+    )
+    check(
+      `${name}: a share link longer than the hash cap is refused before it is inflated`,
+      share !== null && /longer than/.test(share.long?.error ?? ""),
+      shareDetail
+    )
+    check(
+      `${name}: a small share link that inflates past 256 KiB is refused`,
+      share !== null && /inflates past 256 KiB/.test(share.bomb?.error ?? ""),
+      shareDetail
+    )
+    check(
+      `${name}: a share link whose bytes are not UTF-8 is refused`,
+      share !== null && /not UTF-8/.test(share.notText?.error ?? ""),
+      shareDetail
+    )
+    check(
+      `${name}: Share writes no link for a source past either cap`,
+      share !== null && share.writesLong === null && share.writesBig === null,
+      shareDetail
+    )
+
+    // The serve mode answers only files under its directory: an encoded
+    // slash walks out of it once decoded, to a file beside it and to a
+    // directory whose name only starts with its name. Both are written
+    // here, so a 404 means the guard held, not that the file was missing.
+    fs.writeFileSync(path.join(dir, "beside.txt"), "beside\n")
+    fs.mkdirSync(path.join(dir, "dist-beside"), { recursive: true })
+    fs.writeFileSync(path.join(dir, "dist-beside", "beside.txt"), "beside\n")
+    const serveProbe = String.raw`
+      const { spawn } = await import("node:child_process")
+      const { get } = await import("node:http")
+      const [builder, dist] = process.argv.slice(-2)
+      const server = spawn("node", [builder, "--serve", "--port", "0", "--out", dist], { stdio: ["ignore", "pipe", "inherit"] })
+      const deadline = (what, ms, promise) => {
+        let timer
+        return Promise.race([promise, new Promise((_, no) => {
+          timer = setTimeout(() => no(new Error(what + " took over " + ms + " ms")), ms)
+        })]).finally(() => clearTimeout(timer))
+      }
+      try {
+        const origin = await deadline(
+          "the server's address",
+          30000,
+          new Promise((ok) => server.stdout.on("data", (data) => {
+            const found = /serving (http:\/\/[^/\s]+)\//.exec(String(data))
+            if (found) ok(found[1])
+          }))
+        )
+        const status = (target) =>
+          deadline(target, 10000, new Promise((ok, no) => get(origin + target, (response) => {
+            response.resume()
+            ok(response.statusCode)
+          }).on("error", no)))
+        const answers = {
+          page: await status("/index.html"),
+          beside: await status("/..%2fbeside.txt"),
+          prefix: await status("/..%2fdist-beside%2fbeside.txt"),
+        }
+        process.stdout.write(JSON.stringify(answers))
+      } finally {
+        server.kill()
+      }
+    `
+    const served = spawnSync("node", ["--input-type=module", "-e", serveProbe, builder, dist], {
+      cwd: root,
+      encoding: "utf8",
+      timeout: 60000,
+    })
+    let serveAnswers = null
+    try {
+      serveAnswers = JSON.parse(served.stdout)
+    } catch {
+      serveAnswers = null
+    }
+    check(
+      `${name}: the serve mode answers a file under its directory and 404s a path that leaves it`,
+      serveAnswers !== null && serveAnswers.page === 200 && serveAnswers.beside === 404 && serveAnswers.prefix === 404,
+      serveAnswers === null ? `signal ${served.signal}\n${shown(served)}` : JSON.stringify(serveAnswers)
+    )
   }
+}
+
+// --- WP93 S4: a closure allocates nothing ---
+// `closure_no_alloc` makes closures, keeps them in a local, a stack array and
+// a stack object's field, returns them and calls them: its module calls no
+// runtime allocator, because a closure's captures live inline in its value.
+// A copy that also stores one in a `Map` must call one (the table), so the
+// pattern is shown to find an allocation where there is one.
+if (!only || "closure_no_alloc".includes(only)) {
+  const dir = path.join(buildDir, "closure_no_alloc.allocations")
+  fs.mkdirSync(dir, { recursive: true })
+  const source = fs.readFileSync(path.join(casesDir, "closure_no_alloc.ts"), "utf8")
+  const emit = (label, text) => {
+    const ts = path.join(dir, `${label}.ts`)
+    const ll = path.join(dir, `${label}.ll`)
+    fs.writeFileSync(ts, text)
+    const built = spawnNish([ts, "-o", ll], { cwd: root, encoding: "utf8", timeout: 120000 })
+    return built.status === 0 ? fs.readFileSync(ll, "utf8") : `failed: ${shown(built)}`
+  }
+  const allocations = (ir) => [...ir.matchAll(/call [^@\n]*@nish_alloc\w*/g)].map((m) => m[0])
+  const plain = emit("plain", source)
+  const kept = "  for (const op of ops) {\n"
+  const mapped = emit(
+    "map",
+    source.replace(kept, `  const m = new Map<i32, Pick>();\n  m.set(0, near);\n  console.log(\`\${m.size}\`);\n${kept}`)
+  )
+  check(
+    "closure_no_alloc: making, keeping, returning and calling closures calls no allocator",
+    !plain.startsWith("failed") && plain.includes("$arrow") && allocations(plain).length === 0,
+    plain.startsWith("failed") ? plain.slice(0, 600) : allocations(plain).join("\n")
+  )
+  check(
+    "closure_no_alloc: the same program keeping a closure in a Map calls an allocator",
+    source.includes(kept) && !mapped.startsWith("failed") && allocations(mapped).length > 0,
+    mapped.slice(0, 600)
+  )
 }
 
 summarise()

@@ -1,4 +1,4 @@
-// NL2892: an `enum` value of another type than the field's could never equal a decoded one.
+// NL2900: an `enum` value of another type than the field's could never equal a decoded one.
 import { JsonWriter } from "nish/json";
 import { jsonEncode } from "nish/json-typed";
 

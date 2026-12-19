@@ -1,0 +1,1 @@
+{"type":"object","properties":{"b":{"$ref":"#/properties/a"},"a":{"type":"object","properties":{"n":{"type":"integer"}}}}}

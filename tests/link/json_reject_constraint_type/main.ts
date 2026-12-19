@@ -1,4 +1,4 @@
-// NL2887: `minLength` counts a string's code points, so it does not apply to an integer.
+// NL2895: `minLength` counts a string's code points, so it does not apply to an integer.
 import { JsonWriter } from "nish/json";
 import { jsonEncode } from "nish/json-typed";
 

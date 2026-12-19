@@ -1,0 +1,1 @@
+schema: refused/union-branch-nullable.json: #/properties/a/oneOf/0: a union's branch is not an object schema; typed JSON tags only classes

@@ -1,4 +1,4 @@
-// NL2888: a bound is a number literal, never a string.
+// NL2896: a bound is a number literal, never a string.
 import { JsonWriter } from "nish/json";
 import { jsonEncode } from "nish/json-typed";
 

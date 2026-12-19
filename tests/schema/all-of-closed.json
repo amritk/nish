@@ -1,0 +1,19 @@
+{
+  "title": "Merged",
+  "allOf": [
+    {
+      "$ref": "#/$defs/Closed"
+    }
+  ],
+  "$defs": {
+    "Closed": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "a": {
+          "type": "string"
+        }
+      }
+    }
+  }
+}

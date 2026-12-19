@@ -1,0 +1,40 @@
+{
+  "title": "T",
+  "allOf": [
+    {
+      "$ref": "#/$defs/R0"
+    }
+  ],
+  "$defs": {
+    "R0": {
+      "$ref": "#/$defs/R1"
+    },
+    "R1": {
+      "$ref": "#/$defs/R2"
+    },
+    "R2": {
+      "$ref": "#/$defs/R3"
+    },
+    "R3": {
+      "$ref": "#/$defs/R4"
+    },
+    "R4": {
+      "$ref": "#/$defs/R5"
+    },
+    "R5": {
+      "$ref": "#/$defs/R6"
+    },
+    "R6": {
+      "$ref": "#/$defs/R7"
+    },
+    "R7": {
+      "$ref": "#/$defs/R8"
+    },
+    "R8": {
+      "$ref": "#/$defs/R9"
+    },
+    "R9": {
+      "type": "object"
+    }
+  }
+}

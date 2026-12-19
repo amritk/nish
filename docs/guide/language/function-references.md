@@ -113,17 +113,19 @@ and naming one where a value is expected is an error:
   `(x: i32, y?: i32) => i32` (`NL2729`): a call through a reference passes
   every parameter;
 - a **method**, `c.step`, which needs its object (`NL2732`);
-- an **arrow written inside a function that reads a variable of the
-  function around it**: the reference would need to carry that variable
-  with it, which it cannot (`NL2731`).
+- an **arrow that reads a variable of the code around it** where it cannot
+  carry that variable: in a **generic** function, in a **method of a generic
+  class**, as an **`async`** arrow or at module level (`NL2731`). In the body of any other function the arrow
+  carries what it reads
+  ([An arrow that captures](functions.md#an-arrow-that-captures)).
 
 <!-- nish:err NL2731 -->
 ```ts
-export const main = (): i32 => {
-  const k = 3;
-  const addK = (x: i32): i32 => x + k;
-  return addK(1);
+const pick = <T>(k: T, v: T): T => {
+  const f = (x: T): T => k;
+  return f(v);
 };
+export const main = (): i32 => pick(3, 1);
 ```
 
 Pass `k` as an argument instead, or, when the function is only handed to

@@ -1,0 +1,27 @@
+{
+  "title": "Zoo",
+  "type": "object",
+  "required": ["pet", "shape", "tree"],
+  "properties": {
+    "pet": { "$ref": "#/$defs/Pet" },
+    "shape": {
+      "oneOf": [
+        { "type": "object", "required": ["kind", "r"], "properties": { "kind": { "const": "circle" }, "r": { "type": "number" } } },
+        { "type": "object", "required": ["kind", "w"], "properties": { "kind": { "enum": ["square"] }, "w": { "type": "number" } } }
+      ]
+    },
+    "maybe": { "oneOf": [{ "$ref": "#/$defs/Pet" }, { "type": "null" }] },
+    "tree": { "$ref": "#/$defs/Node" }
+  },
+  "$defs": {
+    "Pet": { "oneOf": [{ "$ref": "#/$defs/Cat" }, { "$ref": "#/$defs/Dog" }] },
+    "Cat": { "type": "object", "required": ["type", "lives"], "properties": { "type": { "const": "cat" }, "lives": { "type": "integer" } } },
+    "Dog": { "type": "object", "required": ["type"], "properties": { "type": { "const": "dog" }, "good": { "type": "boolean" } } },
+    "Node": {
+      "oneOf": [
+        { "type": "object", "required": ["op"], "properties": { "op": { "const": "leaf" }, "value": { "type": "integer" } } },
+        { "type": "object", "required": ["op", "children"], "properties": { "op": { "const": "branch" }, "children": { "type": "array", "items": { "$ref": "#/$defs/Node" } } } }
+      ]
+    }
+  }
+}

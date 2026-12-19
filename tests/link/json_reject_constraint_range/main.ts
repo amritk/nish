@@ -1,4 +1,4 @@
-// NL2889: a lower bound above the upper one leaves no value that passes.
+// NL2897: a lower bound above the upper one leaves no value that passes.
 import { JsonWriter } from "nish/json";
 import { jsonEncode } from "nish/json-typed";
 

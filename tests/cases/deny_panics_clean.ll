@@ -5,6 +5,7 @@
 @.str.0 = private unnamed_addr constant { i64, [37 x i8] } { i64 36, [37 x i8] c"build/test/deny_panics_clean.missing\00" }, align 8
 @nish_arena = external global %struct.nish_arena, align 8
 
+declare i1 @llvm.expect.i1(i1, i1)
 declare noalias noundef nonnull align 8 i8* @nish_arena_grow(i64 noundef) #4
 declare void @nish_free_arena() #2
 declare noundef i64 @nish_arena_mark() #2
@@ -160,21 +161,22 @@ entry:
   %9 = getelementptr inbounds %struct.nish_result.str.i32, %struct.nish_result.str.i32* %8, i32 0, i32 0
   %10 = load i1, i1* %9, align 1
   %11 = xor i1 %10, true
-  br i1 %11, label %if.then, label %if.end
+  %12 = call i1 @llvm.expect.i1(i1 %11, i1 false)
+  br i1 %12, label %if.then, label %if.end
 
 if.then:
   call void @nish_arena_release(i64 %arena.mark)
   ret i32 -1
 
 if.end:
-  %12 = load %struct.nish_result.str.i32*, %struct.nish_result.str.i32** %text.addr, align 8
-  %13 = getelementptr inbounds %struct.nish_result.str.i32, %struct.nish_result.str.i32* %12, i32 0, i32 1
-  %14 = load i8*, i8** %13, align 8
-  %15 = bitcast i8* %14 to i64*
-  %16 = load i64, i64* %15, align 8
-  %17 = trunc i64 %16 to i32
+  %13 = load %struct.nish_result.str.i32*, %struct.nish_result.str.i32** %text.addr, align 8
+  %14 = getelementptr inbounds %struct.nish_result.str.i32, %struct.nish_result.str.i32* %13, i32 0, i32 1
+  %15 = load i8*, i8** %14, align 8
+  %16 = bitcast i8* %15 to i64*
+  %17 = load i64, i64* %16, align 8
+  %18 = trunc i64 %17 to i32
   call void @nish_arena_release(i64 %arena.mark)
-  ret i32 %17
+  ret i32 %18
 }
 
 define noundef i32 @nish_main() #3 {

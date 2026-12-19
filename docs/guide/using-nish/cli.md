@@ -165,6 +165,13 @@ likely to add to it:
   the link goes through lld) and a stripped binary; `size` optimises for
   bytes; `debug` links fastest and keeps symbols; `wasi` builds a `wasm32-wasi`
   module instead of a native binary.
+  `speed` hands clang `-O3`, link-time optimisation and `-DNDEBUG` (which
+  drops the C runtime's own asserts), and drops unused sections and unwind
+  tables. It targets the baseline CPU of your architecture and tunes for no
+  particular core, so the binary runs on every CPU of that architecture
+  (only `--cpu x86-64-v3` below changes that). No profile adds `-march` of
+  its own or a fast-math flag, and your program's bounds and overflow checks
+  stay in.
   Every native profile links a hardened binary: position independent, with a
   read-only GOT (full RELRO), a non-executable stack, stack-clash probes,
   control-flow protection (CET on x86-64, BTI and pointer authentication on
@@ -876,15 +883,49 @@ What it maps today:
   stderr naming its pointer; the run still writes the module. An `integer`
   default is spelled in digits: `1E2` or `100.0` is refused.
 - `additionalProperties: false` makes an unknown key fail the decode in that
-  class; absent or `true`, the key is stepped over.
+  class; absent or `true`, the key is stepped over. An object whose only
+  members are an `additionalProperties` schema is a `Map<string, T>`.
+- A `$ref` to a pointer in the same document (`#`, `#/$defs/Name`,
+  `#/definitions/Name`, `#/components/schemas/Name`) is the type of the schema
+  it names; a schema named twice is one class, and every object schema in
+  `$defs` gets a class even when nothing names it. A class may reach itself through a
+  `| null` field, an array or a map; a `$ref` to another file or an `$anchor`
+  is refused.
+- `[T, "null"]`, OpenAPI's `nullable: true`, and `oneOf` or `anyOf` of `null`
+  and one schema make a `T | null` field (a nullable `boolean` is refused: a
+  string enum names its three states). `nullable: true` beside `allOf`,
+  `oneOf` or `anyOf` makes the merged class or the union nullable; beside a
+  `$ref` or at the root it is refused.
+- An OpenAPI document (an `openapi` key at the root) has no root class: each
+  `components.schemas` entry is a class named by its key.
+- A `oneOf` or `anyOf` of object schemas is a tagged union when one property
+  tells the branches apart: every branch gives it one value with `const` (or a
+  one-entry `enum`), or the schema carries an OpenAPI `discriminator` (its
+  `propertyName`, and `mapping` or each branch's name as the values). The union
+  is `type Pet = Cat | Dog`, an enum `PetTag`, and in each class a
+  `readonly kind` field whose typed-JSON `tag` is the branch's value, renamed
+  to the JSON key; `decode` picks the class by that key. A branch reached
+  twice, an untagged or optional union, and two tags that name the same enum
+  member are refused.
+- `allOf` of object schemas (a `$ref` to one among them) is one class with
+  every branch's properties and `required`; two branches that define the same
+  property or set the same class keyword are refused, and so is a branch
+  that sets `additionalProperties: false` while another adds properties. A
+  `$ref` branch that is closed keeps the merged class closed.
+- A nested object's `default` is kept only when it is what a new value of
+  its class already holds: `{}`, or members that each equal the default of
+  their field. Any other object default is a warning, and the field starts
+  as a new value of its class.
+- One schema writes at most 1000 classes; a schema that needs more is
+  refused.
 - `title`, `description`, `examples`, `deprecated`, `readOnly`, `writeOnly`,
   `externalDocs` and `x-*` keywords become the class's or field's JSDoc;
   `$comment` becomes a `//` line above it. One of the wrong kind (a
   `title` that is not a string, a `deprecated` that is not a boolean,
   `examples` that is not an array) is refused rather than dropped.
 
-Any other keyword (`$ref`, `oneOf`, `allOf`, `patternProperties`,
-`minLength`, `enum` on a string, a schema as `additionalProperties`, ...) is
+Any other keyword (`not`, an untagged `oneOf`, `patternProperties`,
+`minLength`, `enum` on a string, ...) is
 refused with its JSON Pointer, and nothing is
 written:
 
@@ -906,6 +947,7 @@ key. The flags:
 | `--check` | write nothing; exit 1 if the module is missing or not what this run would write |
 | `--root <Name>` | the root class's name (else the schema's `title`, else the file name) |
 | `--name <#pointer>=<Name>` | the class or field name for the schema at a pointer, such as `--name '#/properties/home=Place'`; the last `=` ends the pointer, and a pointer named twice is a usage error |
+| `--omit <#pointer>` | leave out the property at a pointer, such as `--omit '#/properties/avatar'`; one in a class with `additionalProperties: false`, or that names no property, is refused |
 | `--exact-numbers` | `JsonNumber` for every number and integer |
 | `--camel` | `snake_case` properties as `camelCase` fields |
 | `--allow-unknown <name>` | keep an unknown keyword as a JSDoc tag instead of refusing it |

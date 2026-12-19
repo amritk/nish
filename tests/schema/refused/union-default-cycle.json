@@ -1,0 +1,1 @@
+{"type":"object","required":["a"],"properties":{"a":{"$ref":"#/$defs/N"}},"$defs":{"N":{"oneOf":[{"type":"object","required":["kind","next"],"properties":{"kind":{"const":"n"},"next":{"$ref":"#/$defs/N"}}},{"type":"object","required":["kind"],"properties":{"kind":{"const":"e"}}}]}}}

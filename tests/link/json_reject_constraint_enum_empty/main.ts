@@ -1,4 +1,4 @@
-// NL2888: an empty `enum` leaves no value that passes.
+// NL2896: an empty `enum` leaves no value that passes.
 import { JsonWriter } from "nish/json";
 import { jsonEncode } from "nish/json-typed";
 

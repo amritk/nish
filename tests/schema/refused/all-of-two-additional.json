@@ -1,0 +1,1 @@
+{"type":"object","properties":{"a":{"allOf":[{"type":"object","additionalProperties":{"type":"string"},"properties":{"x":{"type":"string"}}},{"type":"object","additionalProperties":{"type":"string"},"properties":{"y":{"type":"string"}}}]}}}

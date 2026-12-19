@@ -195,7 +195,7 @@ const makeDirectory = (dir: string): boolean => {
   if (parent !== dir && !makeDirectory(parent)) {
     return false
   }
-  return mkdirSyncResult(dir).isOk()
+  return mkdirSync(dir).isOk()
 }
 
 /**
@@ -219,7 +219,7 @@ const makeScratchDirectory = (parent: string): string => {
   }
   for (let attempt: i32 = 0; attempt < 16; attempt++) {
     const dir = scratchName(parent, attempt, "")
-    const made = mkdirSyncModeResult(dir, 0o700)
+    const made = mkdirSyncMode(dir, 0o700)
     if (made.isOk()) {
       return dir
     }
@@ -2804,8 +2804,8 @@ const cachedTool = (
   if (written.isErr() || written.value !== source) {
     // Beside it and renamed over it, so a run compiling it at the same time never reads half a file.
     const temp = `${file}.${wallClockNanos()}.tmp`
-    if (writeFileSync(temp, source, 0o600).isErr() || renameSyncResult(temp, file).isErr()) {
-      unlinkSyncResult(temp).isOk()
+    if (writeFileSync(temp, source, 0o600).isErr() || renameSync(temp, file).isErr()) {
+      unlinkSync(temp).isOk()
       return toolFailed(tool, `${name}: cannot write ${file}`, json)
     }
   }

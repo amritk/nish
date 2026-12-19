@@ -1,4 +1,4 @@
-// NL2888: a count is a non-negative integer.
+// NL2896: a count is a non-negative integer.
 import { JsonWriter } from "nish/json";
 import { jsonEncode } from "nish/json-typed";
 

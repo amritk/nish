@@ -1,0 +1,1 @@
+schema: refused/discriminator-mapping-stray.json: #/components/schemas/P/discriminator/mapping/x: this `mapping` entry names no `$ref` of `oneOf`

@@ -25,6 +25,7 @@ import { Emitter, LoopTarget } from "./emit"
 import { emitIndex, emitNumberFromI64, emitOffset, emitRangeCheck, loadData, loadLength } from "./emit-arrays"
 import { emitFfiNullTest, emitPanicTail, panicTailCallees } from "./emit-builtins"
 import { loadField, structInfoOf } from "./emit-classes"
+import { referenceTag } from "./emit-fnrefs"
 import { templateParts } from "./emit-util"
 import { IRBlock, IRModule } from "./ir"
 import { INDEX_OF_ANY_KERNEL, REGEX_SCAN_KERNEL } from "./kernels"
@@ -1141,6 +1142,12 @@ export const emitStrictEquality = (emitter: Emitter, expr: Node): string => {
   // `T | null` compares against the literal `null` by pointer; the checker
   // allows nothing else.
   let opcode = negate ? "icmp ne" : "icmp eq"
+  if (emitter.table.fnRefWidth(type) > 0) {
+    // WP93 S4: a closure is null when its tag is 0, and the checker lets a
+    // closure meet only `null`, so the tags decide.
+    const left = referenceTag(emitter, type, lhs)
+    return emitter.fn.emitValue(`${opcode} i32 ${left}, ${referenceTag(emitter, type, rhs)}`)
+  }
   if (isFloat(type)) {
     opcode = negate ? "fcmp une" : "fcmp oeq"
   }

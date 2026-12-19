@@ -1,4 +1,4 @@
-// NL2888: an `i64` bound stops at 2^63 - 1 in magnitude, so the type's own minimum is refused, and the message says why.
+// NL2896: an `i64` bound stops at 2^63 - 1 in magnitude, so the type's own minimum is refused, and the message says why.
 import { JsonWriter } from "nish/json";
 import { jsonEncode } from "nish/json-typed";
 

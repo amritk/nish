@@ -1,4 +1,4 @@
-// NL2891: a format `jsonFormatId` does not know has no check.
+// NL2899: a format `jsonFormatId` does not know has no check.
 import { JsonWriter } from "nish/json";
 import { jsonEncode } from "nish/json-typed";
 

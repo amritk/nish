@@ -1,4 +1,4 @@
-// NL2886: a keyword that is not one of JSON Schema's validation keywords the option knows.
+// NL2894: a keyword that is not one of JSON Schema's validation keywords the option knows.
 import { JsonWriter } from "nish/json";
 import { jsonEncode } from "nish/json-typed";
 

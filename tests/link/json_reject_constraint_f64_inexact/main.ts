@@ -1,4 +1,4 @@
-// NL2888: an `f64` bound is a number the type holds exactly, so `0.1` would round.
+// NL2896: an `f64` bound is a number the type holds exactly, so `0.1` would round.
 import { JsonWriter } from "nish/json";
 import { jsonEncode } from "nish/json-typed";
 

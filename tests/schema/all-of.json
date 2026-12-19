@@ -1,0 +1,17 @@
+{
+  "title": "Doc",
+  "type": "object",
+  "required": ["item"],
+  "properties": {
+    "item": {
+      "allOf": [
+        { "$ref": "#/$defs/Base" },
+        { "type": "object", "description": "A named item.", "required": ["name"], "properties": { "name": { "type": "string" } } },
+        { "properties": { "tags": { "type": "array", "items": { "type": "string" } } } }
+      ]
+    }
+  },
+  "$defs": {
+    "Base": { "type": "object", "required": ["id"], "properties": { "id": { "type": "integer" } } }
+  }
+}

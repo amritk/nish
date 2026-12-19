@@ -1053,7 +1053,9 @@ const makeDispatcher = (
   const tag = new Local("$t", T_I32, false, STORAGE_PARAM)
   scope.declare(tag)
   fn.paramNames.push("$t")
-  fn.paramTypes.push(T_I32)
+  // A reference type that holds a closure passes its tag and environment
+  // together; the emitter takes the tag out for the switch (WP93 S4).
+  fn.paramTypes.push(table.fnRefWidth(type) > 0 ? type : T_I32)
   i = 0
   while (i < params.length) {
     const param = params[i]

@@ -1016,7 +1016,7 @@ above, each the smaller change:
   `uniqueBoolean` or the integer `unique*` method. Like every array and map
   check it reports at the value's `[` or `{`, not at the repeated element.
 - **An integer bound on an `i64` or `u64` stops at 2^63-1**: the checker
-  reads a bound as an `i64`, so a `u64` bound above that is NL2888.
+  reads a bound as an `i64`, so a `u64` bound above that is NL2896.
 - **`const` is accepted as an object key** by the parser, so `{ const: 3 }`
   can be written.
 - **Constraints are read in `checkJsonRests`**, once imports are bound, not

@@ -1,4 +1,4 @@
-// NL2888: `multipleOf` is above zero.
+// NL2896: `multipleOf` is above zero.
 import { JsonWriter } from "nish/json";
 import { jsonEncode } from "nish/json-typed";
 

@@ -1,4 +1,4 @@
-// NL2887: `uniqueItems` does not apply to an `f64[]`, whose equality NaN and -0 make unclear.
+// NL2895: `uniqueItems` does not apply to an `f64[]`, whose equality NaN and -0 make unclear.
 import { JsonWriter } from "nish/json";
 import { jsonEncode } from "nish/json-typed";
 

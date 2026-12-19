@@ -1,1 +1,1 @@
-schema: refused/type-union.json: #/properties/a/type: a list of types is a union, which lands in WP62 S3
+schema: refused/type-union.json: #/properties/a/type: two types are an untagged union, which has no typed-JSON form

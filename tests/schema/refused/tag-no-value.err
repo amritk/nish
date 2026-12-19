@@ -1,0 +1,1 @@
+schema: refused/tag-no-value.json: #/properties/a/oneOf/0: this branch gives the tag `kind` no value

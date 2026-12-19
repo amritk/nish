@@ -1,4 +1,4 @@
-// NL2890: a pattern `regexCompile` refuses could never be tested.
+// NL2898: a pattern `regexCompile` refuses could never be tested.
 import { JsonWriter } from "nish/json";
 import { jsonEncode } from "nish/json-typed";
 

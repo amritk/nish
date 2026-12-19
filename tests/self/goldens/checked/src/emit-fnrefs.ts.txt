@@ -3338,12 +3338,15 @@ import IRFunction from "./ir" -> struct IRFunction
 import paramValue from "./ir" -> function @paramValue
 import Node from "./nodes" -> struct Node
 import unwrapParens from "./emit-util" -> function @unwrapParens
+import CaptureSlot from "./parallel" -> struct CaptureSlot
+import capturesOf from "./parallel" -> function @capturesOf
 import FunctionSig from "./program" -> struct FunctionSig
 import ABI_HOST from "./types" -> const ABI_HOST
 import T_VOID from "./types" -> const T_VOID
 import isWasmBuild from "./visibility" -> function @isWasmBuild
 import Array.prototype.map from "nish/array" -> generic function map
 const outsideSetMessage: string = "function reference holds a function outside its place's set"
+const DISPATCH_ENV: string = "$env" [exported]
 function emitTagCheck(emitter: Emitter, sig: FunctionSig): void -> @emitTagCheck [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via IRFunction.newBlock
@@ -3533,6 +3536,87 @@ function countCallbacks(emitter: Emitter, sigs: FunctionSig[], delta: i32): void
   callee +4:17 IRFunction.emitValue -> @IRFunction.emitValue
   callee +5:5 IRFunction.emit -> @IRFunction.emit
   callee +6:5 IRFunction.emitValue -> @IRFunction.emitValue
+function intoSlot(emitter: Emitter, value: string, llvm: string): string -> @intoSlot
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via IRFunction.emitValue
+  escaping: value
+  calls: IRFunction.emitValue nish_str_at nish_str_concat nish_str_eq
+  pointer emitter: size=456 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 fn: IRFunction (const)
+  callee +5:12 IRFunction.emitValue -> @IRFunction.emitValue
+  local +8:11 bits: string (const)
+  callee +8:18 IRFunction.emitValue -> @IRFunction.emitValue
+  callee +9:12 IRFunction.emitValue -> @IRFunction.emitValue
+  callee +12:12 IRFunction.emitValue -> @IRFunction.emitValue
+  callee +14:10 IRFunction.emitValue -> @IRFunction.emitValue
+function outOfSlot(emitter: Emitter, raw: string, llvm: string): string -> @outOfSlot
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via IRFunction.emitValue
+  escaping: raw
+  calls: IRFunction.emitValue nish_str_at nish_str_concat nish_str_eq
+  pointer emitter: size=456 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 fn: IRFunction (const)
+  callee +5:12 IRFunction.emitValue -> @IRFunction.emitValue
+  local +8:11 bits: string (const)
+  callee +8:18 IRFunction.emitValue -> @IRFunction.emitValue
+  callee +9:12 IRFunction.emitValue -> @IRFunction.emitValue
+  callee +12:12 IRFunction.emitValue -> @IRFunction.emitValue
+  callee +14:10 IRFunction.emitValue -> @IRFunction.emitValue
+function closureSlotValue(emitter: Emitter, type: i32, env: string, slot: CaptureSlot): string -> @closureSlotValue [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via IRFunction.emitValue
+  escaping: type
+  calls: CaptureSlot.type Emitter.llvm IRFunction.emitValue nish_str_concat nish_str_from_i32 outOfSlot
+  pointer emitter: size=456 writesThrough=false captured=false passedTo=Emitter.llvm#0 outOfSlot#0 Emitter.llvm#0
+  pointer slot: size=16 writesThrough=false captured=false passedTo=CaptureSlot.type#0
+  stackSites=0 stackLocals=0
+  local +0:9 raw: string (const)
+  callee +0:15 IRFunction.emitValue -> @IRFunction.emitValue
+  callee +0:52 Emitter.llvm -> @Emitter.llvm
+  callee +1:10 outOfSlot -> @outOfSlot
+  callee +1:34 Emitter.llvm -> @Emitter.llvm
+  callee +1:47 CaptureSlot.type -> @CaptureSlot.type
+function closureConstant(emitter: Emitter, type: i32, tag: i32): string -> @closureConstant [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  escaping: type
+  calls: TypeTable.fnRefWidth nish_str_concat nish_str_from_i32
+  pointer emitter: size=456 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 width: i32 (const)
+  callee +0:17 TypeTable.fnRefWidth -> @TypeTable.fnRefWidth
+function closureValue(emitter: Emitter, type: i32, member: FunctionSig): string -> @closureValue [exported]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via Emitter.llvm
+  escaping: type
+  calls: CaptureSlot.type Emitter.captureValue Emitter.llvm IRFunction.emitValue capturesOf closureConstant intoSlot nish_str_concat nish_str_from_i32
+  pointer emitter: size=456 writesThrough=false captured=false passedTo=closureConstant#0 Emitter.llvm#0 intoSlot#0 Emitter.captureValue#0 Emitter.llvm#0
+  pointer member: size=336 writesThrough=true captured=true passedTo=capturesOf#0
+  stackSites=0 stackLocals=0
+  callee +0:12 closureConstant -> @closureConstant
+  local +2:9 ty: string (const)
+  callee +2:14 Emitter.llvm -> @Emitter.llvm
+  local +3:7 value: string (let)
+  callee +3:15 IRFunction.emitValue -> @IRFunction.emitValue
+  local +4:14 slot: CaptureSlot (const)
+  callee +4:22 capturesOf -> @capturesOf
+  local +5:11 raw: string (const)
+  callee +5:17 intoSlot -> @intoSlot
+  callee +5:35 Emitter.captureValue -> @Emitter.captureValue
+  callee +5:63 Emitter.llvm -> @Emitter.llvm
+  callee +5:76 CaptureSlot.type -> @CaptureSlot.type
+  callee +6:13 IRFunction.emitValue -> @IRFunction.emitValue
+function referenceTag(emitter: Emitter, type: i32, value: string): string -> @referenceTag [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via IRFunction.emitValue
+  escaping: type value
+  calls: Emitter.llvm IRFunction.emitValue TypeTable.fnRefWidth nish_str_concat
+  pointer emitter: size=456 writesThrough=false captured=false passedTo=Emitter.llvm#0
+  stackSites=0 stackLocals=0
+  callee +0:3 TypeTable.fnRefWidth -> @TypeTable.fnRefWidth
+  callee +1:7 IRFunction.emitValue -> @IRFunction.emitValue
+  callee +1:44 Emitter.llvm -> @Emitter.llvm
 function (param) => ...(param: IRParam): string -> @lowerWideDispatcher$arrow0
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish_str_concat paramValue

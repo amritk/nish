@@ -1,0 +1,1 @@
+The arrow reads `f`, which is `(i32) => i32`, and an arrow stored as a value carries each capture in one 8-byte slot

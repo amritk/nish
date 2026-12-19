@@ -1,0 +1,16 @@
+{
+  "title": "T",
+  "allOf": [
+    {
+      "$ref": "#/$defs/C"
+    }
+  ],
+  "$defs": {
+    "C": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string"
+      }
+    }
+  }
+}

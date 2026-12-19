@@ -6,6 +6,7 @@
 @.str.2 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"done\00" }, align 8
 @nish_arena = external global %struct.nish_arena, align 8
 
+declare i1 @llvm.expect.i1(i1, i1)
 declare noalias noundef nonnull align 8 i8* @nish_arena_grow(i64 noundef) #2
 declare void @nish_free_arena() #0
 declare noundef i64 @nish_arena_mark() #0
@@ -69,25 +70,26 @@ entry:
   %2 = getelementptr inbounds %struct.nish_result.void.str, %struct.nish_result.void.str* %1, i32 0, i32 0
   %3 = load i1, i1* %2, align 1
   %4 = xor i1 %3, true
-  br i1 %4, label %if.then, label %if.end
+  %5 = call i1 @llvm.expect.i1(i1 %4, i1 false)
+  br i1 %5, label %if.then, label %if.end
 
 if.then:
-  %5 = load %struct.nish_result.void.str*, %struct.nish_result.void.str** %bad.addr, align 8
-  %6 = getelementptr inbounds %struct.nish_result.void.str, %struct.nish_result.void.str* %5, i32 0, i32 1
-  %7 = load i8*, i8** %6, align 8
-  call void @nish_print(i8* %7)
+  %6 = load %struct.nish_result.void.str*, %struct.nish_result.void.str** %bad.addr, align 8
+  %7 = getelementptr inbounds %struct.nish_result.void.str, %struct.nish_result.void.str* %6, i32 0, i32 1
+  %8 = load i8*, i8** %7, align 8
+  call void @nish_print(i8* %8)
   br label %if.end
 
 if.end:
-  %8 = call %struct.nish_result.void.str* @checkPort(i32 443)
-  %9 = getelementptr inbounds %struct.nish_result.void.str, %struct.nish_result.void.str* %8, i32 0, i32 0
-  %10 = load i1, i1* %9, align 1
-  br i1 %10, label %res.ok, label %res.panic
+  %9 = call %struct.nish_result.void.str* @checkPort(i32 443)
+  %10 = getelementptr inbounds %struct.nish_result.void.str, %struct.nish_result.void.str* %9, i32 0, i32 0
+  %11 = load i1, i1* %10, align 1
+  br i1 %11, label %res.ok, label %res.panic
 
 res.panic:
-  %11 = getelementptr inbounds %struct.nish_result.void.str, %struct.nish_result.void.str* %8, i32 0, i32 1
-  %12 = load i8*, i8** %11, align 8
-  call void @nish_panic_chain(i8* bitcast ({ i64, [14 x i8] }* @.str.1 to i8*), i8* %12, i8* null, i8* null)
+  %12 = getelementptr inbounds %struct.nish_result.void.str, %struct.nish_result.void.str* %9, i32 0, i32 1
+  %13 = load i8*, i8** %12, align 8
+  call void @nish_panic_chain(i8* bitcast ({ i64, [14 x i8] }* @.str.1 to i8*), i8* %13, i8* null, i8* null)
   unreachable
 
 res.ok:

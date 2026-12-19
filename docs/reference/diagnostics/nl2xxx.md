@@ -2,7 +2,7 @@
 
 # NL2xxx\: the type checker
 
-The 884 codes of band 2. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
+The 885 codes of band 2. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
 
 ## NL2001
 
@@ -8933,7 +8933,7 @@ export const main = (): i32 => {
 ```
 
 ```log
-`User.json` has no option `renames`: typed JSON's options are `rename` and `optional`, and `presence`, `tag`, `unwrap`, `ref`, `rest`, `unknown` and `constraints`
+`User.json` has no option `renames`: typed JSON's options are `rename` and `optional`, and `presence`, `tag`, `unwrap`, `ref`, `rest` and `unknown`
 ```
 
 ## NL2495
@@ -13852,23 +13852,25 @@ export const main = (): i32 => {
 The message of an error contains:
 
 ```log
-…`: a function reference names a top-level function and carries no environment
+…`: only an arrow written in the body of a function that is not generic and not a method of a generic class carries what it captures; at module level, in a generic function or method, or as an `async` arrow, a function reference names a top-level function and carries no environment
 ```
 
 [`nl2731_fnref_capturing_arrow.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl2731_fnref_capturing_arrow.ts):
 
 ```ts
-// NL2731: an arrow in a value position that reads a local of the function
-// around it. A reference is a tag, so it has nowhere to keep `n`.
-export const main = (): i32 => {
-  const n = 3;
+// NL2731: an arrow in a value position that reads a parameter of a generic
+// function around it. Only a body that is not generic, nor a generic class's
+// method, stores its captures, so here the reference is a tag with nowhere to keep `n`.
+const pick = <T>(n: i32, _tag: T): i32 => {
   const f = (x: i32): i32 => x + n;
   return f(1);
 };
+
+export const main = (): i32 => pick(3, true);
 ```
 
 ```log
-this arrow captures `n`: a function reference names a top-level function and carries no environment
+this arrow captures `n`: only an arrow written in the body of a function that is not generic and not a method of a generic class carries what it captures; at module level, in a generic function or method, or as an `async` arrow, a function reference names a top-level function and carries no environment
 ```
 
 ## NL2732
@@ -16642,7 +16644,7 @@ The message of an error contains:
 The message of an error contains:
 
 ```log
-…a constraint is one of `minimum`, `maximum`, `exclusiveMinimum`, `exclusiveMaximum`, `multipleOf`, `minLength`, `maxLength`, `pattern`, `format`, `enum`, `const`, `minItems`, `maxItems`, `uniqueItems`, `minProperties` and `maxProperties`
+…values, and an arrow stored as a value carries at most four: its captures travel inline with the reference, one 8-byte slot each, so that storing it allocates nothing; capture an object that holds the values instead
 ```
 
 ## NL2887
@@ -16650,7 +16652,7 @@ The message of an error contains:
 The message of an error contains:
 
 ```log
-…the bounds and `multipleOf` apply to a number, `minLength`, `maxLength`, `pattern` and `format` to a string, `enum` and `const` to a string or an integer, `minItems` and `maxItems` to an array, `uniqueItems` to an array of integers, strings or booleans, and `minProperties` and `maxProperties` to a `Map`
+` values: an arrow stored as this type captures values, and two references to one arrow with different captures are different functions; compare each with `null`, or compare the values the arrows read
 ```
 
 ## NL2888
@@ -16658,7 +16660,7 @@ The message of an error contains:
 The message of an error contains:
 
 ```log
-…a bound is a number literal the field's type holds exactly, a length or a count a non-negative integer, `multipleOf` a positive number, `pattern` and `format` a string literal, `enum` an array literal, `const` one literal, and `uniqueItems` `true` or `false`
+`, and an arrow stored as a value carries each capture in one 8-byte slot, which holds a number, a `boolean`, a string, an array or an object and nothing wider; capture the object that holds it, or the field of it the arrow reads
 ```
 
 ## NL2889
@@ -16666,7 +16668,7 @@ The message of an error contains:
 The message of an error contains:
 
 ```log
-…no value passes both, so every decoding that reads the field would fail
+`, a `let` of the function it is written in: an arrow stored as a value carries a copy of what it captures, taken when the arrow is made, so it may read only a `const` or a parameter of that function, whose value no later assignment can make differ from the copy; bind the value to a `const` before the arrow, `const …
 ```
 
 ## NL2890
@@ -16674,7 +16676,7 @@ The message of an error contains:
 The message of an error contains:
 
 ```log
-…a pattern is compiled with the program, so it is one `regexCompile` accepts
+`, which belongs to the function it is written in: an arrow stored as a value carries a copy of what it captures, taken when the arrow is made, so an assignment would change only its own copy; make the arrow answer the value and assign it where the arrow is called, or write through an object the function holds (`box.n = v`, `list.push(v)`)
 ```
 
 ## NL2891
@@ -16682,7 +16684,7 @@ The message of an error contains:
 The message of an error contains:
 
 ```log
-…a format is one of `date-time`, `date`, `time`, `duration`, `email`, `hostname`, `ipv4`, `ipv6`, `uuid`, `uri`, `uri-reference`, `iri`, `iri-reference`, `uri-template` and `regex`
+The arrow reads `this`: an arrow stored as a value may read the `const` locals and the parameters of the function it is written in, and `this` is neither; bind it, or what the arrow needs of it, to a `const` before the arrow (`const self = this`, `const k = this.k`)
 ```
 
 ## NL2892
@@ -16690,5 +16692,13 @@ The message of an error contains:
 The message of an error contains:
 
 ```log
-…each value of `enum` and `const` is a literal of the field's own type, written as it decodes, so a decoded value can equal it
+`, and an arrow stored as a value cannot capture it: …
+```
+
+## NL2893
+
+The message of an error contains:
+
+```log
+`, which an arrow that captures values is stored as: a task is handed its argument
 ```

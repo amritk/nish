@@ -1,0 +1,1 @@
+schema: refused/discriminator-nullable.json: #/properties/s/discriminator: `discriminator` on a nullable names no variants

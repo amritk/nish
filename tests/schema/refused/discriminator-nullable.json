@@ -1,0 +1,29 @@
+{
+  "title": "T",
+  "type": "object",
+  "properties": {
+    "s": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "$ref": "#/$defs/A"
+        }
+      ],
+      "discriminator": {
+        "propertyName": "kind"
+      }
+    }
+  },
+  "$defs": {
+    "A": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "const": "a"
+        }
+      }
+    }
+  }
+}

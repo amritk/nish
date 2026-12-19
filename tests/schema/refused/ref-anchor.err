@@ -1,0 +1,1 @@
+schema: refused/ref-anchor.json: #/properties/a/$ref: `#thing` names an anchor, which is not read; a JSON pointer such as `#/$defs/Name` names the schema

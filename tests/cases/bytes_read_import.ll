@@ -5,6 +5,7 @@
 @.str.0 = private unnamed_addr constant { i64, [27 x i8] } { i64 26, [27 x i8] c"tests/cases/bytes_read.bin\00" }, align 8
 @nish_arena = external global %struct.nish_arena, align 8
 
+declare i1 @llvm.expect.i1(i1, i1)
 declare noalias noundef nonnull align 8 i8* @nish_arena_grow(i64 noundef) #1
 declare noundef i64 @nish_arena_mark() #2
 declare void @nish_arena_release(i64 noundef) #2
@@ -57,54 +58,55 @@ entry:
   %9 = getelementptr inbounds %struct.nish_result.arr.u8.i32, %struct.nish_result.arr.u8.i32* %8, i32 0, i32 0
   %10 = load i1, i1* %9, align 1
   %11 = xor i1 %10, true
-  br i1 %11, label %if.then, label %if.end
+  %12 = call i1 @llvm.expect.i1(i1 %11, i1 false)
+  br i1 %12, label %if.then, label %if.end
 
 if.then:
   call void @nish_arena_release(i64 %arena.mark)
   ret i32 -1
 
 if.end:
-  %12 = load %struct.nish_result.arr.u8.i32*, %struct.nish_result.arr.u8.i32** %read.addr, align 8
-  %13 = getelementptr inbounds %struct.nish_result.arr.u8.i32, %struct.nish_result.arr.u8.i32* %12, i32 0, i32 1
-  %14 = load %struct.nish_array*, %struct.nish_array** %13, align 8
-  store %struct.nish_array* %14, %struct.nish_array** %bytes.addr, align 8
-  %15 = load %struct.nish_array*, %struct.nish_array** %bytes.addr, align 8
-  %16 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %15, i64 0, i32 0
-  %17 = load i64, i64* %16, align 8, !alias.scope !3, !noalias !4, !tbaa !10
-  %18 = icmp ult i64 3, %17
-  br i1 %18, label %bounds.ok, label %bounds.fail
+  %13 = load %struct.nish_result.arr.u8.i32*, %struct.nish_result.arr.u8.i32** %read.addr, align 8
+  %14 = getelementptr inbounds %struct.nish_result.arr.u8.i32, %struct.nish_result.arr.u8.i32* %13, i32 0, i32 1
+  %15 = load %struct.nish_array*, %struct.nish_array** %14, align 8
+  store %struct.nish_array* %15, %struct.nish_array** %bytes.addr, align 8
+  %16 = load %struct.nish_array*, %struct.nish_array** %bytes.addr, align 8
+  %17 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %16, i64 0, i32 0
+  %18 = load i64, i64* %17, align 8, !alias.scope !3, !noalias !4, !tbaa !10
+  %19 = icmp ult i64 3, %18
+  br i1 %19, label %bounds.ok, label %bounds.fail
 
 bounds.fail:
-  call void @nish_panic_index(i64 3, i64 %17)
+  call void @nish_panic_index(i64 3, i64 %18)
   unreachable
 
 bounds.ok:
-  %19 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %15, i64 0, i32 2
-  %20 = load i8*, i8** %19, align 8, !alias.scope !3, !noalias !4, !tbaa !11
-  %21 = bitcast i8* %20 to i8*
-  %22 = getelementptr inbounds i8, i8* %21, i64 3
-  %23 = load i8, i8* %22, align 1, !alias.scope !4, !noalias !3, !tbaa !13
-  %24 = zext i8 %23 to i32
-  %25 = load %struct.nish_array*, %struct.nish_array** %bytes.addr, align 8
-  %26 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %25, i64 0, i32 0
-  %27 = load i64, i64* %26, align 8, !alias.scope !3, !noalias !4, !tbaa !10
-  %28 = icmp ult i64 4, %27
-  br i1 %28, label %bounds.ok.1, label %bounds.fail.1
+  %20 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %16, i64 0, i32 2
+  %21 = load i8*, i8** %20, align 8, !alias.scope !3, !noalias !4, !tbaa !11
+  %22 = bitcast i8* %21 to i8*
+  %23 = getelementptr inbounds i8, i8* %22, i64 3
+  %24 = load i8, i8* %23, align 1, !alias.scope !4, !noalias !3, !tbaa !13
+  %25 = zext i8 %24 to i32
+  %26 = load %struct.nish_array*, %struct.nish_array** %bytes.addr, align 8
+  %27 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %26, i64 0, i32 0
+  %28 = load i64, i64* %27, align 8, !alias.scope !3, !noalias !4, !tbaa !10
+  %29 = icmp ult i64 4, %28
+  br i1 %29, label %bounds.ok.1, label %bounds.fail.1
 
 bounds.fail.1:
-  call void @nish_panic_index(i64 4, i64 %27)
+  call void @nish_panic_index(i64 4, i64 %28)
   unreachable
 
 bounds.ok.1:
-  %29 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %25, i64 0, i32 2
-  %30 = load i8*, i8** %29, align 8, !alias.scope !3, !noalias !4, !tbaa !11
-  %31 = bitcast i8* %30 to i8*
-  %32 = getelementptr inbounds i8, i8* %31, i64 4
-  %33 = load i8, i8* %32, align 1, !alias.scope !4, !noalias !3, !tbaa !13
-  %34 = zext i8 %33 to i32
-  %35 = add nsw i32 %24, %34
+  %30 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %26, i64 0, i32 2
+  %31 = load i8*, i8** %30, align 8, !alias.scope !3, !noalias !4, !tbaa !11
+  %32 = bitcast i8* %31 to i8*
+  %33 = getelementptr inbounds i8, i8* %32, i64 4
+  %34 = load i8, i8* %33, align 1, !alias.scope !4, !noalias !3, !tbaa !13
+  %35 = zext i8 %34 to i32
+  %36 = add nsw i32 %25, %35
   call void @nish_arena_release(i64 %arena.mark)
-  ret i32 %35
+  ret i32 %36
 }
 
 attributes #0 = { nounwind "probe-stack"="inline-asm" }

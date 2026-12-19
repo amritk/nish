@@ -543,7 +543,7 @@ What Nish lacks for this, measured against the 0.55.0 seed:
 | clang 18 drops `counted_by` and `sized_by` on a parameter | a header states a count as `annotate("nish:count(n)")` | S12 (D11) |
 | a method may not return a handle; no `static` | factories are top-level functions | not planned |
 | a user class cannot declare `[Symbol.iterator]` (NL1041) | a C iterator wraps as `next(): T \| null` | not planned |
-| no closures, no stored callbacks | a callback API is wrapped only once bound | WP93, #1997, S10 |
+| no closure or function reference across the C ABI (NL2881) | a callback API is wrapped only once bound | WP93, #1997, S10 |
 | no overloads, no optional parameters | C++ overloads get a suffix; defaults still work | not planned |
 | no inheritance | a C++ hierarchy flattens to one handle class per class | D8 |
 | a `string` crosses only NUL-terminated | Rust `&str` and length APIs need S21's pair | S21 |

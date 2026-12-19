@@ -1,4 +1,4 @@
-// NL2889: bounds are ordered exactly, not as doubles: 2^53 + 1 and 2^53
+// NL2897: bounds are ordered exactly, not as doubles: 2^53 + 1 and 2^53
 // are one double, and as `i64` bounds the lower one is still the larger.
 import { JsonWriter } from "nish/json";
 import { jsonEncode } from "nish/json-typed";

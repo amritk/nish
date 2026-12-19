@@ -1,4 +1,4 @@
-// NL2889: a `minProperties` above the `maxProperties` leaves no map that passes.
+// NL2897: a `minProperties` above the `maxProperties` leaves no map that passes.
 import { JsonWriter } from "nish/json";
 import { jsonEncode } from "nish/json-typed";
 

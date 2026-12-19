@@ -1,4 +1,4 @@
-// NL2888: a `pattern` is a string literal.
+// NL2896: a `pattern` is a string literal.
 import { JsonWriter } from "nish/json";
 import { jsonEncode } from "nish/json-typed";
 

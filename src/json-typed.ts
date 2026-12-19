@@ -1309,7 +1309,7 @@ const jsonCountOf = (node: Node): i32 => {
   return toI32(parseIntegerLiteral(bound))
 }
 
-/** A `constraints` value that is not a literal its keyword can check (NL2888); `why` says what is wrong. */
+/** A `constraints` value that is not a literal its keyword can check (NL2896); `why` says what is wrong. */
 const jsonConstraintValue = (
   ctx: CheckContext,
   info: StructInfo,
@@ -1318,7 +1318,7 @@ const jsonConstraintValue = (
   keyword: string,
   why: string
 ): void => {
-  // The words after `why` are NL2888's.
+  // The words after `why` are NL2896's.
   ctx.error(
     node,
     `\`${info.name}.${JSON_OPTIONS}\` gives \`${field}\`'s \`${keyword}\` a value it cannot check (${why}): ` +
@@ -1327,7 +1327,7 @@ const jsonConstraintValue = (
   )
 }
 
-/** A value of `enum` or `const` that is not a literal of the field's type (NL2892). */
+/** A value of `enum` or `const` that is not a literal of the field's type (NL2900). */
 const jsonEnumValue = (
   ctx: CheckContext,
   info: StructInfo,
@@ -1335,7 +1335,7 @@ const jsonEnumValue = (
   field: FieldInfo,
   keyword: string
 ): void => {
-  // The words after the type are NL2892's.
+  // The words after the type are NL2900's.
   ctx.error(
     node,
     `\`${info.name}.${JSON_OPTIONS}\` gives \`${field.name}\`'s \`${keyword}\` a value not of its type \`${ctx.table.typeName(ctx.table.stripNull(field.type))}\`: ` +
@@ -1379,7 +1379,7 @@ const jsonReadConstraint = (
   const keyword = jsonKeywordOf(name)
   const value = prop.children[0]
   if (keyword === 0) {
-    // The words after the keyword are NL2886's.
+    // The words after the keyword are NL2894's.
     ctx.error(
       prop,
       `\`${info.name}.${JSON_OPTIONS}\` constrains \`${field.name}\` by \`${name}\`, which is no keyword typed JSON checks: ` +
@@ -1395,7 +1395,7 @@ const jsonReadConstraint = (
     fits = f !== null && f.kind === JSON_FIELD_ARRAY && f.scalar !== T_F64
   }
   if (!fits) {
-    // The words after the type are NL2887's.
+    // The words after the type are NL2895's.
     ctx.error(
       prop,
       `\`${info.name}.${JSON_OPTIONS}\` constrains \`${field.name}\` by \`${name}\`, which does not apply to its type \`${ctx.table.typeName(type)}\`: ` +
@@ -1454,7 +1454,7 @@ const jsonReadConstraint = (
     if (keyword === JSON_KEYWORD_PATTERN) {
       const compiled = regexCompile(text, "")
       if (compiled.isErr()) {
-        // The words after the reason are NL2890's.
+        // The words after the reason are NL2898's.
         ctx.error(
           value,
           `\`${info.name}.${JSON_OPTIONS}\` gives \`${field.name}\` a \`pattern\` that \`nish/regex\` refuses (${compiled.error}): ` +
@@ -1467,7 +1467,7 @@ const jsonReadConstraint = (
     }
     const id = jsonFormatId(text)
     if (id < 0) {
-      // The words after the format's name are NL2891's.
+      // The words after the format's name are NL2899's.
       ctx.error(
         value,
         `\`${info.name}.${JSON_OPTIONS}\` gives \`${field.name}\` the \`format\` ${jsonQuote(text)}, which \`nish/json-format\` does not check: ` +
@@ -1540,7 +1540,7 @@ export const jsonConstraintOf = (field: FieldInfo, keyword: i32): JsonConstraint
   return null
 }
 
-/** NL2889 when `field`'s lower bound `low` is above its upper bound `high`, so no value passes both. */
+/** NL2897 when `field`'s lower bound `low` is above its upper bound `high`, so no value passes both. */
 const jsonCheckRange = (
   ctx: CheckContext,
   info: StructInfo,
@@ -1559,7 +1559,7 @@ const jsonCheckRange = (
   const above =
     lo.text.length > 0 ? new JsonDecimal(lo.text).compare(new JsonDecimal(hi.text)) > 0 : lo.value > hi.value
   if (above) {
-    // The words after the upper bound's name are NL2889's.
+    // The words after the upper bound's name are NL2897's.
     ctx.error(
       node,
       `\`${info.name}.${JSON_OPTIONS}\` gives \`${field.name}\` a \`${lowName}\` above its \`${highName}\`: ` +

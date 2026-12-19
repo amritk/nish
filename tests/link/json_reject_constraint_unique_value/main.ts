@@ -1,4 +1,4 @@
-// NL2888: `uniqueItems` is `true` or `false`.
+// NL2896: `uniqueItems` is `true` or `false`.
 import { JsonWriter } from "nish/json";
 import { jsonEncode } from "nish/json-typed";
 

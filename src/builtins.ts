@@ -182,58 +182,86 @@ export const conversionTarget = (name: string): i32 => {
 }
 
 /**
- * The twin a file builtin's `Result` bridge stands for: `name` without a
- * trailing `Result`, so `renameSync` and `renameSyncResult` are one builtin.
- */
-export const bridgeTwin = (name: string): string =>
-  name.endsWith("Result") ? name.slice(0, name.length - 6) : name
-
-/**
  * The path builtins (#2888): `renameSync`, `unlinkSync`, `mkdirSync`,
  * `mkdirSyncMode`, `readdirSync` and `realpathSync`, each answering a `Result`
- * whose `Err` is the positive errno, under its own name or its `…Result`
- * bridge's (#2981).
+ * whose `Err` is the positive errno.
  */
-export const isPathBridge = (name: string): boolean =>
+export const isPathBuiltin = (name: string): boolean =>
   name === "renameSync" ||
-  name === "renameSyncResult" ||
   name === "unlinkSync" ||
-  name === "unlinkSyncResult" ||
   name === "mkdirSync" ||
-  name === "mkdirSyncResult" ||
   name === "mkdirSyncMode" ||
-  name === "mkdirSyncModeResult" ||
   name === "readdirSync" ||
-  name === "readdirSyncResult" ||
-  name === "realpathSync" ||
-  name === "realpathSyncResult"
+  name === "realpathSync"
 
 /**
  * The descriptor and stat builtins (#2889): `fileOpen`, `fileReadAt`,
  * `fileSize`, `fileClose`, `lstatOwnerModeSync` and `statMtimeSync`, each
- * answering a `Result` whose `Err` is the positive errno, under its own name
- * or its `…Result` bridge's (#2981).
+ * answering a `Result` whose `Err` is the positive errno.
  */
-export const isFdBridge = (name: string): boolean =>
+export const isFdBuiltin = (name: string): boolean =>
   name === "fileOpen" ||
-  name === "fileOpenResult" ||
   name === "fileReadAt" ||
-  name === "fileReadAtResult" ||
   name === "fileSize" ||
-  name === "fileSizeResult" ||
   name === "fileClose" ||
-  name === "fileCloseResult" ||
   name === "lstatOwnerModeSync" ||
-  name === "lstatOwnerModeSyncResult" ||
-  name === "statMtimeSync" ||
-  name === "statMtimeSyncResult"
+  name === "statMtimeSync"
+
+/** The sentence that sends a removed `…Result` bridge to its real name. */
+const useInstead = (call: string, answer: string): string => `use \`${call}\`, which answers \`${answer}\``
 
 /**
- * The file builtins removed in favour of their `Result` forms, each with the
- * sentence that names its replacement, so a program that still calls one is
- * told where to go; "" for any other name.
+ * The `…Result` bridge of a path, descriptor or stat builtin (#2981), removed
+ * once its real name answered the same `Result` (#2890): the sentence naming
+ * that name, or "".
  */
-export const removedFileTwin = (name: string): string => {
+const removedBridge = (name: string): string => {
+  if (name === "renameSyncResult") {
+    return useInstead("renameSync(from, to)", "Result<void, i32>")
+  }
+  if (name === "unlinkSyncResult") {
+    return useInstead("unlinkSync(path)", "Result<void, i32>")
+  }
+  if (name === "mkdirSyncResult") {
+    return useInstead("mkdirSync(path)", "Result<void, i32>")
+  }
+  if (name === "mkdirSyncModeResult") {
+    return useInstead("mkdirSyncMode(path, mode)", "Result<void, i32>")
+  }
+  if (name === "readdirSyncResult") {
+    return useInstead("readdirSync(path)", "Result<string[], i32>")
+  }
+  if (name === "realpathSyncResult") {
+    return useInstead("realpathSync(path)", "Result<string, i32>")
+  }
+  if (name === "fileOpenResult") {
+    return useInstead("fileOpen(path)", "Result<i32, i32>")
+  }
+  if (name === "fileReadAtResult") {
+    return useInstead("fileReadAt(fd, buf, off, len, pos)", "Result<i32, i32>")
+  }
+  if (name === "fileSizeResult") {
+    return useInstead("fileSize(fd)", "Result<i64, i32>")
+  }
+  if (name === "fileCloseResult") {
+    return useInstead("fileClose(fd)", "Result<void, i32>")
+  }
+  if (name === "lstatOwnerModeSyncResult") {
+    return useInstead("lstatOwnerModeSync(path)", "Result<i64, i32>")
+  }
+  if (name === "statMtimeSyncResult") {
+    return useInstead("statMtimeSync(path)", "Result<f64, i32>")
+  }
+  return ""
+}
+
+/**
+ * The file builtins removed in favour of their `Result` forms (the four twins
+ * and the twelve `…Result` bridges), each with the sentence that names its
+ * replacement, so a program that still calls one is told where to go; "" for
+ * any other name.
+ */
+export const removedFileBuiltin = (name: string): string => {
   if (name === "readFileBytesSync") {
     return "use `readBytesSync(path)`, which answers `Result<u8[], i32>`"
   }
@@ -246,7 +274,7 @@ export const removedFileTwin = (name: string): string => {
   if (name === "createFileExclusiveSync") {
     return "use `createFileSync(path, data, mode)`, which answers `Result<void, i32>` and `Err(17)` when the file exists"
   }
-  return ""
+  return removedBridge(name)
 }
 
 export const isBuiltinFunction = (name: string): boolean => {
@@ -298,19 +326,12 @@ export const isBuiltinFunction = (name: string): boolean => {
     name === "waitPid" ||
     name === "availableParallelism" ||
     name === "totalMemory" ||
-    name === "renameSync" ||
-    name === "unlinkSync" ||
-    name === "mkdirSyncMode" ||
-    isPathBridge(name) ||
-    isFdBridge(name) ||
+    isPathBuiltin(name) ||
+    isFdBuiltin(name) ||
     name === "writeBytes" ||
     name === "setNice" ||
     name === "setIdlePriority" ||
     name === "setCpuAffinity" ||
-    name === "fileOpen" ||
-    name === "fileReadAt" ||
-    name === "fileSize" ||
-    name === "fileClose" ||
     isTermExport(name) ||
     isNetExport(name) ||
     isUnsafeExport(name) ||
@@ -1413,7 +1434,7 @@ export const checkBuiltinFunctionNamed = (
   // before it trusts a program it found on its own (docs/security/cli.md,
   // CLI-9): `access(X_OK)`. Refused on wasm, as `statMtimeSync` is, because
   // runtime-host.c is empty on a wasm build. `lstatOwnerModeSync`, the owner
-  // and mode to compare with `geteuid`, is a descriptor and stat bridge below.
+  // and mode to compare with `geteuid`, is a descriptor and stat builtin below.
   if (name === "isExecutableSync") {
     if (checkBuiltinArity(ctx, call, name, args, 1) && !refuseOnWasm(ctx, call, name)) {
       checkArgumentType(ctx, args.children[0], scope, name, T_STRING)
@@ -1545,43 +1566,39 @@ export const checkBuiltinFunctionNamed = (
   // never an exit. A freestanding wasm32 build has no stdout to reach.
   // `writeBytes` takes `netWrite`'s range-checked `(bytes, off, len)` without
   // the descriptor, as `readStdin` takes `netRead`'s.
-  // The path builtins (#2888, #2981): one call, arity and refusal under either
-  // name, the answer a `Result` whose `Err` is the positive errno. `src/`
-  // calls the `…Result` bridges until a release ships the flipped names.
-  if (isPathBridge(name)) {
-    const twin = bridgeTwin(name)
-    const arity = twin === "renameSync" || twin === "mkdirSyncMode" ? 2 : 1
-    const refused = twin === "renameSync" || twin === "unlinkSync" || twin === "mkdirSyncMode"
+  // The path builtins (#2888, #2981): the answer a `Result` whose `Err` is the
+  // positive errno.
+  if (isPathBuiltin(name)) {
+    const arity = name === "renameSync" || name === "mkdirSyncMode" ? 2 : 1
+    const refused = name === "renameSync" || name === "unlinkSync" || name === "mkdirSyncMode"
     if (
       checkBuiltinArity(ctx, call, name, args, arity) &&
       !(refused && refuseOnFreestandingWasm(ctx, call, name))
     ) {
       checkArgumentType(ctx, args.children[0], scope, name, T_STRING)
       if (arity === 2) {
-        checkArgumentType(ctx, args.children[1], scope, name, twin === "renameSync" ? T_STRING : T_I32)
+        checkArgumentType(ctx, args.children[1], scope, name, name === "renameSync" ? T_STRING : T_I32)
       }
     }
     let ok = T_VOID
-    if (twin === "readdirSync") {
+    if (name === "readdirSync") {
       ok = ctx.table.arrayOf(T_STRING)
-    } else if (twin === "realpathSync") {
+    } else if (name === "realpathSync") {
       ok = T_STRING
     }
     return ctx.table.resultOf(ok, T_I32, R_UNKNOWN)
   }
-  // The descriptor and stat builtins (#2889, #2981): one call, arity, argument
-  // types and refusal under either name, the answer a `Result` whose `Err` is
-  // the positive errno.
-  if (isFdBridge(name)) {
-    const twin = bridgeTwin(name)
-    const stat = twin === "lstatOwnerModeSync" || twin === "statMtimeSync"
+  // The descriptor and stat builtins (#2889, #2981): the answer a `Result`
+  // whose `Err` is the positive errno.
+  if (isFdBuiltin(name)) {
+    const stat = name === "lstatOwnerModeSync" || name === "statMtimeSync"
     if (
-      checkBuiltinArity(ctx, call, name, args, twin === "fileReadAt" ? 5 : 1) &&
+      checkBuiltinArity(ctx, call, name, args, name === "fileReadAt" ? 5 : 1) &&
       !(stat ? refuseOnWasm(ctx, call, name) : refuseFileOnFreestandingWasm(ctx, call, name))
     ) {
-      const path = stat || twin === "fileOpen"
+      const path = stat || name === "fileOpen"
       checkArgumentType(ctx, args.children[0], scope, name, path ? T_STRING : T_I32)
-      if (twin === "fileReadAt") {
+      if (name === "fileReadAt") {
         checkBuffer(ctx, args.children[1], scope, name, T_U8, true)
         checkArgumentType(ctx, args.children[2], scope, name, T_I32)
         checkArgumentType(ctx, args.children[3], scope, name, T_I32)
@@ -1589,11 +1606,11 @@ export const checkBuiltinFunctionNamed = (
       }
     }
     let ok = T_I32
-    if (twin === "fileClose") {
+    if (name === "fileClose") {
       ok = T_VOID
-    } else if (twin === "fileSize" || twin === "lstatOwnerModeSync") {
+    } else if (name === "fileSize" || name === "lstatOwnerModeSync") {
       ok = T_I64
-    } else if (twin === "statMtimeSync") {
+    } else if (name === "statMtimeSync") {
       ok = T_F64
     }
     return ctx.table.resultOf(ok, T_I32, R_UNKNOWN)

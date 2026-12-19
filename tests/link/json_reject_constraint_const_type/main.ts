@@ -1,4 +1,4 @@
-// NL2892: a `const` of another type than the field's could never equal a decoded value.
+// NL2900: a `const` of another type than the field's could never equal a decoded value.
 import { JsonWriter } from "nish/json";
 import { jsonEncode } from "nish/json-typed";
 

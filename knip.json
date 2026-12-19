@@ -17,6 +17,8 @@
     "bin/*.js",
     "web/*.mjs",
     "playground/*.mjs",
+    "playground/page/*.mjs",
+    "playground/worker/*.mjs",
     "playground/examples/*.ts",
     "examples/**/*.{ts,mjs}",
     "examples/gfx/demos/web/coi-sw.js",
@@ -47,7 +49,20 @@
     "docs/site/break/**",
     "demos/**"
   ],
-  "ignoreDependencies": ["cookbook-pkg", "elysia", "hono", "playwright"],
+  "ignoreDependencies": [
+    "cookbook-pkg",
+    "elysia",
+    "hono",
+    "playwright",
+    "@codemirror/lang-javascript",
+    "@codemirror/lint",
+    "@codemirror/state",
+    "@codemirror/theme-one-dark",
+    "@codemirror/view",
+    "@xterm/addon-fit",
+    "@xterm/xterm",
+    "codemirror"
+  ],
   "ignoreBinaries": ["clang", "ld.lld", "llc", "llvm-as", "llvm-dwarfdump", "llvm-link", "llvm-nm", "openssl", "opt", "size", "nish", "unshare", "wrk", "taskset", "strace", "h2load", "script", "gdb", "lldb", "fish", "ffmpeg", "prlimit"],
   "ignoreExportsUsedInFile": false
 }

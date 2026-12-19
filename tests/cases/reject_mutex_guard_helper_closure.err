@@ -1,1 +1,1 @@
-this arrow captures `g`: a function reference names a top-level function and carries no environment
+The arrow reads `g`, which is `MutexGuard<Counter>`, and an arrow stored as a value cannot capture it

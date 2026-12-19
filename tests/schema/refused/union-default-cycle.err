@@ -1,0 +1,1 @@
+schema: refused/union-default-cycle.json: #/$defs/N/oneOf/0/properties/next: the default of `N` here builds a `NN` that builds one again, so it never returns; allow `null`, or make another variant the union's first
