@@ -173,7 +173,10 @@ int *nish_errno_ptr(void);
  * chunks of a region that is not entered onto the thread's current arena, so
  * they live on until that arena releases below them, and makes its handle
  * stale: an `awaitAll` lane's region, once the lane has answered; it panics
- * on a child region or a region with children. `nish_region_child_new` makes
+ * on a child region or a region with children. `nish_region_lane` makes the
+ * region of an `awaitAll` member that has just waited for the first time and
+ * moves into it what the member bumped in the thread's arena since `at`, a
+ * 16-byte block bumped just before the member started. `nish_region_child_new` makes
  * a region whose parent is the one entered last on this thread, and panics
  * when none is; freeing a region frees its children, deepest first, and
  * panics before freeing anything when any of them is entered. The wasm
@@ -185,6 +188,7 @@ void *nish_region_enter(uint64_t r);
 void nish_region_leave(uint64_t r, void *root);
 void nish_region_free(uint64_t r);
 void nish_region_adopt(uint64_t r);
+uint64_t nish_region_lane(void *at);
 
 /* ---- The async executor (runtime-async.c) --------------------------------
  * Linked only into a program whose IR names `@nish_async_`
