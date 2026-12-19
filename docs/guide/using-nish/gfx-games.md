@@ -1318,7 +1318,7 @@ the refused send and the close codes, which are the same on both pages.
 
 ### Threads in a browser
 
-A game that uses [`nish:parallel`](standard-library.md) runs its pieces on
+A game that uses [`nish/threads`](threads.md) runs its pieces on
 real threads in the page when both commands of
 [the build](browser-games.md#building) take `--threads`:
 
@@ -1333,7 +1333,8 @@ names a size) and `startGfx` starts a pool of Web Workers on it, one fewer
 than `navigator.hardwareConcurrency`, at most 64. `startGfx(canvas, url,
 { workers: N })`, or `?workers=N` in the page's address, picks the pool's
 size; `0` runs every piece on the page's own thread. Without `--threads`,
-a wasm build refuses a program that uses `nish:parallel`, naming the flag.
+`scripts/build.sh` refuses to link a wasm program that uses `nish/threads`,
+naming the flag.
 
 Shared memory needs a page that is cross-origin isolated: served with
 `Cross-Origin-Opener-Policy: same-origin` and
