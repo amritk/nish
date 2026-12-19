@@ -53,9 +53,10 @@ in `$XDG_CACHE_HOME/nish/module/<sha256 of the key>/` beside its key
 The key is the runtime entry's key — the compiler's version, the profile and
 its flags, `CC` and what `$CC --version` printed, `scripts/build.sh` and the
 runtime's files — then the module's stem and the SHA-256 of its IR. Before a link, every
-module whose entry holds an equal key has its object copied beside its `.ll`;
+module whose entry holds an equal key has its object copied into a new staging
+directory inside the cache root;
 `scripts/build.sh --module-objects <dir>` links an object it finds there and
-compiles the rest. After a successful link, the new objects move into their
+compiles the rest. The staging directory is removed after the link. After a successful link, the new objects move into their
 entries. An entry is trusted on the run and runtime caches' terms: the root is
 `0700` and refused when another user owns it, a hit needs the stored key equal
 byte for byte, and the key is written last (docs/security/cli.md, CLI-12).
@@ -66,7 +67,10 @@ byte for byte, and the key is written last (docs/security/cli.md, CLI-12).
 bitcode, and most of their time is the whole-program link after it, so a
 cached module would save little. Their binaries stay exactly what `build.sh`
 links without a cache, and the release build, which uses the speed recipe, is
-byte for byte what it was. `--link` builds no module cache either.
+byte for byte what it was. A `--profile debug --link` build uses the same
+module cache as `nish run`, a package's modules included; `--link` under
+speed, size or a profile-guided link passes no IR and keeps none (WP21 S4,
+[wp21-packages.md](wp21-packages.md) §12).
 
 ## 4. The result
 

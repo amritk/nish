@@ -69,8 +69,13 @@ argument 3: --help
 
   An entry is used only when everything it was built from is unchanged: the
   compiler, the profile and its flags, the C compiler, and the code itself.
-  The `speed` and `size` profiles do not use `module`, so their binaries are
-  exactly what a build without a cache makes. Without an absolute
+  A package's modules are cached the same way, keyed by their code rather
+  than their version, so an edit under `node_modules` is rebuilt even when the
+  version stays the same. `nish app.ts --link app --profile debug` uses
+  `module` too, so a debug build after a small edit compiles only what
+  changed. The `speed` and `size` profiles (and `--link` without
+  `--profile debug`, which builds with `speed`) do not use `module`, so their
+  binaries are exactly what a build without a cache makes. Without an absolute
   `XDG_CACHE_HOME` or `HOME`, or when `nish/module` cannot be made private to
   you (mode 700, owned by you), the link skips `module` and compiles every
   module, as the first link does.
