@@ -1,0 +1,27 @@
+PASS  full: decodes
+PASS  full: each field holds the input's value
+PASS  full: the number holds its text
+PASS  new: decodes only the required key
+PASS  new: each field holds its default
+PASS  new: the number holds 0
+PASS  again: decodes only the required key
+PASS  again: the array is empty
+PASS  again: the string array is empty
+PASS  again: the map is empty
+PASS  again: the nested object holds a new one's literals
+PASS  again: and its array is empty
+PASS  again: the number holds 0
+PASS  again: the reset is in place, so a kept reference sees it
+PASS  partial: decodes
+PASS  partial: the given keys hold the input
+PASS  partial: the number holds its text
+PASS  shared: decodes only the required key
+PASS  shared: a reset reaches the other value's field
+PASS  error: an unknown key is an error when the decoder ignores them
+PASS  error: a known key decodes
+PASS  ignore: an unknown key is stepped over when the decoder refuses them
+PASS  ignore: the known key decodes
+PASS  ignore: a nested class keeps its own policy
+PASS  ignore: a nested class without the option follows the decoder
+PASS  error: a nested class without the option follows the decoder
+json_optional_default: 26 passed, 0 failed, 0 skipped

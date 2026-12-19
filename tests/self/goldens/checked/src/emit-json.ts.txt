@@ -51,6 +51,8 @@ import internalErrorFor from "./ice" -> function @internalErrorFor
 import IRBlock from "./ir" -> struct IRBlock
 import IRFunction from "./ir" -> struct IRFunction
 import IRParam from "./ir" -> struct IRParam
+import JSON_UNKNOWN_DECODER from "./json-typed" -> const JSON_UNKNOWN_DECODER
+import JSON_UNKNOWN_IGNORE from "./json-typed" -> const JSON_UNKNOWN_IGNORE
 import JSON_FIELD_ARRAY from "./json-typed" -> const JSON_FIELD_ARRAY
 import JSON_FIELD_CLASS from "./json-typed" -> const JSON_FIELD_CLASS
 import JSON_FIELD_CLASS_ARRAY from "./json-typed" -> const JSON_FIELD_CLASS_ARRAY
@@ -68,6 +70,7 @@ import jsonFieldOf from "./json-typed" -> function @jsonFieldOf
 import jsonOnWire from "./json-typed" -> function @jsonOnWire
 import jsonRootsOf from "./json-typed" -> function @jsonRootsOf
 import jsonScalarMethod from "./json-typed" -> function @jsonScalarMethod
+import jsonUnknownPolicy from "./json-typed" -> function @jsonUnknownPolicy
 import jsonUnwrapKind from "./json-typed" -> function @jsonUnwrapKind
 import jsonWireTag from "./json-typed" -> function @jsonWireTag
 import CheckedProgram from "./program" -> struct CheckedProgram
@@ -446,6 +449,30 @@ function jsonMapCallees(emitter: Emitter): FunctionSig[] -> @jsonMapCallees
   local +17:13 sig: FunctionSig | null (const)
   callee +17:19 StructInfo.method -> @StructInfo.method
   local +22:11 ctor: FunctionSig | null (const)
+function emitJsonReset(emitter: Emitter, part: JsonPart, info: StructInfo, obj: string, field: FieldInfo): void -> @emitJsonReset
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via storeField
+  escaping: obj
+  calls: TypeTable.isArray emitJsonReset initializerValue jsonCallMethod jsonObjectType loadField nish_str_concat storeField storeHeaderField structInfoOf
+  pointer emitter: size=456 writesThrough=true captured=false passedTo=storeField#0 initializerValue#0 loadField#0 storeHeaderField#0 structInfoOf#0 jsonCallMethod#0 jsonCallMethod#0 emitJsonReset#0
+  pointer part: size=56 writesThrough=false captured=false passedTo=emitJsonReset#1
+  pointer info: size=208 writesThrough=true captured=true passedTo=storeField#1 loadField#1
+  pointer field: size=112 writesThrough=false captured=false passedTo=storeField#3 initializerValue#1 loadField#3
+  stackSites=2 stackLocals=0
+  local +0:9 init: Node | null (const)
+  callee +2:5 storeField -> @storeField
+  callee +2:43 initializerValue -> @initializerValue
+  local +5:9 value: string (const)
+  callee +5:17 loadField -> @loadField
+  callee +6:7 TypeTable.isArray -> @TypeTable.isArray
+  callee +7:5 storeHeaderField -> @storeHeaderField
+  local +10:9 cls: StructInfo (const)
+  callee +10:15 structInfoOf -> @structInfoOf
+  callee +12:5 jsonCallMethod -> @jsonCallMethod
+  callee +12:69 jsonObjectType -> @jsonObjectType
+  callee +14:5 jsonCallMethod -> @jsonCallMethod
+  local +16:16 inner: FieldInfo (const)
+  callee +17:7 emitJsonReset -> @emitJsonReset
 function jsonRestMethodNames(part: JsonPart): string[] -> @jsonRestMethodNames
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   pointer part: size=56 writesThrough=false captured=false
@@ -733,10 +760,10 @@ function emitJsonDispatch(emitter: Emitter, part: JsonPart, d: JsonDispatch): vo
 function emitJsonDecodeBody(emitter: Emitter, part: JsonPart): void -> @emitJsonDecodeBody
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
-  calls: IRFunction.emit IRFunction.emitAlloca IRFunction.emitValue IRFunction.newBlock IRFunction.placeBlock JsonDispatch.constructor JsonPlace.constructor StructInfo.field emitJsonDecodeRestKey emitJsonDecodeValue emitJsonDispatch initializerValue jsonBranch jsonCallMethod jsonFieldsOf jsonPartInfo loadField nish_array_grow nish_str_concat nish_str_eq storeField structInfoOf
-  pointer emitter: size=456 writesThrough=true captured=false passedTo=jsonPartInfo#0 jsonFieldsOf#0 structInfoOf#0 loadField#0 jsonCallMethod#0 jsonCallMethod#0 jsonBranch#0 jsonCallMethod#0 jsonBranch#0 emitJsonDispatch#0 jsonBranch#0 emitJsonDecodeValue#0 emitJsonDecodeRestKey#0 jsonCallMethod#0 jsonCallMethod#0 storeField#0 jsonBranch#0 storeField#0 initializerValue#0 jsonBranch#0 jsonCallMethod#0
-  pointer part: size=56 writesThrough=false captured=false passedTo=jsonPartInfo#1 emitJsonDispatch#1 emitJsonDecodeValue#1 emitJsonDecodeRestKey#1
-  stackSites=10 stackLocals=3
+  calls: IRFunction.emit IRFunction.emitAlloca IRFunction.emitValue IRFunction.newBlock IRFunction.placeBlock JsonDispatch.constructor JsonPlace.constructor StructInfo.field emitJsonDecodeRestKey emitJsonDecodeValue emitJsonDispatch emitJsonReset initializerValue jsonBranch jsonCallMethod jsonFieldsOf jsonPartInfo jsonUnknownPolicy loadField nish_array_grow nish_str_concat nish_str_eq storeField structInfoOf
+  pointer emitter: size=456 writesThrough=true captured=false passedTo=jsonPartInfo#0 jsonFieldsOf#0 structInfoOf#0 loadField#0 jsonCallMethod#0 jsonCallMethod#0 jsonBranch#0 jsonCallMethod#0 jsonBranch#0 emitJsonDispatch#0 jsonBranch#0 emitJsonDecodeValue#0 emitJsonDecodeRestKey#0 jsonCallMethod#0 jsonCallMethod#0 jsonCallMethod#0 storeField#0 jsonBranch#0 storeField#0 initializerValue#0 emitJsonReset#0 jsonBranch#0 jsonCallMethod#0
+  pointer part: size=56 writesThrough=false captured=false passedTo=jsonPartInfo#1 emitJsonDispatch#1 emitJsonDecodeValue#1 emitJsonDecodeRestKey#1 emitJsonReset#1
+  stackSites=11 stackLocals=3
   local -11:9 fn: IRFunction (const)
   local -10:9 info: StructInfo (const)
   callee -10:16 jsonPartInfo -> @jsonPartInfo
@@ -802,38 +829,44 @@ function emitJsonDecodeBody(emitter: Emitter, part: JsonPart): void -> @emitJson
   callee +55:7 emitJsonDecodeValue -> @emitJsonDecodeValue
   callee +57:5 IRFunction.emit -> @IRFunction.emit
   callee +61:3 IRFunction.placeBlock -> @IRFunction.placeBlock
-  callee +63:5 emitJsonDecodeRestKey -> @emitJsonDecodeRestKey
-  callee +65:5 jsonCallMethod -> @jsonCallMethod
-  callee +66:5 IRFunction.emit -> @IRFunction.emit
-  callee +69:3 IRFunction.placeBlock -> @IRFunction.placeBlock
-  callee +70:3 jsonCallMethod -> @jsonCallMethod
-  callee +71:3 IRFunction.emit -> @IRFunction.emit
-  callee +77:3 IRFunction.placeBlock -> @IRFunction.placeBlock
-  local +78:9 missing: IRBlock (const)
-  callee +78:19 IRFunction.newBlock -> @IRFunction.newBlock
-  local +82:11 slot: string (const)
-  local +83:11 field: FieldInfo | null (const)
-  local +84:11 given: string (const)
-  callee +84:19 IRFunction.emitValue -> @IRFunction.emitValue
-  local +85:11 flag: FieldInfo | null (const)
-  callee +87:7 storeField -> @storeField
-  local +89:11 next: IRBlock (const)
-  callee +89:18 IRFunction.newBlock -> @IRFunction.newBlock
-  local +91:13 absent: IRBlock (const)
-  callee +91:22 IRFunction.newBlock -> @IRFunction.newBlock
-  callee +92:7 jsonBranch -> @jsonBranch
-  callee +93:7 IRFunction.placeBlock -> @IRFunction.placeBlock
-  callee +94:7 storeField -> @storeField
-  callee +94:46 initializerValue -> @initializerValue
-  callee +95:7 IRFunction.emit -> @IRFunction.emit
-  callee +97:7 jsonBranch -> @jsonBranch
-  callee +99:5 IRFunction.placeBlock -> @IRFunction.placeBlock
-  callee +102:3 IRFunction.emit -> @IRFunction.emit
-  callee +103:3 IRFunction.placeBlock -> @IRFunction.placeBlock
-  callee +104:3 jsonCallMethod -> @jsonCallMethod
-  callee +105:3 IRFunction.emit -> @IRFunction.emit
-  callee +107:3 IRFunction.placeBlock -> @IRFunction.placeBlock
-  callee +108:3 IRFunction.emit -> @IRFunction.emit
+  local +62:9 policy: i32 (const)
+  callee +62:18 jsonUnknownPolicy -> @jsonUnknownPolicy
+  callee +64:5 emitJsonDecodeRestKey -> @emitJsonDecodeRestKey
+  callee +66:5 jsonCallMethod -> @jsonCallMethod
+  callee +67:5 IRFunction.emit -> @IRFunction.emit
+  local +70:11 ignore: string (const)
+  callee +71:5 jsonCallMethod -> @jsonCallMethod
+  callee +72:5 IRFunction.emit -> @IRFunction.emit
+  callee +75:3 IRFunction.placeBlock -> @IRFunction.placeBlock
+  callee +76:3 jsonCallMethod -> @jsonCallMethod
+  callee +77:3 IRFunction.emit -> @IRFunction.emit
+  callee +83:3 IRFunction.placeBlock -> @IRFunction.placeBlock
+  local +84:9 missing: IRBlock (const)
+  callee +84:19 IRFunction.newBlock -> @IRFunction.newBlock
+  local +88:11 slot: string (const)
+  local +89:11 field: FieldInfo | null (const)
+  local +90:11 given: string (const)
+  callee +90:19 IRFunction.emitValue -> @IRFunction.emitValue
+  local +91:11 flag: FieldInfo | null (const)
+  callee +93:7 storeField -> @storeField
+  local +95:11 next: IRBlock (const)
+  callee +95:18 IRFunction.newBlock -> @IRFunction.newBlock
+  local +97:13 absent: IRBlock (const)
+  callee +97:22 IRFunction.newBlock -> @IRFunction.newBlock
+  callee +98:7 jsonBranch -> @jsonBranch
+  callee +99:7 IRFunction.placeBlock -> @IRFunction.placeBlock
+  callee +101:9 storeField -> @storeField
+  callee +101:48 initializerValue -> @initializerValue
+  callee +103:9 emitJsonReset -> @emitJsonReset
+  callee +105:7 IRFunction.emit -> @IRFunction.emit
+  callee +107:7 jsonBranch -> @jsonBranch
+  callee +109:5 IRFunction.placeBlock -> @IRFunction.placeBlock
+  callee +112:3 IRFunction.emit -> @IRFunction.emit
+  callee +113:3 IRFunction.placeBlock -> @IRFunction.placeBlock
+  callee +114:3 jsonCallMethod -> @jsonCallMethod
+  callee +115:3 IRFunction.emit -> @IRFunction.emit
+  callee +117:3 IRFunction.placeBlock -> @IRFunction.placeBlock
+  callee +118:3 IRFunction.emit -> @IRFunction.emit
 function emitJsonEnumCheck(emitter: Emitter, part: JsonPart, f: JsonField, read: string, member: string, other: string, failed: string): void -> @emitJsonEnumCheck
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via IRFunction.newBlock

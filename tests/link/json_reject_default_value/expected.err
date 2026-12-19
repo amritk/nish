@@ -1,0 +1,1 @@
+main.ts:13:17: error: `User.json` makes `name` optional, and its constructor assigns it something other than `[]`, `new Map()` or a `new` of its class

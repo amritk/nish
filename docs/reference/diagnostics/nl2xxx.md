@@ -2,7 +2,7 @@
 
 # NL2xxx\: the type checker
 
-The 874 codes of band 2. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
+The 877 codes of band 2. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
 
 ## NL2001
 
@@ -8933,7 +8933,7 @@ export const main = (): i32 => {
 ```
 
 ```log
-`User.json` has no option `renames`: typed JSON's options are `rename` and `optional`, and `presence`, `tag`, `unwrap`, `ref` and `rest`
+`User.json` has no option `renames`: typed JSON's options are `rename` and `optional`, and `presence`, `tag`, `unwrap`, `ref`, `rest` and `unknown`
 ```
 
 ## NL2495
@@ -9035,13 +9035,13 @@ export const main = (): i32 => {
 The message of an error contains:
 
 ```log
-…` optional, and the field has no initializer: a missing optional key sets its field to the field's initializer, so an optional field declares one
+…` optional, and the field has no default: a missing optional key sets its field to its default, a literal initializer or the `[]`, `new Map()` or `new C()` its constructor assigns
 ```
 
 [`nl2498_json_options_initializer.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl2498_json_options_initializer.ts):
 
 ```ts
-// NL2498: an optional field with no initializer.
+// NL2498: an optional field with no initializer and no constructor default.
 import { JsonWriter } from "nish/json";
 import { jsonEncode } from "nish/json-typed";
 
@@ -9049,10 +9049,6 @@ class User {
   static readonly json = { optional: ["name"] };
   id: i32 = 0;
   name: string;
-
-  constructor() {
-    this.name = "";
-  }
 }
 
 export const main = (): i32 => {
@@ -9063,7 +9059,7 @@ export const main = (): i32 => {
 ```
 
 ```log
-`User.json` makes `name` optional, and the field has no initializer: a missing optional key sets its field to the field's initializer, so an optional field declares one
+`User.json` makes `name` optional, and the field has no default: a missing optional key sets its field to its default, a literal initializer or the `[]`, `new Map()` or `new C()` its constructor assigns
 ```
 
 ## NL2499
@@ -16614,4 +16610,28 @@ The message of an error contains:
 
 ```log
 …, and a callback a declared C function takes is never null, and its parameters are scalars or `CPtr` and its result a scalar or `void`, which is all C passes a function pointer it calls
+```
+
+## NL2883
+
+The message of an error contains:
+
+```log
+…: a field with no initializer has the default its constructor assigns once, unconditionally, as `[]`, `new Map()` or `new C()` with no arguments
+```
+
+## NL2884
+
+The message of an error contains:
+
+```log
+…: a missing optional key resets the field's object to what a new one holds, so its class takes no constructor arguments and every field it has gets a default
+```
+
+## NL2885
+
+The message of an error contains:
+
+```log
+…: `unknown` is `"ignore"`, which skips a key the class does not declare, or `"error"`, which refuses it, and a class whose `rest` keeps those keys takes neither
 ```
