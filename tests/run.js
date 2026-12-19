@@ -64413,6 +64413,44 @@ if (!only || "playground".includes(only)) {
     })
     check(`${name}: playground/build.mjs --check finds them equal to a fresh build`, checked.status === 0, shown(checked))
 
+    // The cache name must move with every file a Run downloads: a page that
+    // kept its name across a std/ change would run the old library from a
+    // returning visitor's cache. One file of each class the page downloads,
+    // one byte each, in a copy of the build, put back before the next.
+    const versionOf = (out) =>
+      spawnSync("node", [builder, "--version", "--out", out], { cwd: root, encoding: "utf8", env, timeout: 60000 })
+    const before = versionOf(dist)
+    const edited = path.join(dir, "edited")
+    fs.cpSync(dist, edited, { recursive: true })
+    const firstIn = (sub) => {
+      const folder = path.join(edited, sub)
+      const file = fs.existsSync(folder) ? fs.readdirSync(folder).sort().find((entry) => fs.statSync(path.join(folder, entry)).isFile()) : undefined
+      return file === undefined ? path.join(folder, "missing") : path.join(folder, file)
+    }
+    const perturbed = ["nish.wasm", "manifest.json", "std/base64.ts", firstIn("runtime"), firstIn("lib")].map((file) => {
+      const full = path.isAbsolute(file) ? file : path.join(edited, file)
+      if (!fs.existsSync(full)) return { file: path.relative(edited, full), result: null }
+      const original = fs.readFileSync(full)
+      fs.appendFileSync(full, "\n")
+      const result = versionOf(edited)
+      fs.writeFileSync(full, original)
+      return { file: path.relative(edited, full), result }
+    })
+    fs.rmSync(edited, { recursive: true, force: true })
+    const bundled = fs.existsSync(path.join(dist, "build-worker.js"))
+      ? fs.readFileSync(path.join(dist, "build-worker.js"), "utf8")
+      : ""
+    check(
+      `${name}: changing one file of nish.wasm, the manifest, std/, runtime/ or lib/ changes PLAYGROUND_VERSION`,
+      before.status === 0 &&
+        /^[0-9a-f]{16}$/.test(before.stdout.trim()) &&
+        bundled.includes(before.stdout.trim()) &&
+        perturbed.every(
+          ({ result }) => result !== null && result.status === 0 && result.stdout.trim() !== before.stdout.trim()
+        ),
+      `${shown(before)}\n${perturbed.map(({ file, result }) => `${file}: ${result === null ? "missing" : shown(result)}`).join("\n")}`
+    )
+
     // The sample: integers, i64, f64 under --number-mode, strings and
     // Unicode, arrays, argv, exit codes, a division by zero and a program of
     // several modules. Programs that read files are left out: a page has none.
@@ -64545,6 +64583,518 @@ if (!only || "playground".includes(only)) {
         detail
       )
     }
+    // The WASI host's stdin contract: a reader that answers more bytes than
+    // the read has room for fails that read (EINVAL), so stdin.ts sees its
+    // input end and counts no line; a host that copied what fits would have
+    // printed the first 256 bytes as a line.
+    const contract = `
+      import { readFile } from "node:fs/promises"
+      import { join } from "node:path"
+      import { pathToFileURL } from "node:url"
+      const [dist, pipeline, bundle, source] = process.argv.slice(1)
+      const { createBuilder, runModule, PAGE_FLAGS } = await import(pathToFileURL(pipeline).href)
+      const toolchain = await import(pathToFileURL(bundle).href)
+      const asset = async (file) => {
+        try {
+          return new Uint8Array(await readFile(join(dist, file)))
+        } catch {
+          return null
+        }
+      }
+      const compiler = new Uint8Array(await readFile(join(dist, "nish.wasm")))
+      const build = await createBuilder({ compiler, toolchain, asset })
+      const built = await build({ files: { "main.ts": await readFile(source, "utf8") }, flags: PAGE_FLAGS })
+      const feed = (answers) => () => answers.shift() ?? new Uint8Array(0)
+      const kept = await runModule(built.wasm, { stdin: feed([new TextEncoder().encode("world\\n")]) })
+      const over = await runModule(built.wasm, { stdin: feed([new Uint8Array(257).fill(120)]) })
+      process.stdout.write(JSON.stringify({ kept, over }))
+    `
+    const contracted = spawnSync(
+      "node",
+      [
+        "--input-type=module",
+        "-e",
+        contract,
+        dist,
+        path.join(root, "playground", "pipeline.mjs"),
+        bundle,
+        path.join(root, "playground", "examples", "stdin.ts"),
+      ],
+      { cwd: root, encoding: "utf8", maxBuffer: 64 << 20, timeout: 300000 }
+    )
+    let contractRuns = null
+    try {
+      contractRuns = contracted.status === 0 ? JSON.parse(contracted.stdout) : null
+    } catch {
+      contractRuns = null
+    }
+    check(
+      `${name}: a stdin reader that answers more than the read's room fails the read, and one that keeps to it is read`,
+      contractRuns !== null &&
+        contractRuns.kept.stdout === "hello, world\n1 lines\n" &&
+        contractRuns.over.stdout === "0 lines\n",
+      `${shown(contracted)}`
+    )
+
+    // The page in headless Chromium, served by `build.mjs --serve` with the
+    // COOP and COEP headers a host must send: a Run that prints, a refused
+    // program's mark and terminal line, a line fed to a program that reads
+    // stdin, Stop on a program that never ends, a share link that restores
+    // its source and runs nothing, and the layout at a laptop's and a phone's
+    // size. Every wait has a named deadline; a missing browser fails here,
+    // it is not skipped (CI's shard 1 installs Chromium for this section).
+    const browserChecks = [
+      "the server sends COOP and COEP, so the page is cross-origin isolated",
+      "Run builds hello.ts and the terminal shows its output, the stage times and exit 0",
+      "a type error marks the editor and prints a clickable main.ts:2 line",
+      "clicking the main.ts:2 line moves the editor's cursor to line 2",
+      "an async main lights the refusal note's NL2652 item with the compiler's message",
+      "a line typed in the terminal reaches stdin.ts, and Ctrl-D ends its input",
+      "Stop answers within a second for a program that never returns, and its worker closes",
+      "hello.ts runs again after Stop",
+      "a share link opened in a fresh page restores the source exactly",
+      "a share link runs nothing: no worker starts and the terminal stays empty",
+      "a malformed share link is refused in the status line and runs nothing",
+      "at 1280x800 the toolbar, editor and terminal are in view and do not overlap",
+      "at 390x844 the toolbar, editor and terminal are in view and do not overlap",
+      "at 390x844 the terminal is below the editor",
+    ]
+    const driver = String.raw`
+      import { spawn } from "node:child_process"
+      import { createRequire } from "node:module"
+      const [builder, dist, pkg, list] = process.argv.slice(-4)
+      const wanted = JSON.parse(list)
+      const results = []
+      const record = (name, ok, detail) => results.push({ name, ok: ok === true, detail: String(detail ?? "") })
+      const report = () => process.stdout.write(JSON.stringify(results))
+      // The whole drive has a deadline below the parent's spawnSync timeout,
+      // so a hang still reports the checks it reached.
+      const watchdog = setTimeout(() => {
+        record("watchdog", false, "the browser checks did not finish within 840 s")
+        report()
+        // Chromium leaves with its pipe when this process exits.
+        server?.kill()
+        process.exit(1)
+      }, 840000)
+      const within = (what, ms, promise) => {
+        let timer
+        return Promise.race([
+          promise,
+          new Promise((_, fail) => {
+            timer = setTimeout(() => fail(new Error(what + ": no answer within " + ms + " ms")), ms)
+          }),
+        ]).finally(() => clearTimeout(timer))
+      }
+      let server
+      let browser
+      try {
+        const { chromium } = createRequire(pkg)("playwright")
+        server = spawn("node", [builder, "--serve", "--port", "0", "--out", dist], { stdio: ["ignore", "pipe", "pipe"] })
+        let said = ""
+        server.stderr.on("data", (chunk) => { said += chunk })
+        const url = await within("the server prints its URL", 30000, new Promise((found, fail) => {
+          server.stdout.on("data", (chunk) => {
+            said += chunk
+            const match = /http:\/\/127\.0\.0\.1:\d+\//.exec(said)
+            if (match) found(match[0])
+          })
+          server.on("exit", (code) => fail(new Error("the server exited " + code + ": " + said)))
+        }))
+        browser = await within("Chromium starts", 60000, chromium.launch())
+
+        const open = async (context, hash = "") => {
+          const page = await context.newPage()
+          const requests = []
+          const workers = []
+          page.on("request", (request) => requests.push(request.url()))
+          page.on("worker", (worker) => workers.push(worker.url()))
+          await within("the page loads", 30000, page.goto(url + hash))
+          await within("the page is ready", 30000, page.waitForSelector("body[data-ready=true]", { timeout: 30000 }))
+          return { page, requests, workers }
+        }
+        const terminalText = (page) => page.evaluate(() => document.querySelector("#terminal .xterm-rows")?.innerText ?? "")
+        const editorText = (page) =>
+          page.evaluate(() => Array.from(document.querySelectorAll("#editor .cm-line"), (line) => line.textContent).join("\n"))
+        const status = (page) => page.evaluate(() => document.getElementById("status").textContent)
+        const waitFor = async (what, ms, page, test) => {
+          const end = Date.now() + ms
+          for (;;) {
+            const seen = await terminalText(page)
+            const line = await status(page)
+            if (test(seen, line)) return seen
+            if (Date.now() > end) {
+              throw new Error(what + ": not within " + ms + " ms; the status reads " + JSON.stringify(line) + "; the terminal shows:\n" + seen)
+            }
+            await page.waitForTimeout(100)
+          }
+        }
+        const setSource = async (page, source) => {
+          await page.click("#editor .cm-content")
+          await page.keyboard.press("ControlOrMeta+A")
+          await page.keyboard.insertText(source)
+          return editorText(page)
+        }
+        const runAndWait = async (what, ms, page) => {
+          await page.click("#run")
+          // xterm.js renders a write after the status line has changed, so an
+          // exit waits for its own line in the terminal too.
+          return waitFor(
+            what,
+            ms,
+            page,
+            (seen, line) =>
+              /^(refused: .*|stopped|the build failed.*)$/.test(line) || (/^exit -?\d+$/.test(line) && seen.includes(line))
+          )
+        }
+        const attempt = async (names, body) => {
+          try {
+            await body()
+          } catch (error) {
+            for (const name of names) {
+              if (!results.some((result) => result.name === name)) record(name, false, error.stack ?? error)
+            }
+          }
+        }
+
+        const context = await browser.newContext({ viewport: { width: 1280, height: 800 } })
+        const { page } = await open(context)
+        record(wanted[0], await page.evaluate(() => crossOriginIsolated), "crossOriginIsolated is false")
+
+        await attempt([wanted[1]], async () => {
+          const seen = await runAndWait("hello.ts's first Run, the toolchain's download included", 300000, page)
+          record(
+            wanted[1],
+            seen.includes("hello, playground") && /compile \d+\.\ds · link \d+\.\ds/.test(seen) && /exit 0\s*$/.test(seen),
+            seen
+          )
+        })
+
+        await attempt([wanted[2], wanted[3]], async () => {
+          const source = 'export const main = (): void => {\n  const x: number = "a"\n  console.log(x)\n}'
+          const typed = await setSource(page, source)
+          const seen = await runAndWait("the type error's build", 120000, page)
+          const marks = await page.locator("#editor .cm-lintRange-error").count()
+          record(wanted[2], typed === source && marks > 0 && /main\.ts:2:\d+ error NL\d{4}/.test(seen), "editor:\n" + typed + "\nmarks: " + marks + "\nterminal:\n" + seen)
+          await page.click("#editor .cm-content")
+          await page.keyboard.press("ControlOrMeta+End")
+          const box = await page.evaluate(() => {
+            const rows = document.querySelector("#terminal .xterm-rows")
+            const walker = document.createTreeWalker(rows, NodeFilter.SHOW_TEXT)
+            for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
+              const at = node.textContent.indexOf("main.ts:2:")
+              if (at >= 0) {
+                const range = document.createRange()
+                range.setStart(node, at)
+                range.setEnd(node, at + "main.ts:2:".length)
+                const rect = range.getBoundingClientRect()
+                return { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 }
+              }
+            }
+            return null
+          })
+          if (box === null) throw new Error("no main.ts:2: text in the terminal")
+          const before = await page.textContent("#editor .cm-activeLineGutter")
+          await page.mouse.move(box.x, box.y)
+          await page.waitForTimeout(300)
+          await page.mouse.click(box.x, box.y)
+          const end = Date.now() + 5000
+          let line = before
+          while (line !== "2" && Date.now() < end) {
+            await page.waitForTimeout(100)
+            line = await page.textContent("#editor .cm-activeLineGutter")
+          }
+          record(wanted[3], before !== "2" && line === "2", "the active line was " + before + ", then " + line)
+        })
+
+        await attempt([wanted[4]], async () => {
+          await setSource(page, "export const main = async (): Promise<void> => {\n  console.log(1)\n}")
+          await runAndWait("the async main's build", 120000, page)
+          const item = page.locator("#refusals li[data-code=NL2652]")
+          const hit = await item.evaluate((li) => li.classList.contains("hit"))
+          const said = (await item.locator(".said").textContent().catch(() => "")) ?? ""
+          record(wanted[4], hit && /main\.ts:1:\d+ \S/.test(said), "hit " + hit + ", said: " + said)
+        })
+
+        await attempt([wanted[5]], async () => {
+          await page.selectOption("#examples", { label: "stdin.ts" })
+          await page.click("#run")
+          await waitFor("stdin.ts starts", 120000, page, (seen, line) => line === "running" || /^exit/.test(line))
+          await page.click("#terminal")
+          await page.keyboard.type("world")
+          await page.keyboard.press("Enter")
+          await page.keyboard.press("Control+D")
+          const seen = await waitFor("stdin.ts answers and exits", 30000, page, (seen, line) => /^(exit|stopped)/.test(line))
+          record(wanted[5], seen.includes("hello, world") && seen.includes("1 lines") && /exit 0\s*$/.test(seen), seen)
+        })
+
+        await attempt([wanted[6], wanted[7]], async () => {
+          await setSource(page, "export const main = (): number => {\n  while (true) {}\n}")
+          const started = page.waitForEvent("worker", { predicate: (worker) => /run-worker\.js/.test(worker.url()), timeout: 120000 })
+          await page.click("#run")
+          const runner = await within("the endless program's worker starts", 120000, started)
+          const closed = new Promise((done) => runner.once("close", done))
+          await waitFor("the endless program starts", 120000, page, (seen, line) => line === "running" || /^(exit|refused)/.test(line))
+          await page.waitForTimeout(1000)
+          const still = await status(page)
+          // Timed in the page, from the click's dispatch to the status line's
+          // change, so Playwright's click and this harness's 100 ms polling
+          // are not counted against Stop.
+          await page.evaluate(() => {
+            const line = document.getElementById("status")
+            const times = (window.stopTimes = {})
+            document.getElementById("stop").addEventListener("click", () => (times.clicked = performance.now()), { capture: true, once: true })
+            const watch = new MutationObserver(() => {
+              if (line.textContent === "stopped") {
+                times.shown = performance.now()
+                watch.disconnect()
+              }
+            })
+            watch.observe(line, { childList: true, characterData: true, subtree: true })
+          })
+          await page.click("#stop")
+          await waitFor("Stop answers", 5000, page, (seen, line) => line === "stopped")
+          const times = await page.evaluate(() => window.stopTimes)
+          const took = typeof times.clicked === "number" && typeof times.shown === "number" ? Math.round(times.shown - times.clicked) : Infinity
+          // The status line alone would pass with the worker left spinning:
+          // Stop must end the worker itself. Chromium reports a terminated
+          // busy worker closed about two seconds later; an unterminated one
+          // never closes.
+          const ended = await within("the run worker closes after Stop", 5000, closed).then(() => true, () => false)
+          const idle = await page.evaluate(() => document.body.dataset.state)
+          record(
+            wanted[6],
+            still === "running" && ended && took < 1000 && idle === "idle",
+            "status before Stop: " + still + "; worker closed: " + ended + "; stopped in " + took + " ms; state " + idle
+          )
+          await page.selectOption("#examples", { label: "hello.ts" })
+          const seen = await runAndWait("hello.ts after Stop", 120000, page)
+          record(wanted[7], seen.includes("hello, playground") && /exit 0\s*$/.test(seen), seen)
+        })
+
+        await attempt([wanted[8], wanted[9]], async () => {
+          const source = 'export const main = (): void => {\n  console.log("shared: é ✓ 🎈")\n}\n'
+          const typed = await setSource(page, source)
+          await page.click("#share")
+          await within(
+            "Share writes the link",
+            5000,
+            page.waitForFunction(() => location.hash.startsWith("#code=") && /link/.test(document.getElementById("status").textContent))
+          )
+          const hash = await page.evaluate(() => location.hash)
+          const fresh = await browser.newContext({ viewport: { width: 1280, height: 800 } })
+          const opened = await open(fresh, hash)
+          await opened.page.waitForTimeout(1500)
+          const restored = await editorText(opened.page)
+          record(wanted[8], typed === source && restored === source && hash.startsWith("#code="), "hash " + hash.slice(0, 40) + "…\nrestored:\n" + restored)
+          const ran = opened.requests.filter((request) => /worker\.js|nish\.wasm|yowasp\//.test(request))
+          const shown = (await terminalText(opened.page)).trim()
+          record(
+            wanted[9],
+            ran.length === 0 && opened.workers.length === 0 && shown === "" && /share link/.test(await status(opened.page)),
+            "requests: " + ran.join(" ") + "\nworkers: " + opened.workers.join(" ") + "\nterminal: " + shown
+          )
+          const broken = await open(fresh, "#code=not!base64")
+          await broken.page.waitForTimeout(500)
+          const line = await status(broken.page)
+          record(
+            wanted[10],
+            /showing hello\.ts/.test(line) && broken.workers.length === 0 && (await terminalText(broken.page)).trim() === "",
+            "status: " + line + "\nworkers: " + broken.workers.join(" ")
+          )
+          await fresh.close()
+        })
+
+        for (const [width, height, names] of [
+          [1280, 800, [wanted[11]]],
+          [390, 844, [wanted[12], wanted[13]]],
+        ]) {
+          await attempt(names, async () => {
+            const sized = await browser.newContext({ viewport: { width, height } })
+            const { page: shown } = await open(sized)
+            const boxes = {}
+            for (const selector of [".toolbar", "#editor", "#terminal"]) {
+              boxes[selector] = await shown.locator(selector).boundingBox()
+            }
+            const all = Object.values(boxes)
+            const inView = all.every((b) => b !== null && b.width > 0 && b.height > 0 && b.x >= 0 && b.y >= 0 && b.x + b.width <= width + 0.5 && b.y + b.height <= height + 0.5)
+            const apart = (a, b) => a.x + a.width <= b.x + 0.5 || b.x + b.width <= a.x + 0.5 || a.y + a.height <= b.y + 0.5 || b.y + b.height <= a.y + 0.5
+            const separate = inView && apart(all[0], all[1]) && apart(all[0], all[2]) && apart(all[1], all[2])
+            const scrolls = await shown.evaluate(() => document.documentElement.scrollWidth > innerWidth)
+            record(names[0], inView && separate && !scrolls, JSON.stringify(boxes) + " scrolls sideways: " + scrolls)
+            if (names[1] !== undefined) {
+              const below = inView && boxes["#terminal"].y >= boxes["#editor"].y + boxes["#editor"].height - 0.5
+              record(names[1], below, JSON.stringify(boxes))
+            }
+            await sized.close()
+          })
+        }
+      } catch (error) {
+        record("the browser checks run", false, error.stack ?? error)
+      } finally {
+        await browser?.close().catch(() => {})
+        server?.kill()
+        clearTimeout(watchdog)
+        report()
+      }
+    `
+    const driven = spawnSync(
+      "node",
+      [
+        "--input-type=module",
+        "-e",
+        driver,
+        builder,
+        dist,
+        path.join(root, "playground", "package.json"),
+        JSON.stringify(browserChecks),
+      ],
+      { cwd: root, encoding: "utf8", env, maxBuffer: 64 << 20, timeout: 900000 }
+    )
+    let drivenResults = []
+    try {
+      drivenResults = JSON.parse(driven.stdout)
+    } catch {
+      drivenResults = []
+    }
+    for (const failed of drivenResults.filter((result) => !browserChecks.includes(result.name))) {
+      check(`${name}: ${failed.name}`, false, failed.detail)
+    }
+    for (const wanted of browserChecks) {
+      const got = drivenResults.find((result) => result.name === wanted)
+      check(
+        `${name}: Chromium: ${wanted}`,
+        got?.ok === true,
+        got === undefined ? `the driver gave no answer: signal ${driven.signal}\n${shown(driven)}` : got.detail
+      )
+    }
+
+    // The share link's caps, read in Node from the page's own module: a hash
+    // past its length cap, a small link that inflates past the source cap,
+    // and bytes that are not UTF-8 are each refused, and Share writes no link
+    // its load would refuse. Each hash here would decode to text if its guard
+    // were gone, so each check fails without the guard it names.
+    const shareProbe = String.raw`
+      const { decodeShare, encodeShare } = await import(process.argv.at(-1))
+      const deflate = async (bytes) => {
+        const stream = new Blob([bytes]).stream().pipeThrough(new CompressionStream("deflate-raw"))
+        const out = new Uint8Array(await new Response(stream).arrayBuffer())
+        let binary = ""
+        for (const byte of out) binary += String.fromCharCode(byte)
+        return "#code=" + btoa(binary).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "")
+      }
+      // Text deflate cannot shrink: 200 KiB of letters drawn at random, under
+      // the source cap, whose link is longer than the hash cap.
+      const letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-"
+      let noisy = ""
+      for (let i = 0; i < 200 * 1024; i++) noisy += letters[Math.floor(Math.random() * 64)]
+      const source = ["export const main = (): number => {", '  console.log("é ✓")', "  return 0", "}", ""].join("\n")
+      const answers = {
+        roundTrip: await decodeShare(await encodeShare(source)),
+        long: await decodeShare(await deflate(new TextEncoder().encode(noisy))),
+        bomb: await decodeShare(await deflate(new TextEncoder().encode("a".repeat(1 << 20)))),
+        notText: await decodeShare(await deflate(new Uint8Array([0x66, 0xff, 0x66]))),
+        writesLong: await encodeShare(noisy),
+        writesBig: await encodeShare("a".repeat(300 * 1024)),
+        source,
+      }
+      process.stdout.write(JSON.stringify(answers))
+    `
+    const probed = spawnSync(
+      "node",
+      ["--input-type=module", "-e", shareProbe, pathToFileURL(path.join(root, "playground", "page", "share.mjs")).href],
+      { cwd: root, encoding: "utf8", maxBuffer: 16 << 20, timeout: 60000 }
+    )
+    let share = null
+    try {
+      share = JSON.parse(probed.stdout)
+    } catch {
+      share = null
+    }
+    const shareDetail = share === null ? `signal ${probed.signal}\n${shown(probed)}` : JSON.stringify(share).slice(0, 400)
+    check(
+      `${name}: a share link carries a source with non-ASCII text back exactly`,
+      share !== null && share.roundTrip?.source === share.source,
+      shareDetail
+    )
+    check(
+      `${name}: a share link longer than the hash cap is refused before it is inflated`,
+      share !== null && /longer than/.test(share.long?.error ?? ""),
+      shareDetail
+    )
+    check(
+      `${name}: a small share link that inflates past 256 KiB is refused`,
+      share !== null && /inflates past 256 KiB/.test(share.bomb?.error ?? ""),
+      shareDetail
+    )
+    check(
+      `${name}: a share link whose bytes are not UTF-8 is refused`,
+      share !== null && /not UTF-8/.test(share.notText?.error ?? ""),
+      shareDetail
+    )
+    check(
+      `${name}: Share writes no link for a source past either cap`,
+      share !== null && share.writesLong === null && share.writesBig === null,
+      shareDetail
+    )
+
+    // The serve mode answers only files under its directory: an encoded
+    // slash walks out of it once decoded, to a file beside it and to a
+    // directory whose name only starts with its name. Both are written
+    // here, so a 404 means the guard held, not that the file was missing.
+    fs.writeFileSync(path.join(dir, "beside.txt"), "beside\n")
+    fs.mkdirSync(path.join(dir, "dist-beside"), { recursive: true })
+    fs.writeFileSync(path.join(dir, "dist-beside", "beside.txt"), "beside\n")
+    const serveProbe = String.raw`
+      const { spawn } = await import("node:child_process")
+      const { get } = await import("node:http")
+      const [builder, dist] = process.argv.slice(-2)
+      const server = spawn("node", [builder, "--serve", "--port", "0", "--out", dist], { stdio: ["ignore", "pipe", "inherit"] })
+      const deadline = (what, ms, promise) => {
+        let timer
+        return Promise.race([promise, new Promise((_, no) => {
+          timer = setTimeout(() => no(new Error(what + " took over " + ms + " ms")), ms)
+        })]).finally(() => clearTimeout(timer))
+      }
+      try {
+        const origin = await deadline(
+          "the server's address",
+          30000,
+          new Promise((ok) => server.stdout.on("data", (data) => {
+            const found = /serving (http:\/\/[^/\s]+)\//.exec(String(data))
+            if (found) ok(found[1])
+          }))
+        )
+        const status = (target) =>
+          deadline(target, 10000, new Promise((ok, no) => get(origin + target, (response) => {
+            response.resume()
+            ok(response.statusCode)
+          }).on("error", no)))
+        const answers = {
+          page: await status("/index.html"),
+          beside: await status("/..%2fbeside.txt"),
+          prefix: await status("/..%2fdist-beside%2fbeside.txt"),
+        }
+        process.stdout.write(JSON.stringify(answers))
+      } finally {
+        server.kill()
+      }
+    `
+    const served = spawnSync("node", ["--input-type=module", "-e", serveProbe, builder, dist], {
+      cwd: root,
+      encoding: "utf8",
+      timeout: 60000,
+    })
+    let serveAnswers = null
+    try {
+      serveAnswers = JSON.parse(served.stdout)
+    } catch {
+      serveAnswers = null
+    }
+    check(
+      `${name}: the serve mode answers a file under its directory and 404s a path that leaves it`,
+      serveAnswers !== null && serveAnswers.page === 200 && serveAnswers.beside === 404 && serveAnswers.prefix === 404,
+      serveAnswers === null ? `signal ${served.signal}\n${shown(served)}` : JSON.stringify(serveAnswers)
+    )
   }
 }
 
@@ -64581,6 +65131,101 @@ if (!only || "closure_no_alloc".includes(only)) {
     "closure_no_alloc: the same program keeping a closure in a Map calls an allocator",
     source.includes(kept) && !mapped.startsWith("failed") && allocations(mapped).length > 0,
     mapped.slice(0, 600)
+  )
+}
+
+// --- WP93 S5: the signals graph on native and wasm32, in both forms ---
+// `closure_signals` (context form) and `closure_signals_inline` (closure form)
+// are one counter, doubled, filtered-list and effect graph. The case loop runs
+// each natively against its `.out`; here both are linked with
+// `--profile wasi`, run under Node's WASI, and must print that same `.out`,
+// and the two `.out` files must be equal, so the forms agree on both targets.
+if (!only || "closure_signals wasi".includes(only)) {
+  const forms = ["closure_signals", "closure_signals_inline"]
+  const outs = forms.map((form) => fs.readFileSync(path.join(casesDir, `${form}.out`), "utf8"))
+  check(
+    "closure_signals: the context and closure forms expect the same stdout",
+    outs[0] === outs[1] && outs[0].includes("doubled ran"),
+    outs.join("\n---\n")
+  )
+  if (WASI_SYSROOT && has("wasm-ld")) {
+    for (const [i, form] of forms.entries()) {
+      const dir = path.join(buildDir, `${form}.wasi`)
+      fs.mkdirSync(dir, { recursive: true })
+      const module = path.join(dir, `${form}.wasm`)
+      const built = spawnNish(
+        [path.join(casesDir, `${form}.ts`), "-o", dir + path.sep, "--link", module, "--profile", "wasi"],
+        { cwd: root, encoding: "utf8", timeout: 300000 }
+      )
+      const ran =
+        built.status === 0
+          ? spawnSync("node", ["--no-warnings", "examples/wasi-host.mjs", module], {
+              cwd: root,
+              encoding: "utf8",
+              timeout: 60000,
+            })
+          : built
+      check(
+        `${form}: the \`--profile wasi\` build (sysroot ${WASI_SYSROOT}) prints its native .out under Node's WASI`,
+        ran.status === 0 && ran.stdout === outs[i],
+        shown(ran)
+      )
+    }
+  } else {
+    skip(
+      `skipped: closure_signals: no WASI sysroot${has("wasm-ld") ? "" : " and no wasm-ld"} (set WASI_SYSROOT): the wasm32 runs of the signals graph are not run`
+    )
+  }
+}
+
+// --- WP93 S5: the closure form's derivations allocate nothing to be made ---
+// In `closure_signals_inline`'s main, the three closures handed to
+// `computed` and `effect` are built as `{ i32, [N x i64] }` values with one,
+// two and three captures, and no allocator is called from the first closure
+// built to the `effect` call. A copy whose effect reads its counter through a
+// boxed environment (`const env = [count]`) calls one there, so the window
+// is shown to find an allocation where there is one. What the graph's
+// objects (`Computed`, the effects list, each recomputed list) allocate is
+// outside the window and is not what this pins.
+if (!only || "closure_signals_inline".includes(only)) {
+  const dir = path.join(buildDir, "closure_signals_inline.allocations")
+  fs.mkdirSync(dir, { recursive: true })
+  const source = fs.readFileSync(path.join(casesDir, "closure_signals_inline.ts"), "utf8")
+  const emit = (label, text) => {
+    const ts = path.join(dir, `${label}.ts`)
+    const ll = path.join(dir, `${label}.ll`)
+    fs.writeFileSync(ts, text)
+    const built = spawnNish([ts, "-o", ll], { cwd: root, encoding: "utf8", timeout: 120000 })
+    return built.status === 0 ? fs.readFileSync(ll, "utf8") : `failed: ${shown(built)}`
+  }
+  // From the first closure value main builds to the call that hands the last
+  // one to `effect`.
+  const window = (ir) => {
+    const body = /^define [^\n]*@nish_main\(\)[^\n]*\{\n([\s\S]*?)\n\}/m.exec(ir)?.[1] ?? ""
+    const start = body.search(/insertvalue \{ i32, \[\d+ x i64\] \} zeroinitializer/)
+    const end = body.indexOf("call void @effect(")
+    return start < 0 || end < start ? null : body.slice(start, end)
+  }
+  const allocations = (text) => [...text.matchAll(/call [^@\n]*@nish_alloc\w*/g)].map((m) => m[0])
+  const plain = emit("plain", source)
+  const effectAt = "  effect(rt, (): void => {\n    console.log(`count ${count.get()}"
+  const boxed = emit(
+    "boxed",
+    source.replace(effectAt, "  const env = [count]\n  effect(rt, (): void => {\n    console.log(`count ${env[0].get()}")
+  )
+  const shape = window(plain)
+  check(
+    "closure_signals_inline: main builds its 1-, 2- and 3-capture closures and calls no allocator to make them",
+    shape !== null &&
+      [1, 2, 3].every((n) => shape.includes(`insertvalue { i32, [${n} x i64] } zeroinitializer`)) &&
+      allocations(shape).length === 0,
+    plain.startsWith("failed") ? plain.slice(0, 600) : (shape ?? "no window").slice(0, 2000)
+  )
+  const boxedShape = window(boxed)
+  check(
+    "closure_signals_inline: a copy whose effect captures a boxed environment calls an allocator in that window",
+    source.includes(effectAt) && boxedShape !== null && allocations(boxedShape).length > 0,
+    boxed.startsWith("failed") ? boxed.slice(0, 600) : (boxedShape ?? "no window").slice(0, 2000)
   )
 }
 

@@ -32946,6 +32946,19 @@ const DECLARED = [
     changelog: "capturing arrows as inline-environment closures",
     why: "a case new in this change: it stores an arrow that captures values as a closure, which the reference refuses as a function reference that carries no environment (NL2731)",
   })),
+  // WP93 S5: the signals acceptance cases, one per form, which the seed refuses.
+  {
+    program: "tests/cases/closure_signals.ts",
+    file: "exit",
+    changelog: "capturing arrows as inline-environment closures",
+    why: "a case new in this change: `Effect`'s function-typed field `fn` is reached by no exported signature, so the candidate compiles it, where the reference refuses the field in every class of a sidecar build (NL2733)",
+  },
+  {
+    program: "tests/cases/closure_signals_inline.ts",
+    file: "exit",
+    changelog: "capturing arrows as inline-environment closures",
+    why: "a case new in this change: its derivations are arrows that capture `count` and `doubled`, which the candidate stores as closures and the reference refuses as a function reference that carries no environment (NL2731)",
+  },
   // Fastest S2: the accumulator loop carries the sum's headroom below MAX,
   // tests each step's usub borrow in its header, and is written rotated.
   ...[

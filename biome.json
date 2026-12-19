@@ -20,6 +20,8 @@
       "bench/**/*.mjs",
       "web/**/*.mjs",
       "playground/*.mjs",
+      "playground/page/*.mjs",
+      "playground/worker/*.mjs",
       "scripts/**/*.mjs",
       "scripts/**/*.js",
       ".claude/hooks/*.mjs",
