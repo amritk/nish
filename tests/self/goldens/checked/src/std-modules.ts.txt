@@ -192,7 +192,7 @@ function rewrittenArrayMethod(local: string): string -> @rewrittenArrayMethod [e
   calls: arrayMethodOfLocal isCollectionForEachLocal nish_str_eq
   stackSites=0 stackLocals=0
   callee +0:10 isCollectionForEachLocal -> @isCollectionForEachLocal
-  callee +2:7 arrayMethodOfLocal -> @arrayMethodOfLocal
+  callee +0:56 arrayMethodOfLocal -> @arrayMethodOfLocal
 function collectionForEachLocal(template: string): string -> @collectionForEachLocal [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish_str_concat nish_str_eq
@@ -208,8 +208,8 @@ function arrayMethodOfLocal(local: string): string -> @arrayMethodOfLocal [expor
   stackSites=0 stackLocals=0
   callee +0:8 isArrayMethodLocal -> @isArrayMethodLocal
   local +3:9 template: string (const)
-  local +11:9 method: string (const)
-  callee +14:32 isArrayMethod -> @isArrayMethod
+  local +7:9 method: string (const)
+  callee +10:32 isArrayMethod -> @isArrayMethod
 function isArrayModule(packageName: string, name: string): boolean -> @isArrayModule [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=false
   calls: nish_arena_mark nish_arena_release nish_str_eq stdModuleName

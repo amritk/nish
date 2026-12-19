@@ -3916,7 +3916,7 @@ function Checker.constructor(this: Checker, table: TypeTable, source: SourceFile
   pointer sink: size=48 writesThrough=true captured=true passedTo=CheckContext.constructor#3
   stackSites=0 stackLocals=0
   callee +0:20 new CheckedProgram -> @CheckedProgram.constructor
-  callee +11:16 new CheckContext -> @CheckContext.constructor
+  callee +5:16 new CheckContext -> @CheckContext.constructor
 function Checker.declareNames(this: Checker): void -> @Checker.declareNames [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:9
@@ -3925,24 +3925,24 @@ function Checker.declareNames(this: Checker): void -> @Checker.declareNames [exp
   stackSites=0 stackLocals=0
   local -4:16 stmt: Node (const)
   callee +1:9 collectImports -> @collectImports
-  local +14:15 kind: i32 (const)
-  local +16:15 what: string (const)
-  callee +19:13 rejectRangedIntegerName -> @rejectRangedIntegerName
-  callee +22:13 isGenericStruct -> @isGenericStruct
-  callee +23:11 Checker.registerStructTemplate -> @Checker.registerStructTemplate
-  callee +30:11 rejectDollarInSymbolName -> @rejectDollarInSymbolName
-  local +36:17 info: StructInfo | null (const)
-  callee +36:24 declareStruct -> @declareStruct
-  callee +44:9 Checker.declareAlias -> @Checker.declareAlias
-  callee +50:9 Checker.declareEnum -> @Checker.declareEnum
-  callee +56:5 Checker.importCollections -> @Checker.importCollections
-  callee +57:5 Checker.importMath -> @Checker.importMath
-  callee +58:5 Checker.importSort -> @Checker.importSort
-  callee +59:5 Checker.importArrayMethods -> @Checker.importArrayMethods
-  callee +60:5 Checker.importFailure -> @Checker.importFailure
-  callee +61:5 Checker.importTemporal -> @Checker.importTemporal
-  callee +62:5 Checker.importDate -> @Checker.importDate
-  callee +63:5 Checker.importJsonConstraints -> @Checker.importJsonConstraints
+  local +11:15 kind: i32 (const)
+  local +12:15 what: string (const)
+  callee +15:13 rejectRangedIntegerName -> @rejectRangedIntegerName
+  callee +18:13 isGenericStruct -> @isGenericStruct
+  callee +19:11 Checker.registerStructTemplate -> @Checker.registerStructTemplate
+  callee +26:11 rejectDollarInSymbolName -> @rejectDollarInSymbolName
+  local +27:17 info: StructInfo | null (const)
+  callee +27:24 declareStruct -> @declareStruct
+  callee +35:9 Checker.declareAlias -> @Checker.declareAlias
+  callee +41:9 Checker.declareEnum -> @Checker.declareEnum
+  callee +47:5 Checker.importCollections -> @Checker.importCollections
+  callee +48:5 Checker.importMath -> @Checker.importMath
+  callee +49:5 Checker.importSort -> @Checker.importSort
+  callee +50:5 Checker.importArrayMethods -> @Checker.importArrayMethods
+  callee +51:5 Checker.importFailure -> @Checker.importFailure
+  callee +52:5 Checker.importTemporal -> @Checker.importTemporal
+  callee +53:5 Checker.importDate -> @Checker.importDate
+  callee +54:5 Checker.importJsonConstraints -> @Checker.importJsonConstraints
 function Checker.markCompact(this: Checker): void -> @Checker.markCompact [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
@@ -3960,31 +3960,31 @@ function Checker.collectSignatures(this: Checker): void -> @Checker.collectSigna
   pointer this: size=40 writesThrough=false captured=false passedTo=Checker.collectConstants#0 Checker.collectFunction#0 Checker.finishPendingStructs#0 Checker.qualifySymbols#0
   stackSites=0 stackLocals=0
   local -4:16 stmt: Node (const)
-  callee +21:9 refuseUnsupportedForms -> @refuseUnsupportedForms
-  local +24:15 refused: boolean (const)
-  local +25:15 info: StructInfo | null (const)
-  callee +25:22 CheckedProgram.struct -> @CheckedProgram.struct
-  callee +27:11 collectStructMembers -> @collectStructMembers
-  local +44:17 template: StructTemplateInfo | null (const)
-  callee +44:28 CheckedProgram.structTemplate -> @CheckedProgram.structTemplate
-  callee +46:13 resolveStructTemplateConstraints -> @resolveStructTemplateConstraints
-  callee +47:13 markTemplateImplements -> @markTemplateImplements
-  callee +48:13 refuseCompactTemplate -> @refuseCompactTemplate
-  callee +50:11 declareMethodTypeParameters -> @declareMethodTypeParameters
-  callee +53:9 Checker.collectConstants -> @Checker.collectConstants
-  callee +55:9 Checker.collectFunction -> @Checker.collectFunction
-  callee +61:9 refuseTopLevelForm -> @refuseTopLevelForm
-  local +68:16 info: StructInfo (const)
-  callee +71:9 checkImplements -> @checkImplements
-  callee +72:9 checkDefiniteAssignment -> @checkDefiniteAssignment
-  callee +73:9 checkCompactClass -> @checkCompactClass
-  callee +79:5 Checker.finishPendingStructs -> @Checker.finishPendingStructs
-  callee +81:5 checkExportedLayouts -> @checkExportedLayouts
-  local +88:16 alias: AliasInfo (const)
-  callee +91:13 isGenericAlias -> @isGenericAlias
-  callee +92:11 checkGenericAlias -> @checkGenericAlias
-  callee +94:11 aliasType -> @aliasType
-  callee +99:5 Checker.qualifySymbols -> @Checker.qualifySymbols
+  callee +18:9 refuseUnsupportedForms -> @refuseUnsupportedForms
+  local +21:15 refused: boolean (const)
+  local +22:15 info: StructInfo | null (const)
+  callee +22:22 CheckedProgram.struct -> @CheckedProgram.struct
+  callee +24:11 collectStructMembers -> @collectStructMembers
+  local +41:17 template: StructTemplateInfo | null (const)
+  callee +41:28 CheckedProgram.structTemplate -> @CheckedProgram.structTemplate
+  callee +43:13 resolveStructTemplateConstraints -> @resolveStructTemplateConstraints
+  callee +44:13 markTemplateImplements -> @markTemplateImplements
+  callee +45:13 refuseCompactTemplate -> @refuseCompactTemplate
+  callee +47:11 declareMethodTypeParameters -> @declareMethodTypeParameters
+  callee +50:9 Checker.collectConstants -> @Checker.collectConstants
+  callee +52:9 Checker.collectFunction -> @Checker.collectFunction
+  callee +58:9 refuseTopLevelForm -> @refuseTopLevelForm
+  local +65:16 info: StructInfo (const)
+  callee +68:9 checkImplements -> @checkImplements
+  callee +69:9 checkDefiniteAssignment -> @checkDefiniteAssignment
+  callee +70:9 checkCompactClass -> @checkCompactClass
+  callee +76:5 Checker.finishPendingStructs -> @Checker.finishPendingStructs
+  callee +78:5 checkExportedLayouts -> @checkExportedLayouts
+  local +85:16 alias: AliasInfo (const)
+  callee +88:13 isGenericAlias -> @isGenericAlias
+  callee +89:11 checkGenericAlias -> @checkGenericAlias
+  callee +91:11 aliasType -> @aliasType
+  callee +96:5 Checker.qualifySymbols -> @Checker.qualifySymbols
 function Checker.importCollections(this: Checker): void -> @Checker.importCollections [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via scanCollectionNames
@@ -3992,12 +3992,12 @@ function Checker.importCollections(this: Checker): void -> @Checker.importCollec
   pointer this: size=40 writesThrough=false captured=false passedTo=Checker.importCollection#0 Checker.importCollection#0
   stackSites=1 stackLocals=1
   local +0:11 text: string (const)
-  callee +2:7 CheckedProgram.isCollections -> @CheckedProgram.isCollections
-  local +7:11 names: CollectionNames (const)
-  callee +7:19 new CollectionNames -> @CollectionNames.constructor
-  callee +8:5 scanCollectionNames -> @scanCollectionNames
-  callee +9:5 Checker.importCollection -> @Checker.importCollection
-  callee +10:5 Checker.importCollection -> @Checker.importCollection
+  callee +1:9 CheckedProgram.isCollections -> @CheckedProgram.isCollections
+  local +4:11 names: CollectionNames (const)
+  callee +4:19 new CollectionNames -> @CollectionNames.constructor
+  callee +5:5 scanCollectionNames -> @scanCollectionNames
+  callee +6:5 Checker.importCollection -> @Checker.importCollection
+  callee +7:5 Checker.importCollection -> @Checker.importCollection
 function Checker.importCollection(this: Checker, name: string, at: Node | null): void -> @Checker.importCollection [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
@@ -4008,8 +4008,8 @@ function Checker.importCollection(this: Checker, name: string, at: Node | null):
   stackSites=0 stackLocals=0
   callee -8:24 Checker.nameTaken -> @Checker.nameTaken
   local -5:16 imp: ImportBinding (const)
-  callee +1:7 new ImportBinding -> @ImportBinding.constructor
-  callee +3:5 StringSet.add -> @StringSet.add
+  callee +0:31 new ImportBinding -> @ImportBinding.constructor
+  callee +1:5 StringSet.add -> @StringSet.add
 function Checker.importMath(this: Checker): void -> @Checker.importMath [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via scanMathCalls
@@ -4030,27 +4030,27 @@ function Checker.importMath(this: Checker): void -> @Checker.importMath [exporte
   local +22:16 call: Node (const)
   local +23:13 name: string (const)
   callee +24:7 Checker.bindMath -> @Checker.bindMath
-  callee +26:9 routedBuiltinLocal -> @routedBuiltinLocal
-  local +30:16 call: Node (const)
-  local +31:13 name: string (const)
-  callee +32:7 Checker.bindMath -> @Checker.bindMath
-  callee +34:9 routedBuiltinLocal -> @routedBuiltinLocal
+  callee +24:77 routedBuiltinLocal -> @routedBuiltinLocal
+  local +26:16 call: Node (const)
+  local +27:13 name: string (const)
+  callee +28:7 Checker.bindMath -> @Checker.bindMath
+  callee +28:76 routedBuiltinLocal -> @routedBuiltinLocal
 function Checker.importTemporal(this: Checker): void -> @Checker.importTemporal [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   calls: Checker.nameTaken ImportBinding.constructor StringSet.add isTemporalTypeName nish_alloc_struct nish_array_grow nish_str_index_of nish_str_index_of_from scanTemporalNames temporalExport
   pointer this: size=40 writesThrough=false captured=false passedTo=Checker.nameTaken#0
   stackSites=2 stackLocals=2
-  callee -10:7 Checker.nameTaken -> @Checker.nameTaken
+  callee -9:66 Checker.nameTaken -> @Checker.nameTaken
   local -6:11 names: string[] (const)
   local -5:11 at: Node[] (const)
   callee -4:5 scanTemporalNames -> @scanTemporalNames
   local -3:9 i: i32 (let)
   local -1:13 local: string (const)
   callee +1:9 new ImportBinding -> @ImportBinding.constructor
-  callee +3:11 temporalExport -> @temporalExport
-  callee +9:11 isTemporalTypeName -> @isTemporalTypeName
-  callee +10:9 StringSet.add -> @StringSet.add
+  callee +1:47 temporalExport -> @temporalExport
+  callee +3:11 isTemporalTypeName -> @isTemporalTypeName
+  callee +4:9 StringSet.add -> @StringSet.add
 function Checker.importDate(this: Checker): void -> @Checker.importDate [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
@@ -4064,8 +4064,8 @@ function Checker.importDate(this: Checker): void -> @Checker.importDate [exporte
   local -3:11 utcAt: Node[] (const)
   callee -2:5 scanDateUses -> @scanDateUses
   callee +1:9 new ImportBinding -> @ImportBinding.constructor
-  callee +9:7 StringSet.add -> @StringSet.add
-  callee +13:9 new ImportBinding -> @ImportBinding.constructor
+  callee +3:7 StringSet.add -> @StringSet.add
+  callee +7:9 new ImportBinding -> @ImportBinding.constructor
 function Checker.importJsonConstraints(this: Checker): void -> @Checker.importJsonConstraints [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
@@ -4086,7 +4086,7 @@ function Checker.bindMath(this: Checker, name: string, local: string, at: Node):
   pointer at: size=40 writesThrough=true captured=true passedTo=ImportBinding.constructor#4 ImportBinding.constructor#5
   stackSites=0 stackLocals=0
   local -5:16 imp: ImportBinding (const)
-  callee +1:7 new ImportBinding -> @ImportBinding.constructor
+  callee +0:31 new ImportBinding -> @ImportBinding.constructor
 function Checker.importSort(this: Checker): void -> @Checker.importSort [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
@@ -4102,8 +4102,8 @@ function Checker.importArrayMethods(this: Checker): void -> @Checker.importArray
   calls: CheckedProgram.isCollections CheckedProgram.isMathLibrary Checker.importCollectionForEach ImportBinding.constructor StringSet.at StringSet.constructor StringSet.size arrayMethodLocal arrayMethodTemplate arrayMethodTemplateCount mentionsArrayMethod nish_alloc_struct nish_array_grow nish_str_eq scanArrayMethodCalls
   pointer this: size=40 writesThrough=false captured=false passedTo=Checker.importCollectionForEach#0
   stackSites=1 stackLocals=1
-  callee -11:7 CheckedProgram.isMathLibrary -> @CheckedProgram.isMathLibrary
-  callee -10:8 mentionsArrayMethod -> @mentionsArrayMethod
+  callee -9:9 CheckedProgram.isMathLibrary -> @CheckedProgram.isMathLibrary
+  callee -9:42 mentionsArrayMethod -> @mentionsArrayMethod
   local -6:11 names: StringSet (const)
   callee -6:19 new StringSet -> @StringSet.constructor
   callee -5:5 scanArrayMethodCalls -> @scanArrayMethodCalls
@@ -4125,24 +4125,26 @@ function Checker.importFailure(this: Checker): void -> @Checker.importFailure [e
   calls: CheckedProgram.grewNodes CheckedProgram.importNamed CheckedProgram.isFailure Checker.importFailureCall Checker.nameTaken ImportBinding.constructor StringSet.add defaultFailureCode nish_alloc_struct nish_array_grow nish_str_eq nish_str_index_of nish_str_index_of_from stdModuleName usesFailure
   pointer this: size=40 writesThrough=false captured=false passedTo=Checker.nameTaken#0 Checker.nameTaken#0 Checker.importFailureCall#0 Checker.importFailureCall#0 Checker.importFailureCall#0 Checker.importFailureCall#0 Checker.importFailureCall#0 Checker.importFailureCall#0 Checker.importFailureCall#0 Checker.importFailureCall#0 Checker.importFailureCall#0 Checker.importFailureCall#0 Checker.importFailureCall#0 Checker.importFailureCall#0 Checker.importFailureCall#0 Checker.importFailureCall#0 Checker.importFailureCall#0 Checker.importFailureCall#0 Checker.importFailureCall#0 Checker.importFailureCall#0 Checker.importFailureCall#0 Checker.importFailureCall#0 Checker.importFailureCall#0 Checker.importFailureCall#0 Checker.importFailureCall#0 Checker.importFailureCall#0 Checker.importFailureCall#0 Checker.importFailureCall#0 Checker.importFailureCall#0 Checker.importFailureCall#0
   stackSites=1 stackLocals=1
-  local -35:11 text: string (const)
-  callee -33:7 CheckedProgram.isFailure -> @CheckedProgram.isFailure
-  callee -32:36 stdModuleName -> @stdModuleName
-  callee -19:8 usesFailure -> @usesFailure
-  local -15:11 at: Node (const)
-  local -14:11 types: string[] (const)
-  local -7:11 ownFailure: boolean (const)
-  callee -6:7 Checker.nameTaken -> @Checker.nameTaken
-  callee -6:36 CheckedProgram.importNamed -> @CheckedProgram.importNamed
-  local -5:16 name: string (const)
-  local -4:13 own: boolean (const)
-  callee -3:9 Checker.nameTaken -> @Checker.nameTaken
-  callee -3:33 CheckedProgram.importNamed -> @CheckedProgram.importNamed
+  local -27:11 text: string (const)
+  callee -25:7 CheckedProgram.isFailure -> @CheckedProgram.isFailure
+  callee -24:36 stdModuleName -> @stdModuleName
+  callee -11:8 usesFailure -> @usesFailure
+  local -7:11 at: Node (const)
+  local -6:11 types: string[] (const)
+  local -5:11 ownFailure: boolean (const)
+  callee -5:24 Checker.nameTaken -> @Checker.nameTaken
+  callee -5:53 CheckedProgram.importNamed -> @CheckedProgram.importNamed
+  local -4:16 name: string (const)
+  local -3:13 own: boolean (const)
+  callee -3:19 Checker.nameTaken -> @Checker.nameTaken
+  callee -3:43 CheckedProgram.importNamed -> @CheckedProgram.importNamed
   local -1:15 local: string (const)
-  callee +1:11 new ImportBinding -> @ImportBinding.constructor
-  callee +3:9 StringSet.add -> @StringSet.add
-  callee +10:7 defaultFailureCode -> @defaultFailureCode
-  callee +11:7 CheckedProgram.grewNodes -> @CheckedProgram.grewNodes
+  callee +0:35 new ImportBinding -> @ImportBinding.constructor
+  callee +1:9 StringSet.add -> @StringSet.add
+  callee +8:7 defaultFailureCode -> @defaultFailureCode
+  callee +9:7 CheckedProgram.grewNodes -> @CheckedProgram.grewNodes
+  callee +11:5 Checker.importFailureCall -> @Checker.importFailureCall
+  callee +12:5 Checker.importFailureCall -> @Checker.importFailureCall
   callee +13:5 Checker.importFailureCall -> @Checker.importFailureCall
   callee +14:5 Checker.importFailureCall -> @Checker.importFailureCall
   callee +15:5 Checker.importFailureCall -> @Checker.importFailureCall
@@ -4155,22 +4157,20 @@ function Checker.importFailure(this: Checker): void -> @Checker.importFailure [e
   callee +22:5 Checker.importFailureCall -> @Checker.importFailureCall
   callee +23:5 Checker.importFailureCall -> @Checker.importFailureCall
   callee +24:5 Checker.importFailureCall -> @Checker.importFailureCall
+  callee +25:5 Checker.importFailureCall -> @Checker.importFailureCall
+  callee +26:5 Checker.importFailureCall -> @Checker.importFailureCall
+  callee +27:5 Checker.importFailureCall -> @Checker.importFailureCall
   callee +28:5 Checker.importFailureCall -> @Checker.importFailureCall
+  callee +29:5 Checker.importFailureCall -> @Checker.importFailureCall
+  callee +30:5 Checker.importFailureCall -> @Checker.importFailureCall
+  callee +31:5 Checker.importFailureCall -> @Checker.importFailureCall
   callee +32:5 Checker.importFailureCall -> @Checker.importFailureCall
   callee +33:5 Checker.importFailureCall -> @Checker.importFailureCall
   callee +34:5 Checker.importFailureCall -> @Checker.importFailureCall
   callee +35:5 Checker.importFailureCall -> @Checker.importFailureCall
   callee +36:5 Checker.importFailureCall -> @Checker.importFailureCall
   callee +37:5 Checker.importFailureCall -> @Checker.importFailureCall
-  callee +41:5 Checker.importFailureCall -> @Checker.importFailureCall
-  callee +42:5 Checker.importFailureCall -> @Checker.importFailureCall
-  callee +43:5 Checker.importFailureCall -> @Checker.importFailureCall
-  callee +44:5 Checker.importFailureCall -> @Checker.importFailureCall
-  callee +45:5 Checker.importFailureCall -> @Checker.importFailureCall
-  callee +46:5 Checker.importFailureCall -> @Checker.importFailureCall
-  callee +47:5 Checker.importFailureCall -> @Checker.importFailureCall
-  callee +48:5 Checker.importFailureCall -> @Checker.importFailureCall
-  callee +49:5 Checker.importFailureCall -> @Checker.importFailureCall
+  callee +38:5 Checker.importFailureCall -> @Checker.importFailureCall
 function Checker.importFailureCall(this: Checker, local: string, exported: string): void -> @Checker.importFailureCall [exported method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
@@ -4179,7 +4179,7 @@ function Checker.importFailureCall(this: Checker, local: string, exported: strin
   pointer this: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local -1:11 at: Node (const)
-  callee +1:7 new ImportBinding -> @ImportBinding.constructor
+  callee +0:31 new ImportBinding -> @ImportBinding.constructor
 function Checker.importCollectionForEach(this: Checker): void -> @Checker.importCollectionForEach [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via Checker.importCollectionTemplate
@@ -4204,10 +4204,10 @@ function Checker.qualifySymbols(this: Checker): void -> @Checker.qualifySymbols 
   calls: FunctionSig.definedIn FunctionSig.foreign nish_str_concat
   pointer this: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-  local -20:11 prefix: string (const)
-  local -16:16 sig: FunctionSig (const)
-  callee -3:10 FunctionSig.foreign -> @FunctionSig.foreign
-  callee -2:9 FunctionSig.definedIn -> @FunctionSig.definedIn
+  local -16:11 prefix: string (const)
+  local -12:16 sig: FunctionSig (const)
+  callee -1:37 FunctionSig.foreign -> @FunctionSig.foreign
+  callee -1:54 FunctionSig.definedIn -> @FunctionSig.definedIn
 function Checker.qualifyClashing(this: Checker, peers: CheckContext[], modulePath: string, entryPath: string): void -> @Checker.qualifyClashing [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:9
@@ -4234,12 +4234,12 @@ function Checker.declareAlias(this: Checker, stmt: Node): void -> @Checker.decla
   local +1:11 name: string (const)
   callee +2:9 builtinTypeName -> @builtinTypeName
   callee +3:7 CheckContext.error -> @CheckContext.error
-  callee +9:9 Checker.nameTaken -> @Checker.nameTaken
-  callee +10:7 CheckContext.error -> @CheckContext.error
-  local +16:11 info: AliasInfo (const)
-  callee +16:18 new AliasInfo -> @AliasInfo.constructor
-  callee +17:21 isExported -> @isExported
-  callee +18:5 CheckedProgram.addAlias -> @CheckedProgram.addAlias
+  callee +6:9 Checker.nameTaken -> @Checker.nameTaken
+  callee +7:7 CheckContext.error -> @CheckContext.error
+  local +10:11 info: AliasInfo (const)
+  callee +10:18 new AliasInfo -> @AliasInfo.constructor
+  callee +11:21 isExported -> @isExported
+  callee +12:5 CheckedProgram.addAlias -> @CheckedProgram.addAlias
 function Checker.nameTaken(this: Checker, name: string): boolean -> @Checker.nameTaken [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: name
@@ -4265,43 +4265,43 @@ function Checker.declareEnum(this: Checker, stmt: Node): void -> @Checker.declar
   callee +4:7 CheckContext.error -> @CheckContext.error
   callee +7:9 builtinTypeName -> @builtinTypeName
   callee +8:7 CheckContext.error -> @CheckContext.error
-  callee +15:7 CheckContext.error -> @CheckContext.error
-  local +21:11 members: Node (const)
-  callee +23:7 CheckContext.error -> @CheckContext.error
-  local +29:11 type: i32 (const)
-  callee +29:18 TypeTable.declaredEnumOf -> @TypeTable.declaredEnumOf
-  local +30:11 info: EnumInfo (const)
-  callee +30:18 new EnumInfo -> @EnumInfo.constructor
-  callee +35:7 TypeTable.nameOf -> @TypeTable.nameOf
-  callee +36:7 isExported -> @isExported
-  local +40:11 isString: boolean (const)
-  local +41:11 strings: StringMap (const)
-  callee +41:21 new StringMap -> @StringMap.constructor
-  local +42:9 next: i64 (let)
-  local +43:16 member: Node (const)
-  local +44:13 memberName: string (const)
-  callee +45:11 EnumInfo.hasMember -> @EnumInfo.hasMember
-  callee +46:9 CheckContext.error -> @CheckContext.error
-  local +55:15 text: string (const)
-  callee +56:13 StringMap.has -> @StringMap.has
-  local +57:17 first: string (const)
-  callee +57:42 StringMap.get -> @StringMap.get
-  callee +58:11 CheckContext.error -> @CheckContext.error
-  callee +64:14 jsonIsUtf8 -> @jsonIsUtf8
-  callee +65:11 CheckContext.error -> @CheckContext.error
-  callee +71:9 StringMap.set -> @StringMap.set
-  callee +72:9 EnumInfo.addStringMember -> @EnumInfo.addStringMember
-  local +75:11 value: i64 (let)
-  local +76:13 initializer: Node (const)
-  local +78:15 literal: CaseValue (const)
-  callee +78:25 enumMemberValue -> @enumMemberValue
-  callee +80:11 CheckContext.error -> @CheckContext.error
-  callee +89:9 CheckContext.error -> @CheckContext.error
-  callee +95:7 EnumInfo.addMember -> @EnumInfo.addMember
-  callee +98:9 Checker.nameTaken -> @Checker.nameTaken
-  callee +99:7 CheckContext.error -> @CheckContext.error
-  callee +106:7 TypeTable.markStringEnum -> @TypeTable.markStringEnum
-  callee +108:5 CheckedProgram.addEnum -> @CheckedProgram.addEnum
+  callee +12:7 CheckContext.error -> @CheckContext.error
+  local +18:11 members: Node (const)
+  callee +20:7 CheckContext.error -> @CheckContext.error
+  local +23:11 type: i32 (const)
+  callee +23:18 TypeTable.declaredEnumOf -> @TypeTable.declaredEnumOf
+  local +24:11 info: EnumInfo (const)
+  callee +24:18 new EnumInfo -> @EnumInfo.constructor
+  callee +29:7 TypeTable.nameOf -> @TypeTable.nameOf
+  callee +30:7 isExported -> @isExported
+  local +34:11 isString: boolean (const)
+  local +35:11 strings: StringMap (const)
+  callee +35:21 new StringMap -> @StringMap.constructor
+  local +36:9 next: i64 (let)
+  local +37:16 member: Node (const)
+  local +38:13 memberName: string (const)
+  callee +39:11 EnumInfo.hasMember -> @EnumInfo.hasMember
+  callee +40:9 CheckContext.error -> @CheckContext.error
+  local +46:15 text: string (const)
+  callee +47:13 StringMap.has -> @StringMap.has
+  local +48:17 first: string (const)
+  callee +48:42 StringMap.get -> @StringMap.get
+  callee +49:11 CheckContext.error -> @CheckContext.error
+  callee +55:14 jsonIsUtf8 -> @jsonIsUtf8
+  callee +56:11 CheckContext.error -> @CheckContext.error
+  callee +62:9 StringMap.set -> @StringMap.set
+  callee +63:9 EnumInfo.addStringMember -> @EnumInfo.addStringMember
+  local +66:11 value: i64 (let)
+  local +67:13 initializer: Node (const)
+  local +69:15 literal: CaseValue (const)
+  callee +69:25 enumMemberValue -> @enumMemberValue
+  callee +71:11 CheckContext.error -> @CheckContext.error
+  callee +77:9 CheckContext.error -> @CheckContext.error
+  callee +80:7 EnumInfo.addMember -> @EnumInfo.addMember
+  callee +83:9 Checker.nameTaken -> @Checker.nameTaken
+  callee +84:7 CheckContext.error -> @CheckContext.error
+  callee +88:7 TypeTable.markStringEnum -> @TypeTable.markStringEnum
+  callee +90:5 CheckedProgram.addEnum -> @CheckedProgram.addEnum
 function Checker.collectFunction(this: Checker, stmt: Node): void -> @Checker.collectFunction [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via rejectRangedIntegerName
@@ -4316,18 +4316,18 @@ function Checker.collectFunction(this: Checker, stmt: Node): void -> @Checker.co
   callee +10:17 collectFunctionSignature -> @collectFunctionSignature
   local +11:11 name: string (const)
   callee +12:5 attachOverloads -> @attachOverloads
-  callee +14:7 rejectDollarInSymbolName -> @rejectDollarInSymbolName
-  callee +25:9 StringMap.has -> @StringMap.has
-  callee +25:36 StringMap.has -> @StringMap.has
-  callee +26:7 CheckContext.error -> @CheckContext.error
-  callee +29:9 StringMap.has -> @StringMap.has
-  callee +30:7 CheckContext.error -> @CheckContext.error
-  callee +36:9 Checker.nameTaken -> @Checker.nameTaken
-  callee +37:7 CheckContext.error -> @CheckContext.error
-  callee +43:5 CheckContext.addFunction -> @CheckContext.addFunction
-  callee +45:7 StringMap.set -> @StringMap.set
-  callee +52:9 CheckContext.error -> @CheckContext.error
-  callee +57:7 markEntryMain -> @markEntryMain
+  callee +13:9 rejectDollarInSymbolName -> @rejectDollarInSymbolName
+  callee +23:9 StringMap.has -> @StringMap.has
+  callee +23:36 StringMap.has -> @StringMap.has
+  callee +24:7 CheckContext.error -> @CheckContext.error
+  callee +27:9 StringMap.has -> @StringMap.has
+  callee +28:7 CheckContext.error -> @CheckContext.error
+  callee +31:9 Checker.nameTaken -> @Checker.nameTaken
+  callee +32:7 CheckContext.error -> @CheckContext.error
+  callee +35:5 CheckContext.addFunction -> @CheckContext.addFunction
+  callee +37:7 StringMap.set -> @StringMap.set
+  callee +44:9 CheckContext.error -> @CheckContext.error
+  callee +46:7 markEntryMain -> @markEntryMain
 function Checker.registerTemplate(this: Checker, stmt: Node): void -> @Checker.registerTemplate [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via CheckContext.error
@@ -4339,18 +4339,18 @@ function Checker.registerTemplate(this: Checker, stmt: Node): void -> @Checker.r
   local +1:11 name: string (const)
   callee +7:7 CheckContext.error -> @CheckContext.error
   callee +17:7 CheckContext.error -> @CheckContext.error
-  callee +23:9 rejectDollarInSymbolName -> @rejectDollarInSymbolName
-  callee +26:9 Checker.nameTaken -> @Checker.nameTaken
-  callee +27:7 CheckContext.error -> @CheckContext.error
-  local +33:11 template: TemplateInfo (const)
-  callee +33:22 new TemplateInfo -> @TemplateInfo.constructor
-  callee +39:25 isExported -> @isExported
-  callee +40:27 collectTypeParamNames -> @collectTypeParamNames
-  callee +42:7 CheckContext.error -> @CheckContext.error
-  callee +48:9 refuseUninferable -> @refuseUninferable
-  callee +51:9 refuseNestedFunctionTypes -> @refuseNestedFunctionTypes
-  callee +54:5 CheckedProgram.addTemplate -> @CheckedProgram.addTemplate
-  callee +57:5 resolveTemplateConstraints -> @resolveTemplateConstraints
+  callee +20:9 rejectDollarInSymbolName -> @rejectDollarInSymbolName
+  callee +23:9 Checker.nameTaken -> @Checker.nameTaken
+  callee +24:7 CheckContext.error -> @CheckContext.error
+  local +27:11 template: TemplateInfo (const)
+  callee +27:22 new TemplateInfo -> @TemplateInfo.constructor
+  callee +28:25 isExported -> @isExported
+  callee +29:27 collectTypeParamNames -> @collectTypeParamNames
+  callee +31:7 CheckContext.error -> @CheckContext.error
+  callee +37:9 refuseUninferable -> @refuseUninferable
+  callee +40:9 refuseNestedFunctionTypes -> @refuseNestedFunctionTypes
+  callee +43:5 CheckedProgram.addTemplate -> @CheckedProgram.addTemplate
+  callee +46:5 resolveTemplateConstraints -> @resolveTemplateConstraints
 function Checker.registerStructTemplate(this: Checker, stmt: Node, kind: i32): void -> @Checker.registerStructTemplate [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via CheckContext.error
@@ -4362,34 +4362,34 @@ function Checker.registerStructTemplate(this: Checker, stmt: Node, kind: i32): v
   local +0:11 nameNode: Node (const)
   local +1:11 name: string (const)
   local +2:11 what: string (const)
-  callee +9:7 CheckContext.error -> @CheckContext.error
-  callee +16:7 CheckContext.error -> @CheckContext.error
-  callee +25:7 CheckContext.error -> @CheckContext.error
-  callee +31:9 rejectDollarInSymbolName -> @rejectDollarInSymbolName
-  callee +35:7 StringMap.has -> @StringMap.has
-  callee +36:7 StringMap.has -> @StringMap.has
-  callee +38:7 CheckContext.error -> @CheckContext.error
-  callee +41:9 StringMap.has -> @StringMap.has
-  callee +41:36 StringMap.has -> @StringMap.has
-  callee +42:7 CheckContext.error -> @CheckContext.error
-  callee +45:9 Checker.nameTaken -> @Checker.nameTaken
-  callee +46:7 CheckContext.error -> @CheckContext.error
-  local +55:18 member: Node (const)
-  callee +59:11 isHandleFieldAnnotation -> @isHandleFieldAnnotation
-  callee +61:11 CheckContext.error -> @CheckContext.error
-  callee +63:13 handleHeaderMessage -> @handleHeaderMessage
-  local +69:11 template: StructTemplateInfo (const)
-  callee +69:22 new StructTemplateInfo -> @StructTemplateInfo.constructor
-  callee +76:25 isExported -> @isExported
-  callee +77:27 collectStructTypeParamNames -> @collectStructTypeParamNames
-  callee +78:5 CheckedProgram.addStructTemplate -> @CheckedProgram.addStructTemplate
+  callee +6:7 CheckContext.error -> @CheckContext.error
+  callee +13:7 CheckContext.error -> @CheckContext.error
+  callee +17:7 CheckContext.error -> @CheckContext.error
+  callee +20:9 rejectDollarInSymbolName -> @rejectDollarInSymbolName
+  callee +23:9 StringMap.has -> @StringMap.has
+  callee +23:43 StringMap.has -> @StringMap.has
+  callee +24:7 CheckContext.error -> @CheckContext.error
+  callee +27:9 StringMap.has -> @StringMap.has
+  callee +27:36 StringMap.has -> @StringMap.has
+  callee +28:7 CheckContext.error -> @CheckContext.error
+  callee +31:9 Checker.nameTaken -> @Checker.nameTaken
+  callee +32:7 CheckContext.error -> @CheckContext.error
+  local +38:18 member: Node (const)
+  callee +42:11 isHandleFieldAnnotation -> @isHandleFieldAnnotation
+  callee +44:11 CheckContext.error -> @CheckContext.error
+  callee +44:36 handleHeaderMessage -> @handleHeaderMessage
+  local +49:11 template: StructTemplateInfo (const)
+  callee +49:22 new StructTemplateInfo -> @StructTemplateInfo.constructor
+  callee +50:25 isExported -> @isExported
+  callee +51:27 collectStructTypeParamNames -> @collectStructTypeParamNames
+  callee +52:5 CheckedProgram.addStructTemplate -> @CheckedProgram.addStructTemplate
 function Checker.drainInstantiations(this: Checker): boolean -> @Checker.drainInstantiations [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:9
   calls: Checker.checkInstanceBody Checker.finishPendingStructs nish_array_grow
   pointer this: size=40 writesThrough=false captured=false passedTo=Checker.finishPendingStructs#0 Checker.checkInstanceBody#0 Checker.finishPendingStructs#0
   stackSites=0 stackLocals=0
-  local -16:11 worked: boolean (const)
+  local -15:11 worked: boolean (const)
   callee -14:5 Checker.finishPendingStructs -> @Checker.finishPendingStructs
   local -13:9 at: i32 (let)
   local -11:13 info: Instantiation (const)
@@ -4451,23 +4451,23 @@ function Checker.collectConstants(this: Checker, stmt: Node): void -> @Checker.c
   callee +0:22 isExported -> @isExported
   local +1:16 decl: Node (const)
   local +2:13 name: string (const)
-  callee +5:9 Checker.collectStorage -> @Checker.collectStorage
-  callee +10:9 CheckContext.error -> @CheckContext.error
-  callee +17:9 CheckContext.error -> @CheckContext.error
-  local +23:13 type: i32 (const)
-  callee +23:20 resolveType -> @resolveType
-  callee +26:9 TypeTable.isArray -> @TypeTable.isArray
-  callee +27:9 unwrapParens -> @unwrapParens
-  callee +29:9 Checker.collectTable -> @Checker.collectTable
-  callee +32:32 isConstantType -> @isConstantType
-  local +33:15 spelled: string (const)
-  callee +33:25 TypeTable.typeName -> @TypeTable.typeName
-  callee +34:9 CheckContext.error -> @CheckContext.error
-  callee +40:11 Checker.nameTaken -> @Checker.nameTaken
-  callee +41:9 CheckContext.error -> @CheckContext.error
-  local +47:13 info: ConstInfo (const)
-  callee +47:20 new ConstInfo -> @ConstInfo.constructor
-  callee +50:7 CheckedProgram.addConstant -> @CheckedProgram.addConstant
+  callee +3:55 Checker.collectStorage -> @Checker.collectStorage
+  callee +7:9 CheckContext.error -> @CheckContext.error
+  callee +11:9 CheckContext.error -> @CheckContext.error
+  local +14:13 type: i32 (const)
+  callee +14:20 resolveType -> @resolveType
+  callee +17:9 TypeTable.isArray -> @TypeTable.isArray
+  callee +18:9 unwrapParens -> @unwrapParens
+  callee +20:9 Checker.collectTable -> @Checker.collectTable
+  callee +23:32 isConstantType -> @isConstantType
+  local +24:15 spelled: string (const)
+  callee +24:25 TypeTable.typeName -> @TypeTable.typeName
+  callee +25:9 CheckContext.error -> @CheckContext.error
+  callee +31:11 Checker.nameTaken -> @Checker.nameTaken
+  callee +32:9 CheckContext.error -> @CheckContext.error
+  local +35:13 info: ConstInfo (const)
+  callee +35:20 new ConstInfo -> @ConstInfo.constructor
+  callee +38:7 CheckedProgram.addConstant -> @CheckedProgram.addConstant
 function Checker.collectTable(this: Checker, decl: Node, name: string, exported: boolean, type: i32): void -> @Checker.collectTable [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via CheckContext.error
@@ -4491,9 +4491,9 @@ function Checker.collectTable(this: Checker, decl: Node, name: string, exported:
   callee +18:7 CheckContext.error -> @CheckContext.error
   callee +24:9 Checker.nameTaken -> @Checker.nameTaken
   callee +25:7 CheckContext.error -> @CheckContext.error
-  local +31:11 info: ConstInfo (const)
-  callee +31:18 new ConstInfo -> @ConstInfo.constructor
-  callee +36:5 CheckedProgram.addConstant -> @CheckedProgram.addConstant
+  local +28:11 info: ConstInfo (const)
+  callee +28:18 new ConstInfo -> @ConstInfo.constructor
+  callee +33:5 CheckedProgram.addConstant -> @CheckedProgram.addConstant
 function Checker.collectStorage(this: Checker, decl: Node, name: string, exported: boolean): boolean -> @Checker.collectStorage [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via CheckContext.error
@@ -4504,27 +4504,27 @@ function Checker.collectStorage(this: Checker, decl: Node, name: string, exporte
   stackSites=0 stackLocals=0
   local +0:11 init: Node (const)
   callee +0:18 storageNewNode -> @storageNewNode
-  local +7:11 typed: i32 (const)
-  callee +7:19 typedArrayElement -> @typedArrayElement
-  callee +8:10 isStorageNew -> @isStorageNew
-  local +11:11 typeArgs: Node (const)
-  local +12:9 elem: i32 (let)
-  callee +15:9 CheckContext.error -> @CheckContext.error
-  callee +21:14 resolveType -> @resolveType
-  callee +23:7 CheckContext.error -> @CheckContext.error
-  local +32:11 type: i32 (const)
-  callee +32:18 TypeTable.arrayOf -> @TypeTable.arrayOf
-  local +34:13 declared: i32 (const)
-  callee +34:24 resolveType -> @resolveType
-  callee +36:9 CheckContext.error -> @CheckContext.error
-  callee +38:53 TypeTable.typeName -> @TypeTable.typeName
-  callee +38:112 TypeTable.typeName -> @TypeTable.typeName
-  callee +38:158 TypeTable.typeName -> @TypeTable.typeName
-  callee +43:9 Checker.nameTaken -> @Checker.nameTaken
-  callee +44:7 CheckContext.error -> @CheckContext.error
-  local +50:11 info: ConstInfo (const)
-  callee +50:18 new ConstInfo -> @ConstInfo.constructor
-  callee +55:5 CheckedProgram.addConstant -> @CheckedProgram.addConstant
+  local +4:11 typed: i32 (const)
+  callee +4:19 typedArrayElement -> @typedArrayElement
+  callee +5:10 isStorageNew -> @isStorageNew
+  local +8:11 typeArgs: Node (const)
+  local +9:9 elem: i32 (let)
+  callee +12:9 CheckContext.error -> @CheckContext.error
+  callee +15:14 resolveType -> @resolveType
+  callee +17:7 CheckContext.error -> @CheckContext.error
+  local +23:11 type: i32 (const)
+  callee +23:18 TypeTable.arrayOf -> @TypeTable.arrayOf
+  local +25:13 declared: i32 (const)
+  callee +25:24 resolveType -> @resolveType
+  callee +27:9 CheckContext.error -> @CheckContext.error
+  callee +29:53 TypeTable.typeName -> @TypeTable.typeName
+  callee +29:112 TypeTable.typeName -> @TypeTable.typeName
+  callee +29:158 TypeTable.typeName -> @TypeTable.typeName
+  callee +34:9 Checker.nameTaken -> @Checker.nameTaken
+  callee +35:7 CheckContext.error -> @CheckContext.error
+  local +38:11 info: ConstInfo (const)
+  callee +38:18 new ConstInfo -> @ConstInfo.constructor
+  callee +43:5 CheckedProgram.addConstant -> @CheckedProgram.addConstant
 function Checker.checkBodies(this: Checker): void -> @Checker.checkBodies [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via Checker.checkScript
@@ -4533,10 +4533,10 @@ function Checker.checkBodies(this: Checker): void -> @Checker.checkBodies [expor
   stackSites=0 stackLocals=0
   callee +0:5 Checker.checkScript -> @Checker.checkScript
   local +1:16 sig: FunctionSig (const)
-  callee +11:9 FunctionSig.definedIn -> @FunctionSig.definedIn
-  callee +13:9 Checker.checkFunctionBody -> @Checker.checkFunctionBody
-  callee +18:5 checkExportedLayouts -> @checkExportedLayouts
-  callee +19:5 reportCPtrParams -> @reportCPtrParams
+  callee +8:51 FunctionSig.definedIn -> @FunctionSig.definedIn
+  callee +9:9 Checker.checkFunctionBody -> @Checker.checkFunctionBody
+  callee +14:5 checkExportedLayouts -> @checkExportedLayouts
+  callee +15:5 reportCPtrParams -> @reportCPtrParams
 function Checker.checkScript(this: Checker): void -> @Checker.checkScript [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via CheckContext.error
@@ -4556,9 +4556,9 @@ function Checker.checkScript(this: Checker): void -> @Checker.checkScript [expor
   local +16:18 decl: Node (const)
   local +17:15 name: Node (const)
   callee +21:9 StringSet.add -> @StringSet.add
-  callee +23:11 Checker.nameTaken -> @Checker.nameTaken
-  callee +24:11 CheckedProgram.builtinImport -> @CheckedProgram.builtinImport
-  callee +26:11 CheckContext.error -> @CheckContext.error
+  callee +22:13 Checker.nameTaken -> @Checker.nameTaken
+  callee +22:42 CheckedProgram.builtinImport -> @CheckedProgram.builtinImport
+  callee +23:11 CheckContext.error -> @CheckContext.error
 function Checker.checkFunctionBody(this: Checker, sig: FunctionSig): void -> @Checker.checkFunctionBody [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
@@ -4573,12 +4573,12 @@ function Checker.checkFunctionBody(this: Checker, sig: FunctionSig): void -> @Ch
   callee +19:11 FunctionSig.isCompileTime -> @FunctionSig.isCompileTime
   local +25:13 local: Local (const)
   callee +25:21 new Local -> @Local.constructor
-  callee +31:22 parameterOrigin -> @parameterOrigin
-  callee +32:26 parameterSpelling -> @parameterSpelling
-  callee +33:11 isOptionalParameter -> @isOptionalParameter
-  callee +36:12 Scope.declare -> @Scope.declare
-  callee +37:9 CheckContext.error -> @CheckContext.error
-  callee +44:5 checkSignatureBody -> @checkSignatureBody
+  callee +26:22 parameterOrigin -> @parameterOrigin
+  callee +27:26 parameterSpelling -> @parameterSpelling
+  callee +28:11 isOptionalParameter -> @isOptionalParameter
+  callee +31:12 Scope.declare -> @Scope.declare
+  callee +32:9 CheckContext.error -> @CheckContext.error
+  callee +36:5 checkSignatureBody -> @checkSignatureBody
 function Checker.foldConstants(this: Checker): void -> @Checker.foldConstants [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:9
@@ -4647,9 +4647,9 @@ function Checker.markBoundImplements(this: Checker): void -> @Checker.markBoundI
   pointer this: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:16 stmt: Node (const)
-  local +5:15 template: StructTemplateInfo | null (const)
-  callee +5:26 CheckedProgram.structTemplate -> @CheckedProgram.structTemplate
-  callee +7:11 markTemplateImplements -> @markTemplateImplements
+  local +2:15 template: StructTemplateInfo | null (const)
+  callee +2:26 CheckedProgram.structTemplate -> @CheckedProgram.structTemplate
+  callee +4:11 markTemplateImplements -> @markTemplateImplements
 function Checker.recheckStorage(this: Checker): void -> @Checker.recheckStorage [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via recheckStorage
@@ -4676,20 +4676,20 @@ function Checker.bindTypeImports(this: Checker, targets: CheckedProgram | null[]
   pointer this: size=40 writesThrough=false captured=false passedTo=Checker.claimTypeImport#0 Checker.prebindFailureType#0 Checker.claimTypeImport#0
   pointer targets: size=0 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-  local -8:11 rest: ImportBinding[] (const)
-  local -7:9 i: i32 (let)
-  local -5:13 imp: ImportBinding (const)
-  local -4:13 target: CheckedProgram | null (const)
+  local -7:11 rest: ImportBinding[] (const)
+  local -6:9 i: i32 (let)
+  local -4:13 imp: ImportBinding (const)
+  local -3:13 target: CheckedProgram | null (const)
   local -2:13 declared: EnumInfo | null (const)
   callee -2:24 declaredEnum -> @declaredEnum
   local -1:13 alias: AliasInfo | null (const)
   callee -1:21 declaredAlias -> @declaredAlias
   callee +2:13 Checker.claimTypeImport -> @Checker.claimTypeImport
   callee +3:11 CheckedProgram.addEnumAs -> @CheckedProgram.addEnumAs
-  callee +7:9 CheckedProgram.isFailure -> @CheckedProgram.isFailure
-  callee +10:9 Checker.prebindFailureType -> @Checker.prebindFailureType
-  callee +17:13 Checker.claimTypeImport -> @Checker.claimTypeImport
-  callee +18:11 CheckedProgram.addAliasAs -> @CheckedProgram.addAliasAs
+  callee +5:37 CheckedProgram.isFailure -> @CheckedProgram.isFailure
+  callee +6:9 Checker.prebindFailureType -> @Checker.prebindFailureType
+  callee +13:13 Checker.claimTypeImport -> @Checker.claimTypeImport
+  callee +14:11 CheckedProgram.addAliasAs -> @CheckedProgram.addAliasAs
 function Checker.prebindFailureType(this: Checker, imp: ImportBinding, target: CheckedProgram): void -> @Checker.prebindFailureType [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
@@ -4711,9 +4711,9 @@ function Checker.claimTypeImport(this: Checker, imp: ImportBinding, exported: bo
   pointer imp: size=88 writesThrough=true captured=true
   pointer earlier: size=0 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-  callee -27:7 CheckContext.error -> @CheckContext.error
-  local -19:16 other: ImportBinding (const)
-  callee -17:9 CheckContext.error -> @CheckContext.error
+  callee -24:7 CheckContext.error -> @CheckContext.error
+  local -16:16 other: ImportBinding (const)
+  callee -14:9 CheckContext.error -> @CheckContext.error
   callee -10:9 Checker.nameTaken -> @Checker.nameTaken
   local -9:13 other: ImportBinding | null (const)
   callee -9:21 Checker.importedType -> @Checker.importedType
@@ -4731,24 +4731,24 @@ function Checker.bindBuiltinImport(this: Checker, index: i32): void -> @Checker.
   calls: CheckContext.error CheckContext.errorAtSpecifier CheckedProgram.addBuiltinImport CheckedProgram.constant StringMap.get StringSet.has isNishModule nishExport nishModuleExports nishModuleNames nish_array_grow nish_panic_index nish_str_concat nish_str_eq removedFileBuiltin unsafeModule
   pointer this: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-  local -51:11 imp: ImportBinding (const)
-  callee -50:10 isNishModule -> @isNishModule
-  callee -49:7 CheckContext.errorAtSpecifier -> @CheckContext.errorAtSpecifier
-  callee -47:81 nishModuleNames -> @nishModuleNames
-  local -43:11 exported: BuiltinExport | null (const)
-  callee -43:22 nishExport -> @nishExport
-  callee -41:7 CheckContext.error -> @CheckContext.error
-  callee -39:9 removedFileBuiltin -> @removedFileBuiltin
-  callee -38:99 removedFileBuiltin -> @removedFileBuiltin
-  callee -37:94 nishModuleExports -> @nishModuleExports
-  callee -33:9 StringSet.has -> @StringSet.has
-  callee -32:7 CheckContext.error -> @CheckContext.error
-  callee -26:7 StringMap.get -> @StringMap.get
-  callee -25:7 CheckedProgram.constant -> @CheckedProgram.constant
-  callee -23:7 CheckContext.error -> @CheckContext.error
-  local -17:9 origin: string (let)
-  local -16:16 other: ImportBinding (const)
-  callee -6:7 CheckContext.error -> @CheckContext.error
+  local -38:11 imp: ImportBinding (const)
+  callee -37:10 isNishModule -> @isNishModule
+  callee -36:7 CheckContext.errorAtSpecifier -> @CheckContext.errorAtSpecifier
+  callee -34:81 nishModuleNames -> @nishModuleNames
+  local -30:11 exported: BuiltinExport | null (const)
+  callee -30:22 nishExport -> @nishExport
+  callee -28:7 CheckContext.error -> @CheckContext.error
+  callee -26:9 removedFileBuiltin -> @removedFileBuiltin
+  callee -25:99 removedFileBuiltin -> @removedFileBuiltin
+  callee -24:94 nishModuleExports -> @nishModuleExports
+  callee -20:9 StringSet.has -> @StringSet.has
+  callee -19:7 CheckContext.error -> @CheckContext.error
+  callee -14:9 StringMap.get -> @StringMap.get
+  callee -14:54 CheckedProgram.constant -> @CheckedProgram.constant
+  callee -13:7 CheckContext.error -> @CheckContext.error
+  local -10:9 origin: string (let)
+  local -9:16 other: ImportBinding (const)
+  callee -3:7 CheckContext.error -> @CheckContext.error
   callee +1:5 CheckedProgram.addBuiltinImport -> @CheckedProgram.addBuiltinImport
   callee +2:27 unsafeModule -> @unsafeModule
 function Checker.bindImport(this: Checker, index: i32, target: CheckedProgram): void -> @Checker.bindImport [exported method]
@@ -4759,10 +4759,10 @@ function Checker.bindImport(this: Checker, index: i32, target: CheckedProgram): 
   pointer this: size=40 writesThrough=false captured=false passedTo=Checker.importedType#0 Checker.bindBuiltinImport#0 Checker.bindConstantImport#0 Checker.bindStructImport#0 Checker.bindStructTemplateImport#0 Checker.bindTemplateImport#0
   pointer target: size=1008 writesThrough=false captured=false passedTo=CheckedProgram.constant#0 CheckedProgram.struct#0 CheckedProgram.structTemplate#0 CheckedProgram.template#0 CheckedProgram.exported#0
   stackSites=0 stackLocals=0
-  local -84:11 imp: ImportBinding (const)
-  local -80:11 typeImport: ImportBinding | null (const)
-  callee -80:24 Checker.importedType -> @Checker.importedType
-  callee -78:7 CheckContext.error -> @CheckContext.error
+  local -81:11 imp: ImportBinding (const)
+  local -77:11 typeImport: ImportBinding | null (const)
+  callee -77:24 Checker.importedType -> @Checker.importedType
+  callee -75:7 CheckContext.error -> @CheckContext.error
   callee -70:9 isBuiltinSpecifier -> @isBuiltinSpecifier
   callee -69:7 Checker.bindBuiltinImport -> @Checker.bindBuiltinImport
   local -66:11 constant: ConstInfo | null (const)
@@ -4800,14 +4800,14 @@ function Checker.bindStructImport(this: Checker, index: i32, struct: StructInfo)
   pointer this: size=40 writesThrough=false captured=false
   pointer struct: size=216 writesThrough=true captured=true passedTo=CheckedProgram.addStruct#2 CheckedProgram.addStruct#2
   stackSites=0 stackLocals=0
-  local -32:11 imp: ImportBinding (const)
-  local -31:11 bound: StructInfo | null (const)
-  callee -26:7 CheckContext.error -> @CheckContext.error
-  local -16:13 what: string (const)
-  callee -15:7 CheckContext.error -> @CheckContext.error
-  callee -9:7 StringMap.has -> @StringMap.has
-  callee -8:7 StringMap.has -> @StringMap.has
-  callee -6:7 CheckContext.error -> @CheckContext.error
+  local -23:11 imp: ImportBinding (const)
+  local -22:11 bound: StructInfo | null (const)
+  callee -17:7 CheckContext.error -> @CheckContext.error
+  local -10:13 what: string (const)
+  callee -9:7 CheckContext.error -> @CheckContext.error
+  callee -4:9 StringMap.has -> @StringMap.has
+  callee -4:52 StringMap.has -> @StringMap.has
+  callee -3:7 CheckContext.error -> @CheckContext.error
   callee +1:5 CheckedProgram.addStruct -> @CheckedProgram.addStruct
   callee +2:5 StringSet.add -> @StringSet.add
   callee +6:7 CheckedProgram.addStruct -> @CheckedProgram.addStruct
@@ -4819,15 +4819,15 @@ function Checker.bindTemplateImport(this: Checker, index: i32, template: Templat
   pointer this: size=40 writesThrough=false captured=false
   pointer template: size=64 writesThrough=true captured=true passedTo=CheckedProgram.addTemplateAs#2
   stackSites=0 stackLocals=0
-  local -38:11 imp: ImportBinding (const)
-  callee -36:7 CheckContext.error -> @CheckContext.error
-  callee -30:9 StringSet.has -> @StringSet.has
-  callee -29:7 CheckContext.error -> @CheckContext.error
-  callee -23:7 StringMap.has -> @StringMap.has
-  callee -22:7 StringMap.has -> @StringMap.has
-  local -20:11 origin: string (let)
-  local -19:18 other: ImportBinding (const)
-  local -18:15 bound: TemplateInfo | null (const)
+  local -30:11 imp: ImportBinding (const)
+  callee -28:7 CheckContext.error -> @CheckContext.error
+  callee -22:9 StringSet.has -> @StringSet.has
+  callee -21:7 CheckContext.error -> @CheckContext.error
+  callee -16:9 StringMap.has -> @StringMap.has
+  callee -16:45 StringMap.has -> @StringMap.has
+  local -15:11 origin: string (let)
+  local -14:18 other: ImportBinding (const)
+  local -13:15 bound: TemplateInfo | null (const)
   callee -8:7 CheckContext.error -> @CheckContext.error
   callee +1:5 CheckedProgram.addTemplateAs -> @CheckedProgram.addTemplateAs
 function Checker.bindStructTemplateImport(this: Checker, index: i32, template: StructTemplateInfo): void -> @Checker.bindStructTemplateImport [exported method]
@@ -4838,16 +4838,16 @@ function Checker.bindStructTemplateImport(this: Checker, index: i32, template: S
   pointer this: size=40 writesThrough=false captured=false
   pointer template: size=64 writesThrough=true captured=true passedTo=CheckedProgram.addStructTemplateAs#2
   stackSites=0 stackLocals=0
-  local -35:11 imp: ImportBinding (const)
-  callee -33:7 CheckContext.error -> @CheckContext.error
-  callee -25:9 StringSet.has -> @StringSet.has
-  local -24:11 example: string (let)
-  local -23:11 i: i32 (let)
-  callee -18:7 CheckContext.error -> @CheckContext.error
-  callee -10:7 StringMap.has -> @StringMap.has
-  callee -9:7 StringMap.has -> @StringMap.has
-  callee -8:7 StringMap.has -> @StringMap.has
-  callee -6:7 CheckContext.error -> @CheckContext.error
+  local -32:11 imp: ImportBinding (const)
+  callee -30:7 CheckContext.error -> @CheckContext.error
+  callee -22:9 StringSet.has -> @StringSet.has
+  local -21:11 example: string (let)
+  local -20:11 i: i32 (let)
+  callee -15:7 CheckContext.error -> @CheckContext.error
+  callee -7:7 StringMap.has -> @StringMap.has
+  callee -6:7 StringMap.has -> @StringMap.has
+  callee -5:7 StringMap.has -> @StringMap.has
+  callee -3:7 CheckContext.error -> @CheckContext.error
   callee +1:5 CheckedProgram.addStructTemplateAs -> @CheckedProgram.addStructTemplateAs
 function Checker.makeDeferredInstantiations(this: Checker): void -> @Checker.makeDeferredInstantiations [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
@@ -4887,12 +4887,12 @@ function Checker.bindConstantImport(this: Checker, index: i32, constant: ConstIn
   pointer this: size=40 writesThrough=false captured=false
   pointer constant: size=112 writesThrough=true captured=true
   stackSites=0 stackLocals=0
-  local -19:11 imp: ImportBinding (const)
-  local -18:11 localName: string (const)
-  callee -16:7 StringMap.has -> @StringMap.has
-  callee -15:7 StringMap.has -> @StringMap.has
-  callee -14:7 StringMap.has -> @StringMap.has
-  callee -12:7 CheckContext.error -> @CheckContext.error
+  local -16:11 imp: ImportBinding (const)
+  local -15:11 localName: string (const)
+  callee -13:7 StringMap.has -> @StringMap.has
+  callee -12:7 StringMap.has -> @StringMap.has
+  callee -11:7 StringMap.has -> @StringMap.has
+  callee -9:7 CheckContext.error -> @CheckContext.error
   callee -6:9 StringSet.has -> @StringSet.has
   callee -5:7 CheckContext.error -> @CheckContext.error
   callee +1:5 StringMap.set -> @StringMap.set
@@ -4902,14 +4902,14 @@ function declaredEnum(target: CheckedProgram | null, name: string): EnumInfo | n
   calls: CheckedProgram.ownEnum
   pointer target: size=1008 writesThrough=false captured=false passedTo=CheckedProgram.ownEnum#0
   stackSites=0 stackLocals=0
-  callee +0:49 CheckedProgram.ownEnum -> @CheckedProgram.ownEnum
+  callee +0:28 CheckedProgram.ownEnum -> @CheckedProgram.ownEnum
 function declaredAlias(target: CheckedProgram | null, name: string): AliasInfo | null -> @declaredAlias
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: name
   calls: CheckedProgram.ownAlias
   pointer target: size=1008 writesThrough=false captured=false passedTo=CheckedProgram.ownAlias#0
   stackSites=0 stackLocals=0
-  callee +0:50 CheckedProgram.ownAlias -> @CheckedProgram.ownAlias
+  callee +0:28 CheckedProgram.ownAlias -> @CheckedProgram.ownAlias
 function parameterSpelling(ctx: CheckContext, sig: FunctionSig, name: string): string -> @parameterSpelling [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via annotationSpelling
@@ -4918,9 +4918,9 @@ function parameterSpelling(ctx: CheckContext, sig: FunctionSig, name: string): s
   pointer sig: size=336 writesThrough=false captured=false passedTo=FunctionSig.definedIn#0
   stackSites=0 stackLocals=0
   local +0:9 at: i32 (const)
-  local +7:14 param: Node (const)
-  callee +9:14 annotationSpelling -> @annotationSpelling
-  callee +11:9 FunctionSig.definedIn -> @FunctionSig.definedIn
+  local +4:14 param: Node (const)
+  callee +6:14 annotationSpelling -> @annotationSpelling
+  callee +6:38 FunctionSig.definedIn -> @FunctionSig.definedIn
 function nameOf(sig: FunctionSig): Node -> @nameOf
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false returnDeref=40
   calls: nish_panic_index
@@ -4972,25 +4972,25 @@ function checkSignatureBody(ctx: CheckContext, sig: FunctionSig, scope: Scope, i
   callee -2:18 checkStatements -> @checkStatements
   callee +0:22 checkExpression -> @checkExpression
   callee +2:5 checkVoidConciseBody -> @checkVoidConciseBody
-  callee +9:5 checkReturnValue -> @checkReturnValue
-  local +11:7 failed: boolean (let)
-  callee +11:16 DiagnosticSink.count -> @DiagnosticSink.count
-  callee +20:5 checkResultLocalsHandled -> @checkResultLocalsHandled
-  callee +23:5 checkSecretFlow -> @checkSecretFlow
-  callee +27:5 checkHygiene -> @checkHygiene
-  local +32:11 bounds: BoundsWalk (const)
-  callee +32:20 analyzeBounds -> @analyzeBounds
-  callee +35:5 recordAccumulation -> @recordAccumulation
-  callee +40:5 checkPerformance -> @checkPerformance
-  local +44:11 beforeElements: i32 (const)
-  callee +44:28 DiagnosticSink.count -> @DiagnosticSink.count
-  callee +45:5 checkElementReferences -> @checkElementReferences
-  callee +47:5 checkStorageUses -> @checkStorageUses
-  callee +48:9 DiagnosticSink.count -> @DiagnosticSink.count
-  local +62:11 spelled: string (const)
-  callee +62:21 TypeTable.typeName -> @TypeTable.typeName
-  callee +63:5 CheckContext.error -> @CheckContext.error
-  callee +64:7 nameOf -> @nameOf
+  callee +4:5 checkReturnValue -> @checkReturnValue
+  local +6:7 failed: boolean (let)
+  callee +6:16 DiagnosticSink.count -> @DiagnosticSink.count
+  callee +15:5 checkResultLocalsHandled -> @checkResultLocalsHandled
+  callee +18:5 checkSecretFlow -> @checkSecretFlow
+  callee +22:5 checkHygiene -> @checkHygiene
+  local +27:11 bounds: BoundsWalk (const)
+  callee +27:20 analyzeBounds -> @analyzeBounds
+  callee +30:5 recordAccumulation -> @recordAccumulation
+  callee +35:5 checkPerformance -> @checkPerformance
+  local +39:11 beforeElements: i32 (const)
+  callee +39:28 DiagnosticSink.count -> @DiagnosticSink.count
+  callee +40:5 checkElementReferences -> @checkElementReferences
+  callee +42:5 checkStorageUses -> @checkStorageUses
+  callee +43:9 DiagnosticSink.count -> @DiagnosticSink.count
+  local +52:11 spelled: string (const)
+  callee +52:21 TypeTable.typeName -> @TypeTable.typeName
+  callee +53:5 CheckContext.error -> @CheckContext.error
+  callee +54:7 nameOf -> @nameOf
 function checkPerformance(ctx: CheckContext, sig: FunctionSig, body: Node, bounds: BoundsWalk): void -> @checkPerformance
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via walkPerformance
@@ -5001,7 +5001,7 @@ function checkPerformance(ctx: CheckContext, sig: FunctionSig, body: Node, bound
   pointer bounds: size=216 writesThrough=false captured=false
   stackSites=1 stackLocals=0
   callee +0:3 walkPerformance -> @walkPerformance
-  callee +1:5 new PerfWalk -> @PerfWalk.constructor
+  callee +0:19 new PerfWalk -> @PerfWalk.constructor
 function checkSurvivingBoundsCheck(walk: PerfWalk, access: Node): void -> @checkSurvivingBoundsCheck
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via CheckContext.performance
@@ -5014,23 +5014,23 @@ function checkSurvivingBoundsCheck(walk: PerfWalk, access: Node): void -> @check
   local +1:7 index: Node (let)
   local +6:11 callee: Node (const)
   callee +6:20 unwrapPerfParens -> @unwrapPerfParens
-  local +16:9 holder: string (const)
-  callee +16:18 perfLocalName -> @perfLocalName
-  local +17:9 offset: Offset | null (const)
-  callee +17:18 offsetIndex -> @offsetIndex
-  local +19:11 sum: string (const)
-  callee +19:17 offsetSpelling -> @offsetSpelling
-  callee +20:5 CheckContext.performance -> @CheckContext.performance
-  callee +23:60 offsetGuardAdvice -> @offsetGuardAdvice
-  local +27:9 name: string (const)
-  callee +27:16 perfLocalName -> @perfLocalName
-  local +31:9 advice: string (const)
-  callee +31:18 indexGuardAdvice -> @indexGuardAdvice
-  local +38:9 message: string (const)
-  local +41:9 edits: Edit[] (const)
-  callee +41:17 boundsGuardEdits -> @boundsGuardEdits
-  callee +43:5 CheckContext.performanceFix -> @CheckContext.performanceFix
-  callee +45:5 CheckContext.performance -> @CheckContext.performance
+  local +13:9 holder: string (const)
+  callee +13:18 perfLocalName -> @perfLocalName
+  local +14:9 offset: Offset | null (const)
+  callee +14:18 offsetIndex -> @offsetIndex
+  local +16:11 sum: string (const)
+  callee +16:17 offsetSpelling -> @offsetSpelling
+  callee +17:5 CheckContext.performance -> @CheckContext.performance
+  callee +20:60 offsetGuardAdvice -> @offsetGuardAdvice
+  local +24:9 name: string (const)
+  callee +24:16 perfLocalName -> @perfLocalName
+  local +28:9 advice: string (const)
+  callee +28:18 indexGuardAdvice -> @indexGuardAdvice
+  local +29:9 message: string (const)
+  local +32:9 edits: Edit[] (const)
+  callee +32:17 boundsGuardEdits -> @boundsGuardEdits
+  callee +34:5 CheckContext.performanceFix -> @CheckContext.performanceFix
+  callee +36:5 CheckContext.performance -> @CheckContext.performance
 function indexGuardAdvice(program: CheckedProgram, table: TypeTable, index: Node, name: string, holder: string): string -> @indexGuardAdvice [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via shadowsGuardName
@@ -5044,11 +5044,11 @@ function indexGuardAdvice(program: CheckedProgram, table: TypeTable, index: Node
   local +2:9 unsigned: boolean (const)
   callee +3:26 TypeTable.isRanged -> @TypeTable.isRanged
   local +4:11 what: string (const)
-  callee +5:41 TypeTable.typeName -> @TypeTable.typeName
-  local +11:9 convert: string (const)
-  callee +12:32 shadowsGuardName -> @shadowsGuardName
-  local +18:9 lead: string (const)
-  local +22:9 length: string (const)
+  callee +4:52 TypeTable.typeName -> @TypeTable.typeName
+  local +10:9 convert: string (const)
+  callee +11:32 shadowsGuardName -> @shadowsGuardName
+  local +17:9 lead: string (const)
+  local +21:9 length: string (const)
 function offsetSpelling(index: Node, offset: Offset): string -> @offsetSpelling
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish_panic_index nish_str_concat nish_str_from_i32 unwrapPerfParens
@@ -5082,20 +5082,20 @@ function boundsGuardEdits(walk: PerfWalk, access: Node, index: Node, name: strin
   local +3:9 unsigned: boolean (const)
   callee +4:26 TypeTable.isRanged -> @TypeTable.isRanged
   local +7:9 convert: string (const)
-  callee +9:5 shadowsGuardName -> @shadowsGuardName
-  callee +10:5 shadowsGuardName -> @shadowsGuardName
-  local +16:9 stmt: Node | null (const)
-  callee +16:16 guardStatement -> @guardStatement
-  callee +17:24 declaresName -> @declaresName
-  callee +17:52 declaresName -> @declaresName
-  local +22:9 text: string (const)
-  local +23:7 lineStart: i32 (let)
-  local +31:9 ownLine: boolean (const)
-  local +32:9 after: string (const)
-  local +33:9 test: string (const)
-  local +36:9 guard: string (const)
-  local +37:9 edits: Edit[] (const)
-  callee +37:26 CheckContext.edit -> @CheckContext.edit
+  callee +8:7 shadowsGuardName -> @shadowsGuardName
+  callee +8:49 shadowsGuardName -> @shadowsGuardName
+  local +13:9 stmt: Node | null (const)
+  callee +13:16 guardStatement -> @guardStatement
+  callee +14:24 declaresName -> @declaresName
+  callee +14:52 declaresName -> @declaresName
+  local +19:9 text: string (const)
+  local +20:7 lineStart: i32 (let)
+  local +24:9 ownLine: boolean (const)
+  local +25:9 after: string (const)
+  local +26:9 test: string (const)
+  local +29:9 guard: string (const)
+  local +30:9 edits: Edit[] (const)
+  callee +30:26 CheckContext.edit -> @CheckContext.edit
 function guardStatement(body: Node, access: Node): Node | null -> @guardStatement
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via pathTo
@@ -5111,17 +5111,17 @@ function guardStatement(body: Node, access: Node): Node | null -> @guardStatemen
   local +20:11 down: Node (const)
   local +21:11 first: boolean (const)
   local +22:11 logical: boolean (const)
-  local +25:11 branches: boolean (const)
-  local +32:11 chained: boolean (const)
-  callee +35:7 isOptionalChain -> @isOptionalChain
-  callee +35:23 unwrapParens -> @unwrapParens
-  local +37:11 skipped: boolean (const)
-  callee +38:42 isOptionalChain -> @isOptionalChain
-  local +39:11 repeats: boolean (const)
-  local +44:11 crosses: boolean (const)
-  local +56:9 stmt: Node (const)
-  local +59:9 head: boolean (const)
-  callee +62:10 hasEffectOffPath -> @hasEffectOffPath
+  local +24:11 branches: boolean (const)
+  local +31:11 chained: boolean (const)
+  callee +32:62 isOptionalChain -> @isOptionalChain
+  callee +32:78 unwrapParens -> @unwrapParens
+  local +34:11 skipped: boolean (const)
+  callee +34:56 isOptionalChain -> @isOptionalChain
+  local +35:11 repeats: boolean (const)
+  local +40:11 crosses: boolean (const)
+  local +52:9 stmt: Node (const)
+  local +55:9 head: boolean (const)
+  callee +57:10 hasEffectOffPath -> @hasEffectOffPath
 function pathTo(node: Node, target: Node, path: Node[]): boolean -> @pathTo
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
@@ -5132,7 +5132,7 @@ function pathTo(node: Node, target: Node, path: Node[]): boolean -> @pathTo
   pointer path: size=0 writesThrough=true captured=false passedTo=pathTo#2
   stackSites=0 stackLocals=0
   local +4:14 child: Node (const)
-  callee +8:7 pathTo -> @pathTo
+  callee +5:67 pathTo -> @pathTo
 function hasEffectOffPath(node: Node, path: Node[]): boolean -> @hasEffectOffPath
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: node
@@ -5143,11 +5143,11 @@ function hasEffectOffPath(node: Node, path: Node[]): boolean -> @hasEffectOffPat
   local +0:7 onPath: boolean (let)
   local +1:14 step: Node (const)
   local +5:11 callee: Node (const)
-  callee +6:37 unwrapPerfParens -> @unwrapPerfParens
-  local +7:11 reads: boolean (const)
-  callee +20:42 isAssignmentOperator -> @isAssignmentOperator
-  local +24:14 child: Node (const)
-  callee +25:9 hasEffectOffPath -> @hasEffectOffPath
+  callee +5:50 unwrapPerfParens -> @unwrapPerfParens
+  local +6:11 reads: boolean (const)
+  callee +14:42 isAssignmentOperator -> @isAssignmentOperator
+  local +18:14 child: Node (const)
+  callee +19:9 hasEffectOffPath -> @hasEffectOffPath
 function isNameDeclaration(node: Node): boolean -> @isNameDeclaration
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer node: size=40 writesThrough=false captured=false
@@ -5216,7 +5216,7 @@ function checkSurvivingRangeCheck(walk: PerfWalk, value: Node): void -> @checkSu
   local +17:9 target: string (const)
   callee +17:27 perfLocalName -> @perfLocalName
   local +18:9 what: string (const)
-  callee +20:3 CheckContext.performance -> @CheckContext.performance
+  callee +19:3 CheckContext.performance -> @CheckContext.performance
 function checkNotInlinable(walk: PerfWalk, call: Node): void -> @checkNotInlinable
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via CheckContext.performance
@@ -5273,33 +5273,33 @@ function walkPerformance(walk: PerfWalk, node: Node): void -> @walkPerformance
   callee +20:5 walkPerformance -> @walkPerformance
   callee +21:5 walkLoopBody -> @walkLoopBody
   callee +29:5 walkLoopBody -> @walkLoopBody
-  callee +32:7 unwrapPerfParens -> @unwrapPerfParens
-  callee +34:5 walkPerformance -> @walkPerformance
-  local +39:11 local: Local | null (const)
-  callee +44:9 perfAllocatesVisibly -> @perfAllocatesVisibly
-  callee +47:5 checkLoopAllocation -> @checkLoopAllocation
-  callee +48:5 checkLoopCollection -> @checkLoopCollection
-  callee +49:5 checkLoopCopy -> @checkLoopCopy
-  callee +52:7 checkStringAccumulation -> @checkStringAccumulation
-  callee +53:11 isArenaReassignment -> @isArenaReassignment
-  callee +54:9 reportArenaReassignment -> @reportArenaReassignment
-  callee +56:9 checkPassDrop -> @checkPassDrop
-  callee +59:5 checkConstantOverflow -> @checkConstantOverflow
-  callee +60:5 checkShiftCount -> @checkShiftCount
-  callee +62:5 checkWideningConversion -> @checkWideningConversion
-  callee +63:5 checkUnfoldedClamp -> @checkUnfoldedClamp
-  callee +64:5 checkNotInlinable -> @checkNotInlinable
-  callee +65:5 checkArrayChain -> @checkArrayChain
-  callee +66:5 checkLoopSort -> @checkLoopSort
-  callee +67:5 checkBuiltKey -> @checkBuiltKey
-  callee +69:5 checkCountByFilter -> @checkCountByFilter
-  callee +71:5 checkHasThenGet -> @checkHasThenGet
-  callee +73:7 isUnprovenIndex -> @isUnprovenIndex
-  callee +74:5 checkSurvivingBoundsCheck -> @checkSurvivingBoundsCheck
-  callee +76:7 isUnprovenRange -> @isUnprovenRange
-  callee +77:5 checkSurvivingRangeCheck -> @checkSurvivingRangeCheck
-  local +79:14 child: Node (const)
-  callee +80:5 walkPerformance -> @walkPerformance
+  callee +29:42 unwrapPerfParens -> @unwrapPerfParens
+  callee +30:5 walkPerformance -> @walkPerformance
+  local +35:11 local: Local | null (const)
+  callee +39:35 perfAllocatesVisibly -> @perfAllocatesVisibly
+  callee +41:5 checkLoopAllocation -> @checkLoopAllocation
+  callee +42:5 checkLoopCollection -> @checkLoopCollection
+  callee +43:5 checkLoopCopy -> @checkLoopCopy
+  callee +46:7 checkStringAccumulation -> @checkStringAccumulation
+  callee +47:11 isArenaReassignment -> @isArenaReassignment
+  callee +48:9 reportArenaReassignment -> @reportArenaReassignment
+  callee +50:9 checkPassDrop -> @checkPassDrop
+  callee +53:5 checkConstantOverflow -> @checkConstantOverflow
+  callee +54:5 checkShiftCount -> @checkShiftCount
+  callee +56:5 checkWideningConversion -> @checkWideningConversion
+  callee +57:5 checkUnfoldedClamp -> @checkUnfoldedClamp
+  callee +58:5 checkNotInlinable -> @checkNotInlinable
+  callee +59:5 checkArrayChain -> @checkArrayChain
+  callee +60:5 checkLoopSort -> @checkLoopSort
+  callee +61:5 checkBuiltKey -> @checkBuiltKey
+  callee +63:5 checkCountByFilter -> @checkCountByFilter
+  callee +65:5 checkHasThenGet -> @checkHasThenGet
+  callee +67:7 isUnprovenIndex -> @isUnprovenIndex
+  callee +68:5 checkSurvivingBoundsCheck -> @checkSurvivingBoundsCheck
+  callee +70:7 isUnprovenRange -> @isUnprovenRange
+  callee +71:5 checkSurvivingRangeCheck -> @checkSurvivingRangeCheck
+  local +73:14 child: Node (const)
+  callee +74:5 walkPerformance -> @walkPerformance
 function isUnprovenIndex(walk: PerfWalk, node: Node): boolean -> @isUnprovenIndex
   facts: effect=read willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer walk: size=80 writesThrough=false captured=false
@@ -5355,7 +5355,7 @@ function perfMethodOf(call: Node): string -> @perfMethodOf
   local +0:9 callee: Node (const)
   callee +0:18 unwrapPerfParens -> @unwrapPerfParens
   callee +1:7 isOptionalChain -> @isOptionalChain
-  callee +6:9 rewrittenArrayMethod -> @rewrittenArrayMethod
+  callee +5:51 rewrittenArrayMethod -> @rewrittenArrayMethod
 function perfReceiverOf(call: Node): Node -> @perfReceiverOf
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false returnDeref=40
   calls: nish_panic_index unwrapPerfParens
@@ -5405,7 +5405,7 @@ function perfCollectionOwner(ctx: CheckContext, call: Node): StructInfo | null -
   callee +0:36 CheckedProgram.isCollections -> @CheckedProgram.isCollections
   local +3:9 sig: FunctionSig | null (const)
   local +7:9 owner: StructInfo | null (const)
-  callee +10:6 isCollectionStruct -> @isCollectionStruct
+  callee +8:26 isCollectionStruct -> @isCollectionStruct
 function checkLoopSort(walk: PerfWalk, call: Node): void -> @checkLoopSort
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via CheckContext.performance
@@ -5415,10 +5415,10 @@ function checkLoopSort(walk: PerfWalk, call: Node): void -> @checkLoopSort
   stackSites=0 stackLocals=0
   local +0:9 local: Local | null (const)
   callee +0:17 outerArrayLocal -> @outerArrayLocal
-  callee +3:5 assignedIn -> @assignedIn
-  local +7:9 name: string (const)
-  callee +7:16 CheckedProgram.localText -> @CheckedProgram.localText
-  callee +8:3 CheckContext.performance -> @CheckContext.performance
+  callee +1:25 assignedIn -> @assignedIn
+  local +4:9 name: string (const)
+  callee +4:16 CheckedProgram.localText -> @CheckedProgram.localText
+  callee +5:3 CheckContext.performance -> @CheckContext.performance
 function checkArrayChain(walk: PerfWalk, call: Node): void -> @checkArrayChain
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via CheckContext.performance
@@ -5431,10 +5431,10 @@ function checkArrayChain(walk: PerfWalk, call: Node): void -> @checkArrayChain
   callee +1:17 perfMethodOf -> @perfMethodOf
   local +5:9 inner: Node (const)
   callee +5:17 perfReceiverOf -> @perfReceiverOf
-  callee +7:6 isArrayMethodCall -> @isArrayMethodCall
-  callee +8:6 isArrayMethodCall -> @isArrayMethodCall
-  callee +12:3 CheckContext.performance -> @CheckContext.performance
-  callee +14:10 perfMethodOf -> @perfMethodOf
+  callee +6:8 isArrayMethodCall -> @isArrayMethodCall
+  callee +6:49 isArrayMethodCall -> @isArrayMethodCall
+  callee +9:3 CheckContext.performance -> @CheckContext.performance
+  callee +11:10 perfMethodOf -> @perfMethodOf
 function checkCountByFilter(walk: PerfWalk, member: Node): void -> @checkCountByFilter
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via CheckContext.performance
@@ -5455,12 +5455,12 @@ function checkBuiltKey(walk: PerfWalk, call: Node): void -> @checkBuiltKey
   local +0:9 ctx: CheckContext (const)
   local +1:9 method: string (const)
   callee +1:18 perfMethodOf -> @perfMethodOf
-  callee +11:7 perfCollectionOwner -> @perfCollectionOwner
-  local +14:9 key: Node (const)
-  callee +14:15 unwrapPerfParens -> @unwrapPerfParens
-  callee +15:8 isBuiltString -> @isBuiltString
-  callee +15:35 loopInvariantKey -> @loopInvariantKey
-  callee +18:3 CheckContext.performance -> @CheckContext.performance
+  callee +5:7 perfCollectionOwner -> @perfCollectionOwner
+  local +8:9 key: Node (const)
+  callee +8:15 unwrapPerfParens -> @unwrapPerfParens
+  callee +9:8 isBuiltString -> @isBuiltString
+  callee +9:35 loopInvariantKey -> @loopInvariantKey
+  callee +12:3 CheckContext.performance -> @CheckContext.performance
 function loopInvariantKey(walk: PerfWalk, expr: Node): boolean -> @loopInvariantKey
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: PerfWalk.depthOf assignedIn loopInvariantKey nish_panic_index nish_str_eq sourceLocal unwrapPerfParens
@@ -5469,12 +5469,12 @@ function loopInvariantKey(walk: PerfWalk, expr: Node): boolean -> @loopInvariant
   stackSites=0 stackLocals=0
   local +0:9 e: Node (const)
   callee +0:13 unwrapPerfParens -> @unwrapPerfParens
-  local +9:11 local: Local | null (const)
-  callee +9:19 sourceLocal -> @sourceLocal
-  callee +12:7 PerfWalk.depthOf -> @PerfWalk.depthOf
-  callee +13:8 assignedIn -> @assignedIn
-  local +20:16 child: Node (const)
-  callee +21:12 loopInvariantKey -> @loopInvariantKey
+  local +5:11 local: Local | null (const)
+  callee +5:19 sourceLocal -> @sourceLocal
+  callee +8:7 PerfWalk.depthOf -> @PerfWalk.depthOf
+  callee +9:8 assignedIn -> @assignedIn
+  local +13:16 child: Node (const)
+  callee +14:12 loopInvariantKey -> @loopInvariantKey
 function assignedIn(ctx: CheckContext, root: Node, local: Local): boolean -> @assignedIn
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: assignedIn isAssignmentOperator nish_panic_index nish_str_eq sourceLocal unwrapPerfParens
@@ -5484,12 +5484,12 @@ function assignedIn(ctx: CheckContext, root: Node, local: Local): boolean -> @as
   stackSites=0 stackLocals=0
   local +0:9 written: boolean (const)
   callee +1:39 isAssignmentOperator -> @isAssignmentOperator
-  local +5:11 target: Node (const)
-  callee +5:20 unwrapPerfParens -> @unwrapPerfParens
-  local +6:11 bound: Local | null (const)
-  callee +8:11 sourceLocal -> @sourceLocal
-  local +14:14 child: Node (const)
-  callee +15:9 assignedIn -> @assignedIn
+  local +4:11 target: Node (const)
+  callee +4:20 unwrapPerfParens -> @unwrapPerfParens
+  local +5:11 bound: Local | null (const)
+  callee +6:40 sourceLocal -> @sourceLocal
+  local +11:14 child: Node (const)
+  callee +12:9 assignedIn -> @assignedIn
 function isBuiltString(ctx: CheckContext, expr: Node): boolean -> @isBuiltString
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish_panic_index nish_str_eq
@@ -5576,12 +5576,12 @@ function scanForGet(ctx: CheckContext, node: Node, table: Node, key: Node, found
   callee +3:10 changesNothing -> @changesNothing
   local +7:9 written: boolean (const)
   callee +8:39 isAssignmentOperator -> @isAssignmentOperator
-  local +12:11 target: Node (const)
-  callee +12:20 unwrapPerfParens -> @unwrapPerfParens
-  callee +14:7 perfWritesThrough -> @perfWritesThrough
-  callee +15:7 perfWritesThrough -> @perfWritesThrough
-  local +20:14 child: Node (const)
-  callee +21:10 scanForGet -> @scanForGet
+  local +11:11 target: Node (const)
+  callee +11:20 unwrapPerfParens -> @unwrapPerfParens
+  callee +12:9 perfWritesThrough -> @perfWritesThrough
+  callee +12:50 perfWritesThrough -> @perfWritesThrough
+  local +16:14 child: Node (const)
+  callee +17:10 scanForGet -> @scanForGet
 function changesNothing(ctx: CheckContext, call: Node): boolean -> @changesNothing
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=false
   calls: isBuiltinConversion nish_arena_mark nish_arena_release nish_str_eq perfCollectionOwner perfMethodOf
@@ -5590,13 +5590,13 @@ function changesNothing(ctx: CheckContext, call: Node): boolean -> @changesNothi
   stackSites=0 stackLocals=0
   local +0:9 method: string (const)
   callee +0:18 perfMethodOf -> @perfMethodOf
-  callee +3:5 perfCollectionOwner -> @perfCollectionOwner
-  local +7:9 program: CheckedProgram (const)
+  callee +1:49 perfCollectionOwner -> @perfCollectionOwner
+  local +4:9 program: CheckedProgram (const)
+  callee +6:5 isBuiltinConversion -> @isBuiltinConversion
+  callee +7:5 isBuiltinConversion -> @isBuiltinConversion
+  callee +8:5 isBuiltinConversion -> @isBuiltinConversion
   callee +9:5 isBuiltinConversion -> @isBuiltinConversion
   callee +10:5 isBuiltinConversion -> @isBuiltinConversion
-  callee +11:5 isBuiltinConversion -> @isBuiltinConversion
-  callee +12:5 isBuiltinConversion -> @isBuiltinConversion
-  callee +13:5 isBuiltinConversion -> @isBuiltinConversion
 function perfWritesThrough(ctx: CheckContext, target: Node, place: Node): boolean -> @perfWritesThrough
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: place
@@ -5628,9 +5628,9 @@ function perfPlaceText(ctx: CheckContext, node: Node): string -> @perfPlaceText
   local +0:11 local: Local | null (const)
   local +7:11 receiver: Node (const)
   callee +7:22 unwrapPerfParens -> @unwrapPerfParens
-  callee +11:7 isOptionalChain -> @isOptionalChain
-  local +15:11 base: string (const)
-  callee +15:18 perfPlaceText -> @perfPlaceText
+  callee +8:83 isOptionalChain -> @isOptionalChain
+  local +11:11 base: string (const)
+  callee +11:18 perfPlaceText -> @perfPlaceText
 function samePerfPlace(ctx: CheckContext, a: Node, b: Node): boolean -> @samePerfPlace
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish_panic_index nish_str_eq samePerfPlace unwrapPerfParens
@@ -5641,8 +5641,8 @@ function samePerfPlace(ctx: CheckContext, a: Node, b: Node): boolean -> @samePer
   local +0:11 local: Local | null (const)
   local +1:11 other: Local | null (const)
   callee +10:7 samePerfPlace -> @samePerfPlace
-  callee +12:9 unwrapPerfParens -> @unwrapPerfParens
-  callee +13:9 unwrapPerfParens -> @unwrapPerfParens
+  callee +10:26 unwrapPerfParens -> @unwrapPerfParens
+  callee +10:59 unwrapPerfParens -> @unwrapPerfParens
 function checkLoopCollection(walk: PerfWalk, decl: Node): void -> @checkLoopCollection
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via CheckContext.performance
@@ -5656,17 +5656,17 @@ function checkLoopCollection(walk: PerfWalk, decl: Node): void -> @checkLoopColl
   local +5:9 name: Node (const)
   local +6:9 init: Node (const)
   callee +6:16 unwrapPerfParens -> @unwrapPerfParens
-  local +18:9 type: i32 (const)
-  local +19:9 info: StructInfo | null (const)
-  callee +20:18 TypeTable.isStruct -> @TypeTable.isStruct
-  callee +21:9 CheckedProgram.struct -> @CheckedProgram.struct
-  callee +21:28 TypeTable.nameOf -> @TypeTable.nameOf
-  callee +23:25 isCollectionStruct -> @isCollectionStruct
-  callee +26:8 usedOnlyInPass -> @usedOnlyInPass
-  local +29:9 text: string (const)
-  callee +29:16 CheckedProgram.localText -> @CheckedProgram.localText
-  callee +30:3 CheckContext.performance -> @CheckContext.performance
-  callee +32:31 isMapOwner -> @isMapOwner
+  local +14:9 type: i32 (const)
+  local +15:9 info: StructInfo | null (const)
+  callee +16:18 TypeTable.isStruct -> @TypeTable.isStruct
+  callee +16:45 CheckedProgram.struct -> @CheckedProgram.struct
+  callee +16:64 TypeTable.nameOf -> @TypeTable.nameOf
+  callee +17:25 isCollectionStruct -> @isCollectionStruct
+  callee +20:8 usedOnlyInPass -> @usedOnlyInPass
+  local +23:9 text: string (const)
+  callee +23:16 CheckedProgram.localText -> @CheckedProgram.localText
+  callee +24:3 CheckContext.performance -> @CheckContext.performance
+  callee +26:31 isMapOwner -> @isMapOwner
 function usedOnlyInPass(ctx: CheckContext, root: Node, local: Local, own: Node): boolean -> @usedOnlyInPass
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: isLocalRef nish_panic_index nish_str_eq sourceLocal unwrapPerfParens usedOnlyInPass
@@ -5678,13 +5678,13 @@ function usedOnlyInPass(ctx: CheckContext, root: Node, local: Local, own: Node):
   callee +0:12 usedOnlyInPass -> @usedOnlyInPass
   local +3:11 callee: Node (const)
   callee +3:20 unwrapPerfParens -> @unwrapPerfParens
-  callee +6:7 isLocalRef -> @isLocalRef
-  callee +8:14 usedOnlyInPass -> @usedOnlyInPass
-  callee +14:5 isLocalRef -> @isLocalRef
-  local +19:11 bound: Local | null (const)
-  callee +19:19 sourceLocal -> @sourceLocal
-  local +22:14 child: Node (const)
-  callee +23:10 usedOnlyInPass -> @usedOnlyInPass
+  callee +4:44 isLocalRef -> @isLocalRef
+  callee +5:14 usedOnlyInPass -> @usedOnlyInPass
+  callee +8:64 isLocalRef -> @isLocalRef
+  local +12:11 bound: Local | null (const)
+  callee +12:19 sourceLocal -> @sourceLocal
+  local +15:14 child: Node (const)
+  callee +16:10 usedOnlyInPass -> @usedOnlyInPass
 function checkLoopCopy(walk: PerfWalk, decl: Node): void -> @checkLoopCopy
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via CheckContext.performance
@@ -5705,13 +5705,13 @@ function checkLoopCopy(walk: PerfWalk, decl: Node): void -> @checkLoopCopy
   callee +15:7 unwrapPerfParens -> @unwrapPerfParens
   callee +16:7 unwrapPerfParens -> @unwrapPerfParens
   local +17:9 loop: Node (const)
-  callee +20:6 readOnlyIn -> @readOnlyIn
-  callee +21:6 readOnlyIn -> @readOnlyIn
-  local +25:9 copy: string (const)
-  callee +25:16 CheckedProgram.localText -> @CheckedProgram.localText
-  local +26:9 original: string (const)
-  callee +26:20 CheckedProgram.localText -> @CheckedProgram.localText
-  callee +27:3 CheckContext.performance -> @CheckContext.performance
+  callee +18:18 readOnlyIn -> @readOnlyIn
+  callee +18:57 readOnlyIn -> @readOnlyIn
+  local +21:9 copy: string (const)
+  callee +21:16 CheckedProgram.localText -> @CheckedProgram.localText
+  local +22:9 original: string (const)
+  callee +22:20 CheckedProgram.localText -> @CheckedProgram.localText
+  callee +23:3 CheckContext.performance -> @CheckContext.performance
 function readOnlyIn(ctx: CheckContext, root: Node, local: Local, skip: Node): boolean -> @readOnlyIn
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: isAssignmentOperator isLocalRef nish_panic_index nish_str_eq readOnlyIn sourceLocal unwrapPerfParens
@@ -5722,19 +5722,19 @@ function readOnlyIn(ctx: CheckContext, root: Node, local: Local, skip: Node): bo
   stackSites=0 stackLocals=0
   local +0:9 written: boolean (const)
   callee +1:39 isAssignmentOperator -> @isAssignmentOperator
-  local +5:11 target: Node (const)
-  callee +5:20 unwrapPerfParens -> @unwrapPerfParens
-  callee +8:7 isLocalRef -> @isLocalRef
-  callee +15:5 isLocalRef -> @isLocalRef
-  callee +17:12 readOnlyIn -> @readOnlyIn
-  callee +22:5 isLocalRef -> @isLocalRef
-  callee +28:5 isLocalRef -> @isLocalRef
-  callee +31:7 readOnlyIn -> @readOnlyIn
-  callee +32:7 readOnlyIn -> @readOnlyIn
-  local +36:11 bound: Local | null (const)
-  callee +36:19 sourceLocal -> @sourceLocal
-  local +39:14 child: Node (const)
-  callee +40:10 readOnlyIn -> @readOnlyIn
+  local +4:11 target: Node (const)
+  callee +4:20 unwrapPerfParens -> @unwrapPerfParens
+  callee +5:43 isLocalRef -> @isLocalRef
+  callee +9:39 isLocalRef -> @isLocalRef
+  callee +10:12 readOnlyIn -> @readOnlyIn
+  callee +12:66 isLocalRef -> @isLocalRef
+  callee +15:39 isLocalRef -> @isLocalRef
+  callee +16:12 readOnlyIn -> @readOnlyIn
+  callee +16:62 readOnlyIn -> @readOnlyIn
+  local +19:11 bound: Local | null (const)
+  callee +19:19 sourceLocal -> @sourceLocal
+  local +22:14 child: Node (const)
+  callee +23:10 readOnlyIn -> @readOnlyIn
 function unwrapPerfParens(expr: Node): Node -> @unwrapPerfParens
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false returnDeref=40
   escaping: expr
@@ -5752,10 +5752,10 @@ function accumulates(ctx: CheckContext, expr: Node, target: Local): boolean -> @
   local +0:9 e: Node (const)
   callee +0:13 unwrapPerfParens -> @unwrapPerfParens
   local +2:11 bound: Local | null (const)
-  callee +7:7 accumulates -> @accumulates
-  callee +8:7 accumulates -> @accumulates
-  local +12:16 part: Node (const)
-  callee +15:9 accumulates -> @accumulates
+  callee +6:12 accumulates -> @accumulates
+  callee +6:55 accumulates -> @accumulates
+  local +9:16 part: Node (const)
+  callee +10:50 accumulates -> @accumulates
 function isDynamicArrayAllocation(ctx: CheckContext, expr: Node): boolean -> @isDynamicArrayAllocation
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: TypeTable.isArray isNonNegativeInteger nish_panic_index unwrapPerfParens
@@ -5764,11 +5764,11 @@ function isDynamicArrayAllocation(ctx: CheckContext, expr: Node): boolean -> @is
   stackSites=0 stackLocals=0
   local +0:9 e: Node (const)
   callee +0:13 unwrapPerfParens -> @unwrapPerfParens
-  callee +3:6 TypeTable.isArray -> @TypeTable.isArray
-  local +7:9 args: Node (const)
-  local +13:9 length: Node (const)
-  callee +13:18 unwrapPerfParens -> @unwrapPerfParens
-  callee +14:46 isNonNegativeInteger -> @isNonNegativeInteger
+  callee +1:35 TypeTable.isArray -> @TypeTable.isArray
+  local +4:9 args: Node (const)
+  local +10:9 length: Node (const)
+  callee +10:18 unwrapPerfParens -> @unwrapPerfParens
+  callee +11:46 isNonNegativeInteger -> @isNonNegativeInteger
 function isNonNegativeInteger(text: string): boolean -> @isNonNegativeInteger
   facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0
@@ -5783,16 +5783,16 @@ function usedOnlyWithinIteration(ctx: CheckContext, root: Node, local: Local, ow
   pointer own: size=40 writesThrough=false captured=false passedTo=usedOnlyWithinIteration#3 usedOnlyWithinIteration#3 usedOnlyWithinIteration#3 usedOnlyWithinIteration#3 usedOnlyWithinIteration#3
   stackSites=0 stackLocals=0
   callee +0:12 usedOnlyWithinIteration -> @usedOnlyWithinIteration
-  callee +4:5 isLocalRef -> @isLocalRef
-  callee +6:12 usedOnlyWithinIteration -> @usedOnlyWithinIteration
-  callee +11:5 isLocalRef -> @isLocalRef
-  callee +17:5 isLocalRef -> @isLocalRef
-  callee +20:7 usedOnlyWithinIteration -> @usedOnlyWithinIteration
-  callee +21:7 usedOnlyWithinIteration -> @usedOnlyWithinIteration
-  local +26:11 bound: Local | null (const)
-  callee +26:19 sourceLocal -> @sourceLocal
-  local +29:14 child: Node (const)
-  callee +30:10 usedOnlyWithinIteration -> @usedOnlyWithinIteration
+  callee +2:39 isLocalRef -> @isLocalRef
+  callee +3:12 usedOnlyWithinIteration -> @usedOnlyWithinIteration
+  callee +5:66 isLocalRef -> @isLocalRef
+  callee +8:39 isLocalRef -> @isLocalRef
+  callee +10:7 usedOnlyWithinIteration -> @usedOnlyWithinIteration
+  callee +11:7 usedOnlyWithinIteration -> @usedOnlyWithinIteration
+  local +16:11 bound: Local | null (const)
+  callee +16:19 sourceLocal -> @sourceLocal
+  local +19:14 child: Node (const)
+  callee +20:10 usedOnlyWithinIteration -> @usedOnlyWithinIteration
 function isLocalRef(ctx: CheckContext, expr: Node, local: Local): boolean -> @isLocalRef
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish_panic_index unwrapPerfParens
@@ -5815,13 +5815,13 @@ function perfAllocatesVisibly(ctx: CheckContext, expr: Node, inLoop: boolean): b
   stackSites=0 stackLocals=0
   local +0:9 e: Node (const)
   callee +0:13 unwrapPerfParens -> @unwrapPerfParens
-  local +13:16 part: Node (const)
-  callee +21:9 isResultConstructorCall -> @isResultConstructorCall
-  callee +22:25 TypeTable.resultByValue -> @TypeTable.resultByValue
-  local +24:11 callee: Node (const)
-  callee +24:20 unwrapPerfParens -> @unwrapPerfParens
-  callee +27:7 perfIsReadBuiltin -> @perfIsReadBuiltin
-  callee +28:8 StringMap.has -> @StringMap.has
+  local +9:16 part: Node (const)
+  callee +17:9 isResultConstructorCall -> @isResultConstructorCall
+  callee +18:25 TypeTable.resultByValue -> @TypeTable.resultByValue
+  local +20:11 callee: Node (const)
+  callee +20:20 unwrapPerfParens -> @unwrapPerfParens
+  callee +21:46 perfIsReadBuiltin -> @perfIsReadBuiltin
+  callee +21:81 StringMap.has -> @StringMap.has
 function perfIsPointerType(ctx: CheckContext, type: i32): boolean -> @perfIsPointerType
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: type
@@ -5829,8 +5829,8 @@ function perfIsPointerType(ctx: CheckContext, type: i32): boolean -> @perfIsPoin
   pointer ctx: size=464 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:3 TypeTable.isPointer -> @TypeTable.isPointer
-  callee +1:3 TypeTable.isNullable -> @TypeTable.isNullable
-  callee +2:3 TypeTable.isResult -> @TypeTable.isResult
+  callee +0:32 TypeTable.isNullable -> @TypeTable.isNullable
+  callee +0:62 TypeTable.isResult -> @TypeTable.isResult
 function perfCapturesLocal(ctx: CheckContext, node: Node, local: Local): boolean -> @perfCapturesLocal
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish_panic_index nish_str_eq perfMayYieldLocal perfReceiverMayBeKept
@@ -5847,7 +5847,7 @@ function perfCapturesLocal(ctx: CheckContext, node: Node, local: Local): boolean
   callee +19:11 perfMayYieldLocal -> @perfMayYieldLocal
   callee +26:12 perfMayYieldLocal -> @perfMayYieldLocal
   callee +29:12 perfMayYieldLocal -> @perfMayYieldLocal
-  callee +34:5 perfMayYieldLocal -> @perfMayYieldLocal
+  callee +31:64 perfMayYieldLocal -> @perfMayYieldLocal
 function perfMayYieldLocal(ctx: CheckContext, expr: Node, local: Local): boolean -> @perfMayYieldLocal
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: isLocalRef nish_panic_index perfMayYieldLocal unwrapPerfParens
@@ -5857,9 +5857,9 @@ function perfMayYieldLocal(ctx: CheckContext, expr: Node, local: Local): boolean
   stackSites=0 stackLocals=0
   local +0:9 e: Node (const)
   callee +0:13 unwrapPerfParens -> @unwrapPerfParens
-  callee +3:7 perfMayYieldLocal -> @perfMayYieldLocal
-  callee +4:7 perfMayYieldLocal -> @perfMayYieldLocal
-  callee +7:10 isLocalRef -> @isLocalRef
+  callee +2:12 perfMayYieldLocal -> @perfMayYieldLocal
+  callee +2:60 perfMayYieldLocal -> @perfMayYieldLocal
+  callee +4:10 isLocalRef -> @isLocalRef
 function perfReceiverMayBeKept(ctx: CheckContext, callee: Node, local: Local): boolean -> @perfReceiverMayBeKept
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: TypeTable.isArray TypeTable.isResult isLocalRef nish_panic_index unwrapPerfParens
@@ -5870,8 +5870,8 @@ function perfReceiverMayBeKept(ctx: CheckContext, callee: Node, local: Local): b
   local +0:9 c: Node (const)
   callee +0:13 unwrapPerfParens -> @unwrapPerfParens
   callee +1:38 isLocalRef -> @isLocalRef
-  callee +6:6 TypeTable.isArray -> @TypeTable.isArray
-  callee +7:6 TypeTable.isResult -> @TypeTable.isResult
+  callee +4:38 TypeTable.isArray -> @TypeTable.isArray
+  callee +4:72 TypeTable.isResult -> @TypeTable.isResult
 function perfHeldValueMayBeReachable(walk: PerfWalk, expr: Node, local: Local): boolean -> @perfHeldValueMayBeReachable
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish_panic_index perfScanForCapture
@@ -5903,8 +5903,8 @@ function perfDroppingTarget(walk: PerfWalk, expr: Node): Local | null -> @perfDr
   local +0:9 left: Node (const)
   local +4:9 ctx: CheckContext (const)
   local +5:9 target: Local | null (const)
-  callee +9:6 perfIsPointerType -> @perfIsPointerType
-  callee +13:10 perfAllocatesVisibly -> @perfAllocatesVisibly
+  callee +6:63 perfIsPointerType -> @perfIsPointerType
+  callee +9:10 perfAllocatesVisibly -> @perfAllocatesVisibly
 function isArenaReassignment(walk: PerfWalk, expr: Node): boolean -> @isArenaReassignment
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: PerfWalk.declaredHoldingAllocation isQuadraticAccumulation perfDroppingTarget perfHeldValueMayBeReachable perfIsPointerType
@@ -5914,9 +5914,9 @@ function isArenaReassignment(walk: PerfWalk, expr: Node): boolean -> @isArenaRea
   local +0:9 target: Local | null (const)
   callee +0:18 perfDroppingTarget -> @perfDroppingTarget
   callee +1:26 perfIsPointerType -> @perfIsPointerType
-  callee +5:5 isQuadraticAccumulation -> @isQuadraticAccumulation
-  callee +6:6 PerfWalk.declaredHoldingAllocation -> @PerfWalk.declaredHoldingAllocation
-  callee +10:11 perfHeldValueMayBeReachable -> @perfHeldValueMayBeReachable
+  callee +4:7 isQuadraticAccumulation -> @isQuadraticAccumulation
+  callee +4:47 PerfWalk.declaredHoldingAllocation -> @PerfWalk.declaredHoldingAllocation
+  callee +7:11 perfHeldValueMayBeReachable -> @perfHeldValueMayBeReachable
 function walkLoopBody(walk: PerfWalk, body: Node, once: boolean): void -> @walkLoopBody
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
@@ -5945,11 +5945,11 @@ function checkPassDrop(walk: PerfWalk, expr: Node): void -> @checkPassDrop
   local +3:9 target: Local | null (const)
   callee +3:18 perfDroppingTarget -> @perfDroppingTarget
   callee +4:26 PerfWalk.depthOf -> @PerfWalk.depthOf
-  callee +8:5 isQuadraticAccumulation -> @isQuadraticAccumulation
-  callee +9:5 perfHeldValueMayBeReachable -> @perfHeldValueMayBeReachable
-  local +13:9 ctx: CheckContext (const)
-  local +14:9 left: Node (const)
-  callee +15:3 CheckContext.performance -> @CheckContext.performance
+  callee +7:7 isQuadraticAccumulation -> @isQuadraticAccumulation
+  callee +7:46 perfHeldValueMayBeReachable -> @perfHeldValueMayBeReachable
+  local +10:9 ctx: CheckContext (const)
+  local +11:9 left: Node (const)
+  callee +12:3 CheckContext.performance -> @CheckContext.performance
 function reportArenaReassignment(walk: PerfWalk, expr: Node): void -> @reportArenaReassignment
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via CheckContext.performance
@@ -5986,28 +5986,28 @@ function perfConstantInt(expr: Node): PerfConst -> @perfConstantInt
   callee +3:14 perfNoConst -> @perfNoConst
   local +6:11 value: i64 (const)
   callee +6:19 parseIntegerLiteral -> @parseIntegerLiteral
-  callee +8:9 perfNoConst -> @perfNoConst
-  callee +9:9 new PerfConst -> @PerfConst.constructor
-  local +12:11 operand: PerfConst (const)
-  callee +12:21 perfConstantInt -> @perfConstantInt
-  callee +13:25 new PerfConst -> @PerfConst.constructor
-  callee +13:63 perfNoConst -> @perfNoConst
-  callee +16:12 perfNoConst -> @perfNoConst
-  local +18:9 left: PerfConst (const)
-  callee +18:16 perfConstantInt -> @perfConstantInt
-  local +19:9 right: PerfConst (const)
-  callee +19:17 perfConstantInt -> @perfConstantInt
-  callee +21:12 perfNoConst -> @perfNoConst
-  callee +25:7 perfMagnitude -> @perfMagnitude
-  callee +26:7 perfMagnitude -> @perfMagnitude
-  callee +28:14 perfNoConst -> @perfNoConst
-  callee +30:12 new PerfConst -> @PerfConst.constructor
-  callee +33:5 perfMagnitude -> @perfMagnitude
-  callee +34:5 perfMagnitude -> @perfMagnitude
-  callee +36:12 perfNoConst -> @perfNoConst
-  callee +39:12 new PerfConst -> @PerfConst.constructor
-  callee +42:12 new PerfConst -> @PerfConst.constructor
-  callee +44:10 perfNoConst -> @perfNoConst
+  callee +7:46 perfNoConst -> @perfNoConst
+  callee +7:62 new PerfConst -> @PerfConst.constructor
+  local +10:11 operand: PerfConst (const)
+  callee +10:21 perfConstantInt -> @perfConstantInt
+  callee +11:25 new PerfConst -> @PerfConst.constructor
+  callee +11:63 perfNoConst -> @perfNoConst
+  callee +14:12 perfNoConst -> @perfNoConst
+  local +16:9 left: PerfConst (const)
+  callee +16:16 perfConstantInt -> @perfConstantInt
+  local +17:9 right: PerfConst (const)
+  callee +17:17 perfConstantInt -> @perfConstantInt
+  callee +19:12 perfNoConst -> @perfNoConst
+  callee +22:9 perfMagnitude -> @perfMagnitude
+  callee +22:51 perfMagnitude -> @perfMagnitude
+  callee +23:14 perfNoConst -> @perfNoConst
+  callee +25:12 new PerfConst -> @PerfConst.constructor
+  callee +27:7 perfMagnitude -> @perfMagnitude
+  callee +27:53 perfMagnitude -> @perfMagnitude
+  callee +28:12 perfNoConst -> @perfNoConst
+  callee +31:12 new PerfConst -> @PerfConst.constructor
+  callee +34:12 new PerfConst -> @PerfConst.constructor
+  callee +36:10 perfNoConst -> @perfNoConst
 function perfOverflowsItsType(ctx: CheckContext, expr: Node): boolean -> @perfOverflowsItsType
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish_panic_index perfConstantInt unwrapPerfParens
@@ -6028,9 +6028,9 @@ function checkConstantOverflow(walk: PerfWalk, expr: Node): void -> @checkConsta
   local +0:9 ctx: CheckContext (const)
   local +4:9 folded: PerfConst (const)
   callee +4:18 perfConstantInt -> @perfConstantInt
-  callee +9:5 perfOverflowsItsType -> @perfOverflowsItsType
-  callee +10:5 perfOverflowsItsType -> @perfOverflowsItsType
-  callee +14:3 CheckContext.performance -> @CheckContext.performance
+  callee +8:7 perfOverflowsItsType -> @perfOverflowsItsType
+  callee +8:54 perfOverflowsItsType -> @perfOverflowsItsType
+  callee +11:3 CheckContext.performance -> @CheckContext.performance
 function checkWideningConversion(walk: PerfWalk, call: Node): void -> @checkWideningConversion
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via CheckContext.performance
@@ -6040,12 +6040,12 @@ function checkWideningConversion(walk: PerfWalk, call: Node): void -> @checkWide
   stackSites=0 stackLocals=0
   local +0:9 callee: Node (const)
   callee +0:18 unwrapPerfParens -> @unwrapPerfParens
-  local +7:9 args: Node (const)
-  local +11:9 ctx: CheckContext (const)
-  callee +12:7 StringMap.has -> @StringMap.has
-  local +15:9 arg: Node (const)
-  callee +15:15 unwrapPerfParens -> @unwrapPerfParens
-  callee +22:3 CheckContext.performance -> @CheckContext.performance
+  local +4:9 args: Node (const)
+  local +8:9 ctx: CheckContext (const)
+  callee +9:7 StringMap.has -> @StringMap.has
+  local +12:9 arg: Node (const)
+  callee +12:15 unwrapPerfParens -> @unwrapPerfParens
+  callee +19:3 CheckContext.performance -> @CheckContext.performance
 function checkShiftCount(walk: PerfWalk, expr: Node): void -> @checkShiftCount
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via CheckContext.performance
@@ -6122,10 +6122,10 @@ function scanMathCalls(node: Node, calls: Node[], rems: Node[] | null, bits: Nod
   pointer bits: size=0 writesThrough=true captured=false passedTo=scanMathCalls#3
   pointer parses: size=0 writesThrough=true captured=false passedTo=scanMathCalls#4
   stackSites=0 stackLocals=0
-  local +24:11 callee: Node (const)
-  local +25:11 name: string (const)
-  local +42:14 child: Node (const)
-  callee +43:5 scanMathCalls -> @scanMathCalls
+  local +19:11 callee: Node (const)
+  local +20:11 name: string (const)
+  local +33:14 child: Node (const)
+  callee +34:5 scanMathCalls -> @scanMathCalls
 function defaultFailureCode(program: CheckedProgram, node: Node): void -> @defaultFailureCode
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
@@ -6137,9 +6137,9 @@ function defaultFailureCode(program: CheckedProgram, node: Node): void -> @defau
   local -2:11 empty: Node[] (const)
   local -1:11 args: Node (const)
   callee -1:18 CheckedProgram.newNode -> @CheckedProgram.newNode
-  callee +1:7 CheckedProgram.newNode -> @CheckedProgram.newNode
-  local +5:14 child: Node (const)
-  callee +6:5 defaultFailureCode -> @defaultFailureCode
+  callee +0:36 CheckedProgram.newNode -> @CheckedProgram.newNode
+  local +3:14 child: Node (const)
+  callee +4:5 defaultFailureCode -> @defaultFailureCode
 function isFailureTypeName(name: string): boolean -> @isFailureTypeName
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish_str_eq
@@ -6150,11 +6150,11 @@ function usesFailure(node: Node): boolean -> @usesFailure
   pointer node: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:12 usesFailure -> @usesFailure
-  callee +4:5 isFailureTypeName -> @isFailureTypeName
-  local +12:11 name: string (const)
-  local +13:11 count: i32 (const)
-  local +48:14 child: Node (const)
-  callee +49:9 usesFailure -> @usesFailure
+  callee +2:75 isFailureTypeName -> @isFailureTypeName
+  local +6:11 name: string (const)
+  local +7:11 count: i32 (const)
+  local +34:14 child: Node (const)
+  callee +35:9 usesFailure -> @usesFailure
 function scanCollectionNames(node: Node, names: CollectionNames, program: CheckedProgram, hideMap: boolean, hideSet: boolean): void -> @scanCollectionNames
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via CollectionNames.note
@@ -6171,11 +6171,11 @@ function scanCollectionNames(node: Node, names: CollectionNames, program: Checke
   local +4:16 param: Node (const)
   local +12:7 name: string (let)
   local +13:7 at: Node | null (let)
-  local +24:9 hidden: boolean (const)
-  callee +26:5 CollectionNames.note -> @CollectionNames.note
-  callee +29:5 noteAnnotatedNew -> @noteAnnotatedNew
-  local +31:14 child: Node (const)
-  callee +32:5 scanCollectionNames -> @scanCollectionNames
+  local +21:9 hidden: boolean (const)
+  callee +23:5 CollectionNames.note -> @CollectionNames.note
+  callee +26:5 noteAnnotatedNew -> @noteAnnotatedNew
+  local +28:14 child: Node (const)
+  callee +29:5 scanCollectionNames -> @scanCollectionNames
 function boundTypeParameters(node: Node): Node | null -> @boundTypeParameters
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer node: size=40 writesThrough=false captured=false
@@ -6188,10 +6188,10 @@ function noteAnnotatedNew(decl: Node, program: CheckedProgram, hideMap: boolean,
   pointer decl: size=40 writesThrough=false captured=false
   pointer program: size=1008 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-  local -19:9 annotation: Node (const)
-  local -18:9 init: Node (const)
-  local -10:9 name: string (const)
-  local -9:9 global: boolean (const)
+  local -15:9 annotation: Node (const)
+  local -14:9 init: Node (const)
+  local -6:9 name: string (const)
+  local -5:9 global: boolean (const)
   callee -1:3 StringMap.set -> @StringMap.set
 function refuseTopLevelForm(ctx: CheckContext, stmt: Node): void -> @refuseTopLevelForm [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
@@ -6232,10 +6232,10 @@ function exportListFix(ctx: CheckContext, stmt: Node): Edit[] -> @exportListFix
   local +10:9 edits: Edit[] (const)
   local +11:14 spec: Node (const)
   local +12:11 local: Node (const)
-  local +20:11 decl: Node | null (const)
-  callee +20:18 exportableDeclaration -> @exportableDeclaration
-  callee +24:16 CheckContext.edit -> @CheckContext.edit
-  callee +26:14 statementDeletion -> @statementDeletion
+  local +16:11 decl: Node | null (const)
+  callee +16:18 exportableDeclaration -> @exportableDeclaration
+  callee +20:16 CheckContext.edit -> @CheckContext.edit
+  callee +22:14 statementDeletion -> @statementDeletion
 function exportableDeclaration(ctx: CheckContext, name: string): Node | null -> @exportableDeclaration
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: checker$.declaredName isExported nish_panic_overflow nish_str_eq
@@ -6262,15 +6262,15 @@ function statementDeletion(ctx: CheckContext, stmt: Node): Edit -> @statementDel
   local +1:9 after: i32 (const)
   callee +1:17 skipBlanks -> @skipBlanks
   local +2:9 end: i32 (const)
-  callee +4:9 skipBlanks -> @skipBlanks
-  local +6:7 start: i32 (let)
-  callee +10:5 isBlank -> @isBlank
-  local +14:9 lineStart: boolean (const)
-  local +16:9 lineEnd: i32 (const)
-  callee +16:19 skipBlanks -> @skipBlanks
-  callee +18:12 CheckContext.edit -> @CheckContext.edit
-  callee +21:12 CheckContext.edit -> @CheckContext.edit
-  callee +23:10 CheckContext.edit -> @CheckContext.edit
+  callee +2:70 skipBlanks -> @skipBlanks
+  local +3:7 start: i32 (let)
+  callee +4:47 isBlank -> @isBlank
+  local +7:9 lineStart: boolean (const)
+  local +8:9 lineEnd: i32 (const)
+  callee +8:19 skipBlanks -> @skipBlanks
+  callee +10:12 CheckContext.edit -> @CheckContext.edit
+  callee +13:12 CheckContext.edit -> @CheckContext.edit
+  callee +15:10 CheckContext.edit -> @CheckContext.edit
 function skipBlanks(text: string, at: i32): i32 -> @skipBlanks [exported]
   facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: at

@@ -4593,29 +4593,29 @@ function emitJsonDecodeField(emitter: Emitter, part: JsonPart, f: JsonField, pla
   callee +49:9 emitJsonCheckCount -> @emitJsonCheckCount
   callee +54:11 jsonMapSize -> @jsonMapSize
   callee +60:7 jsonCallCheck -> @jsonCallCheck
-  callee +62:16 Emitter.stringConstant -> @Emitter.stringConstant
-  callee +65:7 jsonCallCheck -> @jsonCallCheck
-  callee +67:7 jsonCallCheck -> @jsonCallCheck
-  callee +73:9 emitJsonCheckStringIn -> @emitJsonCheckStringIn
-  callee +75:9 emitJsonCheckIntegerIn -> @emitJsonCheckIntegerIn
-  callee +79:7 jsonCallCheck -> @jsonCallCheck
-  callee +80:16 Emitter.stringConstant -> @Emitter.stringConstant
-  callee +84:7 jsonCallCheck -> @jsonCallCheck
-  callee +86:16 Emitter.stringConstant -> @Emitter.stringConstant
-  callee +90:7 emitJsonCheckF64Bound -> @emitJsonCheckF64Bound
-  local +92:13 rem: string (const)
-  callee +92:19 IRFunction.emitValue -> @IRFunction.emitValue
-  callee +92:35 isUnsigned -> @isUnsigned
-  callee +93:7 emitJsonFailIf -> @emitJsonFailIf
-  callee +93:37 IRFunction.emitValue -> @IRFunction.emitValue
-  local +95:13 sign: string (const)
-  callee +95:20 isUnsigned -> @isUnsigned
-  local +96:13 broken: string (const)
-  callee +96:22 IRFunction.emitValue -> @IRFunction.emitValue
-  callee +96:50 jsonBoundBroken -> @jsonBoundBroken
-  callee +97:7 emitJsonFailIf -> @emitJsonFailIf
-  callee +100:3 IRFunction.emit -> @IRFunction.emit
-  callee +101:3 IRFunction.placeBlock -> @IRFunction.placeBlock
+  callee +60:63 Emitter.stringConstant -> @Emitter.stringConstant
+  callee +62:7 jsonCallCheck -> @jsonCallCheck
+  callee +64:7 jsonCallCheck -> @jsonCallCheck
+  callee +67:9 emitJsonCheckStringIn -> @emitJsonCheckStringIn
+  callee +69:9 emitJsonCheckIntegerIn -> @emitJsonCheckIntegerIn
+  callee +73:7 jsonCallCheck -> @jsonCallCheck
+  callee +73:47 Emitter.stringConstant -> @Emitter.stringConstant
+  callee +76:7 jsonCallCheck -> @jsonCallCheck
+  callee +78:16 Emitter.stringConstant -> @Emitter.stringConstant
+  callee +82:7 emitJsonCheckF64Bound -> @emitJsonCheckF64Bound
+  local +84:13 rem: string (const)
+  callee +84:19 IRFunction.emitValue -> @IRFunction.emitValue
+  callee +84:35 isUnsigned -> @isUnsigned
+  callee +85:7 emitJsonFailIf -> @emitJsonFailIf
+  callee +85:37 IRFunction.emitValue -> @IRFunction.emitValue
+  local +87:13 sign: string (const)
+  callee +87:20 isUnsigned -> @isUnsigned
+  local +88:13 broken: string (const)
+  callee +88:22 IRFunction.emitValue -> @IRFunction.emitValue
+  callee +88:50 jsonBoundBroken -> @jsonBoundBroken
+  callee +89:7 emitJsonFailIf -> @emitJsonFailIf
+  callee +92:3 IRFunction.emit -> @IRFunction.emit
+  callee +93:3 IRFunction.placeBlock -> @IRFunction.placeBlock
 function jsonIsArrayField(f: JsonField): boolean -> @jsonIsArrayField
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer f: size=64 writesThrough=false captured=false
