@@ -1,0 +1,1 @@
+--emit-dts build/test/link/fnref_host_field_emit_dts.d.ts

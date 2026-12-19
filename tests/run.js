@@ -5105,6 +5105,34 @@ if (dealtHere("fnref")) {
       shown(ran)
     )
   }
+  // WP93 S3, docs/security/wasm-host.md: a host that writes a tag into a
+  // field of a class a sidecar describes reaches a member of the set. The
+  // speed golden's `fs[0]` call has its tag replaced with 2^30 + 7, which no
+  // member of the array's set holds; the `switch` dispatcher's `default` is
+  // its last member, `dec`, so the program prints `0` where it printed `2`.
+  const speedIr = fs.readFileSync(path.join(casesDir, "fnref_debug_check.ll"), "utf8")
+  const setCall = /call i32 @\$ref\.0\.fr1\.i32\.i32\.0\(i32 (%\d+), i32 1\)/.exec(speedIr)
+  const outsideLl = path.join(fnrefDir, "fnref_switch_forged.ll")
+  fs.writeFileSync(
+    outsideLl,
+    setCall === null ? "" : speedIr.replace(setCall[0], setCall[0].replace(setCall[1], String(2 ** 30 + 7)))
+  )
+  const outsideExe = path.join(fnrefDir, "fnref_switch_forged")
+  const outsideBuilt =
+    setCall === null
+      ? { status: 1, stdout: "", stderr: "no `fs[0]` call through the set's dispatcher in the golden" }
+      : spawnSync(
+          "bash",
+          [path.join(root, "scripts", "build.sh"), outsideLl, path.join(root, "runtime", "runtime.c"), "-o", outsideExe],
+          { cwd: root, encoding: "utf8", timeout: 300000 }
+        )
+  const outsideRan =
+    outsideBuilt.status === 0 ? spawnSync(outsideExe, { encoding: "utf8", timeout: 60000 }) : outsideBuilt
+  check(
+    "fnref_debug_check: a tag outside a switch dispatcher's set reaches its default, the last member, in the speed build",
+    outsideRan.status === 0 && outsideRan.stdout === "0 0 6\n",
+    shown(outsideRan)
+  )
   // §4.4: no reference call leaks. Each program runs at 1000x and 10000x its
   // loop length (`new P(i % 8)` keeps its sums in range) for its peak resident
   // set. `fnref_place_set` and the half of `fnref_escape_join` that calls

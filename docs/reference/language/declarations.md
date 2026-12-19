@@ -2742,7 +2742,16 @@ export const main = (): void => {
   (NL2733, `reject_fnref_host`, `reject_fnref_host_field`,
   `reject_fnref_no_strict`, `tests/wordings/nl2733_fnref_host_return`). A
   closed-world `--link` build exports such a function between its own modules
-  (`tests/link/fnref_cross_module`).
+  (`tests/link/fnref_cross_module`). An `--emit-dts` or `--emit-napi`
+  sidecar refuses the same fields as `-o`: only those of a class a
+  host-visible signature reaches, through a parameter, a result or another
+  class's field (`tests/link/fnref_host_field_emit_dts`). A class no such
+  signature reaches keeps its function-typed field
+  (`tests/link/fnref_sidecar_emit_dts`, `fnref_sidecar_emit_napi`,
+  `fnref_sidecar_wasm32`), since no host is handed one to store into.
+  `--emit-header` lists every class's layout, which has no C spelling for a
+  reference, so it still refuses the field in every class of the program
+  (`tests/link/fnref_sidecar_emit_header`).
 
 - **Generic function-type aliases.** An alias of a function type may take
   type parameters, `type Derive<C, T> = (ctx: C) => T`, and each use

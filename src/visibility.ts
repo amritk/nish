@@ -64,8 +64,9 @@ export class BuildMode {
   layoutsShared: boolean
   /**
    * Of those, the builds that hand out every class whether or not a signature
-   * a host sees names it: a header or an N-API shim lists them all. A wasm
-   * module or a declared C function is handed only what those signatures reach.
+   * a host sees names it: a C header lists them all. A wasm module, an
+   * `--emit-dts` or N-API sidecar, or a declared C function is handed only
+   * what those signatures reach (WP93 S3).
    */
   everyLayoutShared: boolean
 
@@ -151,7 +152,7 @@ export const buildModeOf = (opts: Options, programs: CheckedProgram[]): BuildMod
   const foreign = declaresForeign(programs)
   const wasm = isWasmBuild(opts)
   const closed = opts.link.length > 0 && !wasm && !sidecar && !foreign
-  return new BuildMode(closed, !opts.strictExports, sidecar || foreign || wasm, sidecar)
+  return new BuildMode(closed, !opts.strictExports, sidecar || foreign || wasm, opts.emitHeader.length > 0)
 }
 
 /**

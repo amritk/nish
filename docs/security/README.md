@@ -508,7 +508,9 @@ the record that found it. The notes below the table name each such finding.
     and are not counted.
 28. WH-10 (Low), the root-storage trace believing a graph the page forged,
     was left open by WP55 and fixed by bounding every pointer and length the
-    trace reads to the arena; it is counted as a fixed Low.
+    trace reads to the arena; it is counted as a fixed Low. WH-11, a tag a
+    page writes into a function-typed field of an `--emit-dts` or `--emit-napi` build, is a
+    property checked and found to hold, and is not counted.
 29. Fixed in review: OIDC-5 (Medium, a cross-origin `jwks_uri` reached
     internal addresses) and OIDC-6 to OIDC-9 (Low). OIDC-1 to OIDC-4 (Low)
     are accepted, with the reason in their record, and are not counted:
