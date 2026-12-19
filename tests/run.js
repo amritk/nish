@@ -63380,7 +63380,8 @@ if (!only || "json_tok_lanes".includes(only)) {
     "/**",
     " * Appends one special to `out`: 0 `\\\"`, 1 `\\\\`, 2 `\\n`, 3 `\\u00e9`, 4 to 6 a",
     " * well-formed sequence of two, three and four bytes, 7 a control byte, 8 the",
-    " * byte 0xff, 9 a quote.",
+    " * byte 0xff, 9 the control byte 0x1f, 10 a blank, 11 the byte 0x7f (the",
+    " * edges of the probe's compares), 12 a quote.",
     " */",
     "const putSpecial = (out: u8[], sp: i32): void => {",
     "  if (sp === 0) {",
@@ -63415,6 +63416,12 @@ if (!only || "json_tok_lanes".includes(only)) {
     "    out.push(0x01);",
     "  } else if (sp === 8) {",
     "    out.push(0xff);",
+    "  } else if (sp === 9) {",
+    "    out.push(0x1f);",
+    "  } else if (sp === 10) {",
+    "    out.push(0x20);",
+    "  } else if (sp === 11) {",
+    "    out.push(0x7f);",
     "  } else {",
     "    out.push(0x22);",
     "  }",
@@ -63441,7 +63448,7 @@ if (!only || "json_tok_lanes".includes(only)) {
     "  for (let shape: i32 = 0; shape < 4; shape += 1) {",
     "    for (let len: i32 = 0; len <= 36; len += 1) {",
     "      for (let at: i32 = 0; at <= len; at += 1) {",
-    "        for (let s: i32 = 0; s < 10; s += 1) {",
+    "        for (let s: i32 = 0; s < 13; s += 1) {",
     "          const doc: u8[] = [];",
     "          // 0: an array element after a blank; 1: the whole document; 2: the",
     "          // document cut short before its closing quote, with a quote past the",
@@ -63507,7 +63514,7 @@ if (!only || "json_tok_lanes".includes(only)) {
         : built
     check("json_tok_lanes: the lane program builds and runs", ran.status === 0, shown(ran))
     const out = ran.status === 0 ? ran.stdout.trimEnd().split("\n") : []
-    check("json_tok_lanes: the program wrote all 28120 lines", out.at(-1) === "lines 28120" && out.length === 28121, out.at(-1))
+    check("json_tok_lanes: the program wrote all 36556 lines", out.at(-1) === "lines 36556" && out.length === 36557, out.at(-1))
     const bits = (x) => {
       const view = new DataView(new ArrayBuffer(8))
       view.setFloat64(0, x)
@@ -63590,7 +63597,7 @@ if (!only || "json_tok_lanes".includes(only)) {
     }
     check(
       "json_tok_lanes: every stop byte at every lane around the 16-byte probe tokenizes as JSON.parse reads it, and each refusal names the first bad byte",
-      out.length === 28121 && wrong === 0 && refused > 10000,
+      out.length === 36557 && wrong === 0 && refused > 10000,
       `${wrong} wrong, ${refused} refused; first: ${first}`
     )
   }
