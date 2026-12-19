@@ -108,7 +108,8 @@ clocks. The command lines above stay as they are.
   program that owns its loop never returns to
   ([`nish:net`](reference/language/builtins.md#nishnet-addresses-non-blocking-tcp-and-udp-and-the-readiness-loop)). A
   `nish:net` import does not resolve under Node at all, nor does any other
-  `nish:` import but the three below; the globals are what the prelude can answer
+  `nish:` import but `nish:term`, `nish:unsafe`, `nish:simd`, `nish:compact`,
+  `nish:secret`, `nish:async` and `nish:region`; the globals are what the prelude can answer
 - `isTerminal`, `terminalSize` — `tty.isatty(fd)`, and the `columns` and
   `rows` Node keeps for stdout, or for stderr when stdout is not a terminal,
   `[-25, 0]` when neither is: the native answers
@@ -308,6 +309,6 @@ no prelude can reach it. They are language decisions
 The compiler's own tests run every f64-mode program in its corpus both ways
 and compare stdout and exit status, and the only programs that differ are the
 ones written to probe a decision in the list above (`f64_libm`,
-`f64_minmax_nan`, `f64_round_negzero` and `f64_i32_mixed`). An ordinary
+`f64_i32_mixed`, `rng_entry_panic_f64` and `arr_slice_saturate`). An ordinary
 program does not look like them: `examples/nbody.ts` prints byte-identical
 output either way.

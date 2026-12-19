@@ -5,8 +5,8 @@ Everything Nish does goes through one command, `nish`. It has two shapes:
 `nish <files>`, which writes LLVM IR, a native binary or the files another
 language needs to call your code. This page covers the flags you will reach
 for; `nish --help` prints the whole list on stdout and exits 0, grouped by what
-the flags are for (Build, Check, Capabilities, Interop, Inspect, Code
-generation) and followed by the exit codes and a few examples. The
+the flags are for (Dialect, Build, Output, Diagnostics, Policy, Agents) and
+followed by the exit codes and a few examples. The
 [command-line reference](../../reference/command-line.md) is that list as a
 page, generated from the same source.
 
@@ -358,7 +358,7 @@ $ nish run version.ts
   `insert` and the copy's `lookup` rose 4.9%, so how much it costs is not
   settled. Use it for a program that
   creates its own databases and declares no `*16` function.
-- **`--profile napi` links it with hidden visibility.** The addon uses SQLite
+- **`scripts/build.sh --profile napi` links it with hidden visibility.** The addon uses SQLite
   but does not export its functions to Node or to other addons.
 - **`--profile wasi` links it.** There SQLite locks a database with lock
   files and has no WAL mode across processes. `scripts/build.sh --profile
@@ -455,7 +455,7 @@ Some constructs JavaScript spells differently are rewritten too:
 The flag also turns on `--warn-portability`. Those warnings name the places
 where your program can answer differently under Node.
 
-Seven kinds of module cannot be written. In each case `nish` exits 1 and
+Eight kinds of module cannot be written. In each case `nish` exits 1 and
 writes no file:
 
 ```log
@@ -465,7 +465,8 @@ app.ts:6:3: error: --emit-ts cannot write this compound assignment, whose target
 app.ts:9:1: error: --emit-ts cannot write this generic, whose instances would be written as different TypeScript: an element held inline in one and by reference in another, or two element types with different zeros; write a function per element type
 app.ts:12:15: error: --emit-ts cannot write this generic, which no instance reaches: its body copies or zero-fills an element whose type only an instance would say; call it with the element type it is for, or write a function per element type
 app.ts:1:1: error: --emit-ts cannot yet write a module that imports nish:region, whose regions the TypeScript runtime does not answer; keep it native
-app.ts:3:1: error: --emit-ts cannot yet write an async function, whose resume order the TypeScript runtime does not answer yet; keep it native
+app.ts:5:13: error: --emit-ts cannot write readable or writable from nish:async: Node has no wait on a descriptor's readiness that a task can await; keep the program native
+app.ts:7:9: error: --emit-ts cannot write readableWithin, writableWithin, taskId, cancel, cancelled or cancelAfter from nish:async: a Node promise is not a task the executor can cancel; keep the program native
 ```
 
 The second is reported at each `nish:net` import and at each call to a
@@ -506,6 +507,12 @@ nothing whatever `T` is, so neither is refused.
 The same body in the standard library is a stub, and the program is written.
 The sixth (NL4015) is a program that imports `nish:region`: the TypeScript
 runtime has no regions to allocate into yet, so keep that program native.
+The seventh (NL4017) is a program that awaits `readable` or `writable` from
+`nish:async`, and the eighth (NL4018) one that calls `readableWithin`,
+`writableWithin`, `taskId`, `cancel`, `cancelled` or `cancelAfter`: Node has no
+wait on a descriptor and a Node promise is not a task the executor can cancel,
+so keep that program native. An `async` function that only awaits other
+`async` functions and `sleep` is written as Node async/await.
 
 The `nish:unsafe` functions are imports from `nish/runtime` too:
 `uncheckedGet`, `uncheckedSet` and the `wrapping*` arithmetic run under Node,
@@ -999,7 +1006,8 @@ leaves the IR unchanged.
 - **`--compat`** selects the compatibility dialect, which accepts more of
   TypeScript than Nish does by default: a bare `number` is a 64-bit float, as
   `--number-mode f64` makes it, and its features (`nullish`,
-  `optional-chaining`, `string-switch`, `for-of-string`) admit forms the strict dialect refuses.
+  `optional-chaining`, `string-switch`, `for-of-string`, `optional-params`,
+  `overloads`) admit forms the strict dialect refuses.
   `--compat=<feature>,...` allows only the features it names, and a
   name that is no feature is a usage error (exit 2). `"compat"` in your
   `package.json`'s `"nish"` field selects the dialect without the flag.
