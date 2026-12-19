@@ -32698,6 +32698,18 @@ const DECLARED = [
     changelog: "tagged-union state",
     why: "the case reads JsonDecoder.unionReread(), a method the reference's std/json-typed.ts does not have (there unionReread is a decoder field), so the reference refuses it and the candidate compiles it",
   },
+  // WP93 S4: an arrow that captures `const` locals or parameters is stored as an inline-environment closure, so these new cases, which the seed refused (NL2731), compile.
+  ...[
+    "tests/cases/closure_basic.ts",
+    "tests/cases/closure_escape.ts",
+    "docs/cookbook/closure-capture.ts",
+    "tests/link/closure_wasm32/main.ts",
+  ].map((program) => ({
+    program,
+    file: "exit",
+    changelog: "capturing arrows as inline-environment closures",
+    why: "a case new in this change: it stores an arrow that captures values as a closure, which the reference refuses as a function reference that carries no environment (NL2731)",
+  })),
 ]
 
 /**
