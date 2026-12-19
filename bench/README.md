@@ -3903,3 +3903,38 @@ suite.
   wire, an HTTP/1.1 server answering 0.5 to 8 KB JSON under five settings, in
   CPU, bytes, TCP segments and ACKs per response.
   Results in [http-compress/README.md](http-compress/README.md).
+
+## The interleaved verdict table
+
+`node bench/run.mjs --interleaved` times the seven headline rows (fib,
+nbody, spectral, sieve, strbuild, vec3, result) against C, Rust, Rust with
+`-C target-cpu=native` and Go. With `--only par` it times the parallel twins
+against Rust `thread::scope`, Rayon (each also with `-C target-cpu=native`)
+and Go. Each binary and a byte-identical copy of it run once per round, in
+an order rotated by one each round, for `--rounds` rounds (default 5, at
+least 5). The A-vs-A band is the widest gap between a binary's median and
+its copy's.
+
+For each row it prints:
+
+- each side's median and spread;
+- Nish's median over each column's, with a verdict: `faster` or `slower`
+  past the band, `level` inside it;
+- the CPU model string and the CPU it was pinned to.
+
+It writes `--out` or stdout and never `docs/BENCHMARKS.md`.
+
+`--gate` runs the same table and exits 1 on a row slower than any column
+past its band. `bench/json-compare/run.mjs --gate` does the same per case.
+Its gate columns are `GATE_COLUMNS` in `bench/json-compare/rounds.mjs`:
+simdjson's full scan, serde_json, serde_json native and Go. The partial-scan
+simdjson row is shown but does not gate.
+
+A row that [`docs/perf-gaps.md`](../docs/perf-gaps.md) marks with a line
+opening ``escalated: `<row>` `` is held only to `--base <compiler>`: the same
+row built by that compiler, also in the rounds. It fails only when it is
+slower than the base past the band, and it cannot pass without `--base`.
+`--no-regress` holds every row to the base this way.
+
+`node tests/run.js bench-verdict` pins the verdicts, the escalation read and
+the native columns.
