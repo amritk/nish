@@ -63649,6 +63649,297 @@ if (!only || "playground".includes(only)) {
         detail
       )
     }
+    // The page in headless Chromium, served by `build.mjs --serve` with the
+    // COOP and COEP headers a host must send: a Run that prints, a refused
+    // program's mark and terminal line, a line fed to a program that reads
+    // stdin, Stop on a program that never ends, a share link that restores
+    // its source and runs nothing, and the layout at a laptop's and a phone's
+    // size. Every wait has a named deadline; a missing browser fails here,
+    // it is not skipped (CI's shard 1 installs Chromium for this section).
+    const browserChecks = [
+      "the server sends COOP and COEP, so the page is cross-origin isolated",
+      "Run builds hello.ts and the terminal shows its output, the stage times and exit 0",
+      "a type error marks the editor and prints a clickable main.ts:2 line",
+      "clicking the main.ts:2 line moves the editor's cursor to line 2",
+      "an async main lights the refusal note's NL2652 item with the compiler's message",
+      "a line typed in the terminal reaches stdin.ts, and Ctrl-D ends its input",
+      "Stop ends a program that never returns within a second",
+      "hello.ts runs again after Stop",
+      "a share link opened in a fresh page restores the source exactly",
+      "a share link runs nothing: no worker starts and the terminal stays empty",
+      "a malformed share link is refused in the status line and runs nothing",
+      "at 1280x800 the toolbar, editor and terminal are in view and do not overlap",
+      "at 390x844 the toolbar, editor and terminal are in view and do not overlap",
+      "at 390x844 the terminal is below the editor",
+    ]
+    const driver = String.raw`
+      import { spawn } from "node:child_process"
+      import { createRequire } from "node:module"
+      const [builder, dist, pkg, list] = process.argv.slice(-4)
+      const wanted = JSON.parse(list)
+      const results = []
+      const record = (name, ok, detail) => results.push({ name, ok: ok === true, detail: String(detail ?? "") })
+      const report = () => process.stdout.write(JSON.stringify(results))
+      // The whole drive has a deadline below the parent's spawnSync timeout,
+      // so a hang still reports the checks it reached.
+      const watchdog = setTimeout(() => {
+        record("watchdog", false, "the browser checks did not finish within 840 s")
+        report()
+        process.exit(1)
+      }, 840000)
+      const within = (what, ms, promise) => {
+        let timer
+        return Promise.race([
+          promise,
+          new Promise((_, fail) => {
+            timer = setTimeout(() => fail(new Error(what + ": no answer within " + ms + " ms")), ms)
+          }),
+        ]).finally(() => clearTimeout(timer))
+      }
+      let server
+      let browser
+      try {
+        const { chromium } = createRequire(pkg)("playwright")
+        server = spawn("node", [builder, "--serve", "--port", "0", "--out", dist], { stdio: ["ignore", "pipe", "pipe"] })
+        let said = ""
+        server.stderr.on("data", (chunk) => { said += chunk })
+        const url = await within("the server prints its URL", 30000, new Promise((found, fail) => {
+          server.stdout.on("data", (chunk) => {
+            said += chunk
+            const match = /http:\/\/127\.0\.0\.1:\d+\//.exec(said)
+            if (match) found(match[0])
+          })
+          server.on("exit", (code) => fail(new Error("the server exited " + code + ": " + said)))
+        }))
+        browser = await within("Chromium starts", 60000, chromium.launch())
+
+        const open = async (context, hash = "") => {
+          const page = await context.newPage()
+          const requests = []
+          const workers = []
+          page.on("request", (request) => requests.push(request.url()))
+          page.on("worker", (worker) => workers.push(worker.url()))
+          await within("the page loads", 30000, page.goto(url + hash))
+          await within("the page is ready", 30000, page.waitForSelector("body[data-ready=true]", { timeout: 30000 }))
+          return { page, requests, workers }
+        }
+        const terminalText = (page) => page.evaluate(() => document.querySelector("#terminal .xterm-rows")?.innerText ?? "")
+        const editorText = (page) =>
+          page.evaluate(() => Array.from(document.querySelectorAll("#editor .cm-line"), (line) => line.textContent).join("\n"))
+        const status = (page) => page.evaluate(() => document.getElementById("status").textContent)
+        const waitFor = async (what, ms, page, test) => {
+          const end = Date.now() + ms
+          for (;;) {
+            const seen = await terminalText(page)
+            if (test(seen, await status(page))) return seen
+            if (Date.now() > end) throw new Error(what + ": not within " + ms + " ms; the terminal shows:\n" + seen)
+            await page.waitForTimeout(100)
+          }
+        }
+        const setSource = async (page, source) => {
+          await page.click("#editor .cm-content")
+          await page.keyboard.press("ControlOrMeta+A")
+          await page.keyboard.insertText(source)
+          return editorText(page)
+        }
+        const runAndWait = async (what, ms, page) => {
+          await page.click("#run")
+          return waitFor(what, ms, page, (seen, line) => /^(exit -?\d+|refused: .*|stopped|the build failed.*)$/.test(line))
+        }
+        const attempt = async (names, body) => {
+          try {
+            await body()
+          } catch (error) {
+            for (const name of names) {
+              if (!results.some((result) => result.name === name)) record(name, false, error.stack ?? error)
+            }
+          }
+        }
+
+        const context = await browser.newContext({ viewport: { width: 1280, height: 800 } })
+        const { page } = await open(context)
+        record(wanted[0], await page.evaluate(() => crossOriginIsolated), "crossOriginIsolated is false")
+
+        await attempt([wanted[1]], async () => {
+          const seen = await runAndWait("hello.ts's first Run, the toolchain's download included", 300000, page)
+          record(
+            wanted[1],
+            seen.includes("hello, playground") && /compile \d+\.\ds · link \d+\.\ds/.test(seen) && /exit 0\s*$/.test(seen),
+            seen
+          )
+        })
+
+        await attempt([wanted[2], wanted[3]], async () => {
+          const source = 'export const main = (): void => {\n  const x: number = "a"\n  console.log(x)\n}'
+          const typed = await setSource(page, source)
+          const seen = await runAndWait("the type error's build", 120000, page)
+          const marks = await page.locator("#editor .cm-lintRange-error").count()
+          record(wanted[2], typed === source && marks > 0 && /main\.ts:2:\d+ error NL\d{4}/.test(seen), "editor:\n" + typed + "\nmarks: " + marks + "\nterminal:\n" + seen)
+          await page.click("#editor .cm-content")
+          await page.keyboard.press("ControlOrMeta+End")
+          const box = await page.evaluate(() => {
+            const rows = document.querySelector("#terminal .xterm-rows")
+            const walker = document.createTreeWalker(rows, NodeFilter.SHOW_TEXT)
+            for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
+              const at = node.textContent.indexOf("main.ts:2:")
+              if (at >= 0) {
+                const range = document.createRange()
+                range.setStart(node, at)
+                range.setEnd(node, at + "main.ts:2:".length)
+                const rect = range.getBoundingClientRect()
+                return { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 }
+              }
+            }
+            return null
+          })
+          if (box === null) throw new Error("no main.ts:2: text in the terminal")
+          const before = await page.textContent("#editor .cm-activeLineGutter")
+          await page.mouse.move(box.x, box.y)
+          await page.waitForTimeout(300)
+          await page.mouse.click(box.x, box.y)
+          const end = Date.now() + 5000
+          let line = before
+          while (line !== "2" && Date.now() < end) {
+            await page.waitForTimeout(100)
+            line = await page.textContent("#editor .cm-activeLineGutter")
+          }
+          record(wanted[3], before !== "2" && line === "2", "the active line was " + before + ", then " + line)
+        })
+
+        await attempt([wanted[4]], async () => {
+          await setSource(page, "export const main = async (): Promise<void> => {\n  console.log(1)\n}")
+          await runAndWait("the async main's build", 120000, page)
+          const item = page.locator("#refusals li[data-code=NL2652]")
+          const hit = await item.evaluate((li) => li.classList.contains("hit"))
+          const said = (await item.locator(".said").textContent().catch(() => "")) ?? ""
+          record(wanted[4], hit && /main\.ts:1:\d+ \S/.test(said), "hit " + hit + ", said: " + said)
+        })
+
+        await attempt([wanted[5]], async () => {
+          await page.selectOption("#examples", { label: "stdin.ts" })
+          await page.click("#run")
+          await waitFor("stdin.ts starts", 120000, page, (seen, line) => line === "running" || /^exit/.test(line))
+          await page.click("#terminal")
+          await page.keyboard.type("world")
+          await page.keyboard.press("Enter")
+          await page.keyboard.press("Control+D")
+          const seen = await waitFor("stdin.ts answers and exits", 30000, page, (seen, line) => /^(exit|stopped)/.test(line))
+          record(wanted[5], seen.includes("hello, world") && seen.includes("1 lines") && /exit 0\s*$/.test(seen), seen)
+        })
+
+        await attempt([wanted[6], wanted[7]], async () => {
+          await setSource(page, "export const main = (): number => {\n  while (true) {}\n}")
+          await page.click("#run")
+          await waitFor("the endless program starts", 120000, page, (seen, line) => line === "running" || /^(exit|refused)/.test(line))
+          await page.waitForTimeout(1000)
+          const still = await status(page)
+          const began = Date.now()
+          await page.click("#stop")
+          await waitFor("Stop answers", 1000, page, (seen, line) => line === "stopped")
+          const took = Date.now() - began
+          const idle = await page.evaluate(() => document.body.dataset.state)
+          record(wanted[6], still === "running" && took < 1000 && idle === "idle", "status before Stop: " + still + "; stopped in " + took + " ms; state " + idle)
+          await page.selectOption("#examples", { label: "hello.ts" })
+          const seen = await runAndWait("hello.ts after Stop", 120000, page)
+          record(wanted[7], seen.includes("hello, playground") && /exit 0\s*$/.test(seen), seen)
+        })
+
+        await attempt([wanted[8], wanted[9]], async () => {
+          const source = 'export const main = (): void => {\n  console.log("shared: é ✓ 🎈")\n}\n'
+          const typed = await setSource(page, source)
+          await page.click("#share")
+          await within(
+            "Share writes the link",
+            5000,
+            page.waitForFunction(() => location.hash.startsWith("#code=") && /link/.test(document.getElementById("status").textContent))
+          )
+          const hash = await page.evaluate(() => location.hash)
+          const fresh = await browser.newContext({ viewport: { width: 1280, height: 800 } })
+          const opened = await open(fresh, hash)
+          await opened.page.waitForTimeout(1500)
+          const restored = await editorText(opened.page)
+          record(wanted[8], typed === source && restored === source && hash.startsWith("#code="), "hash " + hash.slice(0, 40) + "…\nrestored:\n" + restored)
+          const ran = opened.requests.filter((request) => /worker\.js|nish\.wasm|yowasp\//.test(request))
+          const shown = (await terminalText(opened.page)).trim()
+          record(
+            wanted[9],
+            ran.length === 0 && opened.workers.length === 0 && shown === "" && /share link/.test(await status(opened.page)),
+            "requests: " + ran.join(" ") + "\nworkers: " + opened.workers.join(" ") + "\nterminal: " + shown
+          )
+          const broken = await open(fresh, "#code=not!base64")
+          await broken.page.waitForTimeout(500)
+          const line = await status(broken.page)
+          record(
+            wanted[10],
+            /showing hello\.ts/.test(line) && broken.workers.length === 0 && (await terminalText(broken.page)).trim() === "",
+            "status: " + line + "\nworkers: " + broken.workers.join(" ")
+          )
+          await fresh.close()
+        })
+
+        for (const [width, height, names] of [
+          [1280, 800, [wanted[11]]],
+          [390, 844, [wanted[12], wanted[13]]],
+        ]) {
+          await attempt(names, async () => {
+            const sized = await browser.newContext({ viewport: { width, height } })
+            const { page: shown } = await open(sized)
+            const boxes = {}
+            for (const selector of [".toolbar", "#editor", "#terminal"]) {
+              boxes[selector] = await shown.locator(selector).boundingBox()
+            }
+            const all = Object.values(boxes)
+            const inView = all.every((b) => b !== null && b.width > 0 && b.height > 0 && b.x >= 0 && b.y >= 0 && b.x + b.width <= width + 0.5 && b.y + b.height <= height + 0.5)
+            const apart = (a, b) => a.x + a.width <= b.x + 0.5 || b.x + b.width <= a.x + 0.5 || a.y + a.height <= b.y + 0.5 || b.y + b.height <= a.y + 0.5
+            const separate = inView && apart(all[0], all[1]) && apart(all[0], all[2]) && apart(all[1], all[2])
+            const scrolls = await shown.evaluate(() => document.documentElement.scrollWidth > innerWidth)
+            record(names[0], inView && separate && !scrolls, JSON.stringify(boxes) + " scrolls sideways: " + scrolls)
+            if (names[1] !== undefined) {
+              const below = inView && boxes["#terminal"].y >= boxes["#editor"].y + boxes["#editor"].height - 0.5
+              record(names[1], below, JSON.stringify(boxes))
+            }
+            await sized.close()
+          })
+        }
+      } catch (error) {
+        record("the browser checks run", false, error.stack ?? error)
+      } finally {
+        await browser?.close().catch(() => {})
+        server?.kill()
+        clearTimeout(watchdog)
+        report()
+      }
+    `
+    const driven = spawnSync(
+      "node",
+      [
+        "--input-type=module",
+        "-e",
+        driver,
+        builder,
+        dist,
+        path.join(root, "playground", "package.json"),
+        JSON.stringify(browserChecks),
+      ],
+      { cwd: root, encoding: "utf8", env, maxBuffer: 64 << 20, timeout: 900000 }
+    )
+    let drivenResults = []
+    try {
+      drivenResults = JSON.parse(driven.stdout)
+    } catch {
+      drivenResults = []
+    }
+    for (const failed of drivenResults.filter((result) => !browserChecks.includes(result.name))) {
+      check(`${name}: ${failed.name}`, false, failed.detail)
+    }
+    for (const wanted of browserChecks) {
+      const got = drivenResults.find((result) => result.name === wanted)
+      check(
+        `${name}: Chromium: ${wanted}`,
+        got?.ok === true,
+        got === undefined ? `the driver gave no answer: signal ${driven.signal}\n${shown(driven)}` : got.detail
+      )
+    }
   }
 }
 

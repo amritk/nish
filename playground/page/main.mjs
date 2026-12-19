@@ -9,6 +9,7 @@
 import { javascript } from "@codemirror/lang-javascript"
 import { lintGutter, setDiagnostics } from "@codemirror/lint"
 import { Prec } from "@codemirror/state"
+import { oneDark } from "@codemirror/theme-one-dark"
 import { keymap } from "@codemirror/view"
 import { FitAddon } from "@xterm/addon-fit"
 import { Terminal } from "@xterm/xterm"
@@ -48,6 +49,7 @@ const editor = new EditorView({
   extensions: [
     basicSetup,
     javascript({ typescript: true }),
+    oneDark,
     lintGutter(),
     Prec.highest(
       keymap.of([

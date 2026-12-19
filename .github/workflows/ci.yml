@@ -509,6 +509,13 @@ jobs:
         if: matrix.shard == 1 && steps.suite.outputs.suite != 'false'
         run: npm ci --ignore-scripts --prefix playground
 
+      # The section's page checks drive the playground in headless Chromium,
+      # the browser the playground's pinned Playwright expects. A missing
+      # browser fails those checks by name; it is not a skip.
+      - name: Install Chromium for the playground's page checks
+        if: matrix.shard == 1 && steps.suite.outputs.suite != 'false'
+        run: npx --prefix playground playwright install --with-deps chromium
+
       # The seed: the last release's compiler for this runner's platform,
       # unpacked into build/seed by `scripts/fetch-seed.sh` (install.sh's
       # download, asset name and version check). Every compile `npm test`

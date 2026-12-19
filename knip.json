@@ -57,6 +57,7 @@
     "@codemirror/lang-javascript",
     "@codemirror/lint",
     "@codemirror/state",
+    "@codemirror/theme-one-dark",
     "@codemirror/view",
     "@xterm/addon-fit",
     "@xterm/xterm",
