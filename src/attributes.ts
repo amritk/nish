@@ -4089,7 +4089,11 @@ class FactCollector {
       if (callee !== null) {
         this.addCallee(callee, node)
         this.noteCall(node, callee)
-        if (callee.dispatcher && callee.paramTypes.length > 0 && this.table.fnRefWidth(callee.paramTypes[0]) > 0) {
+        if (
+          callee.dispatcher &&
+          callee.paramTypes.length > 0 &&
+          this.table.fnRefWidth(callee.paramTypes[0]) > 0
+        ) {
           // WP93 S4: a call through a closure runs a lifted arrow whose
           // captures this walk cannot see, and they may be memory the caller
           // holds: the call counts as a shared write, so no task or parallel

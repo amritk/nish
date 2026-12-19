@@ -417,7 +417,15 @@ whose reader cannot follow them refuses a closure type:
 | a C ABI signature | NL2881 | `tests/link/closure_reject_c_abi` |
 | reachable by a wasm32 host | NL2733 | `tests/link/closure_reject_host` |
 | a `spawn` task's argument | NL2893 | `tests/link/closure_reject_spawn` |
-| reached from a task's argument through a field, an element or a `Map` value | NL2893 | `tests/link/closure_reject_spawn_field` |
+| reached from a task's argument through a field, an element or a `Map` value | NL2893 | `tests/link/closure_reject_spawn_field`, `_array`, `_nested`, `_map`, `_generic` |
+| called inside a `spawn` task or a `parallel*` body | NL2471 | `tests/link/closure_reject_spawn_call`, `tests/link/closure_reject_parallel_call` |
+
+A call through a closure is a call to its reference set's dispatcher, and the
+facts walk cannot see the lifted arrow's captures, which may be memory the
+caller holds. So `src/attributes.ts` counts such a call as a shared write,
+which a task or a parallel body may not make. This is conservative: a closure
+that only reads is refused there too. A task whose argument already holds a
+closure gets NL2893 alone, not NL2471 beside it.
 
 ### Lifetimes
 
