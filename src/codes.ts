@@ -49,7 +49,7 @@ export const INTERNAL: string = "NL0003"
  * @public Number of rules that carry a code. Nothing in the compiler reads it;
  * `scripts/gen-diagnostic-codes.mjs --check` holds it to the tables' length.
  */
-export const RULE_COUNT: i32 = 1074
+export const RULE_COUNT: i32 = 1077
 
 /**
  * Fragment, code, fragment, code -- flat because the language has no tuple, and
@@ -301,6 +301,8 @@ const diagnosticRules = (): string[] => [
   "NL2478",
   " and cannot be returned: a value that may be missing does not cross a call; return a default with `??`, or bind it to a `const` and return it where `!== undefined` has narrowed it",
   "NL2363",
+  "` optional, and the field has no default: a missing optional key sets its field to its default, a literal initializer or the `[]`, `new Map()` or `new C()` its constructor assigns",
+  "NL2498",
   "An object literal with a spread needs a contextual class or interface type, whose layout the spread's fields are copied into: annotate the variable (`const p: P = { ...s, x: 1 }`)",
   "NL2709",
   " and cannot be held in a `let`: only a `const` is narrowed, because a `let` can be assigned; bind it with `const` and test it with `!== undefined`, or give it a default with `??`",
@@ -381,6 +383,8 @@ const diagnosticRules = (): string[] => [
   "NL4012",
   "` has methods, so it is made only by `new`: an object literal would be a plain object under Node, with none of the methods the class is used through. Write `new ",
   "NL2556",
+  ': `unknown` is `"ignore"`, which skips a key the class does not declare, or `"error"`, which refuses it, and a class whose `rest` keeps those keys takes neither',
+  "NL2885",
   "` can only be the receiver of a `spawn` statement or of its `join()`: passed, stored, returned or copied, it could be given a task after its block has joined it",
   "NL2389",
   "` cannot be nullable: a foreign pointer is narrowed with `!== null` before it is passed back, because only the C function it came from can hand out a null one",
@@ -389,6 +393,8 @@ const diagnosticRules = (): string[] => [
   "NL2654",
   ", and that scope is declared outside the block: the task runs, and its answer is stored, when the scope joins, after the block has released what it allocated",
   "NL2427",
+  ": a missing optional key resets the field's object to what a new one holds, so its class takes no constructor arguments and every field it has gets a default",
+  "NL2884",
   "` cannot be a union variant: its first field must be its tag, a field whose type is one member of an enum, such as `readonly kind: Kind.Circle = Kind.Circle`",
   "NL2523",
   "`findCause` takes the class it looks for from the declared type at its use, and that class implements `Error`: write `const c: DbError | null = findCause(e)`",
@@ -465,8 +471,6 @@ const diagnosticRules = (): string[] => [
   "NL2707",
   "` is a variable of the top-level code and also a name the module declares or imports: under Node both live in the one module scope, so rename one",
   "NL2658",
-  "` optional, and the field has no initializer: a missing optional key sets its field to the field's initializer, so an optional field declares one",
-  "NL2498",
   "` returns a `string`, which wasm cannot receive: return the text by writing it into a module-storage u8[] the module names, and return its length",
   "NL2667",
   "`, whose `[key, value]` pairs are two-type tuples, which this version does not have: walk `keys()` or `values()` instead, as in `for (const k of ",
@@ -475,6 +479,8 @@ const diagnosticRules = (): string[] => [
   "NL2390",
   ", which has no C layout: a field of a `declare class` is i32, i64, u8, u16, u32, u64, f32, f64, `CPtr`, `CPtr | null` or another `declare class`",
   "NL2752",
+  ": a field with no initializer has the default its constructor assigns once, unconditionally, as `[]`, `new Map()` or `new C()` with no arguments",
+  "NL2883",
   " is a fixed-length array, `Record<integer<0, Hi>, T>` for C's `T name[Hi + 1]`: its key must be `integer<0, Hi>`, a range from 0 with Hi below ",
   "NL2813",
   "` takes a `MutexGuard`: a guard is handed only to a function named at the call, so a function reference cannot name it; call the helper by name",

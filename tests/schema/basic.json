@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.com/user.json",
+  "title": "User",
+  "description": "An account on the service.",
+  "type": "object",
+  "x-owner": "accounts-team",
+  "additionalProperties": false,
+  "required": ["id", "name", "tags", "address"],
+  "properties": {
+    "id": { "type": "integer", "minimum": 0, "maximum": 4294967295, "description": "The account number." },
+    "name": { "type": "string", "examples": ["Ada"] },
+    "email_address": { "type": "string", "deprecated": true },
+    "score": { "type": "number", "default": 1.5 },
+    "active": { "type": "boolean", "default": true },
+    "tags": { "type": "array", "items": { "type": "string" } },
+    "address": {
+      "type": "object",
+      "title": "Address",
+      "properties": {
+        "street": { "type": "string" },
+        "zip": { "type": "integer" },
+        "geo": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": { "lat": { "type": "number" } }
+        }
+      }
+    },
+    "phones": {
+      "type": "array",
+      "items": { "type": "object", "properties": { "number": { "type": "string" } } }
+    },
+    "class": { "type": "string" }
+  }
+}

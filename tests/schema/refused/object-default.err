@@ -1,0 +1,1 @@
+schema: refused/object-default.json: #/properties/a/default: a default on an object schema lands in WP62 S3

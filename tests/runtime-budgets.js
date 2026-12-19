@@ -469,6 +469,10 @@ const RUNTIME_PARALLEL_TEXT_BUDGET = 768
  * allocates the threads' starts, opens or calls off the gate and returns the errno.
  * `nish_scope_try_join` is 175 against `nish_scope_join`'s 133: the freeing of a failed
  * scope's tasks and the status; the emitted exit join is a 5-byte call to it.
+ *
+ * Measured **3,147 bytes** on 2026-12-19 with clang 18.1.3 on linux-x64, 15 more and
+ * still under the ceiling: `nish_parallel_range` (280 → 295) rounds a grain-capped piece
+ * count down to a multiple of the threads (#3442).
  */
 const RUNTIME_PARALLEL_THREADS_TEXT_BUDGET = 3148
 /**
@@ -745,8 +749,15 @@ const RUNTIME_HOST_TEXT_BUDGET = 1024
  * `nr_poll_wait` 939 → 1,088, the return with slots ready and nothing to watch, the read of
  * the eventfds and the bound asked again after it; `nr_views_spill` -6, `nish_poll_wait` +2,
  * `nr_poll_wait_batch` +2. Raised to 17,664, the next 256-byte boundary, leaving 247.
+ *
+ * **17,704 bytes** on 2026-12-18 with clang 18.1.3 on linux-x64, 17,505 on `main` before,
+ * once the pump asks the cache for each event's connection record 8 events ahead and a read
+ * that drains a slot's request asks for that slot's ring entry (docs/wp63-iouring-net.md
+ * §5.7, row H): under `-ffunction-sections`, `nr_pump` 1,728 → 1,870; `nr_prefetch` 45,
+ * new; `nish_net_read` 474 → 486. Raised to 17,920, the next 256-byte boundary, leaving
+ * 216.
  */
-const NET_TEXT_BUDGET = 17664
+const NET_TEXT_BUDGET = 17920
 /**
  * Ceiling on the sum of the `.text*` sections of `clang -Oz -c runtime/runtime-simd.c`
  * -- the byte searches that read a vector at a time (WP38 S1): `nish_str_index_of_any`
@@ -1188,6 +1199,15 @@ const RUNTIME_SHM_TEXT_BUDGET = 3072
  * `ur_free_ring` 253 → 324, which frees the pages; `ur_service` +31, `ur_unlink_all` +18,
  * `ur_enqueue` +10 and `ur_record` +5. Raised to 14,592, the next 256-byte boundary,
  * leaving 169.
+ *
+ * **14,586 bytes** on 2026-12-18 with clang 18.1.3 on linux-x64, 14,349 on `main` before,
+ * once a ring's hot loops ask the cache for each connection's state ahead of reading it
+ * (docs/wp63-iouring-net.md §5.7, row H): under `-ffunction-sections`, `ur_send_marked`
+ * 90 → 188, which prefetches each marked slot's entry 16 ahead and its head record 8
+ * ahead; `ur_service` 2,217 → 2,258, with `ur_reap` inlined into it, which prefetches 8
+ * completions ahead through `ur_prefetch` 49, new; `nish_uring_prefetch` 46, new, which
+ * runtime-net.c calls when a read drains a slot's request; `ur_record` 89 → 92, the pool's
+ * next head. Inside the ceiling, leaving 6.
  */
 const RUNTIME_URING_TEXT_BUDGET = 14592
 /**
@@ -1732,13 +1752,14 @@ export const RUNTIME_BUDGETS = [
  * chunk list in place of the single arena chunk, the recorded worker panic and its replay
  * on the main thread, and the exports the page's pool calls (`nish_thread_block`). The
  * parallel unit is the spinlocked queue, the `wait32` sleep of a worker, `nish_worker_run`
- * with its stack canary, and the partitioner and scope, 1,805 bytes (1,791 before
- * `nish_scope_try_join` returned a status, #2592): a lock's contended
+ * with its stack canary, and the partitioner and scope, 1,828 bytes (1,791 before
+ * `nish_scope_try_join` returned a status, #2592, and 1,805 before a grain-capped region's
+ * piece count was rounded to a multiple of its threads): a lock's contended
  * path and the channels are left out of this build (§21, "Left out"), 615 bytes; the cross unit is its threaded form compiled for wasm32.
  */
 export const WASM_THREADS_CODE_BUDGETS = [
   ["runtime/runtime-wasm.c", 3464],
-  ["runtime/runtime-parallel.c", 1805],
+  ["runtime/runtime-parallel.c", 1828],
   ["runtime/runtime-cross.c", 1936],
 ].map(([src, budget]) => ({ src, budget }))
 

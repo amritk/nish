@@ -490,7 +490,7 @@ The wider boolean set is §9, question 5.
 **How a string's number is read.** The decoder runs the tokenizer's own
 number scanner over the string's bytes: a second `JsonTokenizer` that the
 decoder owns, `reset` over `[tokStart + 1, tokEnd − 1)`
-(`std/json-tokenizer.ts:698`). It allocates nothing, and it is JSON's grammar
+(`std/json-tokenizer.ts:745`). It allocates nothing, and it is JSON's grammar
 by construction, so a converted number and a bare one are parsed by the same
 code.
 

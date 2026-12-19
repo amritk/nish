@@ -1,5 +1,6 @@
-// `nish run`'s module cache: the object each module compiles to, kept between
-// runs so a rebuild compiles only the modules whose IR changed.
+// The module cache of `nish run` and a debug `--link`: the object each module
+// compiles to, kept between builds so a rebuild compiles only the modules whose
+// IR changed, a package's modules as much as the program's own.
 //
 // A program that imports `nish/net/http1-server` is forty modules, and an edit
 // to one line of its own changes the IR of that module alone; the other
@@ -15,6 +16,18 @@
 // program. The speed and size recipes compile a module to LTO bitcode, which
 // costs little next to the whole-program link that follows, and their binaries
 // stay exactly what `scripts/build.sh` links without a cache.
+//
+// The key below (the recipe, the module's stem, the SHA-256 of its IR) is the
+// only key, and nothing about a package enters it apart from its IR (WP21 S4,
+// docs/wp21-packages.md §3). The IR already carries the number mode and the
+// target triple, and the recipe the profile, CPU, cross sysroot and C
+// compiler. A package's version does not pin its sources, since an edit
+// under `node_modules` keeps it, and a module's IR is not its package's
+// alone: its entry facts come from its importers' calls (src/ranges.ts), a
+// private function's linkage changes when another module's instantiation
+// calls it (`exposeTo`, src/generics.ts), and one module naming `cErrno`
+// makes every module's foreign calls capture errno (src/compilation.ts). The
+// IR is the whole of what the object depends on, so it decides a hit.
 
 import { CLI, VERSION } from "./branding"
 import { dirname } from "./paths"

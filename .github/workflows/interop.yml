@@ -127,6 +127,9 @@ on:
       - "runtime/page.mjs"
       - "std/host/**"
       - ".github/workflows/interop.yml"
+      # How tshark is installed: the action and the mirror list it reads.
+      - ".github/actions/apt-install/**"
+      - ".github/apt-mirror.sh"
   push:
     branches: [main]
   # release-pr.yml dispatches it at `release/next`, beside ci.yml.

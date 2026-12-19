@@ -1,0 +1,1 @@
+schema: refused/items-read-only.json: #/properties/tags/items/readOnly: an annotation on a non-object `items` has nowhere to go; move it to the array

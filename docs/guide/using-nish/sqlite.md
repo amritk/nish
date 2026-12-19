@@ -358,6 +358,23 @@ index has it, and then `rowid`. Column `n` is the `n`th name. If the list
 does not match the schema, the open fails with `SQLITE_SCHEMA`, so a
 changed schema cannot be misread.
 
+Each `openCursor` makes a new `Cursor`, which stays allocated, so a loop that
+never returns, a server's, opens its cursors once and then reuses them:
+`reopenCursor(cur, name, columns)` opens a cursor as `openCursor` does into the
+`Cursor` you hold, closing the one it held. A refusal answers a `SqliteError`
+and leaves `cur` closed. Its success still leaves a 16-byte `Ok()` in your
+arena, as any `Result` whose error is a class does, so the loop itself reopens
+with `reopenCursorCode`, which answers the bare result code as `exec` does and
+allocates nothing:
+
+```ts
+db.beginRead().expect("begin")
+const r = db.reopenCursorCode(cur, "t", "id,name")
+if (r.isErr()) {
+  console.log(db.error(r.error).message)
+}
+```
+
 <!-- nish:ok -->
 ```ts
 import { Cursor, Database, OPEN_CREATE, OPEN_READWRITE, SEEK_GE, SqliteError, openDatabase } from "nish/sqlite";
@@ -448,6 +465,8 @@ export const main = (): i32 => {
   refusal is the code `columnType` gives the first column it refuses, so a
   column the cursor does not have is `Err(SQLITE_RANGE)` here, not from
   `selectRow`; `readRow` before any `selectRow` is `Err(SQLITE_MISUSE)`.
+  A reopen forgets the choice, so choose again after one; `selectRow` reuses
+  its buffer and allocates only for a list longer than any chosen before.
 - **`record` copies a row's raw record; `withRecord` reads it in place.**
   A program that decodes SQLite's record format itself reads the whole row
   with `record(buf)`, which copies it into `buf` and answers its length (grow
@@ -476,7 +495,9 @@ export const main = (): i32 => {
   about 77 instructions a row at 1 KB and about 250 at 2.8 KB, while on
   small rows the call costs about what the copy saves, and a record too long
   for its page (an overflow record) is copied either way, so `record` stays
-  the reader for those.
+  the reader for those. When `fn` answers a number or a `boolean`, the call
+  allocates nothing; any other answer (a string, an array, an object) comes
+  back in an `Ok` that stays in your arena, one a call.
 - **Anything that could change what a cursor reads closes it.** That includes
   `exec`, `commit`, `rollback`, stepping a statement that writes, and
   `endRead`. A closed cursor answers `Err(SQLITE_MISUSE)`, and `rowid` and
@@ -729,6 +750,23 @@ module's own checks.
   join and the commit.
 - **The protocol and the full figures are in
   [bench/README.md](https://github.com/amritk/nish/blob/main/bench/README.md#sqlite).**
+
+### In a loop that never returns
+
+A server's event loop never returns, so what a pass leaves in its arena adds
+up for as long as it runs. These calls leave something every time:
+
+- `openDatabase`, `prepare` and `openCursor` make a new object. Call them
+  once, before the loop, and reuse what they give back: `reset` a statement
+  to run it again, and `reopenCursor` a cursor in each read transaction.
+- `reopenCursor` leaves a 16-byte `Ok()` on each success. `reopenCursorCode`
+  reopens the same way and allocates nothing, a refusal included.
+- `error(code)` builds a `SqliteError` and its message. Keep the bare code
+  in the loop, and ask for the error only on the path that reports it.
+- `columnText` makes a new string. `columnInto` copies the bytes into a
+  buffer you keep.
+- `withRecord` whose `fn` answers anything but a number or a `boolean`
+  leaves that answer's `Ok`.
 
 ## Threads, capabilities and where it runs
 

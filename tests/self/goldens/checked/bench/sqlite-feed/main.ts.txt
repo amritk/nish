@@ -73,6 +73,7 @@ const SEEK_LE: i32 = 3 [exported]
 const SEEK_LT: i32 = 4 [exported]
 const NO_ROWID_LO: i64 = -9007199254740992
 const NO_ROWID: i64 = -9223372036854775808
+const NUL_REFUSED: i32 = -2147483648
 const RECORD_SMALL_SIZES: readonly i32[] = [0, 1, 2, 3, 4, 6, 8, 8, 0, 0, 0, 0]
 struct SqliteError (class) size=32 align=8 exported
   implements Error
@@ -93,7 +94,10 @@ struct Database (class) size=4 align=4 exported
   method endRead -> @nish.Database.endRead
   method openCursor -> @nish.Database.openCursor
   method cursorHandle -> @nish.Database.cursorHandle
+  method cursorError -> @nish.Database.cursorError
   method reopenCursor -> @nish.Database.reopenCursor
+  method reopenCursorCode -> @nish.Database.reopenCursorCode
+  method closeToReopen -> @nish.Database.closeToReopen
   method prepare -> @nish.Database.prepare
   method error -> @nish.Database.error
   method lastInsertRowid -> @nish.Database.lastInsertRowid
@@ -481,44 +485,75 @@ function Database.endRead(this: Database): Result<void, i32> -> @nish.Database.e
   callee +0:12 done -> @nish.done
   callee +0:17 nishsqlite_end_read -> @nishsqlite_end_read
 function Database.openCursor(this: Database, name: string, columns: string): Result<Cursor, SqliteError> -> @nish.Database.openCursor [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=24
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=24
   sharedWrite: via nish.Database.cursorHandle
   escaping: columns name
-  calls: nish.Cursor.constructor nish.Database.cursorHandle nish_alloc_struct
-  pointer this: size=4 writesThrough=false captured=false passedTo=nish.Database.cursorHandle#0
+  calls: nish.Cursor.constructor nish.Database.cursorError nish.Database.cursorHandle nish_alloc_struct
+  pointer this: size=4 writesThrough=false captured=false passedTo=nish.Database.cursorHandle#0 nish.Database.cursorError#0
   stackSites=0 stackLocals=0
-  local +0:11 h: Result<i32, SqliteError> (const)
-  callee +0:15 Database.cursorHandle -> @nish.Database.cursorHandle
+  local +0:11 h: i32 (const)
+  callee +0:20 Database.cursorHandle -> @nish.Database.cursorHandle
+  callee +2:18 Database.cursorError -> @nish.Database.cursorError
   callee +4:15 new Cursor -> @nish.Cursor.constructor
-function Database.cursorHandle(this: Database, name: string, columns: string): Result<i32, SqliteError> -> @nish.Database.cursorHandle [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=16
+function Database.cursorHandle(this: Database, name: string, columns: string): i32 -> @nish.Database.cursorHandle [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nishsqlite_cursor_open
   escaping: columns name
-  calls: nish.Database.error nish.SqliteError.constructor nish.codeOf nish_alloc_struct nish_str_concat nish_str_index_of nish_str_index_of_from nishsqlite_cursor_open
+  calls: nish_str_index_of nish_str_index_of_from nishsqlite_cursor_open
+  pointer this: size=4 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  callee +0:12 nishsqlite_cursor_open -> @nishsqlite_cursor_open
+function Database.cursorError(this: Database, h: i32, name: string, columns: string): SqliteError -> @nish.Database.cursorError [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=32
+  sharedWrite: via nish.Database.error
+  escaping: h
+  calls: nish.Database.error nish.SqliteError.constructor nish.codeOf nish_alloc_struct nish_str_concat
   pointer this: size=4 writesThrough=false captured=false passedTo=nish.Database.error#0
   stackSites=0 stackLocals=0
-  callee +0:18 new SqliteError -> @nish.SqliteError.constructor
-  local +2:11 h: i32 (const)
-  callee +2:20 nishsqlite_cursor_open -> @nishsqlite_cursor_open
-  local +4:13 code: i32 (const)
-  callee +4:25 codeOf -> @nish.codeOf
-  callee +7:11 new SqliteError -> @nish.SqliteError.constructor
-  callee +10:18 Database.error -> @nish.Database.error
+  callee +0:14 new SqliteError -> @nish.SqliteError.constructor
+  local +2:11 code: i32 (const)
+  callee +2:23 codeOf -> @nish.codeOf
+  callee +4:14 new SqliteError -> @nish.SqliteError.constructor
+  callee +6:12 Database.error -> @nish.Database.error
 function Database.reopenCursor(this: Database, cur: Cursor, name: string, columns: string): Result<void, SqliteError> -> @nish.Database.reopenCursor [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=16
-  sharedWrite: via nish.Cursor.close
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=16
+  sharedWrite: via nish.Database.closeToReopen
   escaping: columns name
-  calls: nish.Cursor.close nish.Cursor.rebind nish.Database.cursorHandle nish.Database.error nish_alloc_struct
-  pointer this: size=4 writesThrough=false captured=false passedTo=nish.Database.error#0 nish.Database.cursorHandle#0
-  pointer cur: size=24 writesThrough=true captured=false passedTo=nish.Cursor.close#0 nish.Cursor.rebind#0
+  calls: nish.Cursor.rebind nish.Database.closeToReopen nish.Database.cursorError nish.Database.cursorHandle nish.Database.error nish_alloc_struct
+  pointer this: size=4 writesThrough=false captured=false passedTo=nish.Database.closeToReopen#0 nish.Database.error#0 nish.Database.cursorHandle#0 nish.Database.cursorError#0
+  pointer cur: size=24 writesThrough=true captured=false passedTo=nish.Database.closeToReopen#1 nish.Cursor.rebind#0
+  stackSites=0 stackLocals=0
+  local +0:11 code: i32 (const)
+  callee +0:23 Database.closeToReopen -> @nish.Database.closeToReopen
+  callee +2:18 Database.error -> @nish.Database.error
+  local +4:11 h: i32 (const)
+  callee +4:20 Database.cursorHandle -> @nish.Database.cursorHandle
+  callee +6:18 Database.cursorError -> @nish.Database.cursorError
+  callee +8:5 Cursor.rebind -> @nish.Cursor.rebind
+function Database.reopenCursorCode(this: Database, cur: Cursor, name: string, columns: string): Result<void, i32> -> @nish.Database.reopenCursorCode [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true returnDeref=8
+  sharedWrite: via nish.Database.closeToReopen
+  escaping: columns name
+  calls: nish.Cursor.rebind nish.Database.closeToReopen nish.Database.cursorHandle nish.codeOf
+  pointer this: size=4 writesThrough=false captured=false passedTo=nish.Database.closeToReopen#0 nish.Database.cursorHandle#0
+  pointer cur: size=24 writesThrough=true captured=false passedTo=nish.Database.closeToReopen#1 nish.Cursor.rebind#0
+  stackSites=3 stackLocals=0
+  local +0:11 code: i32 (const)
+  callee +0:23 Database.closeToReopen -> @nish.Database.closeToReopen
+  local +4:11 h: i32 (const)
+  callee +4:20 Database.cursorHandle -> @nish.Database.cursorHandle
+  callee +6:54 codeOf -> @nish.codeOf
+  callee +8:5 Cursor.rebind -> @nish.Cursor.rebind
+function Database.closeToReopen(this: Database, cur: Cursor): i32 -> @nish.Database.closeToReopen [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.Cursor.close
+  calls: nish.Cursor.close
+  pointer this: size=4 writesThrough=false captured=false
+  pointer cur: size=24 writesThrough=false captured=false passedTo=nish.Cursor.close#0
   stackSites=1 stackLocals=1
   local +0:11 closed: Result<void, i32> (const)
   callee +0:20 Cursor.close -> @nish.Cursor.close
   local +1:11 code: i32 (const)
-  callee +3:18 Database.error -> @nish.Database.error
-  local +5:11 h: Result<i32, SqliteError> (const)
-  callee +5:15 Database.cursorHandle -> @nish.Database.cursorHandle
-  callee +9:5 Cursor.rebind -> @nish.Cursor.rebind
 function Database.prepare(this: Database, sql: string): Result<Statement, SqliteError> -> @nish.Database.prepare [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=24
   sharedWrite: via nishsqlite_prepare
@@ -952,17 +987,17 @@ function Cursor.columnInto(this: Cursor, c: i32, buf: u8[], at: i32): Result<i32
   callee +2:18 codeOf -> @nish.codeOf
 function Cursor.selectRow(this: Cursor, cols: readonly i32[]): Result<void, i32> -> @nish.Cursor.selectRow [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=8
-  sharedWrite: +0:5
+  sharedWrite: +0:7
   calls: nish_array_grow
   pointer this: size=24 writesThrough=true captured=false
   pointer cols: size=0 writesThrough=false captured=false
   stackSites=2 stackLocals=0
-  local -18:11 k: i32 (const)
-  local -11:11 io: u8[] (const)
-  local -10:14 i: i32 (let)
-  local -9:13 c: i32 (const)
-  local -5:14 i: i32 (let)
-  local -4:16 b: i32 (let)
+  local -12:11 k: i32 (const)
+  local -2:11 io: u8[] (const)
+  local +2:14 i: i32 (let)
+  local +3:13 c: i32 (const)
+  local +7:14 i: i32 (let)
+  local +8:16 b: i32 (let)
 function Cursor.readRow(this: Cursor, ints: i64[], spans: i32[], text: u8[]): Result<i32, i32> -> @nish.Cursor.readRow [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true returnDeref=12
   sharedWrite: +0:20

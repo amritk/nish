@@ -1,6 +1,8 @@
 # WP62: Nish classes from a JSON Schema, keeping everything the schema says
 
-**Status: proposed, design only.** Nothing here is built. The stages are in
+**Status: S1 and S2 built.** S1 is the two typed JSON options (§5.0); S2 is
+`nish schema` for plain objects (`src/schema-emit.ts`, `src/schema-cli.ts`,
+`tests/schema/`, `tests/link/schema_decode`). S3 to S5 are design only. The stages are in
 §12 and on [its open-work issue](https://github.com/amritk/nish/issues/1860). S5 waits
 on the owner (§10). The plan that tracks the stages is
 [`.claude/plans/wp62-json-schema-classes.plan.md`](../.claude/plans/wp62-json-schema-classes.plan.md).
@@ -221,7 +223,7 @@ the stage that lands the row (§12).
 
 | Keyword | Outcome | Where it goes |
 | --- | --- | --- |
-| `type: "integer"` | typed | `i64`; `i32`, `u32` or `u64` when `minimum` and `maximum` are both given and fit, compared exactly with `jsonNumberCompare`. **The narrowing rule is WP62's own:** take the first of `u32`, `i32`, `u64`, `i64` whose range holds `[minimum, maximum]`. An `exclusiveMinimum` or `exclusiveMaximum` counts as the next integer inward. A bound on one side only gives `i64` (or `u64` when the minimum is 0 or more and there is no maximum). An `enum` or `const` of integers narrows to `i32` when every value fits, else to `i64`, never to `u32` or `u64`: WP61 takes `enum` on `i32` and `i64` only. An integer `enum` or `const` with a value outside `i64` is refused, under `--exact-numbers` too, since WP61 takes no `enum` on a `JsonNumber`. `x-nish` may pick a wider type, never a narrower one (§4.7). `JsonNumber` under `--exact-numbers`, so an integer past `i64` is not a `RANGE` error. S2 |
+| `type: "integer"` | typed | `i64`; `i32`, `u32` or `u64` when `minimum` and `maximum` are both given and fit, compared exactly with `jsonNumberCompare`. **S2 narrows only on an exact range:** `minimum` and `maximum` exactly `u32`'s, `i32`'s, `u64`'s or `i64`'s range, or a lone `minimum` of 0 for `u64`; any other bound is a check and is refused until validation lands in S4. **The narrowing rule is WP62's own:** take the first of `u32`, `i32`, `u64`, `i64` whose range holds `[minimum, maximum]`. An `exclusiveMinimum` or `exclusiveMaximum` counts as the next integer inward. A bound on one side only gives `i64` (or `u64` when the minimum is 0 or more and there is no maximum). An `enum` or `const` of integers narrows to `i32` when every value fits, else to `i64`, never to `u32` or `u64`: WP61 takes `enum` on `i32` and `i64` only. An integer `enum` or `const` with a value outside `i64` is refused, under `--exact-numbers` too, since WP61 takes no `enum` on a `JsonNumber`. `x-nish` may pick a wider type, never a narrower one (§4.7). `JsonNumber` under `--exact-numbers`, so an integer past `i64` is not a `RANGE` error. S2 |
 | `type: "number"` | typed | `f64`; `JsonNumber` under `--exact-numbers`, or when a `multipleOf` or bound is not exactly an `f64`. WP61 refuses such a bound on an `f64` field and checks it exactly on a `JsonNumber` one (its "What a keyword means here"). An `f64` field loses what a double cannot hold (§8.1). S2 |
 | `type: "string"` | typed | `string`. S2 |
 | `type: "boolean"` | typed | `boolean`. S2 |
@@ -407,6 +409,12 @@ New diagnostics, taking the next free codes in `src/codes.ts` when S1 lands:
 - the constructor assigns the field inside a branch or a loop, or twice;
 - `C`'s constructor takes parameters;
 - one of `C`'s fields has no default by this rule.
+
+As built (S1), these are NL2883 (the field's own constructor, which also may
+not do more than assign defaults) and NL2884 (`C`'s constructor takes
+parameters or does more than assign defaults). The last item needs no code:
+a class field with no initializer that no constructor assigns is refused by
+the class rule before the JSON check runs.
 
 **Tests:** a positive case with a golden `.ll` and a native round trip. It
 decodes `{}` into a reused object whose array held elements, whose map held
