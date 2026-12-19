@@ -365,3 +365,27 @@ node bench/wp93-dispatch/run.mjs --rounds 7 --base build/seed/bin/nish
 `fetch-seed.sh 0.68.0` is a no-op when the seed is already 0.68.0; once a
 later release is the seed, it fetches 0.68.0 again. Any other `--base`
 compares against that compiler instead.
+
+## S4: inline-environment closures
+
+**Status: in progress** (issue [#2413](https://github.com/amritk/nish/issues/2413)).
+
+An arrow in a value position that reads only `const` locals and parameters of
+the function it is written in is a *closure*: a reference whose value carries
+the values it read next to its tag. NL2731 now refuses only what S4 leaves
+out: a `let`, `this`, a nested arrow's capture, and a capture wider than one
+8-byte slot.
+
+### The layout
+
+A reference type whose program stores no closure stays an `i32` tag, so a
+program with no closure compiles to the IR it did before S4. A reference
+type that some closure of the program has (its *width* `N` is the most
+captures any of them reads, at most four) is `{ i32, [N x i64] }`: the tag,
+then one 8-byte slot per capture, each value widened or cast into its slot.
+A member with fewer captures leaves the rest zero, and null is the zero
+value, so tag 0 still means null.
+
+The width is per reference type, not per place: a value moves between a
+local, a field, an element and a `Map` value of one type with no repacking,
+and the per-place sets still decide which arms each dispatcher has.
