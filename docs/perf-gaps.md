@@ -83,8 +83,6 @@ escalated: `sieve` the fix is `boolean[]` element type (`src/types.ts`, which no
 
 escalated: `vec3` no cause in the counts; the candidate flag is in `scripts/build.sh`, outside S4's files and in no stage's todo
 
-escalated: `par-nbody` the instruction gap is the bench's class-reference layout; the time gap is not attributed
-
 escalated: `par-histogram` the loss did not reproduce here, and the mutex hypothesis needs a quiet host
 
 escalated: `json serialize, citm_catalog.json` the fix is integer formatting in `std/bytes.ts`, outside S8's files
