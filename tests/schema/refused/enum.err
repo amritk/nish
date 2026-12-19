@@ -1,0 +1,1 @@
+schema: refused/enum.json: #/properties/a/enum: `enum` is a validation keyword; validation lands in WP62 S4

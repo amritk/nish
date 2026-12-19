@@ -1,0 +1,5 @@
+{
+  "title": "JsonNumber",
+  "type": "object",
+  "properties": { "n": { "type": "number" } }
+}

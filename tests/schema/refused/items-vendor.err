@@ -1,0 +1,1 @@
+schema: refused/items-vendor.json: #/properties/tags/items/x-kind: an annotation on a non-object `items` has nowhere to go; move it to the array

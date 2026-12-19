@@ -62423,6 +62423,282 @@ if (!only || "proto".includes(only)) {
   }
 }
 
+// ---- WP62 S2: `nish schema` writes typed JSON classes from a JSON Schema -----
+// `tests/schema/goldens.js` holds each schema there to its module (and its
+// warnings) and each `tests/schema/refused/*.json` to the line it is refused
+// with, the keyword's JSON Pointer first (exit 1, nothing written); here it
+// runs against the compiler under test. Each golden module compiles under the
+// default panic rule, the link test's checked-in classes are current, and the
+// command line is held to its exit statuses: 0 written or current, 1 refused
+// or stale, 2 usage. These spawn `NISH` itself, not `spawnNish`: `schema` is
+// no compile, and `-o out.ts` would otherwise get `--allow-panics`. The
+// classes' decode is `tests/link/schema_decode`.
+if (!only || "schema".includes(only)) {
+  const schemaDir = path.join(buildDir, "schema")
+  fs.rmSync(schemaDir, { recursive: true, force: true })
+  fs.mkdirSync(schemaDir, { recursive: true })
+  const fixtures = path.join(root, "tests", "schema")
+  const usageLine = "usage: nish schema <schema.json> -o <out.ts> [--check] [flags]\n"
+  const schema = (args, cwd) =>
+    // strict: `nish schema` is no compile, and `--allow-panics` would be read as its argument
+    spawnSync(NISH, ["schema", ...args], { cwd: cwd ?? schemaDir, encoding: "utf8", timeout: 60_000 })
+  const goldens = spawnSync(process.execPath, [path.join(fixtures, "goldens.js"), "--nish", NISH], {
+    encoding: "utf8",
+    timeout: 300_000,
+  })
+  check(
+    "schema: every tests/schema file writes its golden module, and every refused one its pointer",
+    goldens.status === 0,
+    shown(goldens)
+  )
+
+  // The design note's §4 keyword table, pinned by what `nish schema` does with
+  // each keyword on a nested string schema: a keyword read in this stage is
+  // never refused as a keyword, and every other one is refused with its row's
+  // reason. The table is written out here, not read from the note, so moving a
+  // keyword between src/schema-emit.ts's lists fails this check.
+  const keywordTable = {
+    read: [
+      "type", "properties", "required", "additionalProperties", "items", "title", "description",
+      "examples", "example", "deprecated", "readOnly", "writeOnly", "default", "$comment",
+      "externalDocs", "xml", "contentEncoding", "contentMediaType", "x-vendor",
+    ],
+    root: ["$schema", "$id"],
+    ref: [
+      "$ref", "$defs", "definitions", "$dynamicRef", "$dynamicAnchor", "$anchor", "$recursiveRef",
+      "$recursiveAnchor", "$vocabulary",
+    ],
+    s3: [
+      "oneOf", "anyOf", "allOf", "not", "if", "then", "else", "discriminator", "nullable",
+      "propertyNames", "patternProperties", "dependentRequired", "dependentSchemas", "dependencies",
+      "unevaluatedProperties", "unevaluatedItems", "prefixItems", "additionalItems", "contains",
+      "contentSchema", "x-nish",
+    ],
+    s4: [
+      "minLength", "maxLength", "pattern", "format", "minimum", "maximum", "exclusiveMinimum",
+      "exclusiveMaximum", "multipleOf", "minItems", "maxItems", "uniqueItems", "enum", "const",
+      "minProperties", "maxProperties", "minContains", "maxContains",
+    ],
+    unknown: ["flavour"],
+  }
+  const keywordReasons = (key) => ({
+    root: `\`${key}\` is read only at the root`,
+    ref: `\`${key}\`: references and definitions land in WP62 S3`,
+    s3: `\`${key}\` lands in WP62 S3`,
+    s4: `\`${key}\` is a validation keyword; validation lands in WP62 S4`,
+    unknown: `unknown keyword \`${key}\`; --allow-unknown ${key} keeps it as a JSDoc tag`,
+  })
+  const keywordMisses = []
+  for (const [row, keys] of Object.entries(keywordTable)) {
+    for (const key of keys) {
+      const nested = { type: "string", [key]: true }
+      fs.writeFileSync(path.join(schemaDir, "keyword.json"), JSON.stringify({ type: "object", properties: { a: nested } }))
+      const run = schema(["keyword.json", "-o", "keyword.ts"])
+      const said = run.stderr ?? ""
+      const reasons = keywordReasons(key)
+      const ok =
+        row === "read"
+          ? Object.values(reasons).every((reason) => !said.includes(reason)) && (run.status === 0 || said.includes(`#/properties/a/${key}: `))
+          : run.status === 1 && said.includes(`#/properties/a/${key}: ${reasons[row]}`)
+      if (!ok) keywordMisses.push(`${row} ${key}: exit ${run.status}: ${said.trim()}`)
+    }
+  }
+  check(
+    "schema: each keyword of the design note's table is read, or refused with its row's reason",
+    keywordMisses.length === 0,
+    keywordMisses.join("\n")
+  )
+
+  // A generated module is a library a deny-panics program may import: it
+  // compiles with no `--allow-panics`.
+  for (const golden of fs.readdirSync(fixtures).filter((f) => f.endsWith(".ts.expected"))) {
+    const name = golden.slice(0, -".ts.expected".length)
+    const module = path.join(schemaDir, `${name}.ts`)
+    fs.copyFileSync(path.join(fixtures, golden), module)
+    const out = path.join(schemaDir, `${name}-ll`)
+    fs.mkdirSync(out, { recursive: true })
+    // strict: the check is that a generated module compiles under the default panic rule
+    const run = spawnSync(NISH, [module, "-o", `${out}${path.sep}`], { encoding: "utf8", timeout: 120_000 })
+    check(`schema: the ${name} module compiles under the default panic rule`, run.status === 0, shown(run))
+  }
+
+  // schema_field_type is the negative beside schema_decode: the same module
+  // refuses a string in its `u32` field.
+  for (const linkCase of ["schema_decode", "schema_field_type"]) {
+    const linked = schema(
+      ["../../schema/basic.json", "-o", "user.ts", "--check"],
+      path.join(root, "tests", "link", linkCase)
+    )
+    check(
+      `schema: tests/link/${linkCase}/user.ts is what nish schema writes from tests/schema/basic.json (--check exits 0)`,
+      linked.status === 0 && linked.stderr === "",
+      shown(linked)
+    )
+  }
+
+  // Determinism: the same command writes the same bytes, and the header
+  // names the schema by its file name alone, not the path it was given by.
+  fs.copyFileSync(path.join(fixtures, "basic.json"), path.join(schemaDir, "det.json"))
+  const det = (input, out) => {
+    const run = schema([input, "-o", out])
+    const file = path.join(schemaDir, out)
+    return { run, text: run.status === 0 && fs.existsSync(file) ? fs.readFileSync(file, "utf8") : null }
+  }
+  const first = det("det.json", "det.ts")
+  const second = det("det.json", "det.ts")
+  check(
+    "schema: the same nish schema command run twice writes byte-identical files",
+    first.text !== null && first.text === second.text,
+    shown(second.run)
+  )
+  const absolute = det(path.join(schemaDir, "det.json"), "det-abs.ts")
+  check(
+    "schema: the schema named by an absolute path writes the same module, headed with its file name",
+    first.text !== null &&
+      absolute.text === first.text &&
+      first.text.startsWith("// Generated by nish schema from det.json; do not edit.\n"),
+    shown(absolute.run)
+  )
+
+  const input = path.join(schemaDir, "in.json")
+  const text = '{"type":"object","properties":{"a":{"type":"integer","minimum":0}}}\n'
+  fs.writeFileSync(input, text)
+  const write = schema(["in.json", "-o", "out.ts"])
+  const outFile = path.join(schemaDir, "out.ts")
+  const written = fs.existsSync(outFile) ? fs.readFileSync(outFile, "utf8") : ""
+  check(
+    "schema: a module is written, exit 0, with its schema's sha256 and a Flags line of (none)",
+    write.status === 0 &&
+      written.includes(`\n// Schema sha256: ${crypto.createHash("sha256").update(text).digest("hex")}\n`) &&
+      written.includes("\n// Flags: (none)\n") &&
+      written.includes("  a: u64 = 0;\n"),
+    shown(write)
+  )
+  const current = schema(["in.json", "-o", "out.ts", "--check"])
+  check("schema: --check on the module it would write exits 0", current.status === 0, shown(current))
+  const flagged = schema(["in.json", "-o", "out.ts", "--check", "--camel"])
+  check(
+    "schema: --check with a flag the module was not written with exits 1 (the Flags line moves)",
+    flagged.status === 1 && flagged.stderr === "schema: out.ts is stale; regenerate it\n",
+    shown(flagged)
+  )
+  fs.writeFileSync(input, text.replace('"minimum":0', '"minimum":0,"description":"moved"'))
+  const stale = schema(["in.json", "-o", "out.ts", "--check"])
+  check(
+    "schema: --check on a module the schema has moved past exits 1, says so and leaves it alone",
+    stale.status === 1 &&
+      stale.stderr === "schema: out.ts is stale; regenerate it\n" &&
+      fs.readFileSync(outFile, "utf8") === written,
+    shown(stale)
+  )
+  const missing = schema(["in.json", "-o", "missing.ts", "--check"])
+  check(
+    "schema: --check on a module that is not there exits 1 and writes nothing",
+    missing.status === 1 && !fs.existsSync(path.join(schemaDir, "missing.ts")),
+    shown(missing)
+  )
+  const unwritable = schema(["in.json", "-o", path.join("no-such-dir", "out.ts")])
+  check(
+    "schema: a module it cannot write exits 1 and says where",
+    unwritable.status === 1 && unwritable.stderr.includes(`cannot write ${path.join("no-such-dir", "out.ts")}`),
+    shown(unwritable)
+  )
+  fs.writeFileSync(input, '{"type":"object","properties":{"a":{"type":"string","default":1}}}')
+  const warnedWrite = schema(["in.json", "-o", "warned.ts"])
+  const warnedCheck = schema(["in.json", "-o", "warned.ts", "--check"])
+  check(
+    "schema: --check on a current module whose schema warns exits 0 and still prints the warning",
+    warnedWrite.status === 0 &&
+      warnedCheck.status === 0 &&
+      warnedCheck.stderr ===
+        'schema: in.json: warning: #/properties/a/default: a `string` field cannot hold 1; it starts at ""\n',
+    shown(warnedCheck)
+  )
+  fs.writeFileSync(input, '{"type":"object","properties":{"a":{"type":"string","minLength":1}}}')
+  const refused = schema(["in.json", "-o", "out.ts"])
+  check(
+    "schema: a refused schema exits 1, names the keyword's pointer and leaves the module already on disk as it was",
+    refused.status === 1 &&
+      refused.stderr.startsWith("schema: in.json: #/properties/a/minLength: ") &&
+      fs.readFileSync(outFile, "utf8") === written,
+    shown(refused)
+  )
+  fs.writeFileSync(input, '{"type":"object",')
+  const broken = schema(["in.json", "-o", "out.ts"])
+  check(
+    "schema: a file that is not JSON exits 1, names the byte and leaves the module alone",
+    broken.status === 1 &&
+      /^schema: in\.json: not JSON \(at byte \d+\)\n$/.test(broken.stderr) &&
+      fs.readFileSync(outFile, "utf8") === written,
+    shown(broken)
+  )
+  // A `$id`, `$comment` or flag value holding a line break stays inside its comment.
+  fs.writeFileSync(
+    input,
+    JSON.stringify({
+      $id: "https://example.com/a\nexport const injected = 1\r//",
+      $comment: "one\rexport const twice = 2\u2028three",
+      type: "object",
+      properties: {},
+    })
+  )
+  const breaks = schema(["in.json", "-o", "breaks.ts", "--allow-unknown", "x\nexport const third = 3"])
+  const breaksText = breaks.status === 0 ? fs.readFileSync(path.join(schemaDir, "breaks.ts"), "utf8") : ""
+  check(
+    "schema: a line break in $id, $comment or a flag value cannot end the comment it is written into",
+    breaks.status === 0 &&
+      breaksText.split(/\r\n|\r|\n|\u2028|\u2029/).every((line) => !/^\s*export const/.test(line)),
+    shown(breaks)
+  )
+
+  const help = schema(["--help"])
+  check(
+    "schema: --help prints the usage on stdout and exits 0",
+    help.status === 0 && help.stdout.startsWith(usageLine),
+    shown(help)
+  )
+  fs.writeFileSync(input, text)
+  const usage = [
+    [[], "no schema file given"],
+    [["in.json"], "no output file given (-o)"],
+    [["in.json", "-o"], "-o needs a value"],
+    [["in.json", "-o", "a.ts", "-o", "b.ts"], "one -o at most"],
+    [["in.json", "-o", "new.ts", "--root"], "--root needs a class name"],
+    [["in.json", "-o", "new.ts", "--root", "A", "--root", "B"], "one --root at most"],
+    [["in.json", "-o", "new.ts", "--root", "1x"], "--root 1x: the name is not an identifier"],
+    [["in.json", "-o", "new.ts", "--name", "a"], "--name needs <#pointer>=<Name>"],
+    [["in.json", "-o", "new.ts", "--name", "#/properties/a=a-b"], "--name #/properties/a=a-b: the name is not an identifier"],
+    [["in.json", "-o", "new.ts", "--allow-unknown"], "--allow-unknown needs a keyword"],
+    [["in.json", "-o", "new.ts", "--presence"], "--presence lands in a later stage of nish schema"],
+    [["in.json", "--bogus", "-o", "new.ts"], "unknown flag --bogus"],
+    [["in.json", "other.json", "-o", "new.ts"], "one schema file at most"],
+    [["in.json", "-o", "new.ts", "--name", "#/properties/a=A", "--name", "#/properties/a=B"], "--name #/properties/a: the pointer is named twice"],
+    [["in.json", "-o", "in.json"], "-o in.json is the schema itself, which the module would overwrite"],
+  ]
+  for (const [args, message] of usage) {
+    const run = schema(args)
+    check(
+      `schema: \`${args.join(" ")}\` exits 2 with "${message}" and writes nothing`,
+      run.status === 2 &&
+        run.stderr === `schema: ${message}\n${usageLine}` &&
+        !fs.existsSync(path.join(schemaDir, "new.ts")) &&
+        fs.readFileSync(input, "utf8") === text,
+      shown(run)
+    )
+  }
+
+  // An input that is not there is a refused run, as for a compile (exit 1),
+  // not a usage error: the command line itself was well formed.
+  const noInput = schema(["missing.json", "-o", "new.ts"])
+  check(
+    'schema: `missing.json -o new.ts` exits 1 with "cannot read missing.json" and writes nothing',
+    noInput.status === 1 &&
+      noInput.stderr === "schema: cannot read missing.json\n" &&
+      !fs.existsSync(path.join(schemaDir, "new.ts")),
+    shown(noInput)
+  )
+}
+
 // ---- byte-ring: the byte-record ring, both halves (WP102 S2) ------------------
 //
 // `nish/host/ring`'s byte ring carries whole records through one `u8[]` of
@@ -63585,6 +63861,128 @@ if (!only || "fb_s2_fib_edges".includes(only)) {
       loop.stdout.equals(recursion.stdout) &&
       loop.stderr.equals(recursion.stderr),
     loop === null ? failed : `--- loop\n${shown(loop)}\n--- --no-elision\n${shown(recursion)}`
+  )
+}
+
+// WP98 S6: playground/llvm/build.sh builds the playground's own clang and
+// wasm-ld from one pinned LLVM release with only the WebAssembly target, and a
+// hand-run workflow uploads them. Nothing here builds LLVM: the checks read the
+// script and the workflow, and each guard is run against a mutant that drops it.
+if (!only || "playground-llvm".includes(only)) {
+  const llvmScriptRel = "playground/llvm/build.sh"
+  const llvmWorkflowRel = ".github/workflows/playground-llvm.yml"
+  // A shell script's commands with each backslash continuation joined.
+  const shellCommands = (text) => text.replace(/\\\n\s*/g, " ").split("\n")
+  const llvmScriptProblems = (text) => {
+    const problems = []
+    const releases = new Set(text.match(/\bllvmorg-\d+\.\d+\.\d+\b/g) ?? [])
+    if (releases.size !== 1) {
+      problems.push(`names ${releases.size} LLVM release tags, not one: ${[...releases].join(", ")}`)
+    }
+    if (!/^LLVM_RELEASE=llvmorg-\d+\.\d+\.\d+$/m.test(text)) {
+      problems.push("has no LLVM_RELEASE=llvmorg-X.Y.Z pin")
+    }
+    if (!/^LLVM_RELEASE_COMMIT=[0-9a-f]{40}$/m.test(text) || !/^WASI_PATCH_COMMIT=[0-9a-f]{40}$/m.test(text)) {
+      problems.push("does not pin the release's commit and the WASI patch commit by full hash")
+    }
+    if (!/rev-parse HEAD\^\)\n\s*if \[ "\$parent" != "\$LLVM_RELEASE_COMMIT" \]/.test(text)) {
+      problems.push("does not refuse a patch whose parent is not the release's commit")
+    }
+    if (!/^WASI_SDK_SHA256=[0-9a-f]{64}$/m.test(text) || !/sha256sum -c/.test(text)) {
+      problems.push("does not check the wasi-sdk archive against a pinned sha256")
+    }
+    const cmakes = shellCommands(text).filter((line) => /^\s*cmake -G /.test(line))
+    const cross = cmakes.filter((line) => line.includes("-DCMAKE_TOOLCHAIN_FILE="))
+    if (cross.length !== 1) {
+      problems.push(`has ${cross.length} cross-compiling cmake configures, not one`)
+    }
+    for (const line of cmakes) {
+      const targets = [...line.matchAll(/-DLLVM_TARGETS_TO_BUILD=(\S+)/g)].map((m) => m[1])
+      if (targets.length !== 1 || targets[0] !== "WebAssembly") {
+        problems.push(`a cmake configure sets LLVM_TARGETS_TO_BUILD to ${targets.join(", ") || "nothing"}`)
+      }
+    }
+    if (/LLVM_EXPERIMENTAL_TARGETS_TO_BUILD/.test(text)) {
+      problems.push("adds an experimental target")
+    }
+    return problems
+  }
+  const llvmWorkflowProblems = (text) => {
+    const problems = []
+    const on = /^on:\n((?: {2}.*\n|\n)*)/m.exec(text)?.[1] ?? ""
+    const triggers = [...on.matchAll(/^ {2}([\w-]+):/gm)].map((m) => m[1])
+    if (triggers.join(",") !== "workflow_dispatch") {
+      problems.push(`runs on ${triggers.join(", ") || "nothing"}, not only workflow_dispatch`)
+    }
+    if (!/^\s+run: bash playground\/llvm\/build\.sh /m.test(text)) {
+      problems.push("does not run playground/llvm/build.sh")
+    }
+    const upload = /uses: actions\/upload-artifact@[0-9a-f]{40}[^\n]*\n((?:\s{8,}.*\n)*)/.exec(text)?.[1] ?? ""
+    for (const file of ["clang.wasm", "wasm-ld.wasm", "sizes.json"]) {
+      if (!upload.includes(`/out/${file}`)) {
+        problems.push(`does not upload ${file}`)
+      }
+    }
+    if (!/^permissions:\n {2}contents: read$/m.test(text)) {
+      problems.push("does not limit its token to contents: read")
+    }
+    return problems
+  }
+
+  const llvmScript = fs.readFileSync(path.join(root, llvmScriptRel), "utf8")
+  const llvmWorkflow = fs.readFileSync(path.join(root, llvmWorkflowRel), "utf8")
+  const scriptProblems = llvmScriptProblems(llvmScript)
+  check(
+    `playground-llvm: ${llvmScriptRel} pins one LLVM release and builds only the WebAssembly target`,
+    scriptProblems.length === 0,
+    scriptProblems.join("\n")
+  )
+  const workflowProblems = llvmWorkflowProblems(llvmWorkflow)
+  check(
+    `playground-llvm: ${llvmWorkflowRel} runs only by hand and uploads the build`,
+    workflowProblems.length === 0,
+    workflowProblems.join("\n")
+  )
+
+  // Each guard against the mutant it is for: the check above fails on every one.
+  const scriptMutants = [
+    ["a second release tag", (t) => t.replace("LLVM_RELEASE=llvmorg-", "# was llvmorg-21.1.8\nLLVM_RELEASE=llvmorg-")],
+    ["no release pin", (t) => t.replace(/^LLVM_RELEASE=.*$/m, 'LLVM_RELEASE="$1"')],
+    ["a branch for the patch", (t) => t.replace(/^WASI_PATCH_COMMIT=.*$/m, "WASI_PATCH_COMMIT=main")],
+    ["no parent check", (t) => t.replace('if [ "$parent" != "$LLVM_RELEASE_COMMIT" ]', "if false")],
+    ["no wasi-sdk checksum", (t) => t.replace("sha256sum -c", "true")],
+    [
+      "a second target",
+      (t) => t.replace(/(-B "\$work\/wasm"[^]*?)-DLLVM_TARGETS_TO_BUILD=WebAssembly/, "$1-DLLVM_TARGETS_TO_BUILD=WebAssembly;X86"),
+    ],
+    [
+      "no target restriction on the cross build",
+      (t) => t.replace(/(-B "\$work\/wasm"[^]*?)\s*-DLLVM_TARGETS_TO_BUILD=WebAssembly \\\n/, "$1\n"),
+    ],
+    ["all targets on tablegen", (t) => t.replace("-DLLVM_TARGETS_TO_BUILD=WebAssembly", "-DLLVM_TARGETS_TO_BUILD=all")],
+    ["an experimental target", (t) => t.replace("-DLLVM_TARGETS_TO_BUILD=WebAssembly", "-DLLVM_EXPERIMENTAL_TARGETS_TO_BUILD=X \\\n  -DLLVM_TARGETS_TO_BUILD=WebAssembly")],
+  ]
+  const workflowMutants = [
+    ["a push trigger", (t) => t.replace("  workflow_dispatch:\n", "  workflow_dispatch:\n  push:\n")],
+    ["a schedule", (t) => t.replace("  workflow_dispatch:\n", "  schedule:\n    - cron: '0 3 * * 1'\n  workflow_dispatch:\n")],
+    ["no build step", (t) => t.replace("run: bash playground/llvm/build.sh", "run: echo")],
+    ["no wasm-ld upload", (t) => t.replace(/^.*\/out\/wasm-ld\.wasm\n/m, "")],
+    ["a write token", (t) => t.replace("contents: read", "contents: write")],
+  ]
+  const survivors = [
+    ...scriptMutants.filter(([, mutate]) => {
+      const mutant = mutate(llvmScript)
+      return mutant === llvmScript || llvmScriptProblems(mutant).length === 0
+    }),
+    ...workflowMutants.filter(([, mutate]) => {
+      const mutant = mutate(llvmWorkflow)
+      return mutant === llvmWorkflow || llvmWorkflowProblems(mutant).length === 0
+    }),
+  ].map(([name]) => name)
+  check(
+    `playground-llvm: the script and workflow checks fail on each of ${scriptMutants.length + workflowMutants.length} mutants`,
+    survivors.length === 0,
+    `survived (or did not apply): ${survivors.join(", ")}`
   )
 }
 

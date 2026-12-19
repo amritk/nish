@@ -32765,6 +32765,29 @@ const DECLARED = [
     changelog: "fib 5% faster than C and Rust native, overflow check kept",
     why: "a self-recursive checked sum's loop carries the sum's headroom below the type's largest value instead of the previous sum, subtracts each step's value with llvm.usub.with.overflow, and leaves for the checked call in rec.call on the borrow; where the body's test only reads the parameters, the loop is written rotated, entry testing a copy of it ahead of a cloned base and rec.body testing it at the latch, so the module declares the usub and its loop's phis, tests and blocks move",
   })),
+  // WP62 S2: the self-hosted `nish schema` modules link std/json-tokenizer, whose field `off` became `unionReread` on main.
+  ...["src/compile.ts", "src/schema-cli.ts", "src/schema-emit.ts"].map((program) => ({
+    program,
+    file: "json-tokenizer.ll",
+    changelog: "tagged-union state",
+    why: "JsonTokenizer's dead i32 field off becomes unionReread in the same slot, so reset stores 0 there and rewindObject adds the span it goes back over; the schema modules link the tokenizer through std/json and declare it as every other program does",
+  })),
+  {
+    program: "tests/link/schema_decode/main.ts",
+    file: "exit",
+    changelog: "nish schema for plain objects",
+    why: "a case new in this change: it decodes the classes `nish schema` writes, whose optional fields take their default in the constructor, which the reference refuses as an optional field with no initializer",
+  },
+  // WP62 S2: the same field rename reaches the C header each schema module declares JsonTokenizer in.
+  ...[
+    ["src/schema-cli.ts", "schema-cli.h"],
+    ["src/schema-emit.ts", "schema-emit.h"],
+  ].map(([program, file]) => ({
+    program,
+    file,
+    changelog: "tagged-union state",
+    why: "JsonTokenizer's dead i32 field off becomes unionReread in the same slot, so the module's C header names the field unionReread where the reference names it off; one line, no layout change",
+  })),
 ]
 
 /**

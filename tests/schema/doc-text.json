@@ -1,0 +1,13 @@
+{
+  "title": "",
+  "description": "",
+  "type": "object",
+  "properties": {
+    "a": {
+      "type": "string",
+      "title": "  ",
+      "externalDocs": { "url": "https://example.com/a\n@deprecated", "description": "first\nsecond" }
+    },
+    "b": { "type": "string", "x-two\nlines": "v" }
+  }
+}

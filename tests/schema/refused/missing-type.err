@@ -1,0 +1,1 @@
+schema: refused/missing-type.json: #/properties/a: a schema without `type` lands in WP62 S3

@@ -1,0 +1,1 @@
+schema: refused/json-number-name.json: #: class `JsonNumber` is a name a decoding program already has; --root <Name> settles it

@@ -104,6 +104,7 @@ import {
 import { resolveTarget, supportedTargets, WINDOWS_TRIPLE } from "./target"
 import { cImport } from "./c-import"
 import { protoCommand } from "./proto-cli"
+import { schemaCommand } from "./schema-cli"
 import { RELEASE_HELPER_SOURCE, planUpgrade, runUpgrade, startNoticeCheck, updateNotice } from "./upgrade"
 import { WATCH_SUPERVISOR_SOURCE, watchState } from "./watch"
 import { moduleCacheKey, moduleCacheRoot } from "./build-cache"
@@ -835,6 +836,9 @@ const commandMain = (): number => {
   // `nish proto` writes message classes from a .proto file (src/proto-cli.ts).
   if (process.argv[1] === "proto") {
     return protoCommand(process.argv)
+  }
+  if (process.argv[1] === "schema") {
+    return schemaCommand(process.argv)
   }
   const opts = new Options()
   opts.unlabelledBuiltin = simulatedUnlabelledBuiltin()
