@@ -6,6 +6,11 @@
 //   runtime/*.o        runtime/runtime.c and its halves, compiled to wasm32-wasi
 //   lib/*              wasi-libc's crt1-command.o and libc.a, and compiler-rt's builtins
 //   manifest.json      the runtime objects and libraries, in link order
+//   index.html, *.css  the page, with xterm.js's stylesheet as xterm.css
+//   page.js            page/main.mjs bundled with CodeMirror and xterm.js
+//   build-worker.js    worker/build.mjs bundled: compiles and links on Run
+//   run-worker.js      worker/run.mjs bundled: runs one linked program
+//   yowasp/*           @yowasp/clang's files, loaded by build-worker.js on the first Run
 //
 //   node playground/build.mjs            build dist/
 //   node playground/build.mjs --check    rebuild into a temporary directory and
@@ -14,6 +19,10 @@
 //   --nish <path>                        the compiler that builds nish.wasm
 //                                        (default build/nish; the suite passes
 //                                        its stage1, build/nish-test)
+//   node playground/build.mjs --serve    serve dist/ (or --out) on 127.0.0.1,
+//                                        cross-origin isolated as the page needs;
+//                                        --port <n> picks the port (default
+//                                        8098, 0 for any), printed once listening
 //
 // The runtime's C is compiled by the host's clang, not YoWASP's: YoWASP ships
 // no wasi-libc headers, and the objects are the same for every program, so a
@@ -21,9 +30,11 @@
 // program's IR takes (`COMPILE_FLAGS`), which are `nish --profile wasi`'s.
 //
 // Needs build/nish (npm run build) or --nish, clang and a WASI sysroot: WASI_SYSROOT,
-// or one of the places scripts/build.sh looks.
+// or one of the places scripts/build.sh looks; and the page's packages
+// (npm ci --prefix playground), for esbuild and YoWASP.
 
 import { execFileSync } from "node:child_process"
+import { createHash } from "node:crypto"
 import {
   copyFileSync,
   existsSync,
@@ -34,6 +45,7 @@ import {
   rmSync,
   writeFileSync,
 } from "node:fs"
+import { createRequire } from "node:module"
 import { tmpdir } from "node:os"
 import { dirname, join, relative } from "node:path"
 import { fileURLToPath } from "node:url"
@@ -49,6 +61,8 @@ const fail = (message) => {
 }
 
 let checking = false
+let serving = false
+let port = 8098
 let dist = join(here, "dist")
 let nish = join(root, "build", "nish")
 const argv = process.argv.slice(2)
@@ -56,6 +70,10 @@ while (argv.length > 0) {
   const name = argv.shift()
   if (name === "--check") {
     checking = true
+  } else if (name === "--serve") {
+    serving = true
+  } else if (name === "--port" && /^\d+$/.test(argv[0] ?? "")) {
+    port = Number(argv.shift())
   } else if ((name === "--out" || name === "--nish") && argv.length > 0) {
     const value = argv.shift()
     if (name === "--out") {
@@ -64,7 +82,9 @@ while (argv.length > 0) {
       nish = value
     }
   } else {
-    fail(`unknown argument ${name}; the flags are --check, --out <dir> and --nish <path>`)
+    fail(
+      `unknown argument ${name}; the flags are --check, --serve, --port <n>, --out <dir> and --nish <path>`
+    )
   }
 }
 
@@ -190,10 +210,122 @@ const build = (out) => {
   })
 
   writeFileSync(join(out, MANIFEST), `${JSON.stringify({ runtime, libs }, null, 2)}\n`)
+  page(out, [join(out, "nish.wasm"), join(out, MANIFEST), ...runtime.map((object) => join(out, object))])
+}
+
+/** A package of playground/node_modules, or a failure that says how to install it. */
+const load = (name) => {
+  try {
+    return createRequire(join(here, "package.json"))(name)
+  } catch {
+    return fail(`${name} is not installed; run npm ci --prefix playground`)
+  }
+}
+
+/** The examples menu, hello first and the rest by name. */
+const examples = () =>
+  readdirSync(join(here, "examples"))
+    .filter((name) => name.endsWith(".ts"))
+    .sort()
+    .sort((a, b) => (b === "hello.ts") - (a === "hello.ts"))
+    .map((name) => ({ name, source: readFileSync(join(here, "examples", name), "utf8") }))
+
+/**
+ * The page: its HTML and CSS, the bundles, and YoWASP's files. The cache name
+ * the build worker uses hashes everything a Run downloads, so a page built
+ * from another compiler or toolchain never reads this one's cached files.
+ */
+const page = (out, downloaded) => {
+  const esbuild = load("esbuild")
+  const yowasp = join(here, "node_modules", "@yowasp", "clang")
+  const version = createHash("sha256")
+  for (const file of downloaded) {
+    version.update(readFileSync(file))
+  }
+  version.update(readFileSync(join(yowasp, "package.json")))
+  const define = {
+    PLAYGROUND_VERSION: JSON.stringify(version.digest("hex").slice(0, 16)),
+    PLAYGROUND_EXAMPLES: JSON.stringify(examples()),
+  }
+  for (const [entry, output] of [
+    ["page/main.mjs", "page.js"],
+    ["worker/build.mjs", "build-worker.js"],
+    ["worker/run.mjs", "run-worker.js"],
+  ]) {
+    esbuild.buildSync({
+      entryPoints: [join(here, entry)],
+      outfile: join(out, output),
+      bundle: true,
+      format: "esm",
+      platform: "browser",
+      target: "es2022",
+      minify: true,
+      legalComments: "none",
+      // web/worker.mjs imports node:worker_threads only when it runs under Node.
+      external: ["node:*"],
+      define,
+      logLevel: "error",
+    })
+  }
+  copyFileSync(join(here, "index.html"), join(out, "index.html"))
+  copyFileSync(join(here, "playground.css"), join(out, "playground.css"))
+  copyFileSync(join(here, "node_modules", "@xterm", "xterm", "css", "xterm.css"), join(out, "xterm.css"))
+  mkdirSync(join(out, "yowasp"))
+  for (const file of readdirSync(join(yowasp, "gen"))) {
+    copyFileSync(join(yowasp, "gen", file), join(out, "yowasp", file))
+  }
+}
+
+/** What each extension the page loads is served as; a module needs its type, and wasm streaming needs application/wasm. */
+const TYPES = {
+  ".html": "text/html; charset=utf-8",
+  ".css": "text/css; charset=utf-8",
+  ".js": "text/javascript; charset=utf-8",
+  ".json": "application/json",
+  ".wasm": "application/wasm",
+  ".ts": "text/plain; charset=utf-8",
+}
+
+/**
+ * Serve `dir` as the page is meant to be served: cross-origin isolated (COOP
+ * and COEP), so the page has SharedArrayBuffer for stdin. Only files under
+ * `dir` are answered; a path that leaves it is a 404.
+ */
+const serve = async (dir) => {
+  const { createServer } = await import("node:http")
+  const { extname, resolve, sep } = await import("node:path")
+  const base = resolve(dir)
+  const server = createServer((request, response) => {
+    let file = ""
+    let body = null
+    try {
+      const path = decodeURIComponent(new URL(request.url, "http://localhost").pathname)
+      file = resolve(base, `.${path.endsWith("/") ? `${path}index.html` : path}`)
+      body = file.startsWith(base + sep) ? readFileSync(file) : null
+    } catch {
+      body = null
+    }
+    response.setHeader("Cross-Origin-Opener-Policy", "same-origin")
+    response.setHeader("Cross-Origin-Embedder-Policy", "require-corp")
+    response.setHeader("Cross-Origin-Resource-Policy", "same-origin")
+    if (body === null) {
+      response.writeHead(404, { "Content-Type": "text/plain" }).end("not found\n")
+      return
+    }
+    response.writeHead(200, { "Content-Type": TYPES[extname(file)] ?? "application/octet-stream" }).end(body)
+  })
+  server.listen(port, "127.0.0.1", () => {
+    console.log(`playground/build.mjs: serving http://127.0.0.1:${server.address().port}/`)
+  })
 }
 
 const label = relative(root, dist) || "."
-if (checking) {
+if (serving) {
+  if (!existsSync(join(dist, "index.html"))) {
+    fail(`${label}/ has no page; run node playground/build.mjs`)
+  }
+  await serve(dist)
+} else if (checking) {
   if (!existsSync(dist)) {
     fail(`${relative(root, dist)}/ is missing; run node playground/build.mjs`)
   }
