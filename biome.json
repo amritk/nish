@@ -19,6 +19,7 @@
       "bench/**/*.ts",
       "bench/**/*.mjs",
       "web/**/*.mjs",
+      "playground/*.mjs",
       "scripts/**/*.mjs",
       "scripts/**/*.js",
       ".claude/hooks/*.mjs",

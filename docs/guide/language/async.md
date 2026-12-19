@@ -554,4 +554,6 @@ its output runs on Node's own and resumes in Node's order, as listed above.
 spawned tasks print can differ
 ([Back to TypeScript](../using-nish/to-typescript.md)). A program that waits
 on a socket with `readable` or `writable` cannot be written out that way yet,
-and `nish --emit-ts` refuses it.
+and `nish --emit-ts` refuses it (NL4017); so does one that calls
+`readableWithin`, `writableWithin`, `taskId`, `cancel`, `cancelled` or
+`cancelAfter` (NL4018).

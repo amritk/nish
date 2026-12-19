@@ -50511,6 +50511,80 @@ if (!only || "runtime-parallel".includes(only)) {
 }
 }
 
+// ---- An even split of a grain-capped region (fastest-benchmarks S5, #3442) ---------
+// Where the grain leaves fewer chunks than `NISH_PAR_PIECES` a thread,
+// `nish_parallel_range` rounds the piece count down to a multiple of the threads, so
+// no thread runs one piece more than the rest while they wait at the join:
+// bench/par-nbody's 3072 probes at grain 250 are 13 chunks, cut into 12 pieces on four
+// threads rather than 13. The driver runs an uneven body (element i costs i % 97 steps)
+// over that shape and over 1000 at grain 100 (10 chunks), and exits non-zero unless
+// every element ran once and holds its sequential answer, and the count of pieces run
+// divides by the threads the region used.
+// With the rounding taken out, 13 and 10 pieces on 3 or 4 threads fail the last test.
+if (!only || "runtime-parallel".includes(only)) {
+  if (!has("clang")) {
+    skip("runtime-parallel: clang not installed: the even split of a grain-capped region is not checked")
+  } else {
+    const dir = path.join(buildDir, "runtime_parallel_even")
+    fs.mkdirSync(dir, { recursive: true })
+    const src = path.join(dir, "even.c")
+    fs.writeFileSync(
+      src,
+      `#include <stdint.h>
+#include <stdio.h>
+#include <string.h>
+#include "nish.h"
+#define MAXN 4096
+static uint64_t out[MAXN];
+static int seen[MAXN];
+static int64_t claimed;
+static uint64_t work(int64_t i) {
+  uint64_t x = (uint64_t)i * 2654435761u + 1;
+  for (int64_t k = 0; k < i % 97; k++) x = x * 6364136223846793005u + 1442695040888963407u;
+  return x;
+}
+static void body(int64_t lo, int64_t hi, void *ctx) {
+  (void)ctx;
+  __atomic_fetch_add(&claimed, 1, __ATOMIC_RELAXED);
+  for (int64_t i = lo; i < hi; i++) { out[i] = work(i); __atomic_fetch_add(&seen[i], 1, __ATOMIC_RELAXED); }
+}
+static int region(int64_t len, int64_t grain) {
+  memset(out, 0, sizeof out); memset(seen, 0, sizeof seen); claimed = 0;
+  nish_parallel_range(body, 0, len, grain);
+  for (int64_t i = 0; i < len; i++)
+    if (seen[i] != 1 || out[i] != work(i)) { printf("len %lld: element %lld ran %d times\\n", (long long)len, (long long)i, seen[i]); return 1; }
+  int64_t chunks = len / grain + (len % grain != 0), n = nish_cpu_count();
+  if (n > chunks) n = chunks;
+  printf("len %lld grain %lld: %lld pieces on %lld threads\\n", (long long)len, (long long)grain, (long long)claimed, (long long)n);
+  return n > 1 && claimed % n != 0;
+}
+int main(void) { return region(3072, 250) | region(1000, 100); }
+`
+    )
+    const exe = path.join(dir, "even")
+    const threaded = runtimeObjects(["-DNISH_THREADS=1"])
+    const built =
+      threaded.error === null
+        ? spawnSync(
+            "clang",
+            ["-O2", "-DNISH_THREADS=1", "-pthread", "-Iruntime", src, ...threaded.objects, "-lm", "-o", exe],
+            { cwd: root, encoding: "utf8", timeout: 120_000 }
+          )
+        : { status: 1, stdout: "", stderr: threaded.error }
+    for (const threads of ["3", "4"]) {
+      const r =
+        built.status === 0
+          ? spawnSync(exe, [], { encoding: "utf8", env: envWithThreads(threads), ...NATIVE_RUN_LIMIT })
+          : built
+      check(
+        `runtime-parallel: an uneven body over a grain-capped region runs every piece once, with a piece count that divides by the threads, under NISH_NUM_THREADS=${threads}`,
+        r.status === 0,
+        shown(r)
+      )
+    }
+  }
+}
+
 // ---- Profile-guided builds ----------------------------------------------------------
 // `--pgo-generate` and `--pgo-use <file>` (docs/LANGUAGE.md, "Profile-guided
 // builds") are link flags: build.sh puts -fprofile-generate or -fprofile-use
@@ -63417,6 +63491,233 @@ if (!only || "fb_s2_fib_overflow".includes(only)) {
         loop.stderr.equals(recursion.stderr),
       loop === null ? failed : `--- loop\n${shown(loop)}\n--- --no-elision\n${shown(recursion)}`
     )
+  }
+}
+
+// WP98 S2 (#2784): the playground's build in Node. `playground/pipeline.mjs`
+// takes a program from source to output with nish.wasm, YoWASP's clang and
+// wasm-ld, and web/wasi.mjs, and must print what `nish --profile wasi` builds
+// print under Node's WASI. Three parts:
+//
+// - its clang and wasm-ld flags are the driver's: read from scripts/build.sh's
+//   wasi link line, so a change there that the playground does not follow
+//   fails here by name;
+// - `playground/build.mjs` writes the assets a page downloads, and `--check`
+//   finds them equal to a fresh build;
+// - a fixed sample of the differential corpus and every playground example
+//   run through the pipeline, in one child bounded by its timeout, and each
+//   prints the stdout and exit status the reference build prints. An example
+//   that stops compiling fails here: its row has no output to match.
+//
+// The pipeline runs only where `npm ci --prefix playground` installed YoWASP
+// (CI's shard 1, which runs this section), with clang and a WASI sysroot to
+// build the runtime objects; anywhere else it is a counted skip.
+if (!only || "playground".includes(only)) {
+  const name = "playground"
+  const { COMPILE_FLAGS, LINK_FLAGS, PAGE_FLAGS } = await import(
+    pathToFileURL(path.join(root, "playground", "pipeline.mjs")).href
+  )
+
+  // scripts/build.sh's non-debug wasi link, its continuations joined: the one
+  // line that both compiles a program's IR and links it.
+  const script = fs.readFileSync(path.join(root, "scripts", "build.sh"), "utf8").replace(/\\\n\s*/g, " ")
+  const level = /^wasm_level=\(([^)]*)\)$/m.exec(script)
+  const link = script
+    .split("\n")
+    .map((line) => line.trim())
+    .find((line) => line.startsWith('"$CC" -Wno-override-module --target=wasm32-wasi') && line.includes("--strip-all"))
+  check(
+    `${name}: scripts/build.sh has its wasi link line and its wasm_level`,
+    link !== undefined && level !== null,
+    `link: ${link}\nwasm_level: ${level?.[0]}`
+  )
+  if (link !== undefined && level !== null) {
+    const flags = link
+      .split(/\s+/)
+      .flatMap((word) => (word === '"${wasm_level[@]}"' ? level[1].split(/\s+/) : [word]))
+      .filter((word) => word.startsWith("-") && !word.startsWith("--sysroot") && word !== "-o")
+    const compile = flags.filter((word) => !word.startsWith("-Wl,"))
+    const linked = flags.filter((word) => word.startsWith("-Wl,")).map((word) => word.slice("-Wl,".length))
+    check(
+      `${name}: pipeline.mjs's COMPILE_FLAGS are scripts/build.sh's wasi compile flags`,
+      JSON.stringify(compile) === JSON.stringify(COMPILE_FLAGS),
+      `build.sh: ${compile.join(" ")}\npipeline: ${COMPILE_FLAGS.join(" ")}`
+    )
+    check(
+      `${name}: pipeline.mjs's LINK_FLAGS are scripts/build.sh's wasi -Wl, flags`,
+      JSON.stringify(linked) === JSON.stringify(LINK_FLAGS),
+      `build.sh: ${linked.join(" ")}\npipeline: ${LINK_FLAGS.join(" ")}`
+    )
+  }
+  // The line's optional expansions add nothing to a default wasi build: a
+  // default that grew one would be a flag the playground does not pass.
+  for (const empty of ["tls", "wasm_simd", "wasm_lto"]) {
+    check(
+      `${name}: scripts/build.sh's ${empty} starts empty, as the playground's flags assume`,
+      new RegExp(`^${empty}=\\(\\)$`, "m").test(script)
+    )
+  }
+
+  const bundle = path.join(root, "playground", "node_modules", "@yowasp", "clang", "gen", "bundle.js")
+  if (!HAS_CLANG || WASI_SYSROOT === undefined || !fs.existsSync(bundle)) {
+    skip(
+      `${name}: the pipeline needs clang, a WASI sysroot and YoWASP (npm ci --prefix playground); ` +
+        `this host has clang ${HAS_CLANG}, sysroot ${WASI_SYSROOT ?? "none"}, YoWASP ${fs.existsSync(bundle)}`
+    )
+  } else {
+    const dir = path.join(buildDir, "playground")
+    fs.rmSync(dir, { recursive: true, force: true })
+    fs.mkdirSync(dir, { recursive: true })
+    const dist = path.join(dir, "dist")
+    const env = { ...process.env, WASI_SYSROOT }
+    const builder = path.join(root, "playground", "build.mjs")
+    const built = spawnSync("node", [builder, "--out", dist, "--nish", NISH], {
+      cwd: root,
+      encoding: "utf8",
+      env,
+      timeout: 900000,
+    })
+    check(`${name}: playground/build.mjs writes the assets`, built.status === 0, shown(built))
+    const checked = spawnSync("node", [builder, "--check", "--out", dist, "--nish", NISH], {
+      cwd: root,
+      encoding: "utf8",
+      env,
+      timeout: 900000,
+    })
+    check(`${name}: playground/build.mjs --check finds them equal to a fresh build`, checked.status === 0, shown(checked))
+
+    // The sample: integers, i64, f64 under --number-mode, strings and
+    // Unicode, arrays, argv, exit codes, a division by zero and a program of
+    // several modules. Programs that read files are left out: a page has none.
+    const corpus = path.join(root, "tests", "differential", "corpus")
+    const sample = [
+      "argv_words",
+      "arr_sort_reverse",
+      "bit_fnv1a",
+      "exit_code",
+      "f64_format",
+      "f64_math",
+      "i64_arith",
+      "int_div_zero",
+      "main_return_negative",
+      "modules_basic",
+      "str_methods",
+      "str_unicode",
+    ]
+    const lines = (file) =>
+      fs.existsSync(file)
+        ? fs
+            .readFileSync(file, "utf8")
+            .split(/\s+/)
+            .filter((word) => word !== "")
+        : []
+    const examples = path.join(root, "playground", "examples")
+    const programs = [
+      ...sample.map((program) => {
+        const tree = path.join(corpus, program)
+        const files = fs.existsSync(tree)
+          ? Object.fromEntries(
+              fs
+                .readdirSync(tree)
+                .filter((file) => file.endsWith(".ts"))
+                .map((file) => [file, fs.readFileSync(path.join(tree, file), "utf8")])
+            )
+          : { "main.ts": fs.readFileSync(`${tree}.ts`, "utf8") }
+        return { name: program, files, args: lines(`${tree}.args`), argv: lines(`${tree}.argv`) }
+      }),
+      ...fs
+        .readdirSync(examples)
+        .filter((file) => file.endsWith(".ts"))
+        .sort()
+        .map((file) => ({
+          name: `examples/${file}`,
+          files: { "main.ts": fs.readFileSync(path.join(examples, file), "utf8") },
+          args: [],
+          argv: [],
+        })),
+    ]
+    check(`${name}: playground/examples holds programs to run`, programs.length > sample.length)
+
+    // One child runs every program through the pipeline and prints the
+    // results as JSON; its timeout bounds the whole run.
+    const runner = `
+      import { readFileSync } from "node:fs"
+      import { readFile } from "node:fs/promises"
+      import { join } from "node:path"
+      import { pathToFileURL } from "node:url"
+      const [dist, pipeline, bundle] = process.argv.slice(1)
+      const { createPipeline, PAGE_FLAGS } = await import(pathToFileURL(pipeline).href)
+      const toolchain = await import(pathToFileURL(bundle).href)
+      const asset = async (file) => {
+        try {
+          return new Uint8Array(await readFile(join(dist, file)))
+        } catch {
+          return null
+        }
+      }
+      const compiler = new Uint8Array(await readFile(join(dist, "nish.wasm")))
+      const run = await createPipeline({ compiler, toolchain, asset })
+      const results = []
+      for (const program of JSON.parse(readFileSync(0, "utf8"))) {
+        const r = await run({ files: program.files, flags: [...PAGE_FLAGS, ...program.args], argv: program.argv })
+        const errors = r.diagnostics.filter((d) => d.severity === "error")
+        results.push({ name: program.name, stage: r.stage, status: r.status, stdout: r.stdout, stderr: r.stderr, errors })
+      }
+      process.stdout.write(JSON.stringify(results))
+    `
+    const ran = spawnSync(
+      "node",
+      ["--input-type=module", "-e", runner, dist, path.join(root, "playground", "pipeline.mjs"), bundle],
+      { cwd: root, encoding: "utf8", input: JSON.stringify(programs), maxBuffer: 64 << 20, timeout: 900000 }
+    )
+    let results = []
+    try {
+      results = ran.status === 0 ? JSON.parse(ran.stdout) : []
+    } catch {
+      results = []
+    }
+    check(
+      `${name}: the pipeline runs all ${programs.length} programs within its timeout`,
+      results.length === programs.length,
+      `signal ${ran.signal}\n${shown(ran)}`
+    )
+
+    for (const program of programs) {
+      const got = results.find((result) => result.name === program.name)
+      const own = path.join(dir, program.name.replace(/[/.]/g, "_"))
+      fs.mkdirSync(own, { recursive: true })
+      const entry = fs.existsSync(path.join(corpus, program.name))
+        ? path.join(corpus, program.name, "main.ts")
+        : program.name.startsWith("examples/")
+          ? path.join(root, "playground", program.name)
+          : path.join(corpus, `${program.name}.ts`)
+      // Linked as `main`, so its argv[0] is the pipeline's: the entry's name.
+      const reference = spawnNish(
+        [entry, "--profile", "wasi", ...PAGE_FLAGS, ...program.args, "--link", path.join(own, "main")],
+        { cwd: root, encoding: "utf8", env, maxBuffer: 64 << 20, timeout: 300000 }
+      )
+      const want =
+        reference.status === 0
+          ? spawnSync("node", ["--no-warnings", path.join(root, "examples", "wasi-host.mjs"), "main", ...program.argv], {
+              cwd: own,
+              encoding: "utf8",
+              timeout: 60000,
+            })
+          : null
+      const detail =
+        `reference: ${want === null ? `does not build\n${shown(reference)}` : shown(want)}\n` +
+        `pipeline: ${got === undefined ? "no result" : JSON.stringify(got, null, 1)}`
+      check(
+        `${name}: ${program.name} runs through the pipeline`,
+        got !== undefined && got.stage === "run" && want !== null,
+        detail
+      )
+      check(
+        `${name}: ${program.name} prints what nish --profile wasi's build prints, and exits alike`,
+        got !== undefined && want !== null && got.stdout === want.stdout && got.status === want.status,
+        detail
+      )
+    }
   }
 }
 

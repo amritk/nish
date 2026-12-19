@@ -4315,19 +4315,24 @@ export const main = (): i32 => {
   (`tests/cases/reject_fnarg_mismatch`). The argument must be the name of a
   top-level function, an arrow, or a local that holds a
   [function reference](#function-references) (`tests/cases/fnref_arg`): the
-  call passes an arrow that captures the local by value, so the callee calls
+  call passes the reference as a value, read at the call, so the callee calls
   the function that was passed even if it reassigns where that came from
   (`fnref_arg_reassign`). An arrow passed there may call a reference it
   captures, narrowed first if it is nullable (`fnref_arg_capture`,
-  `fnref_arg_capture_param`). A field or element would be read again at
-  each call the callee makes, where JavaScript reads it once, so it is
-  refused, `ops[next(b)]` and `b.op` alike:
-  `` `ops[next(b)]` is read again at each call `twice` makes, where JavaScript reads it once at the call: read it into a `const` first and pass the `const` ``
-  (NL2759, `reject_fnref_arg_effect`, `reject_fnref_arg_field`,
-  `reject_fnref_arg_element_nullable`). A nullable local is passed once a
-  test has narrowed it:
+  `fnref_arg_capture_param`). A field or element that holds a reference is
+  passed too, read once at its place among the arguments as JavaScript reads
+  it, so `ops[next(b)]` runs `next` once however often the callee calls it,
+  and a store into `b.op` inside the callee, or in a later argument, does not
+  change the function it was given (`tests/cases/fnref_arg_field`,
+  `fnref_arg_element`). A nullable local is passed once a test has narrowed
+  it:
   `` `h` may be `null`, and `apply` calls it: pass it once a test such as `h !== null` has narrowed it ``
-  (NL2760, `tests/wordings/nl2760_fnarg_nullable_reference`). A local that a
+  (NL2760, `tests/wordings/nl2760_fnarg_nullable_reference`). A test narrows
+  a variable, not a field or an element, so a nullable one is read into a
+  `const` and the `const` narrowed:
+  `` `ops[0]` may be `null`, and `apply` calls it: pass it once a test such as `f !== null` has narrowed it, after `const f = ops[0]` ``
+  (NL2760, `reject_fnref_arg_element_nullable`,
+  `tests/wordings/nl2760_fnarg_nullable_field`). A local that a
   later argument of the same call assigns is refused, since the call reads it
   after its arguments where JavaScript reads it before them:
   `` `h` is assigned by a later argument of `apply`, and the call reads it after its arguments where JavaScript reads it before them: read it into a `const` first and pass the `const` ``
@@ -19616,10 +19621,10 @@ messages are exact for the cases cited; other entries quote the checker
 - **a function reference to a function it cannot hold, or used other than
   called, compared, stored or passed**: NL2725, NL2726, NL2727, NL2728,
   NL2729, NL2730, NL2732, NL2733, NL2734, NL2735, NL2736, NL2737, NL2739,
-  NL2758, NL2759, NL2760, NL2761 and NL2762 (`reject_fnref_generic`, `_async`, `_ffi`,
+  NL2758, NL2760, NL2761 and NL2762 (`reject_fnref_generic`, `_async`, `_ffi`,
   `_rest`, `_zero_fill`, `_host`, `_host_field`, `_no_strict`, `_escape_join`,
   `_escape_join_transitive`, `_print`, `_json`, `_map_key`, `_nullable_call`,
-  `_arg_effect`, `_arg_field`, `_arg_element_nullable`, `_result`, `_result_generic`, `reject_fnarg_alias`,
+  `_arg_element_nullable`, `_result`, `_result_generic`, `reject_fnarg_alias`,
   `reject_fnarg_ref_assigned_later`, `reject_mutex_guard_helper_*`; [Function references](#function-references))
 - **a function argument that is not a function's name, an arrow or a local
   holding a reference, or does not match**:

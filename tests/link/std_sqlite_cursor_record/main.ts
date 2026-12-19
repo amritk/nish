@@ -60,6 +60,10 @@ const floatsAgree = (q: Statement, rowid: i64, row: RowRecord): boolean => {
 const reopen = (db: Database, t: Cursor, ts: Cursor): boolean =>
   db.beginRead().isOk() && db.reopenCursor(t, "t", "id,n,r,s,b,z,late").isOk() && db.reopenCursor(ts, "ts", "s DESC,rowid").isOk();
 
+/** `reopen`, through `reopenCursorCode`. */
+const reopenCode = (db: Database, t: Cursor, ts: Cursor): boolean =>
+  db.beginRead().isOk() && db.reopenCursorCode(t, "t", "id,n,r,s,b,z,late").isOk() && db.reopenCursorCode(ts, "ts", "s DESC,rowid").isOk();
+
 export const main = (): i32 => {
   const t = new Suite("std_sqlite_cursor_record");
   const db = openDatabase(":memory:", OPEN_READWRITE | OPEN_CREATE).expect("open");
@@ -176,7 +180,9 @@ export const main = (): i32 => {
   t.ok("endRead", db.endRead().isOk());
 
   // reopenCursor: two Cursor objects across 200 read transactions, each
-  // reading what a new cursor would.
+  // reading what a new cursor would. A reopen leaves only its 16-byte `Ok()`
+  // in the arena (the adapter's handle travels as a bare `i32`), and
+  // `reopenCursorCode` leaves nothing.
   const tc = db.openCursor("sqlite_schema", "type,name,tbl_name,rootpage,sql");
   t.ok("a cursor outside a read is refused", tc.isErr() && tc.error.code === SQLITE_MISUSE);
   t.ok("beginRead", db.beginRead().isOk());
@@ -185,21 +191,64 @@ export const main = (): i32 => {
   t.ok("endRead", db.endRead().isOk());
   let passes = 0;
   let sum: i64 = 0;
+  const before: i64 = Arena.used();
   for (let p = 0; p < 200; p++) {
     if (!reopen(db, a, b)) break;
     if (a.seekRowid(toI64(p + 1)).expect("seek")) sum = sum + a.rowid();
     if (b.first().expect("first")) passes = passes + 1;
     if (db.endRead().isErr()) break;
   }
+  const reopenGrew: i64 = Arena.used() - before;
   t.eqI32("200 passes reopen both and read", passes, 200);
   t.eqI64("  each seek finds its row", sum, toI64(200 * 201 / 2));
+  t.eqI64("  and the arena grows by one 16-byte Ok a reopen", reopenGrew, toI64(200 * 2 * 16));
+  // Each pass also chooses `a`'s columns again, which a reopen forgets, and
+  // reads them: `selectRow` refills the buffer it already has. The first
+  // choice grows that buffer once, before the measured passes.
+  const cols: i32[] = [0, 1];
+  t.ok("selectRow chooses `a`'s columns", a.selectRow(cols).isOk());
+  const ints: i64[] = [0, 0];
+  const spans: i32[] = [0, 0, 0, 0, 0, 0];
+  const text: u8[] = new Array<u8>(64);
+  let codePasses = 0;
+  let idSum: i64 = 0;
+  const codeBefore: i64 = Arena.used();
+  for (let p = 0; p < 200; p++) {
+    if (!reopenCode(db, a, b)) break;
+    if (a.seekRowid(toI64(p + 1)).expect("seek") && b.first().expect("first")) codePasses = codePasses + 1;
+    if (a.selectRow(cols).isOk() && a.readRow(ints, spans, text).isOk()) idSum = idSum + ints[0];
+    if (db.endRead().isErr()) break;
+  }
+  const codeGrew: i64 = Arena.used() - codeBefore;
+  t.eqI32("200 passes of reopenCursorCode reopen both and read", codePasses, 200);
+  t.eqI64("  and selectRow and readRow read each row's id", idSum, toI64(200 * 201 / 2));
+  t.eqI64("  and the arena does not grow", codeGrew, toI64(0));
   t.ok("reopen while the cursor is still open", db.beginRead().isOk() && db.reopenCursor(a, "t", "id,n,r,s,b,z,late").isOk());
   t.ok("  closes the old one and reads", db.reopenCursor(a, "t", "id,n,r,s,b,z,late").isOk() && a.first().expect("first"));
   const bad = db.reopenCursor(a, "t", "id,n");
   t.ok("reopen with other columns is SCHEMA", bad.isErr() && bad.error.code === SQLITE_SCHEMA);
+  t.eqStr(
+    "  and says why, as openCursor does",
+    bad.isErr() ? bad.error.message : "",
+    'no table or index t with columns "id,n" that a cursor reads'
+  );
+  const missing = db.reopenCursor(a, "nope", "id");
+  t.ok("reopen of a missing table is SCHEMA", missing.isErr() && missing.error.code === SQLITE_SCHEMA);
+  t.eqStr(
+    "  and names it",
+    missing.isErr() ? missing.error.message : "",
+    'no table or index nope with columns "id" that a cursor reads'
+  );
   const gone = a.first();
   t.ok("  and leaves the cursor closed", gone.isErr() && gone.error === SQLITE_MISUSE);
   t.ok("  which reopens", db.reopenCursor(a, "t", "id,n,r,s,b,z,late").isOk() && a.first().expect("first"));
+  const badCode = db.reopenCursorCode(a, "t", "id,n");
+  t.ok("reopenCursorCode with other columns is SCHEMA", badCode.isErr() && badCode.error === SQLITE_SCHEMA);
+  const nul = db.reopenCursorCode(a, "t\u0000", "id,n,r,s,b,z,late");
+  t.ok("  and with a NUL byte MISUSE", nul.isErr() && nul.error === SQLITE_MISUSE);
+  const goneCode = a.first();
+  t.ok("  leaving the cursor closed", goneCode.isErr() && goneCode.error === SQLITE_MISUSE);
+  t.ok("  which reopens", db.reopenCursorCode(a, "t", "id,n,r,s,b,z,late").isOk() && a.first().expect("first"));
   t.ok("endRead", db.endRead().isOk());
   t.ok("finalize", reals.finalize().isOk());
   t.ok("close the database", db.close().isOk());

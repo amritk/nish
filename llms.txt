@@ -3,8 +3,9 @@
 > Nish is an ahead-of-time compiler from a strictly static subset of TypeScript
 > to LLVM IR. Every Nish program is legal TypeScript syntax and type-checks
 > under `tsc --strict`, but the subset is far smaller than TypeScript: no `any`,
-> no `throw`, no function values (a callback is an arrow written at the call,
-> which may read the caller's `const` locals and parameters), no inheritance, no truthiness,
+> no `throw`, no closures (a function value names a capture-free function and
+> carries no environment; a callback is an arrow written at the call, which
+> may read the caller's `const` locals and parameters), no inheritance, no truthiness,
 > and no implicit conversion of any kind. Generics are monomorphised: each
 > instantiation is its own function or struct. `async` functions and `await`
 > compile to frames sized when the program is linked, but a promise is never a

@@ -1,0 +1,1 @@
+`b.op` may be `null`, and `apply` calls it: pass it once a test such as `f !== null` has narrowed it, after `const f = b.op`
