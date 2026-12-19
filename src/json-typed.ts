@@ -47,7 +47,15 @@ import { parseIntegerLiteral } from "./constants"
 import { JSON_CONSTRAINTS_SPECIFIER } from "./std-modules"
 import { regexCompile } from "nish/regex"
 import { jsonFormatId } from "nish/json-format"
-import { FLAG_COMPUTED, FLAG_DEFINITE, FLAG_OPTIONAL, FLAG_READONLY, FLAG_STATIC, Node, NodeKind } from "./nodes"
+import {
+  FLAG_COMPUTED,
+  FLAG_DEFINITE,
+  FLAG_OPTIONAL,
+  FLAG_READONLY,
+  FLAG_STATIC,
+  Node,
+  NodeKind,
+} from "./nodes"
 import { T_BOOL, T_F64, T_I32, T_I64, T_STRING, T_U32, T_U64, TypeTable } from "./types"
 
 /** A value that is one scalar: an integer, an `f64`, a `boolean` or a `string`. */
@@ -1578,7 +1586,11 @@ const jsonCheckName = (keyword: i32, holds: i32, scalar: i32): string => {
   if (keyword === JSON_KEYWORD_MIN_LENGTH || keyword === JSON_KEYWORD_MAX_LENGTH) {
     return "jsonCheckLength"
   }
-  if (keyword >= JSON_KEYWORD_MIN_ITEMS && keyword <= JSON_KEYWORD_MAX_PROPERTIES && keyword !== JSON_KEYWORD_UNIQUE_ITEMS) {
+  if (
+    keyword >= JSON_KEYWORD_MIN_ITEMS &&
+    keyword <= JSON_KEYWORD_MAX_PROPERTIES &&
+    keyword !== JSON_KEYWORD_UNIQUE_ITEMS
+  ) {
     return "jsonCheckCount"
   }
   if (keyword === JSON_KEYWORD_PATTERN) {

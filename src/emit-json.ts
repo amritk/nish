@@ -1339,17 +1339,11 @@ const emitJsonDecodeField = (emitter: Emitter, part: JsonPart, f: JsonField, pla
         )
       }
     } else if (kw === JSON_KEYWORD_PATTERN) {
-      jsonCallCheck(emitter, part, c, [
-        `i8* ${value}`,
-        `i8* ${emitter.stringConstant(c.text)}`,
-      ])
+      jsonCallCheck(emitter, part, c, [`i8* ${value}`, `i8* ${emitter.stringConstant(c.text)}`])
     } else if (kw === JSON_KEYWORD_FORMAT) {
       jsonCallCheck(emitter, part, c, [`i8* ${value}`, `i32 ${c.value}`])
     } else if (kw === JSON_KEYWORD_UNIQUE_ITEMS) {
-      jsonCallCheck(emitter, part, c, [
-        `${ty} ${value}`,
-        `i32 ${at}`,
-      ])
+      jsonCallCheck(emitter, part, c, [`${ty} ${value}`, `i32 ${at}`])
     } else if (kw === JSON_KEYWORD_ENUM || kw === JSON_KEYWORD_CONST) {
       if (type === T_STRING) {
         emitJsonCheckStringIn(emitter, part, value, c)
@@ -1358,9 +1352,7 @@ const emitJsonDecodeField = (emitter: Emitter, part: JsonPart, f: JsonField, pla
       }
     } else if (kw === JSON_KEYWORD_MULTIPLE_OF && (f.kind === JSON_FIELD_CLASS || type === T_F64)) {
       // A `JsonNumber` or an `f64`: divided exactly on the decimal text.
-      jsonCallCheck(emitter, part, c, [
-        `i8* ${emitter.stringConstant(c.text)}`,
-      ])
+      jsonCallCheck(emitter, part, c, [`i8* ${emitter.stringConstant(c.text)}`])
     } else if (f.kind === JSON_FIELD_CLASS) {
       // A `JsonNumber`: compared exactly on its text.
       jsonCallCheck(emitter, part, c, [

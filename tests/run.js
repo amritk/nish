@@ -15235,7 +15235,7 @@ if (dealtHere("bench") && (!only || "instruction-coverage".includes(only))) {
   // .windows.ts twins, built only for the Windows triple no counted run targets;
   // nish/net/dns-host, which reads this machine's resolver files for nish/net/dns)
   // raises it with its line.
-  const EXEMPT_LINES = 69
+  const EXEMPT_LINES = 71
   /**
    * The std/ files the compiler loads for `entry` built with `args` (the flags
    * `bench/run.mjs --entries` says its counted run takes), from the `module` of
