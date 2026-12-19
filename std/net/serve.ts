@@ -60,14 +60,14 @@
  * tasks wrote and takes what the connections queued until neither moves, so
  * a `handle` that answers without waiting serves a whole burst in one turn.
  * The loop holds each answer's send while the next request on its
- * connection is queued and the output has room, and sends it once the burst
+ * connection is queued and the output has room, and sends it after the burst
  * is answered: one write per connection per turn, and no wake byte for a
  * task that answers while the loop runs. A task that answers without waiting
  * is answered as soon as it is spawned, and its connection's next request
  * goes to the queue's front, so one connection's burst is served through
- * and sent before the next one's starts: the output buffer goes back to the
- * pool for the next connection to take, and the loop holds one buffer, not
- * one per connection, however many it serves.
+ * before the next one's starts. Answered bursts are sent together once 32
+ * connections owe one, so at most that many answered buffers wait to be
+ * sent, not one per connection, however many the loop serves.
  *
  * **Every cap answers.** `ServeLimits` bounds the connections, the requests
  * in flight (503 past it), a request's header section (431) and body (413),
@@ -1452,9 +1452,9 @@ class ServeConns {
       this.roomy(conn) &&
       e.state !== SERVE_PARKED
     ) {
-      // A request of the burst is queued, so the send waits for the turn's
-      // end, to go out with the answers after it; a connection whose burst
-      // is answered (idle) or that waits for room (parked) sends now.
+      // The send waits to go out with the answers after it: the rest of the
+      // burst, or other connections' answered bursts until `flushFull` sends
+      // a full batch. A connection that waits for room (parked) sends now.
       const owing: boolean[] = this.owing
       const owed: i32[] = this.owed
       const at: i32 = this.owedCount
