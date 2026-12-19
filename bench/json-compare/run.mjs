@@ -79,18 +79,29 @@
 // of rounds), so a slow stretch of a shared machine falls on all of them, and
 // each case runs a multiple of twice its implementations so that every one
 // runs in every position equally often. Nish runs as two byte-identical
-// binaries, the copy halfway down the list, and the gap between their minimums is the noise band (CLAUDE.md,
-// `Measured:`): a ratio within it is marked as no difference. Each program
+// binaries, the copy halfway down the list, and the gap between their medians
+// is the A-vs-A band (CLAUDE.md, `Measured:`): each column gets a verdict on
+// medians, faster or slower past the band and level inside it. Each program
 // times its own loop with a monotonic clock, so start-up and reading the file
 // are not in the figure.
+//
+// --gate exits 1 when a case leaves Nish slower than a gate column past its
+// band (simdjson-full, serde, serde-native and go; the partial-scan simdjson
+// row is shown but does not gate), unless docs/perf-gaps.md marks the case
+// escalated (`escalated: \`json typed, citm_catalog.json\``), which then
+// fails only when slower than --base's build of the same program. --base
+// <compiler> (a path or a version, as tests/self/seed.js resolves it) adds that
+// build as one more side. Neither writes docs/BENCHMARKS.md.
 import { spawnSync } from "node:child_process"
 import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
 
+import { resolveSeed } from "../../tests/self/seed.js"
 import { compileArgv, compilerFrom } from "../compiler.mjs"
+import { copyBand, escalatedRows, gateRow, medianOf, timeSpread, verdictsOf } from "../par-reading.mjs"
 import { CACHE, fetchAll } from "./fetch.mjs"
-import { canonical, DEFAULT_ROUNDS, roundOrder, roundsFor } from "./rounds.mjs"
+import { canonical, DEFAULT_ROUNDS, GATE_COLUMNS, roundOrder, roundsFor } from "./rounds.mjs"
 
 const here = import.meta.dirname
 const root = path.resolve(here, "..", "..")
@@ -102,7 +113,7 @@ const fail = (msg) => {
   process.exit(2)
 }
 
-const opts = { rounds: DEFAULT_ROUNDS, mb: 128, only: null, record: false }
+const opts = { rounds: DEFAULT_ROUNDS, mb: 128, only: null, record: false, gate: false, base: null }
 for (let i = 0; i < nishc.rest.length; i++) {
   const arg = nishc.rest[i]
   if (arg === "--rounds") {
@@ -113,12 +124,19 @@ for (let i = 0; i < nishc.rest.length; i++) {
     opts.only = String(nishc.rest[++i]).split(",")
   } else if (arg === "--record") {
     opts.record = true
+  } else if (arg === "--gate") {
+    opts.gate = true
+  } else if (arg === "--base") {
+    opts.base = String(nishc.rest[++i])
   } else {
     fail(`unknown option ${arg}`)
   }
 }
 if (!(Number.isInteger(opts.rounds) && opts.rounds >= 1 && opts.mb > 0)) {
   fail("--rounds needs a positive integer and --mb a positive number")
+}
+if (opts.record && (opts.gate || opts.base !== null)) {
+  fail("--gate and --base never write docs/BENCHMARKS.md: drop --record")
 }
 
 /**
@@ -205,12 +223,61 @@ const serdeJsonVersion = () => {
   return /name = "serde_json"\nversion = "([^"]+)"/.exec(lock)?.[1] ?? "?"
 }
 
+/** Nish's program built by `compiler` into build/json-compare/<dir>/main. */
+const buildNish = (compiler, dir) => {
+  const exe = path.join(outDir, dir, "main")
+  build(
+    `Nish (${dir})`,
+    compiler.cmd,
+    compileArgv(compiler, [
+      path.join(here, "main.ts"),
+      "-o",
+      `${path.dirname(exe)}${path.sep}`,
+      "--link",
+      exe,
+      "--profile",
+      "speed",
+    ])
+  )
+  return exe
+}
+
+/** simdjson's program, built once for both of its sides. */
+let simdjsonExe = null
+const simdjson = () => {
+  simdjsonExe ??= native("simdjson", "cxx", ["-std=c++17"], path.join(CACHE, "simdjson"), [
+    path.join(CACHE, "simdjson", "simdjson.cpp"),
+  ])()
+  return simdjsonExe
+}
+
+/**
+ * serde_json's program, built into `target` under build/json-compare/serde
+ * with `env` added to cargo's. Cargo reads only Cargo.toml and Cargo.lock,
+ * names the repository's kebab-case rule refuses, so the sources are copied
+ * there under those names.
+ */
+const serde = (target, env) => {
+  const dir = path.join(outDir, "serde")
+  fs.mkdirSync(dir, { recursive: true })
+  fs.copyFileSync(path.join(here, "serde", "cargo.toml"), path.join(dir, "Cargo.toml"))
+  fs.copyFileSync(path.join(here, "serde", "cargo.lock"), path.join(dir, "Cargo.lock"))
+  fs.copyFileSync(path.join(here, "serde", "main.rs"), path.join(dir, "main.rs"))
+  const args = ["build", "--release", "--locked", "--quiet", "--target-dir", target]
+  const r = spawnSync("cargo", args, { cwd: dir, encoding: "utf8", env: { ...process.env, ...env } })
+  if (r.error !== undefined || r.status !== 0) {
+    fail(`building serde_json (${target}) failed (exit ${r.status})\n${r.error?.message ?? ""}${r.stderr}`)
+  }
+  return path.join(dir, target, "release", "serde-bench")
+}
+
 /**
  * Every implementation: its name for --only, its label in the tables (and a
  * label per workload where that workload uses another API), the workloads it
  * has a program for, the toolchain it needs, the cached sources it needs
  * (fetch.mjs's directories), and `build`, which answers the program's path.
- * Nish's entry also runs as a byte-identical copy, the noise band.
+ * Nish's entry also runs as a byte-identical copy, the noise band. `arg`
+ * names the workload a program is run with where it is not the case's.
  */
 const IMPLS = [
   {
@@ -220,37 +287,30 @@ const IMPLS = [
     workloads: Object.keys(WORKLOADS),
     tool: "nish",
     sources: [],
-    build: () => {
-      const exe = path.join(outDir, "nish", "main")
-      build(
-        "Nish",
-        nishc.cmd,
-        compileArgv(nishc, [
-          path.join(here, "main.ts"),
-          "-o",
-          `${path.dirname(exe)}${path.sep}`,
-          "--link",
-          exe,
-          "--profile",
-          "speed",
-        ])
-      )
-      return exe
-    },
+    build: () => buildNish(nishc, "nish"),
   },
   {
     name: "simdjson",
     label: "simdjson 4.4.2 (On-Demand)",
     labels: {
-      typed: "simdjson 4.4.2 (On-Demand; reads only `performances`, MB/s over the whole document)",
+      typed:
+        "simdjson 4.4.2 (On-Demand; partial scan: reads only `performances`, MB/s over the whole document)",
       serialize: "simdjson 4.4.2 (builder::string_builder, written by hand field by field)",
     },
     workloads: ["tokenize", "typed", "serialize"],
     tool: "cxx",
     sources: ["simdjson"],
-    build: native("simdjson", "cxx", ["-std=c++17"], path.join(CACHE, "simdjson"), [
-      path.join(CACHE, "simdjson", "simdjson.cpp"),
-    ]),
+    build: () => simdjson(),
+  },
+  {
+    name: "simdjson-full",
+    label: "simdjson 4.4.2 (On-Demand, full: `performances` read, every other member skipped to the end)",
+    workloads: ["typed"],
+    // The same program as simdjson's, run on its whole-document workload.
+    arg: { typed: "typed-full" },
+    tool: "cxx",
+    sources: ["simdjson"],
+    build: () => simdjson(),
   },
   {
     name: "yyjson",
@@ -274,16 +334,16 @@ const IMPLS = [
     workloads: ["tokenize", "typed", "serialize"],
     tool: "cargo",
     sources: [],
-    build: () => {
-      // Cargo reads only Cargo.toml and Cargo.lock, names the repository's kebab-case rule refuses.
-      const dir = path.join(outDir, "serde")
-      fs.mkdirSync(dir, { recursive: true })
-      fs.copyFileSync(path.join(here, "serde", "cargo.toml"), path.join(dir, "Cargo.toml"))
-      fs.copyFileSync(path.join(here, "serde", "cargo.lock"), path.join(dir, "Cargo.lock"))
-      fs.copyFileSync(path.join(here, "serde", "main.rs"), path.join(dir, "main.rs"))
-      build("serde_json", "cargo", ["build", "--release", "--locked", "--quiet"], dir)
-      return path.join(dir, "target", "release", "serde-bench")
-    },
+    build: () => serde("target", {}),
+  },
+  {
+    name: "serde-native",
+    label: `serde_json ${serdeJsonVersion()} native (\`-C target-cpu=native\`)`,
+    workloads: ["tokenize", "typed", "serialize"],
+    tool: "cargo",
+    sources: [],
+    // Its own target directory, so neither build's flags evict the other's.
+    build: () => serde("target-native", { RUSTFLAGS: "-C target-cpu=native" }),
   },
   {
     name: "go",
@@ -298,6 +358,12 @@ const IMPLS = [
     },
   },
 ]
+
+for (const name of GATE_COLUMNS) {
+  if (!IMPLS.some((i) => i.name === name)) {
+    fail(`rounds.mjs's gate column ${name} names no implementation`)
+  }
+}
 
 /** The noise band's binary: a byte-for-byte copy of Nish's, run as one more implementation. */
 const copyOf = (nish) => {
@@ -382,6 +448,24 @@ const main = () => {
     process.stderr.write(`building ${impl.label}\n`)
     built.push({ ...impl, exe: impl.build() })
   }
+  if (opts.base !== null) {
+    const base = resolveSeed(opts.base)
+    if (base.error !== undefined) {
+      fail(`--base: ${base.error}`)
+    }
+    const nish = built.find((i) => i.name === "nish")
+    if (nish === undefined) {
+      fail("--base compares Nish's build: keep nish in --only")
+    }
+    process.stderr.write(`building Nish with --base ${opts.base}\n`)
+    built.push({
+      ...nish,
+      name: "base",
+      label: `Nish built by --base ${opts.base}`,
+      labels: {},
+      exe: buildNish(base, "nish-base"),
+    })
+  }
   const ready = withCopy(built)
 
   const cases = CASES.map((c) => {
@@ -415,7 +499,9 @@ const main = () => {
     process.stderr.write(`round ${round + 1} of ${rounds}\n`)
     for (const c of cases.filter((x) => round < x.rounds)) {
       for (const impl of roundOrder(c.impls, round)) {
-        c.runs.get(impl.name).push(runOnce(impl.exe, [c.workload, c.file, c.iterations, c.at]))
+        c.runs
+          .get(impl.name)
+          .push(runOnce(impl.exe, [impl.arg?.[c.workload] ?? c.workload, c.file, c.iterations, c.at]))
       }
     }
   }
@@ -442,15 +528,28 @@ const main = () => {
   if (disagreed) {
     process.exitCode = 1
   }
+  if (opts.gate) {
+    const failed = cases.filter((c) => !c.gate.pass)
+    for (const c of failed) {
+      process.stderr.write(`gate: ${caseRow(c)}: ${c.gate.why}\n`)
+    }
+    if (failed.length > 0) {
+      process.exitCode = 1
+    }
+  }
+}
+
+/** A case's row name in docs/perf-gaps.md: `json <workload>, <corpus>`. */
+const caseRow = (c) => `json ${c.workload}, ${c.corpus}`
+
+/** The rows docs/perf-gaps.md marks escalated, none when the file is missing. */
+const escalated = () => {
+  const file = path.join(root, "docs", "perf-gaps.md")
+  return fs.existsSync(file) ? escalatedRows(fs.readFileSync(file, "utf8")) : new Set()
 }
 
 // ---- Reporting ------------------------------------------------------------------------
 
-const median = (xs) => {
-  const s = [...xs].sort((a, b) => a - b)
-  const mid = Math.floor(s.length / 2)
-  return s.length % 2 === 1 ? s[mid] : (s[mid - 1] + s[mid]) / 2
-}
 const fmt = (x) => Math.round(x).toLocaleString("en-US")
 const pct = (x) => `${(x * 100).toFixed(1)}%`
 
@@ -488,6 +587,8 @@ const command = () =>
     `--mb ${opts.mb}`,
     ...(opts.only === null ? [] : [`--only ${opts.only.join(",")}`]),
     ...(opts.record ? ["--record"] : []),
+    ...(opts.gate ? ["--gate"] : []),
+    ...(opts.base === null ? [] : [`--base ${opts.base}`]),
   ].join(" ")
 
 const tables = (cases, skipped) => {
@@ -513,16 +614,32 @@ const tables = (cases, skipped) => {
     `| OS | ${os.type().toLowerCase()} ${os.release()} (${os.arch()}) |`,
     `| Toolchains | ${toolchains.join("; ")} |`,
     `| Command | \`npm run build && ${command()}\` |`,
-    `| Runs | interleaved rounds, at least ${opts.rounds} and for each case the next multiple of twice its implementations (the round count is in each heading), ${opts.mb} MB of input per run; ns per document, min and median over the rounds |`,
+    `| Runs | interleaved rounds, at least ${opts.rounds} and for each case the next multiple of twice its implementations (the round count is in each heading), ${opts.mb} MB of input per run; ns per document, median and spread ((max - min) / median) over the rounds; verdicts on medians against the A-vs-A band |`,
   ]
   if (skipped.length > 0) {
     lines.push(`| Skipped | ${skipped.join(", ")}: toolchain missing |`)
   }
+  const held = escalated()
   for (const c of cases) {
     const per = (name) => (c.runs.get(name) ?? []).map((r) => r.ns / c.iterations)
-    const nishMin = Math.min(...per("nish"))
+    const samples = new Map(c.impls.map((impl) => [impl.name, per(impl.name)]))
     const copy = per("nish-copy")
-    const band = copy.length > 0 ? Math.abs(nishMin - Math.min(...copy)) / Math.min(...copy) : Number.NaN
+    const band = copy.length > 0 ? copyBand([[per("nish"), copy]]) : Number.NaN
+    const columns = c.impls
+      .filter((impl) => !["nish", "nish-copy", "base"].includes(impl.name))
+      .map((impl) => ({
+        id: impl.name,
+        label: impl.labels?.[c.workload] ?? impl.label,
+        gate: GATE_COLUMNS.includes(impl.name),
+      }))
+    const verdicts = Number.isFinite(band) && samples.has("nish") ? verdictsOf(samples, columns, band) : []
+    const base =
+      Number.isFinite(band) && samples.has("base")
+        ? verdictsOf(samples, [{ id: "base", label: "--base", gate: true }], band)[0]
+        : null
+    c.gate = Number.isFinite(band)
+      ? gateRow({ verdicts, base, escalated: held.has(caseRow(c)) })
+      : { pass: false, why: "no A-vs-A band: run with nish in --only" }
     const what = `${fmt(c.bytes)} bytes${WORKLOADS[c.workload].written ? " written" : ""}`
     lines.push(
       "",
@@ -532,29 +649,32 @@ const tables = (cases, skipped) => {
         ? `Checksum \`${[...c.runs.values()][0][0].checksum}\`, the same from every implementation.`
         : `**Checksums disagree**: ${c.disagreement}.`,
       "",
-      "| Implementation | ns/doc min | ns/doc median | MB/s (min) | Nish min / its min |",
-      "| --- | ---: | ---: | ---: | ---: |"
+      "| Implementation | ns/doc median | spread | MB/s (median) | Nish median / its median | verdict |",
+      "| --- | ---: | ---: | ---: | ---: | --- |"
     )
     for (const impl of c.impls) {
       const xs = per(impl.name)
-      const min = Math.min(...xs)
-      const ratio = nishMin / min
-      let cell = "-"
+      const med = medianOf(xs)
+      const v = [...verdicts, ...(base === null ? [] : [base])].find((x) => x.id === impl.name)
+      let ratio = "-"
+      let verdict = "-"
       if (impl.name === "nish") {
-        cell = "1.00x"
+        ratio = "1.00x"
       } else if (impl.name === "nish-copy") {
-        cell = `${ratio.toFixed(2)}x, the noise band`
-      } else if (Number.isFinite(ratio)) {
-        cell = Math.abs(ratio - 1) <= band ? `${ratio.toFixed(2)}x, within noise` : `${ratio.toFixed(2)}x`
+        ratio = `${(medianOf(per("nish")) / med).toFixed(2)}x`
+        verdict = "the A-vs-A band"
+      } else if (v !== undefined) {
+        ratio = `${v.ratio.toFixed(2)}x`
+        verdict = v.gate ? v.verdict : `${v.verdict} (not a gate column)`
       }
       lines.push(
-        `| ${impl.labels?.[c.workload] ?? impl.label} | ${fmt(min)} | ${fmt(median(xs))} | ${((c.bytes / min) * 1000).toFixed(0)} | ${cell} |`
+        `| ${impl.labels?.[c.workload] ?? impl.label} | ${fmt(med)} | ${pct(timeSpread(xs))} | ${((c.bytes / med) * 1000).toFixed(0)} | ${ratio} | ${verdict} |`
       )
     }
     if (Number.isFinite(band)) {
       lines.push(
         "",
-        `Noise band, Nish against its byte-identical copy: ${pct(band)} on the minimums (${pct(Math.abs(median(per("nish")) - median(copy)) / median(copy))} on the medians). A ratio within it is no difference.`
+        `A-vs-A band, Nish against its byte-identical copy: ±${pct(band)} on the medians. A ratio above 1 is Nish slower; inside the band is level. Gate (\`${caseRow(c)}\`): ${c.gate.pass ? "pass" : "fail"}, ${c.gate.why}.`
       )
     }
   }
@@ -570,14 +690,14 @@ const preamble = () => [
   "",
   "Written by `node bench/json-compare/run.mjs --record`, not by `bench/run.mjs`, which carries this section over when it rewrites the file. The run is its own, so the host below may not be the one in the table at the head of this file. The workloads, the checksums and the measurement rules are in [that script's header](https://github.com/amritk/nish/blob/main/bench/json-compare/run.mjs), and the Nish program is [main.ts](https://github.com/amritk/nish/blob/main/bench/json-compare/main.ts).",
   "",
-  "The ratio column divides the Nish minimum by that implementation's minimum, as the tables above do: above 1.00x it is faster than Nish. A ratio within the noise band, the gap between Nish and a byte-identical copy of its binary, is marked as no difference.",
+  "The ratio column divides the Nish median by that implementation's median: above 1.00x it is faster than Nish. The verdict reads the ratio against the A-vs-A band, the gap between the medians of Nish and a byte-identical copy of its binary: faster or slower past it, level inside it.",
   "",
-  `Builds: Nish \`--link --profile speed\`; C \`${tools.cc.cmd} -O3 -DNDEBUG\` and C++ \`${tools.cxx.cmd} -O3 -DNDEBUG\`; serde_json cargo \`--release\` with LTO and one codegen unit; Go \`go build\`.`,
+  `Builds: Nish \`--link --profile speed\`; C \`${tools.cc.cmd} -O3 -DNDEBUG\` and C++ \`${tools.cxx.cmd} -O3 -DNDEBUG\`; serde_json cargo \`--release\` with LTO and one codegen unit, and again with \`RUSTFLAGS="-C target-cpu=native"\` (Nish's \`--profile speed\` sets no \`-march\`); Go \`go build\`.`,
   "",
   "What differs between the rows:",
   "",
   "- **Tokenize** is each library's own way of visiting every value. Nish's tokenizer copies every key and string out with `stringInto`; yyjson builds a whole tree, reading a copy of the input rather than in place; RapidJSON's Reader (SAX) calls back per value; serde_json drives a Visitor; Go's `Decoder.Token` makes an `interface{}` per token. simdjson On-Demand materialises every value as it is visited. What must agree: in the timed loop, each token's kind and each key's and string's length and last byte, folded, and the sum of the numbers as a double; in an untimed pass over the last iteration's input, every byte of every key and string.",
-  "- **Typed decode** has no yyjson or RapidJSON row: neither has a typed layer. Every row decodes into a fresh value each iteration. simdjson On-Demand reads `performances` and nothing after it, while serde_json, Go and Nish scan the whole document, so simdjson's MB/s divides the whole document's bytes by a time that did not read all of them. The extra Nish row decodes into one value reused across iterations, which nish/json-typed supports and the others' APIs do not. What must agree: every decoded field of every performance, each string byte by byte, folded each iteration.",
+  "- **Typed decode** has no yyjson or RapidJSON row: neither has a typed layer. Every row decodes into a fresh value each iteration. simdjson On-Demand reads `performances` and nothing after it, while serde_json, Go and Nish scan the whole document, so simdjson's MB/s divides the whole document's bytes by a time that did not read all of them. Its full row reads `performances` the same way and skips every other top-level member to the end of the document, the work the other rows do; the partial-scan row is shown and is not a gate column. The extra Nish row decodes into one value reused across iterations, which nish/json-typed supports and the others' APIs do not. What must agree: every decoded field of every performance, each string byte by byte, folded each iteration.",
   "- **Serialize** times the writing alone, from the same decoded values. Nish (`jsonEncode`) and serde_json (derive) write from the type, Go by reflection (its encoder's trailing newline is trimmed), and simdjson's row is builder calls written by hand, field by field, since simdjson has no type-driven writer without C++26 reflection. What must agree is a 64-bit `h * 31 + v` fold of every byte of every iteration's output, and the last output's length.",
   "",
 ]

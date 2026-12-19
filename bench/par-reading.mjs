@@ -217,7 +217,7 @@ export const gateRow = ({ verdicts, base = null, escalated = false, noRegress = 
  * The columns of the cross-language table of the data-parallel kernels, in
  * order; a twin that did not build is left out. The native columns are the
  * same Rust sources built with `-C target-cpu=native`, which Nish's speed
- * profile matches on the machine it runs on.
+ * profile has no counterpart of: it sets no `-march`.
  */
 export const TWIN_COLUMNS = [
   ["nish", "Nish"],

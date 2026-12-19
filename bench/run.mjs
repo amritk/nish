@@ -23,6 +23,21 @@
 //     --out <file>      where to write the report (default docs/BENCHMARKS.md);
 //                       a run of the data-parallel kernels alone (--only par)
 //                       rewrites only their two tables and keeps the rest
+//     --interleaved     time the headline rows (fib, nbody, spectral, sieve,
+//                       strbuild, vec3, result unless --only names others, and
+//                       the par twins with --only par) in interleaved rounds,
+//                       each binary beside a byte-identical copy: per row, each
+//                       side's median and spread, the A-vs-A band (the widest
+//                       binary-to-copy gap) and a faster/level/slower verdict
+//                       per column, to --out or stdout, never docs/BENCHMARKS.md
+//     --rounds N        timed rounds of --interleaved (default 5, at least 5)
+//     --base <nish>     with --interleaved: also build each row with this
+//                       compiler (a path or a seed spec, as tests/self/seed.js
+//                       reads it) and give it a verdict against Nish
+//     --gate            run --interleaved and exit 1 on a row slower than any
+//                       column past its band; a row docs/perf-gaps.md marks
+//                       `escalated: \`<row>\`` fails only when slower than --base
+//     --no-regress      with --gate: every row fails only when slower than --base
 //     --compiler <nish> the compiler under test (default build/nish; a
 //                       native nish runs directly, a .js entry under node)
 //     --instructions    count the instructions each of the 75 programs executes
@@ -2423,7 +2438,7 @@ if (twins !== null) {
   }
   lines.push(
     "",
-    `Rust flags: \`${SPEED.join(" ")} --edition 2021\`, without \`target-cpu=native\` or LTO; Nish's \`--profile speed\` has no \`-march\` either. Go: \`go build -trimpath -ldflags=-s -w\`. bench/README.md says what each kernel measures and, where Nish loses, what has been measured of why.`,
+    `Rust flags: \`${SPEED.join(" ")} --edition 2021\`, without LTO; the native columns add \`-C target-cpu=native\` (Rayon through \`RUSTFLAGS\`), which Nish's \`--profile speed\` has no counterpart of (no \`-march\`). Go: \`go build -trimpath -ldflags=-s -w\`. bench/README.md says what each kernel measures and, where Nish loses, what has been measured of why.`,
     "",
     "The Checksums and Commands sections below are written by a full run, which `--only par` leaves as they were, so a kernel added since the last full run is missing there. Every binary of this table printed its kernel's checksum, and was built so:",
     ""
