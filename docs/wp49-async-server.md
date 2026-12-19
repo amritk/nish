@@ -923,9 +923,10 @@ The three debts stage 4 left are paid:
   call that finishes at once takes no region, a 16-byte block in the
   caller's arena instead (ASYNC-16, fixed in S7: 20.66 ms to 4.56 ms over a
   million rounds of two such calls), and a loop that takes no release keeps
-  beyond its answer only that block and the tail of a chunk a call doubled
-  into, since a region's first chunk is exactly its first allocation
-  (ASYNC-17, fixed).
+  beyond its answer only that block, since a region's first chunk is
+  exactly its first allocation (ASYNC-17, fixed), and the tail of a chunk a
+  call doubled into (ASYNC-25, decided: a free list for those tails was
+  measured in S7 and took none).
 - **(b) Spawn arguments outlive the spawner.** A `string` argument is copied
   into the task's region before the task first runs (`nish_async_copy_str`);
   numbers, booleans and enums are copied by value; any other type is refused,
