@@ -227,6 +227,18 @@ export const main = (): i32 => {
   t.ok("  closes the old one and reads", db.reopenCursor(a, "t", "id,n,r,s,b,z,late").isOk() && a.first().expect("first"));
   const bad = db.reopenCursor(a, "t", "id,n");
   t.ok("reopen with other columns is SCHEMA", bad.isErr() && bad.error.code === SQLITE_SCHEMA);
+  t.eqStr(
+    "  and says why, as openCursor does",
+    bad.isErr() ? bad.error.message : "",
+    'no table or index t with columns "id,n" that a cursor reads'
+  );
+  const missing = db.reopenCursor(a, "nope", "id");
+  t.ok("reopen of a missing table is SCHEMA", missing.isErr() && missing.error.code === SQLITE_SCHEMA);
+  t.eqStr(
+    "  and names it",
+    missing.isErr() ? missing.error.message : "",
+    'no table or index nope with columns "id" that a cursor reads'
+  );
   const gone = a.first();
   t.ok("  and leaves the cursor closed", gone.isErr() && gone.error === SQLITE_MISUSE);
   t.ok("  which reopens", db.reopenCursor(a, "t", "id,n,r,s,b,z,late").isOk() && a.first().expect("first"));

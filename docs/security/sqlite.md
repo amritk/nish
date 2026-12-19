@@ -557,7 +557,8 @@ Tests:
   the arena grown by one 16-byte `Ok()` a reopen, and `reopenCursorCode` over
   200 more, each choosing two columns with `selectRow` and reading them, with
   the arena no bigger after them (SQL-9), while the cursor is
-  open, and refused for other columns or a NUL byte, which leaves it closed.
+  open, and refused for other columns, a missing table (with `openCursor`'s
+  message) or a NUL byte, which leaves it closed.
   `tests/run.js` (`sqlite-link`) runs it again with `-DSQLITE_DEBUG`.
 
 Untested: a read that answers `SQLITE_ABORT` because the row moved under the

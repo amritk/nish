@@ -42,6 +42,9 @@ PASS    and the arena does not grow
 PASS  reopen while the cursor is still open
 PASS    closes the old one and reads
 PASS  reopen with other columns is SCHEMA
+PASS    and says why, as openCursor does
+PASS  reopen of a missing table is SCHEMA
+PASS    and names it
 PASS    and leaves the cursor closed
 PASS    which reopens
 PASS  reopenCursorCode with other columns is SCHEMA
@@ -51,4 +54,4 @@ PASS    which reopens
 PASS  endRead
 PASS  finalize
 PASS  close the database
-std_sqlite_cursor_record: 53 passed, 0 failed, 0 skipped
+std_sqlite_cursor_record: 56 passed, 0 failed, 0 skipped
