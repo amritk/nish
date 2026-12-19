@@ -1457,6 +1457,7 @@ int32_t nish_uring_send(struct nish_uring_set *s, int32_t ring, int32_t slot, co
 int32_t nish_uring_close(struct nish_uring_set *s, int32_t ring, int32_t slot);
 int32_t nish_uring_shutdown(struct nish_uring_set *s, int32_t ring, int32_t slot, int32_t how);
 int64_t nish_uring_queued(const struct nish_uring_set *s, int32_t ring, int32_t slot);
+void nish_uring_prefetch(const struct nish_uring_set *s, int32_t ring, int32_t slot);
 int32_t nish_uring_full(const struct nish_uring_set *s);
 int32_t nish_uring_hold(struct nish_uring_set *s, int32_t ring, int32_t slot, int32_t on);
 void nish_uring_destroy(struct nish_uring_set *s);
@@ -1965,6 +1966,19 @@ static void nr_dispatch(struct nr_set *S, const struct nish_uring_event *e) {
   else nr_touch(&c->v);
 }
 
+/* How many events ahead of the one being dispatched nr_pump asks the cache
+   for that one's connection. */
+#define NR_AHEAD 8
+
+/* Asks the cache for both lines of the connection record `e` names (88
+   bytes, so most straddle two); nr_dispatch checks the event itself. */
+static void nr_prefetch(const struct nr_set *S, const struct nish_uring_event *e) {
+  if (e->ring < 0 || e->ring >= NR_RINGS || e->slot < 0 || e->slot >= S->slots || !S->conns[e->ring]) return;
+  const char *c = (const char *)&S->conns[e->ring][e->slot];
+  __builtin_prefetch(c, 1);
+  __builtin_prefetch(c + sizeof(struct nr_conn) - 1, 1);
+}
+
 /* Takes every event the set holds, and hands the set what it has queued.
    Then the slots waiting on their send areas: a write-blocked one whose area
    has room is ready again, and a lingering close whose bytes are gone ends. */
@@ -1973,7 +1987,15 @@ static void nr_pump(struct nr_set *S) {
   for (int round = 0; round < 64; round++) {
     int n = nish_uring_poll(S->u, ev, NR_EVENTS);
     if (n <= 0) break;
-    for (int i = 0; i < n; i++) nr_dispatch(S, &ev[i]);
+    /* Each event's connection is one record among the set's thousands, read
+       at random, so at 100,000 connections nr_dispatch stalls on it: asked
+       for NR_AHEAD events early, it arrives while the ones between are
+       handled (runtime-uring.c's ur_reap does the same for its slots). */
+    for (int i = 0; i < n && i < NR_AHEAD; i++) nr_prefetch(S, &ev[i]);
+    for (int i = 0; i < n; i++) {
+      if (i + NR_AHEAD < n) nr_prefetch(S, &ev[i + NR_AHEAD]);
+      nr_dispatch(S, &ev[i]);
+    }
     /* No break on a short pass: the pass that answers 0 is the one whose
        catch-up gives back what the last lent. Left lent, they are work
        `nish_uring_sleep_ms` answers 0 for, so a batch window's ring wait
@@ -2265,6 +2287,10 @@ static int32_t nr_read(struct nr_set *S, struct nr_conn *c, int32_t ring, int32_
     /* A drained queue is freed and emptied, so an idle slot holds none
        (NURING-38) and a receive never finds roff at rlen past 0. */
     if (c->roff == c->rlen) {
+      /* The request is read whole: its answer's send reads the slot's ring
+         entry, last read when the bytes came, and since evicted at 100,000
+         connections. */
+      nish_uring_prefetch(S->u, ring, slot);
       nr_rbuf_give(S, c);
       c->rcap = c->roff = c->rlen = 0;
       /* Drained, the slot is not ready, so it leaves the ready list now,

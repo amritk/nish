@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "title": "Numbers",
+  "description": "Integer bounds that are exactly one type's range narrow the field to it.",
+  "properties": {
+    "small": { "type": "integer", "minimum": 0, "maximum": 4294967295 },
+    "signed": { "type": "integer", "minimum": -2147483648, "maximum": 2147483647, "default": -7 },
+    "big": { "type": "integer", "minimum": 0, "default": 18446744073709551615 },
+    "exclusive": { "type": "integer", "exclusiveMinimum": -2147483649, "exclusiveMaximum": 2147483648 },
+    "wide": { "type": "integer", "default": -9223372036854775808 },
+    "ratio": { "type": "number", "default": 1e300 },
+    "whole": { "type": "number", "default": 3 },
+    "flag": { "type": "boolean", "enum": [true, false] },
+    "samples": { "type": "array", "items": { "type": "number" } }
+  }
+}

@@ -3396,7 +3396,7 @@ function elementNote(program: CheckedProgram, table: TypeTable, t: i32): string 
   callee +10:13 cType -> @cType
 function structDefinitions(compilation: Compilation): string[] -> @structDefinitions
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
-  calls: StringSet.has TypeTable.isRanged TypeTable.kindOf cFieldType cParamName cStructName holdsLink isCollectionStruct isSecretStruct nish_alloc_struct nish_array_grow nish_panic_index nish_str_concat nish_str_eq secretFieldOf spaceAfter structsHoldingLayouts structsHoldingVectors tsKeyword
+  calls: StringSet.has TypeTable.isFnRef TypeTable.isRanged TypeTable.kindOf TypeTable.stripNull cFieldType cParamName cStructName holdsLink isCollectionStruct isSecretStruct nish_alloc_struct nish_array_grow nish_panic_index nish_str_concat nish_str_eq secretFieldOf spaceAfter structsHoldingLayouts structsHoldingVectors tsKeyword
   pointer compilation: size=320 writesThrough=false captured=false passedTo=structsHoldingVectors#0 structsHoldingLayouts#0
   stackSites=2 stackLocals=2
   local +0:9 table: TypeTable (const)
@@ -3429,11 +3429,13 @@ function structDefinitions(compilation: Compilation): string[] -> @structDefinit
   callee +107:17 cFieldType -> @cFieldType
   local +109:13 name: string (const)
   callee +109:20 cParamName -> @cParamName
-  local +111:13 note: string (const)
-  callee +112:9 TypeTable.kindOf -> @TypeTable.kindOf
-  callee +112:45 TypeTable.isRanged -> @TypeTable.isRanged
-  callee +113:31 tsKeyword -> @tsKeyword
-  callee +115:27 spaceAfter -> @spaceAfter
+  local +112:13 note: string (const)
+  callee +113:9 TypeTable.kindOf -> @TypeTable.kindOf
+  callee +114:9 TypeTable.isRanged -> @TypeTable.isRanged
+  callee +115:9 TypeTable.isFnRef -> @TypeTable.isFnRef
+  callee +115:23 TypeTable.stripNull -> @TypeTable.stripNull
+  callee +117:31 tsKeyword -> @tsKeyword
+  callee +119:27 spaceAfter -> @spaceAfter
 function holdsLink(info: StructInfo): boolean -> @holdsLink
   facts: effect=read willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer info: size=216 writesThrough=false captured=false

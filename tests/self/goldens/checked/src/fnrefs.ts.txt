@@ -3706,7 +3706,7 @@ function refuseHostReferences(contexts: CheckContext[], mode: BuildMode): void -
   sharedWrite: via CheckContext.error
   calls: CheckContext.error FunctionSig.compileTimeOnly FunctionSig.definedIn FunctionSig.foreign FunctionSig.isCompileTime TypeTable.isFnRef classesOf fieldNode holdsFnRef hostReferenceMessage hostVisible nish_panic_index nish_str_concat nish_str_eq paramList
   pointer contexts: size=0 writesThrough=false captured=false
-  pointer mode: size=4 writesThrough=false captured=false passedTo=hostVisible#0
+  pointer mode: size=3 writesThrough=false captured=false passedTo=hostVisible#0
   stackSites=1 stackLocals=1
   local +0:9 reached: i32[] (const)
   local +1:14 ctx: CheckContext (const)
@@ -3747,12 +3747,11 @@ function refuseHostReferences(contexts: CheckContext[], mode: BuildMode): void -
   callee +54:13 classesOf -> @classesOf
   local +61:14 ctx: CheckContext (const)
   local +62:16 info: StructInfo (const)
-  local +65:13 everyLayout: boolean (const)
-  local +69:18 field: FieldInfo (const)
-  callee +70:13 holdsFnRef -> @holdsFnRef
-  callee +71:11 CheckContext.error -> @CheckContext.error
-  callee +72:13 fieldNode -> @fieldNode
-  callee +73:13 hostReferenceMessage -> @hostReferenceMessage
+  local +66:18 field: FieldInfo (const)
+  callee +67:13 holdsFnRef -> @holdsFnRef
+  callee +68:11 CheckContext.error -> @CheckContext.error
+  callee +69:13 fieldNode -> @fieldNode
+  callee +70:13 hostReferenceMessage -> @hostReferenceMessage
 function fieldNode(info: StructInfo, name: string): Node -> @fieldNode
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false returnDeref=40
   calls: nish_panic_index nish_str_eq

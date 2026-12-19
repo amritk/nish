@@ -3557,7 +3557,7 @@ function takesEntryFacts(sig: FunctionSig, mode: BuildMode, isEntry: boolean): b
   escaping: isEntry
   calls: FunctionSig.foreign hostVisible
   pointer sig: size=336 writesThrough=false captured=false passedTo=FunctionSig.foreign#0
-  pointer mode: size=4 writesThrough=false captured=false passedTo=hostVisible#0
+  pointer mode: size=3 writesThrough=false captured=false passedTo=hostVisible#0
   stackSites=0 stackLocals=0
   callee +0:4 hostVisible -> @hostVisible
   callee +4:4 FunctionSig.foreign -> @FunctionSig.foreign
@@ -3587,7 +3587,7 @@ function proveCallSiteRanges(contexts: CheckContext[], mode: BuildMode, referenc
   escaping: reference
   calls: EntryFacts.isEmpty FunctionSig.body FunctionSig.definedIn RangeBody.constructor RangeTables.add RangeTables.calleesOf RangeTables.clearExits RangeTables.clearReturns RangeTables.constructor callsExits commitProofs enterUnreachedRoots forceCalls isOpen markExits markSummaries narrowCandidates nish_alloc_struct nish_array_grow openWorldVisible paramsOf retractWarnings settleEntries summarise takesEntryFacts walkWithRanges
   pointer contexts: size=0 writesThrough=false captured=false
-  pointer mode: size=4 writesThrough=false captured=false passedTo=takesEntryFacts#1 openWorldVisible#0
+  pointer mode: size=3 writesThrough=false captured=false passedTo=takesEntryFacts#1 openWorldVisible#0
   stackSites=2 stackLocals=2
   local +0:9 tables: RangeTables (const)
   callee +0:18 new RangeTables -> @RangeTables.constructor
