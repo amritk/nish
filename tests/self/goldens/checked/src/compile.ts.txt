@@ -4970,9 +4970,10 @@ function stageModules(outputs: string[], irs: string[], recipe: string): StagedM
   callee +11:15 makeScratchDirectory -> @makeScratchDirectory
   local +15:9 staged: StagedModules (const)
   callee +15:18 new StagedModules -> @StagedModules.constructor
-  local +21:9 copy: string[] (const)
-  local +28:7 i: i32 (let)
-  callee +30:5 stageModule -> @stageModule
+  local +22:9 copy: string[] (const)
+  local +29:7 i: i32 (let)
+  callee +31:5 stageModule -> @stageModule
+  local +35:11 clean: string[] (const)
 function keepModules(staged: StagedModules): void -> @keepModules
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via makeDirectory

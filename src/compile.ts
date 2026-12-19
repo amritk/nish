@@ -3634,9 +3634,10 @@ const stageModules = (outputs: string[], irs: string[], recipe: string): StagedM
   const staged = new StagedModules(dir)
   // One `sh` copies every hit. An object that will not copy, as when a cache
   // cleaner took it and left its key, has its key removed and whatever part of
-  // it did copy deleted: this link compiles the module, which finds no object
-  // beside its `.ll`, and the next one keeps it again, rather than a failed
-  // copy turning the cache off for good or a truncated copy being linked.
+  // it did copy deleted: this link compiles the module, which finds no
+  // object in the staging directory, and the next one keeps it again, rather
+  // than a failed copy turning the cache off for good or a truncated copy
+  // being linked.
   const copy: string[] = [
     "sh",
     "-c",
@@ -3650,6 +3651,8 @@ const stageModules = (outputs: string[], irs: string[], recipe: string): StagedM
     i = i + 1
   }
   if (copy.length > 5 && spawnSyncTo(copy, "/dev/null", "/dev/null") !== 0) {
+    const clean: string[] = ["rm", "-rf", "--", dir]
+    spawnSyncTo(clean, "/dev/null", "/dev/null")
     return null
   }
   return staged
@@ -3658,8 +3661,8 @@ const stageModules = (outputs: string[], irs: string[], recipe: string): StagedM
 /**
  * After a link that succeeded, each object build.sh compiled for a module
  * `stageModules` found no entry for is moved into that entry: its key emptied
- * first, the object moved in by one `mv` (a `rename` inside the cache's
- * filesystem when the scratch directory shares it), the key written last, so a
+ * first, the object moved in by one `mv` (a `rename`, since the staging
+ * directory is inside the cache root), the key written last, so a
  * key on disk always stands beside a whole object of its own (CLI-5's rule).
  * The moves are one `sh` running one `mv` each, not one spawn per module, and
  * when any fails no key is written: those entries are then misses, compiled
