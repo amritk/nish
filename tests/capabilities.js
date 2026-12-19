@@ -128,6 +128,18 @@ if (properties.length === 0) {
   problems.push("builtins.ts: no namespace property to read in `checkNamespaceProperty`")
 }
 const constructors = comparedNames(declaration(results, "isResultConstructor", "result.ts"))
+// The statics the compatibility dialect binds to a `std/` function (WP28
+// C-lib): `checkDate` admits `Date.UTC` under the `date` feature, through
+// `checkBoundStatic`, and the strict dialect refuses it. Read from the
+// `member === "x"` lines that reach `checkBoundStatic`, so one added there
+// needs its row too.
+const dateCheck = declaration(builtins, "checkDate", "builtins.ts")
+const boundStatics = [...dateCheck.matchAll(/member === "(\w+)"\) \{([\s\S]*?)\n {2}\}/g)]
+  .filter((m) => m[2].includes("checkBoundStatic("))
+  .map((m) => `Date.${m[1]}`)
+if (boundStatics.length === 0) {
+  problems.push("builtins.ts: no static bound through `checkBoundStatic` to read in `checkDate`")
+}
 
 const accepted = new Set([
   ...plain,
@@ -138,6 +150,7 @@ const accepted = new Set([
   ...dotted,
   ...properties,
   ...constructors,
+  ...boundStatics,
 ])
 
 // Every `nish:` export renames a builtin: itself when it is a plain one, and
