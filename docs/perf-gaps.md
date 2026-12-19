@@ -101,7 +101,7 @@ typed (S8) is unattributed: S8's attribution todo splits it first.
 | spectral | level with C, Rust and Rust native; faster than Go |
 | strbuild | faster than every column |
 | par-regions | faster than every column |
-| json tokenize (twitter, citm, canada) | gate passes. The gate columns are simdjson full, serde_json (generic and native) and Go; simdjson On-Demand, yyjson and RapidJSON are shown but are not in `GATE_COLUMNS` (`bench/json-compare/rounds.mjs`), so their ratios fail nothing. The losses to them still fall under S7's goal, which is to run at or below simdjson, yyjson, rapidjson, serde_json and Go, or within the band. They are quoted from the same run. Against those three non-gate columns: slower than simdjson On-Demand on twitter (1.39x) and citm (1.07x), than yyjson on all three (1.81x, 1.30x, 1.26x) and than RapidJSON on citm (1.02x, band ±1.4%); faster than simdjson On-Demand on canada (0.60x) and RapidJSON on twitter (0.68x) and canada (0.43x) |
+| json tokenize (twitter, citm, canada) | gate passes. The gate columns are simdjson full, serde_json (generic and native) and Go; simdjson On-Demand, yyjson and RapidJSON are shown but are not in `GATE_COLUMNS` (`bench/json-compare/rounds.mjs`), so their ratios fail nothing. The losses to them still fall under S7's goal, which is to run at or below simdjson, yyjson, rapidjson, serde_json and Go, or within the band. They are quoted from S7's run (pinned, 18 rounds), in which S7's classifier runs twitter at 0.94x and citm at 0.93x of the `774ac937` tokenizer, and canada level. Against those three non-gate columns: slower than simdjson On-Demand on twitter (1.31x) and than yyjson on all three (1.70x, 1.07x, 1.21x); faster than simdjson On-Demand on citm (0.97x) and canada (0.60x), and than RapidJSON on all three (0.66x, 0.93x, 0.43x) |
 | json typed-reuse (citm) | gate passes (Nish against its copy only) |
 
 In every other headline row, Nish is level with or faster than the columns
@@ -157,47 +157,90 @@ the last digit.
 | Rust Rayon native | 75.7 ms | 58.8% | 0.866 | faster |
 | Go | 343.7 ms | 66.1% | 0.191 | faster |
 
-**json tokenize, twitter.json.** 16 rounds, 213 documents per run. A-vs-A
-band ±1.0%.
+**json tokenize (twitter, citm, canada), after S7.** The three tables below
+come from S7's run, not from the unpinned JSON run above. The command was
+`taskset -c 2 node bench/json-compare/run.mjs --rounds 5 --gate --base
+<base>/build/nish`: 18 interleaved rounds per case, 128 MB of input per run,
+on CPU "Intel(R) Xeon(R) Processor @ 2.30GHz". It ran at S7's branch commit
+`57a87ce6`. A squash merge drops that commit, so it is named only for the
+run.
+
+`<base>` is a worktree of `main` at `774ac937`, with that commit's compiler
+copied to `build/nish`. The compiler reads `std/` from its own package root,
+the parent of its directory, so the base row runs the old
+`std/json-tokenizer.ts`. A `--base` compiler kept elsewhere in this checkout
+reads the new `std/`, and its row then compares only compilers.
+
+S7 adds a 16-byte `nish:simd` probe at the start of each string body
+(`jsonTokSkipPlain`). Strings dominate twitter and citm, so those two move.
+canada is almost all numbers, and its number scan is unchanged, so it stays
+level.
+
+**json tokenize, twitter.json.** 18 rounds, 213 documents per run. A-vs-A
+band ±0.3%.
 
 | Implementation | ns/doc median | spread | Nish ratio | verdict |
 | --- | ---: | ---: | ---: | --- |
-| Nish | 654,683 | 41.7% | 1.00x | - |
-| simdjson 4.4.2 On-Demand (not a gate column) | 471,070 | 29.2% | 1.39x | slower |
-| yyjson 0.12.0 (not a gate column) | 360,852 | 43.6% | 1.81x | slower |
-| Nish (byte-identical copy) | 661,055 | 29.5% | 0.99x | the A-vs-A band |
-| RapidJSON Reader, SAX (not a gate column) | 968,110 | 20.4% | 0.68x | faster |
-| serde_json 1.0.154 | 941,061 | 23.8% | 0.70x | faster |
-| serde_json 1.0.154 native | 951,601 | 24.4% | 0.69x | faster |
-| Go encoding/json | 11,123,229 | 24.8% | 0.06x | faster |
+| Nish | 521,870 | 7.8% | 1.00x | - |
+| simdjson 4.4.2 On-Demand (not a gate column) | 399,093 | 21.6% | 1.31x | slower |
+| yyjson 0.12.0 (not a gate column) | 306,266 | 19.3% | 1.70x | slower |
+| RapidJSON Reader, SAX (not a gate column) | 794,707 | 10.7% | 0.66x | faster |
+| Nish (byte-identical copy) | 520,323 | 5.7% | 1.00x | the A-vs-A band |
+| serde_json 1.0.154 | 785,596 | 6.6% | 0.66x | faster |
+| serde_json 1.0.154 native | 797,660 | 5.6% | 0.65x | faster |
+| Go encoding/json | 9,435,696 | 10.9% | 0.06x | faster |
+| Nish, `std/` at `774ac937` | 553,801 | 6.4% | 0.94x | faster |
 
-**json tokenize, citm_catalog.json.** 16 rounds, 78 documents per run.
-A-vs-A band ±1.4%.
-
-| Implementation | ns/doc median | spread | Nish ratio | verdict |
-| --- | ---: | ---: | ---: | --- |
-| Nish | 1,269,989 | 22.1% | 1.00x | - |
-| simdjson 4.4.2 On-Demand (not a gate column) | 1,186,325 | 44.3% | 1.07x | slower |
-| yyjson 0.12.0 (not a gate column) | 974,854 | 20.8% | 1.30x | slower |
-| Nish (byte-identical copy) | 1,288,296 | 36.1% | 0.99x | the A-vs-A band |
-| RapidJSON Reader, SAX (not a gate column) | 1,242,352 | 37.9% | 1.02x | slower |
-| serde_json 1.0.154 | 1,616,370 | 41.1% | 0.79x | faster |
-| serde_json 1.0.154 native | 1,652,332 | 36.4% | 0.77x | faster |
-| Go encoding/json | 17,232,516 | 24.5% | 0.07x | faster |
-
-**json tokenize, canada.json.** 16 rounds, 60 documents per run. A-vs-A
-band ±1.3%.
+**json tokenize, citm_catalog.json.** 18 rounds, 78 documents per run.
+A-vs-A band ±0.5%.
 
 | Implementation | ns/doc median | spread | Nish ratio | verdict |
 | --- | ---: | ---: | ---: | --- |
-| Nish | 3,763,618 | 51.2% | 1.00x | - |
-| simdjson 4.4.2 On-Demand (not a gate column) | 6,221,691 | 26.9% | 0.60x | faster |
-| yyjson 0.12.0 (not a gate column) | 2,996,164 | 52.0% | 1.26x | slower |
-| Nish (byte-identical copy) | 3,713,596 | 26.9% | 1.01x | the A-vs-A band |
-| RapidJSON Reader, SAX (not a gate column) | 8,725,707 | 25.3% | 0.43x | faster |
-| serde_json 1.0.154 | 5,986,064 | 28.2% | 0.63x | faster |
-| serde_json 1.0.154 native | 5,569,922 | 25.0% | 0.68x | faster |
-| Go encoding/json | 56,829,209 | 18.3% | 0.07x | faster |
+| Nish | 1,015,579 | 6.1% | 1.00x | - |
+| simdjson 4.4.2 On-Demand (not a gate column) | 1,051,151 | 9.3% | 0.97x | faster |
+| yyjson 0.12.0 (not a gate column) | 950,737 | 21.2% | 1.07x | slower |
+| RapidJSON Reader, SAX (not a gate column) | 1,097,772 | 16.7% | 0.93x | faster |
+| Nish (byte-identical copy) | 1,020,414 | 7.2% | 1.00x | the A-vs-A band |
+| serde_json 1.0.154 | 1,471,672 | 36.1% | 0.69x | faster |
+| serde_json 1.0.154 native | 1,426,265 | 5.0% | 0.71x | faster |
+| Go encoding/json | 15,085,582 | 6.8% | 0.07x | faster |
+| Nish, `std/` at `774ac937` | 1,089,837 | 7.1% | 0.93x | faster |
+
+**json tokenize, canada.json.** 18 rounds, 60 documents per run. A-vs-A
+band ±0.2%.
+
+| Implementation | ns/doc median | spread | Nish ratio | verdict |
+| --- | ---: | ---: | ---: | --- |
+| Nish | 3,134,562 | 6.3% | 1.00x | - |
+| simdjson 4.4.2 On-Demand (not a gate column) | 5,249,434 | 8.0% | 0.60x | faster |
+| yyjson 0.12.0 (not a gate column) | 2,596,453 | 15.1% | 1.21x | slower |
+| RapidJSON Reader, SAX (not a gate column) | 7,247,563 | 5.4% | 0.43x | faster |
+| Nish (byte-identical copy) | 3,129,223 | 5.6% | 1.00x | the A-vs-A band |
+| serde_json 1.0.154 | 5,068,425 | 5.7% | 0.62x | faster |
+| serde_json 1.0.154 native | 4,695,405 | 6.5% | 0.67x | faster |
+| Go encoding/json | 48,625,502 | 7.4% | 0.06x | faster |
+| Nish, `std/` at `774ac937` | 3,137,517 | 8.6% | 1.00x | level |
+
+**What S7 tried and did not keep.**
+
+- *A SWAR number scan.* It read eight digits at a time in
+  `std/json-number.ts`. It ran fewer instructions on canada but was slower
+  in a quick wall-time check. That check was not an interleaved 5-round
+  table, so no figure is claimed, and the byte loop stays. canada's
+  remaining 1.21x to yyjson has no attributed cause on this page.
+- *A whole-document 64-byte stage 1, as simdjson builds it.* This was not
+  attempted. [wp38](wp38-simd.md) S6c designed one for
+  `JsonTokenizer`: a bitmap per 64-byte block, built ahead of the token
+  loop. Its callgrind gate priced the ceiling at 1.37x on twitter and 1.22x
+  on citm, short of that stage's 1.5x bar. S6d found that no set of
+  per-value cuts lifted both corpora to 1.5x, so S6c was not built. S7 took
+  the scalar-side win instead: a 16-byte probe in the string scan, which
+  needs no index. `src/bounds.ts` proves every lane access in it, under the
+  guard `i <= n - 16`.
+
+These losses remain under S7's goal and are not closed: twitter against
+simdjson On-Demand (1.31x), and yyjson on all three corpora (1.70x, 1.07x,
+1.21x).
 
 **json typed-reuse, citm_catalog.json.** 12 rounds, 78 documents per run.
 A-vs-A band ±2.1%.
