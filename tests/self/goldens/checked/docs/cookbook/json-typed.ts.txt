@@ -1315,6 +1315,23 @@ const JSON_DECODE_DUPLICATE: i32 = -23 [exported]
 const JSON_DECODE_MISSING: i32 = -24 [exported]
 const JSON_DECODE_MAP_LIMIT: i32 = -25 [exported]
 const JSON_DECODE_TAG: i32 = -26 [exported]
+const JSON_DECODE_CONSTRAINT: i32 = -27 [exported]
+const JSON_KEYWORD_MINIMUM: i32 = 1 [exported]
+const JSON_KEYWORD_MAXIMUM: i32 = 2 [exported]
+const JSON_KEYWORD_EXCLUSIVE_MINIMUM: i32 = 3 [exported]
+const JSON_KEYWORD_EXCLUSIVE_MAXIMUM: i32 = 4 [exported]
+const JSON_KEYWORD_MULTIPLE_OF: i32 = 5 [exported]
+const JSON_KEYWORD_MIN_LENGTH: i32 = 6 [exported]
+const JSON_KEYWORD_MAX_LENGTH: i32 = 7 [exported]
+const JSON_KEYWORD_PATTERN: i32 = 8 [exported]
+const JSON_KEYWORD_FORMAT: i32 = 9 [exported]
+const JSON_KEYWORD_ENUM: i32 = 10 [exported]
+const JSON_KEYWORD_CONST: i32 = 11 [exported]
+const JSON_KEYWORD_MIN_ITEMS: i32 = 12 [exported]
+const JSON_KEYWORD_MAX_ITEMS: i32 = 13 [exported]
+const JSON_KEYWORD_UNIQUE_ITEMS: i32 = 14 [exported]
+const JSON_KEYWORD_MIN_PROPERTIES: i32 = 15 [exported]
+const JSON_KEYWORD_MAX_PROPERTIES: i32 = 16 [exported]
 const JSON_DECODE_REF_EXTERNAL: i32 = -40 [exported]
 const JSON_DECODE_REF_POINTER: i32 = -41 [exported]
 const JSON_DECODE_REF_MISSING: i32 = -42 [exported]
@@ -1358,10 +1375,15 @@ struct JsonDecoder (class) size=32 align=8 exported
   field mapKeys: i32 index=4 offset=20 initialized
   field ignoreUnknown: boolean index=5 offset=24 initialized
   field held: boolean index=6 offset=25 initialized
+  field failedKeyword: i32 index=7 offset=28 initialized
   constructor -> @nish.JsonDecoder.constructor
   method reset -> @nish.JsonDecoder.reset
   method fail -> @nish.JsonDecoder.fail
   method wrongType -> @nish.JsonDecoder.wrongType
+  method constraintFailed -> @nish.JsonDecoder.constraintFailed
+  method valueAt -> @nish.JsonDecoder.valueAt
+  method tokenAt -> @nish.JsonDecoder.tokenAt
+  method tokenText -> @nish.JsonDecoder.tokenText
   method enumString -> @nish.JsonDecoder.enumString
   method take -> @nish.JsonDecoder.take
   method beginObject -> @nish.JsonDecoder.beginObject
@@ -1555,6 +1577,35 @@ function JsonDecoder.wrongType(this: JsonDecoder): void -> @nish.JsonDecoder.wro
   pointer this: size=32 writesThrough=true captured=false passedTo=nish.JsonDecoder.fail#0
   stackSites=0 stackLocals=0
   callee +0:5 JsonDecoder.fail -> @nish.JsonDecoder.fail
+function JsonDecoder.constraintFailed(this: JsonDecoder, keyword: i32, at: i32): void -> @nish.JsonDecoder.constraintFailed [exported method]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:7
+  escaping: at keyword
+  calls: nish.JsonDecoder.fail
+  pointer this: size=32 writesThrough=true captured=false passedTo=nish.JsonDecoder.fail#0
+  stackSites=0 stackLocals=0
+  callee +1:7 JsonDecoder.fail -> @nish.JsonDecoder.fail
+function JsonDecoder.valueAt(this: JsonDecoder): i32 -> @nish.JsonDecoder.valueAt [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:7
+  calls: nish.JsonDecoder.take
+  pointer this: size=32 writesThrough=true captured=false passedTo=nish.JsonDecoder.take#0
+  stackSites=0 stackLocals=0
+  local -2:11 k: i32 (const)
+  callee -2:20 JsonDecoder.take -> @nish.JsonDecoder.take
+function JsonDecoder.tokenAt(this: JsonDecoder): i32 -> @nish.JsonDecoder.tokenAt [exported method]
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  pointer this: size=32 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+function JsonDecoder.tokenText(this: JsonDecoder): string -> @nish.JsonDecoder.tokenText [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_panic_slice nish_str_new
+  pointer this: size=32 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:11 tok: JsonTokenizer (const)
+  local +1:11 src: u8[] (const)
+  local +2:11 start: i32 (const)
+  local +3:11 end: i32 (const)
 function JsonDecoder.enumString(this: JsonDecoder): boolean -> @nish.JsonDecoder.enumString [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.JsonDecoder.take

@@ -1,1 +1,1 @@
-`User.json` has no option `renames`: typed JSON's options are `rename` and `optional`, and `presence`, `tag`, `unwrap`, `ref`, `rest` and `unknown`
+`User.json` has no option `renames`: typed JSON's options are `rename` and `optional`, and `presence`, `tag`, `unwrap`, `ref`, `rest`, `unknown` and `constraints`

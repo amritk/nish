@@ -2228,7 +2228,7 @@ const regexSortPoints = (a: i32[]): void => {
   // Every slot is written before it is read; each loop tests its index
   // against `tmp`'s own length. Made before `n`: a call after it would end
   // the fact that `n` is `a`'s length.
-  const tmp: i32[] = a.slice()
+  const tmp: i32[] = regexZeros(toI32(a.length))
   const n: i32 = toI32(a.length)
   // Unsigned: a run's bounds are at most the length plus a width below it,
   // and `i` and `j` stop at the run's end, so nothing here wraps.

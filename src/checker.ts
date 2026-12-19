@@ -99,7 +99,7 @@ import {
   TEMPORAL_SPECIFIER,
   temporalExport,
 } from "./temporal-global"
-import { checkJsonRests, jsonIsUtf8 } from "./json-typed"
+import { checkJsonRests, jsonConstraintsAt, jsonIsUtf8 } from "./json-typed"
 import { checkStorageUses, isStorageNew, recheckStorage, storageNewNode } from "./module-storage"
 import { declarationName, lateUses, scriptMain } from "./script"
 import {
@@ -146,6 +146,9 @@ import {
   MATH_SPECIFIER,
   rewrittenArrayMethod,
   routedBuiltinLocal,
+  JSON_CONSTRAINTS_LOCAL,
+  JSON_CONSTRAINTS_SPECIFIER,
+  jsonConstraintChecks,
   SORT_LOCAL,
   SORT_SPECIFIER,
   stdModuleName,
@@ -290,6 +293,7 @@ export class Checker {
     this.importFailure()
     this.importTemporal()
     this.importDate()
+    this.importJsonConstraints()
     this.ctx.errored = false
   }
 
@@ -563,6 +567,29 @@ export class Checker {
     if (utcAt.length > 0) {
       this.program.imports.push(
         new ImportBinding(DATE_SPECIFIER, DATE_UTC_EXPORT, DATE_UTC_LOCAL, utcAt[0], utcAt[0])
+      )
+    }
+  }
+
+  /**
+   * WP61 S1: a module with a class whose `static readonly json` gives
+   * `constraints` imports `nish/json-constraints`'s checks, each under a
+   * dotted local name no declaration can take; the decoder its fields write
+   * calls them (`jsonReadConstraints`). The scan is syntax, as pass 1a runs
+   * before any member is collected, and a module with no `constraints` loads
+   * nothing, so its program links none of the module.
+   */
+  importJsonConstraints(): void {
+    if (this.program.source.text.indexOf("constraints") < 0) {
+      return
+    }
+    const at = jsonConstraintsAt(this.program.file)
+    if (at === null) {
+      return
+    }
+    for (const name of jsonConstraintChecks()) {
+      this.program.imports.push(
+        new ImportBinding(JSON_CONSTRAINTS_SPECIFIER, name, JSON_CONSTRAINTS_LOCAL + name, at, at)
       )
     }
   }

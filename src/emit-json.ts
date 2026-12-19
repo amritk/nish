@@ -114,12 +114,29 @@ import {
   jsonUnknownPolicy,
   jsonUnwrapKind,
   jsonWireTag,
+  jsonConstraintOf,
+  JSON_KEYWORD_CONST,
+  JSON_KEYWORD_ENUM,
+  JSON_KEYWORD_EXCLUSIVE_MINIMUM,
+  JSON_KEYWORD_FORMAT,
+  JSON_KEYWORD_MAXIMUM,
+  JSON_KEYWORD_MAX_ITEMS,
+  JSON_KEYWORD_MAX_LENGTH,
+  JSON_KEYWORD_MAX_PROPERTIES,
+  JSON_KEYWORD_MINIMUM,
+  JSON_KEYWORD_MIN_ITEMS,
+  JSON_KEYWORD_MIN_LENGTH,
+  JSON_KEYWORD_MIN_PROPERTIES,
+  JSON_KEYWORD_MULTIPLE_OF,
+  JSON_KEYWORD_PATTERN,
+  JSON_KEYWORD_UNIQUE_ITEMS,
 } from "./json-typed"
 import {
   CheckedProgram,
   FieldInfo,
   FunctionSig,
   JSON_DECODE,
+  JsonConstraint,
   JSON_DECODE_UNION,
   MAP_NONE,
   StructInfo,
@@ -128,7 +145,8 @@ import {
 import { StringSet } from "./map"
 import { ARRAY_TYPE } from "./runtime"
 import { jsonQuote } from "./strings"
-import { T_I32, T_STRING, T_VOID, UNION_TYPE } from "./types"
+import { T_F64, T_I32, T_STRING, T_VOID, UNION_TYPE, isUnsigned } from "./types"
+import { numericConstant } from "./emit-ops"
 
 /** What one written function is for. */
 const PART_DECODE: i32 = 1
@@ -809,7 +827,7 @@ const emitJsonUnwrapBody = (emitter: Emitter, part: JsonPart): void => {
     return
   }
   if (part.kind === PART_DECODE) {
-    emitJsonDecodeValue(emitter, part, f, new JsonPlace(info, "%v", field, "", field.type))
+    emitJsonDecodeField(emitter, part, f, new JsonPlace(info, "%v", field, "", field.type))
   } else {
     emitJsonStopIfFailed(emitter, part)
     emitJsonEncodeValue(emitter, part, f, loadField(emitter, info, "%v", field))
@@ -1101,7 +1119,7 @@ const emitJsonDecodeBody = (emitter: Emitter, part: JsonPart): void => {
     if (field !== null) {
       place.field = field
       place.type = field.type
-      emitJsonDecodeValue(emitter, part, f, place)
+      emitJsonDecodeField(emitter, part, f, place)
     }
     fn.emit(`br label %${loop.label}`)
     k = k + 1
@@ -1250,6 +1268,281 @@ const emitJsonEnumRead = (
   }
   fn.placeBlock(member)
   return fn.emitValue(`phi i32 ${incoming.join(", ")}`)
+}
+
+/**
+ * WP61 S1: read one field's value, then check its `constraints` right after
+ * the read, only when the read did not fail. A field with none is read as
+ * `emitJsonDecodeValue` reads it, and nothing more is written. A check that
+ * fails records `JSON_DECODE_CONSTRAINT` at the value and its keyword in
+ * `failedKeyword`; the decoder keeps only the first failure, so the checks
+ * after it run but change nothing.
+ */
+const emitJsonDecodeField = (emitter: Emitter, part: JsonPart, f: JsonField, place: JsonPlace): void => {
+  const field = f.field
+  if (field === null || field.jsonConstraints.length === 0) {
+    emitJsonDecodeValue(emitter, part, f, place)
+    return
+  }
+  const fn = emitter.fn
+  // An array's or a map's count and `uniqueItems` name its `[` or `{`, which
+  // the read has passed by the time the checks run.
+  let at = ""
+  if (f.kind === JSON_FIELD_MAP || jsonIsArrayField(f)) {
+    at = jsonCallMethod(emitter, part.receiver, "valueAt", "%r", [])
+  }
+  emitJsonDecodeValue(emitter, part, f, place)
+  const checks = fn.newBlock("json.check")
+  const done = fn.newBlock("json.checked")
+  jsonBranch(emitter, jsonDecoderOk(emitter, part), checks.label, done.label)
+  fn.placeBlock(checks)
+  const value = jsonLoad(emitter, place)
+  const type = emitter.table.stripNull(place.type)
+  const ty = emitter.llvm(type)
+  if (type !== place.type) {
+    // A `null` is no value a keyword applies to.
+    const present = fn.newBlock("json.present")
+    const isNull = fn.emitValue(`icmp eq ${ty} ${value}, null`)
+    jsonBranch(emitter, isNull, done.label, present.label)
+    fn.placeBlock(present)
+  }
+  let lengths = false
+  let counts = false
+  for (const c of field.jsonConstraints) {
+    const kw = c.keyword
+    if (kw === JSON_KEYWORD_MIN_LENGTH || kw === JSON_KEYWORD_MAX_LENGTH) {
+      if (!lengths) {
+        lengths = true
+        jsonCallCheck(emitter, part, c, [
+          `i8* ${value}`,
+          `i32 ${jsonCountBound(field, JSON_KEYWORD_MIN_LENGTH)}`,
+          `i32 ${jsonCountBound(field, JSON_KEYWORD_MAX_LENGTH)}`,
+        ])
+      }
+    } else if (kw === JSON_KEYWORD_MIN_ITEMS || kw === JSON_KEYWORD_MAX_ITEMS) {
+      if (!counts) {
+        counts = true
+        const length = fn.emitValue(`trunc i64 ${loadLength(emitter, value)} to i32`)
+        emitJsonCheckCount(emitter, part, c, field, length, at, JSON_KEYWORD_MIN_ITEMS)
+      }
+    } else if (kw === JSON_KEYWORD_MIN_PROPERTIES || kw === JSON_KEYWORD_MAX_PROPERTIES) {
+      if (!counts) {
+        counts = true
+        emitJsonCheckCount(
+          emitter,
+          part,
+          c,
+          field,
+          jsonMapSize(emitter, f, value),
+          at,
+          JSON_KEYWORD_MIN_PROPERTIES
+        )
+      }
+    } else if (kw === JSON_KEYWORD_PATTERN) {
+      jsonCallCheck(emitter, part, c, [`i8* ${value}`, `i8* ${emitter.stringConstant(c.text)}`])
+    } else if (kw === JSON_KEYWORD_FORMAT) {
+      jsonCallCheck(emitter, part, c, [`i8* ${value}`, `i32 ${c.value}`])
+    } else if (kw === JSON_KEYWORD_UNIQUE_ITEMS) {
+      jsonCallCheck(emitter, part, c, [`${ty} ${value}`, `i32 ${at}`])
+    } else if (kw === JSON_KEYWORD_ENUM || kw === JSON_KEYWORD_CONST) {
+      if (type === T_STRING) {
+        emitJsonCheckStringIn(emitter, part, value, c)
+      } else {
+        emitJsonCheckIntegerIn(emitter, part, type, value, c)
+      }
+    } else if (kw === JSON_KEYWORD_MULTIPLE_OF && (f.kind === JSON_FIELD_CLASS || type === T_F64)) {
+      // A `JsonNumber` or an `f64`: divided exactly on the decimal text.
+      jsonCallCheck(emitter, part, c, [`i8* ${emitter.stringConstant(c.text)}`])
+    } else if (f.kind === JSON_FIELD_CLASS) {
+      // A `JsonNumber`: compared exactly on its text.
+      jsonCallCheck(emitter, part, c, [
+        `${ty} ${value}`,
+        `i8* ${emitter.stringConstant(c.text)}`,
+        `i32 ${kw}`,
+      ])
+    } else if (type === T_F64) {
+      emitJsonCheckF64Bound(emitter, part, value, c.text, kw)
+    } else if (kw === JSON_KEYWORD_MULTIPLE_OF) {
+      const rem = fn.emitValue(`${isUnsigned(type) ? "urem" : "srem"} ${ty} ${value}, ${c.text}`)
+      emitJsonFailIf(emitter, part, fn.emitValue(`icmp ne ${ty} ${rem}, 0`), kw)
+    } else {
+      const sign = isUnsigned(type) ? "u" : "s"
+      const broken = fn.emitValue(`icmp ${sign}${jsonBoundBroken(kw)} ${ty} ${value}, ${c.text}`)
+      emitJsonFailIf(emitter, part, broken, kw)
+    }
+  }
+  fn.emit(`br label %${done.label}`)
+  fn.placeBlock(done)
+}
+
+/** Whether `f` is read as an array, of any element. */
+const jsonIsArrayField = (f: JsonField): boolean =>
+  f.kind === JSON_FIELD_ARRAY ||
+  f.kind === JSON_FIELD_CLASS_ARRAY ||
+  f.kind === JSON_FIELD_ENUM_ARRAY ||
+  f.kind === JSON_FIELD_UNION_ARRAY
+
+/** A length, item or property bound of `field`'s, or `-1` for none. */
+const jsonCountBound = (field: FieldInfo, keyword: i32): i32 => {
+  const c = jsonConstraintOf(field, keyword)
+  return c === null ? -1 : c.value
+}
+
+/**
+ * The comparison, less its `u`/`s` prefix, that is true when a value breaks
+ * `keyword`'s bound: `fcmp` adds `u` (unordered, so a NaN breaks it), `icmp`
+ * the integer's signedness.
+ */
+const jsonBoundBroken = (keyword: i32): string => {
+  if (keyword === JSON_KEYWORD_MINIMUM) {
+    return "lt"
+  }
+  if (keyword === JSON_KEYWORD_MAXIMUM) {
+    return "gt"
+  }
+  return keyword === JSON_KEYWORD_EXCLUSIVE_MINIMUM ? "le" : "ge"
+}
+
+/**
+ * A call of `c`'s check from `nish/json-constraints` (`JsonConstraint.check`)
+ * on the decoder, with `args` after it. The checks live there, not on the
+ * decoder, so a program whose classes declare no `constraints` links none.
+ */
+const jsonCallCheck = (emitter: Emitter, part: JsonPart, c: JsonConstraint, args: string[]): void => {
+  const sig = c.check
+  if (sig === null) {
+    jsonFail(emitter, `keyword ${c.keyword} has no \`nish/json-constraints\` check`)
+    return
+  }
+  const operands: string[] = [`${jsonObjectType(part.receiver)} %r`]
+  for (const arg of args) {
+    operands.push(arg)
+  }
+  jsonCallSig(emitter, sig, operands)
+}
+
+/** A map's `size` as an `i32`. */
+const jsonMapSize = (emitter: Emitter, f: JsonField, map: string): string => {
+  const info = f.map
+  const size: FieldInfo | null = info === null ? null : info.field("size")
+  if (info === null || size === null) {
+    jsonFail(emitter, "a constrained map has no `size`")
+    return "0"
+  }
+  const value = loadField(emitter, info, map, size)
+  const ty = emitter.llvm(size.type)
+  if (ty === "i32") {
+    return value
+  }
+  if (ty === "double") {
+    return emitter.fn.emitValue(`fptosi double ${value} to i32`)
+  }
+  return emitter.fn.emitValue(`trunc ${ty} ${value} to i32`)
+}
+
+/** `jsonCheckCount` on an array's length or a map's size, with both of the field's bounds. */
+const emitJsonCheckCount = (
+  emitter: Emitter,
+  part: JsonPart,
+  c: JsonConstraint,
+  field: FieldInfo,
+  count: string,
+  at: string,
+  minKeyword: i32
+): void => {
+  jsonCallCheck(emitter, part, c, [
+    `i32 ${count}`,
+    `i32 ${jsonCountBound(field, minKeyword)}`,
+    `i32 ${jsonCountBound(field, minKeyword + 1)}`,
+    `i32 ${at}`,
+    `i32 ${minKeyword}`,
+  ])
+}
+
+/**
+ * An `f64` bound `text` under `keyword`, failed with the unordered predicate so
+ * a NaN fails every bound. A function of its own, so the constant's text is no
+ * allocation of `emitJsonDecodeField`'s constraint loop.
+ */
+const emitJsonCheckF64Bound = (
+  emitter: Emitter,
+  part: JsonPart,
+  value: string,
+  text: string,
+  keyword: i32
+): void => {
+  const bound = numericConstant(text, T_F64)
+  const broken = emitter.fn.emitValue(`fcmp u${jsonBoundBroken(keyword)} double ${value}, ${bound}`)
+  emitJsonFailIf(emitter, part, broken, keyword)
+}
+
+/** When `broken` holds, `constraintFailed(keyword)` at the value just read. */
+const emitJsonFailIf = (emitter: Emitter, part: JsonPart, broken: string, keyword: i32): void => {
+  const fn = emitter.fn
+  const fail = fn.newBlock("json.broken")
+  const kept = fn.newBlock("json.kept")
+  jsonBranch(emitter, broken, fail.label, kept.label)
+  fn.placeBlock(fail)
+  emitJsonConstraintFailed(emitter, part, keyword)
+  fn.emit(`br label %${kept.label}`)
+  fn.placeBlock(kept)
+}
+
+/** `constraintFailed(keyword, tokenAt())`. */
+const emitJsonConstraintFailed = (emitter: Emitter, part: JsonPart, keyword: i32): void => {
+  const at = jsonCallMethod(emitter, part.receiver, "tokenAt", "%r", [])
+  jsonCallMethod(emitter, part.receiver, "constraintFailed", "%r", [`i32 ${keyword}`, `i32 ${at}`])
+}
+
+/** `enum` or `const` on an integer: one `switch` over its distinct values. */
+const emitJsonCheckIntegerIn = (
+  emitter: Emitter,
+  part: JsonPart,
+  type: i32,
+  value: string,
+  c: JsonConstraint
+): void => {
+  const fn = emitter.fn
+  const ty = emitter.llvm(type)
+  const fail = fn.newBlock("json.broken")
+  const kept = fn.newBlock("json.kept")
+  const seen = new StringSet()
+  const cases: string[] = []
+  for (const v of c.values) {
+    if (!seen.has(v)) {
+      seen.add(v)
+      cases.push(` ${ty} ${v}, label %${kept.label}`)
+    }
+  }
+  fn.emit(`switch ${ty} ${value}, label %${fail.label} [${cases.join("")} ]`)
+  fn.placeBlock(fail)
+  emitJsonConstraintFailed(emitter, part, c.keyword)
+  fn.emit(`br label %${kept.label}`)
+  fn.placeBlock(kept)
+}
+
+/** `enum` or `const` on a string: a chain of `nish_str_eq` against each distinct value. */
+const emitJsonCheckStringIn = (emitter: Emitter, part: JsonPart, value: string, c: JsonConstraint): void => {
+  const fn = emitter.fn
+  const fail = fn.newBlock("json.broken")
+  const kept = fn.newBlock("json.kept")
+  const seen = new StringSet()
+  for (const v of c.values) {
+    if (!seen.has(v)) {
+      seen.add(v)
+      const eq = fn.emitValue(
+        `call zeroext i1 ${emitter.useRuntime("nish_str_eq")}(i8* ${value}, i8* ${emitter.stringConstant(v)})`
+      )
+      const next = fn.newBlock("json.next")
+      jsonBranch(emitter, eq, kept.label, next.label)
+      fn.placeBlock(next)
+    }
+  }
+  fn.emit(`br label %${fail.label}`)
+  fn.placeBlock(fail)
+  emitJsonConstraintFailed(emitter, part, c.keyword)
+  fn.emit(`br label %${kept.label}`)
+  fn.placeBlock(kept)
 }
 
 /**

@@ -48,6 +48,7 @@ export const IMPLICIT = [
   "nish/collections",
   "nish/date",
   "nish/failure",
+  "nish/json-constraints",
   "nish/math",
   "nish/sort",
 ]

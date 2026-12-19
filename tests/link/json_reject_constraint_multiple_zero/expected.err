@@ -1,0 +1,1 @@
+main.ts:6:60: error: `Doc.json` gives `n`'s `multipleOf` a value it cannot check (it is not above zero): a bound is a number literal the field's type holds exactly, a length or a count a non-negative integer, `multipleOf` a positive number, `pattern` and `format` a string literal, `enum` an array literal, `const` one literal, and `uniqueItems` `true` or `false`
