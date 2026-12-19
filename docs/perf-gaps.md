@@ -361,7 +361,10 @@ file); the compiler is S4's branch, which its squash commit lands whole:
 | main's compiler | 833.1 ms | 34.7% | 0.962 | level |
 
 A-vs-A band ±5.1%. The gate passes for this row, so its `escalated:` line is
-gone.
+gone. Every side's spread is 25 to 35%, wider than any gap in the table, so
+the verdicts above are medians only. The gain over main's compiler rests on
+the instruction counts above (2,364M against main's 2,939M), not on its timed
+0.962.
 
 ## vec3: slower than C (1.053)
 
