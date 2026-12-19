@@ -5337,12 +5337,14 @@ function schemaArgs(argv: string[]): SchemaArgs -> @schemaArgs
   callee +44:16 schemaUsage -> @schemaUsage
   callee +47:16 schemaUsage -> @schemaUsage
   callee +54:16 schemaUsage -> @schemaUsage
-  callee +70:16 LATER_FLAGS -> @LATER_FLAGS
-  callee +71:14 schemaUsage -> @schemaUsage
-  callee +73:14 schemaUsage -> @schemaUsage
-  callee +75:14 schemaUsage -> @schemaUsage
-  callee +82:12 schemaUsage -> @schemaUsage
-  callee +85:12 schemaUsage -> @schemaUsage
+  callee +57:16 schemaUsage -> @schemaUsage
+  callee +63:16 schemaUsage -> @schemaUsage
+  callee +79:16 LATER_FLAGS -> @LATER_FLAGS
+  callee +80:14 schemaUsage -> @schemaUsage
+  callee +82:14 schemaUsage -> @schemaUsage
+  callee +84:14 schemaUsage -> @schemaUsage
+  callee +91:12 schemaUsage -> @schemaUsage
+  callee +94:12 schemaUsage -> @schemaUsage
 function quotedWord(word: string): string -> @quotedWord
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: word
@@ -5363,7 +5365,7 @@ function pushFlag(flags: string[], flag: string, word: string): void -> @pushFla
 function flagsLine(opts: SchemaOptions): string -> @flagsLine
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish_alloc_struct nish_array_grow nish_panic_index nish_str_concat pushFlag
-  pointer opts: size=40 writesThrough=false captured=false
+  pointer opts: size=48 writesThrough=false captured=false
   stackSites=1 stackLocals=1
   local +0:9 flags: string[] (const)
   callee +2:5 pushFlag -> @pushFlag
@@ -5371,6 +5373,8 @@ function flagsLine(opts: SchemaOptions): string -> @flagsLine
   callee +5:5 pushFlag -> @pushFlag
   local +13:12 i: i32 (let)
   callee +14:5 pushFlag -> @pushFlag
+  local +16:12 i: i32 (let)
+  callee +17:5 pushFlag -> @pushFlag
 function schemaCommand(argv: string[]): i32 -> @schemaCommand [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via schemaArgs
