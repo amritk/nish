@@ -207,7 +207,7 @@ function writeNoticeCache(path: string, nowMs: i64, newer: string): boolean -> @
   callee +0:15 dirname -> @dirname
   local +1:9 parent: string (const)
   callee +1:18 dirname -> @dirname
-  callee +4:19 dirname -> @dirname
+  callee +4:13 dirname -> @dirname
   local +6:9 made: Result<void, i32> (const)
   local +7:9 existed: boolean (const)
   local +11:9 privateDir: string[] (const)

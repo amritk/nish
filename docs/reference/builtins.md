@@ -108,21 +108,9 @@ Close a descriptor `fileOpen` gave.
 
 </scalar-card>
 
-<scalar-card title="file​Close​Result" icon="phosphor/regular/function" href="#filecloseresult">
-
-`fileClose` under the name the compiler calls while its seed predates the `Result` answer: the same function, the same answer, the same refusal of a dropped result.
-
-</scalar-card>
-
 <scalar-card title="file​Open" icon="phosphor/regular/function" href="#fileopen">
 
 Open a regular file to read a window at a time (WP44): read-only, close-on-exec and non-blocking, so a FIFO or a device never waits.
-
-</scalar-card>
-
-<scalar-card title="file​Open​Result" icon="phosphor/regular/function" href="#fileopenresult">
-
-`fileOpen` under the name the compiler calls while its seed predates the `Result` answer: the same function, the same answer, the same refusal of a dropped result.
 
 </scalar-card>
 
@@ -132,21 +120,9 @@ Read up to `len` bytes from byte `pos` of the file into `buf[off .. off + len)`,
 
 </scalar-card>
 
-<scalar-card title="file​Read​At​Result" icon="phosphor/regular/function" href="#filereadatresult">
-
-`fileReadAt` under the name the compiler calls while its seed predates the `Result` answer: the same function, the same answer, the same refusal of a dropped result.
-
-</scalar-card>
-
 <scalar-card title="file​Size" icon="phosphor/regular/function" href="#filesize">
 
 The file's size in bytes now, from `fstat`: a file may grow or shrink between this and a read, which then answers what is there.
-
-</scalar-card>
-
-<scalar-card title="file​Size​Result" icon="phosphor/regular/function" href="#filesizeresult">
-
-`fileSize` under the name the compiler calls while its seed predates the `Result` answer: the same function, the same answer, the same refusal of a dropped result.
 
 </scalar-card>
 
@@ -198,12 +174,6 @@ One `lstat` of `path`, so a symbolic link answers for itself and not for what it
 
 </scalar-card>
 
-<scalar-card title="lstat​Owner​Mode​Sync​Result" icon="phosphor/regular/function" href="#lstatownermodesyncresult">
-
-`lstatOwnerModeSync` under the name the compiler calls while its seed predates the `Result` answer: the same function, the same answer, the same refusal of a dropped result.
-
-</scalar-card>
-
 <scalar-card title="misuse" icon="phosphor/regular/function" href="#misuse">
 
 `message` and a newline to stderr, then exit 1, as `panic` does: called only through an import of `nish:panic`, where it is an allowed `misuse` site in the no-panic scope (`--deny-misuse` refuses it).
@@ -219,18 +189,6 @@ One directory, not recursive, mode `0777 & ~umask`, exactly like Node's `fs.mkdi
 <scalar-card title="mkdir​Sync​Mode" icon="phosphor/regular/function" href="#mkdirsyncmode">
 
 `mkdir(2)` of one level, made with `mode` less the umask (`0o700` is exact under any umask that leaves the owner's bits, as every usual one does; a wider mode may come out narrower).
-
-</scalar-card>
-
-<scalar-card title="mkdir​Sync​Mode​Result" icon="phosphor/regular/function" href="#mkdirsyncmoderesult">
-
-`mkdirSyncMode` under the name the compiler calls while its seed predates the `Result` answer: the same function, the same answer, the same refusal of a dropped result.
-
-</scalar-card>
-
-<scalar-card title="mkdir​Sync​Result" icon="phosphor/regular/function" href="#mkdirsyncresult">
-
-`mkdirSync` under the name the compiler calls while its seed predates the `Result` answer: the same function, the same answer, the same refusal of a dropped result.
 
 </scalar-card>
 
@@ -420,21 +378,9 @@ The directory's entries, sorted ascending by bytes (not by the file system's ord
 
 </scalar-card>
 
-<scalar-card title="readdir​Sync​Result" icon="phosphor/regular/function" href="#readdirsyncresult">
-
-`readdirSync` under the name the compiler calls while its seed predates the `Result` answer: the same function, the same answer, the same refusal of a dropped result.
-
-</scalar-card>
-
 <scalar-card title="realpath​Sync" icon="phosphor/regular/function" href="#realpathsync">
 
 `path` with every symbolic link resolved and every `.`, `..` and repeated separator removed, as an absolute path.
-
-</scalar-card>
-
-<scalar-card title="realpath​Sync​Result" icon="phosphor/regular/function" href="#realpathsyncresult">
-
-`realpathSync` under the name the compiler calls while its seed predates the `Result` answer: the same function, the same answer, the same refusal of a dropped result.
 
 </scalar-card>
 
@@ -447,12 +393,6 @@ Read at most `len` bytes into `buf[off..]` from the Unix socket `sock`, and the 
 <scalar-card title="rename​Sync" icon="phosphor/regular/function" href="#renamesync">
 
 `rename(2)`: `from` takes the name `to`, replacing a file already there in one step on one file system, so a reader sees the old file or the new one and never neither — write a temporary next to the target, then rename it over.
-
-</scalar-card>
-
-<scalar-card title="rename​Sync​Result" icon="phosphor/regular/function" href="#renamesyncresult">
-
-`renameSync` under the name the compiler calls while its seed predates the `Result` answer: the same function, the same answer, the same refusal of a dropped result.
 
 </scalar-card>
 
@@ -543,12 +483,6 @@ The same run with each stream sent to a file rather than inherited: each non-emp
 <scalar-card title="stat​Mtime​Sync" icon="phosphor/regular/function" href="#statmtimesync">
 
 The modification time of `path` in milliseconds since the epoch, with the sub-millisecond fraction the file system keeps, computed as Node's `mtimeMs` is (seconds times 1e3 plus nanoseconds over 1e6, in doubles), so the two print the same digits.
-
-</scalar-card>
-
-<scalar-card title="stat​Mtime​Sync​Result" icon="phosphor/regular/function" href="#statmtimesyncresult">
-
-`statMtimeSync` under the name the compiler calls while its seed predates the `Result` answer: the same function, the same answer, the same refusal of a dropped result.
 
 </scalar-card>
 
@@ -711,12 +645,6 @@ Two connected sockets into `fds[0]` and `fds[1]`, non-blocking and close-on-exec
 <scalar-card title="unlink​Sync" icon="phosphor/regular/function" href="#unlinksync">
 
 `unlink(2)`: the name `path` removed, and a symbolic link itself rather than what it names.
-
-</scalar-card>
-
-<scalar-card title="unlink​Sync​Result" icon="phosphor/regular/function" href="#unlinksyncresult">
-
-`unlinkSync` under the name the compiler calls while its seed predates the `Result` answer: the same function, the same answer, the same refusal of a dropped result.
 
 </scalar-card>
 
@@ -1460,28 +1388,6 @@ a descriptor from `fileOpen`.
 
 </scalar-field>
 
-### fileCloseResult
-
-`fileClose` under the name the compiler calls while its seed predates
-the `Result` answer: the same function, the same answer, the same refusal
-of a dropped result.
-
-```ts
-const fileCloseResult: (fd: i32) => Result<void, i32>
-```
-
-<scalar-field name="fd" type="i32" required>
-
-a descriptor from `fileOpen`.
-
-</scalar-field>
-
-<scalar-field name="returns" type="Result&lt;void, i32&gt;">
-
-what `fileClose` returns.
-
-</scalar-field>
-
 ### fileOpen
 
 Open a regular file to read a window at a time (WP44): read-only,
@@ -1508,28 +1414,6 @@ the file to open; a NUL in it is refused as a missing path is.
   `2` ENOENT, `13` EACCES, `20` ENOTDIR, `21` EISDIR, `22` EINVAL for a FIFO
   or device, `6` ENXIO for a socket, `23` ENFILE, `24` EMFILE, `36`
   ENAMETOOLONG, `40` ELOOP; anything else is `5` EIO.
-
-</scalar-field>
-
-### fileOpenResult
-
-`fileOpen` under the name the compiler calls while its seed predates
-the `Result` answer: the same function, the same answer, the same refusal
-of a dropped result.
-
-```ts
-const fileOpenResult: (path: string) => Result<i32, i32>
-```
-
-<scalar-field name="path" type="string" required>
-
-the file to open; a NUL in it is refused as a missing path is.
-
-</scalar-field>
-
-<scalar-field name="returns" type="Result&lt;i32, i32&gt;">
-
-what `fileOpen` returns.
 
 </scalar-field>
 
@@ -1591,58 +1475,6 @@ the file offset to read from, an `i64`.
 
 </scalar-field>
 
-### fileReadAtResult
-
-`fileReadAt` under the name the compiler calls while its seed predates
-the `Result` answer: the same function, the same answer, the same refusal
-of a dropped result.
-
-```ts
-const fileReadAtResult: (
-  fd: i32,
-  buf: u8[],
-  off: i32,
-  len: i32,
-  pos: i64,
-) => Result<i32, i32>
-```
-
-<scalar-field name="fd" type="i32" required>
-
-a descriptor from `fileOpen`.
-
-</scalar-field>
-
-<scalar-field name="buf" type="u8[]" required>
-
-the array the bytes land in; its length is unchanged.
-
-</scalar-field>
-
-<scalar-field name="off" type="i32" required>
-
-where in `buf` the first byte lands.
-
-</scalar-field>
-
-<scalar-field name="len" type="i32" required>
-
-the most bytes to read.
-
-</scalar-field>
-
-<scalar-field name="pos" type="i64" required>
-
-the file offset to read from, an `i64`.
-
-</scalar-field>
-
-<scalar-field name="returns" type="Result&lt;i32, i32&gt;">
-
-what `fileReadAt` returns.
-
-</scalar-field>
-
 ### fileSize
 
 The file's size in bytes now, from `fstat`: a file may grow or shrink between
@@ -1663,28 +1495,6 @@ a descriptor from `fileOpen`.
 
 `Ok` of the size, an `i64` past 2^31 when the file is, or `Err` of a
   positive errno (`Err(9)` EBADF for a closed descriptor).
-
-</scalar-field>
-
-### fileSizeResult
-
-`fileSize` under the name the compiler calls while its seed predates
-the `Result` answer: the same function, the same answer, the same refusal
-of a dropped result.
-
-```ts
-const fileSizeResult: (fd: i32) => Result<i64, i32>
-```
-
-<scalar-field name="fd" type="i32" required>
-
-a descriptor from `fileOpen`.
-
-</scalar-field>
-
-<scalar-field name="returns" type="Result&lt;i64, i32&gt;">
-
-what `fileSize` returns.
 
 </scalar-field>
 
@@ -1910,30 +1720,6 @@ the path to stat, not followed through a final link.
 
 </scalar-field>
 
-### lstatOwnerModeSyncResult
-
-`lstatOwnerModeSync` under the name the compiler calls while its seed predates
-the `Result` answer: the same function, the same answer, the same refusal
-of a dropped result.
-
-```ts
-const lstatOwnerModeSyncResult: (
-  path: string,
-) => Result<i64, i32>
-```
-
-<scalar-field name="path" type="string" required>
-
-the path to stat, not followed through a final link.
-
-</scalar-field>
-
-<scalar-field name="returns" type="Result&lt;i64, i32&gt;">
-
-what `lstatOwnerModeSync` returns.
-
-</scalar-field>
-
 ### misuse
 
 `message` and a newline to stderr, then exit 1, as `panic` does: called
@@ -2019,59 +1805,6 @@ its mode before the umask, 0..0o777.
   already there, `Err(2)` ENOENT for a missing parent, `Err(22)` EINVAL for a
   mode outside 0..0o777 (the sticky, setuid and setgid bits included) or a NUL
   in `path`.
-
-</scalar-field>
-
-### mkdirSyncModeResult
-
-`mkdirSyncMode` under the name the compiler calls while its seed predates
-the `Result` answer: the same function, the same answer, the same refusal
-of a dropped result.
-
-```ts
-const mkdirSyncModeResult: (
-  path: string,
-  mode: i32,
-) => Result<void, i32>
-```
-
-<scalar-field name="path" type="string" required>
-
-the directory to make.
-
-</scalar-field>
-
-<scalar-field name="mode" type="i32" required>
-
-its mode before the umask, 0..0o777.
-
-</scalar-field>
-
-<scalar-field name="returns" type="Result&lt;void, i32&gt;">
-
-what `mkdirSyncMode` returns.
-
-</scalar-field>
-
-### mkdirSyncResult
-
-`mkdirSync` under the name the compiler calls while its seed predates
-the `Result` answer: the same function, the same answer, the same refusal
-of a dropped result.
-
-```ts
-const mkdirSyncResult: (path: string) => Result<void, i32>
-```
-
-<scalar-field name="path" type="string" required>
-
-the directory to make.
-
-</scalar-field>
-
-<scalar-field name="returns" type="Result&lt;void, i32&gt;">
-
-what `mkdirSync` returns.
 
 </scalar-field>
 
@@ -3284,30 +3017,6 @@ the directory to list.
 
 </scalar-field>
 
-### readdirSyncResult
-
-`readdirSync` under the name the compiler calls while its seed predates
-the `Result` answer: the same function, the same answer, the same refusal
-of a dropped result.
-
-```ts
-const readdirSyncResult: (
-  path: string,
-) => Result<string[], i32>
-```
-
-<scalar-field name="path" type="string" required>
-
-the directory to list.
-
-</scalar-field>
-
-<scalar-field name="returns" type="Result&lt;string[], i32&gt;">
-
-what `readdirSync` returns.
-
-</scalar-field>
-
 ### realpathSync
 
 `path` with every symbolic link resolved and every `.`, `..` and repeated
@@ -3331,30 +3040,6 @@ the path to resolve.
 `Ok` of the resolved path, or `Err` of the errno of the `realpath`
   that failed: `Err(2)` ENOENT for a path that does not exist or holds a NUL,
   `Err(20)` ENOTDIR, `Err(40)` ELOOP.
-
-</scalar-field>
-
-### realpathSyncResult
-
-`realpathSync` under the name the compiler calls while its seed predates
-the `Result` answer: the same function, the same answer, the same refusal
-of a dropped result.
-
-```ts
-const realpathSyncResult: (
-  path: string,
-) => Result<string, i32>
-```
-
-<scalar-field name="path" type="string" required>
-
-the path to resolve.
-
-</scalar-field>
-
-<scalar-field name="returns" type="Result&lt;string, i32&gt;">
-
-what `realpathSync` returns.
 
 </scalar-field>
 
@@ -3462,37 +3147,6 @@ the name it takes.
   is copied: write the temporary in the target's directory), `Err(21)` EISDIR
   or `Err(20)` ENOTDIR for a file against a directory, `Err(22)` EINVAL for a
   NUL in either path.
-
-</scalar-field>
-
-### renameSyncResult
-
-`renameSync` under the name the compiler calls while its seed predates
-the `Result` answer: the same function, the same answer, the same refusal
-of a dropped result.
-
-```ts
-const renameSyncResult: (
-  from: string,
-  to: string,
-) => Result<void, i32>
-```
-
-<scalar-field name="from" type="string" required>
-
-the name moved.
-
-</scalar-field>
-
-<scalar-field name="to" type="string" required>
-
-the name it takes.
-
-</scalar-field>
-
-<scalar-field name="returns" type="Result&lt;void, i32&gt;">
-
-what `renameSync` returns.
 
 </scalar-field>
 
@@ -4127,30 +3781,6 @@ the file to stat.
 `Ok` of milliseconds since the epoch, or `Err` of the errno the
   `stat` set: `Err(2)` ENOENT for a missing path or one holding a NUL,
   `Err(20)` ENOTDIR, `Err(13)` EACCES.
-
-</scalar-field>
-
-### statMtimeSyncResult
-
-`statMtimeSync` under the name the compiler calls while its seed predates
-the `Result` answer: the same function, the same answer, the same refusal
-of a dropped result.
-
-```ts
-const statMtimeSyncResult: (
-  path: string,
-) => Result<f64, i32>
-```
-
-<scalar-field name="path" type="string" required>
-
-the file to stat.
-
-</scalar-field>
-
-<scalar-field name="returns" type="Result&lt;f64, i32&gt;">
-
-what `statMtimeSync` returns.
 
 </scalar-field>
 
@@ -5214,28 +4844,6 @@ the name to remove.
 `Ok`, or `Err` of a positive errno: `Err(2)` ENOENT for a missing
   path, `Err(21)` EISDIR on Linux or `Err(1)` EPERM where the kernel answers
   so, for a directory, `Err(22)` EINVAL for a NUL in `path`.
-
-</scalar-field>
-
-### unlinkSyncResult
-
-`unlinkSync` under the name the compiler calls while its seed predates
-the `Result` answer: the same function, the same answer, the same refusal
-of a dropped result.
-
-```ts
-const unlinkSyncResult: (path: string) => Result<void, i32>
-```
-
-<scalar-field name="path" type="string" required>
-
-the name to remove.
-
-</scalar-field>
-
-<scalar-field name="returns" type="Result&lt;void, i32&gt;">
-
-what `unlinkSync` returns.
 
 </scalar-field>
 

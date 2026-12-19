@@ -710,7 +710,7 @@ export class RuntimeTable {
     // `mkdir`, then `nish_is_dir` when it failed: it changes the file system,
     // so `write`, and the path is only read and never retained (`STR_NOCAP`).
     this.add(plain("nish_mkdir", `declare zeroext i1 @nish_mkdir(${STR_NOCAP})`, EFFECT_WRITE))
-    // `mkdirSyncResult`: `nish_mkdir`'s two calls with the errno kept.
+    // `mkdirSync`: `nish_mkdir`'s two calls with the errno kept.
     this.add(plain("nish_mkdir_status", `declare noundef i32 @nish_mkdir_status(${STR_NOCAP})`, EFFECT_WRITE))
     // WP14 §7a. One `stat`, answering only "is there a directory here?", which
     // is the question `-o <dir>` asks. `EFFECT_WRITE` rather than read for the
@@ -823,7 +823,7 @@ export class RuntimeTable {
         EFFECT_WRITE
       )
     )
-    // `readdirSyncResult`: the same listing through an out-pointer, the
+    // `readdirSync`: the same listing through an out-pointer, the
     // `opendir` errno answered beside it.
     this.add(
       plain(
@@ -862,7 +862,7 @@ export class RuntimeTable {
     this.add(
       plain("nish_realpath", `declare noalias noundef align 8 i8* @nish_realpath(${STR_NOCAP})`, EFFECT_WRITE)
     )
-    // `realpathSyncResult`: the same resolution through an out-pointer, the
+    // `realpathSync`: the same resolution through an out-pointer, the
     // `realpath` errno answered beside it.
     this.add(
       plain(
@@ -936,7 +936,7 @@ export class RuntimeTable {
     // not memory LLVM tracks, so two reads either side of a `writeFileSync`
     // must not fold, and a failed `stat` stores `errno`.
     this.add(plain("nish_stat_mtime", `declare double @nish_stat_mtime(${STR_NOCAP})`, EFFECT_WRITE))
-    // `statMtimeSyncResult`: the same `stat` through an out-pointer, its errno
+    // `statMtimeSync`: the same `stat` through an out-pointer, its errno
     // answered beside it.
     this.add(
       plain(
@@ -952,7 +952,7 @@ export class RuntimeTable {
     // answer a caller compares with the file system's, and it costs nothing to
     // order it with them.
     this.add(plain("nish_lstat_owner_mode", `declare i64 @nish_lstat_owner_mode(${STR_NOCAP})`, EFFECT_WRITE))
-    // `lstatOwnerModeSyncResult`: the same `lstat` through an out-pointer, its
+    // `lstatOwnerModeSync`: the same `lstat` through an out-pointer, its
     // errno answered beside it.
     this.add(
       plain(

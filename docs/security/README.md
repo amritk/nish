@@ -191,9 +191,10 @@ the record that found it. The notes below the table name each such finding.
    before the first system call and the count clamped to 1,024. It is counted
    as a fixed Medium: fixed 0 / 3 / 25 / 22, and the Total moves by +1 Medium.
 
-   RT-61, that the path bridges (#2888) reach the kernel through their
-   twins' own calls and add only the errno, is a decision and is not counted.
-   RT-62, that the descriptor and stat bridges (#2889) do the same for
+   RT-61, that the path builtins' `Result` forms (#2888) reach the kernel
+   through the old calls' own runtime functions and add only the errno, is a
+   decision and is not counted. RT-62, that the descriptor and stat builtins'
+   `Result` forms (#2889) do the same for
    `fileOpen`, `fileReadAt`, `fileSize`, `fileClose`, `lstatOwnerModeSync` and
    `statMtimeSync`, is a decision and is not counted.
 5. CLI-6 (Medium) was fixed in the runtime as RT-4. The compiler is built by

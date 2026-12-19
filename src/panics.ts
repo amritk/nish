@@ -351,8 +351,7 @@ export const builtinPanicKind = (name: string): i32 => {
     (isNetExport(name) ||
       isTermExport(name) ||
       name === "writeBytes" ||
-      name === "fileReadAt" ||
-      name === "fileReadAtResult") &&
+      name === "fileReadAt") &&
     netRangeBuffer(name) >= 0
   ) {
     return PANIC_SLICE

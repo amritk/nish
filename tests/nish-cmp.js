@@ -14758,6 +14758,8 @@ const FILE_RESULT_FORMS = "add Result-shaped byte, mode and exclusive-create fil
 /** The release-note words of the change that removes `readFileBytesSync`, `writeFileBytesSync`, `writeFileSyncMode` and `createFileExclusiveSync`. */
 const FILE_TWINS_GONE = "remove the four file twins in favour of the Result file forms"
 
+const RESULT_BRIDGES_GONE = "remove the twelve file builtin Result bridges"
+
 /** The release-note words of the escape fix that change carries: a payload read out of a Result keeps the call's memory. */
 const PAYLOAD_KEEPS_ARENA = "a Result whose payload is read keeps its arena"
 
@@ -15216,8 +15218,6 @@ const PQ_HYBRID_SERVER_DECLARED = [
   ].map(([program, file, why]) => ({ program, file, changelog: PQ_HYBRID_SERVER, why })),
 ]
 
-const PATH_BRIDGES = "Result-shaped bridges for the path file builtins"
-const FD_BRIDGES = "Result-shaped bridges for the descriptor and stat file builtins"
 /** The await bounds fix's release-note words: the squash subject carries them verbatim. */
 const AWAIT_FORGETS = "forget array lengths at an await"
 /** The gzipInto stage's release-note words: the squash subject carries them verbatim. */
@@ -30986,24 +30986,6 @@ const DECLARED = [
     why: "a case new in this change: a literal beside a float operand of any shape, or inside a float binding's arithmetic, takes the float type, where the seed types it from the number mode and refuses `6.283185307179586 * this.rng.f64()`",
   },
   {
-    program: "tests/cases/io_path_bridges.ts",
-    file: "exit",
-    changelog: PATH_BRIDGES,
-    why: "a case new in this change: it calls the path bridges (#2888), which the release does not declare, so the release refuses it as an unknown function",
-  },
-  {
-    program: "tests/cases/io_fd_bridges.ts",
-    file: "exit",
-    changelog: FD_BRIDGES,
-    why: "a case new in this change: it calls the fd bridges (#2889), which the release does not declare, so the release refuses it as an unknown function",
-  },
-  {
-    program: "tests/cases/file_fd_bridges.ts",
-    file: "exit",
-    changelog: FD_BRIDGES,
-    why: "a case new in this change: it calls the four descriptor bridges (#2889), which the release does not declare, so the release refuses it as an unknown function",
-  },
-  {
     program: "tests/cases/method_arg_literal.ts",
     file: "exit",
     changelog: METHOD_ARG_LITERAL,
@@ -31048,6 +31030,18 @@ const DECLARED = [
     file: "exit",
     changelog: FILE_TWINS_GONE,
     why: "a negative new in this change: it calls or imports a removed file twin, which the seed still declares and compiles and the candidate refuses by name",
+  },
+  {
+    program: "tests/link/fs_result_bridges_gone/main.ts",
+    file: "exit",
+    changelog: RESULT_BRIDGES_GONE,
+    why: "a negative new in this change: it calls or imports a removed `…Result` bridge, which the seed still declares and compiles and the candidate refuses by name",
+  },
+  {
+    program: "tests/link/fs_result_bridges_gone_import/main.ts",
+    file: "exit",
+    changelog: RESULT_BRIDGES_GONE,
+    why: "a negative new in this change: it calls or imports a removed `…Result` bridge, which the seed still declares and compiles and the candidate refuses by name",
   },
   {
     program: "docs/cookbook/builtin-temporal.ts",

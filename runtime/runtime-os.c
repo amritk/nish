@@ -2139,7 +2139,7 @@ _Bool nish_is_dir(const nish_str *path) {
    what the promise "a directory is there afterwards" means. */
 _Bool nish_mkdir(const nish_str *path) { return nish_mkdir_status(path) == 0; }
 
-/* `mkdirSyncResult(path)`: `nish_mkdir`'s promise with the reason kept. 0
+/* `mkdirSync(path)`'s `Result` (#2981): `nish_mkdir`'s promise with the reason kept. 0
    when a directory is there afterwards, else the errno of the
    `mkdir` that failed, positive (a plain file at the path is EEXIST). The
    errno is read before the `stat`, which may set its own. */
@@ -2774,7 +2774,7 @@ nish_array *nish_readdir(const nish_str *path) {
   return a;
 }
 
-/* `readdirSyncResult(path)`: the listing `nish_readdir` answers, into `*out`,
+/* `readdirSync(path)`'s `Result` (#2981): the listing `nish_readdir` answers, into `*out`,
    with 0, or NULL there and the errno of the `opendir` that failed. */
 int32_t nish_readdir_list(const nish_str *path, nish_array **out) {
   *out = 0;
@@ -2900,7 +2900,7 @@ nish_str *nish_realpath(const nish_str *path) {
   return s;
 }
 
-/* `realpathSyncResult(path)`: the resolved path into `*out`, with 0, or NULL
+/* `realpathSync(path)`'s `Result` (#2981): the resolved path into `*out`, with 0, or NULL
    there and the errno of the `realpath` that failed (ENOSYS on the old
    wasi-libc above, which has none). */
 int32_t nish_realpath_into(const nish_str *path, nish_str **out) {

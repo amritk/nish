@@ -2027,6 +2027,6 @@ function saveBreakSettings(path: string, s: BreakSettings): boolean -> @saveBrea
   stackSites=5 stackLocals=0
   local +0:9 dir: string (const)
   callee +0:23 dirname -> @dirname
-  callee +1:23 dirname -> @dirname
+  callee +1:17 dirname -> @dirname
   local +4:9 temp: string (const)
   callee +5:27 formatBreakSettings -> @formatBreakSettings

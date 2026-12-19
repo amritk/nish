@@ -614,7 +614,7 @@ extern uint64_t nish_hash_key[2];
  * exists at `path` afterwards, whether this call created it or it was already
  * there; false for every other failure, a plain file at `path` included. */
 bool nish_mkdir(const nish_str *path);
-/* `mkdirSyncResult(path)`: `nish_mkdir` with the reason kept. 0 when a
+/* `mkdirSync(path)`'s `Result` (#2981): `nish_mkdir` with the reason kept. 0 when a
  * directory exists at `path` afterwards, else the errno of the `mkdir` that
  * failed (EEXIST for a plain file at `path`), which the builtin
  * makes its `Result`'s `Err`. `nish_mkdir` is this compared with 0. */
@@ -636,7 +636,7 @@ bool nish_is_dir(const nish_str *path);
  * under WASI: `fd_readdir` lists a preopened directory rather than a path, so
  * porting this there is a different contract and not a translation. */
 nish_array *nish_readdir(const nish_str *path);
-/* `readdirSyncResult(path)`: the listing `nish_readdir` answers, written to
+/* `readdirSync(path)`'s `Result` (#2981): the listing `nish_readdir` answers, written to
  * `*out` with 0 answered, or NULL there and the errno of the `opendir` that
  * failed (ENOSYS under WASI). `*out` is written on every
  * path; `nish_readdir` is this with the status dropped. */
@@ -805,7 +805,7 @@ nish_str *nish_getenv(const nish_str *name);
  * Debian package) answers NULL for every path, which a caller already
  * handles. */
 nish_str *nish_realpath(const nish_str *path);
-/* `realpathSyncResult(path)`: the path `nish_realpath` answers, written to
+/* `realpathSync(path)`'s `Result` (#2981): the path `nish_realpath` answers, written to
  * `*out` with 0 answered, or NULL there and the errno of the `realpath` that
  * failed (ENOSYS on a wasi-libc without one). `*out` is
  * written on every path; `nish_realpath` is this with the status dropped. */
@@ -853,7 +853,7 @@ int32_t nish_random_fill(nish_array *bytes);
  * sub-millisecond fraction, computed as Node's `mtimeMs` is, or NaN when
  * `stat` fails. Follows a symbolic link. */
 double nish_stat_mtime(const nish_str *path);
-/* `statMtimeSyncResult(path)` (#2889): the same reading written to `*out`,
+/* `statMtimeSync(path)` (#2889): the same reading written to `*out`,
    answering 0, or the positive errno `stat` failed with (`EIO` when it set
    none), `*out` then unwritten. */
 int32_t nish_stat_mtime_into(const nish_str *path, double *out);
@@ -883,7 +883,7 @@ void nish_signal_fd_closing(int32_t fd);
  * `nish_euid()`: the effective uid. `nish_is_executable(path)`:
  * `access(path, X_OK)`, for the real uid. */
 int64_t nish_lstat_owner_mode(const nish_str *path);
-/* `lstatOwnerModeSyncResult(path)` (#2889): the same word written to `*out`,
+/* `lstatOwnerModeSync(path)` (#2889): the same word written to `*out`,
    answering 0, or the positive errno `lstat` failed with (`EIO` when it set
    none), `*out` then unwritten. */
 int32_t nish_lstat_owner_mode_into(const nish_str *path, int64_t *out);

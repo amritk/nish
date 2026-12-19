@@ -58,7 +58,6 @@ import {
   unwrapParens,
   unwrapStringPassthrough,
 } from "./emit-util"
-import { bridgeTwin, isFdBridge, isPathBridge } from "./builtins"
 import { FLAG_USING, Node, NodeKind } from "./nodes"
 import { literalLength } from "./emit-arrays"
 import { isResultConstructorCall, resultMethodName } from "./emit-result"
@@ -130,8 +129,6 @@ const isAllocatingBuiltin = (name: string): boolean =>
   name === "getenv" ||
   name === "readdirSync" ||
   name === "realpathSync" ||
-  name === "readdirSyncResult" ||
-  name === "realpathSyncResult" ||
   name === "waitPid" ||
   name === "terminalSize" ||
   name === "readCString" ||
@@ -144,24 +141,19 @@ const isAllocatingBuiltin = (name: string): boolean =>
  * made (docs/security/codegen.md, CG-5). A builtin like it goes here beside its
  * entry in `isAllocatingBuiltin`.
  */
-const answersFreshElements = (name: string): boolean => name === "readdirSync" || name === "readdirSyncResult"
+const answersFreshElements = (name: string): boolean => name === "readdirSync"
 
 /**
  * Whether the builtin `name` is a file call answering a `Result<void, i32>`
- * under either of its names (#2981): `renameSync`, `unlinkSync`, `mkdirSync`,
- * `mkdirSyncMode` and `fileClose`, and their `…Result` bridges.
+ * (#2981): `renameSync`, `unlinkSync`, `mkdirSync`, `mkdirSyncMode` and
+ * `fileClose`.
  */
-const isVoidFileResult = (name: string): boolean => {
-  const twin = bridgeTwin(name)
-  return (
-    (isPathBridge(name) || isFdBridge(name)) &&
-    (twin === "renameSync" ||
-      twin === "unlinkSync" ||
-      twin === "mkdirSync" ||
-      twin === "mkdirSyncMode" ||
-      twin === "fileClose")
-  )
-}
+const isVoidFileResult = (name: string): boolean =>
+  name === "renameSync" ||
+  name === "unlinkSync" ||
+  name === "mkdirSync" ||
+  name === "mkdirSyncMode" ||
+  name === "fileClose"
 
 /**
  * Whether `expr` is a call that answers a `Result` whose payload may be memory
@@ -721,10 +713,10 @@ class EscapeAnalysis {
       if (isAllocatingBuiltin(builtin)) {
         this.sites.push(new Site(call, false))
       }
-      // `writeFileSync`, `appendFileSync`, `createFileSync` and the void path
-      // bridges build the `Result` they answer as `Err(e)` builds one, so only
-      // a stable outcome stacks it. `readFileSync`'s, `readBytesSync`'s and
-      // the listing and path bridges' are arena sites above with what they read.
+      // `writeFileSync`, `appendFileSync`, `createFileSync` and the void file
+      // builtins build the `Result` they answer as `Err(e)` builds one, so only
+      // a stable outcome stacks it. `readFileSync`'s, `readBytesSync`'s,
+      // `readdirSync`'s and `realpathSync`'s are arena sites above with what they read.
       if (
         (builtin === "writeFileSync" ||
           builtin === "appendFileSync" ||

@@ -59,9 +59,6 @@ import isTemplateExpression from "./emit-util" -> function @isTemplateExpression
 import storesInlineElements from "./emit-util" -> function @storesInlineElements
 import unwrapParens from "./emit-util" -> function @unwrapParens
 import unwrapStringPassthrough from "./emit-util" -> function @unwrapStringPassthrough
-import bridgeTwin from "./builtins" -> function @bridgeTwin
-import isFdBridge from "./builtins" -> function @isFdBridge
-import isPathBridge from "./builtins" -> function @isPathBridge
 import FLAG_USING from "./nodes" -> const FLAG_USING
 import Node from "./nodes" -> struct Node
 import literalLength from "./emit-arrays" -> function @literalLength
@@ -268,14 +265,9 @@ function answersFreshElements(name: string): boolean -> @answersFreshElements
   calls: nish_str_eq
   stackSites=0 stackLocals=0
 function isVoidFileResult(name: string): boolean -> @isVoidFileResult
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=false
-  escaping: name
-  calls: bridgeTwin isFdBridge isPathBridge nish_arena_mark nish_arena_release nish_str_eq
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_str_eq
   stackSites=0 stackLocals=0
-  local +0:9 twin: string (const)
-  callee +0:16 bridgeTwin -> @bridgeTwin
-  callee +2:6 isPathBridge -> @isPathBridge
-  callee +2:28 isFdBridge -> @isFdBridge
 function isPayloadCall(program: CheckedProgram, table: TypeTable, facts: FactsTable, expr: Node): boolean -> @isPayloadCall
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: FactsTable.get TypeTable.isResult TypeTable.stripNull builtinNameOf isAllocatingBuiltin isResultConstructorCall nish_panic_index unwrapParens

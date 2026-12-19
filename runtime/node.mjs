@@ -265,7 +265,7 @@ function writeBytes(bytes, from, to) {
  * a directory or a plain file, and only the plain file is a failure here, so
  * the `statSync` decides rather than the exception.
  */
-function mkdirSyncResult(path) {
+function mkdirSync(path) {
   let made;
   try {
     fs.mkdirSync(path);
@@ -307,7 +307,7 @@ function isDirectorySync(path) {
  * UTF-8. So the comparison is over the encoded bytes, which is the native order
  * exactly rather than the native order for the names that happen to be ASCII.
  */
-function readdirSyncResult(path) {
+function readdirSync(path) {
   let names;
   try {
     names = fs.readdirSync(path);
@@ -327,7 +327,7 @@ function readdirSyncResult(path) {
  * above. Node's own answer is already absolute and already normalised, which
  * is what POSIX `realpath` guarantees, so nothing here has to normalise it.
  */
-function realpathSyncResult(path) {
+function realpathSync(path) {
   try {
     return fs.realpathSync(path);
   } catch (e) {
@@ -524,7 +524,7 @@ function wallClockNanos() {
  * `stat` threw (`fileErrno`'s, so a NUL is -2 as natively) as a bigint, so a
  * time before 1970, a negative number, is never read as one.
  */
-function statMtimeSyncResult(path) {
+function statMtimeSync(path) {
   try {
     return fs.statSync(path).mtimeMs;
   } catch (e) {
@@ -541,7 +541,7 @@ function statMtimeSyncResult(path) {
  * answers what `runtime-host.c` answers, an `i64` as a BigInt because that is
  * how one is held on this side.
  */
-function lstatOwnerModeSyncResult(path) {
+function lstatOwnerModeSync(path) {
   try {
     const st = fs.lstatSync(path);
     return BigInt.asIntN(64, (BigInt(st.uid >>> 0) << 32n) | BigInt(st.mode >>> 0));
@@ -597,10 +597,10 @@ const CALLS = {
   createFileExclusiveSync,
   mkdirSyncMode,
   writeBytes,
-  mkdirSyncResult,
+  mkdirSync,
   isDirectorySync,
-  readdirSyncResult,
-  realpathSyncResult,
+  readdirSync,
+  realpathSync,
   platform,
   arch,
   getenv,
@@ -613,8 +613,8 @@ const CALLS = {
   totalMemory,
   monotonicNanos,
   wallClockNanos,
-  statMtimeSyncResult,
-  lstatOwnerModeSyncResult,
+  statMtimeSync,
+  lstatOwnerModeSync,
   geteuid,
   isExecutableSync,
   isTerminal,

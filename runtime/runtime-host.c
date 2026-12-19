@@ -138,7 +138,7 @@ double nish_stat_mtime(const nish_str *path) {
   return nish_stat_mtime_into(path, &ms) == 0 ? ms : __builtin_nan("");
 }
 
-/* `statMtimeSyncResult(path)` (#2889): the same reading into `*out`,
+/* `statMtimeSync(path)` (#2889): the same reading into `*out`,
    answering 0, or the positive errno `stat` set (5, `EIO`, should it set
    none), leaving `*out` unwritten. */
 int32_t nish_stat_mtime_into(const nish_str *path, double *out) {
@@ -171,7 +171,7 @@ int64_t nish_lstat_owner_mode(const nish_str *path) {
   return nish_lstat_owner_mode_into(path, &v) == 0 ? v : -1;
 }
 
-/* `lstatOwnerModeSyncResult(path)` (#2889): the same word into `*out`,
+/* `lstatOwnerModeSync(path)` (#2889): the same word into `*out`,
    answering 0, or the positive errno `lstat` set (5, `EIO`, should it set
    none), leaving `*out` unwritten. */
 int32_t nish_lstat_owner_mode_into(const nish_str *path, int64_t *out) {
