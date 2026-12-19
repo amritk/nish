@@ -358,7 +358,7 @@
  * known. A nested union does the same inside the bytes its parent read ahead
  * over only when it is decoded, so each byte of the input is read again at
  * most once per level of nesting above it: at most `maxDepth` times
- * (docs/security/json.md, JSON-17), counted in `JsonDecoder.unionReread`.
+ * (docs/security/json.md, JSON-17), counted in `JsonTokenizer.unionReread`.
  *
  * `jsonDecode` decodes into the object it is given and cannot change which
  * class that is, so a union is decoded with `jsonDecodeUnion(d, prev)`, which
@@ -798,20 +798,6 @@ export class JsonDecoder {
    * ended, or a value `takeNull` found was not `null`.
    */
   private held: boolean = false
-  /** The `{` of the union object `unionTag` read ahead in, or `-1` when its tag was the first key. */
-  private unionStart: i32 = -1
-  /**
-   * The bytes this decoding has read twice: for each tagged union whose tag
-   * was not its first key, those from its `{` to the end of its tag, which
-   * the decoder read ahead over and then reads again as the variant's
-   * fields. A byte is read again once for each union object it is inside,
-   * so this is at most `maxDepth` times the input's length
-   * (docs/security/json.md, JSON-17), and it stops at `i32`'s largest
-   * value, 2147483647, which only raised limits reach; `reset` clears it.
-   * It counts the spans `enterUnion` reads again, not the keys `unionTag`
-   * steps over to find a tag.
-   */
-  unionReread: i32 = 0
 
   /**
    * A decoder over `src[off, off + len)`, with no error and no map key taken.
@@ -840,8 +826,6 @@ export class JsonDecoder {
     this.errorAt = -1
     this.held = false
     this.mapKeys = 0
-    this.unionStart = -1
-    this.unionReread = 0
   }
 
   /**
@@ -1125,20 +1109,25 @@ export class JsonDecoder {
   /**
    * Opens a tagged union's object and reads ahead to its tag, the key `key`,
    * stepping over the values of the keys before it, and leaves the tag's
-   * string as the current token for `keyLength`, `keyByte` and `keyIs`.
-   * When the tag was not the first key, `enterUnion` goes back to the
-   * object's first key. A missing tag, or one that is not a string, is
-   * `JSON_DECODE_TAG`; any other value than an object is `JSON_DECODE_TYPE`.
+   * string as the current token for `keyLength`, `keyByte` and `keyIs`. A
+   * missing tag, or one that is not a string, is `JSON_DECODE_TAG`; any other
+   * value than an object is `JSON_DECODE_TYPE`.
+   *
+   * What it answers is the union's own state, held by the decoder the
+   * compiler writes for the union and handed to `enterUnion`, so a decoder
+   * that decodes no union keeps none.
    *
    * @param key The tag's key on the wire.
-   * @returns `true` at the tag's string; `false` after any error.
+   * @returns At the tag's string, `-1` when the tag was the object's first
+   *   key, or else the offset of the object's `{`, where `enterUnion` goes
+   *   back to; `-2` after any error.
    *
    * @internal Called by name by the decoder the compiler writes for a union,
    *   src/emit-json.ts.
    */
-  unionTag(key: string): boolean {
+  unionTag(key: string): i32 {
     if (!this.beginObject()) {
-      return false
+      return -2
     }
     const tok: JsonTokenizer = this.tok
     const start: i32 = tok.tokStart
@@ -1148,24 +1137,23 @@ export class JsonDecoder {
         const k: i32 = tok.next()
         if (k < 0) {
           this.fail(k, tok.errorAt)
-          return false
+          return -2
         }
         if (k !== JSON_TOK_STRING) {
           this.fail(JSON_DECODE_TAG, tok.tokStart)
-          return false
+          return -2
         }
-        this.unionStart = first ? -1 : start
-        return true
+        return first ? -1 : start
       }
       first = false
       const k: i32 = tok.skipValue()
       if (k < 0) {
         this.fail(k, tok.errorAt)
-        return false
+        return -2
       }
     }
     this.fail(JSON_DECODE_TAG, start)
-    return false
+    return -2
   }
 
   /**
@@ -1176,7 +1164,6 @@ export class JsonDecoder {
    *   src/emit-json.ts.
    */
   unknownTag(): void {
-    this.unionStart = -1
     this.fail(JSON_DECODE_TAG, this.tok.tokStart)
   }
 
@@ -1184,26 +1171,36 @@ export class JsonDecoder {
    * Readies the object `unionTag` read the tag of for its variant's fields:
    * when the tag was the first key, the next key is the one after it; when it
    * was not, the object starts over from its first key, and the tag is read
-   * again as a field.
+   * again as a field. The bytes from the `{` to the end of the tag are read
+   * twice, once for each union object they are inside, so a decoding reads
+   * its input at most `maxDepth` + 1 times (docs/security/json.md, JSON-17).
    *
+   * @param start What `unionTag` answered for this object: `-1`, or its `{`.
    * @returns `true` when the tag is already read; `false` when it is still to come.
    *
    * @internal Called by name by the decoder the compiler writes for a union,
    *   src/emit-json.ts.
    */
-  enterUnion(): boolean {
-    const start: i32 = this.unionStart
+  enterUnion(start: i32): boolean {
     if (start < 0) {
       return true
     }
-    this.unionStart = -1
-    // Held at `i32`'s largest value, where raised limits could carry a sum
-    // past it: nothing an input holds may panic. The sum of three `i32`s
-    // cannot wrap an `i64`, and below the cap it is the `i32` it was.
-    const total: i64 = toI64(this.unionReread) + toI64(this.tok.tokEnd) - toI64(start)
-    this.unionReread = total > toI64(2147483647) ? 2147483647 : toI32(total)
     this.tok.rewindObject(start)
     return false
+  }
+
+  /**
+   * The bytes this decoding has read twice, `JsonTokenizer.unionReread` of
+   * its tokenizer: at most `maxDepth` times the input's length
+   * (docs/security/json.md, JSON-17). A method, not a field, so the count
+   * costs a decoder no byte and `reset` no store.
+   *
+   * @returns The bytes read again since the decoder last started over.
+   *
+   * @internal Read by tests/link/json_tagged_union, which pins the counts.
+   */
+  unionReread(): i32 {
+    return this.tok.unionReread
   }
 
   /**

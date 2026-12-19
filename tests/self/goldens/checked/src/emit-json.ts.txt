@@ -1321,67 +1321,69 @@ function emitJsonDecodeUnionBody(emitter: Emitter, part: JsonPart): void -> @emi
   callee +6:18 IRFunction.newBlock -> @IRFunction.newBlock
   local +7:9 unknown: IRBlock (const)
   callee +7:19 IRFunction.newBlock -> @IRFunction.newBlock
-  local +8:9 found: string (const)
-  callee +8:17 jsonCallMethod -> @jsonCallMethod
-  callee +9:12 Emitter.stringConstant -> @Emitter.stringConstant
-  callee +11:3 jsonBranch -> @jsonBranch
-  callee +12:3 IRFunction.placeBlock -> @IRFunction.placeBlock
-  callee +13:3 emitJsonDispatch -> @emitJsonDispatch
-  callee +13:35 new JsonDispatch -> @JsonDispatch.constructor
-  local +15:7 k: i32 (let)
-  local +18:11 info: StructInfo (const)
-  local +19:11 block: IRBlock (const)
-  local +21:11 field: FieldInfo | null (const)
-  callee +21:19 jsonTagFieldOf -> @jsonTagFieldOf
-  local +22:11 member: i32 (const)
-  callee +22:41 TypeTable.memberValue -> @TypeTable.memberValue
-  local +24:11 object: string (const)
-  callee +25:5 IRFunction.placeBlock -> @IRFunction.placeBlock
-  local +26:11 held: IRBlock (const)
-  callee +26:18 IRFunction.newBlock -> @IRFunction.newBlock
-  local +27:11 reuse: IRBlock (const)
-  callee +27:19 IRFunction.newBlock -> @IRFunction.newBlock
-  local +28:11 make: IRBlock (const)
-  callee +28:18 IRFunction.newBlock -> @IRFunction.newBlock
-  local +29:11 into: IRBlock (const)
-  callee +29:18 IRFunction.newBlock -> @IRFunction.newBlock
-  local +30:11 absent: string (const)
-  callee +30:20 IRFunction.emitValue -> @IRFunction.emitValue
-  callee +31:5 jsonBranch -> @jsonBranch
-  callee +32:5 IRFunction.placeBlock -> @IRFunction.placeBlock
-  local +33:11 ptr: string (const)
-  callee +33:17 IRFunction.emitValue -> @IRFunction.emitValue
-  local +34:11 tag: string (const)
-  callee +34:17 IRFunction.emitValue -> @IRFunction.emitValue
-  local +35:11 same: string (const)
-  callee +35:18 IRFunction.emitValue -> @IRFunction.emitValue
-  callee +36:5 jsonBranch -> @jsonBranch
-  callee +37:5 IRFunction.placeBlock -> @IRFunction.placeBlock
-  local +38:11 old: string (const)
+  local +11:9 start: string (const)
+  callee +11:17 jsonCallMethod -> @jsonCallMethod
+  callee +12:12 Emitter.stringConstant -> @Emitter.stringConstant
+  local +14:9 found: string (const)
+  callee +14:17 IRFunction.emitValue -> @IRFunction.emitValue
+  callee +15:3 jsonBranch -> @jsonBranch
+  callee +16:3 IRFunction.placeBlock -> @IRFunction.placeBlock
+  callee +17:3 emitJsonDispatch -> @emitJsonDispatch
+  callee +17:35 new JsonDispatch -> @JsonDispatch.constructor
+  local +19:7 k: i32 (let)
+  local +22:11 info: StructInfo (const)
+  local +23:11 block: IRBlock (const)
+  local +25:11 field: FieldInfo | null (const)
+  callee +25:19 jsonTagFieldOf -> @jsonTagFieldOf
+  local +26:11 member: i32 (const)
+  callee +26:41 TypeTable.memberValue -> @TypeTable.memberValue
+  local +28:11 object: string (const)
+  callee +29:5 IRFunction.placeBlock -> @IRFunction.placeBlock
+  local +30:11 held: IRBlock (const)
+  callee +30:18 IRFunction.newBlock -> @IRFunction.newBlock
+  local +31:11 reuse: IRBlock (const)
+  callee +31:19 IRFunction.newBlock -> @IRFunction.newBlock
+  local +32:11 make: IRBlock (const)
+  callee +32:18 IRFunction.newBlock -> @IRFunction.newBlock
+  local +33:11 into: IRBlock (const)
+  callee +33:18 IRFunction.newBlock -> @IRFunction.newBlock
+  local +34:11 absent: string (const)
+  callee +34:20 IRFunction.emitValue -> @IRFunction.emitValue
+  callee +35:5 jsonBranch -> @jsonBranch
+  callee +36:5 IRFunction.placeBlock -> @IRFunction.placeBlock
+  local +37:11 ptr: string (const)
+  callee +37:17 IRFunction.emitValue -> @IRFunction.emitValue
+  local +38:11 tag: string (const)
   callee +38:17 IRFunction.emitValue -> @IRFunction.emitValue
-  callee +39:5 IRFunction.emit -> @IRFunction.emit
-  callee +40:5 IRFunction.placeBlock -> @IRFunction.placeBlock
-  local +41:11 made: string (const)
-  callee +41:18 IRFunction.emitValue -> @IRFunction.emitValue
-  callee +41:50 jsonRequestPart -> @jsonRequestPart
-  local +42:11 madeEdge: string (const)
-  callee +42:22 IRFunction.currentBlock -> @IRFunction.currentBlock
+  local +39:11 same: string (const)
+  callee +39:18 IRFunction.emitValue -> @IRFunction.emitValue
+  callee +40:5 jsonBranch -> @jsonBranch
+  callee +41:5 IRFunction.placeBlock -> @IRFunction.placeBlock
+  local +42:11 old: string (const)
+  callee +42:17 IRFunction.emitValue -> @IRFunction.emitValue
   callee +43:5 IRFunction.emit -> @IRFunction.emit
   callee +44:5 IRFunction.placeBlock -> @IRFunction.placeBlock
-  local +45:11 target: string (const)
-  callee +45:20 IRFunction.emitValue -> @IRFunction.emitValue
-  local +46:11 first: string (const)
-  callee +46:19 jsonCallMethod -> @jsonCallMethod
-  local +47:11 callee: string (const)
-  callee +47:20 jsonRequestIn -> @jsonRequestIn
-  callee +48:5 IRFunction.emit -> @IRFunction.emit
-  callee +49:5 IRFunction.emit -> @IRFunction.emit
-  callee +49:34 IRFunction.emitValue -> @IRFunction.emitValue
-  callee +52:3 IRFunction.placeBlock -> @IRFunction.placeBlock
-  callee +53:3 jsonCallMethod -> @jsonCallMethod
-  callee +54:3 IRFunction.emit -> @IRFunction.emit
-  callee +55:3 IRFunction.placeBlock -> @IRFunction.placeBlock
-  callee +56:3 IRFunction.emit -> @IRFunction.emit
+  local +45:11 made: string (const)
+  callee +45:18 IRFunction.emitValue -> @IRFunction.emitValue
+  callee +45:50 jsonRequestPart -> @jsonRequestPart
+  local +46:11 madeEdge: string (const)
+  callee +46:22 IRFunction.currentBlock -> @IRFunction.currentBlock
+  callee +47:5 IRFunction.emit -> @IRFunction.emit
+  callee +48:5 IRFunction.placeBlock -> @IRFunction.placeBlock
+  local +49:11 target: string (const)
+  callee +49:20 IRFunction.emitValue -> @IRFunction.emitValue
+  local +50:11 first: string (const)
+  callee +50:19 jsonCallMethod -> @jsonCallMethod
+  local +51:11 callee: string (const)
+  callee +51:20 jsonRequestIn -> @jsonRequestIn
+  callee +52:5 IRFunction.emit -> @IRFunction.emit
+  callee +53:5 IRFunction.emit -> @IRFunction.emit
+  callee +53:34 IRFunction.emitValue -> @IRFunction.emitValue
+  callee +56:3 IRFunction.placeBlock -> @IRFunction.placeBlock
+  callee +57:3 jsonCallMethod -> @jsonCallMethod
+  callee +58:3 IRFunction.emit -> @IRFunction.emit
+  callee +59:3 IRFunction.placeBlock -> @IRFunction.placeBlock
+  callee +60:3 IRFunction.emit -> @IRFunction.emit
 function emitJsonDecodeKindUnionBody(emitter: Emitter, part: JsonPart, f: JsonField): void -> @emitJsonDecodeKindUnionBody
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via jsonFail
