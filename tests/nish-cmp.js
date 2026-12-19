@@ -32896,6 +32896,12 @@ const DECLARED = [
     changelog: "constraints in decode",
     why: "a case new in this change: its class gives static readonly json a constraints option, which the reference refuses as an unknown option and the candidate compiles",
   })),
+  {
+    program: "bench/std-json-constraints.ts",
+    file: "exit",
+    changelog: "constraints in decode",
+    why: "a counted bench program new in this change: its class gives static readonly json a constraints option, which the reference refuses as an unknown option and the candidate compiles",
+  },
   ...[
     ["docs/cookbook/cls-inline-array.ts", "cls-inline-array.ll"],
     ["src/caller-contract.ts", "emit-ops.ll"],
