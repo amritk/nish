@@ -876,6 +876,11 @@ written:
 schema: user.schema.json: #/properties/name/minLength: `minLength` is a validation keyword; validation lands in WP62 S4
 ```
 
+An annotation on the `items` of an array of scalars is refused too, since a
+field has nowhere to keep it, and so is an object class whose name would be
+`JsonNumber` when `--exact-numbers` makes the module import that type: give
+the class another name with `--name`.
+
 A property whose name is not an identifier is renamed (`first-name` becomes
 `firstName`, `class` becomes `class_`) and the class's `rename` keeps its JSON
 key. The flags:
