@@ -1523,15 +1523,15 @@ export const main = (): i32 => {
 The keywords are `minimum`, `maximum`, `exclusiveMinimum`,
 `exclusiveMaximum` and `multipleOf` on a number; `minLength`, `maxLength`
 (in code points), `pattern` and `format` on a string; `enum` and `const` on a
-string or an integer; `minItems`, `maxItems` and `uniqueItems` on an array;
-and `minProperties` and `maxProperties` on a `Map`. The compiler refuses a
-keyword a field's type cannot take, a value of the wrong kind, a low bound
-above its high bound, a pattern `nish/regex` cannot compile and a format
+string or an integer; `minItems` and `maxItems` on an array, and
+`uniqueItems` on an array of integers, strings or booleans; and `minProperties` and `maxProperties` on a `Map`. The compiler refuses a
+keyword a field's type cannot take, a value of the wrong kind, a `minimum`
+above its `maximum` (and the same for the lengths, item and property counts), a pattern `nish/regex` cannot compile and a format
 `nish/json-format` does not know. A `NaN` fails every bound, a `null` in a
 `| null` field is not checked, and the first failure in the document is the
 one reported. A pattern is compiled once per decoder and matches in time
-linear in the string. Encoding checks nothing, and a class with no
-`constraints` decodes exactly as before.
+linear in the string. Encoding checks nothing, and a field with no
+constraints gets no check.
 
 These calls need the compiler: under Node, where the types are erased, they end
 the program with an error. The rules in full are in

@@ -43,7 +43,7 @@ import { StringMap, StringSet } from "./map"
 import { CheckContext } from "./context"
 import { StringBuilder, jsonQuote } from "./strings"
 import { withoutSeparators } from "./lexer"
-import { numericLiteralValue, parseIntegerLiteral } from "./constants"
+import { parseIntegerLiteral } from "./constants"
 import { regexCompile } from "nish/regex"
 import { jsonFormatId } from "nish/json-format"
 import { FLAG_COMPUTED, FLAG_DEFINITE, FLAG_OPTIONAL, FLAG_READONLY, Node, NodeKind } from "./nodes"
@@ -1165,6 +1165,40 @@ class JsonDecimal {
     this.exponent = all.length === 0 ? 0 : exponent
   }
 
+  /** -1, 0 or 1 as the value is below, equal to or above `other`'s, compared exactly. */
+  compare(other: JsonDecimal): i32 {
+    const sign = this.sign()
+    const otherSign = other.sign()
+    if (sign !== otherSign) {
+      return sign < otherSign ? -1 : 1
+    }
+    // Same sign: the magnitudes' order, by their count of integer digits, then digit by digit.
+    let order = 0
+    const length = this.digits.length + this.exponent
+    const otherLength = other.digits.length + other.exponent
+    if (length !== otherLength) {
+      order = length < otherLength ? -1 : 1
+    } else {
+      const longest = Math.max(this.digits.length, other.digits.length)
+      for (let i = 0; i < longest && order === 0; i = i + 1) {
+        const a = i < this.digits.length ? this.digits.charCodeAt(i) : 48
+        const b = i < other.digits.length ? other.digits.charCodeAt(i) : 48
+        if (a !== b) {
+          order = a < b ? -1 : 1
+        }
+      }
+    }
+    return sign < 0 ? -order : order
+  }
+
+  /** -1, 0 or 1 as the value is negative, zero or positive. */
+  private sign(): i32 {
+    if (this.digits.length === 0) {
+      return 0
+    }
+    return this.negative ? -1 : 1
+  }
+
   /** Whether the value is a whole number. */
   integer(): boolean {
     return this.exponent >= 0
@@ -1502,10 +1536,6 @@ export const jsonConstraintOf = (field: FieldInfo, keyword: i32): JsonConstraint
   return null
 }
 
-/** The value of a bound's text, its `-` included, as an `f64`: close enough to order two bounds the checker accepted. */
-const jsonSignedValue = (text: string): f64 =>
-  text.charCodeAt(0) === 45 ? -numericLiteralValue(text.slice(1, text.length)) : numericLiteralValue(text)
-
 /** NL2889 when `field`'s lower bound `low` is above its upper bound `high`, so no value passes both. */
 const jsonCheckRange = (
   ctx: CheckContext,
@@ -1522,7 +1552,8 @@ const jsonCheckRange = (
   if (lo === null || hi === null || ctx.errored) {
     return
   }
-  const above = lo.text.length > 0 ? jsonSignedValue(lo.text) > jsonSignedValue(hi.text) : lo.value > hi.value
+  const above =
+    lo.text.length > 0 ? new JsonDecimal(lo.text).compare(new JsonDecimal(hi.text)) > 0 : lo.value > hi.value
   if (above) {
     // The words after the upper bound's name are NL2889's.
     ctx.error(
@@ -1553,6 +1584,12 @@ const jsonReadConstraints = (ctx: CheckContext, info: StructInfo, value: Node): 
     }
     const field = jsonOptionField(ctx, info, prop, "constraints", prop.text)
     if (field === null) {
+      return
+    }
+    // The rest field holds the keys no field declares, and no decoding checks
+    // a constraint on it.
+    if (field.name === info.jsonRest) {
+      jsonRestMisuse(ctx, info, prop, `names \`${field.name}\`, and the class's other options also name it`)
       return
     }
     if (!constrained.add(field.name)) {

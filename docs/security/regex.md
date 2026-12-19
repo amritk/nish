@@ -54,7 +54,7 @@ when: a typed-JSON class's `constraints` `pattern` (#1880), which
 `JsonDecoder.matches` in `std/json-typed.ts` compiles once per decoder and
 runs with `test` on each decoded string. That is this record's first case,
 the pattern the program's and the subject the attacker's, so one search per
-value is linear; the caching is recorded as JSON-25 in [json.md](json.md).
+value is linear; the caching is recorded as JSON-25 in [json.md](json.md). A class's `format: "regex"` is the other case: it compiles the body's string as a pattern (`isRegex` in `std/json-format.ts`) and runs nothing against it, so the attacker chooses a pattern this record's compile limits bound (`REGEX_MAX_INSTRUCTIONS`, the 4 MiB slot table).
 
 ## Threat model
 

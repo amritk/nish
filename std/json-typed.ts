@@ -840,8 +840,8 @@ export class JsonRaw {
 
 /**
  * One decoding: a tokenizer over the input and the sticky error. Make one per
- * connection and `reset` it per request; nothing it does allocates but the
- * strings it decodes, the arrays it grows and the objects it makes.
+ * connection and `reset` it per request. Besides what it decodes, it allocates
+ * for a `pattern` or `uniqueItems` constraint: the regex, its match, the set.
  */
 export class JsonDecoder {
   /** The tokenizer over the input, under the caller's `JsonLimits`. */
