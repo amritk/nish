@@ -1,0 +1,1 @@
+schema: refused/field_collision.json: #/properties/aB: field `aB` is also #/properties/a b's; --name #/properties/aB=<name> settles it

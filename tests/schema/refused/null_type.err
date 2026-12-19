@@ -1,0 +1,1 @@
+schema: refused/null_type.json: #/properties/a/type: a `null` type is a nullable, which lands in WP62 S3

@@ -1,0 +1,1 @@
+schema: refused/type_union.json: #/properties/a/type: a list of types is a union, which lands in WP62 S3

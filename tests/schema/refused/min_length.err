@@ -1,0 +1,1 @@
+schema: refused/min_length.json: #/properties/a/minLength: `minLength` is a validation keyword; validation lands in WP62 S4

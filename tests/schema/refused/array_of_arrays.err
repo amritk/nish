@@ -1,0 +1,1 @@
+schema: refused/array_of_arrays.json: #/properties/a/items/type: an array of arrays lands in WP62 S3

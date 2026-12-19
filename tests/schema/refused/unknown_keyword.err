@@ -1,0 +1,1 @@
+schema: refused/unknown_keyword.json: #/properties/a/frobnicate: unknown keyword `frobnicate`; --allow-unknown frobnicate keeps it as a JSDoc tag

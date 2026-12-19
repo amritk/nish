@@ -8,5 +8,11 @@ PASS  full: the renamed key lands in its field
 PASS  full: an array of objects decodes
 PASS  full: given optional values replace the defaults
 PASS  additionalProperties false: an unknown key is refused
+PASS  ignoreUnknown off: the root still refuses an unknown key
+PASS  ignoreUnknown off: the address still steps over one
+PASS  ignoreUnknown off: the geo inside the address still refuses one
+PASS  ignoreUnknown on: the root still refuses an unknown key
+PASS  ignoreUnknown on: the address still steps over one
+PASS  ignoreUnknown on: the geo inside the address still refuses one
 PASS  required: a missing key is refused
-schema_decode: 11 passed, 0 failed, 0 skipped
+schema_decode: 17 passed, 0 failed, 0 skipped

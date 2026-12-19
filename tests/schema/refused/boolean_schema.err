@@ -1,0 +1,1 @@
+schema: refused/boolean_schema.json: #/properties/a: a boolean schema lands in WP62 S3
