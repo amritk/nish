@@ -897,7 +897,12 @@ What it maps today:
   every branch's properties and `required`; two branches that define the same
   property or set the same class keyword are refused, and so is a branch
   that sets `additionalProperties: false` while another adds properties.
-- A nested object's `default` starts the field as that object.
+- A nested object's `default` is kept only when it is what a new value of
+  its class already holds: `{}`, or members that each equal the default of
+  their field. Any other object default is a warning, and the field starts
+  as a new value of its class.
+- One schema writes at most 1000 classes; a schema that needs more is
+  refused.
 - `title`, `description`, `examples`, `deprecated`, `readOnly`, `writeOnly`,
   `externalDocs` and `x-*` keywords become the class's or field's JSDoc;
   `$comment` becomes a `//` line above it. One of the wrong kind (a

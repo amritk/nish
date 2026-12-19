@@ -1005,8 +1005,9 @@ The schema is a file the developer chose, read at build time; the generated
 module is source the compiler checks like any other. The generator still
 bounds what it reads: the schema is parsed with `JsonLimits` (depth, string
 and number lengths), `$ref` resolution keeps a visiting set so a cycle of
-references is a refusal, not a loop, and a class count limit stops a schema
-that would expand without end. The escaping of §9.3 keeps schema text inside
+references is a refusal, not a loop, and a class count limit (1000,
+`SCHEMA_MAX_CLASSES` in `src/schema-emit.ts`) stops a schema that would
+expand without end. The escaping of §9.3 keeps schema text inside
 the comments and literals it is written into. The decoder the classes get is
 `jsonDecode`'s, whose record is `docs/security/json.md`; a `pattern` it checks
 is WP61's, bounded there. The generator reads no network, terminal or other
