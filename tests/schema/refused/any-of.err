@@ -1,0 +1,1 @@
+schema: refused/any-of.json: #/properties/a/anyOf: `anyOf` lands in WP62 S3

@@ -1,0 +1,1 @@
+--camel --root Doc --name #/properties/first_name=given --name #/properties/home=Place --drop-vendor --allow-unknown flavour

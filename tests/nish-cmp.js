@@ -12987,6 +12987,19 @@ const countRangeInPlace = (why, filesByProgram) =>
     files.map((file) => ({ program, file, changelog: COUNT_RANGE_IN_PLACE, why }))
   )
 
+/** The changelog words of the reopenCursor arena fix: the commit subject carries them verbatim. */
+const REOPEN_CURSOR_CODE = "reopenCursorCode reopens a cursor without allocating"
+/**
+ * Every corpus program that reaches nish/sqlite: `cursorHandle` answers a
+ * plain `i32`, `reopenCursorCode` and `closeToReopen` join `Database`, and
+ * `selectRow` refills its buffer in place, so sqlite.ll and every main that
+ * declares its types move.
+ */
+const reopenCursorCode = (why, filesByProgram) =>
+  Object.entries(filesByProgram).flatMap(([program, files]) =>
+    files.map((file) => ({ program, file, changelog: REOPEN_CURSOR_CODE, why }))
+  )
+
 /** The changelog words of openDatabase's `vfs` argument (std/sqlite.ts). */
 const OPEN_DATABASE_VFS = "openDatabase takes a vfs option"
 /**
@@ -17214,6 +17227,40 @@ const DECLARED = [
       "tests/link/std_sqlite_wasi/main.ts": ["main.ll", "sqlite.ll"],
       "tests/link/std_sqlite_with_record/main.ts": ["main.ll", "sqlite.ll"],
       "tests/link/std_sqlite_with_record_threads/main.ts": ["main.ll", "sqlite.ll"],
+    }
+  ),
+  ...reopenCursorCode(
+    "std/sqlite.ts's cursorHandle answers a plain i32, Database gains reopenCursorCode and closeToReopen, and Cursor.selectRow refills its buffer in place, so sqlite.ll and every main that reaches a Database move",
+    {
+      "bench/sqlite-feed/main.ts": ["main.ll", "sqlite.ll"],
+      "bench/sqlite/main.ts": ["main.ll", "sqlite.ll"],
+      "tests/link/sqlite_busy_backoff/main.ts": ["main.ll", "sqlite.ll"],
+      "tests/link/std_sqlite/main.ts": ["main.ll", "sqlite.ll"],
+      "tests/link/std_sqlite_caps/main.ts": ["main.ll", "sqlite.ll"],
+      "tests/link/std_sqlite_cause/main.ts": ["main.ll", "sqlite.ll"],
+      "tests/link/std_sqlite_cursor/main.ts": ["main.ll", "sqlite.ll"],
+      "tests/link/std_sqlite_cursor_count/main.ts": ["main.ll", "sqlite.ll"],
+      "tests/link/std_sqlite_cursor_feed/main.ts": ["main.ll", "sqlite.ll"],
+      "tests/link/std_sqlite_cursor_row/main.ts": ["main.ll", "sqlite.ll"],
+      "tests/link/std_sqlite_cursor_rowid/main.ts": ["main.ll", "sqlite.ll"],
+      "tests/link/std_sqlite_cursor_schema/main.ts": ["main.ll", "sqlite.ll"],
+      "tests/link/std_sqlite_cursor_shapes/main.ts": ["main.ll", "sqlite.ll"],
+      "tests/link/std_sqlite_cursor_sql/main.ts": ["main.ll", "sqlite.ll"],
+      "tests/link/std_sqlite_cursor_stale/main.ts": ["main.ll", "sqlite.ll"],
+      "tests/link/std_sqlite_excl/main.ts": ["main.ll", "sqlite.ll"],
+      "tests/link/std_sqlite_excl_second/main.ts": ["main.ll", "sqlite.ll"],
+      "tests/link/std_sqlite_norow/main.ts": ["main.ll", "sqlite.ll"],
+      "tests/link/std_sqlite_nul/main.ts": ["main.ll", "sqlite.ll"],
+      "tests/link/std_sqlite_vfs_wasi/main.ts": ["main.ll", "sqlite.ll"],
+      "tests/link/std_sqlite_wasi/main.ts": ["main.ll", "sqlite.ll"],
+      "tests/link/std_sqlite_with_record/main.ts": ["main.ll", "sqlite.ll"],
+      "tests/link/std_sqlite_with_record_threads/main.ts": ["main.ll", "sqlite.ll"],
+    }
+  ),
+  ...reopenCursorCode(
+    "the program calls Database.reopenCursorCode, which the reference's std/sqlite.ts does not have, so only the candidate compiles it",
+    {
+      "tests/link/std_sqlite_cursor_record/main.ts": ["exit"],
     }
   ),
   ...openDatabaseVfs(
@@ -32592,6 +32639,13 @@ const DECLARED = [
     changelog: "one instantiation per reference set",
     why: "a function reference passed to a function-typed parameter instantiates the callee once per reference set as <callee>$fn.ref.<n>, taking the set's dispatcher value as a parameter, where the reference instantiated it once per call site through a forwarding arrow",
   })),
+  // #3362 (WP51): a field or element holding a function reference is passed for a function parameter, read once at its place among the arguments.
+  ...["tests/cases/fnref_arg_field.ts", "tests/cases/fnref_arg_element.ts"].map((program) => ({
+    program,
+    file: "exit",
+    changelog: "pass a field or element reference argument",
+    why: "a case new in this change: it passes a field or an array element holding a function reference for a function parameter, which the reference refuses as read again at each call (NL2759)",
+  })),
   // #2412 (WP93 S3): --emit-dts and --emit-napi refuse a function-typed field only in a class a host-visible signature reaches.
   ...["tests/link/fnref_sidecar_emit_dts/main.ts", "tests/link/fnref_sidecar_emit_napi/main.ts"].map((program) => ({
     program,
@@ -32781,6 +32835,29 @@ const DECLARED = [
     file,
     changelog: "early index guards for counted loops",
     why: "a counted loop with an inclusive or stepped counter computes in its preheader whether any pass can index out of range, and each kept index check in the body branches on that flag to bounds.test before its icmp; no check is dropped",
+  })),
+  // WP62 S2: the self-hosted `nish schema` modules link std/json-tokenizer, whose field `off` became `unionReread` on main.
+  ...["src/compile.ts", "src/schema-cli.ts", "src/schema-emit.ts"].map((program) => ({
+    program,
+    file: "json-tokenizer.ll",
+    changelog: "tagged-union state",
+    why: "JsonTokenizer's dead i32 field off becomes unionReread in the same slot, so reset stores 0 there and rewindObject adds the span it goes back over; the schema modules link the tokenizer through std/json and declare it as every other program does",
+  })),
+  {
+    program: "tests/link/schema_decode/main.ts",
+    file: "exit",
+    changelog: "nish schema for plain objects",
+    why: "a case new in this change: it decodes the classes `nish schema` writes, whose optional fields take their default in the constructor, which the reference refuses as an optional field with no initializer",
+  },
+  // WP62 S2: the same field rename reaches the C header each schema module declares JsonTokenizer in.
+  ...[
+    ["src/schema-cli.ts", "schema-cli.h"],
+    ["src/schema-emit.ts", "schema-emit.h"],
+  ].map(([program, file]) => ({
+    program,
+    file,
+    changelog: "tagged-union state",
+    why: "JsonTokenizer's dead i32 field off becomes unionReread in the same slot, so the module's C header names the field unionReread where the reference names it off; one line, no layout change",
   })),
 ]
 

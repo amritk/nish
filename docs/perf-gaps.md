@@ -81,8 +81,6 @@ row's section has the evidence.
 
 escalated: `vec3` the cost is SLP packing (timed: 10% faster with it off), but turning it off costs nbody 12%, and the per-program switch is in `scripts/build.sh`, outside S4's files
 
-escalated: `par-nbody` the instruction gap is the bench's class-reference layout; the time gap is not attributed
-
 escalated: `par-histogram` the loss did not reproduce here, and the mutex hypothesis needs a quiet host
 
 escalated: `json serialize, citm_catalog.json` the fix is integer formatting in `std/bytes.ts`, outside S8's files
@@ -551,9 +549,31 @@ thread before the tasks start. Page faults are equal on both sides.
 written before any read. If proving that needs analysis outside S6's files,
 or a change to the runtime allocator, the row is escalated then.
 
-## par-nbody: slower than Rayon (1.076) and Rayon native (1.115)
+**After S5's partitioner (#3442).** `node bench/run.mjs --only
+par-nbody,par-compute --twin-runs 5 --gate --base <main's build/nish>`: 5 runs
+of 11 rounds after a warm-up, interleaved, 55 samples per side, unpinned,
+Intel(R) Xeon(R) Processor @ 2.30GHz, 4 logical cores; bench code at main's
+774ac937 (S5 changes none of it), Nish with S5's runtime, `--base` built from
+774ac937. A-vs-A band ±3.0%.
 
-Same par run. A-vs-A band ±1.8%.
+| side | median | spread | Nish ratio | verdict |
+| --- | ---: | ---: | ---: | --- |
+| Nish | 189.7 ms | 20.0% | | |
+| Rust `thread::scope` | 182.7 ms | 31.9% | 1.038 | slower |
+| Rust `thread::scope` native | 180.7 ms | 38.0% | 1.050 | slower |
+| Rust Rayon | 182.0 ms | 24.0% | 1.042 | slower |
+| Rust Rayon native | 180.8 ms | 23.7% | 1.049 | slower |
+| Go | 184.3 ms | 24.6% | 1.029 | level |
+| `--base` | 193.5 ms | 21.6% | 0.980 | level |
+
+Level with `--base`, as expected: par-compute's region is not capped by its
+grain, so its piece count is what it was, and the gap is still the fill above.
+It stays S6's.
+
+## par-nbody: closed by S5 (was slower than Rayon, 1.076, and Rayon native, 1.115)
+
+Same par run, before S5's partitioner: the gap below is closed (see "Time" at
+the end of this section). A-vs-A band ±1.8%.
 
 | side | median | spread | Nish ratio | verdict |
 | --- | ---: | ---: | ---: | --- |
@@ -586,15 +606,26 @@ bodies as class references, so its loop body is 23 instructions to Rayon's
 22. That is the bench's port, which `bench/run.mjs` discloses, not code a
 compiler stage would change.
 
-**Time: not attributed.** Scope and Rayon run the same instructions, yet
-Rayon is faster, and Nish is level with scope. There are two suspects,
-neither measured here. One is scheduling. The other is the one
-`bench/README.md` names: the cost of each claim since
-[#731](https://github.com/amritk/nish/pull/731), which cuts a divided
-region into up to eight pieces per thread. Scheduler statistics showed a contended host during the run:
-Rayon's workers had 886 to 979 involuntary context switches against Nish's
-33 to 50. Settling it needs `perf sched` on a quiet host, so the row is
-held to `--base`. If a cause is shown, the route is S5's `runtime/runtime-parallel.c`.
+**Time: closed by S5 (#3442).** The suspect was the partitioner, but not the
+cost of a claim: 3072 probes at grain 250 are 13 chunks, and
+`nish_parallel_range` cut them into 13 pieces, so on four threads one thread
+ran a fourth piece while three waited at the join, about a fifth of each
+region's wall time. A grain-capped piece count is now rounded down to a
+multiple of the threads: 12 pieces of 256 that end together. Same command and
+host as par-compute's table above. A-vs-A band ±1.5%.
+
+| side | median | spread | Nish ratio | verdict |
+| --- | ---: | ---: | ---: | --- |
+| Nish | 42.7 ms | 55.4% | | |
+| Rust `thread::scope` | 45.4 ms | 81.3% | 0.941 | faster |
+| Rust `thread::scope` native | 45.1 ms | 80.2% | 0.948 | faster |
+| Rust Rayon | 43.5 ms | 38.5% | 0.983 | faster |
+| Rust Rayon native | 43.5 ms | 32.8% | 0.983 | faster |
+| Go | 96.0 ms | 19.2% | 0.445 | faster |
+| `--base` | 49.7 ms | 29.2% | 0.860 | faster |
+
+The row is no longer escalated. The instruction gap above is the bench's
+layout and is unchanged.
 
 ## par-histogram: slower than every Rust column (1.12 to 1.17) and Go (1.822)
 

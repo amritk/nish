@@ -528,6 +528,7 @@ otherwise the server refuses it.
 | `8` | `PG_ERR_ENCODING` | a `client_encoding` other than `UTF8` |
 | `9` | `PG_ERR_CLOSED` | you called `closed()`: the stream ended |
 | `10` | `PG_ERR_SETTING` | a `DateStyle` that is not `ISO` alone or `ISO` then a comma (`ISO, MDY`), or a `TimeZone` other than `UTC`, at startup or after a `SET` |
+| `11` | `PG_ERR_TLS` | TLS to the server failed: the server refused the `SSLRequest` while `PgConfig.tls` asks for TLS, its certificate was refused, or the handshake failed |
 
 The connection asks for `DateStyle=ISO` and `TimeZone=UTC` at startup, so that
 `conn.text.timestamp` reads the time the server means; a session that changes
