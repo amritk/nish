@@ -55,7 +55,7 @@ messages are exact for the cases cited; other entries quote the checker
   (`reject_fnarg_capture_nested`)
 - **an arrow that captures, at module level, in a generic function or as an
   `async` arrow**, anywhere but as a function argument:
-  `` this arrow captures `k`: only an arrow written in the body of a function that is neither generic nor `async` carries what it captures; ... ``
+  `` this arrow captures `k`: only an arrow written in the body of a function that is not generic and not a method of a generic class carries what it captures; ... ``
   (`reject_fnref_capture`); in any other function's body it is a
   [closure](declarations.md#closures), and one that captures nothing is a
   [function reference](declarations.md#function-references)

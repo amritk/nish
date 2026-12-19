@@ -136,12 +136,12 @@ function checkValueArrow(ctx: CheckContext, arrow: Node, scope: Scope, want: i32
   pointer arrow: size=40 writesThrough=true captured=true passedTo=declaredNames#0 firstCapture#0 refuseOnce#1 refuseOnce#1 refuseOnce#1 CheckContext.errorType#1 CheckContext.errorType#1 liftValueArrow#1 CheckContext.errorType#1 closureFits#1
   pointer scope: size=56 writesThrough=true captured=true passedTo=firstCapture#2 liftValueArrow#4
   stackSites=4 stackLocals=3
-  local -84:9 own: StringSet (const)
-  callee -84:15 new StringSet -> @StringSet.constructor
-  callee -83:3 declaredNames -> @declaredNames
-  local -82:9 captured: string (const)
-  callee -82:20 firstCapture -> @firstCapture
-  local -81:9 current: FunctionSig | null (const)
+  local -85:9 own: StringSet (const)
+  callee -85:15 new StringSet -> @StringSet.constructor
+  callee -84:3 declaredNames -> @declaredNames
+  local -83:9 captured: string (const)
+  callee -83:20 firstCapture -> @firstCapture
+  local -82:9 current: FunctionSig | null (const)
   callee -73:5 refuseOnce -> @refuseOnce
   callee -73:28 capturingArrowMessage -> @capturingArrowMessage
   callee -69:5 refuseOnce -> @refuseOnce
@@ -204,8 +204,8 @@ function closureSlotMessage(name: string, shown: string): string -> @closureSlot
 function closureFits(ctx: CheckContext, arrow: Node, fn: FunctionSig): boolean -> @closureFits
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via refuseOnce
-  calls: FunctionSig.writtenArity TypeTable.isFnRef TypeTable.llvmType TypeTable.stripNull TypeTable.typeName closureSlotFits closureSlotMessage closureWidthMessage nish_panic_index nish_panic_overflow refuseOnce
-  pointer ctx: size=464 writesThrough=true captured=false passedTo=refuseOnce#0 refuseOnce#0
+  calls: FunctionSig.writtenArity TypeTable.typeName closureSlotMessage closureWidthMessage nish_panic_index nish_panic_overflow refuseOnce slotHolds
+  pointer ctx: size=464 writesThrough=true captured=false passedTo=refuseOnce#0 slotHolds#0 refuseOnce#0
   pointer arrow: size=40 writesThrough=false captured=false passedTo=refuseOnce#1 refuseOnce#1
   pointer fn: size=336 writesThrough=false captured=false passedTo=FunctionSig.writtenArity#0
   stackSites=0 stackLocals=0
@@ -214,14 +214,21 @@ function closureFits(ctx: CheckContext, arrow: Node, fn: FunctionSig): boolean -
   local +3:9 first: i32 (const)
   callee +3:17 FunctionSig.writtenArity -> @FunctionSig.writtenArity
   local +4:7 k: i32 (let)
-  local +6:11 type: i32 (const)
-  callee +7:9 TypeTable.isFnRef -> @TypeTable.isFnRef
-  callee +7:27 TypeTable.stripNull -> @TypeTable.stripNull
-  callee +7:58 closureSlotFits -> @closureSlotFits
-  callee +7:74 TypeTable.llvmType -> @TypeTable.llvmType
-  callee +8:7 refuseOnce -> @refuseOnce
-  callee +8:30 closureSlotMessage -> @closureSlotMessage
-  callee +8:75 TypeTable.typeName -> @TypeTable.typeName
+  callee +5:36 slotHolds -> @slotHolds
+  callee +9:5 refuseOnce -> @refuseOnce
+  callee +12:7 closureSlotMessage -> @closureSlotMessage
+  callee +12:52 TypeTable.typeName -> @TypeTable.typeName
+function slotHolds(ctx: CheckContext, type: i32): boolean -> @slotHolds
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via TypeTable.llvmType
+  escaping: type
+  calls: TypeTable.isFnRef TypeTable.llvmType TypeTable.stripNull closureSlotFits
+  pointer ctx: size=464 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  callee +0:4 TypeTable.isFnRef -> @TypeTable.isFnRef
+  callee +0:22 TypeTable.stripNull -> @TypeTable.stripNull
+  callee +0:52 closureSlotFits -> @closureSlotFits
+  callee +0:68 TypeTable.llvmType -> @TypeTable.llvmType
 function functionReference(ctx: CheckContext, expr: Node): i32 -> @functionReference [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3

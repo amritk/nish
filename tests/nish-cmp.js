@@ -32758,6 +32758,8 @@ const DECLARED = [
     "tests/cases/closure_escape.ts",
     "docs/cookbook/closure-capture.ts",
     "tests/link/closure_wasm32/main.ts",
+    "tests/cases/closure_generic_callee.ts",
+    "tests/cases/closure_async_body.ts",
   ].map((program) => ({
     program,
     file: "exit",

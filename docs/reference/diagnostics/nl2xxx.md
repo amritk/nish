@@ -13852,15 +13852,15 @@ export const main = (): i32 => {
 The message of an error contains:
 
 ```log
-…`: only an arrow written in the body of a function that is neither generic nor `async` carries what it captures; at module level, in a generic function or as an `async` arrow, a function reference names a top-level function and carries no environment
+…`: only an arrow written in the body of a function that is not generic and not a method of a generic class carries what it captures; at module level, in a generic function or method, or as an `async` arrow, a function reference names a top-level function and carries no environment
 ```
 
 [`nl2731_fnref_capturing_arrow.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl2731_fnref_capturing_arrow.ts):
 
 ```ts
 // NL2731: an arrow in a value position that reads a parameter of a generic
-// function around it. Only a body that is neither generic nor `async` stores
-// its captures, so here the reference is a tag with nowhere to keep `n`.
+// function around it. Only a body that is not generic, nor a generic class's
+// method, stores its captures, so here the reference is a tag with nowhere to keep `n`.
 const pick = <T>(n: i32, _tag: T): i32 => {
   const f = (x: i32): i32 => x + n;
   return f(1);
@@ -13870,7 +13870,7 @@ export const main = (): i32 => pick(3, true);
 ```
 
 ```log
-this arrow captures `n`: only an arrow written in the body of a function that is neither generic nor `async` carries what it captures; at module level, in a generic function or as an `async` arrow, a function reference names a top-level function and carries no environment
+this arrow captures `n`: only an arrow written in the body of a function that is not generic and not a method of a generic class carries what it captures; at module level, in a generic function or method, or as an `async` arrow, a function reference names a top-level function and carries no environment
 ```
 
 ## NL2732

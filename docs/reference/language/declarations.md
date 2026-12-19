@@ -127,7 +127,7 @@ spelling; the two compile to identical IR, instruction for instruction
   One that captures is a [closure](#closures), which carries a copy of what
   it reads; at module level, in a generic function or as an `async` arrow it
   is
-  `` this arrow captures `k`: only an arrow written in the body of a function that is neither generic nor `async` carries what it captures; ... ``
+  `` this arrow captures `k`: only an arrow written in the body of a function that is not generic and not a method of a generic class carries what it captures; ... ``
   (`tests/cases/reject_fnref_capture`).
 - Every parameter and the return type must be annotated
   (`` Parameter `x` needs a type annotation ``;
@@ -2591,7 +2591,7 @@ export const main = (): void => {
     (NL2732, `tests/cases/reject_fnarg_alias`);
   - an arrow that captures where it cannot carry its captures, at module
     level, in a generic function or as an `async` arrow,
-    `` this arrow captures `k`: only an arrow written in the body of a function that is neither generic nor `async` carries what it captures; ... ``
+    `` this arrow captures `k`: only an arrow written in the body of a function that is not generic and not a method of a generic class carries what it captures; ... ``
     (NL2731, `reject_fnref_capture`, `tests/wordings/nl2731_fnref_capturing_arrow`).
 - **A capture-free arrow in a value position is a reference** (WP51 stage 3).
   Written inside a function — bound to a local, stored in a field or an array
@@ -2760,7 +2760,9 @@ export const main = (): void => {
   `--emit-header` follows the same rule
   (`tests/link/fnref_sidecar_emit_header`, `fnref_host_field_emit_header`);
   its header lists every class's layout, and spells the field as the
-  `int32_t` tag it holds on every target.
+  `int32_t` tag it holds on every target, or, where some closure is stored
+  as the field's function type, as `struct { int32_t tag; int64_t slots[N]; }`,
+  the tag and that type's `N` capture slots ([Closures](#closures)).
 
 - **Generic function-type aliases.** An alias of a function type may take
   type parameters, `type Derive<C, T> = (ctx: C) => T`, and each use
@@ -2789,14 +2791,15 @@ export const main = (): void => {
   NL1054. The IR is in
   [IR_COOKBOOK.md](https://github.com/amritk/nish/blob/main/docs/IR_COOKBOOK.md#a-generic-function-type-alias).
 
-Still refused: a closure (an arrow that captures), a reference to a method, a
-generic or an `async` function, and a reference as a `Map` key
-(`reject_fnref_map_key`).
+Still refused: a reference to a method, a generic or an `async` function,
+and a reference as a `Map` key (`reject_fnref_map_key`). An arrow that
+captures is a closure, below.
 
 ### Closures
 
-An arrow in a value position in the body of a function that is neither
-generic nor `async`, which reads `const` locals or parameters of that
+An arrow in a value position in the body of a function that is not generic
+and not a method of a generic class (an `async` function's body counts), and
+that is not itself `async`, which reads `const` locals or parameters of that
 function, is a **closure** (WP93 S4): a function reference that carries a copy
 of each value it reads, taken when the arrow is evaluated. It is lifted like a
 capture-free arrow, to `<function>$arrow<n>`, with one more parameter per
@@ -2847,6 +2850,12 @@ export const main = (): void => {
   the stack, and an arena block refuses a closure that keeps a value it
   allocated, as it refuses storing that value
   (`tests/cases/closure_escape`, `reject_closure_arena_outer_local`).
+- **Where it may not capture.** At module level, in a generic function, in a
+  method of a generic class, or as an arrow that is itself `async`, an arrow
+  that reads the code around it is NL2731 (`reject_fnref_capture`). A generic
+  function may still be *handed* a closure through a parameter and call it
+  (`closure_generic_callee`), and an arrow in an `async` function's body is a
+  closure (`closure_async_body`).
 
 ## Async functions: `async` and `await`
 
