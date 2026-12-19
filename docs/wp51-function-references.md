@@ -31,9 +31,10 @@ calls, before any whole-program pass reads the call graph (§2.4). The
 attribute fixpoint, the escape analysis and the call-site ranges then see an
 ordinary function with ordinary direct calls, so they take the **join of the
 set's facts** instead of giving up; the one premise that needs the record to
-hold is the call-site ranges' "no other caller can exist" (§6). Closures —
-anything that captures — stay refused, and so does passing a reference across
-the C boundary.
+hold is the call-site ranges' "no other caller can exist" (§6). A capturing arrow is
+no longer part of this note: WP93 S4 made one over `const` locals and
+parameters a closure value (`docs/LANGUAGE.md` → "Closures"). Passing a
+reference across the C boundary stays refused.
 
 ## 1. The decision
 
@@ -130,7 +131,9 @@ boundary stay refused.
   **Decline**, the case is expressiveness, not speed: a reference is no
   faster than the `switch` a program writes today, but it lets a handler
   live in a field, an array or a `Map`, so a table, a router or a test list
-  is written as data (§8). Closures stay on wp28's list.
+  is written as data (§8). A closure over `const` captures is WP93's, built in
+  strict; what wp28's C2b keeps is a `let` capture, a closure that outlives its
+  holder, and a generic or `async` closure.
 
 ## 2. The rule
 
@@ -159,7 +162,7 @@ that signature, named without calling it: `const h: (x: i32) => i32 = double;`.
 
 | Construct | Why | Diagnostic (proposed wording) |
 | --- | --- | --- |
-| an arrow or nested function that captures a local, a parameter or `this` | a closure needs an environment, which is what wp28 §7.4's escape figure is about | `` this arrow captures `n`: a function reference names a top-level function and carries no environment `` |
+| an arrow that captures a `let`, writes a captured name, captures `this`, or is written in a generic function, a method of a generic class or an `async` arrow; a nested function declaration that captures | WP93 S4 admitted the arrow over `const` locals and parameters as a closure (`docs/LANGUAGE.md` → "Closures"); what stays refused needs an environment the closure value cannot hold, which is what wp28 §7.4's escape figure is about | NL2731 and NL2886–NL2893, `` this arrow captures `n`: … `` |
 | an arrow that captures nothing, written in value position | admitted by lifting it to a top-level function with a generated name (stage 3, built); only an arrow outside any function body stays refused, and a module constant, constant table or class field refuses one first | NL2336, `` an arrow outside a function has no body to be lifted from: declare it as a top-level function and name it `` (unreachable, `tests/wordings/unreachable.txt`) |
 | a method, `o.m` without a call, or a static method | a method has a receiver | `` `o.m` is a method: a function reference names a top-level function, and a method needs its receiver `` |
 | a generic function, `id` or `id<i32>`, by reference | an instantiation is a different function natively and the same object under Node, so `===` would disagree (§5.1) | `` `id` is generic: a function reference names one non-generic top-level function `` |
@@ -1025,7 +1028,7 @@ promises, module storage, classes or a parameter's own storage, not functions
 
 | Where | What it leans on | Verdict | What the compiler or the text would need |
 | --- | --- | --- | --- |
-| `src/codes.ts:274` (NL2336, `tests/wordings/nl2336_fnarg_arrow_returned`), `docs/LANGUAGE.md:3392`, `src/generics.ts:2398` | an arrow outside a function-typed argument is refused: "a function is never a value" | **rewritten in stage 1** | NL2336 now reads `an arrow in value position is not yet a function reference: declare it as a top-level function and name it` (`reject_fnarg_arrow_value`), and a capturing arrow is NL2731, `` this arrow captures `k`: a function reference names a top-level function and carries no environment `` (`reject_arrow_as_value`, `reject_fnref_capture`); `docs/LANGUAGE.md` → "Function parameters" and "Function references". Stage 3 lifted a capture-free arrow, and NL2336 now names only an arrow outside any function body, which nothing reaches (`tests/wordings/unreachable.txt`); `nl2336_fnarg_arrow_returned` is gone |
+| `src/codes.ts:274` (NL2336, `tests/wordings/nl2336_fnarg_arrow_returned`), `docs/LANGUAGE.md:3392`, `src/generics.ts:2398` | an arrow outside a function-typed argument is refused: "a function is never a value" | **rewritten in stage 1** | NL2336 now reads `an arrow in value position is not yet a function reference: declare it as a top-level function and name it` (`reject_fnarg_arrow_value`), and a capturing arrow was NL2731 (reworded since by WP93 S4, `tests/wordings/nl2731_fnref_capturing_arrow.err`; it now refuses only a `let`, `this`, or a generic or `async` arrow) (`reject_arrow_as_value`, `reject_fnref_capture`); `docs/LANGUAGE.md` → "Function parameters" and "Function references". Stage 3 lifted a capture-free arrow, and NL2336 now names only an arrow outside any function body, which nothing reaches (`tests/wordings/unreachable.txt`); `nl2336_fnarg_arrow_returned` is gone |
 | `src/codes.ts:480` (NL2334, `tests/wordings/nl2334_fnarg_parameter_as_value`), `src/expressions.ts:984`–`993`, `docs/LANGUAGE.md:3337` | a function parameter can only be called or passed on | **rewritten in stage 1** | a parameter typed through an alias is an ordinary reference parameter, of a function, a method or a constructor, and may be stored and returned (`fnref_stores`); a parameter whose function type is written inline stays a compile-time function parameter, and NL2334 names it: `` `f` is a function parameter and can only be called or passed on as a function argument: it names the callee each call is compiled for, not a value, so it cannot be stored, returned, compared or put in an array ``. `docs/LANGUAGE.md` → "Function parameters"; `docs/guide/language/functions.md`. No `$fn.ref.<set>` instantiation was needed for this |
 | `src/codes.ts:150`–`151` (NL2587, `tests/wordings/nl2587_fnarg_capture_function_param`), `docs/LANGUAGE.md:3358`–`3360` (`reject_fnarg_capture_function_param`) | an arrow argument may not name a function parameter of the function it is written in, which "is bound at instantiation and is no value" | intact | a function-typed parameter is still bound at instantiation, to a named callee or (stage 2) to the dispatcher of a reference argument's set, one instantiation per set (#3361); the template is checked once from its source, so an arrow that names it is refused in every instantiation: one body is accepted or refused the same way whatever its argument. An arrow may capture a reference-typed *local* or parameter: that is an `i32` tag, captured by copy like any `const` (`fnref_arg_capture_param`); a field or element passed directly is refused (NL2759) |
 | `src/generics.ts:2008`–`2010` (now 2048) | an argument for a function-typed parameter must be a name or an arrow: "a function is never a value computed at run time" | **rewritten in stage 2** | stage 1 refused a reference handed to an inline function parameter with NL2734; stage 2 admits a reference-typed local, first by passing an arrow that captured it and called it, one instantiation per call site, and since #3361 by one instantiation per set of the argument's place, `<callee>$fn.ref.<n>`, whose parameter calls that set's dispatcher (`tests/cases/fnref_arg`, `fnref_arg_set_shared`); a field or element is passed the same way, read once at the call (#3362; refused as NL2759 until then), and a nullable one is refused until it is narrowed (NL2760). NL2734 now covers only the runners that check their body, `parallelMap`, `parallelMapInto`, `parallelReduce`, `spawn`, `expose`, `exposeWith`, `region` and `enterWith` (`tests/wordings/nl2734_fnref_to_function_parameter`, `tests/cases/reject_fnarg_ref_*`), and a reference forwarded to one through a function-typed parameter (`reject_fnarg_ref_parallel_forwarded`) |
@@ -1207,7 +1210,7 @@ The three possible answers, against the numbers:
   list the way C2a did, with that gap stated. The practical costs of compat point the same way: C0,
   the `--compat` machinery, is unbuilt (:458); `src/` may never use compat
   (:244), where §5.4 wants references after the freeze; and compat implies
-  `--number-mode f64` (:316). Closures stay on wp28's list (C2b).
+  `--number-mode f64` (:316). What wp28's C2b keeps is narrowed to a `let` capture, a closure that outlives its holder, and a generic or `async` closure (WP93 S6).
 
 What the recommendation does not rest on, because it was not measured (§7):
 `K = 5` to `7` and sets above eight, Node timings, a real program, the `K = 1`
@@ -1387,7 +1390,7 @@ program, do.
    it directly is (`reject_fnarg_ref_parallel_forwarded`); the per-site arrow
    had compiled it.
 3. **Stage 3 — capture-free arrows in value position**, lifted to a generated
-   top-level function and then a reference. Capturing arrows stay refused.
+   top-level function and then a reference. *Superseded by WP93 S4*: an arrow over `const` locals and parameters is a closure value in strict; one over a `let`, `this`, or in a generic or `async` function stays refused.
    *As shipped:* `checkValueArrow` (`src/fnrefs.ts`) lifts an arrow written
    anywhere but as a function argument through `liftValueArrow`
    (`src/generics.ts`, the same `${enclosing}$arrow${n}` lift an inline

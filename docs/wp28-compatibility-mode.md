@@ -154,11 +154,23 @@ stops being able to prove, which is what the `performance` warning will say.
 | ~~labelled `break` / `continue`~~ | no rule; nobody asked | **Built in strict**: a branch to a named block (docs/LANGUAGE.md, "Labels") | nothing |
 | overload signatures | one signature per name | monomorphised per implementation | nothing at run time |
 | `try` / `catch` / `throw` | WP16: a failure is a `Result`, and nothing unwinds | landing pads, or a desugaring to `Result` with implicit propagation | **large** — `nounwind` comes off every function in the module; §7.1 S6 must choose the lowering by measurement |
-| **function values and closures** | a function is never a value: the fixpoint cannot see through an unknown callee | an indirect call, and closures as a captured-environment struct with fixed layout | **the big one** — up to 8.76x per object the call makes unprovable (§7.4) |
+| **function values and closures** (the remainder: see the status below) | a function is never a value: the fixpoint cannot see through an unknown callee | an indirect call, and closures as a captured-environment struct with fixed layout | **the big one** — up to 8.76x per object the call makes unprovable (§7.4) |
 | `async` / `await` | wp24 | §6 — three lowerings, one rule | §6.3 |
 | generators as iterators | wp24 §7 | wp24 §3b's state machine: a struct, a one-byte discriminant, a `switch`, no allocation | a frame per live generator |
 | `extends` with virtual dispatch | wp25: dispatch is static | a vtable | exactly the function-value cost, so it lands after it |
 | mutable module-level state | wp23 §4 | a module-private global | `readnone`/`readonly` on anything that touches it |
+
+> **Status:** strict mode now takes function values in two forms, so the row
+> above is narrowed to what strict still refuses. A reference to a capture-free
+> top-level function is a tag (WP51), and an arrow in the body of a function
+> that is not generic, not a method of a generic class and not `async` may
+> capture `const` locals and parameters and be stored (WP93 S4; at most four
+> captures, each fitting an `i64` slot): neither allocates, and both are specified in
+> [LANGUAGE.md](LANGUAGE.md#closures). What C2b keeps is only a closure that
+> strict refuses: one over a `let`, or writing a captured name; one that
+> outlives the slot holding it; and a generic or `async` closure. `===` on a
+> function value, a function value as a `Map` key or across threads, and the
+> C ABI stay refused in both dialects.
 
 > **Status:** strict mode now takes default parameters (a constant the call
 > passes) and rest parameters; only `x?: T` and a default that is not a
@@ -200,7 +212,8 @@ function passed by name — is no longer on this list: strict accepts it as a
 function-typed parameter of a top-level function, specialised per callee with
 a direct call and nothing lost ([LANGUAGE.md](LANGUAGE.md#function-parameters)).
 
-A function stored, returned or held in a field is still on it;
+A function stored or held in a field is no longer on it either (see the
+status above); this paragraph is the design record of that move.
 [wp51-function-references.md](wp51-function-references.md) (proposed, design
 only) measures a lowering for references to capture-free top-level
 functions — a tag and a `switch` — and proposes taking them off this row into
@@ -211,7 +224,8 @@ call is (per-place sets, in its first stage), so a reference costs the hand
 program that keeps tags in finer places. A call whose set would join a
 member that keeps an argument with one that does not is refused there, so
 the escape cost this row measures cannot be reached through a reference.
-Closures stay here.
+A closure over `const` captures is in strict too (WP93 S4), so what stays
+here is the remainder in the status above.
 
 ### 2.2 Tier 3, refused permanently
 
@@ -547,12 +561,12 @@ and §10 leaves with the owner.
 | **C-lib** | the library tier | `Date` objects, `JSON`, `RegExp`, `Buffer`, under WP26's rules. `Map` and `Set` are strict already | L, and per §4.1 it outranks most of what follows. **Partly built**: a UTC `Date` object (`date`, `std/date.ts`); `JSON`, `RegExp` and `Buffer` remain |
 | ~~C1, labels~~ | labelled `break`/`continue`, once a C1 entry | **Built in strict**, as direct branches with no flag; it left C1 | — |
 | ~~C2a~~ | callbacks whose callee is statically known | **Built in strict**, as function-typed parameters: free at run time, as §7.4 predicted | — |
-| **C2b** | function values proper | a value whose target the checker cannot name: the indirect call, the captured-environment struct, and the escape proof it forfeits | L, and the expensive one — 1.26x for the call and up to 8.76x for what it does to WP6 (§7.4) |
+| **C2b** | the function values strict still refuses | a closure over a `let`, a closure that outlives its holder, and a generic or `async` closure (reference and `const`-capture closures are in strict, WP51 and WP93 S4): the indirect call, the captured-environment struct, and the escape proof it forfeits | L, and the expensive one — 1.26x for the call and up to 8.76x for what it does to WP6 (§7.4) |
 | **C3** | `async`/`await`, `--async-model sync` | §6.3's two rules, the erasure, §6.4's admission, and the unmodified-Node cases that hold it | M. Whether S2 retires it in favour of C4 alone is open (§7.5, §10) |
 | **C4** | `--async-model threads` | §6.5, on `scope()`, which is built | M. The stage the ladder is for. S4 priced its fork (§7.7) |
 | **C5** | exceptions | the lowering S6 measured (§7.9); the spike recommends the `Result` desugaring and the choice is open (§10) | L |
 | **C6** | generators as iterators | wp24 §3b's shape | M |
-| **C7** | `extends` with virtual dispatch | wp25 reversed in compat only; it costs exactly what C2b costs and lands behind it | M |
+| **C7** | `extends` with virtual dispatch | wp25 reversed in compat only; it costs what the C2b remainder costs and lands behind it | M |
 
 C0 is worth doing on its own even if C1 never is: it makes the flag surface
 coherent, puts the dialect in the artifact, and turns every future "should we
