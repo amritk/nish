@@ -502,6 +502,13 @@ jobs:
         if: steps.suite.outputs.suite != 'false'
         run: npm ci --ignore-scripts
 
+      # The playground's toolchain (YoWASP clang and wasm-ld, pinned by
+      # playground/package-lock.json) for tests/run.js's `playground` section,
+      # which runs in shard 1 only; without it that section is a counted skip.
+      - name: Install the playground's dependencies
+        if: matrix.shard == 1 && steps.suite.outputs.suite != 'false'
+        run: npm ci --ignore-scripts --prefix playground
+
       # The seed: the last release's compiler for this runner's platform,
       # unpacked into build/seed by `scripts/fetch-seed.sh` (install.sh's
       # download, asset name and version check). Every compile `npm test`
