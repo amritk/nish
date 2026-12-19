@@ -1,6 +1,6 @@
 ---
 name: WP62 — Nish classes from a JSON Schema
-overview: nish schema writes typed-JSON classes from a draft 2020-12 schema or OpenAPI 3.1 components, keeping every keyword as a type, a WP61 constraint, JSDoc, or a refusal naming its JSON Pointer. The owner's decisions are recorded on the stage issues and the parent's sign-off; S1 to S3 build now, S4 and S5 wait for WP61 S1 and S2.
+overview: nish schema writes typed-JSON classes from a draft 2020-12 schema or OpenAPI 3.1 components, keeping every keyword as a type, a WP61 constraint, JSDoc, or a refusal naming its JSON Pointer. The owner's decisions are recorded on the stage issues and the parent's sign-off; S1 and S2 have merged; S3 builds now; S4 and S5 wait for WP61 S1 and S2.
 spec: docs/wp62-json-schema-classes.md
 priority: 60
 issue: 1860
@@ -9,31 +9,31 @@ stages:
     title: WP62 S1 — typed JSON prerequisites for generated classes
     goal: A typed JSON class can have an optional field whose default the constructor assigns, a per-class unknown ignore or error option, and new JsonNumber() in a coerce class, with NL2498 reworded and the security record updated.
     verification: node tests/run.js json && node tests/run.js diagnostics && WASI_SYSROOT=/usr node tests/run.js wasi && node tests/run.js performance && npm run check && npm run lint
-    status: pending
+    status: done
     issue: 1915
     todos:
       - id: s1-default-ctor
         content: Admit an optional field whose default the constructor assigns ([], new Map(), new C(), new JsonNumber()) and reword NL2498 in src/ and std/json-typed.ts — see WP62 S1 — typed JSON prerequisites for generated classes
-        status: pending
+        status: done
       - id: s1-unknown
         content: Add the per-class unknown ignore or error option to the typed-JSON options literal — see WP62 S1 — typed JSON prerequisites for generated classes
-        status: pending
+        status: done
       - id: s1-docs
         content: Update docs/security/json.md with a finding per case where an unknown key or missing field could now reach the decoded value, plus LANGUAGE.md and the guide — see WP62 S1 — typed JSON prerequisites for generated classes
-        status: pending
+        status: done
   - id: s2-plain-objects
     title: WP62 S2 — nish schema for plain objects
     goal: nish schema writes a deterministic class file, with header, Flags line and --check, for scalars, strings, arrays, required and optional fields and additionalProperties as unknown, refusing every other keyword with its JSON Pointer.
     verification: node tests/run.js schema && WASI_SYSROOT=/usr node tests/run.js wasi && node tests/run.js performance && npm run check && npm run lint
-    status: pending
+    status: done
     issue: 1933
     todos:
       - id: s2-generator
         content: Add the nish schema command reading a schema with JsonLimits and writing classes, JSDoc from annotations, names and rename — see WP62 S2 — nish schema for plain objects
-        status: pending
+        status: done
       - id: s2-check-refusals
         content: Add the file header, the Flags line, --check and the refusal of every other keyword with its JSON Pointer, with tests/link negatives — see WP62 S2 — nish schema for plain objects
-        status: pending
+        status: done
   - id: s3-refs-unions
     title: WP62 S3 — $defs and $ref, maps, nullables, tagged unions and allOf
     goal: The generator handles $defs and $ref, maps, nullables, tagged unions from const and OpenAPI's discriminator, the flat allOf merge, and recursion through arrays, maps and | null.
@@ -78,7 +78,7 @@ stages:
 # WP62 — Nish classes from a JSON Schema
 
 ## Context
-Only the proposal has landed (the design note and roadmap page, no compiler code); see [the design note](../../docs/wp62-json-schema-classes.md). The owner's answers to §10 items 1, 2 and 10 are recorded on #1915, #1971 and #1962; the parent #1860 was signed off with §10's other recommendations. Spec: [design note §12](../../docs/wp62-json-schema-classes.md#12-stages); the keyword table is [§4](../../docs/wp62-json-schema-classes.md#4-the-keyword-table). S4 depends on WP61's S1 (constraints in decode) and S2 (coercion), whose plan is `wp61-json-typed-checks.plan.md`. Merge order: S1, then S2 (it consumes S1's `unknown` option and constructor defaults), then S3 (it extends S2's generator); each starts once its predecessor merges, so their `Owns` may overlap. Merge order: S1, then S2 (it consumes S1's `unknown` option and constructor defaults), then S3 (it extends S2's generator); each starts once its predecessor merges, so their `Owns` may overlap.
+Only the proposal has landed (the design note and roadmap page, no compiler code); see [the design note](../../docs/wp62-json-schema-classes.md). The owner's answers to §10 items 1, 2 and 10 are recorded on #1915, #1971 and #1962; the parent #1860 was signed off with §10's other recommendations. Spec: [design note §12](../../docs/wp62-json-schema-classes.md#12-stages); the keyword table is [§4](../../docs/wp62-json-schema-classes.md#4-the-keyword-table). S4 depends on WP61's S1 (constraints in decode) and S2 (coercion), whose plan is `wp61-json-typed-checks.plan.md`. Merge order: S1, then S2 (it consumes S1's `unknown` option and constructor defaults), then S3 (it extends S2's generator); each starts once its predecessor merges, so their `Owns` may overlap.
 
 ## WP62 S1 — typed JSON prerequisites for generated classes
 An optional field whose default the constructor assigns (`[]`, `new Map()`, `new C()`, `new JsonNumber()`) with NL2498 reworded, a per-class `unknown: "ignore" | "error"` option, `new JsonNumber()` in a coerce class, and the `docs/security/json.md` update. Whichever of this stage and WP61's coercion lands first builds the in-place reset they share.
@@ -92,7 +92,7 @@ Scalars, strings, arrays, `required`/`optional`, the default rule with its warni
 **Owns:** `src/schema*.ts`, `src/compile.ts`, `src/cli-style.ts`, `src/codes.ts`, `tests/schema/**`, `tests/link/schema_*/**`, `tests/wordings/nl*_schema_*`, `tests/wordings/unreachable.txt`, `tests/run.js`, `tests/allow-panics.js`, `tests/nish/cli.ts`, `tests/shard-costs.json`, `tests/runner-costs.json`, `docs/guide/using-nish/cli.md`, `docs/AI.md`, `docs/README.md`, `docs/MASTER_PLAN.md`, `docs/wp62-json-schema-classes.md`
 
 ## WP62 S3 — $defs and $ref, maps, nullables, tagged unions and allOf
-`$defs` and `$ref` (a visiting set so a cycle is a refusal, a class-count limit), maps, nullables, tagged unions from `const` and OpenAPI's `discriminator`, the flat `allOf` merge, and recursion through arrays, maps and `| null`. As §10 recommends, under the same sign-off: a nullable `boolean` and a type-discriminated union are refused.
+`$defs` and `$ref` (a visiting set so a cycle is a refusal, a class-count limit), maps, nullables, tagged unions from `const` and OpenAPI's `discriminator`, the flat `allOf` merge, and recursion through arrays, maps and `| null`. As §10 recommends, under the same sign-off: a nullable `boolean` and a type-discriminated union are refused. Every refusal names its JSON Pointer; new diagnostic codes take the next free number from `node scripts/gen-diagnostic-codes.mjs` and each lands with a `tests/link/schema_*` negative. A change to `src/schema*.ts` moves the nish-cmp IR of the programs that link it: add narrow `DECLARED` entries to the shared `tests/nish-cmp.js`.
 
 **Owns:** `src/schema*.ts`, `src/cli-style.ts`, `src/codes.ts`, `tests/schema/**`, `tests/link/schema_*/**`, `tests/wordings/nl*_schema_*`, `tests/wordings/unreachable.txt`, `tests/run.js`, `tests/shard-costs.json`, `tests/runner-costs.json`, `docs/guide/using-nish/cli.md`, `docs/AI.md`, `docs/wp62-json-schema-classes.md`
 
