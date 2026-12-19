@@ -182,9 +182,11 @@ stops being able to prove, which is what the `performance` warning will say.
 > them (NL2888), or a scope, lock, guard or channel (NL2892). A closure copies
 > what it reads, so returning or storing one past its holder is accepted, not
 > refused. Strict also refuses `===` on a function type some closure is stored
-> as (NL2887), and a closure as a `Map` key, a channel payload, a task's
-> argument (NL2893, NL2471, NL2345) or across the C ABI; compat is unbuilt, so
-> none of those is a compat decision yet.
+> as (NL2887), a closure as a `Map` key (NL2353), a channel payload (NL2475),
+> `spawn`'s argument (NL2893) and a closure across the C ABI (NL2881). A task
+> or parallel body that calls a closure, directly or through a helper, is
+> refused as a shared write (NL2471, NL2345). Compat is unbuilt, so none of
+> those is a compat decision yet.
 
 > **Status:** strict mode now takes default parameters (a constant the call
 > passes) and rest parameters; only `x?: T` and a default that is not a
@@ -575,7 +577,7 @@ and §10 leaves with the owner.
 | **C-lib** | the library tier | `Date` objects, `JSON`, `RegExp`, `Buffer`, under WP26's rules. `Map` and `Set` are strict already | L, and per §4.1 it outranks most of what follows. **Partly built**: a UTC `Date` object (`date`, `std/date.ts`); `JSON`, `RegExp` and `Buffer` remain |
 | ~~C1, labels~~ | labelled `break`/`continue`, once a C1 entry | **Built in strict**, as direct branches with no flag; it left C1 | — |
 | ~~C2a~~ | callbacks whose callee is statically known | **Built in strict**, as function-typed parameters: free at run time, as §7.4 predicted | — |
-| **C2b** | the function values strict still refuses | a closure over a `let`, `this` or a written capture, a closure in a generic or `async` arrow, and one over more than four captures or a non-slot capture (reference and `const`-capture closures are in strict, WP51 and WP93 S4): the indirect call, the captured-environment struct, and the escape proof it forfeits | L, and the expensive one — 1.26x for the call and up to 8.76x for what it does to WP6 (§7.4) |
+| **C2b** | the function values strict still refuses | a closure over a `let`, `this` or a written capture, an arrow in a generic function or method of a generic class, an arrow that is itself `async`, or one at module level, a scope, lock, guard or channel capture (NL2892), and one over more than four captures or a non-slot capture (reference and `const`-capture closures are in strict, WP51 and WP93 S4): the indirect call, the captured-environment struct, and the escape proof it forfeits | L, and the expensive one — 1.26x for the call and up to 8.76x for what it does to WP6 (§7.4) |
 | **C3** | `async`/`await`, `--async-model sync` | §6.3's two rules, the erasure, §6.4's admission, and the unmodified-Node cases that hold it | M. Whether S2 retires it in favour of C4 alone is open (§7.5, §10) |
 | **C4** | `--async-model threads` | §6.5, on `scope()`, which is built | M. The stage the ladder is for. S4 priced its fork (§7.7) |
 | **C5** | exceptions | the lowering S6 measured (§7.9); the spike recommends the `Result` desugaring and the choice is open (§10) | L |
