@@ -180,7 +180,7 @@ C contract.
 - **The capability.** Every call to a declared function offers `ffi`
   (src/attributes.ts:2859-2861, `CAP_FFI` at src/capabilities.ts:39).
 - **The closed build.** If any module of the program declares a C function,
-  the closed build is off (`declaresForeign`, src/visibility.ts:82;
+  the closed build is off (`declaresForeign`, src/visibility.ts:70;
   `buildModeOf`, :94-104).
 - **The differential oracle.** Every FFI program is outside the oracle by
   construction (tests/differential/known-failures.txt:40-51).
@@ -658,12 +658,12 @@ kind, as each was for locks:
   is held, because the release runs after it. An open handle needs the same:
   a call in return position inside the block would otherwise be marked `tail`
   with the close emitted after it. The test widens to "holds a lock or a
-  handle". Only a call `marksTailCall` (src/escape.ts:1474) accepts can be
+  handle". Only a call `marksTailCall` (src/escape.ts:1480) accepts can be
   marked at all, which means every argument a number, a `bool` or an enum
   (`isScalarArgument`). A method call on the handle, `return f.readByte()`,
   is never marked: a method's `paramTypes` starts with `this`
   (src/declarations.ts:50-53) while the call's argument list does not, so the
-  arity test at src/escape.ts:1484 refuses it. Passing the handle explicitly
+  arity test at src/escape.ts:1490 refuses it. Passing the handle explicitly
   would fail `isScalarArgument` instead. Either way it cannot test this. The case that can is a scalar call: `return twice(n)` inside
   `using f = new File(p)`, where `twice(n: i32): i32` is a function of the
   program.
@@ -974,14 +974,14 @@ design, decided on a program that needs them.
 **src/escape.ts and the arena scopes.**
 - *Buffers.* A buffer argument does not escape, exactly as S3's string does
   not, so an array allocated in a released scope may be passed. Escape
-  analysis decides that at `useOutcome` (src/escape.ts:725): an argument
-  flows out only when `calleeCaptures` (src/escape.ts:672, read at :753)
+  analysis decides that at `useOutcome` (src/escape.ts:731): an argument
+  flows out only when `calleeCaptures` (src/escape.ts:678, read at :753)
   says the callee keeps it, and `calleeCaptures` answers `true` for a callee
   with no facts entry, which a foreign callee is today. So B1.2 gives each
   declared function that takes a buffer a facts entry whose buffer
   parameters are pointer parameters with `captured = false` (and
   `writesThrough = true` for `u8[]`), which is the borrow written as a fact.
-  The comment at src/escape.ts:1524-1527, "the only pointer this compiler
+  The comment at src/escape.ts:1530-1533, "the only pointer this compiler
   allocated that crosses the C boundary is a `string` lent to a `declare
   function` for the length of that call" (S3.1), goes stale the moment
   `buf->data` crosses, so B1.2 extends it to name the buffer too, borrowed
@@ -1015,7 +1015,7 @@ design, decided on a program that needs them.
     facts entry above. Escape analysis asks `calleeCaptures` whether the
     foreign callee keeps the argument, and that entry's pointer parameter
     answers `captured = false`. Without the entry, `calleeCaptures` answers
-    `true` (src/escape.ts:672), the array escapes, and it loses its private
+    `true` (src/escape.ts:678), the array escapes, and it loses its private
     placement. `ffi_buffer_read`'s golden `.ll` shows the array allocated
     after `echo`'s `nish_arena_mark` and released by its
     `nish_arena_release`, after both calls;
@@ -1058,7 +1058,7 @@ design, decided on a program that needs them.
   (`ffi_handle_arena`).
 
 **`nish_arena_keep`.**
-- *Buffers.* `reclaimsReturnedString` (src/escape.ts:1414) applies only to a
+- *Buffers.* `reclaimsReturnedString` (src/escape.ts:1420) applies only to a
   callee that returns a `string`, and a buffer is never returned (§3b).
   Nothing changes.
 - *Handles.* A method of a handle class that returns a string, such as
@@ -1213,7 +1213,7 @@ and H1.1's commit lists the files it adds.
 
 Plan stage 9 asked whether a `std/` function that calls a `declare function`
 can keep everything that the builtin it replaces has today. The candidate is
-the `getenv` builtin (src/builtins.ts:945), which is `nish_getenv` in the
+the `getenv` builtin (src/builtins.ts:951), which is `nish_getenv` in the
 runtime. It is the smallest builtin whose C is one libc call, and S3 makes its
 string argument expressible. Moved to `std/` over `declare function getenv`,
 it loses all four properties:
@@ -1228,7 +1228,7 @@ it loses all four properties:
    a declared function is `ffi` (src/attributes.ts:2860). So `--deny ffi`
    would refuse every program that reads an environment variable, and
    `--emit-capabilities` would report `ffi` where it reports `env` today.
-3. **Its closed-build status.** `declaresForeign` (src/visibility.ts:82)
+3. **Its closed-build status.** `declaresForeign` (src/visibility.ts:70)
    walks every module of the program, `std/` included, so importing the
    wrapper turns the closed build off (:100-101) for the whole program.
 4. **Its oracle coverage.** `runtime/shim.mjs` cannot run a C call, so every
@@ -1343,7 +1343,7 @@ in the guide, and the cases below do not need S3.
 | Step | What | Tests |
 | --- | --- | --- |
 | B1.1 | `u8[]` and `readonly u8[]` parameters in `checkForeignSignature`, the run-and-count rule (§3a) and the refusals, with a rest `...b: u8[]` still refused as variadic (§8); `reject_ffi_syscall` if Q11 is (a) | `reject_ffi_buffer_length_missing`, `reject_ffi_buffer_length_type`, `reject_ffi_buffer_element`, `reject_ffi_buffer_nullable`, `reject_ffi_buffer_nullable_in_run`, `reject_ffi_buffer_return`, `reject_ffi_buffer_rest`, `reject_ffi_buffer_call_spawn` (the one that exists) and, for the other ways a call reaches the refusal, `reject_ffi_buffer_call_param`, `reject_ffi_buffer_call_constructor` and `reject_ffi_buffer_call_method` (not written), `reject_ffi_variadic`, `reject_ffi_callback`, `reject_ffi_pointer_deref`, `reject_ffi_asm`, `reject_ffi_allocator`, and `reject_ffi_syscall` under Q11(a) |
-| B1.2 | Lifting NL2554 together with the foreign write fact (`writesThrough = true` for a `u8[]` argument's parameter, §5), never one without the other. Lowering: `buf->data` as `ptr` and `len` loaded after every argument (§3a), the `n <= len` check per buffer of a run and the `ffi-length` panic kind; the unsigned `icmp ule` and the narrow proof (§3a); the foreign argument facts through `noteSlotWrite`, path-aware, nothing for `readonly u8[]`, and the callee's facts entry with `captured = false` (§5); the extended comment at src/escape.ts:1524-1527 (§5); the wasm32 checks (§5) | `ffi_buffer_write` (golden `.ll` + native round trip: `write(1, bytes, toU64(bytes.length))` and a prefix `write(1, bytes, 3)`, with all output through `write` so that it does not interleave with `console.log`'s buffer); `ffi_buffer_read` (sidecar `ffi_buffer_read.c` whose `main` makes a pipe, fills it and calls the case's exported `run(fd)`, which `read`s into a `new Array<u8>(64)` from a function whose arena scope releases after the call and prints the bytes); `panics_ffi_length` (a count past the length: exit 1 and the message, plus the `--emit-panics` entry, `proven: false`); `panics_ffi_length_wrapped` (`toU64(0) - toU64(1)` as the count: the unsigned compare fails); `panics_ffi_length_shrink` and `panics_ffi_length_inline_pop` (§3a, a later argument that pops); `panics_ffi_length_unchecked` (§3a, `panics_ffi_length` again under `--unchecked-indexing`); the proof of `read(fd, buf, toU64(buf.length))` shown in `ffi_buffer_read.ll` as no check, and `ffi_buffer_count_proved` (§3a: the credited shape and the three uncredited ones); `ffi_buffer_late_load` (§3a: the `grow` round trip, and the `pwrite` arms with no resize, a resizing callee, an inline `pop` and a resizing constructor); `ffi_buffer_memcpy` (a two-buffer run, a native round trip, and `panics_ffi_length_memcpy`, whose source is the shorter array); `ffi_buffer_export_written` (§5: the header, `.ll` and wasm glue goldens); `reject_ffi_buffer_scope_race`, `reject_ffi_buffer_scope_field_race` and `reject_ffi_buffer_scope_element_race` (§5); in the `wasi` section, the `--target wasm32` IR check and the `--profile wasm` link of `ffi_buffer_write` |
+| B1.2 | Lifting NL2554 together with the foreign write fact (`writesThrough = true` for a `u8[]` argument's parameter, §5), never one without the other. Lowering: `buf->data` as `ptr` and `len` loaded after every argument (§3a), the `n <= len` check per buffer of a run and the `ffi-length` panic kind; the unsigned `icmp ule` and the narrow proof (§3a); the foreign argument facts through `noteSlotWrite`, path-aware, nothing for `readonly u8[]`, and the callee's facts entry with `captured = false` (§5); the extended comment at src/escape.ts:1530-1533 (§5); the wasm32 checks (§5) | `ffi_buffer_write` (golden `.ll` + native round trip: `write(1, bytes, toU64(bytes.length))` and a prefix `write(1, bytes, 3)`, with all output through `write` so that it does not interleave with `console.log`'s buffer); `ffi_buffer_read` (sidecar `ffi_buffer_read.c` whose `main` makes a pipe, fills it and calls the case's exported `run(fd)`, which `read`s into a `new Array<u8>(64)` from a function whose arena scope releases after the call and prints the bytes); `panics_ffi_length` (a count past the length: exit 1 and the message, plus the `--emit-panics` entry, `proven: false`); `panics_ffi_length_wrapped` (`toU64(0) - toU64(1)` as the count: the unsigned compare fails); `panics_ffi_length_shrink` and `panics_ffi_length_inline_pop` (§3a, a later argument that pops); `panics_ffi_length_unchecked` (§3a, `panics_ffi_length` again under `--unchecked-indexing`); the proof of `read(fd, buf, toU64(buf.length))` shown in `ffi_buffer_read.ll` as no check, and `ffi_buffer_count_proved` (§3a: the credited shape and the three uncredited ones); `ffi_buffer_late_load` (§3a: the `grow` round trip, and the `pwrite` arms with no resize, a resizing callee, an inline `pop` and a resizing constructor); `ffi_buffer_memcpy` (a two-buffer run, a native round trip, and `panics_ffi_length_memcpy`, whose source is the shorter array); `ffi_buffer_export_written` (§5: the header, `.ll` and wasm glue goldens); `reject_ffi_buffer_scope_race`, `reject_ffi_buffer_scope_field_race` and `reject_ffi_buffer_scope_element_race` (§5); in the `wasi` section, the `--target wasm32` IR check and the `--profile wasm` link of `ffi_buffer_write` |
 | B1.3 | Re-derive `resizesArray = false` for a foreign callee (§3c), and rewrite the comment at src/attributes.ts:3570-3574 that asks for it. It does not touch the checker's index proof, which drops every length fact at a foreign call whatever this fact says (§3c, src/bounds.ts:87), unless the owner takes Q15(b). Every reader of the fact inspects only a subtree, so B1.3 moves IR only where a foreign call sits inside that subtree, and these are its three effects: `emitCompoundElementStore` (src/emit-arrays.ts:1268) stops re-checking and re-addressing the element when the store's right-hand side calls `read`; `openHeaderScope` (:747, through `mayResize`) hoists the header out of a counted loop whose body calls `read`; and `isCountedLoop` (src/attributes.ts:5245, through `bodyMayExtend`) counts a `for…of` whose body calls `read`, so the enclosing function's `loopsBounded` becomes true. That third effect never reaches the `.ll`: the foreign callee's `willReturn = false` (src/attributes.ts:3568, which §3c keeps) still takes `willreturn` from the caller, so it shows only in the facts line of the `--emit-checked` dump (src/dump.ts:105) | `ffi_buffer_no_resize`, golden `.ll` with one function per effect, each of which differs from the `.ll` before B1.3 (the commit body shows both): `buf[i] += toU8(read(fd, buf, toU64(buf.length)))`, with no second range check after the call; `for (let i = 0; i < buf.length; i++) { read(fd, buf, 1); s += buf[i] }`, with one `len` load before the loop; and `for (const b of buf) { read(fd, buf, 1); s += b }`, whose function's line in `tests/self/goldens/checked.txt` reads `loopsBounded=true` (it reads `false` before B1.3). A loop that only follows the call is not a test of B1.3: its IR is the same before and after |
 
 B1's bar is that `read` and `write` on a `u8[]` are callable with no shim.

@@ -7,12 +7,12 @@
 # (a std class is counted once per program that reports it).
 
 == src/compile.ts
-src/compile.ts:321:7: layout: WarningStyle: 2 no link, 8 → 8 bytes
-src/compile.ts:1910:7: layout: PackageSearch: 2 no link, 32 → 32 bytes
-src/compile.ts:2086:7: layout: CachedBinary: 2 no link, 24 → 24 bytes
-src/compile.ts:2175:7: layout: CachedTool: 2 no link, 32 → 32 bytes
-src/compile.ts:2640:7: layout: CachedObjects: 2 no link, 24 → 24 bytes
-src/compile.ts:2815:7: layout: StagedModules: 2 no link, 32 → 32 bytes
+src/compile.ts:322:7: layout: WarningStyle: 2 no link, 8 → 8 bytes
+src/compile.ts:1914:7: layout: PackageSearch: 2 no link, 32 → 32 bytes
+src/compile.ts:2099:7: layout: CachedBinary: 2 no link, 24 → 24 bytes
+src/compile.ts:2188:7: layout: CachedTool: 2 no link, 32 → 32 bytes
+src/compile.ts:2653:7: layout: CachedObjects: 2 no link, 24 → 24 bytes
+src/compile.ts:2828:7: layout: StagedModules: 2 no link, 32 → 32 bytes
 src/nodes.ts:474:14: layout: Node: compact, 40 → 40 bytes; LoopScope saves 40 → 32
 src/break.ts:59:7: layout: WallRun: 2 no link, 40 → 40 bytes
 std/term.ts:646:14: layout: Screen (std): 3 no saving, 88 → 88 bytes
@@ -184,9 +184,9 @@ src/escape.ts:274:7: layout: Site: 2 no link, 24 → 24 bytes
 src/escape.ts:289:7: layout: Outcome: 2 no link, 8 → 8 bytes
 src/escape.ts:318:7: layout: FlowTarget: 2 no link, 24 → 24 bytes
 src/escape.ts:331:7: layout: EscapeAnalysis: 2 no link, 144 → 144 bytes
-src/escape.ts:2085:7: layout: PassWalk: 2 no link, 80 → 80 bytes
-src/escape.ts:2884:14: layout: ArenaFinding: 2 no link, 16 → 16 bytes
-src/escape.ts:3442:14: layout: MemoryReport: 2 no link, 24 → 24 bytes
+src/escape.ts:2091:7: layout: PassWalk: 2 no link, 80 → 80 bytes
+src/escape.ts:2890:14: layout: ArenaFinding: 2 no link, 16 → 16 bytes
+src/escape.ts:3448:14: layout: MemoryReport: 2 no link, 24 → 24 bytes
 src/emit-arrays.ts:188:7: layout: ArrayPath: 2 no link, 24 → 24 bytes
 src/emit-arrays.ts:214:7: layout: ArrayBase: 2 no link, 48 → 48 bytes
 src/emit-arrays.ts:242:7: layout: ArrayUse: 2 no link, 32 → 32 bytes
@@ -198,10 +198,10 @@ src/ir.ts:203:14: layout: IRParam: 2 no link, 24 → 24 bytes
 src/ir.ts:215:14: layout: IRFunction: 3 no saving, 184 → 184 bytes
 src/ir.ts:516:14: layout: IRModule: 3 no saving, 112 → 112 bytes
 src/result.ts:37:14: layout: ResultLayout: 4 not made in a loop or recursion, 56 → 56 bytes; ResultUse saves 24 → 12
-src/checker.ts:136:14: layout: Checker: 3 no saving, 24 → 24 bytes
-src/checker.ts:1883:7: layout: PerfWalk: 2 no link, 80 → 80 bytes
-src/checker.ts:3327:7: layout: PerfConst: 2 no link, 16 → 16 bytes
-src/checker.ts:3503:7: layout: CollectionNames: 2 no link, 16 → 16 bytes
+src/checker.ts:144:14: layout: Checker: 3 no saving, 24 → 24 bytes
+src/checker.ts:1924:7: layout: PerfWalk: 2 no link, 80 → 80 bytes
+src/checker.ts:3368:7: layout: PerfConst: 2 no link, 16 → 16 bytes
+src/checker.ts:3544:7: layout: CollectionNames: 2 no link, 16 → 16 bytes
 src/visibility.ts:48:14: layout: BuildMode: 2 no link, 4 → 4 bytes
 src/options.ts:15:14: layout: Options: 3 no saving, 248 → 248 bytes
 src/parents.ts:24:14: layout: ParentTable: 4 not made in a loop or recursion, 8 → 8 bytes; RefModule saves 40 → 32
@@ -226,19 +226,19 @@ src/emit-map.ts:1058:14: layout: FusedProbe: 2 no link, 48 → 48 bytes
 src/runtime.ts:90:14: layout: RuntimeFunction: 2 no link, 40 → 40 bytes
 src/runtime.ts:189:14: layout: RuntimeTable: 3 no saving, 16 → 16 bytes
 src/target.ts:27:14: layout: Target: 2 no link, 16 → 16 bytes
-src/emit-json.ts:139:14: layout: JsonPart: 2 no link, 56 → 56 bytes
-src/emit-json.ts:412:7: layout: JsonPlace: 2 no link, 40 → 40 bytes
-src/emit-json.ts:702:7: layout: JsonDispatch: 2 no link, 24 → 24 bytes
+src/emit-json.ts:146:14: layout: JsonPart: 2 no link, 56 → 56 bytes
+src/emit-json.ts:419:7: layout: JsonPlace: 2 no link, 40 → 40 bytes
+src/emit-json.ts:746:7: layout: JsonDispatch: 2 no link, 24 → 24 bytes
 src/emit-async.ts:79:14: layout: AsyncRegistry: 4 not made in a loop or recursion, 64 → 64 bytes; Emitter saves 424 → 416
 src/emit-async.ts:979:7: layout: TypeSizer: 3 no saving, 40 → 40 bytes
 src/emit-async.ts:1139:7: layout: Demoter: 2 no link, 136 → 136 bytes
 src/emit-async.ts:1803:7: layout: AsyncLayout: 4 not made in a loop or recursion, 48 → 48 bytes; TypeSizer saves 40 → 32
 src/debug.ts:184:14: layout: DebugInfo: 3 no saving, 104 → 104 bytes
-src/emit-accumulate.ts:156:14: layout: RecursionLoop: 3 no saving, 64 → 64 bytes
-src/compilation.ts:290:14: layout: PackageCopy: 2 no link, 40 → 40 bytes
-src/compilation.ts:308:14: layout: ModuleUnit: 3 no saving, 96 → 96 bytes
-src/compilation.ts:387:14: layout: EmittedModule: 2 no link, 24 → 24 bytes
-src/compilation.ts:440:14: layout: Compilation: 4 not made in a loop or recursion, 224 → 224 bytes; FixOutcome saves 16 → 8
+src/emit-accumulate.ts:185:14: layout: RecursionLoop: 3 no saving, 64 → 64 bytes
+src/compilation.ts:291:14: layout: PackageCopy: 2 no link, 40 → 40 bytes
+src/compilation.ts:309:14: layout: ModuleUnit: 3 no saving, 96 → 96 bytes
+src/compilation.ts:388:14: layout: EmittedModule: 2 no link, 24 → 24 bytes
+src/compilation.ts:441:14: layout: Compilation: 4 not made in a loop or recursion, 224 → 224 bytes; FixOutcome saves 16 → 8
 src/compact-rule.ts:76:14: layout: LayoutModule: 2 no link, 16 → 16 bytes
 src/compact-rule.ts:87:7: layout: CallNode: 2 no link, 64 → 64 bytes
 src/compact-rule.ts:121:7: layout: MadeSite: 2 no link, 16 → 16 bytes
@@ -279,8 +279,8 @@ src/manifest.ts:789:14: layout: CapabilityManifest: 2 no link, 72 → 72 bytes
 src/manifest.ts:1000:14: layout: ManifestEntry: 2 no link, 16 → 16 bytes
 src/interop-abi.ts:81:14: layout: ExternalFunction: 3 no saving, 32 → 32 bytes
 src/interop-abi.ts:315:14: layout: TypedView: 3 no saving, 32 → 32 bytes
-src/interop-abi.ts:661:7: layout: ResultUse: 2 no link, 24 → 24 bytes
-src/interop-abi.ts:901:14: layout: CName: 2 no link, 16 → 16 bytes
+src/interop-abi.ts:668:7: layout: ResultUse: 2 no link, 24 → 24 bytes
+src/interop-abi.ts:921:14: layout: CName: 2 no link, 16 → 16 bytes
 src/interop-wasm.ts:84:14: layout: WasmBridge: 2 no link, 16 → 16 bytes
 src/interop-wasm.ts:1516:14: layout: StorageField: 2 no link, 24 → 24 bytes
 src/interop-wasm.ts:1537:14: layout: StorageLayout: 2 no link, 56 → 56 bytes
@@ -3875,8 +3875,8 @@ std/json.ts:617:7: layout: JsonMember (std): 2 no link, 20 → 20 bytes
 std/json.ts:928:14: layout: JsonWriter (std): 2 no link, 48 → 48 bytes
 std/json-tokenizer.ts:182:14: layout: JsonLimits (std): 2 no link, 16 → 16 bytes
 std/json-tokenizer.ts:569:14: layout: JsonTokenizer (std): 4 not made in a loop or recursion, 128 → 128 bytes; JsonDecoder saves 40 → 32
-std/json-typed.ts:481:14: layout: JsonNumber (std): 2 no link, 16 → 16 bytes
-std/json-typed.ts:598:14: layout: JsonDecoder (std): 2 no link, 40 → 40 bytes
+std/json-typed.ts:499:14: layout: JsonNumber (std): 2 no link, 16 → 16 bytes
+std/json-typed.ts:616:14: layout: JsonDecoder (std): 2 no link, 40 → 40 bytes
 explain-layout: 0 of 11 classes compact
 
 == examples/multi/main.ts
@@ -4194,10 +4194,10 @@ src/lexer.ts:381:14: layout: Lexer: 3 no saving, 72 → 72 bytes
 explain-layout: 0 of 12 classes compact
 
 == src/dump-checked.ts
-src/compilation.ts:290:14: layout: PackageCopy: 2 no link, 40 → 40 bytes
-src/compilation.ts:308:14: layout: ModuleUnit: 2 no link, 96 → 96 bytes
-src/compilation.ts:387:14: layout: EmittedModule: 2 no link, 24 → 24 bytes
-src/compilation.ts:440:14: layout: Compilation: 2 no link, 224 → 224 bytes
+src/compilation.ts:291:14: layout: PackageCopy: 2 no link, 40 → 40 bytes
+src/compilation.ts:309:14: layout: ModuleUnit: 2 no link, 96 → 96 bytes
+src/compilation.ts:388:14: layout: EmittedModule: 2 no link, 24 → 24 bytes
+src/compilation.ts:441:14: layout: Compilation: 2 no link, 224 → 224 bytes
 src/strings.ts:21:14: layout: StringBuilder: 4 not made in a loop or recursion, 8 → 8 bytes; Lexer saves 72 → 64
 src/compact-rule.ts:76:14: layout: LayoutModule: 2 no link, 16 → 16 bytes
 src/compact-rule.ts:87:7: layout: CallNode: 2 no link, 64 → 64 bytes
@@ -4209,9 +4209,9 @@ src/escape.ts:274:7: layout: Site: 2 no link, 24 → 24 bytes
 src/escape.ts:289:7: layout: Outcome: 2 no link, 8 → 8 bytes
 src/escape.ts:318:7: layout: FlowTarget: 2 no link, 24 → 24 bytes
 src/escape.ts:331:7: layout: EscapeAnalysis: 2 no link, 144 → 144 bytes
-src/escape.ts:2085:7: layout: PassWalk: 2 no link, 80 → 80 bytes
-src/escape.ts:2884:14: layout: ArenaFinding: 2 no link, 16 → 16 bytes
-src/escape.ts:3442:14: layout: MemoryReport: 2 no link, 24 → 24 bytes
+src/escape.ts:2091:7: layout: PassWalk: 2 no link, 80 → 80 bytes
+src/escape.ts:2890:14: layout: ArenaFinding: 2 no link, 16 → 16 bytes
+src/escape.ts:3448:14: layout: MemoryReport: 2 no link, 24 → 24 bytes
 src/attributes.ts:201:14: layout: AnalysisUnit: compact, 16 → 16 bytes; DropOrigin saves 48 → 40
 src/attributes.ts:212:14: layout: PointerParamFacts: 2 no link, 56 → 56 bytes
 src/attributes.ts:291:14: layout: CallSite: 2 no link, 32 → 32 bytes
@@ -4357,10 +4357,10 @@ src/visibility.ts:48:14: layout: BuildMode: 2 no link, 4 → 4 bytes
 src/options.ts:15:14: layout: Options: 3 no saving, 248 → 248 bytes
 src/target.ts:27:14: layout: Target: 2 no link, 16 → 16 bytes
 src/result.ts:37:14: layout: ResultLayout: 2 no link, 56 → 56 bytes
-src/checker.ts:136:14: layout: Checker: 3 no saving, 24 → 24 bytes
-src/checker.ts:1883:7: layout: PerfWalk: 2 no link, 80 → 80 bytes
-src/checker.ts:3327:7: layout: PerfConst: 2 no link, 16 → 16 bytes
-src/checker.ts:3503:7: layout: CollectionNames: 2 no link, 16 → 16 bytes
+src/checker.ts:144:14: layout: Checker: 3 no saving, 24 → 24 bytes
+src/checker.ts:1924:7: layout: PerfWalk: 2 no link, 80 → 80 bytes
+src/checker.ts:3368:7: layout: PerfConst: 2 no link, 16 → 16 bytes
+src/checker.ts:3544:7: layout: CollectionNames: 2 no link, 16 → 16 bytes
 src/parents.ts:24:14: layout: ParentTable: 4 not made in a loop or recursion, 8 → 8 bytes; RefModule saves 40 → 32
 src/region-rules.ts:130:14: layout: RegionFinding: 2 no link, 24 → 24 bytes
 src/region-rules.ts:494:7: layout: RegionWalk: 2 no link, 160 → 160 bytes
@@ -4375,15 +4375,15 @@ src/host-module.ts:80:14: layout: HostRefusal: 2 no link, 32 → 32 bytes
 src/host-module.ts:101:14: layout: HostText: 2 no link, 32 → 32 bytes
 src/host-module.ts:201:7: layout: Tokens: 2 no link, 32 → 32 bytes
 src/host-module.ts:290:7: layout: Kept: 2 no link, 24 → 24 bytes
-src/emit-json.ts:139:14: layout: JsonPart: 2 no link, 56 → 56 bytes
-src/emit-json.ts:412:7: layout: JsonPlace: 2 no link, 40 → 40 bytes
-src/emit-json.ts:702:7: layout: JsonDispatch: 2 no link, 24 → 24 bytes
+src/emit-json.ts:146:14: layout: JsonPart: 2 no link, 56 → 56 bytes
+src/emit-json.ts:419:7: layout: JsonPlace: 2 no link, 40 → 40 bytes
+src/emit-json.ts:746:7: layout: JsonDispatch: 2 no link, 24 → 24 bytes
 src/emit-async.ts:79:14: layout: AsyncRegistry: 4 not made in a loop or recursion, 64 → 64 bytes; Emitter saves 424 → 416
 src/emit-async.ts:979:7: layout: TypeSizer: 3 no saving, 40 → 40 bytes
 src/emit-async.ts:1139:7: layout: Demoter: 2 no link, 136 → 136 bytes
 src/emit-async.ts:1803:7: layout: AsyncLayout: 4 not made in a loop or recursion, 48 → 48 bytes; TypeSizer saves 40 → 32
 src/debug.ts:184:14: layout: DebugInfo: 3 no saving, 104 → 104 bytes
-src/emit-accumulate.ts:156:14: layout: RecursionLoop: 3 no saving, 64 → 64 bytes
+src/emit-accumulate.ts:185:14: layout: RecursionLoop: 3 no saving, 64 → 64 bytes
 src/fnref-places.ts:41:14: layout: RefModule: compact, 40 → 40 bytes; Builder saves 8 → 4
 src/fnref-places.ts:69:7: layout: RefPass: 2 no link, 192 → 192 bytes
 src/fnref-places.ts:826:7: layout: Builder: 2 no link, 8 → 8 bytes
@@ -4773,8 +4773,8 @@ std/json.ts:617:7: layout: JsonMember (std): 2 no link, 20 → 20 bytes
 std/json.ts:928:14: layout: JsonWriter (std): 3 no saving, 48 → 48 bytes
 std/json-tokenizer.ts:182:14: layout: JsonLimits (std): 2 no link, 16 → 16 bytes
 std/json-tokenizer.ts:569:14: layout: JsonTokenizer (std): 4 not made in a loop or recursion, 128 → 128 bytes; JsonDecoder saves 40 → 32
-std/json-typed.ts:481:14: layout: JsonNumber (std): 2 no link, 16 → 16 bytes
-std/json-typed.ts:598:14: layout: JsonDecoder (std): 3 no saving, 40 → 40 bytes
+std/json-typed.ts:499:14: layout: JsonNumber (std): 2 no link, 16 → 16 bytes
+std/json-typed.ts:616:14: layout: JsonDecoder (std): 3 no saving, 40 → 40 bytes
 std/json-value.ts:244:7: layout: JsonValueRanges (std): 4 not made in a loop or recursion, 48 → 48 bytes; JsonDocument saves 248 → 240
 std/json-value.ts:287:14: layout: JsonDocument (std): 3 no saving, 248 → 248 bytes
 explain-layout: 1 of 107 classes compact
@@ -4998,8 +4998,8 @@ std/json.ts:617:7: layout: JsonMember (std): 2 no link, 20 → 20 bytes
 std/json.ts:928:14: layout: JsonWriter (std): 3 no saving, 48 → 48 bytes
 std/json-tokenizer.ts:182:14: layout: JsonLimits (std): 2 no link, 16 → 16 bytes
 std/json-tokenizer.ts:569:14: layout: JsonTokenizer (std): 4 not made in a loop or recursion, 128 → 128 bytes; JsonDecoder saves 40 → 32
-std/json-typed.ts:481:14: layout: JsonNumber (std): 2 no link, 16 → 16 bytes
-std/json-typed.ts:598:14: layout: JsonDecoder (std): 3 no saving, 40 → 40 bytes
+std/json-typed.ts:499:14: layout: JsonNumber (std): 2 no link, 16 → 16 bytes
+std/json-typed.ts:616:14: layout: JsonDecoder (std): 3 no saving, 40 → 40 bytes
 std/json-value.ts:244:7: layout: JsonValueRanges (std): 4 not made in a loop or recursion, 48 → 48 bytes; JsonDocument saves 248 → 240
 std/json-value.ts:287:14: layout: JsonDocument (std): 3 no saving, 248 → 248 bytes
 std/net/handler.ts:171:14: layout: HandlerLimits (std): 2 no link, 32 → 32 bytes
@@ -5110,8 +5110,8 @@ bench/json-api/main.ts:23:7: layout: User: 2 no link, 80 → 80 bytes
 bench/json-api/main.ts:43:7: layout: Page: 2 no link, 40 → 40 bytes
 std/json.ts:617:7: layout: JsonMember (std): 2 no link, 20 → 20 bytes
 std/json.ts:928:14: layout: JsonWriter (std): 2 no link, 48 → 48 bytes
-std/json-typed.ts:481:14: layout: JsonNumber (std): 2 no link, 16 → 16 bytes
-std/json-typed.ts:598:14: layout: JsonDecoder (std): 2 no link, 40 → 40 bytes
+std/json-typed.ts:499:14: layout: JsonNumber (std): 2 no link, 16 → 16 bytes
+std/json-typed.ts:616:14: layout: JsonDecoder (std): 2 no link, 40 → 40 bytes
 std/json-tokenizer.ts:182:14: layout: JsonLimits (std): 2 no link, 16 → 16 bytes
 std/json-tokenizer.ts:569:14: layout: JsonTokenizer (std): 4 not made in a loop or recursion, 128 → 128 bytes; JsonDecoder saves 40 → 32
 explain-layout: 0 of 9 classes compact
@@ -5127,8 +5127,8 @@ std/json.ts:617:7: layout: JsonMember (std): 2 no link, 20 → 20 bytes
 std/json.ts:928:14: layout: JsonWriter (std): 2 no link, 48 → 48 bytes
 std/json-tokenizer.ts:182:14: layout: JsonLimits (std): 2 no link, 16 → 16 bytes
 std/json-tokenizer.ts:569:14: layout: JsonTokenizer (std): 4 not made in a loop or recursion, 128 → 128 bytes; JsonDecoder saves 40 → 32
-std/json-typed.ts:481:14: layout: JsonNumber (std): 2 no link, 16 → 16 bytes
-std/json-typed.ts:598:14: layout: JsonDecoder (std): 2 no link, 40 → 40 bytes
+std/json-typed.ts:499:14: layout: JsonNumber (std): 2 no link, 16 → 16 bytes
+std/json-typed.ts:616:14: layout: JsonDecoder (std): 2 no link, 40 → 40 bytes
 explain-layout: 0 of 12 classes compact
 
 == bench/json-tokenizer/main.ts
@@ -5621,7 +5621,7 @@ explain-layout: 0 of 0 classes compact
 bench/sqlite/main.ts:36:7: layout: Fold: 1 native: a declare function, so a C library is in the link, 16 → 16 bytes
 std/sqlite.ts:175:14: layout: SqliteError (std): 1 native: a declare function, so a C library is in the link, 16 → 16 bytes
 std/sqlite.ts:240:14: layout: Database (std): 1 native: a declare function, so a C library is in the link, 4 → 4 bytes
-std/sqlite.ts:363:14: layout: Statement (std): 1 native: a declare function, so a C library is in the link, 4 → 4 bytes
+std/sqlite.ts:370:14: layout: Statement (std): 1 native: a declare function, so a C library is in the link, 4 → 4 bytes
 explain-layout: 0 of 4 classes compact
 
 == bench/strbuild.ts
@@ -6568,8 +6568,8 @@ std/json.ts:617:7: layout: JsonMember (std): 2 no link, 20 → 20 bytes
 std/json.ts:928:14: layout: JsonWriter (std): 2 no link, 48 → 48 bytes
 std/json-tokenizer.ts:182:14: layout: JsonLimits (std): 2 no link, 16 → 16 bytes
 std/json-tokenizer.ts:569:14: layout: JsonTokenizer (std): 4 not made in a loop or recursion, 128 → 128 bytes; JsonDecoder saves 40 → 32
-std/json-typed.ts:481:14: layout: JsonNumber (std): 2 no link, 16 → 16 bytes
-std/json-typed.ts:598:14: layout: JsonDecoder (std): 2 no link, 40 → 40 bytes
+std/json-typed.ts:499:14: layout: JsonNumber (std): 2 no link, 16 → 16 bytes
+std/json-typed.ts:616:14: layout: JsonDecoder (std): 2 no link, 40 → 40 bytes
 explain-layout: 0 of 8 classes compact
 
 == tests/link/compact_modules/main.ts
@@ -8378,8 +8378,8 @@ explain-layout: 0 of 1 classes compact
 tests/link/json_encode_keys/main.ts:10:7: layout: Item: 2 no link, 32 → 32 bytes
 std/json.ts:617:7: layout: JsonMember (std): 2 no link, 20 → 20 bytes
 std/json.ts:928:14: layout: JsonWriter (std): 2 no link, 48 → 48 bytes
-std/json-typed.ts:481:14: layout: JsonNumber (std): 2 no link, 16 → 16 bytes
-std/json-typed.ts:598:14: layout: JsonDecoder (std): 2 no link, 40 → 40 bytes
+std/json-typed.ts:499:14: layout: JsonNumber (std): 2 no link, 16 → 16 bytes
+std/json-typed.ts:616:14: layout: JsonDecoder (std): 2 no link, 40 → 40 bytes
 std/json-tokenizer.ts:182:14: layout: JsonLimits (std): 2 no link, 16 → 16 bytes
 std/json-tokenizer.ts:569:14: layout: JsonTokenizer (std): 4 not made in a loop or recursion, 128 → 128 bytes; JsonDecoder saves 40 → 32
 explain-layout: 0 of 7 classes compact
@@ -8390,8 +8390,8 @@ std/json.ts:617:7: layout: JsonMember (std): 2 no link, 20 → 20 bytes
 std/json.ts:928:14: layout: JsonWriter (std): 2 no link, 48 → 48 bytes
 std/json-tokenizer.ts:182:14: layout: JsonLimits (std): 2 no link, 16 → 16 bytes
 std/json-tokenizer.ts:569:14: layout: JsonTokenizer (std): 4 not made in a loop or recursion, 128 → 128 bytes; JsonDecoder saves 40 → 32
-std/json-typed.ts:481:14: layout: JsonNumber (std): 2 no link, 16 → 16 bytes
-std/json-typed.ts:598:14: layout: JsonDecoder (std): 2 no link, 40 → 40 bytes
+std/json-typed.ts:499:14: layout: JsonNumber (std): 2 no link, 16 → 16 bytes
+std/json-typed.ts:616:14: layout: JsonDecoder (std): 2 no link, 40 → 40 bytes
 tests/link/json_enum_string/shapes.ts:13:14: layout: Circle: 2 no link, 16 → 16 bytes
 tests/link/json_enum_string/shapes.ts:18:14: layout: Square: 2 no link, 16 → 16 bytes
 tests/link/json_enum_string/shapes.ts:23:14: layout: Blob: 2 no link, 4 → 4 bytes
@@ -8407,8 +8407,8 @@ std/json.ts:617:7: layout: JsonMember (std): 2 no link, 20 → 20 bytes
 std/json.ts:928:14: layout: JsonWriter (std): 2 no link, 48 → 48 bytes
 std/json-tokenizer.ts:182:14: layout: JsonLimits (std): 2 no link, 16 → 16 bytes
 std/json-tokenizer.ts:569:14: layout: JsonTokenizer (std): 4 not made in a loop or recursion, 128 → 128 bytes; JsonDecoder saves 40 → 32
-std/json-typed.ts:481:14: layout: JsonNumber (std): 2 no link, 16 → 16 bytes
-std/json-typed.ts:598:14: layout: JsonDecoder (std): 2 no link, 40 → 40 bytes
+std/json-typed.ts:499:14: layout: JsonNumber (std): 2 no link, 16 → 16 bytes
+std/json-typed.ts:616:14: layout: JsonDecoder (std): 2 no link, 40 → 40 bytes
 std/testing.ts:135:14: layout: Suite (std): 2 no link, 32 → 32 bytes
 std/collections.ts:284:14: layout: Map<string, string> (std): 4 not made in a loop or recursion, 56 → 56 bytes; Doc saves 48 → 40
 explain-layout: 0 of 12 classes compact
@@ -8421,8 +8421,8 @@ std/json.ts:617:7: layout: JsonMember (std): 2 no link, 20 → 20 bytes
 std/json.ts:928:14: layout: JsonWriter (std): 2 no link, 48 → 48 bytes
 std/json-tokenizer.ts:182:14: layout: JsonLimits (std): 2 no link, 16 → 16 bytes
 std/json-tokenizer.ts:569:14: layout: JsonTokenizer (std): 4 not made in a loop or recursion, 128 → 128 bytes; JsonDecoder saves 40 → 32
-std/json-typed.ts:481:14: layout: JsonNumber (std): 3 no saving, 16 → 16 bytes
-std/json-typed.ts:598:14: layout: JsonDecoder (std): 2 no link, 40 → 40 bytes
+std/json-typed.ts:499:14: layout: JsonNumber (std): 3 no saving, 16 → 16 bytes
+std/json-typed.ts:616:14: layout: JsonDecoder (std): 2 no link, 40 → 40 bytes
 std/testing.ts:135:14: layout: Suite (std): 2 no link, 32 → 32 bytes
 std/collections.ts:284:14: layout: Map<string, i32> (std): 3 no saving, 56 → 56 bytes
 explain-layout: 0 of 11 classes compact
@@ -8437,8 +8437,8 @@ std/json.ts:617:7: layout: JsonMember (std): 2 no link, 20 → 20 bytes
 std/json.ts:928:14: layout: JsonWriter (std): 2 no link, 48 → 48 bytes
 std/json-tokenizer.ts:182:14: layout: JsonLimits (std): 2 no link, 16 → 16 bytes
 std/json-tokenizer.ts:569:14: layout: JsonTokenizer (std): 4 not made in a loop or recursion, 128 → 128 bytes; JsonDecoder saves 40 → 32
-std/json-typed.ts:481:14: layout: JsonNumber (std): 2 no link, 16 → 16 bytes
-std/json-typed.ts:598:14: layout: JsonDecoder (std): 2 no link, 40 → 40 bytes
+std/json-typed.ts:499:14: layout: JsonNumber (std): 2 no link, 16 → 16 bytes
+std/json-typed.ts:616:14: layout: JsonDecoder (std): 2 no link, 40 → 40 bytes
 tests/link/json_tagged_union/events.ts:19:14: layout: Left: 2 no link, 4 → 4 bytes
 tests/link/json_tagged_union/events.ts:23:14: layout: Right: 2 no link, 4 → 4 bytes
 tests/link/json_tagged_union/events.ts:29:14: layout: Open: 2 no link, 16 → 16 bytes
@@ -34172,7 +34172,7 @@ explain-layout: 0 of 5 classes compact
 == tests/link/sqlite_busy_backoff/main.ts
 std/sqlite.ts:175:14: layout: SqliteError (std): 1 native: a declare function, so a C library is in the link, 16 → 16 bytes
 std/sqlite.ts:240:14: layout: Database (std): 1 native: a declare function, so a C library is in the link, 4 → 4 bytes
-std/sqlite.ts:363:14: layout: Statement (std): 1 native: a declare function, so a C library is in the link, 4 → 4 bytes
+std/sqlite.ts:370:14: layout: Statement (std): 1 native: a declare function, so a C library is in the link, 4 → 4 bytes
 explain-layout: 0 of 3 classes compact
 
 == tests/link/sqlite_link/main.ts
@@ -34965,8 +34965,8 @@ std/json.ts:617:7: layout: JsonMember (std): 2 no link, 20 → 20 bytes
 std/json.ts:928:14: layout: JsonWriter (std): 2 no link, 48 → 48 bytes
 std/json-tokenizer.ts:182:14: layout: JsonLimits (std): 2 no link, 16 → 16 bytes
 std/json-tokenizer.ts:569:14: layout: JsonTokenizer (std): 4 not made in a loop or recursion, 128 → 128 bytes; JsonDecoder saves 40 → 32
-std/json-typed.ts:481:14: layout: JsonNumber (std): 4 not made in a loop or recursion, 16 → 16 bytes; Reading saves 32 → 24
-std/json-typed.ts:598:14: layout: JsonDecoder (std): 2 no link, 40 → 40 bytes
+std/json-typed.ts:499:14: layout: JsonNumber (std): 4 not made in a loop or recursion, 16 → 16 bytes; Reading saves 32 → 24
+std/json-typed.ts:616:14: layout: JsonDecoder (std): 2 no link, 40 → 40 bytes
 tests/link/std_json_typed/checks.ts:403:7: layout: BenchHello: 2 no link, 8 → 8 bytes
 std/testing.ts:135:14: layout: Suite (std): 2 no link, 32 → 32 bytes
 tests/link/std_json_typed/models.ts:5:14: layout: Player: 3 no saving, 32 → 32 bytes
@@ -35044,8 +35044,8 @@ tests/link/std_json_writer/main.ts:40:7: layout: Reading: 2 no link, 8 → 8 byt
 tests/link/std_json_writer/main.ts:55:7: layout: LbMeter: 2 no link, 64 → 64 bytes
 std/json.ts:617:7: layout: JsonMember (std): 2 no link, 20 → 20 bytes
 std/json.ts:928:14: layout: JsonWriter (std): 2 no link, 48 → 48 bytes
-std/json-typed.ts:481:14: layout: JsonNumber (std): 2 no link, 16 → 16 bytes
-std/json-typed.ts:598:14: layout: JsonDecoder (std): 2 no link, 40 → 40 bytes
+std/json-typed.ts:499:14: layout: JsonNumber (std): 2 no link, 16 → 16 bytes
+std/json-typed.ts:616:14: layout: JsonDecoder (std): 2 no link, 40 → 40 bytes
 std/json-tokenizer.ts:182:14: layout: JsonLimits (std): 2 no link, 16 → 16 bytes
 std/json-tokenizer.ts:569:14: layout: JsonTokenizer (std): 4 not made in a loop or recursion, 128 → 128 bytes; JsonDecoder saves 40 → 32
 std/testing.ts:135:14: layout: Suite (std): 2 no link, 32 → 32 bytes
@@ -40492,32 +40492,32 @@ explain-layout: 0 of 4 classes compact
 std/testing.ts:135:14: layout: Suite (std): 1 native: a declare function, so a C library is in the link, 32 → 32 bytes
 std/sqlite.ts:175:14: layout: SqliteError (std): 1 native: a declare function, so a C library is in the link, 16 → 16 bytes
 std/sqlite.ts:240:14: layout: Database (std): 1 native: a declare function, so a C library is in the link, 4 → 4 bytes
-std/sqlite.ts:363:14: layout: Statement (std): 1 native: a declare function, so a C library is in the link, 4 → 4 bytes
+std/sqlite.ts:370:14: layout: Statement (std): 1 native: a declare function, so a C library is in the link, 4 → 4 bytes
 explain-layout: 0 of 4 classes compact
 
 == tests/link/std_sqlite_caps/main.ts
 std/sqlite.ts:175:14: layout: SqliteError (std): 1 native: a declare function, so a C library is in the link, 16 → 16 bytes
 std/sqlite.ts:240:14: layout: Database (std): 1 native: a declare function, so a C library is in the link, 4 → 4 bytes
-std/sqlite.ts:363:14: layout: Statement (std): 1 native: a declare function, so a C library is in the link, 4 → 4 bytes
+std/sqlite.ts:370:14: layout: Statement (std): 1 native: a declare function, so a C library is in the link, 4 → 4 bytes
 explain-layout: 0 of 3 classes compact
 
 == tests/link/std_sqlite_norow/main.ts
 std/testing.ts:135:14: layout: Suite (std): 1 native: a declare function, so a C library is in the link, 32 → 32 bytes
 std/sqlite.ts:175:14: layout: SqliteError (std): 1 native: a declare function, so a C library is in the link, 16 → 16 bytes
 std/sqlite.ts:240:14: layout: Database (std): 1 native: a declare function, so a C library is in the link, 4 → 4 bytes
-std/sqlite.ts:363:14: layout: Statement (std): 1 native: a declare function, so a C library is in the link, 4 → 4 bytes
+std/sqlite.ts:370:14: layout: Statement (std): 1 native: a declare function, so a C library is in the link, 4 → 4 bytes
 explain-layout: 0 of 4 classes compact
 
 == tests/link/std_sqlite_nul/main.ts
 std/sqlite.ts:175:14: layout: SqliteError (std): 1 native: a declare function, so a C library is in the link, 16 → 16 bytes
 std/sqlite.ts:240:14: layout: Database (std): 1 native: a declare function, so a C library is in the link, 4 → 4 bytes
-std/sqlite.ts:363:14: layout: Statement (std): 1 native: a declare function, so a C library is in the link, 4 → 4 bytes
+std/sqlite.ts:370:14: layout: Statement (std): 1 native: a declare function, so a C library is in the link, 4 → 4 bytes
 explain-layout: 0 of 3 classes compact
 
 == tests/link/std_sqlite_wasi/main.ts
 std/sqlite.ts:175:14: layout: SqliteError (std): 1 native: a declare function, so a C library is in the link, 16 → 16 bytes
 std/sqlite.ts:240:14: layout: Database (std): 1 native: a declare function, so a C library is in the link, 4 → 4 bytes
-std/sqlite.ts:363:14: layout: Statement (std): 1 native: a declare function, so a C library is in the link, 4 → 4 bytes
+std/sqlite.ts:370:14: layout: Statement (std): 1 native: a declare function, so a C library is in the link, 4 → 4 bytes
 explain-layout: 0 of 3 classes compact
 
 == tests/link/std_synth/main.ts

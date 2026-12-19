@@ -57,7 +57,7 @@ per core. On the four axes that matter here, Nish answers for processes.
 **What the checker allows.** No `nish:net` call may run in a `scope()` task or
 a `parallel` body. Every one counts as a write to the kernel's state of a
 socket (`src/runtime.ts:585`), every net export (`isNetExport`,
-`src/nish-modules.ts:246`) is checked as one (`src/builtins.ts:1024-1025`),
+`src/nish-modules.ts:246`) is checked as one (`src/builtins.ts:1085-1086`),
 and the parallel
 checker refuses a task that writes memory its caller can see "in the runtime's
 `…`" (`src/parallel.ts:451`). `docs/LANGUAGE.md:6922` states the rule, and six
@@ -251,7 +251,7 @@ spread runs on Linux only.
 
 **wasm32 and WASI** have no sockets and no processes. Every `nish:net` call
 is refused at compile time under a wasm target with NL2404
-(`docs/LANGUAGE.md:6928-6932`, through `refuseOnWasm` at `src/builtins.ts:89`), and
+(`docs/LANGUAGE.md:6928-6932`, through `refuseOnWasm` at `src/builtins.ts:92`), and
 the N12 builtins join the same refusal.
 
 ## 4. Security
