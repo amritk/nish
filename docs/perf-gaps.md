@@ -19,9 +19,15 @@ commit `89e555e4`. A squash merge drops that commit, and S9's record names the
 squash commit that holds the same bench code. The harness has moved since
 `89e555e4`: later commits changed `bench/run.mjs`, `bench/par-reading.mjs`,
 `bench/json-compare/run.mjs` and `bench/README.md`. They changed how the
-gate refuses, reads escalations and judges a row, and added `--judge`. They
-did not change what is built, run or timed, so the timed figures below
-stand as printed. The cachegrind and IR
+gate refuses, reads escalations and judges a row, and added `--judge`. Two
+of them change a build. `bench/run.mjs --base` now also builds the par twins
+with the base compiler, and no table below was run with `--base`.
+`bench/json-compare/run.mjs` now clears `RUSTFLAGS` and
+`CARGO_ENCODED_RUSTFLAGS` from the shell before it builds serde_json, so a
+flag set there no longer reaches the portable build. Whether the shell that
+printed the json tables set either is not recorded. No check pins that the
+other timed programs and their build commands are unchanged: this reading
+comes from `git diff 89e555e4` on those files. The cachegrind and IR
 attribution below was run on the same compiler, with the binaries built as
 each section says.
 
@@ -552,9 +558,13 @@ Same par run. A-vs-A band ±5.0%.
 | Rayon | 115,814,798 |
 | Go | 112,578,751 |
 
-**Not instructions.** The whole programs are within 2.5% of each other:
-Nish 118.7M, Rust scope 116.2M and Rayon 115.8M. Nish's figure is about
-36 instructions per lock operation over 3.2M operations.
+**Not instructions.** Nish runs 118.7M instructions, 2.1% above Rust scope
+(116.2M), 2.5% above Rayon (115.8M) and 5.5% above Go (112.6M), while its
+time ratios are 1.12x to 1.82x. Divided over the 3.2M lock operations
+(16 rounds × 4 tasks × 50,000 values), the whole program is 37.1
+instructions per operation for Nish and 35.2 to 36.3 for the others. That
+is the whole program, setup and pool included: no profile here splits out
+the lock path.
 
 **The mutex.** Nish's mutex (`nish_mutex_wait`,
 `runtime/runtime-parallel.c`) spins 64 loads and then calls `sched_yield`.
@@ -662,8 +672,9 @@ Instructions are 2.55x simdjson's, close to the time ratio of 2.47x.
 Which code holds the 24M per document has not been split out, because the
 binary is stripped. The split could put it in the tokenizer or in the
 decoder. One fact points away from the tokenizer: the tokenize citm row
-above passes the gate against simdjson full (0.79x serde_json, 1.07x
-simdjson On-Demand). If so, the extra cost is in the decoder built on it:
+above passes the gate. Its gate columns are serde_json (0.79x) and
+serde_json native (0.77x); that table has no simdjson full row, and its
+1.07x against simdjson On-Demand is not a gate column. If so, the extra cost is in the decoder built on it:
 `JsonDecoder` (`std/json-typed.ts`) and the code `src/emit-json.ts` and
 `src/json-typed.ts` emit for each field. Nish already beats serde_json on
 this row.
@@ -675,6 +686,13 @@ matching, allocation per object and number conversion, in
 shows the tokenizer holds the cost (for example, the byte-at-a-time scan
 that simdjson's 64-byte SIMD stage 1 replaces), the change is S7's, in
 `std/json-tokenizer.ts`. Until the split, no fix is named.
+
+S8's attribution sits in its `fb-s8-typed` todo, which runs only once WP61
+(#1869) and WP62 S1 (#1915) have merged or released the files it changes.
+Until then S8 ships serialize alone, and this row can stay unattributed in
+this run. A split that lands after S7 has merged and puts the cost in the
+tokenizer goes to a follow-up issue under #3442, which the run's lead files
+and owns.
 
 ## json serialize, citm_catalog.json: slower than serde_json (1.28x) and serde_json native (1.05x)
 

@@ -14378,6 +14378,14 @@ if (dealtHere("bench") && (!only || "bench-verdict".includes(only))) {
     reuse.status === 0 && reuse.out.includes("Nish only") && tokenizeAlone.status === 1,
     JSON.stringify([reuse, tokenizeAlone])
   )
+  // --only nish leaves the typed case no gate column to expect; it has gate
+  // implementations, so it is not Nish only and must still fail.
+  const typedOnlyNish = judged(["json-compare", "run.mjs"], { ...jsonCase("typed", typedPair), only: ["nish"] })
+  check(
+    "bench-verdict: json-compare --judge under only nish fails a typed case that gate implementations have, none measured, rather than pass it as Nish only",
+    typedOnlyNish.status === 1 && typedOnlyNish.out.includes("no gate column was measured") && !typedOnlyNish.out.includes("Nish only"),
+    JSON.stringify(typedOnlyNish)
+  )
   for (const args of [["--judge", "x.json", "--rounds", "5"], ["--judge", "x.json", "--only", "nish"]]) {
     const r = spawnSync(process.execPath, [path.join(root, "bench", "json-compare", "run.mjs"), ...args], {
       cwd: root,

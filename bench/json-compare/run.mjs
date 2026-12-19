@@ -99,9 +99,9 @@
 // writes docs/BENCHMARKS.md.
 //
 // --judge <fixture> gives --gate's verdict on samples a test wrote, with no
-// compiler, build or run: `{ gaps?, cases: [{ workload, corpus, samples:
-// { <implementation>: [ns], "nish-copy": [ns] } }] }`, `gaps` standing in for
-// docs/perf-gaps.md.
+// compiler, build or run: `{ gaps?, only?, cases: [{ workload, corpus,
+// samples: { <implementation>: [ns], "nish-copy": [ns] } }] }`, `gaps`
+// standing in for docs/perf-gaps.md and `only` for --only.
 import { spawnSync } from "node:child_process"
 import fs from "node:fs"
 import os from "node:os"
@@ -803,14 +803,18 @@ const record = (report) => {
 
 /**
  * `--judge <fixture>`: the gate on samples a test wrote, with no compiler,
- * build or run. The fixture is `{ gaps?, cases: [{ workload, corpus,
+ * build or run. The fixture is `{ gaps?, only?, cases: [{ workload, corpus,
  * samples: { <implementation>: [ns, ...], "nish-copy": [...] } }] }`; `gaps`
- * stands in for docs/perf-gaps.md. Each case goes through judgeCase and
+ * stands in for docs/perf-gaps.md and `only` for --only, which --judge
+ * refuses on its command line. Each case goes through judgeCase and
  * gateVerdict, the code main() judges a measured run with.
  */
 const judgeFixture = () => {
   const fixture = JSON.parse(fs.readFileSync(opts.judge, "utf8"))
   const held = fixture.gaps === undefined ? escalated : escalatedRows(fixture.gaps)
+  if (fixture.only !== undefined) {
+    opts.only = fixture.only
+  }
   const nish = IMPLS.find((impl) => impl.name === "nish")
   const known = [
     ...IMPLS,

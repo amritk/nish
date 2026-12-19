@@ -557,6 +557,28 @@ if (baseCompiler?.error !== undefined) {
  * docs/perf-gaps.md's text. Writes `--out` or stdout and exits: under
  * `--gate`, 1 on any failure.
  */
+/**
+ * A headline row for the gate: its samples, and every column its definition
+ * and the run's flags expect, so a column that was not measured fails it. A
+ * timed run and `--judge` both build their rows here.
+ */
+const headlineRow = (bench, ids, samples) => ({
+  name: bench.name,
+  ids,
+  samples,
+  labels: new Map(HEADLINE_COLUMNS),
+  expected: headlineExpected(bench, { benchDir, rust: opts.rust, go: opts.go }),
+})
+
+/** A par row with twins, built as headlineRow builds a headline row. */
+const twinsRow = (name, ids, samples) => ({
+  name,
+  ids,
+  samples,
+  labels: new Map(TWIN_COLUMNS),
+  expected: twinsExpected(opts),
+})
+
 const gateReport = (rows, preamble, missing, gaps) => {
   // Only a row this table can time can be held to --base: a single-kernel
   // row or a par kernel with twins.
@@ -600,11 +622,10 @@ const judgeFixture = () => {
     const ids = [...samples.keys()].filter((id) => !id.endsWith("-copy"))
     const bench = BENCHMARKS.find((b) => b.name === r.name && b.kernels === undefined)
     if (bench !== undefined) {
-      const expected = headlineExpected(bench, { benchDir, rust: opts.rust, go: opts.go })
-      return { name: r.name, ids, samples, labels: new Map(HEADLINE_COLUMNS), expected }
+      return headlineRow(bench, ids, samples)
     }
     if (PARALLEL.some((b) => b.name === r.name && b.twins)) {
-      return { name: r.name, ids, samples, labels: new Map(TWIN_COLUMNS), expected: twinsExpected(opts) }
+      return twinsRow(r.name, ids, samples)
     }
     return fail(`--judge: ${r.name} is no row the interleaved table times`)
   })
@@ -2225,22 +2246,16 @@ const runInterleaved = () => {
         )
       }
     }
-    rows.push({
-      name: bench.name,
-      ids: variants.map((v) => v.id),
-      samples,
-      labels: new Map(HEADLINE_COLUMNS),
-      expected: headlineExpected(bench, { benchDir, rust: opts.rust, go: opts.go }),
-    })
+    rows.push(
+      headlineRow(
+        bench,
+        variants.map((v) => v.id),
+        samples
+      )
+    )
   }
   for (const k of twins?.rows ?? []) {
-    rows.push({
-      name: k.bench.name,
-      ids: [...k.ids, ...(k.samples.has("base") ? ["base"] : [])],
-      samples: k.samples,
-      labels: new Map(TWIN_COLUMNS),
-      expected: twinsExpected(opts),
-    })
+    rows.push(twinsRow(k.bench.name, [...k.ids, ...(k.samples.has("base") ? ["base"] : [])], k.samples))
   }
   const preamble = [
     `Interleaved: ${opts.rounds} rounds after ${opts.warmup} warm-up, each binary and a byte-identical copy in one rotated order per round; the A-vs-A band is the widest gap between a binary's median and its copy's. A ratio is Nish's median over the column's: under 1 is Nish faster.`,

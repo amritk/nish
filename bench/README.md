@@ -207,6 +207,9 @@ because a squash merge does not keep the branch's own commits.
   Nish still makes the checks above (an overflow check on `v * 75 + 74` and a
   bounds check per `add`) where Rust makes neither; under this much contention
   the locked add, not the checks, sets the pace.
+  A later unpinned run puts it 1.53x to 1.67x behind Rust, with spreads of 45% to 70%
+  ([docs/perf-gaps.md](../docs/perf-gaps.md#par-histogram-atomic-slower-than-every-column-111-to-167)):
+  the two records disagree, and neither is settled until a quiet-host run.
 - `par-nbody`: 1.11x to 1.17x behind Rayon, past 1.10x in all three runs,
   where on `main` at a1a5bf8a it was 0.96x to 1.06x. Part of that is
   [#731](https://github.com/amritk/nish/pull/731), which cuts a divided region
