@@ -40,8 +40,6 @@ class SchemaField {
   /** The initializer, or "" when the constructor assigns `ctorValue`. */
   init: string = ""
   ctorValue: string = ""
-  /** A `JsonNumber` field's default text, set in the constructor; "" for its `0`. */
-  numberText: string = ""
   optional: boolean = false
   comments: string[] = []
   doc: string[] = []
@@ -732,7 +730,8 @@ export class SchemaGen {
     this.usesJsonNumber = true
     t.text = "JsonNumber"
     t.ctorValue = "new JsonNumber()"
-    // the number's text; a new JsonNumber holds it already
+    // what a new JsonNumber holds, as the warning names it; a typed-JSON
+    // constructor only assigns, so no other default can be set
     t.zero = "0"
     return t
   }
@@ -907,8 +906,6 @@ export class SchemaGen {
     }
     if (t.ctorValue.length === 0) {
       f.init = value
-    } else if (t.text === "JsonNumber" && jsonNumberCompare(value, "0") !== 0) {
-      f.numberText = value
     }
     const extra: string[] = []
     if (f.optional && doc.get(v, "default") < 0) {
@@ -983,7 +980,7 @@ export class SchemaGen {
     }
     const text = doc.numberText(v)
     if (type === "JsonNumber") {
-      return text
+      return jsonNumberCompare(text, "0") === 0 ? t.ctorValue : ""
     }
     if (type === "f64") {
       const x = doc.f64(v)
@@ -1192,9 +1189,6 @@ export const emitSchema = (gen: SchemaGen, file: string, sha256: string, flags: 
         const f = cls.fields[i]
         if (f.ctorValue.length > 0) {
           out.add(`    this.${f.name} = ${f.ctorValue};\n`)
-        }
-        if (f.numberText.length > 0) {
-          out.add(`    this.${f.name}.setText("${f.numberText}");\n`)
         }
       }
       out.add("  }\n")

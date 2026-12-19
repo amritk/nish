@@ -61864,7 +61864,7 @@ if (!only || "schema".includes(only)) {
     write.status === 0 &&
       written.includes(`\n// Schema sha256: ${crypto.createHash("sha256").update(text).digest("hex")}\n`) &&
       written.includes("\n// Flags: (none)\n") &&
-      written.includes("  a: u64 = 0\n"),
+      written.includes("  a: u64 = 0;\n"),
     shown(write)
   )
   const current = schema(["in.json", "-o", "out.ts", "--check"])
@@ -61945,7 +61945,7 @@ if (!only || "schema".includes(only)) {
     [["in.json", "-o", "new.ts", "--name", "a"], "--name needs <#pointer>=<Name>"],
     [["in.json", "-o", "new.ts", "--name", "#/properties/a=a-b"], "--name #/properties/a=a-b: the name is not an identifier"],
     [["in.json", "-o", "new.ts", "--allow-unknown"], "--allow-unknown needs a keyword"],
-    [["in.json", "-o", "new.ts", "--presence"], "`--presence` lands in a later stage of nish schema"],
+    [["in.json", "-o", "new.ts", "--presence"], "--presence lands in a later stage of nish schema"],
     [["in.json", "--bogus", "-o", "new.ts"], "unknown flag --bogus"],
     [["in.json", "other.json", "-o", "new.ts"], "one schema file at most"],
     [["missing.json", "-o", "new.ts"], "cannot read missing.json"],
