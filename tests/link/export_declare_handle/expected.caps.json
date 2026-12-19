@@ -22,7 +22,6 @@
                 ]
               },
               "panics": [
-                { "kind": "oom", "at": "lib.ts:6:13", "allowed": true },
                 { "kind": "overflow", "at": "lib.ts:11:30", "proven": true }
               ]
             }
@@ -42,7 +41,6 @@
                 ]
               },
               "panics": [
-                { "kind": "oom", "at": "main.ts:8:29", "allowed": true },
                 { "kind": "oom", "at": "main.ts:13:3", "allowed": true },
                 { "kind": "oom", "at": "main.ts:15:3", "allowed": true }
               ]
