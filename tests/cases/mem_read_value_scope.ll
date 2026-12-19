@@ -11,6 +11,7 @@
 @.str.5 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"kept\00" }, align 8
 @nish_arena = external global %struct.nish_arena, align 8
 
+declare i1 @llvm.expect.i1(i1, i1)
 declare noalias noundef nonnull align 8 i8* @nish_arena_grow(i64 noundef) #1
 declare void @nish_free_arena() #2
 declare noundef i64 @nish_arena_mark() #2
@@ -95,46 +96,47 @@ entry:
   %10 = getelementptr inbounds %struct.nish_result.str.i32, %struct.nish_result.str.i32* %9, i32 0, i32 0
   %11 = load i1, i1* %10, align 1
   %12 = xor i1 %11, true
-  br i1 %12, label %cond.true, label %cond.false
+  %13 = call i1 @llvm.expect.i1(i1 %12, i1 false)
+  br i1 %13, label %cond.true, label %cond.false
 
 cond.true:
   br label %cond.end
 
 cond.false:
-  %13 = load %struct.nish_result.str.i32*, %struct.nish_result.str.i32** %read.addr, align 8
-  %14 = getelementptr inbounds %struct.nish_result.str.i32, %struct.nish_result.str.i32* %13, i32 0, i32 1
-  %15 = load i8*, i8** %14, align 8
+  %14 = load %struct.nish_result.str.i32*, %struct.nish_result.str.i32** %read.addr, align 8
+  %15 = getelementptr inbounds %struct.nish_result.str.i32, %struct.nish_result.str.i32* %14, i32 0, i32 1
+  %16 = load i8*, i8** %15, align 8
   br label %cond.end
 
 cond.end:
-  %16 = phi i8* [ null, %cond.true ], [ %15, %cond.false ]
-  store i8* %16, i8** %text.addr, align 8
-  %17 = load i8*, i8** %label.addr, align 8
-  %18 = bitcast i8* %17 to i64*
-  %19 = load i64, i64* %18, align 8
-  %20 = trunc i64 %19 to i32
-  %21 = icmp sgt i32 %20, 0
-  br i1 %21, label %land.rhs, label %land.end
+  %17 = phi i8* [ null, %cond.true ], [ %16, %cond.false ]
+  store i8* %17, i8** %text.addr, align 8
+  %18 = load i8*, i8** %label.addr, align 8
+  %19 = bitcast i8* %18 to i64*
+  %20 = load i64, i64* %19, align 8
+  %21 = trunc i64 %20 to i32
+  %22 = icmp sgt i32 %21, 0
+  br i1 %22, label %land.rhs, label %land.end
 
 land.rhs:
-  %22 = load i8*, i8** %text.addr, align 8
-  %23 = icmp ne i8* %22, null
+  %23 = load i8*, i8** %text.addr, align 8
+  %24 = icmp ne i8* %23, null
   br label %land.end
 
 land.end:
-  %24 = phi i1 [ false, %cond.end ], [ %23, %land.rhs ]
-  br i1 %24, label %cond.true.1, label %cond.false.1
+  %25 = phi i1 [ false, %cond.end ], [ %24, %land.rhs ]
+  br i1 %25, label %cond.true.1, label %cond.false.1
 
 cond.true.1:
-  %25 = load i8*, i8** %text.addr, align 8
+  %26 = load i8*, i8** %text.addr, align 8
   br label %cond.end.1
 
 cond.false.1:
   br label %cond.end.1
 
 cond.end.1:
-  %26 = phi i8* [ %25, %cond.true.1 ], [ bitcast ({ i64, [1 x i8] }* @.str.1 to i8*), %cond.false.1 ]
-  ret i8* %26
+  %27 = phi i8* [ %26, %cond.true.1 ], [ bitcast ({ i64, [1 x i8] }* @.str.1 to i8*), %cond.false.1 ]
+  ret i8* %27
 }
 
 define internal noundef nonnull align 8 i8* @viaTernary(i8* noundef nonnull noalias readonly align 8 nocapture %path) #0 {
@@ -168,24 +170,25 @@ lor.rhs:
   %15 = getelementptr inbounds %struct.nish_result.str.i32, %struct.nish_result.str.i32* %14, i32 0, i32 0
   %16 = load i1, i1* %15, align 1
   %17 = xor i1 %16, true
+  %18 = call i1 @llvm.expect.i1(i1 %17, i1 false)
   br label %lor.end
 
 lor.end:
-  %18 = phi i1 [ true, %entry ], [ %17, %lor.rhs ]
-  br i1 %18, label %cond.true, label %cond.false
+  %19 = phi i1 [ true, %entry ], [ %18, %lor.rhs ]
+  br i1 %19, label %cond.true, label %cond.false
 
 cond.true:
   br label %cond.end
 
 cond.false:
-  %19 = load %struct.nish_result.str.i32*, %struct.nish_result.str.i32** %read.addr, align 8
-  %20 = getelementptr inbounds %struct.nish_result.str.i32, %struct.nish_result.str.i32* %19, i32 0, i32 1
-  %21 = load i8*, i8** %20, align 8
+  %20 = load %struct.nish_result.str.i32*, %struct.nish_result.str.i32** %read.addr, align 8
+  %21 = getelementptr inbounds %struct.nish_result.str.i32, %struct.nish_result.str.i32* %20, i32 0, i32 1
+  %22 = load i8*, i8** %21, align 8
   br label %cond.end
 
 cond.end:
-  %22 = phi i8* [ bitcast ({ i64, [1 x i8] }* @.str.1 to i8*), %cond.true ], [ %21, %cond.false ]
-  ret i8* %22
+  %23 = phi i8* [ bitcast ({ i64, [1 x i8] }* @.str.1 to i8*), %cond.true ], [ %22, %cond.false ]
+  ret i8* %23
 }
 
 define internal noundef nonnull align 8 i8* @viaUnwrap(i8* noundef nonnull noalias readonly align 8 nocapture %path) #0 {
@@ -257,24 +260,25 @@ lor.rhs:
   %8 = getelementptr inbounds %struct.nish_result.str.i32, %struct.nish_result.str.i32* %7, i32 0, i32 0
   %9 = load i1, i1* %8, align 1
   %10 = xor i1 %9, true
+  %11 = call i1 @llvm.expect.i1(i1 %10, i1 false)
   br label %lor.end
 
 lor.end:
-  %11 = phi i1 [ true, %entry ], [ %10, %lor.rhs ]
-  br i1 %11, label %cond.true, label %cond.false
+  %12 = phi i1 [ true, %entry ], [ %11, %lor.rhs ]
+  br i1 %12, label %cond.true, label %cond.false
 
 cond.true:
   br label %cond.end
 
 cond.false:
-  %12 = load %struct.nish_result.str.i32*, %struct.nish_result.str.i32** %read.addr, align 8
-  %13 = getelementptr inbounds %struct.nish_result.str.i32, %struct.nish_result.str.i32* %12, i32 0, i32 1
-  %14 = load i8*, i8** %13, align 8
+  %13 = load %struct.nish_result.str.i32*, %struct.nish_result.str.i32** %read.addr, align 8
+  %14 = getelementptr inbounds %struct.nish_result.str.i32, %struct.nish_result.str.i32* %13, i32 0, i32 1
+  %15 = load i8*, i8** %14, align 8
   br label %cond.end
 
 cond.end:
-  %15 = phi i8* [ bitcast ({ i64, [1 x i8] }* @.str.1 to i8*), %cond.true ], [ %14, %cond.false ]
-  ret i8* %15
+  %16 = phi i8* [ bitcast ({ i64, [1 x i8] }* @.str.1 to i8*), %cond.true ], [ %15, %cond.false ]
+  ret i8* %16
 }
 
 define internal noundef nonnull align 8 i8* @viaWrapper(i8* noundef nonnull noalias readonly align 8 %path) #0 {
@@ -297,24 +301,25 @@ lor.rhs:
   %8 = getelementptr inbounds %struct.nish_result.str.i32, %struct.nish_result.str.i32* %7, i32 0, i32 0
   %9 = load i1, i1* %8, align 1
   %10 = xor i1 %9, true
+  %11 = call i1 @llvm.expect.i1(i1 %10, i1 false)
   br label %lor.end
 
 lor.end:
-  %11 = phi i1 [ true, %entry ], [ %10, %lor.rhs ]
-  br i1 %11, label %cond.true, label %cond.false
+  %12 = phi i1 [ true, %entry ], [ %11, %lor.rhs ]
+  br i1 %12, label %cond.true, label %cond.false
 
 cond.true:
   br label %cond.end
 
 cond.false:
-  %12 = load %struct.nish_result.str.i32*, %struct.nish_result.str.i32** %read.addr, align 8
-  %13 = getelementptr inbounds %struct.nish_result.str.i32, %struct.nish_result.str.i32* %12, i32 0, i32 1
-  %14 = load i8*, i8** %13, align 8
+  %13 = load %struct.nish_result.str.i32*, %struct.nish_result.str.i32** %read.addr, align 8
+  %14 = getelementptr inbounds %struct.nish_result.str.i32, %struct.nish_result.str.i32* %13, i32 0, i32 1
+  %15 = load i8*, i8** %14, align 8
   br label %cond.end
 
 cond.end:
-  %15 = phi i8* [ bitcast ({ i64, [1 x i8] }* @.str.1 to i8*), %cond.true ], [ %14, %cond.false ]
-  ret i8* %15
+  %16 = phi i8* [ bitcast ({ i64, [1 x i8] }* @.str.1 to i8*), %cond.true ], [ %15, %cond.false ]
+  ret i8* %16
 }
 
 define internal noundef nonnull align 8 i8* @viaExpect(i8* noundef nonnull noalias readonly align 8 nocapture %path) #0 {
@@ -395,28 +400,29 @@ lor.rhs:
   %15 = getelementptr inbounds %struct.nish_result.str.i32, %struct.nish_result.str.i32* %14, i32 0, i32 0
   %16 = load i1, i1* %15, align 1
   %17 = xor i1 %16, true
+  %18 = call i1 @llvm.expect.i1(i1 %17, i1 false)
   br label %lor.end
 
 lor.end:
-  %18 = phi i1 [ true, %entry ], [ %17, %lor.rhs ]
-  br i1 %18, label %cond.true, label %cond.false
+  %19 = phi i1 [ true, %entry ], [ %18, %lor.rhs ]
+  br i1 %19, label %cond.true, label %cond.false
 
 cond.true:
   br label %cond.end
 
 cond.false:
-  %19 = load %struct.nish_result.str.i32*, %struct.nish_result.str.i32** %read.addr, align 8
-  %20 = getelementptr inbounds %struct.nish_result.str.i32, %struct.nish_result.str.i32* %19, i32 0, i32 1
-  %21 = load i8*, i8** %20, align 8
+  %20 = load %struct.nish_result.str.i32*, %struct.nish_result.str.i32** %read.addr, align 8
+  %21 = getelementptr inbounds %struct.nish_result.str.i32, %struct.nish_result.str.i32* %20, i32 0, i32 1
+  %22 = load i8*, i8** %21, align 8
   br label %cond.end
 
 cond.end:
-  %22 = phi i8* [ null, %cond.true ], [ %21, %cond.false ]
-  store i8* %22, i8** %text.addr, align 8
-  %23 = load i8*, i8** %text.addr, align 8
-  %24 = icmp ne i8* %23, null
-  %25 = select i1 %24, i8* %23, i8* bitcast ({ i64, [1 x i8] }* @.str.1 to i8*)
-  ret i8* %25
+  %23 = phi i8* [ null, %cond.true ], [ %22, %cond.false ]
+  store i8* %23, i8** %text.addr, align 8
+  %24 = load i8*, i8** %text.addr, align 8
+  %25 = icmp ne i8* %24, null
+  %26 = select i1 %25, i8* %24, i8* bitcast ({ i64, [1 x i8] }* @.str.1 to i8*)
+  ret i8* %26
 }
 
 define internal noundef nonnull align 8 i8* @viaLet(i8* noundef nonnull noalias readonly align 8 nocapture %path) #0 {
@@ -444,18 +450,19 @@ entry:
   %10 = load %struct.nish_result.str.i32*, %struct.nish_result.str.i32** %read.addr, align 8
   %11 = getelementptr inbounds %struct.nish_result.str.i32, %struct.nish_result.str.i32* %10, i32 0, i32 0
   %12 = load i1, i1* %11, align 1
-  br i1 %12, label %if.then, label %if.end
+  %13 = call i1 @llvm.expect.i1(i1 %12, i1 true)
+  br i1 %13, label %if.then, label %if.end
 
 if.then:
-  %13 = load %struct.nish_result.str.i32*, %struct.nish_result.str.i32** %read.addr, align 8
-  %14 = getelementptr inbounds %struct.nish_result.str.i32, %struct.nish_result.str.i32* %13, i32 0, i32 1
-  %15 = load i8*, i8** %14, align 8
-  store i8* %15, i8** %text.addr, align 8
+  %14 = load %struct.nish_result.str.i32*, %struct.nish_result.str.i32** %read.addr, align 8
+  %15 = getelementptr inbounds %struct.nish_result.str.i32, %struct.nish_result.str.i32* %14, i32 0, i32 1
+  %16 = load i8*, i8** %15, align 8
+  store i8* %16, i8** %text.addr, align 8
   br label %if.end
 
 if.end:
-  %16 = load i8*, i8** %text.addr, align 8
-  ret i8* %16
+  %17 = load i8*, i8** %text.addr, align 8
+  ret i8* %17
 }
 
 define internal noundef i32 @lengthOf(i8* noundef nonnull noalias readonly align 8 nocapture %path) #0 {
@@ -489,28 +496,29 @@ land.rhs:
   %14 = load %struct.nish_result.str.i32*, %struct.nish_result.str.i32** %read.addr, align 8
   %15 = getelementptr inbounds %struct.nish_result.str.i32, %struct.nish_result.str.i32* %14, i32 0, i32 0
   %16 = load i1, i1* %15, align 1
+  %17 = call i1 @llvm.expect.i1(i1 %16, i1 true)
   br label %land.end
 
 land.end:
-  %17 = phi i1 [ false, %entry ], [ %16, %land.rhs ]
-  br i1 %17, label %cond.true, label %cond.false
+  %18 = phi i1 [ false, %entry ], [ %17, %land.rhs ]
+  br i1 %18, label %cond.true, label %cond.false
 
 cond.true:
-  %18 = load %struct.nish_result.str.i32*, %struct.nish_result.str.i32** %read.addr, align 8
-  %19 = getelementptr inbounds %struct.nish_result.str.i32, %struct.nish_result.str.i32* %18, i32 0, i32 1
-  %20 = load i8*, i8** %19, align 8
-  %21 = bitcast i8* %20 to i64*
-  %22 = load i64, i64* %21, align 8
-  %23 = trunc i64 %22 to i32
+  %19 = load %struct.nish_result.str.i32*, %struct.nish_result.str.i32** %read.addr, align 8
+  %20 = getelementptr inbounds %struct.nish_result.str.i32, %struct.nish_result.str.i32* %19, i32 0, i32 1
+  %21 = load i8*, i8** %20, align 8
+  %22 = bitcast i8* %21 to i64*
+  %23 = load i64, i64* %22, align 8
+  %24 = trunc i64 %23 to i32
   br label %cond.end
 
 cond.false:
   br label %cond.end
 
 cond.end:
-  %24 = phi i32 [ %23, %cond.true ], [ -1, %cond.false ]
+  %25 = phi i32 [ %24, %cond.true ], [ -1, %cond.false ]
   call void @nish_arena_release(i64 %arena.mark)
-  ret i32 %24
+  ret i32 %25
 }
 
 define internal noundef nonnull align 8 dereferenceable(24) %struct.nish_array* @viaArray(i8* noundef nonnull noalias readonly align 8 nocapture %path) #0 {
@@ -553,42 +561,43 @@ land.rhs:
   %19 = load %struct.nish_result.str.i32*, %struct.nish_result.str.i32** %read.addr, align 8
   %20 = getelementptr inbounds %struct.nish_result.str.i32, %struct.nish_result.str.i32* %19, i32 0, i32 0
   %21 = load i1, i1* %20, align 1
+  %22 = call i1 @llvm.expect.i1(i1 %21, i1 true)
   br label %land.end
 
 land.end:
-  %22 = phi i1 [ false, %entry ], [ %21, %land.rhs ]
-  br i1 %22, label %if.then, label %if.end
+  %23 = phi i1 [ false, %entry ], [ %22, %land.rhs ]
+  br i1 %23, label %if.then, label %if.end
 
 if.then:
-  %23 = load %struct.nish_array*, %struct.nish_array** %out.addr, align 8
-  %24 = load %struct.nish_result.str.i32*, %struct.nish_result.str.i32** %read.addr, align 8
-  %25 = getelementptr inbounds %struct.nish_result.str.i32, %struct.nish_result.str.i32* %24, i32 0, i32 1
-  %26 = load i8*, i8** %25, align 8
-  %27 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %23, i64 0, i32 0
-  %28 = load i64, i64* %27, align 8, !alias.scope !3, !noalias !4, !tbaa !10
-  %29 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %23, i64 0, i32 1
-  %30 = load i64, i64* %29, align 8, !alias.scope !3, !noalias !4, !tbaa !11
-  %31 = icmp eq i64 %28, %30
-  br i1 %31, label %push.grow, label %push.store
+  %24 = load %struct.nish_array*, %struct.nish_array** %out.addr, align 8
+  %25 = load %struct.nish_result.str.i32*, %struct.nish_result.str.i32** %read.addr, align 8
+  %26 = getelementptr inbounds %struct.nish_result.str.i32, %struct.nish_result.str.i32* %25, i32 0, i32 1
+  %27 = load i8*, i8** %26, align 8
+  %28 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %24, i64 0, i32 0
+  %29 = load i64, i64* %28, align 8, !alias.scope !3, !noalias !4, !tbaa !10
+  %30 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %24, i64 0, i32 1
+  %31 = load i64, i64* %30, align 8, !alias.scope !3, !noalias !4, !tbaa !11
+  %32 = icmp eq i64 %29, %31
+  br i1 %32, label %push.grow, label %push.store
 
 push.grow:
-  call void @nish_array_grow(%struct.nish_array* %23, i64 8)
+  call void @nish_array_grow(%struct.nish_array* %24, i64 8)
   br label %push.store
 
 push.store:
-  %32 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %23, i64 0, i32 2
-  %33 = load i8*, i8** %32, align 8, !alias.scope !3, !noalias !4, !tbaa !12
-  %34 = bitcast i8* %33 to i8**
-  %35 = getelementptr inbounds i8*, i8** %34, i64 %28
-  store i8* %26, i8** %35, align 8, !alias.scope !4, !noalias !3, !tbaa !14
-  %36 = add i64 %28, 1
-  store i64 %36, i64* %27, align 8, !alias.scope !3, !noalias !4, !tbaa !10
-  %37 = trunc i64 %36 to i32
+  %33 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %24, i64 0, i32 2
+  %34 = load i8*, i8** %33, align 8, !alias.scope !3, !noalias !4, !tbaa !12
+  %35 = bitcast i8* %34 to i8**
+  %36 = getelementptr inbounds i8*, i8** %35, i64 %29
+  store i8* %27, i8** %36, align 8, !alias.scope !4, !noalias !3, !tbaa !14
+  %37 = add i64 %29, 1
+  store i64 %37, i64* %28, align 8, !alias.scope !3, !noalias !4, !tbaa !10
+  %38 = trunc i64 %37 to i32
   br label %if.end
 
 if.end:
-  %38 = load %struct.nish_array*, %struct.nish_array** %out.addr, align 8
-  ret %struct.nish_array* %38
+  %39 = load %struct.nish_array*, %struct.nish_array** %out.addr, align 8
+  ret %struct.nish_array* %39
 }
 
 define internal noundef i32 @churn() #0 {
@@ -680,117 +689,118 @@ entry:
   %5 = getelementptr inbounds %struct.nish_result.void.i32, %struct.nish_result.void.i32* %nish_result.void.i32.obj, i32 0, i32 0
   %6 = load i1, i1* %5, align 1
   %7 = xor i1 %6, true
-  br i1 %7, label %if.then, label %if.end
+  %8 = call i1 @llvm.expect.i1(i1 %7, i1 false)
+  br i1 %8, label %if.then, label %if.end
 
 if.then:
   call void @nish_arena_release(i64 %arena.mark)
   ret i32 1
 
 if.end:
-  %8 = load i8*, i8** %path.addr, align 8
-  %9 = call i64 @nish_arena_mark()
-  %10 = call i8* @viaLocal(i8* %8)
-  %11 = call i8* @nish_arena_keep(i64 %9, i8* %10)
-  store i8* %11, i8** %a.addr, align 8
-  %12 = call i32 @churn()
-  %13 = load i8*, i8** %path.addr, align 8
-  %14 = call i64 @nish_arena_mark()
-  %15 = call i8* @viaTernary(i8* %13)
-  %16 = call i8* @nish_arena_keep(i64 %14, i8* %15)
-  store i8* %16, i8** %b.addr, align 8
-  %17 = call i32 @churn()
-  %18 = load i8*, i8** %path.addr, align 8
-  %19 = call i64 @nish_arena_mark()
-  %20 = call i8* @viaUnwrap(i8* %18)
-  %21 = call i8* @nish_arena_keep(i64 %19, i8* %20)
-  store i8* %21, i8** %c.addr, align 8
-  %22 = call i32 @churn()
-  %23 = load i8*, i8** %path.addr, align 8
-  %24 = call i64 @nish_arena_mark()
-  %25 = call i8* @viaCallee(i8* %23)
-  %26 = call i8* @nish_arena_keep(i64 %24, i8* %25)
-  store i8* %26, i8** %d.addr, align 8
-  %27 = call i32 @churn()
-  %28 = load i8*, i8** %path.addr, align 8
-  %29 = call %struct.nish_array* @viaArray(i8* %28)
-  store %struct.nish_array* %29, %struct.nish_array** %e.addr, align 8
-  %30 = call i32 @churn()
-  %31 = load i8*, i8** %path.addr, align 8
-  %32 = call i64 @nish_arena_mark()
-  %33 = call i8* @viaWrapper(i8* %31)
-  %34 = call i8* @nish_arena_keep(i64 %32, i8* %33)
-  store i8* %34, i8** %w.addr, align 8
-  %35 = call i32 @churn()
-  %36 = load i8*, i8** %path.addr, align 8
-  %37 = call i64 @nish_arena_mark()
-  %38 = call i8* @viaExpect(i8* %36)
-  %39 = call i8* @nish_arena_keep(i64 %37, i8* %38)
-  store i8* %39, i8** %f.addr, align 8
-  %40 = call i32 @churn()
-  %41 = load i8*, i8** %path.addr, align 8
-  %42 = call i64 @nish_arena_mark()
-  %43 = call i8* @viaNullish(i8* %41)
-  %44 = call i8* @nish_arena_keep(i64 %42, i8* %43)
-  store i8* %44, i8** %g.addr, align 8
-  %45 = call i32 @churn()
-  %46 = load i8*, i8** %path.addr, align 8
-  %47 = call i64 @nish_arena_mark()
-  %48 = call i8* @viaLet(i8* %46)
-  %49 = call i8* @nish_arena_keep(i64 %47, i8* %48)
-  store i8* %49, i8** %h.addr, align 8
-  %50 = call i32 @churn()
-  %51 = load i8*, i8** %path.addr, align 8
-  %52 = call i32 @lengthOf(i8* %51)
-  store i32 %52, i32* %n.addr, align 4
-  %53 = call i32 @churn()
-  %54 = load i8*, i8** %a.addr, align 8
-  call void @nish_print(i8* %54)
-  %55 = load i8*, i8** %b.addr, align 8
+  %9 = load i8*, i8** %path.addr, align 8
+  %10 = call i64 @nish_arena_mark()
+  %11 = call i8* @viaLocal(i8* %9)
+  %12 = call i8* @nish_arena_keep(i64 %10, i8* %11)
+  store i8* %12, i8** %a.addr, align 8
+  %13 = call i32 @churn()
+  %14 = load i8*, i8** %path.addr, align 8
+  %15 = call i64 @nish_arena_mark()
+  %16 = call i8* @viaTernary(i8* %14)
+  %17 = call i8* @nish_arena_keep(i64 %15, i8* %16)
+  store i8* %17, i8** %b.addr, align 8
+  %18 = call i32 @churn()
+  %19 = load i8*, i8** %path.addr, align 8
+  %20 = call i64 @nish_arena_mark()
+  %21 = call i8* @viaUnwrap(i8* %19)
+  %22 = call i8* @nish_arena_keep(i64 %20, i8* %21)
+  store i8* %22, i8** %c.addr, align 8
+  %23 = call i32 @churn()
+  %24 = load i8*, i8** %path.addr, align 8
+  %25 = call i64 @nish_arena_mark()
+  %26 = call i8* @viaCallee(i8* %24)
+  %27 = call i8* @nish_arena_keep(i64 %25, i8* %26)
+  store i8* %27, i8** %d.addr, align 8
+  %28 = call i32 @churn()
+  %29 = load i8*, i8** %path.addr, align 8
+  %30 = call %struct.nish_array* @viaArray(i8* %29)
+  store %struct.nish_array* %30, %struct.nish_array** %e.addr, align 8
+  %31 = call i32 @churn()
+  %32 = load i8*, i8** %path.addr, align 8
+  %33 = call i64 @nish_arena_mark()
+  %34 = call i8* @viaWrapper(i8* %32)
+  %35 = call i8* @nish_arena_keep(i64 %33, i8* %34)
+  store i8* %35, i8** %w.addr, align 8
+  %36 = call i32 @churn()
+  %37 = load i8*, i8** %path.addr, align 8
+  %38 = call i64 @nish_arena_mark()
+  %39 = call i8* @viaExpect(i8* %37)
+  %40 = call i8* @nish_arena_keep(i64 %38, i8* %39)
+  store i8* %40, i8** %f.addr, align 8
+  %41 = call i32 @churn()
+  %42 = load i8*, i8** %path.addr, align 8
+  %43 = call i64 @nish_arena_mark()
+  %44 = call i8* @viaNullish(i8* %42)
+  %45 = call i8* @nish_arena_keep(i64 %43, i8* %44)
+  store i8* %45, i8** %g.addr, align 8
+  %46 = call i32 @churn()
+  %47 = load i8*, i8** %path.addr, align 8
+  %48 = call i64 @nish_arena_mark()
+  %49 = call i8* @viaLet(i8* %47)
+  %50 = call i8* @nish_arena_keep(i64 %48, i8* %49)
+  store i8* %50, i8** %h.addr, align 8
+  %51 = call i32 @churn()
+  %52 = load i8*, i8** %path.addr, align 8
+  %53 = call i32 @lengthOf(i8* %52)
+  store i32 %53, i32* %n.addr, align 4
+  %54 = call i32 @churn()
+  %55 = load i8*, i8** %a.addr, align 8
   call void @nish_print(i8* %55)
-  %56 = load i8*, i8** %c.addr, align 8
+  %56 = load i8*, i8** %b.addr, align 8
   call void @nish_print(i8* %56)
-  %57 = load i8*, i8** %d.addr, align 8
+  %57 = load i8*, i8** %c.addr, align 8
   call void @nish_print(i8* %57)
-  %58 = load %struct.nish_array*, %struct.nish_array** %e.addr, align 8
+  %58 = load i8*, i8** %d.addr, align 8
+  call void @nish_print(i8* %58)
+  %59 = load %struct.nish_array*, %struct.nish_array** %e.addr, align 8
   store i64 0, i64* %forof.idx, align 8
   br label %forof.cond
 
 forof.cond:
-  %59 = load i64, i64* %forof.idx, align 8
-  %60 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %58, i64 0, i32 0
-  %61 = load i64, i64* %60, align 8, !alias.scope !3, !noalias !4, !tbaa !10
-  %62 = icmp ult i64 %59, %61
-  br i1 %62, label %forof.body, label %forof.end
+  %60 = load i64, i64* %forof.idx, align 8
+  %61 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %59, i64 0, i32 0
+  %62 = load i64, i64* %61, align 8, !alias.scope !3, !noalias !4, !tbaa !10
+  %63 = icmp ult i64 %60, %62
+  br i1 %63, label %forof.body, label %forof.end
 
 forof.body:
-  %63 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %58, i64 0, i32 2
-  %64 = load i8*, i8** %63, align 8, !alias.scope !3, !noalias !4, !tbaa !12
-  %65 = bitcast i8* %64 to i8**
-  %66 = getelementptr inbounds i8*, i8** %65, i64 %59
-  %67 = load i8*, i8** %66, align 8, !alias.scope !4, !noalias !3, !tbaa !14
-  store i8* %67, i8** %line.addr, align 8
-  %68 = load i8*, i8** %line.addr, align 8
-  call void @nish_print(i8* %68)
+  %64 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %59, i64 0, i32 2
+  %65 = load i8*, i8** %64, align 8, !alias.scope !3, !noalias !4, !tbaa !12
+  %66 = bitcast i8* %65 to i8**
+  %67 = getelementptr inbounds i8*, i8** %66, i64 %60
+  %68 = load i8*, i8** %67, align 8, !alias.scope !4, !noalias !3, !tbaa !14
+  store i8* %68, i8** %line.addr, align 8
+  %69 = load i8*, i8** %line.addr, align 8
+  call void @nish_print(i8* %69)
   br label %forof.inc
 
 forof.inc:
-  %69 = load i64, i64* %forof.idx, align 8
-  %70 = add i64 %69, 1
-  store i64 %70, i64* %forof.idx, align 8
+  %70 = load i64, i64* %forof.idx, align 8
+  %71 = add i64 %70, 1
+  store i64 %71, i64* %forof.idx, align 8
   br label %forof.cond
 
 forof.end:
-  %71 = load i8*, i8** %w.addr, align 8
-  call void @nish_print(i8* %71)
-  %72 = load i8*, i8** %f.addr, align 8
+  %72 = load i8*, i8** %w.addr, align 8
   call void @nish_print(i8* %72)
-  %73 = load i8*, i8** %g.addr, align 8
+  %73 = load i8*, i8** %f.addr, align 8
   call void @nish_print(i8* %73)
-  %74 = load i8*, i8** %h.addr, align 8
+  %74 = load i8*, i8** %g.addr, align 8
   call void @nish_print(i8* %74)
-  %75 = load i32, i32* %n.addr, align 4
-  %76 = call i8* @nish_str_from_i32(i32 %75)
-  call void @nish_print(i8* %76)
+  %75 = load i8*, i8** %h.addr, align 8
+  call void @nish_print(i8* %75)
+  %76 = load i32, i32* %n.addr, align 4
+  %77 = call i8* @nish_str_from_i32(i32 %76)
+  call void @nish_print(i8* %77)
   call void @nish_arena_release(i64 %arena.mark)
   ret i32 0
 }

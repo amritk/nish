@@ -165,6 +165,13 @@ likely to add to it:
   the link goes through lld) and a stripped binary; `size` optimises for
   bytes; `debug` links fastest and keeps symbols; `wasi` builds a `wasm32-wasi`
   module instead of a native binary.
+  `speed` hands clang `-O3`, link-time optimisation and `-DNDEBUG` (which
+  drops the C runtime's own asserts), and drops unused sections and unwind
+  tables. It targets the baseline CPU of your architecture and tunes for no
+  particular core, so the binary runs on every CPU of that architecture
+  (only `--cpu x86-64-v3` below changes that). No profile adds `-march` of
+  its own or a fast-math flag, and your program's bounds and overflow checks
+  stay in.
   Every native profile links a hardened binary: position independent, with a
   read-only GOT (full RELRO), a non-executable stack, stack-clash probes,
   control-flow protection (CET on x86-64, BTI and pointer authentication on
