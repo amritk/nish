@@ -469,6 +469,10 @@ const RUNTIME_PARALLEL_TEXT_BUDGET = 768
  * allocates the threads' starts, opens or calls off the gate and returns the errno.
  * `nish_scope_try_join` is 175 against `nish_scope_join`'s 133: the freeing of a failed
  * scope's tasks and the status; the emitted exit join is a 5-byte call to it.
+ *
+ * Measured **3,147 bytes** on 2026-12-19 with clang 18.1.3 on linux-x64, 15 more and
+ * still under the ceiling: `nish_parallel_range` (280 → 295) rounds a grain-capped piece
+ * count down to a multiple of the threads (#3442).
  */
 const RUNTIME_PARALLEL_THREADS_TEXT_BUDGET = 3148
 /**
@@ -1749,13 +1753,14 @@ export const RUNTIME_BUDGETS = [
  * chunk list in place of the single arena chunk, the recorded worker panic and its replay
  * on the main thread, and the exports the page's pool calls (`nish_thread_block`). The
  * parallel unit is the spinlocked queue, the `wait32` sleep of a worker, `nish_worker_run`
- * with its stack canary, and the partitioner and scope, 1,805 bytes (1,791 before
- * `nish_scope_try_join` returned a status, #2592): a lock's contended
+ * with its stack canary, and the partitioner and scope, 1,828 bytes (1,791 before
+ * `nish_scope_try_join` returned a status, #2592, and 1,805 before a grain-capped region's
+ * piece count was rounded to a multiple of its threads): a lock's contended
  * path and the channels are left out of this build (§21, "Left out"), 615 bytes; the cross unit is its threaded form compiled for wasm32.
  */
 export const WASM_THREADS_CODE_BUDGETS = [
   ["runtime/runtime-wasm.c", 3464],
-  ["runtime/runtime-parallel.c", 1805],
+  ["runtime/runtime-parallel.c", 1828],
   ["runtime/runtime-cross.c", 1936],
 ].map(([src, budget]) => ({ src, budget }))
 

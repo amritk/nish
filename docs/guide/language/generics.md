@@ -197,7 +197,9 @@ several bounds at once (`T extends A & B`).
 - **No default type arguments**: `<T = string>` is refused, since a type
   argument is inferred or written out.
 - **No type parameters on a constructor**: a constructor uses its class's.
-- **No type parameters on a type alias.**
+- **No type parameters on a type alias**, except one of a function type
+  (a [generic function type](function-references.md#a-generic-function-type)):
+  `type Pair<T> = [T, T]` is refused (NL1054).
 - **No generic `main`**: nothing could supply its type arguments.
 - **No recursion that grows the type.** A generic function that calls itself
   at `T[]`, or a class with a field of type `Nest<T[]>`, would need an endless

@@ -1,0 +1,10 @@
+{
+  "type": "object",
+  "title": "Exact",
+  "required": ["amount"],
+  "properties": {
+    "amount": { "type": "number", "description": "Every digit as written." },
+    "count": { "type": "integer", "default": 7 },
+    "history": { "type": "array", "items": { "type": "integer" } }
+  }
+}

@@ -8,9 +8,9 @@
     },
     {
       "name": "raytrace",
-      "raw": 65018,
-      "gzip": 33615,
-      "gzipSha256": "ba73f5bbfafd00719dba295e25faf71e73ce82fa13b60c08ea22951a75a8a073"
+      "raw": 65041,
+      "gzip": 33629,
+      "gzipSha256": "343bb0d99577c17e736c8d0e307cfa8814a20b5c27558bd672b78d8eb8381e95"
     },
     {
       "name": "nave",
@@ -69,7 +69,7 @@
     "runtime/page-socket.mjs": "17df201b599a24388039be0cac4b4f54c61f3c0a578460e4e3b651d45dab3e29",
     "runtime/page.mjs": "18c0fc4870d63962206a453b1b7b448b41970cac02c6b8a8314d59779dbe8ebd",
     "runtime/runtime-cross.c": "feb4cdb814a0bc3cdeb2ffddbe06fa53f8ec631950b1c90b5af79d024126543b",
-    "runtime/runtime-parallel.c": "b2a6fc4ad577b812f295bfb3b28ce47e70ccb097b97037aeb3471fd07ed4ae7b",
+    "runtime/runtime-parallel.c": "517bcc914e45ccda69b3e48278a37e187276132a34357055fbb3e056db47895d",
     "runtime/runtime-wasm.c": "c542d10965ebbd3b0debb9bb731864391275d504c5c7308f48cce240975a721d",
     "scripts/build.sh": "c5529de0d5c18a4bb445b880955b1bf16a23b55e74f037bdce10b22439477ed6",
     "src/page-modules.ts": "1b4ee9f7ffca60a613f15f659a89a82c8fd0d8c5423ab4a2f22f8f0e5a85f052",
@@ -101,12 +101,12 @@
     "std/threads.ts": "9e9bf71c109c891fcb703c7981729bf70013d508f2ddfc823b2d45b21684dce7"
   },
   "outputs": {
-    "index.html": "a8e766912c2c996901f3be4172478e9dd2e833013dc8c97a4d3bf29f4f78c330",
-    "fluid.html": "e3f921761f0b66646e4de4a5cbe83a82f1992d997b944c074a3e115aa8cd4c7a",
-    "raytrace.html": "1443decd01ae3fb38dfa0928092323c5c310d3901ca312e3aba629ecaeb03b4c",
-    "nave.html": "ecbba166cf23572f4dda26bc4f3cba3dcb739c55446b33fcb3058d9e5d06b87d",
-    "arena.html": "ed8572032f843ae864c0bac3374eda20ae89071a73b65f04478d396a4e8c4f1e",
-    "trails.html": "76d128542ddd0bde02e6ccc378f6dd8bac1a081f262cb18132ea75619854535b",
+    "index.html": "566dc8cc601e57af71a98ea2e18402bf236e1f64d0d118875861f4675c1ba953",
+    "fluid.html": "dc4760c171b557f91b5add46b3b77af0609cc904826f2e9531af08fbd00bd66c",
+    "raytrace.html": "44a1041c554e19558ce403606c365715ab1c9479c53341ddc54d1aecea4f6b94",
+    "nave.html": "caf57b9549f5da453954fd074c8745b47735f5c528f86e48a1593dbaa2c85905",
+    "arena.html": "60622ce60ff283655e0011fbd57a41e5f5ad3fa6313ec1af00389530aa44b093",
+    "trails.html": "2317a3653d920ef50a61a5257eff7b622c52eeae43547c0b5f76aca9f66c812f",
     "gallery.mjs": "f721b54419c610cb846a6241ab6c86615096a7b04935e5f70a615cb0bcf6ed18",
     "coi-sw.js": "66f986a65673b972eeab996bcb14458bf446f0c7b3cbfa449d597bb038910182",
     "_headers": "c5764968005a3a6aa99085fa758970dcfaad7924e577fcc53f6b4873a0b0ab07",
@@ -121,7 +121,7 @@
     "nish/page.mjs": "18c0fc4870d63962206a453b1b7b448b41970cac02c6b8a8314d59779dbe8ebd",
     "fluid.wasm": "4189a59b23b4d6ac472c6cd5c638f5b6f49dd59ed10d39ec8282f4243c555966",
     "fluid.mjs": "8caa7a2a12514cb18e1c7e5d6bec0681ef61029e6d847787b3a0f4bc956182cf",
-    "raytrace.wasm": "40b0cf0a58a631a961d6c6f1f76dceca5ab848a47f0b2f8eba3bc760520e6b68",
+    "raytrace.wasm": "269619c3a16cd640be2031aa1ff35de8111e30aad6d0ed35428d4e7894ed2897",
     "raytrace.mjs": "f23a6fefbd0163bd487f02eb532f88f1e21c83378fc486a93a0b4b9d35912864",
     "nave.wasm": "965f35b60ee34d6e6054ae186e214a13a48c6a35015ed9cfeeefb39a9f0ae9e7",
     "nave.mjs": "1752c0487d9d8bcd3b9485180bd05a735336a5e7ea41de2e09e93a0036c1015a",

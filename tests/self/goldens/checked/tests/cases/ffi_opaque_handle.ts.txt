@@ -28,10 +28,10 @@ function stmt_close(stmt: Stmt): void -> @stmt_close
   pointer stmt: size=0 writesThrough=true captured=false
   stackSites=0 stackLocals=0
 function run(flags: i32, n: i32): i32 -> @run [exported]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:16
   escaping: flags n
-  calls: db_close db_open nish_arena_mark nish_arena_release nish_panic nish_panic_overflow stmt_close stmt_prepare stmt_step
+  calls: db_close db_open nish_panic nish_panic_overflow stmt_close stmt_prepare stmt_step
   stackSites=0 stackLocals=0
   local -4:9 db: Db | null (const)
   callee -4:14 db_open -> @db_open
@@ -44,7 +44,7 @@ function run(flags: i32, n: i32): i32 -> @run [exported]
   callee +7:3 stmt_close -> @stmt_close
   callee +8:3 db_close -> @db_close
 function broken(): i32 -> @broken [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:16
   calls: db_close db_open nish_panic stmt_close stmt_prepare
   stackSites=0 stackLocals=0

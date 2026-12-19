@@ -1,1 +1,1 @@
-`ops[0]` is read again at each call `apply` makes
+`ops[0]` may be `null`, and `apply` calls it: pass it once a test such as `f !== null` has narrowed it, after `const f = ops[0]`

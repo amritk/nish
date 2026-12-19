@@ -1,0 +1,1 @@
+schema: refused/class-collision.json: #/properties/Point: class `ClassCollisionPoint` is also #/properties/point's; --name #/properties/Point=<Name> settles it
