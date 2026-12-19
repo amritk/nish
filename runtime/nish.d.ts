@@ -2888,12 +2888,15 @@ declare function setTerminalRestore(bytes: string): i32;
 // one member, typed as Nish types it.
 
 /**
- * `Date`, merged into the `DateConstructor` `lib.es2022` declares. Nish has no
- * `Date` object: `Date.now()` is its one member, and `new Date()`, `Date()`,
+ * `Date`, merged into the `DateConstructor` `lib.es2022` declares. In the
+ * strict dialect `Date.now()` is its one member, and `new Date()`, `Date()`,
  * `Date.parse`, `Date.UTC`, any other member, and `Date` or `Date.now` used as
- * a value are each refused: "`new Date()` is refused: Nish has no `Date`
- * object; the one `Date` member is `Date.now()`, the wall clock in
- * milliseconds" (NL2401).
+ * a value are each refused: "`new Date()` is refused: Nish's `Date` reads no
+ * time zone and parses no string; ..." (NL2401). The compatibility dialect's
+ * `date` feature adds a UTC `Date` object (`std/date.ts`): `new Date()`,
+ * `new Date(ms)`, `Date.UTC(...)`, and its `getTime`, `toISOString` and
+ * `getUTC*` reads. The local-time members, `new Date(string)`,
+ * `new Date(year, month, ...)` and `Date.parse` stay refused.
  */
 interface DateConstructor {
   /**

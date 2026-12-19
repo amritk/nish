@@ -1103,6 +1103,18 @@
                           ]
                         }
                       },
+                      "/date": {
+                        "type": "page",
+                        "title": "date",
+                        "filepath": "docs/reference/date.md",
+                        "head": {
+                          "title": "date · Nish",
+                          "meta": [{ "property": "og:title", "content": "date" }],
+                          "links": [
+                            { "rel": "canonical", "href": "https://nishlang.com/reference/library/date" }
+                          ]
+                        }
+                      },
                       "/math": {
                         "type": "page",
                         "title": "math",

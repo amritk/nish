@@ -15,7 +15,9 @@
 
 import { typedArrayElement } from "./annotations"
 import { readonlyWriteMessage, typedArraySpelling } from "./arrays"
+import { DATE_UTC_LOCAL } from "./compat-date"
 import { CheckContext } from "./context"
+import { fitArguments } from "./declarations"
 import { checkExpression, literalOperand } from "./expressions"
 import { internalErrorFor } from "./ice"
 import { bitCountTop, checkIndexArgument } from "./members"
@@ -35,6 +37,7 @@ import {
   unsafeModule,
 } from "./nish-modules"
 import { Node, NodeKind } from "./nodes"
+import { FunctionSig } from "./program"
 import { checkSimdCall } from "./simd"
 import { opaqueReferenceMessage } from "./fnrefs"
 import { routedBuiltinLocal } from "./std-modules"
@@ -88,10 +91,13 @@ const isNamespace = (name: string): boolean =>
  * WP34 N3. `Date` is a namespace with one member, the wall clock. Everything
  * else JavaScript hangs on it — `new Date()`, `Date.parse`, `Date.UTC`, a
  * `Date` passed as a value — is an object with a time zone and a calendar, so
- * each is refused by this one rule, wherever the checker meets it.
+ * each is refused by this one rule, wherever the checker meets it. WP28
+ * C-lib's `date` feature binds a UTC `Date` object (`src/compat-date.ts`), and
+ * the rule refuses what that object leaves out too, in the same words in
+ * either dialect, which the erasure invariant holds a refusal to.
  */
 export const dateRefusal = (what: string): string =>
-  `\`${what}\` is refused: Nish has no \`Date\` object; the one \`Date\` member is \`Date.now()\`, the wall clock in milliseconds`
+  `\`${what}\` is refused: Nish's \`Date\` reads no time zone and parses no string; it is \`Date.now()\`, the wall clock in milliseconds, and under the compatibility dialect's \`date\` feature a UTC \`Date\` object, made by \`new Date()\`, \`new Date(ms)\` or \`Date.UTC(...)\` and read by \`getTime\`, \`toISOString\` and the \`getUTC*\` methods`
 
 /**
  * The same for `crypto`, whose one member is the entropy source, answering a
@@ -724,7 +730,7 @@ export const checkBuiltinCall = (ctx: CheckContext, call: Node, scope: Scope): i
     return checkArena(ctx, call, args, name, member)
   }
   if (namespace === "Date") {
-    return checkDate(ctx, call, args, name, member)
+    return checkDate(ctx, call, args, name, member, scope)
   }
   if (namespace === "crypto") {
     return checkCrypto(ctx, call, args, name, member, scope)
@@ -988,7 +994,24 @@ const checkArena = (ctx: CheckContext, call: Node, args: Node, name: string, mem
  * milliseconds overflowed in January 1970, and a double holds every
  * millisecond exactly for the next 285,000 years.
  */
-const checkDate = (ctx: CheckContext, call: Node, args: Node, name: string, member: string): i32 => {
+const checkDate = (
+  ctx: CheckContext,
+  call: Node,
+  args: Node,
+  name: string,
+  member: string,
+  scope: Scope
+): i32 => {
+  if (member === "UTC") {
+    // WP28 C-lib: `std/date.ts`'s `dateUTC`, bound by `importDate` under
+    // the `date` feature; without it, the refusal names the feature.
+    const at = ctx.sigs.get(DATE_UTC_LOCAL, -1)
+    if (at < 0) {
+      ctx.errorFeature(call.children[0], dateRefusal(name), "date")
+      return T_ERROR
+    }
+    return checkBoundStatic(ctx, call, args, ctx.program.functions[at], name, scope)
+  }
   if (member !== "now") {
     return ctx.errorType(call.children[0], dateRefusal(name))
   }
@@ -996,6 +1019,44 @@ const checkDate = (ctx: CheckContext, call: Node, args: Node, name: string, memb
     refuseOnWasm(ctx, call, name)
   }
   return T_F64
+}
+
+/**
+ * A static the checker bound to a `std/` function whose parameters may take
+ * defaults, `Date.UTC(y)`: its arguments held to the signature as a direct
+ * call's are, and the call recorded as one to it for the emitter.
+ */
+const checkBoundStatic = (
+  ctx: CheckContext,
+  call: Node,
+  args: Node,
+  sig: FunctionSig,
+  name: string,
+  scope: Scope
+): i32 => {
+  if (!fitArguments(ctx, call, args, sig, 0, name)) {
+    return T_ERROR
+  }
+  let bad = -1
+  let badType = T_ERROR
+  let i = 0
+  while (i < args.children.length) {
+    const got = checkExpression(ctx, args.children[i], scope, sig.paramTypes[i])
+    if (bad < 0 && got !== T_ERROR && !ctx.table.assignable(got, sig.paramTypes[i])) {
+      bad = i
+      badType = got
+    }
+    i = i + 1
+  }
+  if (bad >= 0 && bad < args.children.length && bad < sig.paramTypes.length) {
+    const want = ctx.table.typeName(sig.paramTypes[bad])
+    ctx.error(
+      args.children[bad],
+      `Argument ${bad + 1} of \`${name}\`: expected ${want}, got ${ctx.table.typeName(badType)}`
+    )
+  }
+  ctx.program.nodeCallees[call.id] = sig
+  return sig.returnType
 }
 
 /**

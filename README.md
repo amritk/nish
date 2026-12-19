@@ -248,7 +248,13 @@ No GC, no embedded engine, and every LLVM attribute the compiler emits is a
 proved guarantee. `hello.ts` links to about 5 KB; a freestanding wasm
 module can be a few hundred bytes. The benchmark suite runs the same
 algorithms in Nish, C and Rust and records wall time, size and memory in
-[docs/BENCHMARKS.md](docs/BENCHMARKS.md).
+[docs/BENCHMARKS.md](docs/BENCHMARKS.md). In its latest interleaved run of
+the seven headline programs, Nish is faster than Go in all seven, level with or
+faster than Rust `-O3` in all seven, and level with or faster than every
+column in four; it is 3.4% and 5.5% behind C on sieve and vec3 and 13.2% behind
+native-tuned Rust on result
+([the run](docs/BENCHMARKS.md#interleaved-headline-run-main-28151d57),
+[why](docs/perf-gaps.md#escalation)).
 
 On public leaderboards, a Nish entry placed second in the
 [multicore server challenge](https://github.com/arjaythedev/multicore-server-challenge),

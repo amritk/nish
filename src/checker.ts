@@ -85,6 +85,14 @@ import {
 } from "./nodes"
 import { StringMap, StringSet } from "./map"
 import {
+  DATE_GLOBAL,
+  DATE_SPECIFIER,
+  DATE_UTC_EXPORT,
+  DATE_UTC_LOCAL,
+  declaresDate,
+  scanDateUses,
+} from "./compat-date"
+import {
   isTemporalTypeName,
   scanTemporalNames,
   TEMPORAL_GLOBAL,
@@ -281,6 +289,7 @@ export class Checker {
     this.importArrayMethods()
     this.importFailure()
     this.importTemporal()
+    this.importDate()
     this.ctx.errored = false
   }
 
@@ -523,6 +532,38 @@ export class Checker {
         this.program.typeNames.add(local)
       }
       i = i + 1
+    }
+  }
+
+  /**
+   * WP28 C-lib: under the `date` feature the global `Date` is `nish/date`'s
+   * class, imported into a module that writes `new Date` or the type `Date`,
+   * and `Date.UTC` is its `dateUTC`, imported under that dotted spelling as
+   * `importMath` imports `Math.atan2` (`src/compat-date.ts`). A module that
+   * declares or imports its own `Date` keeps it.
+   */
+  importDate(): void {
+    if (
+      !this.ctx.compatAllows("date") ||
+      this.program.source.text.indexOf(DATE_GLOBAL) < 0 ||
+      this.nameTaken(DATE_GLOBAL) ||
+      declaresDate(this.program.file)
+    ) {
+      return
+    }
+    const classAt: Node[] = []
+    const utcAt: Node[] = []
+    scanDateUses(this.program.file, classAt, utcAt)
+    if (classAt.length > 0) {
+      this.program.imports.push(
+        new ImportBinding(DATE_SPECIFIER, DATE_GLOBAL, DATE_GLOBAL, classAt[0], classAt[0])
+      )
+      this.program.typeNames.add(DATE_GLOBAL)
+    }
+    if (utcAt.length > 0) {
+      this.program.imports.push(
+        new ImportBinding(DATE_SPECIFIER, DATE_UTC_EXPORT, DATE_UTC_LOCAL, utcAt[0], utcAt[0])
+      )
     }
   }
 

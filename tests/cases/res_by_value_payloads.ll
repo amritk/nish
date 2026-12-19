@@ -1,6 +1,7 @@
 %struct.nish_result.f32.bool = type { i1, float, i1 }
 %struct.nish_result.u8.u16 = type { i1, i8, i16 }
 
+declare i1 @llvm.expect.i1(i1, i1)
 declare void @nish_free_arena() #0
 declare noundef i64 @nish_arena_mark() #0
 declare void @nish_arena_release(i64 noundef) #0
@@ -129,44 +130,46 @@ res.end.1:
   %44 = load %struct.nish_result.u8.u16*, %struct.nish_result.u8.u16** %small.addr, align 8
   %45 = getelementptr inbounds %struct.nish_result.u8.u16, %struct.nish_result.u8.u16* %44, i32 0, i32 0
   %46 = load i1, i1* %45, align 1
-  br i1 %46, label %if.then, label %if.end
+  %47 = call i1 @llvm.expect.i1(i1 %46, i1 true)
+  br i1 %47, label %if.then, label %if.end
 
 if.then:
-  %47 = load %struct.nish_result.u8.u16*, %struct.nish_result.u8.u16** %small.addr, align 8
-  %48 = getelementptr inbounds %struct.nish_result.u8.u16, %struct.nish_result.u8.u16* %47, i32 0, i32 1
-  %49 = load i8, i8* %48, align 1
-  %50 = zext i8 %49 to i64
-  %51 = call i8* @nish_str_from_u64(i64 %50)
-  call void @nish_print(i8* %51)
+  %48 = load %struct.nish_result.u8.u16*, %struct.nish_result.u8.u16** %small.addr, align 8
+  %49 = getelementptr inbounds %struct.nish_result.u8.u16, %struct.nish_result.u8.u16* %48, i32 0, i32 1
+  %50 = load i8, i8* %49, align 1
+  %51 = zext i8 %50 to i64
+  %52 = call i8* @nish_str_from_u64(i64 %51)
+  call void @nish_print(i8* %52)
   br label %if.end
 
 if.end:
-  %52 = call { i1, i32, i32 } @narrow(i32 300)
-  %53 = extractvalue { i1, i32, i32 } %52, 0
-  %54 = getelementptr inbounds %struct.nish_result.u8.u16, %struct.nish_result.u8.u16* %nish_result.u8.u16.obj.1, i32 0, i32 0
-  store i1 %53, i1* %54, align 1
-  %55 = extractvalue { i1, i32, i32 } %52, 1
-  %56 = trunc i32 %55 to i8
-  %57 = getelementptr inbounds %struct.nish_result.u8.u16, %struct.nish_result.u8.u16* %nish_result.u8.u16.obj.1, i32 0, i32 1
-  store i8 %56, i8* %57, align 1
-  %58 = extractvalue { i1, i32, i32 } %52, 2
-  %59 = trunc i32 %58 to i16
-  %60 = getelementptr inbounds %struct.nish_result.u8.u16, %struct.nish_result.u8.u16* %nish_result.u8.u16.obj.1, i32 0, i32 2
-  store i16 %59, i16* %60, align 2
+  %53 = call { i1, i32, i32 } @narrow(i32 300)
+  %54 = extractvalue { i1, i32, i32 } %53, 0
+  %55 = getelementptr inbounds %struct.nish_result.u8.u16, %struct.nish_result.u8.u16* %nish_result.u8.u16.obj.1, i32 0, i32 0
+  store i1 %54, i1* %55, align 1
+  %56 = extractvalue { i1, i32, i32 } %53, 1
+  %57 = trunc i32 %56 to i8
+  %58 = getelementptr inbounds %struct.nish_result.u8.u16, %struct.nish_result.u8.u16* %nish_result.u8.u16.obj.1, i32 0, i32 1
+  store i8 %57, i8* %58, align 1
+  %59 = extractvalue { i1, i32, i32 } %53, 2
+  %60 = trunc i32 %59 to i16
+  %61 = getelementptr inbounds %struct.nish_result.u8.u16, %struct.nish_result.u8.u16* %nish_result.u8.u16.obj.1, i32 0, i32 2
+  store i16 %60, i16* %61, align 2
   store %struct.nish_result.u8.u16* %nish_result.u8.u16.obj.1, %struct.nish_result.u8.u16** %big.addr, align 8
-  %61 = load %struct.nish_result.u8.u16*, %struct.nish_result.u8.u16** %big.addr, align 8
-  %62 = getelementptr inbounds %struct.nish_result.u8.u16, %struct.nish_result.u8.u16* %61, i32 0, i32 0
-  %63 = load i1, i1* %62, align 1
-  %64 = xor i1 %63, true
-  br i1 %64, label %if.then.1, label %if.end.1
+  %62 = load %struct.nish_result.u8.u16*, %struct.nish_result.u8.u16** %big.addr, align 8
+  %63 = getelementptr inbounds %struct.nish_result.u8.u16, %struct.nish_result.u8.u16* %62, i32 0, i32 0
+  %64 = load i1, i1* %63, align 1
+  %65 = xor i1 %64, true
+  %66 = call i1 @llvm.expect.i1(i1 %65, i1 false)
+  br i1 %66, label %if.then.1, label %if.end.1
 
 if.then.1:
-  %65 = load %struct.nish_result.u8.u16*, %struct.nish_result.u8.u16** %big.addr, align 8
-  %66 = getelementptr inbounds %struct.nish_result.u8.u16, %struct.nish_result.u8.u16* %65, i32 0, i32 2
-  %67 = load i16, i16* %66, align 2
-  %68 = zext i16 %67 to i64
-  %69 = call i8* @nish_str_from_u64(i64 %68)
-  call void @nish_print(i8* %69)
+  %67 = load %struct.nish_result.u8.u16*, %struct.nish_result.u8.u16** %big.addr, align 8
+  %68 = getelementptr inbounds %struct.nish_result.u8.u16, %struct.nish_result.u8.u16* %67, i32 0, i32 2
+  %69 = load i16, i16* %68, align 2
+  %70 = zext i16 %69 to i64
+  %71 = call i8* @nish_str_from_u64(i64 %70)
+  call void @nish_print(i8* %71)
   br label %if.end.1
 
 if.end.1:

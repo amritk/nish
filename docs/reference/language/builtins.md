@@ -2621,10 +2621,15 @@ by `nish:process`.
 
 **`Date` has one member.** `new Date()`, `Date()`, `Date.parse`, `Date.UTC`,
 any other member, and `Date` or `Date.now` used as a value are all refused under
-one rule: `` `new Date()` is refused: Nish has no `Date` object; the one `Date`
-member is `Date.now()`, the wall clock in milliseconds `` (NL2401;
+one rule: `` `new Date()` is refused: Nish's `Date` reads no time zone and
+parses no string; it is `Date.now()`, the wall clock in milliseconds, and under
+the compatibility dialect's `date` feature a UTC `Date` object, made by
+`new Date()`, `new Date(ms)` or `Date.UTC(...)` and read by `getTime`,
+`toISOString` and the `getUTC*` methods `` (NL2401;
 `reject_os_date_new`, `reject_os_date_call`, `reject_os_date_parse`,
-`reject_os_date_utc`, `reject_os_date_value`, `reject_os_date_bare`). A local
+`reject_os_date_utc`, `reject_os_date_value`, `reject_os_date_bare`). The
+refusal of `new Date()`, `new Date(ms)` and `Date.UTC` notes the `date`
+feature, which admits them ([The compatibility dialect](semantics-decisions.md#the-compatibility-dialect)). A local
 named `Date` shadows the global as any local does, so calling it is the
 ordinary `` Unknown function `Date` `` (`reject_os_date_shadowed`). **`crypto`
 has one member** the same way: `` `crypto.randomUUID` is refused: the one

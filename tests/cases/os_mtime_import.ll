@@ -4,6 +4,7 @@
 @.str.0 = private unnamed_addr constant { i64, [29 x i8] } { i64 28, [29 x i8] c"tests/cases/os_mtime.missing\00" }, align 8
 @nish_arena = external global %struct.nish_arena, align 8
 
+declare i1 @llvm.expect.i1(i1, i1)
 declare noalias noundef nonnull align 8 i8* @nish_arena_grow(i64 noundef) #1
 declare noundef i32 @nish_stat_mtime_into(i8* noundef nonnull readonly align 8 nocapture, double* noundef nonnull nocapture writeonly) #0
 
@@ -51,18 +52,19 @@ entry:
   %9 = getelementptr inbounds %struct.nish_result.f64.i32, %struct.nish_result.f64.i32* %8, i32 0, i32 0
   %10 = load i1, i1* %9, align 1
   %11 = xor i1 %10, true
-  br i1 %11, label %land.rhs, label %land.end
+  %12 = call i1 @llvm.expect.i1(i1 %11, i1 false)
+  br i1 %12, label %land.rhs, label %land.end
 
 land.rhs:
-  %12 = load %struct.nish_result.f64.i32*, %struct.nish_result.f64.i32** %m.addr, align 8
-  %13 = getelementptr inbounds %struct.nish_result.f64.i32, %struct.nish_result.f64.i32* %12, i32 0, i32 2
-  %14 = load i32, i32* %13, align 4
-  %15 = icmp eq i32 %14, 2
+  %13 = load %struct.nish_result.f64.i32*, %struct.nish_result.f64.i32** %m.addr, align 8
+  %14 = getelementptr inbounds %struct.nish_result.f64.i32, %struct.nish_result.f64.i32* %13, i32 0, i32 2
+  %15 = load i32, i32* %14, align 4
+  %16 = icmp eq i32 %15, 2
   br label %land.end
 
 land.end:
-  %16 = phi i1 [ false, %entry ], [ %15, %land.rhs ]
-  br i1 %16, label %cond.true, label %cond.false
+  %17 = phi i1 [ false, %entry ], [ %16, %land.rhs ]
+  br i1 %17, label %cond.true, label %cond.false
 
 cond.true:
   br label %cond.end
@@ -71,8 +73,8 @@ cond.false:
   br label %cond.end
 
 cond.end:
-  %17 = phi i32 [ 1, %cond.true ], [ 0, %cond.false ]
-  ret i32 %17
+  %18 = phi i32 [ 1, %cond.true ], [ 0, %cond.false ]
+  ret i32 %18
 }
 
 attributes #0 = { nounwind willreturn "probe-stack"="inline-asm" }

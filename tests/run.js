@@ -35990,7 +35990,7 @@ export const main = (): i32 => {
         `compat: \`${flag}\` names a feature this compiler has not built: a usage error that names it, and no IR`,
         refused.r.status === 2 &&
           refused.r.stderr.includes(
-            `\`${flag}\` names \`${name}\`, which is no feature of the compatibility dialect: the ones this compiler has built are \`nullish\`, \`optional-chaining\`, \`string-switch\`, \`for-of-string\`, \`optional-params\`, \`overloads\`, and a bare \`--compat\` allows every one`
+            `\`${flag}\` names \`${name}\`, which is no feature of the compatibility dialect: the ones this compiler has built are \`nullish\`, \`optional-chaining\`, \`string-switch\`, \`for-of-string\`, \`optional-params\`, \`overloads\`, \`date\`, and a bare \`--compat\` allows every one`
           ) &&
           refused.ir === "",
         shown(refused.r)
@@ -36006,8 +36006,8 @@ export const main = (): i32 => {
       checkedStrict.status === 0 &&
         checkedCompat.status === 0 &&
         checkedPinned.status === 0 &&
-        checkedCompat.stdout.startsWith("compat number=f64 features=[nullish,optional-chaining,string-switch,for-of-string,optional-params,overloads]\n") &&
-        checkedPinned.stdout === `compat number=i32 features=[nullish,optional-chaining,string-switch,for-of-string,optional-params,overloads]\n${checkedStrict.stdout}` &&
+        checkedCompat.stdout.startsWith("compat number=f64 features=[nullish,optional-chaining,string-switch,for-of-string,optional-params,overloads,date]\n") &&
+        checkedPinned.stdout === `compat number=i32 features=[nullish,optional-chaining,string-switch,for-of-string,optional-params,overloads,date]\n${checkedStrict.stdout}` &&
         !checkedStrict.stdout.includes("compat "),
       shown(checkedCompat) + shown(checkedPinned)
     )
@@ -36414,6 +36414,8 @@ export const main = (): void => {
       "reject_nullish_nullable",
       "reject_optional_chain_element_inner",
       "reject_optional_chain_statement",
+      "reject_os_date_new",
+      "reject_os_date_utc",
       "reject_param_default_array",
       "reject_param_default_expression",
       "reject_param_default_object",
@@ -64022,6 +64024,111 @@ if (!only || "fb_s2_fib_edges".includes(only)) {
       loop.stderr.equals(recursion.stderr),
     loop === null ? failed : `--- loop\n${shown(loop)}\n--- --no-elision\n${shown(recursion)}`
   )
+}
+
+// Fastest S3 (#3442): what `--profile speed` hands clang. The profile is -O3,
+// LTO, -DNDEBUG and section GC, never a -march, -mcpu, -mtune or fast-math
+// flag, and it adds no tune-cpu, target-cpu or target-features to the .ll, so
+// its binary runs on every CPU of its architecture and no flag relaxes floating
+// point. Every whole-module tune measured slowed a bench row
+// (docs/perf-gaps.md, "result"). A CC shim logs each clang argument and keeps
+// a copy of each .ll it is handed before running clang.
+if (!only || "speed-flags".includes(only)) {
+  const name = "speed-flags"
+  const dir = path.join(buildDir, "speed_flags")
+  fs.rmSync(dir, { recursive: true, force: true })
+  fs.mkdirSync(dir, { recursive: true })
+  const ll = path.join(dir, "res_basic.ll")
+  const emitted = spawnNish([path.join(casesDir, "res_basic.ts"), "-o", ll], { cwd: root, encoding: "utf8", timeout: 120000 })
+  check(`${name}: res_basic compiles to a .ll`, emitted.status === 0, shown(emitted))
+  const shim = path.join(dir, "cc")
+  fs.writeFileSync(
+    shim,
+    [
+      "#!/usr/bin/env bash",
+      'for a in "$@"; do',
+      '  printf "%s\\n" "$a" >> "$SPEED_FLAGS_LOG"',
+      '  case "$a" in *.ll) cp -- "$a" "$(mktemp -p "$SPEED_FLAGS_KEEP" XXXXXXXX.ll)" ;; esac',
+      "done",
+      'exec clang "$@"',
+      "",
+    ].join("\n"),
+    { mode: 0o755 }
+  )
+  // Links res_basic under `args`, and answers the link, every argument clang
+  // was given, and the .ll copies clang read. build.sh runs its clang calls in
+  // parallel, so each copy takes a unique mktemp name.
+  const linkWith = (label, args) => {
+    const keep = path.join(dir, label)
+    fs.mkdirSync(keep, { recursive: true })
+    const log = path.join(dir, `${label}.log`)
+    fs.writeFileSync(log, "")
+    const exe = path.join(dir, `res_basic_${label}`)
+    const linked = spawnSync(
+      "bash",
+      [path.join(root, "scripts", "build.sh"), ll, path.join(root, "runtime", "runtime.c"), "-o", exe, ...args],
+      {
+        cwd: root,
+        encoding: "utf8",
+        timeout: 300000,
+        env: { ...process.env, CC: shim, SPEED_FLAGS_LOG: log, SPEED_FLAGS_KEEP: keep },
+      }
+    )
+    const argv = fs.readFileSync(log, "utf8").split("\n").filter((a) => a !== "")
+    const copies = fs.readdirSync(keep).map((f) => fs.readFileSync(path.join(keep, f), "utf8"))
+    return { linked, exe, argv, copies }
+  }
+  const groupsOf = (ir) => ir.split("\n").filter((l) => /^attributes #\d+ = \{/.test(l))
+  const tuned = (ir) => groupsOf(ir).filter((g) => g.includes('"tune-cpu"='))
+  const portable = (argv) =>
+    argv.filter((a) =>
+      /^-march=|^-mcpu=|^-mtune=|^-Ofast$|fast-math|^-ffp-contract=fast|^-funsafe-math|^-ffinite-math|^-fno-honor|^-freciprocal-math|^-fassociative-math/.test(a)
+    )
+  if (emitted.status === 0) {
+    const speed = linkWith("speed", ["--profile", "speed"])
+    const shownSpeed = `${shown(speed.linked)}\nargv: ${speed.argv.join(" ")}`
+    check(`${name}: res_basic links under --profile speed`, speed.linked.status === 0, shownSpeed)
+    const ran = speed.linked.status === 0 ? spawnSync(speed.exe, [], { encoding: "utf8", timeout: 60000 }) : speed.linked
+    check(
+      `${name}: the speed build prints res_basic.out`,
+      ran.status === 0 && ran.stdout === fs.readFileSync(path.join(casesDir, "res_basic.out"), "utf8"),
+      shown(ran)
+    )
+    for (const flag of ["-O3", "-flto", "-DNDEBUG"]) {
+      check(`${name}: the speed profile passes ${flag}`, speed.argv.includes(flag), shownSpeed)
+    }
+    check(
+      `${name}: the speed profile passes no -march, -mcpu, -mtune or fast-math flag`,
+      speed.argv.length > 0 && portable(speed.argv).length === 0,
+      portable(speed.argv).join(" ") || shownSpeed
+    )
+    check(
+      `${name}: the module's own .ll is left untuned`,
+      tuned(fs.readFileSync(ll, "utf8")).length === 0,
+      tuned(fs.readFileSync(ll, "utf8")).join("\n")
+    )
+    check(
+      `${name}: the .ll clang reads under speed sets no tune-cpu, target-cpu or target-features`,
+      speed.copies.length > 0 && speed.copies.every((ir) => !/"tune-cpu"=|"target-cpu"=|"target-features"=/.test(ir)),
+      speed.copies.flatMap(groupsOf).join("\n") || shownSpeed
+    )
+    check(
+      `${name}: the shim kept one copy of each .ll clang was given under speed`,
+      speed.copies.length === speed.argv.filter((a) => a.endsWith(".ll")).length,
+      `${speed.copies.length} copies\n${shownSpeed}`
+    )
+    const size = linkWith("size", ["--profile", "size"])
+    check(
+      `${name}: the size profile's .ll is untuned`,
+      size.linked.status === 0 && size.copies.length > 0 && size.copies.every((ir) => tuned(ir).length === 0),
+      `${shown(size.linked)}\n${size.copies.flatMap(tuned).join("\n")}`
+    )
+    check(
+      `${name}: the shim kept one copy of each .ll clang was given under size`,
+      size.copies.length === size.argv.filter((a) => a.endsWith(".ll")).length,
+      `${size.copies.length} copies\nargv: ${size.argv.join(" ")}`
+    )
+  }
 }
 
 // WP98 S6: playground/llvm/build.sh builds the playground's own clang and

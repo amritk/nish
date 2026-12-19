@@ -274,6 +274,7 @@ export const builtinCapability = (name: string): i32 => {
     name === "Math.log" ||
     name === "Math.pow" ||
     name === "Math.atan2" ||
+    name === "Date.UTC" ||
     name === "Math.hypot" ||
     name === "Math.abs" ||
     name === "Math.sign" ||
