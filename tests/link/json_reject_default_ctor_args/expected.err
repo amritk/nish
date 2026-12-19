@@ -1,0 +1,1 @@
+main.ts:19:18: error: `Outer.json` makes `inner` optional, and its default cannot be reset in place: `Inner`'s constructor takes arguments
