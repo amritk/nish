@@ -1,0 +1,1 @@
+`User.json` makes `name` optional, and the field has no default: a missing optional key sets its field to its default, a literal initializer or the `[]`, `new Map()` or `new C()` its constructor assigns

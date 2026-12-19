@@ -15715,6 +15715,33 @@ const FLIP_REAL_NAMES_DECLARED = [
   })),
 ]
 
+/** WP62 S1's release-note words: typed JSON optional fields take constructor defaults. */
+const JSON_CTOR_DEFAULTS = "Typed JSON optional fields take constructor defaults"
+
+/** WP62 S1: what the typed JSON decoder's reset and unknown-key policy move in the corpus. */
+const JSON_CTOR_DEFAULTS_DECLARED = [
+  ...[
+    ["docs/cookbook/json-kind-union.ts", "json-kind-union.ll json-typed.ll"],
+    ["bench/par-json-lines.ts", "json-typed.ll par-json-lines.ll"],
+    ["tests/link/json_kind_union/main.ts", "json-typed.ll main.ll"],
+    ["tests/link/json_rest/main.ts", "json-typed.ll main.ll"],
+    ["tests/link/par_json_lines/main.ts", "json-typed.ll main.ll"],
+  ].flatMap(([program, files]) =>
+    files.split(" ").map((file) => ({
+      program,
+      file,
+      changelog: JSON_CTOR_DEFAULTS,
+      why: "std/json-typed.ts's JsonDecoder gains unknownFieldAs and resetNumber, so nish/json-typed's unknownField calls unknownFieldAs and every program decoding a class declares both",
+    }))
+  ),
+  {
+    program: "tests/link/json_optional_default/main.ts",
+    file: "exit",
+    changelog: JSON_CTOR_DEFAULTS,
+    why: "the program gives optional fields a default its constructor assigns and sets `unknown`, which the reference refuses as an optional field with no initializer",
+  },
+]
+
 const DECLARED = [
   ...FLIP_REAL_NAMES_DECLARED,
   // GfxActionMap.update reads each step's key and mouse presses, so a tap
@@ -15773,6 +15800,7 @@ const DECLARED = [
   ...PQ_HYBRID_SERVER_DECLARED,
   ...CONSTANT_CONTRACTS_DECLARED,
   ...CONTRACT_BREAKS_DECLARED,
+  ...JSON_CTOR_DEFAULTS_DECLARED,
   // #2595: the std panics that are input or environment errors answer an
   // Err, so prefork's module moves and the carrier test calls a new opener.
   {
@@ -32570,12 +32598,82 @@ const DECLARED = [
     file: "exit",
     changelog: "function-typed class fields in sidecar builds",
     why: "a case new in this change: `Stage`'s function-typed field is reached by no exported signature, so the candidate compiles it, where the reference refused the field in every class of a sidecar build (NL2733)",
-  })),  // #2412 (WP93 S3): --emit-header lists the same field as its int32_t tag.
+  })),
+  // #2412 (WP93 S3): --emit-header lists the same field as its int32_t tag.
   {
     program: "tests/link/fnref_sidecar_emit_header/main.ts",
     file: "exit",
     changelog: "function-typed class fields in sidecar builds",
     why: "`Stage`'s function-typed field is reached by no exported signature, so the candidate compiles it and its header spells the field as the `int32_t` tag, where the reference refused the field in every class of a `--emit-header` build (NL2733)",
+  },
+  // #1406 (WP61): a tagged union's read-ahead offset travels from unionTag to enterUnion as a value, so JsonDecoder loses unionStart and unionReread and is 32 bytes again.
+  ...[
+    ["bench/par-json-lines.ts", "json-typed.ll"],
+    ["bench/par-json-lines.ts", "par-json-lines.h"],
+    ["bench/par-json-lines.ts", "par-json-lines.ll"],
+    ["bench/wasm-host-json/main.ts", "main.h"],
+    ["docs/cookbook/json-kind-union.ts", "json-kind-union.ll"],
+    ["docs/cookbook/json-kind-union.ts", "json-typed.ll"],
+    ["tests/link/json_kind_union/main.ts", "json-typed.ll"],
+    ["tests/link/json_kind_union/main.ts", "main.ll"],
+    ["tests/link/json_ref/main.ts", "main.h"],
+    ["tests/link/json_rest/main.ts", "json-typed.ll"],
+    ["tests/link/json_rest/main.ts", "main.h"],
+    ["tests/link/json_rest/main.ts", "main.ll"],
+    ["tests/link/par_json_decode/main.ts", "main.h"],
+    ["tests/link/par_json_lines/main.ts", "json-typed.ll"],
+    ["tests/link/par_json_lines/main.ts", "main.h"],
+    ["tests/link/par_json_lines/main.ts", "main.ll"],
+    ["tests/link/thread_task_json_decode/main.ts", "main.h"],
+  ].map(([program, file]) => ({
+    program,
+    file,
+    changelog: "tagged-union state",
+    why: "JsonDecoder drops its two trailing i32 fields, unionStart and unionReread, so it is 32 bytes where the reference lays it out in 40: unionTag answers the read-ahead offset as an i32 and enterUnion takes it, every module that lays out or declares the decoder moves, and a C header loses the two fields",
+  })),
+  // #1406 (WP61): the tagged-union reread count lives in JsonTokenizer, in the slot of its dead window start `off`, which rewindObject adds to.
+  ...[
+    ["bench/json-feed.ts", "json-tokenizer.ll"],
+    ["bench/par-json-lines.ts", "json-tokenizer.ll"],
+    ["bench/std-json-equal.ts", "std-json-equal.h"],
+    ["bench/std-json-lines.ts", "json-tokenizer.ll"],
+    ["bench/std-json-lines.ts", "std-json-lines.h"],
+    ["bench/std-json-value-parse.ts", "json-tokenizer.ll"],
+    ["bench/std-json-value-parse.ts", "std-json-value-parse.h"],
+    ["bench/std-json-value-read.ts", "json-tokenizer.ll"],
+    ["bench/std-json-value-read.ts", "std-json-value-read.h"],
+    ["bench/std-json-value-reuse.ts", "json-tokenizer.ll"],
+    ["bench/std-json-value-reuse.ts", "std-json-value-reuse.h"],
+    ["bench/std-yaml-json-load.ts", "json-tokenizer.ll"],
+    ["bench/std-yaml-json-load.ts", "std-yaml-json-load.h"],
+    ["bench/wasm-host-json/main.ts", "json-tokenizer.ll"],
+    ["docs/cookbook/json-kind-union.ts", "json-tokenizer.ll"],
+    ["tests/link/json_kind_union/main.ts", "json-tokenizer.ll"],
+    ["tests/link/json_ref/main.ts", "json-tokenizer.ll"],
+    ["tests/link/json_rest/main.ts", "json-tokenizer.ll"],
+    ["tests/link/json_s3_no_panic/main.ts", "json-tokenizer.ll"],
+    ["tests/link/json_s3_no_panic/main.ts", "main.h"],
+    ["tests/link/par_json_decode/main.ts", "json-tokenizer.ll"],
+    ["tests/link/par_json_lines/main.ts", "json-tokenizer.ll"],
+    ["tests/link/par_json_tokenizer/main.ts", "json-tokenizer.ll"],
+    ["tests/link/std_json_lines_deny_panics/main.ts", "json-tokenizer.ll"],
+    ["tests/link/std_json_proven_stores/main.ts", "json-tokenizer.ll"],
+    ["tests/link/thread_task_json_decode/main.ts", "json-tokenizer.ll"],
+    ["tests/link/par_json_tokenizer/main.ts", "main.h"],
+    ["tests/link/std_json_lines_deny_panics/main.ts", "main.h"],
+    ["tests/link/std_json_proven_stores/main.ts", "main.h"],
+    ["tests/link/web_frameworks_entry/main.ts", "json-tokenizer.ll"],
+  ].map(([program, file]) => ({
+    program,
+    file,
+    changelog: "tagged-union state",
+    why: "JsonTokenizer's dead i32 field off becomes unionReread in the same slot, so the tokenizer stays 120 bytes: reset stores 0 there where it stored the window start, rewindObject adds the span it goes back over (an i64 sum held at i32's largest value), and a C header names the field unionReread",
+  })),
+  {
+    program: "tests/link/json_tagged_union/main.ts",
+    file: "exit",
+    changelog: "tagged-union state",
+    why: "the case reads JsonDecoder.unionReread(), a method the reference's std/json-typed.ts does not have (there unionReread is a decoder field), so the reference refuses it and the candidate compiles it",
   },
 ]
 
