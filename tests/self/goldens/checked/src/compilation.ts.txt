@@ -231,6 +231,7 @@ import sharedWriteMessage from "./parallel" -> function @sharedWriteMessage
 import bodyLockMessageFor from "./parallel" -> function @bodyLockMessageFor
 import channelSummaries from "./parallel" -> function @channelSummaries
 import taskMutexMessageFor from "./parallel" -> function @taskMutexMessageFor
+import taskArgumentHoldsClosure from "./parallel" -> function @taskArgumentHoldsClosure
 import taskArgumentMessage from "./parallel" -> function @taskArgumentMessage
 import isVoidSpawn from "./parallel" -> function @isVoidSpawn
 import voidTaskResultMessage from "./parallel" -> function @voidTaskResultMessage
@@ -2168,7 +2169,7 @@ function Compilation.checkSecrets(this: Compilation, facts: FactsTable): void ->
 function Compilation.checkScopes(this: Compilation, facts: FactsTable): void -> @Compilation.checkScopes [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via arenaBlockFindings
-  calls: DiagnosticSink.report DiagnosticSink.reportFix arenaBlockFindings arenaMessage channelSummaries destinationEdits isVoidSpawn nish_array_grow parallelBodyOf scopeFindings sharedWriteMessage taskArgumentMessage taskMutexMessageFor taskResultMessage voidTaskResultMessage
+  calls: DiagnosticSink.report DiagnosticSink.reportFix arenaBlockFindings arenaMessage channelSummaries destinationEdits isVoidSpawn nish_array_grow parallelBodyOf scopeFindings sharedWriteMessage taskArgumentHoldsClosure taskArgumentMessage taskMutexMessageFor taskResultMessage voidTaskResultMessage
   pointer this: size=320 writesThrough=false captured=false
   pointer facts: size=24 writesThrough=true captured=true passedTo=arenaBlockFindings#2 scopeFindings#3 sharedWriteMessage#4 arenaMessage#2
   stackSites=2 stackLocals=2
@@ -2195,16 +2196,17 @@ function Compilation.checkScopes(this: Compilation, facts: FactsTable): void -> 
   callee +35:11 isVoidSpawn -> @isVoidSpawn
   callee +36:15 voidTaskResultMessage -> @voidTaskResultMessage
   callee +37:15 taskResultMessage -> @taskResultMessage
-  callee +39:23 sharedWriteMessage -> @sharedWriteMessage
-  callee +40:23 arenaMessage -> @arenaMessage
-  local +42:15 none: Edit[] (const)
-  local +43:15 edits: Edit[] (const)
-  callee +43:23 isVoidSpawn -> @isVoidSpawn
-  callee +44:13 destinationEdits -> @destinationEdits
-  local +46:18 i: i32 (let)
-  local +47:17 message: string (const)
-  callee +49:13 DiagnosticSink.reportFix -> @DiagnosticSink.reportFix
-  callee +51:13 DiagnosticSink.report -> @DiagnosticSink.report
+  callee +40:14 taskArgumentHoldsClosure -> @taskArgumentHoldsClosure
+  callee +41:25 sharedWriteMessage -> @sharedWriteMessage
+  callee +43:23 arenaMessage -> @arenaMessage
+  local +45:15 none: Edit[] (const)
+  local +46:15 edits: Edit[] (const)
+  callee +46:23 isVoidSpawn -> @isVoidSpawn
+  callee +47:13 destinationEdits -> @destinationEdits
+  local +49:18 i: i32 (let)
+  local +50:17 message: string (const)
+  callee +52:13 DiagnosticSink.reportFix -> @DiagnosticSink.reportFix
+  callee +54:13 DiagnosticSink.report -> @DiagnosticSink.report
 function Compilation.reportArenaLoops(this: Compilation): void -> @Compilation.reportArenaLoops [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via Compilation.analyze

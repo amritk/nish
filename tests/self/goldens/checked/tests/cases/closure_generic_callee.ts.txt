@@ -27,7 +27,8 @@ function (x) => ...(x: i32, n: i32): string -> @nish_main$arrow2
   calls: nish_str_concat nish_str_from_i32
   stackSites=0 stackLocals=0
 function apply<i32, add>(f: (i32) => i32, x: i32): i32 -> @apply$i32$fn.ref.0 [instance]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:47
   escaping: f x
   calls: $ref.0.fr1.i32.i32.0
   stackSites=0 stackLocals=0
@@ -39,7 +40,8 @@ function apply<string, (t) => ...>(f: void, x: string): string -> @apply$str$fn.
   stackSites=0 stackLocals=0
   callee +0:47 (t) => ... -> @nish_main$arrow1
 function derive<i32, string>(d: (i32) => string, ctx: i32): string -> @derive$i32$str [instance]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:54
   escaping: ctx d
   calls: $ref.0.fr1.i32.str.1
   stackSites=0 stackLocals=0

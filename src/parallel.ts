@@ -2900,7 +2900,11 @@ const voidTaskRemedy = (program: CheckedProgram, element: string, node: Node): s
  * it, and the shared write its body's call through that closure makes is the
  * same mistake, so it is not reported again.
  */
-export const taskArgumentHoldsClosure = (program: CheckedProgram, table: TypeTable, sig: FunctionSig): boolean => {
+export const taskArgumentHoldsClosure = (
+  program: CheckedProgram,
+  table: TypeTable,
+  sig: FunctionSig
+): boolean => {
   const arg = taskArgTypeOf(sig)
   return arg >= 0 && closurePath(table, program, arg, "argument", new StringSet()).length > 0
 }

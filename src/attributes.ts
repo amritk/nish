@@ -4094,7 +4094,6 @@ class FactCollector {
           // captures this walk cannot see, and they may be memory the caller
           // holds: the call counts as a shared write, so no task or parallel
           // body makes one (`closure_reject_spawn_call`).
-          this.facts.effect = EFFECT_WRITE
           this.noteSharedWrite(node)
         }
       }

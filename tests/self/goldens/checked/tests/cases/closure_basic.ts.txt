@@ -363,31 +363,31 @@ function double(x: i32): i32 -> @double
   stackSites=0 stackLocals=0
 function main(): i32 -> @nish_main [exported entry]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=true
-  sharedWrite: via nish.Map$str$fr1.i32.i32.set
+  sharedWrite: +0:18
   calls: $ref.0.fr1.i32.i32.0 $ref.0.fr1.i32.i32.1 $ref.0.fr1.i32.i32.2 $ref.0.fr1.i32.i32.3 Stage.constructor atLeast nish.Map$str$fr1.i32.i32.constructor nish.Map$str$fr1.i32.i32.probe nish.Map$str$fr1.i32.i32.set nish.Map$str$fr1.i32.i32.valueAt nish_alloc_struct nish_arena_mark nish_arena_release nish_print nish_str_concat nish_str_from_i32
   stackSites=2 stackLocals=2
-  local +0:9 base: i32 (const)
-  local +1:9 name: string (const)
-  local +2:9 near: (i32) => i32 (const)
-  local +3:9 three: (i32) => i32 (const)
-  callee +3:17 atLeast -> @atLeast
-  local +4:9 s: Stage (const)
-  callee +4:13 new Stage -> @Stage.constructor
-  callee +4:23 atLeast -> @atLeast
-  local +5:9 ops: ((i32) => i32)[] (const)
-  local +6:9 byName: Map<string, (i32) => i32> (const)
-  callee +6:18 new Map<string, (i32) => i32> -> @nish.Map$str$fr1.i32.i32.constructor
-  callee +7:3 Map<string, (i32) => i32>.set -> @nish.Map$str$fr1.i32.i32.set
-  callee +8:18 $ref.0.fr1.i32.i32.0 -> @$ref.0.fr1.i32.i32.0
-  callee +8:30 $ref.0.fr1.i32.i32.0 -> @$ref.0.fr1.i32.i32.0
-  callee +8:42 $ref.0.fr1.i32.i32.1 -> @$ref.0.fr1.i32.i32.1
-  callee +8:53 $ref.0.fr1.i32.i32.2 -> @$ref.0.fr1.i32.i32.2
-  local +9:14 op: (i32) => i32 (const)
-  callee +10:20 $ref.0.fr1.i32.i32.3 -> @$ref.0.fr1.i32.i32.3
-  local +12:9 got: (i32) => i32 | undefined (const)
-  callee +12:15 Map<string, (i32) => i32>.probe -> @nish.Map$str$fr1.i32.i32.probe
-  callee +14:28 $ref.0.fr1.i32.i32.3 -> @$ref.0.fr1.i32.i32.3
-  callee +17:18 $ref.0.fr1.i32.i32.2 -> @$ref.0.fr1.i32.i32.2
+  local -8:9 base: i32 (const)
+  local -7:9 name: string (const)
+  local -6:9 near: (i32) => i32 (const)
+  local -5:9 three: (i32) => i32 (const)
+  callee -5:17 atLeast -> @atLeast
+  local -4:9 s: Stage (const)
+  callee -4:13 new Stage -> @Stage.constructor
+  callee -4:23 atLeast -> @atLeast
+  local -3:9 ops: ((i32) => i32)[] (const)
+  local -2:9 byName: Map<string, (i32) => i32> (const)
+  callee -2:18 new Map<string, (i32) => i32> -> @nish.Map$str$fr1.i32.i32.constructor
+  callee -1:3 Map<string, (i32) => i32>.set -> @nish.Map$str$fr1.i32.i32.set
+  callee +0:18 $ref.0.fr1.i32.i32.0 -> @$ref.0.fr1.i32.i32.0
+  callee +0:30 $ref.0.fr1.i32.i32.0 -> @$ref.0.fr1.i32.i32.0
+  callee +0:42 $ref.0.fr1.i32.i32.1 -> @$ref.0.fr1.i32.i32.1
+  callee +0:53 $ref.0.fr1.i32.i32.2 -> @$ref.0.fr1.i32.i32.2
+  local +1:14 op: (i32) => i32 (const)
+  callee +2:20 $ref.0.fr1.i32.i32.3 -> @$ref.0.fr1.i32.i32.3
+  local +4:9 got: (i32) => i32 | undefined (const)
+  callee +4:15 Map<string, (i32) => i32>.probe -> @nish.Map$str$fr1.i32.i32.probe
+  callee +6:28 $ref.0.fr1.i32.i32.3 -> @$ref.0.fr1.i32.i32.3
+  callee +9:18 $ref.0.fr1.i32.i32.2 -> @$ref.0.fr1.i32.i32.2
 function (x) => ...(x: i32, k: i32): i32 -> @atLeast$arrow0
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: k x

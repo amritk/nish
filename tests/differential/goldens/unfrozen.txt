@@ -211,6 +211,7 @@ cases/closure_async_body added after R6: no rewriter to freeze it with
 cases/closure_basic added after R6: no rewriter to freeze it with
 cases/closure_escape added after R6: no rewriter to freeze it with
 cases/closure_generic_callee added after R6: no rewriter to freeze it with
+cases/closure_no_alloc added after R6: no rewriter to freeze it with
 cases/cls_boxed_array added after R6: no rewriter to freeze it with
 cases/cls_boxed_array_push added after R6: no rewriter to freeze it with
 cases/cls_field_compound_loop added after R6: no rewriter to freeze it with

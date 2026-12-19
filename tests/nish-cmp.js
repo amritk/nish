@@ -32790,6 +32790,7 @@ const DECLARED = [
     "tests/link/closure_wasm32/main.ts",
     "tests/cases/closure_generic_callee.ts",
     "tests/cases/closure_async_body.ts",
+    "tests/cases/closure_no_alloc.ts",
   ].map((program) => ({
     program,
     file: "exit",

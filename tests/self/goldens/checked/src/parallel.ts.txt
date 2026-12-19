@@ -1703,6 +1703,18 @@ function voidTaskRemedy(program: CheckedProgram, element: string, node: Node): s
   callee +16:10 oneLine -> @oneLine
   callee +16:38 oneLine -> @oneLine
   callee +16:68 oneLine -> @oneLine
+function taskArgumentHoldsClosure(program: CheckedProgram, table: TypeTable, sig: FunctionSig): boolean -> @taskArgumentHoldsClosure [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via closurePath
+  calls: StringSet.constructor closurePath taskArgTypeOf
+  pointer program: size=1008 writesThrough=false captured=false passedTo=closurePath#1
+  pointer table: size=184 writesThrough=false captured=false passedTo=closurePath#0
+  pointer sig: size=336 writesThrough=false captured=false passedTo=taskArgTypeOf#0
+  stackSites=1 stackLocals=0
+  local +0:9 arg: i32 (const)
+  callee +0:15 taskArgTypeOf -> @taskArgTypeOf
+  callee +1:22 closurePath -> @closurePath
+  callee +1:67 new StringSet -> @StringSet.constructor
 function taskArgumentMessage(program: CheckedProgram, table: TypeTable, sig: FunctionSig): string -> @taskArgumentMessage [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via closurePath

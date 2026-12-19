@@ -179,9 +179,11 @@ spelling; the two compile to identical IR, instruction for instruction
   `Functions must have a body`; the compatibility dialect's `overloads`
   feature accepts signatures before the implementation), an anonymous `export default function ()`
   (`Functions must be named`, `reject_fn_anonymous`),
-  function expressions, an arrow that captures anywhere but as a function
-  argument (`reject_arrow_as_value`; one that captures nothing is a
-  [function reference](#function-references)),
+  function expressions, an arrow that captures at module level, in a generic
+  function or a method of a generic class, or that is itself `async`
+  (NL2731, `reject_fnref_capture`; one that captures nothing is a
+  [function reference](#function-references), and one in any other function
+  is a [closure](#closures)),
   and nested function declarations (`Unsupported statement in Phase 1:
   FunctionDeclaration`, `reject_fn_nested`, in a template nothing
   instantiates too, `reject_fn_nested_template`; an `import` in a body is
@@ -2806,9 +2808,13 @@ capture-free arrow, to `<function>$arrow<n>`, with one more parameter per
 capture, and the reference holds the lifted function's tag and the copies
 inline: a function type that some closure is stored as is
 `{ i32, [N x i64] }`, where N is the most captures any closure stored as that
-type carries, and every other function type stays `i32`. Making, storing and
-returning a closure allocates nothing; a call through it passes the slots to
-the dispatcher, which hands each to its function
+type carries, and every other function type stays `i32`. No environment is
+ever allocated: making a closure, keeping it in a local, in a stack array or a
+stack object's field, returning it and calling it allocate nothing
+(`tests/cases/closure_no_alloc`, whose module `tests/run.js` checks calls no
+`nish_alloc*`). What holds a closure allocates as it would for any value: a
+`Map`'s table, a heap object or a growing array. A call through a closure
+passes the slots to the dispatcher, which hands each to its function
 (`tests/cases/closure_basic`).
 
 ```typescript
@@ -2844,7 +2850,15 @@ export const main = (): void => {
   `closure_reject_c_abi`) or the host (NL2733, `closure_reject_host`).
 - **It is not a task's argument.** `spawn`'s sharing rules read the
   argument's type, which does not show a closure's captures, so a closure
-  there is NL2893 (`closure_reject_spawn`).
+  there, or one the argument reaches through a field, an element, a `Map`
+  value or a `Result`'s arm, is NL2893 (`closure_reject_spawn`,
+  `closure_reject_spawn_field`).
+- **A task or a parallel body does not call one.** A call through a closure
+  runs code whose captures the analyses do not follow, so it counts as a
+  write to memory the caller can see: a task or a `parallel*` body that
+  captures a closure and calls it, or calls one it reaches any other way, is
+  refused as a shared write (`closure_reject_spawn_call`,
+  `closure_reject_parallel_call`).
 - **What it captures escapes.** A captured object, string or array is
   reachable from the reference, wherever it is stored, so it is never put on
   the stack, and an arena block refuses a closure that keeps a value it
