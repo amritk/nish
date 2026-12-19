@@ -3419,10 +3419,10 @@ struct JsonField (class) size=64 align=8 exported
   field union: i32 index=9 offset=56
   field nullable: boolean index=10 offset=60
   constructor -> @JsonField.constructor
-struct JsonDecimal (class) size=24 align=8
-  field negative: boolean index=0 offset=0
-  field digits: string index=1 offset=8
-  field exponent: i32 index=2 offset=16
+struct JsonDecimal (class) size=16 align=8
+  field digits: string index=0 offset=0
+  field exponent: i32 index=1 offset=8
+  field negative: boolean index=2 offset=12
   constructor -> @JsonDecimal.constructor
   method compare -> @JsonDecimal.compare
   method sign -> @JsonDecimal.sign
@@ -3911,26 +3911,26 @@ function jsonIsNumberText(text: string): boolean -> @jsonIsNumberText
 function JsonDecimal.constructor(this: JsonDecimal, text: string): void -> @JsonDecimal.constructor [constructor]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=true sharedWrite=false
   calls: StringBuilder.addChar StringBuilder.constructor StringBuilder.toText nish_panic_index nish_panic_overflow nish_panic_slice nish_str_new
-  pointer this: size=24 writesThrough=true captured=false
+  pointer this: size=16 writesThrough=true captured=false
   stackSites=1 stackLocals=1
   local +0:11 digits: StringBuilder (const)
   callee +0:20 new StringBuilder -> @StringBuilder.constructor
   local +1:9 exponent: i32 (let)
   local +2:9 i: i32 (let)
-  local +3:9 fraction: boolean (let)
-  local +5:13 c: i32 (const)
-  callee +11:9 StringBuilder.addChar -> @StringBuilder.addChar
-  local +21:11 sign: i32 (let)
-  local +26:11 e: i32 (let)
-  local +35:9 all: string (let)
-  callee +35:15 StringBuilder.toText -> @StringBuilder.toText
-  local +36:9 from: i32 (let)
-  local +40:9 to: i32 (let)
+  local +6:9 fraction: boolean (let)
+  local +8:13 c: i32 (const)
+  callee +14:9 StringBuilder.addChar -> @StringBuilder.addChar
+  local +24:11 sign: i32 (let)
+  local +29:11 e: i32 (let)
+  local +38:9 all: string (let)
+  callee +38:15 StringBuilder.toText -> @StringBuilder.toText
+  local +39:9 from: i32 (let)
+  local +43:9 to: i32 (let)
 function JsonDecimal.compare(this: JsonDecimal, other: JsonDecimal): i32 -> @JsonDecimal.compare [method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: JsonDecimal.sign llvm.smax.i32 nish_panic_overflow
-  pointer this: size=24 writesThrough=false captured=false passedTo=JsonDecimal.sign#0
-  pointer other: size=24 writesThrough=false captured=false passedTo=JsonDecimal.sign#0
+  pointer this: size=16 writesThrough=false captured=false passedTo=JsonDecimal.sign#0
+  pointer other: size=16 writesThrough=false captured=false passedTo=JsonDecimal.sign#0
   stackSites=0 stackLocals=0
   local +0:11 sign: i32 (const)
   callee +0:18 JsonDecimal.sign -> @JsonDecimal.sign
@@ -3945,16 +3945,16 @@ function JsonDecimal.compare(this: JsonDecimal, other: JsonDecimal): i32 -> @Jso
   local +15:15 b: i32 (const)
 function JsonDecimal.sign(this: JsonDecimal): i32 -> @JsonDecimal.sign [method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer this: size=24 writesThrough=false captured=false
+  pointer this: size=16 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function JsonDecimal.integer(this: JsonDecimal): boolean -> @JsonDecimal.integer [method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer this: size=24 writesThrough=false captured=false
+  pointer this: size=16 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function JsonDecimal.magnitude(this: JsonDecimal): i64 -> @JsonDecimal.magnitude [method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish_panic_overflow
-  pointer this: size=24 writesThrough=false captured=false
+  pointer this: size=16 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:11 max: i64 (const)
   local +1:9 value: i64 (let)
@@ -3963,7 +3963,7 @@ function JsonDecimal.magnitude(this: JsonDecimal): i64 -> @JsonDecimal.magnitude
 function JsonDecimal.exactF64(this: JsonDecimal): boolean -> @JsonDecimal.exactF64 [method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish_panic_div nish_panic_overflow
-  pointer this: size=24 writesThrough=false captured=false
+  pointer this: size=16 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:11 limit: i64 (const)
   local +1:9 d: i64 (let)

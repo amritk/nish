@@ -3568,11 +3568,11 @@ struct SpreadCopy (class) size=32 align=8 exported
   field into: i32 index=3 offset=20
   field fields: string[] index=4 offset=24
   constructor -> @SpreadCopy.constructor
-struct JsonConstraint (class) size=32 align=8 exported
-  field keyword: i32 index=0 offset=0
-  field text: string index=1 offset=8
-  field values: string[] index=2 offset=16
-  field value: i32 index=3 offset=24
+struct JsonConstraint (class) size=24 align=8 exported
+  field text: string index=0 offset=0
+  field values: string[] index=1 offset=8
+  field keyword: i32 index=2 offset=16
+  field value: i32 index=3 offset=20
   constructor -> @JsonConstraint.constructor
 struct FieldInfo (class) size=120 align=8 exported
   field name: string index=0 offset=0
@@ -4182,7 +4182,7 @@ function SpreadCopy.constructor(this: SpreadCopy, at: Node, file: SourceFile, so
 function JsonConstraint.constructor(this: JsonConstraint, keyword: i32, text: string, value: i32): void -> @JsonConstraint.constructor [exported constructor]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
   escaping: keyword text value
-  pointer this: size=32 writesThrough=true captured=false
+  pointer this: size=24 writesThrough=true captured=false
   stackSites=0 stackLocals=0
 function FieldInfo.constructor(this: FieldInfo, name: string, type: i32, decl: Node): void -> @FieldInfo.constructor [exported constructor]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
