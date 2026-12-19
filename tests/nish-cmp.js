@@ -32792,6 +32792,7 @@ const DECLARED = [
     ["src/capability-report.ts", "regex.ll"],
     ["src/checker.ts", "regex.ll"],
     ["src/compact-rule.ts", "regex.ll"],
+    ["src/compat-date.ts", "regex.ll"],
     ["src/compat.ts", "regex.ll"],
     ["src/compilation.ts", "regex.ll"],
     ["src/compile.ts", "regex.ll"],
