@@ -56,22 +56,23 @@ class SchemaField {
 class SchemaClass {
   name: string = ""
   pointer: string = ""
-  unknownError: boolean = false
   /** A union variant's tag wire value, or "". */
   tag: string = ""
   comments: string[] = []
   doc: string[] = []
   fields: SchemaField[] = []
   /** A union: its tag enum's name, members and wire values, and its variants. */
-  isUnion: boolean = false
   tagEnum: string = ""
   members: string[] = []
   wires: string[] = []
   variants: SchemaClass[] = []
-  /** Whether a field's constructor calls the union's `defaultX()`. */
-  defaultUsed: boolean = false
   /** Its place in `SchemaGen.classes`. */
   index: i32 = 0
+  unknownError: boolean = false
+  /** Whether this class is a union (see `tagEnum`). */
+  isUnion: boolean = false
+  /** Whether a field's constructor calls the union's `defaultX()`. */
+  defaultUsed: boolean = false
 }
 
 /** What `tagsOf` reads of a `oneOf` or `anyOf`: its tag key and each branch's wire value. */
@@ -540,12 +541,9 @@ export class SchemaGen {
   /** The first refusal, `#<pointer>: <message>`, or "". */
   failure: string = ""
   warnings: string[] = []
-  usesJsonNumber: boolean = false
   schemaId: string = ""
   nameUsed: boolean[] = []
   omitUsed: boolean[] = []
-  /** The document's root, which a `$ref` pointer starts from. */
-  rootHandle: i32 = -1
   /** The root class's name, which `$ref: "#"` names. */
   rootName: string = ""
   /** The schemas made into classes or unions, and their types, so a `$ref` reuses one. */
@@ -1914,6 +1912,9 @@ export class SchemaGen {
 
   /** The pointer the last `resolveRef` read, without its `#`. */
   refPointer: string = ""
+  /** The document's root, which a `$ref` pointer starts from. */
+  rootHandle: i32 = -1
+  usesJsonNumber: boolean = false
 
   /**
    * The schema the `$ref` text `text` names, refused at `at` (-1) when it
