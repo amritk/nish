@@ -3331,12 +3331,12 @@ function jsonFormatValidate(name: string, value: string): i32 -> @nish.jsonForma
   callee +0:19 jsonFormatId -> @nish.jsonFormatId
 import CheckedProgram from "./program" -> struct CheckedProgram
 import FieldInfo from "./program" -> struct FieldInfo
-import JsonConstraint from "./program" -> struct JsonConstraint
 import FunctionSig from "./program" -> struct FunctionSig
 import JSON_DECODE from "./program" -> const JSON_DECODE
 import JSON_DECODE_UNION from "./program" -> const JSON_DECODE_UNION
 import JSON_ENCODE from "./program" -> const JSON_ENCODE
 import JSON_NONE from "./program" -> const JSON_NONE
+import JsonConstraint from "./program" -> struct JsonConstraint
 import STRUCT_CLASS from "./program" -> const STRUCT_CLASS
 import StructInfo from "./program" -> struct StructInfo
 import StructInstantiation from "./program" -> struct StructInstantiation
@@ -4049,30 +4049,30 @@ function jsonReadConstraint(ctx: CheckContext, info: StructInfo, field: FieldInf
   pointer field: size=120 writesThrough=true captured=true passedTo=jsonFieldOf#2 jsonEnumText#3 jsonEnumText#3
   pointer prop: size=40 writesThrough=false captured=false passedTo=CheckContext.error#1 CheckContext.error#1
   stackSites=1 stackLocals=1
-  local -66:9 name: string (const)
-  local -65:9 keyword: i32 (const)
-  callee -65:19 jsonKeywordOf -> @jsonKeywordOf
-  local -64:9 value: Node (const)
-  callee -61:5 CheckContext.error -> @CheckContext.error
-  local -53:9 type: i32 (const)
-  callee -53:16 TypeTable.stripNull -> @TypeTable.stripNull
-  local -52:7 fits: boolean (let)
-  callee -52:14 jsonKeywordFits -> @jsonKeywordFits
-  local -50:11 f: JsonField | null (const)
-  callee -50:15 jsonFieldOf -> @jsonFieldOf
-  callee -45:5 CheckContext.error -> @CheckContext.error
-  callee -43:123 TypeTable.typeName -> @TypeTable.typeName
-  local -35:11 text: string (const)
-  callee -35:18 jsonNumberLiteralText -> @jsonNumberLiteralText
-  callee -34:31 jsonIsNumberText -> @jsonIsNumberText
-  callee -33:7 jsonConstraintValue -> @jsonConstraintValue
-  local -30:11 decimal: JsonDecimal (const)
-  callee -30:21 new JsonDecimal -> @JsonDecimal.constructor
-  callee -28:7 jsonConstraintValue -> @jsonConstraintValue
-  local -25:9 bound: string (let)
-  callee -23:15 jsonIntegerBound -> @jsonIntegerBound
-  callee -21:9 jsonConstraintValue -> @jsonConstraintValue
-  callee -15:39 TypeTable.typeName -> @TypeTable.typeName
+  local -67:9 name: string (const)
+  local -66:9 keyword: i32 (const)
+  callee -66:19 jsonKeywordOf -> @jsonKeywordOf
+  local -65:9 value: Node (const)
+  callee -62:5 CheckContext.error -> @CheckContext.error
+  local -54:9 type: i32 (const)
+  callee -54:16 TypeTable.stripNull -> @TypeTable.stripNull
+  local -53:7 fits: boolean (let)
+  callee -53:14 jsonKeywordFits -> @jsonKeywordFits
+  local -51:11 f: JsonField | null (const)
+  callee -51:15 jsonFieldOf -> @jsonFieldOf
+  callee -46:5 CheckContext.error -> @CheckContext.error
+  callee -44:123 TypeTable.typeName -> @TypeTable.typeName
+  local -36:11 text: string (const)
+  callee -36:18 jsonNumberLiteralText -> @jsonNumberLiteralText
+  callee -35:31 jsonIsNumberText -> @jsonIsNumberText
+  callee -34:7 jsonConstraintValue -> @jsonConstraintValue
+  local -31:11 decimal: JsonDecimal (const)
+  callee -31:21 new JsonDecimal -> @JsonDecimal.constructor
+  callee -29:7 jsonConstraintValue -> @jsonConstraintValue
+  local -26:9 bound: string (let)
+  callee -24:15 jsonIntegerBound -> @jsonIntegerBound
+  callee -22:9 jsonConstraintValue -> @jsonConstraintValue
+  callee -16:39 TypeTable.typeName -> @TypeTable.typeName
   callee -11:85 JsonDecimal.exactF64 -> @JsonDecimal.exactF64
   callee -10:7 jsonConstraintValue -> @jsonConstraintValue
   callee +0:32 new JsonConstraint -> @JsonConstraint.constructor
