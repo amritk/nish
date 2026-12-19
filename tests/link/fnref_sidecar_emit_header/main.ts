@@ -1,4 +1,4 @@
-// WP93 S3: `--emit-header` still refuses `Stage`'s function-typed field although no signature a host sees reaches it: a header lists every class's layout, and it has no C spelling for a reference (an `i32` tag), so NL2733 refuses it there as before.
+// WP93 S3: `stages.ts`'s `Stage` keeps a function-typed field, built with `--emit-header`: the header lists `Stage`'s layout with the field as the `int32_t` tag the dispatcher switches on, but no exported signature hands C a `Stage`, so NL2733 does not refuse it.
 import { pipeline, swapped } from "../fnref_sidecar_wasm32/stages"
 
 export const main = (): void => {

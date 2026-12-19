@@ -4631,9 +4631,10 @@ export const main = (): void => {
   signature reaches keeps its function-typed field
   (`tests/link/fnref_sidecar_emit_dts`, `fnref_sidecar_emit_napi`,
   `fnref_sidecar_wasm32`), since no host is handed one to store into.
-  `--emit-header` lists every class's layout, which has no C spelling for a
-  reference, so it still refuses the field in every class of the program
-  (`tests/link/fnref_sidecar_emit_header`).
+  `--emit-header` follows the same rule
+  (`tests/link/fnref_sidecar_emit_header`, `fnref_host_field_emit_header`);
+  its header lists every class's layout, and spells the field as the
+  `int32_t` tag it holds on every target.
 
 - **Generic function-type aliases.** An alias of a function type may take
   type parameters, `type Derive<C, T> = (ctx: C) => T`, and each use

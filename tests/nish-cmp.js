@@ -32570,7 +32570,13 @@ const DECLARED = [
     file: "exit",
     changelog: "function-typed class fields in sidecar builds",
     why: "a case new in this change: `Stage`'s function-typed field is reached by no exported signature, so the candidate compiles it, where the reference refused the field in every class of a sidecar build (NL2733)",
-  })),
+  })),  // #2412 (WP93 S3): --emit-header lists the same field as its int32_t tag.
+  {
+    program: "tests/link/fnref_sidecar_emit_header/main.ts",
+    file: "exit",
+    changelog: "function-typed class fields in sidecar builds",
+    why: "`Stage`'s function-typed field is reached by no exported signature, so the candidate compiles it and its header spells the field as the `int32_t` tag, where the reference refused the field in every class of a `--emit-header` build (NL2733)",
+  },
 ]
 
 /**

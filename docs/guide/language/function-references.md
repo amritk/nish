@@ -427,6 +427,6 @@ or `--emit-napi` cannot export a function whose parameter or return type
 holds one, or whose classes have a field of one, because code outside the
 program could hand back a value that names no function (`NL2733`). A class
 no exported function reaches may still hold one: the host never sees it.
-`--emit-header` describes every class to C, so there no class may have a
-field that holds one. A program built from several modules
+`--emit-header` follows the same rule; its header lists every class, and
+shows such a field as an `int32_t`, a number only your program can read. A program built from several modules
 together with `--link` may pass references between them.

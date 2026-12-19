@@ -62,24 +62,11 @@ export class BuildMode {
    * keeps the declared layout in such a build, for every class.
    */
   layoutsShared: boolean
-  /**
-   * Of those, the builds that hand out every class whether or not a signature
-   * a host sees names it: a C header lists them all. A wasm module, an
-   * `--emit-dts` or N-API sidecar, or a declared C function is handed only
-   * what those signatures reach (WP93 S3).
-   */
-  everyLayoutShared: boolean
 
-  constructor(
-    closedWorld: boolean,
-    everySymbolPublic: boolean,
-    layoutsShared: boolean,
-    everyLayoutShared: boolean
-  ) {
+  constructor(closedWorld: boolean, everySymbolPublic: boolean, layoutsShared: boolean) {
     this.closedWorld = closedWorld
     this.everySymbolPublic = everySymbolPublic
     this.layoutsShared = layoutsShared
-    this.everyLayoutShared = everyLayoutShared
   }
 }
 
@@ -152,7 +139,7 @@ export const buildModeOf = (opts: Options, programs: CheckedProgram[]): BuildMod
   const foreign = declaresForeign(programs)
   const wasm = isWasmBuild(opts)
   const closed = opts.link.length > 0 && !wasm && !sidecar && !foreign
-  return new BuildMode(closed, !opts.strictExports, sidecar || foreign || wasm, opts.emitHeader.length > 0)
+  return new BuildMode(closed, !opts.strictExports, sidecar || foreign || wasm)
 }
 
 /**
