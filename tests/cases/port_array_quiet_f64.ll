@@ -14,7 +14,7 @@ entry:
   %arr.data = alloca [0 x double], align 8
   %flags.addr = alloca %struct.nish_array*, align 8
   %arr.hdr.1 = alloca %struct.nish_array, align 8
-  %arr.data.1 = alloca [0 x i1], align 8
+  %arr.data.1 = alloca [0 x i8], align 8
   %arena.mark = call i64 @nish_arena_mark()
   %0 = fptosi double 0x0000000000000000 to i64
   %1 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr, i64 0, i32 0
@@ -32,7 +32,7 @@ entry:
   store i64 %6, i64* %7, align 8, !alias.scope !3, !noalias !4, !tbaa !10
   %8 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr.1, i64 0, i32 1
   store i64 %6, i64* %8, align 8, !alias.scope !3, !noalias !4, !tbaa !11
-  %9 = bitcast [0 x i1]* %arr.data.1 to i8*
+  %9 = bitcast [0 x i8]* %arr.data.1 to i8*
   call void @llvm.memset.p0i8.i64(i8* align 8 %9, i8 0, i64 %6, i1 false), !alias.scope !4, !noalias !3
   %10 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr.1, i64 0, i32 2
   store i8* %9, i8** %10, align 8, !alias.scope !3, !noalias !4, !tbaa !12
