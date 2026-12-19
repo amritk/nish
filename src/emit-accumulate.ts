@@ -12,15 +12,17 @@
 //
 //   entry:     br label %rec.head
 //   rec.head:  %n = phi i32 [ %n.in, %entry ], [ <n - 2>, <step> ]
-//              %rec.prev = phi i32 [ 0, %entry ], [ %rec.sum, <step> ]
+//              %rec.room = phi i32 [ MAX, %entry ], [ <room - x>, <step> ]
 //              %rec.last = phi i32 [ 0, %entry ], [ <x>, <step> ]
-//              %rec.sum = add i32 %rec.prev, %rec.last     ; wraps
-//              %rec.cold = (%rec.last | %rec.sum) < 0
-//              leave when n < 2 or cold; otherwise run the step
-//   rec.exit:  cold ? rec.call : base
+//              %rec.cold = phi i1 [ false, %entry ], [ <room - x borrowed>, <step> ]
+//              %rec.sum = sub i32 MAX, %rec.room
+//              br i1 %rec.cold, label %rec.call, label %rec.body
+//   rec.body:  the body: leave for the base when n < 2, else run the step
 //   (base)     ret i32 (%rec.sum + n, checked)
-//   (step)     x = fib(n - 1); n' = n - 2; br label %rec.head
-//   rec.call:  ret i32 (%rec.prev + (%rec.last + fib(n), checked), checked)
+//   (step)     x = fib(n - 1); n' = n - 2; usub.with.overflow(%rec.room, x);
+//              br label %rec.head
+//   rec.call:  %rec.prev = sub i32 %rec.sum, %rec.last
+//              ret i32 (%rec.prev + (%rec.last + fib(n), checked), checked)
 //
 // Each parameter is a `phi` of the header, so the body reads it as before:
 // a parameter is an SSA value no statement assigns. A step evaluates its `X`,
@@ -34,14 +36,20 @@
 // 1..k, whose `X` values are x_1..x_k, with arguments p_1..p_k, and ends on
 // the base value b. The recursion answers r_k = b and r_(j-1) = x_j + r_j, a
 // checked `+` each, evaluated on the way back up, deepest first. Let
-// S_j = x_1 + ... + x_j, exactly. The header's i-th entry has the arguments
-// p_i, `%rec.prev` = S_(i-1) and `%rec.last` = x_i (x_0 = 0, S_(-1) = 0).
+// S_j = x_1 + ... + x_j, exactly (S_0 = 0). The header's i-th entry has the
+// arguments p_i and `%rec.last` = x_i (x_0 = 0); the step that led to it took
+// x_i from the headroom MAX - S_(i-1) that the entry before it held.
 //
-// While no entry was cold, every x so far is at least 0 and every S_j is
-// exact and in [0, MAX]. The 0th entry is not cold. If entries 0..i-1 were
-// not, `%rec.prev` = S_(i-1) is exact and in [0, MAX], so if x_i >= 0 the
-// true sum lies in [0, 2 MAX], and it wraps, to a negative `%rec.sum`,
-// exactly when it passes MAX. Not being cold says neither happened.
+// While no entry was cold, every x so far is at least 0, every S_j is exact
+// and in [0, MAX], and `%rec.room` is MAX - S_i, so `%rec.sum` is S_i. The 0th
+// entry is not cold, and holds MAX - S_0 = MAX. If entries 0..i-1 were not,
+// the headroom h = MAX - S_(i-1) is in [0, MAX], and the step's unsigned
+// `h - x_i` borrows exactly when x_i, read unsigned, is more than h: when x_i
+// is negative (unsigned, 2^(w-1) or more, past MAX >= h) or when x_i >= 0 and
+// S_(i-1) + x_i passes MAX. Not being cold says neither happened, and then
+// `h - x_i` = MAX - S_i exactly. A cold entry's `%rec.room` is that difference
+// wrapped, so its `%rec.sum` is S_i wrapped and `%rec.sum - %rec.last`, also
+// wrapping, is S_(i-1) exactly: the `%rec.prev` the cold call adds.
 //
 // A base reached with no cold entry answers S_k + b, checked. In the
 // recursion every x is at least 0, so its partial sums b, b + x_k, ...,
@@ -65,10 +73,10 @@
 // above is of that type, and MAX and MIN are its bounds: 2^31 - 1 and -2^31
 // for `i32`, 2^63 - 1 and -2^63 for `i64`, the two types whose `+` is checked
 // (`emitIntBinary`). Nothing in the argument depends on the width but these:
-// `%rec.prev` and `%rec.last` each in [0, MAX] make their true sum at most
-// 2 MAX = 2^w - 2, which the w-bit add holds as a negative number exactly
-// when it passes MAX, so the sign test of `%rec.last | %rec.sum` at that
-// width is the cold test; and every add the loop and the cold call make is
+// a headroom in [0, MAX] is less than 2^(w-1), so a negative addend read
+// unsigned at that width is past it and `llvm.usub.with.overflow` at that
+// width borrows on it, as it does on an addend past the headroom, which is
+// the cold test; and every add the loop and the cold call make is
 // `llvm.sadd.with.overflow` at that width, the instruction the recursion's own
 // `+` is, panicking with the same `OVERFLOW_ADD`.
 //
@@ -77,7 +85,7 @@
 // `add`, so there is no overflow to defer and no panic to reproduce, and a
 // plain `add` is what LLVM's tail-recursion elimination already folds. The
 // recorder keeps them out (`hasCheckedSum` in `src/accumulate.ts`). The
-// header's sign test would not even be theirs: an unsigned addend of 2^(w-1)
+// step's borrow test would not even be theirs: an unsigned addend of 2^(w-1)
 // or more is an ordinary value, not a negative one.
 //
 // Methods (issue #1612). A method is a function whose first parameter is
@@ -92,14 +100,12 @@
 // no memory. A field is never `Y`, so nothing reads memory after the call it
 // skips.
 //
-// What runs between the header and its test. Where the header's own code
-// only computes (`onlyComputes`), the test is folded into the branch that
-// ends it, so the hot loop takes no branch of its own: a cold entry runs that
-// code once, and the call runs it again, with no effect to repeat; a panic
-// that code would take is the call's to take. Otherwise the test comes first
-// and the code moves to `rec.body`, so a cold entry runs none of it before
-// the call does. A cold call may itself loop, and each sign change of the
-// sum makes one more call, never more frames than the recursion had.
+// What runs between the header and its test: nothing. The test comes first
+// and the body's own code moves to `rec.body`, so a cold entry runs none of
+// it before the call does. LLVM threads each step's edge through the header,
+// so the borrow of the step's `sub` is the branch that loops: on x86 a
+// `sub` and a `jae`, which fuse. A cold call may itself loop, and each cold
+// entry makes one more call, never more frames than the recursion had.
 //
 // Arena scope (issue #1612). A function with an automatic arena scope
 // (`arenaScope` in `src/attributes.ts`) marks the arena in its prologue and
@@ -123,9 +129,8 @@
 // So nothing a step allocated is reachable once it ends: not through a
 // parameter, not through the sum, not through older memory. The release
 // frees only what the recursion's frame would have freed on its return, and
-// earlier. Between a release and the next test the header only computes, or
-// runs nothing before the test (`rec.body`), so a cold entry has allocated
-// nothing. Its release before the `ret` is the epilogue's, after the call
+// earlier. Between a release and the next test the header runs nothing but
+// its `phi`s and the sum's `sub`, so a cold entry has allocated nothing. Its release before the `ret` is the epilogue's, after the call
 // returns. A base reached through the loop releases as it did before
 // (`emitScopeExit`). A panic releases nothing, in either form.
 //
@@ -167,6 +172,9 @@ export class RecursionLoop {
   edges: string[]
   args: string[][]
   addends: string[]
+  /** For each edge, the headroom its step leaves and whether taking its `X` from the headroom borrowed. */
+  lefts: string[]
+  borrows: string[]
 
   constructor(sig: FunctionSig, entry: string, head: IRBlock, types: string[], width: string) {
     this.sig = sig
@@ -177,6 +185,8 @@ export class RecursionLoop {
     this.edges = []
     this.args = []
     this.addends = []
+    this.lefts = []
+    this.borrows = []
   }
 }
 
@@ -265,40 +275,37 @@ export const closeAccumulation = (emitter: Emitter, acc: RecursionLoop): void =>
     lines.push(paramPhi(acc, name, type, passed))
     operands.push(paramOperand(name, type))
   }
-  const sums: string[] = []
-  for (let e = 0; e < acc.edges.length; e++) {
-    sums.push("%rec.sum")
-  }
   const width = acc.width
-  lines.push(headPhi(acc, "%rec.prev", width, "0", sums))
+  lines.push(headPhi(acc, "%rec.room", width, maxOf(width), acc.lefts))
   lines.push(headPhi(acc, "%rec.last", width, "0", acc.addends))
-  lines.push(`%rec.sum = add ${width} %rec.prev, %rec.last`)
-  lines.push(`%rec.signs = or ${width} %rec.last, %rec.sum`)
-  lines.push(`%rec.cold = icmp slt ${width} %rec.signs, 0`)
+  lines.push(headPhi(acc, "%rec.cold", "i1", "false", acc.borrows))
+  lines.push(`%rec.sum = sub ${width} ${maxOf(width)}, %rec.room`)
+  // The test comes first and the body's own code moves to `rec.body`, so a
+  // cold entry runs none of it before the call does. Tested first, the borrow
+  // is the hot loop's one branch per step once LLVM threads the edge through
+  // the header: `sub` sets the carry `jae` reads.
   const body = acc.head.instructions
   acc.head.instructions = lines
   const call = fn.newBlock("rec.call")
-  if (!foldColdTest(fn, acc.head, body, call)) {
-    // The body's first block does more than compute: test before it runs.
-    const rest = fn.newBlock("rec.body")
-    rest.instructions = body
-    // The phis above name each step's block; one leaving from the header's
-    // own code would now leave from `rec.body`. No step can: its tail sits
-    // after the base's test or a split's branch, each a block of its own.
-    for (const edge of acc.edges) {
-      if (edge === acc.head.label) {
-        process.exit(
-          internalError(
-            `emit: a step of \`${acc.sig.name}\` loops back from its own header (closeAccumulation)`
-          )
-        )
-      }
+  const rest = fn.newBlock("rec.body")
+  rest.instructions = body
+  // The phis above name each step's block; one leaving from the header's
+  // own code would now leave from `rec.body`. No step can: its tail sits
+  // after the base's test or a split's branch, each a block of its own.
+  for (const edge of acc.edges) {
+    if (edge === acc.head.label) {
+      process.exit(
+        internalError(`emit: a step of \`${acc.sig.name}\` loops back from its own header (closeAccumulation)`)
+      )
     }
-    acc.head.instructions.push(`br i1 %rec.cold, label %${call.label}, label %${rest.label}`)
-    renameEdges(fn, acc.head.label, rest.label)
-    placeAfter(fn, acc.head, rest)
   }
+  acc.head.instructions.push(`br i1 %rec.cold, label %${call.label}, label %${rest.label}`)
+  renameEdges(fn, acc.head.label, rest.label)
+  placeAfter(fn, acc.head, rest)
   fn.placeBlock(call)
+  // The sum before the cold step's `X`, S_(i-1): what the header's sum, which
+  // took `X` in with a wrap, was before it did.
+  fn.emit(`%rec.prev = sub ${width} %rec.sum, %rec.last`)
   const answer = fn.emitValue(`call ${width} @${acc.sig.name}(${operands.join(", ")})`)
   const total = checkedAdd(emitter, acc, "%rec.prev", checkedAdd(emitter, acc, "%rec.last", answer))
   releaseScope(emitter)
@@ -329,58 +336,6 @@ const headPhi = (
 }
 
 /**
- * Fold `%rec.cold` into the conditional branch that ends the header's own
- * code, when that code only computes (no call but an overflow intrinsic, no
- * store), so the hot loop takes no branch of its own; answer whether it did.
- * The header then leaves through `rec.exit` when the test fails or the
- * condition holds, and `rec.exit` sorts the two out.
- */
-const foldColdTest = (fn: IRFunction, head: IRBlock, body: string[], call: IRBlock): boolean => {
-  const n = body.length
-  if (n === 0) {
-    return false
-  }
-  const last = body[n - 1]
-  const prefix = "br i1 "
-  const sep = ", label %"
-  const thenAt = last.indexOf(sep)
-  if (!last.startsWith(prefix) || thenAt < 0) {
-    return false
-  }
-  const rest = last.substring(thenAt + sep.length)
-  const elseAt = rest.indexOf(sep)
-  if (elseAt < 0) {
-    return false
-  }
-  const flag = last.substring(prefix.length, thenAt)
-  const whenTrue = rest.substring(0, elseAt)
-  const whenFalse = untilComma(rest.substring(elseAt + sep.length))
-  if (whenTrue === whenFalse) {
-    return false
-  }
-  for (let k = 0; k < n - 1 && k < body.length; k++) {
-    if (!onlyComputes(body[k])) {
-      return false
-    }
-  }
-  const exit = fn.newBlock("rec.exit")
-  for (let k = 0; k < n - 1 && k < body.length; k++) {
-    head.instructions.push(body[k])
-  }
-  head.instructions.push(`%rec.leave = or i1 ${flag}, %rec.cold`)
-  head.instructions.push(`br i1 %rec.leave, label %${exit.label}, label %${whenFalse}`)
-  exit.instructions.push(`br i1 %rec.cold, label %${call.label}, label %${whenTrue}`)
-  for (const block of fn.blocks) {
-    if (block.label === whenTrue) {
-      renamePhiEdges(block, head.label, exit.label)
-    }
-  }
-  renameOverflowEdges(fn, head.label, exit.label)
-  fn.placeBlock(exit)
-  return true
-}
-
-/**
  * Put `block` right after `anchor` in `fn`: the code moved into it numbered
  * its unnamed values before every block that follows, and LLVM reads them in
  * the order they are written.
@@ -394,32 +349,6 @@ const placeAfter = (fn: IRFunction, anchor: IRBlock, block: IRBlock): void => {
     }
   }
   fn.blocks = placed
-}
-
-/** `text` up to its first comma: a label without the metadata a branch may carry. */
-const untilComma = (text: string): string => {
-  const comma = text.indexOf(",")
-  return comma < 0 ? text : text.substring(0, comma)
-}
-
-/**
- * Whether instruction `line` has no effect but its value: no call or invoke
- * other than an overflow intrinsic, no store, nothing volatile or atomic.
- */
-const onlyComputes = (line: string): boolean => {
-  if (line.indexOf("invoke ") >= 0) {
-    return false
-  }
-  if (line.indexOf("call ") >= 0) {
-    return line.indexOf(".with.overflow.") >= 0 && line.indexOf("@llvm.") >= 0
-  }
-  return (
-    line.indexOf("store ") < 0 &&
-    line.indexOf("volatile") < 0 &&
-    line.indexOf("atomic") < 0 &&
-    line.indexOf("fence") < 0 &&
-    line.indexOf("cmpxchg") < 0
-  )
 }
 
 /** Point every `phi` edge from `from` at `to` instead, in every block but the header and in the overflow blocks still to be written. */
@@ -517,12 +446,25 @@ const emitStep = (emitter: Emitter, acc: RecursionLoop, step: Node): void => {
   if (callFirst) {
     x = emitter.emitExpression(other)
   }
+  // Take `X` from the headroom: the borrow is the cold test ("Why the result
+  // and the panic are the recursion's" above).
+  const w = acc.width
+  const usub = `llvm.usub.with.overflow.${w}`
+  emitter.declare(`declare { ${w}, i1 } @${usub}(${w}, ${w})`)
+  const pair = fn.emitValue(`call { ${w}, i1 } @${usub}(${w} %rec.room, ${w} ${x})`)
+  const left = fn.emitValue(`extractvalue { ${w}, i1 } ${pair}, 0`)
+  const borrow = fn.emitValue(`extractvalue { ${w}, i1 } ${pair}, 1`)
   releaseScope(emitter)
   acc.edges.push(fn.currentBlock().label)
   acc.args.push(args)
   acc.addends.push(x)
+  acc.lefts.push(left)
+  acc.borrows.push(borrow)
   fn.emit(`br label %${acc.head.label}`)
 }
+
+/** The largest value of the loop's width, `i32` or `i64`: the headroom of an empty sum. */
+const maxOf = (width: string): string => (width === "i64" ? "9223372036854775807" : "2147483647")
 
 /** `a + b` at the loop's width, panicking with `OVERFLOW_ADD` as the checked `+` does: never `nsw`, whatever the step's proofs say. */
 const checkedAdd = (emitter: Emitter, acc: RecursionLoop, a: string, b: string): string =>
