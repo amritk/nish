@@ -1,1 +1,1 @@
-this arrow captures `n`: only an arrow written in the body of a function that is neither generic nor `async` carries what it captures; at module level, in a generic function or as an `async` arrow, a function reference names a top-level function and carries no environment
+this arrow captures `n`: only an arrow written in the body of a function that is not generic and not a method of a generic class carries what it captures; at module level, in a generic function or method, or as an `async` arrow, a function reference names a top-level function and carries no environment

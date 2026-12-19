@@ -348,8 +348,10 @@ The copy decides the rules:
 - **Two such references cannot be compared** with `===` (`NL2887`): one arrow
   with different captures is a different function each time. Compare each
   with `null`, or compare the values the arrows read.
-- In a **generic** function, as an **`async`** arrow or at module level an
-  arrow still may not read the code around it (`NL2731`).
+- In a **generic** function, in a **method of a generic class**, as an
+  **`async`** arrow or at module level an arrow still may not read the code
+  around it (`NL2731`). An arrow in the body of an `async` function is a
+  closure, and a generic function may still be handed one and call it.
 - It is still a reference: it cannot be printed, used as a `Map` key, sent
   on a `Channel`, or handed to C or to the host.
 - It cannot be a task's argument (`NL2893`): `spawn` checks what a task may

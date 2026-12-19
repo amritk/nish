@@ -3998,7 +3998,7 @@ export class Compilation {
           continue
         }
         const messages: string[] = []
-        messages.push(taskArgumentMessage(this.table, call.sig))
+        messages.push(taskArgumentMessage(program, this.table, call.sig))
         messages.push(taskMutexMessageFor(this.table, program, call.sig, call.node))
         // A task with no destination answers nothing; one with a destination answers a scalar.
         messages.push(

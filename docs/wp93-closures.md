@@ -372,9 +372,21 @@ compares against that compiler instead.
 
 An arrow in a value position that reads only `const` locals and parameters of
 the function it is written in is a *closure*: a reference whose value carries
-the values it read next to its tag. NL2731 now refuses only what S4 leaves
-out: a `let`, `this`, a nested arrow's capture, and a capture wider than one
-8-byte slot.
+the values it read next to its tag. NL2731 now refuses only an arrow with
+nowhere to keep its captures: at module level, in a generic function or a
+method of a generic class (`reject_closure_generic_method`), and an arrow that
+is itself `async`. An arrow in an `async` function's body is a closure
+(`tests/cases/closure_async_body`). What a closure may not capture has its own
+codes: a `let` (NL2889), a write to a capture (NL2890), `this` (NL2891), more
+than four captures (NL2886), a capture no 8-byte slot holds (NL2888), and a
+scope, lock, guard or channel (NL2892).
+
+The plan's todo refused handing a closure to a generic function's parameter.
+S4 drops that refusal: a generic callee is instantiated for the reference
+type it is handed, and its call goes through that type's dispatcher, which
+passes the slots like any other call (`tests/cases/closure_generic_callee`).
+Only an arrow written in a generic body is refused, since that body has no
+one set of capture types.
 
 ### The layout
 
@@ -405,6 +417,7 @@ whose reader cannot follow them refuses a closure type:
 | a C ABI signature | NL2881 | `tests/link/closure_reject_c_abi` |
 | reachable by a wasm32 host | NL2733 | `tests/link/closure_reject_host` |
 | a `spawn` task's argument | NL2893 | `tests/link/closure_reject_spawn` |
+| reached from a task's argument through a field, an element or a `Map` value | NL2893 | `tests/link/closure_reject_spawn_field` |
 
 ### Lifetimes
 

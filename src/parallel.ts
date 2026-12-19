@@ -2897,15 +2897,25 @@ const voidTaskRemedy = (program: CheckedProgram, element: string, node: Node): s
 
 /**
  * The argument of a task is a `Result` the ABI passes as its parts, or a
- * closure (WP93 S4), whose captures the sharing rules below do not follow.
+ * closure (WP93 S4), whose captures the sharing rules below do not follow,
+ * nor may it reach one through a field, an element or a `Map` value.
  */
-export const taskArgumentMessage = (table: TypeTable, sig: FunctionSig): string => {
+export const taskArgumentMessage = (program: CheckedProgram, table: TypeTable, sig: FunctionSig): string => {
   const arg = taskArgTypeOf(sig)
   if (arg >= 0 && table.fnRefWidth(arg) > 0) {
     return (
       `The argument of \`spawn\` is \`${table.typeName(arg)}\`, which an arrow that captures values is stored as: ` +
       "a task is handed its argument to read on another thread, and the rules that decide what a task may share " +
       "do not follow a closure's captures; hand the task the captured values, or an object that holds them"
+    )
+  }
+  const path = arg >= 0 ? closurePath(table, program, arg, "argument", new StringSet()) : ""
+  if (path.length > 0) {
+    return (
+      `The argument of \`spawn\` holds \`${path}\`, which an arrow that captures values is stored as: ` +
+      "a task is handed its argument to read on another thread, and the rules that decide what a task may share " +
+      "and write do not follow a closure's captures; hand the task the captured values, or an object that holds " +
+      "them and no closure"
     )
   }
   if (arg < 0 || !table.resultByValue(arg)) {
@@ -2915,6 +2925,40 @@ export const taskArgumentMessage = (table: TypeTable, sig: FunctionSig): string 
     `The argument of \`spawn\` is \`${table.typeName(arg)}\`, which a task cannot be handed: ` +
     "a `Result` is passed as its parts rather than as one value, so hand the task the value it holds"
   )
+}
+
+/**
+ * The path from a value of `type`, named `root`, to a slot of a function type
+ * some closure is stored as (WP93 S4), through fields, elements (a `Map`'s
+ * values among them) and a `Result`'s arms, or "" when there is none. `seen`
+ * keeps a recursive class from being walked twice.
+ */
+const closurePath = (table: TypeTable, program: CheckedProgram, type: i32, root: string, seen: StringSet): string => {
+  if (table.fnRefWidth(type) > 0) {
+    return root
+  }
+  const kind = table.kindOf(type)
+  if (kind === K_NULLABLE) {
+    return closurePath(table, program, table.refOf(type), root, seen)
+  }
+  if (kind === K_ARRAY) {
+    return closurePath(table, program, table.refOf(type), `${root}[i]`, seen)
+  }
+  if (kind === K_RESULT) {
+    const ok = closurePath(table, program, table.okOf(type), `${root}.value`, seen)
+    return ok.length > 0 ? ok : closurePath(table, program, table.errOf(type), `${root}.error`, seen)
+  }
+  const info = classLayoutOf(program, table, type)
+  if (info === null || !seen.add(info.name)) {
+    return ""
+  }
+  for (const field of info.fields) {
+    const path = closurePath(table, program, field.type, `${root}.${field.name}`, seen)
+    if (path.length > 0) {
+      return path
+    }
+  }
+  return ""
 }
 
 /** Whether `program` loaded `nish/threads`, without which there is no scope to check. */

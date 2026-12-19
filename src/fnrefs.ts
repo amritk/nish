@@ -58,12 +58,13 @@ export const zeroFilledReferenceMessage = (spelled: string): string =>
 
 /**
  * The refusal for an arrow in a value position that reads a name around it
- * where no closure can carry it: at module level, in a generic body or `async`.
+ * where no closure can carry it: at module level, in a generic function or a method of a
+ * generic class, or as an `async` arrow.
  */
 const capturingArrowMessage = (name: string): string =>
-  `this arrow captures \`${name}\`: only an arrow written in the body of a function that is neither generic nor ` +
-  "`async` carries what it captures; at module level, in a generic function or as an `async` arrow, a function " +
-  "reference names a top-level function and carries no environment"
+  `this arrow captures \`${name}\`: only an arrow written in the body of a function that is not generic and not a ` +
+  "method of a generic class carries what it captures; at module level, in a generic function or method, or as an " +
+  "`async` arrow, a function reference names a top-level function and carries no environment"
 
 /** The refusal for a method named as a value. */
 export const methodReferenceMessage = (shown: string): string =>
@@ -127,8 +128,9 @@ export const checkValueArrow = (ctx: CheckContext, arrow: Node, scope: Scope, wa
   const captured = firstCapture(arrow, own, scope)
   const current = ctx.current
   // WP93 S4: an arrow written in a plain function's body may capture, and is
-  // stored as a closure; one at module level, in a generic body or `async`
-  // still names a top-level function and carries nothing.
+  // stored as a closure (an arrow in an `async` function too); one at module
+  // level, in a generic function or method, or itself `async` still names a
+  // top-level function and carries nothing.
   if (
     captured !== "" &&
     (current === null || current.instance !== null || (arrow.flags & FLAG_ASYNC) !== 0)
@@ -258,16 +260,19 @@ const closureFits = (ctx: CheckContext, arrow: Node, fn: FunctionSig): boolean =
   }
   const first = fn.writtenArity()
   let k = 0
-  while (k < fn.captures.length) {
-    const type = fn.paramTypes[first + k]
-    if (ctx.table.isFnRef(ctx.table.stripNull(type)) || !closureSlotFits(ctx.table.llvmType(type))) {
-      refuseOnce(ctx, arrow, closureSlotMessage(fn.paramNames[first + k], ctx.table.typeName(type)))
-      return false
-    }
+  while (k < fn.captures.length && slotHolds(ctx, fn.paramTypes[first + k])) {
     k = k + 1
+  }
+  if (k < fn.captures.length) {
+    refuseOnce(ctx, arrow, closureSlotMessage(fn.paramNames[first + k], ctx.table.typeName(fn.paramTypes[first + k])))
+    return false
   }
   return true
 }
+
+/** Whether one closure slot holds a capture of `type`: not a function reference, and no wider than 8 bytes. */
+const slotHolds = (ctx: CheckContext, type: i32): boolean =>
+  !ctx.table.isFnRef(ctx.table.stripNull(type)) && closureSlotFits(ctx.table.llvmType(type))
 
 /**
  * `name` in a value position, where it names a top-level function: the

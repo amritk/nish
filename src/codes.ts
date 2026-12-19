@@ -145,7 +145,7 @@ const diagnosticRules = (): string[] => [
   "NL2563",
   "` is a `Secret`, and a `Secret` is not copied: two names for one key would leave one of them to be wiped by nobody. Pass it to a function, return it, `wipe` it, or move a local the function made into another (`const j = k`), after which `k` is not read",
   "NL2444",
-  "`: only an arrow written in the body of a function that is neither generic nor `async` carries what it captures; at module level, in a generic function or as an `async` arrow, a function reference names a top-level function and carries no environment",
+  "`: only an arrow written in the body of a function that is not generic and not a method of a generic class carries what it captures; at module level, in a generic function or method, or as an `async` arrow, a function reference names a top-level function and carries no environment",
   "NL2731",
   "` through a guard, which stores only a number, a `boolean`, an enum or a `string`, which the store copies, into a field or an element that already exists: anything else is a pointer, which may point into a task's arena, freed when the task is joined",
   "NL2468",

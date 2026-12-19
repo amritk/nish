@@ -208,7 +208,7 @@ rejects. This table is the highest-value part of the page.
 | `undefined` | forbidden, except `x === undefined` on a `Map.get` result | `null`, with a `T \| null` type |
 | `let total = 0` at the top level | `` Top-level `let` is not supported `` | a module `const`, or a local |
 | `for (const k in o)` | `` `for...in` is forbidden `` | `for (const x of xs)` over an array, or `for (const k of m.keys())` over a `Map` |
-| a closure in a generic or `async` function, or at module level: `const cb = (n: T) => k` | `` this arrow captures `k`: only an arrow written in the body of a function that is neither generic nor `async` carries what it captures; … `` | pass `k` as an argument, or pass the arrow straight to a [function parameter](#function-parameters), where it may read `k`. In any other function's body an arrow that reads `const` locals or parameters is a closure: it may be stored and returned, carries up to four captures, and is never compared with `===` |
+| a capturing arrow in a generic function, in a method of a generic class, written `async`, or at module level: `const cb = (n: T) => k` | `` this arrow captures `k`: only an arrow written in the body of a function that is not generic and not a method of a generic class carries what it captures; … `` | pass `k` as an argument, or pass the arrow straight to a [function parameter](#function-parameters), where it may read `k`. In any other function's body an arrow that reads `const` locals or parameters is a closure: it may be stored and returned, carries up to four captures, and is never compared with `===` |
 | `type Pair<T> = [T, T]` (a generic alias of anything but a function type) | `Generic type parameters are forbidden on a type alias` | a generic **function**, **class**, **interface** and **method** all work — see below; an alias renames a type that already exists, so it has nothing to specialise. `type Derive<C, T> = (ctx: C) => T` is allowed: a generic function can take and store a `Derive<C, T>` reference |
 | `constructor<T>(x: T)` | a syntax error: `a constructor cannot have type parameters` | put the parameter on the class (`class Box<T>`), or on a method |
 | `h.get<i32>(7)` (type argument at a method call) | `Type arguments are not written at a call site in Nish` | `h.get(7)` — a generic method infers like a generic function |
@@ -1185,10 +1185,11 @@ export const main = (): i32 => {
 };
 ```
 
-- **Only a top-level function, or an arrow with no captures.** An arrow
-  inside a function that reads nothing of it is lifted to a top-level
-  function and is a reference; one that captures is refused (NL2731), and so
-  is `===` or `indexOf` where both sides may hold one arrow (NL2875), since
+- **A top-level function, an arrow, or a closure.** An arrow inside a
+  function that reads nothing of it is lifted to a top-level function and is
+  a reference; one that reads `const` locals or parameters is a closure that
+  carries them, except where the table above refuses it (NL2731). `===` or
+  `indexOf` where both sides may hold one arrow is refused (NL2875), since
   JavaScript makes a new function each time an arrow runs. So are a
   generic (NL2725), `async` (NL2727), `declare` (NL2728) or rest-parameter
   (NL2729) function, one with a function parameter (NL2726), and a method
