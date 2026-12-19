@@ -490,6 +490,7 @@
  */
 import { JsonWriter } from "nish/json"
 import {
+  JSON_DEFAULT_MAX_NUMBER_BYTES,
   JSON_TOK_ARRAY_BEGIN,
   JSON_TOK_ARRAY_END,
   JSON_TOK_END,
@@ -604,6 +605,18 @@ export const JSON_DECODE_REF_CYCLE: i32 = -43
  * longer than that included.
  */
 export const JSON_DECODE_REF_DEPTH: i32 = -44
+
+/** A repair that read the value as another JSON type of the same meaning: `"42"` as `42`, `1` as `true`. */
+export const JSON_REPAIR_CONVERTED: i32 = 1
+/** A repair that gave the field its class default, because its value could not be read or was missing. */
+export const JSON_REPAIR_DEFAULTED: i32 = 2
+/** A repair that dropped a repeated key's value and kept the first. */
+export const JSON_REPAIR_DROPPED: i32 = 3
+/**
+ * The most repairs a decoder's log ever holds, whatever `maxRepairs` says,
+ * so the log's four slots a repair stay inside an `i32` index.
+ */
+export const JSON_REPAIR_LOG_CAP: i32 = 65536
 
 /** What a program running under Node is told, where the compiler would have written the code. */
 const JSON_TYPED_ERASED: string =
@@ -837,6 +850,129 @@ export class JsonRaw {
   }
 }
 
+/** `jsonNumericShape`'s answer for bytes that are not one JSON number. */
+const JSON_NUMERIC_NONE: i32 = 0
+/** `jsonNumericShape`'s answer for a number with no fraction or exponent whose magnitude fits a `u64`. */
+const JSON_NUMERIC_DIGITS: i32 = 1
+/** `jsonNumericShape`'s answer for any other JSON number. */
+const JSON_NUMERIC_OTHER: i32 = 2
+
+/**
+ * Whether `b` is an ASCII digit.
+ *
+ * @param b The byte.
+ * @returns Whether it is `0` to `9`.
+ */
+const jsonIsDigit = (b: u8): boolean => b >= 48 && b <= 57
+
+/**
+ * Whether `src[from, from + len)` is exactly one JSON number, by RFC 8259's
+ * grammar, and how `coerce` reads it. It stands on no tokenizer: a second
+ * tokenizer on the decode path would store the input into memory the decoder
+ * owns, and `parallelFrom` could then no longer prove a decode keeps to its
+ * own memory. One pass, one state a byte: 0 before the number, 1 after its
+ * `-`, 2 after a leading `0`, 3 in the integer's digits, 4 after `.`, 5 in
+ * the fraction, 6 after `e`, 7 after the exponent's sign, 8 in its digits.
+ *
+ * @param src The bytes.
+ * @param from Where the number starts.
+ * @param len How many bytes it must take, at most `JSON_DEFAULT_MAX_NUMBER_BYTES`.
+ * @returns `JSON_NUMERIC_DIGITS`, `JSON_NUMERIC_OTHER`, or `JSON_NUMERIC_NONE`.
+ */
+const jsonNumericShape = (src: u8[], from: i32, len: i32): i32 => {
+  if (from < 0 || len < 1 || len > JSON_DEFAULT_MAX_NUMBER_BYTES || from > toI32(src.length) - len) {
+    return JSON_NUMERIC_NONE
+  }
+  const ten: u64 = toU64(10)
+  const most: u64 = ~toU64(0)
+  let state: i32 = 0
+  let fits: boolean = true
+  let v: u64 = toU64(0)
+  let read: i32 = 0
+  for (let i: i32 = from; i >= 0 && i < from + len && i < toI32(src.length); i += 1) {
+    const b: u8 = src[i]
+    const digit: boolean = jsonIsDigit(b)
+    read += 1
+    if (state === 0 && b === 45) {
+      state = 1
+    } else if ((state === 0 || state === 1) && b === 48) {
+      state = 2
+    } else if ((state === 0 || state === 1 || state === 3) && digit) {
+      const d: u64 = toU64(b - 48)
+      // Summed below 2^64: past it the magnitude is not a `u64`, and the
+      // number is read as an `f64` instead.
+      if (fits && v <= (most - d) / ten) {
+        v = v * ten + d
+      } else {
+        fits = false
+      }
+      state = 3
+    } else if ((state === 2 || state === 3) && b === 46) {
+      state = 4
+    } else if ((state === 4 || state === 5) && digit) {
+      state = 5
+    } else if ((state === 2 || state === 3 || state === 5) && (b === 101 || b === 69)) {
+      state = 6
+    } else if (state === 6 && (b === 43 || b === 45)) {
+      state = 7
+    } else if ((state === 6 || state === 7 || state === 8) && digit) {
+      state = 8
+    } else {
+      return JSON_NUMERIC_NONE
+    }
+  }
+  if (read !== len) {
+    return JSON_NUMERIC_NONE
+  }
+  if (state === 2 || state === 3) {
+    return fits ? JSON_NUMERIC_DIGITS : JSON_NUMERIC_OTHER
+  }
+  return state === 5 || state === 8 ? JSON_NUMERIC_OTHER : JSON_NUMERIC_NONE
+}
+
+/**
+ * The magnitude of a number `jsonNumericShape` called `JSON_NUMERIC_DIGITS`:
+ * its digits after any `-`, which that shape says fit a `u64`.
+ *
+ * @param src The bytes.
+ * @param from Where the number starts.
+ * @param len How many bytes it takes.
+ * @returns The magnitude.
+ */
+const jsonNumericDigits = (src: u8[], from: i32, len: i32): u64 => {
+  const ten: u64 = toU64(10)
+  const most: u64 = ~toU64(0)
+  let v: u64 = toU64(0)
+  for (let i: i32 = from; i >= 0 && i < from + len && i < toI32(src.length); i += 1) {
+    const b: u8 = src[i]
+    if (jsonIsDigit(b)) {
+      const d: u64 = toU64(b - 48)
+      if (v > (most - d) / ten) {
+        return most
+      }
+      v = v * ten + d
+    }
+  }
+  return v
+}
+
+/**
+ * The value of a JSON number `jsonNumericShape` accepted, through
+ * `parseFloat`, which is `strtod` and correctly rounded. The function
+ * answers a number, so its arena scope releases the string it copies.
+ *
+ * @param src The bytes.
+ * @param from Where the number starts.
+ * @param len How many bytes it takes.
+ * @returns The nearest `f64`.
+ */
+const jsonNumericF64 = (src: u8[], from: i32, len: i32): f64 => {
+  if (from < 0 || len < 0 || from > toI32(src.length) - len) {
+    return 0
+  }
+  return parseFloat(String.fromBytes(src, from, from + len))
+}
+
 /**
  * One decoding: a tokenizer over the input and the sticky error. Make one per
  * connection and `reset` it per request. Besides what it decodes, a
@@ -847,6 +983,8 @@ export class JsonRaw {
 export class JsonDecoder {
   /** The tokenizer over the input, under the caller's `JsonLimits`. */
   private tok: JsonTokenizer
+  /** The repair log, four `i32`s an entry: offset, code, keyword, action. */
+  private repairs: i32[] = []
   /** `JSON_DECODE_OK`, or the first `JSON_DECODE_*` or `JSON_TOK_ERR_*` code. */
   failed: i32 = 0
   /** The byte offset in the input of the token the error was found at; `-1` until one. */
@@ -867,12 +1005,36 @@ export class JsonDecoder {
    * ended, or a value `takeNull` found was not `null`.
    */
   private held: boolean = false
+  /** Whether the class being decoded gave `coerce: true`: the readers convert and the fields repair. */
+  private coerce: boolean = false
   /**
    * The `JSON_KEYWORD_*` constant of the `constraints` keyword a value broke;
    * it means something only while `failed` is `JSON_DECODE_CONSTRAINT`, and
-   * `reset` leaves it.
+   * `reset` leaves it. Under `coerce`, the keyword of the first constraint
+   * a value broke.
    */
   failedKeyword: i32 = 0
+  /**
+   * Under `coerce`, the code of the first problem the decoding repaired or
+   * stopped at, `JSON_DECODE_OK` when there was none; `errorAt` is its offset.
+   */
+  reason: i32 = 0
+  /**
+   * Under `coerce`, the `JSON_DECODE_*` or `JSON_TOK_ERR_*` code the decoding
+   * stopped reading at, `JSON_DECODE_OK` when it read the whole input; the
+   * field it interrupted and every later one took its default.
+   */
+  stopped: i32 = 0
+  /** Under `coerce`, how many repairs the decoding made, logged or not. */
+  repairCount: i32 = 0
+  /** The most repairs the log keeps, 16 unless set; later ones are only counted. */
+  maxRepairs: i32 = 16
+  /** How many entries of `repairs` this decoding wrote. */
+  private logged: i32 = 0
+  /** The offset of the first repair, which `errorAt` keeps under `coerce`. */
+  private firstAt: i32 = -1
+  /** The constraint keyword the latest `constraintFailed` named. */
+  private lastKeyword: i32 = 0
 
   /**
    * A decoder over `src[off, off + len)`, with no error and no map key taken.
@@ -901,6 +1063,11 @@ export class JsonDecoder {
     this.errorAt = -1
     this.held = false
     this.mapKeys = 0
+    this.coerce = false
+    this.reason = JSON_DECODE_OK
+    this.stopped = JSON_DECODE_OK
+    this.repairCount = 0
+    this.logged = 0
   }
 
   /**
@@ -939,9 +1106,409 @@ export class JsonDecoder {
    */
   constraintFailed(keyword: i32, at: i32): void {
     if (this.failed === JSON_DECODE_OK) {
-      this.failedKeyword = keyword
+      this.lastKeyword = keyword
+      if (this.reason === JSON_DECODE_OK) {
+        this.failedKeyword = keyword
+      }
       this.fail(JSON_DECODE_CONSTRAINT, at)
     }
+  }
+
+  /**
+   * Records a problem `coerce` repaired: the first one becomes `reason` and
+   * `errorAt`, and each is counted and, while the log has room, logged.
+   *
+   * @param code The `JSON_DECODE_*` code strict decoding fails with.
+   * @param at The byte offset of the value, or of the `}` for a missing key.
+   * @param keyword The `JSON_KEYWORD_*` constant for a constraint, otherwise 0.
+   * @param action A `JSON_REPAIR_*` constant.
+   */
+  private repair(code: i32, at: i32, keyword: i32, action: i32): void {
+    if (this.reason === JSON_DECODE_OK) {
+      this.reason = code
+      this.firstAt = at
+    }
+    this.errorAt = this.firstAt
+    const n: i32 = this.logged
+    if (n < this.maxRepairs && n < JSON_REPAIR_LOG_CAP) {
+      this.logPut(n * 4, at)
+      this.logPut(n * 4 + 1, code)
+      this.logPut(n * 4 + 2, keyword)
+      this.logPut(n * 4 + 3, action)
+      this.logged = n + 1
+    }
+    if (this.repairCount < 2147483647) {
+      this.repairCount += 1
+    }
+  }
+
+  /**
+   * Stores `v` at slot `i` of the log, growing it by one when `i` is its end.
+   *
+   * @param i The slot.
+   * @param v The value.
+   */
+  private logPut(i: i32, v: i32): void {
+    const log: i32[] = this.repairs
+    if (i >= 0 && i < toI32(log.length)) {
+      log[i] = v
+    } else {
+      log.push(v)
+    }
+  }
+
+  /**
+   * One field of log entry `i`, or `none` past the entries this decoding logged.
+   *
+   * @param i The entry.
+   * @param field Which of its four `i32`s.
+   * @param none The answer past the log.
+   * @returns The field, or `none`.
+   */
+  private logGet(i: i32, field: i32, none: i32): i32 {
+    if (i >= 0 && i < this.logged && i < JSON_REPAIR_LOG_CAP) {
+      const j: i32 = i * 4 + field
+      const log: i32[] = this.repairs
+      if (j >= 0 && j < toI32(log.length)) {
+        return log[j]
+      }
+    }
+    return none
+  }
+
+  /**
+   * The byte offset of logged repair `i`: the value's first byte, or the
+   * `}` of the object that left out a key.
+   *
+   * @param i The entry, from 0 below `min(repairCount, maxRepairs)`.
+   * @returns The offset; `-1` past the log.
+   */
+  repairAt(i: i32): i32 {
+    return this.logGet(i, 0, -1)
+  }
+
+  /**
+   * The code strict decoding fails with for logged repair `i`.
+   *
+   * @param i The entry, from 0 below `min(repairCount, maxRepairs)`.
+   * @returns A `JSON_DECODE_*` code; `JSON_DECODE_OK` past the log.
+   */
+  repairCode(i: i32): i32 {
+    return this.logGet(i, 1, JSON_DECODE_OK)
+  }
+
+  /**
+   * The constraint keyword of logged repair `i`.
+   *
+   * @param i The entry, from 0 below `min(repairCount, maxRepairs)`.
+   * @returns A `JSON_KEYWORD_*` constant for a constraint, otherwise 0.
+   */
+  repairKeyword(i: i32): i32 {
+    return this.logGet(i, 2, 0)
+  }
+
+  /**
+   * What logged repair `i` did.
+   *
+   * @param i The entry, from 0 below `min(repairCount, maxRepairs)`.
+   * @returns A `JSON_REPAIR_*` constant; 0 past the log.
+   */
+  repairAction(i: i32): i32 {
+    return this.logGet(i, 3, 0)
+  }
+
+  /**
+   * The current string token's raw contents, between the quotes, read as one
+   * JSON number: no blank, escape or sign of anything else.
+   *
+   * @returns A `JSON_NUMERIC_*` shape; `JSON_NUMERIC_NONE` when the contents are not one number.
+   */
+  private stringShape(): i32 {
+    const tok: JsonTokenizer = this.tok
+    if (tok.kind !== JSON_TOK_STRING) {
+      return JSON_NUMERIC_NONE
+    }
+    return jsonNumericShape(tok.src, tok.tokStart + 1, tok.tokEnd - tok.tokStart - 2)
+  }
+
+  /**
+   * The value of the number the current string token holds; call it where
+   * `stringShape` was not `JSON_NUMERIC_NONE`.
+   *
+   * @returns The nearest `f64`.
+   */
+  private stringF64(): f64 {
+    const tok: JsonTokenizer = this.tok
+    return jsonNumericF64(tok.src, tok.tokStart + 1, tok.tokEnd - tok.tokStart - 2)
+  }
+
+  /**
+   * `coerce`'s integer read, for a value `integer` refused: an integral
+   * number however it is written, or a string that is one; the value must
+   * fit 2^53 when it is not spelt as an integer, so nothing is rounded.
+   *
+   * @param lo The least value accepted when `bounded`.
+   * @param hi The greatest value accepted when `bounded`.
+   * @param bounded Whether `lo` and `hi` apply.
+   * @returns The value, logged as converted; `0` with the strict error otherwise.
+   */
+  private coerceInteger(lo: i64, hi: i64, bounded: boolean): i64 {
+    const tok: JsonTokenizer = this.tok
+    const at: i32 = tok.tokStart
+    let code: i32 = JSON_DECODE_RANGE
+    let v: i64 = toI64(0)
+    let f: f64 = 0
+    let exact: boolean = false
+    if (tok.kind === JSON_TOK_STRING) {
+      const shape: i32 = this.stringShape()
+      if (shape === JSON_NUMERIC_NONE) {
+        this.fail(JSON_DECODE_TYPE, at)
+        return toI64(0)
+      }
+      code = JSON_DECODE_TYPE
+      if (shape === JSON_NUMERIC_DIGITS) {
+        const u: u64 = jsonNumericDigits(tok.src, at + 1, tok.tokEnd - at - 2)
+        const negative: boolean = tok.src[at + 1] === 45
+        // Summed against the bound for its sign, 2^63 for a negative number
+        // and 2^63 - 1 for a positive one, as the tokenizer's own scan is.
+        const one: u64 = toU64(1)
+        const top: u64 = one << toU64(63)
+        if (u > (negative ? top : top - one)) {
+          this.fail(JSON_DECODE_RANGE, at)
+          return toI64(0)
+        }
+        // `~(u - 1)` is `-u` for `u` at least 1, 2^63 included.
+        v = !negative ? toI64(u) : u === toU64(0) ? toI64(0) : ~toI64(u - one)
+        exact = true
+      } else {
+        f = this.stringF64()
+      }
+    } else if (tok.isInteger()) {
+      v = tok.numberI64()
+      exact = true
+    } else if (tok.isIntegral()) {
+      f = tok.numberF64()
+    } else {
+      this.fail(JSON_DECODE_RANGE, at)
+      return toI64(0)
+    }
+    if (!exact) {
+      // Past 2^53 an `f64` no longer tells one integer from the next, so
+      // the value is refused rather than rounded; inside it, a fraction is.
+      if (!(f >= -9007199254740992 && f <= 9007199254740992) || toF64(toI64(f)) !== f) {
+        this.fail(JSON_DECODE_RANGE, at)
+        return toI64(0)
+      }
+      v = toI64(f)
+    }
+    if (bounded && (v < lo || v > hi)) {
+      this.fail(JSON_DECODE_RANGE, at)
+      return toI64(0)
+    }
+    this.repair(code, at, 0, JSON_REPAIR_CONVERTED)
+    return v
+  }
+
+  /**
+   * `coerce`'s `u64` read, for a value `u64` refused: as `coerceInteger`,
+   * with no negative value but `-0`.
+   *
+   * @returns The value, logged as converted; `0` with the strict error otherwise.
+   */
+  private coerceU64(): u64 {
+    const tok: JsonTokenizer = this.tok
+    const at: i32 = tok.tokStart
+    let code: i32 = JSON_DECODE_RANGE
+    let f: f64 = 0
+    if (tok.kind === JSON_TOK_STRING) {
+      const shape: i32 = this.stringShape()
+      if (shape === JSON_NUMERIC_NONE) {
+        this.fail(JSON_DECODE_TYPE, at)
+        return toU64(0)
+      }
+      code = JSON_DECODE_TYPE
+      if (shape === JSON_NUMERIC_DIGITS) {
+        const u: u64 = jsonNumericDigits(tok.src, at + 1, tok.tokEnd - at - 2)
+        if (tok.src[at + 1] === 45 && u !== toU64(0)) {
+          this.fail(JSON_DECODE_RANGE, at)
+          return toU64(0)
+        }
+        this.repair(code, at, 0, JSON_REPAIR_CONVERTED)
+        return u
+      }
+      f = this.stringF64()
+    } else if (tok.isU64()) {
+      this.repair(code, at, 0, JSON_REPAIR_CONVERTED)
+      return tok.numberU64()
+    } else if (tok.isIntegral()) {
+      f = tok.numberF64()
+    } else {
+      this.fail(JSON_DECODE_RANGE, at)
+      return toU64(0)
+    }
+    if (!(f >= 0 && f <= 9007199254740992) || toF64(toU64(f)) !== f) {
+      this.fail(JSON_DECODE_RANGE, at)
+      return toU64(0)
+    }
+    this.repair(code, at, 0, JSON_REPAIR_CONVERTED)
+    return toU64(f)
+  }
+
+  /**
+   * `coerce`'s boolean read: `"true"` and `"false"`, and `0` or `1` however
+   * written, as a number or a string.
+   *
+   * @param k The current token's kind.
+   * @returns `1` or `0`, logged as converted; `-1` for anything else.
+   */
+  private coerceBoolean(k: i32): i32 {
+    const at: i32 = this.tok.tokStart
+    const t: JsonTokenizer = this.tok
+    let f: f64 = 0
+    if (k === JSON_TOK_STRING) {
+      if (t.keyEquals("true")) {
+        this.repair(JSON_DECODE_TYPE, at, 0, JSON_REPAIR_CONVERTED)
+        return 1
+      }
+      if (t.keyEquals("false")) {
+        this.repair(JSON_DECODE_TYPE, at, 0, JSON_REPAIR_CONVERTED)
+        return 0
+      }
+      if (this.stringShape() === JSON_NUMERIC_NONE) {
+        return -1
+      }
+      f = this.stringF64()
+    } else if (k !== JSON_TOK_NUMBER || !t.isIntegral()) {
+      return -1
+    } else {
+      f = t.numberF64()
+    }
+    if (f === 0 || f === 1) {
+      this.repair(JSON_DECODE_TYPE, at, 0, JSON_REPAIR_CONVERTED)
+      return f === 1 ? 1 : 0
+    }
+    return -1
+  }
+
+  /**
+   * The nesting depth before a field's value, for `coerceRecover`.
+   *
+   * @returns The tokenizer's depth.
+   *
+   * @internal Called by name by the decoder the compiler writes for a
+   *   `coerce` class, src/emit-json.ts.
+   */
+  coerceMark(): i32 {
+    return this.tok.depth
+  }
+
+  /**
+   * After a `coerce` field's read: whether it kept its value. A value-level
+   * problem is logged as defaulted, cleared, and the rest of the value is
+   * stepped over down to `mark`; a stop leaves `failed` set, and the field it
+   * interrupted and every later one take their defaults.
+   *
+   * @param mark What `coerceMark` answered before the read.
+   * @returns `true` when the read succeeded; `false` when the field takes its default.
+   *
+   * @internal Called by name by the decoder the compiler writes for a
+   *   `coerce` class, src/emit-json.ts.
+   */
+  coerceRecover(mark: i32): boolean {
+    const code: i32 = this.failed
+    if (code === JSON_DECODE_OK) {
+      return true
+    }
+    if (
+      code !== JSON_DECODE_TYPE &&
+      code !== JSON_DECODE_RANGE &&
+      code !== JSON_DECODE_CONSTRAINT &&
+      code !== JSON_DECODE_TAG
+    ) {
+      return false
+    }
+    const at: i32 = this.errorAt
+    this.failed = JSON_DECODE_OK
+    this.held = false
+    this.repair(code, at, code === JSON_DECODE_CONSTRAINT ? this.lastKeyword : 0, JSON_REPAIR_DEFAULTED)
+    const tok: JsonTokenizer = this.tok
+    while (tok.depth > mark) {
+      const k: i32 = tok.next()
+      if (k < 0) {
+        this.fail(k, tok.errorAt)
+        return false
+      }
+    }
+    return false
+  }
+
+  /**
+   * Under `coerce`, a key the object already gave: logged as dropped, and its
+   * value stepped over, so the first value stands.
+   *
+   * @internal Called by name by the decoder the compiler writes for a
+   *   `coerce` class, src/emit-json.ts.
+   */
+  coerceDuplicate(): void {
+    this.repair(JSON_DECODE_DUPLICATE, this.tok.tokStart, 0, JSON_REPAIR_DROPPED)
+    const k: i32 = this.take()
+    if (k >= 0) {
+      const last: i32 = this.tok.skipValue()
+      if (last < 0) {
+        this.fail(last, this.tok.errorAt)
+      }
+    }
+  }
+
+  /**
+   * Under `coerce`, a required key the object just closed left out: logged
+   * as defaulted at its `}`, unless reading stopped.
+   *
+   * @internal Called by name by the decoder the compiler writes for a
+   *   `coerce` class, src/emit-json.ts.
+   */
+  coerceMissing(): void {
+    if (this.failed === JSON_DECODE_OK) {
+      this.repair(JSON_DECODE_MISSING, this.tok.tokStart, 0, JSON_REPAIR_DEFAULTED)
+    }
+  }
+
+  /**
+   * Starts a `coerce` decoding: the readers convert from here on.
+   *
+   * @internal Called by name by the decoder the compiler writes for a
+   *   `coerce` class, src/emit-json.ts.
+   */
+  coerceBegin(): void {
+    this.coerce = true
+    this.reason = JSON_DECODE_OK
+    this.stopped = JSON_DECODE_OK
+    this.repairCount = 0
+    this.logged = 0
+  }
+
+  /**
+   * Ends a `coerce` decoding as `finish` does, then records any stop in
+   * `stopped` (and in `reason` when it was the first problem) and clears
+   * `failed`: a `coerce` decoding always answers `JSON_DECODE_OK`.
+   *
+   * @returns `JSON_DECODE_OK`.
+   *
+   * @internal Called by name by the decoder the compiler writes for a
+   *   `coerce` class, src/emit-json.ts.
+   */
+  coerceFinish(): i32 {
+    this.finish()
+    const stop: i32 = this.failed
+    this.stopped = stop
+    if (this.reason === JSON_DECODE_OK) {
+      this.reason = stop
+    } else {
+      this.errorAt = this.firstAt
+    }
+    this.failed = JSON_DECODE_OK
+    this.coerce = false
+    return this.failed
   }
 
   /**
@@ -1504,12 +2071,18 @@ export class JsonDecoder {
   private integer(lo: i64, hi: i64, bounded: boolean): i64 {
     const k: i32 = this.take()
     if (k !== JSON_TOK_NUMBER) {
+      if (k === JSON_TOK_STRING && this.coerce) {
+        return this.coerceInteger(lo, hi, bounded)
+      }
       if (k >= 0) {
         this.wrongType()
       }
       return toI64(0)
     }
     if (!this.tok.isInteger()) {
+      if (this.coerce) {
+        return this.coerceInteger(lo, hi, bounded)
+      }
       this.fail(JSON_DECODE_RANGE, this.tok.tokStart)
       return toI64(0)
     }
@@ -1570,12 +2143,18 @@ export class JsonDecoder {
   u64(): u64 {
     const k: i32 = this.take()
     if (k !== JSON_TOK_NUMBER) {
+      if (k === JSON_TOK_STRING && this.coerce) {
+        return this.coerceU64()
+      }
       if (k >= 0) {
         this.wrongType()
       }
       return toU64(0)
     }
     if (!this.tok.isU64()) {
+      if (this.coerce) {
+        return this.coerceU64()
+      }
       this.fail(JSON_DECODE_RANGE, this.tok.tokStart)
       return toU64(0)
     }
@@ -1611,17 +2190,22 @@ export class JsonDecoder {
    */
   number(n: JsonNumber): void {
     const k: i32 = this.take()
-    if (k !== JSON_TOK_NUMBER) {
-      if (k >= 0) {
-        this.wrongType()
-      }
-      return
-    }
     const tok: JsonTokenizer = this.tok
+    let start: i32 = tok.tokStart
+    let end: i32 = tok.tokEnd
+    if (k !== JSON_TOK_NUMBER) {
+      if (k !== JSON_TOK_STRING || !this.coerce || this.stringShape() === JSON_NUMERIC_NONE) {
+        if (k >= 0) {
+          this.wrongType()
+        }
+        return
+      }
+      this.repair(JSON_DECODE_TYPE, start, 0, JSON_REPAIR_CONVERTED)
+      start += 1
+      end -= 1
+    }
     const src: u8[] = tok.src
     const bytes: u8[] = n.bytes
-    const start: i32 = tok.tokStart
-    const end: i32 = tok.tokEnd
     let copied: i32 = 0
     for (let i: i32 = start; i >= 0 && i < end && i < toI32(src.length); i += 1) {
       // Read into a local first: a push ends what the guard proved about `i`.
@@ -1735,6 +2319,12 @@ export class JsonDecoder {
     if (k === JSON_TOK_NUMBER) {
       return this.tok.numberF64()
     }
+    if (k === JSON_TOK_STRING && this.coerce) {
+      if (this.stringShape() !== JSON_NUMERIC_NONE) {
+        this.repair(JSON_DECODE_TYPE, this.tok.tokStart, 0, JSON_REPAIR_CONVERTED)
+        return this.stringF64()
+      }
+    }
     if (k >= 0) {
       this.wrongType()
     }
@@ -1752,6 +2342,12 @@ export class JsonDecoder {
       return true
     }
     if (k !== JSON_TOK_FALSE && k >= 0) {
+      if (this.coerce) {
+        const b: i32 = this.coerceBoolean(k)
+        if (b >= 0) {
+          return b === 1
+        }
+      }
       this.wrongType()
     }
     return false
@@ -1767,6 +2363,10 @@ export class JsonDecoder {
   string(cur: string): string {
     const k: i32 = this.take()
     if (k !== JSON_TOK_STRING) {
+      if (this.coerce && (k === JSON_TOK_NUMBER || k === JSON_TOK_TRUE || k === JSON_TOK_FALSE)) {
+        this.repair(JSON_DECODE_TYPE, this.tok.tokStart, 0, JSON_REPAIR_CONVERTED)
+        return this.tokenText()
+      }
       if (k >= 0) {
         this.wrongType()
       }

@@ -1,0 +1,44 @@
+PASS  clean: decodes
+PASS  clean: no repair
+PASS  clean: no reason
+PASS  clean: no stop
+PASS  clean: errorAt is -1
+PASS  convert: decodes
+PASS  convert: a number in a string
+PASS  convert: a u64 in a string
+PASS  convert: a float in a string
+PASS  convert: "true"
+PASS  convert: a number read as a string keeps its text
+PASS  convert: array elements
+PASS  convert: in a nested class
+PASS  convert: nine repairs, one a value
+PASS  convert: the reason is the first
+PASS  convert: errorAt is the first's offset
+PASS  convert: each converted
+PASS  convert: no stop
+PASS  default: decodes
+PASS  default: a non-integral float defaults
+PASS  default: a 2 for a boolean defaults
+PASS  default: an object for a string defaults
+PASS  default: an array for a class defaults it
+PASS  default: a negative u64 defaults
+PASS  default: a missing nullable field is null
+PASS  default: reason is the first problem
+PASS  default: errorAt is its offset
+PASS  default: the log
+PASS  missing: decodes
+PASS  missing: reason
+PASS  missing: errorAt is the }
+PASS  stop: still OK
+PASS  stop: the field read before stands
+PASS  stop: the interrupted field defaults
+PASS  stop: stopped names the tokenizer's error
+PASS  stop: and is the reason
+PASS  cap: decodes
+PASS  cap: every repair counted, the three missing keys too
+PASS  cap: past the log answers -1
+PASS  strict: a string for an i32 is a type error
+PASS  strict: an unknown key is an error
+PASS  strict: after reset, the strict twin refuses
+PASS  strict: and logs nothing
+json_coerce: 43 passed, 0 failed, 0 skipped

@@ -1495,6 +1495,12 @@ export class StructInfo {
    */
   jsonConstraintsNode: Node | null
   /**
+   * WP61 S2. `coerce: true`: a decode into the class answers OK, each value
+   * it cannot read losslessly taking the field's default, and the decoder
+   * records what it repaired.
+   */
+  jsonCoerce: boolean
+  /**
    * WP53 §4a, WP89 S5a. A class that owns a native object is a handle class:
    * it declares a `CPtr` field or a `[Symbol.dispose]`, its owned fields are
    * the C resources it holds, its dispose closes each, and `src/handles.ts`
@@ -1568,6 +1574,7 @@ export class StructInfo {
     this.jsonRest = ""
     this.jsonRestNode = null
     this.jsonConstraintsNode = null
+    this.jsonCoerce = false
     this.jsonNumber = false
     this.jsonRaw = false
     this.atomic = false

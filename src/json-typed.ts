@@ -900,6 +900,74 @@ const jsonReadRest = (ctx: CheckContext, info: StructInfo, value: Node): void =>
   info.jsonRestNode = value
 }
 
+/** A `coerce` option misused: NL2901's words after the detail. */
+const jsonCoerceMisuse = (ctx: CheckContext, info: StructInfo, node: Node, detail: string): void => {
+  ctx.error(
+    node,
+    `\`${info.name}.${JSON_OPTIONS}\`'s \`coerce\` ${detail}: \`coerce: true\` makes a decode into the class answer OK, ` +
+      "a value it cannot read losslessly taking its field's default and an unknown key skipped, so the option is `true` or `false` and the class gives no `unknown`"
+  )
+}
+
+/**
+ * `coerce: true`: a decode into the class converts what it can losslessly
+ * and gives every other field its default, recording each repair; the class's
+ * fields' defaults are checked by `checkJsonCoerceDefaults`.
+ */
+const jsonReadCoerce = (ctx: CheckContext, info: StructInfo, value: Node): void => {
+  if (value.kind !== NodeKind.True && value.kind !== NodeKind.False) {
+    jsonCoerceMisuse(ctx, info, value, "is not `true` or `false`")
+    return
+  }
+  info.jsonCoerce = value.kind === NodeKind.True
+}
+
+/**
+ * Why `field` of a `coerce` class has no default a coerced decode can give it,
+ * or `""`: a `| null` field gets its literal initializer or `null`, an array
+ * no elements and a `Map` no keys; a scalar, `string` or enum field needs an
+ * initializer, a class field one that resets in place, and a union is `| null`.
+ */
+const jsonCoerceDefaultProblem = (ctx: CheckContext, info: StructInfo, field: FieldInfo): string => {
+  const f = jsonFieldOf(ctx.program, ctx.table, field)
+  if (f === null || f.nullable || f.kind === JSON_FIELD_TAG || f.map !== null) {
+    return ""
+  }
+  const init = field.initializer
+  const literal = init !== null && init.kind !== NodeKind.Array && init.kind !== NodeKind.New
+  if (f.kind === JSON_FIELD_SCALAR || f.kind === JSON_FIELD_ENUM) {
+    return literal ? "" : `\`${info.name}.${field.name}\` is a \`${ctx.table.typeName(field.type)}\` with no initializer`
+  }
+  if (f.kind === JSON_FIELD_UNION) {
+    return `\`${info.name}.${field.name}\` is a union that is not \`| null\``
+  }
+  const cls = f.cls
+  if (f.kind === JSON_FIELD_CLASS && cls !== null) {
+    const path: string[] = [info.name]
+    const problem = jsonResetProblem(ctx, cls, path)
+    return problem === "" ? "" : `\`${info.name}.${field.name}\`'s object cannot be reset in place: ${problem}`
+  }
+  return ""
+}
+
+/** Refuse a field of the `coerce` class `info` that has no default: NL2902's words after the detail. */
+const checkJsonCoerceDefaults = (ctx: CheckContext, info: StructInfo): void => {
+  for (const field of info.fields) {
+    if (ctx.errored || !jsonOnWire(info, field)) {
+      continue
+    }
+    const problem = jsonCoerceDefaultProblem(ctx, info, field)
+    if (problem !== "") {
+      ctx.error(
+        field.decl,
+        `\`${info.name}.${JSON_OPTIONS}\` gives \`coerce: true\`, and ${problem}: ` +
+          "a coerced decode gives a value it cannot read its field's default, so a scalar, `string` or enum field has an initializer, " +
+          "a class field's object resets in place, and a union field is `| null`"
+      )
+    }
+  }
+}
+
 /**
  * Refuse every `rest` this module's classes name whose field is not a
  * `Map<string, JsonRaw>`, and read each class's `constraints`. Options are
@@ -913,6 +981,9 @@ export const checkJsonRests = (ctx: CheckContext): void => {
       const errored = ctx.errored
       ctx.errored = false
       checkJsonDefaults(ctx, info)
+      if (info.jsonCoerce) {
+        checkJsonCoerceDefaults(ctx, info)
+      }
       const constraints = info.jsonConstraintsNode
       if (constraints !== null) {
         jsonReadConstraints(ctx, info, constraints)
@@ -1809,12 +1880,13 @@ export const checkJsonOptions = (ctx: CheckContext, info: StructInfo): void => {
       option !== "ref" &&
       option !== "rest" &&
       option !== "unknown" &&
-      option !== "constraints"
+      option !== "constraints" &&
+      option !== "coerce"
     ) {
       // The words after the option's name are NL2494's.
       ctx.error(
         prop,
-        `\`${info.name}.${JSON_OPTIONS}\` has no option \`${option}\`: typed JSON's options are \`rename\` and \`optional\`, and \`presence\`, \`tag\`, \`unwrap\`, \`ref\`, \`rest\`, \`unknown\` and \`constraints\``
+        `\`${info.name}.${JSON_OPTIONS}\` has no option \`${option}\`: typed JSON's options are \`rename\` and \`optional\`, and \`presence\`, \`tag\`, \`unwrap\`, \`ref\`, \`rest\`, \`unknown\`, \`constraints\` and \`coerce\``
       )
       return
     }
@@ -1837,6 +1909,8 @@ export const checkJsonOptions = (ctx: CheckContext, info: StructInfo): void => {
     } else if (option === "constraints") {
       // Read in `checkJsonRests`, once an imported field type resolves.
       info.jsonConstraintsNode = prop.children[0]
+    } else if (option === "coerce") {
+      jsonReadCoerce(ctx, info, prop.children[0])
     } else if (option === "unknown") {
       if (jsonUnknownValue(prop.children[0]) === JSON_UNKNOWN_DECODER) {
         jsonUnknownMisuse(ctx, info, prop.children[0], 'is not `"ignore"` or `"error"`')
@@ -1854,6 +1928,10 @@ export const checkJsonOptions = (ctx: CheckContext, info: StructInfo): void => {
   }
   if (given.has("unknown") && given.has("rest")) {
     jsonUnknownMisuse(ctx, info, decl, "is given with `rest`")
+    return
+  }
+  if (info.jsonCoerce && given.has("unknown")) {
+    jsonCoerceMisuse(ctx, info, decl, "is `true`, and the class gives `unknown`")
     return
   }
   // The rest field has no key: it holds the keys no field declares, so no
@@ -2589,6 +2667,12 @@ export const jsonRefusal = (
   }
   const decode = role !== JSON_ENCODE
   const classes = jsonClasses(program, table, roots)
+  if (decode) {
+    const why = jsonCoerceRefusal(name, role, classes)
+    if (why.length > 0) {
+      return why
+    }
+  }
   for (const info of classes) {
     if (info.jsonNumber || info.jsonRaw) {
       continue
@@ -2652,6 +2736,44 @@ export const jsonRefusal = (
     }
   }
   return ""
+}
+
+/**
+ * Why a decode reaching `classes` cannot coerce, or `""`: every class it
+ * reaches is a `coerce` class or none is, since a class's decode either
+ * repairs what it reads or refuses it, and `jsonDecodeUnion` does not coerce
+ * in this version. `JsonNumber` and `JsonRaw` are read whole and take no part.
+ */
+const jsonCoerceRefusal = (name: string, role: i32, classes: StructInfo[]): string => {
+  let coerced: StructInfo | null = null
+  let strict: StructInfo | null = null
+  for (const info of classes) {
+    if (info.jsonNumber || info.jsonRaw) {
+      continue
+    }
+    if (info.jsonCoerce && coerced === null) {
+      coerced = info
+    } else if (!info.jsonCoerce && strict === null) {
+      strict = info
+    }
+  }
+  if (coerced === null) {
+    return ""
+  }
+  let detail = ""
+  if (role === JSON_DECODE_UNION) {
+    detail = `\`${coerced.name}\`, a \`coerce\` class, with \`jsonDecodeUnion\`, which does not coerce in this version`
+  } else if (strict !== null) {
+    detail = `\`${coerced.name}\`, a \`coerce\` class, and \`${strict.name}\`, which is not one`
+  } else {
+    return ""
+  }
+  // The words after the detail are NL2903's in `src/codes.ts`.
+  return (
+    `\`${name}\` decodes ${detail}: ` +
+    "a coerced decode repairs every value it reads, so every class one decode reaches is a `coerce` class or none is, " +
+    "and a union is coerced only as a `| null` field of one"
+  )
 }
 
 /** The method of `JsonDecoder` and of `JsonWriter` for a value of a scalar type: its name in the language. */
@@ -2821,6 +2943,20 @@ const jsonRouteNames = (
   for (const info of jsonClasses(program, table, roots)) {
     if (decode && jsonUnknownPolicy(info) !== JSON_UNKNOWN_DECODER) {
       names.add("unknownFieldAs")
+    }
+    if (decode && info.jsonCoerce) {
+      // A coerce class steps over what it cannot take and logs each repair.
+      for (const name of [
+        "coerceBegin",
+        "coerceFinish",
+        "coerceMark",
+        "coerceRecover",
+        "coerceDuplicate",
+        "coerceMissing",
+        "unknownFieldAs",
+      ]) {
+        names.add(name)
+      }
     }
     if (decode && jsonResetsNumber(program, table, info)) {
       names.add("resetNumber")
