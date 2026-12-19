@@ -3907,34 +3907,43 @@ suite.
 ## The interleaved verdict table
 
 `node bench/run.mjs --interleaved` times the seven headline rows (fib,
-nbody, spectral, sieve, strbuild, vec3, result) against C, Rust, Rust with
-`-C target-cpu=native` and Go. With `--only par` it times the parallel twins
-against Rust `thread::scope`, Rayon (each also with `-C target-cpu=native`)
-and Go. Each binary and a byte-identical copy of it run once per round, in
-an order rotated by one each round, for `--rounds` rounds (default 5, at
-least 5). The A-vs-A band is the widest gap between a binary's median and
-its copy's.
+nbody, spectral, sieve, strbuild, vec3, result) against C, C written the
+naive way, Rust, Rust with `-C target-cpu=native` and Go. With `--only par`
+it times the parallel twins against Rust `thread::scope`, Rayon (each also
+with `-C target-cpu=native`) and Go. Each binary and a byte-identical copy
+of it run once per round, in an order rotated by one each round. The
+headline rows run `--rounds` rounds (default 5, at least 5); the twins keep
+their own table's timing, `--runs` rounds (default 11) in each of
+`--twin-runs` passes (default 3), pooled, and the header says both. The
+A-vs-A band is the widest gap between a binary's median and its copy's.
 
 For each row it prints:
 
 - each side's median and spread;
 - Nish's median over each column's, with a verdict: `faster` or `slower`
   past the band, `level` inside it;
-- the CPU model string and the CPU it was pinned to.
+- the CPU model string, and the CPUs it was pinned to when its affinity
+  mask is narrower than the machine (as under `taskset`).
 
 It writes `--out` or stdout and never `docs/BENCHMARKS.md`.
 
 `--gate` runs the same table and exits 1 on a row slower than any column
-past its band. `bench/json-compare/run.mjs --gate` does the same per case.
+past its band, on a row no column was measured for, and when no row ran.
+`bench/json-compare/run.mjs --gate` does the same per case.
 Its gate columns are `GATE_COLUMNS` in `bench/json-compare/rounds.mjs`:
 simdjson's full scan, serde_json, serde_json native and Go. The partial-scan
 simdjson row is shown but does not gate.
 
 A row that [`docs/perf-gaps.md`](../docs/perf-gaps.md) marks with a line
 opening ``escalated: `<row>` `` is held only to `--base <compiler>`: the same
-row built by that compiler, also in the rounds. It fails only when it is
-slower than the base past the band, and it cannot pass without `--base`.
-`--no-regress` holds every row to the base this way.
+row built by that compiler, also in the rounds (the par twins included). It
+fails only when it is slower than the base past the band, and it cannot
+pass without `--base`. `--no-regress` holds every row to the base this way.
+A line inside a fenced code block is an example and marks nothing, and an
+escalated name that is no row the gate can time (a single-kernel row, a par
+kernel with twins, a `json` case) fails the gate, so a typo cannot hold
+nothing. A bare `--gate` judges the headline rows; `--gate --only par`
+judges the par rows.
 
 `node tests/run.js bench-verdict` pins the verdicts, the escalation read and
 the native columns.

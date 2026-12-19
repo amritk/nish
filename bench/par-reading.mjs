@@ -173,8 +173,8 @@ export const verdictOf = (ratio, band) => {
  * without failing the row on it). Answers [{ id, label, gate, ratio, verdict }]
  * for the columns that have samples.
  */
-export const verdictsOf = (samples, columns, band, nish = "nish") => {
-  const mine = medianOf(samples.get(nish))
+export const verdictsOf = (samples, columns, band) => {
+  const mine = medianOf(samples.get("nish"))
   return columns
     .filter((c) => samples.has(c.id))
     .map((c) => {
@@ -185,17 +185,44 @@ export const verdictsOf = (samples, columns, band, nish = "nish") => {
 
 /**
  * The rows docs/perf-gaps.md marks escalated, one per line in the form
- * "escalated: `<row>` ...". An escalated row loses to a column for a reason a
- * stage cannot fix, so `--gate` holds it only to `--base`.
+ * "escalated: `<row>` ...", outside fenced code blocks, where the page shows
+ * the form itself. An escalated row loses to a column for a reason a stage
+ * cannot fix, so `--gate` holds it only to `--base`.
  */
-export const escalatedRows = (text) => new Set([...text.matchAll(/^escalated: `([^`]+)`/gm)].map((m) => m[1]))
+export const escalatedRows = (text) => {
+  const rows = new Set()
+  // As CommonMark reads a fence: up to three spaces, then three or more of
+  // one character; only a run of that character at least as long, with no
+  // info string, closes it.
+  let fence = null
+  for (const line of text.split("\n")) {
+    const open = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(line)
+    if (open !== null && fence === null) {
+      fence = open[1]
+      continue
+    }
+    if (open !== null && open[1][0] === fence[0] && open[1].length >= fence.length && open[2].trim() === "") {
+      fence = null
+      continue
+    }
+    const m = fence === null ? /^escalated: `([^`]+)`/.exec(line) : null
+    if (m !== null) {
+      rows.add(m[1])
+    }
+  }
+  return rows
+}
+
+/** The names in `escalated` that are none of `rows`: a typo that would otherwise hold nothing. */
+export const unknownRows = (escalated, rows) => [...escalated].filter((name) => !rows.includes(name))
 
 /**
  * Whether one row passes `--gate`. `verdicts` are its columns' verdicts and
  * `base` the verdict against `--base`'s build, or null without `--base`. A
  * row that is `escalated` or held by `--no-regress` fails only when slower than
  * the base past its band, and cannot pass without one; any other row fails on
- * any gate column it is slower than, the base included. Answers { pass, why }.
+ * any gate column it is slower than, the base included, and when it has no
+ * gate column at all. Answers { pass, why }.
  */
 export const gateRow = ({ verdicts, base = null, escalated = false, noRegress = false }) => {
   if (escalated || noRegress) {
@@ -207,7 +234,11 @@ export const gateRow = ({ verdicts, base = null, escalated = false, noRegress = 
       ? { pass: false, why: `${held}: slower than --base past the band` }
       : { pass: true, why: `${held}: not slower than --base` }
   }
-  const lost = [...verdicts, ...(base === null ? [] : [base])].filter((v) => v.gate && v.verdict === "slower")
+  const gated = [...verdicts, ...(base === null ? [] : [base])].filter((v) => v.gate)
+  if (gated.length === 0) {
+    return { pass: false, why: "no gate column was measured (a toolchain missing?), so nothing was compared" }
+  }
+  const lost = gated.filter((v) => v.verdict === "slower")
   return lost.length === 0
     ? { pass: true, why: "not slower than any gate column past the band" }
     : { pass: false, why: `slower than ${lost.map((v) => v.label).join(", ")} past the band` }

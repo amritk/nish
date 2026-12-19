@@ -89,9 +89,11 @@
 // band (simdjson-full, serde, serde-native and go; the partial-scan simdjson
 // row is shown but does not gate), unless docs/perf-gaps.md marks the case
 // escalated (`escalated: \`json typed, citm_catalog.json\``), which then
-// fails only when slower than --base's build of the same program. --base
-// <compiler> (a path or a version, as tests/self/seed.js resolves it) adds that
-// build as one more side. Neither writes docs/BENCHMARKS.md.
+// fails only when slower than --base's build of the same program. It also
+// exits 1 on a case with no gate column to judge it by, on an escalated
+// `json …` name no case has, and when no case ran. --base <compiler> (a path
+// from the working directory) adds that build as one more side. Neither
+// writes docs/BENCHMARKS.md.
 import { spawnSync } from "node:child_process"
 import fs from "node:fs"
 import os from "node:os"
@@ -99,7 +101,15 @@ import path from "node:path"
 
 import { resolveSeed } from "../../tests/self/seed.js"
 import { compileArgv, compilerFrom } from "../compiler.mjs"
-import { copyBand, escalatedRows, gateRow, medianOf, timeSpread, verdictsOf } from "../par-reading.mjs"
+import {
+  copyBand,
+  escalatedRows,
+  gateRow,
+  medianOf,
+  timeSpread,
+  unknownRows,
+  verdictsOf,
+} from "../par-reading.mjs"
 import { CACHE, fetchAll } from "./fetch.mjs"
 import { canonical, DEFAULT_ROUNDS, GATE_COLUMNS, roundOrder, roundsFor } from "./rounds.mjs"
 
@@ -449,7 +459,7 @@ const main = () => {
     built.push({ ...impl, exe: impl.build() })
   }
   if (opts.base !== null) {
-    const base = resolveSeed(opts.base)
+    const base = resolveSeed(path.resolve(opts.base))
     if (base.error !== undefined) {
       fail(`--base: ${base.error}`)
     }
@@ -533,7 +543,16 @@ const main = () => {
     for (const c of failed) {
       process.stderr.write(`gate: ${caseRow(c)}: ${c.gate.why}\n`)
     }
-    if (failed.length > 0) {
+    // The other escalated rows are bench/run.mjs's to check.
+    const ours = new Set([...escalated].filter((name) => name.startsWith("json ")))
+    const typos = unknownRows(ours, CASES.map(caseRow))
+    for (const name of typos) {
+      process.stderr.write(`gate: docs/perf-gaps.md escalates \`${name}\`, which no case is named\n`)
+    }
+    if (cases.length === 0) {
+      process.stderr.write("gate: no case was measured, so nothing was judged\n")
+    }
+    if (failed.length > 0 || typos.length > 0 || cases.length === 0) {
       process.exitCode = 1
     }
   }
@@ -543,10 +562,10 @@ const main = () => {
 const caseRow = (c) => `json ${c.workload}, ${c.corpus}`
 
 /** The rows docs/perf-gaps.md marks escalated, none when the file is missing. */
-const escalated = () => {
+const escalated = (() => {
   const file = path.join(root, "docs", "perf-gaps.md")
   return fs.existsSync(file) ? escalatedRows(fs.readFileSync(file, "utf8")) : new Set()
-}
+})()
 
 // ---- Reporting ------------------------------------------------------------------------
 
@@ -619,7 +638,7 @@ const tables = (cases, skipped) => {
   if (skipped.length > 0) {
     lines.push(`| Skipped | ${skipped.join(", ")}: toolchain missing |`)
   }
-  const held = escalated()
+  const held = escalated
   for (const c of cases) {
     const per = (name) => (c.runs.get(name) ?? []).map((r) => r.ns / c.iterations)
     const samples = new Map(c.impls.map((impl) => [impl.name, per(impl.name)]))

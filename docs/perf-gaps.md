@@ -1,7 +1,7 @@
 # Performance gaps: where Nish loses, and why
 
 This page lists every headline, par and JSON row where Nish is slower than
-another column by more than the row's A-vs-A band, and gives the measured
+a gate column by more than the row's A-vs-A band, and gives the measured
 cause where the evidence shows one. It is the attribution step of the
 fastest-benchmarks plan
 ([#3442](https://github.com/amritk/nish/issues/3442)). The tables come from
@@ -16,10 +16,12 @@ Each table follows the rules in
 `15fdf477` (the PR that adds this page changes no `src/` or `std/` file). The
 harness and twins are this page's own PR, at its squash commit.
 
-**Machine.** CPU: Intel(R) Xeon(R) Processor @ 2.10GHz (Sapphire Rapids,
+**Machine.** CPU: Intel(R) Xeon(R) Processor @ 2.10GHz (Emerald Rapids,
 AVX-512), 4 logical cores, Linux 6.18. Each table below says whether its run
 was pinned:
-- headline and JSON rows ran on CPU 2 (`taskset -c 2`);
+- headline rows ran on CPU 2 (`taskset -c 2`, which the table's CPU line
+  records);
+- the JSON run's record names no pinned CPU, so it is quoted as unpinned;
 - par rows ran unpinned on all 4 cores, with 4 threads per side.
 
 **Toolchains.** C uses clang 18 `-O3`. Rust uses rustc 1.97.0 (LLVM 22),
@@ -40,17 +42,25 @@ read with `objdump -d`.
 
 ## Escalation
 
-`node bench/run.mjs --gate` (and the par and JSON `--gate`) fail only on rows
-this page escalates. An escalated row is one line at the start of a line,
-read with the pattern ``/^escalated: `([^`]+)`/gm``:
+Without escalation, `node bench/run.mjs --gate` (the headline rows; the par
+rows with `--gate --only par`) and `node bench/json-compare/run.mjs --gate`
+fail a row that is slower than any gate column past its band, and a row no
+gate column was measured against.
+An escalated row is held only to `--base` instead: it fails when it is slower
+than the `--base` compiler's build, and fails with "needs --base" when no
+`--base` is given. An escalation is one line at the start of a line, read
+with the pattern ``/^escalated: `([^`]+)`/``, outside fenced blocks (so the
+example below marks nothing):
 
 ```text
 escalated: `<row>` <why, and the stage that owns it>
 ```
 
 **No row is escalated by this stage.** A later stage that takes a row on
-adds its line here, and from then on `--gate` fails when that row is slower
-than any gate column past its band.
+adds its line here, and from then on `--gate` holds that row to `--base`. A
+name that is no row the gate can time (a single-kernel headline row, a par
+kernel with twins, or a `json` case) fails the gate, so a typo cannot hold
+nothing.
 
 ## Level and faster rows: no stage work
 
@@ -60,7 +70,7 @@ than any gate column past its band.
 | spectral | level with C, Rust and Rust native; faster than Go |
 | strbuild | faster than every column |
 | par-regions | faster than every column |
-| json tokenize (twitter, citm, canada) | gate passes |
+| json tokenize (twitter, citm, canada) | gate passes. Against the three non-gate columns: slower than simdjson On-Demand on twitter (1.39x) and citm (1.07x), than yyjson on all three (1.81x, 1.30x, 1.26x) and than RapidJSON on citm (1.02x, band ±1.4%); faster than simdjson On-Demand on canada (0.60x) and RapidJSON on twitter (0.68x) and canada (0.43x) |
 | json typed-reuse (citm) | gate passes (Nish against its copy only) |
 
 In every other headline row, Nish is level with or faster than the columns
@@ -219,11 +229,13 @@ still holds the five selects. Its backend turns them into branches
 predictable, so the chain gets shorter, and the time drops 2.67x for 13%
 fewer instructions.
 
-The same `cmov` comes out of the system LLVM 18 at every CPU tried:
+The same `cmov` comes out of the system LLVM 18 at each of the three CPUs
+tried:
 `opt -O3 -mcpu=sapphirerapids` + `llc` at `-mcpu=sapphirerapids`, at
 `x86-64-v3` and at `x86-64` all keep two `cmov`s on Nish's IR. So the
-difference is LLVM 22's x86 select-to-branch decision at the host CPU, not
-the IR Nish writes.
+difference is inferred to be LLVM 22's x86 select-to-branch decision at the
+host CPU, not the IR Nish writes: that is read from rustc's output, and LLVM
+22 was not run on Nish's IR.
 
 **Route.** The candidate is select-to-branch for a loop-carried select whose
 condition is predictable. Nish's backend is the system LLVM 18, which does
@@ -238,7 +250,10 @@ portable builds.
 
 ## par-compute: slower than Rayon (1.043) and Rayon native (1.046)
 
-`node bench/run.mjs --interleaved --only par --rounds 7`, unpinned, 4 cores,
+`node bench/run.mjs --interleaved --only par`: 3 runs of 11 rounds each
+(the run log shows each run as 1 warm-up plus 11 rounds), pooled, so 33
+samples per side; the table's own header line names the headline
+`--rounds`, 7, which the par twins do not use. Unpinned, 4 cores,
 `NISH_NUM_THREADS`, `RAYON_NUM_THREADS`, `GOMAXPROCS` and `PAR_THREADS` all set to 4. A-vs-A band
 ±3.7%.
 
@@ -382,7 +397,7 @@ native run.
 
 ## json typed, citm_catalog.json: slower than simdjson full (2.47x)
 
-`taskset -c 2 node bench/json-compare/run.mjs --gate`. 14 rounds, 78
+`node bench/json-compare/run.mjs --rounds 9 --mb 128 --gate`, unpinned. 14 rounds, 78
 documents per run. A-vs-A band ±1.5%.
 
 | Implementation | ns/doc median | spread | Nish ratio | verdict |

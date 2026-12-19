@@ -14017,7 +14017,7 @@ if (dealtHere("bench") && (!only || "bench-verdict".includes(only))) {
   // The interleaved harness's verdicts (bench/run.mjs --interleaved, the par
   // twins and bench/json-compare --gate) on fixed samples: Nish's median over
   // each column's, against the band its copy's gap sets.
-  const { copyBand, escalatedRows, gateRow, TWIN_COLUMNS, verdictsOf } = await import(
+  const { copyBand, escalatedRows, gateRow, TWIN_COLUMNS, unknownRows, verdictOf, verdictsOf } = await import(
     pathToFileURL(path.join(root, "bench", "par-reading.mjs")).href
   )
   const { GATE_COLUMNS } = await import(pathToFileURL(path.join(root, "bench", "json-compare", "rounds.mjs")).href)
@@ -14107,12 +14107,15 @@ if (dealtHere("bench") && (!only || "bench-verdict".includes(only))) {
   // The columns above are labels; the builds behind them are in the sources.
   const runSrc = fs.readFileSync(path.join(root, "bench", "run.mjs"), "utf8")
   const jsonSrc = fs.readFileSync(path.join(root, "bench", "json-compare", "run.mjs"), "utf8")
+  // Sliced to the twins' builders: the headline build at the top of run.mjs
+  // passes target-cpu=native too, and would answer for a twin that dropped it.
+  const twinsSrc = runSrc.slice(runSrc.indexOf("const buildRayon = "), runSrc.indexOf("const twins = runParallelTwins("))
   check(
     "bench-verdict: run.mjs builds the twins' rust-native and rayon-native binaries with -C target-cpu=native",
-    runSrc.includes('variants.push({ id: "rust-native"') &&
-      runSrc.includes('"target-cpu=native"') &&
-      runSrc.includes('id: "rayon-native"') &&
-      runSrc.includes('RUSTFLAGS: "-C target-cpu=native"'),
+    twinsSrc.includes('variants.push({ id: "rust-native"') &&
+      /"-C",\s*"target-cpu=native"/.test(twinsSrc.slice(twinsSrc.indexOf("const runParallelTwins = "))) &&
+      twinsSrc.includes('id: "rayon-native"') &&
+      twinsSrc.includes('RUSTFLAGS: "-C target-cpu=native"'),
     "bench/run.mjs"
   )
   check(
@@ -14121,6 +14124,97 @@ if (dealtHere("bench") && (!only || "bench-verdict".includes(only))) {
       jsonSrc.includes('serde("target-native", { RUSTFLAGS: "-C target-cpu=native" })'),
     "bench/json-compare/run.mjs"
   )
+  check(
+    "bench-verdict: the band of several binaries is the widest of their copies' gaps",
+    Math.abs(
+      copyBand([
+        [[100], [101]],
+        [[100], [95]],
+        [[100], [100]],
+      ]) -
+        5 / 95
+    ) < 1e-12,
+    String(copyBand([[[100], [101]], [[100], [95]], [[100], [100]]]))
+  )
+  check(
+    "bench-verdict: a ratio exactly on the band's edge is level, and just past it is not",
+    verdictOf(1.5, 0.5) === "level" &&
+      verdictOf(0.5, 0.5) === "level" &&
+      verdictOf(1.5000001, 0.5) === "slower" &&
+      verdictOf(0.4999999, 0.5) === "faster",
+    [verdictOf(1.5, 0.5), verdictOf(0.5, 0.5), verdictOf(1.5000001, 0.5), verdictOf(0.4999999, 0.5)].join(",")
+  )
+  // No toolchain, or --no-rust --no-go, leaves a row nothing to lose to: that
+  // is no pass.
+  const outside = verdicts.map((v) => ({ ...v, gate: false }))
+  check(
+    "bench-verdict: --gate fails a row no gate column and no --base was measured against",
+    !gateRow({ verdicts: [] }).pass && !gateRow({ verdicts: outside }).pass && gateRow({ verdicts: [], base: level }).pass,
+    JSON.stringify([gateRow({ verdicts: [] }), gateRow({ verdicts: outside })])
+  )
+  const fenced = [
+    "Mark a row like this:",
+    "",
+    "```text",
+    "escalated: `<row>` why",
+    "```",
+    "",
+    "~~~",
+    "escalated: `tilde` why",
+    "~~~",
+    "escalated: `sieve` waits on its stage",
+  ].join("\n")
+  check(
+    "bench-verdict: an escalated line inside a fenced example marks no row",
+    [...escalatedRows(fenced)].join(",") === "sieve",
+    JSON.stringify([...escalatedRows(fenced)])
+  )
+  check(
+    "bench-verdict: an escalated name no row has is named, so a typo cannot hold nothing",
+    unknownRows(new Set(["fib", "fbi"]), ["fib", "nbody"]).join(",") === "fbi",
+    JSON.stringify(unknownRows(new Set(["fib", "fbi"]), ["fib", "nbody"]))
+  )
+  // A fence as CommonMark reads it: indented up to three spaces, closed only
+  // by a run of its own character at least as long with no info string.
+  const fences = [
+    "  ```",
+    "escalated: `indented` why",
+    "  ```",
+    "````md",
+    "```",
+    "escalated: `inner` why",
+    "````",
+    "```",
+    "```js",
+    "escalated: `info` why",
+    "```",
+    "escalated: `nbody` waits on its stage",
+  ].join("\n")
+  check(
+    "bench-verdict: an indented, longer or info-string fence still hides its example",
+    [...escalatedRows(fences)].join(",") === "nbody",
+    JSON.stringify([...escalatedRows(fences)])
+  )
+  // The option checks run before anything is built, so each answers at once.
+  const refuses = (args, words) => {
+    const r = spawnSync(process.execPath, [path.join(root, "bench", "run.mjs"), ...args], {
+      cwd: root,
+      encoding: "utf8",
+      timeout: 60_000,
+    })
+    return { ok: r.status === 2 && `${r.stderr}${r.stdout}`.includes(words), status: r.status, err: r.stderr }
+  }
+  for (const [args, words] of [
+    [["--rounds", "5"], "belong to --interleaved"],
+    [["--interleaved", "--out", "docs/BENCHMARKS.md"], "never docs/BENCHMARKS.md"],
+    [["--gate", "--only", "awfy"], "awfy is a report of its own"],
+    [["--gate", "--only", "maps"], "maps is a report of its own"],
+    [["--interleaved", "--only", "crypto"], "crypto is a report of its own"],
+    [["--gate", "--base", "no/such/nish"], "--base:"],
+  ]) {
+    const r = refuses(args, words)
+    check(`bench-verdict: bench/run.mjs ${args.join(" ")} is refused before anything runs`, r.ok, JSON.stringify(r))
+  }
 }
 
 if (

@@ -30,13 +30,18 @@
 //                       side's median and spread, the A-vs-A band (the widest
 //                       binary-to-copy gap) and a faster/level/slower verdict
 //                       per column, to --out or stdout, never docs/BENCHMARKS.md
-//     --rounds N        timed rounds of --interleaved (default 5, at least 5)
-//     --base <nish>     with --interleaved: also build each row with this
-//                       compiler (a path or a seed spec, as tests/self/seed.js
-//                       reads it) and give it a verdict against Nish
+//     --rounds N        timed rounds of --interleaved's headline rows
+//                       (default 5, at least 5); the par twins keep their own
+//                       rounds (--runs, default 11) times --twin-runs passes
+//     --base <nish>     with --interleaved: also build each row, the par twins
+//                       included, with this compiler (a path from the working
+//                       directory) and give it a verdict against Nish
 //     --gate            run --interleaved and exit 1 on a row slower than any
-//                       column past its band; a row docs/perf-gaps.md marks
-//                       `escalated: \`<row>\`` fails only when slower than --base
+//                       gate column past its band, a row with nothing to judge
+//                       it by, or no row at all; a row docs/perf-gaps.md marks
+//                       `escalated: \`<row>\`` (outside a fenced example) fails
+//                       only when slower than --base, and an escalated name no
+//                       row has fails the gate
 //     --no-regress      with --gate: every row fails only when slower than --base
 //     --compiler <nish> the compiler under test (default build/nish; a
 //                       native nish runs directly, a .js entry under node)
@@ -108,6 +113,7 @@ import {
   copyBand,
   escalatedRows,
   gateRow,
+  unknownRows,
   judge,
   medianOf,
   readAcross,
@@ -322,6 +328,7 @@ const opts = {
   outGiven: false,
   interleaved: false,
   rounds: 5,
+  roundsGiven: false,
   base: null,
   gate: false,
   noRegress: false,
@@ -398,6 +405,7 @@ for (let i = 2; i < argv.length; i++) {
   } else if (a === "--interleaved") {
     opts.interleaved = true
   } else if (a === "--rounds") {
+    opts.roundsGiven = true
     opts.rounds = Number(next())
     if (!Number.isInteger(opts.rounds) || opts.rounds < 5) {
       fail("--rounds expects an integer of 5 or more: a median of fewer is not a table")
@@ -449,11 +457,26 @@ if (opts.pr !== null && opts.raise.size === 0) {
 if (opts.gate) {
   opts.interleaved = true
 }
-if ((opts.base !== null || opts.noRegress) && !opts.interleaved) {
-  fail("--base and --no-regress belong to --interleaved (or --gate)")
+if ((opts.base !== null || opts.noRegress || opts.roundsGiven) && !opts.interleaved) {
+  fail("--base, --no-regress and --rounds belong to --interleaved (or --gate)")
+}
+// The interleaved table is a verdict, not a recorded table: it never
+// overwrites the report a plain run writes.
+if (opts.interleaved && opts.outGiven && opts.out === path.join(root, "docs", "BENCHMARKS.md")) {
+  fail("--interleaved writes its table to --out or stdout, never docs/BENCHMARKS.md")
 }
 if (opts.interleaved && (opts.instructions || opts.validate)) {
   fail("--interleaved times the headline rows; it takes no --instructions or --validate")
+}
+// `awfy`, `maps` and `crypto` are reports of their own: each runs its
+// table and exits (crypto rewrites docs/BENCHMARKS.md), so under the
+// interleaved table they would pass a gate that judged nothing.
+if (opts.interleaved && opts.only) {
+  for (const name of ["awfy", "maps", "crypto"]) {
+    if (opts.only.has(name)) {
+      fail(`--interleaved times benchmark rows; ${name} is a report of its own, so leave it out`)
+    }
+  }
 }
 // The interleaved table's default rows are the seven of the README headline.
 if (opts.interleaved && !opts.only) {
@@ -468,6 +491,14 @@ if (opts.interleaved) {
     }
   }
 }
+// `--base`, resolved once: the twins' table and the interleaved table both
+// build with it, so a bad path fails before anything is built. A path is read from the working directory, as a shell user
+// typed it.
+const baseCompiler = opts.base === null ? null : resolveSeed(path.resolve(opts.base))
+if (baseCompiler?.error !== undefined) {
+  fail(`--base: ${baseCompiler.error}`)
+}
+
 // Counting runs only the Nish builds, so the other languages are not looked up.
 if (opts.instructions) {
   opts.rust = false
@@ -566,7 +597,7 @@ const run = (cmd, args, what) => {
  * timed }: `timed` variants appear in the time table, the rest
  * (the size-profile binary) only in the size table.
  */
-const build = (bench, baseCompiler = null) => {
+const build = (bench, baseWith = null) => {
   const size = opts.sizes.get(bench.name)
   const ts = prepare(`${bench.name}.ts`, size)
   const c = prepare(`${bench.name}.c`, size)
@@ -585,12 +616,12 @@ const build = (bench, baseCompiler = null) => {
   }
   nish("nish", "Nish", [], "speed", true)
   nish("nish-size", "Nish (size profile)", [], "size", false)
-  if (baseCompiler !== null) {
+  if (baseWith !== null) {
     // `--base`: the same source and flags under the compiler a change is
     // judged against. Only the interleaved table times it.
     const exe = path.join(outDir, `${bench.name}-nish-base`)
     const args = [rel(ts), ...modeFlags, "--link", rel(exe), "--profile", "speed"]
-    run(baseCompiler.cmd, compileArgv(baseCompiler, args), `${bench.name}/nish-base`)
+    run(baseWith.cmd, compileArgv(baseWith, args), `${bench.name}/nish-base`)
     variants.push({ id: "base", label: "--base", exe, timed: false, cmd: "the --base compiler" })
   }
 
@@ -698,11 +729,7 @@ const sameOutput = (a, b) => {
   })
 }
 
-const median = (xs) => {
-  const s = [...xs].sort((a, b) => a - b)
-  const mid = s.length >> 1
-  return s.length % 2 ? s[mid] : (s[mid - 1] + s[mid]) / 2
-}
+const median = medianOf
 
 // ---- Instruction counts -------------------------------------------------------------------
 
@@ -1923,6 +1950,13 @@ const runParallelTwins = () => {
     const size = opts.sizes.get(name)
     process.stderr.write(`${name}: building the Rust and Go twins`)
     const variants = [{ id: "nish", exe: kernel.exe, args: ["par"], cmd: kernel.cmd }]
+    if (baseCompiler !== null) {
+      // Built as runParallel builds the Nish kernel, under the --base compiler.
+      const exe = path.join(outDir, `${name}-nish-base`)
+      const args = [rel(prepare(`${name}.ts`, size)), "--link", rel(exe), "--profile", "speed"]
+      run(baseCompiler.cmd, compileArgv(baseCompiler, args), `${name}/nish-base`)
+      variants.push({ id: "base", exe, args: ["par"], cmd: "the --base compiler" })
+    }
     if (RUSTC) {
       const exe = path.join(outDir, `${name}-rust`)
       const args = [...SPEED, "--edition", "2021", rel(prepare(`${name}.rs`, size)), "-o", rel(exe)]
@@ -1962,8 +1996,9 @@ const runParallelTwins = () => {
     process.stderr.write(" ok\n")
     return {
       bench: kernel.bench,
-      ids: variants.map((v) => v.id),
-      cmds: variants.map((v) => v.cmd),
+      // The base is timed beside the others but is no column of the twins' table.
+      ids: variants.filter((v) => v.id !== "base").map((v) => v.id),
+      cmds: variants.filter((v) => v.id !== "base").map((v) => v.cmd),
       checksum: "",
       binaries,
       all: new Map(binaries.map((b) => [b.key, []])),
@@ -2041,7 +2076,6 @@ const HEADLINE_COLUMNS = [
   ["go", "Go"],
 ]
 const gapsPath = path.join(root, "docs", "perf-gaps.md")
-const asPct = (x) => `${(x * 100).toFixed(1)}%`
 const asMs = (x) => `${x.toFixed(1)} ms`
 /** The CPU model string, as `/proc/cpuinfo` names it. */
 const cpuModel = () => {
@@ -2058,7 +2092,13 @@ const cpuModel = () => {
 }
 /** `, pinned to CPUs …` when the process runs under `taskset` (fewer CPUs allowed than online). */
 const pinnedTo = () => {
-  const m = fs.readFileSync("/proc/self/status", "utf8").match(/^Cpus_allowed_list:\s*(.+)$/m)
+  let status = ""
+  try {
+    status = fs.readFileSync("/proc/self/status", "utf8")
+  } catch {
+    return ""
+  }
+  const m = status.match(/^Cpus_allowed_list:\s*(.+)$/m)
   return m && os.availableParallelism() < os.cpus().length ? `, pinned to CPU ${m[1].trim()} (taskset)` : ""
 }
 const headCommit = () => {
@@ -2069,10 +2109,6 @@ const headCommit = () => {
   }
 }
 const runInterleaved = () => {
-  const baseCompiler = opts.base === null ? null : resolveSeed(opts.base)
-  if (baseCompiler?.error !== undefined) {
-    fail(`--base: ${baseCompiler.error}`)
-  }
   const rows = []
   for (const bench of selected) {
     process.stderr.write(`${bench.name}: building`)
@@ -2116,7 +2152,7 @@ const runInterleaved = () => {
   for (const k of twins?.rows ?? []) {
     rows.push({
       name: k.bench.name,
-      variants: k.ids.map((id) => ({ id })),
+      variants: [...k.ids, ...(k.samples.has("base") ? ["base"] : [])].map((id) => ({ id })),
       samples: k.samples,
       labels: new Map(TWIN_COLUMNS),
     })
@@ -2125,10 +2161,33 @@ const runInterleaved = () => {
   const lines = [
     `Interleaved: ${opts.rounds} rounds after ${opts.warmup} warm-up, each binary and a byte-identical copy in one rotated order per round; the A-vs-A band is the widest gap between a binary's median and its copy's. A ratio is Nish's median over the column's: under 1 is Nish faster.`,
     "",
+    ...(twins === null
+      ? []
+      : [
+          `The data-parallel rows pool ${twins.passes} run(s) of ${twins.rounds} rounds each (${twins.passes * twins.rounds} samples per side), as the twins' table times them.`,
+          "",
+        ]),
     `CPU: ${cpuModel()}, ${os.cpus().length} logical cores${pinnedTo()}; commit ${headCommit()}.`,
     "",
   ]
   const failures = []
+  if (rows.length === 0) {
+    failures.push("no row was measured, so nothing was judged")
+  }
+  if (twins === null && parallelRows.some((r) => r.bench.twins)) {
+    failures.push("the data-parallel rows have no twins (no rustc and no go), so they were not judged")
+  }
+  // Only a row this table can time can be held to --base: a single-kernel
+  // row or a par kernel with twins.
+  const timeable = [
+    ...BENCHMARKS.filter((b) => b.kernels === undefined).map((b) => b.name),
+    ...PARALLEL.filter((b) => b.twins).map((b) => b.name),
+  ]
+  // The `json …` rows are bench/json-compare/run.mjs's to check.
+  const ours = new Set([...escalated].filter((name) => !name.startsWith("json ")))
+  for (const name of unknownRows(ours, timeable)) {
+    failures.push(`docs/perf-gaps.md escalates \`${name}\`, which names no row this table times`)
+  }
   for (const row of rows) {
     const labels = row.labels
     const ids = row.variants.map((v) => v.id)
@@ -2148,14 +2207,14 @@ const runInterleaved = () => {
     lines.push(
       `### ${row.name}${held ? " (escalated)" : ""}`,
       "",
-      `A-vs-A band: ±${asPct(band)}`,
+      `A-vs-A band: ±${pct1(band)}`,
       "",
       "| side | median | spread | Nish ratio | verdict |",
       "| --- | ---: | ---: | ---: | --- |",
-      `| ${labels.get("nish")} | ${asMs(medianOf(row.samples.get("nish")))} | ${asPct(timeSpread(row.samples.get("nish")))} | | |`,
+      `| ${labels.get("nish")} | ${asMs(medianOf(row.samples.get("nish")))} | ${pct1(timeSpread(row.samples.get("nish")))} | | |`,
       ...[...verdicts, ...(base === null ? [] : [base])].map(
         (v) =>
-          `| ${v.label} | ${asMs(medianOf(row.samples.get(v.id)))} | ${asPct(timeSpread(row.samples.get(v.id)))} | ${v.ratio.toFixed(3)} | ${v.verdict} |`
+          `| ${v.label} | ${asMs(medianOf(row.samples.get(v.id)))} | ${pct1(timeSpread(row.samples.get(v.id)))} | ${v.ratio.toFixed(3)} | ${v.verdict} |`
       ),
       ""
     )
@@ -2259,21 +2318,8 @@ const ratio = (result, id) => {
 }
 
 const lines = []
-const cpu = (() => {
-  try {
-    const m = fs.readFileSync("/proc/cpuinfo", "utf8").match(/^model name\s*:\s*(.+)$/m)
-    return m ? m[1].trim() : (os.cpus()[0]?.model ?? "unknown")
-  } catch {
-    return os.cpus()[0]?.model ?? "unknown"
-  }
-})()
-const commit = (() => {
-  try {
-    return execFileSync("git", ["rev-parse", "--short", "HEAD"], { cwd: root, encoding: "utf8" }).trim()
-  } catch {
-    return "unknown"
-  }
-})()
+const cpu = cpuModel()
+const commit = headCommit()
 
 /**
  * Where on `main` a measurement was taken. A commit on a branch is orphaned
