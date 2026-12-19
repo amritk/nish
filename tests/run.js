@@ -61819,15 +61819,19 @@ if (!only || "schema".includes(only)) {
     check(`schema: the ${name} module compiles under the default panic rule`, run.status === 0, shown(run))
   }
 
-  const linked = schema(
-    ["../../schema/basic.json", "-o", "user.ts", "--check"],
-    path.join(root, "tests", "link", "schema_decode")
-  )
-  check(
-    "schema: tests/link/schema_decode/user.ts is what nish schema writes from tests/schema/basic.json (--check exits 0)",
-    linked.status === 0 && linked.stderr === "",
-    shown(linked)
-  )
+  // schema_field_type is the negative beside schema_decode: the same module
+  // refuses a string in its `u32` field.
+  for (const linkCase of ["schema_decode", "schema_field_type"]) {
+    const linked = schema(
+      ["../../schema/basic.json", "-o", "user.ts", "--check"],
+      path.join(root, "tests", "link", linkCase)
+    )
+    check(
+      `schema: tests/link/${linkCase}/user.ts is what nish schema writes from tests/schema/basic.json (--check exits 0)`,
+      linked.status === 0 && linked.stderr === "",
+      shown(linked)
+    )
+  }
 
   // Determinism: the same command writes the same bytes, and the header
   // names the schema by its file name alone, not the path it was given by.
@@ -61965,7 +61969,7 @@ if (!only || "schema".includes(only)) {
     [["in.json", "-o", "new.ts", "--presence"], "--presence lands in a later stage of nish schema"],
     [["in.json", "--bogus", "-o", "new.ts"], "unknown flag --bogus"],
     [["in.json", "other.json", "-o", "new.ts"], "one schema file at most"],
-    [["missing.json", "-o", "new.ts"], "cannot read missing.json"],
+    [["in.json", "-o", "new.ts", "--name", "#/properties/a=A", "--name", "#/properties/a=B"], "--name #/properties/a: the pointer is named twice"],
     [["in.json", "-o", "in.json"], "-o in.json is the schema itself, which the module would overwrite"],
   ]
   for (const [args, message] of usage) {
@@ -61979,6 +61983,17 @@ if (!only || "schema".includes(only)) {
       shown(run)
     )
   }
+
+  // An input that is not there is a refused run, as for a compile (exit 1),
+  // not a usage error: the command line itself was well formed.
+  const missing = schema(["missing.json", "-o", "new.ts"])
+  check(
+    'schema: `missing.json -o new.ts` exits 1 with "cannot read missing.json" and writes nothing',
+    missing.status === 1 &&
+      missing.stderr === "schema: cannot read missing.json\n" &&
+      !fs.existsSync(path.join(schemaDir, "new.ts")),
+    shown(missing)
+  )
 
   // The design note's keyword table (§4.1 to §4.6) is the generator's spec:
   // every keyword a row names sits in exactly one of the generator's sets

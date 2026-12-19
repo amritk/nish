@@ -861,15 +861,19 @@ What it maps today:
 - A property `required` does not list is optional: the field starts at its
   `default`, its first `examples` entry, or its type's zero, and is written by
   `encode` either way. A `default` the field cannot hold is a warning on
-  stderr naming its pointer; the run still writes the module.
+  stderr naming its pointer; the run still writes the module. An `integer`
+  default is spelled in digits: `1E2` or `100.0` is refused.
 - `additionalProperties: false` makes an unknown key fail the decode in that
   class; absent or `true`, the key is stepped over.
 - `title`, `description`, `examples`, `deprecated`, `readOnly`, `writeOnly`,
   `externalDocs` and `x-*` keywords become the class's or field's JSDoc;
-  `$comment` becomes a `//` line above it.
+  `$comment` becomes a `//` line above it. One of the wrong kind (a
+  `title` that is not a string, a `deprecated` that is not a boolean,
+  `examples` that is not an array) is refused rather than dropped.
 
-Any other keyword (`$ref`, `oneOf`, `minLength`, `enum` on a string, a map
-`additionalProperties`, ...) is refused with its JSON Pointer, and nothing is
+Any other keyword (`$ref`, `oneOf`, `allOf`, `patternProperties`,
+`minLength`, `enum` on a string, a schema as `additionalProperties`, ...) is
+refused with its JSON Pointer, and nothing is
 written:
 
 ```
@@ -877,9 +881,9 @@ schema: user.schema.json: #/properties/name/minLength: `minLength` is a validati
 ```
 
 An annotation on the `items` of an array of scalars is refused too, since a
-field has nowhere to keep it, and so is an object class whose name would be
-`JsonNumber` when `--exact-numbers` makes the module import that type: give
-the class another name with `--name`.
+field has nowhere to keep it, and so is an object class whose name a decoding
+program already has (`Error`, `Array`, `Map`, `Result`, `JsonNumber`, ...):
+give the class another name with `--root`, or `--name` for a nested one.
 
 A property whose name is not an identifier is renamed (`first-name` becomes
 `firstName`, `class` becomes `class_`) and the class's `rename` keeps its JSON
@@ -889,14 +893,15 @@ key. The flags:
 | --- | --- |
 | `--check` | write nothing; exit 1 if the module is missing or not what this run would write |
 | `--root <Name>` | the root class's name (else the schema's `title`, else the file name) |
-| `--name <#pointer>=<Name>` | the class or field name for the schema at a pointer, such as `--name '#/properties/home=Place'` |
+| `--name <#pointer>=<Name>` | the class or field name for the schema at a pointer, such as `--name '#/properties/home=Place'`; the last `=` ends the pointer, and a pointer named twice is a usage error |
 | `--exact-numbers` | `JsonNumber` for every number and integer |
 | `--camel` | `snake_case` properties as `camelCase` fields |
 | `--allow-unknown <name>` | keep an unknown keyword as a JSDoc tag instead of refusing it |
 | `--drop-vendor` | leave `x-*` keywords out of the JSDoc |
 
 The module's header names the schema's file, its `$id`, its SHA-256 and the
-flags that shaped it, so `--check` in CI fails when either the schema or the
+flags that shaped it, quoted so the line pastes back into a shell, so
+`--check` in CI fails when either the schema or the
 command line moved since the module was written.
 
 ## Exit codes

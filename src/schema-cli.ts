@@ -8,6 +8,7 @@ import { JsonLimits } from "nish/json-tokenizer"
 import { realPath, writeTextFile } from "./files"
 import { CLI } from "./branding"
 import { basename, basenameWithout } from "./paths"
+import { splitByte } from "./strings"
 import { emitSchema, generateSchema, SchemaGen, SchemaOptions } from "./schema-emit"
 import { sha256Hex } from "./run-cache"
 
@@ -114,15 +115,24 @@ const schemaArgs = (argv: string[]): SchemaArgs => {
       opts.root = value
       i += 2
     } else if (arg === "--name") {
-      const eq = value.indexOf("=")
-      if (eq < 1 || !value.startsWith("#") || eq === value.length - 1) {
+      // A name is an identifier and holds no `=`, while a pointer's key may.
+      let eq = value.length - 1
+      while (eq >= 0 && value.charCodeAt(eq) !== 61) {
+        eq--
+      }
+      if (eq < 1 || eq >= value.length - 1 || !value.startsWith("#")) {
         return schemaUsage(args, "--name needs <#pointer>=<Name>")
       }
-      if (!isRenameIdentifier(value.substring(eq + 1))) {
+      const pointer = value.substring(0, eq)
+      const name = value.substring(eq + 1)
+      if (!isRenameIdentifier(name)) {
         return schemaUsage(args, `--name ${value}: the name is not an identifier`)
       }
-      opts.namePointers.push(value.substring(0, eq))
-      opts.nameValues.push(value.substring(eq + 1))
+      if (opts.namePointers.indexOf(pointer) >= 0) {
+        return schemaUsage(args, `--name ${pointer}: the pointer is named twice`)
+      }
+      opts.namePointers.push(pointer)
+      opts.nameValues.push(name)
       i += 2
     } else if (arg === "--allow-unknown") {
       if (value.length === 0) {
@@ -163,13 +173,40 @@ const schemaArgs = (argv: string[]): SchemaArgs => {
 }
 
 /** `Flags:`'s text: every flag that shapes the module, in §9.2's order, with its arguments. */
+/**
+ * `word` as one shell word: as it is when every byte is one a shell reads
+ * literally, else in single quotes, so the Flags line pastes back into a
+ * command line. A leading `#` starts a shell comment and a leading `~` a home
+ * directory, so every `--name` pointer is quoted.
+ */
+const shellWord = (word: string): string => {
+  let plain = word.length > 0 && !word.startsWith("#") && !word.startsWith("~")
+  let i = 0
+  while (plain && i >= 0 && i < word.length) {
+    const c = word.charCodeAt(i)
+    plain =
+      (c >= 48 && c <= 57) ||
+      (c >= 65 && c <= 90) ||
+      (c >= 97 && c <= 122) ||
+      c === 35 ||
+      c === 45 ||
+      c === 46 ||
+      c === 47 ||
+      c === 61 ||
+      c === 95 ||
+      c === 126
+    i++
+  }
+  return plain ? word : `'${splitByte(word, 39).join("'\\''")}'`
+}
+
 const flagsLine = (opts: SchemaOptions): string => {
   const flags: string[] = []
   if (opts.root.length > 0) {
-    flags.push(`--root ${opts.root}`)
+    flags.push(`--root ${shellWord(opts.root)}`)
   }
   for (let i = 0; i < opts.namePointers.length; i++) {
-    flags.push(`--name ${opts.namePointers[i]}=${opts.nameValues[i]}`)
+    flags.push(`--name ${shellWord(`${opts.namePointers[i]}=${opts.nameValues[i]}`)}`)
   }
   if (opts.exactNumbers) {
     flags.push("--exact-numbers")
@@ -178,7 +215,7 @@ const flagsLine = (opts: SchemaOptions): string => {
     flags.push("--camel")
   }
   for (let i = 0; i < opts.allowUnknown.length; i++) {
-    flags.push(`--allow-unknown ${opts.allowUnknown[i]}`)
+    flags.push(`--allow-unknown ${shellWord(opts.allowUnknown[i])}`)
   }
   if (opts.dropVendor) {
     flags.push("--drop-vendor")
@@ -195,8 +232,10 @@ export const schemaCommand = (argv: string[]): i32 => {
   const inAbs = realPath(args.input)
   const read = readFileSync(args.input)
   if (inAbs === null || read.isErr()) {
-    schemaUsage(args, `cannot read ${args.input}`)
-    return 2
+    // As for a compile, an input that is not there is a refused run, not a
+    // usage error: the command line itself was well formed.
+    console.error(`schema: cannot read ${args.input}`)
+    return 1
   }
   const text = read.value
   const outAbs = realPath(args.out)
