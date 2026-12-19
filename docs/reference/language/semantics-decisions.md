@@ -2222,9 +2222,9 @@ contract at the call where the site is the caller's own, as a
 Nish has two dialects. The strict one is this document. The compatibility
 dialect accepts more of TypeScript, feature by feature: it differs from the
 strict dialect in the number a bare `number` is, and in what each feature it
-allows admits. This compiler has built six features, `nullish`,
-`optional-chaining`, `string-switch`, `for-of-string`, `optional-params` and
-`overloads`.
+allows admits. This compiler has built seven features, `nullish`,
+`optional-chaining`, `string-switch`, `for-of-string`, `optional-params`,
+`overloads` and `date`.
 
 - **`--compat` selects the dialect with every feature this compiler has
   built; `--compat=<feature>,...` selects it with only the features named.**
@@ -2272,7 +2272,7 @@ allows admits. This compiler has built six features, `nullish`,
   ```
 
   A strict build carries no `!nish.compat`. `--emit-checked` opens with the
-  same facts on one line, `compat number=f64 features=[nullish,optional-chaining,string-switch,for-of-string,optional-params,overloads]`, and prints no such
+  same facts on one line, `compat number=f64 features=[nullish,optional-chaining,string-switch,for-of-string,optional-params,overloads,date]`, and prints no such
   line for a strict build.
 - **A strict refusal of a construct a feature admits names the feature.** It
   closes with the note ``add `<feature>` to `nish.compat` in package.json to
@@ -2428,6 +2428,30 @@ allows admits. This compiler has built six features, `nullish`,
   `--emit-dts`, NL2802, since the file would spell only the implementation
   (`compat_overloads_emit_header`, `compat_overloads_emit_dts`). A generic function or class keeps the
   strict refusal.
+- **`date` admits a UTC `Date` object**: the global `Date` is
+  `std/date.ts`'s class, one time value in milliseconds since the epoch, as
+  JavaScript's is, read in UTC only (`tests/link/compat_date`; strict, NL2401
+  with the feature's note, `tests/link/compat_date_feature`). `new Date(ms)`
+  holds `ms` clipped as JavaScript clips it (`NaN` past ±8.64e15 ms or when
+  not finite), and `new Date()` is `new Date(Date.now())`, the wall clock.
+  `Date.UTC(year, month, ...)` is the time value of UTC fields, with
+  JavaScript's defaults (`month` 0, `day` 1, the rest 0), its carry of a
+  field out of range into the next, and a year from 0 to 99 read as 1900 to
+  1999.
+  An object answers `getTime`, `valueOf`, `setTime`, `toISOString` and the
+  eight `getUTC*` reads; `toISOString` of an invalid time answers
+  `Invalid Date`, where JavaScript throws `RangeError: Invalid time value`
+  (`compat_date`), so `std/date.ts` keeps no panic site. What JavaScript reads in the local time zone or
+  parses from a string stays NL2401 under the feature: `new Date(y, m, ...)`
+  (`compat_date_new_fields`), `new Date("...")` (`compat_date_new_string`),
+  `Date.parse` (`compat_date_parse`), and every other method
+  (`compat_date_local_time`); so does a property read, write or
+  destructuring (`compat_date_time_value`, `compat_date_time_value_write`,
+  `compat_date_destructure`), and a `Date` is no spread source
+  (`compat_date_spread`), where Node's own copy finds no field. A `Date` is no
+  value `console.log` or a template hole takes (`compat_date_log`,
+  `compat_date_template`), where Node prints an ISO string and a local-time
+  string. A module that declares or imports its own `Date` keeps it.
 - **The dialect only adds.** A strict build of a program the strict dialect
   accepts is unchanged by all of the above, byte for byte; what changed for a
   program it refuses is the refusal's words. A compat build is `--number-mode f64` for every program the

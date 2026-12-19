@@ -35989,7 +35989,7 @@ export const main = (): i32 => {
         `compat: \`${flag}\` names a feature this compiler has not built: a usage error that names it, and no IR`,
         refused.r.status === 2 &&
           refused.r.stderr.includes(
-            `\`${flag}\` names \`${name}\`, which is no feature of the compatibility dialect: the ones this compiler has built are \`nullish\`, \`optional-chaining\`, \`string-switch\`, \`for-of-string\`, \`optional-params\`, \`overloads\`, and a bare \`--compat\` allows every one`
+            `\`${flag}\` names \`${name}\`, which is no feature of the compatibility dialect: the ones this compiler has built are \`nullish\`, \`optional-chaining\`, \`string-switch\`, \`for-of-string\`, \`optional-params\`, \`overloads\`, \`date\`, and a bare \`--compat\` allows every one`
           ) &&
           refused.ir === "",
         shown(refused.r)
@@ -36005,8 +36005,8 @@ export const main = (): i32 => {
       checkedStrict.status === 0 &&
         checkedCompat.status === 0 &&
         checkedPinned.status === 0 &&
-        checkedCompat.stdout.startsWith("compat number=f64 features=[nullish,optional-chaining,string-switch,for-of-string,optional-params,overloads]\n") &&
-        checkedPinned.stdout === `compat number=i32 features=[nullish,optional-chaining,string-switch,for-of-string,optional-params,overloads]\n${checkedStrict.stdout}` &&
+        checkedCompat.stdout.startsWith("compat number=f64 features=[nullish,optional-chaining,string-switch,for-of-string,optional-params,overloads,date]\n") &&
+        checkedPinned.stdout === `compat number=i32 features=[nullish,optional-chaining,string-switch,for-of-string,optional-params,overloads,date]\n${checkedStrict.stdout}` &&
         !checkedStrict.stdout.includes("compat "),
       shown(checkedCompat) + shown(checkedPinned)
     )
@@ -36413,6 +36413,8 @@ export const main = (): void => {
       "reject_nullish_nullable",
       "reject_optional_chain_element_inner",
       "reject_optional_chain_statement",
+      "reject_os_date_new",
+      "reject_os_date_utc",
       "reject_param_default_array",
       "reject_param_default_expression",
       "reject_param_default_object",
@@ -61753,6 +61755,62 @@ export const main = (): i32 => {
       "c-import: the sqlite3.h module links and opens an in-memory database",
       sqliteRun.status === 0 && sqliteRun.stdout === "version matches\nclose 0\n",
       shown(sqliteRun)
+    )
+
+    // WP99 S0: `scripts/interop-survey.mjs` over the vendored headers, whose
+    // answers do not depend on what the host has installed. Each figure is a
+    // floor (or, for untyped positions, a ceiling) that a later WP99 stage
+    // moves and records in section 3 of `docs/wp99-native-interop.md`: a
+    // change that binds less, types less or makes a bound call cost more
+    // than C's fails here. A call is at C's cost when its caller's IR names
+    // nothing but the C function (`interop-survey.mjs` → "at C's cost"); the
+    // one cost left is the copy a `const char *` result is made into a
+    // `string` with, which is what keeps it valid after C frees it.
+    const INTEROP_PINS = {
+      "runtime/sqlite/sqlite3.h": { bound: 242, typed: 66, untypedPositions: 243, atCost: 221 },
+      "tests/c-import/survey.h": { bound: 25, typed: 18, untypedPositions: 7, atCost: 24 },
+    }
+    const surveyRun = spawnSync(
+      process.execPath,
+      [path.join(root, "scripts", "interop-survey.mjs"), "--vendored", "--json", "--nish", NISH],
+      { encoding: "utf8", timeout: 600_000 }
+    )
+    let surveyed = []
+    try {
+      surveyed = JSON.parse(surveyRun.stdout).headers
+    } catch {
+      surveyed = []
+    }
+    check("interop survey: the survey runs over the vendored headers", surveyRun.status === 0, shown(surveyRun))
+    for (const [header, pin] of Object.entries(INTEROP_PINS)) {
+      const row = surveyed.find((r) => r.header === header)
+      check(
+        `interop survey: ${header} binds ${pin.bound}, types ${pin.typed} with at most ${pin.untypedPositions} untyped positions, and calls ${pin.atCost} at C's cost`,
+        row !== undefined &&
+          row.status === "ok" &&
+          row.bound >= pin.bound &&
+          row.typed >= pin.typed &&
+          row.untypedPositions <= pin.untypedPositions &&
+          row.atCost >= pin.atCost,
+        JSON.stringify(row === undefined ? surveyed : { ...row, atCostNames: undefined, notBoundGroups: undefined })
+      )
+      check(
+        `interop survey: every bound ${header} call is measured, and only a string result costs more than C's call`,
+        row !== undefined &&
+          row.atCost + row.costs.length === row.bound &&
+          row.costs.every((c) => c.cost === "calls @nish.ffi.str" && /^string( \| null)?$/.test(c.result)),
+        JSON.stringify(row === undefined ? null : row.costs)
+      )
+    }
+    const surveyRow = surveyed.find((r) => r.header === "tests/c-import/survey.h")
+    check(
+      "interop survey: survey.h's opaque handle and out classes call at C's cost, and survey_name copies its string",
+      surveyRow !== undefined &&
+        ["survey_lock_new", "survey_lock_take", "survey_lock_free", "survey_open", "survey_count", "survey_norm"].every(
+          (name) => surveyRow.atCostNames.includes(name)
+        ) &&
+        surveyRow.costs.map((c) => c.name).join() === "survey_name",
+      JSON.stringify(surveyRow === undefined ? null : surveyRow.costs)
     )
 
     const out = path.join(cImportDir, "out.ts")
