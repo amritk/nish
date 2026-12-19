@@ -5677,8 +5677,12 @@ export const main = (): i32 => {
   `JSON_REPAIR_DEFAULTED` or `JSON_REPAIR_DROPPED`); `jsonPointerAt` turns an
   offset into the RFC 6901 pointer of the value there. The log keeps
   `maxRepairs` entries (16 by default, at most `JSON_REPAIR_LOG_CAP`) and
-  counts the rest. Text that is not one JSON value still fails, with its
-  `reason` and `errorAt` as before. Every field of a coerce class has a
+  counts the rest. Text that is not one JSON value, such as a body cut
+  short, stops the reading where it breaks and still answers
+  `JSON_DECODE_OK`: the fields not yet read keep their initializers, and
+  `d.stopped` holds the error (`JSON_DECODE_OK` when the whole input was
+  read), with `reason` and `errorAt` as before, so a caller that must refuse
+  a broken body checks `d.stopped`. Every field of a coerce class has a
   default it can take: a scalar, string or enum field with no initializer,
   a nested class that cannot be reset in place, or a union other than
   `T | null` is NL2902; `coerce` that is not `true` or `false`, or given

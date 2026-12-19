@@ -1202,7 +1202,7 @@ above, each the smaller change:
 - **The log is always on** (§5.6). The measurement deleted the log's lines
   by hand instead of using a compiler switch. It departs from the
   wall-clock reading of the rule, for the reason §5.6 gives.
-- **Tests built.** `tests/link/json_coerce` (57 checks) covers:
+- **Tests built.** `tests/link/json_coerce` (96 checks) covers:
   - the conversions, and the refusals that default;
   - a failed constraint, a missing key and a duplicate key;
   - a syntax error mid-body (the stop);
