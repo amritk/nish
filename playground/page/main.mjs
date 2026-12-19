@@ -147,13 +147,16 @@ const handOver = () => {
   Atomics.notify(reading.state, 0)
 }
 
+/** A CSI sequence, an SS3 key, or ESC and one character; built from its code so the pattern holds no raw control character. */
+const ESCAPE_SEQUENCE = new RegExp(`${String.fromCharCode(0x1b)}(?:\\[[0-?]*[ -/]*[@-~]|O.|.)?`, "gs")
+
 terminal.onData((data) => {
   if (reading === null) {
     return
   }
   // Keys xterm sends as escape sequences (arrows, Home, Delete, F-keys) are
   // not text: drop the whole sequence, not only its ESC.
-  const text = data.replace(/\x1b(?:\[[0-?]*[ -/]*[@-~]|O.|.)?/gs, "")
+  const text = data.replace(ESCAPE_SEQUENCE, "")
   for (const char of text) {
     if (char === "\r" || char === "\n") {
       terminal.write("\r\n")

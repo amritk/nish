@@ -39,8 +39,8 @@ is the run worker's imports, which `web/wasi.mjs` and `worker/run.mjs` give it.
 ## Method
 
 - Read `load` and every path from `decodeShare` to the editor, and listed what
-  starts a worker: the page's two `new Worker` calls (`main.mjs:190`,
-  `main.mjs:342`) are reached from Run's handler.
+  starts a worker: the page's two `new Worker` calls (`main.mjs:193`,
+  `main.mjs:345`) are reached from Run's handler.
 - Wrote each case below, then removed its guard and ran the case against the
   change, once each:
   - `load` calling Run after `setSource` (the `runonload` mutant);
@@ -62,7 +62,7 @@ is the run worker's imports, which `web/wasi.mjs` and `worker/run.mjs` give it.
 
 | Id | Severity | Where | Description | Disposition |
 | --- | --- | --- | --- | --- |
-| PG-1 | Low | `playground/page/main.mjs:274`, `main.mjs:345` | The program's stdout and stderr, and the compiler's diagnostics about it, are written to xterm.js unescaped, so a program can print escape sequences: move the cursor, recolour or clear the terminal, or print text shaped like a `main.ts:L:C` line, which the link provider makes clickable; a click moves the editor's cursor. Reaching it takes the person pressing Run on the attacker's program, which is what a playground is for. A query sequence xterm.js answers (a cursor position report) comes back through `terminal.onData`, which `main.mjs:150` reads as typing; it drops each whole escape sequence (`ESC [` … final byte, `ESC O` and one character, or `ESC` and one character) before it echoes or queues anything, so such a reply does not reach the program's stdin. No check sends one. The page loads no xterm.js addon but `FitAddon` and sets no title handler. | Open, untested: a terminal that shows a program's output shows its escapes. No check pins which sequences xterm.js answers or ignores. |
+| PG-1 | Low | `playground/page/main.mjs:277`, `main.mjs:348` | The program's stdout and stderr, and the compiler's diagnostics about it, are written to xterm.js unescaped, so a program can print escape sequences: move the cursor, recolour or clear the terminal, or print text shaped like a `main.ts:L:C` line, which the link provider makes clickable; a click moves the editor's cursor. Reaching it takes the person pressing Run on the attacker's program, which is what a playground is for. A query sequence xterm.js answers (a cursor position report) comes back through `terminal.onData`, which `main.mjs:153` reads as typing; it drops each whole escape sequence (`ESC [` … final byte, `ESC O` and one character, or `ESC` and one character) before it echoes or queues anything, so such a reply does not reach the program's stdin. No check sends one. The page loads no xterm.js addon but `FitAddon` and sets no title handler. | Open, untested: a terminal that shows a program's output shows its escapes. No check pins which sequences xterm.js answers or ignores. |
 | PG-2 | Low | `playground/page/share.mjs:59`, `share.mjs:64` | Share wrote a link for any source, so a source past 256 KiB, or one whose link passed the 128 Ki-character hash cap, gave a link that `decodeShare` then refused. | Fixed: `encodeShare` returns `null` past either cap and Share says the program is too large. Test: `${name}: Share writes no link for a source past either cap`, which fails under `encSrc` and under `encHash`. |
 | PG-3 | Low | `playground/page/main.mjs:137` | `handOver` gives the run worker at most `STDIN_BYTES` (64 KiB) of typed input per read and keeps the rest queued, so a paste larger than the shared buffer reaches the program in parts. The bound is read from the code only. | Open, untested: no check pastes more than 64 KiB. |
 
@@ -70,12 +70,12 @@ is the run worker's imports, which `web/wasi.mjs` and `worker/run.mjs` give it.
 
 | Property | Holds by | Test that fails without it |
 | --- | --- | --- |
-| Opening a share link starts no worker and writes nothing to the terminal: the source goes to the editor and Run waits for the person | `load` (`main.mjs:420`) calls `decodeShare` and `setSource` and nothing else | `${name}: Chromium: a share link runs nothing: no worker starts and the terminal stays empty` (`runonload`) |
-| A malformed link is refused in the status line, the first example is shown, and nothing runs | `load`'s `shared?.error` branch (`main.mjs:430`) | `${name}: Chromium: a malformed share link is refused in the status line and runs nothing` (`runonload`) |
+| Opening a share link starts no worker and writes nothing to the terminal: the source goes to the editor and Run waits for the person | `load` (`main.mjs:423`) calls `decodeShare` and `setSource` and nothing else | `${name}: Chromium: a share link runs nothing: no worker starts and the terminal stays empty` (`runonload`) |
+| A malformed link is refused in the status line, the first example is shown, and nothing runs | `load`'s `shared?.error` branch (`main.mjs:433`) | `${name}: Chromium: a malformed share link is refused in the status line and runs nothing` (`runonload`) |
 | A hash longer than 128 Ki characters is refused before it is decoded or inflated | `decodeShare`'s length test (`share.mjs:78`) | `${name}: a share link longer than the hash cap is refused before it is inflated` (`len`) |
 | A link that inflates past 256 KiB is refused, and the inflate stops there | the running size test and `reader.cancel()` (`share.mjs:95`) | `${name}: a small share link that inflates past 256 KiB is refused` (`cap`) |
 | Bytes that are not UTF-8 are refused, not replaced | `TextDecoder` with `fatal: true` (`share.mjs:105`) | `${name}: a share link whose bytes are not UTF-8 is refused` (`fatal`) |
-| Stop ends a program that never returns within a second, and its worker closes | `finish` terminates the run worker (`main.mjs:361`) | `${name}: Chromium: Stop answers within a second for a program that never returns, and its worker closes` (`noterm`) |
+| Stop ends a program that never returns within a second, and its worker closes | `finish` terminates the run worker (`main.mjs:364`) | `${name}: Chromium: Stop answers within a second for a program that never returns, and its worker closes` (`noterm`) |
 | The page is cross-origin isolated under `--serve`, so stdin's `SharedArrayBuffer` exists | the COOP and COEP headers (`build.mjs:308`) | `${name}: Chromium: the server sends COOP and COEP, so the page is cross-origin isolated` (`nocoop`) |
 | `--serve` answers a file under its directory and 404s a path that leaves it, a sibling directory whose name starts with the same text included | `file.startsWith(base + sep)` (`build.mjs:304`) | `${name}: the serve mode answers a file under its directory and 404s a path that leaves it` (`pfx`, `any`) |
 
