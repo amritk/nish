@@ -38081,12 +38081,15 @@ step, before the cold call's `ret` and before the base's
 recursion (`tests/cases/acc_arena_ineligible`). `self(args) - X`,
 `X - self(args)` and `self(args) + f()` stay recursion.
 
-Each parameter becomes a `phi` of `rec.head`, and a step evaluates `X` and the
-arguments in the source's order and branches back. Two more `phi`s carry the
-sum's headroom below the type's largest value, `%rec.room` (MAX minus the sum
-so far), and the last step's `X`, `%rec.last`. Each step takes its `X` from
+Each parameter becomes a `phi` in `rec.head` (`%n`, fed by the step), and
+in the rotated form below a second `phi` in `if.end`, where a step starts,
+merges it with the incoming argument from `entry` (`%n.loop`). A step
+evaluates `X` and the arguments in the source's order and branches back. Two
+more `phi`s in `rec.head` carry the sum's headroom below the type's largest
+value, `%rec.room` (MAX minus the sum so far, which `if.end` meets with MAX
+from `entry` as `%rec.room.loop`), and the last step's `X`, `%rec.last`. Each step takes its `X` from
 the headroom with `llvm.usub.with.overflow`, and a third `phi`, `%rec.cold`,
-carries the borrow. A step whose `X` is negative or larger than the headroom
+carries the borrow into `rec.head`. A step whose `X` is negative or larger than the headroom
 borrows, and the header sends it to `rec.call`. While no step borrows, the sum
 the header recovers, `%rec.sum = MAX - %rec.room`, is exact and in `[0, MAX]`,
 so the base's one checked add panics exactly when the recursion would. Where

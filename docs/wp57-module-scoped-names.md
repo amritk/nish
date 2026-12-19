@@ -413,7 +413,7 @@ Re-checked against `936ba0b1`, `main` after S1. `src/` has 137 files.
 | `--emit-header` (`src/interop-header.ts`, `src/interop-abi.ts`) | `cType` spells a class parameter `struct ${cStructName(nameOf(t))} *` (`interop-abi.ts:530`), and `structDefinitions` (`interop-header.ts:113`) declares **every** class of every module but a `declare class`, with `cStructName(info.name)` (`:139`, `:147`). It does not look at signatures: built with the seed, a private `class Hidden` used only by a private function still gave `struct Hidden;` and `struct Hidden {`. `cStructName` already spells any name with a `$`, an instantiation's, as `nish_gen_<name>` with the separators collapsed (`interop-abi.ts:612`) | C has one struct namespace, and two private `Node`s would both print `struct Node`. So the header spells a struct by `cStructName` of its symbol: a bare symbol stays bare, a qualified one becomes a `nish_gen_` name the way an instantiation's does, and no build flag changes whether a program compiles |
 | `--emit-dts` and N-API (`src/interop-dts.ts`, `src/interop-napi.ts`) | Neither reads `info.name`. A class reaches them only as text: `tsKeyword` gives a struct `nameOf(t)` (`interop-abi.ts:786`), which `tsSignatureLine` (`:743`) writes into a `.d.ts` comment and into N-API's "not bridged" list. N-API has no reader for a class, so a function that takes one is not bridged | These print the source name; no symbol reaches them |
 | Typed JSON (`src/json-typed.ts`, `jsonRouteCallees`, `src/emit-json.ts`) | Messages name the type; the decoder's reach set is keyed by name | The reach set keys on the struct, messages keep the source name |
-| Renaming a class on import (`src/checker.ts:1709`, `tests/link/class_import_rename`) | Refused: "the type name is part of the ABI" | Possible once the symbol, not the local name, is the ABI. A language change of its own |
+| Renaming a class on import (`src/checker.ts:1668`, `tests/link/class_import_rename`) | Refused: "the type name is part of the ABI" | Possible once the symbol, not the local name, is the ABI. A language change of its own |
 
 **Size.** 40 files call `typeName(` (441 sites) and 29 look a struct up by
 name; 50 files do one or the other, 56 counting those that spell `%struct.`.
@@ -475,11 +475,11 @@ interface whose source name clashes across same-prefix peers, under
 instantiations `a$.Box$i32`. One predicate decides it, the way
 `qualifiesClashing` does for functions, but earlier: a struct's symbol and
 its members' symbols are minted in pass 1 (`src/structs.ts:926`, `:1022`), so
-S1's placement (`qualifyClashingSymbols`, `src/compilation.ts:1432`, before
+S1's placement (`qualifyClashingSymbols`, `src/compilation.ts:1429`, before
 `bindImports`) is too late for them. The decision runs once every module has
 declared its class and interface names (`declareNames`, pass 1a) and before
 any member is collected (`collectSignatures`, pass 1,
-`src/compilation.ts:746`). An exported root class and an exported
+`src/compilation.ts:745`). An exported root class and an exported
 dependency class of one name stay NL3028 (`class_clash_package`,
 `class_clash_package_after_root`), since class symbols carry no package
 prefix. In that predicate an exported class counts as a party

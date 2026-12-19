@@ -42,7 +42,7 @@ in each of four places.
 - **C++ and Rust have no route of their own.** Each reaches Nish only through
   the C header, by hand. There is no `--emit-rust`, no cargo helper, no
   `--emit-hpp`, and no way to import a C++ header. `nish.link` compiles only
-  `.c` sources (`src/compile.ts:2496`) and has no include paths, defines,
+  `.c` sources (`src/compile.ts:2483`) and has no include paths, defines,
   search paths, static archives, frameworks or `pkg-config`.
 
 "First-class" is measured, not claimed. S0 records what fraction of a fixed
@@ -58,11 +58,11 @@ it moved that number.
 | Buffers | `u8[]` `u16[]` `u32[]` `i32[]` `f32[]` (and `readonly`) followed by a `u64` count; `CountedBy<T,"n">` | `src/declarations.ts:130` |
 | Pointers | `CPtr`, and `CPtr \| null` narrowed before use | `src/types.ts:90` |
 | Structs | a `declare class` laid out as C lays it out, passed by pointer; array fields `Record<integer<0,Hi>,T>`; opaque field-less classes | `src/structs.ts:219`, `:1376`, `:562` |
-| Reading C memory | `readCString`, `readStruct`, `cErrno` from `nish:unsafe` | `src/builtins.ts:938` |
+| Reading C memory | `readCString`, `readStruct`, `cErrno` from `nish:unsafe` | `src/builtins.ts:932` |
 | Resources | a handle class with `[Symbol.dispose]`, closed with `using` | `docs/LANGUAGE.md` |
 | Headers to Nish | `nish c-import` with an overrides file (`allow`, `nonnull`, `nullable`, `buffer`, `owned`) | `src/c-import.ts:2603` |
 | Linking | `nish.link`: `libraries` (`-l`), `.c` `sources`, dependency grants NL3059 to NL3061, the `ffi` capability | `src/manifest.ts:589`, `src/capabilities.ts:39` |
-| Nish to C | `--emit-header` (`extern "C"`, `Result` as a struct, compact classes as opaque handles) | `src/interop-header.ts`, `src/interop-abi.ts:1444` |
+| Nish to C | `--emit-header` (`extern "C"`, `Result` as a struct, compact classes as opaque handles) | `src/interop-header.ts`, `src/interop-abi.ts:1424` |
 | Nish to JS | `--emit-napi`, `--emit-napi-async`, `--emit-dts` | `scripts/build.sh:1319` |
 
 What is refused today, and the refusal's tests, is in

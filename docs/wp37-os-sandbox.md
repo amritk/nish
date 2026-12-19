@@ -74,14 +74,14 @@ fits an `ffi` program only when its C code needs nothing the Nish code does
 not also reach. What `--allow` means for such a program under `--sandbox` is
 the owner's call, open question 13.
 
-The mask is read where `refuseCapabilities` (`src/compilation.ts:1418`)
+The mask is read where `refuseCapabilities` (`src/compilation.ts:1415`)
 already reads it: from `this.analyze()`'s facts for the signature
-`this.entry().checker.program.entryMain` names (`src/compilation.ts:1437`).
+`this.entry().checker.program.entryMain` names (`src/compilation.ts:1434`).
 
 ## 2. The flags
 
 Two spellings, matched as the first `=` form, the way `--allow`'s value is not
-(`--allow` takes the next argument, `src/compile.ts:622`):
+(`--allow` takes the next argument, `src/compile.ts:621`):
 
 - **`--sandbox`**: strict. The binary refuses to run unless every confinement
   the mapping (§4) calls for is applied.
@@ -95,16 +95,16 @@ Any other `--sandbox=` value is a usage error, exit 2, naming the two.
 | `nish --link app.ts` | accepted |
 | `nish run app.ts` | accepted, before the file; it joins the run cache's key (§3) |
 | `nish app.ts` (IR only), alone or with a flag that writes its file beside the IR (`--emit-header`, `--emit-dts`, `--emit-napi`, `--emit-panics`, `--emit-arena`, `--emit-capabilities`), and `--capabilities` | accepted: the `.ll` carries the call, and a user who links it with their own `clang` gets the confinement |
-| `--fix`, `--emit-ast`, `--emit-checked` | refused, exit 2: none emits a main wrapper to put the call in; `--emit-checked` writes its dump and returns before any IR is emitted (`src/compile.ts:1002-1005`) |
-| an entry with no `main` | refused by the existing check (`src/compile.ts:962`): `--link` and `nish run` already need `main`; on the IR-only route it is a usage error, exit 2, because there is no wrapper to put the call in |
+| `--fix`, `--emit-ast`, `--emit-checked` | refused, exit 2: none emits a main wrapper to put the call in; `--emit-checked` writes its dump and returns before any IR is emitted (`src/compile.ts:998-1001`) |
+| an entry with no `main` | refused by the existing check (`src/compile.ts:958`): `--link` and `nish run` already need `main`; on the IR-only route it is a usage error, exit 2, because there is no wrapper to put the call in |
 | `--target x86_64-apple-darwin`, `aarch64-apple-darwin`, or a darwin host without `--target` | refused with the next free NL3xxx (NL3038 at `c8a00d6`; the number is taken when the implementation lands) |
 | `--target wasm32-unknown-unknown`, `wasm32-wasi` | accepted, and no call is emitted: the host already holds a wasm module to its imports (§7) |
 
 **`fs.read=<dir>` is accepted only with `--sandbox`** (`fs.write=<dir>` is
 open question 1).
-Today `capabilityListMask` (`src/compile.ts:391-431`) refuses any scope with
+Today `capabilityListMask` (`src/compile.ts:390-430`) refuses any scope with
 "scopes a capability to a directory, which the compiler cannot prove and
-nothing enforces" (`src/compile.ts:415`). With `--sandbox` on the same command
+nothing enforces" (`src/compile.ts:414`). With `--sandbox` on the same command
 line, `--allow fs.read=/srv/data` is accepted: the compiler still sees the
 capability whole (the policy check is unchanged, `fs.read` is granted), and the
 directory is handed to the wrapper as a Landlock rule. Without `--sandbox` the
@@ -114,7 +114,7 @@ that is not there would be a rule Landlock cannot open. Whether a manifest may
 carry a scope is open question 1.
 
 The scope check therefore moves after argv parsing. Today `capabilityListMask`
-runs on each `--allow` as it is read (`src/compile.ts:629`), before a later
+runs on each `--allow` as it is read (`src/compile.ts:628`), before a later
 `--sandbox` has been seen; the implementation keeps each scope as written and
 decides once the whole command line is read, so `--allow fs.read=/srv/data
 --sandbox` and `--sandbox --allow fs.read=/srv/data` are the same command.
@@ -658,7 +658,7 @@ the count, so it is not a way to weaken anything.
 `SECCOMP_RET_KILL_PROCESS`, so the whole process, every thread, dies of
 `SIGSYS`, signal 31 on x86-64 and AArch64 Linux. `nish run` reports
 `128 + 31 = 159` (the `128 + n` rule its doc comment states,
-`src/compile.ts:1404`), and so does `spawnSync` from a parent Nish program
+`src/compile.ts:1400`), and so does `spawnSync` from a parent Nish program
 (`runtime/runtime-os.c:221-263`). A shell reports 159 as well. A Landlock
 refusal is not a kill: the call fails with `EACCES`, and the program's own
 error path runs: `readFileSync` answers `Err(13)`, and the program decides

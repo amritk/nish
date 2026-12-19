@@ -65,7 +65,7 @@ Each row was checked against `main` at `39a87b3b`.
 | | Today | Where |
 | --- | --- | --- |
 | Imports | none. A `declare function` is `declare <ret> @name(...)` with no attributes, and `--profile wasm` links it against the C it is given. An unresolved one is `wasm-ld: undefined symbol`, because the link has no `--allow-undefined`. The loader instantiates with `{}` | `src/emit.ts:1071` (`foreignDeclarationFor`), `scripts/build.sh:752-755`, `src/interop-wasm.ts` (`generateWasmLoader`) |
-| The TypeScript reading of a declaration | refused: NL4010, "`--emit-ts` cannot write a module that declares C functions" | `src/emit-ts-edits.ts:1288`, `src/codes.ts:444` |
+| The TypeScript reading of a declaration | refused: NL4010, "`--emit-ts` cannot write a module that declares C functions" | `src/emit-ts-edits.ts:1288`, `src/codes.ts:436` |
 | Shared memory | none the page can hold. Every array argument is copied into the arena by `arrayIn` and copied back out by `arrayOut(...).slice()` | [wp8](wp8-interop.md) "`--emit-dts`", [wp30](wp30-bytes-interop.md) "Deferred" |
 | Long-lived state | **none.** A module has no top-level `let`, and a module `const` is a folded scalar or string with no symbol: "an array, class, or interface constant would need an allocation, and there is no code to run it" | LANGUAGE.md "Module constants", "Top-level code" |
 | Strings on wasm | none. `runtime/runtime-wasm.c` has no string runtime, and `wasmSkipReason` leaves out every function that takes or returns one | `runtime/runtime-wasm.c:1-14`, `src/interop-wasm.ts:163-198` |
@@ -74,7 +74,7 @@ Each row was checked against `main` at `39a87b3b`.
 | Loading | `export async function load(bytes)` and `WebAssembly.instantiate(bytes, {})`. The generated loader imports nothing from Node. The guide tells a browser to pass it a `fetch` | `src/interop-wasm.ts:699-700`, `docs/guide/using-nish/interop.md` |
 | Exports | `--export-all`, so every runtime symbol is exported and `--gc-sections` cannot drop any of it: `floor`, `ceil`, `trunc`, `nish_round_init`, every panic stub and the linker's own globals (`__data_end`, `__stack_low`, `__table_base`, ...) come with every module that links `runtime-wasm.c` | `scripts/build.sh:754` |
 | Memory size | wasm-ld's defaults: no `--initial-memory`, no `--max-memory`, no `-z stack-size` | `scripts/build.sh:752-755` |
-| `Math` on wasm | `sin`, `cos`, `exp`, `log` and `pow` lower to `llvm.sin.f64` and friends, which become libm calls that **fail to link** on freestanding wasm (`undefined symbol: sin`). No diagnostic catches it first. `tan`, `atan2` and `hypot` are Nish code in `std/math.ts` and link | `src/emit-builtins.ts:176-190`, `src/checker.ts:391-399` |
+| `Math` on wasm | `sin`, `cos`, `exp`, `log` and `pow` lower to `llvm.sin.f64` and friends, which become libm calls that **fail to link** on freestanding wasm (`undefined symbol: sin`). No diagnostic catches it first. `tan`, `atan2` and `hypot` are Nish code in `std/math.ts` and link | `src/emit-builtins.ts:176-190`, `src/checker.ts:382-390` |
 | Browser CI | the `interop` workflow's `chrome` job runs Playwright's Chromium against the QUIC and TLS servers. No job loads a `.wasm` in a browser | `.github/workflows/interop.yml:389-461` |
 | A size guard | none for wasm. `scripts/size-report.sh` prints a row and nothing fails on it | `scripts/size-report.sh:79-83` |
 

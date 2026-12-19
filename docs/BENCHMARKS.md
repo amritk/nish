@@ -113,7 +113,7 @@ taskset -c 3 node bench/run.mjs --interleaved --only fib,nbody,spectral,sieve,st
 | Rust -O3 | 300.8 ms | 0.4% | 0.940 | faster |
 | Rust -O3 native | 304.3 ms | 2.4% | 0.930 | faster |
 | Go | 338.1 ms | 0.4% | 0.837 | faster |
-| base (same compiler) | 283.5 ms | 0.5% | 0.998 | faster (identical binary: noise) |
+| base (same compiler) | 283.5 ms | 0.5% | 0.998 | faster: 282.8 / 283.5 = 0.9975, 0.25% past the ±0.2% band (identical binary: noise) |
 
 **result** (escalated). A-vs-A band ±0.8%.
 

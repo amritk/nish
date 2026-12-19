@@ -94,13 +94,13 @@ to convert.
 - **No nullable numbers**: "`f64 | null` is not supported: only class,
   interface, array, and string types can be nullable".
 - **A discriminated union's tag is its first field, an enum member** (NL2523,
-  `src/annotations.ts:960`, `src/codes.ts:368-369`, LANGUAGE.md lines
+  `src/annotations.ts:960`, `src/codes.ts:364-365`, LANGUAGE.md lines
   803-810).
 - **The clock is a capability.** `Date.now` is the only route to `CAP_CLOCK`
   (`src/capabilities.ts:34`, `388-394`); it lowers to
   `call double nish_date_now()` (`src/emit-builtins.ts:744-745`, declared at
   `src/runtime.ts:863`, defined in `runtime/runtime-host.c:53`). Every other
-  `Date` member is refused (`src/builtins.ts:99`), and wasm32 refuses
+  `Date` member is refused (`src/builtins.ts:93`), and wasm32 refuses
   `Date.now` itself: "`Date.now` reaches the operating system, and a wasm32
   build has none to reach", on both `wasm32-unknown-unknown` and
   `wasm32-wasi`.
@@ -109,7 +109,7 @@ to convert.
   through `nish_oom` → `nish_die` (line 189). On wasm32, `NISH_DIE` hands the
   host a pointer and a length (`runtime/runtime-wasm.c:61-67`, `590`).
 - **An implicit std import has a precedent.** WP32's
-  `importCollections` (`src/checker.ts:376-388`) synthesises
+  `importCollections` (`src/checker.ts:367-379`) synthesises
   `import { Map, Set } from "nish/collections"` only in a module that names
   them, "so every program that compiled before this compiles to the same
   bytes".
@@ -228,7 +228,7 @@ S6's guard can apply to every module, `src/` included, without breaking the
 self-host build; S8 is adoption (keeping causes in the compiler's own errors),
 not a switch-on. One `src/` string teaches the drop: NL2023's suggestion,
 "convert the error first: `if (r.isErr()) { return Err(...); }`"
-(`src/result.ts:266`, `src/codes.ts:1120`), which S6 rewords to offer
+(`src/result.ts:266`, `src/codes.ts:1114`), which S6 rewords to offer
 `.context(...)`.
 
 ## 5. Preconditions
@@ -240,7 +240,7 @@ not a switch-on. One `src/` string teaches the drop: NL2023's suggestion,
 | P3 | **Option (b)**, the compiler-owned `name` constant | §6 | S2 |
 | P4 | Lower through a named helper, read types with `walk.typeAt`, `walk.missType()` when untyped | `src/emit-ts-control.ts:110-142`, `src/emit-ts-edits.ts:429-447` | S1 to S3 |
 | P5 | **Yes** | `runtime/runtime.c:835`; §8 | S4 |
-| P6 | Bodies in Nish, a std module imported implicitly only when named | `src/checker.ts:376-388` | S1 |
+| P6 | Bodies in Nish, a std module imported implicitly only when named | `src/checker.ts:367-379` | S1 |
 | P7 | **Yes, as a built-in name special case** | static refusal message above | S1 |
 | P8 | **Yes**, with a bare-name special case | probe below; NL2292 | S1 |
 | P9 | **Yes** | `src/capability-report.ts:54-61`; `expected.panics` | S1, S4 |
@@ -308,7 +308,7 @@ goes to the host as a pointer and length (`runtime/runtime-wasm.c:590`).
 `std/failure.ts`, reached as `nish/failure`) that the checker imports
 implicitly in a module that names `Error`, `Failure`, `FailureCode` or one of
 the free builtins — the mechanism WP32 already uses for `Map` and `Set`
-(`src/checker.ts:376-388`). A program that names none loads nothing and
+(`src/checker.ts:367-379`). A program that names none loads nothing and
 compiles to the same bytes. The layout, the class tag and the location
 argument stay compiler-owned; the serializers (`toLogJson`, `toPublicJson`)
 are ordinary Nish. S1 places it.
@@ -699,7 +699,7 @@ There is no opt-out (D2). §4.2 counts nine hits in the repository today.
   `null` with no detail, so those stay strings too, as §4.1 allowed.
 - **S6 — the guard.** Nine hits (§4.2), five of them guide snippets. `src/`
   has none, so the guard covers `src/` from the start. **Added:** reword
-  NL2023's suggestion (`src/result.ts:266`, `src/codes.ts:1120`), which
+  NL2023's suggestion (`src/result.ts:266`, `src/codes.ts:1114`), which
   teaches the drop, to offer `.context(...)`.
   **As built:** NL2851, in `checkKeptCause` (`src/result.ts`), called on every
   `return` value and concise arrow body. It fires only where the narrowed
