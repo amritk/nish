@@ -310,32 +310,32 @@ const docLine = (line: string): string => {
   return out.toText()
 }
 
-/** `text`'s lines, each made safe for a JSDoc body. */
-const docLines = (text: string): string[] => {
+/**
+ * `text`'s lines, for `//` comments: split at every line terminator a
+ * TypeScript comment ends at (`\n`, `\r`, U+2028, U+2029), so no text the
+ * schema or the command line holds can end a comment and become code.
+ */
+const commentLines = (text: string): string[] => {
   const lines: string[] = []
   let start = 0
   for (let i = 0; i <= text.length; i++) {
-    if (i === text.length || text.charCodeAt(i) === 10) {
-      lines.push(docLine(text.substring(start, i)))
+    const c = i < text.length ? text.charCodeAt(i) : 10
+    if (c === 10 || c === 13 || c === 0x2028 || c === 0x2029) {
+      lines.push(text.substring(start, i))
+      if (c === 13 && i + 1 < text.length && text.charCodeAt(i + 1) === 10) {
+        i++
+      }
       start = i + 1
     }
   }
   return lines
 }
 
-/** `text`'s lines with no `\r`, for `//` comments. */
-const commentLines = (text: string): string[] => {
-  const lines: string[] = []
-  let start = 0
-  for (let i = 0; i <= text.length; i++) {
-    if (i === text.length || text.charCodeAt(i) === 10) {
-      let end = i
-      if (end > start && text.charCodeAt(end - 1) === 13) {
-        end = end - 1
-      }
-      lines.push(text.substring(start, end))
-      start = i + 1
-    }
+/** `text`'s lines, each made safe for a JSDoc body. */
+const docLines = (text: string): string[] => {
+  const lines = commentLines(text)
+  for (let i = 0; i < lines.length; i++) {
+    lines[i] = docLine(lines[i])
   }
   return lines
 }
@@ -862,7 +862,10 @@ export class SchemaGen {
     f.pointer = pointer
     const given = doc.kind(v) === JSON_VALUE_OBJECT && this.isObjectSchema(v) ? "" : this.nameFor(pointer)
     let name = given.length > 0 ? given : identifierOf(key, this.options.camel)
-    if (given.length === 0 && contains(RESERVED(), name)) {
+    if (contains(RESERVED(), name)) {
+      if (given.length > 0) {
+        return this.refuse(pointer, `--name gives the field \`${name}\`, a reserved word`)
+      }
       name = `${name}_`
     }
     f.name = name
@@ -1155,7 +1158,7 @@ export const emitSchema = (gen: SchemaGen, file: string, sha256: string, flags: 
     out.add(`// Schema id: ${gen.schemaId}\n`)
   }
   out.add(`// Schema sha256: ${sha256}\n`)
-  out.add(`// Flags: ${flags.length > 0 ? flags : "(none)"}\n`)
+  out.add(`// Flags: ${flags.length > 0 ? commentLines(flags).join(" ") : "(none)"}\n`)
   if (gen.usesJsonNumber) {
     out.add('\nimport { JsonNumber } from "nish/json-typed";\n')
   }

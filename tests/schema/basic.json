@@ -19,7 +19,12 @@
       "title": "Address",
       "properties": {
         "street": { "type": "string" },
-        "zip": { "type": "integer" }
+        "zip": { "type": "integer" },
+        "geo": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": { "lat": { "type": "number" } }
+        }
       }
     },
     "phones": {

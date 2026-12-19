@@ -1,6 +1,8 @@
 # WP62: Nish classes from a JSON Schema, keeping everything the schema says
 
-**Status: proposed, design only.** Nothing here is built. The stages are in
+**Status: S1 and S2 built.** S1 is the two typed JSON options (§5.0); S2 is
+`nish schema` for plain objects (`src/schema-emit.ts`, `src/schema-cli.ts`,
+`tests/schema/`, `tests/link/schema_decode`). S3 to S5 are design only. The stages are in
 §12 and on [its open-work issue](https://github.com/amritk/nish/issues/1860). S5 waits
 on the owner (§10). The plan that tracks the stages is
 [`.claude/plans/wp62-json-schema-classes.plan.md`](../.claude/plans/wp62-json-schema-classes.plan.md).

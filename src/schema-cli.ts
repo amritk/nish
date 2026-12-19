@@ -54,6 +54,22 @@ const schemaHelp = (): void => {
   console.log("  --drop-vendor             drop x-* keywords")
 }
 
+/** Whether `name` can name a class or field: ASCII letters, digits and `_`, no leading digit. */
+const isIdentifier = (name: string): boolean => {
+  if (name.length === 0) {
+    return false
+  }
+  for (let i = 0; i < name.length; i++) {
+    const c = name.charCodeAt(i)
+    const letter = (c >= 65 && c <= 90) || (c >= 97 && c <= 122) || c === 95
+    const digit = c >= 48 && c <= 57
+    if (!letter && !(digit && i > 0)) {
+      return false
+    }
+  }
+  return true
+}
+
 /** The value after flag `i`, or "" when there is none. */
 const flagValue = (argv: string[], i: i32): string => {
   if (i + 1 < argv.length && !argv[i + 1].startsWith("-")) {
@@ -91,6 +107,9 @@ const schemaArgs = (argv: string[]): SchemaArgs => {
       if (opts.root.length > 0) {
         return schemaUsage(args, "one --root at most")
       }
+      if (!isIdentifier(value)) {
+        return schemaUsage(args, `--root ${value}: the name is not an identifier`)
+      }
       opts.root = value
       i += 2
     } else if (arg === "--name") {
@@ -98,7 +117,10 @@ const schemaArgs = (argv: string[]): SchemaArgs => {
       if (eq < 1 || !value.startsWith("#") || eq === value.length - 1) {
         return schemaUsage(args, "--name needs <#pointer>=<Name>")
       }
-      opts.namePointers.push(value.substring(1, eq))
+      if (!isIdentifier(value.substring(eq + 1))) {
+        return schemaUsage(args, `--name ${value}: the name is not an identifier`)
+      }
+      opts.namePointers.push(value.substring(0, eq))
       opts.nameValues.push(value.substring(eq + 1))
       i += 2
     } else if (arg === "--allow-unknown") {
@@ -146,7 +168,7 @@ const flagsLine = (opts: SchemaOptions): string => {
     flags.push(`--root ${opts.root}`)
   }
   for (let i = 0; i < opts.namePointers.length; i++) {
-    flags.push(`--name #${opts.namePointers[i]}=${opts.nameValues[i]}`)
+    flags.push(`--name ${opts.namePointers[i]}=${opts.nameValues[i]}`)
   }
   if (opts.exactNumbers) {
     flags.push("--exact-numbers")
