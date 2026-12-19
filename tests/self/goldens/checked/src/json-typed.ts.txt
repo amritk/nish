@@ -4167,11 +4167,11 @@ function jsonCoerceDefaultProblem(ctx: CheckContext, info: StructInfo, field: Fi
   callee +0:13 jsonFieldOf -> @jsonFieldOf
   local +4:9 init: Node | null (const)
   local +5:9 literal: boolean (const)
-  callee +7:66 TypeTable.typeName -> @TypeTable.typeName
-  local +12:9 cls: StructInfo | null (const)
-  local +14:11 path: string[] (const)
-  local +15:11 problem: string (const)
-  callee +15:21 jsonResetProblem -> @jsonResetProblem
+  callee +9:48 TypeTable.typeName -> @TypeTable.typeName
+  local +14:9 cls: StructInfo | null (const)
+  local +16:11 path: string[] (const)
+  local +17:11 problem: string (const)
+  callee +17:21 jsonResetProblem -> @jsonResetProblem
 function checkJsonCoerceDefaults(ctx: CheckContext, info: StructInfo): void -> @checkJsonCoerceDefaults
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via jsonCoerceDefaultProblem

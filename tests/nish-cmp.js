@@ -33194,6 +33194,13 @@ const DECLARED = [
     changelog: "call a C handle without an arena scope",
     why: "a call of a declare function whose result is an opaque class or a declare class pointer is C's memory, no allocation site, so a function holding one no longer marks and releases the arena around it and the module stops declaring nish_arena_mark and nish_arena_release",
   })),
+  // WP61 S2: a new case decoding with `coerce: true`.
+  {
+    program: "tests/link/json_coerce/main.ts",
+    file: "exit",
+    changelog: "coercion",
+    why: "a case new in this change: its classes carry `coerce` in their typed-JSON options, which the reference does not have",
+  },
 ]
 
 /**
