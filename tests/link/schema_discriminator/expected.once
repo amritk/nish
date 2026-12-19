@@ -1,0 +1,2 @@
+define internal %union.tagged* @.json.decode.union.union.Cat.Dog(%struct.JsonDecoder* %r, %union.tagged* %v)
+@.json.decode.Owner :: call %union.tagged* @.json.decode.union.union.Cat.Dog(%struct.JsonDecoder* %r, %union.tagged* %
