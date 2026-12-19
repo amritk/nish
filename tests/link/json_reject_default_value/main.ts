@@ -1,5 +1,6 @@
-// A missing optional key sets its field to the initializer, so an optional
-// field without one is refused (NL2498).
+// NL2883: an optional field's default is what its constructor assigns, and
+// only `[]`, `new Map()` or `new C()` with no arguments can be reset in
+// place, so a string assigned there is refused: it needs an initializer.
 import { JsonWriter } from "nish/json";
 import { jsonEncode } from "nish/json-typed";
 

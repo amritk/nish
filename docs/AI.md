@@ -3324,10 +3324,16 @@ more keys over all the maps of one decode than `d.maxMapKeys` (4,096 unless
 set) `JSON_DECODE_MAP_LIMIT`. A class
 the decoder makes (an array's element, a `| null` field's object, a map's
 value) has a constructor with no parameters (NL2488). A class's options are
-one `static readonly json = { rename: { field: "key" }, optional: ["field"] }`
+one `static readonly json = { rename: { field: "key" }, optional: ["field"], unknown: "ignore" }`
 literal, the only `static` a class may have: `rename` gives a field its key on
-the wire, and a missing `optional` key sets its field to the initializer, so
-an optional field has one (NL2498). Each misuse is its own code where the class
+the wire, and a missing `optional` key resets its field to its default — the
+initializer, or for a field with none the `[]`, `new Map()` or `new C()` its
+constructor assigns once, unconditionally, and nothing more (NL2883); a
+`new C()` default's class takes no constructor arguments and its constructor
+only assigns defaults (NL2884), since the reset empties the field's object in
+place. `unknown: "ignore"` or `"error"` decides the class's own unknown keys
+whatever `d.ignoreUnknown` says (a nested class without it follows the
+decoder); any other value, or `unknown` with `rest`, is NL2885. Each misuse is its own code where the class
 is declared: not `static readonly` or on a generic class (NL2492), not a
 literal (NL2493), an unknown option (NL2494), a name that is no field (NL2495),
 a rename to a non-string (NL2496) or to a key that is not valid UTF-8
