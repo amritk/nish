@@ -79,7 +79,7 @@ This stage escalates the five rows whose fix is in no later stage's files,
 or whose cause the evidence does not establish. Each line says why; the
 row's section has the evidence.
 
-escalated: `sieve` the fix is `boolean[]` element type (`src/types.ts`, which no stage owns, and `src/emit-arrays.ts`), outside S4's files
+escalated: `sieve` the `i8` element slots S4 built move golden IR in `tests/cases/` and `tests/link/`, outside S4's files
 
 escalated: `vec3` no cause in the counts; the candidate flag is in `scripts/build.sh`, outside S4's files and in no stage's todo
 
@@ -327,6 +327,30 @@ the element type.
 
 Rust executes 2.4x Nish's instructions and is still slower, so instruction
 count alone does not set this row.
+
+**S4: both halves built, the goldens they move are outside S4's files.**
+S4 stores a `boolean[]` element as an `i8` slot in `src/emit-arrays.ts`:
+a store widens the `i1` with `zext`, a load reads the byte with
+`!range !{i8 0, i8 2}` and truncates it, and a `boolean` scalar stays `i1`.
+The byte in memory is the same 0 or 1 as before, so the runtime and the
+modules that still read an element as `i1` see no change. The compiled sieve
+runs 2,631,402,813 instructions, the "elements as `i8`" row above.
+
+For the index checks, a hand-edited copy of that `.ll` hoists one fact per
+loop to its preheader, `fast = sext(n) < len`, and rewrites each in-loop
+check from `idx < len` to `fast | idx < len`. Every check stays in the
+code and still panics on the iteration that reaches a bad index. That copy
+runs 2,364,216,591 instructions, below C's 2,403,881,326.
+The emitter must use the fact only where `src/bounds.ts` proves
+the index non-negative and bounded by the loop's `<=` limit.
+
+The `i8` change moves the golden IR of every case that indexes a
+`boolean[]`. A grep for an `i1` element address
+(`getelementptr inbounds i1, i1*`) finds 13 `tests/cases/*.ll` files, among
+them `arr_literal`, `arr_new_zeroed`, `map_key_bool` and
+`map_get_value_bool`, plus `tests/link/thread_task_string/main.ll` and
+`tests/link/par_map_string/main.ll`. Those goldens are not in S4's files,
+so the row stays escalated until a stage owns them.
 
 ## vec3: slower than C (1.053)
 

@@ -155,9 +155,44 @@ const inlineStruct = (emitter: Emitter, elem: i32): StructInfo | null =>
 /** Bytes from one element to the next: `sizeof` for an inline record, the value's size otherwise. */
 const elementSize = (emitter: Emitter, elem: i32): i32 => elementStride(emitter.program, emitter.table, elem)
 
-/** The LLVM type of one slot: `%struct.P` inline, the value type otherwise. */
+/**
+ * The LLVM type of one slot: `%struct.P` inline, `i8` for a `boolean`, the
+ * value type otherwise. A `boolean` is an `i1` everywhere else, but an `i1`
+ * slot keeps LLVM's loop-idiom pass from making a clearing loop a `memset`
+ * and the vectoriser from widening a loop over the slots, so its byte is
+ * stored as the `i8` it already is in memory: `storeSlot` widens the value
+ * and `loadSlot` narrows it back, and the bytes are 0 or 1 either way.
+ */
 const slotType = (emitter: Emitter, elem: i32): string =>
-  elementLLVMType(emitter.program, emitter.table, elem)
+  elem === T_BOOL ? "i8" : elementLLVMType(emitter.program, emitter.table, elem)
+
+/**
+ * Load the value in the slot at `ptr`: a `boolean`'s byte is narrowed to its
+ * `i1`, and its `!range` says it holds 0 or 1, so the narrowing folds away
+ * where the byte is used as a count.
+ */
+const loadSlot = (emitter: Emitter, ptr: string, elem: i32, attrs: string): string => {
+  if (elem !== T_BOOL) {
+    const ty = emitter.llvm(elem)
+    return emitter.fn.emitValue(`load ${ty}, ${ty}* ${ptr}${emitter.alignSuffix(elem)}${attrs}`)
+  }
+  const range = emitter.metadata("!{i8 0, i8 2}")
+  const byte = emitter.fn.emitValue(
+    `load i8, i8* ${ptr}${emitter.alignSuffix(elem)}${attrs}, !range ${range}`
+  )
+  return emitter.fn.emitValue(`trunc i8 ${byte} to i1`)
+}
+
+/** Store `value` into the slot at `ptr`, a `boolean` widened to its byte (`slotType`). */
+const storeSlot = (emitter: Emitter, ptr: string, elem: i32, value: string, attrs: string): void => {
+  let ty = emitter.llvm(elem)
+  let stored = value
+  if (elem === T_BOOL) {
+    ty = "i8"
+    stored = emitter.fn.emitValue(`zext i1 ${value} to i8`)
+  }
+  emitter.fn.emit(`store ${ty} ${stored}, ${ty}* ${ptr}${emitter.alignSuffix(elem)}${attrs}`)
+}
 
 // ---- Alias domains ------------------------------------------------------------------
 
@@ -1078,10 +1113,7 @@ const loadElement = (emitter: Emitter, base: ArrayBase, elem: i32, idx: string):
   if (inlineStruct(emitter, elem) !== null) {
     return slot
   }
-  const ty = emitter.llvm(elem)
-  return emitter.fn.emitValue(
-    `load ${ty}, ${ty}* ${slot}${emitter.alignSuffix(elem)}${valueSlotAccess(emitter, elem)}${arrayLoadFacts(emitter, elem)}`
-  )
+  return loadSlot(emitter, slot, elem, `${valueSlotAccess(emitter, elem)}${arrayLoadFacts(emitter, elem)}`)
 }
 
 /**
@@ -1093,10 +1125,7 @@ const loadElement = (emitter: Emitter, base: ArrayBase, elem: i32, idx: string):
 const storeElement = (emitter: Emitter, ptr: string, elem: i32, value: string): void => {
   const info = inlineStruct(emitter, elem)
   if (info === null) {
-    const ty = emitter.llvm(elem)
-    emitter.fn.emit(
-      `store ${ty} ${value}, ${ty}* ${ptr}${emitter.alignSuffix(elem)}${valueSlotAccess(emitter, elem)}`
-    )
+    storeSlot(emitter, ptr, elem, value, valueSlotAccess(emitter, elem))
     return
   }
   const ty = `%struct.${info.name}`
@@ -1624,7 +1653,6 @@ export const emitVectorAccess = (emitter: Emitter, expr: Node, store: boolean): 
 export const emitElementAssignment = (emitter: Emitter, expr: Node): string => {
   const target = expr.children[0]
   const elem = emitter.typeOf(target)
-  const ty = emitter.llvm(elem)
   const field = cArrayElementPointer(emitter, target)
   if (field !== null) {
     return emitCArrayAssignment(emitter, expr, elem, field)
@@ -1652,9 +1680,7 @@ export const emitElementAssignment = (emitter: Emitter, expr: Node): string => {
   // what keeps `xs[next()] |= 1` to one call and one bounds check.
   emitBoundsCheck(emitter, base, idx, target)
   const slot = elementPointer(emitter, base, elem, idx)
-  const old = emitter.fn.emitValue(
-    `load ${ty}, ${ty}* ${slot}${emitter.alignSuffix(elem)}${valueSlotAccess(emitter, elem)}`
-  )
+  const old = loadSlot(emitter, slot, elem, valueSlotAccess(emitter, elem))
   let value = ""
   if (isBitwiseAssignment(expr.text)) {
     value = emitBitwiseCombine(emitter, expr.text, elem, old, expr.children[1])
@@ -1672,9 +1698,7 @@ export const emitElementAssignment = (emitter: Emitter, expr: Node): string => {
     emitRangeCheck(emitter, idx, baseLength(emitter, base))
     store = elementPointer(emitter, base, elem, idx)
   }
-  emitter.fn.emit(
-    `store ${ty} ${value}, ${ty}* ${store}${emitter.alignSuffix(elem)}${valueSlotAccess(emitter, elem)}`
-  )
+  storeSlot(emitter, store, elem, value, valueSlotAccess(emitter, elem))
   return value
 }
 
@@ -2831,7 +2855,8 @@ const emitFill = (emitter: Emitter, expr: Node, arr: string, elem: i32): string 
     const count = fn.emitValue(`call i64 ${emitter.useRuntime("llvm.smax.i64")}(i64 ${span}, i64 0)`)
     emitter.declare(`declare void @${MEMSET}(i8* nocapture writeonly, i8, i64, i1 immarg)`)
     const at = elementBytes(emitter, arr, elem, from)
-    fn.emit(`call void @${MEMSET}(i8* ${at}, i8 ${value}, i64 ${count}, i1 false)${elementAccess(emitter)}`)
+    const byte = elem === T_BOOL ? fn.emitValue(`zext i1 ${value} to i8`) : value
+    fn.emit(`call void @${MEMSET}(i8* ${at}, i8 ${byte}, i64 ${count}, i1 false)${elementAccess(emitter)}`)
     return "void"
   }
   const slot = fn.emitAlloca("fill.at", "i64", 8)
