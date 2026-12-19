@@ -1630,7 +1630,9 @@ export class TypeTable {
       case K_FNREF:
         // The tag its dispatcher switches on (WP51 §2.4), and after it the
         // captures of a closure the type may hold (WP93 S4).
-        return this.fnRefWidths[this.refs[type]] > 0 ? `{ i32, [${this.fnRefWidths[this.refs[type]]} x i64] }` : "i32"
+        return this.fnRefWidths[this.refs[type]] > 0
+          ? `{ i32, [${this.fnRefWidths[this.refs[type]]} x i64] }`
+          : "i32"
       default:
         process.exit(internalErrorFor(`internal error: llvmType of kind ${this.kinds[type]}`, this.json))
     }

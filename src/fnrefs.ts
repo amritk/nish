@@ -212,10 +212,10 @@ export const checkValueArrow = (ctx: CheckContext, arrow: Node, scope: Scope, wa
 }
 
 /** WP93 S4: the most captures a closure carries, one 8-byte slot each. */
-export const CLOSURE_SLOTS: i32 = 4
+const CLOSURE_SLOTS: i32 = 4
 
 /** Whether a value of LLVM type `llvm` fits one 8-byte closure slot. */
-export const closureSlotFits = (llvm: string): boolean =>
+const closureSlotFits = (llvm: string): boolean =>
   llvm === "i1" ||
   llvm === "i8" ||
   llvm === "i16" ||

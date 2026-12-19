@@ -100,8 +100,7 @@ const pointerBytes = (ctx: CheckContext): i32 => (ctx.wasm ? 4 : 8)
  * every other type is its own alignment, which is right for every scalar
  * and every pointer, except a closure-carrying reference (`byteSize`).
  */
-const sizeOfField = (ctx: CheckContext, type: i32): i32 =>
-  ctx.table.widthWithPointer(type, pointerBytes(ctx))
+const sizeOfField = (ctx: CheckContext, type: i32): i32 => ctx.table.widthWithPointer(type, pointerBytes(ctx))
 
 /**
  * The width and alignment the padding warning gives a field: four bytes for a

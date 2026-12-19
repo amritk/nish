@@ -1154,7 +1154,7 @@ function TypeTable.llvmType(this: TypeTable, type: i32): string -> @TypeTable.ll
   callee +8:20 TypeTable.laneCount -> @TypeTable.laneCount
   callee +8:46 TypeTable.llvmType -> @TypeTable.llvmType
   callee +10:20 TypeTable.laneCount -> @TypeTable.laneCount
-  callee +20:22 internalErrorFor -> @internalErrorFor
+  callee +22:22 internalErrorFor -> @internalErrorFor
 function TypeTable.alignOf(this: TypeTable, type: i32): i32 -> @TypeTable.alignOf [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: type
