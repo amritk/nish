@@ -87,7 +87,7 @@ const findSysroot = () => {
 
 /** compiler-rt's wasm32 builtins, where scripts/build.sh looks for them. */
 const findBuiltins = (sysroot) => {
-  const resourceDir = execFileSync(CC, ["-print-resource-dir"], { encoding: "utf8" }).trim()
+  const resourceDir = execFileSync(CC, ["-print-resource-dir"], { encoding: "utf8", timeout: 60_000 }).trim()
   const candidates = [
     join(resourceDir, "lib", "wasi", "libclang_rt.builtins-wasm32.a"),
     process.env.WASI_BUILTINS,
@@ -141,6 +141,8 @@ const build = (out) => {
       cwd: root,
       stdio: ["ignore", "ignore", "pipe"],
       maxBuffer: 64 << 20,
+      // The whole compiler at -Oz, inside the 900 s tests/run.js gives the build.
+      timeout: 600_000,
       env: { ...process.env, WASI_SYSROOT: sysroot },
     }
   )
@@ -170,6 +172,7 @@ const build = (out) => {
       ],
       {
         stdio: ["ignore", "inherit", "inherit"],
+        timeout: 120_000,
       }
     )
     return object

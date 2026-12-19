@@ -187,6 +187,9 @@ export const createPipeline = async ({ compiler, toolchain, asset, fetchProgress
       return stopped("check", checked.status, checked.stderr, diagnostics)
     }
 
+    // Each run links from its own tree, so two runs in flight never share an
+    // object's name.
+    const inputs = { ...linkFiles }
     const objects = []
     for (const [path, ir] of Object.entries(checked.files).sort(([a], [b]) => (a < b ? -1 : 1))) {
       const name = baseName(path)
@@ -197,7 +200,7 @@ export const createPipeline = async ({ compiler, toolchain, asset, fetchProgress
       if (compiled.status !== 0) {
         return stopped("compile", compiled.status, compiled.stderr, diagnostics)
       }
-      linkFiles[object] = compiled.files[object]
+      inputs[object] = compiled.files[object]
       objects.push(object)
     }
 
@@ -206,16 +209,13 @@ export const createPipeline = async ({ compiler, toolchain, asset, fetchProgress
     const linked = await runTool(
       toolchain.commands["wasm-ld"],
       ["-m", "wasm32", crt1, ...LINK_FLAGS, ...objects, ...runtime, ...libraries, "-o", "main.wasm"],
-      linkFiles
+      inputs
     )
-    for (const object of objects) {
-      delete linkFiles[object]
-    }
     if (linked.status !== 0) {
       return stopped("link", linked.status, linked.stderr, diagnostics)
     }
 
-    const host = new WasiHost({ args: [entry.replace(/\.ts$/, ""), ...argv] })
+    const host = new WasiHost({ args: [baseName(entry).replace(/\.ts$/, ""), ...argv] })
     const { instance } = await WebAssembly.instantiate(linked.files["main.wasm"], host.imports())
     let status
     try {
