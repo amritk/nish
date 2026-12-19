@@ -1,0 +1,1 @@
+{"file":"tests/link/compat_date_template/main.ts","line":5,"column":18,"endLine":5,"endColumn":19,"severity":"error","code":"NL2238","doc":"docs/reference/diagnostics/nl2xxx.md#nl2238","message":"Template literal hole must be string, number, or boolean, got Date"}

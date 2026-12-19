@@ -8,8 +8,9 @@
 // `for-of-string` (a `for...of` over a `string`, a code point per pass),
 // `optional-params` (`x?: T` and a default that is not a constant, evaluated
 // on each call that leaves it out) and `overloads` (bodiless signatures before
-// one implementation, `src/overloads.ts`); a feature a build does not allow leaves the dialect accepting what strict
-// accepts.
+// one implementation, `src/overloads.ts`). C-lib builds `date` (the `Date`
+// object, UTC only, from `std/date.ts`: `src/compat-date.ts`). A feature a
+// build does not allow leaves the dialect accepting what strict accepts.
 
 import { NUMBER_MODE_F64 } from "./context"
 import { Options } from "./options"
@@ -23,6 +24,7 @@ export const compatFeatureNames = (): string[] => {
     "for-of-string",
     "optional-params",
     "overloads",
+    "date",
   ]
   return names
 }

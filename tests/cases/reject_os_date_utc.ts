@@ -1,5 +1,6 @@
-// WP34 N3: `Date.UTC` is refused, like every `Date` member but `now`.
-export const test = (): number => {
-  const t = Date.UTC(2026, 8, 29);
-  return 0;
+// WP34 N3: strict mode refuses `Date.UTC`, like every `Date` member but
+// `now`; `--compat=date` (WP28 C-lib) binds it to `std/date.ts`'s `dateUTC`.
+export const main = (): void => {
+  console.log(Date.UTC(2026, 8, 29));
+  console.log(Date.UTC(2024, 1));
 };

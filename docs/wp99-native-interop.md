@@ -1,6 +1,6 @@
 # WP99: first-class C, C++ and Rust interop
 
-**Status: planned, decisions settled; no stage is built.** The stages are in §8 and on the
+**Status: S0 is built (the survey, §3.1); no other stage is.** The stages are in §8 and on the
 plan's parent issue. [LANGUAGE.md](LANGUAGE.md#calling-c) stays normative.
 WP66 S6 (C callbacks, [#1997](https://github.com/amritk/nish/issues/1997))
 comes before every callback stage here and is not repeated.
@@ -9,7 +9,8 @@ Every claim about today's code is anchored at commit `c87ed1c4`, on `main`,
 and was checked against the 0.55.0 compiler in `build/seed`, on x86-64 Linux
 with clang 18.1.3, rustc 1.97.0 (LLVM 22.1.6) and the libstdc++ 13 headers.
 The §3 measurements ran `nish c-import` over the system headers of that
-container. Their output was not committed; S0 makes the run repeatable.
+container. Their output was not committed; S0 made the run repeatable
+(§3.1, `scripts/interop-survey.mjs`).
 
 Read [WP27](wp27-ffi.md) (calling C), [WP53](wp53-ffi-buffers-handles.md)
 (buffers and handles) and [WP66](wp66-c-headers.md) (C libraries from their
@@ -118,6 +119,72 @@ What these numbers say:
 - **Two headers fail completely, and one binds nothing** (S1). No change to
   the language fixes those; c-import needs flags and the ability to follow
   includes.
+
+### 3.1 The survey (S0)
+
+`node scripts/interop-survey.mjs` repeats the run above and adds two
+measures to it. A stage reports against it, and `tests/run.js`'s `c-import`
+section pins its figures for the two vendored headers, so a change that binds
+less, types less or makes a call cost more fails there.
+
+- **Typed** counts the bound functions with no `CPtr` and no `OutPtr` in
+  their signature: the checker knows what each of their pointers points at.
+  **Untyped positions** counts each parameter and result that is one of
+  those. This is the type-safety measure; S9, S12 and S21 move it.
+- **At C's cost** counts the bound functions whose call compiles, in the
+  no-panic scope, to the call C itself makes. The survey writes one caller
+  per bound function into the module, compiles it, and reads the caller's
+  IR: a call is at C's cost when the caller names no symbol but the C
+  function, a string literal and the survey's own C sources and sinks. It
+  passes a buffer's count as `toU64(b.length)`, the one count the compiler
+  proves, and a string as a literal it proves free of NUL.
+
+The first run, on x86-64 Linux with clang 18.1.3, with S0's compiler (`main`
+at `857ba2b8` and S0's change to `src/escape.ts`):
+
+| Header | Bound | Typed | Untyped positions | At C's cost | Before S0 | Not bound |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `zlib.h` | 78 | 57 | 26 | 75 | 75 | 12 |
+| `png.h` | 228 | 3 | 406 | 223 | 223 | 69 |
+| `sqlite3.h` | 235 | 63 | 239 | 214 | 193 | 78 |
+| `expat.h` | 39 | 31 | 9 | 35 | 1 | 36 |
+| `lzma.h` | 0 | 0 | 0 | 0 | 0 | 10 |
+| `pcre2.h` | **fails** | | | | | |
+| `yaml.h` | 46 | 2 | 67 | 45 | 45 | 13 |
+| `ncurses.h` | 357 | 302 | 57 | 354 | 160 | 318 |
+| `openssl/sha.h` | 23 | 3 | 35 | 23 | 23 | 5 |
+| `openssl/evp.h` | **fails** | | | | | |
+| `runtime/sqlite/sqlite3.h` (vendored) | 242 | 66 | 243 | 221 | 197 | 80 |
+| `tests/c-import/survey.h` (fixture) | 25 | 18 | 7 | 24 | 21 | 17 |
+
+"Before S0" is the same survey run with the 0.72.0 compiler in
+`build/seed`. The difference is one cost the survey found: a function that
+held an opaque class or a `declare class` a C function returned got an arena
+scope, a `nish_arena_mark` and a `nish_arena_release` around its body,
+because the escape pass counted every pointer result of a `declare function`
+as an allocation. Only a `string` result is one (it is copied into the
+arena), so S0 counts only that (`src/escape.ts`, `visitCall`). `expat.h`'s
+`XML_Parser` and `ncurses.h`'s `WINDOW` are opaque classes, which is why
+those two headers move most.
+
+What the survey says now:
+
+- **Every bound call but one shape costs what C's call costs.** The one left
+  is a `const char *` result: Nish copies it into a `string` (`strchr` for
+  its length, then `nish_str_new`), because C may free or change the bytes
+  after the call and a `string` must stay valid. 3 `zlib.h` calls, 5
+  `png.h`, 21 `sqlite3.h`, 4 `expat.h`, 1 `yaml.h` and 3 `ncurses.h` pay it.
+  A borrowed form, valid only until the next call, is the way to avoid it;
+  no stage plans one yet.
+- **Types are the larger gap.** `png.h` types 3 of its 228 functions and
+  `yaml.h` 2 of 46, because their handles (`png_structp`, `yaml_parser_t *`)
+  stay a `CPtr` once any function takes a pointer to one. The handle classes
+  of S9 and S12 are what move this column.
+- `tests/c-import/survey.h` holds one declaration per shape a later stage
+  binds (a `short`, a struct by value, a union, a bitfield, a variadic, a
+  global, a macro, a stored callback), each in its `Not bound` list today,
+  and an included header, `survey/part.h`, whose function c-import does not
+  see until S1. A stage that binds a shape raises the fixture's pin.
 
 ## 4. What "first-class" means here
 
