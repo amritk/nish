@@ -1654,6 +1654,74 @@ dispatcher for `f(x)` takes the whole value, switches on the tag and reads
 `k` back out of the slot for `@make$arrow0` (docs/LANGUAGE.md, "Closures").
 
 <!-- cookbook:begin closure-capture -->
+```ts
+// A capturing arrow in value position: it is lifted to a generated top-level
+// function, `make$arrow0`, that takes its capture `k` after its own
+// parameters, and a value of `Op` is that function's tag beside one 8-byte
+// slot, which `make` fills with `k` when the arrow is made.
+type Op = (x: i32) => i32
+
+const make = (k: i32): Op => (x: i32): i32 => (x > k ? x : k)
+
+export const apply = (k: i32, x: i32): i32 => {
+  const f = make(k)
+  return f(x)
+}
+```
+
+```llvm
+define internal noundef { i32, [1 x i64] } @make(i32 noundef %k) #0 {
+entry:
+  %0 = insertvalue { i32, [1 x i64] } zeroinitializer, i32 1, 0
+  %1 = zext i32 %k to i64
+  %2 = insertvalue { i32, [1 x i64] } %0, i64 %1, 1, 0
+  ret { i32, [1 x i64] } %2
+}
+
+define noundef i32 @apply(i32 noundef %k, i32 noundef %x) #0 {
+entry:
+  %f.addr = alloca { i32, [1 x i64] }, align 8
+  %0 = call { i32, [1 x i64] } @make(i32 %k)
+  store { i32, [1 x i64] } %0, { i32, [1 x i64] }* %f.addr, align 8
+  %1 = load { i32, [1 x i64] }, { i32, [1 x i64] }* %f.addr, align 8
+  %2 = call i32 @$ref.0.fr1.i32.i32.0({ i32, [1 x i64] } %1, i32 %x)
+  ret i32 %2
+}
+
+define internal noundef i32 @make$arrow0(i32 noundef %x, i32 noundef %k) #0 {
+entry:
+  %0 = icmp sgt i32 %x, %k
+  br i1 %0, label %cond.true, label %cond.false
+
+cond.true:
+  br label %cond.end
+
+cond.false:
+  br label %cond.end
+
+cond.end:
+  %1 = phi i32 [ %x, %cond.true ], [ %k, %cond.false ]
+  ret i32 %1
+}
+
+define internal noundef i32 @$ref.0.fr1.i32.i32.0({ i32, [1 x i64] } %$env, i32 noundef %$a0) #0 {
+entry:
+  %$t = extractvalue { i32, [1 x i64] } %$env, 0
+  %0 = extractvalue { i32, [1 x i64] } %$env, 1, 0
+  %1 = trunc i64 %0 to i32
+  %2 = call i32 @make$arrow0(i32 %$a0, i32 %1)
+  ret i32 %2
+}
+
+attributes #0 = { nounwind willreturn readnone "probe-stack"="inline-asm" }
+
+!llvm.module.flags = !{!0, !1, !2, !3, !4}
+!0 = !{i32 8, !"cf-protection-branch", i32 1}
+!1 = !{i32 8, !"cf-protection-return", i32 1}
+!2 = !{i32 8, !"branch-target-enforcement", i32 1}
+!3 = !{i32 8, !"sign-return-address", i32 1}
+!4 = !{i32 4, !"probe-stack", !"inline-asm"}
+```
 <!-- cookbook:end closure-capture -->
 
 ### A nullable function reference passed as an argument
