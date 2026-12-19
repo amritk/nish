@@ -1546,7 +1546,7 @@ export class SchemaGen {
       if (wire === null) {
         return this.tagProblem(out, bp, `this branch gives the tag \`${out.key}\` no value`)
       }
-      if ((own === null || own !== wire) && this.tagConstrained(out.targets[b], out.key)) {
+      if (this.tagConstrained(out.targets[b], out.key, own === null || own !== wire)) {
         return this.tagProblem(
           out,
           bp,
@@ -1596,12 +1596,42 @@ export class SchemaGen {
     return null
   }
 
-  /** Whether the object schema `v`'s property `key` has a `const` or an `enum`. */
-  tagConstrained(v: i32, key: string): boolean {
+  /**
+   * Whether the object schema `v`'s property `key` says more than that it
+   * holds the branch's tag: anything but annotations, `"type": "string"`
+   * and, unless `valueOff` (its `const` or `enum` is not the tag), a
+   * `const` or `enum`. The tag field drops the property's schema, so a
+   * `$ref`, a `pattern` or another `type` there would go unchecked.
+   */
+  tagConstrained(v: i32, key: string, valueOff: boolean): boolean {
     const doc = this.doc
     const props = doc.kind(v) === JSON_VALUE_OBJECT ? doc.get(v, "properties") : -1
     const p = props >= 0 && doc.kind(props) === JSON_VALUE_OBJECT ? doc.get(props, key) : -1
-    return p >= 0 && doc.kind(p) === JSON_VALUE_OBJECT && (doc.get(p, "const") >= 0 || doc.get(p, "enum") >= 0)
+    if (p < 0) {
+      return false
+    }
+    if (doc.kind(p) !== JSON_VALUE_OBJECT) {
+      return true
+    }
+    const notes = ITEM_NOTES()
+    for (let i = 0; i < doc.length(p); i++) {
+      const k = doc.keyAt(p, i)
+      const typeString =
+        k === "type" &&
+        doc.kind(doc.get(p, k)) === JSON_VALUE_STRING &&
+        doc.string(doc.get(p, k)) === "string"
+      const value = k === "const" || k === "enum"
+      if (
+        !typeString &&
+        !listHas(notes, k) &&
+        !k.startsWith("x-") &&
+        !listHas(this.options.allowUnknown, k) &&
+        (valueOff || !value)
+      ) {
+        return true
+      }
+    }
+    return false
   }
 
   /** Whether the object schema `v` lists `key` in its `required`. */
@@ -1994,6 +2024,8 @@ export class SchemaGen {
 
   /** The pointer the last `resolveRef` read, without its `#`. */
   refPointer: string = ""
+  /** The pointer of the schema the last `defaultOf` stopped at. */
+  defaultAt: string = ""
   /** The document's root, which a `$ref` pointer starts from. */
   rootHandle: i32 = -1
   usesJsonNumber: boolean = false
@@ -2349,7 +2381,7 @@ export class SchemaGen {
       f.init = value
     }
     const extra: string[] = []
-    if (f.optional && this.defaultOf(v) < 0) {
+    if (f.optional && this.defaultOf(v, pointer) < 0) {
       extra.push("Written by encode even when the input left it out.")
     }
     f.doc = this.jsdoc(notes, extra)
@@ -2361,11 +2393,12 @@ export class SchemaGen {
    * The `default` of the schema `v`, or of the schema its `$ref` names
    * when `v` has none: the field starts as the schema it uses would.
    */
-  defaultOf(v: i32): i32 {
+  defaultOf(v: i32, pointer: string): i32 {
     const doc = this.doc
+    this.defaultAt = pointer
     // resolveRef sets refPointer and refuses a bad `$ref`; the type walk
     // reads and refuses those itself, so this lookup leaves both as it found them
-    const pointer = this.refPointer
+    const refPointer = this.refPointer
     const failure = this.failure
     let found = -1
     let at = v
@@ -2377,8 +2410,9 @@ export class SchemaGen {
         break
       }
       at = this.resolveRef(doc.string(ref), "")
+      this.defaultAt = this.refPointer
     }
-    this.refPointer = pointer
+    this.refPointer = refPointer
     this.failure = failure
     return found
   }
@@ -2399,7 +2433,8 @@ export class SchemaGen {
    */
   defaultValue(v: i32, pointer: string, t: SchemaType): string {
     const doc = this.doc
-    const dflt = this.defaultOf(v)
+    const dflt = this.defaultOf(v, pointer)
+    const dfltAt = this.defaultAt
     if (dflt >= 0) {
       if (
         doc.kind(dflt) === JSON_VALUE_NUMBER &&
@@ -2407,7 +2442,7 @@ export class SchemaGen {
         !isPlainInteger(doc.numberText(dflt))
       ) {
         this.refuse(
-          `${pointer}/default`,
+          `${dfltAt}/default`,
           `an integer default is spelled in digits, not ${doc.numberText(dflt)}`
         )
         return t.zero
@@ -2433,7 +2468,7 @@ export class SchemaGen {
     }
     if (dflt >= 0) {
       this.warnings.push(
-        `#${pointer}/default: a \`${t.text}\` field cannot hold ${doc.stringify(dflt)}; it starts at ${derived}`
+        `#${dfltAt}/default: a \`${t.text}\` field cannot hold ${doc.stringify(dflt)}; it starts at ${derived}`
       )
     }
     return derived

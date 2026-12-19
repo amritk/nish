@@ -1,0 +1,23 @@
+{
+  "title": "Zoo",
+  "type": "object",
+  "required": ["pet"],
+  "properties": {
+    "pet": {
+      "oneOf": [{ "$ref": "#/$defs/Cat" }, { "$ref": "#/$defs/Dog" }],
+      "discriminator": { "propertyName": "k" }
+    }
+  },
+  "$defs": {
+    "Cat": {
+      "type": "object",
+      "required": ["k"],
+      "properties": { "k": { "type": "string", "minLength": 5 } }
+    },
+    "Dog": {
+      "type": "object",
+      "required": ["k"],
+      "properties": { "k": { "type": "string" } }
+    }
+  }
+}
