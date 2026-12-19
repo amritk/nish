@@ -542,8 +542,9 @@ variants run above, whose shipped-hint row also has a 101.2 ms median but an
 | vec3 | ±0.8% | 273.8 ms (4.3%) | 275.7 ms (3.3%) | 0.993 |
 
 sieve holds no `Result`, and its binary is byte-identical on both sides
-(`cmp` of the two `--profile speed` builds, one by this branch's `build/nish`
-at its head and one by the base compiler), so its row is the run's noise (both spreads above 20%), not the
+(`cmp` of the two `--profile speed --allow-panics` builds of `bench/sieve.ts`,
+one by `build/nish` built at this branch's merge of `main`, 3ca0dc4e, and one
+by the base compiler of 2777c9ed: both SHA-256 `d72b6796…`), so its row is the run's noise (both spreads above 20%), not the
 hint. The par rows are level (ratios 0.975 to 1.003, each inside its band)
 and json-fields is level (27.73 against 27.78 ns per object, band 0.5%).
 
