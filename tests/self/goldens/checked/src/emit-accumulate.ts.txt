@@ -117,23 +117,23 @@ function closeAccumulation(emitter: Emitter, acc: RecursionLoop): void -> @close
   pointer emitter: size=456 writesThrough=true captured=false passedTo=checkedAdd#0 checkedAdd#0 releaseScope#0
   pointer acc: size=80 writesThrough=false captured=false passedTo=paramPhi#0 headPhi#0 headPhi#0 headPhi#0 checkedAdd#1 checkedAdd#1
   stackSites=2 stackLocals=2
-  local -26:9 fn: IRFunction (const)
-  local -25:9 lines: string[] (const)
-  local -24:9 operands: string[] (const)
-  local -23:9 names: string[] (const)
-  local -22:12 i: i32 (let)
-  local -21:11 name: string (const)
-  local -20:11 type: string (const)
-  local -19:11 passed: string[] (const)
-  local -18:16 args: string[] (const)
-  callee -13:16 paramPhi -> @paramPhi
-  callee -12:19 paramOperand -> @paramOperand
-  local -10:9 width: string (const)
+  local -27:9 fn: IRFunction (const)
+  local -26:9 lines: string[] (const)
+  local -25:9 operands: string[] (const)
+  local -24:9 names: string[] (const)
+  local -23:12 i: i32 (let)
+  local -22:11 name: string (const)
+  local -21:11 type: string (const)
+  local -20:11 passed: string[] (const)
+  local -19:16 args: string[] (const)
+  callee -14:16 paramPhi -> @paramPhi
+  callee -13:19 paramOperand -> @paramOperand
+  local -11:9 width: string (const)
+  local -10:9 max: string (const)
+  callee -10:15 maxOf -> @maxOf
   callee -9:14 headPhi -> @headPhi
-  callee -9:47 maxOf -> @maxOf
   callee -8:14 headPhi -> @headPhi
   callee -7:14 headPhi -> @headPhi
-  callee -6:41 maxOf -> @maxOf
   local -1:9 body: string[] (const)
   local +1:9 call: IRBlock (const)
   callee +1:16 IRFunction.newBlock -> @IRFunction.newBlock
