@@ -884,13 +884,13 @@ reference never crosses the boundary in either direction:
   returns (the same diagnostic, against the field);
 - a function type in a return, a field, or a reference-typed parameter or
   local of any declaration `hostVisible`
-  (`src/visibility.ts:166`–`167`) answers yes for, which is the one place the
+  (`src/visibility.ts:153`–`154`) answers yes for, which is the one place the
   compiler decides who besides this program can call a function or see a
   layout. A foreign caller could hand in a function no set holds, which
   breaks the closed-set premise everything else rests on. Read from that
   rule, the refusal covers:
   - **every exported function of an open-world build.** `buildModeOf`
-    (`src/visibility.ts:146`–`156`) makes a build closed only under `--link`,
+    (`src/visibility.ts:133`–`143`) makes a build closed only under `--link`,
     native, with no sidecar (`--emit-header`, `--emit-dts`, `--emit-napi`,
     `--emit-napi-async`) and no `declare function`; any other build, `-o`
     alone included, leaves `export` host-visible;

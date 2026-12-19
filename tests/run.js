@@ -5212,6 +5212,28 @@ if (dealtHere("fnref")) {
       shown(compiled)
     )
   }
+  // WP93 S3: a nullable function-typed field's header comment parenthesises
+  // the function type, so `(f64) => f64 | null` does not read as a function
+  // returning `f64 | null`.
+  {
+    const header = path.join(fnrefDir, "fnref_header_nullable.h")
+    const built = spawnNish(
+      [
+        path.join(root, "tests", "link", "fnref_sidecar_emit_header_nullable", "main.ts"),
+        "-o",
+        path.join(fnrefDir, "fnref_header_nullable"),
+        "--emit-header",
+        header,
+      ],
+      { cwd: root, encoding: "utf8", timeout: 120000 }
+    )
+    const text = fs.existsSync(header) ? fs.readFileSync(header, "utf8") : ""
+    check(
+      "fnref_sidecar_emit_header_nullable: the header's `Holder.h` comment parenthesises the function type before `| null`",
+      built.status === 0 && text.includes("int32_t h; /* h: ((f64) => f64) | null */"),
+      `${shown(built)}\n${text}`
+    )
+  }
   // §4.4: no reference call leaks. Each program runs at 1000x and 10000x its
   // loop length (`new P(i % 8)` keeps its sums in range) for its peak resident
   // set. `fnref_place_set` and the half of `fnref_escape_join` that calls
