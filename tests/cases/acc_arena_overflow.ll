@@ -3,6 +3,7 @@
 @nish_argv = external global %struct.nish_array*, align 8
 @.str.0 = private unnamed_addr constant { i64, [2 x i8] } { i64 1, [2 x i8] c" \00" }, align 8
 
+declare { i32, i1 } @llvm.usub.with.overflow.i32(i32, i32)
 declare void @nish_free_arena() #2
 declare noundef i64 @nish_arena_mark() #2
 declare void @nish_arena_release(i64 noundef) #2
@@ -106,14 +107,15 @@ entry:
 rec.head:
   %c = phi i32 [ %c.in, %entry ], [ %c, %ovf.ok.1 ]
   %i = phi i32 [ %i.in, %entry ], [ %18, %ovf.ok.1 ]
-  %rec.prev = phi i32 [ 0, %entry ], [ %rec.sum, %ovf.ok.1 ]
+  %rec.room = phi i32 [ 2147483647, %entry ], [ %20, %ovf.ok.1 ]
   %rec.last = phi i32 [ 0, %entry ], [ %17, %ovf.ok.1 ]
-  %rec.sum = add i32 %rec.prev, %rec.last
-  %rec.signs = or i32 %rec.last, %rec.sum
-  %rec.cold = icmp slt i32 %rec.signs, 0
+  %rec.cold = phi i1 [ false, %entry ], [ %21, %ovf.ok.1 ]
+  %rec.sum = sub i32 2147483647, %rec.room
+  br i1 %rec.cold, label %rec.call, label %rec.body
+
+rec.body:
   %0 = icmp eq i32 %i, 0
-  %rec.leave = or i1 %0, %rec.cold
-  br i1 %rec.leave, label %rec.exit, label %if.end
+  br i1 %0, label %if.then, label %if.end
 
 if.then:
   %1 = icmp eq i32 %c, 0
@@ -164,28 +166,29 @@ ovf.ok.1:
   store i32 %15, i32* %t.addr, align 4
   %17 = load i32, i32* %t.addr, align 4
   %18 = sub nsw i32 %i, 1
+  %19 = call { i32, i1 } @llvm.usub.with.overflow.i32(i32 %rec.room, i32 %17)
+  %20 = extractvalue { i32, i1 } %19, 0
+  %21 = extractvalue { i32, i1 } %19, 1
   call void @nish_arena_release(i64 %arena.mark)
   br label %rec.head
 
-rec.exit:
-  br i1 %rec.cold, label %rec.call, label %if.then
-
 rec.call:
-  %19 = call i32 @chain(i32 %c, i32 %i)
-  %20 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %rec.last, i32 %19)
-  %21 = extractvalue { i32, i1 } %20, 0
-  %22 = extractvalue { i32, i1 } %20, 1
-  br i1 %22, label %ovf.fail, label %ovf.ok.2
-
-ovf.ok.2:
-  %23 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %rec.prev, i32 %21)
+  %rec.prev = sub i32 %rec.sum, %rec.last
+  %22 = call i32 @chain(i32 %c, i32 %i)
+  %23 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %rec.last, i32 %22)
   %24 = extractvalue { i32, i1 } %23, 0
   %25 = extractvalue { i32, i1 } %23, 1
-  br i1 %25, label %ovf.fail, label %ovf.ok.3
+  br i1 %25, label %ovf.fail, label %ovf.ok.2
+
+ovf.ok.2:
+  %26 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %rec.prev, i32 %24)
+  %27 = extractvalue { i32, i1 } %26, 0
+  %28 = extractvalue { i32, i1 } %26, 1
+  br i1 %28, label %ovf.fail, label %ovf.ok.3
 
 ovf.ok.3:
   call void @nish_arena_release(i64 %arena.mark)
-  ret i32 %24
+  ret i32 %27
 
 ovf.fail:
   call void @nish_panic_overflow(i32 0)

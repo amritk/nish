@@ -1,5 +1,6 @@
 @.str.0 = private unnamed_addr constant { i64, [2 x i8] } { i64 1, [2 x i8] c" \00" }, align 8
 
+declare { i32, i1 } @llvm.usub.with.overflow.i32(i32, i32)
 declare void @nish_free_arena() #1
 declare noundef i64 @nish_arena_mark() #1
 declare void @nish_arena_release(i64 noundef) #1
@@ -14,16 +15,17 @@ entry:
   br label %rec.head
 
 rec.head:
-  %n = phi i32 [ %n.in, %entry ], [ %15, %rec.false ], [ %18, %if.then.3 ], [ %19, %ovf.ok.3 ]
-  %k = phi i32 [ %k.in, %entry ], [ %k, %rec.false ], [ %k, %if.then.3 ], [ %21, %ovf.ok.3 ]
-  %rec.prev = phi i32 [ 0, %entry ], [ %rec.sum, %rec.false ], [ %rec.sum, %if.then.3 ], [ %rec.sum, %ovf.ok.3 ]
+  %n = phi i32 [ %n.in, %entry ], [ %15, %rec.false ], [ %21, %if.then.3 ], [ %25, %ovf.ok.3 ]
+  %k = phi i32 [ %k.in, %entry ], [ %k, %rec.false ], [ %k, %if.then.3 ], [ %27, %ovf.ok.3 ]
+  %rec.room = phi i32 [ 2147483647, %entry ], [ %17, %rec.false ], [ %23, %if.then.3 ], [ %30, %ovf.ok.3 ]
   %rec.last = phi i32 [ 0, %entry ], [ %14, %rec.false ], [ %n, %if.then.3 ], [ %k, %ovf.ok.3 ]
-  %rec.sum = add i32 %rec.prev, %rec.last
-  %rec.signs = or i32 %rec.last, %rec.sum
-  %rec.cold = icmp slt i32 %rec.signs, 0
+  %rec.cold = phi i1 [ false, %entry ], [ %18, %rec.false ], [ %24, %if.then.3 ], [ %31, %ovf.ok.3 ]
+  %rec.sum = sub i32 2147483647, %rec.room
+  br i1 %rec.cold, label %rec.call, label %rec.body
+
+rec.body:
   %0 = icmp sle i32 %n, 0
-  %rec.leave = or i1 %0, %rec.cold
-  br i1 %rec.leave, label %rec.exit, label %if.end
+  br i1 %0, label %if.then, label %if.end
 
 if.then:
   %1 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %rec.sum, i32 %k)
@@ -68,45 +70,52 @@ ovf.ok.2:
 rec.false:
   %14 = mul nsw i32 2, %n
   %15 = sub nsw i32 %n, 3
+  %16 = call { i32, i1 } @llvm.usub.with.overflow.i32(i32 %rec.room, i32 %14)
+  %17 = extractvalue { i32, i1 } %16, 0
+  %18 = extractvalue { i32, i1 } %16, 1
   br label %rec.head
 
 if.end.2:
-  %16 = srem i32 %n, 2
-  %17 = icmp eq i32 %16, 0
-  br i1 %17, label %if.then.3, label %if.end.3
+  %19 = srem i32 %n, 2
+  %20 = icmp eq i32 %19, 0
+  br i1 %20, label %if.then.3, label %if.end.3
 
 if.then.3:
-  %18 = sub nsw i32 %n, 1
+  %21 = sub nsw i32 %n, 1
+  %22 = call { i32, i1 } @llvm.usub.with.overflow.i32(i32 %rec.room, i32 %n)
+  %23 = extractvalue { i32, i1 } %22, 0
+  %24 = extractvalue { i32, i1 } %22, 1
   br label %rec.head
 
 if.end.3:
-  %19 = sub nsw i32 %n, 2
-  %20 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %k, i32 1)
-  %21 = extractvalue { i32, i1 } %20, 0
-  %22 = extractvalue { i32, i1 } %20, 1
-  br i1 %22, label %ovf.fail, label %ovf.ok.3
+  %25 = sub nsw i32 %n, 2
+  %26 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %k, i32 1)
+  %27 = extractvalue { i32, i1 } %26, 0
+  %28 = extractvalue { i32, i1 } %26, 1
+  br i1 %28, label %ovf.fail, label %ovf.ok.3
 
 ovf.ok.3:
+  %29 = call { i32, i1 } @llvm.usub.with.overflow.i32(i32 %rec.room, i32 %k)
+  %30 = extractvalue { i32, i1 } %29, 0
+  %31 = extractvalue { i32, i1 } %29, 1
   br label %rec.head
 
-rec.exit:
-  br i1 %rec.cold, label %rec.call, label %if.then
-
 rec.call:
-  %23 = call i32 @shape(i32 %n, i32 %k)
-  %24 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %rec.last, i32 %23)
-  %25 = extractvalue { i32, i1 } %24, 0
-  %26 = extractvalue { i32, i1 } %24, 1
-  br i1 %26, label %ovf.fail, label %ovf.ok.4
+  %rec.prev = sub i32 %rec.sum, %rec.last
+  %32 = call i32 @shape(i32 %n, i32 %k)
+  %33 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %rec.last, i32 %32)
+  %34 = extractvalue { i32, i1 } %33, 0
+  %35 = extractvalue { i32, i1 } %33, 1
+  br i1 %35, label %ovf.fail, label %ovf.ok.4
 
 ovf.ok.4:
-  %27 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %rec.prev, i32 %25)
-  %28 = extractvalue { i32, i1 } %27, 0
-  %29 = extractvalue { i32, i1 } %27, 1
-  br i1 %29, label %ovf.fail, label %ovf.ok.5
+  %36 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %rec.prev, i32 %34)
+  %37 = extractvalue { i32, i1 } %36, 0
+  %38 = extractvalue { i32, i1 } %36, 1
+  br i1 %38, label %ovf.fail, label %ovf.ok.5
 
 ovf.ok.5:
-  ret i32 %28
+  ret i32 %37
 
 ovf.fail:
   call void @nish_panic_overflow(i32 0)

@@ -24549,11 +24549,27 @@ if (dealtHere("arrayChecks")) {
     )
     const effects = path.join(casesDir, "acc_effects.ll")
     const effectsText = fs.existsSync(effects) ? fs.readFileSync(effects, "utf8") : ""
+    // Each loop's header holds only its phis, the sum's `sub` and the test: it
+    // branches on `%rec.cold`, which each step sets to the borrow of a `usub`
+    // taking its addend from `%rec.room`, before `rec.body` runs the body.
+    const testedLoops = effectsText.split("\ndefine ").filter((fnText) => {
+      const head = fnText.split("\nrec.head:\n")[1]?.split("\n\n")[0] ?? ""
+      const lines = head.split("\n").map((line) => line.trim())
+      const coldLine = lines.find((line) => line.startsWith("%rec.cold = ")) ?? ""
+      const cold = /^%rec\.cold = phi i1 \[ false, %entry \], \[ (%\d+), %[\w.]+ \]$/.exec(coldLine)
+      const pair = cold === null ? null : new RegExp(`\\n {2}${cold[1]} = extractvalue \\{ i32, i1 \\} (%\\d+), 1\\n`).exec(fnText)
+      return (
+        pair !== null &&
+        fnText.includes(`\n  ${pair[1]} = call { i32, i1 } @llvm.usub.with.overflow.i32(i32 %rec.room, `) &&
+        lines[lines.length - 1] === "br i1 %rec.cold, label %rec.call, label %rec.body" &&
+        lines.slice(0, -1).every((line) => line.includes(" = phi ") || line === "%rec.sum = sub i32 2147483647, %rec.room") &&
+        fnText.includes("\nrec.body:\n")
+      )
+    }).length
     check(
-      "acc_effects: three loops, one testing ahead of its header's call (rec.body) and two folding the test into its branch (rec.exit)",
-      effectsText.split("\nrec.head:").length === 4 &&
-        effectsText.split("\nrec.body:").length === 2 &&
-        effectsText.split("\nrec.exit:").length === 3
+      "acc_effects: three loops, each testing a step's usub borrow in its header ahead of the body's call (rec.body), none folding it (rec.exit)",
+      effectsText.split("\nrec.head:").length === 4 && testedLoops === 3 && !effectsText.includes("\nrec.exit:"),
+      `loops tested in the header: ${testedLoops}`
     )
     check("acc_soundness: each of its six sums is a loop", looped("acc_soundness") === 6, String(looped("acc_soundness")))
 
