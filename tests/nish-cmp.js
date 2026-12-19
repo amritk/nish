@@ -33065,6 +33065,12 @@ const DECLARED = [
     changelog: "a lazy region for members that never wait",
     why: "each awaitAll member now resumes in the caller's arena from a nish_alloc_struct block and calls nish_region_lane only on its first wait, so the function drops nish_region_new and gains the inline bump and the lane call",
   },
+  {
+    program: "bench/await-all-nowait.ts",
+    file: "await-all-nowait.ll",
+    changelog: "a lazy region for members that never wait",
+    why: "the counted bench of an awaitAll whose members never wait: each member resumes in the caller's arena from a nish_alloc_struct block and calls nish_region_lane only on a first wait, so main drops nish_region_new and half its enter, leave and adopt calls and gains the two blocks and two lane calls",
+  },
   // #3457's boolean[] slots, in the typed-JSON programs its list missed: they show once the reference is a 0.73.0 seed, whose own json-typed declarations no longer hold.
   ...[
     ["tests/link/json_optional_default/main.ts", "json-typed.ll"],

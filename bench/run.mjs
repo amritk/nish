@@ -1100,6 +1100,10 @@ const STD_COUNTED = [
     name: "std-date",
     what: "dateUTC, the UTC field readers and toISOString of 256 dates across four centuries",
   },
+  {
+    name: "await-all-nowait",
+    what: "awaitAll of two calls that can wait and never do, so neither takes a region",
+  },
 ]
 
 /**
