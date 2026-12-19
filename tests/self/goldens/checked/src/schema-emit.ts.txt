@@ -5450,9 +5450,9 @@ function docLines(text: string): string[] -> @docLines
   escaping: text
   calls: commentLines nish.map$str$str$fn.15.docLines$arrow0
   stackSites=0 stackLocals=0
-  callee +0:10 map<string, string, (line) => ...> -> @nish.map$str$str$fn.15.docLines$arrow0
-  callee +0:10 commentLines -> @commentLines
-  callee +0:43 docLine -> @docLine
+  callee +0:46 map<string, string, (line) => ...> -> @nish.map$str$str$fn.15.docLines$arrow0
+  callee +0:46 commentLines -> @commentLines
+  callee +0:79 docLine -> @docLine
 function isBlankSchemaText(text: string): boolean -> @isBlankSchemaText
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: text
@@ -6224,4 +6224,4 @@ function (line) => ...(line: string): string -> @docLines$arrow0
   escaping: line
   calls: docLine
   stackSites=0 stackLocals=0
-  callee +0:43 docLine -> @docLine
+  callee +0:79 docLine -> @docLine
