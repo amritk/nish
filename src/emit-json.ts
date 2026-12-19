@@ -1368,10 +1368,7 @@ const emitJsonDecodeField = (emitter: Emitter, part: JsonPart, f: JsonField, pla
         `i32 ${kw}`,
       ])
     } else if (type === T_F64) {
-      // Unordered predicates, so a NaN fails every bound.
-      const bound = numericConstant(c.text, T_F64)
-      const broken = fn.emitValue(`fcmp u${jsonBoundBroken(kw)} double ${value}, ${bound}`)
-      emitJsonFailIf(emitter, part, broken, kw)
+      emitJsonCheckF64Bound(emitter, part, value, c.text, kw)
     } else if (kw === JSON_KEYWORD_MULTIPLE_OF) {
       const rem = fn.emitValue(`${isUnsigned(type) ? "urem" : "srem"} ${ty} ${value}, ${c.text}`)
       emitJsonFailIf(emitter, part, fn.emitValue(`icmp ne ${ty} ${rem}, 0`), kw)
@@ -1465,6 +1462,23 @@ const emitJsonCheckCount = (
     `i32 ${at}`,
     `i32 ${minKeyword}`,
   ])
+}
+
+/**
+ * An `f64` bound `text` under `keyword`, failed with the unordered predicate so
+ * a NaN fails every bound. A function of its own, so the constant's text is no
+ * allocation of `emitJsonDecodeField`'s constraint loop.
+ */
+const emitJsonCheckF64Bound = (
+  emitter: Emitter,
+  part: JsonPart,
+  value: string,
+  text: string,
+  keyword: i32
+): void => {
+  const bound = numericConstant(text, T_F64)
+  const broken = emitter.fn.emitValue(`fcmp u${jsonBoundBroken(keyword)} double ${value}, ${bound}`)
+  emitJsonFailIf(emitter, part, broken, keyword)
 }
 
 /** When `broken` holds, `constraintFailed(keyword)` at the value just read. */
