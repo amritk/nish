@@ -422,8 +422,11 @@ choosers:
 (gdb) skip -rfu '^\$ref\.'
 ```
 
-A reference stays inside your program. A library built with `-o` cannot
-export a function whose parameter or return type holds one, or whose
-classes have a field of one, because code outside the program could hand back a value
-that names no function (`NL2733`). A program built from several modules
+A reference stays inside your program. A library built with `-o`, `--emit-dts`
+or `--emit-napi` cannot export a function whose parameter or return type
+holds one, or whose classes have a field of one, because code outside the
+program could hand back a value that names no function (`NL2733`). A class
+no exported function reaches may still hold one: the host never sees it.
+`--emit-header` follows the same rule; its header lists every class, and
+shows such a field as an `int32_t`, a number only your program can read. A program built from several modules
 together with `--link` may pass references between them.
