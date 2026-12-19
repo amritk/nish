@@ -2,7 +2,7 @@
 
 # NL2xxx\: the type checker
 
-The 884 codes of band 2. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
+The 885 codes of band 2. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
 
 ## NL2001
 
@@ -16692,4 +16692,12 @@ The message of an error contains:
 
 ```log
 `, and an arrow stored as a value cannot capture it: …
+```
+
+## NL2893
+
+The message of an error contains:
+
+```log
+`, which an arrow that captures values is stored as: a task is handed its argument
 ```

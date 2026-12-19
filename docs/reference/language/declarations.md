@@ -2830,7 +2830,18 @@ export const main = (): void => {
   stored as are NL2887 (`closure_reject_compare`); a test against `null` is
   kept.
 - It goes where a function reference goes, and nowhere else: it is not
-  printed, not a `Map` key, and not passed to C or the host (NL2733).
+  printed (NL2737, `closure_reject_print`), not a `Map` key (NL2353,
+  `closure_reject_map_key`), not sent on a `Channel` (NL2475,
+  `closure_reject_channel`), and not passed to C (NL2881,
+  `closure_reject_c_abi`) or the host (NL2733, `closure_reject_host`).
+- **It is not a task's argument.** `spawn`'s sharing rules read the
+  argument's type, which does not show a closure's captures, so a closure
+  there is NL2893 (`closure_reject_spawn`).
+- **What it captures escapes.** A captured object, string or array is
+  reachable from the reference, wherever it is stored, so it is never put on
+  the stack, and an arena block refuses a closure that keeps a value it
+  allocated, as it refuses storing that value
+  (`tests/cases/closure_escape`, `reject_closure_arena_outer_local`).
 
 ## Async functions: `async` and `await`
 

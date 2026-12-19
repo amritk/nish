@@ -549,9 +549,9 @@ class EscapeAnalysis {
       const stored = program.nodeFnRefs[node.id]
       if (stored !== null) {
         for (const captured of stored.captures) {
-          const escape: CaptureTarget | null = null
+          const escapes: CaptureTarget | null = null
           this.captured.push(captured)
-          this.captureTargets.push(escape)
+          this.captureTargets.push(escapes)
         }
       }
       return

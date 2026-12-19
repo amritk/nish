@@ -4,7 +4,10 @@
 // slot, which `make` fills with `k` when the arrow is made.
 type Op = (x: i32) => i32
 
-const make = (k: i32): Op => (x: i32): i32 => (x > k ? x : k)
+const make =
+  (k: i32): Op =>
+  (x: i32): i32 =>
+    x > k ? x : k
 
 export const apply = (k: i32, x: i32): i32 => {
   const f = make(k)

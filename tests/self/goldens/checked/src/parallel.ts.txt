@@ -1705,14 +1705,16 @@ function voidTaskRemedy(program: CheckedProgram, element: string, node: Node): s
   callee +16:68 oneLine -> @oneLine
 function taskArgumentMessage(table: TypeTable, sig: FunctionSig): string -> @taskArgumentMessage [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
-  calls: TypeTable.resultByValue TypeTable.typeName nish_str_concat taskArgTypeOf
-  pointer table: size=184 writesThrough=false captured=false passedTo=TypeTable.resultByValue#0 TypeTable.typeName#0
+  calls: TypeTable.fnRefWidth TypeTable.resultByValue TypeTable.typeName nish_str_concat taskArgTypeOf
+  pointer table: size=184 writesThrough=false captured=false passedTo=TypeTable.fnRefWidth#0 TypeTable.typeName#0 TypeTable.resultByValue#0 TypeTable.typeName#0
   pointer sig: size=336 writesThrough=false captured=false passedTo=taskArgTypeOf#0
   stackSites=0 stackLocals=0
   local +0:9 arg: i32 (const)
   callee +0:15 taskArgTypeOf -> @taskArgTypeOf
-  callee +1:19 TypeTable.resultByValue -> @TypeTable.resultByValue
-  callee +5:39 TypeTable.typeName -> @TypeTable.typeName
+  callee +1:19 TypeTable.fnRefWidth -> @TypeTable.fnRefWidth
+  callee +3:41 TypeTable.typeName -> @TypeTable.typeName
+  callee +8:19 TypeTable.resultByValue -> @TypeTable.resultByValue
+  callee +12:39 TypeTable.typeName -> @TypeTable.typeName
 function threadsLoaded(programs: CheckedProgram[]): boolean -> @threadsLoaded
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: isThreadsModule
