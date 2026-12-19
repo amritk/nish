@@ -60,9 +60,14 @@
  * tasks wrote and takes what the connections queued until neither moves, so
  * a `handle` that answers without waiting serves a whole burst in one turn.
  * The loop holds each answer's send while the next request on its
- * connection is queued and the output has room, and the loop flushes once
- * before it parks: one write per connection per turn, and no wake byte for a
- * task that answers while the loop runs.
+ * connection is queued and the output has room, and sends it once the burst
+ * is answered: one write per connection per turn, and no wake byte for a
+ * task that answers while the loop runs. A task that answers without waiting
+ * is answered as soon as it is spawned, and its connection's next request
+ * goes to the queue's front, so one connection's burst is served through
+ * and sent before the next one's starts: the output buffer goes back to the
+ * pool for the next connection to take, and the loop holds one buffer, not
+ * one per connection, however many it serves.
  *
  * **Every cap answers.** `ServeLimits` bounds the connections, the requests
  * in flight (503 past it), a request's header section (431) and body (413),
@@ -638,6 +643,35 @@ const serveFields = (st: ServeState, server: string): boolean => {
  * allows; -1 when none. A slot made here starts on `rec`, the record its
  * first request is read from, which the caller sets again for each one.
  */
+/**
+ * Answers every task that has finished since the last call and frees its
+ * slot; a task appends its slot as it answers and none runs while the loop
+ * does, so the list is read whole and emptied. Answers whether any was.
+ */
+const serveFinished = (c: ServeConns, st: ServeState, stats: ServeStats): boolean => {
+  const n: i32 = st.finishedCount
+  for (let i: i32 = 0; i < st.finishedCount && i < toI32(st.finished.length); i++) {
+    const k: i32 = st.finished[i]
+    // The record goes back first: the send can close the connection, which
+    // gives its parser's head to the pool only once it is no longer lent.
+    const r: HttpRequest = st.reqs[k]
+    if (c.giveBack(r, st.slots[k], st.gens[k])) {
+      st.spareHeads[k] = r.head
+      st.spareSpans[k] = r.spans
+    }
+    serveAnswer(c, st, k, stats)
+    st.busy[k] = false
+    st.done[k] = false
+    st.cancelled[k] = false
+    st.tasks[k] = 0
+    st.free[st.freeCount] = k
+    st.freeCount += 1
+    stats.answered += 1
+  }
+  st.finishedCount = 0
+  return n > 0
+}
+
 const serveFreeSlot = (st: ServeState, limits: ServeLimits, rec: HttpRequest): i32 => {
   const free: i32[] = st.free
   const top: i32 = st.freeCount
@@ -1143,6 +1177,14 @@ class ServeConns {
    */
   queueStart: i32 = 0
   queueCount: i32 = 0
+  /**
+   * Set while an answer drives its connection on: the next pipelined request
+   * it queues goes to the queue's front, so the loop serves one connection's
+   * burst through while its buffers are warm, as a loop that reads, answers
+   * and sends one connection at a time does, and each connection's output
+   * goes back to the pool for the next one to take.
+   */
+  front: boolean = false
   owedCount: i32 = 0
   spareCount: i32 = 0
   outputSize: i32 = 0
@@ -1395,9 +1437,12 @@ class ServeConns {
       conn.wantsWrite() &&
       !conn.writeHeld &&
       this.roomy(conn) &&
-      e.state !== SERVE_PARKED
+      e.state !== SERVE_PARKED &&
+      e.state !== SERVE_IDLE
     ) {
-      // The send waits for the turn's end, to go out with the answers after it.
+      // A request of the burst is queued, so the send waits for the turn's
+      // end, to go out with the answers after it; a connection whose burst
+      // is answered (idle) or that waits for room (parked) sends now.
       const owing: boolean[] = this.owing
       const owed: i32[] = this.owed
       const at: i32 = this.owedCount
@@ -1666,7 +1711,11 @@ class ServeConns {
     const queue: i32[] = this.queue
     const queueGen: i32[] = this.queueGen
     const count: i32 = this.queueCount
-    const at: i32 = toI32(toI64(this.queueStart) + toI64(count)) & (toI32(queue.length) - 1)
+    const mask: i32 = toI32(queue.length) - 1
+    // One step back from the start is the length less one ahead, masked.
+    const at: i32 = this.front
+      ? toI32(toI64(this.queueStart) + toI64(mask)) & mask
+      : toI32(toI64(this.queueStart) + toI64(count)) & mask
     if (
       at >= 0 &&
       at < toI32(queue.length) &&
@@ -1677,6 +1726,9 @@ class ServeConns {
       queue[at] = s
       queueGen[at] = gen
       this.queueCount = count + 1
+      if (this.front) {
+        this.queueStart = at
+      }
     }
   }
 
@@ -1815,7 +1867,9 @@ class ServeConns {
       }
     }
     this.finish(e)
+    this.front = true
     this.driveOn(s, e)
+    this.front = false
     return true
   }
 
@@ -2006,26 +2060,9 @@ export const serveOn = async (
     while (moved || st.fresh) {
       moved = false
       st.fresh = false
-      // A task appends its slot as it answers; none runs while the loop
-      // does, so the list is read whole and emptied.
-      for (let i: i32 = 0; i < st.finishedCount && i < toI32(st.finished.length); i++) {
-        const k: i32 = st.finished[i]
-        serveAnswer(c, st, k, stats)
-        const r: HttpRequest = st.reqs[k]
-        if (c.giveBack(r, st.slots[k], st.gens[k])) {
-          st.spareHeads[k] = r.head
-          st.spareSpans[k] = r.spans
-        }
-        st.busy[k] = false
-        st.done[k] = false
-        st.cancelled[k] = false
-        st.tasks[k] = 0
-        st.free[st.freeCount] = k
-        st.freeCount += 1
-        stats.answered += 1
+      if (serveFinished(c, st, stats)) {
         moved = true
       }
-      st.finishedCount = 0
       while (c.ready()) {
         const s: i32 = c.take()
         if (s < 0) {
@@ -2070,6 +2107,11 @@ export const serveOn = async (
         // The task reads the record in place, and its connection's parser
         // head and spans with it: `giveBack` takes them back once it ends.
         spawn(serveTask(handle, st, k))
+        // A task that answered without waiting is sent now, while its
+        // connection's buffers are the ones last touched: its next pipelined
+        // request goes to the queue's front, so a burst is served through
+        // before the next connection's begins (`ServeConns.front`).
+        serveFinished(c, st, stats)
       }
     }
     // A task still running whose client hung up, or any once the server is
