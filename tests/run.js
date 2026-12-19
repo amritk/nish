@@ -61890,6 +61890,23 @@ if (!only || "schema".includes(only)) {
     missing.status === 1 && !fs.existsSync(path.join(schemaDir, "missing.ts")),
     shown(missing)
   )
+  const unwritable = schema(["in.json", "-o", path.join("no-such-dir", "out.ts")])
+  check(
+    "schema: a module it cannot write exits 1 and says where",
+    unwritable.status === 1 && unwritable.stderr.includes(`cannot write ${path.join("no-such-dir", "out.ts")}`),
+    shown(unwritable)
+  )
+  fs.writeFileSync(input, '{"type":"object","properties":{"a":{"type":"string","default":1}}}')
+  const warnedWrite = schema(["in.json", "-o", "warned.ts"])
+  const warnedCheck = schema(["in.json", "-o", "warned.ts", "--check"])
+  check(
+    "schema: --check on a current module whose schema warns exits 0 and still prints the warning",
+    warnedWrite.status === 0 &&
+      warnedCheck.status === 0 &&
+      warnedCheck.stderr ===
+        'schema: in.json: warning: #/properties/a/default: a `string` field cannot hold 1; it starts at ""\n',
+    shown(warnedCheck)
+  )
   fs.writeFileSync(input, '{"type":"object","properties":{"a":{"type":"string","minLength":1}}}')
   const refused = schema(["in.json", "-o", "out.ts"])
   check(

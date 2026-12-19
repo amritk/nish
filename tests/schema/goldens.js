@@ -17,7 +17,7 @@
  * its JSON Pointer. A `refused/<name>.args` passes flags the same way.
  *
  * Prints one line per file, `ok <name>` or `FAIL <name>` with the first
- * differing line, and exits 1 when any fails.
+ * differing line, and exits 1 when any fails or a golden has no `.json`.
  */
 import { spawnSync } from "node:child_process"
 import fs from "node:fs"
@@ -122,4 +122,17 @@ for (const source of sources(path.join(here, "refused"))) {
   }
   compare(name, before, run.stderr)
 }
+
+// A golden whose schema was renamed or removed would pass silently forever.
+const orphans = (dir, prefix, suffixes) => {
+  for (const file of fs.readdirSync(dir).sort()) {
+    const suffix = suffixes.find((s) => file.endsWith(s))
+    if (suffix !== undefined && !fs.existsSync(path.join(dir, `${file.slice(0, -suffix.length)}.json`))) {
+      failed++
+      console.log(`FAIL ${prefix}${file}: no ${prefix}${file.slice(0, -suffix.length)}.json beside it`)
+    }
+  }
+}
+orphans(here, "", [".ts.expected", ".warn", ".args"])
+orphans(path.join(here, "refused"), "refused/", [".err", ".args"])
 process.exit(failed === 0 ? 0 : 1)

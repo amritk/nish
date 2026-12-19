@@ -345,6 +345,20 @@ const docLines = (text: string): string[] => {
   return lines
 }
 
+/** Whether `text` holds nothing but spaces, tabs and line terminators. */
+const isBlankSchemaText = (text: string): boolean => {
+  for (let i = 0; i < text.length; i++) {
+    const c = text.charCodeAt(i)
+    if (c !== 32 && c !== 9 && c !== 10 && c !== 13 && c !== 0x2028 && c !== 0x2029) {
+      return false
+    }
+  }
+  return true
+}
+
+/** `text` on one JSDoc line: its lines made safe and joined with spaces. */
+const schemaDocText = (text: string): string => docLines(text).join(" ")
+
 /** The generator's state over one parsed schema. */
 export class SchemaGen {
   doc: JsonDocument
@@ -527,14 +541,18 @@ export class SchemaGen {
     const doc = this.doc
     const out = new SchemaDoc()
     const title = doc.get(v, "title")
-    if (title >= 0 && doc.kind(title) === JSON_VALUE_STRING) {
+    if (title >= 0 && doc.kind(title) === JSON_VALUE_STRING && !isBlankSchemaText(doc.string(title))) {
       const lines = docLines(doc.string(title))
       for (let i = 0; i < lines.length; i++) {
         out.head.push(lines[i])
       }
     }
     const description = doc.get(v, "description")
-    if (description >= 0 && doc.kind(description) === JSON_VALUE_STRING) {
+    if (
+      description >= 0 &&
+      doc.kind(description) === JSON_VALUE_STRING &&
+      !isBlankSchemaText(doc.string(description))
+    ) {
       const lines = docLines(doc.string(description))
       for (let i = 0; i < lines.length; i++) {
         out.body.push(lines[i])
@@ -579,10 +597,10 @@ export class SchemaGen {
       const what = doc.get(external, "description")
       let see = "@see"
       if (url >= 0 && doc.kind(url) === JSON_VALUE_STRING) {
-        see = `${see} ${docLine(doc.string(url))}`
+        see = `${see} ${schemaDocText(doc.string(url))}`
       }
       if (what >= 0 && doc.kind(what) === JSON_VALUE_STRING) {
-        see = `${see} ${docLine(doc.string(what))}`
+        see = `${see} ${schemaDocText(doc.string(what))}`
       }
       out.tags.push(see)
     }
@@ -598,7 +616,7 @@ export class SchemaGen {
       const key = doc.keyAt(v, i)
       const vendor = key.startsWith("x-") && !this.options.dropVendor
       if (vendor || listHas(this.options.allowUnknown, key)) {
-        out.tags.push(`@${docLine(key)} ${docLine(doc.stringify(doc.at(v, i)))}`)
+        out.tags.push(`@${schemaDocText(key)} ${schemaDocText(doc.stringify(doc.at(v, i)))}`)
       }
     }
     return out
@@ -762,11 +780,13 @@ export class SchemaGen {
       return null
     }
     if (!object) {
-      const notes = ["title", "description", "examples", "example", "default", "deprecated", "$comment"]
-      for (let k = 0; k < notes.length; k++) {
-        if (doc.get(items, notes[k]) >= 0) {
+      const notes = ITEM_NOTES()
+      for (let i = 0; i < doc.length(items); i++) {
+        const key = doc.keyAt(items, i)
+        const vendor = key.startsWith("x-") && !this.options.dropVendor
+        if (vendor || listHas(notes, key) || listHas(this.options.allowUnknown, key)) {
           this.refuse(
-            `${at}/${pointerToken(notes[k])}`,
+            `${at}/${pointerToken(key)}`,
             "an annotation on a non-object `items` has nowhere to go; move it to the array"
           )
           return null
@@ -1045,6 +1065,23 @@ export class SchemaGen {
   }
 }
 
+/** The keywords that become JSDoc or a comment, which a non-object `items` has no line for. */
+const ITEM_NOTES = (): string[] => [
+  "title",
+  "description",
+  "examples",
+  "example",
+  "default",
+  "deprecated",
+  "readOnly",
+  "writeOnly",
+  "externalDocs",
+  "xml",
+  "contentEncoding",
+  "contentMediaType",
+  "$comment",
+]
+
 const SCHEMA_2020 = (): string[] => [
   "https://json-schema.org/draft/2020-12/schema",
   "https://json-schema.org/draft/2020-12/schema#",
@@ -1098,6 +1135,16 @@ export const generateSchema = (gen: SchemaGen, root: i32, fileStem: string): voi
   for (let i = 0; i < gen.nameUsed.length && i < gen.options.namePointers.length; i++) {
     if (!gen.nameUsed[i]) {
       gen.refuse("", `--name ${gen.options.namePointers[i]} names no object schema or property`)
+      return
+    }
+  }
+  for (let i = 0; gen.usesJsonNumber && i < gen.classes.length; i++) {
+    const cls = gen.classes[i]
+    if (cls.name === "JsonNumber") {
+      gen.refuse(
+        cls.pointer,
+        `class \`JsonNumber\` would clash with the import --exact-numbers needs; --name #${cls.pointer}=<Name> settles it`
+      )
       return
     }
   }
