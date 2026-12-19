@@ -309,3 +309,47 @@ callback under this same rule, one or two parameters long (`(x)` or
 `(x, i)`); see [Arrays and strings](arrays-and-strings.md). Combined with type
 parameters, it is also how you write what they lack, such as a `fold` — see
 [Generics](generics.md).
+
+## An arrow that captures
+
+An arrow written in the body of a function may also be **kept**: stored in a
+`const`, a field, an array element or a `Map` value, or returned, under a
+[function reference](function-references.md) type. When it reads `const`
+locals or parameters of the function around it, the reference carries a copy
+of each, taken when the arrow is made, inline beside the function it names.
+Making and storing it allocates nothing:
+
+<!-- nish:ok -->
+```ts
+type Pick = (x: i32) => i32;
+
+const atLeast = (k: i32): Pick => (x: i32): i32 => (x > k ? x : k);
+
+export const main = (): i32 => {
+  const three = atLeast(3);
+  const ten = atLeast(10);
+  console.log(`${three(1)} ${three(7)} ${ten(7)}`);   // 3 7 10
+  return 0;
+};
+```
+
+The copy decides the rules:
+
+- **It reads a `const` or a parameter, never a `let`** (`NL2889`), and it
+  never assigns to what it reads (`NL2890`): the copy would not see the
+  change. It may not read `this` (`NL2891`); bind `const self = this`, or the
+  field it needs, first.
+- **It carries at most four values** (`NL2886`), each a number, a `boolean`, a
+  string, an array or an object (`NL2888`); capture one object that holds the
+  rest. It may not carry another function reference, or a scope, lock, guard
+  or channel (`NL2892`).
+- **Two such references cannot be compared** with `===` (`NL2887`): one arrow
+  with different captures is a different function each time. Compare each
+  with `null`, or compare the values the arrows read.
+- In a **generic** function, as an **`async`** arrow or at module level an
+  arrow still may not read the code around it (`NL2731`).
+- It is still a reference: it cannot be printed, used as a `Map` key, sent
+  on a `Channel`, or handed to C or to the host.
+- It cannot be a task's argument (`NL2893`): `spawn` checks what a task may
+  share by its argument's type, and a reference hides its captures. Hand the
+  task the captured values, or an object that holds them.

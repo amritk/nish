@@ -53,10 +53,12 @@ messages are exact for the cases cited; other entries quote the checker
 - **an arrow inside another arrow that reads the function's locals**:
   `` The arrow reads `k` from outside the arrow it is written in: ... ``
   (`reject_fnarg_capture_nested`)
-- **an arrow that captures, anywhere but as a function argument**:
-  `` this arrow captures `k`: a function reference names a top-level function and carries no environment ``
-  (`reject_arrow_as_value`, `reject_fnref_capture`); one that captures nothing
-  is a [function reference](declarations.md#function-references)
+- **an arrow that captures, at module level, in a generic function or as an
+  `async` arrow**, anywhere but as a function argument:
+  `` this arrow captures `k`: only an arrow written in the body of a function that is neither generic nor `async` carries what it captures; ... ``
+  (`reject_fnref_capture`); in any other function's body it is a
+  [closure](declarations.md#closures), and one that captures nothing is a
+  [function reference](declarations.md#function-references)
 - **a function type written inline on a parameter of a method, a constructor
   or a function type**:
   `` `f` cannot have a function type here: ... `` (`reject_fnarg_method`,

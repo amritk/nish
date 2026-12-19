@@ -2895,9 +2895,19 @@ const voidTaskRemedy = (program: CheckedProgram, element: string, node: Node): s
   )
 }
 
-/** The argument of a task is a `Result` the ABI passes as its parts. */
+/**
+ * The argument of a task is a `Result` the ABI passes as its parts, or a
+ * closure (WP93 S4), whose captures the sharing rules below do not follow.
+ */
 export const taskArgumentMessage = (table: TypeTable, sig: FunctionSig): string => {
   const arg = taskArgTypeOf(sig)
+  if (arg >= 0 && table.fnRefWidth(arg) > 0) {
+    return (
+      `The argument of \`spawn\` is \`${table.typeName(arg)}\`, which an arrow that captures values is stored as: ` +
+      "a task is handed its argument to read on another thread, and the rules that decide what a task may share " +
+      "do not follow a closure's captures; hand the task the captured values, or an object that holds them"
+    )
+  }
   if (arg < 0 || !table.resultByValue(arg)) {
     return ""
   }

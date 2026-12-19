@@ -49,7 +49,7 @@ export const INTERNAL: string = "NL0003"
  * @public Number of rules that carry a code. Nothing in the compiler reads it;
  * `scripts/gen-diagnostic-codes.mjs --check` holds it to the tables' length.
  */
-export const RULE_COUNT: i32 = 1084
+export const RULE_COUNT: i32 = 1085
 
 /**
  * Fragment, code, fragment, code -- flat because the language has no tuple, and
@@ -1011,6 +1011,8 @@ const diagnosticRules = (): string[] => [
   "NL2517",
   "` takes an integer vector, a `u8x16`, `u16x8`, `i32x4` or `u32x4`, or a mask, got ",
   "NL2626",
+  "`, which an arrow that captures values is stored as: a task is handed its argument",
+  "NL2893",
   "`, which holds a `Region`, and a region is entered only on the thread that made it",
   "NL2613",
   "`; check the nullable side against `null` first, then compare the narrowed values",

@@ -1,0 +1,1 @@
+cannot be the key type of `Map<(i32) => i32, i32>`

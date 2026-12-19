@@ -143,6 +143,12 @@ argument of a direct call (`generics.ts`, `liftArrow`), so there is still no
 closure value, environment struct or indirect call. The analyses read it as
 that: an argument to the arrow, at its parameter for the capture
 (`captureTarget`, the attributes table below).
+**WP93 S4:** an arrow stored as a value may read the same captures, and is
+then a closure: the reference is `{ i32, [N x i64] }`, the tag and the copies
+inline (`fnrefs.ts`, `closureFits`; `emit-fnrefs.ts`), and the dispatcher
+hands the slots to the lifted function as its extra arguments. There is
+still no environment struct, heap allocation or indirect call, and a type no
+closure is stored as stays an `i32`.
 Narrowing is `narrow` in `expressions.ts`, which `T | null` guards and
 `result.ts`'s `narrowResultTest` both go through.
 

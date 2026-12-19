@@ -1641,6 +1641,21 @@ attributes #2 = { nounwind noreturn cold "probe-stack"="inline-asm" }
 ```
 <!-- cookbook:end fnref-arrow -->
 
+### A capturing arrow as a reference
+
+An arrow in value position that reads a local of the function it is written
+in is a closure (WP93 S4). It is lifted like a capture-free one, to
+`@make$arrow0`, which takes its capture `k` after its own parameter. Because
+an arrow stored as `Op` captures, every value of `Op` is
+`{ i32, [1 x i64] }`: the tag beside one 8-byte slot per capture, as wide as
+the most captures any arrow stored as `Op` reads. `make` fills the slot with
+`k` when the arrow is made, with `insertvalue` and no allocation, and the
+dispatcher for `f(x)` takes the whole value, switches on the tag and reads
+`k` back out of the slot for `@make$arrow0` (docs/LANGUAGE.md, "Closures").
+
+<!-- cookbook:begin closure-capture -->
+<!-- cookbook:end closure-capture -->
+
 ### A nullable function reference passed as an argument
 
 `Op | null` is the same `i32` tag, with `null` as tag 0, which no function
