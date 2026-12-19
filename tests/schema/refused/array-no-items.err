@@ -1,0 +1,1 @@
+schema: refused/array-no-items.json: #/properties/a: an array without `items` lands in WP62 S3

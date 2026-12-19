@@ -1,0 +1,9 @@
+{
+  "name": "nish-playground",
+  "private": true,
+  "type": "module",
+  "description": "The Nish playground's toolchain: clang and wasm-ld compiled to WebAssembly.",
+  "dependencies": {
+    "@yowasp/clang": "22.0.0-git20695-13"
+  }
+}

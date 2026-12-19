@@ -1,0 +1,277 @@
+// `nish schema <schema.json> -o <out.ts> [flags]`: one JSON Schema becomes one
+// Nish module of typed JSON classes (docs/wp62-json-schema-classes.md §9). A
+// refused schema writes nothing; `--check` writes nothing and says whether the
+// module on disk is the one this run would write.
+
+import { JsonDocument } from "nish/json-value"
+import { JsonLimits } from "nish/json-tokenizer"
+import { realPath, writeTextFile } from "./files"
+import { CLI } from "./branding"
+import { basename, basenameWithout } from "./paths"
+import { splitByte } from "./strings"
+import { emitSchema, generateSchema, SchemaGen, SchemaOptions } from "./schema-emit"
+import { sha256Hex } from "./run-cache"
+
+const SCHEMA_USAGE: string = "schema <schema.json> -o <out.ts> [--check] [flags]"
+
+/** Flags §9.2 names that a later stage of WP62 implements. */
+const LATER_FLAGS = (): string[] => [
+  "--defs-only",
+  "--presence",
+  "--coerce",
+  "--omit",
+  "--formats-as-tags",
+  "--before-constraints",
+]
+
+/** The parsed command line: `status` is the exit status when it is already answered, else -1. */
+class SchemaArgs {
+  input: string = ""
+  out: string = ""
+  status: i32 = -1
+  check: boolean = false
+  options: SchemaOptions = new SchemaOptions()
+}
+
+/** A usage error: the message and the usage line, status 2. */
+const schemaUsage = (args: SchemaArgs, message: string): SchemaArgs => {
+  console.error(`schema: ${message}`)
+  console.error(`usage: ${CLI} ${SCHEMA_USAGE}`)
+  args.status = 2
+  return args
+}
+
+const schemaHelp = (): void => {
+  console.log(`usage: ${CLI} ${SCHEMA_USAGE}`)
+  console.log("  writes a Nish module of typed JSON classes from a JSON Schema (draft 2020-12 or draft-07)")
+  console.log("  -o <file>                 the module to write; it may not be the schema itself")
+  console.log(
+    "  --check                   write nothing; exit 1 if the module is missing or not what this run would write"
+  )
+  console.log("  --root <Name>             the root class's name")
+  console.log("  --name <#pointer>=<Name>  the class or field name for the schema at a pointer")
+  console.log("  --exact-numbers           JsonNumber for every number and integer")
+  console.log("  --camel                   snake_case properties as camelCase fields")
+  console.log("  --allow-unknown <name>    keep an unknown keyword as a JSDoc tag")
+  console.log("  --drop-vendor             drop x-* keywords")
+}
+
+/** Whether `name` can name a class or field: ASCII letters, digits and `_`, no leading digit. */
+const isRenameIdentifier = (name: string): boolean => {
+  if (name.length === 0) {
+    return false
+  }
+  for (let i = 0; i < name.length; i++) {
+    const c = name.charCodeAt(i)
+    const letter = (c >= 65 && c <= 90) || (c >= 97 && c <= 122) || c === 95
+    const digit = c >= 48 && c <= 57
+    if (!letter && !(digit && i > 0)) {
+      return false
+    }
+  }
+  return true
+}
+
+/** The value after flag `i`, or "" when there is none. */
+const flagValue = (argv: string[], i: i32): string => {
+  if (i + 1 < argv.length && !argv[i + 1].startsWith("-")) {
+    return argv[i + 1]
+  }
+  return ""
+}
+
+/** Reads `nish schema`'s arguments, which follow `schema` in `argv`. */
+const schemaArgs = (argv: string[]): SchemaArgs => {
+  const args = new SchemaArgs()
+  const opts = args.options
+  let i = 2
+  while (i < argv.length) {
+    const arg = argv[i]
+    if (arg === "--help" || arg === "-h") {
+      schemaHelp()
+      args.status = 0
+      return args
+    }
+    const value = flagValue(argv, i)
+    if (arg === "-o") {
+      if (value.length === 0) {
+        return schemaUsage(args, "-o needs a value")
+      }
+      if (args.out.length > 0) {
+        return schemaUsage(args, "one -o at most")
+      }
+      args.out = value
+      i += 2
+    } else if (arg === "--root") {
+      if (value.length === 0) {
+        return schemaUsage(args, "--root needs a class name")
+      }
+      if (opts.root.length > 0) {
+        return schemaUsage(args, "one --root at most")
+      }
+      if (!isRenameIdentifier(value)) {
+        return schemaUsage(args, `--root ${value}: the name is not an identifier`)
+      }
+      opts.root = value
+      i += 2
+    } else if (arg === "--name") {
+      // A name is an identifier and holds no `=`, while a pointer's key may.
+      let eq = value.length - 1
+      while (eq >= 0 && value.charCodeAt(eq) !== 61) {
+        eq--
+      }
+      if (eq < 1 || eq >= value.length - 1 || !value.startsWith("#")) {
+        return schemaUsage(args, "--name needs <#pointer>=<Name>")
+      }
+      const pointer = value.substring(0, eq)
+      const name = value.substring(eq + 1)
+      if (!isRenameIdentifier(name)) {
+        return schemaUsage(args, `--name ${value}: the name is not an identifier`)
+      }
+      if (opts.namePointers.indexOf(pointer) >= 0) {
+        return schemaUsage(args, `--name ${pointer}: the pointer is named twice`)
+      }
+      opts.namePointers.push(pointer)
+      opts.nameValues.push(name)
+      i += 2
+    } else if (arg === "--allow-unknown") {
+      if (value.length === 0) {
+        return schemaUsage(args, "--allow-unknown needs a keyword")
+      }
+      opts.allowUnknown.push(value)
+      i += 2
+    } else if (arg === "--check") {
+      args.check = true
+      i++
+    } else if (arg === "--exact-numbers") {
+      opts.exactNumbers = true
+      i++
+    } else if (arg === "--camel") {
+      opts.camel = true
+      i++
+    } else if (arg === "--drop-vendor") {
+      opts.dropVendor = true
+      i++
+    } else if (LATER_FLAGS().indexOf(arg) >= 0) {
+      return schemaUsage(args, `${arg} lands in a later stage of nish schema`)
+    } else if (arg.startsWith("-")) {
+      return schemaUsage(args, `unknown flag ${arg}`)
+    } else if (args.input.length > 0) {
+      return schemaUsage(args, "one schema file at most")
+    } else {
+      args.input = arg
+      i++
+    }
+  }
+  if (args.input.length === 0) {
+    return schemaUsage(args, "no schema file given")
+  }
+  if (args.out.length === 0) {
+    return schemaUsage(args, "no output file given (-o)")
+  }
+  return args
+}
+
+/**
+ * `word` as one shell word: as it is when every byte is one a shell reads
+ * literally, else in single quotes, so the Flags line pastes back into a
+ * command line. A leading `#` starts a shell comment and a leading `~` a home
+ * directory, so every `--name` pointer is quoted.
+ */
+const quotedWord = (word: string): string => {
+  let plain = word.length > 0 && !word.startsWith("#") && !word.startsWith("~")
+  let i = 0
+  while (plain && i >= 0 && i < word.length) {
+    const c = word.charCodeAt(i)
+    plain =
+      (c >= 48 && c <= 57) ||
+      (c >= 65 && c <= 90) ||
+      (c >= 97 && c <= 122) ||
+      c === 35 ||
+      c === 45 ||
+      c === 46 ||
+      c === 47 ||
+      c === 61 ||
+      c === 95 ||
+      c === 126
+    i++
+  }
+  return plain ? word : `'${splitByte(word, 39).join("'\\''")}'`
+}
+
+/** Pushes `flag word` onto `flags`, with `word` quoted as one shell word. */
+const pushFlag = (flags: string[], flag: string, word: string): void => {
+  flags.push(`${flag} ${quotedWord(word)}`)
+}
+
+/** `Flags:`'s text: every flag that shapes the module, in §9.2's order, with its arguments. */
+const flagsLine = (opts: SchemaOptions): string => {
+  const flags: string[] = []
+  if (opts.root.length > 0) {
+    pushFlag(flags, "--root", opts.root)
+  }
+  for (let i = 0; i < opts.namePointers.length; i++) {
+    pushFlag(flags, "--name", `${opts.namePointers[i]}=${opts.nameValues[i]}`)
+  }
+  if (opts.exactNumbers) {
+    flags.push("--exact-numbers")
+  }
+  if (opts.camel) {
+    flags.push("--camel")
+  }
+  for (let i = 0; i < opts.allowUnknown.length; i++) {
+    pushFlag(flags, "--allow-unknown", opts.allowUnknown[i])
+  }
+  if (opts.dropVendor) {
+    flags.push("--drop-vendor")
+  }
+  return flags.join(" ")
+}
+
+/** Runs `nish schema`; its exit status. */
+export const schemaCommand = (argv: string[]): i32 => {
+  const args = schemaArgs(argv)
+  if (args.status >= 0) {
+    return args.status
+  }
+  const inAbs = realPath(args.input)
+  const read = readFileSync(args.input)
+  if (inAbs === null || read.isErr()) {
+    // As for a compile, an input that is not there is a refused run, not a
+    // usage error: the command line itself was well formed.
+    console.error(`schema: cannot read ${args.input}`)
+    return 1
+  }
+  const text = read.value
+  const outAbs = realPath(args.out)
+  if (outAbs !== null && outAbs === inAbs) {
+    schemaUsage(args, `-o ${args.out} is the schema itself, which the module would overwrite`)
+    return 2
+  }
+  const doc = new JsonDocument(new JsonLimits())
+  const root = doc.parseText(text)
+  if (root < 0) {
+    console.error(`schema: ${args.input}: not JSON (at byte ${doc.errorAt})`)
+    return 1
+  }
+  const gen = new SchemaGen(doc, args.options)
+  generateSchema(gen, root, basenameWithout(basename(args.input), ".json"))
+  if (gen.failure.length > 0) {
+    console.error(`schema: ${args.input}: ${gen.failure}`)
+    return 1
+  }
+  for (let i = 0; i < gen.warnings.length; i++) {
+    console.error(`schema: ${args.input}: warning: ${gen.warnings[i]}`)
+  }
+  const module = emitSchema(gen, basename(args.input), sha256Hex(text), flagsLine(args.options))
+  if (args.check) {
+    const old = readFileSync(args.out)
+    if (old.isErr() || old.value !== module) {
+      console.error(`schema: ${args.out} is stale; regenerate it`)
+      return 1
+    }
+    return 0
+  }
+  writeTextFile(args.out, module)
+  return 0
+}

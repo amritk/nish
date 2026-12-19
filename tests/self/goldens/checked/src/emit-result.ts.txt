@@ -739,8 +739,8 @@ function emitDiscriminantTest(emitter: Emitter, expr: Node, receiver: i32, posit
   callee +3:40 Emitter.emitExpression -> @Emitter.emitExpression
   local +4:9 test: string (const)
   callee +4:34 IRFunction.emitValue -> @IRFunction.emitValue
-  callee +8:3 Emitter.declare -> @Emitter.declare
-  callee +9:10 IRFunction.emitValue -> @IRFunction.emitValue
+  callee +9:3 Emitter.declare -> @Emitter.declare
+  callee +10:10 IRFunction.emitValue -> @IRFunction.emitValue
 function emitResultMethod(emitter: Emitter, expr: Node, receiver: i32): string -> @emitResultMethod [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via emitDiscriminantTest

@@ -62390,6 +62390,282 @@ if (!only || "proto".includes(only)) {
   }
 }
 
+// ---- WP62 S2: `nish schema` writes typed JSON classes from a JSON Schema -----
+// `tests/schema/goldens.js` holds each schema there to its module (and its
+// warnings) and each `tests/schema/refused/*.json` to the line it is refused
+// with, the keyword's JSON Pointer first (exit 1, nothing written); here it
+// runs against the compiler under test. Each golden module compiles under the
+// default panic rule, the link test's checked-in classes are current, and the
+// command line is held to its exit statuses: 0 written or current, 1 refused
+// or stale, 2 usage. These spawn `NISH` itself, not `spawnNish`: `schema` is
+// no compile, and `-o out.ts` would otherwise get `--allow-panics`. The
+// classes' decode is `tests/link/schema_decode`.
+if (!only || "schema".includes(only)) {
+  const schemaDir = path.join(buildDir, "schema")
+  fs.rmSync(schemaDir, { recursive: true, force: true })
+  fs.mkdirSync(schemaDir, { recursive: true })
+  const fixtures = path.join(root, "tests", "schema")
+  const usageLine = "usage: nish schema <schema.json> -o <out.ts> [--check] [flags]\n"
+  const schema = (args, cwd) =>
+    // strict: `nish schema` is no compile, and `--allow-panics` would be read as its argument
+    spawnSync(NISH, ["schema", ...args], { cwd: cwd ?? schemaDir, encoding: "utf8", timeout: 60_000 })
+  const goldens = spawnSync(process.execPath, [path.join(fixtures, "goldens.js"), "--nish", NISH], {
+    encoding: "utf8",
+    timeout: 300_000,
+  })
+  check(
+    "schema: every tests/schema file writes its golden module, and every refused one its pointer",
+    goldens.status === 0,
+    shown(goldens)
+  )
+
+  // The design note's §4 keyword table, pinned by what `nish schema` does with
+  // each keyword on a nested string schema: a keyword read in this stage is
+  // never refused as a keyword, and every other one is refused with its row's
+  // reason. The table is written out here, not read from the note, so moving a
+  // keyword between src/schema-emit.ts's lists fails this check.
+  const keywordTable = {
+    read: [
+      "type", "properties", "required", "additionalProperties", "items", "title", "description",
+      "examples", "example", "deprecated", "readOnly", "writeOnly", "default", "$comment",
+      "externalDocs", "xml", "contentEncoding", "contentMediaType", "x-vendor",
+    ],
+    root: ["$schema", "$id"],
+    ref: [
+      "$ref", "$defs", "definitions", "$dynamicRef", "$dynamicAnchor", "$anchor", "$recursiveRef",
+      "$recursiveAnchor", "$vocabulary",
+    ],
+    s3: [
+      "oneOf", "anyOf", "allOf", "not", "if", "then", "else", "discriminator", "nullable",
+      "propertyNames", "patternProperties", "dependentRequired", "dependentSchemas", "dependencies",
+      "unevaluatedProperties", "unevaluatedItems", "prefixItems", "additionalItems", "contains",
+      "contentSchema", "x-nish",
+    ],
+    s4: [
+      "minLength", "maxLength", "pattern", "format", "minimum", "maximum", "exclusiveMinimum",
+      "exclusiveMaximum", "multipleOf", "minItems", "maxItems", "uniqueItems", "enum", "const",
+      "minProperties", "maxProperties", "minContains", "maxContains",
+    ],
+    unknown: ["flavour"],
+  }
+  const keywordReasons = (key) => ({
+    root: `\`${key}\` is read only at the root`,
+    ref: `\`${key}\`: references and definitions land in WP62 S3`,
+    s3: `\`${key}\` lands in WP62 S3`,
+    s4: `\`${key}\` is a validation keyword; validation lands in WP62 S4`,
+    unknown: `unknown keyword \`${key}\`; --allow-unknown ${key} keeps it as a JSDoc tag`,
+  })
+  const keywordMisses = []
+  for (const [row, keys] of Object.entries(keywordTable)) {
+    for (const key of keys) {
+      const nested = { type: "string", [key]: true }
+      fs.writeFileSync(path.join(schemaDir, "keyword.json"), JSON.stringify({ type: "object", properties: { a: nested } }))
+      const run = schema(["keyword.json", "-o", "keyword.ts"])
+      const said = run.stderr ?? ""
+      const reasons = keywordReasons(key)
+      const ok =
+        row === "read"
+          ? Object.values(reasons).every((reason) => !said.includes(reason)) && (run.status === 0 || said.includes(`#/properties/a/${key}: `))
+          : run.status === 1 && said.includes(`#/properties/a/${key}: ${reasons[row]}`)
+      if (!ok) keywordMisses.push(`${row} ${key}: exit ${run.status}: ${said.trim()}`)
+    }
+  }
+  check(
+    "schema: each keyword of the design note's table is read, or refused with its row's reason",
+    keywordMisses.length === 0,
+    keywordMisses.join("\n")
+  )
+
+  // A generated module is a library a deny-panics program may import: it
+  // compiles with no `--allow-panics`.
+  for (const golden of fs.readdirSync(fixtures).filter((f) => f.endsWith(".ts.expected"))) {
+    const name = golden.slice(0, -".ts.expected".length)
+    const module = path.join(schemaDir, `${name}.ts`)
+    fs.copyFileSync(path.join(fixtures, golden), module)
+    const out = path.join(schemaDir, `${name}-ll`)
+    fs.mkdirSync(out, { recursive: true })
+    // strict: the check is that a generated module compiles under the default panic rule
+    const run = spawnSync(NISH, [module, "-o", `${out}${path.sep}`], { encoding: "utf8", timeout: 120_000 })
+    check(`schema: the ${name} module compiles under the default panic rule`, run.status === 0, shown(run))
+  }
+
+  // schema_field_type is the negative beside schema_decode: the same module
+  // refuses a string in its `u32` field.
+  for (const linkCase of ["schema_decode", "schema_field_type"]) {
+    const linked = schema(
+      ["../../schema/basic.json", "-o", "user.ts", "--check"],
+      path.join(root, "tests", "link", linkCase)
+    )
+    check(
+      `schema: tests/link/${linkCase}/user.ts is what nish schema writes from tests/schema/basic.json (--check exits 0)`,
+      linked.status === 0 && linked.stderr === "",
+      shown(linked)
+    )
+  }
+
+  // Determinism: the same command writes the same bytes, and the header
+  // names the schema by its file name alone, not the path it was given by.
+  fs.copyFileSync(path.join(fixtures, "basic.json"), path.join(schemaDir, "det.json"))
+  const det = (input, out) => {
+    const run = schema([input, "-o", out])
+    const file = path.join(schemaDir, out)
+    return { run, text: run.status === 0 && fs.existsSync(file) ? fs.readFileSync(file, "utf8") : null }
+  }
+  const first = det("det.json", "det.ts")
+  const second = det("det.json", "det.ts")
+  check(
+    "schema: the same nish schema command run twice writes byte-identical files",
+    first.text !== null && first.text === second.text,
+    shown(second.run)
+  )
+  const absolute = det(path.join(schemaDir, "det.json"), "det-abs.ts")
+  check(
+    "schema: the schema named by an absolute path writes the same module, headed with its file name",
+    first.text !== null &&
+      absolute.text === first.text &&
+      first.text.startsWith("// Generated by nish schema from det.json; do not edit.\n"),
+    shown(absolute.run)
+  )
+
+  const input = path.join(schemaDir, "in.json")
+  const text = '{"type":"object","properties":{"a":{"type":"integer","minimum":0}}}\n'
+  fs.writeFileSync(input, text)
+  const write = schema(["in.json", "-o", "out.ts"])
+  const outFile = path.join(schemaDir, "out.ts")
+  const written = fs.existsSync(outFile) ? fs.readFileSync(outFile, "utf8") : ""
+  check(
+    "schema: a module is written, exit 0, with its schema's sha256 and a Flags line of (none)",
+    write.status === 0 &&
+      written.includes(`\n// Schema sha256: ${crypto.createHash("sha256").update(text).digest("hex")}\n`) &&
+      written.includes("\n// Flags: (none)\n") &&
+      written.includes("  a: u64 = 0;\n"),
+    shown(write)
+  )
+  const current = schema(["in.json", "-o", "out.ts", "--check"])
+  check("schema: --check on the module it would write exits 0", current.status === 0, shown(current))
+  const flagged = schema(["in.json", "-o", "out.ts", "--check", "--camel"])
+  check(
+    "schema: --check with a flag the module was not written with exits 1 (the Flags line moves)",
+    flagged.status === 1 && flagged.stderr === "schema: out.ts is stale; regenerate it\n",
+    shown(flagged)
+  )
+  fs.writeFileSync(input, text.replace('"minimum":0', '"minimum":0,"description":"moved"'))
+  const stale = schema(["in.json", "-o", "out.ts", "--check"])
+  check(
+    "schema: --check on a module the schema has moved past exits 1, says so and leaves it alone",
+    stale.status === 1 &&
+      stale.stderr === "schema: out.ts is stale; regenerate it\n" &&
+      fs.readFileSync(outFile, "utf8") === written,
+    shown(stale)
+  )
+  const missing = schema(["in.json", "-o", "missing.ts", "--check"])
+  check(
+    "schema: --check on a module that is not there exits 1 and writes nothing",
+    missing.status === 1 && !fs.existsSync(path.join(schemaDir, "missing.ts")),
+    shown(missing)
+  )
+  const unwritable = schema(["in.json", "-o", path.join("no-such-dir", "out.ts")])
+  check(
+    "schema: a module it cannot write exits 1 and says where",
+    unwritable.status === 1 && unwritable.stderr.includes(`cannot write ${path.join("no-such-dir", "out.ts")}`),
+    shown(unwritable)
+  )
+  fs.writeFileSync(input, '{"type":"object","properties":{"a":{"type":"string","default":1}}}')
+  const warnedWrite = schema(["in.json", "-o", "warned.ts"])
+  const warnedCheck = schema(["in.json", "-o", "warned.ts", "--check"])
+  check(
+    "schema: --check on a current module whose schema warns exits 0 and still prints the warning",
+    warnedWrite.status === 0 &&
+      warnedCheck.status === 0 &&
+      warnedCheck.stderr ===
+        'schema: in.json: warning: #/properties/a/default: a `string` field cannot hold 1; it starts at ""\n',
+    shown(warnedCheck)
+  )
+  fs.writeFileSync(input, '{"type":"object","properties":{"a":{"type":"string","minLength":1}}}')
+  const refused = schema(["in.json", "-o", "out.ts"])
+  check(
+    "schema: a refused schema exits 1, names the keyword's pointer and leaves the module already on disk as it was",
+    refused.status === 1 &&
+      refused.stderr.startsWith("schema: in.json: #/properties/a/minLength: ") &&
+      fs.readFileSync(outFile, "utf8") === written,
+    shown(refused)
+  )
+  fs.writeFileSync(input, '{"type":"object",')
+  const broken = schema(["in.json", "-o", "out.ts"])
+  check(
+    "schema: a file that is not JSON exits 1, names the byte and leaves the module alone",
+    broken.status === 1 &&
+      /^schema: in\.json: not JSON \(at byte \d+\)\n$/.test(broken.stderr) &&
+      fs.readFileSync(outFile, "utf8") === written,
+    shown(broken)
+  )
+  // A `$id`, `$comment` or flag value holding a line break stays inside its comment.
+  fs.writeFileSync(
+    input,
+    JSON.stringify({
+      $id: "https://example.com/a\nexport const injected = 1\r//",
+      $comment: "one\rexport const twice = 2\u2028three",
+      type: "object",
+      properties: {},
+    })
+  )
+  const breaks = schema(["in.json", "-o", "breaks.ts", "--allow-unknown", "x\nexport const third = 3"])
+  const breaksText = breaks.status === 0 ? fs.readFileSync(path.join(schemaDir, "breaks.ts"), "utf8") : ""
+  check(
+    "schema: a line break in $id, $comment or a flag value cannot end the comment it is written into",
+    breaks.status === 0 &&
+      breaksText.split(/\r\n|\r|\n|\u2028|\u2029/).every((line) => !/^\s*export const/.test(line)),
+    shown(breaks)
+  )
+
+  const help = schema(["--help"])
+  check(
+    "schema: --help prints the usage on stdout and exits 0",
+    help.status === 0 && help.stdout.startsWith(usageLine),
+    shown(help)
+  )
+  fs.writeFileSync(input, text)
+  const usage = [
+    [[], "no schema file given"],
+    [["in.json"], "no output file given (-o)"],
+    [["in.json", "-o"], "-o needs a value"],
+    [["in.json", "-o", "a.ts", "-o", "b.ts"], "one -o at most"],
+    [["in.json", "-o", "new.ts", "--root"], "--root needs a class name"],
+    [["in.json", "-o", "new.ts", "--root", "A", "--root", "B"], "one --root at most"],
+    [["in.json", "-o", "new.ts", "--root", "1x"], "--root 1x: the name is not an identifier"],
+    [["in.json", "-o", "new.ts", "--name", "a"], "--name needs <#pointer>=<Name>"],
+    [["in.json", "-o", "new.ts", "--name", "#/properties/a=a-b"], "--name #/properties/a=a-b: the name is not an identifier"],
+    [["in.json", "-o", "new.ts", "--allow-unknown"], "--allow-unknown needs a keyword"],
+    [["in.json", "-o", "new.ts", "--presence"], "--presence lands in a later stage of nish schema"],
+    [["in.json", "--bogus", "-o", "new.ts"], "unknown flag --bogus"],
+    [["in.json", "other.json", "-o", "new.ts"], "one schema file at most"],
+    [["in.json", "-o", "new.ts", "--name", "#/properties/a=A", "--name", "#/properties/a=B"], "--name #/properties/a: the pointer is named twice"],
+    [["in.json", "-o", "in.json"], "-o in.json is the schema itself, which the module would overwrite"],
+  ]
+  for (const [args, message] of usage) {
+    const run = schema(args)
+    check(
+      `schema: \`${args.join(" ")}\` exits 2 with "${message}" and writes nothing`,
+      run.status === 2 &&
+        run.stderr === `schema: ${message}\n${usageLine}` &&
+        !fs.existsSync(path.join(schemaDir, "new.ts")) &&
+        fs.readFileSync(input, "utf8") === text,
+      shown(run)
+    )
+  }
+
+  // An input that is not there is a refused run, as for a compile (exit 1),
+  // not a usage error: the command line itself was well formed.
+  const noInput = schema(["missing.json", "-o", "new.ts"])
+  check(
+    'schema: `missing.json -o new.ts` exits 1 with "cannot read missing.json" and writes nothing',
+    noInput.status === 1 &&
+      noInput.stderr === "schema: cannot read missing.json\n" &&
+      !fs.existsSync(path.join(schemaDir, "new.ts")),
+    shown(noInput)
+  )
+}
+
 // ---- byte-ring: the byte-record ring, both halves (WP102 S2) ------------------
 //
 // `nish/host/ring`'s byte ring carries whole records through one `u8[]` of
@@ -63447,7 +63723,7 @@ if (!only || "speed-flags".includes(only)) {
       "#!/usr/bin/env bash",
       'for a in "$@"; do',
       '  printf "%s\\n" "$a" >> "$SPEED_FLAGS_LOG"',
-      '  case "$a" in *.ll) n=$(ls -- "$SPEED_FLAGS_KEEP" | wc -l); cp -- "$a" "$SPEED_FLAGS_KEEP/$n.ll" ;; esac',
+      '  case "$a" in *.ll) cp -- "$a" "$(mktemp -p "$SPEED_FLAGS_KEEP" XXXXXXXX.ll)" ;; esac',
       "done",
       'exec clang "$@"',
       "",
@@ -63455,7 +63731,8 @@ if (!only || "speed-flags".includes(only)) {
     { mode: 0o755 }
   )
   // Links res_basic under `args`, and answers the link, every argument clang
-  // was given, and the .ll copies clang read.
+  // was given, and the .ll copies clang read. build.sh runs its clang calls in
+  // parallel, so each copy takes a unique mktemp name.
   const linkWith = (label, args) => {
     const keep = path.join(dir, label)
     fs.mkdirSync(keep, { recursive: true })
@@ -63510,12 +63787,371 @@ if (!only || "speed-flags".includes(only)) {
       speed.copies.length > 0 && speed.copies.every((ir) => !/"tune-cpu"=|"target-cpu"=|"target-features"=/.test(ir)),
       speed.copies.flatMap(groupsOf).join("\n") || shownSpeed
     )
+    check(
+      `${name}: the shim kept one copy of each .ll clang was given under speed`,
+      speed.copies.length === speed.argv.filter((a) => a.endsWith(".ll")).length,
+      `${speed.copies.length} copies\n${shownSpeed}`
+    )
     const size = linkWith("size", ["--profile", "size"])
     check(
       `${name}: the size profile's .ll is untuned`,
       size.linked.status === 0 && size.copies.length > 0 && size.copies.every((ir) => tuned(ir).length === 0),
       `${shown(size.linked)}\n${size.copies.flatMap(tuned).join("\n")}`
     )
+    check(
+      `${name}: the shim kept one copy of each .ll clang was given under size`,
+      size.copies.length === size.argv.filter((a) => a.endsWith(".ll")).length,
+      `${size.copies.length} copies\nargv: ${size.argv.join(" ")}`
+    )
+  }
+}
+
+// WP98 S6: playground/llvm/build.sh builds the playground's own clang and
+// wasm-ld from one pinned LLVM release with only the WebAssembly target, and a
+// hand-run workflow uploads them. Nothing here builds LLVM: the checks read the
+// script and the workflow, and each guard is run against a mutant that drops it.
+if (!only || "playground-llvm".includes(only)) {
+  const llvmScriptRel = "playground/llvm/build.sh"
+  const llvmWorkflowRel = ".github/workflows/playground-llvm.yml"
+  // A shell script's commands with each backslash continuation joined.
+  const shellCommands = (text) => text.replace(/\\\n\s*/g, " ").split("\n")
+  const llvmScriptProblems = (text) => {
+    const problems = []
+    const releases = new Set(text.match(/\bllvmorg-\d+\.\d+\.\d+\b/g) ?? [])
+    if (releases.size !== 1) {
+      problems.push(`names ${releases.size} LLVM release tags, not one: ${[...releases].join(", ")}`)
+    }
+    if (!/^LLVM_RELEASE=llvmorg-\d+\.\d+\.\d+$/m.test(text)) {
+      problems.push("has no LLVM_RELEASE=llvmorg-X.Y.Z pin")
+    }
+    if (!/^LLVM_RELEASE_COMMIT=[0-9a-f]{40}$/m.test(text) || !/^WASI_PATCH_COMMIT=[0-9a-f]{40}$/m.test(text)) {
+      problems.push("does not pin the release's commit and the WASI patch commit by full hash")
+    }
+    if (!/rev-parse HEAD\^\)\n\s*if \[ "\$parent" != "\$LLVM_RELEASE_COMMIT" \]/.test(text)) {
+      problems.push("does not refuse a patch whose parent is not the release's commit")
+    }
+    if (!/^WASI_SDK_SHA256=[0-9a-f]{64}$/m.test(text) || !/sha256sum -c/.test(text)) {
+      problems.push("does not check the wasi-sdk archive against a pinned sha256")
+    }
+    const cmakes = shellCommands(text).filter((line) => /^\s*cmake -G /.test(line))
+    const cross = cmakes.filter((line) => line.includes("-DCMAKE_TOOLCHAIN_FILE="))
+    if (cross.length !== 1) {
+      problems.push(`has ${cross.length} cross-compiling cmake configures, not one`)
+    }
+    for (const line of cmakes) {
+      const targets = [...line.matchAll(/-DLLVM_TARGETS_TO_BUILD=(\S+)/g)].map((m) => m[1])
+      if (targets.length !== 1 || targets[0] !== "WebAssembly") {
+        problems.push(`a cmake configure sets LLVM_TARGETS_TO_BUILD to ${targets.join(", ") || "nothing"}`)
+      }
+    }
+    if (/LLVM_EXPERIMENTAL_TARGETS_TO_BUILD/.test(text)) {
+      problems.push("adds an experimental target")
+    }
+    return problems
+  }
+  const llvmWorkflowProblems = (text) => {
+    const problems = []
+    const on = /^on:\n((?: {2}.*\n|\n)*)/m.exec(text)?.[1] ?? ""
+    const triggers = [...on.matchAll(/^ {2}([\w-]+):/gm)].map((m) => m[1])
+    if (triggers.join(",") !== "workflow_dispatch") {
+      problems.push(`runs on ${triggers.join(", ") || "nothing"}, not only workflow_dispatch`)
+    }
+    if (!/^\s+run: bash playground\/llvm\/build\.sh /m.test(text)) {
+      problems.push("does not run playground/llvm/build.sh")
+    }
+    const upload = /uses: actions\/upload-artifact@[0-9a-f]{40}[^\n]*\n((?:\s{8,}.*\n)*)/.exec(text)?.[1] ?? ""
+    for (const file of ["clang.wasm", "wasm-ld.wasm", "sizes.json"]) {
+      if (!upload.includes(`/out/${file}`)) {
+        problems.push(`does not upload ${file}`)
+      }
+    }
+    if (!/^permissions:\n {2}contents: read$/m.test(text)) {
+      problems.push("does not limit its token to contents: read")
+    }
+    return problems
+  }
+
+  const llvmScript = fs.readFileSync(path.join(root, llvmScriptRel), "utf8")
+  const llvmWorkflow = fs.readFileSync(path.join(root, llvmWorkflowRel), "utf8")
+  const scriptProblems = llvmScriptProblems(llvmScript)
+  check(
+    `playground-llvm: ${llvmScriptRel} pins one LLVM release and builds only the WebAssembly target`,
+    scriptProblems.length === 0,
+    scriptProblems.join("\n")
+  )
+  const workflowProblems = llvmWorkflowProblems(llvmWorkflow)
+  check(
+    `playground-llvm: ${llvmWorkflowRel} runs only by hand and uploads the build`,
+    workflowProblems.length === 0,
+    workflowProblems.join("\n")
+  )
+
+  // Each guard against the mutant it is for: the check above fails on every one.
+  const scriptMutants = [
+    ["a second release tag", (t) => t.replace("LLVM_RELEASE=llvmorg-", "# was llvmorg-21.1.8\nLLVM_RELEASE=llvmorg-")],
+    ["no release pin", (t) => t.replace(/^LLVM_RELEASE=.*$/m, 'LLVM_RELEASE="$1"')],
+    ["a branch for the patch", (t) => t.replace(/^WASI_PATCH_COMMIT=.*$/m, "WASI_PATCH_COMMIT=main")],
+    ["no parent check", (t) => t.replace('if [ "$parent" != "$LLVM_RELEASE_COMMIT" ]', "if false")],
+    ["no wasi-sdk checksum", (t) => t.replace("sha256sum -c", "true")],
+    [
+      "a second target",
+      (t) => t.replace(/(-B "\$work\/wasm"[^]*?)-DLLVM_TARGETS_TO_BUILD=WebAssembly/, "$1-DLLVM_TARGETS_TO_BUILD=WebAssembly;X86"),
+    ],
+    [
+      "no target restriction on the cross build",
+      (t) => t.replace(/(-B "\$work\/wasm"[^]*?)\s*-DLLVM_TARGETS_TO_BUILD=WebAssembly \\\n/, "$1\n"),
+    ],
+    ["all targets on tablegen", (t) => t.replace("-DLLVM_TARGETS_TO_BUILD=WebAssembly", "-DLLVM_TARGETS_TO_BUILD=all")],
+    ["an experimental target", (t) => t.replace("-DLLVM_TARGETS_TO_BUILD=WebAssembly", "-DLLVM_EXPERIMENTAL_TARGETS_TO_BUILD=X \\\n  -DLLVM_TARGETS_TO_BUILD=WebAssembly")],
+  ]
+  const workflowMutants = [
+    ["a push trigger", (t) => t.replace("  workflow_dispatch:\n", "  workflow_dispatch:\n  push:\n")],
+    ["a schedule", (t) => t.replace("  workflow_dispatch:\n", "  schedule:\n    - cron: '0 3 * * 1'\n  workflow_dispatch:\n")],
+    ["no build step", (t) => t.replace("run: bash playground/llvm/build.sh", "run: echo")],
+    ["no wasm-ld upload", (t) => t.replace(/^.*\/out\/wasm-ld\.wasm\n/m, "")],
+    ["a write token", (t) => t.replace("contents: read", "contents: write")],
+  ]
+  const survivors = [
+    ...scriptMutants.filter(([, mutate]) => {
+      const mutant = mutate(llvmScript)
+      return mutant === llvmScript || llvmScriptProblems(mutant).length === 0
+    }),
+    ...workflowMutants.filter(([, mutate]) => {
+      const mutant = mutate(llvmWorkflow)
+      return mutant === llvmWorkflow || llvmWorkflowProblems(mutant).length === 0
+    }),
+  ].map(([name]) => name)
+  check(
+    `playground-llvm: the script and workflow checks fail on each of ${scriptMutants.length + workflowMutants.length} mutants`,
+    survivors.length === 0,
+    `survived (or did not apply): ${survivors.join(", ")}`
+  )
+}
+
+// WP98 S2 (#2784): the playground's build in Node. `playground/pipeline.mjs`
+// takes a program from source to output with nish.wasm, YoWASP's clang and
+// wasm-ld, and web/wasi.mjs, and must print what `nish --profile wasi` builds
+// print under Node's WASI. Three parts:
+//
+// - its clang and wasm-ld flags are the driver's: read from scripts/build.sh's
+//   wasi link line, so a change there that the playground does not follow
+//   fails here by name;
+// - `playground/build.mjs` writes the assets a page downloads, and `--check`
+//   finds them equal to a fresh build;
+// - a fixed sample of the differential corpus and every playground example
+//   run through the pipeline, in one child bounded by its timeout, and each
+//   prints the stdout and exit status the reference build prints. An example
+//   that stops compiling fails here: its row has no output to match.
+//
+// The pipeline runs only where `npm ci --prefix playground` installed YoWASP
+// (CI's shard 1, which runs this section), with clang and a WASI sysroot to
+// build the runtime objects; anywhere else it is a counted skip.
+if (!only || "playground".includes(only)) {
+  const name = "playground"
+  const { COMPILE_FLAGS, LINK_FLAGS, PAGE_FLAGS } = await import(
+    pathToFileURL(path.join(root, "playground", "pipeline.mjs")).href
+  )
+
+  // scripts/build.sh's non-debug wasi link, its continuations joined: the one
+  // line that both compiles a program's IR and links it.
+  const script = fs.readFileSync(path.join(root, "scripts", "build.sh"), "utf8").replace(/\\\n\s*/g, " ")
+  const level = /^wasm_level=\(([^)]*)\)$/m.exec(script)
+  const link = script
+    .split("\n")
+    .map((line) => line.trim())
+    .find((line) => line.startsWith('"$CC" -Wno-override-module --target=wasm32-wasi') && line.includes("--strip-all"))
+  check(
+    `${name}: scripts/build.sh has its wasi link line and its wasm_level`,
+    link !== undefined && level !== null,
+    `link: ${link}\nwasm_level: ${level?.[0]}`
+  )
+  if (link !== undefined && level !== null) {
+    const flags = link
+      .split(/\s+/)
+      .flatMap((word) => (word === '"${wasm_level[@]}"' ? level[1].split(/\s+/) : [word]))
+      .filter((word) => word.startsWith("-") && !word.startsWith("--sysroot") && word !== "-o")
+    const compile = flags.filter((word) => !word.startsWith("-Wl,"))
+    const linked = flags.filter((word) => word.startsWith("-Wl,")).map((word) => word.slice("-Wl,".length))
+    check(
+      `${name}: pipeline.mjs's COMPILE_FLAGS are scripts/build.sh's wasi compile flags`,
+      JSON.stringify(compile) === JSON.stringify(COMPILE_FLAGS),
+      `build.sh: ${compile.join(" ")}\npipeline: ${COMPILE_FLAGS.join(" ")}`
+    )
+    check(
+      `${name}: pipeline.mjs's LINK_FLAGS are scripts/build.sh's wasi -Wl, flags`,
+      JSON.stringify(linked) === JSON.stringify(LINK_FLAGS),
+      `build.sh: ${linked.join(" ")}\npipeline: ${LINK_FLAGS.join(" ")}`
+    )
+  }
+  // The line's optional expansions add nothing to a default wasi build: a
+  // default that grew one would be a flag the playground does not pass.
+  for (const empty of ["tls", "wasm_simd", "wasm_lto"]) {
+    check(
+      `${name}: scripts/build.sh's ${empty} starts empty, as the playground's flags assume`,
+      new RegExp(`^${empty}=\\(\\)$`, "m").test(script)
+    )
+  }
+
+  const bundle = path.join(root, "playground", "node_modules", "@yowasp", "clang", "gen", "bundle.js")
+  if (!HAS_CLANG || WASI_SYSROOT === undefined || !fs.existsSync(bundle)) {
+    skip(
+      `${name}: the pipeline needs clang, a WASI sysroot and YoWASP (npm ci --prefix playground); ` +
+        `this host has clang ${HAS_CLANG}, sysroot ${WASI_SYSROOT ?? "none"}, YoWASP ${fs.existsSync(bundle)}`
+    )
+  } else {
+    const dir = path.join(buildDir, "playground")
+    fs.rmSync(dir, { recursive: true, force: true })
+    fs.mkdirSync(dir, { recursive: true })
+    const dist = path.join(dir, "dist")
+    const env = { ...process.env, WASI_SYSROOT }
+    const builder = path.join(root, "playground", "build.mjs")
+    const built = spawnSync("node", [builder, "--out", dist, "--nish", NISH], {
+      cwd: root,
+      encoding: "utf8",
+      env,
+      timeout: 900000,
+    })
+    check(`${name}: playground/build.mjs writes the assets`, built.status === 0, shown(built))
+    const checked = spawnSync("node", [builder, "--check", "--out", dist, "--nish", NISH], {
+      cwd: root,
+      encoding: "utf8",
+      env,
+      timeout: 900000,
+    })
+    check(`${name}: playground/build.mjs --check finds them equal to a fresh build`, checked.status === 0, shown(checked))
+
+    // The sample: integers, i64, f64 under --number-mode, strings and
+    // Unicode, arrays, argv, exit codes, a division by zero and a program of
+    // several modules. Programs that read files are left out: a page has none.
+    const corpus = path.join(root, "tests", "differential", "corpus")
+    const sample = [
+      "argv_words",
+      "arr_sort_reverse",
+      "bit_fnv1a",
+      "exit_code",
+      "f64_format",
+      "f64_math",
+      "i64_arith",
+      "int_div_zero",
+      "main_return_negative",
+      "modules_basic",
+      "str_methods",
+      "str_unicode",
+    ]
+    const lines = (file) =>
+      fs.existsSync(file)
+        ? fs
+            .readFileSync(file, "utf8")
+            .split(/\s+/)
+            .filter((word) => word !== "")
+        : []
+    const examples = path.join(root, "playground", "examples")
+    const programs = [
+      ...sample.map((program) => {
+        const tree = path.join(corpus, program)
+        const files = fs.existsSync(tree)
+          ? Object.fromEntries(
+              fs
+                .readdirSync(tree)
+                .filter((file) => file.endsWith(".ts"))
+                .map((file) => [file, fs.readFileSync(path.join(tree, file), "utf8")])
+            )
+          : { "main.ts": fs.readFileSync(`${tree}.ts`, "utf8") }
+        return { name: program, files, args: lines(`${tree}.args`), argv: lines(`${tree}.argv`) }
+      }),
+      ...fs
+        .readdirSync(examples)
+        .filter((file) => file.endsWith(".ts"))
+        .sort()
+        .map((file) => ({
+          name: `examples/${file}`,
+          files: { "main.ts": fs.readFileSync(path.join(examples, file), "utf8") },
+          args: [],
+          argv: [],
+        })),
+    ]
+    check(`${name}: playground/examples holds programs to run`, programs.length > sample.length)
+
+    // One child runs every program through the pipeline and prints the
+    // results as JSON; its timeout bounds the whole run.
+    const runner = `
+      import { readFileSync } from "node:fs"
+      import { readFile } from "node:fs/promises"
+      import { join } from "node:path"
+      import { pathToFileURL } from "node:url"
+      const [dist, pipeline, bundle] = process.argv.slice(1)
+      const { createPipeline, PAGE_FLAGS } = await import(pathToFileURL(pipeline).href)
+      const toolchain = await import(pathToFileURL(bundle).href)
+      const asset = async (file) => {
+        try {
+          return new Uint8Array(await readFile(join(dist, file)))
+        } catch {
+          return null
+        }
+      }
+      const compiler = new Uint8Array(await readFile(join(dist, "nish.wasm")))
+      const run = await createPipeline({ compiler, toolchain, asset })
+      const results = []
+      for (const program of JSON.parse(readFileSync(0, "utf8"))) {
+        const r = await run({ files: program.files, flags: [...PAGE_FLAGS, ...program.args], argv: program.argv })
+        const errors = r.diagnostics.filter((d) => d.severity === "error")
+        results.push({ name: program.name, stage: r.stage, status: r.status, stdout: r.stdout, stderr: r.stderr, errors })
+      }
+      process.stdout.write(JSON.stringify(results))
+    `
+    const ran = spawnSync(
+      "node",
+      ["--input-type=module", "-e", runner, dist, path.join(root, "playground", "pipeline.mjs"), bundle],
+      { cwd: root, encoding: "utf8", input: JSON.stringify(programs), maxBuffer: 64 << 20, timeout: 900000 }
+    )
+    let results = []
+    try {
+      results = ran.status === 0 ? JSON.parse(ran.stdout) : []
+    } catch {
+      results = []
+    }
+    check(
+      `${name}: the pipeline runs all ${programs.length} programs within its timeout`,
+      results.length === programs.length,
+      `signal ${ran.signal}\n${shown(ran)}`
+    )
+
+    for (const program of programs) {
+      const got = results.find((result) => result.name === program.name)
+      const own = path.join(dir, program.name.replace(/[/.]/g, "_"))
+      fs.mkdirSync(own, { recursive: true })
+      const entry = fs.existsSync(path.join(corpus, program.name))
+        ? path.join(corpus, program.name, "main.ts")
+        : program.name.startsWith("examples/")
+          ? path.join(root, "playground", program.name)
+          : path.join(corpus, `${program.name}.ts`)
+      // Linked as `main`, so its argv[0] is the pipeline's: the entry's name.
+      const reference = spawnNish(
+        [entry, "--profile", "wasi", ...PAGE_FLAGS, ...program.args, "--link", path.join(own, "main")],
+        { cwd: root, encoding: "utf8", env, maxBuffer: 64 << 20, timeout: 300000 }
+      )
+      const want =
+        reference.status === 0
+          ? spawnSync("node", ["--no-warnings", path.join(root, "examples", "wasi-host.mjs"), "main", ...program.argv], {
+              cwd: own,
+              encoding: "utf8",
+              timeout: 60000,
+            })
+          : null
+      const detail =
+        `reference: ${want === null ? `does not build\n${shown(reference)}` : shown(want)}\n` +
+        `pipeline: ${got === undefined ? "no result" : JSON.stringify(got, null, 1)}`
+      check(
+        `${name}: ${program.name} runs through the pipeline`,
+        got !== undefined && got.stage === "run" && want !== null,
+        detail
+      )
+      check(
+        `${name}: ${program.name} prints what nish --profile wasi's build prints, and exits alike`,
+        got !== undefined && want !== null && got.stdout === want.stdout && got.status === want.status,
+        detail
+      )
+    }
   }
 }
 
