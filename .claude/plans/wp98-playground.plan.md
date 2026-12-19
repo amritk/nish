@@ -9,16 +9,16 @@ stages:
     title: WP98 S0 — the browser compiler reads the standard library
     goal: nish.wasm in a page compiles a program that imports std/ modules, with its IR byte-identical to the native compiler's.
     verification: node tests/run.js web && npm run lint
-    status: pending
+    status: completed
     issue: 2817
     todos:
       - id: s0-land
         content: Land commit 4c4814a1 (web/modules.mjs and its web checks) in its own PR — see WP98 S0
-        status: pending
+        status: completed
   - id: s1-toolchain-spike
     title: WP98 S1 — LLVM in the browser, measured (YoWASP clang and wasm-ld on Nish's wasm32 IR)
     goal: The playground's two build commands run under YoWASP in Node on Nish's wasm32 IR, with download size, time per build and the IR's acceptance recorded, confirming YoWASP for v1 (decided) or naming what blocks it.
-    verification: The measurements and the choice are recorded in the WP98 section of docs/wp98-playground.md, and npm run lint and node docs/check-links.mjs pass
+    verification: test -f docs/wp98-playground.md && npm run lint && node docs/check-links.mjs
     status: pending
     issue: 2783
     todos:
@@ -31,7 +31,7 @@ stages:
   - id: s2-pipeline
     title: WP98 S2 — the playground's build in Node, from source to a running wasm32 program, held to nish --profile wasi
     goal: playground/ builds its assets and runs source to IR to object to linked module to output in Node, and a tests/run.js section holds that output to build/nish --profile wasi on a corpus sample.
-    verification: node tests/run.js playground && node tests/run.js wasi && npm run check && npm run lint && npm run lint:dead
+    verification: node tests/run.js playground && node playground/build.mjs --check && WASI_SYSROOT=/usr node tests/run.js wasi && npm run check && npm run lint && npm run lint:dead
     status: pending
     issue: 2784
     todos:
@@ -47,7 +47,7 @@ stages:
   - id: s3-page
     title: WP98 S3 — the playground page (editor, terminal, Run and Stop, diagnostics, examples, share)
     goal: playground/index.html edits, builds and runs a program in a worker, with diagnostics in the editor, stdin, a Stop that ends an endless loop, examples and share links, held by a Chromium check.
-    verification: node tests/run.js playground (its Chromium checks included) && npm run lint && npm run lint:dead
+    verification: node tests/run.js playground && node playground/build.mjs --check && npm run lint && npm run lint:dead
     status: pending
     issue: 2785
     todos:
@@ -69,7 +69,7 @@ stages:
   - id: s4-deploy
     title: WP98 S4 — playground.nishlang.com on Cloudflare Pages, deployed from each release
     goal: Each release deploys playground/dist to Cloudflare Pages at playground.nishlang.com with COOP and COEP headers, and every PR that touches its inputs builds it.
-    verification: The deploy workflow's run on a release is green, the live page runs hello, and its response headers carry COOP and COEP
+    verification: node tests/run.js ci-scope && node tests/run.js playground && npm run lint (the release deploy and the live page are checked after the owner's setup)
     status: pending
     issue: 2786
     todos:
@@ -85,7 +85,7 @@ stages:
   - id: s5-docs
     title: WP98 S5 — the playground in the docs, the guide and the notices
     goal: The docs header links to the playground, a guide page says what it runs and what it refuses, and THIRD_PARTY_NOTICES.md lists what the page ships.
-    verification: node docs/check-links.mjs && npm run lint && the docs site build passes
+    verification: node docs/check-links.mjs && npm run lint && npm run lint:dead
     status: pending
     issue: 2787
     todos:
@@ -93,7 +93,7 @@ stages:
         content: Add the Playground link to the docs header in scalar.config.json — see WP98 S5
         status: pending
       - id: s5-guide-page
-        content: Add docs/guide/playground.md and its route — see WP98 S5
+        content: Add docs/guide/using-nish/playground.md and its route — see WP98 S5
         status: pending
       - id: s5-notices
         content: List LLVM, YoWASP, wasi-libc, CodeMirror and xterm.js in THIRD_PARTY_NOTICES.md — see WP98 S5
@@ -101,7 +101,7 @@ stages:
   - id: s6-own-llvm
     title: WP98 S6 — our own LLVM for wasm, with only the WebAssembly target, to cut the download
     goal: A wasm build of clang's code generator and wasm-ld with only the WebAssembly target replaces YoWASP's, smaller by a measured amount, with the S2 and S3 checks unchanged.
-    verification: node tests/run.js playground && the page's first-Run download, measured before and after, is recorded in docs/wp98-playground.md
+    verification: bash -n playground/llvm/build.sh && node tests/run.js playground-llvm && npm run lint && node docs/check-links.mjs (the swap todo waits for an owner-run artifact)
     status: pending
     issue: 2788
     todos:
@@ -112,7 +112,7 @@ stages:
         content: Build it in a manually run workflow that uploads the result as an artifact, so no session builds LLVM — see WP98 S6
         status: pending
       - id: s6-swap
-        content: Swap it into playground/build.mjs once S2 and S3 have landed and it passes their checks — see WP98 S6
+        content: Swap it into playground/build.mjs once S2 and S3 have landed and it passes their checks (deferred past this run, needs an owner-run artifact) — see WP98 S6
         status: pending
 ---
 
@@ -163,6 +163,8 @@ Size S, written. `nish.wasm` in a page could compile only a program with no libr
 
 Size S. Finish the toolchain spike before anything is built on it.
 
+**Owns:** `docs/wp98-playground.md` (new). YoWASP is installed in a scratch directory outside the repo; nothing of it is committed. **Model:** lead. **Depends on:** nothing. Its tables are a WP note's measurements: 5 or more interleaved rounds, each side's median and spread, and the CPU model string, under each table.
+
 - In Node, with `@yowasp/clang` pinned to one version: for three corpus programs (one with `nish/json`, one with `Map`, one with f64 maths), write the wasm32 IR with `build/nish <prog> --target wasm32-wasi --allow-panics -o main.ll` (IR is the default output; check the `--profile wasi` IR is the same), run the two commands from Approach inside YoWASP, run the module under `web/wasi.mjs`, and compare stdout and exit with `build/nish --profile wasi`'s build.
 - Record: the download (raw and gzipped, per file), the cold first build (module compile included) and a warm build, peak memory, and any IR LLVM 22 refuses. The IR still prints typed pointers (`double*`); LLVM 22's parser must still read them, and if it does not, that is a `src/` change of its own.
 - The record goes in a new design note, `docs/wp98-playground.md`, which later stages extend. Every figure in it names the commit and the YoWASP version it was measured with.
@@ -171,11 +173,13 @@ Size S. Finish the toolchain spike before anything is built on it.
 
 The owner chose, on planning: **YoWASP's prebuilt package ships v1** (22.5 MB gzipped, nothing to build or maintain), and **our own build with only the WebAssembly target is developed alongside it** in S6 (estimated 5–8 MB gzipped, unmeasured), replacing YoWASP once it passes the same checks. S1 confirms YoWASP takes our IR; if it does not, S1 records why and S6 becomes the route for v1.
 
-Running YoWASP's npm code needs the session's permission to execute a downloaded package; the earlier spike was refused it. The session picking this stage up asks the owner before starting.
+Running YoWASP's npm code needs the session's permission to execute a downloaded package; the earlier spike was refused it. **The owner granted it for this run (2026-12-19):** workers may `npm install` `@yowasp/clang`, and CodeMirror and xterm.js for the page, under `playground/` with its own `package.json` and lockfile (S1 in a scratch directory), and run them in Node and Chromium. Recorded on #2783.
 
 ## WP98 S2 — the playground's build in Node
 
 Size M. Everything the page does, minus the page, runnable and checked in Node.
+
+**Owns:** `playground/build.mjs` `playground/pipeline.mjs` `playground/examples/**` `playground/package.json` `playground/package-lock.json` `playground/.gitignore` `playground/README.md` `web/**` `knip.json` `biome.json` `tests/shard-costs.json` (only if it deals the new section) `.github/workflows/ci.yml` (installs `playground/`'s pinned dependencies in the `test` job, so the section runs there rather than skipping). **Model:** lead. **Depends on:** S1 (merge order: S1's record names the toolchain version S2 pins). **Sensitive:** lint config and a workflow, so its PR waits for a human merge. **Done means** a CI `test` shard's summary shows the `playground` rows ran, not skipped; a section that only skips is not done.
 
 | File | Role |
 | --- | --- |
@@ -190,6 +194,8 @@ Size M. Everything the page does, minus the page, runnable and checked in Node.
 ## WP98 S3 — the page
 
 Size M.
+
+**Owns:** `playground/index.html` `playground/*.css` `playground/page/**` `playground/worker/**` `playground/build.mjs` `playground/pipeline.mjs` `playground/examples/**` `playground/package.json` `playground/package-lock.json` `playground/README.md` `web/**` `knip.json` `biome.json` `.github/workflows/ci.yml` (a Chromium for the page checks in the shard that runs them) `docs/security/playground.md` (new: share-link input, no run on load, COOP/COEP, the worker boundary) and its row in `docs/security/README.md`. **Model:** lead. **Depends on:** S2 (development: it drives `pipeline.mjs`). **Sensitive:** lint config and a workflow, so its PR waits for a human merge. **Done means** a CI shard's summary shows the Chromium rows ran, not skipped.
 
 ```
 ┌──────────────────────────────────────────────────────────────┐
@@ -212,11 +218,13 @@ Size M.
 - **Examples:** a menu over `playground/examples/`.
 - **Share:** the source, compressed with `CompressionStream("deflate-raw")` and base64url-encoded, in the URL hash. No server is needed. **A shared link never runs on load**: the visitor presses Run, so a link cannot execute code in someone's tab unasked.
 - **What it refuses, up front:** a short note under Run for `async`, sockets, processes and secure randomness, the wasm32 refusals the spike found, each with the compiler's own diagnostic when hit.
-- **Checks:** headless Chromium (pre-installed) loads the page from a local server sending COOP and COEP, runs hello and reads the terminal, provokes one diagnostic and finds its mark, feeds a line to a stdin program, and stops `while (true) {}` within a second. These join the `playground` section in `tests/run.js`.
+- **Checks:** headless Chromium (pre-installed) loads the page from a local server sending COOP and COEP, runs hello and reads the terminal, provokes one diagnostic and finds its mark, feeds a line to a stdin program, stops `while (true) {}` within a second and then runs hello again, opens a share link in a fresh page and finds the source restored with nothing run, and at 1280×800 and 390×844 finds the toolbar, editor and terminal boxes in view with none overlapping (the terminal below the editor on the narrow one). These join the `playground` section in `tests/run.js`.
 
 ## WP98 S4 — playground.nishlang.com
 
 Size S.
+
+**Owns:** `playground/_headers` `.github/workflows/playground.yml` `scripts/ci-scope.mjs` `tests/ci-scope/**`. Never the root `wrangler.jsonc` (the demos Worker). **Model:** lead. **Depends on:** S3 (the workflow builds what S2 and S3 ship). **Sensitive:** a workflow and CI config, so its PR waits for a human merge.
 
 - `playground/_headers`: `Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Embedder-Policy: require-corp` on every path, and immutable cache lifetimes for the hashed toolchain files.
 - `.github/workflows/playground.yml`: on pull requests whose paths include `playground/`, `web/`, `src/`, `std/` or `runtime/`, run `playground/build.mjs`; on `release: published`, build the same and deploy `playground/dist` with `wrangler pages deploy`. Deploying per release keeps the page on the version npm ships. Check `scripts/ci-scope.mjs` covers the new workflow's inputs ("A CI lane reads what its commands read").
@@ -226,18 +234,53 @@ Size S.
 
 Size S.
 
+**Owns:** `scalar.config.json` `docs/guide/using-nish/playground.md` (new) `docs/guide/index.md` `THIRD_PARTY_NOTICES.md`. **Model:** sonnet. **Depends on:** S3 (the notices list what the page ships). Runs beside S4.
+
 - A **Playground** link in the docs header (`scalar.config.json` → `navigation.header`), pointing to `https://playground.nishlang.com`.
-- `docs/guide/playground.md` and its route: what the playground runs (the wasm32 build of `nish run`, `--allow-panics` on), what it refuses, why a maths result can differ from a native build in the last digit, and how to share a program.
+- `docs/guide/using-nish/playground.md` and its route in `scalar.config.json`: what the playground runs (the wasm32 build of `nish run`, `--allow-panics` on), what it refuses, why a maths result can differ from a native build in the last digit, and how to share a program.
 - `THIRD_PARTY_NOTICES.md` rows for what the page ships: LLVM (Apache-2.0 WITH LLVM-exception), the YoWASP wrapper, wasi-libc and the musl code in it, CodeMirror and xterm.js (MIT).
 
 ## WP98 S6 — our own LLVM for wasm
 
 Size L. Developed in parallel with S2–S5, by the owner's decision: it needs nothing from them until the swap.
 
+**Owns:** `playground/llvm/**` `.github/workflows/playground-llvm.yml`, and a `tests/run.js` check (shared, append-only) that the script pins one LLVM release tag and sets `LLVM_TARGETS_TO_BUILD=WebAssembly`. Its record goes in `playground/llvm/README.md` in this run; it moves into `docs/wp98-playground.md` with the swap. **Model:** lead. **Sensitive:** a workflow, so its PR waits for a human merge. **This run lands the script and the workflow only**, with `Refs #2788`: a `workflow_dispatch` workflow runs only from the default branch and the LLVM build takes hours, so the size record and the swap wait for the owner to run it once it is merged, and #2788 stays open for them.
+
 - A script (`playground/llvm/build.sh`) that builds clang (the `-cc1` code generator is all the page uses) and `wasm-ld` for wasm32-wasi from one pinned LLVM release, with `LLVM_TARGETS_TO_BUILD=WebAssembly`, `-Oz`, no tools the page does not run, and the wasi-sdk the build needs pinned beside it. YoWASP's own build scripts are the starting point; anything copied keeps its notice (`.claude/licensing.md`).
 - A `workflow_dispatch` workflow that runs it and uploads the two `.wasm` files as an artifact. Building LLVM takes hours; no session and no PR build runs it.
 - Record in `docs/wp98-playground.md`: the LLVM version and commit, each file's size raw and gzipped against YoWASP's, the build time, and S1's three programs built with it.
 - Once S2 and S3 have landed: `playground/build.mjs` takes the artifact in place of YoWASP, and `node tests/run.js playground` and the Chromium checks pass unchanged. The record gets the first-Run download before and after.
+
+## Fan-out
+
+| stage | depends on | runs with | sensitive |
+| --- | --- | --- | --- |
+| S1 toolchain spike | — | S2, S6 | no |
+| S2 pipeline | S1 (merge order) | S1, S6 | yes: `knip.json`, `biome.json`, `ci.yml` |
+| S3 page | S2 merged | S6 | yes: lint config, `ci.yml` |
+| S4 deploy | S3 merged | S5 | yes: `.github/workflows/` |
+| S5 docs | S3 merged | S4 | no |
+| S6 own LLVM (script and workflow) | — | S1, S2 | yes: `.github/workflows/` |
+
+Critical path: S2 → S3 → S4.
+
+**Shared (append-only):** `tests/run.js` (the `playground` section: S2 adds it, S3 extends it, S4 may add a ci-scope row) · `tests/nish-cmp.js` · `docs/wp98-playground.md` (S1 creates it; S2 and S3, which start after S1 merges or rebase on it, append).
+
+## Acceptance criteria
+
+1. In Node, the playground's build turns a Nish source into a running wasm32 program, and for a corpus sample and every playground example its stdout and exit code equal `nish --profile wasi`'s.
+2. The toolchain measurements (download raw and gzipped, cold and warm build time, peak memory, IR acceptance) are recorded in `docs/wp98-playground.md`, each naming its commit and YoWASP version.
+3. The playground's generated `dist` is reproducible: its `--check` passes on a clean tree and fails when a piece is stale.
+4. In Chromium, the page runs a hello-world program and shows its output and exit status in the terminal.
+5. A program with a type error shows the compiler's diagnostic as a mark at its line in the editor, and as a terminal line that moves the cursor there.
+6. A program that reads stdin gets a line typed into the terminal.
+7. Stop ends `while (true) {}` within a second, and the next Run works.
+8. A share link restores the source in a new tab and does not run it until Run is pressed.
+9. Every program in the examples menu compiles and runs under the page's flags.
+10. The deploy configuration sends COOP `same-origin` and COEP `require-corp` on every path, and a workflow deploys `playground/dist` on a published release and builds it on PRs touching its inputs.
+11. The docs header links to the playground; a guide page (`docs/guide/using-nish/playground.md`) says what it runs, what it refuses and why maths can differ from a native build; `THIRD_PARTY_NOTICES.md` lists LLVM, YoWASP, wasi-libc/musl, CodeMirror and xterm.js.
+12. A script builds LLVM's wasm code generator and wasm-ld with only the WebAssembly target from one pinned release, and a manually run workflow uploads them as an artifact; a check fails if the script drops the pin or the target restriction.
+13. Screenshot bar: at 1280×800 and at 390×844 the page shows editor, toolbar and terminal with no overlap or clipped controls, the terminal stacks below the editor on the narrow width, and text meets WCAG AA contrast.
 
 ## Out of scope
 
