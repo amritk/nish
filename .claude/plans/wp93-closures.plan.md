@@ -182,6 +182,12 @@ S2's gate, therefore:
 
 **Dependencies.** S4 needs WP51 S3 ([amritk/nish#1899](https://github.com/amritk/nish/issues/1899), capture-free arrows in value position) merged first. That stage is filed under WP51 and is not repeated here. S2 and S3 do not depend on S1. S5 needs S1–S4. S4 and S5 each open with a gate todo saying so.
 
+**Shared (append-only):** `tests/run.js` · `tests/nish-cmp.js` · `tests/shard-costs.json` · `docs/BENCHMARKS.md` · `src/codes.ts` (a new code takes the next free number in its band; on a collision after an update from `main`, the later PR renumbers) · `docs/wp93-closures.md` (each stage adds only its own `## Sn …` section and keeps the others' text on an update). Named exception, the only rewrite of an existing entry: S4 rewrites the NL2731 entry in `src/codes.ts`.
+
+**Generated (regenerate, never hand-edit or hand-merge):** `tests/self/goldens/checked/**` · `tests/differential/goldens/**` · `docs/reference/**` and its routes in `scalar.config.json` · `docs/IR_COOKBOOK.md`.
+
+**In this run (`/feature`, taken over 2026-12-19):** S1 and S2 merged (#3287, #3288). S3 → S4 → S5 ∥ S6. WP51 S3 (#1899), S4's gate, is merged. S6 leaves `.claude/plans/wp28-compatibility-mode.plan.md` alone (a CODEOWNERS path no unattended merge may touch); its `c2b-function-values` text is a close-out follow-up for the code owner.
+
 ## WP93 S1 — generic function-type aliases, so a factory can store its function
 
 The design note `docs/wp93-closures.md` is written first, before any code, and later stages record their figures in it.
@@ -242,6 +248,11 @@ Method: best of seven, interleaved, band stated, commit named. Each side calls t
 
 ## WP93 S3 — function-typed class fields in sidecar builds
 
+**Owns:** `src/fnrefs.ts` · `src/visibility.ts` · `src/compilation.ts` · `docs/LANGUAGE.md` · `docs/guide/language/function-references.md` · `docs/wp51-function-references.md` · `docs/security/wasm-host.md` · `docs/security/README.md` · `tests/cases/fnref_*sidecar*` · `tests/cases/fnref_*emit_dts*` · `tests/link/fnref_host*/**` · `tests/link/fnref_sidecar*/**` · `tests/wordings/nl2733_*`
+**Depends on:** S1 and S2 (merged)
+**Model:** lead
+
+
 Today `refuseHostReferences` ([`src/fnrefs.ts:305`](../../src/fnrefs.ts)) refuses with NL2733 a function-typed field in a class that a host-visible parameter, return or field type reaches. That holds for every build, including a plain `--target wasm32` one, so `Computed` already builds for wasm32 when it is not exported. Under `everyLayoutShared`, though, which is every sidecar build (`--emit-dts`, a C header, napi; [`src/visibility.ts`](../../src/visibility.ts)), it refuses the field in every root-package class, because the sidecar describes every layout. [`docs/wp51-function-references.md:898-904`](../../docs/wp51-function-references.md) says this holds for "a wasm build" too; that line is stale and S3 corrects it.
 
 **Narrowing.**
@@ -254,6 +265,11 @@ Today `refuseHostReferences` ([`src/fnrefs.ts:305`](../../src/fnrefs.ts)) refuse
 - that a class the host reads stays refused, citing the S3 negative `tests/link` case.
 
 ## WP93 S4 — capturing arrows stored as inline-environment closures
+
+**Owns:** `src/**` · `docs/LANGUAGE.md` · `docs/ARCHITECTURE.md` · `docs/AI.md` · `docs/guide/language/functions.md` · `docs/guide/language/function-references.md` · `docs/cookbook/closure*` · `docs/cookbook/fnref-closure*` · `tests/cases/closure_*` · `tests/cases/reject_closure_*` · `tests/cases/reject_arrow_as_value*` · `tests/cases/reject_fnref_capture*` · `tests/link/closure_*/**` · `tests/wordings/nl2731_*` · `tests/wordings/*closure*` · `tests/wordings/unreachable.txt` · `tests/differential/fuzz.js`
+**Depends on:** S3 (it rewrites the NL2733 text S3 narrows and edits `src/fnrefs.ts` after it); WP51 S3 (#1899, merged)
+**Model:** lead
+
 
 Lifts NL2731 for an arrow in value position that reads only `const` locals and parameters of its enclosing function. The capture rules inline arrow arguments follow today (NL2585, NL2586, NL2590: a `let`, a write to a captured name, `this`) apply to a stored closure too, reworded for value position where their message names an argument.
 
@@ -296,6 +312,11 @@ Each gets a negative that the pointer alone already provokes, rewritten through 
 
 ## WP93 S5 — a signals-shaped acceptance program and its cost
 
+**Owns:** `bench/wp93-dispatch/**` · `tests/cases/closure_signals*`
+**Depends on:** S4
+**Model:** lead
+
+
 **Programs.** Two `tests/cases` programs build the same graph, a counter, a doubled computed, a filtered list and an effect that prints, and print the same stdout on native and wasm32:
 - `closure_signals`, in the context form;
 - `closure_signals_inline`, in the closure form.
@@ -308,6 +329,11 @@ Each gets a negative that the pointer alone already provokes, rewritten through 
 Each is set against WP28 §7.4's opaque call, re-run at the same commit. Peak RSS is recorded for each, and the closure form must allocate nothing per closure: RSS within the band of the hand-written variant. The table goes in `docs/BENCHMARKS.md` and `docs/wp93-closures.md`.
 
 ## WP93 S6 — narrow WP28 C2b to what strict now covers
+
+**Owns:** `docs/wp28-compatibility-mode.md` · `docs/wp20-threads.md` · `docs/wp22-arrow-functions.md` · `docs/wp29-thread-surface.md` · `docs/wp43-http-app-layer.md` · `docs/wp51-function-references.md` · `docs/wp53-ffi-buffers-handles.md` · `docs/wp89-gfx.md` · `docs/wp99-native-interop.md` · `docs/MASTER_PLAN.md` · `docs/LANGUAGE.md` · `docs/AI.md` · `docs/ARCHITECTURE.md` · `docs/guide/**` · `tests/cases/reject_*.ts` · `tests/wordings/**`
+**Depends on:** S4 (runs beside S5; their Owns are disjoint)
+**Model:** sonnet
+
 
 [`docs/wp28-compatibility-mode.md`](../../docs/wp28-compatibility-mode.md) C2b (`:157`, `:550`, §7.4) and the `c2b-function-values` stage ([amritk/nish#1912](https://github.com/amritk/nish/issues/1912)) describe function values in general. They now cover only what strict still refuses:
 - `let` captures;
