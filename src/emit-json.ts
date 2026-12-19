@@ -1356,35 +1356,29 @@ const emitJsonDecodeField = (emitter: Emitter, part: JsonPart, f: JsonField, pla
       } else {
         emitJsonCheckIntegerIn(emitter, part, type, value, c)
       }
+    } else if (kw === JSON_KEYWORD_MULTIPLE_OF && (f.kind === JSON_FIELD_CLASS || type === T_F64)) {
+      // A `JsonNumber` or an `f64`: divided exactly on the decimal text.
+      jsonCallMethod(emitter, part.receiver, "checkMultipleOf", "%r", [
+        `i8* ${emitter.stringConstant(c.text)}`,
+      ])
     } else if (f.kind === JSON_FIELD_CLASS) {
       // A `JsonNumber`: compared exactly on its text.
-      if (kw === JSON_KEYWORD_MULTIPLE_OF) {
-        jsonCallMethod(emitter, part.receiver, "checkMultipleOf", "%r", [
-          `i8* ${emitter.stringConstant(c.text)}`,
-        ])
-      } else {
-        jsonCallMethod(emitter, part.receiver, "checkNumber", "%r", [
-          `${ty} ${value}`,
-          `i8* ${emitter.stringConstant(c.text)}`,
-          `i32 ${kw}`,
-        ])
-      }
+      jsonCallMethod(emitter, part.receiver, "checkNumber", "%r", [
+        `${ty} ${value}`,
+        `i8* ${emitter.stringConstant(c.text)}`,
+        `i32 ${kw}`,
+      ])
     } else if (type === T_F64) {
-      if (kw === JSON_KEYWORD_MULTIPLE_OF) {
-        jsonCallMethod(emitter, part.receiver, "checkMultipleOf", "%r", [
-          `i8* ${emitter.stringConstant(c.text)}`,
-        ])
-      } else {
-        // Unordered predicates, so a NaN fails every bound.
-        const bound = floatText(numericLiteralValue(c.text), T_F64)
-        const broken = fn.emitValue(`fcmp ${jsonFloatBroken(kw)} double ${value}, ${bound}`)
-        emitJsonFailIf(emitter, part, broken, kw)
-      }
+      // Unordered predicates, so a NaN fails every bound.
+      const bound = floatText(numericLiteralValue(c.text), T_F64)
+      const broken = fn.emitValue(`fcmp u${jsonBoundBroken(kw)} double ${value}, ${bound}`)
+      emitJsonFailIf(emitter, part, broken, kw)
     } else if (kw === JSON_KEYWORD_MULTIPLE_OF) {
       const rem = fn.emitValue(`${isUnsigned(type) ? "urem" : "srem"} ${ty} ${value}, ${c.text}`)
       emitJsonFailIf(emitter, part, fn.emitValue(`icmp ne ${ty} ${rem}, 0`), kw)
     } else {
-      const broken = fn.emitValue(`icmp ${jsonIntegerBroken(kw, isUnsigned(type))} ${ty} ${value}, ${c.text}`)
+      const sign = isUnsigned(type) ? "u" : "s"
+      const broken = fn.emitValue(`icmp ${sign}${jsonBoundBroken(kw)} ${ty} ${value}, ${c.text}`)
       emitJsonFailIf(emitter, part, broken, kw)
     }
   }
@@ -1405,27 +1399,19 @@ const jsonCountBound = (field: FieldInfo, keyword: i32): i32 => {
   return c === null ? -1 : c.value
 }
 
-/** The `fcmp` predicate that is true when an `f64` breaks `keyword`'s bound: unordered, so a NaN breaks it. */
-const jsonFloatBroken = (keyword: i32): string => {
+/**
+ * The comparison, less its `u`/`s` prefix, that is true when a value breaks
+ * `keyword`'s bound: `fcmp` adds `u` (unordered, so a NaN breaks it), `icmp`
+ * the integer's signedness.
+ */
+const jsonBoundBroken = (keyword: i32): string => {
   if (keyword === JSON_KEYWORD_MINIMUM) {
-    return "ult"
+    return "lt"
   }
   if (keyword === JSON_KEYWORD_MAXIMUM) {
-    return "ugt"
+    return "gt"
   }
-  return keyword === JSON_KEYWORD_EXCLUSIVE_MINIMUM ? "ule" : "uge"
-}
-
-/** The `icmp` predicate that is true when an integer breaks `keyword`'s bound. */
-const jsonIntegerBroken = (keyword: i32, unsigned: boolean): string => {
-  const sign = unsigned ? "u" : "s"
-  if (keyword === JSON_KEYWORD_MINIMUM) {
-    return `${sign}lt`
-  }
-  if (keyword === JSON_KEYWORD_MAXIMUM) {
-    return `${sign}gt`
-  }
-  return keyword === JSON_KEYWORD_EXCLUSIVE_MINIMUM ? `${sign}le` : `${sign}ge`
+  return keyword === JSON_KEYWORD_EXCLUSIVE_MINIMUM ? "le" : "ge"
 }
 
 /** The decoder's `unique*` method for an array of `scalar`s. */
