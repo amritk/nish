@@ -872,8 +872,14 @@ export class JsonDecoder {
    * `reset` leaves it.
    */
   failedKeyword: i32 = 0
-  /** The `pattern`s this decoder has compiled, by their text; made at the first. */
-  private patterns: Map<string, Regex> | null = null
+  /**
+   * The `pattern`s this decoder has compiled, `patternRegexes[i]` for
+   * `patternTexts[i]`. Arrays, not a `Map<string, Regex>`: a string key's
+   * hash needs the runtime's seeded key, which a `wasm-host` link lacks, and
+   * a class names a handful of patterns at most.
+   */
+  private patternTexts: string[] = []
+  private patternRegexes: Regex[] = []
 
   /**
    * A decoder over `src[off, off + len)`, with no error and no map key taken.
@@ -1219,13 +1225,15 @@ export class JsonDecoder {
    *   class's `constraints`, src/emit-json.ts.
    */
   uniqueString(xs: string[], at: i32): void {
-    const seen = new Set<string>()
-    for (const x of xs) {
-      if (seen.has(x)) {
+    // A sorted copy, not a `Set<string>`: a string key's hash needs the
+    // runtime's seeded key, which a `wasm-host` link lacks.
+    const ys: string[] = xs.slice()
+    ys.sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))
+    for (let i = 1; i < ys.length; i++) {
+      if (ys[i] === ys[i - 1]) {
         this.constraintFailed(JSON_KEYWORD_UNIQUE_ITEMS, at)
         return
       }
-      seen.add(x)
     }
   }
 
@@ -1242,19 +1250,19 @@ export class JsonDecoder {
    *   class's `constraints`, src/emit-json.ts.
    */
   matches(s: string, pattern: string): boolean {
-    const held: Map<string, Regex> | null = this.patterns
-    const table: Map<string, Regex> = held === null ? new Map<string, Regex>() : held
-    this.patterns = table
-    const found = table.get(pattern)
-    if (found !== undefined) {
-      return found.test(s)
+    const texts: string[] = this.patternTexts
+    for (let i = 0; i < texts.length; i++) {
+      if (texts[i] === pattern && i < this.patternRegexes.length) {
+        return this.patternRegexes[i].test(s)
+      }
     }
     const compiled = regexCompile(pattern, "")
     if (compiled.isErr()) {
       return false
     }
     const re: Regex = compiled.value
-    table.set(pattern, re)
+    texts.push(pattern)
+    this.patternRegexes.push(re)
     return re.test(s)
   }
 

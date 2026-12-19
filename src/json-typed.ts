@@ -1109,15 +1109,18 @@ const jsonIsNumberText = (text: string): boolean => {
  * value read alike and whether it is an integer is `exponent >= 0`.
  */
 class JsonDecimal {
-  negative: boolean
   digits: string
   exponent: i32
+  negative: boolean
 
   constructor(text: string) {
     this.negative = text.length > 0 && text.charCodeAt(0) === 45
     const digits = new StringBuilder()
     let exponent = 0
-    let i = this.negative ? 1 : 0
+    let i = 0
+    if (this.negative) {
+      i = 1
+    }
     let fraction = false
     while (i < text.length) {
       const c = text.charCodeAt(i)

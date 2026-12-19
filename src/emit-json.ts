@@ -146,8 +146,7 @@ import { StringSet } from "./map"
 import { ARRAY_TYPE } from "./runtime"
 import { jsonQuote } from "./strings"
 import { T_BOOL, T_F64, T_I32, T_I64, T_STRING, T_U32, T_U64, T_VOID, UNION_TYPE, isUnsigned } from "./types"
-import { floatText } from "./emit-ops"
-import { numericLiteralValue } from "./constants"
+import { numericConstant } from "./emit-ops"
 
 /** What one written function is for. */
 const PART_DECODE: i32 = 1
@@ -1370,7 +1369,7 @@ const emitJsonDecodeField = (emitter: Emitter, part: JsonPart, f: JsonField, pla
       ])
     } else if (type === T_F64) {
       // Unordered predicates, so a NaN fails every bound.
-      const bound = floatText(numericLiteralValue(c.text), T_F64)
+      const bound = numericConstant(c.text, T_F64)
       const broken = fn.emitValue(`fcmp u${jsonBoundBroken(kw)} double ${value}, ${bound}`)
       emitJsonFailIf(emitter, part, broken, kw)
     } else if (kw === JSON_KEYWORD_MULTIPLE_OF) {
@@ -1499,14 +1498,14 @@ const emitJsonCheckIntegerIn = (
   const fail = fn.newBlock("json.broken")
   const kept = fn.newBlock("json.kept")
   const seen = new StringSet()
-  let cases = ""
+  const cases: string[] = []
   for (const v of c.values) {
     if (!seen.has(v)) {
       seen.add(v)
-      cases = `${cases} ${ty} ${v}, label %${kept.label}`
+      cases.push(` ${ty} ${v}, label %${kept.label}`)
     }
   }
-  fn.emit(`switch ${ty} ${value}, label %${fail.label} [${cases} ]`)
+  fn.emit(`switch ${ty} ${value}, label %${fail.label} [${cases.join("")} ]`)
   fn.placeBlock(fail)
   emitJsonConstraintFailed(emitter, part, c.keyword)
   fn.emit(`br label %${kept.label}`)

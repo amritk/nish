@@ -1156,8 +1156,6 @@ export class SpreadCopy {
  * options, checked by the decoder right after the field's value is read.
  */
 export class JsonConstraint {
-  /** The keyword, as `JSON_KEYWORD_*` in `std/json-typed.ts` numbers it. */
-  keyword: i32
   /**
    * A bound as decimal text (an integer field), the exact `f64`'s decimal
    * text, or JSON number text (a `JsonNumber` field and `multipleOf` on an
@@ -1166,6 +1164,8 @@ export class JsonConstraint {
   text: string
   /** `enum` and `const`'s values: string contents, or integer decimal text. */
   values: string[]
+  /** The keyword, as `JSON_KEYWORD_*` in `std/json-typed.ts` numbers it. */
+  keyword: i32
   /** `format`'s id from `jsonFormatId`; the count for a length, item or property bound. */
   value: i32
 
