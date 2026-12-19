@@ -64393,7 +64393,7 @@ if (!only || "closure_no_alloc".includes(only)) {
   }
   const allocations = (ir) => [...ir.matchAll(/call [^@\n]*@nish_alloc\w*/g)].map((m) => m[0])
   const plain = emit("plain", source)
-  const kept = "  let total = 0;\n"
+  const kept = "  for (const op of ops) {\n"
   const mapped = emit(
     "map",
     source.replace(kept, `  const m = new Map<i32, Pick>();\n  m.set(0, near);\n  console.log(\`\${m.size}\`);\n${kept}`)

@@ -23,10 +23,8 @@ export const main = (): i32 => {
   const s = new Stage(either(10, 20, true));
   const ops: Pick[] = [three, near];
   console.log(`${name} ${near(2)} ${three(1)} ${three(7)} ${s.op(4)}`);
-  let total = 0;
   for (const op of ops) {
-    total = total + op(4);
+    console.log(`${op(4)}`);
   }
-  console.log(`${total}`);
   return 0;
 };
