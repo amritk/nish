@@ -1,0 +1,1 @@
+--emit-napi build/test/link/fnref_sidecar_emit_napi.c
