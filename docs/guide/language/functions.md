@@ -323,7 +323,9 @@ locals or parameters of the function around it, the reference carries a copy
 of each, taken when the arrow is made, inline beside the function it names.
 No environment is allocated: making one, keeping it in a local, an array or a
 field, returning it and calling it allocate nothing beyond what the array, the
-object or a `Map` holding it allocates as usual:
+object or a `Map` holding it allocates as usual ([pinned by a
+check](../../LANGUAGE.md#closures) that the compiled module calls no
+allocator):
 
 <!-- nish:ok -->
 ```ts

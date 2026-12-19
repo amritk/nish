@@ -12,7 +12,7 @@ function scaled(k: i32): i32 -> @scaled
   callee +0:10 $ref.0.fr1.i32.i32.0 -> @$ref.0.fr1.i32.i32.0
 function main(): i32 -> @nish_main [exported entry]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
-  sharedWrite: via nish_print
+  sharedWrite: via scaled
   calls: nish_arena_mark nish_arena_release nish_print nish_str_from_i32 scaled
   stackSites=0 stackLocals=0
   local +0:9 a: i32 (const)

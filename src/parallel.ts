@@ -401,6 +401,30 @@ const intrinsicName = (sig: FunctionSig): string => {
 }
 
 /**
+ * WP93 S4: the write `sharedWriteMessage` names is a call through a closure,
+ * made by `own` itself or by the callee chain `writeVia` follows to its site.
+ */
+const writeIsClosureCall = (facts: FactsTable, own: FunctionFacts): boolean => {
+  let f = own
+  let steps = 0
+  while (steps < 4096) {
+    if (f.writeSite !== null) {
+      return f.writeCallsClosure
+    }
+    if (f.writeVia.length === 0) {
+      return false
+    }
+    const next = facts.get(f.writeVia)
+    if (next === null) {
+      return false
+    }
+    f = next
+    steps = steps + 1
+  }
+  return false
+}
+
+/**
  * The body writes memory its caller could observe, which two threads running
  * it at once could both write. It names the first such write the fixpoint
  * found: the node, or the callee that carries it.
@@ -436,11 +460,14 @@ export const sharedWriteMessage = (
     result = instance.typeArgs[instance.typeArgs.length - 1]
   }
   const serial = serialRemedy(program, table, intrinsicName(sig), call, result)
+  const writes = writeIsClosureCall(facts, own)
+    ? `calls a closure${where}, whose captures the checker does not follow and counts as memory its caller can see`
+    : `writes memory its caller can see${where}`
   if (parallelRoleOf(sig) === PAR_SPAWN) {
-    return `\`${fn.sourceName}\` writes memory its caller can see${where}${TASK_WRITE_TAIL}${withSerial(TASK_WRITE_ADVICE, serial)}`
+    return `\`${fn.sourceName}\` ${writes}${TASK_WRITE_TAIL}${withSerial(TASK_WRITE_ADVICE, serial)}`
   }
   return (
-    `\`${fn.sourceName}\` writes memory its caller can see${where}, and \`${intrinsicName(sig)}\` runs it on several ` +
+    `\`${fn.sourceName}\` ${writes}, and \`${intrinsicName(sig)}\` runs it on several ` +
     "threads at once: a parallel body may read what its caller owns and write nothing but its result; " +
     withSerial("make it answer what it computes and do the write after the call", serial)
   )

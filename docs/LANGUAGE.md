@@ -4737,10 +4737,12 @@ export const main = (): void => {
   `closure_reject_spawn_field`).
 - **A task or a parallel body does not call one.** A call through a closure
   runs code whose captures the analyses do not follow, so it counts as a
-  write to memory the caller can see: a task or a `parallel*` body that
-  captures a closure and calls it, or calls one it reaches any other way, is
-  refused as a shared write (`closure_reject_spawn_call`,
-  `closure_reject_parallel_call`).
+  write to memory the caller can see, and so does a call of any function that
+  makes one: a task or a `parallel*` body that captures a closure and calls
+  it, hands it to a helper that calls it, or calls one it reaches any other
+  way, is refused as a shared write (`closure_reject_spawn_call`,
+  `closure_reject_parallel_call`, `closure_reject_spawn_helper`,
+  `closure_reject_parallel_helper`).
 - **What it captures escapes.** A captured object, string or array is
   reachable from the reference, wherever it is stored, so it is never put on
   the stack, and an arena block refuses a closure that keeps a value it

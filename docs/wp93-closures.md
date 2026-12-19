@@ -418,7 +418,8 @@ whose reader cannot follow them refuses a closure type:
 | reachable by a wasm32 host | NL2733 | `tests/link/closure_reject_host` |
 | a `spawn` task's argument | NL2893 | `tests/link/closure_reject_spawn` |
 | reached from a task's argument through a field, an element or a `Map` value | NL2893 | `tests/link/closure_reject_spawn_field`, `_array`, `_nested`, `_map`, `_generic` |
-| called inside a `spawn` task or a `parallel*` body | NL2471 | `tests/link/closure_reject_spawn_call`, `tests/link/closure_reject_parallel_call` |
+| called inside a `spawn` task or a `parallel*` body | NL2471, NL2345 | `tests/link/closure_reject_spawn_call`, `tests/link/closure_reject_parallel_call` |
+| called by a helper a `spawn` task or a `parallel*` body hands it to | NL2471, NL2345 | `tests/link/closure_reject_spawn_helper`, `tests/link/closure_reject_parallel_helper` |
 
 A call through a closure is a call to its reference set's dispatcher, and the
 facts walk cannot see the lifted arrow's captures, which may be memory the

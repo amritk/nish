@@ -388,15 +388,26 @@ function intrinsicName(sig: FunctionSig): string -> @intrinsicName
   stackSites=0 stackLocals=0
   local +0:9 role: i32 (const)
   callee +0:16 parallelRoleOf -> @parallelRoleOf
+function writeIsClosureCall(facts: FactsTable, own: FunctionFacts): boolean -> @writeIsClosureCall
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: own
+  calls: FactsTable.get
+  pointer facts: size=24 writesThrough=false captured=false passedTo=FactsTable.get#0
+  pointer own: size=520 writesThrough=true captured=true
+  stackSites=0 stackLocals=0
+  local +0:7 f: FunctionFacts (let)
+  local +1:7 steps: i32 (let)
+  local +9:11 next: FunctionFacts | null (const)
+  callee +9:18 FactsTable.get -> @FactsTable.get
 function sharedWriteMessage(program: CheckedProgram, table: TypeTable, sig: FunctionSig, fn: FunctionSig, facts: FactsTable, call: Node): string -> @sharedWriteMessage [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via serialRemedy
-  calls: FactsTable.get intrinsicName nish_panic_index nish_panic_overflow nish_str_concat parallelRoleOf positionIn serialRemedy withSerial
+  calls: FactsTable.get intrinsicName nish_panic_index nish_panic_overflow nish_str_concat parallelRoleOf positionIn serialRemedy withSerial writeIsClosureCall
   pointer program: size=1008 writesThrough=false captured=false passedTo=serialRemedy#0
   pointer table: size=184 writesThrough=false captured=false passedTo=serialRemedy#1
   pointer sig: size=336 writesThrough=false captured=false passedTo=intrinsicName#0 parallelRoleOf#0 intrinsicName#0
   pointer fn: size=336 writesThrough=false captured=false passedTo=positionIn#0
-  pointer facts: size=24 writesThrough=false captured=false passedTo=FactsTable.get#0 FactsTable.get#0
+  pointer facts: size=24 writesThrough=false captured=false passedTo=FactsTable.get#0 FactsTable.get#0 writeIsClosureCall#0
   pointer call: size=40 writesThrough=false captured=false passedTo=serialRemedy#3
   stackSites=0 stackLocals=0
   local +0:9 own: FunctionFacts | null (const)
@@ -412,18 +423,20 @@ function sharedWriteMessage(program: CheckedProgram, table: TypeTable, sig: Func
   local +22:9 serial: string (const)
   callee +22:18 serialRemedy -> @serialRemedy
   callee +22:47 intrinsicName -> @intrinsicName
-  callee +23:7 parallelRoleOf -> @parallelRoleOf
-  callee +24:94 withSerial -> @withSerial
-  callee +27:77 intrinsicName -> @intrinsicName
-  callee +29:5 withSerial -> @withSerial
+  local +23:9 writes: string (const)
+  callee +23:18 writeIsClosureCall -> @writeIsClosureCall
+  callee +26:7 parallelRoleOf -> @parallelRoleOf
+  callee +27:63 withSerial -> @withSerial
+  callee +30:46 intrinsicName -> @intrinsicName
+  callee +32:5 withSerial -> @withSerial
 function elementContained(f: FunctionFacts): boolean -> @elementContained
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer f: size=512 writesThrough=false captured=false
+  pointer f: size=520 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function recyclesPerElement(f: FunctionFacts): boolean -> @recyclesPerElement [exported]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: elementContained
-  pointer f: size=512 writesThrough=false captured=false passedTo=elementContained#0
+  pointer f: size=520 writesThrough=false captured=false passedTo=elementContained#0
   stackSites=0 stackLocals=0
   callee +0:3 elementContained -> @elementContained
 function arenaMessage(sig: FunctionSig, fn: FunctionSig, facts: FactsTable): string -> @arenaMessage [exported]

@@ -149,8 +149,9 @@ lifted function as its extra arguments; a type no closure is stored as stays
 an `i32`. There is no environment struct and no indirect call, so the
 analyses cannot follow a call through a closure to the captures it reaches:
 they count its captures as escaped where it is made and the call as a shared
-write (`attributes.ts`), which keeps a closure out of a task or a parallel
-body.
+write past the caller's parameters (`attributes.ts`). Every caller of a
+function that makes such a call inherits the write, so neither a closure nor a
+helper that calls one runs in a task or a parallel body.
 
 Narrowing is `narrow` in `expressions.ts`, which `T | null` guards and
 `result.ts`'s `narrowResultTest` both go through.
