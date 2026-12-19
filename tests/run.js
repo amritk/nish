@@ -25022,7 +25022,7 @@ if (dealtHere("runtimeChecks")) {
   // tests/runtime/region-test.c, linked with the whole runtime in the default
   // build and with -DNISH_THREADS: with no argument it runs the positive checks
   // (chunk sizes and their 1 MiB ceiling, nesting, the root, a hundred thousand regions freed ten times
-  // with the resident set flat); with a mode it misuses a handle, and each mode
+  // with the resident set flat, an awaitAll lane's region over its member's bytes); with a mode it misuses a handle, and each mode
   // must exit 1 with its panic. Then `scripts/build.sh --profile wasm` must refuse
   // IR that names a region function, pointing at `--profile wasi`.
   if (!only || "region".includes(only)) {
@@ -25076,7 +25076,7 @@ if (dealtHere("runtimeChecks")) {
       const label = flags.length > 0 ? "runtime-region.c -DNISH_THREADS" : "runtime-region.c"
       const run = built.ok ? spawnSync(built.exe, [], { encoding: "utf8" }) : null
       check(
-        `${label}: chunks start at the first allocation and double up to 1 MiB, regions nest, and 100,000 freed ten times leave the resident set flat`,
+        `${label}: chunks start at the first allocation and double up to 1 MiB, regions nest, 100,000 freed ten times leave the resident set flat, and a lane's region takes its member's bytes`,
         run !== null && run.status === 0,
         built.stderr + (run ? `exit ${run.status} ${run.signal ?? ""}\n${run.stdout}${run.stderr}` : "")
       )
