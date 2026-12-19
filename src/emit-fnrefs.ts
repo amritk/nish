@@ -350,11 +350,10 @@ export const countCallbacks = (emitter: Emitter, sigs: FunctionSig[], delta: i32
 // `{ i32 tag, [W x i64] slots }` rather than the bare tag. Each capture takes
 // one slot, widened to `i64` on the way in and narrowed back on the way out:
 // the checker admits only captures whose LLVM type is an integer of 64 bits or
-// fewer, a `float`, a `double` or a pointer (`closureSlotFits`).
+// fewer, a `float`, a `double` or a pointer (`closureSlotFits` in `fnrefs.ts`).
 
 /** The name of a closure dispatcher's first parameter, its tag and environment together. */
 export const DISPATCH_ENV: string = "$env"
-
 
 /** `value` of LLVM type `llvm`, widened to the `i64` a slot holds. */
 const intoSlot = (emitter: Emitter, value: string, llvm: string): string => {

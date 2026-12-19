@@ -259,7 +259,11 @@ const initializerConstant = (emitter: Emitter, field: FieldInfo): string => {
     return "false"
   }
   if (literal.kind === NodeKind.Null) {
-    // A nullable function reference is an `i32` tag whose `null` is 0 (WP51 stage 2).
+    // A nullable function reference is an `i32` tag whose `null` is 0 (WP51
+    // stage 2), and a closure's is that tag with every slot clear (WP93 S4).
+    if (emitter.table.fnRefWidth(field.type) > 0) {
+      return "zeroinitializer"
+    }
     return emitter.table.isFnRef(emitter.table.stripNull(field.type)) ? "0" : "null"
   }
   if (literal.kind === NodeKind.String) {
