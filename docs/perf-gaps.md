@@ -510,9 +510,10 @@ Level with `--base`, as expected: par-compute's region is not capped by its
 grain, so its piece count is what it was, and the gap is still the fill above.
 It stays S6's.
 
-## par-nbody: slower than Rayon (1.076) and Rayon native (1.115)
+## par-nbody: closed by S5 (was slower than Rayon, 1.076, and Rayon native, 1.115)
 
-Same par run. A-vs-A band ±1.8%.
+Same par run, before S5's partitioner: the gap below is closed (see "Time" at
+the end of this section). A-vs-A band ±1.8%.
 
 | side | median | spread | Nish ratio | verdict |
 | --- | ---: | ---: | ---: | --- |

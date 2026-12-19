@@ -469,6 +469,10 @@ const RUNTIME_PARALLEL_TEXT_BUDGET = 768
  * allocates the threads' starts, opens or calls off the gate and returns the errno.
  * `nish_scope_try_join` is 175 against `nish_scope_join`'s 133: the freeing of a failed
  * scope's tasks and the status; the emitted exit join is a 5-byte call to it.
+ *
+ * Measured **3,147 bytes** on 2026-12-19 with clang 18.1.3 on linux-x64, 15 more and
+ * still under the ceiling: `nish_parallel_range` (280 → 295) rounds a grain-capped piece
+ * count down to a multiple of the threads (#3442).
  */
 const RUNTIME_PARALLEL_THREADS_TEXT_BUDGET = 3148
 /**
