@@ -13,7 +13,7 @@
 const PREFIX = "#code="
 
 /** The most source bytes a link may inflate to: far past any program typed by hand. */
-export const MAX_SOURCE_BYTES = 256 * 1024
+const MAX_SOURCE_BYTES = 256 * 1024
 
 /** The most base64url characters a hash may carry before it is read at all. */
 const MAX_HASH_CHARS = 128 * 1024
@@ -47,16 +47,21 @@ const fromBase64url = (text) => {
 }
 
 /**
- * The hash that carries `source`.
+ * The hash that carries `source`, or null for a source no link could carry:
+ * one past either cap `decodeShare` holds a link to, so every link the page
+ * writes is one it reads back.
  *
  * @param {string} source
- * @returns {Promise<string>} `#code=...`
+ * @returns {Promise<string | null>} `#code=...`
  */
 export const encodeShare = async (source) => {
-  const stream = new Blob([new TextEncoder().encode(source)])
-    .stream()
-    .pipeThrough(new CompressionStream("deflate-raw"))
-  return `${PREFIX}${toBase64url(new Uint8Array(await new Response(stream).arrayBuffer()))}`
+  const bytes = new TextEncoder().encode(source)
+  if (bytes.length > MAX_SOURCE_BYTES) {
+    return null
+  }
+  const stream = new Blob([bytes]).stream().pipeThrough(new CompressionStream("deflate-raw"))
+  const text = toBase64url(new Uint8Array(await new Response(stream).arrayBuffer()))
+  return text.length > MAX_HASH_CHARS ? null : `${PREFIX}${text}`
 }
 
 /**

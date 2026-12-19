@@ -22,6 +22,11 @@ WASI_SYSROOT=/usr node playground/build.mjs
 | `runtime/*.o` | the runtime's C, compiled by the host's clang for wasm32-wasi |
 | `lib/*` | wasi-libc's `crt1-command.o` and `libc.a`, and compiler-rt's builtins |
 | `manifest.json` | the runtime objects and libraries, in link order |
+| `index.html`, `*.css` | the page, with xterm.js's stylesheet as `xterm.css` |
+| `page.js` | `page/main.mjs` bundled with CodeMirror and xterm.js |
+| `build-worker.js` | `worker/build.mjs` bundled: builds the editor's program on Run |
+| `run-worker.js` | `worker/run.mjs` bundled: runs one linked program |
+| `yowasp/*` | `@yowasp/clang`'s files, which `build-worker.js` loads on the first Run |
 
 The runtime is compiled ahead of time because YoWASP ships no wasi-libc
 headers, and the objects are the same for every program. That build needs
@@ -61,3 +66,33 @@ a sysroot the pipeline half is a counted skip; CI's shard 1 installs all three.
 
 `examples/` holds short programs a page can offer, written under the page's
 flags. A new one is run by that section as soon as it is added.
+
+## The page
+
+```bash
+node playground/build.mjs --serve     # http://127.0.0.1:8098/, --port 0 for any
+```
+
+`index.html` is an editor (`main.ts`), a terminal and a toolbar: the examples
+menu (`playground/examples/*.ts`), Run (Ctrl- or Cmd-Enter), Stop and Share.
+Run sends the source to the build worker, which runs `createPipeline` up to
+the link, fetching the compiler and YoWASP with a progress bar on the first
+Run; the linked module then runs in a run worker of its own, so Stop is that
+worker's `terminate()`. A refused program's diagnostics mark the editor and
+print as `main.ts:L:C` lines a click moves the cursor to; the note under Run
+lists what the playground refuses and shows the compiler's own message for
+the item a program hits. `--allow-panics` is the default, and the strict
+toggle drops it.
+
+A program reads stdin from the terminal: the run worker sleeps in
+`Atomics.wait` on a `SharedArrayBuffer` until the page hands it a typed line,
+and Ctrl-D ends the input. A `SharedArrayBuffer` needs the page to be
+cross-origin isolated, which `--serve` does with its COOP and COEP headers;
+the deployed site's headers are S4's.
+
+Share puts the source in the address's hash, deflate-raw and base64url, and
+opening such a link fills the editor and runs nothing. The page's security
+record is [`docs/security/playground.md`](../docs/security/playground.md).
+
+YoWASP's LLVM (`llvm.core.wasm`) is about 74 MB, which the first Run
+downloads; making that smaller or lazier is S4's.

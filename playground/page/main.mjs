@@ -397,6 +397,10 @@ examples.addEventListener("change", () => {
 
 byId("share").addEventListener("click", async () => {
   const hash = await encodeShare(editor.state.doc.toString())
+  if (hash === null) {
+    setStatus("this program is too large for a share link", true)
+    return
+  }
   history.replaceState(null, "", hash)
   try {
     await navigator.clipboard.writeText(location.href)

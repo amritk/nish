@@ -63663,7 +63663,7 @@ if (!only || "playground".includes(only)) {
       "clicking the main.ts:2 line moves the editor's cursor to line 2",
       "an async main lights the refusal note's NL2652 item with the compiler's message",
       "a line typed in the terminal reaches stdin.ts, and Ctrl-D ends its input",
-      "Stop ends a program that never returns within a second",
+      "Stop answers within a second for a program that never returns, and its worker closes",
       "hello.ts runs again after Stop",
       "a share link opened in a fresh page restores the source exactly",
       "a share link runs nothing: no worker starts and the terminal stays empty",
@@ -63829,7 +63829,10 @@ if (!only || "playground".includes(only)) {
 
         await attempt([wanted[6], wanted[7]], async () => {
           await setSource(page, "export const main = (): number => {\n  while (true) {}\n}")
+          const started = page.waitForEvent("worker", { predicate: (worker) => /run-worker\.js/.test(worker.url()), timeout: 120000 })
           await page.click("#run")
+          const runner = await within("the endless program's worker starts", 120000, started)
+          const closed = new Promise((done) => runner.once("close", done))
           await waitFor("the endless program starts", 120000, page, (seen, line) => line === "running" || /^(exit|refused)/.test(line))
           await page.waitForTimeout(1000)
           const still = await status(page)
@@ -63837,8 +63840,17 @@ if (!only || "playground".includes(only)) {
           await page.click("#stop")
           await waitFor("Stop answers", 1000, page, (seen, line) => line === "stopped")
           const took = Date.now() - began
+          // The status line alone would pass with the worker left spinning:
+          // Stop must end the worker itself. Chromium reports a terminated
+          // busy worker closed about two seconds later; an unterminated one
+          // never closes.
+          const ended = await within("the run worker closes after Stop", 5000, closed).then(() => true, () => false)
           const idle = await page.evaluate(() => document.body.dataset.state)
-          record(wanted[6], still === "running" && took < 1000 && idle === "idle", "status before Stop: " + still + "; stopped in " + took + " ms; state " + idle)
+          record(
+            wanted[6],
+            still === "running" && ended && took < 1000 && idle === "idle",
+            "status before Stop: " + still + "; worker closed: " + ended + "; stopped in " + took + " ms; state " + idle
+          )
           await page.selectOption("#examples", { label: "hello.ts" })
           const seen = await runAndWait("hello.ts after Stop", 120000, page)
           record(wanted[7], seen.includes("hello, playground") && /exit 0\s*$/.test(seen), seen)
@@ -63940,6 +63952,130 @@ if (!only || "playground".includes(only)) {
         got === undefined ? `the driver gave no answer: signal ${driven.signal}\n${shown(driven)}` : got.detail
       )
     }
+
+    // The share link's caps, read in Node from the page's own module: a hash
+    // past its length cap, a small link that inflates past the source cap,
+    // and bytes that are not UTF-8 are each refused, and Share writes no link
+    // its load would refuse. Each hash here would decode to text if its guard
+    // were gone, so each check fails without the guard it names.
+    const shareProbe = String.raw`
+      const { decodeShare, encodeShare } = await import(process.argv.at(-1))
+      const deflate = async (bytes) => {
+        const stream = new Blob([bytes]).stream().pipeThrough(new CompressionStream("deflate-raw"))
+        const out = new Uint8Array(await new Response(stream).arrayBuffer())
+        let binary = ""
+        for (const byte of out) binary += String.fromCharCode(byte)
+        return "#code=" + btoa(binary).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "")
+      }
+      // Text deflate cannot shrink: 200 KiB of letters drawn at random, under
+      // the source cap, whose link is longer than the hash cap.
+      const letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-"
+      let noisy = ""
+      for (let i = 0; i < 200 * 1024; i++) noisy += letters[Math.floor(Math.random() * 64)]
+      const source = ["export const main = (): number => {", '  console.log("é ✓")', "  return 0", "}", ""].join("\n")
+      const answers = {
+        roundTrip: await decodeShare(await encodeShare(source)),
+        long: await decodeShare(await deflate(new TextEncoder().encode(noisy))),
+        bomb: await decodeShare(await deflate(new TextEncoder().encode("a".repeat(1 << 20)))),
+        notText: await decodeShare(await deflate(new Uint8Array([0x66, 0xff, 0x66]))),
+        writesLong: await encodeShare(noisy),
+        writesBig: await encodeShare("a".repeat(300 * 1024)),
+        source,
+      }
+      process.stdout.write(JSON.stringify(answers))
+    `
+    const probed = spawnSync(
+      "node",
+      ["--input-type=module", "-e", shareProbe, pathToFileURL(path.join(root, "playground", "page", "share.mjs")).href],
+      { cwd: root, encoding: "utf8", maxBuffer: 16 << 20, timeout: 60000 }
+    )
+    let share = null
+    try {
+      share = JSON.parse(probed.stdout)
+    } catch {
+      share = null
+    }
+    const shareDetail = share === null ? `signal ${probed.signal}\n${shown(probed)}` : JSON.stringify(share).slice(0, 400)
+    check(
+      `${name}: a share link carries a source with non-ASCII text back exactly`,
+      share !== null && share.roundTrip?.source === share.source,
+      shareDetail
+    )
+    check(
+      `${name}: a share link longer than the hash cap is refused before it is inflated`,
+      share !== null && /longer than/.test(share.long?.error ?? ""),
+      shareDetail
+    )
+    check(
+      `${name}: a small share link that inflates past 256 KiB is refused`,
+      share !== null && /inflates past 256 KiB/.test(share.bomb?.error ?? ""),
+      shareDetail
+    )
+    check(
+      `${name}: a share link whose bytes are not UTF-8 is refused`,
+      share !== null && /not UTF-8/.test(share.notText?.error ?? ""),
+      shareDetail
+    )
+    check(
+      `${name}: Share writes no link for a source past either cap`,
+      share !== null && share.writesLong === null && share.writesBig === null,
+      shareDetail
+    )
+
+    // The serve mode answers only files under its directory: an encoded
+    // slash walks out of it once decoded, to a file beside it and to a
+    // directory whose name only starts with its name. Both are written
+    // here, so a 404 means the guard held, not that the file was missing.
+    fs.writeFileSync(path.join(dir, "beside.txt"), "beside\n")
+    fs.mkdirSync(path.join(dir, "dist-beside"), { recursive: true })
+    fs.writeFileSync(path.join(dir, "dist-beside", "beside.txt"), "beside\n")
+    const serveProbe = String.raw`
+      const { spawn } = await import("node:child_process")
+      const { get } = await import("node:http")
+      const [builder, dist] = process.argv.slice(-2)
+      const server = spawn("node", [builder, "--serve", "--port", "0", "--out", dist], { stdio: ["ignore", "pipe", "inherit"] })
+      const deadline = (what, ms, promise) =>
+        Promise.race([promise, new Promise((_, no) => setTimeout(() => no(new Error(what + " took over " + ms + " ms")), ms))])
+      try {
+        const origin = await deadline(
+          "the server's address",
+          30000,
+          new Promise((ok) => server.stdout.on("data", (data) => {
+            const found = /serving (http:\/\/[^/\s]+)\//.exec(String(data))
+            if (found) ok(found[1])
+          }))
+        )
+        const status = (target) =>
+          deadline(target, 10000, new Promise((ok, no) => get(origin + target, (response) => {
+            response.resume()
+            ok(response.statusCode)
+          }).on("error", no)))
+        const answers = {
+          page: await status("/index.html"),
+          beside: await status("/..%2fbeside.txt"),
+          prefix: await status("/..%2fdist-beside%2fbeside.txt"),
+        }
+        process.stdout.write(JSON.stringify(answers))
+      } finally {
+        server.kill()
+      }
+    `
+    const served = spawnSync("node", ["--input-type=module", "-e", serveProbe, builder, dist], {
+      cwd: root,
+      encoding: "utf8",
+      timeout: 60000,
+    })
+    let serveAnswers = null
+    try {
+      serveAnswers = JSON.parse(served.stdout)
+    } catch {
+      serveAnswers = null
+    }
+    check(
+      `${name}: the serve mode answers a file under its directory and 404s a path that leaves it`,
+      serveAnswers !== null && serveAnswers.page === 200 && serveAnswers.beside === 404 && serveAnswers.prefix === 404,
+      serveAnswers === null ? `signal ${served.signal}\n${shown(served)}` : JSON.stringify(serveAnswers)
+    )
   }
 }
 
