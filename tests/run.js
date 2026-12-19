@@ -63706,13 +63706,18 @@ if (!only || "net_read_split".includes(only)) {
 // reaches `xs.length`; each other case sets the preheader's flag through one
 // term alone (a negative start, a negative step, a `<` limit past
 // `xs.length` with a step), so dropping that term lets the site skip its
-// check. Every case must still panic where the unguarded loop would. The link
+// check. `fb_s4_counted_i64` takes the test with an `i64` counter, and
+// `fb_s4_counted_resize` pops its array mid-loop, so it must keep the plain
+// check against the length it has then. Every case must still panic where
+// the unguarded loop would. The link
 // is spelled out rather than `linkNative`, which sets no timeout.
 for (const [name, out, msg] of [
   ["fb_s4_counted_panics", "1,2,3", "index out of range: 3 >= 3"],
   ["fb_s4_counted_negstart", "", "index out of range: 18446744073709551615 >= 3"],
   ["fb_s4_counted_negstep", "1", "index out of range: 18446744073709551615 >= 3"],
   ["fb_s4_counted_ltstep", "1,3", "index out of range: 4 >= 4"],
+  ["fb_s4_counted_i64", "1,2,3", "index out of range: 3 >= 3"],
+  ["fb_s4_counted_resize", "1,2,3", "index out of range: 3 >= 3"],
 ]) {
   if (only && !name.includes(only)) continue
   if (!HAS_CLANG) {

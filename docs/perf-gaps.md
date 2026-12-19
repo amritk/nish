@@ -340,13 +340,20 @@ in `src/emit-arrays.ts` computes one flag in the preheader: `may = first < 0 | s
 `<`). Each in-loop check of an array indexed by the counter becomes
 `br i1 may, bounds.test, bounds.ok`, and `bounds.test` runs the full check:
 no check is dropped, and the loop still panics on the pass that reaches a bad
-index (`tests/cases/fb_s4_counted_panics`). LLVM unswitches the loop on the
+index (`tests/cases/fb_s4_counted_panics`, and `fb_s4_counted_i64` with an
+`i64` counter). A loop that pushes or pops its array keeps the plain check,
+because no guard is computed for it (`tests/cases/fb_s4_counted_resize`). LLVM unswitches the loop on the
 flag and counts the clear copy. A unit-step `<` loop is left alone, because
 LLVM already counts it and the guard stops `arr_sum` vectorising at `-O2`
 (`tests/cases/fb_s4_counted_kept`).
 
-The compiled sieve runs 2,364,216,617 instructions, against C's 2,403,881,326
-and main's 2,939,215,996. Timed, interleaved, 7 rounds after 1 warm-up,
+Under cachegrind (`--cache-sim=no`, whole program, one round each), the
+compiled sieve runs 2,364,216,617 instructions, against C's 2,403,881,326
+and main's 2,939,215,996: a 19.6% fall from main. `node bench/run.mjs
+--instructions --check`, the harness behind `bench/instructions.json`, counts
+its own sieve row 26.865% lower than at base `774ac937` in the same container;
+the two figures come from different harnesses and are not
+compared. Timed, interleaved, 7 rounds after 1 warm-up,
 pinned to CPU 2 (taskset) of an Intel(R) Xeon(R) Processor @ 2.30GHz with
 AVX-512. The bench code is `main`'s at `774ac937` (S4 changes no `bench/`
 file); the compiler is S4's branch, which its squash commit lands whole:
