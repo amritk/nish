@@ -4047,6 +4047,14 @@ class FactCollector {
       if (lifted !== null && lifted.capturesForCall) {
         this.noteCaptures(node, lifted)
       }
+      // WP93 S4: an arrow stored as a value carries a copy of each capture,
+      // and the reference may be stored or returned anywhere: each escapes.
+      const stored = program.nodeFnRefs[node.id]
+      if (stored !== null) {
+        for (const captured of stored.captures) {
+          this.noteCaptured(captured, null, "")
+        }
+      }
       return
     }
     if (
