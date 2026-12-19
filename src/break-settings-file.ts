@@ -42,12 +42,12 @@ export const saveBreakSettings = (path: string, s: BreakSettings): boolean => {
     return false
   }
   const dir: string = dirname(path)
-  if (mkdirSyncResult(dirname(dir)).isErr() || mkdirSyncResult(dir).isErr()) {
+  if (mkdirSync(dirname(dir)).isErr() || mkdirSync(dir).isErr()) {
     return false
   }
   const temp: string = `${path}.tmp`
-  if (writeFileSync(temp, formatBreakSettings(s), 0o644).isErr() || renameSyncResult(temp, path).isErr()) {
-    unlinkSyncResult(temp).isOk()
+  if (writeFileSync(temp, formatBreakSettings(s), 0o644).isErr() || renameSync(temp, path).isErr()) {
+    unlinkSync(temp).isOk()
     return false
   }
   return true

@@ -17,7 +17,7 @@
 // either half is a wrong attribute on the caller, which is what the IR oracle
 // is there to catch.
 
-import { bridgeTwin, isBuiltinFunction, isFdBridge, isPathBridge } from "./builtins"
+import { isBuiltinFunction, isFdBuiltin, isPathBuiltin } from "./builtins"
 import { Emitter } from "./emit"
 import {
   emitConsoleError,
@@ -1033,12 +1033,11 @@ export const emitIdentifierBuiltinCall = (emitter: Emitter, expr: Node, name: st
     )
     return emitStatusResult(emitter, emitter.typeOf(expr), "", errnoStatus(emitter, put), expr)
   }
-  // Either name of a file builtin is its `…Result` bridge's call (#2981).
-  if (isPathBridge(name)) {
-    return emitPathBridge(emitter, `${bridgeTwin(name)}Result`, expr)
+  if (isPathBuiltin(name)) {
+    return emitPathBuiltin(emitter, name, expr)
   }
-  if (isFdBridge(name)) {
-    return emitFdBridge(emitter, `${bridgeTwin(name)}Result`, expr)
+  if (isFdBuiltin(name)) {
+    return emitFdBuiltin(emitter, name, expr)
   }
   if (name === "readBytesSync") {
     emitter.declareType(ARRAY_TYPE)
@@ -1286,17 +1285,17 @@ export const isSpawnCall = (program: CheckedProgram, call: Node): boolean => {
 }
 
 /**
- * A path bridge (#2888): its twin's runtime call, the answer made a `Result`.
+ * A path builtin (#2888): its runtime call, the answer made a `Result`.
  * `rename`, `unlink` and the mode `mkdir` answer a negative errno, which
  * `errnoStatus` turns; the other three answer the positive errno, the listing
  * and the path through a slot as `readBytesSync`'s bytes.
  */
-const emitPathBridge = (emitter: Emitter, name: string, expr: Node): string => {
+const emitPathBuiltin = (emitter: Emitter, name: string, expr: Node): string => {
   const type = emitter.typeOf(expr)
-  const runtime = emitter.useRuntime(pathBridgeRuntime(name))
-  if (name === "readdirSyncResult" || name === "realpathSyncResult") {
-    const ptr = name === "readdirSyncResult" ? `${ARRAY_STRUCT}*` : "i8*"
-    if (name === "readdirSyncResult") {
+  const runtime = emitter.useRuntime(pathBuiltinRuntime(name))
+  if (name === "readdirSync" || name === "realpathSync") {
+    const ptr = name === "readdirSync" ? `${ARRAY_STRUCT}*` : "i8*"
+    if (name === "readdirSync") {
       emitter.declareType(ARRAY_TYPE)
     }
     const slot = emitter.fn.emitAlloca("read.out", ptr, 8)
@@ -1304,11 +1303,11 @@ const emitPathBridge = (emitter: Emitter, name: string, expr: Node): string => {
     const value = emitter.fn.emitValue(`load ${ptr}, ${ptr}* ${slot}, align 8`)
     return emitStatusResult(emitter, type, value, status, expr)
   }
-  if (name === "mkdirSyncResult") {
+  if (name === "mkdirSync") {
     const status = emitter.fn.emitValue(`call i32 ${runtime}(${stringArgs(emitter, expr)})`)
     return emitStatusResult(emitter, type, "", status, expr)
   }
-  if (name === "mkdirSyncModeResult") {
+  if (name === "mkdirSyncMode") {
     const args = expr.children[1].children
     const path = emitter.emitExpression(args[0])
     const mode = emitter.emitExpression(args[1])
@@ -1320,26 +1319,26 @@ const emitPathBridge = (emitter: Emitter, name: string, expr: Node): string => {
 }
 
 /**
- * A descriptor or stat bridge (#2889): its twin's runtime call, the answer
- * made a `Result`. `fileOpen` and `fileReadAt` answer a count or a negative
+ * A descriptor or stat builtin (#2889): its runtime call, the answer made a
+ * `Result`. `fileOpen` and `fileReadAt` answer a count or a negative
  * errno, as the batch calls do; `fileSize`'s is the same in `i64` and
  * `fileClose`'s is 0 or the negative errno. The two stat calls answer the
  * positive errno, their value through a slot as `readBytesSync`'s bytes.
  */
-const emitFdBridge = (emitter: Emitter, name: string, expr: Node): string => {
+const emitFdBuiltin = (emitter: Emitter, name: string, expr: Node): string => {
   const type = emitter.typeOf(expr)
-  if (name === "fileReadAtResult") {
+  if (name === "fileReadAt") {
     return emitNetCall(emitter, expr, name)
   }
-  if (name === "fileOpenResult") {
+  if (name === "fileOpen") {
     const fd = emitter.fn.emitValue(
       `call i32 ${emitter.useRuntime("nish_file_open")}(${stringArgs(emitter, expr)})`
     )
     return emitCountResult(emitter, type, fd, expr)
   }
-  if (name === "lstatOwnerModeSyncResult" || name === "statMtimeSyncResult") {
-    const value = name === "statMtimeSyncResult" ? "double" : "i64"
-    const runtime = emitter.useRuntime(fdBridgeRuntime(name))
+  if (name === "lstatOwnerModeSync" || name === "statMtimeSync") {
+    const value = name === "statMtimeSync" ? "double" : "i64"
+    const runtime = emitter.useRuntime(fdBuiltinRuntime(name))
     const slot = emitter.fn.emitAlloca("stat.out", value, 8)
     const status = emitter.fn.emitValue(
       `call i32 ${runtime}(${stringArgs(emitter, expr)}, ${value}* ${slot})`
@@ -1348,7 +1347,7 @@ const emitFdBridge = (emitter: Emitter, name: string, expr: Node): string => {
     return emitStatusResult(emitter, type, read, status, expr)
   }
   const fd = emitter.emitExpression(firstArgument(expr))
-  if (name === "fileSizeResult") {
+  if (name === "fileSize") {
     const size = emitter.fn.emitValue(`call i64 ${emitter.useRuntime("nish_file_size")}(i32 ${fd})`)
     const failed = emitter.fn.emitValue(`icmp slt i64 ${size}, 0`)
     const negated = emitter.fn.emitValue(`sub i64 0, ${size}`)
@@ -1360,41 +1359,41 @@ const emitFdBridge = (emitter: Emitter, name: string, expr: Node): string => {
   return emitStatusResult(emitter, type, "", errnoStatus(emitter, put), expr)
 }
 
-/** The runtime entry a descriptor or stat bridge calls. */
-const fdBridgeRuntime = (name: string): string => {
-  if (name === "fileOpenResult") {
+/** The runtime entry a descriptor or stat builtin calls. */
+const fdBuiltinRuntime = (name: string): string => {
+  if (name === "fileOpen") {
     return "nish_file_open"
   }
-  if (name === "fileReadAtResult") {
+  if (name === "fileReadAt") {
     return "nish_file_read_at"
   }
-  if (name === "fileSizeResult") {
+  if (name === "fileSize") {
     return "nish_file_size"
   }
-  if (name === "fileCloseResult") {
+  if (name === "fileClose") {
     return "nish_file_close"
   }
-  if (name === "lstatOwnerModeSyncResult") {
+  if (name === "lstatOwnerModeSync") {
     return "nish_lstat_owner_mode_into"
   }
   return "nish_stat_mtime_into"
 }
 
-/** The runtime entry a path bridge calls. */
-const pathBridgeRuntime = (name: string): string => {
-  if (name === "renameSyncResult") {
+/** The runtime entry a path builtin calls. */
+const pathBuiltinRuntime = (name: string): string => {
+  if (name === "renameSync") {
     return "nish_rename"
   }
-  if (name === "unlinkSyncResult") {
+  if (name === "unlinkSync") {
     return "nish_unlink"
   }
-  if (name === "mkdirSyncResult") {
+  if (name === "mkdirSync") {
     return "nish_mkdir_status"
   }
-  if (name === "mkdirSyncModeResult") {
+  if (name === "mkdirSyncMode") {
     return "nish_mkdir_mode"
   }
-  if (name === "readdirSyncResult") {
+  if (name === "readdirSync") {
     return "nish_readdir_list"
   }
   return "nish_realpath_into"
@@ -1528,55 +1527,54 @@ export const identifierBuiltinCalleesNamed = (
     out.push("nish_read_bytes")
     return out
   }
-  // Either name of a file builtin calls its `…Result` bridge's entry (#2981),
-  // one branch per pair so tests/run.js's callee scan reads both names;
-  // `fileReadAt` checks its range as `netRead` does.
-  if (name === "fileOpen" || name === "fileOpenResult") {
+  // The file builtins' entries, one branch each so tests/run.js's callee scan
+  // reads every name; `fileReadAt` checks its range as `netRead` does.
+  if (name === "fileOpen") {
     out.push("nish_file_open")
     return out
   }
-  if (name === "fileReadAt" || name === "fileReadAtResult") {
+  if (name === "fileReadAt") {
     out.push("nish_file_read_at")
     out.push("nish_panic_slice")
     return out
   }
-  if (name === "fileSize" || name === "fileSizeResult") {
+  if (name === "fileSize") {
     out.push("nish_file_size")
     return out
   }
-  if (name === "fileClose" || name === "fileCloseResult") {
+  if (name === "fileClose") {
     out.push("nish_file_close")
     return out
   }
-  if (name === "lstatOwnerModeSync" || name === "lstatOwnerModeSyncResult") {
+  if (name === "lstatOwnerModeSync") {
     out.push("nish_lstat_owner_mode_into")
     return out
   }
-  if (name === "statMtimeSync" || name === "statMtimeSyncResult") {
+  if (name === "statMtimeSync") {
     out.push("nish_stat_mtime_into")
     return out
   }
-  if (name === "renameSync" || name === "renameSyncResult") {
+  if (name === "renameSync") {
     out.push("nish_rename")
     return out
   }
-  if (name === "unlinkSync" || name === "unlinkSyncResult") {
+  if (name === "unlinkSync") {
     out.push("nish_unlink")
     return out
   }
-  if (name === "mkdirSync" || name === "mkdirSyncResult") {
+  if (name === "mkdirSync") {
     out.push("nish_mkdir_status")
     return out
   }
-  if (name === "mkdirSyncMode" || name === "mkdirSyncModeResult") {
+  if (name === "mkdirSyncMode") {
     out.push("nish_mkdir_mode")
     return out
   }
-  if (name === "readdirSync" || name === "readdirSyncResult") {
+  if (name === "readdirSync") {
     out.push("nish_readdir_list")
     return out
   }
-  if (name === "realpathSync" || name === "realpathSyncResult") {
+  if (name === "realpathSync") {
     out.push("nish_realpath_into")
     return out
   }
@@ -1850,8 +1848,8 @@ const emitNetCall = (emitter: Emitter, expr: Node, name: string): string => {
   if (name === "netMss" && isWasmBuild(emitter.opts)) {
     return "-1"
   }
-  // `fileReadAtResult` is `fileReadAt`'s call, its count made a `Result`.
-  const symbol = name === "fileReadAtResult" ? "nish_file_read_at" : netSymbol(name)
+  // `fileReadAt` is the runtime's read at a position, its count made a `Result`.
+  const symbol = name === "fileReadAt" ? "nish_file_read_at" : netSymbol(name)
   const answer = fn.emitValue(`call i32 ${emitter.useRuntime(symbol)}(${parts.join(", ")})`)
   return netAnswersResult(name) ? emitCountResult(emitter, emitter.typeOf(expr), answer, expr) : answer
 }

@@ -312,7 +312,7 @@ export const isBuiltinSpecifier = (specifier: string): boolean =>
 /** The names one module exports, in table order, for the diagnostic that lists them. */
 export const nishModuleExports = (specifier: string): string => {
   if (specifier === `${BUILTIN_SCHEME}fs`) {
-    return "readFileSync, writeFileSync, appendFileSync, mkdirSync, isDirectorySync, readdirSync, realpathSync, statMtimeSync, renameSync, unlinkSync, readBytesSync, createFileSync, mkdirSyncMode, renameSyncResult, unlinkSyncResult, mkdirSyncResult, mkdirSyncModeResult, readdirSyncResult, realpathSyncResult, fileOpen, fileReadAt, fileSize, fileClose, fileOpenResult, fileReadAtResult, fileSizeResult, fileCloseResult, lstatOwnerModeSyncResult, statMtimeSyncResult"
+    return "readFileSync, writeFileSync, appendFileSync, mkdirSync, isDirectorySync, readdirSync, realpathSync, statMtimeSync, renameSync, unlinkSync, readBytesSync, createFileSync, mkdirSyncMode, fileOpen, fileReadAt, fileSize, fileClose"
   }
   if (specifier === `${BUILTIN_SCHEME}process`) {
     return "exit, getenv, spawnSync, spawnSyncTo, spawn, spawnPiped, spawnPipedWithin, spawnWithFds, kill, waitPid, availableParallelism, totalMemory, setNice, setIdlePriority, setCpuAffinity, monotonicNanos, wallClockNanos, signalFd, readSignal, argv, platform, arch"
@@ -476,11 +476,11 @@ export const isNetWordsLetter = (letter: i32): boolean => letter === NET_WORDS |
 
 /**
  * Whether a `nish:net` call answers a `Result<i32, i32>` rather than a bare
- * `i32`: the two batch calls, whose count is `Ok` and whose negative errno
- * from the runtime is `Err` of its magnitude.
+ * `i32`: the two batch calls and `fileReadAt`, whose count is `Ok` and whose
+ * negative errno from the runtime is `Err` of its magnitude.
  */
 export const netAnswersResult = (name: string): boolean =>
-  name === "udpSendBatch" || name === "udpRecvBatch" || name === "fileReadAtResult"
+  name === "udpSendBatch" || name === "udpRecvBatch" || name === "fileReadAt"
 
 /**
  * The buffer letters of a call that takes a range-checked `(buf, off, len)`
@@ -494,7 +494,7 @@ export const bufferSignature = (name: string): string => {
   if (name === "readStdin") {
     return "wnn"
   }
-  if (name === "fileReadAt" || name === "fileReadAtResult") {
+  if (name === "fileReadAt") {
     return "iwnnl"
   }
   return name === "writeBytes" ? "rnn" : netSignature(name)
@@ -644,19 +644,7 @@ export const nishExport = (specifier: string, name: string): BuiltinExport | nul
       name === "readBytesSync" ||
       name === "createFileSync" ||
       name === "mkdirSyncMode" ||
-      name === "renameSyncResult" ||
-      name === "unlinkSyncResult" ||
-      name === "mkdirSyncResult" ||
-      name === "mkdirSyncModeResult" ||
-      name === "readdirSyncResult" ||
-      name === "realpathSyncResult" ||
-      name === "lstatOwnerModeSyncResult" ||
-      name === "statMtimeSyncResult" ||
-      isFileStreamExport(name) ||
-      name === "fileOpenResult" ||
-      name === "fileReadAtResult" ||
-      name === "fileSizeResult" ||
-      name === "fileCloseResult"
+      isFileStreamExport(name)
     ) {
       return new BuiltinExport("", name, false)
     }

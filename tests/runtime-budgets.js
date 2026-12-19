@@ -230,14 +230,14 @@ const RUNTIME_TEXT_UNIT_BUDGET = 1787
  * signal pipe (a weak call to `nish_signal_fd_closing`, so that this file still links
  * beside only `runtime.c` and `runtime-text.c`), +21. The ceiling stands, leaving 106.
  *
- * **Raised to 6,144 for the path bridges** (#2888: `mkdirSyncResult`, `readdirSyncResult`,
- * `realpathSyncResult`), measured **5,999 bytes** on 2026-12-07, same toolchain, from
+ * **Raised to 6,144 for the path builtins' errno** (#2888: the `Result` forms of
+ * `mkdirSync`, `readdirSync` and `realpathSync`), measured **5,999 bytes** on 2026-12-07, same toolchain, from
  * 5,840 at the merge-base (#2903 grew the file past the 5,782 above without recording
  * it): under `-ffunction-sections`, `nish_mkdir_status` 63, `nish_readdir_list` 413 and
  * `nish_realpath_into` 85 carry the errno out, and `nish_mkdir` (39 → 13), `nish_readdir`
  * (388 → 27) and `nish_realpath` (39 → 27) become calls that keep their old answers, +162
- * across the six against the file's +159. `src/` still calls the old names under the
- * rolling freeze, so both entries stay. The budget is the next 256-byte boundary,
+ * across the six against the file's +159. The old entries stay until a follow-up
+ * removes them (#2890 removed only the `…Result` names). The budget is the next 256-byte boundary,
  * leaving 145.
  *
  * **5,972 bytes** on 2026-12-11, same toolchain, from 5,999: `readFileBytesSync` is
@@ -582,11 +582,12 @@ const RUNTIME_CROSS_THREADS_TEXT_BUDGET = 1664
  * and `nish_random_try_fill` go, -73; the ceiling stands at 1,024, leaving 252.
  *
  * **866 bytes** on 2026-12-07 with clang 18.1.3 on linux-x64, all `.text`, 772 before,
- * for the stat bridges (#2889: `statMtimeSyncResult`, `lstatOwnerModeSyncResult`):
+ * for the stat builtins' errno (#2889: the `Result` forms of `statMtimeSync` and
+ * `lstatOwnerModeSync`):
  * under `-ffunction-sections`, `nish_stat_mtime_into` 97 and `nish_lstat_owner_mode_into`
  * 67 carry the errno out, and `nish_stat_mtime` (87 → 30) and `nish_lstat_owner_mode`
- * (50 → 37) become calls to them that keep their answers, +94 across the four. `src/`
- * still calls the old names under the rolling freeze, so both entries stay; the ceiling
+ * (50 → 37) become calls to them that keep their answers, +94 across the four. The old
+ * entries stay until a follow-up removes them; the ceiling
  * stands at 1,024, leaving 158.
  */
 const RUNTIME_HOST_TEXT_BUDGET = 1024

@@ -144,8 +144,8 @@ const listing = (dir: string): Result<string[], i32> => {
 ```
 
 Until #2981 these six answered a negative number, `false` or `null`. Their
-`…Result` names (`renameSyncResult`, `mkdirSyncResult`, …) still compile as
-deprecated aliases kept for the rolling freeze; call the plain name.
+old `…Result` names (`renameSyncResult`, `mkdirSyncResult`, …) are gone, and
+a call to one is refused with the plain name to call instead.
 
 Bytes that are not text go in and out as they are: `readBytesSync(path)`
 answers `Result<u8[], i32>`, and `writeFileSync(path, bytes)` writes a `u8[]`
@@ -236,9 +236,8 @@ const size = (path: string): Result<i64, i32> => {
 }
 ```
 
-Their `…Result` names (`fileOpenResult`, `statMtimeSyncResult`, …) still
-compile as deprecated aliases kept for the rolling freeze; call the plain
-name.
+Their old `…Result` names (`fileOpenResult`, `statMtimeSyncResult`, …) are
+gone, and a call to one is refused with the plain name to call instead.
 
 Writing a secret to disk, a key or a token, takes three things
 `writeFileSync` does not give. `writeFileSync(path, data, 0o600)` leaves

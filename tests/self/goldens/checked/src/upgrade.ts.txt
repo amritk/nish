@@ -207,12 +207,12 @@ function writeNoticeCache(path: string, nowMs: i64, newer: string): boolean -> @
   callee +0:15 dirname -> @dirname
   local +1:9 parent: string (const)
   callee +1:18 dirname -> @dirname
-  callee +4:19 dirname -> @dirname
+  callee +4:13 dirname -> @dirname
   local +6:9 made: Result<void, i32> (const)
   local +7:9 existed: boolean (const)
   local +11:9 privateDir: string[] (const)
   local +15:9 temp: string (const)
-  callee +17:25 formatNoticeCache -> @formatNoticeCache
+  callee +16:27 formatNoticeCache -> @formatNoticeCache
 function noticeLine(newer: string): string -> @noticeLine
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish_str_concat

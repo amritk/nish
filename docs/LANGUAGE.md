@@ -10434,12 +10434,8 @@ and `io_nish_import_global` and comparing the two bodies.
 `readBytesSync`, `writeFileSync`, `appendFileSync`, `renameSync`,
 `unlinkSync`, `createFileSync`, `mkdirSync`,
 `mkdirSyncMode`, `isDirectorySync`, `readdirSync`, `realpathSync`,
-`statMtimeSync`, `fileOpen`, `fileReadAt`, `fileSize`, `fileClose`, the path
-bridges `renameSyncResult`, `unlinkSyncResult`, `mkdirSyncResult`,
-`mkdirSyncModeResult`, `readdirSyncResult` and `realpathSyncResult`, and the
-descriptor and stat bridges `fileOpenResult`, `fileReadAtResult`,
-`fileSizeResult`, `fileCloseResult`, `lstatOwnerModeSyncResult` and
-`statMtimeSyncResult`.
+`statMtimeSync`, `fileOpen`, `fileReadAt`, `fileSize` and `fileClose`. An
+import of a [removed `…Result` name](#the-removed-result-names) is refused.
 
 **[`nish:process`](reference/nish-process.md)** exports `exit` (the global
 `process.exit`), `getenv`, `spawnSync`, `spawnSyncTo`, `spawnPiped`,
@@ -12492,33 +12488,23 @@ dropped result is refused.
   `reject_mkdir_mode_arity`, `reject_mkdir_mode_type`,
   `reject_mkdir_mode_mode_type`, `reject_mkdir_mode_wasm`.
 
-#### The path bridges
+#### The removed `…Result` names
 
 `renameSyncResult`, `unlinkSyncResult`, `mkdirSyncResult`,
-`mkdirSyncModeResult`, `readdirSyncResult` and `realpathSyncResult` are
-`renameSync`, `unlinkSync`, `mkdirSync`, `mkdirSyncMode`, `readdirSync` and
-`realpathSync` under a second name. They came first (#2888), so code could
-take the `Result` shape while the real names still answered the old way.
-Since #2981 the real names answer the same `Result`, and each bridge is a
-**deprecated** alias, kept only while the compiler's seed is a release that
-predates the change (the rolling freeze); it goes once the seed has it. Call
-the real name. A bridge takes its real name's arguments, gives its answer,
-needs its capability and is refused where it is, a dropped result included
-(`` `Result<void, i32>` must be handled, not discarded ``). They are exported
-by `nish:fs` and global.
+`mkdirSyncModeResult`, `readdirSyncResult`, `realpathSyncResult`,
+`fileOpenResult`, `fileReadAtResult`, `fileSizeResult`, `fileCloseResult`,
+`lstatOwnerModeSyncResult` and `statMtimeSyncResult` were the twelve calls of
+this section under a second name (#2888, #2889), so code could take the
+`Result` shape before the real names answered it (#2981). They are **gone**
+(#2890). A call to one is refused, naming the call that replaced it and its
+answer: `` Unknown function `renameSyncResult`: it was removed; use
+`renameSync(from, to)`, which answers `Result<void, i32>` ``. An import of one
+from `nish:fs` is refused the same way: `` Module `nish:fs` has no export
+`fileOpenResult`: it was removed; use `fileOpen(path)`, which answers
+`Result<i32, i32>` ``.
 
-| Function | Takes | Gives | Effect |
-| --- | --- | --- | --- |
-| `renameSyncResult` | `string, string` | `Result<void, i32>` | write |
-| `unlinkSyncResult` | `string` | `Result<void, i32>` | write |
-| `mkdirSyncResult` | `string` | `Result<void, i32>` | write |
-| `mkdirSyncModeResult` | `string, i32` | `Result<void, i32>` | write |
-| `readdirSyncResult` | `string` | `Result<string[], i32>` | write |
-| `realpathSyncResult` | `string` | `Result<string, i32>` | write |
-
-Under `--emit-ts` the Node host answers the same numbers for both names.
-
-- *Tests:* `io_path_bridges`; `reject_path_bridge_result_discarded`.
+- *Tests:* `tests/link/fs_result_bridges_gone`,
+  `tests/link/fs_result_bridges_gone_import`.
 
 #### A file a window at a time
 
@@ -12607,37 +12593,15 @@ system to read (build with `--profile wasi`) `` (NL2718;
 functions behind the four, answering ENOSYS (38), so a link that names them
 never fails.
 
-#### The descriptor and stat bridges
-
-`fileOpenResult`, `fileReadAtResult`, `fileSizeResult`, `fileCloseResult`,
-`lstatOwnerModeSyncResult` and `statMtimeSyncResult` are `fileOpen`,
-`fileReadAt`, `fileSize`, `fileClose`, `lstatOwnerModeSync` and
-`statMtimeSync` under a second name (#2889), **deprecated** as the
-[path bridges](#the-path-bridges) are: kept only while the compiler's seed
-predates #2981, when the real names took the same `Result`. Call the real
-name. A bridge takes its real name's arguments and gives its answer, checks
-`fileReadAt`'s window and panics the same way, and is refused where its real
-name is, a dropped result included. They are exported by `nish:fs` and
-global.
-
-| Function | Takes | Gives | Capability |
-| --- | --- | --- | --- |
-| `fileOpenResult` | `string` | `Result<i32, i32>` | `fs.read` |
-| `fileReadAtResult` | `i32, u8[], i32, i32, i64` | `Result<i32, i32>` | `fs.read` |
-| `fileSizeResult` | `i32` | `Result<i64, i32>` | `fs.read` |
-| `fileCloseResult` | `i32` | `Result<void, i32>` | `fs.read` |
-| `lstatOwnerModeSyncResult` | `string` | `Result<i64, i32>` | `fs.read` |
-| `statMtimeSyncResult` | `string` | `Result<f64, i32>` | `clock` |
-
 Natively, under Node and under `--profile wasi`, the four descriptor calls
 answer `Err(2)` for a missing path or a NUL in it, `Err(21)` for a directory,
-`Err(9)` for a closed descriptor and `Err(22)` for a negative position under
-either name: `runtime-os.c`'s `nish_fs_err` gives them Linux's numbers on
-every target, in place of WASI's own (`EBADF` 8, `ENOENT` 44). Both names of
-the two stat calls are refused on every `wasm32` build, `--profile wasi`
+`Err(9)` for a closed descriptor and `Err(22)` for a negative position:
+`runtime-os.c`'s `nish_fs_err` gives them Linux's numbers on every target, in
+place of WASI's own (`EBADF` 8, `ENOENT` 44). `lstatOwnerModeSync` and
+`statMtimeSync` are refused on every `wasm32` build, `--profile wasi`
 included. Under `--emit-ts` the Node host answers the same numbers.
 
-- *Tests:* `io_fd_bridges`; `file_fd_bridges` (natively and under `--profile wasi`); `reject_fd_bridge_result_discarded`; `reject_fd_bridge_read_window`; `reject_fd_bridge_wasm`; `reject_stat_bridge_wasi`.
+- *Tests:* `io_fd_results`; `file_fd_results` (natively and under `--profile wasi`); `reject_file_read_at_window`; `reject_fd_results_wasm`; `reject_stat_wasi`.
 
 The three that take a mode, `writeFileSync`'s mode form,
 `createFileSync` and `mkdirSyncMode`, answer the platform's errno
@@ -16273,13 +16237,13 @@ policy](#the-capability-policy); without one, the set is a report.
 
 | Capability | Builtins |
 | --- | --- |
-| `clock` | `Date.now`, `monotonicNanos`, `wallClockNanos`, `statMtimeSync` (`tests/cases/caps_clock`), `statMtimeSyncResult` |
+| `clock` | `Date.now`, `monotonicNanos`, `wallClockNanos`, `statMtimeSync` (`tests/cases/caps_clock`) |
 | `entropy` | `crypto.getRandomValues`, `Math.random` (`caps_entropy`) |
 | `env` | `getenv`, `geteuid` (`caps_env`) |
 | `exit` | `process.exit`, and `exit` from `nish:process` (`caps_exit`) |
 | `ffi` | any call to a `declare function` (`caps_ffi`) |
-| `fs.read` | `readFileSync`, `readBytesSync`, `readdirSync`, `realpathSync`, `readdirSyncResult`, `realpathSyncResult`, `isDirectorySync`, `lstatOwnerModeSync`, `isExecutableSync`, `fileOpen`, `fileReadAt`, `fileSize`, `fileClose` (`caps_fs_read`, `caps_file_read`), `fileOpenResult`, `fileReadAtResult`, `fileSizeResult`, `fileCloseResult`, `lstatOwnerModeSyncResult` |
-| `fs.write` | `writeFileSync`, `appendFileSync`, `mkdirSync` (`caps_fs_write`), `renameSync`, `unlinkSync` (`caps_fs_replace`), `createFileSync`, `mkdirSyncMode` (`caps_fs_mode`), `renameSyncResult`, `unlinkSyncResult`, `mkdirSyncResult`, `mkdirSyncModeResult` |
+| `fs.read` | `readFileSync`, `readBytesSync`, `readdirSync`, `realpathSync`, `isDirectorySync`, `lstatOwnerModeSync`, `isExecutableSync`, `fileOpen`, `fileReadAt`, `fileSize`, `fileClose` (`caps_fs_read`, `caps_file_read`) |
+| `fs.write` | `writeFileSync`, `appendFileSync`, `mkdirSync` (`caps_fs_write`), `renameSync`, `unlinkSync` (`caps_fs_replace`), `createFileSync`, `mkdirSyncMode` (`caps_fs_mode`) |
 | `net` | every `nish:net` export (`caps_net`) |
 | `process.spawn` | `spawnSync`, `spawnSyncTo` (`caps_process_spawn`), `spawnPiped` (`caps_process_spawn_piped`), `spawnPipedWithin` (`caps_process_spawn_piped_within`), `spawn`, `kill`, `waitPid` (`caps_process_wait`), `setNice`, `setIdlePriority`, `setCpuAffinity` (`caps_process_nice`) |
 | `signal` | `signalFd`, `readSignal` (`caps_signal`) |

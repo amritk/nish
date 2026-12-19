@@ -3028,9 +3028,9 @@ and `createFileExclusiveSync` are gone, and a call to one is refused: write
 window calls, `lstatOwnerModeSync`, `statMtimeSync`) answer a `Result` whose
 `Err` is a positive errno, and a dropped one is refused: write
 `renameSync(tmp, dest).orReturn();` inside a function that answers a
-`Result`, or read `.value` after `isOk()`. Their `…Result` names
-(`renameSyncResult`, `fileOpenResult`, …) are deprecated aliases kept for the
-rolling freeze; call the plain name.
+`Result`, or read `.value` after `isOk()`. Their old `…Result` names
+(`renameSyncResult`, `fileOpenResult`, …) are gone, and a call to one is
+refused: call the plain name.
 
 **The host.** `Date.now()` (an `f64` of whole milliseconds, the wall clock —
 **the only `Date` there is**: `new Date()`, `Date.parse` and the rest are

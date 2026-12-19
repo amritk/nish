@@ -1,0 +1,1 @@
+main.ts:3:20: error: Module `nish:fs` has no export `fileOpenResult`: it was removed; use `fileOpen(path)`

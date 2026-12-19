@@ -12,7 +12,7 @@
 
 import { attachOverloads } from "./overloads"
 import { recordAccumulation } from "./accumulate"
-import { removedFileTwin } from "./builtins"
+import { removedFileBuiltin } from "./builtins"
 import {
   checkExportedLayouts,
   aliasType,
@@ -1756,8 +1756,8 @@ export class Checker {
     if (exported === null) {
       this.ctx.error(
         imp.node,
-        removedFileTwin(imp.importedName) !== ""
-          ? `Module \`${imp.specifier}\` has no export \`${imp.importedName}\`: it was removed; ${removedFileTwin(imp.importedName)}`
+        removedFileBuiltin(imp.importedName) !== ""
+          ? `Module \`${imp.specifier}\` has no export \`${imp.importedName}\`: it was removed; ${removedFileBuiltin(imp.importedName)}`
           : `Module \`${imp.specifier}\` has no export \`${imp.importedName}\` (it exports ${nishModuleExports(imp.specifier)})`
       )
       return

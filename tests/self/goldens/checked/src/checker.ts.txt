@@ -31,7 +31,7 @@ function map<string, string, (callee) => ...>(xs: readonly string[], f: void): s
   callee +3:14 (callee) => ... -> @lowerWideDispatcher$arrow2
 import attachOverloads from "./overloads" -> function @attachOverloads
 import recordAccumulation from "./accumulate" -> function @recordAccumulation
-import removedFileTwin from "./builtins" -> function @removedFileTwin
+import removedFileBuiltin from "./builtins" -> function @removedFileBuiltin
 import checkExportedLayouts from "./annotations" -> function @checkExportedLayouts
 import aliasType from "./annotations" -> function @aliasType
 import checkGenericAlias from "./annotations" -> function @checkGenericAlias
@@ -1097,7 +1097,7 @@ function Checker.bindBuiltinImport(this: Checker, index: i32): void -> @Checker.
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: index
-  calls: CheckContext.error CheckContext.errorAtSpecifier CheckedProgram.addBuiltinImport CheckedProgram.constant StringMap.get StringSet.has isNishModule nishExport nishModuleExports nishModuleNames nish_array_grow nish_panic_index nish_str_concat nish_str_eq removedFileTwin unsafeModule
+  calls: CheckContext.error CheckContext.errorAtSpecifier CheckedProgram.addBuiltinImport CheckedProgram.constant StringMap.get StringSet.has isNishModule nishExport nishModuleExports nishModuleNames nish_array_grow nish_panic_index nish_str_concat nish_str_eq removedFileBuiltin unsafeModule
   pointer this: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local -38:11 imp: ImportBinding (const)
@@ -1107,8 +1107,8 @@ function Checker.bindBuiltinImport(this: Checker, index: i32): void -> @Checker.
   local -30:11 exported: BuiltinExport | null (const)
   callee -30:22 nishExport -> @nishExport
   callee -28:7 CheckContext.error -> @CheckContext.error
-  callee -26:9 removedFileTwin -> @removedFileTwin
-  callee -25:99 removedFileTwin -> @removedFileTwin
+  callee -26:9 removedFileBuiltin -> @removedFileBuiltin
+  callee -25:99 removedFileBuiltin -> @removedFileBuiltin
   callee -24:94 nishModuleExports -> @nishModuleExports
   callee -20:9 StringSet.has -> @StringSet.has
   callee -19:7 CheckContext.error -> @CheckContext.error

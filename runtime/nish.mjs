@@ -90,15 +90,11 @@ provide("readFileSync", shim.readFileSync);
 provide("readBytesSync", shim.readBytesSync);
 // WP44: a regular file read a window at a time. Each answers a `Result`
 // whose `Err` is Linux's errno on every platform, as `runtime-os.c` answers
-// it; the `…Result` names are the same functions (#2981).
+// it (#2981).
 provide("fileOpen", shim.fileOpen);
 provide("fileReadAt", shim.fileReadAt);
 provide("fileSize", shim.fileSize);
 provide("fileClose", shim.fileClose);
-provide("fileOpenResult", shim.fileOpen);
-provide("fileReadAtResult", shim.fileReadAt);
-provide("fileSizeResult", shim.fileSize);
-provide("fileCloseResult", shim.fileClose);
 provide("writeFileSync", shim.writeFileSync);
 provide("appendFileSync", shim.appendFileSync);
 provide("renameSync", shim.renameSync);
@@ -109,12 +105,6 @@ provide("mkdirSync", shim.mkdirSync);
 provide("isDirectorySync", shim.isDirectorySync);
 provide("readdirSync", shim.readdirSync);
 provide("realpathSync", shim.realpathSync);
-provide("renameSyncResult", shim.renameSync);
-provide("unlinkSyncResult", shim.unlinkSync);
-provide("mkdirSyncResult", shim.mkdirSync);
-provide("mkdirSyncModeResult", shim.mkdirSyncMode);
-provide("readdirSyncResult", shim.readdirSync);
-provide("realpathSyncResult", shim.realpathSync);
 provide("spawnSync", shim.spawnSync);
 provide("spawnSyncTo", shim.spawnSyncTo);
 provide("spawnPiped", shim.spawnPiped);
@@ -141,7 +131,6 @@ for (const name of ["setNice", "setIdlePriority"]) {
 provide("setCpuAffinity", shim.setCpuAffinity);
 provide("getenv", shim.getenv);
 provide("statMtimeSync", shim.statMtimeSync);
-provide("statMtimeSyncResult", shim.statMtimeSync);
 provide("signalFd", shim.signalFd);
 provide("readSignal", shim.readSignal);
 
@@ -279,7 +268,6 @@ provide("secureZero", shim.secureZero);
 // The RT-9 owner checks (#386): one `lstat`, the effective uid and
 // `access(X_OK)`, answered as `runtime-host.c` answers them.
 provide("lstatOwnerModeSync", shim.lstatOwnerModeSync);
-provide("lstatOwnerModeSyncResult", shim.lstatOwnerModeSync);
 provide("geteuid", shim.geteuid);
 provide("isExecutableSync", shim.isExecutableSync);
 
