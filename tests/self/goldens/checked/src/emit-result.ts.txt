@@ -109,7 +109,7 @@ function slotPointer(emitter: Emitter, layout: ResultLayout, receiver: string, i
   local +0:9 ty: string (const)
   callee +0:14 resultTypeName -> @resultTypeName
   callee +1:10 IRFunction.emitValue -> @IRFunction.emitValue
-function loadSlot(emitter: Emitter, layout: ResultLayout, receiver: string, index: i32, type: i32): string -> @loadSlot
+function loadSlot(emitter: Emitter, layout: ResultLayout, receiver: string, index: i32, type: i32): string -> @emit_result$.loadSlot
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via Emitter.llvm
   escaping: index receiver type
@@ -123,7 +123,7 @@ function loadSlot(emitter: Emitter, layout: ResultLayout, receiver: string, inde
   callee +1:15 slotPointer -> @slotPointer
   callee +2:10 IRFunction.emitValue -> @IRFunction.emitValue
   callee +2:59 Emitter.alignSuffix -> @Emitter.alignSuffix
-function storeSlot(emitter: Emitter, layout: ResultLayout, receiver: string, index: i32, type: i32, value: string): void -> @storeSlot
+function storeSlot(emitter: Emitter, layout: ResultLayout, receiver: string, index: i32, type: i32, value: string): void -> @emit_result$.storeSlot
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via Emitter.llvm
   escaping: index receiver type
@@ -139,13 +139,13 @@ function storeSlot(emitter: Emitter, layout: ResultLayout, receiver: string, ind
   callee +2:57 Emitter.alignSuffix -> @Emitter.alignSuffix
 function loadOk(emitter: Emitter, layout: ResultLayout, receiver: string): string -> @loadOk
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via loadSlot
+  sharedWrite: via emit_result$.loadSlot
   escaping: receiver
-  calls: loadSlot
-  pointer emitter: size=456 writesThrough=false captured=false passedTo=loadSlot#0
-  pointer layout: size=56 writesThrough=false captured=false passedTo=loadSlot#1
+  calls: emit_result$.loadSlot
+  pointer emitter: size=456 writesThrough=false captured=false passedTo=emit_result$.loadSlot#0
+  pointer layout: size=56 writesThrough=false captured=false passedTo=emit_result$.loadSlot#1
   stackSites=0 stackLocals=0
-  callee +0:3 loadSlot -> @loadSlot
+  callee +0:3 loadSlot -> @emit_result$.loadSlot
 function allocateResultIn(emitter: Emitter, layout: ResultLayout, stack: boolean): string -> @allocateResultIn
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via IRFunction.emitAlloca
@@ -174,8 +174,8 @@ function construct(emitter: Emitter, type: i32, isOk: boolean, payload: string, 
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via declareResultTypes
   escaping: payload type
-  calls: allocateResult declareResultTypes resultLayoutOf storeSlot
-  pointer emitter: size=456 writesThrough=false captured=false passedTo=declareResultTypes#0 resultLayoutOf#0 allocateResult#0 storeSlot#0 storeSlot#0
+  calls: allocateResult declareResultTypes emit_result$.storeSlot resultLayoutOf
+  pointer emitter: size=456 writesThrough=false captured=false passedTo=declareResultTypes#0 resultLayoutOf#0 allocateResult#0 emit_result$.storeSlot#0 emit_result$.storeSlot#0
   pointer site: size=40 writesThrough=false captured=false passedTo=allocateResult#2
   stackSites=0 stackLocals=0
   callee +0:3 declareResultTypes -> @declareResultTypes
@@ -184,16 +184,16 @@ function construct(emitter: Emitter, type: i32, isOk: boolean, payload: string, 
   local +2:9 object: string (const)
   callee +2:18 allocateResult -> @allocateResult
   local +3:9 flag: string (const)
-  callee +4:3 storeSlot -> @storeSlot
+  callee +4:3 storeSlot -> @emit_result$.storeSlot
   local +6:11 index: i32 (const)
   local +7:11 slotType: i32 (const)
-  callee +8:5 storeSlot -> @storeSlot
+  callee +8:5 storeSlot -> @emit_result$.storeSlot
 function retypeOkResult(emitter: Emitter, from: i32, to: i32, object: string): string -> @retypeOkResult [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via declareResultTypes
   escaping: from object to
-  calls: IRFunction.emitValue TypeTable.resultByValue construct declareResultTypes loadSlot nish_str_concat resultLayoutOf resultTypeName
-  pointer emitter: size=456 writesThrough=false captured=false passedTo=declareResultTypes#0 resultLayoutOf#0 resultLayoutOf#0 loadSlot#0 construct#0
+  calls: IRFunction.emitValue TypeTable.resultByValue construct declareResultTypes emit_result$.loadSlot nish_str_concat resultLayoutOf resultTypeName
+  pointer emitter: size=456 writesThrough=false captured=false passedTo=declareResultTypes#0 resultLayoutOf#0 resultLayoutOf#0 emit_result$.loadSlot#0 construct#0
   stackSites=0 stackLocals=0
   callee +0:3 declareResultTypes -> @declareResultTypes
   local +1:9 source: ResultLayout (const)
@@ -205,14 +205,14 @@ function retypeOkResult(emitter: Emitter, from: i32, to: i32, object: string): s
   callee +9:44 resultTypeName -> @resultTypeName
   callee +9:84 resultTypeName -> @resultTypeName
   local +11:9 value: string (const)
-  callee +11:35 loadSlot -> @loadSlot
+  callee +11:35 loadSlot -> @emit_result$.loadSlot
   callee +12:10 construct -> @construct
 function emitStatusResult(emitter: Emitter, type: i32, value: string, status: string, site: Node): string -> @emitStatusResult [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via declareResultTypes
   escaping: status type value
-  calls: IRFunction.emitValue allocateResult declareResultTypes nish_str_concat resultLayoutOf storeSlot
-  pointer emitter: size=456 writesThrough=false captured=false passedTo=declareResultTypes#0 resultLayoutOf#0 allocateResult#0 storeSlot#0 storeSlot#0 storeSlot#0
+  calls: IRFunction.emitValue allocateResult declareResultTypes emit_result$.storeSlot nish_str_concat resultLayoutOf
+  pointer emitter: size=456 writesThrough=false captured=false passedTo=declareResultTypes#0 resultLayoutOf#0 allocateResult#0 emit_result$.storeSlot#0 emit_result$.storeSlot#0 emit_result$.storeSlot#0
   pointer site: size=40 writesThrough=false captured=false passedTo=allocateResult#2
   stackSites=0 stackLocals=0
   callee +0:3 declareResultTypes -> @declareResultTypes
@@ -222,15 +222,15 @@ function emitStatusResult(emitter: Emitter, type: i32, value: string, status: st
   callee +2:18 allocateResult -> @allocateResult
   local +3:9 ok: string (const)
   callee +3:14 IRFunction.emitValue -> @IRFunction.emitValue
-  callee +4:3 storeSlot -> @storeSlot
-  callee +6:5 storeSlot -> @storeSlot
-  callee +8:3 storeSlot -> @storeSlot
+  callee +4:3 storeSlot -> @emit_result$.storeSlot
+  callee +6:5 storeSlot -> @emit_result$.storeSlot
+  callee +8:3 storeSlot -> @emit_result$.storeSlot
 function emitCountResult(emitter: Emitter, type: i32, count: string, site: Node): string -> @emitCountResult [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via declareResultTypes
   escaping: count type
-  calls: IRFunction.emitValue allocateResult declareResultTypes nish_str_concat resultLayoutOf storeSlot
-  pointer emitter: size=456 writesThrough=false captured=false passedTo=declareResultTypes#0 resultLayoutOf#0 allocateResult#0 storeSlot#0 storeSlot#0 storeSlot#0
+  calls: IRFunction.emitValue allocateResult declareResultTypes emit_result$.storeSlot nish_str_concat resultLayoutOf
+  pointer emitter: size=456 writesThrough=false captured=false passedTo=declareResultTypes#0 resultLayoutOf#0 allocateResult#0 emit_result$.storeSlot#0 emit_result$.storeSlot#0 emit_result$.storeSlot#0
   pointer site: size=40 writesThrough=false captured=false passedTo=allocateResult#2
   stackSites=0 stackLocals=0
   callee +0:3 declareResultTypes -> @declareResultTypes
@@ -240,11 +240,11 @@ function emitCountResult(emitter: Emitter, type: i32, count: string, site: Node)
   callee +2:18 allocateResult -> @allocateResult
   local +3:9 ok: string (const)
   callee +3:14 IRFunction.emitValue -> @IRFunction.emitValue
-  callee +4:3 storeSlot -> @storeSlot
-  callee +5:3 storeSlot -> @storeSlot
+  callee +4:3 storeSlot -> @emit_result$.storeSlot
+  callee +5:3 storeSlot -> @emit_result$.storeSlot
   local +6:9 errno: string (const)
   callee +6:17 IRFunction.emitValue -> @IRFunction.emitValue
-  callee +7:3 storeSlot -> @storeSlot
+  callee +7:3 storeSlot -> @emit_result$.storeSlot
 function isResultConstructorCall(program: CheckedProgram, table: TypeTable, call: Node): boolean -> @isResultConstructorCall [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: TypeTable.isResult nish_panic_index nish_str_eq
@@ -317,8 +317,8 @@ function packObject(emitter: Emitter, type: i32, object: string): string -> @pac
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via loadOk
   escaping: object type
-  calls: IRFunction.emitValue loadOk loadSlot nish_str_concat nish_str_from_i32 payloadToWord resultLayoutOf
-  pointer emitter: size=456 writesThrough=false captured=false passedTo=resultLayoutOf#0 loadOk#0 payloadToWord#0 loadSlot#0 payloadToWord#0 loadSlot#0
+  calls: IRFunction.emitValue emit_result$.loadSlot loadOk nish_str_concat nish_str_from_i32 payloadToWord resultLayoutOf
+  pointer emitter: size=456 writesThrough=false captured=false passedTo=resultLayoutOf#0 loadOk#0 payloadToWord#0 emit_result$.loadSlot#0 payloadToWord#0 emit_result$.loadSlot#0
   stackSites=0 stackLocals=0
   local +0:9 layout: ResultLayout (const)
   callee +0:18 resultLayoutOf -> @resultLayoutOf
@@ -326,11 +326,11 @@ function packObject(emitter: Emitter, type: i32, object: string): string -> @pac
   callee +1:14 loadOk -> @loadOk
   local +2:9 error: string (const)
   callee +2:17 payloadToWord -> @payloadToWord
-  callee +5:5 loadSlot -> @loadSlot
+  callee +5:5 loadSlot -> @emit_result$.loadSlot
   local +7:7 payload: string (let)
   local +9:11 value: string (const)
   callee +9:19 payloadToWord -> @payloadToWord
-  callee +12:7 loadSlot -> @loadSlot
+  callee +12:7 loadSlot -> @emit_result$.loadSlot
   callee +14:15 IRFunction.emitValue -> @IRFunction.emitValue
   local +16:9 shifted: string (const)
   callee +16:19 IRFunction.emitValue -> @IRFunction.emitValue
@@ -385,8 +385,8 @@ function unpackResult(emitter: Emitter, type: i32, word: string, stack: boolean)
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via declareResultTypes
   escaping: stack type
-  calls: Emitter.llvm IRFunction.emitValue allocateResultIn declareResultTypes nish_str_concat nish_str_eq nish_str_from_i32 resultLayoutOf storeSlot wordToPayload
-  pointer emitter: size=456 writesThrough=false captured=false passedTo=declareResultTypes#0 resultLayoutOf#0 allocateResultIn#0 storeSlot#0 wordToPayload#0 storeSlot#0 Emitter.llvm#0 Emitter.llvm#0 wordToPayload#0 storeSlot#0
+  calls: Emitter.llvm IRFunction.emitValue allocateResultIn declareResultTypes emit_result$.storeSlot nish_str_concat nish_str_eq nish_str_from_i32 resultLayoutOf wordToPayload
+  pointer emitter: size=456 writesThrough=false captured=false passedTo=declareResultTypes#0 resultLayoutOf#0 allocateResultIn#0 emit_result$.storeSlot#0 wordToPayload#0 emit_result$.storeSlot#0 Emitter.llvm#0 Emitter.llvm#0 wordToPayload#0 emit_result$.storeSlot#0
   stackSites=0 stackLocals=0
   callee +0:3 declareResultTypes -> @declareResultTypes
   local +1:9 layout: ResultLayout (const)
@@ -395,18 +395,18 @@ function unpackResult(emitter: Emitter, type: i32, word: string, stack: boolean)
   callee +2:18 allocateResultIn -> @allocateResultIn
   local +3:9 ok: string (const)
   callee +3:14 IRFunction.emitValue -> @IRFunction.emitValue
-  callee +4:3 storeSlot -> @storeSlot
+  callee +4:3 storeSlot -> @emit_result$.storeSlot
   local +5:9 high: string (const)
   callee +5:16 IRFunction.emitValue -> @IRFunction.emitValue
   local +6:7 value: string (let)
   callee +8:13 wordToPayload -> @wordToPayload
-  callee +9:5 storeSlot -> @storeSlot
+  callee +9:5 storeSlot -> @emit_result$.storeSlot
   local +13:9 sameShape: boolean (const)
   callee +13:40 Emitter.llvm -> @Emitter.llvm
   callee +13:75 Emitter.llvm -> @Emitter.llvm
   local +14:9 error: string (const)
   callee +14:37 wordToPayload -> @wordToPayload
-  callee +15:3 storeSlot -> @storeSlot
+  callee +15:3 storeSlot -> @emit_result$.storeSlot
 function privateAbi(opts: Options, exported: boolean): boolean -> @privateAbi [exported]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer opts: size=256 writesThrough=false captured=false
@@ -472,8 +472,8 @@ function armsForObject(emitter: Emitter, type: i32, object: string): string -> @
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via loadOk
   escaping: object type
-  calls: IRFunction.emitValue armsTypeOf loadOk loadSlot nish_str_concat payloadToSlot resultLayoutOf slotTypeOf
-  pointer emitter: size=456 writesThrough=false captured=false passedTo=resultLayoutOf#0 loadOk#0 payloadToSlot#0 loadSlot#0 payloadToSlot#0 loadSlot#0
+  calls: IRFunction.emitValue armsTypeOf emit_result$.loadSlot loadOk nish_str_concat payloadToSlot resultLayoutOf slotTypeOf
+  pointer emitter: size=456 writesThrough=false captured=false passedTo=resultLayoutOf#0 loadOk#0 payloadToSlot#0 emit_result$.loadSlot#0 payloadToSlot#0 emit_result$.loadSlot#0
   stackSites=0 stackLocals=0
   local +0:9 layout: ResultLayout (const)
   callee +0:18 resultLayoutOf -> @resultLayoutOf
@@ -487,18 +487,18 @@ function armsForObject(emitter: Emitter, type: i32, object: string): string -> @
   callee +4:14 IRFunction.emitValue -> @IRFunction.emitValue
   local +5:9 error: string (const)
   callee +5:17 payloadToSlot -> @payloadToSlot
-  callee +8:5 loadSlot -> @loadSlot
+  callee +8:5 loadSlot -> @emit_result$.loadSlot
   local +12:11 value: string (const)
   callee +12:19 payloadToSlot -> @payloadToSlot
-  callee +15:7 loadSlot -> @loadSlot
+  callee +15:7 loadSlot -> @emit_result$.loadSlot
   callee +18:12 IRFunction.emitValue -> @IRFunction.emitValue
   callee +20:10 IRFunction.emitValue -> @IRFunction.emitValue
 function unpackArms(emitter: Emitter, type: i32, arms: string, stack: boolean): string -> @unpackArms
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via declareResultTypes
   escaping: stack type
-  calls: IRFunction.emitValue allocateResultIn armsTypeOf declareResultTypes nish_str_concat resultLayoutOf slotToPayload slotTypeOf storeSlot
-  pointer emitter: size=456 writesThrough=false captured=false passedTo=declareResultTypes#0 resultLayoutOf#0 allocateResultIn#0 storeSlot#0 slotToPayload#0 storeSlot#0 slotToPayload#0 storeSlot#0
+  calls: IRFunction.emitValue allocateResultIn armsTypeOf declareResultTypes emit_result$.storeSlot nish_str_concat resultLayoutOf slotToPayload slotTypeOf
+  pointer emitter: size=456 writesThrough=false captured=false passedTo=declareResultTypes#0 resultLayoutOf#0 allocateResultIn#0 emit_result$.storeSlot#0 slotToPayload#0 emit_result$.storeSlot#0 slotToPayload#0 emit_result$.storeSlot#0
   stackSites=0 stackLocals=0
   callee +0:3 declareResultTypes -> @declareResultTypes
   local +1:9 layout: ResultLayout (const)
@@ -511,17 +511,17 @@ function unpackArms(emitter: Emitter, type: i32, arms: string, stack: boolean): 
   callee +4:20 slotTypeOf -> @slotTypeOf
   local +5:9 ok: string (const)
   callee +5:14 IRFunction.emitValue -> @IRFunction.emitValue
-  callee +6:3 storeSlot -> @storeSlot
+  callee +6:3 storeSlot -> @emit_result$.storeSlot
   local +8:11 slot: string (const)
   callee +8:18 IRFunction.emitValue -> @IRFunction.emitValue
   local +9:11 value: string (const)
   callee +9:19 slotToPayload -> @slotToPayload
-  callee +10:5 storeSlot -> @storeSlot
+  callee +10:5 storeSlot -> @emit_result$.storeSlot
   local +12:9 errSlot: string (const)
   callee +12:19 IRFunction.emitValue -> @IRFunction.emitValue
   local +13:9 error: string (const)
   callee +13:17 slotToPayload -> @slotToPayload
-  callee +14:3 storeSlot -> @storeSlot
+  callee +14:3 storeSlot -> @emit_result$.storeSlot
 function unpackReturnedResult(emitter: Emitter, type: i32, value: string, stack: boolean, abi: i32): string -> @unpackReturnedResult [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via unpackArms
@@ -560,8 +560,8 @@ function emitResultProperty(emitter: Emitter, expr: Node, receiver: i32): string
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via declareResultTypes
   escaping: receiver
-  calls: Emitter.emitExpression declareResultTypes loadOk loadSlot nish_panic_index nish_str_eq resultLayoutOf
-  pointer emitter: size=456 writesThrough=true captured=false passedTo=declareResultTypes#0 resultLayoutOf#0 Emitter.emitExpression#0 loadOk#0 loadSlot#0 loadSlot#0
+  calls: Emitter.emitExpression declareResultTypes emit_result$.loadSlot loadOk nish_panic_index nish_str_eq resultLayoutOf
+  pointer emitter: size=456 writesThrough=true captured=false passedTo=declareResultTypes#0 resultLayoutOf#0 Emitter.emitExpression#0 loadOk#0 emit_result$.loadSlot#0 emit_result$.loadSlot#0
   pointer expr: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:3 declareResultTypes -> @declareResultTypes
@@ -570,14 +570,14 @@ function emitResultProperty(emitter: Emitter, expr: Node, receiver: i32): string
   local +2:9 object: string (const)
   callee +2:18 Emitter.emitExpression -> @Emitter.emitExpression
   callee +4:12 loadOk -> @loadOk
-  callee +7:12 loadSlot -> @loadSlot
-  callee +9:10 loadSlot -> @loadSlot
+  callee +7:12 loadSlot -> @emit_result$.loadSlot
+  callee +9:10 loadSlot -> @emit_result$.loadSlot
 function emitOrReturn(emitter: Emitter, expr: Node, receiver: i32): string -> @emitOrReturn
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish_exit
   escaping: receiver
-  calls: Emitter.emitExpression Emitter.emitScopeExit Emitter.llvm FunctionSig.resultAbi IRFunction.emit IRFunction.newBlock IRFunction.placeBlock TypeTable.passesResultByValue TypeTable.travelsAsArms armsForArm construct declareResultTypes emitResultReturn internalErrorFor loadOk loadSlot nish_exit nish_panic_index nish_str_concat packArm resultLayoutOf
-  pointer emitter: size=456 writesThrough=true captured=false passedTo=declareResultTypes#0 declareResultTypes#0 resultLayoutOf#0 Emitter.emitExpression#0 loadOk#0 loadSlot#0 armsForArm#0 packArm#0 Emitter.emitScopeExit#0 emitResultReturn#0 construct#0 Emitter.emitScopeExit#0 Emitter.llvm#0 loadSlot#0
+  calls: Emitter.emitExpression Emitter.emitScopeExit Emitter.llvm FunctionSig.resultAbi IRFunction.emit IRFunction.newBlock IRFunction.placeBlock TypeTable.passesResultByValue TypeTable.travelsAsArms armsForArm construct declareResultTypes emitResultReturn emit_result$.loadSlot internalErrorFor loadOk nish_exit nish_panic_index nish_str_concat packArm resultLayoutOf
+  pointer emitter: size=456 writesThrough=true captured=false passedTo=declareResultTypes#0 declareResultTypes#0 resultLayoutOf#0 Emitter.emitExpression#0 loadOk#0 emit_result$.loadSlot#0 armsForArm#0 packArm#0 Emitter.emitScopeExit#0 emitResultReturn#0 construct#0 Emitter.emitScopeExit#0 Emitter.llvm#0 emit_result$.loadSlot#0
   pointer expr: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 sig: FunctionSig | null (const)
@@ -599,7 +599,7 @@ function emitOrReturn(emitter: Emitter, expr: Node, receiver: i32): string -> @e
   callee +13:3 IRFunction.emit -> @IRFunction.emit
   callee +15:3 IRFunction.placeBlock -> @IRFunction.placeBlock
   local +16:9 error: string (const)
-  callee +16:17 loadSlot -> @loadSlot
+  callee +16:17 loadSlot -> @emit_result$.loadSlot
   local +17:9 returnAbi: i32 (const)
   callee +17:21 FunctionSig.resultAbi -> @FunctionSig.resultAbi
   callee +18:7 TypeTable.passesResultByValue -> @TypeTable.passesResultByValue
@@ -615,13 +615,13 @@ function emitOrReturn(emitter: Emitter, expr: Node, receiver: i32): string -> @e
   callee +27:5 IRFunction.emit -> @IRFunction.emit
   callee +27:28 Emitter.llvm -> @Emitter.llvm
   callee +30:3 IRFunction.placeBlock -> @IRFunction.placeBlock
-  callee +34:10 loadSlot -> @loadSlot
+  callee +34:10 loadSlot -> @emit_result$.loadSlot
 function emitUnwrapOr(emitter: Emitter, expr: Node, receiver: i32): string -> @emitUnwrapOr
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via declareResultTypes
   escaping: receiver
-  calls: Emitter.emitExpression Emitter.llvm IRFunction.currentBlock IRFunction.emit IRFunction.emitValue IRFunction.newBlock IRFunction.placeBlock declareResultTypes loadOk loadSlot nish_panic_index nish_str_concat resultLayoutOf
-  pointer emitter: size=456 writesThrough=true captured=false passedTo=declareResultTypes#0 resultLayoutOf#0 Emitter.emitExpression#0 loadOk#0 loadSlot#0 Emitter.emitExpression#0 Emitter.llvm#0
+  calls: Emitter.emitExpression Emitter.llvm IRFunction.currentBlock IRFunction.emit IRFunction.emitValue IRFunction.newBlock IRFunction.placeBlock declareResultTypes emit_result$.loadSlot loadOk nish_panic_index nish_str_concat resultLayoutOf
+  pointer emitter: size=456 writesThrough=true captured=false passedTo=declareResultTypes#0 resultLayoutOf#0 Emitter.emitExpression#0 loadOk#0 emit_result$.loadSlot#0 Emitter.emitExpression#0 Emitter.llvm#0
   pointer expr: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:3 declareResultTypes -> @declareResultTypes
@@ -641,7 +641,7 @@ function emitUnwrapOr(emitter: Emitter, expr: Node, receiver: i32): string -> @e
   callee +8:3 IRFunction.emit -> @IRFunction.emit
   callee +10:3 IRFunction.placeBlock -> @IRFunction.placeBlock
   local +11:9 value: string (const)
-  callee +11:17 loadSlot -> @loadSlot
+  callee +11:17 loadSlot -> @emit_result$.loadSlot
   local +12:9 okEdge: string (const)
   callee +12:18 IRFunction.currentBlock -> @IRFunction.currentBlock
   callee +13:3 IRFunction.emit -> @IRFunction.emit
@@ -674,9 +674,9 @@ function emitExpectPanic(emitter: Emitter, layout: ResultLayout, object: string,
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via isErrorObject
   escaping: message object
-  calls: Emitter.llvm Emitter.useRuntime IRFunction.emit IRFunction.emitValue TypeTable.enumStrings emitEnumStringOf emitPanicTail errorTagConstant isErrorObject loadSlot nish_str_concat
-  pointer emitter: size=456 writesThrough=false captured=false passedTo=isErrorObject#0 emitPanicTail#0 loadSlot#0 emitEnumStringOf#0 Emitter.llvm#0 errorTagConstant#0 Emitter.useRuntime#0
-  pointer layout: size=56 writesThrough=false captured=false passedTo=loadSlot#1
+  calls: Emitter.llvm Emitter.useRuntime IRFunction.emit IRFunction.emitValue TypeTable.enumStrings emitEnumStringOf emitPanicTail emit_result$.loadSlot errorTagConstant isErrorObject nish_str_concat
+  pointer emitter: size=456 writesThrough=false captured=false passedTo=isErrorObject#0 emitPanicTail#0 emit_result$.loadSlot#0 emitEnumStringOf#0 Emitter.llvm#0 errorTagConstant#0 Emitter.useRuntime#0
+  pointer layout: size=56 writesThrough=false captured=false passedTo=emit_result$.loadSlot#1
   stackSites=0 stackLocals=0
   local +0:9 type: i32 (const)
   local +1:9 text: boolean (const)
@@ -684,7 +684,7 @@ function emitExpectPanic(emitter: Emitter, layout: ResultLayout, object: string,
   callee +2:17 isErrorObject -> @isErrorObject
   callee +3:5 emitPanicTail -> @emitPanicTail
   local +6:9 error: string (const)
-  callee +6:17 loadSlot -> @loadSlot
+  callee +6:17 loadSlot -> @emit_result$.loadSlot
   local +8:7 words: string (let)
   local +10:11 value: string (const)
   callee +10:47 emitEnumStringOf -> @emitEnumStringOf
@@ -700,8 +700,8 @@ function emitExpect(emitter: Emitter, expr: Node, receiver: i32): string -> @emi
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via declareResultTypes
   escaping: receiver
-  calls: Emitter.emitExpression IRFunction.emit IRFunction.newBlock IRFunction.placeBlock declareResultTypes emitExpectPanic loadOk loadSlot nish_panic_index nish_str_concat resultLayoutOf
-  pointer emitter: size=456 writesThrough=true captured=false passedTo=declareResultTypes#0 resultLayoutOf#0 Emitter.emitExpression#0 loadOk#0 emitExpectPanic#0 Emitter.emitExpression#0 loadSlot#0
+  calls: Emitter.emitExpression IRFunction.emit IRFunction.newBlock IRFunction.placeBlock declareResultTypes emitExpectPanic emit_result$.loadSlot loadOk nish_panic_index nish_str_concat resultLayoutOf
+  pointer emitter: size=456 writesThrough=true captured=false passedTo=declareResultTypes#0 resultLayoutOf#0 Emitter.emitExpression#0 loadOk#0 emitExpectPanic#0 Emitter.emitExpression#0 emit_result$.loadSlot#0
   pointer expr: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:3 declareResultTypes -> @declareResultTypes
@@ -721,7 +721,7 @@ function emitExpect(emitter: Emitter, expr: Node, receiver: i32): string -> @emi
   callee +10:3 emitExpectPanic -> @emitExpectPanic
   callee +10:44 Emitter.emitExpression -> @Emitter.emitExpression
   callee +12:3 IRFunction.placeBlock -> @IRFunction.placeBlock
-  callee +16:10 loadSlot -> @loadSlot
+  callee +16:10 loadSlot -> @emit_result$.loadSlot
 function emitDiscriminantTest(emitter: Emitter, expr: Node, receiver: i32, positive: boolean): string -> @emitDiscriminantTest
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via declareResultTypes

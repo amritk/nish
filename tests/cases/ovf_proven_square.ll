@@ -63,50 +63,52 @@ land.end.1:
 land.rhs:
   %25 = load i32, i32* %j.addr, align 4
   %26 = sext i32 %25 to i64
-  %27 = bitcast i8* %16 to i1*
-  %28 = getelementptr inbounds i1, i1* %27, i64 %26
-  %29 = load i1, i1* %28, align 1, !alias.scope !4, !noalias !3, !tbaa !13
-  %30 = xor i1 %29, true
+  %27 = bitcast i8* %16 to i8*
+  %28 = getelementptr inbounds i8, i8* %27, i64 %26
+  %29 = load i8, i8* %28, align 1, !alias.scope !4, !noalias !3, !tbaa !13, !range !14
+  %30 = trunc i8 %29 to i1
+  %31 = xor i1 %30, true
   br label %land.end
 
 land.end:
-  %31 = phi i1 [ false, %land.end.1 ], [ %30, %land.rhs ]
-  br i1 %31, label %if.then, label %if.end
+  %32 = phi i1 [ false, %land.end.1 ], [ %31, %land.rhs ]
+  br i1 %32, label %if.then, label %if.end
 
 if.then:
-  %32 = load i32, i32* %j.addr, align 4
-  %33 = sext i32 %32 to i64
-  %34 = bitcast i8* %16 to i1*
-  %35 = getelementptr inbounds i1, i1* %34, i64 %33
-  store i1 true, i1* %35, align 1, !alias.scope !4, !noalias !3, !tbaa !13
-  %36 = load i32, i32* %marked.addr, align 4
-  %37 = load i32, i32* %j.addr, align 4
-  %38 = xor i32 %36, %37
-  store i32 %38, i32* %marked.addr, align 4
+  %33 = load i32, i32* %j.addr, align 4
+  %34 = sext i32 %33 to i64
+  %35 = bitcast i8* %16 to i8*
+  %36 = getelementptr inbounds i8, i8* %35, i64 %34
+  %37 = zext i1 true to i8
+  store i8 %37, i8* %36, align 1, !alias.scope !4, !noalias !3, !tbaa !13
+  %38 = load i32, i32* %marked.addr, align 4
+  %39 = load i32, i32* %j.addr, align 4
+  %40 = xor i32 %38, %39
+  store i32 %40, i32* %marked.addr, align 4
   br label %if.end
 
 if.end:
   br label %for.inc.1
 
 for.inc.1:
-  %39 = load i32, i32* %j.addr, align 4
-  %40 = load i32, i32* %i.addr, align 4
-  %41 = add nsw i32 %39, %40
-  store i32 %41, i32* %j.addr, align 4
+  %41 = load i32, i32* %j.addr, align 4
+  %42 = load i32, i32* %i.addr, align 4
+  %43 = add nsw i32 %41, %42
+  store i32 %43, i32* %j.addr, align 4
   br label %for.cond.1
 
 for.end.1:
   br label %for.inc
 
 for.inc:
-  %42 = load i32, i32* %i.addr, align 4
-  %43 = add nsw i32 %42, 1
-  store i32 %43, i32* %i.addr, align 4
+  %44 = load i32, i32* %i.addr, align 4
+  %45 = add nsw i32 %44, 1
+  store i32 %45, i32* %i.addr, align 4
   br label %for.cond
 
 for.end:
-  %44 = load i32, i32* %marked.addr, align 4
-  ret i32 %44
+  %46 = load i32, i32* %marked.addr, align 4
+  ret i32 %46
 
 ovf.fail:
   call void @nish_panic_overflow(i32 2)
@@ -116,12 +118,12 @@ ovf.fail:
 define noundef i32 @test() #0 {
 entry:
   %arr.hdr = alloca %struct.nish_array, align 8
-  %arr.data = alloca [1001 x i1], align 8
+  %arr.data = alloca [1001 x i8], align 8
   %0 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr, i64 0, i32 0
   store i64 1001, i64* %0, align 8, !alias.scope !3, !noalias !4, !tbaa !10
   %1 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr, i64 0, i32 1
-  store i64 1001, i64* %1, align 8, !alias.scope !3, !noalias !4, !tbaa !14
-  %2 = bitcast [1001 x i1]* %arr.data to i8*
+  store i64 1001, i64* %1, align 8, !alias.scope !3, !noalias !4, !tbaa !15
+  %2 = bitcast [1001 x i8]* %arr.data to i8*
   call void @llvm.memset.p0i8.i64(i8* align 8 %2, i8 0, i64 1001, i1 false), !alias.scope !4, !noalias !3
   %3 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr, i64 0, i32 2
   store i8* %2, i8** %3, align 8, !alias.scope !3, !noalias !4, !tbaa !11
@@ -133,7 +135,7 @@ attributes #0 = { nounwind "probe-stack"="inline-asm" }
 attributes #1 = { nounwind noreturn cold "probe-stack"="inline-asm" }
 attributes #2 = { nounwind willreturn readnone "probe-stack"="inline-asm" }
 
-!llvm.module.flags = !{!15, !16, !17, !18, !19}
+!llvm.module.flags = !{!16, !17, !18, !19, !20}
 !0 = !{!"nish array"}
 !1 = !{!"header", !0}
 !2 = !{!"elements", !0}
@@ -148,9 +150,10 @@ attributes #2 = { nounwind willreturn readnone "probe-stack"="inline-asm" }
 !11 = !{!9, !8, i64 16}
 !12 = !{!"element i1", !6, i64 0}
 !13 = !{!12, !12, i64 0}
-!14 = !{!9, !7, i64 8}
-!15 = !{i32 8, !"cf-protection-branch", i32 1}
-!16 = !{i32 8, !"cf-protection-return", i32 1}
-!17 = !{i32 8, !"branch-target-enforcement", i32 1}
-!18 = !{i32 8, !"sign-return-address", i32 1}
-!19 = !{i32 4, !"probe-stack", !"inline-asm"}
+!14 = !{i8 0, i8 2}
+!15 = !{!9, !7, i64 8}
+!16 = !{i32 8, !"cf-protection-branch", i32 1}
+!17 = !{i32 8, !"cf-protection-return", i32 1}
+!18 = !{i32 8, !"branch-target-enforcement", i32 1}
+!19 = !{i32 8, !"sign-return-address", i32 1}
+!20 = !{i32 4, !"probe-stack", !"inline-asm"}

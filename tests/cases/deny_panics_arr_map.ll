@@ -200,23 +200,24 @@ push.grow:
 push.store:
   %31 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %17, i64 0, i32 2
   %32 = load i8*, i8** %31, align 8, !alias.scope !3, !noalias !4, !tbaa !12
-  %33 = bitcast i8* %32 to i1*
-  %34 = getelementptr inbounds i1, i1* %33, i64 %27
-  store i1 %25, i1* %34, align 1, !alias.scope !4, !noalias !3, !tbaa !16
-  %35 = add i64 %27, 1
-  store i64 %35, i64* %26, align 8, !alias.scope !3, !noalias !4, !tbaa !10
-  %36 = trunc i64 %35 to i32
+  %33 = bitcast i8* %32 to i8*
+  %34 = getelementptr inbounds i8, i8* %33, i64 %27
+  %35 = zext i1 %25 to i8
+  store i8 %35, i8* %34, align 1, !alias.scope !4, !noalias !3, !tbaa !16
+  %36 = add i64 %27, 1
+  store i64 %36, i64* %26, align 8, !alias.scope !3, !noalias !4, !tbaa !10
+  %37 = trunc i64 %36 to i32
   br label %for.inc
 
 for.inc:
-  %37 = load i32, i32* %i.addr, align 4
-  %38 = add nsw i32 %37, 1
-  store i32 %38, i32* %i.addr, align 4
+  %38 = load i32, i32* %i.addr, align 4
+  %39 = add nsw i32 %38, 1
+  store i32 %39, i32* %i.addr, align 4
   br label %for.cond
 
 for.end:
-  %39 = load %struct.nish_array*, %struct.nish_array** %out.addr, align 8
-  ret %struct.nish_array* %39
+  %40 = load %struct.nish_array*, %struct.nish_array** %out.addr, align 8
+  ret %struct.nish_array* %40
 }
 
 define internal noundef nonnull align 8 dereferenceable(24) %struct.nish_array* @nish.filterIndexed$i32$fn.16.nish_main$arrow1(%struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture %xs) #0 {

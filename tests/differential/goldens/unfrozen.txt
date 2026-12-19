@@ -350,6 +350,14 @@ cases/fb_s2_fib added after R6: no rewriter to freeze it with
 cases/fb_s2_fib_edges added after R6: no rewriter to freeze it with
 cases/fb_s2_fib_overflow added after R6: no rewriter to freeze it with
 cases/fb_s3_ok_expected added after R6: no rewriter to freeze it with
+cases/fb_s4_counted_guard added after R6: no rewriter to freeze it with
+cases/fb_s4_counted_i64 added after R6: no rewriter to freeze it with
+cases/fb_s4_counted_kept added after R6: no rewriter to freeze it with
+cases/fb_s4_counted_ltstep added after R6: no rewriter to freeze it with
+cases/fb_s4_counted_negstart added after R6: no rewriter to freeze it with
+cases/fb_s4_counted_negstep added after R6: no rewriter to freeze it with
+cases/fb_s4_counted_panics added after R6: no rewriter to freeze it with
+cases/fb_s4_counted_resize added after R6: no rewriter to freeze it with
 cases/ffi_buffer_call_sites added after R6: no rewriter to freeze it with
 cases/ffi_buffer_count_proved added after R6: no rewriter to freeze it with
 cases/ffi_buffer_declared added after R6: no rewriter to freeze it with

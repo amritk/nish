@@ -26,7 +26,7 @@ entry:
   %arr.data = alloca [3 x i32], align 8
   %flags.addr = alloca %struct.nish_array*, align 8
   %arr.hdr.1 = alloca %struct.nish_array, align 8
-  %arr.data.1 = alloca [2 x i1], align 8
+  %arr.data.1 = alloca [2 x i8], align 8
   %arena.mark = call i64 @nish_arena_mark()
   %0 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr, i64 0, i32 0
   store i64 3, i64* %0, align 8, !alias.scope !3, !noalias !4, !tbaa !13
@@ -65,23 +65,26 @@ entry:
   store i64 2, i64* %23, align 8, !alias.scope !3, !noalias !4, !tbaa !13
   %24 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr.1, i64 0, i32 1
   store i64 2, i64* %24, align 8, !alias.scope !3, !noalias !4, !tbaa !14
-  %25 = bitcast [2 x i1]* %arr.data.1 to i8*
+  %25 = bitcast [2 x i8]* %arr.data.1 to i8*
   %26 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr.1, i64 0, i32 2
   store i8* %25, i8** %26, align 8, !alias.scope !3, !noalias !4, !tbaa !10
-  %27 = bitcast i8* %25 to i1*
-  %28 = getelementptr inbounds i1, i1* %27, i64 0
-  store i1 true, i1* %28, align 1, !alias.scope !4, !noalias !3, !tbaa !16
-  %29 = getelementptr inbounds i1, i1* %27, i64 1
-  store i1 false, i1* %29, align 1, !alias.scope !4, !noalias !3, !tbaa !16
+  %27 = bitcast i8* %25 to i8*
+  %28 = getelementptr inbounds i8, i8* %27, i64 0
+  %29 = zext i1 true to i8
+  store i8 %29, i8* %28, align 1, !alias.scope !4, !noalias !3, !tbaa !16
+  %30 = getelementptr inbounds i8, i8* %27, i64 1
+  %31 = zext i1 false to i8
+  store i8 %31, i8* %30, align 1, !alias.scope !4, !noalias !3, !tbaa !16
   store %struct.nish_array* %arr.hdr.1, %struct.nish_array** %flags.addr, align 8
-  %30 = load %struct.nish_array*, %struct.nish_array** %flags.addr, align 8
-  %31 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %30, i64 0, i32 2
-  %32 = load i8*, i8** %31, align 8, !alias.scope !3, !noalias !4, !tbaa !10
-  %33 = bitcast i8* %32 to i1*
-  %34 = getelementptr inbounds i1, i1* %33, i64 1
-  %35 = load i1, i1* %34, align 1, !alias.scope !4, !noalias !3, !tbaa !16
-  %36 = select i1 %35, i8* bitcast ({ i64, [5 x i8] }* @.str.0 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.1 to i8*)
-  call void @nish_print(i8* %36)
+  %32 = load %struct.nish_array*, %struct.nish_array** %flags.addr, align 8
+  %33 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %32, i64 0, i32 2
+  %34 = load i8*, i8** %33, align 8, !alias.scope !3, !noalias !4, !tbaa !10
+  %35 = bitcast i8* %34 to i8*
+  %36 = getelementptr inbounds i8, i8* %35, i64 1
+  %37 = load i8, i8* %36, align 1, !alias.scope !4, !noalias !3, !tbaa !16, !range !17
+  %38 = trunc i8 %37 to i1
+  %39 = select i1 %38, i8* bitcast ({ i64, [5 x i8] }* @.str.0 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.1 to i8*)
+  call void @nish_print(i8* %39)
   call void @nish_arena_release(i64 %arena.mark)
   ret i32 0
 }
@@ -97,7 +100,7 @@ attributes #0 = { nounwind willreturn readonly "probe-stack"="inline-asm" }
 attributes #1 = { nounwind willreturn "probe-stack"="inline-asm" }
 attributes #2 = { nounwind "probe-stack"="inline-asm" }
 
-!llvm.module.flags = !{!17, !18, !19, !20, !21}
+!llvm.module.flags = !{!18, !19, !20, !21, !22}
 !0 = !{!"nish array"}
 !1 = !{!"header", !0}
 !2 = !{!"elements", !0}
@@ -115,8 +118,9 @@ attributes #2 = { nounwind "probe-stack"="inline-asm" }
 !14 = !{!9, !7, i64 8}
 !15 = !{!"element i1", !6, i64 0}
 !16 = !{!15, !15, i64 0}
-!17 = !{i32 8, !"cf-protection-branch", i32 1}
-!18 = !{i32 8, !"cf-protection-return", i32 1}
-!19 = !{i32 8, !"branch-target-enforcement", i32 1}
-!20 = !{i32 8, !"sign-return-address", i32 1}
-!21 = !{i32 4, !"probe-stack", !"inline-asm"}
+!17 = !{i8 0, i8 2}
+!18 = !{i32 8, !"cf-protection-branch", i32 1}
+!19 = !{i32 8, !"cf-protection-return", i32 1}
+!20 = !{i32 8, !"branch-target-enforcement", i32 1}
+!21 = !{i32 8, !"sign-return-address", i32 1}
+!22 = !{i32 4, !"probe-stack", !"inline-asm"}
