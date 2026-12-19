@@ -6642,7 +6642,7 @@ export const main = (): i32 => {
 The message of an error contains:
 
 ```log
-` is refused: Nish's `Date` reads no time zone and parses no string; it is `Date.now()`, the wall clock in milliseconds, and under the compatibility dialect's `date` feature a UTC `Date` object, made by `new Date()`, `new Date(ms)` or `Date.UTC(...)` and read by `getTime`, `toISOString` and the `getUTC*` methods
+…` is refused: Nish's `Date` reads no time zone and parses no string; it is `Date.now()`, the wall clock in milliseconds, and under the compatibility dialect's `date` feature a UTC `Date` object, made by `new Date()`, `new Date(ms)` or `Date.UTC(...)` and read by `getTime`, `toISOString` and the `getUTC*` methods
 ```
 
 [`nl2401_date_object.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl2401_date_object.ts):
@@ -6656,7 +6656,7 @@ export const main = (): i32 => {
 ```
 
 ```log
-`new Date()` is refused: Nish's `Date` reads no time zone and parses no string; it is `Date.now()`, the wall clock in milliseconds, and under the compatibility dialect's `date` feature a UTC `Date` object
+`new Date()` is refused: Nish's `Date` reads no time zone and parses no string; it is `Date.now()`, the wall clock in milliseconds, and under the compatibility dialect's `date` feature a UTC `Date` object, made by `new Date()`, `new Date(ms)` or `Date.UTC(...)` and read by `getTime`, `toISOString` and the `getUTC*` methods
 ```
 
 ## NL2402
