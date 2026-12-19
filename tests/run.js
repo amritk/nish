@@ -63519,27 +63519,40 @@ if (!only || "playground".includes(only)) {
 
     // The cache name must move with every file a Run downloads: a page that
     // kept its name across a std/ change would run the old library from a
-    // returning visitor's cache. One std/ file, one byte, a copy of the build.
+    // returning visitor's cache. One file of each class the page downloads,
+    // one byte each, in a copy of the build, put back before the next.
     const versionOf = (out) =>
       spawnSync("node", [builder, "--version", "--out", out], { cwd: root, encoding: "utf8", env, timeout: 60000 })
     const before = versionOf(dist)
     const edited = path.join(dir, "edited")
     fs.cpSync(dist, edited, { recursive: true })
-    const stdFile = path.join(edited, "std", "base64.ts")
-    fs.appendFileSync(stdFile, "\n")
-    const after = versionOf(edited)
+    const firstIn = (sub) => {
+      const folder = path.join(edited, sub)
+      const file = fs.existsSync(folder) ? fs.readdirSync(folder).sort().find((entry) => fs.statSync(path.join(folder, entry)).isFile()) : undefined
+      return file === undefined ? path.join(folder, "missing") : path.join(folder, file)
+    }
+    const perturbed = ["nish.wasm", "manifest.json", "std/base64.ts", firstIn("runtime"), firstIn("lib")].map((file) => {
+      const full = path.isAbsolute(file) ? file : path.join(edited, file)
+      if (!fs.existsSync(full)) return { file: path.relative(edited, full), result: null }
+      const original = fs.readFileSync(full)
+      fs.appendFileSync(full, "\n")
+      const result = versionOf(edited)
+      fs.writeFileSync(full, original)
+      return { file: path.relative(edited, full), result }
+    })
     fs.rmSync(edited, { recursive: true, force: true })
     const bundled = fs.existsSync(path.join(dist, "build-worker.js"))
       ? fs.readFileSync(path.join(dist, "build-worker.js"), "utf8")
       : ""
     check(
-      `${name}: changing one dist/std file changes PLAYGROUND_VERSION`,
+      `${name}: changing one file of nish.wasm, the manifest, std/, runtime/ or lib/ changes PLAYGROUND_VERSION`,
       before.status === 0 &&
-        after.status === 0 &&
         /^[0-9a-f]{16}$/.test(before.stdout.trim()) &&
         bundled.includes(before.stdout.trim()) &&
-        before.stdout.trim() !== after.stdout.trim(),
-      `${shown(before)}\n${shown(after)}`
+        perturbed.every(
+          ({ result }) => result !== null && result.status === 0 && result.stdout.trim() !== before.stdout.trim()
+        ),
+      `${shown(before)}\n${perturbed.map(({ file, result }) => `${file}: ${result === null ? "missing" : shown(result)}`).join("\n")}`
     )
 
     // The sample: integers, i64, f64 under --number-mode, strings and
@@ -63674,6 +63687,59 @@ if (!only || "playground".includes(only)) {
         detail
       )
     }
+    // The WASI host's stdin contract: a reader that answers more bytes than
+    // the read has room for fails that read (EINVAL), so stdin.ts sees its
+    // input end and counts no line; a host that copied what fits would have
+    // printed the first 256 bytes as a line.
+    const contract = `
+      import { readFile } from "node:fs/promises"
+      import { join } from "node:path"
+      import { pathToFileURL } from "node:url"
+      const [dist, pipeline, bundle, source] = process.argv.slice(1)
+      const { createBuilder, runModule, PAGE_FLAGS } = await import(pathToFileURL(pipeline).href)
+      const toolchain = await import(pathToFileURL(bundle).href)
+      const asset = async (file) => {
+        try {
+          return new Uint8Array(await readFile(join(dist, file)))
+        } catch {
+          return null
+        }
+      }
+      const compiler = new Uint8Array(await readFile(join(dist, "nish.wasm")))
+      const build = await createBuilder({ compiler, toolchain, asset })
+      const built = await build({ files: { "main.ts": await readFile(source, "utf8") }, flags: PAGE_FLAGS })
+      const feed = (answers) => () => answers.shift() ?? new Uint8Array(0)
+      const kept = await runModule(built.wasm, { stdin: feed([new TextEncoder().encode("world\\n")]) })
+      const over = await runModule(built.wasm, { stdin: feed([new Uint8Array(257).fill(120)]) })
+      process.stdout.write(JSON.stringify({ kept, over }))
+    `
+    const contracted = spawnSync(
+      "node",
+      [
+        "--input-type=module",
+        "-e",
+        contract,
+        dist,
+        path.join(root, "playground", "pipeline.mjs"),
+        bundle,
+        path.join(root, "playground", "examples", "stdin.ts"),
+      ],
+      { cwd: root, encoding: "utf8", maxBuffer: 64 << 20, timeout: 300000 }
+    )
+    let contractRuns = null
+    try {
+      contractRuns = contracted.status === 0 ? JSON.parse(contracted.stdout) : null
+    } catch {
+      contractRuns = null
+    }
+    check(
+      `${name}: a stdin reader that answers more than the read's room fails the read, and one that keeps to it is read`,
+      contractRuns !== null &&
+        contractRuns.kept.stdout === "hello, world\n1 lines\n" &&
+        contractRuns.over.stdout === "0 lines\n",
+      `${shown(contracted)}`
+    )
+
     // The page in headless Chromium, served by `build.mjs --serve` with the
     // COOP and COEP headers a host must send: a Run that prints, a refused
     // program's mark and terminal line, a line fed to a program that reads
