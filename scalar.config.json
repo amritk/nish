@@ -1298,6 +1298,21 @@
                           ]
                         }
                       },
+                      "/json-constraints": {
+                        "type": "page",
+                        "title": "json-constraints",
+                        "filepath": "docs/reference/json-constraints.md",
+                        "head": {
+                          "title": "json-constraints · Nish",
+                          "meta": [{ "property": "og:title", "content": "json-constraints" }],
+                          "links": [
+                            {
+                              "rel": "canonical",
+                              "href": "https://nishlang.com/reference/library/json-constraints"
+                            }
+                          ]
+                        }
+                      },
                       "/json-equal": {
                         "type": "page",
                         "title": "json-equal",

@@ -1,0 +1,55 @@
+ints pass: 0 -1 0
+minimum: -27 5 1
+maximum: -27 6 2
+exclusiveMinimum: -27 5 3
+exclusiveMaximum u32: -27 5 4
+minimum i64: -27 5 1
+exclusiveMaximum i64: -27 5 4
+maximum u64: -27 5 2
+maximum u64 past 2^63, unsigned: -27 5 2
+multipleOf: -27 5 5
+first failure wins: -27 5 2
+floats pass: 0 -1 0
+f64 minimum: -27 5 1
+f64 maximum: -27 5 2
+f64 exclusiveMinimum: -27 5 3
+f64 exclusiveMaximum: -27 5 4
+f64 multipleOf: -27 5 5
+JsonNumber pass: 0 -1 0
+JsonNumber maximum, exact: -27 5 2
+JsonNumber minimum: -27 5 1
+JsonNumber multipleOf, exact: -27 5 5
+strings pass: 0 -1 0
+minLength: -27 8 6
+maxLength counts code points: -27 8 7
+pattern: -27 8 8
+format: -27 8 9
+enum: -27 8 10
+const: -27 8 11
+maxLength on a | null field: -27 8 7
+integer enum pass: 0 -1 0
+integer enum: -27 9 10
+integer const: -27 11 11
+lists pass: 0 -1 0
+minItems: -27 8 12
+maxItems: -27 8 13
+uniqueItems strings: -27 8 14
+uniqueItems i32: -27 8 14
+uniqueItems boolean: -27 9 14
+uniqueItems u64: -27 7 14
+minProperties: -27 9 15
+maxProperties: -27 9 16
+null skips the checks: 0 -1 0
+at the integer bounds: 0 -1 0 / 0 -1 0
+at the f64 bounds: 0 -1 0 / 0 -1 0
+at the length bounds: 0 -1 0 / 0 -1 0
+minLength, empty string: -27 8 6
+maxLength, four astral code points pass: 0 -1 0
+maxLength, five astral code points: -27 8 7
+uniqueItems, one element: 0 -1 0
+maxItems and uniqueItems both broken: -27 8 13
+wrong type is not a constraint failure: -20 5 0
+pattern in linear time: -27 5 8
+pattern in linear time, passing: 0 -1 0
+unconstrained: 0 -1 0
+

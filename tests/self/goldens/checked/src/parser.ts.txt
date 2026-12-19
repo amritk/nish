@@ -3249,7 +3249,7 @@ function Parser.parseObjectLiteral(this: Parser, start: i32): Node -> @Parser.pa
   sharedWrite: +0:9
   escaping: start
   calls: Parser.advance Parser.allowIn Parser.at Parser.computedNameFailed Parser.eat Parser.expect Parser.methodAfterComputedName Parser.node Parser.objectMethodAhead Parser.parseComputedName Parser.parseExpression Parser.parseMemberNameNode Parser.parseObjectMethod Parser.peek Parser.report Parser.skipBrokenProperty nish_array_grow nish_panic_index
-  pointer this: size=112 writesThrough=true captured=false passedTo=Parser.advance#0 Parser.node#0 Parser.allowIn#0 Parser.at#0 Parser.at#0 Parser.at#0 Parser.node#0 Parser.advance#0 Parser.parseExpression#0 Parser.eat#0 Parser.node#0 Parser.at#0 Parser.parseComputedName#0 Parser.computedNameFailed#0 Parser.skipBrokenProperty#0 Parser.objectMethodAhead#0 Parser.methodAfterComputedName#0 Parser.parseObjectMethod#0 Parser.skipBrokenProperty#0 Parser.eat#0 Parser.at#0 Parser.advance#0 Parser.at#0 Parser.at#0 Parser.peek#0 Parser.parseMemberNameNode#0 Parser.report#0 Parser.advance#0 Parser.expect#0 Parser.parseExpression#0 Parser.eat#0 Parser.parseExpression#0 Parser.node#0 Parser.eat#0 Parser.expect#0
+  pointer this: size=112 writesThrough=true captured=false passedTo=Parser.advance#0 Parser.node#0 Parser.allowIn#0 Parser.at#0 Parser.at#0 Parser.at#0 Parser.node#0 Parser.advance#0 Parser.parseExpression#0 Parser.eat#0 Parser.node#0 Parser.at#0 Parser.parseComputedName#0 Parser.computedNameFailed#0 Parser.skipBrokenProperty#0 Parser.objectMethodAhead#0 Parser.methodAfterComputedName#0 Parser.parseObjectMethod#0 Parser.skipBrokenProperty#0 Parser.eat#0 Parser.at#0 Parser.advance#0 Parser.at#0 Parser.at#0 Parser.peek#0 Parser.parseMemberNameNode#0 Parser.at#0 Parser.peek#0 Parser.advance#0 Parser.report#0 Parser.advance#0 Parser.expect#0 Parser.parseExpression#0 Parser.eat#0 Parser.parseExpression#0 Parser.node#0 Parser.eat#0 Parser.expect#0
   stackSites=0 stackLocals=0
   callee -9:5 Parser.advance -> @Parser.advance
   local -8:11 node: Node (const)
@@ -3286,16 +3286,19 @@ function Parser.parseObjectLiteral(this: Parser, start: i32): Node -> @Parser.pa
   callee +55:42 Parser.at -> @Parser.at
   callee +55:66 Parser.peek -> @Parser.peek
   callee +56:15 Parser.parseMemberNameNode -> @Parser.parseMemberNameNode
-  callee +58:9 Parser.report -> @Parser.report
-  callee +59:9 Parser.advance -> @Parser.advance
-  callee +63:9 Parser.expect -> @Parser.expect
-  callee +64:32 Parser.parseExpression -> @Parser.parseExpression
-  callee +65:18 Parser.eat -> @Parser.eat
-  callee +66:32 Parser.parseExpression -> @Parser.parseExpression
-  local +69:15 shorthand: Node (const)
-  callee +69:27 Parser.node -> @Parser.node
-  callee +78:12 Parser.eat -> @Parser.eat
-  callee +83:5 Parser.expect -> @Parser.expect
+  callee +57:18 Parser.at -> @Parser.at
+  callee +57:40 Parser.peek -> @Parser.peek
+  callee +61:9 Parser.advance -> @Parser.advance
+  callee +63:9 Parser.report -> @Parser.report
+  callee +64:9 Parser.advance -> @Parser.advance
+  callee +68:9 Parser.expect -> @Parser.expect
+  callee +69:32 Parser.parseExpression -> @Parser.parseExpression
+  callee +70:18 Parser.eat -> @Parser.eat
+  callee +71:32 Parser.parseExpression -> @Parser.parseExpression
+  local +74:15 shorthand: Node (const)
+  callee +74:27 Parser.node -> @Parser.node
+  callee +83:12 Parser.eat -> @Parser.eat
+  callee +88:5 Parser.expect -> @Parser.expect
 function Parser.objectMethodAhead(this: Parser): boolean -> @Parser.objectMethodAhead [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via Parser.peek

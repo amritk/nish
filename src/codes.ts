@@ -49,7 +49,7 @@ export const INTERNAL: string = "NL0003"
  * @public Number of rules that carry a code. Nothing in the compiler reads it;
  * `scripts/gen-diagnostic-codes.mjs --check` holds it to the tables' length.
  */
-export const RULE_COUNT: i32 = 1085
+export const RULE_COUNT: i32 = 1092
 
 /**
  * Fragment, code, fragment, code -- flat because the language has no tuple, and
@@ -93,6 +93,8 @@ const diagnosticRules = (): string[] => [
   "NL2505",
   ": the runtime moves what a root reaches between calls, so everything it reaches is a number, a `boolean`, an enum, a string, an array, a class or a discriminated union of classes — never a `Map`, a `Set`, an interface a class implements, a `Region`, a `Secret`, a `CPtr`, a handle class or a C struct layout",
   "NL2766",
+  "the bounds and `multipleOf` apply to a number, `minLength`, `maxLength`, `pattern` and `format` to a string, `enum` and `const` to a string or an integer, `minItems` and `maxItems` to an array, `uniqueItems` to an array of integers, strings or booleans, and `minProperties` and `maxProperties` to a `Map`",
+  "NL2895",
   "` go further than indexing: storage keeps its length, so a callee it is lent to only indexes the parameter, reads its `length`, loops over it, calls a method that reads it, or lends it on the same way — never passes it elsewhere, binds, returns or stores it, where it could be spelled `T[]` and resized",
   "NL2684",
   "`: only an arrow written in the body of a function that is not generic and not a method of a generic class carries what it captures; at module level, in a generic function or method, or as an `async` arrow, a function reference names a top-level function and carries no environment",
@@ -133,6 +135,8 @@ const diagnosticRules = (): string[] => [
   "NL2547",
   "` is a handle class, and its name may be written only as the type of a parameter that borrows one, of a field of a handle class that owns one, or of the result of a top-level function that opens one: a value of this type anywhere else could outlive the close",
   "NL2561",
+  "a bound is a number literal the field's type holds exactly, a length or a count a non-negative integer, `multipleOf` a positive number, `pattern` and `format` a string literal, `enum` an array literal, `const` one literal, and `uniqueItems` `true` or `false`",
+  "NL2896",
   "The arrow reads `this`: a data-parallel body may read the `const` locals and the parameters of the function it is written in, and `this` is neither; bind it, or what the body needs of it, to a `const` before the call (`const self = this`, `const k = this.k`)",
   "NL2502",
   "` cannot be used here: a handle may only be opened by `using`, returned by a function that opens it, moved into an owning field of a handle class, called, or lent to a parameter of its type, so that the close its owner emits is the last thing that names it",
@@ -163,6 +167,8 @@ const diagnosticRules = (): string[] => [
   "NL2470",
   "` cannot be a `Secret`: a field of a class or interface outlives the function that made the secret, which then can neither return nor wipe it; hold a `Secret` in a local, a parameter, or a `readonly` field of a class whose `wipe()` wipes it",
   "NL2430",
+  "a constraint is one of `minimum`, `maximum`, `exclusiveMinimum`, `exclusiveMaximum`, `multipleOf`, `minLength`, `maxLength`, `pattern`, `format`, `enum`, `const`, `minItems`, `maxItems`, `uniqueItems`, `minProperties` and `maxProperties`",
+  "NL2894",
   "`, a tagged union: `jsonDecode` decodes into the object it is given, and which variant a document holds is known only once its tag is read, so a union is decoded with `jsonDecodeUnion(d, prev)`, which answers the object it decoded into",
   "NL2719",
   "`, before the scope joins: natively the scope's tasks run when its block ends and under Node each runs where it is spawned, so the parent touches what they share only before the statement that holds the first `spawn` or after the join",
@@ -319,6 +325,8 @@ const diagnosticRules = (): string[] => [
   "NL2363",
   "` optional, and the field has no default: a missing optional key sets its field to its default, a literal initializer or the `[]`, `new Map()` or `new C()` its constructor assigns",
   "NL2498",
+  "a format is one of `date-time`, `date`, `time`, `duration`, `email`, `hostname`, `ipv4`, `ipv6`, `uuid`, `uri`, `uri-reference`, `iri`, `iri-reference`, `uri-template` and `regex`",
+  "NL2899",
   "An object literal with a spread needs a contextual class or interface type, whose layout the spread's fields are copied into: annotate the variable (`const p: P = { ...s, x: 1 }`)",
   "NL2709",
   " and cannot be held in a `let`: only a `const` is narrowed, because a `let` can be assigned; bind it with `const` and test it with `!== undefined`, or give it a default with `??`",
@@ -617,6 +625,8 @@ const diagnosticRules = (): string[] => [
   "NL2795",
   "` is generic or takes a function parameter, so it has a body for each instantiation and no one address for `declare function ",
   "NL2880",
+  "each value of `enum` and `const` is a literal of the field's own type, written as it decodes, so a decoded value can equal it",
+  "NL2900",
   ": a C type's size differs between the two data models, so regenerate the module with `nish c-import --target` for this build",
   "NL3062",
   "` is assigned again while the `Secret` it holds is neither wiped nor returned, and that secret would be lost unwiped: `wipe(",
@@ -1079,6 +1089,8 @@ const diagnosticRules = (): string[] => [
   "NL2135",
   "`parallelReduce` folds every block from its identity, and the identity of `",
   "NL2350",
+  "a pattern is compiled with the program, so it is one `regexCompile` accepts",
+  "NL2898",
   "attempt to compute with overflow in a constant: the result does not fit in ",
   "NL2175",
   "Empty array literal needs a type annotation, e.g. `const xs: number[] = []`",
@@ -1131,6 +1143,8 @@ const diagnosticRules = (): string[] => [
   "NL2625",
   "` values; compare each with `null` and then compare the narrowed values",
   "NL2108",
+  "no value passes both, so every decoding that reads the field would fail",
+  "NL2897",
   "` cannot have a default: a call that passes nothing for it passes `[]`",
   "NL2600",
   "` is not supported: a promise is never a value — `await` the call to `",

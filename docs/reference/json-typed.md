@@ -6,6 +6,7 @@ Decode a JSON object into a class, and encode a class back, with code the compil
 
 ```ts
 import {
+  JSON_DECODE_CONSTRAINT,
   JSON_DECODE_DUPLICATE,
   JSON_DECODE_MAP_LIMIT,
   JSON_DECODE_MISSING,
@@ -19,6 +20,22 @@ import {
   JSON_DECODE_TAG,
   JSON_DECODE_TYPE,
   JSON_DECODE_UNKNOWN,
+  JSON_KEYWORD_CONST,
+  JSON_KEYWORD_ENUM,
+  JSON_KEYWORD_EXCLUSIVE_MAXIMUM,
+  JSON_KEYWORD_EXCLUSIVE_MINIMUM,
+  JSON_KEYWORD_FORMAT,
+  JSON_KEYWORD_MAXIMUM,
+  JSON_KEYWORD_MAX_ITEMS,
+  JSON_KEYWORD_MAX_LENGTH,
+  JSON_KEYWORD_MAX_PROPERTIES,
+  JSON_KEYWORD_MINIMUM,
+  JSON_KEYWORD_MIN_ITEMS,
+  JSON_KEYWORD_MIN_LENGTH,
+  JSON_KEYWORD_MIN_PROPERTIES,
+  JSON_KEYWORD_MULTIPLE_OF,
+  JSON_KEYWORD_PATTERN,
+  JSON_KEYWORD_UNIQUE_ITEMS,
   JSON_REF_MAX_HOPS,
   JsonDecoder,
   JsonNumber,
@@ -407,7 +424,7 @@ is not a field: it has no slot, the class's layout is what it would be
 without it, and the program cannot read it. It is the one `static` member a
 class may declare. A class without it is decoded exactly as before. Its
 options are checked where the class is declared, whether or not any call
-decodes the class. There are five, each a literal and none a default
+decodes the class. There are nine, each a literal and none a default
 other than being absent:
 
 - `rename`, an object mapping a field to its key on the wire, a string
@@ -446,6 +463,9 @@ other than being absent:
   declare is, stepped over or `JSON_DECODE_UNKNOWN`, whatever the
   decoder's `ignoreUnknown` says. It is the class's alone: a nested class
   follows its own. Without it the decoder decides.
+- `constraints`, an object mapping a field to an object of JSON Schema
+  validation keywords, described below. Without it a field is checked
+  for its type alone, by exactly the code a class without it has.
 
 </scalar-detail>
 
@@ -459,7 +479,7 @@ NL2493  options, `rename`, a key or an `optional` entry not written as
         object, a string for `optional`'s array); `presence` or one of
         its entries not an object literal of string literals
 NL2494  an option other than `rename`, `optional`, `presence`, `tag`,
-        `unwrap`, `ref`, `rest` and `unknown`
+        `unwrap`, `ref`, `rest`, `unknown` and `constraints`
 NL2495  a name that is not one of the class's fields; `presence` naming
         a field or a presence field the class does not declare
 NL2496  a rename to a value that is not a string
@@ -492,6 +512,13 @@ NL2884  an optional field's `new C()` default whose class takes
         constructor arguments or does more than assign defaults
 NL2885  an `unknown` that is not `"ignore"` or `"error"`, or given with
         `rest`
+NL2894  a `constraints` keyword that is not one this option checks
+NL2895  a keyword on a field whose type it does not apply to
+NL2896  a keyword's value that is not a literal it can check
+NL2897  a lower bound above its upper bound
+NL2898  a `pattern` that `regexCompile` refuses
+NL2899  a `format` that `jsonFormatId` does not know
+NL2900  an `enum` or `const` value that is not of the field's type
 ```
 
 A spread in the literal is refused (NL2711), a computed key as it is
@@ -643,6 +670,27 @@ map value below it whose tag named another variant already holds the new
 variant when the failure comes, decoded up to it, as any failed `jsonDecode`
 leaves what it read: check `d.failed` before using the object.
 
+<scalar-detail title="Constraints">
+
+`constraints: { age: { minimum: 0, maximum: 150 } }`
+checks a field's value straight after it is read, with JSON Schema's
+keywords: `minimum`, `maximum`, `exclusiveMinimum`, `exclusiveMaximum` and
+`multipleOf` on an integer, `f64` or `JsonNumber`; `minLength`,
+`maxLength`, `pattern` and `format` on a string; `enum` and `const` on a
+string or an integer; `minItems`, `maxItems` and `uniqueItems` on an
+array; `minProperties` and `maxProperties` on a map. A value that fails one
+is `JSON_DECODE_CONSTRAINT`, and `failedKeyword` names the keyword with
+its `JSON_KEYWORD_*` constant. An integer bound is an `icmp`; an `f64`
+bound fails unless the ordered test passes, so `NaN` fails every one; a
+`JsonNumber` and `multipleOf` on a fraction are compared exactly on the
+number's text. A length counts code points. A pattern is compiled on
+each check and tested in time linear in the string. The checks are
+`nish/json-constraints`'s, linked only into a program with a class that
+declares `constraints`.
+A `null` in a `| null` field is not checked. Encoding checks nothing.
+
+</scalar-detail>
+
 <scalar-detail title="Errors are sticky codes">
 
 **Errors are sticky codes**, as the tokenizer's and the writer's are. The
@@ -666,6 +714,8 @@ JSON_DECODE_MISSING       -24   a field the object lacks        the object's `}`
 JSON_DECODE_MAP_LIMIT     -25   more than maxMapKeys map keys   the first key past it
 JSON_DECODE_TAG           -26   a union's tag missing, not a    the tag's value, or
                                 string, or no variant's         the object's `{`
+JSON_DECODE_CONSTRAINT    -27   a value one of its field's      the value: an array's
+                                `constraints` refuses           `[`, a map's `{`
 JSON_TOK_ERR_*        -1 to -13 text that is not JSON, or past  the tokenizer's
                                 a JsonLimits limit
 ```
@@ -1312,8 +1362,10 @@ Reads a value's ref: the field a class's `ref: true` option
 ### JsonDecoder
 
 One decoding: a tokenizer over the input and the sticky error. Make one per
-connection and `reset` it per request; nothing it does allocates but the
-strings it decodes, the arrays it grows and the objects it makes.
+connection and `reset` it per request. Besides what it decodes, a
+`pattern`, `uniqueItems` or `multipleOf` constraint allocates in
+`nish/json-constraints`: the regex and its match, the sorted copy, the
+number's text.
 
 ```ts
 class JsonDecoder
@@ -1324,6 +1376,7 @@ class JsonDecoder
 | `new JsonDecoder(src: u8[], off: i32, len: i32, limits: JsonLimits)` | A decoder over `src[off, off + len)`, with no error and no map key taken. |
 | `errorAt: i32` | The byte offset in the input of the token the error was found at; `-1` until one. |
 | `failed: i32` | `JSON_DECODE_OK`, or the first `JSON_DECODE_*` or `JSON_TOK_ERR_*` code. |
+| `failedKeyword: i32` | The `JSON_KEYWORD_*` constant of the `constraints` keyword a value broke; it means something only while `failed` is `JSON_DECODE_CONSTRAINT`, and `reset` leaves it. |
 | `ignoreUnknown: boolean` | Step over a key that names no field instead of failing with `JSON_DECODE_UNKNOWN`. |
 | `mapKeys: i32` | The keys the maps of this decoding have taken so far; `reset` clears it. |
 | `maxMapKeys: i32` | The most keys every `Map` field of one decoding may take together, 4,096 unless set; past it, `JSON_DECODE_MAP_LIMIT`. At `0` or below, no map may take a key, so a map's only accepted value is `{}`. |
@@ -1444,6 +1497,16 @@ The most refs `jsonResolveRef` follows from one value before it answers `JSON_DE
 ## Constants
 
 <scalar-grid cols="2">
+
+<scalar-card title="-27" icon="phosphor/regular/hash">
+
+`JSON_DECODE_CONSTRAINT: i32`
+
+A value that breaks one of its field's `constraints`: `failedKeyword` is
+the keyword's `JSON_KEYWORD_*` constant, and `errorAt` is the value's first
+byte, an array's `[` or a map's `{`.
+
+</scalar-card>
 
 <scalar-card title="-23" icon="phosphor/regular/hash">
 
@@ -1566,6 +1629,134 @@ an enum. `errorAt` is the value.
 `JSON_DECODE_UNKNOWN: i32`
 
 A key that names no field of the class, while `ignoreUnknown` is off; `errorAt` is the key.
+
+</scalar-card>
+
+<scalar-card title="11" icon="phosphor/regular/hash">
+
+`JSON_KEYWORD_CONST: i32`
+
+`failedKeyword` for `const`.
+
+</scalar-card>
+
+<scalar-card title="10" icon="phosphor/regular/hash">
+
+`JSON_KEYWORD_ENUM: i32`
+
+`failedKeyword` for `enum`.
+
+</scalar-card>
+
+<scalar-card title="4" icon="phosphor/regular/hash">
+
+`JSON_KEYWORD_EXCLUSIVE_MAXIMUM: i32`
+
+`failedKeyword` for `exclusiveMaximum`.
+
+</scalar-card>
+
+<scalar-card title="3" icon="phosphor/regular/hash">
+
+`JSON_KEYWORD_EXCLUSIVE_MINIMUM: i32`
+
+`failedKeyword` for `exclusiveMinimum`.
+
+</scalar-card>
+
+<scalar-card title="9" icon="phosphor/regular/hash">
+
+`JSON_KEYWORD_FORMAT: i32`
+
+`failedKeyword` for `format`.
+
+</scalar-card>
+
+<scalar-card title="2" icon="phosphor/regular/hash">
+
+`JSON_KEYWORD_MAXIMUM: i32`
+
+`failedKeyword` for `maximum`.
+
+</scalar-card>
+
+<scalar-card title="13" icon="phosphor/regular/hash">
+
+`JSON_KEYWORD_MAX_ITEMS: i32`
+
+`failedKeyword` for `maxItems`.
+
+</scalar-card>
+
+<scalar-card title="7" icon="phosphor/regular/hash">
+
+`JSON_KEYWORD_MAX_LENGTH: i32`
+
+`failedKeyword` for `maxLength`.
+
+</scalar-card>
+
+<scalar-card title="16" icon="phosphor/regular/hash">
+
+`JSON_KEYWORD_MAX_PROPERTIES: i32`
+
+`failedKeyword` for `maxProperties`.
+
+</scalar-card>
+
+<scalar-card title="1" icon="phosphor/regular/hash">
+
+`JSON_KEYWORD_MINIMUM: i32`
+
+`failedKeyword` for `minimum`.
+
+</scalar-card>
+
+<scalar-card title="12" icon="phosphor/regular/hash">
+
+`JSON_KEYWORD_MIN_ITEMS: i32`
+
+`failedKeyword` for `minItems`.
+
+</scalar-card>
+
+<scalar-card title="6" icon="phosphor/regular/hash">
+
+`JSON_KEYWORD_MIN_LENGTH: i32`
+
+`failedKeyword` for `minLength`.
+
+</scalar-card>
+
+<scalar-card title="15" icon="phosphor/regular/hash">
+
+`JSON_KEYWORD_MIN_PROPERTIES: i32`
+
+`failedKeyword` for `minProperties`.
+
+</scalar-card>
+
+<scalar-card title="5" icon="phosphor/regular/hash">
+
+`JSON_KEYWORD_MULTIPLE_OF: i32`
+
+`failedKeyword` for `multipleOf`.
+
+</scalar-card>
+
+<scalar-card title="8" icon="phosphor/regular/hash">
+
+`JSON_KEYWORD_PATTERN: i32`
+
+`failedKeyword` for `pattern`.
+
+</scalar-card>
+
+<scalar-card title="14" icon="phosphor/regular/hash">
+
+`JSON_KEYWORD_UNIQUE_ITEMS: i32`
+
+`failedKeyword` for `uniqueItems`.
 
 </scalar-card>
 

@@ -2,7 +2,7 @@
 
 # NL2xxx\: the type checker
 
-The 885 codes of band 2. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
+The 892 codes of band 2. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
 
 ## NL2001
 
@@ -8933,7 +8933,7 @@ export const main = (): i32 => {
 ```
 
 ```log
-`User.json` has no option `renames`: typed JSON's options are `rename` and `optional`, and `presence`, `tag`, `unwrap`, `ref`, `rest` and `unknown`
+`User.json` has no option `renames`: typed JSON's options are `rename` and `optional`, and `presence`, `tag`, `unwrap`, `ref`, `rest`, `unknown` and `constraints`
 ```
 
 ## NL2495
@@ -16701,4 +16701,60 @@ The message of an error contains:
 
 ```log
 `, which an arrow that captures values is stored as: a task is handed its argument
+```
+
+## NL2894
+
+The message of an error contains:
+
+```log
+…a constraint is one of `minimum`, `maximum`, `exclusiveMinimum`, `exclusiveMaximum`, `multipleOf`, `minLength`, `maxLength`, `pattern`, `format`, `enum`, `const`, `minItems`, `maxItems`, `uniqueItems`, `minProperties` and `maxProperties`
+```
+
+## NL2895
+
+The message of an error contains:
+
+```log
+…the bounds and `multipleOf` apply to a number, `minLength`, `maxLength`, `pattern` and `format` to a string, `enum` and `const` to a string or an integer, `minItems` and `maxItems` to an array, `uniqueItems` to an array of integers, strings or booleans, and `minProperties` and `maxProperties` to a `Map`
+```
+
+## NL2896
+
+The message of an error contains:
+
+```log
+…a bound is a number literal the field's type holds exactly, a length or a count a non-negative integer, `multipleOf` a positive number, `pattern` and `format` a string literal, `enum` an array literal, `const` one literal, and `uniqueItems` `true` or `false`
+```
+
+## NL2897
+
+The message of an error contains:
+
+```log
+…no value passes both, so every decoding that reads the field would fail
+```
+
+## NL2898
+
+The message of an error contains:
+
+```log
+…a pattern is compiled with the program, so it is one `regexCompile` accepts
+```
+
+## NL2899
+
+The message of an error contains:
+
+```log
+…a format is one of `date-time`, `date`, `time`, `duration`, `email`, `hostname`, `ipv4`, `ipv6`, `uuid`, `uri`, `uri-reference`, `iri`, `iri-reference`, `uri-template` and `regex`
+```
+
+## NL2900
+
+The message of an error contains:
+
+```log
+…each value of `enum` and `const` is a literal of the field's own type, written as it decodes, so a decoded value can equal it
 ```

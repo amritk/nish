@@ -1151,6 +1151,38 @@ export class SpreadCopy {
   }
 }
 
+/**
+ * WP61 S1: one keyword of a field's `constraints` in its class's `json`
+ * options, checked by the decoder right after the field's value is read.
+ */
+export class JsonConstraint {
+  /**
+   * A bound as decimal text (an integer field), the exact `f64`'s decimal
+   * text, or JSON number text (a `JsonNumber` field and `multipleOf` on an
+   * `f64`); the pattern for `pattern`; empty otherwise.
+   */
+  text: string
+  /** `enum` and `const`'s values: string contents, or integer decimal text. */
+  values: string[]
+  /** The keyword, as `JSON_KEYWORD_*` in `std/json-typed.ts` numbers it. */
+  keyword: i32
+  /** `format`'s id from `jsonFormatId`; the count for a length, item or property bound. */
+  value: i32
+  /**
+   * The `nish/json-constraints` function the decoder calls to check it, bound
+   * in the class's module; `null` for a check the decoder writes inline.
+   */
+  check: FunctionSig | null
+
+  constructor(keyword: i32, text: string, value: i32) {
+    this.keyword = keyword
+    this.text = text
+    this.values = []
+    this.value = value
+    this.check = null
+  }
+}
+
 /** A field of a class or interface, with its computed layout slot. */
 export class FieldInfo {
   name: string
@@ -1220,6 +1252,8 @@ export class FieldInfo {
    * address of that member inside the object (`emitPropertyAccess`).
    */
   nested: StructInfo | null
+  /** WP61 S1: the field's `constraints`, in the order the decoder checks them. */
+  jsonConstraints: JsonConstraint[]
   /**
    * WP48: the field is a link, typed exactly `R` or `R | null` for a compact
    * `R`, stored as a 32-bit offset into the reserved range: an LLVM `i32`
@@ -1294,6 +1328,7 @@ export class FieldInfo {
     this.jsonPresence = null
     this.jsonOffWire = false
     this.jsonRef = false
+    this.jsonConstraints = []
   }
 
   /** Whether the array this field holds lives inside the object (`inlineCapacity`). */
@@ -1454,6 +1489,12 @@ export class StructInfo {
    */
   jsonRestNode: Node | null
   /**
+   * WP61 S1. The value of the `constraints` option, read by `checkJsonRests`
+   * once imports are bound, when a `JsonNumber` or `Map` field's type
+   * resolves; `null` for a class with no `constraints`.
+   */
+  jsonConstraintsNode: Node | null
+  /**
    * WP53 §4a, WP89 S5a. A class that owns a native object is a handle class:
    * it declares a `CPtr` field or a `[Symbol.dispose]`, its owned fields are
    * the C resources it holds, its dispose closes each, and `src/handles.ts`
@@ -1526,6 +1567,7 @@ export class StructInfo {
     this.jsonUnwrap = ""
     this.jsonRest = ""
     this.jsonRestNode = null
+    this.jsonConstraintsNode = null
     this.jsonNumber = false
     this.jsonRaw = false
     this.atomic = false

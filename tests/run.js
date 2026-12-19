@@ -15235,7 +15235,7 @@ if (dealtHere("bench") && (!only || "instruction-coverage".includes(only))) {
   // .windows.ts twins, built only for the Windows triple no counted run targets;
   // nish/net/dns-host, which reads this machine's resolver files for nish/net/dns)
   // raises it with its line.
-  const EXEMPT_LINES = 71
+  const EXEMPT_LINES = 69
   /**
    * The std/ files the compiler loads for `entry` built with `args` (the flags
    * `bench/run.mjs --entries` says its counted run takes), from the `module` of
@@ -27172,6 +27172,7 @@ int main(void) {
             .map((file) => [file, fs.readFileSync(path.join(referenceDir, file), "utf8")])
           const run = spawnSync("node", ["web/compile.mjs", compilerWasm, `examples/${name}.ts`, "--target", target], {
             cwd: root,
+            maxBuffer: 64 * 1024 * 1024,
           })
           // One module prints bare; several print each under a `; ---- out/<file> ----` line.
           const parts = String(run.stdout).split(/^; ---- out\/(.*) ----\n/m)
