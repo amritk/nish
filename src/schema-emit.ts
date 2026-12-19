@@ -1301,7 +1301,6 @@ export class SchemaGen {
         if (!this.checkKeywords(target, at, false) || !this.checkAnnotations(target, at)) {
           return -1
         }
-        this.refPointer = at
         return target
       }
       if (doc.kind(ref) !== JSON_VALUE_STRING) {
@@ -2169,32 +2168,8 @@ export class SchemaGen {
     const cls = new SchemaClass()
     cls.name = given.length > 0 ? given : defaultName
     cls.pointer = pointer
-    if (cls.name.length === 0) {
-      this.refuse(
-        pointer,
-        `a schema a \`$ref\` names here needs a class name; --name #${pointer}=<Name> names it`
-      )
+    if (!this.claimName(cls.name, pointer)) {
       return null
-    }
-    if (this.classes.length >= SCHEMA_MAX_CLASSES) {
-      this.refuse(pointer, `more than ${SCHEMA_MAX_CLASSES} classes; nish schema stops there`)
-      return null
-    }
-    if (listHas(TAKEN_CLASS_NAMES(), cls.name)) {
-      this.refuse(
-        pointer,
-        `class \`${cls.name}\` is a name a decoding program already has; ${pointer.length === 0 ? "--root <Name>" : `--name #${pointer}=<Name>`} settles it`
-      )
-      return null
-    }
-    for (let i = 0; i < this.classes.length; i++) {
-      if (this.classes[i].name === cls.name) {
-        this.refuse(
-          pointer,
-          `class \`${cls.name}\` is also #${this.classes[i].pointer}'s; --name ${`#${pointer}`}=<Name> settles it`
-        )
-        return null
-      }
     }
     const notes = this.annotations(notesFrom)
     cls.comments = notes.comments
