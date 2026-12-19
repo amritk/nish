@@ -465,8 +465,7 @@ with `getTime`, `valueOf`, `toISOString` and the `getUTC*` methods:
 }
 ```
 
-<!-- allow-panics: calls `std/date.ts` code that keeps panic sites no proof removes yet -->
-<!-- nish:ok --allow-panics -->
+<!-- nish:ok -->
 ```ts main.ts
 export const main = (): void => {
   const leap = new Date(Date.UTC(2024, 1, 29, 12, 34, 56))
@@ -477,11 +476,11 @@ export const main = (): void => {
 
 That prints `2024-02-29T12:34:56.000Z` and `2024 1 4`, as Node does: the month
 counts from 0, and `Date.UTC` carries an out-of-range field into the next one.
-`toISOString` on an invalid time (`new Date(NaN)`) panics with
-`RangeError: Invalid time value`, where Node throws, so a program that calls it
-builds with `--allow-panics`.
+`toISOString` on an invalid time (`new Date(NaN)`) answers `Invalid Date`,
+where Node throws `RangeError: Invalid time value`: check
+`isNaN(d.getTime())` first when the two must differ.
 
-Everything that needs a time zone or a parser stays refused (`NL2597`), with or
+Everything that needs a time zone or a parser stays refused (`NL2401`), with or
 without the feature: the local-time methods (`getHours`, `toString`,
 `toLocaleDateString`, ...), `new Date(year, month, ...)` (which reads its fields
 as local time), `new Date(string)` and `Date.parse`. Use the `getUTC*` method or

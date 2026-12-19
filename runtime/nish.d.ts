@@ -3018,7 +3018,7 @@ declare function setTerminalRestore(bytes: string): i32;
  * strict dialect `Date.now()` is its one member, and `new Date()`, `Date()`,
  * `Date.parse`, `Date.UTC`, any other member, and `Date` or `Date.now` used as
  * a value are each refused: "`new Date()` is refused: Nish's `Date` reads no
- * time zone and parses no string; ..." (NL2597). The compatibility dialect's
+ * time zone and parses no string; ..." (NL2401). The compatibility dialect's
  * `date` feature adds a UTC `Date` object (`std/date.ts`): `new Date()`,
  * `new Date(ms)`, `Date.UTC(...)`, and its `getTime`, `toISOString` and
  * `getUTC*` reads. The local-time members, `new Date(string)`,

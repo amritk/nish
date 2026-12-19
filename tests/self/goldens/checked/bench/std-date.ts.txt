@@ -178,8 +178,8 @@ function Date.getUTCMilliseconds(this: Date): f64 -> @nish.Date.getUTCMillisecon
   local +0:11 inDay: f64 (const)
   callee +0:24 dateTimeInDay -> @nish.dateTimeInDay
 function Date.toISOString(this: Date): string -> @nish.Date.toISOString [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
-  calls: nish.dateCivilFromDays nish.dateFinite nish.datePadded nish.dateTimeInDay nish_floor nish_panic nish_str_concat
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: nish.dateCivilFromDays nish.dateFinite nish.datePadded nish.dateTimeInDay nish_floor nish_str_concat
   pointer this: size=8 writesThrough=false captured=false
   stackSites=1 stackLocals=1
   local +0:11 time: f64 (const)
@@ -207,7 +207,7 @@ import Date from "nish/date" -> struct Date
 import dateUTC from "nish/date" -> function @nish.dateUTC
 const VALUES: i32 = 256
 function walk(n: i32): f64 -> @walk
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=false
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=false
   calls: nish.Date.constructor nish.Date.getUTCDate nish.Date.getUTCDay nish.Date.getUTCFullYear nish.Date.getUTCHours nish.Date.getUTCMilliseconds nish.Date.getUTCMinutes nish.Date.getUTCMonth nish.Date.getUTCSeconds nish.Date.toISOString nish.dateUTC nish_arena_mark nish_arena_release
   stackSites=1 stackLocals=1
   local +0:7 sum: f64 (let)
@@ -230,7 +230,7 @@ function walk(n: i32): f64 -> @walk
   callee +17:72 Date.getUTCMilliseconds -> @nish.Date.getUTCMilliseconds
   callee +18:20 Date.toISOString -> @nish.Date.toISOString
 function main(): i32 -> @nish_main [exported entry]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish_print
   calls: nish_print nish_str_from_f64 walk
   stackSites=0 stackLocals=0

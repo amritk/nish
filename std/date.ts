@@ -317,16 +317,17 @@ export class Date {
   /**
    * The date as ISO 8601 text in UTC, `2024-02-29T13:05:00.000Z`, as
    * JavaScript writes it: a year outside 0 to 9999 is six digits after a
-   * sign, `+010000` or `-000001`. JavaScript throws a `RangeError` for an
-   * invalid date; this exits the program with that message, so a program
-   * checks `isNaN(d.getTime())` first.
+   * sign, `+010000` or `-000001`. JavaScript throws `RangeError: Invalid
+   * time value` for an invalid date; this answers `Invalid Date`, the text
+   * JavaScript's `String(d)` gives it, so a program that must tell the two
+   * apart checks `isNaN(d.getTime())` first.
    *
-   * @returns the ISO 8601 text
+   * @returns the ISO 8601 text, or `Invalid Date`
    */
   toISOString(): string {
     const time: f64 = this.timeValue
     if (!dateFinite(time)) {
-      panic("RangeError: Invalid time value")
+      return "Invalid Date"
     }
     const out: f64[] = [0, 0, 0]
     dateCivilFromDays(Math.floor(time / DATE_MS_PER_DAY), out)

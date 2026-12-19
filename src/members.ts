@@ -281,7 +281,7 @@ const checkEnumMember = (ctx: CheckContext, expr: Node, info: EnumInfo): i32 => 
   return info.type
 }
 
-/** How NL2597 names a `new Date(...)` the `date` feature does not take. */
+/** How NL2401 names a `new Date(...)` the `date` feature does not take. */
 const dateNewForm = (args: Node): string =>
   args.children.length > 1 ? "new Date(year, month, ...)" : "new Date(string)"
 

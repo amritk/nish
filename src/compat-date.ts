@@ -8,7 +8,7 @@
 // `dateUTC` under the dotted local `Date.UTC` into one that calls it, as
 // `importMath` imports `Math.atan2`. A module that declares or imports its own
 // `Date` keeps it, and strict mode, or `--compat` without `date`, keeps the
-// NL2597 refusal, with a note that names the feature where it would accept the
+// NL2401 refusal, with a note that names the feature where it would accept the
 // form.
 //
 // `new Date()` reads the clock: the class's one constructor takes a time
@@ -18,7 +18,7 @@
 //
 // What JavaScript reads in the local time zone (`getHours`, `toString`,
 // `new Date(year, month)`) and what parses a string (`Date.parse`,
-// `new Date("2024-02-29")`) is refused by NL2597 (`dateRefusal`), so a
+// `new Date("2024-02-29")`) is refused by NL2401 (`dateRefusal`), so a
 // program that compiles prints what Node prints with `TZ` set to anything.
 
 import { Node, NodeKind } from "./nodes"

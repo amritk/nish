@@ -2,7 +2,8 @@
 // value reads back its UTC fields and its ISO string as Node's `Date` does,
 // across a leap day, before the epoch and past year 9999; `Date.UTC` takes
 // JavaScript's defaults and carries an out-of-range field into the next one;
-// an invalid time reads `NaN`; `new Date()` reads the wall clock.
+// an invalid time reads `NaN` and writes `Invalid Date` where Node throws;
+// `new Date()` reads the wall clock.
 const fields = (d: Date): string =>
   `${d.getUTCFullYear()}-${d.getUTCMonth()}-${d.getUTCDate()} ` +
   `${d.getUTCHours()}:${d.getUTCMinutes()}:${d.getUTCSeconds()}.${d.getUTCMilliseconds()} day ${d.getUTCDay()}`;
@@ -22,6 +23,7 @@ export const main = (): void => {
   const invalid = new Date(8.64e15 + 1);
   console.log(invalid.getTime());
   console.log(invalid.getUTCFullYear());
+  console.log(invalid.toISOString());
   const moved = new Date(0);
   console.log(moved.setTime(86400000));
   console.log(moved.valueOf());

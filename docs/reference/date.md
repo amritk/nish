@@ -152,5 +152,5 @@ class Date
 | `getUTCMonth(): f64` | The month in UTC, from 0 (January) to 11. |
 | `getUTCSeconds(): f64` | The second of the minute in UTC, from 0 to 59. |
 | `setTime(time: f64): f64` | Set the time value, clipped as the constructor clips it. |
-| `toISOString(): string` | The date as ISO 8601 text in UTC, `2024-02-29T13:05:00.000Z`, as JavaScript writes it: a year outside 0 to 9999 is six digits after a sign, `+010000` or `-000001`. JavaScript throws a `RangeError` for an invalid date; this exits the program with that message, so a program checks `isNaN(d.getTime())` first. |
+| `toISOString(): string` | The date as ISO 8601 text in UTC, `2024-02-29T13:05:00.000Z`, as JavaScript writes it: a year outside 0 to 9999 is six digits after a sign, `+010000` or `-000001`. JavaScript throws `RangeError: Invalid time value` for an invalid date; this answers `Invalid Date`, the text JavaScript's `String(d)` gives it, so a program that must tell the two apart checks `isNaN(d.getTime())` first. |
 | `valueOf(): f64` | The time value, as `getTime` answers it. |

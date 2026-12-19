@@ -2661,7 +2661,7 @@ one rule: `` `new Date()` is refused: Nish's `Date` reads no time zone and
 parses no string; it is `Date.now()`, the wall clock in milliseconds, and under
 the compatibility dialect's `date` feature a UTC `Date` object, made by
 `new Date()`, `new Date(ms)` or `Date.UTC(...)` and read by `getTime`,
-`toISOString` and the `getUTC*` methods `` (NL2597;
+`toISOString` and the `getUTC*` methods `` (NL2401;
 `reject_os_date_new`, `reject_os_date_call`, `reject_os_date_parse`,
 `reject_os_date_utc`, `reject_os_date_value`, `reject_os_date_bare`). The
 refusal of `new Date()`, `new Date(ms)` and `Date.UTC` notes the `date`

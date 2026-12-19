@@ -2430,7 +2430,7 @@ allows admits. This compiler has built seven features, `nullish`,
   strict refusal.
 - **`date` admits a UTC `Date` object**: the global `Date` is
   `std/date.ts`'s class, one time value in milliseconds since the epoch, as
-  JavaScript's is, read in UTC only (`tests/link/compat_date`; strict, NL2597
+  JavaScript's is, read in UTC only (`tests/link/compat_date`; strict, NL2401
   with the feature's note, `tests/link/compat_date_feature`). `new Date(ms)`
   holds `ms` clipped as JavaScript clips it (`NaN` past ±8.64e15 ms or when
   not finite), and `new Date()` is `new Date(Date.now())`, the wall clock.
@@ -2439,10 +2439,10 @@ allows admits. This compiler has built seven features, `nullish`,
   field out of range into the next, and a year from 0 to 99 read as 1900 to
   1999.
   An object answers `getTime`, `valueOf`, `setTime`, `toISOString` and the
-  eight `getUTC*` reads; `toISOString` of an invalid time panics, where
-  JavaScript throws `RangeError: Invalid time value`, so a program that calls
-  it needs `--allow-panics`. What JavaScript reads in the local time zone or
-  parses from a string stays NL2597 under the feature: `new Date(y, m, ...)`
+  eight `getUTC*` reads; `toISOString` of an invalid time answers
+  `Invalid Date`, where JavaScript throws `RangeError: Invalid time value`
+  (`compat_date`), so `std/date.ts` keeps no panic site. What JavaScript reads in the local time zone or
+  parses from a string stays NL2401 under the feature: `new Date(y, m, ...)`
   (`compat_date_new_fields`), `new Date("...")` (`compat_date_new_string`),
   `Date.parse` (`compat_date_parse`), and every other method
   (`compat_date_local_time`); so does a property read, write or
