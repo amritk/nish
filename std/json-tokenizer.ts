@@ -104,6 +104,7 @@
  */
 
 import { skipBlank, skipJsonText, tryCopyBytes } from "nish/bytes"
+import { bitmask, eq, ge, loadU8x16, lt, or, splatU8x16, u8x16 } from "nish:simd"
 
 /** The top-level value is complete and only blanks follow it. Answered again on every later call. */
 export const JSON_TOK_END: i32 = 0
@@ -426,6 +427,29 @@ const jsonTokSkipPlain = (src: u8[], i: i32, limit: i32): i32 => {
   const to: i32 = limit < n ? limit : n
   if (i >= to) {
     return i
+  }
+  // Most strings stop within their first sixteen bytes, so those are
+  // classified here as one vector and only a longer run, or one that meets a
+  // byte from 0x80 up, pays the call into the kernel. A quote, a backslash or
+  // a control byte is where the kernel would stop too; a byte from 0x80 up may
+  // open a well-formed sequence, which only the kernel judges, so the run
+  // resumes there. The two length tests prove the load's lanes inside `src`.
+  if (i <= n - 16 && i + 16 <= to) {
+    const v: u8x16 = loadU8x16(src, i)
+    const high: i32 = bitmask(ge(v, splatU8x16(0x80))) & 0xffff
+    const quotes = or(eq(v, splatU8x16(0x22)), eq(v, splatU8x16(0x5c)))
+    const stops: i32 = (bitmask(or(quotes, lt(v, splatU8x16(0x20)))) & 0xffff) | high
+    if (stops === 0) {
+      return skipJsonText(src, i + 16, to)
+    }
+    // The lowest stop's lane: `s ^ (s - 1)` keeps the bits up to and including
+    // the lowest set one, so 31 less its leading zeros is that bit's index.
+    const s: u32 = toU32(stops)
+    const lane: i32 = (31 - Math.clz32(toI32(s ^ (s - 1)))) & 15
+    if (((high >> lane) & 1) === 0) {
+      return i + lane
+    }
+    return skipJsonText(src, i + lane, to)
   }
   return skipJsonText(src, i, to)
 }
