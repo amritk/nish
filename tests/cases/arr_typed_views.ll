@@ -163,41 +163,49 @@ len.ok:
   %11 = load i64, i64* %10, align 8, !alias.scope !3, !noalias !4, !tbaa !10
   %12 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %9, i64 0, i32 2
   %13 = load i8*, i8** %12, align 8, !alias.scope !3, !noalias !4, !tbaa !11
+  %14 = load i32, i32* %i.addr, align 4
+  %15 = sext i32 %14 to i64
+  %16 = icmp slt i64 %15, 0
+  %17 = sext i32 %n to i64
+  %18 = icmp sgt i64 %17, %11
+  %19 = or i1 %16, %18
   br label %for.cond
 
 for.cond:
-  %14 = load i32, i32* %i.addr, align 4
-  %15 = icmp slt i32 %14, %n
-  br i1 %15, label %for.body, label %for.end
+  %20 = load i32, i32* %i.addr, align 4
+  %21 = icmp slt i32 %20, %n
+  br i1 %21, label %for.body, label %for.end
 
 for.body:
-  %16 = load i32, i32* %i.addr, align 4
-  %17 = sext i32 %16 to i64
-  %18 = load i32, i32* %i.addr, align 4
-  %19 = load i32, i32* %i.addr, align 4
-  %20 = mul nsw i32 %18, %19
-  %21 = icmp ult i64 %17, %11
-  br i1 %21, label %bounds.ok, label %bounds.fail
+  %22 = load i32, i32* %i.addr, align 4
+  %23 = sext i32 %22 to i64
+  %24 = load i32, i32* %i.addr, align 4
+  %25 = load i32, i32* %i.addr, align 4
+  %26 = mul nsw i32 %24, %25
+  %27 = icmp ult i64 %23, %11
+  %28 = xor i1 %19, true
+  %29 = or i1 %28, %27
+  br i1 %29, label %bounds.ok, label %bounds.fail
 
 bounds.fail:
-  call void @nish_panic_index(i64 %17, i64 %11)
+  call void @nish_panic_index(i64 %23, i64 %11)
   unreachable
 
 bounds.ok:
-  %22 = bitcast i8* %13 to i32*
-  %23 = getelementptr inbounds i32, i32* %22, i64 %17
-  store i32 %20, i32* %23, align 4, !alias.scope !4, !noalias !3, !tbaa !13
+  %30 = bitcast i8* %13 to i32*
+  %31 = getelementptr inbounds i32, i32* %30, i64 %23
+  store i32 %26, i32* %31, align 4, !alias.scope !4, !noalias !3, !tbaa !13
   br label %for.inc
 
 for.inc:
-  %24 = load i32, i32* %i.addr, align 4
-  %25 = add nsw i32 %24, 1
-  store i32 %25, i32* %i.addr, align 4
+  %32 = load i32, i32* %i.addr, align 4
+  %33 = add nsw i32 %32, 1
+  store i32 %33, i32* %i.addr, align 4
   br label %for.cond
 
 for.end:
-  %26 = load %struct.nish_array*, %struct.nish_array** %out.addr, align 8
-  ret %struct.nish_array* %26
+  %34 = load %struct.nish_array*, %struct.nish_array** %out.addr, align 8
+  ret %struct.nish_array* %34
 }
 
 define internal noundef nonnull align 8 dereferenceable(24) %struct.nish_array* @scale(%struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture %xs, double noundef %k) #0 {

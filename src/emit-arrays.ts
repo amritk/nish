@@ -28,7 +28,15 @@
 
 import { isSortInstance } from "./arrays"
 import { ARRAY_HEADER_BYTES, HoistedHeader, isResizeCall } from "./attributes"
-import { NO_RECORD, isAwait, isBuiltinConversion, recordReaches, recordStoreType } from "./bounds"
+import {
+  NO_RECORD,
+  countedLoop,
+  isAwait,
+  isLocal,
+  isBuiltinConversion,
+  recordReaches,
+  recordStoreType,
+} from "./bounds"
 import { numericLiteralValue, parseIntegerLiteral } from "./constants"
 import { Emitter, LoopTarget } from "./emit"
 import { emitPanicTail, emitRangedStore } from "./emit-builtins"
@@ -1045,6 +1053,105 @@ export const openHeaderScope = (emitter: Emitter, loop: Node): void => {
     }
     facts.hoistedHeaders.push(new HoistedHeader(root, use.path, arr, len, data))
   }
+  emitIndexGuards(emitter, loop, facts.hoistedScopeStarts[facts.hoistedScopeStarts.length - 1])
+}
+
+/** Every `a[v]` in `node` whose index is the local `counter`, passing over what is emitted as a function of its own. */
+const collectCounterIndexes = (emitter: Emitter, node: Node, counter: Local, out: Node[]): void => {
+  if (node.kind === NodeKind.Arrow || node.kind === NodeKind.FunctionDecl || node.kind === NodeKind.Class) {
+    return
+  }
+  if (
+    node.kind === NodeKind.Index &&
+    !emitter.program.nodeProvenIndex[node.id] &&
+    isLocal(emitter.program.nodeLocals[unwrapParens(node.children[1]).id], counter)
+  ) {
+    out.push(node)
+  }
+  for (const child of node.children) {
+    collectCounterIndexes(emitter, child, counter, out)
+  }
+}
+
+/** `value`, an `i32` or `i64` typed `type`, as an `i64`. */
+const widenIndex = (emitter: Emitter, value: string, type: i32): string =>
+  type === T_I64 ? value : emitter.fn.emitValue(`sext i32 ${value} to i64`)
+
+/**
+ * The early index test of a counted `for` loop (`countedLoop` in
+ * `src/bounds.ts`), emitted in its preheader after `openHeaderScope` has
+ * lifted the lengths: for each lifted array the body indexes by the counter,
+ * an `i1` that is set when the counter may leave `0 ..< len` in the body --
+ * it starts below zero, its step is below zero, or the limit reaches `len`.
+ * Each such `a[v]` registers it like a guarded addition (`emitAddGuards`),
+ * and `emitBoundsCheck` passes the access when it is clear or `v < len`
+ * holds: the check is still there, and still panics with the same index and
+ * length, in a loop the test cannot vouch for.
+ *
+ * The test is the same on every iteration, so loop unswitching splits the
+ * loop on it, and the copy that runs when it is clear has no exit but its
+ * condition: the vectoriser sees a countable loop. The entries go when
+ * `emitFor` releases its guards, which is why only a `for` gets them.
+ */
+const emitIndexGuards = (emitter: Emitter, loop: Node, start: i32): void => {
+  const headers = emitter.current.hoistedHeaders
+  if (loop.kind !== NodeKind.For || headers.length === start) {
+    return
+  }
+  const counted = countedLoop(emitter.program, loop)
+  // A unit-step `v < L` loop is left alone: LLVM already counts its plain
+  // `v <u len` exit and folds it into the trip count, which the guard's
+  // branch would hide from it (arr_sum's loop vectorises only without one).
+  if (counted === null || (!counted.inclusive && counted.step === null)) {
+    return
+  }
+  const sites: Node[] = []
+  collectCounterIndexes(emitter, loop.children[3], counted.counter, sites)
+  if (sites.length === 0) {
+    return
+  }
+  const fn = emitter.fn
+  const type = counted.counter.type
+  const first = widenIndex(emitter, emitter.emitExpression(counted.counterRead), type)
+  let below = fn.emitValue(`icmp slt i64 ${first}, 0`)
+  const stepNode = counted.step
+  if (stepNode !== null) {
+    const step = widenIndex(emitter, emitter.emitExpression(stepNode), type)
+    below = fn.emitValue(`or i1 ${below}, ${fn.emitValue(`icmp slt i64 ${step}, 0`)}`)
+  }
+  const limit = widenIndex(emitter, emitter.emitExpression(counted.limit), type)
+  const reach = counted.inclusive ? "sge" : "sgt"
+  for (let k = start; k < headers.length; k++) {
+    const header = headers[k]
+    if (header.len === "") {
+      continue
+    }
+    let may = ""
+    for (const site of sites) {
+      const path = pathOf(emitter, site.children[0])
+      if (!isLocal(path.root, header.root) || path.path !== header.path) {
+        continue
+      }
+      if (may === "") {
+        may = fn.emitValue(`or i1 ${below}, ${fn.emitValue(`icmp ${reach} i64 ${limit}, ${header.len}`)}`)
+      }
+      emitter.addGuardNodes.push(site.id)
+      emitter.addGuardFlags.push(may)
+      emitter.addGuardFns.push(fn)
+    }
+  }
+}
+
+/** The `i1` `emitIndexGuards` registered for the access `site` in the function being emitted, or the empty string. */
+const indexGuardOf = (emitter: Emitter, site: Node): string => {
+  let k = emitter.addGuardNodes.length - 1
+  while (k >= 0) {
+    if (emitter.addGuardNodes[k] === site.id && emitter.addGuardFns[k] === emitter.fn) {
+      return emitter.addGuardFlags[k]
+    }
+    k = k - 1
+  }
+  return ""
 }
 
 /** Close the innermost scope `openHeaderScope` opened. */
@@ -1180,10 +1287,23 @@ export const emitNumberFromI64 = (emitter: Emitter, value: string, expr: Node): 
  * this one check, this one panic and this one message.
  */
 export const emitRangeCheck = (emitter: Emitter, idx: string, len: string): void => {
+  emitGuardedRangeCheck(emitter, idx, len, "")
+}
+
+/**
+ * `emitRangeCheck`, passed as well when `may` (an `i1`, or the empty string
+ * for none) is clear: the early index test of `emitIndexGuards`.
+ */
+const emitGuardedRangeCheck = (emitter: Emitter, idx: string, len: string, may: string): void => {
   const fn = emitter.fn
-  const inRange = fn.emitValue(`icmp ult i64 ${idx}, ${len}`)
   const failBlock = fn.newBlock("bounds.fail")
   const okBlock = fn.newBlock("bounds.ok")
+  if (may !== "") {
+    const testBlock = fn.newBlock("bounds.test")
+    fn.emit(`br i1 ${may}, label %${testBlock.label}, label %${okBlock.label}`)
+    fn.placeBlock(testBlock)
+  }
+  const inRange = fn.emitValue(`icmp ult i64 ${idx}, ${len}`)
   fn.emit(`br i1 ${inRange}, label %${okBlock.label}, label %${failBlock.label}`)
   fn.placeBlock(failBlock)
   fn.emit(`call void ${emitter.useRuntime("nish_panic_index")}(i64 ${idx}, i64 ${len})`)
@@ -1202,7 +1322,8 @@ const emitBoundsCheck = (emitter: Emitter, base: ArrayBase, idx: string, site: N
   if (emitter.program.nodeProvenIndex[site.id]) {
     return
   }
-  emitRangeCheck(emitter, idx, baseLength(emitter, base))
+  const may = base.header !== null ? indexGuardOf(emitter, site) : ""
+  emitGuardedRangeCheck(emitter, idx, baseLength(emitter, base), may)
 }
 
 /**

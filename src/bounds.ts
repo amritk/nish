@@ -2961,6 +2961,107 @@ const gatherReturns = (n: Node, out: Node[]): boolean => {
 }
 
 /**
+ * What `for (let v = v0; v <= L; step) body` promises about `v` inside
+ * `body`: the condition held on entry, and nothing in the condition or the
+ * body writes `v`, so `v <= L` (or `v < L`) at every point of `body`. The
+ * step is `v++` or `v += s`, a checked addition that panics rather than wraps
+ * (an `i32` or `i64` never wraps through `+`), so every value `v` takes is at
+ * least `v0` once `s >= 0`. `L` and `s` are literals, or a function's own
+ * locals or parameters the loop neither writes nor declares again: a global
+ * could move under a call in the body, and a closure cannot assign what it
+ * captures (NL2586).
+ *
+ * Together: when `v0 >= 0`, `s >= 0` and `L < len` (`L <= len` for `<`),
+ * every `a[v]` in `body` is in range. The emitter tests those three once,
+ * before the loop (`emitIndexGuards` in `src/emit-arrays.ts`); the access
+ * keeps its check and its panic for a loop where they fail.
+ */
+export class CountedLoop {
+  /** The loop's own `let`, an `i32` or `i64`. */
+  counter: Local
+  /** The condition's left operand, the counter read before the first iteration. */
+  counterRead: Node
+  limit: Node
+  /** `v <= L` rather than `v < L`. */
+  inclusive: boolean
+  /** `s` of `v += s`, or `null` for a step of one. */
+  step: Node | null
+
+  constructor(counter: Local, counterRead: Node, limit: Node, inclusive: boolean, step: Node | null) {
+    this.counter = counter
+    this.counterRead = counterRead
+    this.limit = limit
+    this.inclusive = inclusive
+    this.step = step
+  }
+}
+
+/**
+ * Whether `e` has one value for the whole of `loop`, typed `type`: a decimal
+ * literal, or a function-local or parameter the loop neither writes nor
+ * declares.
+ */
+const holdsAcrossCountedLoop = (program: CheckedProgram, e: Node, loop: Node, type: i32): boolean => {
+  if (program.nodeTypes[e.id] !== type) {
+    return false
+  }
+  if (literalValue(e) >= 0) {
+    return true
+  }
+  const local = localOf(program, e)
+  if (local === null || (local.storage !== STORAGE_LOCAL && local.storage !== STORAGE_PARAM)) {
+    return false
+  }
+  return !writesName(loop, e.text) && declarationsOf(loop, e.text) === 0
+}
+
+/** The counted loop `stmt` is, as `CountedLoop` describes it, or `null`. */
+export const countedLoop = (program: CheckedProgram, stmt: Node): CountedLoop | null => {
+  if (stmt.kind !== NodeKind.For) {
+    return null
+  }
+  const init = stmt.children[0]
+  const cond = unwrapBoundsParens(stmt.children[1])
+  const step = stmt.children[2]
+  const body = stmt.children[3]
+  if (init.kind !== NodeKind.Var || init.children[0].children.length !== 1 || cond.kind !== NodeKind.Binary) {
+    return null
+  }
+  if (cond.text !== "<=" && cond.text !== "<") {
+    return null
+  }
+  const counterRead = unwrapBoundsParens(cond.children[0])
+  const counter = localOf(program, counterRead)
+  if (counter === null || !isLocal(program.nodeLocals[init.children[0].children[0].id], counter)) {
+    return null
+  }
+  const name = counter.name
+  if (
+    (counter.type !== T_I32 && counter.type !== T_I64) ||
+    writesName(cond, name) ||
+    writesName(body, name) ||
+    declarationsOf(body, name) !== 0 ||
+    !holdsAcrossCountedLoop(program, cond.children[1], stmt, counter.type)
+  ) {
+    return null
+  }
+  const limit = unwrapBoundsParens(cond.children[1])
+  if (step.kind === NodeKind.Unary && step.text === "++" && isLocal(localOf(program, step.children[0]), counter)) {
+    return new CountedLoop(counter, counterRead, limit, cond.text === "<=", null)
+  }
+  if (
+    step.kind === NodeKind.Binary &&
+    step.text === "+=" &&
+    isLocal(localOf(program, step.children[0]), counter) &&
+    !writesName(step.children[1], name) &&
+    holdsAcrossCountedLoop(program, step.children[1], stmt, counter.type)
+  ) {
+    return new CountedLoop(counter, counterRead, limit, cond.text === "<=", unwrapBoundsParens(step.children[1]))
+  }
+  return null
+}
+
+/**
  * Whether `n` is a call of a method named `orReturn`: the early return of a
  * `Result`'s error, read by name, so a class's own `orReturn` counts too.
  */
@@ -3769,7 +3870,7 @@ const judgeArrayLength = (walk: BoundsWalk, state: State, node: Node): void => {
 }
 
 /** Whether `found` is the local `v`: what a lookup that may find nothing answers. */
-const isLocal = (found: Local | null, v: Local): boolean => found !== null && found === v
+export const isLocal = (found: Local | null, v: Local): boolean => found !== null && found === v
 
 /**
  * A bound of a range check in one of the shapes this section reads, none of

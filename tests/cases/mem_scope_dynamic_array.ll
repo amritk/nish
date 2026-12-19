@@ -152,61 +152,69 @@ for.end:
   %43 = load i64, i64* %42, align 8, !alias.scope !3, !noalias !4, !tbaa !10
   %44 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %41, i64 0, i32 2
   %45 = load i8*, i8** %44, align 8, !alias.scope !3, !noalias !4, !tbaa !12
+  %46 = load i32, i32* %i.addr.1, align 4
+  %47 = sext i32 %46 to i64
+  %48 = icmp slt i64 %47, 0
+  %49 = sext i32 %n to i64
+  %50 = icmp sgt i64 %49, %43
+  %51 = or i1 %48, %50
   br label %for.cond.1
 
 for.cond.1:
-  %46 = load i32, i32* %i.addr.1, align 4
-  %47 = icmp slt i32 %46, %n
-  br i1 %47, label %for.body.1, label %for.end.1
+  %52 = load i32, i32* %i.addr.1, align 4
+  %53 = icmp slt i32 %52, %n
+  br i1 %53, label %for.body.1, label %for.end.1
 
 for.body.1:
-  %48 = load i32, i32* %i.addr.1, align 4
-  %49 = sext i32 %48 to i64
-  %50 = icmp ult i64 %49, %43
-  br i1 %50, label %bounds.ok.1, label %bounds.fail.1
-
-bounds.fail.1:
-  call void @nish_panic_index(i64 %49, i64 %43)
-  unreachable
-
-bounds.ok.1:
-  %51 = bitcast i8* %45 to i32*
-  %52 = getelementptr inbounds i32, i32* %51, i64 %49
-  %53 = load i32, i32* %52, align 4, !alias.scope !4, !noalias !3, !tbaa !14
-  %54 = load i32, i32* %best.addr, align 4
+  %54 = load i32, i32* %i.addr.1, align 4
   %55 = sext i32 %54 to i64
   %56 = icmp ult i64 %55, %43
-  br i1 %56, label %bounds.ok.2, label %bounds.fail.2
+  %57 = xor i1 %51, true
+  %58 = or i1 %57, %56
+  br i1 %58, label %bounds.ok.1, label %bounds.fail.1
 
-bounds.fail.2:
+bounds.fail.1:
   call void @nish_panic_index(i64 %55, i64 %43)
   unreachable
 
+bounds.ok.1:
+  %59 = bitcast i8* %45 to i32*
+  %60 = getelementptr inbounds i32, i32* %59, i64 %55
+  %61 = load i32, i32* %60, align 4, !alias.scope !4, !noalias !3, !tbaa !14
+  %62 = load i32, i32* %best.addr, align 4
+  %63 = sext i32 %62 to i64
+  %64 = icmp ult i64 %63, %43
+  br i1 %64, label %bounds.ok.2, label %bounds.fail.2
+
+bounds.fail.2:
+  call void @nish_panic_index(i64 %63, i64 %43)
+  unreachable
+
 bounds.ok.2:
-  %57 = bitcast i8* %45 to i32*
-  %58 = getelementptr inbounds i32, i32* %57, i64 %55
-  %59 = load i32, i32* %58, align 4, !alias.scope !4, !noalias !3, !tbaa !14
-  %60 = icmp sgt i32 %53, %59
-  br i1 %60, label %if.then, label %if.end
+  %65 = bitcast i8* %45 to i32*
+  %66 = getelementptr inbounds i32, i32* %65, i64 %63
+  %67 = load i32, i32* %66, align 4, !alias.scope !4, !noalias !3, !tbaa !14
+  %68 = icmp sgt i32 %61, %67
+  br i1 %68, label %if.then, label %if.end
 
 if.then:
-  %61 = load i32, i32* %i.addr.1, align 4
-  store i32 %61, i32* %best.addr, align 4
+  %69 = load i32, i32* %i.addr.1, align 4
+  store i32 %69, i32* %best.addr, align 4
   br label %if.end
 
 if.end:
   br label %for.inc.1
 
 for.inc.1:
-  %62 = load i32, i32* %i.addr.1, align 4
-  %63 = add nsw i32 %62, 1
-  store i32 %63, i32* %i.addr.1, align 4
+  %70 = load i32, i32* %i.addr.1, align 4
+  %71 = add nsw i32 %70, 1
+  store i32 %71, i32* %i.addr.1, align 4
   br label %for.cond.1
 
 for.end.1:
-  %64 = load i32, i32* %best.addr, align 4
+  %72 = load i32, i32* %best.addr, align 4
   call void @nish_arena_release(i64 %arena.mark)
-  ret i32 %64
+  ret i32 %72
 
 ovf.fail:
   %ovf.op = phi i32 [ 2, %for.body ], [ 0, %ovf.ok ], [ 0, %bounds.ok ]

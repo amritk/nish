@@ -53,7 +53,7 @@ entry:
   %arr.data.1 = alloca [0 x double], align 8
   %separated.addr = alloca %struct.nish_array*, align 8
   %arr.hdr.2 = alloca %struct.nish_array, align 8
-  %arr.data.2 = alloca [0 x i1], align 8
+  %arr.data.2 = alloca [0 x i8], align 8
   %named.addr = alloca %struct.nish_array*, align 8
   %negative.addr = alloca %struct.nish_array*, align 8
   %grown.addr = alloca %struct.nish_array*, align 8
@@ -87,7 +87,7 @@ entry:
   store i64 0, i64* %10, align 8, !alias.scope !3, !noalias !4, !tbaa !10
   %11 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr.2, i64 0, i32 1
   store i64 0, i64* %11, align 8, !alias.scope !3, !noalias !4, !tbaa !11
-  %12 = bitcast [0 x i1]* %arr.data.2 to i8*
+  %12 = bitcast [0 x i8]* %arr.data.2 to i8*
   call void @llvm.memset.p0i8.i64(i8* align 8 %12, i8 0, i64 0, i1 false), !alias.scope !4, !noalias !3
   %13 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr.2, i64 0, i32 2
   store i8* %12, i8** %13, align 8, !alias.scope !3, !noalias !4, !tbaa !12
