@@ -55,7 +55,13 @@ import { computeLayout } from "./structs"
 import { handleDisposes, handleFindings } from "./handles"
 import { realPath } from "./files"
 import { RefModule, resolveReferences } from "./fnref-places"
-import { escapeJoinMessage, refuseHostReferences, WIDE_SET, wideSetMessage } from "./fnrefs"
+import {
+  closureCompareMessage,
+  escapeJoinMessage,
+  refuseHostReferences,
+  WIDE_SET,
+  wideSetMessage,
+} from "./fnrefs"
 import { analyzeFunctions, AnalysisUnit, FactsTable, FunctionFacts, PointerParamFacts } from "./attributes"
 import {
   arenaBlockFindings,
@@ -2027,9 +2033,23 @@ export class Compilation {
     // field of that type is laid out again.
     if (this.table.anyClosure()) {
       for (const unit of this.modules) {
-        for (const info of unit.checker.program.structList) {
+        const program = unit.checker.program
+        for (const info of program.structList) {
           computeLayout(unit.checker.ctx, info)
         }
+        let c = 0
+        while (c < program.referenceCompares.length) {
+          const type = program.referenceCompareTypes[c]
+          if (this.table.fnRefWidth(type) > 0) {
+            const node = program.referenceCompares[c]
+            const message = closureCompareMessage(node.text, this.table.typeName(type))
+            this.sink.report(program.source, node.start, node.end, message)
+          }
+          c = c + 1
+        }
+      }
+      if (this.sink.hasErrors()) {
+        return false
       }
     }
     // WP53 §4: the handle rules read the checked tables, so they run once

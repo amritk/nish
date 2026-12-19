@@ -2032,6 +2032,14 @@ export class CheckedProgram {
    */
   structTypes: StringMap
   structList: StructInfo[]
+  /**
+   * WP93 S4: each `===` or `!==` between two function references, neither
+   * the literal `null`, with the reference type it compares. Whether that
+   * type is a closure is known only once every body is checked, so
+   * `closureCompareMessage` reports them then.
+   */
+  referenceCompares: Node[]
+  referenceCompareTypes: i32[]
   /** Indices into `structList` that this module never named; see stage0's `src/checker/index.ts`. */
   reachableStructs: i32[]
   /**
@@ -2486,6 +2494,8 @@ export class CheckedProgram {
     this.structs = new StringMap()
     this.structTypes = new StringMap()
     this.structList = []
+    this.referenceCompares = []
+    this.referenceCompareTypes = []
     this.reachableStructs = []
     this.externalInstances = []
     this.externalInstanceNames = new StringSet()

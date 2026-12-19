@@ -1971,6 +1971,10 @@ const checkEquality = (
       `Cannot compare two \`${ctx.table.typeName(left)}\` values; compare each with \`null\` and then compare the narrowed values`
     )
   }
+  if (ctx.table.isFnRef(left) && leftNode.kind !== NodeKind.Null && rightNode.kind !== NodeKind.Null) {
+    ctx.program.referenceCompares.push(expr)
+    ctx.program.referenceCompareTypes.push(left)
+  }
   return T_BOOL
 }
 

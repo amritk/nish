@@ -124,7 +124,10 @@ export const checkValueArrow = (ctx: CheckContext, arrow: Node, scope: Scope, wa
   // WP93 S4: an arrow written in a plain function's body may capture, and is
   // stored as a closure; one at module level, in a generic body or `async`
   // still names a top-level function and carries nothing.
-  if (captured !== "" && (current === null || current.instance !== null || (arrow.flags & FLAG_ASYNC) !== 0)) {
+  if (
+    captured !== "" &&
+    (current === null || current.instance !== null || (arrow.flags & FLAG_ASYNC) !== 0)
+  ) {
     refuseOnce(ctx, arrow, capturingArrowMessage(captured))
     return T_ERROR
   }
@@ -222,6 +225,15 @@ const closureWidthMessage = (count: i32): string =>
   `This arrow captures ${count} values, and an arrow stored as a value carries at most four: its captures ` +
   "travel inline with the reference, one 8-byte slot each, so that storing it allocates nothing; capture an " +
   "object that holds the values instead"
+
+/**
+ * The refusal for `===` or `!==` on a closure type, whose values the tag alone
+ * does not tell apart.
+ */
+export const closureCompareMessage = (op: string, shown: string): string =>
+  `\`${op}\` cannot compare two \`${shown}\` values: an arrow stored as this type captures values, and ` +
+  "two references to one arrow with different captures are different functions; compare each with `null`, " +
+  "or compare the values the arrows read"
 
 /** The refusal for a capture no slot holds. */
 const closureSlotMessage = (name: string, shown: string): string =>

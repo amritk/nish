@@ -653,7 +653,9 @@ export const cFieldType = (table: TypeTable, t: i32): string => {
   // dispatcher switches on on every target (WP51 §2.4), never an address. A
   // header lists it only in a class no host-visible signature reaches (WP93 S3).
   if (table.isFnRef(table.stripNull(t))) {
-    return "int32_t"
+    // WP93 S4: a closure type is its tag and its 8-byte capture slots.
+    const width = table.fnRefWidth(t)
+    return width > 0 ? `struct { int32_t tag; int64_t slots[${width}]; }` : "int32_t"
   }
   const c = cType(table, t, POS_RETURN, false)
   return c.length > 0 ? c : "void *"
