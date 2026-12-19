@@ -12,6 +12,7 @@
 @.str.5 = private unnamed_addr constant { i64, [1 x i8] } { i64 0, [1 x i8] c"\00" }, align 8
 @nish_arena = external global %struct.nish_arena, align 8
 
+declare i1 @llvm.expect.i1(i1, i1)
 declare noalias noundef nonnull align 8 i8* @nish_arena_grow(i64 noundef) #1
 declare void @nish_free_arena() #2
 declare noundef i64 @nish_arena_mark() #2
@@ -68,39 +69,40 @@ entry:
   %12 = getelementptr inbounds %struct.nish_result.void.i32, %struct.nish_result.void.i32* %nish_result.void.i32.obj, i32 0, i32 0
   %13 = load i1, i1* %12, align 1
   %14 = xor i1 %13, true
-  br i1 %14, label %if.then, label %if.end
+  %15 = call i1 @llvm.expect.i1(i1 %14, i1 false)
+  br i1 %15, label %if.then, label %if.end
 
 if.then:
   call void @nish_exit(i32 1)
   unreachable
 
 if.end:
-  %15 = call i32 @nish_read_file(i8* bitcast ({ i64, [30 x i8] }* @.str.0 to i8*), i8** %read.out)
-  %16 = load i8*, i8** %read.out, align 8
-  %17 = call i8* @nish_alloc_struct(i64 24)
-  %18 = bitcast i8* %17 to %struct.nish_result.str.i32*
-  %19 = icmp eq i32 %15, 0
-  %20 = getelementptr inbounds %struct.nish_result.str.i32, %struct.nish_result.str.i32* %18, i32 0, i32 0
-  store i1 %19, i1* %20, align 1
-  %21 = getelementptr inbounds %struct.nish_result.str.i32, %struct.nish_result.str.i32* %18, i32 0, i32 1
-  store i8* %16, i8** %21, align 8
-  %22 = getelementptr inbounds %struct.nish_result.str.i32, %struct.nish_result.str.i32* %18, i32 0, i32 2
-  store i32 %15, i32* %22, align 4
-  %23 = getelementptr inbounds %struct.nish_result.str.i32, %struct.nish_result.str.i32* %18, i32 0, i32 0
-  %24 = load i1, i1* %23, align 1
-  br i1 %24, label %res.ok, label %res.alt
+  %16 = call i32 @nish_read_file(i8* bitcast ({ i64, [30 x i8] }* @.str.0 to i8*), i8** %read.out)
+  %17 = load i8*, i8** %read.out, align 8
+  %18 = call i8* @nish_alloc_struct(i64 24)
+  %19 = bitcast i8* %18 to %struct.nish_result.str.i32*
+  %20 = icmp eq i32 %16, 0
+  %21 = getelementptr inbounds %struct.nish_result.str.i32, %struct.nish_result.str.i32* %19, i32 0, i32 0
+  store i1 %20, i1* %21, align 1
+  %22 = getelementptr inbounds %struct.nish_result.str.i32, %struct.nish_result.str.i32* %19, i32 0, i32 1
+  store i8* %17, i8** %22, align 8
+  %23 = getelementptr inbounds %struct.nish_result.str.i32, %struct.nish_result.str.i32* %19, i32 0, i32 2
+  store i32 %16, i32* %23, align 4
+  %24 = getelementptr inbounds %struct.nish_result.str.i32, %struct.nish_result.str.i32* %19, i32 0, i32 0
+  %25 = load i1, i1* %24, align 1
+  br i1 %25, label %res.ok, label %res.alt
 
 res.ok:
-  %25 = getelementptr inbounds %struct.nish_result.str.i32, %struct.nish_result.str.i32* %18, i32 0, i32 1
-  %26 = load i8*, i8** %25, align 8
+  %26 = getelementptr inbounds %struct.nish_result.str.i32, %struct.nish_result.str.i32* %19, i32 0, i32 1
+  %27 = load i8*, i8** %26, align 8
   br label %res.end
 
 res.alt:
   br label %res.end
 
 res.end:
-  %27 = phi i8* [ %26, %res.ok ], [ bitcast ({ i64, [1 x i8] }* @.str.5 to i8*), %res.alt ]
-  call void @nish_write(i8* %27, i32 1, i1 false)
+  %28 = phi i8* [ %27, %res.ok ], [ bitcast ({ i64, [1 x i8] }* @.str.5 to i8*), %res.alt ]
+  call void @nish_write(i8* %28, i32 1, i1 false)
   call void @nish_exit(i32 0)
   unreachable
 }

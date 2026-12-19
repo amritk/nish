@@ -70,8 +70,13 @@ argument 3: --help
 
   An entry is used only when everything it was built from is unchanged: the
   compiler, the profile and its flags, the C compiler, and the code itself.
-  The `speed` and `size` profiles do not use `module`, so their binaries are
-  exactly what a build without a cache makes. Without an absolute
+  A package's modules are cached the same way, keyed by their code rather
+  than their version, so an edit under `node_modules` is rebuilt even when the
+  version stays the same. `nish app.ts --link app --profile debug` uses
+  `module` too, so a debug build after a small edit compiles only what
+  changed. The `speed` and `size` profiles (and `--link` without
+  `--profile debug`, which builds with `speed`) do not use `module`, so their
+  binaries are exactly what a build without a cache makes. Without an absolute
   `XDG_CACHE_HOME` or `HOME`, or when `nish/module` cannot be made private to
   you (mode 700, owned by you), the link skips `module` and compiles every
   module, as the first link does.
@@ -160,6 +165,13 @@ likely to add to it:
   the link goes through lld) and a stripped binary; `size` optimises for
   bytes; `debug` links fastest and keeps symbols; `wasi` builds a `wasm32-wasi`
   module instead of a native binary.
+  `speed` hands clang `-O3`, link-time optimisation and `-DNDEBUG` (which
+  drops the C runtime's own asserts), and drops unused sections and unwind
+  tables. It targets the baseline CPU of your architecture and tunes for no
+  particular core, so the binary runs on every CPU of that architecture
+  (only `--cpu x86-64-v3` below changes that). No profile adds `-march` of
+  its own or a fast-math flag, and your program's bounds and overflow checks
+  stay in.
   Every native profile links a hardened binary: position independent, with a
   read-only GOT (full RELRO), a non-executable stack, stack-clash probes,
   control-flow protection (CET on x86-64, BTI and pointer authentication on

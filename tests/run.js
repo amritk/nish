@@ -24549,11 +24549,44 @@ if (dealtHere("arrayChecks")) {
     )
     const effects = path.join(casesDir, "acc_effects.ll")
     const effectsText = fs.existsSync(effects) ? fs.readFileSync(effects, "utf8") : ""
+    // Each loop's header holds only its phis, the sum's `sub` and the test: it
+    // branches on `%rec.cold`, which each step sets to the borrow of a `usub`
+    // taking its addend from the room, before `rec.body` runs the body. Only
+    // `swing`, whose body opens with its test, is written rotated: `entry`
+    // tests `n.in` and jumps to the step or the base, so its header takes
+    // only the latch's values (`%rec.cold = phi i1 [ %c, %latch ]`, no
+    // `false` from `entry`) and the step reads the room from `%rec.room.loop`.
+    const rotatedFns = []
+    const testedLoops = effectsText.split("\ndefine ").filter((fnText) => {
+      const head = fnText.split("\nrec.head:\n")[1]?.split("\n\n")[0] ?? ""
+      const lines = head.split("\n").map((line) => line.trim())
+      const coldLine = lines.find((line) => line.startsWith("%rec.cold = ")) ?? ""
+      const plain = /^%rec\.cold = phi i1 \[ false, %entry \], \[ (%\d+), %[\w.]+ \]$/.exec(coldLine)
+      const turned = /^%rec\.cold = phi i1 \[ (%\d+), %[\w.]+ \]$/.exec(coldLine)
+      const cold = plain ?? turned
+      const pair = cold === null ? null : new RegExp(`\\n {2}${cold[1]} = extractvalue \\{ i32, i1 \\} (%\\d+), 1\\n`).exec(fnText)
+      const room = turned === null ? "%rec.room" : "%rec.room.loop"
+      const entry = fnText.split("\nentry:\n")[1]?.split("\n\n")[0] ?? ""
+      const guarded =
+        entry.startsWith("  %rec.guard.0 = icmp ") &&
+        entry.endsWith("\n  br i1 %rec.guard.0, label %if.then.enter, label %if.end") &&
+        fnText.includes("\nif.end:\n  %n.loop = phi i32 [ %n.in, %entry ], [ %n, %rec.body ]\n")
+      const tested =
+        pair !== null &&
+        fnText.includes(`\n  ${pair[1]} = call { i32, i1 } @llvm.usub.with.overflow.i32(i32 ${room}, `) &&
+        lines[lines.length - 1] === "br i1 %rec.cold, label %rec.call, label %rec.body" &&
+        lines.slice(0, -1).every((line) => line.includes(" = phi ") || line === "%rec.sum = sub i32 2147483647, %rec.room") &&
+        fnText.includes("\nrec.body:\n") &&
+        (turned === null ? entry.endsWith("  br label %rec.head") && !entry.includes("%rec.guard") : guarded)
+      if (tested && turned !== null) {
+        rotatedFns.push(fnText.split("(")[0].split(" ").pop())
+      }
+      return tested
+    }).length
     check(
-      "acc_effects: three loops, one testing ahead of its header's call (rec.body) and two folding the test into its branch (rec.exit)",
-      effectsText.split("\nrec.head:").length === 4 &&
-        effectsText.split("\nrec.body:").length === 2 &&
-        effectsText.split("\nrec.exit:").length === 3
+      "acc_effects: three loops, each testing a step's usub borrow in its header ahead of the body's call (rec.body), none folding it (rec.exit), and only @swing's written rotated with its guard in entry",
+      effectsText.split("\nrec.head:").length === 4 && testedLoops === 3 && !effectsText.includes("\nrec.exit:") && rotatedFns.join(" ") === "@swing",
+      `loops tested in the header: ${testedLoops}; rotated: ${rotatedFns.join(" ")}`
     )
     check("acc_soundness: each of its six sums is a loop", looped("acc_soundness") === 6, String(looped("acc_soundness")))
 
@@ -35956,7 +35989,7 @@ export const main = (): i32 => {
         `compat: \`${flag}\` names a feature this compiler has not built: a usage error that names it, and no IR`,
         refused.r.status === 2 &&
           refused.r.stderr.includes(
-            `\`${flag}\` names \`${name}\`, which is no feature of the compatibility dialect: the ones this compiler has built are \`nullish\`, \`optional-chaining\`, \`string-switch\`, \`for-of-string\`, \`optional-params\`, \`overloads\`, and a bare \`--compat\` allows every one`
+            `\`${flag}\` names \`${name}\`, which is no feature of the compatibility dialect: the ones this compiler has built are \`nullish\`, \`optional-chaining\`, \`string-switch\`, \`for-of-string\`, \`optional-params\`, \`overloads\`, \`date\`, and a bare \`--compat\` allows every one`
           ) &&
           refused.ir === "",
         shown(refused.r)
@@ -35972,8 +36005,8 @@ export const main = (): i32 => {
       checkedStrict.status === 0 &&
         checkedCompat.status === 0 &&
         checkedPinned.status === 0 &&
-        checkedCompat.stdout.startsWith("compat number=f64 features=[nullish,optional-chaining,string-switch,for-of-string,optional-params,overloads]\n") &&
-        checkedPinned.stdout === `compat number=i32 features=[nullish,optional-chaining,string-switch,for-of-string,optional-params,overloads]\n${checkedStrict.stdout}` &&
+        checkedCompat.stdout.startsWith("compat number=f64 features=[nullish,optional-chaining,string-switch,for-of-string,optional-params,overloads,date]\n") &&
+        checkedPinned.stdout === `compat number=i32 features=[nullish,optional-chaining,string-switch,for-of-string,optional-params,overloads,date]\n${checkedStrict.stdout}` &&
         !checkedStrict.stdout.includes("compat "),
       shown(checkedCompat) + shown(checkedPinned)
     )
@@ -36380,6 +36413,8 @@ export const main = (): void => {
       "reject_nullish_nullable",
       "reject_optional_chain_element_inner",
       "reject_optional_chain_statement",
+      "reject_os_date_new",
+      "reject_os_date_utc",
       "reject_param_default_array",
       "reject_param_default_expression",
       "reject_param_default_object",
@@ -42197,6 +42232,7 @@ if (dealtHere("runCache")) {
         spawnNish(["run", ...flags, main], {
           cwd: root,
           encoding: "utf8",
+          timeout: 300000,
           env: {
             ...process.env,
             XDG_CACHE_HOME: cache,
@@ -42342,6 +42378,7 @@ if (dealtHere("runCache")) {
       const otherCc = spawnNish(["run", main], {
         cwd: root,
         encoding: "utf8",
+        timeout: 300000,
         env: { ...process.env, XDG_CACHE_HOME: cache, CC: "cc-log2", PATH: `${tools}:${process.env.PATH}` },
       })
       const otherCcCompiled = compiled()
@@ -42399,6 +42436,107 @@ if (dealtHere("runCache")) {
         `${(fs.statSync(moduleRoot).mode & 0o777).toString(8)}, compiled ${reopenedCompiled.join(",")}: ${reopened.stderr}`,
       )
 
+      // WP21 S4: a debug `--link` build links each module's object from the same
+      // cache, a package's modules included (src/compile.ts, `linkProgram`'s
+      // `irs`). The package is imported by name through `node_modules`, and its
+      // version never enters the key: an edit to its source under `node_modules`
+      // that keeps `package.json` as it was still recompiles its module.
+      {
+        const linkApp = path.join(mcDir, "link-app")
+        const pkgDir = path.join(linkApp, "node_modules", "s4_pkg")
+        fs.mkdirSync(path.join(pkgDir, "src"), { recursive: true })
+        fs.writeFileSync(
+          path.join(pkgDir, "package.json"),
+          JSON.stringify({ name: "s4_pkg", version: "1.0.0", exports: { ".": { nish: "./src/index.ts" } } }),
+        )
+        const writePkg = (k) =>
+          fs.writeFileSync(path.join(pkgDir, "src", "index.ts"), `export const scale = (n: number): number => n * ${k}\n`)
+        writePkg(3)
+        const linkMain = path.join(linkApp, "main.ts")
+        const writeLinkMain = (n) =>
+          fs.writeFileSync(
+            linkMain,
+            `import { scale } from "s4_pkg"\n\nexport const main = (): number => {\n  console.log(\`scale ${n}: \${scale(${n})}\`)\n  return 0\n}\n`,
+          )
+        writeLinkMain(2)
+        const linkWith = (out, xdg, flags = ["--profile", "debug"]) => {
+          const r = spawnNish([linkMain, ...flags, "--link", out], {
+            cwd: root,
+            encoding: "utf8",
+            timeout: 300000,
+            env: { ...process.env, XDG_CACHE_HOME: xdg, CC: "cc-log", PATH: `${tools}:${process.env.PATH}` },
+          })
+          const ran = r.status === 0 ? spawnSync(out, [], { encoding: "utf8", timeout: 30000 }) : { stdout: "" }
+          return { status: r.status, err: r.stdout + r.stderr, stdout: ran.stdout ?? "" }
+        }
+        const sameBytes = (a, b) => fs.existsSync(a) && fs.existsSync(b) && fs.readFileSync(a).equals(fs.readFileSync(b))
+        const coldCache = path.join(mcDir, "link-cold-cache")
+        const coldOut = path.join(linkApp, "cold")
+        const cold = linkWith(coldOut, coldCache)
+        compiled()
+        const warmOut = path.join(linkApp, "warm")
+        linkWith(warmOut, cache)
+        compiled()
+        const warm = linkWith(warmOut, cache)
+        const warmCompiled = compiled()
+        check(
+          "module cache: a warm debug `--link` compiles no module and its binary equals a cold one byte for byte",
+          cold.status === 0 &&
+            cold.stdout === "scale 2: 6\n" &&
+            warm.status === 0 &&
+            warm.stdout === "scale 2: 6\n" &&
+            warmCompiled.length === 0 &&
+            sameBytes(coldOut, warmOut),
+          `cold ${cold.status}, warm ${warm.status} compiled ${warmCompiled.join(",")}, same ${sameBytes(coldOut, warmOut)}: ${cold.err}${warm.err}`,
+        )
+
+        writePkg(5)
+        const pkgEdit = linkWith(warmOut, cache)
+        const pkgEditCompiled = compiled()
+        check(
+          "module cache: an edit to a package's source under node_modules, its version unchanged, recompiles that module alone under `--link`",
+          pkgEdit.status === 0 &&
+            pkgEdit.stdout === "scale 2: 10\n" &&
+            pkgEditCompiled.length === 1 &&
+            !pkgEditCompiled.includes("main.ll"),
+          `compiled ${pkgEditCompiled.join(",")}: ${pkgEdit.stdout}${pkgEdit.err}`,
+        )
+
+        // The objects are staged inside the cache root, never beside the `.ll`
+        // files, which under `--link` are the caller's: an object standing there
+        // under a module's name is neither linked nor kept, and the staging
+        // directory is gone after the link.
+        const modulesDir = `${warmOut}.modules`
+        fs.writeFileSync(path.join(modulesDir, "main.o"), "not an object\n")
+        writeLinkMain(4)
+        const stray = linkWith(warmOut, cache)
+        const strayCompiled = compiled()
+        check(
+          "module cache: a debug `--link` stages objects in the cache root, not beside the `.ll` files, and removes them after",
+          stray.status === 0 &&
+            stray.stdout === "scale 4: 20\n" &&
+            strayCompiled.join(",") === "main.ll" &&
+            fs.readFileSync(path.join(modulesDir, "main.o"), "utf8") === "not an object\n" &&
+            fs.readdirSync(modulesDir).filter((f) => f.endsWith(".o")).join(",") === "main.o" &&
+            moduleEntries().every((e) => /^[0-9a-f]{64}$/.test(e)),
+          `compiled ${strayCompiled.join(",")}; ${fs.readdirSync(modulesDir).join(",")}; root ${moduleEntries().filter((e) => !/^[0-9a-f]{64}$/.test(e)).join(",")}: ${stray.stdout}${stray.err}`,
+        )
+
+        const beforeLinkSpeed = moduleEntries().join(",")
+        writeLinkMain(6)
+        const linkSpeed = linkWith(path.join(linkApp, "fast"), cache, ["--profile", "speed"])
+        const linkSpeedCompiled = compiled()
+        check(
+          "module cache: `--profile speed --link` neither reads nor writes the module cache",
+          linkSpeed.status === 0 &&
+            linkSpeed.stdout === "scale 6: 30\n" &&
+            moduleEntries().join(",") === beforeLinkSpeed &&
+            linkSpeedCompiled.includes("main.ll") &&
+            linkSpeedCompiled.length === 2,
+          `compiled ${linkSpeedCompiled.join(",")}: ${linkSpeed.stdout}${linkSpeed.err}`,
+        )
+      }
+
       const speedObjects = spawnSync(
         "bash",
         [
@@ -42413,7 +42551,7 @@ if (dealtHere("runCache")) {
           path.join(mcDir, "x"),
           path.join(mcDir, "x.ll"),
         ],
-        { cwd: root, encoding: "utf8" },
+        { cwd: root, encoding: "utf8", timeout: 60000 },
       )
       check(
         "module cache: scripts/build.sh refuses --module-objects outside the debug profile (exit 2)",
@@ -61619,6 +61757,62 @@ export const main = (): i32 => {
       shown(sqliteRun)
     )
 
+    // WP99 S0: `scripts/interop-survey.mjs` over the vendored headers, whose
+    // answers do not depend on what the host has installed. Each figure is a
+    // floor (or, for untyped positions, a ceiling) that a later WP99 stage
+    // moves and records in section 3 of `docs/wp99-native-interop.md`: a
+    // change that binds less, types less or makes a bound call cost more
+    // than C's fails here. A call is at C's cost when its caller's IR names
+    // nothing but the C function (`interop-survey.mjs` → "at C's cost"); the
+    // one cost left is the copy a `const char *` result is made into a
+    // `string` with, which is what keeps it valid after C frees it.
+    const INTEROP_PINS = {
+      "runtime/sqlite/sqlite3.h": { bound: 242, typed: 66, untypedPositions: 243, atCost: 221 },
+      "tests/c-import/survey.h": { bound: 25, typed: 18, untypedPositions: 7, atCost: 24 },
+    }
+    const surveyRun = spawnSync(
+      process.execPath,
+      [path.join(root, "scripts", "interop-survey.mjs"), "--vendored", "--json", "--nish", NISH],
+      { encoding: "utf8", timeout: 600_000 }
+    )
+    let surveyed = []
+    try {
+      surveyed = JSON.parse(surveyRun.stdout).headers
+    } catch {
+      surveyed = []
+    }
+    check("interop survey: the survey runs over the vendored headers", surveyRun.status === 0, shown(surveyRun))
+    for (const [header, pin] of Object.entries(INTEROP_PINS)) {
+      const row = surveyed.find((r) => r.header === header)
+      check(
+        `interop survey: ${header} binds ${pin.bound}, types ${pin.typed} with at most ${pin.untypedPositions} untyped positions, and calls ${pin.atCost} at C's cost`,
+        row !== undefined &&
+          row.status === "ok" &&
+          row.bound >= pin.bound &&
+          row.typed >= pin.typed &&
+          row.untypedPositions <= pin.untypedPositions &&
+          row.atCost >= pin.atCost,
+        JSON.stringify(row === undefined ? surveyed : { ...row, atCostNames: undefined, notBoundGroups: undefined })
+      )
+      check(
+        `interop survey: every bound ${header} call is measured, and only a string result costs more than C's call`,
+        row !== undefined &&
+          row.atCost + row.costs.length === row.bound &&
+          row.costs.every((c) => c.cost === "calls @nish.ffi.str" && /^string( \| null)?$/.test(c.result)),
+        JSON.stringify(row === undefined ? null : row.costs)
+      )
+    }
+    const surveyRow = surveyed.find((r) => r.header === "tests/c-import/survey.h")
+    check(
+      "interop survey: survey.h's opaque handle and out classes call at C's cost, and survey_name copies its string",
+      surveyRow !== undefined &&
+        ["survey_lock_new", "survey_lock_take", "survey_lock_free", "survey_open", "survey_count", "survey_norm"].every(
+          (name) => surveyRow.atCostNames.includes(name)
+        ) &&
+        surveyRow.costs.map((c) => c.name).join() === "survey_name",
+      JSON.stringify(surveyRow === undefined ? null : surveyRow.costs)
+    )
+
     const out = path.join(cImportDir, "out.ts")
     const help = cImport(["--help"])
     check(
@@ -63722,6 +63916,241 @@ if (!only || "net_read_split".includes(only)) {
         detail
       )
     }
+  }
+}
+
+// Fastest S2 (#3442): fib's accumulator loop keeps its overflow check. The
+// loop carries the sum's headroom below MAX and leaves for the checked replay
+// in rec.call on a step's borrow (src/emit-accumulate.ts), so each run of
+// tests/cases/fb_s2_fib_overflow.ts that passes MAX or MIN must panic as its
+// --no-elision build does, byte for byte, with "attempt to add with
+// overflow" and exit 1; and the default build must be the loop with its
+// borrow test, or there is no loop under test.
+if (!only || "fb_s2_fib_overflow".includes(only)) {
+  const name = "fb_s2_fib_overflow"
+  const dir = path.join(buildDir, "fb-s2")
+  fs.mkdirSync(dir, { recursive: true })
+  const src = path.join(casesDir, `${name}.ts`)
+  const exes = []
+  let failed = null
+  for (const [side, flags] of [
+    ["loop", []],
+    ["recursion", ["--no-elision"]],
+  ]) {
+    const base = path.join(dir, `${name}-${side}`)
+    const built = spawnNish([src, "-o", `${base}.ll`, ...flags], { cwd: root, encoding: "utf8", timeout: 120000 })
+    const linked = built.status === 0 ? linkNative(base, `${base}.ll`) : null
+    if (linked === null || linked.status !== 0) {
+      failed = `${side} build:\n${shown(linked ?? built)}`
+      break
+    }
+    exes.push(base)
+  }
+  const ir = failed === null ? fs.readFileSync(`${exes[0]}.ll`, "utf8") : ""
+  check(
+    `${name}: the default build is the loop, testing a usub borrow, and the --no-elision build the recursion`,
+    failed === null &&
+      ir.includes("\nrec.head:") &&
+      ir.includes("@llvm.usub.with.overflow.i32") &&
+      !fs.readFileSync(`${exes[1]}.ll`, "utf8").includes("\nrec.head:"),
+    failed ?? ir
+  )
+  for (const argv of [["0"], ["1"], ["2"], ["3"]]) {
+    const [loop, recursion] =
+      failed === null ? exes.map((exe) => spawnSync(exe, argv, { timeout: 60000 })) : [null, null]
+    check(
+      `${name} ${argv[0]}: panics with "attempt to add with overflow", exit 1, as its --no-elision build does`,
+      loop !== null &&
+        loop.status === 1 &&
+        String(loop.stdout) === "" &&
+        String(loop.stderr).includes("attempt to add with overflow") &&
+        loop.status === recursion.status &&
+        loop.stdout.equals(recursion.stdout) &&
+        loop.stderr.equals(recursion.stderr),
+      loop === null ? failed : `--- loop\n${shown(loop)}\n--- --no-elision\n${shown(recursion)}`
+    )
+  }
+}
+
+// Fastest S2 (#3442): fib's loop is written rotated (src/emit-accumulate.ts),
+// so LLVM has no rotation to decline: entry runs a copy of the n < 2 test on
+// the incoming n and leaves for a copy of the base (if.then.enter, which adds
+// the incoming n to a sum of 0) or enters the loop, and rec.body, after the
+// header's borrow test, runs the original as the latch's. The cold call's
+// prev is MAX - (last + room), the spelling that keeps llc from merging the
+// exit's add into the cold block's. A build that loses either test, branches
+// from entry to rec.head again, sends the guard to the loop's own base, or
+// spells prev as rec.sum - rec.last fails here. tests/cases/fb_s2_fib_edges.ts
+// takes each exit, and its run 0 passes MAX at the latch's base, where it must
+// panic as its --no-elision build does.
+if (!only || "fb_s2_fib_edges".includes(only)) {
+  const name = "fb_s2_fib_edges"
+  const dir = path.join(buildDir, "fb-s2")
+  fs.mkdirSync(dir, { recursive: true })
+  const shaped = path.join(dir, "fb_s2_fib-rotated.ll")
+  const built = spawnNish([path.join(casesDir, "fb_s2_fib.ts"), "-o", shaped], {
+    cwd: root,
+    encoding: "utf8",
+    timeout: 120000,
+  })
+  const ir = built.status === 0 ? fs.readFileSync(shaped, "utf8") : ""
+  const start = ir.indexOf("define internal noundef i32 @fib(")
+  const fib = start < 0 ? "" : ir.slice(start, ir.indexOf("\n}\n", start))
+  const block = (label) => {
+    const at = fib.indexOf(`\n${label}:\n`)
+    if (at < 0) {
+      return ""
+    }
+    const end = fib.indexOf("\n\n", at + 1)
+    return fib.slice(at, end < 0 ? fib.length : end)
+  }
+  const entry = fib.slice(0, fib.indexOf("\n\n") < 0 ? fib.length : fib.indexOf("\n\n"))
+  check(
+    `${name}: fib's loop is rotated, entry testing n.in < 2 for its own base copy and the latch in rec.body testing n < 2 after the header's borrow test`,
+    built.status === 0 &&
+      entry.includes("icmp slt i32 %n.in, 2") &&
+      entry.includes("label %if.then.enter, label %if.end") &&
+      !entry.includes("br label %rec.head") &&
+      block("if.then.enter").includes("@llvm.sadd.with.overflow.i32(i32 0, i32 %n.in)") &&
+      block("rec.call").includes("%rec.spent = add i32 %rec.last, %rec.room") &&
+      block("rec.head").includes("br i1 %rec.cold, label %rec.call, label %rec.body") &&
+      block("rec.body").includes("icmp slt i32 %n, 2") &&
+      fib.includes("@llvm.usub.with.overflow.i32"),
+    built.status === 0 ? fib : shown(built)
+  )
+  const src = path.join(casesDir, `${name}.ts`)
+  const exes = []
+  let failed = null
+  for (const [side, flags] of [
+    ["loop", []],
+    ["recursion", ["--no-elision"]],
+  ]) {
+    const base = path.join(dir, `${name}-${side}`)
+    const made = spawnNish([src, "-o", `${base}.ll`, ...flags], { cwd: root, encoding: "utf8", timeout: 120000 })
+    const linked = made.status === 0 ? linkNative(base, `${base}.ll`) : null
+    if (linked === null || linked.status !== 0) {
+      failed = `${side} build:\n${shown(linked ?? made)}`
+      break
+    }
+    exes.push(base)
+  }
+  const [loop, recursion] = failed === null ? exes.map((exe) => spawnSync(exe, ["0"], { timeout: 60000 })) : [null, null]
+  check(
+    `${name} 0: MAX passed at the latch's base panics with "attempt to add with overflow", exit 1, as its --no-elision build does`,
+    loop !== null &&
+      fs.readFileSync(`${exes[0]}.ll`, "utf8").includes("\nrec.head:") &&
+      loop.status === 1 &&
+      String(loop.stdout) === "" &&
+      String(loop.stderr).includes("attempt to add with overflow") &&
+      loop.status === recursion.status &&
+      loop.stdout.equals(recursion.stdout) &&
+      loop.stderr.equals(recursion.stderr),
+    loop === null ? failed : `--- loop\n${shown(loop)}\n--- --no-elision\n${shown(recursion)}`
+  )
+}
+
+// Fastest S3 (#3442): what `--profile speed` hands clang. The profile is -O3,
+// LTO, -DNDEBUG and section GC, never a -march, -mcpu, -mtune or fast-math
+// flag, and it adds no tune-cpu, target-cpu or target-features to the .ll, so
+// its binary runs on every CPU of its architecture and no flag relaxes floating
+// point. Every whole-module tune measured slowed a bench row
+// (docs/perf-gaps.md, "result"). A CC shim logs each clang argument and keeps
+// a copy of each .ll it is handed before running clang.
+if (!only || "speed-flags".includes(only)) {
+  const name = "speed-flags"
+  const dir = path.join(buildDir, "speed_flags")
+  fs.rmSync(dir, { recursive: true, force: true })
+  fs.mkdirSync(dir, { recursive: true })
+  const ll = path.join(dir, "res_basic.ll")
+  const emitted = spawnNish([path.join(casesDir, "res_basic.ts"), "-o", ll], { cwd: root, encoding: "utf8", timeout: 120000 })
+  check(`${name}: res_basic compiles to a .ll`, emitted.status === 0, shown(emitted))
+  const shim = path.join(dir, "cc")
+  fs.writeFileSync(
+    shim,
+    [
+      "#!/usr/bin/env bash",
+      'for a in "$@"; do',
+      '  printf "%s\\n" "$a" >> "$SPEED_FLAGS_LOG"',
+      '  case "$a" in *.ll) cp -- "$a" "$(mktemp -p "$SPEED_FLAGS_KEEP" XXXXXXXX.ll)" ;; esac',
+      "done",
+      'exec clang "$@"',
+      "",
+    ].join("\n"),
+    { mode: 0o755 }
+  )
+  // Links res_basic under `args`, and answers the link, every argument clang
+  // was given, and the .ll copies clang read. build.sh runs its clang calls in
+  // parallel, so each copy takes a unique mktemp name.
+  const linkWith = (label, args) => {
+    const keep = path.join(dir, label)
+    fs.mkdirSync(keep, { recursive: true })
+    const log = path.join(dir, `${label}.log`)
+    fs.writeFileSync(log, "")
+    const exe = path.join(dir, `res_basic_${label}`)
+    const linked = spawnSync(
+      "bash",
+      [path.join(root, "scripts", "build.sh"), ll, path.join(root, "runtime", "runtime.c"), "-o", exe, ...args],
+      {
+        cwd: root,
+        encoding: "utf8",
+        timeout: 300000,
+        env: { ...process.env, CC: shim, SPEED_FLAGS_LOG: log, SPEED_FLAGS_KEEP: keep },
+      }
+    )
+    const argv = fs.readFileSync(log, "utf8").split("\n").filter((a) => a !== "")
+    const copies = fs.readdirSync(keep).map((f) => fs.readFileSync(path.join(keep, f), "utf8"))
+    return { linked, exe, argv, copies }
+  }
+  const groupsOf = (ir) => ir.split("\n").filter((l) => /^attributes #\d+ = \{/.test(l))
+  const tuned = (ir) => groupsOf(ir).filter((g) => g.includes('"tune-cpu"='))
+  const portable = (argv) =>
+    argv.filter((a) =>
+      /^-march=|^-mcpu=|^-mtune=|^-Ofast$|fast-math|^-ffp-contract=fast|^-funsafe-math|^-ffinite-math|^-fno-honor|^-freciprocal-math|^-fassociative-math/.test(a)
+    )
+  if (emitted.status === 0) {
+    const speed = linkWith("speed", ["--profile", "speed"])
+    const shownSpeed = `${shown(speed.linked)}\nargv: ${speed.argv.join(" ")}`
+    check(`${name}: res_basic links under --profile speed`, speed.linked.status === 0, shownSpeed)
+    const ran = speed.linked.status === 0 ? spawnSync(speed.exe, [], { encoding: "utf8", timeout: 60000 }) : speed.linked
+    check(
+      `${name}: the speed build prints res_basic.out`,
+      ran.status === 0 && ran.stdout === fs.readFileSync(path.join(casesDir, "res_basic.out"), "utf8"),
+      shown(ran)
+    )
+    for (const flag of ["-O3", "-flto", "-DNDEBUG"]) {
+      check(`${name}: the speed profile passes ${flag}`, speed.argv.includes(flag), shownSpeed)
+    }
+    check(
+      `${name}: the speed profile passes no -march, -mcpu, -mtune or fast-math flag`,
+      speed.argv.length > 0 && portable(speed.argv).length === 0,
+      portable(speed.argv).join(" ") || shownSpeed
+    )
+    check(
+      `${name}: the module's own .ll is left untuned`,
+      tuned(fs.readFileSync(ll, "utf8")).length === 0,
+      tuned(fs.readFileSync(ll, "utf8")).join("\n")
+    )
+    check(
+      `${name}: the .ll clang reads under speed sets no tune-cpu, target-cpu or target-features`,
+      speed.copies.length > 0 && speed.copies.every((ir) => !/"tune-cpu"=|"target-cpu"=|"target-features"=/.test(ir)),
+      speed.copies.flatMap(groupsOf).join("\n") || shownSpeed
+    )
+    check(
+      `${name}: the shim kept one copy of each .ll clang was given under speed`,
+      speed.copies.length === speed.argv.filter((a) => a.endsWith(".ll")).length,
+      `${speed.copies.length} copies\n${shownSpeed}`
+    )
+    const size = linkWith("size", ["--profile", "size"])
+    check(
+      `${name}: the size profile's .ll is untuned`,
+      size.linked.status === 0 && size.copies.length > 0 && size.copies.every((ir) => tuned(ir).length === 0),
+      `${shown(size.linked)}\n${size.copies.flatMap(tuned).join("\n")}`
+    )
+    check(
+      `${name}: the shim kept one copy of each .ll clang was given under size`,
+      size.copies.length === size.argv.filter((a) => a.endsWith(".ll")).length,
+      `${size.copies.length} copies\nargv: ${size.argv.join(" ")}`
+    )
   }
 }
 

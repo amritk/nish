@@ -4,6 +4,7 @@
 
 @nish_arena = external global %struct.nish_arena, align 8
 
+declare i1 @llvm.expect.i1(i1, i1)
 declare noalias noundef nonnull align 8 i8* @nish_arena_grow(i64 noundef) #2
 declare void @nish_free_arena() #1
 declare noundef i64 @nish_arena_mark() #1
@@ -52,23 +53,24 @@ entry:
   %6 = getelementptr inbounds %struct.nish_result.i32.i32, %struct.nish_result.i32.i32* %nish_result.i32.i32.obj, i32 0, i32 0
   %7 = load i1, i1* %6, align 1
   %8 = xor i1 %7, true
-  br i1 %8, label %if.then, label %if.end
+  %9 = call i1 @llvm.expect.i1(i1 %8, i1 false)
+  br i1 %9, label %if.then, label %if.end
 
 if.then:
-  %9 = getelementptr inbounds %struct.nish_result.i32.i32, %struct.nish_result.i32.i32* %nish_result.i32.i32.obj, i32 0, i32 2
-  %10 = load i32, i32* %9, align 4
-  %11 = call { i32, i1 } @llvm.ssub.with.overflow.i32(i32 0, i32 %10)
-  %12 = extractvalue { i32, i1 } %11, 0
-  %13 = extractvalue { i32, i1 } %11, 1
-  br i1 %13, label %ovf.fail, label %ovf.ok
+  %10 = getelementptr inbounds %struct.nish_result.i32.i32, %struct.nish_result.i32.i32* %nish_result.i32.i32.obj, i32 0, i32 2
+  %11 = load i32, i32* %10, align 4
+  %12 = call { i32, i1 } @llvm.ssub.with.overflow.i32(i32 0, i32 %11)
+  %13 = extractvalue { i32, i1 } %12, 0
+  %14 = extractvalue { i32, i1 } %12, 1
+  br i1 %14, label %ovf.fail, label %ovf.ok
 
 ovf.ok:
-  ret i32 %12
+  ret i32 %13
 
 if.end:
-  %14 = getelementptr inbounds %struct.nish_result.i32.i32, %struct.nish_result.i32.i32* %nish_result.i32.i32.obj, i32 0, i32 1
-  %15 = load i32, i32* %14, align 4
-  ret i32 %15
+  %15 = getelementptr inbounds %struct.nish_result.i32.i32, %struct.nish_result.i32.i32* %nish_result.i32.i32.obj, i32 0, i32 1
+  %16 = load i32, i32* %15, align 4
+  ret i32 %16
 
 ovf.fail:
   call void @nish_panic_overflow(i32 3)
@@ -176,14 +178,15 @@ entry:
   %44 = load %struct.nish_result.i32.i32*, %struct.nish_result.i32.i32** %inner.addr, align 8
   %45 = getelementptr inbounds %struct.nish_result.i32.i32, %struct.nish_result.i32.i32* %44, i32 0, i32 0
   %46 = load i1, i1* %45, align 1
-  br i1 %46, label %if.then, label %if.end
+  %47 = call i1 @llvm.expect.i1(i1 %46, i1 true)
+  br i1 %47, label %if.then, label %if.end
 
 if.then:
-  %47 = load %struct.nish_result.i32.i32*, %struct.nish_result.i32.i32** %inner.addr, align 8
-  %48 = getelementptr inbounds %struct.nish_result.i32.i32, %struct.nish_result.i32.i32* %47, i32 0, i32 1
-  %49 = load i32, i32* %48, align 4
-  %50 = call i8* @nish_str_from_i32(i32 %49)
-  call void @nish_print(i8* %50)
+  %48 = load %struct.nish_result.i32.i32*, %struct.nish_result.i32.i32** %inner.addr, align 8
+  %49 = getelementptr inbounds %struct.nish_result.i32.i32, %struct.nish_result.i32.i32* %48, i32 0, i32 1
+  %50 = load i32, i32* %49, align 4
+  %51 = call i8* @nish_str_from_i32(i32 %50)
+  call void @nish_print(i8* %51)
   br label %if.end
 
 if.end:

@@ -448,7 +448,7 @@ the seven AWFY ports, fourteen crypto kernels (the eleven of
 `bench/crypto/`'s families, `hash/`'s SHA3-256 and `kem/`'s ML-KEM-768
 decapsulation among them, with HMAC-SHA-256 and HKDF-SHA-256, and
 `bench/jwt-verify`'s HS256 `verify`), one `nish/gfx` program counted with nothing drawn
-(`gfx-raytrace`) and thirty-six programs that drive the
+(`gfx-raytrace`) and forty programs that drive the
 std/ modules the panic ratchet counts (`std-threads`, `std-json-typed`,
 `std-cli-args`, `std-http1`, `std-router`, `std-ring`, `std-net-quic-packet`, `std-net-tls-record`,
 `std-net-dns-message`, `std-net-http2-frame`, `pg-codec` and `pg-carrier`
@@ -467,8 +467,10 @@ empty, grown again in place and read back node by node, `std-yaml-json-load` for
 `nish/regex`'s compile, `test` and `findAll` with and without a literal prefix, and `std-text`
 for `nish/text`'s `splitLines`, `trim` and `indexOfAny`, `std-failure` for
 `nish/failure`'s error chains, `temporal-tzif` for `nish/temporal-tzif`'s TZif reader, and `json-feed` for twenty-object feeds written
-from `copyBytes` fragments, `jsonPutString` and `putDecimalI32`, and `record-json` for a
-class record's array fields written as JSON through a byte buffer held in a field; `--only std` names them, and the pool is pinned to one thread
+from `copyBytes` fragments, `jsonPutString` and `putDecimalI32`, `record-json` for a
+class record's array fields written as JSON through a byte buffer held in a field, `std-bytes-index-of-byte` for
+`indexOfByte`, `std-json-lines` for `jsonLineSpans` and `jsonLinesCheck`, and `std-date` for `nish/date`'s
+`dateUTC`, UTC field readers and `toISOString`; `--only std` names them, and the pool is pinned to one thread
 with `NISH_NUM_THREADS=1` so a runner's core count does not move the count). `npm test`
 fails when any of them runs more than 0.1% above its count.
 

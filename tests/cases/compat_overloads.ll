@@ -103,4 +103,4 @@ attributes #3 = { nounwind "probe-stack"="inline-asm" }
 !7 = !{i32 8, !"branch-target-enforcement", i32 1}
 !8 = !{i32 8, !"sign-return-address", i32 1}
 !9 = !{i32 4, !"probe-stack", !"inline-asm"}
-!10 = !{!"f64", !"nullish", !"optional-chaining", !"string-switch", !"for-of-string", !"optional-params", !"overloads"}
+!10 = !{!"f64", !"nullish", !"optional-chaining", !"string-switch", !"for-of-string", !"optional-params", !"overloads", !"date"}

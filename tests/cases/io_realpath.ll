@@ -16,6 +16,7 @@
 @.str.12 = private unnamed_addr constant { i64, [6 x i8] } { i64 5, [6 x i8] c"false\00" }, align 8
 @nish_arena = external global %struct.nish_arena, align 8
 
+declare i1 @llvm.expect.i1(i1, i1)
 declare noalias noundef nonnull align 8 i8* @nish_arena_grow(i64 noundef) #1
 declare void @nish_free_arena() #2
 declare noundef i64 @nish_arena_mark() #2
@@ -181,19 +182,20 @@ cond.end.1:
   %60 = load %struct.nish_result.str.i32*, %struct.nish_result.str.i32** %here.addr, align 8
   %61 = getelementptr inbounds %struct.nish_result.str.i32, %struct.nish_result.str.i32* %60, i32 0, i32 0
   %62 = load i1, i1* %61, align 1
-  br i1 %62, label %if.then, label %if.end
+  %63 = call i1 @llvm.expect.i1(i1 %62, i1 true)
+  br i1 %63, label %if.then, label %if.end
 
 if.then:
-  %63 = load %struct.nish_result.str.i32*, %struct.nish_result.str.i32** %here.addr, align 8
-  %64 = getelementptr inbounds %struct.nish_result.str.i32, %struct.nish_result.str.i32* %63, i32 0, i32 1
-  %65 = load i8*, i8** %64, align 8
-  %66 = bitcast i8* %65 to i64*
-  %67 = load i64, i64* %66, align 8
-  %68 = trunc i64 %67 to i32
-  %69 = icmp sgt i32 %68, 0
-  %70 = select i1 %69, i8* bitcast ({ i64, [5 x i8] }* @.str.11 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.12 to i8*)
-  %71 = call i8* @nish_str_concat(i8* bitcast ({ i64, [11 x i8] }* @.str.10 to i8*), i8* %70)
-  call void @nish_print(i8* %71)
+  %64 = load %struct.nish_result.str.i32*, %struct.nish_result.str.i32** %here.addr, align 8
+  %65 = getelementptr inbounds %struct.nish_result.str.i32, %struct.nish_result.str.i32* %64, i32 0, i32 1
+  %66 = load i8*, i8** %65, align 8
+  %67 = bitcast i8* %66 to i64*
+  %68 = load i64, i64* %67, align 8
+  %69 = trunc i64 %68 to i32
+  %70 = icmp sgt i32 %69, 0
+  %71 = select i1 %70, i8* bitcast ({ i64, [5 x i8] }* @.str.11 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.12 to i8*)
+  %72 = call i8* @nish_str_concat(i8* bitcast ({ i64, [11 x i8] }* @.str.10 to i8*), i8* %71)
+  call void @nish_print(i8* %72)
   br label %if.end
 
 if.end:

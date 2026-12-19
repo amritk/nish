@@ -32639,6 +32639,36 @@ const DECLARED = [
     changelog: "one instantiation per reference set",
     why: "a function reference passed to a function-typed parameter instantiates the callee once per reference set as <callee>$fn.ref.<n>, taking the set's dispatcher value as a parameter, where the reference instantiated it once per call site through a forwarding arrow",
   })),
+  // WP28 C-lib: the `date` feature joins the dialect, and its UTC `Date` object compiles.
+  ...[
+    "compat_for_of_string",
+    "compat_for_of_string_fresh",
+    "compat_for_of_string_invalid",
+    "compat_nullish_narrowed",
+    "compat_nullish_never_missing",
+    "compat_optional_chain_element",
+    "compat_optional_params",
+    "compat_overloads",
+    "compat_string_switch",
+    "compat_string_switch_flow",
+  ].map((name) => ({
+    program: `tests/cases/${name}.ts`,
+    file: `${name}.ll`,
+    changelog: "a UTC Date object under the compatibility dialect's date feature",
+    why: 'the case is compiled under --compat, which turns on every feature, and the `!nish.compat` mark lists `date` after `overloads`, `!{..., !"overloads", !"date"}`, which the reference\'s mark does not',
+  })),
+  {
+    program: "tests/link/compat_date/main.ts",
+    file: "exit",
+    changelog: "a UTC Date object under the compatibility dialect's date feature",
+    why: "a case new in this change: its package.json turns on `date`, which binds `Date` to std/date.ts's class; the reference has no such feature and refuses `Date` as a type",
+  },
+  {
+    program: "bench/std-date.ts",
+    file: "exit",
+    changelog: "a UTC Date object under the compatibility dialect's date feature",
+    why: "a counted program new in this change that imports `nish/date`, which the reference's standard library does not have",
+  },
   // #3362 (WP51): a field or element holding a function reference is passed for a function parameter, read once at its place among the arguments.
   ...["tests/cases/fnref_arg_field.ts", "tests/cases/fnref_arg_element.ts"].map((program) => ({
     program,
@@ -32752,6 +32782,19 @@ const DECLARED = [
     changelog: "tagged-union state",
     why: "the case reads JsonDecoder.unionReread(), a method the reference's std/json-typed.ts does not have (there unionReread is a decoder field), so the reference refuses it and the candidate compiles it",
   },
+  // Fastest S2: the accumulator loop carries the sum's headroom below MAX,
+  // tests each step's usub borrow in its header, and is written rotated.
+  ...[
+    ["tests/cases/compact_list.ts", "compact_list.ll"],
+    ["tests/cases/fb_s2_fib.ts", "fb_s2_fib.ll"],
+    ["tests/cases/fb_s2_fib_overflow.ts", "fb_s2_fib_overflow.ll"],
+    ["tests/cases/fb_s2_fib_edges.ts", "fb_s2_fib_edges.ll"],
+  ].map(([program, file]) => ({
+    program,
+    file,
+    changelog: "fib 5% faster than C and Rust native, overflow check kept",
+    why: "a self-recursive checked sum's loop carries the sum's headroom below the type's largest value instead of the previous sum, subtracts each step's value with llvm.usub.with.overflow, and leaves for the checked call in rec.call on the borrow; where the body's test only reads the parameters, the loop is written rotated, entry testing a copy of it ahead of a cloned base and rec.body testing it at the latch, so the module declares the usub and its loop's phis, tests and blocks move",
+  })),
   // WP62 S2: the self-hosted `nish schema` modules link std/json-tokenizer, whose field `off` became `unionReread` on main.
   ...["src/compile.ts", "src/schema-cli.ts", "src/schema-emit.ts"].map((program) => ({
     program,
@@ -32789,6 +32832,55 @@ const DECLARED = [
     changelog: "tagged unions and the allOf merge",
     why: "a case new in this change: its classes carry `unknown` in their typed-JSON options, which the reference does not have",
   },
+  {
+    changelog: "hint Ok as the likely Result outcome",
+    why: "each isOk()/isErr() test passes through llvm.expect.i1 (Ok expected), which adds one call and its declare and renumbers the values after it; removing the calls gives the reference's IR",
+    undo: (text) => {
+      const hint = /^ {2}%(\d+) = call i1 @llvm\.expect\.i1\(i1 (%[\w.]+), i1 (?:true|false)\)(?:, !dbg !\d+)?$/
+      const out = []
+      let body = null
+      const unhint = () => {
+        for (let i = body.length - 1; i >= 0; i--) {
+          const call = hint.exec(body[i])
+          if (call === null) continue
+          const n = Number(call[1])
+          body.splice(i, 1)
+          for (let j = i; j < body.length; j++) {
+            body[j] = body[j].replace(/%(\d+)\b/g, (whole, k) =>
+              Number(k) === n ? call[2] : Number(k) > n ? `%${Number(k) - 1}` : whole
+            )
+          }
+        }
+        out.push(...body)
+        body = null
+      }
+      for (const line of text.split("\n")) {
+        if (body !== null) {
+          body.push(line)
+          if (line === "}") unhint()
+        } else if (line.startsWith("define ")) body = [line]
+        else out.push(line)
+      }
+      if (body !== null) out.push(...body)
+      return out
+        .join("\n")
+        .replace(/\n\ndeclare i1 @llvm\.expect\.i1\(i1, i1\)\n\n/, "\n\n")
+        .replace(/^declare i1 @llvm\.expect\.i1\(i1, i1\)\n/m, "")
+    },
+  },
+  // #2791 (WP99 S0): a `declare function` answering an opaque class or a `declare class` pointer is no allocation site, so a function holding a C handle loses its arena scope.
+  ...[
+    ["tests/cases/ffi_handle_lent.ts", "ffi_handle_lent.ll"],
+    ["tests/cases/ffi_opaque_handle.ts", "ffi_opaque_handle.ll"],
+    ["bench/gfx-arena/main.ts", "gfx.ll"],
+    ["tests/link/export_declare_handle/main.ts", "lib.ll"],
+    ["tests/link/export_declare_header/main.ts", "meter.ll"],
+  ].map(([program, file]) => ({
+    program,
+    file,
+    changelog: "call a C handle without an arena scope",
+    why: "a call of a declare function whose result is an opaque class or a declare class pointer is C's memory, no allocation site, so a function holding one no longer marks and releases the arena around it and the module stops declaring nish_arena_mark and nish_arena_release",
+  })),
 ]
 
 /**
