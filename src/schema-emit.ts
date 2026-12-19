@@ -67,9 +67,23 @@ class SchemaClass {
   tagEnum: string = ""
   members: string[] = []
   wires: string[] = []
-  variants: string[] = []
+  variants: SchemaClass[] = []
   /** Whether a field's constructor calls the union's `defaultX()`. */
   defaultUsed: boolean = false
+  /** Its place in `SchemaGen.classes`. */
+  index: i32 = 0
+}
+
+/** What `tagsOf` reads of a `oneOf` or `anyOf`: its tag key and each branch's wire value. */
+class UnionTags {
+  key: string = ""
+  /** The indexes of the branches that are not `{ "type": "null" }`. */
+  branches: i32[] = []
+  wires: string[] = []
+  /** Each branch's schema, after its `$ref`s. */
+  targets: i32[] = []
+  problem: string = ""
+  problemAt: string = ""
 }
 
 /** A field's type and its zero, before any default is read. */
@@ -391,6 +405,16 @@ const identifierOf = (key: string, camel: boolean): string => {
   return name
 }
 
+/** What follows the last `/` of `ref`: OpenAPI's implicit tag for the schema a `$ref` names. */
+const lastSegment = (ref: string): string => {
+  for (let k = ref.length - 1; k >= 0; k--) {
+    if (ref.slice(k, k + 1) === "/") {
+      return ref.slice(k + 1, ref.length)
+    }
+  }
+  return ref
+}
+
 /** `text` as a class name: every word capitalised, illegal characters dropped. */
 const pascalOf = (text: string): string => {
   const out = new StringBuilder()
@@ -534,6 +558,12 @@ export class SchemaGen {
   frames: i32[] = []
   /** The `$ref` holders being followed, which a `$ref` cycle reaches again. */
   refStack: i32[] = []
+  /**
+   * The schemas a tagged union names as variants, read before any class is
+   * built, and each one's tag key: its class gets the `kind` field.
+   */
+  variantHandles: i32[] = []
+  variantKeys: string[] = []
 
   constructor(doc: JsonDocument, options: SchemaOptions) {
     this.doc = doc
@@ -983,7 +1013,7 @@ export class SchemaGen {
       return this.refType(v, pointer)
     }
     if (doc.get(v, "allOf") >= 0) {
-      return this.allOfType(pointer)
+      return this.allOfType(v, pointer, className)
     }
     if (doc.get(v, "oneOf") >= 0) {
       return this.choiceType(v, pointer, className, "oneOf")
@@ -1103,22 +1133,603 @@ export class SchemaGen {
       if (extra >= 0 && doc.kind(extra) === JSON_VALUE_OBJECT) {
         return this.mapType(v, pointer, className, root, t)
       }
-      return this.classType(v, pointer, className, [v], [pointer], t)
+      return this.classType(v, pointer, className, [v], [pointer], t, v, -1)
     }
     this.refuse(`${pointer}/type`, `unknown type ${doc.stringify(doc.get(v, "type"))}`)
     return null
   }
 
-  /** The type of the `allOf` at `pointer`. */
-  allOfType(pointer: string): SchemaType | null {
-    this.refuse(`${pointer}/allOf`, "`allOf` lands in the next commit")
+  /**
+   * The class `allOf` at `v` merges (§4): at most one `$ref` and inline
+   * object schemas, their properties apart, copied into one class.
+   */
+  allOfType(v: i32, pointer: string, className: string): SchemaType | null {
+    const doc = this.doc
+    const at = `${pointer}/allOf`
+    const list = doc.get(v, "allOf")
+    if (doc.kind(list) !== JSON_VALUE_ARRAY || doc.length(list) === 0) {
+      this.refuse(at, "`allOf` is not a list of schemas")
+      return null
+    }
+    const beside = ["type", "properties", "required", "additionalProperties", "oneOf", "anyOf", "$ref"]
+    for (let k = 0; k < beside.length; k++) {
+      if (doc.get(v, beside[k]) >= 0) {
+        this.refuse(
+          `${pointer}/${beside[k]}`,
+          `\`${beside[k]}\` beside \`allOf\` has no typed-JSON form; put it in a branch`
+        )
+        return null
+      }
+    }
+    const sources: i32[] = []
+    const pointers: string[] = []
+    const keys: string[] = []
+    const keyAt: string[] = []
+    let refIndex = -1
+    let notesFrom = v
+    let extraAt = ""
+    let closedAt = ""
+    for (let i = 0; i < doc.length(list); i++) {
+      const branch = doc.at(list, i)
+      const bp = `${at}/${i}`
+      let source = branch
+      let sourcePointer = bp
+      if (doc.kind(branch) === JSON_VALUE_OBJECT && doc.get(branch, "$ref") >= 0) {
+        if (refIndex >= 0) {
+          this.refuse(
+            bp,
+            "a second `$ref` in `allOf` is beyond the flat merge; one `$ref` and inline objects merge"
+          )
+          return null
+        }
+        source = this.allOfTarget(branch, bp)
+        if (source < 0) {
+          return null
+        }
+        sourcePointer = this.refPointer
+        refIndex = sources.length
+      } else if (!this.isFlatBranch(branch)) {
+        this.refuse(
+          bp,
+          "this `allOf` branch is beyond the flat merge; a branch is one `$ref` or an object schema of `properties`"
+        )
+        return null
+      } else {
+        if (!this.checkKeywords(branch, bp, false) || !this.checkAnnotations(branch, bp)) {
+          return null
+        }
+        const texts = ["title", "description", "additionalProperties"]
+        for (let k = 0; k < texts.length; k++) {
+          if (doc.get(branch, texts[k]) >= 0 && (doc.get(v, texts[k]) >= 0 || (k < 2 && notesFrom !== v))) {
+            this.refuse(`${bp}/${texts[k]}`, `two \`allOf\` branches set \`${texts[k]}\`; one class has one`)
+            return null
+          }
+        }
+        if (doc.get(branch, "additionalProperties") >= 0) {
+          if (extraAt.length > 0) {
+            this.refuse(
+              `${bp}/additionalProperties`,
+              "two `allOf` branches set `additionalProperties`; one class has one"
+            )
+            return null
+          }
+          extraAt = bp
+          const extra = doc.get(branch, "additionalProperties")
+          if (doc.kind(extra) === JSON_VALUE_BOOLEAN && !doc.boolean(extra)) {
+            closedAt = bp
+          }
+        }
+        if (doc.get(branch, "title") >= 0 || doc.get(branch, "description") >= 0) {
+          notesFrom = branch
+        }
+      }
+      const props = doc.get(source, "properties")
+      if (props >= 0 && doc.kind(props) === JSON_VALUE_OBJECT) {
+        for (let p = 0; p < doc.length(props); p++) {
+          const key = doc.keyAt(props, p)
+          const seen = keys.indexOf(key)
+          if (seen >= 0 && seen < keyAt.length) {
+            this.refuse(
+              `${sourcePointer}/properties/${jsonPointerEscape(key)}`,
+              `property \`${key}\` is also #${keyAt[seen]}'s; the flat merge takes each property from one branch`
+            )
+            return null
+          }
+          keys.push(key)
+          keyAt.push(sourcePointer)
+        }
+      }
+      sources.push(source)
+      pointers.push(sourcePointer)
+    }
+    if (closedAt.length > 0) {
+      for (let s = 0; s < sources.length && s < pointers.length; s++) {
+        const props = doc.get(sources[s], "properties")
+        if (pointers[s] !== closedAt && props >= 0 && doc.length(props) > 0) {
+          this.refuse(
+            `${closedAt}/additionalProperties`,
+            `\`additionalProperties: false\` here refuses #${pointers[s]}'s properties, which JSON Schema validates branch by branch; move it beside \`allOf\`'s merge into one branch`
+          )
+          return null
+        }
+      }
+    }
+    return this.classType(v, pointer, className, sources, pointers, new SchemaType(), notesFrom, refIndex)
+  }
+
+  /** The object schema the `$ref` branch `branch` of an `allOf` names, or -1. */
+  allOfTarget(branch: i32, pointer: string): i32 {
+    const doc = this.doc
+    let target = branch
+    for (let hop = 0; hop < 8; hop++) {
+      const ref = doc.get(target, "$ref")
+      if (ref < 0) {
+        if (!this.isFlatBranch(target) || doc.get(target, "type") < 0) {
+          this.refuse(
+            pointer,
+            "this `$ref` names a schema that is not a plain object schema, which the flat merge copies"
+          )
+          return -1
+        }
+        const at = this.refPointer
+        if (!this.checkKeywords(target, at, false) || !this.checkAnnotations(target, at)) {
+          return -1
+        }
+        this.refPointer = at
+        return target
+      }
+      if (doc.kind(ref) !== JSON_VALUE_STRING) {
+        this.refuse(`${pointer}/$ref`, "`$ref` is not a string")
+        return -1
+      }
+      target = this.resolveRef(doc.string(ref), `${pointer}/$ref`)
+      if (target < 0) {
+        return -1
+      }
+      if (doc.kind(target) !== JSON_VALUE_OBJECT) {
+        this.refuse(
+          pointer,
+          "this `$ref` names a schema that is not a plain object schema, which the flat merge copies"
+        )
+        return -1
+      }
+    }
+    this.refuse(pointer, "this `$ref` follows more than 8 `$ref`s")
+    return -1
+  }
+
+  /** Whether `v` is an object schema of `properties` that the flat merge copies. */
+  isFlatBranch(v: i32): boolean {
+    const doc = this.doc
+    if (doc.kind(v) !== JSON_VALUE_OBJECT) {
+      return false
+    }
+    const shapes = ["$ref", "oneOf", "anyOf", "allOf", "items", "nullable"]
+    for (let k = 0; k < shapes.length; k++) {
+      if (doc.get(v, shapes[k]) >= 0) {
+        return false
+      }
+    }
+    const type = doc.get(v, "type")
+    if (type >= 0) {
+      return doc.kind(type) === JSON_VALUE_STRING && doc.string(type) === "object"
+    }
+    return doc.get(v, "properties") >= 0
+  }
+
+  /**
+   * The tagged union `one` (`oneOf` or `anyOf`) at `v` names (§4): an enum
+   * of its tags, each branch a class with a `readonly kind`, and the type of
+   * them all.
+   */
+  unionType(v: i32, pointer: string, className: string, one: string, nullable: boolean): SchemaType | null {
+    const doc = this.doc
+    const at = `${pointer}/${one}`
+    const tags = this.tagsOf(v, one, pointer, true)
+    if (this.failure.length > 0) {
+      return null
+    }
+    if (tags.problem.length > 0) {
+      this.refuse(tags.problemAt, tags.problem)
+      return null
+    }
+    const given = this.nameFor(pointer)
+    const cls = new SchemaClass()
+    cls.name = given.length > 0 ? given : className
+    cls.pointer = pointer
+    cls.isUnion = true
+    cls.tagEnum = `${cls.name}Tag`
+    cls.wires = tags.wires
+    if (!this.claimName(cls.name, pointer) || !this.claimName(cls.tagEnum, pointer)) {
+      return null
+    }
+    for (let b = 0; b < tags.wires.length && b < tags.branches.length; b++) {
+      const member = pascalOf(tags.wires[b])
+      const seen = cls.members.indexOf(member)
+      if (seen >= 0 && seen < tags.wires.length) {
+        this.refuse(
+          `${at}/${tags.branches[b]}`,
+          `tags \`${tags.wires[seen]}\` and \`${tags.wires[b]}\` are both \`${cls.tagEnum}.${member}\``
+        )
+        return null
+      }
+      cls.members.push(member)
+    }
+    const notes = this.annotations(v)
+    cls.comments = notes.comments
+    cls.doc = this.jsdoc(notes, [])
+    cls.index = this.classes.length
+    this.classes.push(cls)
+    const t = new SchemaType()
+    t.kind = "union"
+    t.cls = cls
+    t.text = cls.name
+    t.ctorValue = `default${cls.name}()`
+    t.zero = t.ctorValue
+    this.remember(v, t)
+    const list = doc.get(v, one)
+    // The default (§5.1) makes the first variant: `checkDefaults` finds a cycle.
+    this.frames.push(-1)
+    for (let b = 0; b < tags.branches.length && b < tags.wires.length && b < cls.members.length; b++) {
+      const i = tags.branches[b]
+      const bt = this.typeOf(doc.at(list, i), `${at}/${i}`, `${cls.name}${cls.members[b]}`, false)
+      if (bt === null || !this.addVariant(cls, bt, `${at}/${i}`, tags.key, b)) {
+        this.frames.pop()
+        return null
+      }
+    }
+    this.frames.pop()
+    return nullable ? this.nullableOf(t, pointer) : t
+  }
+
+  /** Makes the class `bt` names the `b`th variant of the union `cls`. */
+  addVariant(cls: SchemaClass, bt: SchemaType, pointer: string, key: string, b: i32): boolean {
+    const vc = bt.cls
+    if (bt.kind !== "class" || bt.nullable || vc === null) {
+      return this.refuse(pointer, "a union's branch is not an object schema; typed JSON tags only classes")
+    }
+    const tag: SchemaField | null = vc.fields.length > 0 ? vc.fields[0] : null
+    if (vc.tag.length > 0 || tag === null || tag.name !== "kind" || !tag.readonly || tag.key !== key) {
+      return this.refuse(
+        pointer,
+        `class \`${vc.name}\` is a branch of two unions, or of a union nish schema did not find first; typed JSON gives a class one tag`
+      )
+    }
+    if (b < 0 || b >= cls.members.length || b >= cls.wires.length) {
+      return false
+    }
+    tag.type = `${cls.tagEnum}.${cls.members[b]}`
+    tag.init = tag.type
+    tag.t.text = tag.type
+    vc.tag = cls.wires[b]
+    cls.variants.push(vc)
+    return true
+  }
+
+  /**
+   * The tag key and each branch's wire value of the `oneOf` or `anyOf` at
+   * `v`, its first problem in `problem`. Without `report`, a `$ref` that
+   * names nothing is not refused: `typeOf` refuses it where it is used.
+   */
+  tagsOf(v: i32, one: string, pointer: string, report: boolean): UnionTags {
+    const doc = this.doc
+    const out = new UnionTags()
+    const list = doc.get(v, one)
+    const at = `${pointer}/${one}`
+    const saved = this.failure
+    const refs: string[] = []
+    for (let i = 0; i < doc.length(list); i++) {
+      const branch = doc.at(list, i)
+      if (!this.isNullSchema(branch)) {
+        let target = branch
+        let ref = ""
+        for (let hop = 0; hop < 8 && target >= 0 && doc.kind(target) === JSON_VALUE_OBJECT; hop++) {
+          const next = doc.get(target, "$ref")
+          if (next < 0 || doc.kind(next) !== JSON_VALUE_STRING) {
+            break
+          }
+          if (ref.length === 0) {
+            ref = doc.string(next)
+          }
+          target = this.resolveRef(doc.string(next), `${at}/${i}/$ref`)
+        }
+        if (!report) {
+          this.failure = saved
+        }
+        if (target < 0) {
+          out.problem = "a branch's `$ref` names nothing"
+          return out
+        }
+        out.branches.push(i)
+        out.targets.push(target)
+        refs.push(ref)
+      }
+    }
+    const disc = doc.get(v, "discriminator")
+    let mapping = -1
+    if (disc >= 0) {
+      const name = doc.kind(disc) === JSON_VALUE_OBJECT ? doc.get(disc, "propertyName") : -1
+      if (name < 0 || doc.kind(name) !== JSON_VALUE_STRING) {
+        return this.tagProblem(
+          out,
+          `${pointer}/discriminator`,
+          "`discriminator` has no string `propertyName`"
+        )
+      }
+      out.key = doc.string(name)
+      mapping = doc.get(disc, "mapping")
+      if (mapping >= 0 && doc.kind(mapping) !== JSON_VALUE_OBJECT) {
+        return this.tagProblem(out, `${pointer}/discriminator/mapping`, "`mapping` is not an object")
+      }
+      for (let m = 0; mapping >= 0 && m < doc.length(mapping); m++) {
+        const value = doc.at(mapping, m)
+        if (doc.kind(value) !== JSON_VALUE_STRING || refs.indexOf(doc.string(value)) < 0) {
+          return this.tagProblem(
+            out,
+            `${pointer}/discriminator/mapping/${jsonPointerEscape(doc.keyAt(mapping, m))}`,
+            `this \`mapping\` entry names no \`$ref\` of \`${one}\``
+          )
+        }
+      }
+    } else if (out.targets.length > 0) {
+      const first = doc.get(out.targets[0], "properties")
+      for (let p = 0; first >= 0 && doc.kind(first) === JSON_VALUE_OBJECT && p < doc.length(first); p++) {
+        const key = doc.keyAt(first, p)
+        let everyOne = out.key.length === 0
+        for (let b = 0; b < out.targets.length && everyOne; b++) {
+          everyOne = this.tagValue(out.targets[b], key) !== null
+        }
+        if (everyOne) {
+          out.key = key
+        }
+      }
+    }
+    if (out.key.length === 0) {
+      return this.tagProblem(
+        out,
+        at,
+        "an untagged union has no typed-JSON form; give every branch one property with a `const`, or a `discriminator`"
+      )
+    }
+    for (let b = 0; b < out.targets.length && b < refs.length && b < out.branches.length; b++) {
+      let wire: string | null = null
+      for (let m = 0; mapping >= 0 && m < doc.length(mapping) && wire === null; m++) {
+        if (doc.string(doc.at(mapping, m)) === refs[b]) {
+          wire = doc.keyAt(mapping, m)
+        }
+      }
+      if (wire === null) {
+        wire = this.tagValue(out.targets[b], out.key)
+      }
+      if (wire === null && disc >= 0 && refs[b].length > 0) {
+        // OpenAPI's implicit mapping: the schema's name is its tag
+        wire = lastSegment(refs[b])
+      }
+      const bp = `${at}/${out.branches[b]}`
+      if (wire === null) {
+        return this.tagProblem(out, bp, `this branch gives the tag \`${out.key}\` no value`)
+      }
+      if (wire.length === 0) {
+        return this.tagProblem(out, bp, "an empty tag names no enum member")
+      }
+      if (out.wires.indexOf(wire) >= 0) {
+        return this.tagProblem(out, bp, `two branches carry the tag \`${wire}\``)
+      }
+      out.wires.push(wire)
+    }
+    return out
+  }
+
+  /** Sets `out`'s problem, the first only, and gives `out` back. */
+  tagProblem(out: UnionTags, pointer: string, problem: string): UnionTags {
+    if (out.problem.length === 0) {
+      out.problem = problem
+      out.problemAt = pointer
+    }
+    return out
+  }
+
+  /** The tag the object schema `v` gives `key`: a string `const`, or an `enum` of one string. */
+  tagValue(v: i32, key: string): string | null {
+    const doc = this.doc
+    const props = doc.kind(v) === JSON_VALUE_OBJECT ? doc.get(v, "properties") : -1
+    const p = props >= 0 && doc.kind(props) === JSON_VALUE_OBJECT ? doc.get(props, key) : -1
+    if (p < 0 || doc.kind(p) !== JSON_VALUE_OBJECT) {
+      return null
+    }
+    const value = doc.get(p, "const")
+    if (value >= 0 && doc.kind(value) === JSON_VALUE_STRING) {
+      return doc.string(value)
+    }
+    const list = doc.get(p, "enum")
+    if (list >= 0 && doc.kind(list) === JSON_VALUE_ARRAY && doc.length(list) === 1) {
+      const only = doc.at(list, 0)
+      return doc.kind(only) === JSON_VALUE_STRING ? doc.string(only) : null
+    }
     return null
   }
 
-  /** The tagged union `one` (`oneOf` or `anyOf`) at `pointer` names. */
-  unionType(pointer: string, one: string): SchemaType | null {
-    this.refuse(`${pointer}/${one}`, "an untagged union has no typed-JSON form")
+  /**
+   * Registers the branches of every tagged union under `v`, so a variant's
+   * class gets its `kind` field however it is first reached.
+   */
+  findVariants(v: i32, depth: i32): void {
+    const doc = this.doc
+    if (depth > 64 || doc.kind(v) !== JSON_VALUE_OBJECT) {
+      return
+    }
+    const ones = ["oneOf", "anyOf"]
+    for (let o = 0; o < ones.length; o++) {
+      const list = doc.get(v, ones[o])
+      if (list >= 0 && doc.kind(list) === JSON_VALUE_ARRAY && !this.isNullable(list)) {
+        const tags = this.tagsOf(v, ones[o], "", false)
+        for (let b = 0; tags.problem.length === 0 && b < tags.targets.length; b++) {
+          if (this.variantHandles.indexOf(tags.targets[b]) < 0) {
+            this.variantHandles.push(tags.targets[b])
+            this.variantKeys.push(tags.key)
+          }
+        }
+      }
+    }
+    const maps = ["properties", "$defs", "definitions"]
+    for (let m = 0; m < maps.length; m++) {
+      const map = doc.get(v, maps[m])
+      for (let i = 0; map >= 0 && doc.kind(map) === JSON_VALUE_OBJECT && i < doc.length(map); i++) {
+        this.findVariants(doc.at(map, i), depth + 1)
+      }
+    }
+    const lists = ["oneOf", "anyOf", "allOf"]
+    for (let l = 0; l < lists.length; l++) {
+      const list = doc.get(v, lists[l])
+      for (let i = 0; list >= 0 && doc.kind(list) === JSON_VALUE_ARRAY && i < doc.length(list); i++) {
+        this.findVariants(doc.at(list, i), depth + 1)
+      }
+    }
+    this.findVariants(doc.get(v, "items"), depth + 1)
+    this.findVariants(doc.get(v, "additionalProperties"), depth + 1)
+  }
+
+  /** Whether the list `list` is one `null` schema and one other: a nullable, not a union. */
+  isNullable(list: i32): boolean {
+    const doc = this.doc
+    if (doc.length(list) !== 2) {
+      return false
+    }
+    return this.isNullSchema(doc.at(list, 0)) !== this.isNullSchema(doc.at(list, 1))
+  }
+
+  /**
+   * The class a non-null field of type `t` builds in its constructor: the
+   * class, or a union's first variant; -1 for any other field.
+   */
+  builds(t: SchemaType): i32 {
+    const cls = t.cls
+    if (t.nullable || cls === null) {
+      return -1
+    }
+    if (t.kind === "class") {
+      return cls.index
+    }
+    if (t.kind === "union" && cls.variants.length > 0) {
+      return cls.variants[0].index
+    }
+    return -1
+  }
+
+  /**
+   * Refuses what the classes cannot construct (§5.1): a default that builds
+   * its own class again through a union's first variant, an optional field
+   * whose class holds a required union, and a variant no union typed.
+   */
+  checkDefaults(): void {
+    const state: i32[] = []
+    for (let i = 0; i < this.classes.length; i++) {
+      state.push(0)
+    }
+    for (let i = 0; i < this.classes.length; i++) {
+      if (!this.buildsOnce(i, state)) {
+        return
+      }
+    }
+    for (let i = 0; i < this.classes.length; i++) {
+      const cls = this.classes[i]
+      if (
+        cls.fields.length > 0 &&
+        cls.fields[0].name === "kind" &&
+        cls.fields[0].readonly &&
+        cls.tag.length === 0
+      ) {
+        this.refuse(
+          cls.fields[0].pointer,
+          `class \`${cls.name}\` is a union's branch that nish schema did not reach`
+        )
+        return
+      }
+      for (let j = 0; j < cls.fields.length; j++) {
+        const f = cls.fields[j]
+        const held = f.optional && f.t.kind === "class" ? this.builds(f.t) : -1
+        const union: SchemaField | null = held >= 0 ? this.unionHeld(held, 0) : null
+        if (union !== null) {
+          this.refuse(
+            f.pointer,
+            `an optional field of class \`${f.t.text}\`, which holds the union field #${union.pointer}, has no typed-JSON form: a missing key resets the class, and no variant is the one to reset to; list it in \`required\` or allow \`null\``
+          )
+          return
+        }
+      }
+    }
+  }
+
+  /** Walks the constructor of class `i`; false once it refuses a default that never returns. */
+  buildsOnce(i: i32, state: i32[]): boolean {
+    if (i < 0 || i >= state.length || i >= this.classes.length || state[i] === 2) {
+      return true
+    }
+    state[i] = 1
+    const cls = this.classes[i]
+    for (let j = 0; j < cls.fields.length; j++) {
+      const f = cls.fields[j]
+      const next = this.builds(f.t)
+      if (next >= 0 && next < state.length && next < this.classes.length && state[next] === 1) {
+        return this.refuse(
+          f.pointer,
+          `the default of \`${f.t.text}\` here builds a \`${this.classes[next].name}\` that builds one again, so it never returns; allow \`null\`, or make another variant the union's first`
+        )
+      }
+      if (!this.buildsOnce(next, state)) {
+        return false
+      }
+    }
+    state[i] = 2
+    return true
+  }
+
+  /** The first required non-null union field the class `i` builds, through its class fields; else null. */
+  unionHeld(i: i32, depth: i32): SchemaField | null {
+    if (i < 0 || i >= this.classes.length || depth > SCHEMA_MAX_CLASSES) {
+      return null
+    }
+    const cls = this.classes[i]
+    for (let j = 0; j < cls.fields.length; j++) {
+      const f = cls.fields[j]
+      if (f.t.kind === "union" && !f.t.nullable) {
+        return f
+      }
+      const inner: SchemaField | null =
+        f.t.kind === "class" ? this.unionHeld(this.builds(f.t), depth + 1) : null
+      if (inner !== null) {
+        return inner
+      }
+    }
     return null
+  }
+
+  /** Refuses `name` when no class may take it; else true. */
+  claimName(name: string, pointer: string): boolean {
+    if (name.length === 0) {
+      return this.refuse(
+        pointer,
+        `a schema a \`$ref\` names here needs a class name; --name #${pointer}=<Name> names it`
+      )
+    }
+    if (this.classes.length >= SCHEMA_MAX_CLASSES) {
+      return this.refuse(pointer, `more than ${SCHEMA_MAX_CLASSES} classes; nish schema stops there`)
+    }
+    if (listHas(TAKEN_CLASS_NAMES(), name)) {
+      return this.refuse(
+        pointer,
+        `class \`${name}\` is a name a decoding program already has; ${pointer.length === 0 ? "--root <Name>" : `--name #${pointer}=<Name>`} settles it`
+      )
+    }
+    for (let i = 0; i < this.classes.length; i++) {
+      if (this.classes[i].name === name || this.classes[i].tagEnum === name) {
+        return this.refuse(
+          pointer,
+          `class \`${name}\` is also #${this.classes[i].pointer}'s; --name ${`#${pointer}`}=<Name> settles it`
+        )
+      }
+    }
+    return true
   }
 
   /** `inner | null`, which typed JSON decodes from `null` or from `inner`'s form. */
@@ -1173,7 +1784,7 @@ export class SchemaGen {
       }
     }
     if (nulls < 0 || doc.length(list) !== 2) {
-      return this.unionType(pointer, one)
+      return this.unionType(v, pointer, className, one, nulls >= 0)
     }
     if (doc.get(v, "discriminator") >= 0) {
       this.refuse(`${pointer}/discriminator`, "`discriminator` on a nullable names no variants")
@@ -1434,7 +2045,9 @@ export class SchemaGen {
     defaultName: string,
     sources: i32[],
     pointers: string[],
-    t: SchemaType
+    t: SchemaType,
+    notesFrom: i32,
+    refSource: i32
   ): SchemaType | null {
     const doc = this.doc
     const given = this.nameFor(pointer)
@@ -1468,9 +2081,10 @@ export class SchemaGen {
         return null
       }
     }
-    const notes = this.annotations(v)
+    const notes = this.annotations(notesFrom)
     cls.comments = notes.comments
     cls.doc = this.jsdoc(notes, [])
+    cls.index = this.classes.length
     this.classes.push(cls)
     t.kind = "class"
     t.cls = cls
@@ -1480,15 +2094,35 @@ export class SchemaGen {
     this.remember(v, t)
     const required: string[] = []
     for (let s = 0; s < sources.length && s < pointers.length; s++) {
-      if (!this.readClassKeys(cls, sources[s], pointers[s], required)) {
+      if (!this.readClassKeys(cls, sources[s], pointers[s], required, s !== refSource)) {
         return null
       }
+    }
+    // A union's variant decodes its tag into `kind`, which `unionType` types.
+    const variant = this.variantHandles.indexOf(v)
+    const tagKey = variant >= 0 && variant < this.variantKeys.length ? this.variantKeys[variant] : ""
+    if (variant >= 0) {
+      const tag = new SchemaField()
+      tag.name = "kind"
+      tag.key = tagKey
+      tag.pointer = pointer
+      tag.readonly = true
+      for (let s = 0; s < sources.length && s < pointers.length; s++) {
+        const props = doc.get(sources[s], "properties")
+        if (props >= 0 && doc.get(props, tagKey) >= 0) {
+          tag.pointer = `${pointers[s]}/properties/${jsonPointerEscape(tagKey)}`
+        }
+      }
+      cls.fields.push(tag)
     }
     this.frames.push(v)
     for (let s = 0; s < sources.length && s < pointers.length; s++) {
       const props = doc.get(sources[s], "properties")
       const n = props >= 0 ? doc.length(props) : 0
       for (let i = 0; i < n; i++) {
+        if (variant >= 0 && doc.keyAt(props, i) === tagKey) {
+          continue
+        }
         if (!this.property(cls, props, i, pointers[s], required)) {
           this.frames.pop()
           return null
@@ -1501,12 +2135,14 @@ export class SchemaGen {
 
   /**
    * Checks `additionalProperties`, `properties` and `required` of the class
-   * source `v`, and adds its required keys to `required`.
+   * source `v`, and adds its required keys to `required`. Without
+   * `classKeys` (an `allOf` branch's `$ref`), its `additionalProperties`
+   * is not the class's.
    */
-  readClassKeys(cls: SchemaClass, v: i32, pointer: string, required: string[]): boolean {
+  readClassKeys(cls: SchemaClass, v: i32, pointer: string, required: string[], classKeys: boolean): boolean {
     const doc = this.doc
     const extra = doc.get(v, "additionalProperties")
-    if (extra >= 0) {
+    if (extra >= 0 && classKeys) {
       if (doc.kind(extra) !== JSON_VALUE_BOOLEAN) {
         return this.refuse(
           `${pointer}/additionalProperties`,
@@ -1601,6 +2237,17 @@ export class SchemaGen {
     f.type = t.text
     f.ctorValue = t.ctorValue
     f.optional = !required
+    const union = t.cls
+    if (t.kind === "union" && !t.nullable && union !== null) {
+      if (f.optional) {
+        // §5.1: an absent field keeps its initializer, and no variant is the one to keep
+        return this.refuse(
+          pointer,
+          `an optional field of union \`${t.text}\` has no typed-JSON form; list it in \`required\` or allow \`null\``
+        )
+      }
+      union.defaultUsed = true
+    }
     // The class carries an object schema's own annotations.
     const notes = objectField ? new SchemaDoc() : this.annotations(v)
     f.comments = notes.comments
@@ -1836,11 +2483,23 @@ const SCHEMA_2020 = (): string[] => [
 export const generateSchema = (gen: SchemaGen, root: i32, fileStem: string): void => {
   const doc = gen.doc
   gen.rootHandle = root
-  if (doc.kind(root) === JSON_VALUE_OBJECT && doc.get(root, "openapi") >= 0) {
+  const openapi = doc.kind(root) === JSON_VALUE_OBJECT && doc.get(root, "openapi") >= 0
+  if (openapi) {
+    const components = doc.get(root, "components")
+    const schemas =
+      components >= 0 && doc.kind(components) === JSON_VALUE_OBJECT ? doc.get(components, "schemas") : -1
+    for (let i = 0; schemas >= 0 && doc.kind(schemas) === JSON_VALUE_OBJECT && i < doc.length(schemas); i++) {
+      gen.findVariants(doc.at(schemas, i), 0)
+    }
     generateComponents(gen, root)
   } else {
+    gen.findVariants(root, 0)
     generateRoot(gen, root, fileStem)
   }
+  if (gen.failure.length > 0) {
+    return
+  }
+  gen.checkDefaults()
   if (gen.failure.length > 0) {
     return
   }
@@ -1995,8 +2654,35 @@ const addOptions = (out: StringBuilder, cls: SchemaClass): void => {
   if (optional > 0) {
     out.add("],\n")
   }
+  if (cls.tag.length > 0) {
+    out.add("    tag: ")
+    addJsonQuoted(out, cls.tag)
+    out.add(",\n")
+  }
   out.add(cls.unknownError ? '    unknown: "error",\n' : '    unknown: "ignore",\n')
   out.add("  };\n")
+}
+
+/** The union `cls`: its tag enum, its type, and the default a required field of it takes. */
+const addUnion = (out: StringBuilder, cls: SchemaClass): void => {
+  out.add(`export type ${cls.name} = ${variantNames(cls).join(" | ")};\n`)
+  out.add(`export enum ${cls.tagEnum} {\n`)
+  for (let i = 0; i < cls.members.length; i++) {
+    out.add(`  ${cls.members[i]},\n`)
+  }
+  out.add("}\n")
+  if (cls.defaultUsed && cls.variants.length > 0) {
+    out.add(`export const default${cls.name} = (): ${cls.name} => new ${cls.variants[0].name}();\n`)
+  }
+}
+
+/** The class names of the union `cls`'s variants, in its branches' order. */
+const variantNames = (cls: SchemaClass): string[] => {
+  const names: string[] = []
+  for (let i = 0; i < cls.variants.length; i++) {
+    names.push(cls.variants[i].name)
+  }
+  return names
 }
 
 /**
@@ -2019,6 +2705,10 @@ export const emitSchema = (gen: SchemaGen, file: string, sha256: string, flags: 
     out.add("\n")
     addComments(out, cls.comments, "")
     addJsdoc(out, cls.doc, "")
+    if (cls.isUnion) {
+      addUnion(out, cls)
+      continue
+    }
     out.add(`export class ${cls.name} {\n`)
     addOptions(out, cls)
     let assigned = 0
@@ -2030,7 +2720,7 @@ export const emitSchema = (gen: SchemaGen, file: string, sha256: string, flags: 
         out.add(`  ${f.name}: ${f.type};\n`)
         assigned++
       } else {
-        out.add(`  ${f.name}: ${f.type} = ${f.init};\n`)
+        out.add(`  ${f.readonly ? "readonly " : ""}${f.name}: ${f.type} = ${f.init};\n`)
       }
     }
     if (assigned > 0) {
