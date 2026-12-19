@@ -62959,6 +62959,7 @@ if (!only || "playground".includes(only)) {
     // One child runs every program through the pipeline and prints the
     // results as JSON; its timeout bounds the whole run.
     const runner = `
+      import { readFileSync } from "node:fs"
       import { readFile } from "node:fs/promises"
       import { join } from "node:path"
       import { pathToFileURL } from "node:url"
@@ -62975,7 +62976,7 @@ if (!only || "playground".includes(only)) {
       const compiler = new Uint8Array(await readFile(join(dist, "nish.wasm")))
       const run = await createPipeline({ compiler, toolchain, asset })
       const results = []
-      for (const program of JSON.parse(await readFile(0, "utf8"))) {
+      for (const program of JSON.parse(readFileSync(0, "utf8"))) {
         const r = await run({ files: program.files, flags: [...PAGE_FLAGS, ...program.args], argv: program.argv })
         const errors = r.diagnostics.filter((d) => d.severity === "error")
         results.push({ name: program.name, stage: r.stage, status: r.status, stdout: r.stdout, stderr: r.stderr, errors })
