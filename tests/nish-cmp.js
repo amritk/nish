@@ -32775,6 +32775,13 @@ const DECLARED = [
     changelog: "tagged-union state",
     why: "JsonTokenizer's dead i32 field off becomes unionReread in the same slot, so the module's C header names the field unionReread where the reference names it off; one line, no layout change",
   })),
+  // WP62 S3: a new case decoding the classes `nish schema` writes for `$ref`s, maps and nullables.
+  {
+    program: "tests/link/schema_refs/main.ts",
+    file: "exit",
+    changelog: "nish schema follows $ref",
+    why: "a case new in this change: its optional fields take their default in the constructor, which the reference refuses as an optional field with no initializer",
+  },
 ]
 
 /**
