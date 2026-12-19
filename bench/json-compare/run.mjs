@@ -124,7 +124,15 @@ const fail = (msg) => {
 // Options are read and refused before the compiler is looked up, so a bad
 // command line is refused on a host with no build/nish, and --judge needs none.
 const argv = process.argv.slice(2)
-const opts = { rounds: DEFAULT_ROUNDS, mb: 128, only: null, record: false, gate: false, base: null, judge: null }
+const opts = {
+  rounds: DEFAULT_ROUNDS,
+  mb: 128,
+  only: null,
+  record: false,
+  gate: false,
+  base: null,
+  judge: null,
+}
 const given = new Set()
 for (let i = 0; i < argv.length; i++) {
   const arg = argv[i]
@@ -816,7 +824,9 @@ const judgeFixture = () => {
     const impls = Object.keys(f.samples).map(
       (name) => known.find((impl) => impl.name === name) ?? fail(`--judge: ${name} is no implementation`)
     )
-    const runs = new Map(impls.map((impl) => [impl.name, f.samples[impl.name].map((ns) => ({ ns, checksum: "" }))]))
+    const runs = new Map(
+      impls.map((impl) => [impl.name, f.samples[impl.name].map((ns) => ({ ns, checksum: "" }))])
+    )
     const c = { workload: f.workload, corpus: f.corpus, iterations: 1, impls, runs }
     judgeCase(c, held)
     process.stdout.write(`${caseRow(c)}: ${c.gate.pass ? "pass" : "fail"}, ${c.gate.why}\n`)

@@ -119,10 +119,17 @@ import {
   medianOf,
   readAcross,
   spreadOf,
-  timeSpread,
   times3,
 } from "./par-reading.mjs"
-import { HEADLINE_COLUMNS, cpuModel, headCommit, headlineExpected, judgeTable, pinnedTo, twinsExpected } from "./headline/gate.mjs"
+import {
+  HEADLINE_COLUMNS,
+  cpuModel,
+  headCommit,
+  headlineExpected,
+  judgeTable,
+  pinnedTo,
+  twinsExpected,
+} from "./headline/gate.mjs"
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
 const benchDir = path.join(root, "bench")
@@ -342,7 +349,10 @@ const fail = (msg) => {
 // The options are read, and refused, before the compiler is looked up, so a
 // bad option answers where build/nish has not been built.
 const compilerAt = process.argv.indexOf("--compiler")
-const argv = compilerAt >= 0 ? [...process.argv.slice(0, compilerAt), ...process.argv.slice(compilerAt + 2)] : process.argv
+const argv =
+  compilerAt >= 0
+    ? [...process.argv.slice(0, compilerAt), ...process.argv.slice(compilerAt + 2)]
+    : process.argv
 for (let i = 2; i < argv.length; i++) {
   const a = argv[i]
   const next = () => {
@@ -461,7 +471,9 @@ if (opts.pr !== null && opts.raise.size === 0) {
 // `--judge` is `--gate` on samples it is given: the fixture's `base` samples
 // stand for `--base`'s build, and nothing is built or timed.
 if (opts.judge !== null && (opts.base !== null || opts.roundsGiven || opts.only !== null || opts.outGiven)) {
-  fail("--judge takes its rows, their samples and its base from the fixture: no --base, --rounds, --only or --out")
+  fail(
+    "--judge takes its rows, their samples and its base from the fixture: no --base, --rounds, --only or --out"
+  )
 }
 if (opts.judge !== null) {
   opts.gate = true
@@ -537,10 +549,6 @@ const baseCompiler = opts.base === null ? null : resolveSeed(path.resolve(opts.b
 if (baseCompiler?.error !== undefined) {
   fail(`--base: ${baseCompiler.error}`)
 }
-if (opts.judge !== null) {
-  judgeFixture()
-}
-const nishc = compilerFrom(process.argv)
 
 /**
  * The interleaved table's report and verdict over `rows` (see
@@ -549,7 +557,7 @@ const nishc = compilerFrom(process.argv)
  * docs/perf-gaps.md's text. Writes `--out` or stdout and exits: under
  * `--gate`, 1 on any failure.
  */
-function gateReport(rows, preamble, missing, gaps) {
+const gateReport = (rows, preamble, missing, gaps) => {
   // Only a row this table can time can be held to --base: a single-kernel
   // row or a par kernel with twins.
   const timeable = [
@@ -580,7 +588,7 @@ function gateReport(rows, preamble, missing, gaps) {
  * run takes them. `gaps` stands for docs/perf-gaps.md's text, which is read
  * when it is left out.
  */
-function judgeFixture() {
+const judgeFixture = () => {
   let fixture
   try {
     fixture = JSON.parse(fs.readFileSync(opts.judge, "utf8"))
@@ -604,6 +612,11 @@ function judgeFixture() {
   const gaps = fixture.gaps ?? (fs.existsSync(gapsPath) ? fs.readFileSync(gapsPath, "utf8") : "")
   gateReport(rows, [], [], gaps)
 }
+
+if (opts.judge !== null) {
+  judgeFixture()
+}
+const nishc = compilerFrom(process.argv)
 
 // Counting runs only the Nish builds, so the other languages are not looked up.
 if (opts.instructions) {
