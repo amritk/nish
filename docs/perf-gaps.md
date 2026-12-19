@@ -15,8 +15,8 @@ Each table follows the rules in
 **Compiler and bench code.** The Nish side was compiled by `main` at
 `15fdf477` (the PR that adds this page changes no `src/` or `std/` file). The
 timed tables were printed by this page's PR's harness and twins at its branch
-commit `89e555e4`. A squash merge drops that commit, and S9's record names the
-squash commit that holds the same bench code. The harness has moved since
+commit `89e555e4`. A squash merge drops that commit; S9's record re-times the
+headline rows at `main` `28151d57` instead (see "S9's record" below). The harness has moved since
 `89e555e4`: later commits changed `bench/run.mjs`, `bench/par-reading.mjs`,
 `bench/json-compare/run.mjs` and `bench/README.md`. They changed how the
 gate refuses, reads escalations and judges a row, and added `--judge`. Two
@@ -30,6 +30,13 @@ other timed programs and their build commands are unchanged: this reading
 comes from `git diff 89e555e4` on those files. The cachegrind and IR
 attribution below was run on the same compiler, with the binaries built as
 each section says.
+
+**S9's record.** The "Now" paragraphs of fib, sieve, vec3 and result, and
+the headline table in `docs/BENCHMARKS.md`, come from one run at `main`
+`28151d57`: both the compiler and the bench code are that commit's (S9's
+branch changes only docs). That run was pinned to CPU 3 (`taskset -c 3`),
+5 rounds after one warm-up, with `--base` set to a copy of the same
+compiler. The tables under "Before" headings are the attribution stage's.
 
 **Machine.** CPU: Intel(R) Xeon(R) Processor @ 2.10GHz (Emerald Rapids,
 AVX-512), 4 logical cores, Linux 6.18. Each table below says whether its run
@@ -75,9 +82,11 @@ A name that is no row the gate can time (a single-kernel headline row, a par
 kernel with twins, or a `json` case) fails the gate, so a typo cannot hold
 nothing.
 
-This stage escalates the five rows whose fix is in no later stage's files,
-or whose cause the evidence does not establish. Each line says why; the
-row's section has the evidence.
+The attribution stage escalated four rows whose fix was in no later
+stage's files, or whose cause the evidence did not establish. S9, the
+record, adds result, whose stage merged and left a residual gap. Each line
+says why; the row's section has the evidence and its cachegrind figure on
+both sides.
 
 escalated: `vec3` the cost is SLP packing (timed: 10% faster with it off), but turning it off costs nbody 12%, and the per-program switch is in `scripts/build.sh`, outside S4's files
 
@@ -85,9 +94,16 @@ escalated: `par-histogram` the loss did not reproduce here, and the mutex hypoth
 
 escalated: `json serialize, citm_catalog.json` the fix is integer formatting in `std/bytes.ts`, outside S8's files
 
-The other slower rows keep their gate. fib (S2), result (S3), par-compute
-and par-histogram-atomic (S6) each name a fix in their stage's files. json
-typed (S8) is unattributed: S8's attribution todo splits it first.
+escalated: `result` 1.137 × Rust native after S3's hint ([#3464](https://github.com/amritk/nish/pull/3464)); closing it needs a `cmov` conversion that reaches one loop, or profile data, because the whole-module tune that does it slows nbody and the `speed-flags` check pins the speed profile untuned
+
+The other rows that were slower when this page was written:
+- **fib** is closed. S2's loop rotation
+  ([#3458](https://github.com/amritk/nish/pull/3458)) runs it 5% faster
+  than C and Rust native with the overflow check kept; its section has the
+  run.
+- **par-compute and par-histogram-atomic** (S6) and **json typed** (S8)
+  keep their gate. Their stages were not built in this run of the plan, so
+  each goes to a follow-up issue with its section below as the evidence.
 
 ## Level and faster rows: no stage work
 
@@ -102,6 +118,13 @@ typed (S8) is unattributed: S8's attribution todo splits it first.
 
 In every other headline row, Nish is level with or faster than the columns
 its section does not name.
+
+S9's headline run at `main` `28151d57` (5 interleaved rounds, `taskset -c 3`,
+[table](BENCHMARKS.md#interleaved-headline-run-main-28151d57)) gives the same
+verdicts for nbody, spectral and strbuild. nbody: faster than C (0.949), Rust
+(0.921) and Go (0.587), level with Rust native (1.000, band ±0.9%).
+spectral: level with C, Rust and Rust native, faster than Go (0.836, band
+±0.3%). strbuild: faster than every column (band ±4.2%).
 
 The tables behind those verdicts come from the same runs as the sections
 below: the headline run (9 rounds, `taskset -c 2`), the par run (33 pooled
@@ -204,6 +227,14 @@ A-vs-A band ±2.1%.
 | Nish (byte-identical copy) | 1,364,043 | 35.0% | 1.02x | the A-vs-A band |
 
 ## fib: 5% faster than C and Rust native, overflow check kept
+
+**Now.** Closed by [#3458](https://github.com/amritk/nish/pull/3458). S9's
+headline run at `main` `28151d57`, 5 interleaved rounds after one warm-up,
+`taskset -c 3`, A-vs-A band ±0.5%: Nish 245.8 ms (spread 0.6%) against C
+258.9 ms (0.949), Rust 260.3 ms (0.944), Rust native 259.5 ms (0.947) and Go
+422.8 ms (0.581), faster than every column
+([table](BENCHMARKS.md#interleaved-headline-run-main-28151d57)). The PR's own
+gate run follows.
 
 `node bench/run.mjs --interleaved --only fib --rounds 7 --base build/base-nish
 --gate`, pinned with `taskset -c 2` on an "Intel(R) Xeon(R) Processor @
@@ -356,7 +387,22 @@ stopped tail-merging the loop exit's `add; jo` into the cold block, which had
 put a taken `jmp` on every exit of a call with n ≥ 2. The written form's
 disassembly differs from the hand version's only in a block-label comment.
 
-## sieve: slower than C (1.090)
+## sieve: slower than C (1.034 at `main` `28151d57`), escalated
+
+**Now.** S9's headline run at `main` `28151d57`, 5 interleaved rounds after
+one warm-up, `taskset -c 3`, A-vs-A band ±0.9%: Nish 689.2 ms (spread 4.4%)
+against C 666.8 ms (spread 4.3%), 1.034, slower; faster than Rust (0.748),
+Rust native (0.751) and Go (0.800). The full table is in
+[`docs/BENCHMARKS.md`](BENCHMARKS.md#interleaved-headline-run-main-28151d57).
+Cachegrind on that run's binaries, per pass over 10,000,001 elements (20
+passes): Nish 146,960,765 instructions (2,939,215,298 in all), C 120,194,071
+(2,403,881,421), the same 1.22x as below. The fix, `boolean[]` elements as
+`i8` with early index guards, is S4's
+[#3457](https://github.com/amritk/nish/pull/3457), unmerged when this was
+recorded; until it lands, the `i1` element type `src/types.ts` chooses keeps
+the clear and count loops scalar, as below.
+
+### Before S9
 
 Same run as fib. A-vs-A band ±3.6%.
 
@@ -479,7 +525,22 @@ the verdicts above are medians only. The gain over main's compiler rests on
 the instruction counts above (2,364M against main's 2,939M), not on its timed
 0.962.
 
-## vec3: slower than C (1.053)
+## vec3: slower than C (1.055 at `main` `28151d57`), escalated
+
+**Now.** S9's headline run at `main` `28151d57`, 5 interleaved rounds after
+one warm-up, `taskset -c 3`, A-vs-A band ±0.2%: Nish 282.8 ms (spread 0.3%)
+against C 268.1 ms (spread 0.4%), 1.055, slower; faster than Rust (0.940),
+Rust native (0.930) and Go (0.837). The full table is in
+[`docs/BENCHMARKS.md`](BENCHMARKS.md#interleaved-headline-run-main-28151d57).
+The quieter run confirms the loss this section first read as 1.0 point past
+a ±4.3% band. Cachegrind on that run's binaries, 50,000,000 iterations: Nish
+2,450,263,457 instructions (49.0 per iteration), C 2,800,296,961 (56.0), so
+Nish is slower while running fewer instructions. S4's timed run below
+finds SLP packing the cost, and the per-program switch that would turn it
+off sits in `scripts/build.sh`'s speed profile, which no stage of this plan
+owns.
+
+### Before S9
 
 Same run as fib. A-vs-A band ±4.3%.
 
@@ -548,9 +609,48 @@ In S4's gate run (same CPU and code, 7 rounds) vec3 measured 279.5 ms
 2,450,264,129 and 2,450,264,143 instructions under cachegrind, so that gap is
 between copies of one program, not a change S4 made.
 
-## result: slower than Rust native (2.670)
+## result: 1.137 × Rust native after the Ok hint, escalated
 
-Same run as fib. A-vs-A band ±4.1%.
+**Now.** S3's hint ([#3464](https://github.com/amritk/nish/pull/3464))
+took result from 2.670 × Rust native to 1.137. Its gate run, 7 interleaved
+rounds, `taskset -c 2`, the CPU above, A-vs-A band ±1.3% (the full table is
+under "S3: the hint alone, every row" below):
+
+| side | median | spread | Nish ratio | verdict |
+| --- | ---: | ---: | ---: | --- |
+| Nish, with the hint | 101.2 ms | 6.5% | | |
+| Rust -O3 native | 89.0 ms | 6.1% | 1.137 | slower |
+| Nish at the base compiler (`--base`) | 235.6 ms | 4.0% | 0.430 | faster |
+
+S9's headline run at `main` `28151d57` gives the row again in
+[`docs/BENCHMARKS.md`](BENCHMARKS.md#interleaved-headline-run-main-28151d57).
+
+**Cachegrind at `main` `28151d57`** (`--cache-sim=no`, the headline run's
+own binaries in `build/bench/`, 200,000,000 iterations):
+
+| side | I refs | per iteration |
+| --- | ---: | ---: |
+| Nish, with the hint | 1,600,259,738 | 8.00 |
+| Rust -O3 native | 1,480,430,649 | 7.40 |
+
+The hint took Nish from 8.50 to 8.00 instructions per iteration, the figure
+the `llvm.expect.i1(isErr, false)` variant gave under "Before the hint"
+below. The 0.60 left is the `cmov` chain Rust native keeps and Nish does not.
+
+**Why it is escalated.** The `Err` side that the Ok hint lays out of line is
+the side this bench takes on all but one iteration in a million, so the loop
+jumps out and back on every iteration (see "So the `cmov` chain is the
+cause" below). Expecting `Err` would win this bench and lose every program
+whose errors are rare. The tune that removes the `cmov` without a hint,
+`"tune-cpu"` on every function, slows nbody by 7% to 29% (the "whole-module
+tune" table below), and the `speed-flags` check in `tests/run.js` pins that
+`--profile speed` adds no `tune-cpu`, `target-cpu`, `-march` or `-mtune`.
+What is left is a `cmov` conversion that reaches only this loop, or profile
+data (`scripts/build.sh --pgo-use`); no stage of this plan owns either.
+
+### Before the hint
+
+The attribution run, the same run as fib's attribution. A-vs-A band ±4.1%.
 
 | side | median | spread | Nish ratio | verdict |
 | --- | ---: | ---: | ---: | --- |
