@@ -541,11 +541,132 @@ iterations (instructions per iteration are the difference over 2M):
 No variant was timed, so that the `cmov`'s latency on the chain sets the
 time is a hypothesis.
 
-**Route (S3).** Emit `llvm.expect.i1` on the discriminant test in
-`emitDiscriminantTest` (`src/emit-result.ts`), and confirm it with an
-interleaved timed run. The `x86-64-v3` result is the alternative, a target
-choice in `scripts/build.sh`. `-x86-cmov-converter-force-all` is an internal
-LLVM option and changes every `cmov` in the binary, so it is not a route.
+**S3: timed.** Seven interleaved rounds, each binary pinned to one core
+(`taskset -c 2`), on an `Intel(R) Xeon(R) Processor` (4 cores, AVX-512).
+Every binary prints 15873. A-vs-A: `as compiled`, built twice, differs by
+0.2% (233.2 ms and 232.8 ms, spreads 0.8% and 0.6%).
+
+| Variant | median | spread | vs Rust native |
+| --- | ---: | ---: | ---: |
+| as compiled | 233.2 ms | 0.8% | 2.64 |
+| `llvm.expect.i1`, Ok expected (`emitDiscriminantTest`, as S3 ships it) | 101.2 ms | 11.5% | 1.14 |
+| `llvm.expect.i1(isErr, true)` | 90.4 ms | 0.6% | 1.02 |
+| as compiled, `"tune-cpu"="icelake-server"` on every function | 83.2 ms | 1.7% | 0.94 |
+| Rust -O3 | 233.6 ms | 1.2% | 2.64 |
+| Rust -O3 native | 88.5 ms | 2.5% | 1.00 |
+
+This is the variants run; the `--base` gate run below is a separate run of
+the shipped hint and records the same median, 101.2 ms, at a 6.5% spread.
+
+So the `cmov` chain is the cause: each change that takes it out of the loop
+takes 57% to 64% off the time. The Ok-expected hint lays the `Err` side,
+which this bench takes on almost every iteration, out of line: the x2
+unrolled loop jumps out to `mov $0xffff` and back, four taken branches per
+two iterations, and that is the 14% left to Rust native. Expecting `Err`
+would win this bench and lose every program whose errors are rare, so the
+hint stays Ok-expected.
+
+**No overflow checks in the loop.** `nish_main`'s loop calls no panic or
+overflow function: the `& 0xffff` masks bound every addition, and the prover
+discharges them. The gap is not the checks.
+
+**Speed-profile tuning that cannot reach the module.**
+
+- `-mtune` in `scripts/build.sh`: `clang -mtune=skylake` and
+  `-mtune=icelake-server` build a byte-identical binary. The flag sets
+  attributes on the C clang compiles, not on a `.ll` it reads.
+  `-mtune=znver3` moves only the runtime's code.
+- lld has no LTO tuning option, and `llc` has none either.
+- The tuning that does move the loop is the `"tune-cpu"` function
+  attribute: `haswell`, `skylake` and `x86-64-v3` give the same bytes, with
+  the loop's `cmov` gone; `sandybridge` and `generic` give the base's bytes.
+  The module's function attributes come from `src/target.ts`.
+- `-x86-cmov-converter-threshold` at 0, 1, 2, 3 and 8, passed to LTO
+  codegen with `-Wl,-mllvm`, leaves the binary byte-identical: the threshold
+  is not a lever.
+- SLP: `-fno-slp-vectorize` and `-Wl,-mllvm,-vectorize-slp=false` build a
+  byte-identical result and vec3. `-fno-slp-vectorize` changes nbody's
+  binary; that change is not timed yet.
+- `llc -x86-cmov-converter-force-mem-operand` leaves the loop's `cmov`.
+  `-x86-cmov-converter-force-all=true` takes it out, but it converts every
+  `cmov` in the binary, the runtime's and constant-time code's included, so
+  it is not a speed-profile flag.
+- The pass that splits the tuned and untuned loops is `x86-cmov-conversion`:
+  `-print-after-all` shows the untuned loop keeps its `cmov` after it and the
+  `x86-64-v3` one keeps none. Its cost model reads the scheduling model, which
+  only `"tune-cpu"` changes.
+
+**S3: a whole-module tune slows other rows.** `"tune-cpu"` set on every
+attribute group of the `.ll` the speed profile hands clang, `target-cpu` left
+at `x86-64`. `--profile speed`, `taskset -c 2`, the CPU above.
+`x86-64-v3` against the untuned base, `node bench/run.mjs --interleaved
+--no-regress`, 5 rounds (result 7), bench code of commit 2777c9ed (unchanged by S3):
+
+| row | A-vs-A band | tuned | base | ratio |
+| --- | ---: | ---: | ---: | ---: |
+| result | ±0.4% | 86.0 ms (1.7%) | 233.0 ms (1.1%) | 0.369 |
+| fib | ±0.5% | 275.2 ms (1.5%) | 276.6 ms (0.8%) | 0.995 |
+| nbody | ±0.5% | 1013.8 ms (4.6%) | 785.2 ms (2.7%) | 1.291 |
+| spectral | ±0.7% | 300.4 ms (2.4%) | 378.3 ms (2.8%) | 0.794 |
+| sieve | ±1.6% | 896.8 ms (5.5%) | 874.9 ms (7.8%) | 1.025 |
+| strbuild | ±4.7% | 10.9 ms (5.1%) | 10.2 ms (5.7%) | 1.071 |
+| vec3 | ±0.2% | 282.3 ms (0.4%) | 282.1 ms (0.8%) | 1.001 |
+
+(spreads in brackets). nbody across tunes, 7 interleaved rounds, rotated
+order, base built twice as its A-vs-A (772.3 and
+772.4 ms):
+
+| nbody tune | median | spread |
+| --- | ---: | ---: |
+| none (base) | 772.3 ms | 1.4% |
+| `x86-64-v3` | 986.5 ms | 3.0% |
+| `skylake` | 823.8 ms | 3.9% |
+| `icelake-server` | 826.5 ms | 3.5% |
+| `znver3` | 996.2 ms | 2.4% |
+
+`generic` and `x86-64-v2` give the base's bytes for every row, so they cannot
+move result. nbody's loss is not the JCC-erratum branch alignment: with it
+padded on both sides the medians are 785.7 and 1000.8 ms. Every tune that
+takes result's `cmov` out slows nbody past its band, so the speed profile
+ships untuned, and a `tests/run.js` check (`speed-flags`) pins that it adds
+no `tune-cpu`, `target-cpu`, `-march`, `-mtune` or fast-math flag.
+
+**S3: the hint alone, every row.** `build/nish` with the Ok-expected hint
+against the base compiler, same CPU and core, `--no-regress`, 5 rounds
+(result 7), bench code of commit 4d30a370. This gate run is separate from the
+variants run above, whose shipped-hint row also has a 101.2 ms median but an
+11.5% spread:
+
+| row | A-vs-A band | hint | base | ratio |
+| --- | ---: | ---: | ---: | ---: |
+| result | ±1.3% | 101.2 ms (6.5%) | 235.6 ms (4.0%) | 0.430 |
+| fib | ±0.7% | 276.4 ms (2.9%) | 277.2 ms (2.5%) | 0.997 |
+| nbody | ±3.8% | 791.3 ms (1.1%) | 786.6 ms (1.3%) | 1.006 |
+| spectral | ±0.6% | 380.6 ms (2.8%) | 381.3 ms (3.7%) | 0.998 |
+| sieve | ±20.6% | 870.7 ms (23.8%) | 676.7 ms (38.3%) | 1.287 |
+| strbuild | ±5.0% | 12.3 ms (14.4%) | 12.3 ms (11.0%) | 0.996 |
+| vec3 | ±0.8% | 273.8 ms (4.3%) | 275.7 ms (3.3%) | 0.993 |
+
+sieve holds no `Result`, and its binary is byte-identical on both sides
+(`cmp` of the two `--profile speed --allow-panics` builds of `bench/sieve.ts`,
+one by `build/nish` built at this branch's merge of `main`, 3ca0dc4e, and one
+by the base compiler of 2777c9ed: both SHA-256 `d72b6796…`), so its row is the run's noise (both spreads above 20%), not the
+hint. The par rows are level (ratios 0.975 to 1.003, each inside its band)
+and json-fields is level (27.73 against 27.78 ns per object, band 0.5%).
+
+**Which tests carry the hint.** `emitDiscriminantTest` is the only site
+that adds it, so it reaches only the `isOk()` and `isErr()` tests. The other
+readers of the Ok flag do not pass through it and stay unhinted: `packObject`,
+`armsForObject`, `.ok`, `emitOrReturn` (`orReturn()`, the `?` propagation),
+`emitUnwrapOr` and `emitExpect`. An `unwrapOr` (or any of those) on a
+loop-carried `Result` can still fold to the `cmov` chain this section
+measures; none of them is timed.
+
+**Left open.** result runs at 101.2 ms with the hint against Rust native's
+89.0 ms in the same run (1.137): the `Err` side the hint lays out of line is
+the side this bench takes. Reaching Rust native needs a tune that leaves
+nbody where it is, which needs the `cmov` conversion to reach the one loop
+rather than the whole module, or profile data (`scripts/build.sh --pgo-use`).
 
 ## par-compute: slower than Rayon (1.043) and Rayon native (1.046)
 

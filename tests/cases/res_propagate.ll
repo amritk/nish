@@ -4,6 +4,7 @@
 @.str.0 = private unnamed_addr constant { i64, [8 x i8] } { i64 7, [8 x i8] c" is odd\00" }, align 8
 @nish_arena = external global %struct.nish_arena, align 8
 
+declare i1 @llvm.expect.i1(i1, i1)
 declare noalias noundef nonnull align 8 i8* @nish_arena_grow(i64 noundef) #1
 declare void @nish_free_arena() #2
 declare noundef i64 @nish_arena_mark() #2
@@ -102,30 +103,32 @@ entry:
   %1 = load %struct.nish_result.i32.str*, %struct.nish_result.i32.str** %good.addr, align 8
   %2 = getelementptr inbounds %struct.nish_result.i32.str, %struct.nish_result.i32.str* %1, i32 0, i32 0
   %3 = load i1, i1* %2, align 1
-  br i1 %3, label %if.then, label %if.end
+  %4 = call i1 @llvm.expect.i1(i1 %3, i1 true)
+  br i1 %4, label %if.then, label %if.end
 
 if.then:
-  %4 = load %struct.nish_result.i32.str*, %struct.nish_result.i32.str** %good.addr, align 8
-  %5 = getelementptr inbounds %struct.nish_result.i32.str, %struct.nish_result.i32.str* %4, i32 0, i32 1
-  %6 = load i32, i32* %5, align 4
-  %7 = call i8* @nish_str_from_i32(i32 %6)
-  call void @nish_print(i8* %7)
+  %5 = load %struct.nish_result.i32.str*, %struct.nish_result.i32.str** %good.addr, align 8
+  %6 = getelementptr inbounds %struct.nish_result.i32.str, %struct.nish_result.i32.str* %5, i32 0, i32 1
+  %7 = load i32, i32* %6, align 4
+  %8 = call i8* @nish_str_from_i32(i32 %7)
+  call void @nish_print(i8* %8)
   br label %if.end
 
 if.end:
-  %8 = call %struct.nish_result.i32.str* @quarter(i32 6)
-  store %struct.nish_result.i32.str* %8, %struct.nish_result.i32.str** %bad.addr, align 8
-  %9 = load %struct.nish_result.i32.str*, %struct.nish_result.i32.str** %bad.addr, align 8
-  %10 = getelementptr inbounds %struct.nish_result.i32.str, %struct.nish_result.i32.str* %9, i32 0, i32 0
-  %11 = load i1, i1* %10, align 1
-  %12 = xor i1 %11, true
-  br i1 %12, label %if.then.1, label %if.end.1
+  %9 = call %struct.nish_result.i32.str* @quarter(i32 6)
+  store %struct.nish_result.i32.str* %9, %struct.nish_result.i32.str** %bad.addr, align 8
+  %10 = load %struct.nish_result.i32.str*, %struct.nish_result.i32.str** %bad.addr, align 8
+  %11 = getelementptr inbounds %struct.nish_result.i32.str, %struct.nish_result.i32.str* %10, i32 0, i32 0
+  %12 = load i1, i1* %11, align 1
+  %13 = xor i1 %12, true
+  %14 = call i1 @llvm.expect.i1(i1 %13, i1 false)
+  br i1 %14, label %if.then.1, label %if.end.1
 
 if.then.1:
-  %13 = load %struct.nish_result.i32.str*, %struct.nish_result.i32.str** %bad.addr, align 8
-  %14 = getelementptr inbounds %struct.nish_result.i32.str, %struct.nish_result.i32.str* %13, i32 0, i32 2
-  %15 = load i8*, i8** %14, align 8
-  call void @nish_print(i8* %15)
+  %15 = load %struct.nish_result.i32.str*, %struct.nish_result.i32.str** %bad.addr, align 8
+  %16 = getelementptr inbounds %struct.nish_result.i32.str, %struct.nish_result.i32.str* %15, i32 0, i32 2
+  %17 = load i8*, i8** %16, align 8
+  call void @nish_print(i8* %17)
   br label %if.end.1
 
 if.end.1:

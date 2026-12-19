@@ -11,6 +11,7 @@
 @nish_arena = external global %struct.nish_arena, align 8
 
 declare void @llvm.memcpy.p0i8.p0i8.i64(i8* noalias nocapture writeonly, i8* noalias nocapture readonly, i64, i1 immarg)
+declare i1 @llvm.expect.i1(i1, i1)
 declare void @llvm.memset.p0i8.i64(i8* nocapture writeonly, i8, i64, i1 immarg)
 declare noalias noundef nonnull align 8 i8* @nish_arena_grow(i64 noundef) #1
 declare void @nish_free_arena() #2
@@ -282,7 +283,8 @@ entry:
   store i32 %0, i32* %4, align 4
   %5 = getelementptr inbounds %struct.nish_result.arr.u8.i32, %struct.nish_result.arr.u8.i32* %nish_result.arr.u8.i32.obj, i32 0, i32 0
   %6 = load i1, i1* %5, align 1
-  ret i1 %6
+  %7 = call i1 @llvm.expect.i1(i1 %6, i1 true)
+  ret i1 %7
 }
 
 define noundef i32 @nish_main() #0 {
