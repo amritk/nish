@@ -435,11 +435,54 @@ iterations (instructions per iteration are the difference over 2M):
 No variant was timed, so that the `cmov`'s latency on the chain sets the
 time is a hypothesis.
 
-**Route (S3).** Emit `llvm.expect.i1` on the discriminant test in
-`emitDiscriminantTest` (`src/emit-result.ts`), and confirm it with an
-interleaved timed run. The `x86-64-v3` result is the alternative, a target
-choice in `scripts/build.sh`. `-x86-cmov-converter-force-all` is an internal
-LLVM option and changes every `cmov` in the binary, so it is not a route.
+**S3: timed.** Seven interleaved rounds, each binary pinned to one core
+(`taskset -c 2`), on an `Intel(R) Xeon(R) Processor` (4 cores, AVX-512).
+Every binary prints 15873. A-vs-A: `as compiled`, built twice, differs by
+0.2% (233.2 ms and 232.8 ms, spreads 0.8% and 0.6%).
+
+| Variant | median | spread | vs Rust native |
+| --- | ---: | ---: | ---: |
+| as compiled | 233.2 ms | 0.8% | 2.64 |
+| `llvm.expect.i1`, Ok expected (`emitDiscriminantTest`, S3's commit) | 101.2 ms | 11.5% | 1.14 |
+| `llvm.expect.i1(isErr, true)` | 90.4 ms | 0.6% | 1.02 |
+| as compiled, `"tune-cpu"="icelake-server"` on every function | 83.2 ms | 1.7% | 0.94 |
+| Rust -O3 | 233.6 ms | 1.2% | 2.64 |
+| Rust -O3 native | 88.5 ms | 2.5% | 1.00 |
+
+So the `cmov` chain is the cause: each change that takes it out of the loop
+takes 57% to 64% off the time. The Ok-expected hint lays the `Err` side,
+which this bench takes on almost every iteration, out of line: the x2
+unrolled loop jumps out to `mov $0xffff` and back, four taken branches per
+two iterations, and that is the 14% left to Rust native. Expecting `Err`
+would win this bench and lose every program whose errors are rare, so the
+hint stays Ok-expected.
+
+**No overflow checks in the loop.** `nish_main`'s loop calls no panic or
+overflow function: the `& 0xffff` masks bound every addition, and the prover
+discharges them. The gap is not the checks.
+
+**Speed-profile tuning that cannot reach the module.**
+
+- `-mtune` in `scripts/build.sh`: `clang -mtune=skylake` and
+  `-mtune=icelake-server` build a byte-identical binary. The flag sets
+  attributes on the C clang compiles, not on a `.ll` it reads.
+  `-mtune=znver3` moves only the runtime's code.
+- lld has no LTO tuning option, and `llc` has none either.
+- The tuning that does move the loop is the `"tune-cpu"` function
+  attribute: `haswell`, `skylake` and `x86-64-v3` give the same bytes, with
+  the loop's `cmov` gone; `sandybridge` and `generic` give the base's bytes.
+  The module's function attributes come from `src/target.ts`.
+- `-x86-cmov-converter-threshold` at 0, 1, 2, 3 and 8, passed to LTO
+  codegen with `-Wl,-mllvm`, leaves the binary byte-identical: the threshold
+  is not a lever.
+- SLP: `-fno-slp-vectorize` and `-Wl,-mllvm,-vectorize-slp=false` build a
+  byte-identical result and vec3. `-fno-slp-vectorize` changes nbody's
+  binary; that change is not timed yet.
+
+**Left open.** Rust native's level needs both the hint and tuning. The
+Ok-expected hint changes the IR of every `isOk()` and `isErr()`, so it moves
+77 `tests/cases/*.ll` goldens and about 270 nish-cmp files. The tuning is a
+`"tune-cpu"` attribute that `src/target.ts` writes.
 
 ## par-compute: slower than Rayon (1.043) and Rayon native (1.046)
 
