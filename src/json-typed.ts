@@ -313,7 +313,7 @@ const jsonReadRename = (ctx: CheckContext, info: StructInfo, value: Node): void 
   }
 }
 
-/** `optional: ["field", ...]`: the fields a missing key sets to their initializer. */
+/** `optional: ["field", ...]`: the fields a missing key sets to their default. */
 const jsonReadOptional = (ctx: CheckContext, info: StructInfo, value: Node): void => {
   if (value.kind !== NodeKind.Array) {
     jsonNotLiteral(ctx, info, value, "'s `optional`")
@@ -336,16 +336,238 @@ const jsonReadOptional = (ctx: CheckContext, info: StructInfo, value: Node): voi
       return
     }
     if (field.initializer === null) {
-      // The words after the field's name are NL2498's.
-      ctx.error(
-        element,
-        `\`${info.name}.${JSON_OPTIONS}\` makes \`${field.name}\` optional, and the field has no initializer: ` +
-          "a missing optional key sets its field to the field's initializer, so an optional field declares one"
-      )
-      return
+      const assigned = jsonCtorAssignment(info.decl, field.name)
+      if (assigned === null) {
+        // The words after the field's name are NL2498's.
+        ctx.error(
+          element,
+          `\`${info.name}.${JSON_OPTIONS}\` makes \`${field.name}\` optional, and the field has no default: ` +
+            "a missing optional key sets its field to its default, a literal initializer or the " +
+            "`[]`, `new Map()` or `new C()` its constructor assigns"
+        )
+        return
+      }
+      if (assigned.kind !== NodeKind.Binary) {
+        jsonBadDefault(ctx, info, field, element, "assigns it more than once, or under a condition")
+        return
+      }
     }
     field.jsonOptional = true
   }
+}
+
+/**
+ * The one statement of `cls`'s constructor that assigns its field `name`:
+ * a top-level `this.name = value`, as a `NodeKind.Binary`. `null` when nothing
+ * assigns it (or there is no constructor), and the constructor's declaration
+ * when it is assigned more than once or inside another statement, which a
+ * reset in place cannot stand for.
+ */
+const jsonCtorAssignment = (cls: Node, name: string): Node | null => {
+  for (const member of cls.children[3].children) {
+    if (member.kind !== NodeKind.Constructor) {
+      continue
+    }
+    const hits: Node[] = []
+    jsonAssignmentsTo(member.children[1], name, hits)
+    if (hits.length === 0) {
+      return null
+    }
+    for (const stmt of member.children[1].children) {
+      if (hits.length === 1 && stmt.kind === NodeKind.ExprStmt && stmt.children[0] === hits[0]) {
+        return hits[0]
+      }
+    }
+    return member
+  }
+  return null
+}
+
+/** Every `this.name = value` under `node`, into `out`. */
+const jsonAssignmentsTo = (node: Node, name: string, out: Node[]): void => {
+  if (jsonIsFieldAssignment(node) && node.children[0].text === name) {
+    out.push(node)
+  }
+  for (const child of node.children) {
+    jsonAssignmentsTo(child, name, out)
+  }
+}
+
+/** Whether `node` is `this.f = value`, for any field `f`. */
+const jsonIsFieldAssignment = (node: Node): boolean =>
+  node.kind === NodeKind.Binary &&
+  node.text === "=" &&
+  node.children[0].kind === NodeKind.Member &&
+  node.children[0].children[0].kind === NodeKind.This
+
+/** An optional field whose constructor's assignment is not a default: the words after the detail are NL2883's. */
+const jsonBadDefault = (
+  ctx: CheckContext,
+  info: StructInfo,
+  field: FieldInfo,
+  node: Node,
+  detail: string
+): void => {
+  ctx.error(
+    node,
+    `\`${info.name}.${JSON_OPTIONS}\` makes \`${field.name}\` optional, and its constructor ${detail}: ` +
+      "a field with no initializer has the default its constructor assigns once, unconditionally, " +
+      "as `[]`, `new Map()` or `new C()` with no arguments"
+  )
+}
+
+/**
+ * Hold every optional field with no initializer of the module's typed JSON
+ * classes to its default, once every class is collected: the `[]`,
+ * `new Map()` or `new C()` its constructor assigns must be what a missing key
+ * can reset the field to in place, with nothing allocated (`src/emit-json.ts`,
+ * `emitJsonReset`).
+ */
+const checkJsonDefaults = (ctx: CheckContext, info: StructInfo): void => {
+  for (const field of info.fields) {
+    if (!field.jsonOptional || field.initializer !== null || ctx.errored) {
+      continue
+    }
+    const assigned = jsonCtorAssignment(info.decl, field.name)
+    if (assigned === null || assigned.kind !== NodeKind.Binary) {
+      continue
+    }
+    const value = assigned.children[1]
+    // A statement besides the assignments (`this.xs.push(1)`) would give a
+    // new object a default the reset does not restore.
+    if (jsonCtorOnlyDefaults(info) !== "") {
+      jsonBadDefault(ctx, info, field, value, "does more than assign defaults")
+      continue
+    }
+    const path: string[] = []
+    const problem = jsonDefaultProblem(ctx, field.type, value, path)
+    if (problem === JSON_NOT_DEFAULT) {
+      jsonBadDefault(
+        ctx,
+        info,
+        field,
+        value,
+        "assigns it something other than `[]`, `new Map()` or a `new` of its class"
+      )
+    } else if (problem !== "") {
+      // The words after the detail are NL2884's.
+      ctx.error(
+        value,
+        `\`${info.name}.${JSON_OPTIONS}\` makes \`${field.name}\` optional, and its default cannot be reset in place: ${problem}: ` +
+          "a missing optional key resets the field's object to what a new one holds, " +
+          "so its class takes no constructor arguments and every field it has gets a default"
+      )
+    }
+  }
+}
+
+/** `jsonDefaultProblem`'s answer for a value that is no default of the field's type. */
+const JSON_NOT_DEFAULT: string = "-"
+
+/**
+ * Why `value`, the default of a field of type `type`, cannot be reset in
+ * place: `""` when it can, `JSON_NOT_DEFAULT` when it is not `[]` of an array
+ * type, `new Map()` of a `Map` type or `new C()` of the class `type` is, and
+ * otherwise the class's reason. `path` is the classes being reset around it.
+ */
+const jsonDefaultProblem = (ctx: CheckContext, type: i32, value: Node, path: string[]): string => {
+  if (value.kind === NodeKind.Array) {
+    return value.children.length === 0 && ctx.table.isArray(type) && !ctx.table.isNullable(type)
+      ? ""
+      : JSON_NOT_DEFAULT
+  }
+  if (
+    value.kind !== NodeKind.New ||
+    value.children[2].children.length > 0 ||
+    value.children[0].kind !== NodeKind.Ident
+  ) {
+    return JSON_NOT_DEFAULT
+  }
+  if (value.children[0].text === "Map") {
+    return jsonMapOf(ctx.program, ctx.table, type) !== null ? "" : JSON_NOT_DEFAULT
+  }
+  const made: StructInfo | null = ctx.program.struct(value.children[0].text)
+  if (made === null || made.type !== type || value.children[1].children.length > 0) {
+    return JSON_NOT_DEFAULT
+  }
+  return jsonResetProblem(ctx, made, path)
+}
+
+/**
+ * Why an object of `cls` cannot be reset in place to what a new one holds,
+ * or `""` when it can: `JsonNumber`, or a plain class whose constructor takes
+ * no arguments and only assigns defaults, and whose every field has one, a
+ * literal initializer or a default `jsonDefaultProblem` accepts.
+ */
+const jsonResetProblem = (ctx: CheckContext, cls: StructInfo, path: string[]): string => {
+  if (cls.jsonNumber) {
+    return ""
+  }
+  for (const outer of path) {
+    if (outer === cls.name) {
+      return `a new \`${cls.name}\` builds another`
+    }
+  }
+  if (
+    cls.kind !== STRUCT_CLASS ||
+    cls.instance !== null ||
+    cls.handle ||
+    cls.layout ||
+    cls.jsonRaw ||
+    cls.atomic
+  ) {
+    return `\`${cls.name}\` is not a plain class`
+  }
+  const ctor: FunctionSig | null = cls.ctor
+  if (ctor !== null && ctor.decl.children[0].children.length > 0) {
+    return `\`${cls.name}\`'s constructor takes arguments`
+  }
+  path.push(cls.name)
+  let problem = jsonCtorOnlyDefaults(cls)
+  for (const field of cls.fields) {
+    if (problem !== "") {
+      break
+    }
+    const init = field.initializer
+    if (init !== null && init.kind !== NodeKind.Array && init.kind !== NodeKind.New) {
+      continue
+    }
+    // A field no constructor assigns is refused by the class rule already,
+    // and one assigned twice or in another statement by `jsonCtorOnlyDefaults`.
+    const assigned: Node | null = init !== null ? init : jsonCtorAssignment(cls.decl, field.name)
+    if (assigned !== null) {
+      const value = assigned.kind === NodeKind.Binary ? assigned.children[1] : assigned
+      problem = jsonDefaultProblem(ctx, field.type, value, path)
+      if (problem === JSON_NOT_DEFAULT) {
+        problem = `\`${cls.name}.${field.name}\`'s default is not \`[]\`, \`new Map()\` or a \`new\` with no arguments`
+      }
+    }
+  }
+  path.pop()
+  return problem
+}
+
+/**
+ * Why `cls`'s constructor does more than assign defaults, or `""`: each of
+ * its statements must be `this.f = value` for a field with no initializer,
+ * and no field is assigned twice, so resetting each field is the whole of
+ * what a new object holds.
+ */
+const jsonCtorOnlyDefaults = (cls: StructInfo): string => {
+  for (const member of cls.decl.children[3].children) {
+    if (member.kind !== NodeKind.Constructor) {
+      continue
+    }
+    const seen = new StringSet()
+    for (const stmt of member.children[1].children) {
+      const expr = stmt.kind === NodeKind.ExprStmt ? stmt.children[0] : stmt
+      const field: FieldInfo | null = jsonIsFieldAssignment(expr) ? cls.field(expr.children[0].text) : null
+      if (field === null || field.initializer !== null || !seen.add(field.name)) {
+        return `\`${cls.name}\`'s constructor does more than assign defaults`
+      }
+    }
+  }
+  return ""
 }
 
 /** A presence field misused: NL2592's words after the detail. */
@@ -584,6 +806,57 @@ const jsonReadRef = (ctx: CheckContext, info: StructInfo, prop: Node): void => {
   field.jsonRef = true
 }
 
+/** `jsonUnknownPolicy`'s answers: the decoder's `ignoreUnknown` decides, the class ignores, the class refuses. */
+export const JSON_UNKNOWN_DECODER: i32 = 0
+export const JSON_UNKNOWN_IGNORE: i32 = 1
+const JSON_UNKNOWN_ERROR: i32 = 2
+
+/** What an `unknown` option's value says, `JSON_UNKNOWN_DECODER` for anything but the two literals. */
+const jsonUnknownValue = (value: Node): i32 => {
+  if (!jsonIsStringLiteral(value)) {
+    return JSON_UNKNOWN_DECODER
+  }
+  const text = jsonStringLiteral(value)
+  if (text === "ignore") {
+    return JSON_UNKNOWN_IGNORE
+  }
+  return text === "error" ? JSON_UNKNOWN_ERROR : JSON_UNKNOWN_DECODER
+}
+
+/**
+ * What a key `info` does not declare does to its decode: the class's own
+ * `unknown: "ignore" | "error"`, read again from its checked options, or
+ * `JSON_UNKNOWN_DECODER` when it gives none and the decoder's
+ * `ignoreUnknown` decides. Read by `src/emit-json.ts`, per class, so a nested
+ * class's option holds inside an outer class's decode.
+ */
+export const jsonUnknownPolicy = (info: StructInfo): i32 => {
+  const decl = info.jsonOptions
+  if (decl === null || decl.children.length < 3 || decl.children[2].kind !== NodeKind.Object) {
+    return JSON_UNKNOWN_DECODER
+  }
+  for (const prop of decl.children[2].children) {
+    if (
+      prop.kind === NodeKind.Property &&
+      (prop.flags & FLAG_COMPUTED) === 0 &&
+      prop.text === "unknown" &&
+      prop.children.length > 0
+    ) {
+      return jsonUnknownValue(prop.children[0])
+    }
+  }
+  return JSON_UNKNOWN_DECODER
+}
+
+/** An `unknown` option misused: NL2885's words after the detail. */
+const jsonUnknownMisuse = (ctx: CheckContext, info: StructInfo, node: Node, detail: string): void => {
+  ctx.error(
+    node,
+    `\`${info.name}.${JSON_OPTIONS}\`'s \`unknown\` ${detail}: \`unknown\` is \`"ignore"\`, which skips a key the class ` +
+      'does not declare, or `"error"`, which refuses it, and a class whose `rest` keeps those keys takes neither'
+  )
+}
+
 /** A `rest` option misused: NL2873's words after the detail. */
 const jsonRestMisuse = (ctx: CheckContext, info: StructInfo, node: Node, detail: string): void => {
   ctx.error(
@@ -621,6 +894,12 @@ const jsonReadRest = (ctx: CheckContext, info: StructInfo, value: Node): void =>
  */
 export const checkJsonRests = (ctx: CheckContext): void => {
   for (const info of ctx.program.structList) {
+    if (info.jsonOptions !== null && info.origin === ctx.program.source) {
+      const errored = ctx.errored
+      ctx.errored = false
+      checkJsonDefaults(ctx, info)
+      ctx.errored = ctx.errored || errored
+    }
     const value = info.jsonRestNode
     if (value === null || info.origin !== ctx.program.source) {
       continue
@@ -695,12 +974,13 @@ export const checkJsonOptions = (ctx: CheckContext, info: StructInfo): void => {
       option !== "tag" &&
       option !== "unwrap" &&
       option !== "ref" &&
-      option !== "rest"
+      option !== "rest" &&
+      option !== "unknown"
     ) {
       // The words after the option's name are NL2494's.
       ctx.error(
         prop,
-        `\`${info.name}.${JSON_OPTIONS}\` has no option \`${option}\`: typed JSON's options are \`rename\` and \`optional\`, and \`presence\`, \`tag\`, \`unwrap\`, \`ref\` and \`rest\``
+        `\`${info.name}.${JSON_OPTIONS}\` has no option \`${option}\`: typed JSON's options are \`rename\` and \`optional\`, and \`presence\`, \`tag\`, \`unwrap\`, \`ref\`, \`rest\` and \`unknown\``
       )
       return
     }
@@ -720,6 +1000,10 @@ export const checkJsonOptions = (ctx: CheckContext, info: StructInfo): void => {
       jsonReadRef(ctx, info, prop)
     } else if (option === "rest") {
       jsonReadRest(ctx, info, prop.children[0])
+    } else if (option === "unknown") {
+      if (jsonUnknownValue(prop.children[0]) === JSON_UNKNOWN_DECODER) {
+        jsonUnknownMisuse(ctx, info, prop.children[0], 'is not `"ignore"` or `"error"`')
+      }
     } else {
       jsonReadPresence(ctx, info, prop.children[0])
     }
@@ -729,6 +1013,10 @@ export const checkJsonOptions = (ctx: CheckContext, info: StructInfo): void => {
   }
   if (given.has("unwrap") && given.size() > 1) {
     jsonUnwrapMisuse(ctx, info, decl, "is given with another option")
+    return
+  }
+  if (given.has("unknown") && given.has("rest")) {
+    jsonUnknownMisuse(ctx, info, decl, "is given with `rest`")
     return
   }
   // The rest field has no key: it holds the keys no field declares, so no
@@ -1635,6 +1923,22 @@ const jsonAddLeafMethod = (names: StringSet, decode: boolean, info: StructInfo):
 }
 
 /**
+ * Whether a missing optional key can reset a `JsonNumber` field of `info` in
+ * place (`emitJsonReset`). A class a reset reaches is decoded itself, so
+ * asking each class this covers every number a reset reaches; a field the
+ * reset never reaches only costs the method an unused copy.
+ */
+const jsonResetsNumber = (program: CheckedProgram, table: TypeTable, info: StructInfo): boolean => {
+  for (const field of info.fields) {
+    const cls = program.struct(table.nameOf(field.type))
+    if (cls !== null && cls.jsonNumber) {
+      return true
+    }
+  }
+  return false
+}
+
+/**
  * The names of every method of the receiver and every helper the code for a
  * route from `roots` calls. `union` says the roots are the variants of the
  * union the route's value is.
@@ -1678,6 +1982,12 @@ const jsonRouteNames = (
     jsonAddLeafMethod(names, decode, root)
   }
   for (const info of jsonClasses(program, table, roots)) {
+    if (decode && jsonUnknownPolicy(info) !== JSON_UNKNOWN_DECODER) {
+      names.add("unknownFieldAs")
+    }
+    if (decode && jsonResetsNumber(program, table, info)) {
+      names.add("resetNumber")
+    }
     if (info.jsonRest.length > 0) {
       // A class's rest field is emptied, filled and written by these.
       names.add(decode ? "restBegin" : "jsonEncodeRest")

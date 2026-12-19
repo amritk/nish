@@ -15870,7 +15870,16 @@ export const main = (): i32 => {
   into again, so a reused object does not keep what an earlier input gave it
   ("optional: sets the missing fields back to their initializers"), and
   allocates nothing to do it unless an initializer is `[]` or `new`, which
-  builds a fresh array or object as the constructor would. Every other missing key is still
+  builds a fresh array or object as the constructor would. A field with no
+  initializer is optional when its constructor assigns it once, as a
+  statement of its own, `[]`, `new Map()`, or `new C()` with no arguments
+  for a class whose constructor only assigns such defaults and whose every
+  other field has an initializer (`new JsonNumber()` included). A missing key
+  resets that default in place, allocating nothing: the array's length and
+  the map go to empty, a nested object's fields are reset the same way, and a
+  `JsonNumber` holds `0` again. A reference to the array, map or object kept
+  from an earlier decoding sees the reset (`tests/link/json_optional_default`,
+  "again: the reset is in place, so a kept reference sees it"). Every other missing key is still
   `JSON_DECODE_MISSING`, and an optional key that is given is read like any
   other: once, and of its field's type. The member is not a field: it has no
   slot, the class's layout is what it would be without it, the program
@@ -15883,12 +15892,15 @@ export const main = (): i32 => {
   | --- | --- | --- |
   | `static json` without `readonly` but with a type, `static readonly json` with a type annotation, or on a generic class | NL2492 | `json_reject_options_mutable_typed`, `json_reject_options_annotated`, `json_reject_options_generic`, and on a generic class nothing instantiates, `json_reject_options_generic_unused` |
   | options, `rename`, a key or an `optional` entry not written as the literal it must be: a module constant, an array for the object, a string for `optional`'s array | NL2493 | `json_reject_options_alias`, `json_reject_options_alias_whole`, `json_reject_options_not_object`, `json_reject_options_optional_not_array` |
-  | an option other than `rename`, `optional`, `presence`, `tag`, `unwrap`, `ref` and `rest` | NL2494 | `json_reject_options_unknown` |
+  | an option other than `rename`, `optional`, `presence`, `tag`, `unwrap`, `ref`, `rest` and `unknown` | NL2494 | `json_reject_options_unknown` |
   | an `unwrap` that is not a string literal naming the one field the class has besides its tag, or one given with another option | NL2863 | `json_reject_unwrap_misuse` |
   | a name that is not one of the class's fields | NL2495 | `json_reject_options_misspelt_rename`, `json_reject_options_misspelt_optional` |
   | a rename to a value that is not a string | NL2496 | `json_reject_options_rename_number` |
   | two fields with one key, a rename to another field's own name included, or a field renamed or made optional twice | NL2497 | `json_reject_options_wire_collides`, `json_reject_options_wire_twice`, `json_reject_options_optional_twice` |
-  | an optional field with no initializer | NL2498 | `json_reject_options_no_initializer` |
+  | an optional field with no initializer that its constructor does not assign | NL2498 | `reject_json_options_no_initializer` |
+  | an optional field with no initializer whose constructor assigns it more than once, under a condition, or a value that is not `[]`, `new Map()` or `new C()` with no arguments, or whose constructor does more than assign defaults | NL2883 | `tests/link/json_reject_default_value`, `tests/link/json_reject_default_twice`, `tests/link/json_reject_default_conditional`, `tests/link/json_reject_default_ctor_extra` |
+  | an optional field's `new C()` default whose class takes constructor arguments or does more than assign defaults in its constructor | NL2884 | `tests/link/json_reject_default_ctor_args`, `tests/link/json_reject_default_nested_extra` |
+  | `unknown` that is not `"ignore"` or `"error"`, or given with `rest` | NL2885 | `tests/link/json_reject_unknown_value`, `tests/link/json_reject_unknown_rest` |
   | a rename to a key that is not valid UTF-8, a lone surrogate such as `"\ud800"` included, which no input could give | NL2499 | `json_reject_options_surrogate` |
   | `presence` or one of its entries not written as an object literal of string literals | NL2493 | `json_reject_presence_not_object`, `json_reject_presence_not_literal` |
   | `presence` naming a field, or a presence field, the class does not declare | NL2495 | `json_reject_presence_misspelt_field`, `json_reject_presence_misspelt_flag` |
@@ -16012,6 +16024,13 @@ export const main = (): i32 => {
   (NL2863): an unwrapped variant is not an object. A class without `rest`
   compiles to the code it did before (`tests/link/json_rest`). Its misuses are
   NL2873, in the table above.
+- **A class decides its own unknown keys.** `unknown: "ignore"` steps over a
+  key the class does not declare, and `unknown: "error"` makes it
+  `JSON_DECODE_UNKNOWN`, whatever the decoder's `ignoreUnknown` says. The
+  option is the class's alone: a nested class without it follows the decoder,
+  and one with it follows its own (`tests/link/json_optional_default`,
+  "ignore: a nested class keeps its own policy"). A class with `rest` keeps
+  every unknown key, so the two together are NL2885, as is any other value.
 - **A `JsonNumber` is a number's text.** `JsonNumber`, from `nish/json-typed`,
   holds a number as the bytes it was written in, so a field of it decodes and
   encodes any number byte for byte: an integer wider than a `u64`, a fraction
