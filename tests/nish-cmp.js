@@ -32980,6 +32980,19 @@ const DECLARED = [
     changelog: "constraints in decode",
     why: "a case new in this change: its class gives static readonly json a constraints option, which the reference refuses as an unknown option and the candidate compiles",
   })),
+  // Fastest S2: the accumulator loop carries the sum's headroom below MAX,
+  // tests each step's usub borrow in its header, and is written rotated.
+  ...[
+    ["tests/cases/compact_list.ts", "compact_list.ll"],
+    ["tests/cases/fb_s2_fib.ts", "fb_s2_fib.ll"],
+    ["tests/cases/fb_s2_fib_overflow.ts", "fb_s2_fib_overflow.ll"],
+    ["tests/cases/fb_s2_fib_edges.ts", "fb_s2_fib_edges.ll"],
+  ].map(([program, file]) => ({
+    program,
+    file,
+    changelog: "fib 5% faster than C and Rust native, overflow check kept",
+    why: "a self-recursive checked sum's loop carries the sum's headroom below the type's largest value instead of the previous sum, subtracts each step's value with llvm.usub.with.overflow, and leaves for the checked call in rec.call on the borrow; where the body's test only reads the parameters, the loop is written rotated, entry testing a copy of it ahead of a cloned base and rec.body testing it at the latch, so the module declares the usub and its loop's phis, tests and blocks move",
+  })),
   // WP62 S2: the self-hosted `nish schema` modules link std/json-tokenizer, whose field `off` became `unionReread` on main.
   ...["src/compile.ts", "src/schema-cli.ts", "src/schema-emit.ts"].map((program) => ({
     program,
