@@ -496,9 +496,10 @@ The key is WP52's, unchanged: the recipe (the runtime cache's key, which names
 the profile, CPU, `-g`, threads, arena flags, cross triple and sysroot, and
 the C compiler and its version), the module's stem, and the SHA-256 of its
 IR. No package version, number mode or target enters it apart from the IR
-(`src/build-cache.ts`). A speed, size or profile-guided link passes no IR and
-compiles every module, so its binary is what `scripts/build.sh` links without a
-cache.
+(`src/build-cache.ts`). `linkProgram`'s gate stages and keeps objects under
+the debug profile alone, so a speed or size link compiles every module and its
+binary is what `scripts/build.sh` links without a cache; a profile-guided link
+is speed or size, since `pgoProblem` refuses one under debug.
 
 The `module cache:` checks in `tests/run.js` pin it:
 

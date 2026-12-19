@@ -1972,16 +1972,14 @@ const commandMain = (): number => {
   if (link.length === 0) {
     return 0
   }
-  // The debug recipe links each module's object from the module cache, as
-  // `nish run` does (WP21 S4): the IR is the whole of what a module's object
-  // depends on, package and all. Speed, size and a profile-guided link pass
-  // none and compile every module, so their binaries are what build.sh links
-  // without a cache.
+  // Each module's IR goes to `linkProgram`, whose gate lets only the debug
+  // recipe link its objects from the module cache, as `nish run` does (WP21
+  // S4): the IR is the whole of what a module's object depends on, package and
+  // all. Speed and size compile every module, and `pgoProblem` refuses a
+  // profile-guided debug link, so that gate is the only one.
   const irs: string[] = []
-  if (profile === "debug" && pgoFlags.length === 0) {
-    for (const module of emitted) {
-      irs.push(module.ir)
-    }
+  for (const module of emitted) {
+    irs.push(module.ir)
   }
   return linkProgram(
     outputs,

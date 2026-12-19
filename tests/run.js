@@ -42197,6 +42197,7 @@ if (dealtHere("runCache")) {
         spawnNish(["run", ...flags, main], {
           cwd: root,
           encoding: "utf8",
+          timeout: 300000,
           env: {
             ...process.env,
             XDG_CACHE_HOME: cache,
@@ -42342,6 +42343,7 @@ if (dealtHere("runCache")) {
       const otherCc = spawnNish(["run", main], {
         cwd: root,
         encoding: "utf8",
+        timeout: 300000,
         env: { ...process.env, XDG_CACHE_HOME: cache, CC: "cc-log2", PATH: `${tools}:${process.env.PATH}` },
       })
       const otherCcCompiled = compiled()
@@ -42426,6 +42428,7 @@ if (dealtHere("runCache")) {
           const r = spawnNish([linkMain, ...flags, "--link", out], {
             cwd: root,
             encoding: "utf8",
+            timeout: 300000,
             env: { ...process.env, XDG_CACHE_HOME: xdg, CC: "cc-log", PATH: `${tools}:${process.env.PATH}` },
           })
           const ran = r.status === 0 ? spawnSync(out, [], { encoding: "utf8", timeout: 30000 }) : { stdout: "" }
@@ -42513,7 +42516,7 @@ if (dealtHere("runCache")) {
           path.join(mcDir, "x"),
           path.join(mcDir, "x.ll"),
         ],
-        { cwd: root, encoding: "utf8" },
+        { cwd: root, encoding: "utf8", timeout: 60000 },
       )
       check(
         "module cache: scripts/build.sh refuses --module-objects outside the debug profile (exit 2)",
