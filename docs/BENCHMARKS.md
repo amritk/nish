@@ -7506,6 +7506,10 @@ at branch commit `355de661`, whose bench code the squash carries unchanged.
 | closure | 1.809 | 182.5 | 5.1% | 1.163 | 1.291 | 1.237 | 1572 | 0 | 64776 |
 | switch | 1.555 | 156.4 | 15.0% | 1.000 | 1.110 | 1.064 | 1572 | 0 | 64776 |
 
+`vs switch` and the two §7.4 columns are ratios of best rounds, computed from
+the unrounded best times: context is 1.144× the floor, where the medians would
+give 180.6 / 156.4 = 1.155.
+
 WP28 §7.4, re-run in the same rounds:
 
 | shape | known best ms | known median | indirect best ms | indirect median | ratio | A-vs-A |
@@ -7513,13 +7517,25 @@ WP28 §7.4, re-run in the same rounds:
 | serial | 560.3 | 563.9 | 584.7 | 589.1 | 1.044 | 0.2% |
 | array | 607.2 | 610.7 | 597.0 | 605.1 | 0.983 | 0.6% |
 
+`ratio` is indirect best over known best: 597.0 / 607.2 = 0.983 for the array
+program, where the medians would give 0.991.
+
 The serial program's known call is 1.401 ns and its opaque call 1.462 ns,
 each the best round over 4×10^8 calls.
 
-A propagation allocates nothing in any form: 0 arena bytes. The
-`tests/run.js` check "closure_signals_inline: main builds its 1-, 2- and
-3-capture closures and calls no allocator to make them" fails if building a
-closure allocates.
+One propagation after the timed rounds moved `Arena.used()` by 0 bytes in each
+form, as `--signals` prints; no check pins it. `Arena.used()` is the bump
+offset in the arena's current chunk. In a copy of each program that also read
+`Arena.mark() - Arena.used()`, the chunk's base did not move from the first
+`Cell` to after that propagation, so the 0 is the arena's whole movement over
+it. It would not show an allocation an automatic arena scope released before
+`propagate` returned, or memory the runtime takes with `malloc` outside the
+arena. In the same copies' IR, `propagate` calls only the dispatcher (context
+and closure form) or the eight members (the floor), and none of those, nor the
+closure form's eight arrows, calls an allocator. The `tests/run.js` check
+"closure_signals_inline: main builds its 1-, 2- and 3-capture closures and
+calls no allocator to make them" pins only building closures, in the test
+program, not this bench's propagation.
 
 The context and closure rows are 1.144× and 1.163× the floor, past the 1.1%
 band. Cachegrind on CPU 2 counts 22.517 instructions a derivation on both

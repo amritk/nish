@@ -450,7 +450,7 @@ it was, and JavaScript's own closure carries the captures.
 
 ## S5: a signals graph in both forms, and its cost
 
-**Status: in review** (issue [#2414](https://github.com/amritk/nish/issues/2414)).
+**Status: done** (issue [#2414](https://github.com/amritk/nish/issues/2414), PR [#3493](https://github.com/amritk/nish/pull/3493)).
 
 ### The program
 
@@ -504,14 +504,30 @@ the peak-resident band is 0.0%.
 | closure | 1.809 | 182.5 | 5.1% | 1.163 | 1.291 | 1.237 | 1572 | 0 | 64776 |
 | switch | 1.555 | 156.4 | 15.0% | 1.000 | 1.110 | 1.064 | 1572 | 0 | 64776 |
 
+`vs switch` and the two §7.4 columns are ratios of best rounds, computed from
+the unrounded best times: context is 1.144× the floor, where the medians would
+give 180.6 / 156.4 = 1.155.
+
 WP28 §7.4 in the same rounds: the serial known call is 1.401 ns (best
 560.3 ms, median 563.9 ms over 4×10^8 calls). The opaque call is 1.462 ns
 (584.7 ms, 589.1 ms). Their ratio is 1.044, with a 0.2% band. The array
 program's ratio is 0.983 (known 607.2 ms, indirect 597.0 ms best), with a
-0.6% band.
+0.6% band. Both ratios are indirect best over known best; the array
+program's medians would give 605.1 / 610.7 = 0.991.
 
 All three forms reach the same peak resident set and take the same 64,776
-bytes to build the graph. A propagation moves the arena by 0 bytes in each.
+bytes to build the graph. One propagation after the timed rounds moved
+`Arena.used()` by 0 bytes in each form, as `--signals` prints; no check pins
+it. `Arena.used()` is the bump offset in the arena's current chunk. In a copy
+of each program that also read `Arena.mark() - Arena.used()`, the chunk's base
+did not move from the first `Cell` to after that propagation, so the 64,776
+and the 0 are the arena's whole movement. The 0 would not show an allocation
+an automatic arena scope released before `propagate` returned, or memory the
+runtime takes with `malloc` outside the arena. In the same copies' IR,
+`propagate` calls only the dispatcher (context and closure form) or the eight
+members (the floor), and none of those, nor the closure form's eight arrows,
+calls an allocator. The closure check in the section above pins building
+closures in the test program, not this propagation.
 A derivation is a load of its input, one of eight members and a store, so it
 costs more than §7.4's bare call. The closure form is 1.237× the opaque call
 per derivation, against the context form's 1.217×.
@@ -542,12 +558,44 @@ further here.
 
 ### Findings
 
-- **Nine closures crash the compiler.** Nine or more capturing closures
-  that reach one call site stop `build/nish` with `slice out of range:
-  [26, 24) of length 24`, after the "can reach 9 functions" note. Eight
-  compile, and nine plain function references compile. The bench keeps
-  eight members for this. The crash is in `src/`, outside this stage, and is
-  open.
+- **Nine zero-parameter functions at one call site crash the compiler.** A
+  call through a function type with no parameters that can reach nine or
+  more functions stops the compiler with `slice out of range`, after the
+  "can reach 9 functions" note. Capturing is not needed: nine named
+  functions or nine non-capturing arrows crash as nine capturing closures
+  do. Eight compile, and nine of a one- or two-parameter type compile, which
+  is why a `(x: i32) => i32` reproducer passes. This program crashes
+  `build/nish` built from `main` at `6c66afac` (the branch has no `src/`
+  change) and the 0.72.0 seed alike, with `nish min.ts --allow-panics -o
+  out/` exiting 1 on `slice out of range: [9, 7) of length 7`:
+
+  ```ts
+  type Fn = () => i32;
+  const a = (): i32 => 1;
+  const b = (): i32 => 2;
+  const c = (): i32 => 3;
+  const d = (): i32 => 4;
+  const e = (): i32 => 5;
+  const f = (): i32 => 6;
+  const g = (): i32 => 7;
+  const h = (): i32 => 8;
+  const i = (): i32 => 9;
+  export function main(): i32 {
+    const fs: Fn[] = [a, b, c, d, e, f, g, h, i];
+    let acc: i32 = 0;
+    for (const fn of fs) {
+      acc = acc + fn();
+    }
+    console.log(`${acc}`);
+    return 0;
+  }
+  ```
+
+  Dropping `i` compiles; so does `type Fn = (y: i32) => i32` with each arrow
+  taking `y` and the call `fn(0)`. The bench's closure form, which calls a
+  `() => i32` thunk, reaches the same crash at nine members (the bounds
+  printed are `[26, 24) of length 24` there), so it keeps eight. The crash
+  is in `src/`, outside this stage, and is open.
 - **The floor's shape moves it 4×.** A hand-written `switch` with eight
   `case`s and an empty `default` ran 598 to 615 ms, against 156 to 162 ms for
   the same members with the last one as `default`, the form the compiler's
