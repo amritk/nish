@@ -130,3 +130,100 @@ export const cgroupCpus = (n) => {
     dir = dir.slice(0, dir.lastIndexOf("/"))
   }
 }
+
+// ---- Verdicts and the gate ----------------------------------------------------------
+//
+// The interleaved tables (`bench/run.mjs --interleaved`, the par twins and
+// bench/json-compare/run.mjs) judge Nish against each column on medians, with
+// one band per row: the largest gap between a binary's median and its
+// byte-identical copy's. `--gate` turns those verdicts into an exit status.
+
+/** The median of `xs`. */
+export const medianOf = (xs) => {
+  const s = [...xs].sort((a, b) => a - b)
+  const mid = s.length >> 1
+  return s.length % 2 ? s[mid] : (s[mid - 1] + s[mid]) / 2
+}
+
+/** The spread of `xs` around its median: (max - min) / median. */
+export const timeSpread = (xs) => (Math.max(...xs) - Math.min(...xs)) / medianOf(xs)
+
+/**
+ * The A-vs-A band of a row: the largest relative gap between the median of a
+ * binary and the median of its byte-identical copy, over `pairs` of
+ * [times, copy times].
+ */
+export const copyBand = (pairs) =>
+  Math.max(0, ...pairs.map(([a, b]) => Math.abs(medianOf(a) / medianOf(b) - 1)))
+
+/** Nish's median over a column's as a verdict: "slower" or "faster" past `band`, "level" inside it. */
+export const verdictOf = (ratio, band) => {
+  if (ratio > 1 + band) {
+    return "slower"
+  }
+  if (ratio < 1 - band) {
+    return "faster"
+  }
+  return "level"
+}
+
+/**
+ * Nish against every column of one row, on medians: `samples` maps an id to
+ * its times, `columns` is [{ id, label, gate }] (gate false shows the column
+ * without failing the row on it). Answers [{ id, label, gate, ratio, verdict }]
+ * for the columns that have samples.
+ */
+export const verdictsOf = (samples, columns, band, nish = "nish") => {
+  const mine = medianOf(samples.get(nish))
+  return columns
+    .filter((c) => samples.has(c.id))
+    .map((c) => {
+      const ratio = mine / medianOf(samples.get(c.id))
+      return { ...c, ratio, verdict: verdictOf(ratio, band) }
+    })
+}
+
+/**
+ * The rows docs/perf-gaps.md marks escalated, one per line in the form
+ * "escalated: `<row>` ...". An escalated row loses to a column for a reason a
+ * stage cannot fix, so `--gate` holds it only to `--base`.
+ */
+export const escalatedRows = (text) => new Set([...text.matchAll(/^escalated: `([^`]+)`/gm)].map((m) => m[1]))
+
+/**
+ * Whether one row passes `--gate`. `verdicts` are its columns' verdicts and
+ * `base` the verdict against `--base`'s build, or null without `--base`. A
+ * row that is `escalated` or held by `--no-regress` fails only when slower than
+ * the base past its band, and cannot pass without one; any other row fails on
+ * any gate column it is slower than, the base included. Answers { pass, why }.
+ */
+export const gateRow = ({ verdicts, base = null, escalated = false, noRegress = false }) => {
+  if (escalated || noRegress) {
+    const held = escalated ? "escalated" : "--no-regress"
+    if (base === null) {
+      return { pass: false, why: `${held}: needs --base to compare with` }
+    }
+    return base.verdict === "slower"
+      ? { pass: false, why: `${held}: slower than --base past the band` }
+      : { pass: true, why: `${held}: not slower than --base` }
+  }
+  const lost = [...verdicts, ...(base === null ? [] : [base])].filter((v) => v.gate && v.verdict === "slower")
+  return lost.length === 0
+    ? { pass: true, why: "not slower than any gate column past the band" }
+    : { pass: false, why: `slower than ${lost.map((v) => v.label).join(", ")} past the band` }
+}
+
+/**
+ * The columns of the cross-language table of the data-parallel kernels, in
+ * order; a twin that did not build is left out. The native columns are the
+ * same Rust sources built with `-C target-cpu=native`, which Nish's speed
+ * profile matches on the machine it runs on.
+ */
+export const TWIN_COLUMNS = [
+  ["nish", "Nish"],
+  ["rust", "Rust `thread::scope`"],
+  ["rust-native", "Rust `thread::scope` native"],
+  ["rayon", "Rust Rayon"],
+  ["rayon-native", "Rust Rayon native"],
+  ["go", "Go"],
+]

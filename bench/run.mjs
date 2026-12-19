@@ -84,8 +84,23 @@ import { fileURLToPath } from "node:url"
 
 import { defaultJobs, pool, run as runAsync } from "../tests/pool.js"
 import { compileArgv, compilerFrom } from "./compiler.mjs"
+import { resolveSeed } from "../tests/self/seed.js"
 import { programsProblems, raisesProblems } from "../scripts/instruction-raises.mjs"
-import { BAND_EDGE, cgroupCpus, judge, readAcross, spreadOf, times3 } from "./par-reading.mjs"
+import {
+  BAND_EDGE,
+  TWIN_COLUMNS,
+  cgroupCpus,
+  copyBand,
+  escalatedRows,
+  gateRow,
+  judge,
+  medianOf,
+  readAcross,
+  spreadOf,
+  timeSpread,
+  times3,
+  verdictsOf,
+} from "./par-reading.mjs"
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
 const benchDir = path.join(root, "bench")
@@ -106,6 +121,8 @@ const nishc = compilerFrom(process.argv)
  * `bench/<name>.args`, the sidecar `tests/cases` uses, so that the stage1
  * oracles compile the same source the same way (`tests/self/corpus.js`).
  */
+/** The rows of the README headline, which `--interleaved` times by default. */
+const HEADLINE = ["fib", "nbody", "spectral", "sieve", "strbuild", "vec3", "result"]
 const BENCHMARKS = [
   { name: "fib", what: "fib(40), recursive calls" },
   { name: "nbody", what: "n-body, 5 bodies, 2e7 steps (class + array, f64)" },
@@ -287,6 +304,12 @@ const opts = {
   rayon: true,
   twinRuns: 3,
   out: path.join(root, "docs", "BENCHMARKS.md"),
+  outGiven: false,
+  interleaved: false,
+  rounds: 5,
+  base: null,
+  gate: false,
+  noRegress: false,
 }
 const fail = (msg) => {
   console.error(`bench/run.mjs: ${msg}`)
@@ -356,6 +379,20 @@ for (let i = 2; i < argv.length; i++) {
     }
   } else if (a === "--out") {
     opts.out = path.resolve(next())
+    opts.outGiven = true
+  } else if (a === "--interleaved") {
+    opts.interleaved = true
+  } else if (a === "--rounds") {
+    opts.rounds = Number(next())
+    if (!Number.isInteger(opts.rounds) || opts.rounds < 5) {
+      fail("--rounds expects an integer of 5 or more: a median of fewer is not a table")
+    }
+  } else if (a === "--base") {
+    opts.base = next()
+  } else if (a === "--gate") {
+    opts.gate = true
+  } else if (a === "--no-regress") {
+    opts.noRegress = true
   } else if (a === "-h" || a === "--help") {
     // The banner is this file's leading comment block, minus the shebang: it
     // ends at the first line that is not a comment, so adding an option above
@@ -391,6 +428,21 @@ if (opts.raise.size > 0 !== (opts.why !== null && opts.why.trim() !== "")) {
 }
 if (opts.pr !== null && opts.raise.size === 0) {
   fail("--pr names the pull request of a --raise")
+}
+// `--gate` judges the interleaved table, so it runs one; `--base` and
+// `--no-regress` only mean something to that table.
+if (opts.gate) {
+  opts.interleaved = true
+}
+if ((opts.base !== null || opts.noRegress) && !opts.interleaved) {
+  fail("--base and --no-regress belong to --interleaved (or --gate)")
+}
+if (opts.interleaved && (opts.instructions || opts.validate)) {
+  fail("--interleaved times the headline rows; it takes no --instructions or --validate")
+}
+// The interleaved table's default rows are the seven of the README headline.
+if (opts.interleaved && !opts.only) {
+  opts.only = new Set(HEADLINE)
 }
 // Counting runs only the Nish builds, so the other languages are not looked up.
 if (opts.instructions) {
@@ -490,7 +542,7 @@ const run = (cmd, args, what) => {
  * timed }: `timed` variants appear in the time table, the rest
  * (the size-profile binary) only in the size table.
  */
-const build = (bench) => {
+const build = (bench, baseCompiler = null) => {
   const size = opts.sizes.get(bench.name)
   const ts = prepare(`${bench.name}.ts`, size)
   const c = prepare(`${bench.name}.c`, size)
@@ -509,6 +561,14 @@ const build = (bench) => {
   }
   nish("nish", "Nish", [], "speed", true)
   nish("nish-size", "Nish (size profile)", [], "size", false)
+  if (baseCompiler !== null) {
+    // `--base`: the same source and flags under the compiler a change is
+    // judged against. Only the interleaved table times it.
+    const exe = path.join(outDir, `${bench.name}-nish-base`)
+    const args = [rel(ts), ...modeFlags, "--link", rel(exe), "--profile", "speed"]
+    run(baseCompiler.cmd, compileArgv(baseCompiler, args), `${bench.name}/nish-base`)
+    variants.push({ id: "base", label: "--base", exe, timed: false, cmd: "the --base compiler" })
+  }
 
   const cc = (id, label, source) => {
     const exe = path.join(outDir, `${bench.name}-${id}`)
@@ -1719,14 +1779,6 @@ const parallelRows = runParallel()
  */
 const TWIN_ROUNDS = 11
 
-/** The columns of the cross-language table, in order; a twin that did not build is left out. */
-const TWIN_COLUMNS = [
-  ["nish", "Nish"],
-  ["rust", "Rust `thread::scope`"],
-  ["rayon", "Rust Rayon"],
-  ["go", "Go"],
-]
-
 /**
  * Build the Rayon twins as one cargo package in build/bench/rayon, with the
  * profile the rustc twins get on the command line. Answers { exes, version,
@@ -1770,12 +1822,30 @@ const buildRayon = (kernels) => {
     console.error(`note: the Rayon twins did not build (${why}); the Rayon column is skipped`)
     return null
   }
+  // The native column: the same package with `-C target-cpu=native`, in its
+  // own target directory so the two builds never share an artefact.
+  const nativeArgs = [...args, "--target-dir", path.relative(root, path.join(dir, "target-native"))]
+  const native = spawnSync(CARGO, nativeArgs, {
+    cwd: root,
+    encoding: "utf8",
+    env: { ...process.env, RUSTFLAGS: "-C target-cpu=native" },
+  })
+  if (native.status !== 0) {
+    console.error(
+      `note: the native Rayon twins did not build (exit ${native.status}); the Rayon native column is skipped`
+    )
+  }
   const lock = fs.readFileSync(path.join(dir, "Cargo.lock"), "utf8")
   const rayonVersion = lock.match(/name = "rayon"\nversion = "([^"]+)"/)?.[1] ?? "unknown"
   return {
     exes: new Map(kernels.map((k) => [k.name, path.join(dir, "target", "release", `${k.name}-rayon`)])),
+    nativeExes:
+      native.status === 0
+        ? new Map(kernels.map((k) => [k.name, path.join(dir, "target-native", "release", `${k.name}-rayon`)]))
+        : null,
     version: rayonVersion,
     cmd: `cargo ${args.join(" ")}`,
+    nativeCmd: `RUSTFLAGS="-C target-cpu=native" cargo ${nativeArgs.join(" ")}`,
   }
 }
 
@@ -1834,9 +1904,22 @@ const runParallelTwins = () => {
       const args = [...SPEED, "--edition", "2021", rel(prepare(`${name}.rs`, size)), "-o", rel(exe)]
       run(RUSTC, args, `${name}/rust`)
       variants.push({ id: "rust", exe, args: [], cmd: `rustc ${args.join(" ")}` })
+      const nativeExe = path.join(outDir, `${name}-rust-native`)
+      const nativeArgs = [
+        ...SPEED,
+        "-C",
+        "target-cpu=native",
+        ...args.slice(SPEED.length, -1),
+        rel(nativeExe),
+      ]
+      run(RUSTC, nativeArgs, `${name}/rust-native`)
+      variants.push({ id: "rust-native", exe: nativeExe, args: [], cmd: `rustc ${nativeArgs.join(" ")}` })
     }
     if (rayon) {
       variants.push({ id: "rayon", exe: rayon.exes.get(name), args: [], cmd: rayon.cmd })
+      if (rayon.nativeExes !== null) {
+        variants.push({ id: "rayon-native", exe: rayon.nativeExes.get(name), args: [], cmd: rayon.nativeCmd })
+      }
     }
     if (GO) {
       const exe = path.join(outDir, `${name}-go`)
@@ -1911,10 +1994,166 @@ const runParallelTwins = () => {
       k.ids.map((id) => [id, { min: Math.min(...k.all.get(id)), median: median(k.all.get(id)) }])
     ),
     passes: k.passes,
+    samples: k.all,
   }))
   return { rows, rounds, passes, rayon }
 }
 const twins = runParallelTwins()
+
+/**
+ * The interleaved table (`--interleaved`, `--gate`): every binary of a row and
+ * a byte-identical copy of each run in one rotated order per round, so drift
+ * lands on every side alike, and the widest gap between a binary and its copy
+ * is the row's A-vs-A band. Each column gets a verdict against Nish; `--gate`
+ * exits 1 on a row `gateRow` fails. It writes only `--out`, never
+ * docs/BENCHMARKS.md.
+ */
+const HEADLINE_COLUMNS = [
+  ["nish", "Nish"],
+  ["c", "C -O3"],
+  ["c-naive", "C -O3 (naive)"],
+  ["rust", "Rust -O3"],
+  ["rust-native", "Rust -O3 native"],
+  ["go", "Go"],
+]
+const gapsPath = path.join(root, "docs", "perf-gaps.md")
+const asPct = (x) => `${(x * 100).toFixed(1)}%`
+const asMs = (x) => `${x.toFixed(1)} ms`
+/** The CPU model string, as `/proc/cpuinfo` names it. */
+const cpuModel = () => {
+  try {
+    return (
+      fs
+        .readFileSync("/proc/cpuinfo", "utf8")
+        .match(/^model name\s*:\s*(.+)$/m)?.[1]
+        .trim() ?? os.cpus()[0]?.model
+    )
+  } catch {
+    return os.cpus()[0]?.model ?? "unknown"
+  }
+}
+/** `, pinned to CPUs …` when the process runs under `taskset` (fewer CPUs allowed than online). */
+const pinnedTo = () => {
+  const m = fs.readFileSync("/proc/self/status", "utf8").match(/^Cpus_allowed_list:\s*(.+)$/m)
+  return m && os.availableParallelism() < os.cpus().length ? `, pinned to CPU ${m[1].trim()} (taskset)` : ""
+}
+const headCommit = () => {
+  try {
+    return execFileSync("git", ["rev-parse", "--short", "HEAD"], { cwd: root, encoding: "utf8" }).trim()
+  } catch {
+    return "unknown"
+  }
+}
+const runInterleaved = () => {
+  const baseCompiler = opts.base === null ? null : resolveSeed(opts.base)
+  if (baseCompiler?.error !== undefined) {
+    fail(`--base: ${baseCompiler.error}`)
+  }
+  const rows = []
+  for (const bench of selected) {
+    process.stderr.write(`${bench.name}: building`)
+    const variants = build(bench, baseCompiler).filter((v) => v.timed || v.id === "base")
+    const binaries = variants.flatMap((v) => {
+      const copy = `${v.exe}-copy`
+      fs.copyFileSync(v.exe, copy)
+      return [
+        { key: v.id, exe: v.exe },
+        { key: `${v.id}-copy`, exe: copy },
+      ]
+    })
+    process.stderr.write(" ok; running")
+    const samples = new Map(binaries.map((b) => [b.key, []]))
+    const reference = variants.find((v) => v.id === "c") ?? variants[0]
+    let want = null
+    for (let round = 0; round < opts.warmup + opts.rounds; round++) {
+      for (let i = 0; i < binaries.length; i++) {
+        const b = binaries[(i + round) % binaries.length]
+        const t = timeOnce(b.exe)
+        if (b.key === reference.id) {
+          want ??= t.stdout
+        }
+        if (round >= opts.warmup) {
+          samples.get(b.key).push(t.ms)
+        }
+        b.stdout = t.stdout
+      }
+      process.stderr.write(".")
+    }
+    process.stderr.write("\n")
+    for (const b of binaries) {
+      if (!sameOutput(b.stdout, want)) {
+        fail(
+          `CHECKSUM MISMATCH ${bench.name}/${b.key}:\n--- ${reference.id}\n${want}--- ${b.key}\n${b.stdout}`
+        )
+      }
+    }
+    rows.push({ name: bench.name, variants, samples, labels: new Map(HEADLINE_COLUMNS) })
+  }
+  for (const k of twins?.rows ?? []) {
+    rows.push({
+      name: k.bench.name,
+      variants: k.ids.map((id) => ({ id })),
+      samples: k.samples,
+      labels: new Map(TWIN_COLUMNS),
+    })
+  }
+  const escalated = fs.existsSync(gapsPath) ? escalatedRows(fs.readFileSync(gapsPath, "utf8")) : new Set()
+  const lines = [
+    `Interleaved: ${opts.rounds} rounds after ${opts.warmup} warm-up, each binary and a byte-identical copy in one rotated order per round; the A-vs-A band is the widest gap between a binary's median and its copy's. A ratio is Nish's median over the column's: under 1 is Nish faster.`,
+    "",
+    `CPU: ${cpuModel()}, ${os.cpus().length} logical cores${pinnedTo()}; commit ${headCommit()}.`,
+    "",
+  ]
+  const failures = []
+  for (const row of rows) {
+    const labels = row.labels
+    const ids = row.variants.map((v) => v.id)
+    const band = copyBand(ids.map((id) => [row.samples.get(id), row.samples.get(`${id}-copy`)]))
+    const columns = ids
+      .filter((id) => id !== "nish" && id !== "base")
+      .map((id) => ({ id, label: labels.get(id) ?? id, gate: true }))
+    const verdicts = verdictsOf(row.samples, columns, band)
+    const base = row.samples.has("base")
+      ? verdictsOf(row.samples, [{ id: "base", label: "--base", gate: true }], band)[0]
+      : null
+    const held = escalated.has(row.name)
+    const gate = gateRow({ verdicts, base, escalated: held, noRegress: opts.noRegress })
+    if (!gate.pass) {
+      failures.push(`${row.name}: ${gate.why}`)
+    }
+    lines.push(
+      `### ${row.name}${held ? " (escalated)" : ""}`,
+      "",
+      `A-vs-A band: ±${asPct(band)}`,
+      "",
+      "| side | median | spread | Nish ratio | verdict |",
+      "| --- | ---: | ---: | ---: | --- |",
+      `| ${labels.get("nish")} | ${asMs(medianOf(row.samples.get("nish")))} | ${asPct(timeSpread(row.samples.get("nish")))} | | |`,
+      ...[...verdicts, ...(base === null ? [] : [base])].map(
+        (v) =>
+          `| ${v.label} | ${asMs(medianOf(row.samples.get(v.id)))} | ${asPct(timeSpread(row.samples.get(v.id)))} | ${v.ratio.toFixed(3)} | ${v.verdict} |`
+      ),
+      ""
+    )
+  }
+  const report = `${lines.join("\n")}\n`
+  if (opts.outGiven) {
+    fs.writeFileSync(opts.out, report)
+    console.error(`wrote ${path.relative(root, opts.out)}`)
+  } else {
+    process.stdout.write(report)
+  }
+  if (opts.gate) {
+    for (const f of failures) {
+      console.error(`gate: ${f}`)
+    }
+    process.exit(failures.length === 0 ? 0 : 1)
+  }
+  process.exit(0)
+}
+if (opts.interleaved) {
+  runInterleaved()
+}
 
 const results = [] // { bench, variants: [{ ...variant, min, median, bytes, rss, stdout }], reference }
 let mismatches = 0
