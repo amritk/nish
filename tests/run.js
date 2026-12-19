@@ -23546,8 +23546,12 @@ if (dealtHere("arrayChecks")) {
       if (at < 0) {
         return null
       }
-      const end = text.slice(at).search(/^\)?\};?$|^ {2}\);?$/m)
-      return end < 0 ? null : text.slice(at, at + end)
+      const rest = text.slice(at)
+      // An arrow with no braces (`=>` ending its first line) has no closing
+      // line of its own: it ends at the blank line after it, so the next
+      // declaration's `name === "…"` tests are not read as its own.
+      const end = /^[^\n]*=>\n/.test(rest) ? rest.search(/^$/m) : rest.search(/^\)?\};?$|^ {2}\);?$/m)
+      return end < 0 ? null : rest.slice(0, end)
     }
     const namesTestedIn = (text) => [...(text ?? "").matchAll(/name === "([^"]+)"/g)].map((m) => m[1])
 
@@ -23560,21 +23564,23 @@ if (dealtHere("arrayChecks")) {
     // `nish:unsafe`'s and `nish:term`'s exports are builtins through
     // `isUnsafeExport` and `isTermExport`, and `readCString` and `terminalSize`
     // among them allocate, so they are read from there too.
-    // The path bridges are builtins through `isPathBridge`, an arrow with no
-    // braces like `isTermExport`, and two of them allocate.
+    // The path builtins are builtins through `isPathBuiltin`, an arrow with no
+    // braces like `isTermExport`, and two of them (`readdirSync`,
+    // `realpathSync`) allocate.
     const builtinsSource = selfSource("builtins.ts")
-    const pathBridgesAt = builtinsSource.search(/^export const isPathBridge\b/m)
-    const pathBridgesDecl =
-      pathBridgesAt < 0 ? "" : builtinsSource.slice(pathBridgesAt, builtinsSource.indexOf("\n\n", pathBridgesAt))
-    // The fd bridges are builtins the same way, through `isFdBridge`; none of
-    // them allocates.
-    const fdBridgesAt = builtinsSource.search(/^export const isFdBridge\b/m)
-    const fdBridgesDecl =
-      fdBridgesAt < 0 ? "" : builtinsSource.slice(fdBridgesAt, builtinsSource.indexOf("\n\n", fdBridgesAt))
+    const pathBuiltinsDecl = declarationOf(builtinsSource, "isPathBuiltin")
+    // The fd builtins are builtins the same way, through `isFdBuiltin`; none
+    // of them allocates.
+    const fdBuiltinsDecl = declarationOf(builtinsSource, "isFdBuiltin")
+    check(
+      "src/builtins.ts declares isPathBuiltin and isFdBuiltin as tests against literal lists of names",
+      namesTestedIn(pathBuiltinsDecl).length > 0 && namesTestedIn(fdBuiltinsDecl).length > 0,
+      "a declaration moved or changed shape; this check reads it by name, so point it at the new one"
+    )
     const builtins = [
       ...namesTestedIn(builtinsDecl),
-      ...namesTestedIn(pathBridgesDecl),
-      ...namesTestedIn(fdBridgesDecl),
+      ...namesTestedIn(pathBuiltinsDecl),
+      ...namesTestedIn(fdBuiltinsDecl),
       ...namesTestedIn(declarationOf(selfSource("nish-modules.ts"), "isUnsafeExport")),
       ...namesTestedIn(termExportsDecl),
     ]
