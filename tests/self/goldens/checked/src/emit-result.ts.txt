@@ -726,8 +726,8 @@ function emitDiscriminantTest(emitter: Emitter, expr: Node, receiver: i32, posit
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via declareResultTypes
   escaping: receiver
-  calls: Emitter.emitExpression IRFunction.emitValue declareResultTypes loadOk nish_panic_index nish_str_concat resultLayoutOf
-  pointer emitter: size=456 writesThrough=true captured=false passedTo=declareResultTypes#0 resultLayoutOf#0 loadOk#0 Emitter.emitExpression#0
+  calls: Emitter.declare Emitter.emitExpression IRFunction.emitValue declareResultTypes loadOk nish_panic_index nish_str_concat resultLayoutOf
+  pointer emitter: size=456 writesThrough=true captured=false passedTo=declareResultTypes#0 resultLayoutOf#0 loadOk#0 Emitter.emitExpression#0 Emitter.declare#0
   pointer expr: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:3 declareResultTypes -> @declareResultTypes
@@ -737,7 +737,10 @@ function emitDiscriminantTest(emitter: Emitter, expr: Node, receiver: i32, posit
   local +3:9 flag: string (const)
   callee +3:16 loadOk -> @loadOk
   callee +3:40 Emitter.emitExpression -> @Emitter.emitExpression
-  callee +7:10 IRFunction.emitValue -> @IRFunction.emitValue
+  local +4:9 test: string (const)
+  callee +4:34 IRFunction.emitValue -> @IRFunction.emitValue
+  callee +8:3 Emitter.declare -> @Emitter.declare
+  callee +9:10 IRFunction.emitValue -> @IRFunction.emitValue
 function emitResultMethod(emitter: Emitter, expr: Node, receiver: i32): string -> @emitResultMethod [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via emitDiscriminantTest
