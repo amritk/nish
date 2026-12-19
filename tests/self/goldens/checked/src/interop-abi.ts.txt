@@ -469,7 +469,7 @@ function tsKeyword(table: TypeTable, t: i32): string -> @tsKeyword [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: t
   calls: TypeTable.errOf TypeTable.isEnumMemberType TypeTable.isFnRef TypeTable.isHostHandle TypeTable.isRanged TypeTable.isReadonlyArray TypeTable.isRegion TypeTable.isUnion TypeTable.isVector TypeTable.kindOf TypeTable.nameOf TypeTable.okOf TypeTable.refOf TypeTable.scalarName TypeTable.typeName nish_str_concat tsKeyword
-  pointer table: size=176 writesThrough=false captured=false passedTo=TypeTable.isRanged#0 TypeTable.typeName#0 TypeTable.isEnumMemberType#0 TypeTable.typeName#0 TypeTable.isUnion#0 TypeTable.isVector#0 TypeTable.isRegion#0 TypeTable.isHostHandle#0 TypeTable.isFnRef#0 TypeTable.typeName#0 TypeTable.kindOf#0 TypeTable.nameOf#0 TypeTable.nameOf#0 TypeTable.isReadonlyArray#0 tsKeyword#0 TypeTable.refOf#0 tsKeyword#0 TypeTable.refOf#0 tsKeyword#0 TypeTable.refOf#0 tsKeyword#0 TypeTable.okOf#0 tsKeyword#0 TypeTable.errOf#0 TypeTable.scalarName#0
+  pointer table: size=176 writesThrough=false captured=false passedTo=TypeTable.isRanged#0 TypeTable.typeName#0 TypeTable.isEnumMemberType#0 TypeTable.typeName#0 TypeTable.isUnion#0 TypeTable.isVector#0 TypeTable.isRegion#0 TypeTable.isHostHandle#0 TypeTable.isFnRef#0 TypeTable.typeName#0 TypeTable.kindOf#0 TypeTable.nameOf#0 TypeTable.nameOf#0 TypeTable.isReadonlyArray#0 tsKeyword#0 TypeTable.refOf#0 tsKeyword#0 TypeTable.refOf#0 TypeTable.isFnRef#0 TypeTable.refOf#0 tsKeyword#0 TypeTable.refOf#0 tsKeyword#0 TypeTable.refOf#0 tsKeyword#0 TypeTable.okOf#0 tsKeyword#0 TypeTable.errOf#0 TypeTable.scalarName#0
   stackSites=0 stackLocals=0
   callee +0:7 TypeTable.isRanged -> @TypeTable.isRanged
   callee +1:12 TypeTable.typeName -> @TypeTable.typeName
@@ -489,13 +489,17 @@ function tsKeyword(table: TypeTable, t: i32): string -> @tsKeyword [exported]
   callee +41:40 TypeTable.refOf -> @TypeTable.refOf
   callee +42:14 tsKeyword -> @tsKeyword
   callee +42:31 TypeTable.refOf -> @TypeTable.refOf
-  callee +44:17 tsKeyword -> @tsKeyword
-  callee +44:34 TypeTable.refOf -> @TypeTable.refOf
-  callee +48:24 tsKeyword -> @tsKeyword
-  callee +48:41 TypeTable.okOf -> @TypeTable.okOf
-  callee +48:60 tsKeyword -> @tsKeyword
-  callee +48:77 TypeTable.errOf -> @TypeTable.errOf
-  callee +50:14 TypeTable.scalarName -> @TypeTable.scalarName
+  callee +47:14 TypeTable.isFnRef -> @TypeTable.isFnRef
+  callee +47:28 TypeTable.refOf -> @TypeTable.refOf
+  callee +48:15 tsKeyword -> @tsKeyword
+  callee +48:32 TypeTable.refOf -> @TypeTable.refOf
+  callee +49:14 tsKeyword -> @tsKeyword
+  callee +49:31 TypeTable.refOf -> @TypeTable.refOf
+  callee +53:24 tsKeyword -> @tsKeyword
+  callee +53:41 TypeTable.okOf -> @TypeTable.okOf
+  callee +53:60 tsKeyword -> @tsKeyword
+  callee +53:77 TypeTable.errOf -> @TypeTable.errOf
+  callee +55:14 TypeTable.scalarName -> @TypeTable.scalarName
 function isCReserved(name: string): boolean -> @isCReserved
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish_str_eq

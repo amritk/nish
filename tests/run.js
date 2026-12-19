@@ -5217,11 +5217,14 @@ if (dealtHere("fnref")) {
   // returning `f64 | null`.
   {
     const header = path.join(fnrefDir, "fnref_header_nullable.h")
+    const outDir = path.join(fnrefDir, "header_nullable")
+    fs.rmSync(header, { force: true })
+    fs.rmSync(outDir, { recursive: true, force: true })
     const built = spawnNish(
       [
         path.join(root, "tests", "link", "fnref_sidecar_emit_header_nullable", "main.ts"),
         "-o",
-        path.join(fnrefDir, "fnref_header_nullable"),
+        `${outDir}/`,
         "--emit-header",
         header,
       ],

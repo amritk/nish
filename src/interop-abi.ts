@@ -826,8 +826,13 @@ export const tsKeyword = (table: TypeTable, t: i32): string => {
       return table.isReadonlyArray(t)
         ? `readonly ${tsKeyword(table, table.refOf(t))}[]`
         : `${tsKeyword(table, table.refOf(t))}[]`
+    // A function type's `=>` binds looser than `| null`, so a nullable
+    // reference parenthesises it: `((f64) => f64) | null`, not a function
+    // returning `f64 | null` (WP93 S3).
     case K_NULLABLE:
-      return `${tsKeyword(table, table.refOf(t))} | null`
+      return table.isFnRef(table.refOf(t))
+        ? `(${tsKeyword(table, table.refOf(t))}) | null`
+        : `${tsKeyword(table, table.refOf(t))} | null`
     // WP17: the type as the programmer wrote it, for the comment above the
     // declaration; `cType` / `wasmType` decide how it actually crosses.
     case K_RESULT:
