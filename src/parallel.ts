@@ -2949,7 +2949,8 @@ const closurePath = (table: TypeTable, program: CheckedProgram, type: i32, root:
     return ok.length > 0 ? ok : closurePath(table, program, table.errOf(type), `${root}.error`, seen)
   }
   const info = classLayoutOf(program, table, type)
-  if (info === null || !seen.add(info.name)) {
+  // A `Channel`'s element type is NL2475's to refuse: its queue is not walked, so one mistake gets one error.
+  if (info === null || isChannelClass(info) || !seen.add(info.name)) {
     return ""
   }
   for (const field of info.fields) {
