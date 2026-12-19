@@ -1,0 +1,1 @@
+schema: refused/union-in-optional.json: #/properties/h: an optional field of class `H`, which holds the union field #/$defs/H/properties/u, has no typed-JSON form: a missing key resets the class, and no variant is the one to reset to; list it in `required` or allow `null`

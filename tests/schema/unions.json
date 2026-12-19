@@ -1,7 +1,7 @@
 {
   "title": "Zoo",
   "type": "object",
-  "required": ["pet", "shape"],
+  "required": ["pet", "shape", "tree"],
   "properties": {
     "pet": { "$ref": "#/$defs/Pet" },
     "shape": {
@@ -10,7 +10,7 @@
         { "type": "object", "required": ["kind", "w"], "properties": { "kind": { "enum": ["square"] }, "w": { "type": "number" } } }
       ]
     },
-    "maybe": { "oneOf": [{ "$ref": "#/$defs/Cat" }, { "$ref": "#/$defs/Dog" }, { "type": "null" }] },
+    "maybe": { "oneOf": [{ "$ref": "#/$defs/Pet" }, { "type": "null" }] },
     "tree": { "$ref": "#/$defs/Node" }
   },
   "$defs": {

@@ -1246,7 +1246,7 @@ export class SchemaGen {
         if (pointers[s] !== closedAt && props >= 0 && doc.length(props) > 0) {
           this.refuse(
             `${closedAt}/additionalProperties`,
-            `\`additionalProperties: false\` here refuses #${pointers[s]}'s properties, which JSON Schema validates branch by branch; move it beside \`allOf\`'s merge into one branch`
+            `\`additionalProperties: false\` here refuses #${pointers[s]}'s properties, which JSON Schema validates branch by branch, so no object passes both; drop it, or write the branches as one schema`
           )
           return null
         }

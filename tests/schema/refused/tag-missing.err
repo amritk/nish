@@ -1,0 +1,1 @@
+schema: refused/tag-missing.json: #/properties/a/oneOf: an untagged union has no typed-JSON form; give every branch one property with a `const`, or a `discriminator`

@@ -1,0 +1,1 @@
+schema: refused/union-shared-variant.json: #/properties/b/oneOf/0: class `X` is a branch of two unions, or of a union nish schema did not find first; typed JSON gives a class one tag

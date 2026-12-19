@@ -884,6 +884,19 @@ What it maps today:
   string enum names its three states).
 - An OpenAPI document (an `openapi` key at the root) has no root class: each
   `components.schemas` entry is a class named by its key.
+- A `oneOf` or `anyOf` of object schemas is a tagged union when one property
+  tells the branches apart: every branch gives it one value with `const` (or a
+  one-entry `enum`), or the schema carries an OpenAPI `discriminator` (its
+  `propertyName`, and `mapping` or each branch's name as the values). The union
+  is `type Pet = Cat | Dog`, an enum `PetTag`, and in each class a
+  `readonly kind` field whose typed-JSON `tag` is the branch's value, renamed
+  to the JSON key; `decode` picks the class by that key. A branch reached
+  twice, an untagged or optional union, and two tags that name the same enum
+  member are refused.
+- `allOf` of object schemas (a `$ref` to one among them) is one class with
+  every branch's properties and `required`; two branches that define the same
+  property or set the same class keyword are refused, and so is a branch
+  that sets `additionalProperties: false` while another adds properties.
 - A nested object's `default` starts the field as that object.
 - `title`, `description`, `examples`, `deprecated`, `readOnly`, `writeOnly`,
   `externalDocs` and `x-*` keywords become the class's or field's JSDoc;
@@ -891,7 +904,7 @@ What it maps today:
   `title` that is not a string, a `deprecated` that is not a boolean,
   `examples` that is not an array) is refused rather than dropped.
 
-Any other keyword (`allOf`, a `oneOf` of two schemas, `patternProperties`,
+Any other keyword (`not`, an untagged `oneOf`, `patternProperties`,
 `minLength`, `enum` on a string, ...) is
 refused with its JSON Pointer, and nothing is
 written:

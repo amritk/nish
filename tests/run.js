@@ -62491,11 +62491,13 @@ if (!only || "schema".includes(only)) {
   // schema_field_type is the negative beside schema_decode: the same module
   // refuses a string in its `u32` field.
   // schema_refs decodes the module refs.json writes: a recursive tree, a map,
-  // nullables and one `$ref` named twice.
+  // nullables and one `$ref` named twice. schema_unions decodes the tagged
+  // unions unions.json writes.
   for (const [linkCase, input, module] of [
     ["schema_decode", "basic", "user"],
     ["schema_field_type", "basic", "user"],
     ["schema_refs", "refs", "order"],
+    ["schema_unions", "unions", "zoo"],
   ]) {
     const linked = schema(
       [`../../schema/${input}.json`, "-o", `${module}.ts`, "--check"],

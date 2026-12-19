@@ -32782,6 +32782,13 @@ const DECLARED = [
     changelog: "nish schema follows $ref",
     why: "a case new in this change: its optional fields take their default in the constructor, which the reference refuses as an optional field with no initializer",
   },
+  // WP62 S3: a new case decoding the tagged unions `nish schema` writes.
+  {
+    program: "tests/link/schema_unions/main.ts",
+    file: "exit",
+    changelog: "tagged unions and the allOf merge",
+    why: "a case new in this change: its classes carry `unknown` in their typed-JSON options, which the reference does not have",
+  },
 ]
 
 /**

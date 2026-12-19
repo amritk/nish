@@ -1,0 +1,1 @@
+schema: refused/tag-member.json: #/properties/a/oneOf/1: tags `a-b` and `a_b` are both `TagMemberATag.AB`
