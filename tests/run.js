@@ -14217,6 +14217,123 @@ if (dealtHere("bench") && (!only || "bench-verdict".includes(only))) {
   }
 }
 
+if (dealtHere("bench") && (!only || "bench-verdict".includes(only))) {
+  // judgeRow is the whole per-row judgement both harnesses call: the band
+  // from the copies, every column's verdict, the --base verdict, the
+  // escalation read from docs/perf-gaps.md and the gate. Each check here
+  // drives it on fixed samples, so a harness that stops holding an escalated
+  // row to --base, a band that stops widening, or a missing column that stops
+  // failing the row turns one of them red.
+  const { escalatedRows, judgeRow } = await import(pathToFileURL(path.join(root, "bench", "par-reading.mjs")).href)
+  const nish = [99, 100, 101]
+  const copy = [101, 102, 103]
+  const judgeOf = (over) =>
+    judgeRow({
+      name: "fib",
+      samples: new Map([
+        ["nish", nish],
+        ["c", [90, 91, 92]],
+        ["base", [99.5, 100, 100.5]],
+      ]),
+      columns: [{ id: "c", label: "C", gate: true }],
+      pairs: [[nish, copy]],
+      escalated: new Set(),
+      ...over,
+    })
+  const escalated = escalatedRows("# Gaps\n\nescalated: `fib`\n")
+  const held = judgeOf({ escalated })
+  const open = judgeOf({})
+  check(
+    "bench-verdict: judgeRow holds a row docs/perf-gaps.md escalates only to --base, and fails the same row when it is not escalated",
+    held.held && held.gate.pass && !open.held && !open.gate.pass,
+    JSON.stringify([held.gate, open.gate])
+  )
+  // Nish 100 against its copy 104: a 3.8% band, so a column 3% faster than
+  // Nish is level and the row passes; with no band it would be slower.
+  const wide = judgeRow({
+    name: "fib",
+    samples: new Map([
+      ["nish", [100, 100, 100]],
+      ["c", [97, 97, 97]],
+    ]),
+    columns: [{ id: "c", label: "C", gate: true }],
+    pairs: [[[100, 100, 100], [104, 104, 104]]],
+    escalated: new Set(),
+  })
+  check(
+    "bench-verdict: judgeRow takes the band from Nish against its copy, so a 3% gap inside a 3.8% band is level",
+    wide.band > 0.03 && wide.verdicts[0].verdict === "level" && wide.gate.pass,
+    JSON.stringify(wide)
+  )
+  // A gate column the run expected (its build ran, or its toolchain should
+  // have) that has no samples fails the row by name; a winning row with
+  // every expected column measured passes.
+  const winning = new Map([
+    ["nish", nish],
+    ["c", [120, 121, 122]],
+  ])
+  const judgeExpecting = (expected) =>
+    judgeRow({
+      name: "fib",
+      samples: winning,
+      columns: [{ id: "c", label: "C", gate: true }],
+      pairs: [[nish, copy]],
+      escalated: new Set(),
+      expected,
+    })
+  const missing = judgeExpecting(["c", "rust-native"])
+  check(
+    "bench-verdict: judgeRow fails a row a gate column was expected for but not measured, and names the column",
+    !missing.gate.pass && missing.gate.why.includes("rust-native") && judgeExpecting(["c"]).gate.pass,
+    JSON.stringify(missing.gate)
+  )
+  // A case no gate implementation has a program for (json-compare's
+  // typed-reuse) passes as Nish only; any other row with no gate column fails.
+  const alone = (nishOnly) =>
+    judgeRow({
+      name: "json typed-reuse, twitter.json",
+      samples: new Map([["nish", nish]]),
+      columns: [],
+      pairs: [[nish, copy]],
+      escalated: new Set(),
+      nishOnly,
+    }).gate
+  check(
+    "bench-verdict: judgeRow passes a Nish-only case as not gated and still fails any other row with no gate column",
+    alone(true).pass && alone(true).why.includes("Nish only") && !alone(false).pass,
+    JSON.stringify([alone(true), alone(false)])
+  )
+  // Both harnesses judge through judgeRow, not a gate of their own.
+  const harnesses = ["bench/run.mjs", "bench/json-compare/run.mjs"].map((f) => [
+    f,
+    fs.readFileSync(path.join(root, f), "utf8"),
+  ])
+  check(
+    "bench-verdict: bench/run.mjs and bench/json-compare/run.mjs judge every row with judgeRow, passing what they expected",
+    harnesses.every(([, text]) => text.includes("judgeRow({") && text.includes("expected:") && !/\bgateRow\(/.test(text)) &&
+      harnesses[1][1].includes("nishOnly:"),
+    harnesses.map(([f, text]) => `${f}: judgeRow ${text.includes("judgeRow({")}, gateRow ${/\bgateRow\(/.test(text)}`).join("; ")
+  )
+  // A --gate over a name it would time nothing for, or --no-regress with no
+  // gate, is refused before anything is built.
+  for (const [args, words] of [
+    [["--gate", "--only", "map-wordcount"], "map-wordcount is neither"],
+    [["--gate", "--only", "par-alloc"], "par-alloc is neither"],
+    [["--interleaved", "--no-regress"], "--no-regress belongs to --gate"],
+  ]) {
+    const r = spawnSync(process.execPath, [path.join(root, "bench", "run.mjs"), ...args], {
+      cwd: root,
+      encoding: "utf8",
+      timeout: 60_000,
+    })
+    check(
+      `bench-verdict: bench/run.mjs ${args.join(" ")} is refused before anything runs`,
+      r.status === 2 && `${r.stderr}${r.stdout}`.includes(words),
+      JSON.stringify({ status: r.status, err: r.stderr })
+    )
+  }
+}
+
 if (
   dealtHere("bench") &&
   (!only || "json-compare".includes(only) || "bench".includes(only) || "par-json-lines".includes(only))

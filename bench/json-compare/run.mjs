@@ -90,8 +90,11 @@
 // row is shown but does not gate), unless docs/perf-gaps.md marks the case
 // escalated (`escalated: \`json typed, citm_catalog.json\``), which then
 // fails only when slower than --base's build of the same program. It also
-// exits 1 on a case with no gate column to judge it by, on an escalated
-// `json …` name no case has, and when no case ran. --base <compiler> (a path
+// exits 1 on a case a selected gate column has a program for but did not
+// measure (its toolchain is missing or its build failed), on a case no gate
+// column was measured for unless no gate implementation has that workload at
+// all (typed-reuse is Nish's alone, so it is shown and not gated), on an
+// escalated `json …` name no case has, and when no case ran. --base <compiler> (a path
 // from the working directory) adds that build as one more side. Neither
 // writes docs/BENCHMARKS.md.
 import { spawnSync } from "node:child_process"
@@ -101,15 +104,7 @@ import path from "node:path"
 
 import { resolveSeed } from "../../tests/self/seed.js"
 import { compileArgv, compilerFrom } from "../compiler.mjs"
-import {
-  copyBand,
-  escalatedRows,
-  gateRow,
-  medianOf,
-  timeSpread,
-  unknownRows,
-  verdictsOf,
-} from "../par-reading.mjs"
+import { escalatedRows, judgeRow, medianOf, timeSpread, unknownRows } from "../par-reading.mjs"
 import { CACHE, fetchAll } from "./fetch.mjs"
 import { canonical, DEFAULT_ROUNDS, GATE_COLUMNS, roundOrder, roundsFor } from "./rounds.mjs"
 
@@ -274,7 +269,12 @@ const serde = (target, env) => {
   fs.copyFileSync(path.join(here, "serde", "cargo.lock"), path.join(dir, "Cargo.lock"))
   fs.copyFileSync(path.join(here, "serde", "main.rs"), path.join(dir, "main.rs"))
   const args = ["build", "--release", "--locked", "--quiet", "--target-dir", target]
-  const r = spawnSync("cargo", args, { cwd: dir, encoding: "utf8", env: { ...process.env, ...env } })
+  // A RUSTFLAGS from the shell would turn the portable build into a native
+  // one, so cargo hears only the flags `env` gives it.
+  const inherited = { ...process.env }
+  delete inherited.RUSTFLAGS
+  delete inherited.CARGO_ENCODED_RUSTFLAGS
+  const r = spawnSync("cargo", args, { cwd: dir, encoding: "utf8", env: { ...inherited, ...env } })
   if (r.error !== undefined || r.status !== 0) {
     fail(`building serde_json (${target}) failed (exit ${r.status})\n${r.error?.message ?? ""}${r.stderr}`)
   }
@@ -643,7 +643,6 @@ const tables = (cases, skipped) => {
     const per = (name) => (c.runs.get(name) ?? []).map((r) => r.ns / c.iterations)
     const samples = new Map(c.impls.map((impl) => [impl.name, per(impl.name)]))
     const copy = per("nish-copy")
-    const band = copy.length > 0 ? copyBand([[per("nish"), copy]]) : Number.NaN
     const columns = c.impls
       .filter((impl) => !["nish", "nish-copy", "base"].includes(impl.name))
       .map((impl) => ({
@@ -651,14 +650,29 @@ const tables = (cases, skipped) => {
         label: impl.labels?.[c.workload] ?? impl.label,
         gate: GATE_COLUMNS.includes(impl.name),
       }))
-    const verdicts = Number.isFinite(band) && samples.has("nish") ? verdictsOf(samples, columns, band) : []
-    const base =
-      Number.isFinite(band) && samples.has("base")
-        ? verdictsOf(samples, [{ id: "base", label: "--base", gate: true }], band)[0]
+    // A gate column the run asked for (--only) that has this workload must
+    // answer: one whose toolchain is missing or whose build failed fails the case.
+    const gateImpls = IMPLS.filter((impl) => opts.only === null || opts.only.includes(impl.name)).filter(
+      (impl) => GATE_COLUMNS.includes(impl.name) && impl.workloads.includes(c.workload)
+    )
+    const judged =
+      copy.length > 0 && samples.has("nish")
+        ? judgeRow({
+            name: caseRow(c),
+            samples,
+            columns,
+            pairs: [[per("nish"), copy]],
+            escalated: held,
+            expected: gateImpls.map((impl) => impl.name),
+            nishOnly: !IMPLS.some(
+              (impl) => GATE_COLUMNS.includes(impl.name) && impl.workloads.includes(c.workload)
+            ),
+          })
         : null
-    c.gate = Number.isFinite(band)
-      ? gateRow({ verdicts, base, escalated: held.has(caseRow(c)) })
-      : { pass: false, why: "no A-vs-A band: run with nish in --only" }
+    const band = judged?.band ?? Number.NaN
+    const verdicts = judged?.verdicts ?? []
+    const base = judged?.base ?? null
+    c.gate = judged?.gate ?? { pass: false, why: "no A-vs-A band: run with nish in --only" }
     const what = `${fmt(c.bytes)} bytes${WORKLOADS[c.workload].written ? " written" : ""}`
     lines.push(
       "",

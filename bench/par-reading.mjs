@@ -222,9 +222,20 @@ export const unknownRows = (escalated, rows) => [...escalated].filter((name) => 
  * row that is `escalated` or held by `--no-regress` fails only when slower than
  * the base past its band, and cannot pass without one; any other row fails on
  * any gate column it is slower than, the base included, and when it has no
- * gate column at all. Answers { pass, why }.
+ * gate column at all. `expected` names the column ids the run was asked to
+ * measure: one with no verdict (its build failed, its toolchain is missing)
+ * fails the row, so a column that never ran cannot pass it. `nishOnly` marks
+ * a case no other implementation has, which passes with no gate column
+ * instead of failing. Answers { pass, why }.
  */
-export const gateRow = ({ verdicts, base = null, escalated = false, noRegress = false }) => {
+export const gateRow = ({
+  verdicts,
+  base = null,
+  escalated = false,
+  noRegress = false,
+  expected = [],
+  nishOnly = false,
+}) => {
   if (escalated || noRegress) {
     const held = escalated ? "escalated" : "--no-regress"
     if (base === null) {
@@ -234,7 +245,17 @@ export const gateRow = ({ verdicts, base = null, escalated = false, noRegress = 
       ? { pass: false, why: `${held}: slower than --base past the band` }
       : { pass: true, why: `${held}: not slower than --base` }
   }
+  const missing = expected.filter((id) => !verdicts.some((v) => v.id === id))
+  if (missing.length > 0) {
+    return {
+      pass: false,
+      why: `expected ${missing.join(", ")} but not measured (a build failed or a toolchain is missing)`,
+    }
+  }
   const gated = [...verdicts, ...(base === null ? [] : [base])].filter((v) => v.gate)
+  if (gated.length === 0 && nishOnly) {
+    return { pass: true, why: "not gated: no other implementation has this case (Nish only)" }
+  }
   if (gated.length === 0) {
     return { pass: false, why: "no gate column was measured (a toolchain missing?), so nothing was compared" }
   }
@@ -242,6 +263,34 @@ export const gateRow = ({ verdicts, base = null, escalated = false, noRegress = 
   return lost.length === 0
     ? { pass: true, why: "not slower than any gate column past the band" }
     : { pass: false, why: `slower than ${lost.map((v) => v.label).join(", ")} past the band` }
+}
+
+/**
+ * One row of an interleaved table judged: the A-vs-A band from `pairs` (each
+ * binary's samples beside its byte-identical copy's), each of `columns`
+ * against Nish's samples in `samples`, the `--base` build when `samples` has
+ * one, whether docs/perf-gaps.md's `escalated` set holds the row `name`, and
+ * `gateRow`'s answer. bench/run.mjs and bench/json-compare/run.mjs both judge
+ * through it, so tests/run.js's canned rows reach the code `--gate` runs.
+ */
+export const judgeRow = ({
+  name,
+  samples,
+  columns,
+  pairs,
+  escalated,
+  noRegress = false,
+  expected = [],
+  nishOnly = false,
+}) => {
+  const band = copyBand(pairs)
+  const verdicts = verdictsOf(samples, columns, band)
+  const base = samples.has("base")
+    ? verdictsOf(samples, [{ id: "base", label: "--base", gate: true }], band)[0]
+    : null
+  const held = escalated.has(name)
+  const gate = gateRow({ verdicts, base, escalated: held, noRegress, expected, nishOnly })
+  return { band, verdicts, base, held, gate }
 }
 
 /**

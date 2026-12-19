@@ -110,17 +110,15 @@ import {
   BAND_EDGE,
   TWIN_COLUMNS,
   cgroupCpus,
-  copyBand,
   escalatedRows,
-  gateRow,
-  unknownRows,
   judge,
+  judgeRow,
+  unknownRows,
   medianOf,
   readAcross,
   spreadOf,
   timeSpread,
   times3,
-  verdictsOf,
 } from "./par-reading.mjs"
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
@@ -460,6 +458,11 @@ if (opts.gate) {
 if ((opts.base !== null || opts.noRegress || opts.roundsGiven) && !opts.interleaved) {
   fail("--base, --no-regress and --rounds belong to --interleaved (or --gate)")
 }
+// `--no-regress` changes what passes the gate; without `--gate` nothing is
+// judged, so it would print a table that looks held and is not.
+if (opts.noRegress && !opts.gate) {
+  fail("--no-regress belongs to --gate: --interleaved alone judges nothing")
+}
 // The interleaved table is a verdict, not a recorded table: it never
 // overwrites the report a plain run writes.
 if (opts.interleaved && opts.outGiven && opts.out === path.join(root, "docs", "BENCHMARKS.md")) {
@@ -488,6 +491,26 @@ if (opts.interleaved) {
   for (const name of opts.only) {
     if (BENCHMARKS.some((b) => b.name === name && b.kernels !== undefined)) {
       fail(`--interleaved times single-kernel rows; ${name} runs kernels, so leave it out`)
+    }
+  }
+  // Only a single-kernel row or a par kernel with twins gets a row here: any
+  // other name (a map program, a par kernel with no twins) would be built,
+  // timed by nothing and leave the gate passing on no row of its own.
+  for (const name of opts.only) {
+    const timed =
+      name === "par" ||
+      BENCHMARKS.some((b) => b.name === name && b.kernels === undefined) ||
+      PARALLEL.some((b) => b.name === name && b.twins)
+    if (
+      !timed &&
+      (BENCHMARKS.some((b) => b.name === name) ||
+        PARALLEL.some((b) => b.name === name) ||
+        MAPS.some((b) => b.name === name) ||
+        MAP_MEASURES.some((b) => b.name === name))
+    ) {
+      fail(
+        `--interleaved times single-kernel rows and par kernels with twins; ${name} is neither, so leave it out`
+      )
     }
   }
 }
@@ -2108,6 +2131,24 @@ const headCommit = () => {
     return "unknown"
   }
 }
+/**
+ * The columns a headline row must have measured: C and its extra sources
+ * always, Rust and Go wherever the row has a source for them and the run did
+ * not leave the language out with `--no-rust` or `--no-go`. A toolchain the
+ * run could not find is still expected, so `--gate` fails on it instead of
+ * passing a row it judged against fewer columns.
+ */
+const headlineExpected = (bench) => [
+  "c",
+  ...(bench.extraC ?? []).map((extra) => `c-${extra.replace(`${bench.name}_`, "")}`),
+  ...(opts.rust && fs.existsSync(path.join(benchDir, `${bench.name}.rs`)) ? ["rust", "rust-native"] : []),
+  ...(opts.go && fs.existsSync(path.join(benchDir, `${bench.name}.go`)) ? ["go"] : []),
+]
+/** The twins' columns a par row must have measured, by the same rule: Rayon's native build included. */
+const twinsExpected = [
+  ...(opts.rust ? ["rust", "rust-native", "rayon", "rayon-native"] : []),
+  ...(opts.go ? ["go"] : []),
+]
 const runInterleaved = () => {
   const rows = []
   for (const bench of selected) {
@@ -2147,7 +2188,13 @@ const runInterleaved = () => {
         )
       }
     }
-    rows.push({ name: bench.name, variants, samples, labels: new Map(HEADLINE_COLUMNS) })
+    rows.push({
+      name: bench.name,
+      variants,
+      samples,
+      labels: new Map(HEADLINE_COLUMNS),
+      expected: headlineExpected(bench),
+    })
   }
   for (const k of twins?.rows ?? []) {
     rows.push({
@@ -2155,6 +2202,7 @@ const runInterleaved = () => {
       variants: [...k.ids, ...(k.samples.has("base") ? ["base"] : [])].map((id) => ({ id })),
       samples: k.samples,
       labels: new Map(TWIN_COLUMNS),
+      expected: twinsExpected,
     })
   }
   const escalated = fs.existsSync(gapsPath) ? escalatedRows(fs.readFileSync(gapsPath, "utf8")) : new Set()
@@ -2191,16 +2239,17 @@ const runInterleaved = () => {
   for (const row of rows) {
     const labels = row.labels
     const ids = row.variants.map((v) => v.id)
-    const band = copyBand(ids.map((id) => [row.samples.get(id), row.samples.get(`${id}-copy`)]))
-    const columns = ids
-      .filter((id) => id !== "nish" && id !== "base")
-      .map((id) => ({ id, label: labels.get(id) ?? id, gate: true }))
-    const verdicts = verdictsOf(row.samples, columns, band)
-    const base = row.samples.has("base")
-      ? verdictsOf(row.samples, [{ id: "base", label: "--base", gate: true }], band)[0]
-      : null
-    const held = escalated.has(row.name)
-    const gate = gateRow({ verdicts, base, escalated: held, noRegress: opts.noRegress })
+    const { band, verdicts, base, held, gate } = judgeRow({
+      name: row.name,
+      samples: row.samples,
+      columns: ids
+        .filter((id) => id !== "nish" && id !== "base")
+        .map((id) => ({ id, label: labels.get(id) ?? id, gate: true })),
+      pairs: ids.map((id) => [row.samples.get(id), row.samples.get(`${id}-copy`)]),
+      escalated,
+      noRegress: opts.noRegress,
+      expected: row.expected,
+    })
     if (!gate.pass) {
       failures.push(`${row.name}: ${gate.why}`)
     }

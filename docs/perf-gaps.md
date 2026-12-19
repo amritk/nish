@@ -14,7 +14,11 @@ Each table follows the rules in
 
 **Compiler and bench code.** The Nish side was compiled by `main` at
 `15fdf477` (the PR that adds this page changes no `src/` or `std/` file). The
-harness and twins are this page's own PR, at its squash commit.
+timed tables were printed by this page's PR's harness and twins at its branch
+commit `89e555e4`. A squash merge drops that commit, and S9's record names the
+squash commit that holds the same bench code. The cachegrind and IR
+attribution below was run on the same compiler, with the binaries built as
+each section says.
 
 **Machine.** CPU: Intel(R) Xeon(R) Processor @ 2.10GHz (Emerald Rapids,
 AVX-512), 4 logical cores, Linux 6.18. Each table below says whether its run
@@ -56,11 +60,27 @@ example below marks nothing):
 escalated: `<row>` <why, and the stage that owns it>
 ```
 
-**No row is escalated by this stage.** A later stage that takes a row on
-adds its line here, and from then on `--gate` holds that row to `--base`. A
-name that is no row the gate can time (a single-kernel headline row, a par
+A name that is no row the gate can time (a single-kernel headline row, a par
 kernel with twins, or a `json` case) fails the gate, so a typo cannot hold
 nothing.
+
+This stage escalates the five rows whose fix is in no later stage's files,
+or whose cause the evidence does not establish. Each line says why; the
+row's section has the evidence.
+
+escalated: `sieve` the fix is `boolean[]` element type (`src/types.ts`, `src/emit-arrays.ts`), outside S4's files
+
+escalated: `vec3` no cause in the counts; the candidate flag is in `scripts/build.sh`, outside S4's files
+
+escalated: `par-nbody` the instruction gap is the bench's class-reference layout; the time gap is not attributed
+
+escalated: `par-histogram` the loss did not reproduce here, and the mutex hypothesis needs a quiet host
+
+escalated: `json serialize, citm_catalog.json` the fix is integer formatting in `std/bytes.ts`, outside S8's files
+
+The other slower rows keep their gate: fib (S2), result (S3), par-compute
+and par-histogram-atomic (S6) and json typed (S7) each name a fix in their
+stage's files.
 
 ## Level and faster rows: no stage work
 
@@ -70,7 +90,7 @@ nothing.
 | spectral | level with C, Rust and Rust native; faster than Go |
 | strbuild | faster than every column |
 | par-regions | faster than every column |
-| json tokenize (twitter, citm, canada) | gate passes. Against the three non-gate columns: slower than simdjson On-Demand on twitter (1.39x) and citm (1.07x), than yyjson on all three (1.81x, 1.30x, 1.26x) and than RapidJSON on citm (1.02x, band ±1.4%); faster than simdjson On-Demand on canada (0.60x) and RapidJSON on twitter (0.68x) and canada (0.43x) |
+| json tokenize (twitter, citm, canada) | gate passes. The gate columns are simdjson full, serde_json (generic and native) and Go; simdjson On-Demand, yyjson and RapidJSON are shown but are not in `GATE_COLUMNS` (`bench/json-compare/rounds.mjs`), so their ratios fail nothing and no stage takes them on. They are quoted from the same run for information. Against those three non-gate columns: slower than simdjson On-Demand on twitter (1.39x) and citm (1.07x), than yyjson on all three (1.81x, 1.30x, 1.26x) and than RapidJSON on citm (1.02x, band ±1.4%); faster than simdjson On-Demand on canada (0.60x) and RapidJSON on twitter (0.68x) and canada (0.43x) |
 | json typed-reuse (citm) | gate passes (Nish against its copy only) |
 
 In every other headline row, Nish is level with or faster than the columns
@@ -141,21 +161,53 @@ Same run as fib. A-vs-A band ±3.6%.
 
 Nish runs 1.22x C's instructions.
 
-**Cause: two of the three loops stay scalar in Nish and are vectorised or
-replaced in C.** `bench/sieve.ts` and `bench/sieve.c` are the same three
-loops. They run 20 passes over 10,000,001 bytes.
+**Cause: the clear and count loops, because `boolean[]` elements are
+LLVM `i1`.** `bench/sieve.ts` and `bench/sieve.c` are the same three loops.
+They run 20 passes over 10,000,001 bytes. The counts come from cachegrind on
+`-g` builds of both programs: Nish 2,939,215,263 instructions in all, C
+2,403,881,326. Each loop's figure is the sum of its source lines in
+`cg_annotate`.
 
-| Loop | Nish | C |
-| --- | --- | --- |
-| clear | scalar byte stores, unrolled x4: 6 instructions per 4 bytes | one `memset` call per pass |
-| mark (strided) | `movb $1; add; cmp; jb` | same four instructions |
-| count | scalar `movzbl; xor $1; add`: 11 instructions per 3 bytes | SSE2 `pcmpeqb`/`paddd` |
+| Loop (20 passes) | Nish I refs | C I refs |
+| --- | ---: | ---: |
+| clear (`composite[i] = false`) | 250.0M | 200.0M, all in `memset` |
+| mark (`composite[j] = true`) | 1,828.0M | 1,828.0M |
+| count (`if (!composite[i])`) | 800.0M | 375.0M |
 
-**Not yet attributed:** why LLVM's loop-idiom pass (clear) and its loop
-vectoriser (count) leave Nish's loops scalar. The next step is to compare
-Nish's IR for these two loops with clang's at the same `-O3`. The fix
-lands in whichever emitter writes that IR; its file is not named until that
-comparison is done.
+Valgrind counts `memset` at about one instruction per byte, so C's clear
+figure overstates what its native stores cost. C's count loop is SSE2 code
+that compares 16 bytes at a time; Nish's tests one byte per iteration.
+
+Two causes, read from the optimisation remarks and from hand-edited copies of
+Nish's `.ll` built through the `scripts/build.sh` speed pipeline:
+- **`i1` elements.** A `boolean[]` element is LLVM `i1`, so loop-idiom
+  recognition forms no `memset`, and the vectoriser's cost model refuses the
+  loops ("cost-model indicates vectorization is not beneficial" at
+  `bench/sieve.ts` 8:5, 13:9 and 18:3).
+- **Index checks.** The bounds-check exits are folded only late, so the
+  vectoriser first sees loops whose trip count it cannot compute ("could not
+  determine number of loop iterations").
+
+| `.ll` variant | whole-program I refs |
+| --- | ---: |
+| as compiled | 2,939,215,263 |
+| elements as `i8` | 2,631,402,166 |
+| index checks removed | 2,738,961,208 |
+| `i8` and no index checks | 2,353,961,807 |
+| C | 2,403,881,326 |
+
+Only the two changes together go below C. These are instruction counts; no
+variant was timed.
+
+**Route, and why the row is escalated.** The element type is chosen in
+`src/types.ts` (`llvmType`, `case T_BOOL: return "i1"`) and used by the
+array emitter in `src/emit-arrays.ts`. Neither file is in S4's files. The
+index-check half belongs to S4's `src/bounds.ts` and `src/ranges.ts`, but
+alone it saves 200M of the 535M gap. Proving the indexes in the source
+(the length written as a literal) made it worse in the speed build:
+3,653M in all, because the mark loop's `composite[j]` line rose from 457M to
+1,371M with its index check kept inside the loop. The row is escalated above until a stage owns
+the element type.
 
 Rust executes 2.4x Nish's instructions and is still slower, so instruction
 count alone does not set this row.
@@ -180,12 +232,31 @@ Same run as fib. A-vs-A band ±4.3%.
 | C | 2,800,297,587 |
 | Rust | 2,300,433,565 |
 
-**Not yet attributed.** Nish runs fewer instructions than C (0.875x), so
-the 5.3% is not instruction count. The margin over the band is 1.0 point.
-The spreads (22% on both sides) are as wide as the gap. Cache or
-port-pressure counters would be needed to name a cause, and this container
-has no `perf`. A rerun on a quieter host is the next step, before any code
-change.
+**No cause in the counts.** Both loops keep their values in registers,
+with no divide and one `sqrtsd` each. The figures are from cachegrind with
+`--cache-sim=yes` and from `llvm-mca` on each loop's assembly.
+
+| | Nish | C |
+| --- | ---: | ---: |
+| instructions per iteration | 49 | 56 |
+| D refs | 50,067,149 | 50,080,347 |
+| D1 misses | 1,721 | 1,997 |
+| LLd misses | 1,543 | 1,733 |
+| llvm-mca cycles per iteration, Skylake-X | 27.05 | 28.05 |
+| llvm-mca cycles per iteration, Ice Lake server | 26.05 | 28.05 |
+
+Nish runs fewer instructions, the same loads and no more misses, and the
+static model predicts C as the slower side. The one difference in shape is
+that LLVM's SLP vectoriser packs Nish's x and z lanes into `mulpd`/`addpd`,
+which puts `unpckhpd`/`shufpd` shuffles into the loop-carried chains. A
+relink with SLP off gave the same output, 2,650,291,375 instructions, and
+24.05 predicted cycles per iteration on both models. That is a hypothesis:
+no build was timed against it.
+
+The gap is 1.0 point past the band with a 22% spread on both sides. The flag
+that would test the hypothesis is in `scripts/build.sh` (the speed profile's
+clang flags), outside S4's files, so the row is escalated for a timed run on
+a quiet host against `-fno-slp-vectorize`.
 
 ## result: slower than Rust native (2.670)
 
@@ -208,12 +279,14 @@ Same run as fib. A-vs-A band ±4.1%.
 | Rust native | 1,480,431,335 | 7.40 |
 | C | 2,400,287,528 | 12.0 |
 
-**Cause: a `cmov` on the loop-carried chain, against branches.** Nish and
+**Cause, as a hypothesis: a `cmov` on the loop-carried chain.** Nish and
 generic Rust run the same 8.5 instructions per iteration and take the same
-time.
-
-Both lower the `Err`/`Ok` select in `half` to a `cmov` on the accumulator,
-unrolled x2:
+time. Neither of Nish's emitters writes a select: `emitDiscriminantTest`
+(`src/emit-result.ts`) writes the tag test and the `if` emitter writes a
+`br`. SimplifyCFG folds that diamond into a select, and `llc` lowers it to a
+`cmovne` on the accumulator. The loop is unrolled x2, with one half on a
+`cmov` and the other on a branch. The `Err` side is taken on all but one
+iteration in a million.
 
 ```asm
 test $0x1,%cl
@@ -221,32 +294,35 @@ mov  $0xffff,%edi
 cmovne %edi,%edx
 ```
 
-A `cmov` puts the select on the loop-carried dependency chain.
+rustc's native build starts from IR that still holds the selects. Its
+backend turns them into branches, unrolled x5, and its loop runs 7.40
+instructions per iteration.
 
-rustc's native build (LLVM 22, target CPU emeraldrapids) starts from IR that
-still holds the five selects. Its backend turns them into branches
-(`test $0x1; je`, then `shr; and $0x7fff`), unrolled x5. The parity branch is
-predictable, so the chain gets shorter, and the time drops 2.67x for 13%
-fewer instructions.
+Each variant below is Nish's `.ll` with one change, built through the
+`scripts/build.sh` speed pipeline and counted with cachegrind at 1M and 3M
+iterations (instructions per iteration are the difference over 2M):
 
-The same `cmov` comes out of the system LLVM 18 at each of the three CPUs
-tried:
-`opt -O3 -mcpu=sapphirerapids` + `llc` at `-mcpu=sapphirerapids`, at
-`x86-64-v3` and at `x86-64` all keep two `cmov`s on Nish's IR. So the
-difference is inferred to be LLVM 22's x86 select-to-branch decision at the
-host CPU, not the IR Nish writes: that is read from rustc's output, and LLVM
-22 was not run on Nish's IR.
+| Variant | per iteration | `cmov` in the loop |
+| --- | ---: | --- |
+| as compiled | 8.5 | yes |
+| `llvm.expect.i1(isErr, false)` on the tag test | 8.0 | no |
+| `llvm.expect.i1(isErr, true)` on the tag test | 7.0 | no |
+| `!prof` 1:1 on the folded branch | 8.5 | yes |
+| `!prof` 1:1, 1:2000, 2000:1 on `half`'s branch | 8.5, 12.0, 11.0 | yes, or more code |
+| `!unpredictable` on `half`'s branch | 8.5 | yes |
+| both branches weighted, rare or hot | 13.0, 12.0 | no |
+| `llc -x86-cmov-converter-force-all=true` | 7.5 | no, and it removes all six `cmov`s in the binary, the runtime's included |
+| `llc -x86-cmov-converter=false` | 9.0 | yes |
+| `--cpu x86-64-v3` | 6.5 | no, unrolled x4 like Rust native |
 
-**Route.** The candidate is select-to-branch for a loop-carried select whose
-condition is predictable. Nish's backend is the system LLVM 18, which does
-not make that choice at any `-mcpu`. So the change either:
-- emits the test as a branch in the IR (driver and emitter: `src/compile.ts`
-  sets the CPU and `llc` flags);
-- or waits for a newer LLVM.
+No variant was timed, so that the `cmov`'s latency on the chain sets the
+time is a hypothesis.
 
-Neither is measured yet. Generic Rust, with the same backend choice, is
-level, which bounds what any change to Nish's own IR can show against
-portable builds.
+**Route (S3).** Emit `llvm.expect.i1` on the discriminant test in
+`emitDiscriminantTest` (`src/emit-result.ts`), and confirm it with an
+interleaved timed run. The `x86-64-v3` result is the alternative, a target
+choice in `scripts/build.sh`. `-x86-cmov-converter-force-all` is an internal
+LLVM option and changes every `cmov` in the binary, so it is not a route.
 
 ## par-compute: slower than Rayon (1.043) and Rayon native (1.046)
 
@@ -276,11 +352,25 @@ samples per side; the table's own header line names the headline
 
 Nish runs 1.037x Rayon's instructions.
 
-**Not yet attributed.** Each ratio is at most 0.9 point past the band. The
-spreads are 31% to 36%. Nish is level with Rust's `thread::scope` twin,
-which runs the same instruction count as Rayon. So the 3.7% instruction
-difference does not by itself separate Nish from the twins it is level
-with. A rerun pinned to a quiet host comes before any code change.
+**Cause: an allocation Rayon does not make.** Per function, from
+cachegrind:
+
+| self I refs | Nish | Rayon |
+| --- | ---: | ---: |
+| the kernel | 887.10M | 887.10M |
+| `memset` | 33,554,593 | 0 |
+| program | 929.65M | 896.33M |
+
+The kernels are the same count. The difference is the zero-fill of
+`new Array<f64>(n)` (`bench/par-compute.ts`), which the array emitter
+writes as a `memset` (`src/emit-arrays.ts`, the `NodeKind.New` branch).
+Rust's twin gets its zeroed buffer from `calloc`. Timed with an
+`LD_PRELOAD` shim over five runs, the fill takes 12.7 to 14.6 ms, on the main
+thread before the tasks start. Page faults are equal on both sides.
+
+**Route (S6).** `src/emit-arrays.ts` drops the fill when every element is
+written before any read. If proving that needs analysis outside S6's files,
+or a change to the runtime allocator, the row is escalated then.
 
 ## par-nbody: slower than Rayon (1.076) and Rayon native (1.115)
 
@@ -305,11 +395,20 @@ Same par run. A-vs-A band ±1.8%.
 
 Nish runs 1.045x Rayon's instructions.
 
-**Not yet attributed.** Scope and Rayon run the same instructions, yet
-Rayon is faster: the difference between them is scheduling (work-stealing
-against one thread per task), not code. Nish is level with scope. A 56 ms
-run with spreads of 30% to 64% cannot split Nish's remaining gap between
-its 4.5% more instructions and its scheduler.
+**Instructions: the bench's data layout.** The kernel's self count is
+1,158,976,176 for Nish and 1,108,747,444 for Rayon. The 50.2M difference is
+one instruction per pair step, 49,152 steps × 1,024, the
+`mov r10,[r8+r9*8]` that loads each `Body` reference: Nish's port keeps the
+bodies as class references, so its loop body is 23 instructions to Rayon's
+22. That is the bench's port, which `bench/run.mjs` discloses, not code a
+compiler stage would change.
+
+**Time: not attributed.** Scope and Rayon run the same instructions, yet
+Rayon is faster, and Nish is level with scope. Scheduling is the
+hypothesis. Scheduler statistics showed a contended host during the run:
+Rayon's workers had 886 to 979 involuntary context switches against Nish's
+33 to 50. Settling it needs `perf sched` on a quiet host, so the row is
+held to `--base`. If a cause is shown, the route is S5's `runtime/runtime-parallel.c`.
 
 ## par-histogram: slower than every Rust column (1.12 to 1.17) and Go (1.822)
 
@@ -333,13 +432,27 @@ Same par run. A-vs-A band ±5.0%.
 | Rayon | 115,814,798 |
 | Go | 112,578,751 |
 
-**Cause, as far as measured: not instructions.** Every side runs within
-5.5% of the others' instruction counts, yet the times differ by up to
-1.8x. Nish's spread is 99%. The four tasks take one lock around each
-increment, so the time is set by lock contention and how each runtime's
-mutex waits (spinning, parking, `futex`), which cachegrind does not see.
-Naming Nish's mutex path as the cause needs a contention profile (`perf`
-or `strace -c -f` futex counts), which this run does not have.
+**Not instructions.** Nish runs 115.2M instructions, 36 per lock
+operation over 3.2M operations; Rust scope 116.2M and Rayon 115.8M.
+
+**The mutex.** Nish's mutex (`nish_mutex_wait`,
+`runtime/runtime-parallel.c`) spins 64 loads and then calls `sched_yield`.
+It never parks on a futex. `strace -c -f` counts:
+
+| side | `futex` | `sched_yield` |
+| --- | ---: | ---: |
+| Nish | 244 (the pool's waits) | 557 |
+| Rust scope | 3,135 | 0 |
+| Rayon | 3,651 | 793 |
+| Go | 554 | 19, and 655 `nanosleep` |
+
+**The loss did not reproduce.** Run here outside the harness, Nish won
+every run: unpinned 120 to 134 ms against Rust's 210 to 255 ms, and on
+`taskset -c 3` 25 ms against 50 to 56 ms. The hypothesis is that
+spin-then-yield waiters burn CPU when the lock holder is preempted on a busy
+host. The fix would be S5's or S6's (park on a futex after N yields), but a
+fix for a loss that does not reproduce cannot be measured, so the row is
+held to `--base` until a quiet-host run.
 
 ## par-histogram-atomic: slower than every column (1.11 to 1.67)
 
@@ -365,35 +478,33 @@ Same par run. A-vs-A band ±7.5%.
 
 Nish runs 1.73x Rayon's instructions.
 
-**Cause, in part: every `add` reloads the array and checks its index.**
-There are 3,200,000 adds: 16 rounds × 4 tasks × 50,000. Rust's loop
-increments its bin with one `lock incl (%rax,%rdx,4)`. Nish's
-`AtomicI32Array.add` (`std/threads.ts`) runs this around the same
-`lock incl`:
+**Cause: every `add` reloads the array and checks its index.**
 
-```asm
-mov 0x8(%r14),%r8        ; Job.bins
-mov (%r8),%rsi           ; values.length
-cmp %rdi,%rsi
-jbe <panic>              ; index check
-mov 0x10(%r8),%rsi       ; values.data
-lock incl (%rsi,%rdi,4)
-```
+| | Nish | Rust |
+| --- | ---: | ---: |
+| kernel self I refs | 86,401,466 | 49.6M |
+| per add | 27.0 | 15.5 |
 
-That is five more instructions per add. The `lock` is a full barrier, so
-LLVM cannot hoist the loads out of the loop. The bin is `v & 15` and the
-array is 16 long, so the index check could be proved if the length were
-known.
+There are 3,200,000 adds: 16 rounds × 4 tasks × 50,000. (27.0 − 15.5) ×
+3.2M is 36.8M, which matches the 36.5M whole-program difference from Rayon.
+Rust's loop increments its bin with one `lock incl`. Around the same
+`lock incl`, Nish's adds two `jo` overflow tests and reloads, on every add,
+`Job.bins`, the array (`src/emit-parallel.ts`, `loadField`), its length
+(`src/emit-arrays.ts`, `baseLength`), the data pointer (`elementPointer`)
+and `j.count`, and runs an index check. The chain is `emitAtomicBody`
+(`src/emit-parallel.ts`) → `checkedFieldElement` (`src/emit-arrays.ts`) →
+`emitRangeCheck`, which is unconditional: it never consults the prover's
+proven-index set. The seq_cst `atomicrmw` stops LLVM from hoisting the
+loads. The bins share no cache line with other data: the array is 64-byte
+aligned.
 
-The five instructions explain about 16M of the 36.5M difference from Rayon.
-**The rest is not yet attributed.** Valgrind runs the threads one at a time,
-so a join that spins would add instructions here that are not in the
-native run.
+That these instructions explain the time gap is a hypothesis; the count
+difference is measured.
 
-**Route.** Hoist the loads of `values` and its length above the loop: the
-`readonly` length is fixed at construction. Then let `src/bounds.ts` prove
-`v & 15 < 16` against it. The fix lands in `std/threads.ts` (the
-`AtomicI32Array` layout) and `src/bounds.ts`.
+**Route (S6).** Let `src/bounds.ts` prove `v & 15 < 16` against
+`new AtomicI32Array(16)` and emit a body that skips `emitRangeCheck` for a
+proven index (routed through `src/parallel.ts`), and mark the reloaded
+loads `!invariant.load` so they can leave the loop.
 
 ## json typed, citm_catalog.json: slower than simdjson full (2.47x)
 
@@ -445,22 +556,39 @@ Same JSON run. 12 rounds, 297 documents per run. A-vs-A band ±0.5%.
 | serde_json 1.0.154 native | 370,681 | 32.9% | 1.05x | slower |
 | Go encoding/json | 765,329 | 29.0% | 0.51x | faster |
 
-**Cachegrind, per document.**
+**Cachegrind, per document.** Counted per function on a `-g` build, whose
+code is byte-identical to the build without `-g`. These figures are from
+the branch's bench code; the timed run's count, 9,476,968, came from an
+earlier commit of it.
 
-| side | I refs per document |
-| --- | ---: |
-| Nish | 9,476,968 |
-| serde_json | 8,061,633 |
-
-Instructions are 1.18x serde_json's, against a time ratio of 1.28x.
+| I refs per document | Nish | serde_json | difference |
+| --- | ---: | ---: | ---: |
+| whole serialize | 9,428,533 | 8,061,633 | +1,366,900 |
+| the output checksum the bench adds | 2,602,548 | 2,602,307 | +241 |
+| the writer | 6,825,985 | 5,459,326 | +1,366,659 (1.25x) |
 
 serde_json native was not counted: its AVX-512 code stops valgrind with an
 illegal instruction. The native build is slower than the generic one in the
 timed run, so the generic one is the one this row loses to more.
 
-**Not yet attributed beyond the count.** Nish runs 1.18x the instructions,
-which covers most of the gap. Where in the writer they go (string escaping,
-number formatting, buffer growth) is not split out, because the binary is
-stripped. The writer is `JsonWriter` and `jsonEncode`
-(`std/json.ts`, `std/json-typed.ts`, `std/json-number.ts`). The first step
-is a cachegrind run on an unstripped build, read per function.
+**Where the writer's instructions go.**
+
+| work | Nish | serde_json |
+| --- | --- | --- |
+| 13,042 integers | `JsonWriter.i64` 2,143,428, about 164 each, 1.78M of it in `std/bytes.ts` | `itoa` 753,276, about 58 each, plus about 180k in `memcpy` |
+| keys and strings | about 2.92M (`keyQuoted` 2,744,279) | about 3.22M (`serialize_str` 2,805,768, plus `memcpy`) |
+| structure | about 1.76M (`runSerialize` 1,588,032, `jsonWriterOpen` 171,563) | 1,304,498 (`main` self) |
+
+So the gap is integers +1.21M, structure +0.455M and strings −0.30M.
+
+**Cause: integer formatting.** 12,799 of the integers take the `i32` path
+and 243 the `u64` one. `putDecimalI32`, `bytesPutDigits32` and
+`bytesDigitCount32` (`std/bytes.ts`) count the digits, check the span, and
+then write two digits per iteration, testing `k >= 2 && k <= dst.length`
+each time. `itoa` writes four digits per iteration with no checks. The
+writer's state tracking in `std/json.ts` (`jsonWriterValueDue` and its bit
+stacks) adds about 28 instructions per integer.
+
+**Route.** Both files are outside S8's files: `src/emit-json.ts` could
+only route the calls elsewhere. The row is escalated above until a stage
+owns `std/bytes.ts`.
