@@ -1143,7 +1143,7 @@ export class JsonDecoder {
    */
   uniqueI32(xs: i32[], at: i32): void {
     const ys: i32[] = xs.slice()
-    ys.sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))
+    ys.sort((a, b) => (a < b ? -1 : 1))
     for (let i = 1; i < ys.length; i++) {
       if (ys[i] === ys[i - 1]) {
         this.constraintFailed(JSON_KEYWORD_UNIQUE_ITEMS, at)
@@ -1163,7 +1163,7 @@ export class JsonDecoder {
    */
   uniqueU32(xs: u32[], at: i32): void {
     const ys: u32[] = xs.slice()
-    ys.sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))
+    ys.sort((a, b) => (a < b ? -1 : 1))
     for (let i = 1; i < ys.length; i++) {
       if (ys[i] === ys[i - 1]) {
         this.constraintFailed(JSON_KEYWORD_UNIQUE_ITEMS, at)
@@ -1183,7 +1183,7 @@ export class JsonDecoder {
    */
   uniqueI64(xs: i64[], at: i32): void {
     const ys: i64[] = xs.slice()
-    ys.sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))
+    ys.sort((a, b) => (a < b ? -1 : 1))
     for (let i = 1; i < ys.length; i++) {
       if (ys[i] === ys[i - 1]) {
         this.constraintFailed(JSON_KEYWORD_UNIQUE_ITEMS, at)
@@ -1203,7 +1203,7 @@ export class JsonDecoder {
    */
   uniqueU64(xs: u64[], at: i32): void {
     const ys: u64[] = xs.slice()
-    ys.sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))
+    ys.sort((a, b) => (a < b ? -1 : 1))
     for (let i = 1; i < ys.length; i++) {
       if (ys[i] === ys[i - 1]) {
         this.constraintFailed(JSON_KEYWORD_UNIQUE_ITEMS, at)
