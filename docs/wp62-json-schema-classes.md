@@ -1,8 +1,12 @@
 # WP62: Nish classes from a JSON Schema, keeping everything the schema says
 
-**Status: S1 and S2 built.** S1 is the two typed JSON options (§5.0); S2 is
-`nish schema` for plain objects (`src/schema-emit.ts`, `src/schema-cli.ts`,
-`tests/schema/`, `tests/link/schema_decode`). S3 to S5 are design only. The stages are in
+**Status: S1 and S2 built, S3 in progress.** S1 is the two typed JSON options
+(§5.0); S2 is `nish schema` for plain objects (`src/schema-emit.ts`,
+`src/schema-cli.ts`, `tests/schema/`, `tests/link/schema_decode`). S3 so far
+follows `$ref` and `$defs` within the document, OpenAPI `components.schemas`,
+maps, nullables, recursion, object defaults and `--omit`
+(`tests/link/schema_refs`); its tagged unions and `allOf` are still to come.
+S4 and S5 are design only. The stages are in
 §12 and on [its open-work issue](https://github.com/amritk/nish/issues/1860). S5 waits
 on the owner (§10). The plan that tracks the stages is
 [`.claude/plans/wp62-json-schema-classes.plan.md`](../.claude/plans/wp62-json-schema-classes.plan.md).

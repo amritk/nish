@@ -1,0 +1,1 @@
+schema: refused/omit-closed.json: #/properties/a: --omit #/properties/a: the class refuses unknown keys (`additionalProperties: false`), so it cannot leave a property out

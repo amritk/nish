@@ -871,15 +871,28 @@ What it maps today:
   stderr naming its pointer; the run still writes the module. An `integer`
   default is spelled in digits: `1E2` or `100.0` is refused.
 - `additionalProperties: false` makes an unknown key fail the decode in that
-  class; absent or `true`, the key is stepped over.
+  class; absent or `true`, the key is stepped over. An object whose only
+  members are an `additionalProperties` schema is a `Map<string, T>`.
+- A `$ref` to a pointer in the same document (`#`, `#/$defs/Name`,
+  `#/definitions/Name`, `#/components/schemas/Name`) is the type of the schema
+  it names; a schema named twice is one class, and every object schema in
+  `$defs` gets a class even when nothing names it. A class may reach itself through a
+  `| null` field, an array or a map; a `$ref` to another file or an `$anchor`
+  is refused.
+- `[T, "null"]`, OpenAPI's `nullable: true`, and `oneOf` or `anyOf` of `null`
+  and one schema make a `T | null` field (a nullable `boolean` is refused: a
+  string enum names its three states).
+- An OpenAPI document (an `openapi` key at the root) has no root class: each
+  `components.schemas` entry is a class named by its key.
+- A nested object's `default` starts the field as that object.
 - `title`, `description`, `examples`, `deprecated`, `readOnly`, `writeOnly`,
   `externalDocs` and `x-*` keywords become the class's or field's JSDoc;
   `$comment` becomes a `//` line above it. One of the wrong kind (a
   `title` that is not a string, a `deprecated` that is not a boolean,
   `examples` that is not an array) is refused rather than dropped.
 
-Any other keyword (`$ref`, `oneOf`, `allOf`, `patternProperties`,
-`minLength`, `enum` on a string, a schema as `additionalProperties`, ...) is
+Any other keyword (`allOf`, a `oneOf` of two schemas, `patternProperties`,
+`minLength`, `enum` on a string, ...) is
 refused with its JSON Pointer, and nothing is
 written:
 
@@ -901,6 +914,7 @@ key. The flags:
 | `--check` | write nothing; exit 1 if the module is missing or not what this run would write |
 | `--root <Name>` | the root class's name (else the schema's `title`, else the file name) |
 | `--name <#pointer>=<Name>` | the class or field name for the schema at a pointer, such as `--name '#/properties/home=Place'`; the last `=` ends the pointer, and a pointer named twice is a usage error |
+| `--omit <#pointer>` | leave out the property at a pointer, such as `--omit '#/properties/avatar'`; one in a class with `additionalProperties: false`, or that names no property, is refused |
 | `--exact-numbers` | `JsonNumber` for every number and integer |
 | `--camel` | `snake_case` properties as `camelCase` fields |
 | `--allow-unknown <name>` | keep an unknown keyword as a JSDoc tag instead of refusing it |

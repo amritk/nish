@@ -85,7 +85,6 @@ class SchemaType {
   cls: SchemaClass | null = null
 }
 
-
 /** The JSDoc lines and `//` comments a schema's annotations give. */
 class SchemaDoc {
   head: string[] = []
@@ -623,7 +622,10 @@ export class SchemaGen {
       return this.refuse(at, `\`${key}\` is read only at the root`)
     }
     if (reason === 2) {
-      return this.refuse(at, `\`${key}\` is not read; nish schema follows only a \`$ref\` within the one document`)
+      return this.refuse(
+        at,
+        `\`${key}\` is not read; nish schema follows only a \`$ref\` within the one document`
+      )
     }
     if (reason === 3) {
       return this.refuse(at, `\`${key}\` has no typed-JSON form`)
@@ -922,7 +924,10 @@ export class SchemaGen {
     if (hit >= 0 && hit < this.cacheTypes.length) {
       const known = this.cacheTypes[hit]
       if (this.reachesItself(v)) {
-        this.refuse(pointer, `class \`${known.text}\` reaches itself through a field that is not \`| null\`, an array or a map`)
+        this.refuse(
+          pointer,
+          `class \`${known.text}\` reaches itself through a field that is not \`| null\`, an array or a map`
+        )
         return null
       }
       return known
@@ -975,14 +980,16 @@ export class SchemaGen {
       return null
     }
     if (doc.get(v, "$ref") >= 0) {
-      return this.refType(v, pointer, className)
+      return this.refType(v, pointer)
     }
     if (doc.get(v, "allOf") >= 0) {
-      return this.allOfType(v, pointer, className, root)
+      return this.allOfType(pointer)
     }
-    const one = doc.get(v, "oneOf") >= 0 ? "oneOf" : doc.get(v, "anyOf") >= 0 ? "anyOf" : ""
-    if (one.length > 0) {
-      return this.choiceType(v, pointer, className, one)
+    if (doc.get(v, "oneOf") >= 0) {
+      return this.choiceType(v, pointer, className, "oneOf")
+    }
+    if (doc.get(v, "anyOf") >= 0) {
+      return this.choiceType(v, pointer, className, "anyOf")
     }
     if (doc.get(v, "discriminator") >= 0) {
       this.refuse(`${pointer}/discriminator`, "`discriminator` without `oneOf` or `anyOf` names no variants")
@@ -1026,7 +1033,10 @@ export class SchemaGen {
       nullable = nullable || doc.boolean(flag)
     }
     if (name.length === 0 || name === "null") {
-      this.refuse(`${pointer}/type`, "a `null` type alone has no typed-JSON form; `[T, \"null\"]` is a nullable T")
+      this.refuse(
+        `${pointer}/type`,
+        'a `null` type alone has no typed-JSON form; `[T, "null"]` is a nullable T'
+      )
       return null
     }
     if (nullable && root) {
@@ -1099,14 +1109,14 @@ export class SchemaGen {
     return null
   }
 
-  /** The type of `allOf` at `v`. */
-  allOfType(v: i32, pointer: string, className: string, root: boolean): SchemaType | null {
+  /** The type of the `allOf` at `pointer`. */
+  allOfType(pointer: string): SchemaType | null {
     this.refuse(`${pointer}/allOf`, "`allOf` lands in the next commit")
     return null
   }
 
-  /** The tagged union `one` (`oneOf` or `anyOf`) at `v` names. */
-  unionType(v: i32, pointer: string, className: string, one: string): SchemaType | null {
+  /** The tagged union `one` (`oneOf` or `anyOf`) at `pointer` names. */
+  unionType(pointer: string, one: string): SchemaType | null {
     this.refuse(`${pointer}/${one}`, "an untagged union has no typed-JSON form")
     return null
   }
@@ -1117,7 +1127,10 @@ export class SchemaGen {
       return inner
     }
     if (inner.text === "boolean") {
-      this.refuse(pointer, "a nullable `boolean` has no typed-JSON form; a string enum names its three states")
+      this.refuse(
+        pointer,
+        "a nullable `boolean` has no typed-JSON form; a string enum names its three states"
+      )
       return null
     }
     const t = new SchemaType()
@@ -1147,7 +1160,10 @@ export class SchemaGen {
       return null
     }
     if (doc.get(v, "type") >= 0) {
-      this.refuse(`${pointer}/type`, `\`type\` beside \`${one}\` has no typed-JSON form; put it in each branch`)
+      this.refuse(
+        `${pointer}/type`,
+        `\`type\` beside \`${one}\` has no typed-JSON form; put it in each branch`
+      )
       return null
     }
     let nulls = -1
@@ -1157,7 +1173,7 @@ export class SchemaGen {
       }
     }
     if (nulls < 0 || doc.length(list) !== 2) {
-      return this.unionType(v, pointer, className, one)
+      return this.unionType(pointer, one)
     }
     if (doc.get(v, "discriminator") >= 0) {
       this.refuse(`${pointer}/discriminator`, "`discriminator` on a nullable names no variants")
@@ -1191,7 +1207,10 @@ export class SchemaGen {
     const keys = ["properties", "required"]
     for (let k = 0; k < keys.length; k++) {
       if (doc.get(v, keys[k]) >= 0) {
-        this.refuse(`${pointer}/${keys[k]}`, `\`${keys[k]}\` beside an \`additionalProperties\` schema: a class with a map of the rest has no typed-JSON form`)
+        this.refuse(
+          `${pointer}/${keys[k]}`,
+          `\`${keys[k]}\` beside an \`additionalProperties\` schema: a class with a map of the rest has no typed-JSON form`
+        )
         return null
       }
     }
@@ -1212,7 +1231,7 @@ export class SchemaGen {
    * The type of the `$ref` holder at `v`: the type of the schema it names,
    * each class reused, its annotations kept for the field.
    */
-  refType(v: i32, pointer: string, className: string): SchemaType | null {
+  refType(v: i32, pointer: string): SchemaType | null {
     const doc = this.doc
     const ref = doc.get(v, "$ref")
     const at = `${pointer}/$ref`
@@ -1224,7 +1243,13 @@ export class SchemaGen {
     for (let i = 0; i < doc.length(v); i++) {
       const key = doc.keyAt(v, i)
       const rootKey = v === this.rootHandle && listHas(ROOT_REF_KEYS(), key)
-      if (key !== "$ref" && !rootKey && !listHas(notes, key) && !key.startsWith("x-") && !listHas(this.options.allowUnknown, key)) {
+      if (
+        key !== "$ref" &&
+        !rootKey &&
+        !listHas(notes, key) &&
+        !key.startsWith("x-") &&
+        !listHas(this.options.allowUnknown, key)
+      ) {
         this.refuse(
           `${pointer}/${jsonPointerEscape(key)}`,
           `\`${key}\` beside \`$ref\` would change the schema it names; only annotations are read there`
@@ -1286,12 +1311,18 @@ export class SchemaGen {
   resolveRef(text: string, at: string): i32 {
     const quoted = `\`${text}\``
     if (!text.startsWith("#")) {
-      this.refuse(at, `${quoted} is outside this document; nish schema follows only a \`$ref\` within the one document`)
+      this.refuse(
+        at,
+        `${quoted} is outside this document; nish schema follows only a \`$ref\` within the one document`
+      )
       return -1
     }
     const fragment = text.substring(1)
     if (fragment.length > 0 && !fragment.startsWith("/")) {
-      this.refuse(at, `${quoted} names an anchor, which is not read; a JSON pointer such as \`#/$defs/Name\` names the schema`)
+      this.refuse(
+        at,
+        `${quoted} names an anchor, which is not read; a JSON pointer such as \`#/$defs/Name\` names the schema`
+      )
       return -1
     }
     const pointer = percentDecode(fragment)
@@ -1359,7 +1390,12 @@ export class SchemaGen {
       return null
     }
     if (element.kind === "array" || element.kind === "map" || element.nullable) {
-      const what = element.nullable ? "nullables" : element.kind === "map" ? "maps" : "arrays"
+      let what = "arrays"
+      if (element.nullable) {
+        what = "nullables"
+      } else if (element.kind === "map") {
+        what = "maps"
+      }
       this.refuse(at, `an array of ${what} has no typed-JSON form; an array of classes that hold one does`)
       return null
     }
@@ -1406,7 +1442,10 @@ export class SchemaGen {
     cls.name = given.length > 0 ? given : defaultName
     cls.pointer = pointer
     if (cls.name.length === 0) {
-      this.refuse(pointer, `a schema a \`$ref\` names here needs a class name; --name #${pointer}=<Name> names it`)
+      this.refuse(
+        pointer,
+        `a schema a \`$ref\` names here needs a class name; --name #${pointer}=<Name> names it`
+      )
       return null
     }
     if (this.classes.length >= SCHEMA_MAX_CLASSES) {
@@ -1469,7 +1508,10 @@ export class SchemaGen {
     const extra = doc.get(v, "additionalProperties")
     if (extra >= 0) {
       if (doc.kind(extra) !== JSON_VALUE_BOOLEAN) {
-        return this.refuse(`${pointer}/additionalProperties`, "`additionalProperties` is not a boolean or a schema")
+        return this.refuse(
+          `${pointer}/additionalProperties`,
+          "`additionalProperties` is not a boolean or a schema"
+        )
       }
       cls.unknownError = cls.unknownError || !doc.boolean(extra)
     }
@@ -1819,7 +1861,10 @@ export const generateSchema = (gen: SchemaGen, root: i32, fileStem: string): voi
 /** The classes of the schema document `root`: its root, then each `$defs` entry. */
 const generateRoot = (gen: SchemaGen, root: i32, fileStem: string): void => {
   const doc = gen.doc
-  if (doc.kind(root) !== JSON_VALUE_OBJECT || (!gen.isObjectSchema(root) && doc.get(root, "$ref") < 0 && doc.get(root, "allOf") < 0)) {
+  if (
+    doc.kind(root) !== JSON_VALUE_OBJECT ||
+    (!gen.isObjectSchema(root) && doc.get(root, "$ref") < 0 && doc.get(root, "allOf") < 0)
+  ) {
     gen.refuse("", 'the root is not an object schema (`"type": "object"`)')
     return
   }
@@ -1866,13 +1911,20 @@ const generateRoot = (gen: SchemaGen, root: i32, fileStem: string): void => {
 const generateComponents = (gen: SchemaGen, root: i32): void => {
   const doc = gen.doc
   if (gen.options.root.length > 0) {
-    gen.refuse("", "--root names the root schema, and an OpenAPI document has none; each `components.schemas` key names its class")
+    gen.refuse(
+      "",
+      "--root names the root schema, and an OpenAPI document has none; each `components.schemas` key names its class"
+    )
     return
   }
   const components = doc.get(root, "components")
-  const schemas = components >= 0 && doc.kind(components) === JSON_VALUE_OBJECT ? doc.get(components, "schemas") : -1
+  const schemas =
+    components >= 0 && doc.kind(components) === JSON_VALUE_OBJECT ? doc.get(components, "schemas") : -1
   if (schemas < 0 || doc.kind(schemas) !== JSON_VALUE_OBJECT || doc.length(schemas) === 0) {
-    gen.refuse("/components/schemas", "an OpenAPI document with no `components.schemas` has no class to write")
+    gen.refuse(
+      "/components/schemas",
+      "an OpenAPI document with no `components.schemas` has no class to write"
+    )
     return
   }
   generateEntries(gen, schemas, "/components/schemas", "schemas")

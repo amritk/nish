@@ -62428,19 +62428,17 @@ if (!only || "schema".includes(only)) {
     read: [
       "type", "properties", "required", "additionalProperties", "items", "title", "description",
       "examples", "example", "deprecated", "readOnly", "writeOnly", "default", "$comment",
-      "externalDocs", "xml", "contentEncoding", "contentMediaType", "x-vendor",
+      "externalDocs", "xml", "contentEncoding", "contentMediaType", "x-vendor", "$ref", "oneOf",
+      "anyOf", "allOf", "discriminator", "nullable",
     ],
-    root: ["$schema", "$id"],
-    ref: [
-      "$ref", "$defs", "definitions", "$dynamicRef", "$dynamicAnchor", "$anchor", "$recursiveRef",
-      "$recursiveAnchor", "$vocabulary",
+    root: ["$schema", "$id", "$defs", "definitions"],
+    ref: ["$dynamicRef", "$dynamicAnchor", "$anchor", "$recursiveRef", "$recursiveAnchor", "$vocabulary"],
+    noForm: [
+      "not", "if", "then", "else", "propertyNames", "patternProperties", "dependentRequired",
+      "dependentSchemas", "dependencies", "unevaluatedProperties", "unevaluatedItems", "prefixItems",
+      "additionalItems", "contains", "contentSchema",
     ],
-    s3: [
-      "oneOf", "anyOf", "allOf", "not", "if", "then", "else", "discriminator", "nullable",
-      "propertyNames", "patternProperties", "dependentRequired", "dependentSchemas", "dependencies",
-      "unevaluatedProperties", "unevaluatedItems", "prefixItems", "additionalItems", "contains",
-      "contentSchema", "x-nish",
-    ],
+    xNish: ["x-nish"],
     s4: [
       "minLength", "maxLength", "pattern", "format", "minimum", "maximum", "exclusiveMinimum",
       "exclusiveMaximum", "multipleOf", "minItems", "maxItems", "uniqueItems", "enum", "const",
@@ -62450,8 +62448,9 @@ if (!only || "schema".includes(only)) {
   }
   const keywordReasons = (key) => ({
     root: `\`${key}\` is read only at the root`,
-    ref: `\`${key}\`: references and definitions land in WP62 S3`,
-    s3: `\`${key}\` lands in WP62 S3`,
+    ref: `\`${key}\` is not read; nish schema follows only a \`$ref\` within the one document`,
+    noForm: `\`${key}\` has no typed-JSON form`,
+    xNish: "`x-nish` is not read yet",
     s4: `\`${key}\` is a validation keyword; validation lands in WP62 S4`,
     unknown: `unknown keyword \`${key}\`; --allow-unknown ${key} keeps it as a JSDoc tag`,
   })
@@ -62491,13 +62490,19 @@ if (!only || "schema".includes(only)) {
 
   // schema_field_type is the negative beside schema_decode: the same module
   // refuses a string in its `u32` field.
-  for (const linkCase of ["schema_decode", "schema_field_type"]) {
+  // schema_refs decodes the module refs.json writes: a recursive tree, a map,
+  // nullables and one `$ref` named twice.
+  for (const [linkCase, input, module] of [
+    ["schema_decode", "basic", "user"],
+    ["schema_field_type", "basic", "user"],
+    ["schema_refs", "refs", "order"],
+  ]) {
     const linked = schema(
-      ["../../schema/basic.json", "-o", "user.ts", "--check"],
+      [`../../schema/${input}.json`, "-o", `${module}.ts`, "--check"],
       path.join(root, "tests", "link", linkCase)
     )
     check(
-      `schema: tests/link/${linkCase}/user.ts is what nish schema writes from tests/schema/basic.json (--check exits 0)`,
+      `schema: tests/link/${linkCase}/${module}.ts is what nish schema writes from tests/schema/${input}.json (--check exits 0)`,
       linked.status === 0 && linked.stderr === "",
       shown(linked)
     )
@@ -62641,6 +62646,9 @@ if (!only || "schema".includes(only)) {
     [["in.json", "other.json", "-o", "new.ts"], "one schema file at most"],
     [["in.json", "-o", "new.ts", "--name", "#/properties/a=A", "--name", "#/properties/a=B"], "--name #/properties/a: the pointer is named twice"],
     [["in.json", "-o", "in.json"], "-o in.json is the schema itself, which the module would overwrite"],
+    [["in.json", "-o", "new.ts", "--omit"], "--omit needs a <#pointer> to a property"],
+    [["in.json", "-o", "new.ts", "--omit", "/properties/a"], "--omit needs a <#pointer> to a property"],
+    [["in.json", "-o", "new.ts", "--omit", "#/properties/a", "--omit", "#/properties/a"], "--omit #/properties/a: the pointer is named twice"],
   ]
   for (const [args, message] of usage) {
     const run = schema(args)
@@ -62653,6 +62661,20 @@ if (!only || "schema".includes(only)) {
       shown(run)
     )
   }
+
+  // The class count is bounded, so a schema of many objects stops with a
+  // pointer instead of writing a module without end.
+  const many = { type: "object", properties: {} }
+  for (let i = 0; i <= 1000; i++) many.properties[`p${i}`] = { type: "object", properties: { v: { type: "string" } } }
+  fs.writeFileSync(path.join(schemaDir, "many.json"), JSON.stringify(many))
+  const manyRun = schema(["many.json", "-o", "new.ts"])
+  check(
+    "schema: a schema of 1001 classes is refused at the one past the limit",
+    manyRun.status === 1 &&
+      manyRun.stderr === "schema: many.json: #/properties/p999: more than 1000 classes; nish schema stops there\n" &&
+      !fs.existsSync(path.join(schemaDir, "new.ts")),
+    shown(manyRun)
+  )
 
   // An input that is not there is a refused run, as for a compile (exit 1),
   // not a usage error: the command line itself was well formed.
