@@ -513,7 +513,7 @@ const jsonOrderStrings = (a: string, b: string): number => {
   if (a.length !== b.length) {
     return a.length - b.length
   }
-  for (let i = 0; i < a.length; i++) {
+  for (let i = 0; i < a.length && i < b.length; i++) {
     const d = a.charCodeAt(i) - b.charCodeAt(i)
     if (d !== 0) {
       return d
