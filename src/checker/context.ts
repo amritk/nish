@@ -710,7 +710,7 @@ export class CheckContext {
   /**
    * Report against the *key* of an object-literal property rather than the
    * whole `key: value`, which is where stage0 puts it (`prop.name` in
-   * stage0's `src/checker/validator.ts`). The key is the property's own first `text.length`
+   * stage0's `src/validator.ts`). The key is the property's own first `text.length`
    * bytes, because `parseObjectLiteral` accepts only a plain identifier there.
    *
    * It and `errorAtProperty` are mirror images — the head of a node's `text`

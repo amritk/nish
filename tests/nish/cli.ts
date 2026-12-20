@@ -475,7 +475,7 @@ const toolName = (manifest: string): string | null => {
  *
  * Taking them from the manifest rather than writing them here is what stops this
  * file from being the thing that goes red at a release: the version moves in
- * `package.json`, the compiler bakes it in (stage0's `src/driver/branding.ts`,
+ * `package.json`, the compiler bakes it in (stage0's `src/branding.ts`,
  * `src/driver/branding.ts`), and the expectation follows both.
  */
 const checkIdentity = (t: Suite, cli: Cli): string => {

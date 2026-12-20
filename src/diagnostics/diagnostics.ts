@@ -1,5 +1,5 @@
 // Diagnostics for stage1 (docs/wp14-selfhost.md, milestone S3), ported from
-// stage0's `src/diagnostics/diagnostics.ts`. Every user-facing error has the same fixed shape it
+// stage0's `src/diagnostics.ts`. Every user-facing error has the same fixed shape it
 // has today, because the `.err` goldens match on the summary line:
 //
 //   <file>:<line>:<col>: error: <text>          the summary; the tests match this
@@ -36,7 +36,7 @@
 // diluted with advice about code that is about to change. They have a report
 // order of their own — by file, then by position, then by diagnostic code —
 // which `reportPerformance` keeps as the list is built, for the reason written
-// there. stage0's `src/diagnostics/diagnostics.ts` orders them the same way and has to, because the
+// there. stage0's `src/diagnostics.ts` orders them the same way and has to, because the
 // two are one compiler in two implementations and `--json` promises the same
 // stream from either. Two things catch a drift: the WP15 block of
 // `tests/run.js`, which reruns the cases it names through stage1 and compares
@@ -379,14 +379,14 @@ export class Diagnostic {
     const markerEnd = this.end < lineEnd ? this.end : lineEnd
     // In code units, like the column: the caret has to land under the byte the
     // column names, and a terminal counts characters rather than bytes
-    // (`formatSourceExcerpt` in stage0's `src/diagnostics/diagnostics.ts` pads by code units too).
+    // (`formatSourceExcerpt` in stage0's `src/diagnostics.ts` pads by code units too).
     let markerLength = this.source.codeUnits(this.start, markerEnd)
     if (markerLength < 1) {
       markerLength = 1
     }
 
     // One pad character per code unit, as `formatSourceExcerpt` in
-    // stage0's `src/diagnostics/diagnostics.ts` emits one per JavaScript string index. `codeUnits`
+    // stage0's `src/diagnostics.ts` emits one per JavaScript string index. `codeUnits`
     // cannot do it: the tab has to be mirrored per character, not counted.
     const prefix = this.start - lineStart
     const pad = new StringBuilder()

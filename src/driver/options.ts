@@ -1,4 +1,4 @@
-// The compiler options stage1 reads (`CompilerOptions` in stage0's `src/checker/types.ts`),
+// The compiler options stage1 reads (`CompilerOptions` in stage0's `src/types.ts`),
 // for docs/wp14-selfhost.md milestone S4.
 //
 // A class rather than the object literal stage0's `src/` uses, because the language has no

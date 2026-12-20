@@ -1,4 +1,4 @@
-// Phase 0 for stage1 (stage0's `src/checker/validator.ts`, docs/wp14-selfhost.md milestone S3):
+// Phase 0 for stage1 (stage0's `src/validator.ts`, docs/wp14-selfhost.md milestone S3):
 // a syntax-only sweep that refuses every construct the language can *never*
 // compile, before the checker runs.
 //
@@ -225,7 +225,7 @@ const isNumericIndexShape = (expr: Node): boolean => {
  * Sweep a whole tree, and report the first forbidden construct in source
  * order. The walk goes on past a refusal, but `ctx.error` stays quiet once the
  * module has one (`CheckContext.errored`, which nothing here clears), and a
- * Phase 0 refusal ends the module (`src/driver/compilation.ts`, as stage0's `throw`
+ * Phase 0 refusal ends the module (`src/compilation.ts`, as stage0's `throw`
  * out of `load` did): one diagnostic per module
  * (`tests/cases/reject_stmt_forms_together`, pinned through `--json`).
  */
@@ -846,7 +846,7 @@ const isNumericLiteralShape = (expr: Node): boolean => {
 
 const rejectForbiddenMember = (ctx: CheckContext, node: Node): void => {
   // Against the member name, as stage0 hands `access.name` to `fail`
-  // (stage0's `src/checker/validator.ts`), not against the whole access.
+  // (stage0's `src/validator.ts`), not against the whole access.
   if (node.text === "__proto__") {
     ctx.errorAtProperty(node, "`__proto__` access is forbidden in " + LANGUAGE + " (no prototype chain)")
     return

@@ -1,4 +1,4 @@
-// The one place stage1 spells the project's own name; stage0's `src/driver/branding.ts` was its
+// The one place stage1 spells the project's own name; stage0's `src/branding.ts` was its
 // twin and held the same language name. While both existed they had to agree,
 // because `tests/self/reject-oracle.js` compared every diagnostic the two
 // compilers produced byte for byte; now this file is the only spelling.

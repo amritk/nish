@@ -127,7 +127,7 @@ export class ExternalFunction {
  * dependency package's exports are excluded too -- see the comment in the loop.
  *
  * An imported signature is skipped as well. Pass 1b appends it to the
- * importer's `functions` (`src/checker/program.ts`), where stage0's `src/` leaves that list
+ * importer's `functions` (`src/program.ts`), where stage0's `src/` leaves that list
  * holding only what the module declares, so `definedIn` is what keeps an
  * imported symbol from being declared once per importer. A `declare
  * function` is skipped too, exported or not: it is C's symbol, not the

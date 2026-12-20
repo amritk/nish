@@ -18,7 +18,7 @@
 //
 // The WP15 §8 performance warnings are here for the same reason and on the
 // same terms: they change no byte of the IR, the analysis behind them is
-// `src/checker/checker.ts`'s and is already compared against stage0's word for word,
+// `src/checker.ts`'s and is already compared against stage0's word for word,
 // so what was missing was the driver printing them. `--no-warn-performance`
 // silences them, as it does on the other side.
 //
@@ -1662,7 +1662,7 @@ const commandMain = (): number => {
     return runWatch(pkg, roots[0], runArgsFrom, json)
   }
 
-  // The exit-70 path on demand (`src/support/ice.ts`), at the point stage0 raised
+  // The exit-70 path on demand (`src/ice.ts`), at the point stage0 raised
   // its own: the command line is valid and nothing is compiled yet. It is the
   // real report, `--json` object included, so what the hook shows is what a
   // broken invariant would.

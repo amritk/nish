@@ -1966,7 +1966,7 @@ export class UnsafeCall {
  *
  * A struct name is already a program-wide symbol (`%struct.<name>` and
  * `@<name>.method`), so a collision is a broken program either way and the
- * first declaration wins here, as it does in stage0's `src/driver/compilation.ts`.
+ * first declaration wins here, as it does in stage0's `src/compilation.ts`.
  */
 export class StructRegistry {
   index: StringMap

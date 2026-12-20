@@ -810,7 +810,7 @@ export class Checker {
     }
     for (const sig of this.program.functions) {
       // Pass 1b appends an imported signature to the importer's `functions`
-      // (`src/checker/program.ts`), where stage0 leaves that list holding only what
+      // (`src/program.ts`), where stage0 leaves that list holding only what
       // the module declares. It has not run yet, but qualifying an imported
       // symbol would rename the *exporter's* function, so say so rather than
       // depend on the order.

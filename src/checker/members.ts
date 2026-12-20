@@ -1561,7 +1561,7 @@ export const checkIndexArgument = (ctx: CheckContext, arg: Node, scope: Scope, n
 const checkStringArgument = (ctx: CheckContext, arg: Node, scope: Scope, name: string): void => {
   const type = checkExpression(ctx, arg, scope, T_STRING)
   if (type !== T_ERROR && type !== T_STRING) {
-    // The wording `checkArgumentType` uses in `src/checker/builtins.ts`, and stage0's
+    // The wording `checkArgumentType` uses in `src/builtins.ts`, and stage0's
     // in stage0's `src/checker/builtins.ts`: one run for the code registry to derive a
     // rule from, and one sentence for a reader to recognise.
     ctx.error(arg, `\`${name}\` expects an argument of type string, got ${ctx.table.typeName(type)}`)

@@ -23,7 +23,7 @@
 //     a table of closures. `Emitter` is `EmitContext` and `Emitter` at once,
 //     because the language has no function values to separate them with.
 //   - **Debug info is a field, not a table of hooks.** `-g` builds the DWARF
-//     metadata in `src/codegen/debug.ts`, which stage0 reaches through an optional
+//     metadata in `src/debug.ts`, which stage0 reaches through an optional
 //     `DebugInfo` and this emitter through a `DebugInfo | null` that every
 //     call site narrows with `!== null`, because the language has no `?.`.
 //     Where it attaches is the same three places: the `DISubprogram` and the

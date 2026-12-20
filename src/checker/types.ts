@@ -1,5 +1,5 @@
 // The type model for stage1 (docs/wp14-selfhost.md, milestone S3),
-// ported from stage0's `src/checker/types.ts`.
+// ported from stage0's `src/types.ts`.
 //
 // **A type is an `i32`.** stage0's `src/` writes a `StaticType` as a discriminated
 // union of objects and compares them with a recursive `sameType`; here every
@@ -16,7 +16,7 @@
 //     allocates a fresh `{ kind: "array", elem }` at every annotation.
 //
 // It is the same model, not a smaller one: the scalar ids below are the union
-// members of stage0's `src/checker/types.ts` in order, and `tests/self/types_oracle.js` checks
+// members of stage0's `src/types.ts` in order, and `tests/self/types_oracle.js` checks
 // this file against that one over every type either can build.
 
 import { internalErrorFor } from "../support/ice"
@@ -880,7 +880,7 @@ export class TypeTable {
     return true
   }
 
-  /** `T | null`, which is already itself for a `T | null`, as in stage0's `src/checker/types.ts`. */
+  /** `T | null`, which is already itself for a `T | null`, as in stage0's `src/types.ts`. */
   nullableOf(inner: i32): i32 {
     if (this.kinds[inner] === K_NULLABLE) {
       return inner
@@ -1487,7 +1487,7 @@ export class TypeTable {
    * twelve bytes as a struct — fit in a word. Eight bytes is not a tuning
    * knob: `i64` is the only return width whose C-ABI lowering is the same LLVM
    * type on all six supported triples. `docs/wp17-result-abi.md` has the
-   * measurements; stage0's `src/checker/types.ts` has the same predicate.
+   * measurements; stage0's `src/types.ts` has the same predicate.
    */
   resultByValue(type: i32): boolean {
     if (!this.isResult(type)) {

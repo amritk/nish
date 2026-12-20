@@ -140,7 +140,7 @@ when you touch the code next to them:
   a change to one without the other is what `tests/run.js` exists to catch.
 - **A citation of stage0's `src/` in the compiler's source is history, not a
   pointer.** Most module headers in `src/` name the TypeScript module they were ported from
-  (stage0's `src/checker/validator.ts`, "the stage0 twin"). That compiler was deleted in WP19
+  (stage0's `src/validator.ts`, "the stage0 twin"). That compiler was deleted in WP19
   R6, so the file named is not there to read; where a header says a rule is
   "not restated" because stage0's `src/` has it, the rule now lives only in the code
   beside the comment and in `docs/`. Re-state such a header in the present

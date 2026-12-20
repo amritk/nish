@@ -1,5 +1,5 @@
 // The `--emit-checked` dump: the side tables stage1's checker filled in, in
-// exactly the format `nish --emit-checked` prints them (stage0's `src/dump/dump.ts`).
+// exactly the format `nish --emit-checked` prints them (stage0's `src/dump.ts`).
 //
 // It lives apart from the two programs that print it because both do: the
 // `src/compile.ts` driver writes it for `--emit-checked`, and
@@ -80,7 +80,7 @@ const sortedStrings = (set: StringSet): string[] => {
 }
 
 /**
- * The attribute pass's facts for one function, in the `factsText` of stage0's `src/dump/dump.ts`:
+ * The attribute pass's facts for one function, in the `factsText` of stage0's `src/dump.ts`:
  * its format and order. Every field is printed the way stage0 prints it, including
  * the two lists it sorts and the `returnDeref` it omits for a function that
  * does not return a struct, because `checked_oracle.js` compares these lines
@@ -252,7 +252,7 @@ const constantSyntax = (table: TypeTable, info: ConstInfo): string => {
 }
 
 /**
- * `line:col`, as stage0's `src/dump/dump.ts` writes a position — in UTF-16 code units,
+ * `line:col`, as stage0's `src/dump.ts` writes a position — in UTF-16 code units,
  * because that is what its `getLineAndCharacterOfPosition` counts. The two
  * counts only differ on a line with a non-ASCII character before the position,
  * which is why `checked_oracle.js` never saw this one.
@@ -321,7 +321,7 @@ const walkBody = (
 }
 
 /**
- * One module of a checked program, in the order stage0's `src/dump/dump.ts` writes it: the
+ * One module of a checked program, in the order stage0's `src/dump.ts` writes it: the
  * module line, what each import bound to, then the constants, structs and
  * functions *this* module declares. An imported constant, struct or signature
  * belongs to the section of the module that defines it, which is why each list
@@ -437,13 +437,13 @@ const dumpModule = (unit: ModuleUnit, table: TypeTable, facts: FactsTable, out: 
 
 /**
  * The `--emit-checked` dump of a whole checked program: every module in load
- * order, in the format stage0's `src/dump/dump.ts` writes it. `src/compile.ts` prints this
+ * order, in the format stage0's `src/dump.ts` writes it. `src/compile.ts` prints this
  * for `--emit-checked` and this file's `main` prints it for the oracle, so the
  * two can never drift into two spellings of the same dump.
  */
 export const checkedText = (compilation: Compilation): string => {
   // The dump prints the attribute pass's facts, so the fixpoint has to have
-  // run: `dumpChecked` in stage0's `src/dump/dump.ts` opens with the same call, and it is
+  // run: `dumpChecked` in stage0's `src/dump.ts` opens with the same call, and it is
   // memoised there and here so a compile that also emits does not pay twice.
   const facts = compilation.analyze()
   const out: string[] = []

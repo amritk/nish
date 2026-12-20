@@ -895,9 +895,9 @@ of that run were:
 
 | Check (`a89bee7`, local run of 660.5 s) | Cost |
 | --- | --- |
-| `src/codegen/emit.ts emits the IR stage0 emits` | 90.1 s |
+| `src/emit.ts emits the IR stage0 emits` | 90.1 s |
 | `codes: every registry code is provoked by a program or explained` | 80.0 s |
-| `src/checker/checker.ts agrees with stage0 on what it accepts` | 70.5 s |
+| `src/checker.ts agrees with stage0 on what it accepts` | 70.5 s |
 | `differential` | 51.1 s |
 | `src/ compiles src/: the bootstrap reaches a fixed point` | 46.1 s |
 

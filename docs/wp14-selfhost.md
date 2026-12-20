@@ -167,8 +167,8 @@ from a bump arena it never releases while the AST lives. Measured at S5
 | --- | --- | --- |
 | **S1 Lexer** | `src/syntax/lexer.ts` | Token stream equal to the `typescript` scanner's: 482 of 482 files (`tests/lexer-oracle.js`) |
 | **S2 Parser** | `src/syntax/parser.ts`, the `Node` tree of §2.1 | Tree equal to the `typescript` parser's, span for span: 447 of 447 files (`tests/parser-oracle.js`) |
-| **S3 Checker** | `src/checker/checker.ts`, types, scopes, side tables | Every `reject_*` case refused with the same message (`tests/self/reject-oracle.js`); the `--emit-checked` dump equal to stage0's |
-| **S4 Emitter** | `src/codegen/emit.ts`, IR text | `IR(stage0, p) == IR(stage1, p)` over the whole corpus, no whitelist |
+| **S3 Checker** | `src/checker.ts`, types, scopes, side tables | Every `reject_*` case refused with the same message (`tests/self/reject-oracle.js`); the `--emit-checked` dump equal to stage0's |
+| **S4 Emitter** | `src/emit.ts`, IR text | `IR(stage0, p) == IR(stage1, p)` over the whole corpus, no whitelist |
 | **S5 Bootstrap** | `src/` compiles `src/` | The equalities of §1 |
 
 S1 and S2 were new code — stage0 had no lexer or parser of its own — so they
@@ -286,7 +286,7 @@ an implementation detail of the seed. WP19 R1 answered the flag with the
 compiler's own tree and its own golden (`src/syntax/ast-text.ts`) instead.
 
 The machine-readable surfaces were not equal at first: an internal error's
-`--json` object (`NL0003`) was stage0's alone until `src/support/ice.ts` took a `json`
+`--json` object (`NL0003`) was stage0's alone until `src/ice.ts` took a `json`
 flag, and a syntax error's `--json` object differed on 178 programs until #117
 (wp19 §A8). Both compilers then wrote the same objects.
 

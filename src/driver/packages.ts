@@ -1,4 +1,4 @@
-// Package-scoped symbols for stage1 (stage0's `src/driver/packages.ts`, WP21 S1,
+// Package-scoped symbols for stage1 (stage0's `src/packages.ts`, WP21 S1,
 // docs/wp21-packages.md §5a).
 //
 // The whole-program fact fixpoint in `src/analysis/attributes.ts` is keyed by the
@@ -39,7 +39,7 @@
 // A module under `<...>/node_modules/<name>/` (or `.../@scope/<name>/`) is in
 // that package; everything sharing the entry's own package directory is the
 // root package. POSIX separators only, as everywhere else in `src/`
-// (`src/support/paths.ts`): stage0 accepts a backslash too and the two agree for
+// (`src/paths.ts`): stage0 accepts a backslash too and the two agree for
 // every name either compiler is given.
 //
 // **What WP21 S2 changed, and what it deliberately left.** A module reached by

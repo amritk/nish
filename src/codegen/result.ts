@@ -499,7 +499,7 @@ const slotToPayload = (emitter: Emitter, type: i32, value: string, slot: string)
  * single payload half to put the payload in; this has two, and leaves the one
  * the arm does not use `undef`. That `undef` is the whole optimisation:
  * `phi(undef, x)` is `x`, so where two arms meet the live slot carries the
- * live arm's expression and nothing else. `RESULT_ARMS` in stage0's `src/checker/types.ts` has
+ * live arm's expression and nothing else. `RESULT_ARMS` in stage0's `src/types.ts` has
  * the measurement.
  */
 const armsForArm = (

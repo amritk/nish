@@ -1557,7 +1557,7 @@ const corpus = () => {
 }
 
 /**
- * `src/dump/ast.ts`, linked by the seed rather than by stage0 (WP19 G2.3):
+ * `src/dump-ast.ts`, linked by the seed rather than by stage0 (WP19 G2.3):
  * what this oracle compares against is the `typescript` parser, which outlives
  * stage0's `src/`, so the compiler that builds its subject has to as well.
  */

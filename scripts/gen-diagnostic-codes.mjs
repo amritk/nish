@@ -11,7 +11,7 @@
  *
  * **The registry is kept by hand now.** It used to be generated: this script
  * scanned stage0's `src/` for every diagnostic message, cut each at its interpolations,
- * and wrote the same table into stage0's `src/diagnostics/codes.ts` and this compiler's `self/codes.ts`
+ * and wrote the same table into stage0's `src/codes.ts` and this compiler's `self/codes.ts`
  * (now `src/diagnostics/codes.ts`). That scan
  * read stage0's source, and stage0 is deleted (wp19 §5 R6), so the generator
  * was frozen with the table it last wrote and `src/diagnostics/codes.ts` became the
