@@ -65796,14 +65796,15 @@ if (
         JSON.stringify(two?.forged),
       );
       check(
-        "wasm-memories crossings: an array the page lent goes out once, at its own element size, never as a string, and a returned string goes out once, never as an array",
+        "wasm-memories crossings: an array the page lent goes out once, at its own element size, never as a string, a returned string goes out once, never as an array, and a returned array goes out once, never as a string",
         JSON.stringify([
           forged.argAsString,
           forged.wrongElem,
           forged.twice,
           forged.result,
+          forged.returned,
         ]) ===
-          '["refused","refused",[null,"refused"],["refused",null,"refused"]]',
+          '["refused","refused",[null,"refused"],["refused",null,"refused"],["refused",null,"refused"]]',
         JSON.stringify(two?.forged),
       );
       check(

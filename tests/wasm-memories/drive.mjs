@@ -130,6 +130,15 @@ const forged = crossing
           thrown(() => raw.nish_string_out(p)),
         ];
       }),
+      // An array the export returned goes out as an array, once, and never as a string.
+      returned: kase(() => {
+        const p = raw.repeat(2, 1.5);
+        return [
+          thrown(() => raw.nish_string_out(p)),
+          thrown(() => raw.nish_export_out(p, 8n)),
+          thrown(() => raw.nish_export_out(p, 8n)),
+        ];
+      }),
       // A window is checked before it is lent: below the exchange area, past
       // its mark, of no element size or a wider one, or of a length whose
       // byte count wraps.
