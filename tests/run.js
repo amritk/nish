@@ -65802,8 +65802,8 @@ if (dealtHere("wasmHost") && (!only || "wasm-memories".includes(only) || "wasm-h
         shownBoth
       )
       check(
-        "wasm-memories hosted: a call after the panic answers over two memories",
-        lines[1][11] === "after 11",
+        "wasm-memories hosted: a call after the panic is refused with the panic's text over one memory and two",
+        lines[0][11] === "after dead true" && lines[1][11] === "after dead true",
         shownBoth
       )
     }

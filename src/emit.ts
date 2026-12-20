@@ -1296,13 +1296,13 @@ export class Emitter {
       named.push(`${params[i]} %p${i}`)
       i = i + 1
     }
-    this.declare("declare i32 @nish_cross_begin()")
-    this.declare("declare i32 @nish_cross_text(i8*, i32)")
-    this.declare("declare void @nish_cross_lend(i8*, i32, i32, i32)")
-    this.declare("declare void @nish_cross_place()")
-    this.declare("declare i32 @nish_cross_block(i32)")
-    this.declare("declare void @nish_cross_end(i32)")
-    const body: string[] = ["  %mark = call i32 @nish_cross_begin()"]
+    this.declare("declare i32 @nish_import_begin()")
+    this.declare("declare i32 @nish_import_text(i8*, i32)")
+    this.declare("declare void @nish_import_lend(i8*, i32, i32, i32)")
+    this.declare("declare void @nish_import_place()")
+    this.declare("declare i32 @nish_import_block(i32)")
+    this.declare("declare void @nish_import_end(i32)")
+    const body: string[] = ["  %mark = call i32 @nish_import_begin()"]
     const passed = named.slice()
     const windows: i32[] = []
     let at = 0
@@ -1310,14 +1310,14 @@ export class Emitter {
     while (at < sig.paramTypes.length) {
       const type = sig.paramTypes[at]
       if (type === T_STRING) {
-        body.push(`  %t${p} = call i32 @nish_cross_text(i8* %p${p}, i32 %p${p + 1})`)
+        body.push(`  %t${p} = call i32 @nish_import_text(i8* %p${p}, i32 %p${p + 1})`)
         body.push(`  %s${p} = inttoptr i32 %t${p} to i8*`)
         passed[p] = `i8* %s${p}`
         p = p + 2
       } else {
         if (isHostWindow(this.table, type) && at + 2 < sig.paramTypes.length) {
           const elem = this.table.byteSize(this.table.refOf(type))
-          body.push(`  call void @nish_cross_lend(i8* %p${p}, i32 %p${p + 1}, i32 %p${p + 2}, i32 ${elem})`)
+          body.push(`  call void @nish_import_lend(i8* %p${p}, i32 %p${p + 1}, i32 %p${p + 2}, i32 ${elem})`)
           windows.push(p)
         }
         p = p + 1
@@ -1325,12 +1325,12 @@ export class Emitter {
       at = at + 1
     }
     if (windows.length > 0) {
-      body.push("  call void @nish_cross_place()")
+      body.push("  call void @nish_import_place()")
     }
     let k = 0
     while (k < windows.length) {
       const w = windows[k]
-      body.push(`  %b${w} = call i32 @nish_cross_block(i32 ${k})`)
+      body.push(`  %b${w} = call i32 @nish_import_block(i32 ${k})`)
       body.push(`  %w${w} = inttoptr i32 %b${w} to i8*`)
       passed[w] = `i8* %w${w}`
       passed[w + 1] = `${params[w + 1]} 0`
@@ -1341,11 +1341,11 @@ export class Emitter {
     const call = `call ${extended} @__real_${sig.name}(${passed.join(", ")})`
     if (result === "void") {
       body.push(`  ${call}`)
-      body.push("  call void @nish_cross_end(i32 %mark)")
+      body.push("  call void @nish_import_end(i32 %mark)")
       body.push("  ret void")
     } else {
       body.push(`  %r = ${call}`)
-      body.push("  call void @nish_cross_end(i32 %mark)")
+      body.push("  call void @nish_import_end(i32 %mark)")
       body.push(`  ret ${result} %r`)
     }
     return (

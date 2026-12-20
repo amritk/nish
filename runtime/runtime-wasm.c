@@ -1045,7 +1045,7 @@ uint64_t nish_memory_bytes(void) { return (uint64_t)__builtin_wasm_memory_size(0
  * `__data_end` rounded to 8, a bump that grows memory 1 when it is full, and
  * its top 4 KiB, kept for a panic's text. An export's blocks are released by
  * the loader (`nish_exchange_reset`) when the call ends; a host import's by
- * `nish_cross_end` when the import returns. */
+ * `nish_import_end` when the import returns. */
 extern unsigned char __global_base;
 extern unsigned char __data_end;
 #define NISH_PANIC_RESERVE 4096u
@@ -1153,11 +1153,13 @@ void nish_mirror_out(void) {
  * other is copied into a block; windows over one array share one block that
  * covers them all, so a write through one is seen through the other. */
 #define NISH_CROSS_WINDOWS 16
-static struct { uintptr_t lo, hi; uint32_t block; int32_t group; } nish_lent[NISH_CROSS_WINDOWS];
+/* `block` is the window's own address in memory 1; a group's first window
+   also holds the union's span in `lo`, `hi` and its base in `span`. */
+static struct { uintptr_t lo, hi; uint32_t block, span; int32_t group; } nish_lent[NISH_CROSS_WINDOWS];
 static uint32_t nish_lent_count;
 
-/** Starts a host import's crossing: the exchange mark `nish_cross_end` restores. */
-uint32_t nish_cross_begin(void) {
+/** Starts a host import's crossing: the exchange mark `nish_import_end` restores. */
+uint32_t nish_import_begin(void) {
   uint32_t base = nish_x_base();
   if (nish_x_off < base) nish_x_off = base;
   nish_lent_count = 0;
@@ -1165,13 +1167,13 @@ uint32_t nish_cross_begin(void) {
   return nish_x_off;
 }
 /** A string argument's `n` bytes at `p`, copied into the exchange area. */
-uint32_t nish_cross_text(const void *p, uint32_t n) {
+uint32_t nish_import_text(const void *p, uint32_t n) {
   uint32_t at = nish_exchange(n);
   nish_mem_out(at, p, n);
   return at;
 }
 /** Records window `[at, at + n)` of `elem`-byte elements over `data`, which the call already bounded. */
-void nish_cross_lend(const unsigned char *data, uint32_t at, uint32_t n, uint32_t elem) {
+void nish_import_lend(const unsigned char *data, uint32_t at, uint32_t n, uint32_t elem) {
   static const char many[] = "a host import lends more than 16 windows";
   (void)many;
   if (nish_lent_count == NISH_CROSS_WINDOWS) NISH_DIE(NISH_PANIC_MESSAGE, -1, many, sizeof many - 1, 0, 0);
@@ -1189,7 +1191,7 @@ static int nish_mirrored(uintptr_t lo, uintptr_t hi) {
   return 0;
 }
 /** Places every recorded window: storage as is, the rest in exchange blocks. */
-void nish_cross_place(void) {
+void nish_import_place(void) {
   for (uint32_t i = 0; i < nish_lent_count; i++) {
     if (nish_lent[i].group >= 0) continue;
     if (nish_mirrored(nish_lent[i].lo, nish_lent[i].hi)) {
@@ -1215,18 +1217,19 @@ void nish_cross_place(void) {
     nish_mem_out(block, (const void *)lo, (uint32_t)(hi - lo));
     for (uint32_t j = i; j < nish_lent_count; j++)
       if (nish_lent[j].group == (int32_t)i) nish_lent[j].block = block + (uint32_t)(nish_lent[j].lo - lo);
-    nish_lent[i].lo = lo; /* the group's span, which nish_cross_end copies back */
+    nish_lent[i].lo = lo; /* the group's span, which nish_import_end copies back */
     nish_lent[i].hi = hi;
+    nish_lent[i].span = block;
   }
 }
 /** Window `k`'s memory-1 address: the element at its `at`. */
-uint32_t nish_cross_block(uint32_t k) { return k < nish_lent_count ? nish_lent[k].block : 0; }
+uint32_t nish_import_block(uint32_t k) { return k < nish_lent_count ? nish_lent[k].block : 0; }
 /** Ends a host import's crossing: the mirror in, each lent block back, the blocks released. */
-void nish_cross_end(uint32_t mark) {
+void nish_import_end(uint32_t mark) {
   nish_mirror_in();
   for (uint32_t i = 0; i < nish_lent_count; i++)
     if (nish_lent[i].group == (int32_t)i)
-      nish_mem_in((void *)nish_lent[i].lo, nish_lent[i].block, (uint32_t)(nish_lent[i].hi - nish_lent[i].lo));
+      nish_mem_in((void *)nish_lent[i].lo, nish_lent[i].span, (uint32_t)(nish_lent[i].hi - nish_lent[i].lo));
   nish_lent_count = 0;
   nish_x_off = mark;
 }

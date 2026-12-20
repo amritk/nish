@@ -1,6 +1,6 @@
 // Driven by tests/run.js's wasm-memories crossings section: every export of
 // hosted/main.ts through its loader, against host.ts. Each line is the same
-// over one memory and two, but the last, which reads the cut panic text.
+// over one memory and two, but the one that reads the cut panic text.
 import { readFileSync } from "node:fs"
 import * as host from "./host.ts"
 
@@ -29,4 +29,8 @@ try {
 } catch {}
 console.log(`panic ${panicked !== null}`)
 console.log(`text ${two} ${panicked === null ? -1 : panicked.message.length} ${panicked !== null && panicked.message.startsWith("xéé")}`)
-console.log(`after ${m.sum(new Int32Array([5, 6]))}`)
+try {
+  console.log(`after ${m.sum(new Int32Array([5, 6]))}`)
+} catch (e) {
+  console.log(`after dead ${e.message.startsWith("the module is dead: xéé")}`)
+}
