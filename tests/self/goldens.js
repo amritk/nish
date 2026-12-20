@@ -231,6 +231,53 @@ const relativeLines = (lines) => {
   })
 }
 
+/** A path as `moduleSymbolQualifier` (`src/driver/packages.ts`) spells it in a symbol. */
+const qualifierSpelling = (modulePath) => {
+  const spelled = modulePath.replace(/\.ts$/, "").replace(/[^A-Za-z0-9_]/g, "_")
+  return spelled.length === 0 || /^[0-9]/.test(spelled) ? `_${spelled}` : spelled
+}
+
+/**
+ * A dump with every module qualifier (`escape$.loopBody`) spelled from the
+ * repository root (`src_analysis_escape$.loopBody`) instead of from the entry's
+ * directory.
+ *
+ * The compiler qualifies a clashing private function by the module's path from
+ * the entry's directory, so one module's symbols read `escape$.` under an entry
+ * beside it and `___analysis_escape$.` under one in `src/capabilities/`: the
+ * same module would dump two ways and could not be deduplicated. Only modules of
+ * the entry's own package are rewritten; a package module's qualifier is
+ * counted from its package directory, which the entry does not move.
+ */
+const rootQualified = (lines, entry) => {
+  const from = path.posix.dirname(entry)
+  const spelled = new Map()
+  for (const line of lines) {
+    const at = /^module (\S+)(?: \(entry\))?$/.exec(line)
+    if (at !== null && !at[1].includes("node_modules/")) {
+      const local = qualifierSpelling(path.posix.relative(from, at[1]))
+      const rooted = qualifierSpelling(at[1])
+      if (local !== rooted) {
+        spelled.set(local, rooted)
+      }
+    }
+  }
+  if (spelled.size === 0) {
+    return lines
+  }
+  return lines.map((line) => {
+    const rewritten = line.replace(/(?<![A-Za-z0-9_])([A-Za-z0-9_]+)\$\./g, (whole, qualifier) =>
+      spelled.has(qualifier) ? `${spelled.get(qualifier)}$.` : whole
+    )
+    // A `calls:` list is printed sorted, so a renamed callee moves within it.
+    const calls = /^(\s+calls: )(.*)$/.exec(rewritten)
+    if (rewritten === line || calls === null) {
+      return rewritten
+    }
+    return `${calls[1]}${calls[2].split(" ").sort().join(" ")}`
+  })
+}
+
 /**
  * `--emit-checked` over the whole corpus, one golden file per module.
  *
@@ -289,7 +336,7 @@ const produceChecked = async (seed, jobs) => {
         entries.set(named, `reject${label}: ${firstLine(result.stderr)}`)
         return undefined
       }
-      const lines = relativeLines(dumpLines(result.stdout))
+      const lines = rootQualified(relativeLines(dumpLines(result.stdout)), named)
       dumped++
       dumpLineCount += lines.length
       const order = []
