@@ -1241,7 +1241,9 @@ export const generateWasmLoader = (
     }
     lines.push("  /** Copy an arena array out as a fresh typed array. */")
     lines.push("  const arrayOut = (hdr, Ctor) => {")
-    lines.push(cross ? "    const { len, data } = outward(hdr, Ctor);" : "    const { len, data } = header(hdr);")
+    lines.push(
+      cross ? "    const { len, data } = outward(hdr, Ctor);" : "    const { len, data } = header(hdr);"
+    )
     lines.push("    return new Ctor(memory.buffer, data, len).slice();")
     lines.push("  };")
     if (returnsText(bridge.bridged)) {
