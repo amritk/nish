@@ -38,7 +38,7 @@ import {
   recordStoreType,
 } from "./bounds"
 import { numericLiteralValue, parseIntegerLiteral } from "./constants"
-import { Emitter, LoopTarget } from "./emit"
+import { crossesMemories, Emitter, LoopTarget } from "./emit"
 import { emitPanicTail, emitRangedStore } from "./emit-builtins"
 import {
   emitFloatArithmetic,
@@ -3197,11 +3197,11 @@ export const storageGlobals = (emitter: Emitter, info: ConstInfo, traces: RootTr
   if (kept) {
     rootTable(emitter, traces, info, data)
   }
-  // WP59 S2: a two-memory link mirrors each block a page reads at the same
+  // WP59 S2: a two-memory build mirrors each block a page reads at the same
   // offset of memory 1 (`docs/wp59-wasm-arena-memory.md` §5.3), and needs its
   // size in bytes, which the `[N x %struct.P]` spelling does not say to
   // `scripts/build.sh`. A comment: code generation drops it.
-  if (!info.root && emitter.panicSites !== null) {
+  if (!info.root && emitter.panicSites !== null && crossesMemories()) {
     const bytes = info.intValue * toI64(elementSize(emitter, info.storageElem))
     emitter.declareGlobal(`; nish.mirror ${info.storageSymbol}.data ${bytes}`)
   }

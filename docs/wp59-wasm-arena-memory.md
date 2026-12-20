@@ -698,22 +698,64 @@ What S2 built differs from the plan above in these places:
   `nish_import_lend`, `nish_import_place`), calls the import, then copies
   windows and the mirror back in (`nish_import_end`). One call lends at most
   16 windows; a 17th panics "a host import lends more than 16 windows".
+- **The flag is read when the program compiles.** `NISH_WASM_MEMORIES=2`
+  gates every crossing the compiler writes: the `; nish.cross` and
+  `; nish.mirror` lines, the `nish_lend_result` call before an export
+  returns, and the loader's exchange-area paths. Without it the `.ll` and the
+  loader are the ones `main` writes, so a one-memory build carries no
+  crossing code; the link needs the same setting as the compile.
+- **An `_out` call takes only what the program lent.** An export that
+  returns a string or typed array names it, before it returns, with
+  `nish_lend_result(p, elem)` (`elem` 0 for a string); each array the loader
+  brings in through `nish_alloc_array_from` is recorded with its element
+  size, at most 64 per call. `nish_export_out` copies out only the returned
+  array or a recorded argument at the element size it was lent at, and
+  `nish_string_out` only the returned string, each once; anything else, and
+  a second copy of the same value, panics "a value crossing to the page is
+  not the program's". `nish_exchange_reset` clears the record when the call
+  ends. `nish_alloc_array_from` refuses a block below the exchange area or
+  past its mark, an element size of 0 or over 16, and a length whose bytes
+  overflow or pass the mark.
 - **The page copies are bounded (WH-12).** `nish_page_copy_in` and
-  `nish_page_copy_out` trap on any range of memory 0 below the arena (or below the heap before the arena starts) or past its
-  end, so the page cannot read or write the program's static data through
-  them ("wasm-memories crossings: a string or array header the program does
-  not hold, a window past the exchange area, and a page copy into or out of
-  the program's static data, trap, and the next call answers").
+  `nish_page_copy_out` trap on any range of memory 0 below the arena's
+  highest top since the module started (below the heap before the arena
+  starts) or past its end. The runtime raises that high-water mark wherever
+  the arena's top drops (`nish_reset_arena`, `nish_free_arena`,
+  `nish_arena_release`, the root compaction and reset), so bytes a call
+  released and the next call has not zeroed stay out of the page's reach, as
+  do static data and every live block.
+- **The mirror costs every crossing.** Every export call copies each
+  exported storage region in from memory 1 when it is entered and out when
+  it returns, and every host-import call copies them out before the import
+  and in after it, whether or not the call touches storage: a program with
+  N bytes of exported storage moves 2N bytes per export call and 2N per
+  import call. S2 does not measure it; S3's budget does (§9).
 
 The checks are the `wasm-memories crossings` and `wasm-memories hosted`
-groups of `node tests/run.js wasm-memories`:
+groups of `node tests/run.js wasm-memories`. Each program compiles and links
+once per memory count, the one-memory side without the flag:
 
+- "without NISH_WASM_MEMORIES the IR and the loader carry none of the
+  crossing, and with it each export lends what it returns", "the
+  module-storage program names each exported storage's bytes for the mirror,
+  and only under the flag" and "each host import has a crossing wrapper the
+  link sends its calls through, and only under the flag";
 - "arrays.ts answers alike over one memory and two, arrays in, out and
   copied back, and a call after a trap";
 - "strings from the arena and from static data, and arrays in, back and
   out, answer alike over one memory and two";
 - "a thousand calls that copy a string and an array out leave the exchange
   area's mark where one call left it";
+- "a string or array header the program does not hold, a window past the
+  exchange area, and a page copy into or out of the program's static data,
+  are refused, and the next call answers";
+- "a page copy out of arena bytes a call released is refused: the span
+  starts at the arena's highest top";
+- "an array the page lent goes out once, at its own element size, never as
+  a string, and a returned string goes out once, never as an array";
+- "a window below the exchange area, past its mark, of element size 0 or
+  32, or of a wrapping length, is refused, and a call lends at most 64
+  arrays";
 - "over two memories the page's storage views and the module's statics see
   each other's writes, and a grown memory 1 answers new views", and "over
   two memories with --memory, memory 1 is fixed and the mirror still carries
@@ -723,8 +765,8 @@ groups of `node tests/run.js wasm-memories`:
 - "100,000 host-import calls leave memory 1's exchange mark where it was";
 - "a panic's text crosses whole over one memory, and over two is cut at a
   character boundary to memory 1's 4 KiB reserve";
-- "under --memory, an array larger than the fixed exchange area panics
-  \"exchange area full\"".
+- "under --memory, an array that fills the exchange area to its panic
+  reserve crosses, and one element more panics \"exchange area full\"".
 
 Untested in S2: the 17th-window panic; a ring pushed by the page inside an
 import (`std/host/ring.ts` is not driven under the flag); the 100,000-call

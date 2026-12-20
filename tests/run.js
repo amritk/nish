@@ -65573,84 +65573,182 @@ if (!only || "closure_signals_inline".includes(only)) {
 // Under NISH_WASM_MEMORIES=2 the page reads memory 1 alone, so the loader moves
 // every array and string through the exchange area and a storage program's
 // statics through the same-offset mirror (docs/wp59-wasm-arena-memory.md,
-// §5.6). Each program is linked once per memory count and driven the same
+// §5.6). Each program is compiled and linked once per memory count and driven the same
 // way: the two links answer alike, or a crossing lost a value.
-if (dealtHere("wasmHost") && (!only || "wasm-memories".includes(only) || "wasm-host".includes(only))) {
-  const why = wasmHostTools()
+if (
+  dealtHere("wasmHost") &&
+  (!only || "wasm-memories".includes(only) || "wasm-host".includes(only))
+) {
+  const why = wasmHostTools();
   if (why !== null) {
-    skip(`wasm-memories crossings: ${why}`)
+    skip(`wasm-memories crossings: ${why}`);
   } else {
-    const dir = path.join(buildDir, "wasm-crossings")
-    fs.rmSync(dir, { recursive: true, force: true })
-    fs.mkdirSync(dir, { recursive: true })
-    const at = (name) => path.join(dir, name)
-    // The arrays driver is renamed: --emit-dts writes arrays.ts's loader as arrays.mjs.
-    // The Nish program sits under tests/host-import, which knip leaves alone.
-    fs.copyFileSync(path.join(root, "tests", "host-import", "wasm-memories", "crossings.ts"), at("crossings.ts"))
-    for (const [name, as] of [
-      ["drive.mjs", "drive.mjs"],
-      ["arrays.mjs", "drive-arrays.mjs"],
-    ]) {
-      fs.copyFileSync(path.join(root, "tests", "wasm-memories", name), at(as))
+    const dir = path.join(buildDir, "wasm-crossings");
+    fs.rmSync(dir, { recursive: true, force: true });
+    // The flag is read when the program compiles: each memory count compiles
+    // into its own directory, with NISH_WASM_MEMORIES set for the link too.
+    const sideEnv = (m) => {
+      const env = { ...process.env };
+      delete env.NISH_WASM_MEMORIES;
+      return m === "2" ? { ...env, NISH_WASM_MEMORIES: "2" } : env;
+    };
+    const at = (m, name) => path.join(dir, m, name);
+    for (const m of ["1", "2"]) {
+      fs.mkdirSync(path.join(dir, m), { recursive: true });
+      // The arrays driver is renamed: --emit-dts writes arrays.ts's loader as arrays.mjs.
+      // The Nish program sits under tests/host-import, which knip leaves alone.
+      fs.copyFileSync(
+        path.join(
+          root,
+          "tests",
+          "host-import",
+          "wasm-memories",
+          "crossings.ts",
+        ),
+        at(m, "crossings.ts"),
+      );
+      fs.copyFileSync(
+        path.join(root, "examples", "arrays.ts"),
+        at(m, "arrays.ts"),
+      );
+      for (const [name, as] of [
+        ["drive.mjs", "drive.mjs"],
+        ["arrays.mjs", "drive-arrays.mjs"],
+      ]) {
+        fs.copyFileSync(
+          path.join(root, "tests", "wasm-memories", name),
+          at(m, as),
+        );
+      }
+      for (const name of ["main.ts", "page.ts"]) {
+        fs.copyFileSync(
+          path.join(root, "tests", "module-storage", name),
+          at(m, name),
+        );
+      }
     }
-    for (const name of ["main.ts", "page.ts"]) {
-      fs.copyFileSync(path.join(root, "tests", "module-storage", name), at(name))
-    }
-    const runtimeWasm = path.join(root, "runtime", "runtime-wasm.c")
-    const linkWith = (ll, out, flags, memories) =>
-      spawnSync("bash", ["scripts/build.sh", ll, runtimeWasm, "-o", at(out), "--profile", "wasm-host", ...flags], {
-        cwd: root,
-        encoding: "utf8",
-        timeout: 300000,
-        env: { ...process.env, NISH_WASM_MEMORIES: memories },
-      })
-    const node = (args) =>
-      spawnSync(process.execPath, ["--import", TS_TRANSFORM, "--no-warnings", ...args], { cwd: dir, encoding: "utf8", timeout: 120000 })
-    const compile = (stem) =>
-      spawnNish([at(`${stem}.ts`), "--target", "wasm32", "--emit-dts", at(`${stem}.d.ts`), "-o", at(`${stem}.ll`)], {
-        cwd: root,
-        encoding: "utf8",
-        timeout: 120000,
-      })
+    const runtimeWasm = path.join(root, "runtime", "runtime-wasm.c");
+    const linkWith = (m, ll, out, flags) =>
+      spawnSync(
+        "bash",
+        [
+          "scripts/build.sh",
+          at(m, ll),
+          runtimeWasm,
+          "-o",
+          at(m, out),
+          "--profile",
+          "wasm-host",
+          ...flags,
+        ],
+        {
+          cwd: root,
+          encoding: "utf8",
+          timeout: 300000,
+          env: sideEnv(m),
+        },
+      );
+    const node = (m, args) =>
+      spawnSync(
+        process.execPath,
+        [
+          "--import",
+          TS_TRANSFORM,
+          "--no-warnings",
+          ...args.map((a) => (a.includes(".") ? at(m, a) : a)),
+        ],
+        {
+          cwd: path.join(dir, m),
+          encoding: "utf8",
+          timeout: 120000,
+        },
+      );
+    const compile = (m, stem, extra = []) =>
+      spawnNish(
+        [
+          at(m, `${stem}.ts`),
+          ...extra,
+          "--target",
+          "wasm32",
+          "--emit-dts",
+          at(m, `${stem}.d.ts`),
+          "-o",
+          at(m, `${stem}.ll`),
+        ],
+        {
+          cwd: root,
+          encoding: "utf8",
+          timeout: 120000,
+          env: sideEnv(m),
+        },
+      );
+    const sides = (f) => ["1", "2"].map(f);
 
     // examples/arrays.ts has no storage and no host source, so its loader is the
     // plain one: arrays in, out and copied back, a trap, and the call after it.
-    const arraysLl = wasmHostCompile(dir, "arrays")
-    if (arraysLl === null) {
-      check("wasm-memories crossings: examples/arrays.ts compiles for wasm32", false)
-    } else {
-      const sides = ["1", "2"].map((m) => {
-        const linked = linkWith(arraysLl, `arrays.${m}.wasm`, [], m)
-        return linked.status === 0 ? node([at("drive-arrays.mjs"), at("arrays.mjs"), at(`arrays.${m}.wasm`)]) : linked
-      })
-      check(
-        "wasm-memories crossings: arrays.ts answers alike over one memory and two, arrays in, out and copied back, and a call after a trap",
-        sides.every((r) => r.status === 0) &&
-          sides[0].stdout === sides[1].stdout &&
-          sides[0].stdout.includes('"filled":[7,7,7,7]') &&
-          sides[0].stdout.includes('"trap":true'),
-        `${shown(sides[0])}\n${shown(sides[1])}`
-      )
-    }
+    const arraysRuns = sides((m) => {
+      const compiled = compile(m, "arrays", optOutArgs("examples/arrays.ts"));
+      if (compiled.status !== 0) {
+        return compiled;
+      }
+      const linked = linkWith(m, "arrays.ll", "arrays.wasm", []);
+      return linked.status === 0
+        ? node(m, ["drive-arrays.mjs", "arrays.mjs", "arrays.wasm"])
+        : linked;
+    });
+    check(
+      "wasm-memories crossings: arrays.ts answers alike over one memory and two, arrays in, out and copied back, and a call after a trap",
+      arraysRuns.every((r) => r.status === 0) &&
+        arraysRuns[0].stdout === arraysRuns[1].stdout &&
+        arraysRuns[0].stdout.includes('"filled":[7,7,7,7]') &&
+        arraysRuns[0].stdout.includes('"trap":true'),
+      `${shown(arraysRuns[0])}\n${shown(arraysRuns[1])}`,
+    );
 
     // crossings.ts: a string the arena builds and one the static data holds, an
     // array copied back and one returned, the exchange's mark over a thousand
     // calls, and forged values handed to the helpers.
-    const crossed = compile("crossings")
-    check("wasm-memories crossings: crossings.ts compiles for wasm32 with --emit-dts", crossed.status === 0, shown(crossed))
-    if (crossed.status === 0) {
-      const runs = ["1", "2"].map((m) => {
-        const linked = linkWith(at("crossings.ll"), `crossings.${m}.wasm`, [], m)
-        return linked.status === 0 ? node([at("drive.mjs"), at("crossings.mjs"), at(`crossings.${m}.wasm`)]) : linked
-      })
+    const crossed = sides((m) => compile(m, "crossings"));
+    check(
+      "wasm-memories crossings: crossings.ts compiles for wasm32 with --emit-dts with the flag and without it",
+      crossed.every((r) => r.status === 0),
+      `${shown(crossed[0])}\n${shown(crossed[1])}`,
+    );
+    if (crossed.every((r) => r.status === 0)) {
+      // Without the flag the compile is the one main makes: no mirror or
+      // crossing lines, no lend before a return, and a loader that never asks
+      // for the exchange area.
+      const plainLl = fs.readFileSync(at("1", "crossings.ll"), "utf8");
+      const plainMjs = fs.readFileSync(at("1", "crossings.mjs"), "utf8");
+      const crossLl = fs.readFileSync(at("2", "crossings.ll"), "utf8");
+      check(
+        "wasm-memories crossings: without NISH_WASM_MEMORIES the IR and the loader carry none of the crossing, and with it each export lends what it returns",
+        !/^; nish\.(cross|mirror) /m.test(plainLl) &&
+          !plainLl.includes("nish_lend_result") &&
+          !plainMjs.includes("nish_exchange") &&
+          !plainMjs.includes("nish_export_out") &&
+          crossLl.includes("call void @nish_lend_result(i8* ") &&
+          crossLl.includes(", i64 8)") &&
+          crossLl.includes(", i64 0)"),
+        crossLl
+          .split("\n")
+          .filter((l) => l.includes("nish_lend_result"))
+          .join("\n"),
+      );
+      const runs = sides((m) => {
+        const linked = linkWith(m, "crossings.ll", "crossings.wasm", []);
+        return linked.status === 0
+          ? node(m, ["drive.mjs", "crossings.mjs", "crossings.wasm"])
+          : linked;
+      });
       const seen = runs.map((r) => {
         try {
-          return r.status === 0 ? JSON.parse(r.stdout) : null
+          return r.status === 0 ? JSON.parse(r.stdout) : null;
         } catch {
-          return null
+          return null;
         }
-      })
-      const [one, two] = seen
+      });
+      const [one, two] = seen;
       check(
         "wasm-memories crossings: strings from the arena and from static data, and arrays in, back and out, answer alike over one memory and two",
         one !== null &&
@@ -65660,43 +65758,93 @@ if (dealtHere("wasmHost") && (!only || "wasm-memories".includes(only) || "wasm-h
           one.answers.motto === "the page reads memory 1" &&
           JSON.stringify(one.answers.bumped) === "[2,-1,4,2147483647]" &&
           JSON.stringify(one.answers.repeat) === "[1.5,1.5,1.5]",
-        `${shown(runs[0])}\n${shown(runs[1])}`
-      )
+        `${shown(runs[0])}\n${shown(runs[1])}`,
+      );
       check(
         "wasm-memories crossings: the two-memory module exports memory 1 alone, apart from the program's memory 0",
-        two !== null && JSON.stringify(two.memories) === '{"exported":["memory"],"apart":true}',
-        JSON.stringify(two?.memories)
-      )
+        two !== null &&
+          JSON.stringify(two.memories) ===
+            '{"exported":["memory"],"apart":true}',
+        JSON.stringify(two?.memories),
+      );
       check(
         "wasm-memories crossings: a thousand calls that copy a string and an array out leave the exchange area's mark where one call left it",
-        two !== null && two.high !== null && two.high.once === two.high.after && Number(two.high.once) > 0,
-        JSON.stringify(two?.high)
-      )
-      check(
-        "wasm-memories crossings: a string or array header the program does not hold, a window past the exchange area, and a page copy into or out of the program's static data, trap, and the next call answers",
         two !== null &&
-          JSON.stringify(two.forged) ===
-            '{"string":"trap","array":"trap","window":"trap","copyIn":"trap","copyOut":"trap","free":null,"after":"hello 7"}',
-        JSON.stringify(two?.forged)
-      )
+          two.high !== null &&
+          two.high.once === two.high.after &&
+          Number(two.high.once) > 0,
+        JSON.stringify(two?.high),
+      );
+      const forged = two?.forged ?? {};
+      check(
+        "wasm-memories crossings: a string or array header the program does not hold, a window past the exchange area, and a page copy into or out of the program's static data, are refused, and the next call answers",
+        JSON.stringify([
+          forged.string,
+          forged.array,
+          forged.window,
+          forged.copyIn,
+          forged.copyOut,
+          forged.free,
+          forged.after,
+        ]) ===
+          '["refused","refused","refused","refused","refused",null,"hello 7"]',
+        JSON.stringify(two?.forged),
+      );
+      check(
+        "wasm-memories crossings: a page copy out of arena bytes a call released is refused: the span starts at the arena's highest top",
+        forged.released === "refused",
+        JSON.stringify(two?.forged),
+      );
+      check(
+        "wasm-memories crossings: an array the page lent goes out once, at its own element size, never as a string, and a returned string goes out once, never as an array",
+        JSON.stringify([
+          forged.argAsString,
+          forged.wrongElem,
+          forged.twice,
+          forged.result,
+        ]) ===
+          '["refused","refused",[null,"refused"],["refused",null,"refused"]]',
+        JSON.stringify(two?.forged),
+      );
+      check(
+        "wasm-memories crossings: a window below the exchange area, past its mark, of element size 0 or 32, or of a wrapping length, is refused, and a call lends at most 64 arrays",
+        JSON.stringify([
+          forged.belowBase,
+          forged.pastMark,
+          forged.elemZero,
+          forged.elemWide,
+          forged.wraps,
+          forged.lentMany,
+        ]) === '["refused","refused","refused","refused","refused","refused"]',
+        JSON.stringify(two?.forged),
+      );
     }
 
     // tests/module-storage/main.ts has storage, so its loader is the guarded one
     // and its statics cross through the mirror: copied in before each export
     // call, and out after it, where the page's views read and write them.
-    const stored = compile("main")
-    check("wasm-memories crossings: the module-storage program compiles for wasm32 with --emit-dts", stored.status === 0, shown(stored))
-    if (stored.status === 0) {
-      const ll = fs.readFileSync(at("main.ll"), "utf8")
+    const stored = sides((m) => compile(m, "main"));
+    check(
+      "wasm-memories crossings: the module-storage program compiles for wasm32 with --emit-dts with the flag and without it",
+      stored.every((r) => r.status === 0),
+      `${shown(stored[0])}\n${shown(stored[1])}`,
+    );
+    if (stored.every((r) => r.status === 0)) {
+      const ll = fs.readFileSync(at("2", "main.ll"), "utf8");
+      const plain = fs.readFileSync(at("1", "main.ll"), "utf8");
       check(
-        "wasm-memories crossings: the module-storage program names each exported storage's bytes for the mirror",
+        "wasm-memories crossings: the module-storage program names each exported storage's bytes for the mirror, and only under the flag",
         ll.includes("; nish.mirror nish_storage_0_bodies.data 128") &&
           ll.includes("; nish.mirror nish_storage_0_input.data 16") &&
-          ll.includes("; nish.mirror nish_storage_0_scale.data 16"),
-        ll.split("\n").filter((l) => l.startsWith("; nish.")).join("\n")
-      )
+          ll.includes("; nish.mirror nish_storage_0_scale.data 16") &&
+          !/^; nish\.(cross|mirror) /m.test(plain),
+        ll
+          .split("\n")
+          .filter((l) => l.startsWith("; nish."))
+          .join("\n"),
+      );
       fs.writeFileSync(
-        at("storage.mjs"),
+        at("2", "storage.mjs"),
         [
           'import { readFileSync } from "node:fs"',
           'import { loadSync } from "./main.mjs"',
@@ -65704,22 +65852,30 @@ if (dealtHere("wasmHost") && (!only || "wasm-memories".includes(only) || "wasm-h
           "const [wasm, grow] = process.argv.slice(2)",
           'console.log(run(loadSync(readFileSync(wasm)), grow === "grow"))',
           "",
-        ].join("\n")
-      )
-      const grown = linkWith(at("main.ll"), "main.2.wasm", [], "2")
-      const fixed = linkWith(at("main.ll"), "fixed.2.wasm", ["--memory", "1"], "2")
-      const growing = grown.status === 0 ? node([at("storage.mjs"), at("main.2.wasm"), "grow"]) : grown
-      const pinned = fixed.status === 0 ? node([at("storage.mjs"), at("fixed.2.wasm"), "grow"]) : fixed
+        ].join("\n"),
+      );
+      const grown = linkWith("2", "main.ll", "main.wasm", []);
+      const fixed = linkWith("2", "main.ll", "fixed.wasm", ["--memory", "1"]);
+      const growing =
+        grown.status === 0
+          ? node("2", ["storage.mjs", "main.wasm", "grow"])
+          : grown;
+      const pinned =
+        fixed.status === 0
+          ? node("2", ["storage.mjs", "fixed.wasm", "grow"])
+          : fixed;
       check(
         "wasm-memories crossings: over two memories the page's storage views and the module's statics see each other's writes, and a grown memory 1 answers new views",
-        growing.status === 0 && growing.stdout.trim() === "2,2 3 -4 6 -4 0.5 true true 0.5",
-        shown(growing)
-      )
+        growing.status === 0 &&
+          growing.stdout.trim() === "2,2 3 -4 6 -4 0.5 true true 0.5",
+        shown(growing),
+      );
       check(
         "wasm-memories crossings: over two memories with --memory, memory 1 is fixed and the mirror still carries the storage",
-        pinned.status === 0 && pinned.stdout.trim() === "2,2 3 -4 6 -4 0.5 fixed true true",
-        shown(pinned)
-      )
+        pinned.status === 0 &&
+          pinned.stdout.trim() === "2,2 3 -4 6 -4 0.5 fixed true true",
+        shown(pinned),
+      );
     }
   }
 }
@@ -65730,55 +65886,128 @@ if (dealtHere("wasmHost") && (!only || "wasm-memories".includes(only) || "wasm-h
 // imports, a window over exported storage, two windows over one array, the
 // exchange mark over 100,000 calls, and a panic whose text passes the 4 KiB
 // reserve. Linked over one memory and two, the page sees the same values.
-if (dealtHere("wasmHost") && (!only || "wasm-memories".includes(only) || "wasm-host".includes(only))) {
-  const why = wasmHostTools()
+if (
+  dealtHere("wasmHost") &&
+  (!only || "wasm-memories".includes(only) || "wasm-host".includes(only))
+) {
+  const why = wasmHostTools();
   if (why !== null) {
-    skip(`wasm-memories hosted: ${why}`)
+    skip(`wasm-memories hosted: ${why}`);
   } else {
-    const dir = path.join(buildDir, "wasm-hosted")
-    fs.rmSync(dir, { recursive: true, force: true })
-    fs.mkdirSync(dir, { recursive: true })
-    const at = (name) => path.join(dir, name)
+    const dir = path.join(buildDir, "wasm-hosted");
+    fs.rmSync(dir, { recursive: true, force: true });
+    // The flag is read when the program compiles: each memory count compiles
+    // into its own directory, with NISH_WASM_MEMORIES set for the link too.
+    const sideEnv = (m) => {
+      const env = { ...process.env };
+      delete env.NISH_WASM_MEMORIES;
+      return m === "2" ? { ...env, NISH_WASM_MEMORIES: "2" } : env;
+    };
+    const at = (m, name) => path.join(dir, m, name);
+    const source = path.join(
+      root,
+      "tests",
+      "host-import",
+      "wasm-memories",
+      "hosted",
+    );
+    const runtimeWasm = path.join(root, "runtime", "runtime-wasm.c");
     // Under tests/host-import, which knip leaves alone: drive.mjs imports host.ts.
-    for (const name of fs.readdirSync(path.join(root, "tests", "host-import", "wasm-memories", "hosted"))) {
-      fs.copyFileSync(path.join(root, "tests", "host-import", "wasm-memories", "hosted", name), at(name))
-    }
-    const compiled = spawnNish(
-      [at("main.ts"), "--target", "wasm32", "--host", at("host.ts"), "--emit-dts", at("main.d.ts"), "-o", at("out") + "/"],
-      { cwd: root, encoding: "utf8", timeout: 120000 }
-    )
-    check("wasm-memories hosted: a program with host imports compiles for wasm32 with --host", compiled.status === 0, shown(compiled))
-    if (compiled.status === 0) {
-      const lls = fs.readdirSync(at("out")).filter((name) => name.endsWith(".ll")).map((name) => at(`out/${name}`))
-      const ir = lls.map((ll) => fs.readFileSync(ll, "utf8")).join("\n")
+    const compiled = ["1", "2"].map((m) => {
+      fs.mkdirSync(at(m, "out"), { recursive: true });
+      for (const name of fs.readdirSync(source)) {
+        fs.copyFileSync(path.join(source, name), at(m, name));
+      }
+      return spawnNish(
+        [
+          at(m, "main.ts"),
+          "--target",
+          "wasm32",
+          "--host",
+          at(m, "host.ts"),
+          "--emit-dts",
+          at(m, "main.d.ts"),
+          "-o",
+          at(m, "out") + "/",
+        ],
+        { cwd: root, encoding: "utf8", timeout: 120000, env: sideEnv(m) },
+      );
+    });
+    check(
+      "wasm-memories hosted: a program with host imports compiles for wasm32 with --host with the flag and without it",
+      compiled.every((r) => r.status === 0),
+      `${shown(compiled[0])}\n${shown(compiled[1])}`,
+    );
+    if (compiled.every((r) => r.status === 0)) {
+      const lls = (m) =>
+        fs
+          .readdirSync(at(m, "out"))
+          .filter((name) => name.endsWith(".ll"))
+          .map((name) => at(m, `out/${name}`));
+      const ir = (m) =>
+        lls(m)
+          .map((ll) => fs.readFileSync(ll, "utf8"))
+          .join("\n");
+      const crossIr = ir("2");
+      const plainIr = ir("1");
       check(
-        "wasm-memories hosted: each host import has a crossing wrapper the link sends its calls through",
+        "wasm-memories hosted: each host import has a crossing wrapper the link sends its calls through, and only under the flag",
         ["say", "quiet", "measure", "doubleI32", "sumF64", "addInto"].every(
-          (name) => ir.includes(`; nish.cross ${name}\n`) && ir.includes(`@__wrap_${name}(`)
-        ),
-        ir.split("\n").filter((line) => line.startsWith("; nish.")).join("\n")
-      )
-      const sides = ["1", "2"].map((m) => {
-        const linked = spawnSync(
+          (name) =>
+            crossIr.includes(`; nish.cross ${name}\n`) &&
+            crossIr.includes(`@__wrap_${name}(`) &&
+            !plainIr.includes(`@__wrap_${name}(`),
+        ) && !/^; nish\.(cross|mirror) /m.test(plainIr),
+        crossIr
+          .split("\n")
+          .filter((line) => line.startsWith("; nish."))
+          .join("\n"),
+      );
+      const link = (m, out, flags) =>
+        spawnSync(
           "bash",
-          ["scripts/build.sh", ...lls, path.join(root, "runtime", "runtime-wasm.c"), "-o", at(`main.${m}.wasm`), "--profile", "wasm-host"],
-          { cwd: root, encoding: "utf8", timeout: 300000, env: { ...process.env, NISH_WASM_MEMORIES: m } }
-        )
-        if (linked.status !== 0) {
-          return linked
-        }
-        return spawnSync(
+          [
+            "scripts/build.sh",
+            ...lls(m),
+            runtimeWasm,
+            "-o",
+            at(m, out),
+            "--profile",
+            "wasm-host",
+            ...flags,
+          ],
+          {
+            cwd: root,
+            encoding: "utf8",
+            timeout: 300000,
+            env: sideEnv(m),
+          },
+        );
+      const drive = (m, wasm, mode) =>
+        spawnSync(
           process.execPath,
-          ["--import", TS_TRANSFORM, "--no-warnings", at("drive.mjs"), at("main.mjs"), at(`main.${m}.wasm`)],
-          { cwd: dir, encoding: "utf8", timeout: 120000 }
-        )
-      })
-      const lines = sides.map((r) => r.stdout.split("\n"))
-      const shownBoth = `${shown(sides[0])}\n${shown(sides[1])}`
+          [
+            "--import",
+            TS_TRANSFORM,
+            "--no-warnings",
+            at(m, "drive.mjs"),
+            at(m, "main.mjs"),
+            at(m, wasm),
+            ...mode,
+          ],
+          { cwd: path.join(dir, m), encoding: "utf8", timeout: 120000 },
+        );
+      const sides = ["1", "2"].map((m) => {
+        const linked = link(m, "main.wasm", []);
+        return linked.status === 0 ? drive(m, "main.wasm", []) : linked;
+      });
+      const lines = sides.map((r) => r.stdout.split("\n"));
+      const shownBoth = `${shown(sides[0])}\n${shown(sides[1])}`;
       check(
         "wasm-memories hosted: an array argument, strings, windows, a storage window and two windows over one array reach the page alike over one memory and two",
         sides.every((r) => r.status === 0) &&
-          lines[0].slice(0, 10).join("\n") === lines[1].slice(0, 10).join("\n") &&
+          lines[0].slice(0, 10).join("\n") ===
+            lines[1].slice(0, 10).join("\n") &&
           [
             "sum 46 0",
             'say "n=7 é"',
@@ -65789,46 +66018,39 @@ if (dealtHere("wasmHost") && (!only || "wasm-memories".includes(only) || "wasm-h
             "overlap 12595 mean 3.75",
             "chatter 400000",
           ].every((line, i) => lines[1][i] === line),
-        shownBoth
-      )
+        shownBoth,
+      );
       check(
         "wasm-memories hosted: 100,000 host-import calls leave memory 1's exchange mark where it was",
         lines[1][8] === "exchange stable true",
-        shownBoth
-      )
+        shownBoth,
+      );
       check(
         "wasm-memories hosted: a panic's text crosses whole over one memory, and over two is cut at a character boundary to memory 1's 4 KiB reserve",
         lines[0][9] === "panic true" &&
           lines[0][10] === "text false 3001 true" &&
           lines[1][9] === "panic true" &&
           lines[1][10] === "text true 2048 true",
-        shownBoth
-      )
+        shownBoth,
+      );
       check(
         "wasm-memories hosted: a call after the panic is refused with the panic's text over one memory and two",
-        lines[0][11] === "after dead true" && lines[1][11] === "after dead true",
-        shownBoth
-      )
-      // Under --memory 4 memory 1 is fixed at the mirror plus its 1 MiB
-      // exchange: a 1.6 MB array fits memory 0 and not the exchange area.
-      const fixed = spawnSync(
-        "bash",
-        ["scripts/build.sh", ...lls, path.join(root, "runtime", "runtime-wasm.c"), "-o", at("fixed.wasm"), "--profile", "wasm-host", "--memory", "4"],
-        { cwd: root, encoding: "utf8", timeout: 300000, env: { ...process.env, NISH_WASM_MEMORIES: "2" } }
-      )
+        lines[0][11] === "after dead true" &&
+          lines[1][11] === "after dead true",
+        shownBoth,
+      );
+      // Under --memory 4 memory 1 is fixed: the exchange area ends at its 4 KiB
+      // panic reserve, so an array that fills the area to the byte crosses and
+      // one element more panics "exchange area full", its text still crossing.
+      const fixed = link("2", "fixed.wasm", ["--memory", "4"]);
       const full =
-        fixed.status === 0
-          ? spawnSync(
-              process.execPath,
-              ["--import", TS_TRANSFORM, "--no-warnings", at("drive.mjs"), at("main.mjs"), at("fixed.wasm"), "full"],
-              { cwd: dir, encoding: "utf8", timeout: 120000 }
-            )
-          : fixed
+        fixed.status === 0 ? drive("2", "fixed.wasm", ["full"]) : fixed;
       check(
-        "wasm-memories hosted: under --memory, an array larger than the fixed exchange area panics \"exchange area full\"",
-        full.status === 0 && full.stdout === "small 1000\nfull exchange area full\n",
-        shown(full)
-      )
+        'wasm-memories hosted: under --memory, an array that fills the exchange area to its panic reserve crosses, and one element more panics "exchange area full"',
+        full.status === 0 &&
+          full.stdout === "small 1000\nedge true\nfull exchange area full\n",
+        shown(full),
+      );
     }
   }
 }
