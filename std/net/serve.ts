@@ -639,34 +639,63 @@ const serveFields = (st: ServeState, server: string): boolean => {
 }
 
 /**
- * The last freed slot, making one when every slot is busy and `inFlight`
- * allows; -1 when none. A slot made here starts on `rec`, the record its
- * first request is read from, which the caller sets again for each one.
- */
-/**
  * Answers every task that has finished since the last call and frees its
  * slot; a task appends its slot as it answers and none runs while the loop
  * does, so the list is read whole and emptied. Answers whether any was.
  */
 const serveFinished = (c: ServeConns, st: ServeState, stats: ServeStats): boolean => {
   const n: i32 = st.finishedCount
-  for (let i: i32 = 0; i < st.finishedCount && i < toI32(st.finished.length); i++) {
-    const k: i32 = st.finished[i]
+  // Every per-slot array grows together in `serveFreeSlot`, so a finished
+  // slot is inside each; the reads take them as locals to see it.
+  const finished: i32[] = st.finished
+  const reqs: HttpRequest[] = st.reqs
+  const slots: i32[] = st.slots
+  const gens: i32[] = st.gens
+  const spareHeads: u8[][] = st.spareHeads
+  const spareSpans: i32[][] = st.spareSpans
+  const busy: boolean[] = st.busy
+  const done: boolean[] = st.done
+  const cancelled: boolean[] = st.cancelled
+  const tasks: i64[] = st.tasks
+  const free: i32[] = st.free
+  for (let i: i32 = 0; i < st.finishedCount && i < toI32(finished.length); i++) {
+    const k: i32 = finished[i]
+    if (
+      k < 0 ||
+      k >= toI32(reqs.length) ||
+      k >= toI32(slots.length) ||
+      k >= toI32(gens.length)
+    ) {
+      // No slot `serveFreeSlot` made: there is no connection to answer.
+      serveCountFailed(stats)
+      continue
+    }
     // The record goes back first: the send can close the connection, which
     // gives its parser's head to the pool only once it is no longer lent.
-    const r: HttpRequest = st.reqs[k]
-    if (c.giveBack(r, st.slots[k], st.gens[k])) {
-      st.spareHeads[k] = r.head
-      st.spareSpans[k] = r.spans
+    const r: HttpRequest = reqs[k]
+    // A length read before a call is not known after it, so each write
+    // after `giveBack` and `serveAnswer` tests `k` again.
+    if (c.giveBack(r, slots[k], gens[k]) && k < toI32(spareHeads.length) && k < toI32(spareSpans.length)) {
+      spareHeads[k] = r.head
+      spareSpans[k] = r.spans
     }
     serveAnswer(c, st, k, stats)
-    st.busy[k] = false
-    st.done[k] = false
-    st.cancelled[k] = false
-    st.tasks[k] = 0
-    st.free[st.freeCount] = k
-    st.freeCount += 1
-    stats.answered += 1
+    if (k < toI32(busy.length) && k < toI32(done.length) && k < toI32(cancelled.length) && k < toI32(tasks.length)) {
+      busy[k] = false
+      done[k] = false
+      cancelled[k] = false
+      tasks[k] = 0
+    }
+    // A slot is freed once per task, so `free` has room for every slot.
+    const top: i32 = st.freeCount
+    if (top >= 0 && top < toI32(free.length)) {
+      free[top] = k
+      st.freeCount = top + 1
+    }
+    const answered: i32 = stats.answered
+    if (answered < 2147483647) {
+      stats.answered = answered + 1
+    }
   }
   st.finishedCount = 0
   return n > 0
@@ -675,6 +704,11 @@ const serveFinished = (c: ServeConns, st: ServeState, stats: ServeStats): boolea
 /** Connections whose answered bursts the loop holds before it sends them together. */
 const SERVE_SEND_BATCH: i32 = 32
 
+/**
+ * The last freed slot, making one when every slot is busy and `inFlight`
+ * allows; -1 when none. A slot made here starts on `rec`, the record its
+ * first request is read from, which the caller sets again for each one.
+ */
 const serveFreeSlot = (st: ServeState, limits: ServeLimits, rec: HttpRequest): i32 => {
   const free: i32[] = st.free
   const top: i32 = st.freeCount
