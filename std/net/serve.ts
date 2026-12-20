@@ -660,12 +660,7 @@ const serveFinished = (c: ServeConns, st: ServeState, stats: ServeStats): boolea
   const free: i32[] = st.free
   for (let i: i32 = 0; i < st.finishedCount && i < toI32(finished.length); i++) {
     const k: i32 = finished[i]
-    if (
-      k < 0 ||
-      k >= toI32(reqs.length) ||
-      k >= toI32(slots.length) ||
-      k >= toI32(gens.length)
-    ) {
+    if (k < 0 || k >= toI32(reqs.length) || k >= toI32(slots.length) || k >= toI32(gens.length)) {
       // No slot `serveFreeSlot` made: there is no connection to answer.
       serveCountFailed(stats)
       continue
@@ -680,7 +675,12 @@ const serveFinished = (c: ServeConns, st: ServeState, stats: ServeStats): boolea
       spareSpans[k] = r.spans
     }
     serveAnswer(c, st, k, stats)
-    if (k < toI32(busy.length) && k < toI32(done.length) && k < toI32(cancelled.length) && k < toI32(tasks.length)) {
+    if (
+      k < toI32(busy.length) &&
+      k < toI32(done.length) &&
+      k < toI32(cancelled.length) &&
+      k < toI32(tasks.length)
+    ) {
       busy[k] = false
       done[k] = false
       cancelled[k] = false
