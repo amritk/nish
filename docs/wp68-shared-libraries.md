@@ -10,7 +10,7 @@ the owner (§9).
 Every claim about today's code is anchored at commit `0eefa5e9`, on `main`.
 `main` has moved since. At `ce9bfd3a` the survey finds 87 sites and 1,193
 lines: `1d6311f8` (`nish c-import`) added a sixteenth hex decoder,
-`src/tools/c-import/json.ts` `jsonHexValue` (12 lines, -1 for a byte that is not a
+`src/tools/c-import/cjson.ts` `jsonHexValue` (12 lines, -1 for a byte that is not a
 digit), which S2 owns with the other fifteen. Every other cluster has the
 same counts, but some sites have moved lines (in `std/net/postgres.ts`, for
 one), so rerun the survey for today's.
@@ -180,7 +180,7 @@ The sites, at `0eefa5e9`:
   - std/net/router.ts:1585 (`routerHex`), std/net/tls/codec.ts:1258, std/net/url.ts:127
   - std/regex.ts:378, std/term-pixels.ts:143, std/yaml-json.ts:1190
   - std/yaml.ts:1136, src/checker/constants.ts:168 (inline), src/emit-ts/strings.ts:152
-  - added after `0eefa5e9`: src/tools/c-import/json.ts:33 (`jsonHexValue`, at `ce9bfd3a`)
+  - added after `0eefa5e9`: src/tools/c-import/cjson.ts:33 (`jsonHexValue`, at `ce9bfd3a`)
 - **be-load**:
   - std/compress/zlib.ts:183, std/crypto/aes.ts:567, std/crypto/bcrypt.ts:310
   - std/crypto/chacha20poly1305.ts:398, std/crypto/p256.ts:4407, std/crypto/sha1.ts:51

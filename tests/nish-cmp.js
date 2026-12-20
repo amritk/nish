@@ -19209,14 +19209,14 @@ const DECLARED = [
     changelog: FFI_ZEROEXT,
     why: "a call to a narrow host import now carries the `zeroext` its declaration already did, on the `i8` argument and result (#1755)",
   },
-  // src/tools/c-import/json.ts reads clang's JSON AST and the overrides file with
+  // src/tools/c-import/cjson.ts reads clang's JSON AST and the overrides file with
   // counted loops that add a loop-invariant value to the counter.
   ...loopGuard(
-    "src/tools/c-import/json.ts, which nish c-import reads clang's JSON AST through, adds a loop-invariant value to a counted loop's counter, so its module gains that loop's pre-loop overflow test, its unchecked and checked additions, and renumbered values",
+    "src/tools/c-import/cjson.ts, which nish c-import reads clang's JSON AST through, adds a loop-invariant value to a counted loop's counter, so its module gains that loop's pre-loop overflow test, its unchecked and checked additions, and renumbered values",
     {
-      "src/tools/c-import/json.ts": ["json.ll"],
-      "src/tools/c-import/c-import.ts": ["json.ll"],
-      "src/compile.ts": ["tools_c-import_json.ll"],
+      "src/tools/c-import/cjson.ts": ["cjson.ll"],
+      "src/tools/c-import/c-import.ts": ["cjson.ll"],
+      "src/compile.ts": ["cjson.ll"],
     }
   ),
   // QuicAckRanges counts ECT(0), ECT(1) and CE and QuicConnection and Http3Server

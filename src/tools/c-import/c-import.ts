@@ -27,7 +27,7 @@ import { StringMap, StringSet } from "../../support/map"
 import { basename, dirname } from "../../support/paths"
 import { StringBuilder, hexOfI64, splitByte } from "../../support/strings"
 import { resolveTarget } from "../../codegen/target"
-import { CJ_ARRAY, CJ_BOOLEAN, CJ_NUMBER, CJ_OBJECT, CJ_STRING, CJson } from "./json"
+import { CJ_ARRAY, CJ_BOOLEAN, CJ_NUMBER, CJ_OBJECT, CJ_STRING, CJson } from "./cjson"
 import { C_IMPORT_MARKER, DATA_MODEL_LINE, dataModelOf } from "./model"
 
 /** How many macros one probe run evaluates. */
