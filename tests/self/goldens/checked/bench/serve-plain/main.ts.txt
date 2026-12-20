@@ -439,26 +439,26 @@ function serveFinished(c: ServeConns, st: ServeState, stats: ServeStats): boolea
   pointer st: size=240 writesThrough=true captured=false passedTo=nish.serveAnswer#1
   pointer stats: size=48 writesThrough=true captured=false passedTo=nish.serveCountFailed#0 nish.serveAnswer#3
   stackSites=0 stackLocals=0
-  local -32:9 n: i32 (const)
-  local -29:9 finished: i32[] (const)
-  local -28:9 reqs: HttpRequest[] (const)
-  local -27:9 slots: i32[] (const)
-  local -26:9 gens: i32[] (const)
-  local -25:9 spareHeads: u8[][] (const)
-  local -24:9 spareSpans: i32[][] (const)
-  local -23:9 busy: boolean[] (const)
-  local -22:9 done: boolean[] (const)
-  local -21:9 cancelled: boolean[] (const)
-  local -20:9 tasks: i64[] (const)
-  local -19:9 free: i32[] (const)
-  local -18:12 i: i32 (let)
-  local -17:11 k: i32 (const)
+  local -27:9 n: i32 (const)
+  local -24:9 finished: i32[] (const)
+  local -23:9 reqs: HttpRequest[] (const)
+  local -22:9 slots: i32[] (const)
+  local -21:9 gens: i32[] (const)
+  local -20:9 spareHeads: u8[][] (const)
+  local -19:9 spareSpans: i32[][] (const)
+  local -18:9 busy: boolean[] (const)
+  local -17:9 done: boolean[] (const)
+  local -16:9 cancelled: boolean[] (const)
+  local -15:9 tasks: i64[] (const)
+  local -14:9 free: i32[] (const)
+  local -13:12 i: i32 (let)
+  local -12:11 k: i32 (const)
   callee -9:7 serveCountFailed -> @nish.serveCountFailed
   local -4:11 r: HttpRequest (const)
   callee -1:9 ServeConns.giveBack -> @nish.ServeConns.giveBack
   callee +3:5 serveAnswer -> @nish.serveAnswer
-  local +11:11 top: i32 (const)
-  local +16:11 answered: i32 (const)
+  local +16:11 top: i32 (const)
+  local +21:11 answered: i32 (const)
 function serveFreeSlot(st: ServeState, limits: ServeLimits, rec: HttpRequest): i32 -> @nish.serveFreeSlot
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
