@@ -60,7 +60,8 @@ change to the compiler is a change to `src/`.
 ## Where the code is
 
 ```
-src/               the compiler, in Nish — see .claude/selfhost.md, "The modules"
+src/               the compiler, in Nish — map: src/README.md; detail:
+                    .claude/selfhost.md, "The modules"
   compile.ts        CLI: flags, output planning, exit codes, `nish run`
   driver/           compilation.ts (one program: load, check, emit, sidecars),
                     options, cli-style.ts (`--help`; colour: std/cli.ts),

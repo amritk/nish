@@ -171,7 +171,9 @@ for every program. What the rest forces:
 
 `src/` is grouped by domain: one folder per pipeline phase, and one folder
 under `features/` per language feature that reaches across phases. The entry
-point `compile.ts` stays at the top, because a checkout is recognised by it.
+point `compile.ts` stays at the top: every build of the compiler names it. The
+map a reader of `src/` starts from is [`src/README.md`](../src/README.md): the
+pipeline, one line per folder and where new code goes. This table is the detail.
 
 | `src/` | holds |
 | --- | --- |
