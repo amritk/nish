@@ -1554,9 +1554,42 @@ case "$profile" in
         done
       fi
       if [ "$wasm_memories" = 2 ]; then
-        for name in nish_memory_bytes nish_page_copy_in nish_page_copy_out nish_page_fill nish_page_grow; do
+        for name in nish_memory_bytes nish_page_copy_in nish_page_copy_out nish_page_fill nish_page_grow \
+                    nish_exchange nish_exchange_reset nish_exchange_high nish_alloc_array_from \
+                    nish_export_out nish_string_out nish_mirror_in nish_mirror_out; do
           exports+=("-Wl,--export=$name")
         done
+        # The storage mirror (WP59 S2, docs/wp59-wasm-arena-memory.md §5.3):
+        # each block the compiler marks `; nish.mirror <symbol> <bytes>` is
+        # copied to the same offset of memory 1 at a crossing's edge, and the
+        # runtime walks this table of them. It always has a last, empty row,
+        # so a program with no storage compiles an array of one.
+        make_work
+        mirror_c="$work/mirror.c"
+        mirror_rows=""
+        mirror_count=0
+        {
+          printf 'struct nish_mirror_region { unsigned char *at; unsigned int bytes; };\n'
+          for i in "${host_inputs[@]}"; do
+            case "$i" in
+              *.ll)
+                while read -r symbol bytes; do
+                  case "$symbol" in *[!A-Za-z0-9_.]*|'') echo "error: storage symbol '$symbol' cannot be mirrored" >&2; exit 2 ;; esac
+                  case "$bytes" in *[!0-9]*|'') echo "error: storage '$symbol' has no size to mirror" >&2; exit 2 ;; esac
+                  if [ "${#bytes}" -gt 10 ] || [ "$bytes" -gt 4294967295 ]; then
+                    echo "error: storage '$symbol' is larger than memory 1 can mirror" >&2
+                    exit 2
+                  fi
+                  printf 'extern unsigned char nish_m%d[] __asm__("%s");\n' "$mirror_count" "$symbol"
+                  mirror_rows="$mirror_rows{nish_m$mirror_count, ${bytes}u}, "
+                  mirror_count=$((mirror_count + 1))
+                done < <(sed -nE 's/^; nish\.mirror ([^ ]+) ([0-9]+)$/\1 \2/p' "$i") ;;
+            esac
+          done
+          printf 'const struct nish_mirror_region nish_mirror_regions[] = { %s{0, 0u} };\n' "$mirror_rows"
+          printf 'const unsigned int nish_mirror_count = %du;\n' "$mirror_count"
+        } > "$mirror_c"
+        host_inputs+=("$mirror_c")
       fi
       # A worker of the page's pool (runtime/page-gfx.mjs) sets its own
       # stack and thread-local block, both from `nish_thread_block`, then runs
