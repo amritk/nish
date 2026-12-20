@@ -30,3 +30,16 @@ export const repeat = (n: i32, v: f64): Float64Array => {
   }
   return out
 }
+
+/** The sum of `n` passes that each fill a fresh 64 KiB array, released when its pass ends. */
+export const churn = (n: i32): f64 => {
+  let total: f64 = 0
+  for (let i = 0; i < n; i++) {
+    const a = new Float64Array(8192)
+    a.fill(1.5)
+    if (a.length > 0) {
+      total += a[a.length - 1]
+    }
+  }
+  return total
+}

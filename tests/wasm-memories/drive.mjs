@@ -108,6 +108,30 @@ const forged = crossing
         raw.nish_arena_release(mark);
         return thrown(() => raw.nish_page_copy_out(0, p, 8));
       }),
+      // A loop pass's arena bytes, rewound when the pass ends, stay below the
+      // arena's highest top too: churn's 64 KiB passes reach past anything
+      // an earlier call left, and the call itself ends where it began.
+      passRewound: kase(() => {
+        const mark = raw.nish_arena_mark();
+        raw.churn(2);
+        raw.nish_exchange_reset();
+        raw.nish_arena_release(mark);
+        return thrown(() => raw.nish_page_copy_out(0, Number(mark) + 65000, 8));
+      }),
+      // A lend record goes with the arena block it names: once the top is
+      // lowered past the block, the page cannot take it out.
+      lentReleased: kase(() => {
+        const mark = raw.nish_arena_mark();
+        const p = raw.repeat(2, 1.5);
+        raw.nish_arena_release(mark);
+        return thrown(() => raw.nish_export_out(p, 8n));
+      }),
+      // A mark the page hands back is an address of the arena's live span.
+      markFar: kase(() => thrown(() => raw.nish_arena_release(1n << 40n))),
+      markAbove: kase(() =>
+        thrown(() => raw.nish_arena_release(raw.nish_arena_mark() + 8n)),
+      ),
+      markBelow: kase(() => thrown(() => raw.nish_arena_release(8n))),
       // An array the page lent goes back out once, at its own element size,
       // and never as a string.
       argAsString: kase(() => thrown(() => raw.nish_string_out(lend(8n, 2n)))),
@@ -141,7 +165,8 @@ const forged = crossing
       }),
       // A window is checked before it is lent: below the exchange area, past
       // its mark, of no element size or a wider one, or of a length whose
-      // byte count wraps.
+      // byte count wraps (every such length is also past nish_alloc_array's
+      // 2^31 cap, which would refuse it on its own).
       belowBase: kase(() => thrown(() => raw.nish_alloc_array_from(0, 8n, 1n))),
       pastMark: kase(() =>
         thrown(() => raw.nish_alloc_array_from(raw.nish_exchange(8n), 8n, 2n)),

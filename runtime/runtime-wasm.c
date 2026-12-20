@@ -62,11 +62,18 @@ NISH_TLS struct nish_arena nish_arena;
 /* The arena's highest top since the module started (finding 2 of S2's
    review): a release moves the top down and leaves the released bytes as
    they were, so the page's copies (`nish_page_span`) start above this, not
-   above the current top. Every site that lowers `off` keeps it first. */
+   above the current top. Every runtime site that lowers `off` does so through
+   NISH_ARENA_LOWER, which keeps the peak first and drops each lend record
+   (below) that names a block above the new top (finding A of S2's second
+   review); the compiler's loop-pass rewind calls nish_arena_release under
+   this flag rather than storing `off` itself (src/emit.ts `releasePass`). */
 static uint64_t nish_arena_peak;
 #define NISH_ARENA_KEEP_PEAK() (nish_arena_peak = nish_arena.off > nish_arena_peak ? nish_arena.off : nish_arena_peak)
+static void nish_lent_drop(uint64_t to);
+__attribute__((noreturn)) static void nish_refuse(void);
+#define NISH_ARENA_LOWER(to) (NISH_ARENA_KEEP_PEAK(), nish_lent_drop(to), nish_arena.off = (to))
 #else
-#define NISH_ARENA_KEEP_PEAK() ((void)0)
+#define NISH_ARENA_LOWER(to) (nish_arena.off = (to))
 #endif
 
 _Static_assert(sizeof(struct nish_arena) == 32, "arena layout is ABI: runtime.ts, nish.h");
@@ -435,20 +442,27 @@ void *nish_alloc_struct(uint64_t size) {
    compiled into no other module. */
 #ifndef NISH_WASM_ROOTS
 void nish_reset_arena(void) {
-  NISH_ARENA_KEEP_PEAK();
-  nish_arena.off = 0;
+  NISH_ARENA_LOWER(0);
 }
 void nish_free_arena(void) { /* memory cannot be returned */
-  NISH_ARENA_KEEP_PEAK();
-  nish_arena.off = 0;
+  NISH_ARENA_LOWER(0);
 }
 #endif
 uint64_t nish_arena_used(void) { return nish_arena.off; }
 uint64_t nish_arena_mark(void) { return nish_arena.buf ? (uint64_t)(uintptr_t)(nish_arena.buf + nish_arena.off) : 0; }
-void nish_arena_release(uint64_t mark) {
-  NISH_ARENA_KEEP_PEAK();
-  nish_arena.off = mark ? mark - (uintptr_t)nish_arena.buf : 0;
+/* A mark's offset in the arena. Under NISH_WASM_MEMORIES=2 the page hands
+   marks back (the loader's release and root keep), so a mark that is not an
+   address in [buf, buf + off] is refused rather than lowering or raising the
+   top to it (finding B of S2's second review). */
+static uint64_t nish_mark_at(uint64_t mark) {
+  if (!mark) return 0;
+#if defined(NISH_WASM_MEMORIES) && NISH_WASM_MEMORIES == 2
+  if (!nish_arena.buf || mark < (uintptr_t)nish_arena.buf || mark - (uintptr_t)nish_arena.buf > nish_arena.off)
+    nish_refuse();
+#endif
+  return mark - (uintptr_t)nish_arena.buf;
 }
+void nish_arena_release(uint64_t mark) { NISH_ARENA_LOWER(nish_mark_at(mark)); }
 /* The call-site reclaim's keep (wp6-memory.md §2a). The native runtime moves
    `p` down onto the mark; here it always refuses, the answer runtime.c gives
    whenever it is uncertain: `p` stays where it is and nothing is released, so
@@ -871,8 +885,7 @@ static void nish_root_compact(void) {
     if (e[2] != e[0]) __builtin_memmove((char *)(uintptr_t)e[2], (char *)(uintptr_t)e[0], (uintptr_t)(e[1] - e[0]));
   }
   nish_root_live = (uint64_t)(to - (uint32_t)nish_tr.lo);
-  NISH_ARENA_KEEP_PEAK();
-  nish_arena.off = (uint64_t)((uintptr_t)to - (uintptr_t)nish_arena.buf);
+  NISH_ARENA_LOWER((uint64_t)((uintptr_t)to - (uintptr_t)nish_arena.buf));
 }
 
 /* Root storage's nish_reset_arena and nish_free_arena (WP55 §4.2): a root
@@ -882,8 +895,7 @@ void nish_runtime_root_reset(const nish_root *const *roots, int32_t count) {
   nish_roots = roots;
   nish_root_count = count;
   nish_roots_clear();
-  NISH_ARENA_KEEP_PEAK();
-  nish_arena.off = 0;
+  NISH_ARENA_LOWER(0);
 }
 
 /* After an export call that began at `mark`: keep what `roots` reach. */
@@ -891,7 +903,7 @@ void nish_runtime_root_keep(uint64_t mark, const nish_root *const *roots, int32_
   nish_roots = roots;
   nish_root_count = count;
   if (!nish_arena.buf) return;
-  uint64_t at = mark ? mark - (uintptr_t)nish_arena.buf : 0;
+  uint64_t at = nish_mark_at(mark);
   if (at < nish_root_floor) nish_root_floor = at;
   if (nish_arena.off - nish_root_floor <= 2 * nish_root_live + NISH_PAGE) return;
   nish_root_compact();
@@ -1089,6 +1101,15 @@ static uint64_t nish_lent_elem;
 static const void *nish_lent_arg[NISH_LENT_ARGS];
 static uint64_t nish_lent_arg_elem[NISH_LENT_ARGS];
 static uint32_t nish_lent_args;
+/* Drops each lend record naming a block at or above arena offset `to`: once
+   the top is lowered there, the block may be reused, and a record left
+   naming it would let the page copy out whatever is written there next. */
+static void nish_lent_drop(uint64_t to) {
+  const char *top = nish_arena.buf + to;
+  if ((const char *)nish_lent_result >= top) nish_lent_result = 0;
+  for (uint32_t i = 0; i < nish_lent_args; i++)
+    if ((const char *)nish_lent_arg[i] >= top) nish_lent_arg[i] = 0;
+}
 /** A block of `bytes` in the exchange area: its memory-1 address, 8-aligned. */
 uint32_t nish_exchange(uint64_t bytes) {
   static const char full[] = "exchange area full";
@@ -1132,8 +1153,8 @@ __attribute__((noreturn)) static void nish_refuse(void) {
 /** A fresh arena array of `n` elements of `elem` bytes, copied from the exchange block at `at`. */
 nish_array *nish_alloc_array_from(uint32_t at, uint64_t elem, uint64_t n) {
   uint32_t base = nish_x_base();
-  if (elem == 0 || elem > 16 || n > NISH_ARRAY_MAX || at < base || at > nish_x_off || n * elem > nish_x_off - at)
-    nish_refuse();
+  /* A division, not `n * elem`, which a length near 2^61 wraps into a fit. */
+  if (elem == 0 || elem > 16 || at < base || at > nish_x_off || n > (nish_x_off - at) / elem) nish_refuse();
   if (nish_lent_args == NISH_LENT_ARGS) nish_refuse();
   nish_array *a = nish_alloc_array(elem, n);
   nish_mem_in(a->data, at, (uint32_t)(n * elem));

@@ -703,7 +703,10 @@ What S2 built differs from the plan above in these places:
   `; nish.mirror` lines, the `nish_lend_result` call before an export
   returns, and the loader's exchange-area paths. Without it the `.ll` and the
   loader are the ones `main` writes, so a one-memory build carries no
-  crossing code; the link needs the same setting as the compile. So no
+  crossing code. Under the flag the `.ll` carries `; nish.memories 2`, and
+  `scripts/build.sh` refuses to link it without the flag; a module compiled
+  without the flag and linked with it gets a warning, not a refusal, since
+  its one-memory loader still reaches only memory 1. So no
   `nish-cmp` program's IR moves and S2 adds no `DECLARED` entry:
   `node tests/nish-cmp.js --no-sidecars` agrees on the five programs with a
   host import or an exported storage that an earlier, ungated draft moved.
@@ -718,13 +721,19 @@ What S2 built differs from the plan above in these places:
   not the program's". `nish_exchange_reset` clears the record when the call
   ends. `nish_alloc_array_from` refuses a block below the exchange area or
   past its mark, an element size of 0 or over 16, and a length whose bytes
-  overflow or pass the mark.
+  pass the mark (a division, so a length near 2^61 cannot wrap into a fit;
+  every such length is also past `nish_alloc_array`'s 2^31 cap). Every site
+  that lowers the arena's top drops the records naming blocks above the new
+  top, so a record never outlives its block, and `nish_arena_release` and
+  `nish_runtime_root_keep` refuse a mark outside the arena's live span.
 - **The page copies are bounded (WH-12).** `nish_page_copy_in` and
   `nish_page_copy_out` trap on any range of memory 0 below the arena's
   highest top since the module started (below the heap before the arena
-  starts) or past its end. The runtime raises that high-water mark wherever
-  the arena's top drops (`nish_reset_arena`, `nish_free_arena`,
-  `nish_arena_release`, the root compaction and reset), so bytes a call
+  starts) or past its end. Every site that lowers the arena's top raises
+  that high-water mark first: the runtime's five (`nish_reset_arena`,
+  `nish_free_arena`, `nish_arena_release`, the root compaction and reset) go
+  through one macro, and under the flag the compiler's loop-pass rewind calls
+  `nish_arena_release` instead of storing the top inline, so bytes a call
   released and the next call has not zeroed stay out of the page's reach, as
   do static data and every live block.
 - **The mirror costs every crossing.** Every export call copies each

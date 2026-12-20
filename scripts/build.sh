@@ -1377,6 +1377,28 @@ case "$profile" in
       fi
       round_wanted=1
     fi
+    # The compile and the link must agree (WP59 S2): a module compiled under
+    # NISH_WASM_MEMORIES=2 marks its IR `; nish.memories 2` (src/emit.ts), and
+    # its loader and exports copy every value through memory 1. Linked without
+    # the flag, its exports would lend into a memory the page does not read, so
+    # the link refuses. A module compiled without the flag and linked with it
+    # is warned about, not refused: its loader was written for one memory and
+    # reads a returned value's address in memory 1, so the page gets wrong
+    # bytes but still cannot reach memory 0, and a module whose exports return
+    # no array or string links and runs as before.
+    for i in ${inputs[@]+"${inputs[@]}"}; do
+      case "$i" in
+        *.ll)
+          if grep -q '^; nish\.memories 2$' "$i"; then
+            if [ "$wasm_memories" != 2 ]; then
+              echo "error: $i was compiled with NISH_WASM_MEMORIES=2 but is linked without it: compile and link it with the same setting" >&2
+              exit 2
+            fi
+          elif [ "$wasm_memories" = 2 ] && grep -q '^define ' "$i"; then
+            echo "warning: $i was compiled without NISH_WASM_MEMORIES=2 but is linked with it: the values its exports return will not cross to the page" >&2
+          fi ;;
+      esac
+    done
     if [ "$threads" = 1 ] && [ "$profile" = wasm-host ]; then
       if [ "$host_panics" = 0 ]; then
         echo "error: --threads under --profile wasm-host needs a program whose loader guards panics (module storage or a host module): a worker's panic is raised through it" >&2
