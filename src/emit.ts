@@ -1291,9 +1291,11 @@ export class Emitter {
   crossWrapperFor(sig: FunctionSig): string {
     const params = this.hostParams(sig)
     const named: string[] = []
+    const passed: string[] = []
     let i = 0
     while (i < params.length) {
       named.push(`${params[i]} %p${i}`)
+      passed.push(`${params[i]} %p${i}`)
       i = i + 1
     }
     this.declare("declare i32 @nish_import_begin()")
@@ -1303,7 +1305,6 @@ export class Emitter {
     this.declare("declare i32 @nish_import_block(i32)")
     this.declare("declare void @nish_import_end(i32)")
     const body: string[] = ["  %mark = call i32 @nish_import_begin()"]
-    const passed = named.slice()
     const windows: i32[] = []
     let at = 0
     let p = 0

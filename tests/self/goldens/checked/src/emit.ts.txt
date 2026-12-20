@@ -3954,6 +3954,7 @@ struct Emitter (class) size=456 align=8 exported
   method isLibraryCopy -> @Emitter.isLibraryCopy
   method declareAll -> @Emitter.declareAll
   method foreignDeclarationFor -> @Emitter.foreignDeclarationFor
+  method crossWrapperFor -> @Emitter.crossWrapperFor
   method pageDefaultFor -> @Emitter.pageDefaultFor
   method zeroErrno -> @Emitter.zeroErrno
   method saveErrno -> @Emitter.saveErrno
@@ -4443,9 +4444,9 @@ function Emitter.declareAll(this: Emitter, sigs: FunctionSig[], seen: StringSet)
 function Emitter.foreignDeclarationFor(this: Emitter, sig: FunctionSig): string -> @Emitter.foreignDeclarationFor [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via Emitter.llvmAbi
-  calls: Emitter.hostDeclarationFor Emitter.llvmAbi Emitter.pageDefaultFor TypeTable.isFnRef buildsPageModule foreignExtended isForeignBuffer nish_alloc_struct nish_array_grow nish_panic_index nish_str_concat nish_str_eq
-  pointer this: size=456 writesThrough=false captured=false passedTo=Emitter.llvmAbi#0 Emitter.llvmAbi#0 Emitter.pageDefaultFor#0 Emitter.hostDeclarationFor#0
-  pointer sig: size=336 writesThrough=false captured=false passedTo=Emitter.pageDefaultFor#1 Emitter.hostDeclarationFor#1
+  calls: Emitter.crossWrapperFor Emitter.hostDeclarationFor Emitter.llvmAbi Emitter.pageDefaultFor TypeTable.isFnRef buildsPageModule foreignExtended isForeignBuffer nish_alloc_struct nish_array_grow nish_panic_index nish_str_concat nish_str_eq
+  pointer this: size=456 writesThrough=false captured=false passedTo=Emitter.llvmAbi#0 Emitter.llvmAbi#0 Emitter.pageDefaultFor#0 Emitter.hostDeclarationFor#0 Emitter.crossWrapperFor#0 Emitter.hostDeclarationFor#0
+  pointer sig: size=336 writesThrough=false captured=false passedTo=Emitter.pageDefaultFor#1 Emitter.hostDeclarationFor#1 Emitter.crossWrapperFor#1 Emitter.hostDeclarationFor#1
   stackSites=1 stackLocals=1
   local +0:11 params: string[] (const)
   local +1:9 i: i32 (let)
@@ -4461,7 +4462,43 @@ function Emitter.foreignDeclarationFor(this: Emitter, sig: FunctionSig): string 
   local +15:11 origin: SourceFile | null (const)
   callee +20:8 buildsPageModule -> @buildsPageModule
   callee +22:14 Emitter.pageDefaultFor -> @Emitter.pageDefaultFor
-  callee +24:45 Emitter.hostDeclarationFor -> @Emitter.hostDeclarationFor
+  callee +25:17 Emitter.hostDeclarationFor -> @Emitter.hostDeclarationFor
+  callee +25:71 Emitter.crossWrapperFor -> @Emitter.crossWrapperFor
+  callee +27:45 Emitter.hostDeclarationFor -> @Emitter.hostDeclarationFor
+function Emitter.crossWrapperFor(this: Emitter, sig: FunctionSig): string -> @Emitter.crossWrapperFor [exported method]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via Emitter.hostParams
+  calls: Emitter.declare Emitter.hostParams Emitter.llvmAbi TypeTable.byteSize TypeTable.refOf isHostWindow isNarrowAbi nish_alloc_struct nish_array_grow nish_panic_index nish_panic_overflow nish_str_concat nish_str_eq nish_str_from_i32
+  pointer this: size=456 writesThrough=false captured=false passedTo=Emitter.hostParams#0 Emitter.declare#0 Emitter.declare#0 Emitter.declare#0 Emitter.declare#0 Emitter.declare#0 Emitter.declare#0 Emitter.llvmAbi#0
+  pointer sig: size=336 writesThrough=false captured=false passedTo=Emitter.hostParams#1
+  stackSites=4 stackLocals=4
+  local +0:11 params: string[] (const)
+  callee +0:20 Emitter.hostParams -> @Emitter.hostParams
+  local +1:11 named: string[] (const)
+  local +2:11 passed: string[] (const)
+  local +3:9 i: i32 (let)
+  callee +9:5 Emitter.declare -> @Emitter.declare
+  callee +10:5 Emitter.declare -> @Emitter.declare
+  callee +11:5 Emitter.declare -> @Emitter.declare
+  callee +12:5 Emitter.declare -> @Emitter.declare
+  callee +13:5 Emitter.declare -> @Emitter.declare
+  callee +14:5 Emitter.declare -> @Emitter.declare
+  local +15:11 body: string[] (const)
+  local +16:11 windows: i32[] (const)
+  local +17:9 at: i32 (let)
+  local +18:9 p: i32 (let)
+  local +20:13 type: i32 (const)
+  callee +27:13 isHostWindow -> @isHostWindow
+  local +28:17 elem: i32 (const)
+  callee +28:24 TypeTable.byteSize -> @TypeTable.byteSize
+  callee +28:44 TypeTable.refOf -> @TypeTable.refOf
+  local +39:9 k: i32 (let)
+  local +41:13 w: i32 (const)
+  local +48:11 result: string (const)
+  callee +48:20 Emitter.llvmAbi -> @Emitter.llvmAbi
+  local +49:11 extended: string (const)
+  callee +49:22 isNarrowAbi -> @isNarrowAbi
+  local +50:11 call: string (const)
 function Emitter.pageDefaultFor(this: Emitter, sig: FunctionSig): string -> @Emitter.pageDefaultFor [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via Emitter.hostParams

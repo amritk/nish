@@ -33264,6 +33264,27 @@ const DECLARED = [
     changelog: "boolean[] elements as i8 slots",
     why: "a boolean[] element is an i8 slot, not i1: its alloca and bitcast name i8, a store zero-extends the i1, and a load reads the byte with !range [0, 2) and truncates it, so the typed-JSON decoder's boolean[] stores and the values after them renumber",
   })),
+  // WP59 S2: a wasm32 host import gains a weak crossing wrapper a two-memory link routes it through.
+  ...[
+    ["tests/cases/ffi_handle_host.ts", "ffi_handle_host.ll"],
+    ["tests/cases/host_import_string.ts", "host_import_string.ll"],
+  ].map(([program, file]) => ({
+    program,
+    file,
+    changelog: "every crossing goes through the exchange area",
+    why: "each host import gains a `; nish.cross` line, a declare of its __real_ symbol and a weak hidden __wrap_ definition that lends its strings and windows through the nish_import_* helpers, which the module now declares; the call sites are unchanged, and a one-memory link never names the wrapper",
+  })),
+  // WP59 S2: an exported module storage is named for the two-memory mirror.
+  ...[
+    ["docs/cookbook/storage-module.ts", "storage-module.ll"],
+    ["docs/cookbook/storage-window.ts", "storage-window.ll"],
+    ["tests/link/std_host_socket_wasm32/main.ts", "socket.wasm32.ll"],
+  ].map(([program, file]) => ({
+    program,
+    file,
+    changelog: "every crossing goes through the exchange area",
+    why: "each module storage's data global is preceded by a `; nish.mirror <symbol> <bytes>` comment line that build.sh reads to mirror it into memory 1, so the lines after it shift by one; no instruction changes",
+  })),
 ]
 
 /**
