@@ -9,15 +9,15 @@ stages:
     title: WP57 S3b — every %struct. spelled from the struct's symbol
     goal: Every struct IR type spelling and the header's cStructName read the symbol, messages read the source name, and no IR moves.
     verification: node tests/run.js link && npm run check && node tests/self/goldens.js --update && npm run lint
-    status: pending
+    status: done
     issue: 1882
     todos:
       - id: s3b-spellers
         content: Switch the 44 %struct. spellers and llvmType in src/ to read StructInfo.symbol — see WP57 S3b — every %struct. spelled from the struct's symbol
-        status: pending
+        status: done
       - id: s3b-header
         content: Make cStructName in the header emitter read the symbol too — see WP57 S3b — every %struct. spelled from the struct's symbol
-        status: pending
+        status: done
   - id: s3c-member-symbols
     title: WP57 S3c — member and constructor symbols spelled from their owner's symbol
     goal: The three member sites build owner-symbol.name while displays keep the source name, and no IR moves.
@@ -59,7 +59,7 @@ stages:
 # WP57 — module-scoped names
 
 ## Context
-S1 (clashing private functions and generic templates qualified by module path), S2 (exported clashes stay refused, decided) and S3a (`StructInfo.symbol`) have landed; see [the design note](../../docs/wp57-module-scoped-names.md). Left are S3b to S3e. S3a to S3c move no IR; S3d is the stage users see; S3e needs only S3a. Spec: [design note §7b](../../docs/wp57-module-scoped-names.md#7b-stages).
+S1 (clashing private functions and generic templates qualified by module path), S2 (exported clashes stay refused, decided), S3a (`StructInfo.symbol`) and S3b (structs spelled by their symbol) have landed; see [the design note](../../docs/wp57-module-scoped-names.md). Left are S3c to S3e. S3a to S3c move no IR; S3d is the stage users see; S3e needs only S3a. Spec: [design note §7b](../../docs/wp57-module-scoped-names.md#7b-stages).
 
 ## WP57 S3b — every %struct. spelled from the struct's symbol
 Every `%struct.` speller and `llvmType` reads the symbol, and so does the header's `cStructName`; every message and `tsKeyword` read the source name. About 44 spellers. Depends on S3a. Release note in the note: `refactor(codegen): spell a struct's IR type from its symbol`. Goldens move only if a symbol differs from the name; regenerate and read the diff.
