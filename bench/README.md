@@ -1402,7 +1402,7 @@ columns do not compose):
 - **responses counted**: the responses wrk counted in the window;
 - **requests handled**: the window's calls of `urlIsHostPort`, read from the
   callgrind file's call counts. The codec calls it once for each request
-  head it parses, so this counts the requests the server ran, including
+  head with one Host it parses (every wrk request), so this counts the requests the server ran, including
   those wrk had sent and not yet read back when it stopped (up to
   connections × 16 when pipelined). A build without `-g` has no such
   calls, and the script stops;

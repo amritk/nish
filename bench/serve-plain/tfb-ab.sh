@@ -37,7 +37,8 @@
 #   responses counted    the responses wrk counted in the window
 #   requests handled     the window's calls of urlIsHostPort, summed from the
 #                        file's calls= lines: http1EndOfHead calls it once per
-#                        complete request head, so it also counts the requests
+#                        complete request head with one Host (every wrk
+#                        request), so it also counts the requests
 #                        the server handled whose responses wrk had not read
 #                        when it stopped (at most connections x pipeline depth)
 #   Ir a response        the window's total Ir over responses counted
