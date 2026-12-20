@@ -1,0 +1,1 @@
+main.ts:6:3: error: `User.json`'s `coerce` is `true`, and the class gives `unknown`: `coerce: true` makes a decode into the class answer OK, a value it cannot read losslessly taking its field's default and an unknown key skipped, so the option is `true` or `false` and the class gives no `unknown`

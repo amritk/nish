@@ -1534,6 +1534,86 @@ constraints gets no check: the checks live in `nish/json-constraints`, which
 is linked only into a program whose classes give `constraints`, and is never
 imported by hand.
 
+### Taking what can be read: `coerce`
+
+A decode is strict by default: the first value of the wrong type fails it.
+`coerce: true` turns that around. A decode into the class always answers
+`JSON_DECODE_OK` and leaves a correct instance. A value that converts
+without loss is converted, and any other value is skipped and its field
+takes its default:
+
+| The field | What converts |
+| --- | --- |
+| an integer type | a string holding a JSON number, and a number written with a fraction or exponent, when its value is a whole number in the type's range; past 2^53 only digits with no fraction or exponent count |
+| `f64` | a string holding a JSON number |
+| `boolean` | `"true"` and `"false"`, and a number whose value is 0 or 1, or a string holding one |
+| `string` | a number, `true` or `false`, as the text it was written in |
+
+The number grammar is JSON's, so `" 1"`, `"0x10"` and `"1e"` stay strings
+and their field takes its default. A missing key takes its default too. A
+repeated key keeps its first value, and an unknown key is skipped. A `null`
+in a field that is not `| null` takes its default, and so does a value that
+breaks one of the class's `constraints`.
+
+<!-- nish:ok -->
+```ts
+import { JsonLimits } from "nish/json-tokenizer";
+import { JsonDecoder, jsonDecode, jsonPointerAt } from "nish/json-typed";
+
+class Order {
+  static readonly json = { coerce: true };
+  id: i32 = -1;
+  paid: boolean = false;
+  note: string = "";
+}
+
+const bytesOf = (text: string): u8[] => {
+  const out = new Array<u8>(toI32(text.length));
+  for (let i: i32 = 0; i < toI32(out.length) && i < toI32(text.length); i += 1) {
+    out[i] = toU8(text.charCodeAt(i));
+  }
+  return out;
+};
+
+export const main = (): i32 => {
+  const body = bytesOf(`{"id":"42","paid":"yes","note":7}`);
+  const d = new JsonDecoder(body, 0, toI32(body.length), new JsonLimits());
+  const o = new Order();
+  jsonDecode(d, o); // JSON_DECODE_OK
+  console.log(`${o.id} ${o.paid} ${o.note}`); // 42 false 7
+  for (let i: i32 = 0; i < d.repairCount && i < d.maxRepairs; i += 1) {
+    const where = jsonPointerAt(body, 0, toI32(body.length), d.repairAt(i));
+    console.log(`${where} ${d.repairCode(i)} ${d.repairAction(i)}`);
+  }
+  return 0;
+};
+```
+
+That prints `/id -20 1`, `/paid -20 2` and `/note -20 1`. Each repair is
+logged in the order the decode made it:
+
+- `repairAt(i)` is where the value starts, or the object's `}` for a missing
+  key;
+- `repairCode(i)` is the code a strict decode would have failed with;
+- `repairKeyword(i)` is the constraint's `JSON_KEYWORD_*`, otherwise 0;
+- `repairAction(i)` is `JSON_REPAIR_CONVERTED`, `JSON_REPAIR_DEFAULTED` or
+  `JSON_REPAIR_DROPPED`.
+
+The log keeps the first `maxRepairs` entries, 16 unless set, and
+`repairCount` counts them all, so a hostile body cannot grow it.
+`jsonPointerAt` turns an offset into a JSON Pointer only when it is asked,
+after the decode. `reason` and `errorAt` name the first repair, and
+`stopped` is the error that stopped the reading, such as a body cut short.
+Every field after that point takes its default.
+
+A field's default is its initializer, so the compiler refuses a scalar,
+`string` or enum field of a `coerce` class that has none (NL2902). A class
+field is reset in place, an array gets no elements, and a union must be
+`| null`. Every class one decode reaches must be a `coerce` class, or none
+of them may be (NL2903). `jsonDecodeUnion` does not coerce in this version.
+A `coerce` class gives no `unknown`, and the option itself is `true` or
+`false` (NL2901).
+
 These calls need the compiler: under Node, where the types are erased, they end
 the program with an error. The rules in full are in
 [Typed JSON](../../reference/language/builtins.md#typed-json-nishjson-typed).

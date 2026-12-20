@@ -2,7 +2,7 @@
 
 # NL2xxx\: the type checker
 
-The 892 codes of band 2. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
+The 895 codes of band 2. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
 
 ## NL2001
 
@@ -8933,7 +8933,7 @@ export const main = (): i32 => {
 ```
 
 ```log
-`User.json` has no option `renames`: typed JSON's options are `rename` and `optional`, and `presence`, `tag`, `unwrap`, `ref`, `rest`, `unknown` and `constraints`
+`User.json` has no option `renames`: typed JSON's options are `rename` and `optional`, and `presence`, `tag`, `unwrap`, `ref`, `rest`, `unknown`, `constraints` and `coerce`
 ```
 
 ## NL2495
@@ -16757,4 +16757,28 @@ The message of an error contains:
 
 ```log
 …each value of `enum` and `const` is a literal of the field's own type, written as it decodes, so a decoded value can equal it
+```
+
+## NL2901
+
+The message of an error contains:
+
+```log
+…: `coerce: true` makes a decode into the class answer OK, a value it cannot read losslessly taking its field's default and an unknown key skipped, so the option is `true` or `false` and the class gives no `unknown`
+```
+
+## NL2902
+
+The message of an error contains:
+
+```log
+…: a coerced decode gives a value it cannot read its field's default, so a scalar, `string` or enum field has an initializer, a class field's object resets in place, and a union field is `| null`
+```
+
+## NL2903
+
+The message of an error contains:
+
+```log
+…: a coerced decode repairs every value it reads, so every class one decode reaches is a `coerce` class or none is, and a union is coerced only as a `| null` field of one
 ```

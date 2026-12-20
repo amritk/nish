@@ -3934,12 +3934,13 @@ struct StructInfo (class) size=216 align=8 exported
   field jsonRest: string index=29 offset=168
   field jsonRestNode: Node | null index=30 offset=176
   field jsonConstraintsNode: Node | null index=31 offset=184
-  field handle: boolean index=32 offset=192
-  field owned: OwnedField[] index=33 offset=200
-  field layout: boolean index=34 offset=208
-  field laying: boolean index=35 offset=209
-  field compact: boolean index=36 offset=210
-  field wide: boolean index=37 offset=211
+  field jsonCoerce: boolean index=32 offset=192
+  field handle: boolean index=33 offset=193
+  field owned: OwnedField[] index=34 offset=200
+  field layout: boolean index=35 offset=208
+  field laying: boolean index=36 offset=209
+  field compact: boolean index=37 offset=210
+  field wide: boolean index=38 offset=211
   constructor -> @StructInfo.constructor
   method field -> @StructInfo.field
   method allocatingInitializer -> @StructInfo.allocatingInitializer
