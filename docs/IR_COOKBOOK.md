@@ -16882,25 +16882,7 @@ target triple = "wasm32-unknown-unknown"
 @nish_storage_0_DATA = internal global %struct.nish_array { i64 64, i64 64, i8* bitcast ([64 x float]* @nish_storage_0_DATA.data to i8*) }, align 8
 @.str.0 = private unnamed_addr constant { i64, [85 x i8] } { i64 84, [85 x i8] c"`scale`: argument 2 (at) plus argument 3 (n) reaches past the end of argument 1 (xs)\00" }, align 8
 
-declare i32 @nish_import_begin()
-declare i32 @nish_import_text(i8*, i32)
-declare void @nish_import_lend(i8*, i32, i32, i32)
-declare void @nish_import_place()
-declare i32 @nish_import_block(i32)
-declare void @nish_import_end(i32)
 declare void @scale(i8*, i32, i32) #1
-declare void @__real_scale(i8*, i32, i32)
-define weak hidden void @__wrap_scale(i8* %p0, i32 %p1, i32 %p2) {
-entry:
-  %mark = call i32 @nish_import_begin()
-  call void @nish_import_lend(i8* %p0, i32 %p1, i32 %p2, i32 4)
-  call void @nish_import_place()
-  %b0 = call i32 @nish_import_block(i32 0)
-  %w0 = inttoptr i32 %b0 to i8*
-  call void @__real_scale(i8* %w0, i32 0, i32 %p2)
-  call void @nish_import_end(i32 %mark)
-  ret void
-}
 declare void @nish_panic(i8* noundef nonnull readonly align 8 nocapture) #2
 declare void @nish_panic_index(i64 noundef, i64 noundef) #2
 

@@ -2,33 +2,33 @@
   "demos": [
     {
       "name": "fluid",
-      "raw": 70485,
-      "gzip": 33225,
-      "gzipSha256": "8d7f24929423d65a217f3cdc1f3f40b59f04cc0b6f5af6fc583daff7bcfc9b56"
+      "raw": 70471,
+      "gzip": 33281,
+      "gzipSha256": "49897c4e9d560c80da7c0ba190491a6df2b8fc027e2e568136f576ed7acdf20a"
     },
     {
       "name": "raytrace",
       "raw": 65041,
-      "gzip": 33597,
-      "gzipSha256": "0038220b3683a37552f44c2e8e0756ba5edd7f308dd3459d140ee8af73e58ab1"
+      "gzip": 33629,
+      "gzipSha256": "343bb0d99577c17e736c8d0e307cfa8814a20b5c27558bd672b78d8eb8381e95"
     },
     {
       "name": "nave",
-      "raw": 68428,
-      "gzip": 33861,
-      "gzipSha256": "4035a0d5c63811372d7e80e317875966ac92da46485b19a43ba45c6e3c0a89e8"
+      "raw": 68431,
+      "gzip": 34091,
+      "gzipSha256": "950d8d3d90838708965390ce926875637f18a8a46284cb93a371062b38065d04"
     },
     {
       "name": "arena",
-      "raw": 93809,
-      "gzip": 41796,
-      "gzipSha256": "c41c80f67cb436009b0cda8ea3eb1d47f9f3f3544259819ae41ec3b4ba0060a7"
+      "raw": 93784,
+      "gzip": 43374,
+      "gzipSha256": "920faf8395e9d91abc41b7b2d7c7499ed20d34b4c5f8ca2bc800d87fe432d771"
     },
     {
       "name": "trails",
-      "raw": 97566,
-      "gzip": 42547,
-      "gzipSha256": "b5ac471bb210464b1b15054ccefba86df70c260a510473b4dbb1998f6bb3e523"
+      "raw": 97529,
+      "gzip": 43202,
+      "gzipSha256": "caf87e7c1f58f40cda99960eb4d576ea16468e58054c09501943c3dc18151cf2"
     }
   ],
   "inputs": {
@@ -70,7 +70,7 @@
     "runtime/page.mjs": "18c0fc4870d63962206a453b1b7b448b41970cac02c6b8a8314d59779dbe8ebd",
     "runtime/runtime-cross.c": "feb4cdb814a0bc3cdeb2ffddbe06fa53f8ec631950b1c90b5af79d024126543b",
     "runtime/runtime-parallel.c": "517bcc914e45ccda69b3e48278a37e187276132a34357055fbb3e056db47895d",
-    "runtime/runtime-wasm.c": "cbd1e61a3f3cf228c7b58a977cf4f2f1aa173b889351ecf90aacd67968834d66",
+    "runtime/runtime-wasm.c": "6f04b879059b9c3ee286e5bb1e1e7b1797c1b8f6c36e21c852369d93f033025f",
     "runtime/wasm-memories.mjs": "8c29d6287196835d2a4e40c8279c6a343c020269fbb1851a5120d793b997a6ef",
     "scripts/build.sh": "4d8825ad34e200e75275935580d1c6bcb1295f94065999b6683eb1afb87dd85b",
     "src/page-modules.ts": "1b4ee9f7ffca60a613f15f659a89a82c8fd0d8c5423ab4a2f22f8f0e5a85f052",
@@ -102,12 +102,12 @@
     "std/threads.ts": "9e9bf71c109c891fcb703c7981729bf70013d508f2ddfc823b2d45b21684dce7"
   },
   "outputs": {
-    "index.html": "4f938d634a71ddfb6d96582189df579c2fa1c91cb02507032d74ea5d2c7d8e39",
-    "fluid.html": "e01eb8335edf5f65bddc61e422227a28f2920f2acc88dddba95377e2ce5ea20c",
-    "raytrace.html": "54ec21f9c709f316ff2824509189c8bc81a90aaa38320601c86c00f70fe4fe29",
-    "nave.html": "7ab625f0708cc027e907632e38ee1a38395472aa17997751364cb3e3d729b7c6",
-    "arena.html": "c125954f93f50d82f515c59dd9dbc59ac503602c8ee04cd48f7f87d6d412ed3f",
-    "trails.html": "a37444574b48cacedef5f93d16efd0f5cbabf2540d4a1273399852b89cfdaa6c",
+    "index.html": "566dc8cc601e57af71a98ea2e18402bf236e1f64d0d118875861f4675c1ba953",
+    "fluid.html": "dc4760c171b557f91b5add46b3b77af0609cc904826f2e9531af08fbd00bd66c",
+    "raytrace.html": "44a1041c554e19558ce403606c365715ab1c9479c53341ddc54d1aecea4f6b94",
+    "nave.html": "caf57b9549f5da453954fd074c8745b47735f5c528f86e48a1593dbaa2c85905",
+    "arena.html": "60622ce60ff283655e0011fbd57a41e5f5ad3fa6313ec1af00389530aa44b093",
+    "trails.html": "2317a3653d920ef50a61a5257eff7b622c52eeae43547c0b5f76aca9f66c812f",
     "gallery.mjs": "f721b54419c610cb846a6241ab6c86615096a7b04935e5f70a615cb0bcf6ed18",
     "coi-sw.js": "66f986a65673b972eeab996bcb14458bf446f0c7b3cbfa449d597bb038910182",
     "_headers": "c5764968005a3a6aa99085fa758970dcfaad7924e577fcc53f6b4873a0b0ab07",
@@ -120,15 +120,15 @@
     "nish/page-gfx.mjs": "46cf0aeb3391f3dbd0e37cb9afcb5678a4e3fa8f5b637209c119b71f2b4bc5dc",
     "nish/page-socket.mjs": "17df201b599a24388039be0cac4b4f54c61f3c0a578460e4e3b651d45dab3e29",
     "nish/page.mjs": "18c0fc4870d63962206a453b1b7b448b41970cac02c6b8a8314d59779dbe8ebd",
-    "fluid.wasm": "44d484e51ba1689f76445607f7c9d0eb7ac44fa372dbb9deb9276a0694c904e1",
-    "fluid.mjs": "6e82a08112eda0cd6bc85630333e51112465e4acd2cd49f62b18b2c80882cdb5",
-    "raytrace.wasm": "9b0aa06f770baa4f99963dd38a0ca2f06c6e91f8d02a40c79e942b768b84bfac",
-    "raytrace.mjs": "fa048e43c9c9303ad0ed32b69050b068117761f474d2dd06357538c246ce4ed8",
-    "nave.wasm": "7d67f114bb4bbf934ee2fdc283e3c87979a55e0b77794d09b441c5c6ed9b26c0",
-    "nave.mjs": "166261aedb00582734f3d9253f6bf85d2e1a43fa941e0aceb580f3f90ad5d6d6",
-    "arena.wasm": "be89ce95e10f79a4c3d8951466ef11aa8f6674000cd8498383a5e9c513078ea1",
-    "arena.mjs": "9fc9eb76dbb624af7ce2cb90fb5e44357dcb8c382797ad72d7ea1c1423b98fba",
-    "trails.wasm": "a7e2703e7fe9cbe0f1566d474e90ac6f617ac3685b77ec005aa4509934282764",
-    "trails.mjs": "c60b7a86447b4e9e8ff3a6dcc0e911b6b8f4d544b004a3c3874e7fec7b7f1c36"
+    "fluid.wasm": "4189a59b23b4d6ac472c6cd5c638f5b6f49dd59ed10d39ec8282f4243c555966",
+    "fluid.mjs": "8caa7a2a12514cb18e1c7e5d6bec0681ef61029e6d847787b3a0f4bc956182cf",
+    "raytrace.wasm": "269619c3a16cd640be2031aa1ff35de8111e30aad6d0ed35428d4e7894ed2897",
+    "raytrace.mjs": "f23a6fefbd0163bd487f02eb532f88f1e21c83378fc486a93a0b4b9d35912864",
+    "nave.wasm": "965f35b60ee34d6e6054ae186e214a13a48c6a35015ed9cfeeefb39a9f0ae9e7",
+    "nave.mjs": "1752c0487d9d8bcd3b9485180bd05a735336a5e7ea41de2e09e93a0036c1015a",
+    "arena.wasm": "df4ac6484ac053c62eba18232b7e5face1699d955add532ab7be8528e309b833",
+    "arena.mjs": "d6fc534118ff5965ba5d8a659938bbd0ff46edb93cbeebd5186bb89b040f3495",
+    "trails.wasm": "ba955c6c3e31a5ad8af68cc4b6a4735858d7db1354150becf62896dc930fd27b",
+    "trails.mjs": "918c145870a9038ab0a592517dc9a884e92424326bfe5bb5b1cbaec2c3d33027"
   }
 }

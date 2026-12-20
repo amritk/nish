@@ -703,7 +703,10 @@ What S2 built differs from the plan above in these places:
   `; nish.mirror` lines, the `nish_lend_result` call before an export
   returns, and the loader's exchange-area paths. Without it the `.ll` and the
   loader are the ones `main` writes, so a one-memory build carries no
-  crossing code; the link needs the same setting as the compile.
+  crossing code; the link needs the same setting as the compile. So no
+  `nish-cmp` program's IR moves and S2 adds no `DECLARED` entry:
+  `node tests/nish-cmp.js --no-sidecars` agrees on the five programs with a
+  host import or an exported storage that an earlier, ungated draft moved.
 - **An `_out` call takes only what the program lent.** An export that
   returns a string or typed array names it, before it returns, with
   `nish_lend_result(p, elem)` (`elem` 0 for a string); each array the loader
