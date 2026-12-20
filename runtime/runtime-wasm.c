@@ -980,7 +980,7 @@ void nish_panic_chain(const void *msg, const void *text, const void *head, const
   __builtin_trap();
 }
 #endif
-#if defined(NISH_WASM_HOST) && NISH_WASM_MEMORIES == 2
+#if defined(NISH_WASM_MEMORIES) && NISH_WASM_MEMORIES == 2
 /* ---- The page's memory (WP59 S1, docs/wp59-wasm-arena-memory.md §3): with
  * NISH_WASM_MEMORIES=2, scripts/build.sh appends memory 1 after the link
  * (runtime/wasm-memories.mjs) and exports it as `memory`; memory 0, the
