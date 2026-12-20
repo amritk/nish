@@ -1,0 +1,32 @@
+// Driven by tests/run.js's wasm-memories crossings section: every export of
+// hosted/main.ts through its loader, against host.ts. Each line is the same
+// over one memory and two, but the last, which reads the cut panic text.
+import { readFileSync } from "node:fs"
+import * as host from "./host.ts"
+
+const [loader, wasm] = process.argv.slice(2)
+const { loadSync } = await import(loader)
+const Real = WebAssembly.Instance
+let raw = null
+WebAssembly.Instance = function (module, imports) {
+  const made = new Real(module, imports)
+  raw = made.exports
+  return made
+}
+let panicked = null
+const m = loadSync(readFileSync(wasm), { host, onPanic: (p) => (panicked = p) })
+const two = typeof raw.nish_exchange === "function"
+console.log(`sum ${m.sum(new Int32Array([1, 2, 3, 40]))} ${m.sum(new Int32Array(0))}`)
+console.log(`talk ${m.talk(7)}`)
+console.log(`doubled ${m.doubled()} stored ${m.stored()} view ${[...m.views().storage.STORE].join(",")}`)
+console.log(`overlap ${m.overlap()} mean ${m.mean()}`)
+const mark = two ? raw.nish_exchange(0n) : 0
+console.log(`chatter ${m.chatter(100000)}`)
+const after = two ? raw.nish_exchange(0n) : 0
+console.log(`exchange stable ${mark === after}`)
+try {
+  m.loud(3000)
+} catch {}
+console.log(`panic ${panicked !== null}`)
+console.log(`text ${two} ${panicked === null ? -1 : panicked.message.length} ${panicked !== null && panicked.message.startsWith("xéé")}`)
+console.log(`after ${m.sum(new Int32Array([5, 6]))}`)

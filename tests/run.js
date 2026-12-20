@@ -65722,4 +65722,92 @@ if (dealtHere("wasmHost") && (!only || "wasm-memories".includes(only) || "wasm-h
   }
 }
 
+// ---- wasm-memories: a host import's strings and windows cross memory 1 (WP59 S2) -----
+// tests/wasm-memories/hosted declares a host source, so its loader is the
+// guarded one: an array argument, strings and windows handed to the page's
+// imports, a window over exported storage, two windows over one array, the
+// exchange mark over 100,000 calls, and a panic whose text passes the 4 KiB
+// reserve. Linked over one memory and two, the page sees the same values.
+if (dealtHere("wasmHost") && (!only || "wasm-memories".includes(only) || "wasm-host".includes(only))) {
+  const why = wasmHostTools()
+  if (why !== null) {
+    skip(`wasm-memories hosted: ${why}`)
+  } else {
+    const dir = path.join(buildDir, "wasm-hosted")
+    fs.rmSync(dir, { recursive: true, force: true })
+    fs.mkdirSync(dir, { recursive: true })
+    const at = (name) => path.join(dir, name)
+    for (const name of fs.readdirSync(path.join(root, "tests", "wasm-memories", "hosted"))) {
+      fs.copyFileSync(path.join(root, "tests", "wasm-memories", "hosted", name), at(name))
+    }
+    const compiled = spawnNish(
+      [at("main.ts"), "--target", "wasm32", "--host", at("host.ts"), "--emit-dts", at("main.d.ts"), "-o", at("out") + "/"],
+      { cwd: root, encoding: "utf8", timeout: 120000 }
+    )
+    check("wasm-memories hosted: a program with host imports compiles for wasm32 with --host", compiled.status === 0, shown(compiled))
+    if (compiled.status === 0) {
+      const lls = fs.readdirSync(at("out")).filter((name) => name.endsWith(".ll")).map((name) => at(`out/${name}`))
+      const ir = lls.map((ll) => fs.readFileSync(ll, "utf8")).join("\n")
+      check(
+        "wasm-memories hosted: each host import has a crossing wrapper the link sends its calls through",
+        ["say", "quiet", "measure", "doubleI32", "sumF64", "addInto"].every(
+          (name) => ir.includes(`; nish.cross ${name}\n`) && ir.includes(`@__wrap_${name}(`)
+        ),
+        ir.split("\n").filter((line) => line.startsWith("; nish.")).join("\n")
+      )
+      const sides = ["1", "2"].map((m) => {
+        const linked = spawnSync(
+          "bash",
+          ["scripts/build.sh", ...lls, path.join(root, "runtime", "runtime-wasm.c"), "-o", at(`main.${m}.wasm`), "--profile", "wasm-host"],
+          { cwd: root, encoding: "utf8", timeout: 300000, env: { ...process.env, NISH_WASM_MEMORIES: m } }
+        )
+        if (linked.status !== 0) {
+          return linked
+        }
+        return spawnSync(
+          process.execPath,
+          ["--import", TS_TRANSFORM, "--no-warnings", at("drive.mjs"), at("main.mjs"), at(`main.${m}.wasm`)],
+          { cwd: dir, encoding: "utf8", timeout: 120000 }
+        )
+      })
+      const lines = sides.map((r) => r.stdout.split("\n"))
+      const shownBoth = `${shown(sides[0])}\n${shown(sides[1])}`
+      check(
+        "wasm-memories hosted: an array argument, strings, windows, a storage window and two windows over one array reach the page alike over one memory and two",
+        sides.every((r) => r.status === 0) &&
+          lines[0].slice(0, 10).join("\n") === lines[1].slice(0, 10).join("\n") &&
+          [
+            "sum 46 0",
+            'say "n=7 é"',
+            'say ""',
+            'measure 7 "é\u{1D11E}" "#7"',
+            "talk 5",
+            "doubled 1464 stored 1464 view 1,4,6,4",
+            "overlap 12595 mean 3.75",
+            "chatter 400000",
+          ].every((line, i) => lines[1][i] === line),
+        shownBoth
+      )
+      check(
+        "wasm-memories hosted: 100,000 host-import calls leave memory 1's exchange mark where it was",
+        lines[1][8] === "exchange stable true",
+        shownBoth
+      )
+      check(
+        "wasm-memories hosted: a panic's text crosses whole over one memory, and over two is cut at a character boundary to memory 1's 4 KiB reserve",
+        lines[0][9] === "panic true" &&
+          lines[0][10] === "text false 3001 true" &&
+          lines[1][9] === "panic true" &&
+          lines[1][10] === "text true 2048 true",
+        shownBoth
+      )
+      check(
+        "wasm-memories hosted: a call after the panic answers over two memories",
+        lines[1][11] === "after 11",
+        shownBoth
+      )
+    }
+  }
+}
+
 summarise()
