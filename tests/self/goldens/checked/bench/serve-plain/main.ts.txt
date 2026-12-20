@@ -434,17 +434,31 @@ function serveFields(st: ServeState, server: string): boolean -> @nish.serveFiel
 function serveFinished(c: ServeConns, st: ServeState, stats: ServeStats): boolean -> @nish.serveFinished
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
-  calls: nish.ServeConns.giveBack nish.serveAnswer nish_panic_index nish_panic_overflow
+  calls: nish.ServeConns.giveBack nish.serveAnswer nish.serveCountFailed
   pointer c: size=264 writesThrough=true captured=false passedTo=nish.ServeConns.giveBack#0 nish.serveAnswer#0
   pointer st: size=240 writesThrough=true captured=false passedTo=nish.serveAnswer#1
-  pointer stats: size=48 writesThrough=true captured=false passedTo=nish.serveAnswer#3
+  pointer stats: size=48 writesThrough=true captured=false passedTo=nish.serveCountFailed#0 nish.serveAnswer#3
   stackSites=0 stackLocals=0
-  local -7:9 n: i32 (const)
-  local -6:12 i: i32 (let)
-  local -5:11 k: i32 (const)
-  local -2:11 r: HttpRequest (const)
+  local -32:9 n: i32 (const)
+  local -29:9 finished: i32[] (const)
+  local -28:9 reqs: HttpRequest[] (const)
+  local -27:9 slots: i32[] (const)
+  local -26:9 gens: i32[] (const)
+  local -25:9 spareHeads: u8[][] (const)
+  local -24:9 spareSpans: i32[][] (const)
+  local -23:9 busy: boolean[] (const)
+  local -22:9 done: boolean[] (const)
+  local -21:9 cancelled: boolean[] (const)
+  local -20:9 tasks: i64[] (const)
+  local -19:9 free: i32[] (const)
+  local -18:12 i: i32 (let)
+  local -17:11 k: i32 (const)
+  callee -9:7 serveCountFailed -> @nish.serveCountFailed
+  local -4:11 r: HttpRequest (const)
   callee -1:9 ServeConns.giveBack -> @nish.ServeConns.giveBack
   callee +3:5 serveAnswer -> @nish.serveAnswer
+  local +11:11 top: i32 (const)
+  local +16:11 answered: i32 (const)
 function serveFreeSlot(st: ServeState, limits: ServeLimits, rec: HttpRequest): i32 -> @nish.serveFreeSlot
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
