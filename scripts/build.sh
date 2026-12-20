@@ -376,6 +376,14 @@ if [ -n "$memory_mib" ]; then
   esac
   [ "$memory_ok" = 1 ] || { echo "error: --memory takes a whole number of MiB from 1 to 4096, not '$memory_mib'" >&2; exit 2; }
 fi
+# NISH_WASM_MEMORIES (WP59 S1) is read under --profile wasm-host alone, below;
+# every profile checks it here, so a 2 under another profile, which would link
+# one memory under a flag that asked for two, is refused instead.
+case "${NISH_WASM_MEMORIES:-1}" in
+  1) ;;
+  2) [ "$profile" = wasm-host ] || { echo "error: NISH_WASM_MEMORIES=2 links only --profile wasm-host, not '$profile'" >&2; exit 2; } ;;
+  *) echo "error: NISH_WASM_MEMORIES must be 1 or 2, not '$NISH_WASM_MEMORIES'" >&2; exit 2 ;;
+esac
 # wasm-ld exports a wasm module's linear memory as `memory`, so under the wasm
 # profile's `--export-all` a function of that name makes a module Node refuses
 # to compile ("Duplicate export name 'memory'", #643). The wasi module exports
@@ -1352,6 +1360,23 @@ case "$profile" in
         *.ll) if grep -qE '@nish_(parallel_range|scope_|cross_)' "$i"; then par_wanted=1; fi ;;
       esac
     done
+    # Two memories (WP59 S1, docs/wp59-wasm-arena-memory.md §3): under
+    # NISH_WASM_MEMORIES=2 a wasm-host module keeps its own memory 0 to itself
+    # and exports a second, memory 1, as `memory`, which only runtime-wasm.c's
+    # nish_page_* helpers reach (LLVM loads and stores memory 0 alone). The
+    # helpers are compiled with -mmultimemory and the runtime is linked for
+    # them; the memory itself is added after wasm-ld, which declares one, by
+    # runtime/wasm-memories.mjs. A threaded page's memory is shared and
+    # imported, which the rewrite does not take. Unset, or 1, links what it
+    # always did.
+    wasm_memories="${NISH_WASM_MEMORIES:-1}"
+    if [ "$wasm_memories" = 2 ]; then
+      if [ "$threads" = 1 ]; then
+        echo "error: NISH_WASM_MEMORIES=2 cannot link --threads: a threaded page's memory is shared and imported" >&2
+        exit 2
+      fi
+      round_wanted=1
+    fi
     if [ "$threads" = 1 ] && [ "$profile" = wasm-host ]; then
       if [ "$host_panics" = 0 ]; then
         echo "error: --threads under --profile wasm-host needs a program whose loader guards panics (module storage or a host module): a worker's panic is raised through it" >&2
@@ -1391,6 +1416,7 @@ case "$profile" in
     if [ "$wasm_threads" = 1 ]; then wasm_compile+=(-matomics -msimd128 -DNISH_WASM_THREADS); fi
     if [ "$wasm_threads" = 0 ]; then wasm_compile+=(${wasm_simd[@]+"${wasm_simd[@]}"}); fi
     if [ "$debug" = 1 ]; then wasm_compile+=(-g); fi
+    if [ "$wasm_memories" = 2 ]; then wasm_compile+=(-mmultimemory -DNISH_WASM_MEMORIES=2); fi
     # compiler-rt's `__multi3`, the 128-bit multiply: LLVM calls it on wasm32
     # for an overflow-checked i64 multiply, an i128 one, and a 32x32 high
     # product it folds back into one, and these links carry no compiler-rt
@@ -1527,6 +1553,11 @@ case "$profile" in
           exports+=("-Wl,--export=$name")
         done
       fi
+      if [ "$wasm_memories" = 2 ]; then
+        for name in nish_memory_bytes nish_page_copy_in nish_page_copy_out nish_page_fill nish_page_grow; do
+          exports+=("-Wl,--export=$name")
+        done
+      fi
       # A worker of the page's pool (runtime/page-gfx.mjs) sets its own
       # stack and thread-local block, both from `nish_thread_block`, then runs
       # `nish_worker_run` until the page closes it.
@@ -1565,11 +1596,27 @@ case "$profile" in
         0|1) ;;
         *) echo "error: NISH_WASM_OPT must be 0 or 1, not '$NISH_WASM_OPT'" >&2; exit 2 ;;
       esac
-      if [ "${NISH_WASM_OPT:-1}" = 0 ] || [ "$debug" = 1 ]; then
+      # Two memories link as NISH_WASM_OPT=0 does, with no -O flag: a wasm-opt
+      # clang started would see one memory and the helpers' memory 1. The
+      # link exports `__data_end`, the end of the static data, which sizes
+      # memory 1 (under LTO neither the objects nor the map list data
+      # symbols); the rewrite drops that export, and wasm-opt, below, runs on
+      # the rewritten module.
+      if [ "${NISH_WASM_OPT:-1}" = 0 ] || [ "$debug" = 1 ] || [ "$wasm_memories" = 2 ]; then
         wasm_objects "${wasm_compile[@]}" ${host_define[@]+"${host_define[@]}"} ${tls[@]+"${tls[@]}"} -- "${host_inputs[@]}"
+        data_end=()
+        if [ "$wasm_memories" = 2 ]; then data_end=("-Wl,--export=__data_end"); fi
         "$CC" --target=wasm32-unknown-unknown -nostdlib \
           -Wl,--no-entry ${exports[@]+"${exports[@]}"} "${memory[@]}" ${wasm_strip[@]+"${wasm_strip[@]}"} -Wl,--gc-sections ${wasm_lto[@]+"${wasm_lto[@]}"} \
-          "${objects[@]}" "${multi3_lib[@]}" -o "$out"
+          ${data_end[@]+"${data_end[@]}"} "${objects[@]}" "${multi3_lib[@]}" -o "$out"
+        if [ "$wasm_memories" = 2 ]; then
+          # A --memory build's memory 1 is fixed as memory 0 is: it never
+          # grows, so the page's views of it are never detached.
+          fixed=()
+          if [ -n "$memory_mib" ]; then fixed=(--fixed); fi
+          "${NODE:-node}" "$(cd "$(dirname "$0")/../runtime" && pwd)/wasm-memories.mjs" "$out" "$out" \
+            ${fixed[@]+"${fixed[@]}"}
+        fi
       else
         "$CC" "${wasm_compile[@]}" ${host_define[@]+"${host_define[@]}"} \
           ${tls[@]+"${tls[@]}"} \
@@ -1587,6 +1634,7 @@ case "$profile" in
         wasm_opt_flags=("$wasm_opt_level" --enable-bulk-memory)
         if [ "$wasm_threads" = 1 ]; then wasm_opt_flags+=(--enable-threads --enable-simd)
         elif [ "$cpu" = simd128 ]; then wasm_opt_flags+=(--enable-simd); fi
+        if [ "$wasm_memories" = 2 ]; then wasm_opt_flags+=(--enable-multimemory); fi
         if [ "$debug" = 1 ]; then wasm_opt_flags+=(-g); fi
         wasm-opt "${wasm_opt_flags[@]}" --strip-target-features "$out" -o "$out"
         wasm_opt="wasm-opt $wasm_opt_level"

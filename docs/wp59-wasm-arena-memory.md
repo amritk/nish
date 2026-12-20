@@ -210,8 +210,9 @@ that does the build run `wasm-opt` itself, as `:1066` does, with
 `--enable-multimemory` beside `--enable-bulk-memory`. Binaryen supports
 multi-memory (`features.json`, §6). §12 ran without binaryen installed, so it
 never met the inner `wasm-opt`. S1's tests cover the build with it. The
-script lives in `scripts/`. It uses no construct, so the rolling freeze (§7)
-does not touch it.
+script lives in `runtime/wasm-memories.mjs`, beside the runtime it links. It
+is JavaScript, uses no construct, so the rolling freeze (§7) does not touch
+it.
 
 ## 4. What moves and what stays, with a reason each
 
@@ -575,7 +576,7 @@ the default and waits on both.
 
 What lands:
 
-- `scripts/wasm-memories.mjs`, the rewrite in §3.2;
+- `runtime/wasm-memories.mjs`, the rewrite in §3.2;
 - the `wasm-host` link step that runs it (behind `NISH_WASM_MEMORIES=2`, off
   by default). It compiles objects with `-O` and links them with none, as
   `NISH_WASM_OPT=0` does, so clang runs no `wasm-opt` inside the link (§3.2).
@@ -605,6 +606,37 @@ Tests:
   detached;
 - `node tests/run.js c-symbols`;
 - with the flag off, no IR or module byte moves.
+
+What S1 built differs from the plan above in three places:
+
+- **Memory 1 is sized from `__data_end`, not from the mirrors.** S1 makes no
+  mirror, and under LTO the objects hold one module, so `llvm-nm -S` names no
+  `<name>.data` symbol to size. The flagged link adds
+  `-Wl,--export=__data_end`, the rewrite reads that global's initial value
+  (the end of all static data, which every mirror lies below) and drops the
+  export, so memory 1's minimum is
+  `max(1, ceil((__data_end + exchange) / 64 KiB))` pages, with a 1 MiB
+  exchange area. It over-counts by the static data that is not storage. S2
+  may size it from the mirrors once they exist.
+- **`--threads` is refused by `scripts/build.sh`** (exit 2, "cannot link
+  --threads"), before the link, since a shared memory 0 and the rewrite are
+  not designed together: §11 leaves shared memory and threads out.
+- **`NISH_WASM_MEMORIES=2` under another profile is refused** (exit 2), and
+  any value but 1 or 2 is refused under every profile, so the flag never
+  links one memory where it asked for two ("wasm-memories:
+  NISH_WASM_MEMORIES=2 under another profile is refused with exit 2").
+- **wasm-opt.** With binaryen on `PATH`, the build runs `wasm-opt -Oz
+  --enable-multimemory --strip-target-features` on the rewritten module. A
+  stand-in `wasm-opt` pins that call, its flags and the two-memory module
+  it is handed ("wasm-memories: NISH_WASM_MEMORIES=2 runs wasm-opt -Oz
+  --enable-multimemory --strip-target-features on the rewritten module").
+  Real binaryen on the rewritten module is untested: no CI job installs it.
+
+The tests are the `wasm-memories` section of `tests/run.js`
+(`node tests/run.js wasm-memories`, and `node tests/run.js wasm-host` runs it too), over the fixtures in
+`tests/wasm-memories/fixture.mjs` and over `examples/arrays.ts` built
+with and without the flag. The loader still reads the module's `memory`
+export as memory 0, so a flagged module is instantiated by hand until S2.
 
 ### S2. Every crossing goes through the exchange area
 
@@ -719,7 +751,30 @@ Tests:
    `nish_slot` (`runtime/runtime-wasm.c:375`) still holds that slot's
    *target* to the arena should be checked before S1. If it does not, it is
    a WH-10 sibling for the single-memory build, fixed there with bounds. The
-   two-memory build is immune either way.
+   two-memory build is immune either way once memory 0 leaves the page's
+   reach (S2, below).
+
+   **Checked (S1): it holds the target, not the slot.** `nish_slot`
+   (`runtime/runtime-wasm.c:675`) bounds the pointer it reads with
+   `nish_area_end` before it follows it, so a slot's *target* stays in the
+   arena or, for a string, the static data. The slot's own address,
+   `p + d->at[i]` in `nish_fields` (`:687`), is not bounded: a forged
+   `at[i]` reads a word anywhere in memory 0 (or past its end, a bare
+   `memory access out of bounds` trap), and when that word happens to name
+   a block in the kept region, the slot is pushed to `nish_tr.slots` and
+   the compaction later rewrites the word, a write outside the arena (the
+   shadow stack, the static data, the scratch). A forged `to[i]` makes the
+   trace read a descriptor from any address, and a forged `count` walks
+   `at` and `to` past their arrays; neither writes outside the arena by
+   itself. So it is a WH-10 sibling for the single-memory build: the page
+   gains no byte it did not already hold, but it can make the runtime
+   overwrite its own stack or data. The fix there is a bound on the slot
+   address (`p + at[i] + 4` within the block `nish_visit` checked), left to
+   a later stage; the record holds it open as WH-12. The two-memory build is not
+   immune in S1: `nish_page_copy_in` and `nish_page_copy_out` are exports
+   that take any memory-0 address, so a page can still rewrite a descriptor
+   through them. It becomes immune only once S2 routes the crossings and
+   those helpers stop taking a page-chosen memory-0 address.
 2. **The arena's entry points stay exported.** `nish_arena_release`,
    `nish_alloc_array` and the rest (`scripts/build.sh:1020`) are exports the
    loader calls. §5 adds more that take an offset into memory 0:
