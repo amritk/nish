@@ -34,12 +34,14 @@
 # the window's total over the responses wrk counted, which also counts the
 # requests sent but not answered when wrk stopped (at most connections x
 # pipeline depth). The last round's top functions by self Ir go beside it.
+# These rounds run a second build of each side made with -g (see build).
 #
 # A db program (one whose name has "db") starts a throwaway Postgres as run.sh
 # does (newest /usr/lib/postgresql/*/bin, or $PG_BIN) in build/serve-plain/tfb-pg.
 # A round with a Non-2xx answer or a socket error stops the run.
 #
-# Output: build/serve-plain/tfb-ab/summary.md (or --out DIR), per cell each side's median and
+# Output: build/serve-plain/tfb-ab/summary.md (or --out DIR), headed by the
+# commit of this script and of each compiler's checkout, then per cell each side's median and
 # spread (min to max) of req/s and peak RSS, the band, head against base, and
 # with callgrind each side's median Ir per request; raw rows in rows.tsv beside
 # it. Needs wrk, valgrind, callgrind_control, callgrind_annotate, curl,
@@ -112,11 +114,14 @@ ulimit -n "$(ulimit -Hn)" 2>/dev/null || true
 rm -rf "$out"
 mkdir -p "$out"
 . "$root/scripts/nish-compiler.sh"
-# Builds bench/techempower/$2 with compiler $1 into $out/$3.
+# Builds bench/techempower/$2 with compiler $1 into $out/$3, adding flag $4
+# when given. The timed sides build as run.sh does, without -g; callgrind's
+# sides add -g, because the link strips the symbols its per-function counts
+# need, and -g moves the code itself (16 bytes of .text on async-main.ts).
 build() {
   local allow_panics=()
   nish_allow_panics "$1"
-  "$1" ${allow_panics[@]+"${allow_panics[@]}"} "bench/techempower/$2" --link "$out/$3" --profile speed -g \
+  "$1" ${allow_panics[@]+"${allow_panics[@]}"} "bench/techempower/$2" --link "$out/$3" --profile speed ${4:+"$4"} \
     >"$out/compile-$3.log" 2>&1 || {
     cat "$out/compile-$3.log" >&2
     exit 1
@@ -126,6 +131,10 @@ build "$base" "$baseProgram" base
 build "$base" "$baseProgram" base-again
 build "$head" "$program" head
 cmp -s "$out/base" "$out/base-again" || { echo "tfb-ab.sh: two base builds differ, so there is no band" >&2; exit 1; }
+if [ "$cgRounds" != 0 ]; then
+  build "$base" "$baseProgram" base-g -g
+  build "$head" "$program" head-g -g
+fi
 
 db=0
 case $program$baseProgram in *db*) db=1 ;; esac
@@ -200,11 +209,11 @@ SQL
 fi
 
 port=18380
-# Starts side $1 on a fresh port on CPU 0 (under valgrind when $2 is set,
-# writing that callgrind file), and waits until it answers; false when it
-# never does (a minute, for valgrind's start).
+# Starts side $1 on a fresh port on CPU 0 (its -g build under valgrind when
+# $2 is set, writing that callgrind file), and waits until it answers; false
+# when it never does (a minute, for valgrind's start).
 start() {
-  local side=$1 cg=${2:-} cmd=("$(cd "$out" && pwd)/$1")
+  local side=$1 cg=${2:-} cmd=("$(cd "$out" && pwd)/$1${2:+-g}")
   port=$((port + 1))
   [ -z "$cg" ] || cmd=(valgrind --tool=callgrind --instr-atstart=no "--callgrind-out-file=$cg" "${cmd[@]}")
   if [ "$db" = 1 ]; then
@@ -290,11 +299,23 @@ done
 values() { awk -F '\t' -v s="$2" -v c="$3" -v f="$1" '$1 == s && $2 == c { print $f }' "$out/rows.tsv" | sort -n; }
 median() { awk '{ v[NR] = $1 } END { print NR % 2 ? v[(NR + 1) / 2] : (v[NR / 2] + v[NR / 2 + 1]) / 2 }'; }
 spread() { awk '{ v[NR] = $1 } END { m = NR % 2 ? v[(NR + 1) / 2] : (v[NR / 2] + v[NR / 2 + 1]) / 2; printf "%.0f (%.0f–%.0f)", m, v[1], v[NR] }'; }
+# The commit of the checkout compiler $1 was built in (its build/ directory's
+# parent, when that is a checkout's top), with -dirty when that tree has
+# edits; "no git checkout" otherwise.
+built() {
+  local dir
+  dir=$(cd "$(dirname "$1")/.." && pwd -P)
+  if [ "$(git -C "$dir" rev-parse --show-toplevel 2>/dev/null)" = "$dir" ]; then
+    printf '%s%s\n' "$(git -C "$dir" rev-parse --short=9 HEAD)" "$(git -C "$dir" diff --quiet HEAD -- 2>/dev/null || echo -dirty)"
+  else
+    echo "no git checkout"
+  fi
+}
 {
   printf '# bench/serve-plain/tfb-ab.sh\n\n'
-  printf '%s, %s CPUs, %s, commit %s; base %s (%s), head %s (%s); `%s`; %s rounds of %s s; server on CPU %s, wrk -t %s on CPUs %s\n\n' \
+  printf '%s, %s CPUs, %s, script at %s; base %s at %s (%s), head %s at %s (%s); `%s`; %s rounds of %s s; server on CPU %s, wrk -t %s on CPUs %s\n\n' \
     "$(lscpu | awk -F: '/Model name/ { gsub(/^ +/, "", $2); print $2; exit }')" "$(nproc)" "$(date -u +%Y-%m-%d)" \
-    "$(git rev-parse --short HEAD)" "$base" "$baseProgram" "$head" "$program" "$path" "$rounds" "$seconds" \
+    "$(git rev-parse --short=9 HEAD)" "$base" "$(built "$base")" "$baseProgram" "$head" "$(built "$head")" "$program" "$path" "$rounds" "$seconds" \
     "$serverCpu" "$threads" "$clientCpus"
   printf '| connections | base req/s | base-again req/s | head req/s | band | head vs base | base peak RSS KiB | head peak RSS KiB |\n'
   printf '| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |\n'

@@ -1395,7 +1395,12 @@ The base is built twice, and the two builds must be byte-identical (`cmp`).
 The band is the gap between their medians. `--base-program` puts one
 compiler's explicit entry beside its async entry. `--callgrind-rounds N`
 adds N rounds per side under callgrind, counted only while wrk runs, and
-gives instructions per request and the top functions by self cost. A program
+gives instructions per request and the top functions by self cost. The timed
+rounds run builds without `-g`, as run.sh's are; the callgrind rounds run a
+second build of each side with `-g`, because the link strips the symbols the
+per-function counts need, and `-g` moves the code (16 bytes of `.text` on
+`async-main.ts`). The summary's first line names the commit each compiler's
+checkout was at (`-dirty` when it had edits), or "no git checkout". A program
 whose name contains `db` gets its own throwaway Postgres, pinned as run.sh
 pins it. The script's header lists every option.
 
