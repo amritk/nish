@@ -7,6 +7,7 @@
 #   bash bench/serve-plain/tfb-ab.sh --base build/nish --base-program main.ts \
 #     --program async-main.ts --path /plaintext --conns "1024 4096" --callgrind-rounds 5
 #   bash bench/serve-plain/tfb-ab.sh --base B --program async-db-main.ts --path "/queries?queries=16" --conns 64
+#   bash bench/serve-plain/tfb-ab.sh --recount build/serve-plain/tfb-ab
 #
 # --base names the "before" compiler, built in a checkout of the commit to
 # compare against (its own std/ and runtime/ come with it); the "after"
@@ -30,11 +31,23 @@
 #
 # With --callgrind-rounds N, each side then runs N more times under
 # `valgrind --tool=callgrind --instr-atstart=no`, instrumented only while wrk
-# runs for --callgrind-seconds (default 10): instructions (Ir) per request,
-# the window's total over the responses wrk counted, which also counts the
-# requests sent but not answered when wrk stopped (at most connections x
-# pipeline depth). The last round's top functions by self Ir go beside it.
+# runs for --callgrind-seconds (default 10). Each round prints four figures,
+# read from the callgrind file and wrk's output:
+#
+#   responses counted    the responses wrk counted in the window
+#   requests handled     the window's calls of urlIsHostPort, summed from the
+#                        file's calls= lines: http1EndOfHead calls it once per
+#                        complete request head, so it also counts the requests
+#                        the server handled whose responses wrk had not read
+#                        when it stopped (at most connections x pipeline depth)
+#   Ir a response        the window's total Ir over responses counted
+#   Ir a request handled the window's total Ir over requests handled
+#
+# The last round's top functions by self Ir a request handled go beside it.
 # These rounds run a second build of each side made with -g (see build).
+# --recount DIR prints the same table again from the *.callgrind and
+# *.callgrind.wrk files an earlier run left in DIR, building and running
+# nothing.
 #
 # A db program (one whose name has "db") starts a throwaway Postgres as run.sh
 # does (newest /usr/lib/postgresql/*/bin, or $PG_BIN) in build/serve-plain/tfb-pg.
@@ -43,8 +56,8 @@
 # Output: build/serve-plain/tfb-ab/summary.md (or --out DIR), headed by the
 # commit of this script and of each compiler's checkout, then per cell each side's median and
 # spread (min to max) of req/s and peak RSS, the band, head against base, and
-# with callgrind each side's median Ir per request; raw rows in rows.tsv beside
-# it. Needs wrk, valgrind, callgrind_control, callgrind_annotate, curl,
+# with callgrind each side's median and spread of the four figures above, each
+# column's median taken on its own; raw rows in rows.tsv and ir.tsv beside it. Needs wrk, valgrind, callgrind_control, callgrind_annotate, curl,
 # taskset, timeout and 4 CPUs.
 set -euo pipefail
 
@@ -62,9 +75,10 @@ seconds=10
 cgRounds=0
 cgSeconds=10
 out=build/serve-plain/tfb-ab
+recount=""
 while [ $# -gt 0 ]; do
   case $1 in
-    --base | --program | --base-program | --path | --conns | --out)
+    --base | --program | --base-program | --path | --conns | --out | --recount)
       [ -n "${2:-}" ] || { echo "tfb-ab.sh: $1 takes a value" >&2; exit 2; }
       case $1 in
         --base) base=$2 ;;
@@ -72,6 +86,7 @@ while [ $# -gt 0 ]; do
         --base-program) baseProgram=$2 ;;
         --path) path=$2 ;;
         --out) out=$2 ;;
+        --recount) recount=$2 ;;
         *) conns=$2 ;;
       esac
       shift
@@ -91,6 +106,73 @@ while [ $# -gt 0 ]; do
   esac
   shift
 done
+
+# The function whose calls count requests handled: one call per complete head.
+handledFn='(^|[.])urlIsHostPort$'
+# Prints callgrind file $1's total Ir and its calls of $handledFn. Names are
+# compressed, `fn=(id) name` the first time and `fn=(id)` after, and a call is
+# a `cfn=` line followed by the `calls=N ...` line that counts it.
+cgcount() {
+  awk -v fn="$handledFn" '
+    /^c?fn=\(/ {
+      id = $1; sub(/^c?fn=/, "", id)
+      name = $0; sub(/^c?fn=\([0-9]+\) ?/, "", name)
+      if (name != "") names[id] = name
+      callee = $0 ~ /^cfn=/ ? id : ""
+      next
+    }
+    /^calls=/ { if (callee != "") { n = $1; sub(/^calls=/, "", n); calls[callee] += n } callee = ""; next }
+    /^summary:/ && total == "" { total = $2 }
+    /^totals:/ { total = $2 }
+    END { for (id in calls) if (names[id] ~ fn) handled += calls[id]; printf "%.0f %.0f\n", total, handled }' "$1"
+}
+answered() { awk '/ requests in / { print $1 }' "$1"; }
+# Appends callgrind round $4 ($1 side, $2 connections, $3 round) to TSV $5:
+# side, connections, round, responses counted, requests handled, total Ir.
+cgrow() {
+  local n total handled
+  n=$(answered "$4.wrk")
+  read -r total handled < <(cgcount "$4")
+  [ "${handled:-0}" != 0 ] || { echo "tfb-ab.sh: no calls of urlIsHostPort in $4 (built without -g?)" >&2; exit 1; }
+  printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$1" "$2" "$3" "$n" "$handled" "$total" >>"$5"
+  awk -v r="$3" -v c="$2" -v s="$1" -v n="$n" -v h="$handled" -v t="$total" 'BEGIN {
+    printf "callgrind round %s c=%s %s: %d responses, %d handled, %.0f Ir a response, %.0f Ir a request handled\n", r, c, s, n, h, t / n, t / h }' >&2
+}
+spread() { awk '{ v[NR] = $1 } END { m = NR % 2 ? v[(NR + 1) / 2] : (v[NR / 2] + v[NR / 2 + 1]) / 2; printf "%.0f (%.0f–%.0f)", m, v[1], v[NR] }'; }
+# Prints the callgrind table from TSV $1 (cgrow's rows) over connections $2,
+# headed by $3. Each column's median and spread is taken on its own, so a
+# median Ir a request is not always a median total over a median count.
+cgtable() {
+  local c side
+  printf '\n| connections | side | responses counted | requests handled | Ir a response | Ir a request handled | %s |\n' "$3"
+  printf '| ---: | --- | ---: | ---: | ---: | ---: | --- |\n'
+  for c in $2; do
+    for side in base head; do
+      awk -F '\t' -v c="$c" -v s="$side" '$1 == s && $2 == c' "$1" | grep -q . || continue
+      printf '| %s | %s | %s | %s | %s | %s | |\n' "$c" "$side" \
+        "$(awk -F '\t' -v c="$c" -v s="$side" '$1 == s && $2 == c { print $4 }' "$1" | sort -n | spread)" \
+        "$(awk -F '\t' -v c="$c" -v s="$side" '$1 == s && $2 == c { print $5 }' "$1" | sort -n | spread)" \
+        "$(awk -F '\t' -v c="$c" -v s="$side" '$1 == s && $2 == c { printf "%.0f\n", $6 / $4 }' "$1" | sort -n | spread)" \
+        "$(awk -F '\t' -v c="$c" -v s="$side" '$1 == s && $2 == c { printf "%.0f\n", $6 / $5 }' "$1" | sort -n | spread)"
+    done
+  done
+}
+if [ -n "$recount" ]; then
+  [ -d "$recount" ] || { echo "tfb-ab.sh: --recount $recount is not a directory" >&2; exit 2; }
+  : >"$recount/recount.tsv"
+  found=""
+  for cg in "$recount"/*-c*-r*.callgrind; do
+    [ -f "$cg" ] || continue
+    name=$(basename "$cg" .callgrind)
+    side=${name%%-c*}; rest=${name#"$side"-c}
+    case $side in base | head) ;; *) continue ;; esac
+    cgrow "$side" "${rest%%-r*}" "${rest#*-r}" "$cg" "$recount/recount.tsv"
+    found="$found ${rest%%-r*}"
+  done
+  [ -n "$found" ] || { echo "tfb-ab.sh: no base-c*-r*.callgrind or head-c*-r*.callgrind in $recount" >&2; exit 1; }
+  cgtable "$recount/recount.tsv" "$(printf '%s\n' $found | sort -nu | tr '\n' ' ')" "recounted from $recount by the script at $(git rev-parse --short=9 HEAD)"
+  exit 0
+fi
 [ -n "$base" ] || { echo "tfb-ab.sh: --base <compiler> is required" >&2; exit 2; }
 [ -x "$base" ] || { echo "tfb-ab.sh: --base $base is not an executable" >&2; exit 2; }
 [ -n "$program" ] || { echo "tfb-ab.sh: --program <bench/techempower file> is required" >&2; exit 2; }
@@ -243,7 +325,6 @@ drive() {
     taskset -c "$clientCpus" wrk "${args[@]}" "http://127.0.0.1:$port$path" 2>&1
   fi
 }
-answered() { awk '/ requests in / { print $1 }' "$1"; }
 # Stops the run on a wrk file with a Non-2xx answer or a socket error.
 clean() {
   ! grep -qE 'Non-2xx|Socket errors' "$1" || { echo "tfb-ab.sh: errors in $1:" >&2; cat "$1" >&2; exit 1; }
@@ -279,13 +360,10 @@ for round in $(seq "$cgRounds"); do
       drive "$c" "$cgSeconds" >"$cg.wrk"
       timeout 60 callgrind_control -i off "$pid" >/dev/null 2>&1 || { stop; echo "callgrind_control -i off did not answer" >&2; exit 1; }
       stop
-      n=$(answered "$cg.wrk")
+      cgrow "$side" "$c" "$round" "$cg" "$out/ir.tsv"
       callgrind_annotate --auto=no --inclusive=no --threshold=100 "$cg" 2>/dev/null >"$cg.txt"
-      ir=$(awk -v n="$n" '/PROGRAM TOTALS/ { gsub(",", "", $1); printf "%.0f\n", $1 / n; exit }' "$cg.txt")
-      printf '%s\t%s\t%s\t%s\n' "$side" "$c" "$round" "$ir" >>"$out/ir.tsv"
-      echo "callgrind round $round c=$c $side $ir Ir/request" >&2
-      # The top functions by self Ir per request, from the last round.
-      [ "$round" != "$cgRounds" ] || awk -v n="$n" '
+      # The top functions by self Ir a request handled, from the last round.
+      [ "$round" != "$cgRounds" ] || awk -v n="$(tail -n 1 "$out/ir.tsv" | cut -f 5)" '
         /^-+$/ { dashes++; next }
         dashes >= 3 && $1 ~ /^[0-9,]+$/ && count < 25 {
           ir = $1; gsub(",", "", ir); fn = $0; sub(/^ *[0-9,]+ *(\([^)]*\))? */, "", fn)
@@ -298,7 +376,6 @@ done
 # Field $1 (4 req/s, 5 RSS) of side $2 at connections $3 from rows.tsv, one per line.
 values() { awk -F '\t' -v s="$2" -v c="$3" -v f="$1" '$1 == s && $2 == c { print $f }' "$out/rows.tsv" | sort -n; }
 median() { awk '{ v[NR] = $1 } END { print NR % 2 ? v[(NR + 1) / 2] : (v[NR / 2] + v[NR / 2 + 1]) / 2 }'; }
-spread() { awk '{ v[NR] = $1 } END { m = NR % 2 ? v[(NR + 1) / 2] : (v[NR / 2] + v[NR / 2 + 1]) / 2; printf "%.0f (%.0f–%.0f)", m, v[1], v[NR] }'; }
 # The commit of the checkout compiler $1 was built in (its build/ directory's
 # parent, when that is a checkout's top), with -dirty when that tree has
 # edits; "no git checkout" otherwise.
@@ -329,14 +406,6 @@ built() {
       "$(awk -v b="$b" -v h="$h" 'BEGIN { printf "%+.1f%%", (h - b) / b * 100 }')" \
       "$(values 5 base "$c" | spread)" "$(values 5 head "$c" | spread)"
   done
-  if [ "$cgRounds" != 0 ]; then
-    printf '\n| connections | base Ir per request, median (min–max) | head Ir per request, median (min–max) | %s rounds of %s s |\n' "$cgRounds" "$cgSeconds"
-    printf '| ---: | ---: | ---: | --- |\n'
-    for c in $conns; do
-      printf '| %s | %s | %s | |\n' "$c" \
-        "$(awk -F '\t' -v c="$c" '$1 == "base" && $2 == c { print $4 }' "$out/ir.tsv" | sort -n | spread)" \
-        "$(awk -F '\t' -v c="$c" '$1 == "head" && $2 == c { print $4 }' "$out/ir.tsv" | sort -n | spread)"
-    done
-  fi
+  [ "$cgRounds" = 0 ] || cgtable "$out/ir.tsv" "$conns" "$cgRounds rounds of $cgSeconds s"
 } >"$out/summary.md"
 cat "$out/summary.md"

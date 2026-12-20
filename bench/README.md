@@ -1394,8 +1394,25 @@ bash bench/serve-plain/tfb-ab.sh --base build/nish --base-program main.ts \
 The base is built twice, and the two builds must be byte-identical (`cmp`).
 The band is the gap between their medians. `--base-program` puts one
 compiler's explicit entry beside its async entry. `--callgrind-rounds N`
-adds N rounds per side under callgrind, counted only while wrk runs, and
-gives instructions per request and the top functions by self cost. The timed
+adds N rounds per side under callgrind, counted only while wrk runs. For
+each round it prints four figures, and the summary gives each side's median
+and spread of each, every column's median taken on its own (so a row's
+columns do not compose):
+
+- **responses counted**: the responses wrk counted in the window;
+- **requests handled**: the window's calls of `urlIsHostPort`, read from the
+  callgrind file's call counts. The codec calls it once for each request
+  head it parses, so this counts the requests the server ran, including
+  those wrk had sent and not yet read back when it stopped (up to
+  connections × 16 when pipelined). A build without `-g` has no such
+  calls, and the script stops;
+- **Ir a response**: the window's instructions over responses counted;
+- **Ir a request handled**: the same total over requests handled.
+
+The top functions (`<side>-c<n>.top`) are by self instructions a request
+handled. `--recount DIR` reprints the callgrind table from an earlier run's
+`*.callgrind` and `*.callgrind.wrk` files in `DIR` with this script's
+counting, and builds and runs nothing. The timed
 rounds run builds without `-g`, as run.sh's are; the callgrind rounds run a
 second build of each side with `-g`, because the link strips the symbols the
 per-function counts need, and `-g` moves the code (16 bytes of `.text` on

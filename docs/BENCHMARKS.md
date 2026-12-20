@@ -3225,7 +3225,7 @@ Every row is 5 interleaved rounds. All three judged cells are inside their bands
 
 The 1,024 margin comes from the explicit entry's spread, not from the async entry doing less work. `entry`'s rounds span 1,123,997 to 1,439,537, and its identical copy's median is 9.6% above its own. Against the copy's median (1,418,146) the async median is +5.7%, still inside. Per request handled, the async entry runs 48% more instructions there (5,687 against 3,830, below).
 
-**#3292's sixth criterion: instructions a request.** Callgrind counts the server's instructions only while `wrk` runs. `tfb-ab.sh` divides that total by the responses `wrk` counted. `wrk` stops with requests sent and not yet answered: at most connections × 16 on `/plaintext` (65,536 at 4,096) and connections on `/json`. The server has parsed and run many of those, so their instructions are in the total and their responses are not in the count. The requests handled are counted here as the window's calls of `urlIsHostPort`. The server calls it once for each request it parses, on both sides; on the async side the count equals `Router.match`'s. The figures are medians [min–max] over the 5 callgrind rounds of the run above. The `/plaintext` rows are the run at `6f5e45476`; the `/json` row is at `39e14cbb9`.
+**#3292's sixth criterion: instructions a request.** Callgrind counts the server's instructions only while `wrk` runs. `tfb-ab.sh` divides that total by the responses `wrk` counted. `wrk` stops with requests sent and not yet answered: at most connections × 16 on `/plaintext` (65,536 at 4,096) and connections on `/json`. The server has parsed and run many of those, so their instructions are in the total and their responses are not in the count. The requests handled are counted here as the window's calls of `urlIsHostPort`. The server calls it once for each request it parses, on both sides; on the async side the count equals `Router.match`'s. The figures are medians [min–max] over the 5 callgrind rounds of the run above. The `/plaintext` rows are the run at `6f5e45476`; the `/json` row is at `39e14cbb9`. Those runs' script printed only the Ir a response column; the whole table is what `tfb-ab.sh --recount <dir>` prints from those runs' callgrind files with the script at this section's commit, which reads both counts from each file's calls (`bench/README.md`, "One TechEmpower cell, A against B"). Each column's median is taken on its own, so the columns of a row do not compose: at 4,096 the async row's 6,511 × 382,640 / 438,180 is 5,686, not the 5,704 the rounds' own quotients give.
 
 | test | connections | side | responses counted | requests handled | Ir a response | Ir a request handled | criterion | met |
 | --- | ---: | --- | ---: | ---: | ---: | ---: | ---: | --- |
@@ -3239,34 +3239,34 @@ The 1,024 margin comes from the explicit entry's spread, not from the async entr
 | `/json` | 16 | async | 228,818 [223,259–229,499] | 228,824 [223,268–229,503] | 8,317 [8,316–8,320] | 8,317 [8,316–8,319] | 9,348 | yes |
 
 - **The criterion is met at every cell.** Per request handled, the async entry is below 6,282 on `/plaintext` at 256, 1,024 and 4,096 connections, and below 9,348 on `/json` 16.
-- **Why 4,096 differs per response.** At 4,096 connections the async side handled 55,540 more requests than `wrk` counted (median), under the 65,536 in flight. That raises its Ir a response by 14.1%, to 6,511. The explicit side's gap is 33,120 (4.9%).
+- **Why 4,096 differs per response.** At 4,096 connections the async side handled 55,540 more requests than `wrk` counted (median), under the 65,536 in flight. That raises its Ir a response by 14.1%, to 6,511. The explicit side handled 33,120 more than it counted, 5.4% of its responses counted, which raises its Ir a response by 4.9% (4,031 against 3,842).
 - **Connection count costs little.** Per request handled, the async entry's cost rises by 28 Ir from 256 to 4,096 connections, and the explicit entry's by 16.
 
-**Where the gap is.** The groups below come from the last callgrind round of each side at `/plaintext` 4,096. Each function's self Ir is put in one group by its source file and divided by the responses `wrk` counted, so every async figure here is about 14% above its cost per request handled:
+**Where the gap is.** The groups below come from the last callgrind round of each side at `/plaintext` 4,096. Each function's self Ir is put in one group by its source file and divided by that round's requests handled (async 433,403, `entry` 640,432), so every figure is Ir a request handled:
 
 | group | `entry` | async |
 | --- | ---: | ---: |
-| HTTP codec (`http1-codec.ts`) | 2,598 | 2,679 |
-| `http1-server.ts` | 1,005 | 966 |
-| `url.ts` | 162 | 176 |
-| the app (`bench/techempower/`) | 155 | 71 |
-| `memcpy`, `memmove`, `memset` | 47 | 95 |
-| `serve.ts` (`nextRequest`, `ServeConns`, `serveOn`, `serveTask`, `serveFinished`) | — | 1,650 |
-| `Router.match` | — | 517 |
-| `runtime-async.c` | — | 130 |
-| `runtime-region.c` | — | 130 |
-| `memcmp` | — | 22 |
+| HTTP codec (`http1-codec.ts`) | 2,476 | 2,348 |
+| `http1-server.ts` | 958 | 846 |
+| `url.ts` | 154 | 154 |
+| the app (`bench/techempower/`) | 148 | 62 |
+| `memcpy`, `memmove`, `memset` | 44 | 84 |
+| `serve.ts` (`nextRequest`, `ServeConns`, `serveOn`, `serveTask`, `serveFinished`) | — | 1,445 |
+| `router.ts` (`Router.match` and its helpers) | — | 453 |
+| `runtime-async.c` | — | 114 |
+| `runtime-region.c` | — | 114 |
+| `memcmp` | — | 19 |
 
-The codec and server rows match on both sides: within 81 Ir of each other.
+The codec and server rows are close on both sides: within 128 Ir of each other, the async side's the lower.
 
-- **The task layer.** About 1,910 of the async side's extra Ir a request is the task each request runs as: `serve.ts` plus the executor plus the region.
-- **The router.** About 517 is `Router.match`.
-- **The largest async frames.** The largest is `Http1Connection.nextRequest` (2,382), the codec's parse, which the explicit entry runs too. After it come `Router.match` (506), `ServeConns.send` (300 and 103), `serveFinished` (270), `serveOn`'s resume (244), `driveOn` (179 and 115), `serveTask`'s resume (177), the executor's `enqueue` (72), `nish_async_start` (68) and `settle` (62), and region enter and leave (67 and 63).
-- **At 256 connections.** The same groups are `serve.ts` 1,438, `Router.match` 455, the executor 114 and the region 114. From 256 to 4,096 connections every group grows by about the same share (about 14%), so no one source makes the 4,096 cell's excess.
+- **The task layer.** About 1,673 of the async side's extra Ir a request handled is the task each request runs as: `serve.ts` (1,445) plus the executor (114) plus the region (114).
+- **The router.** About 453 is `router.ts`, 443 of it `Router.match`'s own.
+- **The largest async frames.** In self Ir a request handled, the largest is `Http1Connection.nextRequest` (2,087), the codec's parse, which the explicit entry runs too. After it come `Router.match` (443), `ServeConns.send` (263 and 90), `serveFinished` (237), `serveOn`'s resume (214), `driveOn` (157 and 101), `serveTask`'s resume (155), the executor's `enqueue` (63), `nish_async_start` (60) and `settle` (54), and region enter and leave (59 and 55).
+- **At 256 connections.** Per request handled, in the last callgrind round (449,111 handled), the same groups are `serve.ts` 1,432, `router.ts` 453, the executor 114 and the region 114, and every frame above is within 4 Ir of its 4,096 figure. The 4,096 cell's higher Ir a response is the requests handled and not counted, not a cost that grows with connections.
 
 **The async frames, and the cut tried.** The criterion is met per request handled, so it needs no cut. The rules for any cut are #1637's: only changes that help every `serve` and `Router` user, nothing in `bench/techempower/`, no kept epoll registration, the same answered bytes, a source-compatible API, and no recorded cell worse past its band. For each frame only the async side runs, from the list above:
 
-- **`Router.match`** (506 at 4,096, 443 a request inclusive at 256). It is `std/net/router.ts`, which every `Router` user runs. At 256 connections its largest parts are the path hash's byte loop (about 70 to 85 Ir a request), `routerSameBytes`'s byte loop (about 94), `routerMethodKey` (about 45) and the function's other lines (about 79). One cut was tried: `routerSameBytes` compares a range of 16 bytes or fewer in one `nish:simd` block when 16 bytes are left in both arrays. Measured with `tfb-ab.sh` (`/plaintext` 256, 5 rounds, callgrind on 3), per handled request it saved 1 Ir (base 5,676 [5,675–5,676], head 5,674 [5,674–5,675], median of 3 callgrind rounds; per wrk response 5,694 [5,691–5,699] against 5,697 [5,697–5,698]), and req/s moved −0.0% against a 1.7% A-vs-A band (base 1,626,949 [1,585,690–1,627,694], head 1,626,809 [1,587,592–1,638,465], 5 interleaved rounds; Intel(R) Xeon(R) Processor, 4 CPUs). Base was the branch's build at `b2766fa87`, head the same tree plus the cut in `routerSameBytes`; the variant is not committed. Its whole change is this block at the top of `routerSameBytes`:
+- **`Router.match`** (443 self Ir a request handled at both 256 and 4,096). It is `std/net/router.ts`, which every `Router` user runs. At 256 connections its largest parts are the path hash's byte loop (about 70 to 85 Ir a request), `routerSameBytes`'s byte loop (about 94), `routerMethodKey` (about 45) and the function's other lines (about 79). One cut was tried: `routerSameBytes` compares a range of 16 bytes or fewer in one `nish:simd` block when 16 bytes are left in both arrays. Measured with `tfb-ab.sh` (`/plaintext` 256, 5 rounds, callgrind on 3), per handled request it saved 1 Ir (base 5,676 [5,675–5,676], head 5,674 [5,674–5,675], median of 3 callgrind rounds; per wrk response 5,694 [5,691–5,699] against 5,697 [5,697–5,698]), and req/s moved −0.0% against a 1.7% A-vs-A band (base 1,626,949 [1,585,690–1,627,694], head 1,626,809 [1,587,592–1,638,465], 5 interleaved rounds; Intel(R) Xeon(R) Processor, 4 CPUs). Base was the branch's build at `b2766fa87`, head the same tree plus the cut in `routerSameBytes`; the variant is not committed. Its whole change is this block at the top of `routerSameBytes`:
 
   ```ts
   if (length >= 0 && length <= 16 && at <= toI32(a.length) - 16 && from <= toI32(b.length) - 16) {
@@ -3275,7 +3275,7 @@ The codec and server rows match on both sides: within 81 Ir of each other.
   }
   ```
 
-  It never runs here: the app's two routes make a static path table of 15 bytes (`/plaintext/json`), so no range in it has 16 bytes after it. A version that pads the table was not tried. It is not kept.
+  The block is not exercised by this app's routes: they make a static path table of 15 bytes (`/plaintext/json`), so no range in it has 16 bytes after it, and the 1 Ir is noise, not the cut. A version that pads the table was not tried. It is not kept.
 - **`ServeConns.send`** (300 and 103). It writes the answer's head and body into the connection's output, keeps what does not fit, and ends the exchange. Not tried.
 - **`serveFinished`** (270). It hands each finished task's answer to `send` and frees the task's slot. Not tried.
 - **`serveOn`'s and `serveTask`'s resumes, `driveOn`** (244, 177, and 179 and 115). These run each request as a task: a `serve` handler is an `async` function the loop spawns, and the loop resumes when it finishes. Taking the task away would change the API, which must stay source-compatible.
