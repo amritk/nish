@@ -220,6 +220,7 @@ const inputs = () => {
     path.join(root, "runtime", "runtime-cross.c"),
     path.join(root, "runtime", "nish.h"),
     path.join(root, "scripts", "build.sh"),
+    path.join(root, "runtime", "wasm-memories.mjs"),
     ...PAGE.map((f) => path.join(root, "runtime", f)),
   ]
   const hashes = {}

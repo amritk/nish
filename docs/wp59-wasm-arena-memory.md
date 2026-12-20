@@ -210,8 +210,9 @@ that does the build run `wasm-opt` itself, as `:1066` does, with
 `--enable-multimemory` beside `--enable-bulk-memory`. Binaryen supports
 multi-memory (`features.json`, §6). §12 ran without binaryen installed, so it
 never met the inner `wasm-opt`. S1's tests cover the build with it. The
-script lives in `scripts/`. It uses no construct, so the rolling freeze (§7)
-does not touch it.
+script lives in `runtime/wasm-memories.mjs`, beside the runtime it links. It
+is JavaScript, uses no construct, so the rolling freeze (§7) does not touch
+it.
 
 ## 4. What moves and what stays, with a reason each
 
@@ -575,7 +576,7 @@ the default and waits on both.
 
 What lands:
 
-- `scripts/wasm-memories.mjs`, the rewrite in §3.2;
+- `runtime/wasm-memories.mjs`, the rewrite in §3.2;
 - the `wasm-host` link step that runs it (behind `NISH_WASM_MEMORIES=2`, off
   by default). It compiles objects with `-O` and links them with none, as
   `NISH_WASM_OPT=0` does, so clang runs no `wasm-opt` inside the link (§3.2).
@@ -605,6 +606,30 @@ Tests:
   detached;
 - `node tests/run.js c-symbols`;
 - with the flag off, no IR or module byte moves.
+
+What S1 built differs from the plan above in three places:
+
+- **Memory 1 is sized from `__data_end`, not from the mirrors.** S1 makes no
+  mirror, and under LTO the objects hold one module, so `llvm-nm -S` names no
+  `<name>.data` symbol to size. The flagged link adds
+  `-Wl,--export=__data_end`, the rewrite reads that global's initial value
+  (the end of all static data, which every mirror lies below) and drops the
+  export, so memory 1's minimum is
+  `max(1, ceil((__data_end + exchange) / 64 KiB))` pages, with a 1 MiB
+  exchange area. It over-counts by the static data that is not storage. S2
+  may size it from the mirrors once they exist.
+- **`--threads` is refused by `scripts/build.sh`** (exit 2, "cannot link
+  --threads"), before the link, since a shared memory 0 and the rewrite are
+  not designed together: §11 leaves shared memory and threads out.
+- **wasm-opt.** The tests run the build without binaryen only: the cloud
+  container has none. With it on `PATH`, the build runs it after the
+  rewrite with `--enable-multimemory`, and CI's runners answer for that path.
+
+The tests are the `wasm-memories` section of `tests/run.js`
+(`node tests/run.js wasm-memories`), over the fixtures in
+`tests/wasm-memories/fixture.mjs` and over `examples/arrays.ts` built
+with and without the flag. The loader still reads the module's `memory`
+export as memory 0, so a flagged module is instantiated by hand until S2.
 
 ### S2. Every crossing goes through the exchange area
 

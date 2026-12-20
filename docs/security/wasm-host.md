@@ -71,6 +71,7 @@ by a later change, and WH-8 is recorded open:
 | `std/host/text.ts` | `textRead`, `textWrite`, `textWriteInt`, `textWriteF64` |
 | `runtime/runtime-wasm.c` | root storage's keep, compiled only under `NISH_WASM_ROOTS` (WP55; `scripts/build.sh` sets it for IR that calls the keep): `nish_runtime_root_keep`, `nish_root_compact` and the trace it runs (`nish_slot`, `nish_visit`, `nish_block`, `nish_moved`), its scratch (`nish_scratch`, `nish_words_push`, `nish_seen_add`), and `nish_runtime_root_reset`, whose `nish_roots_clear` empties every root before the module's own `nish_reset_arena` and `nish_free_arena` release the arena |
 | `src/emit-root.ts` | the trace descriptors, the root table and `nish_root_keep` the compiler writes |
+| `runtime/runtime-wasm.c`, `runtime/wasm-memories.mjs` | the second memory, compiled and linked only under `NISH_WASM_MEMORIES=2` (WP59 S1): `nish_page_copy_in`, `nish_page_copy_out`, `nish_page_fill`, `nish_page_grow` and `nish_memory_bytes`, and the rewrite that appends memory 1 and exports it as `memory` (`addMemory`, `pagesFor`, `dataEnd`) |
 | `src/interop-wasm.ts` | `guardLoader`'s keep: `raw.nish_root_keep(mark)` in place of `raw.nish_arena_release(mark)` in a program with root storage, and `layoutLoader`'s leaving root storage out of `layout` |
 
 Out of scope:
@@ -344,6 +345,19 @@ scratch's size, which no fixed `--memory` gives reliably.
 **An emptied arena empties the roots.** `nish_reset_arena` and
 `nish_free_arena` clear every root slot first, so no root is left pointing at
 memory the next call hands out again.
+
+**Under `NISH_WASM_MEMORIES=2`, the page's `memory` is not memory 0.** The
+rewrite appends memory 1, exports it as `memory` and exports memory 0 under no
+name, so the module's one memory export is memory 1 (WP59 S1; the arena moves
+out of the page's reach only once S2 routes the crossings through it). Pinned
+by "wasm-memories: each two-memory module validates, imports nothing, exports
+one memory, `memory`, and no __data_end" and, on a fixture, "wasm-memories:
+`memory` is memory 1: 17 pages, zeroed where memory 0 holds the data, and the
+fixed one refuses to grow". A copy between
+the two that runs past `memory`'s end traps and writes nothing: "wasm-memories:
+nish_page_copy_in and nish_page_copy_out move bytes between `memory` and memory
+0, and a copy past `memory`'s end traps writing nothing". A copy past memory
+0's end traps the same way, by `memory.copy`'s own bounds; no check reaches it.
 
 ## Divergences from the native build
 

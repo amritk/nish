@@ -127,6 +127,7 @@ const inputs = () => {
     path.join(here, "shell.mjs"),
     path.join(root, "runtime", "runtime-wasm.c"),
     path.join(root, "scripts", "build.sh"),
+    path.join(root, "runtime", "wasm-memories.mjs"),
     ...PAGE.map((f) => path.join(root, "runtime", f)),
   ]
   const hashes = {}
