@@ -46738,6 +46738,339 @@ if (!only || "wasm-host".includes(only)) {
   }
 }
 
+// ---- WP59 stage 1: a second memory, exported as `memory` -------------------------
+// docs/wp59-wasm-arena-memory.md §3.2. Under NISH_WASM_MEMORIES=2 a wasm-host link
+// keeps memory 0 to the program and exports memory 1, which runtime/wasm-memories.mjs
+// adds after wasm-ld and sizes from the `__data_end` the link exports for it. The
+// rewrite's own checks run over tests/wasm-memories/fixture.mjs; the link's over
+// examples/arrays.ts, instantiated by hand, since the loader reads the module's
+// memory as the program's until stage 2.
+// The section links wasm-host modules, so `wasm-host` runs it too.
+if (!only || "wasm-memories".includes(only) || "wasm-host".includes(only)) {
+  const rewrite = await import(pathToFileURL(path.join(root, "runtime/wasm-memories.mjs")).href)
+  const { fixture, sectionsOf } = await import(pathToFileURL(path.join(root, "tests/wasm-memories/fixture.mjs")).href)
+  const attempt = (f) => {
+    try {
+      return { value: f(), error: null }
+    } catch (e) {
+      return { value: null, error: e instanceof Error ? e.message : String(e) }
+    }
+  }
+  const memoryLimits = (bytes) => {
+    const body = sectionsOf(bytes).find((s) => s.id === 5).bytes
+    // The fixture's sections are short: one byte of id, one of size, then the count.
+    return [...body.subarray(2)]
+  }
+
+  const base = fixture()
+  check("wasm-memories: the fixture is a valid module", WebAssembly.validate(base))
+  const top = attempt(() => [rewrite.dataEnd(base), rewrite.dataEnd(fixture({ dataEnd: 70000 }))])
+  check(
+    "wasm-memories: __data_end is read past an imported global, an i64 global and a multi-byte initializer",
+    top.error === null && top.value[0] === 1040 && top.value[1] === 70000,
+    JSON.stringify(top)
+  )
+  check(
+    "wasm-memories: memory 1 is the data's end plus the exchange, in whole pages, at least one",
+    rewrite.pagesFor(1040, rewrite.EXCHANGE_BYTES) === 17 &&
+      rewrite.pagesFor(0, rewrite.EXCHANGE_BYTES) === 16 &&
+      rewrite.pagesFor(65536, 0) === 1 &&
+      rewrite.pagesFor(65537, 0) === 2 &&
+      rewrite.pagesFor(0, 0) === 1
+  )
+
+  const grown = attempt(() => rewrite.addMemory(base, { min: 17 }))
+  const fixedOut = attempt(() => rewrite.addMemory(base, { min: 17, max: 17 }))
+  if (grown.error !== null || fixedOut.error !== null) {
+    check("wasm-memories: the rewrite takes the fixture", false, `${grown.error} ${fixedOut.error}`)
+  } else {
+    const before = sectionsOf(base)
+    const after = sectionsOf(grown.value)
+    const others = (list) => list.filter((s) => s.id !== 5 && s.id !== 7).map((s) => s.bytes.toString("hex"))
+    check(
+      "wasm-memories: every section but memory and export is copied byte for byte, in order",
+      JSON.stringify(others(before)) === JSON.stringify(others(after)) &&
+        JSON.stringify(before.map((s) => s.id)) === JSON.stringify(after.map((s) => s.id))
+    )
+    check(
+      "wasm-memories: the memory section declares two memories, memory 1 growable from 17 pages, or fixed at 17",
+      JSON.stringify(memoryLimits(grown.value)) === JSON.stringify([2, 0, 2, 0, 17]) &&
+        JSON.stringify(memoryLimits(fixedOut.value)) === JSON.stringify([2, 0, 2, 1, 17, 17]),
+      `${JSON.stringify(memoryLimits(grown.value))} ${JSON.stringify(memoryLimits(fixedOut.value))}`
+    )
+    const module = new WebAssembly.Module(grown.value)
+    const exported = WebAssembly.Module.exports(module)
+    check(
+      "wasm-memories: the module exports one memory, `memory`, keeps its other exports and drops __data_end",
+      JSON.stringify(exported) === JSON.stringify([{ name: "memory", kind: "memory" }, { name: "f", kind: "function" }]),
+      JSON.stringify(exported)
+    )
+    const growable = new WebAssembly.Instance(module, { env: { g: 0 } }).exports.memory
+    const fixedMemory = new WebAssembly.Instance(new WebAssembly.Module(fixedOut.value), { env: { g: 0 } }).exports.memory
+    const fixedGrow = attempt(() => fixedMemory.grow(1))
+    // The data segment is memory 0's: memory 1 starts zeroed.
+    check(
+      "wasm-memories: `memory` is memory 1: 17 pages, zeroed where memory 0 holds the data, and the fixed one refuses to grow",
+      growable.buffer.byteLength === 17 * 65536 &&
+        new Uint8Array(growable.buffer)[1024] === 0 &&
+        growable.grow(1) === 17 &&
+        fixedGrow.error !== null,
+      `${growable.buffer.byteLength} ${JSON.stringify(fixedGrow)}`
+    )
+  }
+
+  for (const [shape, limits, wanted, what] of [
+    [{ memories: 2 }, { min: 1 }, /exactly one memory/, "a module that declares two memories"],
+    [{ memories: 0 }, { min: 1 }, /exactly one memory/, "a module that declares none"],
+    [{ importMemory: true }, { min: 1 }, /imports its memory/, "a module that imports its memory"],
+    [{ memoryName: "heap" }, { min: 1 }, /export memory 0 as `memory`/, "a module whose memory is exported as another name"],
+    [{}, { min: 2, max: 1 }, /maximum is below its minimum/, "a maximum below the minimum"],
+  ]) {
+    const r = attempt(() => rewrite.addMemory(fixture(shape), limits))
+    check(`wasm-memories: the rewrite refuses ${what}`, r.error !== null && wanted.test(r.error), JSON.stringify(r))
+  }
+  const noEnd = attempt(() => rewrite.dataEnd(fixture({ exportDataEnd: false })))
+  check(
+    "wasm-memories: a module that does not export __data_end is refused, not sized as empty",
+    noEnd.error !== null && /does not export the global __data_end/.test(noEnd.error),
+    JSON.stringify(noEnd)
+  )
+
+  // The command line build.sh runs.
+  const dir = path.join(buildDir, "wasm-memories")
+  fs.rmSync(dir, { recursive: true, force: true })
+  fs.mkdirSync(dir, { recursive: true })
+  fs.writeFileSync(path.join(dir, "fixture.wasm"), base)
+  const cli = (args) =>
+    spawnSync(process.execPath, ["runtime/wasm-memories.mjs", ...args], { cwd: root, encoding: "utf8", timeout: 60000 })
+  const cliFixed = cli([path.join(dir, "fixture.wasm"), path.join(dir, "fixture.2.wasm"), "--exchange", "65536", "--fixed"])
+  check(
+    "wasm-memories: the command line sizes memory 1 from __data_end and --exchange, and --fixed sets its maximum",
+    cliFixed.status === 0 &&
+      JSON.stringify(memoryLimits(fs.readFileSync(path.join(dir, "fixture.2.wasm")))) === JSON.stringify([2, 0, 2, 1, 2, 2]),
+    shown(cliFixed)
+  )
+  const cliBad = cli([path.join(dir, "fixture.wasm"), path.join(dir, "fixture.3.wasm"), "--exchange", "-1"])
+  check(
+    "wasm-memories: the command line refuses a negative --exchange and writes nothing",
+    cliBad.status === 1 && /--exchange takes a byte count/.test(cliBad.stderr) && !fs.existsSync(path.join(dir, "fixture.3.wasm")),
+    shown(cliBad)
+  )
+
+  const why = wasmHostTools()
+  const arraysLl = why === null ? wasmHostCompile(dir, "arrays") : null
+  if (why !== null) {
+    skip(`wasm-memories: ${why}`)
+  } else if (arraysLl === null) {
+    check("wasm-memories: examples/arrays.ts compiles for wasm32", false)
+  } else {
+    const link = (out, flags, memories) =>
+      spawnSync("bash", ["scripts/build.sh", arraysLl, "runtime/runtime-wasm.c", "-o", path.join(dir, out), "--profile", "wasm-host", ...flags], {
+        cwd: root,
+        encoding: "utf8",
+        timeout: 300000,
+        env: memories === undefined ? { ...process.env, NISH_WASM_MEMORIES: "" } : { ...process.env, NISH_WASM_MEMORIES: memories },
+      })
+    for (const [flags, what] of [
+      [[], "a plain link"],
+      [["--opt", "speed"], "--opt speed"],
+      [["--memory", "16"], "--memory 16"],
+    ]) {
+      const unset = link("arrays.unset.wasm", flags, undefined)
+      const one = link("arrays.one.wasm", flags, "1")
+      check(
+        `wasm-memories: NISH_WASM_MEMORIES=1 links ${what} byte for byte as the flag unset`,
+        unset.status === 0 &&
+          one.status === 0 &&
+          fs.readFileSync(path.join(dir, "arrays.unset.wasm")).equals(fs.readFileSync(path.join(dir, "arrays.one.wasm"))),
+        `${shown(unset)}\n${shown(one)}`
+      )
+    }
+
+    const read = (out) => {
+      const bytes = fs.readFileSync(path.join(dir, out))
+      const module = new WebAssembly.Module(bytes)
+      return {
+        bytes,
+        memories: WebAssembly.Module.exports(module).filter((e) => e.kind === "memory").map((e) => e.name),
+        dataEnd: WebAssembly.Module.exports(module).some((e) => e.name === "__data_end"),
+        imports: WebAssembly.Module.imports(module).length,
+        exports: new WebAssembly.Instance(module, {}).exports,
+      }
+    }
+    const plain = link("arrays.two.wasm", [], "2")
+    const speed = link("arrays.two-speed.wasm", ["--opt", "speed"], "2")
+    const sixteen = link("arrays.two-16.wasm", ["--memory", "16"], "2")
+    check(
+      "wasm-memories: NISH_WASM_MEMORIES=2 links plain, --opt speed and --memory 16",
+      plain.status === 0 && speed.status === 0 && sixteen.status === 0,
+      `${shown(plain)}\n${shown(speed)}\n${shown(sixteen)}`
+    )
+    if (plain.status === 0 && speed.status === 0 && sixteen.status === 0) {
+      const views = ["arrays.two.wasm", "arrays.two-speed.wasm", "arrays.two-16.wasm"].map(read)
+      check(
+        "wasm-memories: each two-memory module validates, imports nothing, exports one memory, `memory`, and no __data_end",
+        views.every((v) => WebAssembly.validate(v.bytes) && v.imports === 0 && JSON.stringify(v.memories) === '["memory"]' && !v.dataEnd),
+        JSON.stringify(views.map((v) => [v.memories, v.dataEnd, v.imports]))
+      )
+      for (const [v, what] of [
+        [views[0], "a plain link"],
+        [views[1], "--opt speed"],
+      ]) {
+        const e = v.exports
+        const old = e.memory.buffer
+        const pages = old.byteLength / 65536
+        const zero = new Uint8Array(old).every((b) => b === 0)
+        const grew = e.nish_page_grow(1)
+        check(
+          `wasm-memories: under ${what}, \`memory\` starts at 17 zeroed pages (the data and 1 MiB) apart from memory 0, and nish_page_grow grows it and detaches the old buffer`,
+          pages === 17 && zero && Number(e.nish_memory_bytes()) !== old.byteLength && grew === 17 && old.byteLength === 0 && e.memory.buffer.byteLength === 18 * 65536,
+          `pages ${pages}, zeroed ${zero}, memory 0 ${e.nish_memory_bytes()}, grow ${grew}, old ${old.byteLength}, now ${e.memory.buffer.byteLength}`
+        )
+      }
+      const fixedView = views[2].exports
+      const old = fixedView.memory.buffer
+      const grew = fixedView.nish_page_grow(1)
+      check(
+        "wasm-memories: under --memory 16, memory 0 is 16 MiB, memory 1 is fixed, nish_page_grow answers -1 and the buffer is not detached",
+        Number(fixedView.nish_memory_bytes()) === 16 << 20 && grew === -1 && old.byteLength === 17 * 65536 && fixedView.memory.buffer === old,
+        `memory 0 ${fixedView.nish_memory_bytes()}, grow ${grew}, buffer ${old.byteLength}`
+      )
+      // Memory 0's first static is at 1024, and it is never zero for arrays.ts: a fill
+      // that wrote memory 0 would show nowhere in `memory`.
+      const e = views[0].exports
+      e.nish_page_fill(1024, 0xab, 4)
+      const bytes = new Uint8Array(e.memory.buffer)
+      check(
+        "wasm-memories: nish_page_fill writes `memory` and nothing past its count",
+        bytes[1023] === 0 && bytes[1024] === 0xab && bytes[1027] === 0xab && bytes[1028] === 0,
+        [...bytes.subarray(1022, 1030)].join(" ")
+      )
+      // A pattern goes from `memory` into the top page of memory 0, which arrays.ts never
+      // reaches, and back out to another offset: a copy that read or wrote the wrong memory
+      // brings back zeros. Past the end of `memory`, the copy traps and writes nothing short.
+      const c = views[1].exports
+      const scratch = Number(c.nish_memory_bytes()) - 4096
+      new Uint8Array(c.memory.buffer).set([1, 2, 3, 4, 5, 6, 7, 8], 8192)
+      c.nish_page_copy_in(scratch, 8192, 8)
+      c.nish_page_copy_out(12288, scratch, 8)
+      const back = [...new Uint8Array(c.memory.buffer).subarray(12288, 12296)].join(" ")
+      const end = c.memory.buffer.byteLength
+      let trapped = false
+      try {
+        c.nish_page_copy_out(end - 2, scratch, 4)
+      } catch (err) {
+        trapped = err instanceof WebAssembly.RuntimeError
+      }
+      const tail = [...new Uint8Array(c.memory.buffer).subarray(end - 2)].join(" ")
+      check(
+        "wasm-memories: nish_page_copy_in and nish_page_copy_out move bytes between `memory` and memory 0, and a copy past `memory`'s end traps writing nothing",
+        back === "1 2 3 4 5 6 7 8" && trapped && tail === "0 0",
+        `back ${back}, trapped ${trapped}, tail ${tail}`
+      )
+    }
+
+    // arrays.ts calls nothing of the runtime's, so only the flag links it in.
+    const unnamed = spawnSync("bash", ["scripts/build.sh", arraysLl, "-o", path.join(dir, "arrays.unnamed.wasm"), "--profile", "wasm-host"], {
+      cwd: root,
+      encoding: "utf8",
+      timeout: 300000,
+      env: { ...process.env, NISH_WASM_MEMORIES: "2" },
+    })
+    check(
+      "wasm-memories: NISH_WASM_MEMORIES=2 links the runtime for its helpers when the inputs do not name it",
+      unnamed.status === 0 &&
+        WebAssembly.Module.exports(new WebAssembly.Module(fs.readFileSync(path.join(dir, "arrays.unnamed.wasm")))).some((e) => e.name === "nish_page_grow"),
+      shown(unnamed)
+    )
+    const bad = link("arrays.bad.wasm", [], "3")
+    check(
+      "wasm-memories: NISH_WASM_MEMORIES=3 is refused with exit 2",
+      bad.status === 2 && /NISH_WASM_MEMORIES must be 1 or 2/.test(bad.stderr) && !fs.existsSync(path.join(dir, "arrays.bad.wasm")),
+      shown(bad)
+    )
+    const threads = link("arrays.threads.wasm", ["--threads"], "2")
+    check(
+      "wasm-memories: NISH_WASM_MEMORIES=2 refuses --threads with exit 2",
+      threads.status === 2 && /cannot link --threads/.test(threads.stderr) && !fs.existsSync(path.join(dir, "arrays.threads.wasm")),
+      shown(threads)
+    )
+    const otherProfile = spawnSync("bash", ["scripts/build.sh", arraysLl, "runtime/runtime-wasm.c", "-o", path.join(dir, "arrays.other.wasm"), "--profile", "wasm"], {
+      cwd: root,
+      encoding: "utf8",
+      timeout: 300000,
+      env: { ...process.env, NISH_WASM_MEMORIES: "2" },
+    })
+    check(
+      "wasm-memories: NISH_WASM_MEMORIES=2 under another profile is refused with exit 2",
+      otherProfile.status === 2 && /links only --profile wasm-host/.test(otherProfile.stderr) && !fs.existsSync(path.join(dir, "arrays.other.wasm")),
+      shown(otherProfile)
+    )
+
+    // No CI job installs binaryen, so a stand-in wasm-opt first on PATH pins
+    // the call build.sh makes when one is there: what it passes and which
+    // module it is handed. Real binaryen on the rewritten module is untested.
+    const stubBin = path.join(dir, "stub-bin")
+    const stubLog = path.join(dir, "wasm-opt.log")
+    const stubIn = path.join(dir, "wasm-opt.in.wasm")
+    fs.rmSync(stubLog, { force: true })
+    fs.rmSync(stubIn, { force: true })
+    fs.mkdirSync(stubBin, { recursive: true })
+    fs.writeFileSync(
+      path.join(stubBin, "wasm-opt"),
+      [
+        "#!/usr/bin/env bash",
+        'printf \'%s\\n\' "$*" >> "$WASM_OPT_STUB_LOG"',
+        "in= out=",
+        'while [ $# -gt 0 ]; do case "$1" in -o) out=$2; shift 2 ;; -*) shift ;; *) in=$1; shift ;; esac; done',
+        'cp "$in" "$WASM_OPT_STUB_IN"',
+        '[ "$in" = "$out" ] || cp "$in" "$out"',
+        "",
+      ].join("\n"),
+      { mode: 0o755 }
+    )
+    const { NISH_WASM_OPT: _unpinned, ...unpinnedEnv } = process.env
+    const stubbedLink = spawnSync(
+      "bash",
+      ["scripts/build.sh", arraysLl, "runtime/runtime-wasm.c", "-o", path.join(dir, "arrays.two-opt.wasm"), "--profile", "wasm-host"],
+      {
+        cwd: root,
+        encoding: "utf8",
+        timeout: 300000,
+        env: {
+          ...unpinnedEnv,
+          PATH: `${stubBin}${path.delimiter}${process.env.PATH}`,
+          WASM_OPT_STUB_LOG: stubLog,
+          WASM_OPT_STUB_IN: stubIn,
+          NISH_WASM_MEMORIES: "2",
+        },
+      }
+    )
+    const stubCalls = fs.existsSync(stubLog) ? fs.readFileSync(stubLog, "utf8").split("\n").filter(Boolean) : []
+    let handed = null
+    if (fs.existsSync(stubIn)) {
+      const module = new WebAssembly.Module(fs.readFileSync(stubIn))
+      // The rewrite refuses a module that already declares two memories.
+      const again = attempt(() => rewrite.addMemory(fs.readFileSync(stubIn), { min: 1 }))
+      handed = {
+        twoMemories: again.error !== null && /exactly one memory/.test(again.error),
+        dataEnd: WebAssembly.Module.exports(module).some((e) => e.name === "__data_end"),
+      }
+    }
+    check(
+      "wasm-memories: NISH_WASM_MEMORIES=2 runs wasm-opt -Oz --enable-multimemory --strip-target-features on the rewritten module",
+      stubbedLink.status === 0 &&
+        stubCalls.length === 1 &&
+        /^-Oz .*--enable-multimemory .*--strip-target-features /.test(stubCalls[0]) &&
+        /, wasm-opt -Oz\)/.test(stubbedLink.stdout) &&
+        handed !== null &&
+        handed.twoMemories &&
+        !handed.dataEnd,
+      `${shown(stubbedLink)}\ncalls: ${JSON.stringify(stubCalls)}\nhanded: ${JSON.stringify(handed)}`
+    )
+  }
+}
+
 if (!only || "vite".includes(only)) {
   const why = wasmHostTools()
   if (why !== null) {
