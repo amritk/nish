@@ -47106,7 +47106,7 @@ if (!only || "vite".includes(only)) {
       ].join("\n"),
       { mode: 0o755 }
     )
-    fs.copyFileSync(path.join(root, "examples", "arrays.ts"), path.join(app, "src", "checker/arrays.ts"))
+    fs.copyFileSync(path.join(root, "examples", "arrays.ts"), path.join(app, "src", "arrays.ts"))
     fs.writeFileSync(
       path.join(app, "src", "clash.ts"),
       "export const bytes = (n: number): number => n + 1\nexport const loadSync = (n: number): number => n * 2\n"
