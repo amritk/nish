@@ -49,7 +49,7 @@ export const INTERNAL: string = "NL0003"
  * @public Number of rules that carry a code. Nothing in the compiler reads it;
  * `scripts/gen-diagnostic-codes.mjs --check` holds it to the tables' length.
  */
-export const RULE_COUNT: i32 = 1092
+export const RULE_COUNT: i32 = 1095
 
 /**
  * Fragment, code, fragment, code -- flat because the language has no tuple, and
@@ -207,6 +207,8 @@ const diagnosticRules = (): string[] => [
   "NL2484",
   "values, and an arrow stored as a value carries at most four: its captures travel inline with the reference, one 8-byte slot each, so that storing it allocates nothing; capture an object that holds the values instead",
   "NL2886",
+  ": `coerce: true` makes a decode into the class answer OK, a value it cannot read losslessly taking its field's default and an unknown key skipped, so the option is `true` or `false` and the class gives no `unknown`",
+  "NL2901",
   "` is an error type, and an error is built by `new`, by `new Error(message)` or by a `Failure` factory, never by an object literal or spread: under Node a literal is a plain object, not an `Error`, and has no stack",
   "NL2841",
   "`: a key is hashed and compared by value, or by identity for a class instance, so it is a string, a number of any width, a boolean, an enum or a class, and not an interface, an array, a nullable type or a `Result`",
@@ -247,6 +249,8 @@ const diagnosticRules = (): string[] => [
   "NL2562",
   "a non-null assertion `!` is accepted only on a read of a class's optional field with a default, `options.unit!`, which is never `undefined`; anywhere else it asserts what the checker cannot prove",
   "NL2850",
+  ": a coerced decode gives a value it cannot read its field's default, so a scalar, `string` or enum field has an initializer, a class field's object resets in place, and a union field is `| null`",
+  "NL2902",
   "; a constructor or method is named after its class, so two classes that share a name anywhere in the program cannot both declare it, whether or not either is exported; rename one of the classes",
   "NL3022",
   " and cannot be stored in an array element: a value that may be missing is never in memory; store a default with `??`, or bind it to a `const` and store it where `!== undefined` has narrowed it",
@@ -369,6 +373,8 @@ const diagnosticRules = (): string[] => [
   "NL2703",
   "` runs captures nothing: a capture it could write through would be a channel out of it that its result type does not name; pass the value as `exposeWith`'s argument instead",
   "NL2589",
+  ": a coerced decode repairs every value it reads, so every class one decode reaches is a `coerce` class or none is, and a union is coerced only as a `| null` field of one",
+  "NL2903",
   "` is given the address of the function named at the call, so a reference held in a variable or computed by an expression cannot be its callback; name the function itself",
   "NL2881",
   "`, which could be the array `parallelMapInto` is writing: another thread would be writing it while this one reads, so `dst` may not be reachable from an element of `src`",

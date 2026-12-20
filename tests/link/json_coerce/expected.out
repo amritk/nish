@@ -1,0 +1,171 @@
+PASS  clean: decodes
+PASS  clean: no repair
+PASS  clean: no reason
+PASS  clean: no stop
+PASS  clean: errorAt is -1
+PASS  convert: decodes
+PASS  convert: a number in a string
+PASS  convert: a u64 in a string
+PASS  convert: a float in a string
+PASS  convert: "true"
+PASS  convert: a number read as a string keeps its text
+PASS  convert: array elements
+PASS  convert: in a nested class
+PASS  convert: nine repairs, one a value
+PASS  convert: the reason is the first
+PASS  convert: errorAt is the first's offset
+PASS  convert: each converted
+PASS  convert: no stop
+PASS  default: decodes
+PASS  default: a non-integral float defaults
+PASS  default: a 2 for a boolean defaults
+PASS  default: an object for a string defaults
+PASS  default: an array for a class defaults it
+PASS  default: a negative u64 defaults
+PASS  default: a missing nullable field is null
+PASS  default: a missing f64 takes its initializer
+PASS  default: a missing array is empty
+PASS  default: reason is the first problem
+PASS  default: errorAt is its offset
+PASS  default: the log
+PASS  edge: decodes "w":"9223372036854775807"
+PASS  edge: value "w":"9223372036854775807"
+PASS  edge: logged "w":"9223372036854775807"
+PASS  edge: decodes "w":"-9223372036854775808"
+PASS  edge: value "w":"-9223372036854775808"
+PASS  edge: logged "w":"-9223372036854775808"
+PASS  edge: decodes "w":"9223372036854775808"
+PASS  edge: value "w":"9223372036854775808"
+PASS  edge: logged "w":"9223372036854775808"
+PASS  edge: decodes "w":"-9223372036854775809"
+PASS  edge: value "w":"-9223372036854775809"
+PASS  edge: logged "w":"-9223372036854775809"
+PASS  edge: decodes "w":"1e300"
+PASS  edge: value "w":"1e300"
+PASS  edge: logged "w":"1e300"
+PASS  edge: decodes "w":1e300
+PASS  edge: value "w":1e300
+PASS  edge: logged "w":1e300
+PASS  edge: decodes "w":"1e3"
+PASS  edge: value "w":"1e3"
+PASS  edge: logged "w":"1e3"
+PASS  edge: decodes "u":"4294967295"
+PASS  edge: value "u":"4294967295"
+PASS  edge: logged "u":"4294967295"
+PASS  edge: decodes "u":"4294967296"
+PASS  edge: value "u":"4294967296"
+PASS  edge: logged "u":"4294967296"
+PASS  edge: decodes "u":"-1"
+PASS  edge: value "u":"-1"
+PASS  edge: logged "u":"-1"
+PASS  edge: decodes "u":-1.0
+PASS  edge: value "u":-1.0
+PASS  edge: logged "u":-1.0
+PASS  edge: decodes "big":"-1"
+PASS  edge: value "big":"-1"
+PASS  edge: logged "big":"-1"
+PASS  edge: decodes "big":"-0"
+PASS  edge: value "big":"-0"
+PASS  edge: logged "big":"-0"
+PASS  edge: decodes "big":1e300
+PASS  edge: value "big":1e300
+PASS  edge: logged "big":1e300
+PASS  edge: decodes "n":"2147483648"
+PASS  edge: value "n":"2147483648"
+PASS  edge: logged "n":"2147483648"
+PASS  edge: decodes "n":"-2147483648"
+PASS  edge: value "n":"-2147483648"
+PASS  edge: logged "n":"-2147483648"
+PASS  bool: decodes 1
+PASS  bool: value 1
+PASS  bool: converted 1
+PASS  bool: at the value 1
+PASS  bool: decodes 0
+PASS  bool: value 0
+PASS  bool: converted 0
+PASS  bool: at the value 0
+PASS  bool: decodes "1"
+PASS  bool: value "1"
+PASS  bool: converted "1"
+PASS  bool: at the value "1"
+PASS  bool: decodes "0"
+PASS  bool: value "0"
+PASS  bool: converted "0"
+PASS  bool: at the value "0"
+PASS  bool: decodes "false"
+PASS  bool: value "false"
+PASS  bool: converted "false"
+PASS  bool: at the value "false"
+PASS  bool: decodes "true"
+PASS  bool: value "true"
+PASS  bool: converted "true"
+PASS  bool: at the value "true"
+PASS  missing: decodes
+PASS  missing: reason
+PASS  missing: errorAt is the }
+PASS  stop: still OK
+PASS  stop: the field read before stands
+PASS  stop: the interrupted field defaults
+PASS  stop: stopped names the tokenizer's error
+PASS  stop: and is the reason
+PASS  cap: decodes
+PASS  cap: every repair counted, the three missing keys too
+PASS  cap: past the log answers -1
+PASS  pointer: a field
+PASS  pointer: a class's value
+PASS  pointer: a missing key names its object
+PASS  pointer: each converted value, nested ones included
+PASS  pointer: ~ and / escaped, indices counted
+PASS  pointer: the root
+PASS  pointer: an array's ] names the array
+PASS  pointer: keys escaped as jsonPointerEscape writes them
+PASS  shape: decodes 0
+PASS  shape: converted iff the tokenizer reads a number: 0
+PASS  shape: decodes -0
+PASS  shape: converted iff the tokenizer reads a number: -0
+PASS  shape: decodes 12
+PASS  shape: converted iff the tokenizer reads a number: 12
+PASS  shape: decodes 1.5
+PASS  shape: converted iff the tokenizer reads a number: 1.5
+PASS  shape: decodes -2.5e3
+PASS  shape: converted iff the tokenizer reads a number: -2.5e3
+PASS  shape: decodes 1E+2
+PASS  shape: converted iff the tokenizer reads a number: 1E+2
+PASS  shape: decodes 01
+PASS  shape: converted iff the tokenizer reads a number: 01
+PASS  shape: decodes 1.
+PASS  shape: converted iff the tokenizer reads a number: 1.
+PASS  shape: decodes .5
+PASS  shape: converted iff the tokenizer reads a number: .5
+PASS  shape: decodes +1
+PASS  shape: converted iff the tokenizer reads a number: +1
+PASS  shape: decodes -
+PASS  shape: converted iff the tokenizer reads a number: -
+PASS  shape: decodes 1e
+PASS  shape: converted iff the tokenizer reads a number: 1e
+PASS  shape: decodes 1e+
+PASS  shape: converted iff the tokenizer reads a number: 1e+
+PASS  shape: decodes 0x10
+PASS  shape: converted iff the tokenizer reads a number: 0x10
+PASS  shape: decodes --1
+PASS  shape: converted iff the tokenizer reads a number: --1
+PASS  shape: decodes 1.5.5
+PASS  shape: converted iff the tokenizer reads a number: 1.5.5
+PASS  shape: decodes Infinity
+PASS  shape: converted iff the tokenizer reads a number: Infinity
+PASS  shape: decodes NaN
+PASS  shape: converted iff the tokenizer reads a number: NaN
+PASS  shape: decodes 
+PASS  shape: converted iff the tokenizer reads a number: 
+PASS  constraint: decodes
+PASS  constraint: the field takes its default
+PASS  constraint: logged as a constraint
+PASS  constraint: with its keyword
+PASS  constraint: defaulted
+PASS  constraint: a converted value in bounds decodes
+PASS  constraint: and is kept
+PASS  strict: a string for an i32 is a type error
+PASS  strict: an unknown key is an error
+PASS  strict: after reset, the strict twin refuses
+PASS  strict: and logs nothing
+json_coerce: 170 passed, 0 failed, 0 skipped

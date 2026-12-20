@@ -1,0 +1,1 @@
+main.ts:26:3: error: `Box.json` gives `coerce: true`, and `Box.shape` is a union that is not `| null`: a coerced decode gives a value it cannot read its field's default, so a scalar, `string` or enum field has an initializer, a class field's object resets in place, and a union field is `| null`

@@ -15960,7 +15960,7 @@ export const main = (): i32 => {
   | --- | --- | --- |
   | `static json` without `readonly` but with a type, `static readonly json` with a type annotation, or on a generic class | NL2492 | `json_reject_options_mutable_typed`, `json_reject_options_annotated`, `json_reject_options_generic`, and on a generic class nothing instantiates, `json_reject_options_generic_unused` |
   | options, `rename`, a key or an `optional` entry not written as the literal it must be: a module constant, an array for the object, a string for `optional`'s array | NL2493 | `json_reject_options_alias`, `json_reject_options_alias_whole`, `json_reject_options_not_object`, `json_reject_options_optional_not_array`, `json_reject_constraint_not_literal` |
-  | an option other than `rename`, `optional`, `presence`, `tag`, `unwrap`, `ref`, `rest`, `unknown` and `constraints` | NL2494 | `json_reject_options_unknown` |
+  | an option other than `rename`, `optional`, `presence`, `tag`, `unwrap`, `ref`, `rest`, `unknown`, `constraints` and `coerce` | NL2494 | `json_reject_options_unknown` |
   | an `unwrap` that is not a string literal naming the one field the class has besides its tag, or one given with another option | NL2863 | `json_reject_unwrap_misuse` |
   | a name that is not one of the class's fields | NL2495 | `json_reject_options_misspelt_rename`, `json_reject_options_misspelt_optional` |
   | a rename to a value that is not a string | NL2496 | `json_reject_options_rename_number` |
@@ -16144,6 +16144,34 @@ export const main = (): i32 => {
   did before (`tests/link/json_constraints`, whose `Plain` decoder holds no
   check). The checks are `nish/json-constraints`'s, which the compiler links
   only into a program whose classes give `constraints`.
+- **`coerce: true` takes what can be read and defaults the rest.** A class
+  with `static readonly json = { coerce: true }` decodes to an instance on
+  any input that is one JSON value: a field's value of the wrong type is
+  converted where nothing is lost (a numeric string to an integer or an
+  `f64`, a whole-valued number such as `42.0` to an integer that holds it,
+  `"true"`/`"false"` or a `0`/`1` to a `boolean`, a number or `true`/`false`
+  to its text in a `string`) and otherwise takes the field's initializer, as
+  does a missing field and a value that fails a `constraints` keyword; a
+  repeated key keeps its first value and an unknown key is skipped. Each repair is logged on the decoder, always:
+  `d.repairCount`, and per entry `repairAt(i)` (the value's byte offset),
+  `repairCode(i)` (the `JSON_DECODE_*` code strict decoding would give),
+  `repairKeyword(i)` and `repairAction(i)` (`JSON_REPAIR_CONVERTED`,
+  `JSON_REPAIR_DEFAULTED` or `JSON_REPAIR_DROPPED`); `jsonPointerAt` turns an
+  offset into the RFC 6901 pointer of the value there. The log keeps
+  `maxRepairs` entries (16 by default, at most `JSON_REPAIR_LOG_CAP`) and
+  counts the rest. Text that is not one JSON value, such as a body cut
+  short, stops the reading where it breaks and still answers
+  `JSON_DECODE_OK`: the fields not yet read keep their initializers, and
+  `d.stopped` holds the error (`JSON_DECODE_OK` when the whole input was
+  read), with `reason` and `errorAt` as before, so a caller that must refuse
+  a broken body checks `d.stopped`. Every field of a coerce class has a
+  default it can take: a scalar, string or enum field with no initializer,
+  a nested class that cannot be reset in place, or a union other than
+  `T | null` is NL2902; `coerce` that is not `true` or `false`, or given
+  with `unknown`, is NL2901; a decode that mixes coerce and strict classes,
+  and `jsonDecodeUnion` over a coerce class, is NL2903
+  (`tests/link/json_coerce`, `json_reject_coerce_option`,
+  `json_reject_coerce_default`, `json_reject_coerce_mixed`).
 - **A `JsonNumber` is a number's text.** `JsonNumber`, from `nish/json-typed`,
   holds a number as the bytes it was written in, so a field of it decodes and
   encodes any number byte for byte: an integer wider than a `u64`, a fraction

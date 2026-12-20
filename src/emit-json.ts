@@ -529,10 +529,15 @@ export const emitJsonRoute = (emitter: Emitter, sig: FunctionSig, values: string
   const self = `${jsonObjectType(receiver)} ${values[0]}`
   const object = `${jsonObjectType(info)} ${values[1]}`
   if (instance.jsonRoute === JSON_DECODE) {
+    // A coerce class's decoding starts the repair log and ends with the
+    // epilogue that answers OK whatever the input held.
+    if (info.jsonCoerce) {
+      jsonCallMethod(emitter, receiver, "coerceBegin", values[0], [])
+    }
     emitter.fn.emit(
       `call void @${jsonRequestPart(emitter, PART_DECODE, info, null, root)}(${self}, ${object})`
     )
-    return jsonCallMethod(emitter, receiver, "finish", values[0], [])
+    return jsonCallMethod(emitter, receiver, info.jsonCoerce ? "coerceFinish" : "finish", values[0], [])
   }
   emitter.fn.emit(`call void @${jsonRequestPart(emitter, PART_ENCODE, info, null, root)}(${self}, ${object})`)
   return "void"
@@ -629,6 +634,22 @@ const emitJsonReset = (
       emitJsonReset(emitter, part, cls, value, inner)
     }
   }
+}
+
+/**
+ * Gives a coerce class's field its default: its literal initializer, `null`
+ * for a nullable field with none, and otherwise the reset `emitJsonReset`
+ * writes. `checkJsonCoerceDefaults` (`src/json-typed.ts`) holds every coerce
+ * field to one of these forms.
+ */
+const emitJsonDefault = (emitter: Emitter, part: JsonPart, info: StructInfo, field: FieldInfo): void => {
+  const init = field.initializer
+  const literal = init !== null && init.kind !== NodeKind.Array && init.kind !== NodeKind.New
+  if (!literal && emitter.table.isNullable(field.type)) {
+    storeField(emitter, info, "%v", field, "null")
+    return
+  }
+  emitJsonReset(emitter, part, info, "%v", field)
 }
 
 /** The names of the rest field's `Map` methods one written function calls. */
@@ -1080,8 +1101,29 @@ const emitJsonDecodeBody = (emitter: Emitter, part: JsonPart): void => {
   if (restMap !== null) {
     jsonCallMethod(emitter, restMap, "clear", rest, [])
   }
+  const coerce = info.jsonCoerce
   if (part.kind === PART_DECODE_IN) {
     fn.emit(`br label %${loop.label}`)
+  } else if (coerce) {
+    // A value that is no object is one repair: it is stepped over, and every
+    // field takes its default with no entry of its own.
+    const mark = jsonCallMethod(emitter, part.receiver, "coerceMark", "%r", [])
+    const open = jsonCallMethod(emitter, part.receiver, "beginObject", "%r", [])
+    const other = fn.newBlock("json.notobject")
+    jsonBranch(emitter, open, loop.label, other.label)
+    fn.placeBlock(other)
+    jsonCallMethod(emitter, part.receiver, "coerceRecover", "%r", [`i32 ${mark}`])
+    for (const f of fields) {
+      const field = f.field
+      const flag: FieldInfo | null = field !== null ? field.jsonPresence : null
+      if (flag !== null) {
+        storeField(emitter, info, "%v", flag, "false")
+      }
+      if (field !== null) {
+        emitJsonDefault(emitter, part, info, field)
+      }
+    }
+    fn.emit(`br label %${done.label}`)
   } else {
     const open = jsonCallMethod(emitter, part.receiver, "beginObject", "%r", [])
     jsonBranch(emitter, open, loop.label, done.label)
@@ -1116,7 +1158,19 @@ const emitJsonDecodeBody = (emitter: Emitter, part: JsonPart): void => {
     jsonBranch(emitter, given, duplicate.label, take.label)
     fn.placeBlock(take)
     fn.emit(`store i1 true, i1* ${slot}, align 1`)
-    if (field !== null) {
+    if (field !== null && coerce) {
+      // A value the field cannot take is stepped over and the field takes
+      // its default; the decoding goes on with the next key.
+      place.field = field
+      place.type = field.type
+      const mark = jsonCallMethod(emitter, part.receiver, "coerceMark", "%r", [])
+      emitJsonDecodeField(emitter, part, f, place)
+      const kept = jsonCallMethod(emitter, part.receiver, "coerceRecover", "%r", [`i32 ${mark}`])
+      const repair = fn.newBlock("json.repair")
+      jsonBranch(emitter, kept, loop.label, repair.label)
+      fn.placeBlock(repair)
+      emitJsonDefault(emitter, part, info, field)
+    } else if (field !== null) {
       place.field = field
       place.type = field.type
       emitJsonDecodeField(emitter, part, f, place)
@@ -1129,6 +1183,10 @@ const emitJsonDecodeBody = (emitter: Emitter, part: JsonPart): void => {
   const policy = jsonUnknownPolicy(info)
   if (restMap !== null) {
     emitJsonDecodeRestKey(emitter, part, restMap, rest, loop.label, duplicate.label)
+  } else if (coerce) {
+    // An unknown key is dropped, whatever the class's `unknown` option.
+    jsonCallMethod(emitter, part.receiver, "unknownFieldAs", "%r", ["i1 true"])
+    fn.emit(`br label %${loop.label}`)
   } else if (policy === JSON_UNKNOWN_DECODER) {
     jsonCallMethod(emitter, part.receiver, "unknownField", "%r", [])
     fn.emit(`br label %${loop.label}`)
@@ -1140,7 +1198,7 @@ const emitJsonDecodeBody = (emitter: Emitter, part: JsonPart): void => {
   }
 
   fn.placeBlock(duplicate)
-  jsonCallMethod(emitter, part.receiver, "duplicateField", "%r", [])
+  jsonCallMethod(emitter, part.receiver, coerce ? "coerceDuplicate" : "duplicateField", "%r", [])
   fn.emit(`br label %${loop.label}`)
 
   // The object has closed, or the decoding failed and the calls below do
@@ -1169,6 +1227,14 @@ const emitJsonDecodeBody = (emitter: Emitter, part: JsonPart): void => {
       } else {
         emitJsonReset(emitter, part, info, "%v", field)
       }
+      fn.emit(`br label %${next.label}`)
+    } else if (field !== null && coerce) {
+      // A missing required field of a coerce class takes its default.
+      const absent = fn.newBlock("json.default")
+      jsonBranch(emitter, given, next.label, absent.label)
+      fn.placeBlock(absent)
+      jsonCallMethod(emitter, part.receiver, "coerceMissing", "%r", [])
+      emitJsonDefault(emitter, part, info, field)
       fn.emit(`br label %${next.label}`)
     } else {
       jsonBranch(emitter, given, next.label, missing.label)

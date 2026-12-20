@@ -37,6 +37,10 @@ import {
   JSON_KEYWORD_PATTERN,
   JSON_KEYWORD_UNIQUE_ITEMS,
   JSON_REF_MAX_HOPS,
+  JSON_REPAIR_CONVERTED,
+  JSON_REPAIR_DEFAULTED,
+  JSON_REPAIR_DROPPED,
+  JSON_REPAIR_LOG_CAP,
   JsonDecoder,
   JsonNumber,
   JsonRaw,
@@ -60,6 +64,7 @@ import {
   jsonEncodeU64,
   jsonEncodeU64Array,
   jsonEncodeU64ArrayOrNull,
+  jsonPointerAt,
   jsonResolveRef,
 } from "nish/json-typed";
 ```
@@ -202,6 +207,12 @@ Writes an array whose every element is a `u64`, each as `jsonEncodeU64` writes i
 <scalar-card title="json​Encode​U64​Array​Or​Null" icon="phosphor/regular/function" href="#jsonencodeu64arrayornull">
 
 Writes `null`, or the array as `jsonEncodeU64Array` writes it.
+
+</scalar-card>
+
+<scalar-card title="json​Pointer​At" icon="phosphor/regular/function" href="#jsonpointerat">
+
+The JSON Pointer of the value that starts at byte `at` of `src[off, off + len)`, such as `/tags/3`: the root is `""`, a key is written as `nish/json-pointer`'s `jsonPointerEscape` writes it (`~` as `~0`, `/` as `~1`), and an array element is its index.
 
 </scalar-card>
 
@@ -479,7 +490,7 @@ NL2493  options, `rename`, a key or an `optional` entry not written as
         object, a string for `optional`'s array); `presence` or one of
         its entries not an object literal of string literals
 NL2494  an option other than `rename`, `optional`, `presence`, `tag`,
-        `unwrap`, `ref`, `rest`, `unknown` and `constraints`
+        `unwrap`, `ref`, `rest`, `unknown`, `constraints` and `coerce`
 NL2495  a name that is not one of the class's fields; `presence` naming
         a field or a presence field the class does not declare
 NL2496  a rename to a value that is not a string
@@ -1281,6 +1292,60 @@ The elements, or `null`.
 
 </scalar-field>
 
+### jsonPointerAt
+
+The JSON Pointer of the value that starts at byte `at` of
+`src[off, off + len)`, such as `/tags/3`: the root is `""`, a key is
+written as `nish/json-pointer`'s `jsonPointerEscape` writes it (`~` as
+`~0`, `/` as `~1`), and an array element is its index. An offset at an object's or array's closing bracket answers that
+object's or array's own pointer, which is where a decoder's repair log puts
+a missing key. It answers the pointer of the value an offset that starts no
+value comes before, and, past the end or past bytes that are not JSON, the
+pointer of the place the scan stopped.
+
+It scans the bytes up to `at` under the default `JsonLimits`, after the
+decode and only when it is called: the decoder's log holds offsets so the
+decode itself never builds a path.
+
+```ts
+const jsonPointerAt: (
+  src: u8[],
+  off: i32,
+  len: i32,
+  at: i32,
+) => string
+```
+
+<scalar-field name="src" type="u8[]" required>
+
+The bytes the decoder read.
+
+</scalar-field>
+
+<scalar-field name="off" type="i32" required>
+
+Where the text starts in `src`, as given to the decoder.
+
+</scalar-field>
+
+<scalar-field name="len" type="i32" required>
+
+How many bytes of `src` the text is, as given to the decoder.
+
+</scalar-field>
+
+<scalar-field name="at" type="i32" required>
+
+The offset, in `src`, of the value to name: a `repairAt` or an `errorAt`.
+
+</scalar-field>
+
+<scalar-field name="returns" type="string">
+
+The value's JSON Pointer.
+
+</scalar-field>
+
 ### jsonResolveRef
 
 Follow the `$ref` of a decoded value to the table entry it names, and on
@@ -1376,10 +1441,14 @@ class JsonDecoder
 | `new JsonDecoder(src: u8[], off: i32, len: i32, limits: JsonLimits)` | A decoder over `src[off, off + len)`, with no error and no map key taken. |
 | `errorAt: i32` | The byte offset in the input of the token the error was found at; `-1` until one. |
 | `failed: i32` | `JSON_DECODE_OK`, or the first `JSON_DECODE_*` or `JSON_TOK_ERR_*` code. |
-| `failedKeyword: i32` | The `JSON_KEYWORD_*` constant of the `constraints` keyword a value broke; it means something only while `failed` is `JSON_DECODE_CONSTRAINT`, and `reset` leaves it. |
+| `failedKeyword: i32` | The `JSON_KEYWORD_*` constant of the `constraints` keyword a value broke; it means something only while `failed` is `JSON_DECODE_CONSTRAINT`, and `reset` leaves it. Under `coerce`, the keyword of the first constraint a value broke. |
 | `ignoreUnknown: boolean` | Step over a key that names no field instead of failing with `JSON_DECODE_UNKNOWN`. |
 | `mapKeys: i32` | The keys the maps of this decoding have taken so far; `reset` clears it. |
 | `maxMapKeys: i32` | The most keys every `Map` field of one decoding may take together, 4,096 unless set; past it, `JSON_DECODE_MAP_LIMIT`. At `0` or below, no map may take a key, so a map's only accepted value is `{}`. |
+| `maxRepairs: i32` | The most repairs the log keeps, 16 unless set; later ones are only counted. |
+| `reason: i32` | Under `coerce`, the code of the first problem the decoding repaired or stopped at, `JSON_DECODE_OK` when there was none; `errorAt` is its offset. |
+| `repairCount: i32` | Under `coerce`, how many repairs the decoding made, logged or not. |
+| `stopped: i32` | Under `coerce`, the `JSON_DECODE_*` or `JSON_TOK_ERR_*` code the decoding stopped reading at, `JSON_DECODE_OK` when it read the whole input; the field it interrupted and every later one took its default. |
 | `beginArray(): boolean` | Takes the next value as the opening of an array. |
 | `beginObject(): boolean` | Takes the next value as the opening of an object. |
 | `boolean(): boolean` | The next value as a `boolean`. |
@@ -1401,6 +1470,10 @@ class JsonDecoder
 | `nextElement(): boolean` | Whether the open array has another element, whose first token is then held for the read that follows. |
 | `nextField(): boolean` | Reads the next key of the open object, or its end. |
 | `number(n: JsonNumber): void` | The next value as a `JsonNumber`: its text, copied into `n`'s bytes exactly as the input writes it. Anything but a number is `JSON_DECODE_TYPE`, and `n` keeps the number it held. Its bytes are reused, and grown only for a longer number. |
+| `repairAction(i: i32): i32` | What logged repair `i` did. |
+| `repairAt(i: i32): i32` | The byte offset of logged repair `i`: the value's first byte, or the `}` of the object that left out a key. |
+| `repairCode(i: i32): i32` | The code strict decoding fails with for logged repair `i`. |
+| `repairKeyword(i: i32): i32` | The constraint keyword of logged repair `i`. |
 | `reset(src: u8[], off: i32, len: i32): void` | Starts over on `src[off, off + len)`, keeping the limits, `ignoreUnknown` and `maxMapKeys`, and clearing any error and the count of map keys taken. |
 | `string(cur: string): string` | The next value as a string: `cur` itself when the input's string is equal to it, which allocates nothing, and a new string otherwise. |
 | `stringArray(xs: string[]): string[]` | The next value as an array whose every element is a string, read as `string(cur)` reads one, each against the string its slot holds, into `xs`.<br><br>Each element overwrites the slot `xs` already has or is pushed past its end, and the slots left over are popped, so an array no longer than `xs` grows nothing. Only the container is reused: an element whose text changed is a new string. A value that is not an array fails with `JSON_DECODE_TYPE`, or with the tokenizer's code when the input is malformed, and leaves `xs` untouched; a failure inside the array leaves its contents unspecified. |
@@ -1486,6 +1559,8 @@ class JsonRaw
 
 ## Limits
 
+<scalar-grid cols="2">
+
 <scalar-card title="32" icon="phosphor/regular/hash">
 
 `JSON_REF_MAX_HOPS: i32`
@@ -1493,6 +1568,17 @@ class JsonRaw
 The most refs `jsonResolveRef` follows from one value before it answers `JSON_DECODE_REF_DEPTH`.
 
 </scalar-card>
+
+<scalar-card title="65,536" icon="phosphor/regular/hash">
+
+`JSON_REPAIR_LOG_CAP: i32`
+
+The most repairs a decoder's log ever holds, whatever `maxRepairs` says,
+so the log's four slots a repair stay inside an `i32` index.
+
+</scalar-card>
+
+</scalar-grid>
 
 ## Constants
 
@@ -1757,6 +1843,30 @@ A key that names no field of the class, while `ignoreUnknown` is off; `errorAt` 
 `JSON_KEYWORD_UNIQUE_ITEMS: i32`
 
 `failedKeyword` for `uniqueItems`.
+
+</scalar-card>
+
+<scalar-card title="1" icon="phosphor/regular/hash">
+
+`JSON_REPAIR_CONVERTED: i32`
+
+A repair that read the value as another JSON type of the same meaning: `"42"` as `42`, `1` as `true`.
+
+</scalar-card>
+
+<scalar-card title="2" icon="phosphor/regular/hash">
+
+`JSON_REPAIR_DEFAULTED: i32`
+
+A repair that gave the field its class default, because its value could not be read or was missing.
+
+</scalar-card>
+
+<scalar-card title="3" icon="phosphor/regular/hash">
+
+`JSON_REPAIR_DROPPED: i32`
+
+A repair that dropped a repeated key's value and kept the first.
 
 </scalar-card>
 
