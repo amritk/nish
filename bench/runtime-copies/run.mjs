@@ -22,8 +22,10 @@
 //                        hash key; main.ts hashes no string, so it has no
 //                        key to pin. Each byte-identical copy is counted
 //                        too, and the last lines print the A-vs-A band: the
-//                        widest distance of a copy from its build, which the
-//                        pins make 0
+//                        widest distance of a copy from its build, in Ir an
+//                        iteration (and the total's in percent). The pins hold it under
+//                        0.1 Ir: the copy's longer path and the ring's set-up
+//                        move a whole run by a few dozen Ir, not an iteration
 //     --rounds N         timed rounds a case runs at least (default 11); the
 //                        median is reported with the min–max spread
 //     --cpu <cpu>        x86-64, the baseline and the default, or x86-64-v3,
@@ -322,18 +324,15 @@ if (instructions) {
   )
   const W = [14, 10, 14, 9, 10]
   const row = (cells) => cells.map((x, i) => (i < 2 ? x.padEnd(W[i]) : x.padStart(W[i]))).join(" ")
-  // A memcpy figure of 0 on both sides (no call to glibc's copies) is no distance.
-  const pct = (a, b) => {
-    if (a === b) {
-      return 0
-    }
-    return b === 0 ? Number.POSITIVE_INFINITY : (100 * (a - b)) / b
-  }
+  const pct = (a, b) => (100 * (a - b)) / b
+  // A case whose loop calls no glibc copy can read a hair below 0, the two
+  // runs' start-ups differing by a few Ir: print it as 0, not -0.
+  const whole = (x) => String(Math.round(x) || 0)
   const signed = (p) => `${p >= 0 ? "+" : ""}${p.toFixed(1)}%`
   console.log(row(["case", "column", "an iteration", "vs nish", "memcpy"]))
   // The A-vs-A band: the widest distance, over the cases, of a byte-identical
-  // copy from its build. Cachegrind with the pins above is deterministic, so a
-  // band that is not 0 means a pin no longer holds and no row can be read.
+  // copy from its build. With the pins above a copy reads within 0.1 Ir of its
+  // build; a wider band means a pin no longer holds and no row can be read.
   const band = new Map()
   for (const c of cases) {
     const per = new Map()
@@ -349,12 +348,13 @@ if (instructions) {
     for (const col of columns) {
       const p = per.get(col.id)
       const vs = col.id === "nish" ? "" : signed(pct(p.total, nish.total))
-      console.log(row([c.name, col.id, p.total.toFixed(0), vs, p.memcpy.toFixed(0)]))
+      console.log(row([c.name, col.id, whole(p.total), vs, whole(p.memcpy)]))
       if (col.id.endsWith("-copy")) {
         const of = per.get(col.id.slice(0, -"-copy".length))
-        const b = band.get(col.id) ?? { total: 0, memcpy: 0 }
+        const b = band.get(col.id) ?? { ir: 0, total: 0, memcpy: 0 }
+        b.ir = Math.max(b.ir, Math.abs(p.total - of.total))
         b.total = Math.max(b.total, Math.abs(pct(p.total, of.total)))
-        b.memcpy = Math.max(b.memcpy, Math.abs(pct(p.memcpy, of.memcpy)))
+        b.memcpy = Math.max(b.memcpy, Math.abs(p.memcpy - of.memcpy))
         band.set(col.id, b)
       }
     }
@@ -362,7 +362,7 @@ if (instructions) {
   for (const [id, b] of band) {
     console.log(
       `band: ${id.slice(0, -"-copy".length)} vs ${id}, the widest over ${cases.length} case(s):` +
-        ` total ±${b.total.toFixed(2)}%, memcpy ±${b.memcpy.toFixed(2)}%`
+        ` total ±${b.ir.toFixed(2)} Ir (±${b.total.toFixed(3)}%), memcpy ±${b.memcpy.toFixed(2)} Ir`
     )
   }
   process.exit(0)
