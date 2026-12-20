@@ -15,7 +15,7 @@ stages:
     issue: 1919
     todos:
       - id: w5-fact
-        content: Add the i >= n fact family to src/bounds.ts with positive and negative cases — see WP31 W5
+        content: Add the i >= n fact family to src/analysis/bounds.ts with positive and negative cases — see WP31 W5
         status: pending
   - id: w6-merge-instantiations
     title: WP31 W6 — merging instantiations that differ only by range
@@ -26,7 +26,7 @@ stages:
     issue: 1936
     todos:
       - id: w6-merge
-        content: Merge range-only instantiations in src/generics.ts and measure code size on a real program — see WP31 W6
+        content: Merge range-only instantiations in src/checker/generics.ts and measure code size on a real program — see WP31 W6
         status: pending
   - id: w7-mask-min
     title: WP31 W7 — x & 255 and Math.min(x, 255) as fact sources
@@ -37,7 +37,7 @@ stages:
     issue: 1957
     todos:
       - id: w7-sources
-        content: Add the mask and Math.min fact sources to src/bounds.ts once a measurement asks — see WP31 W7
+        content: Add the mask and Math.min fact sources to src/analysis/bounds.ts once a measurement asks — see WP31 W7
         status: pending
 ---
 

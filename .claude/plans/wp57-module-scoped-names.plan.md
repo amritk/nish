@@ -26,7 +26,7 @@ stages:
     issue: 1898
     todos:
       - id: s3c-members
-        content: Build member and constructor symbols from the owner's symbol in src/structs.ts and src/generics.ts — see WP57 S3c — member and constructor symbols spelled from their owner's symbol
+        content: Build member and constructor symbols from the owner's symbol in src/checker/structs.ts and src/checker/generics.ts — see WP57 S3c — member and constructor symbols spelled from their owner's symbol
         status: pending
   - id: s3d-private-qualified
     title: WP57 S3d — a private class or interface qualified by its module path when it would clash
@@ -36,7 +36,7 @@ stages:
     issue: 1980
     todos:
       - id: s3d-qualify
-        content: Qualify a clashing private class or interface symbol by module path and move name lookups to structByType in src/members.ts — see WP57 S3d — a private class or interface qualified by its module path when it would clash
+        content: Qualify a clashing private class or interface symbol by module path and move name lookups to structByType in src/checker/members.ts — see WP57 S3d — a private class or interface qualified by its module path when it would clash
         status: pending
       - id: s3d-docs
         content: Add negative tests, the LANGUAGE.md rule and the guide page for the new accepted case — see WP57 S3d — a private class or interface qualified by its module path when it would clash
@@ -67,11 +67,11 @@ Likely files: `src/emit*.ts`, `src/header*.ts`.
 
 ## WP57 S3c — member and constructor symbols spelled from their owner's symbol
 The three member sites build `<owner symbol>.<name>`; displays keep the source name. Depends on S3a; after S3b to keep each diff to one kind of site. Note's release line: `refactor(codegen): spell a member's symbol from its owner's symbol`.
-Likely files: `src/structs.ts`, `src/generics.ts`.
+Likely files: `src/checker/structs.ts`, `src/checker/generics.ts`.
 
 ## WP57 S3d — a private class or interface qualified by its module path when it would clash
 The user-visible stage: a private class or interface that would clash across modules is qualified by module path, with the clash checks over the symbols. Lookups inside one module that go by name (`members.ts`'s `structOf`, the 51 `.struct(nameOf(...))` sites) move to `structByType` where a qualified local struct would otherwise be missed. Construct-style checklist: golden `.ll`, `llvm-as`, round trip, a negative, LANGUAGE.md rule, guide page.
-Likely files: `src/structs.ts`, `src/members.ts`, `src/program.ts`, `docs/LANGUAGE.md`, `docs/guide/`.
+Likely files: `src/checker/structs.ts`, `src/checker/members.ts`, `src/checker/program.ts`, `docs/LANGUAGE.md`, `docs/guide/`.
 
 ## WP57 S3e — a class or interface renamed on import
 Rename on import for a class or interface; needs only S3a. Likely files: `src/` import resolution, `docs/LANGUAGE.md`, `docs/guide/`.

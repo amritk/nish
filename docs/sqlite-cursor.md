@@ -1260,7 +1260,7 @@ over the loop's change alone, against a run-to-run spread of about 80.
 
 `runtime/sqlite/nish-sqlite.c` starts with `#include "sqlite3.c"`, and
 `sqlite3.c` is no longer a unit of its own (otherwise every SQLite symbol would
-be defined twice). `scripts/build.sh` and `src/run-cache.ts` (`sqliteUnits`)
+be defined twice). `scripts/build.sh` and `src/driver/run-cache.ts` (`sqliteUnits`)
 compile every `.c` in `runtime/sqlite/` except `sqlite3.c`, so the one unit is
 `nish-sqlite.c`. It is compiled as `sqlite3.c` was: a native object with
 `-flto` stripped, the same `-DSQLITE_*` options and `NISH_SQLITE_CFLAGS`. The

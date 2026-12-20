@@ -44,7 +44,7 @@ export const QUIC_ACK_MAX_RANGES: i32 = 32
 /**
  * One more than `n`, or -1 when `n` is below 0 or already `QUIC_MAX_VARINT`,
  * the largest packet number or count a varint carries (RFC 9000 §16).
- * Counted down from `QUIC_MAX_VARINT`, so the sum is one `src/bounds.ts`
+ * Counted down from `QUIC_MAX_VARINT`, so the sum is one `src/analysis/bounds.ts`
  * proves, never a wrap.
  */
 const quicAckNext = (n: i64): i64 => {

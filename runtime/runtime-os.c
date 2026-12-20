@@ -31,7 +31,7 @@
    the environment, priorities and subprocesses (S3), on the wide Win32 API
    with UTF-8 paths (docs/wp79-windows-target.md §3.1 and §4). A subprocess
    with chosen descriptors (`spawnWithFds`) has no Windows form; the checker
-   refuses it on this target (src/capabilities.ts). */
+   refuses it on this target (src/capabilities/capabilities.ts). */
 #include <windows.h>
 #include <aclapi.h>
 #include <bcrypt.h>
@@ -2922,7 +2922,7 @@ int32_t nish_realpath_into(const nish_str *path, nish_str **out) {
    this file is compiled — a cross build compiles the runtime for the target,
    so the answer is the target's — which is why each is a string in constant
    data handed back by address: no allocation and no load, and `readnone` on
-   the declaration (src/runtime.ts) is a fact rather than a hope. The
+   the declaration (src/codegen/runtime.ts) is a fact rather than a hope. The
    spellings are Node's, so a program reads the same answer from this runtime
    and from `runtime/shim.mjs`; anything neither branch names is "unknown",
    which is what `--target host` then refuses. Contracts: nish.h.

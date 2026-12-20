@@ -8,7 +8,7 @@ its builtins compile for the triple and its programs run under Wine and on
 `720fbd8f`. Tracking issue: #3054.
 
 A Nish program builds for four native triples and two wasm32 ones
-(`supportedTargets` in `src/target.ts`). None is Windows:
+(`supportedTargets` in `src/codegen/target.ts`). None is Windows:
 [INSTALL.md](INSTALL.md#windows) and the [FAQ](FAQ.md#can-i-use-this-on-windows)
 send a Windows user to WSL, which runs the compiler and the program inside
 Linux. This package makes a program built on Linux or macOS run on Windows as
@@ -23,7 +23,7 @@ each runtime file and each builtin becomes on Windows and which stage does it
 | Decision | Chosen | Why |
 | --- | --- | --- |
 | ABI and triple | `x86_64-w64-windows-gnu`, the mingw-w64 ABI | clang and lld support the triple as a cross target from Linux and macOS, and Debian and Ubuntu package its sysroot. The MSVC ABI (`x86_64-pc-windows-msvc`) is rejected: its headers, CRT and import libraries ship only with Visual Studio's SDK, whose licence does not let CI fetch them onto a Linux runner. |
-| Sysroot | Ubuntu's `mingw-w64` packages, installed by apt as CI installs `wasi-libc`, found as `MINGW_SYSROOT=/usr/x86_64-w64-mingw32` the way `scripts/build.sh` finds `WASI_SYSROOT=/usr` | The owner's choice, as the plan records it. Ubuntu 24.04's `mingw-w64-x86-64-dev` (11.0.1-3build1) carries the import libraries (`libws2_32.a`, `libbcrypt.a`), winpthreads (`libwinpthread.a`) and the CRT; `gcc-mingw-w64-x86-64`'s `libgcc` supplies `__chkstk_ms` and the other builtins clang calls. The system's clang and `ld.lld` compile and link, as for every other triple. `libgcc` is not under `MINGW_SYSROOT`: the package installs it under `/usr/lib/gcc/x86_64-w64-mingw32/<version>-posix` (and a `-win32` twin), so the link adds that directory with `-L` and takes the `posix` flavour, the one built against winpthreads; S2's probe finds the version directory rather than naming one. Its default CRT is `msvcrt.dll` (its `libmsvcrt.a` is byte-identical to `libmsvcrt-os.a`, which imports `msvcrt.dll`). That serves the runtime, which reaches the operating system through the wide Win32 API and uses no CRT locale, wide `printf` or UTF-8 `fopen`; S2 checks every libc call `src/c-symbols.ts` reserves against it. See the open decision below. |
+| Sysroot | Ubuntu's `mingw-w64` packages, installed by apt as CI installs `wasi-libc`, found as `MINGW_SYSROOT=/usr/x86_64-w64-mingw32` the way `scripts/build.sh` finds `WASI_SYSROOT=/usr` | The owner's choice, as the plan records it. Ubuntu 24.04's `mingw-w64-x86-64-dev` (11.0.1-3build1) carries the import libraries (`libws2_32.a`, `libbcrypt.a`), winpthreads (`libwinpthread.a`) and the CRT; `gcc-mingw-w64-x86-64`'s `libgcc` supplies `__chkstk_ms` and the other builtins clang calls. The system's clang and `ld.lld` compile and link, as for every other triple. `libgcc` is not under `MINGW_SYSROOT`: the package installs it under `/usr/lib/gcc/x86_64-w64-mingw32/<version>-posix` (and a `-win32` twin), so the link adds that directory with `-L` and takes the `posix` flavour, the one built against winpthreads; S2's probe finds the version directory rather than naming one. Its default CRT is `msvcrt.dll` (its `libmsvcrt.a` is byte-identical to `libmsvcrt-os.a`, which imports `msvcrt.dll`). That serves the runtime, which reaches the operating system through the wide Win32 API and uses no CRT locale, wide `printf` or UTF-8 `fopen`; S2 checks every libc call `src/capabilities/c-symbols.ts` reserves against it. See the open decision below. |
 | Architectures | x86_64 only | `aarch64-w64-windows-gnu` waits until S4 has landed and a Windows-on-ARM runner exists to test it on. |
 | What runs on Windows | programs, not the compiler | `nish` stays a Linux and macOS executable (and runs under WSL for a Windows developer). `--target x86_64-w64-windows-gnu` cross-compiles and cross-links a `.exe`. Porting the compiler would need `scripts/build.sh` and the toolchain probes rewritten for a shell Windows does not have. |
 | Threads | winpthreads, from the sysroot | `runtime-parallel.c` and `runtime-cross.c` keep their `pthread_*` calls; winpthreads implements them over Windows threads, so the parallel runtime needs no second copy. |
@@ -172,7 +172,7 @@ A value no platform takes stays `EINVAL` (22), as on Linux. Each row gets a
 ### 3.3 How a refusal is reported
 
 Two new diagnostic codes, assigned by S2 as the next free numbers in the
-`NL2xxx` band of `src/codes.ts`, each provoked by a `tests/link` negative
+`NL2xxx` band of `src/diagnostics/codes.ts`, each provoked by a `tests/link` negative
 with an `expected.err`:
 
 - **refused on Windows**: "`` `X` reaches <what>, which `x86_64-w64-windows-gnu`
@@ -185,8 +185,8 @@ with an `expected.err`:
   `tests/wordings/unreachable.txt`, for the next stage-by-stage port.
 
 Both are reported the way a wasm32 build reports a builtin that reaches the
-operating system today: `src/capabilities.ts` gives each builtin a
-capability, and `reportHostless` in `src/compilation.ts` names the chain of
+operating system today: `src/capabilities/capabilities.ts` gives each builtin a
+capability, and `reportHostless` in `src/driver/compilation.ts` names the chain of
 calls from the program's own code to the builtin, so a `std/` function that
 reaches `sendFd` three calls down is refused with the chain, not with a line
 inside `std/`. S2 adds one table, keyed by builtin name like
@@ -195,7 +195,7 @@ inside `std/`. S2 adds one table, keyed by builtin name like
 
 A `std/` module whose native code reaches a refused builtin but has a Windows
 answer gets a twin, as a wasm build compiles `<name>.wasm32.ts` in place of
-`<name>.ts` today (`src/module-twins.ts`, `src/std-modules.ts`):
+`<name>.ts` today (`src/features/module-storage/twins.ts`, `src/checker/std-modules.ts`):
 `<name>.windows.ts` is compiled in place of `<name>.ts` for the Windows triple.
 S2 planned the mechanism and S4 added it, with its first two twins:
 `std/crypto/pki-roots-host.windows.ts`, whose loader reads the system store
@@ -511,7 +511,7 @@ requires.
 | Stage | Delivers | Gate |
 | --- | --- | --- |
 | S1 | this note | `node docs/check-links.mjs`, `npm run lint` |
-| S2 | the triple in `src/target.ts`, the apt sysroot, `scripts/build.sh`'s link, the §2 S2 rows, both refusal codes with their `tests/link` negatives, the `windows` section under Wine | hello world, the clocks and entropy pass under Wine; every §3.2 builtin and every not-yet-ported one refuses |
+| S2 | the triple in `src/codegen/target.ts`, the apt sysroot, `scripts/build.sh`'s link, the §2 S2 rows, both refusal codes with their `tests/link` negatives, the `windows` section under Wine | hello world, the clocks and entropy pass under Wine; every §3.2 builtin and every not-yet-ported one refuses |
 | S3 | files, processes, the terminal, the `windows-latest` job | the §4.6 quoting and batch checks, the §4.3 reparse-point refusal and the §4.2 DACL pass natively |
 | S3b | threads (`runtime-parallel.c`, `runtime-cross.c` on winpthreads) and SQLite (`SQLITE_OS_WIN`) | a data-parallel program and a SQLite round trip pass natively |
 | S4 | sockets, `poll*`, `unixSocketPair`, `nish:async`, TLS roots | an HTTP/1.1 server built with `std/net/serve.ts`'s `serve`, a `std/net/postgres-async.ts` pool's wake pair and a TLS client round trip pass natively |

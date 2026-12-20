@@ -205,7 +205,7 @@
 #                            input X.ll is <dir>/X.o, linked as it stands when
 #                            the file is there and compiled into it when it is
 #                            not, so the caller keeps every object it compiled
-#                            (`nish run`'s module cache, src/build-cache.ts).
+#                            (`nish run`'s module cache, src/driver/build-cache.ts).
 #                            The inputs' file names must differ.
 #   --link-lib <name>        debug, speed and size only: link the C library
 #                            <name> (-l<name>, after the inputs and before -lm);
@@ -458,7 +458,7 @@ halves="runtime-text.c runtime-os.c runtime-parallel.c runtime-cross.c runtime-h
 # Windows (WP79 S2) links the halves its runtime has. The io_uring,
 # terminal, sandbox and shared-memory halves are POSIX through and through,
 # and the compiler refuses every builtin that reaches them on that triple
-# (src/capabilities.ts), so no Windows module calls into one. The terminal
+# (src/capabilities/capabilities.ts), so no Windows module calls into one. The terminal
 # builtins' console form (S3) is in runtime-os.c; the network half has a
 # Winsock branch (S4).
 if [ "$windows" = 1 ]; then
@@ -485,7 +485,7 @@ done
 # stay as they were. The test reads `declare` lines, and only before the first
 # `"` on one, rather than any `@sqlite3_` in the file, because a string
 # constant or a quoted name may hold one. It is one rule with `callsSqlite` in
-# src/run-cache.ts, which decides whether a link asks the runtime cache for
+# src/driver/run-cache.ts, which decides whether a link asks the runtime cache for
 # SQLite's objects; change both or neither. A caller
 # that names a runtime/sqlite/*.c input itself is left alone, as `halves`
 # leaves a runtime half: naming one object twice is a duplicate-symbol error.
@@ -544,7 +544,7 @@ fi
 # that declares one of its `nishgfx_*` functions gets runtime/gfx/'s units
 # compiled and linked against SDL3 and wgpu-native (`gfx_objects`). Any other
 # program compiles and links none of it, so its link line and binary stay as
-# they were. It is one rule with `callsGfx` in src/run-cache.ts, which keys a
+# they were. It is one rule with `callsGfx` in src/driver/run-cache.ts, which keys a
 # run's binary on runtime/gfx/ and the libraries; change both or neither. The
 # libraries are not in the tree: they are read from $NISH_GFX_PREFIX/{include,lib},
 # or from build/gfx/<platform>/, where scripts/fetch-gfx.sh puts them.
@@ -1216,7 +1216,7 @@ case "$profile" in
     # AES kernels behind `nish_aes_hw`, std/crypto/sha256.ts's block function behind
     # `nish_sha256_hw`, std/crypto/chacha20poly1305.ts's keystream loop behind
     # `nish_chacha20_hw` and std/compress/checksum.ts's CRC-32 and Adler-32
-    # kernels behind `nish_crc32_hw` and `nish_adler32_hw` (src/kernels.ts). runtime-aes.c's, runtime-sha256.c's,
+    # kernels behind `nish_crc32_hw` and `nish_adler32_hw` (src/features/simd/kernels.ts). runtime-aes.c's, runtime-sha256.c's,
     # runtime-chacha20.c's and runtime-checksum.c's wasm32 builds answer 0 there,
     # so the Nish code runs, and
     # each is added only for such IR: every other module links the bytes it always did.
@@ -1240,7 +1240,7 @@ case "$profile" in
       fi
     done
     # IR of either kind that imports std/json or calls nish/bytes's byte-class runs
-    # calls runtime-bytes.c's kernels (src/kernels.ts), which compile freestanding:
+    # calls runtime-bytes.c's kernels (src/features/simd/kernels.ts), which compile freestanding:
     # the scalar path, or the 128-bit one under -msimd128. It is added the same way,
     # only for such IR and only when the caller has not named it.
     bytes_named=0
@@ -1496,8 +1496,8 @@ case "$profile" in
       # listed for IR it did not write. wasm-ld exports `memory` itself.
       #
       # A standard library function is not exported: its symbol carries the
-      # package prefix `nish.` (src/packages.ts, `packageSymbolPrefix`), the
-      # loader names only the root package's functions (src/interop-abi.ts,
+      # package prefix `nish.` (src/driver/packages.ts, `packageSymbolPrefix`), the
+      # loader names only the root package's functions (src/interop/abi.ts,
       # `externalFunctions`), and an export is a root `--gc-sections` keeps,
       # so exporting them would ship every function of each std module the
       # program imports. The one root-package symbol spelled that way is a

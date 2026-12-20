@@ -11,10 +11,10 @@ stages:
     issue: 3149
     todos:
       - id: s1-accept
-        content: Replace the extends refusal in src/statements.ts (the heritage at node.children[3]) with a resolution in src/structs.ts that copies the parent's fields first into the child's field list, in order — see S1 Layout
+        content: Replace the extends refusal in src/checker/statements.ts (the heritage at node.children[3]) with a resolution in src/checker/structs.ts that copies the parent's fields first into the child's field list, in order — see S1 Layout
         status: pending
       - id: s1-mark-early
-        content: Mark every ancestor implemented in pass 1, beside markTemplateImplements and markBoundImplements in src/checker.ts, because src/module-storage.ts and inlineElementStruct in src/program.ts read the flag before structs are collected — see S1 Widening
+        content: Mark every ancestor implemented in pass 1, beside markTemplateImplements and markBoundImplements in src/checker/checker.ts, because src/features/module-storage/storage.ts and inlineElementStruct in src/checker/program.ts read the flag before structs are collected — see S1 Widening
         status: pending
       - id: s1-order
         content: Collect a parent before its child whatever the declaration order, and refuse a cycle (B extends A, A extends B, and B extends B) with a new code — see S1 Layout
@@ -35,10 +35,10 @@ stages:
         content: Refuse an extends clause on a union variant, and an interface that extends a union variant, under the redeclare code or a new one, with a case each, until S3 — see S1 Refusals
         status: pending
       - id: s1-spread
-        content: Extend rejectWideSpreads in src/compilation.ts to interfaces that extend, so a spread of an A that may hold a wider B is NL3055 as for a class, with a reject case — see S1 Widening
+        content: Extend rejectWideSpreads in src/driver/compilation.ts to interfaces that extend, so a spread of an A that may hold a wider B is NL3055 as for a class, with a reject case — see S1 Widening
         status: pending
       - id: s1-padding
-        content: Hold an extending interface to the narrower padding rewrite in src/structs.ts that a class implementing an interface gets, with the parent as the fixed prefix, and pin its warning text with a case — see S1 Layout
+        content: Hold an extending interface to the narrower padding rewrite in src/checker/structs.ts that a class implementing an interface gets, with the parent as the fixed prefix, and pin its warning text with a case — see S1 Layout
         status: pending
       - id: s1-audit
         content: Audit every reader of implementsNames, implementsInfos, implemented and compactImplementer listed in S1 Widening for an interface with a parent, with a case for each reader whose behaviour changes — see S1 Widening
@@ -71,10 +71,10 @@ stages:
     issue: 3150
     todos:
       - id: s2-instantiate
-        content: Resolve a generic parent with instantiateWritten while the child's type parameters are bound, as WP18 G5 does for implements in src/structs.ts, and mark the parent template implemented — see S2 Generic parents
+        content: Resolve a generic parent with instantiateWritten while the child's type parameters are bound, as WP18 G5 does for implements in src/checker/structs.ts, and mark the parent template implemented — see S2 Generic parents
         status: pending
       - id: s2-constraint
-        content: Make a type parameter constrained by A accept a B that extends A (T extends A in src/generics.ts checkConstraints), with a case — see S2 Generic parents
+        content: Make a type parameter constrained by A accept a B that extends A (T extends A in src/checker/generics.ts checkConstraints), with a case — see S2 Generic parents
         status: pending
       - id: s2-docs
         content: Update the generic-interfaces rule in docs/LANGUAGE.md, docs/guide/language/generics.md and the goldens — see S2 Generic parents
@@ -89,7 +89,7 @@ stages:
         content: Settle how a variant names its tag when the tag lives in the base (Decision needed in S3) and record the answer in docs/LANGUAGE.md — see S3 Variants
         status: pending
       - id: s3-variant-base
-        content: Let a variant interface extend a base under that answer in src/structs.ts and the union collector, keeping reject_union_implements_variant's rule that the base is not itself a variant — see S3 Variants
+        content: Let a variant interface extend a base under that answer in src/checker/structs.ts and the union collector, keeping reject_union_implements_variant's rule that the base is not itself a variant — see S3 Variants
         status: pending
       - id: s3-docs
         content: Update docs/guide/language/unions.md, the LANGUAGE.md union section and the goldens — see S3 Variants
@@ -98,7 +98,7 @@ stages:
 
 ## Context
 
-[`src/statements.ts`](../../src/statements.ts) refuses an interface's heritage clause: "Interface inheritance (`extends`) is not supported; list every field" (`tests/cases/reject_iface_extends`, `reject_generic_interface_extends`). Records are nominal. The only widening in the language is a class to an interface it `implements`, and that is a prefix rule (WP25): the interface's fields are the class's first fields, so the conversion is one pointer recast ([`checkImplements`](../../src/structs.ts), [`coercesTo`](../../src/structs.ts), `recordCoercion` in [`src/expressions.ts`](../../src/expressions.ts)).
+[`src/checker/statements.ts`](../../src/checker/statements.ts) refuses an interface's heritage clause: "Interface inheritance (`extends`) is not supported; list every field" (`tests/cases/reject_iface_extends`, `reject_generic_interface_extends`). Records are nominal. The only widening in the language is a class to an interface it `implements`, and that is a prefix rule (WP25): the interface's fields are the class's first fields, so the conversion is one pointer recast ([`checkImplements`](../../src/checker/structs.ts), [`coercesTo`](../../src/checker/structs.ts), `recordCoercion` in [`src/checker/expressions.ts`](../../src/checker/expressions.ts)).
 
 Ported TypeScript leans on `interface B extends A` for shared fields. The OpenAPI generator that prompted this has many of them. Today each one has to be flattened by hand, and the B values can no longer pass where an A is wanted.
 
@@ -109,24 +109,24 @@ Ported TypeScript leans on `interface B extends A` for shared fields. The OpenAP
 - **One parent, prefix only.** A prefix fixes every offset. With two parents, the second parent's fields cannot sit at offset 0 too, so widening to it would need an adjustment or a vtable. Multiple `extends` is refused.
 - **Flat layout.** B is laid out as one flat struct of A's fields followed by B's. Flat structs with the same leading fields give those fields the same offsets (the C common initial sequence), so a chain C implements B extends A keeps every offset.
 - **Widening reuses the implements bookkeeping.** An interface's ancestors go into its `implementsNames`/`implementsInfos`. A class implementing B gets B's ancestors as well. `coercesTo` never checks the source's kind, so B to A and C to A take the existing path, and `checkImplements` against A holds by construction.
-- **A parent becomes a view.** Once something extends A, A is marked `implemented` (WP15 §2a). An `A[]` then holds one pointer per slot, as it does for an interface with class implementers, and its inline record layout is gone (`inlineElementStruct` in [`src/program.ts`](../../src/program.ts) returns null). This is the one cost. It falls only on programs that write `extends`; S1 measures it and `docs/LANGUAGE.md` states it (see S1 Array cost).
-- **Local parents only.** Implementing an imported interface other than `Error` is refused today under NL2079, a pass-1 ordering limit (`prebindFailureType` in [`src/checker.ts`](../../src/checker.ts)). An imported parent hits the same limit, so S1 refuses it under the parent-kind code, `extends Error` included. Lifting that is the NL2079 work, not this plan's.
+- **A parent becomes a view.** Once something extends A, A is marked `implemented` (WP15 §2a). An `A[]` then holds one pointer per slot, as it does for an interface with class implementers, and its inline record layout is gone (`inlineElementStruct` in [`src/checker/program.ts`](../../src/checker/program.ts) returns null). This is the one cost. It falls only on programs that write `extends`; S1 measures it and `docs/LANGUAGE.md` states it (see S1 Array cost).
+- **Local parents only.** Implementing an imported interface other than `Error` is refused today under NL2079, a pass-1 ordering limit (`prebindFailureType` in [`src/checker/checker.ts`](../../src/checker/checker.ts)). An imported parent hits the same limit, so S1 refuses it under the parent-kind code, `extends Error` included. Lifting that is the NL2079 work, not this plan's.
 - **No overriding.** TypeScript lets a child redeclare a parent field with a narrower type. S1 refuses any redeclaration, because the prefix must keep the parent's types. S3 decides the one narrowing worth having, a union tag.
 - **Class `extends` stays refused.** The guide's "Why there is no inheritance" still holds: interfaces have no methods to dispatch.
 - **WP60 composes later.** [WP60 S1](wp60-dyn-dispatch.plan.md) (#1883) adds method signatures to interfaces. Whichever of the two lands second makes a child inherit its parent's signatures and pins that with a case. If WP60 S1 is merged when S1 here starts, that work moves into `s1-accept`.
 
 ## S1 Layout
 
-- In the struct collector (`collectStructMembers`, [`src/structs.ts`](../../src/structs.ts)), resolve the parent before the child's own fields. Prepend copies of the parent's `FieldInfo`s with the same names, types, `readonly` and defaults. Then append the child's fields and lay the struct out as usual.
+- In the struct collector (`collectStructMembers`, [`src/checker/structs.ts`](../../src/checker/structs.ts)), resolve the parent before the child's own fields. Prepend copies of the parent's `FieldInfo`s with the same names, types, `readonly` and defaults. Then append the child's fields and lay the struct out as usual.
 - The parent may be declared after the child, so resolve it on demand with a visiting mark. Seeing the mark again is a cycle, a new code: `` Interface `B` extends itself through `A` ``.
 - Padding: an extending interface gets the rewrite that a class implementing an interface gets (the comment above `leastPaddingFirst`). The parent's fields stay first, and only the child's own fields are reordered in the warning's advice.
 
 ## S1 Widening
 
 - Push `A` and A's ancestors, in order, into B's `implementsNames` and `implementsInfos`. For `class C implements B`, push B's ancestors after B. Carry `compactImplementer` up the chain.
-- `implemented = true` on every ancestor is set in pass 1, beside `markTemplateImplements` and `markBoundImplements` in [`src/checker.ts`](../../src/checker.ts). [`src/module-storage.ts`](../../src/module-storage.ts) (near lines 259 and 397) and `inlineElementStruct` read the flag before the struct collector runs, so setting it there would be too late. A case with an `A[]` global and a B stored into it fails if the mark comes late.
-- `coercesTo` and `implementsDeclaration` ([`src/generics.ts`](../../src/generics.ts)) then accept B to A and C to A. One accept case covers each conversion site the rule lists: initializer, return, argument, assignment, field store, ternary arm, and `A[]` element.
-- Audit every reader of `implementsNames`, `implementsInfos`, `implemented` or `compactImplementer` for an interface that now has a parent. `grep -l` over `src/` finds them in [`src/attributes.ts`](../../src/attributes.ts), [`src/compilation.ts`](../../src/compilation.ts) (`rejectWideSpreads`, the compact pass), [`src/dump.ts`](../../src/dump.ts), [`src/emit-ts-records.ts`](../../src/emit-ts-records.ts) (near lines 72 and 81), [`src/failure.ts`](../../src/failure.ts), [`src/generics.ts`](../../src/generics.ts), [`src/inline-arrays.ts`](../../src/inline-arrays.ts), [`src/interop-header.ts`](../../src/interop-header.ts), [`src/module-storage.ts`](../../src/module-storage.ts), [`src/program.ts`](../../src/program.ts) (`inlineElementStruct`), [`src/region-rules.ts`](../../src/region-rules.ts) (near line 494), [`src/structs.ts`](../../src/structs.ts) and [`src/tbaa.ts`](../../src/tbaa.ts). The PR states, per file, whether an interface with a parent changes its answer, and names the case for each that does. Interfaces already carry no TBAA tag.
+- `implemented = true` on every ancestor is set in pass 1, beside `markTemplateImplements` and `markBoundImplements` in [`src/checker/checker.ts`](../../src/checker/checker.ts). [`src/features/module-storage/storage.ts`](../../src/features/module-storage/storage.ts) (near lines 259 and 397) and `inlineElementStruct` read the flag before the struct collector runs, so setting it there would be too late. A case with an `A[]` global and a B stored into it fails if the mark comes late.
+- `coercesTo` and `implementsDeclaration` ([`src/checker/generics.ts`](../../src/checker/generics.ts)) then accept B to A and C to A. One accept case covers each conversion site the rule lists: initializer, return, argument, assignment, field store, ternary arm, and `A[]` element.
+- Audit every reader of `implementsNames`, `implementsInfos`, `implemented` or `compactImplementer` for an interface that now has a parent. `grep -l` over `src/` finds them in [`src/analysis/attributes.ts`](../../src/analysis/attributes.ts), [`src/driver/compilation.ts`](../../src/driver/compilation.ts) (`rejectWideSpreads`, the compact pass), [`src/dump/dump.ts`](../../src/dump/dump.ts), [`src/emit-ts/records.ts`](../../src/emit-ts/records.ts) (near lines 72 and 81), [`src/features/failure/failure.ts`](../../src/features/failure/failure.ts), [`src/checker/generics.ts`](../../src/checker/generics.ts), [`src/analysis/inline-arrays.ts`](../../src/analysis/inline-arrays.ts), [`src/interop/header.ts`](../../src/interop/header.ts), [`src/features/module-storage/storage.ts`](../../src/features/module-storage/storage.ts), [`src/checker/program.ts`](../../src/checker/program.ts) (`inlineElementStruct`), [`src/features/region/rules.ts`](../../src/features/region/rules.ts) (near line 494), [`src/checker/structs.ts`](../../src/checker/structs.ts) and [`src/codegen/tbaa.ts`](../../src/codegen/tbaa.ts). The PR states, per file, whether an interface with a parent changes its answer, and names the case for each that does. Interfaces already carry no TBAA tag.
 - `rejectWideSpreads` collects only `STRUCT_CLASS` implementers. It must also collect extending interfaces. Otherwise `{ ...a }` of an A that holds a B with an extra field copies less than Node does.
 - Cross-module: a parent imported from another module is refused in S1 (see Approach). A `tests/link` negative pins the refusal. B itself may be exported and widened to A in an importing module when both are declared in one module, and a `tests/link` case pins that.
 
@@ -156,7 +156,7 @@ Each refusal gets a new code (the next free number in the checker band, via `nod
 | a cycle | `interface A extends B {}` and `interface B extends A {}` | new |
 | a generic child or parent (until S2) | keep `reject_generic_interface_extends` | existing |
 
-The Phase-0 sweep in [`src/statements.ts`](../../src/statements.ts) (near line 1088) keeps skipping child 3, the heritage, so the sweep does not refuse the names inside it twice.
+The Phase-0 sweep in [`src/checker/statements.ts`](../../src/checker/statements.ts) (near line 1088) keeps skipping child 3, the heritage, so the sweep does not refuse the names inside it twice.
 
 `declare interface` (NL2750's area) follows whatever `declare class` does for heritage. A refusal there keeps its current code.
 
@@ -164,10 +164,10 @@ The Phase-0 sweep in [`src/statements.ts`](../../src/statements.ts) (near line 1
 
 | Output | File | What it must print | Check |
 | --- | --- | --- | --- |
-| `--emit-ts` | [`src/emit-ts-records.ts`](../../src/emit-ts-records.ts) | `interface B extends A` with only the child's own fields, as written | the emit-ts differential on `iface_extends` (`tests/differential/`), which runs the emitted TS under Node |
-| `--emit-dts` | [`src/interop-dts.ts`](../../src/interop-dts.ts) | the same | a new `tests/run.js` check that runs `tsc` on the emitted `.d.ts` of `iface_extends` |
-| C header | [`src/interop-header.ts`](../../src/interop-header.ts) | B as a flat struct whose leading members match A's | a new `tests/run.js` check that compiles a C file reading A's fields through a `B *` |
-| `--dump` | [`src/dump.ts`](../../src/dump.ts) | the parent as well as the implemented list | a `tests/run.js` check on the dump of `iface_extends` |
+| `--emit-ts` | [`src/emit-ts/records.ts`](../../src/emit-ts/records.ts) | `interface B extends A` with only the child's own fields, as written | the emit-ts differential on `iface_extends` (`tests/differential/`), which runs the emitted TS under Node |
+| `--emit-dts` | [`src/interop/dts.ts`](../../src/interop/dts.ts) | the same | a new `tests/run.js` check that runs `tsc` on the emitted `.d.ts` of `iface_extends` |
+| C header | [`src/interop/header.ts`](../../src/interop/header.ts) | B as a flat struct whose leading members match A's | a new `tests/run.js` check that compiles a C file reading A's fields through a `B *` |
+| `--dump` | [`src/dump/dump.ts`](../../src/dump/dump.ts) | the parent as well as the implemented list | a `tests/run.js` check on the dump of `iface_extends` |
 
 Typed JSON (`nish/json-typed`): an A that holds a B encodes A's fields, as it does for a class implementer today. If Node's encoding would differ, refuse the encode with the NL3055 logic and a case.
 

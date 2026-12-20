@@ -1,4 +1,4 @@
-// The forms `src/bounds.ts` learned for `std/temporal.ts` (WP87 S5), one
+// The forms `src/analysis/bounds.ts` learned for `std/temporal.ts` (WP87 S5), one
 // function each, built under `--deny-panics`: a rule that stops holding leaves
 // its function's site unproven and refuses the build, so this case fails
 // before its output is compared. The last released compiler refuses every

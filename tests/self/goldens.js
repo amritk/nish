@@ -163,7 +163,7 @@ const ordered = async (items, jobs, ahead, start, consume) => {
 
 /**
  * The dump's lines, blanks dropped — `checked_oracle.js`'s normalisation —
- * with `src/branding.ts`'s folded `VERSION` replaced by a placeholder.
+ * with `src/driver/branding.ts`'s folded `VERSION` replaced by a placeholder.
  *
  * The checker folds module constants, so the dump records `VERSION`'s value,
  * which is the compiler's version and changes at every release. Pinning it
@@ -188,7 +188,7 @@ const header = (what) => [
 /** The directory under `GOLDENS` that holds the `--emit-checked` goldens, one file per module. */
 const CHECKED_DIR = "checked"
 
-/** `src/checker.ts` → `checked/src/checker.ts.txt`: a module's golden sits at its own path. */
+/** `src/checker/checker.ts` → `checked/src/checker/checker.ts.txt`: a module's golden sits at its own path. */
 const moduleGolden = (module) => `${CHECKED_DIR}/${module}.txt`
 
 /** A body line that carries a source position: `  local 3503:9 owner: ...`. */
@@ -201,7 +201,7 @@ const POSITIONED = /^(\s+(?:local|callee|sharedWrite:) )(\d+):(\d+)/
  * starts a body; the indented lines after it belong to it.
  *
  * The dump prints absolute lines, and an absolute line moves whenever
- * anything above it does: adding one line near the top of `src/checker.ts`
+ * anything above it does: adding one line near the top of `src/checker/checker.ts`
  * rewrote every later `local` and `callee` of the module, so a one-function
  * fix moved a thousand golden lines and two unrelated changes to one file
  * conflicted all the way down. Counted from the body, a line moves only when
@@ -257,7 +257,7 @@ const relativeLines = (lines) => {
  * line, and is compared per program.
  */
 const produceChecked = async (seed, jobs) => {
-  const dumper = link(seed, path.join("src", "dump-checked.ts"), "dump_checked")
+  const dumper = link(seed, path.join("src", "dump", "checked.ts"), "dump_checked")
   if (dumper.error !== undefined) {
     return { error: dumper.error }
   }
@@ -413,7 +413,7 @@ const GOLDEN_SET = [
       "types",
       path.join("tests", "self", "types.ts"),
       [],
-      "`src/types.ts` over the type list `tests/self/types.ts` builds: every LLVM type, alignment, printed name, flag and assignable pair."
+      "`src/checker/types.ts` over the type list `tests/self/types.ts` builds: every LLVM type, alignment, printed name, flag and assignable pair."
     ),
   },
   {
@@ -426,7 +426,7 @@ const GOLDEN_SET = [
         path.join("tests", "self", "diagnostics-fixture.txt"),
         path.join("tests", "self", "diagnostics-second.txt"),
       ],
-      "`src/diagnostics.ts` over the fixtures: the line/column index, every summary line and excerpt, the `--json` object, the sink's order and its `...and N more` cut."
+      "`src/diagnostics/diagnostics.ts` over the fixtures: the line/column index, every summary line and excerpt, the `--json` object, the sink's order and its `...and N more` cut."
     ),
   },
   {
@@ -436,7 +436,7 @@ const GOLDEN_SET = [
       "symbols",
       path.join("tests", "self", "symbols.ts"),
       [],
-      "`src/symbols.ts` over the scope script: what each name resolves to, what it reads as, and where every narrowing stops."
+      "`src/checker/symbols.ts` over the scope script: what each name resolves to, what it reads as, and where every narrowing stops."
     ),
   },
 ]

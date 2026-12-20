@@ -1276,7 +1276,7 @@ void nish_panic_slice(int64_t start, int64_t end, int64_t len) {
    for both panics, because each message is "attempt to <what>" and the two
    functions then share everything but the index. `nish_panic_overflow`'s `op`
    is the operator whose `llvm.s*.with.overflow` flagged: 0 add, 1 subtract,
-   2 multiply, 3 negate, the order `src/emit-ops.ts` numbers them in. */
+   2 multiply, 3 negate, the order `src/codegen/ops.ts` numbers them in. */
 static const char *const nish_arith_panics[6] = {
   "attempt to add with overflow\n",      "attempt to subtract with overflow\n",
   "attempt to multiply with overflow\n", "attempt to negate with overflow\n",
@@ -1326,7 +1326,7 @@ __attribute__((constructor)) static void nish_win_startup(void) {
 }
 
 /* `getentropy` as POSIX states it, which the compiled code calls to key the
-   string hash before main (src/emit-map.ts) and mingw-w64 does not provide:
+   string hash before main (src/features/collections/emit.ts) and mingw-w64 does not provide:
    at most 256 bytes, 0 or -1 with `errno` set. */
 int getentropy(void *p, size_t n) {
   if (n > 256) {

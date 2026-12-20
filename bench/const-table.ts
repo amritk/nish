@@ -1,6 +1,6 @@
 // What a constant table is worth (#1628): one byte classifier written two
 // ways over the same 4 MiB buffer. `tableA` and `tableB` index the 256-entry
-// `readonly u8[]` below with the byte itself, which `src/bounds.ts` proves in
+// `readonly u8[]` below with the byte itself, which `src/analysis/bounds.ts` proves in
 // range, so each is one load per byte; `chain` answers the same class with a
 // chain of compares. `tableB` is `tableA` byte for byte, so the distance
 // between those two is the noise band of the run. The three are timed in

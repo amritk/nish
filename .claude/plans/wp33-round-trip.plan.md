@@ -37,7 +37,7 @@ stages:
     issue: 1827
     todos:
       - id: u32-fold-emit
-        content: Emit a constant-table element folded from an i64 constant as a number in the table's element type in src/emit-ts-*.ts — see WP33 — emit-ts folds a u32 constant-table element
+        content: Emit a constant-table element folded from an i64 constant as a number in the table's element type in src/emit-ts/*.ts — see WP33 — emit-ts folds a u32 constant-table element
         status: pending
       - id: u32-fold-test
         content: Confirm tests/cases/const_table_u16_u32.ts passes the live differential and tsc --strict — see WP33 — emit-ts folds a u32 constant-table element
@@ -50,7 +50,7 @@ stages:
     issue: 930
     todos:
       - id: nl4014-narrow
-        content: Narrow changedText in src/emit-ts-edits.ts and the record check in src/emit-ts-records.ts to the element types that can reach the body — see WP33 — NL4014 stops refusing uncalled generics
+        content: Narrow changedText in src/emit-ts/edits.ts and the record check in src/emit-ts/records.ts to the element types that can reach the body — see WP33 — NL4014 stops refusing uncalled generics
         status: pending
       - id: nl4014-fixtures
         content: Revisit tests/emit-ts/refused/uncalled-zero.ts, uncalled-copy.ts, uncalled-ctor-zero.ts, uncalled-field-zero.ts and uncalled-wide-zero.ts — see WP33 — NL4014 stops refusing uncalled generics
@@ -72,8 +72,8 @@ Likely files: `runtime/`.
 
 ## WP33 — emit-ts folds a u32 constant-table element from an i64 constant in the element type
 #1827: `const MASKS: readonly u32[] = [..., TOP, TOP + 294967295, ...]` with `const TOP: i64 = 4000000000` folds natively to 4294967295, but `--emit-ts` keeps `TOP` a `bigint` and writes the sum into a `number[]`: TS2322, TS2365, and a run-time `TypeError` (exit 1 against native 0). Found by CI on #1826. Expected: fold in the element type, or convert with `Number(...)` for a u32 or u16 table. `tests/cases/const_table_u16_u32.ts` exists on main and is not in `tests/differential/emit-ts-known.txt`; check whether it still fails before changing anything.
-Likely files: `src/emit-ts-*.ts`, `tests/differential/emit-ts-known.txt`.
+Likely files: `src/emit-ts/*.ts`, `tests/differential/emit-ts-known.txt`.
 
 ## WP33 — NL4014 stops refusing uncalled generics whose zero or copy every instance writes alike
 #930: NL4014 refuses an uncalled generic whose body zero-fills `new Array<T>(n)` or copies an element into a slot in a program keeping records inline, because the untyped walk knows nothing about `T`. It over-refuses where every type `T` could take gives the same TypeScript. Fixes the issue names: type uncalled generic bodies in the checker (which also removes the NL8012 stubs), or narrow the choice to the element types that can reach the body. Remember the rule that an untyped emit-ts walk knows nothing: use `walk.typeAt` and `walk.missType()`.
-Likely files: `src/emit-ts-edits.ts` (`changedText`), `src/emit-ts-records.ts`, `tests/emit-ts/refused/`.
+Likely files: `src/emit-ts/edits.ts` (`changedText`), `src/emit-ts/records.ts`, `tests/emit-ts/refused/`.

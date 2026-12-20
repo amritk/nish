@@ -29,17 +29,17 @@ change to the compiler is a change to `src/`.
 
 1. **The checker records, the emitter reads.** Side tables carry every fact the
    emitter needs; the emitter never re-derives a type and never reports a user
-   error (an unexpected node there is exit 70). `src/program.ts`.
+   error (an unexpected node there is exit 70). `src/checker/program.ts`.
 2. **Dispatch, not `if` chains.** A central `switch` on the node kind in each
    layer (`docs/wp14-selfhost.md` §3a D2). A construct is an entry in each
    layer, mirrored.
-3. **No attribute without a proof.** `src/attributes.ts` may only emit an LLVM
+3. **No attribute without a proof.** `src/analysis/attributes.ts` may only emit an LLVM
    attribute the whole-program fixpoint justifies, with the reason written
    beside it.
 4. **Layout changes are two-sided.** A struct layout lives in
-   `src/runtime.ts` *and* `runtime/runtime.c` / `runtime/nish.h`; they change
+   `src/codegen/runtime.ts` *and* `runtime/runtime.c` / `runtime/nish.h`; they change
    together and `tests/run.js` fails when they disagree.
-5. **The name lives in one file.** `src/branding.ts` is the only source file
+5. **The name lives in one file.** `src/driver/branding.ts` is the only source file
    that spells the project's name; every string the compiler prints builds it
    from `LANGUAGE` / `CLI` there. The `nish_` prefix on the runtime's C symbols
    is ABI, not branding: it is frozen and a rename does not follow it.
@@ -49,7 +49,7 @@ change to the compiler is a change to `src/`.
    with exit 0 (a usage *error* is stderr and exit 2); `--json` prints one flat
    object per diagnostic whose `code` is a stable rule identifier, and every
    failure — toolchain and internal errors included — is one of those objects.
-   The code registry `src/codes.ts` is kept by hand: a new code takes the next
+   The code registry `src/diagnostics/codes.ts` is kept by hand: a new code takes the next
    free number in its band and no number is ever moved or reused, and
    `node scripts/gen-diagnostic-codes.mjs --check` (run by `npm test`) checks
    its format and that every code is unique.
@@ -60,21 +60,30 @@ change to the compiler is a change to `src/`.
 ## Where the code is
 
 ```
-src/               the compiler, in Nish — see .claude/selfhost.md
+src/               the compiler, in Nish — see .claude/selfhost.md, "The modules"
   compile.ts        CLI: flags, output planning, exit codes, `nish run`
-  cli-style.ts      `--help`: its text and the agent's section (colour: std/cli.ts)
-                    `nish break` is undocumented on purpose: keep it out of
+  driver/           compilation.ts (one program: load, check, emit, sidecars),
+                    options, cli-style.ts (`--help`; colour: std/cli.ts),
+                    run-cache.ts (`nish run`'s cache), packages, manifest
+  support/          strings, map, paths, ice
+  syntax/           tokens, lexer, nodes, parser, parents, ast-text
+  diagnostics/      the sink, codes.ts (the registry), `nish --fix`
+  checker/          validator, types, checker.ts (pass 1, 1b, 2) and one
+                    module per construct family
+  analysis/         bounds, ranges, escape, attributes, panic sites
+  contracts/        caller, window and fault contracts
+  capabilities/     the capability set, its lockfile and report
+  codegen/          emit.ts, ir.ts, runtime.ts, target.ts, debug.ts, and one
+                    module per construct family
+  features/<name>/  one feature across its phases (async, region, simd, ...)
+  emit-ts/ portability/ interop/ (C header, wasm .d.ts, N-API shim)
+  tools/ dump/
+  break/            `nish break` is undocumented on purpose: keep it out of
                     docs/guide, llms.txt and docs/AI.md (compile.ts, `main`;
-                    the director is break.ts, its scenes break-*.ts; the
-                    same game runs on the docs site: the hero terminal in
-                    docs/site/site.js lazily imports docs/site/break/,
+                    the director is break/break.ts, its scenes break/*.ts;
+                    the same game runs on the docs site: the hero terminal
+                    in docs/site/site.js lazily imports docs/site/break/,
                     built and committed by examples/break-web/build.mjs)
-  run-cache.ts      `nish run`'s cache: entry location, key, hash
-  compilation.ts    one program: load, check, emit, sidecars
-  lexer.ts parser.ts nodes.ts validator.ts types.ts diagnostics.ts codes.ts
-  checker.ts …      pass 1 signatures, pass 1b imports, pass 2 bodies
-  emit*.ts ir.ts    runtime.ts, target.ts, escape.ts, attributes.ts, debug.ts
-  interop-*.ts      C header, wasm .d.ts, N-API shim
 std/                the standard library, in Nish — testing.ts, text.ts, json.ts,
                     std/README.md
 runtime/            runtime.c, runtime-os.c, runtime-parallel.c, runtime-host.c,
