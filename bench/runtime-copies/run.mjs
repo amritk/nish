@@ -23,8 +23,8 @@
 //                        key to pin. Each byte-identical copy is counted
 //                        too, and the last lines print the A-vs-A band: the
 //                        widest distance of a copy from its build, in Ir an
-//                        iteration (and the total's in percent). The pins hold it under
-//                        0.1 Ir: the copy's longer path and the ring's set-up
+//                        iteration (and the total's in percent). The pins hold it near
+//                        0.1 Ir (0.11 at most in README's sweep): the copy's longer path and the ring's set-up
 //                        move a whole run by a few dozen Ir, not an iteration
 //     --rounds N         timed rounds a case runs at least (default 11); the
 //                        median is reported with the min–max spread
@@ -331,8 +331,8 @@ if (instructions) {
   const signed = (p) => `${p >= 0 ? "+" : ""}${p.toFixed(1)}%`
   console.log(row(["case", "column", "an iteration", "vs nish", "memcpy"]))
   // The A-vs-A band: the widest distance, over the cases, of a byte-identical
-  // copy from its build. With the pins above a copy reads within 0.1 Ir of its
-  // build; a wider band means a pin no longer holds and no row can be read.
+  // copy from its build. With the pins above a copy reads within about 0.1 Ir
+  // of its build; a wider band means a pin no longer holds and no row can be read.
   const band = new Map()
   for (const c of cases) {
     const per = new Map()

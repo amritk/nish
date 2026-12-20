@@ -7694,6 +7694,13 @@ Wall time is not claimed: on this container (Intel Xeon @ 2.10GHz, 4 cores)
 `ring-1000` read 2.3% slower in one 16-round run and 2.0% faster in another,
 and `ring-200`, which runs the same code at both floors, moved up to 3.7%.
 
+A second sweep, of 0, 64, 128 and 256 against `main` at 529beaed with each
+case's `memcpy` `Ir` and an A-vs-A band, kept the floor at 256: below it a
+view cuts a receive's `memcpy` by about a third and raises its total past the
+band (floor 128 raises `ring-200` by 5 `Ir` an iteration, against a band of
+±0.11). Its instruction and callgrind tables, five rounds a side, are in
+[`bench/runtime-copies/README.md`](https://github.com/amritk/nish/blob/main/bench/runtime-copies/README.md#the-floor-swept-again-memcpy-and-a-band).
+
 ## WP93 S5: a signals graph's propagation in context and closure form
 
 Propagation through 1,000 derivations over eight members, in context form

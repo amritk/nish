@@ -1506,7 +1506,9 @@ void nish_uring_give(struct nish_uring_set *s, int32_t token);
    bench/runtime-copies' ring echo cases a view gains from 512 bytes and
    costs instructions at 16 and 200 bytes, so the floor sits at 256, the
    lowest of the floors swept (0, 128, 256, 1,024) that raised no case. A
-   copied receive also gives its buffer back to the ring at once, which a
+   second sweep (0, 64, 128, 256) that counts each case's memcpy kept it:
+   below 256 a view cuts the receive's copy by about a third and adds more
+   than that saves (the README's "The floor swept again"). A copied receive also gives its buffer back to the ring at once, which a
    server of many connections sending small requests wants. */
 #ifndef NR_VIEW_MIN
 #define NR_VIEW_MIN 256

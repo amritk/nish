@@ -373,7 +373,8 @@ caller is written against:
   from its provided buffer, which the ring keeps out of rotation until the
   read takes the last byte, a close or the next `pollWait` (NURING-63);
   a shorter one is first copied into the connection's queue, which gives its
-  buffer back at once.
+  buffer back at once. Two sweeps in `bench/runtime-copies` set that floor:
+  below 256 a view costs more than the copy it saves.
 - **`netWrite(conn, buf, off, n)`** copies into a per-connection send area
   and queues one `IORING_OP_SEND` on the fixed file. It answers `n`, or -11
   when that area is full. The copy exists because the caller may reuse `buf`
