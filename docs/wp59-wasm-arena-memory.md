@@ -676,6 +676,62 @@ Tests:
   - a ring pushed by the page between calls and inside an import;
 - `nish-cmp` `DECLARED` entries for the IR that moves.
 
+What S2 built differs from the plan above in these places:
+
+- **No `nish_copy_back` export.** Copy-back reuses `nish_export_out`: the
+  loader asks it for the array's `[u64 len][bytes]` in memory 1 and sets the
+  caller's typed array from there, so §5.2's two exports are one. Strings
+  out go through `nish_string_out`, which copies a `{ i64 len, data[] }`
+  from the arena or from static data into the exchange area.
+- **The mirror is named in the IR.** Each storage an export can reach is a
+  `; nish.mirror <symbol> <bytes>` line in the `.ll`; the flagged link turns
+  those lines into a table the runtime's `nish_mirror_in` and
+  `nish_mirror_out` walk. The lines are comments, so a link without the flag
+  makes the same module, but the `.ll` moves, and with it the order the gfx
+  demos gallery links in (it sorts by the `.ll`'s hash): `demos/` is
+  rebuilt with no code change in any demo.
+- **Host imports are wrapped at the link.** The compiler emits a
+  `__wrap_<name>` per host import, marked `; nish.cross <name>`, and the
+  flagged link passes `-Wl,--wrap=<name>` for each, so without the flag the
+  wrappers are dead and dropped. A wrapper copies the mirror out, places
+  each string and window in the exchange area (`nish_import_text`,
+  `nish_import_lend`, `nish_import_place`), calls the import, then copies
+  windows and the mirror back in (`nish_import_end`). One call lends at most
+  16 windows; a 17th panics "a host import lends more than 16 windows".
+- **The page copies are bounded (WH-12).** `nish_page_copy_in` and
+  `nish_page_copy_out` trap on any range of memory 0 below the arena (or below the heap before the arena starts) or past its
+  end, so the page cannot read or write the program's static data through
+  them ("wasm-memories crossings: a string or array header the program does
+  not hold, a window past the exchange area, and a page copy into or out of
+  the program's static data, trap, and the next call answers").
+
+The checks are the `wasm-memories crossings` and `wasm-memories hosted`
+groups of `node tests/run.js wasm-memories`:
+
+- "arrays.ts answers alike over one memory and two, arrays in, out and
+  copied back, and a call after a trap";
+- "strings from the arena and from static data, and arrays in, back and
+  out, answer alike over one memory and two";
+- "a thousand calls that copy a string and an array out leave the exchange
+  area's mark where one call left it";
+- "over two memories the page's storage views and the module's statics see
+  each other's writes, and a grown memory 1 answers new views", and "over
+  two memories with --memory, memory 1 is fixed and the mirror still carries
+  the storage";
+- "an array argument, strings, windows, a storage window and two windows
+  over one array reach the page alike over one memory and two";
+- "100,000 host-import calls leave memory 1's exchange mark where it was";
+- "a panic's text crosses whole over one memory, and over two is cut at a
+  character boundary to memory 1's 4 KiB reserve";
+- "under --memory, an array larger than the fixed exchange area panics
+  \"exchange area full\"".
+
+Untested in S2: the 17th-window panic; a ring pushed by the page inside an
+import (`std/host/ring.ts` is not driven under the flag); the 100,000-call
+loop under `--memory` (it runs without it); and the `persist` section and
+the page examples with the flag on, which S3 runs when two memories become
+the default.
+
 ### S3. The default, the fallback and the budget *(owner's decisions, §8)*
 
 What lands:
