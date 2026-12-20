@@ -1,8 +1,8 @@
 # WP57: Module-scoped names
 
 **Status: S1 built (#1812); S2 decided, keep refusing (§6); S3 split into
-five stages, S3a built (#1840) (§7, §8).** Two modules may each keep a private
-function or generic template of one name: a clashing one's symbol is
+five stages, S3a built (#1840), S3b built (#3543) (§7, §8).** Two modules may
+each keep a private function or generic template of one name: a clashing one's symbol is
 qualified by its module path (§4), as
 [LANGUAGE.md](LANGUAGE.md#export-and-import) states. Exported names stay
 unique across their package, by decision (§6). Class and interface names are
@@ -463,6 +463,26 @@ the header must name the IR's struct; every message and `tsKeyword` read the
 source name. Files: the 44 spellers. Depends on S3a.
 Release note: `refactor(codegen): spell a struct's IR type from its symbol`.
 
+*As built:* every `%struct.` spelling reads the symbol: `llvmType`,
+`structTypeName`, `structBodyLine` and the opaque declarations `noteStruct`
+collects, the element and field types in `emit-arrays.ts`, `emit-json.ts`,
+`emit-parallel.ts`, `emit-root.ts` and `elementLLVMType`, and the
+failure-seam casts. So do `cStructName` in the header, the C ABI's
+struct-keyed sets (ranges, vectors, layouts) and typed JSON's part names
+(`.json.decode.<symbol>`). Messages and the `<name>.obj` alloca label keep the
+source name. `tsKeyword` stays on `nameOf`, which gives an instantiation's
+`Box$i32` where `typeName` would print `Box<i32>` into the sidecars; S3d moves
+it to the struct's `name`. A `Result`'s struct name comes from `mangle`, which
+S3c's sites share. To find a missed site, a build that interned every symbol
+as `pq$.<name>` ran the suite until its two-hour limit, 66,853 checks passing:
+every failure was a check that looks for a source name or pins the IR (golden
+`.ll`, `expected.ir`, `struct Tally` in a C host, the checked goldens) or one
+the container causes; none was an `llvm-as`, link or run failure. With the
+base compiler as its reference, `nish-cmp` found no undeclared difference in
+any program's IR or sidecars; its one declared one, `std_relative_import`'s
+exit, comes from the base build's second copy of `std/`, and the two
+compilers write that program byte for byte alike.
+
 **S3c: member symbols from the owner's symbol.** The three member sites above
 build `<owner symbol>.<name>`; displays keep the source name. Files:
 `structs.ts`, `generics.ts`. Depends on S3a; after S3b, to keep each diff to one
@@ -514,7 +534,7 @@ note: `feat(checker): a class or interface may be renamed on import`.
 | S1 | Private functions and generic templates qualified by their module when they would clash (§4) | Built (#1812) |
 | S2 | Exported names that clash inside one package (§6) | Decided: keep refusing; nothing to build |
 | S3a | A struct's symbol in the type table, equal to its source name (§7b) | Built (#1840) |
-| S3b | Structs spelled by their symbol in the IR (§7b) | Proposed |
+| S3b | Structs spelled by their symbol in the IR (§7b) | Built (#3543) |
 | S3c | Member symbols spelled from their owner's symbol (§7b) | Proposed |
 | S3d | A clashing private class or interface qualified by its module (§7b) | Proposed |
 | S3e | A class or interface renamed on import (§7b) | Proposed |
