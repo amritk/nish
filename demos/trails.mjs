@@ -124,8 +124,13 @@ const linkOf = (imports, state) => ({ ...imports, nish: { panic: panicOf(state) 
 /** The exports of one instance, arrays marshalled: the body `load` and `loadSync` share. */
 function exportsOf(instance, state) {
   const raw = instance.exports;
+  const crossing = typeof raw.nish_exchange === "function";
   state.memory = raw.memory;
   /** One call: refused on a dead or busy module; anything but a bad argument escaping it kills it. */
+  const crossOut = () => {
+    raw.nish_mirror_out();
+    raw.nish_exchange_reset();
+  };
   const guarded = (call) => {
     const dead = state.dead;
     if (dead !== null) throw new NishPanic("the module is dead: " + dead.message, dead.kind, dead.site);
@@ -134,6 +139,7 @@ function exportsOf(instance, state) {
     const mark = raw.nish_arena_mark();
     state.busy = true;
     try {
+      if (crossing) raw.nish_mirror_in();
       return call();
     } catch (e) {
       if (state.dead === null && !refused.has(e)) {
@@ -143,6 +149,16 @@ function exportsOf(instance, state) {
       throw e;
     } finally {
       state.busy = false;
+      if (crossing) {
+        try {
+          crossOut();
+        } catch (e) {
+          if (state.dead === null) {
+            state.dead = new NishPanic(e instanceof Error ? e.message : String(e), "trap", -1);
+            throw e;
+          }
+        }
+      }
       if (state.dead === null) {
         try {
           raw.nish_arena_release(mark);
@@ -166,25 +182,37 @@ function exportsOf(instance, state) {
   const arrayIn = (value, Ctor, elemSize, what) => {
     if (typedTag.call(value) !== Ctor.name) throw refuse(new TypeError(what + " must be " + (/^[AEIO]/.test(Ctor.name) ? "an " : "a ") + Ctor.name));
     const n = typedLength.call(value);
+    if (crossing) {
+      const at = raw.nish_exchange(BigInt(n * elemSize)) >>> 0;
+      if (n > 0) new Ctor(memory.buffer, at, n).set(value);
+      return raw.nish_alloc_array_from(at, BigInt(elemSize), BigInt(n));
+    }
     const hdr = raw.nish_alloc_array(BigInt(elemSize), BigInt(n));
     if (n > 0) new Ctor(memory.buffer, header(hdr).data, n).set(value);
     return hdr;
   };
+  /** An arena array as `{ len, data }` in the memory the page reads. */
+  const outward = (hdr, Ctor) => {
+    if (!crossing) return header(hdr);
+    const at = raw.nish_export_out(hdr, BigInt(Ctor.BYTES_PER_ELEMENT)) >>> 0;
+    return { len: Number(new DataView(memory.buffer).getBigUint64(at, true)), data: at + 8 };
+  };
   /** Copy an arena array out as a fresh typed array. */
   const arrayOut = (hdr, Ctor) => {
-    const { len, data } = header(hdr);
+    const { len, data } = outward(hdr, Ctor);
     return new Ctor(memory.buffer, data, len).slice();
   };
   const decoder = new TextDecoder("utf-8", { ignoreBOM: true });
   /** Decode a string result out of the arena as a JS string. */
   const stringOut = (p) => {
+    if (crossing) p = raw.nish_string_out(p);
     const n = Number(new DataView(memory.buffer).getBigUint64(p >>> 0, true));
     return decoder.decode(new Uint8Array(memory.buffer, (p >>> 0) + 8, n));
   };
   /** After a call that writes through an array parameter: bring the arena bytes back. */
-  const copyBack = (hdr, value) => {
-    const { len, data } = header(hdr);
-    value.set(new value.constructor(memory.buffer, data, Math.min(len, value.length)));
+  const copyBack = (hdr, value, Ctor) => {
+    const { len, data } = outward(hdr, Ctor);
+    value.set(new Ctor(memory.buffer, data, Math.min(len, typedLength.call(value))));
   };
   const layout = {
     GFX_APP: { at: raw["nish_storage_2_GFX_APP.data"].value, length: 16, stride: 8 },
