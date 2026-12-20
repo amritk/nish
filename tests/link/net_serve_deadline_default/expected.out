@@ -1,4 +1,4 @@
 slow: 503 [text/plain; charset=utf-8] past the default deadline
 cancelled no sooner than 29.5 s: true
-and before 40 s: true
+and before 33 s: true
 serve: 0, answered 1

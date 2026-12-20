@@ -1376,6 +1376,51 @@ first suspend, so a handler that suspends pays for the detach once per
 request. It also changes how the router scans the path. This run measures
 those changes together and does not separate them.
 
+### One TechEmpower cell, A against B
+
+`bench/techempower/run.sh` measures each cell once. To rerun one cell
+interleaved with its own A-vs-A band, use `bench/serve-plain/tfb-ab.sh`. It
+builds a `bench/techempower/` program with a base compiler and with the head
+compiler (`$NISH`, else `build/nish`) at run.sh's settings. Then it runs both
+for `--rounds` (default 5), with the side order rotated each round:
+
+```
+bash bench/serve-plain/tfb-ab.sh --base <checkout of the base>/build/nish \
+  --program async-main.ts --path /json --conns "64 512"
+bash bench/serve-plain/tfb-ab.sh --base build/nish --base-program main.ts \
+  --program async-main.ts --path /plaintext --conns "1024 4096" --callgrind-rounds 5
+```
+
+The base is built twice, and the two builds must be byte-identical (`cmp`).
+The band is the gap between their medians. `--base-program` puts one
+compiler's explicit entry beside its async entry. `--callgrind-rounds N`
+adds N rounds per side under callgrind, counted only while wrk runs. For
+each round it prints four figures, and the summary gives each side's median
+and spread of each, every column's median taken on its own (so a row's
+columns do not compose):
+
+- **responses counted**: the responses wrk counted in the window;
+- **requests handled**: the window's calls of `urlIsHostPort`, read from the
+  callgrind file's call counts. The codec calls it once for each request
+  head with one Host it parses (every wrk request), so this counts the requests the server ran, including
+  those wrk had sent and not yet read back when it stopped (up to
+  connections × 16 when pipelined). A build without `-g` has no such
+  calls, and the script stops;
+- **Ir a response**: the window's instructions over responses counted;
+- **Ir a request handled**: the same total over requests handled.
+
+The top functions (`<side>-c<n>.top`) are by self instructions a request
+handled. `--recount DIR` reprints the callgrind table from an earlier run's
+`*.callgrind` and `*.callgrind.wrk` files in `DIR` with this script's
+counting, and builds and runs nothing. The timed
+rounds run builds without `-g`, as run.sh's are; the callgrind rounds run a
+second build of each side with `-g`, because the link strips the symbols the
+per-function counts need, and `-g` moves the code (16 bytes of `.text` on
+`async-main.ts`). The summary's first line names the commit each compiler's
+checkout was at (`-dirty` when it had edits), or "no git checkout". A program
+whose name contains `db` gets its own throwaway Postgres, pinned as run.sh
+pins it. The script's header lists every option.
+
 ## The HTTP/1.1 request parser
 
 `http1-parse/` times `nish/net/http1-codec`'s `Http1Parser` in nanoseconds a

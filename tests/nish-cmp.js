@@ -32293,6 +32293,42 @@ const DECLARED = [
     why: "a new bench (a plain serve and Router app); the seed's compiler builds it with the older spawn and router code",
   },
   {
+    program: "bench/serve-plain/main.ts",
+    file: "main.h",
+    changelog: "async entries within the explicit ones' noise band",
+    why: "ServeConns gains a front flag, so a connection's answered burst is queued at the head and served through before the next connection's; the struct grows and main.h lays it out one field wider",
+  },
+  {
+    program: "tests/link/net_serve_deadline_default/main.ts",
+    file: "main.h",
+    changelog: "async entries within the explicit ones' noise band",
+    why: "ServeConns gains a front flag, so a connection's answered burst is queued at the head and served through before the next connection's; the struct grows and main.h lays it out one field wider",
+  },
+  {
+    program: "tests/link/net_serve_many_bursts/main.ts",
+    file: "main.ll",
+    changelog: "async entries within the explicit ones' noise band",
+    why: "a new probe (128 connections' pipelined bursts keep serve's peak RSS within 8 MiB); the seed's compiler builds it with the older spawn, router and serve code",
+  },
+  {
+    program: "tests/link/net_serve_many_bursts/main.ts",
+    file: "handler.ll",
+    changelog: "async entries within the explicit ones' noise band",
+    why: "a new probe (128 connections' pipelined bursts keep serve's peak RSS within 8 MiB); the seed's compiler builds it with the older spawn, router and serve code",
+  },
+  {
+    program: "tests/link/net_serve_many_bursts/main.ts",
+    file: "router.ll",
+    changelog: "async entries within the explicit ones' noise band",
+    why: "a new probe (128 connections' pipelined bursts keep serve's peak RSS within 8 MiB); the seed's compiler builds it with the older spawn, router and serve code",
+  },
+  {
+    program: "tests/link/net_serve_many_bursts/main.ts",
+    file: "serve.ll",
+    changelog: "async entries within the explicit ones' noise band",
+    why: "a new probe (128 connections' pipelined bursts keep serve's peak RSS within 8 MiB); the seed's compiler builds it with the older spawn, router and serve code",
+  },
+  {
     program: "examples/http-get-json.ts",
     file: "exit",
     changelog: "answer DNS_ERR_ARGUMENT",

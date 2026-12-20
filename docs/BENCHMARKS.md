@@ -3161,7 +3161,217 @@ Fifteen cells moved by more than the after run's band: eleven toward the async s
 
 Peak RSS is unchanged between the runs: the async entry 40.1 MiB on `/plaintext` in both, the explicit entries 3.4; on `/json` 37.0 against 2.3; async-db 27.2 to 40.7 MiB on the database tests after, and 30.6 to 40.6 before, against db-entry's 67.9 to 68.5 in both.
 
-`bench/serve-plain` measures the same two changes on a plain `serve` and `Router` app: there `/hello` runs 221 fewer instructions a request and `/wait` 60 more ([bench/README.md](https://github.com/amritk/nish/blob/main/bench/README.md#a-plain-serve-and-router-app)). This run does not separate the two changes, and no `profile.sh` run was made for it.
+`bench/serve-plain` measures the same two changes on a plain `serve` and `Router` app: there `/hello` runs 221 fewer instructions a request and `/wait` 60 more ([bench/README.md](https://github.com/amritk/nish/blob/main/bench/README.md#a-plain-serve-and-router-app)). This run does not separate the two changes, and no `profile.sh` run was made for it; [the stage 6 regate](#techempower-the-gate-after-serves-depth-first-bursts-and-batched-sends-wp49-stage-6) records `profile.sh`'s counts.
+
+## TechEmpower: the gate after serve's depth-first bursts and batched sends (WP49 stage 6)
+
+This re-runs the gate after three changes to `std/net/serve.ts` that every `serve` and `Router` user takes (#1637):
+
+- **Depth-first bursts.** A request parsed from a connection's pipelined burst goes to the ready queue's front (`ServeConns.front`), so the loop serves one connection's burst through before the next connection's begins.
+- **The answer in place.** The loop gives a finished task's request back (`giveBack`) before it writes the answer (`serveFinished`), and writes the answer in place instead of into a second buffer.
+- **Batched sends.** Answered bursts are sent once at most 32 connections owe bytes (`SERVE_SEND_BATCH`, `ServeConns.flushFull`).
+
+The before is `main` at `3ed94224e` (the branch's base). The after is the tree of the PR's branch at `a8751a4a2`: its diff from `3ed94224e` that reaches a server is `std/net/serve.ts` alone, and the rest is tests, generated files and records. A squash merge drops that branch commit, and the squash commit that `main` reaches also carries the `main` commits made after `3ed94224e`, so it is not the tree measured. Both were built and measured here, one after the other, with `bench/techempower/` unchanged (`git diff 3ed94224e -- bench/techempower` is empty).
+
+| | |
+| --- | --- |
+| Date | 2026-12-19 and 2026-12-20 |
+| nish | before: `build/nish` built from `main` at `3ed94224eca53de446777c97197f4c5e5e4f88cd`; after: from the branch tree at `a8751a4a2` (see above); each `npm run build` from the 0.71.0 seed, `--link --profile speed` |
+| CPU | Intel(R) Xeon(R) Processor @ 2.10GHz, 4 logical cores |
+| OS | linux 6.18.44 (x64) |
+| Postgres | 16.15 (Ubuntu's package), a throwaway cluster in `build/tfb/pg` |
+| Client | wrk 4.1.0 (Debian 4.1.0-4build2), TFB's request headers; `/plaintext` through `bench/techempower/pipeline.lua` 16 deep |
+| Pinning | plaintext and json: server on CPU 0, wrk `-t 3` on CPUs 1-3. Database: server on CPU 0, Postgres on CPU 1, wrk `-t 2` on CPUs 2-3 |
+| Commands | `bash bench/techempower/run.sh --rounds 5` with the after compiler, then with `NISH=` set to the before compiler (the before run reached `/updates` at 16 connections before the session's two-hour limit stopped it); then `--only json --rounds 5` after and before, and `PG_BIN=/usr/lib/postgresql/16/bin bash bench/techempower/run.sh --only db --rounds 5` before. One run at a time, with nothing else running |
+
+Every test ran 5 rounds of 10 s. A judged cell is inside when the async median's delta against the explicit entry is no worse than minus the explicit pair's band (the gap between `entry` and its identical copy, over `entry`), and a `*` cell is never inside. The judged cells are `/plaintext` at 1,024 and 4,096 connections and `/json` at 16. Every other cell is read against its own band: the after run's delta is compared with the before run's. The database cells' before figures come from the `--only db` run, since the full before run stopped inside that test.
+
+**Outcome: the judged cells are inside, and #3292's sixth criterion is met at every cell, counted per request the server handled.** In the run.sh after run, `/plaintext` at 1,024 and 4,096 is inside, where 4,096 was outside before. `/json` at 16 is outside in the full after run and inside in the `--only json` after run; before, it was outside in both. The interleaved `tfb-ab.sh` run below puts all three judged cells inside their bands, `/json` 16 at −0.8% against 2.6%. Per request handled, the async entry runs 5,676 to 5,704 Ir on `/plaintext` and 8,317 on `/json` 16, against the criterion's 6,282 and 9,348. Per response `wrk` counted, it is 6,511 at `/plaintext` 4,096, because `wrk` stops with up to 65,536 pipelined requests unanswered (below). The run.sh tables:
+
+| test | connections | run | band before | async vs entry, before | band after | async vs entry, after | verdict after |
+| --- | ---: | --- | ---: | ---: | ---: | ---: | --- |
+| `/plaintext` | 1024 | full | 4.4% | +10.1% | 12.8% | +6.9% | inside |
+| `/plaintext` | 4096 | full | 0.6% | −6.3% | 4.2% | +0.5% | inside |
+| `/json` | 16 | full | 0.5% | −6.9% | 2.5% | −6.1% | outside |
+| `/json` | 16 | `--only json` | 0.6% | −4.9% | 2.7% | +2.0% | inside |
+
+Each side's median and range, in requests a second, over the 5 rounds of the after runs: `/plaintext` 1,024, `entry` 1,368,844 [991,273–1,921,108] and async 1,463,462 [1,290,157–1,489,054]; 4,096, `entry` 1,183,224 [1,164,566–1,320,513] and async 1,189,272 [1,175,969–1,220,689]; `/json` 16 in the full run, `entry` 133,346 [130,887–134,859] and async 125,244 [116,045–127,324]; in the `--only json` run, `entry` 117,529 [116,358–125,986] and async 119,901 [112,962–121,126].
+
+The async medians, before then after: `/plaintext` 1,459,299 to 1,463,462 at 1,024 (+0.3%) and 1,248,638 to 1,189,272 at 4,096 (−4.8%); `/json` at 16 117,185 to 125,244 (+6.9%) in the full runs and 116,442 to 119,901 (+3.0%) in the `--only json` runs. The explicit entry moved +3.3%, −11.2%, +5.9% and −4.0% on the same cells: `/plaintext` 4,096 is inside after because the explicit entry's median fell further than the async one's, not because the async entry got faster, and `/json` 16's verdict follows the explicit entry's run-to-run swing of about 5%. The async entry's `/json` 16 median rose in both pairs of runs.
+
+The run.sh tables in this section were taken at `a8751a4a2`. The PR's head adds `6f5e45476`, which puts range guards on `serveFinished` (std-panics), so every figure below was taken with the serve and bench code of `6f5e45476`. The `/json` 16 rows and the 9-round `/json` 512 re-run were taken at `39e14cbb9`, whose only changes from `6f5e45476` are a test pin and a golden. Both commits are branch commits: the code they ran is the code of this section's squash commit on `main`. The later figures come from `bench/serve-plain/tfb-ab.sh` ([bench/README.md](https://github.com/amritk/nish/blob/main/bench/README.md#one-techempower-cell-a-against-b)), which runs one cell three ways, each round in turn:
+
+- **base:** the `--base` compiler's build;
+- **base-again:** an identical second build of base, checked with `cmp`, which gives the A-vs-A band;
+- **head:** the `NISH` compiler's build.
+
+Every round starts a fresh server and runs a 1 s warm-up, then 10 s of `wrk` with `run.sh`'s headers, pipeline and pinning. `--callgrind-rounds 5` then runs each side 5 more times under callgrind, for Ir a request over a 10 s window. Medians are given with their range (min–max) in brackets. The CPU throughout is `Intel(R) Xeon(R) Processor` (4 cores at 2.10GHz). The server runs on CPU 0, `wrk -t 3` on CPUs 1-3 for `/plaintext` and `/json`, and `wrk -t 2` on CPUs 2-3 with Postgres on CPU 1 for the database cells. The `--base` compiler for `main` is `build/nish` built from `3ed94224e`. Each command can be rerun from `main` once the squash commit lands, by passing that compiler and `NISH=build/nish` from the squash commit. Every run in this section built all its sides, timed and callgrind alike, with `-g`, as `tfb-ab.sh` did at `6f5e45476`. `run.sh` builds without it, and `-g` moves the code (16 bytes of `.text` on `async-main.ts`). The squash commit's `tfb-ab.sh` therefore builds the timed sides as `run.sh` does, and only the callgrind sides with `-g`, which they need for the symbols; a rerun from `main` times builds without `-g`, so it can differ from the tables here by that layout.
+
+**The judged cells, the explicit entry against the async one on one compiler.** The commands were:
+
+```
+bash bench/serve-plain/tfb-ab.sh --base build/nish --base-program main.ts --program async-main.ts --path /plaintext --conns "256 1024 4096" --callgrind-rounds 5
+bash bench/serve-plain/tfb-ab.sh --base build/nish --base-program main.ts --program async-main.ts --path /json --conns 16 --callgrind-rounds 5
+```
+
+| test | connections | `entry` req/s | `entry` again | async req/s | band | async vs `entry` | verdict | peak RSS KiB, `entry` → async |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | --- | ---: |
+| `/plaintext` | 256 | 1,704,318 [1,500,821–2,226,584] | 1,976,912 | 1,563,224 [1,443,266–1,644,404] | 16.0% | −8.3% | (not judged) | 2,328 → 8,296 |
+| `/plaintext` | 1024 | 1,294,343 [1,123,997–1,439,537] | 1,418,146 | 1,498,305 [1,325,064–1,525,217] | 9.6% | +15.8% | inside | 2,380 → 8,408 |
+| `/plaintext` | 4096 | 1,153,699 [1,116,449–1,248,873] | 1,187,261 | 1,190,208 [1,144,675–1,341,725] | 2.9% | +3.2% | inside | 2,588 → 9,596 |
+| `/json` | 16 | 125,466 [122,912–130,711] | 128,685 | 124,471 [115,781–131,495] | 2.6% | −0.8% | inside | 2,308 → 4,136 |
+
+Every row is 5 interleaved rounds. All three judged cells are inside their bands: `/plaintext` at 1,024 and 4,096 connections and `/json` at 16. The gate's judged cells are met.
+
+The 1,024 margin comes from the explicit entry's spread, not from the async entry doing less work. `entry`'s rounds span 1,123,997 to 1,439,537, and its identical copy's median is 9.6% above its own. Against the copy's median (1,418,146) the async median is +5.7%, still inside. Per request handled, the async entry runs 48% more instructions there (5,687 against 3,830, below).
+
+**#3292's sixth criterion: instructions a request.** Callgrind counts the server's instructions only while `wrk` runs. `tfb-ab.sh` divides that total by the responses `wrk` counted. `wrk` stops with requests sent and not yet answered: at most connections × 16 on `/plaintext` (65,536 at 4,096) and connections on `/json`. The server has parsed and run many of those, so their instructions are in the total and their responses are not in the count. The requests handled are counted here as the window's calls of `urlIsHostPort`. The server calls it once for each request head with one Host it parses (every `wrk` request), on both sides; on the async side the count equals `Router.match`'s. The figures are medians [min–max] over the 5 callgrind rounds of the run above. The `/plaintext` rows are the run at `6f5e45476`; the `/json` row is at `39e14cbb9`. Those runs' script printed only the Ir a response column; the whole table is what `tfb-ab.sh --recount <dir>` prints from those runs' callgrind files with the script at this section's commit, which reads both counts from each file's calls (`bench/README.md`, "One TechEmpower cell, A against B"). Each column's median is taken on its own, so the columns of a row do not compose: at 4,096 the async row's 6,511 × 382,640 / 438,180 is 5,686, not the 5,704 the rounds' own quotients give.
+
+| test | connections | side | responses counted | requests handled | Ir a response | Ir a request handled | criterion | met |
+| --- | ---: | --- | ---: | ---: | ---: | ---: | ---: | --- |
+| `/plaintext` | 256 | `entry` | 642,704 [640,544–644,208] | 643,504 [641,440–646,096] | 3,833 [3,831–3,838] | 3,826 [3,826–3,826] | | |
+| `/plaintext` | 256 | async | 447,360 [443,664–449,072] | 449,111 [445,410–449,898] | 5,697 [5,687–5,698] | 5,676 [5,676–5,676] | 6,282 | yes |
+| `/plaintext` | 1024 | `entry` | 633,024 [617,024–643,376] | 639,984 [623,024–647,552] | 3,867 [3,839–3,886] | 3,830 [3,829–3,830] | | |
+| `/plaintext` | 1024 | async | 433,952 [414,240–435,056] | 443,462 [426,473–445,533] | 5,824 [5,787–5,854] | 5,687 [5,686–5,687] | 6,282 | yes |
+| `/plaintext` | 4096 | `entry` | 610,512 [604,256–616,256] | 643,632 [640,432–647,728] | 4,031 [4,005–4,113] | 3,842 [3,842–3,842] | | |
+| `/plaintext` | 4096 | async | 382,640 [379,184–400,032] | 438,180 [433,403–441,839] | 6,511 [6,294–6,565] | 5,704 [5,702–5,705] | 6,282 | yes |
+| `/json` | 16 | `entry` | 208,498 [206,773–210,948] | 208,510 [206,785–210,960] | 6,192 [6,192–6,192] | 6,191 [6,191–6,191] | | |
+| `/json` | 16 | async | 228,818 [223,259–229,499] | 228,824 [223,268–229,503] | 8,317 [8,316–8,320] | 8,317 [8,316–8,319] | 9,348 | yes |
+
+- **The criterion is met at every cell.** Per request handled, the async entry is below 6,282 on `/plaintext` at 256, 1,024 and 4,096 connections, and below 9,348 on `/json` 16.
+- **Why 4,096 differs per response.** At 4,096 connections the async side handled 55,540 more requests than `wrk` counted (median), under the 65,536 in flight. That raises its Ir a response by 14.1%, to 6,511. The explicit side handled 33,120 more than it counted, 5.4% of its responses counted, which raises its Ir a response by 4.9% (4,031 against 3,842).
+- **Connection count costs little.** Per request handled, the async entry's cost rises by 28 Ir from 256 to 4,096 connections, and the explicit entry's by 16.
+
+**Where the gap is.** The groups below come from the last callgrind round of each side at `/plaintext` 4,096. Each function's self Ir is put in one group by its source file and divided by that round's requests handled (async 433,403, `entry` 640,432), so every figure is Ir a request handled:
+
+| group | `entry` | async |
+| --- | ---: | ---: |
+| HTTP codec (`http1-codec.ts`) | 2,476 | 2,348 |
+| `http1-server.ts` | 958 | 846 |
+| `url.ts` | 154 | 154 |
+| the app (`bench/techempower/`) | 148 | 62 |
+| `memcpy`, `memmove`, `memset` | 44 | 84 |
+| `serve.ts` (`nextRequest`, `ServeConns`, `serveOn`, `serveTask`, `serveFinished`) | — | 1,445 |
+| `router.ts` (`Router.match` and its helpers) | — | 453 |
+| `runtime-async.c` | — | 114 |
+| `runtime-region.c` | — | 114 |
+| `memcmp` | — | 19 |
+
+The codec and server rows are close on both sides: within 128 Ir of each other, the async side's the lower.
+
+- **The task layer.** About 1,673 of the async side's extra Ir a request handled is the task each request runs as: `serve.ts` (1,445) plus the executor (114) plus the region (114).
+- **The router.** About 453 is `router.ts`, 443 of it `Router.match`'s own.
+- **The largest async frames.** In self Ir a request handled, the largest is `Http1Connection.nextRequest` (2,087), the codec's parse, which the explicit entry runs too. After it come `Router.match` (443), `ServeConns.send` (263 and 90), `serveFinished` (237), `serveOn`'s resume (214), `driveOn` (157 and 101), `serveTask`'s resume (155), the executor's `enqueue` (63), `nish_async_start` (60) and `settle` (54), and region enter and leave (59 and 55).
+- **At 256 connections.** Per request handled, in the last callgrind round (449,111 handled), the same groups are `serve.ts` 1,432, `router.ts` 453, the executor 114 and the region 114, and every frame above is within 4 Ir of its 4,096 figure. The 4,096 cell's higher Ir a response is the requests handled and not counted, not a cost that grows with connections.
+
+**The async frames, and the cut tried.** The criterion is met per request handled, so it needs no cut. The rules for any cut are #1637's: only changes that help every `serve` and `Router` user, nothing in `bench/techempower/`, no kept epoll registration, the same answered bytes, a source-compatible API, and no recorded cell worse past its band. For each frame only the async side runs, from the list above:
+
+- **`Router.match`** (443 self Ir a request handled at both 256 and 4,096). It is `std/net/router.ts`, which every `Router` user runs. At 256 connections its largest parts are the path hash's byte loop (about 70 to 85 Ir a request), `routerSameBytes`'s byte loop (about 94), `routerMethodKey` (about 45) and the function's other lines (about 79). One cut was tried: `routerSameBytes` compares a range of 16 bytes or fewer in one `nish:simd` block when 16 bytes are left in both arrays. Measured with `tfb-ab.sh` (`/plaintext` 256, 5 rounds, callgrind on 3), per handled request (recounted from that run's callgrind files with `--recount`) it saved 1 Ir (base 5,676 [5,675–5,676], head 5,674 [5,674–5,675], median of 3 callgrind rounds; per wrk response 5,694 [5,691–5,699] against 5,697 [5,697–5,698]), and req/s moved −0.0% against a 1.7% A-vs-A band (base 1,626,949 [1,585,690–1,627,694], head 1,626,809 [1,587,592–1,638,465], 5 interleaved rounds; Intel(R) Xeon(R) Processor, 4 CPUs). Base was the branch's build at `b2766fa87`, head the same tree plus the cut in `routerSameBytes`; the variant is not committed. Its whole change is this block at the top of `routerSameBytes`:
+
+  ```ts
+  if (length >= 0 && length <= 16 && at <= toI32(a.length) - 16 && from <= toI32(b.length) - 16) {
+    const same: i32 = bitmask(eq(loadU8x16(a, at), loadU8x16(b, from)))
+    return toI32(Math.ctz32(~same)) >= length
+  }
+  ```
+
+  The block is not exercised by this app's routes: they make a static path table of 15 bytes (`/plaintext/json`), so no range in it has 16 bytes after it, and the 1 Ir is noise, not the cut. A version that pads the table was not tried. It is not kept.
+- **`ServeConns.send`** (300 and 103). It writes the answer's head and body into the connection's output, keeps what does not fit, and ends the exchange. Not tried.
+- **`serveFinished`** (270). It hands each finished task's answer to `send` and frees the task's slot. Not tried.
+- **`serveOn`'s and `serveTask`'s resumes, `driveOn`** (244, 177, and 179 and 115). These run each request as a task: a `serve` handler is an `async` function the loop spawns, and the loop resumes when it finishes. Taking the task away would change the API, which must stay source-compatible.
+- **The executor and the region** (`enqueue` 72, `nish_async_start` 68, `settle` 62, region enter 67 and leave 63). They start, finish and free each task, for the same reason.
+
+No line of `serve.ts` costs more than about 20 Ir a request at 256 connections, so a cut there is many small ones.
+
+**Memory a connection.** From 256 to 4,096 connections the async entry's peak RSS grows by 1,300 KiB, about 0.34 KiB a connection. The explicit entry's grows by 260 KiB, about 0.07 KiB a connection. At 256 connections the async entry already sits 5,968 KiB (about 5.8 MiB) above the explicit one.
+
+The other cells, async (or async-db) against the explicit entry, before then after, with each run's band:
+
+| test | connections | before | band | after | band | moved by more than the after band |
+| --- | ---: | ---: | ---: | ---: | ---: | --- |
+| `/plaintext` | 256 | −26.5% | 13.8% | −22.5% | 1.4% | yes, +4.0 points (better) |
+| `/plaintext` | 16384 | −40.0%* | 2.4% | −33.2%* | 8.6% | `*` in both |
+| `/json` | 32 | +2.2% | 3.7% | +8.5% | 6.0% | yes, +6.3 points (better) |
+| `/json` | 64 | +6.1% | 1.5% | −0.6% | 0.0% | yes, −6.7 points |
+| `/json` | 128 | −7.7% | 6.5% | −2.9% | 0.7% | yes, +4.8 points (better) |
+| `/json` | 256 | +7.1% | 21.7% | +49.2% | 5.8% | yes, +42.1 points (better) |
+| `/json` | 512 | +32.1% | 18.9% | −30.9% | 1.9% | yes, −63.0 points |
+| `/db` | 16 | +225.1% | 0.5% | +218.5% | 8.0% | no |
+| `/db` | 64 | −0.1% | 3.0% | +6.1% | 2.3% | yes, +6.2 points (better) |
+| `/db` | 256 | +15.5% | 0.8% | +12.9% | 0.0% | yes, −2.6 points |
+| `/queries` | 16 | +30.4% | 2.2% | +26.6% | 2.9% | yes, −3.8 points |
+| `/queries` | 64 | +31.6% | 0.4% | +23.5% | 2.1% | yes, −8.1 points |
+| `/queries` | 256 | −7.0% | 0.9% | −7.4% | 2.2% | no |
+| `/updates` | 16 | +3.5% | 1.0% | +6.1% | 0.9% | yes, +2.6 points (better) |
+| `/updates` | 64 | +23.6% | 0.1% | +25.3% | 0.0% | yes, +1.7 points (better) |
+| `/updates` | 256 | +17.6% | 1.2% | +19.7% | 0.4% | yes, +2.1 points (better) |
+| `/fortunes` | 16 | −27.9% | 2.7% | −32.8% | 0.4% | yes, −4.9 points |
+| `/fortunes` | 64 | −7.4% | 0.7% | +1.1% | 4.0% | yes, +8.5 points (better) |
+| `/fortunes` | 256 | −33.0% | 1.7% | −32.7% | 0.9% | no |
+| `/cached-queries` | 16 | −1.4% | 3.1% | +7.0% | 2.2% | yes, +8.4 points (better) |
+| `/cached-queries` | 64 | +27.4% | 2.1% | +31.2% | 4.7% | no |
+| `/cached-queries` | 256 | +47.9% | 18.3% | +44.6% | 13.5% | no |
+
+Sixteen cells moved by more than the after run's band: ten toward the async side and six away from it. Each of the six was re-run with `tfb-ab.sh` (above). The async program built from `main` was the base and the branch's build was the head, so each cell has an A-vs-A band of its own. The commands:
+
+```
+bash bench/serve-plain/tfb-ab.sh --base <main's build/nish> --program async-main.ts --path /json --conns "64 512" --callgrind-rounds 5
+bash bench/serve-plain/tfb-ab.sh --base <main's build/nish> --program async-db-main.ts --path /db --conns 256 --callgrind-rounds 5
+bash bench/serve-plain/tfb-ab.sh --base <main's build/nish> --program async-db-main.ts --path "/queries?queries=20" --conns "16 64" --callgrind-rounds 5
+bash bench/serve-plain/tfb-ab.sh --base <main's build/nish> --program async-db-main.ts --path /fortunes --conns 16 --callgrind-rounds 5
+```
+
+The table gives req/s and Ir a request as medians, each with its range (min–max) in brackets:
+
+| test | connections | `main` req/s | `main` again | branch req/s | band | branch vs `main` | peak RSS KiB, `main` → branch | Ir a request, `main` → branch |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `/json` | 64 | 180,306 [165,178–199,905] | 194,992 | 194,993 [169,274–210,865] | 8.1% | +8.1% | 10,848 → 6,600 | 8,296 → 8,328 |
+| `/json` | 512 | 151,234 [97,640–192,025] | 205,868 | 153,780 [136,158–223,141] | 36.1% | +1.7% | 37,836 → 7,224 | 8,321 → 8,367 |
+| `/db` | 256 | 150,233 [124,514–155,509] | 153,516 | 148,436 [128,304–156,533] | 2.2% | −1.2% | 39,372 → 27,096 | 11,217 → 11,250 |
+| `/queries` | 16 | 37,578 [36,104–38,236] | 36,739 | 36,887 [36,406–38,035] | 2.2% | −1.8% | 5,372 → 5,364 | 47,361 → 47,398 |
+| `/queries` | 64 | 39,908 [38,863–40,077] | 39,359 | 39,351 [38,906–40,571] | 1.4% | −1.4% | 10,676 → 10,720 | 50,080 → 50,047 |
+| `/fortunes` | 16 | 52,713 [49,766–52,944] | 52,251 | 52,427 [51,348–55,809] | 0.9% | −0.5% | 5,368 → 5,324 | 67,475 → 67,466 |
+
+Every row is 5 interleaved rounds, with callgrind run for 5 rounds on each side. All six cells are inside their bands when the async entry is compared with itself across the change.
+
+- **Ir a request.** Four cells cost more on the branch: +32 (`/json` 64), +46 (`/json` 512), +33 (`/db` 256) and +37 (`/queries` 16). Two cost less: −33 (`/queries` 64) and −9 (`/fortunes` 16). The rises are what the branch's `serve.ts` changes cost together: the depth-first bursts, the batched sends, the answer at once and `serveFinished`'s range tests (`6f5e45476`). Those requests cost 8,000 to 67,000 Ir, so the largest rise is 0.6%. In the 9-round `/json` 512 run below, the answer at once costs 8 Ir a request.
+- **What run.sh saw.** Its six moves came from the explicit entry's swings (`/json` 64, `/queries` 64) and from comparing two separate `run.sh` runs.
+
+**`/json` 512, bisected.** The cell is bimodal: `main`'s own rounds span 97,640 to 243,513. Each of the three changes was taken out of the branch's `serve.ts` in turn, and that build was run against the branch:
+
+- **without depth-first bursts:** `ServeConns.front` set to `false`;
+- **without batched sends:** no `flushFull` calls;
+- **without the answer at once:** no `serveFinished` call right after `spawn`, so a task that answered without waiting is sent at the loop's next `serveFinished`, at the top of the next pass.
+
+The command for each:
+
+```
+bash bench/serve-plain/tfb-ab.sh --base <variant build/nish> --program async-main.ts --path /json --conns 512
+```
+
+| taken out | variant req/s | variant again | branch req/s | band | branch vs variant | peak RSS KiB, variant → branch |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| depth-first bursts | 114,267 [86,028–232,351] | 182,641 | 191,513 [115,819–199,322] | 59.8% | +67.6% | 7,224 → 7,228 |
+| batched sends | 172,316 [133,771–216,051] | 201,315 | 177,528 [95,526–235,250] | 16.8% | +3.0% | 37,728 → 7,224 |
+| the answer at once | 166,967 [146,238–219,981] | 191,582 | 140,479 [124,643–221,447] | 14.7% | −15.9% | 7,340 → 7,228 |
+
+These are 5 interleaved rounds each. The batched sends are what cut the peak RSS at 512 connections, from 37,728 KiB to 7,224 KiB.
+
+The −15.9% row is outside its band, so the cell was run again with 9 rounds, with callgrind on both sides:
+
+```
+bash bench/serve-plain/tfb-ab.sh --base <the variant's build/nish> --program async-main.ts --path /json --conns 512 --rounds 9 --callgrind-rounds 5
+```
+
+| taken out | variant req/s | variant again | branch req/s | band | branch vs variant | Ir a request, variant → branch |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| the answer at once | 150,360 [132,347–218,360] | 171,189 | 174,169 [109,151–229,639] | 13.9% | +15.8% | 8,358 [8,357–8,358] → 8,366 [8,359–8,366] |
+
+The 9 rounds were interleaved, on `taskset` CPU 0, with callgrind run for 5 rounds on each side. The sign flips between the two runs, and the two sides differ by 8 Ir a request in callgrind (0.1%). The answer at once costs no instructions. Both point to the −15.9% coming from the cell's bimodal rounds, not from the code.
+
+`/db` 16 is not readable in either run: its explicit pair is bimodal (`db-entry`'s rounds span 28,350 to 95,361 before and 27,759 to 95,380 after).
+
+Peak RSS (the largest `VmHWM` over a test's rounds) fell for the async entries: 40.1 MiB before to 10.2 MiB after on `/plaintext`, 36.9 to 7.1 MiB on `/json`, and async-db 31.1 to 40.2 MiB before to 19.7 to 26.6 MiB after over the database tests. The explicit entries are unchanged: 3.4 MiB on `/plaintext`, 2.3 on `/json`, and db-entry 67.9 to 68.6 MiB. `tests/link/net_serve_many_bursts` pins the cause (SERVE-20 in [security/serve.md](security/serve.md)).
 
 <!-- http-codec-baseline:begin -->
 ## HTTP/1 codec baseline
