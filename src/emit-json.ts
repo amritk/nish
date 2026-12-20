@@ -202,9 +202,9 @@ export class JsonPart {
 /**
  * The symbol of a written function: a leading `.` no declared name can spell,
  * as the string constants have, then what it is for and the class, enum or map
- * it is for. `subject` is that name: a class's, `enum.` and an enum's symbol,
- * a `Map` instance's, or `union.` and its variants' names joined by `.`; a
- * variant's fields read after its tag add the tag field's name to the
+ * it is for. `subject` is that name: a class's symbol, `enum.` and an enum's
+ * symbol, a `Map` instance's, or `union.` and its variants' symbols joined by
+ * `.`; a variant's fields read after its tag add the tag field's name to the
  * variant's, since a class may be a variant of two unions with different
  * tags. No declared name holds a `.`, so no two subjects are spelled alike.
  */
@@ -248,7 +248,7 @@ const jsonRequestPart = (
   // name can spell the `.` that keeps the two apart.
   let subject = ""
   if (info !== null) {
-    subject = info.name
+    subject = info.symbol
   } else if (value !== null && value.variants.length > 0) {
     subject = jsonUnionSubject(value)
   } else if (value !== null) {
@@ -257,11 +257,11 @@ const jsonRequestPart = (
   return jsonQueuePart(emitter, kind, info, value, from, jsonPartName(kind, subject), "")
 }
 
-/** `union.` and the variants' names, joined by `.`: what a union's parts are named for. */
+/** `union.` and the variants' symbols, joined by `.`: what a union's parts are named for. */
 const jsonUnionSubject = (f: JsonField): string => {
   const names: string[] = []
   for (const variant of f.variants) {
-    names.push(variant.name)
+    names.push(variant.symbol)
   }
   return `union.${names.join(".")}`
 }
@@ -292,7 +292,7 @@ const jsonRequestIn = (emitter: Emitter, info: StructInfo, tag: string, from: Js
     info,
     null,
     from,
-    jsonPartName(PART_DECODE_IN, `${info.name}.${tag}`),
+    jsonPartName(PART_DECODE_IN, `${info.symbol}.${tag}`),
     tag
   )
 
@@ -300,8 +300,8 @@ const jsonFail = (emitter: Emitter, message: string): void => {
   process.exit(internalErrorFor(`emitter: typed JSON: ${message}`, emitter.opts.json))
 }
 
-/** `%struct.<name>*`, the type an object of `info` is passed as. */
-const jsonObjectType = (info: StructInfo): string => `%struct.${info.name}*`
+/** `%struct.<symbol>*`, the type an object of `info` is passed as. */
+const jsonObjectType = (info: StructInfo): string => `%struct.${info.symbol}*`
 
 /**
  * A call of the method `name` of `receiver` on `self` with `args` already
@@ -2006,7 +2006,7 @@ const emitJsonDecodeUnionBody = (emitter: Emitter, part: JsonPart): void => {
     const field = jsonTagFieldOf(emitter, info, f.union)
     const member = field === null ? 0 : emitter.table.memberValue(field.type)
     // Spelled here, not by `jsonObjectType`, so the pass leaves no callee's memory behind.
-    const object = `%struct.${info.name}*`
+    const object = `%struct.${info.symbol}*`
     fn.placeBlock(block)
     const held = fn.newBlock("json.held")
     const reuse = fn.newBlock("json.reuse")
@@ -2081,7 +2081,7 @@ const emitJsonDecodeKindUnionBody = (emitter: Emitter, part: JsonPart, f: JsonFi
     const field = jsonTagFieldOf(emitter, info, f.union)
     const member = field === null ? 0 : emitter.table.memberValue(field.type)
     // Spelled here, not by `jsonObjectType`, so the pass leaves no callee's memory behind.
-    const object = `%struct.${info.name}*`
+    const object = `%struct.${info.symbol}*`
     fn.placeBlock(block)
     const held = fn.newBlock("json.held")
     const reuse = fn.newBlock("json.reuse")
@@ -2480,7 +2480,7 @@ const emitJsonEncodeUnionBody = (emitter: Emitter, part: JsonPart): void => {
     const block = blocks[k]
     k = k + 1
     // Spelled here, not by `jsonObjectType`, so the pass leaves no callee's memory behind.
-    const object = `%struct.${info.name}*`
+    const object = `%struct.${info.symbol}*`
     fn.placeBlock(block)
     const value = fn.emitValue(`bitcast ${UNION_TYPE} %v to ${object}`)
     fn.emit(

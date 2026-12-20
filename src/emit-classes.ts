@@ -2,7 +2,7 @@
 // classes.ts` and the member dispatch of `emit/members.ts`;
 // docs/wp14-selfhost.md milestone S4).
 //
-// Layout: `%struct.<Name> = type { <field types in declaration order> }`, with
+// Layout: `%struct.<symbol> = type { <field types in declaration order> }`, with
 // the size and padding the checker computed exactly as clang lays out the
 // equivalent C struct. A value of struct type is a `%struct.<Name>*` into the
 // arena, or an entry-block `alloca` when the escape analysis proved it does
@@ -72,8 +72,8 @@ export const structInfoOf = (emitter: Emitter, type: i32): StructInfo => {
   )
 }
 
-/** `%struct.<name>` without the trailing `*`. */
-const structTypeName = (info: StructInfo): string => `%struct.${info.name}`
+/** `%struct.<symbol>` without the trailing `*`. */
+const structTypeName = (info: StructInfo): string => `%struct.${info.symbol}`
 
 /** Address of `field` inside the object `receiver` (a `%struct.X*` value). */
 export const structFieldPointer = (
@@ -763,10 +763,10 @@ export const structTypeDeclarations = (emitter: Emitter): string[] => {
   while (at < infos.length) {
     const info = infos[at]
     at = at + 1
-    if (declared.indexOf(info.name) >= 0) {
+    if (declared.indexOf(info.symbol) >= 0) {
       continue
     }
-    declared.push(info.name)
+    declared.push(info.symbol)
     for (const field of info.fields) {
       const nested = field.nested
       if (nested !== null) {
@@ -829,7 +829,7 @@ export const structBodyLine = (emitter: Emitter, info: StructInfo): string => {
     types.push(fieldLLVMType(emitter, field))
   }
   const body = types.length > 0 ? ` ${types.join(", ")} ` : ""
-  return `%struct.${info.name} = type {${body}}`
+  return `%struct.${info.symbol} = type {${body}}`
 }
 
 /**
@@ -889,7 +889,7 @@ const noteStruct = (
   if (!table.isStruct(type)) {
     return
   }
-  const name = table.nameOf(type)
+  const name = table.symbolOf(type)
   if (referenced.indexOf(name) < 0) {
     referenced.push(name)
   }

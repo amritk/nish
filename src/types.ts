@@ -1604,7 +1604,7 @@ export class TypeTable {
       case K_ARRAY:
         return `${ARRAY_STRUCT}*`
       case K_STRUCT:
-        return this.opaques[type] ? "i8*" : `%struct.${this.names[type]}*`
+        return this.opaques[type] ? "i8*" : `%struct.${this.symbolOf(type)}*`
       case K_ENUM:
         return "i32"
       case K_ENUM_MEMBER:
