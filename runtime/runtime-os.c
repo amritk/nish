@@ -2575,10 +2575,11 @@ nish_array *nish_wait_pid(int32_t pid, int32_t flags) {
 
 #ifdef __linux__
 /* Reads up to `cap - 1` bytes of a small file into `buf`, terminated; 0 bytes
- * when it cannot be opened. */
-static void nish_read_small(const char *path, char *buf, size_t cap) {
+ * when it cannot be opened. `path` is relative to the directory `dir`
+ * (`AT_FDCWD` for an absolute one). */
+static void nish_read_small(int dir, const char *path, char *buf, size_t cap) {
   ssize_t got = -1;
-  int fd = open(path, O_RDONLY | O_CLOEXEC);
+  int fd = openat(dir, path, O_RDONLY | O_CLOEXEC);
   if (fd >= 0) {
     got = read(fd, buf, cap - 1);
     close(fd);
@@ -2594,19 +2595,37 @@ static void nish_read_small(const char *path, char *buf, size_t cap) {
  * `<quota> <period>`, or `max <period>` when there is no limit, which the
  * digit test leaves out. The path is the `0::` line of /proc/self/cgroup under
  * /sys/fs/cgroup, where a v2-only system and a container mount the hierarchy;
- * a v1 system has no `cpu.max` there and keeps `n`. */
+ * a v1 system has no `cpu.max` there and keeps `n`.
+ *
+ * A path with a `.` or `..` component keeps `n` too (docs/security/runtime.md,
+ * RT-64). The kernel writes `0::/../x` when the process's cgroup is outside the
+ * reader's cgroup namespace, and that path joined under /sys/fs/cgroup named a
+ * `cpu.max` outside the mount, which then set the count. Each `cpu.max` is
+ * opened relative to /sys/fs/cgroup, so no component the guard lets through
+ * can name a file anywhere else. */
 static int64_t nish_cgroup_cpus(int64_t n) {
   char text[512];
-  char path[512] = "/sys/fs/cgroup";
-  nish_read_small("/proc/self/cgroup", text, sizeof text);
+  char path[512];
+  nish_read_small(AT_FDCWD, "/proc/self/cgroup", text, sizeof text);
   char *at = strstr(text, "0::/");
   if (!at || (at != text && at[-1] != '\n')) return n;
-  size_t len = strcspn(at + 3, "\n");
-  if (len > sizeof path - 24) return n;
-  memcpy(path + 14, at + 3, len);
+  at += 4;
+  size_t len = strcspn(at, "\n");
+  if (len > sizeof path - 9) return n;
+  for (size_t i = 0; i < len; i++) {
+    if (at[i] == '.' && (i == 0 || at[i - 1] == '/')) {
+      size_t end = i + 1 + (i + 1 < len && at[i + 1] == '.');
+      if (end == len || at[end] == '/') return n;
+    }
+  }
+  memcpy(path, at, len);
+  int root = open("/sys/fs/cgroup", O_PATH | O_DIRECTORY | O_CLOEXEC);
+  if (root < 0) return n;
   for (;;) {
-    memcpy(path + 14 + len, "/cpu.max", 9);
-    nish_read_small(path, text, sizeof text);
+    /* `path` is the cgroup's `len` bytes with no leading `/`, so the root's
+       own file is `cpu.max` rather than `/cpu.max`. */
+    memcpy(path + len, "/cpu.max", 9);
+    nish_read_small(root, len ? path : path + 1, text, sizeof text);
     if (text[0] >= '1' && text[0] <= '9') {
       char *rest;
       int64_t quota = strtoll(text, &rest, 10);
@@ -2617,10 +2636,12 @@ static int64_t nish_cgroup_cpus(int64_t n) {
       }
     }
     /* Up one level, by dropping the last component, until the root is read. */
-    if (len <= 1) return n;
-    while (len > 1 && path[14 + len - 1] != '/') len--;
-    if (len > 1) len--;
+    if (!len) break;
+    while (len && path[len - 1] != '/') len--;
+    if (len) len--;
   }
+  close(root);
+  return n;
 }
 #endif
 

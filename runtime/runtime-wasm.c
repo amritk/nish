@@ -16,6 +16,17 @@
 #include <stddef.h>
 #include <stdint.h>
 
+/* Clang knows the `__builtin_wasm_memory_*` builtins on wasm32 and skips
+   these declarations; a reader that does not (CodeQL's C extractor) gets
+   their signatures rather than an implicit `int` declaration. */
+#ifndef __has_builtin
+#define __has_builtin(x) 0
+#endif
+#if !__has_builtin(__builtin_wasm_memory_size)
+uintptr_t __builtin_wasm_memory_size(int);
+uintptr_t __builtin_wasm_memory_grow(int, uintptr_t);
+#endif
+
 /* ---- compiler-rt's `__multi3`, the low 128 bits of a 128-bit product.
  * LLVM calls it on wasm32 for an overflow-checked i64 multiply
  * (`llvm.smul.with.overflow.i64`), an i128 multiply, and a high product of

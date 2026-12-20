@@ -50972,6 +50972,45 @@ if (!only || "runtime-parallel".includes(only)) {
           rows.map(([what, , , want], i) => `${what}: want ${want}, got ${answers[i]}`).join("\n")
         )
       }
+      // RT-64: a process whose cgroup is outside the reader's cgroup namespace
+      // reads `0::/../esc`, and that path under /sys/fs/cgroup names
+      // /sys/fs/esc/cpu.max. A tmpfs over /sys/fs puts one CPU's quota there and
+      // a bind mount puts that line in /proc/self/cgroup (the shell execs the
+      // program, so its pid is the one the mount names). The count is the
+      // affinity mask's: without the `..` guard it is 1.
+      const escape = (run) =>
+        spawnSync(
+          "unshare",
+          [
+            "-rm",
+            "sh",
+            "-c",
+            [
+              "set -e",
+              "mount -t tmpfs none /sys/fs",
+              "mkdir /sys/fs/cgroup /sys/fs/esc",
+              "printf '%s\\n' 'max 100000' > /sys/fs/cgroup/cpu.max",
+              "printf '%s\\n' '100000 100000' > /sys/fs/esc/cpu.max",
+              "printf '%s\\n' '0::/../esc' > /sys/fs/line",
+              'mount --bind /sys/fs/line "/proc/$$/cgroup"',
+              run,
+            ].join("\n"),
+          ],
+          { encoding: "utf8", env: envWithThreads(null), timeout: 30_000 }
+        )
+      if (!has("unshare") || allowed.length === 0 || escape("true").status !== 0) {
+        skip(
+          "runtime-parallel: unshare -rm cannot mount over /sys/fs and /proc/self/cgroup here: the cgroup path's `..` guard is not checked"
+        )
+      } else {
+        const r = escape(`exec '${countExe}'`)
+        const got = r.status === 0 ? Number(r.stdout.trim()) : `exit ${r.status}: ${r.stderr.trim()}`
+        check(
+          "runtime-parallel: nish_cpu_count() reads no cpu.max outside /sys/fs/cgroup for a cgroup path of `0::/../esc`",
+          got === allowed.length,
+          `want ${allowed.length}, got ${got}`
+        )
+      }
     }
   }
 }
