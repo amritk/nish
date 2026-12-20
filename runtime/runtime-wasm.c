@@ -980,6 +980,34 @@ void nish_panic_chain(const void *msg, const void *text, const void *head, const
   __builtin_trap();
 }
 #endif
+#if defined(NISH_WASM_HOST) && NISH_WASM_MEMORIES == 2
+/* ---- The page's memory (WP59 S1, docs/wp59-wasm-arena-memory.md §3): with
+ * NISH_WASM_MEMORIES=2, scripts/build.sh appends memory 1 after the link
+ * (runtime/wasm-memories.mjs) and exports it as `memory`; memory 0, the
+ * program's own, is exported no more. LLVM 18 loads and stores memory 0
+ * only, so these are the only code that touches memory 1: a copy each way,
+ * a fill and a grow, written as the instructions themselves (§12.1). An
+ * address in memory 1 is a `uint32_t`, never a pointer, so no C code can
+ * dereference it as one of memory 0. Out of range, each traps as
+ * `memory.copy` does: nothing writes short. Built with `-mmultimemory`. */
+
+/** Copies `n` bytes from `src` in memory 1 to `dst` in memory 0. */
+void nish_page_copy_in(void *dst, uint32_t src, uint32_t n) {
+  __asm__ volatile("local.get %0\n\tlocal.get %1\n\tlocal.get %2\n\tmemory.copy 0, 1" ::"r"(dst), "r"(src), "r"(n) : "memory");
+}
+/** Copies `n` bytes from `src` in memory 0 to `dst` in memory 1. */
+void nish_page_copy_out(uint32_t dst, const void *src, uint32_t n) {
+  __asm__ volatile("local.get %0\n\tlocal.get %1\n\tlocal.get %2\n\tmemory.copy 1, 0" ::"r"(dst), "r"(src), "r"(n) : "memory");
+}
+/** Sets `n` bytes of memory 1 from `dst` to `byte`. */
+void nish_page_fill(uint32_t dst, uint32_t byte, uint32_t n) {
+  __asm__ volatile("local.get %0\n\tlocal.get %1\n\tlocal.get %2\n\tmemory.fill 1" ::"r"(dst), "r"(byte), "r"(n) : "memory");
+}
+/** Grows memory 1 by `pages`: its old size in pages, or -1 past its maximum. */
+int32_t nish_page_grow(uint32_t pages) { return (int32_t)__builtin_wasm_memory_grow(1, pages); }
+/** Memory 0's size in bytes, which the page can no longer read off `memory.buffer`. */
+uint64_t nish_memory_bytes(void) { return (uint64_t)__builtin_wasm_memory_size(0) * 65536; }
+#endif
 /* ---- Streaming reads (WP44 §9 Q7): the checker refuses `fileOpen`,
  * `fileReadAt`, `fileSize` and `fileClose` on a freestanding wasm32 target
  * (NL2718), but `--profile wasm` links IR compiled for the host, which no

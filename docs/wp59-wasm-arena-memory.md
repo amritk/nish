@@ -720,6 +720,25 @@ Tests:
    *target* to the arena should be checked before S1. If it does not, it is
    a WH-10 sibling for the single-memory build, fixed there with bounds. The
    two-memory build is immune either way.
+
+   **Checked (S1): it holds the target, not the slot.** `nish_slot`
+   (`runtime/runtime-wasm.c:675`) bounds the pointer it reads with
+   `nish_area_end` before it follows it, so a slot's *target* stays in the
+   arena or, for a string, the static data. The slot's own address,
+   `p + d->at[i]` in `nish_fields` (`:687`), is not bounded: a forged
+   `at[i]` reads a word anywhere in memory 0 (or past its end, a bare
+   `memory access out of bounds` trap), and when that word happens to name
+   a block in the kept region, the slot is pushed to `nish_tr.slots` and
+   the compaction later rewrites the word, a write outside the arena (the
+   shadow stack, the static data, the scratch). A forged `to[i]` makes the
+   trace read a descriptor from any address, and a forged `count` walks
+   `at` and `to` past their arrays; neither writes outside the arena by
+   itself. So it is a WH-10 sibling for the single-memory build: the page
+   gains no byte it did not already hold, but it can make the runtime
+   overwrite its own stack or data. The fix there is a bound on the slot
+   address (`p + at[i] + 4` within the block `nish_visit` checked), left to
+   the stage that closes WH-10's remainder. The two-memory build is immune:
+   the descriptors lie in memory 0, which the page no longer holds.
 2. **The arena's entry points stay exported.** `nish_arena_release`,
    `nish_alloc_array` and the rest (`scripts/build.sh:1020`) are exports the
    loader calls. §5 adds more that take an offset into memory 0:
