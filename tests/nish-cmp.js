@@ -33277,7 +33277,6 @@ const DECLARED = [
   // WP59 S2: an exported module storage is named for the two-memory mirror.
   ...[
     ["docs/cookbook/storage-module.ts", "storage-module.ll"],
-    ["docs/cookbook/storage-window.ts", "storage-window.ll"],
     ["tests/link/std_host_socket_wasm32/main.ts", "socket.wasm32.ll"],
   ].map(([program, file]) => ({
     program,
@@ -33285,6 +33284,12 @@ const DECLARED = [
     changelog: "every crossing goes through the exchange area",
     why: "each module storage's data global is preceded by a `; nish.mirror <symbol> <bytes>` comment line that build.sh reads to mirror it into memory 1, so the lines after it shift by one; no instruction changes",
   })),
+  {
+    program: "docs/cookbook/storage-window.ts",
+    file: "storage-window.ll",
+    changelog: "every crossing goes through the exchange area",
+    why: "both moves at once: its module storage gains a `; nish.mirror` line, and its host import scale gains a `; nish.cross` line, a declare of __real_scale and a weak hidden __wrap_scale that lends the window through the nish_import_* helpers, which the module now declares; the call site is unchanged",
+  },
 ]
 
 /**
