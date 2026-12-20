@@ -1145,16 +1145,17 @@ function TypeTable.llvmType(this: TypeTable, type: i32): string -> @TypeTable.ll
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via TypeTable.llvmType
   escaping: type
-  calls: TypeTable.laneCount TypeTable.llvmType TypeTable.resultStructName internalErrorFor nish_exit nish_panic_index nish_str_concat nish_str_from_i32
-  pointer this: size=184 writesThrough=false captured=false passedTo=TypeTable.llvmType#0 TypeTable.llvmType#0 TypeTable.resultStructName#0 TypeTable.laneCount#0 TypeTable.llvmType#0 TypeTable.laneCount#0
+  calls: TypeTable.laneCount TypeTable.llvmType TypeTable.resultStructName TypeTable.symbolOf internalErrorFor nish_exit nish_panic_index nish_str_concat nish_str_from_i32
+  pointer this: size=184 writesThrough=false captured=false passedTo=TypeTable.symbolOf#0 TypeTable.llvmType#0 TypeTable.llvmType#0 TypeTable.resultStructName#0 TypeTable.laneCount#0 TypeTable.llvmType#0 TypeTable.laneCount#0
   stackSites=0 stackLocals=0
-  callee +0:16 TypeTable.llvmType -> @TypeTable.llvmType
-  callee +2:16 TypeTable.llvmType -> @TypeTable.llvmType
-  callee +4:27 TypeTable.resultStructName -> @TypeTable.resultStructName
-  callee +8:20 TypeTable.laneCount -> @TypeTable.laneCount
-  callee +8:46 TypeTable.llvmType -> @TypeTable.llvmType
-  callee +10:20 TypeTable.laneCount -> @TypeTable.laneCount
-  callee +22:22 internalErrorFor -> @internalErrorFor
+  callee +0:56 TypeTable.symbolOf -> @TypeTable.symbolOf
+  callee +8:16 TypeTable.llvmType -> @TypeTable.llvmType
+  callee +10:16 TypeTable.llvmType -> @TypeTable.llvmType
+  callee +12:27 TypeTable.resultStructName -> @TypeTable.resultStructName
+  callee +16:20 TypeTable.laneCount -> @TypeTable.laneCount
+  callee +16:46 TypeTable.llvmType -> @TypeTable.llvmType
+  callee +18:20 TypeTable.laneCount -> @TypeTable.laneCount
+  callee +30:22 internalErrorFor -> @internalErrorFor
 function TypeTable.alignOf(this: TypeTable, type: i32): i32 -> @TypeTable.alignOf [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: type

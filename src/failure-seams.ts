@@ -198,7 +198,9 @@ const castFailure = (
   const cast = fn.emitValue(`bitcast %struct.${view.symbol}* ${link} to %struct.${info.symbol}*`)
   const code = loadField(emitter, info, cast, fieldOf(emitter, info, "codeType"))
   const same = fn.emitValue(`icmp eq i8* ${code}, ${want}`)
-  const typed = fn.emitValue(`select i1 ${same}, %struct.${info.symbol}* ${cast}, %struct.${info.symbol}* null`)
+  const typed = fn.emitValue(
+    `select i1 ${same}, %struct.${info.symbol}* ${cast}, %struct.${info.symbol}* null`
+  )
   const after = fn.currentBlock().label
   fn.emit(`br label %${done.label}`)
   fn.placeBlock(done)

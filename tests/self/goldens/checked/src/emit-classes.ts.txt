@@ -4276,7 +4276,7 @@ function noteStruct(emitter: Emitter, referenced: string[], results: string[], h
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   escaping: type
-  calls: TypeTable.errOf TypeTable.isArray TypeTable.isNullable TypeTable.isResult TypeTable.isStruct TypeTable.nameOf TypeTable.okOf TypeTable.refOf nish_array_grow nish_str_eq noteStruct resultTypeDecl
+  calls: TypeTable.errOf TypeTable.isArray TypeTable.isNullable TypeTable.isResult TypeTable.isStruct TypeTable.okOf TypeTable.refOf TypeTable.symbolOf nish_array_grow nish_str_eq noteStruct resultTypeDecl
   pointer emitter: size=456 writesThrough=false captured=false passedTo=noteStruct#0 noteStruct#0 noteStruct#0 noteStruct#0
   pointer referenced: size=0 writesThrough=true captured=false passedTo=noteStruct#1 noteStruct#1 noteStruct#1 noteStruct#1
   pointer results: size=0 writesThrough=true captured=false passedTo=noteStruct#2 noteStruct#2 noteStruct#2 noteStruct#2
@@ -4298,7 +4298,7 @@ function noteStruct(emitter: Emitter, referenced: string[], results: string[], h
   callee +12:18 resultTypeDecl -> @resultTypeDecl
   callee +18:8 TypeTable.isStruct -> @TypeTable.isStruct
   local +21:9 name: string (const)
-  callee +21:16 TypeTable.nameOf -> @TypeTable.nameOf
+  callee +21:16 TypeTable.symbolOf -> @TypeTable.symbolOf
 function noteSignature(emitter: Emitter, referenced: string[], results: string[], headers: string[], sig: FunctionSig): void -> @noteSignature
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via noteStruct
