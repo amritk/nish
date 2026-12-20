@@ -1,4 +1,4 @@
-// Drives tests/wasm-memories/crossings.ts through the loader --emit-dts wrote
+// Drives tests/host-import/wasm-memories/crossings.ts through the loader --emit-dts wrote
 // and prints one JSON line of what the page saw, so tests/run.js can hold a
 // one-memory link and a two-memory link to the same answers.
 //

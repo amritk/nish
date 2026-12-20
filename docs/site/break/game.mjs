@@ -124,8 +124,13 @@ const linkOf = (imports, state) => ({ ...imports, nish: { panic: panicOf(state) 
 /** The exports of one instance, arrays marshalled: the body `load` and `loadSync` share. */
 function exportsOf(instance, state) {
   const raw = instance.exports;
+  const crossing = typeof raw.nish_exchange === "function";
   state.memory = raw.memory;
   /** One call: refused on a dead or busy module; anything but a bad argument escaping it kills it. */
+  const crossOut = () => {
+    raw.nish_mirror_out();
+    raw.nish_exchange_reset();
+  };
   const guarded = (call) => {
     const dead = state.dead;
     if (dead !== null) throw new NishPanic("the module is dead: " + dead.message, dead.kind, dead.site);
@@ -134,6 +139,7 @@ function exportsOf(instance, state) {
     const mark = raw.nish_arena_mark();
     state.busy = true;
     try {
+      if (crossing) raw.nish_mirror_in();
       return call();
     } catch (e) {
       if (state.dead === null && !refused.has(e)) {
@@ -143,6 +149,16 @@ function exportsOf(instance, state) {
       throw e;
     } finally {
       state.busy = false;
+      if (crossing) {
+        try {
+          crossOut();
+        } catch (e) {
+          if (state.dead === null) {
+            state.dead = new NishPanic(e instanceof Error ? e.message : String(e), "trap", -1);
+            throw e;
+          }
+        }
+      }
       if (state.dead === null) {
         try {
           raw.nish_root_keep(mark);
@@ -168,25 +184,37 @@ function exportsOf(instance, state) {
   const arrayIn = (value, Ctor, elemSize, what) => {
     if (typedTag.call(value) !== Ctor.name) throw refuse(new TypeError(what + " must be " + (/^[AEIO]/.test(Ctor.name) ? "an " : "a ") + Ctor.name));
     const n = typedLength.call(value);
+    if (crossing) {
+      const at = raw.nish_exchange(BigInt(n * elemSize)) >>> 0;
+      if (n > 0) new Ctor(memory.buffer, at, n).set(value);
+      return raw.nish_alloc_array_from(at, BigInt(elemSize), BigInt(n));
+    }
     const hdr = raw.nish_alloc_array(BigInt(elemSize), BigInt(n));
     if (n > 0) new Ctor(memory.buffer, header(hdr).data, n).set(value);
     return hdr;
   };
+  /** An arena array as `{ len, data }` in the memory the page reads. */
+  const outward = (hdr, Ctor) => {
+    if (!crossing) return header(hdr);
+    const at = raw.nish_export_out(hdr, BigInt(Ctor.BYTES_PER_ELEMENT)) >>> 0;
+    return { len: Number(new DataView(memory.buffer).getBigUint64(at, true)), data: at + 8 };
+  };
   /** Copy an arena array out as a fresh typed array. */
   const arrayOut = (hdr, Ctor) => {
-    const { len, data } = header(hdr);
+    const { len, data } = outward(hdr, Ctor);
     return new Ctor(memory.buffer, data, len).slice();
   };
   const decoder = new TextDecoder("utf-8", { ignoreBOM: true });
   /** Decode a string result out of the arena as a JS string. */
   const stringOut = (p) => {
+    if (crossing) p = raw.nish_string_out(p);
     const n = Number(new DataView(memory.buffer).getBigUint64(p >>> 0, true));
     return decoder.decode(new Uint8Array(memory.buffer, (p >>> 0) + 8, n));
   };
   /** After a call that writes through an array parameter: bring the arena bytes back. */
-  const copyBack = (hdr, value) => {
-    const { len, data } = header(hdr);
-    value.set(new value.constructor(memory.buffer, data, Math.min(len, value.length)));
+  const copyBack = (hdr, value, Ctor) => {
+    const { len, data } = outward(hdr, Ctor);
+    value.set(new Ctor(memory.buffer, data, Math.min(len, typedLength.call(value))));
   };
   const layout = {
     BREAK_LINK: { at: raw["nish_storage_0_BREAK_LINK.data"].value, length: 17, stride: 4 },
@@ -264,7 +292,7 @@ function exportsOf(instance, state) {
     rasterFrame: (pixels) => guarded(() => {
       const pixels$ = arrayIn(pixels, Int32Array, 4, "rasterFrame: argument 1 (pixels)");
       const result = arrayOut(raw.rasterFrame(pixels$), Int32Array);
-      copyBack(pixels$, pixels);
+      copyBack(pixels$, pixels, Int32Array);
       return result;
     }),
     /** ../../std/raster.ts: rasterPixel(v: number): number */
@@ -287,25 +315,25 @@ function exportsOf(instance, state) {
     rasterGradient: (pixels, width, height, top, bottom) => guarded(() => {
       const pixels$ = arrayIn(pixels, Int32Array, 4, "rasterGradient: argument 1 (pixels)");
       raw.rasterGradient(pixels$, typedIn(width, "number", "rasterGradient: argument 2 (width)"), typedIn(height, "number", "rasterGradient: argument 3 (height)"), typedIn(top, "number", "rasterGradient: argument 4 (top)"), typedIn(bottom, "number", "rasterGradient: argument 5 (bottom)"));
-      copyBack(pixels$, pixels);
+      copyBack(pixels$, pixels, Int32Array);
     }),
     /** ../../std/raster.ts: rasterRect(pixels: number[], width: number, height: number, x0: number, y0: number, x1: number, y1: number, colour: number, weight: number): void */
     rasterRect: (pixels, width, height, x0, y0, x1, y1, colour, weight) => guarded(() => {
       const pixels$ = arrayIn(pixels, Int32Array, 4, "rasterRect: argument 1 (pixels)");
       raw.rasterRect(pixels$, typedIn(width, "number", "rasterRect: argument 2 (width)"), typedIn(height, "number", "rasterRect: argument 3 (height)"), typedIn(x0, "number", "rasterRect: argument 4 (x0)"), typedIn(y0, "number", "rasterRect: argument 5 (y0)"), typedIn(x1, "number", "rasterRect: argument 6 (x1)"), typedIn(y1, "number", "rasterRect: argument 7 (y1)"), typedIn(colour, "number", "rasterRect: argument 8 (colour)"), typedIn(weight, "number", "rasterRect: argument 9 (weight)"));
-      copyBack(pixels$, pixels);
+      copyBack(pixels$, pixels, Int32Array);
     }),
     /** ../../std/raster.ts: rasterDisc(pixels: number[], width: number, height: number, cx: number, cy: number, r: number, colour: number, alpha: number): void */
     rasterDisc: (pixels, width, height, cx, cy, r, colour, alpha) => guarded(() => {
       const pixels$ = arrayIn(pixels, Int32Array, 4, "rasterDisc: argument 1 (pixels)");
       raw.rasterDisc(pixels$, typedIn(width, "number", "rasterDisc: argument 2 (width)"), typedIn(height, "number", "rasterDisc: argument 3 (height)"), typedIn(cx, "number", "rasterDisc: argument 4 (cx)"), typedIn(cy, "number", "rasterDisc: argument 5 (cy)"), typedIn(r, "number", "rasterDisc: argument 6 (r)"), typedIn(colour, "number", "rasterDisc: argument 7 (colour)"), typedIn(alpha, "number", "rasterDisc: argument 8 (alpha)"));
-      copyBack(pixels$, pixels);
+      copyBack(pixels$, pixels, Int32Array);
     }),
     /** ../../std/raster.ts: rasterGlow(pixels: number[], width: number, height: number, cx: number, cy: number, r: number, colour: number, strength: number): void */
     rasterGlow: (pixels, width, height, cx, cy, r, colour, strength) => guarded(() => {
       const pixels$ = arrayIn(pixels, Int32Array, 4, "rasterGlow: argument 1 (pixels)");
       raw.rasterGlow(pixels$, typedIn(width, "number", "rasterGlow: argument 2 (width)"), typedIn(height, "number", "rasterGlow: argument 3 (height)"), typedIn(cx, "number", "rasterGlow: argument 4 (cx)"), typedIn(cy, "number", "rasterGlow: argument 5 (cy)"), typedIn(r, "number", "rasterGlow: argument 6 (r)"), typedIn(colour, "number", "rasterGlow: argument 7 (colour)"), typedIn(strength, "number", "rasterGlow: argument 8 (strength)"));
-      copyBack(pixels$, pixels);
+      copyBack(pixels$, pixels, Int32Array);
     }),
     /** ../../src/break-game.ts: brickX(col: number): number */
     brickX: (col) => guarded(() => raw.brickX(typedIn(col, "number", "brickX: argument 1 (col)"))),
@@ -349,7 +377,7 @@ function exportsOf(instance, state) {
     synthTone: (out, sampleRate, start, length, f0, f1, wave, volume, decay) => guarded(() => {
       const out$ = arrayIn(out, Float64Array, 8, "synthTone: argument 1 (out)");
       raw.synthTone(out$, typedIn(sampleRate, "number", "synthTone: argument 2 (sampleRate)"), typedIn(start, "number", "synthTone: argument 3 (start)"), typedIn(length, "number", "synthTone: argument 4 (length)"), typedIn(f0, "number", "synthTone: argument 5 (f0)"), typedIn(f1, "number", "synthTone: argument 6 (f1)"), typedIn(wave, "number", "synthTone: argument 7 (wave)"), typedIn(volume, "number", "synthTone: argument 8 (volume)"), typedIn(decay, "number", "synthTone: argument 9 (decay)"));
-      copyBack(out$, out);
+      copyBack(out$, out, Float64Array);
     }),
     /** ../../std/synth.ts: synthSemitone(base: number, semitones: number): number */
     synthSemitone: (base, semitones) => guarded(() => raw.synthSemitone(typedIn(base, "number", "synthSemitone: argument 1 (base)"), typedIn(semitones, "number", "synthSemitone: argument 2 (semitones)"))),

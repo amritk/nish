@@ -65585,8 +65585,9 @@ if (dealtHere("wasmHost") && (!only || "wasm-memories".includes(only) || "wasm-h
     fs.mkdirSync(dir, { recursive: true })
     const at = (name) => path.join(dir, name)
     // The arrays driver is renamed: --emit-dts writes arrays.ts's loader as arrays.mjs.
+    // The Nish program sits under tests/host-import, which knip leaves alone.
+    fs.copyFileSync(path.join(root, "tests", "host-import", "wasm-memories", "crossings.ts"), at("crossings.ts"))
     for (const [name, as] of [
-      ["crossings.ts", "crossings.ts"],
       ["drive.mjs", "drive.mjs"],
       ["arrays.mjs", "drive-arrays.mjs"],
     ]) {
@@ -65723,7 +65724,7 @@ if (dealtHere("wasmHost") && (!only || "wasm-memories".includes(only) || "wasm-h
 }
 
 // ---- wasm-memories: a host import's strings and windows cross memory 1 (WP59 S2) -----
-// tests/wasm-memories/hosted declares a host source, so its loader is the
+// tests/host-import/wasm-memories/hosted declares a host source, so its loader is the
 // guarded one: an array argument, strings and windows handed to the page's
 // imports, a window over exported storage, two windows over one array, the
 // exchange mark over 100,000 calls, and a panic whose text passes the 4 KiB
@@ -65737,8 +65738,9 @@ if (dealtHere("wasmHost") && (!only || "wasm-memories".includes(only) || "wasm-h
     fs.rmSync(dir, { recursive: true, force: true })
     fs.mkdirSync(dir, { recursive: true })
     const at = (name) => path.join(dir, name)
-    for (const name of fs.readdirSync(path.join(root, "tests", "wasm-memories", "hosted"))) {
-      fs.copyFileSync(path.join(root, "tests", "wasm-memories", "hosted", name), at(name))
+    // Under tests/host-import, which knip leaves alone: drive.mjs imports host.ts.
+    for (const name of fs.readdirSync(path.join(root, "tests", "host-import", "wasm-memories", "hosted"))) {
+      fs.copyFileSync(path.join(root, "tests", "host-import", "wasm-memories", "hosted", name), at(name))
     }
     const compiled = spawnNish(
       [at("main.ts"), "--target", "wasm32", "--host", at("host.ts"), "--emit-dts", at("main.d.ts"), "-o", at("out") + "/"],

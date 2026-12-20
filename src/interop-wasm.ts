@@ -1029,7 +1029,9 @@ const guardLoader = (needsRuntime: boolean, keepsRoots: boolean): string[] => {
   lines.push("          crossOut();")
   lines.push("        } catch (e) {")
   lines.push("          if (state.dead === null) {")
-  lines.push('            state.dead = new NishPanic(e instanceof Error ? e.message : String(e), "trap", -1);')
+  lines.push(
+    '            state.dead = new NishPanic(e instanceof Error ? e.message : String(e), "trap", -1);'
+  )
   lines.push("            throw e;")
   lines.push("          }")
   lines.push("        }")
@@ -1220,7 +1222,9 @@ export const generateWasmLoader = (
     lines.push("  const outward = (hdr, Ctor) => {")
     lines.push("    if (!crossing) return header(hdr);")
     lines.push("    const at = raw.nish_export_out(hdr, BigInt(Ctor.BYTES_PER_ELEMENT)) >>> 0;")
-    lines.push("    return { len: Number(new DataView(memory.buffer).getBigUint64(at, true)), data: at + 8 };")
+    lines.push(
+      "    return { len: Number(new DataView(memory.buffer).getBigUint64(at, true)), data: at + 8 };"
+    )
     lines.push("  };")
     lines.push("  /** Copy an arena array out as a fresh typed array. */")
     lines.push("  const arrayOut = (hdr, Ctor) => {")

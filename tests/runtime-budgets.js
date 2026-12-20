@@ -1924,6 +1924,13 @@ export const WASM_HOST_SIZE_BUDGETS = [
  * and `--export-all` keeps it in every module that links runtime-wasm.c. Built
  * from the same IR, main's runtime-wasm.c gives the old digests and this one the
  * new.
+ *
+ * WP59 S2 moved the loader digest of arrays.ts alone (its `.d.ts` and both
+ * `.wasm` are unchanged): a loader that marshals arrays asks the instance for
+ * `nish_exchange`, which only a `NISH_WASM_MEMORIES=2` link exports, and sends
+ * its crossings through memory 1 when it finds it. The compiler never sees the
+ * link flag, so the one loader carries both paths; a one-memory module runs
+ * main's code. add.ts's loader marshals no array and does not move.
  */
 export const WASM_PLAIN_DIGESTS = [
   {
@@ -1936,7 +1943,7 @@ export const WASM_PLAIN_DIGESTS = [
   {
     src: "examples/arrays.ts",
     dts: "e395d58a260c322bd8aa0a0aed484d5d23a1d1d52edda43a234c8783b629a48d",
-    loader: "aade9a0e4c6e1788f274c90bd1b0bf4c5c2ff5cac0e6a14f17dffa3193cfee91",
+    loader: "e477f8d8bde7edac395bf2d515887f5931bd6b90eecf5800797800438c7ca3b9",
     wasm: "f0cff0c6c805e245f56c5faf6bdc75b2cbcea913197ef3f7e08e9e21d0bc9f90",
     host: "0912699b41391eb55e60e13b5fbc560b01019fa95b79ad273163d0121b5cf29d",
   },

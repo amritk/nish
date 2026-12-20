@@ -1,4 +1,4 @@
-// The page's half of tests/wasm-memories/hosted: each import prints what it
+// The page's half of tests/host-import/wasm-memories/hosted: each import prints what it
 // was handed, so the module's two links, over one memory and two, are told
 // apart by their output alone.
 import type { f64, i32, u32 } from "nish"
