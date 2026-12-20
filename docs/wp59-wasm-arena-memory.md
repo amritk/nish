@@ -744,7 +744,8 @@ Tests:
    `nish_slot` (`runtime/runtime-wasm.c:375`) still holds that slot's
    *target* to the arena should be checked before S1. If it does not, it is
    a WH-10 sibling for the single-memory build, fixed there with bounds. The
-   two-memory build is immune either way.
+   two-memory build is immune either way once memory 0 leaves the page's
+   reach (S2, below).
 
    **Checked (S1): it holds the target, not the slot.** `nish_slot`
    (`runtime/runtime-wasm.c:675`) bounds the pointer it reads with
@@ -762,8 +763,11 @@ Tests:
    gains no byte it did not already hold, but it can make the runtime
    overwrite its own stack or data. The fix there is a bound on the slot
    address (`p + at[i] + 4` within the block `nish_visit` checked), left to
-   the stage that closes WH-10's remainder. The two-memory build is immune:
-   the descriptors lie in memory 0, which the page no longer holds.
+   the stage that closes WH-10's remainder. The two-memory build is not
+   immune in S1: `nish_page_copy_in` and `nish_page_copy_out` are exports
+   that take any memory-0 address, so a page can still rewrite a descriptor
+   through them. It becomes immune only once S2 routes the crossings and
+   those helpers stop taking a page-chosen memory-0 address.
 2. **The arena's entry points stay exported.** `nish_arena_release`,
    `nish_alloc_array` and the rest (`scripts/build.sh:1020`) are exports the
    loader calls. §5 adds more that take an offset into memory 0:

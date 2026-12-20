@@ -358,6 +358,11 @@ the two that runs past `memory`'s end traps and writes nothing: "wasm-memories:
 nish_page_copy_in and nish_page_copy_out move bytes between `memory` and memory
 0, and a copy past `memory`'s end traps writing nothing". A copy past memory
 0's end traps the same way, by `memory.copy`'s own bounds; no check reaches it.
+Memory 0 is not out of the page's reach in S1: `nish_page_copy_in` and
+`nish_page_copy_out` are exports whose memory-0 address the page chooses, so
+they read and write any memory-0 byte (descriptors, shadow stack, static data)
+within its bounds, as the page's view of memory 0 did before. Open until S2
+stops exporting a page-chosen memory-0 address; untested.
 
 ## Divergences from the native build
 
