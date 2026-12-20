@@ -202,7 +202,7 @@ modules; the table below is the inventory.
 | CLI and driver: `-o`, `--link`, `nish run`, `--profile`, `--number-mode`, `--target`, `-g`, `--json`, `--fix`, the dumps, the interop sidecars, `--emit-panics`, `--deny-panics`, `--emit-capabilities`, `--allow`/`--deny`, `--version`, exit codes 0/1/2/3/70 | done | `src/compile.ts`, `compilation.ts`, `fix.ts`, `ice.ts`, `branding.ts` |
 | Parse and Phase 0 validate | done (WP0) | `src/syntax/lexer.ts`, `parser.ts`, `validator.ts` |
 | Checker: pass 1 signatures, pass 1b imports, pass 2 bodies; generics, `Result`, ranged integers, bounds facts, panic sites, capabilities | done | `src/checker/checker.ts` and its families |
-| Emitter, attributes and escape analysis | done (WP1–WP9, WP15) | `src/emit*.ts`, `attributes.ts`, `escape.ts`, `bounds.ts` |
+| Emitter, attributes and escape analysis | done (WP1–WP9, WP15) | `src/codegen/`, `src/analysis/attributes.ts`, `escape.ts`, `bounds.ts` |
 | Debug info | done (WP10, WP17) | `src/codegen/debug.ts` |
 | Interop: C header, `.d.ts` and loader, N-API (sync and async), wasm, C calls through `declare function` | done (WP8, WP17, WP24, WP27, WP30) | `src/interop/*.ts` |
 | Packages: `package.json` `exports`, bare specifiers, real-path identity, the manifest's `nish` field | S1–S2 and half of S3 (WP21) | `src/driver/manifest.ts`, `paths.ts` |

@@ -39,7 +39,7 @@ Compilation                                                            src/drive
 
 - **The checker records, the emitter reads.** Everything the emitter needs is
   written into the side tables of `src/checker/program.ts`, arrays indexed by
-  `Node.id`; the emitter never re-derives a type. `src/emit*.ts` has no
+  `Node.id`; the emitter never re-derives a type. `src/codegen/` has no
   diagnostics; an unexpected node there is an internal
   error (exit 70).
 - **Dispatch, not `if` chains.** The validator, checker and emitter each
