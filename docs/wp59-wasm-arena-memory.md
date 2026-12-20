@@ -770,7 +770,7 @@ Tests:
    gains no byte it did not already hold, but it can make the runtime
    overwrite its own stack or data. The fix there is a bound on the slot
    address (`p + at[i] + 4` within the block `nish_visit` checked), left to
-   the stage that closes WH-10's remainder. The two-memory build is not
+   a later stage; the record holds it open as WH-12. The two-memory build is not
    immune in S1: `nish_page_copy_in` and `nish_page_copy_out` are exports
    that take any memory-0 address, so a page can still rewrite a descriptor
    through them. It becomes immune only once S2 routes the crossings and
