@@ -23,9 +23,11 @@
 //                        key to pin. Each byte-identical copy is counted
 //                        too, and the last lines print the A-vs-A band: the
 //                        widest distance of a copy from its build, in Ir an
-//                        iteration (and the total's in percent). The pins hold it near
-//                        0.1 Ir (0.11 at most in README's sweep): the copy's longer path and the ring's set-up
-//                        move a whole run by a few dozen Ir, not an iteration
+//                        iteration (and the total's in percent). The pins
+//                        hold it near 0.1 Ir (0.11 at most in README's
+//                        sweep): the copy's longer path and the ring's
+//                        set-up move a whole run by a few dozen Ir, not an
+//                        iteration
 //     --rounds N         timed rounds a case runs at least (default 11); the
 //                        median is reported with the min–max spread
 //     --cpu <cpu>        x86-64, the baseline and the default, or x86-64-v3,
