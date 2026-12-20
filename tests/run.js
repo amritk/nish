@@ -11630,8 +11630,10 @@ if (dealtHere("selfHosting")) {
   }
   // Module constants are the reason `src/` can name its token kinds at all: if
   // one ever became a global, every kind would cost a load on the lexer's hot path.
-  const tokensLl = path.join(buildDir, "self", "tokens.ll")
-  if (fs.existsSync(tokensLl)) {
+  // `src/dump/tokens.ts` shares the basename and is compiled last as an entry,
+  // so its `tokens.ll` is the dumper and the lexer's module is `syntax_tokens.ll`.
+  const tokensLl = path.join(buildDir, "self", "syntax_tokens.ll")
+  if (check("src/syntax/tokens.ts has its own .ll (syntax_tokens.ll)", !batched || fs.existsSync(tokensLl), tokensLl) && fs.existsSync(tokensLl)) {
     const ir = fs.readFileSync(tokensLl, "utf8")
     check(
       "src/syntax/tokens.ts emits no global for its token kinds",
@@ -13876,7 +13878,7 @@ if (dealtHere("bench") && (!only || "bench".includes(only) || "wp9".includes(onl
   // StringMap between two rules; the copy must still be src/support/map.ts's code.
   const vsSource = fs.readFileSync(path.join(root, "bench", "map-vs-stringmap.ts"), "utf8")
   const copied = vsSource.match(
-    /\/\/ ---- copy of src\/map\.ts ----\n([\s\S]*?)\/\/ ---- end of the copy of src\/map\.ts ----/
+    /\/\/ ---- copy of src\/support\/map\.ts ----\n([\s\S]*?)\/\/ ---- end of the copy of src\/support\/map\.ts ----/
   )
   check(
     "bench: map-vs-stringmap.ts's copy of StringMap is a verbatim part of src/support/map.ts",
@@ -47110,7 +47112,7 @@ if (!only || "vite".includes(only)) {
       "export const bytes = (n: number): number => n + 1\nexport const loadSync = (n: number): number => n * 2\n"
     )
     const main = path.join(app, "src", "main.ts")
-    const plugin = nish({ compiler: relaxed, entries: ["src/checker/arrays.ts", "src/clash.ts"] })
+    const plugin = nish({ compiler: relaxed, entries: ["src/arrays.ts", "src/clash.ts"] })
     check(
       "vite: nish/vite's default export is the plugin, enforced before Vite's own",
       typeof nish === "function" && plugin.name === "nish" && plugin.enforce === "pre"

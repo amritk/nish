@@ -27,7 +27,7 @@ path	relative/dir	nested/deep/../file
 # `rel <from> <to>`: two paths rooted at the same base, which is the contract
 # `relativePath` states. The output stems of a multi-module compilation are
 # built from these, so a module in a subdirectory keeps its own `.ll`.
-rel	src	src/syntax/nodes.ts
+rel	src	src/nodes.ts
 rel	tests/link/dup	tests/link/dup/sub/x.ts
 rel	a/b	a/c
 rel	a/b/c	a
