@@ -230,9 +230,12 @@ const inputs = () => {
   return hashes
 }
 
-/** The environment the compiler runs in: a person's, not an agent's. */
+/**
+ * The environment the compiler runs in: a person's, not an agent's, with one
+ * memory whatever the caller's NISH_WASM_MEMORIES.
+ */
 const env = (() => {
-  const e = { ...process.env, NISH_AGENT: "0", NISH_WASM_OPT: "0" }
+  const e = { ...process.env, NISH_AGENT: "0", NISH_WASM_OPT: "0", NISH_WASM_MEMORIES: "1" }
   for (const name of ["CLAUDECODE", "GEMINI_CLI"]) {
     delete e[name]
   }

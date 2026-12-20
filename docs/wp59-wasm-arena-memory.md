@@ -621,12 +621,19 @@ What S1 built differs from the plan above in three places:
 - **`--threads` is refused by `scripts/build.sh`** (exit 2, "cannot link
   --threads"), before the link, since a shared memory 0 and the rewrite are
   not designed together: §11 leaves shared memory and threads out.
-- **wasm-opt.** The tests run the build without binaryen only: the cloud
-  container has none. With it on `PATH`, the build runs it after the
-  rewrite with `--enable-multimemory`, and CI's runners answer for that path.
+- **`NISH_WASM_MEMORIES=2` under another profile is refused** (exit 2), and
+  any value but 1 or 2 is refused under every profile, so the flag never
+  links one memory where it asked for two ("wasm-memories:
+  NISH_WASM_MEMORIES=2 under another profile is refused with exit 2").
+- **wasm-opt.** With binaryen on `PATH`, the build runs `wasm-opt -Oz
+  --enable-multimemory --strip-target-features` on the rewritten module. A
+  stand-in `wasm-opt` pins that call, its flags and the two-memory module
+  it is handed ("wasm-memories: NISH_WASM_MEMORIES=2 runs wasm-opt -Oz
+  --enable-multimemory --strip-target-features on the rewritten module").
+  Real binaryen on the rewritten module is untested: no CI job installs it.
 
 The tests are the `wasm-memories` section of `tests/run.js`
-(`node tests/run.js wasm-memories`), over the fixtures in
+(`node tests/run.js wasm-memories`, and `node tests/run.js wasm-host` runs it too), over the fixtures in
 `tests/wasm-memories/fixture.mjs` and over `examples/arrays.ts` built
 with and without the flag. The loader still reads the module's `memory`
 export as memory 0, so a flagged module is instantiated by hand until S2.

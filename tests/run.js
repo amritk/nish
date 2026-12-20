@@ -46745,7 +46745,8 @@ if (!only || "wasm-host".includes(only)) {
 // rewrite's own checks run over tests/wasm-memories/fixture.mjs; the link's over
 // examples/arrays.ts, instantiated by hand, since the loader reads the module's
 // memory as the program's until stage 2.
-if (!only || "wasm-memories".includes(only)) {
+// The section links wasm-host modules, so `wasm-host` runs it too.
+if (!only || "wasm-memories".includes(only) || "wasm-host".includes(only)) {
   const rewrite = await import(pathToFileURL(path.join(root, "runtime/wasm-memories.mjs")).href)
   const { fixture, sectionsOf } = await import(pathToFileURL(path.join(root, "tests/wasm-memories/fixture.mjs")).href)
   const attempt = (f) => {
@@ -46993,6 +46994,79 @@ if (!only || "wasm-memories".includes(only)) {
       "wasm-memories: NISH_WASM_MEMORIES=2 refuses --threads with exit 2",
       threads.status === 2 && /cannot link --threads/.test(threads.stderr) && !fs.existsSync(path.join(dir, "arrays.threads.wasm")),
       shown(threads)
+    )
+    const otherProfile = spawnSync("bash", ["scripts/build.sh", arraysLl, "runtime/runtime-wasm.c", "-o", path.join(dir, "arrays.other.wasm"), "--profile", "wasm"], {
+      cwd: root,
+      encoding: "utf8",
+      timeout: 300000,
+      env: { ...process.env, NISH_WASM_MEMORIES: "2" },
+    })
+    check(
+      "wasm-memories: NISH_WASM_MEMORIES=2 under another profile is refused with exit 2",
+      otherProfile.status === 2 && /links only --profile wasm-host/.test(otherProfile.stderr) && !fs.existsSync(path.join(dir, "arrays.other.wasm")),
+      shown(otherProfile)
+    )
+
+    // No CI job installs binaryen, so a stand-in wasm-opt first on PATH pins
+    // the call build.sh makes when one is there: what it passes and which
+    // module it is handed. Real binaryen on the rewritten module is untested.
+    const stubBin = path.join(dir, "stub-bin")
+    const stubLog = path.join(dir, "wasm-opt.log")
+    const stubIn = path.join(dir, "wasm-opt.in.wasm")
+    fs.rmSync(stubLog, { force: true })
+    fs.rmSync(stubIn, { force: true })
+    fs.mkdirSync(stubBin, { recursive: true })
+    fs.writeFileSync(
+      path.join(stubBin, "wasm-opt"),
+      [
+        "#!/usr/bin/env bash",
+        'printf \'%s\\n\' "$*" >> "$WASM_OPT_STUB_LOG"',
+        "in= out=",
+        'while [ $# -gt 0 ]; do case "$1" in -o) out=$2; shift 2 ;; -*) shift ;; *) in=$1; shift ;; esac; done',
+        'cp "$in" "$WASM_OPT_STUB_IN"',
+        '[ "$in" = "$out" ] || cp "$in" "$out"',
+        "",
+      ].join("\n"),
+      { mode: 0o755 }
+    )
+    const { NISH_WASM_OPT: _unpinned, ...unpinnedEnv } = process.env
+    const stubbedLink = spawnSync(
+      "bash",
+      ["scripts/build.sh", arraysLl, "runtime/runtime-wasm.c", "-o", path.join(dir, "arrays.two-opt.wasm"), "--profile", "wasm-host"],
+      {
+        cwd: root,
+        encoding: "utf8",
+        timeout: 300000,
+        env: {
+          ...unpinnedEnv,
+          PATH: `${stubBin}${path.delimiter}${process.env.PATH}`,
+          WASM_OPT_STUB_LOG: stubLog,
+          WASM_OPT_STUB_IN: stubIn,
+          NISH_WASM_MEMORIES: "2",
+        },
+      }
+    )
+    const stubCalls = fs.existsSync(stubLog) ? fs.readFileSync(stubLog, "utf8").split("\n").filter(Boolean) : []
+    let handed = null
+    if (fs.existsSync(stubIn)) {
+      const module = new WebAssembly.Module(fs.readFileSync(stubIn))
+      // The rewrite refuses a module that already declares two memories.
+      const again = attempt(() => rewrite.addMemory(fs.readFileSync(stubIn), { min: 1 }))
+      handed = {
+        twoMemories: again.error !== null && /exactly one memory/.test(again.error),
+        dataEnd: WebAssembly.Module.exports(module).some((e) => e.name === "__data_end"),
+      }
+    }
+    check(
+      "wasm-memories: NISH_WASM_MEMORIES=2 runs wasm-opt -Oz --enable-multimemory --strip-target-features on the rewritten module",
+      stubbedLink.status === 0 &&
+        stubCalls.length === 1 &&
+        /^-Oz .*--enable-multimemory .*--strip-target-features /.test(stubCalls[0]) &&
+        /, wasm-opt -Oz\)/.test(stubbedLink.stdout) &&
+        handed !== null &&
+        handed.twoMemories &&
+        !handed.dataEnd,
+      `${shown(stubbedLink)}\ncalls: ${JSON.stringify(stubCalls)}\nhanded: ${JSON.stringify(handed)}`
     )
   }
 }

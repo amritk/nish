@@ -376,6 +376,14 @@ if [ -n "$memory_mib" ]; then
   esac
   [ "$memory_ok" = 1 ] || { echo "error: --memory takes a whole number of MiB from 1 to 4096, not '$memory_mib'" >&2; exit 2; }
 fi
+# NISH_WASM_MEMORIES (WP59 S1) is read under --profile wasm-host alone, below;
+# every profile checks it here, so a 2 under another profile, which would link
+# one memory under a flag that asked for two, is refused instead.
+case "${NISH_WASM_MEMORIES:-1}" in
+  1) ;;
+  2) [ "$profile" = wasm-host ] || { echo "error: NISH_WASM_MEMORIES=2 links only --profile wasm-host, not '$profile'" >&2; exit 2; } ;;
+  *) echo "error: NISH_WASM_MEMORIES must be 1 or 2, not '$NISH_WASM_MEMORIES'" >&2; exit 2 ;;
+esac
 # wasm-ld exports a wasm module's linear memory as `memory`, so under the wasm
 # profile's `--export-all` a function of that name makes a module Node refuses
 # to compile ("Duplicate export name 'memory'", #643). The wasi module exports
@@ -1361,13 +1369,7 @@ case "$profile" in
     # runtime/wasm-memories.mjs. A threaded page's memory is shared and
     # imported, which the rewrite does not take. Unset, or 1, links what it
     # always did.
-    wasm_memories=1
-    if [ "$profile" = wasm-host ]; then
-      case "${NISH_WASM_MEMORIES:-1}" in
-        1|2) wasm_memories="${NISH_WASM_MEMORIES:-1}" ;;
-        *) echo "error: NISH_WASM_MEMORIES must be 1 or 2, not '$NISH_WASM_MEMORIES'" >&2; exit 2 ;;
-      esac
-    fi
+    wasm_memories="${NISH_WASM_MEMORIES:-1}"
     if [ "$wasm_memories" = 2 ]; then
       if [ "$threads" = 1 ]; then
         echo "error: NISH_WASM_MEMORIES=2 cannot link --threads: a threaded page's memory is shared and imported" >&2
@@ -1603,7 +1605,7 @@ case "$profile" in
       if [ "${NISH_WASM_OPT:-1}" = 0 ] || [ "$debug" = 1 ] || [ "$wasm_memories" = 2 ]; then
         wasm_objects "${wasm_compile[@]}" ${host_define[@]+"${host_define[@]}"} ${tls[@]+"${tls[@]}"} -- "${host_inputs[@]}"
         data_end=()
-        if [ "$wasm_memories" = 2 ]; then data_end=(-Wl,--export=__data_end); fi
+        if [ "$wasm_memories" = 2 ]; then data_end=("-Wl,--export=__data_end"); fi
         "$CC" --target=wasm32-unknown-unknown -nostdlib \
           -Wl,--no-entry ${exports[@]+"${exports[@]}"} "${memory[@]}" ${wasm_strip[@]+"${wasm_strip[@]}"} -Wl,--gc-sections ${wasm_lto[@]+"${wasm_lto[@]}"} \
           ${data_end[@]+"${data_end[@]}"} "${objects[@]}" "${multi3_lib[@]}" -o "$out"

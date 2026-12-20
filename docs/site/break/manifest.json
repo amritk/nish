@@ -4,7 +4,7 @@
   "memory": "32",
   "inputs": {
     "examples/break-web/break.mjs": "96ce2317a65e6d43577d868f96abf6a2939237b39eccc84a57b7b600ab5a83fc",
-    "examples/break-web/build.mjs": "49ec02d7ff8a97adecd744de5083c885baf273143e2e5590091ba7ea49b6b588",
+    "examples/break-web/build.mjs": "b2294b04887af720c4485a87595a9631de44b393a53311fff38836a107de8753",
     "examples/break-web/game.ts": "772ff6b8c2150e04b31444019dcd3603f7b6a5179daa3c93f8b80af883bda575",
     "examples/break-web/help.ts": "7928680ba91daef7fd6a6d9018122bd70d862a6b2682c5f41f4cf3b4a0ed617b",
     "examples/break-web/shell.mjs": "5873f1113a2f30741aab79e723188afdc530b6d9bb06963254d71999d28d4b06",
@@ -14,7 +14,7 @@
     "runtime/page.mjs": "18c0fc4870d63962206a453b1b7b448b41970cac02c6b8a8314d59779dbe8ebd",
     "runtime/runtime-wasm.c": "d6e8c82979c5fe8cb39b8049cee923d8e97a90b22a959f6b008b3e63d1236cdc",
     "runtime/wasm-memories.mjs": "8c29d6287196835d2a4e40c8279c6a343c020269fbb1851a5120d793b997a6ef",
-    "scripts/build.sh": "e49d57af088e65d848580fc18133dad572700fefd71cab4d9c0d165e29e30a43",
+    "scripts/build.sh": "2a8375b3ce5993d56eea6ff9cd0849462f5919b1567f3602b5a34c775ff6237a",
     "src/break-director.ts": "7b8f22e5d995a2a74cf6a3c0e783ff7cc858115888b6ca34676d039c0e936383",
     "src/break-game.ts": "36971b080637b8c5ac82a4ef7ba4886b8646db50f5bcfe231b464172f0b11d3a",
     "src/break-gfx.ts": "078d0ea60425e9264cee9465bde8049bc08e38925fcfa26e691fd53b9f12b699",
