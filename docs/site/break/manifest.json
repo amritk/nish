@@ -4,7 +4,7 @@
   "memory": "32",
   "inputs": {
     "examples/break-web/break.mjs": "96ce2317a65e6d43577d868f96abf6a2939237b39eccc84a57b7b600ab5a83fc",
-    "examples/break-web/build.mjs": "b2294b04887af720c4485a87595a9631de44b393a53311fff38836a107de8753",
+    "examples/break-web/build.mjs": "fe204f308d1524a650f2c9a630bacff97f4c222c9862f8061104fd36de719a1a",
     "examples/break-web/game.ts": "772ff6b8c2150e04b31444019dcd3603f7b6a5179daa3c93f8b80af883bda575",
     "examples/break-web/help.ts": "7928680ba91daef7fd6a6d9018122bd70d862a6b2682c5f41f4cf3b4a0ed617b",
     "examples/break-web/shell.mjs": "5873f1113a2f30741aab79e723188afdc530b6d9bb06963254d71999d28d4b06",
