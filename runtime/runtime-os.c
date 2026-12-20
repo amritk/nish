@@ -2597,12 +2597,14 @@ static void nish_read_small(int dir, const char *path, char *buf, size_t cap) {
  * /sys/fs/cgroup, where a v2-only system and a container mount the hierarchy;
  * a v1 system has no `cpu.max` there and keeps `n`.
  *
- * A path with a `.` or `..` component keeps `n` too (docs/security/runtime.md,
- * RT-64). The kernel writes `0::/../x` when the process's cgroup is outside the
- * reader's cgroup namespace, and that path joined under /sys/fs/cgroup named a
- * `cpu.max` outside the mount, which then set the count. Each `cpu.max` is
- * opened relative to /sys/fs/cgroup, so no component the guard lets through
- * can name a file anywhere else. */
+ * A path with a `.` or `..` component, or that starts with an empty one,
+ * keeps `n` too (docs/security/runtime.md, RT-64). The kernel writes
+ * `0::/../x` when the process's cgroup is outside the reader's cgroup
+ * namespace, and that path joined under /sys/fs/cgroup named a `cpu.max`
+ * outside the mount, which then set the count; `0:://x` would leave an
+ * absolute path, which `openat` takes as it stands. Each `cpu.max` is opened
+ * relative to /sys/fs/cgroup, so no path the guard lets through names a file
+ * outside it. */
 static int64_t nish_cgroup_cpus(int64_t n) {
   char text[512];
   char path[512];
@@ -2611,7 +2613,7 @@ static int64_t nish_cgroup_cpus(int64_t n) {
   if (!at || (at != text && at[-1] != '\n')) return n;
   at += 4;
   size_t len = strcspn(at, "\n");
-  if (len > sizeof path - 9) return n;
+  if (len > sizeof path - 9 || at[0] == '/') return n;
   for (size_t i = 0; i < len; i++) {
     if (at[i] == '.' && (i == 0 || at[i - 1] == '/')) {
       size_t end = i + 1 + (i + 1 < len && at[i + 1] == '.');
