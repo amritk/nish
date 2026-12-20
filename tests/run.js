@@ -65569,4 +65569,157 @@ if (!only || "closure_signals_inline".includes(only)) {
   )
 }
 
+// ---- wasm-memories: every crossing goes through the exchange area (WP59 S2) -----
+// Under NISH_WASM_MEMORIES=2 the page reads memory 1 alone, so the loader moves
+// every array and string through the exchange area and a storage program's
+// statics through the same-offset mirror (docs/wp59-wasm-arena-memory.md,
+// §5.6). Each program is linked once per memory count and driven the same
+// way: the two links answer alike, or a crossing lost a value.
+if (dealtHere("wasmHost") && (!only || "wasm-memories".includes(only) || "wasm-host".includes(only))) {
+  const why = wasmHostTools()
+  if (why !== null) {
+    skip(`wasm-memories crossings: ${why}`)
+  } else {
+    const dir = path.join(buildDir, "wasm-crossings")
+    fs.rmSync(dir, { recursive: true, force: true })
+    fs.mkdirSync(dir, { recursive: true })
+    const at = (name) => path.join(dir, name)
+    // The arrays driver is renamed: --emit-dts writes arrays.ts's loader as arrays.mjs.
+    for (const [name, as] of [
+      ["crossings.ts", "crossings.ts"],
+      ["drive.mjs", "drive.mjs"],
+      ["arrays.mjs", "drive-arrays.mjs"],
+    ]) {
+      fs.copyFileSync(path.join(root, "tests", "wasm-memories", name), at(as))
+    }
+    for (const name of ["main.ts", "page.ts"]) {
+      fs.copyFileSync(path.join(root, "tests", "module-storage", name), at(name))
+    }
+    const runtimeWasm = path.join(root, "runtime", "runtime-wasm.c")
+    const linkWith = (ll, out, flags, memories) =>
+      spawnSync("bash", ["scripts/build.sh", ll, runtimeWasm, "-o", at(out), "--profile", "wasm-host", ...flags], {
+        cwd: root,
+        encoding: "utf8",
+        timeout: 300000,
+        env: { ...process.env, NISH_WASM_MEMORIES: memories },
+      })
+    const node = (args) =>
+      spawnSync(process.execPath, ["--import", TS_TRANSFORM, "--no-warnings", ...args], { cwd: dir, encoding: "utf8", timeout: 120000 })
+    const compile = (stem) =>
+      spawnNish([at(`${stem}.ts`), "--target", "wasm32", "--emit-dts", at(`${stem}.d.ts`), "-o", at(`${stem}.ll`)], {
+        cwd: root,
+        encoding: "utf8",
+        timeout: 120000,
+      })
+
+    // examples/arrays.ts has no storage and no host source, so its loader is the
+    // plain one: arrays in, out and copied back, a trap, and the call after it.
+    const arraysLl = wasmHostCompile(dir, "arrays")
+    if (arraysLl === null) {
+      check("wasm-memories crossings: examples/arrays.ts compiles for wasm32", false)
+    } else {
+      const sides = ["1", "2"].map((m) => {
+        const linked = linkWith(arraysLl, `arrays.${m}.wasm`, [], m)
+        return linked.status === 0 ? node([at("drive-arrays.mjs"), at("arrays.mjs"), at(`arrays.${m}.wasm`)]) : linked
+      })
+      check(
+        "wasm-memories crossings: arrays.ts answers alike over one memory and two, arrays in, out and copied back, and a call after a trap",
+        sides.every((r) => r.status === 0) &&
+          sides[0].stdout === sides[1].stdout &&
+          sides[0].stdout.includes('"filled":[7,7,7,7]') &&
+          sides[0].stdout.includes('"trap":true'),
+        `${shown(sides[0])}\n${shown(sides[1])}`
+      )
+    }
+
+    // crossings.ts: a string the arena builds and one the static data holds, an
+    // array copied back and one returned, the exchange's mark over a thousand
+    // calls, and forged values handed to the helpers.
+    const crossed = compile("crossings")
+    check("wasm-memories crossings: crossings.ts compiles for wasm32 with --emit-dts", crossed.status === 0, shown(crossed))
+    if (crossed.status === 0) {
+      const runs = ["1", "2"].map((m) => {
+        const linked = linkWith(at("crossings.ll"), `crossings.${m}.wasm`, [], m)
+        return linked.status === 0 ? node([at("drive.mjs"), at("crossings.mjs"), at(`crossings.${m}.wasm`)]) : linked
+      })
+      const seen = runs.map((r) => {
+        try {
+          return r.status === 0 ? JSON.parse(r.stdout) : null
+        } catch {
+          return null
+        }
+      })
+      const [one, two] = seen
+      check(
+        "wasm-memories crossings: strings from the arena and from static data, and arrays in, back and out, answer alike over one memory and two",
+        one !== null &&
+          two !== null &&
+          JSON.stringify(one.answers) === JSON.stringify(two.answers) &&
+          one.answers.greet === "hello 42" &&
+          one.answers.motto === "the page reads memory 1" &&
+          JSON.stringify(one.answers.bumped) === "[2,-1,4,2147483647]" &&
+          JSON.stringify(one.answers.repeat) === "[1.5,1.5,1.5]",
+        `${shown(runs[0])}\n${shown(runs[1])}`
+      )
+      check(
+        "wasm-memories crossings: the two-memory module exports memory 1 alone, apart from the program's memory 0",
+        two !== null && JSON.stringify(two.memories) === '{"exported":["memory"],"apart":true}',
+        JSON.stringify(two?.memories)
+      )
+      check(
+        "wasm-memories crossings: a thousand calls that copy a string and an array out leave the exchange area's mark where one call left it",
+        two !== null && two.high !== null && two.high.once === two.high.after && Number(two.high.once) > 0,
+        JSON.stringify(two?.high)
+      )
+      check(
+        "wasm-memories crossings: a string or array header the program does not hold, and a window past the exchange area, trap, and the next call answers",
+        two !== null &&
+          JSON.stringify(two.forged) === '{"string":"trap","array":"trap","window":"trap","after":"hello 7"}',
+        JSON.stringify(two?.forged)
+      )
+    }
+
+    // tests/module-storage/main.ts has storage, so its loader is the guarded one
+    // and its statics cross through the mirror: copied in before each export
+    // call, and out after it, where the page's views read and write them.
+    const stored = compile("main")
+    check("wasm-memories crossings: the module-storage program compiles for wasm32 with --emit-dts", stored.status === 0, shown(stored))
+    if (stored.status === 0) {
+      const ll = fs.readFileSync(at("main.ll"), "utf8")
+      check(
+        "wasm-memories crossings: the module-storage program names each exported storage's bytes for the mirror",
+        ll.includes("; nish.mirror nish_storage_0_bodies.data 128") &&
+          ll.includes("; nish.mirror nish_storage_0_input.data 16") &&
+          ll.includes("; nish.mirror nish_storage_0_scale.data 16"),
+        ll.split("\n").filter((l) => l.startsWith("; nish.")).join("\n")
+      )
+      fs.writeFileSync(
+        at("storage.mjs"),
+        [
+          'import { readFileSync } from "node:fs"',
+          'import { loadSync } from "./main.mjs"',
+          'import { run } from "./page.ts"',
+          "const [wasm, grow] = process.argv.slice(2)",
+          'console.log(run(loadSync(readFileSync(wasm)), grow === "grow"))',
+          "",
+        ].join("\n")
+      )
+      const grown = linkWith(at("main.ll"), "main.2.wasm", [], "2")
+      const fixed = linkWith(at("main.ll"), "fixed.2.wasm", ["--memory", "1"], "2")
+      const growing = grown.status === 0 ? node([at("storage.mjs"), at("main.2.wasm"), "grow"]) : grown
+      const pinned = fixed.status === 0 ? node([at("storage.mjs"), at("fixed.2.wasm"), "grow"]) : fixed
+      check(
+        "wasm-memories crossings: over two memories the page's storage views and the module's statics see each other's writes, and a grown memory 1 answers new views",
+        growing.status === 0 && growing.stdout.trim() === "2,2 3 -4 6 -4 0.5 true true 0.5",
+        shown(growing)
+      )
+      check(
+        "wasm-memories crossings: over two memories with --memory, memory 1 is fixed and the mirror still carries the storage",
+        pinned.status === 0 && pinned.stdout.trim() === "2,2 3 -4 6 -4 0.5 fixed true true",
+        shown(pinned)
+      )
+    }
+  }
+}
+
 summarise()

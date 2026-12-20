@@ -1273,7 +1273,86 @@ export class Emitter {
     ) {
       return this.pageDefaultFor(sig)
     }
+    if (origin !== null && origin.host && this.panicSites !== null) {
+      return `${this.hostDeclarationFor(sig, origin.importModule)}\n${this.crossWrapperFor(sig)}`
+    }
     return origin !== null && origin.host ? this.hostDeclarationFor(sig, origin.importModule) : declared
+  }
+
+  /**
+   * A host import's crossing (WP59 S2, `docs/wp59-wasm-arena-memory.md` §5):
+   * `__wrap_<name>` copies each string into the exchange area and lends each
+   * window there, calls the import through `__real_<name>`, then syncs the
+   * storage mirror and the windows back. Only a two-memory link names it, by
+   * `-Wl,--wrap=<name>` from the `; nish.cross` line (`scripts/build.sh`);
+   * any other link drops it unreferenced, so its .wasm does not change. It is
+   * weak because every module that calls the import defines it.
+   */
+  crossWrapperFor(sig: FunctionSig): string {
+    const params = this.hostParams(sig)
+    const named: string[] = []
+    let i = 0
+    while (i < params.length) {
+      named.push(`${params[i]} %p${i}`)
+      i = i + 1
+    }
+    this.declare("declare i32 @nish_cross_begin()")
+    this.declare("declare i32 @nish_cross_text(i8*, i32)")
+    this.declare("declare void @nish_cross_lend(i8*, i32, i32, i32)")
+    this.declare("declare void @nish_cross_place()")
+    this.declare("declare i32 @nish_cross_block(i32)")
+    this.declare("declare void @nish_cross_end(i32)")
+    const body: string[] = ["  %mark = call i32 @nish_cross_begin()"]
+    const passed = named.slice()
+    const windows: i32[] = []
+    let at = 0
+    let p = 0
+    while (at < sig.paramTypes.length) {
+      const type = sig.paramTypes[at]
+      if (type === T_STRING) {
+        body.push(`  %t${p} = call i32 @nish_cross_text(i8* %p${p}, i32 %p${p + 1})`)
+        body.push(`  %s${p} = inttoptr i32 %t${p} to i8*`)
+        passed[p] = `i8* %s${p}`
+        p = p + 2
+      } else {
+        if (isHostWindow(this.table, type) && at + 2 < sig.paramTypes.length) {
+          const elem = this.table.byteSize(this.table.refOf(type))
+          body.push(`  call void @nish_cross_lend(i8* %p${p}, i32 %p${p + 1}, i32 %p${p + 2}, i32 ${elem})`)
+          windows.push(p)
+        }
+        p = p + 1
+      }
+      at = at + 1
+    }
+    if (windows.length > 0) {
+      body.push("  call void @nish_cross_place()")
+    }
+    let k = 0
+    while (k < windows.length) {
+      const w = windows[k]
+      body.push(`  %b${w} = call i32 @nish_cross_block(i32 ${k})`)
+      body.push(`  %w${w} = inttoptr i32 %b${w} to i8*`)
+      passed[w] = `i8* %w${w}`
+      passed[w + 1] = `${params[w + 1]} 0`
+      k = k + 1
+    }
+    const result = this.llvmAbi(sig.returnType, ABI_HOST)
+    const extended = isNarrowAbi(result) ? `zeroext ${result}` : result
+    const call = `call ${extended} @__real_${sig.name}(${passed.join(", ")})`
+    if (result === "void") {
+      body.push(`  ${call}`)
+      body.push("  call void @nish_cross_end(i32 %mark)")
+      body.push("  ret void")
+    } else {
+      body.push(`  %r = ${call}`)
+      body.push("  call void @nish_cross_end(i32 %mark)")
+      body.push(`  ret ${result} %r`)
+    }
+    return (
+      `; nish.cross ${sig.name}\n` +
+      `declare ${extended} @__real_${sig.name}(${params.join(", ")})\n` +
+      `define weak hidden ${extended} @__wrap_${sig.name}(${named.join(", ")}) {\nentry:\n${body.join("\n")}\n}`
+    )
   }
 
   /**

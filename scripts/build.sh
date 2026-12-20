@@ -1590,6 +1590,18 @@ case "$profile" in
           printf 'const unsigned int nish_mirror_count = %du;\n' "$mirror_count"
         } > "$mirror_c"
         host_inputs+=("$mirror_c")
+        # Each host import the compiler marks `; nish.cross <name>` is called
+        # through its `__wrap_<name>`, which copies its strings and windows
+        # through the exchange area (src/emit.ts, `crossWrapperFor`).
+        for i in "${host_inputs[@]}"; do
+          case "$i" in
+            *.ll)
+              while read -r name; do
+                case "$name" in *[!A-Za-z0-9_]*|'') echo "error: host import '$name' cannot be wrapped" >&2; exit 2 ;; esac
+                exports+=("-Wl,--wrap=$name")
+              done < <(sed -nE 's/^; nish\.cross ([^ ]+)$/\1/p' "$i" | sort -u) ;;
+          esac
+        done
       fi
       # A worker of the page's pool (runtime/page-gfx.mjs) sets its own
       # stack and thread-local block, both from `nish_thread_block`, then runs
