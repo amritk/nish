@@ -16,6 +16,17 @@ WebAssembly.Instance = function (module, imports) {
 let panicked = null
 const m = loadSync(readFileSync(wasm), { host, onPanic: (p) => (panicked = p) })
 const two = typeof raw.nish_exchange === "function"
+// `full`: a --memory link, whose memory 1 never grows. An array larger than
+// its exchange area but not than memory 0 panics with the area's own words,
+// and the module is dead after it.
+if (process.argv[4] === "full") {
+  console.log(`small ${m.sum(new Int32Array(1000).fill(1))}`)
+  try {
+    m.sum(new Int32Array(400000).fill(1))
+  } catch {}
+  console.log(`full ${panicked === null ? null : panicked.message}`)
+  process.exit(0)
+}
 console.log(`sum ${m.sum(new Int32Array([1, 2, 3, 40]))} ${m.sum(new Int32Array(0))}`)
 console.log(`talk ${m.talk(7)}`)
 console.log(`doubled ${m.doubled()} stored ${m.stored()} view ${[...m.views().storage.STORE].join(",")}`)

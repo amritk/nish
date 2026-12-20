@@ -64,6 +64,11 @@ const forged = crossing
       string: thrown(() => raw.nish_string_out(8)),
       array: thrown(() => raw.nish_export_out(8, 8n)),
       window: thrown(() => raw.nish_alloc_array_from(raw.memory.buffer.byteLength - 8, 8n, 2n)),
+      // The page's own copies reach only memory 0's free space above the
+      // arena: the static data at 16 is the program's, its last 8 bytes are not.
+      copyIn: thrown(() => raw.nish_page_copy_in(16, 0, 8)),
+      copyOut: thrown(() => raw.nish_page_copy_out(0, 16, 8)),
+      free: thrown(() => raw.nish_page_copy_out(0, Number(raw.nish_memory_bytes()) - 8, 8)),
       after: page.greet(7),
     }
   : null

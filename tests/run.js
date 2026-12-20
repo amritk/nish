@@ -65673,9 +65673,10 @@ if (dealtHere("wasmHost") && (!only || "wasm-memories".includes(only) || "wasm-h
         JSON.stringify(two?.high)
       )
       check(
-        "wasm-memories crossings: a string or array header the program does not hold, and a window past the exchange area, trap, and the next call answers",
+        "wasm-memories crossings: a string or array header the program does not hold, a window past the exchange area, and a page copy into or out of the program's static data, trap, and the next call answers",
         two !== null &&
-          JSON.stringify(two.forged) === '{"string":"trap","array":"trap","window":"trap","after":"hello 7"}',
+          JSON.stringify(two.forged) ===
+            '{"string":"trap","array":"trap","window":"trap","copyIn":"trap","copyOut":"trap","free":null,"after":"hello 7"}',
         JSON.stringify(two?.forged)
       )
     }
@@ -65807,6 +65808,26 @@ if (dealtHere("wasmHost") && (!only || "wasm-memories".includes(only) || "wasm-h
         "wasm-memories hosted: a call after the panic is refused with the panic's text over one memory and two",
         lines[0][11] === "after dead true" && lines[1][11] === "after dead true",
         shownBoth
+      )
+      // Under --memory 4 memory 1 is fixed at the mirror plus its 1 MiB
+      // exchange: a 1.6 MB array fits memory 0 and not the exchange area.
+      const fixed = spawnSync(
+        "bash",
+        ["scripts/build.sh", ...lls, path.join(root, "runtime", "runtime-wasm.c"), "-o", at("fixed.wasm"), "--profile", "wasm-host", "--memory", "4"],
+        { cwd: root, encoding: "utf8", timeout: 300000, env: { ...process.env, NISH_WASM_MEMORIES: "2" } }
+      )
+      const full =
+        fixed.status === 0
+          ? spawnSync(
+              process.execPath,
+              ["--import", TS_TRANSFORM, "--no-warnings", at("drive.mjs"), at("main.mjs"), at("fixed.wasm"), "full"],
+              { cwd: dir, encoding: "utf8", timeout: 120000 }
+            )
+          : fixed
+      check(
+        "wasm-memories hosted: under --memory, an array larger than the fixed exchange area panics \"exchange area full\"",
+        full.status === 0 && full.stdout === "small 1000\nfull exchange area full\n",
+        shown(full)
       )
     }
   }
