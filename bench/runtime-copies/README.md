@@ -496,7 +496,9 @@ cell is the total `Ir` an iteration / the `memcpy` `Ir` of it.
 
 The band, the widest the runs printed: `nish` against `nish-copy` ±0.11 `Ir`
 (±0.008%), `base` against `base-copy` ±0.09 `Ir` (±0.004%), and `memcpy`
-±0.01 `Ir` on both. Every case this table leaves out read the same count at
+±0.01 `Ir` on both in the 16 runs that print it in `Ir`. The first round of
+each floor ran an earlier draft of `run.mjs`, which counted the same way but
+printed the `memcpy` band as a percent of counts near 0. Every case this table leaves out read the same count at
 every floor as in base.
 
 A view at 16, 100 or 200 bytes cuts that receive's `memcpy` by about a
