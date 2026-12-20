@@ -19,7 +19,7 @@
 # (server.ts's <bodyBytes>), so the per-request cost includes sending a larger
 # response; left out, the body is the sum's one digit.
 #
-# It prints four lines, each per request:
+# It prints six lines, each per request:
 #   process   every instruction the server retires;
 #   runtime   the self cost (its own instructions and what was inlined into
 #             it, not its callees') of every function defined in
@@ -31,6 +31,11 @@
 #             realloc, posix_memalign or aligned_alloc from anywhere in the
 #             process (the compiled program included), each listed: part of
 #             "process", and of "runtime+" where the runtime is the caller.
+#   memcpy    the self cost of glibc's memcpy, memmove and mempcpy and the
+#             variants their ifuncs pick (`__memmove_avx_unaligned_erms`),
+#             from anywhere in the process, each listed: the copies a receive
+#             below NR_VIEW_MIN makes, among others. A copy the compiler
+#             inlined as moves is in its caller, not here;
 #   top       the --top (default 15) functions of the whole process by self
 #             cost, each as `file:function Ir`, where file is the one that
 #             defines the function and the cost counts what was inlined into
@@ -166,6 +171,7 @@ const fs = require("fs")
 const [f1, f2, n1, n2, conns, top] = process.argv.slice(2)
 const RUNTIME = /runtime-(net|uring)\.c$/
 const ALLOC = /^(malloc|free|calloc|realloc|posix_memalign|aligned_alloc)$/
+const COPY = /^(__)?(mem(cpy|move)|mempcpy)/
 // Reads a callgrind output file (callgrind's format: name compression
 // `(id) name`, relative positions, and a call's inclusive cost on the line
 // after its `calls=`). Answers the totals, each runtime function's self cost,
@@ -196,6 +202,7 @@ const read = (path) => {
   const defined = new Set()
   const objs = new Map()
   const alloc = new Map()
+  const copy = new Map()
   const every = new Map()
   const add = (map, key, v, ob) => {
     if (ob) objs.set(key, ob.replace(/.*\//, ""))
@@ -215,6 +222,7 @@ const read = (path) => {
       } else {
         if (RUNTIME.test(file)) add(self, `${file.replace(/.*\//, "")}:${fn}`, v)
         add(every, `${fl.replace(/.*\//, "")}:${fn}`, v)
+        if (COPY.test(fn)) add(copy, fn, v)
       }
       continue
     }
@@ -245,7 +253,7 @@ const read = (path) => {
   for (const k of self.keys()) defined.add(k.slice(k.indexOf(":") + 1))
   for (const k of [...out.keys()]) if (defined.has(k)) out.delete(k)
   for (const [k, ob] of objs) if (out.has(k)) out.set(`${k} [${ob}]`, out.get(k)), out.delete(k)
-  return { events, caches, total, self, out, alloc, every }
+  return { events, caches, total, self, out, alloc, copy, every }
 }
 const lo = read(f1)
 const hi = read(f2)
@@ -274,6 +282,9 @@ show("runtime+", sum([rt, ...calls.map((r) => r[1])]))
 const allocs = rows(lo.alloc, hi.alloc)
 for (const [k, v] of allocs) console.log(`  ${k} ${v[0].toFixed(1)}`)
 show("malloc+free", sum(allocs.map((r) => r[1])))
+const copies = rows(lo.copy, hi.copy)
+for (const [k, v] of copies) console.log(`  ${k} ${v[0].toFixed(1)}`)
+show("memcpy", sum(copies.map((r) => r[1])))
 console.log(`top ${top}`)
 const every = rows(lo.every, hi.every)
 for (const [k, v] of every.slice(0, Number(top))) console.log(`  ${k} ${v[0].toFixed(1)}`)
