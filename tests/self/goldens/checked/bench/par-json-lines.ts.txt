@@ -3612,8 +3612,8 @@ function JsonDecoder.integerMiss(this: JsonDecoder, k: i32, lo: i64, hi: i64, bo
 function JsonDecoder.coerceU64(this: JsonDecoder): u64 -> @nish.JsonDecoder.coerceU64 [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.JsonDecoder.fail
-  calls: llvm.fptoui.sat.i64.f64 nish.JsonDecoder.fail nish.JsonDecoder.repair nish.JsonDecoder.stringEnd nish.JsonDecoder.stringF64 nish.JsonDecoder.stringFrom nish.JsonDecoder.stringShape nish.JsonDecoder.tokenF64 nish.JsonTokenizer.isIntegral nish.JsonTokenizer.isU64 nish.JsonTokenizer.numberU64 nish.jsonNumericDigits
-  pointer this: size=72 writesThrough=true captured=false passedTo=nish.JsonDecoder.stringShape#0 nish.JsonDecoder.fail#0 nish.JsonDecoder.stringFrom#0 nish.JsonDecoder.stringEnd#0 nish.JsonDecoder.fail#0 nish.JsonDecoder.repair#0 nish.JsonDecoder.stringF64#0 nish.JsonDecoder.repair#0 nish.JsonDecoder.tokenF64#0 nish.JsonDecoder.fail#0 nish.JsonDecoder.fail#0 nish.JsonDecoder.repair#0
+  calls: llvm.fptoui.sat.i64.f64 nish.JsonDecoder.fail nish.JsonDecoder.repair nish.JsonDecoder.stringEnd nish.JsonDecoder.stringF64 nish.JsonDecoder.stringFrom nish.JsonDecoder.stringShape nish.JsonDecoder.tokenF64 nish.JsonTokenizer.isIntegral nish.jsonNumericDigits
+  pointer this: size=72 writesThrough=true captured=false passedTo=nish.JsonDecoder.stringShape#0 nish.JsonDecoder.fail#0 nish.JsonDecoder.stringFrom#0 nish.JsonDecoder.stringEnd#0 nish.JsonDecoder.fail#0 nish.JsonDecoder.repair#0 nish.JsonDecoder.stringF64#0 nish.JsonDecoder.tokenF64#0 nish.JsonDecoder.fail#0 nish.JsonDecoder.fail#0 nish.JsonDecoder.repair#0
   stackSites=0 stackLocals=0
   local +0:11 tok: JsonTokenizer (const)
   local +1:11 at: i32 (const)
@@ -3632,14 +3632,11 @@ function JsonDecoder.coerceU64(this: JsonDecoder): u64 -> @nish.JsonDecoder.coer
   callee +17:11 JsonDecoder.fail -> @nish.JsonDecoder.fail
   callee +20:9 JsonDecoder.repair -> @nish.JsonDecoder.repair
   callee +23:11 JsonDecoder.stringF64 -> @nish.JsonDecoder.stringF64
-  callee +24:16 JsonTokenizer.isU64 -> @nish.JsonTokenizer.isU64
-  callee +25:7 JsonDecoder.repair -> @nish.JsonDecoder.repair
-  callee +26:14 JsonTokenizer.numberU64 -> @nish.JsonTokenizer.numberU64
-  callee +27:16 JsonTokenizer.isIntegral -> @nish.JsonTokenizer.isIntegral
-  callee +28:11 JsonDecoder.tokenF64 -> @nish.JsonDecoder.tokenF64
-  callee +30:7 JsonDecoder.fail -> @nish.JsonDecoder.fail
-  callee +34:7 JsonDecoder.fail -> @nish.JsonDecoder.fail
-  callee +37:5 JsonDecoder.repair -> @nish.JsonDecoder.repair
+  callee +24:16 JsonTokenizer.isIntegral -> @nish.JsonTokenizer.isIntegral
+  callee +25:11 JsonDecoder.tokenF64 -> @nish.JsonDecoder.tokenF64
+  callee +27:7 JsonDecoder.fail -> @nish.JsonDecoder.fail
+  callee +31:7 JsonDecoder.fail -> @nish.JsonDecoder.fail
+  callee +34:5 JsonDecoder.repair -> @nish.JsonDecoder.repair
 function JsonDecoder.coerceBoolean(this: JsonDecoder, k: i32): i32 -> @nish.JsonDecoder.coerceBoolean [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.JsonTokenizer.keyEquals
