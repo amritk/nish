@@ -1376,6 +1376,29 @@ first suspend, so a handler that suspends pays for the detach once per
 request. It also changes how the router scans the path. This run measures
 those changes together and does not separate them.
 
+### One TechEmpower cell, A against B
+
+`bench/techempower/run.sh` measures each cell once. To rerun one cell
+interleaved with its own A-vs-A band, use `bench/serve-plain/tfb-ab.sh`. It
+builds a `bench/techempower/` program with a base compiler and with the head
+compiler (`$NISH`, else `build/nish`) at run.sh's settings. Then it runs both
+for `--rounds` (default 5), with the side order rotated each round:
+
+```
+bash bench/serve-plain/tfb-ab.sh --base <checkout of the base>/build/nish \
+  --program async-main.ts --path /json --conns "64 512"
+bash bench/serve-plain/tfb-ab.sh --base build/nish --base-program main.ts \
+  --program async-main.ts --path /plaintext --conns "1024 4096" --callgrind-rounds 5
+```
+
+The base is built twice, and the two builds must be byte-identical (`cmp`).
+The band is the gap between their medians. `--base-program` puts one
+compiler's explicit entry beside its async entry. `--callgrind-rounds N`
+adds N rounds per side under callgrind, counted only while wrk runs, and
+gives instructions per request and the top functions by self cost. A program
+whose name contains `db` gets its own throwaway Postgres, pinned as run.sh
+pins it. The script's header lists every option.
+
 ## The HTTP/1.1 request parser
 
 `http1-parse/` times `nish/net/http1-codec`'s `Http1Parser` in nanoseconds a
