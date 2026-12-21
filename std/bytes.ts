@@ -1284,3 +1284,119 @@ export const indexOfByte = (b: u8[], byte: u8, from: i32, to: i32): i32 => {
   }
   return -1
 }
+
+/**
+ * Whether `a[aFrom, aFrom + count)` and `b[bFrom, bFrom + count)` both lie
+ * inside their arrays, `count` included: the test `equalBytes` and
+ * `compareBytes` make before they read a byte. Each comparison subtracts from
+ * a length, so none of them can overflow.
+ */
+const bytesRangesInside = (a: readonly u8[], aFrom: i32, b: readonly u8[], bFrom: i32, count: i32): boolean =>
+  count >= 0 && aFrom >= 0 && bFrom >= 0 && aFrom <= toI32(a.length) - count && bFrom <= toI32(b.length) - count
+
+/**
+ * The order of `a[aFrom, aFrom + count)` against `b[bFrom, bFrom + count)`,
+ * as `memcmp` gives it: -1 where the first byte that differs is smaller in
+ * `a`, 1 where it is larger, and 0 where none differs. Its callers have
+ * already tested the ranges with `bytesRangesInside`.
+ *
+ * Sixteen bytes at a time go through `nish:simd`, as `indexOfByte`'s do, and a
+ * block with a difference in it, and the last fewer than sixteen, one at a
+ * time. Every loop also tests each index against its array's length, which is
+ * what proves the loads and keeps the function free of panic sites; after the
+ * range test those tests never fail.
+ */
+const bytesOrderWalk = (a: readonly u8[], aFrom: i32, b: readonly u8[], bFrom: i32, count: i32): i32 => {
+  let ai: i32 = aFrom
+  let bi: i32 = bFrom
+  let left: i32 = count
+  while (left >= 16 && ai >= 0 && ai <= toI32(a.length) - 16 && bi >= 0 && bi <= toI32(b.length) - 16) {
+    // One bit per equal lane, so sixteen set bits is a block with no difference.
+    if (bitmask(eq(loadU8x16(a, ai), loadU8x16(b, bi))) !== 0xffff) {
+      break
+    }
+    ai += 16
+    bi += 16
+    left -= 16
+  }
+  while (left > 0 && ai >= 0 && ai < toI32(a.length) && bi >= 0 && bi < toI32(b.length)) {
+    const x: u8 = a[ai]
+    const y: u8 = b[bi]
+    if (x !== y) {
+      return x < y ? -1 : 1
+    }
+    ai += 1
+    bi += 1
+    left -= 1
+  }
+  return 0
+}
+
+/**
+ * Whether the `count` bytes of `a` from `aFrom` equal the `count` bytes of `b`
+ * from `bFrom`: the compare a lexer makes of a token against a keyword, with
+ * no string built and no copy made.
+ *
+ * A range that does not lie inside its array, and a negative `count`, answer
+ * `false` rather than panic: no pair of equal ranges exists there, and a
+ * `--deny-panics` caller needs no opt-out. A `count` of zero in range answers
+ * `true`. Variable-time, as `indexOfByte` is: it stops at the first byte that
+ * differs, so it is for text, never for secret data (`timingSafeEqualAt` in
+ * `std/crypto/ct.ts` is the compare for that).
+ *
+ *     import { equalBytes } from "nish/bytes";
+ *
+ *     export const main = (): i32 => {
+ *       const src: u8[] = [32, 108, 101, 116, 32]; // " let "
+ *       const kw: u8[] = [108, 101, 116]; // "let"
+ *       return equalBytes(src, 1, kw, 0, 3) ? 0 : 1;
+ *     };
+ *
+ * @param a The first array; it is not changed.
+ * @param aFrom Where in `a` the first range starts.
+ * @param b The second array, which may be `a` itself; it is not changed.
+ * @param bFrom Where in `b` the second range starts.
+ * @param count How many bytes each range holds.
+ * @returns `true` when both ranges lie inside their arrays and hold the same
+ *   bytes, and `false` otherwise.
+ */
+export const equalBytes = (a: readonly u8[], aFrom: i32, b: readonly u8[], bFrom: i32, count: i32): boolean =>
+  bytesRangesInside(a, aFrom, b, bFrom, count) && bytesOrderWalk(a, aFrom, b, bFrom, count) === 0
+
+/**
+ * The order of the `count` bytes of `a` from `aFrom` against the `count` bytes
+ * of `b` from `bFrom`, byte by byte as unsigned numbers, as C's `memcmp`
+ * orders them: the first byte that differs decides.
+ *
+ * A range that does not lie inside its array, and a negative `count`, answer
+ * `Err` naming the range rather than panic, so the function has no panic site
+ * and a `--deny-panics` caller needs no opt-out. Variable-time, as
+ * `equalBytes` is: it is for text, never for secret data.
+ *
+ * @param a The first array; it is not changed.
+ * @param aFrom Where in `a` the first range starts.
+ * @param b The second array, which may be `a` itself; it is not changed.
+ * @param bFrom Where in `b` the second range starts.
+ * @param count How many bytes each range holds.
+ * @returns `Ok(-1)` when the range of `a` orders first, `Ok(1)` when it orders
+ *   last and `Ok(0)` when the two hold the same bytes, or `Err` naming the
+ *   range and its array's length when either range lies outside its array.
+ */
+export const compareBytes = (
+  a: readonly u8[],
+  aFrom: i32,
+  b: readonly u8[],
+  bFrom: i32,
+  count: i32,
+): Result<i32, string> => {
+  if (bytesRangesInside(a, aFrom, b, bFrom, count)) {
+    return Ok(bytesOrderWalk(a, aFrom, b, bFrom, count))
+  }
+  if (count < 0) {
+    return Err(`compareBytes: a count of ${count} is negative`)
+  }
+  if (aFrom < 0 || aFrom > toI32(a.length) - count) {
+    return Err(`compareBytes: a[${aFrom}, ${toI64(aFrom) + toI64(count)}) lies outside an array of ${a.length}`)
+  }
+  return Err(`compareBytes: b[${bFrom}, ${toI64(bFrom) + toI64(count)}) lies outside an array of ${b.length}`)
+}
