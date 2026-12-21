@@ -8,6 +8,7 @@ export const main = (): i32 => {
   const f: FormWriter = new FormWriter();
   f.add("half", "a\ud800b");
   f.add("other half", "\udc00");
+  f.add("half then text", "\ud800\ue000");
   f.add("whole", "\ud83d\ude00");
   const body: u8[] = f.finish();
   console.log(String.fromBytes(body, 0, toI32(body.length)));

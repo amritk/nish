@@ -59313,6 +59313,7 @@ if (!only || "net_url_encode".includes(only) || only.startsWith("net_url_encode"
   const unitsWant = new URLSearchParams([
     ["half", "a\ud800b"],
     ["other half", "\udc00"],
+    ["half then text", "\ud800\ue000"],
     ["whole", "\ud83d\ude00"],
   ])
   check(
@@ -59354,7 +59355,7 @@ if (!only || "net_url_encode".includes(only) || only.startsWith("net_url_encode"
     const bytes = native("units")
     check(
       "link/net_url_encode: natively FormWriter writes the bytes of text that is no valid UTF-8 as they are",
-      bytes.status === 0 && bytes.stdout === "half=a%ED%A0%80b&other+half=%ED%B0%80&whole=%F0%9F%98%80\n",
+      bytes.status === 0 && bytes.stdout === "half=a%ED%A0%80b&other+half=%ED%B0%80&half+then+text=%ED%A0%80%EE%80%80&whole=%F0%9F%98%80\n",
       shown(bytes)
     )
     const fetched = native("fetch")
