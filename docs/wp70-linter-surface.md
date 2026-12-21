@@ -312,10 +312,10 @@ rewrite as its pattern translation.
 - **S5:** `std/collate.ts`, Unicode collation (§5).
 - **S6:** `std/glob.ts`, both dialects, and expansion (§6).
 
-S1 comes before S2. The others depend on nothing here, and none waits on
-WP69. Each stage lands with its module's doc comments, a `@param` per
-parameter and a `@returns`, its `std/README.md` row, its guide page and the
-regenerated `docs/reference/`, and moves the pinned `std/<file>.ts:LINE:COL`
+S1 comes before S2 and S3, which both follow it into `std/json-value.ts`.
+The others depend on nothing here, and none waits on WP69. Each stage lands
+with its module's doc comments, a `@param` per parameter and a `@returns`,
+its `std/README.md` row, its guide page and the regenerated `docs/reference/`, and moves the pinned `std/<file>.ts:LINE:COL`
 references when it edits an existing file.
 
 ## 9. Not planned
