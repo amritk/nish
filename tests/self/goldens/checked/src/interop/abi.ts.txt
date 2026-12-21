@@ -3760,8 +3760,8 @@ function structsHoldingRanges(compilation: Compilation): StringSet -> @structsHo
 function holdsRange(table: TypeTable, t: i32, ranged: StringSet): boolean -> @holdsRange
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: t
-  calls: StringSet.has TypeTable.errOf TypeTable.isRanged TypeTable.kindOf TypeTable.nameOf TypeTable.okOf TypeTable.refOf holdsRange
-  pointer table: size=184 writesThrough=false captured=false passedTo=TypeTable.isRanged#0 TypeTable.kindOf#0 holdsRange#0 TypeTable.refOf#0 holdsRange#0 TypeTable.refOf#0 holdsRange#0 TypeTable.okOf#0 holdsRange#0 TypeTable.errOf#0 TypeTable.nameOf#0
+  calls: StringSet.has TypeTable.errOf TypeTable.isRanged TypeTable.kindOf TypeTable.okOf TypeTable.refOf TypeTable.symbolOf holdsRange
+  pointer table: size=184 writesThrough=false captured=false passedTo=TypeTable.isRanged#0 TypeTable.kindOf#0 holdsRange#0 TypeTable.refOf#0 holdsRange#0 TypeTable.refOf#0 holdsRange#0 TypeTable.okOf#0 holdsRange#0 TypeTable.errOf#0 TypeTable.symbolOf#0
   pointer ranged: size=8 writesThrough=false captured=false passedTo=holdsRange#2 holdsRange#2 holdsRange#2 holdsRange#2 StringSet.has#0
   stackSites=0 stackLocals=0
   callee +0:7 TypeTable.isRanged -> @TypeTable.isRanged
@@ -3775,7 +3775,7 @@ function holdsRange(table: TypeTable, t: i32, ranged: StringSet): boolean -> @ho
   callee +9:58 holdsRange -> @holdsRange
   callee +9:76 TypeTable.errOf -> @TypeTable.errOf
   callee +11:14 StringSet.has -> @StringSet.has
-  callee +11:25 TypeTable.nameOf -> @TypeTable.nameOf
+  callee +11:25 TypeTable.symbolOf -> @TypeTable.symbolOf
 function signatureHidesRange(table: TypeTable, sig: FunctionSig, ranged: StringSet): boolean -> @signatureHidesRange
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: TypeTable.isRanged holdsRange
@@ -3883,8 +3883,8 @@ function structsHoldingLayouts(compilation: Compilation): StringSet -> @structsH
 function holdsRecordIn(table: TypeTable, t: i32, held: StringSet): boolean -> @holdsRecordIn
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: t
-  calls: StringSet.has TypeTable.errOf TypeTable.kindOf TypeTable.nameOf TypeTable.okOf TypeTable.refOf holdsRecordIn
-  pointer table: size=184 writesThrough=false captured=false passedTo=TypeTable.kindOf#0 holdsRecordIn#0 TypeTable.refOf#0 holdsRecordIn#0 TypeTable.refOf#0 holdsRecordIn#0 TypeTable.okOf#0 holdsRecordIn#0 TypeTable.errOf#0 TypeTable.nameOf#0
+  calls: StringSet.has TypeTable.errOf TypeTable.kindOf TypeTable.okOf TypeTable.refOf TypeTable.symbolOf holdsRecordIn
+  pointer table: size=184 writesThrough=false captured=false passedTo=TypeTable.kindOf#0 holdsRecordIn#0 TypeTable.refOf#0 holdsRecordIn#0 TypeTable.refOf#0 holdsRecordIn#0 TypeTable.okOf#0 holdsRecordIn#0 TypeTable.errOf#0 TypeTable.symbolOf#0
   pointer held: size=8 writesThrough=false captured=false passedTo=holdsRecordIn#2 holdsRecordIn#2 holdsRecordIn#2 holdsRecordIn#2 StringSet.has#0
   stackSites=0 stackLocals=0
   callee +0:11 TypeTable.kindOf -> @TypeTable.kindOf
@@ -3897,12 +3897,12 @@ function holdsRecordIn(table: TypeTable, t: i32, held: StringSet): boolean -> @h
   callee +6:59 holdsRecordIn -> @holdsRecordIn
   callee +6:80 TypeTable.errOf -> @TypeTable.errOf
   callee +8:14 StringSet.has -> @StringSet.has
-  callee +8:23 TypeTable.nameOf -> @TypeTable.nameOf
+  callee +8:23 TypeTable.symbolOf -> @TypeTable.symbolOf
 function holdsVector(table: TypeTable, t: i32, held: StringSet): boolean -> @holdsVector [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: t
-  calls: StringSet.has TypeTable.errOf TypeTable.isVector TypeTable.kindOf TypeTable.nameOf TypeTable.okOf TypeTable.refOf holdsVector
-  pointer table: size=184 writesThrough=false captured=false passedTo=TypeTable.isVector#0 TypeTable.kindOf#0 holdsVector#0 TypeTable.refOf#0 holdsVector#0 TypeTable.refOf#0 holdsVector#0 TypeTable.okOf#0 holdsVector#0 TypeTable.errOf#0 TypeTable.nameOf#0
+  calls: StringSet.has TypeTable.errOf TypeTable.isVector TypeTable.kindOf TypeTable.okOf TypeTable.refOf TypeTable.symbolOf holdsVector
+  pointer table: size=184 writesThrough=false captured=false passedTo=TypeTable.isVector#0 TypeTable.kindOf#0 holdsVector#0 TypeTable.refOf#0 holdsVector#0 TypeTable.refOf#0 holdsVector#0 TypeTable.okOf#0 holdsVector#0 TypeTable.errOf#0 TypeTable.symbolOf#0
   pointer held: size=8 writesThrough=false captured=false passedTo=holdsVector#2 holdsVector#2 holdsVector#2 holdsVector#2 StringSet.has#0
   stackSites=0 stackLocals=0
   callee +0:7 TypeTable.isVector -> @TypeTable.isVector
@@ -3916,12 +3916,12 @@ function holdsVector(table: TypeTable, t: i32, held: StringSet): boolean -> @hol
   callee +9:57 holdsVector -> @holdsVector
   callee +9:76 TypeTable.errOf -> @TypeTable.errOf
   callee +11:14 StringSet.has -> @StringSet.has
-  callee +11:23 TypeTable.nameOf -> @TypeTable.nameOf
+  callee +11:23 TypeTable.symbolOf -> @TypeTable.symbolOf
 function cType(table: TypeTable, t: i32, position: i32, written: boolean): string -> @cType [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: position t
-  calls: StringSet.constructor TypeTable.isRanged TypeTable.isReadonlyArray TypeTable.kindOf TypeTable.nameOf TypeTable.refOf TypeTable.resultByValue cResultName cResultWord cStructName cType holdsVector nish_str_concat
-  pointer table: size=184 writesThrough=false captured=false passedTo=TypeTable.isRanged#0 TypeTable.kindOf#0 holdsVector#0 TypeTable.isReadonlyArray#0 TypeTable.nameOf#0 cType#0 TypeTable.refOf#0 holdsVector#0 TypeTable.resultByValue#0 cResultWord#0 cResultName#0
+  calls: StringSet.constructor TypeTable.isRanged TypeTable.isReadonlyArray TypeTable.kindOf TypeTable.refOf TypeTable.resultByValue TypeTable.symbolOf cResultName cResultWord cStructName cType holdsVector nish_str_concat
+  pointer table: size=184 writesThrough=false captured=false passedTo=TypeTable.isRanged#0 TypeTable.kindOf#0 holdsVector#0 TypeTable.isReadonlyArray#0 TypeTable.symbolOf#0 cType#0 TypeTable.refOf#0 holdsVector#0 TypeTable.resultByValue#0 cResultWord#0 cResultName#0
   stackSites=2 stackLocals=0
   callee +0:7 TypeTable.isRanged -> @TypeTable.isRanged
   callee +3:11 TypeTable.kindOf -> @TypeTable.kindOf
@@ -3929,7 +3929,7 @@ function cType(table: TypeTable, t: i32, position: i32, written: boolean): strin
   callee +34:33 new StringSet -> @StringSet.constructor
   callee +39:11 TypeTable.isReadonlyArray -> @TypeTable.isReadonlyArray
   callee +49:24 cStructName -> @cStructName
-  callee +49:36 TypeTable.nameOf -> @TypeTable.nameOf
+  callee +49:36 TypeTable.symbolOf -> @TypeTable.symbolOf
   callee +51:14 cType -> @cType
   callee +51:27 TypeTable.refOf -> @TypeTable.refOf
   callee +61:11 holdsVector -> @holdsVector
