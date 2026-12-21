@@ -33322,6 +33322,16 @@ const DECLARED = [
     changelog: "constraints in decode",
     why: "std/json-typed.ts's JsonDecoder gains a trailing i32 failedKeyword and the constraintFailed, valueAt, tokenAt and tokenText methods, so the module and the program lay the decoder out one field wider and declare the new methods, every later function id and value renumbering; json-typed.ll also defines JsonCoerceDecoder and its methods, which the reference does not have",
   })),
+  // WP95 S2 (#2479): a `??` default in std/net/fetch.ts and std/release.ts lowers to a select where the ternary branched.
+  ...[
+    ["bench/std-release.ts", "fetch.ll"],
+    ["bench/std-release.ts", "release.ll"],
+  ].map(([program, file]) => ({
+    program,
+    file,
+    changelog: "?? and ?. in place of null-test ternaries",
+    why: "a null-test ternary that picked a value or a default is now `??`, which lowers to an icmp ne and a select where the ternary branched to cond.true and cond.false blocks, so the function loses those blocks and every value after it renumbers",
+  })),
 ]
 
 /**

@@ -4295,7 +4295,7 @@ export class PgPool {
     if (this.config.tls !== PG_TLS_DISABLE && carried === null) {
       panic("nish/net/postgres: PgConfig.tls asks for TLS, which only PgCarrier speaks")
     }
-    s.conn = new PgConnection(carried !== null ? carried : this.config, this.password.bytes, nonce)
+    s.conn = new PgConnection(carried ?? this.config, this.password.bytes, nonce)
     s.state = PG_SLOT_STARTING
     s.queued = 0
     s.described = 0
@@ -4313,7 +4313,7 @@ export class PgPool {
    */
   connection(slot: i32): PgConnection {
     const s: PgPoolSlot | null = this.slotAt(slot)
-    const conn: PgConnection | null = s !== null ? s.conn : null
+    const conn: PgConnection | null = s?.conn ?? null
     if (conn === null) {
       panic("nish/net/postgres: PgPool.connection on a slot with no connection")
     }

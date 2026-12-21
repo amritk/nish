@@ -2077,7 +2077,7 @@ class ReferenceScan {
     if (role === SECRET_WIPE) {
       return true
     }
-    const instance: Instantiation | null = sig === null ? null : sig.instance
+    const instance: Instantiation | null = sig?.instance ?? null
     if (
       role === SECRET_EXPOSE_WITH &&
       index === 1 &&

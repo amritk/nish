@@ -759,7 +759,7 @@ export class TlsTcpServer {
    */
   signatureInput(slot: i32): u8[] | null {
     const conn: TlsRecordServer | null = this.live(slot)
-    return conn !== null ? conn.signatureInput() : null
+    return conn?.signatureInput() ?? null
   }
 
   /**

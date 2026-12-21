@@ -3746,8 +3746,8 @@ function checkExportedLayouts(ctx: CheckContext): void -> @checkExportedLayouts 
   callee +1:20 layoutClass -> @layoutClass
   callee +1:56 TypeTable.stripNull -> @TypeTable.stripNull
   local +2:11 layout: StructInfo | null (const)
-  callee +2:47 heldLayout -> @heldLayout
-  callee +2:92 new StringSet -> @StringSet.constructor
+  callee +2:30 heldLayout -> @heldLayout
+  callee +2:75 new StringSet -> @StringSet.constructor
   callee +4:7 refuseExportedLayout -> @refuseExportedLayout
 function refuseExportedLayout(ctx: CheckContext, use: ExportedLayoutUse, layout: StructInfo, direct: boolean): void -> @refuseExportedLayout
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
@@ -3776,8 +3776,8 @@ function heldLayout(program: CheckedProgram, table: TypeTable, t: i32, seen: Str
   local +5:11 ok: StructInfo | null (const)
   callee +5:16 heldLayout -> @heldLayout
   callee +5:43 TypeTable.okOf -> @TypeTable.okOf
-  callee +6:31 heldLayout -> @heldLayout
-  callee +6:58 TypeTable.errOf -> @TypeTable.errOf
+  callee +6:18 heldLayout -> @heldLayout
+  callee +6:45 TypeTable.errOf -> @TypeTable.errOf
   local +11:9 name: string (const)
   callee +11:16 TypeTable.nameOf -> @TypeTable.nameOf
   local +12:9 info: StructInfo | null (const)

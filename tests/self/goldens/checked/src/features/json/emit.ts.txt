@@ -4725,12 +4725,12 @@ function jsonCallCheck(emitter: Emitter, part: JsonPart, c: JsonConstraint, args
   stackSites=1 stackLocals=1
   local +0:9 sig: FunctionSig | null (const)
   callee +2:5 jsonFail -> @jsonFail
-  local +6:7 operand: string (let)
-  callee +6:20 jsonObjectType -> @jsonObjectType
-  local +7:9 inner: JsonInner | null (const)
-  callee +7:17 jsonInnerDecoder -> @jsonInnerDecoder
-  callee +9:18 jsonObjectType -> @jsonObjectType
-  callee +9:48 loadField -> @loadField
+  local +6:9 inner: JsonInner | null (const)
+  callee +6:17 jsonInnerDecoder -> @jsonInnerDecoder
+  local +7:9 operand: string (const)
+  callee +9:12 jsonObjectType -> @jsonObjectType
+  callee +10:12 jsonObjectType -> @jsonObjectType
+  callee +10:42 loadField -> @loadField
   local +11:9 operands: string[] (const)
   local +12:14 arg: string (const)
   callee +15:3 jsonCallSig -> @jsonCallSig
@@ -4744,7 +4744,7 @@ function jsonMapSize(emitter: Emitter, f: JsonField, map: string): string -> @js
   stackSites=0 stackLocals=0
   local +0:9 info: StructInfo | null (const)
   local +1:9 size: FieldInfo | null (const)
-  callee +1:57 StructInfo.field -> @StructInfo.field
+  callee +1:34 StructInfo.field -> @StructInfo.field
   callee +3:5 jsonFail -> @jsonFail
   local +6:9 value: string (const)
   callee +6:17 loadField -> @loadField

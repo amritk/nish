@@ -976,7 +976,7 @@ const recordFaultEval = (
   const literal = arg.literal
   const source = jsonQuote(origin === null ? "" : origin.path)
   const argument = jsonQuote(literal === null ? "" : literalSource(literal))
-  const said = jsonQuote(answer === null ? "unknown" : answer)
+  const said = jsonQuote(answer ?? "unknown")
   appendTextFile(
     file,
     `{"module":${source},"function":${jsonQuote(f.sourceName)},"argument":${argument},"answer":${said},` +

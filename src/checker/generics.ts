@@ -2425,7 +2425,7 @@ const resolveFunctionArgument = (
     return null
   }
   const bound = ctx.functionBindings.get(name)
-  const fn = bound !== null ? bound : ctx.signature(name)
+  const fn = bound ?? ctx.signature(name)
   if (fn === null) {
     if (ctx.template(name) !== null) {
       refuseOnce(
@@ -2658,7 +2658,7 @@ const referenceStandIn = (ctx: CheckContext, written: Node, type: i32): Function
  */
 const answerAnnotation = (fnType: Node): Node => {
   const promised = promiseArgument(fnType.children[1])
-  return promised === null ? fnType.children[1] : promised
+  return promised ?? fnType.children[1]
 }
 
 /** `(...) => Promise<T>`: a function type only an async function fits. */
@@ -4084,7 +4084,7 @@ const functionParameterReturn = (ctx: CheckContext, name: string): Node | null =
     return null
   }
   const instance = ctx.currentInstance
-  const template: TemplateInfo | null = instance === null ? null : instance.template
+  const template: TemplateInfo | null = instance?.template ?? null
   if (template === null) {
     return null
   }
@@ -4143,7 +4143,7 @@ const originOf = (ctx: CheckContext, expr: Node, scope: Scope): TypeOrigin | nul
       return originOf(ctx, expr.children[0], scope)
     case NodeKind.Conditional: {
       const whenTrue = originOf(ctx, expr.children[1], scope)
-      return whenTrue !== null ? whenTrue : originOf(ctx, expr.children[2], scope)
+      return whenTrue ?? originOf(ctx, expr.children[2], scope)
     }
     case NodeKind.Binary:
       // An assignment's value is its right-hand side. Every other operator

@@ -17,7 +17,9 @@
 //
 //   nullish            `a === null ? d : a`, `a !== null ? a : d`, the same with
 //                      `undefined`, and the guarded reads `a === null ? null : a.f`
-//                      and `a !== null ? a.f : null` (S2: `??` and `?.`)
+//                      and `a !== null ? a.f : null` (S2: `??` and `?.`); not a test
+//                      after `&&` or `||`, a read whose last link is an element, nor
+//                      `a !== undefined ? a : null`, which Nish's `??` refuses
 //   index-loop         `for (let i = 0; i < xs.length; i++)` whose body uses `i` only
 //                      as `xs[i]` and never assigns `xs[i]` (S3: for-of)
 //   kind-consts        a `const` integer of a family docs/wp95-adoption.md lists
@@ -240,7 +242,12 @@ const OPERAND = String.raw`[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*|\(\))*`
 /** The nullish sites in a blanked source: each `{ line }`. */
 const nullishSites = (src) => {
   const found = []
-  const re = new RegExp(String.raw`(?<![\w$.])(${OPERAND})\s*(===|!==)\s*(null|undefined)\s*\?`, "g")
+  // An operand after `&&` or `||` is one conjunct of the test, not the whole of it:
+  // `p && x !== null ? x : d` picks `x` on more than its null test.
+  const re = new RegExp(
+    String.raw`(?<![\w$.])(?<!(?:&&|\|\|)\s*)(${OPERAND})\s*(===|!==)\s*(null|undefined)\s*\?`,
+    "g"
+  )
   for (const m of src.matchAll(re)) {
     const [whole, a, op, nil] = m
     const yes = branch(src, m.index + whole.length, true)
@@ -249,8 +256,19 @@ const nullishSites = (src) => {
     }
     const no = branch(src, yes.end + 1, false)
     const [onNull, onValue] = op === "===" ? [yes.text, no.text] : [no.text, yes.text]
-    const read = onValue.startsWith(`${a}.`) || onValue.startsWith(`${a}[`)
-    if (onValue === a || ((onNull === "null" || onNull === nil) && read)) {
+    // Nish refuses `??` defaulting an element read (past the end JavaScript answers the
+    // default where Nish panics), so a guarded read whose last link, outside a call's
+    // arguments, is an element has no `?.` spelling. A mid-chain element does:
+    // `a?.xs[0].name ?? null` compiles.
+    let links = onValue
+    while (/\([^()]*\)/.test(links)) {
+      links = links.replace(/\([^()]*\)/g, "")
+    }
+    const read = onValue.startsWith(`${a}.`) && !links.trimEnd().endsWith("]")
+    // `a !== undefined ? a : null` turns a `Map.get` miss into `null`: Nish's `??` keeps
+    // the operand's type, so `a ?? null` is refused and the ternary has no new spelling.
+    const toNull = nil === "undefined" && onNull === "null"
+    if ((onValue === a && !toNull) || ((onNull === "null" || onNull === nil) && read)) {
       found.push({ line: lineOf(src, m.index) })
     }
   }
@@ -531,9 +549,15 @@ const planted = [
   /* 30 */ "export const putPublic = (out: u8[], at: i32, n: i32): i32 => { for (;;) { out[at] = toU8(48 + (n % 10)) } }",
   /* 31 */ "const putHex = (out: u8[], at: i32, n: i32): i32 => { for (;;) { out[at] = toU8(48 + (n % 16)) } }",
   /* 32 */ "const putOne = (out: u8[], at: i32, n: i32): i32 => { out[at] = toU8(48 + (n % 10)); return at + 1 }",
+  /* 33 */ "const n3 = (p || q) && x !== null ? x : d // a conjunct: not nullish",
+  /* 34 */ "const n4 = p === null ? null : p.xs[0] // an element read: no `?.` spelling",
+  /* 35 */ "const n5 = p === null ? null : p.at(xs[0]) // an element read in an argument",
+  /* 36 */ "const n6 = m !== undefined ? m : null // undefined to null: no `??` spelling",
+  /* 37 */ "const n7 = p === null ? null : p.xs[0].name // a mid-chain element: `p?.xs[0].name ?? null`",
+  /* 38 */ "const n8 = p || x !== null ? x : d // a disjunct: not nullish",
 ].join("\n")
 const plantedWant = {
-  nullish: [1, 2, 3],
+  nullish: [1, 2, 3, 35, 37],
   "index-loop": [6],
   "kind-consts": [9, 10],
   "consecutive-loads": [12, 16],

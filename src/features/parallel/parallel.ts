@@ -214,7 +214,7 @@ export const isVoidSpawnTemplate = (template: TemplateInfo): boolean => {
 /** Whether `sig` is a spawn whose task stores nothing: an instance of `spawnWith` or `spawnThunk`. */
 export const isVoidSpawn = (sig: FunctionSig): boolean => {
   const instance = sig.instance
-  const template: TemplateInfo | null = instance === null ? null : instance.template
+  const template: TemplateInfo | null = instance?.template ?? null
   if (template === null || instance === null || instance.parallel !== PAR_SPAWN) {
     return false
   }
@@ -228,7 +228,7 @@ export const isVoidSpawn = (sig: FunctionSig): boolean => {
  */
 const taskArgTypeOf = (sig: FunctionSig): i32 => {
   const instance = sig.instance
-  const template: TemplateInfo | null = instance === null ? null : instance.template
+  const template: TemplateInfo | null = instance?.template ?? null
   if (instance === null || template === null || instance.typeArgs.length === 0) {
     return -1
   }
@@ -337,7 +337,7 @@ export const isRegionEntry = (sig: FunctionSig): boolean => {
  */
 export const chunkDstIndex = (sig: FunctionSig): i32 => {
   const instance = sig.instance
-  const template: TemplateInfo | null = instance === null ? null : instance.template
+  const template: TemplateInfo | null = instance?.template ?? null
   if (template === null || parallelRoleOf(sig) !== PAR_CHUNK) {
     return -1
   }
@@ -4000,7 +4000,7 @@ const walkOpenOf = (program: CheckedProgram, loop: Node): FunctionSig | null => 
     return null
   }
   const read = program.nodeCallees[loop.id]
-  const owner: StructInfo | null = read === null ? null : read.owner
+  const owner: StructInfo | null = read?.owner ?? null
   return owner === null || !isCollectionStruct(owner) ? null : owner.method("walkOpen")
 }
 
@@ -4799,7 +4799,7 @@ const guardUseIn = (program: CheckedProgram, table: TypeTable, call: Node, arg: 
   // child; a generic's instantiation is this module's when its template is,
   // and its body's types are the instantiation's own.
   const instance = callee.instance
-  const template: TemplateInfo | null = instance !== null ? instance.template : null
+  const template: TemplateInfo | null = instance?.template ?? null
   const home = template !== null ? template.origin === program.source : callee.definedIn(program.source)
   if (!home) {
     return ""
@@ -5303,7 +5303,7 @@ const storeTargetType = (program: CheckedProgram, table: TypeTable, target: Node
     return program.nodeTypes[e.id]
   }
   const info = classLayoutOf(program, table, program.nodeTypes[unwrapParens(e.children[0]).id])
-  const field: FieldInfo | null = info !== null ? info.field(e.text) : null
+  const field: FieldInfo | null = info?.field(e.text) ?? null
   return field !== null ? field.type : -1
 }
 
@@ -6296,7 +6296,7 @@ const namesChannel = (programs: CheckedProgram[]): boolean => {
 /** The type `T` a `Channel<T>` carries, or -1. */
 const channelElement = (program: CheckedProgram, table: TypeTable, type: i32): i32 => {
   const info = classLayoutOf(program, table, type)
-  const instance: StructInstantiation | null = info === null ? null : info.instance
+  const instance: StructInstantiation | null = info?.instance ?? null
   return instance === null || instance.typeArgs.length === 0 ? -1 : instance.typeArgs[0]
 }
 
@@ -6881,7 +6881,7 @@ const holdsChannelType = (program: CheckedProgram, table: TypeTable, type: i32):
     )
   }
   const info = classLayoutOf(program, table, type)
-  const instance: StructInstantiation | null = info === null ? null : info.instance
+  const instance: StructInstantiation | null = info?.instance ?? null
   if (instance === null) {
     return false
   }
