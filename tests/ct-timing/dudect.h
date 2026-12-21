@@ -35,15 +35,17 @@ extern const ct_function ct_functions[];
 extern const int ct_function_count;
 
 /*
- * `bytes` bytes at `p`: zero for class 0, random for class 1, from an
- * xorshift64* seeded on the command line so a run can be repeated.
+ * `bytes` bytes at `p`: the word `fixed` repeated for class 0, random for
+ * class 1, from an xorshift64* seeded on the command line so a run can be
+ * repeated.
  */
-void ct_fill(void *p, size_t bytes, int secret_class);
+void ct_fill(void *p, size_t bytes, int secret_class, uint64_t fixed);
 
 /*
  * The `count` limbs at `limbs` narrowed to signed values of magnitude below
  * 2^bits: the low `bits` bits as the magnitude and the top bit as the sign.
- * Called on both classes after `ct_fill`, so both run it; zero stays zero.
+ * Called on both classes after `ct_fill`, so both run it; zero
+ * stays zero.
  */
 void ct_signed_limbs(int64_t *limbs, size_t count, int bits);
 

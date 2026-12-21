@@ -21307,6 +21307,86 @@ if (dealtHere("cryptoChecks")) {
         sha3Drifted.length === 0,
         `differs from the module: ${sha3Drifted.join(", ")}`
       )
+
+      // tests/ct-timing.js's class 0. The harness runs with the fewest samples it
+      // takes and its exit status is not read: the readings are the weekly job's,
+      // and what is checked is the driver it writes and the filler that driver calls.
+      const timingDriver = path.join(root, "build", "ct-timing", "ct_asm_aes.c")
+      const fillsOf = (...flags) => {
+        fs.rmSync(timingDriver, { force: true })
+        const run = spawnSync(
+          process.execPath,
+          [
+            path.join(root, "tests", "ct-timing.js"),
+            ...["--nish", NISH, "--samples", "1000", "--seed", "1", "--no-aa", ...flags, "ct_asm_aes"],
+          ],
+          { cwd: root, encoding: "utf8", timeout: 300000 }
+        )
+        if (!fs.existsSync(timingDriver)) {
+          return { problem: `no driver written:\n${run.stderr}`, secret: [], zeroStop: [] }
+        }
+        const secret = []
+        const zeroStop = []
+        for (const part of fs.readFileSync(timingDriver, "utf8").split("_prepare(int c) {\n").slice(1)) {
+          const words = [...part.matchAll(/^ {2}ct_fill\(.*, c, (\w+)\);$/gm)].map((m) => m[1])
+          ;(/_call\(void\) \{[^\n]*\baesPackToZeroByte\(/.test(part) ? zeroStop : secret).push(...words)
+        }
+        return { problem: "", secret, zeroStop }
+      }
+      const halfFills = fillsOf()
+      const zeroFills = fillsOf("--fixed-class", "zero")
+      const fixedWord = halfFills.secret[0] ?? "0"
+      const wordBytes = [...Buffer.from(BigInt(fixedWord.replace(/u$/, "")).toString(16).padStart(16, "0"), "hex")]
+      const weightOf = (byte) => byte.toString(2).replaceAll("0", "").length
+      check(
+        "ct_asm: tests/ct-timing.js fixes class 0 to one word with four bits set in every byte, to zero for a control that stops at a zero, and to zero everywhere under --fixed-class zero",
+        halfFills.secret.length > 0 &&
+          halfFills.secret.every((word) => word === fixedWord) &&
+          wordBytes.every((byte) => weightOf(byte) === 4) &&
+          halfFills.zeroStop.length > 0 &&
+          halfFills.zeroStop.every((word) => word === "0") &&
+          zeroFills.secret.length === halfFills.secret.length &&
+          zeroFills.secret.every((word) => word === "0"),
+        `${halfFills.problem}${zeroFills.problem}\nhalf: ${halfFills.secret.join(" ")}; zero-stop: ${halfFills.zeroStop.join(" ")}\nzero: ${zeroFills.secret.join(" ")}`
+      )
+
+      // The filler: class 0 is the word it is given, repeated, whatever the length;
+      // class 1 is not; and both take the same draws, so the next secret is the same.
+      const fillC = path.join(workDir, "ct-fill.c")
+      const fillExe = path.join(workDir, "ct-fill")
+      fs.writeFileSync(
+        fillC,
+        [
+          "#define main dudect_main",
+          `#include "${path.join(root, "tests", "ct-timing", "dudect.c")}"`,
+          "#undef main",
+          "const ct_function ct_functions[] = { { 0, 0, 0 } };",
+          "const int ct_function_count = 0;",
+          "int main(void) {",
+          "  unsigned char fixed[13], random[13];",
+          "  uint64_t start = ct_state, word = 0x0123456789abcdefu;",
+          "  ct_fill(fixed, sizeof fixed, 0, word);",
+          "  uint64_t after = ct_state;",
+          "  ct_state = start;",
+          "  ct_fill(random, sizeof random, 1, word);",
+          "  if (memcmp(fixed, &word, 8) != 0 || memcmp(fixed + 8, &word, 5) != 0) return 11;",
+          "  if (memcmp(random, fixed, sizeof fixed) == 0) return 12;",
+          "  if (ct_state != after || after == start) return 13;",
+          "  return 0;",
+          "}",
+          "",
+        ].join("\n")
+      )
+      const fillBuilt = spawnSync("clang", ["-O2", fillC, "-lm", "-o", fillExe], {
+        encoding: "utf8",
+        timeout: 60000,
+      })
+      const fillRun = spawnSync(fillExe, [], { encoding: "utf8", timeout: 60000 })
+      check(
+        "ct_asm: tests/ct-timing/dudect.c fills class 0 with the fixed word it is given, and draws the same for both classes",
+        fillBuilt.status === 0 && fillRun.status === 0,
+        `clang exit ${fillBuilt.status}: ${fillBuilt.stderr}\nexit ${fillRun.status} (11 the fixed word, 12 the random class, 13 the draws)`
+      )
     }
   }
 

@@ -24,6 +24,14 @@
 # run 39733213208 (10 runs) found 0 of 540 function-runs above 4.5 on either
 # runner.
 #
+# A dispatch with `p256_runs` set (a whole number, at most 20) is how a P-256
+# reading that follows the CPU is looked into (CT-24 in docs/security/
+# ct-verification.md): on each runner it times the P-256 fixture that many
+# times against each fixed class (`--fixed-class`), zeros and then the
+# half-weight word, on the same seed, each with its A/A pass. A function that
+# differs is what such a run is for, so it fails only when the harness could
+# not measure, and it files nothing: read its summary.
+#
 # It is not a check on pull requests and must not become one. Timing on a
 # shared runner is noisy, so a finding goes to one open issue labelled
 # `ct-timing` (a comment on it when it is already open) for a person to read,
@@ -40,6 +48,10 @@ on:
     inputs:
       aa_runs:
         description: "A/A runs (0 to 50) instead of the timing run (tests/ct-timing.js --null): the runners' false-positive rate"
+        type: number
+        default: 0
+      p256_runs:
+        description: "P-256 runs (0 to 20) against each fixed class instead of the timing run: whether a P-256 reading repeats on this CPU"
         type: number
         default: 0
 
@@ -126,18 +138,27 @@ jobs:
         env:
           MATRIX_OS: ${{ matrix.os }}
           AA_RUNS: ${{ inputs.aa_runs || 0 }}
+          P256_RUNS: ${{ inputs.p256_runs || 0 }}
         run: |
           mkdir -p build/ct-timing-report
           : > build/ct-timing-report/table.md
-          # A value that is not a whole number up to 50 is refused, not read as 0.
-          case "$AA_RUNS" in
-            '' | *[!0-9]*) bad=1 ;;
-            *) [ "$AA_RUNS" -le 50 ] && bad=0 || bad=1 ;;
-          esac
-          if [ "$bad" = 1 ]; then
-            echo "aa_runs must be a whole number from 0 to 50, not '$AA_RUNS'" | tee build/ct-timing-report/stderr.txt
+          refuse() {
+            echo "$1" | tee build/ct-timing-report/stderr.txt
             echo 2 > build/ct-timing-report/code
             exit 2
+          }
+          # A value that is not a whole number up to the bound is refused, not read as 0.
+          whole() {
+            case "$2" in
+              '' | *[!0-9]*) ;;
+              *) [ "$2" -le "$3" ] && return 0 ;;
+            esac
+            refuse "$1 must be a whole number from 0 to $3, not '$2'"
+          }
+          whole aa_runs "$AA_RUNS" 50
+          whole p256_runs "$P256_RUNS" 20
+          if [ "$AA_RUNS" -gt 0 ] && [ "$P256_RUNS" -gt 0 ]; then
+            refuse "aa_runs and p256_runs each replace the timing run: set one"
           fi
           set +e
           if [ "$AA_RUNS" -gt 0 ]; then
@@ -148,6 +169,16 @@ jobs:
               node tests/ct-timing.js --null >> build/ct-timing-report/table.md 2>> build/ct-timing-report/stderr.txt
               run=$?
               [ "$run" -gt "$code" ] && code=$run
+            done
+          elif [ "$P256_RUNS" -gt 0 ]; then
+            # Exit 1, a function that differs, is a reading here and not a failure.
+            code=0
+            for seed in $(seq "$P256_RUNS"); do
+              for class in zero half; do
+                node tests/ct-timing.js --fixed-class "$class" --seed "$seed" ct_asm_p256 >> build/ct-timing-report/table.md 2>> build/ct-timing-report/stderr.txt
+                run=$?
+                [ "$run" -gt 1 ] && code=$run
+              done
             done
           else
             node tests/ct-timing.js > build/ct-timing-report/table.md 2> build/ct-timing-report/stderr.txt
@@ -176,7 +207,8 @@ jobs:
   report:
     name: report
     needs: timing
-    if: always() && needs.timing.result != 'cancelled'
+    # A `p256_runs` run files nothing, whatever it found: its summary is the result.
+    if: always() && needs.timing.result != 'cancelled' && !(inputs.p256_runs > 0)
     runs-on: ubuntu-latest
     permissions:
       contents: read
