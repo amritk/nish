@@ -106,10 +106,13 @@ concurrency, whether the async twin is inside the band: WP49 stage 6's gate.
 database entry counts its own 503s by cause and prints one `async-db-503` line
 per worker when SIGINT or SIGTERM stops it: `busy` is `serve`'s own answer when
 too many handlers are in flight, `seat_*` a pool that gave no connection,
-`sql_*` a Postgres error by SQLSTATE, and the rest are the entry's own reasons,
-each documented on `TfbFailures` in `async-db-server.ts`. `run.sh` puts the line
-in its notes beside `wrk`'s count. Its header says the rest of the method. `--browser-head` swaps
-TFB's three request headers for a browser's 759-byte head, sends one request at
+`sql_*` a Postgres error by SQLSTATE (`sql_none` a connection lost before its
+answer), and the rest are the entry's own reasons. `seat_cancelled`,
+`sleep_cancelled` and `query_cancelled` are requests whose client hung up while
+they waited, as `wrk` does to those in flight when it stops: nobody received
+those answers, and `wrk` does not count them. Each is documented on
+`TfbFailures` in `async-db-server.ts`. `run.sh` puts the line in its notes beside
+`wrk`'s count. Its header says the rest of the method. `--browser-head` swaps TFB's three request headers for a browser's 759-byte head, sends one request at
 a time on `/plaintext` too, and times only the entry, its copy, `uws` and
 `go-fasthttp` at 256 connections: the browser-shaped table of
 [the HTTP/1 codec baseline](../../docs/BENCHMARKS.md#http1-codec-baseline). The recorded figures are in

@@ -87,8 +87,18 @@ PASS  each a seat that never came free
 PASS  a request past `inFlight` answers 503
 PASS  the two in flight are served
 PASS  and the handler counts none of them
+PASS  a client that hangs up waiting for a seat counts a cancelled seat
+PASS  one waiting for the cached table counts a cancelled sleep
+PASS  one waiting to open a batch counts a cancelled sleep
+PASS  two more /db requests share a batch
+PASS  one waiting for its batch counts a cancelled sleep
+PASS  and the request that sent the batch is served
+PASS  a request whose batch was written over answers 503
+PASS  and the one that sent it is served
+PASS  one waiting for its query's answer counts a cancelled query
+PASS  and the connection serves the next request, with no dial
 PASS  with no connection up, /queries answers 503
-tfb async db: client: 89 passed, 0 failed, 0 skipped
+tfb async db: client: 99 passed, 0 failed, 0 skipped
 PASS  serveOn stops once the client's requests are answered
 PASS  every client check passed
 PASS  tfbKeepPool stops with it, having dialled two connections again

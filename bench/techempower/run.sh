@@ -82,8 +82,9 @@
 # wrk does not say which non-2xx status it met or why. The async-db entry counts
 # its own failed answers by cause and prints them as one `async-db-503` line when
 # it is stopped. That line goes into the notes beside wrk's count whenever either
-# is non-zero, and the last note says how many measurements had neither. The entry also counts the one-second warm-up and the
-# answers in flight when the client closed, so its total is at least wrk's
+# is non-zero, and the last note says how many measurements had neither. The
+# entry also counts the one-second warm-up and the requests wrk left in flight
+# when it closed (the `*_cancelled` causes), so its total is at least wrk's
 # Non-2xx count: a smaller total means that a cause is not counted.
 #
 # The database is loaded once and not reset between contestants or rounds:

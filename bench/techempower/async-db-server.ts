@@ -42,6 +42,7 @@ import { Secret } from "nish:secret"
 import { JsonWriter } from "nish/json"
 import { PG_POOL_NONE, PgConfig, PgTarget } from "nish/net/postgres"
 import {
+  PG_ASYNC_CANCELLED,
   PgAsyncParams,
   PgAsyncPool,
   pgAsyncAnswer,
@@ -91,12 +92,13 @@ const TFB_BATCH_RING: i32 = 256
 const TFB_BATCH_GEN_WRAP: i32 = 1073741824
 /** The longest `tfbKeepPool` waits between dials while none succeeds. */
 const TFB_REDIAL_MOST_MS: i32 = 5000
-/** What a failed query's SQLSTATE says, as `tfbStateCause` reads it. */
-const TFB_STATE_NONE: i32 = 0
-const TFB_STATE_DEADLOCK: i32 = 1
-const TFB_STATE_SERIALIZATION: i32 = 2
-const TFB_STATE_CANCELED: i32 = 3
-const TFB_STATE_OTHER: i32 = 4
+/** Why a query failed, as `tfbQueryCause` reads its answer. */
+const TFB_QUERY_LOST: i32 = 0
+const TFB_QUERY_DEADLOCK: i32 = 1
+const TFB_QUERY_SERIALIZATION: i32 = 2
+const TFB_QUERY_SERVER_CANCELED: i32 = 3
+const TFB_QUERY_OTHER: i32 = 4
+const TFB_QUERY_CANCELLED: i32 = 5
 
 /**
  * How many requests the handler answered 503, by cause: each such answer adds
@@ -116,11 +118,16 @@ export class TfbFailures {
   /** Postgres refused the statement: `40001`, a serialization failure. */
   serialization: i32 = 0
   /** Postgres refused the statement: `57014`, a cancel or a statement timeout. */
-  queryCanceled: i32 = 0
+  serverCanceled: i32 = 0
   /** Postgres refused the statement with any other SQLSTATE. */
   otherState: i32 = 0
-  /** The query failed with no SQLSTATE: its connection was lost or its task cancelled. */
-  noState: i32 = 0
+  /** The query failed with no SQLSTATE: its connection was lost, or the answer could not be read. */
+  connectionLost: i32 = 0
+  /**
+   * The request's task was cancelled before its query was answered. `serve`
+   * cancels a task whose client hung up, so nobody receives such a 503.
+   */
+  queryCancelled: i32 = 0
   /** A cached query waited on another task's read of the table, and that read failed. */
   cacheLoad: i32 = 0
   /** The task was cancelled in a `sleep` of the handler's own. */
@@ -143,7 +150,12 @@ export class TfbFailures {
   total(): i32 {
     const seats: i32 = this.seatNone + this.seatFull + this.seatCancelled
     const queries: i32 =
-      this.deadlock + this.serialization + this.queryCanceled + this.otherState + this.noState
+      this.deadlock +
+      this.serialization +
+      this.serverCanceled +
+      this.otherState +
+      this.connectionLost +
+      this.queryCancelled
     const batches: i32 = this.batchFollower + this.batchOverwritten
     return (
       seats +
@@ -174,41 +186,47 @@ const tfbSeatFailed = (failures: TfbFailures, seat: i32): void => {
 }
 
 /**
- * Which cause an answer's `errorCode` is. A request's task may not hand a
+ * Why a query's answer is not `ok()`. A request's task may not hand a
  * string to what writes the shared counters, so the code is read here and
  * only this number goes on to `tfbQueryFailed`.
- * @param state an SQLSTATE, or `""` when Postgres sent none
- * @returns one of the `TFB_STATE_` numbers
+ * @param state the answer's SQLSTATE, or `""` when Postgres sent none
+ * @param socketError the answer's own, `PG_ASYNC_CANCELLED` when the task was cancelled
+ * @returns one of the `TFB_QUERY_` numbers
  */
-const tfbStateCause = (state: string): i32 => {
+const tfbQueryCause = (state: string, socketError: i32): i32 => {
   if (state === "40P01") {
-    return TFB_STATE_DEADLOCK
+    return TFB_QUERY_DEADLOCK
   }
   if (state === "40001") {
-    return TFB_STATE_SERIALIZATION
+    return TFB_QUERY_SERIALIZATION
   }
   if (state === "57014") {
-    return TFB_STATE_CANCELED
+    return TFB_QUERY_SERVER_CANCELED
   }
-  return state === "" ? TFB_STATE_NONE : TFB_STATE_OTHER
+  if (state !== "") {
+    return TFB_QUERY_OTHER
+  }
+  return socketError === PG_ASYNC_CANCELLED ? TFB_QUERY_CANCELLED : TFB_QUERY_LOST
 }
 
 /**
  * Counts a query that failed.
  * @param failures the counters
- * @param cause what `tfbStateCause` made of the answer's `errorCode`
+ * @param cause what `tfbQueryCause` made of the answer
  */
 const tfbQueryFailed = (failures: TfbFailures, cause: i32): void => {
-  if (cause === TFB_STATE_DEADLOCK) {
+  if (cause === TFB_QUERY_DEADLOCK) {
     failures.deadlock += 1
-  } else if (cause === TFB_STATE_SERIALIZATION) {
+  } else if (cause === TFB_QUERY_SERIALIZATION) {
     failures.serialization += 1
-  } else if (cause === TFB_STATE_CANCELED) {
-    failures.queryCanceled += 1
-  } else if (cause === TFB_STATE_OTHER) {
+  } else if (cause === TFB_QUERY_SERVER_CANCELED) {
+    failures.serverCanceled += 1
+  } else if (cause === TFB_QUERY_OTHER) {
     failures.otherState += 1
+  } else if (cause === TFB_QUERY_CANCELLED) {
+    failures.queryCancelled += 1
   } else {
-    failures.noState += 1
+    failures.connectionLost += 1
   }
 }
 
@@ -222,8 +240,8 @@ const tfbQueryFailed = (failures: TfbFailures, cause: i32): void => {
  */
 export const tfbFailureLine = (failures: TfbFailures, stats: ServeStats): string => {
   const seats: string = `seat_none=${failures.seatNone} seat_full=${failures.seatFull} seat_cancelled=${failures.seatCancelled}`
-  const states: string = `sql_40P01=${failures.deadlock} sql_40001=${failures.serialization} sql_57014=${failures.queryCanceled} sql_other=${failures.otherState} sql_none=${failures.noState}`
-  const waits: string = `cache_load=${failures.cacheLoad} sleep_cancelled=${failures.sleepCancelled}`
+  const states: string = `sql_40P01=${failures.deadlock} sql_40001=${failures.serialization} sql_57014=${failures.serverCanceled} sql_other=${failures.otherState} sql_none=${failures.connectionLost}`
+  const waits: string = `cache_load=${failures.cacheLoad} sleep_cancelled=${failures.sleepCancelled} query_cancelled=${failures.queryCancelled}`
   const answers: string = `page_full=${failures.pageFull} row_count=${failures.rowCount} not_reusable=${failures.notReusable}`
   const batches: string = `batch_follower=${failures.batchFollower} batch_overwritten=${failures.batchOverwritten}`
   const total: i32 = failures.total() + stats.busy
@@ -382,7 +400,7 @@ export const tfbServeDb = async (
           pgAsyncDone(db.pool, ticket, turn, table.reusable)
           if (!table.ok()) {
             db.cacheLoading = false
-            tfbQueryFailed(db.failures, tfbStateCause(table.errorCode))
+            tfbQueryFailed(db.failures, tfbQueryCause(table.errorCode, table.socketError))
             return new Response(503)
           }
           for (let k: i32 = 0; k < table.rows; k++) {
@@ -417,7 +435,7 @@ export const tfbServeDb = async (
         const r = await pgAsyncAnswer(db.pool, ticket, turn)
         pgAsyncDone(db.pool, ticket, turn, r.reusable)
         if (!r.ok()) {
-          tfbQueryFailed(db.failures, tfbStateCause(r.errorCode))
+          tfbQueryFailed(db.failures, tfbQueryCause(r.errorCode, r.socketError))
           return new Response(503)
         }
         const f: TfbFortunes = db.fortunes
@@ -496,7 +514,7 @@ export const tfbServeDb = async (
             pgAsyncDone(db.pool, ticket, turn, rows.reusable)
             read = rows.ok() && rows.rows === joined
             if (!rows.ok()) {
-              tfbQueryFailed(db.failures, tfbStateCause(rows.errorCode))
+              tfbQueryFailed(db.failures, tfbQueryCause(rows.errorCode, rows.socketError))
             } else if (!read) {
               db.failures.rowCount += 1
             }
@@ -560,7 +578,7 @@ export const tfbServeDb = async (
       const r = await pgAsyncAnswer(db.pool, ticket, turn)
       pgAsyncDone(db.pool, ticket, turn, r.reusable)
       if (!r.ok()) {
-        tfbQueryFailed(db.failures, tfbStateCause(r.errorCode))
+        tfbQueryFailed(db.failures, tfbQueryCause(r.errorCode, r.socketError))
         return new Response(503)
       }
       if (r.rows !== count) {
@@ -622,7 +640,7 @@ export const tfbServeDb = async (
       const u = await pgAsyncAnswer(db.pool, writer, written)
       pgAsyncDone(db.pool, writer, written, u.reusable)
       if (!u.ok()) {
-        tfbQueryFailed(db.failures, tfbStateCause(u.errorCode))
+        tfbQueryFailed(db.failures, tfbQueryCause(u.errorCode, u.socketError))
         return new Response(503)
       }
       return new Response(200).bytes("application/json", body, TFB_ZERO, w.end)
