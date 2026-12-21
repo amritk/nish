@@ -66634,15 +66634,16 @@ if (dealtHere("wasmHost") && (!only || "wasm-memories".includes(only) || "wasm-h
 
 // --- WP92 S1: the signals design note's sketches hold under the compiler under test ---
 // `docs/wp92-signals.md` rests on seven programs, on four ways to keep a string
-// computed's text and on the spellings the compiler refuses. Each program checks
-// itself and exits 1 on a wrong answer, so it must link, exit 0 and print no
-// `FAIL`; each refused spelling must still give the code the note quotes. The
-// programs are named one by one so that knip sees them used, and the directory
-// is read so that one added without a line here fails.
+// computed's text, on what a read costs and on the spellings the compiler
+// refuses. Each program checks itself and exits 1 on a wrong answer, so it must
+// link, exit 0 and print no `FAIL`; each refused spelling must still give the
+// code the note quotes. The programs are named one by one so that knip sees them
+// used, and the directory is read so that one added without a line here fails.
 if (!only || "wp92-signals".includes(only)) {
   const { fileURLToPath } = await import("node:url")
   const { refusals } = await import("../docs/wp92-signals/refused.mjs")
   const { OPTIONS } = await import("../docs/wp92-signals/text-memory/run.mjs")
+  const { MODES } = await import("../docs/wp92-signals/read-cost/run.mjs")
   const sketches = [
     import.meta.resolve("../docs/wp92-signals/bindings.ts"),
     import.meta.resolve("../docs/wp92-signals/graph.ts"),
@@ -66662,16 +66663,21 @@ if (!only || "wp92-signals".includes(only)) {
     const option = OPTIONS.find(({ name }) => name === path.basename(file, ".ts"))
     return { file, flags: option?.flags ?? [], prints: "changed 1000\n" }
   })
-  const programs = [...sketches, ...memory]
+  const readCost = {
+    file: fileURLToPath(import.meta.resolve("../docs/wp92-signals/read-cost/read.ts")),
+    flags: [],
+    prints: "read ",
+  }
+  const programs = [...sketches, ...memory, readCost]
   const at = path.join(root, "docs", "wp92-signals")
-  const onDisk = [at, path.join(at, "text-memory")].flatMap((dir) =>
+  const onDisk = [at, path.join(at, "text-memory"), path.join(at, "read-cost")].flatMap((dir) =>
     fs
       .readdirSync(dir)
       .filter((name) => name.endsWith(".ts"))
       .map((name) => path.join(dir, name))
   )
   check(
-    "wp92-signals: every program in docs/wp92-signals/ and its text-memory/ is run here",
+    "wp92-signals: every program in docs/wp92-signals/, its text-memory/ and its read-cost/ is run here",
     onDisk.length === programs.length && onDisk.every((file) => programs.some((p) => p.file === file)),
     onDisk.join("\n")
   )
@@ -66692,6 +66698,16 @@ if (!only || "wp92-signals".includes(only)) {
       shown(ran)
     )
   }
+  // The read-cost table compares three ways to do the same reads, so they must
+  // answer the same sum.
+  const sums = MODES.map(({ mode }) =>
+    spawnSync(path.join(dir, "read"), [mode, "10"], { encoding: "utf8", timeout: 60000 })
+  )
+  check(
+    "wp92-signals: read-cost's three ways to read answer the same sum",
+    sums.length === 3 && sums.every((r) => r.status === 0 && r.stdout === sums[0].stdout && r.stdout.startsWith("read ")),
+    sums.map(shown).join("\n")
+  )
   for (const { name, want, code, message } of refusals(NISH)) {
     check(`wp92-signals: refused with ${want}: ${name}`, code === want, `${code}: ${message}`)
   }

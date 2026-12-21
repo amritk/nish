@@ -18,9 +18,9 @@ export const OPTIONS = [
 ]
 
 const here = path.dirname(fileURLToPath(import.meta.url))
-const root = path.resolve(here, '../../..')
+export const root = path.resolve(here, '../../..')
 
-const run = (cmd, args) => {
+export const run = (cmd, args) => {
   const r = spawnSync(cmd, args, { encoding: 'utf8', timeout: 600000 })
   if (r.status !== 0) {
     throw new Error(`${cmd} ${args.join(' ')} exited ${r.status}: ${r.stdout}${r.stderr}`)
@@ -28,17 +28,18 @@ const run = (cmd, args) => {
   return r
 }
 
-const median = (xs) => {
+export const median = (xs) => {
   const s = [...xs].sort((a, b) => a - b)
   const m = s.length >> 1
   return s.length % 2 === 1 ? s[m] : (s[m - 1] + s[m]) / 2
 }
 
+export const arg = (name, fallback) => {
+  const i = process.argv.indexOf(name)
+  return i > 0 ? process.argv[i + 1] : fallback
+}
+
 const main = () => {
-  const arg = (name, fallback) => {
-    const i = process.argv.indexOf(name)
-    return i > 0 ? process.argv[i + 1] : fallback
-  }
   const rounds = Number(arg('--rounds', '7'))
   const updates = Number(arg('--updates', '20000000'))
   const nish = path.resolve(arg('--compiler', path.join(root, 'build/seed/bin/nish')))
