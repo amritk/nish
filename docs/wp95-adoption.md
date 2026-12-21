@@ -110,3 +110,26 @@ which S4 fills; until then it counts nothing.
 
 <!-- kind-consts:begin -->
 <!-- kind-consts:end -->
+
+### The same-IR report
+
+A stage that rewrites spellings and claims nothing else moved shows it with
+`node scripts/same-ir.mjs --base <ref>`. The script checks `<ref>` out into a
+worktree under `build/same-ir/base` and copies `build/nish` into both trees,
+so each side compiles its own `std/`. It then compiles every program
+`bench/run.mjs --entries` counts, every `tests/cases` program and every
+`examples/*.ts`, each with its own flags, plus `--profile speed`, and builds
+each native and wasm32 unless its flags name a target. Last, it compares the
+two sides' `.ll` function by function.
+
+A function whose body differs only in its private-module prefix, its string
+constants' numbering or its metadata numbering counts as renamed. One whose
+code differs is named as `program [target] module.ll @function`.
+`--base-dir A --head-dir B --files p.ts` compares two plain trees instead.
+`tests/run.js`'s `wp95-gates` check holds it to no change for a copy and to
+exactly the edited function for an edit.
+
+Run on S0's own head against itself, it reported 1413 programs, 2813
+builds, 64599 identical functions, 0 renamed-only, 0 changed, and 244 builds
+that both compilers refuse with the same exit status and message. The run
+took 28 s on a 4-core Intel Xeon at 2.10GHz.
