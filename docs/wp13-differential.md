@@ -164,11 +164,17 @@ an entry covers nothing. A disagreement is saved as
 
 ## Not in this package
 
-- **Coverage after R6.** Every program added since has no frozen rewrite and
-  no comparison with Node, and the fuzz comparison with Node is gone. The way
-  back is a rewriter typed by stage1's `--emit-checked` dump
-  ([wp19-stage0-retirement.md](wp19-stage0-retirement.md) §6), and it is a
-  project of its own.
+- **Coverage after R6.** Every program added since has no frozen rewrite, so
+  `run.js` does not compare it with Node, and `fuzz.js` lost its live-rewrite
+  mode. Both comparisons came back another way, through WP33 R4's
+  `--emit-ts`: `tests/differential/emit-ts.js` runs every whole program the
+  harness discovers natively and under Node from what `nish --emit-ts`
+  writes, failing on any disagreement `emit-ts-known.txt` does not list, and
+  `fuzz.js --emit-ts` holds 200 generated programs to the same comparison in
+  CI's `nish-cmp` job ([wp33-round-trip.md](wp33-round-trip.md)). The
+  rewriter typed by stage1's `--emit-checked` dump that this bullet once
+  named as the way back ([wp19-stage0-retirement.md](wp19-stage0-retirement.md)
+  §6) would read the same checker, so it is not planned (WP13 S2, cancelled).
 - **Fuzzing f64 and i64 programs**, which would have to keep NaN away from
   `Math.min/max` and `-0` away from divisions.
 - **stderr comparison**, since stderr is not part of the language.
