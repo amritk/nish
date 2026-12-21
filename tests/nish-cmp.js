@@ -33274,6 +33274,13 @@ const DECLARED = [
     changelog: "boolean[] elements as i8 slots",
     why: "a boolean[] element is an i8 slot, not i1: its alloca and bitcast name i8, a store zero-extends the i1, and a load reads the byte with !range [0, 2) and truncates it, so the typed-JSON decoder's boolean[] stores and the values after them renumber",
   })),
+  // #3490's boolean[] append-range case is new: the 0.73.0 seed writes its slots as i1.
+  {
+    program: "tests/cases/arr_append_range_bool.ts",
+    file: "arr_append_range_bool.ll",
+    changelog: "boolean[] elements as i8 slots",
+    why: "a boolean[] element is an i8 slot, not i1: the append-range copy keeps the same guarded memcpy, its element pointers name i8 where the seed's name i1, test's stores zero-extend and its loads truncate the byte, and the values after them renumber",
+  },
   // Fastest S7 (#3442): jsonTokSkipPlain classifies a string's first sixteen bytes as one nish:simd vector, in the typed-JSON programs that compile nish/json-tokenizer whole.
   ...["tests/link/json_optional_default/main.ts", "tests/link/schema_decode/main.ts", "tests/link/schema_refs/main.ts"].map(
     (program) => ({
