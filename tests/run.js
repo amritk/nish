@@ -66692,7 +66692,8 @@ if (!only || "std_json_value_ranges".includes(only)) {
   // What `parseRanged` answers for a value one unit long, listed as known.
   const long = { document: "one", pointer: "/é/0", range: "value", answer: "6..8" }
   const stale = "ranges.json is not of corpus.mjs's documents: run node scripts/gen-json-ranges.mjs"
-  const unreadable = (text) => rangeProblems([one], readFixture(text), "").join("\n").split("\n")[0]
+  const unreadable = (text) =>
+    rangeProblems([one], readFixture(text), "document 0\n").join("\n").split("\n")[0]
   const wrong = [
     ["a right run", compared(right), ""],
     [
@@ -66728,6 +66729,12 @@ if (!only || "std_json_value_ranges".includes(only)) {
     ["a fixture that is missing", unreadable(""), stale],
     ["a fixture with no documents", unreadable("{}"), stale],
     ["a fixture whose document has no list of ranges", unreadable('{"documents":[{"name":"one"}]}'), stale],
+    [
+      "a fixture with a range that is not a list",
+      unreadable('{"documents":[{"name":"one","text":"1","ranges":[null]}]}'),
+      stale,
+    ],
+    ["a line that is no range", compared(`${right}$ 7\n`), 'one: Nish prints "$ 7", which is no range'],
     [
       "a character of two units",
       compared("document 0\n$ 0 6\n", { of: [{ name: "two", text: '"\u{1f600}"', ranges: [["", 0, 4]] }] }),

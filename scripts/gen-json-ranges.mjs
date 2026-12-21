@@ -20,6 +20,7 @@ import { createRequire } from "node:module"
 import os from "node:os"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
+import { pointerOf } from "../tests/json-ranges/compare.mjs"
 import { documents } from "../tests/json-ranges/corpus.mjs"
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
@@ -48,10 +49,6 @@ const install = (dir) => {
   }
   return load(stoplight)
 }
-
-/** The JSON Pointer of a path. */
-const pointerOf = (steps) =>
-  steps.map((step) => `/${String(step).replaceAll("~", "~0").replaceAll("/", "~1")}`).join("")
 
 /**
  * Whether `getLocationForJsonPath` looks `step` up as it is spelled. It reads

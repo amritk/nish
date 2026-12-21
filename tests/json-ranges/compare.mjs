@@ -34,7 +34,7 @@ export const KNOWN_DIFFERENCES = [
 export const readFixture = (text) => {
   try {
     const { documents } = JSON.parse(text)
-    if (documents.every((one) => typeof one.text === "string" && Array.isArray(one.ranges))) {
+    if (documents.every((one) => typeof one.text === "string" && one.ranges.every(Array.isArray))) {
       return { documents }
     }
   } catch {
@@ -47,17 +47,18 @@ export const readFixture = (text) => {
 export const documentArguments = (recorded) =>
   recorded.documents.map(({ text }) => Buffer.from(text, "utf8").toString("hex"))
 
-/** The JSON Pointer of a path as `reference.ts` prints it. */
-const pointerOf = (printed) =>
+/** The JSON Pointer of a path; the generator spells its own with this too, so both sides name a value alike. */
+export const pointerOf = (steps) =>
+  steps.map((step) => `/${String(step).replaceAll("~", "~0").replaceAll("/", "~1")}`).join("")
+
+/** The steps of a path as `reference.ts` prints it: `/i<index>` or `/k<hex>` each. */
+const stepsOf = (printed) =>
   printed
     .split("/")
     .slice(1)
     .map((step) =>
-      step.startsWith("i")
-        ? `/${step.slice(1)}`
-        : `/${Buffer.from(step.slice(1), "hex").toString("utf8").replaceAll("~", "~0").replaceAll("/", "~1")}`
+      step.startsWith("i") ? step.slice(1) : Buffer.from(step.slice(1), "hex").toString("utf8")
     )
-    .join("")
 
 /** Offsets into `text`'s UTF-8 bytes as offsets in UTF-16 units; one inside a character is named, never rounded. */
 const unitsOf = (text) => {
@@ -72,31 +73,42 @@ const unitsOf = (text) => {
   return (offset) => at.get(offset) ?? `byte ${offset}, not at a character`
 }
 
-/** `document`'s ranges as jsonc-parser gave them: `<value or key> <pointer>` to `<start>..<end>`. */
-const wantedRanges = ({ ranges }) => {
-  const wanted = new Map()
-  for (const [pointer, offset, length, keyOffset, keyLength] of ranges) {
-    wanted.set(`value ${pointer}`, `${offset}..${offset + length}`)
-    if (keyOffset !== undefined) {
-      wanted.set(`key ${pointer}`, `${keyOffset}..${keyOffset + keyLength}`)
+/** Rows of `[pointer, start, end, keyStart, keyEnd]`, no key's two when there is none, as `<value or key> <pointer>` to `<start>..<end>`. */
+const rangeMap = (rows) => {
+  const ranges = new Map()
+  for (const [pointer, start, end, keyStart, keyEnd] of rows) {
+    ranges.set(`value ${pointer}`, `${start}..${end}`)
+    if (keyStart !== undefined) {
+      ranges.set(`key ${pointer}`, `${keyStart}..${keyEnd}`)
     }
   }
-  return wanted
+  return ranges
 }
 
-/** The ranges in `lines`, one document's as `reference.ts` prints them, in the form of `wantedRanges`. */
+/** `document`'s ranges as jsonc-parser gave them, which are offsets and lengths. */
+const wantedRanges = ({ ranges }) =>
+  rangeMap(
+    ranges.map(([pointer, offset, length, keyOffset, keyLength]) => [
+      pointer,
+      offset,
+      offset + length,
+      keyOffset,
+      keyOffset + keyLength,
+    ])
+  )
+
+/** One value as `reference.ts` prints it: its path, its two offsets, and its key's two if it has one. */
+const RANGE_LINE = /^\$\S*(?: -?\d+){2}(?:(?: -?\d+){2})?$/
+
+/** The ranges in `lines`, one document's as `reference.ts` prints them. */
 const printedRanges = (text, lines) => {
   const units = unitsOf(text)
-  const printed = new Map()
-  for (const line of lines) {
-    const [path, start, end, keyStart, keyEnd] = line.split(" ")
-    const pointer = pointerOf(path)
-    printed.set(`value ${pointer}`, `${units(Number(start))}..${units(Number(end))}`)
-    if (keyStart !== undefined) {
-      printed.set(`key ${pointer}`, `${units(Number(keyStart))}..${units(Number(keyEnd))}`)
-    }
-  }
-  return printed
+  return rangeMap(
+    lines.map((line) => {
+      const [printed, ...offsets] = line.split(" ")
+      return [pointerOf(stepsOf(printed)), ...offsets.map((offset) => units(Number(offset)))]
+    })
+  )
 }
 
 /**
@@ -126,6 +138,11 @@ export const rangeProblems = (documents, recorded, output, known = KNOWN_DIFFERE
     }
     if (error !== "0") {
       problems.push(`${document.name}: Nish answers ${error ?? "nothing"}`)
+      continue
+    }
+    const unread = lines.find((line) => !RANGE_LINE.test(line))
+    if (unread !== undefined) {
+      problems.push(`${document.name}: Nish prints ${JSON.stringify(unread)}, which is no range`)
       continue
     }
     const wanted = wantedRanges(document)
