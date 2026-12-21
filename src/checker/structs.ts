@@ -1145,6 +1145,15 @@ export const checkInitializerCycle = (ctx: CheckContext, owner: StructInfo, repo
 }
 
 /**
+ * Whether a member's `static` is the modifier to name: it carries `static`, and
+ * `readonly` too only if `static` was written first (`FLAG_STATIC_FIRST`), as
+ * stage0 reports the first modifier in source order a member cannot have.
+ */
+export const staticNamedFirst = (decl: Node): boolean =>
+  (decl.flags & FLAG_STATIC) !== 0 &&
+  ((decl.flags & FLAG_READONLY) === 0 || (decl.flags & FLAG_STATIC_FIRST) !== 0)
+
+/**
  * The modifiers a method or a constructor may not carry, in stage0's order.
  *
  * stage0 walks the modifier list in source order and reports the first one the
@@ -1158,14 +1167,11 @@ export const checkInitializerCycle = (ctx: CheckContext, owner: StructInfo, repo
  * Answers whether it reported, so a caller that must stop can.
  */
 const rejectMemberModifiers = (ctx: CheckContext, decl: Node, what: string): boolean => {
-  const isStatic = (decl.flags & FLAG_STATIC) !== 0
-  const isReadonly = (decl.flags & FLAG_READONLY) !== 0
-  const staticFirst = (decl.flags & FLAG_STATIC_FIRST) !== 0
-  if (isStatic && (!isReadonly || staticFirst)) {
+  if (staticNamedFirst(decl)) {
     ctx.error(decl, `${what}: \`static\` members are not supported (use a top-level function)`)
     return true
   }
-  if (isReadonly) {
+  if ((decl.flags & FLAG_READONLY) !== 0) {
     ctx.error(decl, `${what}: unsupported modifier \`readonly\``)
     return true
   }
@@ -1246,12 +1252,14 @@ const collectMethod = (ctx: CheckContext, owner: StructInfo, decl: Node): void =
 /**
  * Whether an interface's method is the one form an interface declares (WP60):
  * a plain signature, `m(params): R;`, with no accessor, `static`, `readonly`,
- * `?` or type parameters. `public`, `private` and `protected` set no flag, so
- * they are read and dropped here as on a field.
+ * `?` or type parameters, and not named `constructor`, which no class method
+ * can be, so no class could implement it. `public`, `private` and `protected`
+ * set no flag, so they are read and dropped here as on a field.
  */
 export const plainSignature = (member: Node): boolean =>
   (member.flags & (FLAG_ACCESSOR | FLAG_STATIC | FLAG_READONLY | FLAG_OPTIONAL)) === 0 &&
-  member.children.length <= 4
+  member.children.length <= 4 &&
+  member.children[0].text !== "constructor"
 
 /** NL2197's duplicate member, named where the second one is written. */
 const duplicateMember = (ctx: CheckContext, owner: StructInfo, decl: Node): void => {

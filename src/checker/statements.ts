@@ -52,7 +52,7 @@ import { CheckContext, LOOP_BLOCK, LOOP_ITERATION, LOOP_SWITCH, SwitchFrame } fr
 import { ASYNC_RETURN_MESSAGE, refuseTypeForm, resolveType } from "./annotations"
 import { declaredOrigin, elementOrigin, isCollectionStruct, isMapOwner } from "./generics"
 import { structOf, walkReaderOf } from "./members"
-import { plainSignature } from "./structs"
+import { plainSignature, staticNamedFirst } from "./structs"
 import { isChannelClass, isIteratorMethod } from "../features/parallel/parallel"
 import { FunctionSig, SWITCH_COVERED, SWITCH_OPEN, StructInfo } from "./program"
 import { recordGuardFusion } from "../features/collections/fusion"
@@ -77,7 +77,6 @@ import {
   FLAG_REST,
   FLAG_SIGNATURE,
   FLAG_STATIC,
-  FLAG_STATIC_FIRST,
   FLAG_VAR,
   Node,
   NodeKind,
@@ -1334,20 +1333,22 @@ const isMemberList = (node: Node, i: i32): boolean =>
   (node.kind === NodeKind.Class && i === 3) || (node.kind === NodeKind.Interface && i === 1)
 
 /**
- * NL2904: an interface method that is not a plain signature. A `static` or
+ * NL2904: an interface method that is not a plain signature. One named
+ * `constructor` is named as such. A `static` or
  * `readonly` one is named by its modifier, the first written when both are,
  * as `rejectMemberModifiers` orders a class member's.
  */
 const interfaceMethodMessage = (owner: string, member: Node): string => {
-  const isStatic = (member.flags & FLAG_STATIC) !== 0
-  const isReadonly = (member.flags & FLAG_READONLY) !== 0
+  const method = member.children[0].text
+  if (method === "constructor") {
+    return `Interface \`${owner}\` cannot declare \`constructor\`: no class method has that name, so no class could implement it; an interface method is a plain signature, \`m(params): R;\`, with no accessor, \`static\`, \`readonly\`, \`?\` or type parameters`
+  }
   let how = "that way"
-  if (isStatic && (!isReadonly || (member.flags & FLAG_STATIC_FIRST) !== 0)) {
+  if (staticNamedFirst(member)) {
     how = "as `static`"
-  } else if (isReadonly) {
+  } else if ((member.flags & FLAG_READONLY) !== 0) {
     how = "as `readonly`"
   }
-  const method = member.children[0].text
   return `Interface \`${owner}\` cannot declare \`${method}\` ${how}: an interface method is a plain signature, \`${method}(params): R;\`, with no accessor, \`static\`, \`readonly\`, \`?\` or type parameters`
 }
 

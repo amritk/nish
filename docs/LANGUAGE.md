@@ -7504,8 +7504,9 @@ const swap = (p: Pair): Pair => ({ first: p.second, second: p.first });
   `…_equality`, `…_index_of`, `…_math_max`, `…_fn_param`, `…_unary`,
   `…_compound_bitwise`, `…_compound_arith`, `…_nullable`, `…_generic_class`, `…_generic_target`, `…_generic_method`,
   `…_imported`). A generic method counts as a method; a constructor does
-  not. A class with fields alone, and an interface, still take a literal
-  (`tests/cases/cls_literal_methodless`). The `nish/threads` classes keep
+  not. A class with fields alone, and an interface of fields alone, still
+  take a literal (`tests/cases/cls_literal_methodless`); an interface that
+  declares a method takes none (NL2908). The `nish/threads` classes keep
   their own refusal, NL2515 (see "Atomics"), and a class holding a `Secret`
   keeps NL2545.
 - An **object spread** `{ ...s, x: 1 }` copies `s`'s fields into the
