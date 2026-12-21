@@ -11,7 +11,8 @@ and form serializer, #2071).
 It says what the module refuses and with what, what it caps and where the cap
 is set, what it allocates, and the test that pins each property. It is written
 with the code, against `main` at `7611faf` (the byte API) and `b116907` (the
-URL parser), and cites functions rather than lines.
+URL parser); the encoders are new code on top of `main` at `67fab24`. It cites
+functions rather than lines.
 
 **Result.** Nothing a peer sends panics or allocates in the byte API: a
 malformed escape, `%00`, too little room in the output and too many pairs are
@@ -111,7 +112,9 @@ The target ran for 30 minutes (`-max_total_time=1800`, one libFuzzer process on 
 The target now also encodes its input under each `URL_ENCODE_*` set, checks the
 length against `percentEncodedLength`, decodes it back to the same bytes, and
 checks that one byte less room is refused. That was added after the run above,
-so none of its executions covered the encoders.
+so none of its executions covered the encoders. They have had one short local
+run: `bash scripts/fuzz.sh --run url -- -max_total_time=120`, 779,959
+executions, no finding.
 
 ## Properties verified
 
@@ -297,6 +300,9 @@ its server reads the same seven pairs.
 **A refused encode writes nothing** (`net_url_encode`, the `refused:` lines): an
 unknown set, a window outside `src`, an `at` outside `out` and too little room
 each answer their code and leave every byte of `out` as it was.
+No refusal is a panic: `node tests/run.js std-panics` fails when the module gains
+an unproven panic site. It does not count a failed allocation, which ends the
+program: `FormWriter.finish` allocates its answer, `percentEncode` nothing.
 
 **`percentEncodedLength` and `percentEncode` allocate nothing, and
 `FormWriter.finish` allocates its answer alone**
