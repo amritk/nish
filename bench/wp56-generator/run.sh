@@ -3,6 +3,7 @@
 # RSS and wall time of a file generator, by how many files it writes.
 #
 #   npm run build && bash bench/wp56-generator/run.sh [--rounds N]
+#   bash bench/wp56-generator/run.sh --no-index   # the same, with no index file
 #   CPU=2 bash bench/wp56-generator/run.sh     # pin to another CPU
 #   NISH=<compiler> bash bench/wp56-generator/run.sh
 #
@@ -18,6 +19,11 @@
 # next side. Generators are checked to write identical files, in each mode they
 # share, before the table.
 #
+# `--no-index` measures what the index costs. It edits the source, because a flag
+# read at run time would leave the index in the program, and the compiler decides
+# what a loop pass may give back from the program. `no_index` holds the edits; the
+# edited programs are built from build/bench/wp56-generator/src.
+#
 # A new generator is one file here and its name in `generators` (and in
 # `singles`, if it has the mode). The samples stay in
 # build/bench/wp56-generator/samples.tsv. Linux only: `taskset`, bench/rss.c.
@@ -31,11 +37,19 @@ singles=(today)
 sizes=(0 1000 2000 4000 8000)
 # The count whose one file is the nearest to 10,000,000 bytes.
 single_count=3951
+# What `--no-index` deletes from each generator, as a sed script, and how many
+# lines that has to be.
+declare -A no_index=(
+  [naive]='/^  if (job.schemas.length > 0) {$/,/^  }$/d; /\bindex\b/d'
+  [today]='/^ *emitIndex(job)$/d'
+)
+declare -A no_index_lines=([naive]=5 [today]=1)
 rounds=5
+index=1
 cpu="${CPU:-1}"
 
 usage() {
-  echo "usage: bash bench/wp56-generator/run.sh [--rounds N]" >&2
+  echo "usage: bash bench/wp56-generator/run.sh [--rounds N] [--no-index]" >&2
   exit 2
 }
 while [ $# -gt 0 ]; do
@@ -44,6 +58,10 @@ while [ $# -gt 0 ]; do
       [[ "${2:-}" =~ ^[1-9][0-9]*$ ]] || usage
       rounds=$2
       shift 2
+      ;;
+    --no-index)
+      index=0
+      shift
       ;;
     *) usage ;;
   esac
@@ -56,9 +74,28 @@ nish_allow_panics "${compiler[@]}"
 mkdir -p "$out"
 clang -O2 "$root/bench/rss.c" -o "$out/rss"
 node "$here/make-spec.mjs" "$out/spec.json"
+source_dir=$here
+if [ "$index" = 0 ]; then
+  source_dir="$out/src"
+  rm -rf "$source_dir"
+  mkdir "$source_dir"
+  cp "$here/model.ts" "$source_dir/"
+  edited=()
+  for name in "${generators[@]}"; do
+    edit=${no_index[$name]:?has no --no-index edit for $name}
+    sed "$edit" "$here/$name.ts" > "$source_dir/$name-no-index.ts"
+    deleted=$(($(wc -l < "$here/$name.ts") - $(wc -l < "$source_dir/$name-no-index.ts")))
+    [ "$deleted" = "${no_index_lines[$name]}" ] \
+      || { echo "--no-index deleted $deleted lines of $name.ts, not ${no_index_lines[$name]}" >&2; exit 1; }
+    edited+=("$name-no-index")
+  done
+  generators=("${edited[@]}")
+  # The one file has no index to leave out.
+  singles=()
+fi
 sides=()
 for name in "${generators[@]}"; do
-  "${compiler[@]}" ${allow_panics[@]+"${allow_panics[@]}"} "$here/$name.ts" --link "$out/$name" \
+  "${compiler[@]}" ${allow_panics[@]+"${allow_panics[@]}"} "$source_dir/$name.ts" --link "$out/$name" \
     > "$out/$name.log" 2>&1 || { cat "$out/$name.log" >&2; exit 1; }
   cp "$out/$name" "$out/$name-copy"
   sides+=("$name" "$name-copy")
@@ -84,7 +121,7 @@ check_same() {
   done
 }
 check_same "${sizes[-1]}" "" "${generators[@]}"
-check_same "$single_count" single "${singles[@]}"
+[ ${#singles[@]} = 0 ] || check_same "$single_count" single "${singles[@]}"
 
 # One run of side $1 at $2 schemas, into an empty directory: a line of samples.
 sample() {

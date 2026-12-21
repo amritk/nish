@@ -126,7 +126,8 @@ export const loadJob = (): Job | null => {
     return null
   }
   const count = parseInt(process.argv[3])
-  if (count < 0 || count > model.length) {
+  // `parseInt` answers 0 for text that is not a number.
+  if (`${count}` !== process.argv[3] || count < 0 || count > model.length) {
     console.error(`count is 0 to ${model.length}`)
     return null
   }
