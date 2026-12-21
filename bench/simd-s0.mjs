@@ -10,7 +10,9 @@
 //     --self      time each -march row's baseline against a copy of itself too
 //     --level L   a CPU level to link a column for, once per level (default:
 //                 x86-64-v3 on x86-64, armv8.2-a on AArch64); a level must be
-//                 one of the host's architecture (LEVELS below)
+//                 one of the host's architecture (LEVELS below), and on x86-64
+//                 may carry code-generation preferences (VARIANTS below):
+//                 x86-64-v4+prefer256, x86-64-v4+nogather, or both
 //
 // What it times, and why each row is built the way it is:
 //
@@ -31,9 +33,11 @@
 //              and runtime alike, which is what `--cpu` does (§3.4). Only the
 //              link differs, so the column is the target and nothing else. The
 //              binaries run in rotating rounds and must print the same
-//              checksum. With two levels the second is also judged against the
-//              first (x86-64-v4 against x86-64-v3: a level that only matches
-//              the one below it buys nothing). With --self a byte-for-byte copy of the baseline
+//              checksum. With more than one level each later one is also judged
+//              against the first (x86-64-v4 against x86-64-v3: a level that only
+//              matches the one below it buys nothing), and a column whose binary
+//              is byte for byte an earlier one's is named: what separates those
+//              two is noise. With --self a byte-for-byte copy of the baseline
 //              joins the rotation as a third column: what separates a binary
 //              from itself on this machine, in these rounds, is the noise a
 //              gain or a loss has to stand out of (§7 S2).
@@ -41,8 +45,8 @@
 //              directory under build/bench so build/nish is left alone. This is
 //              the self-compilation time S4 is judged by.
 //
-// Every row reports the minimum and the median of the timed runs in ms, as
-// bench/run.mjs does: a native row is the wall time of the whole process, a wasm
+// Every row reports the minimum, the median and the maximum of the timed runs in
+// ms: a native row is the wall time of the whole process, a wasm
 // row the in-process time of its rounds.
 import { execFileSync, spawnSync } from "node:child_process"
 import fs from "node:fs"
@@ -107,14 +111,62 @@ const LEVELS = {
   arm64: ["armv8.2-a", "armv8.4-a+crypto"],
 }
 const hostLevels = LEVELS[process.arch] ?? []
+
+/**
+ * Code-generation preferences a level may carry after a `+`, on x86-64 only,
+ * as LLVM target features. They change which of the level's instructions LLVM
+ * picks, not which it may use, so a variant runs wherever its level does.
+ *
+ * LLVM 18 tunes x86-64-v4 `prefer-256-bit` already, so `prefer256` changes
+ * nothing there.
+ */
+const VARIANTS = {
+  prefer256: ["+prefer-256-bit"],
+  nogather: ["+prefer-no-gather", "+prefer-no-scatter"],
+}
+
+/**
+ * The clang flags a `--level` stands for, or null for one this host has no
+ * level or preference for. The level is matched whole before any `+` is read
+ * as a preference, because `armv8.4-a+crypto` is itself a level.
+ */
+const levelFlags = (level) => {
+  if (hostLevels.includes(level)) {
+    return [`-march=${level}`]
+  }
+  const [base, ...names] = level.split("+")
+  if (
+    process.arch !== "x64" ||
+    !hostLevels.includes(base) ||
+    !names.every((n) => Object.hasOwn(VARIANTS, n))
+  ) {
+    return null
+  }
+  const features = names.flatMap((n) => VARIANTS[n])
+  // At the compile, the feature reaches the program's `.ll`, which
+  // `-mprefer-vector-width` does not: that is an attribute on C functions. The
+  // link needs it too, or runtime.c's functions carry a preference the
+  // program's lack and LLVM stops inlining them. `-mllvm` is lld's, and
+  // `-Wl` would split the list at its commas.
+  return [
+    `-march=${base}`,
+    ...features.flatMap((f) => ["-Xclang", "-target-feature", "-Xclang", f]),
+    "-Xlinker",
+    "-mllvm",
+    "-Xlinker",
+    `-mattr=${features.join(",")}`,
+  ]
+}
+
 if (levels.length === 0 && hostLevels.length > 0) {
   levels.push(process.arch === "x64" ? "x86-64-v3" : "armv8.2-a")
 }
 const timesLevels = ["nbody", "vec3", "spectral"].some((n) => only.has(n))
 for (const level of timesLevels ? levels : []) {
-  if (!hostLevels.includes(level)) {
+  if (levelFlags(level) === null) {
+    const preferences = process.arch === "x64" ? `, each with +${Object.keys(VARIANTS).join(" or +")}` : ""
     fail(
-      `--level ${level} cannot run on this ${process.arch} host (levels here: ${hostLevels.join(", ") || "none"}); pass --only scan,bootstrap here`
+      `--level ${level} cannot run on this ${process.arch} host (levels here: ${hostLevels.join(", ") || "none"}${preferences}); pass --only scan,bootstrap here`
     )
   }
 }
@@ -160,9 +212,11 @@ const median = (xs) => {
   return s.length % 2 ? s[mid] : (s[mid - 1] + s[mid]) / 2
 }
 
+const summary = (xs) => ({ min: Math.min(...xs), median: median(xs), max: Math.max(...xs) })
+
 /**
- * `time()` once to warm up and then `runs` times: { min, median } in ms and the
- * last answer, which every run must repeat.
+ * `time()` once to warm up and then `runs` times: { min, median, max } in ms and
+ * the last answer, which every run must repeat.
  */
 const timeRuns = (what, time) => {
   const times = []
@@ -177,7 +231,7 @@ const timeRuns = (what, time) => {
       times.push(r.ms)
     }
   }
-  return { min: Math.min(...times), median: median(times), answer }
+  return { ...summary(times), answer }
 }
 
 /**
@@ -186,7 +240,7 @@ const timeRuns = (what, time) => {
  * every column rather than on whichever ran last. One warm-up of each, then
  * `runs` rounds (rounded up to a multiple of the count), each running all of
  * them and rotating which goes first. All must print the same answer:
- * [{ min, median, answer }, ...], one per build.
+ * [{ min, median, max, answer }, ...], one per build.
  */
 const timeAlternating = (what, ...builds) => {
   const n = builds.length
@@ -209,7 +263,7 @@ const timeAlternating = (what, ...builds) => {
       }
     }
   }
-  return times.map((t) => ({ min: Math.min(...t), median: median(t), answer }))
+  return times.map((t) => ({ ...summary(t), answer }))
 }
 
 /** One process, timed from spawn to exit; its stdout is the answer. */
@@ -226,26 +280,26 @@ const timeProcess =
   }
 
 /**
- * A C compiler that is the baseline's with `-march=<level>` in front, for
+ * A C compiler that is the baseline's with the level's flags in front, for
  * scripts/build.sh, which takes its compiler from `CC` and no extra flags.
  * Under `-flto` clang passes the CPU on to the link-time code generator, so the
  * module's functions get it as well as runtime.c's. build.sh already gives
- * every unit -ffp-contract=off, so this is the line `--cpu <level>` runs.
+ * every unit -ffp-contract=off, so for a plain level this is the line
+ * `--cpu <level>` runs. A variant's linker half is unused in a compile step,
+ * hence the warning turned off.
  */
 const levelCC = (level) => {
   const file = path.join(outDir, `cc-${level}`)
-  fs.writeFileSync(file, `#!/bin/sh\nexec ${process.env.CC || "clang"} -march=${level} "$@"\n`, {
-    mode: 0o755,
-  })
+  const flags = [...levelFlags(level), "-Wno-unused-command-line-argument"].join(" ")
+  fs.writeFileSync(file, `#!/bin/sh\nexec ${process.env.CC || "clang"} ${flags} "$@"\n`, { mode: 0o755 })
   return file
 }
 
 const results = []
 const row = (name, column, r) => {
   results.push({ name, column, ...r })
-  console.log(
-    `${`${name} ${column}`.padEnd(28)} min ${r.min.toFixed(1).padStart(9)} ms  median ${r.median.toFixed(1).padStart(9)} ms`
-  )
+  const ms = (x) => `${x.toFixed(1).padStart(9)} ms`
+  console.log(`${`${name} ${column}`.padEnd(42)} min ${ms(r.min)}  median ${ms(r.median)}  max ${ms(r.max)}`)
 }
 
 // ---- scan ----------------------------------------------------------------------------------
@@ -353,6 +407,10 @@ for (const name of ["nbody", "vec3", "spectral"].filter((n) => only.has(n))) {
   for (const level of levels) {
     const exe = path.join(outDir, `${name}-${level}`)
     link(exe, { ...process.env, CC: levelCC(level) })
+    const twin = columns.find(([, other]) => fs.readFileSync(other).equals(fs.readFileSync(exe)))
+    if (twin) {
+      console.log(`${name}: the ${level} binary is byte for byte the ${twin[0]} one`)
+    }
     columns.push([level, exe])
   }
   const timed = timeAlternating(name, ...columns.map(([, exe]) => timeProcess(exe, [])))
@@ -414,13 +472,13 @@ for (const name of ["nbody", "vec3", "spectral"]) {
   const at = levels.map((level) => results.find((r) => r.name === name && r.column === level))
   levels.forEach((level, k) => {
     if (b && at[k]) {
-      console.log(
-        `${name}: -march=${level} ${gains(b, at[k])} (${b.min.toFixed(1)} -> ${at[k].min.toFixed(1)} ms)`
-      )
+      console.log(`${name}: ${level} ${gains(b, at[k])} (${b.min.toFixed(1)} -> ${at[k].min.toFixed(1)} ms)`)
     }
   })
-  if (at.length === 2 && at[0] && at[1]) {
-    console.log(`${name}: -march=${levels[1]} against -march=${levels[0]} ${gains(at[0], at[1])}`)
+  for (const [k, later] of at.entries()) {
+    if (k > 0 && at[0] && later) {
+      console.log(`${name}: ${levels[k]} against ${levels[0]} ${gains(at[0], later)}`)
+    }
   }
   if (b && c) {
     console.log(`${name}: the baseline against its own copy ${gains(b, c)}`)
