@@ -70,6 +70,30 @@ const NONDETERMINISTIC = new Map([
       why: "bench/gfx-raytrace/main.ts prints the monotonicNanos() time the render took; formatting a different number costs a different count (44 apart over six A-vs-A runs)",
     },
   ],
+  // Every crypto kernel row ends in bench/crypto/lib/gen.ts `report`, which
+  // writes the loop's nanoseconds to stderr; crypto-jwt-verify does the same.
+  ...[
+    "crypto-aes128gcm-seal",
+    "crypto-chacha20poly1305-seal",
+    "crypto-sha256",
+    "crypto-sha512",
+    "crypto-sha3-256",
+    "crypto-hmac-sha256",
+    "crypto-hkdf-sha256",
+    "crypto-x25519",
+    "crypto-p256-verify",
+    "crypto-ed25519-sign",
+    "crypto-tls13",
+    "crypto-x509-parse",
+    "crypto-mlkem768-decaps",
+    "crypto-jwt-verify",
+  ].map((name) => [
+    name,
+    {
+      bands: { instructions: 120 },
+      why: "the program writes the monotonicNanos() time its loop took; formatting a different number costs a different count (crypto-sha256's two base runs at c5c6c6b8 were 14 apart, the others equal)",
+    },
+  ]),
 ])
 
 const usage = () => {

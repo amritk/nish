@@ -156,8 +156,11 @@ difference no source made.
 The base is measured twice. A row that moves between those two runs fails
 unless `NONDETERMINISTIC` names it with a band. Six A-vs-A runs of S0's head
 in this container moved only `Storage` (56 instructions apart) and
-`gfx-raytrace` (44), the two programs that print a time they measured; both
-are banded at 120 instructions and every other row is held exactly.
+`gfx-raytrace` (44), two programs that print a time they measured; a later
+pair of base runs at `c5c6c6b8` moved `crypto-sha256` by 14, which prints its
+loop's nanoseconds through `bench/crypto/lib/gen.ts`'s `report` as every
+crypto kernel row and `crypto-jwt-verify` do. Those sixteen rows are banded at
+120 instructions and every other row is held exactly.
 `--self-test` plants a rise in each metric and checks the verdicts;
 `tests/run.js`'s `wp95-gates` runs it.
 
