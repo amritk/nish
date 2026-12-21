@@ -3715,15 +3715,6 @@ function some<Node, (child) => ...>(xs: readonly Node[], pred: void): boolean ->
   local +0:9 n: i32 (const)
   local +1:12 i: i32 (let)
   callee +2:9 (child) => ... -> @constructsClass$arrow0
-function forEach<Node, (stmt) => ...>(xs: readonly Node[], f: void): void -> @nish.forEach$$Node$fn.29.lowerFieldInitializers$arrow0 [exported instance]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via lowerFieldInitializers$arrow0
-  calls: lowerFieldInitializers$arrow0
-  pointer xs: size=0 writesThrough=true captured=false
-  stackSites=0 stackLocals=0
-  local +0:9 n: i32 (const)
-  local +1:12 i: i32 (let)
-  callee +2:5 (stmt) => ... -> @lowerFieldInitializers$arrow0
 function filter<ProtoField, (f) => ...>(xs: readonly ProtoField[], pred: void): ProtoField[] -> @nish.filter$$ProtoField$fn.31.ProtoEmitter.emitMessage$arrow0 [exported instance]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: ProtoEmitter.emitMessage$arrow0 nish_array_grow
