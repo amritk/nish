@@ -19,8 +19,8 @@
 //   nullish            `a === null ? d : a`, `a !== null ? a : d`, the same with
 //                      `undefined`, and the guarded reads `a === null ? null : a.f`
 //                      and `a !== null ? a.f : null` (S2: `??` and `?.`); not a test
-//                      after `&&` or `||`, nor a read with an element link, which
-//                      Nish's `??` refuses
+//                      after `&&` or `||`, a read with an element link, nor
+//                      `a !== undefined ? a : null`, which Nish's `??` refuses
 //   index-loop         `for (let i = 0; i < xs.length; i++)` whose body uses `i` only
 //                      as `xs[i]` and never assigns `xs[i]` (S3: for-of)
 //   kind-consts        a `const` integer of a family docs/wp95-adoption.md lists
@@ -267,7 +267,10 @@ const nullishSites = (src) => {
       links = links.replace(/\([^()]*\)/g, "")
     }
     const read = onValue.startsWith(`${a}.`) && !links.includes("[")
-    if (onValue === a || ((onNull === "null" || onNull === nil) && read)) {
+    // `a !== undefined ? a : null` turns a `Map.get` miss into `null`: Nish's `??` keeps
+    // the operand's type, so `a ?? null` is refused and the ternary has no new spelling.
+    const toNull = nil === "undefined" && onNull === "null"
+    if ((onValue === a && !toNull) || ((onNull === "null" || onNull === nil) && read)) {
       found.push({ line: lineOf(src, m.index) })
     }
   }
@@ -551,6 +554,7 @@ const planted = [
   /* 33 */ "const n3 = (p || q) && x !== null ? x : d // a conjunct: not nullish",
   /* 34 */ "const n4 = p === null ? null : p.xs[0] // an element read: no `?.` spelling",
   /* 35 */ "const n5 = p === null ? null : p.at(xs[0]) // an element read in an argument",
+  /* 36 */ "const n6 = m !== undefined ? m : null // undefined to null: no `??` spelling",
 ].join("\n")
 const plantedWant = {
   nullish: [1, 2, 3, 35],

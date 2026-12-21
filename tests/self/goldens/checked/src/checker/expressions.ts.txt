@@ -4264,7 +4264,7 @@ function checkProvedNonNull(ctx: CheckContext, expr: Node, scope: Scope, want: i
   local +9:11 info: StructInfo | null (const)
   callee +9:18 CheckedProgram.structByType -> @CheckedProgram.structByType
   local +10:11 field: FieldInfo | null (const)
-  callee +10:60 StructInfo.field -> @StructInfo.field
+  callee +10:37 StructInfo.field -> @StructInfo.field
   callee +11:46 TypeTable.isNullable -> @TypeTable.isNullable
   callee +15:10 CheckContext.errorType -> @CheckContext.errorType
 function computeType(ctx: CheckContext, expr: Node, scope: Scope, want: i32): i32 -> @computeType
@@ -4701,7 +4701,7 @@ function callSiteTemplate(ctx: CheckContext, left: Node, scope: Scope): Template
   callee +0:12 CheckContext.template -> @CheckContext.template
   local +5:9 info: StructInfo | null (const)
   callee +5:16 pathStruct -> @pathStruct
-  callee +6:33 StructInfo.methodTemplate -> @StructInfo.methodTemplate
+  callee +6:10 StructInfo.methodTemplate -> @StructInfo.methodTemplate
 function pathStruct(ctx: CheckContext, path: Node, scope: Scope): StructInfo | null -> @pathStruct
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: Scope.lookup StructInfo.field TypeTable.isStruct nish_panic_index pathStruct structOf
@@ -4717,7 +4717,7 @@ function pathStruct(ctx: CheckContext, path: Node, scope: Scope): StructInfo | n
   local +13:11 holder: StructInfo | null (const)
   callee +13:20 pathStruct -> @pathStruct
   local +14:11 field: FieldInfo | null (const)
-  callee +14:62 StructInfo.field -> @StructInfo.field
+  callee +14:37 StructInfo.field -> @StructInfo.field
   callee +19:23 TypeTable.isStruct -> @TypeTable.isStruct
   callee +19:50 structOf -> @structOf
 function literalHint(other: i32, fallback: i32): i32 -> @literalHint
@@ -5188,7 +5188,7 @@ function narrowTag(ctx: CheckContext, cond: Node, scope: Scope, whenTrue: boolea
   local +0:9 leftTag: Local | null (const)
   callee +0:19 tagVariable -> @tagVariable
   local +1:9 local: Local | null (const)
-  callee +1:46 tagVariable -> @tagVariable
+  callee +1:28 tagVariable -> @tagVariable
   callee +3:5 narrowEnumTest -> @narrowEnumTest
   local +6:9 other: Node (const)
   local +7:9 members: i32[] (const)
@@ -5207,7 +5207,7 @@ function narrowEnumTest(ctx: CheckContext, cond: Node, scope: Scope, whenTrue: b
   local +0:9 leftVar: Local | null (const)
   callee +0:19 enumVariable -> @enumVariable
   local +1:9 local: Local | null (const)
-  callee +1:46 enumVariable -> @enumVariable
+  callee +1:28 enumVariable -> @enumVariable
   local +5:9 members: i32[] (const)
   callee +5:19 memberSetOf -> @memberSetOf
   local +6:9 keep: boolean (const)
