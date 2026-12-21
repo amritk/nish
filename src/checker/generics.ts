@@ -140,6 +140,7 @@ import {
   PAR_SPAWN,
   ROLE_FUNCTION,
   STRUCT_CLASS,
+  STRUCT_INTERFACE,
   StructInfo,
   StructInstantiation,
   StructTemplateInfo,
@@ -3617,9 +3618,32 @@ const checkConstraints = (
       )
       return false
     }
+    if (want >= 0 && isMethodBearingSelf(asker, home, arg, want)) {
+      const bound = home.table.typeName(want)
+      asker.error(
+        at,
+        `\`${bound}\` cannot be \`${typeParams[i]}\` in \`<${typeParams[i]} extends ${bound}>\`: \`${bound}\` declares methods, ` +
+          `and a call through \`${typeParams[i]}\` runs a class's method, so \`${typeParams[i]}\` is a class that declares \`implements ${bound}\``
+      )
+      return false
+    }
     i = i + 1
   }
   return true
+}
+
+/**
+ * WP60: an interface that declares methods is no type argument for its own
+ * constraint. A call through `T` is a direct call to the bound class's method,
+ * and a plain `Shape` names no class whose method that would be.
+ */
+const isMethodBearingSelf = (asker: CheckContext, home: CheckContext, arg: i32, constraint: i32): boolean => {
+  const want = home.program.struct(home.table.nameOf(constraint))
+  const got = asker.program.struct(asker.table.nameOf(arg))
+  if (want === null || got === null) {
+    return false
+  }
+  return want.kind === STRUCT_INTERFACE && want.signatures.length > 0 && got === want
 }
 
 /**
@@ -4305,7 +4329,13 @@ export const refuseParameterMember = (
   if (info === null) {
     return false
   }
-  if (method ? info.method(member.text) !== null : info.field(member.text) !== null) {
+  // WP60: an interface's method signature is a member too, and a call
+  // through it runs the bound class's method, whose signature `implements`
+  // already held to it (NL2778).
+  const found = method
+    ? info.method(member.text) !== null || info.signature(member.text) !== null
+    : info.field(member.text) !== null
+  if (found) {
     return false
   }
   const kind = info.kind === STRUCT_CLASS ? "class" : "interface"

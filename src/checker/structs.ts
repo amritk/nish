@@ -45,6 +45,7 @@ import {
 import { isExported, collectParams, fitArguments } from "./declarations"
 import { checkNumericLiteral, memberSlotMessage } from "./expressions"
 import {
+  FLAG_ACCESSOR,
   FLAG_DEFINITE,
   FLAG_FOREIGN,
   FLAG_OPTIONAL,
@@ -1243,6 +1244,56 @@ const collectMethod = (ctx: CheckContext, owner: StructInfo, decl: Node): void =
 }
 
 /**
+ * Whether an interface's method is the one form an interface declares (WP60):
+ * a plain signature, `m(params): R;`, with no accessor, `static`, `readonly`,
+ * `?` or type parameters. `public`, `private` and `protected` set no flag, so
+ * they are read and dropped here as on a field.
+ */
+export const plainSignature = (member: Node): boolean =>
+  (member.flags & (FLAG_ACCESSOR | FLAG_STATIC | FLAG_READONLY | FLAG_OPTIONAL)) === 0 &&
+  member.children.length <= 4
+
+/** NL2197's duplicate member, named where the second one is written. */
+const duplicateMember = (ctx: CheckContext, owner: StructInfo, decl: Node): void => {
+  ctx.error(
+    decl.children[0],
+    `Duplicate member \`${decl.children[0].text}\` in ${kindWord(owner)} \`${spelled(ctx, owner)}\``
+  )
+}
+
+/**
+ * WP60: one method signature of an interface, recorded in the interface's
+ * own list (`StructInfo.signatures`) and nowhere a method is emitted from.
+ * `hasMember` does not see that list, so a name a field or an earlier
+ * signature has is refused here, and `collectStructMembers` refuses a field
+ * an earlier signature names. The sweep has refused every form but a plain
+ * signature (NL2904) and a missing return type (NL2096), so what remains is
+ * only resolved.
+ */
+const collectSignature = (ctx: CheckContext, owner: StructInfo, decl: Node): void => {
+  const name = decl.children[0].text
+  if (owner.hasMember(name) || owner.signatureIndex.has(name)) {
+    duplicateMember(ctx, owner, decl)
+    return
+  }
+  const shown = spelled(ctx, owner)
+  const sig = new FunctionSig(`${owner.name}.${name}`, `${shown}.${name}`, decl)
+  sig.origin = ctx.source
+  sig.owner = owner
+  sig.role = ROLE_METHOD
+  collectParams(ctx, sig, decl.children[1], owner.type, false)
+  const returnAnnotation = decl.children[2]
+  if (returnAnnotation.kind === NodeKind.Empty) {
+    sig.returnType = T_ERROR
+  } else {
+    sig.returnType = resolveType(returnAnnotation, ctx)
+    sig.returnSpelling = annotationSpelling(ctx, true, returnAnnotation)
+  }
+  owner.signatureIndex.set(name, owner.signatures.length)
+  owner.signatures.push(sig)
+}
+
+/**
  * One method's signature, with `this` first: the declared method's, and since
  * WP18 G8 each instantiation of a generic one, which calls this with the
  * method's type parameters bound in `ctx.typeBindings` and its own symbol and
@@ -1791,7 +1842,14 @@ export const collectStructMembers = (ctx: CheckContext, info: StructInfo): void 
   } else {
     for (const member of decl.children[1].children) {
       if (member.kind === NodeKind.Field) {
-        collectField(ctx, info, member)
+        if (info.signatureIndex.has(member.children[0].text)) {
+          duplicateMember(ctx, info, member)
+        } else {
+          collectField(ctx, info, member)
+        }
+      } else if (member.kind === NodeKind.Method && member.children[0].kind === NodeKind.Ident && plainSignature(member)) {
+        // A refused form (NL2904) is reported where `refuseMembers` reads it.
+        collectSignature(ctx, info, member)
       }
     }
   }
@@ -1886,7 +1944,64 @@ export const checkImplements = (ctx: CheckContext, cls: StructInfo): void => {
       )
       return
     }
+    if (!implementsSignatures(ctx, cls, iface)) {
+      return
+    }
   }
+}
+
+/**
+ * WP60: each method signature `iface` declares names a method of `cls` with
+ * the same parameter and return types, because a call through `<T extends I>`
+ * runs the class's method as if it had the interface's signature. Reports the
+ * first one that does not, and answers whether all of them do.
+ */
+const implementsSignatures = (ctx: CheckContext, cls: StructInfo, iface: StructInfo): boolean => {
+  for (const want of iface.signatures) {
+    const method = want.decl.children[0].text
+    const got = cls.method(method)
+    if (got === null) {
+      ctx.error(
+        cls.decl.children[0],
+        `Class \`${spelled(ctx, cls)}\` does not implement \`${spelled(ctx, iface)}\`: it lacks method \`${method}${describeSignature(ctx, want)}\` (each method the interface declares must be one of the class's, taking and returning the same types)`
+      )
+      return false
+    }
+    if (!sameSignature(want, got)) {
+      ctx.error(
+        cls.decl.children[0],
+        `Class \`${spelled(ctx, cls)}\` does not implement \`${spelled(ctx, iface)}\`: method \`${method}\` is \`${describeSignature(ctx, got)}\` in \`${spelled(ctx, cls)}\` but \`${describeSignature(ctx, want)}\` in \`${spelled(ctx, iface)}\` (each method the interface declares must be one of the class's, taking and returning the same types)`
+      )
+      return false
+    }
+  }
+  return true
+}
+
+/** Whether two methods take the same parameter types after `this` and return the same type. */
+const sameSignature = (a: FunctionSig, b: FunctionSig): boolean => {
+  if (a.returnType !== b.returnType || a.paramTypes.length !== b.paramTypes.length) {
+    return false
+  }
+  let i = 1
+  while (i < a.paramTypes.length) {
+    if (a.paramTypes[i] !== b.paramTypes[i]) {
+      return false
+    }
+    i = i + 1
+  }
+  return true
+}
+
+/** A method's parameters after `this` and its return type, as `(r: f64): f64`. */
+const describeSignature = (ctx: CheckContext, sig: FunctionSig): string => {
+  const params: string[] = []
+  let i = 1
+  while (i < sig.paramTypes.length) {
+    params.push(`${sig.paramNames[i]}: ${ctx.table.typeName(sig.paramTypes[i])}`)
+    i = i + 1
+  }
+  return `(${params.join(", ")}): ${ctx.table.typeName(sig.returnType)}`
 }
 
 const describeField = (ctx: CheckContext, field: FieldInfo): string =>
