@@ -2,7 +2,7 @@
 // reaches. `pipeline` hands the host only numbers, so `Stage` is never handed
 // to or by a host and its field holds only tags this program wrote. NL2733
 // refuses the field only where a host-visible signature reaches the class
-// (`refuseHostReferences`, `src/fnrefs.ts`), in a plain wasm32 build and a
+// (`refuseHostReferences`, `src/features/fnrefs/fnrefs.ts`), in a plain wasm32 build and a
 // sidecar build alike.
 type Step = (x: f64) => f64
 

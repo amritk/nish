@@ -108,7 +108,7 @@ export const jsonLineSpans = (src: u8[]): i32[] => {
  * How many records one `parallelMap` element checks. The `for` in
  * `jsonLinesCheck` spells it as the literal `32`, because the grain the
  * compiler picks for the map is read off the body's syntax (`mapGrain` in
- * src/parallel.ts) and counts only a literal bound's trips.
+ * src/features/parallel/parallel.ts) and counts only a literal bound's trips.
  */
 const JSON_LINES_GROUP: i32 = 32
 

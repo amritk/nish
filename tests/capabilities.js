@@ -6,21 +6,21 @@
  *   node tests/capabilities.js --src <dir>     check a copy (the mutation checks in tests/run.js)
  *
  * Every builtin the checker accepts must have exactly one row in
- * `builtinCapability` (`src/capabilities.ts`), a capability or a deliberate
+ * `builtinCapability` (`src/capabilities/capabilities.ts`), a capability or a deliberate
  * none, and every row must name a builtin the checker accepts. The compiler
  * enforces the first half itself, but only for a builtin some program calls:
  * the walk that meets an unlabelled one stops with exit 70. This check is what
  * fails a new builtin the day it is added, before anything calls it.
  *
  * It reads the sources rather than a compiler, as `scripts/gen-diagnostic-codes.mjs`
- * reads `src/codes.ts`, because the question is about the tables themselves:
+ * reads `src/diagnostics/codes.ts`, because the question is about the tables themselves:
  * which names the checker's own lists spell. The names come from
  *
- *   - `isBuiltinFunction` and `conversionTarget` (`src/builtins.ts`), the plain callees;
+ *   - `isBuiltinFunction` and `conversionTarget` (`src/checker/builtins.ts`), the plain callees;
  *   - `SUPPORTED_BUILTINS`, the dotted callees the checker's refusal lists;
  *   - `checkNamespaceProperty`, the namespace properties (`Math.PI`, `process.argv`);
- *   - `isResultConstructor` (`src/result.ts`), `Ok` and `Err`;
- *   - `netSignature` and `isNetExport` (`src/nish-modules.ts`), every `nish:net` export;
+ *   - `isResultConstructor` (`src/checker/result.ts`), `Ok` and `Err`;
+ *   - `netSignature` and `isNetExport` (`src/checker/nish-modules.ts`), every `nish:net` export;
  *   - `isUnsafeExport`, every `nish:unsafe` export;
  *   - `nishModuleExports`, every `nish:` export, by the builtin it renames.
  *
@@ -52,10 +52,10 @@ const declaration = (text, name, file) => {
 /** Every `name === "x"` in a piece of source. */
 const comparedNames = (text) => [...text.matchAll(/\bname === "([\w.]+)"/g)].map((m) => m[1])
 
-const builtins = read("builtins.ts")
-const modules = read("nish-modules.ts")
-const results = read("result.ts")
-const table = read("capabilities.ts")
+const builtins = read("checker/builtins.ts")
+const modules = read("checker/nish-modules.ts")
+const results = read("checker/result.ts")
+const table = read("capabilities/capabilities.ts")
 
 // The plain callees: the conversions, everything else `isBuiltinFunction`
 // names, the path builtins it admits through `isPathBuiltin`, and the
@@ -156,7 +156,7 @@ const accepted = new Set([
 // Every `nish:` export renames a builtin: itself when it is a plain one, and
 // the `process.` one of its name otherwise (`exit`, `argv`, ...). The one
 // exception is `nish:async`: `spawn` and `awaitAll` are operators on a direct
-// async call, which `src/async-check.ts` holds, not builtins a value or the
+// async call, which `src/features/async/check.ts` holds, not builtins a value or the
 // capability walk could reach. What such a call does is its callee's, so they
 // carry no row. Its waits, `sleep`, `readable` and `writable`, park the task on
 // the executor: a timer, or the readiness of a descriptor some other builtin

@@ -400,7 +400,7 @@ const quicAckSpan = (smallest: i64, largest: i64): i64 => {
 /**
  * The next count up from the varint `n`, or -1 when `n` is below 0 or already
  * `QUIC_MAX_VARINT`. Counted down from `QUIC_MAX_VARINT`, so the sum is one
- * `src/bounds.ts` proves, never a wrap.
+ * `src/analysis/bounds.ts` proves, never a wrap.
  */
 const quicFrameNext = (n: i64): i64 => {
   if (n < 0) {

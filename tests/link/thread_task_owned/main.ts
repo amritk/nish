@@ -1,7 +1,7 @@
 // A task may build objects that own what their field initializers and a
 // helper allocated, and write through them: neither is memory another task
 // or the parent can see (`noteImplicitInit`, `returnsForeign`,
-// src/attributes.ts).
+// src/analysis/attributes.ts).
 import { scope } from "nish/threads";
 
 class Counter {

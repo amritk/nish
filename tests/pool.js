@@ -23,7 +23,7 @@ import os from "node:os"
 /**
  * The memory one job is allowed: a compile of one of the compiler's own
  * `src/` files, which takes the whole compiler's module graph, peaks at about
- * 2.2 GB (`src/emit-parallel.ts`, 0.67), and the arena gives none of it back
+ * 2.2 GB (`src/features/parallel/emit.ts`, 0.67), and the arena gives none of it back
  * before the process ends.
  */
 const JOB_BYTES = 3 * 1024 ** 3

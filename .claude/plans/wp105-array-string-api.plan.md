@@ -11,13 +11,13 @@ stages:
     issue: 3153
     todos:
       - id: s1-templates
-        content: Add reduce, reduceRight, findLast and findLastIndex templates, each with its Indexed variant, to std/array.ts and register them in src/std-modules.ts (isArrayMethod, arrayMethodTemplate) and ARRAY_METHODS in src/arrays.ts — see S1 Callbacks
+        content: Add reduce, reduceRight, findLast and findLastIndex templates, each with its Indexed variant, to std/array.ts and register them in src/checker/std-modules.ts (isArrayMethod, arrayMethodTemplate) and ARRAY_METHODS in src/checker/arrays.ts — see S1 Callbacks
         status: pending
       - id: s1-arity
-        content: Teach checkCallbackMethod in src/arrays.ts the two-argument fold (callback plus init) and the three-parameter Indexed fold callback, and check arrayMethodTemplateCount and arrayMethodOfLocal in src/std-modules.ts against every new template name — see S1 Callbacks
+        content: Teach checkCallbackMethod in src/checker/arrays.ts the two-argument fold (callback plus init) and the three-parameter Indexed fold callback, and check arrayMethodTemplateCount and arrayMethodOfLocal in src/checker/std-modules.ts against every new template name — see S1 Callbacks
         status: pending
       - id: s1-name-lists
-        content: Add the new names to every per-method list (mentionsArrayMethod in src/checker.ts, lendSafeMethod in src/module-storage.ts, src/fnref-places.ts, src/emit-ts-records.ts) with a case per list that fails when the name is missing — see Name lists
+        content: Add the new names to every per-method list (mentionsArrayMethod in src/checker/checker.ts, lendSafeMethod in src/features/module-storage/storage.ts, src/features/fnrefs/places.ts, src/emit-ts/records.ts) with a case per list that fails when the name is missing — see Name lists
         status: pending
       - id: s1-reduce-noinit
         content: Refuse reduce and reduceRight with no initial value under a new code, since Node throws on an empty array, with a tests/cases reject and a tests/link negative with expected.err — see S1 Callbacks
@@ -35,7 +35,7 @@ stages:
     issue: 3154
     todos:
       - id: s2-includes
-        content: Add includes on arrays with SameValueZero (oeq, or both operands NaN) beside emitArrayIndexOf in src/emit-arrays.ts, leaving indexOf's fcmp oeq alone, and includes on strings beside indexOf in src/members.ts and src/emit-strings.ts — see S2 Shape
+        content: Add includes on arrays with SameValueZero (oeq, or both operands NaN) beside emitArrayIndexOf in src/codegen/arrays.ts, leaving indexOf's fcmp oeq alone, and includes on strings beside indexOf in src/checker/members.ts and src/codegen/strings.ts — see S2 Shape
         status: pending
       - id: s2-concat
         content: Add concat taking arrays of the receiver's type and, only where the element type is not an array, single elements, refusing an element argument of an array-of-arrays (Node spreads it) under a new code — see S2 Shape
@@ -44,7 +44,7 @@ stages:
         content: Add flat at depth one on a T[][] and flatMap with a callback answering U[] as nish/array templates, refusing a depth argument other than the literal 1 — see S2 Shape
         status: pending
       - id: s2-docs
-        content: Update the same docs as S1 for the S2 methods, the name lists, the stale includes comment in src/checker.ts, and each new code's reference page — see Docs per stage
+        content: Update the same docs as S1 for the S2 methods, the name lists, the stale includes comment in src/checker/checker.ts, and each new code's reference page — see Docs per stage
         status: pending
   - id: s3-case
     title: WP105 S3 — Unicode toUpperCase and toLowerCase
@@ -56,7 +56,7 @@ stages:
         content: Write scripts/gen-case-tables.mjs on the model of scripts/gen-regex-unicode.mjs (sha256-pinned UCD files in build/ucd), reading UnicodeData.txt, SpecialCasing.txt and DerivedCoreProperties.txt at the Unicode version of CI's pinned Node — see S3 Case mapping
         status: pending
       - id: s3-dispatch
-        content: Add the string-method dispatch that calls a std function (STRING_METHODS in src/members.ts has none, and checkAsTemplateCall is array-only), with its emit and link wiring — see S3 Case mapping
+        content: Add the string-method dispatch that calls a std function (STRING_METHODS in src/checker/members.ts has none, and checkAsTemplateCall is array-only), with its emit and link wiring — see S3 Case mapping
         status: pending
       - id: s3-std
         content: Add toUpperCase and toLowerCase over UTF-8 in a new std module, with no locale argument (toLocaleUpperCase stays refused) — see S3 Case mapping
@@ -74,15 +74,15 @@ stages:
 
 ## Context
 
-- Array methods today: `push, pop, indexOf, join, set, fill, sort, map, filter, some, every, findIndex, forEach, slice` (`ARRAY_METHODS`, [`src/arrays.ts`](../../src/arrays.ts)). String methods: `charCodeAt, substring, slice, indexOf, startsWith, endsWith` (`STRING_METHODS`, [`src/members.ts`](../../src/members.ts)).
-- Anything else is "Unknown method", documented as "There are no other array or string methods (`shift`, `find`, `reduce`, `toUpperCase`, …)" in [`docs/LANGUAGE.md`](../../docs/LANGUAGE.md) near line 14789. `find` has its own refusal, NL2697 ([`src/arrays.ts`](../../src/arrays.ts) near line 701).
-- The callback methods are templates in `nish/array` ([`std/array.ts`](../../std/array.ts), registered in [`src/std-modules.ts`](../../src/std-modules.ts)). Each arrow is lifted per call site (`liftArrowArgument`, [`src/generics.ts`](../../src/generics.ts)), so every call is direct.
+- Array methods today: `push, pop, indexOf, join, set, fill, sort, map, filter, some, every, findIndex, forEach, slice` (`ARRAY_METHODS`, [`src/checker/arrays.ts`](../../src/checker/arrays.ts)). String methods: `charCodeAt, substring, slice, indexOf, startsWith, endsWith` (`STRING_METHODS`, [`src/checker/members.ts`](../../src/checker/members.ts)).
+- Anything else is "Unknown method", documented as "There are no other array or string methods (`shift`, `find`, `reduce`, `toUpperCase`, …)" in [`docs/LANGUAGE.md`](../../docs/LANGUAGE.md) near line 14789. `find` has its own refusal, NL2697 ([`src/checker/arrays.ts`](../../src/checker/arrays.ts) near line 701).
+- The callback methods are templates in `nish/array` ([`std/array.ts`](../../std/array.ts), registered in [`src/checker/std-modules.ts`](../../src/checker/std-modules.ts)). Each arrow is lifted per call site (`liftArrowArgument`, [`src/checker/generics.ts`](../../src/checker/generics.ts)), so every call is direct.
 - `std/text.ts` has only ASCII `asciiUpper` and `asciiLower`. Its doc comment says JavaScript's table "is more than this runtime has room for". Strings are UTF-8.
 
 ## Approach
 
 - **Exact or refused.** Each method gives Node's answer for every input it accepts. Where the answer depends on something Nish cannot see statically, or where Node would throw, the form is refused with a code that names the rewrite. No accepted form adds a panic site.
-- **Templates where they fit.** The fold and building methods are Nish code in `std/array.ts`, so they reuse the lifting, inlining and bounds proofs that `map` and `filter` already get. `includes` needs emit work, because its float compare differs from `indexOf`'s. `find` cannot be a template, because a maybe never crosses a call ([`src/members.ts`](../../src/members.ts), `checkMapGet`).
+- **Templates where they fit.** The fold and building methods are Nish code in `std/array.ts`, so they reuse the lifting, inlining and bounds proofs that `map` and `filter` already get. `includes` needs emit work, because its float compare differs from `indexOf`'s. `find` cannot be a template, because a maybe never crosses a call ([`src/checker/members.ts`](../../src/checker/members.ts), `checkMapGet`).
 - **Nothing moves for a compiling program.** The methods are new names. A program that never calls them links none of their code, which nish-cmp and `bench/instructions.json` confirm. A corpus program that was refused and now compiles gets a `file: "exit"` `DECLARED` entry in [`tests/nish-cmp.js`](../../tests/nish-cmp.js), and `docs/wp*.md`, `docs/MASTER_PLAN.md` and `tests/**` comments are grepped for the old "no reduce" or "no find" wording.
 - **Order with WP106.** WP106 (let capture) points at `reduce` as the rewrite for a captured sum, so this plan's S1 lands first.
 
@@ -94,18 +94,18 @@ stages:
 | `reduce(f)` with no init | refused, new code | Node throws a TypeError on `[]`. The message says to pass the initial value. |
 | `findLastIndex(f)` | the index or -1 | mirrors `findIndex` |
 
-`checkCallbackMethod` ([`src/arrays.ts`](../../src/arrays.ts) near line 591) takes exactly one argument, refuses a callback of more than two parameters, and picks the Indexed template by `arity === 2`. The fold takes two arguments, and its callback takes `(acc, x)` or `(acc, x, i)`, so the arity check and the pick rule both change for `reduce` and `reduceRight` only. `arrayMethodTemplateCount` returns a fixed 2, and `arrayMethodOfLocal` strips `Indexed` to get the method name. Each new template name is checked against both.
+`checkCallbackMethod` ([`src/checker/arrays.ts`](../../src/checker/arrays.ts) near line 591) takes exactly one argument, refuses a callback of more than two parameters, and picks the Indexed template by `arity === 2`. The fold takes two arguments, and its callback takes `(acc, x)` or `(acc, x, i)`, so the arity check and the pick rule both change for `reduce` and `reduceRight` only. `arrayMethodTemplateCount` returns a fixed 2, and `arrayMethodOfLocal` strips `Indexed` to get the method name. Each new template name is checked against both.
 
 ## S1 find
 
-`find(f)` and `findLast(f)` answer `T | undefined`. NL2697 refuses them today, because Nish has no `undefined`, so a test of the answer would pass `tsc` and mean something else under Node. WP32 has since given `Map.get` a maybe that holds only where it is bound to a `const`, defaulted with `??` or tested against `undefined` ([`src/types.ts`](../../src/types.ts) near line 163, LANGUAGE.md near line 762). `find` gets the same rule by the same path:
+`find(f)` and `findLast(f)` answer `T | undefined`. NL2697 refuses them today, because Nish has no `undefined`, so a test of the answer would pass `tsc` and mean something else under Node. WP32 has since given `Map.get` a maybe that holds only where it is bound to a `const`, defaulted with `??` or tested against `undefined` ([`src/checker/types.ts`](../../src/checker/types.ts) near line 163, LANGUAGE.md near line 762). `find` gets the same rule by the same path:
 
 - A checker entry like `checkMapGet` that records a call of a `findIndex`-shaped template and returns `ctx.table.maybeOf(T)`.
-- `resolveMaybeAnnotation` ([`src/expressions.ts`](../../src/expressions.ts) near line 3949) admits `T | undefined` on a `const` bound to `find` or `findLast`.
-- The emitter reads the element only on the found branch, as `src/emit-map.ts` does for `valueAt`.
+- `resolveMaybeAnnotation` ([`src/checker/expressions.ts`](../../src/checker/expressions.ts) near line 3949) admits `T | undefined` on a `const` bound to `find` or `findLast`.
+- The emitter reads the element only on the found branch, as `src/features/collections/emit.ts` does for `valueAt`.
 - Every use a maybe refuses today (`r !== null`, passing it to a call, storing it) is refused for `find` too, each with a case.
 
-Retiring NL2697 removes its text in [`src/codes.ts`](../../src/codes.ts), its row in `docs/reference/diagnostics/`, [`tests/cases/reject_arr_find.ts`](../../tests/cases/reject_arr_find.ts) and `.err` (replaced by rejects of the maybe misuses), and the "There is no find" paragraphs in `docs/LANGUAGE.md` (near lines 14321 and 14581), `docs/guide/language/arrays-and-strings.md` (near line 142) and `docs/AI.md` (near line 200).
+Retiring NL2697 removes its text in [`src/diagnostics/codes.ts`](../../src/diagnostics/codes.ts), its row in `docs/reference/diagnostics/`, [`tests/cases/reject_arr_find.ts`](../../tests/cases/reject_arr_find.ts) and `.err` (replaced by rejects of the maybe misuses), and the "There is no find" paragraphs in `docs/LANGUAGE.md` (near lines 14321 and 14581), `docs/guide/language/arrays-and-strings.md` (near line 142) and `docs/AI.md` (near line 200).
 
 ### Decision needed
 
@@ -122,12 +122,12 @@ Per-method name lists that a new method would silently miss:
 
 | List | File | Effect of a missing name |
 | --- | --- | --- |
-| `mentionsArrayMethod` | [`src/checker.ts`](../../src/checker.ts) near line 4469 | a text scan that skips `importArrayMethods`, so a program whose only callback method is `reduce` fails |
-| `lendSafeMethod` | [`src/module-storage.ts`](../../src/module-storage.ts) near line 832 | it lists `find` and `includes` already; the others are not lend-safe |
-| fn-ref places | [`src/fnref-places.ts`](../../src/fnref-places.ts) near lines 393-425 | names `find`, `findLast` and `includes`; the others' function-reference arguments are unplaced |
-| emit-ts | [`src/emit-ts-records.ts`](../../src/emit-ts-records.ts) near line 320 | handles `slice`, `map` and `filter`; per CLAUDE.md an untyped walk calls `walk.missType()` for anything it does not know |
+| `mentionsArrayMethod` | [`src/checker/checker.ts`](../../src/checker/checker.ts) near line 4469 | a text scan that skips `importArrayMethods`, so a program whose only callback method is `reduce` fails |
+| `lendSafeMethod` | [`src/features/module-storage/storage.ts`](../../src/features/module-storage/storage.ts) near line 832 | it lists `find` and `includes` already; the others are not lend-safe |
+| fn-ref places | [`src/features/fnrefs/places.ts`](../../src/features/fnrefs/places.ts) near lines 393-425 | names `find`, `findLast` and `includes`; the others' function-reference arguments are unplaced |
+| emit-ts | [`src/emit-ts/records.ts`](../../src/emit-ts/records.ts) near line 320 | handles `slice`, `map` and `filter`; per CLAUDE.md an untyped walk calls `walk.missType()` for anything it does not know |
 
-Each list gets a case that fails when the new name is removed from it. Also stale after S2: the comment near [`src/checker.ts`](../../src/checker.ts) line 3143 that says the language refuses an array's `includes`. Missed but not unsafe: [`src/bounds.ts`](../../src/bounds.ts) near line 3527 proves NUL-freedom from `s.indexOf("\0")`; string `includes("\0")` gets the same fact or the PR says why not.
+Each list gets a case that fails when the new name is removed from it. Also stale after S2: the comment near [`src/checker/checker.ts`](../../src/checker/checker.ts) line 3143 that says the language refuses an array's `includes`. Missed but not unsafe: [`src/analysis/bounds.ts`](../../src/analysis/bounds.ts) near line 3527 proves NUL-freedom from `s.indexOf("\0")`; string `includes("\0")` gets the same fact or the PR says why not.
 
 ## S2 Shape
 

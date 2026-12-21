@@ -1,4 +1,4 @@
-// The rotated accumulator loop at its edges (src/emit-accumulate.ts):
+// The rotated accumulator loop at its edges (src/features/accumulate/emit.ts):
 // entry runs a copy of the n < 2 test and leaves for the base with the
 // incoming values, and the latch runs the original. Each print is one exit:
 // a negative and the bases 0 and 1 leave from entry's guard, n = 2 from the

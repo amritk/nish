@@ -104,12 +104,31 @@ const checkerArgs = (file) => {
  * directory wide. It is deliberately *one* level: a corpus program is a file
  * a reader can point at, and `docs/cookbook/node_modules/` is a package
  * fixture rather than a program.
+ *
+ * `src/` is the exception: the compiler is grouped into domain folders
+ * (`src/checker/`, `src/codegen/`, `src/features/region/`), and every module
+ * in them is a corpus entry of its own, so it is walked to any depth.
  */
+/** The corpus directories walked to any depth, every `.ts` under them an entry. */
+const RECURSIVE_DIRS = new Set(["src"])
+
+/** Every `.ts` file under `dir`, at any depth, sorted by its path below `dir`. */
+const walkModules = (dir) =>
+  fs
+    .readdirSync(dir, { recursive: true })
+    .filter((name) => name.endsWith(".ts"))
+    .sort()
+    .map((name) => path.join(dir, name))
+
 const programs = () => {
   const files = []
   for (const dir of CORPUS_DIRS) {
     const full = path.join(root, dir)
     if (!fs.existsSync(full)) {
+      continue
+    }
+    if (RECURSIVE_DIRS.has(dir)) {
+      files.push(...walkModules(full))
       continue
     }
     for (const name of fs.readdirSync(full).sort()) {

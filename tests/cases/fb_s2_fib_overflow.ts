@@ -1,7 +1,7 @@
 // fib's sum with its leaves scaled by `k`: fib(n, k) is k times the n-th
 // Fibonacci number, and its overflow check must panic where the recursion
 // would, though the loop adds in another order and carries headroom, not the
-// sum (src/emit-accumulate.ts). With no argument every sum stays in range,
+// sum (src/features/accumulate/emit.ts). With no argument every sum stays in range,
 // one of them exactly MAX and one exactly MIN, and the answers print
 // (fb_s2_fib_overflow.out). With a case number the case runs first and must
 // panic with "attempt to add with overflow", exit 1 and print nothing;

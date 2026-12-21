@@ -492,7 +492,7 @@ building it:
   of a `CPtr` parameter on a function the program defines
   (`reject_ffi_pointer_param`) waits until the module's bodies are checked
   and is dropped for a top-level function some call passes as a callback
-  (`reportCPtrParams` in `src/declarations.ts`; `readBox` in
+  (`reportCPtrParams` in `src/checker/declarations.ts`; `readBox` in
   `tests/cases/c_callback`, and `tests/link/c_callback_sqlite`, which runs
   `sqlite3_exec` with a Nish row callback reading both arrays with
   `readStruct` and `readCString`). An exported function keeps the refusal,

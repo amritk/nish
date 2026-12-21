@@ -1,6 +1,6 @@
 // `copyBytes` kept in a variable (std/bytes.ts). `viaRef` calls it through
 // `f`, a call the `$ref` dispatcher makes and that names no function, with a
-// count nothing tests. `holdCallerContracts` in `src/panics.ts` keeps such a
+// count nothing tests. `holdCallerContracts` in `src/analysis/panics.ts` keeps such a
 // contract all or nothing (`refTag`): the dispatcher reaches the callee's
 // `panic`, and so does `copy3`'s direct call, though `copy3` proves its range
 // as `std_bytes_copy_held_mixed` does. Without that exclusion the direct call

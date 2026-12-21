@@ -16,9 +16,9 @@ The living reference for every builtin is [LANGUAGE.md](LANGUAGE.md) ("Math",
 decisions behind them and the runtime size budget, which `tests/run.js`
 enforces.
 
-Each builtin is declared once in `src/builtins.ts` and `src/runtime.ts`, with
+Each builtin is declared once in `src/checker/builtins.ts` and `src/codegen/runtime.ts`, with
 its signature, its lowering, the attributes on its callee, and the
-`MemoryEffect` it contributes to the purity fixpoint in `src/attributes.ts`.
+`MemoryEffect` it contributes to the purity fixpoint in `src/analysis/attributes.ts`.
 Identifier builtins (`toI32`, `readFileSync`) are consulted only when no user
 function of that name is in scope, so a user's function shadows the builtin. A
 module declares only the runtime symbols and intrinsics it uses.
@@ -189,7 +189,7 @@ file's cost is paid only by programs that use it: `examples/hello.ts` at the
 | `runtime-region.c -DNISH_ARENA_RANGE=1` | a region's chunks under the compact-class runtime, with the 8-byte realign of the caller's offset before adopt carves its chunk (RT-55); under the default region ceiling | 1,792 (`RUNTIME_REGION_TEXT_BUDGET`) | 1,710 (2026-12-19) |
 | `runtime-region.c -DNISH_ARENA_RANGE=1 -DNISH_THREADS=1` | the same, threaded; under the default threaded region ceiling | 2,048 (`RUNTIME_REGION_THREADS_TEXT_BUDGET`) | 1,974 (2026-12-19) |
 | `runtime/runtime-text.c` | strings and number formatting (`nish_str_*`, `nish_f64_format`, Zmij), freestanding for wasm32 ([wp50](wp50-wasm-host.md) stage 4) | 1,787 (`RUNTIME_TEXT_UNIT_BUDGET`) | 1,787 (2026-11-08) |
-| `runtime/runtime-os.c` | syscall wrappers: files (and `renameSync`, `unlinkSync`, `writeFileSync`'s byte and mode forms, `writeBytes`, `createFileSync`, and `fileOpen`, `fileReadAt`, `fileSize`, `fileClose`), directories (and `mkdirSyncMode`), subprocesses (`spawnSync`, `spawnPiped`, `spawnPipedWithin`, and `spawn`, `kill`, `waitPid`), scheduling (`setNice`, `setIdlePriority`, `setCpuAffinity`), `getenv`, the two clocks, `realpath`, platform, the CPU count and physical memory | 6,144 (`RUNTIME_OS_TEXT_BUDGET`) | 5,972 (2026-12-11) |
+| `runtime/runtime-os.c` | syscall wrappers: files (and `renameSync`, `unlinkSync`, `writeFileSync`'s byte and mode forms, `writeBytes`, `createFileSync`, and `fileOpen`, `fileReadAt`, `fileSize`, `fileClose`), directories (and `mkdirSyncMode`), subprocesses (`spawnSync`, `spawnPiped`, `spawnPipedWithin`, and `spawn`, `kill`, `waitPid`), scheduling (`setNice`, `setIdlePriority`, `setCpuAffinity`), `getenv`, the two clocks, `realpath`, platform, the CPU count and physical memory | 6,144 (`RUNTIME_OS_TEXT_BUDGET`) | 6,112 (2026-12-20) |
 | `runtime/runtime-parallel.c` | the sequential fallback (and WASI) | 768 (`RUNTIME_PARALLEL_TEXT_BUDGET`) | 610 (2026-10-16) |
 | `runtime-parallel.c -DNISH_THREADS=1` | the partitioner, a scope's tasks, a lock's contended path, channels and the worker pool | 3,148 (`RUNTIME_PARALLEL_THREADS_TEXT_BUDGET`) | 3,147 (2026-12-19) |
 | `runtime/runtime-host.c` | wall clock, entropy (`crypto.getRandomValues`, which answers 0 or an errno for its `Result`), mtime, signals, RT-9 ownership | 1,024 (`RUNTIME_HOST_TEXT_BUDGET`) | 866 (2026-12-07) |
@@ -208,7 +208,7 @@ file's cost is paid only by programs that use it: `examples/hello.ts` at the
 | `runtime-parallel.c`, wasm32, the same flags | the spinlocked queue, a worker's `wait32` sleep, `nish_worker_run` with its stack canary, `nish_worker_pieces` (in this build only), the partitioner and a scope's tasks on the page's Web Workers; no lock wait and no channel ([wp89](wp89-gfx.md) §21, "Left out") | 1,828 (`WASM_THREADS_CODE_BUDGETS`) | 1,828 (2026-12-19) |
 | `runtime-cross.c`, wasm32, the same flags | the threaded copies at a join, for wasm32 | 1,936 (`WASM_THREADS_CODE_BUDGETS`) | 1,936 (2026-12-05) |
 | `runtime/runtime-term.c` | `nish:term`: stdin's non-blocking read and wait, `isatty`, the window size, raw mode and its restore, and the restore bytes | 2,048 (`RUNTIME_TERM_TEXT_BUDGET`) | 1,825 (2026-10-24) |
-| `runtime/runtime-sandbox.c` | `--sandbox`: the capability drop, the Landlock ruleset and the seccomp filter `nish_sandbox` applies from `.preinit_array`, and `nish_sandbox_check`, with the `fs.read=<dir>` / `fs.write=<dir>` scope rules ([wp37](wp37-os-sandbox.md) stages 1 and 2, [security/sandbox.md](security/sandbox.md)), the spawn-target check that keeps a granted program's interpreter out of reach, and the one exec a spawn under an exec allowlist is held to (SBX-1), which a program granted `process.spawn=exec:<program>` is spared | 4,864 (`RUNTIME_SANDBOX_TEXT_BUDGET`) | 4,789 (2026-11-16) |
+| `runtime/runtime-sandbox.c` | `--sandbox`: the capability drop, the Landlock ruleset and the seccomp filter `nish_sandbox` applies from `.preinit_array`, and `nish_sandbox_check`, with the `fs.read=<dir>` / `fs.write=<dir>` scope rules ([wp37](wp37-os-sandbox.md) stages 1 and 2, [security/sandbox.md](security/sandbox.md)), the spawn-target check that keeps a granted program's interpreter out of reach, and the one exec a spawn under an exec allowlist is held to (SBX-1), which a program granted `process.spawn=exec:<program>` is spared | 5,376 (`RUNTIME_SANDBOX_TEXT_BUDGET`) | 5,201 (2026-12-20) |
 | `runtime/runtime-shm.c` | `nish/sync/shm` and `nish/sync/ring`: the region handle table, a named region's create, open, unlink and close, the 32- and 64-bit slot atomics with their bounds, alignment and ordering checks, the byte copies and the futex wait and wake ([wp47](wp47-shared-memory.md), [security/shm.md](security/shm.md)) | 2,816 (`RUNTIME_SHM_TEXT_BUDGET`) | 2,539, 2,576 threaded (2026-10-30) |
 | `runtime/runtime-async.c` | the executor of [wp49](wp49-async-server.md): the task slabs, the epoll (kqueue) set, the timer heap, a spawned `string`'s copy, and part 7's cancellation: the cancel flag, a task's pending waits, the bounded waits' and `cancelAfter`'s timers, stage 6's recycling of a finished task's region, and stage 6's start in place (`nish_async_start` and `nish_async_settle`: a spawned task runs inline and is linked only at its first suspend) | 4,608 (`RUNTIME_ASYNC_TEXT_BUDGET`) | 4,372 (2026-12-16) |
 
@@ -351,6 +351,7 @@ linked by a program that never spawns.
 | 2026-12-18 | a small ring write's send record bump-allocated in its ring's current 64 KiB arena page, the page recycled when its last record is released, with at most 8 retired or spare pages per ring ([wp63-iouring-net.md](wp63-iouring-net.md), [security/net-uring.md](security/net-uring.md), NURING-70): `runtime-uring.c` 12,898 → 14,423, `runtime-net.c` 17,505 unchanged (clang 18.1.3, as CI's). Under `-ffunction-sections`, `nish_uring_send` 547 → 915 with the pool chain out of line as `ur_chain` 400; `ur_arena_take` 293, `ur_evacuate` 217 and `ur_arena_release` 109, new; `ur_free_ring` 253 → 324; `ur_service` +31, `ur_unlink_all` +18, `ur_enqueue` +10, `ur_record` +5. Raised to the next 256-byte boundary | uring 14,592 |
 | 2026-12-18 | the ring layer asks the cache for each connection's state ahead of reading it: `ur_reap` 8 completions ahead, `nr_pump` 8 events ahead, `ur_send_marked` 16 and 8 marked slots ahead, the send pool's next head, and a drained read's slot entry ([wp63-iouring-net.md](wp63-iouring-net.md#57-the-per-completion-and-send-paths-3189) row H, [BENCHMARKS.md](BENCHMARKS.md#prefetch-all-on-a-1-vcpu-xeon-platinum-8260-at-300000-virtual-users)): `runtime-uring.c` 14,349 → 14,586, `runtime-net.c` 17,505 → 17,704 (clang 18.1.3, as CI's). Under `-ffunction-sections`, `ur_send_marked` 90 → 188; `ur_service` 2,217 → 2,258 with `ur_reap` inlined; `ur_prefetch` 49, `nish_uring_prefetch` 46 and `nr_prefetch` 45, new; `ur_record` 89 → 92; `nr_pump` 1,728 → 1,870; `nish_net_read` 474 → 486. The net unit passes its ceiling, so it is raised to the next 256-byte boundary; the uring unit stays inside 14,592, with 6 bytes left | net 17,920 |
 | 2026-12-19 | ASYNC-16, an `awaitAll` member's region made only once it first waits (WP49 S7, [security/async.md](security/async.md)): `runtime-region.c` 1,486 → 1,695, threads 1,733 → 1,959, and under `-DNISH_ARENA_RANGE=1` 1,501 → 1,710 and 1,748 → 1,974, all of it `nish_region_lane`, which finds the chunk the member started in and carves what it bumped there into the new region. Both region units pass their ceilings, so they are raised to the next 256-byte boundary | region 1,792, region threads 2,048 |
+| 2026-12-20 | RT-64 ([security/runtime.md](security/runtime.md)), a cgroup path that leaves `/sys/fs/cgroup` refused: `runtime-os.c` 5,972 → 6,112, all of it `nish_cpu_online` (509 → 649 under `-ffunction-sections`), into which `nish_cgroup_cpus` inlines: the `.`, `..` and leading-`/` scan, the `O_PATH` descriptor of `/sys/fs/cgroup` and the walk up relative to it. `runtime-sandbox.c` 5,195 → 5,201 for the PATH search's open spelled `openat(AT_FDCWD, …)` (clang 18.1.3, linux-x64) | none moved |
 
 **What the split costs a program.** `nish_readdir` now calls the arena across a
 translation-unit boundary. With `-flto`, which both the `speed` and `size`
@@ -409,7 +410,7 @@ with and without the unit, to the same bytes.
 
 `scripts/build.sh` pairs it with `runtime.c`, as it does the other six. Its
 `--runtime-from` link needs an object for every unit it pairs, and `nish run`'s
-runtime cache holds only the units `src/run-cache.ts` lists, so the pairing and
+runtime cache holds only the units `src/driver/run-cache.ts` lists, so the pairing and
 that list changed in one commit, the one in which the compiler first called the
 unit (WP38 S5's lowering). A program that never reaches a seam of
 `std/crypto/aes.ts` keeps none of it, by section GC.
@@ -469,7 +470,7 @@ them, because a task's arena is rewound once it returns whether it ran on a
 thread of its own or on the calling thread at the join. `runtime.c` does not
 include `nish.h`, so the arena chunk's layout, which both files walk, is pinned
 by the same `_Static_assert`s in each. `scripts/build.sh` pairs the unit and
-`src/run-cache.ts` lists it in one commit, as the AES unit's were. A program
+`src/driver/run-cache.ts` lists it in one commit, as the AES unit's were. A program
 that answers, sends or guards no string keeps none of it, by section GC.
 
 ### The byte-class unit
@@ -498,7 +499,7 @@ wasm32, which has no libc to read `NISH_SIMD` with, where the kernels call the
 base path directly. `scripts/build.sh --profile wasm` adds the file to a
 freestanding link whose IR calls a kernel, as it adds `runtime-aes.c`, so a
 module compiled for the host links there too. `scripts/build.sh` pairs it,
-`src/run-cache.ts` lists it and the compiler first calls it in one commit. A
+`src/driver/run-cache.ts` lists it and the compiler first calls it in one commit. A
 program that never reaches a run keeps none of it, by section GC.
 
 ### The checksum unit

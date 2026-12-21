@@ -178,7 +178,7 @@ Every field Nish reads in `package.json`, and the capability lockfile it writes.
 | Module | |
 | --- | --- |
 | [`nish/gfx`](gfx.md) | The game loop: a game is three hooks and its settings, and `runApp` runs them in a window until it closes. |
-| [`nish/gfx.wasm32`](gfx.wasm32.md) | `nish/gfx` in the browser: what a wasm32 build compiles in place of `std/gfx.ts` (the two export the same names and signatures, `src/module-twins.ts`). |
+| [`nish/gfx.wasm32`](gfx.wasm32.md) | `nish/gfx` in the browser: what a wasm32 build compiles in place of `std/gfx.ts` (the two export the same names and signatures, `src/features/module-storage/twins.ts`). |
 | [`nish/gfx/actions`](gfx/actions.md) | Named actions a `nish/gfx` game reads instead of keys: "jump" rather than space, the south button and a click, and "move" rather than the arrows, the left stick and a touch stick. |
 | [`nish/gfx/audio`](gfx/audio.md) | The sounds a `nish/gfx` game plays: made once with `nish/synth` (or any samples from -1 to 1), added with `gfxAddSound`, and played by id with `gfxPlaySound` on one of `GFX_VOICES` voices, each with its own volume and pan. |
 | [`nish/gfx/clock`](gfx/clock.md) | The frame clock `nish/gfx`'s `runApp` and `nish/page/gfx` both drive, written once so the two loops cannot disagree. |

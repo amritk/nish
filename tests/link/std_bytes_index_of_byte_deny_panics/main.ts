@@ -1,5 +1,5 @@
 // `indexOfByte` keeps no unproven panic site: each lane-wise load in
-// `std/bytes.ts` sits behind a length test `src/bounds.ts` proves, and every
+// `std/bytes.ts` sits behind a length test `src/analysis/bounds.ts` proves, and every
 // index and sum in it is bounded, so this caller builds with `--deny-panics`
 // (`args`) and needs no opt-out. It searches a line of NDJSON for its newline
 // and its commas, through both the lane loop and the scalar tail.

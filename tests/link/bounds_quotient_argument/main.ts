@@ -1,4 +1,4 @@
-// `arithmeticSiteFacts` (`src/bounds.ts`): an `i32` argument written as
+// `arithmeticSiteFacts` (`src/analysis/bounds.ts`): an `i32` argument written as
 // `toI32(a / 2)`, a conversion of a quotient that is already an `i32`, hands
 // its parameter the quotient's range, as the bare `a / 2` would. `a` is in
 // `[0, 1000]` at the only call, so `bump`'s `p` is at most 500 and `p + 1`
