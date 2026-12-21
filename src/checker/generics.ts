@@ -3619,17 +3619,28 @@ const checkConstraints = (
       return false
     }
     if (want >= 0 && isMethodBearingSelf(asker, home, arg, want)) {
-      const bound = home.table.typeName(want)
-      asker.error(
-        at,
-        `\`${bound}\` cannot be \`${typeParams[i]}\` in \`<${typeParams[i]} extends ${bound}>\`: \`${bound}\` declares methods, ` +
-          `and a call through \`${typeParams[i]}\` runs a class's method, so \`${typeParams[i]}\` is a class that declares \`implements ${bound}\``
-      )
+      reportMethodBearingSelf(asker, home, i < typeParams.length ? typeParams[i] : "T", want, at)
       return false
     }
     i = i + 1
   }
   return true
+}
+
+/** NL2906, out of `checkConstraints`'s loop: it is reported once, and returns. */
+const reportMethodBearingSelf = (
+  asker: CheckContext,
+  home: CheckContext,
+  param: string,
+  want: i32,
+  at: Node
+): void => {
+  const bound = home.table.typeName(want)
+  asker.error(
+    at,
+    `\`${bound}\` cannot be \`${param}\` in \`<${param} extends ${bound}>\`: \`${bound}\` declares methods, ` +
+      `and a call through \`${param}\` runs a class's method, so \`${param}\` is a class that declares \`implements ${bound}\``
+  )
 }
 
 /**
