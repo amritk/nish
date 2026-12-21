@@ -655,6 +655,34 @@ Three jobs took longer than 15 minutes unsplit, so each is split:
   sets the critical path: the nine shards' mean is over 14 minutes in every
   run.
 
+  `tests/shard-costs.json` was refitted from those five runs' logs, each piece
+  the median of the runs. The suite had grown from 5,783 s of priced work to
+  7,006 s: link programs 2,019 to 2,369 s, dealt sections 3,369 to 4,134 s,
+  and `shardOne`, what shard 1 runs before any of its share, 395 to 503 s. The
+  sections that moved most are `sqliteLink` (388 to 587 s), `cryptoBench` (101
+  to 249 s), `bench` (91 to 237 s) and `emitTs` (153 to 242 s). `shardOne`
+  excludes the workflow steps only shard 1 runs after the suite, and those the
+  workflow could give to another shard, the CRC-32 and Adler-32 bench checks,
+  take 3 to 5 s together, so they stay where they are.
+
+  A refit evens the shards and shortens none of the work: 7,006 s nine ways is
+  778 s a shard before setup, 13 minutes, so nine shards cannot reach 11. Nor
+  can shards alone go far below it, because `sqliteLink` is one pinned piece
+  of 587 s.
+
+  `nish-cmp` ran two programs at a time, the harness's default of one per two
+  cores, and now runs four (`--jobs 4`). On a sample of 66 of the corpus's
+  3,955 programs in a 4-core, 15 GB container (Intel Xeon at 2.30 GHz, both
+  sides the compiler at `67fab246`, five interleaved rounds):
+
+  | `--jobs` | Median | Spread | Peak memory of all compiles |
+  | --- | --- | --- | --- |
+  | 2 | 15.7 s | 15.6 to 15.9 s | 3.5 GB |
+  | 4 | 8.0 s | 7.5 to 8.8 s | 4.9 GB |
+
+  The compiler's own 158 modules, the heaviest programs in the corpus, peaked
+  at 11.1 GB together at `--jobs 4`, on a runner with 16 GB.
+
   The steps after the suite that require a `PASS` line or a driver the suite
   built (`cpu-level`, `hardening`, `sandbox`) grep the Test step's log for it
   rather than running their section again, so those sections stay in shard

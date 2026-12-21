@@ -1401,6 +1401,12 @@ jobs:
       # `NISH_BOOTSTRAP` rather than `--reference`, so the spelling is the one
       # scripts/bootstrap.sh and the harness already read and there is one name
       # for the seed across all three.
+      #
+      # `--jobs 4`, one per core, where the harness's default is one per two
+      # cores to leave a developer's machine usable. Nothing else runs here,
+      # and four compiles of the compiler's own modules at once, the heaviest
+      # programs in the corpus, stay inside the runner's 16 GB
+      # (docs/wp10-ci.md has the figures).
       - name: The released compiler and HEAD write the same bytes
         if: needs.scope.outputs.nish_cmp != 'false'
         env:
@@ -1408,7 +1414,7 @@ jobs:
         run: |
           set -o pipefail
           "$SEED" --version
-          NISH_BOOTSTRAP="$SEED" node tests/nish-cmp.js --verbose | tee "$RUNNER_TEMP/nish-cmp.log"
+          NISH_BOOTSTRAP="$SEED" node tests/nish-cmp.js --jobs 4 --verbose | tee "$RUNNER_TEMP/nish-cmp.log"
 
       # The same comparison on the .ll files alone (WP48 S4b), for the
       # programs the step above reports as refused by both. Both compilers
@@ -1432,7 +1438,7 @@ jobs:
             exit 0
           fi
           echo "nish-cmp: comparing the IR alone of the ${#refused[@]} program(s) refused by both above"
-          NISH_BOOTSTRAP="$SEED" node tests/nish-cmp.js --no-sidecars --candidate build/self/compile "${refused[@]}" \
+          NISH_BOOTSTRAP="$SEED" node tests/nish-cmp.js --jobs 4 --no-sidecars --candidate build/self/compile "${refused[@]}" \
             | tee "$RUNNER_TEMP/nish-cmp-no-sidecars.log"
 
       # The same equality on programs nobody wrote, which every seeded
