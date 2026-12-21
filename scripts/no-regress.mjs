@@ -27,8 +27,8 @@
  * is build/nish when src/ is unchanged from `<ref>`, and otherwise built from
  * `<ref>`'s src/ by scripts/bootstrap.sh with this checkout's seed; self-compile then
  * compiles each side's own src/. A row whose base build fails (a program
- * calling a function `<ref>` has not got) is reported as new and judged by
- * nothing.
+ * calling a function `<ref>` has not got) stops the run with exit 2: name the
+ * rows both sides can build with --only.
  *
  * The base is measured twice, A against A. A figure that differs between those
  * two runs is noise this script must name: a row in NONDETERMINISTIC is judged
@@ -55,7 +55,16 @@ const METRICS = ["instructions", "text", "peak", "total"]
  * reach the lower base run plus the band, and two base runs further apart than
  * the band fail the run as a band too narrow; every other metric is exact.
  */
-const NONDETERMINISTIC = {}
+const NONDETERMINISTIC = {
+  Storage: {
+    bands: { instructions: 120 },
+    why: "bench/awfy/main.ts prints the monotonicNanos() time a round took; formatting a different number costs a different count (56 apart over six A-vs-A runs)",
+  },
+  "gfx-raytrace": {
+    bands: { instructions: 120 },
+    why: "bench/gfx-raytrace/main.ts prints the monotonicNanos() time the render took; formatting a different number costs a different count (44 apart over six A-vs-A runs)",
+  },
+}
 
 const usage = () => {
   console.error("usage: node scripts/no-regress.mjs --base <ref> [--only <rows>] | --self-test")
