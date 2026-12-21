@@ -638,6 +638,23 @@ Three jobs took longer than 15 minutes unsplit, so each is split:
   848, 750, 919 and 1,018 s under the earlier table and 776, 702, 838 and
   874 s under the new one.
 
+  Later in December the critical path had grown again. The last five green
+  `main` runs before this change, by the jobs API's start and end times
+  (queueing excluded, minutes, one attempt of each run):
+
+  | Run | Commit | Longest job | Longest `test` | Shortest `test` | Spread | `nish-cmp` aarch64 | `nish-cmp` x86_64 |
+  | --- | --- | --- | --- | --- | --- | --- | --- |
+  | 50901874405 | `67fab246` | `test` 9/9 | 17.8 | 13.3 | 4.5 | 17.4 | 16.0 |
+  | 50892948655 | `4ef964cc` | `nish-cmp (x86_64-linux)` | 19.9 | 11.7 | 8.2 | 12.2 | 20.8 |
+  | 50860116681 | `825f2acb` | `test` 7/9 | 19.1 | 11.6 | 7.5 | 16.9 | 16.1 |
+  | 50852382949 | `e260129a` | `test` 1/9 | 20.6 | 12.3 | 8.3 | 17.8 | 17.8 |
+  | 50796581558 | `7db16926` | `test` 3/9 | 24.4 | 12.0 | 12.4 | 16.4 | 16.6 |
+
+  The longest job is a `test` shard in four runs and `nish-cmp` in one, and
+  the shard is a different one each time (9, 7, 1, 3), so no single piece
+  sets the critical path: the nine shards' mean is over 14 minutes in every
+  run.
+
   The steps after the suite that require a `PASS` line or a driver the suite
   built (`cpu-level`, `hardening`, `sandbox`) grep the Test step's log for it
   rather than running their section again, so those sections stay in shard
