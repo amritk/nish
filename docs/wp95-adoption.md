@@ -320,3 +320,72 @@ For each side, with `bench/run.mjs`'s pinned environment
   table.
 - A verdict holds for the shapes its pair spells. `for … of` over a
   `Map` or a string, and `??` on a `Result`, are not in any pair.
+
+## S2 — `??` and `?.` in place of null-test ternaries
+
+### Kept because the rewrite grew the compiler
+
+Seven read-to-null ternaries keep their old form. Rewritten, they made the
+self-compile `.text` grow from 7,093,925 to 7,093,941 bytes (+16), and
+`node scripts/no-regress.mjs --base origin/main` failed on that row. Nish
+spells a guarded read as `a?.f ?? null`. It compiles to a second null test
+on the loaded field, which the ternary does not have. In these functions
+LLVM kept that test.
+
+| Site | Function | Growth when rewritten |
+| --- | --- | ---: |
+| `src/checker/generics.ts:622` | `instantiate`'s owner lookup | +16 bytes in `instantiate` |
+| `src/checker/generics.ts:4168`, `:4169` | `instantiate` | (same function) |
+| `src/checker/generics.ts:4134` | `originOf` | +15 bytes |
+| `src/checker/expressions.ts:1659` | `callSiteTemplate` | +6 bytes |
+| `src/checker/program.ts:3059` | `CheckedProgram.structArguments` | +5 bytes |
+| `src/analysis/attributes.ts:2207` | `constructorOf` | +5 bytes |
+
+The per-function sizes come from `nm --size-sort` on each changed module.
+Each module was built without LTO (`opt -O3 | llc -O3 -function-sections`)
+from the base and the rewritten IR. With LTO, other functions shrank and
+paid back all but 16 bytes. Those seven sites hold the `nullish` rows in
+`scripts/old-idioms.txt`, so the rule cannot reach zero until `?.` emits no
+second test for a field that cannot be null.
+
+### Kept because Nish has no new spelling
+
+The rule was narrowed so that these sites do not count:
+
+- **A read with an element link:** `src/contracts/fault.ts:831` and
+  `src/driver/compilation.ts:5544`. Nish refuses `??` defaulting an element
+  read.
+- **A `Map.get` miss turned into `null`:** `std/cli-args.ts:1185`,
+  `global !== undefined ? global : null`. `??` keeps its operand's type, so
+  `global ?? null` is refused.
+- **A null test after `&&` or `||`:** `src/analysis/escape.ts:1595`, where the
+  ternary picks on more than its null test.
+
+`node scripts/old-idioms.mjs --self-test` plants one line of each shape and
+expects none of them to count.
+
+### Rewritten
+
+| Tree | Sites |
+| --- | ---: |
+| `src/` | 95 |
+| `std/` | 21 |
+| `examples/` | 2 |
+| `bench/` | 2 |
+
+The total is 120 of the 131 sites in S0's baseline. The other 11 are the 7
+kept for size and the 4 that have no new spelling.
+
+### No-regress
+
+`node scripts/no-regress.mjs --base origin/main`, base `825f2acb9c` against
+this branch. It covers 92 rows; none rises, and it exits 0. Each figure is
+deterministic (a base-vs-base run moves none), so the band is 0. CPU:
+Intel(R) Xeon(R) Processor @ 2.10GHz. This table lists only the rows that
+moved; every other row held on all four figures.
+
+| Row | Instructions | `.text` bytes | Peak heap | Total heap |
+| --- | ---: | ---: | ---: | ---: |
+| self-compile | 12,523,534,960 → 12,521,523,663 (−2,011,297) | 7,093,925 → 7,093,877 (−48) | 3,640,264,353 → 3,639,626,801 | 3,788,440,061 → 3,788,051,125 |
+| Storage and 14 crypto rows | −120 each | 0 | 0 | 0 |
+| gfx-raytrace | 26,844,757 → 26,844,693 (−64) | 0 | 0 | 0 |

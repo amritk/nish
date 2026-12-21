@@ -4701,7 +4701,7 @@ function callSiteTemplate(ctx: CheckContext, left: Node, scope: Scope): Template
   callee +0:12 CheckContext.template -> @CheckContext.template
   local +5:9 info: StructInfo | null (const)
   callee +5:16 pathStruct -> @pathStruct
-  callee +6:10 StructInfo.methodTemplate -> @StructInfo.methodTemplate
+  callee +6:33 StructInfo.methodTemplate -> @StructInfo.methodTemplate
 function pathStruct(ctx: CheckContext, path: Node, scope: Scope): StructInfo | null -> @pathStruct
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: Scope.lookup StructInfo.field TypeTable.isStruct nish_panic_index pathStruct structOf
