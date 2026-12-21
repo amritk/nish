@@ -3201,7 +3201,7 @@ export const storageGlobals = (emitter: Emitter, info: ConstInfo, traces: RootTr
   // offset of memory 1 (`docs/wp59-wasm-arena-memory.md` §5.3), and needs its
   // size in bytes, which the `[N x %struct.P]` spelling does not say to
   // `scripts/build.sh`. A comment: code generation drops it.
-  if (!info.root && emitter.panicSites !== null && crossesMemories()) {
+  if (!info.root && emitter.panicSites !== null && crossesMemories(emitter.opts)) {
     const bytes = info.intValue * toI64(elementSize(emitter, info.storageElem))
     emitter.declareGlobal(`; nish.mirror ${info.storageSymbol}.data ${bytes}`)
   }

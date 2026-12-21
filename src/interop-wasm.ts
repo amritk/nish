@@ -1155,7 +1155,7 @@ export const generateWasmLoader = (
   lines.push("/** The exports of one instance, arrays marshalled: the body `load` and `loadSync` share. */")
   lines.push(`function exportsOf(instance${bound}) {`)
   lines.push("  const raw = instance.exports;")
-  const cross = crossesMemories()
+  const cross = crossesMemories(compilation.opts)
   if (cross && (guard || bridge.needsRuntime)) {
     // WP59 S2: a two-memory build (`crossesMemories`) exports the exchange
     // area and the storage mirror, and the page reaches memory 1 alone. The

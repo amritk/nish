@@ -66080,4 +66080,139 @@ if (dealtHere("wasmHost") && (!only || "wasm-memories".includes(only) || "wasm-h
   }
 }
 
+// WP59 S3: `--memories 1|2` spells NISH_WASM_MEMORIES as a flag, on `nish` and
+// on scripts/build.sh, and wins over the variable. 1 is the one-memory module
+// Safari runs, byte for byte what a compile with neither writes.
+if (dealtHere("wasmHost") && (!only || "wasm-memories".includes(only) || "wasm-host".includes(only))) {
+  const why = wasmHostTools()
+  if (why !== null) {
+    skip(`wasm-memories flag: ${why}`)
+  } else {
+    const dir = path.join(buildDir, "wasm-memories-flag")
+    fs.rmSync(dir, { recursive: true, force: true })
+    fs.mkdirSync(dir, { recursive: true })
+    for (const name of ["main.ts", "page.ts"]) {
+      fs.copyFileSync(path.join(root, "tests", "module-storage", name), path.join(dir, name))
+    }
+    const flagEnv = (value) => {
+      const env = { ...process.env }
+      delete env.NISH_WASM_MEMORIES
+      return value === null ? env : { ...env, NISH_WASM_MEMORIES: value }
+    }
+    const compileAs = (stem, flags, value) =>
+      spawnNish(
+        [
+          path.join(dir, "main.ts"),
+          ...flags,
+          "--target",
+          "wasm32",
+          "--emit-dts",
+          path.join(dir, `${stem}.d.ts`),
+          "-o",
+          path.join(dir, `${stem}.ll`),
+        ],
+        { cwd: root, encoding: "utf8", timeout: 120000, env: flagEnv(value) }
+      )
+    const linkAs = (stem, out, flags, profile = "wasm-host") =>
+      spawnSync(
+        "bash",
+        [
+          "scripts/build.sh",
+          path.join(dir, `${stem}.ll`),
+          path.join(root, "runtime", "runtime-wasm.c"),
+          "-o",
+          path.join(dir, out),
+          "--profile",
+          profile,
+          ...flags,
+        ],
+        { cwd: root, encoding: "utf8", timeout: 300000, env: flagEnv(null) }
+      )
+    // The count of the memory section (id 5) a module declares, or -1.
+    const memoriesOf = (file) => {
+      const bytes = fs.readFileSync(file)
+      let at = 8
+      const leb = () => {
+        let value = 0
+        let shift = 0
+        for (;;) {
+          const b = bytes[at++]
+          value |= (b & 0x7f) << shift
+          shift += 7
+          if ((b & 0x80) === 0) {
+            return value
+          }
+        }
+      }
+      while (at < bytes.length) {
+        const id = bytes[at++]
+        const size = leb()
+        if (id === 5) {
+          return leb()
+        }
+        at += size
+      }
+      return -1
+    }
+    const runs = [
+      compileAs("plain", [], null),
+      compileAs("one", ["--memories", "1"], "2"),
+      compileAs("two", ["--memories", "2"], null),
+    ]
+    check(
+      "wasm-memories flag: tests/module-storage/main.ts compiles with no --memories, with --memories 1 and with --memories 2",
+      runs.every((r) => r.status === 0),
+      runs.map(shown).join("\n")
+    )
+    if (runs.every((r) => r.status === 0)) {
+      const read = (name) => fs.readFileSync(path.join(dir, name), "utf8")
+      check(
+        "wasm-memories flag: --memories 2 marks the IR and names the mirror without NISH_WASM_MEMORIES, and --memories 1 under NISH_WASM_MEMORIES=2 writes the IR and loader a compile with neither writes",
+        read("two.ll").includes("; nish.memories 2") &&
+          read("two.ll").includes("; nish.mirror nish_storage_0_bodies.data 128") &&
+          read("one.ll") === read("plain.ll").split("plain").join("one") &&
+          !read("one.ll").includes("; nish.memories 2") &&
+          read("one.mjs") === read("plain.mjs").split("plain").join("one"),
+        read("two.ll")
+          .split("\n")
+          .filter((l) => l.startsWith("; nish."))
+          .join("\n")
+      )
+      const [two, refused, wrongProfile] = [
+        linkAs("two", "two.wasm", ["--memories", "2"]),
+        linkAs("two", "refused.wasm", ["--memories", "1"]),
+        linkAs("plain", "wrong.wasm", ["--memories", "2"], "wasm"),
+      ]
+      check(
+        "wasm-memories flag: build.sh --memories 2 links the marked IR into a module that declares two memories, --memories 1 refuses it with exit 2, and --memories 2 under --profile wasm exits 2",
+        two.status === 0 &&
+          memoriesOf(path.join(dir, "two.wasm")) === 2 &&
+          refused.status === 2 &&
+          refused.stderr.includes("compile and link it with the same setting") &&
+          wrongProfile.status === 2 &&
+          wrongProfile.stderr.includes("--memories 2 links only --profile wasm-host"),
+        [two, refused, wrongProfile].map(shown).join("\n")
+      )
+      const one = linkAs("one", "one.wasm", ["--memories", "1"])
+      check(
+        "wasm-memories flag: build.sh --memories 1 links the one-memory module, and refuses --exchange with exit 2",
+        one.status === 0 &&
+          memoriesOf(path.join(dir, "one.wasm")) === 1 &&
+          linkAs("one", "ex.wasm", ["--memories", "1", "--exchange", "2"]).status === 2,
+        shown(one)
+      )
+    }
+    const badCompile = compileAs("bad", ["--memories", "3"], null)
+    const badLink = linkAs("plain", "bad.wasm", ["--memories", "3"])
+    check(
+      "wasm-memories flag: --memories 3 exits 2 on nish and on build.sh, each naming the Safari fallback",
+      badCompile.status === 2 &&
+        badCompile.stderr.includes("--memories takes 1 (one memory, the Safari fallback) or 2") &&
+        badLink.status === 2 &&
+        badLink.stderr.includes("--memories takes 1 (one memory, the Safari fallback) or 2"),
+      `${shown(badCompile)}\n${shown(badLink)}`
+    )
+  }
+}
+
 summarise()

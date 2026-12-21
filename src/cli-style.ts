@@ -61,6 +61,7 @@ export const helpText = (style: Style, guide: string): string => {
   menu.row("--threads", "", "an arena per thread, for --emit-napi-async")
   menu.row("--debug-arena", "", "trap a stale arena reference; for tests, slow")
   menu.row("--host", "<file.ts>", "a page module whose functions wasm imports")
+  menu.row("--memories", "1|2", "wasm memories; 1 is the Safari fallback")
   menu.row("--plain", "", "the IR without LLVM's attributes")
   menu.row("--no-strict-exports", "", "keep every function externally visible")
   menu.row("--no-stack-alloc", "", "keep every value off the stack")

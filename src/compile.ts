@@ -1206,6 +1206,17 @@ const commandMain = (): number => {
     } else if (value === "--threads") {
       irFlag = irFlag.length === 0 ? value : irFlag
       opts.threads = true
+    } else if (value === "--memories") {
+      // WP59 S3: the wasm memories a page module links with, NISH_WASM_MEMORIES
+      // as a flag; scripts/build.sh takes the same --memories, and refuses IR
+      // marked `; nish.memories 2` linked with one.
+      arg = arg + 1
+      const count: string = arg < process.argv.length ? process.argv[arg] : ""
+      if (count !== "1" && count !== "2") {
+        console.error("compile: --memories takes 1 (one memory, the Safari fallback) or 2")
+        return 2
+      }
+      opts.memories = count === "2" ? 2 : 1
     } else if (value === "--no-warn-performance") {
       warnPerformance = false
     } else if (value === "--warn-portability") {

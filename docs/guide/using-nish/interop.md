@@ -175,11 +175,20 @@ of kind `memory` ([below](#when-the-module-panics)) in a program that keeps
 storage or imports a host module, and a bare `RuntimeError` in one that does
 neither. Without the flag the
 memory grows on demand. `--inline <file.mjs>` writes the bytes
-module. Any other profile refuses either flag with exit 2. A third,
-`--exchange <MiB>` (1 to 4096, 1 MiB by default), sizes the exchange area
-of a module linked with two memories, which is still opt-in
-(`NISH_WASM_MEMORIES=2` at compile and link); a one-memory link refuses it
-with exit 2. The stack is a
+module. Any other profile refuses either flag with exit 2.
+
+A module links with one memory, the one it exports as `memory`, unless
+the compile and the link both ask for two: `--memories 2` on `nish` and on
+`build.sh` (or `NISH_WASM_MEMORIES=2` for both). With two, the arena,
+storage and stack live in memory 0, which the module does not export, so
+the page cannot read or overwrite them; the module exports a second memory
+as `memory`, and every string, array and result crosses through an exchange
+area there. Safari does not run a module with two memories yet, so a page
+that must run there keeps one (`--memories 1`, the default). A link refuses
+IR compiled for two memories with exit 2 when it is asked for one.
+`--exchange <MiB>` (1 to 4096, 1 MiB by default) sizes the exchange
+area of a two-memory module; a one-memory link refuses it with exit 2. The
+stack is a
 fixed 64 KiB. If `wasm-opt` (binaryen) is on `PATH`, `build.sh` runs
 `wasm-opt -Oz --strip-target-features` on the module (`-O2` under `--opt speed`, below; `examples/arrays.ts`:
 2,249 bytes down to 1,851), and the build line says whether it ran.

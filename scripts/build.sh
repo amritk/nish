@@ -60,10 +60,16 @@
 #                                 default) the memory starts at what the
 #                                 module needs and grows on demand, as under
 #                                 the wasm profile.
+#            --memories 1|2       the module's memories (WP59). 2 keeps the
+#                                 arena in memory 0, which the page never
+#                                 sees, and exports memory 1 as `memory`; 1
+#                                 is the one exported memory, for Safari.
+#                                 Without it, NISH_WASM_MEMORIES; unset is
+#                                 1. Compile with the same count.
 #            --exchange <MiB>     the exchange area of memory 1 (1 to 4096,
 #                                 default 1 MiB): the page's window that
 #                                 strings, arrays and results cross through.
-#                                 Takes NISH_WASM_MEMORIES=2 alone (WP59).
+#                                 Takes a two-memory link alone (WP59).
 #            --inline <file.mjs>  also write <file.mjs>, an ES module whose
 #                                 `export const bytes = new Uint8Array([...])`
 #                                 holds the .wasm's bytes, so a page loads the
@@ -246,6 +252,7 @@ sqlite_from=""                         # --sqlite-from <dir>: link runtime/sqlit
 modules_at=""                          # --module-objects <dir>: each X.ll's object is <dir>/X.o
 memory_mib=""                          # --memory <MiB>: wasm-host's fixed memory (WP50 stage 1)
 exchange_mib=""                        # --exchange <MiB>: memory 1's exchange area (WP59 S3)
+memories_flag=""                       # --memories 1|2: the wasm-host memories (WP59 S3)
 wasm_opt=""                            # what the build line says of wasm-opt; set only by wasm-host
 inline_to=""                           # --inline <file.mjs>: wasm-host's bytes as an ES module
 link_libs=()                           # --link-lib <name>: -l<name> on the link line (WP66 S7)
@@ -285,6 +292,11 @@ while [ $# -gt 0 ]; do
     --exchange)
       [ -n "${2-}" ] || { echo "error: --exchange needs a size in MiB" >&2; exit 2; }
       exchange_mib="$2"; shift 2 ;;
+    --memories)
+      case "${2-}" in
+        1|2) memories_flag="$2"; shift 2 ;;
+        *) echo "error: --memories takes 1 (one memory, the Safari fallback) or 2, not '${2-}'" >&2; exit 2 ;;
+      esac ;;
     --inline)
       [ -n "${2-}" ] || { echo "error: --inline needs a file to write" >&2; exit 2; }
       inline_to="$2"; shift 2 ;;
@@ -384,25 +396,33 @@ if [ -n "$memory_mib" ]; then
   esac
   [ "$memory_ok" = 1 ] || { echo "error: --memory takes a whole number of MiB from 1 to 4096, not '$memory_mib'" >&2; exit 2; }
 fi
+# The memories (WP59): --memories, else NISH_WASM_MEMORIES (empty or unset is
+# one memory, as it always was). A 2 under a profile other than wasm-host,
+# which would link one memory under a flag that asked for two, is refused; the
+# check at the link below holds the compile and the link to one answer.
+if [ -n "$memories_flag" ]; then
+  wasm_memories="$memories_flag"
+  memories_named="--memories $memories_flag"
+else
+  wasm_memories="${NISH_WASM_MEMORIES:-1}"
+  memories_named="NISH_WASM_MEMORIES=$wasm_memories"
+fi
+case "$wasm_memories" in
+  1) ;;
+  2) [ "$profile" = wasm-host ] || { echo "error: $memories_named links only --profile wasm-host, not '$profile'" >&2; exit 2; } ;;
+  *) echo "error: NISH_WASM_MEMORIES must be 1 or 2, not '$NISH_WASM_MEMORIES'" >&2; exit 2 ;;
+esac
 # --exchange sizes the exchange area of memory 1, which only a two-memory
 # wasm-host link has; a one-memory link would ignore it, so it is refused.
 if [ -n "$exchange_mib" ]; then
   [ "$profile" = wasm-host ] || { echo "error: --exchange takes the wasm-host profile, not '$profile'" >&2; exit 2; }
-  [ "${NISH_WASM_MEMORIES:-1}" = 2 ] || { echo "error: --exchange sizes memory 1, which only NISH_WASM_MEMORIES=2 links" >&2; exit 2; }
+  [ "$wasm_memories" = 2 ] || { echo "error: --exchange sizes memory 1, which only NISH_WASM_MEMORIES=2 links (or --memories 2)" >&2; exit 2; }
   case "$exchange_mib" in
     *[!0-9]*|0*) exchange_ok=0 ;;
     *) if [ "${#exchange_mib}" -le 4 ] && [ "$exchange_mib" -le 4096 ]; then exchange_ok=1; else exchange_ok=0; fi ;;
   esac
   [ "$exchange_ok" = 1 ] || { echo "error: --exchange takes a whole number of MiB from 1 to 4096, not '$exchange_mib'" >&2; exit 2; }
 fi
-# NISH_WASM_MEMORIES (WP59 S1) is read under --profile wasm-host alone, below;
-# every profile checks it here, so a 2 under another profile, which would link
-# one memory under a flag that asked for two, is refused instead.
-case "${NISH_WASM_MEMORIES:-1}" in
-  1) ;;
-  2) [ "$profile" = wasm-host ] || { echo "error: NISH_WASM_MEMORIES=2 links only --profile wasm-host, not '$profile'" >&2; exit 2; } ;;
-  *) echo "error: NISH_WASM_MEMORIES must be 1 or 2, not '$NISH_WASM_MEMORIES'" >&2; exit 2 ;;
-esac
 # wasm-ld exports a wasm module's linear memory as `memory`, so under the wasm
 # profile's `--export-all` a function of that name makes a module Node refuses
 # to compile ("Duplicate export name 'memory'", #643). The wasi module exports
@@ -1379,27 +1399,26 @@ case "$profile" in
         *.ll) if grep -qE '@nish_(parallel_range|scope_|cross_)' "$i"; then par_wanted=1; fi ;;
       esac
     done
-    # Two memories (WP59 S1, docs/wp59-wasm-arena-memory.md §3): under
-    # NISH_WASM_MEMORIES=2 a wasm-host module keeps its own memory 0 to itself
+    # Two memories (WP59 S1, docs/wp59-wasm-arena-memory.md §3): linked with
+    # two (resolved above) a wasm-host module keeps its own memory 0 to itself
     # and exports a second, memory 1, as `memory`, which only runtime-wasm.c's
     # nish_page_* helpers reach (LLVM loads and stores memory 0 alone). The
     # helpers are compiled with -mmultimemory and the runtime is linked for
     # them; the memory itself is added after wasm-ld, which declares one, by
     # runtime/wasm-memories.mjs. A threaded page's memory is shared and
-    # imported, which the rewrite does not take. Unset, or 1, links what it
+    # imported, which the rewrite does not take. One memory links what it
     # always did.
-    wasm_memories="${NISH_WASM_MEMORIES:-1}"
     if [ "$wasm_memories" = 2 ]; then
       if [ "$threads" = 1 ]; then
-        echo "error: NISH_WASM_MEMORIES=2 cannot link --threads: a threaded page's memory is shared and imported" >&2
+        echo "error: $memories_named cannot link --threads: a threaded page's memory is shared and imported" >&2
         exit 2
       fi
       round_wanted=1
     fi
-    # The compile and the link must agree (WP59 S2): a module compiled under
-    # NISH_WASM_MEMORIES=2 marks its IR `; nish.memories 2` (src/emit.ts), and
-    # its loader and exports copy every value through memory 1. Linked without
-    # the flag, its exports would lend into a memory the page does not read, so
+    # The compile and the link must agree (WP59 S2): a module compiled for two
+    # memories (--memories 2 or NISH_WASM_MEMORIES=2) marks its IR `; nish.memories 2` (src/emit.ts),
+    # and its loader and exports copy every value through memory 1. Linked with
+    # one, its exports would lend into a memory the page does not read, so
     # the link refuses. A module compiled without the flag and linked with it
     # is warned about, not refused: its loader was written for one memory and
     # reads a returned value's address in memory 1, so the page gets wrong
@@ -1410,7 +1429,7 @@ case "$profile" in
         *.ll)
           if grep -q '^; nish\.memories 2$' "$i"; then
             if [ "$wasm_memories" != 2 ]; then
-              echo "error: $i was compiled with NISH_WASM_MEMORIES=2 but is linked without it: compile and link it with the same setting" >&2
+              echo "error: $i was compiled with NISH_WASM_MEMORIES=2 (two memories) but is linked without it: compile and link it with the same setting" >&2
               exit 2
             fi
           elif [ "$wasm_memories" = 2 ] && grep -q '^define ' "$i"; then

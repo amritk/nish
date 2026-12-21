@@ -333,14 +333,18 @@ export class LoopTarget {
 const captureParamName = (k: i32): string => `cap.${k}`
 
 /**
- * Whether this compile is for a two-memory wasm link (`NISH_WASM_MEMORIES=2`,
- * WP59 S2, `docs/wp59-wasm-arena-memory.md` §5): only then does the IR carry
- * the host-import crossings and the storage mirror lines, and the loader the
- * exchange-area code. `nish build` compiles and links in one environment, so
- * the same variable reaches `scripts/build.sh`; any other value leaves the
- * output as it was before WP59.
+ * Whether this compile is for a two-memory wasm link (WP59,
+ * `docs/wp59-wasm-arena-memory.md` §5): only then does the IR carry the
+ * host-import crossings and the storage mirror lines, and the loader the
+ * exchange-area code. `--memories 1|2` decides, then `NISH_WASM_MEMORIES`
+ * (empty is unset); `nish build` compiles and links in one environment, so the
+ * same variable reaches `scripts/build.sh`. With neither, the output is the
+ * one-memory module it was before WP59, the one Safari runs.
  */
-export const crossesMemories = (): boolean => {
+export const crossesMemories = (opts: Options): boolean => {
+  if (opts.memories !== 0) {
+    return opts.memories === 2
+  }
   const flag: string | null = getenv("NISH_WASM_MEMORIES")
   return flag !== null && flag === "2"
 }
@@ -613,7 +617,7 @@ export class Emitter {
     // scripts/build.sh refuses to link it into a page that does not (or one
     // compiled without it into a page that does): its loader and its exports
     // would disagree on which memory a value crosses through.
-    if (crossesMemories() && (isWasmBuild(this.opts) || buildsPageModule(this.opts))) {
+    if (crossesMemories(this.opts) && (isWasmBuild(this.opts) || buildsPageModule(this.opts))) {
       this.declareGlobal("; nish.memories 2")
     }
     // `%struct.X = type { ... }` for every class or interface the module can see.
@@ -1329,7 +1333,7 @@ export class Emitter {
     ) {
       return this.pageDefaultFor(sig)
     }
-    if (origin !== null && origin.host && this.panicSites !== null && crossesMemories()) {
+    if (origin !== null && origin.host && this.panicSites !== null && crossesMemories(this.opts)) {
       return `${this.hostDeclarationFor(sig, origin.importModule)}\n${this.crossWrapperFor(sig)}`
     }
     return origin !== null && origin.host ? this.hostDeclarationFor(sig, origin.importModule) : declared
@@ -1740,7 +1744,7 @@ export class Emitter {
    */
   releasePass(loop: LoopTarget): void {
     const fn = this.fn
-    if (crossesMemories() && (isWasmBuild(this.opts) || buildsPageModule(this.opts))) {
+    if (crossesMemories(this.opts) && (isWasmBuild(this.opts) || buildsPageModule(this.opts))) {
       const base = fn.emitValue(`ptrtoint i8* ${loop.markBuf} to i64`)
       const mark = fn.emitValue(`add i64 ${base}, ${loop.markOff}`)
       fn.emit(`call void ${this.useRuntime("nish_arena_release")}(i64 ${mark})`)
@@ -1923,7 +1927,7 @@ export class Emitter {
    * call, which only hints the call may be the last.
    */
   lendResult(sig: FunctionSig, type: i32, result: string): void {
-    if (!sig.exported || !buildsPageModule(this.opts) || !crossesMemories()) {
+    if (!sig.exported || !buildsPageModule(this.opts) || !crossesMemories(this.opts)) {
       return
     }
     let elem = 0
