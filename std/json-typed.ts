@@ -3022,7 +3022,7 @@ export class JsonCoerceDecoder {
   string(cur: string): string {
     const k: i32 = this.d.take()
     if (k !== JSON_TOK_STRING) {
-      if ((k === JSON_TOK_NUMBER || k === JSON_TOK_TRUE || k === JSON_TOK_FALSE)) {
+      if (k === JSON_TOK_NUMBER || k === JSON_TOK_TRUE || k === JSON_TOK_FALSE) {
         this.repair(JSON_DECODE_TYPE, this.d.tok.tokStart, 0, JSON_REPAIR_CONVERTED)
         return this.d.tokenText()
       }
