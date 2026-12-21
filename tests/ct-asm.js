@@ -215,6 +215,9 @@ export const ctSpecs = (source) => {
 /** The whole listing each body was read from, so that a call can find its callee's body. */
 const LISTINGS = new WeakMap()
 
+/** The bodies already read out of each listing: a loop settles by walking its calls again and again. */
+const BODIES = new WeakMap()
+
 /**
  * The instruction lines of `symbol` in the lines of an ELF `.s` for `target`, from its label to the
  * `.Lfunc_end` LLVM writes after it: no directives, labels or comments. `null`
@@ -224,11 +227,19 @@ const LISTINGS = new WeakMap()
  * the control flow between them.
  */
 export const functionBody = (lines, symbol, target, { labels = false } = {}) => {
+  const key = `${symbol} ${target.name} ${labels}`
+  const known = BODIES.get(lines) ?? new Map()
+  BODIES.set(lines, known)
+  if (known.has(key)) {
+    return known.get(key)
+  }
   const start = lines.findIndex((line) => line.startsWith(`${symbol}:`))
   if (start < 0) {
+    known.set(key, null)
     return null
   }
   const body = []
+  known.set(key, body)
   for (let i = start + 1; i < lines.length; i++) {
     if (/^\.Lfunc_end\d+:/.test(lines[i])) {
       break
