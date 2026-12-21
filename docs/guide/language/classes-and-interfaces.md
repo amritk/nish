@@ -451,7 +451,8 @@ export const measure = (s: Shape): i32 => s.area();
 ```
 
 A signature is plain: no `get`/`set`, `static`, `readonly`, `?` or type
-parameters of its own.
+parameters of its own. `nish --emit-ts` prints it unchanged, since it is
+already TypeScript.
 
 ## Why there is no inheritance
 

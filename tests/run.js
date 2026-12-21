@@ -66633,8 +66633,8 @@ if (dealtHere("wasmHost") && (!only || "wasm-memories".includes(only) || "wasm-h
 }
 
 // --- WP60 S1: `<T extends I>` moves no IR ---
-// A method call through `T extends Tally`, where `Tally` is an interface that
-// declares `bump`, binds `T` to the class at each call site just as a
+// A method call through `T extends Counter`, where `Counter` is an interface
+// that declares `bump`, binds `T` to the class at each call site just as a
 // constraint naming the class itself does: the two cases differ only in the
 // constraint and must lower to the same IR, byte for byte.
 if (!only || "gen_constraint_iface_method".includes(only)) {

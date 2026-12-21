@@ -7639,6 +7639,9 @@ const total = <T extends Shape>(s: T, by: i32): i32 => {
   has a return type (`reject_iface_method_no_return`), and its name is
   neither a field's nor another signature's
   (`reject_iface_method_field_clash`, `reject_iface_method_duplicate`).
+- **`nish --emit-ts` prints a signature unchanged.** It is already
+  TypeScript, so Node and `tsc` hold the implementing classes to it the same
+  way.
 
 ### Calling C
 
