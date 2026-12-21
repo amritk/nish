@@ -489,7 +489,7 @@ shaped.
 
 A program that writes a form may take a name, a filename, a content type or a
 file's data from someone else. Each could add a header line or end a part
-early, so the writer escapes the first two and refuses the others; the body it
-returns holds the boundary only where the writer put it. Comparing the data
-with a delimiter of d octets costs at most d comparisons for each octet.
+early, so the writer escapes the first two and refuses the others; in the body
+it returns, no part's data holds the delimiter. Comparing the data with a
+delimiter of d octets costs at most d comparisons for each octet.
 docs/security/multipart.md records the module's review.

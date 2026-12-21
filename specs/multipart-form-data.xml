@@ -534,9 +534,9 @@ of b octets costs about n * (b + 6) comparisons at most, however it is
 shaped.</t>
       <t>A program that writes a form may take a name, a filename, a content type or a
 file's data from someone else. Each could add a header line or end a part
-early, so the writer escapes the first two and refuses the others; the body it
-returns holds the boundary only where the writer put it. Comparing the data
-with a delimiter of d octets costs at most d comparisons for each octet.
+early, so the writer escapes the first two and refuses the others; in the body
+it returns, no part's data holds the delimiter. Comparing the data with a
+delimiter of d octets costs at most d comparisons for each octet.
 docs/security/multipart.md records the module's review.</t>
     </section>
   </middle>
@@ -766,9 +766,9 @@ bxlRkJqr+DjWULZ10qfHwrXqWMB4OIlZ7N+kTw5MZC8HD0kN0tcnyCaPPM+D
 PzsKgfwNvsea7NYLPs2T4QP74edGSvEVa139Uw9QhQldPP4TsO8Zddsb63o/
 Md2CJHdE72jVZ4j82ImvOL2gCt/1FIWXwOVMN0o5P3xRGL67Vp07dLOHDrMH
 xvCYmIO/6uSbeIhnNum8yDAWZfms+p55rHT2QcrqhIl82YrgEb7lMQ7tlz7L
-k5Cx/XI9iHORQvqJuZSB0XPid60XbiSOfqmHOWZlmvvqvcbq+fdqqTEdqSqD
-oGrZ0Kmcety5JULAk36OJ0qO+hle4NN/SWBobhnfvh5vxEolrLeSj3A/PXq7
-tHlJ7RNUjWtfTMvO/wOIwh3sL34AAA==
+k5Cx/XI9iHORQvqJuZSB0XPid/WjiuntZX76Xg83JxNFJ6/KIJ9aJNLbCaR9
+cIzkACv6OVYo8elnWIAP/SU5obllfOl6vBErTbBeRj7CbfTopdLm3bRPUCOu
+fTEtO/8Pqb3muiZ+AAA=
 
 -->
 

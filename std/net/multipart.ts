@@ -79,10 +79,10 @@
  * `nish/net/multipart-random` instead, which also draws again when a part
  * turns out to hold it.
  *
- * Names and filenames are escaped, so neither can end its quoted string or
- * its header line: `"` is written `%22`, CR `%0D` and LF `%0A`, as a browser
- * writes them. A content type is not a quoted string and has no such escape,
- * so one that holds a CR or LF is refused.
+ * In names and filenames `"` is written `%22`, CR `%0D` and LF `%0A`, and `\`
+ * is left alone, as a browser does. So neither ends its header line, nor its
+ * quoted string for a reader that takes `\` as an octet, as this one does. A
+ * content type has no such escape: one that holds a CR or LF is refused.
  *
  * Private helpers share the importing program's flat symbol namespace
  * (`docs/wp26-stdlib.md` §3e), which is why each one carries the module's name.

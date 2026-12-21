@@ -234,6 +234,12 @@ const roundTrips = (t: Suite): void => {
     'say %22hi%22%0D%0A|(none)|text/plain|31\nnaïve|my %22file%22%0A.txt|application/octet-stream|c3a9\n0',
   )
 
+  // A reader that took a backslash for an escape would run past the closing quote.
+  const slashes: MultipartWriter = new MultipartWriter("XyZ")
+  slashes.file("a\\", "C:\\d\\", "text/plain", httpFieldBytes("1"))
+  slashes.field("b\\", "2")
+  t.eqStr("read back: names that end in a backslash", roundTrip(slashes), "a\\|C:\\d\\|text/plain|31\nb\\|(none)|text/plain|32\n0")
+
   // What a reader would take for framing, on a boundary it is not.
   const near: MultipartWriter = new MultipartWriter("XyZ")
   near.file("near", "near", "text/plain", httpFieldBytes("--\r\n--Xy\r\n--XyY--\r\n\r\n--"))

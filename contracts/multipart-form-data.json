@@ -4,7 +4,7 @@
   "source": {
     "title": "Spec 0002: nish/net/multipart — reading and writing multipart/form-data bodies",
     "main": "multipart-form-data",
-    "sha256": "fdcff16e1b4898ccb510dcf3feebd9ca040fc2eae328614f68f7a8033fcf18b3"
+    "sha256": "13d2e825deb094255b5215428b641d59a21248230e80f1b031e52da3b25c81a8"
   },
   "sources": [
     {
@@ -4704,12 +4704,12 @@
     {
       "file": "std/net/multipart.ts",
       "line": 844,
-      "reason": "Equivalent for every body under 2^31 - 1 octets, which take the other arm of the ternary; the limit is an array's and not RFC 7578's. The -2 mutant is equivalent for every body, because only the sign is read. tests/link/net_multipart kills the 0 mutant with a body of 2^31 octets. The >= mutant differs only for a body of exactly 2^31 - 1 octets, which no row can hold; docs/security/multipart.md records it as untested."
+      "reason": "The limit is an array's and not RFC 7578's, and no row can hold a body that reaches it. The -2 mutant is equivalent for every body, because only the sign is read. The 0 mutant is not equivalent: tests/link/net_multipart kills it with a body of 2^31 octets. The >= mutant is not equivalent either: it refuses a body of exactly 2^31 - 1 octets, and docs/security/multipart.md records that maximum as untested."
     },
     {
       "file": "std/net/multipart.ts",
       "line": 845,
-      "reason": "Equivalent at <= 0 and < 1: total is -1 or at least the five octets of the shortest close delimiter, never 0. The < -1 mutant differs only for a body past 2^31 - 1 octets, which tests/link/net_multipart checks."
+      "reason": "Equivalent at <= 0 and < 1: total is -1 or at least the seven octets of the shortest close delimiter, never 0. The < -1 mutant differs only for a body past 2^31 - 1 octets, which tests/link/net_multipart checks."
     }
   ]
 }

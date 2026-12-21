@@ -55924,6 +55924,10 @@ if (!only || "net_multipart".includes(only)) {
       ['say "hi"\r\n', "1"],
       ["na\u00efve", 'my "file"\n.txt', "application/octet-stream", hex("\u00e9")],
     ],
+    [
+      ["a\\", "C:\\d\\", "text/plain", hex("1")],
+      ["b\\", "2"],
+    ],
     [["near", "near", "text/plain", hex("--\r\n--Xy\r\n--XyY--\r\n\r\n--")]],
   ]
   check(
