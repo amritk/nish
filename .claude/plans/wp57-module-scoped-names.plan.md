@@ -38,6 +38,9 @@ stages:
       - id: s3d-qualify
         content: Qualify a clashing private class or interface symbol by module path and move name lookups to structByType in src/checker/members.ts — see WP57 S3d — a private class or interface qualified by its module path when it would clash
         status: pending
+      - id: s3d-tskeyword
+        content: Move tsKeyword (src/interop/abi.ts) from nameOf to the struct's source name, so a qualified symbol never reaches a .d.ts comment or N-API's not-bridged list — see WP57 S3d — a private class or interface qualified by its module path when it would clash
+        status: pending
       - id: s3d-docs
         content: Add negative tests, the LANGUAGE.md rule and the guide page for the new accepted case — see WP57 S3d — a private class or interface qualified by its module path when it would clash
         status: pending
@@ -62,7 +65,7 @@ stages:
 S1 (clashing private functions and generic templates qualified by module path), S2 (exported clashes stay refused, decided), S3a (`StructInfo.symbol`) and S3b (structs spelled by their symbol) have landed; see [the design note](../../docs/wp57-module-scoped-names.md). Left are S3c to S3e. S3a to S3c move no IR; S3d is the stage users see; S3e needs only S3a. Spec: [design note §7b](../../docs/wp57-module-scoped-names.md#7b-stages).
 
 ## WP57 S3b — every %struct. spelled from the struct's symbol
-Every `%struct.` speller and `llvmType` reads the symbol, and so does the header's `cStructName`; every message and `tsKeyword` read the source name. About 49 speller files (`info.name`, `nameOf(`, `%struct.`; 44 when the note counted them, recounted 2026-12-21). Depends on S3a. Release note in the note: `refactor(codegen): spell a struct's IR type from its symbol`. Goldens move only if a symbol differs from the name; regenerate and read the diff.
+Every `%struct.` speller and `llvmType` reads the symbol, and so does the header's `cStructName`; every message reads the source name. `tsKeyword` stays on `nameOf`, which still gives the symbol (equal to the name until S3d qualifies one); S3d moves it to the source name. About 49 speller files (`info.name`, `nameOf(`, `%struct.`; 44 when the note counted them, recounted 2026-12-21). Depends on S3a. Release note in the note: `refactor(codegen): spell a struct's IR type from its symbol`. Goldens move only if a symbol differs from the name; regenerate and read the diff.
 Likely files: `src/codegen/*.ts`, `src/features/*/emit.ts`, `src/interop/abi.ts` (`cStructName`, line 628) and `src/interop/header.ts`. (`src/emit*.ts` and `src/header*.ts` were moved into these folders by #3529.)
 
 ## WP57 S3c — member and constructor symbols spelled from their owner's symbol
@@ -70,7 +73,7 @@ The three member sites build `<owner symbol>.<name>`; displays keep the source n
 Likely files: `src/checker/structs.ts`, `src/checker/generics.ts`.
 
 ## WP57 S3d — a private class or interface qualified by its module path when it would clash
-The user-visible stage: a private class or interface that would clash across modules is qualified by module path, with the clash checks over the symbols. Lookups inside one module that go by name (`members.ts`'s `structOf`, the 61 `.struct(<table>.nameOf(...))` sites on 2026-12-21; the note counted 51) move to `structByType` where a qualified local struct would otherwise be missed. Construct-style checklist: golden `.ll`, `llvm-as`, round trip, a negative, LANGUAGE.md rule, guide page.
+The user-visible stage: a private class or interface that would clash across modules is qualified by module path, with the clash checks over the symbols. Lookups inside one module that go by name (`members.ts`'s `structOf`, the 61 `.struct(<table>.nameOf(...))` sites on 2026-12-21; the note counted 51) move to `structByType` where a qualified local struct would otherwise be missed. Construct-style checklist: golden `.ll`, `llvm-as`, round trip, a negative, LANGUAGE.md rule, guide page. `tsKeyword` (`src/interop/abi.ts:785`) moves from `nameOf` to the struct's `name` here: S3b left it on `nameOf`, which gives the symbol, so the first qualified symbol would otherwise print in a `.d.ts` comment.
 Likely files: `src/checker/structs.ts`, `src/checker/members.ts`, `src/checker/program.ts`, `docs/LANGUAGE.md`, `docs/guide/`.
 
 ## WP57 S3e — a class or interface renamed on import
