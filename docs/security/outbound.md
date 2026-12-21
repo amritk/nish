@@ -178,6 +178,10 @@ resolver answers `localhost` itself, with 127.0.0.1 and then ::1 (RFC 6761
   length and `and under the 10-byte cap, chunks declaring no total length are
   HTTP_E_BODY_TOO_LARGE as they stream` against none, `under a policy
   of 200 ms with no total timeout of the options', it is
-  HTTP_E_TOTAL_TIMEOUT`.
+  HTTP_E_TOTAL_TIMEOUT`. With `HttpOptions.decodeContent` the policy's body
+  cap holds the decoded size too: `256 MiB of gzipped zeros past an
+  OutboundPolicy's 1 MiB is HTTP_E_BODY_TOO_LARGE through read and readAll` in
+  `link/net_http_fetch`, and the same body refused each time in
+  `link/net_fetch_async_coding` ([HF-14](fetch.md#findings)).
 - **No policy changes nothing.** `a client has no outbound policy unless
   given one`, and every `without a policy` check above.
