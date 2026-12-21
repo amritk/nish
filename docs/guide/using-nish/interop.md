@@ -175,7 +175,11 @@ of kind `memory` ([below](#when-the-module-panics)) in a program that keeps
 storage or imports a host module, and a bare `RuntimeError` in one that does
 neither. Without the flag the
 memory grows on demand. `--inline <file.mjs>` writes the bytes
-module. Any other profile refuses either flag with exit 2. The stack is a
+module. Any other profile refuses either flag with exit 2. A third,
+`--exchange <MiB>` (1 to 4096, 1 MiB by default), sizes the exchange area
+of a module linked with two memories, which is still opt-in
+(`NISH_WASM_MEMORIES=2` at compile and link); a one-memory link refuses it
+with exit 2. The stack is a
 fixed 64 KiB. If `wasm-opt` (binaryen) is on `PATH`, `build.sh` runs
 `wasm-opt -Oz --strip-target-features` on the module (`-O2` under `--opt speed`, below; `examples/arrays.ts`:
 2,249 bytes down to 1,851), and the build line says whether it ran.

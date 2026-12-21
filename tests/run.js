@@ -47007,6 +47007,45 @@ if (!only || "wasm-memories".includes(only) || "wasm-host".includes(only)) {
       shown(otherProfile)
     )
 
+    // WP59 S3: --exchange sizes the exchange area of memory 1 in MiB, beside --memory.
+    // arrays.ts's data ends under one page, so 4 MiB of exchange is 65 pages to the
+    // default's 17, fixed under --memory as memory 1 always is there.
+    const wide = link("arrays.two-x4.wasm", ["--exchange", "4"], "2")
+    const wideFixed = link("arrays.two-x4-16.wasm", ["--exchange", "4", "--memory", "16"], "2")
+    if (wide.status !== 0 || wideFixed.status !== 0) {
+      check("wasm-memories: --exchange 4 links, alone and with --memory 16", false, `${shown(wide)}\n${shown(wideFixed)}`)
+    } else {
+      const w = read("arrays.two-x4.wasm").exports
+      const f = read("arrays.two-x4-16.wasm").exports
+      const before = f.memory.buffer
+      check(
+        "wasm-memories: --exchange 4 starts `memory` at 65 pages (the data and 4 MiB), growable, and fixed at 65 under --memory 16",
+        w.memory.buffer.byteLength === 65 * 65536 && w.nish_page_grow(1) === 65 && before.byteLength === 65 * 65536 && f.nish_page_grow(1) === -1,
+        `${w.memory.buffer.byteLength} ${before.byteLength}`
+      )
+    }
+    for (const [flags, memories, pattern, what] of [
+      [["--exchange", "0"], "2", /--exchange takes a whole number of MiB from 1 to 4096/, "--exchange 0"],
+      [["--exchange", "4097"], "2", /--exchange takes a whole number of MiB from 1 to 4096/, "--exchange 4097"],
+      [["--exchange", "1.5"], "2", /--exchange takes a whole number of MiB from 1 to 4096/, "--exchange 1.5"],
+      [["--exchange", "4"], "1", /only NISH_WASM_MEMORIES=2 links/, "--exchange under one memory"],
+      [["--exchange"], "2", /--exchange needs a size in MiB/, "--exchange with no size"],
+    ]) {
+      const out = `arrays.exchange-bad.wasm`
+      const refused = link(out, flags, memories)
+      check(`wasm-memories: ${what} is refused with exit 2`, refused.status === 2 && pattern.test(refused.stderr) && !fs.existsSync(path.join(dir, out)), shown(refused))
+    }
+    const exchangeOther = spawnSync(
+      "bash",
+      ["scripts/build.sh", arraysLl, "runtime/runtime-wasm.c", "-o", path.join(dir, "arrays.exchange-other.wasm"), "--profile", "wasm", "--exchange", "4"],
+      { cwd: root, encoding: "utf8", timeout: 300000, env: { ...process.env, NISH_WASM_MEMORIES: "" } }
+    )
+    check(
+      "wasm-memories: --exchange under another profile is refused with exit 2",
+      exchangeOther.status === 2 && /--exchange takes the wasm-host profile/.test(exchangeOther.stderr),
+      shown(exchangeOther)
+    )
+
     // No CI job installs binaryen, so a stand-in wasm-opt first on PATH pins
     // the call build.sh makes when one is there: what it passes and which
     // module it is handed. Real binaryen on the rewritten module is untested.

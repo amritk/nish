@@ -50,7 +50,7 @@
 #          it ran. NISH_WASM_OPT=0
 #          links without it even when it is installed (clang's own wasm-opt
 #          call too): the module a machine without binaryen builds, which
-#          the size guard measures. Two flags take this profile alone, and
+#          the size guard measures. Three flags take this profile alone, and
 #          any other refuses them with exit 2:
 #            --memory <MiB>       memory fixed at <MiB> MiB (1 to 4096), the
 #                                 initial size and the maximum both, so it
@@ -60,6 +60,10 @@
 #                                 default) the memory starts at what the
 #                                 module needs and grows on demand, as under
 #                                 the wasm profile.
+#            --exchange <MiB>     the exchange area of memory 1 (1 to 4096,
+#                                 default 1 MiB): the page's window that
+#                                 strings, arrays and results cross through.
+#                                 Takes NISH_WASM_MEMORIES=2 alone (WP59).
 #            --inline <file.mjs>  also write <file.mjs>, an ES module whose
 #                                 `export const bytes = new Uint8Array([...])`
 #                                 holds the .wasm's bytes, so a page loads the
@@ -241,6 +245,7 @@ sqlite_to=""                           # --sqlite-objects <dir>: compile runtime
 sqlite_from=""                         # --sqlite-from <dir>: link runtime/sqlite/ compiled there
 modules_at=""                          # --module-objects <dir>: each X.ll's object is <dir>/X.o
 memory_mib=""                          # --memory <MiB>: wasm-host's fixed memory (WP50 stage 1)
+exchange_mib=""                        # --exchange <MiB>: memory 1's exchange area (WP59 S3)
 wasm_opt=""                            # what the build line says of wasm-opt; set only by wasm-host
 inline_to=""                           # --inline <file.mjs>: wasm-host's bytes as an ES module
 link_libs=()                           # --link-lib <name>: -l<name> on the link line (WP66 S7)
@@ -277,6 +282,9 @@ while [ $# -gt 0 ]; do
     --memory)
       [ -n "${2-}" ] || { echo "error: --memory needs a size in MiB" >&2; exit 2; }
       memory_mib="$2"; shift 2 ;;
+    --exchange)
+      [ -n "${2-}" ] || { echo "error: --exchange needs a size in MiB" >&2; exit 2; }
+      exchange_mib="$2"; shift 2 ;;
     --inline)
       [ -n "${2-}" ] || { echo "error: --inline needs a file to write" >&2; exit 2; }
       inline_to="$2"; shift 2 ;;
@@ -375,6 +383,17 @@ if [ -n "$memory_mib" ]; then
     *) if [ "${#memory_mib}" -le 4 ] && [ "$memory_mib" -le 4096 ]; then memory_ok=1; else memory_ok=0; fi ;;
   esac
   [ "$memory_ok" = 1 ] || { echo "error: --memory takes a whole number of MiB from 1 to 4096, not '$memory_mib'" >&2; exit 2; }
+fi
+# --exchange sizes the exchange area of memory 1, which only a two-memory
+# wasm-host link has; a one-memory link would ignore it, so it is refused.
+if [ -n "$exchange_mib" ]; then
+  [ "$profile" = wasm-host ] || { echo "error: --exchange takes the wasm-host profile, not '$profile'" >&2; exit 2; }
+  [ "${NISH_WASM_MEMORIES:-1}" = 2 ] || { echo "error: --exchange sizes memory 1, which only NISH_WASM_MEMORIES=2 links" >&2; exit 2; }
+  case "$exchange_mib" in
+    *[!0-9]*|0*) exchange_ok=0 ;;
+    *) if [ "${#exchange_mib}" -le 4 ] && [ "$exchange_mib" -le 4096 ]; then exchange_ok=1; else exchange_ok=0; fi ;;
+  esac
+  [ "$exchange_ok" = 1 ] || { echo "error: --exchange takes a whole number of MiB from 1 to 4096, not '$exchange_mib'" >&2; exit 2; }
 fi
 # NISH_WASM_MEMORIES (WP59 S1) is read under --profile wasm-host alone, below;
 # every profile checks it here, so a 2 under another profile, which would link
@@ -1681,6 +1700,8 @@ case "$profile" in
           # grows, so the page's views of it are never detached.
           fixed=()
           if [ -n "$memory_mib" ]; then fixed=(--fixed); fi
+          # Without --exchange the rewrite keeps its own default, 1 MiB.
+          if [ -n "$exchange_mib" ]; then fixed+=(--exchange "$((exchange_mib * 1048576))"); fi
           "${NODE:-node}" "$(cd "$(dirname "$0")/../runtime" && pwd)/wasm-memories.mjs" "$out" "$out" \
             ${fixed[@]+"${fixed[@]}"}
         fi
