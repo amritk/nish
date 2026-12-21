@@ -3642,7 +3642,8 @@ const isMethodBearingSelf = (asker: CheckContext, home: CheckContext, arg: i32, 
   if (want === null || want.kind !== STRUCT_INTERFACE || want.signatures.length === 0) {
     return false
   }
-  return asker.program.struct(asker.table.nameOf(arg)) === want
+  const got = asker.program.struct(asker.table.nameOf(arg))
+  return got !== null && got === want
 }
 
 /**
