@@ -224,6 +224,9 @@ for (const [label, n] of counts) {
     )
     sweepSides.push({ label, n, memories, host: path.join(dir, "host.ts"), ...built })
   }
+  // The A-vs-A pair: a byte-identical copy of the two-memory side.
+  const two = sweepSides[sweepSides.length - 1]
+  sweepSides.push({ ...two, memories: "2'", ...copySide(two, path.join(outDir, `sweep-${n}-2copy`)) })
 }
 const sweepUs = interleave(sweepSides, (side) => {
   const r = run(
@@ -244,8 +247,11 @@ const commit = spawnSync("git", ["rev-parse", "--short=12", "HEAD"], {
   cwd: root,
   encoding: "utf8",
 }).stdout.trim()
+// The CPUs this process may run on: the `taskset` list it was started under.
+const allowed =
+  /^Cpus_allowed_list:\s*(\S+)$/m.exec(fs.readFileSync("/proc/self/status", "utf8"))?.[1] ?? "unknown"
 console.log(
-  `CPU ${cpu}; node ${process.version}; ${rounds} rounds, interleaved; this checkout at ${commit}\n`
+  `CPU ${cpu}; taskset CPUs ${allowed}; node ${process.version}; ${rounds} rounds, interleaved; this checkout at ${commit}\n`
 )
 
 console.log(`The graph drive, ${steps} steps (ms, median and min–max):\n`)
@@ -269,20 +275,24 @@ const size = (f) => fs.statSync(f).size
 console.log(
   `| graph.ts | ${size(graphSides[0].wasm)} | ${size(graphSides[1].wasm)} | +${size(graphSides[1].wasm) - size(graphSides[0].wasm)} |`
 )
-for (let i = 0; i < sweepSides.length; i += 2) {
+for (let i = 0; i < sweepSides.length; i += 3) {
   const [a, b] = [sweepSides[i], sweepSides[i + 1]]
   console.log(`| sweep, ${a.label} | ${size(a.wasm)} | ${size(b.wasm)} | +${size(b.wasm) - size(a.wasm)} |`)
 }
 
 console.log("\nThe sweep (µs per call, median and min–max):\n")
-console.log("| Exported storage | Export | One memory | Two memories | Ratio |")
-console.log("| --- | --- | ---: | ---: | ---: |")
+console.log(
+  "| Exported storage | Export | One memory | Two memories | Ratio | A-vs-A band (`two'` / `two`, per round) |"
+)
+console.log("| --- | --- | ---: | ---: | ---: | ---: |")
 for (const what of ["touch", "chatter"]) {
-  for (let i = 0; i < sweepSides.length; i += 2) {
+  for (let i = 0; i < sweepSides.length; i += 3) {
     const one = sweepUs[i].map((t) => t[what])
     const two = sweepUs[i + 1].map((t) => t[what])
+    const copy = sweepUs[i + 2].map((t) => t[what])
+    const pair = copy.map((t, r) => t / two[r])
     console.log(
-      `| ${sweepSides[i].label} | \`${what}\` | ${median(one).toFixed(2)} (${spread(one)}) | ${median(two).toFixed(2)} (${spread(two)}) | ${(median(two) / median(one)).toFixed(1)}× |`
+      `| ${sweepSides[i].label} | \`${what}\` | ${median(one).toFixed(2)} (${spread(one)}) | ${median(two).toFixed(2)} (${spread(two)}) | ${(median(two) / median(one)).toFixed(2)}× | ${Math.min(...pair).toFixed(2)}–${Math.max(...pair).toFixed(2)}× |`
     )
   }
 }

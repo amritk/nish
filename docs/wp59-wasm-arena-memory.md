@@ -768,7 +768,9 @@ What S2 built differs from the plan above in these places:
 - **The mirror is named in the IR.** Each storage an export can reach is a
   `; nish.mirror <symbol> <bytes>` line in the `.ll`; the flagged link turns
   those lines into a table the runtime's `nish_mirror_in` and
-  `nish_mirror_out` walk. The lines are comments, so a link without the flag
+  `nish_mirror_out` walk (S3 folds the copy out into `nish_exchange_reset`
+  and drops the `nish_mirror_out` export: the loader makes one call where
+  it made two). The lines are comments, so a link without the flag
   makes the same module, but the `.ll` moves, and with it the order the gfx
   demos gallery links in (it sorts by the `.ll`'s hash): `demos/` is
   rebuilt with no code change in any demo.
@@ -799,8 +801,9 @@ What S2 built differs from the plan above in these places:
   size, at most 64 per call. `nish_export_out` copies out only the returned
   array or a recorded argument at the element size it was lent at, and
   `nish_string_out` only the returned string, each once; anything else, and
-  a second copy of the same value, panics "a value crossing to the page is
-  not the program's". `nish_exchange_reset` clears the record when the call
+  a second copy of the same value, panics (S3 shortens the text to "not
+  lent to the page", to save its bytes in every module that crosses values).
+  `nish_exchange_reset` clears the record when the call
   ends. `nish_alloc_array_from` refuses a block below the exchange area or
   past its mark, an element size of 0 or over 16, and a length whose bytes
   pass the mark (a division, so a length near 2^61 cannot wrap into a fit;

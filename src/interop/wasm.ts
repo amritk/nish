@@ -989,12 +989,6 @@ const guardLoader = (needsRuntime: boolean, keepsRoots: boolean, cross: boolean)
   lines.push(
     "  /** One call: refused on a dead or busy module; anything but a bad argument escaping it kills it. */"
   )
-  if (cross) {
-    lines.push("  const crossOut = () => {")
-    lines.push("    raw.nish_mirror_out();")
-    lines.push("    raw.nish_exchange_reset();")
-    lines.push("  };")
-  }
   lines.push("  const guarded = (call) => {")
   lines.push("    const dead = state.dead;")
   lines.push(
@@ -1032,7 +1026,8 @@ const guardLoader = (needsRuntime: boolean, keepsRoots: boolean, cross: boolean)
   if (cross) {
     lines.push("      if (crossing) {")
     lines.push("        try {")
-    lines.push("          crossOut();")
+    // One call: the mirror out, then the exchange area emptied.
+    lines.push("          raw.nish_exchange_reset();")
     lines.push("        } catch (e) {")
     lines.push("          if (state.dead === null) {")
     lines.push(

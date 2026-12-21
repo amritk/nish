@@ -50622,13 +50622,34 @@ if (!only || "wasm-size".includes(only)) {
           twoLinked.status === 0 && WebAssembly.Module.exports(new WebAssembly.Module(fs.readFileSync(twoWasm))).some((e) => e.name === "nish_memory_bytes")
         const one = fs.statSync(path.join(dir, `${stem}.wasm`)).size
         const two = twoLinked.status === 0 ? fs.statSync(twoWasm).size : -1
+        const withinOverhead = (bytes) => crosses && bytes - one <= WASM_TWO_MEMORY_OVERHEAD
         check(
           `wasm-size: ${src} under the two-memory default is two memories and ${two - one} bytes over its one-memory ${one}, at most ${WASM_TWO_MEMORY_OVERHEAD}`,
-          crosses && two - one <= WASM_TWO_MEMORY_OVERHEAD,
+          withinOverhead(two),
           twoLinked.status === 0
             ? `exports nish_memory_bytes: ${crosses}; shrink the crossing, or raise WASM_TWO_MEMORY_OVERHEAD in tests/runtime-budgets.js with the measurement and why`
             : shown(twoLinked)
         )
+        // The mutant: the same module with a custom section that takes it one byte past
+        // the ceiling must fail the check above, so the ceiling is what it holds.
+        if (twoLinked.status === 0) {
+          const pad = Math.max(0, one + WASM_TWO_MEMORY_OVERHEAD + 1 - two)
+          // A custom section: id 0, its LEB128 size, a one-byte name length, the name "pad".
+          const body = Buffer.concat([Buffer.from([3]), Buffer.from("pad"), Buffer.alloc(pad)])
+          const leb = []
+          for (let n = body.length; ; ) {
+            const b = n & 0x7f
+            n >>>= 7
+            leb.push(n === 0 ? b : b | 0x80)
+            if (n === 0) break
+          }
+          const mutant = Buffer.concat([fs.readFileSync(twoWasm), Buffer.from([0, ...leb]), body])
+          check(
+            `wasm-size: ${src} padded to ${mutant.length - one} bytes over its one-memory build fails the WASM_TWO_MEMORY_OVERHEAD ceiling`,
+            WebAssembly.validate(mutant) && mutant.length - one > WASM_TWO_MEMORY_OVERHEAD && !withinOverhead(mutant.length),
+            `mutant ${mutant.length} bytes, one-memory ${one}, ceiling ${WASM_TWO_MEMORY_OVERHEAD}`
+          )
+        }
         // The default build is what a page ships, so its three files have ceilings of
         // their own (the row's `two`), as the --memories 1 fallback's have above.
         for (const [part, file] of [

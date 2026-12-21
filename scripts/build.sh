@@ -1468,11 +1468,15 @@ case "$profile" in
     # runtime/wasm-memories.mjs. A threaded page's memory is shared and
     # imported, which the rewrite does not take. One memory links what it
     # always did.
+    # A runtime linked only for the page helpers exports none of the arena's
+    # entry points: no loader of such a module calls them (WP59 S3, §5.8).
+    page_only_runtime=0
     if [ "$wasm_memories" = 2 ]; then
       if [ "$threads" = 1 ]; then
         echo "error: $memories_named cannot link --threads: a threaded page's memory is shared and imported" >&2
         exit 2
       fi
+      if [ "$round_wanted" = 0 ] && [ "$wasm_named" = 0 ]; then page_only_runtime=1; fi
       round_wanted=1
     fi
     # The compile and the link must agree (WP59 S2): a module compiled for two
@@ -1670,16 +1674,44 @@ case "$profile" in
             done < <(sed -nE 's/^@"?([^" =]+\.data)"? = global .*/\1/p' "$i") ;;
         esac
       done
-      if [ "$runtime_linked" = 1 ]; then
+      if [ "$runtime_linked" = 1 ] && [ "$page_only_runtime" = 0 ]; then
         for name in nish_arena_mark nish_arena_release nish_alloc_array nish_reset_arena nish_free_arena; do
           exports+=("-Wl,--export=$name")
         done
       fi
       if [ "$wasm_memories" = 2 ]; then
-        for name in nish_memory_bytes nish_page_copy_in nish_page_copy_out nish_page_fill nish_page_grow \
-                    nish_exchange nish_exchange_reset nish_exchange_high nish_alloc_array_from \
-                    nish_export_out nish_string_out nish_mirror_in nish_mirror_out; do
+        for name in nish_memory_bytes nish_page_copy_in nish_page_copy_out nish_page_fill nish_page_grow; do
           exports+=("-Wl,--export=$name")
+        done
+        # The exchange area and the mirror's sync are exported only for a
+        # module that crosses a value or mirrors storage: the loader reads
+        # their presence (`typeof raw.nish_exchange`) as "this call crosses",
+        # and a module of numbers alone has nothing to cross.
+        crosses_values=0
+        for i in "${host_inputs[@]}"; do
+          case "$i" in
+            *.ll) if grep -qE '^; nish\.(crossing|mirror) ' "$i"; then crosses_values=1; fi ;;
+          esac
+        done
+        if [ "$crosses_values" = 1 ]; then
+          for name in nish_exchange nish_exchange_reset nish_mirror_in; do
+            exports+=("-Wl,--export=$name")
+          done
+        fi
+        # The helpers that copy a typed array or a string across are
+        # exported only where the compiler marks `; nish.crossing <name>`
+        # (src/codegen/emit.ts, `crossingHelpers`): a module whose exports
+        # take and return numbers links none of their code (WP59 S3, §5.8).
+        for i in "${host_inputs[@]}"; do
+          case "$i" in
+            *.ll)
+              while read -r name; do
+                case "$name" in
+                  nish_alloc_array_from|nish_export_out|nish_string_out|nish_exchange_high) exports+=("-Wl,--export=$name") ;;
+                  *) echo "error: '$name' is not a crossing helper the runtime defines" >&2; exit 2 ;;
+                esac
+              done < <(sed -nE 's/^; nish\.crossing (.*)$/\1/p' "$i" | sort -u) ;;
+          esac
         done
         # The storage mirror (WP59 S2, docs/wp59-wasm-arena-memory.md §5.3):
         # each block the compiler marks `; nish.mirror <symbol> <bytes>` is

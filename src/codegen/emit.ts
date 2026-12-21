@@ -627,6 +627,11 @@ export class Emitter {
     if (crossesMemories(this.opts) && (isWasmBuild(this.opts) || buildsPageModule(this.opts))) {
       this.declareGlobal("; nish.memories 2")
     }
+    if (crossesMemories(this.opts) && buildsPageModule(this.opts)) {
+      for (const name of this.crossingHelpers()) {
+        this.declareGlobal(`; nish.crossing ${name}`)
+      }
+    }
     // `%struct.X = type { ... }` for every class or interface the module can see.
     for (const decl of structTypeDeclarations(this)) {
       this.module.addTypeDecl(decl)
@@ -1922,6 +1927,53 @@ export class Emitter {
       this.lendResult(sig, type, result)
       this.fn.emit(`ret ${this.llvm(type)} ${result}`)
     }
+  }
+
+  /**
+   * WP59 S3: the runtime's crossing helpers the loader calls for this module's
+   * exports, which `scripts/build.sh` exports and no others, so a module whose
+   * exports take and return only numbers links none of their code: a typed
+   * array argument is copied in (`nish_alloc_array_from`) and back
+   * (`nish_export_out`), a typed array result copied out (`nish_export_out`)
+   * and a string result too (`nish_string_out`). The same signatures the
+   * loader reads (`wasmReturned`, `arrayIn` in `src/interop/wasm.ts`); a
+   * signature the loader skips only costs its helper's bytes.
+   */
+  crossingHelpers(): string[] {
+    let argIn = false
+    let arrayOut = false
+    let stringOut = false
+    for (const sig of this.program.functions) {
+      if (!sig.exported || !sig.definedIn(this.program.source) || sig.foreign()) {
+        continue
+      }
+      for (const type of sig.paramTypes) {
+        if (lentElemSize(this.table, type) !== 0) {
+          argIn = true
+        }
+      }
+      if (sig.returnType === T_STRING) {
+        stringOut = true
+      } else if (lentElemSize(this.table, sig.returnType) !== 0) {
+        arrayOut = true
+      }
+    }
+    const names: string[] = []
+    if (argIn) {
+      names.push("nish_alloc_array_from")
+    }
+    if (argIn || arrayOut) {
+      names.push("nish_export_out")
+    }
+    if (stringOut) {
+      names.push("nish_string_out")
+    }
+    // The exchange area's high-water mark, read only by a page that crosses
+    // values (tests/wasm-memories/drive.mjs).
+    if (names.length > 0) {
+      names.push("nish_exchange_high")
+    }
+    return names
   }
 
   /**

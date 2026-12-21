@@ -1869,7 +1869,7 @@ export const WASM_HOST_SIZE_BUDGETS = [
     wasm: [122, 127, 126],
     loader: [2453, 1073, 940],
     inline: [475, 274, 235],
-    two: { wasm: [2517, 1236, 1160], loader: [2453, 1073, 940], inline: [7672, 1655, 1485] },
+    two: { wasm: [431, 319, 292], loader: [2453, 1073, 940], inline: [7672, 1655, 1485] },
   },
   {
     src: "examples/arrays.ts",
@@ -1880,7 +1880,7 @@ export const WASM_HOST_SIZE_BUDGETS = [
     wasm: [2249, 1182, 1077],
     loader: [5372, 1909, 1679],
     inline: [6666, 1578, 1391],
-    two: { wasm: [4090, 1957, 1795], loader: [6076, 2103, 1849], inline: [12178, 2523, 2215] },
+    two: { wasm: [3741, 1913, 1768], loader: [6076, 2103, 1849], inline: [12178, 2523, 2215] },
   },
   {
     src: "examples/results.ts",
@@ -1888,7 +1888,7 @@ export const WASM_HOST_SIZE_BUDGETS = [
     wasm: [82, 99, 76],
     loader: [2508, 1082, 943],
     inline: [339, 234, 197],
-    two: { wasm: [2468, 1209, 1135], loader: [2501, 1075, 936], inline: [7509, 1632, 1459] },
+    two: { wasm: [391, 294, 285], loader: [2501, 1075, 936], inline: [7509, 1632, 1459] },
   },
   {
     src: "examples/label.ts",
@@ -1896,7 +1896,7 @@ export const WASM_HOST_SIZE_BUDGETS = [
     wasm: [13046, 11786, 11297],
     loader: [3556, 1483, 1302],
     inline: [44371, 15639, 13682],
-    two: { wasm: [14871, 12655, 11999], loader: [4306, 1692, 1474], inline: [49832, 16627, 14425] },
+    two: { wasm: [14191, 12451, 11811], loader: [4306, 1692, 1474], inline: [49832, 16627, 14425] },
   },
   {
     src: "examples/wasm-arena/client.ts",
@@ -1906,24 +1906,25 @@ export const WASM_HOST_SIZE_BUDGETS = [
     wasm: [10995, 5355, 4956],
     loader: [10767, 3522, 3090],
     inline: [33183, 6686, 5868],
-    two: { wasm: [13546, 6459, 5874], loader: [11223, 3625, 3174], inline: [40744, 8037, 7033] },
+    two: { wasm: [13122, 6386, 5825], loader: [11148, 3606, 3156], inline: [40744, 8037, 7033] },
   },
 ]
 
 /**
  * The raw bytes a WASM_HOST_SIZE_BUDGETS row's `.wasm` may grow under the two-memory
  * default (WP59 S3, docs/wp59-wasm-arena-memory.md §5.7) over its one-memory
- * (`--memories 1`) build, which the rows' own ceilings hold. The cost is fixed, not
- * per program: the runtime's crossing entry points (nish_page_copy_in/out,
- * nish_page_fill, nish_page_grow, nish_memory_bytes, the exchange allocator,
- * nish_alloc_array_from, nish_export_out, nish_string_out, nish_mirror_in/out), about
- * 1.1 KB of code, their export names and types, and memory 1's own declaration.
- * Measured at this commit's two-memory link, raw `.wasm` bytes over the
- * `--memories 1` build: add +2395, arrays +1841, results +2386, label +1825,
- * wasm-arena client +2551. WP59's +1 KiB budget for this is an open overrun
- * (docs/wp59-wasm-arena-memory.md §5.7): the crossing code is the cost.
+ * (`--memories 1`) build, which the rows' own ceilings hold. The runtime is linked
+ * only where the program needs it: a module that crosses no value links the page
+ * helpers alone (nish_memory_bytes, nish_page_copy_in/out, nish_page_fill,
+ * nish_page_grow) and memory 1's declaration; one that crosses values adds the
+ * exchange allocator, nish_alloc_array_from, nish_export_out, nish_string_out,
+ * nish_mirror_in and the host-import text path. Measured at this commit's
+ * two-memory link, raw `.wasm` bytes over the `--memories 1` build: add +309,
+ * results +309, arrays +1492, label +1145, wasm-arena client +2127. WP59's +1 KiB
+ * budget is an open overrun for the rows that cross values
+ * (docs/wp59-wasm-arena-memory.md §5.8): the crossing code is the cost.
  */
-export const WASM_TWO_MEMORY_OVERHEAD = 2600
+export const WASM_TWO_MEMORY_OVERHEAD = 2200
 
 /**
  * What a program that uses no stage-2 or stage-3 feature gets is what it got before
