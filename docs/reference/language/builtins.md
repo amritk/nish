@@ -5676,7 +5676,7 @@ export const main = (): i32 => {
   repair state, so a class without the option pays for none of it
   (`tests/link/json_zero_cost` pins its decode body and the decoder's
   layout). Each repair is logged on the coerce decoder, always:
-  `d.repairCount`, and per entry `repairAt(i)` (the value's byte offset),
+  `c.repairCount`, and per entry `repairAt(i)` (the value's byte offset),
   `repairCode(i)` (the `JSON_DECODE_*` code strict decoding would give),
   `repairKeyword(i)` and `repairAction(i)` (`JSON_REPAIR_CONVERTED`,
   `JSON_REPAIR_DEFAULTED` or `JSON_REPAIR_DROPPED`); `jsonPointerAt` turns an
