@@ -33299,6 +33299,25 @@ const DECLARED = [
       why: "jsonTokSkipPlain loads a string's first sixteen bytes as one <16 x i8> vector and classifies them with lane compares before its byte loop, so the function gains the vector allocas and a new attribute set, and every value and attribute number after it renumbers",
     })
   ),
+  // WP60 S1: an interface declares method signatures and `<T extends I>` calls them; the reference refuses every such interface member (NL2048).
+  ...[
+    "tests/cases/iface_method_sig.ts",
+    "tests/cases/iface_method_sig_generic.ts",
+    "tests/cases/gen_constraint_iface_method.ts",
+    "tests/cases/gen_constraint_iface_method_class.ts",
+  ].map((program) => ({
+    program,
+    file: "exit",
+    changelog: "interface method signatures and T extends I",
+    why: "a case new in this change: its interface declares a method signature, which the reference refuses as an interface member that runs",
+  })),
+  // WP60 S1: the IR cookbook's interface method signature snippet, refused by the reference as above.
+  {
+    program: "docs/cookbook/iface-method-sig.ts",
+    file: "exit",
+    changelog: "interface method signatures and T extends I",
+    why: "a snippet new in this change: its interface declares a method signature, which the reference refuses as an interface member that runs",
+  },
   // WP95 S2 (#2479): a `??` default in std/net/fetch.ts and std/release.ts lowers to a select where the ternary branched.
   ...[
     ["bench/std-release.ts", "fetch.ll"],
@@ -33308,6 +33327,13 @@ const DECLARED = [
     file,
     changelog: "?? and ?. in place of null-test ternaries",
     why: "a null-test ternary that picked a value or a default is now `??`, which lowers to an icmp ne and a select where the ternary branched to cond.true and cond.false blocks, so the function loses those blocks and every value after it renumbers",
+  })),
+  // WP70 S5 (#2044): the two programs that import nish/collate, a module new in this change.
+  ...["bench/std-collate.ts", "tests/link/std_collate/main.ts"].map((program) => ({
+    program,
+    file: "exit",
+    changelog: "Unicode collation",
+    why: "a program new in this change: it imports nish/collate, which the reference refuses as no module of its standard library",
   })),
 ]
 

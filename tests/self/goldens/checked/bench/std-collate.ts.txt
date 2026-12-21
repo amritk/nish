@@ -3,8 +3,6 @@
 entry: bench/std-collate.ts
 module std/collate.ts [package nish]
 import Array.prototype.sort from "nish/sort" -> generic function sortWith
-import Array.prototype.sliceFrom from "nish/array" -> generic function sliceFrom
-import Array.prototype.slice from "nish/array" -> generic function slice
 const REPLACEMENT: i32 = 65533
 const STATE_BASE: i32 = 1114112
 const PAIR_MASK: i32 = 511
@@ -336,20 +334,19 @@ function pushPooled(out: i32[], offset: i32): void -> @nish.pushPooled
   callee +0:14 pooledAt -> @nish.pooledAt
   callee +3:12 pooledAt -> @nish.pooledAt
 function sortMarks(out: i32[], from: i32): void -> @nish.sortMarks
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: +0:7
   escaping: from
-  calls: nish.sliceFrom$i32 nish.sortWith$i32$fn.21.nish.sortMarks$arrow0 nish_arena_mark nish_arena_release
+  calls: nish.sortWith$i32$fn.21.nish.sortMarks$arrow0 nish_arena_mark nish_arena_release nish_array_grow
   pointer out: size=0 writesThrough=true captured=false
-  stackSites=0 stackLocals=0
-  local -4:9 marks: i32[] (const)
-  callee -4:24 sortWith<i32, (x, y) => ...> -> @nish.sortWith$i32$fn.21.nish.sortMarks$arrow0
-  callee -4:24 sliceFrom<i32> -> @nish.sliceFrom$i32
+  stackSites=1 stackLocals=1
+  local -9:9 marks: i32[] (const)
+  local -8:12 i: i32 (let)
+  callee -4:3 sortWith<i32, (x, y) => ...> -> @nish.sortWith$i32$fn.21.nish.sortMarks$arrow0
   local -3:7 at: i32 (let)
   local -2:14 mark: i32 (const)
 function decomposed(s: string): i32[] -> @nish.decomposed
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via nish.sortMarks
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: s
   calls: nish.classOf nish.decode nish.decomposition nish.part nish.sortMarks nish.stepOver nish_array_grow
   stackSites=0 stackLocals=0
@@ -400,8 +397,8 @@ function put(xs: i32[], at: i32, value: i32): void -> @nish.put
   pointer xs: size=0 writesThrough=true captured=false
   stackSites=0 stackLocals=0
 function elementsOf(s: string): i32[] -> @nish.elementsOf
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via nish.decomposed
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.put
   escaping: s
   calls: llvm.smax.i32 nish.contraction nish.decomposed nish.item nish.pushCharacter nish.pushPooled nish.put
   stackSites=0 stackLocals=0
@@ -420,7 +417,7 @@ function elementsOf(s: string): i32[] -> @nish.elementsOf
   local +20:11 next: i32 (let)
   callee +23:18 contraction -> @nish.contraction
   local +30:13 at: i32 (let)
-  callee +31:37 item -> @nish.item
+  callee +31:44 item -> @nish.item
   local +32:17 after: i32 (const)
   callee +32:30 item -> @nish.item
   local +33:17 mark: i32 (const)
@@ -439,10 +436,10 @@ function skip(elements: i32[], from: i32, level: i32): i32 -> @nish.skip
   pointer elements: size=0 writesThrough=false captured=false passedTo=nish.item#0
   stackSites=0 stackLocals=0
   local +0:7 at: i32 (let)
-  callee +1:34 weightOf -> @nish.weightOf
-  callee +1:43 item -> @nish.item
+  callee +1:41 weightOf -> @nish.weightOf
+  callee +1:50 item -> @nish.item
 function reorder(a: string, b: string): i32 -> @nish.reorder
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: via nish.elementsOf
   escaping: a b
   calls: nish.elementsOf nish.item nish.skip nish.weightOf nish_arena_mark nish_arena_release
@@ -465,7 +462,7 @@ function reorder(a: string, b: string): i32 -> @nish.reorder
   callee +11:11 skip -> @nish.skip
   callee +12:11 skip -> @nish.skip
 function collateCompare(a: string, b: string): i32 -> @nish.collateCompare [exported]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.reorder
   escaping: a b
   calls: nish.afterUnit nish.needsReorder nish.reorder nish.unitAt nish.walk
@@ -591,24 +588,6 @@ function mergeRuns<i32, (x, y) => ...>(src: i32[], dst: i32[], cmp: void, lo: i3
   local -7:12 k: i32 (let)
   local -6:9 right: boolean (let)
   callee -4:15 (x, y) => ... -> @nish.sortMarks$arrow0
-module std/array.ts [package nish]
-function sliceFrom<i32>(xs: readonly i32[], start: i32): i32[] -> @nish.sliceFrom$i32 [exported instance]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
-  escaping: start
-  calls: nish.slice$i32
-  pointer xs: size=0 writesThrough=false captured=false passedTo=nish.slice$i32#0
-  stackSites=0 stackLocals=0
-  callee +0:71 slice<i32> -> @nish.slice$i32
-function slice<i32>(xs: readonly i32[], start: i32, end: i32): i32[] -> @nish.slice$i32 [exported instance]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
-  calls: nish_array_grow nish_panic nish_str_concat nish_str_from_i64
-  pointer xs: size=0 writesThrough=false captured=false
-  stackSites=0 stackLocals=0
-  local +0:9 from: i64 (const)
-  local +1:9 to: i64 (const)
-  local +2:9 len: i64 (const)
-  local +6:9 out: i32[] (const)
-  local +7:12 i: i32 (let)
 import collateCompare from "nish/collate" -> function @nish.collateCompare
 import wrappingAdd from "nish:unsafe" -> builtin wrappingAdd
 unsafe import 9:10 wrappingAdd from "nish:unsafe"
@@ -625,7 +604,7 @@ function generate(stem: string, tail: string): string[] -> @generate
   local +0:9 names: string[] (const)
   local +1:12 i: i32 (let)
 function sumOf(names: string[]): i64 -> @sumOf
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.collateCompare
   calls: nish.collateCompare
   pointer names: size=0 writesThrough=false captured=false
@@ -635,7 +614,7 @@ function sumOf(names: string[]): i64 -> @sumOf
   local +2:14 name: string (const)
   callee +3:34 collateCompare -> @nish.collateCompare
 function main(): i32 -> @nish_main [exported entry]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: via sumOf
   calls: generate nish_arena_mark nish_arena_release nish_print nish_str_concat nish_str_from_i64 sumOf
   stackSites=0 stackLocals=0

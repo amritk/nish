@@ -176,7 +176,7 @@ const decode = (s: string, at: i32): i32 => {
   const b1: i32 = unitAt(s, second)
   if (!unitsAreBytes()) {
     if (b0 >= 0xd800 && b0 < 0xdc00 && b1 >= 0xdc00 && b1 < 0xe000) {
-      return (0x10000 + (b0 & 0x3ff) * 1024 + (b1 & 0x3ff)) * 8 + 2
+      return ((b0 & 0x3ff) * 1024 + (b1 & 0x3ff) + 0x10000) * 8 + 2
     }
     return (b0 >= 0xd800 && b0 < 0xe000 ? REPLACEMENT : b0 & 0xffff) * 8 + 1
   }
@@ -229,7 +229,7 @@ const runOf = (cp: i32): i32 => {
   if (block >= 0x400 && block !== 0xe00 && block !== 0xe01) {
     return -1
   }
-  const page: i32 = block < 0x400 ? block : 0x400 + (block & 1)
+  const page: i32 = block < 0x400 ? block : (block & 1) + 0x400
   const offset: i32 = cp & 255
   let low: i32 = threeDigits(PAGES, page * 5) & 0xffff
   let high: i32 = low + (twoDigits(PAGES, page * 5 + 3) & 0xfff)
@@ -313,9 +313,9 @@ const split = (cursor: Cursor, cp: i32): i32 => {
   }
   const index: i32 = (cp & 0xffff) - 0xac00
   const trail: i32 = index % 28
-  cursor.vowel = 0x1161 + (((index - trail) / 28) % 21)
-  cursor.trail = trail === 0 ? 0 : 0x11a7 + trail
-  return 0x1100 + index / 588
+  cursor.vowel = (((index - trail) / 28) % 21) + 0x1161
+  cursor.trail = trail === 0 ? 0 : trail + 0x11a7
+  return index / 588 + 0x1100
 }
 
 /** Move `cursor` over the next element of `s` and return it, or -1 at the end. */
@@ -574,13 +574,18 @@ const pushPooled = (out: i32[], offset: i32): void => {
 
 /** Sort `out` from `from` by combining class: a run of marks that is out of order. */
 const sortMarks = (out: i32[], from: i32): void => {
-  if (from < 0 || from > out.length) {
+  if (from < 0 || from > toI32(out.length)) {
     return
   }
-  const marks: i32[] = out.slice(from).sort((x, y) => (x >> 21) - (y >> 21))
+  const marks: i32[] = []
+  for (let i: i32 = from; i < toI32(out.length); i++) {
+    marks.push(out[i])
+  }
+  // Literals, because a comparator answers a bare `number`, which `--number-mode f64` moves.
+  marks.sort((x, y) => (x >> 21 < y >> 21 ? -1 : x >> 21 > y >> 21 ? 1 : 0))
   let at: i32 = from
   for (const mark of marks) {
-    if (at >= 0 && at < out.length) {
+    if (at >= 0 && at < toI32(out.length)) {
       out[at] = mark
       at = at + 1
     }
@@ -642,11 +647,11 @@ const pushCharacter = (out: i32[], cp: i32): void => {
 }
 
 /** `xs[at]`, or 0 outside the array. */
-const item = (xs: i32[], at: i32): i32 => (at >= 0 && at < xs.length ? xs[at] : 0)
+const item = (xs: i32[], at: i32): i32 => (at >= 0 && at < toI32(xs.length) ? xs[at] : 0)
 
 /** Set `xs[at]`, or nothing outside the array. */
 const put = (xs: i32[], at: i32, value: i32): void => {
-  if (at >= 0 && at < xs.length) {
+  if (at >= 0 && at < toI32(xs.length)) {
     xs[at] = value
   }
 }
@@ -664,7 +669,7 @@ const elementsOf = (s: string): i32[] => {
   const live: i32[] = new Array<i32>(chars.length)
   let end: i32 = toI32(chars.length)
   for (let i: i32 = toI32(chars.length) - 1; i >= 0; i--) {
-    if (i + 1 < chars.length && chars[i] >> 21 !== chars[i + 1] >> 21) {
+    if (i + 1 < toI32(chars.length) && chars[i] >> 21 !== chars[i + 1] >> 21) {
       end = i + 1
     }
     put(ends, i, end)
@@ -673,7 +678,7 @@ const elementsOf = (s: string): i32[] => {
   }
   const out: i32[] = []
   let i: i32 = 0
-  while (i < chars.length) {
+  while (i < toI32(chars.length)) {
     const head: i32 = chars[i]
     i = i + 1
     // A mark an earlier character took is -1.
@@ -681,7 +686,7 @@ const elementsOf = (s: string): i32[] => {
       let state: i32 = head & 0x1fffff
       let next: i32 = -1
       if (head >> 21 === 0 || state === MARK_HEAD) {
-        while (i < chars.length && chars[i] >> 21 === 0) {
+        while (i < toI32(chars.length) && chars[i] >> 21 === 0) {
           next = contraction(state, chars[i])
           if (next < 0) {
             break
@@ -690,7 +695,7 @@ const elementsOf = (s: string): i32[] => {
           i = i + 1
         }
         let at: i32 = i
-        while (at < chars.length && item(chars, at) >> 21 !== 0) {
+        while (at < toI32(chars.length) && item(chars, at) >> 21 !== 0) {
           const after: i32 = item(ends, at)
           const mark: i32 = (after & 0x7fffffff) - 1
           const first: i32 = Math.max(item(live, mark), at)
@@ -721,7 +726,7 @@ const elementsOf = (s: string): i32[] => {
 /** The next element of `elements` from `at` that counts at `level`, or their length. */
 const skip = (elements: i32[], from: i32, level: i32): i32 => {
   let at: i32 = from
-  while (at < elements.length && weightOf(item(elements, at), level) === 0) {
+  while (at < toI32(elements.length) && weightOf(item(elements, at), level) === 0) {
     at = at + 1
   }
   return at
@@ -734,7 +739,7 @@ const reorder = (a: string, b: string): i32 => {
   for (let level: i32 = 0; level < 3; level++) {
     let i: i32 = skip(left, 0, level)
     let j: i32 = skip(right, 0, level)
-    while (i < left.length && j < right.length) {
+    while (i < toI32(left.length) && j < toI32(right.length)) {
       const x: i32 = weightOf(item(left, i), level)
       const y: i32 = weightOf(item(right, j), level)
       if (x !== y) {
@@ -743,8 +748,8 @@ const reorder = (a: string, b: string): i32 => {
       i = skip(left, i + 1, level)
       j = skip(right, j + 1, level)
     }
-    if (i < left.length || j < right.length) {
-      return i < left.length ? 1 : -1
+    if (i < toI32(left.length) || j < toI32(right.length)) {
+      return i < toI32(left.length) ? 1 : -1
     }
   }
   return 0
