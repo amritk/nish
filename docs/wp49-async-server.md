@@ -692,13 +692,11 @@ entry's range (1.38–1.46 M) lies wholly inside the explicit entry's
 (1.35–1.85 M, 1.29 M with base-again): 3 of the explicit entry's 10 rounds
 are at or below the async entry's best, and 7 are above it. "Outside" is
 the median 11.4% below against a 5.7% band, not a split of the rounds. The
-same command in "TechEmpower: the gate after serve's depth-first bursts and
-batched sends" (BENCHMARKS.md, and the stage 6 row of §10) put both cells
-inside, 1,024 at +15.8% against a 9.6% band and 4,096 at +3.2% against
-2.9%. This run does not repeat either: 1,024 reads −11.4% and 4,096 −7.1%,
-so "4,096 is inside" did not hold here. Neither run changes the work a
-request costs (the callgrind table), so the two disagree on throughput
-spread alone.
+same command on `main` at `580b30b46`, in "TechEmpower: the gate after
+serve's depth-first bursts and batched sends" (BENCHMARKS.md), puts both
+cells outside too, 1,024 at −13.4% against a 3.4% band and 4,096 at −4.6%
+against 2.7%. Its callgrind medians for these cells are the ones in the
+table above: 3,830 and 5,686 at 1,024, 3,842 and 5,704 at 4,096.
 
 **What separates 1,024 from 4,096 is not the async entry's work.** Each
 side's instructions a request differ by under 0.5% between the two
@@ -706,8 +704,9 @@ connection counts, and the gap differs by 6. What moves is the explicit
 entry's throughput: at 1,024 its ten rounds spread over 1.29–1.85 M, with 7
 of them at 1.59 M or more, and at 4,096 all ten fall to 1.18–1.48 M, while
 the async entry falls less, from 1.41 M to 1.24 M. Whatever slows the
-explicit entry at 4,096 is outside the instructions callgrind counts: it is
-kernel and client time, which this profile does not split.
+explicit entry at 4,096 is outside the instructions callgrind counts. Kernel
+and client time are where it could be, but this profile does not measure
+them, so the cause is not established.
 The async entry's peak RSS is 3.5 to 3.7 times the explicit one's
 (the task slots). Its cache cost was not measured, so it is not named as a
 cause.
@@ -924,7 +923,7 @@ page for anything a user sees.
 | 3 | TFB `db`, `query`, `update`, `cached-query` and `fortune` on stage 2 (WP39 E7, E8); prefork pinning and connection steering (§6 item 2) | 2 | yes |
 | 4 | The language: `async`, `await`, `Promise<T>` as a return type, `spawn`, `awaitAll`, the no-recursion rule, the frame lowering of §3, the emitted TypeScript, and the declared differences | WP46 stages 1–2 | yes |
 | 5 | The executor (`runtime-async.c`, `nish:async`), `serve`, async `fetch`, the async Postgres pool, cancellation | 4 | yes: the executor (part 1, #1283), async `fetch` (part 2, #1293), a task reaching its spawner's objects (part 3, #1307), `serve` (part 4, #1322), the async Postgres pool (part 5, #1321), `fetch` over TLS (part 6, #1314), cancellation (part 7) and a serve handler reaching its spawner's state (part 8, #1343) |
-| 6 | The TFB entry rewritten in the `async` style, held to §6's gate against stage 3's | 3, 5 | measured, gate not met: the entries are written (#1354 and before), `run.sh` measures the gate (#1367), and after the `serve` and pool fixes (#1378, #1379), the profile-led ones (#1421, #1419, #1459), task recycling (#1493) and the cached response head (#1457) the async entry is still outside the band on `plaintext` 256/1024/4096 and `json` 512, with `json` 128 and `db` 64 now inside (§6, re-measured 2026-11-13 on `5c0cd6b2`); after the hand-off build (#1601) 4 of the 11 judged cells are inside, `plaintext` 256/1024/4096 and `json` 16/128/256 outside and `json` 512 not judgeable, and the recorded `/queries` at 64 connections worse than before by more than its band (§6, re-measured 2026-11-14 on `e9730272`, about 2,040 and 2,430 more instructions a request than the explicit entry); after the resume build (#1621) 4 of the 11 judged cells are inside, `plaintext` 256/1024/4096 and `json` 16/256 outside, `json` 32 and 512 not judgeable, and the async entry's peak RSS at `plaintext` 16,384 connections down from 32.4 to 26.9 MiB (§6, re-measured 2026-11-14 on `798636cb`, about 2,054 and 2,425 more instructions a request than the explicit entry, in the second task, the router and the request copy); after the in-place request read (design B, #2104) 7 of the 11 judged cells are inside, `plaintext` 1024/4096 and `json` 16 outside and `json` 512 not judgeable (§6, re-measured 2026-11-21 on `cf52d581`, about 1,807 and 2,148 more instructions a request than the explicit entry, down from 2,121 and 2,437 before it in the same container); after the in-place start and the router's block scan (#1637), `json` 16 is inside and `plaintext` 1024/4096 outside, at −11.6% and −20.3% against the explicit entry from −16.0% and −23.1% before, with `/db` 64 and `/fortunes` 64 moved worse by more than their bands (BENCHMARKS.md, "TechEmpower: the gate after the in-place start and the router's block scan", re-measured 2026-12-17 against `e0a77ddde`); after serve's depth-first bursts, in-place answers and batched sends, `plaintext` 1024/4096 are inside, `json` 16 outside in the full run (−6.1% against a 2.5% band) and inside in a `--only json` rerun (+2.0% against 2.7%), the async entry's peak RSS down from 40.1 to 10.2 MiB on `plaintext` and from 36.9 to 7.1 MiB on `json`, and `/json` 64 and 512, `/db` 256, `/queries` 16 and 64 and `/fortunes` 16 moved worse by more than their bands (BENCHMARKS.md, "TechEmpower: the gate after serve's depth-first bursts and batched sends", re-measured 2026-12-19 against `3ed94224e`); in that section's interleaved `tfb-ab.sh` run (5 rounds, an A-vs-A band a cell) all three judged cells are inside, `plaintext` 1024 at +15.8% against 9.6%, 4096 at +3.2% against 2.9% and `json` 16 at −0.8% against 2.6%, and the six cells that moved worse are inside their bands when the async entry is run against its own build from `main`; #3292's sixth criterion is met at every cell counted per request the server handled (5,676 to 5,704 Ir on `plaintext` 256 to 4096 against 6,282, 8,317 on `json` 16 against 9,348); the 6,511 first quoted for `plaintext` 4096 divided by the responses `wrk` counted, which leaves out up to 65,536 pipelined requests the server had handled when `wrk` stopped; of the frames left between the two entries, `Router.match`'s cut was tried (a `nish:simd` compare in `routerSameBytes`, not exercised by this app's routes, whose 15-byte path table leaves no 16 bytes after a range, so its 1 Ir a request is noise; not kept) and the task each request runs as is the `async` handler's API, which #1637 keeps; judged cells inside, criterion 6 met. Not ticked: the acceptance rerun on `main` @ `529beaed6` put `plaintext` 1024 at −9.7% against a 5.6% band in one `run.sh` run (inside a bimodal 28.1% band in the next) and judged no db cell, and the owner kept the unchanged `run.sh`, db cells included, as the gate (2026-12-20, #1637); `plaintext` 1024 is #3370 |
+| 6 | The TFB entry rewritten in the `async` style, held to §6's gate against stage 3's | 3, 5 | measured, gate not met: the entries are written (#1354 and before), `run.sh` measures the gate (#1367), and after the `serve` and pool fixes (#1378, #1379), the profile-led ones (#1421, #1419, #1459), task recycling (#1493) and the cached response head (#1457) the async entry is still outside the band on `plaintext` 256/1024/4096 and `json` 512, with `json` 128 and `db` 64 now inside (§6, re-measured 2026-11-13 on `5c0cd6b2`); after the hand-off build (#1601) 4 of the 11 judged cells are inside, `plaintext` 256/1024/4096 and `json` 16/128/256 outside and `json` 512 not judgeable, and the recorded `/queries` at 64 connections worse than before by more than its band (§6, re-measured 2026-11-14 on `e9730272`, about 2,040 and 2,430 more instructions a request than the explicit entry); after the resume build (#1621) 4 of the 11 judged cells are inside, `plaintext` 256/1024/4096 and `json` 16/256 outside, `json` 32 and 512 not judgeable, and the async entry's peak RSS at `plaintext` 16,384 connections down from 32.4 to 26.9 MiB (§6, re-measured 2026-11-14 on `798636cb`, about 2,054 and 2,425 more instructions a request than the explicit entry, in the second task, the router and the request copy); after the in-place request read (design B, #2104) 7 of the 11 judged cells are inside, `plaintext` 1024/4096 and `json` 16 outside and `json` 512 not judgeable (§6, re-measured 2026-11-21 on `cf52d581`, about 1,807 and 2,148 more instructions a request than the explicit entry, down from 2,121 and 2,437 before it in the same container); after the in-place start and the router's block scan (#1637), `json` 16 is inside and `plaintext` 1024/4096 outside, at −11.6% and −20.3% against the explicit entry from −16.0% and −23.1% before, with `/db` 64 and `/fortunes` 64 moved worse by more than their bands (BENCHMARKS.md, "TechEmpower: the gate after the in-place start and the router's block scan", re-measured 2026-12-17 against `e0a77ddde`); after serve's depth-first bursts, in-place answers and batched sends, `plaintext` 1024/4096 are inside, `json` 16 outside in the full run (−6.1% against a 2.5% band) and inside in a `--only json` rerun (+2.0% against 2.7%), the async entry's peak RSS down from 40.1 to 10.2 MiB on `plaintext` and from 36.9 to 7.1 MiB on `json`, and `/json` 64 and 512, `/db` 256, `/queries` 16 and 64 and `/fortunes` 16 moved worse by more than their bands (BENCHMARKS.md, "TechEmpower: the gate after serve's depth-first bursts and batched sends", re-measured 2026-12-19 against `3ed94224e`); that section's interleaved `tfb-ab.sh` run on `main` at `580b30b46` (5 rounds, an A-vs-A band a cell) puts `json` 16 inside at +0.1% against 4.7% and `plaintext` outside at 1024 (−13.4% against 3.4%) and 4096 (−4.6% against 2.7%); #3292's sixth criterion is met at every cell counted per request the server handled (5,676 to 5,704 Ir on `plaintext` 256 to 4096 against 6,282, 8,365 on `json` 16 against 9,348); the 6,589 quoted for `plaintext` 4096 divided by the responses `wrk` counted, which leaves out up to 65,536 pipelined requests the server had handled when `wrk` stopped; of the frames left between the two entries, `Router.match`'s cut was tried (a `nish:simd` compare in `routerSameBytes`, not exercised by this app's routes, whose 15-byte path table leaves no 16 bytes after a range, so its 1 Ir a request is noise; not kept) and the task each request runs as is the `async` handler's API, which #1637 keeps; criterion 6 met. Not ticked: the acceptance rerun on `main` @ `529beaed6` put `plaintext` 1024 at −9.7% against a 5.6% band in one `run.sh` run (inside a bimodal 28.1% band in the next) and judged no db cell, and the owner kept the unchanged `run.sh`, db cells included, as the gate (2026-12-20, #1637); `plaintext` 1024 is #3370; the regate on `main` at `ac8934e0d` (#3521, 2026-12-21), the unchanged `run.sh` with its default 3 rounds, puts 10 of the 25 cells outside their bands (`plaintext` 256, 1024, 4096 and 16384, `json` 256 and 512, `/queries` 256, `/fortunes` 16, 64 and 256) and a 5-round run 11, so the gate is missed, and `profile.sh` counts 5,695 Ir a request on `plaintext` 256 and 8,337 on `json` 64 against criterion 6's 6,282 and 9,348 ([the stage 6 regate](BENCHMARKS.md#techempower-the-stage-6-regate-on-main-database-cells-included-wp49-stage-6)) |
 
 `src/` may use none of this until a release ships it (CLAUDE.md, the rolling
 freeze), and the compiler has no reason to.
@@ -1379,24 +1378,28 @@ read with no library-only route around them; the construct is the route
   not met. The 2026-12-17 run judges three cells (`plaintext` 1024 and
   4096, `json` 16) and finds only `json` 16 inside (BENCHMARKS.md, "TechEmpower:
   the gate after the in-place start and the router's block scan"). The
-  2026-12-19 run, after serve's depth-first bursts and batched sends, finds
-  `plaintext` 1024 and 4096 inside and `json` 16 inside in one of its two
-  after runs only. Its interleaved `bench/serve-plain/tfb-ab.sh` run, with an
-  A-vs-A band a cell, puts all three judged cells inside (`json` 16 at −0.8%
-  against a 2.6% band). Counted per request the server handled, the async
+  2026-12-19 `run.sh` run, after serve's depth-first bursts and batched
+  sends, was taken at a branch commit `main` cannot reach. On `main`, the
+  interleaved `bench/serve-plain/tfb-ab.sh` run, with an A-vs-A band a
+  cell, puts `json` 16 inside (+0.1% against a 4.7% band) and `plaintext`
+  outside at 1,024 (−13.4% against 3.4%) and 4,096 (−4.6% against 2.7%)
+  (BENCHMARKS.md, "TechEmpower: the gate after serve's depth-first bursts
+  and batched sends"). Counted per request the server handled, the async
   entry runs 5,676 to 5,704 instructions a request on `plaintext` at 256 to
-  4,096 connections and 8,317 on `json` at 16, so #3292's sixth criterion
+  4,096 connections and 8,365 on `json` at 16, so #3292's sixth criterion
   (6,282 and 9,348) is met at every cell. Divided by the responses `wrk`
-  counted instead, `plaintext` 4,096 reads 6,511, because `wrk` stops with
+  counted instead, `plaintext` 4,096 reads 6,589, because `wrk` stops with
   up to 65,536 pipelined requests sent that the server has largely handled.
   The gap to the explicit entry is the task each request runs as and
   `Router.match`: the one cut tried in `Router.match` (a `nish:simd` compare
   in `routerSameBytes`) is not exercised by this app's routes (their static
   path table is 15 bytes, so no range has 16 bytes after it), so its 1
   instruction a request is noise, and it is not kept; the
-  task is the `async` handler's API, which #1637 keeps. The 1,024 cell's
-  margin comes from the explicit entry's spread between rounds, not from the
-  async entry doing less work. The
+  task is the `async` handler's API, which #1637 keeps. The regate on
+  `main` at `ac8934e0d` (#3521), the unchanged `run.sh` with its default 3
+  rounds, puts 10 of the 25 cells outside their bands, `plaintext` 1,024
+  and 4,096 among them, so the gate is missed; a 5-round run of the same
+  script puts 11 outside ([the stage 6 regate](BENCHMARKS.md#techempower-the-stage-6-regate-on-main-database-cells-included-wp49-stage-6)). The
   peak RSS fell by about 30 MiB (BENCHMARKS.md, "TechEmpower: the gate after
   serve's depth-first bursts and batched sends").
 
