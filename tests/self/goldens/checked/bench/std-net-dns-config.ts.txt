@@ -1542,13 +1542,13 @@ function main(): i32 -> @nish_main [exported entry]
   local +10:11 config: DnsConfig (const)
   callee +10:20 new DnsConfig -> @nish.DnsConfig.constructor
   callee +11:10 dnsParseResolvConf -> @nish.dnsParseResolvConf
-  local +15:11 hosts: DnsHosts (const)
-  callee +15:19 new DnsHosts -> @nish.DnsHosts.constructor
-  callee +16:10 dnsParseHosts -> @nish.dnsParseHosts
-  local +20:16 name: string (const)
-  callee +21:26 dnsHostsFind -> @nish.dnsHostsFind
-  callee +22:26 dnsHostsFind -> @nish.dnsHostsFind
-  local +24:16 literal: string (const)
-  local +25:13 len: i32 (const)
-  local +29:16 i: i32 (let)
-  callee +32:14 dnsParseAddress -> @nish.dnsParseAddress
+  local +17:11 hosts: DnsHosts (const)
+  callee +17:19 new DnsHosts -> @nish.DnsHosts.constructor
+  callee +18:10 dnsParseHosts -> @nish.dnsParseHosts
+  local +22:16 name: string (const)
+  callee +23:26 dnsHostsFind -> @nish.dnsHostsFind
+  callee +24:26 dnsHostsFind -> @nish.dnsHostsFind
+  local +26:16 literal: string (const)
+  local +27:13 len: i32 (const)
+  local +31:16 i: i32 (let)
+  callee +34:14 dnsParseAddress -> @nish.dnsParseAddress
