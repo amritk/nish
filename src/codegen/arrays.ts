@@ -1638,7 +1638,9 @@ export const emitNewArray = (emitter: Emitter, expr: Node): string => {
  * `T h[N]`, so it is one `getelementptr` from the object with no header.
  * The index is checked against the constant `N` unless the bounds walk
  * proved it (`provesCArrayIndex` in `src/analysis/bounds.ts`). `null` for any other
- * receiver.
+ * receiver. The element is loaded and stored as its own LLVM type, not through
+ * `loadSlot`, because the checker admits only numeric elements here: a
+ * `boolean` one is refused (`tests/cases/reject_ffi_array_field_bool`).
  */
 const cArrayElementPointer = (emitter: Emitter, site: Node): string | null => {
   const receiver = site.children[0]
@@ -2963,6 +2965,9 @@ const relativeIndex = (emitter: Emitter, end: Node, k: string, len: string): str
  * with nothing else in it, which is the shape LLVM vectorises — and which
  * `opt -O2`'s loop-idiom pass turns into a `memset` by itself when the value
  * is a repeated byte, zero above all, so no second lowering is written here.
+ * `slotType` answers `i8` for a `boolean` too, whose value is an `i1` no
+ * `memset` takes, but the checker refuses `fill` and `set` on `boolean[]`
+ * (`tests/cases/reject_bytes_fill_bool`), so only `u8[]` and `i8[]` reach it.
  */
 const emitFill = (emitter: Emitter, expr: Node, arr: string, elem: i32): string => {
   const fn = emitter.fn

@@ -31,7 +31,8 @@ comes from `git diff 89e555e4` on those files. The cachegrind and IR
 attribution below was run on the same compiler, with the binaries built as
 each section says.
 
-**S9's record.** The "Now" paragraphs of fib, sieve, vec3 and result, and
+**S9's record.** The "Now" paragraphs of fib, sieve and result, vec3's
+"At `main` `28151d57`" paragraph (its "Now" is #3490's run), and
 the headline table in `docs/BENCHMARKS.md`, come from one run at `main`
 `28151d57`: both the compiler and the bench code are that commit's (S9's
 branch changes only docs). That run was pinned to CPU 3 (`taskset -c 3`),
@@ -86,9 +87,8 @@ The attribution stage escalated four rows whose fix was in no later
 stage's files, or whose cause the evidence did not establish. S9, the
 record, adds result, whose stage merged and left a residual gap. Each line
 says why; the row's section has the evidence and its cachegrind figure on
-both sides.
-
-escalated: `vec3` the cost is SLP packing (timed: 10% faster with it off), but turning it off costs nbody 12%, and the per-program switch is in `scripts/build.sh`, outside S4's files
+both sides. vec3's escalation is gone: #3490 closed it (its section has the
+run).
 
 escalated: `par-histogram` the loss did not reproduce here, and the mutex hypothesis needs a quiet host
 
@@ -686,9 +686,72 @@ the verdicts above are medians only. The gain over main's compiler rests on
 the instruction counts above (2,364M against main's 2,939M), not on its timed
 0.962.
 
-## vec3: slower than C (1.055 at `main` `28151d57`), escalated
+## vec3: 5% faster than C, SLP's horizontal-reduction seed off
 
-**Now.** S9's headline run at `main` `28151d57`, 5 interleaved rounds after
+**Now.** #3490 turns off one seed of LLVM's SLP vectoriser, the
+horizontal-reduction one (`-slp-vectorize-hor=false`), in the speed
+profile's compile and in its LTO link (`scripts/build.sh`; clang's driver
+hands `-mllvm` to neither half for the other, and either half left on still
+packs vec3's loop). The seed packed vec3's loop into the shuffled
+`mulpd`/`addpd` chains described below; SLP's other seeds stay on. Packed
+double instructions in the stripped binaries (`objdump -d`, mnemonics ending
+in `pd`): vec3 19 against `main`'s 39, none of them left in the loop; nbody
+315 against 395, at the same time and the same instruction count (below). `node bench/run.mjs --interleaved
+--rounds 7 --base <main's compiler>`, 7 rounds after one warm-up,
+`taskset -c 3` on an `Intel(R) Xeon(R) Processor @ 2.30GHz` (4 logical
+cores), clang 18.1.3. Both sides run the bench code of `main` `2409abc8`.
+The before side is `main` `2409abc8`'s compiler and `scripts/build.sh`; the
+after side is this PR's squash commit.
+
+| side | median | spread | Nish ratio | verdict |
+| --- | ---: | ---: | ---: | --- |
+| Nish, seed off | 252.8 ms | 2.6% | | |
+| C -O3 | 266.5 ms | 5.9% | 0.949 | faster |
+| Rust -O3 | 297.1 ms | 5.8% | 0.851 | faster |
+| Rust -O3 native | 299.3 ms | 15.0% | 0.845 | faster |
+| Go | 336.4 ms | 5.6% | 0.752 | faster |
+| Nish at `main` (`--base`) | 281.8 ms | 6.2% | 0.897 | faster |
+
+A-vs-A band ±1.7%. The other rows of the same run, against `--base`:
+
+| row | A-vs-A band | seed off | `--base` | ratio | binaries |
+| --- | ---: | ---: | ---: | ---: | --- |
+| fib | ±0.4% | 245.0 ms (4.2%) | 244.8 ms (2.1%) | 1.001 | byte-identical |
+| nbody | ±0.9% | 784.7 ms (2.1%) | 788.2 ms (2.4%) | 0.996 | differ |
+| spectral | ±0.7% | 379.9 ms (2.6%) | 378.6 ms (2.6%) | 1.003 | byte-identical |
+| sieve | ±31.6% | 878.3 ms (62.6%) | 980.4 ms (53.4%) | 0.896 | differ |
+| strbuild | ±5.4% | 10.6 ms (4.7%) | 9.7 ms (3.3%) | 1.086 | byte-identical |
+| result | ±1.1% | 102.4 ms (9.2%) | 102.5 ms (7.5%) | 0.998 | byte-identical |
+
+(spreads in brackets; "binaries" is `md5sum` of the two `build/bench/`
+builds). strbuild's 1.086 is past its band, but its two binaries are the same
+bytes, so the gap is between copies of one program, not this change. Every
+changed binary prints the same output on both sides (vec3 `99a68ad5…`, nbody
+`74c95ef4…`, sieve `7869b692…`, md5 of stdout). Cachegrind
+(`--cache-sim=no`) on the same binaries:
+
+| row | seed off | `--base` |
+| --- | ---: | ---: |
+| vec3 | 2,650,264,140 | 2,450,264,143 |
+| nbody | 9,360,263,916 | 9,360,263,854 |
+| sieve | 2,364,216,724 | 2,364,216,591 |
+
+vec3 runs 4 more instructions per iteration and 10% less time: the scalar
+chains are shorter than the packed ones with their shuffles, which is S4's
+finding below. nbody's and sieve's counts move by under 200 instructions.
+
+**Why a profile flag and not a compiler decision.** LLVM has no function
+attribute that turns SLP or one of its seeds off, so the module cannot ask
+for it; the choice is the speed profile's. It is not tuned to the bench: it
+applies to every program the speed profile links, sets no CPU and relaxes no
+floating point (the `speed-flags` check in `tests/run.js` pins both halves,
+and that no `-march`, `-mtune` or fast-math flag is added). Turning all of
+SLP off, the alternative S4 timed below, costs nbody 12%; the seed alone
+leaves nbody level.
+
+### Before #3490
+
+**At `main` `28151d57`.** S9's headline run at `main` `28151d57`, 5 interleaved rounds after
 one warm-up, `taskset -c 3`, A-vs-A band ±0.2%: Nish 282.8 ms (spread 0.3%)
 against C 268.1 ms (spread 0.4%), 1.055, slower; faster than Rust (0.940),
 Rust native (0.930) and Go (0.837). The full table is in
@@ -989,6 +1052,35 @@ readers of the Ok flag do not pass through it and stay unhinted: `packObject`,
 `emitUnwrapOr` and `emitExpect`. An `unwrapOr` (or any of those) on a
 loop-carried `Result` can still fold to the `cmov` chain this section
 measures; none of them is timed.
+
+**#3490: no hint strength reaches both.** The Ok hint is
+`llvm.expect.i1`. #3490 swapped it in `bench/result.ts`'s `.ll`, by
+`--profile speed` of this branch's compiler, for
+`llvm.expect.with.probability.i1(isErr, false, p)`, then built each variant
+through `scripts/build.sh --profile speed` (clang 18.1.3):
+
+| p | binary | `cmov` in the binary |
+| --- | --- | ---: |
+| the shipped `llvm.expect.i1` | `97796e5f…` | 5 |
+| 0.9995 | `97796e5f…`, the shipped bytes | 5 |
+| 0.995 | `97796e5f…`, the shipped bytes | 5 |
+| 0.9 | `d9c8611e…` | 6 |
+| no hint (the call replaced by its argument) | `d9c8611e…`, p = 0.9's bytes | 6 |
+
+(md5 of the stripped binaries.) A strong hint builds the shipped bytes, with
+the `Err` side out of line. A weak one gives back the sixth `cmov`, which is
+the loop's. That fits SimplifyCFG's 99% predictable-branch threshold, which
+decides whether the diamond folds to a select, but no build here isolated
+that threshold. No probability tried both keeps the branch and keeps the
+`Err` side in line. These variants were not timed: the first three
+are the shipped bytes, and p = 0.9 builds the no-hint bytes, the `cmov` loop
+that the S3 table above times at 233.2 ms.
+
+**#3490's headline run** (the vec3 section's run: 7 rounds, `taskset -c 3`,
+A-vs-A band ±1.1%) has result at 102.4 ms (spread 9.2%) against Rust
+native's 88.8 ms (6.0%), 1.153, slower; `--base` 102.5 ms (7.5%), and the
+two result binaries are byte-identical, so the SLP change does not reach
+it. The row stays open and escalated.
 
 **Left open.** result runs at 101.2 ms with the hint against Rust native's
 89.0 ms in the same run (1.137): the `Err` side the hint lays out of line is
