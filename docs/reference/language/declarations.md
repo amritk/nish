@@ -5408,6 +5408,50 @@ export const main = (): i32 => {
   so they are for text, never for secret data: `std/crypto` does not call
   them.
 
+## Byte comparison: `equalBytes` and `compareBytes` in `nish/bytes`
+
+`equalBytes(a, aFrom, b, bFrom, count)` answers whether `a[aFrom, aFrom +
+count)` holds the same bytes as `b[bFrom, bFrom + count)`, and
+`compareBytes` with the same arguments orders the two windows as `memcmp`
+does, byte by byte as unsigned numbers ([wp65-lexer-surface.md](https://github.com/amritk/nish/blob/main/docs/wp65-lexer-surface.md), S1).
+They are how a lexer asks whether the bytes at its cursor spell a keyword
+without building a string.
+
+```typescript
+import { compareBytes, equalBytes } from "nish/bytes";
+
+const LET: readonly u8[] = [108, 101, 116]; // "let"
+
+export const main = (): i32 => {
+  const src: u8[] = [32, 108, 101, 116, 32]; // " let "
+  console.log(`${equalBytes(src, 1, LET, 0, 3)}`);   // true
+  console.log(`${equalBytes(src, 3, LET, 0, 3)}`);   // false: past the end of src
+  const order = compareBytes(src, 0, LET, 0, 3);     // ' ' sorts before 'l'
+  if (order.ok) { console.log(`${order.value}`) }    // -1
+  return 0;
+};
+```
+
+- **A range outside an array is an answer, not a panic.** `equalBytes`
+  answers `false` when `count` is negative or either window does not lie
+  inside its array; `compareBytes` answers an `Err` naming the window, as
+  `compareBytes: a[3, 6) lies outside an array of 5` or
+  `compareBytes: a count of -1 is negative`. A zero `count` inside both arrays
+  is equal and orders `0`. Neither has a panic site, so a `--deny-panics`
+  program calls both (`tests/link/std_bytes_equal_compare`,
+  `std_bytes_equal_compare_deny_panics`).
+- **`compareBytes` answers -1, 0 or 1** in its `Ok`: the sign of the first
+  differing byte, `a`'s less `b`'s.
+- **They compare sixteen bytes at a time** with `nish:simd`, then the last
+  few one at a time, in Nish: the loop tests prove every lane in range, so
+  there is no runtime kernel and no `memcmp` call to reach.
+- **There is no `indexOf(x, fromIndex)`.** An array's `indexOf` takes exactly
+  one argument (`tests/cases/reject_bytes_index_of_from`); a search from an
+  offset is `indexOfByte(b, byte, from, to)`.
+- **They are variable-time.** A mismatch returns at its block, so how long a
+  call takes says where the first difference is. Compare a secret with
+  `timingSafeEqualAt` in `nish/crypto/ct`.
+
 ## SQLite: `nish/sqlite`
 
 `nish/sqlite` is the SQLite C library, linked into a program that imports the
