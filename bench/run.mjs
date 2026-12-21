@@ -1134,6 +1134,19 @@ const ENTRY_COUNTED = [
 ]
 
 /**
+ * The compiler's own speed: the instructions the compiler under test (the
+ * `--compiler`, `build/nish` by default; `node tests/run.js instructions` hands
+ * it build/nish-test, which the seed links) executes compiling src/compile.ts to
+ * IR alone, `-o <dir>/` with no `--link`, so no LLVM tool runs and the count is
+ * the compiler's own process: parsing, checking, the analyses and emitting the
+ * `.ll` of every module src/ reaches. Its input is src/ itself, so a src/ change
+ * moves it two ways, by what the compiler now runs and by what it now reads;
+ * WP95's rewrites of src/ may not raise it (docs/wp14-selfhost.md §2). The last
+ * row of bench/instructions.json, counted under `--only self`.
+ */
+const SELF_COMPILE = "self-compile"
+
+/**
  * Every counted program, in bench/instructions.json's order, with the file its
  * build compiles: `bench/<name>.ts` for most, the one AWFY harness for the AWFY
  * rows and a family's `main.ts` for the crypto kernels.
@@ -1154,6 +1167,7 @@ const countedEntries = () => {
     })),
     ...STD_COUNTED.map(own),
     ...ENTRY_COUNTED.map((b) => ({ name: b.name, entry: b.entry, args: [] })),
+    { name: SELF_COMPILE, entry: "src/compile.ts", args: [] },
   ]
 }
 
@@ -1171,16 +1185,23 @@ const change = (count, base) => (count - base) / base
  * caller's variables nor the checkout's path reach the loader. bench/README.md
  * has the measurements that show what is left.
  */
-const countInstructions = async (valgrind, exe, args, name) => {
-  const dir = path.dirname(exe)
-  const out = path.join(dir, `${name}.cachegrind`)
+const countInstructions = async (
+  valgrind,
+  exe,
+  args,
+  name,
+  { cwd = path.dirname(exe), outDir: at = cwd } = {}
+) => {
+  const dir = cwd
+  const out = path.join(at, `${name}.cachegrind`)
+  const preload = path.relative(dir, path.join(at, FIXED_KEY))
   const r = await runAsync(
     valgrind,
     [
       "--tool=cachegrind",
       "--cache-sim=no",
       `--cachegrind-out-file=${out}`,
-      `./${path.basename(exe)}`,
+      `./${path.relative(dir, exe)}`,
       ...args,
     ],
     {
@@ -1191,7 +1212,7 @@ const countInstructions = async (valgrind, exe, args, name) => {
         ...PINNED_CRYPTO,
         ...PINNED_CHECKSUM,
         NISH_NUM_THREADS: PINNED_THREADS,
-        LD_PRELOAD: `./${FIXED_KEY}`,
+        LD_PRELOAD: `./${preload}`,
       },
       encoding: "utf8",
     }
@@ -1256,6 +1277,7 @@ const runInstructions = async () => {
       name !== "maps" &&
       name !== "crypto" &&
       name !== "std" &&
+      name !== "self" &&
       !ENTRY_COUNTED.some((b) => b.group === name) &&
       !names.includes(name)
     ) {
@@ -1387,6 +1409,25 @@ const countRows = async (valgrind, baseline, counted, wanted, runs) => {
     })
     jobs.push({ name: b.name, size: `n=${n}`, exe, args: b.args(n) })
   }
+  if (wanted(SELF_COMPILE, "self")) {
+    // Counted where it runs from, the checkout, so src/compile.ts and its
+    // `-o` are the relative paths a build passes and the count holds no
+    // part of the checkout's own path.
+    if (nishc.prefix.length > 0) {
+      fail(
+        `${SELF_COMPILE} counts a native compiler, and --compiler names ${nishc.cmd} ${nishc.prefix.join(" ")}`
+      )
+    }
+    const ir = path.join(src, SELF_COMPILE)
+    fs.rmSync(ir, { recursive: true, force: true })
+    jobs.push({
+      name: SELF_COMPILE,
+      size: "src/",
+      exe: nishc.cmd,
+      args: compileArgv(nishc, ["src/compile.ts", "-o", `${rel(ir)}${path.sep}`, "--profile", "speed"]),
+      at: { cwd: root, outDir: dir },
+    })
+  }
   const built = await pool(builds, defaultJobs(), async (b) => {
     const r = await runAsync(nishc.cmd, compileArgv(nishc, b.args), { cwd: root, encoding: "utf8" })
     process.stderr.write(".")
@@ -1407,7 +1448,7 @@ const countRows = async (valgrind, baseline, counted, wanted, runs) => {
   const rows = await pool(jobs, defaultJobs(), async (job) => {
     const counts = []
     for (let i = 0; i < runs; i++) {
-      counts.push(await countInstructions(valgrind, job.exe, job.args, job.name))
+      counts.push(await countInstructions(valgrind, job.exe, job.args, job.name, job.at))
     }
     const count = median(counts)
     const base = baseline.programs[job.name].instructions

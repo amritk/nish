@@ -442,7 +442,8 @@ Wall time on a virtual machine moves by more than a codegen regression of a few
 percent, so a regression can hide in the noise of the table above. What the
 compiler emits is also caught by a number that does not move:
 the instructions each program executes, counted by valgrind's cachegrind.
-`bench/instructions.json` holds one count for each of the seventy-six programs: the
+`bench/instructions.json` holds one count for each of the eighty programs, and one for the compiler
+itself (`self-compile`, below): the
 first eight above (`treesum` is not counted), the four map layout prototypes, the three `Map` measurements,
 the seven AWFY ports, fourteen crypto kernels (the eleven of
 `bench/crypto/`'s families, `hash/`'s SHA3-256 and `kem/`'s ML-KEM-768
@@ -475,6 +476,20 @@ class record's array fields written as JSON through a byte buffer held in a fiel
 with `NISH_NUM_THREADS=1` so a runner's core count does not move the count). `npm test`
 fails when any of them runs more than 0.1% above its count.
 
+**The compiler's own speed is a row.** `self-compile` counts the compiler under
+test (`--compiler`, `build/nish` by default; `node tests/run.js instructions`
+hands it `build/nish-test`, which the seed builds from `src/`) compiling
+`src/compile.ts` to IR alone: `--profile speed`, `--allow-panics`, `-o <dir>/`
+and no link, so clang and lld are not in the count. It runs from the checkout
+root with relative paths. A copy of the checkout at a path 57 characters longer
+counted 12,521,522,016 against 12,520,201,415 (+0.011%, inside the tolerance),
+and two runs in one place agree to the instruction. `--only self` counts it
+alone, in about a minute. Since `build/nish-test` is the seed's build of `src/`,
+the row moves with both: a change to `src/` that makes the compiler do more
+work raises it, and so does a seed bump whose codegen is slower. Either is a
+rise like any other, named with `--raise self-compile --why "..."`. WP95's
+rewrites of `src/` may not raise it ([`docs/wp14-selfhost.md`](../docs/wp14-selfhost.md) §2).
+
 `record-json`'s before/after comparison has its own runner, which builds
 `bench/record-json.ts` with two compilers and checks each build's output
 against `JSON.stringify` before measuring:
@@ -499,7 +514,7 @@ listed. The file only shrinks: a line with no real reason, a line whose module a
 program now reaches, and a longer list than the check pins all fail.
 
 ```bash
-node bench/run.mjs --instructions            # count all seventy-five and print them against the baseline
+node bench/run.mjs --instructions            # count every row and print them against the baseline
 node bench/run.mjs --instructions --check    # ...and exit 1 when one is more than the tolerance above it
 node bench/run.mjs --instructions --update   # rewrite the counts in bench/instructions.json
 node bench/run.mjs --instructions --update --raise fib --why "..."   # ...letting fib rise, recorded in `raises`
@@ -591,7 +606,7 @@ If one does not, it exits 2 and names the count it misread.
 **Raising a baseline.** `--update` writes the counts it measured, the valgrind
 version and the commit, and leaves the sizes and the tolerance alone. The
 file-level `commit` and `valgrind` describe every count, so only an update of
-all seventy-five restamps them. `--update --only Queens` stamps a `commit` and
+every row restamps them. `--update --only Queens` stamps a `commit` and
 `valgrind` on the Queens entry alone, and the next full update clears them. Those two
 are edited by hand. A count falls, or appears for a new row with no stored
 count, without anything more. A count can rise only when it is named:
