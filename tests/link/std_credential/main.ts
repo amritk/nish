@@ -354,7 +354,13 @@ const unsafeDirectory = (): i32 => {
     t.eqStr(`mode ${mode}: the secret is as it was`, takeText(store, "alice"), "old")
   }
   writeFileSync(configured("plain"), "").isOk()
+  chmod("600", configured("plain"))
   t.eqStr("a plain file", everyCall(new CredentialStore("plain", CRED_BACKEND_FILE), "alice"), REFUSED)
+  t.eqStr(
+    "a base that is a plain file",
+    child("base-file", [`XDG_CONFIG_HOME=${configured("plain")}`], ["every", "tool"]),
+    REFUSED,
+  )
   // Another user's directory: root can make one, and anyone else has /root.
   if (geteuid() === 0) {
     seeded("foreign")
@@ -384,11 +390,18 @@ const unsafeFiles = (): i32 => {
   t.eqStr("a listed account with no file", take(store, "alice"), "NOT_FOUND")
   t.eqI32("is not in accounts", toI32(store.accounts().length), 0)
   t.eqStr("and can be stored again", `${putText(store, "alice", "old")} ${takeText(store, "alice")}`, "OK old")
+  createFileSync(`${dir}/${hex("ghost")}`, "boo", 0o600).isOk()
+  t.eqStr("a file the index does not list", take(store, "ghost"), "NOT_FOUND")
+  unlinkSync(`${dir}/${hex("ghost")}`).isOk()
   for (const mode of ["640", "604", "620"]) {
     chmod(mode, path)
     t.eqStr(`an account of mode ${mode}`, everyCall(store, "alice"), refusedFile)
   }
-  chmod("600", path)
+  unlinkSync(path).isOk()
+  mkdirSyncMode(path, 0o700).isOk()
+  t.eqStr("an account that is a directory", everyCall(store, "alice"), refusedFile)
+  run(["rmdir", path])
+  putText(store, "alice", "old")
 
   const index: string = `${dir}/credentials.index`
   const moved: string = `${scratch()}/index`
@@ -424,14 +437,16 @@ const damage = (): i32 => {
   const what: string[] = [
     "empty", "the last byte gone", "the count line gone", "another header", "no header", "a count too high",
     "a count too low", "a name gone", "text after the end", "an empty line after the end", "a backend unknown here",
-    "an odd name", "a name in capitals", "an empty name", "a name too long", "a name that climbs",
+    "an odd name", "a name in capitals", "an empty name", "a name too long", "another word before a name",
+    "a name that climbs",
   ]
   const texts: string[] = [
     "", good.slice(0, good.length - 1), `nish-credential 1\n${a}`, `nish-credential 2\n${a}end 1\n`, `${a}end 1\n`,
     `nish-credential 1\n${a}end 2\n`, `nish-credential 1\n${a}end 0\n`, "nish-credential 1\nend 1\n", `${good}more`,
     `${good}\n`, `nish-credential 1\nother ${hex("alice")}\nend 1\n`, "nish-credential 1\nfile 616\nend 1\n",
     "nish-credential 1\nfile 6A\nend 1\n", "nish-credential 1\nfile \nend 1\n",
-    `nish-credential 1\nfile ${repeated("61", CRED_MAX_ACCOUNT + 1)}\nend 1\n`, "nish-credential 1\nfile ../a\nend 1\n",
+    `nish-credential 1\nfile ${repeated("61", CRED_MAX_ACCOUNT + 1)}\nend 1\n`,
+    `nish-credential 1\nfill ${hex("alice")}\nend 1\n`, "nish-credential 1\nfile ../a\nend 1\n",
   ]
   for (let i: i32 = 0; i < toI32(texts.length) && i < toI32(what.length); i = i + 1) {
     writeFileSync(index, texts[i]).isOk()
@@ -524,19 +539,28 @@ const locks = (): i32 => {
   createFileSync(lock, "0123456789abcdef0123456789abcdef 1", 0o600).isOk()
   t.eqStr("held since 1970: still held", putText(store, "alice", "new"), "LOCKED")
   unlinkSync(lock).isOk()
-  createFileSync(lock, "", 0o600).isOk()
-  run(["touch", "-d", "2 hours ago", lock])
-  t.eqStr("held, with nothing in it", putText(store, "alice", "new"), "LOCKED")
-  const older: i32 = heldFor(store)
-  t.ok("its age, from its mtime", older >= 7200 && older < 7260)
-  unlinkSync(lock).isOk()
+  // No time can be read from any of these, so the age is the mtime's.
+  const what: string[] = ["nothing", "no time", "a time with a letter", "a time past any clock", "a third word"]
+  const texts: string[] = ["", "x ", "x 17a", `x ${repeated("9", 40)}`, "x 17 18"]
+  for (let i: i32 = 0; i < toI32(texts.length) && i < toI32(what.length); i = i + 1) {
+    createFileSync(lock, texts[i], 0o600).isOk()
+    run(["touch", "-d", "2 hours ago", lock])
+    t.eqStr(`held, with ${what[i]} in it`, putText(store, "alice", "new"), "LOCKED")
+    const older: i32 = heldFor(store)
+    t.ok("its age, from its mtime", older >= 7200 && older < 7260)
+    unlinkSync(lock).isOk()
+  }
   createFileSync(lock, `x ${now + toI64(5000)}`, 0o600).isOk()
   putText(store, "alice", "new")
   t.eqI32("a lock from the future has no age", heldFor(store), 0)
 
   const token: string = "0123456789abcdef0123456789abcdef"
   const left: string[] = [`${hex("alice")}.${token}.tmp`, `credentials.index.${token}.tmp`]
-  const kept: string[] = ["mine.tmp", `mine.${token}.tmp`, `${hex("alice")}.tmp`, `${hex("alice")}.${token}`]
+  const alice: string = hex("alice")
+  const kept: string[] = [
+    "mine.tmp", `mine.${token}.tmp`, `.${token}.tmp`, `${alice}.tmp`, `${alice}.${token}`, `${alice}.${token}.bak`,
+    `${alice}-${token}.tmp`, `${alice}.${token.slice(1)}z.tmp`,
+  ]
   for (const name of left) {
     writeFileSync(`${dir}/${name}`, "left").isOk()
   }
@@ -545,7 +569,10 @@ const locks = (): i32 => {
   }
   t.eqStr("a locked call removes nothing", `${putText(store, "alice", "new")} ${there(`${dir}/${left[0]}`)}`, "LOCKED true")
   t.eqStr("breakLock", codeName(store.breakLock()), "OK")
-  const clean: string = [hex("alice"), `${hex("alice")}.${token}`, `${hex("alice")}.tmp`, "credentials.index", "mine.0123456789abcdef0123456789abcdef.tmp", "mine.tmp"].join(" ")
+  const clean: string = [
+    `.${token}.tmp`, alice, `${alice}-${token}.tmp`, `${alice}.${token}`, `${alice}.${token}.bak`,
+    `${alice}.${token.slice(1)}z.tmp`, `${alice}.tmp`, "credentials.index", `mine.${token}.tmp`, "mine.tmp",
+  ].join(" ")
   t.eqStr("removes the lock and its holder's files only", names(dir), clean)
   for (const name of left) {
     writeFileSync(`${dir}/${name}`, "left").isOk()
@@ -587,6 +614,36 @@ const locks = (): i32 => {
     }
   }
   t.eqBool("a writer gives back only its own lock", survived, true)
+  return t.done()
+}
+
+/** Runs `role` with no file allowed past `blocks` blocks, so a longer write fails as on a full disk. */
+const capped = (tag: string, blocks: i32, role: string[]): string => {
+  // `cat` has no limit, so what the role prints still reaches the file.
+  const script: string = `(ulimit -f ${blocks}; trap "" XFSZ; exec "$@") | cat`
+  return child(tag, [`XDG_CONFIG_HOME=${scratch()}/config`, "sh", "-c", script, "sh"], role)
+}
+
+const failures = (): i32 => {
+  const t = new Suite("credential: a write that fails")
+  const store: CredentialStore = seeded("full")
+  const dir: string = configured("full")
+  const secret: string = `${dir}/${hex("alice")}`
+  const both: string = names(dir)
+  t.eqStr("the lock", capped("full-lock", 0, ["set", "full"]), `STORE ${dir}/credentials.lock could not be made`)
+  t.eqStr("the lock: nothing is left", names(dir), both)
+  // A block is 512 bytes or 1024, by the shell: 65,536 bytes are over eight of either.
+  t.eqStr("a secret", capped("full-secret", 8, ["large", "full"]), `STORE ${secret} could not be written`)
+  t.eqStr("a secret: the old one is whole", takeText(store, "alice"), "old")
+  t.eqStr("a secret: nothing is left", names(dir), both)
+  // Ten names of 100 bytes make an index of over 2,000 bytes.
+  for (let i: i32 = 0; i < 10; i = i + 1) {
+    putText(store, repeated(`${i}`, CRED_MAX_ACCOUNT), "x")
+  }
+  const all: string = names(dir)
+  t.eqStr("the index", capped("full-index", 1, ["set", "full"]), `STORE ${dir}/credentials.index could not be written`)
+  t.eqStr("the index: nothing is left", names(dir), all)
+  t.eqI32("the index: every name is there", toI32(store.accounts().length), 11)
   return t.done()
 }
 
@@ -647,7 +704,7 @@ const churn = (service: string): i32 => {
 }
 
 const suite = (): i32 => {
-  return roundTrip() + limits() + places() + unsafeDirectory() + unsafeFiles() + damage() + locks() + race()
+  return roundTrip() + limits() + places() + unsafeDirectory() + unsafeFiles() + damage() + locks() + failures() + race()
 }
 
 export const main = (): i32 => {
@@ -669,6 +726,9 @@ export const main = (): i32 => {
       console.log(take(store, process.argv[3]))
     } else if (role === "every") {
       console.log(everyCall(store, "alice"))
+    } else if (role === "large") {
+      const answer: string = put(store, "alice", filled(CRED_MAX_SECRET))
+      console.log(answer === "OK" ? answer : `${answer} ${store.detail()}`)
     } else if (putText(store, "a", "x") === "OK") {
       console.log("OK")
     } else {

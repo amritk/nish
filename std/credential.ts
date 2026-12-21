@@ -290,7 +290,7 @@ const replaceFile = (path: string, bytes: readonly u8[], token: string): boolean
  */
 const isTemporary = (name: string): boolean => {
   const length: i32 = toI32(name.length)
-  if (length < TEMP_SUFFIX || !name.endsWith(".tmp")) {
+  if (!name.endsWith(".tmp")) {
     return false
   }
   const dot: i32 = length - TEMP_SUFFIX
@@ -355,7 +355,7 @@ const indexText = (names: readonly string[]): string => {
 
 /** The decimal number `text` is, or -1. */
 const parseSeconds = (text: string): i64 => {
-  if (text === "" || toI32(text.length) > 10) {
+  if (text === "") {
     return toI64(-1)
   }
   let value: i64 = 0
@@ -494,9 +494,6 @@ export class CredentialStore {
     // The base is one level at most: XDG asks for 0700 when it has to be made.
     mkdirSyncMode(this.base, 0o700).isOk()
     mkdirSyncMode(this.dir, 0o700).isOk()
-    if (inspect(this.dir, KIND_DIRECTORY) !== PATH_PRIVATE) {
-      return this.finish(CRED_E_STORE, `${this.dir} is not a directory only this user can reach`)
-    }
     const token: string = this.lock()
     if (token === "") {
       return this.lastCode
