@@ -2013,7 +2013,7 @@ export const checkJsonOptions = (ctx: CheckContext, info: StructInfo): void => {
  * route whose receiver is `JsonCoerceDecoder`, which holds the repair state so
  * that `JsonDecoder`, and a strict class's decode, carry none of it.
  */
-export const JSON_DECODE_COERCE: string = "jsonDecodeCoerce"
+const JSON_DECODE_COERCE: string = "jsonDecodeCoerce"
 
 /** The class `jsonDecodeCoerce` decodes through: it wraps a `JsonDecoder` as its field `d`. */
 export const JSON_COERCE_DECODER: string = "JsonCoerceDecoder"
@@ -3099,7 +3099,7 @@ const jsonAddChecks = (
 }
 
 /** The `JsonDecoder` that `receiver` wraps as its field `d`, when it is `JsonCoerceDecoder`. */
-export const jsonWrappedDecoder = (
+const jsonWrappedDecoder = (
   program: CheckedProgram,
   table: TypeTable,
   receiver: StructInfo

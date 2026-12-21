@@ -1871,8 +1871,7 @@ export class JsonDecoder {
     const tok: JsonTokenizer = this.tok
     const src: u8[] = tok.src
     const bytes: u8[] = n.bytes
-    const start: i32 = tok.tokStart
-    const end: i32 = tok.tokEnd
+    const { tokStart: start, tokEnd: end } = tok
     let copied: i32 = 0
     for (let i: i32 = start; i >= 0 && i < end && i < toI32(src.length); i += 1) {
       // Read into a local first: a push ends what the guard proved about `i`.
