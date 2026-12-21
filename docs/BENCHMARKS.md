@@ -7119,6 +7119,57 @@ How each line is assigned, with run a at 10,000 connections as the example (LL r
 
 The per-line figures come from `callgrind_annotate --auto=yes --context=0 --show=DLmr,DLmw --threshold=100` on each run's `cg.20000` and `cg.60000`. The `memcpy` callers come from `--tree=caller` with the same `--show`. `callgrind_annotate` prints its source sections in Perl's hash order. A parser that keys each count to the last `-- line N` header has to stop at the `events annotated` totals row, or a run whose last section is `runtime-uring.c` books the file's totals to its last line. With that stop, the assignment is identical under `PERL_HASH_SEED` 3 and 5.
 
+## One record a ring slot
+
+What a ring connection's state costs in the cache once each ring slot is one 128-byte record holding both the ring's slot entry and the net layer's connection (#3411, NURING-71 in [`security/net-uring.md`](https://github.com/amritk/nish/blob/main/docs/security/net-uring.md)). Before, the two lived in two tables: a 24-byte `ur_slot` at a 24-byte stride and an 88-byte `nr_conn` at an 88-byte stride. The figures are `bench/http-server-ring/callgrind.sh`'s `runtime-miss` and `process-miss` lines, **callgrind's simulated cache, not a hardware count**. The D1 is 48 KiB and 12-way (callgrind's default for this host) and the LL 1 MiB and 16-way (`--LL 1048576,16,64`), with no hardware prefetcher, the part of a real core this layout is built for: on a CPU, an adjacent-line prefetch of one of a record's two lines brings the other.
+
+The base is `main` at `c5c6c6b88`. The new side is this section's commit, the squash commit of the pull request that added it. The bench code is that commit's for both sides: `callgrind.sh` and `reqs.c` with `--shuffle`, which that pull request adds, and an unchanged `server.ts`. The base's compiler was built in a checkout of `c5c6c6b88`, so its link read that commit's `runtime/` and `std/`. The machine is a 4-vCPU cloud container reporting "Intel(R) Xeon(R) Processor @ 2.30GHz", with valgrind 3.22.0 and clang 18.1.3, on 2026-12-21. Each point ran 5 rounds, interleaved base then new, and each cell gives the median of the 5 with the lowest and highest in brackets. The A-vs-A band is each side's own spread over its 5 rounds of one binary. Every run exited 0. Each side's 20 servers are byte-identical (base sha256 `a65a912e…`, new `3916de55…`), and every answer matched the other side's byte for byte apart from the `Date` header.
+
+```bash
+bash bench/http-server-ring/callgrind.sh --compiler "$BASE/build/nish" --conns 10000 --n1 20000 --n2 60000 --LL 1048576,16,64 --top 25 --out "$TMPDIR/order-base-10000-r1"
+bash bench/http-server-ring/callgrind.sh --conns 10000 --n1 20000 --n2 60000 --LL 1048576,16,64 --top 25 --shuffle --out "$TMPDIR/shuffle-new-10000-r1"
+```
+
+The other runs change `--conns` to 18000 and drop or add `--shuffle`. 50,000 connections could not run here: the container's hard limit on open files is 20,000, so 18,000 is the second point instead, as in [the cache misses of a keep-alive request](#the-cache-misses-of-a-keep-alive-request). The 50,000-connection point is left for a host whose descriptor limit allows it.
+
+### The runtime's misses a request
+
+| order | connections | base runtime LL | new runtime LL | change | base runtime Ir | new runtime Ir |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| slot order | 10,000 | 4.71 [4.70–4.77] | 5.15 [5.09–5.17] | +9.3% | 957.7 [952.6–979.6] | 934.6 [916.3–936.2] |
+| slot order | 18,000 | 4.81 [4.79–4.84] | 5.25 [5.14–5.26] | +9.1% | 961.8 [945.1–976.8] | 914.5 [898.1–926.8] |
+| shuffled | 10,000 | 6.57 [6.50–6.59] | 5.10 [5.09–5.18] | −22.4% | 953.7 [952.3–959.9] | 920.1 [912.8–939.1] |
+| shuffled | 18,000 | 7.10 [7.02–7.19] | 5.21 [5.14–5.25] | −26.6% | 958.6 [936.8–989.0] | 932.4 [912.5–957.7] |
+
+Runtime LL is the LL read plus write misses of the functions `runtime-net.c` and `runtime-uring.c` define, self cost; runtime Ir is their instructions. The bands of runtime LL are 0.03 to 0.17 a request. In slot order the new side misses 0.44 a request more at both points, past every band. Shuffled, it misses 1.47 fewer at 10,000 and 1.89 fewer at 18,000, again past every band. Runtime Ir is lower in every row; at three points every new round is below every base round, and shuffled at 18,000 the two sides' ranges overlap.
+
+### The process
+
+| order | connections | base process LL | new process LL | change | base process Ir | new process Ir |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| slot order | 10,000 | 44.20 [43.89–44.33] | 44.78 [43.94–44.81] | +1.3% | 9,593.6 [9,588.8–9,664.7] | 9,609.9 [9,545.0–9,614.8] |
+| slot order | 18,000 | 48.64 [48.48–49.29] | 48.91 [48.66–49.07] | +0.6% | 9,677.0 [9,605.8–9,890.1] | 9,627.7 [9,480.5–9,695.0] |
+| shuffled | 10,000 | 50.01 [49.99–50.19] | 47.89 [47.84–48.40] | −4.2% | 9,588.5 [9,588.0–9,590.7] | 9,543.2 [9,539.9–9,614.9] |
+| shuffled | 18,000 | 55.67 [54.92–55.80] | 53.06 [52.76–53.55] | −4.7% | 9,677.7 [9,468.2–9,773.4] | 9,717.2 [9,679.3–9,750.2] |
+
+In slot order the process's LL misses overlap between the sides at both points. Shuffled, every new round is below every base round. The process's instructions overlap in every row.
+
+### Why slot order ranks the layouts the other way
+
+`reqs.c` without `--shuffle` sends on every connection in connect order and then reads every answer in the same order, so the server reaches the ring's slots in order twice a round: once when it reaps each receive, and once when the program reads it. Between the two passes it touches 10,000 or 18,000 connections' state, more than the modelled 1 MiB LL holds, so a connection's lines are gone by the second pass in both layouts. In the base's dense tables, neighbouring slots share lines: a 64-byte line holds parts of three or four `ur_slot`s, and an 88-byte `nr_conn` spans two or three lines it shares with its neighbours, so a walk in slot order misses a fraction of a line for each. A 128-byte record shares no line, so each touch misses a whole line. These are the LL misses a request of the lines that miss most in round 1 at 10,000 connections (`callgrind_annotate --show=DLmr,DLmw`, `cg.60000` less `cg.20000`, over 40,000):
+
+| line | slot order base | slot order new | shuffled base | shuffled new |
+| --- | ---: | ---: | ---: | ---: |
+| `ur_complete`'s stale check (`r->sl[slot].st`) | 0.38 | 1.00 | 0.54 | 0.98 |
+| `nr_dispatch`'s first read of the connection (`!c->open`) | 0.75 | — | 0.85 | — |
+| `nr_bits`'s read (`c->rlen > c->roff`) | 0.62 | 1.02 | 0.55 | 0.97 |
+| `nr_unlist`'s unlink from the ready list (`v->next->prev`, a write) | 0.64 | 1.03 | 0.98 | 1.02 |
+| `nr_dispatch`'s store of the receive queue (`c->rbuf = p`, a write) | — | 1.00 | — | 0.98 |
+| `nish_uring_queued`'s read (`r->sl[slot].qbytes`) | 0.12 | — | 0.78 | — |
+| `nr_touch`'s check before an append (`v->loop`, `v->listed`) | — | — | 0.43 | — |
+
+A dash is under 0.10. In the new layout `nr_dispatch`'s first read of the connection and `nish_uring_queued`'s read hit record lines an earlier read in the same pass brought in, while `ur_complete`'s and `nr_bits`'s reads each miss the record's first line, once in each pass. In slot order the base's neighbours pay for those lines' misses, and the new layout's four whole-line misses come to more. In a random order the base's lines share nothing either, and its separate tables cost the extra lines. The bench's slot order is an artefact of a lockstep client, so the shuffled rows are the ones that model traffic that does not arrive in accept order. Neither models the adjacent-line prefetcher, which on a CPU would fetch a record's second line with its first.
+
 ## A word-sized `Result` at a `std/` export as its arms (#3293)
 
 The change is kept: a word-sized `Result` (`Result<boolean, i32>`,
