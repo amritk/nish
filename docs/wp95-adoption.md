@@ -352,7 +352,7 @@ second test for a field that cannot be null.
 
 The rule was narrowed so that these sites do not count:
 
-- **A read with an element link:** `src/contracts/fault.ts:831` and
+- **A read whose last link is an element:** `src/contracts/fault.ts:831` and
   `src/driver/compilation.ts:5544`. Nish refuses `??` defaulting an element
   read.
 - **A `Map.get` miss turned into `null`:** `std/cli-args.ts:1185`,

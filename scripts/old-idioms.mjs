@@ -18,7 +18,7 @@
 //   nullish            `a === null ? d : a`, `a !== null ? a : d`, the same with
 //                      `undefined`, and the guarded reads `a === null ? null : a.f`
 //                      and `a !== null ? a.f : null` (S2: `??` and `?.`); not a test
-//                      after `&&` or `||`, a read with an element link, nor
+//                      after `&&` or `||`, a read whose last link is an element, nor
 //                      `a !== undefined ? a : null`, which Nish's `??` refuses
 //   index-loop         `for (let i = 0; i < xs.length; i++)` whose body uses `i` only
 //                      as `xs[i]` and never assigns `xs[i]` (S3: for-of)
@@ -257,13 +257,14 @@ const nullishSites = (src) => {
     const no = branch(src, yes.end + 1, false)
     const [onNull, onValue] = op === "===" ? [yes.text, no.text] : [no.text, yes.text]
     // Nish refuses `??` defaulting an element read (past the end JavaScript answers the
-    // default where Nish panics), so a guarded read with an element link outside a call's
-    // arguments has no `?.` spelling.
+    // default where Nish panics), so a guarded read whose last link, outside a call's
+    // arguments, is an element has no `?.` spelling. A mid-chain element does:
+    // `a?.xs[0].name ?? null` compiles.
     let links = onValue
     while (/\([^()]*\)/.test(links)) {
       links = links.replace(/\([^()]*\)/g, "")
     }
-    const read = onValue.startsWith(`${a}.`) && !links.includes("[")
+    const read = onValue.startsWith(`${a}.`) && !links.trimEnd().endsWith("]")
     // `a !== undefined ? a : null` turns a `Map.get` miss into `null`: Nish's `??` keeps
     // the operand's type, so `a ?? null` is refused and the ternary has no new spelling.
     const toNull = nil === "undefined" && onNull === "null"
@@ -552,9 +553,11 @@ const planted = [
   /* 34 */ "const n4 = p === null ? null : p.xs[0] // an element read: no `?.` spelling",
   /* 35 */ "const n5 = p === null ? null : p.at(xs[0]) // an element read in an argument",
   /* 36 */ "const n6 = m !== undefined ? m : null // undefined to null: no `??` spelling",
+  /* 37 */ "const n7 = p === null ? null : p.xs[0].name // a mid-chain element: `p?.xs[0].name ?? null`",
+  /* 38 */ "const n8 = p || x !== null ? x : d // a disjunct: not nullish",
 ].join("\n")
 const plantedWant = {
-  nullish: [1, 2, 3, 35],
+  nullish: [1, 2, 3, 35, 37],
   "index-loop": [6],
   "kind-consts": [9, 10],
   "consecutive-loads": [12, 16],
