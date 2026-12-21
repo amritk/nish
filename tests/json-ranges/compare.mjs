@@ -6,8 +6,9 @@
 
 /**
  * Where the two differ and both are kept as they are: the document, the JSON
- * Pointer, and which range. A difference that is not listed fails the check,
- * and so does an entry that no longer differs.
+ * Pointer, which range, and the one Nish answers, in UTF-16 units. A difference
+ * that is not listed fails the check, and so does another answer at a listed
+ * place, and an entry that no longer differs.
  *
  * Every one follows from a repeated key. Both parsers keep its last value, but
  * `@stoplight/json` looks a path up in a tree that keeps every member, and
@@ -18,14 +19,31 @@
  * unrelated one, in `@stoplight/json`'s tree.
  */
 export const KNOWN_DIFFERENCES = [
-  { document: "a repeated key", pointer: "/a", range: "value" },
-  { document: "a repeated key", pointer: "/a/c", range: "value" },
-  { document: "a repeated key", pointer: "/a/c", range: "key" },
-  { document: "y_object_duplicated_key.json", pointer: "/a", range: "value" },
-  { document: "y_object_duplicated_key_and_value.json", pointer: "/a", range: "value" },
+  { document: "a repeated key", pointer: "/a", range: "value", answer: "27..36" },
+  { document: "a repeated key", pointer: "/a/c", range: "value", answer: "33..35" },
+  { document: "a repeated key", pointer: "/a/c", range: "key", answer: "28..31" },
+  { document: "y_object_duplicated_key.json", pointer: "/a", range: "value", answer: "13..16" },
+  { document: "y_object_duplicated_key_and_value.json", pointer: "/a", range: "value", answer: "13..16" },
 ]
 
-/** The arguments `reference.ts` takes: each document's UTF-8 bytes in hex. */
+/**
+ * `ranges.json` from its text, or a fixture of no documents, which
+ * `rangeProblems` refuses, when the text is missing, is not JSON or has not the
+ * shape the generator writes.
+ */
+export const readFixture = (text) => {
+  try {
+    const { documents } = JSON.parse(text)
+    if (documents.every((one) => typeof one.text === "string" && Array.isArray(one.ranges))) {
+      return { documents }
+    }
+  } catch {
+    // Said by `rangeProblems`, which names the command that rewrites the file.
+  }
+  return { documents: [] }
+}
+
+/** The documents `reference.ts` takes as arguments: each document's UTF-8 bytes in hex. */
 export const documentArguments = (recorded) =>
   recorded.documents.map(({ text }) => Buffer.from(text, "utf8").toString("hex"))
 
@@ -98,14 +116,16 @@ export const rangeProblems = (documents, recorded, output, known = KNOWN_DIFFERE
   if (sections.length !== recorded.documents.length) {
     problems.push(`${sections.length} documents printed, ${recorded.documents.length} recorded`)
   }
-  const unused = new Set(known.map(({ document, pointer, range }) => `${document}: ${range} ${pointer}`))
+  const unused = new Map(
+    known.map(({ document, pointer, range, answer }) => [`${document}: ${range} ${pointer}`, answer])
+  )
   for (const [i, document] of recorded.documents.entries()) {
     const [error, ...lines] = (sections[i] ?? "").split("\n").filter((line) => line.length > 0)
     if (document.ranges.length === 0) {
       problems.push(`${document.name}: no range is recorded`)
     }
     if (error !== "0") {
-      problems.push(`${document.name}: parseRanged answers ${error ?? "nothing"}`)
+      problems.push(`${document.name}: Nish answers ${error ?? "nothing"}`)
       continue
     }
     const wanted = wantedRanges(document)
@@ -113,12 +133,19 @@ export const rangeProblems = (documents, recorded, output, known = KNOWN_DIFFERE
     for (const at of new Set([...wanted.keys(), ...printed.keys()])) {
       const want = wanted.get(at) ?? "none"
       const got = printed.get(at) ?? "none"
-      if (want !== got && !unused.delete(`${document.name}: ${at}`)) {
-        problems.push(`${document.name}: ${at}: parseRanged ${got}, jsonc-parser ${want}`)
+      if (want === got) {
+        continue
+      }
+      const place = `${document.name}: ${at}`
+      const answer = unused.get(place)
+      unused.delete(place)
+      if (answer !== got) {
+        const listed = answer === undefined ? "" : `, and the known difference is ${answer}`
+        problems.push(`${place}: Nish ${got}, jsonc-parser ${want}${listed}`)
       }
     }
   }
-  for (const entry of unused) {
+  for (const entry of unused.keys()) {
     problems.push(`${entry}: a known difference that no longer differs`)
   }
   return problems

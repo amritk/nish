@@ -28,7 +28,7 @@ const target = path.join(root, "tests", "json-ranges", "ranges.json")
 /** The version Spectral 6 resolves of each; `@stoplight/json` asks for jsonc-parser `~2.2.1`. */
 const VERSIONS = { "@stoplight/json": "3.21.7", "jsonc-parser": "2.2.1" }
 
-/** `parseWithPointers`, from `VERSIONS` installed into `dir`. */
+/** `@stoplight/json`, from `VERSIONS` installed into `dir`. */
 const install = (dir) => {
   fs.writeFileSync(path.join(dir, "package.json"), JSON.stringify({ private: true, dependencies: VERSIONS }))
   const npm = spawnSync("npm", ["install", "--ignore-scripts", "--no-audit", "--no-fund"], {
@@ -46,29 +46,46 @@ const install = (dir) => {
   if (version !== VERSIONS["jsonc-parser"]) {
     throw new Error(`@stoplight/json runs jsonc-parser ${version}, not ${VERSIONS["jsonc-parser"]}`)
   }
-  return load(stoplight).parseWithPointers
+  return load(stoplight)
 }
 
+/** The JSON Pointer of a path. */
+const pointerOf = (steps) =>
+  steps.map((step) => `/${String(step).replaceAll("~", "~0").replaceAll("/", "~1")}`).join("")
+
 /**
- * The lines of `node` and everything in it: `[pointer, offset, length]`, and
- * an object's member adds `keyOffset, keyLength`, all in UTF-16 units.
+ * Whether `getLocationForJsonPath` looks `step` up as it is spelled. It reads
+ * one that `Number` takes for an integer as that integer, so it looks for the
+ * keys `""` and `" "` as `"0"`, and can find neither.
  */
-const rangesOf = (node, pointer, key) => {
+const isLookedUp = (step) => !Number.isInteger(Number(step)) || String(Number(step)) === String(step)
+
+/**
+ * The lines of `node`, the value at `steps`, and of everything in it:
+ * `[pointer, offset, length]`, and an object's member adds `keyOffset,
+ * keyLength`, all in UTF-16 units. `placed` is what `getLocationForJsonPath`
+ * answers for a path, and has to be `node`'s own range: that is the function
+ * Spectral places a finding with, and it gives lines and no offsets.
+ */
+const rangesOf = (placed, node, steps, key) => {
+  const pointer = pointerOf(steps)
+  if (steps.every(isLookedUp) && placed(steps)?.range !== node.range) {
+    throw new Error(`getLocationForJsonPath does not answer the value recorded at "${pointer}"`)
+  }
   const lines = [[pointer, node.offset, node.length, ...(key === null ? [] : [key.offset, key.length])]]
   if (node.type === "array") {
     for (const [i, child] of node.children.entries()) {
-      lines.push(...rangesOf(child, `${pointer}/${i}`, null))
+      lines.push(...rangesOf(placed, child, [...steps, i], null))
     }
   } else if (node.type === "object") {
     const seen = new Set()
     for (const { children } of node.children) {
       const [name, value] = children
-      // `getLocationForJsonPath` answers the first property that has the key,
-      // so a later one with the same key is at no path.
+      // `placed` answers the first property that has the key, so a later one
+      // with the same key is at no path.
       if (!seen.has(name.value)) {
         seen.add(name.value)
-        const step = name.value.replaceAll("~", "~0").replaceAll("/", "~1")
-        lines.push(...rangesOf(value, `${pointer}/${step}`, name))
+        lines.push(...rangesOf(placed, value, [...steps, name.value], name))
       }
     }
   }
@@ -78,13 +95,14 @@ const rangesOf = (node, pointer, key) => {
 const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "nish-json-ranges-"))
 let recorded
 try {
-  const parseWithPointers = install(scratch)
+  const { getLocationForJsonPath, parseWithPointers } = install(scratch)
   recorded = documents.map(({ name, text }) => {
-    const { ast, diagnostics } = parseWithPointers(text)
+    const parsed = parseWithPointers(text)
+    const { ast, diagnostics } = parsed
     if (diagnostics.length > 0) {
       throw new Error(`jsonc-parser refuses "${name}": ${JSON.stringify(diagnostics)}`)
     }
-    return { name, text, ranges: rangesOf(ast, "", null) }
+    return { name, text, ranges: rangesOf((steps) => getLocationForJsonPath(parsed, steps), ast, [], null) }
   })
 } finally {
   fs.rmSync(scratch, { recursive: true, force: true })

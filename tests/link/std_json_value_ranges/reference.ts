@@ -1,7 +1,10 @@
-// The ranges `parseRanged` records, printed for `tests/run.js` to hold against
-// jsonc-parser's (tests/json-ranges/). Each argument is a document, the
-// lower-case hex of its UTF-8 bytes, so both runs, native and under Node, have
-// the same bytes to count offsets in.
+// The ranges `parseRanged` or `parseTextRanged` records, printed for
+// `tests/run.js` to hold against jsonc-parser's (tests/json-ranges/). The first
+// argument is the method's name, and each other one a document, the lower-case
+// hex of its UTF-8 bytes, so both runs, native and under Node, have the same
+// bytes to count offsets in. `parseTextRanged` takes them as the string
+// `String.fromBytes` makes, which under Node has one unit per byte, the only
+// kind it reads beyond ASCII there.
 //
 // One line per document, `document <error>`, then one per value in it:
 //
@@ -58,9 +61,11 @@ export const main = (): number => {
   const doc = new JsonDocument(new JsonLimits());
   // What JSON.parse, and so @stoplight/json, does with a repeated key.
   doc.duplicates = JSON_VALUE_DUPLICATE_LAST;
-  for (let i: i32 = 1; i < toI32(process.argv.length); i += 1) {
+  const text = process.argv[1] === "parseTextRanged";
+  for (let i: i32 = 2; i < toI32(process.argv.length); i += 1) {
     const bytes = jrUnhex(process.argv[i]);
-    const root = doc.parseRanged(bytes, 0, toI32(bytes.length));
+    const length = toI32(bytes.length);
+    const root = text ? doc.parseTextRanged(String.fromBytes(bytes, 0, length)) : doc.parseRanged(bytes, 0, length);
     if (root < 0) {
       console.log(`document ${root}@${doc.errorAt}`);
       continue;
