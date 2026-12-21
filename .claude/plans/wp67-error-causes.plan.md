@@ -90,7 +90,7 @@ stages:
         content: Add e.withTime(), returning a new Failure stamped with Date.now() as timed true plus time f64 (P10, not f64 | null), refused on wasm32 with a negative, so only a program that calls it holds CAP_CLOCK, recorded in src/capabilities/capabilities.ts and the tests/link caps goldens — see WP67 S2 — the class tag, context, timestamp and chain queries
         status: completed
       - id: has-find-code
-        content: Add e.hasCode(code) over every Failure link and findCause(e) taking its class from the declared type at the use (const db: DbError | null = findCause(err), per Q2), returning the first link of that class or null, a bare findCause(e) with no declared type refused, both walking with the D4 cycle check and 64-link cap — see WP67 S2 — the class tag, context, timestamp and chain queries
+        content: 'Add e.hasCode(code) over every Failure link and findCause(e) taking its class from the declared type at the use (const db: DbError | null = findCause(err), per Q2), returning the first link of that class or null, a bare findCause(e) with no declared type refused, both walking with the D4 cycle check and 64-link cap — see WP67 S2 — the class tag, context, timestamp and chain queries'
         status: completed
       - id: find-cause-code
         content: Add the code for a findCause whose declared type does not implement Error or is missing, with a tests/link negative and expected.err (moved from S1) — see WP67 S2 — the class tag, context, timestamp and chain queries
@@ -666,11 +666,7 @@ The page also covers the rest:
 
 Section 10 of the design note records this.
 
-Per D6, the compiler adopts causes for its own errors once the rolling freeze allows it. `src/` may not use `Error`, `Failure`, `context`, `findCause`, the chain builtins or a guarded `cause` until a release ships them and that release is the seed. S8:
-1. waits for that release;
-2. lists every place `src/` converts one Result error into another;
-3. keeps the cause at each one;
-4. turns the guard on for `src/`.
+The stage was planned, per D6, to wait for the release that ships causes, list every place `src/` converts one Result error into another, keep the cause at each, and turn the guard on for `src/`. 0.59.0 met all four: it is the seed, the list is empty, and NL2851 already applies to `src/`.
 
 ## Out of scope
 
