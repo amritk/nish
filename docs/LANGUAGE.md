@@ -16167,9 +16167,9 @@ export const main = (): i32 => {
   counts the rest. Text that is not one JSON value, such as a body cut
   short, stops the reading where it breaks and still answers
   `JSON_DECODE_OK`: the fields not yet read keep their initializers, and
-  `d.stopped` holds the error (`JSON_DECODE_OK` when the whole input was
+  `c.stopped` holds the error (`JSON_DECODE_OK` when the whole input was
   read), with `reason` and `errorAt` as before, so a caller that must refuse
-  a broken body checks `d.stopped`. Every field of a coerce class has a
+  a broken body checks `c.stopped`. Every field of a coerce class has a
   default it can take: a scalar, string or enum field with no initializer,
   a nested class that cannot be reset in place, or a union other than
   `T | null` is NL2902; `coerce` that is not `true` or `false`, or given
@@ -16177,7 +16177,8 @@ export const main = (): i32 => {
   `jsonDecode` over a coerce class, `jsonDecodeCoerce` over a strict one,
   and `jsonDecodeUnion` over a coerce class, is NL2903
   (`tests/link/json_coerce`, `json_reject_coerce_option`,
-  `json_reject_coerce_default`, `json_reject_coerce_mixed`).
+  `json_reject_coerce_default`, `json_reject_coerce_mixed`,
+  `json_reject_coerce_strict_class`, `json_reject_coerce_strict_decoder`).
 - **A `JsonNumber` is a number's text.** `JsonNumber`, from `nish/json-typed`,
   holds a number as the bytes it was written in, so a field of it decodes and
   encodes any number byte for byte: an integer wider than a `u64`, a fraction

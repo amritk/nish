@@ -73,7 +73,7 @@ value, and a TypeScript program checks or coerces it by hand or with a
 validator, which is a second walk over the tree. Nish's strict decode refuses
 `{"id":"7"}` for `id: i32`: `d.i32()` reads the token, finds a string, and
 fails with `JSON_DECODE_TYPE` at byte 6, the string's first byte. The read is
-`integer` (`std/json-typed.ts:1755`), which calls `wrongType` (`:1203`), which
+`integer` (`std/json-typed.ts:1755`), which calls `wrongType` (`:1177`), which
 fails at `this.tok.tokStart`. That stays the default.
 
 ## 2. What exists today
@@ -93,7 +93,7 @@ fails at `this.tok.tokStart`. That stays the default.
   `errorAt`), `ignoreUnknown` (`:1111`) and the map-key budget `maxMapKeys`.
   `fail(code, at)` (`:1189`) records only the first error. After a failure,
   `take` (`:1762`) returns at once, so every later read is a no-op.
-- `wrongType()` (`:1203`) and `unknownField()` (`:1962`) are `@internal` and
+- `wrongType()` (`:1177`) and `unknownField()` (`:1476`) are `@internal` and
   called by name by the generated decoder. `unknownField()` steps over an
   unknown key's value with the tokenizer's `skipValue` when `ignoreUnknown` is
   set (`:1983`).

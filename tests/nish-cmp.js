@@ -33323,6 +33323,18 @@ const DECLARED = [
     changelog: "restore byte-identical IR for a class with neither constraints nor coerce",
     why: "std/json-typed.ts's JsonDecoder drops the reference's trailing failedKeyword, its reason/stopped/errorAt fields and its repair counters, which move to the new JsonCoerceDecoder, so the decoder is { JsonTokenizer*, i32, i32, i32, i32, i1, i1, i32 } again where the reference lays it out with the coerce state; every module that loads its fields or declares its methods moves, json-typed.ll also defines JsonCoerceDecoder and its methods, and every later function id and value renumbers",
   })),
+  // WP61's zero-cost restore (#3511): the C header of each program that imports nish/json-typed's constraints.
+  ...[
+    ["docs/cookbook/json-constraints.ts", "json-constraints.h"],
+    ["bench/std-json-constraints.ts", "std-json-constraints.h"],
+    ["tests/link/json_constraints/main.ts", "main.h"],
+    ["tests/link/json_zero_cost/main.ts", "main.h"],
+  ].map(([program, file]) => ({
+    program,
+    file,
+    changelog: "restore byte-identical IR for a class with neither constraints nor coerce",
+    why: "JsonCoerceDecoder is a new exported class of std/json-typed, so the header forward-declares `struct JsonCoerceDecoder;` where the reference's next line was, and every later line shifts; no IR or layout changes",
+  })),
   // WP61's zero-cost restore (#3511): a negative new in this change.
   {
     program: "tests/link/json_reject_coerce_strict_decoder/main.ts",
