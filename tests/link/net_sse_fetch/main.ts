@@ -5,6 +5,7 @@
 // A reader that waited for the end of the stream would never get there, and the
 // server's deadline would fail the test.
 import { HttpOptions, HttpRequest, HttpResponse, fetchSync } from "nish/net/fetch";
+import { httpFieldBytes } from "nish/net/http-fields";
 import { SSE_ERR_LINE_TOO_LONG, SSE_EVENT, SseLimits, SseParser } from "nish/net/sse";
 import { netClose, netLocalPort, netRead, netWrite, pollAdd, pollCreate, pollRemove, pollWait, tcpAccept, tcpListen } from "nish:net";
 import { kill, monotonicNanos, platform, spawn, waitPid } from "nish:process";
@@ -24,14 +25,6 @@ const pause = (ms: i32): void => {
   netClose(loop);
 };
 
-const bytesOf = (s: string): u8[] => {
-  const out: u8[] = new Array<u8>(toI32(s.length));
-  for (let i: i32 = 0; i < toI32(s.length); i++) {
-    out[i] = toU8(s.charCodeAt(i));
-  }
-  return out;
-};
-
 // --- the server --------------------------------------------------------------
 
 const STREAM_HEAD: string = "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\n";
@@ -40,7 +33,7 @@ const STREAM_HEAD: string = "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\
 const chunk = (s: string): string => `${"0123456789abcdef".substring(toI32(s.length), toI32(s.length) + 1)}\r\n${s}\r\n`;
 
 class Conn {
-  buf: u8[] = [];
+  buf: u8[];
   /** The stream it holds open for `/next` to go on with: "live", "chunked" or "". */
   holds: string = "";
   fd: i32;
@@ -68,7 +61,7 @@ class Server {
   }
 
   send(c: Conn, s: string): void {
-    const b: u8[] = bytesOf(s);
+    const b: u8[] = httpFieldBytes(s);
     let at: i32 = 0;
     let tries: i32 = 0;
     while (at < toI32(b.length) && tries < 1000) {

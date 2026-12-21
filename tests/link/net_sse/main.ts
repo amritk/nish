@@ -73,14 +73,6 @@ const finish = (p: SseParser, out: string[]): string => {
   return out.join(" ");
 };
 
-/** `stream` read whole. */
-const whole = (stream: u8[], limits: SseLimits): string => {
-  const p: SseParser = new SseParser(limits);
-  const out: string[] = [];
-  give(p, stream, 0, toI32(stream.length), out);
-  return finish(p, out);
-};
-
 /** `stream` read in two pieces, the second from `at`. */
 const cutAt = (stream: u8[], at: i32, limits: SseLimits): string => {
   const p: SseParser = new SseParser(limits);
@@ -89,6 +81,9 @@ const cutAt = (stream: u8[], at: i32, limits: SseLimits): string => {
   give(p, stream, at, toI32(stream.length), out);
   return finish(p, out);
 };
+
+/** `stream` read whole. */
+const whole = (stream: u8[], limits: SseLimits): string => cutAt(stream, 0, limits);
 
 /** `stream` read a byte at a time. */
 const byBytes = (stream: u8[], limits: SseLimits): string => {
@@ -103,8 +98,8 @@ const byBytes = (stream: u8[], limits: SseLimits): string => {
 /** The transcript every way of cutting `stream` gives, or which one differs from the whole. */
 const readBytes = (stream: u8[], limits: SseLimits): string => {
   const want: string = whole(stream, limits);
-  // A cut at the end is the whole.
-  for (let at: i32 = 0; at < toI32(stream.length); at += 1) {
+  // A cut at either end is the whole.
+  for (let at: i32 = 1; at < toI32(stream.length); at += 1) {
     const got: string = cutAt(stream, at, limits);
     if (got !== want) {
       return `cut at ${at}: ${got}; whole: ${want}`;
@@ -181,10 +176,7 @@ const marks = (t: Suite): void => {
   const mark: u8[] = [0xef, 0xbb, 0xbf];
   const limits: SseLimits = limitsOf(64, 64);
   t.eqStr("a byte order mark at the start is skipped", readBytes(after(mark, "data:a\n\n"), limits), "|a||-1 0");
-  const twice: u8[] = after(mark, "");
-  for (const b of mark) {
-    twice.push(b);
-  }
+  const twice: u8[] = [0xef, 0xbb, 0xbf, 0xef, 0xbb, 0xbf];
   t.eqStr("only one is", readBytes(after(twice, "data:a\n\ndata:b\n\n"), limits), "|b||-1 0");
   t.eqStr("part of one is the start of a line", readBytes(after([0xef, 0xbb], "data:a\ndata:b\n\n"), limits), "|b||-1 0");
   t.eqStr("part of one with a line's end after it is a line", readBytes(after([0xef], "\ndata:b\n\n"), limits), "|b||-1 0");
