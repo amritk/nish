@@ -1867,10 +1867,6 @@ export const identifierBuiltinCalleesNamed = (
   if (name === "cErrno") {
     return out
   }
-  // WP99 S3: two header loads and an inline memmove.
-  if (name === "writeCBytes") {
-    return out
-  }
   return out
 }
 

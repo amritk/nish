@@ -1820,11 +1820,6 @@ const classifyArgumentUse = (unit: AnalysisUnit, table: TypeTable, list: Node, n
     if (index === 0 && (read === "uncheckedGet" || isSimdLoad(read))) {
       return use(USE_READ)
     }
-    // `writeCBytes(at, p)` (WP99 S3) is a `memmove` out of `p`'s buffer, whose
-    // elements are numbers, so it reads `p` and keeps nothing.
-    if (index === 1 && read === "writeCBytes") {
-      return use(USE_READ)
-    }
     // WP34 N2: `dst.set(p)` reads `p`'s elements into `dst`'s buffer and keeps
     // nothing — the elements are numbers, and the copy is a `memmove` whose
     // source is `nocapture readonly`.
@@ -5074,9 +5069,9 @@ class FactCollector {
     // `uncheckedSet` the store `xs[i] = v` is (`collectArrayFacts`), less the
     // bounds check, so neither lists `nish_panic_index`. The store's receiver
     // is a shared write above, through its `w`. `readCString` reads C's bytes
-    // up to the `NUL` (WP27 S3.3), `readStruct` a struct's worth (S4.2),
-    // `readCBytes` the count it is given, and `writeCBytes` stores through a
-    // pointer no parameter describes (WP99 S3).
+    // up to the `NUL` (WP27 S3.3), `readStruct` a struct's worth (S4.2), and
+    // `writeCBytes` stores through a pointer no parameter describes (WP99 S3).
+    // `readCBytes` needs no line: the array it allocates is a write already.
     const name = builtinNameOf(this.unit.program, node)
     // `nish:simd`'s load reads elements and its store writes them, as an
     // element access does, through a bounds check (`isSimdAccess`).
@@ -5085,7 +5080,6 @@ class FactCollector {
       name === "uncheckedGet" ||
       name === "readCString" ||
       name === "readStruct" ||
-      name === "readCBytes" ||
       name === "cErrno" ||
       isSimdLoad(name)
     ) {
