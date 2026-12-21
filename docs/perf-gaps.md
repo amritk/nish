@@ -1088,6 +1088,27 @@ the side this bench takes. Reaching Rust native needs a tune that leaves
 nbody where it is, which needs the `cmov` conversion to reach the one loop
 rather than the whole module, or profile data (`scripts/build.sh --pgo-use`).
 
+### #3567: reproduction at 825f2acb
+
+`taskset -c 3 node bench/run.mjs --interleaved --only result --rounds 7
+--base build/base-nish` on "Intel(R) Xeon(R) Processor @ 2.10GHz", pinned to
+CPU 3, base and head both `main` at 825f2acb (A-vs-A band ±1.3%):
+
+| side | median | spread | Nish ratio |
+| --- | ---: | ---: | ---: |
+| Nish | 129.7 ms | 14.7% | |
+| Rust -O3 native | 112.2 ms | 36.5% | 1.156, slower |
+| Rust -O3 | 287.4 ms | 5.9% | 0.451 |
+| C -O3 | 521.9 ms | 12.0% | 0.249 |
+| Go | 707.7 ms | 7.1% | 0.183 |
+| `--base` | 129.1 ms | 4.0% | 1.005, level |
+
+The hot loops, read with `objdump -d`: Nish unrolls the loop twice and
+tests `test $0x1; jne` with the `Err` side (`mov $0xffff; jmp back`) laid
+after the loop exit, so an `Err` iteration takes two branches. Rust native
+unrolls five times and lays `Err` as the fall-through of `je ok` and a
+`jmp merge`, one taken branch per iteration.
+
 ## par-compute: slower than Rayon (1.043) and Rayon native (1.046)
 
 `node bench/run.mjs --interleaved --only par`: 3 runs of 11 rounds each
