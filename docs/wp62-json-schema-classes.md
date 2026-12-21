@@ -1,13 +1,16 @@
 # WP62: Nish classes from a JSON Schema, keeping everything the schema says
 
-**Status: S1, S2 and S3 built.** S1 is the two typed JSON options
+**Status: S1, S2, S3 and S4 built, but for the coerce switch.** S1 is the two typed JSON options
 (§5.0); S2 is `nish schema` for plain objects (`src/tools/schema/emit.ts`,
 `src/tools/schema/cli.ts`, `tests/schema/`, `tests/link/schema_decode`). S3
 follows `$ref` and `$defs` within the document, OpenAPI `components.schemas`,
 maps, nullables, recursion, object defaults and `--omit`
 (`tests/link/schema_refs`), and writes tagged unions (a `const` tag or the
 OpenAPI `discriminator`) and the flat `allOf` merge (`tests/link/schema_unions`).
-S4 and S5 are design only. The stages are in
+S4 writes the validation keywords into WP61's `constraints`, checks `format`
+unless `--formats-as-tags` is given, and gives every field an initial value
+that meets them (`src/tools/schema/constraints.ts`, `tests/schema-corpus/`).
+The coerce switch (S4b) and S5 are design only. The stages are in
 §12 and on [its open-work issue](https://github.com/amritk/nish/issues/1860). The owner
 answered §10's `format` question (checked by default, #1962) and the reverse
 generator question (build `--emit-schema` in S5, #1971) on 2026-11-22. The plan that tracks the stages is
@@ -187,8 +190,7 @@ keyword the class cannot check is refused unless it is pure annotation, in
 which case it is kept as a comment.
 
 The only ways to keep less are the flags that ask for it by name: `--omit`,
-`--drop-vendor`, `--allow-unknown`, `--formats-as-tags` and
-`--before-constraints` (§9.2). The header's `Flags:` line records each one.
+`--drop-vendor`, `--allow-unknown` and `--formats-as-tags` (§9.2). The header's `Flags:` line records each one.
 
 A `default` the class cannot hold (§5.1) is not a refusal. JSON Schema's
 `default` is an annotation: no validator accepts or refuses an instance
@@ -229,7 +231,7 @@ the stage that lands the row (§12).
 
 | Keyword | Outcome | Where it goes |
 | --- | --- | --- |
-| `type: "integer"` | typed | `i64`; `i32`, `u32` or `u64` when `minimum` and `maximum` are both given and fit, compared exactly with `jsonNumberCompare`. **S2 narrows only on an exact range:** `minimum` and `maximum` exactly `u32`'s, `i32`'s, `u64`'s or `i64`'s range, or a lone `minimum` of 0 for `u64`; any other bound is a check and is refused until validation lands in S4. **The narrowing rule is WP62's own:** take the first of `u32`, `i32`, `u64`, `i64` whose range holds `[minimum, maximum]`. An `exclusiveMinimum` or `exclusiveMaximum` counts as the next integer inward. A bound on one side only gives `i64` (or `u64` when the minimum is 0 or more and there is no maximum). An `enum` or `const` of integers narrows to `i32` when every value fits, else to `i64`, never to `u32` or `u64`: WP61 takes `enum` on `i32` and `i64` only. An integer `enum` or `const` with a value outside `i64` is refused, under `--exact-numbers` too, since WP61 takes no `enum` on a `JsonNumber`. `x-nish` may pick a wider type, never a narrower one (§4.7). `JsonNumber` under `--exact-numbers`, so an integer past `i64` is not a `RANGE` error. S2 |
+| `type: "integer"` | typed | `i64`; `i32`, `u32` or `u64` when `minimum` and `maximum` are both given and fit, compared exactly with `jsonNumberCompare`. **The narrowing rule is WP62's own:** take the first of `u32`, `i32`, `u64`, `i64` whose range holds `[minimum, maximum]`. An `exclusiveMinimum` or `exclusiveMaximum` counts as the next integer inward. A bound on one side only gives `i64` (or `u64` when the minimum is 0 or more and there is no maximum). An `enum` or `const` of integers narrows to `i32` when every value fits, else to `i64`, never to `u32` or `u64`: WP61 takes `enum` on `i32` and `i64` only. An integer `enum` or `const` with a value outside `i64` is refused, under `--exact-numbers` too, since WP61 takes no `enum` on a `JsonNumber`. `x-nish` may pick a wider type, never a narrower one (§4.7). `JsonNumber` under `--exact-numbers`, so an integer past `i64` is not a `RANGE` error. **A machine integer reads integer spellings only:** `1.0` and `1e2` are integers to JSON Schema, and `nish/json-typed` answers `JSON_DECODE_RANGE` for them on an `i32`, `i64`, `u32` or `u64`; a `JsonNumber` takes them. S2, the narrowing S4 |
 | `type: "number"` | typed | `f64`; `JsonNumber` under `--exact-numbers`, or when a `multipleOf` or bound is not exactly an `f64`. WP61 refuses such a bound on an `f64` field and checks it exactly on a `JsonNumber` one (its "What a keyword means here"). An `f64` field loses what a double cannot hold (§8.1). S2 |
 | `type: "string"` | typed | `string`. S2 |
 | `type: "boolean"` | typed | `boolean`. S2 |
@@ -258,7 +260,7 @@ the generator translates nothing: WP61's "The decision" takes JSON Schema's keyw
 | `minimum`, `maximum`, `exclusiveMinimum`, `exclusiveMaximum`, `multipleOf` | integers, `f64`, `JsonNumber` | **WP62's own rule:** a bound equal to the narrowed type's own range (`minimum: 0` on a `u32`, `maximum: 4294967295` on a `u32`) is already the type's `RANGE` check and is not written as a constraint. A bound inside the range is written. The reverse generator writes the dropped bound back from the type (§8.1) |
 | `minItems`, `maxItems`, `uniqueItems` | arrays | `uniqueItems` on an array of objects is refused, as WP61's "Where the check goes, and the strict error" refuses it |
 | `minProperties`, `maxProperties` | `Map` | |
-| `enum` | `string`; integers, which narrow to `i32` or `i64` (WP61 takes `enum` on `string`, `i32` and `i64` only) | the field keeps its type and gains an `enum` constraint. When this was written, at `798636cb`, Nish had no string enums (NL1043); they have since landed ([String enums](LANGUAGE.md#string-enums)), and this design does not yet generate one. An integer `enum` with a value outside `i64` is refused, under `--exact-numbers` too (§4.3). Before S4 the values are kept as a `@enum` tag and the field is refused unless `--before-constraints` (§9.2) |
+| `enum` | `string`; integers, which narrow to `i32` or `i64` (WP61 takes `enum` on `string`, `i32` and `i64` only) | the field keeps its type and gains an `enum` constraint. When this was written, at `798636cb`, Nish had no string enums (NL1043); they have since landed ([String enums](LANGUAGE.md#string-enums)), and this design does not yet generate one. An integer `enum` with a value outside `i64` is refused, under `--exact-numbers` too (§4.3). |
 | `const` | `string`, integers as `enum` | an `enum` constraint of one value, or a union's tag (§4.5) |
 | `enum` or `const` on anything else | refused, except one case | refused on a `boolean`, a non-integer `number`, an object or an array, on a mixed `enum` (strings and numbers), and on an `enum` holding `null`. WP61 has no constraint for any of them, and a tag would let the class accept what the schema refuses. The one case kept: `enum: [true, false]` on a `boolean`, which is the type itself and is typed |
 | `contentEncoding`, `contentMediaType`, `contentSchema` | `string` | kept as `@contentEncoding`, `@contentMediaType` tags; the field stays a `string`. `contentSchema` is refused: it is a schema for the decoded content, which the class does not decode |
@@ -303,7 +305,7 @@ client.
   schema does not bound, `"JsonNumber"` on one number, a class `name`. A hint
   that would accept what the schema refuses — `i32` under a `maximum` past
   2^31 − 1 — is refused. `{"x-nish": {"coerce": true}}` on a `$defs` entry
-  or the root makes that class a WP61 coerce class (§5.5). The type hints land in S3, `coerce` in S4.
+  or the root makes that class a WP61 coerce class (§5.5). The type hints land in S3, `coerce` in S4b.
 - **Any other unknown keyword** — `minLenght`, a keyword of a draft the
   dialect does not have: **refused**, naming it and its pointer. Draft 2020-12
   calls an unknown keyword an annotation, but here a misspelt constraint would
@@ -639,7 +641,7 @@ WP61's other coerce rules hold too:
 - **`unknown` is not written** on a coerce class: coercion ignores unknown
   keys (§5.0).
 
-Coerce lands in S4, after WP61's stage "S2: coercion".
+Coerce lands in S4b, after WP61's stage "S2: coercion".
 
 ## 6. Names
 
@@ -761,11 +763,6 @@ What each field shows:
   constructor assigns (§5.0). It is never written as `string[] | null`.
 - **`unknown: "ignore"`**: the schema allows other keys, and this class
   ignores them whatever the decoder's `ignoreUnknown` says (§5.0).
-
-Before S4, the same schema is refused at `/properties/name` (`minLength`)
-unless `--before-constraints` is given, which `Flags:` then records. Should
-the owner order the generator before S1 (§10 question 1), `score` and `tags`
-are refused until it lands (§5.0).
 
 ## 8. The round trip, and the corpus test
 
@@ -894,8 +891,6 @@ nish schema <schema.json> -o <out.ts>
   [--allow-unknown <name>]   weakens: keep one unknown keyword as a tag (§4.7)
   [--drop-vendor]            weakens: drop x-* keywords (§4.7)
   [--formats-as-tags]        weakens: keep `format` as a tag, not a check (§4.4)
-  [--before-constraints]     weakens: before WP61's "S1: constraints in decode",
-                             keep validation keywords as tags
 ```
 
 The header's `Flags:` line lists every flag the run was given, in this
@@ -906,8 +901,7 @@ schema says:
 - `--omit`;
 - `--allow-unknown`;
 - `--drop-vendor`;
-- `--formats-as-tags`;
-- `--before-constraints`.
+- `--formats-as-tags`.
 
 Every other flag changes only names, types or the coerce mode. `Flags: (none)`
 means the file holds everything the schema says. `--omit` on a property of a
@@ -1126,8 +1120,7 @@ constraints in decode" lands; the coerce switch waits for WP61's "S2:
 coercion".
 
 **What lands:** §4.4 whole, with `format` checked by default; the
-`--formats-as-tags` and `--before-constraints` weakenings; §5.5's coerce
-switch, `--coerce` and `x-nish` `coerce`, with the transitivity check.
+`--formats-as-tags` weakening; and, as S4b, §5.5's coerce switch, `--coerce` and `x-nish` `coerce`, with the transitivity check.
 
 **Tests:**
 
@@ -1139,6 +1132,46 @@ switch, `--coerce` and `x-nish` `coerce`, with the transitivity check.
 - a coerce class reaching an unmarked class, refused with the path;
 - a coerce class with a non-nullable union, refused;
 - a non-empty array default in a coerce class, kept only as `@default`.
+
+**Built:** all but the coerce switch. `node tests/run.js schema` runs
+`tests/schema-corpus/corpus.js` (a directory per keyword family, each instance
+with its code and offset) and `tests/json-schema-suite/drive.js`, which wraps
+each packed group's schema as the one required field of a class.
+
+The driver matches 91 of the 224 tests in the ten packed files for these
+keywords; `left-out.txt` beside it names each of the others, and the run fails
+when that list is not exact:
+
+| File | Tests | Matched | Another JSON type | Integer spelling | In a refused group |
+| --- | --- | --- | --- | --- | --- |
+| `const` | 54 | 23 | 0 | 4 | 27 (9 groups) |
+| `enum` | 53 | 19 | 0 | 2 | 32 (9 groups) |
+| `uniqueItems` | 69 | 7 | 34 | 2 | 26 (4 groups) |
+| `multipleOf` | 11 | 10 | 1 | 0 | 0 |
+| `minimum` | 11 | 9 | 2 | 0 | 0 |
+| `maximum` | 8 | 7 | 1 | 0 | 0 |
+| `exclusiveMinimum` | 4 | 3 | 1 | 0 | 0 |
+| `exclusiveMaximum` | 4 | 3 | 1 | 0 | 0 |
+| `optional/bignum` | 9 | 9 | 0 | 0 | 0 |
+| `optional/float-overflow` | 1 | 1 | 0 | 0 | 0 |
+| **Total** | **224** | **91** | **40** | **8** | **85 (22 groups)** |
+
+- *Another JSON type*: the schema has no `type`, so upstream calls an instance
+  the keyword does not constrain valid ("ignores non-numbers"). The field has
+  the type the keyword constrains, and refuses any other.
+- *Integer spelling*: the instance is a number a machine integer does not
+  read, such as `1.0` (§4.3).
+- *In a refused group*: the generator refuses the schema. `const` is an object
+  (3 groups), an array without `items` (3), `null` (1) or a boolean (2);
+  `enum` mixes types (1), is on a nullable integer (1) or a boolean (2), holds
+  arrays without `items` (4) or is empty (1); `uniqueItems` is beside
+  `prefixItems` (4).
+
+The suite's files for `minLength`, `maxLength`, `pattern`, `minItems`,
+`maxItems`, `minProperties` and `maxProperties` are not packed yet, so only the
+corpus covers those seven. `format` has none here either: the core
+`format.json` reads the keyword as an annotation, which §10 item 10's
+checked-by-default answer contradicts.
 
 **Exit:** every validation keyword of §4.4 is checked in the decode; for
 each keyword, the suite's cases whose schema wraps as one typed field are

@@ -1,0 +1,70 @@
+const: const with object: refused, #/properties/v/const: `const` on an `object` schema with named properties has no typed-JSON form
+const: const with array: refused, #/properties/v: an array without `items` has no element type
+const: const with null: refused, #/properties/v/const: `null` alone has no typed-JSON form
+const: const with false does not match 0: refused, #/properties/v/const: `const` on a `boolean` schema has no typed-JSON form
+const: const with true does not match 1: refused, #/properties/v/const: `const` on a `boolean` schema has no typed-JSON form
+const: const with [false] does not match [0]: refused, #/properties/v: an array without `items` has no element type
+const: const with [true] does not match [1]: refused, #/properties/v: an array without `items` has no element type
+const: const with {"a": false} does not match {"a": 0}: refused, #/properties/v/const: `const` on an `object` schema with named properties has no typed-JSON form
+const: const with {"a": true} does not match {"a": 1}: refused, #/properties/v/const: `const` on an `object` schema with named properties has no typed-JSON form
+const: const with 0 does not match other zero-like types: float zero is valid: a number a machine integer does not read: a fraction, an exponent, or one past its range
+const: const with 1 does not match true: float one is valid: a number a machine integer does not read: a fraction, an exponent, or one past its range
+const: const with -2.0 matches integer and float types: float -2.0 is valid: a number a machine integer does not read: a fraction, an exponent, or one past its range
+const: float and integers are equal up to 64-bit representation limits: float is valid: a number a machine integer does not read: a fraction, an exponent, or one past its range
+enum: heterogeneous enum validation: refused, #/properties/v/enum: values of two types, `integer` and `string`, are an untagged union, which has no typed-JSON form
+enum: heterogeneous enum-with-null validation: refused, #/properties/v/enum: `enum` on a nullable integer has no typed-JSON form
+enum: enum with false does not match 0: refused, #/properties/v/enum: `enum` on a `boolean` schema has no typed-JSON form
+enum: enum with [false] does not match [0]: refused, #/properties/v: an array without `items` has no element type
+enum: enum with true does not match 1: refused, #/properties/v/enum: `enum` on a `boolean` schema has no typed-JSON form
+enum: enum with [true] does not match [1]: refused, #/properties/v: an array without `items` has no element type
+enum: enum with 0 does not match false: float zero is valid: a number a machine integer does not read: a fraction, an exponent, or one past its range
+enum: enum with [0] does not match [false]: refused, #/properties/v: an array without `items` has no element type
+enum: enum with 1 does not match true: float one is valid: a number a machine integer does not read: a fraction, an exponent, or one past its range
+enum: enum with [1] does not match [true]: refused, #/properties/v: an array without `items` has no element type
+enum: empty enum: refused, #/properties/v/enum: `enum` is empty, which no value matches
+uniqueItems: uniqueItems validation: numbers are unique if mathematically unequal: a number a machine integer does not read: a fraction, an exponent, or one past its range
+uniqueItems: uniqueItems validation: false is not equal to zero: an instance of another JSON type than the field
+uniqueItems: uniqueItems validation: true is not equal to one: an instance of another JSON type than the field
+uniqueItems: uniqueItems validation: unique array of objects is valid: an instance of another JSON type than the field
+uniqueItems: uniqueItems validation: non-unique array of objects is invalid: an instance of another JSON type than the field
+uniqueItems: uniqueItems validation: property order of array of objects is ignored: an instance of another JSON type than the field
+uniqueItems: uniqueItems validation: unique array of nested objects is valid: an instance of another JSON type than the field
+uniqueItems: uniqueItems validation: non-unique array of nested objects is invalid: an instance of another JSON type than the field
+uniqueItems: uniqueItems validation: unique array of arrays is valid: an instance of another JSON type than the field
+uniqueItems: uniqueItems validation: non-unique array of arrays is invalid: an instance of another JSON type than the field
+uniqueItems: uniqueItems validation: non-unique array of more than two arrays is invalid: an instance of another JSON type than the field
+uniqueItems: uniqueItems validation: 1 and true are unique: an instance of another JSON type than the field
+uniqueItems: uniqueItems validation: 0 and false are unique: an instance of another JSON type than the field
+uniqueItems: uniqueItems validation: [1] and [true] are unique: an instance of another JSON type than the field
+uniqueItems: uniqueItems validation: [0] and [false] are unique: an instance of another JSON type than the field
+uniqueItems: uniqueItems validation: nested [1] and [true] are unique: an instance of another JSON type than the field
+uniqueItems: uniqueItems validation: nested [0] and [false] are unique: an instance of another JSON type than the field
+uniqueItems: uniqueItems validation: unique heterogeneous types are valid: an instance of another JSON type than the field
+uniqueItems: uniqueItems validation: non-unique heterogeneous types are invalid: an instance of another JSON type than the field
+uniqueItems: uniqueItems validation: different objects are unique: an instance of another JSON type than the field
+uniqueItems: uniqueItems validation: objects are non-unique despite key order: an instance of another JSON type than the field
+uniqueItems: uniqueItems validation: {"a": false} and {"a": 0} are unique: an instance of another JSON type than the field
+uniqueItems: uniqueItems validation: {"a": true} and {"a": 1} are unique: an instance of another JSON type than the field
+uniqueItems: uniqueItems with an array of items: refused, #/properties/v/prefixItems: `prefixItems` has no typed-JSON form
+uniqueItems: uniqueItems with an array of items and additionalItems=false: refused, #/properties/v/prefixItems: `prefixItems` has no typed-JSON form
+uniqueItems: uniqueItems=false validation: numbers are unique if mathematically unequal: a number a machine integer does not read: a fraction, an exponent, or one past its range
+uniqueItems: uniqueItems=false validation: false is not equal to zero: an instance of another JSON type than the field
+uniqueItems: uniqueItems=false validation: true is not equal to one: an instance of another JSON type than the field
+uniqueItems: uniqueItems=false validation: unique array of objects is valid: an instance of another JSON type than the field
+uniqueItems: uniqueItems=false validation: non-unique array of objects is valid: an instance of another JSON type than the field
+uniqueItems: uniqueItems=false validation: unique array of nested objects is valid: an instance of another JSON type than the field
+uniqueItems: uniqueItems=false validation: non-unique array of nested objects is valid: an instance of another JSON type than the field
+uniqueItems: uniqueItems=false validation: unique array of arrays is valid: an instance of another JSON type than the field
+uniqueItems: uniqueItems=false validation: non-unique array of arrays is valid: an instance of another JSON type than the field
+uniqueItems: uniqueItems=false validation: 1 and true are unique: an instance of another JSON type than the field
+uniqueItems: uniqueItems=false validation: 0 and false are unique: an instance of another JSON type than the field
+uniqueItems: uniqueItems=false validation: unique heterogeneous types are valid: an instance of another JSON type than the field
+uniqueItems: uniqueItems=false validation: non-unique heterogeneous types are valid: an instance of another JSON type than the field
+uniqueItems: uniqueItems=false with an array of items: refused, #/properties/v/prefixItems: `prefixItems` has no typed-JSON form
+uniqueItems: uniqueItems=false with an array of items and additionalItems=false: refused, #/properties/v/prefixItems: `prefixItems` has no typed-JSON form
+multipleOf: by int: ignores non-numbers: an instance of another JSON type than the field
+minimum: minimum validation: ignores non-numbers: an instance of another JSON type than the field
+minimum: minimum validation with signed integer: ignores non-numbers: an instance of another JSON type than the field
+maximum: maximum validation: ignores non-numbers: an instance of another JSON type than the field
+exclusiveMinimum: exclusiveMinimum validation: ignores non-numbers: an instance of another JSON type than the field
+exclusiveMaximum: exclusiveMaximum validation: ignores non-numbers: an instance of another JSON type than the field

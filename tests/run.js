@@ -63189,7 +63189,9 @@ if (!only || "proto".includes(only)) {
 // runs against the compiler under test. Each golden module compiles under the
 // default panic rule, the link test's checked-in classes are current, and the
 // command line is held to its exit statuses: 0 written or current, 1 refused
-// or stale, 2 usage. These spawn `NISH` itself, not `spawnNish`: `schema` is
+// or stale, 2 usage. `tests/schema-corpus` decodes instances of each
+// validation keyword, and `tests/json-schema-suite/drive.js` the upstream
+// suite's. These spawn `NISH` itself, not `spawnNish`: `schema` is
 // no compile, and `-o out.ts` would otherwise get `--allow-panics`. The
 // classes' decode is `tests/link/schema_decode`.
 if (!only || "schema".includes(only)) {
@@ -63211,31 +63213,123 @@ if (!only || "schema".includes(only)) {
     shown(goldens)
   )
 
-  // The design note's §4 keyword table, pinned by what `nish schema` does with
-  // each keyword on a nested string schema: a keyword read in this stage is
-  // never refused as a keyword, and every other one is refused with its row's
-  // reason. The table is written out here, not read from the note, so moving a
-  // keyword between src/tools/schema/emit.ts's lists fails this check.
-  const keywordTable = {
-    read: [
-      "type", "properties", "required", "additionalProperties", "items", "title", "description",
-      "examples", "example", "deprecated", "readOnly", "writeOnly", "default", "$comment",
-      "externalDocs", "xml", "contentEncoding", "contentMediaType", "x-vendor", "$ref", "oneOf",
-      "anyOf", "allOf", "discriminator", "nullable",
+  // The generated checks against documents: one compiled program per harness.
+  for (const [label, script] of [
+    [
+      "schema: each tests/schema-corpus family decodes its valid instances and refuses the others at their pinned offsets",
+      path.join(root, "tests", "schema-corpus", "corpus.js"),
     ],
+    [
+      "schema: the JSON Schema Test Suite's typed groups agree with upstream, and left-out.txt lists the rest",
+      path.join(root, "tests", "json-schema-suite", "drive.js"),
+    ],
+  ]) {
+    const run = spawnSync(process.execPath, [script, "--nish", NISH], { encoding: "utf8", timeout: 300_000 })
+    check(label, run.status === 0, shown(run))
+  }
+
+  // A class name is program-wide, so a schema may not take the name of a class
+  // the generated module or its decoding program brings in. The names are read
+  // from the imports of what a constrained class reaches, so a class added
+  // there fails here until the generator refuses it.
+  const stdJson = new Set()
+  const reach = (module) => {
+    if (stdJson.has(module)) {
+      return
+    }
+    stdJson.add(module)
+    const text = fs.readFileSync(path.join(root, "std", `${module}.ts`), "utf8")
+    for (const found of text.matchAll(/from "(?:nish\/|\.\/)([\w/-]+?)(?:\.js|\.ts)?"/g)) {
+      reach(found[1])
+    }
+  }
+  reach("json-constraints")
+  const stdClasses = [...stdJson].flatMap((module) =>
+    [
+      ...fs
+        .readFileSync(path.join(root, "std", `${module}.ts`), "utf8")
+        .matchAll(/^(?:export )?(?:abstract )?class (\w+)/gm),
+    ].map((found) => found[1])
+  )
+  const untaken = stdClasses.filter((name) => {
+    fs.writeFileSync(path.join(schemaDir, "taken.json"), JSON.stringify({ title: name, type: "object" }))
+    const run = schema(["taken.json", "-o", "taken.ts"])
+    return run.status !== 1 || !run.stderr.includes(`class \`${name}\` is a name a decoding program already has`)
+  })
+  check(
+    `schema: a class named like one of the ${stdClasses.length} a decoding program brings in is refused`,
+    stdClasses.includes("JsonDecoder") && stdClasses.includes("Regex") && untaken.length === 0,
+    `not refused: ${untaken.join(", ")}`
+  )
+
+  // The design note's §4 keyword table, pinned by what `nish schema` does with
+  // each keyword on a nested schema: a `read` keyword sits in a schema it is
+  // valid in, and the module is written; a `checked` one writes the text given
+  // here into the class's constraints; every other keyword is refused at its
+  // pointer with its row's reason. The table is written out here, not read
+  // from the note, so moving a keyword between src/tools/schema's lists fails
+  // this check.
+  const string = { type: "string" }
+  const list = { type: "array", items: string }
+  const record = { type: "object", additionalProperties: string }
+  const tagged = {
+    oneOf: [{ $ref: "#/$defs/Cat" }, { $ref: "#/$defs/Dog" }],
+    discriminator: { propertyName: "kind" },
+  }
+  const keywordTable = {
+    read: {
+      type: string,
+      properties: { type: "object", properties: { b: string } },
+      required: { type: "object", properties: { b: string }, required: ["b"] },
+      additionalProperties: record,
+      items: list,
+      title: { ...string, title: "T" },
+      description: { ...string, description: "d" },
+      examples: { ...string, examples: ["x"] },
+      example: { ...string, example: "x" },
+      deprecated: { ...string, deprecated: true },
+      readOnly: { ...string, readOnly: true },
+      writeOnly: { ...string, writeOnly: true },
+      default: { ...string, default: "x" },
+      $comment: { ...string, $comment: "c" },
+      externalDocs: { ...string, externalDocs: { url: "https://example.com" } },
+      xml: { ...string, xml: { name: "x" } },
+      contentEncoding: { ...string, contentEncoding: "base64" },
+      contentMediaType: { ...string, contentMediaType: "text/plain" },
+      "x-vendor": { ...string, "x-vendor": true },
+      $ref: { $ref: "#/$defs/Cat" },
+      oneOf: { oneOf: [string, { type: "null" }] },
+      anyOf: { anyOf: [string, { type: "null" }] },
+      allOf: { allOf: [{ type: "object", properties: { b: string } }, { type: "object", properties: { c: string } }] },
+      discriminator: tagged,
+      nullable: { ...string, nullable: true },
+    },
+    checked: {
+      minLength: [{ ...string, minLength: 2, default: "xx" }, "minLength: 2"],
+      maxLength: [{ ...string, maxLength: 2 }, "maxLength: 2"],
+      pattern: [{ ...string, pattern: "^x*$" }, 'pattern: "^x*$"'],
+      format: [{ ...string, format: "date", default: "2024-01-31" }, 'format: "date"'],
+      minimum: [{ type: "integer", minimum: -2 }, "minimum: -2"],
+      maximum: [{ type: "integer", maximum: 2 }, "maximum: 2"],
+      exclusiveMinimum: [{ type: "number", exclusiveMinimum: -2 }, "exclusiveMinimum: -2"],
+      exclusiveMaximum: [{ type: "number", exclusiveMaximum: 2 }, "exclusiveMaximum: 2"],
+      multipleOf: [{ type: "integer", multipleOf: 3 }, "multipleOf: 3"],
+      minItems: [{ ...list, minItems: 1 }, "minItems: 1"],
+      maxItems: [{ ...list, maxItems: 1 }, "maxItems: 1"],
+      uniqueItems: [{ ...list, uniqueItems: true }, "uniqueItems: true"],
+      enum: [{ type: "integer", enum: [1, 2] }, "enum: [1, 2]"],
+      const: [{ type: "integer", const: 1 }, "enum: [1]"],
+      minProperties: [{ ...record, minProperties: 1 }, "minProperties: 1"],
+      maxProperties: [{ ...record, maxProperties: 1 }, "maxProperties: 1"],
+    },
     root: ["$schema", "$id", "$defs", "definitions"],
     ref: ["$dynamicRef", "$dynamicAnchor", "$anchor", "$recursiveRef", "$recursiveAnchor", "$vocabulary"],
     noForm: [
       "not", "if", "then", "else", "propertyNames", "patternProperties", "dependentRequired",
       "dependentSchemas", "dependencies", "unevaluatedProperties", "unevaluatedItems", "prefixItems",
-      "additionalItems", "contains", "contentSchema",
+      "additionalItems", "contains", "contentSchema", "minContains", "maxContains",
     ],
     xNish: ["x-nish"],
-    s4: [
-      "minLength", "maxLength", "pattern", "format", "minimum", "maximum", "exclusiveMinimum",
-      "exclusiveMaximum", "multipleOf", "minItems", "maxItems", "uniqueItems", "enum", "const",
-      "minProperties", "maxProperties", "minContains", "maxContains",
-    ],
     unknown: ["flavour"],
   }
   const keywordReasons = (key) => ({
@@ -63243,26 +63337,33 @@ if (!only || "schema".includes(only)) {
     ref: `\`${key}\` is not read; nish schema follows only a \`$ref\` within the one document`,
     noForm: `\`${key}\` has no typed-JSON form`,
     xNish: "`x-nish` is not read yet",
-    s4: `\`${key}\` is a validation keyword; validation lands in WP62 S4`,
     unknown: `unknown keyword \`${key}\`; --allow-unknown ${key} keeps it as a JSDoc tag`,
   })
   const keywordMisses = []
+  const branch = (kind) => ({ type: "object", properties: { kind: { type: "string", const: kind } }, required: ["kind"] })
+  const keywordRun = (nested) => {
+    fs.rmSync(path.join(schemaDir, "keyword.ts"), { force: true })
+    fs.writeFileSync(
+      path.join(schemaDir, "keyword.json"),
+      JSON.stringify({ type: "object", properties: { a: nested }, required: ["a"], $defs: { Cat: branch("cat"), Dog: branch("dog") } })
+    )
+    return schema(["keyword.json", "-o", "keyword.ts"])
+  }
   for (const [row, keys] of Object.entries(keywordTable)) {
-    for (const key of keys) {
-      const nested = { type: "string", [key]: true }
-      fs.writeFileSync(path.join(schemaDir, "keyword.json"), JSON.stringify({ type: "object", properties: { a: nested } }))
-      const run = schema(["keyword.json", "-o", "keyword.ts"])
+    for (const key of Array.isArray(keys) ? keys : Object.keys(keys)) {
+      const nested = row === "read" ? keys[key] : row === "checked" ? keys[key][0] : { type: "string", [key]: true }
+      const run = keywordRun(nested)
       const said = run.stderr ?? ""
-      const reasons = keywordReasons(key)
-      const ok =
-        row === "read"
-          ? Object.values(reasons).every((reason) => !said.includes(reason)) && (run.status === 0 || said.includes(`#/properties/a/${key}: `))
-          : run.status === 1 && said.includes(`#/properties/a/${key}: ${reasons[row]}`)
+      let ok = false
+      if (row === "read") ok = run.status === 0 && said === "" && key in nested
+      else if (row === "checked") {
+        ok = run.status === 0 && fs.readFileSync(path.join(schemaDir, "keyword.ts"), "utf8").includes(`constraints: {\n      a: { ${keys[key][1]} },\n`)
+      } else ok = run.status === 1 && said.includes(`#/properties/a/${key}: ${keywordReasons(key)[row]}`)
       if (!ok) keywordMisses.push(`${row} ${key}: exit ${run.status}: ${said.trim()}`)
     }
   }
   check(
-    "schema: each keyword of the design note's table is read, or refused with its row's reason",
+    "schema: each keyword of the design note's table is read, written as a constraint, or refused with its row's reason",
     keywordMisses.length === 0,
     keywordMisses.join("\n")
   )
@@ -63384,7 +63485,7 @@ if (!only || "schema".includes(only)) {
         'schema: in.json: warning: #/properties/a/default: a `string` field cannot hold 1; it starts at ""\n',
     shown(warnedCheck)
   )
-  fs.writeFileSync(input, '{"type":"object","properties":{"a":{"type":"string","minLength":1}}}')
+  fs.writeFileSync(input, '{"type":"object","properties":{"a":{"type":"integer","minLength":1}}}')
   const refused = schema(["in.json", "-o", "out.ts"])
   check(
     "schema: a refused schema exits 1, names the keyword's pointer and leaves the module already on disk as it was",
@@ -63440,6 +63541,8 @@ if (!only || "schema".includes(only)) {
     [["in.json", "-o", "new.ts", "--name", "#/properties/a=a-b"], "--name #/properties/a=a-b: the name is not an identifier"],
     [["in.json", "-o", "new.ts", "--allow-unknown"], "--allow-unknown needs a keyword"],
     [["in.json", "-o", "new.ts", "--presence"], "--presence lands in a later stage of nish schema"],
+    [["in.json", "-o", "new.ts", "--coerce"], "--coerce lands in a later stage of nish schema"],
+    [["in.json", "-o", "new.ts", "--before-constraints"], "unknown flag --before-constraints"],
     [["in.json", "--bogus", "-o", "new.ts"], "unknown flag --bogus"],
     [["in.json", "other.json", "-o", "new.ts"], "one schema file at most"],
     [["in.json", "-o", "new.ts", "--name", "#/properties/a=A", "--name", "#/properties/a=B"], "--name #/properties/a: the pointer is named twice"],

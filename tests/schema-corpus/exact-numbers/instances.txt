@@ -1,0 +1,4 @@
+valid {"past":18446744073709551616,"level":1}
+valid {"past":-18446744073709551617,"level":2}
+maximum 8 {"past":18446744073709551617,"level":1}
+enum 18 {"past":0,"level":3}

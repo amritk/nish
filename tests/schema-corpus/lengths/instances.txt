@@ -1,0 +1,15 @@
+valid {"code":"ab","name":"abc","note":null}
+# code
+valid {"code":"abcd","name":"abc","note":null}
+valid {"code":"\u00e9\u00e9\u00e9\u00e9","name":"abc","note":null}
+valid {"code":"\ud83d\ude00\ud83d\ude00","name":"abc","note":null}
+minLength 8 {"code":"a","name":"abc","note":null}
+minLength 8 {"code":"\ud83d\ude00","name":"abc","note":null}
+maxLength 8 {"code":"abcde","name":"abc","note":null}
+# name
+minLength 20 {"code":"ab","name":"ab","note":null}
+maxLength 20 {"code":"ab","name":"abcd","note":null}
+# note
+valid {"code":"ab","name":"abc","note":""}
+valid {"code":"ab","name":"abc","note":"abc"}
+maxLength 33 {"code":"ab","name":"abc","note":"abcd"}

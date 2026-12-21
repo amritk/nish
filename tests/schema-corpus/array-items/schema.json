@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ArrayItems",
+  "description": "Counts are read at the opening bracket, once the array is complete.",
+  "type": "object",
+  "required": ["tags", "pair", "flags", "maybe", "rows"],
+  "properties": {
+    "tags": {"type": "array", "items": {"type": "string"}, "minItems": 1, "maxItems": 3, "uniqueItems": true},
+    "pair": {"type": "array", "items": {"type": "integer"}, "minItems": 2, "maxItems": 2},
+    "flags": {"type": "array", "items": {"type": "boolean"}, "uniqueItems": true},
+    "maybe": {"type": ["array", "null"], "items": {"type": "string"}, "minItems": 1},
+    "rows": {"type": "array", "items": {"type": "object", "title": "ArrayRow", "required": ["id"], "properties": {"id": {"type": "integer"}}}, "maxItems": 2}
+  }
+}

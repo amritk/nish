@@ -1,0 +1,11 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ExactNumbers",
+  "description": "Under --exact-numbers a bound past every integer type is still checked.",
+  "type": "object",
+  "required": ["past", "level"],
+  "properties": {
+    "past": {"type": "integer", "maximum": 18446744073709551616},
+    "level": {"type": "integer", "enum": [1, 2]}
+  }
+}
