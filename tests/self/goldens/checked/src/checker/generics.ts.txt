@@ -3826,13 +3826,13 @@ function mapIntrinsicRole(template: TemplateInfo): i32 -> @mapIntrinsicRole
 function isMapOwner(info: StructInfo): boolean -> @isMapOwner [exported]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish_str_eq
-  pointer info: size=232 writesThrough=false captured=false
+  pointer info: size=224 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 instance: StructInstantiation | null (const)
 function isCollectionStruct(info: StructInfo): boolean -> @isCollectionStruct [exported]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: isCollectionTemplate
-  pointer info: size=232 writesThrough=false captured=false
+  pointer info: size=224 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 instance: StructInstantiation | null (const)
   callee +1:31 isCollectionTemplate -> @isCollectionTemplate
@@ -4254,7 +4254,7 @@ function reachForeignLayout(ctx: CheckContext, info: StructInfo, symbols: boolea
   sharedWrite: +0:5
   calls: CheckedProgram.addStruct CheckedProgram.structByType nish_array_grow reachForeignSymbols
   pointer ctx: size=464 writesThrough=false captured=false passedTo=reachForeignSymbols#0
-  pointer info: size=232 writesThrough=true captured=true passedTo=CheckedProgram.addStruct#2
+  pointer info: size=224 writesThrough=true captured=true passedTo=CheckedProgram.addStruct#2
   stackSites=0 stackLocals=0
   local -8:9 held: StructInfo | null (const)
   callee -8:16 CheckedProgram.structByType -> @CheckedProgram.structByType
@@ -4265,7 +4265,7 @@ function reachForeignSymbols(ctx: CheckContext, held: StructInfo): void -> @reac
   sharedWrite: +0:3
   calls: CheckedProgram.structIndex nish_array_grow
   pointer ctx: size=464 writesThrough=false captured=false
-  pointer held: size=232 writesThrough=false captured=false passedTo=CheckedProgram.structIndex#1
+  pointer held: size=224 writesThrough=false captured=false passedTo=CheckedProgram.structIndex#1
   stackSites=0 stackLocals=0
   local -10:9 program: CheckedProgram (const)
   local -9:9 index: i32 (const)
@@ -4277,7 +4277,7 @@ function reachForeignMember(ctx: CheckContext, info: StructInfo, symbols: boolea
   escaping: info symbols
   calls: StringSet.add nish_array_grow reachForeignLayout
   pointer ctx: size=464 writesThrough=false captured=false passedTo=reachForeignLayout#0
-  pointer info: size=232 writesThrough=true captured=true passedTo=reachForeignLayout#1
+  pointer info: size=224 writesThrough=true captured=true passedTo=reachForeignLayout#1
   pointer walked: size=8 writesThrough=false captured=false passedTo=StringSet.add#0
   pointer pending: size=0 writesThrough=true captured=false
   stackSites=0 stackLocals=0
@@ -4289,7 +4289,7 @@ function registerForeignLayouts(ctx: CheckContext, root: StructInfo, from: Check
   escaping: symbols
   calls: CheckedProgram.structByType StringSet.constructor reachForeignMember referencedStructTypes
   pointer ctx: size=464 writesThrough=false captured=false passedTo=reachForeignMember#0 reachForeignMember#0
-  pointer root: size=232 writesThrough=true captured=true passedTo=reachForeignMember#1
+  pointer root: size=224 writesThrough=true captured=true passedTo=reachForeignMember#1
   pointer from: size=464 writesThrough=false captured=false
   stackSites=3 stackLocals=3
   local +0:9 pending: StructInfo[] (const)
@@ -5541,8 +5541,8 @@ function satisfiesConstraint(asker: CheckContext, home: CheckContext, arg: i32, 
 function implementsDeclaration(cls: StructInfo, iface: StructInfo): boolean -> @implementsDeclaration [exported]
   facts: effect=read willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish_str_eq
-  pointer cls: size=232 writesThrough=false captured=false
-  pointer iface: size=232 writesThrough=false captured=false
+  pointer cls: size=224 writesThrough=false captured=false
+  pointer iface: size=224 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:16 info: StructInfo (const)
   local +7:14 name: string (const)
@@ -5584,9 +5584,9 @@ function isMethodBearingSelf(asker: CheckContext, home: CheckContext, arg: i32, 
   local +0:9 want: StructInfo | null (const)
   callee +0:16 CheckedProgram.struct -> @CheckedProgram.struct
   callee +0:36 TypeTable.nameOf -> @TypeTable.nameOf
-  local +1:9 got: StructInfo | null (const)
-  callee +1:15 CheckedProgram.struct -> @CheckedProgram.struct
-  callee +1:36 TypeTable.nameOf -> @TypeTable.nameOf
+  local +4:9 got: StructInfo | null (const)
+  callee +4:15 CheckedProgram.struct -> @CheckedProgram.struct
+  callee +4:36 TypeTable.nameOf -> @TypeTable.nameOf
 function checkStructConstraints(home: CheckContext, template: StructTemplateInfo, args: i32[], at: Node, asker: CheckContext): boolean -> @checkStructConstraints
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5

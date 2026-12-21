@@ -3676,7 +3676,7 @@ unsafe import 50:10 wrappingSub from "nish:unsafe"
 unsafe call 289:13 wrappingSub (node 1426)
 const FAILURE_TAG: string = "std.Failure" [exported]
 function structInfoOf(emitter: Emitter, type: i32): StructInfo -> @structInfoOf [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true returnDeref=232
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true returnDeref=224
   sharedWrite: via nish_exit
   escaping: type
   calls: CheckedProgram.struct TypeTable.nameOf internalErrorFor nish_arena_mark nish_arena_release nish_exit nish_str_concat
@@ -3690,14 +3690,14 @@ function structInfoOf(emitter: Emitter, type: i32): StructInfo -> @structInfoOf 
 function structTypeName(info: StructInfo): string -> @structTypeName
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish_str_concat
-  pointer info: size=232 writesThrough=false captured=false
+  pointer info: size=224 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function structFieldPointer(emitter: Emitter, info: StructInfo, receiver: string, field: FieldInfo): string -> @structFieldPointer [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via IRFunction.emitValue
   calls: IRFunction.emitValue nish_str_concat nish_str_from_i32 structTypeName
   pointer emitter: size=456 writesThrough=false captured=false
-  pointer info: size=232 writesThrough=false captured=false passedTo=structTypeName#0
+  pointer info: size=224 writesThrough=false captured=false passedTo=structTypeName#0
   pointer field: size=120 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 ty: string (const)
@@ -3709,7 +3709,7 @@ function loadField(emitter: Emitter, info: StructInfo, receiver: string, field: 
   escaping: receiver
   calls: Emitter.alignSuffix Emitter.llvm FieldInfo.inline IRFunction.emitValue arrayLoadFacts decodeLink fieldTbaa nish_str_concat structFieldPointer
   pointer emitter: size=456 writesThrough=true captured=false passedTo=Emitter.llvm#0 structFieldPointer#0 fieldTbaa#0 decodeLink#0 arrayLoadFacts#0 Emitter.alignSuffix#0
-  pointer info: size=232 writesThrough=true captured=true passedTo=structFieldPointer#1 fieldTbaa#1
+  pointer info: size=224 writesThrough=true captured=true passedTo=structFieldPointer#1 fieldTbaa#1
   pointer field: size=120 writesThrough=false captured=false passedTo=structFieldPointer#3 fieldTbaa#2 FieldInfo.inline#0
   stackSites=0 stackLocals=0
   local +0:9 ty: string (const)
@@ -3732,7 +3732,7 @@ function storeField(emitter: Emitter, info: StructInfo, receiver: string, field:
   escaping: receiver value
   calls: Emitter.alignSuffix Emitter.llvm IRFunction.emit encodeLink fieldTbaa nish_str_concat structFieldPointer
   pointer emitter: size=456 writesThrough=true captured=false passedTo=Emitter.llvm#0 structFieldPointer#0 encodeLink#0 fieldTbaa#0 fieldTbaa#0 Emitter.alignSuffix#0
-  pointer info: size=232 writesThrough=true captured=true passedTo=structFieldPointer#1 fieldTbaa#1 fieldTbaa#1
+  pointer info: size=224 writesThrough=true captured=true passedTo=structFieldPointer#1 fieldTbaa#1 fieldTbaa#1
   pointer field: size=120 writesThrough=false captured=false passedTo=structFieldPointer#3 fieldTbaa#2 fieldTbaa#2
   stackSites=0 stackLocals=0
   local +0:9 ty: string (const)
@@ -3806,7 +3806,7 @@ function allocate(emitter: Emitter, info: StructInfo, site: Node): string -> @al
   sharedWrite: via IRFunction.emitAlloca
   calls: Emitter.isStackSite IRFunction.emitAlloca arenaObject nish_str_concat structTypeName
   pointer emitter: size=456 writesThrough=false captured=false passedTo=Emitter.isStackSite#0 arenaObject#0
-  pointer info: size=232 writesThrough=false captured=false passedTo=structTypeName#0 arenaObject#1
+  pointer info: size=224 writesThrough=false captured=false passedTo=structTypeName#0 arenaObject#1
   pointer site: size=40 writesThrough=false captured=false passedTo=Emitter.isStackSite#1
   stackSites=0 stackLocals=0
   callee +0:7 Emitter.isStackSite -> @Emitter.isStackSite
@@ -3816,14 +3816,14 @@ function allocate(emitter: Emitter, info: StructInfo, site: Node): string -> @al
 function compactInstance(emitter: Emitter, info: StructInfo): boolean -> @compactInstance
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer emitter: size=456 writesThrough=false captured=false
-  pointer info: size=232 writesThrough=false captured=false
+  pointer info: size=224 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function arenaObject(emitter: Emitter, info: StructInfo): string -> @arenaObject
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via IRFunction.emitValue
   calls: Emitter.useRuntime IRFunction.emitValue compactInstance nish_str_concat nish_str_from_i32 structTypeName
   pointer emitter: size=456 writesThrough=false captured=false passedTo=compactInstance#0 Emitter.useRuntime#0
-  pointer info: size=232 writesThrough=false captured=false passedTo=compactInstance#1 structTypeName#0
+  pointer info: size=224 writesThrough=false captured=false passedTo=compactInstance#1 structTypeName#0
   stackSites=0 stackLocals=0
   local +0:9 bump: string (const)
   callee +0:16 compactInstance -> @compactInstance
@@ -3834,7 +3834,7 @@ function arenaObject(emitter: Emitter, info: StructInfo): string -> @arenaObject
   callee +2:56 structTypeName -> @structTypeName
 function errorTagName(cls: StructInfo): string -> @errorTagName [exported]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer cls: size=232 writesThrough=false captured=false
+  pointer cls: size=224 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function errorTagConstant(emitter: Emitter, tag: string, text: string): string -> @errorTagConstant [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
@@ -3917,7 +3917,7 @@ function emitFieldInitializers(emitter: Emitter, info: StructInfo, receiver: str
   escaping: receiver
   calls: initializerValue storeField
   pointer emitter: size=456 writesThrough=true captured=false passedTo=storeField#0 initializerValue#0
-  pointer info: size=232 writesThrough=true captured=true passedTo=storeField#1
+  pointer info: size=224 writesThrough=true captured=true passedTo=storeField#1
   stackSites=0 stackLocals=0
   local +0:14 field: FieldInfo (const)
   callee +2:7 storeField -> @storeField
@@ -3928,7 +3928,7 @@ function constructObject(emitter: Emitter, info: StructInfo, receiver: string, a
   escaping: receiver
   calls: emitCall emitFieldInitializers
   pointer emitter: size=456 writesThrough=true captured=false passedTo=emitCall#0 emitFieldInitializers#0
-  pointer info: size=232 writesThrough=true captured=true passedTo=emitFieldInitializers#1
+  pointer info: size=224 writesThrough=true captured=true passedTo=emitFieldInitializers#1
   pointer args: size=0 writesThrough=true captured=false passedTo=emitCall#3
   pointer site: size=40 writesThrough=false captured=false passedTo=emitCall#5
   stackSites=1 stackLocals=1
@@ -3952,7 +3952,7 @@ function emitSpreadCopy(emitter: Emitter, info: StructInfo, obj: string, spread:
   escaping: obj
   calls: Emitter.emitExpression StructInfo.field internalErrorFor loadField nish_exit nish_panic_index nish_str_concat storeField structInfoOf
   pointer emitter: size=456 writesThrough=true captured=false passedTo=structInfoOf#0 Emitter.emitExpression#0 Emitter.emitExpression#0 storeField#0 loadField#0
-  pointer info: size=232 writesThrough=true captured=true passedTo=StructInfo.field#0 storeField#1
+  pointer info: size=224 writesThrough=true captured=true passedTo=StructInfo.field#0 storeField#1
   pointer spread: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 copy: SpreadCopy | null (const)
@@ -3999,7 +3999,7 @@ function emitOmittedDefaults(emitter: Emitter, info: StructInfo, obj: string, ex
   escaping: obj
   calls: initializerConstant omittedDefaults storeField
   pointer emitter: size=456 writesThrough=true captured=false passedTo=storeField#0 initializerConstant#0
-  pointer info: size=232 writesThrough=true captured=true passedTo=omittedDefaults#1 storeField#1
+  pointer info: size=224 writesThrough=true captured=true passedTo=omittedDefaults#1 storeField#1
   pointer expr: size=40 writesThrough=false captured=false passedTo=omittedDefaults#2
   stackSites=0 stackLocals=0
   local +0:14 field: FieldInfo (const)
@@ -4033,7 +4033,7 @@ function emitNewWithoutArguments(emitter: Emitter, info: StructInfo, site: Node)
   sharedWrite: via arenaObject
   calls: arenaObject constructObject initInlineArrays
   pointer emitter: size=456 writesThrough=true captured=false passedTo=arenaObject#0 initInlineArrays#0 constructObject#0
-  pointer info: size=232 writesThrough=true captured=true passedTo=arenaObject#1 initInlineArrays#1 constructObject#1
+  pointer info: size=224 writesThrough=true captured=true passedTo=arenaObject#1 initInlineArrays#1 constructObject#1
   pointer site: size=40 writesThrough=false captured=false passedTo=constructObject#4
   stackSites=1 stackLocals=1
   local +0:9 obj: string (const)
@@ -4047,7 +4047,7 @@ function emitStructCopy(emitter: Emitter, info: StructInfo, from: string): strin
   escaping: from
   calls: Emitter.declare Emitter.useRuntime IRFunction.emit IRFunction.emitValue emitFfiNullTest nish_str_concat nish_str_from_i32 structTypeName
   pointer emitter: size=456 writesThrough=false captured=false passedTo=emitFfiNullTest#0 Emitter.useRuntime#0 Emitter.declare#0
-  pointer info: size=232 writesThrough=false captured=false passedTo=structTypeName#0
+  pointer info: size=224 writesThrough=false captured=false passedTo=structTypeName#0
   stackSites=0 stackLocals=0
   callee +0:3 emitFfiNullTest -> @emitFfiNullTest
   local +1:9 bytes: string (const)
@@ -4251,7 +4251,7 @@ function structBodyLine(emitter: Emitter, info: StructInfo): string -> @structBo
   sharedWrite: via fieldLLVMType
   calls: fieldLLVMType nish_alloc_struct nish_array_grow nish_str_concat
   pointer emitter: size=456 writesThrough=false captured=false passedTo=fieldLLVMType#0
-  pointer info: size=232 writesThrough=false captured=false
+  pointer info: size=224 writesThrough=false captured=false
   stackSites=1 stackLocals=1
   local +0:9 types: string[] (const)
   local +1:14 field: FieldInfo (const)
@@ -4315,7 +4315,7 @@ function noteSignature(emitter: Emitter, referenced: string[], results: string[]
 function structFunctions(info: StructInfo): FunctionSig[] -> @structFunctions [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish_array_grow
-  pointer info: size=232 writesThrough=false captured=false
+  pointer info: size=224 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 out: FunctionSig[] (const)
   local +1:9 ctor: FunctionSig | null (const)

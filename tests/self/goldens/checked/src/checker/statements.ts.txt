@@ -4458,9 +4458,9 @@ function refuseMemberAtChild(ctx: CheckContext, node: Node, i: i32, owner: Node)
   local +3:9 cls: string (const)
   local +4:9 kind: string (const)
   callee +6:5 CheckContext.error -> @CheckContext.error
-  callee +13:5 bodyMissing -> @bodyMissing
-  callee +15:5 CheckContext.error -> @CheckContext.error
   callee +17:5 bodyMissing -> @bodyMissing
+  callee +19:5 CheckContext.error -> @CheckContext.error
+  callee +21:5 bodyMissing -> @bodyMissing
 function leftToCollector(member: Node, owner: Node, flags: i32): boolean -> @leftToCollector
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish_panic_index typeParameterSlot
@@ -4522,8 +4522,9 @@ function interfaceMethodMessage(owner: string, member: Node): string -> @interfa
   pointer member: size=40 writesThrough=false captured=false passedTo=staticNamedFirst#0
   stackSites=0 stackLocals=0
   local +0:9 method: string (const)
-  local +4:7 how: string (let)
-  callee +5:7 staticNamedFirst -> @staticNamedFirst
+  local +1:7 what: string (let)
+  local +2:7 shape: string (let)
+  callee +6:14 staticNamedFirst -> @staticNamedFirst
 function refuseMembers(ctx: CheckContext, owner: Node, members: Node): void -> @refuseMembers
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via CheckContext.error

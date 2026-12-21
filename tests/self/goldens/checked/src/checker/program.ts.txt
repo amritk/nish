@@ -3901,7 +3901,7 @@ struct OwnedField (class) size=40 align=8 exported
   field sink: i32 index=4 offset=28
   field sinkAt: Node | null index=5 offset=32
   constructor -> @OwnedField.constructor
-struct StructInfo (class) size=232 align=8 exported
+struct StructInfo (class) size=224 align=8 exported
   field name: string index=0 offset=0
   field symbol: string index=1 offset=8
   field kind: i32 index=2 offset=16
@@ -3915,34 +3915,33 @@ struct StructInfo (class) size=232 align=8 exported
   field methodTemplates: StringMap index=10 offset=64
   field methodTemplateList: TemplateInfo[] index=11 offset=72
   field signatures: FunctionSig[] index=12 offset=80
-  field signatureIndex: StringMap index=13 offset=88
-  field ctor: FunctionSig | null index=14 offset=96
-  field implementsNames: string[] index=15 offset=104
-  field implementsInfos: StructInfo[] index=16 offset=112
-  field implemented: boolean index=17 offset=120
-  field compactImplementer: boolean index=18 offset=121
-  field decl: Node index=19 offset=128
-  field origin: SourceFile index=20 offset=136
-  field exported: boolean index=21 offset=144
-  field poisoned: boolean index=22 offset=145
-  field collected: boolean index=23 offset=146
-  field jsonNumber: boolean index=24 offset=147
-  field jsonRaw: boolean index=25 offset=148
-  field atomic: boolean index=26 offset=149
-  field instance: StructInstantiation | null index=27 offset=152
-  field jsonOptions: Node | null index=28 offset=160
-  field jsonTag: string index=29 offset=168
-  field jsonUnwrap: string index=30 offset=176
-  field jsonRest: string index=31 offset=184
-  field jsonRestNode: Node | null index=32 offset=192
-  field jsonConstraintsNode: Node | null index=33 offset=200
-  field jsonCoerce: boolean index=34 offset=208
-  field handle: boolean index=35 offset=209
-  field owned: OwnedField[] index=36 offset=216
-  field layout: boolean index=37 offset=224
-  field laying: boolean index=38 offset=225
-  field compact: boolean index=39 offset=226
-  field wide: boolean index=40 offset=227
+  field ctor: FunctionSig | null index=13 offset=88
+  field implementsNames: string[] index=14 offset=96
+  field implementsInfos: StructInfo[] index=15 offset=104
+  field implemented: boolean index=16 offset=112
+  field compactImplementer: boolean index=17 offset=113
+  field decl: Node index=18 offset=120
+  field origin: SourceFile index=19 offset=128
+  field exported: boolean index=20 offset=136
+  field poisoned: boolean index=21 offset=137
+  field collected: boolean index=22 offset=138
+  field jsonNumber: boolean index=23 offset=139
+  field jsonRaw: boolean index=24 offset=140
+  field atomic: boolean index=25 offset=141
+  field instance: StructInstantiation | null index=26 offset=144
+  field jsonOptions: Node | null index=27 offset=152
+  field jsonTag: string index=28 offset=160
+  field jsonUnwrap: string index=29 offset=168
+  field jsonRest: string index=30 offset=176
+  field jsonRestNode: Node | null index=31 offset=184
+  field jsonConstraintsNode: Node | null index=32 offset=192
+  field jsonCoerce: boolean index=33 offset=200
+  field handle: boolean index=34 offset=201
+  field owned: OwnedField[] index=35 offset=208
+  field layout: boolean index=36 offset=216
+  field laying: boolean index=37 offset=217
+  field compact: boolean index=38 offset=218
+  field wide: boolean index=39 offset=219
   constructor -> @StructInfo.constructor
   method field -> @StructInfo.field
   method allocatingInitializer -> @StructInfo.allocatingInitializer
@@ -4427,7 +4426,7 @@ function StructInstantiation.constructor(this: StructInstantiation, template: St
   pointer this: size=40 writesThrough=true captured=false
   pointer template: size=64 writesThrough=true captured=true
   pointer typeArgs: size=0 writesThrough=true captured=true
-  pointer info: size=232 writesThrough=true captured=true
+  pointer info: size=224 writesThrough=true captured=true
   pointer bindings: size=40 writesThrough=true captured=true
   stackSites=0 stackLocals=0
 function isArraySliceInstance(sig: FunctionSig): boolean -> @isArraySliceInstance [exported]
@@ -4501,25 +4500,24 @@ function StructInfo.constructor(this: StructInfo, name: string, kind: i32, type:
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
   escaping: decl kind name origin type
   calls: StringMap.constructor nish_alloc_struct
-  pointer this: size=232 writesThrough=true captured=false
+  pointer this: size=224 writesThrough=true captured=false
   pointer decl: size=40 writesThrough=true captured=true
   pointer origin: size=56 writesThrough=true captured=true
   stackSites=0 stackLocals=0
   callee +0:23 new StringMap -> @StringMap.constructor
   callee +3:24 new StringMap -> @StringMap.constructor
   callee +5:28 new StringMap -> @StringMap.constructor
-  callee +8:27 new StringMap -> @StringMap.constructor
 function StructInfo.field(this: StructInfo, name: string): FieldInfo | null -> @StructInfo.field [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: name
   calls: StringMap.get nish_panic_index
-  pointer this: size=232 writesThrough=false captured=false
+  pointer this: size=224 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:11 at: i32 (const)
   callee +0:16 StringMap.get -> @StringMap.get
 function StructInfo.allocatingInitializer(this: StructInfo): Node | null -> @StructInfo.allocatingInitializer [exported method]
   facts: effect=read willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer this: size=232 writesThrough=false captured=false
+  pointer this: size=224 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:16 field: FieldInfo (const)
   local +1:13 init: Node | null (const)
@@ -4527,7 +4525,7 @@ function StructInfo.method(this: StructInfo, name: string): FunctionSig | null -
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: name
   calls: StringMap.get nish_panic_index
-  pointer this: size=232 writesThrough=false captured=false
+  pointer this: size=224 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:11 at: i32 (const)
   callee +0:16 StringMap.get -> @StringMap.get
@@ -4535,24 +4533,22 @@ function StructInfo.hasMember(this: StructInfo, name: string): boolean -> @Struc
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: name
   calls: StringMap.has
-  pointer this: size=232 writesThrough=false captured=false
+  pointer this: size=224 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:12 StringMap.has -> @StringMap.has
   callee +0:41 StringMap.has -> @StringMap.has
   callee +0:71 StringMap.has -> @StringMap.has
 function StructInfo.signature(this: StructInfo, name: string): FunctionSig | null -> @StructInfo.signature [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
-  escaping: name
-  calls: StringMap.get nish_panic_index
-  pointer this: size=232 writesThrough=false captured=false
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_panic_index nish_str_eq
+  pointer this: size=224 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-  local +0:11 at: i32 (const)
-  callee +0:16 StringMap.get -> @StringMap.get
+  local +0:16 sig: FunctionSig (const)
 function StructInfo.methodTemplate(this: StructInfo, name: string): TemplateInfo | null -> @StructInfo.methodTemplate [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: name
   calls: StringMap.get nish_panic_index
-  pointer this: size=232 writesThrough=false captured=false
+  pointer this: size=224 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:11 at: i32 (const)
   callee +0:16 StringMap.get -> @StringMap.get
@@ -4661,7 +4657,7 @@ function StructRegistry.add(this: StructRegistry, info: StructInfo): void -> @St
   escaping: info
   calls: StringMap.has StringMap.set nish_array_grow nish_str_from_i32
   pointer this: size=24 writesThrough=false captured=false
-  pointer info: size=232 writesThrough=true captured=true
+  pointer info: size=224 writesThrough=true captured=true
   stackSites=0 stackLocals=0
   callee -3:10 StringMap.has -> @StringMap.has
   callee -2:7 StringMap.set -> @StringMap.set
@@ -4855,7 +4851,7 @@ function CheckedProgram.structIndex(this: CheckedProgram, info: StructInfo): i32
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: StringMap.get nish_panic_index nish_str_from_i32
   pointer this: size=1008 writesThrough=false captured=false
-  pointer info: size=232 writesThrough=false captured=false
+  pointer info: size=224 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:11 at: i32 (const)
   callee +0:16 StringMap.get -> @StringMap.get
@@ -4865,7 +4861,7 @@ function CheckedProgram.addStruct(this: CheckedProgram, name: string, info: Stru
   escaping: info name
   calls: StringMap.has StringMap.set nish_array_grow nish_str_from_i32
   pointer this: size=1008 writesThrough=false captured=false
-  pointer info: size=232 writesThrough=true captured=true
+  pointer info: size=224 writesThrough=true captured=true
   stackSites=0 stackLocals=0
   callee -4:10 StringMap.has -> @StringMap.has
   callee -3:7 StringMap.set -> @StringMap.set
