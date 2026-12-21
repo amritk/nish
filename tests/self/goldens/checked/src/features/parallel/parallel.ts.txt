@@ -6894,7 +6894,7 @@ function storeTargetType(program: CheckedProgram, table: TypeTable, target: Node
   callee +4:16 classLayoutOf -> @classLayoutOf
   callee +4:64 unwrapParens -> @unwrapParens
   local +5:9 field: FieldInfo | null (const)
-  callee +5:51 StructInfo.field -> @StructInfo.field
+  callee +5:35 StructInfo.field -> @StructInfo.field
 function isStoreTarget(at: Node, parents: Node[], depth: i32): boolean -> @isStoreTarget
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: isAssignmentOperator nish_panic_index nish_str_eq

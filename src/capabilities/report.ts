@@ -549,7 +549,7 @@ export const findProgram = (name: string, base: string): string | null => {
     return executableFile(resolvePath(base, name))
   }
   const path = getenv("PATH")
-  for (const dir of splitByte(path === null ? "/usr/bin:/bin" : path, 58)) {
+  for (const dir of splitByte(path ?? "/usr/bin:/bin", 58)) {
     const found = executableFile(`${dir.length === 0 ? "." : dir}/${name}`)
     if (found !== null) {
       return found

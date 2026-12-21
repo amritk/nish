@@ -182,7 +182,7 @@ export class ArenaDb {
     this.rating = dbBytes("rating")
     this.address = new Array<u8>(18)
     this.nonce = new Array<u8>(18)
-    this.target = pgTargetUrl(url === null ? "" : url)
+    this.target = pgTargetUrl(url ?? "")
     if (url === null || this.target.failure !== PG_TARGET_OK) {
       return
     }

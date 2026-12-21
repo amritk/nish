@@ -596,7 +596,7 @@ export const releaseCheckCached = (
     latest = cache.latest
   } else {
     const found: string | null = releaseLatest(base, timeoutMs)
-    latest = found === null ? "" : found
+    latest = found ?? ""
     releaseCacheWrite(cachePath, latest, now)
   }
   return releaseIsNewer(latest, current) ? latest : null

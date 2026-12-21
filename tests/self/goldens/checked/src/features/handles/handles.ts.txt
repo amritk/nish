@@ -4465,7 +4465,7 @@ function signatureHandle(program: CheckedProgram, table: TypeTable, type: i32): 
   stackSites=0 stackLocals=0
   local +0:9 info: StructInfo | null (const)
   callee +0:16 handleOf -> @handleOf
-  callee +1:33 resultHandleOf -> @resultHandleOf
+  callee +1:18 resultHandleOf -> @resultHandleOf
 function signatureNamesHandle(program: CheckedProgram, table: TypeTable, sig: FunctionSig): boolean -> @signatureNamesHandle [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: signatureHandle

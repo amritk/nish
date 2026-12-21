@@ -4706,7 +4706,7 @@ function jsonMapSize(emitter: Emitter, f: JsonField, map: string): string -> @js
   stackSites=0 stackLocals=0
   local +0:9 info: StructInfo | null (const)
   local +1:9 size: FieldInfo | null (const)
-  callee +1:57 StructInfo.field -> @StructInfo.field
+  callee +1:34 StructInfo.field -> @StructInfo.field
   callee +3:5 jsonFail -> @jsonFail
   local +6:9 value: string (const)
   callee +6:17 loadField -> @loadField

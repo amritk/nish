@@ -3893,7 +3893,7 @@ function foldedText(walk: Walk, node: Node, type: i32): string | null -> @folded
   callee +30:15 foldedText -> @foldedText
   local +34:11 written: string | null (const)
   callee +34:21 operation -> @operation
-  callee +35:38 between -> @between
+  callee +35:30 between -> @between
 function isCompound(op: string): boolean -> @isCompound
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: op

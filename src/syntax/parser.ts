@@ -2845,7 +2845,7 @@ export class Parser {
         : this.methodAfterComputedName())
     ) {
       const method = this.node(NodeKind.Method, start, this.end)
-      method.children.push(computed === null ? this.parseMemberNameNode() : computed)
+      method.children.push(computed ?? this.parseMemberNameNode())
       // `m?<T>()`: the marker is written before the type parameters. An
       // accessor is refused whole, so its parameter needs no annotation to
       // reach the refusal, as `set x(v)` needs none in TypeScript.
@@ -2868,7 +2868,7 @@ export class Parser {
       return method
     }
     const field = this.node(NodeKind.Field, start, this.end)
-    field.children.push(computed === null ? this.parseMemberNameNode() : computed)
+    field.children.push(computed ?? this.parseMemberNameNode())
     field.flags = modifiers | this.parseMemberMarker()
     // Typed JSON's `static readonly json = { ... }` leaves its type to its
     // literal (`src/features/json/typed.ts`); every other field still needs one here,
@@ -3163,7 +3163,7 @@ export class Parser {
       return this.parseMethodSignature(start, modifiers, true, computed)
     }
     const field = this.node(NodeKind.Field, start, this.end)
-    field.children.push(computed === null ? this.parseMemberNameNode() : computed)
+    field.children.push(computed ?? this.parseMemberNameNode())
     // `?` only, and not `!`: a definite-assignment assertion is not a
     // spelling TypeScript allows on a property signature at all, so
     // there is no stage0 sentence to agree with and the syntax error

@@ -156,7 +156,7 @@ export class ShmError implements Error {
     // POSIX lets `strerror` answer NULL, so the type says so and the code
     // stands in for the text rather than stop the program over a message.
     const text = code === 95 ? "not supported on this platform" : strerror(code)
-    this.message = text === null ? `error ${code}` : text
+    this.message = text ?? `error ${code}`
   }
 }
 

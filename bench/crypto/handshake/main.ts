@@ -161,7 +161,7 @@ const signFor = (input: u8[] | null): u8[] => {
   const key: Secret<u8[]> = secret(leafPrivate())
   const signature: u8[] | null = tlsSignEcdsaP256(key, input)
   wipe(key)
-  return signature === null ? none : signature
+  return signature ?? none
 }
 
 /**
