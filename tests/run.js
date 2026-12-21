@@ -65781,6 +65781,44 @@ if (!only || "closure_no_alloc".includes(only)) {
   )
 }
 
+// --- WP93 S9: a stored closure's captures escape ---
+// `closure_escape`'s `hold` stores a closure over `p` in `h.g`, so
+// src/analysis/escape.ts (the `nodeFnRefs` captures of an arrow stored as a
+// value) must promote `p` to the heap: on its stack, `smash` would overwrite
+// it before `h.g()` reads it. The copy that reads `p` without storing a
+// closure over it keeps `p` on the stack, so the pattern is shown to find a
+// stack `P` where there is one.
+if (!only || "closure_escape".includes(only)) {
+  const dir = path.join(buildDir, "closure_escape.promotion")
+  fs.mkdirSync(dir, { recursive: true })
+  const source = fs.readFileSync(path.join(casesDir, "closure_escape.ts"), "utf8")
+  const holdOf = (label, text) => {
+    const ts = path.join(dir, `${label}.ts`)
+    const ll = path.join(dir, `${label}.ll`)
+    fs.writeFileSync(ts, text)
+    const built = spawnNish([ts, "-o", ll], { cwd: root, encoding: "utf8", timeout: 120000 })
+    if (built.status !== 0) {
+      return `failed: ${shown(built)}`
+    }
+    const ir = fs.readFileSync(ll, "utf8")
+    return /^define [^\n]*@hold\([^]*?^\}/m.exec(ir)?.[0] ?? `no \`define\` of @hold in ${ll}`
+  }
+  const stackP = /alloca %struct\.P\b(?!\*)/
+  const stored = "  h.g = (): i32 => p.v;\n"
+  const promoted = holdOf("stored", source)
+  const kept = holdOf("read", source.replace(stored, "  h.g = zero;\n  console.log(`${p.v}`);\n"))
+  check(
+    "closure_escape: `hold` heap-allocates the `P` a closure stored in `h.g` captures",
+    promoted.includes("@nish_alloc_struct(") && !stackP.test(promoted),
+    promoted.slice(0, 1200)
+  )
+  check(
+    "closure_escape: the same `hold` reading `p` without storing a closure over it keeps `P` on its stack",
+    source.includes(stored) && stackP.test(kept) && !kept.includes("@nish_alloc_struct("),
+    kept.slice(0, 1200)
+  )
+}
+
 // --- WP93 S5: the signals graph on native and wasm32, in both forms ---
 // `closure_signals` (context form) and `closure_signals_inline` (closure form)
 // are one counter, doubled, filtered-list and effect graph. The case loop runs
