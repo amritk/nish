@@ -6,9 +6,11 @@
 // Memory is in MB of 1,000,000 bytes, as the gates' "10 MB" is. A band is the
 // largest gap, in any one round, between a program and its byte-identical copy.
 import { readFileSync } from "node:fs"
+import { medianOf } from "../par-reading.mjs"
 
 const MB = 1e6
-// G2 allows one file's generation this many times the file's own size.
+// G2 allows one file's generation this many times the file's own size. `flush.ts`,
+// when it is added, has a tighter limit of its own there: 1 MB.
 const SINGLE_FACTOR = 2.5
 
 /** `side` to its samples in round order, by row (`files 1000`, `single 3951`). */
@@ -28,11 +30,6 @@ for (const line of lines) {
   }
 }
 
-const median = (values) => {
-  const sorted = [...values].sort((a, b) => a - b)
-  const middle = sorted.length >> 1
-  return sorted.length % 2 === 1 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2
-}
 const band = (values, copy) => Math.max(...values.map((value, i) => Math.abs(value - copy[i])))
 const spread = (values, digits) =>
   `${Math.min(...values).toFixed(digits)} to ${Math.max(...values).toFixed(digits)}`
@@ -45,7 +42,7 @@ console.log(
 )
 console.log("| --- | --- | ---: | ---: | --- | ---: | ---: | ---: | --- | ---: |")
 for (const name of names) {
-  const base = median(rows.get("files 0").get(name).rss)
+  const base = medianOf(rows.get("files 0").get(name).rss)
   for (const [key, row] of rows) {
     const [mode, count] = key.split(" ")
     const run = row.get(name)
@@ -55,7 +52,7 @@ for (const name of names) {
     }
     const files = Number(count).toLocaleString("en-US")
     const output = mode === "single" ? `one file, ${files} schemas` : `${files} files`
-    const rss = median(run.rss)
+    const rss = medianOf(run.rss)
     const cells = [
       `\`${name}.ts\``,
       output,
@@ -64,7 +61,7 @@ for (const name of names) {
       spread(run.rss, 2),
       band(run.rss, copy.rss).toFixed(2),
       (rss - base).toFixed(2),
-      median(run.wall).toFixed(0),
+      medianOf(run.wall).toFixed(0),
       spread(run.wall, 0),
       band(run.wall, copy.wall).toFixed(0),
     ]
@@ -76,7 +73,7 @@ console.log()
 for (const name of names) {
   const at = (key) => rows.get(key).get(name).rss
   const copyAt = (key) => rows.get(key).get(`${name}-copy`).rss
-  const growth = median(at("files 8000")) - median(at("files 1000"))
+  const growth = medianOf(at("files 8000")) - medianOf(at("files 1000"))
   const noise = Math.max(...["files 1000", "files 8000"].map((key) => band(at(key), copyAt(key))))
   const verdict = growth <= noise ? "met" : "missed"
   console.log(
@@ -87,8 +84,8 @@ for (const name of names) {
     if (!key.startsWith("single") || run === undefined) {
       continue
     }
-    const limit = median(at("files 0")) + (SINGLE_FACTOR * run.bytes) / MB
-    const peak = median(run.rss)
+    const limit = medianOf(at("files 0")) + (SINGLE_FACTOR * run.bytes) / MB
+    const peak = medianOf(run.rss)
     console.log(
       `G2 ${name}: ${peak <= limit ? "met" : "missed"}: one ${(run.bytes / MB).toFixed(2)} MB file peaks at ${peak.toFixed(2)} MB, limit ${limit.toFixed(2)} MB`
     )

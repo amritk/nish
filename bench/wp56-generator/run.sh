@@ -15,7 +15,8 @@
 #
 # Every generator also runs as a byte-identical copy, which is the noise band.
 # A round runs every side once at every size, and each round starts from the
-# next side. Generators are checked to write identical files before the table.
+# next side. Generators are checked to write identical files, in each mode they
+# share, before the table.
 #
 # A new generator is one file here and its name in `generators` (and in
 # `singles`, if it has the mode). The samples stay in
@@ -63,15 +64,27 @@ for name in "${generators[@]}"; do
   sides+=("$name" "$name-copy")
 done
 
-# The first generator's files are the reference the others are compared with.
-# The runs that follow all start with a warm page cache because of these.
-for name in "${generators[@]}"; do
-  rm -rf "$out/files-$name"
-  mkdir "$out/files-$name"
-  "$out/$name" "$out/spec.json" "$out/files-$name" "${sizes[-1]}" > /dev/null
-  diff -r "$out/files-${generators[0]}" "$out/files-$name" > /dev/null \
-    || { echo "$name does not write the files ${generators[0]} does" >&2; exit 1; }
+single_sides=()
+for name in "${singles[@]}"; do
+  single_sides+=("$name" "$name-copy")
 done
+
+# Generators $3.. must write what the first of them does, at $1 schemas, with
+# the mode argument $2 when it is not empty. The runs that follow all start with
+# a warm page cache because of these.
+check_same() {
+  local count=$1 mode=$2 reference=$3 name
+  shift 2
+  for name in "$@"; do
+    rm -rf "$out/files-$name"
+    mkdir "$out/files-$name"
+    "$out/$name" "$out/spec.json" "$out/files-$name" "$count" ${mode:+"$mode"} > /dev/null
+    [ "$name" = "$reference" ] || diff -r "$out/files-$reference" "$out/files-$name" > /dev/null \
+      || { echo "$name does not write what $reference does at $count schemas${mode:+, $mode}" >&2; exit 1; }
+  done
+}
+check_same "${sizes[-1]}" "" "${generators[@]}"
+check_same "$single_count" single "${singles[@]}"
 
 # One run of side $1 at $2 schemas, into an empty directory: a line of samples.
 sample() {
@@ -93,11 +106,8 @@ for ((round = 0; round < rounds; round++)); do
       sample "${sides[(i + round) % ${#sides[@]}]}" "$count"
     done
   done
-  for name in "${singles[@]}"; do
-    # The copy goes first in every other round.
-    pair=("$name" "$name-copy")
-    sample "${pair[round % 2]}" "$single_count" single
-    sample "${pair[(round + 1) % 2]}" "$single_count" single
+  for ((i = 0; i < ${#single_sides[@]}; i++)); do
+    sample "${single_sides[(i + round) % ${#single_sides[@]}]}" "$single_count" single
   done
 done
 rm -rf "$out/files" "$out"/files-*
