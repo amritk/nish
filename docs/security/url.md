@@ -113,7 +113,7 @@ The target now also encodes its input under each `URL_ENCODE_*` set, checks the
 length against `percentEncodedLength`, decodes it back to the same bytes, and
 checks that one byte less room is refused. That was added after the run above,
 so none of its executions covered the encoders. They have had one short local
-run: `bash scripts/fuzz.sh --run url -- -max_total_time=120`, 779,959
+run: `bash scripts/fuzz.sh --run url -- -max_total_time=120`, 964,843
 executions, no finding.
 
 ## Properties verified
