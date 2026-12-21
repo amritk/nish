@@ -645,6 +645,117 @@ gained 69 and 114 for the lending and the give-back. The rest of the gap is
 the second task per request and `Router.match`, which the in-place read does
 not touch; stage 6 stays open.
 
+### `plaintext` at 1,024 connections: the profile, and no cut (#3563)
+
+The question was what keeps the async `plaintext` entry outside the explicit
+entry's band at 1,024 connections, and whether a cut that helps every `serve`
+and `Router` user closes it. Measured on 2026-12-21 with
+`bench/serve-plain/tfb-ab.sh` at `main` `8b360cc3` (script and both
+compilers), on an Intel(R) Xeon(R) Processor @ 2.30GHz with 4 CPUs: server on
+CPU 0, `wrk -t 3` on CPUs 1-3, `/plaintext` pipelined 16 deep. There were 5
+interleaved rounds of 10 s per side, then 5 callgrind rounds on the loaded
+server:
+
+```
+bash bench/serve-plain/tfb-ab.sh --base <main>/build/nish --base-program main.ts \
+  --program async-main.ts --path /plaintext --conns "1024 4096" --callgrind-rounds 5
+```
+
+Throughput, req/s, median (range over 5 rounds). The band is base against
+base-again:
+
+| connections | explicit (`main.ts`) | explicit again | async (`async-main.ts`) | band | async vs explicit | peak RSS KiB, explicit → async |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1024 | 1,590,404 (1,351,594–1,854,531) | 1,681,350 (1,292,471–1,854,530) | 1,409,573 (1,377,722–1,464,149) | 5.7% | −11.4%, outside | 2,380 → 8,416 |
+| 4096 | 1,335,779 (1,184,507–1,433,714) | 1,304,937 (1,180,000–1,478,049) | 1,241,129 (1,162,651–1,294,014) | 2.3% | −7.1%, outside in this run | 2,592 → 9,596 |
+
+Callgrind, instructions a request handled, median (range over 5 rounds):
+
+| connections | explicit | async | gap |
+| ---: | ---: | ---: | ---: |
+| 1024 | 3,830 (3,827–3,830) | 5,686 (5,686–5,687) | 1,856 |
+| 4096 | 3,842 (3,842–3,843) | 5,704 (5,703–5,704) | 1,862 |
+
+**What separates 1,024 from 4,096 is not the async entry's work.** Each
+side's instructions a request differ by under 0.5% between the two
+connection counts, and the gap differs by 6. What moves is the explicit
+entry's throughput. At 1,024 its ten rounds (base and base-again) split
+across 1.29–1.85 M req/s, and its upper mode is what puts it 11% ahead. At
+4,096 all its rounds fall to 1.18–1.48 M, while the async entry falls less,
+from 1.41 M to 1.24 M. The ranges at 4,096 overlap, and against a 2.3% band
+this run reads −7.1% there. Whatever slows the explicit entry at 4,096 is
+outside the instructions callgrind counts: it is kernel and client time,
+which this profile does not split.
+The async entry's peak RSS is 3.5 to 3.7 times the explicit one's
+(the task slots). Its cache cost was not measured, so it is not named as a
+cause.
+
+**Where the 1,856 go**, from round 1 at 1,024: each frame's self
+instructions, grouped by function and divided by requests handled.
+
+| group | explicit | async | async − explicit |
+| --- | ---: | ---: | ---: |
+| codec and `Http1Server` (`nextRequest`, `urlIsHostPort`, `write`, `end`) | 3,011 | 3,354 | +343 |
+| the bench's own dispatch (`TfbServer.resume`, `tfbMain`, `tfbText`) | 765 | 75 | −690 |
+| `serve` (`serveOn`'s and `serveTask`'s resumes, `serveFinished`, `ServeConns`) | — | 1,411 | +1,411 |
+| `Router.match` | — | 443 | +443 |
+| the task's region and executor (`nish_async_start`, `_settle`, `nish_region_enter`, `_leave`) | — | 247 | +247 |
+| libc and the rest | 51 | 157 | +106 |
+| total | 3,827 | 5,686 | +1,859 |
+
+Netted against the explicit loop's own dispatch (765), `serve` costs about
+646 more a request.
+
+Apart from `Router.match`, no frame outside the codec costs more than 263
+a request. The largest are:
+
+| frame | instructions a request |
+| --- | ---: |
+| `ServeConns.send` | 263 and 90 |
+| `serveFinished` | 237 |
+| `serveOn`'s resume | 214 |
+| `driveOn` | 157 and 100 |
+| `serveTask`'s resume | 155 |
+| `enqueue` | 63 |
+| `nish_async_start` | 60 |
+| `nish_region_enter` | 59 |
+| `nish_region_leave` | 55 |
+| `nish_async_settle` | 54 |
+
+Line by line, the costliest `serve.ts` lines are each 8 to 21 instructions a
+request:
+- `driveOn`'s check that a slot still holds its connection (21);
+- `serveFinished`'s loop over the finished list (19);
+- the eight per-slot stores before `spawn`;
+- `giveBack`'s range checks;
+- the call into `send`.
+
+`Router.match`'s 443 are its walk of the path (byte loop and hash, about
+90) and the compare of the exact-path key (`routerSameBytes`, about 90).
+Building the key takes about 40. The rest is range checks and lines
+callgrind does not place.
+
+**Why no cut.** Bringing the async median inside the 5.7% band needs about
++6% req/s, a little over half the 11.4% gap. If time a request followed
+instructions, that would be about 1,000 instructions a request. The run
+does not show that it does, so 1,000 is an estimate.
+
+Only `Router.match` is a single frame of that order, and all of it is 443.
+A vector compare of the key was tried under #3518 and saved nothing.
+
+The rest is the second task per request: its start, settle and region (247),
+the two resumes (369), `serveFinished` (237), and the hand-off through
+`send`, `driveOn` and `enqueue`. These are a few instructions a line in many
+places. The cuts this profile points at each save tens of instructions, not
+hundreds, so none was built. No cut inside the owner's rules closes the gap:
+- answered bytes identical;
+- no kept epoll registrations;
+- nothing in `bench/techempower/`;
+- the public API source-compatible.
+
+Removing the task per request would remove most of the gap, but then it
+is no longer the async entry. `plaintext` 1,024 stays outside, and no cut was made.
+
 ## 7. A non-blocking call from a handler today, without `async`
 
 Until §2 lands, a handler makes an outbound call in the explicit style,
