@@ -1,11 +1,12 @@
 # WP59: The wasm arena in a second, unexported memory
 
-**Status: proposed, design only.** Nothing here is built. A `--profile
-wasm-host` module still has one memory, exports it, and holds every pointer
-and length its kept graph traces to the arena
+**Status: S1 and S2 landed behind `NISH_WASM_MEMORIES=2`** (#3526, #3542);
+S3, the default, and S4 remain. Without the flag a `--profile wasm-host`
+module still has one memory, exports it, and holds every pointer and length
+its kept graph traces to the arena
 ([security record](security/wasm-host.md), WH-10). The stages are in §9 and
-on [its open-work issue](https://github.com/amritk/nish/issues/1861). S3 waits on the
-owner (§8). The plan that tracks the stages is
+on [its open-work issue](https://github.com/amritk/nish/issues/1861). The owner
+answered §8 on #1953 (2026-11-22). The plan that tracks the stages is
 [`.claude/plans/wp59-wasm-arena-memory.plan.md`](../.claude/plans/wp59-wasm-arena-memory.plan.md).
 
 Every claim about today's compiler is anchored at commit `d38a94b0`, on

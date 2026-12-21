@@ -9,7 +9,7 @@ stages:
   - id: s2-branch-assigned-stack
     title: WP6 S2 — a stack rule for branch-assigned locals and objects stored into a local container
     goal: A local assigned in each arm of a branch, and an object stored into a local container, can live on the stack when escape analysis proves them confined, with no silent loss of the function's scope.
-    verification: node tests/run.js escape && node tests/run.js performance && npm run lint
+    verification: node tests/run.js escape && node tests/run.js performance && WASI_SYSROOT=/usr node tests/run.js wasi && node tests/nish-cmp.js --no-sidecars && npm run lint
     status: pending
     labels: [deferred]
     issue: 1994
@@ -23,7 +23,7 @@ stages:
   - id: s3-lifetime-markers
     title: WP6 S3 — precise llvm.lifetime.start and end on hoisted allocas
     goal: Hoisted allocas carry lifetime.start and lifetime.end at the scope exits the emitter tracks, with no IR change for programs it cannot prove.
-    verification: node tests/run.js performance && npm run lint
+    verification: node tests/run.js performance && WASI_SYSROOT=/usr node tests/run.js wasi && node tests/nish-cmp.js --no-sidecars && npm run lint
     status: pending
     labels: [deferred]
     issue: 1995
