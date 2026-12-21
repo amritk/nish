@@ -1776,7 +1776,8 @@ const formTextLength = (s: string): u64 => {
       const step: i32 = formCodePoint(s, i)
       const cp: i32 = step >> 1
       if (cp >= 0x80) {
-        escapes += cp < 0x800 ? 2 : cp < 0x10000 ? 3 : 4
+        const tail: u32 = cp < 0x10000 ? 3 : 4
+        escapes += cp < 0x800 ? 2 : tail
       } else if (encodesToOne(cp, URL_ENCODE_FORM)) {
         ones += 1
       } else {
