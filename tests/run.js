@@ -15239,6 +15239,13 @@ if (dealtHere("bench") && (!only || "wp95-gates".includes(only))) {
   check("wp95-gates: scripts/old-idioms.mjs passes the tree against scripts/old-idioms.txt", live.status === 0, shown(live))
   const selfTest = spawnSync(process.execPath, [oldIdioms, "--self-test"], { cwd: root, encoding: "utf8", timeout: 120_000 })
   check("wp95-gates: scripts/old-idioms.mjs --self-test finds each rule's planted sites", selfTest.status === 0, shown(selfTest))
+  // The checks below run the script directly, so this one ties them to `npm run lint`.
+  const lintScript = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8")).scripts.lint
+  check(
+    "wp95-gates: npm run lint runs scripts/old-idioms.mjs",
+    /(^|&&\s*)node scripts\/old-idioms\.mjs(\s*&&|$)/.test(lintScript),
+    lintScript
+  )
 
   const dir = path.join(buildDir, "old_idioms")
   fs.rmSync(dir, { recursive: true, force: true })

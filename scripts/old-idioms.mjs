@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // The old spellings WP95 replaces, counted per rule and per file against a
-// baseline that only shrinks (.claude/plans/wp95-adopt-new-features.plan.md).
+// baseline that --update only lowers (.claude/plans/wp95-adopt-new-features.plan.md).
+// A hand-added baseline line is not refused here: review reads the file's diff.
 // Each rule counts the sites one stage rewrites; that stage takes its rule's
 // rows out of scripts/old-idioms.txt, and S9 empties the file.
 //
@@ -570,16 +571,21 @@ const walk = (dir) => {
     return e.name.endsWith(".ts") ? [`${dir}/${e.name}`] : []
   })
 }
-// The live tree lists what git tracks; a --root copy need not be a repository, so it is walked.
+// The live tree lists what git tracks plus new files it does not ignore; a --root copy need
+// not be a repository, so it is walked. A tracked file deleted on disk has no sites.
 const files = (
   opts.root === undefined
-    ? execFileSync("git", ["ls-files", "--", ...scanned.map((d) => `${d}/*.ts`)], {
-        cwd: root,
-        encoding: "utf8",
-      }).split("\n")
+    ? execFileSync(
+        "git",
+        ["ls-files", "--cached", "--others", "--exclude-standard", "--", ...scanned.map((d) => `${d}/*.ts`)],
+        {
+          cwd: root,
+          encoding: "utf8",
+        }
+      ).split("\n")
     : scanned.flatMap(walk)
 )
-  .filter((f) => f.endsWith(".ts") && !f.endsWith(".d.ts"))
+  .filter((f) => f.endsWith(".ts") && !f.endsWith(".d.ts") && fs.existsSync(path.join(root, f)))
   .sort()
 const listedFamilies = fs.existsSync(familiesFile) ? readFamilies(fs.readFileSync(familiesFile, "utf8")) : []
 

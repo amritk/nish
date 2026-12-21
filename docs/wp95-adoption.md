@@ -91,7 +91,10 @@ caller's answer at the call site.
 ### The old-idiom baseline
 
 `scripts/old-idioms.mjs` counts each rule per file against
-`scripts/old-idioms.txt`. At S0 the baseline holds:
+`scripts/old-idioms.txt`, in `npm run lint`: a count above its line fails, and
+so does a line left above a count that fell. `--update` only lowers lines; a
+hand-added line is not refused, so review reads the file's diff. At S0 the
+baseline holds:
 
 | Rule | `src/` | `std/` | `examples/` | `bench/` |
 | --- | --- | --- | --- | --- |

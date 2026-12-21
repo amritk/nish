@@ -100,6 +100,12 @@ const judge = (baseA, baseB, head, noisy = NONDETERMINISTIC) => {
     }
     const cells = []
     for (const m of METRICS) {
+      // A figure bench/run.mjs did not print compares false both ways, so it is a failure, not a pass.
+      if (![a[m], b[m], h[m]].every(Number.isFinite)) {
+        failures.push(`${name} ${m}: not measured (base ${a[m]}, ${b[m]}; head ${h[m]})`)
+        cells.push({ m, base: a[m], head: h[m], band: 0 })
+        continue
+      }
       const band = noisy.get(name)?.bands[m]
       const spread = Math.abs(a[m] - b[m])
       if (spread > 0 && band === undefined) {
@@ -165,6 +171,11 @@ const selfTest = () => {
       fails: [`p ${m}: `],
     })),
     { what: "a row head lost", head: {}, fails: ["p: counted at base, missing at head"] },
+    {
+      what: "a metric head did not print",
+      head: { p: { ...row, text: undefined } },
+      fails: ["p text: not measured"],
+    },
     {
       what: "a row only head has",
       head: { p: row, q: row },
@@ -274,7 +285,8 @@ const baseTree = (sha) =>
 
 /** The head side: HEAD, with every file this checkout changes, adds or deletes since. */
 const headTree = () => {
-  const changed = listed(git(["diff", "--name-only", "-z", "HEAD"]))
+  // --no-renames lists a renamed file's old path too, so the head tree drops it.
+  const changed = listed(git(["diff", "--name-only", "--no-renames", "-z", "HEAD"]))
   const added = listed(git(["ls-files", "--others", "--exclude-standard", "-z"]))
   return worktree(
     git(["rev-parse", "HEAD"]).trim(),
@@ -302,7 +314,8 @@ const baseCompiler = (sha) => {
   const dest = path.join(ROOT, "build", "no-regress", "base-nish")
   const stamp = `${dest}.sha`
   const same = spawnSync("git", ["diff", "--quiet", sha, "--", "src"], { cwd: ROOT, timeout: 120_000 })
-  if (same.status === 0) {
+  const untracked = listed(git(["ls-files", "--others", "--exclude-standard", "-z", "src"]))
+  if (same.status === 0 && untracked.length === 0) {
     return { compiler: path.join(ROOT, "build", "nish"), built: false }
   }
   if (fs.existsSync(dest) && fs.existsSync(stamp) && fs.readFileSync(stamp, "utf8") === sha) {
@@ -379,6 +392,15 @@ if (opts.base === undefined) {
 }
 if (!fs.existsSync(path.join(ROOT, "build", "nish"))) {
   console.error("no-regress: build/nish is missing; run `npm run build` first")
+  process.exit(2)
+}
+// A src/ file newer than build/nish means the head side would measure an older compiler.
+const builtAt = fs.statSync(path.join(ROOT, "build", "nish")).mtimeMs
+const newer = listed(git(["ls-files", "--cached", "--others", "--exclude-standard", "-z", "src"]))
+  .filter(present)
+  .filter((f) => fs.statSync(path.join(ROOT, f)).mtimeMs > builtAt)
+if (newer.length > 0) {
+  console.error(`no-regress: build/nish is older than ${newer[0]}; run \`npm run build\` first`)
   process.exit(2)
 }
 const baseSha = git(["rev-parse", "--verify", `${opts.base}^{commit}`]).trim()

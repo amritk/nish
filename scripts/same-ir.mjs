@@ -267,7 +267,13 @@ const modulesOf = (dir, tree) => {
 /** Compare one build's two outputs; adds to `tally` and returns the changed functions. */
 const compare = (base, head, tally, baseTree, headTree) => {
   if (base.status !== 0 || head.status !== 0) {
-    if (base.status === head.status && base.err === head.err) {
+    // Only a compile that exited with a message is a refusal; a signal or a silent exit is compared as a change.
+    if (
+      typeof base.status === "number" &&
+      base.err !== "" &&
+      base.status === head.status &&
+      base.err === head.err
+    ) {
       tally.refused++
       return []
     }
