@@ -1,0 +1,690 @@
+#!/usr/bin/env node
+// The old spellings WP95 replaces, counted per rule and per file against a
+// baseline that --update only lowers (.claude/plans/wp95-adopt-new-features.plan.md).
+// A hand-added baseline line is not refused here: review reads the file's diff.
+// Each rule counts the sites one stage rewrites; that stage takes its rule's
+// rows out of scripts/old-idioms.txt, and S9 empties the file.
+//
+//   node scripts/old-idioms.mjs             check the tree against the baseline (npm run lint)
+//   node scripts/old-idioms.mjs --update    rewrite the baseline to the counts, refusing a rise
+//   node scripts/old-idioms.mjs --print     print the counts in the baseline's format
+//   --print --sites RULE                    print each of RULE's sites as file:line
+//   node scripts/old-idioms.mjs --self-test scan a planted site of each rule and its near misses
+//   --root D        check the copy at D, its files found by walking D rather than git
+//   --baseline F    read (and with --update write) F instead of scripts/old-idioms.txt
+//
+// The rules, each over `//` and `/* */` comments and string contents blanked first:
+//
+//   nullish            `a === null ? d : a`, `a !== null ? a : d`, the same with
+//                      `undefined`, and the guarded reads `a === null ? null : a.f`
+//                      and `a !== null ? a.f : null` (S2: `??` and `?.`)
+//   index-loop         `for (let i = 0; i < xs.length; i++)` whose body uses `i` only
+//                      as `xs[i]` and never assigns `xs[i]` (S3: for-of)
+//   kind-consts        a `const` integer of a family docs/wp95-adoption.md lists
+//                      between its kind-consts markers, one site a member (S4: enum).
+//                      S4's classification fills the list; no family is guessed here.
+//   consecutive-loads  a run of two or more consecutive `const x = o.f` lines over one
+//                      `o`, or `const x = o[0]`, `const y = o[1]` ... (S5: destructuring)
+//   stem-prefix        a top-level function in std/ that is not exported and whose name
+//                      starts with its file's stem, a leading part of it or its directory's
+//                      name (`deflateHash` in std/compress/deflate.ts, `jsonGet` in
+//                      std/json-value.ts); std/ only, as S6
+//                      renames only std/ (S6: module-scoped private names)
+//   loop-push          a loop whose whole body is one `push`, one `if` holding one
+//                      `push`, or one `if` that returns `true` or the index
+//                      (S7: map, filter, some, findIndex)
+//   hand-builtin       a top-level function a builtin since 0.55 replaces: one over a `u64`
+//                      that calls `Math.clz32` on both halves (`Math.clz64`, `Math.ctz64`),
+//                      or a module's own `(out: u8[], at: i32, n: i32 | i64): i32` that
+//                      writes `% 10` digits in a loop (`putDecimalI32`, `putDecimalI64` in
+//                      std/bytes.ts); not in bench/, whose sides may be the hand copy on purpose
+//                      (S10: builtins replace hand-rolled helpers)
+//
+// A rule finds its shape only: a site split another way is not counted, so a
+// zero is not a proof that a file spells the idiom nowhere.
+//
+// A count above its baseline line fails (a new site); so does one below it
+// (a site rewritten without lowering the baseline: run --update), and so does
+// a count with no line, which is how a removed line fails.
+import { execFileSync } from "node:child_process"
+import fs from "node:fs"
+import path from "node:path"
+
+const usage = "flags: --update, --print [--sites RULE], --self-test, --root D, --baseline F"
+const fail = (message) => {
+  console.error(`old-idioms: ${message}; ${usage}`)
+  process.exit(2)
+}
+const opts = {
+  update: false,
+  print: false,
+  selfTest: false,
+  root: undefined,
+  baseline: undefined,
+  sites: undefined,
+}
+const args = process.argv.slice(2)
+for (let i = 0; i < args.length; i++) {
+  const a = args[i]
+  if (a === "--update" || a === "--print" || a === "--self-test") {
+    opts[a === "--self-test" ? "selfTest" : a.slice(2)] = true
+  } else if (a === "--root" || a === "--baseline" || a === "--sites") {
+    const value = args[i + 1]
+    if (value === undefined || value.startsWith("--")) {
+      fail(`${a} needs a value`)
+    }
+    opts[a.slice(2)] = value
+    i++
+  } else {
+    fail(`unknown argument ${a}`)
+  }
+}
+if ([opts.update, opts.print, opts.selfTest].filter(Boolean).length > 1) {
+  fail("--update, --print and --self-test exclude each other")
+}
+const root = path.resolve(opts.root ?? path.join(import.meta.dirname, ".."))
+if (!fs.existsSync(path.join(root, "std")) || !fs.statSync(path.join(root, "std")).isDirectory()) {
+  fail(`${root} has no std/ directory`)
+}
+const baselineFile = path.resolve(opts.baseline ?? path.join(root, "scripts", "old-idioms.txt"))
+const familiesFile = path.join(root, "docs", "wp95-adoption.md")
+const scanned = ["src", "std", "examples", "bench"]
+const RULES = [
+  "nullish",
+  "index-loop",
+  "kind-consts",
+  "consecutive-loads",
+  "stem-prefix",
+  "loop-push",
+  "hand-builtin",
+]
+
+/**
+ * `source` with comments and the contents of string and template literals
+ * replaced by spaces, quotes and line breaks kept, so offsets and line numbers
+ * hold and no brace or `?` inside a string is read as code. A `/` starts a
+ * regular expression literal where an operand is expected, as JavaScript reads it.
+ */
+const blank = (source) => {
+  const out = source.split("")
+  const space = (from, to) => {
+    for (let k = from; k < to; k++) {
+      if (out[k] !== "\n") {
+        out[k] = " "
+      }
+    }
+  }
+  let i = 0
+  let prev = "" // the last code character that is not a space, to tell a regex from a division
+  while (i < source.length) {
+    const c = source[i]
+    const n = source[i + 1]
+    if (c === "/" && n === "/") {
+      const end = source.indexOf("\n", i)
+      const to = end < 0 ? source.length : end
+      space(i, to)
+      i = to
+    } else if (c === "/" && n === "*") {
+      const end = source.indexOf("*/", i + 2)
+      const to = end < 0 ? source.length : end + 2
+      space(i, to)
+      i = to
+    } else if (
+      c === '"' ||
+      c === "'" ||
+      c === "`" ||
+      (c === "/" && /^$|[(,=:[!&|?{};+\-*%<>~^]$/.test(prev))
+    ) {
+      let j = i + 1
+      let inClass = false
+      while (j < source.length && source[j] !== "\n") {
+        if (source[j] === "\\") {
+          j += 2
+          continue
+        }
+        if (c === "/" && source[j] === "[") {
+          inClass = true
+        } else if (c === "/" && source[j] === "]") {
+          inClass = false
+        } else if (source[j] === c && !(c === "/" && inClass)) {
+          break
+        }
+        j++
+      }
+      // A template literal may span lines; it is read to its closing backtick.
+      if (c === "`" && source[j] === "\n") {
+        const end = source.indexOf("`", j)
+        j = end < 0 ? source.length : end
+      }
+      space(i + 1, j)
+      prev = c
+      i = j + 1
+    } else {
+      if (!/\s/.test(c)) {
+        prev = /\w/.test(c) && /^(return|typeof|case|of|in)$/.test(wordEndingAt(source, i)) ? "(" : c
+      }
+      i++
+    }
+  }
+  return out.join("")
+}
+
+/** The identifier that ends at `i` in `s`, or "". */
+const wordEndingAt = (s, i) => {
+  let k = i
+  while (k >= 0 && /[\w$]/.test(s[k])) {
+    k--
+  }
+  return /[\w$]/.test(s[i + 1] ?? "") ? "" : s.slice(k + 1, i + 1)
+}
+
+/** The index of the bracket that closes the one at `open` in `src`, or -1. */
+const closing = (src, open) => {
+  const pairs = { "(": ")", "[": "]", "{": "}" }
+  const stack = []
+  for (let i = open; i < src.length; i++) {
+    const c = src[i]
+    if (c in pairs) {
+      stack.push(pairs[c])
+    } else if (c === ")" || c === "]" || c === "}") {
+      if (stack.pop() !== c) {
+        return -1
+      }
+      if (stack.length === 0) {
+        return i
+      }
+    }
+  }
+  return -1
+}
+
+/** The 1-based line of offset `at` in `src`. */
+const lineOf = (src, at) => src.slice(0, at).split("\n").length
+
+/** The operand of a ternary branch that starts at `from`: up to the first `:`, `,`, `;` or closing bracket at its own depth. */
+const branch = (src, from, stopAtColon) => {
+  let depth = 0
+  for (let i = from; i < src.length; i++) {
+    const c = src[i]
+    if (c === "(" || c === "[" || c === "{") {
+      depth++
+    } else if (c === ")" || c === "]" || c === "}") {
+      if (depth === 0) {
+        return { text: src.slice(from, i).trim(), end: i }
+      }
+      depth--
+    } else if (depth === 0 && (c === "," || c === ";" || c === "?" || (stopAtColon && c === ":"))) {
+      return { text: src.slice(from, i).trim(), end: i }
+    } else if (depth === 0 && c === "\n" && !stopAtColon && !continues(src, from, i)) {
+      // With no semicolons, a line break ends the statement unless an operator carries it on.
+      return { text: src.slice(from, i).trim(), end: i }
+    }
+  }
+  return { text: src.slice(from).trim(), end: src.length }
+}
+
+/** Whether the line break at `at` carries the expression begun at `from` on: an operator ends the line or starts the next. */
+const continues = (src, from, at) => {
+  const before = src.slice(from, at).trimEnd()
+  const after = src.slice(at).trimStart()
+  return (
+    before === "" ||
+    /[-+*/%&|^<>=!?:,.(]$/.test(before) ||
+    /^(?:[-+*/%&|^<>=?:.]|instanceof\b|as\b)/.test(after)
+  )
+}
+
+/** An operand the nullish rule compares: a name, or a chain of field reads and calls of no argument. */
+const OPERAND = String.raw`[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*|\(\))*`
+
+/** The nullish sites in a blanked source: each `{ line }`. */
+const nullishSites = (src) => {
+  const found = []
+  const re = new RegExp(String.raw`(?<![\w$.])(${OPERAND})\s*(===|!==)\s*(null|undefined)\s*\?`, "g")
+  for (const m of src.matchAll(re)) {
+    const [whole, a, op, nil] = m
+    const yes = branch(src, m.index + whole.length, true)
+    if (src[yes.end] !== ":") {
+      continue
+    }
+    const no = branch(src, yes.end + 1, false)
+    const [onNull, onValue] = op === "===" ? [yes.text, no.text] : [no.text, yes.text]
+    const read = onValue.startsWith(`${a}.`) || onValue.startsWith(`${a}[`)
+    if (onValue === a || ((onNull === "null" || onNull === nil) && read)) {
+      found.push({ line: lineOf(src, m.index) })
+    }
+  }
+  return found
+}
+
+/** The body of the statement that starts at `from` (after a loop's or an `if`'s head): its text between braces, or the single statement. */
+const bodyAt = (src, from) => {
+  let i = from
+  while (/\s/.test(src[i] ?? "")) {
+    i++
+  }
+  if (src[i] === "{") {
+    const end = closing(src, i)
+    return end < 0 ? undefined : { text: src.slice(i + 1, end), end: end + 1 }
+  }
+  const stmt = branch(src, i, false)
+  return { text: src.slice(i, stmt.end), end: stmt.end }
+}
+
+/** Each loop in a blanked source: `{ at, head, body }`, `head` the text in its parentheses. */
+const loops = (src) => {
+  const found = []
+  for (const m of src.matchAll(/(?<![\w$.])for\s*\(/g)) {
+    const open = m.index + m[0].length - 1
+    const close = closing(src, open)
+    if (close < 0) {
+      continue
+    }
+    const body = bodyAt(src, close + 1)
+    if (body !== undefined) {
+      found.push({ at: m.index, head: src.slice(open + 1, close), body: body.text })
+    }
+  }
+  return found
+}
+
+/** A for head that walks `xs` from 0 to its length by one: `let i = 0; i < xs.length; i++`, the bound maybe `toI32(xs.length)`. */
+const INDEX_HEAD =
+  /^\s*let\s+(\w+)(?:\s*:\s*\w+)?\s*=\s*0\s*;\s*\1\s*<\s*(?:toI32\(\s*([\w$.]+)\.length\s*\)|([\w$.]+)\.length)\s*;\s*(?:\1\s*\+\+|\+\+\s*\1|\1\s*\+=\s*1)\s*$/
+
+/** The index-loop sites in a blanked source. */
+const indexLoopSites = (src) => {
+  const found = []
+  for (const loop of loops(src)) {
+    const h = loop.head.match(INDEX_HEAD)
+    if (h === null) {
+      continue
+    }
+    const i = h[1]
+    const xs = h[2] ?? h[3]
+    const esc = xs.replace(/[.$]/g, "\\$&")
+    const element = new RegExp(String.raw`(?<![\w$.])${esc}\[\s*${i}\s*\]`, "g")
+    const rest = loop.body.replace(element, "\uE000")
+    // U+E000, a private-use character no source text holds, marks each `xs[i]`.
+    const written =
+      /\uE000\s*(?:[-+*/%&|^]|<<|>>>?|\*\*)?=(?!=)|(?:\+\+|--)\s*\uE000|\uE000\s*(?:\+\+|--)/.test(rest)
+    const used = new RegExp(String.raw`(?<![\w$.])${i}(?![\w$])`).test(rest)
+    if (rest !== loop.body && !written && !used) {
+      found.push({ line: lineOf(src, loop.at) })
+    }
+  }
+  return found
+}
+
+/** The loop-push sites in a blanked source. */
+const loopPushSites = (src) => {
+  const found = []
+  /** Whether `body` is one `xs.push(...)` call and nothing else. */
+  const isPush = (body) => {
+    const m = body.match(/^\s*[\w$.]+\.push\(/)
+    if (m === null) {
+      return false
+    }
+    const close = closing(body, m[0].length - 1)
+    return close >= 0 && /^\s*;?\s*$/.test(body.slice(close + 1))
+  }
+  const search = /^\s*return\s+([\w$]+)\s*;?\s*$/
+  for (const loop of loops(src)) {
+    // Only a walk over one array has a map, filter, some or findIndex to become:
+    // a for-of, or a for from 0 to `xs.length` by one. A count loop stays.
+    const overArray = /^\s*const\s+[\w$]+\s+of\s/.test(loop.head) || INDEX_HEAD.test(loop.head)
+    if (!overArray) {
+      continue
+    }
+    const index = loop.head.match(/^\s*let\s+(\w+)/)?.[1]
+    let body = loop.body
+    const cond = body.match(/^\s*if\s*\(/)
+    let guarded = false
+    if (cond !== null) {
+      const open = body.indexOf("(", cond.index)
+      const close = closing(body, open)
+      const inner = close < 0 ? undefined : bodyAt(body, close + 1)
+      if (inner === undefined || body.slice(inner.end).trim() !== "") {
+        continue
+      }
+      body = inner.text
+      guarded = true
+    }
+    const ret = body.match(search)?.[1]
+    if (isPush(body) || (guarded && ret !== undefined && (ret === "true" || ret === index))) {
+      found.push({ line: lineOf(src, loop.at) })
+    }
+  }
+  return found
+}
+
+/** The consecutive-loads runs in a blanked source, each `{ line }` of its first load. */
+const consecutiveLoadSites = (src) => {
+  const found = []
+  const load =
+    /^\s*const\s+([\w$]+)\s*(?::\s*[\w$<>[\] |]+)?=\s*([\w$]+(?:\.[\w$]+)*)(?:\.([\w$]+)|\[\s*(\d+)\s*\])\s*;?\s*$/
+  const lines = src.split("\n")
+  let run = [] // { base, index, name }
+  const close = (end) => {
+    if (run.length >= 2) {
+      found.push({ line: end - run.length + 1 })
+    }
+    run = []
+  }
+  lines.forEach((text, k) => {
+    const m = text.match(load)
+    const base = m?.[2]
+    const index = m?.[4] === undefined ? undefined : Number(m[4])
+    const last = run.at(-1)
+    const fits =
+      m !== null &&
+      !run.some((r) => r.name === base.split(".")[0]) &&
+      (last === undefined
+        ? index === undefined || index === 0
+        : last.base === base && (index === undefined ? last.index === undefined : last.index === index - 1))
+    if (!fits) {
+      close(k)
+      if (m !== null && (index === undefined || index === 0) && m[1] !== base.split(".")[0]) {
+        run = [{ base, index, name: m[1] }]
+      }
+      return
+    }
+    run.push({ base, index, name: m[1] })
+  })
+  close(lines.length)
+  return found
+}
+
+/** `json-value` as `jsonValue`. */
+const camel = (stem) => stem.replace(/[-_.]+(\w)/g, (_, c) => c.toUpperCase())
+
+/** The stem-prefix sites in a blanked source of std/ file `file`. */
+const stemPrefixSites = (src, file) => {
+  const stems = new Set()
+  const dir = path.posix.dirname(file)
+  if (dir !== "std") {
+    stems.add(camel(path.posix.basename(dir)))
+  }
+  const parts = path.posix.basename(file, ".ts").split(/[-_.]/)
+  for (let k = 1; k <= parts.length; k++) {
+    stems.add(camel(parts.slice(0, k).join("-")))
+  }
+  const found = []
+  const decl = /^(?:function\s+([\w$]+)|const\s+([\w$]+)\s*(?::[^=]+)?=\s*(?:async\s*)?(?:<[^>]*>\s*)?\()/gm
+  for (const m of src.matchAll(decl)) {
+    const name = m[1] ?? m[2]
+    if ([...stems].some((s) => s !== "" && name.startsWith(s) && /[A-Z0-9_]/.test(name[s.length] ?? ""))) {
+      found.push({ line: lineOf(src, m.index) })
+    }
+  }
+  return found
+}
+
+/** The kind-consts families docs/wp95-adoption.md lists: `file prefix` lines between its markers. */
+const readFamilies = (text) => {
+  const begin = text.indexOf("<!-- kind-consts:begin -->")
+  const end = text.indexOf("<!-- kind-consts:end -->")
+  if (begin < 0 || end < begin) {
+    return []
+  }
+  return text
+    .slice(begin, end)
+    .split("\n")
+    .map((l) => l.match(/^\s*`?([\w./-]+\.ts)`?\s+`?([A-Za-z_$][\w$]*)`?\s*$/))
+    .filter((m) => m !== null)
+    .map((m) => ({ file: m[1], prefix: m[2] }))
+}
+
+/** The kind-consts sites in a blanked source: each member of a family listed for `file`. */
+const kindConstSites = (src, file, families) => {
+  const found = []
+  for (const { prefix } of families.filter((f) => f.file === file)) {
+    const re = new RegExp(
+      String.raw`^(?:export\s+)?const\s+${prefix}[\w$]*\s*(?::\s*\w+\s*)?=\s*-?\d+\s*$`,
+      "gm"
+    )
+    for (const m of src.matchAll(re)) {
+      found.push({ line: lineOf(src, m.index) })
+    }
+  }
+  return found
+}
+
+/** The hand-builtin sites in a blanked source: each top-level function a 0.55 or 0.61 builtin replaces. */
+const handBuiltinSites = (src) => {
+  const found = []
+  const decl = /^(?:export\s+)?(?:function\s+[\w$]+\s*|const\s+[\w$]+\s*(?::[^=]+)?=\s*)\(/gm
+  for (const m of src.matchAll(decl)) {
+    const open = m.index + m[0].length - 1
+    const close = closing(src, open)
+    const brace = close < 0 ? -1 : src.indexOf("{", close)
+    const end = brace < 0 ? -1 : closing(src, brace)
+    if (end < 0) {
+      continue
+    }
+    const params = src.slice(open + 1, close)
+    const ret = src.slice(close + 1, brace)
+    const body = src.slice(brace, end)
+    const bitCount = /:\s*u64\s*$/.test(params) && (body.match(/Math\.clz32\(/g) ?? []).length >= 2
+    const decimal =
+      !m[0].startsWith("export") &&
+      /^\s*[\w$]+\s*:\s*u8\[\]\s*,\s*[\w$]+\s*:\s*i32\s*,\s*[\w$]+\s*:\s*i(?:32|64)\s*$/.test(params) &&
+      /^\s*:\s*i32\s*=>\s*$/.test(ret) &&
+      /%\s*(?:10|toI64\(10\))(?!\d)/.test(body) &&
+      /\b48\b/.test(body) &&
+      /(?<![\w$.])(?:for|while)\s*\(/.test(body)
+    if (bitCount || decimal) {
+      found.push({ line: lineOf(src, m.index) })
+    }
+  }
+  return found
+}
+
+/** Each rule's sites in one file: `{ rule: [{ line }] }`. */
+const scan = (source, file, families) => {
+  const src = blank(source)
+  return {
+    nullish: nullishSites(src),
+    "index-loop": indexLoopSites(src),
+    "kind-consts": kindConstSites(src, file, families),
+    "consecutive-loads": consecutiveLoadSites(src),
+    "stem-prefix": file.startsWith("std/") ? stemPrefixSites(src, file) : [],
+    "loop-push": loopPushSites(src),
+    // A bench side may be the hand-rolled copy on purpose (bench/wp68-decimal.ts times them).
+    "hand-builtin": file.startsWith("bench/") ? [] : handBuiltinSites(src),
+  }
+}
+
+// The scan itself, on every run: each rule finds its planted site, once, at
+// its line, and none of the near misses beside it.
+const plantedFile = "std/compress/deflate.ts"
+const planted = [
+  /* 1 */ "const a = x === null ? d : x",
+  /* 2 */ "const b = y.z !== undefined ? y.z : 0",
+  /* 3 */ "const c = p === null ? null : p.next",
+  /* 4 */ "const n1 = x === null ? d : other // differs: not nullish",
+  /* 5 */ 'const n2 = "x === null ? d : x"',
+  /* 6 */ "for (let i = 0; i < xs.length; i++) { total += xs[i] }",
+  /* 7 */ "for (let i = 0; i < xs.length; i++) { xs[i] = 0 }",
+  /* 8 */ "for (let i = 0; i < xs.length; i++) { f(i, xs[i]) }",
+  /* 9 */ "const KIND_A = 0",
+  /* 10 */ "const KIND_B = 1",
+  /* 11 */ "const OTHER_A = 2",
+  /* 12 */ "const left = node.left",
+  /* 13 */ "const right = node.right",
+  /* 14 */ "const lone = node.lone",
+  /* 15 */ "",
+  /* 16 */ "const first = parts[0]",
+  /* 17 */ "const second = parts[1]",
+  /* 18 */ "const skip = parts[3]",
+  /* 19 */ "const deflateHelper = (x: i32): i32 => x",
+  /* 20 */ "export const deflatePublic = (x: i32): i32 => x",
+  /* 21 */ "const deflation = (x: i32): i32 => x",
+  /* 22 */ "for (const x of xs) { out.push(x * 2) }",
+  /* 23 */ "for (let i = 0; i < xs.length; i++) { if (xs[i] === k) { return i } }",
+  /* 24 */ "for (const x of xs) { out.push(x); count++ }",
+  /* 25 */ "for (const x of xs) { if (x > 0) { return x } }",
+  /* 26 */ "for (let i = 0; i < n; i++) { out.push(i) }",
+  /* 27 */ "const lz = (v: u64): i32 => { const h: u32 = toU32(v >> toU64(32)); return h !== 0 ? Math.clz32(h) : Math.clz32(toU32(v)) + 32 }",
+  /* 28 */ "const lz32 = (v: u32): i32 => { return Math.clz32(v) + Math.clz32(v) }",
+  /* 29 */ "const put = (out: u8[], at: i32, n: i32): i32 => { for (;;) { out[at] = toU8(48 + (n % 10)) } }",
+  /* 30 */ "export const putPublic = (out: u8[], at: i32, n: i32): i32 => { for (;;) { out[at] = toU8(48 + (n % 10)) } }",
+  /* 31 */ "const putHex = (out: u8[], at: i32, n: i32): i32 => { for (;;) { out[at] = toU8(48 + (n % 16)) } }",
+  /* 32 */ "const putOne = (out: u8[], at: i32, n: i32): i32 => { out[at] = toU8(48 + (n % 10)); return at + 1 }",
+].join("\n")
+const plantedWant = {
+  nullish: [1, 2, 3],
+  "index-loop": [6],
+  "kind-consts": [9, 10],
+  "consecutive-loads": [12, 16],
+  "stem-prefix": [19],
+  "loop-push": [22, 23],
+  "hand-builtin": [27, 29],
+}
+const plantedGot = scan(planted, plantedFile, [{ file: plantedFile, prefix: "KIND_" }])
+const selfTestProblems = RULES.flatMap((rule) => {
+  const got = plantedGot[rule].map((s) => s.line).join(",")
+  const want = plantedWant[rule].join(",")
+  return got === want ? [] : [`${rule} found lines ${got || "none"}, not ${want}`]
+})
+if (selfTestProblems.length > 0) {
+  console.error(`old-idioms: the scan's self-test failed:\n  ${selfTestProblems.join("\n  ")}`)
+  process.exit(1)
+}
+if (opts.selfTest) {
+  console.log(
+    `old-idioms: self-test found each rule's planted sites: ${RULES.map((r) => `${r} ${plantedWant[r].length}`).join(", ")}`
+  )
+  process.exit(0)
+}
+
+/** The `.ts` files under `dir` of `root`, as `/`-separated paths from `root`. */
+const walk = (dir) => {
+  const at = path.join(root, dir)
+  if (!fs.existsSync(at)) {
+    return []
+  }
+  return fs.readdirSync(at, { withFileTypes: true }).flatMap((e) => {
+    if (e.isDirectory()) {
+      return walk(`${dir}/${e.name}`)
+    }
+    return e.name.endsWith(".ts") ? [`${dir}/${e.name}`] : []
+  })
+}
+// The live tree lists what git tracks plus new files it does not ignore; a --root copy need
+// not be a repository, so it is walked. A tracked file deleted on disk has no sites.
+const files = (
+  opts.root === undefined
+    ? execFileSync(
+        "git",
+        ["ls-files", "--cached", "--others", "--exclude-standard", "--", ...scanned.map((d) => `${d}/*.ts`)],
+        {
+          cwd: root,
+          encoding: "utf8",
+        }
+      ).split("\n")
+    : scanned.flatMap(walk)
+)
+  .filter((f) => f.endsWith(".ts") && !f.endsWith(".d.ts") && fs.existsSync(path.join(root, f)))
+  .sort()
+const listedFamilies = fs.existsSync(familiesFile) ? readFamilies(fs.readFileSync(familiesFile, "utf8")) : []
+
+/** `rule file` → count, for every rule and file with a site. */
+const counts = new Map()
+const sitesOf = new Map()
+for (const f of files) {
+  const found = scan(fs.readFileSync(path.join(root, f), "utf8"), f, listedFamilies)
+  for (const rule of RULES) {
+    if (found[rule].length > 0) {
+      counts.set(`${rule} ${f}`, found[rule].length)
+      sitesOf.set(
+        `${rule} ${f}`,
+        found[rule].map((s) => s.line)
+      )
+    }
+  }
+}
+const format = (m) =>
+  [...m.entries()]
+    .sort(([a], [b]) => Number(a > b) - Number(a < b))
+    .map(([k, n]) => `${k} ${n}\n`)
+    .join("")
+
+if (opts.print) {
+  if (opts.sites !== undefined) {
+    for (const [key, lines] of [...sitesOf.entries()]
+      .filter(([k]) => k.startsWith(`${opts.sites} `))
+      .sort()) {
+      for (const line of lines) {
+        console.log(`${key.split(" ")[1]}:${line}`)
+      }
+    }
+    process.exit(0)
+  }
+  process.stdout.write(format(counts))
+  process.exit(0)
+}
+
+/** The baseline's `rule file` → count; a malformed or repeated line fails. */
+const readBaseline = () => {
+  if (!fs.existsSync(baselineFile)) {
+    fail(`no baseline at ${path.relative(process.cwd(), baselineFile)}`)
+  }
+  const base = new Map()
+  fs.readFileSync(baselineFile, "utf8")
+    .split("\n")
+    .forEach((line, k) => {
+      if (line.trim() === "") {
+        return
+      }
+      const m = line.match(/^(\S+) (\S+) (\d+)$/)
+      if (m === null || !RULES.includes(m[1]) || Number(m[3]) < 1) {
+        console.error(`old-idioms: ${path.basename(baselineFile)}:${k + 1}: not \`rule file count\`: ${line}`)
+        process.exit(1)
+      }
+      if (base.has(`${m[1]} ${m[2]}`)) {
+        console.error(
+          `old-idioms: ${path.basename(baselineFile)}:${k + 1}: a second line for ${m[1]} ${m[2]}`
+        )
+        process.exit(1)
+      }
+      base.set(`${m[1]} ${m[2]}`, Number(m[3]))
+    })
+  return base
+}
+const base = readBaseline()
+const above = []
+const below = []
+for (const key of new Set([...counts.keys(), ...base.keys()])) {
+  const n = counts.get(key) ?? 0
+  const b = base.get(key) ?? 0
+  if (n > b) {
+    above.push(`  ${key}: ${n} sites, baseline ${b} (lines ${sitesOf.get(key).join(", ")})`)
+  } else if (n < b) {
+    below.push(`  ${key}: ${n} sites, baseline ${b}`)
+  }
+}
+above.sort()
+below.sort()
+if (above.length > 0) {
+  console.error(
+    `old-idioms: an old spelling WP95 replaces, above its baseline; write the new construct (docs/wp95-adoption.md):\n${above.join("\n")}`
+  )
+  process.exit(1)
+}
+if (opts.update) {
+  fs.writeFileSync(baselineFile, format(counts))
+  console.log(`old-idioms: lowered ${below.length} baseline lines`)
+  process.exit(0)
+}
+if (below.length > 0) {
+  console.error(
+    `old-idioms: fewer sites than the baseline records; lower it with \`node scripts/old-idioms.mjs --update\`:\n${below.join("\n")}`
+  )
+  process.exit(1)
+}
+const total = (rule) =>
+  [...counts.entries()].filter(([k]) => k.startsWith(`${rule} `)).reduce((s, [, n]) => s + n, 0)
+console.log(
+  `old-idioms: ${files.length} files match the baseline: ${RULES.map((r) => `${r} ${total(r)}`).join(", ")}`
+)

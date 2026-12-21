@@ -1186,8 +1186,9 @@ has hung up, with `events` as `pollWait` gives it: `1` readable, `4` added on
 a hang-up. Read everything waiting, since an end left readable calls it again
 at once; write back if you like; never close the end. The supervisor closes
 it when the worker hangs up or is reaped, and a restarted worker comes with a
-new one. The state is whatever you pass, a class instance to keep counts in,
-since a function cannot capture.
+new one. The state is whatever you pass, a class instance to keep counts in.
+The callback may be an arrow that reads `const` locals of the function around
+it, but it cannot write them, so what it changes lives in the state.
 
 **A restart restarts the group.** A socketpair cannot be handed to a process
 that is already running, so with a service worker the workers live and die

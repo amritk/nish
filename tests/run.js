@@ -2133,6 +2133,7 @@ const DEALT_SECTIONS = {
       "instructions",
       "instruction-raises",
       "instruction-coverage",
+      "wp95-gates",
       "par-json-lines"
     ),
   },
@@ -14878,7 +14879,8 @@ if (dealtHere("bench") && (!only || "yaml-compare".includes(only) || "bench".inc
 // noise is bigger than that. An instruction count is exact, so every program
 // bench/instructions.json lists (bench/*.ts, the four WP32 map layout prototypes,
 // the three `Map` measurements, the seven AWFY ports, the crypto kernels of
-// bench/crypto/ and the std/ module programs) is built as the timing mode builds it and run once under cachegrind, and a count above
+// bench/crypto/ and the std/ module programs) is built as the timing mode builds it and run once under cachegrind, as is
+// build/nish-test compiling src/compile.ts to IR (the `self-compile` row, the compiler's own speed), and a count above
 // bench/instructions.json by more than its tolerance fails. The counts are x86-64
 // Linux's, so anywhere else, or without valgrind, the check is a counted skip.
 // bench/README.md ("Instruction counts") has the determinism measurements and
@@ -15230,6 +15232,176 @@ if (dealtHere("bench") && (!only || "instruction-raises".includes(only))) {
   fs.rmSync(path.dirname(summary), { recursive: true, force: true })
 }
 
+// ---- WP95's gates: the old-idiom counter, the same-IR report, no-regress -----------------
+// scripts/old-idioms.mjs (in `npm run lint`) counts each spelling a WP95 stage
+// replaces, per rule and file, against scripts/old-idioms.txt: a count above
+// its line fails (a new old spelling), and so does one below it (a stage that
+// rewrote sites without lowering the baseline). This runs it on the tree, then
+// on a copy with one site of each rule planted in std/compress/deflate.ts, with
+// one baseline line removed and with one raised: each must fail by its exit
+// status and name the rule and file, or the lint is no gate.
+// scripts/same-ir.mjs compiles programs with two trees' compilers and names
+// each function whose IR differs: two copies of a program must report none,
+// and an edit to one function must name it, on both targets, and no other.
+if (dealtHere("bench") && (!only || "wp95-gates".includes(only))) {
+  const oldIdioms = path.join(root, "scripts", "old-idioms.mjs")
+  const live = spawnSync(process.execPath, [oldIdioms], { cwd: root, encoding: "utf8", timeout: 120_000 })
+  check("wp95-gates: scripts/old-idioms.mjs passes the tree against scripts/old-idioms.txt", live.status === 0, shown(live))
+  const selfTest = spawnSync(process.execPath, [oldIdioms, "--self-test"], { cwd: root, encoding: "utf8", timeout: 120_000 })
+  check("wp95-gates: scripts/old-idioms.mjs --self-test finds each rule's planted sites", selfTest.status === 0, shown(selfTest))
+  // The checks below run the script directly, so this one ties them to `npm run lint`.
+  const lintScript = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8")).scripts.lint
+  check(
+    "wp95-gates: npm run lint runs scripts/old-idioms.mjs",
+    /(^|&&\s*)node scripts\/old-idioms\.mjs(\s*&&|$)/.test(lintScript),
+    lintScript
+  )
+
+  const dir = path.join(buildDir, "old_idioms")
+  fs.rmSync(dir, { recursive: true, force: true })
+  for (const d of ["src", "std", "examples", "bench", "scripts/old-idioms.txt", "docs/wp95-adoption.md"]) {
+    fs.cpSync(path.join(root, d), path.join(dir, d), { recursive: true })
+  }
+  const scanCopy = () => spawnSync(process.execPath, [oldIdioms, "--root", dir], { cwd: root, encoding: "utf8", timeout: 120_000 })
+  const same = scanCopy()
+  // One site of each rule; kind-consts counts only a family docs/wp95-adoption.md lists, so its plant lists one.
+  const host = "std/compress/deflate.ts"
+  const sites = {
+    nullish: "const plantedA = x === null ? d : x",
+    "index-loop": "for (let i = 0; i < xs.length; i++) { total += xs[i] }",
+    "kind-consts": "const PLANTKIND_A = 0\nconst PLANTKIND_B = 1",
+    "consecutive-loads": "const plantedLeft = node.left\nconst plantedRight = node.right",
+    "stem-prefix": "const deflatePlanted = (x: i32): i32 => x",
+    "loop-push": "for (const x of xs) { out.push(x * 2) }",
+    "hand-builtin": "const plantedPut = (out: u8[], at: i32, n: i32): i32 => { for (;;) { out[at] = toU8(48 + (n % 10)) } }",
+  }
+  const keep = (file, plant) => {
+    const at = path.join(dir, file)
+    const before = fs.readFileSync(at)
+    plant(at)
+    const run = scanCopy()
+    fs.writeFileSync(at, before)
+    return run
+  }
+  const families = path.join(dir, "docs", "wp95-adoption.md")
+  const planted = Object.entries(sites).map(([rule, site]) => {
+    const docs = fs.readFileSync(families)
+    if (rule === "kind-consts") {
+      fs.writeFileSync(families, docs.toString().replace("<!-- kind-consts:end -->", `${host} PLANTKIND_\n<!-- kind-consts:end -->`))
+    }
+    const run = keep(host, (at) => fs.appendFileSync(at, `\n${site}\n`))
+    fs.writeFileSync(families, docs)
+    return { rule, run }
+  })
+  check(
+    `wp95-gates: scripts/old-idioms.mjs --root fails on a site of each rule planted in ${host}, naming rule and file, and passes the unplanted copy`,
+    same.status === 0 && planted.every(({ rule, run }) => run.status === 1 && run.stderr.includes(`  ${rule} ${host}: `)),
+    [same, ...planted.map(({ run }) => run)].map(shown).join("\n")
+  )
+  // A removed baseline line is a file above it; a raised one, a stage that forgot to lower it.
+  const baseline = "scripts/old-idioms.txt"
+  const lines = fs.readFileSync(path.join(root, baseline), "utf8").split("\n").filter((l) => l !== "")
+  const [rule, file, count] = lines[0].split(" ")
+  const removed = keep(baseline, (at) => fs.writeFileSync(at, `${lines.slice(1).join("\n")}\n`))
+  const raised = keep(baseline, (at) => fs.writeFileSync(at, `${[`${rule} ${file} ${Number(count) + 1}`, ...lines.slice(1)].join("\n")}\n`))
+  check(
+    `wp95-gates: scripts/old-idioms.mjs --root fails with ${baseline}'s first line removed, and with it raised by one`,
+    removed.status === 1 &&
+      removed.stderr.includes(`  ${rule} ${file}: ${count} sites, baseline 0`) &&
+      raised.status === 1 &&
+      raised.stderr.includes(`  ${rule} ${file}: ${count} sites, baseline ${Number(count) + 1}`),
+    [removed, raised].map(shown).join("\n")
+  )
+  fs.rmSync(dir, { recursive: true, force: true })
+
+  const sameIr = path.join(root, "scripts", "same-ir.mjs")
+  const trees = path.join(buildDir, "same_ir")
+  fs.rmSync(trees, { recursive: true, force: true })
+  const program = (fBody) =>
+    `const f = (a: i32): i32 => ${fBody}\nconst g = (a: i32): i32 => a * 3\nconsole.log(f(toI32(process.argv.length)) + g(2))\n`
+  for (const [side, fBody] of [
+    ["a", "a + 1"],
+    ["b", "a + 1"],
+    ["c", "a + 2"],
+  ]) {
+    fs.mkdirSync(path.join(trees, side), { recursive: true })
+    fs.writeFileSync(path.join(trees, side, "p.ts"), program(fBody))
+  }
+  const report = (head) =>
+    spawnSync(
+      process.execPath,
+      [
+        sameIr,
+        "--nish",
+        NISH,
+        "--base-dir",
+        path.join(trees, "a"),
+        "--head-dir",
+        path.join(trees, head),
+        "--files",
+        "p.ts",
+      ],
+      { cwd: root, encoding: "utf8", timeout: 300_000 }
+    )
+  const noop = report("b")
+  const edited = report("c")
+  const changedLines = edited.stdout.split("\n").filter((l) => l.startsWith("  changed: "))
+  check(
+    "wp95-gates: scripts/same-ir.mjs reports no changed function for two copies of a program, and names only f, on native and wasm32, when f's body changes",
+    noop.status === 0 &&
+      noop.stdout.includes(", changed 0") &&
+      edited.status === 0 &&
+      edited.stdout.includes(", changed 2") &&
+      changedLines.length === 2 &&
+      changedLines.some((l) => l.includes("[native]") && l.endsWith(" @f")) &&
+      changedLines.some((l) => l.includes("[wasm32]") && l.endsWith(" @f")),
+    [noop, edited].map(shown).join("\n")
+  )
+  fs.rmSync(trees, { recursive: true, force: true })
+
+  // The renumbering same-ir sets aside must not hide a real edit: each planted
+  // .ll pair holds one, and a compiler that cannot start must settle its build.
+  const sameIrSelf = spawnSync(process.execPath, [sameIr, "--self-test"], {
+    cwd: root,
+    encoding: "utf8",
+    timeout: 60_000,
+  })
+  check(
+    "wp95-gates: scripts/same-ir.mjs --self-test reads renumbered strings, attribute groups and metadata as renamed-only, and an edited attribute group, string, global, declare, callee prefix, metadata node or metadata attachment as changed",
+    sameIrSelf.status === 0 &&
+      [
+        "string renumbered -> renamed",
+        "attribute groups swapped -> renamed",
+        "metadata renumbered -> renamed",
+        "an attribute group's attributes -> changed",
+        "a string's contents -> changed",
+        "a global's initializer -> changed",
+        "a declare -> changed",
+        "a callee's module prefix -> changed",
+        "a metadata node -> changed",
+        "a compiler that cannot start -> spawn-error",
+      ].every((line) => sameIrSelf.stdout.includes(`ok: ${line}`)),
+    shown(sameIrSelf)
+  )
+
+  // scripts/no-regress.mjs's measuring takes most of an hour, so this runs its
+  // judgement on planted figures: a rise of one in each metric must fail, as
+  // must an A-vs-A difference NONDETERMINISTIC does not name.
+  const noRegress = spawnSync(process.execPath, [path.join(root, "scripts", "no-regress.mjs"), "--self-test"], {
+    cwd: root,
+    encoding: "utf8",
+    timeout: 60_000,
+  })
+  check(
+    "wp95-gates: scripts/no-regress.mjs --self-test fails a planted rise of one in instructions, .text bytes, peak heap and bytes allocated",
+    noRegress.status === 0 &&
+      ["instructions", "text", "peak", "total"].every((m) =>
+        noRegress.stdout.includes(`ok: a planted rise in ${m} -> p ${m}: `)
+      ),
+    shown(noRegress)
+  )
+}
+
 // ---- Instruction coverage -------------------------------------------------------------
 // A std/ module no counted program reaches has no instruction count, so a change
 // that slows it, a panic site's fix included, moves no row of
@@ -15250,10 +15422,9 @@ if (dealtHere("bench") && (!only || "instruction-coverage".includes(only))) {
   // and its wasm32 twins and host module, which a native run never loads; std/gfx's,
   // which run on std/gpu or stage what a runner draws; nish/host/socket's twins,
   // one a page's WebSocket drives and one that only answers unsupported; the
-  // .windows.ts twins, built only for the Windows triple no counted run targets;
-  // nish/net/dns-host, which reads this machine's resolver files for nish/net/dns)
+  // .windows.ts twins, built only for the Windows triple no counted run targets)
   // raises it with its line.
-  const EXEMPT_LINES = 69
+  const EXEMPT_LINES = 48
   /**
    * The std/ files the compiler loads for `entry` built with `args` (the flags
    * `bench/run.mjs --entries` says its counted run takes), from the `module` of

@@ -33309,6 +33309,15 @@ const DECLARED = [
     changelog: "two memories by default for the wasm-host profile",
     why: "a --target wasm32 build without --threads now crosses two memories with no flag: each module gains the `; nish.memories 2` marker line, which moves every line below it, and a module that calls a host import also declares the nish_import_* crossing helpers and a __wrap_ function per import; seen only under --no-sidecars, as both compilers refuse these programs' sidecar builds",
   })),
+  ...[
+    ["bench/std-cli-flags.ts", "cli-flags.ll"],
+    ["bench/std-release.ts", "dns-resolver.ll"],
+  ].map(([program, file]) => ({
+    program,
+    file,
+    changelog: "boolean[] elements as i8 slots",
+    why: "a boolean[] element is an i8 slot, not i1: its alloca and bitcast name i8, a store zero-extends the i1, and a load reads the byte with !range [0, 2) and truncates it, so the flag parser's and the resolver's boolean[] stores and the values after them renumber",
+  })),
   // #3490's boolean[] append-range case is new: the 0.73.0 seed writes its slots as i1.
   {
     program: "tests/cases/arr_append_range_bool.ts",

@@ -654,7 +654,12 @@ reach is not a measurement but a fact the checker computes per call — the
 set of functions that can be stored into the place the call reads — which is
 the third case
 [wp51-function-references.md](wp51-function-references.md) §1 argues out of
-C2b (proposed, design only).
+C2b. Strict mode now accepts both: a capture-free top-level function
+reference (WP51) and an arrow that reads only `const` locals and parameters,
+stored as an inline-environment closure (WP93 S4,
+[wp93-closures.md](wp93-closures.md); the rule is in
+[LANGUAGE.md](LANGUAGE.md)). C2b itself, a function value whose target the
+checker cannot name, stays proposed, design only.
 
 ### 7.5 S2, measured: `async` by contagion
 
