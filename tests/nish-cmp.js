@@ -33342,6 +33342,25 @@ const DECLARED = [
     changelog: "restore byte-identical IR for a class with neither constraints nor coerce",
     why: "a negative new in this change: it decodes a coerce class through the strict JsonDecoder, which the reference compiles and the candidate refuses with NL2903, because a coerced decode now goes through jsonDecodeCoerce and a JsonCoerceDecoder",
   },
+  // WP60 S1: an interface declares method signatures and `<T extends I>` calls them; the reference refuses every such interface member (NL2048).
+  ...[
+    "tests/cases/iface_method_sig.ts",
+    "tests/cases/iface_method_sig_generic.ts",
+    "tests/cases/gen_constraint_iface_method.ts",
+    "tests/cases/gen_constraint_iface_method_class.ts",
+  ].map((program) => ({
+    program,
+    file: "exit",
+    changelog: "interface method signatures and T extends I",
+    why: "a case new in this change: its interface declares a method signature, which the reference refuses as an interface member that runs",
+  })),
+  // WP60 S1: the IR cookbook's interface method signature snippet, refused by the reference as above.
+  {
+    program: "docs/cookbook/iface-method-sig.ts",
+    file: "exit",
+    changelog: "interface method signatures and T extends I",
+    why: "a snippet new in this change: its interface declares a method signature, which the reference refuses as an interface member that runs",
+  },
   // WP95 S2 (#2479): a `??` default in std/net/fetch.ts and std/release.ts lowers to a select where the ternary branched.
   ...[
     ["bench/std-release.ts", "fetch.ll"],

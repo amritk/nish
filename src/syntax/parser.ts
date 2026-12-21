@@ -3100,11 +3100,12 @@ export class Parser {
   }
 
   /**
-   * One member of an interface. A field is what the language has; a method or
-   * an accessor signature (NL2048), an index signature (NL2214), a call or
-   * construct signature (NL2257) and a member named by a string or a number
-   * (NL2092) are read for the checker to refuse, and a computed name (NL1041)
-   * for Phase 0.
+   * One member of an interface: a field or a method signature (WP60). An
+   * accessor signature or a method signature with a modifier, `?` or type
+   * parameters (NL2904), an index signature (NL2214), a call or construct
+   * signature (NL2257) and a member named by a string or a number (NL2092)
+   * are read for the checker to refuse, and a computed name (NL1041) for
+   * Phase 0.
    */
   parseInterfaceMember(): Node {
     const start = this.start
@@ -3152,8 +3153,9 @@ export class Parser {
     } else if (!this.atMemberName()) {
       return this.fail("an interface holds only annotated fields")
     }
-    // `m(): T;`, a method signature, for the checker to refuse (NL2048):
-    // a method with no body, among the fields. An accessor is one too.
+    // `m(): T;`, a method signature: a method with no body, among the
+    // fields. An accessor is read the same way, for the checker to refuse
+    // (NL2904).
     if (
       accessor ||
       (computed === null
@@ -3180,12 +3182,14 @@ export class Parser {
   }
 
   /**
-   * An interface's `m<T>(x: T): R;`, shaped as a class's method is, with an
-   * EMPTY body: the checker refuses it before anything reads it (NL2048), so
-   * a parameter needs no annotation to get there. A call signature
-   * `(x: i32): T` is the same with an EMPTY name (`named` false), and a
-   * construct signature `new (): T` that with FLAG_CONSTRUCT (NL2257). A
-   * computed name the caller has read already is `computed`.
+   * An interface's `m(x: T): R;`, shaped as a class's method is, with an
+   * EMPTY body. A plain named one is a signature the checker records (WP60),
+   * so each parameter needs its annotation, as a class method's does; an
+   * accessor, a computed name and a call signature `(x: i32): T` (an EMPTY
+   * name, `named` false) are refused before anything reads a parameter, so
+   * theirs need none. A construct signature `new (): T` is a call signature
+   * with FLAG_CONSTRUCT (NL2257). A computed name the caller has read already
+   * is `computed`.
    */
   parseMethodSignature(start: i32, modifiers: i32, named: boolean, computed: Node | null): Node {
     const method = this.node(NodeKind.Method, start, this.end)
@@ -3196,7 +3200,8 @@ export class Parser {
     }
     method.flags = named ? modifiers | this.parseMemberMarker() : modifiers
     const typeParams = this.parseTypeParameters()
-    method.children.push(this.parseParameters(false, false))
+    const typed = named && computed === null && (modifiers & FLAG_ACCESSOR) === 0
+    method.children.push(this.parseParameters(typed, false))
     method.children.push(this.parseReturnType())
     method.children.push(this.empty())
     if (typeParams.children.length > 0) {
