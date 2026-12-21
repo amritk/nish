@@ -1364,6 +1364,19 @@ const declareMethodTemplate = (ctx: CheckContext, owner: StructInfo, decl: Node)
   ctx.program.methodTemplateList.push(template)
 }
 
+/** Whether `node` holds a `new` of the class named `name`, at any depth. */
+const constructsClass = (node: Node, name: string): boolean => {
+  if (node.kind === NodeKind.New && node.children[0].kind === NodeKind.Ident && node.children[0].text === name) {
+    return true
+  }
+  for (const child of node.children) {
+    if (constructsClass(child, name)) {
+      return true
+    }
+  }
+  return false
+}
+
 /**
  * The first name in `node` an evaluated field initializer may not read, or
  * `""`: `this`, whose fields are not all stored yet, and a name the
@@ -1411,9 +1424,17 @@ const lowerFieldInitializers = (ctx: CheckContext, owner: StructInfo, decl: Node
         ctorNames.add(param.children[0].text)
       }
     }
+    // A `const a = 1, b = 2` statement is a Var holding a list of its declarations.
     for (const statement of ctorDecl.children[1].children) {
-      if (statement.kind === NodeKind.VarDecl && statement.children[0].kind === NodeKind.Ident) {
-        ctorNames.add(statement.children[0].text)
+      if (statement.kind !== NodeKind.Var) {
+        continue
+      }
+      for (const list of statement.children) {
+        for (const declaration of list.children) {
+          if (declaration.kind === NodeKind.VarDecl && declaration.children[0].kind === NodeKind.Ident) {
+            ctorNames.add(declaration.children[0].text)
+          }
+        }
       }
     }
   }
@@ -1429,6 +1450,16 @@ const lowerFieldInitializers = (ctx: CheckContext, owner: StructInfo, decl: Node
     }
     const field = owner.field(member.children[0].text)
     if (field === null || field.decl !== member || field.initializer !== null || field.type === T_ERROR) {
+      continue
+    }
+    // The old path's cycle refusal, for a `new` it no longer sees: each
+    // object would build another before its own constructor ran.
+    if (constructsClass(init, decl.children[0].text)) {
+      ctx.error(
+        init,
+        `Field \`${field.name}\` of class \`${spelled(ctx, owner)}\`: initializers construct \`${spelled(ctx, owner)}\` again, which never ends (assign it in the constructor)`
+      )
+      field.initializer = init
       continue
     }
     const read = constructorRead(init, ctorNames)

@@ -136,6 +136,22 @@ negative tests for `this`, for a parameter, and for each refusing place; the
 `src/` freeze holds, since `src/` may not use the form until the release after
 it ships.
 
+**Shipped:** `lowerFieldInitializers` in `src/checker/structs.ts` turns each
+initializer that is not a literal into a `this.f = init` statement at the top
+of the constructor body (synthesizing a constructor for a class with none),
+after refusing one that reads `this`, a constructor parameter or a top-level
+local of the constructor, and one that constructs its own class. Literal, enum,
+`[]` and constant-argument `new` initializers keep the literal path, so their IR
+does not move. A handle or layout `new` keeps `initializers must be literals`;
+a field whose type holds a `Secret` takes only a literal. Round trips:
+`tests/cases/cls_field_init_evaluated` (a call, a `Map`, `new Array<T>(n)`,
+an array literal, declaration order, a class with no constructor, a generic
+class) and `cls_field_init_new`. Negatives: `reject_cls_field_init_reads_this`,
+`_reads_param`, `_reads_local`, `_cycle_arg`, `_evaluated_layout`, `_storage`,
+`_root_map`, `_secret`. A loop through another class's computed-argument
+`new` (`A` builds `B(f())`, which builds `A(g())`) is not refused: it recurses
+at run time, as the same constructors written by hand would.
+
 ## 5. `toString()` on a number (S4, open question)
 
 LANGUAGE.md says there is no `toString`: template literals and `console.log`

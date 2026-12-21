@@ -28616,6 +28616,16 @@ attributes #2 = { alwaysinline nounwind willreturn allocsize(0) "probe-stack"="i
 ```
 <!-- cookbook:end cls-field-init -->
 
+### Field initializers that are not literals
+
+`id: i32 = nextId()`, a `Map` and `new Array<i32>(4)` run as statements at the
+top of the constructor, in declaration order, after the literal stores; a
+class with no constructor gets one. The initializers read neither `this` nor
+the constructor's parameters.
+
+<!-- cookbook:begin cls-field-init-evaluated -->
+<!-- cookbook:end cls-field-init-evaluated -->
+
 ### Interfaces, object literals, `implements`
 
 An object literal allocates and stores every field; a class that `implements`
