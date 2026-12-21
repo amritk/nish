@@ -645,9 +645,10 @@ Coercion mode keeps that machinery exactly and changes only what reaches it:
 **Why the strict path does not move.** `fail`, `take` and `skipValue` are
 unchanged. `repair` and the epilogue are emitted only into a coerce class's
 parts, which a strict class never calls (§5.1, transitivity). A strict
-class's IR is byte-identical (§6); only `JsonDecoder`'s layout grows.
+class's IR is byte-identical (§6). As built, these fields live on
+`JsonCoerceDecoder`, not `JsonDecoder` (S2, "As built").
 
-After the `OK`, three new fields on `JsonDecoder` say what happened. `reset`
+After the `OK`, three new fields on the decoder say what happened. `reset`
 clears them, and none costs anything on the path where nothing goes wrong:
 
 - `reason: i32` is the first problem's code: the code the strict decode would
@@ -1217,6 +1218,17 @@ above, each the smaller change:
   - one stop test per limit;
   - the tokenizer read-offset check after a stop;
   - the top-level union cases.
+- **The coerce state left `JsonDecoder` (#3511).** S2 first put `reason`,
+  `stopped`, the conversion tokenizer and the repair log on `JsonDecoder`,
+  which grew it from 32 to 72 bytes and moved every strict class's
+  `.json.decode` body: the arena mark and keep around a string read went
+  away. That broke §6's rule, so the state moved to `JsonCoerceDecoder`,
+  which wraps a strict `JsonDecoder` as `d`, and a coerce class is decoded
+  with `jsonDecodeCoerce(c, out)`. `jsonDecode` refuses a coerce class and
+  `jsonDecodeCoerce` a strict one (NL2903). `JsonDecoder` is back to its S1
+  layout, 32 bytes with `failedKeyword`, and `tests/link/json_zero_cost`
+  pins an unconstrained class's `.json.decode` body and that layout in its
+  `main.ll` golden.
 
 ### S3: the guide page and the benchmarks
 

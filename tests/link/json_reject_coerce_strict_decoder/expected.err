@@ -1,0 +1,1 @@
+main.ts:14:24: error: `jsonDecode` decodes `User`, a `coerce` class, through `JsonDecoder`, which does not coerce: it is decoded with `jsonDecodeCoerce(c, out)`: a coerced decode repairs every value it reads, so every class one decode reaches is a `coerce` class or none is, and a union is coerced only as a `| null` field of one
