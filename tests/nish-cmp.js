@@ -33299,6 +33299,16 @@ const DECLARED = [
       why: "jsonTokSkipPlain loads a string's first sixteen bytes as one <16 x i8> vector and classifies them with lane compares before its byte loop, so the function gains the vector allocas and a new attribute set, and every value and attribute number after it renumbers",
     })
   ),
+  // WP95 S2 (#2479): a `??` default in std/net/fetch.ts and std/release.ts lowers to a select where the ternary branched.
+  ...[
+    ["bench/std-release.ts", "fetch.ll"],
+    ["bench/std-release.ts", "release.ll"],
+  ].map(([program, file]) => ({
+    program,
+    file,
+    changelog: "?? and ?. in place of null-test ternaries",
+    why: "a null-test ternary that picked a value or a default is now `??`, which lowers to an icmp ne and a select where the ternary branched to cond.true and cond.false blocks, so the function loses those blocks and every value after it renumbers",
+  })),
 ]
 
 /**
