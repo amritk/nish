@@ -39,6 +39,9 @@ export const main = (): i32 => {
   console.log(`${show(compareBytes(a, 0, b, 0, -1))} | ${show(compareBytes(a, 40, b, 40, 0))}`);
   // A window that would overflow i32 is outside, not wrapped inside.
   console.log(`${equalBytes(a, 2147483647, b, 0, 1)} ${show(compareBytes(a, 2147483647, b, 0, 1))}`);
+  // The same past `b`'s end, and an INT_MAX count, which no window holds.
+  console.log(`${equalBytes(a, 0, b, 2147483647, 1)} ${show(compareBytes(a, 0, b, 2147483647, 1))}`);
+  console.log(`${equalBytes(a, 0, b, 0, 2147483647)} ${show(compareBytes(a, 0, b, 0, 2147483647))}`);
   // A difference in the first block (index 5), in the tail (index 20) and in
   // the last byte of a 33-byte window (index 32), each way round.
   poke(b, 5, 200);

@@ -8,6 +8,8 @@ err compareBytes: b[-1, 2) lies outside an array of 40
 false true false
 err compareBytes: a count of -1 is negative | ok 0
 false err compareBytes: a[2147483647, 2147483648) lies outside an array of 40
+false err compareBytes: b[2147483647, 2147483648) lies outside an array of 40
+false err compareBytes: a[0, 2147483647) lies outside an array of 40
 false ok -1 ok 1 true
 false ok 1 ok -1 true
 false ok -1 true

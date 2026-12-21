@@ -33325,6 +33325,10 @@ const DECLARED = [
     "tests/link/std_bytes_index_of_byte_deny_panics/main.ts",
     "tests/link/std_bytes_index_of_byte_simd/main.ts",
     "tests/link/std_json_lines_deny_panics/main.ts",
+    "docs/cookbook/json-constraints.ts",
+    "bench/std-json-constraints.ts",
+    "tests/link/json_coerce/main.ts",
+    "tests/link/json_constraints/main.ts",
   ].map((program) => ({
     program,
     file: "bytes.ll",

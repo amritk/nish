@@ -1,7 +1,8 @@
 // The side bench/std-bytes-equal-compare.ts compares against: the same
 // keyword match and word ordering over the same 64 KiB of words, through
-// eqLoop and cmpLoop below, byte-at-a-time loops this bench wrote with the
-// range tests equalBytes and compareBytes make. It prints the same line.
+// cmpLoop below, a byte-at-a-time loop this bench wrote with the range tests
+// equalBytes and compareBytes make (its 0 stands in for equalBytes' true).
+// It prints the same line.
 
 /** Whether both windows lie inside their arrays, as std/bytes tests them. */
 const inside = (a: u8[], aFrom: i32, b: readonly u8[], bFrom: i32, count: i32): boolean =>
