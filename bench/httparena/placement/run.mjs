@@ -1,0 +1,330 @@
+// Runs HttpArena's own benchmark.sh over the six sides of the placement table,
+// one profile, one side and one repeat at a time, and saves each sample as it
+// lands. It measures and does not judge: report.mjs reads what it saved.
+//
+//   bench/httparena/placement/setup.sh <directory>
+//   node bench/httparena/placement/run.mjs --arena <directory>
+//       [--group plain|tls] [--profile <name>] [--rounds 5]
+//       [--smoke] [--retry-failed] [--results <dir>]
+//     --rounds        repeats of each side; report.mjs quotes nothing under 5
+//     --smoke         one round, saved under build/bench/httparena/smoke: it
+//                     shows that everything runs and is no measurement
+//     --retry-failed  takes a failed run again, beside the record of the first
+//
+// The sides take turns inside a round and each round starts one side later, so
+// a machine that slows down slows every side. A rerun of the same command
+// carries on where the files stop. On another machine, or after setup.sh
+// changed what is measured, an unfinished profile starts again from round 1
+// and a finished one is left as it is.
+import { execFileSync, spawn } from "node:child_process"
+import crypto from "node:crypto"
+import fs from "node:fs"
+import os from "node:os"
+import path from "node:path"
+import { setTimeout as sleep } from "node:timers/promises"
+
+import {
+  entryDir,
+  GROUPS,
+  here,
+  mismatch,
+  pendingRuns,
+  ROUNDS,
+  readSamples,
+  resultsDir,
+  SIDES,
+  sampleFile,
+  sidesOf,
+} from "./board.mjs"
+
+const HOST = "nish4"
+const MACHINE_ID = "/var/tmp/nish-httparena-machine-id"
+const smokeDir = path.resolve(here, "../../../build/bench/httparena/smoke")
+
+const stop = (message) => {
+  console.error(`bench/httparena/placement/run.mjs: ${message}`)
+  process.exit(2)
+}
+
+const options = {
+  arena: null,
+  group: null,
+  profile: null,
+  rounds: null,
+  results: null,
+  smoke: false,
+  retry: false,
+}
+const argv = process.argv.slice(2)
+while (argv.length > 0) {
+  const option = argv.shift()
+  if (option === "--smoke") {
+    options.smoke = true
+  } else if (option === "--retry-failed") {
+    options.retry = true
+  } else if (
+    ["--arena", "--group", "--profile", "--rounds", "--results"].includes(option) &&
+    argv.length > 0
+  ) {
+    options[option.slice(2)] = argv.shift()
+  } else {
+    stop(`unknown option, or no value for ${option}`)
+  }
+}
+if (options.arena === null) {
+  stop("--arena <directory> is required: the directory setup.sh prepared")
+}
+if (options.smoke && options.rounds !== null) {
+  stop("--smoke is one round, so it takes no --rounds")
+}
+const rounds = options.smoke ? 1 : Number(options.rounds ?? ROUNDS)
+if (!Number.isInteger(rounds) || rounds < 1) {
+  stop("--rounds takes a whole number of 1 or more")
+}
+if (options.group !== null && GROUPS[options.group] === undefined) {
+  stop(`no group ${options.group}`)
+}
+const runs = Object.keys(GROUPS)
+  .filter((group) => options.group === null || group === options.group)
+  .flatMap((group) => GROUPS[group].map((profile) => ({ group, profile })))
+  .filter(({ profile }) => options.profile === null || profile === options.profile)
+if (runs.length === 0) {
+  stop(`no profile ${options.profile}${options.group === null ? "" : ` in group ${options.group}`}`)
+}
+const arena = path.resolve(options.arena)
+let out = options.smoke ? smokeDir : resultsDir
+if (options.results !== null) {
+  out = path.resolve(options.results)
+}
+
+const read = (command, args) => {
+  try {
+    return execFileSync(command, args, { encoding: "utf8", timeout: 60_000, maxBuffer: 1 << 26 }).trim()
+  } catch (error) {
+    return stop(`${command} ${args.join(" ")}: ${String(error.stderr || error.message).trim()}`)
+  }
+}
+
+// -- What is measured, and on what --------------------------------------------
+
+const SHIPPED = ["main.ts", "server.ts", "db.ts", "meta.json", "nish.dockerfile"]
+
+if (!fs.existsSync(path.join(arena, ".git/nish-placement-ready"))) {
+  stop(`${arena} is not ready: run setup.sh ${options.arena} to its end`)
+}
+const copies = [
+  [path.join(here, "host-nish4.sh"), `scripts/lib/hosts/${HOST}.sh`],
+  ...SHIPPED.map((name) => [
+    path.join(entryDir, name),
+    `frameworks/nish/${name === "nish.dockerfile" ? "Dockerfile" : name}`,
+  ]),
+]
+for (const [ours, theirs] of copies) {
+  const copy = path.join(arena, theirs)
+  if (!fs.existsSync(copy) || !fs.readFileSync(ours).equals(fs.readFileSync(copy))) {
+    stop(`${copy} is not this repository's copy: run setup.sh ${options.arena} again`)
+  }
+}
+for (const side of SIDES) {
+  const meta = JSON.parse(
+    fs.readFileSync(path.join(arena, "frameworks", side.framework, "meta.json"), "utf8")
+  )
+  const missing = Object.values(GROUPS)
+    .flat()
+    .filter((profile) => !meta.tests.includes(profile))
+  if (meta.mode !== side.mode) {
+    stop(`${side.framework} is no longer a ${side.mode} entry: correct SIDES in board.mjs`)
+  }
+  if (missing.sort().join() !== [...side.skips].sort().join()) {
+    stop(`${side.framework} does not list ${missing.join(", ") || "nothing"}: correct its skips in board.mjs`)
+  }
+}
+if (!fs.existsSync(MACHINE_ID)) {
+  fs.writeFileSync(MACHINE_ID, `${crypto.randomUUID()}\n`)
+}
+const harness = crypto.createHash("sha256")
+harness.update(fs.readFileSync(path.join(here, "host-nish4.sh")))
+harness.update(read("git", ["-C", arena, "diff", "--", "scripts"]))
+const shared = {
+  machine: fs.readFileSync(MACHINE_ID, "utf8").trim(),
+  cpu: os.cpus()[0].model,
+  arena: read("git", ["-C", arena, "rev-parse", "HEAD"]),
+  harness: harness.digest("hex"),
+  commit: read("git", [
+    "-C",
+    here,
+    "log",
+    "-1",
+    "--format=%H",
+    "--",
+    ...SHIPPED.map((name) => path.join(entryDir, name)),
+  ]),
+  release: /^ARG NISH_VERSION=(\S+)/m.exec(
+    fs.readFileSync(path.join(entryDir, "nish.dockerfile"), "utf8")
+  )[1],
+}
+const images = Object.fromEntries(
+  [...new Set(SIDES.map((side) => side.framework))].map((framework) => [
+    framework,
+    read("docker", ["image", "inspect", "-f", "{{.Id}}", `httparena-${framework}`]),
+  ])
+)
+const identityOf = (side) => ({ ...shared, image: images[side.framework] })
+
+// -- One run -------------------------------------------------------------------
+
+/** Every HttpArena process of a call sits in one group, so a timeout ends them all. */
+const call = (args, log, timeout) =>
+  new Promise((resolve) => {
+    const file = fs.openSync(log, "w")
+    const child = spawn(path.join(arena, "scripts/benchmark.sh"), args, {
+      cwd: arena,
+      detached: true,
+      env: { ...process.env, HOST_PROFILE: HOST },
+      stdio: ["ignore", file, file],
+    })
+    const end = (signal) => {
+      try {
+        process.kill(-child.pid, signal)
+      } catch {
+        // The group is gone already.
+      }
+    }
+    let expired = false
+    let hard
+    const soft = setTimeout(() => {
+      expired = true
+      end("SIGTERM")
+      hard = setTimeout(() => end("SIGKILL"), 30_000)
+    }, timeout)
+    const interrupt = () => {
+      end("SIGTERM")
+      process.exit(130)
+    }
+    process.once("SIGINT", interrupt)
+    process.once("SIGTERM", interrupt)
+    const finish = (code) => {
+      clearTimeout(soft)
+      clearTimeout(hard)
+      process.off("SIGINT", interrupt)
+      process.off("SIGTERM", interrupt)
+      fs.closeSync(file)
+      resolve({ code, expired })
+    }
+    child.once("error", () => finish(null))
+    child.once("exit", finish)
+  })
+
+/** A call that timed out never reached benchmark.sh's own clean-up. */
+const removeContainers = () => {
+  const ids = read("docker", ["ps", "-aq", "--filter", "name=httparena-"])
+  if (ids !== "") {
+    read("docker", ["rm", "-f", ...ids.split("\n")])
+  }
+}
+
+// biome-ignore lint/suspicious/noControlCharactersInRegex: the logs hold terminal colours.
+const plain = (text) => text.replace(/\u001b\[[0-9;]*m/g, "")
+
+/** What a failed call printed last, short enough to sit in the sample. */
+const lastWords = (log) =>
+  plain(fs.readFileSync(log, "utf8"))
+    .split("\n")
+    .map((line) => line.trim())
+    .filter((line) => /[a-z]/i.test(line))
+    .slice(-3)
+    .join(" | ")
+    .slice(-400)
+
+/**
+ * Waits for the ports the last call used to come back: every load generator
+ * leaves its closed connections in TIME_WAIT for a minute, and the next side
+ * must not find fewer than the first one did.
+ */
+const settle = async () => {
+  for (let waited = 0; waited < 75; waited++) {
+    const waiting = Number(/ tw (\d+)/.exec(fs.readFileSync("/proc/net/sockstat", "utf8"))?.[1] ?? 0)
+    if (waiting < 1000) {
+      break
+    }
+    await sleep(1000)
+  }
+  await sleep(2000)
+}
+
+const measure = async (profile, side) => {
+  const base = path.join(arena, "results-hosts", HOST)
+  const saved = path.join(base, profile)
+  const logs = path.join(base, "_placement")
+  // A result left by an earlier call must not pass for this one's.
+  fs.rmSync(saved, { recursive: true, force: true })
+  fs.mkdirSync(logs, { recursive: true })
+  await settle()
+  const log = path.join(logs, `${profile}-${side.label}.log`)
+  const minutes = profile === "connections-1m" ? 30 : 15
+  const { code, expired } = await call([side.framework, profile, "--save"], log, minutes * 60_000)
+  if (expired) {
+    removeContainers()
+    return { ok: false, error: `no end after ${minutes} minutes` }
+  }
+  const files = fs.existsSync(saved)
+    ? fs
+        .readdirSync(saved)
+        .map((connections) => path.join(saved, connections, `${side.framework}.json`))
+        .filter((file) => fs.existsSync(file))
+    : []
+  if (code !== 0 || files.length !== 1) {
+    return { ok: false, error: `exit ${code}, ${files.length} results: ${lastWords(log)}` }
+  }
+  const result = JSON.parse(fs.readFileSync(files[0], "utf8"))
+  return result.rps > 0 ? { ok: true, result } : { ok: false, error: "the result has no requests", result }
+}
+
+// -- The rounds ----------------------------------------------------------------
+
+let failures = 0
+for (const { group, profile } of runs) {
+  const file = sampleFile(out, group, profile)
+  const sides = sidesOf(profile)
+  let { samples, torn } = readSamples(file)
+  if (torn !== null) {
+    console.log(`${profile}: the last sample was cut short and is taken again`)
+    fs.truncateSync(file, torn)
+  }
+  if (pendingRuns(samples, sides, rounds, options.retry).length === 0) {
+    console.log(`${profile}: complete`)
+    continue
+  }
+  const other = sides
+    .map((side) => ({ framework: side.framework, identity: identityOf(side) }))
+    .flatMap((now) => samples.map((sample) => mismatch(sample, now)))
+    .find((field) => field !== null)
+  if (other !== undefined) {
+    console.log(
+      `${profile}: ${samples.length} samples of another ${other} are dropped; starting from round 1`
+    )
+    fs.rmSync(file)
+    samples = []
+  }
+  fs.mkdirSync(path.dirname(file), { recursive: true })
+  for (const { side, round, attempt } of pendingRuns(samples, sides, rounds, options.retry)) {
+    const at = new Date().toISOString()
+    const outcome = await measure(profile, side)
+    const sample = {
+      profile,
+      side: side.label,
+      framework: side.framework,
+      round,
+      attempt,
+      at,
+      identity: identityOf(side),
+      ...outcome,
+    }
+    fs.appendFileSync(file, `${JSON.stringify(sample)}\n`)
+    failures += outcome.ok ? 0 : 1
+    const said = outcome.ok ? `${outcome.result.rps} requests/s` : `FAILED: ${outcome.error}`
+    console.log(`${profile} round ${round} ${side.label}: ${said}`)
+  }
+}
+console.log(`samples in ${out}${failures === 0 ? "" : `; ${failures} runs failed`}`)
+process.exitCode = failures === 0 ? 0 : 1

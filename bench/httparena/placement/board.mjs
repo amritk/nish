@@ -1,0 +1,137 @@
+// What a placement run is made of: the profiles, the sides, and the sample
+// files run.mjs writes and report.mjs reads.
+import fs from "node:fs"
+import path from "node:path"
+
+export const here = import.meta.dirname
+export const entryDir = path.resolve(here, "..")
+export const resultsDir = path.join(here, "results")
+
+/** Good samples a side needs in every profile before its median is quoted. */
+export const ROUNDS = 5
+
+/** The two groups split one run's hours between two sessions; no score spans them. */
+export const GROUPS = {
+  plain: [
+    "baseline",
+    "limited-conn",
+    "json-comp",
+    "latency-1m",
+    "latency-10k",
+    "async-db",
+    "echo-ws",
+    "echo-ws-pipeline",
+    "echo-ws-limited",
+    "async",
+    "connections-1m",
+  ],
+  tls: [
+    "json-tls",
+    "8gbit",
+    "baseline-h2",
+    "static-h2",
+    "baseline-h2c",
+    "json-h2c",
+    "baseline-h3",
+    "static-h3",
+    "unary-grpc",
+    "unary-grpc-tls",
+  ],
+}
+
+/** The second Nish side: the same image again, for the band the machine gives. */
+export const AGAIN = "nish-again"
+
+/**
+ * In the order round 1 takes them. The two Nish sides stand half a round
+ * apart, so the band they give includes the drift within a round. `skips` are
+ * the profiles the framework's own meta.json does not list; run.mjs checks
+ * them, and `mode`, against the checkout.
+ */
+export const SIDES = [
+  { label: "nish", framework: "nish", mode: "standard", skips: [] },
+  { label: "rama", framework: "rama", mode: "standard", skips: [] },
+  { label: "libuvcpp", framework: "libuvcpp", mode: "standard", skips: [] },
+  { label: AGAIN, framework: "nish", mode: "standard", skips: [] },
+  {
+    label: "genhttp-ioxide",
+    framework: "genhttp-ioxide",
+    mode: "standard",
+    skips: ["unary-grpc", "unary-grpc-tls"],
+  },
+  { label: "proa", framework: "proa", mode: "tuned", skips: [] },
+]
+
+export const sidesOf = (profile) => SIDES.filter((side) => !side.skips.includes(profile))
+
+/** The connections and order the host file gives, read from its text. */
+export const readHostProfile = (text) => {
+  const listed = [...text.matchAll(/^PROFILES\[([\w-]+)\]=/gm)].map((match) => match[1])
+  const order = /^PROFILE_ORDER=\(([^)]*)\)/m.exec(text)?.[1].trim().split(/\s+/) ?? []
+  return { listed, order }
+}
+
+export const sampleFile = (dir, group, profile) => path.join(dir, group, `${profile}.jsonl`)
+
+/**
+ * A profile's samples in the order they landed. `torn` is the length of the
+ * file up to a last line a killed run left half written, or null.
+ */
+export const readSamples = (file) => {
+  if (!fs.existsSync(file)) {
+    return { samples: [], torn: null }
+  }
+  const text = fs.readFileSync(file, "utf8")
+  const whole = text.lastIndexOf("\n") + 1
+  const lines = text.slice(0, whole).split("\n").slice(0, -1)
+  return {
+    samples: lines.map((line) => JSON.parse(line)),
+    torn: whole === text.length ? null : Buffer.byteLength(text.slice(0, whole)),
+  }
+}
+
+// The commit is recorded and not compared: the release names the compiler and
+// the image id the build, so a new commit alone changes nothing measured.
+const SHARED = ["machine", "cpu", "arena", "harness", "release"]
+
+/** What keeps two samples of one profile from being compared, or null. */
+export const mismatch = (a, b) => {
+  const field = SHARED.find((name) => a.identity[name] !== b.identity[name])
+  if (field !== undefined) {
+    return field
+  }
+  return a.framework === b.framework && a.identity.image !== b.identity.image ? `${a.framework} image` : null
+}
+
+/** The first mismatch in a profile's samples, or null when they compare. */
+export const mixedBy = (samples) => {
+  for (const [i, sample] of samples.entries()) {
+    for (const earlier of samples.slice(0, i)) {
+      const field = mismatch(earlier, sample)
+      if (field !== null) {
+        return field
+      }
+    }
+  }
+  return null
+}
+
+const turned = (list, by) => list.map((_, i) => list[(i + by) % list.length])
+
+/**
+ * The runs a profile still needs, in order: every side once a round, each
+ * round starting one side later. A failed run counts as taken unless
+ * `retryFailed`, which takes it again beside the record of the failure.
+ */
+export const pendingRuns = (samples, sides, rounds, retryFailed) => {
+  const pending = []
+  for (let round = 1; round <= rounds; round++) {
+    for (const side of turned(sides, round - 1)) {
+      const taken = samples.filter((sample) => sample.side === side.label && sample.round === round)
+      if (taken.length === 0 || (retryFailed && !taken.some((sample) => sample.ok))) {
+        pending.push({ side, round, attempt: taken.length + 1 })
+      }
+    }
+  }
+  return pending
+}

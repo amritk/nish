@@ -1,0 +1,22 @@
+### Profiles of the plain group
+
+- `baseline`: Fixture CPU, HttpArena `aaaaaaaaaaaa`, Nish 0.0.1 with the entry of `cccccccccccc`, machine `m-a`.
+
+| Profile | Ranked on | Nish | Best side | Nish / best | A-vs-A band | Nish's place |
+| --- | --- | --- | --- | --- | --- | --- |
+| `baseline` | requests/s | 1,000 | 1,200 (libuvcpp) | 0.83 | 4.0% | 2 of 3, tied with genhttp-ioxide |
+
+**`baseline`** (requests/s)
+
+| Side | Mode | Rounds | Median | Min to max |
+| --- | --- | --- | --- | --- |
+| libuvcpp | standard | 5 | 1,200 | 1,190 to 1,210 |
+| nish-again | standard | 5 | 1,005 | 1,000 to 1,040 |
+| nish | standard | 5 | 1,000 | 990 to 1,010 |
+| genhttp-ioxide | standard | 5 | 970 | 960 to 980 |
+
+- rama: 0 good rounds of 5.
+- proa: 0 good rounds of 5.
+
+Not complete:
+plain: baseline / proa: 0 good samples of 5, and no line in GAPS.md
