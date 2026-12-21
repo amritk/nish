@@ -210,6 +210,8 @@ const fields = (t: Suite): void => {
     "|b||-1 0",
   );
   t.eqStr("a NUL in a name makes another field", readBytes(after([0], "data:a\ndata:b\n\n"), limitsOf(64, 64)), "|b||-1 0");
+  // The eight last bytes of this name are how the parser packs the name `data`.
+  t.eqStr("a long name that ends as a known one", readBytes(after([120, 0, 0, 0, 1], "data:a\ndata:b\n\n"), limitsOf(64, 64)), "|b||-1 0");
   // `é` as Latin-1 and an unfinished UTF-8 sequence, neither of them UTF-8.
   const p: SseParser = new SseParser(limitsOf(64, 64));
   const raw: u8[] = [100, 97, 116, 97, 58, 233, 0, 195, 10, 10];
@@ -251,6 +253,7 @@ const retries = (t: Suite): void => {
   t.eqStr("2147483647 is the largest retry", read("retry:2147483647\ndata:a\n\n"), "|a||2147483647 0");
   t.eqStr("2147483648 is ignored", read("retry:5\nretry:2147483648\ndata:a\n\n"), "|a||5 0");
   t.eqStr("a value of 40 digits is ignored", read(`retry:5\nretry:${repeat("9", 40)}\ndata:a\n\n`), "|a||5 0");
+  t.eqStr("and the next retry is not", read("retry:x\nretry:6\ndata:a\n\n"), "|a||6 0");
   t.eqStr("4294967297 is not 1", read("retry:4294967297\ndata:a\n\n"), "|a||-1 0");
 };
 
@@ -272,6 +275,7 @@ const caps = (t: Suite): void => {
   t.eqStr("caps of 0 take empty lines", limited("\n\r\n\n", 0, 0), "0");
   t.eqStr("refused: a byte with caps of 0", limited("\n:", 0, 0), "-1");
   t.eqStr("a cap below 0 is 0", limited("\n:", -5, -5), "-1");
+  t.eqStr("and takes empty lines", limited("\n\r\n\n", -5, -5), "0");
   t.eqStr("refused: data with an event cap of 0", limited("data\n\ndata:a", 64, 0), "|||-1 -2");
   t.eqI32("an endless line stops at the cap", takenOf("aaaaaaaaaa", 1000, 4096), 1000);
   // 455 lines hold 4,094 bytes with their LFs, and the next has room for its own LF and one byte.
@@ -325,6 +329,8 @@ const calls = (t: Suite): void => {
   t.eqI32("and again", long.next(), SSE_ERR_LINE_TOO_LONG);
   t.eqI32("feed takes nothing once refused", long.feed(bad, 18, 8), 0);
   t.eqI32("and end answers the code", long.end(), SSE_ERR_LINE_TOO_LONG);
+  const mark: SseParser = new SseParser(limitsOf(0, 0));
+  t.eqI32("nor the line ending after part of a mark refused", mark.feed(after([0xef], "\n"), 0, 2), 1);
 
   // The limits are read once, by the constructor.
   const limits: SseLimits = limitsOf(8, 16);

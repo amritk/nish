@@ -26,6 +26,7 @@ PASS  event names the type of its own event
 PASS  the last event line counts
 PASS  an unknown field, or a known one in another case, is ignored
 PASS  a NUL in a name makes another field
+PASS  a long name that ends as a known one
 PASS  bytes that are not UTF-8 are an event
 PASS  and are answered as sent
 PASS  an id lasts until another
@@ -45,6 +46,7 @@ PASS  an empty retry is ignored
 PASS  2147483647 is the largest retry
 PASS  2147483648 is ignored
 PASS  a value of 40 digits is ignored
+PASS  and the next retry is not
 PASS  4294967297 is not 1
 PASS  a line of maxLineBytes
 PASS  refused: a data line one byte longer
@@ -63,6 +65,7 @@ PASS  an event not dispatched gives its bytes back
 PASS  caps of 0 take empty lines
 PASS  refused: a byte with caps of 0
 PASS  a cap below 0 is 0
+PASS  and takes empty lines
 PASS  refused: data with an event cap of 0
 PASS  an endless line stops at the cap
 PASS  an endless event stops at the cap
@@ -96,5 +99,6 @@ PASS  next answers the code
 PASS  and again
 PASS  feed takes nothing once refused
 PASS  and end answers the code
+PASS  nor the line ending after part of a mark refused
 PASS  a limit changed later changes nothing
-net_sse: 99 passed, 0 failed, 0 skipped
+net_sse: 103 passed, 0 failed, 0 skipped

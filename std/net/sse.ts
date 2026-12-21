@@ -241,15 +241,7 @@ export class SseParser {
    */
   feed(buf: readonly u8[], off: i32, len: i32): i32 {
     const size: i32 = toI32(buf.length)
-    if (
-      off < 0 ||
-      len < 0 ||
-      off > size ||
-      len > size - off ||
-      this.waiting ||
-      this.refused !== 0 ||
-      this.ended
-    ) {
+    if (off < 0 || len < 0 || len > size - off || this.waiting || this.refused !== 0 || this.ended) {
       return 0
     }
     const end: i32 = plus(off, len)
