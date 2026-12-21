@@ -15,6 +15,9 @@
  * as `<name>.ts`, so its `Regenerate:` line reads as a user's would, then
  * moved aside, since a `.ts` file here would be a module no program imports.
  *
+ * `<name>.flags.json`, when there is one, is a list of further arguments
+ * (`["-D", "WIDTH=8"]`) every import of the header takes.
+ *
  * A header may also have `<name>.refusals.json`: a list of
  * `{ "overrides": {...}, "message": "..." }`, each an override file the
  * import must refuse, exiting 1, writing nothing and printing the message.
@@ -43,6 +46,11 @@ const headers = fs
   .readdirSync(here)
   .filter((f) => f.endsWith(".h"))
   .sort()
+/** The arguments `<name>.flags.json` lists, or none. */
+const flagsOf = (name) => {
+  const file = path.join(here, `${name}.flags.json`)
+  return fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : []
+}
 let failed = 0
 for (const header of headers) {
   const name = header.slice(0, -2)
@@ -53,7 +61,7 @@ for (const header of headers) {
   if (fs.existsSync(path.join(here, `${name}.overrides.json`))) {
     args.push("--overrides", `${name}.overrides.json`)
   }
-  args.push("--target", target, "-o", `${name}.ts`)
+  args.push(...flagsOf(name), "--target", target, "-o", `${name}.ts`)
   const before = fs.existsSync(path.join(here, golden))
     ? fs.readFileSync(path.join(here, golden), "utf8")
     : null
@@ -96,10 +104,8 @@ for (const header of headers) {
     fs.writeFileSync(file, JSON.stringify(overrides))
     fs.rmSync(out, { force: true })
     const target = name.endsWith("-wasm32") ? "wasm32-unknown-unknown" : "x86_64-unknown-linux-gnu"
-    const run = spawnSync(nish, ["c-import", header, "--overrides", file, "--target", target, "-o", out], {
-      cwd: here,
-      encoding: "utf8",
-    })
+    const args = ["c-import", header, "--overrides", file, ...flagsOf(name), "--target", target, "-o", out]
+    const run = spawnSync(nish, args, { cwd: here, encoding: "utf8" })
     if (run.status === 1 && run.stderr.includes(message) && !fs.existsSync(out)) {
       console.log(`ok ${name} refusal ${at + 1}`)
     } else {

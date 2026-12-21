@@ -62998,6 +62998,156 @@ export const main = (): i32 => {
       sqliteAst.status === 0 && declared.size > 200 && silent.length === 0,
       `${sqliteAst.stderr.slice(0, 2000)}silent: ${silent.join(", ")}`
     )
+
+    // `-I`, `-D`, `--std`, `--include` and `--max-ast-bytes`. The goldens pin
+    // what each one adds; here is what each refuses, and what is lost without
+    // it. A value reaches clang as part of one word of its command line, and
+    // the module's `Regenerate:` line, so neither can be made to say more.
+    const flagDir = path.join(cImportDir, "flags")
+    fs.mkdirSync(path.join(flagDir, "inc"), { recursive: true })
+    const flagRefusals = [
+      [["-D", "8=1"], 2, "c-import: -D 8=1 does not start with a macro name"],
+      [["-D", ""], 2, "c-import: -D  does not start with a macro name"],
+      [["-D", "A=\"b\""], 2, 'c-import: -D A="b" holds a quote, a backslash'],
+      [["-D", "A=1\n-include"], 2, "c-import: -D A=1\n-include holds a quote, a backslash"],
+      [["--std", "c11 -v"], 2, "c-import: --std c11 -v is not the name of a C standard"],
+      [["--std", ""], 2, "c-import: --std  is not the name of a C standard"],
+      [["--max-ast-bytes", "0"], 2, "c-import: --max-ast-bytes 0 is not a byte count from 1 to 1073741824"],
+      [["--max-ast-bytes", "1073741825"], 2, "c-import: --max-ast-bytes 1073741825 is not a byte count"],
+      [["--max-ast-bytes", "16M"], 2, "c-import: --max-ast-bytes 16M is not a byte count"],
+      [["-I", "no-such-dir"], 1, "c-import: cannot read no-such-dir"],
+      [["--include", "no-such-dir"], 1, "c-import: cannot read no-such-dir"],
+      [["-I", "fl*/ags"], 1, "c-import: a path holds a quote, a backslash, a comment delimiter"],
+      [["--include", "fl\nags"], 1, "c-import: a path holds a quote, a backslash, a comment delimiter"],
+    ]
+    for (const [flags, status, message] of flagRefusals) {
+      const run = cImport(["lp64.h", ...flags, "-o", out])
+      check(
+        `c-import: ${JSON.stringify(flags.join(" "))} is refused`,
+        run.status === status && run.stderr.startsWith(message) && !fs.existsSync(out),
+        shown(run)
+      )
+    }
+
+    // Without its flag each header is refused, or binds nothing it includes.
+    const guardRun = cImport(["guard.h", "-o", out])
+    check(
+      "c-import: a header that asks for a macro is refused without -D, with clang's own words",
+      guardRun.status === 1 &&
+        guardRun.stderr.includes("GUARD_WIDTH must be defined before including guard.h") &&
+        !fs.existsSync(out),
+      shown(guardRun)
+    )
+    const noDirRun = cImport(["include-dir.h", "-o", out])
+    check(
+      "c-import: a header whose include is in another directory is refused without -I",
+      noDirRun.status === 1 && noDirRun.stderr.includes("include_dir_part.h") && !fs.existsSync(out),
+      shown(noDirRun)
+    )
+    const ownRun = cImport(["umbrella.h", "-o", out])
+    const ownText = ownRun.status === 0 ? fs.readFileSync(out, "utf8") : ""
+    fs.rmSync(out, { force: true })
+    check(
+      "c-import: an umbrella header binds only its own function without --include",
+      ownRun.status === 0 && ownText.match(/declare function \w+/g)?.join() === "declare function umbrella_own",
+      shown(ownRun) + ownText
+    )
+    const allRun = cImport([
+      ...["include-dir.h", "-I", "flags", "-I", ".", "-D", "ONE", "-D", "TWO=2", "--std", "gnu17"],
+      ...["--include", "flags", "--max-ast-bytes", "1000000", "-o", out],
+    ])
+    const allText = allRun.status === 0 ? fs.readFileSync(out, "utf8") : ""
+    fs.rmSync(out, { force: true })
+    check(
+      "c-import: the Regenerate line repeats every flag that says how the header is read",
+      allText.includes(
+        "// Regenerate: nish c-import include-dir.h -I flags -I . -D ONE -D TWO=2 --std gnu17 " +
+          "--include flags --max-ast-bytes 1000000 --target "
+      ),
+      shown(allRun) + allText
+    )
+
+    // Every clang run takes the flags, not only the first: a compiler that
+    // records its command line sees them in each.
+    const ccLog = path.join(flagDir, "cc.log")
+    const ccSpy = path.join(flagDir, "cc.sh")
+    fs.writeFileSync(ccSpy, `#!/bin/sh\necho "$*" >> '${ccLog}'\nexec clang "$@"\n`, { mode: 0o755 })
+    const spyRun = cImport(
+      ["guard.h", "-D", "GUARD_WIDTH=8", "-I", "flags", "--std", "c11", "-o", path.join(flagDir, "spied.ts")],
+      { CC: ccSpy }
+    )
+    const ccRuns = fs.existsSync(ccLog) ? fs.readFileSync(ccLog, "utf8").trim().split("\n") : []
+    const wanted = ["-DGUARD_WIDTH=8", `-I${path.join(fs.realpathSync(fixtures), "flags")}`, "-std=c11"]
+    check(
+      "c-import: every clang run takes -D, -I and --std",
+      spyRun.status === 0 && ccRuns.length >= 3 && ccRuns.every((line) => wanted.every((w) => line.includes(` ${w} `))),
+      `${shown(spyRun)}\n${ccRuns.join("\n")}`
+    )
+
+    // `-o` may not name a header the run binds, whichever way it is spelled.
+    const boundInc = path.join(flagDir, "inc", "bound.h")
+    fs.writeFileSync(boundInc, "int bound_fn(void);\n")
+    const outer = path.join(flagDir, "outer.h")
+    fs.writeFileSync(outer, '#include "inc/bound.h"\nint outer_fn(void);\n')
+    const overRun = cImport([outer, "--include", path.join(flagDir, "inc"), "-o", path.join(flagDir, "inc", "..", "inc", "bound.h")])
+    check(
+      "c-import: -o naming a header --include binds is refused, and the header is left as it was",
+      overRun.status === 1 &&
+        overRun.stderr.includes("is a header --include binds, which the module would overwrite") &&
+        fs.readFileSync(boundInc, "utf8") === "int bound_fn(void);\n",
+      shown(overRun)
+    )
+
+    // The cap counts what the module binds: a large header that is only
+    // included passes under a cap it would not fit itself. All of clang's
+    // answer is held to 16 times the cap, and one declaration to the cap.
+    const many = path.join(flagDir, "inc", "many.h")
+    fs.writeFileSync(many, Array.from({ length: 400 }, (_, i) => `int many_${i}(int a, int b);\n`).join(""))
+    const few = path.join(flagDir, "few.h")
+    fs.writeFileSync(few, '#include "inc/many.h"\nint few_fn(void);\n')
+    const oneBig = path.join(flagDir, "one-big.h")
+    fs.writeFileSync(oneBig, `int one_big(${Array.from({ length: 100 }, (_, i) => `int a${i}`).join(", ")});\n`)
+    const capped = (...args) => {
+      const run = cImport([...args, "-o", out])
+      const text = run.status === 0 ? fs.readFileSync(out, "utf8") : ""
+      fs.rmSync(out, { force: true })
+      return { run, text }
+    }
+    const inc = path.join(flagDir, "inc")
+    const fits = capped(few, "--max-ast-bytes", "60000")
+    check(
+      "c-import: a large header that is included and not bound does not count against --max-ast-bytes",
+      fits.run.status === 0 && fits.text.includes("declare function few_fn(): i32\n") && !fits.text.includes("many_0"),
+      shown(fits.run)
+    )
+    const tooMany = capped(few, "--include", inc, "--max-ast-bytes", "60000")
+    check(
+      "c-import: the declarations --include binds are held to --max-ast-bytes together",
+      tooMany.run.status === 1 &&
+        tooMany.run.stderr.includes("wrote more than 60000 bytes for ") &&
+        tooMany.run.stderr.includes("--max-ast-bytes raises the limit"),
+      shown(tooMany.run)
+    )
+    const raised = capped(few, "--include", inc, "--max-ast-bytes", "8000000")
+    check(
+      "c-import: a larger --max-ast-bytes binds them",
+      raised.run.status === 0 && raised.text.includes("declare function many_399(a: i32, b: i32): i32\n"),
+      shown(raised.run)
+    )
+    const allTooMuch = capped(few, "--max-ast-bytes", "10000")
+    check(
+      "c-import: clang's whole answer is held to 16 times --max-ast-bytes",
+      allTooMuch.run.status === 1 && allTooMuch.run.stderr.includes("wrote more than 160000 bytes for "),
+      shown(allTooMuch.run)
+    )
+    const aroundBig = path.join(flagDir, "around-big.h")
+    fs.writeFileSync(aroundBig, '#include "one-big.h"\nint small_fn(void);\n')
+    const single = capped(aroundBig, "--max-ast-bytes", "10000")
+    check(
+      "c-import: one declaration larger than --max-ast-bytes is refused in a header that is not bound",
+      single.run.status === 1 && single.run.stderr.includes("wrote more than 10000 bytes for "),
+      shown(single.run)
+    )
   }
 }
 

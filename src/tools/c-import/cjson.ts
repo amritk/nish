@@ -29,6 +29,12 @@ const CJ_MAX_VALUES: i32 = 4194304
 /** The byte at `p`, or -1 past either end. */
 const jsonByteAt = (src: u8[], p: i32): i32 => (p >= 0 && p < toI32(src.length) ? toI32(src[p]) : -1)
 
+/** Whether `src` holds JSON's blank space at `pos`. */
+const isBlankAt = (src: u8[], pos: i32): boolean => {
+  const c = jsonByteAt(src, pos)
+  return c === 32 || c === 9 || c === 10 || c === 13
+}
+
 /** The value of hex digit `c`, or -1. */
 const jsonHexValue = (c: i32): i32 => {
   if (c >= 48 && c <= 57) {
@@ -91,6 +97,14 @@ export class CJson {
 
   /** Parses `src` whole; the root's handle, or -1 when it is not one JSON value or passes a cap. */
   parse(src: u8[]): i32 {
+    return this.parsePart(src, toI32(src.length))
+  }
+
+  /**
+   * Parses the first `end` bytes of `src`, a buffer whose later bytes are left
+   * from a longer value; the root's handle, or -1 as `parse` gives it.
+   */
+  parsePart(src: u8[], end: i32): i32 {
     this.clear()
     this.src = src
     this.pos = 0
@@ -98,8 +112,11 @@ export class CJson {
     this.bad = false
     this.blank()
     const root = this.value()
-    this.blank()
-    const ok = !this.bad && root >= 0 && this.pos === toI32(src.length)
+    // Blanks past `end` are not the value's, so they are not stepped over.
+    while (this.pos < end && isBlankAt(src, this.pos)) {
+      this.pos += 1
+    }
+    const ok = !this.bad && root >= 0 && this.pos === end
     this.src = []
     this.stack = []
     return ok ? root : -1
@@ -108,10 +125,8 @@ export class CJson {
   // ---- Reading ----
 
   blank(): void {
-    let c = jsonByteAt(this.src, this.pos)
-    while (c === 32 || c === 9 || c === 10 || c === 13) {
+    while (isBlankAt(this.src, this.pos)) {
       this.pos += 1
-      c = jsonByteAt(this.src, this.pos)
     }
   }
 
