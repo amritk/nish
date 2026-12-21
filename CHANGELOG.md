@@ -16,6 +16,56 @@ file per release, and each release's notes and downloads are on the
 
 ## [Unreleased]
 
+## [0.74.0] - 2026-12-21
+
+### Added
+
+- checker: WP61 S1 — constraints in decode ([#3474](https://github.com/amritk/nish/pull/3474))
+- checker: WP61 S2 — coercion ([#3510](https://github.com/amritk/nish/pull/3510))
+- runtime: WP59 S1 — a second memory added after wasm-ld and exported as memory, behind a build flag ([#3526](https://github.com/amritk/nish/pull/3526))
+- runtime: WP59 S2 — every crossing goes through the exchange area under two memories ([#3542](https://github.com/amritk/nish/pull/3542))
+
+### Performance
+
+- codegen: Early index guards for counted loops, boolean[] elements as i8 slots ([#3457](https://github.com/amritk/nish/pull/3457))
+- runtime: WP49 S7 — awaitAll lanes, a lazy region for members that never wait ([#3509](https://github.com/amritk/nish/pull/3509))
+- runtime: Serve pipelined bursts depth-first to bring the async entries within the explicit ones' noise band on plaintext ([#3518](https://github.com/amritk/nish/pull/3518))
+- json: Wider plain-string skip in the tokenizer ([#3463](https://github.com/amritk/nish/pull/3463))
+- runtime: Keep each ring connection in its slot's 128-byte record ([#3550](https://github.com/amritk/nish/pull/3550))
+- codegen: Turn off SLP's horizontal-reduction seed for vec3, pin boolean[] elements as i8 slots ([#3566](https://github.com/amritk/nish/pull/3566))
+
+### Changed
+
+- self: Group src/ into domain folders ([#3529](https://github.com/amritk/nish/pull/3529))
+- codegen: Spell a struct's IR type from its symbol ([#3543](https://github.com/amritk/nish/pull/3543))
+
+### Documentation
+
+- Plan WP107, the TypeScript a ported program still trips on ([#3541](https://github.com/amritk/nish/pull/3541))
+- plan: Tighten WP107 after an adversarial review ([#3551](https://github.com/amritk/nish/pull/3551))
+- plan: Review the playground, interop and unfiled plans ([#3553](https://github.com/amritk/nish/pull/3553))
+- plan: Review the UI and error-cause plans ([#3554](https://github.com/amritk/nish/pull/3554))
+- plan: Review the network and HTTP plans ([#3555](https://github.com/amritk/nish/pull/3555))
+- plan: Review the language-surface plans ([#3556](https://github.com/amritk/nish/pull/3556))
+- plan: Review the frameworks, databases and compression plans ([`d86a0a5`](https://github.com/amritk/nish/commit/d86a0a5))
+- plan: Record WP107's decisions and require a plan review before a plan merges ([#3552](https://github.com/amritk/nish/pull/3552))
+- plan: Review the memory, async and linking plans ([#3557](https://github.com/amritk/nish/pull/3557))
+- plan: Review the security, crypto and JSON plans ([#3560](https://github.com/amritk/nish/pull/3560))
+- plan: Review the language-core plans ([#3561](https://github.com/amritk/nish/pull/3561))
+- plan: Review the tooling, CI and docs plans ([#3562](https://github.com/amritk/nish/pull/3562))
+- Record the /plaintext 1,024 profile and why no cut closes the async gap ([#3565](https://github.com/amritk/nish/pull/3565))
+- State the narrowed NL2733 rule in docs/AI.md ([#3569](https://github.com/amritk/nish/pull/3569))
+- Name the closure-signals bench commit main reaches ([#3570](https://github.com/amritk/nish/pull/3570))
+- Judge a gate by the command it names ([#3564](https://github.com/amritk/nish/pull/3564))
+- Require removing a reached bench/instructions-exempt.txt line in the same PR ([#3494](https://github.com/amritk/nish/pull/3494))
+- Re-take the stage 6 gap profile on main, with the 1,024 split ([#3574](https://github.com/amritk/nish/pull/3574))
+
+### Tests
+
+- codegen: Run a closure stored as a Map value on wasm32 ([#3571](https://github.com/amritk/nish/pull/3571))
+- checker: Provoke NL2610 through a closure and pin the promotion of its captures ([#3573](https://github.com/amritk/nish/pull/3573))
+
+
 ## [0.73.0] - 2026-12-19
 
 ### Breaking changes
@@ -3403,3 +3453,4 @@ file per release, and each release's notes and downloads are on the
 [0.71.0]: https://github.com/amritk/nish/releases/tag/v0.71.0
 [0.72.0]: https://github.com/amritk/nish/releases/tag/v0.72.0
 [0.73.0]: https://github.com/amritk/nish/releases/tag/v0.73.0
+[0.74.0]: https://github.com/amritk/nish/releases/tag/v0.74.0
