@@ -151,7 +151,10 @@ const levelFlags = (level) => {
   return [
     `-march=${base}`,
     ...features.flatMap((f) => ["-Xclang", "-target-feature", "-Xclang", f]),
-    ...["-Xlinker", "-mllvm", "-Xlinker", `-mattr=${features.join(",")}`],
+    "-Xlinker",
+    "-mllvm",
+    "-Xlinker",
+    `-mattr=${features.join(",")}`,
   ]
 }
 
@@ -209,6 +212,8 @@ const median = (xs) => {
   return s.length % 2 ? s[mid] : (s[mid - 1] + s[mid]) / 2
 }
 
+const summary = (xs) => ({ min: Math.min(...xs), median: median(xs), max: Math.max(...xs) })
+
 /**
  * `time()` once to warm up and then `runs` times: { min, median, max } in ms and
  * the last answer, which every run must repeat.
@@ -226,7 +231,7 @@ const timeRuns = (what, time) => {
       times.push(r.ms)
     }
   }
-  return { min: Math.min(...times), median: median(times), max: Math.max(...times), answer }
+  return { ...summary(times), answer }
 }
 
 /**
@@ -258,7 +263,7 @@ const timeAlternating = (what, ...builds) => {
       }
     }
   }
-  return times.map((t) => ({ min: Math.min(...t), median: median(t), max: Math.max(...t), answer }))
+  return times.map((t) => ({ ...summary(t), answer }))
 }
 
 /** One process, timed from spawn to exit; its stdout is the answer. */

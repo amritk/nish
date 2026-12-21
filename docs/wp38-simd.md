@@ -1918,8 +1918,7 @@ with `-O3 -flto -march=x86-64-v4`, has 36 gather lines in its `objdump`
 listing, and none with `+nogather`. It has no `zmm` line, because LLVM 18
 already tunes `x86-64-v4` as `prefer-256-bit`: switching that off (`-Xclang
 -target-feature -Xclang -prefer-256-bit`) gives 193 `zmm` lines, and
-`+prefer256`'s flags after it give none again. So `+prefer256` asks for what
-the level already does.
+`+prefer256`'s flags after it give none again.
 
 At the minimum, the baseline against its copy moved 0.1% and 0.1% on spectral,
 0.6% and 0.1% on vec3, and 0.3% and 1.7% on nbody. No v4 row beats `x86-64-v3`
