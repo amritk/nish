@@ -1532,8 +1532,7 @@ struct nr_vent {
    NR_REC_BYTES apart, after the ring layer's NR_REC_HEAD bytes of the
    slot's own entry. The fields a request reads and writes every time, all
    but `rbuf` and the ready-list entry `v`, come first, so they share the
-   record's first 64-byte line with that entry (docs/wp63-iouring-net.md
-   §5.9). */
+   record's first 64-byte line with that entry (WP63 §5.9). */
 struct nr_conn {
   uint32_t gen;
   uint8_t open, lingering, hup, wblocked, rheld, wshut;
