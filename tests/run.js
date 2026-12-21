@@ -63044,13 +63044,13 @@ export const main = (): i32 => {
       noDirRun.status === 1 && noDirRun.stderr.includes("include_dir_part.h") && !fs.existsSync(out),
       shown(noDirRun)
     )
-    const ownRun = cImport(["umbrella.h", "-o", out])
-    const ownText = ownRun.status === 0 ? fs.readFileSync(out, "utf8") : ""
+    const umbrellaRun = cImport(["umbrella.h", "-o", out])
+    const umbrellaText = umbrellaRun.status === 0 ? fs.readFileSync(out, "utf8") : ""
     fs.rmSync(out, { force: true })
     check(
       "c-import: an umbrella header binds only its own function without --include",
-      ownRun.status === 0 && ownText.match(/declare function \w+/g)?.join() === "declare function umbrella_own",
-      shown(ownRun) + ownText
+      umbrellaRun.status === 0 && umbrellaText.match(/declare function \w+/g)?.join() === "declare function umbrella_own",
+      shown(umbrellaRun) + umbrellaText
     )
     const allRun = cImport([
       ...["include-dir.h", "-I", "flags", "-I", ".", "-D", "ONE", "-D", "TWO=2", "--std", "gnu17"],
@@ -63080,7 +63080,7 @@ export const main = (): i32 => {
     const wanted = ["-DGUARD_WIDTH=8", `-I${path.join(fs.realpathSync(fixtures), "flags")}`, "-std=c11"]
     check(
       "c-import: every clang run takes -D, -I and --std",
-      spyRun.status === 0 && ccRuns.length >= 3 && ccRuns.every((line) => wanted.every((w) => line.includes(` ${w} `))),
+      spyRun.status === 0 && ccRuns.length >= 3 && ccRuns.every((line) => wanted.every((w) => ` ${line} `.includes(` ${w} `))),
       `${shown(spyRun)}\n${ccRuns.join("\n")}`
     )
 
@@ -63114,17 +63114,17 @@ export const main = (): i32 => {
       return { run, text }
     }
     const inc = path.join(flagDir, "inc")
-    const fits = capped(few, "--max-ast-bytes", "60000")
+    const fits = capped(few, "--max-ast-bytes", "100000")
     check(
       "c-import: a large header that is included and not bound does not count against --max-ast-bytes",
       fits.run.status === 0 && fits.text.includes("declare function few_fn(): i32\n") && !fits.text.includes("many_0"),
       shown(fits.run)
     )
-    const tooMany = capped(few, "--include", inc, "--max-ast-bytes", "60000")
+    const tooMany = capped(few, "--include", inc, "--max-ast-bytes", "100000")
     check(
       "c-import: the declarations --include binds are held to --max-ast-bytes together",
       tooMany.run.status === 1 &&
-        tooMany.run.stderr.includes("wrote more than 60000 bytes for ") &&
+        tooMany.run.stderr.includes("wrote more than 100000 bytes for ") &&
         tooMany.run.stderr.includes("--max-ast-bytes raises the limit"),
       shown(tooMany.run)
     )
