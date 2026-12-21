@@ -36,20 +36,20 @@ stages:
         content: List each std module the later stages touch that no bench/instructions.json row reaches, and add a bench/std-*.ts row for each — see WP95 S0
         status: pending
   - id: s1-zero-cost-audit
-    title: WP95 S1 — the zero-cost audit — which new spellings compile to the same or faster code
-    goal: Each candidate rewrite has a measured verdict (identical IR, faster, or slower) from an old/new pair of test cases. The later stages apply the identical and faster ones, and each slower one is filed as a compiler issue.
-    verification: docs/wp95-adoption.md has a verdict row per rewrite, each citing its tests/cases pair; node tests/run.js wp95_ passes; every slower verdict has a filed codegen issue linked from its row. Each verdict row gives the pair's instructions, .text bytes and peak heap from scripts/no-regress.mjs, and a shape is faster only if none of the three rose.
+    title: WP95 S1 — the zero-cost audit — which new spellings compile to the same or better code
+    goal: Each candidate rewrite has a measured verdict (identical, better, or worse) from an old/new pair of test cases. The later stages apply the identical and better ones, and each worse one is filed as a compiler issue.
+    verification: docs/wp95-adoption.md has a verdict row per rewrite, each citing its tests/cases pair; node tests/run.js wp95_ passes; every worse verdict has a filed codegen issue linked from its row. Each verdict row gives the pair's instructions, .text bytes and peak heap from scripts/no-regress.mjs, and a shape is better only if at least one of the three fell and none rose.
     issue: 2478
     todos:
       - id: s1-pairs
         content: Add a tests/cases/wp95_<idiom>_old.ts and _new.ts pair per rewrite in S0's feature table, at least covering ternary to ??, guarded field read to ?., field and index loads to destructuring, index loop to for-of, i32 kind constants to enum, prefixed to module-scoped private names, and loop-push to map, filter, some and findIndex — see WP95 S1
         status: pending
       - id: s1-verdicts
-        content: Compare each pair's .ll (native and wasm32, --profile speed), write the verdict table in docs/wp95-adoption.md, and file an issue for each slower verdict instead of adopting it — see WP95 S1
+        content: Compare each pair's .ll (native and wasm32, --profile speed), write the verdict table in docs/wp95-adoption.md, and file an issue for each worse verdict instead of adopting it — see WP95 S1
         status: pending
   - id: s2-nullish
     title: WP95 S2 — `??` and `?.` in place of null-test ternaries
-    goal: Every null-test ternary that picks a value or a default, and every null-guarded field read, in src/, std/, examples/ and bench/ whose shape S1 rules identical or faster is written with the nullish operators `??` or `?.`.
+    goal: Every null-test ternary that picks a value or a default, and every null-guarded field read, in src/, std/, examples/ and bench/ whose shape S1 rules identical or better is written with the nullish operators `??` or `?.`.
     verification: scripts/old-idioms.txt holds no nullish row and the rule allows none; every function scripts/same-ir.mjs reports changed is reached by a row whose count fell or held; node bench/run.mjs --instructions raises no row and bench/instructions.json raises gains no entry; npm run check, npm run lint, npm run lint:dead, node docs/check-links.mjs, node tests/run.js wasi, node tests/run.js performance pass. node scripts/no-regress.mjs --base origin/main exits 0 (no row's instructions, .text bytes, peak heap or bytes allocated rose, and neither did the self-compile row's).
     issue: 2479
     todos:
@@ -64,8 +64,8 @@ stages:
         status: pending
   - id: s3-for-of
     title: WP95 S3 — for-of in place of index loops that only read the element
-    goal: Every `for (let i = 0; i < xs.length; i++)` loop whose index is used only to read `xs[i]` is a for-of, where S1 rules it identical or faster.
-    verification: scripts/old-idioms.txt holds no index-loop row; scripts/same-ir.mjs reports only identical or faster functions, each faster one backed by a row whose count fell; no instruction row rises; node tests/run.js wasi and node tests/run.js performance pass with no new NL9007 warning. node scripts/no-regress.mjs --base origin/main exits 0 (no row's instructions, .text bytes, peak heap or bytes allocated rose, and neither did the self-compile row's).
+    goal: Every `for (let i = 0; i < xs.length; i++)` loop whose index is used only to read `xs[i]` is a for-of, where S1 rules it identical or better.
+    verification: scripts/old-idioms.txt holds no index-loop row; scripts/same-ir.mjs reports only identical or better functions, each changed one backed by a row whose figures fell or held, at least one fell; no instruction row rises; node tests/run.js wasi and node tests/run.js performance pass with no new NL9007 warning. node scripts/no-regress.mjs --base origin/main exits 0 (no row's instructions, .text bytes, peak heap or bytes allocated rose, and neither did the self-compile row's).
     issue: 2480
     todos:
       - id: s3-rewrite
@@ -91,7 +91,7 @@ stages:
         status: pending
   - id: s5-destructuring
     title: WP95 S5 — destructuring declarations in place of consecutive field and index loads
-    goal: Runs of `const a = o.a; const b = o.b` and `const a = xs[0]; const b = xs[1]` are destructuring declarations in src/, std/, examples/ and bench/, where S1 rules them identical or faster.
+    goal: Runs of `const a = o.a; const b = o.b` and `const a = xs[0]; const b = xs[1]` are destructuring declarations in src/, std/, examples/ and bench/, where S1 rules them identical or better.
     verification: scripts/old-idioms.txt holds no destructuring row for the directories this stage covers; every function scripts/same-ir.mjs reports changed is reached by a row whose count fell or held; no instruction row rises; the std line pins in tests/link/*/expected.caps.json, tests/wordings/*.err and docs/reference/diagnostics/ are regenerated. node scripts/no-regress.mjs --base origin/main exits 0 (no row's instructions, .text bytes, peak heap or bytes allocated rose, and neither did the self-compile row's).
     issue: 2482
     todos:
@@ -115,8 +115,8 @@ stages:
         status: pending
   - id: s7-array-methods
     title: WP95 S7 — array methods in place of loop-push and linear-search loops
-    goal: A loop that builds an array by push or finds an index by linear search becomes map, filter, some, every or findIndex only where S1's verdict for that shape is identical or faster.
-    verification: each rewritten site's function is identical or faster in scripts/same-ir.mjs and its row's count did not rise; shapes S1 ruled slower are left as loops and listed as kept in docs/wp95-adoption.md. node scripts/no-regress.mjs --base origin/main exits 0 (no row's instructions, .text bytes, peak heap or bytes allocated rose, and neither did the self-compile row's).
+    goal: A loop that builds an array by push or finds an index by linear search becomes map, filter, some, every or findIndex only where S1's verdict for that shape is identical or better.
+    verification: each rewritten site's function is identical in scripts/same-ir.mjs, or changed and better by its row's figures (at least one fell, none rose); shapes S1 ruled worse are left as loops and listed as kept in docs/wp95-adoption.md. node scripts/no-regress.mjs --base origin/main exits 0 (no row's instructions, .text bytes, peak heap or bytes allocated rose, and neither did the self-compile row's).
     issue: 2484
     todos:
       - id: s7-rewrite
@@ -185,9 +185,9 @@ The performance machinery already exists for std/ and bench/: [`bench/instructio
 
 - **Faster, smaller or leaner, never worse (owner, 2026-12-21).** Every WP95 PR measures its base and its head in the same container with `scripts/no-regress.mjs --base <merge-base>` and pastes the table. For every `bench/instructions.json` row and the `self-compile` row it compares four numbers: instructions executed (cachegrind), `.text` bytes of the built program (`.wasm` bytes for a wasm32 row), peak heap and total bytes allocated (valgrind `dhat`). A `src/` change adds `build/nish`'s own `.text` and the compiler's peak heap compiling `src/compile.ts`. Every figure must fall or hold. A rise in any one of them fails the PR, whatever the others gained: a change that is faster but bigger is not made. There are no exceptions and no `raises` entries. All four are deterministic, so each is compared exactly; a row that is not deterministic (threads, clocks) is named in the script with its A-vs-A band, measured by running the base twice.
 - **"Never slower" is strict here.** No WP95 PR may raise any instruction count, and none adds a `raises` entry: a rewrite that would need one is not made. A count that falls is lowered with `--update`.
-- **The IR may change; the speed may not fall (owner, 2026-11-28: pre-1.0, a different compile is fine as long as it is faster).** `scripts/same-ir.mjs` names every function a rewrite changed. An identical function needs nothing more. A changed one must be reached by a bench row or an S1 pair whose count fell or held, or the site is reverted. Where no row reaches it, the PR adds one first (S0's coverage todo), because a count only sees the paths a bench takes.
+- **The IR may change; no figure may rise (owner, 2026-11-28 and 2026-12-21: pre-1.0, the IR need not stay the same, as long as the program does the same thing and is better: faster, smaller or leaner).** `scripts/same-ir.mjs` is a report: it names every function a rewrite changed. An identical function needs nothing more. A changed one must be reached by a bench row or an S1 pair whose figures (instructions, `.text` or `.wasm` bytes, peak heap, bytes allocated) fell or held, or the site is reverted. Where no row reaches it, the PR adds one first (S0's coverage todo), because a count only sees the paths a bench takes.
 - **One idiom per stage, and a lint rule per idiom.** CLAUDE.md requires a sweep of every site to land with a check that fails on a missed one. `scripts/old-idioms.mjs` is that check, built on the model of [`scripts/wrap-casts.mjs`](../../scripts/wrap-casts.mjs): a per-rule, per-file baseline that only shrinks and reaches zero in the rule's stage.
-- **What ships slower is a compiler issue, not an adoption.** When S1 finds a new spelling that compiles worse, it files a codegen issue and the old spelling stays. Fixing the compiler is outside this package.
+- **What ships worse is a compiler issue, not an adoption.** Worse means any figure higher. When S1 finds a new spelling that compiles worse, it files a codegen issue and the old spelling stays. Fixing the compiler is outside this package.
 - **The feature set is the one current when work starts (owner, 2026-11-28).** The list of idioms in this plan is a snapshot from when it was written. S0 takes the feature set again from the latest release, and every construct shipped by then is in scope, including any of the unbuilt work listed below that has landed. Each one gets its own rule, S1 pair and stage, or a recorded reason it has nothing old to replace. Each later stage, when it starts, checks `CHANGELOG.md` for constructs released since S0 and adds them the same way. S9 does a last check before the plan closes. What has still not shipped is out of scope, and its own plan adopts it when it lands.
 - **`src/` may use any shipped construct, under the same speed rule (decided by the owner, 2026-11-28).** Nish-0's restrictions came from two facts that are now past: generics and `Map` did not exist when `src/` was written, and stage0, a second compiler, had to accept everything `src/` used. The remaining reason, that each construct `src/` uses is one the compiler must compile correctly to build itself, is met by the fixed point and by the `self-compile` row. S0 records the widening in [`docs/wp14-selfhost.md`](../../docs/wp14-selfhost.md) §2 and [`.claude/selfhost.md`](../selfhost.md) "Nish-0", as rule 5 requires. The rolling freeze still holds: `src/` uses only what the seed compiles. Every src/ rewrite keeps the `self-compile` count no higher. If it also moves what the compiler emits, the moved programs' rows must fall or hold, the goldens are regenerated and nish-cmp gets `DECLARED` entries, as for any codegen change. Without that row there is no gate on src/, which is why S0 builds it first.
 
@@ -227,7 +227,7 @@ For each rewrite, add a pair `tests/cases/wp95_<idiom>_old.ts` / `_new.ts` print
 | hand bit count → `Math.clz64` / `Math.ctz64` | zero, one bit in each half, all ones |
 | hand digit loop → `putDecimalI32` / `putDecimalI64` | zero, negative, the type's minimum, a buffer one byte short |
 
-Compare the two `.ll` files native and wasm32 at `--profile speed`, and record each verdict in `docs/wp95-adoption.md` as identical, faster (with the instruction count of a loop over it) or slower (with the filed issue). A shape is faster only if it is also no larger and no hungrier: the verdict also compares the function's `.text` bytes (native and the wasm32 function body) and its allocation sites (the `nish_alloc_struct`, `nish_arena_grow` and `nish_array_grow` calls and the inline arena bumps in the `.ll`), and a shape that grows either, or that turns one pass into two (a loop that maps and filters at once rewritten as `map` then `filter`, which allocates an intermediate array), is recorded as slower whatever its instruction count. Later stages may apply only the identical and faster shapes.
+Compare the two `.ll` files native and wasm32 at `--profile speed`, and record each verdict in `docs/wp95-adoption.md` as identical, better (with the instruction count of a loop over it) or worse (with the filed issue). A shape is better only if at least one figure fell and none rose: the verdict also compares the function's `.text` bytes (native and the wasm32 function body) and its allocation sites (the `nish_alloc_struct`, `nish_arena_grow` and `nish_array_grow` calls and the inline arena bumps in the `.ll`), and a shape that grows either, or that turns one pass into two (a loop that maps and filters at once rewritten as `map` then `filter`, which allocates an intermediate array), is recorded as worse whatever its instruction count. Later stages may apply only the identical and better shapes.
 
 ### Decision needed
 
@@ -278,7 +278,7 @@ None. S1 is measurement; its verdicts decide which shapes S2–S7 apply.
 
 **Owns:** `src/**`, `std/**`, `examples/**`, `bench/**`, `scripts/old-idioms.txt`, `scripts/old-idioms.mjs`, `docs/wp95-adoption.md`, `tests/run.js`, `tests/link/**`, `tests/wordings/**`, `tests/cases/**`, `tests/differential/goldens/**`, `docs/reference/**`, `scalar.config.json`, `docs/IR_COOKBOOK.md`, `docs/cookbook/**`, `examples/break-web/help.ts`, `docs/site/break/**`, `demos/**`, `docs/guide/**`, `bench/instructions.json`, `tests/self/goldens/**`
 
-- Apply only the shapes S1 ruled identical or faster. Each callee is its own instantiation, so a shape S1 did not measure is not rewritten.
+- Apply only the shapes S1 ruled identical or better. Each callee is its own instantiation, so a shape S1 did not measure is not rewritten.
 - Hot loops a bench row reaches need that row's count to fall or stay put. Everything kept is listed in `docs/wp95-adoption.md` with its S1 verdict.
 
 ## WP95 S8 — Map, generics and function values in src/
@@ -304,7 +304,7 @@ The owner decided on 2026-11-28 that `src/` may use any modern construct, provid
 
 Added by S0's feature table (`docs/wp95-adoption.md` → "S10"). The `hand-builtin` rule counts six `std/` helpers that a builtin shipped since 0.55 replaces: three 64-bit bit counts built from two `Math.clz32` halves (`Math.clz64`, `Math.ctz64`, 0.61, #2907) and three `% 10` digit writers (`putDecimalI32`, `putDecimalI64` in `nish/bytes`, 0.55, #2686).
 
-- Apply only the shapes S1 ruled identical or faster. A helper whose callers a bench row reaches needs that row's count to fall or hold.
+- Apply only the shapes S1 ruled identical or better. A helper whose callers a bench row reaches needs that row's count to fall or hold.
 - Keep each caller's failure answer: where the hand copy answers something other than the builtin's `-1` when the bytes do not fit, the call site maps it.
 - An exported helper (`clz64` in `std/math.ts`) keeps its name and becomes a one-line call, so its callers and its reference page do not move.
 
