@@ -14,6 +14,7 @@ class Cx {
   on: Signal<boolean>
   chain: Ref<i32> | null = null
   other: Ref<i32> | null = null
+  label: Ref<TextBuf> | null = null
   store: Store<Cx> | null = null
   inner: Effect | null = null
   hook: Handler | null = null
@@ -50,6 +51,11 @@ const parity = (c: Cx): i32 => c.a.get() & 1
 const chained = (c: Cx): i32 => plus(refOf(c.chain), 1)
 const both = (c: Cx): i32 => plus(refOf(c.chain), refOf(c.other))
 const branch = (c: Cx): i32 => (c.on.get() ? c.a.get() : c.b.get())
+const readsButAnswersZero = (c: Cx): i32 => {
+  c.a.get()
+  refOf(c.chain)
+  return 0
+}
 const writer = (c: Cx): i32 => {
   c.wrote = c.a.set(99) || c.a.dispose() || c.rt.close()
   return 7
@@ -59,6 +65,11 @@ const see = (c: Cx): void => {
   c.seen = refOf(c.chain)
 }
 const seeText = (c: Cx, out: TextBuf): void => out.i32(c.a.get())
+const watchText = (c: Cx): void => {
+  const t = c.label
+  c.runs = bump(c.runs)
+  c.seen = t === null ? 0 : t.get().length
+}
 const count = (c: Cx): void => {
   c.a.get()
   c.innerRuns = bump(c.innerRuns)
@@ -116,31 +127,47 @@ const dynamicDeps = (rt: Rt, s: Store<Cx>): void => {
   expect('a dep the last run did not read is dropped', c.runs === 2)
 }
 
-// `both` first reads a short chain, which is settled from inside the walk
-// that is settling the long one.
-const nestedWalk = (rt: Rt, s: Store<Cx>): void => {
-  const c = new Cx(rt)
-  let r = s.computedI32(c, branch)
-  for (let i = 0; i < 6; i = i + 1) {
+const chainOf = (rt: Rt, s: Store<Cx>, from: Ref<i32>, n: i32): Ref<i32> => {
+  let r = from
+  for (let i = 0; i < n; i = i + 1) {
     const next = new Cx(rt)
     next.chain = r
     r = s.computedI32(next, chained)
   }
+  return r
+}
+
+// `both` first reads a short chain, which is settled from inside the walk
+// that is settling the long one.
+const nestedWalk = (rt: Rt, s: Store<Cx>): void => {
+  const c = new Cx(rt)
   const top = new Cx(rt)
-  top.chain = r
-  let q = s.computedI32(c, branch)
-  for (let i = 0; i < 6; i = i + 1) {
-    const next = new Cx(rt)
-    next.chain = q
-    q = s.computedI32(next, chained)
-  }
-  top.other = q
+  top.chain = chainOf(rt, s, s.computedI32(c, branch), 6)
+  top.other = chainOf(rt, s, s.computedI32(c, branch), 6)
   const last = new Cx(rt)
   last.chain = s.computedI32(top, both)
   s.effect(last, see)
   expect('two chains of 6 add up', last.seen === 14)
   c.a.set(5)
   expect('and settle once after a write', last.seen === 22 && last.runs === 2)
+}
+
+// Settling `mid` settles a chain of its own while the walk above it still has
+// siblings to visit: a walk that overwrote the other's stack would miss them.
+const walkInWalk = (rt: Rt, s: Store<Cx>): void => {
+  const c = new Cx(rt)
+  const source = s.computedI32(c, branch)
+  c.chain = chainOf(rt, s, source, 6)
+  const mid = s.computedI32(c, readsButAnswersZero)
+  const top = new Cx(rt)
+  top.chain = chainOf(rt, s, mid, 3)
+  top.other = chainOf(rt, s, source, 2)
+  const last = new Cx(rt)
+  last.chain = s.computedI32(top, both)
+  s.effect(last, see)
+  expect('an unchanged chain beside a changed one', last.seen === 6)
+  c.a.set(5)
+  expect('does not hide the change', last.seen === 10 && last.runs === 2)
 }
 
 const batches = (rt: Rt, s: Store<Cx>): void => {
@@ -200,13 +227,26 @@ const stale = (rt: Rt, s: Store<Cx>): void => {
   expect('and takes no write', !sig.set(1) && sig.get() === 42)
 }
 
+const repointed = (rt: Rt, s: Store<Cx>): void => {
+  const c = new Cx(rt)
+  const same = new Cx(rt)
+  const longer = new Cx(rt)
+  longer.a.set(100)
+  const t = s.computedStr(c, seeText)
+  c.label = t
+  s.effect(c, watchText)
+  expect('re-pointing to the same text runs no reader', s.setCtxStr(t, same) && c.runs === 1)
+  expect('and to another text runs it once', s.setCtxStr(t, longer) && c.runs === 2 && c.seen === 3)
+  expect('the first context is no longer read', c.a.set(5) && c.runs === 2)
+}
+
 const foreign = (rt: Rt, s: Store<Cx>): void => {
   const rt2 = new Rt()
   const s2 = new Store<Cx>(rt2, rt2.addStore(updateSecond))
   STORES[1] = s2
   const c2 = new Cx(rt2)
   const theirs = s2.computedStr(c2, seeText)
-  expect('a store refuses another runtime s handle', !s.setCtxStr(theirs, c2))
+  expect('a store refuses another runtime’s handle', !s.setCtxStr(theirs, c2))
   const c = new Cx(rt)
   c.chain = s2.computedI32(c2, parity)
   s.effect(c, see)
@@ -246,11 +286,13 @@ export const main = (): void => {
   cutOff(rt, s)
   dynamicDeps(rt, s)
   nestedWalk(rt, s)
+  walkInWalk(rt, s)
   batches(rt, s)
   handlerReads(rt, s)
   nested(rt, s)
   inComputed(rt, s)
   stale(rt, s)
+  repointed(rt, s)
   foreign(rt, s)
   recycled(rt, s)
 }

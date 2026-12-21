@@ -66632,4 +66632,69 @@ if (dealtHere("wasmHost") && (!only || "wasm-memories".includes(only) || "wasm-h
   }
 }
 
+// --- WP92 S1: the signals design note's sketches hold under the compiler under test ---
+// `docs/wp92-signals.md` rests on seven programs, on four ways to keep a string
+// computed's text and on the spellings the compiler refuses. Each program checks
+// itself and exits 1 on a wrong answer, so it must link, exit 0 and print no
+// `FAIL`; each refused spelling must still give the code the note quotes. The
+// programs are named one by one so that knip sees them used, and the directory
+// is read so that one added without a line here fails.
+if (!only || "wp92-signals".includes(only)) {
+  const { fileURLToPath } = await import("node:url")
+  const { refusals } = await import("../docs/wp92-signals/refused.mjs")
+  const { OPTIONS } = await import("../docs/wp92-signals/text-memory/run.mjs")
+  const sketches = [
+    import.meta.resolve("../docs/wp92-signals/bindings.ts"),
+    import.meta.resolve("../docs/wp92-signals/graph.ts"),
+    import.meta.resolve("../docs/wp92-signals/hud.ts"),
+    import.meta.resolve("../docs/wp92-signals/input.ts"),
+    import.meta.resolve("../docs/wp92-signals/list.ts"),
+    import.meta.resolve("../docs/wp92-signals/theme.ts"),
+    import.meta.resolve("../docs/wp92-signals/todo.ts"),
+  ].map((url) => ({ file: fileURLToPath(url), flags: [], prints: "ok  " }))
+  const memory = [
+    import.meta.resolve("../docs/wp92-signals/text-memory/kept.ts"),
+    import.meta.resolve("../docs/wp92-signals/text-memory/arena.ts"),
+    import.meta.resolve("../docs/wp92-signals/text-memory/writer.ts"),
+    import.meta.resolve("../docs/wp92-signals/text-memory/region.ts"),
+  ].map((url) => {
+    const file = fileURLToPath(url)
+    const option = OPTIONS.find(({ name }) => name === path.basename(file, ".ts"))
+    return { file, flags: option?.flags ?? [], prints: "changed 1000\n" }
+  })
+  const programs = [...sketches, ...memory]
+  const at = path.join(root, "docs", "wp92-signals")
+  const onDisk = [at, path.join(at, "text-memory")].flatMap((dir) =>
+    fs
+      .readdirSync(dir)
+      .filter((name) => name.endsWith(".ts"))
+      .map((name) => path.join(dir, name))
+  )
+  check(
+    "wp92-signals: every program in docs/wp92-signals/ and its text-memory/ is run here",
+    onDisk.length === programs.length && onDisk.every((file) => programs.some((p) => p.file === file)),
+    onDisk.join("\n")
+  )
+  const dir = path.join(buildDir, "wp92-signals")
+  fs.mkdirSync(dir, { recursive: true })
+  for (const { file, flags, prints } of programs) {
+    const name = path.relative(at, file)
+    const exe = path.join(dir, path.basename(file, ".ts"))
+    const built = spawnNish([file, "-o", `${exe}-ll/`, "--link", exe, ...flags], {
+      cwd: root,
+      encoding: "utf8",
+      timeout: 300000,
+    })
+    const ran = built.status === 0 ? spawnSync(exe, [], { encoding: "utf8", timeout: 60000 }) : built
+    check(
+      `wp92-signals: ${name} links${flags.length > 0 ? ` with ${flags.join(" ")}` : ""}, exits 0 and finds nothing wrong`,
+      ran.status === 0 && ran.stdout.includes(prints) && !ran.stdout.includes("FAIL"),
+      shown(ran)
+    )
+  }
+  for (const { name, want, code, message } of refusals(NISH)) {
+    check(`wp92-signals: refused with ${want}: ${name}`, code === want, `${code}: ${message}`)
+  }
+}
+
 summarise()

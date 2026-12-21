@@ -100,15 +100,32 @@ export class TextBuf {
     }
   }
 
+  // Moves `n` bytes, last first when they move up, so no byte is read after it is written over.
+  shift(from: i32, to: i32, n: i32, backward: boolean): void {
+    if (from < 0 || from > LIMIT || to < 0 || to > LIMIT || n < 0 || n > LIMIT) {
+      return
+    }
+    for (let k = 0; k < n && k < LIMIT; k = k + 1) {
+      const i = backward ? n - 1 - k : k
+      if (i >= 0 && i < LIMIT) {
+        this.poke(to + i, this.byte(from + i))
+      }
+    }
+  }
+
   /** Replaces the bytes `from` up to `to` by `s`, in place, and answers whether the text changed. */
   splice(from: i32, to: i32, s: string): boolean {
     const n = this.length
     const added = s.length
-    if (from < 0 || to < from || n < to || n > LIMIT || added > LIMIT) {
+    if (from < 0 || to < from || n < to || from > LIMIT || to < 0 || to > LIMIT || n < 0 || n > LIMIT || added > LIMIT) {
       return false
     }
     const tail = from + added
-    const length = tail + (n - to)
+    const rest = n - to
+    if (tail < 0 || tail > LIMIT || rest < 0 || rest > LIMIT) {
+      return false
+    }
+    const length = tail + rest
     if (length > LIMIT) {
       return false
     }
@@ -117,16 +134,14 @@ export class TextBuf {
     }
     this.same = length === n
     if (tail > to) {
-      for (let k = n - to; k > 0; k = k - 1) {
-        this.poke(tail + k - 1, this.byte(to + k - 1))
-      }
+      this.shift(to, tail, rest, true)
     } else if (tail < to) {
-      for (let k = 0; k < n - to; k = k + 1) {
-        this.poke(tail + k, this.byte(to + k))
-      }
+      this.shift(to, tail, rest, false)
     }
-    for (let k = 0; k < added; k = k + 1) {
-      this.poke(from + k, toU8(s.charCodeAt(k)))
+    for (let k = 0; k < added && k < s.length; k = k + 1) {
+      if (k < LIMIT) {
+        this.poke(from + k, toU8(s.charCodeAt(k)))
+      }
     }
     this.length = length
     return !this.same
