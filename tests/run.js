@@ -15339,6 +15339,31 @@ if (dealtHere("bench") && (!only || "wp95-gates".includes(only))) {
   )
   fs.rmSync(trees, { recursive: true, force: true })
 
+  // The renumbering same-ir sets aside must not hide a real edit: each planted
+  // .ll pair holds one, and a compiler that cannot start must settle its build.
+  const sameIrSelf = spawnSync(process.execPath, [sameIr, "--self-test"], {
+    cwd: root,
+    encoding: "utf8",
+    timeout: 60_000,
+  })
+  check(
+    "wp95-gates: scripts/same-ir.mjs --self-test reads renumbered strings, attribute groups and metadata as renamed-only, and an edited attribute group, string, global, declare, callee prefix or metadata node as changed",
+    sameIrSelf.status === 0 &&
+      [
+        "string renumbered -> renamed",
+        "attribute groups swapped -> renamed",
+        "metadata renumbered -> renamed",
+        "an attribute group's attributes -> changed",
+        "a string's contents -> changed",
+        "a global's initializer -> changed",
+        "a declare -> changed",
+        "a callee's module prefix -> changed",
+        "a metadata node -> changed",
+        "a compiler that cannot start -> spawn-error",
+      ].every((line) => sameIrSelf.stdout.includes(`ok: ${line}`)),
+    shown(sameIrSelf)
+  )
+
   // scripts/no-regress.mjs's measuring takes most of an hour, so this runs its
   // judgement on planted figures: a rise of one in each metric must fail, as
   // must an A-vs-A difference NONDETERMINISTIC does not name.
@@ -15377,10 +15402,9 @@ if (dealtHere("bench") && (!only || "instruction-coverage".includes(only))) {
   // and its wasm32 twins and host module, which a native run never loads; std/gfx's,
   // which run on std/gpu or stage what a runner draws; nish/host/socket's twins,
   // one a page's WebSocket drives and one that only answers unsupported; the
-  // .windows.ts twins, built only for the Windows triple no counted run targets;
-  // nish/net/dns-host, which reads this machine's resolver files for nish/net/dns)
+  // .windows.ts twins, built only for the Windows triple no counted run targets)
   // raises it with its line.
-  const EXEMPT_LINES = 69
+  const EXEMPT_LINES = 48
   /**
    * The std/ files the compiler loads for `entry` built with `args` (the flags
    * `bench/run.mjs --entries` says its counted run takes), from the `module` of

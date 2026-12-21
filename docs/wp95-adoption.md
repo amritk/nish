@@ -10,26 +10,28 @@ rewritten.
 
 ### The feature table
 
-The seed is nish 0.73.0 (`bash scripts/fetch-seed.sh --force`,
-`build/seed/bin/nish --version`). Every construct below shipped in 0.73.0 or
+The seed is nish 0.74.0 (`bash scripts/fetch-seed.sh --force`,
+`build/seed/bin/nish --version`). Every construct below shipped in 0.74.0 or
 earlier, so the seed compiles all of them and the rolling freeze admits each
 one into `src/`. The table is built from `CHANGELOG.md`'s `### Added`
 entries under the `checker`, `codegen`, `interop` and `runtime` scopes,
 from `docs/LANGUAGE.md`, and from the plans closed since this one was
-written. Use counts are non-comment lines from `git grep` at the S0 base.
+written. Use counts are code, counted by the TypeScript parser over `src/` and
+`std/` at 0.74.0: comments, strings and template text are not counted, and
+the `Map` and `Set` row counts `new Map` and `new Set`.
 
 | Construct, builtin or module | Release | PR / plan | Use in `src/` / `std/` | Stage, or why it replaces nothing |
 | --- | --- | --- | --- | --- |
-| `??` on a nullable value | 0.19.0 | #596 | 10 / 4 | S2 (`nullish`) |
-| `?.` chains | 0.19.0 | #603 | 3 / 0 | S2 (`nullish`) |
-| `for…of` over arrays, strings, `Map` and `Set` | 0.11.0 and earlier | #237 | 2113 / 187 | S3 (`index-loop`) |
+| `??` on a nullable value | 0.19.0 | #596 | 1 / 4 | S2 (`nullish`) |
+| `?.` chains | 0.19.0 | #603 | 0 / 0 | S2 (`nullish`) |
+| `for…of` over arrays, strings, `Map` and `Set` | 0.11.0 and earlier | #237 | 2078 / 178 | S3 (`index-loop`) |
 | numeric `enum`, then string enums | 0.2.0, 0.40.0 | #54, #1627 | `NodeKind`, 3 proto enums / 4 | S4 (`kind-consts`) |
-| destructuring declarations | 0.40.0 | #1593 | 19 / 0 | S5 (`consecutive-loads`) |
+| destructuring declarations | 0.40.0 | #1593 | 0 / 0 | S5 (`consecutive-loads`) |
 | two modules may each keep a private function of one name | 0.44.0 | #1812, [WP57](../.claude/plans/wp57-module-scoped-names.plan.md) | — / — | S6 (`stem-prefix`) |
-| `map`, `filter`, `some`, `every`, `findIndex`, `slice` | 0.38.0 | #1358 | 28 / 19 | S7 (`loop-push`) |
+| `map`, `filter`, `some`, `every`, `findIndex`, `slice` | 0.38.0 | #1358 | 122 / 18 | S7 (`loop-push`) |
 | `forEach` on arrays, `Map` and `Set` | 0.40.0 | #1589 | — | none: S3's `for…of` is the target spelling for a loop body, so no stage rewrites into `forEach` |
-| the global `Map` and `Set` | 0.11.0 | #229, [WP32](../.claude/plans/wp32-map.plan.md) | 16 / 14 | S8 (`StringMap` → `Map`) |
-| generic classes | 0.3.0 | `9000434` | 7 / 9 | S8 (hand-rolled list classes) |
+| the global `Map` and `Set` | 0.11.0 | #229, [WP32](../.claude/plans/wp32-map.plan.md) | 1 / 9 | S8 (`StringMap` → `Map`) |
+| generic classes | 0.3.0 | `9000434` | 0 / 9 | S8 (hand-rolled list classes) |
 | function references as arguments, `\| null` and `Map` values | 0.39.0 | #1428, [WP51](../.claude/plans/wp51-function-references.plan.md) | — | S8 (int-code dispatch) |
 | capture-free arrows in value position | 0.72.0 | #3354 | — | S8 (int-code dispatch), with function references |
 | capturing arrows as inline-environment closures | 0.73.0 | #3459, [WP93](../.claude/plans/wp93-closures.plan.md) | — | S8, partly: a dispatch that passes a context object becomes a closure only where `no-regress.mjs` holds |
@@ -38,7 +40,7 @@ written. Use counts are non-comment lines from `git grep` at the S0 base.
 | a field or element reference argument, read once at the call | 0.73.0 | #3448 | — | none: the local it saves is read once either way, so the IR is the same and a rewrite gains nothing |
 | narrowing a `Map.get` value by its union tag | 0.68.0 | #3269 | — | none: lifts a refusal; no shipped code works around it |
 | object spread in object literals | 0.39.0 | #1373 | — | none: it is lowered to the field copies it would replace, so the IR is identical and a sweep is cosmetic |
-| string `switch` | before 0.44.0 (0.44.0 under `--compat`) | #1788 | 85 / 59 (all `switch`) | none: an `if` chain over `===` is not deprecated and compiles to the same compares; S1 can measure it if a later stage wants it |
+| string `switch` | before 0.44.0 (0.44.0 under `--compat`) | #1788 | 76 / 51 (all `switch`) | none: an `if` chain over `===` is not deprecated and compiles to the same compares; S1 can measure it if a later stage wants it |
 | template literals | before 0.40.0 | — | — | none: both spellings are current |
 | `Math.clz64`, `Math.ctz64`, `Math.popcount64`, `Math.ctz32`, `Math.popcount32` | 0.61.0 | #2907 | — | **S10 (new)**, rule `hand-builtin` |
 | `putDecimalI32`, `putDecimalI64` in `nish/bytes` | 0.55.0 | #2686 | — | **S10 (new)**, rule `hand-builtin` |
@@ -48,13 +50,14 @@ written. Use counts are non-comment lines from `git grep` at the S0 base.
 | a literal takes a float sibling's type | 0.61.0 | #2908 | — | none: the cast it makes redundant folds to the same constant |
 | module constants of every numeric type fold | 0.61.0 | #2911 | — | none: a compiler change, not a spelling |
 | compact classes | 0.43.0–0.44.0 | #1744, #1786 | — | none: the compiler picks the layout; no source spelling changes |
-| `using` on handle classes | 0.50.0 | #2397 | 108 / 124 | out of scope (the plan's "Out of scope": the remaining `close()` sites own no `CPtr`) |
+| `using` on handle classes | 0.50.0 | #2397 | 4 / 78 | out of scope (the plan's "Out of scope": the remaining `close()` sites own no `CPtr`) |
 | `wrappingAdd`, `wrappingSub`, `wrappingMul` (`nish:unsafe`) | 0.50.0 | [WP91](../.claude/plans/wp91-wrap-casts.plan.md) | — | out of scope: WP91 swept them |
 | the `Error` base and `Failure`, cause chains | 0.55.0–0.56.0 | #2619, #2707, [WP67](../.claude/plans/wp67-error-causes.plan.md) | — | out of scope: an API change with its own error-path tests, like `Result` |
 | `Temporal` | 0.55.0 | #2626, [WP64](../.claude/plans/wp64-temporal.plan.md) | — | out of scope: an API, not a spelling |
 | Result-shaped file builtins | 0.61.0–0.67.0 | #2903, #3179 | — | out of scope: `Result` |
 | `crypto.tryGetRandomValues` | 0.51.0 | #2463 | — | out of scope: an error-path change, like `Result` |
-| typed JSON: unions, `$ref`, rest field, optional-field defaults | 0.67.0–0.73.0 | #3184, #3183, #3270, #3441 | — | none: options of the decoder's schema, not respellings of code |
+| typed JSON: unions, `$ref`, rest field, optional-field defaults, constraints, coercion | 0.67.0–0.74.0 | #3184, #3183, #3270, #3441, #3474, #3510 | — | none: options of the decoder's schema, not respellings of code |
+| a second wasm32 memory for host crossings, behind a build flag | 0.74.0 | #3526, #3542, [WP59](../.claude/plans/wp59-wasm-arena-memory.plan.md) | — | none: a build flag of the wasm32 runtime, not a spelling of source code |
 | a UTC `Date`, optional parameters and overloads under `--compat` | 0.44.0, 0.73.0 | #1789, #3452 | — | none: the `--compat` dialect only; `src/` and `std/` are not compiled under it |
 | a top-level function as a C callback | 0.72.0 | #3383 | — | none: an interop capability; no shipped code spells a trampoline in its place |
 | `nish:` modules (`async`, `fs`, `io`, `net`, `panic`, `process`, `region`, `secret`, `simd`, `sqlite`, `term`, `unsafe`) | 0.13.0–0.50.0 | — | — | none: they are the APIs `std/` is built on, not newer spellings of older code |

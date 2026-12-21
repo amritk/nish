@@ -167,8 +167,8 @@ fixed subset is in its §2.4. What stays by design:
     only on a fingerprint and hash match, and growth never hashes a key again.
   - Iteration is insertion order, which is what a golden-compared dump needs.
 
-  `src/` also uses `new Map` where that reads better. A move between the two
-  is held to the self-compile row.
+  `src/` constructs no `Map` yet. A move from these to `Map` is a WP95
+  rewrite, held to the self-compile row.
 - **Error-value threading, not exceptions**: `ctx.error(node, msg)` reports
   and returns; callers test a status or a `T_ERROR` sentinel. `panic(msg)` is
   for the internal invariants.

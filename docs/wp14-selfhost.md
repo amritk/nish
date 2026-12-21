@@ -68,22 +68,24 @@ A construct that would make the compiler slower to compile itself stays out of
 `src/` until its lowering is fixed. The language holding it is not enough.
 
 Rule 5 of §6 still holds: an addition is not quiet. It is named in this list
-and in its commit. What `src/` already uses, counted over non-comment lines at
-0.73.0 (std/ is given for comparison):
+and in its commit. What `src/` already uses, counted as code by the
+TypeScript parser (comments, strings and template text are not counted), at
+0.74.0 (std/ is given for comparison):
 
 | Construct | `src/` | `std/` |
 | --- | --- | --- |
-| `for…of` | 2113 | 187 |
-| `using` | 108 | 124 |
-| `switch` | 85 | 59 |
-| spread `...` | 596 | 143 |
-| `??` | 10 | 4 |
-| `?.` | 3 | 0 |
-| destructuring `const {` / `const [` | 7 / 12 | — |
-| `new Map` / `new Set` | 15 / 1 | 12 / 2 |
-| generic classes | 7 | 9 |
-| `.map` / `.filter` / `.some` / `.findIndex` | 13 / 7 / 3 / 5 | 5 / 7 / 3 / 4 |
-| numeric `enum` | `NodeKind`, `ProtoTok`, `ProtoScalar`, `ProtoLabel` | — |
+| `for…of` | 2078 | 178 |
+| template literals | 5635 | 562 |
+| `using` | 4 | 78 |
+| `switch` | 76 | 51 |
+| spread `...` | 0 | 0 |
+| `??` | 1 | 4 |
+| `?.` | 0 | 0 |
+| destructuring `const {` / `const [` | 0 / 0 | 0 / 0 |
+| `new Map` / `new Set` | 0 / 1 | 8 / 1 |
+| generic classes | 0 | 9 |
+| `.map` / `.filter` / `.some` / `.findIndex` | 4 / 1 / 0 / 0 | 0 / 3 / 0 / 0 |
+| `enum` | `NodeKind`, `ProtoTok`, `ProtoScalar`, `ProtoLabel` | `HkdfHash`, `HmacHash`, `FailureCode`, `TemporalSeal` |
 
 The constructs the language has and `src/` does not yet use are listed, by
 release and by WP95 stage, in [`docs/wp95-adoption.md`](wp95-adoption.md).
@@ -111,8 +113,9 @@ not a convenience.
 
 Name lookup is `StringMap` / `StringSet` in `src/support/map.ts`. It is
 library code over parallel arrays with FNV-1a hashing, in the layout WP32
-chose for the global `Map`. `src/` already uses `new Map` in 15 places. A
-move from `StringMap` to `Map` is a WP95 rewrite, gated like the rest.
+chose for the global `Map`. `src/` constructs no `Map` yet (its one
+`new Set` is in `src/features/json/typed.ts`). A move from `StringMap` to
+`Map` is a WP95 rewrite, gated like the rest.
 
 ### 2.4 History: the fixed subset (WP14 to WP94)
 

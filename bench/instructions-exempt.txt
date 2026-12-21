@@ -9,21 +9,17 @@
 # GPU and no network, and it must count the same on every run. Most lines below
 # are modules that need one of those; the rest are pure code no counted program
 # calls yet, and say so.
-std/cli-flags.ts: pure flag parsing a program does once at start; no counted program declares a FlagTable
 std/crypto/bcrypt-batch.ts: runs its batches on std/threads tasks, one per core, so its count depends on the scheduler
-std/crypto/bcrypt.ts: pure password hashing, but no counted crypto family in bench/crypto runs a bcrypt kernel
 std/crypto/pki-roots-host.windows.ts: the Windows twin of std/crypto/pki-roots-host.ts, built only for --target x86_64-w64-windows-gnu and reading the ROOT system store through Win32; no counted program builds for the Windows triple
 std/crypto/x509-random.ts: draws its key and serial from the operating system's CSPRNG, so no two runs count the same
 std/gfx.ts: runs a game in a window or offscreen through std/gpu and the runtime/gfx binding, which needs a GPU device to run
 std/gfx.wasm32.ts: the wasm32 twin of std/gfx.ts, built only for --target wasm32 and driven by nish/page/gfx's WebGPU, which a native counted run cannot load
 std/gfx/actions.ts: pure action bindings over a std/gfx runner's input; no counted program reads a window's input
 std/gfx/audio.ts: pure sound and voice tables a std/gfx runner plays; no counted program plays a sound
-std/gfx/clock.ts: pure frame clock and step accumulator; no counted program runs a game loop, and tests/gfx/clock.ts pins its rules under tests/gfx.js
 std/gfx/framebuffer.ts: pure pixel staging for a std/gfx runner to upload; no counted program presents a frame
 std/gfx/input.ts: pure window, key, touch and gamepad event queues a std/gfx runner fills; no counted program reads a window's input
 std/gfx/mat4.ts: pure 4x4 matrix arithmetic into a caller-owned array for a 3D camera; no counted program draws in 3D, and tests/link/gfx_mat4 pins every function's values
 std/gfx/pass.ts: pure pass, target and shader recording for a std/gfx runner to replay on a GPU device; no counted program records a pass
-std/gfx/scale.ts: pure dynamic-resolution controller a std/gfx runner feeds with frame times; no counted program runs a game loop, and tests/gfx/scale.ts pins its rules under tests/gfx.js
 std/gfx/sprite.ts: pure sprite, atlas and camera staging for a std/gfx runner to draw; no counted program draws sprites
 std/gfx/texture.ts: pure texel staging for a std/gfx runner to upload; no counted program adds a texture
 std/gfx/touch.ts: pure touch sticks and gestures over a std/gfx runner's input; no counted program reads a window's input
@@ -41,40 +37,23 @@ std/gpu/texture.wasm32.ts: the wasm32 twin of std/gpu/texture.ts, built only for
 std/gpu/web.ts: declarations of the page's WebGPU host imports, read only for their signatures under --host by a --target wasm32 build, never compiled as a body
 std/host/socket.ts: the native twin of std/host/socket.wasm32.ts, whose calls answer SOCKET_UNSUPPORTED with no connection behind them; a count of it measures no socket work, and tests/link/std_host_socket pins its answers
 std/host/socket.wasm32.ts: the wasm32 twin of std/host/socket.ts, built only for --target wasm32 and driven by nish/page/socket's WebSocket, which a native counted run cannot load
-std/json-pointer.ts: pure RFC 6901 pointer resolution; no counted program resolves a pointer against a JsonDocument
-std/net/dns-config.ts: pure resolv.conf and hosts parsing; no counted program reads either file's bytes
-std/net/dns-host.ts: reads this machine's /etc/resolv.conf and /etc/hosts, whose bytes differ from host to host, and its only importer std/net/dns.ts needs a reachable DNS server, so no counted program reaches it
 std/net/dns-host.windows.ts: the Windows twin of std/net/dns-host.ts, built only for --target x86_64-w64-windows-gnu and reading GetNetworkParams through Win32; no counted program builds for the Windows triple
-std/net/dns-resolver.ts: a sans-IO stub resolver whose answers need a DNS server's replies; no counted program replays them
-std/net/dns.ts: drives the resolver over nish:net sockets, so a run needs a reachable DNS server
-std/net/fetch.ts: an HTTP/1.1 client that dials a server, so a run needs a live peer on the network
 std/net/grpc.ts: gRPC calls on http-server's HTTP/2 listeners, so a run needs a listening socket and a client
 std/net/http-server.ts: accepts connections on listening sockets, so a run needs clients connecting to it
 std/net/http2-cleartext.ts: a pool of HTTP/2 connections on accepted TCP sockets, so a run needs a connecting client
 std/net/http2-tls.ts: HTTP/2 beside each slot of a TlsTcpServer, so a run needs a TLS client connecting
 std/net/http2.ts: an HTTP/2 server connection state machine; no counted program feeds it a client's frames
-std/net/http3-frame.ts: pure HTTP/3 frame codec; no counted program reads or writes HTTP/3 frames
 std/net/http3-server.ts: HTTP/3 over QUIC on a UDP socket, so a run needs a QUIC client sending datagrams
 std/net/http3.ts: the HTTP/3 connection on a QuicConnection's streams; no counted program drives a QUIC handshake
-std/net/multipart.ts: pure multipart/form-data reading; no counted program parses a form body
 std/net/oidc.ts: fetches an issuer's discovery document and key set over the network, so a run needs the issuer
-std/net/outbound.ts: the URL policy a fetching program applies before it dials; no counted program fetches
 std/net/postgres-async.ts: queries a PostgreSQL server from async tasks, so a run needs a database server
 std/net/prefork.ts: forks one worker process per core and supervises them; a counted run follows one process only
-std/net/protobuf.ts: pure protobuf wire reading and writing; no counted program encodes or decodes a message
-std/net/qpack.ts: pure QPACK field compression for HTTP/3; no counted program encodes or decodes a field section
 std/net/quic-listener.ts: answers datagrams no QUIC connection owns; no counted program sends it a client's Initial
 std/net/serve.ts: an HTTP/1.1 server for async programs, so a run needs clients connecting to its socket
 std/net/static.ts: serves files under a directory through an HTTP server, so a run needs a client and a file tree
 std/net/upstream.ts: keep-alive connections to an origin server, so a run needs that server listening
 std/net/webtransport.ts: WebTransport sessions over HTTP/3, so a run needs a browser-like client connecting
 std/pair.ts: a two-field value type with no loop of its own; no counted program imports it
-std/random.ts: a seeded generator whose answers are fixed; no counted program draws from an Rng
 std/region.ts: the source of the nish:region builtin module; no counted program imports nish:region
-std/release.ts: asks a project's GitHub releases page for its newest release, so a run needs the network
 std/sqlite.ts: drives the native SQLite library on a database file, which no counted program opens
-std/term-io.ts: opens the controlling terminal and reads its events, so a run needs a terminal attached
-std/term-pixels.ts: draws a framebuffer with the backend the terminal answers it has, so a run needs a terminal
-std/term-probe.ts: asks the attached terminal what it can do and reads its reply, so a run needs a terminal
-std/term-rate.ts: measures frames a terminal acknowledges, so a run needs a terminal answering in real time
 std/testing.ts: the runner of Nish test suites, whose count is the suites it runs, not its own code

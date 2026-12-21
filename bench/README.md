@@ -479,8 +479,9 @@ fails when any of them runs more than 0.1% above its count.
 **The compiler's own speed is a row.** `self-compile` counts the compiler under
 test (`--compiler`, `build/nish` by default; `node tests/run.js instructions`
 hands it `build/nish-test`, which the seed builds from `src/`) compiling
-`src/compile.ts` to IR alone: `--profile speed`, `--allow-panics`, `-o <dir>/`
-and no link, so clang and lld are not in the count. It runs from the checkout
+`src/compile.ts` to IR alone: `--profile speed`, `-o <dir>/`, the
+`--allow-panics` that `bench/compiler.mjs`'s `compileArgv` adds to every bench
+compile, and no link, so clang and lld are not in the count. It runs from the checkout
 root with relative paths. A copy of the checkout at a path 57 characters longer
 counted 12,521,522,016 against 12,520,201,415 (+0.011%, inside the tolerance),
 and two runs in one place agree to the instruction. `--only self` counts it
