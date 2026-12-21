@@ -2,8 +2,8 @@
 // one row per feature, and every error a compile answers. How the two dialects
 // compare with fast-glob and minimatch over a whole corpus, and what a walk
 // finds, is `tests/glob/check.js`.
-import { Glob, globCompile, globExpand, minimatchCompile } from "../../../std/glob"
-import { Suite } from "../../../std/testing"
+import { Glob, globCompile, globExpand, minimatchCompile } from "nish/glob"
+import { Suite } from "nish/testing"
 
 /** The paths `glob` matches, joined by a blank. */
 const matched = (glob: Glob, paths: string[]): string => {
@@ -72,10 +72,13 @@ export const main = (): i32 => {
   mini(t, "[{1..3}]", false, "glob: a number range inside [...] is not supported")
   mini(t, "#a.ts", false, "")
 
-  viable(t, "src/*/b.ts", "src", true)
-  viable(t, "src/*/b.ts", "src/lib", true)
-  viable(t, "src/*/b.ts", "docs", false)
-  viable(t, "src/*/b.ts", "src/lib/deep", false)
+  viable(t, "src/*/b.ts", "src/", true)
+  viable(t, "src/*/b.ts", "src/lib/", true)
+  viable(t, "src/*/b.ts", "docs/", false)
+  viable(t, "src/*/b.ts", "src/lib/deep/", false)
+  // `matchBase` finds the last segment under any directory.
+  const base = minimatchCompile("*.ts", true)
+  t.ok("viable matchBase *.ts under src/", base.isOk() && base.value.viable("src/"))
 
   const none = globExpand([], ".")
   t.ok("no pattern reaches no file", none.isOk() && none.value.length === 0)

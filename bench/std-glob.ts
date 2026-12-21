@@ -6,7 +6,7 @@
 // count is the compiler's and the matcher's alone. It prints how many matched.
 import { Glob, globCompile, minimatchCompile } from "nish/glob"
 
-const PATHS: i32 = 2000
+const PATHS: i32 = 200
 
 const generate = (): string[] => {
   const paths: string[] = []
@@ -37,7 +37,7 @@ const count = (glob: Result<Glob, string>, paths: string[]): u64 => {
 }
 
 export const main = (): i32 => {
-  const n: i32 = 10 // bench:n
+  const n: i32 = 6 // bench:n
   const paths = generate()
   let sum: u64 = 0
   for (let round: i32 = 0; round < n; round++) {

@@ -6,7 +6,7 @@
 //
 // `match` prints one line per pattern: a "1" or a "0" for each path, or the
 // error it was refused with. `expand` prints one file to a line.
-import { Glob, globCompile, globExpandWithin, minimatchCompile } from "../../../std/glob"
+import { Glob, globCompile, globExpandWithin, minimatchCompile } from "nish/glob"
 import { readFileSync } from "nish:fs"
 
 const linesOf = (text: string): string[] => {

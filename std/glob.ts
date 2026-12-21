@@ -84,8 +84,8 @@ const GLOB_FAR: i32 = 0x40000000
 
 // A number in a range is kept as this much more than itself, so that numbers
 // of either sign compare as `u64`; `GLOB_LONGEST` is the longest one read.
-const GLOB_BIAS: u64 = 1000000000000000000
-const GLOB_LONGEST: u64 = 99999999999999999
+const GLOB_BIAS: u64 = toU64(1000000000) * toU64(1000000000)
+const GLOB_LONGEST: u64 = toU64(100000000) * toU64(1000000000) - toU64(1)
 
 const CHAR_BANG: i32 = 0x21
 const CHAR_QUOTE: i32 = 0x22
@@ -2296,7 +2296,8 @@ export class Glob {
    * @returns false only when no path that starts with `prefix` matches
    */
   viable(prefix: string): boolean {
-    return this.negated || this.run(prefix, true)
+    // `baseRoot` is `matchBase`, which looks for the last segment anywhere.
+    return this.negated || this.baseRoot > 0 || this.run(prefix, true)
   }
 
   /** Whether `c` is in class `id`. */

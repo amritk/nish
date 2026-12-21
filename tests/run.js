@@ -66678,13 +66678,13 @@ if (!only || "std_glob".includes(only) || only.startsWith("std_glob")) {
       }
       return [...outside]
     }
-    const match = reachedOutside(["Glob.matches", "Glob.viable"])
+    const match = reachedOutside(["nish.Glob.matches", "nish.Glob.viable"])
     check(
       "glob: a match calls no function outside the module, so it allocates nothing",
       match.length === 0,
       emitted.status === 0 ? match.join(" ") : shown(emitted)
     )
-    const compile = reachedOutside(["globCompile"])
+    const compile = reachedOutside(["nish.globCompile"])
     check(
       "glob: the same walk over globCompile finds the allocator",
       compile.includes("nish_arena_grow"),

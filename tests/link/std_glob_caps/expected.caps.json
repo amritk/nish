@@ -2,35 +2,25 @@
   "version": 1,
   "entry": "main.ts",
   "deterministic": false,
-  "capabilities": ["fs.read", "unsafe"],
+  "capabilities": ["fs.read"],
   "packages": [
     {
       "name": "<root>",
-      "capabilities": ["fs.read", "unsafe"],
+      "capabilities": ["fs.read"],
       "modules": [
         {
           "path": "main.ts",
-          "capabilities": ["fs.read", "unsafe"],
+          "capabilities": ["fs.read"],
           "functions": [
             {
               "name": "expanding",
               "exported": true,
-              "capabilities": ["fs.read", "unsafe"],
+              "capabilities": ["fs.read"],
               "witnesses": {
                 "fs.read": [
                   { "function": "expanding", "at": "main.ts:15:41", "calls": "globExpand" },
-                  { "function": "globExpand", "at": "std/glob.ts:2892:3", "calls": "globExpandWithin" },
-                  { "function": "globExpandWithin", "at": "std/glob.ts:2909:16", "calls": "realpathSync" }
-                ],
-                "unsafe": [
-                  { "function": "expanding", "at": "main.ts:15:41", "calls": "globExpand" },
-                  { "function": "globExpand", "at": "std/glob.ts:2892:3", "calls": "globExpandWithin" },
-                  { "function": "globExpandWithin", "at": "std/glob.ts:2919:22", "calls": "globCompile" },
-                  { "function": "globCompile", "at": "std/glob.ts:2535:12", "calls": "GlobFast.parse" },
-                  { "function": "GlobFast.parse", "at": "std/glob.ts:1091:11", "calls": "GlobFast.range" },
-                  { "function": "GlobFast.range", "at": "std/glob.ts:845:5", "calls": "sortWith<i32[], compareCodes>" },
-                  { "function": "sortWith<i32[], compareCodes>", "at": "std/sort.ts:174:16", "calls": "stepTo" },
-                  { "function": "stepTo", "at": "std/sort.ts:56:54", "calls": "wrappingSub" }
+                  { "function": "globExpand", "at": "std/glob.ts:2933:3", "calls": "globExpandWithin" },
+                  { "function": "globExpandWithin", "at": "std/glob.ts:2950:16", "calls": "realpathSync" }
                 ]
               },
               "panics": []
@@ -38,22 +28,13 @@
             {
               "name": "main",
               "exported": true,
-              "capabilities": ["fs.read", "unsafe"],
+              "capabilities": ["fs.read"],
               "witnesses": {
                 "fs.read": [
                   { "function": "main", "at": "main.ts:17:50", "calls": "expanding" },
                   { "function": "expanding", "at": "main.ts:15:41", "calls": "globExpand" },
-                  { "function": "globExpand", "at": "std/glob.ts:2892:3", "calls": "globExpandWithin" },
-                  { "function": "globExpandWithin", "at": "std/glob.ts:2909:16", "calls": "realpathSync" }
-                ],
-                "unsafe": [
-                  { "function": "main", "at": "main.ts:17:36", "calls": "matching" },
-                  { "function": "matching", "at": "main.ts:9:16", "calls": "globCompile" },
-                  { "function": "globCompile", "at": "std/glob.ts:2535:12", "calls": "GlobFast.parse" },
-                  { "function": "GlobFast.parse", "at": "std/glob.ts:1091:11", "calls": "GlobFast.range" },
-                  { "function": "GlobFast.range", "at": "std/glob.ts:845:5", "calls": "sortWith<i32[], compareCodes>" },
-                  { "function": "sortWith<i32[], compareCodes>", "at": "std/sort.ts:174:16", "calls": "stepTo" },
-                  { "function": "stepTo", "at": "std/sort.ts:56:54", "calls": "wrappingSub" }
+                  { "function": "globExpand", "at": "std/glob.ts:2933:3", "calls": "globExpandWithin" },
+                  { "function": "globExpandWithin", "at": "std/glob.ts:2950:16", "calls": "realpathSync" }
                 ]
               },
               "panics": []
@@ -61,17 +42,8 @@
             {
               "name": "matching",
               "exported": true,
-              "capabilities": ["unsafe"],
-              "witnesses": {
-                "unsafe": [
-                  { "function": "matching", "at": "main.ts:9:16", "calls": "globCompile" },
-                  { "function": "globCompile", "at": "std/glob.ts:2535:12", "calls": "GlobFast.parse" },
-                  { "function": "GlobFast.parse", "at": "std/glob.ts:1091:11", "calls": "GlobFast.range" },
-                  { "function": "GlobFast.range", "at": "std/glob.ts:845:5", "calls": "sortWith<i32[], compareCodes>" },
-                  { "function": "sortWith<i32[], compareCodes>", "at": "std/sort.ts:174:16", "calls": "stepTo" },
-                  { "function": "stepTo", "at": "std/sort.ts:56:54", "calls": "wrappingSub" }
-                ]
-              },
+              "capabilities": [],
+              "witnesses": {},
               "panics": []
             }
           ]
@@ -80,7 +52,7 @@
     },
     {
       "name": "nish",
-      "capabilities": ["fs.read", "unsafe"],
+      "capabilities": ["fs.read"],
       "modules": [
         {
           "path": "std/array.ts",
@@ -88,6 +60,18 @@
           "functions": [
             {
               "name": "map<i32, i32, (c) => ...>",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": [
+                { "kind": "oom", "at": "std/array.ts:44:20", "allowed": true },
+                { "kind": "overflow", "at": "std/array.ts:46:51", "proven": true },
+                { "kind": "oom", "at": "std/array.ts:47:5", "allowed": true },
+                { "kind": "index", "at": "std/array.ts:47:16", "proven": true }
+              ]
+            },
+            {
+              "name": "map<i32[], i32[][], (part) => ...>",
               "exported": true,
               "capabilities": [],
               "witnesses": {},
@@ -271,7 +255,7 @@
         },
         {
           "path": "std/glob.ts",
-          "capabilities": ["fs.read", "unsafe"],
+          "capabilities": ["fs.read"],
           "functions": [
             {
               "name": "Glob.constructor",
@@ -286,12 +270,12 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "overflow", "at": "std/glob.ts:2265:40", "proven": true },
-                { "kind": "overflow", "at": "std/glob.ts:2265:40", "proven": true },
-                { "kind": "overflow", "at": "std/glob.ts:2269:34", "proven": true },
-                { "kind": "overflow", "at": "std/glob.ts:2270:37", "proven": true },
-                { "kind": "overflow", "at": "std/glob.ts:2270:37", "proven": true },
-                { "kind": "overflow", "at": "std/glob.ts:2276:7", "proven": true }
+                { "kind": "overflow", "at": "std/glob.ts:2306:40", "proven": true },
+                { "kind": "overflow", "at": "std/glob.ts:2306:40", "proven": true },
+                { "kind": "overflow", "at": "std/glob.ts:2310:34", "proven": true },
+                { "kind": "overflow", "at": "std/glob.ts:2311:37", "proven": true },
+                { "kind": "overflow", "at": "std/glob.ts:2311:37", "proven": true },
+                { "kind": "overflow", "at": "std/glob.ts:2317:7", "proven": true }
               ]
             },
             {
@@ -307,14 +291,14 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "overflow", "at": "std/glob.ts:2290:49", "proven": true },
-                { "kind": "overflow", "at": "std/glob.ts:2291:47", "proven": true },
-                { "kind": "overflow", "at": "std/glob.ts:2291:47", "proven": true },
-                { "kind": "overflow", "at": "std/glob.ts:2292:49", "proven": true },
-                { "kind": "overflow", "at": "std/glob.ts:2292:49", "proven": true },
-                { "kind": "overflow", "at": "std/glob.ts:2293:56", "proven": true },
-                { "kind": "overflow", "at": "std/glob.ts:2293:56", "proven": true },
-                { "kind": "overflow", "at": "std/glob.ts:2306:7", "proven": true }
+                { "kind": "overflow", "at": "std/glob.ts:2331:49", "proven": true },
+                { "kind": "overflow", "at": "std/glob.ts:2332:47", "proven": true },
+                { "kind": "overflow", "at": "std/glob.ts:2332:47", "proven": true },
+                { "kind": "overflow", "at": "std/glob.ts:2333:49", "proven": true },
+                { "kind": "overflow", "at": "std/glob.ts:2333:49", "proven": true },
+                { "kind": "overflow", "at": "std/glob.ts:2334:56", "proven": true },
+                { "kind": "overflow", "at": "std/glob.ts:2334:56", "proven": true },
+                { "kind": "overflow", "at": "std/glob.ts:2347:7", "proven": true }
               ]
             },
             {
@@ -323,10 +307,10 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "overflow", "at": "std/glob.ts:2335:7", "proven": true },
-                { "kind": "overflow", "at": "std/glob.ts:2343:39", "proven": true },
-                { "kind": "overflow", "at": "std/glob.ts:2344:9", "proven": true },
-                { "kind": "overflow", "at": "std/glob.ts:2371:7", "proven": true }
+                { "kind": "overflow", "at": "std/glob.ts:2376:7", "proven": true },
+                { "kind": "overflow", "at": "std/glob.ts:2384:39", "proven": true },
+                { "kind": "overflow", "at": "std/glob.ts:2385:9", "proven": true },
+                { "kind": "overflow", "at": "std/glob.ts:2412:7", "proven": true }
               ]
             },
             {
@@ -335,11 +319,11 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "index", "at": "std/glob.ts:2397:22", "proven": true },
-                { "kind": "index", "at": "std/glob.ts:2398:22", "proven": true },
-                { "kind": "index", "at": "std/glob.ts:2400:15", "proven": true },
-                { "kind": "overflow", "at": "std/glob.ts:2406:79", "proven": true },
-                { "kind": "overflow", "at": "std/glob.ts:2424:54", "proven": true }
+                { "kind": "index", "at": "std/glob.ts:2438:22", "proven": true },
+                { "kind": "index", "at": "std/glob.ts:2439:22", "proven": true },
+                { "kind": "index", "at": "std/glob.ts:2441:15", "proven": true },
+                { "kind": "overflow", "at": "std/glob.ts:2447:79", "proven": true },
+                { "kind": "overflow", "at": "std/glob.ts:2465:54", "proven": true }
               ]
             },
             {
@@ -352,49 +336,32 @@
             {
               "name": "globCompile",
               "exported": true,
-              "capabilities": ["unsafe"],
-              "witnesses": {
-                "unsafe": [
-                  { "function": "globCompile", "at": "std/glob.ts:2535:12", "calls": "GlobFast.parse" },
-                  { "function": "GlobFast.parse", "at": "std/glob.ts:1091:11", "calls": "GlobFast.range" },
-                  { "function": "GlobFast.range", "at": "std/glob.ts:845:5", "calls": "sortWith<i32[], compareCodes>" },
-                  { "function": "sortWith<i32[], compareCodes>", "at": "std/sort.ts:174:16", "calls": "stepTo" },
-                  { "function": "stepTo", "at": "std/sort.ts:56:54", "calls": "wrappingSub" }
-                ]
-              },
+              "capabilities": [],
+              "witnesses": {},
               "panics": [
-                { "kind": "oom", "at": "std/glob.ts:2503:12", "allowed": true },
-                { "kind": "oom", "at": "std/glob.ts:2512:12", "allowed": true },
-                { "kind": "oom", "at": "std/glob.ts:2514:28", "allowed": true },
-                { "kind": "oom", "at": "std/glob.ts:2516:12", "allowed": true },
-                { "kind": "oom", "at": "std/glob.ts:2518:26", "allowed": true },
-                { "kind": "oom", "at": "std/glob.ts:2519:28", "allowed": true },
-                { "kind": "oom", "at": "std/glob.ts:2523:5", "allowed": true },
-                { "kind": "oom", "at": "std/glob.ts:2525:5", "allowed": true },
-                { "kind": "oom", "at": "std/glob.ts:2533:16", "allowed": true },
-                { "kind": "oom", "at": "std/glob.ts:2533:44", "allowed": true },
-                { "kind": "oom", "at": "std/glob.ts:2540:12", "allowed": true },
-                { "kind": "oom", "at": "std/glob.ts:2542:10", "allowed": true },
-                { "kind": "oom", "at": "std/glob.ts:2542:13", "allowed": true }
+                { "kind": "oom", "at": "std/glob.ts:2544:12", "allowed": true },
+                { "kind": "oom", "at": "std/glob.ts:2553:12", "allowed": true },
+                { "kind": "oom", "at": "std/glob.ts:2555:28", "allowed": true },
+                { "kind": "oom", "at": "std/glob.ts:2557:12", "allowed": true },
+                { "kind": "oom", "at": "std/glob.ts:2559:26", "allowed": true },
+                { "kind": "oom", "at": "std/glob.ts:2560:28", "allowed": true },
+                { "kind": "oom", "at": "std/glob.ts:2564:5", "allowed": true },
+                { "kind": "oom", "at": "std/glob.ts:2566:5", "allowed": true },
+                { "kind": "oom", "at": "std/glob.ts:2574:16", "allowed": true },
+                { "kind": "oom", "at": "std/glob.ts:2574:44", "allowed": true },
+                { "kind": "oom", "at": "std/glob.ts:2581:12", "allowed": true },
+                { "kind": "oom", "at": "std/glob.ts:2583:10", "allowed": true },
+                { "kind": "oom", "at": "std/glob.ts:2583:13", "allowed": true }
               ]
             },
             {
               "name": "globExpand",
               "exported": true,
-              "capabilities": ["fs.read", "unsafe"],
+              "capabilities": ["fs.read"],
               "witnesses": {
                 "fs.read": [
-                  { "function": "globExpand", "at": "std/glob.ts:2892:3", "calls": "globExpandWithin" },
-                  { "function": "globExpandWithin", "at": "std/glob.ts:2909:16", "calls": "realpathSync" }
-                ],
-                "unsafe": [
-                  { "function": "globExpand", "at": "std/glob.ts:2892:3", "calls": "globExpandWithin" },
-                  { "function": "globExpandWithin", "at": "std/glob.ts:2919:22", "calls": "globCompile" },
-                  { "function": "globCompile", "at": "std/glob.ts:2535:12", "calls": "GlobFast.parse" },
-                  { "function": "GlobFast.parse", "at": "std/glob.ts:1091:11", "calls": "GlobFast.range" },
-                  { "function": "GlobFast.range", "at": "std/glob.ts:845:5", "calls": "sortWith<i32[], compareCodes>" },
-                  { "function": "sortWith<i32[], compareCodes>", "at": "std/sort.ts:174:16", "calls": "stepTo" },
-                  { "function": "stepTo", "at": "std/sort.ts:56:54", "calls": "wrappingSub" }
+                  { "function": "globExpand", "at": "std/glob.ts:2933:3", "calls": "globExpandWithin" },
+                  { "function": "globExpandWithin", "at": "std/glob.ts:2950:16", "calls": "realpathSync" }
                 ]
               },
               "panics": []
@@ -402,36 +369,28 @@
             {
               "name": "globExpandWithin",
               "exported": true,
-              "capabilities": ["fs.read", "unsafe"],
+              "capabilities": ["fs.read"],
               "witnesses": {
                 "fs.read": [
-                  { "function": "globExpandWithin", "at": "std/glob.ts:2909:16", "calls": "realpathSync" }
-                ],
-                "unsafe": [
-                  { "function": "globExpandWithin", "at": "std/glob.ts:2919:22", "calls": "globCompile" },
-                  { "function": "globCompile", "at": "std/glob.ts:2535:12", "calls": "GlobFast.parse" },
-                  { "function": "GlobFast.parse", "at": "std/glob.ts:1091:11", "calls": "GlobFast.range" },
-                  { "function": "GlobFast.range", "at": "std/glob.ts:845:5", "calls": "sortWith<i32[], compareCodes>" },
-                  { "function": "sortWith<i32[], compareCodes>", "at": "std/sort.ts:174:16", "calls": "stepTo" },
-                  { "function": "stepTo", "at": "std/sort.ts:56:54", "calls": "wrappingSub" }
+                  { "function": "globExpandWithin", "at": "std/glob.ts:2950:16", "calls": "realpathSync" }
                 ]
               },
               "panics": [
-                { "kind": "oom", "at": "std/glob.ts:2909:16", "allowed": true },
-                { "kind": "oom", "at": "std/glob.ts:2911:12", "allowed": true },
-                { "kind": "oom", "at": "std/glob.ts:2911:16", "allowed": true },
-                { "kind": "oom", "at": "std/glob.ts:2918:46", "allowed": true },
-                { "kind": "oom", "at": "std/glob.ts:2921:14", "allowed": true },
-                { "kind": "oom", "at": "std/glob.ts:2924:28", "allowed": true },
-                { "kind": "oom", "at": "std/glob.ts:2926:7", "allowed": true },
-                { "kind": "oom", "at": "std/glob.ts:2926:27", "allowed": true },
-                { "kind": "oom", "at": "std/glob.ts:2928:7", "allowed": true },
-                { "kind": "oom", "at": "std/glob.ts:2929:7", "allowed": true },
-                { "kind": "overflow", "at": "std/glob.ts:2932:76", "proven": true },
-                { "kind": "index", "at": "std/glob.ts:2933:17", "proven": true },
-                { "kind": "index", "at": "std/glob.ts:2933:27", "proven": true },
-                { "kind": "oom", "at": "std/glob.ts:2935:14", "allowed": true },
-                { "kind": "oom", "at": "std/glob.ts:2938:10", "allowed": true }
+                { "kind": "oom", "at": "std/glob.ts:2950:16", "allowed": true },
+                { "kind": "oom", "at": "std/glob.ts:2952:12", "allowed": true },
+                { "kind": "oom", "at": "std/glob.ts:2952:16", "allowed": true },
+                { "kind": "oom", "at": "std/glob.ts:2959:46", "allowed": true },
+                { "kind": "oom", "at": "std/glob.ts:2962:14", "allowed": true },
+                { "kind": "oom", "at": "std/glob.ts:2965:28", "allowed": true },
+                { "kind": "oom", "at": "std/glob.ts:2967:7", "allowed": true },
+                { "kind": "oom", "at": "std/glob.ts:2967:27", "allowed": true },
+                { "kind": "oom", "at": "std/glob.ts:2969:7", "allowed": true },
+                { "kind": "oom", "at": "std/glob.ts:2970:7", "allowed": true },
+                { "kind": "overflow", "at": "std/glob.ts:2973:76", "proven": true },
+                { "kind": "index", "at": "std/glob.ts:2974:17", "proven": true },
+                { "kind": "index", "at": "std/glob.ts:2974:27", "proven": true },
+                { "kind": "oom", "at": "std/glob.ts:2976:14", "allowed": true },
+                { "kind": "oom", "at": "std/glob.ts:2979:10", "allowed": true }
               ]
             },
             {
@@ -440,41 +399,20 @@
               "capabilities": [],
               "witnesses": {},
               "panics": [
-                { "kind": "oom", "at": "std/glob.ts:2572:12", "allowed": true },
-                { "kind": "oom", "at": "std/glob.ts:2574:28", "allowed": true },
-                { "kind": "oom", "at": "std/glob.ts:2577:12", "allowed": true },
-                { "kind": "oom", "at": "std/glob.ts:2577:15", "allowed": true },
-                { "kind": "oom", "at": "std/glob.ts:2580:12", "allowed": true },
-                { "kind": "oom", "at": "std/glob.ts:2580:15", "allowed": true },
-                { "kind": "oom", "at": "std/glob.ts:2588:12", "allowed": true },
-                { "kind": "oom", "at": "std/glob.ts:2588:15", "allowed": true },
-                { "kind": "oom", "at": "std/glob.ts:2591:34", "allowed": true },
-                { "kind": "overflow", "at": "std/glob.ts:2592:33", "proven": true },
-                { "kind": "overflow", "at": "std/glob.ts:2593:21", "proven": true },
-                { "kind": "oom", "at": "std/glob.ts:2598:12", "allowed": true },
-                { "kind": "oom", "at": "std/glob.ts:2601:10", "allowed": true },
-                { "kind": "oom", "at": "std/glob.ts:2601:13", "allowed": true }
-              ]
-            }
-          ]
-        },
-        {
-          "path": "std/sort.ts",
-          "capabilities": ["unsafe"],
-          "functions": [
-            {
-              "name": "sortWith<i32[], compareCodes>",
-              "exported": true,
-              "capabilities": ["unsafe"],
-              "witnesses": {
-                "unsafe": [
-                  { "function": "sortWith<i32[], compareCodes>", "at": "std/sort.ts:174:16", "calls": "stepTo" },
-                  { "function": "stepTo", "at": "std/sort.ts:56:54", "calls": "wrappingSub" }
-                ]
-              },
-              "panics": [
-                { "kind": "array-length", "at": "std/sort.ts:170:15", "proven": true },
-                { "kind": "oom", "at": "std/sort.ts:170:15", "allowed": true }
+                { "kind": "oom", "at": "std/glob.ts:2613:12", "allowed": true },
+                { "kind": "oom", "at": "std/glob.ts:2615:28", "allowed": true },
+                { "kind": "oom", "at": "std/glob.ts:2618:12", "allowed": true },
+                { "kind": "oom", "at": "std/glob.ts:2618:15", "allowed": true },
+                { "kind": "oom", "at": "std/glob.ts:2621:12", "allowed": true },
+                { "kind": "oom", "at": "std/glob.ts:2621:15", "allowed": true },
+                { "kind": "oom", "at": "std/glob.ts:2629:12", "allowed": true },
+                { "kind": "oom", "at": "std/glob.ts:2629:15", "allowed": true },
+                { "kind": "oom", "at": "std/glob.ts:2632:34", "allowed": true },
+                { "kind": "overflow", "at": "std/glob.ts:2633:33", "proven": true },
+                { "kind": "overflow", "at": "std/glob.ts:2634:21", "proven": true },
+                { "kind": "oom", "at": "std/glob.ts:2639:12", "allowed": true },
+                { "kind": "oom", "at": "std/glob.ts:2642:10", "allowed": true },
+                { "kind": "oom", "at": "std/glob.ts:2642:13", "allowed": true }
               ]
             }
           ]

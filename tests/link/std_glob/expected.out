@@ -17,10 +17,11 @@ PASS  minimatch !*.ts
 PASS  minimatch v{1..10}
 PASS  minimatch [{1..3}]
 PASS  minimatch #a.ts
-PASS  viable src/*/b.ts under src
-PASS  viable src/*/b.ts under src/lib
-PASS  viable src/*/b.ts under docs
-PASS  viable src/*/b.ts under src/lib/deep
+PASS  viable src/*/b.ts under src/
+PASS  viable src/*/b.ts under src/lib/
+PASS  viable src/*/b.ts under docs/
+PASS  viable src/*/b.ts under src/lib/deep/
+PASS  viable matchBase *.ts under src/
 PASS  no pattern reaches no file
 PASS  an empty pattern is refused by a walk
-std_glob: 25 passed, 0 failed, 0 skipped
+std_glob: 26 passed, 0 failed, 0 skipped
