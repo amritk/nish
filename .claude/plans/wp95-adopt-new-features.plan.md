@@ -293,9 +293,9 @@ The owner decided on 2026-11-28 that `src/` may use any modern construct, provid
 | hand-rolled list classes (`ConstraintList` at `src/checker/program.ts:755`, `ManifestList`, `NodeList`, ...) | generic classes or plain arrays | about 6 classes |
 | int-code `switch` dispatch standing in for a function value | function references (WP51) | about 11 sites |
 
-- **Measure the map first.** `src/support/map.ts` already uses WP32's layout, so the global `Map` may be no faster. A swap may also cost, through generic instantiation or a different hash. `s8-map-audit` adds a bench row that interns the compiler's real key mix (names, paths, symbols from compiling `src/compile.ts`) through both. A swap goes ahead only where `Map` is at least as fast, and the `self-compile` row then confirms each module's PR.
+- **Measure the map first.** `src/support/map.ts` already uses WP32's layout, so the global `Map` may be no faster. A swap may also cost, through generic instantiation or a different hash. `s8-map-audit` adds a bench row that interns the compiler's real key mix (names, paths, symbols from compiling `src/compile.ts`) through both. A swap goes ahead only where `Map` raises no figure (instructions, .text bytes, peak heap, bytes allocated), and the `self-compile` row then confirms each module's PR.
 - **One commit per module family** (the checker tables, emission, interop), each measured with `scripts/no-regress.mjs` before the next, so a rise is traced to its cause and that family is left as it was.
-- The compiler's *output* may move (pre-1.0), but only toward faster: a PR that moves it regenerates the goldens, adds nish-cmp `DECLARED` entries for each moved program, and shows those programs' rows fell or held.
+- The compiler's *output* may move (pre-1.0), but only toward better (at least one figure fell, none rose): a PR that moves it regenerates the goldens, adds nish-cmp `DECLARED` entries for each moved program, and shows those programs' rows fell or held.
 - `scripts/bootstrap.sh --verify` and CI's `bootstrap` job must pass on every PR. They prove the seed compiles the new `src/` and that the fixed point holds.
 
 ## WP95 S10 — builtins replace hand-rolled helpers
