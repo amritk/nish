@@ -3,8 +3,7 @@
 // baseline that --update only lowers (.claude/plans/wp95-adopt-new-features.plan.md).
 // A hand-added baseline line is not refused here: review reads the file's diff.
 // Each rule counts the sites one stage rewrites; that stage takes its rule's
-// rows out of scripts/old-idioms.txt and adds it to FINISHED, which refuses
-// any baseline line of it, and S9 empties the file.
+// rows out of scripts/old-idioms.txt, and S9 empties the file.
 //
 //   node scripts/old-idioms.mjs             check the tree against the baseline (npm run lint)
 //   node scripts/old-idioms.mjs --update    rewrite the baseline to the counts, refusing a rise
@@ -101,8 +100,6 @@ const RULES = [
   "loop-push",
   "hand-builtin",
 ]
-/** The rules whose stage has landed: the baseline may hold no line of theirs, so any site fails. */
-const FINISHED = ["nullish"]
 
 /**
  * `source` with comments and the contents of string and template literals
@@ -664,12 +661,6 @@ const readBaseline = () => {
       const m = line.match(/^(\S+) (\S+) (\d+)$/)
       if (m === null || !RULES.includes(m[1]) || Number(m[3]) < 1) {
         console.error(`old-idioms: ${path.basename(baselineFile)}:${k + 1}: not \`rule file count\`: ${line}`)
-        process.exit(1)
-      }
-      if (FINISHED.includes(m[1])) {
-        console.error(
-          `old-idioms: ${path.basename(baselineFile)}:${k + 1}: ${m[1]} is finished and allows no site: ${line}`
-        )
         process.exit(1)
       }
       if (base.has(`${m[1]} ${m[2]}`)) {

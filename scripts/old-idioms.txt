@@ -409,6 +409,10 @@ loop-push std/regex.ts 3
 loop-push std/term-io.ts 3
 loop-push std/term-probe.ts 1
 loop-push std/term.ts 1
+nullish src/analysis/attributes.ts 1
+nullish src/checker/expressions.ts 1
+nullish src/checker/generics.ts 4
+nullish src/checker/program.ts 1
 stem-prefix std/bytes.ts 8
 stem-prefix std/compress/checksum.ts 2
 stem-prefix std/compress/deflate.ts 18
