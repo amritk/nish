@@ -119,11 +119,71 @@ stages:
       - id: s6-grep-claims
         content: Grep docs/wp*.md, docs/MASTER_PLAN.md, docs/LANGUAGE.md, docs/guide/ and tests/** comments for "no closure" and "carries no environment" wording, and update each that this plan made false — see WP93 S6 — narrow WP28 C2b to what strict now covers — done in #3492 (f1c9ce2a)
         status: completed
+  - id: s7-ai-md-nl2733
+    title: WP93 S7 — docs/AI.md states the narrowed NL2733 rule
+    goal: docs/AI.md says what NL2733 refuses today, only a class a host-visible signature reaches, and names the three sidecars that follow `-o`, in agreement with docs/LANGUAGE.md and the function-references guide page.
+    verification: npm run lint && npm run lint:dead && node docs/check-links.mjs
+    issue: 3500
+    todos:
+      - id: s7-rewrite
+        content: "Rewrite docs/AI.md's NL2733 bullet (the 'It stays in the program' line, about :1235-1236) to the rule docs/LANGUAGE.md (:4630-4646) and docs/guide/language/function-references.md (:459-466) state: only a class a host-visible signature reaches is refused, and the sidecars `--emit-dts`, `--emit-napi` and `--emit-header` follow `-o`. Owns: docs/AI.md. Model: sonnet"
+        status: completed
+      - id: s7-examples
+        content: Run the tests/run.js section that compiles docs/AI.md's marked examples, and grep AI.md for any other sentence that still says every class or field of a `-o` library is refused
+        status: completed
+  - id: s8-wasm32-map-closure
+    title: WP93 S8 — a committed wasm32 run of a closure stored as a Map value
+    goal: A committed wasm32 test calls a capturing closure stored as a Map value and pins its stdout, so CI runs that path on wasm32 and not only natively.
+    verification: node tests/run.js closure_wasm32 && WASI_SYSROOT=/usr node tests/run.js wasi && npm run check && npm run lint && npm run lint:dead
+    issue: 3501
+    todos:
+      - id: s8-case
+        content: "Add a Map-value closure case to tests/link/closure_wasm32 (main.ts, ops.ts, expected.out): a capturing arrow stored in a Map value, read back and called, its result printed. Owns: tests/link/closure_wasm32/**, tests/self/goldens/checked/** (generated, regenerated with node tests/self/goldens.js --update)"
+        status: completed
+      - id: s8-revert
+        content: Show in the PR body that the new expected.out line fails when the Map-value call is removed from main.ts, and that the case runs under `--target wasm32` in CI (its args)
+        status: completed
+  - id: s9-closure-escape-checks
+    title: WP93 S9 — the NL2610 negative and the escape-promotion check for closures
+    goal: A negative provokes NL2610 through a closure that captures a region pointer, and a tests/run.js check fails when src/analysis/escape.ts stops treating a stored closure's captures as escaping.
+    verification: node tests/run.js reject_closure_region && node tests/run.js closure && node tests/run.js region && npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs
+    issue: 3502
+    todos:
+      - id: s9-nl2610
+        content: "Add tests/cases/reject_closure_region_<name>.ts and .err: a closure capturing a region pointer stored where NL2610 refuses it (mirror reject_closure_region_keep, which covers NL2609). Owns: tests/cases/reject_closure_region_*"
+        status: completed
+      - id: s9-escape-check
+        content: "Add a tests/run.js check that fails when the stored-closure branch of src/analysis/escape.ts (the `nodeFnRefs` captures loop, about :530-549) is removed: a captured struct must be promoted (tests/cases/closure_escape.ll shows `call i8* @nish_alloc_struct`). Run it once with that branch reverted and cite the failure in the PR body. Owns: tests/run.js"
+        status: completed
+  - id: s10-wp93-commit-names
+    title: WP93 S10 — name the closure-signals bench commit that main reaches
+    goal: docs/wp93-closures.md and docs/BENCHMARKS.md's closure-signals table name `79ffae0a`, S5's squash commit, as the bench code, and no commit main cannot reach.
+    verification: npm run lint && node docs/check-links.mjs && git merge-base --is-ancestor 79ffae0a origin/main
+    issue: 3503
+    todos:
+      - id: s10-name
+        content: "In docs/wp93-closures.md (about :498) and docs/BENCHMARKS.md (about :7710-7711), replace 'this stage's squash commit' with `79ffae0a`, and drop the branch commit `355de661` (not in main's history) or say it was a pre-squash commit the squash carries unchanged. Owns: docs/wp93-closures.md, docs/BENCHMARKS.md. Model: sonnet"
+        status: completed
+  - id: s11-stale-closure-docs
+    title: WP93 S11 — bring wp28 §7.4, wp22 §3 and the networking guide in line with S4
+    goal: No doc tells a reader that capturing closures are design-only, or that a stored function value cannot capture, where S4 (#3459) made that false. C2b's list and its status block in docs/wp28-compatibility-mode.md stay as they are.
+    verification: npm run lint && npm run lint:dead && node docs/check-links.mjs
+    issue: 3504
+    todos:
+      - id: s11-wp28
+        content: "Rewrite the end of docs/wp28-compatibility-mode.md §7.4 (about :651-657), which still calls the capture-free-function case 'proposed, design only', to what strict mode now accepts: WP51's capture-free top-level function references and S4's capturing arrows stored as inline-environment closures (link docs/wp93-closures.md and docs/LANGUAGE.md's rule). Leave C2b (about :580) and its status block (about :181-185) unchanged, and rename no heading. Owns: docs/wp28-compatibility-mode.md. Model: sonnet"
+        status: pending
+      - id: s11-wp22
+        content: "Rewrite docs/wp22-arrow-functions.md §3's 'Function values stay forbidden' bullet (about :69-73) so it names both relaxations: WP51's capture-free top-level functions and WP93 S4's capturing arrows. Rename no heading. Owns: docs/wp22-arrow-functions.md. Model: sonnet"
+        status: pending
+      - id: s11-networking
+        content: "Check docs/guide/using-nish/networking.md :1188-1190 ('a function cannot capture', about the service-worker supervisor callback) with a small program built by build/nish: if that callback still refuses a capturing arrow, keep the sentence and say why in the PR body; if it accepts one, rewrite the sentence. Owns: docs/guide/using-nish/networking.md. Model: sonnet"
+        status: pending
 ---
 
 # WP93 — stored callbacks for signals
 
-**Status: every stage is merged** (S1 #3287, S2 #3288, S3 #3451, S4 #3459, S5 #3493, S6 #3492). The parent issue #2409 closes with this plan; nothing here is open work.
+**Status:** S1–S10 are merged (S1 #3287, S2 #3288, S3 #3451, S4 #3459, S5 #3493, S6 #3492, S7 #3569, S8 #3571, S9 #3573, S10 #3570). The owner decided #3504 on 2026-12-21 ("fix three, keep C2b"), and it is stage S11 below.
 
 ## Context
 
@@ -317,6 +377,49 @@ Each is set against WP28 §7.4's opaque call, re-run at the same commit. Peak RS
 - generic and async closures.
 
 The stage's issue gets a comment linking this plan. Then grep `docs/wp*.md`, `docs/MASTER_PLAN.md`, `docs/LANGUAGE.md`, `docs/guide/` and `tests/**` comments for "no closure", "carries no environment" and NL2731's old wording, and update each sentence this plan made false.
+
+## WP93 S7–S10 — the follow-ups run #3286's acceptance left
+
+All four merged in run #3568.
+
+All four are independent: disjoint `Owns`, no merge-order edge. None owns a sensitive path. None adds to a numbered registry, and none is expected to move nish-cmp IR, so `tests/nish-cmp.js` stays untouched unless a stage finds otherwise.
+
+| Stage | Issue | Owns | Model |
+| --- | --- | --- | --- |
+| S7 AI.md NL2733 rule | #3500 | `docs/AI.md` | sonnet |
+| S8 wasm32 Map-value closure | #3501 | `tests/link/closure_wasm32/**`, `tests/self/goldens/checked/**` (generated) | default |
+| S9 NL2610 negative and escape check | #3502 | `tests/cases/reject_closure_region_*`, `tests/run.js` | default |
+| S10 bench commit names | #3503 | `docs/wp93-closures.md`, `docs/BENCHMARKS.md` | sonnet |
+
+S9's escape clause is read as "promotes" (the owner's decision on #3502). The closure path is in `src/analysis/escape.ts`, not `src/escape.ts` as the issue says.
+
+## Acceptance criteria for S7–S10
+
+1. `docs/AI.md` says NL2733 refuses only a class a host-visible signature reaches, names `--emit-dts`, `--emit-napi` and `--emit-header` as following `-o`, and has no sentence left that says every class or field of a `-o` library is refused.
+2. A committed `--target wasm32` test stores a capturing closure as a Map value, calls it, and pins the printed result in its expected stdout. CI runs it.
+3. A committed negative provokes NL2610 through a closure that captures a region pointer, with its expected diagnostic pinned.
+4. A `tests/run.js` check fails when `src/analysis/escape.ts` stops promoting a stored closure's captures, shown by a run with that branch reverted.
+5. `docs/wp93-closures.md` and the closure-signals table in `docs/BENCHMARKS.md` name `79ffae0a` as the bench code. Neither names `355de661` as one main reaches.
+6. #3500, #3501, #3502 and #3503 are closed by merged PRs.
+
+## WP93 S11 — the docs S4 left stale
+
+One docs stage, the owner's decision on #3504: fix the three places that still describe closures as S4 found them, and keep WP28 C2b's wider list as it is.
+
+| Stage | Issue | Owns | Model |
+| --- | --- | --- | --- |
+| S11 stale closure docs | #3504 | `docs/wp28-compatibility-mode.md`, `docs/wp22-arrow-functions.md`, `docs/guide/using-nish/networking.md` | sonnet |
+
+No sensitive path, no numbered registry, no IR moves. Nothing pins these lines: `tests/run.js`, `tests/parser-oracle.js`, `scripts/smoke.sh` and `scripts/arrowify.mjs` cite `docs/wp22-arrow-functions.md` only in comments. No heading is renamed, so no anchor breaks. The lead posts the correcting comment on #1912 after the merge.
+
+## Acceptance criteria for S11
+
+1. `docs/wp28-compatibility-mode.md` §7.4 no longer says "proposed, design only" of a case strict mode now accepts, and states what strict accepts with links to WP51 and WP93.
+2. `docs/wp22-arrow-functions.md` §3 no longer says function values stay forbidden without naming WP51's capture-free references and WP93 S4's capturing arrows.
+3. The `docs/guide/using-nish/networking.md` sentence about the supervisor callback is true for that callback, shown by a program built with the merged compiler, or it is rewritten.
+4. C2b's list and its status block in `docs/wp28-compatibility-mode.md` are unchanged.
+5. #1912 carries a comment correcting what it said about closures.
+6. #3504 is closed by the merged PR, and `npm run lint`, `npm run lint:dead` and `node docs/check-links.mjs` pass on main after the merge.
 
 ## Out of scope
 
