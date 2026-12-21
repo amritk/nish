@@ -52,6 +52,7 @@ import { CheckContext, LOOP_BLOCK, LOOP_ITERATION, LOOP_SWITCH, SwitchFrame } fr
 import { ASYNC_RETURN_MESSAGE, refuseTypeForm, resolveType } from "./annotations"
 import { declaredOrigin, elementOrigin, isCollectionStruct, isMapOwner } from "./generics"
 import { structOf, walkReaderOf } from "./members"
+import { plainSignature, staticNamedFirst } from "./structs"
 import { isChannelClass, isIteratorMethod } from "../features/parallel/parallel"
 import { FunctionSig, SWITCH_COVERED, SWITCH_OPEN, StructInfo } from "./program"
 import { recordGuardFusion } from "../features/collections/fusion"
@@ -1159,7 +1160,7 @@ const refuseBindingForm = (ctx: CheckContext, node: Node): void => {
  * in a class that is not a template it is left to be the one diagnostic.
  */
 const refuseAtChild = (ctx: CheckContext, node: Node, i: i32, owner: Node | null): void => {
-  if (owner !== null && owner.kind === NodeKind.Class) {
+  if (owner !== null && (owner.kind === NodeKind.Class || owner.kind === NodeKind.Interface)) {
     refuseMemberAtChild(ctx, node, i, owner)
     return
   }
@@ -1208,12 +1209,19 @@ const refuseMemberAtChild = (ctx: CheckContext, node: Node, i: i32, owner: Node)
     return
   }
   const cls = owner.children[0].text
+  const kind = owner.kind === NodeKind.Class ? "class" : "interface"
   if (node.kind === NodeKind.Method && i === 2 && node.children[2].kind === NodeKind.Empty) {
     ctx.error(
       node.children[0],
-      `Method \`${node.children[0].text}\` of class \`${cls}\` needs an explicit return type annotation`
+      `Method \`${node.children[0].text}\` of ${kind} \`${cls}\` needs an explicit return type annotation`
     )
-  } else if (node.kind === NodeKind.Method && i === 3 && node.children[3].kind === NodeKind.Empty) {
+    return
+  }
+  if (owner.kind === NodeKind.Interface) {
+    // A signature has no body, and an interface has no constructor.
+    return
+  }
+  if (node.kind === NodeKind.Method && i === 3 && node.children[3].kind === NodeKind.Empty) {
     bodyMissing(ctx, node, `Method \`${node.children[0].text}\` of class \`${cls}\` must have a body`)
   } else if (node.kind === NodeKind.Constructor && i === 1 && node.children.length > 2) {
     ctx.error(node.children[2], "Constructors cannot declare a return type")
@@ -1329,10 +1337,31 @@ const isMemberList = (node: Node, i: i32): boolean =>
   (node.kind === NodeKind.Class && i === 3) || (node.kind === NodeKind.Interface && i === 1)
 
 /**
+ * NL2904: an interface method that is not a plain signature. One named
+ * `constructor` is named as such. A `static` or
+ * `readonly` one is named by its modifier, the first written when both are,
+ * as `rejectMemberModifiers` orders a class member's.
+ */
+const interfaceMethodMessage = (owner: string, member: Node): string => {
+  const method = member.children[0].text
+  let what = `\`${method}\` that way:`
+  let shape = method
+  if (method === "constructor") {
+    what = "`constructor`: no class method has that name, so no class could implement it;"
+    shape = "m"
+  } else if (staticNamedFirst(member)) {
+    what = `\`${method}\` as \`static\`:`
+  } else if ((member.flags & FLAG_READONLY) !== 0) {
+    what = `\`${method}\` as \`readonly\`:`
+  }
+  return `Interface \`${owner}\` cannot declare ${what} an interface method is a plain signature, \`${shape}(params): R;\`, with no accessor, \`static\`, \`readonly\`, \`?\` or type parameters`
+}
+
+/**
  * A class's or an interface's members, each refused by the rule that names
- * its owner — a getter or setter (NL2209), a method in an interface (NL2048),
- * a method's missing return type (NL2096, `refuseAtChild`) — where it is
- * written.
+ * its owner — a getter or setter (NL2209), an interface method that is not a
+ * plain signature (NL2904), a method's missing return type (NL2096,
+ * `refuseAtChild`) — where it is written.
  */
 const refuseMembers = (ctx: CheckContext, owner: Node, members: Node): void => {
   const name = owner.children[0].text
@@ -1364,8 +1393,12 @@ const refuseMembers = (ctx: CheckContext, owner: Node, members: Node): void => {
     } else if (member.kind === NodeKind.Method && member.children[0].kind === NodeKind.Empty) {
       const signature = (member.flags & FLAG_CONSTRUCT) !== 0 ? "ConstructSignature" : "CallSignature"
       ctx.error(member, `Unsupported interface member in \`${name}\`: ${signature}`)
-    } else if (member.kind === NodeKind.Method && owner.kind === NodeKind.Interface) {
-      ctx.error(member, `Interface \`${name}\` cannot declare methods (interfaces describe layout only)`)
+    } else if (
+      member.kind === NodeKind.Method &&
+      owner.kind === NodeKind.Interface &&
+      !plainSignature(member)
+    ) {
+      ctx.error(member, interfaceMethodMessage(name, member))
     } else if (member.kind === NodeKind.Method && (member.flags & FLAG_ACCESSOR) !== 0) {
       ctx.error(member, `Getters and setters are not supported in class \`${name}\` (use a method)`)
     } else if (
