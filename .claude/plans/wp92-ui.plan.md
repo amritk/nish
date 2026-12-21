@@ -8,7 +8,7 @@ stages:
   - id: s1-design
     title: WP92 S1 — the signals design note
     goal: docs/wp92-signals.md settles the graph, the Rt, Signal, Store and bridge API, memory, the dirty-marking rules and the four scenarios, each with a compiled sketch or a measurement
-    verification: Every sketch the note quotes compiles (or refuses with the code it names) under build/seed/bin/nish run, the string-growth figure is re-measured, and node docs/check-links.mjs passes
+    verification: 'node docs/check-links.mjs && npm run lint && for f in docs/wp92-signals/*.ts; do build/seed/bin/nish run "$f" || exit 1; done'
     issue: 2418
     todos:
       - id: s1-note
@@ -20,7 +20,7 @@ stages:
   - id: s2-signals
     title: WP92 S2 — std/signals, the reactive runtime
     goal: std/signals.ts ships Rt, Signal, Store with computeds, effects and handlers, batch, effect scopes and dispose, ported from alien-signals with its notice, and the ported tests pass natively
-    verification: The tests/cases signals programs pass with goldens and llvm-as, the ported alien-signals suite passes under std/testing, the string-growth check stays inside its bound, node tests/run.js third-party-licence passes, and node scripts/gen-reference.mjs --check passes
+    verification: 'npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs && node tests/run.js signals && node tests/run.js third-party-licence && node tests/run.js instruction-coverage && node tests/run.js performance && WASI_SYSROOT=/usr node tests/run.js wasi && node scripts/gen-reference.mjs --check'
     issue: 2419
     todos:
       - id: s2-graph
@@ -41,7 +41,7 @@ stages:
   - id: s3-bindings
     title: WP92 S3 — headless UI bindings and dirty marking
     goal: A retained UiNode's chained setters set a plain value, its bind setters take a signal or computed read handle, bindings mark the node layout- or paint-dirty when the value changes, and the four scenarios run headless
-    verification: node tests/run.js ui_ passes, each scenario program asserts which nodes are dirty after each write, an unchanged write marks nothing, and requestRedraw fires once per flush
+    verification: 'npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs && node tests/run.js ui_ && node tests/run.js third-party-licence && node tests/run.js instruction-coverage && node tests/run.js performance && WASI_SYSROOT=/usr node tests/run.js wasi && node scripts/gen-reference.mjs --check'
     issue: 2420
     todos:
       - id: s3-uinode
@@ -59,7 +59,7 @@ stages:
   - id: s4-gfx-loop
     title: WP92 S4 — std/ui on the std/gfx idle loop
     goal: A std/ui app runs on runApp's wait-for-events mode, sleeping while nothing is dirty and drawing only dirty nodes, natively and in the browser
-    verification: An example UI app idles at the CPU figure WP89 S9 pins, a click redraws within one frame, and the HUD example keeps the game loop's rate
+    verification: 'npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs && node tests/run.js ui_ && node tests/run.js gfx && node scripts/security-scope.mjs && node tests/run.js third-party-licence && node tests/run.js instruction-coverage && node tests/run.js performance && WASI_SYSROOT=/usr node tests/run.js wasi && node scripts/gen-reference.mjs --check'
     issue: 2421
     todos:
       - id: s4-runner
@@ -86,7 +86,7 @@ stages:
   - id: s6-layout
     title: WP92 S6 — flexbox layout
     goal: std/ui/layout.ts lays out the UiNode tree by the CSS flexbox algorithm over flat per-node arrays, re-laying out only the dirty subtrees the S3 flush hands it, and replaces the S3 layout stub
-    verification: The ported Taffy fixtures pass in tests/cases/ui_layout_*.ts, a dirty-subtree relayout touches only the nodes the scenario names, and bench/ui-layout records a 10k-node full and incremental layout in docs/BENCHMARKS.md
+    verification: 'npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs && node tests/run.js ui_layout && node tests/run.js third-party-licence && node tests/run.js instruction-coverage && node tests/run.js performance && WASI_SYSROOT=/usr node tests/run.js wasi && node scripts/gen-reference.mjs --check && node bench/ui-layout/run.mjs'
     issue: 2428
     todos:
       - id: s6-engine
@@ -107,7 +107,7 @@ stages:
   - id: s7-paint-cpu
     title: WP92 S7 — the display list and the CPU reference painter
     goal: Paint turns dirty nodes into a backend-neutral display list, and a CPU painter renders it into a nish/raster framebuffer with the same signed-distance maths the GPU shader will use, redrawing only the damaged rects
-    verification: Pixel goldens for every display-list op match in node tests/run.js ui_paint, a paint-only write repaints only its damage rect, and the S3 paint stub is gone
+    verification: 'npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs && node tests/run.js ui_ && node tests/run.js ui_paint && node tests/run.js third-party-licence && node tests/run.js instruction-coverage && node tests/run.js performance && WASI_SYSROOT=/usr node tests/run.js wasi && node scripts/gen-reference.mjs --check'
     issue: 2429
     todos:
       - id: s7-display-list
@@ -128,7 +128,7 @@ stages:
   - id: s8-text
     title: WP92 S8 — TrueType fonts, the glyph atlas and text layout
     goal: A pure-Nish TrueType parser and coverage rasterizer fill a per-size glyph atlas, and std/ui/text.ts lays out Latin text with kerning, line breaking and ellipsis as a layout measure function
-    verification: The font parser is proven panic-free and its fuzz target runs in fuzz-smoke, glyph bitmaps match pixel goldens for the fixture font, text measurement goldens pass, and text nodes lay out through the S6 measure hook
+    verification: 'npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs && node tests/run.js font_ && node tests/run.js ui_ && bash scripts/fuzz.sh --build ttf && bash scripts/fuzz.sh --smoke && node scripts/security-scope.mjs && node tests/run.js third-party-licence && node tests/run.js instruction-coverage && node tests/run.js performance && WASI_SYSROOT=/usr node tests/run.js wasi && node scripts/gen-reference.mjs --check'
     issue: 2430
     todos:
       - id: s8-ttf
@@ -155,7 +155,7 @@ stages:
   - id: s9-input-controls
     title: WP92 S9 — input routing, focus and the basic controls
     goal: Pointer and keyboard events from std/gfx reach the right node through hit testing, focus moves by Tab and pointer, and text, button, checkbox, toggle, slider and image controls ship as UiNode builders with their state in signals
-    verification: Headless scenario programs drive synthetic events and assert handler calls, focus order and dirty sets, and examples/ui/controls.ts runs natively and in the browser
+    verification: 'npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs && node tests/run.js ui_ && node tests/run.js gfx && node tests/run.js third-party-licence && node tests/run.js instruction-coverage && node tests/run.js performance && WASI_SYSROOT=/usr node tests/run.js wasi && node scripts/gen-reference.mjs --check'
     issue: 2431
     todos:
       - id: s9-hit
@@ -176,7 +176,7 @@ stages:
   - id: s10-png
     title: WP92 S10 — std/png, decoding images for the image control
     goal: std/png.ts decodes PNG files to RGBA8 on std/compress/zlib, so the image control takes a file as well as raw pixels
-    verification: The generated test images decode to their reference pixels, the decoder is proven panic-free, its fuzz target runs in fuzz-smoke, and the image control loads a PNG in examples/ui/controls.ts
+    verification: 'npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs && node tests/run.js png_ && node tests/run.js ui_ && bash scripts/fuzz.sh --build png && bash scripts/fuzz.sh --smoke && node scripts/security-scope.mjs && node tests/run.js third-party-licence && node tests/run.js instruction-coverage && node tests/run.js performance && WASI_SYSROOT=/usr node tests/run.js wasi && node scripts/gen-reference.mjs --check'
     issue: 2432
     todos:
       - id: s10-decoder
@@ -190,8 +190,8 @@ stages:
         status: pending
   - id: s11-theme
     title: WP92 S11 — Theme, DTCG design tokens and the token importer
-    goal: Every control reads its styles from a Theme signal, themeFromTokens builds a Theme from a W3C DTCG token file at run time, and a standalone importer program (not a compiler subcommand, unless the S11 decision says otherwise) generates a typed Theme preset module from the same file
-    verification: The DTCG conformance programs pass (aliases, type inheritance, cycles, every token type std/ui reads), a hot swap marks layout only for font tokens and paint only for colours, and the generated preset compiles and equals the run-time Theme
+    goal: Every control reads its styles from a Theme signal, themeFromTokens builds a Theme from a W3C DTCG token file at run time, and a std program, std/ui/import-tokens.ts, run as nish run nish/ui/import-tokens, generates a typed Theme preset module from the same file
+    verification: 'npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs && node tests/run.js ui_ && node examples/break-web/build.mjs --check && node tests/run.js third-party-licence && node tests/run.js instruction-coverage && node tests/run.js performance && WASI_SYSROOT=/usr node tests/run.js wasi && node scripts/gen-reference.mjs --check'
     issue: 2433
     todos:
       - id: s11-theme-presets
@@ -212,7 +212,7 @@ stages:
   - id: s12-scroll
     title: WP92 S12 — scroll containers and virtualList
     goal: A scroll container clips and offsets its child by a scroll signal driven by wheel, drag and keys, and virtualList lays out and paints only the rows in view by recycling row nodes through setCtx
-    verification: A 1,000,000-row list keeps a fixed node count, a scroll step re-lays out only recycled rows, scenario programs assert the visible range, and bench/ui-scroll records the per-frame CPU cost in docs/BENCHMARKS.md
+    verification: 'npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs && node tests/run.js ui_ && node tests/run.js third-party-licence && node tests/run.js instruction-coverage && node tests/run.js performance && WASI_SYSROOT=/usr node tests/run.js wasi && node scripts/gen-reference.mjs --check && node bench/ui-scroll/run.mjs'
     issue: 2434
     todos:
       - id: s12-container
@@ -230,7 +230,7 @@ stages:
   - id: s13-text-input
     title: WP92 S13 — textInput, the clipboard and IME
     goal: A single- and multi-line textInput edits its text in place in S1's text slot with cursor, selection, word moves, a byte-bounded undo and a password mask, and takes text from the OS clipboard and from IME composition on both backends
-    verification: Scenario programs drive keystrokes, composition and paste and assert the value, cursor and dirty sets, a million-keystroke program keeps its memory flat, the shim's new reads are bounded and recorded in docs/security/gfx.md with a before-and-after check, and node tests/run.js c-symbols and budget pass
+    verification: 'npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs && node tests/run.js ui_ && node tests/run.js c-symbols && node tests/run.js budget && node tests/run.js gfx-demos && node scripts/security-scope.mjs && node tests/run.js third-party-licence && node tests/run.js instruction-coverage && node tests/run.js performance && WASI_SYSROOT=/usr node tests/run.js wasi && node scripts/gen-reference.mjs --check'
     issue: 2435
     todos:
       - id: s13-widget
@@ -251,7 +251,7 @@ stages:
   - id: s14-gpu
     title: WP92 S14 — the GPU renderer and the 240 Hz budget
     goal: The display list renders on std/gpu as instanced quads through one SDF uber-shader and the glyph atlas in a few draw calls, matches the CPU painter within a stated tolerance, and a reference scene's layout plus encode fits the 240 Hz CPU budget
-    verification: The offscreen comparison against the S7 goldens passes within its tolerance natively and in the browser, the draw-call count per frame is pinned, and bench/ui-frame records the reference scene's CPU time per frame in docs/BENCHMARKS.md against the 0.5 ms target
+    verification: 'npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs && node tests/run.js ui_ && node tests/run.js gfx && node tests/run.js third-party-licence && node tests/run.js instruction-coverage && node tests/run.js performance && WASI_SYSROOT=/usr node tests/run.js wasi && node scripts/gen-reference.mjs --check && node bench/ui-frame/run.mjs'
     issue: 2436
     todos:
       - id: s14-renderer
@@ -272,7 +272,7 @@ stages:
   - id: s15-hud
     title: WP92 S15 — the game HUD pack
     goal: std/ui/hud.ts ships bars, a radial cooldown, a minimap frame, floating damage numbers, toasts, a crosshair and safe-area anchors that draw over a game's frame in continuous mode
-    verification: Each HUD widget has pixel goldens, an unchanged HUD value costs no relayout, and examples/ui/hud.ts runs over a SpriteBatch scene natively and in the browser
+    verification: 'npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs && node tests/run.js ui_ && node tests/run.js gfx && node tests/run.js third-party-licence && node tests/run.js instruction-coverage && node tests/run.js performance && WASI_SYSROOT=/usr node tests/run.js wasi && node scripts/gen-reference.mjs --check'
     issue: 2437
     todos:
       - id: s15-widgets
@@ -287,7 +287,7 @@ stages:
   - id: s16-a11y
     title: WP92 S16 — the accessibility tree
     goal: Every control publishes a role, a name, a value, its states and its actions to an accessibility tree that follows the signals graph, and the platform's assistive technology can read and act on it
-    verification: A headless check in CI asserts the tree for examples/ui/controls.ts and its updates after each write, and the PR records a manual screen-reader pass on each supported platform
+    verification: 'npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs && node tests/run.js ui_ && node tests/run.js c-symbols && node tests/run.js budget && node tests/run.js gfx-demos && node scripts/security-scope.mjs && node tests/run.js third-party-licence && node tests/run.js instruction-coverage && node tests/run.js performance && WASI_SYSROOT=/usr node tests/run.js wasi && node scripts/gen-reference.mjs --check'
     issue: 2438
     todos:
       - id: s16-tree
@@ -326,7 +326,7 @@ std/ui is planned on WP89's std/gfx (#2235). WP89's frame model ([docs/wp89-gfx.
   - a pure-Nish TrueType parser with a coverage atlas and simple Latin text layout;
   - input routing, focus and the basic controls (text, button, checkbox, toggle, slider, image);
   - PNG decoding for the image control;
-  - DTCG design tokens, at run time through `themeFromTokens` and as code through `nish ui import-tokens`;
+  - DTCG design tokens, at run time through `themeFromTokens` and as code through `nish run nish/ui/import-tokens`;
   - scroll and virtualList;
   - textInput with the clipboard and IME;
   - the game HUD pack;
@@ -340,7 +340,7 @@ std/ui is planned on WP89's std/gfx (#2235). WP89's frame model ([docs/wp89-gfx.
 
 ### The model: signals over typed per-node contexts
 
-A derivation, effect or handler is a **function over a typed context**, `(t: Todo) => string`, passed to the `Store` method that creates its node. Whether a capturing closure may stand in for the context is the S1 decision; the plan is written in its default, the context form only. A **direct binding** (`ui.checkbox().checked(t.done)`) needs no function at all. Three pieces carry it:
+A derivation, effect or handler is a **function over a typed context**, `(t: Todo) => string`, passed to the `Store` method that creates its node. A capturing closure is not a second documented spelling (decided on #2418); the plan is written in its default, the context form only. A **direct binding** (`ui.checkbox().checked(t.done)`) needs no function at all. Three pieces carry it:
 
 | Piece | What it is | Why |
 | --- | --- | --- |
@@ -415,7 +415,7 @@ None of the three needs a closure once a derivation is a function over a context
 | `.flexCol().p(16)` builder | camelCase setters with Tailwind's vocabulary (`.flexCol()`, `.padding(16)`, `.itemsCenter()`), one per property value, with a bind setter where a property can follow a signal (S3, S6) | method names are vocabulary, not code, so nothing is copied |
 | MSDF text | a coverage atlas per pixel size (S8) | no MSDF generator to port under an allowed licence, and per-size coverage is exact at 1x and 2x |
 | SDF uber-shader, 1 to 3 draw calls | S14, with S7's CPU painter computing the same maths as its reference | pixel goldens run in CI without a GPU |
-| `nish ui import-tokens` | S11's standalone importer program, importing `std/ui/tokens.ts` (the S11 decision) | one resolver, so the generated preset and `themeFromTokens` cannot disagree, and the compiler binary does not grow |
+| `nish run nish/ui/import-tokens` | S11's importer, `std/ui/import-tokens.ts`, importing `std/ui/tokens.ts` (the S11 decision) | one resolver, so the generated preset and `themeFromTokens` cannot disagree, and the compiler binary does not grow |
 | 240 Hz and above | WP89 S9's present modes, and `bench/ui-frame` against 0.5 ms | the frame rate is the display's, and the CPU cost is what std/ui controls |
 
 Flexbox is written from the W3C specification, and Taffy's MIT fixtures, ported with their notice, are its goldens. Fonts and PNGs are untrusted bytes, so both parsers are `--deny-panics` clean and fuzzed.
@@ -458,7 +458,11 @@ So a stored reference costs about 1.8 to 1.9 times a direct call. A bridge adds 
 
 ## WP92 S1 — the signals design note
 
-Write `docs/wp92-signals.md`, the spec S2 to S5 build from. It answers these, each with a compiled sketch or a figure:
+**Owns:** `docs/wp92-signals.md`, `docs/wp92-signals/**` (new)
+
+**Done when:** Every sketch in docs/wp92-signals/ compiles and runs under build/seed/bin/nish run, each refused spelling is quoted in the note with the code the compiler gave, the string-growth figure is re-measured, and node docs/check-links.mjs passes.
+
+Write `docs/wp92-signals.md`, the spec S2 to S5 build from. It answers these, each with a compiled sketch or a figure. `docs/wp92-signals/` holds only sketches that compile and run, because the stage's verification loops over it; a spelling the note shows being refused is quoted in the note, with its diagnostic code.
 
 - **Algorithm.** It ports alien-signals 3.2.1's `createReactiveSystem`: `link`, `unlink`, `propagate`, `checkDirty`, `shallowPropagate` and the batch. The flags are None 0, Mutable 1, Watching 2, RecursedCheck 4, Recursed 8, Dirty 16, Pending 32, HasChildEffect 64. Links are nodes in flat `i32` arrays (dep, sub, prevDep, nextDep, prevSub, nextSub) with a free list, in place of JS objects.
 - **API:**
@@ -468,6 +472,11 @@ Write `docs/wp92-signals.md`, the spec S2 to S5 build from. It answers these, ea
   - the bridge and root slot an app writes per store;
   - `batch`;
   - effect scopes and `dispose`.
+- **Misuse** (the owner's panic policy on #2417: std keeps no `misuse`). The note gives the signature that answers each case, and S2 builds it:
+  - `signal`, `computed` and `effect` each return their own handle type, and every call takes one, so a wrong kind or a made-up id cannot be written.
+  - A handle from another runtime, or one whose node was freed, answers a `Result`, or `false` or an error code where the call already returns one. A freed slot that has been reused must not answer for the old handle, so the note says how a stale handle is told apart, and what that costs on a read.
+  - Disposing a node twice is defined and answers `false`.
+  - The explicit-runtime root owns its graph and closes with `using`.
 - **Memory:**
   - A disposed node's slots and links return to free lists.
   - An effect scope owns the nodes created inside it, so disposing a virtualList row frees them.
@@ -483,30 +492,27 @@ Write `docs/wp92-signals.md`, the spec S2 to S5 build from. It answers these, ea
     5. one `requestRedraw()`.
 - **Scenarios:**
   - **virtualList.** Rows are recycled. The list owns `scroll: Signal<f64>`. `setCtx(i, item)` re-points a row's context and marks it dirty.
-  - **textInput.** The widget owns cursor, selection and scroll signals, and its value is a `Signal<string>` the app binds both ways.
+  - **textInput.** The widget owns cursor, selection and scroll signals, and its value is an in-place `Text` slot, which this note specifies, that the app binds both ways (S13).
   - **Theme.fromTokens hot-swap.** The theme is a `Signal<Theme>` every style binding reads. A swap is one `set` inside a batch: font tokens mark layout, colours mark paint.
   - **Game HUD.** The game's `step` writes `hp.set(x)`. Cut-off makes an unchanged value free, and the HUD re-lays out only the changed text.
 - **Records.** It records the sketch table and the dispatch bench from the Approach. They are re-run on the then-current seed, with the bench's command line and noise band.
 - **Rejected models.** It carries the rejected-models table, and what closures change.
 - **One spelling.** It records the derivation-form decision below, and the S3 setter-name decision, as rules the S2 and S3 code follows.
 
-### Decision: one spelling for a derivation (#2418)
+### Decided: one spelling for a derivation (#2418)
 
-WP93 shipped both forms, and a `Store` method typed `f: Derive<C, T>` accepts either, so std/ui must say which one its API, examples and guide use. Both allocate nothing per derivation.
-
-| Option | What it means | Cost |
-| --- | --- | --- |
-| **A. The context form only** | `computedStr(t, rowLabel)`: a top-level function over a typed context. The guide, examples and tests use only it, and std/ui's own code passes only top-level functions. A capturing arrow still type-checks, so a lint or a checker rule would be needed to refuse it in user code. | 1.778 ns per derivation (WP93 S5); a `let` cannot be captured by accident |
-| **B. The closure form only** | `computed(rt, () => t.done.get())` with no `Store` context; the `Store` table goes. | 1.809 ns per derivation; up to four 8-byte captures inline, a fifth is refused; a `let` capture is NL2889 |
-| **C. Both** | Two documented spellings for one node. | Two ways to read every example; rejected by the one-spelling rule |
-
-**Recommendation: A.** It is the measured faster form, it keeps the typed per-node context that the virtualList recycling (`setCtx`) needs, and it has one spelling. **Default if skipped: A**, with the guide and every std/ui example in the context form and no `Store` method that takes a context-free function.
+The owner chose the context form only on 2026-12-21. `computedStr(t, rowLabel)` passes a top-level function over a typed context, which is the measured faster form (1.778 ns a derivation against 1.809 ns, WP93 S5) and keeps the typed per-node context virtualList's `setCtx` needs. A capturing arrow still type-checks where a `Derive<C, T>` is wanted; the guide, the examples and std/ui do not use one, and no `Store` method takes a context-free function.
 
 ## WP92 S2 — std/signals, the reactive runtime
+
+**Owns:** `std/signals.ts` (new), `std/LICENSE-alien-signals` (new), `tests/cases/signals_*`, `docs/guide/using-nish/signals.md` (new), `bench/std-signals.*` (new), `.github/workflows/release.yml`
+
+**Done when:** The tests/cases signals programs pass with goldens and llvm-as, the ported alien-signals suite passes under std/testing, the string-growth check stays inside its bound, every misuse case answers a Result or false without a panic, node tests/run.js third-party-licence passes, and node scripts/gen-reference.mjs --check passes.
 
 - **`std/signals.ts`.** The S1 API, ported from alien-signals' `src/system.ts` and `src/index.ts`. The upstream MIT notice ("Copyright (c) 2024-present Johnson Chu") goes at the head of the file.
   - Every index into the link arrays is guarded or proven by `src/analysis/bounds.ts`, so a `--deny-panics` caller can use the module.
   - **The cycle counter.** alien-signals 3.2.1 bumps a module-level `cycle` on every effect run and computed update (`++cycle` in `esm/index.mjs`) and compares it only for equality, to skip a dependency already linked in this run. In JS it is a float; an `i32` would overflow after 2^31 runs, about 36 minutes at a million updates a second, and an unproven `+` is a panic site. It is a `u32`, which wraps by its type, and the note says why a wrapped equality is safe (a collision needs 2^32 runs inside one tracking pass). Every other counter (link and node counts) is bounded by the arrays' lengths and proven by `bounds.ts`.
+  - **No `misuse`.** Each handle kind is its own type, a stale or foreign handle answers a `Result` or `false`, a second `dispose` answers `false`, and the explicit-runtime root closes with `using`, as S1's note specifies. A site that needs a constant-bound contract (WP96 S1, #2500) or a compile-time fault check (WP96 S2, #2501) waits for that stage and is named in the PR body.
   - **Direct form.** Each `Store` method takes its context and its `Derive<C, T>` function as arguments (WP93 S1, shipped). There are no staging fields, so S5's breaking change never happens.
 - **Licensing** ([.claude/licensing.md](../licensing.md): a port is a copy).
   - Add `std/LICENSE-alien-signals` beside the module, as `std/LICENSE-fdlibm` is.
@@ -515,6 +521,8 @@ WP93 shipped both forms, and a `Store` method typed `f: Derive<C, T>` accepts ei
   - Check with `node tests/run.js third-party-licence`, which reads those gates.
   - Each ported test file carries the upstream notice. The PR body names the upstream (alien-signals 3.2.1) and says, function by function, whether the port keeps its structure.
 - **Tests.** Port alien-signals' test files to `tests/cases/signals_*.ts`, each with `.out` and a golden `.ll`, asserting through `nish/testing`. Add:
+  - one program per misuse case S1 settles: a second `dispose` answers `false`, and a handle from another runtime, a freed handle and a freed handle whose slot was reused are each refused without a panic;
+  - a negative case that passes one kind of handle where another is wanted, and is refused at compile time;
   - one program that pins cut-off;
   - one that pins the effect order in a batch;
   - one that pins dispose freeing a scope's nodes;
@@ -523,14 +531,18 @@ WP93 shipped both forms, and a `Store` method typed `f: Derive<C, T>` accepts ei
   Register them with `node tests/differential/goldens.js --update`.
 - **Docs.**
   - Add `signals` to `stdModuleNames` in `src/checker/std-modules.ts` (a string-only `src/` edit: no new construct, so no freeze issue; run `node tests/run.js wasi` and `node tests/run.js performance`). Add its rows in `std/README.md` and `docs/guide/using-nish/standard-library.md`.
-  - Add `docs/guide/using-nish/signals.md` with its route in `scalar.config.json`, showing the Todo example in the form the S1 decision picks.
+  - Add `docs/guide/using-nish/signals.md` with its route in `scalar.config.json`, showing the Todo example in the context form.
   - Add a public-declaration doc comment for each export, with `@param` and `@returns`.
   - Run `node scripts/gen-reference.mjs` and `node tests/self/goldens.js --update`.
   - Add `DECLARED` entries in `tests/nish-cmp.js` if a corpus program's IR moves.
 
 ## WP92 S3 — headless UI bindings and dirty marking
 
-- **`std/ui/node.ts`.** `UiNode` with chained setters. Nish has no unions or overloads (sketches a8 and a9), and a computed node id is an `i32` like `.gap(8)`'s value, so one setter cannot take a plain value, a `Signal<T>` and a computed node. Each property gets the names the decision below settles: in its default, a value setter (`.text("x")`, `.gap(8)`) and a bind setter (`.bindText(r)`, `.bindGap(r)`) taking a typed read handle that a `Signal` and a computed both expose. A binding records the node and the property kind (layout or paint) as an effect in the node's scope. `.onClick(h)` and `.child(n)` return the node.
+**Owns:** `std/ui/node.ts` (new), `std/ui/dirty.ts` (new), `tests/cases/ui_bind_*`, `tests/cases/ui_scenario_*`, `bench/std-ui-node.*` (new)
+
+**Done when:** node tests/run.js ui_ passes, each scenario program asserts which nodes are dirty after each write, an unchanged write marks nothing, and requestRedraw fires once per flush.
+
+- **`std/ui/node.ts`.** `UiNode` with chained setters. Nish has no unions or overloads (sketches a8 and a9), and a computed node id is an `i32` like `.gap(8)`'s value, so one setter cannot take a plain value, a `Signal<T>` and a computed node. Each property gets a value setter (`.text("x")`, `.gap(8)`) and a bind setter (`.bindText(r)`, `.bindGap(r)`) taking a typed read handle that a `Signal` and a computed both expose. A binding records the node and the property kind (layout or paint) as an effect in the node's scope. `.onClick(h)` and `.child(n)` return the node.
 - **`std/ui/dirty.ts`.** Two queues, `layoutDirty` and `paintDirty`, deduplicated by a flag per node, and the S1 flush order. The `requestRedraw` hook is a function-reference field the runner sets, and is a no-op headless.
 - **Scenarios.** Four programs in `tests/cases/ui_*.ts`: virtualList, textInput, theme hot-swap and HUD. Each writes signals and asserts the exact dirty sets after each flush. One write repeats an unchanged value and asserts an empty set.
 - **Docs.**
@@ -540,17 +552,15 @@ WP93 shipped both forms, and a `Store` method typed `f: Derive<C, T>` accepts ei
   - Register the scenario programs with `node tests/differential/goldens.js --update`.
 - No widget set, layout algorithm or painting lands here. Layout and paint are stubs that record what they were asked to do.
 
-### Decision: how a setter takes a value, a signal or a computed (#2420)
+### Decided: a value setter and a bind setter (#2420)
 
-| Option | What it means | Cost |
-| --- | --- | --- |
-| **A. A value setter and a bind setter** | `.gap(8)` and `.bindGap(r: Ref<i32>)`. `Ref<T>` is one read handle a `Signal<T>` holds (`sig.ref`) and a `computedI32` returns; both are created once with their node. | Two names per bindable property; type-safe; no allocation per call |
-| **B. Bind setters only** | Every property takes a `Ref<T>`; a constant is a constant signal. | One name per property, but every constant style allocates a graph node and a `Ref` |
-| **C. Bind by raw node id** | `.bindGap(id: i32)` with the node id. | No handle class, but an `f64` node can be bound to an `i32` property; the mismatch is found only at run time |
-
-**Recommendation: A**, the only option that is type-safe and allocates nothing for a constant. **Default if skipped: A.**
+The owner chose both on 2026-12-21: `.gap(8)` sets a value and `.bindGap(r: Ref<i32>)` binds one. `Ref<T>` is the read handle a `Signal<T>` holds (`sig.ref`) and a computed returns, made once with its node. A mismatched type is a compile error, and a constant style allocates no graph node.
 
 ## WP92 S4 — std/ui on the std/gfx idle loop
+
+**Owns:** `std/ui/app.ts` (new), `examples/ui/todos.ts` (new), `examples/ui/hud.ts` (new), `tests/gfx/checks/ui.js` (new), `tests/cases/ui_app_*`, `docs/security/gfx.md`, `bench/std-ui-app.*` (new)
+
+**Done when:** An example UI app idles at the CPU figure WP89 S9 pins, an input event whose handler sets a signal redraws within one frame, and the HUD example keeps the game loop's rate.
 
 **Builds on** WP89 S8 (#2243) and S9 (#2244), both closed: `requestRedraw()` and the wait-for-events mode are in `std/gfx/clock.ts`, and `bench/gfx-idle` pins the idle-CPU and redraw-latency bounds this stage is judged by.
 
@@ -558,7 +568,9 @@ WP93 shipped both forms, and a `Store` method typed `f: Derive<C, T>` accepts ei
   - Sets the runner's `requestRedraw` from the dirty flush.
   - Runs the S3 layout and paint stubs from `draw`.
   - Runs a game HUD on continuous mode, where the game loop already draws every frame.
-- **`examples/ui/todos.ts`** (idle mode) and **`examples/ui/hud.ts`** (continuous mode) run natively and in the browser, in CI's `examples` job.
+  - Draws the UI after the game's own pass in the same frame, through one hook S14 keeps when it swaps the painter, so S15 draws over a scene without editing this file.
+  - Hands each input event to the app's update. Routing an event to the node under the pointer is S9's.
+- **`examples/ui/todos.ts`** (idle mode) and **`examples/ui/hud.ts`** (continuous mode) run natively and in the browser from `tests/gfx/checks/ui.js`, which `tests/gfx.js` runs in the gfx job. Each carries the `// smoke: skip` line every gfx example has, because the `examples` job installs neither SDL3 nor wgpu-native.
 - **Docs and scope.**
   - Register `ui/app` in `stdModuleNames` (`src/checker/std-modules.ts`).
   - Add the runner section to `docs/guide/using-nish/ui.md`, and regenerate `docs/reference`.
@@ -569,6 +581,10 @@ WP93 shipped both forms, and a `Store` method typed `f: Derive<C, T>` accepts ei
 **Cancelled: folded into S2.** S5 existed to replace S2's staging fields once WP93 S1 (#2410) admitted `type Derive<C, T> = (ctx: C) => T`. WP93 S1 shipped in 0.73.0, before S2 started, and the direct form compiles (sketch a11). S2 ships `computedStr(c: C, f: Derive<C, string>)`, `handler(c: C, f: Derive<C, void>)` and the other kinds from its first release, so a second spelling (staging fields) never ships and no breaking change follows. The bridge stays, because a method still cannot be referenced (sketch q2).
 
 ## WP92 S6 — flexbox layout
+
+**Owns:** `std/ui/layout.ts` (new), `std/ui/node.ts`, `std/ui/dirty.ts`, `tests/cases/ui_layout_*`, `tests/cases/ui_bind_*`, `tests/cases/ui_scenario_*`, `tests/cases/LICENSE-taffy` (new), `bench/ui-layout/**` (new), `bench/std-ui-layout.*` (new)
+
+**Done when:** The ported Taffy fixtures pass in tests/cases/ui_layout_*.ts, a dirty-subtree relayout touches only the nodes the scenario names, and bench/ui-layout records a 10k-node full and incremental layout in docs/BENCHMARKS.md.
 
 **Blocked by** WP92 S3 (#2420), which adds `UiNode`, its setters and the layout stub this replaces.
 
@@ -600,10 +616,16 @@ WP93 shipped both forms, and a `Store` method typed `f: Derive<C, T>` accepts ei
 
 ## WP92 S7 — the display list and the CPU reference painter
 
+**Owns:** `std/ui/display-list.ts` (new), `std/ui/paint.ts` (new), `std/ui/paint-cpu.ts` (new), `std/ui/app.ts`, `std/ui/node.ts`, `std/ui/dirty.ts`, `tests/ui-pixels/**` (new), `tests/cases/ui_paint_*`, `tests/cases/ui_bind_*`, `tests/cases/ui_scenario_*`, `bench/std-ui-paint.*` (new)
+
+**Done when:** Pixel goldens for every display-list op match in node tests/run.js ui_paint, a paint-only write repaints only its damage rect, and the S3 paint stub is gone.
+
 **Blocked by** WP92 S6.
 
 - **`std/ui/display-list.ts`.** The ops, in flat arrays (an op code plus `f64` parameters and `u32` colours):
   - rect and rounded rect, with four radii;
+  - arc, a ring segment by start and sweep angle (S15's radial cooldown);
+  - opacity push and pop, over the ops between them (S15's fading text);
   - border;
   - linear gradient, with up to 4 stops;
   - box shadow;
@@ -628,6 +650,10 @@ WP93 shipped both forms, and a `Store` method typed `f: Derive<C, T>` accepts ei
 - **Docs.** Register the three modules, add the painting section to the ui guide page, and regenerate `docs/reference` and the goldens.
 
 ## WP92 S8 — TrueType fonts, the glyph atlas and text layout
+
+**Owns:** `std/font/**` (new), `std/ui/atlas.ts` (new), `std/ui/text.ts` (new), `std/ui/layout.ts`, `std/ui/node.ts`, `std/ui/display-list.ts`, `std/ui/paint.ts`, `std/ui/paint-cpu.ts`, `tests/fuzz/targets/ttf.ts` (new), `tests/fuzz/corpus/ttf/**` (new), `tests/fuzz/regressions/ttf/**` (new), `scripts/fuzz.sh`, `tests/fonts/**` (new), `tests/cases/font_*`, `tests/cases/ui_text_*`, `tests/ui-pixels/**`, `docs/guide/using-nish/ui-text.md` (new), `docs/security/font.md` (new), `bench/std-font.*` (new)
+
+**Done when:** The font parser is proven panic-free and its fuzz target runs in fuzz-smoke, glyph bitmaps match pixel goldens for the fixture font, text measurement goldens pass, and text nodes lay out through the S6 measure hook.
 
 **Blocked by** WP92 S6 (the measure hook) and S7 (the glyph-run op).
 
@@ -664,6 +690,10 @@ The owner chose no bundled font on 2026-11-28. `.claude/licensing.md` does not a
 
 ## WP92 S9 — input routing, focus and the basic controls
 
+**Owns:** `std/ui/events.ts` (new), `std/ui/focus.ts` (new), `std/ui/controls.ts` (new), `std/ui/node.ts`, `std/ui/app.ts`, `examples/ui/controls.ts` (new), `tests/gfx/checks/ui.js`, `tests/cases/ui_input_*`, `tests/ui-pixels/**`, `bench/std-ui-controls.*` (new)
+
+**Done when:** Headless scenario programs drive synthetic events and assert handler calls, focus order and dirty sets, and examples/ui/controls.ts runs natively and in the browser.
+
 **Builds on** WP92 S8 (the text control). WP89 S8 (#2243), which delivers real events, is closed. The headless scenario programs inject events.
 
 - **`std/ui/events.ts`.**
@@ -671,7 +701,7 @@ The owner chose no bundled font on 2026-11-28. `.claude/licensing.md` does not a
   - **Capture.** A pointer down captures the pointer until up.
   - **Handlers.** `.onClick`, `.onPointerDown`, `.onPointerUp`, `.onKey` and `.onWheel` take S2 handler nodes, as `.onClick` does in S3. A handler reads the current event from the app's one event record (`app.event`), which the dispatcher overwrites in place before each call, so it keeps the one-context signature `(c: C) => void` and no event allocates. A handler that keeps an event field copies it out; a test asserts that dispatching 10,000 events allocates nothing.
   - **State signals.** `hovered`, `pressed` and `focused` are `Signal<boolean>` on each interactive node, so a style binding reacts to them.
-  - **Scale.** Device scale comes from the window's pixel size over its logical size.
+  - **Scale.** `GfxInput`'s pointer, wheel and window sizes are already device pixels, so the hit test compares them with the laid-out rects through the app's one device-pixel ratio and never scales them twice. A scenario pins it at a ratio of 2.
 - **`std/ui/focus.ts`.**
   - One focus signal per app.
   - Tab and Shift-Tab move in tree order, overridden by `.tabIndex(n)`.
@@ -698,6 +728,10 @@ The owner chose no bundled font on 2026-11-28. `.claude/licensing.md` does not a
 
 ## WP92 S10 — std/png, decoding images for the image control
 
+**Owns:** `std/png.ts` (new), `std/ui/controls.ts`, `std/ui/paint-cpu.ts`, `examples/ui/controls.ts`, `tests/cases/png_*`, `tests/cases/ui_input_*`, `tests/fuzz/targets/png.ts` (new), `tests/fuzz/corpus/png/**` (new), `tests/fuzz/regressions/png/**` (new), `scripts/fuzz.sh`, `tests/ui-pixels/**`, `docs/security/png.md` (new), `bench/std-png.*` (new)
+
+**Done when:** The generated test images decode to their reference pixels, the decoder is proven panic-free, its fuzz target runs in fuzz-smoke, and the image control loads a PNG in examples/ui/controls.ts.
+
 **Blocked by** WP92 S9, whose image control and example it extends.
 
 `std/compress` already has inflate and the zlib wrapper (`std/compress/zlib.ts`, RFC 1950), so a decoder is mostly chunk parsing and filters.
@@ -716,6 +750,10 @@ The owner chose no bundled font on 2026-11-28. `.claude/licensing.md` does not a
 - **Docs.** Register `png`, add its rows in `std/README.md` and `standard-library.md`, add `image(png)` to the controls section, and regenerate `docs/reference` and the goldens.
 
 ## WP92 S11 — Theme, DTCG design tokens and the token importer
+
+**Owns:** `std/ui/theme.ts` (new), `std/ui/tokens.ts` (new), `std/ui/import-tokens.ts` (new), `std/ui/controls.ts`, `std/ui/focus.ts`, `src/compile.ts`, `src/driver/**`, `examples/ui/controls.ts`, `tests/cases/ui_tokens_*`, `tests/cases/ui_input_*`, `tests/ui-pixels/**`, `docs/guide/using-nish/ui-theming.md` (new), `docs/guide/using-nish/cli.md`, `bench/std-ui-tokens.*` (new), `std/ui/app.ts`, `std/ui/node.ts`, `std/ui/text.ts`, `std/ui/paint.ts`
+
+**Done when:** The DTCG conformance programs pass (aliases, type inheritance, cycles, every token type std/ui reads), a hot swap marks layout only for font tokens and paint only for colours, and the generated preset compiles and equals the run-time Theme.
 
 **Blocked by** WP92 S9, whose controls read the Theme.
 
@@ -737,26 +775,25 @@ The owner chose no bundled font on 2026-11-28. `.claude/licensing.md` does not a
   - **Token types:** `color` (the object form, and the hex strings Tokens Studio exports), `dimension`, `fontFamily`, `fontWeight`, `duration`, `number`, `shadow` and `typography`.
   - **Mapping.** A documented path map (`color.surface`, `space.2`, `radius.md`, …) fills the Theme. Other tokens stay readable through `themeToken(theme, path)`.
   - **Errors.** A `TokenError` names the token path and what is wrong with it.
-- **The importer, `nish run <importer>.ts <tokens.json> [-o theme.ts] [--name Brand]`** (the decision below).
+- **The importer, `nish run nish/ui/import-tokens <tokens.json> [-o theme.ts] [--name Brand]`** (decided below), is `std/ui/import-tokens.ts`. `nish run` learns to take a `nish/<module>` name in `src/compile.ts`: an unknown name, and a std module with no `main`, each refuse with a message a test pins, and a path that exists on disk is still a path.
   - A standalone Nish program shipped in the package beside std/ui, importing `std/ui/tokens.ts`, so the importer and the run time share one resolver. The compiler binary does not grow, and `tokens.ts` stays out of the rolling freeze.
   - It writes a module exporting `brandTheme(): Theme` built from literals, so a shipped app parses no JSON.
 
-### Decision: where the token importer lives (#2433)
+### Decided: a std program, run by name (#2433)
 
-| Option | What it means | Cost |
-| --- | --- | --- |
-| **A. A standalone Nish program** | Run with `nish run`; shipped in the package. | No compiler growth; no `src/` change; one more path to ship through `scripts/std-module-paths.mjs` and the release gates |
-| **B. A `nish ui import-tokens` subcommand in `src/compile.ts`** | Imports `std/ui/tokens.ts` as `src/driver/cli-style.ts` imports `std/cli.ts`. | Every `nish` binary carries a JSON-token parser most users never run; `tokens.ts` falls under the rolling freeze; `--help` and `examples/break-web/help.ts` move |
-
-**Recommendation: A**, because it keeps the compiler smaller and the module free to change. **Default if skipped: A.**
+The owner chose on 2026-12-21 to ship the importer as `std/ui/import-tokens.ts`, beside `std/ui/tokens.ts`, and to teach `nish run` to accept a std module name. Users run `nish run nish/ui/import-tokens tokens.json -o theme.ts --name Brand`. The compiler does not import or carry the token parser, and `tokens.ts` stays outside the rolling freeze.
 - **Tests.**
   - `tests/cases/ui_tokens_*.ts` cover each token type, aliases, a cycle, a bad type, and the hot-swap dirty sets.
   - A `tests/run.js` check runs the importer on a fixture and compiles the output. It asserts the output equals `themeFromTokens` on the same file, field by field.
 - **Docs and generated files.**
   - Add `docs/guide/using-nish/ui-theming.md` with its route: the Figma, Tokens Studio or Variables export to the importer workflow, with its command line.
-  - Regenerate `docs/reference` and the goldens. (Under option B, also add the subcommand to `docs/guide/using-nish/cli.md`, regenerate `examples/break-web/help.ts` and `docs/site/break/`, and run `node tests/run.js wasi` and `node tests/run.js performance`.)
+  - Regenerate `docs/reference` and the goldens. Document `nish run nish/<module>` in `nish --help` and `docs/guide/using-nish/cli.md`, regenerate `examples/break-web/help.ts` and `docs/site/break/`, and run `node tests/run.js wasi` and `node tests/run.js performance`.
 
 ## WP92 S12 — scroll containers and virtualList
+
+**Owns:** `std/ui/scroll.ts` (new), `std/ui/virtual-list.ts` (new), `std/ui/node.ts`, `std/ui/layout.ts`, `std/ui/paint.ts`, `std/ui/app.ts`, `std/ui/events.ts`, `tests/cases/ui_scroll_*`, `tests/ui-pixels/**`, `bench/ui-scroll/**` (new), `bench/std-ui-scroll.*` (new)
+
+**Done when:** A 1,000,000-row list keeps a fixed node count, a scroll step re-lays out only recycled rows, scenario programs assert the visible range, and bench/ui-scroll records the per-frame CPU cost in docs/BENCHMARKS.md.
 
 **Blocked by** WP92 S11, so the scrollbar reads the Theme from the start.
 
@@ -778,6 +815,10 @@ The owner chose no bundled font on 2026-11-28. `.claude/licensing.md` does not a
 - **Docs.** Add the scrolling and lists section to the ui guide page, and regenerate `docs/reference` and the goldens.
 
 ## WP92 S13 — textInput, the clipboard and IME
+
+**Owns:** `std/ui/text-input.ts` (new), `std/ui/text.ts`, `std/ui/events.ts`, `std/ui/focus.ts`, `std/ui/app.ts`, `std/gfx/input.ts`, `std/gfx/framebuffer.ts`, `runtime/gfx/**`, `runtime/page-gfx.mjs`, `src/capabilities/c-symbols.ts`, `tests/runtime-budgets.js`, `tests/gfx/checks/**`, `examples/ui/controls.ts`, `tests/cases/ui_text_input_*`, `tests/ui-pixels/**`, `docs/guide/using-nish/ui-text.md`, `docs/security/gfx.md`, `bench/std-ui-text-input.*` (new), `std/gpu/sys.ts`, `std/gfx.ts`, `std/gfx.wasm32.ts`, `std/ui/node.ts`, `std/ui/paint.ts`
+
+**Done when:** Scenario programs drive keystrokes, composition and paste and assert the value, cursor and dirty sets, a million-keystroke program keeps its memory flat, the shim's new reads are bounded and recorded in docs/security/gfx.md with a before-and-after check, and node tests/run.js c-symbols and budget pass.
 
 **Builds on** WP92 S12 (its own scrolling, and S8's text measure and S11's Theme before it). WP89 S8 (#2243) and S7 (#2242), the two backends' event paths, are closed.
 
@@ -804,6 +845,10 @@ The owner chose no bundled font on 2026-11-28. `.claude/licensing.md` does not a
 
 ## WP92 S14 — the GPU renderer and the 240 Hz budget
 
+**Owns:** `std/ui/paint-gpu.ts` (new), `std/ui/ui-shader.ts` (new), `std/ui/app.ts`, `std/ui/display-list.ts`, `tests/gfx/checks/ui.js`, `tests/gfx/checks/ui-gpu.js` (new), `bench/ui-frame/**` (new), `bench/std-ui-paint-gpu.*` (new), `std/gpu/texture.ts`, `std/gpu/texture.wasm32.ts`, `std/gpu/sys.ts`, `std/gpu/web.ts`, `std/ui/atlas.ts`, `runtime/gfx/**`, `runtime/page-gpu.mjs`, `src/capabilities/c-symbols.ts`, `tests/runtime-budgets.js`, `docs/security/gfx.md`, `examples/ui/controls.ts`, `examples/ui/hud.ts`
+
+**Done when:** The offscreen comparison against the S7 goldens passes within its tolerance natively and in the browser, the draw-call count per frame is pinned, and bench/ui-frame records the reference scene's CPU time per frame in docs/BENCHMARKS.md against the 0.5 ms target.
+
 **Builds on** WP92 S12, whose virtualList is in the reference scene (S7's display list and S8's atlas come before it), and these WP89 stages, all closed:
 - S5 (#2240), std/gpu;
 - S7 (#2242), the browser;
@@ -814,7 +859,7 @@ The owner chose no bundled font on 2026-11-28. `.claude/licensing.md` does not a
   - **Instances.** Converts the display list to one instance per op in a ring buffer, an instance holding the rect, four radii, fill or gradient, border, shadow, a UV rect, a clip rect and the kind.
   - **Textures.** Binds the glyph atlas (R8) and an RGBA image atlas. A batch breaks only when an image misses the atlas.
   - **Clips.** Applied per instance in the shader, so they break no batch.
-  - **Atlas upload.** Uploads S8's atlas dirty rect with the queue's texture write.
+  - **Atlas upload.** Uploads S8's atlas dirty rect with the queue's texture write. `std/gpu/texture.ts` has only RGBA8 textures and whole-texture writes today, so this stage adds an R8 format and a write of a sub-rectangle, natively and in the browser. Both check the rectangle and the byte count against the texture before the call, with a check that fails without each guard, and `docs/security/gfx.md` records them.
   - **Target.** At most 3 draw calls for the reference scene.
 - **`std/ui/ui-shader.ts`.** One WGSL shader with S7's coverage maths, held as an exported string constant and passed to std/gpu's shader creation, which takes the source as a string (`nishgfx_shader_create`, `std/gpu/sys.ts`). A `.ts` module ships through `scripts/std-module-paths.mjs` and the release gates, where a `.wgsl` file would not.
 - **Present.** Uses WP89 S9's present modes: FIFO by default, so it runs at the display's rate (240 Hz on a 240 Hz panel), or Mailbox where the driver has it.
@@ -829,10 +874,15 @@ The owner chose no bundled font on 2026-11-28. `.claude/licensing.md` does not a
   - a scroll step.
 
   Against a 0.5 ms target: an eighth of the 4.17 ms frame at 240 Hz. The `docs/BENCHMARKS.md` table follows its rules: the commit, the noise band, and a maximum quoted as a maximum.
+- **Quality bar.** A screenshot of `examples/ui/controls.ts` through the GPU painter goes in the PR, judged against criterion 17.
 - **Switching painters.** `std/ui/app.ts` uses the GPU painter where std/gpu has a device, and keeps the CPU painter as the fallback and the reference.
 - **Docs.** Add the renderer and present-mode section to the ui guide page, and regenerate `docs/reference` and the goldens.
 
 ## WP92 S15 — the game HUD pack
+
+**Owns:** `std/ui/hud.ts` (new), `examples/ui/hud.ts`, `tests/cases/ui_hud_*`, `tests/ui-pixels/**`, `tests/gfx/checks/ui-hud.js` (new), `docs/guide/using-nish/ui-hud.md` (new), `bench/std-ui-hud.*` (new)
+
+**Done when:** Each HUD widget has pixel goldens, an unchanged HUD value costs no relayout, and examples/ui/hud.ts runs over a SpriteBatch scene natively and in the browser.
 
 **Blocked by** WP92 S14: the pack draws over the game's SpriteBatch pass in the same GPU frame, which the CPU painter's framebuffer present would overwrite. Its pixel goldens need only S7.
 
@@ -851,9 +901,14 @@ The owner chose no bundled font on 2026-11-28. `.claude/licensing.md` does not a
 - **Example and docs.**
   - `examples/ui/hud.ts` grows from S4's into a SpriteBatch scene with the pack, natively and in the browser.
   - Add `docs/guide/using-nish/ui-hud.md` with its route.
+  - Attach a screenshot of the example to the PR, judged against criterion 17's bar for the HUD.
   - Regenerate `docs/reference` and the goldens.
 
 ## WP92 S16 — the accessibility tree
+
+**Owns:** `std/ui/a11y.ts` (new), `std/ui/app.ts`, `std/ui/controls.ts`, `std/ui/text-input.ts`, `std/ui/virtual-list.ts`, `scripts/fetch-gfx.sh`, `src/capabilities/c-symbols.ts`, `runtime/gfx/**`, `runtime/page-gfx.mjs`, `tests/runtime-budgets.js`, `tests/gfx/checks/ui-a11y.js` (new), `tests/cases/ui_a11y_*`, `docs/security/gfx.md`, `bench/std-ui-a11y.*` (new), `scripts/build.sh`, `std/gpu/sys.ts`, `std/gfx.ts`, `std/gfx.wasm32.ts`, `std/ui/node.ts`, `std/ui/dirty.ts`, `std/ui/events.ts`, `std/ui/focus.ts`
+
+**Done when:** A headless check in CI asserts the tree for examples/ui/controls.ts and its updates after each write, and the PR records a manual screen-reader pass on each supported platform.
 
 **Blocked by** WP92 S13, for the full control set.
 
@@ -861,7 +916,7 @@ The owner chose no bundled font on 2026-11-28. `.claude/licensing.md` does not a
   - A node table with a role, a name, a value, states (focused, checked, disabled, expanded) and actions (press, focus, set value, scroll), filled from the controls.
   - The bindings that mark a node dirty also queue its accessibility update, so the tree follows the signals graph and sends only changes.
   - An action request from the platform runs the node's S2 handler.
-- **Backend.** The one the decision picks. Assistive technology is another process that sends this process requests, so the backend lands with its `docs/security/` record and index row.
+- **Backend.** AccessKit natively and an ARIA mirror in the browser (decided below). `scripts/build.sh` links it beside SDL3 and wgpu-native, only for a program that uses it. Assistive technology is another process that sends this process requests, so the backend lands with its `docs/security/` record and index row.
 - **Tests.**
   - A headless check asserts the tree for `examples/ui/controls.ts`, and its updates after each write.
   - The headless check is the CI gate. A manual screen-reader pass on each supported platform is recorded in the PR body, because CI has no assistive technology.
@@ -874,9 +929,54 @@ The owner chose AccessKit on 2026-11-28. The native backend is accesskit-c (MIT 
 - The browser gets an ARIA DOM mirror in the page host.
 - The shim's new calls are reserved in `src/capabilities/c-symbols.ts`, and the shim file's `docs/security/gfx.md` scope covers the tree updates it forwards.
 
+## Slicing
+
+One stage is one PR. S5 is folded into S2 and has no PR of its own; its issue closes with S2's.
+
+**Shared (append-only):** `src/checker/std-modules.ts`, `std/README.md`, `docs/README.md`, `docs/guide/using-nish/standard-library.md`, `docs/guide/using-nish/ui.md`, `docs/guide/index.md`, `scalar.config.json`, `tests/run.js`, `tests/gfx.js`, `tests/nish-cmp.js`, `docs/BENCHMARKS.md`, `docs/security/README.md`, `docs/wp7-runtime.md`, `THIRD_PARTY_NOTICES.md`, `bench/run.mjs`, `bench/README.md`, `bench/instructions.json`, `bench/instructions-exempt.txt`, `web/modules.mjs`, `scripts/ci-scope.mjs`, `scripts/old-idioms.txt`
+
+S3 creates `docs/guide/using-nish/ui.md`; each later stage adds its own section.
+
+**Generated, never merged by hand:** `docs/reference/**`, `tests/self/goldens/checked/**`, the `tests/differential/` goldens, `demos/**`, `docs/site/break/**`, `examples/break-web/help.ts` and `docs/IR_COOKBOOK.md`. Sync with `npm run sync-main`, then regenerate.
+
+**Merge order:** S1, S2, S3, then S4 and S6 side by side, then S7 (after both: it edits S4's `app.ts` and S6's `node.ts`), S8, S9, S10, S11, S12, S13, S14, then S15 and S16 side by side.
+- S10 lands before S11 because both edit `std/ui/controls.ts`.
+- S16 lands after S14 because both edit `std/ui/app.ts`.
+- S15 and S16 share no owned file: the arc and opacity ops S15 draws with are S7's (CPU) and S14's (GPU), and its place in the frame is S4's.
+
+**Each new std module is counted or exempted.** A module a counted program can reach gets one: the stage adds or extends a `bench/std-*.ts` program with its `.args`, its row in `bench/run.mjs` and `bench/instructions.json`, and its line in `bench/README.md`. A module that reaches nish/gfx or nish/gpu (`ui/app`, `ui/paint-gpu` and what imports them) cannot run under the counter, so it gets a line in `bench/instructions-exempt.txt`, and `EXEMPT_LINES` in `tests/run.js` rises with it, as that check's comment says.
+
+**Each guide page's programs are run.** A stage that writes a guide page or a section runs every complete program on it and compares the output with what the page prints; its PR body names each one.
+
+**Finding ids are shared numbers.** S4, S13, S14 and S16 add findings to `docs/security/gfx.md`. They merge in that order, and each takes the next free id after its last sync with `main`.
+
+**S2 edits a release workflow.** The licence file joins the presence lists in `.github/workflows/release.yml`, so S2's PR waits for the owner's merge.
+
+## Acceptance criteria
+
+Derived from the goals above, and checked on `main` once every stage has merged.
+
+1. A program that imports `nish/signals` creates signals, computeds and effects over a typed context. An effect reruns only when a value it read has changed, once per batch.
+2. Disposing a node twice answers `false` the second time. A handle from another runtime, or one used after its dispose, answers a `Result` or `false`, never a panic.
+3. A computed string updated a million times keeps the process's memory flat.
+4. `.gap(8)` creates no graph node, `.bindGap(r)` takes only an `i32` read handle, and passing it an `f64` one is a compile error.
+5. The four scenarios (virtualList, textInput, theme hot-swap, HUD) run headless, and an unchanged write marks no node.
+6. `examples/ui/todos.ts` sits idle without redrawing, and an input event that changes a signal redraws it by the next frame.
+7. A flexbox tree lays out as the ported Taffy fixtures say, and a change in one subtree does not re-lay out its clean siblings.
+8. A malformed TTF or PNG is refused with a `Result`, and neither parser can panic.
+9. Every control in `examples/ui/controls.ts` works by pointer and by keyboard, with a visible focus ring and a Tab order that follows the tree.
+10. `nish run nish/ui/import-tokens tokens.json -o theme.ts --name Brand` writes a module that compiles, and its theme equals `themeFromTokens` on the same file. An unknown module name is refused with a message.
+11. A 1,000,000-row virtualList keeps a fixed number of nodes while it scrolls end to end.
+12. textInput edits, selects, copies, pastes and composes text, in one line and in many.
+13. The GPU renderer matches the CPU painter within 2 levels a channel on all but 0.5% of pixels, in at most 3 draw calls, and the reference scene's CPU time per frame is recorded against the 0.5 ms target.
+14. Each HUD widget draws over a running game scene, and an unchanged value costs no relayout.
+15. The accessibility tree of `examples/ui/controls.ts` names every control's role, label and state, and follows a write.
+16. Each guide page's program compiles and prints what the page says: signals, ui, ui-text, ui-theming and ui-hud.
+17. **Quality bar.** A screenshot of `examples/ui/controls.ts` shows aligned rows with even spacing, readable antialiased text, rounded corners with no jagged edge, one clear focus ring, a decoded image, and nothing clipped or overlapping. A screenshot of `examples/ui/hud.ts` shows the scene with every widget legible over it.
+
 ## Out of scope
 
-- A second spelling for a derivation. The S1 decision picks one form; the other is not documented or used by std/ui.
+- A second spelling for a derivation. The context form is the one form; the closure form is not documented or used by std/ui.
 - Complex text shaping: ligatures, bidi, complex scripts, UAX #14 line breaking and grapheme clusters. S8's text is Latin with kerning.
 - Mobile: touch keyboards, safe areas and app lifecycle.
 - CSS grid, animation and transitions beyond the HUD pack's own.
@@ -932,6 +1032,6 @@ The owner chose AccessKit on 2026-11-28. The native backend is accesskit-c (MIT 
 - **S10:** `node tests/run.js png_`.
 - **S7 on:** `node tests/run.js ui_` includes the `ui_paint` section S7 adds.
 - **S8 and S10:** `bash scripts/fuzz.sh --build ttf` (and `png`), then `bash scripts/fuzz.sh --smoke`.
-- **S11:** the importer equality check; under the decision's option B also `node tests/run.js wasi`, `node tests/run.js performance`, and `node examples/break-web/build.mjs --check`.
+- **S11:** the importer equality check, `node tests/run.js wasi`, `node tests/run.js performance`, and `node examples/break-web/build.mjs --check`.
 - **S13:** `node tests/run.js c-symbols`, `node tests/run.js budget`, and `node scripts/security-scope.mjs`.
 - **S6, S12, S14:** each bench's recorded run, named by its commit in `docs/BENCHMARKS.md`.
