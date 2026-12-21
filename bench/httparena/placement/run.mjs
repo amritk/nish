@@ -8,14 +8,17 @@
 //       [--smoke] [--retry-failed] [--results <dir>]
 //     --rounds        repeats of each side; report.mjs quotes nothing under 5
 //     --smoke         one round, saved under build/bench/httparena/smoke: it
-//                     shows that everything runs and is no measurement
+//                     shows that everything runs and is no measurement, so
+//                     it is never saved among the results
 //     --retry-failed  takes a failed run again, beside the record of the first
 //
 // The sides take turns inside a round and each round starts one side later, so
 // a machine that slows down slows every side. A rerun of the same command
 // carries on where the files stop. On another machine, or after setup.sh
-// changed what is measured, an unfinished profile starts again from round 1
-// and a finished one is left as it is.
+// changed what is measured, an unfinished profile starts again from round 1,
+// its old samples set aside in a .dropped file, and a finished one is left as
+// it is. The exit status is 1 while a profile has a failed run no attempt made
+// good.
 import { execFileSync, spawn } from "node:child_process"
 import crypto from "node:crypto"
 import fs from "node:fs"
@@ -36,6 +39,7 @@ import {
   sampleFile,
   sidesOf,
 } from "./board.mjs"
+import { LOCK, takeLock } from "./lock.mjs"
 
 const HOST = "nish4"
 const MACHINE_ID = "/var/tmp/nish-httparena-machine-id"
@@ -64,7 +68,8 @@ while (argv.length > 0) {
     options.retry = true
   } else if (
     ["--arena", "--group", "--profile", "--rounds", "--results"].includes(option) &&
-    argv.length > 0
+    argv.length > 0 &&
+    !argv[0].startsWith("--")
   ) {
     options[option.slice(2)] = argv.shift()
   } else {
@@ -95,6 +100,12 @@ const arena = path.resolve(options.arena)
 let out = options.smoke ? smokeDir : resultsDir
 if (options.results !== null) {
   out = path.resolve(options.results)
+}
+if (options.smoke && !path.relative(resultsDir, out).startsWith("..")) {
+  stop(`--smoke measures nothing, so it does not save under ${resultsDir}`)
+}
+if (!(await takeLock(LOCK))) {
+  stop("another run.mjs is measuring on this machine")
 }
 
 const read = (command, args) => {
@@ -148,6 +159,8 @@ harness.update(read("git", ["-C", arena, "diff", "--", "scripts"]))
 const shared = {
   machine: fs.readFileSync(MACHINE_ID, "utf8").trim(),
   cpu: os.cpus()[0].model,
+  cores: os.availableParallelism(),
+  memoryGib: Math.round(os.totalmem() / 2 ** 30),
   arena: read("git", ["-C", arena, "rev-parse", "HEAD"]),
   harness: harness.digest("hex"),
   commit: read("git", [
@@ -172,6 +185,9 @@ const images = Object.fromEntries(
 const identityOf = (side) => ({ ...shared, image: images[side.framework] })
 
 // -- One run -------------------------------------------------------------------
+
+// SIGHUP is what a closed terminal or a dropped ssh session sends.
+const ENDINGS = ["SIGINT", "SIGTERM", "SIGHUP"]
 
 /** Every HttpArena process of a call sits in one group, so a timeout ends them all. */
 const call = (args, log, timeout) =>
@@ -207,13 +223,15 @@ const call = (args, log, timeout) =>
       interrupted = true
       halt()
     }
-    process.once("SIGINT", interrupt)
-    process.once("SIGTERM", interrupt)
+    for (const signal of ENDINGS) {
+      process.once(signal, interrupt)
+    }
     const finish = (code) => {
       clearTimeout(soft)
       clearTimeout(hard)
-      process.off("SIGINT", interrupt)
-      process.off("SIGTERM", interrupt)
+      for (const signal of ENDINGS) {
+        process.off(signal, interrupt)
+      }
       fs.closeSync(file)
       if (interrupted) {
         process.exit(130)
@@ -251,12 +269,12 @@ const lastWords = (log) =>
  * must not find fewer than the first one did.
  */
 const settle = async () => {
-  for (let waited = 0; waited < 75; waited++) {
-    const waiting = Number(/ tw (\d+)/.exec(fs.readFileSync("/proc/net/sockstat", "utf8"))?.[1] ?? 0)
-    if (waiting < 1000) {
-      break
-    }
+  const waiting = () => Number(/ tw (\d+)/.exec(fs.readFileSync("/proc/net/sockstat", "utf8"))?.[1] ?? 0)
+  for (let waited = 0; waited < 75 && waiting() >= 1000; waited++) {
     await sleep(1000)
+  }
+  if (waiting() >= 1000) {
+    console.log(`${waiting()} connections are still in TIME_WAIT after 75 seconds; measuring anyway`)
   }
   await sleep(2000)
 }
@@ -292,16 +310,27 @@ const measure = async (profile, side) => {
 // -- The rounds ----------------------------------------------------------------
 
 let failures = 0
+/** Says what a profile still lacks, which a failed run counted as taken hides. */
+const finished = (profile, samples, sides) => {
+  const failed = pendingRuns(samples, sides, rounds, true).length
+  failures += failed
+  console.log(
+    `${profile}: ${failed === 0 ? "complete" : `${failed} failed; --retry-failed takes them again`}`
+  )
+}
 for (const { group, profile } of runs) {
   const file = sampleFile(out, group, profile)
   const sides = sidesOf(profile)
-  let { samples, torn } = readSamples(file)
+  let { samples, torn, broken } = readSamples(file)
+  if (broken !== null) {
+    stop(`${file}: line ${broken} is not a sample; correct or remove it`)
+  }
   if (torn !== null) {
     console.log(`${profile}: the last sample was cut short and is taken again`)
     fs.truncateSync(file, torn)
   }
   if (pendingRuns(samples, sides, rounds, options.retry).length === 0) {
-    console.log(`${profile}: complete`)
+    finished(profile, samples, sides)
     continue
   }
   const other = sides
@@ -309,10 +338,11 @@ for (const { group, profile } of runs) {
     .flatMap((now) => samples.map((sample) => mismatch(sample, now)))
     .find((field) => field !== null)
   if (other !== undefined) {
+    const aside = `${file}.${Date.now()}.dropped`
     console.log(
-      `${profile}: ${samples.length} samples of another ${other} are dropped; starting from round 1`
+      `${profile}: ${samples.length} samples of another ${other} are set aside in ${aside}; starting from round 1`
     )
-    fs.rmSync(file)
+    fs.renameSync(file, aside)
     samples = []
   }
   fs.mkdirSync(path.dirname(file), { recursive: true })
@@ -330,10 +360,11 @@ for (const { group, profile } of runs) {
       ...outcome,
     }
     fs.appendFileSync(file, `${JSON.stringify(sample)}\n`)
-    failures += outcome.ok ? 0 : 1
+    samples.push(sample)
     const said = outcome.ok ? `${outcome.result.rps} requests/s` : `FAILED: ${outcome.error}`
     console.log(`${profile} round ${round} ${side.label}: ${said}`)
   }
+  finished(profile, samples, sides)
 }
-console.log(`samples in ${out}${failures === 0 ? "" : `; ${failures} runs failed`}`)
+console.log(`samples in ${out}${failures === 0 ? "" : `; ${failures} failed runs to retry`}`)
 process.exitCode = failures === 0 ? 0 : 1

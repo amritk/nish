@@ -11,7 +11,7 @@
 //                      mixes machines
 //     --complete       also fails unless every profile has five good samples
 //                      of each side that lists it, or a reason in the group's
-//                      GAPS.md
+//                      GAPS.md, and every reason there is still needed
 //     --verify <file>  also fails unless the file's section between the
 //                      httparena-placement markers is what this prints
 //     --update-fixtures  rewrites what the fixtures expect; read the diff
@@ -48,7 +48,11 @@ while (argv.length > 0) {
     options.complete = true
   } else if (option === "--update-fixtures") {
     options.updateFixtures = true
-  } else if (["--group", "--results", "--verify"].includes(option) && argv.length > 0) {
+  } else if (
+    ["--group", "--results", "--verify"].includes(option) &&
+    argv.length > 0 &&
+    !argv[0].startsWith("--")
+  ) {
     options[option.slice(2)] = argv.shift()
   } else {
     stop(`unknown option, or no value for ${option}`)
@@ -57,10 +61,13 @@ while (argv.length > 0) {
 if (options.group !== null && GROUPS[options.group] === undefined) {
   stop(`no group ${options.group}`)
 }
+if (options.verify !== null && !fs.existsSync(options.verify)) {
+  stop(`no file ${options.verify}`)
+}
 
 const dir = options.results === null ? resultsDir : path.resolve(options.results)
 const groups = options.group === null ? Object.keys(GROUPS) : [options.group]
-const problems = options.check || options.updateFixtures ? checkHarness(options.updateFixtures) : []
+const problems = options.check || options.updateFixtures ? await checkHarness(options.updateFixtures) : []
 const { refusals, text } = render(dir, groups)
 problems.push(...refusals)
 if (options.complete) {

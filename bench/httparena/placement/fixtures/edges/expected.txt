@@ -1,0 +1,104 @@
+### Profiles of the plain group
+
+- `baseline`, `json-comp`, `connections-1m`: Fixture CPU, 4 CPUs, 16 GiB, HttpArena `aaaaaaaaaaaa`, Nish 0.0.1 with the entry of `cccccccccccc`, harness `h1`, machine `m-a`.
+
+| Profile | Ranked on | Nish | Best side | Nish / best | A-vs-A band | Nish's place |
+| --- | --- | --- | --- | --- | --- | --- |
+| `baseline` | requests/s | 1,000 | 1,000 (nish) | 1.00 | 0.0% | 1 of 2, tied with rama (a side has 0 of 5 rounds) |
+| `json-comp` | requests/s x (smallest body / own body)^2 | 1,000,000 | 1,000,000 (nish) | 1.00 | 10.0% | 1 of 2 (a side has 0 of 5 rounds) |
+| `connections-1m` | held-connection score of 100 | 100.0 | 100.0 (nish) | 1.00 | 0.0% | 1 of 2 (a side has 0 of 5 rounds) |
+
+**`baseline`** (requests/s)
+
+| Side | Mode | Rounds | Median | Min to max |
+| --- | --- | --- | --- | --- |
+| nish | standard | 1 | 1,000 | 1,000 to 1,000 |
+| rama | standard | 1 | 1,000 | 1,000 to 1,000 |
+| nish-again | standard | 1 | 1,000 | 1,000 to 1,000 |
+
+- nish: good rounds: 1 of 5.
+- rama: good rounds: 1 of 5.
+- libuvcpp: good rounds: 0 of 5.
+- nish-again: good rounds: 1 of 5.
+- genhttp-ioxide: good rounds: 0 of 5.
+- proa: good rounds: 0 of 5.
+
+**`json-comp`** (requests/s x (smallest body / own body)^2)
+
+| Side | Mode | Rounds | Median | Min to max | requests/s | bytes a response |
+| --- | --- | --- | --- | --- | --- | --- |
+| nish | standard | 3 | 1,000,000 | 0 to 1,000,000 | 1,000,000 | 1,000 |
+| nish-again | standard | 3 | 1,000,000 | 1,000,000 to 1,100,000 | 1,000,000 | 1,000 |
+| rama | standard | 1 | 250,000 | 250,000 to 250,000 | 1,000,000 | 2,000 |
+
+- nish: good rounds: 3 of 5.
+- rama: good rounds: 1 of 5.
+- libuvcpp: good rounds: 0 of 5.
+- nish-again: good rounds: 3 of 5.
+- genhttp-ioxide: good rounds: 0 of 5.
+- proa: good rounds: 0 of 5.
+
+**`connections-1m`** (held-connection score of 100)
+
+| Side | Mode | Rounds | Median | Min to max | held | CPU a request | memory a connection | p50 | p99 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| nish | standard | 1 | 100.0 | 100.0 to 100.0 | 16,000 | 50.00 us | 16.0 KiB | 100 us | 1.00 ms |
+| nish-again | standard | 1 | 100.0 | 100.0 to 100.0 | 16,000 | 50.00 us | 16.0 KiB | 100 us | 1.00 ms |
+| rama | standard | 1 | 0.0 | 0.0 to 0.0 | none | 50.00 us | none | 100 us | 1.00 ms |
+
+- nish: good rounds: 1 of 5.
+- rama: good rounds: 1 of 5.
+- libuvcpp: good rounds: 0 of 5.
+- nish-again: good rounds: 1 of 5.
+- genhttp-ioxide: good rounds: 0 of 5.
+- proa: good rounds: 0 of 5.
+
+### Profiles of the tls group
+
+- `8gbit`: Fixture CPU, 4 CPUs, 16 GiB, HttpArena `aaaaaaaaaaaa`, Nish 0.0.1 with the entry of `cccccccccccc`, harness `h1`, machine `m-a`.
+
+| Profile | Ranked on | Nish | Best side | Nish / best | A-vs-A band | Nish's place |
+| --- | --- | --- | --- | --- | --- | --- |
+| `8gbit` | latency score of 100 | 100.0 | 100.0 (nish) | 1.00 | 0.0% | 1 of 2, tied with rama (a side has 0 of 5 rounds) |
+
+**`8gbit`** (latency score of 100)
+
+| Side | Mode | Rounds | Median | Min to max | requests/s | CPU a request | p99 | mean |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| nish | standard | 1 | 100.0 | 100.0 to 100.0 | 9,850 | 20.00 us | 200 us | 100 us |
+| rama | standard | 1 | 100.0 | 100.0 to 100.0 | 9,700 | 20.00 us | 200 us | 100 us |
+| nish-again | standard | 1 | 100.0 | 100.0 to 100.0 | 9,850 | 20.00 us | 200 us | 100 us |
+
+- nish: good rounds: 1 of 5.
+- rama: good rounds: 1 of 5.
+- rama: missed the offered rate in 1 of 1 rounds (at worst 97.0% of it).
+- libuvcpp: good rounds: 0 of 5.
+- nish-again: good rounds: 1 of 5.
+- genhttp-ioxide: good rounds: 0 of 5.
+- proa: good rounds: 0 of 5.
+
+Not complete:
+plain: baseline / nish: 1 good samples of 5, and no line in GAPS.md
+plain: baseline / rama: 1 good samples of 5, and no line in GAPS.md
+plain: baseline / libuvcpp: 0 good samples of 5, and no line in GAPS.md
+plain: baseline / nish-again: 1 good samples of 5, and no line in GAPS.md
+plain: baseline / genhttp-ioxide: 0 good samples of 5, and no line in GAPS.md
+plain: baseline / proa: 0 good samples of 5, and no line in GAPS.md
+plain: json-comp / nish: 3 good samples of 5, and no line in GAPS.md
+plain: json-comp / rama: 1 good samples of 5, and no line in GAPS.md
+plain: json-comp / libuvcpp: 0 good samples of 5, and no line in GAPS.md
+plain: json-comp / nish-again: 3 good samples of 5, and no line in GAPS.md
+plain: json-comp / genhttp-ioxide: 0 good samples of 5, and no line in GAPS.md
+plain: json-comp / proa: 0 good samples of 5, and no line in GAPS.md
+plain: connections-1m / nish: 1 good samples of 5, and no line in GAPS.md
+plain: connections-1m / rama: 1 good samples of 5, and no line in GAPS.md
+plain: connections-1m / libuvcpp: 0 good samples of 5, and no line in GAPS.md
+plain: connections-1m / nish-again: 1 good samples of 5, and no line in GAPS.md
+plain: connections-1m / genhttp-ioxide: 0 good samples of 5, and no line in GAPS.md
+plain: connections-1m / proa: 0 good samples of 5, and no line in GAPS.md
+tls: 8gbit / nish: 1 good samples of 5, and no line in GAPS.md
+tls: 8gbit / rama: 1 good samples of 5, and no line in GAPS.md
+tls: 8gbit / libuvcpp: 0 good samples of 5, and no line in GAPS.md
+tls: 8gbit / nish-again: 1 good samples of 5, and no line in GAPS.md
+tls: 8gbit / genhttp-ioxide: 0 good samples of 5, and no line in GAPS.md
+tls: 8gbit / proa: 0 good samples of 5, and no line in GAPS.md

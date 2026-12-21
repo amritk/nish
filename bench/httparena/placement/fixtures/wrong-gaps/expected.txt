@@ -1,0 +1,23 @@
+### Profiles of the plain group
+
+- `baseline`: Fixture CPU, 4 CPUs, 16 GiB, HttpArena `aaaaaaaaaaaa`, Nish 0.0.1 with the entry of `cccccccccccc`, harness `h1`, machine `m-a`.
+
+| Profile | Ranked on | Nish | Best side | Nish / best | A-vs-A band | Nish's place |
+| --- | --- | --- | --- | --- | --- | --- |
+| `baseline` | requests/s | 1,000 | 1,000 (nish) | 1.00 | 0.0% | 1 of 5, tied with rama, libuvcpp, genhttp-ioxide, proa |
+
+**`baseline`** (requests/s)
+
+| Side | Mode | Rounds | Median | Min to max |
+| --- | --- | --- | --- | --- |
+| nish | standard | 5 | 1,000 | 1,000 to 1,000 |
+| rama | standard | 5 | 1,000 | 1,000 to 1,000 |
+| libuvcpp | standard | 5 | 1,000 | 1,000 to 1,000 |
+| nish-again | standard | 5 | 1,000 | 1,000 to 1,000 |
+| genhttp-ioxide | standard | 5 | 1,000 | 1,000 to 1,000 |
+| proa | tuned | 5 | 1,000 | 1,000 to 1,000 |
+
+Not complete:
+plain: baseline / rama: a line in GAPS.md, and no such side is short of samples
+plain: baseline / ramen: a line in GAPS.md, and no such side is short of samples
+plain: basline / nish: a line in GAPS.md, and no such side is short of samples

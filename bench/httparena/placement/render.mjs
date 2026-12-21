@@ -41,7 +41,7 @@ const standing = (profile, samples) => {
       : Math.max(...pairs.map(([round, score]) => Math.abs(again.scores.get(round) / score - 1)))
   const others = measured.filter((side) => side.framework !== "nish")
   const ranked = nish === undefined ? others : [nish, ...others]
-  const best = ranked.reduce((a, b) => (b.median > a.median ? b : a))
+  const best = (ranked.length === 0 ? measured : ranked).reduce((a, b) => (b.median > a.median ? b : a))
   return { kind, sides, measured, nish, others, best, band }
 }
 
@@ -60,8 +60,9 @@ const percent = (value) => `${(value * 100).toFixed(1)}%`
 const row = (cells) => `| ${cells.join(" | ")} |`
 const table = (head, rows) => [row(head), row(head.map(() => "---")), ...rows.map(row)]
 
-const summaryRow = (profile, found) => {
-  const { kind, nish, best, band } = found
+const summaryRow = (profile, found, rounds) => {
+  const { kind, sides, nish, best, band } = found
+  const fewest = Math.min(...sides.map((side) => side.results.length))
   return [
     `\`${profile}\``,
     kind.name,
@@ -69,7 +70,7 @@ const summaryRow = (profile, found) => {
     `${kind.show(best.median)} (${best.label})`,
     nish === undefined || best.median === 0 ? "none" : (nish.median / best.median).toFixed(2),
     band === null ? "none" : percent(band),
-    placeOf(found),
+    `${placeOf(found)}${fewest < rounds ? ` (a side has ${fewest} of ${rounds} rounds)` : ""}`,
   ]
 }
 
@@ -104,7 +105,7 @@ const notes = (samples, found, rounds) => {
     const failed = samples.filter((sample) => sample.side === side.label && !sample.ok)
     const missed = side.results.filter((result) => result.rate_ratio < 0.98)
     if (side.results.length < rounds) {
-      out.push(`- ${side.label}: ${side.results.length} good rounds of ${rounds}.`)
+      out.push(`- ${side.label}: good rounds: ${side.results.length} of ${rounds}.`)
     }
     for (const sample of failed) {
       out.push(`- ${side.label}: round ${sample.round}, attempt ${sample.attempt} failed: ${sample.error}`)
@@ -120,7 +121,7 @@ const notes = (samples, found, rounds) => {
 }
 
 const machineLine = (profiles, identity) =>
-  `- ${profiles.map((name) => `\`${name}\``).join(", ")}: ${identity.cpu}, HttpArena \`${identity.arena.slice(0, 12)}\`, Nish ${identity.release} with the entry of \`${identity.commit.slice(0, 12)}\`, machine \`${identity.machine.slice(0, 8)}\`.`
+  `- ${profiles.map((name) => `\`${name}\``).join(", ")}: ${identity.cpu}, ${identity.cores} CPUs, ${identity.memoryGib} GiB, HttpArena \`${identity.arena.slice(0, 12)}\`, Nish ${identity.release} with the entry of \`${identity.commit.slice(0, 12)}\`, harness \`${identity.harness.slice(0, 8)}\`, machine \`${identity.machine.slice(0, 8)}\`.`
 
 /**
  * The markdown for the groups asked for, or the reasons not to print it. A
@@ -135,10 +136,13 @@ export const render = (dir, groups, rounds = ROUNDS) => {
     const tables = []
     for (const profile of GROUPS[group]) {
       const file = sampleFile(dir, group, profile)
-      const { samples, torn } = readSamples(file)
+      const { samples, torn, broken } = readSamples(file)
       const mixed = mixedBy(samples)
       if (torn !== null) {
         refusals.push(`${group}/${profile}: the last sample is cut short; run.mjs removes it when it resumes`)
+      }
+      if (broken !== null) {
+        refusals.push(`${group}/${profile}: line ${broken} is not a sample`)
       }
       if (mixed !== null) {
         refusals.push(`${group}/${profile}: samples differ in ${mixed}, so they do not compare`)
@@ -160,7 +164,7 @@ export const render = (dir, groups, rounds = ROUNDS) => {
       }
       const line = machineLine(["@"], samples.at(-1).identity)
       machines.set(line, [...(machines.get(line) ?? []), [profile, samples.at(-1).identity]])
-      summary.push(summaryRow(profile, found))
+      summary.push(summaryRow(profile, found, rounds))
       tables.push("", ...profileTable(profile, found), ...notes(samples, found, rounds))
     }
     if (summary.length > 0) {
@@ -190,19 +194,34 @@ export const render = (dir, groups, rounds = ROUNDS) => {
 const readGaps = (dir, group) => {
   const file = path.join(dir, group, "GAPS.md")
   const text = fs.existsSync(file) ? fs.readFileSync(file, "utf8") : ""
-  return new Set(
-    [...text.matchAll(/^- ([\w-]+) \/ ([\w-]+): \S/gm)].map((match) => `${match[1]} / ${match[2]}`)
-  )
+  return [...text.matchAll(/^- ([\w-]+) \/ ([\w-]+): \S/gm)].map((match) => `${match[1]} / ${match[2]}`)
 }
 
-/** Every profile and side short of ROUNDS good samples with no GAPS.md line. */
+/**
+ * Every profile and side short of ROUNDS good samples with no GAPS.md line,
+ * and every GAPS.md line that explains nothing: a misspelt name, or a side
+ * measured since.
+ */
 export const shortfalls = (dir, group, profiles = GROUPS[group]) => {
   const gaps = readGaps(dir, group)
-  return profiles.flatMap((profile) => {
+  const short = GROUPS[group].flatMap((profile) => {
     const { samples } = readSamples(sampleFile(dir, group, profile))
     return sidesOf(profile)
-      .map((side) => ({ name: `${profile} / ${side.label}`, good: goodByRound(samples, side.label).size }))
-      .filter(({ name, good }) => good < ROUNDS && !gaps.has(name))
-      .map(({ name, good }) => `${group}: ${name}: ${good} good samples of ${ROUNDS}, and no line in GAPS.md`)
+      .map((side) => ({
+        profile,
+        name: `${profile} / ${side.label}`,
+        good: goodByRound(samples, side.label).size,
+      }))
+      .filter(({ good }) => good < ROUNDS)
   })
+  return [
+    ...short
+      .filter(({ profile, name }) => profiles.includes(profile) && !gaps.includes(name))
+      .map(
+        ({ name, good }) => `${group}: ${name}: ${good} good samples of ${ROUNDS}, and no line in GAPS.md`
+      ),
+    ...gaps
+      .filter((gap) => !short.some(({ name }) => name === gap))
+      .map((gap) => `${group}: ${gap}: a line in GAPS.md, and no such side is short of samples`),
+  ]
 }

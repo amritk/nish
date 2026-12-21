@@ -1,0 +1,28 @@
+### Profiles of the plain group
+
+- `baseline`: Fixture CPU, 4 CPUs, 16 GiB, HttpArena `aaaaaaaaaaaa`, Nish 0.0.1 with the entry of `cccccccccccc`, harness `h1`, machine `m-a`.
+
+| Profile | Ranked on | Nish | Best side | Nish / best | A-vs-A band | Nish's place |
+| --- | --- | --- | --- | --- | --- | --- |
+| `baseline` | requests/s | none | 1,000 (nish-again) | none | none | no place: no round has both Nish sides (a side has 0 of 5 rounds) |
+
+**`baseline`** (requests/s)
+
+| Side | Mode | Rounds | Median | Min to max |
+| --- | --- | --- | --- | --- |
+| nish-again | standard | 1 | 1,000 | 1,000 to 1,000 |
+
+- nish: good rounds: 0 of 5.
+- rama: good rounds: 0 of 5.
+- libuvcpp: good rounds: 0 of 5.
+- nish-again: good rounds: 1 of 5.
+- genhttp-ioxide: good rounds: 0 of 5.
+- proa: good rounds: 0 of 5.
+
+Not complete:
+plain: baseline / nish: 0 good samples of 5, and no line in GAPS.md
+plain: baseline / rama: 0 good samples of 5, and no line in GAPS.md
+plain: baseline / libuvcpp: 0 good samples of 5, and no line in GAPS.md
+plain: baseline / nish-again: 1 good samples of 5, and no line in GAPS.md
+plain: baseline / genhttp-ioxide: 0 good samples of 5, and no line in GAPS.md
+plain: baseline / proa: 0 good samples of 5, and no line in GAPS.md

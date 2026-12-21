@@ -43,8 +43,8 @@ export const GROUPS = {
 export const AGAIN = "nish-again"
 
 /**
- * In the order round 1 takes them. The two Nish sides stand half a round
- * apart, so the band they give includes the drift within a round. `skips` are
+ * In the order round 1 takes them. The two Nish sides stand three
+ * places apart, so the band they give includes the drift within a round. `skips` are
  * the profiles the framework's own meta.json does not list; run.mjs checks
  * them, and `mode`, against the checkout.
  */
@@ -75,24 +75,35 @@ export const sampleFile = (dir, group, profile) => path.join(dir, group, `${prof
 
 /**
  * A profile's samples in the order they landed. `torn` is the length of the
- * file up to a last line a killed run left half written, or null.
+ * file up to a last line a killed run left half written, or null, and `broken`
+ * the number of the first whole line that is not a sample, or null; `samples`
+ * then ends before it.
  */
 export const readSamples = (file) => {
   if (!fs.existsSync(file)) {
-    return { samples: [], torn: null }
+    return { samples: [], torn: null, broken: null }
   }
   const text = fs.readFileSync(file, "utf8")
   const whole = text.lastIndexOf("\n") + 1
   const lines = text.slice(0, whole).split("\n").slice(0, -1)
+  const samples = []
+  for (const line of lines) {
+    try {
+      samples.push(JSON.parse(line))
+    } catch {
+      break
+    }
+  }
   return {
-    samples: lines.map((line) => JSON.parse(line)),
+    samples,
+    broken: samples.length === lines.length ? null : samples.length + 1,
     torn: whole === text.length ? null : Buffer.byteLength(text.slice(0, whole)),
   }
 }
 
 // The commit is recorded and not compared: the release names the compiler and
 // the image id the build, so a new commit alone changes nothing measured.
-const SHARED = ["machine", "cpu", "arena", "harness", "release"]
+const SHARED = ["machine", "cpu", "cores", "memoryGib", "arena", "harness", "release"]
 
 /** What keeps two samples of one profile from being compared, or null. */
 export const mismatch = (a, b) => {

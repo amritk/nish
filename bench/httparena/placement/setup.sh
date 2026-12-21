@@ -101,7 +101,13 @@ fi
 # leaves every Dockerfile as its author wrote it.
 ca_dir=$(mktemp -d)
 trap 'rm -rf "$ca_dir"' EXIT
-cp "${SSL_CERT_FILE:-/etc/ssl/certs/ca-certificates.crt}" "$ca_dir/proxy-ca.crt"
+if [ -n "${HTTPS_PROXY:-}" ]; then
+    ca=${SSL_CERT_FILE:-/etc/ssl/certs/ca-certificates.crt}
+    if ! cp "$ca" "$ca_dir/proxy-ca.crt"; then
+        echo "HTTPS_PROXY is set and its CA bundle $ca cannot be read; set SSL_CERT_FILE" >&2
+        exit 2
+    fi
+fi
 cat > "$ca_dir/Dockerfile" <<'DOCKERFILE'
 ARG BASE
 FROM ${BASE}
@@ -145,7 +151,11 @@ done
 build() {
     local tag=$1 context=$2 source
     shift 2
-    source=$(cd "$context" && find . -type f -print0 | sort -z | xargs -0 sha256sum | sha256sum | cut -d' ' -f1)
+    # The options count too: a new build argument is a new image.
+    source=$({
+        printf '%s\n' "$@"
+        cd "$context" && find . -type f -print0 | sort -z | xargs -0 sha256sum
+    } | sha256sum | cut -d' ' -f1)
     if [ "$(docker image inspect -f '{{index .Config.Labels "nish.placement.source"}}' "$tag" 2>/dev/null)" = "$source" ]; then
         echo "image $tag: already built"
         return

@@ -345,19 +345,22 @@ node bench/httparena/placement/report.mjs --group plain
 round, for `--rounds` rounds (5 by default). Each sample is written to
 `placement/results/<group>/` when it lands, so a stopped run continues where
 it stopped. On another machine it starts an unfinished profile again from
-round 1. A failed measurement is recorded as failed. `--smoke` takes one round
-and saves it under `build/`: it shows that the harness runs, and is not a
-result.
+round 1 and sets the old samples aside in a `.dropped` file. A failed
+measurement is recorded as failed, `--retry-failed` takes it again, and the
+exit status is 1 until it succeeds. `--smoke` takes one round and saves it
+under `build/`: it shows that the harness runs, and is not a result.
 
 `report.mjs` prints each side's median and spread, the A-vs-A band, and the
-rank and ratio of `nish` to the best side. A gap inside the band is a tie.
+rank and ratio of `nish` to the best side. The band is the largest gap between
+the two Nish sides in one round, as a share of Nish's median. A gap inside the
+band is a tie.
 `--check` runs it over the committed fixtures, `--complete` fails on a missing
 sample that the group's `GAPS.md` does not explain, and `--verify <file>`
 compares a file's generated section with the samples.
 
 `benchmark.sh` prunes Docker's unused volumes and dangling images and removes
 every `httparena-*` container when it starts and exits, so run it where that
-is safe, one run at a time.
+is safe. `run.mjs` refuses to start while another one runs on the machine.
 
 ### What the host file scales
 
@@ -388,12 +391,9 @@ is safe, one run at a time.
 `connections-1m` is bounded by the 20,000 descriptors a process may open in the
 container it was sized for.
 
-The paced profiles count a rate as held at 98% of the requests offered. The
-rates and connection counts above are ones every side held when each was tried
-once, and so was twice the `latency-1m` and `8gbit` rate. With 512 connections
-on the latency profiles, or 128 on `8gbit`, one side fell below 98% at a low
-rate and a high one alike, which points at the time the connections take to
-open and not at the rate.
+The paced profiles count a rate as held at 98% of the requests offered, and
+the report names every round that fell short. Their connection counts are low
+because the time connections take to open counts against the rate.
 
 ### What setup.sh changes
 

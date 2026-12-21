@@ -172,7 +172,6 @@ The other boards:
 | | `production-stack` | edge, Redis cache-aside, JWT auth and the server, reads and writes | `std/crypto/jwt.ts` | S5; a Redis client |
 | Reference | `pipelined` | 16 requests batched on each connection | removed upstream, so S4a took it out of `meta.json`; the route stays, on `listenHttp1` | — |
 | | `static-tls` | the 20 files over HTTP/1.1 on TLS | `nish/net/static` | WP39 G7 (#2010); RSA |
-| | `connections-5m` | five million held connections | the same listener | HttpArena's allowlist |
 
 Every figure this repository has is from a 4-vCPU VM with the load generator
 on the same CPUs, and `nish/net/prefork` is measured at 1, 2 and 4 cores

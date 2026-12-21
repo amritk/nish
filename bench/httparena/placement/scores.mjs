@@ -50,7 +50,7 @@ const rateFactor = (r) => (r.target_rate > 0 ? clamp(r.rps / (0.95 * r.target_ra
 
 const cpuOf = (r) => positive(r.cpu_per_req_us)
 const timeOf = (field) => (r) => quantity("time", r[field])
-const heldOf = (r) => positive(r.connections_reached) ?? positive(r.connections_open)
+const heldOf = (r) => positive(r.connections_reached ?? r.connections_open)
 const memoryOf = (r) => {
   const memory = quantity("size", r.memory)
   const held = heldOf(r)

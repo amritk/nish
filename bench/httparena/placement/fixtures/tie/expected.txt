@@ -1,6 +1,6 @@
 ### Profiles of the plain group
 
-- `baseline`: Fixture CPU, HttpArena `aaaaaaaaaaaa`, Nish 0.0.1 with the entry of `cccccccccccc`, machine `m-a`.
+- `baseline`: Fixture CPU, 4 CPUs, 16 GiB, HttpArena `aaaaaaaaaaaa`, Nish 0.0.1 with the entry of `cccccccccccc`, harness `h1`, machine `m-a`.
 
 | Profile | Ranked on | Nish | Best side | Nish / best | A-vs-A band | Nish's place |
 | --- | --- | --- | --- | --- | --- | --- |

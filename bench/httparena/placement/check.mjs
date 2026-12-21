@@ -7,12 +7,14 @@ import {
   entryDir,
   GROUPS,
   here,
+  mixedBy,
   pendingRuns,
   readHostProfile,
   readSamples,
   SIDES,
   sidesOf,
 } from "./board.mjs"
+import { takeLock } from "./lock.mjs"
 import { render, shortfalls } from "./render.mjs"
 import { sectionProblem } from "./section.mjs"
 
@@ -128,16 +130,57 @@ const sectionChecks = () => {
   return [
     ...expect("a section that matches", sectionProblem(page("table\n"), "table\n"), null),
     ...expect("a section that differs", sectionProblem(page("tables"), "table\n") !== null, true),
+    ...expect(
+      "a page with its markers the wrong way round",
+      sectionProblem("<!-- httparena-placement:end -->\n<!-- httparena-placement:begin -->\n", "") !== null,
+      true
+    ),
     ...expect("a page without the markers", sectionProblem("table\n", "table\n") !== null, true),
   ]
 }
 
 const sideChecks = () =>
-  expect(
-    "the sides of unary-grpc",
-    sidesOf("unary-grpc").map((side) => side.label),
-    SIDES.map((side) => side.label).filter((label) => label !== "genhttp-ioxide")
+  ["unary-grpc", "unary-grpc-tls"].flatMap((profile) =>
+    expect(
+      `the sides of ${profile}`,
+      sidesOf(profile).map((side) => side.label),
+      SIDES.map((side) => side.label).filter((label) => label !== "genhttp-ioxide")
+    )
   )
+
+/** Two samples that differ in any one of these must not share a table. */
+const identityChecks = () => {
+  const identity = {
+    machine: "m",
+    cpu: "c",
+    cores: 4,
+    memoryGib: 16,
+    arena: "a",
+    harness: "h",
+    release: "1",
+    image: "i",
+  }
+  const sample = (changed) => ({ framework: "nish", identity: { ...identity, ...changed } })
+  return [
+    ...Object.keys(identity).flatMap((field) =>
+      expect(
+        `samples that differ in ${field}`,
+        mixedBy([sample({}), sample({ [field]: "other" })]),
+        field === "image" ? "nish image" : field
+      )
+    ),
+    ...expect("samples of two entry commits", mixedBy([sample({}), sample({ commit: "other" })]), null),
+  ]
+}
+
+const lockCheck = async () => {
+  // The lock is a Linux abstract socket, as is everything run.mjs measures.
+  if (process.platform !== "linux") {
+    return []
+  }
+  const name = `nish-placement-check-${process.pid}`
+  return expect("a second run beside the first", [await takeLock(name), await takeLock(name)], [true, false])
+}
 
 const tornCheck = () => {
   const { samples, torn } = readSamples(path.join(fixtures, "torn/plain/baseline.jsonl"))
@@ -146,11 +189,13 @@ const tornCheck = () => {
 }
 
 /** Every failed check, in words. */
-export const checkHarness = (updateFixtures) => [
+export const checkHarness = async (updateFixtures) => [
   ...fixtureProblems(updateFixtures),
   ...listChecks(),
   ...pendingChecks(),
   ...sectionChecks(),
   ...sideChecks(),
   ...tornCheck(),
+  ...identityChecks(),
+  ...(await lockCheck()),
 ]

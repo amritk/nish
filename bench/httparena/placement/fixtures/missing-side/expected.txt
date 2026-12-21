@@ -1,10 +1,10 @@
 ### Profiles of the plain group
 
-- `baseline`: Fixture CPU, HttpArena `aaaaaaaaaaaa`, Nish 0.0.1 with the entry of `cccccccccccc`, machine `m-a`.
+- `baseline`: Fixture CPU, 4 CPUs, 16 GiB, HttpArena `aaaaaaaaaaaa`, Nish 0.0.1 with the entry of `cccccccccccc`, harness `h1`, machine `m-a`.
 
 | Profile | Ranked on | Nish | Best side | Nish / best | A-vs-A band | Nish's place |
 | --- | --- | --- | --- | --- | --- | --- |
-| `baseline` | requests/s | 1,000 | 1,200 (libuvcpp) | 0.83 | 4.0% | 2 of 3, tied with genhttp-ioxide |
+| `baseline` | requests/s | 1,000 | 1,200 (libuvcpp) | 0.83 | 4.0% | 2 of 3, tied with genhttp-ioxide (a side has 0 of 5 rounds) |
 
 **`baseline`** (requests/s)
 
@@ -15,8 +15,8 @@
 | nish | standard | 5 | 1,000 | 990 to 1,010 |
 | genhttp-ioxide | standard | 5 | 970 | 960 to 980 |
 
-- rama: 0 good rounds of 5.
-- proa: 0 good rounds of 5.
+- rama: good rounds: 0 of 5.
+- proa: good rounds: 0 of 5.
 
 Not complete:
 plain: baseline / proa: 0 good samples of 5, and no line in GAPS.md
