@@ -7758,8 +7758,8 @@ The run: Intel(R) Xeon(R) Processor @ 2.10GHz, 4 threads, `taskset -c 2`.
 7 interleaved rounds of 100,000 propagations (10^8 derivations) a run.
 `ns/derivation` is the best round. `spread` is `(max − min) / min`. The A-vs-A
 bands, each form against a byte copy of itself, are 1.1% for time and 0.0%
-for peak resident. The bench code is this stage's squash commit; the run was
-at branch commit `355de661`, whose bench code the squash carries unchanged.
+for peak resident. The bench code is `79ffae0a`, S5's squash commit on `main`; the run was
+at a pre-squash branch commit whose bench code the squash carries unchanged.
 
 | form | ns/derivation | median ms | spread | vs switch | vs §7.4 known call | vs §7.4 opaque call | peak resident KiB (median) | arena bytes a propagation | arena bytes building |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
