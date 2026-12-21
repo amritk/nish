@@ -191,15 +191,21 @@ const call = (args, log, timeout) =>
       }
     }
     let expired = false
+    let interrupted = false
     let hard
+    const halt = () => {
+      end("SIGTERM")
+      hard ??= setTimeout(() => end("SIGKILL"), 30_000)
+    }
     const soft = setTimeout(() => {
       expired = true
-      end("SIGTERM")
-      hard = setTimeout(() => end("SIGKILL"), 30_000)
+      halt()
     }, timeout)
+    // benchmark.sh still has its containers to remove, and a rerun started
+    // before it finishes would have its own removed with them.
     const interrupt = () => {
-      end("SIGTERM")
-      process.exit(130)
+      interrupted = true
+      halt()
     }
     process.once("SIGINT", interrupt)
     process.once("SIGTERM", interrupt)
@@ -209,6 +215,9 @@ const call = (args, log, timeout) =>
       process.off("SIGINT", interrupt)
       process.off("SIGTERM", interrupt)
       fs.closeSync(file)
+      if (interrupted) {
+        process.exit(130)
+      }
       resolve({ code, expired })
     }
     child.once("error", () => finish(null))

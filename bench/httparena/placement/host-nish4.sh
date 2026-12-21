@@ -56,12 +56,14 @@ PROFILES[echo-ws-limited]="1|10||512|ws-echo"          # 512, 4096
 PROFILES[async]="1|0||4096|async"                      # 32000
 
 # The three paced profiles offer a rate the slowest side still carries, since a
-# side that misses its rate is scored on the miss and on nothing else.
-PROFILES[latency-1m]="1|0||512|latency-1m"             # 1024
-PROFILES[latency-10k]="1|0||512|latency-10k"           # 1024
-PROFILES[8gbit]="1|0||128|8gbit"                       # 512
+# side that misses its rate is scored on the miss and on nothing else. Their
+# connections are fewer for the same reason: requests that fall due while the
+# connections open are lost, and on 4 CPUs opening 512 took over 2% of a run.
+PROFILES[latency-1m]="1|0||128|latency-1m"             # 1024
+PROFILES[latency-10k]="1|0||128|latency-10k"           # 1024
+PROFILES[8gbit]="1|0||32|8gbit"                        # 512
 ZRK_RATE_LATENCY_1M=40000                              # 1000000
-ZRK_RATE_LATENCY_10K=5000                              # 10000
+ZRK_RATE_LATENCY_10K=10000                             # 10000
 ZRK_RATE_8GBIT=5000                                    # 50000
 
 # The server and the client each hold one descriptor a connection, and a

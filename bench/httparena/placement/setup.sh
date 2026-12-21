@@ -5,8 +5,9 @@
 #   bench/httparena/placement/setup.sh <directory>
 #
 # This is the one place a small container is accommodated. It patches limits,
-# image builds and where two counters are read, never a load shape or a metric,
-# and prints the patch it applied. Rerunning it resets the checkout and builds
+# image builds, where two counters are read and, on a kernel without IPv6 or
+# kernel TLS, the two sides that need them. It never patches a load shape or a
+# metric, and it prints the patch it applied. Rerunning it resets the checkout and builds
 # only the images that are missing or whose sources changed.
 set -euo pipefail
 
@@ -62,6 +63,25 @@ if [ "$memlock" != unlimited ]; then
 fi
 if [ "$nofile" != unlimited ] && [ "$nofile" -lt 1048576 ]; then
     (cd "$ARENA/scripts" && sed -i "s/nofile=1048576:1048576/nofile=$nofile:$nofile/g" "${patched[@]}")
+fi
+# A kernel without IPv6 stops rama and genhttp-ioxide at start-up, since each
+# opens an IPv6 socket for traffic the load generators send over IPv4. A kernel
+# without the TLS module stops genhttp-ioxide too, so there it encrypts in
+# OpenSSL.
+replace() {
+    local file=$ARENA/frameworks/$1
+    grep -qF -- "$2" "$file" || { echo "$1 no longer has: $2" >&2; exit 1; }
+    sed -i "s/$2/$3/g" "$file"
+}
+if [ ! -e /proc/net/if_inet6 ]; then
+    replace rama/src/server.rs 'default_ipv6(8443)' 'default_ipv4(8443)'
+    replace genhttp-ioxide/Program.cs 'HttpProtocols.Http1);' 'HttpProtocols.Http1, dualStack: false);'
+    replace genhttp-ioxide/Program.cs 'HttpProtocols.Http1AndHttp2);' 'HttpProtocols.Http1AndHttp2, dualStack: false);'
+    replace genhttp-ioxide/Program.cs 'HttpProtocols.All);' 'HttpProtocols.All, dualStack: false);'
+fi
+modprobe tls 2>/dev/null || true
+if ! grep -qw tls /proc/sys/net/ipv4/tcp_available_ulp 2>/dev/null; then
+    replace genhttp-ioxide/Program.cs 'TxKernelTls = kernelTls' 'TxKernelTls = false'
 fi
 git -C "$ARENA" --no-pager diff
 
