@@ -1,6 +1,6 @@
 // `copyBytes` given as a function value (std/bytes.ts). `apply(copyBytes, 9)`
 // makes the instance `apply<copyBytes>`, whose one call names `copyBytes` for
-// every caller, so `holdCallerContracts` in `src/panics.ts` keeps the contract
+// every caller, so `holdCallerContracts` in `src/analysis/panics.ts` keeps the contract
 // all or nothing (its `passed` set) rather than held per call: the unproven
 // count inside `apply` reaches the callee's `panic`, and so does `main`'s
 // proven direct call. Both lines are errors (`expected.json`); without the

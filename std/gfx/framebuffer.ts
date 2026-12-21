@@ -20,7 +20,7 @@
  */
 
 import { GFX_FRAME } from "nish/gfx/sprite"
-// @ts-expect-error `nish/gfx/page` is the page's own module, whose text the compiler holds (src/page-modules.ts): no file for tsc.
+// @ts-expect-error `nish/gfx/page` is the page's own module, whose text the compiler holds (src/features/module-storage/page.ts): no file for tsc.
 import { nishPageGfxPresent } from "nish/gfx/page"
 
 /** The widest framebuffer, in pixels: `GFX_FRAMEBUFFER`'s width. */

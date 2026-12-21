@@ -360,7 +360,7 @@ A-vs-A band ±0.2%.
 **The emitter writes it rotated.** The gap was the loop's layout, not the
 overflow check. LLVM's loop rotation declines this loop because its latch
 already exits to the checked replay, so the emitter writes the rotated shape
-itself (`src/emit-accumulate.ts`, "Rotation"): `entry` tests a copy of the
+itself (`src/features/accumulate/emit.ts`, "Rotation"): `entry` tests a copy of the
 body's `n < 2` and goes to a clone of the base side with the first values put
 in, so its checked add of 0 folds; `rec.body` keeps the test at the latch.
 The borrow, its `usub.with.overflow` and the cold replay in `rec.call` are
@@ -399,7 +399,7 @@ passes): Nish 146,960,765 instructions (2,939,215,298 in all), C 120,194,071
 (2,403,881,421), the same 1.22x as below. The fix, `boolean[]` elements as
 `i8` with early index guards, is S4's
 [#3457](https://github.com/amritk/nish/pull/3457), unmerged when this was
-recorded; until it lands, the `i1` element type `src/types.ts` chooses keeps
+recorded; until it lands, the `i1` element type `src/checker/types.ts` chooses keeps
 the clear and count loops scalar, as below.
 
 ### Before S9
@@ -463,10 +463,10 @@ Only the two changes together go below C. These are instruction counts; no
 variant was timed.
 
 **Route, and why the row is escalated.** The element type is chosen in
-`src/types.ts` (`llvmType`, `case T_BOOL: return "i1"`) and used by the
-array emitter in `src/emit-arrays.ts`. Neither file is in S4's files;
-`src/emit-arrays.ts` is S6's, but `src/types.ts` is in no stage's files. The
-index-check half belongs to S4's `src/bounds.ts` and `src/ranges.ts`, but
+`src/checker/types.ts` (`llvmType`, `case T_BOOL: return "i1"`) and used by the
+array emitter in `src/codegen/arrays.ts`. Neither file is in S4's files;
+`src/codegen/arrays.ts` is S6's, but `src/checker/types.ts` is in no stage's files. The
+index-check half belongs to S4's `src/analysis/bounds.ts` and `src/analysis/ranges.ts`, but
 alone it saves 200M of the 535M gap. Proving the indexes in the source
 (the length written as a literal) made it worse in the speed build:
 3,653M in all, because the mark loop's `composite[j]` line rose from 457M to
@@ -477,7 +477,7 @@ Rust executes 2.4x Nish's instructions and is still slower, so instruction
 count alone does not set this row.
 
 **S4: both halves landed, sieve level with C.** S4 stores a `boolean[]`
-element as an `i8` slot in `src/emit-arrays.ts`: a store widens the `i1`
+element as an `i8` slot in `src/codegen/arrays.ts`: a store widens the `i1`
 with `zext`, a load reads the byte with `!range !{i8 0, i8 2}` and
 truncates it, and a `boolean` scalar stays `i1`. The byte in memory is the
 same 0 or 1 as before. It moves the golden IR of the 13 `tests/cases`
@@ -485,10 +485,10 @@ and 2 `tests/link` programs that index a `boolean[]` (from
 `arr_bounds_returned` to `tests/link/thread_task_string`), regenerated with
 the suite's tooling.
 
-For the index checks, `src/bounds.ts` (`countedLoop`) recognises a counted
+For the index checks, `src/analysis/bounds.ts` (`countedLoop`) recognises a counted
 `for` loop (`v <= L` or `v < L`, stepped by `++` or `+= s`) whose limit and
 step are literals or locals the loop does not write, and `emitIndexGuards`
-in `src/emit-arrays.ts` computes one flag in the preheader: `may = first < 0 | step < 0 | limit >= len` for `<=` (`>` for
+in `src/codegen/arrays.ts` computes one flag in the preheader: `may = first < 0 | step < 0 | limit >= len` for `<=` (`>` for
 `<`). Each in-loop check of an array indexed by the counter becomes
 `br i1 may, bounds.test, bounds.ok`, and `bounds.test` runs the full check:
 no check is dropped, and the loop still panics on the pass that reaches a bad
@@ -672,7 +672,7 @@ The attribution run, the same run as fib's attribution. A-vs-A band ±4.1%.
 **Cause, as a hypothesis: a `cmov` on the loop-carried chain.** Nish and
 generic Rust run the same 8.5 instructions per iteration and take the same
 time. Neither of Nish's emitters writes a select: `emitDiscriminantTest`
-(`src/emit-result.ts`) writes the tag test and the `if` emitter writes a
+(`src/codegen/result.ts`) writes the tag test and the `if` emitter writes a
 `br`. SimplifyCFG folds that diamond into a select, and `llc` lowers it to a
 `cmovne` on the accumulator. The loop is unrolled x2, with one half on a
 `cmov` and the other on a branch. The `Err` side is taken on all but one
@@ -747,7 +747,7 @@ discharges them. The gap is not the checks.
 - The tuning that does move the loop is the `"tune-cpu"` function
   attribute: `haswell`, `skylake` and `x86-64-v3` give the same bytes, with
   the loop's `cmov` gone; `sandybridge` and `generic` give the base's bytes.
-  The module's function attributes come from `src/target.ts`.
+  The module's function attributes come from `src/codegen/target.ts`.
 - `-x86-cmov-converter-threshold` at 0, 1, 2, 3 and 8, passed to LTO
   codegen with `-Wl,-mllvm`, leaves the binary byte-identical: the threshold
   is not a lever.
@@ -874,12 +874,12 @@ cachegrind:
 
 The kernels are the same count. The difference is the zero-fill of
 `new Array<f64>(n)` (`bench/par-compute.ts`), which the array emitter
-writes as a `memset` (`src/emit-arrays.ts`, the `NodeKind.New` branch).
+writes as a `memset` (`src/codegen/arrays.ts`, the `NodeKind.New` branch).
 Rust's twin gets its zeroed buffer from `calloc`. Timed with an
 `LD_PRELOAD` shim over five runs, the fill takes 12.7 to 14.6 ms, on the main
 thread before the tasks start. Page faults are equal on both sides.
 
-**Route (S6).** `src/emit-arrays.ts` drops the fill when every element is
+**Route (S6).** `src/codegen/arrays.ts` drops the fill when every element is
 written before any read. If proving that needs analysis outside S6's files,
 or a change to the runtime allocator, the row is escalated then.
 
@@ -1052,10 +1052,10 @@ There are 3,200,000 adds: 16 rounds × 4 tasks × 50,000. (27.0 − 15.5) ×
 3.2M is 36.8M, which matches the 36.5M whole-program difference from Rayon.
 Rust's loop increments its bin with one `lock incl`. Around the same
 `lock incl`, Nish's adds two `jo` overflow tests and reloads, on every add,
-`Job.bins`, the array (`src/emit-parallel.ts`, `loadField`), its length
-(`src/emit-arrays.ts`, `baseLength`), the data pointer (`elementPointer`)
+`Job.bins`, the array (`src/features/parallel/emit.ts`, `loadField`), its length
+(`src/codegen/arrays.ts`, `baseLength`), the data pointer (`elementPointer`)
 and `j.count`, and runs an index check. The chain is `emitAtomicBody`
-(`src/emit-parallel.ts`) → `checkedFieldElement` (`src/emit-arrays.ts`) →
+(`src/features/parallel/emit.ts`) → `checkedFieldElement` (`src/codegen/arrays.ts`) →
 `emitRangeCheck`, which is unconditional: it never consults the prover's
 proven-index set. The seq_cst `atomicrmw` stops LLVM from hoisting the
 loads. The bins share no cache line with other data: the array is 64-byte
@@ -1064,9 +1064,9 @@ aligned.
 That these instructions explain the time gap is a hypothesis; the count
 difference is measured.
 
-**Route (S6).** Let `src/bounds.ts` prove `v & 15 < 16` against
+**Route (S6).** Let `src/analysis/bounds.ts` prove `v & 15 < 16` against
 `new AtomicI32Array(16)` and emit a body that skips `emitRangeCheck` for a
-proven index (routed through `src/parallel.ts`), and mark the reloaded
+proven index (routed through `src/features/parallel/parallel.ts`), and mark the reloaded
 loads `!invariant.load` so they can leave the loop.
 
 ## json typed, citm_catalog.json: slower than simdjson full (2.47x)
@@ -1100,14 +1100,14 @@ decoder. One fact points away from the tokenizer: the tokenize citm row
 above passes the gate. Its gate columns are serde_json (0.79x) and
 serde_json native (0.77x); that table has no simdjson full row, and its
 1.07x against simdjson On-Demand is not a gate column. If so, the extra cost is in the decoder built on it:
-`JsonDecoder` (`std/json-typed.ts`) and the code `src/emit-json.ts` and
-`src/json-typed.ts` emit for each field. Nish already beats serde_json on
+`JsonDecoder` (`std/json-typed.ts`) and the code `src/features/json/emit.ts` and
+`src/features/json/typed.ts` emit for each field. Nish already beats serde_json on
 this row.
 
 **Route (S8).** S8's attribution todo profiles this row on a `-g` build,
 split per function, against the same-work columns. Its candidates are key
 matching, allocation per object and number conversion, in
-`src/emit-json.ts`, `src/json-typed.ts` or `std/json-typed.ts`. If the split
+`src/features/json/emit.ts`, `src/features/json/typed.ts` or `std/json-typed.ts`. If the split
 shows the tokenizer holds the cost (for example, the byte-at-a-time scan
 that simdjson's 64-byte SIMD stage 1 replaces), the change is S7's, in
 `std/json-tokenizer.ts`. Until the split, no fix is named.
@@ -1165,6 +1165,6 @@ each time. `itoa` writes four digits per iteration with no checks. The
 writer's state tracking in `std/json.ts` (`jsonWriterValueDue` and its bit
 stacks) adds about 28 instructions per integer.
 
-**Route.** Both files are outside S8's files: `src/emit-json.ts` could
+**Route.** Both files are outside S8's files: `src/features/json/emit.ts` could
 only route the calls elsewhere. The row is escalated above until a stage
 owns `std/bytes.ts`.

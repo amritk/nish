@@ -34,7 +34,7 @@ the payload's offset does not depend on its alignment: one shift amount in the
 emitter and one union offset in the header. Every supported data layout is
 little-endian, so bit 0 of the word is byte 0 of the struct.
 
-`TypeTable.resultByValue` in `src/types.ts` is the one place that decides. The
+`TypeTable.resultByValue` in `src/checker/types.ts` is the one place that decides. The
 payloads that qualify are `void`, `boolean`, `u8`, `u16`, `i32`, `u32` and
 `f32`; `i64`, `u64` and `f64` are too wide for the word (they pass as wider arms
 instead, §4), and a string, array, class, nullable or nested `Result` is a
@@ -157,13 +157,13 @@ C written the way `nish` emits matched Nish exactly, so this was the shape and
 not the code generation. What separates the fast rows from the slow ones is
 whether the ok arm and the error arm are ever separate SSA values. Respelling
 the pack the way clang does (through a two-word alloca) gave byte-identical
-assembly, so the shorter `shl`/`or` IR stayed (`src/emit-result.ts`).
+assembly, so the shorter `shl`/`or` IR stayed (`src/codegen/result.ts`).
 
 ### That step has since been taken (WP15), in two halves
 
 A non-exported function takes and answers a by-value `Result` in a private
 shape, on exactly the condition that gives it `internal` linkage: `privateAbi`
-in `src/emit-result.ts` is `strictExports && !exported`, so
+in `src/codegen/result.ts` is `strictExports && !exported`, so
 `--no-strict-exports` turns it off with the linkage, and the interop
 generators, which see exported functions only, are untouched. A cross-module
 call was then always packed; since #3293 only an `ABI_HOST` boundary (a
@@ -200,7 +200,7 @@ between Nish functions as its arms, `{ i1, i64, i64 }` (`RESULT_WIDE_ARMS`,
 an `f32`/`f64` arm through a bitcast): the callee builds the aggregate where it
 would have allocated, and the caller unpacks it into the entry-block `alloca`
 the rest of the lowering already reads. `TypeTable.passesResultByValue` and
-`travelsAsArms` in `src/types.ts` decide, from the type and the function's
+`travelsAsArms` in `src/checker/types.ts` decide, from the type and the function's
 `resultAbi`:
 
 | ABI (`FunctionSig.resultAbi`) | who | word-sized `Result` | wide all-scalar `Result` |
@@ -211,7 +211,7 @@ the rest of the lowering already reads. `TypeTable.passesResultByValue` and
 
 `FunctionSig.described` marks the functions a host is handed: the root
 package's own non-foreign definitions outside a host source
-(`markHostDescribed` in `src/compilation.ts`). It runs once every generic
+(`markHostDescribed` in `src/driver/compilation.ts`). It runs once every generic
 instantiation is drained, so it covers every function `--emit-header` lists,
 a generic function's and a generic class method's instances included
 (`res_wide_gen` in the `interop` block of `tests/run.js` checks both under
@@ -231,7 +231,7 @@ ABI they had: `halfWide` in the WP17 block of `tests/run.js` returns
 `struct nish_result_i64_i32 *` to a C driver while the private functions it
 calls pass the arms. Where a call joins two ABIs — a `nish/threads` task whose
 entry is an export under `--emit-header` — the spawn converts the operand on
-the spawning thread (`entryOperands` in `src/emit-parallel.ts`).
+the spawning thread (`entryOperands` in `src/features/parallel/emit.ts`).
 
 Measured on Linux x64, `--profile speed`, 10M calls (`leak6` / `ctl6`):
 
@@ -249,10 +249,10 @@ function is Nish: every `std/` export and method, and every export of a plain
 native build. `Cursor.next()` built the word from its arms, and the caller,
 in the program's module, shifted and masked it back into them. It now travels
 as `{ i1, i32, i32 }`, as it does for `ABI_PRIVATE`: `llvmAbiType` and
-`travelsAsArms` in `src/types.ts` give the word only to `ABI_HOST`. Every site
+`travelsAsArms` in `src/checker/types.ts` give the word only to `ABI_HOST`. Every site
 that packs or unpacks asks those two (call, return, fnref and closure thunks,
 async frames, thread entries), so none changed but the answer; `entryOperands`
-in `src/emit-parallel.ts` already converts by the operand's LLVM type.
+in `src/features/parallel/emit.ts` already converts by the operand's LLVM type.
 
 `ABI_HOST` is unchanged byte for byte: the 28 `tests/cases` programs with an
 export that both compilers build under `--emit-header` and
@@ -476,8 +476,8 @@ WP17 landed in stage0 and `src/` together, as WP16 had, and the IR oracle held
 them byte-identical (274 of 274 programs) before the bootstrap was allowed to
 reach its fixed point. stage0 is gone now
 ([wp19-stage0-retirement.md](wp19-stage0-retirement.md)); the DWARF for a
-`Result` (`src/debug.ts`, [§`-g` on both sides](wp14-selfhost.md#-g-on-both-sides))
-and the C shapes above (`src/interop-*.ts`, [wp14-selfhost.md](wp14-selfhost.md)
+`Result` (`src/codegen/debug.ts`, [§`-g` on both sides](wp14-selfhost.md#-g-on-both-sides))
+and the C shapes above (`src/interop/*.ts`, [wp14-selfhost.md](wp14-selfhost.md)
 §7) are `src/`'s like everything else.
 
 **Nish-0 did not grow.** Rule 5 of [wp14-selfhost.md](wp14-selfhost.md) §6 did

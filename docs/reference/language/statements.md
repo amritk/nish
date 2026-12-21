@@ -309,7 +309,7 @@ no `break` aimed at it; a labelled block whose statements terminate and no
 `break` names. A `break` aimed at a statement is an unlabelled one directly
 inside it or a labelled one that names it from any depth, so a `break outer`
 in an inner loop makes `outer: while (true)` one that may finish. Any other
-loop may run zero times and does not terminate. Rules (`src/statements.ts`, `checker.ts`):
+loop may run zero times and does not terminate. Rules (`src/checker/statements.ts`, `checker.ts`):
 
 - A non-`void` function's body must terminate
   (`must return a value of type i32 on every path`,
@@ -328,7 +328,7 @@ Some lines type-check and still cannot be what their author meant. Rust
 warns about most of them and Clippy denies the rest. Here each one is an
 error, because it is a bug far more often than it is a choice. Each rule fires only
 where the answer is certain, and each has a spelling that says "on purpose".
-Rules (`src/hygiene.ts`):
+Rules (`src/checker/hygiene.ts`):
 
 - **A local is read at least once** (NL2712). A `let` or `const`, a
   `for...of` binding included, that nothing reads is

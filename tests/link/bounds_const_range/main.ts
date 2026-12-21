@@ -1,4 +1,4 @@
-// `noteConstRange` (`src/bounds.ts`): a `const` integer keeps its
+// `noteConstRange` (`src/analysis/bounds.ts`): a `const` integer keeps its
 // initialiser's range for the lines that read it (`State.rangeVar`). `q` is a
 // quotient by a divisor of at least two, so it is at least half the least
 // `i64`, and `q - 1` cannot overflow; nothing but the recorded range says so,

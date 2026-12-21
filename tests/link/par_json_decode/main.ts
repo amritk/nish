@@ -4,7 +4,7 @@
 // that keeps the caller's bytes in `src`; everything else in both is what
 // their constructors allocated. A decode into a class of number fields calls
 // only the decoder's own methods on it (`decodesNumbers` in
-// src/attributes.ts), and those write nowhere under `src` (`ownWrites`).
+// src/analysis/attributes.ts), and those write nowhere under `src` (`ownWrites`).
 // Before, a decode was taken to write anything it was handed, and this was
 // refused. Every 40th record is malformed, so the failing path runs too. The
 // checksum is the serial loop's, and the caller's bytes read the same after

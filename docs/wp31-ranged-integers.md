@@ -24,7 +24,7 @@ argument is a type, and a bound is a number (§4).
 | 3 | Representation | Always `i32`, in both number modes. Bounds must lie in `i32`. No relation to `u8`/`u16`/`u32` beyond an explicit conversion (§5). | The smallest width that fits, or `u32` above `INT_MAX`. |
 | 4 | Entering the range | A checked entry: an unproven value is compared once and the program panics outside the range; no check where the literal, the source type or the flow facts prove it; an out-of-range literal is a compile error (§6). | A compile error for every unproven value; a conversion builtin. |
 | 5 | Leaving the range | Every operator reads a ranged value as `i32`. The range survives copies, `const`, reads, returns and type arguments. Nothing computes a range (§7). | Interval arithmetic in the types. |
-| 6 | Feeding `src/bounds.ts` | The type answers `nonNegative` and `maxIndex` directly, with no invalidation rule (§8). | Recording the range as facts that assignments forget. |
+| 6 | Feeding `src/analysis/bounds.ts` | The type answers `nonNegative` and `maxIndex` directly, with no invalidation rule (§8). | Recording the range as facts that assignments forget. |
 | 7 | Interop and `-g` | `int32_t` in C, `number` in `.d.ts`, the range in the comment above both, a `RangeError` at the N-API and wasm bridges, G8's `nish_gen_` names, a DWARF typedef (§9). | `DW_TAG_subrange_type`, which LLVM 18 cannot write. |
 
 ## 2. What it can and cannot prove
@@ -150,10 +150,10 @@ criterion.
 depend on its values, instantiations would multiply with every operator, and
 overflow would have to be modelled in the type system.
 
-## 8. One more fact source for `src/bounds.ts`
+## 8. One more fact source for `src/analysis/bounds.ts`
 
 **The type answers; the state does not store.** `declaredRange(type)` in
-`src/types.ts` answers `[Lo, Hi]` for a ranged type and the natural ranges of
+`src/checker/types.ts` answers `[Lo, Hi]` for a ranged type and the natural ranges of
 `u8`, `u16`, `u32` and `u64`. `knownNonNegative` answers true for `Lo >= 0`, and
 `maxIndexOf` also considers `Hi + 1`. No invalidation is needed: every write to
 a ranged local is an entry, so the value is in range at every program point

@@ -124,18 +124,18 @@ const total = parallelReduce(src, (a, b) => a + b, 0);
   hold the caller's memory, and that is read field by field: through the
   constructor that filled each field, the constructors of the objects it
   holds, and each method a constructor calls on `this` (`markCovers`,
-  `methodKeeps` and `ownWrites` in `src/attributes.ts`). So a body may write
+  `methodKeeps` and `ownWrites` in `src/analysis/attributes.ts`). So a body may write
   the stack a reader built beside the bytes it keeps, and step a
   `JsonTokenizer` or a `JsonDecoder` over the caller's bytes (§11).
 - **The module is ordinary Nish.** `std/threads.ts` writes both functions as
   the sequential loop that runs under Node. The compiler recognises the two
   templates by module and name, and replaces the chunk loop with a call to
-  `nish_parallel_range` (`src/emit-parallel.ts`).
+  `nish_parallel_range` (`src/features/parallel/emit.ts`).
 - **A body may allocate, and gives the memory back per element.** It gets an
-  arena scope of its own (`scopeParallelBodies` in `src/attributes.ts`) and the
+  arena scope of its own (`scopeParallelBodies` in `src/analysis/attributes.ts`) and the
   warning NL9012 (§8a). A body that touches `Arena` is refused (NL2351).
 - **The grain is sized from the body**: `2^21` over a static cost estimate
-  (`mapGrain` in `src/parallel.ts`). A map within its grain calls its loop
+  (`mapGrain` in `src/features/parallel/parallel.ts`). A map within its grain calls its loop
   directly. P1 first shipped a constant 2^20, then `2^22` over the estimate
   until the worker pool (§8a).
 - **`--threads` is implied** by importing the module (wp20 §8c.3). This is a
@@ -547,7 +547,7 @@ likes.** The release is unsound only if memory older than the element comes to
 hold a pointer into it. A body without a shared write stores only into memory
 allocated during the same element, so nothing older can, and what it made is
 reachable afterwards only through its result, which crosses by copy
-(`elementContained`, `src/parallel.ts`). Bodies cannot capture a lock, a guard,
+(`elementContained`, `src/features/parallel/parallel.ts`). Bodies cannot capture a lock, a guard,
 a channel or a scope, so no guarded store or `send` slips past the shared-write
 rule. The general `contained` fact is unchanged: a callee's arena scope is
 still proved by the escape analysis alone, because a callee's caller may hold
@@ -637,7 +637,7 @@ The loop against its own copy differs by 1.0%, 2.0%, 3.3% and 1.3% on the
 minimum and by 9.1%, 3.4%, 2.8% and 0.2% on the median, row by row, so the
 noise band is up to 3.3% on a minimum and up to 9.1% on a median. Two chunks
 of 2^20 units are the first whose wins, 1.31x and 1.19x, clear both, so
-`REGION_COST` in `src/parallel.ts` is 2^21: `(x) => x + 1` is divided past
+`REGION_COST` in `src/features/parallel/parallel.ts` is 2^21: `(x) => x + 1` is divided past
 699,050 elements, into two chunks of 349,525, instead of past 1,398,101. Two
 chunks of 2^19 units, a grain of 2^20, were rejected because only their
 minimum's win, 1.16x, is established: the median's 1.04x is more than that

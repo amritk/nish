@@ -157,7 +157,7 @@ spelling that reaches the success payload without deciding what happens to the
 failure, so the success path cannot be written before the error path is
 handled.
 
-Narrowing is the same engine as `T | null` (`src/expressions.ts`) and
+Narrowing is the same engine as `T | null` (`src/checker/expressions.ts`) and
 obeys the same rules: it applies to a **variable**, not a property path; it
 ends at any assignment to that variable; and it is dropped before a loop that
 assigns it. All three spellings compose with `!`, `&&`, `||` and the ternary,

@@ -31,7 +31,7 @@ Stages A to C landed: both compilers accept `const f = (...) => ...`, both spell
 
 ## WP22 D — reject a function definition
 Rejecting `function` withdraws an accepted construct. What is left is 101 non-`async` definitions, each a refused form under test or kept for a reason the allowlist records, and the `async` ones, which have no arrow spelling to move to ([§7](../../docs/wp22-arrow-functions.md#7-the-surfaces-measured), [§9a](../../docs/wp22-arrow-functions.md#9a-the-function-declarations-stage-d-may-not-simply-delete)). The diagnostics naming the entry still say `export function main`; rewording them retires NL2229 and NL2149 for a spelling change, which is stage D's to do.
-Likely files: `src/parser.ts`, `src/checker*.ts`, `tests/function-spelling-allowlist.txt`.
+Likely files: `src/syntax/parser.ts`, `src/checker*.ts`, `tests/function-spelling-allowlist.txt`.
 
 ### Decision needed
 Whether stage D happens at all ([§10](../../docs/wp22-arrow-functions.md#10-open)). Do it now: a breaking minor on 0.x, cheaper than a major after 1.0. Leave it undone: no break, but two spellings stay accepted. The note does not recommend either.

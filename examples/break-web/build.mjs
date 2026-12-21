@@ -18,7 +18,7 @@
 //
 // It also writes examples/break-web/help.ts, the compiler's `--help` in its
 // colours as a string, which game.ts hands the director: the help the intro
-// breaks apart is the terminal game's, word for word (src/break.ts passes
+// breaks apart is the terminal game's, word for word (src/break/break.ts passes
 // `helpText(new Style(true, true), "")`, and std/cli cannot be imported
 // under --deterministic).
 //
@@ -127,6 +127,7 @@ const inputs = () => {
     path.join(here, "shell.mjs"),
     path.join(root, "runtime", "runtime-wasm.c"),
     path.join(root, "scripts", "build.sh"),
+    path.join(root, "runtime", "wasm-memories.mjs"),
     ...PAGE.map((f) => path.join(root, "runtime", f)),
   ]
   const hashes = {}
@@ -317,9 +318,17 @@ if (fs.existsSync(out) && !fs.readdirSync(out).every((name) => written.has(name)
   fail(`--out ${out} holds files this build did not write; name a new directory`)
 }
 
-/** Runs `cmd` in this directory; exits with its output when it fails. */
+/**
+ * Runs `cmd` in this directory; exits with its output when it fails. The page
+ * links one memory whatever the caller's NISH_WASM_MEMORIES, so the committed
+ * module does not move with it.
+ */
 const run = (cmd, args) => {
-  const r = spawnSync(cmd, args, { cwd: here, encoding: "utf8" })
+  const r = spawnSync(cmd, args, {
+    cwd: here,
+    encoding: "utf8",
+    env: { ...process.env, NISH_WASM_MEMORIES: "1" },
+  })
   if (r.status !== 0) {
     fail(`${cmd} ${args.join(" ")} failed\n${r.error?.message ?? ""}${r.stdout ?? ""}${r.stderr ?? ""}`)
   }
