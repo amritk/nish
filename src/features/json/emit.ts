@@ -130,6 +130,7 @@ import {
   JSON_KEYWORD_MULTIPLE_OF,
   JSON_KEYWORD_PATTERN,
   JSON_KEYWORD_UNIQUE_ITEMS,
+  JSON_COERCE_DECODER,
 } from "./typed"
 import {
   CheckedProgram,
@@ -276,12 +277,15 @@ const jsonQueuePart = (
   name: string,
   tag: string
 ): string => {
-  if (emitter.jsonPartNames.add(name)) {
-    const part = new JsonPart(kind, info, value, from.receiver, from.home, name)
+  // An enum's or a union's part may be reached by a strict decode and a
+  // coerced one in one module, and each reads through its own decoder.
+  const symbol = from.receiver.name === JSON_COERCE_DECODER ? `${name}.coerce` : name
+  if (emitter.jsonPartNames.add(symbol)) {
+    const part = new JsonPart(kind, info, value, from.receiver, from.home, symbol)
     part.tag = tag
     emitter.jsonParts.push(part)
   }
-  return name
+  return symbol
 }
 
 /** The symbol of the variant `info`'s fields read after its tag, the field `tag`, queued the first time. */
@@ -303,6 +307,25 @@ const jsonFail = (emitter: Emitter, message: string): void => {
 /** `%struct.<symbol>*`, the type an object of `info` is passed as. */
 const jsonObjectType = (info: StructInfo): string => `%struct.${info.symbol}*`
 
+/** The `JsonDecoder` field `d` of `JsonCoerceDecoder`, and that decoder's class. */
+class JsonInner {
+  field: FieldInfo
+  info: StructInfo
+  constructor(field: FieldInfo, info: StructInfo) {
+    this.field = field
+    this.info = info
+  }
+}
+
+/** The decoder `receiver` reads through, when it is `JsonCoerceDecoder`, or `null`. */
+const jsonInnerDecoder = (emitter: Emitter, receiver: StructInfo): JsonInner | null => {
+  if (receiver.name !== JSON_COERCE_DECODER) {
+    return null
+  }
+  const field = receiver.field("d")
+  return field === null ? null : new JsonInner(field, structInfoOf(emitter, field.type))
+}
+
 /**
  * A call of the method `name` of `receiver` on `self` with `args` already
  * typed (`<type> <value>`), answering its value, or `"void"`. A method that
@@ -318,6 +341,11 @@ const jsonCallMethod = (
 ): string => {
   const sig = receiver.method(name)
   if (sig === null) {
+    // `JsonCoerceDecoder` reads through the `JsonDecoder` it holds as `d`.
+    const inner = jsonInnerDecoder(emitter, receiver)
+    if (inner !== null) {
+      return jsonCallMethod(emitter, inner.info, name, loadField(emitter, receiver, self, inner.field), args)
+    }
     jsonFail(emitter, `\`${receiver.name}\` has no method \`${name}\``)
     return "void"
   }
@@ -430,12 +458,19 @@ const jsonEnumValues = (emitter: Emitter, f: JsonField): i32[] => {
 
 /** Whether the decoder has not failed: one load of its `failed`, compared with `0`. */
 const jsonDecoderOk = (emitter: Emitter, part: JsonPart): string => {
-  const code = part.receiver.field("failed")
+  let receiver = part.receiver
+  let self = "%r"
+  const inner = jsonInnerDecoder(emitter, receiver)
+  if (inner !== null) {
+    self = loadField(emitter, receiver, self, inner.field)
+    receiver = inner.info
+  }
+  const code = receiver.field("failed")
   if (code === null) {
-    jsonFail(emitter, `\`${part.receiver.name}\` has no \`failed\``)
+    jsonFail(emitter, `\`${receiver.name}\` has no \`failed\``)
     return "true"
   }
-  const failed = loadField(emitter, part.receiver, "%r", code)
+  const failed = loadField(emitter, receiver, self, code)
   return emitter.fn.emitValue(`icmp eq ${emitter.llvm(code.type)} ${failed}, 0`)
 }
 
@@ -1480,7 +1515,13 @@ const jsonCallCheck = (emitter: Emitter, part: JsonPart, c: JsonConstraint, args
     jsonFail(emitter, `keyword ${c.keyword} has no \`nish/json-constraints\` check`)
     return
   }
-  const operands: string[] = [`${jsonObjectType(part.receiver)} %r`]
+  // A check takes the `JsonDecoder` a coerced decode reads through.
+  let operand = `${jsonObjectType(part.receiver)} %r`
+  const inner = jsonInnerDecoder(emitter, part.receiver)
+  if (inner !== null) {
+    operand = `${jsonObjectType(inner.info)} ${loadField(emitter, part.receiver, "%r", inner.field)}`
+  }
+  const operands: string[] = [operand]
   for (const arg of args) {
     operands.push(arg)
   }

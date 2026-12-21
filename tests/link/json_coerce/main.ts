@@ -5,8 +5,9 @@
 // its default; a missing key takes its default, a duplicate's value is
 // dropped and an unknown key ignored. `reason` and `errorAt` name the first
 // repair, `stopped` the problem reading stopped at, and the repair log each
-// repair in order. `Strict` is the same class without the option: each input
-// it refuses is one `Loose` repairs.
+// repair in order. A coerce class is decoded through `JsonCoerceDecoder` and
+// `jsonDecodeCoerce`; `Strict` is a class without the option, decoded through
+// `JsonDecoder`, which refuses what `Loose` repairs.
 import { jsonPointerEscape } from "nish/json-pointer";
 import { JSON_TOK_END, JSON_TOK_NUMBER, JsonLimits, JsonTokenizer } from "nish/json-tokenizer";
 import {
@@ -20,8 +21,10 @@ import {
   JSON_REPAIR_CONVERTED,
   JSON_REPAIR_DEFAULTED,
   JSON_REPAIR_DROPPED,
+  JsonCoerceDecoder,
   JsonDecoder,
   jsonDecode,
+  jsonDecodeCoerce,
   jsonPointerAt,
 } from "nish/json-typed";
 import { Suite } from "nish/testing";
@@ -82,13 +85,18 @@ const bytes = (s: string): u8[] => {
   return out;
 };
 
-const decoder = (text: string): JsonDecoder => {
+const decoder = (text: string): JsonCoerceDecoder => {
+  const src = bytes(text);
+  return new JsonCoerceDecoder(src, 0, toI32(src.length), new JsonLimits());
+};
+
+const strict = (text: string): JsonDecoder => {
   const src = bytes(text);
   return new JsonDecoder(src, 0, toI32(src.length), new JsonLimits());
 };
 
 /** One line per logged repair: offset, code, action. */
-const log = (d: JsonDecoder): string => {
+const log = (d: JsonCoerceDecoder): string => {
   let out = "";
   for (let i: i32 = 0; i < d.repairCount && i < d.maxRepairs; i += 1) {
     out = out + `${d.repairAt(i)}:${d.repairCode(i)}:${d.repairAction(i)};`;
@@ -101,7 +109,7 @@ export const main = (): i32 => {
 
   const clean = new Loose();
   const c = decoder(`{"id":1,"big":2,"ratio":1.5,"on":true,"name":"a","tags":["x"],"inner":{"n":1,"s":"b"},"note":"n"}`);
-  t.eqI32("clean: decodes", jsonDecode(c, clean), JSON_DECODE_OK);
+  t.eqI32("clean: decodes", jsonDecodeCoerce(c, clean), JSON_DECODE_OK);
   t.eqI32("clean: no repair", c.repairCount, 0);
   t.eqI32("clean: no reason", c.reason, JSON_DECODE_OK);
   t.eqI32("clean: no stop", c.stopped, JSON_DECODE_OK);
@@ -110,7 +118,7 @@ export const main = (): i32 => {
   // Each lossless conversion.
   const o = new Loose();
   const d = decoder(`{"id":"42","big":"18446744073709551615","ratio":"2.5","on":"true","name":12,"tags":[true,3],"inner":{"n":3.0,"s":false},"note":null}`);
-  t.eqI32("convert: decodes", jsonDecode(d, o), JSON_DECODE_OK);
+  t.eqI32("convert: decodes", jsonDecodeCoerce(d, o), JSON_DECODE_OK);
   t.eqI32("convert: a number in a string", o.id, 42);
   t.ok("convert: a u64 in a string", `${o.big}` === "18446744073709551615");
   t.ok("convert: a float in a string", o.ratio === 2.5);
@@ -136,7 +144,7 @@ export const main = (): i32 => {
   bad.inner.s = "z";
   bad.note = "x";
   const b = decoder(`{"id":1.5,"on":2,"name":{"a":[1]},"inner":[1,2],"big":-1,"id":3,"zz":1}`);
-  t.eqI32("default: decodes", jsonDecode(b, bad), JSON_DECODE_OK);
+  t.eqI32("default: decodes", jsonDecodeCoerce(b, bad), JSON_DECODE_OK);
   t.eqI32("default: a non-integral float defaults", bad.id, -1);
   t.ok("default: a 2 for a boolean defaults", !bad.on);
   t.eqStr("default: an object for a string defaults", bad.name, "none");
@@ -185,7 +193,7 @@ export const main = (): i32 => {
     eo.u = toU32(6);
     eo.big = toU64(7);
     eo.n = 8;
-    t.eqI32("edge: decodes " + edges[i], jsonDecode(ed, eo), JSON_DECODE_OK);
+    t.eqI32("edge: decodes " + edges[i], jsonDecodeCoerce(ed, eo), JSON_DECODE_OK);
     const key = edges[i].substring(1, edges[i].indexOf("\"", 1));
     const got = key === "w" ? `${eo.w}` : key === "u" ? `${eo.u}` : key === "big" ? `${eo.big}` : `${eo.n}`;
     t.eqStr("edge: value " + edges[i], got, edges[i + 1]);
@@ -203,7 +211,7 @@ export const main = (): i32 => {
     const bo2 = new Loose();
     // Preset to the opposite of the answer, so a value left alone fails.
     bo2.on = bools[i + 1] !== "true";
-    t.eqI32("bool: decodes " + bools[i], jsonDecode(bdd, bo2), JSON_DECODE_OK);
+    t.eqI32("bool: decodes " + bools[i], jsonDecodeCoerce(bdd, bo2), JSON_DECODE_OK);
     t.eqStr("bool: value " + bools[i], `${bo2.on}`, bools[i + 1]);
     t.eqI32("bool: converted " + bools[i], bdd.repairAction(0), JSON_REPAIR_CONVERTED);
     t.eqI32("bool: at the value " + bools[i], bdd.repairAt(0), 6);
@@ -213,7 +221,7 @@ export const main = (): i32 => {
   // repair, its fields defaulted with no entry each.
   const m = decoder(`{"id":1}`);
   const mo = new Loose();
-  t.eqI32("missing: decodes", jsonDecode(m, mo), JSON_DECODE_OK);
+  t.eqI32("missing: decodes", jsonDecodeCoerce(m, mo), JSON_DECODE_OK);
   t.eqI32("missing: reason", m.reason, JSON_DECODE_MISSING);
   t.eqI32("missing: errorAt is the }", m.errorAt, 7);
 
@@ -221,7 +229,7 @@ export const main = (): i32 => {
   const s = decoder(`{"id":4,"name":"q`);
   const so = new Loose();
   so.name = "old";
-  t.eqI32("stop: still OK", jsonDecode(s, so), JSON_DECODE_OK);
+  t.eqI32("stop: still OK", jsonDecodeCoerce(s, so), JSON_DECODE_OK);
   t.eqI32("stop: the field read before stands", so.id, 4);
   t.eqStr("stop: the interrupted field defaults", so.name, "none");
   t.ok("stop: stopped names the tokenizer's error", s.stopped < 0);
@@ -230,7 +238,7 @@ export const main = (): i32 => {
   // The log keeps maxRepairs entries; the count goes on.
   const many = decoder(`{"id":"1","big":"2","ratio":"3","on":"true","name":1}`);
   many.maxRepairs = 2;
-  t.eqI32("cap: decodes", jsonDecode(many, new Loose()), JSON_DECODE_OK);
+  t.eqI32("cap: decodes", jsonDecodeCoerce(many, new Loose()), JSON_DECODE_OK);
   t.eqI32("cap: every repair counted, the three missing keys too", many.repairCount, 8);
   t.eqI32("cap: past the log answers -1", many.repairAt(2), -1);
 
@@ -265,7 +273,7 @@ export const main = (): i32 => {
     const tok = new JsonTokenizer(sb, 0, toI32(sb.length), new JsonLimits());
     const isNumber: boolean = tok.next() === JSON_TOK_NUMBER && tok.next() === JSON_TOK_END;
     const sd = decoder(`{"ratio":"` + s + `"}`);
-    t.eqI32("shape: decodes " + s, jsonDecode(sd, new Loose()), JSON_DECODE_OK);
+    t.eqI32("shape: decodes " + s, jsonDecodeCoerce(sd, new Loose()), JSON_DECODE_OK);
     t.eqBool("shape: converted iff the tokenizer reads a number: " + s,
       sd.repairAction(0) === JSON_REPAIR_CONVERTED, isNumber);
   }
@@ -274,25 +282,27 @@ export const main = (): i32 => {
   const bd = decoder(`{"age":200}`);
   const bo = new Bounded();
   bo.age = 9;
-  t.eqI32("constraint: decodes", jsonDecode(bd, bo), JSON_DECODE_OK);
+  t.eqI32("constraint: decodes", jsonDecodeCoerce(bd, bo), JSON_DECODE_OK);
   t.eqI32("constraint: the field takes its default", bo.age, 0);
   t.eqI32("constraint: logged as a constraint", bd.repairCode(0), JSON_DECODE_CONSTRAINT);
   t.eqI32("constraint: with its keyword", bd.repairKeyword(0), JSON_KEYWORD_MAXIMUM);
   t.eqI32("constraint: defaulted", bd.repairAction(0), JSON_REPAIR_DEFAULTED);
   const bk = decoder(`{"age":"42"}`);
-  t.eqI32("constraint: a converted value in bounds decodes", jsonDecode(bk, bo), JSON_DECODE_OK);
+  t.eqI32("constraint: a converted value in bounds decodes", jsonDecodeCoerce(bk, bo), JSON_DECODE_OK);
   t.eqI32("constraint: and is kept", bo.age, 42);
 
-  // A decoder reused for a strict class is strict again.
+  // A strict decoder refuses what a coerce decoder repairs, and a coerce
+  // decoder reset for another input starts its log afresh.
   t.eqI32("strict: a string for an i32 is a type error",
-    jsonDecode(decoder(`{"id":"1"}`), new Strict()), JSON_DECODE_TYPE);
-  t.eqI32("strict: an unknown key is an error", jsonDecode(decoder(`{"zz":1}`), new Strict()), -22);
+    jsonDecode(strict(`{"id":"1"}`), new Strict()), JSON_DECODE_TYPE);
+  t.eqI32("strict: an unknown key is an error", jsonDecode(strict(`{"zz":1}`), new Strict()), -22);
   const r = decoder(`{"id":"1"}`);
-  jsonDecode(r, new Loose());
-  const again = bytes(`{"id":"1","on":true,"name":"a"}`);
+  jsonDecodeCoerce(r, new Loose());
+  const again = bytes(`{"id":1,"on":true,"name":"a"}`);
   r.reset(again, 0, toI32(again.length));
-  t.eqI32("strict: after reset, the strict twin refuses", jsonDecode(r, new Strict()), JSON_DECODE_TYPE);
-  t.eqI32("strict: and logs nothing", r.repairCount, 0);
+  t.eqI32("reset: a clean input decodes", jsonDecodeCoerce(r, new Loose()), JSON_DECODE_OK);
+  t.eqI32("reset: the log starts afresh", r.repairCount, 5);
+  t.eqI32("reset: the reason is the new input's", r.reason, JSON_DECODE_MISSING);
 
   return t.done();
 };
