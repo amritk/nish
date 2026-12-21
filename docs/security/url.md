@@ -43,7 +43,7 @@ a `\`, and `.` and `..`, as the standard's path set does.
 | --- | --- |
 | `std/net/url.ts` | `urlQueryStart`, `percentDecode`, `percentDecodeErrorAt`, `percentDecodePathSegment`; `UrlPathSegments` (`reset`, `next`); `UrlQueryLimits`; `UrlQuery` (`reset`, `next`); `urlQueryFind`; the string forms `urlDecode` and `urlQueryGet`; the helpers `urlCheckWindow`, `urlHexValue`, `urlEscapeAt`, `urlDecodeRun`, `urlKeyEquals`, `urlIsUtf8`, `urlBytesOf`, `urlDecodeString` |
 | `std/net/url.ts` (URL parser) | `Url`; `urlParse`, `urlResolve`, `urlSerialize`, `urlDefaultPort`, `urlOrigin`; the helpers `urlLowerString`, `urlFind`, `urlIsAlpha`, `urlIsDigit`, `urlIsUnreserved`, `urlIsIpv4`, `urlIsIpv6`, `urlLooksNumeric`, `urlReadAuthority`, `urlHostEnd`, `urlPortOf`, `urlIsHostPort` (also `http1EndOfHead`'s `Host` check, H1-9 in [`http1-codec.md`](http1-codec.md)), `urlReadReference`, `urlDotAt`, `urlDotSegment`, `urlSlashFrom`, `urlRemoveDotSegments`, `urlFinish`, `urlMerge`, `urlHostText` |
-| `std/net/url.ts` (encoders) | `percentEncodedLength`, `percentEncode`; `FormWriter` (`add`, `finish`); the helpers `isEncodeSet`, `encodeKeeps`, `encodesToOne`, `upperHexDigit`, `encodeByteAt`, `urlWindowEnd` (shared with `tryPercentDecode`), `formUnitsAreBytes`, `formCodePoint`, `formTextLength`, `formTextAt`, `formDelimiterAt` |
+| `std/net/url.ts` (encoders) | `percentEncodedLength`, `percentEncode`; `FormWriter` (`add`, `finish`); the helpers `isEncodeSet`, `encodeKeeps`, `encodesToOne`, `upperHexDigit`, `encodeByteAt`, `urlWindowEnd` (shared with `tryPercentDecode`), `formUnitsAreBytes`, `formCodePoint`, `formByteText`, `formTextLength`, `formTextAt`, `formDelimiterAt` |
 
 Out of scope: the HTTP/1.1 parser that hands the target over
 (`docs/security/http1-codec.md`); the WHATWG URL Standard's lenient parse (a
@@ -309,7 +309,8 @@ program: `FormWriter.finish` allocates its answer, `percentEncode` nothing.
 (`tests/link/net_url_encode/alloc.ts`): over 10,000 rounds natively,
 `Arena.used()` stays where it was across the two functions under every set, and
 `finish` grows it by what one `new Array<u8>` of the same length does.
-`FormWriter.add` keeps the strings it is given and may grow its two lists.
+`FormWriter.add` keeps the strings it is given there, under Node a string of each
+one's UTF-8 bytes, and may grow its two lists.
 
 **Under Node the same bytes** (`std_url` and its four refusal programs, `std_url_escape`, `std_url_pairs`,
 `std_url_space` and `std_url_window`, under `runtime/nish.mjs`): every

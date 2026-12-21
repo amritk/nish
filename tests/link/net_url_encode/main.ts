@@ -69,19 +69,17 @@ const textsOf = (line: string): string[] => {
   return out;
 };
 
-/** `src` encoded with `set` into an array of exactly the length asked for. */
-const encoded = (src: u8[], set: i32): string => {
+/** `src` encoded with `set` into an array of exactly the length asked for, or one NUL, which no set writes, when another length was written. */
+const wireOf = (src: u8[], set: i32): u8[] => {
   const n: i32 = toI32(src.length);
   const out: u8[] = new Array<u8>(percentEncodedLength(src, 0, n, set));
-  const wrote: i32 = percentEncode(src, 0, n, out, 0, set);
-  return wrote === toI32(out.length) ? textOf(out) : `wrote ${wrote} of ${toI32(out.length)}`;
+  return percentEncode(src, 0, n, out, 0, set) === toI32(out.length) ? out : [0];
 };
 
 /** Whether encoding `src` with `set` and decoding it again gives `src`. */
 const comesBack = (src: u8[], set: i32): boolean => {
   const n: i32 = toI32(src.length);
-  const wire: u8[] = new Array<u8>(percentEncodedLength(src, 0, n, set));
-  percentEncode(src, 0, n, wire, 0, set);
+  const wire: u8[] = wireOf(src, set);
   const back: u8[] = new Array<u8>(n);
   const flags: i32 = URL_DECODE_ALLOW_NUL + (set === URL_ENCODE_FORM ? URL_DECODE_FORM : 0);
   if (percentDecode(wire, 0, toI32(wire.length), back, 0, flags) !== n) {
@@ -131,13 +129,13 @@ const everyByte = (t: Suite, name: string, set: i32, want: string[]): void => {
   for (let b: i32 = 0; b < 256; b++) {
     all[b] = toU8(b);
     const one: u8[] = [toU8(b)];
-    if (encoded(one, set) !== want[b]) {
+    if (textOf(wireOf(one, set)) !== want[b]) {
       wrong = `${wrong} ${b}`;
     }
     run = `${run}${want[b]}`;
   }
   t.eqStr(`${name}: each byte alone, the wrong ones`, wrong, "");
-  t.eqStr(`${name}: all 256 bytes in one call`, encoded(all, set), run);
+  t.eqStr(`${name}: all 256 bytes in one call`, textOf(wireOf(all, set)), run);
   t.ok(`${name}: percentDecode gives all 256 bytes back`, comesBack(all, set));
 };
 
@@ -177,8 +175,8 @@ export const main = (): i32 => {
   const strings: string[] = texts();
   for (let i: i32 = 0; i < toI32(hexes.length); i++) {
     const src: u8[] = unhex(hexes[i]);
-    t.eqStr(`text ${i} as encodeURIComponent writes it`, encoded(src, URL_ENCODE_COMPONENT), asComponent[i]);
-    t.eqStr(`text ${i} as URLSearchParams writes it`, encoded(src, URL_ENCODE_FORM), asForm[i]);
+    t.eqStr(`text ${i} as encodeURIComponent writes it`, textOf(wireOf(src, URL_ENCODE_COMPONENT)), asComponent[i]);
+    t.eqStr(`text ${i} as URLSearchParams writes it`, textOf(wireOf(src, URL_ENCODE_FORM)), asForm[i]);
     t.eqStr(`text ${i} as a FormWriter's name and value`, textOf(writerOf([strings[i], strings[i]]).finish()), `${asForm[i]}=${asForm[i]}`);
     t.ok(
       `text ${i} comes back from each set`,

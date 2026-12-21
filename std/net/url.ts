@@ -1588,7 +1588,7 @@ const isEncodeSet = (set: i32): boolean =>
 
 /** Whether `set` writes the byte `b` as itself. `URL_ENCODE_FORM`'s space, one byte written as another, is not here. */
 const encodeKeeps = (b: i32, set: i32): boolean => {
-  if ((b >= 97 && b <= 122) || (b >= 65 && b <= 90) || (b >= 48 && b <= 57)) {
+  if (urlIsAlpha(b) || urlIsDigit(b)) {
     return true
   }
   if (set === URL_ENCODE_PATH_SEGMENT) {
@@ -1597,7 +1597,7 @@ const encodeKeeps = (b: i32, set: i32): boolean => {
       b > URL_SPACE &&
       b < 127 &&
       b !== 34 &&
-      b !== 35 &&
+      b !== URL_HASH &&
       b !== URL_PERCENT &&
       b !== URL_SLASH &&
       b !== 60 &&
@@ -1610,7 +1610,7 @@ const encodeKeeps = (b: i32, set: i32): boolean => {
     )
   }
   // `*`, `-`, `.` and `_` are kept by both of the others.
-  if (b === 42 || b === 45 || b === 46 || b === 95) {
+  if (b === 42 || b === 45 || b === URL_DOT || b === 95) {
     return true
   }
   // `!`, `'`, `(`, `)` and `~`.
@@ -1755,80 +1755,69 @@ const formCodePoint = (s: string, i: i32): i32 => {
   return ENCODED_REPLACEMENT << 1
 }
 
-/** How many bytes `formTextAt` writes for `s`. */
-const formTextLength = (s: string): u64 => {
+/**
+ * `s` with one unit for each of its UTF-8 bytes, so that what reads it need
+ * not ask which host it is on. Natively that is `s` itself, and nothing is
+ * allocated.
+ */
+const formByteText = (s: string): string => {
+  if (formUnitsAreBytes()) {
+    return s
+  }
   const n: i32 = toI32(s.length)
-  const bytes: boolean = formUnitsAreBytes()
-  // Two sums that cannot wrap: a unit adds at most one escape natively, and at
-  // most three UTF-8 bytes under Node. Only `n` units are read.
-  let ones: u32 = 0
-  let escapes: u32 = 0
+  const out: u8[] = []
   let i: i32 = 0
   while (i < n) {
-    let pair: boolean = false
-    if (bytes) {
-      if (encodesToOne(toI32(s.charCodeAt(i)), URL_ENCODE_FORM)) {
-        ones += 1
-      } else {
-        escapes += 1
-      }
+    const step: i32 = formCodePoint(s, i)
+    const cp: i32 = step >> 1
+    if (cp < 0x80) {
+      out.push(toU8(cp))
     } else {
-      const step: i32 = formCodePoint(s, i)
-      const cp: i32 = step >> 1
-      if (cp >= 0x80) {
-        const tail: u32 = cp < 0x10000 ? 3 : 4
-        escapes += cp < 0x800 ? 2 : tail
-      } else if (encodesToOne(cp, URL_ENCODE_FORM)) {
-        ones += 1
+      // The lead byte, then six bits to each continuation byte.
+      if (cp < 0x800) {
+        out.push(toU8((cp >> 6) | 0xc0))
       } else {
-        escapes += 1
+        if (cp < 0x10000) {
+          out.push(toU8((cp >> 12) | 0xe0))
+        } else {
+          out.push(toU8((cp >> 18) | 0xf0))
+          out.push(toU8(((cp >> 12) & 0x3f) | 0x80))
+        }
+        out.push(toU8(((cp >> 6) & 0x3f) | 0x80))
       }
-      pair = (step & 1) === 1
+      out.push(toU8((cp & 0x3f) | 0x80))
     }
     i += 1
-    if (pair && i < n) {
+    if ((step & 1) === 1 && i < n) {
       i += 1
     }
   }
-  return toU64(ones) + toU64(escapes) * toU64(3)
+  return String.fromBytes(out, 0, toI32(out.length))
 }
 
-/** Writes `s`'s UTF-8 bytes, form-encoded, at `out[at]`, and answers the index after them. */
+/** How many bytes `formTextAt` writes for `s`, one of `formByteText`'s answers. */
+const formTextLength = (s: string): u64 => {
+  const n: i32 = toI32(s.length)
+  // At most one per unit of `s`, so it never wraps.
+  let escapes: u32 = 0
+  let i: i32 = 0
+  while (i < n) {
+    if (!encodesToOne(toI32(s.charCodeAt(i)), URL_ENCODE_FORM)) {
+      escapes += 1
+    }
+    i += 1
+  }
+  return toU64(n) + toU64(escapes) * toU64(2)
+}
+
+/** Writes `s`, one of `formByteText`'s answers, form-encoded at `out[at]`, and answers the index after it. */
 const formTextAt = (s: string, out: u8[], at: i32): i32 => {
   const n: i32 = toI32(s.length)
-  const bytes: boolean = formUnitsAreBytes()
   let w: i32 = at
   let i: i32 = 0
   while (i < n) {
-    let pair: boolean = false
-    if (bytes) {
-      w = encodeByteAt(out, w, toI32(s.charCodeAt(i)), URL_ENCODE_FORM)
-    } else {
-      const step: i32 = formCodePoint(s, i)
-      const cp: i32 = step >> 1
-      if (cp < 0x80) {
-        w = encodeByteAt(out, w, cp, URL_ENCODE_FORM)
-      } else {
-        // The lead byte, then six bits to each continuation byte.
-        if (cp < 0x800) {
-          w = encodeByteAt(out, w, (cp >> 6) | 0xc0, URL_ENCODE_FORM)
-        } else {
-          if (cp < 0x10000) {
-            w = encodeByteAt(out, w, (cp >> 12) | 0xe0, URL_ENCODE_FORM)
-          } else {
-            w = encodeByteAt(out, w, (cp >> 18) | 0xf0, URL_ENCODE_FORM)
-            w = encodeByteAt(out, w, ((cp >> 12) & 0x3f) | 0x80, URL_ENCODE_FORM)
-          }
-          w = encodeByteAt(out, w, ((cp >> 6) & 0x3f) | 0x80, URL_ENCODE_FORM)
-        }
-        w = encodeByteAt(out, w, (cp & 0x3f) | 0x80, URL_ENCODE_FORM)
-      }
-      pair = (step & 1) === 1
-    }
+    w = encodeByteAt(out, w, toI32(s.charCodeAt(i)), URL_ENCODE_FORM)
     i += 1
-    if (pair && i < n) {
-      i += 1
-    }
   }
   return w
 }
@@ -1867,8 +1856,8 @@ export class FormWriter {
    * @param value The value, not yet encoded; `""` for a name with no value, which is written `name=`.
    */
   add(name: string, value: string): void {
-    this.names.push(name)
-    this.values.push(value)
+    this.names.push(formByteText(name))
+    this.values.push(formByteText(value))
   }
 
   /**
@@ -1878,12 +1867,11 @@ export class FormWriter {
    * @returns The encoded bytes: empty with no pairs, and also past 2147483647 bytes, which no array can hold.
    */
   finish(): u8[] {
-    const pairs: i32 = toI32(this.names.length)
     // Unsigned, so no sum carries a check; it stops within one pair of the
     // limit, so none can wrap.
     let total: u64 = toU64(0)
     let i: i32 = 0
-    while (i < pairs && i < toI32(this.names.length) && i < toI32(this.values.length)) {
+    while (i < toI32(this.names.length) && i < toI32(this.values.length)) {
       // The pair's `=`, and the `&` before every pair but the first.
       total += formTextLength(this.names[i]) + formTextLength(this.values[i]) + toU64(i > 0 ? 2 : 1)
       if (total > ENCODED_MAX) {
@@ -1900,7 +1888,7 @@ export class FormWriter {
     const out: u8[] = new Array<u8>(size)
     let w: i32 = 0
     i = 0
-    while (i < pairs && i < toI32(this.names.length) && i < toI32(this.values.length)) {
+    while (i < toI32(this.names.length) && i < toI32(this.values.length)) {
       if (i > 0) {
         w = formDelimiterAt(out, w, URL_AMPERSAND)
       }
