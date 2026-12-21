@@ -184,6 +184,8 @@ one-round run is never the evidence, and a pointer to `docs/BENCHMARKS.md`
 does not replace the table. The body also says "No API change" or links the
 migration note.
 
+**A gate is judged by the command it names.** When a plan or WP note gates a stage on a named script (`bench/techempower/run.sh`), the stage is met or missed by that script's unchanged output on `main`. A new harness, more rounds or a recounted metric may explain a miss, or propose a new gate for sign-off. It never turns the named gate into a pass.
+
 **A measurement table states its own evidence.** A table a PR adds to
 `docs/BENCHMARKS.md`, a `bench/*/README.md` or a WP note gives, in or under
 the table, its rounds (5 or more, interleaved), each side's median and
