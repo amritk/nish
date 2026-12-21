@@ -45,7 +45,7 @@ The owner has decided the following, and this note does not reopen it:
 ## 1. The problem
 
 A Nish program that receives JSON from a peer writes a class and calls
-`jsonDecode` (`std/json-typed.ts:3603`). The decoder the compiler writes for
+`jsonDecode` (`std/json-typed.ts:3605`). The decoder the compiler writes for
 it checks the *shape*:
 
 - every key names a field (`JSON_DECODE_UNKNOWN`, `:524`);
@@ -367,7 +367,7 @@ no variant is the obvious default.
   class. Its own fields then convert and default by the rules below.
 
 **The top-level union entry never fails either.** `jsonDecodeUnion(d, prev)`
-(`std/json-typed.ts:3624`) is in coercion mode when the union's variants are
+(`std/json-typed.ts:3626`) is in coercion mode when the union's variants are
 coerce classes. A union mixing coerce and strict variants is refused, by the
 transitivity rule above. It answers as follows:
 
@@ -1019,7 +1019,7 @@ The repair log's default (§5.6) is not a question: the measurement decides it.
   after an `OK`. Today the table lives only in the module header
   (`std/json-typed.ts:416` to `:429`).
 - **The encode helpers.** A note in the reference says that
-  `jsonEncodeI32Array` (`std/json-typed.ts:3719`) and its kin,
+  `jsonEncodeI32Array` (`std/json-typed.ts:3721`) and its kin,
   `jsonEncodeStringOrNull`, `jsonEncodeU64` and `jsonEncodeNumber` are the
   helpers the generated encoder calls, not an API a program is meant to call.
 - **The header's count.** The header says a class has "three" options

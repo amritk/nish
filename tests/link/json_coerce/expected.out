@@ -108,6 +108,7 @@ PASS  stop: the field read before stands
 PASS  stop: the interrupted field defaults
 PASS  stop: stopped names the tokenizer's error
 PASS  stop: and is the reason
+PASS  stop: errorAt is the end the string ran into
 PASS  cap: decodes
 PASS  cap: every repair counted, the three missing keys too
 PASS  cap: past the log answers -1
@@ -169,4 +170,4 @@ PASS  strict: an unknown key is an error
 PASS  reset: a clean input decodes
 PASS  reset: the log starts afresh
 PASS  reset: the reason is the new input's
-json_coerce: 171 passed, 0 failed, 0 skipped
+json_coerce: 172 passed, 0 failed, 0 skipped
