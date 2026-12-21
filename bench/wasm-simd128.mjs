@@ -10,6 +10,8 @@
 //     --only a,b       only the rows whose name starts with one of these
 //     --opt speed      link with build.sh's `--opt speed` in place of its default
 //                      `-Oz`, the one `nish --profile wasi` links with
+//     --no-liftoff     run V8 without its baseline tier, so every row times optimized
+//                      code: a diagnosis of a row, never the verdict
 //     --sizes          print the module sizes and time nothing
 //     --compiler <nish> the compiler (default build/nish)
 //
@@ -21,8 +23,10 @@
 // Each run is its own Node process (`--child`), which compiles the module and
 // then times `wasi.start` alone, so neither Node's start nor the module's
 // compile is counted. V8 tiers the module up while it runs, as it would for
-// anyone. `index-of-any` and the regex cases time their own kernel, and that
-// figure is used in place of the process's.
+// anyone, but only from one call to the next: a loop in a function called once,
+// as `mat-vec-checked`'s is, ends in the baseline (Liftoff) code it began in.
+// `index-of-any` and the regex cases time their own kernel, and that figure is
+// used in place of the process's.
 //
 // The rows:
 //
@@ -185,6 +189,7 @@ let runs = 9
 let only = null
 let sizesOnly = false
 const optFlags = []
+const nodeFlags = []
 const argv = nishc.rest
 for (let i = 2; i < argv.length; i++) {
   if (argv[i] === "--runs") {
@@ -193,6 +198,8 @@ for (let i = 2; i < argv.length; i++) {
     only = (argv[++i] ?? "").split(",").filter(Boolean)
   } else if (argv[i] === "--opt" && argv[i + 1] === "speed") {
     optFlags.push("--opt", argv[++i])
+  } else if (argv[i] === "--no-liftoff") {
+    nodeFlags.push(argv[i])
   } else if (argv[i] === "--sizes") {
     sizesOnly = true
   } else {
@@ -272,7 +279,7 @@ for (const { src } of rows) {
 
 const cpu = os.cpus()
 console.log(
-  `commit ${commit}, ${cpu[0]?.model ?? "unknown CPU"}, ${cpu.length} CPUs, Node ${process.version}, ` +
+  `commit ${commit}, ${cpu[0]?.model ?? "unknown CPU"}, ${cpu.length} CPUs, Node ${[process.version, ...nodeFlags].join(" ")}, ` +
     `build.sh --profile wasi${optFlags.length > 0 ? ` ${optFlags.join(" ")}` : ""}`
 )
 
@@ -281,7 +288,7 @@ const SIDES = ["base", "copy", "simd"]
 const once = (row, file) => {
   const printed = run(
     process.execPath,
-    [fileURLToPath(import.meta.url), "--child", file, ...row.args],
+    [...nodeFlags, fileURLToPath(import.meta.url), "--child", file, ...row.args],
     row.name
   )
   const lines = printed.trimEnd().split("\n")
