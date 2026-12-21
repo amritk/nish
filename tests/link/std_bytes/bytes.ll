@@ -3951,7 +3951,7 @@ while.end.1:
   ret i32 -1
 }
 
-define internal noundef zeroext i1 @nish.bytesRangesInside(%struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture %a, i32 noundef %aFrom, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture %b, i32 noundef %bFrom, i32 noundef %count) #1 {
+define internal noundef zeroext i1 @nish.rangesInside(%struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture %a, i32 noundef %aFrom, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture %b, i32 noundef %bFrom, i32 noundef %count) #1 {
 entry:
   %0 = icmp sge i32 %count, 0
   br i1 %0, label %land.rhs.3, label %land.end.3
@@ -3997,7 +3997,7 @@ land.end:
   ret i1 %16
 }
 
-define internal noundef i32 @nish.bytesOrderWalk(%struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture %a, i32 noundef %aFrom, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture %b, i32 noundef %bFrom, i32 noundef %count) #0 {
+define internal noundef i32 @nish.orderWalk(%struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture %a, i32 noundef %aFrom, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture %b, i32 noundef %bFrom, i32 noundef %count) #0 {
 entry:
   %ai.addr = alloca i32, align 4
   %bi.addr = alloca i32, align 4
@@ -4202,11 +4202,11 @@ while.end.1:
 
 define noundef zeroext i1 @nish.equalBytes(%struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture %a, i32 noundef %aFrom, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture %b, i32 noundef %bFrom, i32 noundef %count) #0 {
 entry:
-  %0 = call i1 @nish.bytesRangesInside(%struct.nish_array* %a, i32 %aFrom, %struct.nish_array* %b, i32 %bFrom, i32 %count)
+  %0 = call i1 @nish.rangesInside(%struct.nish_array* %a, i32 %aFrom, %struct.nish_array* %b, i32 %bFrom, i32 %count)
   br i1 %0, label %land.rhs, label %land.end
 
 land.rhs:
-  %1 = call i32 @nish.bytesOrderWalk(%struct.nish_array* %a, i32 %aFrom, %struct.nish_array* %b, i32 %bFrom, i32 %count)
+  %1 = call i32 @nish.orderWalk(%struct.nish_array* %a, i32 %aFrom, %struct.nish_array* %b, i32 %bFrom, i32 %count)
   %2 = icmp eq i32 %1, 0
   br label %land.end
 
@@ -4217,11 +4217,11 @@ land.end:
 
 define noundef nonnull align 8 dereferenceable(16) %struct.nish_result.i32.str* @nish.compareBytes(%struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture %a, i32 noundef %aFrom, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture %b, i32 noundef %bFrom, i32 noundef %count) #0 {
 entry:
-  %0 = call i1 @nish.bytesRangesInside(%struct.nish_array* %a, i32 %aFrom, %struct.nish_array* %b, i32 %bFrom, i32 %count)
+  %0 = call i1 @nish.rangesInside(%struct.nish_array* %a, i32 %aFrom, %struct.nish_array* %b, i32 %bFrom, i32 %count)
   br i1 %0, label %if.then, label %if.end
 
 if.then:
-  %1 = call i32 @nish.bytesOrderWalk(%struct.nish_array* %a, i32 %aFrom, %struct.nish_array* %b, i32 %bFrom, i32 %count)
+  %1 = call i32 @nish.orderWalk(%struct.nish_array* %a, i32 %aFrom, %struct.nish_array* %b, i32 %bFrom, i32 %count)
   %2 = call i8* @nish_alloc_struct(i64 16)
   %3 = bitcast i8* %2 to %struct.nish_result.i32.str*
   %4 = getelementptr inbounds %struct.nish_result.i32.str, %struct.nish_result.i32.str* %3, i32 0, i32 0

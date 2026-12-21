@@ -17,9 +17,9 @@ function cmpLoop(a: u8[], aFrom: i32, b: readonly u8[], bFrom: i32, count: i32):
   pointer b: size=0 writesThrough=false captured=false passedTo=inside#2
   stackSites=0 stackLocals=0
   callee +0:8 inside -> @inside
-  local +1:12 i: i32 (let)
-  local +2:11 x: u8 (const)
-  local +3:11 y: u8 (const)
+  local +3:12 i: i32 (let)
+  local +4:11 x: u8 (const)
+  local +5:11 y: u8 (const)
 function text(n: i32): u8[] -> @text
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: n
@@ -49,10 +49,10 @@ function main(): i32 -> @nish_main [exported entry]
   local +7:9 prev: i32 (let)
   local +8:9 prevLen: i32 (let)
   local +10:11 end: i32 (let)
-  local +12:13 width: i32 (const)
-  local +13:16 k: i32 (let)
-  local +14:15 from: i32 (const)
-  callee +15:47 cmpLoop -> @cmpLoop
-  local +20:13 shorter: i32 (const)
-  local +21:13 order: i32 (const)
-  callee +21:26 cmpLoop -> @cmpLoop
+  local +14:13 width: i32 (const)
+  local +15:16 k: i32 (let)
+  local +16:15 from: i32 (const)
+  callee +17:47 cmpLoop -> @cmpLoop
+  local +22:13 shorter: i32 (const)
+  local +23:13 order: i32 (const)
+  callee +23:26 cmpLoop -> @cmpLoop

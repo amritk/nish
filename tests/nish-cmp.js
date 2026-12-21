@@ -33318,13 +33318,25 @@ const DECLARED = [
     "tests/link/net_serve_deadline_default/main.ts",
     "tests/link/net_serve_many_bursts/main.ts",
     "tests/link/par_json_lines/main.ts",
+    "tests/link/schema_decode/main.ts",
+    "tests/link/schema_discriminator/main.ts",
+    "tests/link/schema_refs/main.ts",
+    "tests/link/schema_unions/main.ts",
+    "tests/link/std_bytes_index_of_byte_deny_panics/main.ts",
+    "tests/link/std_bytes_index_of_byte_simd/main.ts",
+    "tests/link/std_json_lines_deny_panics/main.ts",
   ].map((program) => ({
     program,
     file: "bytes.ll",
     changelog: "equalBytes and compareBytes",
     why: "std/bytes.ts gains equalBytes and compareBytes and their two private helpers, so the program's whole-module copy of nish/bytes gains their defines, string constants and vector compares, renumbering what follows",
   })),
-  ...["docs/cookbook/bytes-equal-compare.ts", "bench/std-bytes-equal-compare.ts"].map((program) => ({
+  ...[
+    "docs/cookbook/bytes-equal-compare.ts",
+    "bench/std-bytes-equal-compare.ts",
+    "tests/link/std_bytes_equal_compare/main.ts",
+    "tests/link/std_bytes_equal_compare_deny_panics/main.ts",
+  ].map((program) => ({
     program,
     file: "exit",
     changelog: "equalBytes and compareBytes",
@@ -33336,6 +33348,21 @@ const DECLARED = [
     changelog: "wider plain-string skip in the tokenizer",
     why: "jsonTokSkipPlain loads a string's first sixteen bytes as one <16 x i8> vector and classifies them with lane compares before its byte loop, so the function gains the vector allocas and a new attribute set, and every value and attribute number after it renumbers",
   },
+  // Main's own differences in the two schema cases #3489 and #3499 added, which show once the reference is a 0.73.0 seed that compiles them.
+  ...["tests/link/schema_discriminator/main.ts", "tests/link/schema_unions/main.ts"].flatMap((program) => [
+    {
+      program,
+      file: "json-tokenizer.ll",
+      changelog: "wider plain-string skip in the tokenizer",
+      why: "jsonTokSkipPlain loads a string's first sixteen bytes as one <16 x i8> vector and classifies them with lane compares before its byte loop, so the function gains the vector allocas and a new attribute set, and every value and attribute number after it renumbers",
+    },
+    {
+      program,
+      file: "main.ll",
+      changelog: "coercion",
+      why: "std/json-typed.ts's JsonDecoder gains the coercion fields (reason, stopped, repairCount, maxRepairs and their neighbours), so the program lays the decoder out wider, its declared methods take a larger dereferenceable size, and every later value renumbers",
+    },
+  ]),
 ]
 
 /**
