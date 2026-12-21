@@ -3980,7 +3980,7 @@ in range, so neither function has a panic site. The importing module declares
 them as any other import; a constant table reaches them as the header's
 address, and `compareBytes`'s `Result` comes back as its tag and value.
 
-<!-- cookbook:begin bytes_equal_compare -->
+<!-- cookbook:begin bytes-equal-compare -->
 ```ts
 // WP65 S1: `equalBytes` is ordinary Nish in `std/bytes.ts`, compiled into
 // the importing program as any other import: what this module shows is the
@@ -4047,7 +4047,7 @@ attributes #0 = { nounwind "probe-stack"="inline-asm" }
 !3 = !{i32 8, !"sign-return-address", i32 1}
 !4 = !{i32 4, !"probe-stack", !"inline-asm"}
 ```
-<!-- cookbook:end bytes_equal_compare -->
+<!-- cookbook:end bytes-equal-compare -->
 
 ### `nish/json`: a writer's number goes straight into its buffer
 

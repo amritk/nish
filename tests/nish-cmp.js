@@ -33299,6 +33299,43 @@ const DECLARED = [
       why: "jsonTokSkipPlain loads a string's first sixteen bytes as one <16 x i8> vector and classifies them with lane compares before its byte loop, so the function gains the vector allocas and a new attribute set, and every value and attribute number after it renumbers",
     })
   ),
+  // WP65 S1 (#3599): std/bytes.ts gains equalBytes and compareBytes, in the programs that compile nish/bytes whole.
+  ...[
+    "tests/cases/wp95_put_decimal_new/main.ts",
+    "src/compile.ts",
+    "src/tools/schema/cli.ts",
+    "src/tools/schema/emit.ts",
+    "bench/par-json-lines.ts",
+    "bench/serve-plain/main.ts",
+    "bench/std-bytes-index-of-byte.ts",
+    "bench/std-json-lines.ts",
+    "bench/std-json-pointer.ts",
+    "bench/std-net-dns-config.ts",
+    "bench/std-net-qpack.ts",
+    "bench/std-release.ts",
+    "tests/link/json_optional_default/main.ts",
+    "tests/link/net_http1_commit_window/main.ts",
+    "tests/link/net_serve_deadline_default/main.ts",
+    "tests/link/net_serve_many_bursts/main.ts",
+    "tests/link/par_json_lines/main.ts",
+  ].map((program) => ({
+    program,
+    file: "bytes.ll",
+    changelog: "equalBytes and compareBytes",
+    why: "std/bytes.ts gains equalBytes and compareBytes and their two private helpers, so the program's whole-module copy of nish/bytes gains their defines, string constants and vector compares, renumbering what follows",
+  })),
+  ...["docs/cookbook/bytes-equal-compare.ts", "bench/std-bytes-equal-compare.ts"].map((program) => ({
+    program,
+    file: "exit",
+    changelog: "equalBytes and compareBytes",
+    why: "a program new in this change that calls compareBytes, which the seed's nish/bytes does not export",
+  })),
+  {
+    program: "bench/std-json-pointer.ts",
+    file: "json-tokenizer.ll",
+    changelog: "wider plain-string skip in the tokenizer",
+    why: "jsonTokSkipPlain loads a string's first sixteen bytes as one <16 x i8> vector and classifies them with lane compares before its byte loop, so the function gains the vector allocas and a new attribute set, and every value and attribute number after it renumbers",
+  },
 ]
 
 /**

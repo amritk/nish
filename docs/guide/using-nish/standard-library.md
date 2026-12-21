@@ -3573,7 +3573,7 @@ An array's `indexOf` takes one argument; to search from an offset, use
 `indexOfByte` above.
 
 A lexer that checks for keywords keeps each keyword as a
-[constant table](../../LANGUAGE.md#constant-tables), a top-level
+[constant table](../../reference/language/declarations.md#constant-tables), a top-level
 `const` of type `readonly u8[]` written as an array literal. The compiler lays
 it out as read-only data, so nothing runs to build it, and it passes straight
 to a `readonly u8[]` parameter:
