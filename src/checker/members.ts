@@ -961,8 +961,10 @@ const interfaceLiteralMessage = (ctx: CheckContext, info: StructInfo): string =>
       break
     }
   }
-  return `\`${name}\` declares methods, so a \`${name}\` is made only by \`new\` of a class that implements it: ` +
+  return (
+    `\`${name}\` declares methods, so a \`${name}\` is made only by \`new\` of a class that implements it: ` +
     `an object literal would be a plain object under Node, with none of the methods. Write ${maker} that \`implements ${name}\``
+  )
 }
 
 /** Whether an object literal has a `...s` among its properties. */

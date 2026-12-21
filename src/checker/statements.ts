@@ -1387,7 +1387,11 @@ const refuseMembers = (ctx: CheckContext, owner: Node, members: Node): void => {
     } else if (member.kind === NodeKind.Method && member.children[0].kind === NodeKind.Empty) {
       const signature = (member.flags & FLAG_CONSTRUCT) !== 0 ? "ConstructSignature" : "CallSignature"
       ctx.error(member, `Unsupported interface member in \`${name}\`: ${signature}`)
-    } else if (member.kind === NodeKind.Method && owner.kind === NodeKind.Interface && !plainSignature(member)) {
+    } else if (
+      member.kind === NodeKind.Method &&
+      owner.kind === NodeKind.Interface &&
+      !plainSignature(member)
+    ) {
       ctx.error(member, interfaceMethodMessage(name, member))
     } else if (member.kind === NodeKind.Method && (member.flags & FLAG_ACCESSOR) !== 0) {
       ctx.error(member, `Getters and setters are not supported in class \`${name}\` (use a method)`)

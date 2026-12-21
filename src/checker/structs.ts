@@ -1847,7 +1847,11 @@ export const collectStructMembers = (ctx: CheckContext, info: StructInfo): void 
         } else {
           collectField(ctx, info, member)
         }
-      } else if (member.kind === NodeKind.Method && member.children[0].kind === NodeKind.Ident && plainSignature(member)) {
+      } else if (
+        member.kind === NodeKind.Method &&
+        member.children[0].kind === NodeKind.Ident &&
+        plainSignature(member)
+      ) {
         // A refused form (NL2904) is reported where `refuseMembers` reads it.
         collectSignature(ctx, info, member)
       }
