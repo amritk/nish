@@ -13,7 +13,7 @@ const FRAGMENTS: i32 = 8
 /** Where the files of slot `slot` go: a batch overwrites the one before it. */
 const pathOf = (slot: i32): string => `build/test/link/region_file_io/out_${slot}.txt`
 
-/** One output file: its parts, and the length of the text last read back. */
+/** One output file: its number, and the parts gathered for it so far. */
 class Target {
   file: i32
   parts: string[]

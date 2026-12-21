@@ -131,10 +131,11 @@ generate.ts:26:3: memory: this loop keeps what each pass allocates until the mem
 explain-memory: 1 of 2 allocating loops keep what a pass allocates past the pass; 1 of 2 allocating functions with a scalar result keep what they allocate past the call
 ```
 
-So the pieces of one file stay until that file is written. `join` then makes
-the whole text once more, which means a file costs a little over twice its own
-size while it is being written. That is the most the program holds beyond its
-input, however many files there are.
+So the pieces of one file stay until that file is written. The steps of
+building each piece and the smaller tables `parts` outgrew stay with them, and
+`join` makes the whole text once more, so a file costs several times its own
+size while it is being written. What the program holds beyond its input is
+therefore set by its largest file, however many files there are.
 
 Keep the function's result a number, a `boolean` or an `enum`. One that
 answers the text hands the memory to its caller, and you are back to deciding
@@ -439,12 +440,13 @@ export const main = (): i32 => {
 ```
 
 That prints `flat`. Compare `Arena.mark()` and not `Arena.used()`: the arena
-grows in chunks, and `used` moves a little with the chunk an allocation falls
-in even when nothing is kept. Keep the calls to `Arena.mark()` outside the
-loop that does the work, because a function that reads the mark gets no
-automatic release of its own passes. Memory in a region is not in the arena,
-so this checks the first two shapes, and for the third that nothing leaked out
-of the regions; it does not notice a region you forgot to free.
+grows in chunks, and `used` counts only the bytes of the current one, so its
+number starts again whenever a growing program is given a new chunk. Keep the
+calls to `Arena.mark()` outside the loop that does the work, because a function
+that reads the mark gets no automatic release of its own passes. Memory in a
+region is not in the arena, so this checks the first two shapes, and for the
+third that nothing leaked out of the regions; it does not notice a region you
+forgot to free.
 
 ## Which one to use
 
