@@ -24008,17 +24008,17 @@ if (dealtHere("arrayChecks")) {
         continue
       }
       // `readCBytes` takes a `CPtr` as `readCString` does, and the literal count
-      // leaves the copy's own allocation as the one the probe has to keep.
+      // leaves the copy's own allocation as the one the probe has to keep. No other
+      // return allocates: a `[]` arm would keep the arena without `readCBytes`.
       if (builtin === "readCBytes") {
         const probeSrc = [
           'import { readCBytes } from "nish:unsafe";',
-          "declare function getcwd(buf: CPtr | null, size: u64): CPtr | null;",
+          "declare function slab(): CPtr;",
           "export const probe = (arg0: string): u8[] => {",
           // biome-ignore lint/suspicious/noTemplateCurlyInString: Nish source text; the template is the program's
           "  const label = `probe ${arg0}`;",
           "  console.log(label);",
-          "  const p = getcwd(null, 0);",
-          "  return p === null ? [] : readCBytes(p, 4);",
+          "  return readCBytes(slab(), 4);",
           "};",
           "",
         ].join("\n")
