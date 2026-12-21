@@ -167,8 +167,8 @@ const gzipOf = (name, bytes) => {
  */
 const sources = () => {
   // WP101 S1b: the gfx page's own module has no std/ file: the compiler
-  // holds its text in src/page-modules.ts, so that file is its source.
-  const pageModules = path.join(root, "src", "page-modules.ts")
+  // holds its text in src/features/module-storage/page.ts, so that file is its source.
+  const pageModules = path.join(root, "src", "features/module-storage/page.ts")
   const pageSpecifier = fs
     .readFileSync(pageModules, "utf8")
     .match(/export const PAGE_GFX_SPECIFIER: string = "([^"]+)"/)?.[1]

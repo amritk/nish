@@ -3734,7 +3734,7 @@ const p256BaseSelect = (
   p256SetZero(out.x)
   p256SetZero(out.y)
   // `c` is a comb below P256_COMBS (11) and `j` an entry below
-  // P256_COMB_ENTRIES (32), which the masks keep: they let src/bounds.ts prove
+  // P256_COMB_ENTRIES (32), which the masks keep: they let src/analysis/bounds.ts prove
   // the offset, P256_BASE_ENTRY (16) words an entry, in range.
   const first: i32 = (c & 15) * (P256_COMB_ENTRIES * P256_BASE_ENTRY)
   for (let j: i32 = 0; j < entries; j++) {

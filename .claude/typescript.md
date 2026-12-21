@@ -123,7 +123,7 @@ no `try`, one `Node` class, side tables as arrays indexed by `Node.id`. What the
 compiler adds as house rules:
 
 - **The checker records, the emitter reads.** The checker writes the side
-  tables in `src/program.ts`; the emitter reads them, never re-derives a type,
+  tables in `src/checker/program.ts`; the emitter reads them, never re-derives a type,
   and never reports a user-facing error (an unexpected node there is an
   internal error, exit 70).
 - **Dispatch by a central `switch` on the node kind, not by `if` chains**
@@ -180,7 +180,7 @@ linted. What still differs:
   that.
 - **`interface` stays** in an Nish program, because an Nish struct is a `class`
   or an `interface` and a `type` alias only renames a type that exists.
-- **A module owns a construct family, not one function.** `src/structs.ts`
+- **A module owns a construct family, not one function.** `src/checker/structs.ts`
   holds the class and interface rules because they share the switch they are
   reached through and the side tables they write. Splitting them one per file
   would scatter a family across a directory.

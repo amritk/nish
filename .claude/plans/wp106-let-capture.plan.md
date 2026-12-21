@@ -14,7 +14,7 @@ stages:
         content: List every reader in src/ that relies on NL2585 or NL2586 or on a call not writing a local, each with the change it needs — see S1 Safety audit
         status: pending
       - id: s1-modes
-        content: List each captureMode in src/generics.ts (CAPTURE_REGION included) and the reference-held arrow path (FLAG_REFERENCE_ARROW), and say which lift the refusals (plain call only) and which keep them — see S1 Safety audit
+        content: List each captureMode in src/checker/generics.ts (CAPTURE_REGION included) and the reference-held arrow path (FLAG_REFERENCE_ARROW), and say which lift the refusals (plain call only) and which keep them — see S1 Safety audit
         status: pending
       - id: s1-lowering
         content: Write down the S3 lowering in the note, with the rule that a let any arrow of a call assigns is a pointer for every arrow of that call, and S2's read justified under it — see Approach
@@ -29,7 +29,7 @@ stages:
     issue: 3158
     todos:
       - id: s2-lift
-        content: Accept a let read in captureOuter (src/generics.ts) when the capture mode is a plain call, passing it as the value argument a const capture gets, and keep NL2585 for every other mode — see S2 Read
+        content: Accept a let read in captureOuter (src/checker/generics.ts) when the capture mode is a plain call, passing it as the value argument a const capture gets, and keep NL2585 for every other mode — see S2 Read
         status: pending
       - id: s2-kept-rejects
         content: Rewrite reject_fnarg_capture_let to read a let in a parallel body, and add a reject reading a let in a region runner and in expose — see S2 Read
@@ -47,13 +47,13 @@ stages:
     issue: 3159
     todos:
       - id: s3-lower
-        content: Pass a captured let that any arrow of the call assigns as a pointer to its slot to every arrow of that call, loading and storing through it in the lifted arrow, in src/generics.ts captureOuter and its emit — see S3 Write
+        content: Pass a captured let that any arrow of the call assigns as a pointer to its slot to every arrow of that call, loading and storing through it in the lifted arrow, in src/checker/generics.ts captureOuter and its emit — see S3 Write
         status: pending
       - id: s3-refusal-site
-        content: Lift NL2586 for the plain call mode in refuseOuterWrite in src/expressions.ts, keeping it for every other mode — see S3 Write
+        content: Lift NL2586 for the plain call mode in refuseOuterWrite in src/checker/expressions.ts, keeping it for every other mode — see S3 Write
         status: pending
       - id: s3-written-by-call
-        content: Record on each call the locals its arrows may write (a nodeCallWrites table in src/program.ts) and read it in every S1 audit reader — see S3 Readers
+        content: Record on each call the locals its arrows may write (a nodeCallWrites table in src/checker/program.ts) and read it in every S1 audit reader — see S3 Readers
         status: pending
       - id: s3-definite
         content: Refuse an arrow that reads or assigns a let not definitely assigned at the call, with a reject case each — see S3 Readers
@@ -79,12 +79,12 @@ stages:
 
 [`docs/LANGUAGE.md`](../../docs/LANGUAGE.md) near line 4240 describes the current capture rules:
 
-- An arrow passed at a call is lifted to a function of its own. Each name it reads is passed as an extra argument (`captureOuter`, `liftArrow` in [`src/generics.ts`](../../src/generics.ts)).
+- An arrow passed at a call is lifted to a function of its own. Each name it reads is passed as an extra argument (`captureOuter`, `liftArrow` in [`src/checker/generics.ts`](../../src/checker/generics.ts)).
 - It may write through an object it captured.
 - It may not read a `let` (NL2585, `reject_fnarg_capture_let`). `nish --fix` copies the `let` into a `const` (`tests/fix/fnarg-capture-let.ts`; `fnarg-nofix-capture-assigned.nofix.ts` is the case it leaves alone).
-- It may not assign a captured name (NL2586, `reject_fnarg_capture_write`, `reject_foreach_capture_sum`), because the assignment would change only its own copy. The refusal is `refuseOuterWrite` in [`src/expressions.ts`](../../src/expressions.ts).
+- It may not assign a captured name (NL2586, `reject_fnarg_capture_write`, `reject_foreach_capture_sum`), because the assignment would change only its own copy. The refusal is `refuseOuterWrite` in [`src/checker/expressions.ts`](../../src/checker/expressions.ts).
 
-Later passes lean on NL2586. `holdsAcrossLoop` ([`src/emit-arrays.ts`](../../src/emit-arrays.ts)) says "A closure cannot assign what it captures (NL2586), so a call in the loop cannot move it either". [`src/bounds.ts`](../../src/bounds.ts) limits some rules to bodies with no arrow, and its list of refusals that make `writesLocal` complete says nothing outside the frame has a pointer to a local.
+Later passes lean on NL2586. `holdsAcrossLoop` ([`src/codegen/arrays.ts`](../../src/codegen/arrays.ts)) says "A closure cannot assign what it captures (NL2586), so a call in the loop cannot move it either". [`src/analysis/bounds.ts`](../../src/analysis/bounds.ts) limits some rules to bodies with no arrow, and its list of refusals that make `writesLocal` complete says nothing outside the frame has a pointer to a local.
 
 [WP93](wp93-closures.plan.md) keeps NL2585, NL2586 and NL2590 for stored closures (S4, #2413), and its Out of scope lists `let` capture. This plan changes only arrows that run inside their call, so the two plans compose. [WP28 C2b](wp28-compatibility-mode.plan.md) (#1912) covers compatibility mode, not this; WP93 S6 rewrites the same LANGUAGE.md text, so whichever lands second rebases its doc edits on the other's.
 
@@ -112,18 +112,18 @@ The readers found so far, each to be confirmed and completed:
 
 | Reader | File | What it assumes |
 | --- | --- | --- |
-| `refuseOuterWrite` | [`src/expressions.ts`](../../src/expressions.ts) near 1319 | the NL2586 refusal itself |
-| `holdsAcrossLoop`, `writesVariableNamed` and their callers | [`src/emit-arrays.ts`](../../src/emit-arrays.ts) near 2392-2532 | a syntactic scan finds every write |
-| the arrow-free rules, the `writesLocal` refusal list, `callSummary` | [`src/bounds.ts`](../../src/bounds.ts) near 2897, 4730-4775, 7757-7790 | no pointer to a local leaves the frame; no function value calls back |
-| `assignedIn` | [`src/checker.ts`](../../src/checker.ts) near 3339 | a syntactic scan finds every write |
-| escape facts | [`src/escape.ts`](../../src/escape.ts) near 9, 340, 1824 | no local on the path is reassigned |
-| region rules | [`src/region-rules.ts`](../../src/region-rules.ts) | what a store into a local may hold |
-| accumulation | [`src/accumulate.ts`](../../src/accumulate.ts) | which captures an arrow writes |
+| `refuseOuterWrite` | [`src/checker/expressions.ts`](../../src/checker/expressions.ts) near 1319 | the NL2586 refusal itself |
+| `holdsAcrossLoop`, `writesVariableNamed` and their callers | [`src/codegen/arrays.ts`](../../src/codegen/arrays.ts) near 2392-2532 | a syntactic scan finds every write |
+| the arrow-free rules, the `writesLocal` refusal list, `callSummary` | [`src/analysis/bounds.ts`](../../src/analysis/bounds.ts) near 2897, 4730-4775, 7757-7790 | no pointer to a local leaves the frame; no function value calls back |
+| `assignedIn` | [`src/checker/checker.ts`](../../src/checker/checker.ts) near 3339 | a syntactic scan finds every write |
+| escape facts | [`src/analysis/escape.ts`](../../src/analysis/escape.ts) near 9, 340, 1824 | no local on the path is reassigned |
+| region rules | [`src/features/region/rules.ts`](../../src/features/region/rules.ts) | what a store into a local may hold |
+| accumulation | [`src/features/accumulate/check.ts`](../../src/features/accumulate/check.ts) | which captures an arrow writes |
 | null narrowing | the checker's narrowing rules | a captured nullable `let` an arrow assigns `null` loses its narrowing after the call |
 | definite assignment | the checker | a `let` an arrow reads or assigns is assigned at the call |
-| emit-ts | `src/emit-ts-*.ts` | prints the arrow as written |
+| emit-ts | `src/emit-ts/*.ts` | prints the arrow as written |
 
-Capture modes: `captureMode` in [`src/generics.ts`](../../src/generics.ts) (near 2582) has the plain call, task, parallel, expose and `CAPTURE_REGION` (for `isRegionRunner` templates). Only the plain call lifts. A reference-held arrow (`FLAG_REFERENCE_ARROW`) keeps both refusals.
+Capture modes: `captureMode` in [`src/checker/generics.ts`](../../src/checker/generics.ts) (near 2582) has the plain call, task, parallel, expose and `CAPTURE_REGION` (for `isRegionRunner` templates). Only the plain call lifts. A reference-held arrow (`FLAG_REFERENCE_ARROW`) keeps both refusals.
 
 ### Decision needed
 
@@ -149,13 +149,13 @@ New case `fnarg_capture_let` (accept). `reject_fnarg_capture_let` is rewritten t
 ## S3 Write
 
 - **Lowering.** A captured `let` that any arrow of the call assigns becomes a pointer parameter of every arrow of that call that names it. The arrow loads and stores through it, and the caller passes the slot's `alloca`. After inlining, `mem2reg` promotes it again, and the PR shows the `.ll` before and after `opt -O2`.
-- **Refusal site.** `refuseOuterWrite` in [`src/expressions.ts`](../../src/expressions.ts) lifts for the plain call mode only.
+- **Refusal site.** `refuseOuterWrite` in [`src/checker/expressions.ts`](../../src/checker/expressions.ts) lifts for the plain call mode only.
 - **Kept refusals.** A parameter, a `const`, a narrowed nullable (per the decision), a `Secret`, an owned array or arena string whose replacement the region and ownership rules cannot follow, and every non-call mode. Each gets a reject case.
 - **No slot address leaves the thread.** A template that forwards the arrow to `spawn`, a parallel form or a region runner keeps NL2586, with a `tests/link` negative beside `fnarg_capture_forward`.
 
 ## S3 Readers
 
-- **Bookkeeping.** The checker records, per call node, the locals its arrows may write (`nodeCallWrites` in [`src/program.ts`](../../src/program.ts)). Every reader in the S1 table reads it and treats the call as an assignment of each one.
+- **Bookkeeping.** The checker records, per call node, the locals its arrows may write (`nodeCallWrites` in [`src/checker/program.ts`](../../src/checker/program.ts)). Every reader in the S1 table reads it and treats the call as an assignment of each one.
 - **Definite assignment.** An arrow that reads or assigns a `let` not definitely assigned at the call is refused, with a case for each.
 - **Proof that every reader learned it.** For each reader in the S1 table, add a case that would compile to wrong code if the reader ignored the write: a bound on `i` proved before a call that bumps `i`, a hoisted loop value, a narrowing, an escape fact. Run each once with its guard reverted (CLAUDE.md: a test cited for a change fails without it).
 - **Differential.** The by-reference cases run against Node through `tests/differential/run.js` (`npm run test:diff`). The differential fuzz (`tests/differential/fuzz.js`) compares the seed's IR with HEAD's, and the seed refuses the new form, so it cannot test it until the next release; it runs to show that no existing program's IR moved.

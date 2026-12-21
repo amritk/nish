@@ -37,7 +37,7 @@ Neither allocates per closure, and neither loses an escape proof.
 
 **Why inline, not a region-allocated environment.** A signals runtime's node
 arrays sit outside any scope's region, so an environment allocated in a region
-and stored there is NL2609 (`src/region-rules.ts`), and a computed in a child
+and stored there is NL2609 (`src/features/region/rules.ts`), and a computed in a child
 scope reading a parent's signal hits NL2609 or NL2610 whichever way the edge
 points. Inline slots need no new lifetime rule.
 
@@ -114,7 +114,7 @@ NL2736 refuses a call through a reference when one member of its set keeps a
 pointer argument and another does not, because the dispatcher carries only the
 attributes its members share, so the argument would have to be allocated in
 the arena at every call, also when the member actually reached would have left
-it alone (`src/compilation.ts`, the escape-join loop).
+it alone (`src/driver/compilation.ts`, the escape-join loop).
 
 - **When the argument is a field or an element read, the call decides no
   allocation**: the value already lives wherever its holder put it. A signals
@@ -176,7 +176,7 @@ A call through a function reference whose set has more than eight members
 (the `NL9017` warning) used to lower, like every set, to a `switch` over the
 reference's tag with a direct call per member. S2 measures that against a
 table and an indirect call and ships the table
-(`lowerWideDispatcher`, `src/emit-fnrefs.ts`, called from `src/emit.ts`).
+(`lowerWideDispatcher`, `src/features/fnrefs/emit.ts`, called from `src/codegen/emit.ts`).
 
 ### The table
 
@@ -423,7 +423,7 @@ whose reader cannot follow them refuses a closure type:
 
 A call through a closure is a call to its reference set's dispatcher, and the
 facts walk cannot see the lifted arrow's captures, which may be memory the
-caller holds. So `src/attributes.ts` counts such a call as a shared write,
+caller holds. So `src/analysis/attributes.ts` counts such a call as a shared write,
 which a task or a parallel body may not make. This is conservative: a closure
 that only reads is refused there too. A task whose argument already holds a
 closure gets NL2893 alone, not NL2471 beside it.
@@ -432,9 +432,9 @@ closure gets NL2893 alone, not NL2471 beside it.
 
 A captured value is copied into the reference, and the reference may be
 stored or returned anywhere, so a captured local escapes its frame
-(`src/escape.ts`: `tests/cases/closure_escape`, which reads a stack slot
+(`src/analysis/escape.ts`: `tests/cases/closure_escape`, which reads a stack slot
 after `smash` reuses it when the escape is dropped). The facts walk marks a
-captured parameter as escaping (`src/attributes.ts`), so a caller's `using
+captured parameter as escaping (`src/analysis/attributes.ts`), so a caller's `using
 arena()` block refuses a value it hands to a function that returns a closure
 over it (`tests/cases/reject_closure_arena_outer_local`). The region rule
 needed no new branch: a closure's origin is unknown, and a function

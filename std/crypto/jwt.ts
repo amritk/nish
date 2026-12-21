@@ -1724,7 +1724,7 @@ export class JwtVerifier {
       return JWT_ERR_CLAIMS
     }
     const leeway: i64 = jwtClamp(this.leeway, toI64(0), toI64(JWT_MAX_LEEWAY))
-    // `verify` holds `now` to [0, 2^62]: the floors here let src/bounds.ts
+    // `verify` holds `now` to [0, 2^62]: the floors here let src/analysis/bounds.ts
     // prove `now - leeway`, and a claim is compared past `now + leeway` as
     // its distance from `now`, which cannot overflow.
     if (now < 0 || leeway < 0) {

@@ -31,7 +31,7 @@ typedef int nish_host_unused;
    (`statMtimeSync`, S3) is defined in runtime-os.c's Windows block beside the
    other file calls. The rest of this file (a file's owner and mode, the
    effective user and the signal descriptor) is refused at compile time on this
-   target (src/capabilities.ts) and is not defined here. */
+   target (src/capabilities/capabilities.ts) and is not defined here. */
 #include <windows.h>
 #include <bcrypt.h>
 #include <errno.h>

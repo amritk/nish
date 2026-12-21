@@ -1,5 +1,5 @@
 // ovf_proven_return with each assumption broken, so every sum keeps its check
-// (src/ranges.ts, return summaries). `sums` and `payloads` are exported, so a
+// (src/analysis/ranges.ts, return summaries). `sums` and `payloads` are exported, so a
 // host may call them with anything: `clampLow`'s floor is all its summary
 // says, and `halfAny`'s `Ok` payload is half of any `i32`, which tripled
 // passes the top. `depth` returns its own result plus one, a range that grows

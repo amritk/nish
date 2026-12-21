@@ -6,7 +6,7 @@ issue: 3162
 stages:
   - id: s1-index-of-byte
     title: NDJSON S1 — indexOfByte, a lane-wise byte search in std/bytes.ts
-    goal: std/bytes.ts exports indexOfByte(b, byte, from, to), comparing sixteen bytes at a time with nish:simd behind length guards src/bounds.ts proves, answering the first index of byte in [from, to) or -1, callable under --deny-panics, with its instruction count pinned by a counted program.
+    goal: std/bytes.ts exports indexOfByte(b, byte, from, to), comparing sixteen bytes at a time with nish:simd behind length guards src/analysis/bounds.ts proves, answering the first index of byte in [from, to) or -1, callable under --deny-panics, with its instruction count pinned by a counted program.
     verification: npm run build && node tests/run.js std_bytes_index_of_byte && node tests/run.js std_bytes && node tests/run.js performance && npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs && node scripts/gen-reference.mjs --check && node bench/run.mjs --instructions --check
     issue: 3163
     todos:
@@ -32,7 +32,7 @@ stages:
     issue: 3164
     todos:
       - id: s2-module
-        content: Add std/json-lines.ts and the json-lines entry in the module list of src/std-modules.ts — see NDJSON S2 — nish/json-lines, records found serially and worked in parallel
+        content: Add std/json-lines.ts and the json-lines entry in the module list of src/checker/std-modules.ts — see NDJSON S2 — nish/json-lines, records found serially and worked in parallel
         status: pending
       - id: s2-spans
         content: Add jsonLineSpans to std/json-lines.ts, the serial span finder over indexOfByte (CR before LF dropped, blank lines skipped, a last line with no LF kept) — see NDJSON S2 — nish/json-lines, records found serially and worked in parallel
@@ -87,7 +87,7 @@ NDJSON (one JSON value per line) is the shape of logs, exports and event streams
 What exists to build on:
 
 - [`std/bytes.ts`](../../std/bytes.ts) has no byte search (it has `skipBlank`, `skipDigits`, `skipJsonText`, `skipJsonPlain`, `copyBytes`). Its exports are written `export const f = (…) => …`.
-- [`std/text.ts`](../../std/text.ts) `splitLines` fills a 4,096-entry flag buffer per chunk and compares it sixteen lanes at a time, each load behind a length test `src/bounds.ts` proves; [`tests/link/std_text_split_lines_simd`](../../tests/link/std_text_split_lines_simd) checks it against a scalar twin. Its guarded-load pattern is the model for S1; S1 compares the bytes themselves, since its input is already a `u8[]`.
+- [`std/text.ts`](../../std/text.ts) `splitLines` fills a 4,096-entry flag buffer per chunk and compares it sixteen lanes at a time, each load behind a length test `src/analysis/bounds.ts` proves; [`tests/link/std_text_split_lines_simd`](../../tests/link/std_text_split_lines_simd) checks it against a scalar twin. Its guarded-load pattern is the model for S1; S1 compares the bytes themselves, since its input is already a `u8[]`.
 - A guarded `nish:simd` access counts as a proven panic site ([`tests/link/simd_deny_panics_guarded`](../../tests/link/simd_deny_panics_guarded)), so a `std/` kernel stays callable under `--deny-panics`.
 - [`std/threads.ts`](../../std/threads.ts) `parallelFrom(n, (i) => …)` answers an array of what each body returns, dividing only when the length is worth it. A body writes nothing its caller can see and answers numbers; what it allocates is released after each element. `nish/threads` itself keeps panic sites no proof removes yet, so its callers build with `--allow-panics` ([threads guide](../../docs/guide/using-nish/threads.md)).
 - `tests/run.js` reruns every `tests/link` case named `thread_*` or `par_*` at 1, 2 and 8 threads; a link case cannot set its own thread count.
@@ -119,7 +119,7 @@ What exists to build on:
 export const indexOfByte = (b: u8[], byte: u8, from: i32, to: i32): i32 => …
 ```
 
-- The body splats `byte`, compares sixteen bytes of `b` at a time and finds the first set lane from the mask; the tail under sixteen bytes is scalar. Every load sits behind a length test `src/bounds.ts` proves, so the function has no unproven panic site.
+- The body splats `byte`, compares sixteen bytes of `b` at a time and finds the first set lane from the mask; the tail under sixteen bytes is scalar. Every load sits behind a length test `src/analysis/bounds.ts` proves, so the function has no unproven panic site.
 - `tests/link/std_bytes_index_of_byte_simd` compares it with a scalar loop at every `from`/`to` pair over buffers of length 0, 1, 15, 16, 17, 31, 32, 33 and 1,000, with the byte at each position and absent, plus `from > to`, a negative `from` and a `to` past the end.
 - `tests/link/std_bytes_index_of_byte_deny_panics` is a caller built with `--deny-panics` that compiles and prints its answers.
 - The counted program `bench/std-bytes-index-of-byte.ts` searches a fixed buffer many times, so `bench/instructions.json` pins the kernel's count; no existing row rises.
@@ -127,9 +127,9 @@ export const indexOfByte = (b: u8[], byte: u8, from: i32, to: i32): i32 => …
 
 ## NDJSON S2 — nish/json-lines, records found serially and worked in parallel
 
-**Owns:** the new `std/json-lines.ts`, the `json-lines` entry in [`src/std-modules.ts`](../../src/std-modules.ts), the new `tests/link/par_json_lines/` and `tests/link/std_json_lines_deny_panics/`, its line in the `--profile wasi` programs of `tests/run.js`, the new counted program `bench/std-json-lines.ts` with its rows, its `std/README.md` row, a new guide page under [`docs/guide/using-nish/`](../../docs/guide/using-nish/) and its route in `scalar.config.json`, `docs/reference/`, the `std/json-lines.ts` scope row in [`docs/security/json.md`](../../docs/security/json.md) and its count in [`docs/security/README.md`](../../docs/security/README.md), the goldens, and any `tests/nish-cmp.js` `DECLARED` entries. Depends on S1.
+**Owns:** the new `std/json-lines.ts`, the `json-lines` entry in [`src/checker/std-modules.ts`](../../src/checker/std-modules.ts), the new `tests/link/par_json_lines/` and `tests/link/std_json_lines_deny_panics/`, its line in the `--profile wasi` programs of `tests/run.js`, the new counted program `bench/std-json-lines.ts` with its rows, its `std/README.md` row, a new guide page under [`docs/guide/using-nish/`](../../docs/guide/using-nish/) and its route in `scalar.config.json`, `docs/reference/`, the `std/json-lines.ts` scope row in [`docs/security/json.md`](../../docs/security/json.md) and its count in [`docs/security/README.md`](../../docs/security/README.md), the goldens, and any `tests/nish-cmp.js` `DECLARED` entries. Depends on S1.
 
-- `src/std-modules.ts` is a `src/` change, so this stage also runs `node tests/run.js performance` and the `wasi` section before it pushes; the entry is a string in a literal list and uses no new construct.
+- `src/checker/std-modules.ts` is a `src/` change, so this stage also runs `node tests/run.js performance` and the `wasi` section before it pushes; the entry is a string in a literal list and uses no new construct.
 - `jsonLineSpans(src: u8[]): i32[]` answers offset/length pairs, found with `indexOfByte(src, 10, …)`: a CR before the LF is dropped from the record, a line of only blanks is skipped, a last line without an LF is kept.
 - The parallel entry points take the spans and run one record per `parallelFrom` element, each building its own `JsonTokenizer` or `JsonDecoder` over the caller's `src`. A malformed record answers its `JSON_TOK_ERR_*` or `JSON_DECODE_*` code for that line and never stops the others; no input panics.
 - Untrusted input: the module joins `docs/security/json.md`'s scope (`node scripts/security-scope.mjs` refuses a `std/` file no record names). Any limit it adds (a cap on records, a per-record `JsonLimits`) gets a row citing the check that fails without it.

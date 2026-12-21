@@ -187,7 +187,7 @@ const pageChecks = ({ has, check, skip, shown, nish, root, buildDir }) => {
 
 /**
  * The page's own module is std's, not `ffi`: a `--deterministic` page build
- * that presents a caller's buffer compiles (src/attributes.ts
+ * that presents a caller's buffer compiles (src/analysis/attributes.ts
  * `pageModuleFunction`), as the gallery's demos are built.
  */
 const deterministicCheck = ({ check, shown, nish, root, buildDir }) => {

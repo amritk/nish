@@ -163,7 +163,7 @@ const ordered = async (items, jobs, ahead, start, consume) => {
 
 /**
  * The dump's lines, blanks dropped — `checked_oracle.js`'s normalisation —
- * with `src/branding.ts`'s folded `VERSION` replaced by a placeholder.
+ * with `src/driver/branding.ts`'s folded `VERSION` replaced by a placeholder.
  *
  * The checker folds module constants, so the dump records `VERSION`'s value,
  * which is the compiler's version and changes at every release. Pinning it
@@ -188,7 +188,7 @@ const header = (what) => [
 /** The directory under `GOLDENS` that holds the `--emit-checked` goldens, one file per module. */
 const CHECKED_DIR = "checked"
 
-/** `src/checker.ts` → `checked/src/checker.ts.txt`: a module's golden sits at its own path. */
+/** `src/checker/checker.ts` → `checked/src/checker/checker.ts.txt`: a module's golden sits at its own path. */
 const moduleGolden = (module) => `${CHECKED_DIR}/${module}.txt`
 
 /** A body line that carries a source position: `  local 3503:9 owner: ...`. */
@@ -201,7 +201,7 @@ const POSITIONED = /^(\s+(?:local|callee|sharedWrite:) )(\d+):(\d+)/
  * starts a body; the indented lines after it belong to it.
  *
  * The dump prints absolute lines, and an absolute line moves whenever
- * anything above it does: adding one line near the top of `src/checker.ts`
+ * anything above it does: adding one line near the top of `src/checker/checker.ts`
  * rewrote every later `local` and `callee` of the module, so a one-function
  * fix moved a thousand golden lines and two unrelated changes to one file
  * conflicted all the way down. Counted from the body, a line moves only when
@@ -231,6 +231,53 @@ const relativeLines = (lines) => {
   })
 }
 
+/** A path as `moduleSymbolQualifier` (`src/driver/packages.ts`) spells it in a symbol. */
+const qualifierSpelling = (modulePath) => {
+  const spelled = modulePath.replace(/\.ts$/, "").replace(/[^A-Za-z0-9_]/g, "_")
+  return spelled.length === 0 || /^[0-9]/.test(spelled) ? `_${spelled}` : spelled
+}
+
+/**
+ * A dump with every module qualifier (`escape$.loopBody`) spelled from the
+ * repository root (`src_analysis_escape$.loopBody`) instead of from the entry's
+ * directory.
+ *
+ * The compiler qualifies a clashing private function by the module's path from
+ * the entry's directory, so one module's symbols read `escape$.` under an entry
+ * beside it and `___analysis_escape$.` under one in `src/capabilities/`: the
+ * same module would dump two ways and could not be deduplicated. Only modules of
+ * the entry's own package are rewritten; a package module's qualifier is
+ * counted from its package directory, which the entry does not move.
+ */
+const rootQualified = (lines, entry) => {
+  const from = path.posix.dirname(entry)
+  const spelled = new Map()
+  for (const line of lines) {
+    const at = /^module (\S+)(?: \(entry\))?$/.exec(line)
+    if (at !== null && !at[1].includes("node_modules/")) {
+      const local = qualifierSpelling(path.posix.relative(from, at[1]))
+      const rooted = qualifierSpelling(at[1])
+      if (local !== rooted) {
+        spelled.set(local, rooted)
+      }
+    }
+  }
+  if (spelled.size === 0) {
+    return lines
+  }
+  return lines.map((line) => {
+    const rewritten = line.replace(/(?<![A-Za-z0-9_])([A-Za-z0-9_]+)\$\./g, (whole, qualifier) =>
+      spelled.has(qualifier) ? `${spelled.get(qualifier)}$.` : whole
+    )
+    // A `calls:` list is printed sorted, so a renamed callee moves within it.
+    const calls = /^(\s+calls: )(.*)$/.exec(rewritten)
+    if (rewritten === line || calls === null) {
+      return rewritten
+    }
+    return `${calls[1]}${calls[2].split(" ").sort().join(" ")}`
+  })
+}
+
 /**
  * `--emit-checked` over the whole corpus, one golden file per module.
  *
@@ -257,7 +304,7 @@ const relativeLines = (lines) => {
  * line, and is compared per program.
  */
 const produceChecked = async (seed, jobs) => {
-  const dumper = link(seed, path.join("src", "dump-checked.ts"), "dump_checked")
+  const dumper = link(seed, path.join("src", "dump", "checked.ts"), "dump_checked")
   if (dumper.error !== undefined) {
     return { error: dumper.error }
   }
@@ -289,7 +336,7 @@ const produceChecked = async (seed, jobs) => {
         entries.set(named, `reject${label}: ${firstLine(result.stderr)}`)
         return undefined
       }
-      const lines = relativeLines(dumpLines(result.stdout))
+      const lines = rootQualified(relativeLines(dumpLines(result.stdout)), named)
       dumped++
       dumpLineCount += lines.length
       const order = []
@@ -413,7 +460,7 @@ const GOLDEN_SET = [
       "types",
       path.join("tests", "self", "types.ts"),
       [],
-      "`src/types.ts` over the type list `tests/self/types.ts` builds: every LLVM type, alignment, printed name, flag and assignable pair."
+      "`src/checker/types.ts` over the type list `tests/self/types.ts` builds: every LLVM type, alignment, printed name, flag and assignable pair."
     ),
   },
   {
@@ -426,7 +473,7 @@ const GOLDEN_SET = [
         path.join("tests", "self", "diagnostics-fixture.txt"),
         path.join("tests", "self", "diagnostics-second.txt"),
       ],
-      "`src/diagnostics.ts` over the fixtures: the line/column index, every summary line and excerpt, the `--json` object, the sink's order and its `...and N more` cut."
+      "`src/diagnostics/diagnostics.ts` over the fixtures: the line/column index, every summary line and excerpt, the `--json` object, the sink's order and its `...and N more` cut."
     ),
   },
   {
@@ -436,7 +483,7 @@ const GOLDEN_SET = [
       "symbols",
       path.join("tests", "self", "symbols.ts"),
       [],
-      "`src/symbols.ts` over the scope script: what each name resolves to, what it reads as, and where every narrowing stops."
+      "`src/checker/symbols.ts` over the scope script: what each name resolves to, what it reads as, and where every narrowing stops."
     ),
   },
 ]

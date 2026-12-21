@@ -128,15 +128,15 @@ when you touch the code next to them:
   longer a gap. That file only shrinks: document the declaration and delete
   its line, never add one (`docs/README.md` → "The library reference").
 
-- **Every LLVM attribute cites its proof.** `src/attributes.ts` writes
+- **Every LLVM attribute cites its proof.** `src/analysis/attributes.ts` writes
   the reason an attribute is sound beside the code that emits it. An attribute
   with no reason is removed, not kept on faith.
-- **Module headers explain the phase.** `src/validator.ts`, `src/checker.ts`
-  and `src/emit.ts` open with what the phase decides, what it may
+- **Module headers explain the phase.** `src/checker/validator.ts`, `src/checker/checker.ts`
+  and `src/codegen/emit.ts` open with what the phase decides, what it may
   not look at, and which document holds the full rule list. A new phase or
   family module gets the same.
 - **Runtime ABI comments live on both sides.** A layout described in
-  `src/runtime.ts` is described the same way in `runtime/nish.h`;
+  `src/codegen/runtime.ts` is described the same way in `runtime/nish.h`;
   a change to one without the other is what `tests/run.js` exists to catch.
 - **A citation of stage0's `src/` in the compiler's source is history, not a
   pointer.** Most module headers in `src/` name the TypeScript module they were ported from

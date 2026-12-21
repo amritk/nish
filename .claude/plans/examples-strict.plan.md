@@ -1,6 +1,6 @@
 ---
 name: examples-strict — every program under examples/ builds without --allow-panics
-overview: 19 files under examples/ still name --allow-panics (13 smoke lines plus the two build scripts, node-addon.mjs and relay's README). Built strict at c5ed8e73 they refuse on two kinds of site - their own code (add, multi, arrays, relay, wasm-arena, break-web and src/break-*.ts) and std sites earlier panic-free stages left behind because the prover could not discharge them (module-storage indexes, #2316; a caller's proof of a constructor or contract panic, #2296). This plan lands the two prover fixes first, then clears each example and the exact std sites it reaches, then turns the stale opt-out check into a guard that refuses any new opt-out. merge-patch stays with WP80 S7 (#2356, #2369).
+overview: 19 files under examples/ still name --allow-panics (13 smoke lines plus the two build scripts, node-addon.mjs and relay's README). Built strict at c5ed8e73 they refuse on two kinds of site - their own code (add, multi, arrays, relay, wasm-arena, break-web and src/break/*.ts) and std sites earlier panic-free stages left behind because the prover could not discharge them (module-storage indexes, #2316; a caller's proof of a constructor or contract panic, #2296). This plan lands the two prover fixes first, then clears each example and the exact std sites it reaches, then turns the stale opt-out check into a guard that refuses any new opt-out. merge-patch stays with WP80 S7 (#2356, #2369).
 priority: 165
 labels: []
 issue: 2651
@@ -8,11 +8,11 @@ stages:
   - id: s1-prover-storage
     status: completed
     title: examples-strict S1 — prove index sites into module storage (#2316)
-    goal: src/bounds.ts proves an index into a module-level array or typed array whose length is a constant and whose index is bounded the same way a local's is, so wasm-arena's sim.ts and client.ts and break-web's game.ts lose their module-storage index sites without source changes.
+    goal: src/analysis/bounds.ts proves an index into a module-level array or typed array whose length is a constant and whose index is bounded the same way a local's is, so wasm-arena's sim.ts and client.ts and break-web's game.ts lose their module-storage index sites without source changes.
     verification: node tests/run.js bounds && node tests/run.js link && WASI_SYSROOT=/usr node tests/run.js wasi && node tests/run.js performance && npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs && node tests/self/goldens.js && NISH=build/nish bash docs/cookbook/regen.sh --check && node tests/nish-cmp.js
     todos:
       - id: s1-prove
-        content: Extend src/bounds.ts (and src/attributes.ts's proven-site record) so a module-storage index is proven under the rules a local array's is; positive tests/cases program with golden .ll, a tests/link negative where the index is not bounded
+        content: Extend src/analysis/bounds.ts (and src/analysis/attributes.ts's proven-site record) so a module-storage index is proven under the rules a local array's is; positive tests/cases program with golden .ll, a tests/link negative where the index is not bounded
         status: completed
       - id: s1-pins
         content: Regenerate checked goldens, IR_COOKBOOK, nish-cmp DECLARED entries for moved IR; read the wasi skip line and the NL9007 ratchet
@@ -20,7 +20,7 @@ stages:
   - id: s2-prover-caller
     status: completed
     title: examples-strict S2 — a caller's proof discharges a constructor or contract panic (#2296)
-    goal: The caller-proof path src/attributes.ts gives std/threads.ts works for any std callee, so copyBytes (std/bytes.ts:526), url.ts:1141 and fetch.ts's window contracts are discharged at call sites whose arguments the caller proves.
+    goal: The caller-proof path src/analysis/attributes.ts gives std/threads.ts works for any std callee, so copyBytes (std/bytes.ts:526), url.ts:1141 and fetch.ts's window contracts are discharged at call sites whose arguments the caller proves.
     after: [s1-prover-storage]
     verification: node tests/run.js bounds && node tests/run.js link && node tests/run.js std-panics && WASI_SYSROOT=/usr node tests/run.js wasi && node tests/run.js performance && npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs && node tests/self/goldens.js && NISH=build/nish bash docs/cookbook/regen.sh --check && node tests/nish-cmp.js
     todos:
@@ -59,7 +59,7 @@ stages:
     verification: node tests/run.js std-panics && node tests/run.js instructions && node tests/run.js performance && node tests/run.js term && node tests/run.js break && node tests/run.js link && WASI_SYSROOT=/usr node tests/run.js wasi && npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs && node scripts/gen-reference.mjs --check && node tests/self/goldens.js && node examples/break-web/build.mjs --check && NISH=build/nish bash docs/cookbook/regen.sh --check && node tests/nish-cmp.js
     todos:
       - id: s4b-framebuffer
-        content: Private fields, a Result factory and a Result-returning resize on Framebuffer; set/get's range checks proved; callers in std/term-io.ts, src/break-gfx.ts, src/break.ts, src/break-director.ts, examples/break-web/game.ts and std/raster.ts's doc example moved (src/ uses only what the 0.44.0 seed ships)
+        content: Private fields, a Result factory and a Result-returning resize on Framebuffer; set/get's range checks proved; callers in std/term-io.ts, src/break/gfx.ts, src/break/break.ts, src/break/director.ts, examples/break-web/game.ts and std/raster.ts's doc example moved (src/ uses only what the 0.44.0 seed ships)
         status: completed
       - id: s4b-sites
         content: Remove or prove the remaining term-pixels, term-io, term-rate and base64 sites term-probe reaches; regenerate pinned std line numbers, docs/reference, goldens
@@ -79,13 +79,13 @@ stages:
         status: completed
   - id: s6-break-web
     status: completed
-    title: examples-strict S6 — break-web game and src/break-*.ts
-    goal: game.ts (wasm32 --deterministic) builds strict, with src/break-*.ts, std/raster.ts and std/random.ts:152 cleared; build.mjs drops the flag and help.ts and docs/site/break are regenerated.
+    title: examples-strict S6 — break-web game and src/break/*.ts
+    goal: game.ts (wasm32 --deterministic) builds strict, with src/break/*.ts, std/raster.ts and std/random.ts:152 cleared; build.mjs drops the flag and help.ts and docs/site/break are regenerated.
     after: [s1-prover-storage, s4b-term-pixels]
     verification: node examples/break-web/build.mjs --check && node tests/run.js performance && node tests/run.js break && node tests/run.js std-panics && WASI_SYSROOT=/usr node tests/run.js wasi && npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs && node scripts/gen-reference.mjs --check && node tests/self/goldens.js && node tests/nish-cmp.js --no-sidecars
     todos:
       - id: s6-fix
-        content: Remove or prove the overflow, index, array-length, slice, divide and pop sites in game.ts and src/break-*.ts (the native nish break command uses the same files) and the std/raster.ts and std/random.ts sites
+        content: Remove or prove the overflow, index, array-length, slice, divide and pop sites in game.ts and src/break/*.ts (the native nish break command uses the same files) and the std/raster.ts and std/random.ts sites
         status: completed
       - id: s6-optout
         content: Drop game.ts's header and build.mjs's flag; regenerate help.ts and docs/site/break with node examples/break-web/build.mjs
@@ -106,7 +106,7 @@ stages:
   - id: s7e-entropy
     status: completed
     title: examples-strict S7e — a crypto entropy builtin that answers instead of exiting
-    goal: A new builtin twin of crypto.getRandomValues (named after the repo's existing answering-twin convention, e.g. crypto.tryGetRandomValues(bytes) returning boolean) fills the bytes or reports that the system could not supply entropy, never exits; src/panics.ts does not count it as an io-exit site, so strict code can call it and return a Result. Added 2026-11-28 (owner) - getRandomValues exits with no twin, which blocked http-get-json and relay.
+    goal: A new builtin twin of crypto.getRandomValues (named after the repo's existing answering-twin convention, e.g. crypto.tryGetRandomValues(bytes) returning boolean) fills the bytes or reports that the system could not supply entropy, never exits; src/analysis/panics.ts does not count it as an io-exit site, so strict code can call it and return a Result. Added 2026-11-28 (owner) - getRandomValues exits with no twin, which blocked http-get-json and relay.
     verification: node tests/run.js builtins && node tests/run.js capabilities && node tests/run.js link && WASI_SYSROOT=/usr node tests/run.js wasi && node tests/run.js performance && node tests/run.js c-symbols && npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs && node scripts/gen-reference.mjs --check && node tests/self/goldens.js && NISH=build/nish bash docs/cookbook/regen.sh --check && node tests/nish-cmp.js
     todos:
       - id: s7e-builtin
@@ -216,7 +216,7 @@ their own deliberate overflow (add, multi, arrays) were recorded as "keep".
 | http-get-json.ts | 4 | fetch.ts:1894 ×2, :900, url.ts:1141 |
 | http-app/main.ts | 18 | bytes.ts:526 ×16, http-compress.ts:1150, own app.ts |
 | wasm-arena client / replay | 120 / 113 | module-storage indexes in client.ts and sim.ts (#2316) |
-| break-web game.ts | 336 | game.ts module storage (#2316), src/break-*.ts, raster, term-pixels:157, random:152 |
+| break-web game.ts | 336 | game.ts module storage (#2316), src/break/*.ts, raster, term-pixels:157, random:152 |
 | relay/main.ts | 329 | own parsers ~290, http3/qpack/websocket/webtransport/hmac/sha256/base64url |
 | merge-patch.ts | 1 (--link) | out of scope: WP80 S7 (#2356, #2369, awaiting decision) |
 
@@ -240,13 +240,13 @@ builds add with the flag), `.github/workflows/release.yml` (the multi build) and
 `package.json` (`example`, `size-report`); S10 edits `AGENTS.md`. Both are built
 and reviewed, then left green for the owner to merge.
 
-- **S1** `src/bounds.ts`, `src/attributes.ts`, new `tests/cases/*storage*`, new `tests/link/*storage*`; widened in review: the module-storage opt-out in `docs/AI.md`, `docs/security/crypto-aead.md` (AEAD-5) and its `docs/security/README.md` row
-- **S2** `src/bounds.ts`, `src/attributes.ts` (after S1), new `tests/cases/*caller*`, new `tests/link/*caller*`
+- **S1** `src/analysis/bounds.ts`, `src/analysis/attributes.ts`, new `tests/cases/*storage*`, new `tests/link/*storage*`; widened in review: the module-storage opt-out in `docs/AI.md`, `docs/security/crypto-aead.md` (AEAD-5) and its `docs/security/README.md` row
+- **S2** `src/analysis/bounds.ts`, `src/analysis/attributes.ts` (after S1), new `tests/cases/*caller*`, new `tests/link/*caller*`
 - **S3** `examples/add.ts`, `examples/main.c`, `examples/multi/**`, `examples/arrays.ts`, `examples/node-addon.mjs`, `scripts/size-report.sh`, `.github/workflows/ci.yml`, `.github/workflows/release.yml`, `package.json`, `docs/guide/using-nish/interop.md`, `docs/wp50-wasm-host.md`
 - **S4** `std/term.ts`
-- **S4b** `std/term-pixels.ts`, `std/term-io.ts`, `std/term-rate.ts`, `std/base64.ts`, `examples/term-probe.ts`, `docs/guide/using-nish/terminal.md`, `docs/security/term*.md`; the Framebuffer call sites only in `src/break-gfx.ts`, `src/break.ts`, `src/break-director.ts`, `examples/break-web/game.ts`, `std/raster.ts` (S6 owns the rest of those files and runs after S4b)
+- **S4b** `std/term-pixels.ts`, `std/term-io.ts`, `std/term-rate.ts`, `std/base64.ts`, `examples/term-probe.ts`, `docs/guide/using-nish/terminal.md`, `docs/security/term*.md`; the Framebuffer call sites only in `src/break/gfx.ts`, `src/break/break.ts`, `src/break/director.ts`, `examples/break-web/game.ts`, `std/raster.ts` (S6 owns the rest of those files and runs after S4b)
 - **S5** `examples/wasm-arena/**`, `tests/interop/chrome-arena.py`, `tests/runtime-budgets.js` (arena rows), any `std/math.ts` site that surfaces
-- **S6** `examples/break-web/**`, `src/break-*.ts`, `std/raster.ts`, `std/random.ts`, `docs/site/break/**`, `tests/break-web/**`
+- **S6** `examples/break-web/**`, `src/break/*.ts`, `std/raster.ts`, `std/random.ts`, `docs/site/break/**`, `tests/break-web/**`
 - **S7** `std/net/fetch.ts`, `std/net/url.ts`, `std/bytes.ts`, `std/net/http-compress.ts`, `examples/http-get-json.ts`, `examples/http-app/**`, `tests/link/net_http_app/**`, `docs/security/{handler,router,static}.md`, `docs/guide/using-nish/api-server.md`; widened at run time: `std/crypto/{sha256,hmac}.ts`, `std/net/buffer-pool.ts`, `std/compress/{gzip,deflate,zlib,checksum}.ts`, their records, and caller lines a changed signature forces
 - **S7e** the builtin's `src/` files (builtins, capabilities, panics, codegen and emit-ts lowering), `runtime/nish.d.ts` (its declaration), the runtime C that draws entropy, new `tests/cases/*entropy*` and `tests/link/*entropy*`, `docs/LANGUAGE.md` and guide lines for it, its security-record row; no std callers
 - **S7b** `std/crypto/{aes,hkdf,sha512,sha256,hmac,pki-roots}.ts`, `std/base64.ts`, `std/net/buffer-pool.ts`, `std/net/tls/{schedule,record,record-server}.ts`, `std/net/http1-client-codec.ts`, `std/net/fetch.ts` (not its getRandomValues calls), their records, specs and `tests/link` cases

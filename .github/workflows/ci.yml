@@ -2170,7 +2170,7 @@ jobs:
           done
 
   # WP48 S4b: a compact class's link is a based ref32 everywhere but
-  # *-linux-gnu (src/target.ts, zeroBasedLinks), so the `test` job's lldb and
+  # *-linux-gnu (src/codegen/target.ts, zeroBasedLinks), so the `test` job's lldb and
   # gdb checks decode only the zero-based shape. This job links
   # tests/cases/compact_list.ts with -g for aarch64-apple-darwin and walks its
   # link chain in lldb with tools/lldb/ref32.py, which reads nish_ref_base.

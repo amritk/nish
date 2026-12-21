@@ -19,7 +19,7 @@
  * value)` are generic, and the bodies written below are not what runs natively:
  * the compiler lowers every call in place, in the module that makes it, to code
  * it writes from the layout of the class the call binds `T` to
- * (`src/json-typed.ts`, `src/emit-json.ts`).
+ * (`src/features/json/typed.ts`, `src/features/json/emit.ts`).
  *
  *  That code is straight-line calls into the methods of `JsonDecoder` and the
  *  functions here for each field, and into `JsonWriter`'s, so all of the parsing
@@ -1198,7 +1198,7 @@ export class JsonDecoder {
    * failed already.
    *
    * @internal Called by name by the decoder the compiler writes for
-   *   `jsonDecode`, src/emit-json.ts.
+   *   `jsonDecode`, src/features/json/emit.ts.
    */
   wrongType(): void {
     this.fail(JSON_DECODE_TYPE, this.tok.tokStart)
@@ -1212,7 +1212,7 @@ export class JsonDecoder {
    * @param at The byte offset of the value that broke it.
    *
    * @internal Called by name by the decoder the compiler writes for a
-   *   class's `constraints`, src/emit-json.ts.
+   *   class's `constraints`, src/features/json/emit.ts.
    */
   constraintFailed(keyword: i32, at: i32): void {
     if (this.failed === JSON_DECODE_OK) {
@@ -1563,7 +1563,7 @@ export class JsonDecoder {
    * @returns The tokenizer's depth.
    *
    * @internal Called by name by the decoder the compiler writes for a
-   *   `coerce` class, src/emit-json.ts.
+   *   `coerce` class, src/features/json/emit.ts.
    */
   coerceMark(): i32 {
     return this.tok.depth
@@ -1579,7 +1579,7 @@ export class JsonDecoder {
    * @returns `true` when the read succeeded; `false` when the field takes its default.
    *
    * @internal Called by name by the decoder the compiler writes for a
-   *   `coerce` class, src/emit-json.ts.
+   *   `coerce` class, src/features/json/emit.ts.
    */
   coerceRecover(mark: i32): boolean {
     const code: i32 = this.failed
@@ -1614,7 +1614,7 @@ export class JsonDecoder {
    * value stepped over, so the first value stands.
    *
    * @internal Called by name by the decoder the compiler writes for a
-   *   `coerce` class, src/emit-json.ts.
+   *   `coerce` class, src/features/json/emit.ts.
    */
   coerceDuplicate(): void {
     this.repair(JSON_DECODE_DUPLICATE, this.tok.tokStart, 0, JSON_REPAIR_DROPPED)
@@ -1632,7 +1632,7 @@ export class JsonDecoder {
    * as defaulted at its `}`, unless reading stopped.
    *
    * @internal Called by name by the decoder the compiler writes for a
-   *   `coerce` class, src/emit-json.ts.
+   *   `coerce` class, src/features/json/emit.ts.
    */
   coerceMissing(): void {
     if (this.failed === JSON_DECODE_OK) {
@@ -1644,7 +1644,7 @@ export class JsonDecoder {
    * Starts a `coerce` decoding: the readers convert from here on.
    *
    * @internal Called by name by the decoder the compiler writes for a
-   *   `coerce` class, src/emit-json.ts.
+   *   `coerce` class, src/features/json/emit.ts.
    */
   coerceBegin(): void {
     this.coerce = true
@@ -1662,7 +1662,7 @@ export class JsonDecoder {
    * @returns `JSON_DECODE_OK`.
    *
    * @internal Called by name by the decoder the compiler writes for a
-   *   `coerce` class, src/emit-json.ts.
+   *   `coerce` class, src/features/json/emit.ts.
    */
   coerceFinish(): i32 {
     this.finish()
@@ -1685,7 +1685,7 @@ export class JsonDecoder {
    * @returns The token's byte offset.
    *
    * @internal Called by name by the decoder the compiler writes for a
-   *   class's `constraints`, src/emit-json.ts.
+   *   class's `constraints`, src/features/json/emit.ts.
    */
   valueAt(): i32 {
     const k: i32 = this.take()
@@ -1702,7 +1702,7 @@ export class JsonDecoder {
    * @returns The byte offset.
    *
    * @internal Called by name by the decoder the compiler writes for a
-   *   class's `constraints`, src/emit-json.ts.
+   *   class's `constraints`, src/features/json/emit.ts.
    */
   tokenAt(): i32 {
     return this.tok.tokStart
@@ -1737,7 +1737,7 @@ export class JsonDecoder {
    * @returns `true` at a string; `false` with `JSON_DECODE_TYPE` for any other value, and after any error.
    *
    * @internal Called by name by the decoder the compiler writes for
-   *   `jsonDecode`, src/emit-json.ts.
+   *   `jsonDecode`, src/features/json/emit.ts.
    */
   enumString(): boolean {
     const k: i32 = this.take()
@@ -1813,7 +1813,7 @@ export class JsonDecoder {
    * @returns `true` when the key's bytes are `name`'s UTF-8.
    *
    * @internal Called by name by the decoder the compiler writes for
-   *   `jsonDecode`, src/emit-json.ts.
+   *   `jsonDecode`, src/features/json/emit.ts.
    */
   keyIs(name: string): boolean {
     return this.tok.keyEquals(name)
@@ -1850,7 +1850,7 @@ export class JsonDecoder {
     // opening quote is a byte of `src`, so the `+ 1` fits, and a byte `at`
     // past it is in `src` only when `at` is below the bytes left; then its
     // index, `from + at`, is spelled as the length less the bytes after it,
-    // differences `src/bounds.ts` proves once each operand's sign is tested.
+    // differences `src/analysis/bounds.ts` proves once each operand's sign is tested.
     if (
       toI64(n) !== toI64(tok.tokEnd) - toI64(start) - toI64(2) ||
       at < 0 ||
@@ -1954,7 +1954,7 @@ export class JsonDecoder {
    * `JSON_DECODE_UNKNOWN` at the key.
    *
    * @internal Called by name by the decoder the compiler writes for
-   *   `jsonDecode`, src/emit-json.ts.
+   *   `jsonDecode`, src/features/json/emit.ts.
    */
   unknownField(): void {
     this.unknownFieldAs(this.ignoreUnknown)
@@ -1967,7 +1967,7 @@ export class JsonDecoder {
    *
    * @param ignore Whether the class's option is `"ignore"`.
    * @internal Called by name by the decoder the compiler writes for
-   *   `jsonDecode`, src/emit-json.ts.
+   *   `jsonDecode`, src/features/json/emit.ts.
    */
   unknownFieldAs(ignore: boolean): void {
     if (this.failed !== JSON_DECODE_OK) {
@@ -2000,7 +2000,7 @@ export class JsonDecoder {
    *   back to; `-2` after any error.
    *
    * @internal Called by name by the decoder the compiler writes for a union,
-   *   src/emit-json.ts.
+   *   src/features/json/emit.ts.
    */
   unionTag(key: string): i32 {
     if (!this.beginObject()) {
@@ -2038,7 +2038,7 @@ export class JsonDecoder {
    * union gives.
    *
    * @internal Called by name by the decoder the compiler writes for a union,
-   *   src/emit-json.ts.
+   *   src/features/json/emit.ts.
    */
   unknownTag(): void {
     this.fail(JSON_DECODE_TAG, this.tok.tokStart)
@@ -2056,7 +2056,7 @@ export class JsonDecoder {
    * @returns `true` when the tag is already read; `false` when it is still to come.
    *
    * @internal Called by name by the decoder the compiler writes for a union,
-   *   src/emit-json.ts.
+   *   src/features/json/emit.ts.
    */
   enterUnion(start: i32): boolean {
     if (start < 0) {
@@ -2087,7 +2087,7 @@ export class JsonDecoder {
    * @param name The variant's tag on the wire.
    *
    * @internal Called by name by the decoder the compiler writes for
-   *   `jsonDecode`, src/emit-json.ts.
+   *   `jsonDecode`, src/features/json/emit.ts.
    */
   tagValue(name: string): void {
     const k: i32 = this.take()
@@ -2113,7 +2113,7 @@ export class JsonDecoder {
    * @returns The value, read; empty when the decoding has failed.
    *
    * @internal Called by name by the decoder the compiler writes for
-   *   `jsonDecode`, src/emit-json.ts.
+   *   `jsonDecode`, src/features/json/emit.ts.
    */
   restRaw(): JsonRaw {
     const r = new JsonRaw()
@@ -2126,7 +2126,7 @@ export class JsonDecoder {
    * already gave.
    *
    * @internal Called by name by the decoder the compiler writes for
-   *   `jsonDecode`, src/emit-json.ts.
+   *   `jsonDecode`, src/features/json/emit.ts.
    */
   duplicateField(): void {
     this.fail(JSON_DECODE_DUPLICATE, this.tok.tokStart)
@@ -2137,7 +2137,7 @@ export class JsonDecoder {
    * which left out a required field.
    *
    * @internal Called by name by the decoder the compiler writes for
-   *   `jsonDecode`, src/emit-json.ts.
+   *   `jsonDecode`, src/features/json/emit.ts.
    */
   missingField(): void {
     this.fail(JSON_DECODE_MISSING, this.tok.tokStart)
@@ -2150,7 +2150,7 @@ export class JsonDecoder {
    * @returns `failed`: `JSON_DECODE_OK`, or the first error's code.
    *
    * @internal Called by name by the decoder the compiler writes for
-   *   `jsonDecode`, src/emit-json.ts.
+   *   `jsonDecode`, src/features/json/emit.ts.
    */
   finish(): i32 {
     if (this.failed === JSON_DECODE_OK) {
@@ -2171,7 +2171,7 @@ export class JsonDecoder {
    * @returns `true` when it was `null`; `false` otherwise and after any error.
    *
    * @internal Called by name by the decoder the compiler writes for
-   *   `jsonDecode`, src/emit-json.ts.
+   *   `jsonDecode`, src/features/json/emit.ts.
    */
   takeNull(): boolean {
     const k: i32 = this.take()
@@ -2321,7 +2321,7 @@ export class JsonDecoder {
    *
    * @param n The number a missing optional key resets.
    * @internal Called by name by the decoder the compiler writes for
-   *   `jsonDecode`, src/emit-json.ts, when an optional key whose default is
+   *   `jsonDecode`, src/features/json/emit.ts, when an optional key whose default is
    *   `new JsonNumber()` is missing.
    */
   resetNumber(n: JsonNumber): void {
@@ -2389,7 +2389,7 @@ export class JsonDecoder {
    * @param r The raw value to copy the text into.
    *
    * @internal Called by name by the decoder the compiler writes for
-   *   `jsonDecode`, src/emit-json.ts.
+   *   `jsonDecode`, src/features/json/emit.ts.
    */
   raw(r: JsonRaw): void {
     const k: i32 = this.take()
@@ -2435,7 +2435,7 @@ export class JsonDecoder {
    *   `JSON_DECODE_TYPE` when none does, and `0` after any error.
    *
    * @internal Called by name by the decoder the compiler writes for
-   *   `jsonDecodeUnion`, src/emit-json.ts.
+   *   `jsonDecodeUnion`, src/features/json/emit.ts.
    */
   unionKind(kinds: i32): i32 {
     const k: i32 = this.take()
@@ -2997,7 +2997,7 @@ export const jsonEncode = <T>(_w: JsonWriter, _value: T): void => {
  * @param s The value.
  *
  * @internal Called by name by the code the compiler writes for `jsonEncode`,
- *   src/json-typed.ts `jsonEncodeHelper`.
+ *   src/features/json/typed.ts `jsonEncodeHelper`.
  */
 export const jsonEncodeStringOrNull = (w: JsonWriter, s: string | null): void => {
   if (s === null) {
