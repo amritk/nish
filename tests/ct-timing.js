@@ -24,8 +24,8 @@
  * parameter, and under `contents` every element of every array argument. Class
  * 0 sets them all to one nonzero word with half its bits set (`FIXED_HALF`),
  * class 1 to fresh random bits for every measurement; everything else is the
- * same in both, and zero unless `PUBLIC_SCALARS` gives it a value. A control
- * that stops at a zero keeps zeros for its class 0 (`ZERO_STOP_CONTROLS`).
+ * same in both, and zero unless `INPUTS` gives it a value. A control that stops
+ * at a zero keeps zeros for its class 0 (`INPUTS` again).
  * Every array is `ELEMENTS` long, which is more than any fixture indexes, and
  * every one is reset before each measurement, since some of the functions
  * write their arguments. A fixture
@@ -123,26 +123,26 @@ const FIXED_HALF = "0x9c5a3369c5a6964bu"
 const FIXED_CLASSES = { half: FIXED_HALF, zero: "0" }
 
 /**
- * Public scalars a function does nothing without, keyed by fixture, function
- * and argument index. Every other public scalar is zero; a `rate` of zero
- * makes the SHA-3 absorb a loop of no turns, and its branching control one
- * that can never differ.
+ * The functions timed on other inputs than the rest, by fixture and function.
+ *
+ * `publics` gives public scalars by argument index, where every other one is
+ * zero: a `rate` of zero makes the SHA-3 absorb a loop of no turns, and its
+ * branching control one that can never differ.
+ *
+ * `fixed` is a control's own class-0 word, whatever `--fixed-class` says, for
+ * a control whose leak is to stop at the first zero: against `FIXED_HALF`,
+ * which has no zero byte, a loop that stops at a zero `u32` runs to its end in
+ * both classes. Every other control is timed on the run's own fixed class, so
+ * a run still shows that class can expose a branch.
  */
-const PUBLIC_SCALARS = {
+const INPUTS = {
+  "ct_asm_aes.ts": { aesPackToZeroByte: { fixed: "0" } },
+  "ct_asm_chacha20poly1305.ts": { ctChacha20XorIntoToZero: { fixed: "0" } },
   // SHA3-256's rate in bytes, FIPS 202 table 3.
-  "ct_asm_mlkem_sha3.ts": { sha3XorBlock: { 3: 136 }, sha3XorBlockBranching: { 3: 136 } },
-}
-
-/**
- * The controls whose leak is to stop at the first zero, by fixture. Their class
- * 0 is zero whatever `--fixed-class` says: against `FIXED_HALF`, which has no
- * zero byte, a loop that stops at a zero `u32` runs to its end in both classes.
- * Every other control is timed on the run's own fixed class, so a run still
- * shows that class can expose a branch.
- */
-const ZERO_STOP_CONTROLS = {
-  "ct_asm_aes.ts": ["aesPackToZeroByte"],
-  "ct_asm_chacha20poly1305.ts": ["ctChacha20XorIntoToZero"],
+  "ct_asm_mlkem_sha3.ts": {
+    sha3XorBlock: { publics: { 3: 136 } },
+    sha3XorBlockBranching: { publics: { 3: 136 } },
+  },
 }
 
 /**
@@ -410,14 +410,13 @@ const cpuFingerprint = () => {
  * The C file that calls one fixture's functions: for each, static buffers and
  * headers for its arrays, a `prepare` that fills its secrets for a class, and
  * a `call` that makes the call and keeps the answer where the optimiser cannot
- * drop it. A secret's class 0 is the word `runFixed`, or zero for a function
- * `zeroStops` names, and `publics` gives the public scalars that are not zero,
- * by function and argument index. With a `domain`, each function's secrets are
- * narrowed to its entry there, and the domain's controls are added
- * (`domainControls`). An `error` when a signature has a type it cannot build,
- * or a table does not fit the functions it names.
+ * drop it. A secret's class 0 is the word `runFixed` and a public scalar is
+ * zero, but for what `inputs`, the fixture's entry in `INPUTS`, says. With a
+ * `domain`, each function's secrets are narrowed to its entry there, and the
+ * domain's controls are added (`domainControls`). An `error` when a signature
+ * has a type it cannot build, or a table does not fit the functions it names.
  */
-const driverFor = (specs, domain, runFixed, publics, zeroStops) => {
+const driverFor = (specs, domain, runFixed, inputs) => {
   const lines = ["#include <stdbool.h>", '#include "dudect.h"', "", "static volatile uint64_t sink;", ""]
   const table = []
   const untimed = Object.keys(domain ?? {}).find((fn) => !specs.some((spec) => spec.name === fn))
@@ -426,14 +425,13 @@ const driverFor = (specs, domain, runFixed, publics, zeroStops) => {
   }
   for (const [n, spec] of specs.entries()) {
     const params = []
-    const fixed = zeroStops.includes(spec.name) ? "0" : runFixed
-    const values = publics?.[spec.name] ?? {}
-    const misplaced = Object.keys(values).find(
+    const { fixed = runFixed, publics = {} } = inputs[spec.name] ?? {}
+    const misplaced = Object.keys(publics).find(
       (i) => C_TYPES[spec.types[i]] === undefined || spec.secretArgs.includes(Number(i))
     )
     if (misplaced !== undefined) {
       return {
-        error: `PUBLIC_SCALARS names argument ${misplaced} of ${spec.name}, which is no public scalar`,
+        error: `INPUTS names argument ${misplaced} of ${spec.name}, which is no public scalar`,
       }
     }
     const fills = []
@@ -462,15 +460,8 @@ const driverFor = (specs, domain, runFixed, publics, zeroStops) => {
         if (narrowed && (type !== "i64[]" || entry.limbs === undefined)) {
           return { error: `the domain of ${spec.name} gives no limbs for its secret ${type}` }
         }
-        fills.push(
-          ...fillArray(
-            buffer,
-            bytes,
-            filled ? "c" : "0",
-            filled ? fixed : "0",
-            narrowed ? entry.limbs : undefined
-          )
-        )
+        const [klass, word] = filled ? ["c", fixed] : ["0", "0"]
+        fills.push(...fillArray(buffer, bytes, klass, word, narrowed ? entry.limbs : undefined))
         usedLimbs ||= narrowed
         params.push(["ct_array *", `&f${n}_a${i}`])
       } else {
@@ -485,14 +476,8 @@ const driverFor = (specs, domain, runFixed, publics, zeroStops) => {
         if (narrowed && entry.scalar === undefined) {
           return { error: `the domain of ${spec.name} gives no mask for its secret ${type}` }
         }
-        fills.push(
-          ...fillScalar(
-            variable,
-            secret ? "c" : "0",
-            secret ? fixed : String(values[i] ?? 0),
-            narrowed ? entry.scalar : undefined
-          )
-        )
+        const [klass, word] = secret ? ["c", fixed] : ["0", String(publics[i] ?? 0)]
+        fills.push(...fillScalar(variable, klass, word, narrowed ? entry.scalar : undefined))
         usedScalar ||= narrowed
         if (scalar[0] === "bool") {
           fills.push(`  ${variable} = (*(unsigned char *)&${variable} & 1) != 0;`)
@@ -541,11 +526,9 @@ const fixtures = fs
   .filter((f) => /^ct_asm_\w+\.ts$/.test(f) && (only === null || f.includes(only) || f === CONTROL_FIXTURE))
   .sort()
 // A domain is only read when its fixture runs, so one left behind by a rename would narrow nothing, silently.
-const stale = Object.keys({ ...DOMAINS, ...PUBLIC_SCALARS, ...ZERO_STOP_CONTROLS }).find(
-  (f) => !fs.existsSync(path.join(casesDir, f))
-)
+const stale = Object.keys({ ...DOMAINS, ...INPUTS }).find((f) => !fs.existsSync(path.join(casesDir, f)))
 if (stale !== undefined) {
-  fail(`DOMAINS, PUBLIC_SCALARS or ZERO_STOP_CONTROLS names ${stale}, and there is no tests/cases/${stale}`)
+  fail(`DOMAINS or INPUTS names ${stale}, and there is no tests/cases/${stale}`)
 }
 // The control alone is not a match: a misspelt filter would otherwise run only it.
 if (only === null ? fixtures.length === 0 : !fixtures.some((f) => f.includes(only))) {
@@ -635,15 +618,16 @@ for (const file of fixtures) {
       : Object.fromEntries(
           Object.entries(DOMAINS[file]).filter(([fn]) => specs.some((spec) => spec.name === fn))
         )
-  const zeroStops = ZERO_STOP_CONTROLS[file] ?? []
+  const inputs = INPUTS[file] ?? {}
   // Read against every function of the fixture, since --function times fewer.
-  const unknown =
-    zeroStops.find((fn) => !all.some((spec) => spec.name === fn && spec.expect === "branch")) ??
-    Object.keys(PUBLIC_SCALARS[file] ?? {}).find((fn) => !all.some((spec) => spec.name === fn))
+  const unknown = Object.keys(inputs).find((fn) => {
+    const spec = all.find((candidate) => candidate.name === fn)
+    return spec === undefined || (inputs[fn].fixed !== undefined && spec.expect !== "branch")
+  })
   if (unknown !== undefined) {
-    fail(`${name}: ZERO_STOP_CONTROLS or PUBLIC_SCALARS names ${unknown}, which it does not time that way`)
+    fail(`${name}: INPUTS names ${unknown}, which it does not time that way`)
   }
-  const driver = driverFor(specs, domain, FIXED_CLASSES[fixedClass], PUBLIC_SCALARS[file], zeroStops)
+  const driver = driverFor(specs, domain, FIXED_CLASSES[fixedClass], inputs)
   if (driver.error !== undefined) {
     fail(`${name}: ${driver.error}`)
   }

@@ -472,7 +472,7 @@ none drew an 8370C on x86-64. P-256 functions above
 
 The last two also exited 2, because the control `sha3XorBlockBranching` did not
 differ: the harness left its public `rate` at zero, so its loop did no turns. It
-is given SHA3-256's 136 now (`PUBLIC_SCALARS`).
+is given SHA3-256's 136 now (`INPUTS`).
 
 So a P-256 function crossing twice is not peculiar to Ice Lake, and does not
 happen in every run on one CPU model. The readings of 20 and more have been
