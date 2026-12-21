@@ -613,7 +613,7 @@ export class MaybeParts {
  */
 export const valueReaderOf = (probe: FunctionSig): FunctionSig | null => {
   const owner = probe.owner
-  return owner === null ? null : owner.method("valueAt")
+  return owner?.method("valueAt") ?? null
 }
 
 /**
@@ -1360,7 +1360,7 @@ const routeOwnerOf = (table: TypeTable, sig: FunctionSig): StructInfo | null => 
     return null
   }
   const template = instance.template
-  return template === null ? null : template.home.program.struct(table.nameOf(sig.paramTypes[0]))
+  return template?.home.program.struct(table.nameOf(sig.paramTypes[0])) ?? null
 }
 
 /**

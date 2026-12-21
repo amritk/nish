@@ -1432,7 +1432,7 @@ export const pkiVerifyServer = (
   }
   const ip: u8[] | null = pkiParseIp(pkiStripDot(hostname))
   const dns: string | null = ip === null ? pkiHostDns(hostname) : null
-  const s = new PkiSearch(store, pool, dns === null ? "" : dns, nowMs)
+  const s = new PkiSearch(store, pool, dns ?? "", nowMs)
   s.path.push(leaf)
   if (pkiExtend(s, leaf)) {
     const profile: i32 = pkiLeafProfileCode(leaf)

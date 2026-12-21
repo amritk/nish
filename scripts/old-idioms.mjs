@@ -3,7 +3,8 @@
 // baseline that --update only lowers (.claude/plans/wp95-adopt-new-features.plan.md).
 // A hand-added baseline line is not refused here: review reads the file's diff.
 // Each rule counts the sites one stage rewrites; that stage takes its rule's
-// rows out of scripts/old-idioms.txt, and S9 empties the file.
+// rows out of scripts/old-idioms.txt and adds it to FINISHED, which refuses
+// any baseline line of it, and S9 empties the file.
 //
 //   node scripts/old-idioms.mjs             check the tree against the baseline (npm run lint)
 //   node scripts/old-idioms.mjs --update    rewrite the baseline to the counts, refusing a rise
@@ -17,7 +18,9 @@
 //
 //   nullish            `a === null ? d : a`, `a !== null ? a : d`, the same with
 //                      `undefined`, and the guarded reads `a === null ? null : a.f`
-//                      and `a !== null ? a.f : null` (S2: `??` and `?.`)
+//                      and `a !== null ? a.f : null` (S2: `??` and `?.`); not a test
+//                      after `&&` or `||`, nor a read with an element link, which
+//                      Nish's `??` refuses
 //   index-loop         `for (let i = 0; i < xs.length; i++)` whose body uses `i` only
 //                      as `xs[i]` and never assigns `xs[i]` (S3: for-of)
 //   kind-consts        a `const` integer of a family docs/wp95-adoption.md lists
@@ -98,6 +101,8 @@ const RULES = [
   "loop-push",
   "hand-builtin",
 ]
+/** The rules whose stage has landed: the baseline may hold no line of theirs, so any site fails. */
+const FINISHED = ["nullish"]
 
 /**
  * `source` with comments and the contents of string and template literals
@@ -240,7 +245,12 @@ const OPERAND = String.raw`[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*|\(\))*`
 /** The nullish sites in a blanked source: each `{ line }`. */
 const nullishSites = (src) => {
   const found = []
-  const re = new RegExp(String.raw`(?<![\w$.])(${OPERAND})\s*(===|!==)\s*(null|undefined)\s*\?`, "g")
+  // An operand after `&&` or `||` is one conjunct of the test, not the whole of it:
+  // `p && x !== null ? x : d` picks `x` on more than its null test.
+  const re = new RegExp(
+    String.raw`(?<![\w$.])(?<!(?:&&|\|\|)\s*)(${OPERAND})\s*(===|!==)\s*(null|undefined)\s*\?`,
+    "g"
+  )
   for (const m of src.matchAll(re)) {
     const [whole, a, op, nil] = m
     const yes = branch(src, m.index + whole.length, true)
@@ -249,7 +259,14 @@ const nullishSites = (src) => {
     }
     const no = branch(src, yes.end + 1, false)
     const [onNull, onValue] = op === "===" ? [yes.text, no.text] : [no.text, yes.text]
-    const read = onValue.startsWith(`${a}.`) || onValue.startsWith(`${a}[`)
+    // Nish refuses `??` defaulting an element read (past the end JavaScript answers the
+    // default where Nish panics), so a guarded read with an element link outside a call's
+    // arguments has no `?.` spelling.
+    let links = onValue
+    while (/\([^()]*\)/.test(links)) {
+      links = links.replace(/\([^()]*\)/g, "")
+    }
+    const read = onValue.startsWith(`${a}.`) && !links.includes("[")
     if (onValue === a || ((onNull === "null" || onNull === nil) && read)) {
       found.push({ line: lineOf(src, m.index) })
     }
@@ -531,9 +548,12 @@ const planted = [
   /* 30 */ "export const putPublic = (out: u8[], at: i32, n: i32): i32 => { for (;;) { out[at] = toU8(48 + (n % 10)) } }",
   /* 31 */ "const putHex = (out: u8[], at: i32, n: i32): i32 => { for (;;) { out[at] = toU8(48 + (n % 16)) } }",
   /* 32 */ "const putOne = (out: u8[], at: i32, n: i32): i32 => { out[at] = toU8(48 + (n % 10)); return at + 1 }",
+  /* 33 */ "const n3 = (p || q) && x !== null ? x : d // a conjunct: not nullish",
+  /* 34 */ "const n4 = p === null ? null : p.xs[0] // an element read: no `?.` spelling",
+  /* 35 */ "const n5 = p === null ? null : p.at(xs[0]) // an element read in an argument",
 ].join("\n")
 const plantedWant = {
-  nullish: [1, 2, 3],
+  nullish: [1, 2, 3, 35],
   "index-loop": [6],
   "kind-consts": [9, 10],
   "consecutive-loads": [12, 16],
@@ -640,6 +660,12 @@ const readBaseline = () => {
       const m = line.match(/^(\S+) (\S+) (\d+)$/)
       if (m === null || !RULES.includes(m[1]) || Number(m[3]) < 1) {
         console.error(`old-idioms: ${path.basename(baselineFile)}:${k + 1}: not \`rule file count\`: ${line}`)
+        process.exit(1)
+      }
+      if (FINISHED.includes(m[1])) {
+        console.error(
+          `old-idioms: ${path.basename(baselineFile)}:${k + 1}: ${m[1]} is finished and allows no site: ${line}`
+        )
         process.exit(1)
       }
       if (base.has(`${m[1]} ${m[2]}`)) {

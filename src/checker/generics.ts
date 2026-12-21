@@ -619,7 +619,7 @@ const chainArguments = (template: TemplateInfo, args: i32[]): i32[] => {
  */
 const receiverOf = (template: TemplateInfo): StructInstantiation | null => {
   const owner = template.owner
-  return owner === null ? null : owner.instance
+  return owner?.instance ?? null
 }
 
 /** The type parameter names `chainArguments` lines up with, in the same order. */
@@ -2425,7 +2425,7 @@ const resolveFunctionArgument = (
     return null
   }
   const bound = ctx.functionBindings.get(name)
-  const fn = bound !== null ? bound : ctx.signature(name)
+  const fn = bound ?? ctx.signature(name)
   if (fn === null) {
     if (ctx.template(name) !== null) {
       refuseOnce(
@@ -2658,7 +2658,7 @@ const referenceStandIn = (ctx: CheckContext, written: Node, type: i32): Function
  */
 const answerAnnotation = (fnType: Node): Node => {
   const promised = promiseArgument(fnType.children[1])
-  return promised === null ? fnType.children[1] : promised
+  return promised ?? fnType.children[1]
 }
 
 /** `(...) => Promise<T>`: a function type only an async function fits. */
@@ -4084,7 +4084,7 @@ const functionParameterReturn = (ctx: CheckContext, name: string): Node | null =
     return null
   }
   const instance = ctx.currentInstance
-  const template: TemplateInfo | null = instance === null ? null : instance.template
+  const template: TemplateInfo | null = instance?.template ?? null
   if (template === null) {
     return null
   }
@@ -4131,7 +4131,7 @@ const originOf = (ctx: CheckContext, expr: Node, scope: Scope): TypeOrigin | nul
       // A module constant or a builtin import is a scalar, a string or an
       // array of them, declared outside every template.
       const local = scope.lookup(expr.text)
-      return local === null ? null : local.origin
+      return local?.origin ?? null
     }
     case NodeKind.This: {
       // In an instantiated class's method, `this` is the class at its own
@@ -4143,7 +4143,7 @@ const originOf = (ctx: CheckContext, expr: Node, scope: Scope): TypeOrigin | nul
       return originOf(ctx, expr.children[0], scope)
     case NodeKind.Conditional: {
       const whenTrue = originOf(ctx, expr.children[1], scope)
-      return whenTrue !== null ? whenTrue : originOf(ctx, expr.children[2], scope)
+      return whenTrue ?? originOf(ctx, expr.children[2], scope)
     }
     case NodeKind.Binary:
       // An assignment's value is its right-hand side. Every other operator
@@ -4165,8 +4165,8 @@ const originOf = (ctx: CheckContext, expr: Node, scope: Scope): TypeOrigin | nul
         // A generic method's call was resolved to its instantiation when it was
         // checked, which is before anybody asks where its value came from.
         const sig = ctx.program.nodeCallees[expr.id]
-        const instance: Instantiation | null = sig === null ? null : sig.instance
-        const template: TemplateInfo | null = instance === null ? null : instance.template
+        const instance: Instantiation | null = sig?.instance ?? null
+        const template: TemplateInfo | null = instance?.template ?? null
         if (template !== null && template.owner !== null) {
           return originOfGenericCall(ctx, expr, template, scope)
         }

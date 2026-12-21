@@ -970,7 +970,7 @@ const hostCalls = (program: CheckedProgram, strictExports: boolean, sig: Functio
 
 /** Whether `site` is a forwarding method's call into its guard, which its callers' tests prove. */
 const forwardSite = (sig: FunctionSig, site: PanicSite): boolean => {
-  const forward = sig.windowForward !== null ? sig.windowForward : sig.faultForward
+  const forward = sig.windowForward ?? sig.faultForward
   return (
     forward !== null && site.node === forward && (site.kind === PANIC_WINDOW || site.kind === PANIC_FAULT)
   )
@@ -1652,7 +1652,7 @@ const faultAdvice = (program: CheckedProgram, table: TypeTable, call: Node): str
     call.kind === NodeKind.New
       ? constructorOf(program, table, intrinsicType(program, call))
       : program.nodeCallees[call.id]
-  const fault: FunctionSig | null = target === null ? null : target.fault
+  const fault: FunctionSig | null = target?.fault ?? null
   const made = call.kind === NodeKind.New && call.children[0].kind === NodeKind.Ident
   const name = made ? `new ${call.children[0].text}` : calledName(program, call)
   const what = name.length > 0 ? `\`${name}\`` : "this call"

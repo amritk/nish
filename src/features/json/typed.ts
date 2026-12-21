@@ -548,7 +548,7 @@ const jsonResetProblem = (ctx: CheckContext, cls: StructInfo, path: string[]): s
     }
     // A field no constructor assigns is refused by the class rule already,
     // and one assigned twice or in another statement by `jsonCtorOnlyDefaults`.
-    const assigned: Node | null = init !== null ? init : jsonCtorAssignment(cls.decl, field.name)
+    const assigned: Node | null = init ?? jsonCtorAssignment(cls.decl, field.name)
     if (assigned !== null) {
       const value = assigned.kind === NodeKind.Binary ? assigned.children[1] : assigned
       problem = jsonDefaultProblem(ctx, field.type, value, path)
@@ -1010,7 +1010,7 @@ export const checkJsonRests = (ctx: CheckContext): void => {
     }
     const field = info.field(info.jsonRest)
     const map: StructInfo | null = field === null ? null : jsonMapOf(ctx.program, ctx.table, field.type)
-    const instance: StructInstantiation | null = map === null ? null : map.instance
+    const instance: StructInstantiation | null = map?.instance ?? null
     const raw: StructInfo | null =
       instance === null ? null : jsonRawOf(ctx.program, ctx.table, instance.typeArgs[1])
     if (field !== null && raw === null) {
@@ -2070,7 +2070,7 @@ const jsonMapOf = (program: CheckedProgram, table: TypeTable, type: i32): Struct
     return null
   }
   const info = program.struct(table.nameOf(type))
-  const instance: StructInstantiation | null = info === null ? null : info.instance
+  const instance: StructInstantiation | null = info?.instance ?? null
   if (
     info === null ||
     instance === null ||
@@ -2119,7 +2119,7 @@ export const jsonRootsOf = (program: CheckedProgram, table: TypeTable, type: i32
   const base = table.stripNull(type)
   if (table.isUnion(base)) {
     const variants = jsonVariantsOf(program, table, base)
-    return variants === null ? [] : variants
+    return variants ?? []
   }
   const out: StructInfo[] = []
   const cls = jsonClassOf(program, table, type)
@@ -2432,7 +2432,7 @@ const jsonUnionIn = (program: CheckedProgram, table: TypeTable, type: i32): i32 
       return table.refOf(base)
     }
     const map = jsonMapOf(program, table, base)
-    const instance: StructInstantiation | null = map === null ? null : map.instance
+    const instance: StructInstantiation | null = map?.instance ?? null
     if (instance === null) {
       return -1
     }

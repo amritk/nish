@@ -1182,7 +1182,7 @@ export class Cli {
       return own
     }
     const global = table.get(scopeKey(GLOBAL, name))
-    return global !== undefined ? global : null
+    return global ?? null
   }
 
   /** Every long flag `cmd` answers to, for a did-you-mean. */

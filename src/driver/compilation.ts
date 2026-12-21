@@ -690,7 +690,7 @@ export class Compilation {
     this.twinsCompared = new StringSet()
     this.packageCopies = []
     const cwd = realPath(".")
-    this.workingDir = cwd === null ? "" : cwd
+    this.workingDir = cwd ?? ""
     this.unreadableRoot = ""
     this.hostIdentities = new StringSet()
     this.pageIdentity = ""
@@ -799,7 +799,7 @@ export class Compilation {
    */
   identityOf(path: string): string {
     const real = realPath(path)
-    return real === null ? resolvePath(this.workingDir, path) : real
+    return real ?? resolvePath(this.workingDir, path)
   }
 
   /**
@@ -1045,7 +1045,7 @@ export class Compilation {
     if (isEntry) {
       this.rootPackageDir = packageDirOf(name)
       const manifest = this.manifestDirAbove(path)
-      this.siteRoot = manifest === null ? dirname(normalizePath(path)) : manifest
+      this.siteRoot = manifest ?? dirname(normalizePath(path))
     }
     // Whose file this is, settled before anything can report against it, so a
     // dependency's syntax error says it is the dependency's too (WP21 S3).
@@ -1416,7 +1416,7 @@ export class Compilation {
       }
     }
     const tables = tzdataTablesText(text, zones, this.opts.embedTzdata === 2, sources)
-    return tables === null ? text : tables
+    return tables ?? text
   }
 
   /**
@@ -3334,7 +3334,7 @@ export class Compilation {
     }
     const entryPath = this.entry().path
     const manifestDir = this.manifestDirAbove(entryPath)
-    const dir = manifestDir !== null ? manifestDir : dirname(normalizePath(entryPath))
+    const dir = manifestDir ?? dirname(normalizePath(entryPath))
     this.capabilityLockPath = joinPath([dir, capabilityLockName()])
     let text: string | null = null
     if (!this.opts.updateCapabilityLock) {
@@ -3776,7 +3776,7 @@ export class Compilation {
             // A member with no facts keeps, as it does there.
             const f = facts.get(member.name)
             const name = member.paramNames[i]
-            const pointer: PointerParamFacts | null = f !== null ? f.pointerParam(name) : null
+            const pointer: PointerParamFacts | null = f?.pointerParam(name) ?? null
             const keeps = f === null || (pointer !== null ? pointer.outlives : f.escaping.has(name))
             if (keeps && keeper < 0) {
               keeper = k

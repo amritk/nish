@@ -3056,7 +3056,7 @@ export class CheckedProgram {
    */
   structArguments(name: string): StructInstantiation | null {
     const info = this.struct(name)
-    return info === null ? null : info.instance
+    return info?.instance ?? null
   }
 
   addStructInstance(name: string, info: StructInstantiation): void {

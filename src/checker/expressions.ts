@@ -935,7 +935,7 @@ const checkProvedNonNull = (ctx: CheckContext, expr: Node, scope: Scope, want: i
   if (read.kind === NodeKind.Member && !isOptionalChain(read)) {
     // Only a class field can be `optional` (`src/checker/structs.ts`).
     const info = ctx.program.structByType(ctx.program.nodeTypes[read.children[0].id])
-    const field: FieldInfo | null = info === null ? null : info.field(read.text)
+    const field: FieldInfo | null = info?.field(read.text) ?? null
     if (field !== null && field.optional && !ctx.table.isNullable(field.type)) {
       return type
     }
@@ -1656,7 +1656,7 @@ const callSiteTemplate = (ctx: CheckContext, left: Node, scope: Scope): Template
     return null
   }
   const info = pathStruct(ctx, left.children[0], scope)
-  return info === null ? null : info.methodTemplate(left.text)
+  return info?.methodTemplate(left.text) ?? null
 }
 
 /**
@@ -1673,13 +1673,13 @@ const pathStruct = (ctx: CheckContext, path: Node, scope: Scope): StructInfo | n
     }
   } else if (path.kind === NodeKind.This) {
     const current = ctx.current
-    const owner: StructInfo | null = current === null ? null : current.owner
+    const owner: StructInfo | null = current?.owner ?? null
     if (owner !== null) {
       type = owner.type
     }
   } else if (path.kind === NodeKind.Member) {
     const holder = pathStruct(ctx, path.children[0], scope)
-    const field: FieldInfo | null = holder === null ? null : holder.field(path.text)
+    const field: FieldInfo | null = holder?.field(path.text) ?? null
     if (field !== null) {
       type = field.type
     }
@@ -2416,7 +2416,7 @@ const narrowBinary = (ctx: CheckContext, cond: Node, scope: Scope, whenTrue: boo
  */
 const narrowTag = (ctx: CheckContext, cond: Node, scope: Scope, whenTrue: boolean): void => {
   const leftTag = tagVariable(ctx, cond.children[0], scope)
-  const local = leftTag !== null ? leftTag : tagVariable(ctx, cond.children[1], scope)
+  const local = leftTag ?? tagVariable(ctx, cond.children[1], scope)
   if (local === null) {
     narrowEnumTest(ctx, cond, scope, whenTrue)
     return
@@ -2437,7 +2437,7 @@ const narrowTag = (ctx: CheckContext, cond: Node, scope: Scope, whenTrue: boolea
  */
 const narrowEnumTest = (ctx: CheckContext, cond: Node, scope: Scope, whenTrue: boolean): void => {
   const leftVar = enumVariable(ctx, cond.children[0], scope)
-  const local = leftVar !== null ? leftVar : enumVariable(ctx, cond.children[1], scope)
+  const local = leftVar ?? enumVariable(ctx, cond.children[1], scope)
   if (local === null) {
     return
   }

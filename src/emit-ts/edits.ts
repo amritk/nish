@@ -1249,7 +1249,7 @@ const changedText = (walk: Walk, node: Node, out: Operands, slot: i32): void => 
   }
   if (walk.instanceChoice) {
     walk.choiceNodes.push(node)
-    walk.choiceTexts.push(rewritten === null ? walk.spanOf(node) : rewritten)
+    walk.choiceTexts.push(rewritten ?? walk.spanOf(node))
   }
   walk.instanceChoice = choiceBefore || walk.instanceChoice
   walk.hoistable = false
