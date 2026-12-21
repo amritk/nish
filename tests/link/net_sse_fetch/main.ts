@@ -285,7 +285,7 @@ const runClient = (port: i32): i32 => {
   const first: Events = new Events(open(`${base}/resume`, ""), new SseLimits());
   t.equal(first.next(), "|first", "a stream that gives an id and a retry");
   t.equal(first.next(), "end", "ends");
-  const id: string = first.parser.lastEventId();
+  const id: string = first.parser.lastEventId() ?? "";
   t.equal(`${id} ${first.parser.retry}`, "7 20", "both outlive it");
   pause(first.parser.retry);
   const second: Events = new Events(open(`${base}/resume`, id), new SseLimits());

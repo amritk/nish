@@ -37,6 +37,7 @@ PASS  an id that holds a NUL is ignored
 PASS  and the next id is not
 PASS  an id waits for its event's end
 PASS  and is dropped with the event
+PASS  an id cleared by an empty one is not none
 PASS  retry sets the reconnection time
 PASS  a retry lasts until another
 PASS  a retry counts at its line's end
@@ -101,4 +102,4 @@ PASS  feed takes nothing once refused
 PASS  and end answers the code
 PASS  nor the line ending after part of a mark refused
 PASS  a limit changed later changes nothing
-net_sse: 103 passed, 0 failed, 0 skipped
+net_sse: 104 passed, 0 failed, 0 skipped

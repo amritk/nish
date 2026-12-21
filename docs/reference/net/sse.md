@@ -142,7 +142,7 @@ class SseParser
 | `buffer(): readonly u8[]` | The bytes the range fields point into. |
 | `end(): i32` | Says that the body has ended. An event whose empty line has not come is dropped with the `id` it named, one that waits for `next` is kept, and `feed` takes nothing more. |
 | `feed(buf: readonly u8[], off: i32, len: i32): i32` | Reads bytes of the stream, up to the end of the next event. The bytes are read before it returns, so the caller may reuse `buf`. |
-| `lastEventId(): string` | The last event id: the value of the last `id` line, which an event that names none leaves as it was. It is what a reconnection sends as `Last-Event-ID`, and it never holds a CR, LF or NUL. It is built at each call. |
+| `lastEventId(): string \| null` | The last event id: the value of the last `id` line, which an event that names none leaves as it was. It is what a reconnection sends as `Last-Event-ID`, and it never holds a CR, LF or NUL. It is built at each call. |
 | `next(): i32` | Answers the event `feed` read, once. |
 
 ## Constants

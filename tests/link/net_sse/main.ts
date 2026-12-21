@@ -30,9 +30,12 @@ const textOf = (bytes: readonly u8[], from: i32, length: i32): string => {
   return parts.join("");
 };
 
+/** The last event id, and `none` while the stream has given none. */
+const idOf = (p: SseParser): string => p.lastEventId() ?? "none";
+
 /** The event `p` just answered. */
 const eventOf = (p: SseParser): string =>
-  `${textOf(p.buffer(), p.eventStart, p.eventLength)}|${textOf(p.buffer(), p.dataStart, p.dataLength)}|${p.lastEventId()}|${p.retry}`;
+  `${textOf(p.buffer(), p.eventStart, p.eventLength)}|${textOf(p.buffer(), p.dataStart, p.dataLength)}|${p.lastEventId() ?? ""}|${p.retry}`;
 
 /** Gives `p` the bytes `stream[from .. to)` as the module's comment says to, adding each event to `out`. */
 const give = (p: SseParser, stream: u8[], from: i32, to: i32, out: string[]): void => {
@@ -234,9 +237,13 @@ const ids = (t: Suite): void => {
   const p: SseParser = new SseParser(limitsOf(64, 64));
   const some: u8[] = httpFieldBytes("id:5\ndata:a\n");
   p.feed(some, 0, toI32(some.length));
-  t.eqStr("an id waits for its event's end", p.lastEventId(), "");
+  t.eqStr("an id waits for its event's end", idOf(p), "none");
   p.end();
-  t.eqStr("and is dropped with the event", p.lastEventId(), "");
+  t.eqStr("and is dropped with the event", idOf(p), "none");
+  const cleared: SseParser = new SseParser(limitsOf(64, 64));
+  const blank: u8[] = httpFieldBytes("id\n\n");
+  cleared.feed(blank, 0, toI32(blank.length));
+  t.eqStr("an id cleared by an empty one is not none", idOf(cleared), "");
 };
 
 const retries = (t: Suite): void => {

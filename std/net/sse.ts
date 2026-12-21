@@ -181,8 +181,8 @@ export class SseParser {
   idLineLength: i32 = 0
   /** @internal How many bytes `idNext` has. */
   idNextLength: i32 = 0
-  /** @internal How many bytes `idLast` has. */
-  idLastLength: i32 = 0
+  /** @internal How many bytes `idLast` has: -1 before the stream gives an id. */
+  idLastLength: i32 = -1
   /** @internal The value of the `retry` line being read: -1 before its first digit. */
   retryLine: i32 = -1
   /** @internal What the line's next byte is for, an `SSE_IN_*`. */
@@ -334,13 +334,14 @@ export class SseParser {
    * `Last-Event-ID`, and it never holds a CR, LF or NUL. It is built at each
    * call.
    *
-   * @returns The id as of the last event `feed` read to its end, or `""` when
-   *   the stream has given none.
+   * @returns The id as of the last event `feed` read to its end, `""` once an
+   *   empty `id` has cleared it, or `null` while the stream has given none: a
+   *   reconnection then sends the id it had before this stream.
    */
-  lastEventId(): string {
+  lastEventId(): string | null {
     const { idLast: id, idLastLength: n } = this
-    if (n <= 0 || n > toI32(id.length)) {
-      return ""
+    if (n < 0 || n > toI32(id.length)) {
+      return null
     }
     return String.fromBytes(id, 0, n)
   }
