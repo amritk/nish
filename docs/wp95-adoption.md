@@ -133,3 +133,75 @@ Run on S0's own head against itself, it reported 1413 programs, 2813
 builds, 64599 identical functions, 0 renamed-only, 0 changed, and 244 builds
 that both compilers refuse with the same exit status and message. The run
 took 28 s on a 4-core Intel Xeon at 2.10GHz.
+
+### The no-regress gate
+
+`node scripts/no-regress.mjs --base <ref>` measures every row
+`bench/run.mjs --instructions` counts, self-compile included, on `<ref>` and
+on the working tree, and fails when any row rises on any of four metrics:
+instructions (cachegrind), the binary's `.text` bytes (the compiler's own for
+self-compile), and dhat's peak live bytes and total bytes allocated. It exits
+1 on a rise and 2 when a row does not build on `<ref>`; `--only` names the
+rows both sides can build.
+
+Both sides are measured in one worktree, `build/no-regress/tree`, first at
+`<ref>` and then with the head's files: an instruction count moves with the
+tree's absolute path (self-compile measured 20263 instructions apart in two
+trees whose files and compiler were identical), so two trees would report a
+difference no source made.
+
+The base is measured twice. A row that moves between those two runs fails
+unless `NONDETERMINISTIC` names it with a band. Six A-vs-A runs of S0's head
+in this container moved only `Storage` (56 instructions apart) and
+`gfx-raytrace` (44), the two programs that print a time they measured; both
+are banded at 120 instructions and every other row is held exactly.
+`--self-test` plants a rise in each metric and checks the verdicts;
+`tests/run.js`'s `wp95-gates` runs it.
+
+### Coverage rows
+
+A rewrite a later stage makes in a `std/` module is only measured if a
+counted program reaches that module. Walking the imports of every counted
+program, S0 found these modules the later stages list that none reached,
+and added a row for each. Each row calls the shipped functions with the
+argument shapes their callers in `std/`, `src/` and `examples/` pass:
+
+| Row | Module it reaches |
+| --- | --- |
+| `std-cli-flags` | `std/cli-flags.ts` |
+| `std-json-pointer` | `std/json-pointer.ts` |
+| `std-release` | `std/release.ts` |
+| `std-net-protobuf` | `std/net/protobuf.ts` |
+| `std-net-multipart` | `std/net/multipart.ts` |
+| `std-net-dns-config` | `std/net/dns-config.ts` |
+| `std-crypto-bcrypt` | `std/crypto/bcrypt.ts` |
+| `std-net-qpack` | `std/net/qpack.ts` |
+| `std-term-rate` | `std/term-rate.ts` |
+| `std-term-probe` | `std/term-probe.ts` |
+| `std-gfx-scale` | `std/gfx/scale.ts` |
+
+Six of them (`std-cli-flags`, `std-crypto-bcrypt`, `std-net-dns-config`,
+`std-net-multipart`, `std-net-protobuf`, `std-net-qpack`) build with
+`--allow-panics` through `bench/run.mjs`'s `EXTRA_ARGS`, because the
+functions they call hold panic sites the prover does not discharge, as
+their callers do. nish-cmp builds a program with its `.args` sidecar only,
+so it reports those six as refused by both compilers.
+
+These modules stay unreached, because a counted program cannot run them
+in a cachegrind row:
+
+| Module | Why |
+| --- | --- |
+| `std/crypto/bcrypt-batch.ts` | starts threads |
+| `std/crypto/pki-roots-host.windows.ts` | Windows host only |
+| `std/gfx.ts`, `std/gfx.wasm32.ts`, `std/gfx/{actions,audio,framebuffer,input,pass,sprite,texture,touch}.ts` | need a window or the page's GPU and input state |
+| `std/gpu/{context,context.wasm32,frame,pipeline}.ts` | need a GPU device |
+| `std/host/socket.ts`, `std/host/socket.wasm32.ts` | open sockets |
+| `std/net/{grpc,http-server,http2-cleartext,http2-tls,http2,http3-server,http3,oidc,postgres-async,prefork,quic-listener,serve,static,upstream,webtransport}.ts` | serve or dial the network |
+| `std/sqlite.ts` | links the native SQLite library |
+| `std/term-io.ts` | needs a terminal |
+| `std/testing.ts` | the test harness |
+
+`std/failure.ts` and `std/json-constraints.ts` are linked into every
+program that uses them without an import, and the `std-failure` and
+`std-json-constraints` rows reach them.

@@ -276,9 +276,8 @@ const baseTree = (sha) =>
 const headTree = () => {
   const changed = listed(git(["diff", "--name-only", "-z", "HEAD"]))
   const added = listed(git(["ls-files", "--others", "--exclude-standard", "-z"]))
-  const baseSha = git(["rev-parse", "HEAD"]).trim()
   return worktree(
-    sha,
+    git(["rev-parse", "HEAD"]).trim(),
     changed.filter((f) => !present(f)),
     [...changed.filter(present), ...added]
   )

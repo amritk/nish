@@ -310,9 +310,19 @@ const MAP_SIZES = ["65536", "1048576"]
  * `--embed-tzdata=named` embeds no zone and leaves its work as it was, while
  * the instruction-coverage rule sees a counted program reach
  * `std/temporal-tzdata-embedded.ts`; the other two temporal programs still
- * reach the host's `std/temporal-tzdata.ts`.
+ * reach the host's `std/temporal-tzdata.ts`. The WP95 coverage rows call
+ * functions that hold unproven panic sites, as their shipped callers do, so
+ * they build with `--allow-panics` as the `.args` rows before them do.
  */
-const EXTRA_ARGS = { "std-temporal-format": ["--embed-tzdata=named"] }
+const EXTRA_ARGS = {
+  "std-temporal-format": ["--embed-tzdata=named"],
+  "std-cli-flags": ["--allow-panics"],
+  "std-crypto-bcrypt": ["--allow-panics"],
+  "std-net-dns-config": ["--allow-panics"],
+  "std-net-multipart": ["--allow-panics"],
+  "std-net-protobuf": ["--allow-panics"],
+  "std-net-qpack": ["--allow-panics"],
+}
 
 /** The compiler flags `bench/<name>.ts` is built with, from its `.args` sidecar and `EXTRA_ARGS`. */
 const sourceArgs = (name) => {
@@ -1123,6 +1133,50 @@ const STD_COUNTED = [
   {
     name: "std-date",
     what: "dateUTC, the UTC field readers and toISOString of 256 dates across four centuries",
+  },
+  {
+    name: "std-cli-flags",
+    what: "a FlagTable of a git-lite command set parsing argument lists with flags, values and subcommands",
+  },
+  {
+    name: "std-json-pointer",
+    what: "jsonPointerEscape, jsonPointerParse and jsonPointerResolve over a schema document",
+  },
+  {
+    name: "std-release",
+    what: "release base and tag checks, the update cache's parse and freshness, and version compares",
+  },
+  {
+    name: "std-net-protobuf",
+    what: "a ProtoWriter and ProtoReader round trip of a SumRequest and a message with an embedded one",
+  },
+  {
+    name: "std-net-multipart",
+    what: "a MultipartReader over a three-part upload form, and the part count and field lookups",
+  },
+  {
+    name: "std-net-dns-config",
+    what: "resolv.conf and hosts parsing, A and AAAA lookups in the hosts table, and address literals",
+  },
+  {
+    name: "std-crypto-bcrypt",
+    what: "bcryptHash at the minimum cost and bcryptVerify of the right and a wrong password",
+  },
+  {
+    name: "std-net-qpack",
+    what: "an HTTP/3 SETTINGS frame round trip and a QPACK-encoded response field section, framed and decoded",
+  },
+  {
+    name: "std-term-rate",
+    what: "the terminal rate controller's per-frame calls, as runTerminal makes them, on a link that grows slower",
+  },
+  {
+    name: "std-term-probe",
+    what: "probeQueries and a TermProbe fed three terminals' answers, as runTerminal starts one",
+  },
+  {
+    name: "std-gfx-scale",
+    what: "the gfx resolution controller's side and observe calls a frame, under a frame time that swings past budget",
   },
   {
     name: "await-all-nowait",
