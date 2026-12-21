@@ -16,6 +16,113 @@ file per release, and each release's notes and downloads are on the
 
 ## [Unreleased]
 
+## [0.74.0] - 2026-12-21
+
+### Added
+
+- checker: WP61 S1 — constraints in decode ([#3474](https://github.com/amritk/nish/pull/3474))
+- checker: WP61 S2 — coercion ([#3510](https://github.com/amritk/nish/pull/3510))
+- runtime: WP59 S1 — a second memory added after wasm-ld and exported as memory, behind a build flag ([#3526](https://github.com/amritk/nish/pull/3526))
+- runtime: WP59 S2 — every crossing goes through the exchange area under two memories ([#3542](https://github.com/amritk/nish/pull/3542))
+
+### Performance
+
+- codegen: Early index guards for counted loops, boolean[] elements as i8 slots ([#3457](https://github.com/amritk/nish/pull/3457))
+- runtime: WP49 S7 — awaitAll lanes, a lazy region for members that never wait ([#3509](https://github.com/amritk/nish/pull/3509))
+- runtime: Serve pipelined bursts depth-first to bring the async entries within the explicit ones' noise band on plaintext ([#3518](https://github.com/amritk/nish/pull/3518))
+- json: Wider plain-string skip in the tokenizer ([#3463](https://github.com/amritk/nish/pull/3463))
+- runtime: Keep each ring connection in its slot's 128-byte record ([#3550](https://github.com/amritk/nish/pull/3550))
+- codegen: Turn off SLP's horizontal-reduction seed for vec3, pin boolean[] elements as i8 slots ([#3566](https://github.com/amritk/nish/pull/3566))
+
+### Changed
+
+- self: Group src/ into domain folders ([#3529](https://github.com/amritk/nish/pull/3529))
+- codegen: Spell a struct's IR type from its symbol ([#3543](https://github.com/amritk/nish/pull/3543))
+
+### Documentation
+
+- Plan WP107, the TypeScript a ported program still trips on ([#3541](https://github.com/amritk/nish/pull/3541))
+- plan: Tighten WP107 after an adversarial review ([#3551](https://github.com/amritk/nish/pull/3551))
+- plan: Review the playground, interop and unfiled plans ([#3553](https://github.com/amritk/nish/pull/3553))
+- plan: Review the UI and error-cause plans ([#3554](https://github.com/amritk/nish/pull/3554))
+- plan: Review the network and HTTP plans ([#3555](https://github.com/amritk/nish/pull/3555))
+- plan: Review the language-surface plans ([#3556](https://github.com/amritk/nish/pull/3556))
+- plan: Review the frameworks, databases and compression plans ([`d86a0a5`](https://github.com/amritk/nish/commit/d86a0a5))
+- plan: Record WP107's decisions and require a plan review before a plan merges ([#3552](https://github.com/amritk/nish/pull/3552))
+- plan: Review the memory, async and linking plans ([#3557](https://github.com/amritk/nish/pull/3557))
+- plan: Review the security, crypto and JSON plans ([#3560](https://github.com/amritk/nish/pull/3560))
+- plan: Review the language-core plans ([#3561](https://github.com/amritk/nish/pull/3561))
+- plan: Review the tooling, CI and docs plans ([#3562](https://github.com/amritk/nish/pull/3562))
+- Record the /plaintext 1,024 profile and why no cut closes the async gap ([#3565](https://github.com/amritk/nish/pull/3565))
+- State the narrowed NL2733 rule in docs/AI.md ([#3569](https://github.com/amritk/nish/pull/3569))
+- Name the closure-signals bench commit main reaches ([#3570](https://github.com/amritk/nish/pull/3570))
+- Judge a gate by the command it names ([#3564](https://github.com/amritk/nish/pull/3564))
+- Require removing a reached bench/instructions-exempt.txt line in the same PR ([#3494](https://github.com/amritk/nish/pull/3494))
+- Re-take the stage 6 gap profile on main, with the 1,024 split ([#3574](https://github.com/amritk/nish/pull/3574))
+
+### Tests
+
+- codegen: Run a closure stored as a Map value on wasm32 ([#3571](https://github.com/amritk/nish/pull/3571))
+- checker: Provoke NL2610 through a closure and pin the promotion of its captures ([#3573](https://github.com/amritk/nish/pull/3573))
+
+
+## [0.73.0] - 2026-12-19
+
+### Breaking changes
+
+- checker: Remove the twelve file builtin Result bridges ([#3460](https://github.com/amritk/nish/pull/3460))
+
+### Added
+
+- checker: Typed JSON optional fields take constructor defaults ([#3441](https://github.com/amritk/nish/pull/3441))
+- checker: Allow function-typed class fields in sidecar builds ([#3451](https://github.com/amritk/nish/pull/3451))
+- checker: Pass a field or element reference argument, read once at the call ([#3448](https://github.com/amritk/nish/pull/3448))
+- cli: WP62 S2 — nish schema for plain objects, tagged-union state ([#3454](https://github.com/amritk/nish/pull/3454))
+- cli: Reuse cached module objects in debug --link builds (WP21 S4) ([#3466](https://github.com/amritk/nish/pull/3466))
+- checker: A UTC Date object under the compatibility dialect's date feature ([#3452](https://github.com/amritk/nish/pull/3452))
+- checker: Store capturing arrows as inline-environment closures ([#3459](https://github.com/amritk/nish/pull/3459))
+- cli: WP62 S3 — nish schema follows $ref, $defs, maps, nullables, tagged unions and the allOf merge ([#3489](https://github.com/amritk/nish/pull/3489))
+- Add the playground page with editor, terminal, Run and Stop, diagnostics, examples and share links (WP98 S3) ([#3467](https://github.com/amritk/nish/pull/3467))
+
+### Fixed
+
+- runtime: ReopenCursorCode reopens a cursor without allocating ([#3461](https://github.com/amritk/nish/pull/3461))
+
+### Performance
+
+- codegen: Hold tagged-union state only in the union decoder ([#3440](https://github.com/amritk/nish/pull/3440))
+- runtime: Prefetch each completion's connection state on ring listeners ([#3455](https://github.com/amritk/nish/pull/3455))
+- bench: Interleaved headline harness, fresh JSON baseline and gap attribution ([#3453](https://github.com/amritk/nish/pull/3453))
+- runtime: Cheaper par partitioner for par-nbody ([#3462](https://github.com/amritk/nish/pull/3462))
+- codegen: Fib 5% faster than C and Rust native, overflow check kept ([#3458](https://github.com/amritk/nish/pull/3458))
+- interop: Call a C handle without an arena scope, and survey what c-import binds ([#3450](https://github.com/amritk/nish/pull/3450))
+- codegen: Hint Ok as the likely Result outcome, result 2.3x faster ([#3464](https://github.com/amritk/nish/pull/3464))
+
+### Documentation
+
+- plan: Plan typed JSON for whole OpenAPI documents ([#3439](https://github.com/amritk/nish/pull/3439))
+- Mark WP48, 32-bit references for linked classes, landed ([#3445](https://github.com/amritk/nish/pull/3445))
+- Measure YoWASP clang and wasm-ld on Nish's wasm32 IR for the playground (WP98 S1) ([#3446](https://github.com/amritk/nish/pull/3446))
+- Sweep the guide, AI.md and README for claims the compiler has outgrown ([#3456](https://github.com/amritk/nish/pull/3456))
+- bench: Re-record the headline tables and close the gaps note ([#3481](https://github.com/amritk/nish/pull/3481))
+- Narrow WP28 C2b to what strict mode now covers ([#3492](https://github.com/amritk/nish/pull/3492))
+
+### Tests
+
+- codegen: Add a signals-shaped closure acceptance program and its cost ([#3493](https://github.com/amritk/nish/pull/3493))
+
+### Build
+
+- Run playground programs from source to output in Node, held to nish --profile wasi (WP98 S2) ([#3449](https://github.com/amritk/nish/pull/3449))
+- Add a script and a manual workflow for our own WebAssembly-only LLVM (WP98 S6) ([#3447](https://github.com/amritk/nish/pull/3447))
+- deps-dev: Bump the npm group with 3 updates ([#3476](https://github.com/amritk/nish/pull/3476))
+
+### CI
+
+- Install tshark's local .debs offline on an apt cache hit ([#3475](https://github.com/amritk/nish/pull/3475))
+- Bump the actions group with 2 updates ([#3477](https://github.com/amritk/nish/pull/3477))
+
+
 ## [0.72.0] - 2026-12-18
 
 ### Added
@@ -3345,3 +3452,5 @@ file per release, and each release's notes and downloads are on the
 [0.70.0]: https://github.com/amritk/nish/releases/tag/v0.70.0
 [0.71.0]: https://github.com/amritk/nish/releases/tag/v0.71.0
 [0.72.0]: https://github.com/amritk/nish/releases/tag/v0.72.0
+[0.73.0]: https://github.com/amritk/nish/releases/tag/v0.73.0
+[0.74.0]: https://github.com/amritk/nish/releases/tag/v0.74.0

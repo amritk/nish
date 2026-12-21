@@ -1,4 +1,4 @@
-// `provesDivisor` (`src/bounds.ts`): a positive literal divisor of any width
+// `provesDivisor` (`src/analysis/bounds.ts`): a positive literal divisor of any width
 // is neither zero nor `-1`, so `nanos / 60000000000`, a literal past the
 // `i32` range, needs no check. Without the rule nothing reads a literal that
 // wide, the division stays a panic site, and `--deny-panics` (`args`)

@@ -693,7 +693,7 @@ export const skipJsonPlain = (b: u8[], from: i32, to: i32): i32 => {
  * @param count How many bytes to copy; zero copies nothing.
  */
 export const copyBytes = (dst: u8[], at: i32, src: readonly u8[], from: i32, count: i32): void => {
-  // A caller contract (`src/caller-contract.ts`): each call proves the range.
+  // A caller contract (`src/contracts/caller.ts`): each call proves the range.
   if (count < 0 || at < 0 || from < 0 || count > toI32(dst.length) - at || count > toI32(src.length) - from) {
     panic("copyBytes: the range lies outside an array")
   }
@@ -725,7 +725,7 @@ export const tryCopyBytes = (dst: u8[], at: i32, src: readonly u8[], from: i32, 
 /**
  * `skipBlank`'s walk, once its range is clamped. This loop and the four
  * below are what run under Node; natively the compiler replaces the one call
- * each public function makes with the runtime kernel (`src/kernels.ts`), as it
+ * each public function makes with the runtime kernel (`src/features/simd/kernels.ts`), as it
  * does `indexOfAny`'s walk, so each loop is its kernel's meaning written in
  * the language. The `i < b.length` test never fails after the clamp; it is
  * written because it is what proves the index.
@@ -1248,7 +1248,7 @@ import { bitmask, eq, loadU8x16, splatU8x16 } from "nish:simd"
  *
  * The search compares sixteen bytes at a time with `nish:simd` and the last
  * fewer than sixteen one at a time. Each lane-wise load sits behind a length
- * test `src/bounds.ts` proves, so the function has no unproven panic site and
+ * test `src/analysis/bounds.ts` proves, so the function has no unproven panic site and
  * a `--deny-panics` caller needs no opt-out. Variable-time, as `skipBlank` is:
  * it is for text, never for secret data.
  *

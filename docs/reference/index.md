@@ -20,7 +20,7 @@ The globals and the 12 `nish:` modules that come with the compiler.
 
 <scalar-card title="Core" icon="phosphor/regular/atom" href="#core">
 
-Numbers, bytes, array loops, sorting, randomness, dates and times, and the test runner: 13 modules.
+Numbers, bytes, array loops, sorting, randomness, dates and times, and the test runner: 14 modules.
 
 </scalar-card>
 
@@ -32,7 +32,7 @@ Numbers, bytes, array loops, sorting, randomness, dates and times, and the test 
 
 <scalar-card title="Text" icon="phosphor/regular/text-aa" href="#text">
 
-Strings, regular expressions, JSON and YAML: 15 modules.
+Strings, regular expressions, JSON and YAML: 16 modules.
 
 </scalar-card>
 
@@ -119,6 +119,7 @@ Every field Nish reads in `package.json`, and the capability lockfile it writes.
 | [`nish/array`](array.md) | The array methods that take a callback, and `slice`, in Nish: each a plain loop, compiled once per callback. |
 | [`nish/base64`](base64.md) | Standard base64 (RFC 4648 §4) with `=` padding, the encoding kitty graphics frames are sent in. |
 | [`nish/bytes`](bytes.md) | Fixed-width integers and doubles read from, and written into, a byte array at an offset, in either byte order. |
+| [`nish/date`](date.md) | The JavaScript `Date` of the compatibility dialect. |
 | [`nish/math`](math.md) | `Math.atan2`, `Math.tan` and `Math.hypot` on `f64`, and on a freestanding wasm build `Math.sin`, `Math.cos`, `Math.exp`, `Math.log`, `Math.pow` and the `%` of two `f64`s, in Nish rather than libm, so a program answers the same on every target and the optimiser sees the whole function. |
 | [`nish/pair`](pair.md) | Two values answered by one call. |
 | [`nish/random`](random.md) | A seeded generator of pseudo-random numbers whose every answer is the same natively and under Node. |
@@ -141,6 +142,7 @@ Every field Nish reads in `package.json`, and the capability lockfile it writes.
 
 | Module | |
 | --- | --- |
+| [`nish/json-constraints`](json-constraints.md) | The checks behind a class's `static json` `constraints`, which the decoder `jsonDecode` writes calls after each value it reads. |
 | [`nish/json-equal`](json-equal.md) | Whether two JSON values are equal by JSON Schema's rule, a canonical text and a hash that agree with it, and the first repeated element of an array, which is what `const`, `enum` and `uniqueItems` ask. |
 | [`nish/json-format`](json-format.md) | The string formats of JSON Schema draft 2020-12 (§7.3 of the validation vocabulary), each a predicate, and one dispatcher that answers valid, invalid or unknown for a format named in a schema. |
 | [`nish/json-lines`](json-lines.md) | NDJSON (JSON Lines): one JSON value per line of a buffer, the records found serially and checked in parallel. |
@@ -176,7 +178,7 @@ Every field Nish reads in `package.json`, and the capability lockfile it writes.
 | Module | |
 | --- | --- |
 | [`nish/gfx`](gfx.md) | The game loop: a game is three hooks and its settings, and `runApp` runs them in a window until it closes. |
-| [`nish/gfx.wasm32`](gfx.wasm32.md) | `nish/gfx` in the browser: what a wasm32 build compiles in place of `std/gfx.ts` (the two export the same names and signatures, `src/module-twins.ts`). |
+| [`nish/gfx.wasm32`](gfx.wasm32.md) | `nish/gfx` in the browser: what a wasm32 build compiles in place of `std/gfx.ts` (the two export the same names and signatures, `src/features/module-storage/twins.ts`). |
 | [`nish/gfx/actions`](gfx/actions.md) | Named actions a `nish/gfx` game reads instead of keys: "jump" rather than space, the south button and a click, and "move" rather than the arrows, the left stick and a touch stick. |
 | [`nish/gfx/audio`](gfx/audio.md) | The sounds a `nish/gfx` game plays: made once with `nish/synth` (or any samples from -1 to 1), added with `gfxAddSound`, and played by id with `gfxPlaySound` on one of `GFX_VOICES` voices, each with its own volume and pan. |
 | [`nish/gfx/clock`](gfx/clock.md) | The frame clock `nish/gfx`'s `runApp` and `nish/page/gfx` both drive, written once so the two loops cannot disagree. |

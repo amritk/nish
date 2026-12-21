@@ -1,8 +1,16 @@
 # WP62: Nish classes from a JSON Schema, keeping everything the schema says
 
-**Status: proposed, design only.** Nothing here is built. The stages are in
-§12 and on [its open-work issue](https://github.com/amritk/nish/issues/1860). S5 waits
-on the owner (§10). The plan that tracks the stages is
+**Status: S1, S2 and S3 built.** S1 is the two typed JSON options
+(§5.0); S2 is `nish schema` for plain objects (`src/tools/schema/emit.ts`,
+`src/tools/schema/cli.ts`, `tests/schema/`, `tests/link/schema_decode`). S3
+follows `$ref` and `$defs` within the document, OpenAPI `components.schemas`,
+maps, nullables, recursion, object defaults and `--omit`
+(`tests/link/schema_refs`), and writes tagged unions (a `const` tag or the
+OpenAPI `discriminator`) and the flat `allOf` merge (`tests/link/schema_unions`).
+S4 and S5 are design only. The stages are in
+§12 and on [its open-work issue](https://github.com/amritk/nish/issues/1860). The owner
+answered §10's `format` question (checked by default, #1962) and the reverse
+generator question (build `--emit-schema` in S5, #1971) on 2026-11-22. The plan that tracks the stages is
 [`.claude/plans/wp62-json-schema-classes.plan.md`](../.claude/plans/wp62-json-schema-classes.plan.md).
 
 Every claim about today's code is anchored at commit `798636cb`, on `main`.
@@ -74,36 +82,36 @@ The owner's direction for this package:
 ### 2.1 What a class can say
 
 The typed layer is in [`std/json-typed.ts`](../std/json-typed.ts) and the
-compiler half in [`src/json-typed.ts`](../src/json-typed.ts):
+compiler half in [`src/features/json/typed.ts`](../src/features/json/typed.ts):
 
 - **Field types** are the table at `docs/LANGUAGE.md:13456`: `i32`, `u32`,
   `i64`, `u64`, a numeric `enum`, `f64`, `boolean`, `string` and
   `string | null`, a declared class and `C | null`, `T[]` and `T[] | null` of
   any of those, `Map<string, V>`, a tagged union of classes, and `JsonNumber`
-  (`std/json-typed.ts:467`), which keeps a number as its text. Refused: arrays
+  (`std/json-typed.ts:770`), which keeps a number as its text. Refused: arrays
   of arrays, arrays of maps, `Set`, interfaces (`docs/LANGUAGE.md:13474` to
   `:13490`). A scalar has no `| null` at all:
   `` `i32 | null` is not supported `` (`docs/LANGUAGE.md:319`).
 - **The options literal**, `static readonly json = { ... }`
-  (`std/json-typed.ts:125`, rules at `docs/LANGUAGE.md:13539`), read by
-  `checkJsonOptions` (`src/json-typed.ts:507`), which admits exactly `rename`,
-  `optional`, `presence` and `tag` (`src/json-typed.ts:542`):
+  (`std/json-typed.ts:175`, rules at `docs/LANGUAGE.md:13539`), read by
+  `checkJsonOptions` (`src/features/json/typed.ts:1856`), which admits exactly `rename`,
+  `optional`, `presence` and `tag` (`src/features/json/typed.ts:1889`):
   - `rename` maps a field to its wire key, any UTF-8 string
-    (`std/json-typed.ts:178`, read at `src/json-typed.ts:267`);
+    (`std/json-typed.ts:184`, read at `src/features/json/typed.ts:272`);
   - `optional` lists fields whose key may be missing; a missing one is set back
     to its initializer, and an optional field with no initializer is NL2498
-    (`src/json-typed.ts:338` to `:345`, `docs/LANGUAGE.md:13578`). An
+    (`src/features/json/typed.ts:343` to `:345`, `docs/LANGUAGE.md:13578`). An
     initializer must be a literal (`docs/LANGUAGE.md:3017`), so **an optional
     array, `Map`, class or `JsonNumber` field cannot be written today** unless
     it is `| null`, as `examples/merge-patch.ts:63` does on purpose. §5.0
     proposes the fix;
   - `presence` names a `boolean` field that records whether a key was given
-    (`std/json-typed.ts:190`, `docs/LANGUAGE.md:13605`);
+    (`std/json-typed.ts:201`, `docs/LANGUAGE.md:13605`);
   - `tag` replaces a union variant's member name on the wire
-    (`std/json-typed.ts:285`, `docs/LANGUAGE.md:13675`).
+    (`std/json-typed.ts:363`, `docs/LANGUAGE.md:13675`).
 - **Decoding is strict**: every field required unless `optional`, an unknown
   key an error unless `d.ignoreUnknown` (`docs/LANGUAGE.md:13497`). That flag
-  belongs to the *decoder* (`std/json-typed.ts:600`), not to a class, so it
+  belongs to the *decoder* (`std/json-typed.ts:1111`), not to a class, so it
   holds for every class one decode reaches. §5.0 proposes a per-class option.
   Also: a
   `readonly` field refused because decoding assigns it (NL2487,
@@ -111,7 +119,7 @@ compiler half in [`src/json-typed.ts`](../src/json-typed.ts):
   `new C()`, so its constructor takes no parameters (NL2488,
   `docs/LANGUAGE.md:13754`).
 - **Encoding writes every field** in declaration order, presence fields
-  excepted (`std/json-typed.ts:368` to `:372`). So an optional key absent from
+  excepted (`std/json-typed.ts:470` to `:473`). So an optional key absent from
   the input comes back out holding its initializer (§5.3).
 - **A class with options cannot be extended**: `extends` on one is refused
   (`json_reject_options_subclass`, `docs/LANGUAGE.md:13590`).
@@ -128,14 +136,14 @@ compiler half in [`src/json-typed.ts`](../src/json-typed.ts):
 
 ### 2.3 Doc comments today
 
-The compiler drops comments as trivia (`skipTrivia`, `src/lexer.ts:483`), so a
+The compiler drops comments as trivia (`skipTrivia`, `src/syntax/lexer.ts:483`), so a
 JSDoc block in a generated file costs nothing in the build. Its readers are an
 editor's TypeScript language service, which shows a field's `/** ... */` on
 hover and strikes through a `@deprecated` one, and, for `std/` only,
 `scripts/gen-reference.mjs`, which reads doc comments through TypeDoc
 (`scripts/gen-reference.mjs:20`). A generated-file header has a precedent:
 `banner` writes `Generated by nish <flag> from <entry>; do not edit.`
-(`src/interop-abi.ts:1357`) at the top of `--emit-dts` output.
+(`src/interop/abi.ts:1357`) at the top of `--emit-dts` output.
 
 ### 2.4 Prior art: mjst
 
@@ -221,7 +229,7 @@ the stage that lands the row (§12).
 
 | Keyword | Outcome | Where it goes |
 | --- | --- | --- |
-| `type: "integer"` | typed | `i64`; `i32`, `u32` or `u64` when `minimum` and `maximum` are both given and fit, compared exactly with `jsonNumberCompare`. **The narrowing rule is WP62's own:** take the first of `u32`, `i32`, `u64`, `i64` whose range holds `[minimum, maximum]`. An `exclusiveMinimum` or `exclusiveMaximum` counts as the next integer inward. A bound on one side only gives `i64` (or `u64` when the minimum is 0 or more and there is no maximum). An `enum` or `const` of integers narrows to `i32` when every value fits, else to `i64`, never to `u32` or `u64`: WP61 takes `enum` on `i32` and `i64` only. An integer `enum` or `const` with a value outside `i64` is refused, under `--exact-numbers` too, since WP61 takes no `enum` on a `JsonNumber`. `x-nish` may pick a wider type, never a narrower one (§4.7). `JsonNumber` under `--exact-numbers`, so an integer past `i64` is not a `RANGE` error. S2 |
+| `type: "integer"` | typed | `i64`; `i32`, `u32` or `u64` when `minimum` and `maximum` are both given and fit, compared exactly with `jsonNumberCompare`. **S2 narrows only on an exact range:** `minimum` and `maximum` exactly `u32`'s, `i32`'s, `u64`'s or `i64`'s range, or a lone `minimum` of 0 for `u64`; any other bound is a check and is refused until validation lands in S4. **The narrowing rule is WP62's own:** take the first of `u32`, `i32`, `u64`, `i64` whose range holds `[minimum, maximum]`. An `exclusiveMinimum` or `exclusiveMaximum` counts as the next integer inward. A bound on one side only gives `i64` (or `u64` when the minimum is 0 or more and there is no maximum). An `enum` or `const` of integers narrows to `i32` when every value fits, else to `i64`, never to `u32` or `u64`: WP61 takes `enum` on `i32` and `i64` only. An integer `enum` or `const` with a value outside `i64` is refused, under `--exact-numbers` too, since WP61 takes no `enum` on a `JsonNumber`. `x-nish` may pick a wider type, never a narrower one (§4.7). `JsonNumber` under `--exact-numbers`, so an integer past `i64` is not a `RANGE` error. S2 |
 | `type: "number"` | typed | `f64`; `JsonNumber` under `--exact-numbers`, or when a `multipleOf` or bound is not exactly an `f64`. WP61 refuses such a bound on an `f64` field and checks it exactly on a `JsonNumber` one (its "What a keyword means here"). An `f64` field loses what a double cannot hold (§8.1). S2 |
 | `type: "string"` | typed | `string`. S2 |
 | `type: "boolean"` | typed | `boolean`. S2 |
@@ -259,9 +267,9 @@ the generator translates nothing: WP61's "The decision" takes JSON Schema's keyw
 
 | Keyword | Outcome | Where it goes |
 | --- | --- | --- |
-| `oneOf`/`anyOf` of objects, each with a `const` or a one-value `enum` on one shared property, the values distinct across branches (found structurally, as mjst does), or with OpenAPI's `discriminator.propertyName` | typed | a tagged union: a numeric `enum` with a member per tag, one class per variant with `readonly kind: Tag.X = Tag.X`, `tag: "<wire string>"`, and a `rename` when the property is not called `kind` (`docs/LANGUAGE.md:13675`). `discriminator.mapping` names each variant's tag. **An empty tag is refused**: `tag: ""` means "use the member's name" (`std/json-typed.ts:191` to `:193`), so a `const: ""` cannot be written as a tag. S3 |
+| `oneOf`/`anyOf` of objects, each with a `const` or a one-value `enum` on one shared property, the values distinct across branches (found structurally, as mjst does), or with OpenAPI's `discriminator.propertyName` | typed | a tagged union: a numeric `enum` with a member per tag, one class per variant with `readonly kind: Tag.X = Tag.X`, `tag: "<wire string>"`, and a `rename` when the property is not called `kind` (`docs/LANGUAGE.md:13675`). `discriminator.mapping` names each variant's tag. **An empty tag is refused**: `tag: ""` means "use the member's name" (`std/json-typed.ts:202` to `:204`), so a `const: ""` cannot be written as a tag. S3 |
 | `oneOf`/`anyOf` of `S` and `{type: "null"}` | typed | `S' \| null` (§4.3). S3 |
-| `allOf` of a `$ref` and an object, or of objects whose properties do not overlap | typed | one class with the properties of each branch, branch by branch, in order. **This flat merge is WP62's own rule.** `required` is the union of the branches' lists. Class-level keywords (`additionalProperties`, `title`, `description`) are taken from the branch that is not a `$ref`. If two branches both set the same class-level keyword, the merge is refused. If the branch that is not a `$ref` sets `additionalProperties: false` and the merge brings in properties from another branch, the merge is refused too, with a diagnostic naming that branch's pointer: under the schema, that branch refuses the other branches' keys, so no instance with them is valid, and the merged class would accept them. The `$ref`'s class is copied into the merged class, not extended: a class with options cannot be extended (`json_reject_options_subclass`). S3 |
+| `allOf` of a `$ref` and an object, or of objects whose properties do not overlap | typed | one class with the properties of each branch, branch by branch, in order. **This flat merge is WP62's own rule.** `required` is the union of the branches' lists. Class-level keywords (`additionalProperties`, `title`, `description`) are taken from the branch that is not a `$ref`. If two branches both set the same class-level keyword, the merge is refused. If the branch that is not a `$ref` sets `additionalProperties: false` and the merge brings in properties from another branch, the merge is refused too, with a diagnostic naming that branch's pointer: under the schema, that branch refuses the other branches' keys, so no instance with them is valid, and the merged class would accept them. A `$ref` branch keeps its own `additionalProperties: false`: the merged class refuses unknown keys, and a `$ref` target whose `additionalProperties` is a schema is refused, since a class with a map of the rest has no typed-JSON form. The `$ref`'s class is copied into the merged class, not extended: a class with options cannot be extended (`json_reject_options_subclass`). S3 |
 | `allOf` beyond that | refused | overlapping or conflicting branches |
 | `oneOf`/`anyOf` without a tag ("untagged") | refused | it would need trial decoding, a second walk. A union whose branches differ by JSON type (a string or an object, as `package.json`'s `exports`) needs no trial — the first token decides — but the decoder has no field kind for it (§10 question 5) |
 | `not`, `if`/`then`/`else` | refused | no place in a class |
@@ -276,7 +284,7 @@ OpenAPI 3.1's Schema Object is draft 2020-12 plus these:
 | `externalDocs` | kept | `@see <url> <description>`. S2 |
 | `example` (singular, deprecated in 3.1) | kept | one `@example`, as `examples`. S2 |
 | `xml` | kept | a `@xml` tag holding the object as compact JSON, so the reverse generator can restore it; nothing in Nish reads XML. S2 |
-| `nullable: true` (OpenAPI 3.0) | typed | folded by the normalising pass into `type: [T, "null"]` (or a `oneOf` with `null` beside a `$ref`), then mapped as §4.3. The rest of a 3.0 document is not read. S3 |
+| `nullable: true` (OpenAPI 3.0) | typed | folded by the normalising pass into `type: [T, "null"]` (or a `oneOf` with `null` beside a `$ref`), then mapped as §4.3. Beside `allOf`, `oneOf` or `anyOf` it makes the merged class or the union `| null`, and it may sit on a `$defs` entry its own fields reach (a recursive nullable). Beside a `$ref`, and at the root (a class, never `null`), it is refused; a `nullable` that is not a boolean is refused. The rest of a 3.0 document is not read. S3 |
 
 The rest of an OpenAPI document — paths, operations, parameters, security —
 is not read. This package generates types, not a server (WP43's router) or a
@@ -350,13 +358,13 @@ exactly once, unconditionally and at the constructor's top level, one of:
   is never `C` here (see below).
 - `new JsonNumber()`, to a `JsonNumber` field. This is a form of its own, not
   the `new C()` case: `JsonNumber`'s own constructor assigns `bytes = [48]`
-  (`std/json-typed.ts:475`), which the rule above would refuse. The rule
+  (`std/json-typed.ts:778`), which the rule above would refuse. The rule
   takes `new JsonNumber()` as a known value instead, the number `0`: its
   text is the one byte `0` and its `count` is 1.
 
 A missing key then resets the field in place to that value, in the
 after-the-loop block where a missing `optional` field takes its initializer
-today (`src/emit-json.ts:1005`):
+today (`src/features/json/emit.ts:1169`):
 
 - an array's length is set to 0 and its buffer kept;
 - a map is cleared;
@@ -401,12 +409,18 @@ without an allocation. So:
 > optional key sets its field to its default, a literal initializer or `[]`,
 > `new Map()` or `new C()` assigned in the constructor ``
 
-New diagnostics, taking the next free codes in `src/codes.ts` when S1 lands:
+New diagnostics, taking the next free codes in `src/diagnostics/codes.ts` when S1 lands:
 
 - the constructor assigns anything else (`["a"]`, a call, a parameter);
 - the constructor assigns the field inside a branch or a loop, or twice;
 - `C`'s constructor takes parameters;
 - one of `C`'s fields has no default by this rule.
+
+As built (S1), these are NL2883 (the field's own constructor, which also may
+not do more than assign defaults) and NL2884 (`C`'s constructor takes
+parameters or does more than assign defaults). The last item needs no code:
+a class field with no initializer that no constructor assigns is refused by
+the class rule before the JSON check runs.
 
 **Tests:** a positive case with a golden `.ll` and a native round trip. It
 decodes `{}` into a reused object whose array held elements, whose map held
@@ -415,7 +429,7 @@ map, a reset object and a `JsonNumber` holding `0`. The case then re-encodes
 the object. There is one negative case per diagnostic.
 
 **2. Unknown keys per class.** Today `d.ignoreUnknown` is a flag of the
-decoder (`std/json-typed.ts:600`). It holds for every class one decode
+decoder (`std/json-typed.ts:1111`). It holds for every class one decode
 reaches. Take a schema whose outer object allows other keys and whose nested
 object says `additionalProperties: false`. That schema has no faithful
 decoder today:
@@ -425,8 +439,8 @@ decoder today:
 
 The new rule: a class's literal may say `unknown: "ignore"` or
 `unknown: "error"`. The generated key dispatch reads the option. Its no-match
-branch calls `unknownField` today (`src/emit-json.ts:977`,
-`std/json-typed.ts:844`):
+branch calls `unknownField` today (`src/features/json/emit.ts:1134`,
+`std/json-typed.ts:1959`):
 
 - `"ignore"` steps over the value, as `ignoreUnknown` does;
 - `"error"` fails with `JSON_DECODE_UNKNOWN` at the key.
@@ -559,7 +573,7 @@ hold.
 
 ### 5.3 What encoding writes back
 
-`jsonEncode` writes every field (`std/json-typed.ts:368`), so an optional key
+`jsonEncode` writes every field (`std/json-typed.ts:470`), so an optional key
 the input left out is written back holding its default. The re-encoded
 document is always valid against the schema, for three reasons:
 
@@ -846,7 +860,7 @@ refused.
 ### 9.1 A `nish` subcommand
 
 Recommended: `nish schema`, beside `run` and
-`upgrade` (`helpText`, `src/cli-style.ts:35`). The generator must ship with
+`upgrade` (`helpText`, `src/driver/cli-style.ts:35`). The generator must ship with
 the compiler whose options it writes — an older compiler refuses a
 `constraints` key with NL2494 — and every user has `nish`, where a script
 would need Node and a path into the package. It is written in Nish in `src/`,
@@ -914,7 +928,7 @@ to date, `1` the schema refused or `--check` stale, `2` usage.
   host; nothing depends on the time, the path it was run from or a hash
   table's order.
 - **A header**: `Generated by nish schema from <file>; do not edit.`, as
-  `banner` writes (`src/interop-abi.ts:1357`), the schema's `$id`, the
+  `banner` writes (`src/interop/abi.ts:1357`), the schema's `$id`, the
   SHA-256 of its bytes, and the flags. `--check` compares the whole file, so
   an edit by hand, a changed schema or a different flag all fail it.
 - **Exports**: every class and enum, and nothing else. A program decodes
@@ -992,8 +1006,9 @@ The schema is a file the developer chose, read at build time; the generated
 module is source the compiler checks like any other. The generator still
 bounds what it reads: the schema is parsed with `JsonLimits` (depth, string
 and number lengths), `$ref` resolution keeps a visiting set so a cycle of
-references is a refusal, not a loop, and a class count limit stops a schema
-that would expand without end. The escaping of §9.3 keeps schema text inside
+references is a refusal, not a loop, and a class count limit (1000,
+`SCHEMA_MAX_CLASSES` in `src/tools/schema/emit.ts`) stops a schema that would
+expand without end. The escaping of §9.3 keeps schema text inside
 the comments and literals it is written into. The decoder the classes get is
 `jsonDecode`'s, whose record is `docs/security/json.md`; a `pattern` it checks
 is WP61's, bounded there. The generator reads no network, terminal or other
@@ -1017,8 +1032,8 @@ per behaviour and its guide text.
 **Goal:** typed JSON can hold every object schema WP62 maps, without
 `| null` and without the decoder's `ignoreUnknown`.
 
-**What lands:** §5.0's two changes, in `src/json-typed.ts`,
-`src/emit-json.ts` and `std/json-typed.ts`:
+**What lands:** §5.0's two changes, in `src/features/json/typed.ts`,
+`src/features/json/emit.ts` and `std/json-typed.ts`:
 
 - an optional field whose default the constructor assigns, with NL2498's new
   wording and the new diagnostics, including the `new JsonNumber()` form;
@@ -1125,9 +1140,13 @@ switch, `--coerce` and `x-nish` `coerce`, with the transitivity check.
 - a coerce class with a non-nullable union, refused;
 - a non-empty array default in a coerce class, kept only as `@default`.
 
-**Exit:** every validation keyword of §4.4 is checked in the decode, the
-suite's verdicts are matched for each, and a coerce schema decodes every
-corpus instance to an instance the schema accepts.
+**Exit:** every validation keyword of §4.4 is checked in the decode; for
+each keyword, the suite's cases whose schema wraps as one typed field are
+matched, and the rest are counted here with the reason each is left out (an
+upstream schema with no `type`, an instance of another JSON type such as
+"ignores non-numbers", or the core `format.json`'s annotation reading, which
+§10 item 10's checked-by-default answer contradicts); and a coerce schema
+decodes every corpus instance to an instance the schema accepts.
 
 ### S5: the corpus, the guide page and the round trip *(owner's decisions)*
 

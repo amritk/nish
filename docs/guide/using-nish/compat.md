@@ -6,9 +6,9 @@ a time, for code that was written for Node and is being moved over. You ask
 for it by name, a build that does not ask is unchanged, and the compiled
 program says which one it was built in.
 
-The dialect changes the number a bare `number` is, and it has six features:
+The dialect changes the number a bare `number` is, and it has seven features:
 `optional-chaining`, `nullish`, `string-switch`, `for-of-string`,
-`optional-params` and `overloads`. Each admits a form of TypeScript the strict
+`optional-params`, `overloads` and `date`. Each admits a form of TypeScript the strict
 dialect refuses, with the meaning Node gives it.
 
 The rules are in the reference, under
@@ -19,7 +19,7 @@ The rules are in the reference, under
 Pass `--compat` where you would build or run the program:
 
 ```sh
-nish --link app.ts --compat -o app
+nish app.ts --link app --compat
 nish run --compat app.ts
 ```
 
@@ -85,7 +85,7 @@ export const main = (): void => {
 ```
 
 ```log
-package.json:5:16: error: `asnyc` is no feature of the compatibility dialect: `nish.compat` is `true` or an array of feature names, and the ones this compiler has built are `nullish`, `optional-chaining`, `string-switch`, `for-of-string`, `optional-params`, `overloads`
+package.json:5:16: error: `asnyc` is no feature of the compatibility dialect: `nish.compat` is `true` or an array of feature names, and the ones this compiler has built are `nullish`, `optional-chaining`, `string-switch`, `for-of-string`, `optional-params`, `overloads`, `date`
 ```
 
 ## Numbers are doubles
@@ -447,6 +447,46 @@ with signatures cannot be exported to C or Node with `--emit-header`,
 `--emit-napi` or `--emit-dts` (`NL2802`): export one function per signature
 instead.
 
+## A UTC `Date` object
+
+With `date`, `Date` is a class as well as `Date.now()`: a moment in time, kept
+as milliseconds since 1970 in UTC, as Node keeps it. You make one with
+`new Date()` (now), `new Date(ms)` or `Date.UTC(year, month, ...)`, and read it
+with `getTime`, `valueOf`, `toISOString` and the `getUTC*` methods:
+
+<!-- nish:ok -->
+```json package.json
+{
+  "name": "ported",
+  "private": true,
+  "nish": {
+    "compat": ["date"]
+  }
+}
+```
+
+<!-- nish:ok -->
+```ts main.ts
+export const main = (): void => {
+  const leap = new Date(Date.UTC(2024, 1, 29, 12, 34, 56))
+  console.log(leap.toISOString())
+  console.log(`${leap.getUTCFullYear()} ${leap.getUTCMonth()} ${leap.getUTCDay()}`)
+}
+```
+
+That prints `2024-02-29T12:34:56.000Z` and `2024 1 4`, as Node does: the month
+counts from 0, and `Date.UTC` carries an out-of-range field into the next one.
+`toISOString` on an invalid time (`new Date(NaN)`) answers `Invalid Date`,
+where Node throws `RangeError: Invalid time value`: check
+`isNaN(d.getTime())` first when the two must differ.
+
+Everything that needs a time zone or a parser stays refused (`NL2401`), with or
+without the feature: the local-time methods (`getHours`, `toString`,
+`toLocaleDateString`, ...), `new Date(year, month, ...)` (which reads its fields
+as local time), `new Date(string)` and `Date.parse`. Use the `getUTC*` method or
+`Date.UTC` instead. A `Date` is not a string or a number, so it is not printed
+or put in a template as itself: print `d.toISOString()` or `d.getTime()`.
+
 ## Dependencies follow the root package
 
 A program is compiled in one dialect: the one its root package asks for, the
@@ -470,12 +510,12 @@ the number mode and the features:
 
 ```llvm
 !nish.compat = !{!0}
-!0 = !{!"f64", !"nullish", !"optional-chaining", !"string-switch", !"for-of-string", !"optional-params", !"overloads"}
+!0 = !{!"f64", !"nullish", !"optional-chaining", !"string-switch", !"for-of-string", !"optional-params", !"overloads", !"date"}
 ```
 
 A strict build has no such line, so you can tell from a `.ll` file which
 dialect its source was written in. `--emit-checked` opens with the same facts
-(`compat number=f64 features=[nullish,optional-chaining,string-switch,for-of-string,optional-params,overloads]`).
+(`compat number=f64 features=[nullish,optional-chaining,string-switch,for-of-string,optional-params,overloads,date]`).
 
 ## What it does not change
 

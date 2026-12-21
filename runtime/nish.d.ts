@@ -1501,132 +1501,6 @@ declare function readdirSync(path: string): Result<string[], i32>;
  */
 declare function realpathSync(path: string): Result<string, i32>;
 /**
- * `renameSync` under the name the compiler calls while its seed predates
- * the `Result` answer: the same function, the same answer, the same refusal
- * of a dropped result.
- *
- * @param from the name moved.
- * @param to the name it takes.
- * @returns what `renameSync` returns.
- * @deprecated bridge for the rolling freeze; call `renameSync`.
- */
-declare function renameSyncResult(from: string, to: string): Result<void, i32>;
-/**
- * `unlinkSync` under the name the compiler calls while its seed predates
- * the `Result` answer: the same function, the same answer, the same refusal
- * of a dropped result.
- *
- * @param path the name to remove.
- * @returns what `unlinkSync` returns.
- * @deprecated bridge for the rolling freeze; call `unlinkSync`.
- */
-declare function unlinkSyncResult(path: string): Result<void, i32>;
-/**
- * `mkdirSync` under the name the compiler calls while its seed predates
- * the `Result` answer: the same function, the same answer, the same refusal
- * of a dropped result.
- *
- * @param path the directory to make.
- * @returns what `mkdirSync` returns.
- * @deprecated bridge for the rolling freeze; call `mkdirSync`.
- */
-declare function mkdirSyncResult(path: string): Result<void, i32>;
-/**
- * `mkdirSyncMode` under the name the compiler calls while its seed predates
- * the `Result` answer: the same function, the same answer, the same refusal
- * of a dropped result.
- *
- * @param path the directory to make.
- * @param mode its mode before the umask, 0..0o777.
- * @returns what `mkdirSyncMode` returns.
- * @deprecated bridge for the rolling freeze; call `mkdirSyncMode`.
- */
-declare function mkdirSyncModeResult(path: string, mode: i32): Result<void, i32>;
-/**
- * `readdirSync` under the name the compiler calls while its seed predates
- * the `Result` answer: the same function, the same answer, the same refusal
- * of a dropped result.
- *
- * @param path the directory to list.
- * @returns what `readdirSync` returns.
- * @deprecated bridge for the rolling freeze; call `readdirSync`.
- */
-declare function readdirSyncResult(path: string): Result<string[], i32>;
-/**
- * `realpathSync` under the name the compiler calls while its seed predates
- * the `Result` answer: the same function, the same answer, the same refusal
- * of a dropped result.
- *
- * @param path the path to resolve.
- * @returns what `realpathSync` returns.
- * @deprecated bridge for the rolling freeze; call `realpathSync`.
- */
-declare function realpathSyncResult(path: string): Result<string, i32>;
-/**
- * `fileOpen` under the name the compiler calls while its seed predates
- * the `Result` answer: the same function, the same answer, the same refusal
- * of a dropped result.
- *
- * @param path the file to open; a NUL in it is refused as a missing path is.
- * @returns what `fileOpen` returns.
- * @deprecated bridge for the rolling freeze; call `fileOpen`.
- */
-declare function fileOpenResult(path: string): Result<i32, i32>;
-/**
- * `fileReadAt` under the name the compiler calls while its seed predates
- * the `Result` answer: the same function, the same answer, the same refusal
- * of a dropped result.
- *
- * @param fd a descriptor from `fileOpen`.
- * @param buf the array the bytes land in; its length is unchanged.
- * @param off where in `buf` the first byte lands.
- * @param len the most bytes to read.
- * @param pos the file offset to read from, an `i64`.
- * @returns what `fileReadAt` returns.
- * @deprecated bridge for the rolling freeze; call `fileReadAt`.
- */
-declare function fileReadAtResult(fd: i32, buf: u8[], off: i32, len: i32, pos: i64): Result<i32, i32>;
-/**
- * `fileSize` under the name the compiler calls while its seed predates
- * the `Result` answer: the same function, the same answer, the same refusal
- * of a dropped result.
- *
- * @param fd a descriptor from `fileOpen`.
- * @returns what `fileSize` returns.
- * @deprecated bridge for the rolling freeze; call `fileSize`.
- */
-declare function fileSizeResult(fd: i32): Result<i64, i32>;
-/**
- * `fileClose` under the name the compiler calls while its seed predates
- * the `Result` answer: the same function, the same answer, the same refusal
- * of a dropped result.
- *
- * @param fd a descriptor from `fileOpen`.
- * @returns what `fileClose` returns.
- * @deprecated bridge for the rolling freeze; call `fileClose`.
- */
-declare function fileCloseResult(fd: i32): Result<void, i32>;
-/**
- * `lstatOwnerModeSync` under the name the compiler calls while its seed predates
- * the `Result` answer: the same function, the same answer, the same refusal
- * of a dropped result.
- *
- * @param path the path to stat, not followed through a final link.
- * @returns what `lstatOwnerModeSync` returns.
- * @deprecated bridge for the rolling freeze; call `lstatOwnerModeSync`.
- */
-declare function lstatOwnerModeSyncResult(path: string): Result<i64, i32>;
-/**
- * `statMtimeSync` under the name the compiler calls while its seed predates
- * the `Result` answer: the same function, the same answer, the same refusal
- * of a dropped result.
- *
- * @param path the file to stat.
- * @returns what `statMtimeSync` returns.
- * @deprecated bridge for the rolling freeze; call `statMtimeSync`.
- */
-declare function statMtimeSyncResult(path: string): Result<f64, i32>;
-/**
  * Run `argv[0]`, searched on `PATH`, with `argv` as its argument vector, and
  * wait for it. The child inherits this process's environment, streams and
  * working directory. The argument is checked down to its element type: an
@@ -3014,12 +2888,15 @@ declare function setTerminalRestore(bytes: string): i32;
 // one member, typed as Nish types it.
 
 /**
- * `Date`, merged into the `DateConstructor` `lib.es2022` declares. Nish has no
- * `Date` object: `Date.now()` is its one member, and `new Date()`, `Date()`,
+ * `Date`, merged into the `DateConstructor` `lib.es2022` declares. In the
+ * strict dialect `Date.now()` is its one member, and `new Date()`, `Date()`,
  * `Date.parse`, `Date.UTC`, any other member, and `Date` or `Date.now` used as
- * a value are each refused: "`new Date()` is refused: Nish has no `Date`
- * object; the one `Date` member is `Date.now()`, the wall clock in
- * milliseconds" (NL2401).
+ * a value are each refused: "`new Date()` is refused: Nish's `Date` reads no
+ * time zone and parses no string; ..." (NL2401). The compatibility dialect's
+ * `date` feature adds a UTC `Date` object (`std/date.ts`): `new Date()`,
+ * `new Date(ms)`, `Date.UTC(...)`, and its `getTime`, `toISOString` and
+ * `getUTC*` reads. The local-time members, `new Date(string)`,
+ * `new Date(year, month, ...)` and `Date.parse` stay refused.
  */
 interface DateConstructor {
   /**
@@ -3363,135 +3240,6 @@ declare module "nish:fs" {
    *   `Err(20)` ENOTDIR, `Err(40)` ELOOP.
    */
   export function realpathSync(path: string): Result<string, i32>;
-  /**
-   * `renameSync` under the name the compiler calls while its seed predates
-   * the `Result` answer: the same function, the same answer, the same refusal
-   * of a dropped result.
-   *
-   * @param from the name moved.
-   * @param to the name it takes.
-   * @returns what `renameSync` returns.
-   * @deprecated bridge for the rolling freeze; call `renameSync`.
-   */
-  export function renameSyncResult(from: string, to: string): Result<void, i32>;
-  /**
-   * `unlinkSync` under the name the compiler calls while its seed predates
-   * the `Result` answer: the same function, the same answer, the same refusal
-   * of a dropped result.
-   *
-   * @param path the name to remove.
-   * @returns what `unlinkSync` returns.
-   * @deprecated bridge for the rolling freeze; call `unlinkSync`.
-   */
-  export function unlinkSyncResult(path: string): Result<void, i32>;
-  /**
-   * `mkdirSync` under the name the compiler calls while its seed predates
-   * the `Result` answer: the same function, the same answer, the same refusal
-   * of a dropped result.
-   *
-   * @param path the directory to make.
-   * @returns what `mkdirSync` returns.
-   * @deprecated bridge for the rolling freeze; call `mkdirSync`.
-   */
-  export function mkdirSyncResult(path: string): Result<void, i32>;
-  /**
-   * `mkdirSyncMode` under the name the compiler calls while its seed predates
-   * the `Result` answer: the same function, the same answer, the same refusal
-   * of a dropped result.
-   *
-   * @param path the directory to make.
-   * @param mode its mode before the umask, 0..0o777.
-   * @returns what `mkdirSyncMode` returns.
-   * @deprecated bridge for the rolling freeze; call `mkdirSyncMode`.
-   */
-  export function mkdirSyncModeResult(path: string, mode: i32): Result<void, i32>;
-  /**
-   * `readdirSync` under the name the compiler calls while its seed predates
-   * the `Result` answer: the same function, the same answer, the same refusal
-   * of a dropped result.
-   *
-   * @param path the directory to list.
-   * @returns what `readdirSync` returns.
-   * @deprecated bridge for the rolling freeze; call `readdirSync`.
-   */
-  export function readdirSyncResult(path: string): Result<string[], i32>;
-  /**
-   * `realpathSync` under the name the compiler calls while its seed predates
-   * the `Result` answer: the same function, the same answer, the same refusal
-   * of a dropped result.
-   *
-   * @param path the path to resolve.
-   * @returns what `realpathSync` returns.
-   * @deprecated bridge for the rolling freeze; call `realpathSync`.
-   */
-  export function realpathSyncResult(path: string): Result<string, i32>;
-  /**
-   * `fileOpen` under the name the compiler calls while its seed predates
-   * the `Result` answer: the same function, the same answer, the same refusal
-   * of a dropped result.
-   *
-   * @param path the file to open; a NUL in it is refused as a missing path is.
-   * @returns what `fileOpen` returns.
-   * @deprecated bridge for the rolling freeze; call `fileOpen`.
-   */
-  export function fileOpenResult(path: string): Result<i32, i32>;
-  /**
-   * `fileReadAt` under the name the compiler calls while its seed predates
-   * the `Result` answer: the same function, the same answer, the same refusal
-   * of a dropped result.
-   *
-   * @param fd a descriptor from `fileOpen`.
-   * @param buf the array the bytes land in; its length is unchanged.
-   * @param off where in `buf` the first byte lands.
-   * @param len the most bytes to read.
-   * @param pos the file offset to read from, an `i64`.
-   * @returns what `fileReadAt` returns.
-   * @deprecated bridge for the rolling freeze; call `fileReadAt`.
-   */
-  export function fileReadAtResult(fd: i32, buf: u8[], off: i32, len: i32, pos: i64): Result<i32, i32>;
-  /**
-   * `fileSize` under the name the compiler calls while its seed predates
-   * the `Result` answer: the same function, the same answer, the same refusal
-   * of a dropped result.
-   *
-   * @param fd a descriptor from `fileOpen`.
-   * @returns what `fileSize` returns.
-   * @deprecated bridge for the rolling freeze; call `fileSize`.
-   */
-  export function fileSizeResult(fd: i32): Result<i64, i32>;
-  /**
-   * `fileClose` under the name the compiler calls while its seed predates
-   * the `Result` answer: the same function, the same answer, the same refusal
-   * of a dropped result.
-   *
-   * @param fd a descriptor from `fileOpen`.
-   * @returns what `fileClose` returns.
-   * @deprecated bridge for the rolling freeze; call `fileClose`.
-   */
-  export function fileCloseResult(fd: i32): Result<void, i32>;
-  /**
-   * The global `lstatOwnerModeSync` under its bridge name: `Ok` of `(uid << 32) |
-   * st_mode` from one `lstat`, which does not follow a final symbolic link, else
-   * `Err` of the errno the `lstat` set (`Err(2)` ENOENT for a missing path or one
-   * holding a NUL, `Err(20)` ENOTDIR for a plain file as a parent, `Err(13)`
-   * EACCES), as the global answers. The result must be handled. A `wasm32` build refuses it. Capability: fs.read. Its twin
-   * `lstatOwnerModeSync` is a global only, not exported by `nish:fs`.
-   *
-   * @param path the path to stat, not followed through a final link.
-   * @returns `Ok` of the owner-and-mode word, or `Err` of a positive errno.
-   * @deprecated bridge for the rolling freeze; call the global `lstatOwnerModeSync`.
-   */
-  export function lstatOwnerModeSyncResult(path: string): Result<i64, i32>;
-  /**
-   * `statMtimeSync` under the name the compiler calls while its seed predates
-   * the `Result` answer: the same function, the same answer, the same refusal
-   * of a dropped result.
-   *
-   * @param path the file to stat.
-   * @returns what `statMtimeSync` returns.
-   * @deprecated bridge for the rolling freeze; call `statMtimeSync`.
-   */
-  export function statMtimeSyncResult(path: string): Result<f64, i32>;
   /**
    * The modification time of `path` in milliseconds since the epoch, with the
    * sub-millisecond fraction the file system keeps, computed as Node's `mtimeMs`
@@ -6000,7 +5748,7 @@ declare module "nish:region" {
 // `nish:async` (WP49, docs/LANGUAGE.md -> Async functions). `tsc` sees ordinary
 // promises; what `nish` adds is that each argument is a direct call to an
 // `async` function, written where it is made, which the checker holds it to
-// (`src/async-check.ts`), and that `awaitAll` takes two to eight of them.
+// (`src/features/async/check.ts`), and that `awaitAll` takes two to eight of them.
 /**
  * Tasks for `async` functions: start one and go on, or await two to eight at
  * once.
@@ -6022,7 +5770,7 @@ declare module "nish:region" {
  *
  * All five are reached only through the import. Each argument to `awaitAll`
  * or `spawn` is a direct call to an `async` function, written where it is
- * made, which the checker holds it to (`src/async-check.ts`); `tsc` sees ordinary promises. A spawned
+ * made, which the checker holds it to (`src/features/async/check.ts`); `tsc` sees ordinary promises. A spawned
  * call's arguments are numbers, `boolean`s, enums or `string`s (NL2673): the
  * task outlives the function that spawned it.
  *
@@ -6407,7 +6155,7 @@ declare interface CPtr {
  */
 // The brand is keyed by the string `__nishHostKind`, not a `unique symbol`:
 // `--emit-ts` declares the same shape for itself (`HOST_HANDLE_ALIAS` in
-// `src/emit-ts-edits.ts`), and so does the `"nish"` module below, and two
+// `src/emit-ts/edits.ts`), and so does the `"nish"` module below, and two
 // declarations of a `unique symbol` would be two types, so the page's function
 // would refuse the reading's handle. With a string key the three declarations
 // are one type; keep them spelled alike.

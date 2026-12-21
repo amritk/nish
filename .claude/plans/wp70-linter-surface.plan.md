@@ -52,11 +52,11 @@ stages:
         content: Add the resolved-key option, big integers exact — see WP70 S3
         status: pending
       - id: s3-docs
-        content: Update the guide's Loading YAML into a JsonDocument section, std/README rows and the regenerated reference pages; regenerate pinned std/yaml-json.ts and std/json-*.ts LINE:COL references — see WP70 S3
+        content: Update the guide's Loading YAML into a JsonDocument section, std/README rows and the regenerated reference pages; regenerate pinned std/yaml-json.ts and std/json-*.ts LINE:COL references; add the two option paths to docs/security/yaml.md's scope and move its anchors — see WP70 S3
         status: pending
   - id: s4-columns
     title: WP70 S4 — zero-based lines and UTF-16 columns
-    goal: YamlLineIndex answers line0, utf16Column and utf16Column0, each no costlier than column, the same natively and under Node.
+    goal: YamlLineIndex answers line0, utf16Column and utf16Column0, each no costlier than column, the same natively and under Node, refusing offsets outside the text as column does.
     verification: node tests/run.js yaml && npm run check && npm run lint && node scripts/gen-reference.mjs --check
     issue: 2043
     todos:
@@ -73,10 +73,10 @@ stages:
     issue: 2044
     todos:
       - id: s5-tables
-        content: Add the table generator with a pinned CLDR release and hash, the ASCII fast path, and record the size a program that calls collateCompare carries — see WP70 S5
+        content: Add the table generator with a pinned CLDR release and hash, the ASCII fast path, the allocation rule the decision settles, and pin the size a program that calls collateCompare carries — see WP70 S5
         status: pending
       - id: s5-tests
-        content: Pass CollationTest_CLDR_NON_IGNORABLE, add the Node differential and the invalid UTF-8 tests (U+FFFD order, no panic) — see WP70 S5
+        content: Pass CollationTest_CLDR_NON_IGNORABLE, add the Node differential as fixtures generated under the ci.yml Node, and the invalid UTF-8 tests (U+FFFD order, no panic) — see WP70 S5
         status: pending
       - id: s5-docs
         content: Add the std/README row, reference page, guide section, a pointer from the strings guide, and the CLDR licence in THIRD_PARTY_NOTICES.md — see WP70 S5
@@ -88,7 +88,7 @@ stages:
     issue: 2045
     todos:
       - id: s6-matcher
-        content: Add the matcher in both dialects, braces as alternation, and its differentials against fast-glob 3.2.12 and minimatch 3.1 fixtures — see WP70 S6
+        content: Add the matcher in both dialects, braces as alternation, ranges as numeric tests, the compile-size cap, and its differentials against fast-glob 3.2.12 and minimatch 3.1 fixtures — see WP70 S6
         status: pending
       - id: s6-expand
         content: Add expansion in walk order with the literal-file shortcut, and its capability test — see WP70 S6
@@ -110,9 +110,9 @@ Spec: [§1](../../docs/wp70-linter-surface.md#1-json-with-source-ranges-s1), tab
 
 **What exists.** `JsonDocument.parseRanged` and `parseTextRanged` (`std/json-value.ts`) record each value's byte range and each member key's, quotes included, in the same pass as `parse`; their cost is in `docs/BENCHMARKS.md` (4.1% to 10.4% more instructions). Offsets are UTF-8 bytes natively and UTF-16 units under Node. `tests/link/std_json_value_ranges` checks each range against the bytes it covers. Nothing checks them against jsonc-parser, whose visitor builds the tree a Spectral finding lands on (`@stoplight/json` `src/parseWithPointers.ts:89` to `:218`).
 
-**Build** a differential: every value's and key's range from `parseRanged` against the offset and length jsonc-parser 2.2 gives the same node, driven through `visit` as `@stoplight/json` drives it, over valid documents with every value kind, nesting, whitespace, escapes, and non-ASCII and astral text, compared in UTF-16 units. A range that differs is fixed in `parseRanged`, or recorded in the test with the reason when no finding is placed at that node.
+**Build** a differential: every value's and key's range from `parseRanged` against the offset and length jsonc-parser 2.2 gives the same node, driven through `visit` as `@stoplight/json` drives it, over valid documents with every value kind, nesting, whitespace, escapes, and non-ASCII and astral text, compared in UTF-16 units. A range that differs is fixed in `parseRanged`, or recorded in the test's list of known differences with the reason when no finding is placed at that node; an entry on that list that no longer differs fails the check too, so the list only holds live differences.
 
-**Done:** the differential passes in `node tests/run.js json`.
+**Done:** the differential passes in `node tests/run.js json`, and fails when `parseRanged` is mutated to leave the opening quote out of `keyStart` (run once with that mutant before citing it). A fixture with no ranges fails the check, so an empty generator run cannot pass.
 
 **Duties.** No new module. A fix that moves lines in `std/json-value.ts` regenerates every pinned `std/json-value.ts:LINE:COL` (`tests/link/*/expected.caps.json`, `tests/wordings/*.err`, `docs/reference/diagnostics/`) and `docs/reference/json-value.md`. The guide's `nish/json-value` section in `docs/guide/using-nish/standard-library.md` changes only if a range a user sees changes. Security: `parseRanged` is already in `docs/security/json.md`'s scope (JSON-10); a code change updates that record's anchors, and no new record is needed.
 
@@ -133,9 +133,9 @@ Spec: [§2](../../docs/wp70-linter-surface.md#2-json-error-recovery-as-spectral-
 - duplicate keys reported at the repeated key's range, the last value kept at the key's first position, as `parseRanged` keeps it under `JSON_VALUE_DUPLICATE_LAST`, so both paths give one tree;
 - a nesting-depth limit the caller sets, default and maximum 64 (`JSON_WRITER_MAX_DEPTH`), reported as an error, never a stack overflow.
 
-**Done:** a differential against jsonc-parser 2.2, driven as `@stoplight/json` drives it, over valid and broken documents (truncations, stray and trailing commas, comments, bad escapes, lone surrogates, deep nesting, duplicate keys), errors and tree both compared.
+**Done:** a differential against jsonc-parser 2.2, driven as `@stoplight/json` drives it, over valid and broken documents (truncations, stray and trailing commas, comments, bad escapes, lone surrogates, deep nesting, duplicate keys), errors and tree both compared. It fails when the recovery is mutated to stop at the first error, and a depth test fails when the depth check is removed (the reader then overflows the stack or passes the limit).
 
-**Duties.** A `std/README.md` row; a doc comment with `@param` and `@returns` on every public declaration; `docs/reference/json-recover.md` and its route, written by `node scripts/gen-reference.mjs`; a `## nish/json-recover` section in `docs/guide/using-nish/standard-library.md` and its row in the module table there. Security: **yes**. It is a new scanner over untrusted text: it lands in `docs/security/json.md`'s scope with its findings (depth, recovery loops that must terminate, comment and surrogate handling), each fixed with a before/after test or recorded open, and the record's row in `docs/security/README.md` moves with its counts. `scripts/security-scope.mjs` does not enforce this for `std/json-*`; the record does.
+**Duties.** The module lands with no panic site: it gets no row in `tests/std-panics.json`, whose `std-panics` section fails a new module on its first site. Its doc comment cites no RFC it does not implement: if it names RFC 8259, `scripts/rfc-unspecified.txt` gets a `std/json-recover.ts RFC8259 cites: <reason>` line (the reader takes jsonc-parser's dialect, not RFC 8259's), or `node scripts/rfc-specs.mjs` in `npm run lint` fails. A `std/README.md` row; a doc comment with `@param` and `@returns` on every public declaration; `docs/reference/json-recover.md` and its route, written by `node scripts/gen-reference.mjs`; a `## nish/json-recover` section in `docs/guide/using-nish/standard-library.md` and its row in the module table there. Security: **yes**. It is a new scanner over untrusted text: it lands in `docs/security/json.md`'s scope with its findings (depth, recovery loops that must terminate, comment and surrogate handling), each fixed with a before/after test or recorded open, and the record's row in `docs/security/README.md` moves with its counts. `scripts/security-scope.mjs` does not enforce this for `std/json-*`; the record does.
 
 ### Decided
 
@@ -156,9 +156,9 @@ Spec: [§3](../../docs/wp70-linter-surface.md#3-yaml-as-spectral-loads-it-s3), t
 
 Spectral's parse diagnostics (`YAMLIncompatibleValue`, `duplicate key`) stay in the linter, read from `YamlStream`'s scalar types and `uniqueKeys` diagnostics, which exist.
 
-**Done:** tests in `node tests/run.js yaml` and `json` for each answer above, natively and under Node, and every existing caller unchanged with both options off.
+**Done:** tests in `node tests/run.js yaml` and `json` for each answer above, natively and under Node, and every existing caller unchanged with both options off. Each answer's test fails under its mutant: `isI64` true for `Infinity`, NaN equal to itself in `jsonEqual`, `JsonWriter` writing `Infinity`, and a resolved key spelled from its source text (`0x10:` read as `"0x10"`).
 
-**Duties.** No new module. Regenerate `docs/reference/yaml-json.md` and the reference pages of the number helpers whose doc comments change; update the guide's "Loading YAML into a JsonDocument" section in `docs/guide/using-nish/standard-library.md` and the `std/README.md` rows; regenerate every pinned `std/yaml-json.ts:LINE:COL` and `std/json-*.ts:LINE:COL`. Security: no new record. The stage adds no text scanning (the YAML parser is unchanged), `nish/yaml` has no record, and it is outside `scripts/security-scope.mjs`'s surface; the stage says so in its PR.
+**Duties.** No new module. Regenerate `docs/reference/yaml-json.md` and the reference pages of the number helpers whose doc comments change; update the guide's "Loading YAML into a JsonDocument" section in `docs/guide/using-nish/standard-library.md` and the `std/README.md` rows; regenerate every pinned `std/yaml-json.ts:LINE:COL` and `std/json-*.ts:LINE:COL`. Security: no new record, but `docs/security/yaml.md` exists and scopes `std/yaml-json.ts` (`buildScalar`, `storeKey`, `storeJsonNumber` among others), so the stage adds the two option paths to that record's scope with any finding (a big-integer key's spelled length against the loader's text limits), moves its `std/yaml-json.ts:LINE` anchors, and updates its row in `docs/security/README.md` if a count changes. The YAML parser (`std/yaml.ts`) is unchanged.
 
 ### Decided
 
@@ -172,9 +172,11 @@ Spec: [§4](../../docs/wp70-linter-surface.md#4-zero-based-lines-and-utf-16-colu
 
 **Build** `line0(offset)`, `utf16Column(offset)` (1-based, beside `column`) and `utf16Column0(offset)` on `YamlLineIndex`, each no costlier than `column`, answering the same natively (counting from UTF-8 bytes) and under Node (where offsets are already UTF-16 units). The index keeps its module and name; it serves `parseRanged`'s ranges too.
 
-**Done:** tests with astral characters, CR LF, a lone CR, an offset past the end and an offset inside a UTF-8 sequence, natively and under Node.
+`utf16Column` and `utf16Column0` answer `Result<i32, string>` with `Err` outside `[0, length]`, as `column` and `byteColumn` do; `line0` clamps as `line` does. The host test is the one `std/text.ts` already makes (`textUnitsAreBytes`, exported or moved for this, never a second copy): under Node the answer is `offset - lineStart` (plus one for the 1-based form), natively it counts the bytes that are not continuation bytes and adds one for each 4-byte lead (`>= 0xF0`).
 
-**Duties.** No new module. Doc comments with `@param` and `@returns`, `docs/reference/yaml-lines.md` regenerated, and the guide's `nish/yaml` section updated where it names `line` and `column`. Security: no record; the accessors read no input text and clamp offsets.
+**Done:** tests with astral characters, CR LF, a lone CR, an offset past the end (`Err`, and `line0` clamped) and an offset inside a UTF-8 sequence, natively and under Node. The astral test fails when the native path counts a 4-byte character as one unit, and the Node test fails when the Node path skips units `0x80` to `0xBF` as `column` does.
+
+**Duties.** No new module. Doc comments with `@param` and `@returns`, `docs/reference/yaml-lines.md` regenerated, and the guide's `nish/yaml` section updated where it names `line` and `column`. Security: no record; the accessors read only the index's own text, bounded by the offset's line, and refuse offsets outside it (`line0` clamps, as `line` does). The plan's "no costlier than `column`" is a code-shape claim (one line search, one scan of the line's prefix); no check measures it.
 
 ### Decided
 
@@ -188,16 +190,25 @@ Spec: [§5](../../docs/wp70-linter-surface.md#5-string-order-collation-s5), tabl
 
 **Build** `std/collate.ts` (`nish/collate`) with one function, `collateCompare(a, b)`: the Unicode Collation Algorithm with CLDR's root collation, tertiary strength, non-ignorable, which Node with full ICU answers for `a.localeCompare(b, "en")`; the locale is pinned, so output never depends on the machine. Invalid UTF-8 reads as U+FFFD per maximal subpart, as `TextDecoder` does, in the same pass that decodes, so a native string sorts as its Node decoding does.
 
-The tables come from a script with a pinned CLDR release and hash, as `scripts/gen-regex-unicode.mjs` does; the release is the one in the ICU of the Node `.github/workflows/ci.yml` pins, so a Node bump there regenerates the tables. All-ASCII strings take a fast path. A program that never calls `collateCompare` carries no table; the stage records how much one that does carries.
+The tables come from a script with a pinned CLDR release and hash, as `scripts/gen-regex-unicode.mjs` does; the release is the one in the ICU of the Node `.github/workflows/ci.yml` pins, so a Node bump there regenerates the tables. All-ASCII strings take a fast path. A program that never calls `collateCompare` carries no table; the stage records how much one that does carries, and a `tests/run.js` check whose name contains `collate` pins that size as a ceiling, so a growth fails it. A comparison allocates as the decision below settles.
 
-**Done:** CLDR's `CollationTest_CLDR_NON_IGNORABLE.txt` passes; a differential against Node's `localeCompare(b, "en")` over generated strings agrees; invalid UTF-8 sorts as its U+FFFD decoding and neither panics nor recurses.
+**Done:** CLDR's `CollationTest_CLDR_NON_IGNORABLE.txt` passes; a differential against Node's `localeCompare(b, "en")` over generated strings agrees, as generated fixtures (S1): the generator runs under the Node `.github/workflows/ci.yml` pins and refuses when `process.versions.cldr` differs from the tables' pinned release, so the check never reads the test machine's ICU (this container's Node 22 carries CLDR 48, not CI's). Invalid UTF-8 sorts as its U+FFFD decoding and neither panics nor recurses. The fixtures include mixed-case ASCII pairs (`"a"` against `"B"`), so a fast path that compares ASCII bytes fails the differential. Every check's name contains `collate`, so `node tests/run.js collate` selects them; a run that selects none is not the evidence.
 
-**Duties.** New module: a `std/README.md` row; doc comments with `@param` and `@returns`; `docs/reference/collate.md` and its route via `node scripts/gen-reference.mjs`; a `## nish/collate` section and module-table row in `docs/guide/using-nish/standard-library.md`; a pointer from the guide's strings page where it says `<` refuses strings. The CLDR data's licence (Unicode License v3) goes in `THIRD_PARTY_NOTICES.md` per `.claude/licensing.md`. Security: no record. It reads no network, terminal or other process, and is outside `scripts/security-scope.mjs`'s surface; the invalid-UTF-8 tests pin that hostile strings never panic.
+**Duties.** New module: a `std/README.md` row; doc comments with `@param` and `@returns`; `docs/reference/collate.md` and its route via `node scripts/gen-reference.mjs`; a `## nish/collate` section and module-table row in `docs/guide/using-nish/standard-library.md`; a pointer from `docs/guide/language/types.md` where it says strings compare by content with `===`, and from the sort comparator in `docs/guide/language/arrays-and-strings.md` (no guide page says `<` refuses strings). No row in `tests/std-panics.json`: the module lands with no panic site, or that section fails it. The CLDR data's licence (Unicode License v3) goes in `THIRD_PARTY_NOTICES.md` per `.claude/licensing.md`. Security: no record. It reads no network, terminal or other process, and is outside `scripts/security-scope.mjs`'s surface; the invalid-UTF-8 tests pin that hostile strings never panic.
 
 ### Decided
 
 - **Only `collateCompare` ships;** there is no `compareCodePoints`. vacuum's default byte order is not offered, and its `OpenLintV1Draft` English collation is served by `collateCompare`, exact up to the CLDR version difference between Go's `x/text` and Node's ICU, which the docs record. mjst's linter likewise compares with bare `localeCompare` after its numeric check (`packages/lint/src/functions/alphabetical.ts`); the numeric check stays the linter's.
 - **Invalid UTF-8 reads as U+FFFD** per maximal subpart, as `TextDecoder` does: one decoding pass, and the Node differential can test it. Not chosen: raw bytes ordered after valid text, which no Node answer pins.
+
+### Decision needed — what collateCompare allocates
+
+A sort calls the comparator O(n log n) times, so an allocation per call multiplies. The plan states no allocation rule; the stage needs one before it is built.
+
+1. **(Recommended)** The ASCII fast path and the common path (no canonical reordering, no contraction) allocate nothing per call: they walk both strings' collation elements in step. Only a string that needs canonical reordering or a contraction buffer may allocate, and the doc comment names that case. A `tests/run.js` check whose name contains `collate` reads the `.ll` of an ASCII and a common-path compare and fails when an allocation call appears.
+2. Build a sort key for each side on every call (two allocations per compare), simpler to write and the same answer.
+
+If this is skipped, the stage takes option 1.
 
 ## WP70 S6 — std/glob.ts, fast-glob's and minimatch's dialects
 
@@ -205,11 +216,11 @@ Spec: [§6](../../docs/wp70-linter-surface.md#6-globs-in-two-dialects-s6), table
 
 **What Spectral does.** Document arguments are expanded by fast-glob 3.2.12 with `{ absolute: true, dot: true }`; an argument that names an existing file is taken literally; the list is deduplicated and sorted with `localeCompare`, so fast-glob's own order never reaches the output (`packages/cli/src/services/linter/utils/listFiles.ts:6` to `:9`, `:25`, `:37`, `:40`, `:81`). `overrides[].files` are matched by minimatch 3 with `matchBase: true`, so a pattern with no slash matches a base name in any directory; a trailing `#` and JSON Pointer is the linter's to split off. Nish has `readdirSync` and no glob.
 
-**Build** `std/glob.ts` (`nish/glob`): a pattern compiled once and matched against paths in either dialect — `*`, `**`, `?`, `[...]` and `[!...]`, nested `{a,b}`, `{1..3}` where the dialect takes it, the extglobs `!(…)`, `?(…)`, `+(…)`, `*(…)` and `@(…)`, a leading `!`, backslash escapes, dotfiles as Spectral's options leave them (fast-glob's `dot: true`, minimatch's default) and minimatch's `matchBase`. Matching is linear in the path. Brace groups compile to alternation inside the matcher, never to a cartesian expansion (mjst's `packages/lint/src/core/glob.ts` records `'{a,b}'.repeat(22)` taking 40 s as an expansion). Expansion walks from the pattern's static prefix with `readdirSync`, never loops on a symlink cycle, and reaches only `fs.read`. It answers paths in walk order, deduplicated and never re-sorted: `readdirSync` already answers each directory sorted by bytes (`docs/LANGUAGE.md`), so the order is reproducible on every file system at no extra cost. An argument with no glob syntax that names an existing file is taken as it is without a walk, as Spectral (`listFiles.ts:25`) and mjst (`packages/cli/src/lint/run.ts`) do. A caller that wants Spectral's `localeCompare` order sorts with `collateCompare` (S5).
+**Build** `std/glob.ts` (`nish/glob`): a pattern compiled once and matched against paths in either dialect — `*`, `**`, `?`, `[...]` and `[!...]`, nested `{a,b}`, `{1..3}` where the dialect takes it, the extglobs `!(…)`, `?(…)`, `+(…)`, `*(…)` and `@(…)`, a leading `!`, backslash escapes, dotfiles as Spectral's options leave them (fast-glob's `dot: true`, minimatch's default) and minimatch's `matchBase`. Matching is linear in the path. Brace groups compile to alternation inside the matcher, never to a cartesian expansion (mjst's `packages/lint/src/core/glob.ts` records `'{a,b}'.repeat(22)` taking 40 s as an expansion). `{1..3}` compiles to a numeric range test, never to an alternation of its members. The compiled state sets are allocated once at compile, and a match allocates nothing, as `std/regex.ts` does with a reused `RegexMatch`. A pattern whose automaton passes a stated cap is refused at compile, as `REGEX_MAX_SLOT_TABLE` refuses one in `std/regex.ts` (REGEX-5); `!(…)` negation and nested braces are the cases that grow it, and the cap's test uses them. Expansion walks from the pattern's static prefix with `readdirSync`, never loops on a symlink cycle, and reaches only `fs.read`. It answers paths in walk order, deduplicated and never re-sorted: `readdirSync` already answers each directory sorted by bytes (`docs/LANGUAGE.md`), so the order is reproducible on every file system at no extra cost. An argument with no glob syntax that names an existing file is taken as it is without a walk, as Spectral (`listFiles.ts:25`) and mjst (`packages/cli/src/lint/run.ts`) do. A caller that wants Spectral's `localeCompare` order sorts with `collateCompare` (S5).
 
-**Done:** differentials against fast-glob 3.2.12 and minimatch 3.1 over a generated directory tree and a pattern corpus, as generated fixtures (S1), and a capability test showing expansion needs only `fs.read`.
+**Done:** differentials against fast-glob 3.2.12 and minimatch 3.1 over a generated directory tree and a pattern corpus, as generated fixtures (S1), and a capability test showing expansion needs only `fs.read`. Each limit has a check that fails without it: `'{a,b}'.repeat(22)` compiles and matches inside a stated time bound (fails if braces are expanded), a pattern past the cap is refused (fails if the cap is removed), a walk over a symlink cycle ends with a bounded wait (fails, by name, if the cycle guard is removed), and a pattern pair that reaches one file twice answers it once (fails if the dedupe is removed). Every check's name contains `glob`, so `node tests/run.js glob` selects them.
 
-**Duties.** New module: a `std/README.md` row; doc comments with `@param` and `@returns`; `docs/reference/glob.md` and its route via `node scripts/gen-reference.mjs`; a `## nish/glob` section and module-table row in `docs/guide/using-nish/standard-library.md` that names the `fs.read` capability; a `tests/link` case with `expected.caps.json`. Security: **yes**, a new `docs/security/glob.md` and its row in `docs/security/README.md`. Patterns come from rulesets a user did not write, so the record states the linear-time claim as `docs/security/regex.md` does, with the pattern-size and brace-expansion limits, and the walk's handling of symlink cycles and paths outside the root. `scripts/security-scope.mjs` does not require it; the record is this plan's duty.
+**Duties.** New module: a `std/README.md` row; doc comments with `@param` and `@returns`; `docs/reference/glob.md` and its route via `node scripts/gen-reference.mjs`; a `## nish/glob` section and module-table row in `docs/guide/using-nish/standard-library.md` that names the `fs.read` capability; a `tests/link` case with `expected.caps.json`; no row in `tests/std-panics.json` (the module lands with no panic site). Security: **yes**, a new `docs/security/glob.md` and its row in `docs/security/README.md`. Patterns come from rulesets a user did not write, so the record states the linear-time claim as `docs/security/regex.md` does, with the pattern-size and brace-expansion limits, and the walk's handling of symlink cycles and paths outside the root. `scripts/security-scope.mjs` does not require it; the record is this plan's duty.
 
 ### Decided
 

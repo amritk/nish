@@ -8,6 +8,7 @@
 @nish_arena = external global %struct.nish_arena, align 8
 
 declare void @llvm.dbg.value(metadata, metadata, metadata)
+declare i1 @llvm.expect.i1(i1, i1)
 declare void @llvm.dbg.declare(metadata, metadata, metadata)
 declare noalias noundef nonnull align 8 i8* @nish_arena_grow(i64 noundef) #3
 declare noundef i64 @nish_arena_mark() #0
@@ -101,15 +102,16 @@ entry:
   %6 = getelementptr inbounds %struct.nish_result.i32.i32, %struct.nish_result.i32.i32* %nish_result.i32.i32.obj, i32 0, i32 0, !dbg !58
   %7 = load i1, i1* %6, align 1, !dbg !58
   %8 = xor i1 %7, true, !dbg !58
-  br i1 %8, label %if.then, label %if.end, !dbg !57
+  %9 = call i1 @llvm.expect.i1(i1 %8, i1 false), !dbg !58
+  br i1 %9, label %if.then, label %if.end, !dbg !57
 
 if.then:
   ret i32 0, !dbg !60
 
 if.end:
-  %9 = getelementptr inbounds %struct.nish_result.i32.i32, %struct.nish_result.i32.i32* %nish_result.i32.i32.obj, i32 0, i32 1, !dbg !63
-  %10 = load i32, i32* %9, align 4, !dbg !63
-  ret i32 %10, !dbg !62
+  %10 = getelementptr inbounds %struct.nish_result.i32.i32, %struct.nish_result.i32.i32* %nish_result.i32.i32.obj, i32 0, i32 1, !dbg !63
+  %11 = load i32, i32* %10, align 4, !dbg !63
+  ret i32 %11, !dbg !62
 }
 
 define noundef i32 @test() #2 !dbg !66 {
@@ -137,46 +139,48 @@ entry:
   %9 = getelementptr inbounds %struct.nish_result.i32.i32, %struct.nish_result.i32.i32* %8, i32 0, i32 0, !dbg !83
   %10 = load i1, i1* %9, align 1, !dbg !83
   %11 = xor i1 %10, true, !dbg !83
-  br i1 %11, label %lor.end, label %lor.rhs, !dbg !83
+  %12 = call i1 @llvm.expect.i1(i1 %11, i1 false), !dbg !83
+  br i1 %12, label %lor.end, label %lor.rhs, !dbg !83
 
 lor.rhs:
-  %12 = load %struct.nish_result.i32.str*, %struct.nish_result.i32.str** %named.addr, align 8, !dbg !84
-  %13 = getelementptr inbounds %struct.nish_result.i32.str, %struct.nish_result.i32.str* %12, i32 0, i32 0, !dbg !84
-  %14 = load i1, i1* %13, align 1, !dbg !84
-  %15 = xor i1 %14, true, !dbg !84
+  %13 = load %struct.nish_result.i32.str*, %struct.nish_result.i32.str** %named.addr, align 8, !dbg !84
+  %14 = getelementptr inbounds %struct.nish_result.i32.str, %struct.nish_result.i32.str* %13, i32 0, i32 0, !dbg !84
+  %15 = load i1, i1* %14, align 1, !dbg !84
+  %16 = xor i1 %15, true, !dbg !84
+  %17 = call i1 @llvm.expect.i1(i1 %16, i1 false), !dbg !84
   br label %lor.end, !dbg !83
 
 lor.end:
-  %16 = phi i1 [ true, %entry ], [ %15, %lor.rhs ], !dbg !83
-  br i1 %16, label %if.then, label %if.end, !dbg !82
+  %18 = phi i1 [ true, %entry ], [ %17, %lor.rhs ], !dbg !83
+  br i1 %18, label %if.then, label %if.end, !dbg !82
 
 if.then:
   call void @nish_arena_release(i64 %arena.mark), !dbg !86
   ret i32 -1, !dbg !86
 
 if.end:
-  %17 = load %struct.nish_result.i32.i32*, %struct.nish_result.i32.i32** %r.addr, align 8, !dbg !90
-  %18 = getelementptr inbounds %struct.nish_result.i32.i32, %struct.nish_result.i32.i32* %17, i32 0, i32 0, !dbg !89
-  %19 = load i1, i1* %18, align 1, !dbg !89
-  %20 = insertvalue { i1, i32, i32 } undef, i1 %19, 0, !dbg !89
-  %21 = getelementptr inbounds %struct.nish_result.i32.i32, %struct.nish_result.i32.i32* %17, i32 0, i32 2, !dbg !89
-  %22 = load i32, i32* %21, align 4, !dbg !89
-  %23 = getelementptr inbounds %struct.nish_result.i32.i32, %struct.nish_result.i32.i32* %17, i32 0, i32 1, !dbg !89
+  %19 = load %struct.nish_result.i32.i32*, %struct.nish_result.i32.i32** %r.addr, align 8, !dbg !90
+  %20 = getelementptr inbounds %struct.nish_result.i32.i32, %struct.nish_result.i32.i32* %19, i32 0, i32 0, !dbg !89
+  %21 = load i1, i1* %20, align 1, !dbg !89
+  %22 = insertvalue { i1, i32, i32 } undef, i1 %21, 0, !dbg !89
+  %23 = getelementptr inbounds %struct.nish_result.i32.i32, %struct.nish_result.i32.i32* %19, i32 0, i32 2, !dbg !89
   %24 = load i32, i32* %23, align 4, !dbg !89
-  %25 = insertvalue { i1, i32, i32 } %20, i32 %24, 1, !dbg !89
-  %26 = insertvalue { i1, i32, i32 } %25, i32 %22, 2, !dbg !89
-  %27 = call i32 @score({ i1, i32, i32 } %26), !dbg !89
-  %28 = load %struct.nish_result.i32.str*, %struct.nish_result.i32.str** %named.addr, align 8, !dbg !91
-  %29 = getelementptr inbounds %struct.nish_result.i32.str, %struct.nish_result.i32.str* %28, i32 0, i32 1, !dbg !91
-  %30 = load i32, i32* %29, align 4, !dbg !91
-  %31 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %27, i32 %30), !dbg !89
-  %32 = extractvalue { i32, i1 } %31, 0, !dbg !89
-  %33 = extractvalue { i32, i1 } %31, 1, !dbg !89
-  br i1 %33, label %ovf.fail, label %ovf.ok, !dbg !89
+  %25 = getelementptr inbounds %struct.nish_result.i32.i32, %struct.nish_result.i32.i32* %19, i32 0, i32 1, !dbg !89
+  %26 = load i32, i32* %25, align 4, !dbg !89
+  %27 = insertvalue { i1, i32, i32 } %22, i32 %26, 1, !dbg !89
+  %28 = insertvalue { i1, i32, i32 } %27, i32 %24, 2, !dbg !89
+  %29 = call i32 @score({ i1, i32, i32 } %28), !dbg !89
+  %30 = load %struct.nish_result.i32.str*, %struct.nish_result.i32.str** %named.addr, align 8, !dbg !91
+  %31 = getelementptr inbounds %struct.nish_result.i32.str, %struct.nish_result.i32.str* %30, i32 0, i32 1, !dbg !91
+  %32 = load i32, i32* %31, align 4, !dbg !91
+  %33 = call { i32, i1 } @llvm.sadd.with.overflow.i32(i32 %29, i32 %32), !dbg !89
+  %34 = extractvalue { i32, i1 } %33, 0, !dbg !89
+  %35 = extractvalue { i32, i1 } %33, 1, !dbg !89
+  br i1 %35, label %ovf.fail, label %ovf.ok, !dbg !89
 
 ovf.ok:
   call void @nish_arena_release(i64 %arena.mark), !dbg !88
-  ret i32 %32, !dbg !88
+  ret i32 %34, !dbg !88
 
 ovf.fail:
   call void @nish_panic_overflow(i32 0), !dbg !89

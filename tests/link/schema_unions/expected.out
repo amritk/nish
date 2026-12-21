@@ -1,0 +1,10 @@
+PASS  fresh: a required union starts as its first variant
+PASS  fresh: a nullable union starts null
+PASS  dog: decodes
+PASS  dog: the tag picks the variant
+PASS  dog: a tag after the other fields picks the variant
+PASS  dog: the same $ref union holds another variant behind | null
+PASS  dog: a recursive union decodes through an array
+PASS  dog: encode writes each tag first
+PASS  tag: an unknown tag is refused
+schema_unions: 9 passed, 0 failed, 0 skipped

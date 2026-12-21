@@ -502,6 +502,26 @@ jobs:
         if: steps.suite.outputs.suite != 'false'
         run: npm ci --ignore-scripts
 
+      # The playground's toolchain (YoWASP clang and wasm-ld, pinned by
+      # playground/package-lock.json) for tests/run.js's `playground` section,
+      # which runs in shard 1 only; without it that section is a counted skip.
+      - name: Install the playground's dependencies
+        if: matrix.shard == 1 && steps.suite.outputs.suite != 'false'
+        run: npm ci --ignore-scripts --prefix playground
+
+      # The section's page checks drive the playground in headless Chromium,
+      # the browser the playground's pinned Playwright expects. A missing
+      # browser fails those checks by name; it is not a skip. tests/run.js
+      # moves XDG_CACHE_HOME to a cache of its own, where Playwright's default
+      # browsers path follows it, so the install and the Test step share one
+      # path through PLAYWRIGHT_BROWSERS_PATH.
+      - name: Install Chromium for the playground's page checks
+        if: matrix.shard == 1 && steps.suite.outputs.suite != 'false'
+        run: |
+          browsers="$RUNNER_TEMP/ms-playwright"
+          echo "PLAYWRIGHT_BROWSERS_PATH=$browsers" >> "$GITHUB_ENV"
+          PLAYWRIGHT_BROWSERS_PATH="$browsers" npx --prefix playground playwright install --with-deps chromium
+
       # The seed: the last release's compiler for this runner's platform,
       # unpacked into build/seed by `scripts/fetch-seed.sh` (install.sh's
       # download, asset name and version check). Every compile `npm test`
@@ -2150,7 +2170,7 @@ jobs:
           done
 
   # WP48 S4b: a compact class's link is a based ref32 everywhere but
-  # *-linux-gnu (src/target.ts, zeroBasedLinks), so the `test` job's lldb and
+  # *-linux-gnu (src/codegen/target.ts, zeroBasedLinks), so the `test` job's lldb and
   # gdb checks decode only the zero-based shape. This job links
   # tests/cases/compact_list.ts with -g for aarch64-apple-darwin and walks its
   # link chain in lldb with tools/lldb/ref32.py, which reads nish_ref_base.

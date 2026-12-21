@@ -190,6 +190,7 @@ int32_t nish_uring_poll_events(struct nish_uring_set *s, int32_t take);
 int32_t nish_uring_send(struct nish_uring_set *s, int32_t ring, int32_t slot, const uint8_t *p, int32_t n);
 int32_t nish_uring_close(struct nish_uring_set *s, int32_t ring, int32_t slot);
 int64_t nish_uring_queued(const struct nish_uring_set *s, int32_t ring, int32_t slot);
+uint8_t *nish_uring_users(const struct nish_uring_set *s, int32_t ring, int32_t *stride);
 int32_t nish_uring_full(const struct nish_uring_set *s);
 int32_t nish_uring_hold(struct nish_uring_set *s, int32_t ring, int32_t slot, int32_t on);
 int32_t nish_uring_keep(struct nish_uring_set *s, int32_t lent);
@@ -379,6 +380,10 @@ enum { UR_ACCEPT = 1, UR_RECV = 2, UR_SEND = 3, UR_CLOSE = 4, UR_CANCEL = 5, UR_
 #define ACCEPT_BACKOFF_MIN_MS 10
 #define ACCEPT_BACKOFF_MAX_MS 640
 #define EVENTS_MAX 256
+/* How many completions (or marked slots) ahead of the one being handled
+ * `ur_reap` (or `ur_send_marked`) asks the cache for the state that one
+ * will read. */
+#define UR_AHEAD 8
 _Static_assert(EVENTS_MAX <= INT16_MAX, "an event's `lent` is an int16_t");
 /* A `lent_ring` entry whose buffer `nish_uring_keep` took, so the next wait
  * does not give it back. */
@@ -448,16 +453,29 @@ struct ur_page {
 _Static_assert(sizeof(struct ur_page) % 16 == 0, "records start 16-byte aligned");
 _Static_assert(sizeof(struct ur_send) == 48, "a pool buffer holds UR_CHUNK_DATA bytes");
 
-struct ur_slot {
-  uint32_t st;           /* its state bits and generation */
-  uint32_t qbytes;       /* bytes queued and not yet sent */
-  struct ur_send *first; /* the head of its send queue */
-  struct ur_send *last;  /* the tail */
-};
+/* The bytes of each slot's record its caller keeps its own state in
+ * (runtime-net.c's connection), and the record's size: the ring's state
+ * first, then the user area. */
+#define NISH_URING_USER_BYTES 104
+#define UR_REC_BYTES 128
 
-/* A slot's share of its ring's per-slot block: its `ur_slot`, its place on
- * `parked` and its place on `mlist`. */
-#define UR_SLOT_BYTES (sizeof(struct ur_slot) + 2 * sizeof(uint32_t))
+/* A slot's record. One request reads the ring's state here and the caller's
+ * connection beside it, so both sit in one record of an aligned pair of
+ * lines rather than in two tables (a CPU's adjacent-line prefetch fetches the
+ * pair's other half with the first): `st`, `qbytes`, the queue's ends and
+ * the user area's first 40 bytes share the first line. The ring zeroes the
+ * user area when it makes the ring and never reads or writes it after. */
+struct ur_slot {
+  _Alignas(64) uint32_t st; /* its state bits and generation */
+  uint32_t qbytes;          /* bytes queued and not yet sent */
+  struct ur_send *first;    /* the head of its send queue */
+  struct ur_send *last;     /* the tail */
+  uint8_t user[NISH_URING_USER_BYTES];
+};
+_Static_assert(sizeof(struct ur_slot) == UR_REC_BYTES && UR_REC_BYTES % 64 == 0, "a slot record is a whole pair of lines");
+_Static_assert(_Alignof(struct ur_slot) == 64, "a slot record starts a line");
+_Static_assert(offsetof(struct ur_slot, user) == 24 && offsetof(struct ur_slot, user) % 8 == 0,
+               "the user area starts 24 bytes into the record, 8-byte aligned");
 
 struct ur_ring {
   int fd, efd;
@@ -476,23 +494,26 @@ struct ur_ring {
   struct ur_buf *br;
   uint8_t *bufs;
   size_t br_len, bufs_len;
-  /* `bufs`' and the per-slot block's `nish_huge_alloc` lengths: `sl`,
-   * `parked` and `mlist` are one block, 32 bytes a slot, so a ring of
-   * 65,536 slots fills one huge page. */
+  /* `bufs`' and the slot records' `nish_huge_alloc` lengths, and what to
+   * free for the records (`sl` is `sl_base` stepped up to UR_REC_BYTES):
+   * 128 bytes a slot, so a ring of 65,536 slots fills four huge pages. */
   size_t bufs_map, sl_map;
+  void *sl_base;
   uint16_t br_tail;
   uint32_t kept; /* buffers `nish_uring_keep` holds out of the ring */
   long live, accepting;
   /* Per slot, in one record: a send and its completion read the slot's
    * state, queue and count together, so they share one cache line rather
    * than each taking one of four arrays (measured: three misses a request
-   * at 150,000 connections). */
+   * at 150,000 connections), and the caller's connection shares the record
+   * (`nish_uring_users`). */
   struct ur_slot *sl;
   /* Slots whose recv waits for buffers, oldest at `phead`: a ring of
    * `slots` entries, one per slot at most, for ST_PARKED marks a slot that is
    * on it. A slot closed or reused while on it keeps the mark and its place;
    * the wait that reaches it drops it, or re-arms the slot's new connection
-   * if that one needs it. */
+   * if that one needs it. `parked` and `mlist` are one allocation, apart
+   * from the records. */
   uint32_t *parked;
   uint32_t phead, nparked, pcap, ppeak;
   /* The last wait's unpark left a slot parked for want of buffers: a recv
@@ -632,8 +653,7 @@ static int nish_huge_mode(void) {
  * and on a machine short of free memory that stalls the thread for
  * milliseconds and mostly fails: a table faulted in as its slots fill does
  * so while the server serves. So a table made on demand (`now` 0: a ring a
- * burst of connections adds, a ring's connection table at its first
- * accept) is committed with MADV_POPULATE_WRITE first, on 4 KiB pages under
+ * burst of connections adds) is committed with MADV_POPULATE_WRITE first, on 4 KiB pages under
  * THP `madvise` or on huge ones `always` finds free with no compaction, and
  * advised only after, for khugepaged, the kernel's own thread, to collapse
  * into huge pages later; one whose commit fails (ENOMEM, or EINVAL before
@@ -676,6 +696,21 @@ void *nish_huge_alloc(size_t n, size_t size, size_t *map, int now) {
 void nish_huge_free(void *p, size_t map) {
   if (map) munmap(p, map);
   else free(p);
+}
+
+/* `n` zeroed slot records starting on a UR_REC_BYTES boundary, so each is one
+ * aligned pair of lines. A `nish_huge_alloc` mapping starts on a huge page; a
+ * calloc'd table, 16-aligned, is taken again one record longer and stepped up
+ * to the boundary. `*base` is what `nish_huge_free` takes back. */
+static struct ur_slot *ur_records(uint32_t n, size_t *map, void **base, int now) {
+  uint8_t *p = nish_huge_alloc(n, sizeof(struct ur_slot), map, now);
+  if (p && !*map && ((uintptr_t)p & (UR_REC_BYTES - 1)) != 0) {
+    free(p);
+    p = calloc((size_t)n + 1, sizeof(struct ur_slot));
+  }
+  *base = p;
+  if (!p) return NULL;
+  return (struct ur_slot *)(void *)(((uintptr_t)p + UR_REC_BYTES - 1) & ~(uintptr_t)(UR_REC_BYTES - 1));
 }
 
 static int ur_setup(uint32_t entries, struct ur_params *p) { return ur_errno(UR_SYS_SETUP(entries, p)); }
@@ -952,7 +987,8 @@ static void ur_free_ring(struct ur_ring *r) {
   if (r->sqes && (void *)r->sqes != MAP_FAILED) munmap(r->sqes, r->sqes_len);
   if (r->br && (void *)r->br != MAP_FAILED) munmap(r->br, r->br_len);
   if (r->bufs) nish_huge_free(r->bufs, r->bufs_map);
-  if (r->sl) nish_huge_free(r->sl, r->sl_map);
+  if (r->sl_base) nish_huge_free(r->sl_base, r->sl_map);
+  free(r->parked);
   while (r->pool) {
     struct ur_send *q = r->pool;
     r->pool = q->next;
@@ -1104,18 +1140,16 @@ static int ur_make_ring(const struct ur_sizes *z, int restricted, int now, struc
   rc = ur_register_pbuf(r->fd, &reg);
   if (rc < 0) goto fail;
 
-  /* Per-slot state: generation and flags, send queues, parked recvs, in one
-   * block, each array at its own offset (`sl` first, for its pointers'
-   * alignment). */
-  size_t sl_len = (size_t)z->slots * sizeof *r->sl, pk_len = (size_t)z->slots * sizeof *r->parked;
-  r->sl = nish_huge_alloc(z->slots, UR_SLOT_BYTES, &r->sl_map, now);
-  if (!r->sl) {
+  /* Per-slot records (generation and flags, send queues, the caller's
+   * connection), and the parked and marked lists in their own block. */
+  r->sl = ur_records(z->slots, &r->sl_map, &r->sl_base, now);
+  r->parked = calloc((size_t)z->slots * 2, sizeof *r->parked);
+  if (!r->sl || !r->parked) {
     rc = -ENOMEM;
     goto fail;
   }
-  r->parked = (uint32_t *)(void *)((uint8_t *)r->sl + sl_len);
   r->pcap = z->slots;
-  r->mlist = (uint32_t *)(void *)((uint8_t *)r->sl + sl_len + pk_len);
+  r->mlist = r->parked + z->slots;
 
   /* The eventfd the kernel signals for this ring. */
   r->efd = eventfd(0, EFD_NONBLOCK | EFD_CLOEXEC);
@@ -1377,7 +1411,13 @@ static void ur_mark(struct ur_ring *r, uint32_t slot) {
 static void ur_send_marked(struct nish_uring_set *s, struct ur_ring *r) {
   uint32_t n = r->nmarked;
   r->nmarked = 0;
+  /* Each marked slot's entry and its head record are read at random, as in
+   * `ur_reap`: the entry is asked for 2 * UR_AHEAD slots early, and its head
+   * record, through the entry that has arrived by then, UR_AHEAD early. */
+  for (uint32_t i = 0; i < n && i < 2 * UR_AHEAD; i++) __builtin_prefetch(&r->sl[r->mlist[i]], 1);
   for (uint32_t i = 0; i < n; i++) {
+    if (i + 2 * UR_AHEAD < n) __builtin_prefetch(&r->sl[r->mlist[i + 2 * UR_AHEAD]], 1);
+    if (i + UR_AHEAD < n) __builtin_prefetch(r->sl[r->mlist[i + UR_AHEAD]].first, 1);
     uint32_t slot = r->mlist[i];
     r->sl[slot].st &= ~ST_MARKED;
     ur_send_head(r, slot, s);
@@ -1391,6 +1431,8 @@ static struct ur_send *ur_record(struct nish_uring_set *s, struct ur_ring *r) {
   if (r->pool) {
     q = r->pool;
     r->pool = q->next;
+    /* The next send takes the new head and reads its link first. */
+    __builtin_prefetch(r->pool, 1);
     r->npool--;
     s->stats.pool_cached--;
   } else {
@@ -1714,17 +1756,39 @@ static int ur_complete(struct nish_uring_set *s, int ri, const struct ur_cqe *c,
   return 1;
 }
 
+/* Ask the cache for what handling the completion `c` will read first: a
+ * send's record, or a recv's slot. Both are one entry among a ring's
+ * thousands, read at random, so at 100,000 connections each is a miss to
+ * memory that stalls the handler; asked for UR_AHEAD completions early,
+ * it arrives while the ones between are handled. A prefetch never faults,
+ * so an entry that the handler finds stale costs nothing but the line. */
+static void ur_prefetch(const struct nish_uring_set *s, const struct ur_ring *r, const struct ur_cqe *c) {
+  uint64_t ud = c->user_data;
+  if ((ud & 7) == UR_SEND) {
+    __builtin_prefetch((const void *)(uintptr_t)(ud & ~(uint64_t)7), 1);
+    return;
+  }
+  uint32_t slot = (uint32_t)(ud >> 32);
+  if ((ud & 0xff) == UR_RECV && slot < s->slots) __builtin_prefetch(&r->sl[slot], 1);
+}
+
 /* Take completions until the CQ is empty or `cap` events are written; what
  * does not fit stays in the CQ for the next wait. */
 static int ur_reap(struct nish_uring_set *s, int ri, struct nish_uring_event *ev, int cap) {
   struct ur_ring *r = s->rings[ri];
   int n = 0;
-  uint32_t head = *r->cq_head;
-  if (head != __atomic_load_n(r->cq_tail, __ATOMIC_ACQUIRE)) r->stale_ms = 0;
+  uint32_t head = *r->cq_head, mask = *r->cq_mask;
+  uint32_t ahead = __atomic_load_n(r->cq_tail, __ATOMIC_ACQUIRE);
+  if (head != ahead) r->stale_ms = 0;
+  /* The first UR_AHEAD completions' state, asked for before any is handled;
+   * the loop asks for each later one as it handles the one UR_AHEAD behind. */
+  if (ahead - head > UR_AHEAD) ahead = head + UR_AHEAD;
+  for (uint32_t h = head; h != ahead; h++) ur_prefetch(s, r, &r->cqes[h & mask]);
   for (;;) {
     uint32_t tail = __atomic_load_n(r->cq_tail, __ATOMIC_ACQUIRE);
     if (head == tail || n >= cap) break;
-    struct ur_cqe c = r->cqes[head & *r->cq_mask];
+    if (tail - head > UR_AHEAD) ur_prefetch(s, r, &r->cqes[(head + UR_AHEAD) & mask]);
+    struct ur_cqe c = r->cqes[head & mask];
     head++;
     /* Give the entry back before handling it, so a completion's handler that
      * flushes (an accept topping up) frees room in the CQ for what it makes. */
@@ -2497,6 +2561,19 @@ int64_t nish_uring_queued(const struct nish_uring_set *s, int32_t ring, int32_t 
   return (r->sl[slot].st & ST_OPEN) ? (int64_t)r->sl[slot].qbytes : -1;
 }
 
+/* The user area of `ring`'s slot 0, and in `*stride` the bytes from one
+ * slot's user area to the next (UR_REC_BYTES): runtime-net.c keeps each
+ * connection's state there, in the record whose first line also holds the
+ * slot's own entry, so a request touches one line where it touched two
+ * (docs/wp63-iouring-net.md §5.9). A user area is NISH_URING_USER_BYTES long,
+ * zeroed when the ring is made, and the ring layer never reads or writes it.
+ * NULL for a ring out of range. */
+uint8_t *nish_uring_users(const struct nish_uring_set *s, int32_t ring, int32_t *stride) {
+  if (ring < 0 || ring >= s->nrings) return NULL;
+  *stride = UR_REC_BYTES;
+  return s->rings[ring]->sl[0].user;
+}
+
 /* 1 when no accept is in flight and none can be: every ring's table is full
  * and the set has `rings_max` rings or could not make another. A connection
  * then waits in the listener's backlog, and tcpAccept answers -23
@@ -2731,6 +2808,12 @@ int64_t nish_uring_queued(const struct nish_uring_set *s, int32_t ring, int32_t 
   (void)ring;
   (void)slot;
   return -1;
+}
+uint8_t *nish_uring_users(const struct nish_uring_set *s, int32_t ring, int32_t *stride) {
+  (void)s;
+  (void)ring;
+  (void)stride;
+  return NULL;
 }
 int32_t nish_uring_full(const struct nish_uring_set *s) {
   (void)s;

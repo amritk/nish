@@ -1,0 +1,1 @@
+main.ts:6:51: error: `Doc.json` constrains `name` by `minLen`, which is no keyword typed JSON checks: a constraint is one of `minimum`, `maximum`, `exclusiveMinimum`, `exclusiveMaximum`, `multipleOf`, `minLength`, `maxLength`, `pattern`, `format`, `enum`, `const`, `minItems`, `maxItems`, `uniqueItems`, `minProperties` and `maxProperties`

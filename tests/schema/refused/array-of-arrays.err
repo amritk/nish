@@ -1,0 +1,1 @@
+schema: refused/array-of-arrays.json: #/properties/a/items: an array of arrays has no typed-JSON form; an array of classes that hold one does

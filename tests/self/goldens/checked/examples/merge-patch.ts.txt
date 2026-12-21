@@ -1296,6 +1296,14 @@ module std/json-tokenizer.ts [package nish]
 import skipBlank from "nish/bytes" -> function @nish.skipBlank
 import skipJsonText from "nish/bytes" -> function @nish.skipJsonText
 import tryCopyBytes from "nish/bytes" -> function @nish.tryCopyBytes
+import bitmask from "nish:simd" -> builtin bitmask
+import eq from "nish:simd" -> builtin eq
+import ge from "nish:simd" -> builtin ge
+import loadU8x16 from "nish:simd" -> builtin loadU8x16
+import lt from "nish:simd" -> builtin lt
+import or from "nish:simd" -> builtin or
+import splatU8x16 from "nish:simd" -> builtin splatU8x16
+import u8x16 from "nish:simd" -> builtin u8x16
 const JSON_TOK_END: i32 = 0 [exported]
 const JSON_TOK_OBJECT_BEGIN: i32 = 1 [exported]
 const JSON_TOK_OBJECT_END: i32 = 2 [exported]
@@ -1408,7 +1416,7 @@ struct JsonTokenizer (class) size=120 align=8 exported
   field unsignedValue: u64 index=2 offset=16
   field numberMantissa: u64 index=3 offset=24
   field stack: u8[] index=4 offset=32
-  field off: i32 index=5 offset=40
+  field unionReread: i32 index=5 offset=40
   field end: integer<0, 2147483583> index=6 offset=44
   field pos: i32 index=7 offset=48
   field maxDepth: i32 index=8 offset=52
@@ -1508,14 +1516,22 @@ function jsonTokSkipBlank(src: u8[], i: i32, end: i32): i32 -> @nish.jsonTokSkip
   callee +10:38 jsonTokIsBlank -> @nish.jsonTokIsBlank
   callee +13:10 skipBlank -> @nish.skipBlank
 function jsonTokSkipPlain(src: u8[], i: i32, limit: i32): i32 -> @nish.jsonTokSkipPlain
-  facts: effect=read willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: i limit
-  calls: nish.skipJsonText
-  pointer src: size=0 writesThrough=false captured=false passedTo=nish.skipJsonText#0
+  calls: llvm.ctlz.i32 nish.skipJsonText nish_panic_index
+  pointer src: size=0 writesThrough=false captured=false passedTo=nish.skipJsonText#0 nish.skipJsonText#0 nish.skipJsonText#0
   stackSites=0 stackLocals=0
   local +0:9 n: i32 (const)
   local +1:9 to: i32 (const)
-  callee +5:10 skipJsonText -> @nish.skipJsonText
+  local +12:11 v: u8x16 (const)
+  local +13:11 high: i32 (const)
+  local +14:11 quotes: mask8x16 (const)
+  local +15:11 stops: i32 (const)
+  callee +17:14 skipJsonText -> @nish.skipJsonText
+  local +21:11 s: u32 (const)
+  local +22:11 lane: i32 (const)
+  callee +26:12 skipJsonText -> @nish.skipJsonText
+  callee +28:10 skipJsonText -> @nish.skipJsonText
 function jsonTokHexDigit(byte: u8): i32 -> @nish.jsonTokHexDigit
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish.jsonTokIsDigit
@@ -1596,7 +1612,7 @@ function JsonTokenizer.fail(this: JsonTokenizer, code: i32, at: i32): i32 -> @ni
   pointer this: size=120 writesThrough=true captured=false
   stackSites=0 stackLocals=0
 function JsonTokenizer.next(this: JsonTokenizer): i32 -> @nish.JsonTokenizer.next [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:11
   calls: nish.JsonTokenizer.close nish.JsonTokenizer.fail nish.JsonTokenizer.key nish.JsonTokenizer.string nish.JsonTokenizer.value nish.jsonTokIsBlank nish.jsonTokSkipBlank
   pointer this: size=120 writesThrough=true captured=false passedTo=nish.JsonTokenizer.string#0 nish.JsonTokenizer.string#0 nish.JsonTokenizer.value#0 nish.JsonTokenizer.key#0 nish.JsonTokenizer.value#0 nish.JsonTokenizer.close#0 nish.JsonTokenizer.close#0 nish.JsonTokenizer.fail#0 nish.JsonTokenizer.fail#0 nish.JsonTokenizer.key#0 nish.JsonTokenizer.value#0
@@ -1652,7 +1668,7 @@ function JsonTokenizer.open(this: JsonTokenizer, at: i32, past: i32, inside: i32
   callee -2:14 JsonTokenizer.fail -> @nish.JsonTokenizer.fail
   callee +3:12 JsonTokenizer.emit -> @nish.JsonTokenizer.emit
 function JsonTokenizer.key(this: JsonTokenizer, at: i32): i32 -> @nish.JsonTokenizer.key [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.JsonTokenizer.string
   escaping: at
   calls: nish.JsonTokenizer.fail nish.JsonTokenizer.string nish.jsonTokByteAt
@@ -1663,7 +1679,7 @@ function JsonTokenizer.key(this: JsonTokenizer, at: i32): i32 -> @nish.JsonToken
   callee +2:14 JsonTokenizer.string -> @nish.JsonTokenizer.string
   callee +4:12 JsonTokenizer.fail -> @nish.JsonTokenizer.fail
 function JsonTokenizer.value(this: JsonTokenizer, at: i32): i32 -> @nish.JsonTokenizer.value [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.JsonTokenizer.fail
   escaping: at
   calls: nish.JsonTokenizer.fail nish.JsonTokenizer.literal nish.JsonTokenizer.number nish.JsonTokenizer.open nish.JsonTokenizer.string nish.jsonTokIsDigit
@@ -1757,7 +1773,7 @@ function JsonTokenizer.numberRefused(this: JsonTokenizer, code: i32, at: i32, i:
   callee +3:14 JsonTokenizer.fail -> @nish.JsonTokenizer.fail
   callee +5:12 JsonTokenizer.fail -> @nish.JsonTokenizer.fail
 function JsonTokenizer.string(this: JsonTokenizer, at: i32, k: i32): i32 -> @nish.JsonTokenizer.string [exported method]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: at k
   calls: nish.JsonTokenizer.emit nish.JsonTokenizer.escapeCodePoint nish.JsonTokenizer.fail nish.jsonTokByteAt nish.jsonTokSkipPlain nish.jsonTokUtf8End nish.jsonTokUtf8Width
@@ -1822,7 +1838,7 @@ function JsonTokenizer.isText(this: JsonTokenizer): boolean -> @nish.JsonTokeniz
   pointer this: size=120 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function JsonTokenizer.stringInto(this: JsonTokenizer, out: u8[], at: i32): i32 -> @nish.JsonTokenizer.stringInto [exported method]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:11
   escaping: at
   calls: nish.JsonTokenizer.escapeCodePoint nish.JsonTokenizer.isText nish.jsonTokByteAt nish.jsonTokSkipPlain nish.jsonTokUtf8Byte nish.jsonTokUtf8Width nish.tryCopyBytes
@@ -2033,10 +2049,11 @@ function JsonTokenizer.rewindObject(this: JsonTokenizer, start: i32): void -> @n
   calls: nish.JsonTokenizer.fail
   pointer this: size=120 writesThrough=true captured=false passedTo=nish.JsonTokenizer.fail#0
   stackSites=0 stackLocals=0
-  local -7:11 window: integer<0, 2147483583> (const)
-  callee -3:7 JsonTokenizer.fail -> @nish.JsonTokenizer.fail
+  local -11:11 window: integer<0, 2147483583> (const)
+  callee -7:7 JsonTokenizer.fail -> @nish.JsonTokenizer.fail
+  local -1:11 total: i64 (const)
 function JsonTokenizer.skipValue(this: JsonTokenizer): i32 -> @nish.JsonTokenizer.skipValue [exported method]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.JsonTokenizer.next
   calls: nish.JsonTokenizer.next
   pointer this: size=120 writesThrough=true captured=false passedTo=nish.JsonTokenizer.next#0 nish.JsonTokenizer.next#0
@@ -3420,6 +3437,7 @@ function jsonTokPowerOfFive(index: i32): u64 -> @nish.jsonTokPowerOfFive
   callee +2602:14 jsonTokW64 -> @nish.jsonTokW64
 module std/json-typed.ts [package nish]
 import JsonWriter from "nish/json" -> struct JsonWriter
+import JSON_DEFAULT_MAX_NUMBER_BYTES from "nish/json-tokenizer" -> const JSON_DEFAULT_MAX_NUMBER_BYTES
 import JSON_TOK_ARRAY_BEGIN from "nish/json-tokenizer" -> const JSON_TOK_ARRAY_BEGIN
 import JSON_TOK_ARRAY_END from "nish/json-tokenizer" -> const JSON_TOK_ARRAY_END
 import JSON_TOK_END from "nish/json-tokenizer" -> const JSON_TOK_END
@@ -3428,6 +3446,7 @@ import JSON_TOK_KEY from "nish/json-tokenizer" -> const JSON_TOK_KEY
 import JSON_TOK_NULL from "nish/json-tokenizer" -> const JSON_TOK_NULL
 import JSON_TOK_NUMBER from "nish/json-tokenizer" -> const JSON_TOK_NUMBER
 import JSON_TOK_OBJECT_BEGIN from "nish/json-tokenizer" -> const JSON_TOK_OBJECT_BEGIN
+import JSON_TOK_OBJECT_END from "nish/json-tokenizer" -> const JSON_TOK_OBJECT_END
 import JSON_TOK_STRING from "nish/json-tokenizer" -> const JSON_TOK_STRING
 import JSON_TOK_TRUE from "nish/json-tokenizer" -> const JSON_TOK_TRUE
 import JsonLimits from "nish/json-tokenizer" -> struct JsonLimits
@@ -3441,12 +3460,36 @@ const JSON_DECODE_DUPLICATE: i32 = -23 [exported]
 const JSON_DECODE_MISSING: i32 = -24 [exported]
 const JSON_DECODE_MAP_LIMIT: i32 = -25 [exported]
 const JSON_DECODE_TAG: i32 = -26 [exported]
+const JSON_DECODE_CONSTRAINT: i32 = -27 [exported]
+const JSON_KEYWORD_MINIMUM: i32 = 1 [exported]
+const JSON_KEYWORD_MAXIMUM: i32 = 2 [exported]
+const JSON_KEYWORD_EXCLUSIVE_MINIMUM: i32 = 3 [exported]
+const JSON_KEYWORD_EXCLUSIVE_MAXIMUM: i32 = 4 [exported]
+const JSON_KEYWORD_MULTIPLE_OF: i32 = 5 [exported]
+const JSON_KEYWORD_MIN_LENGTH: i32 = 6 [exported]
+const JSON_KEYWORD_MAX_LENGTH: i32 = 7 [exported]
+const JSON_KEYWORD_PATTERN: i32 = 8 [exported]
+const JSON_KEYWORD_FORMAT: i32 = 9 [exported]
+const JSON_KEYWORD_ENUM: i32 = 10 [exported]
+const JSON_KEYWORD_CONST: i32 = 11 [exported]
+const JSON_KEYWORD_MIN_ITEMS: i32 = 12 [exported]
+const JSON_KEYWORD_MAX_ITEMS: i32 = 13 [exported]
+const JSON_KEYWORD_UNIQUE_ITEMS: i32 = 14 [exported]
+const JSON_KEYWORD_MIN_PROPERTIES: i32 = 15 [exported]
+const JSON_KEYWORD_MAX_PROPERTIES: i32 = 16 [exported]
 const JSON_DECODE_REF_EXTERNAL: i32 = -40 [exported]
 const JSON_DECODE_REF_POINTER: i32 = -41 [exported]
 const JSON_DECODE_REF_MISSING: i32 = -42 [exported]
 const JSON_DECODE_REF_CYCLE: i32 = -43 [exported]
 const JSON_DECODE_REF_DEPTH: i32 = -44 [exported]
+const JSON_REPAIR_CONVERTED: i32 = 1 [exported]
+const JSON_REPAIR_DEFAULTED: i32 = 2 [exported]
+const JSON_REPAIR_DROPPED: i32 = 3 [exported]
+const JSON_REPAIR_LOG_CAP: i32 = 65536 [exported]
 const JSON_TYPED_ERASED: string = "nish/json-typed: jsonDecode, jsonDecodeUnion and jsonEncode are written by the compiler from the class's fields, and under Node the types are erased"
+const JSON_NUMERIC_NONE: i32 = 0
+const JSON_NUMERIC_DIGITS: i32 = 1
+const JSON_NUMERIC_OTHER: i32 = 2
 const JSON_REF_MAX_HOPS: i32 = 32 [exported]
 const JSON_REF_PERCENT: i32 = 37
 const JSON_REF_SLASH: i32 = 47
@@ -3476,20 +3519,53 @@ struct JsonRaw (class) size=16 align=8 exported
   constructor -> @nish.JsonRaw.constructor
   method text -> @nish.JsonRaw.text
   method setBytes -> @nish.JsonRaw.setBytes
-struct JsonDecoder (class) size=40 align=8 exported
+struct JsonDecoder (class) size=72 align=8 exported
   field tok: JsonTokenizer index=0 offset=0
-  field failed: i32 index=1 offset=8 initialized
-  field errorAt: i32 index=2 offset=12 initialized
-  field maxMapKeys: i32 index=3 offset=16 initialized
-  field mapKeys: i32 index=4 offset=20 initialized
-  field ignoreUnknown: boolean index=5 offset=24 initialized
-  field held: boolean index=6 offset=25 initialized
-  field unionStart: i32 index=7 offset=28 initialized
-  field unionReread: i32 index=8 offset=32 initialized
+  field repairs: i32[] index=1 offset=8 initialized
+  field failed: i32 index=2 offset=16 initialized
+  field errorAt: i32 index=3 offset=20 initialized
+  field maxMapKeys: i32 index=4 offset=24 initialized
+  field mapKeys: i32 index=5 offset=28 initialized
+  field ignoreUnknown: boolean index=6 offset=32 initialized
+  field held: boolean index=7 offset=33 initialized
+  field coerce: boolean index=8 offset=34 initialized
+  field failedKeyword: i32 index=9 offset=36 initialized
+  field reason: i32 index=10 offset=40 initialized
+  field stopped: i32 index=11 offset=44 initialized
+  field repairCount: i32 index=12 offset=48 initialized
+  field maxRepairs: i32 index=13 offset=52 initialized
+  field logged: i32 index=14 offset=56 initialized
+  field firstAt: i32 index=15 offset=60 initialized
+  field lastKeyword: i32 index=16 offset=64 initialized
   constructor -> @nish.JsonDecoder.constructor
   method reset -> @nish.JsonDecoder.reset
   method fail -> @nish.JsonDecoder.fail
   method wrongType -> @nish.JsonDecoder.wrongType
+  method constraintFailed -> @nish.JsonDecoder.constraintFailed
+  method repair -> @nish.JsonDecoder.repair
+  method logPut -> @nish.JsonDecoder.logPut
+  method logGet -> @nish.JsonDecoder.logGet
+  method repairAt -> @nish.JsonDecoder.repairAt
+  method repairCode -> @nish.JsonDecoder.repairCode
+  method repairKeyword -> @nish.JsonDecoder.repairKeyword
+  method repairAction -> @nish.JsonDecoder.repairAction
+  method stringShape -> @nish.JsonDecoder.stringShape
+  method stringFrom -> @nish.JsonDecoder.stringFrom
+  method stringEnd -> @nish.JsonDecoder.stringEnd
+  method stringF64 -> @nish.JsonDecoder.stringF64
+  method tokenF64 -> @nish.JsonDecoder.tokenF64
+  method integerMiss -> @nish.JsonDecoder.integerMiss
+  method coerceU64 -> @nish.JsonDecoder.coerceU64
+  method coerceBoolean -> @nish.JsonDecoder.coerceBoolean
+  method coerceMark -> @nish.JsonDecoder.coerceMark
+  method coerceRecover -> @nish.JsonDecoder.coerceRecover
+  method coerceDuplicate -> @nish.JsonDecoder.coerceDuplicate
+  method coerceMissing -> @nish.JsonDecoder.coerceMissing
+  method coerceBegin -> @nish.JsonDecoder.coerceBegin
+  method coerceFinish -> @nish.JsonDecoder.coerceFinish
+  method valueAt -> @nish.JsonDecoder.valueAt
+  method tokenAt -> @nish.JsonDecoder.tokenAt
+  method tokenText -> @nish.JsonDecoder.tokenText
   method enumString -> @nish.JsonDecoder.enumString
   method take -> @nish.JsonDecoder.take
   method beginObject -> @nish.JsonDecoder.beginObject
@@ -3501,9 +3577,11 @@ struct JsonDecoder (class) size=40 align=8 exported
   method key -> @nish.JsonDecoder.key
   method text -> @nish.JsonDecoder.text
   method unknownField -> @nish.JsonDecoder.unknownField
+  method unknownFieldAs -> @nish.JsonDecoder.unknownFieldAs
   method unionTag -> @nish.JsonDecoder.unionTag
   method unknownTag -> @nish.JsonDecoder.unknownTag
   method enterUnion -> @nish.JsonDecoder.enterUnion
+  method unionReread -> @nish.JsonDecoder.unionReread
   method tagValue -> @nish.JsonDecoder.tagValue
   method restRaw -> @nish.JsonDecoder.restRaw
   method duplicateField -> @nish.JsonDecoder.duplicateField
@@ -3517,6 +3595,7 @@ struct JsonDecoder (class) size=40 align=8 exported
   method u32 -> @nish.JsonDecoder.u32
   method i64 -> @nish.JsonDecoder.i64
   method u64 -> @nish.JsonDecoder.u64
+  method resetNumber -> @nish.JsonDecoder.resetNumber
   method number -> @nish.JsonDecoder.number
   method raw -> @nish.JsonDecoder.raw
   method unionKind -> @nish.JsonDecoder.unionKind
@@ -3543,6 +3622,37 @@ function jsonTypedZeroBytes(n: i32): u8[] -> @nish.jsonTypedZeroBytes
   stackSites=0 stackLocals=0
   local +0:9 bytes: u8[] (const)
   local +1:12 k: i32 (let)
+function jsonPointerAt(src: u8[], off: i32, len: i32, at: i32): string -> @nish.jsonPointerAt [exported]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  escaping: len off
+  calls: nish.JsonLimits.constructor nish.JsonTokenizer.constructor nish.JsonTokenizer.next nish.JsonTokenizer.stringInto nish.JsonTokenizer.stringLength nish_alloc_struct nish_array_grow nish_panic_slice nish_str_from_i32 nish_str_new
+  pointer src: size=0 writesThrough=true captured=true passedTo=nish.JsonTokenizer.constructor#1
+  stackSites=8 stackLocals=7
+  local +0:9 tok: JsonTokenizer (const)
+  callee +0:30 new JsonTokenizer -> @nish.JsonTokenizer.constructor
+  callee +0:63 new JsonLimits -> @nish.JsonLimits.constructor
+  local +3:9 kinds: i32[] (const)
+  local +4:9 next: i32[] (const)
+  local +5:9 segs: string[] (const)
+  local +6:9 key: u8[] (const)
+  local +8:11 kind: i32 (const)
+  callee +8:23 JsonTokenizer.next -> @nish.JsonTokenizer.next
+  local +9:11 start: i32 (const)
+  local +11:11 top: i32 (const)
+  local +13:13 n: i32 (const)
+  callee +13:22 JsonTokenizer.stringLength -> @nish.JsonTokenizer.stringLength
+  local +17:13 got: i32 (const)
+  callee +17:24 JsonTokenizer.stringInto -> @nish.JsonTokenizer.stringInto
+  local +18:13 escaped: u8[] (const)
+  local +19:16 k: i32 (let)
+  local +20:15 b: u8 (const)
+  local +31:13 seg: string (const)
+  local +37:11 isValue: boolean (const)
+  local +39:11 isClose: boolean (const)
+  local +48:15 i: i32 (const)
+  local +59:9 named: i32 (let)
+  local +64:13 parts: string[] (const)
+  local +65:16 k: i32 (let)
 function JsonNumber.constructor(this: JsonNumber): void -> @nish.JsonNumber.constructor [exported constructor]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
   pointer this: size=16 writesThrough=true captured=false
@@ -3553,7 +3663,7 @@ function JsonNumber.text(this: JsonNumber): string -> @nish.JsonNumber.text [exp
   pointer this: size=16 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function JsonNumber.reader(this: JsonNumber): JsonTokenizer -> @nish.JsonNumber.reader [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=120
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=120
   calls: nish.JsonLimits.constructor nish.JsonTokenizer.constructor nish.JsonTokenizer.next nish_alloc_struct
   pointer this: size=16 writesThrough=false captured=false
   stackSites=1 stackLocals=1
@@ -3563,7 +3673,7 @@ function JsonNumber.reader(this: JsonNumber): JsonTokenizer -> @nish.JsonNumber.
   callee +3:32 new JsonTokenizer -> @nish.JsonTokenizer.constructor
   callee +4:5 JsonTokenizer.next -> @nish.JsonTokenizer.next
 function JsonNumber.isI64(this: JsonNumber): boolean -> @nish.JsonNumber.isI64 [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.JsonTokenizer.isInteger
   calls: nish.JsonNumber.reader nish.JsonTokenizer.isInteger
   pointer this: size=16 writesThrough=false captured=false passedTo=nish.JsonNumber.reader#0
@@ -3571,7 +3681,7 @@ function JsonNumber.isI64(this: JsonNumber): boolean -> @nish.JsonNumber.isI64 [
   callee +0:12 JsonTokenizer.isInteger -> @nish.JsonTokenizer.isInteger
   callee +0:12 JsonNumber.reader -> @nish.JsonNumber.reader
 function JsonNumber.i64(this: JsonNumber): i64 -> @nish.JsonNumber.i64 [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.JsonTokenizer.numberI64
   calls: nish.JsonNumber.reader nish.JsonTokenizer.numberI64
   pointer this: size=16 writesThrough=false captured=false passedTo=nish.JsonNumber.reader#0
@@ -3579,7 +3689,7 @@ function JsonNumber.i64(this: JsonNumber): i64 -> @nish.JsonNumber.i64 [exported
   callee +0:12 JsonTokenizer.numberI64 -> @nish.JsonTokenizer.numberI64
   callee +0:12 JsonNumber.reader -> @nish.JsonNumber.reader
 function JsonNumber.isU64(this: JsonNumber): boolean -> @nish.JsonNumber.isU64 [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.JsonTokenizer.isU64
   calls: nish.JsonNumber.reader nish.JsonTokenizer.isU64
   pointer this: size=16 writesThrough=false captured=false passedTo=nish.JsonNumber.reader#0
@@ -3587,7 +3697,7 @@ function JsonNumber.isU64(this: JsonNumber): boolean -> @nish.JsonNumber.isU64 [
   callee +0:12 JsonTokenizer.isU64 -> @nish.JsonTokenizer.isU64
   callee +0:12 JsonNumber.reader -> @nish.JsonNumber.reader
 function JsonNumber.u64(this: JsonNumber): u64 -> @nish.JsonNumber.u64 [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.JsonTokenizer.numberU64
   calls: nish.JsonNumber.reader nish.JsonTokenizer.numberU64
   pointer this: size=16 writesThrough=false captured=false passedTo=nish.JsonNumber.reader#0
@@ -3602,7 +3712,7 @@ function JsonNumber.f64(this: JsonNumber): f64 -> @nish.JsonNumber.f64 [exported
   callee +0:12 JsonTokenizer.numberF64 -> @nish.JsonTokenizer.numberF64
   callee +0:12 JsonNumber.reader -> @nish.JsonNumber.reader
 function JsonNumber.setText(this: JsonNumber, text: string): boolean -> @nish.JsonNumber.setText [exported method]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   calls: nish.JsonLimits.constructor nish.JsonTokenizer.constructor nish.JsonTokenizer.next nish.jsonTypedZeroBytes
   pointer this: size=16 writesThrough=true captured=false
@@ -3631,7 +3741,7 @@ function JsonRaw.text(this: JsonRaw): string -> @nish.JsonRaw.text [exported met
   local +0:11 bytes: u8[] (const)
   local +1:11 count: i32 (const)
 function JsonRaw.setBytes(this: JsonRaw, src: u8[], off: i32, len: i32): boolean -> @nish.JsonRaw.setBytes [exported method]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: len off
   calls: nish.JsonLimits.constructor nish.JsonTokenizer.constructor nish.JsonTokenizer.next nish.JsonTokenizer.skipValue nish_array_grow
@@ -3649,11 +3759,49 @@ function JsonRaw.setBytes(this: JsonRaw, src: u8[], off: i32, len: i32): boolean
   callee -7:9 JsonTokenizer.next -> @nish.JsonTokenizer.next
   local -4:11 bytes: u8[] (const)
   local -3:14 i: i32 (let)
+function jsonIsDigit(b: u8): boolean -> @nish.jsonIsDigit
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  stackSites=0 stackLocals=0
+function jsonNumericShape(src: u8[], from: i32, end: i32): i32 -> @nish.jsonNumericShape
+  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: from
+  calls: nish.jsonIsDigit
+  pointer src: size=0 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 ten: u64 (const)
+  local +1:9 most: u64 (const)
+  local +2:7 state: i32 (let)
+  local +3:7 fits: boolean (let)
+  local +4:7 v: u64 (let)
+  local +5:7 read: i32 (let)
+  local +6:12 i: i32 (let)
+  local +7:11 b: u8 (const)
+  local +8:11 digit: boolean (const)
+  callee +8:28 jsonIsDigit -> @nish.jsonIsDigit
+  local +15:13 d: u64 (const)
+function jsonNumericDigits(src: u8[], from: i32, end: i32): u64 -> @nish.jsonNumericDigits
+  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: from
+  calls: nish.jsonIsDigit
+  pointer src: size=0 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 ten: u64 (const)
+  local +1:9 most: u64 (const)
+  local +2:7 v: u64 (let)
+  local +3:12 i: i32 (let)
+  local +4:11 b: u8 (const)
+  callee +5:9 jsonIsDigit -> @nish.jsonIsDigit
+  local +6:13 d: u64 (const)
+function jsonNumericF64(src: u8[], from: i32, end: i32): f64 -> @nish.jsonNumericF64
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=false
+  calls: nish_arena_mark nish_arena_release nish_panic_slice nish_parse_number nish_str_new
+  pointer src: size=0 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
 function JsonDecoder.constructor(this: JsonDecoder, src: u8[], off: i32, len: i32, limits: JsonLimits): void -> @nish.JsonDecoder.constructor [exported constructor]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
   escaping: len off
   calls: nish.JsonTokenizer.constructor nish_alloc_struct
-  pointer this: size=40 writesThrough=true captured=false
+  pointer this: size=72 writesThrough=true captured=false
   pointer src: size=0 writesThrough=true captured=true passedTo=nish.JsonTokenizer.constructor#1
   pointer limits: size=16 writesThrough=false captured=false passedTo=nish.JsonTokenizer.constructor#4
   stackSites=0 stackLocals=0
@@ -3663,7 +3811,7 @@ function JsonDecoder.reset(this: JsonDecoder, src: u8[], off: i32, len: i32): vo
   sharedWrite: +0:5
   escaping: len off
   calls: nish.JsonTokenizer.reset
-  pointer this: size=40 writesThrough=true captured=false
+  pointer this: size=72 writesThrough=true captured=false
   pointer src: size=0 writesThrough=true captured=true passedTo=nish.JsonTokenizer.reset#1
   stackSites=0 stackLocals=0
   callee -1:5 JsonTokenizer.reset -> @nish.JsonTokenizer.reset
@@ -3671,47 +3819,298 @@ function JsonDecoder.fail(this: JsonDecoder, code: i32, at: i32): void -> @nish.
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   escaping: at code
-  pointer this: size=40 writesThrough=true captured=false
+  pointer this: size=72 writesThrough=true captured=false
   stackSites=0 stackLocals=0
 function JsonDecoder.wrongType(this: JsonDecoder): void -> @nish.JsonDecoder.wrongType [exported method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.JsonDecoder.fail
   calls: nish.JsonDecoder.fail
-  pointer this: size=40 writesThrough=true captured=false passedTo=nish.JsonDecoder.fail#0
+  pointer this: size=72 writesThrough=true captured=false passedTo=nish.JsonDecoder.fail#0
   stackSites=0 stackLocals=0
   callee +0:5 JsonDecoder.fail -> @nish.JsonDecoder.fail
+function JsonDecoder.constraintFailed(this: JsonDecoder, keyword: i32, at: i32): void -> @nish.JsonDecoder.constraintFailed [exported method]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:7
+  escaping: at keyword
+  calls: nish.JsonDecoder.fail
+  pointer this: size=72 writesThrough=true captured=false passedTo=nish.JsonDecoder.fail#0
+  stackSites=0 stackLocals=0
+  callee +4:7 JsonDecoder.fail -> @nish.JsonDecoder.fail
+function JsonDecoder.repair(this: JsonDecoder, code: i32, at: i32, keyword: i32, action: i32): void -> @nish.JsonDecoder.repair [exported method]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:7
+  escaping: action at code keyword
+  calls: nish.JsonDecoder.logPut
+  pointer this: size=72 writesThrough=true captured=false passedTo=nish.JsonDecoder.logPut#0 nish.JsonDecoder.logPut#0 nish.JsonDecoder.logPut#0 nish.JsonDecoder.logPut#0
+  stackSites=0 stackLocals=0
+  local +4:11 n: i32 (const)
+  callee +6:7 JsonDecoder.logPut -> @nish.JsonDecoder.logPut
+  callee +7:7 JsonDecoder.logPut -> @nish.JsonDecoder.logPut
+  callee +8:7 JsonDecoder.logPut -> @nish.JsonDecoder.logPut
+  callee +9:7 JsonDecoder.logPut -> @nish.JsonDecoder.logPut
+  local +12:11 count: i32 (const)
+function JsonDecoder.logPut(this: JsonDecoder, i: i32, v: i32): void -> @nish.JsonDecoder.logPut [exported method]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:7
+  escaping: i v
+  calls: nish_array_grow
+  pointer this: size=72 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local -2:11 log: i32[] (const)
+function JsonDecoder.logGet(this: JsonDecoder, i: i32, field: i32, none: i32): i32 -> @nish.JsonDecoder.logGet [exported method]
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: none
+  pointer this: size=72 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:13 j: i32 (const)
+  local +1:13 log: i32[] (const)
+function JsonDecoder.repairAt(this: JsonDecoder, i: i32): i32 -> @nish.JsonDecoder.repairAt [exported method]
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: i
+  calls: nish.JsonDecoder.logGet
+  pointer this: size=72 writesThrough=false captured=false passedTo=nish.JsonDecoder.logGet#0
+  stackSites=0 stackLocals=0
+  callee +0:12 JsonDecoder.logGet -> @nish.JsonDecoder.logGet
+function JsonDecoder.repairCode(this: JsonDecoder, i: i32): i32 -> @nish.JsonDecoder.repairCode [exported method]
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: i
+  calls: nish.JsonDecoder.logGet
+  pointer this: size=72 writesThrough=false captured=false passedTo=nish.JsonDecoder.logGet#0
+  stackSites=0 stackLocals=0
+  callee +0:12 JsonDecoder.logGet -> @nish.JsonDecoder.logGet
+function JsonDecoder.repairKeyword(this: JsonDecoder, i: i32): i32 -> @nish.JsonDecoder.repairKeyword [exported method]
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: i
+  calls: nish.JsonDecoder.logGet
+  pointer this: size=72 writesThrough=false captured=false passedTo=nish.JsonDecoder.logGet#0
+  stackSites=0 stackLocals=0
+  callee +0:12 JsonDecoder.logGet -> @nish.JsonDecoder.logGet
+function JsonDecoder.repairAction(this: JsonDecoder, i: i32): i32 -> @nish.JsonDecoder.repairAction [exported method]
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: i
+  calls: nish.JsonDecoder.logGet
+  pointer this: size=72 writesThrough=false captured=false passedTo=nish.JsonDecoder.logGet#0
+  stackSites=0 stackLocals=0
+  callee +0:12 JsonDecoder.logGet -> @nish.JsonDecoder.logGet
+function JsonDecoder.stringShape(this: JsonDecoder): i32 -> @nish.JsonDecoder.stringShape [exported method]
+  facts: effect=read willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: nish.JsonDecoder.stringEnd nish.JsonDecoder.stringFrom nish.jsonNumericShape
+  pointer this: size=72 writesThrough=false captured=false passedTo=nish.JsonDecoder.stringFrom#0 nish.JsonDecoder.stringEnd#0
+  stackSites=0 stackLocals=0
+  local +0:11 tok: JsonTokenizer (const)
+  callee +4:12 jsonNumericShape -> @nish.jsonNumericShape
+  callee +4:38 JsonDecoder.stringFrom -> @nish.JsonDecoder.stringFrom
+  callee +4:57 JsonDecoder.stringEnd -> @nish.JsonDecoder.stringEnd
+function JsonDecoder.stringFrom(this: JsonDecoder): i32 -> @nish.JsonDecoder.stringFrom [exported method]
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  pointer this: size=72 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:11 s: i32 (const)
+function JsonDecoder.stringEnd(this: JsonDecoder): i32 -> @nish.JsonDecoder.stringEnd [exported method]
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  pointer this: size=72 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:11 e: i32 (const)
+function JsonDecoder.stringF64(this: JsonDecoder): f64 -> @nish.JsonDecoder.stringF64 [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: nish.JsonDecoder.stringEnd nish.JsonDecoder.stringFrom nish.jsonNumericF64
+  pointer this: size=72 writesThrough=false captured=false passedTo=nish.JsonDecoder.stringFrom#0 nish.JsonDecoder.stringEnd#0
+  stackSites=0 stackLocals=0
+  local +0:11 tok: JsonTokenizer (const)
+  callee +1:12 jsonNumericF64 -> @nish.jsonNumericF64
+  callee +1:36 JsonDecoder.stringFrom -> @nish.JsonDecoder.stringFrom
+  callee +1:55 JsonDecoder.stringEnd -> @nish.JsonDecoder.stringEnd
+function JsonDecoder.tokenF64(this: JsonDecoder): f64 -> @nish.JsonDecoder.tokenF64 [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: nish.jsonNumericF64
+  pointer this: size=72 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:11 tok: JsonTokenizer (const)
+  callee +1:12 jsonNumericF64 -> @nish.jsonNumericF64
+function JsonDecoder.integerMiss(this: JsonDecoder, k: i32, lo: i64, hi: i64, bounded: boolean): i64 -> @nish.JsonDecoder.integerMiss [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.JsonDecoder.fail
+  calls: llvm.fptosi.sat.i64.f64 nish.JsonDecoder.fail nish.JsonDecoder.repair nish.JsonDecoder.stringEnd nish.JsonDecoder.stringF64 nish.JsonDecoder.stringFrom nish.JsonDecoder.stringShape nish.JsonDecoder.tokenF64 nish.JsonDecoder.wrongType nish.JsonTokenizer.isInteger nish.JsonTokenizer.isIntegral nish.JsonTokenizer.numberI64 nish.jsonNumericDigits
+  pointer this: size=72 writesThrough=true captured=false passedTo=nish.JsonDecoder.fail#0 nish.JsonDecoder.wrongType#0 nish.JsonDecoder.stringShape#0 nish.JsonDecoder.fail#0 nish.JsonDecoder.stringFrom#0 nish.JsonDecoder.stringEnd#0 nish.JsonDecoder.fail#0 nish.JsonDecoder.stringF64#0 nish.JsonDecoder.tokenF64#0 nish.JsonDecoder.fail#0 nish.JsonDecoder.fail#0 nish.JsonDecoder.fail#0 nish.JsonDecoder.repair#0
+  stackSites=0 stackLocals=0
+  callee +0:9 JsonDecoder.fail -> @nish.JsonDecoder.fail
+  callee +2:9 JsonDecoder.wrongType -> @nish.JsonDecoder.wrongType
+  local +6:11 tok: JsonTokenizer (const)
+  local +7:11 at: i32 (const)
+  local +8:9 code: i32 (let)
+  local +9:9 v: i64 (let)
+  local +10:9 f: f64 (let)
+  local +11:9 exact: boolean (let)
+  local +13:13 shape: i32 (const)
+  callee +13:26 JsonDecoder.stringShape -> @nish.JsonDecoder.stringShape
+  callee +15:9 JsonDecoder.fail -> @nish.JsonDecoder.fail
+  local +20:15 src: u8[] (const)
+  local +21:15 from: i32 (const)
+  callee +21:27 JsonDecoder.stringFrom -> @nish.JsonDecoder.stringFrom
+  local +22:15 u: u64 (const)
+  callee +22:24 jsonNumericDigits -> @nish.jsonNumericDigits
+  callee +22:53 JsonDecoder.stringEnd -> @nish.JsonDecoder.stringEnd
+  local +23:15 negative: boolean (const)
+  local +26:15 one: u64 (const)
+  local +27:15 top: u64 (const)
+  callee +29:11 JsonDecoder.fail -> @nish.JsonDecoder.fail
+  callee +41:13 JsonDecoder.stringF64 -> @nish.JsonDecoder.stringF64
+  callee +43:16 JsonTokenizer.isInteger -> @nish.JsonTokenizer.isInteger
+  callee +44:11 JsonTokenizer.numberI64 -> @nish.JsonTokenizer.numberI64
+  callee +46:16 JsonTokenizer.isIntegral -> @nish.JsonTokenizer.isIntegral
+  callee +47:11 JsonDecoder.tokenF64 -> @nish.JsonDecoder.tokenF64
+  callee +49:7 JsonDecoder.fail -> @nish.JsonDecoder.fail
+  callee +56:9 JsonDecoder.fail -> @nish.JsonDecoder.fail
+  callee +62:7 JsonDecoder.fail -> @nish.JsonDecoder.fail
+  callee +65:5 JsonDecoder.repair -> @nish.JsonDecoder.repair
+function JsonDecoder.coerceU64(this: JsonDecoder): u64 -> @nish.JsonDecoder.coerceU64 [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.JsonDecoder.fail
+  calls: llvm.fptoui.sat.i64.f64 nish.JsonDecoder.fail nish.JsonDecoder.repair nish.JsonDecoder.stringEnd nish.JsonDecoder.stringF64 nish.JsonDecoder.stringFrom nish.JsonDecoder.stringShape nish.JsonDecoder.tokenF64 nish.JsonTokenizer.isIntegral nish.jsonNumericDigits
+  pointer this: size=72 writesThrough=true captured=false passedTo=nish.JsonDecoder.stringShape#0 nish.JsonDecoder.fail#0 nish.JsonDecoder.stringFrom#0 nish.JsonDecoder.stringEnd#0 nish.JsonDecoder.fail#0 nish.JsonDecoder.repair#0 nish.JsonDecoder.stringF64#0 nish.JsonDecoder.tokenF64#0 nish.JsonDecoder.fail#0 nish.JsonDecoder.fail#0 nish.JsonDecoder.repair#0
+  stackSites=0 stackLocals=0
+  local +0:11 tok: JsonTokenizer (const)
+  local +1:11 at: i32 (const)
+  local +2:9 code: i32 (let)
+  local +3:9 f: f64 (let)
+  local +5:13 shape: i32 (const)
+  callee +5:26 JsonDecoder.stringShape -> @nish.JsonDecoder.stringShape
+  callee +7:9 JsonDecoder.fail -> @nish.JsonDecoder.fail
+  local +12:15 src: u8[] (const)
+  local +13:15 from: i32 (const)
+  callee +13:27 JsonDecoder.stringFrom -> @nish.JsonDecoder.stringFrom
+  local +14:15 u: u64 (const)
+  callee +14:24 jsonNumericDigits -> @nish.jsonNumericDigits
+  callee +14:53 JsonDecoder.stringEnd -> @nish.JsonDecoder.stringEnd
+  local +15:15 negative: boolean (const)
+  callee +17:11 JsonDecoder.fail -> @nish.JsonDecoder.fail
+  callee +20:9 JsonDecoder.repair -> @nish.JsonDecoder.repair
+  callee +23:11 JsonDecoder.stringF64 -> @nish.JsonDecoder.stringF64
+  callee +24:16 JsonTokenizer.isIntegral -> @nish.JsonTokenizer.isIntegral
+  callee +25:11 JsonDecoder.tokenF64 -> @nish.JsonDecoder.tokenF64
+  callee +27:7 JsonDecoder.fail -> @nish.JsonDecoder.fail
+  callee +31:7 JsonDecoder.fail -> @nish.JsonDecoder.fail
+  callee +34:5 JsonDecoder.repair -> @nish.JsonDecoder.repair
+function JsonDecoder.coerceBoolean(this: JsonDecoder, k: i32): i32 -> @nish.JsonDecoder.coerceBoolean [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.JsonTokenizer.keyEquals
+  calls: nish.JsonDecoder.repair nish.JsonDecoder.stringF64 nish.JsonDecoder.stringShape nish.JsonDecoder.tokenF64 nish.JsonTokenizer.isIntegral nish.JsonTokenizer.keyEquals
+  pointer this: size=72 writesThrough=true captured=false passedTo=nish.JsonDecoder.repair#0 nish.JsonDecoder.repair#0 nish.JsonDecoder.stringShape#0 nish.JsonDecoder.stringF64#0 nish.JsonDecoder.tokenF64#0 nish.JsonDecoder.repair#0
+  stackSites=0 stackLocals=0
+  local +0:11 at: i32 (const)
+  local +1:11 t: JsonTokenizer (const)
+  local +2:9 f: f64 (let)
+  callee +4:11 JsonTokenizer.keyEquals -> @nish.JsonTokenizer.keyEquals
+  callee +5:9 JsonDecoder.repair -> @nish.JsonDecoder.repair
+  callee +8:11 JsonTokenizer.keyEquals -> @nish.JsonTokenizer.keyEquals
+  callee +9:9 JsonDecoder.repair -> @nish.JsonDecoder.repair
+  callee +12:11 JsonDecoder.stringShape -> @nish.JsonDecoder.stringShape
+  callee +15:11 JsonDecoder.stringF64 -> @nish.JsonDecoder.stringF64
+  callee +16:42 JsonTokenizer.isIntegral -> @nish.JsonTokenizer.isIntegral
+  callee +19:11 JsonDecoder.tokenF64 -> @nish.JsonDecoder.tokenF64
+  callee +22:7 JsonDecoder.repair -> @nish.JsonDecoder.repair
+function JsonDecoder.coerceMark(this: JsonDecoder): i32 -> @nish.JsonDecoder.coerceMark [exported method]
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  pointer this: size=72 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+function JsonDecoder.coerceRecover(this: JsonDecoder, mark: i32): boolean -> @nish.JsonDecoder.coerceRecover [exported method]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  calls: nish.JsonDecoder.fail nish.JsonDecoder.repair nish.JsonTokenizer.next
+  pointer this: size=72 writesThrough=true captured=false passedTo=nish.JsonDecoder.repair#0 nish.JsonDecoder.fail#0
+  stackSites=0 stackLocals=0
+  local -13:11 code: i32 (const)
+  local -1:11 at: i32 (const)
+  callee +2:5 JsonDecoder.repair -> @nish.JsonDecoder.repair
+  local +3:11 tok: JsonTokenizer (const)
+  local +5:13 k: i32 (const)
+  callee +5:22 JsonTokenizer.next -> @nish.JsonTokenizer.next
+  callee +7:9 JsonDecoder.fail -> @nish.JsonDecoder.fail
+function JsonDecoder.coerceDuplicate(this: JsonDecoder): void -> @nish.JsonDecoder.coerceDuplicate [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.JsonDecoder.repair
+  calls: nish.JsonDecoder.fail nish.JsonDecoder.repair nish.JsonDecoder.take nish.JsonTokenizer.skipValue
+  pointer this: size=72 writesThrough=true captured=false passedTo=nish.JsonDecoder.repair#0 nish.JsonDecoder.take#0 nish.JsonDecoder.fail#0
+  stackSites=0 stackLocals=0
+  callee +0:5 JsonDecoder.repair -> @nish.JsonDecoder.repair
+  local +1:11 k: i32 (const)
+  callee +1:20 JsonDecoder.take -> @nish.JsonDecoder.take
+  local +3:13 last: i32 (const)
+  callee +3:25 JsonTokenizer.skipValue -> @nish.JsonTokenizer.skipValue
+  callee +5:9 JsonDecoder.fail -> @nish.JsonDecoder.fail
+function JsonDecoder.coerceMissing(this: JsonDecoder): void -> @nish.JsonDecoder.coerceMissing [exported method]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.JsonDecoder.repair
+  calls: nish.JsonDecoder.repair
+  pointer this: size=72 writesThrough=true captured=false passedTo=nish.JsonDecoder.repair#0
+  stackSites=0 stackLocals=0
+  callee +0:7 JsonDecoder.repair -> @nish.JsonDecoder.repair
+function JsonDecoder.coerceBegin(this: JsonDecoder): void -> @nish.JsonDecoder.coerceBegin [exported method]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  pointer this: size=72 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+function JsonDecoder.coerceFinish(this: JsonDecoder): i32 -> @nish.JsonDecoder.coerceFinish [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  calls: nish.JsonDecoder.finish
+  pointer this: size=72 writesThrough=true captured=false passedTo=nish.JsonDecoder.finish#0
+  stackSites=0 stackLocals=0
+  callee -2:5 JsonDecoder.finish -> @nish.JsonDecoder.finish
+  local -1:11 stop: i32 (const)
+function JsonDecoder.valueAt(this: JsonDecoder): i32 -> @nish.JsonDecoder.valueAt [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:7
+  calls: nish.JsonDecoder.take
+  pointer this: size=72 writesThrough=true captured=false passedTo=nish.JsonDecoder.take#0
+  stackSites=0 stackLocals=0
+  local -2:11 k: i32 (const)
+  callee -2:20 JsonDecoder.take -> @nish.JsonDecoder.take
+function JsonDecoder.tokenAt(this: JsonDecoder): i32 -> @nish.JsonDecoder.tokenAt [exported method]
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  pointer this: size=72 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+function JsonDecoder.tokenText(this: JsonDecoder): string -> @nish.JsonDecoder.tokenText [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_panic_slice nish_str_new
+  pointer this: size=72 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:11 tok: JsonTokenizer (const)
+  local +1:11 src: u8[] (const)
+  local +2:11 start: i32 (const)
+  local +3:11 end: i32 (const)
 function JsonDecoder.enumString(this: JsonDecoder): boolean -> @nish.JsonDecoder.enumString [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.JsonDecoder.take
   calls: nish.JsonDecoder.take nish.JsonDecoder.wrongType
-  pointer this: size=40 writesThrough=true captured=false passedTo=nish.JsonDecoder.take#0 nish.JsonDecoder.wrongType#0
+  pointer this: size=72 writesThrough=true captured=false passedTo=nish.JsonDecoder.take#0 nish.JsonDecoder.wrongType#0
   stackSites=0 stackLocals=0
   local +0:11 k: i32 (const)
   callee +0:20 JsonDecoder.take -> @nish.JsonDecoder.take
   callee +5:7 JsonDecoder.wrongType -> @nish.JsonDecoder.wrongType
 function JsonDecoder.take(this: JsonDecoder): i32 -> @nish.JsonDecoder.take [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   calls: nish.JsonDecoder.fail nish.JsonTokenizer.next
-  pointer this: size=40 writesThrough=true captured=false passedTo=nish.JsonDecoder.fail#0
+  pointer this: size=72 writesThrough=true captured=false passedTo=nish.JsonDecoder.fail#0
   stackSites=0 stackLocals=0
   local +3:11 k: i32 (const)
   callee +3:20 JsonTokenizer.next -> @nish.JsonTokenizer.next
   callee +5:7 JsonDecoder.fail -> @nish.JsonDecoder.fail
 function JsonDecoder.beginObject(this: JsonDecoder): boolean -> @nish.JsonDecoder.beginObject [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.JsonDecoder.take
   calls: nish.JsonDecoder.take nish.JsonDecoder.wrongType
-  pointer this: size=40 writesThrough=true captured=false passedTo=nish.JsonDecoder.take#0 nish.JsonDecoder.wrongType#0
+  pointer this: size=72 writesThrough=true captured=false passedTo=nish.JsonDecoder.take#0 nish.JsonDecoder.wrongType#0
   stackSites=0 stackLocals=0
   local +0:11 k: i32 (const)
   callee +0:20 JsonDecoder.take -> @nish.JsonDecoder.take
   callee +5:7 JsonDecoder.wrongType -> @nish.JsonDecoder.wrongType
 function JsonDecoder.nextField(this: JsonDecoder): boolean -> @nish.JsonDecoder.nextField [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.JsonTokenizer.next
   calls: nish.JsonDecoder.fail nish.JsonTokenizer.next
-  pointer this: size=40 writesThrough=true captured=false passedTo=nish.JsonDecoder.fail#0
+  pointer this: size=72 writesThrough=true captured=false passedTo=nish.JsonDecoder.fail#0
   stackSites=0 stackLocals=0
   local +0:11 k: i32 (const)
   callee +0:20 JsonTokenizer.next -> @nish.JsonTokenizer.next
@@ -3721,19 +4120,19 @@ function JsonDecoder.keyIs(this: JsonDecoder, name: string): boolean -> @nish.Js
   sharedWrite: via nish.JsonTokenizer.keyEquals
   escaping: name
   calls: nish.JsonTokenizer.keyEquals
-  pointer this: size=40 writesThrough=false captured=false
+  pointer this: size=72 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:12 JsonTokenizer.keyEquals -> @nish.JsonTokenizer.keyEquals
 function JsonDecoder.keyLength(this: JsonDecoder): i32 -> @nish.JsonDecoder.keyLength [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish.JsonTokenizer.stringLength
-  pointer this: size=40 writesThrough=false captured=false
+  pointer this: size=72 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:12 JsonTokenizer.stringLength -> @nish.JsonTokenizer.stringLength
 function JsonDecoder.keyByte(this: JsonDecoder, at: i32): i32 -> @nish.JsonDecoder.keyByte [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish.JsonTokenizer.stringLength
-  pointer this: size=40 writesThrough=false captured=false
+  pointer this: size=72 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:11 tok: JsonTokenizer (const)
   local +1:11 n: i32 (const)
@@ -3749,7 +4148,7 @@ function JsonDecoder.mapRoom(this: JsonDecoder): boolean -> @nish.JsonDecoder.ma
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   calls: nish.JsonDecoder.fail
-  pointer this: size=40 writesThrough=true captured=false passedTo=nish.JsonDecoder.fail#0
+  pointer this: size=72 writesThrough=true captured=false passedTo=nish.JsonDecoder.fail#0
   stackSites=0 stackLocals=0
   local -2:11 keys: i32 (const)
   callee +3:5 JsonDecoder.fail -> @nish.JsonDecoder.fail
@@ -3757,14 +4156,14 @@ function JsonDecoder.key(this: JsonDecoder): string -> @nish.JsonDecoder.key [ex
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.JsonDecoder.text
   calls: nish.JsonDecoder.text
-  pointer this: size=40 writesThrough=false captured=false passedTo=nish.JsonDecoder.text#0
+  pointer this: size=72 writesThrough=false captured=false passedTo=nish.JsonDecoder.text#0
   stackSites=0 stackLocals=0
   callee +0:12 JsonDecoder.text -> @nish.JsonDecoder.text
 function JsonDecoder.text(this: JsonDecoder): string -> @nish.JsonDecoder.text [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.JsonTokenizer.stringInto
   calls: nish.JsonTokenizer.stringInto nish.JsonTokenizer.stringLength nish.jsonTypedZeroBytes nish_panic_slice nish_str_new
-  pointer this: size=40 writesThrough=false captured=false
+  pointer this: size=72 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:11 tok: JsonTokenizer (const)
   local +1:11 n: i32 (const)
@@ -3779,58 +4178,68 @@ function JsonDecoder.text(this: JsonDecoder): string -> @nish.JsonDecoder.text [
   local +27:11 at: i32 (const)
   callee +28:5 JsonTokenizer.stringInto -> @nish.JsonTokenizer.stringInto
 function JsonDecoder.unknownField(this: JsonDecoder): void -> @nish.JsonDecoder.unknownField [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.JsonDecoder.unknownFieldAs
+  calls: nish.JsonDecoder.unknownFieldAs
+  pointer this: size=72 writesThrough=true captured=false passedTo=nish.JsonDecoder.unknownFieldAs#0
+  stackSites=0 stackLocals=0
+  callee +0:5 JsonDecoder.unknownFieldAs -> @nish.JsonDecoder.unknownFieldAs
+function JsonDecoder.unknownFieldAs(this: JsonDecoder, ignore: boolean): void -> @nish.JsonDecoder.unknownFieldAs [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.JsonDecoder.fail
   calls: nish.JsonDecoder.fail nish.JsonTokenizer.skipValue
-  pointer this: size=40 writesThrough=true captured=false passedTo=nish.JsonDecoder.fail#0 nish.JsonDecoder.fail#0
+  pointer this: size=72 writesThrough=true captured=false passedTo=nish.JsonDecoder.fail#0 nish.JsonDecoder.fail#0
   stackSites=0 stackLocals=0
   callee +0:7 JsonDecoder.fail -> @nish.JsonDecoder.fail
   local +3:11 k: i32 (const)
   callee +3:20 JsonTokenizer.skipValue -> @nish.JsonTokenizer.skipValue
   callee +5:7 JsonDecoder.fail -> @nish.JsonDecoder.fail
-function JsonDecoder.unionTag(this: JsonDecoder, key: string): boolean -> @nish.JsonDecoder.unionTag [exported method]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: +0:9
+function JsonDecoder.unionTag(this: JsonDecoder, key: string): i32 -> @nish.JsonDecoder.unionTag [exported method]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.JsonDecoder.beginObject
   escaping: key
   calls: nish.JsonDecoder.beginObject nish.JsonDecoder.fail nish.JsonDecoder.nextField nish.JsonTokenizer.keyEquals nish.JsonTokenizer.next nish.JsonTokenizer.skipValue
-  pointer this: size=40 writesThrough=true captured=false passedTo=nish.JsonDecoder.beginObject#0 nish.JsonDecoder.nextField#0 nish.JsonDecoder.fail#0 nish.JsonDecoder.fail#0 nish.JsonDecoder.fail#0 nish.JsonDecoder.fail#0
+  pointer this: size=72 writesThrough=true captured=false passedTo=nish.JsonDecoder.beginObject#0 nish.JsonDecoder.nextField#0 nish.JsonDecoder.fail#0 nish.JsonDecoder.fail#0 nish.JsonDecoder.fail#0 nish.JsonDecoder.fail#0
   stackSites=0 stackLocals=0
-  callee -17:10 JsonDecoder.beginObject -> @nish.JsonDecoder.beginObject
-  local -14:11 tok: JsonTokenizer (const)
-  local -13:11 start: i32 (const)
-  local -12:9 first: boolean (let)
-  callee -11:12 JsonDecoder.nextField -> @nish.JsonDecoder.nextField
-  callee -10:11 JsonTokenizer.keyEquals -> @nish.JsonTokenizer.keyEquals
-  local -9:15 k: i32 (const)
-  callee -9:24 JsonTokenizer.next -> @nish.JsonTokenizer.next
-  callee -7:11 JsonDecoder.fail -> @nish.JsonDecoder.fail
-  callee -3:11 JsonDecoder.fail -> @nish.JsonDecoder.fail
-  local +4:13 k: i32 (const)
-  callee +4:22 JsonTokenizer.skipValue -> @nish.JsonTokenizer.skipValue
-  callee +6:9 JsonDecoder.fail -> @nish.JsonDecoder.fail
-  callee +10:5 JsonDecoder.fail -> @nish.JsonDecoder.fail
+  callee +0:10 JsonDecoder.beginObject -> @nish.JsonDecoder.beginObject
+  local +3:11 tok: JsonTokenizer (const)
+  local +4:11 start: i32 (const)
+  local +5:9 first: boolean (let)
+  callee +6:12 JsonDecoder.nextField -> @nish.JsonDecoder.nextField
+  callee +7:11 JsonTokenizer.keyEquals -> @nish.JsonTokenizer.keyEquals
+  local +8:15 k: i32 (const)
+  callee +8:24 JsonTokenizer.next -> @nish.JsonTokenizer.next
+  callee +10:11 JsonDecoder.fail -> @nish.JsonDecoder.fail
+  callee +14:11 JsonDecoder.fail -> @nish.JsonDecoder.fail
+  local +20:13 k: i32 (const)
+  callee +20:22 JsonTokenizer.skipValue -> @nish.JsonTokenizer.skipValue
+  callee +22:9 JsonDecoder.fail -> @nish.JsonDecoder.fail
+  callee +26:5 JsonDecoder.fail -> @nish.JsonDecoder.fail
 function JsonDecoder.unknownTag(this: JsonDecoder): void -> @nish.JsonDecoder.unknownTag [exported method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: +0:5
+  sharedWrite: via nish.JsonDecoder.fail
   calls: nish.JsonDecoder.fail
-  pointer this: size=40 writesThrough=true captured=false passedTo=nish.JsonDecoder.fail#0
+  pointer this: size=72 writesThrough=true captured=false passedTo=nish.JsonDecoder.fail#0
   stackSites=0 stackLocals=0
-  callee +1:5 JsonDecoder.fail -> @nish.JsonDecoder.fail
-function JsonDecoder.enterUnion(this: JsonDecoder): boolean -> @nish.JsonDecoder.enterUnion [exported method]
+  callee +0:5 JsonDecoder.fail -> @nish.JsonDecoder.fail
+function JsonDecoder.enterUnion(this: JsonDecoder, start: i32): boolean -> @nish.JsonDecoder.enterUnion [exported method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: +0:5
+  sharedWrite: via nish.JsonTokenizer.rewindObject
+  escaping: start
   calls: nish.JsonTokenizer.rewindObject
-  pointer this: size=40 writesThrough=true captured=false
+  pointer this: size=72 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-  local -4:11 start: i32 (const)
-  local +4:11 total: i64 (const)
-  callee +6:5 JsonTokenizer.rewindObject -> @nish.JsonTokenizer.rewindObject
+  callee +0:5 JsonTokenizer.rewindObject -> @nish.JsonTokenizer.rewindObject
+function JsonDecoder.unionReread(this: JsonDecoder): i32 -> @nish.JsonDecoder.unionReread [exported method]
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  pointer this: size=72 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
 function JsonDecoder.tagValue(this: JsonDecoder, name: string): void -> @nish.JsonDecoder.tagValue [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.JsonDecoder.take
   escaping: name
   calls: nish.JsonDecoder.fail nish.JsonDecoder.take nish.JsonTokenizer.keyEquals
-  pointer this: size=40 writesThrough=true captured=false passedTo=nish.JsonDecoder.take#0 nish.JsonDecoder.fail#0 nish.JsonDecoder.fail#0
+  pointer this: size=72 writesThrough=true captured=false passedTo=nish.JsonDecoder.take#0 nish.JsonDecoder.fail#0 nish.JsonDecoder.fail#0
   stackSites=0 stackLocals=0
   local +0:11 k: i32 (const)
   callee +0:20 JsonDecoder.take -> @nish.JsonDecoder.take
@@ -3838,10 +4247,10 @@ function JsonDecoder.tagValue(this: JsonDecoder, name: string): void -> @nish.Js
   callee +3:9 JsonDecoder.fail -> @nish.JsonDecoder.fail
   callee +8:7 JsonDecoder.fail -> @nish.JsonDecoder.fail
 function JsonDecoder.restRaw(this: JsonDecoder): JsonRaw -> @nish.JsonDecoder.restRaw [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=16
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=16
   sharedWrite: via nish.JsonDecoder.raw
   calls: nish.JsonDecoder.raw nish.JsonRaw.constructor nish_alloc_struct
-  pointer this: size=40 writesThrough=true captured=false passedTo=nish.JsonDecoder.raw#0
+  pointer this: size=72 writesThrough=true captured=false passedTo=nish.JsonDecoder.raw#0
   stackSites=0 stackLocals=0
   local +0:11 r: JsonRaw (const)
   callee +0:15 new JsonRaw -> @nish.JsonRaw.constructor
@@ -3850,126 +4259,140 @@ function JsonDecoder.duplicateField(this: JsonDecoder): void -> @nish.JsonDecode
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.JsonDecoder.fail
   calls: nish.JsonDecoder.fail
-  pointer this: size=40 writesThrough=true captured=false passedTo=nish.JsonDecoder.fail#0
+  pointer this: size=72 writesThrough=true captured=false passedTo=nish.JsonDecoder.fail#0
   stackSites=0 stackLocals=0
   callee +0:5 JsonDecoder.fail -> @nish.JsonDecoder.fail
 function JsonDecoder.missingField(this: JsonDecoder): void -> @nish.JsonDecoder.missingField [exported method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.JsonDecoder.fail
   calls: nish.JsonDecoder.fail
-  pointer this: size=40 writesThrough=true captured=false passedTo=nish.JsonDecoder.fail#0
+  pointer this: size=72 writesThrough=true captured=false passedTo=nish.JsonDecoder.fail#0
   stackSites=0 stackLocals=0
   callee +0:5 JsonDecoder.fail -> @nish.JsonDecoder.fail
 function JsonDecoder.finish(this: JsonDecoder): i32 -> @nish.JsonDecoder.finish [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.JsonTokenizer.next
   calls: nish.JsonDecoder.fail nish.JsonDecoder.wrongType nish.JsonTokenizer.next
-  pointer this: size=40 writesThrough=true captured=false passedTo=nish.JsonDecoder.fail#0 nish.JsonDecoder.wrongType#0
+  pointer this: size=72 writesThrough=true captured=false passedTo=nish.JsonDecoder.fail#0 nish.JsonDecoder.wrongType#0
   stackSites=0 stackLocals=0
   local +0:13 k: i32 (const)
   callee +0:22 JsonTokenizer.next -> @nish.JsonTokenizer.next
   callee +2:9 JsonDecoder.fail -> @nish.JsonDecoder.fail
   callee +4:9 JsonDecoder.wrongType -> @nish.JsonDecoder.wrongType
 function JsonDecoder.takeNull(this: JsonDecoder): boolean -> @nish.JsonDecoder.takeNull [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   calls: nish.JsonDecoder.take
-  pointer this: size=40 writesThrough=true captured=false passedTo=nish.JsonDecoder.take#0
+  pointer this: size=72 writesThrough=true captured=false passedTo=nish.JsonDecoder.take#0
   stackSites=0 stackLocals=0
   local -5:11 k: i32 (const)
   callee -5:20 JsonDecoder.take -> @nish.JsonDecoder.take
 function JsonDecoder.beginArray(this: JsonDecoder): boolean -> @nish.JsonDecoder.beginArray [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.JsonDecoder.take
   calls: nish.JsonDecoder.take nish.JsonDecoder.wrongType
-  pointer this: size=40 writesThrough=true captured=false passedTo=nish.JsonDecoder.take#0 nish.JsonDecoder.wrongType#0
+  pointer this: size=72 writesThrough=true captured=false passedTo=nish.JsonDecoder.take#0 nish.JsonDecoder.wrongType#0
   stackSites=0 stackLocals=0
   local +0:11 k: i32 (const)
   callee +0:20 JsonDecoder.take -> @nish.JsonDecoder.take
   callee +5:7 JsonDecoder.wrongType -> @nish.JsonDecoder.wrongType
 function JsonDecoder.nextElement(this: JsonDecoder): boolean -> @nish.JsonDecoder.nextElement [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: nish.JsonDecoder.fail nish.JsonTokenizer.next
-  pointer this: size=40 writesThrough=true captured=false passedTo=nish.JsonDecoder.fail#0
+  pointer this: size=72 writesThrough=true captured=false passedTo=nish.JsonDecoder.fail#0
   stackSites=0 stackLocals=0
   local -8:11 k: i32 (const)
   callee -8:20 JsonTokenizer.next -> @nish.JsonTokenizer.next
   callee -3:7 JsonDecoder.fail -> @nish.JsonDecoder.fail
 function JsonDecoder.integer(this: JsonDecoder, lo: i64, hi: i64, bounded: boolean): i64 -> @nish.JsonDecoder.integer [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.JsonDecoder.take
-  calls: nish.JsonDecoder.fail nish.JsonDecoder.take nish.JsonDecoder.wrongType nish.JsonTokenizer.isInteger nish.JsonTokenizer.numberI64
-  pointer this: size=40 writesThrough=true captured=false passedTo=nish.JsonDecoder.take#0 nish.JsonDecoder.wrongType#0 nish.JsonDecoder.fail#0 nish.JsonDecoder.fail#0
+  escaping: bounded hi lo
+  calls: nish.JsonDecoder.fail nish.JsonDecoder.integerMiss nish.JsonDecoder.take nish.JsonTokenizer.isInteger nish.JsonTokenizer.numberI64
+  pointer this: size=72 writesThrough=true captured=false passedTo=nish.JsonDecoder.take#0 nish.JsonDecoder.integerMiss#0 nish.JsonDecoder.fail#0
   stackSites=0 stackLocals=0
   local +0:11 k: i32 (const)
   callee +0:20 JsonDecoder.take -> @nish.JsonDecoder.take
-  callee +3:9 JsonDecoder.wrongType -> @nish.JsonDecoder.wrongType
-  callee +7:10 JsonTokenizer.isInteger -> @nish.JsonTokenizer.isInteger
-  callee +8:7 JsonDecoder.fail -> @nish.JsonDecoder.fail
-  local +11:11 v: i64 (const)
-  callee +11:20 JsonTokenizer.numberI64 -> @nish.JsonTokenizer.numberI64
-  callee +13:7 JsonDecoder.fail -> @nish.JsonDecoder.fail
+  callee +1:35 JsonTokenizer.isInteger -> @nish.JsonTokenizer.isInteger
+  callee +2:14 JsonDecoder.integerMiss -> @nish.JsonDecoder.integerMiss
+  local +4:11 v: i64 (const)
+  callee +4:20 JsonTokenizer.numberI64 -> @nish.JsonTokenizer.numberI64
+  callee +6:7 JsonDecoder.fail -> @nish.JsonDecoder.fail
 function JsonDecoder.i32(this: JsonDecoder): i32 -> @nish.JsonDecoder.i32 [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.JsonDecoder.integer
   calls: nish.JsonDecoder.integer
-  pointer this: size=40 writesThrough=true captured=false passedTo=nish.JsonDecoder.integer#0
+  pointer this: size=72 writesThrough=true captured=false passedTo=nish.JsonDecoder.integer#0
   stackSites=0 stackLocals=0
   local +0:11 lo: i64 (const)
   local +1:11 hi: i64 (const)
   callee +2:18 JsonDecoder.integer -> @nish.JsonDecoder.integer
 function JsonDecoder.u32(this: JsonDecoder): u32 -> @nish.JsonDecoder.u32 [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.JsonDecoder.integer
   calls: llvm.fptoui.sat.i32.f64 nish.JsonDecoder.integer
-  pointer this: size=40 writesThrough=true captured=false passedTo=nish.JsonDecoder.integer#0
+  pointer this: size=72 writesThrough=true captured=false passedTo=nish.JsonDecoder.integer#0
   stackSites=0 stackLocals=0
   local +0:11 lo: i64 (const)
   local +1:11 hi: i64 (const)
   callee +4:24 JsonDecoder.integer -> @nish.JsonDecoder.integer
 function JsonDecoder.i64(this: JsonDecoder): i64 -> @nish.JsonDecoder.i64 [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.JsonDecoder.integer
   calls: nish.JsonDecoder.integer
-  pointer this: size=40 writesThrough=true captured=false passedTo=nish.JsonDecoder.integer#0
+  pointer this: size=72 writesThrough=true captured=false passedTo=nish.JsonDecoder.integer#0
   stackSites=0 stackLocals=0
   callee +0:12 JsonDecoder.integer -> @nish.JsonDecoder.integer
 function JsonDecoder.u64(this: JsonDecoder): u64 -> @nish.JsonDecoder.u64 [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.JsonDecoder.take
-  calls: nish.JsonDecoder.fail nish.JsonDecoder.take nish.JsonDecoder.wrongType nish.JsonTokenizer.isU64 nish.JsonTokenizer.numberU64
-  pointer this: size=40 writesThrough=true captured=false passedTo=nish.JsonDecoder.take#0 nish.JsonDecoder.wrongType#0 nish.JsonDecoder.fail#0
+  calls: nish.JsonDecoder.coerceU64 nish.JsonDecoder.fail nish.JsonDecoder.take nish.JsonDecoder.wrongType nish.JsonTokenizer.isU64 nish.JsonTokenizer.numberU64
+  pointer this: size=72 writesThrough=true captured=false passedTo=nish.JsonDecoder.take#0 nish.JsonDecoder.coerceU64#0 nish.JsonDecoder.wrongType#0 nish.JsonDecoder.coerceU64#0 nish.JsonDecoder.fail#0
   stackSites=0 stackLocals=0
   local +0:11 k: i32 (const)
   callee +0:20 JsonDecoder.take -> @nish.JsonDecoder.take
-  callee +3:9 JsonDecoder.wrongType -> @nish.JsonDecoder.wrongType
-  callee +7:10 JsonTokenizer.isU64 -> @nish.JsonTokenizer.isU64
-  callee +8:7 JsonDecoder.fail -> @nish.JsonDecoder.fail
-  callee +11:12 JsonTokenizer.numberU64 -> @nish.JsonTokenizer.numberU64
-function JsonDecoder.number(this: JsonDecoder, n: JsonNumber): void -> @nish.JsonDecoder.number [exported method]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: +0:9
-  calls: nish.JsonDecoder.take nish.JsonDecoder.wrongType nish_array_grow
-  pointer this: size=40 writesThrough=true captured=false passedTo=nish.JsonDecoder.take#0 nish.JsonDecoder.wrongType#0
+  callee +3:16 JsonDecoder.coerceU64 -> @nish.JsonDecoder.coerceU64
+  callee +6:9 JsonDecoder.wrongType -> @nish.JsonDecoder.wrongType
+  callee +10:10 JsonTokenizer.isU64 -> @nish.JsonTokenizer.isU64
+  callee +12:16 JsonDecoder.coerceU64 -> @nish.JsonDecoder.coerceU64
+  callee +14:7 JsonDecoder.fail -> @nish.JsonDecoder.fail
+  callee +17:12 JsonTokenizer.numberU64 -> @nish.JsonTokenizer.numberU64
+function JsonDecoder.resetNumber(this: JsonDecoder, n: JsonNumber): void -> @nish.JsonDecoder.resetNumber [exported method]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:7
+  calls: nish_array_grow
+  pointer this: size=72 writesThrough=false captured=false
   pointer n: size=16 writesThrough=true captured=false
   stackSites=0 stackLocals=0
-  local -17:11 k: i32 (const)
-  callee -17:20 JsonDecoder.take -> @nish.JsonDecoder.take
-  callee -14:9 JsonDecoder.wrongType -> @nish.JsonDecoder.wrongType
-  local -10:11 tok: JsonTokenizer (const)
-  local -9:11 src: u8[] (const)
-  local -8:11 bytes: u8[] (const)
-  local -7:11 start: i32 (const)
-  local -6:11 end: i32 (const)
+  local -2:11 b: u8[] (const)
+function JsonDecoder.number(this: JsonDecoder, n: JsonNumber): void -> @nish.JsonDecoder.number [exported method]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:9
+  calls: nish.JsonDecoder.repair nish.JsonDecoder.stringEnd nish.JsonDecoder.stringFrom nish.JsonDecoder.stringShape nish.JsonDecoder.take nish.JsonDecoder.wrongType nish_array_grow
+  pointer this: size=72 writesThrough=true captured=false passedTo=nish.JsonDecoder.take#0 nish.JsonDecoder.stringShape#0 nish.JsonDecoder.wrongType#0 nish.JsonDecoder.repair#0 nish.JsonDecoder.stringFrom#0 nish.JsonDecoder.stringEnd#0
+  pointer n: size=16 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local -22:11 k: i32 (const)
+  callee -22:20 JsonDecoder.take -> @nish.JsonDecoder.take
+  local -21:11 tok: JsonTokenizer (const)
+  local -20:9 start: i32 (let)
+  local -19:9 end: i32 (let)
+  callee -17:52 JsonDecoder.stringShape -> @nish.JsonDecoder.stringShape
+  callee -15:11 JsonDecoder.wrongType -> @nish.JsonDecoder.wrongType
+  callee -11:7 JsonDecoder.repair -> @nish.JsonDecoder.repair
+  callee -10:15 JsonDecoder.stringFrom -> @nish.JsonDecoder.stringFrom
+  callee -9:13 JsonDecoder.stringEnd -> @nish.JsonDecoder.stringEnd
+  local -7:11 src: u8[] (const)
+  local -6:11 bytes: u8[] (const)
   local -5:9 copied: i32 (let)
   local -4:14 i: i32 (let)
   local -2:13 b: u8 (const)
 function JsonDecoder.raw(this: JsonDecoder, r: JsonRaw): void -> @nish.JsonDecoder.raw [exported method]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:9
   calls: nish.JsonDecoder.fail nish.JsonDecoder.take nish.JsonTokenizer.skipValue nish_array_grow
-  pointer this: size=40 writesThrough=true captured=false passedTo=nish.JsonDecoder.take#0 nish.JsonDecoder.fail#0
+  pointer this: size=72 writesThrough=true captured=false passedTo=nish.JsonDecoder.take#0 nish.JsonDecoder.fail#0
   pointer r: size=16 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local -19:11 k: i32 (const)
@@ -3986,10 +4409,10 @@ function JsonDecoder.raw(this: JsonDecoder, r: JsonRaw): void -> @nish.JsonDecod
   local -4:14 i: i32 (let)
   local -2:13 b: u8 (const)
 function JsonDecoder.unionKind(this: JsonDecoder, kinds: i32): i32 -> @nish.JsonDecoder.unionKind [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: nish.JsonDecoder.take nish.JsonDecoder.wrongType
-  pointer this: size=40 writesThrough=true captured=false passedTo=nish.JsonDecoder.take#0 nish.JsonDecoder.wrongType#0
+  pointer this: size=72 writesThrough=true captured=false passedTo=nish.JsonDecoder.take#0 nish.JsonDecoder.wrongType#0
   stackSites=0 stackLocals=0
   local -20:11 k: i32 (const)
   callee -20:20 JsonDecoder.take -> @nish.JsonDecoder.take
@@ -3998,40 +4421,47 @@ function JsonDecoder.unionKind(this: JsonDecoder, kinds: i32): i32 -> @nish.Json
 function JsonDecoder.f64(this: JsonDecoder): f64 -> @nish.JsonDecoder.f64 [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.JsonDecoder.take
-  calls: nish.JsonDecoder.take nish.JsonDecoder.wrongType nish.JsonTokenizer.numberF64
-  pointer this: size=40 writesThrough=true captured=false passedTo=nish.JsonDecoder.take#0 nish.JsonDecoder.wrongType#0
+  calls: nish.JsonDecoder.repair nish.JsonDecoder.stringF64 nish.JsonDecoder.stringShape nish.JsonDecoder.take nish.JsonDecoder.wrongType nish.JsonTokenizer.numberF64
+  pointer this: size=72 writesThrough=true captured=false passedTo=nish.JsonDecoder.take#0 nish.JsonDecoder.stringShape#0 nish.JsonDecoder.repair#0 nish.JsonDecoder.stringF64#0 nish.JsonDecoder.wrongType#0
   stackSites=0 stackLocals=0
   local +0:11 k: i32 (const)
   callee +0:20 JsonDecoder.take -> @nish.JsonDecoder.take
   callee +2:14 JsonTokenizer.numberF64 -> @nish.JsonTokenizer.numberF64
-  callee +5:7 JsonDecoder.wrongType -> @nish.JsonDecoder.wrongType
+  callee +5:11 JsonDecoder.stringShape -> @nish.JsonDecoder.stringShape
+  callee +6:9 JsonDecoder.repair -> @nish.JsonDecoder.repair
+  callee +7:16 JsonDecoder.stringF64 -> @nish.JsonDecoder.stringF64
+  callee +11:7 JsonDecoder.wrongType -> @nish.JsonDecoder.wrongType
 function JsonDecoder.boolean(this: JsonDecoder): boolean -> @nish.JsonDecoder.boolean [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.JsonDecoder.take
-  calls: nish.JsonDecoder.take nish.JsonDecoder.wrongType
-  pointer this: size=40 writesThrough=true captured=false passedTo=nish.JsonDecoder.take#0 nish.JsonDecoder.wrongType#0
+  calls: nish.JsonDecoder.coerceBoolean nish.JsonDecoder.take nish.JsonDecoder.wrongType
+  pointer this: size=72 writesThrough=true captured=false passedTo=nish.JsonDecoder.take#0 nish.JsonDecoder.coerceBoolean#0 nish.JsonDecoder.wrongType#0
   stackSites=0 stackLocals=0
   local +0:11 k: i32 (const)
   callee +0:20 JsonDecoder.take -> @nish.JsonDecoder.take
-  callee +5:7 JsonDecoder.wrongType -> @nish.JsonDecoder.wrongType
+  local +6:15 b: i32 (const)
+  callee +6:24 JsonDecoder.coerceBoolean -> @nish.JsonDecoder.coerceBoolean
+  callee +11:7 JsonDecoder.wrongType -> @nish.JsonDecoder.wrongType
 function JsonDecoder.string(this: JsonDecoder, cur: string): string -> @nish.JsonDecoder.string [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.JsonDecoder.take
   escaping: cur
-  calls: nish.JsonDecoder.take nish.JsonDecoder.text nish.JsonDecoder.wrongType nish.JsonTokenizer.keyEquals
-  pointer this: size=40 writesThrough=true captured=false passedTo=nish.JsonDecoder.take#0 nish.JsonDecoder.wrongType#0 nish.JsonDecoder.text#0
+  calls: nish.JsonDecoder.repair nish.JsonDecoder.take nish.JsonDecoder.text nish.JsonDecoder.tokenText nish.JsonDecoder.wrongType nish.JsonTokenizer.keyEquals
+  pointer this: size=72 writesThrough=true captured=false passedTo=nish.JsonDecoder.take#0 nish.JsonDecoder.repair#0 nish.JsonDecoder.tokenText#0 nish.JsonDecoder.wrongType#0 nish.JsonDecoder.text#0
   stackSites=0 stackLocals=0
   local +0:11 k: i32 (const)
   callee +0:20 JsonDecoder.take -> @nish.JsonDecoder.take
-  callee +3:9 JsonDecoder.wrongType -> @nish.JsonDecoder.wrongType
-  callee +7:9 JsonTokenizer.keyEquals -> @nish.JsonTokenizer.keyEquals
-  callee +10:12 JsonDecoder.text -> @nish.JsonDecoder.text
+  callee +3:9 JsonDecoder.repair -> @nish.JsonDecoder.repair
+  callee +4:16 JsonDecoder.tokenText -> @nish.JsonDecoder.tokenText
+  callee +7:9 JsonDecoder.wrongType -> @nish.JsonDecoder.wrongType
+  callee +11:9 JsonTokenizer.keyEquals -> @nish.JsonTokenizer.keyEquals
+  callee +14:12 JsonDecoder.text -> @nish.JsonDecoder.text
 function JsonDecoder.i32Array(this: JsonDecoder, xs: i32[]): i32[] -> @nish.JsonDecoder.i32Array [exported method]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:9
   escaping: xs
   calls: nish.JsonDecoder.beginArray nish.JsonDecoder.i32 nish.JsonDecoder.nextElement nish_array_grow
-  pointer this: size=40 writesThrough=true captured=false passedTo=nish.JsonDecoder.beginArray#0 nish.JsonDecoder.nextElement#0 nish.JsonDecoder.i32#0
+  pointer this: size=72 writesThrough=true captured=false passedTo=nish.JsonDecoder.beginArray#0 nish.JsonDecoder.nextElement#0 nish.JsonDecoder.i32#0
   pointer xs: size=0 writesThrough=true captured=true
   stackSites=0 stackLocals=0
   callee -9:10 JsonDecoder.beginArray -> @nish.JsonDecoder.beginArray
@@ -4041,11 +4471,11 @@ function JsonDecoder.i32Array(this: JsonDecoder, xs: i32[]): i32[] -> @nish.Json
   local -3:13 v: i32 (const)
   callee -3:22 JsonDecoder.i32 -> @nish.JsonDecoder.i32
 function JsonDecoder.u32Array(this: JsonDecoder, xs: u32[]): u32[] -> @nish.JsonDecoder.u32Array [exported method]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:9
   escaping: xs
   calls: nish.JsonDecoder.beginArray nish.JsonDecoder.nextElement nish.JsonDecoder.u32 nish_array_grow
-  pointer this: size=40 writesThrough=true captured=false passedTo=nish.JsonDecoder.beginArray#0 nish.JsonDecoder.nextElement#0 nish.JsonDecoder.u32#0
+  pointer this: size=72 writesThrough=true captured=false passedTo=nish.JsonDecoder.beginArray#0 nish.JsonDecoder.nextElement#0 nish.JsonDecoder.u32#0
   pointer xs: size=0 writesThrough=true captured=true
   stackSites=0 stackLocals=0
   callee -9:10 JsonDecoder.beginArray -> @nish.JsonDecoder.beginArray
@@ -4055,11 +4485,11 @@ function JsonDecoder.u32Array(this: JsonDecoder, xs: u32[]): u32[] -> @nish.Json
   local -3:13 v: u32 (const)
   callee -3:22 JsonDecoder.u32 -> @nish.JsonDecoder.u32
 function JsonDecoder.i64Array(this: JsonDecoder, xs: i64[]): i64[] -> @nish.JsonDecoder.i64Array [exported method]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:9
   escaping: xs
   calls: nish.JsonDecoder.beginArray nish.JsonDecoder.i64 nish.JsonDecoder.nextElement nish_array_grow
-  pointer this: size=40 writesThrough=true captured=false passedTo=nish.JsonDecoder.beginArray#0 nish.JsonDecoder.nextElement#0 nish.JsonDecoder.i64#0
+  pointer this: size=72 writesThrough=true captured=false passedTo=nish.JsonDecoder.beginArray#0 nish.JsonDecoder.nextElement#0 nish.JsonDecoder.i64#0
   pointer xs: size=0 writesThrough=true captured=true
   stackSites=0 stackLocals=0
   callee -9:10 JsonDecoder.beginArray -> @nish.JsonDecoder.beginArray
@@ -4069,11 +4499,11 @@ function JsonDecoder.i64Array(this: JsonDecoder, xs: i64[]): i64[] -> @nish.Json
   local -3:13 v: i64 (const)
   callee -3:22 JsonDecoder.i64 -> @nish.JsonDecoder.i64
 function JsonDecoder.u64Array(this: JsonDecoder, xs: u64[]): u64[] -> @nish.JsonDecoder.u64Array [exported method]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:9
   escaping: xs
   calls: nish.JsonDecoder.beginArray nish.JsonDecoder.nextElement nish.JsonDecoder.u64 nish_array_grow
-  pointer this: size=40 writesThrough=true captured=false passedTo=nish.JsonDecoder.beginArray#0 nish.JsonDecoder.nextElement#0 nish.JsonDecoder.u64#0
+  pointer this: size=72 writesThrough=true captured=false passedTo=nish.JsonDecoder.beginArray#0 nish.JsonDecoder.nextElement#0 nish.JsonDecoder.u64#0
   pointer xs: size=0 writesThrough=true captured=true
   stackSites=0 stackLocals=0
   callee -9:10 JsonDecoder.beginArray -> @nish.JsonDecoder.beginArray
@@ -4087,7 +4517,7 @@ function JsonDecoder.f64Array(this: JsonDecoder, xs: f64[]): f64[] -> @nish.Json
   sharedWrite: +0:9
   escaping: xs
   calls: nish.JsonDecoder.beginArray nish.JsonDecoder.f64 nish.JsonDecoder.nextElement nish_array_grow
-  pointer this: size=40 writesThrough=true captured=false passedTo=nish.JsonDecoder.beginArray#0 nish.JsonDecoder.nextElement#0 nish.JsonDecoder.f64#0
+  pointer this: size=72 writesThrough=true captured=false passedTo=nish.JsonDecoder.beginArray#0 nish.JsonDecoder.nextElement#0 nish.JsonDecoder.f64#0
   pointer xs: size=0 writesThrough=true captured=true
   stackSites=0 stackLocals=0
   callee -9:10 JsonDecoder.beginArray -> @nish.JsonDecoder.beginArray
@@ -4097,11 +4527,11 @@ function JsonDecoder.f64Array(this: JsonDecoder, xs: f64[]): f64[] -> @nish.Json
   local -3:13 v: f64 (const)
   callee -3:22 JsonDecoder.f64 -> @nish.JsonDecoder.f64
 function JsonDecoder.booleanArray(this: JsonDecoder, xs: boolean[]): boolean[] -> @nish.JsonDecoder.booleanArray [exported method]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:9
   escaping: xs
   calls: nish.JsonDecoder.beginArray nish.JsonDecoder.boolean nish.JsonDecoder.nextElement nish_array_grow
-  pointer this: size=40 writesThrough=true captured=false passedTo=nish.JsonDecoder.beginArray#0 nish.JsonDecoder.nextElement#0 nish.JsonDecoder.boolean#0
+  pointer this: size=72 writesThrough=true captured=false passedTo=nish.JsonDecoder.beginArray#0 nish.JsonDecoder.nextElement#0 nish.JsonDecoder.boolean#0
   pointer xs: size=0 writesThrough=true captured=true
   stackSites=0 stackLocals=0
   callee -9:10 JsonDecoder.beginArray -> @nish.JsonDecoder.beginArray
@@ -4115,7 +4545,7 @@ function JsonDecoder.stringArray(this: JsonDecoder, xs: string[]): string[] -> @
   sharedWrite: +0:9
   escaping: xs
   calls: nish.JsonDecoder.beginArray nish.JsonDecoder.nextElement nish.JsonDecoder.string nish_array_grow
-  pointer this: size=40 writesThrough=true captured=false passedTo=nish.JsonDecoder.beginArray#0 nish.JsonDecoder.nextElement#0 nish.JsonDecoder.string#0
+  pointer this: size=72 writesThrough=true captured=false passedTo=nish.JsonDecoder.beginArray#0 nish.JsonDecoder.nextElement#0 nish.JsonDecoder.string#0
   pointer xs: size=0 writesThrough=true captured=true
   stackSites=0 stackLocals=0
   callee -14:10 JsonDecoder.beginArray -> @nish.JsonDecoder.beginArray
@@ -4126,10 +4556,10 @@ function JsonDecoder.stringArray(this: JsonDecoder, xs: string[]): string[] -> @
   local -3:13 v: string (const)
   callee -3:25 JsonDecoder.string -> @nish.JsonDecoder.string
 function JsonDecoder.i32ArrayOrNull(this: JsonDecoder, xs: i32[] | null): i32[] | null -> @nish.JsonDecoder.i32ArrayOrNull [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.JsonDecoder.takeNull
   calls: nish.JsonDecoder.i32Array nish.JsonDecoder.takeNull
-  pointer this: size=40 writesThrough=true captured=false passedTo=nish.JsonDecoder.takeNull#0 nish.JsonDecoder.i32Array#0 nish.JsonDecoder.i32Array#0
+  pointer this: size=72 writesThrough=true captured=false passedTo=nish.JsonDecoder.takeNull#0 nish.JsonDecoder.i32Array#0 nish.JsonDecoder.i32Array#0
   pointer xs: size=0 writesThrough=true captured=true passedTo=nish.JsonDecoder.i32Array#1
   stackSites=0 stackLocals=0
   callee +0:9 JsonDecoder.takeNull -> @nish.JsonDecoder.takeNull
@@ -4137,10 +4567,10 @@ function JsonDecoder.i32ArrayOrNull(this: JsonDecoder, xs: i32[] | null): i32[] 
   local +6:11 fresh: i32[] (const)
   callee +7:12 JsonDecoder.i32Array -> @nish.JsonDecoder.i32Array
 function JsonDecoder.u32ArrayOrNull(this: JsonDecoder, xs: u32[] | null): u32[] | null -> @nish.JsonDecoder.u32ArrayOrNull [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.JsonDecoder.takeNull
   calls: nish.JsonDecoder.takeNull nish.JsonDecoder.u32Array
-  pointer this: size=40 writesThrough=true captured=false passedTo=nish.JsonDecoder.takeNull#0 nish.JsonDecoder.u32Array#0 nish.JsonDecoder.u32Array#0
+  pointer this: size=72 writesThrough=true captured=false passedTo=nish.JsonDecoder.takeNull#0 nish.JsonDecoder.u32Array#0 nish.JsonDecoder.u32Array#0
   pointer xs: size=0 writesThrough=true captured=true passedTo=nish.JsonDecoder.u32Array#1
   stackSites=0 stackLocals=0
   callee +0:9 JsonDecoder.takeNull -> @nish.JsonDecoder.takeNull
@@ -4148,10 +4578,10 @@ function JsonDecoder.u32ArrayOrNull(this: JsonDecoder, xs: u32[] | null): u32[] 
   local +6:11 fresh: u32[] (const)
   callee +7:12 JsonDecoder.u32Array -> @nish.JsonDecoder.u32Array
 function JsonDecoder.i64ArrayOrNull(this: JsonDecoder, xs: i64[] | null): i64[] | null -> @nish.JsonDecoder.i64ArrayOrNull [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.JsonDecoder.takeNull
   calls: nish.JsonDecoder.i64Array nish.JsonDecoder.takeNull
-  pointer this: size=40 writesThrough=true captured=false passedTo=nish.JsonDecoder.takeNull#0 nish.JsonDecoder.i64Array#0 nish.JsonDecoder.i64Array#0
+  pointer this: size=72 writesThrough=true captured=false passedTo=nish.JsonDecoder.takeNull#0 nish.JsonDecoder.i64Array#0 nish.JsonDecoder.i64Array#0
   pointer xs: size=0 writesThrough=true captured=true passedTo=nish.JsonDecoder.i64Array#1
   stackSites=0 stackLocals=0
   callee +0:9 JsonDecoder.takeNull -> @nish.JsonDecoder.takeNull
@@ -4159,10 +4589,10 @@ function JsonDecoder.i64ArrayOrNull(this: JsonDecoder, xs: i64[] | null): i64[] 
   local +6:11 fresh: i64[] (const)
   callee +7:12 JsonDecoder.i64Array -> @nish.JsonDecoder.i64Array
 function JsonDecoder.u64ArrayOrNull(this: JsonDecoder, xs: u64[] | null): u64[] | null -> @nish.JsonDecoder.u64ArrayOrNull [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.JsonDecoder.takeNull
   calls: nish.JsonDecoder.takeNull nish.JsonDecoder.u64Array
-  pointer this: size=40 writesThrough=true captured=false passedTo=nish.JsonDecoder.takeNull#0 nish.JsonDecoder.u64Array#0 nish.JsonDecoder.u64Array#0
+  pointer this: size=72 writesThrough=true captured=false passedTo=nish.JsonDecoder.takeNull#0 nish.JsonDecoder.u64Array#0 nish.JsonDecoder.u64Array#0
   pointer xs: size=0 writesThrough=true captured=true passedTo=nish.JsonDecoder.u64Array#1
   stackSites=0 stackLocals=0
   callee +0:9 JsonDecoder.takeNull -> @nish.JsonDecoder.takeNull
@@ -4173,7 +4603,7 @@ function JsonDecoder.f64ArrayOrNull(this: JsonDecoder, xs: f64[] | null): f64[] 
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.JsonDecoder.takeNull
   calls: nish.JsonDecoder.f64Array nish.JsonDecoder.takeNull
-  pointer this: size=40 writesThrough=true captured=false passedTo=nish.JsonDecoder.takeNull#0 nish.JsonDecoder.f64Array#0 nish.JsonDecoder.f64Array#0
+  pointer this: size=72 writesThrough=true captured=false passedTo=nish.JsonDecoder.takeNull#0 nish.JsonDecoder.f64Array#0 nish.JsonDecoder.f64Array#0
   pointer xs: size=0 writesThrough=true captured=true passedTo=nish.JsonDecoder.f64Array#1
   stackSites=0 stackLocals=0
   callee +0:9 JsonDecoder.takeNull -> @nish.JsonDecoder.takeNull
@@ -4181,10 +4611,10 @@ function JsonDecoder.f64ArrayOrNull(this: JsonDecoder, xs: f64[] | null): f64[] 
   local +6:11 fresh: f64[] (const)
   callee +7:12 JsonDecoder.f64Array -> @nish.JsonDecoder.f64Array
 function JsonDecoder.booleanArrayOrNull(this: JsonDecoder, xs: boolean[] | null): boolean[] | null -> @nish.JsonDecoder.booleanArrayOrNull [exported method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.JsonDecoder.takeNull
   calls: nish.JsonDecoder.booleanArray nish.JsonDecoder.takeNull
-  pointer this: size=40 writesThrough=true captured=false passedTo=nish.JsonDecoder.takeNull#0 nish.JsonDecoder.booleanArray#0 nish.JsonDecoder.booleanArray#0
+  pointer this: size=72 writesThrough=true captured=false passedTo=nish.JsonDecoder.takeNull#0 nish.JsonDecoder.booleanArray#0 nish.JsonDecoder.booleanArray#0
   pointer xs: size=0 writesThrough=true captured=true passedTo=nish.JsonDecoder.booleanArray#1
   stackSites=0 stackLocals=0
   callee +0:9 JsonDecoder.takeNull -> @nish.JsonDecoder.takeNull
@@ -4195,7 +4625,7 @@ function JsonDecoder.stringArrayOrNull(this: JsonDecoder, xs: string[] | null): 
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.JsonDecoder.takeNull
   calls: nish.JsonDecoder.stringArray nish.JsonDecoder.takeNull
-  pointer this: size=40 writesThrough=true captured=false passedTo=nish.JsonDecoder.takeNull#0 nish.JsonDecoder.stringArray#0 nish.JsonDecoder.stringArray#0
+  pointer this: size=72 writesThrough=true captured=false passedTo=nish.JsonDecoder.takeNull#0 nish.JsonDecoder.stringArray#0 nish.JsonDecoder.stringArray#0
   pointer xs: size=0 writesThrough=true captured=true passedTo=nish.JsonDecoder.stringArray#1
   stackSites=0 stackLocals=0
   callee +0:9 JsonDecoder.takeNull -> @nish.JsonDecoder.takeNull
@@ -4388,7 +4818,7 @@ function jsonDecode<ProfilePatch>(_d: JsonDecoder, _out: ProfilePatch): i32 -> @
   sharedWrite: via nish.JsonDecoder.string
   escaping: _d _out
   calls: nish.JsonDecoder.beginObject nish.JsonDecoder.duplicateField nish.JsonDecoder.finish nish.JsonDecoder.i32 nish.JsonDecoder.keyByte nish.JsonDecoder.keyIs nish.JsonDecoder.keyLength nish.JsonDecoder.missingField nish.JsonDecoder.nextField nish.JsonDecoder.string nish.JsonDecoder.stringArrayOrNull nish.JsonDecoder.takeNull nish.JsonDecoder.unknownField nish_alloc_struct nish_array_grow
-  pointer _d: size=40 writesThrough=true captured=true passedTo=nish.JsonDecoder.beginObject#0 nish.JsonDecoder.nextField#0 nish.JsonDecoder.keyLength#0 nish.JsonDecoder.keyByte#0 nish.JsonDecoder.keyIs#0 nish.JsonDecoder.unknownField#0 nish.JsonDecoder.duplicateField#0 nish.JsonDecoder.missingField#0 nish.JsonDecoder.finish#0 nish.JsonDecoder.string#0 nish.JsonDecoder.takeNull#0 nish.JsonDecoder.stringArrayOrNull#0 nish.JsonDecoder.i32#0
+  pointer _d: size=72 writesThrough=true captured=true passedTo=nish.JsonDecoder.beginObject#0 nish.JsonDecoder.nextField#0 nish.JsonDecoder.keyLength#0 nish.JsonDecoder.keyByte#0 nish.JsonDecoder.keyIs#0 nish.JsonDecoder.unknownField#0 nish.JsonDecoder.duplicateField#0 nish.JsonDecoder.missingField#0 nish.JsonDecoder.finish#0 nish.JsonDecoder.string#0 nish.JsonDecoder.takeNull#0 nish.JsonDecoder.stringArrayOrNull#0 nish.JsonDecoder.i32#0
   pointer _out: size=48 writesThrough=true captured=true
   stackSites=0 stackLocals=0
 function jsonEncode<Profile>(_w: JsonWriter, _value: Profile): void -> @nish.jsonEncode$$Profile [exported instance]

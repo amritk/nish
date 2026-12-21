@@ -62,7 +62,7 @@ out of scope for both (`docs/wp35-capabilities.md:132`,
 must answer to.
 
 **wasm32 has no sockets.** Every `nish:net` call is refused on a wasm32 target
-and the `wasi` profile with NL2404 (`src/builtins.ts:88-95`,
+and the `wasi` profile with NL2404 (`src/checker/builtins.ts:88-95`,
 `docs/LANGUAGE.md:7017-7024`), `runtime-net.c` is empty under `__wasi__`
 (`runtime/runtime-net.c:45-47`), and `--profile wasm` links host IR and fails
 at the link instead. The `wasi` profile is `--target=wasm32-wasi`, WASI

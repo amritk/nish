@@ -1,0 +1,1 @@
+schema: refused/ref-unnamed.json: #/properties/a: a schema a `$ref` names here needs a class name; --name #/properties/a=<Name> names it

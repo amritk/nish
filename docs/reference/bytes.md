@@ -864,7 +864,7 @@ The index of the first `byte` in `b[from, to)`, or -1 when there is none.
 
 The search compares sixteen bytes at a time with `nish:simd` and the last
 fewer than sixteen one at a time. Each lane-wise load sits behind a length
-test `src/bounds.ts` proves, so the function has no unproven panic site and
+test `src/analysis/bounds.ts` proves, so the function has no unproven panic site and
 a `--deny-panics` caller needs no opt-out. Variable-time, as `skipBlank` is:
 it is for text, never for secret data.
 

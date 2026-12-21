@@ -1,0 +1,1 @@
+A `Channel` carries a number, a `boolean`, an enum or a `string`, and this one would carry `(i32) => i32`

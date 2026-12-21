@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
 # Builds one measured-but-not-kept change to the ring layer, so a row of
-# docs/BENCHMARKS.md's "The ring's setup flags, each alone (#3230)" or "The
-# per-completion prefetch candidates at 100,000 and 250,000 connections"
-# can be run again from `main`:
+# docs/BENCHMARKS.md's "The ring's setup flags, each alone (#3230)" can be
+# run again from `main`:
 #
 #   bash bench/http-server-ring/candidate.sh setup-no-defer /tmp/cand
 #   bash bench/http-server-ring/run.sh --rounds 5 --conns 10000 --rates 20000 \

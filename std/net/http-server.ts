@@ -796,7 +796,7 @@ const httpServerZeros = <T>(n: i64, zero: T): T[] => {
  *
  * `spans` takes its array from here rather than from `httpServerZeros`: an
  * array a plain function returns from `new` is one `HttpServerRequest` can keep
- * boxed inside the object (`src/inline-arrays.ts`), which saves a header and a
+ * boxed inside the object (`src/analysis/inline-arrays.ts`), which saves a header and a
  * load per field lookup.
  *
  * @param n - how many cells
@@ -2222,10 +2222,10 @@ export class HttpServer {
   private h1Conn(s: HttpServerH1Slot): Http1Connection | null {
     if (s.tls) {
       const h1Tls: Http1TlsServer | null = this.h1Tls
-      return h1Tls !== null ? h1Tls.connection(s.carrier) : null
+      return h1Tls?.connection(s.carrier) ?? null
     }
     const h1: Http1Server | null = this.h1
-    return h1 !== null ? h1.connection(s.carrier) : null
+    return h1?.connection(s.carrier) ?? null
   }
 
   /**
@@ -2362,7 +2362,7 @@ export class HttpServer {
       }
     }
     const after: Http1Connection | null = this.h1Conn(s)
-    this.settle(s, after !== null ? after : conn)
+    this.settle(s, after ?? conn)
   }
 
   /** The WebSocket slot `s` carries, the program's or closing, or null when it carries HTTP. */
@@ -4158,7 +4158,7 @@ export class HttpServer {
       return H1_INVALID
     }
     // Summed in i64, where two i32s cannot overflow; a window outside `buf` leaves `end` at -1. The guard
-    // around the call restates it so that `src/bounds.ts` proves the window there.
+    // around the call restates it so that `src/analysis/bounds.ts` proves the window there.
     const sum: i64 = toI64(off) + toI64(len)
     let end: i32 = -1
     if (off >= 0 && len >= 0 && sum <= toI64(buf.length)) {
@@ -4634,10 +4634,10 @@ export class HttpServer {
     }
     if (this.h2IsClear(v)) {
       const h2c: Http2CleartextServer | null = this.h2c
-      return h2c === null ? null : h2c.connection(at)
+      return h2c?.connection(at) ?? null
     }
     const h2: Http2TlsServer | null = this.h2
-    return h2 === null ? null : h2.connection(at)
+    return h2?.connection(at) ?? null
   }
 
   /** HTTP/2 slot `v`'s connection once it has its preface (a TLS slot has it at once), or null before. */

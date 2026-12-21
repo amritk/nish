@@ -53,9 +53,9 @@ answered with `JSON_TOK_ERR_WINDOW` rather than a panic.
 
 | Id | Severity | Where | Description | Disposition |
 | --- | --- | --- | --- | --- |
-| JSON-1 | Low | `std/json-tokenizer.ts:1432` (`keyEquals`), `:1298` (`stringInto`) | Neither is constant time: `keyEquals` stops at the first byte that differs, so its timing says how long a prefix of the name matched. A key is a field name the program wrote, not a secret, and a value read with `stringInto` is copied in full whatever it holds. | **Accepted.** A program that compares a secret it received in JSON (a token, a password) copies it out with `stringInto` and compares it with `timingSafeEqual` from `nish/crypto/ct`, as it would any secret. |
-| JSON-2 | Low | `std/json-tokenizer.ts:312` (`JsonTokEnd`), `:735` (`reset`) | A window that ends within 64 bytes of 2^31 − 1 (past `JsonTokEnd`'s top) is refused with `JSON_TOK_ERR_WINDOW`, so that no offset the scanners add up (at most twelve past a position below the end) can overflow and panic. The guard's other arm, that `off + len` is summed in an `i64`, where it cannot overflow, before it is checked against `src.length`, is pinned by "WINDOW: an offset and a length of 2^31 - 1, refused without overflow" and "WINDOW: a length of 2^31 - 1 from 0": with a naive `off + len > src.length` the first panics with `attempt to add with overflow`. The ceiling arm itself is not reached by any test: a window passes the first test only inside its array, so ending past 2,147,483,583 takes an array of at least that many bytes. The language allows such a `u8[]` (`NISH_ARRAY_MAX` in `runtime/runtime.c` is 2^31 − 1 elements), but it is 2 GiB of memory on the host that runs the suite, which is the reason, not a limit of the language. | **Open.** The ceiling is one compare in `reset`; a test of it would allocate 2 GiB. |
-| JSON-3 | Low | `std/json-tokenizer.ts:792` (`next`) | Duplicate keys are two keys. `{"a":1,"a":2}` tokenizes as both members, and which one a reader keeps decides what it sees: `JSON.parse` keeps the last, a reader that stops at the first match keeps the first, and two components that disagree are a check bypassed (the shape of request smuggling). | **Fixed for `jsonDecode` callers** (#573). The tokenizer itself is unchanged: it still reports what is there, and a program reading tokens itself still decides, as its module header says. `jsonDecode` refuses a duplicate of a field with `JSON_DECODE_DUPLICATE` before the second value is read, at every depth (`std/json-typed.ts`, `duplicateField`; [The typed layer](#the-typed-layer); "a duplicate key: code" and "nested: a duplicate key in an element" in `tests/link/std_json_typed`). The one exception is a key `ignoreUnknown` steps over, whose duplicates are not refused: that is JSON-4. |
+| JSON-1 | Low | `std/json-tokenizer.ts:1466` (`keyEquals`), `:1332` (`stringInto`) | Neither is constant time: `keyEquals` stops at the first byte that differs, so its timing says how long a prefix of the name matched. A key is a field name the program wrote, not a secret, and a value read with `stringInto` is copied in full whatever it holds. | **Accepted.** A program that compares a secret it received in JSON (a token, a password) copies it out with `stringInto` and compares it with `timingSafeEqual` from `nish/crypto/ct`, as it would any secret. |
+| JSON-2 | Low | `std/json-tokenizer.ts:313` (`JsonTokEnd`), `:769` (`reset`) | A window that ends within 64 bytes of 2^31 − 1 (past `JsonTokEnd`'s top) is refused with `JSON_TOK_ERR_WINDOW`, so that no offset the scanners add up (at most twelve past a position below the end) can overflow and panic. The guard's other arm, that `off + len` is summed in an `i64`, where it cannot overflow, before it is checked against `src.length`, is pinned by "WINDOW: an offset and a length of 2^31 - 1, refused without overflow" and "WINDOW: a length of 2^31 - 1 from 0": with a naive `off + len > src.length` the first panics with `attempt to add with overflow`. The ceiling arm itself is not reached by any test: a window passes the first test only inside its array, so ending past 2,147,483,583 takes an array of at least that many bytes. The language allows such a `u8[]` (`NISH_ARRAY_MAX` in `runtime/runtime.c` is 2^31 − 1 elements), but it is 2 GiB of memory on the host that runs the suite, which is the reason, not a limit of the language. | **Open.** The ceiling is one compare in `reset`; a test of it would allocate 2 GiB. |
+| JSON-3 | Low | `std/json-tokenizer.ts:826` (`next`) | Duplicate keys are two keys. `{"a":1,"a":2}` tokenizes as both members, and which one a reader keeps decides what it sees: `JSON.parse` keeps the last, a reader that stops at the first match keeps the first, and two components that disagree are a check bypassed (the shape of request smuggling). | **Fixed for `jsonDecode` callers** (#573). The tokenizer itself is unchanged: it still reports what is there, and a program reading tokens itself still decides, as its module header says. `jsonDecode` refuses a duplicate of a field with `JSON_DECODE_DUPLICATE` before the second value is read, at every depth (`std/json-typed.ts`, `duplicateField`; [The typed layer](#the-typed-layer); "a duplicate key: code" and "nested: a duplicate key in an element" in `tests/link/std_json_typed`). The one exception is a key `ignoreUnknown` steps over, whose duplicates are not refused: that is JSON-4. |
 
 ## Fuzzing
 
@@ -93,7 +93,7 @@ depth of 128 and are refused at the 129th opener. The Node check holds every
 `y_` file's token stream, strings as UTF-8 and numbers as `numberF64`'s bits,
 to a walk of `JSON.parse`'s value.
 
-**Depth bombs** (`std/json-tokenizer.ts:914`, `open`): an opener past
+**Depth bombs** (`std/json-tokenizer.ts:948`, `open`): an opener past
 `maxDepth` is refused with `JSON_TOK_ERR_DEPTH` at its byte, before anything is
 pushed, and the depth stack is `maxDepth` bytes allocated once in the
 constructor, so 100,000 openers cost the same as 129: "DEPTH: a bomb of
@@ -101,7 +101,7 @@ constructor, so 100,000 openers cost the same as 129: "DEPTH: a bomb of
 128 levels fit the default". There is no recursion anywhere in the module, and
 `skipValue` loops over `next`.
 
-**Huge numbers** (`:769`, `number`; `:1179`, `numberF64`; `:1079`,
+**Huge numbers** (`:1033`, `number`; `:1761`, `numberF64`; `:1562`,
 `integerScan`): a number longer than `maxNumberBytes` (256 by default) is
 refused with `JSON_TOK_ERR_NUMBER_LIMIT` ("NUMBER_LIMIT: 257 do not"); within
 it, an exponent stops being added up at 100,000 and the text goes to
@@ -181,7 +181,7 @@ bounded before it is scanned at all ("TOTAL_LIMIT: three bytes fit a total of
 3", "TOTAL_LIMIT: four are refused before anything is read", "TOTAL_LIMIT:
 even a malformed window is refused for its size").
 
-**Invalid UTF-8** (`:485`, `jsonTokUtf8End`): RFC 3629 §4's table row by
+**Invalid UTF-8** (`:511`, `jsonTokUtf8End`): RFC 3629 §4's table row by
 row, the second byte's range set by the lead, which refuses overlong forms,
 surrogates, code points past U+10FFFF and stray or missing continuation bytes
 ("UTF8: C0, an overlong lead" through "UTF8: an invalid byte in a key", and
@@ -191,7 +191,7 @@ cuts short". A byte of 0x80 or above outside a
 string is a syntax error. So `stringInto` only ever hands the caller valid
 UTF-8.
 
-**Lone surrogates** (`:823`, `escapeCodePoint`): a `\u` escape of a high
+**Lone surrogates** (`:1267`, `escapeCodePoint`): a `\u` escape of a high
 surrogate must be followed at once by a `\u` escape of a low one, and a low
 surrogate may not stand alone; anything else is `JSON_TOK_ERR_SURROGATE`
 ("SURROGATE: a lone high surrogate" and eight more). RFC 8259 §8.2 allows them,
@@ -201,7 +201,7 @@ refuses would see different strings, which is the disagreement this record's
 threat model counts as a win. Refusing is the stricter reading, and it is what
 lets `stringInto` promise UTF-8.
 
-**Trailing garbage** (`:542`, `next`): after the top-level value only the four
+**Trailing garbage** (`:826`, `next`): after the top-level value only the four
 RFC 8259 blanks may follow; anything else, a second document or a NUL
 included, is `JSON_TOK_ERR_TRAILING` at its byte ("TRAILING: a second
 document", "TRAILING: a NUL after the value").
@@ -247,7 +247,7 @@ padded window, every mutant has one verdict", with the seed's totals pinned
 and where it stopped"). Errors are sticky, and an error leaves the token
 before it readable ("an error in the string after a string token").
 
-**No allocation per body** (`:505`, `reset`; at `2d9a369f`, `:1250`,
+**No allocation per body** (`:735`, `reset`; at `2d9a369f`, `:1250`,
 `numberSlow`): "alloc: Arena.used() is flat across every one, parseFloat's
 numbers included" measures 10,000 bodies through one reused tokenizer, each
 call measured as `tests/link/net_loopback/common.ts`'s `LbMeter` measures a
@@ -291,12 +291,12 @@ taken as a type it is not. The recursion is the data's, so the tokenizer's
 depth limit bounds it, and an encoding of an object that holds itself stops at
 the writer's depth limit. Nothing an input holds panics.
 
-Seven findings are accepted, all Low, JSON-17 among them, and JSON-13 (Medium), the map keys a body
+Seventeen findings are accepted, all Low, JSON-17, JSON-23 (a class's `unknown` option), JSON-24 (the in-place reset of an optional field's default), JSON-25 (a `constraints` pattern compiled per check), JSON-26 (a `uniqueItems` set) and JSON-27 (a `coerce` class) among them, and JSON-13 (Medium), the map keys a body
 can make collide, is fixed by a keyed string hash, with the limit on the keys
 of one decoding kept. JSON-15 (Medium), the same flood through integer keys, is
 fixed by a keyed integer hash; JSON-16 (Low), float keys, is open. JSON-17,
 a tagged union's read-ahead to a tag that is not the first key, is accepted
-with its bound pinned by the exact counts `JsonDecoder.unionReread` gives for
+with its bound pinned by the exact counts `JsonTokenizer.unionReread` gives for
 three bodies (below).
 
 ### Scope
@@ -304,14 +304,16 @@ three bodies (below).
 | File | What |
 | --- | --- |
 | `std/json-typed.ts` | `JsonDecoder`: `take`, `beginObject`, `nextField`, `keyIs`, `keyLength`, `keyByte`, `key`, `text`, `mapRoom`, `unknownField`, `duplicateField`, `missingField`, `finish`, `takeNull`, `beginArray`, `nextElement`, `integer` and the scalar readers, `string`, `number`, the array readers; the encoding helpers; `JsonNumber` |
-| `src/json-typed.ts` | `jsonFieldOf`, `jsonClasses`, `jsonRefusal`: which classes a call reaches and what it refuses; `checkJsonOptions`: what a class's `static readonly json` may say |
-| `src/emit-json.ts` | the code written per class: `emitJsonDecodeBody` and the key dispatch (`emitJsonDispatch`), `emitJsonDecodeArrayBody`, `emitJsonEnumCheck`, `emitJsonDecodeMapBody`, `emitJsonEncodeMapBody`, `emitJsonStopIfFailed` |
-| `std/collections.ts`, `src/emit-map.ts` | the global `Map` and `Set` a decoded value, or a program keying by what it decoded, lands in: `hashKey` and `homeBucket`, and their lowering per key type, `hashOf`, `emitStringHash`, `seedHashKey`, `spreadIntKey`, `loadIntKey`, `multiplyAddShift`, `foldedMultiply`, `fmix64` and `floatBits` (JSON-13, JSON-15, JSON-16; anchored at `65b8165a` on `feature/ts-port-language/map-keys`) |
-| `src/attributes.ts`, `src/inline-arrays.ts` | `markJsonRoute`, the facts every call is given; `spoilJsonRoutes`, which keeps the arrays the code reaches out of the inline layout |
-| `std/json-typed.ts`, `std/json-tokenizer.ts` | tagged unions (JSON-17; anchored on `feature/json-tagged-unions/json-tagged-unions`, #1389): `JsonDecoder.unionTag`, `unknownTag`, `enterUnion`, `tagValue`, `unionReread`; `JsonTokenizer.rewindObject` |
-| `src/json-typed.ts`, `src/emit-json.ts` | tagged unions, same anchor: `jsonVariantsOf`, `jsonUnionRefusal`, `jsonTagField`, `jsonWireTag`, `jsonReadTag`; `emitJsonDecodeUnionBody`, `emitJsonDecodeUnionArrayBody`, `emitJsonDecodeUnionInto`, `emitJsonEncodeUnionBody` |
-| `std/json-typed.ts`, `src/emit-json.ts` | string enums (anchored at `936ba0b1`, after #1627): `JsonDecoder.enumString`; `emitJsonEnumRead`, `emitJsonEncodeEnum` |
-| `std/json-typed.ts`, `src/json-typed.ts`, `src/emit-json.ts` | unions picked by JSON kind and any-value fields (#3170): `JsonDecoder.unionKind` and `raw`, `JsonRaw` (`text`, `setBytes`), `jsonEncodeRaw`; `jsonUnwrapKind`, `jsonKindUnionRefusal`; the unwrapped and kind-picked bodies `src/emit-json.ts` writes |
+| `src/features/json/typed.ts` | `jsonFieldOf`, `jsonClasses`, `jsonRefusal`: which classes a call reaches and what it refuses; `checkJsonOptions`: what a class's `static readonly json` may say |
+| `src/features/json/emit.ts` | the code written per class: `emitJsonDecodeBody` and the key dispatch (`emitJsonDispatch`), `emitJsonDecodeArrayBody`, `emitJsonEnumCheck`, `emitJsonDecodeMapBody`, `emitJsonEncodeMapBody`, `emitJsonStopIfFailed` |
+| `std/collections.ts`, `src/features/collections/emit.ts` | the global `Map` and `Set` a decoded value, or a program keying by what it decoded, lands in: `hashKey` and `homeBucket`, and their lowering per key type, `hashOf`, `emitStringHash`, `seedHashKey`, `spreadIntKey`, `loadIntKey`, `multiplyAddShift`, `foldedMultiply`, `fmix64` and `floatBits` (JSON-13, JSON-15, JSON-16; anchored at `65b8165a` on `feature/ts-port-language/map-keys`) |
+| `std/json-constraints.ts` | the `constraints` checks (#1880), linked only into a program whose class declares `constraints`: `jsonCheckLength`, `jsonCheckPattern`, `jsonCheckFormat`, `jsonCheckNumber`, `jsonCheckMultipleOf`, `jsonCheckCount`, `jsonUniqueI32`, `jsonUniqueU32`, `jsonUniqueI64`, `jsonUniqueU64`, `jsonUniqueBoolean`, `jsonUniqueString` |
+| `src/analysis/attributes.ts`, `src/analysis/inline-arrays.ts` | `markJsonRoute`, the facts every call is given; `spoilJsonRoutes`, which keeps the arrays the code reaches out of the inline layout |
+| `std/json-typed.ts`, `std/json-tokenizer.ts` | tagged unions (JSON-17; anchored on `feature/json-tagged-unions/json-tagged-unions`, #1389): `JsonDecoder.unionTag`, `unknownTag`, `enterUnion`, `tagValue`, `unionReread`; `JsonTokenizer.rewindObject`, `unionReread` |
+| `src/features/json/typed.ts`, `src/features/json/emit.ts` | tagged unions, same anchor: `jsonVariantsOf`, `jsonUnionRefusal`, `jsonTagField`, `jsonWireTag`, `jsonReadTag`; `emitJsonDecodeUnionBody`, `emitJsonDecodeUnionArrayBody`, `emitJsonDecodeUnionInto`, `emitJsonEncodeUnionBody` |
+| `std/json-typed.ts`, `src/features/json/emit.ts` | string enums (anchored at `936ba0b1`, after #1627): `JsonDecoder.enumString`; `emitJsonEnumRead`, `emitJsonEncodeEnum` |
+| `std/json-typed.ts`, `src/features/json/typed.ts`, `src/features/json/emit.ts` | unions picked by JSON kind and any-value fields (#3170): `JsonDecoder.unionKind` and `raw`, `JsonRaw` (`text`, `setBytes`), `jsonEncodeRaw`; `jsonUnwrapKind`, `jsonKindUnionRefusal`; the unwrapped and kind-picked bodies `src/features/json/emit.ts` writes |
+| `std/json-typed.ts`, `src/features/json/typed.ts`, `src/features/json/emit.ts` | `coerce` (#1896, JSON-27): `JsonDecoder.coerceBegin`, `coerceFinish`, `coerceMark`, `coerceRecover`, `coerceDuplicate`, `coerceMissing`, `repair` and the log readers, the converting readers, `jsonPointerAt`; the option's checks in `checkJsonOptions` (NL2901 to NL2903) and the route `src/features/json/emit.ts` writes for a `coerce` class |
 
 ### Threat model
 
@@ -326,22 +328,27 @@ chooses the class, the limits and `ignoreUnknown`.
 
 | Id | Severity | Where | Description | Disposition |
 | --- | --- | --- | --- | --- |
-| JSON-4 | Low | `std/json-typed.ts:934` (`unknownField`) | With `ignoreUnknown` set, a key that names no field is stepped over without being remembered, so a duplicate of such a key is not refused. Its value is checked by the tokenizer and never read, so no reading of it can differ between two components of this program. | **Accepted.** Remembering every unknown key would cost an allocation per key; a program that forwards the raw body to another parser leaves `ignoreUnknown` off. |
-| JSON-5 | Low | `src/emit-json.ts:1247` (`emitJsonDecodeArrayBody`) | A nested object is decoded into the object its field already holds, and an array's elements into the objects it has, so two fields that hold one object are decoded into it twice and the second wins. | **Accepted.** It is what reuse costs, and it is in the rule (docs/LANGUAGE.md, "Typed JSON"); a program that shares an object between fields owns the sharing. |
-| JSON-6 | Low | `std/json-typed.ts:1328` (`string`) | A string that changes is a new arena string on every decode, so a server decoding a stream of distinct bodies into one object grows the arena by the strings it keeps, bounded by the bodies' size under `maxTotalBytes`. The bytes a string is decoded through are reclaimed at the call. | **Accepted.** Strings are immutable; a server that wants the arena flat releases per request what it decoded. |
-| JSON-17 | Low | `std/json-typed.ts:962` (`unionTag`), `:1017` (`enterUnion`), `:650` (`unionReread`); `std/json-tokenizer.ts:1864` (`rewindObject`) | A tagged union's tag may be any key of its object. When it is not the first, `unionTag` steps over the values before it with `skipValue` to find the variant, and `enterUnion` rewinds to the object's first key, so those bytes are read twice; a union nested in what was stepped over reads ahead again when it is decoded. A body that puts every tag last makes each byte be read once per union object enclosing it, so a decode reads at most `maxDepth` + 1 times its input: 129 times at the default, never more. | **Accepted.** The bound is linear in the input for a fixed `maxDepth`, which the program sets; `skipValue` is iterative and recurses into nothing, so the read-ahead takes no native frames and allocates nothing. Tag-first input, what `jsonEncode` writes, reads every byte once. A program decoding untrusted input under a raised `maxDepth` keeps it low or rejects bodies whose tag is not first. |
+| JSON-4 | Low | `std/json-typed.ts:1959` (`unknownField`) | With `ignoreUnknown` set, a key that names no field is stepped over without being remembered, so a duplicate of such a key is not refused. Its value is checked by the tokenizer and never read, so no reading of it can differ between two components of this program. | **Accepted.** Remembering every unknown key would cost an allocation per key; a program that forwards the raw body to another parser leaves `ignoreUnknown` off. |
+| JSON-5 | Low | `src/features/json/emit.ts:1754` (`emitJsonDecodeArrayBody`) | A nested object is decoded into the object its field already holds, and an array's elements into the objects it has, so two fields that hold one object are decoded into it twice and the second wins. | **Accepted.** It is what reuse costs, and it is in the rule (docs/LANGUAGE.md, "Typed JSON"); a program that shares an object between fields owns the sharing. |
+| JSON-6 | Low | `std/json-typed.ts:2517` (`string`) | A string that changes is a new arena string on every decode, so a server decoding a stream of distinct bodies into one object grows the arena by the strings it keeps, bounded by the bodies' size under `maxTotalBytes`. The bytes a string is decoded through are reclaimed at the call. | **Accepted.** Strings are immutable; a server that wants the arena flat releases per request what it decoded. |
+| JSON-17 | Low | `std/json-typed.ts:2005` (`unionTag`), `:2061` (`enterUnion`); `std/json-tokenizer.ts:1899` (`rewindObject`) | A tagged union's tag may be any key of its object. When it is not the first, `unionTag` steps over the values before it with `skipValue` to find the variant, and `enterUnion` rewinds to the object's first key, so those bytes are read twice; a union nested in what was stepped over reads ahead again when it is decoded. A body that puts every tag last makes each byte be read once per union object enclosing it, so a decode reads at most `maxDepth` + 1 times its input: 129 times at the default, never more. | **Accepted.** The bytes read twice are counted by `JsonTokenizer.unionReread` and pinned exactly ("deep reread 3248 of 384 true", below); the depth limit the read-ahead checks is tested ("deep 16 -9"). The bound is linear in the input for a fixed `maxDepth`, which the program sets; `skipValue` is iterative and recurses into nothing, so the read-ahead takes no native frames and allocates nothing. Tag-first input, what `jsonEncode` writes, reads every byte once. A program decoding untrusted input under a raised `maxDepth` keeps it low or rejects bodies whose tag is not first. |
 | JSON-22 | Low | `std/json-typed.ts` (`JsonDecoder.raw`), #3170 | A `JsonRaw` field keeps its value's text as the body gave it, so an object inside it may repeat a key: `{"a":1,"a":2}` is kept whole, and a program that later parses it decides which `a` it sees, as JSON-3 describes for the tokenizer. Every other limit applies inside it: the text is checked by `skipValue`, so the caller's `maxDepth`, `maxStringBytes` and malformed input fail the decode as they do elsewhere. | **Accepted.** Verbatim text is what the field is for (a schema's `default` or `example` is forwarded, not read); a program that reads inside one parses it with `JsonDocument`, whose duplicate-key rule it chooses. "raw dup" in `tests/link/json_kind_union` pins that the text is kept. |
-| JSON-7 | Low | `src/emit-json.ts:909` (`emitJsonDecodeBody`), `:1650` (`emitJsonStopIfFailed`) | Decoding recurses one native frame per level of nesting, bounded only by the caller's `JsonLimits.maxDepth` (128 by default): a caller that raises it into the hundreds of thousands can overflow the stack on a deep enough body. And the writer refuses past 64 levels, so a value decoded at 65 to 128 levels does not encode back (`JSON_WRITE_TOO_DEEP`). | **Accepted.** The default is safe and the limit is the program's; docs/LANGUAGE.md ("Typed JSON") and the guide say to keep it to a few thousand, and name the 64-level writer limit. |
-| JSON-12 | Low | `src/emit-json.ts:1558` (`emitJsonDecodeMapBody`) | A `Map` field is emptied and filled anew on every decode, so its keys are new strings and its values new objects, arrays or maps each time: a server decoding a stream of bodies into one object grows the arena by the entries it keeps, bounded by the bodies' size under `maxTotalBytes`, as JSON-6's strings are. | **Accepted.** Reusing an entry would need its key found before the entry is kept or dropped, and would keep the old order where the input gives a new one; docs/LANGUAGE.md ("Typed JSON") says a map's entries are made anew. |
-| JSON-13 | Medium | `src/emit-json.ts:1558` (`emitJsonDecodeMapBody`), `std/json-typed.ts:865` (`mapRoom`); the hash in `src/emit-map.ts:174` (`emitStringHash`), `src/emit-map.ts:318` (`seedHashKey`) and `std/collections.ts:71` (`hashKey`) | A `Map<string, V>` field takes its keys from the body, and the global `Map` hashes a string with unseeded FNV-1a and probes linearly, so a body can choose keys that all land on one probe chain and make each insert walk every key before it. Measured in review at `a336c929`, before any limit: a 278 KB body of 20,000 colliding keys decoded in 657 ms, against 2.4 ms for 20,000 ordinary keys (274x). | **Fixed.** Every `Map` and `Set` hashes a string with SipHash-1-3 under a 128-bit key the process draws from `getentropy` before `main`, so which keys share a bucket is not something a body can work out: the 4,096 keys of `tests/cases/map_hash_collide.ts`, which share one FNV-1a hash, took 8,386,560 key compares to insert under FNV-1a and take none now ("map_hash_collide: 4096 keys with one FNV-1a hash insert with under 16 key compares (8,386,560 unkeyed)", "map_hash_collide: the hash key is filled before main, and differently in two runs"), and under the key 00..0f the emitted hash and its 32-bit fold agree with a reference SipHash-1-3 checked against SipHash-2-4's published vector ("map_hash_kat: the string hash is SipHash-1-3 folded to 32 bits, as the reference computes it under key 00..0f"). Each module that hashes a string registers a constructor that fills `nish_hash_key` unless another already has, and panics before `main` when the entropy source fails rather than run unkeyed. The limit stays: `maxMapKeys` still bounds one decoding's keys, now as a bound on memory and not the only bound on time. What the key cannot reach: on wasm32 the bytes are whatever the host answers WASI's `random_get` with, and the constructor runs from `_start` or, in a reactor module, from `_initialize`, so an embedder that supplies predictable bytes, or calls an export without `_initialize`, leaves the hash keyed with what it supplied, or with zero. A reactor export that runs before `_initialize` and builds a table hashes it under the zero key, and once `_initialize` fills the key, lookups in that table miss. |
-| JSON-15 | Medium | at `65b8165a`: `src/emit-map.ts:133` (`hashOf`), `:397` (`multiplyAddShift`), `:413` (`foldedMultiply`), `:358` (`spreadIntKey`); `std/collections.ts:82` (`homeBucket`) | Up to 0.28 a `Map` or `Set` keyed by an integer, a `boolean` or an enum hashed the key with MurmurHash3's `fmix32` (an `i64` with `fmix64`, folded), unkeyed. Both are bijections anyone can invert, so a peer that chooses the integers a program keys by (an id from a body, a port, a row number) can pick keys whose hashes share their low 16 bits after the fold into the home bucket, and make each insert walk every key before it. Measured at `65b8165a` with the 0.28 compiler: the 8,192 keys of `tests/cases/map_key_int_collide.ts` insert and are found about 210 to 220 times slower than as many ordinary keys. | **Fixed.** A key of 32 bits or fewer, a `boolean` and an enum hash by Dietzfelbinger's multiply-add-shift, `(a * x + b) >> 32`, and an `i64` or `u64` by a folded 128-bit multiply, both under the two words of `@nish_int_hash_key`, which `seedHashKey` fills from `getentropy` before `main` as it fills the string key, spread with splitmix64 so that a structured entropy source still gives a usable `a`. The same flood now runs within a few percent of the ordinary keys (1.04 to 1.09x in review), and the case prints `true` where the 0.28 compiler's build prints `false` ("map_key_int_collide: native output matches .out"). What the key cannot reach: the `i64` hash is keyed but not provably universal (two words of key are too few for a universal family on 64-bit keys, docs/wp32-map.md §5.2), so its resistance is heuristic, as foldhash's is; and on wasm32 the key is what the host answers `random_get` with, as in JSON-13, except that before `_initialize` a reactor's integer key is zero, and multiply-add-shift under the zero key sends every key of 32 bits or fewer to bucket 0: a table built by an export that runs before `_initialize` is one probe chain. |
-| JSON-16 | Low | at `65b8165a`: `src/emit-map.ts:138` (`hashOf`, `T_F64`), `:428` (`fmix64`), `:445` (`floatBits`) | A `Map` or `Set` keyed by an `f64` or `f32` still hashes the key's bits with `fmix64`, unkeyed, after folding `-0` into `+0` and every NaN into one, so a peer that chooses the floats a program keys by can make them collide as JSON-15's integers could. Reaching it takes a program that keys a table by a float the peer chose: a `jsonDecode` map field is keyed by strings only (`src/json-typed.ts:73`), and under the default `--number-mode i32` a decoded `number` is an `i32`, so the reach is a program built with `--number-mode f64`, or one that declares an `f64` key, keying by values from the input. A class instance key hashes its address the same way, but no input chooses an address. | **Open.** Keying the float hash is the integer change again on the canonical bits (`foldedMultiply` would serve), left out of #1107 to keep it to the keys the review measured; until then a program keying by peer floats converts them to a string or a scaled integer key. |
+| JSON-7 | Low | `src/features/json/emit.ts:1055` (`emitJsonDecodeBody`), `:2284` (`emitJsonStopIfFailed`) | Decoding recurses one native frame per level of nesting, bounded only by the caller's `JsonLimits.maxDepth` (128 by default): a caller that raises it into the hundreds of thousands can overflow the stack on a deep enough body. And the writer refuses past 64 levels, so a value decoded at 65 to 128 levels does not encode back (`JSON_WRITE_TOO_DEEP`). | **Accepted.** The default is safe and the limit is the program's; docs/LANGUAGE.md ("Typed JSON") and the guide say to keep it to a few thousand, and name the 64-level writer limit. |
+| JSON-12 | Low | `src/features/json/emit.ts:2177` (`emitJsonDecodeMapBody`) | A `Map` field is emptied and filled anew on every decode, so its keys are new strings and its values new objects, arrays or maps each time: a server decoding a stream of bodies into one object grows the arena by the entries it keeps, bounded by the bodies' size under `maxTotalBytes`, as JSON-6's strings are. | **Accepted.** Reusing an entry would need its key found before the entry is kept or dropped, and would keep the old order where the input gives a new one; docs/LANGUAGE.md ("Typed JSON") says a map's entries are made anew. |
+| JSON-13 | Medium | `src/features/json/emit.ts:2177` (`emitJsonDecodeMapBody`), `std/json-typed.ts:1890` (`mapRoom`); the hash in `src/features/collections/emit.ts:176` (`emitStringHash`), `src/features/collections/emit.ts:320` (`seedHashKey`) and `std/collections.ts:71` (`hashKey`) | A `Map<string, V>` field takes its keys from the body, and the global `Map` hashes a string with unseeded FNV-1a and probes linearly, so a body can choose keys that all land on one probe chain and make each insert walk every key before it. Measured in review at `a336c929`, before any limit: a 278 KB body of 20,000 colliding keys decoded in 657 ms, against 2.4 ms for 20,000 ordinary keys (274x). | **Fixed.** Every `Map` and `Set` hashes a string with SipHash-1-3 under a 128-bit key the process draws from `getentropy` before `main`, so which keys share a bucket is not something a body can work out: the 4,096 keys of `tests/cases/map_hash_collide.ts`, which share one FNV-1a hash, took 8,386,560 key compares to insert under FNV-1a and take none now ("map_hash_collide: 4096 keys with one FNV-1a hash insert with under 16 key compares (8,386,560 unkeyed)", "map_hash_collide: the hash key is filled before main, and differently in two runs"), and under the key 00..0f the emitted hash and its 32-bit fold agree with a reference SipHash-1-3 checked against SipHash-2-4's published vector ("map_hash_kat: the string hash is SipHash-1-3 folded to 32 bits, as the reference computes it under key 00..0f"). Each module that hashes a string registers a constructor that fills `nish_hash_key` unless another already has, and panics before `main` when the entropy source fails rather than run unkeyed. The limit stays: `maxMapKeys` still bounds one decoding's keys, now as a bound on memory and not the only bound on time. What the key cannot reach: on wasm32 the bytes are whatever the host answers WASI's `random_get` with, and the constructor runs from `_start` or, in a reactor module, from `_initialize`, so an embedder that supplies predictable bytes, or calls an export without `_initialize`, leaves the hash keyed with what it supplied, or with zero. A reactor export that runs before `_initialize` and builds a table hashes it under the zero key, and once `_initialize` fills the key, lookups in that table miss. |
+| JSON-15 | Medium | at `65b8165a`: `src/features/collections/emit.ts:133` (`hashOf`), `:397` (`multiplyAddShift`), `:413` (`foldedMultiply`), `:358` (`spreadIntKey`); `std/collections.ts:82` (`homeBucket`) | Up to 0.28 a `Map` or `Set` keyed by an integer, a `boolean` or an enum hashed the key with MurmurHash3's `fmix32` (an `i64` with `fmix64`, folded), unkeyed. Both are bijections anyone can invert, so a peer that chooses the integers a program keys by (an id from a body, a port, a row number) can pick keys whose hashes share their low 16 bits after the fold into the home bucket, and make each insert walk every key before it. Measured at `65b8165a` with the 0.28 compiler: the 8,192 keys of `tests/cases/map_key_int_collide.ts` insert and are found about 210 to 220 times slower than as many ordinary keys. | **Fixed.** A key of 32 bits or fewer, a `boolean` and an enum hash by Dietzfelbinger's multiply-add-shift, `(a * x + b) >> 32`, and an `i64` or `u64` by a folded 128-bit multiply, both under the two words of `@nish_int_hash_key`, which `seedHashKey` fills from `getentropy` before `main` as it fills the string key, spread with splitmix64 so that a structured entropy source still gives a usable `a`. The same flood now runs within a few percent of the ordinary keys (1.04 to 1.09x in review), and the case prints `true` where the 0.28 compiler's build prints `false` ("map_key_int_collide: native output matches .out"). What the key cannot reach: the `i64` hash is keyed but not provably universal (two words of key are too few for a universal family on 64-bit keys, docs/wp32-map.md §5.2), so its resistance is heuristic, as foldhash's is; and on wasm32 the key is what the host answers `random_get` with, as in JSON-13, except that before `_initialize` a reactor's integer key is zero, and multiply-add-shift under the zero key sends every key of 32 bits or fewer to bucket 0: a table built by an export that runs before `_initialize` is one probe chain. |
+| JSON-16 | Low | at `65b8165a`: `src/features/collections/emit.ts:138` (`hashOf`, `T_F64`), `:428` (`fmix64`), `:445` (`floatBits`) | A `Map` or `Set` keyed by an `f64` or `f32` still hashes the key's bits with `fmix64`, unkeyed, after folding `-0` into `+0` and every NaN into one, so a peer that chooses the floats a program keys by can make them collide as JSON-15's integers could. Reaching it takes a program that keys a table by a float the peer chose: a `jsonDecode` map field is keyed by strings only (`src/features/json/typed.ts:65`), and under the default `--number-mode i32` a decoded `number` is an `i32`, so the reach is a program built with `--number-mode f64`, or one that declares an `f64` key, keying by values from the input. A class instance key hashes its address the same way, but no input chooses an address. | **Open.** Keying the float hash is the integer change again on the canonical bits (`foldedMultiply` would serve), left out of #1107 to keep it to the keys the review measured; until then a program keying by peer floats converts them to a string or a scaled integer key. |
 | JSON-14 | Low | `std/json-typed.ts` (`jsonEncodeNumber`), at `18f35868` | A `JsonNumber` is written with `w.raw`, its bytes as they are. What decoding and `setText` put there is one JSON number, checked by the tokenizer, but `bytes` and `count` are fields a program can assign, and bytes it assigns are written unchecked, as anything handed to `w.raw` is. A `count` past `bytes.length` is no overread: `text()` panics on the range, as `String.fromBytes` does, and `jsonEncode` stops with the writer's `JSON_WRITE_BAD_WINDOW` (-7). | **Accepted.** The program is trusted, and the input cannot reach those fields except through `number` and `setText`; docs/LANGUAGE.md ("Typed JSON") names the two ways to set one. |
+| JSON-23 | Low | `src/features/json/typed.ts` (`jsonUnknownPolicy`), `src/features/json/emit.ts` (`emitJsonDecodeBody`), `std/json-typed.ts` (`unknownFieldAs`) | A class's `unknown` option decides an unknown key in that class's objects whatever the decoder's `ignoreUnknown` says. So a program that leaves `ignoreUnknown` off to refuse every key it did not declare still has a key stepped over in an object of a class that says `unknown: "ignore"`, and JSON-4's duplicate of such a key goes unrefused there. The value of a skipped key is checked by the tokenizer and never stored: no field of the decoded value holds it. | **Accepted.** The class states it where its fields are declared, and it reaches no further: a class nested in it keeps its own policy ("ignore: a nested class keeps its own policy" in `tests/link/json_optional_default`, which decodes `{"inner":{"z":1}}` into a `Loose` whose `Strict` field refuses `z`), a nested class without the option follows the decoder, not the class around it ("ignore: a nested class without the option follows the decoder", "error: a nested class without the option follows the decoder"), and `unknown: "error"` refuses a key the decoder would skip ("error: an unknown key is an error when the decoder ignores them"). A class with `rest` takes neither value (NL2885, `tests/link/json_reject_unknown_rest`). |
+| JSON-24 | Low | `src/features/json/emit.ts` (`emitJsonReset`), `std/json-typed.ts` (`resetNumber`) | An optional field whose default its constructor assigns (`[]`, `new Map()`, `new C()`, `new JsonNumber()`) is reset in place when its key is missing: the array's length goes to 0, the map is cleared, the object's fields are set to what a new one holds, and the number to `0`. A reference the program kept to that array, map or object sees it emptied, and an object two fields share, of one value or two, is reset through both, as JSON-5's reuse decodes into it twice. | **Accepted.** The reset is what makes a decoder reused across inputs answer for each input alone: a missing key leaves no value an earlier input gave ("again: the array is empty", "again: the map is empty", "again: the nested object holds a new one's literals", "again: the number holds 0" in `tests/link/json_optional_default`), and the kept reference is pinned ("again: the reset is in place, so a kept reference sees it"), as is an object another value's field shares ("shared: a reset reaches the other value's field"). A default the reset cannot reach in full is refused at compile time: a constructor that assigns the field anything else, more than once or under a condition, or a constructor that does more than assign defaults (NL2883, `tests/link/json_reject_default_value`, `tests/link/json_reject_default_twice`, `tests/link/json_reject_default_conditional`, `tests/link/json_reject_default_ctor_extra`), or a nested class whose constructor takes arguments or does more than assign defaults (NL2884, `tests/link/json_reject_default_ctor_args`, `tests/link/json_reject_default_nested_extra`). docs/LANGUAGE.md ("Typed JSON") states the reset. |
+| JSON-25 | Low | `std/json-constraints.ts` (`jsonCheckPattern`), `src/features/json/emit.ts` (`emitJsonDecodeField`), #1880 | A class's `constraints` `pattern` is the program's, and the string it is matched against is the body's. `jsonCheckPattern` compiles the pattern each time a value meets it and keeps nothing, so the body chooses how many compiles run, one per string it puts under a `pattern` field, but never what is compiled. The match is one `Regex.test`, linear in the string whatever the pattern (regex.md). `format: "regex"` is the other way round: it compiles the body's string as a pattern (`isRegex`, `std/json-format.ts`), each time a value meets it, and keeps nothing. | **Accepted.** The patterns are fixed in the program and the compiler refuses one `nish/regex` cannot compile (NL2898, `tests/link/json_reject_constraint_pattern`); no input changes what is compiled. A pattern a backtracking matcher takes exponential time on answers at once: "pattern in linear time" in `tests/link/json_constraints` decodes 20,000 `a`s and a `b` against `^(a\|a)*$`. The compile `format: "regex"` runs on a body's string is bounded by `nish/regex`'s limits, refused at 100,000 instructions (`REGEX_MAX_INSTRUCTIONS`) or a 4 MiB slot table, and its program is dropped once the check answers; no check decodes such a pattern near those limits, so that bound is untested here. Nothing is shared between decoders or threads, so there is no lock to get wrong. |
+| JSON-26 | Low | `std/json-constraints.ts` (`jsonUnique*`, `jsonOrderStrings`), `src/features/json/emit.ts` (`emitJsonDecodeField`), #1880 | A `uniqueItems` constraint sorts a copy of the body's array to find a repeat, so the body chooses every element the sort compares, one sort per array it decodes. | **Accepted.** No hash is involved: the copy is sorted by `std/sort`'s merge sort, `O(n log n)` comparisons whatever the order, and a string comparison stops at the first differing unit (`jsonOrderStrings`, shorter first), so the work grows with the array the decoder has already read into memory and the copy is one array of its length. A `boolean[]` is refused past two elements with no copy. A repeat is refused once the sort brings it next to its twin: "uniqueItems strings", "uniqueItems i32", "uniqueItems boolean" and "uniqueItems u64" in `tests/link/json_constraints` print `-27` and keyword 14. No check times a sort of a hostile `uniqueItems` array. |
+| JSON-27 | Low | `std/json-typed.ts` (`coerceBegin`, `coerceDuplicate`, `coerceMissing`, `repair`), `src/features/json/emit.ts` (the `coerce` route), #1896 | A class that says `coerce: true` answers `JSON_DECODE_OK` for any body, a broken one included: reading stops where the text breaks, the fields not yet read keep their initializers, and only `d.stopped` (with `reason` and `errorAt`) says so ("stop: still OK" in `tests/link/json_coerce`). Within a body the tokenizer can read, a value that cannot convert losslessly, a missing key and a value that fails a `constraints` keyword each take the field's initializer (a `| null` field whose initializer is not a literal, such as a `new` or a call, takes `null` instead, so a nullable field's default is never built by a call the body triggers), an unknown key is skipped, and a repeated key keeps its first value and steps over the rest. So the body chooses which fields hold their defaults, and a program that forwards the raw body to a parser that keeps the last of a repeated key reads it differently, as JSON-3 describes. | **Accepted.** The class states it, and every repair is logged with its offset, code and action: "default: the log" in `tests/link/json_coerce` pins a repeated `id` as `DUPLICATE`/`DROPPED` and "default: a non-integral float defaults" that the first value stands (it reads 3, the repeat, when the first is not kept); "constraint: the field takes its default" and "constraint: logged as a constraint" pin a bound past its `maximum`; "strict: a string for an i32 is a type error" and "strict: an unknown key is an error" pin that a class without the option still refuses. The log keeps `maxRepairs` entries (16 by default) and counts the rest: "cap: every repair counted, the three missing keys too" and "cap: past the log answers -1" in the same case. The hard cap `JSON_REPAIR_LOG_CAP` (65,536 entries) on a raised `maxRepairs` is read from the code only: no check decodes that many repairs, so it is untested. A program that must refuse what it cannot read leaves the option off. |
 
 The layer closes the tokenizer's JSON-3: a duplicate of a field is
-`JSON_DECODE_DUPLICATE` at `std/json-typed.ts:1062`, before the second value is
+`JSON_DECODE_DUPLICATE` at `std/json-typed.ts:2131` (`duplicateField`), before the second value is
 read, and so is a duplicate key of a `Map` field, compared once decoded, so an
-escape does not hide one (`src/emit-json.ts:1158`, `emitJsonDecodeMapBody`).
+escape does not hide one (`src/features/json/emit.ts:2188`, `emitJsonDecodeMapBody`).
 
 ### Properties verified
 
@@ -351,7 +358,7 @@ Each is pinned by a line of `tests/link/std_json_typed`'s `expected.out`
 **Duplicate keys** are refused for a field at the top, in an array's element
 and with `ignoreUnknown` on: "a duplicate key: code", "nested: a duplicate key
 in an element", "ignoreUnknown: a duplicate field is still refused". The
-code written per class keeps one flag per field (`src/emit-json.ts:753`).
+code written per class keeps one flag per field (`src/features/json/emit.ts:1063`, `emitJsonDecodeBody`).
 
 **Unknown fields** are refused by default at the key's byte ("an unknown key:
 code", "an unknown key: errorAt", "nested: an unknown key in an element"),
@@ -368,7 +375,7 @@ read").
 an element", "nested: a missing key in a | null object").
 
 **Type confusion.** Each value is read by the reader of its field's type,
-which refuses every other token (`std/json-typed.ts:734`, `take`): a string
+which refuses every other token (`std/json-typed.ts:1759`, `take`): a string
 for an integer, an array for a scalar or a class, an object for an array, a
 number for a string, `null` for a field that is not `| null`, and a top-level
 value that is not an object ("a string for an i32: code" through "null at the
@@ -376,14 +383,14 @@ top: code", "nested: an element that is not an object", "nested: an object
 where the array is", "nested: null for an array that is not | null").
 
 An integer field takes only an integer written without a fraction or an
-exponent, in its range (`std/json-typed.ts:1168`): "a fraction for an i32", "an
+exponent, in its range (`std/json-typed.ts:2238`, `integer`): "a fraction for an i32", "an
 exponent for an i32", "2^31 for an i32", "-2^31 - 1 for an i32", "-1 for a
 u32", "2^32 for a u32", "2^63 for an i64", "-2^63 - 1 for an i64".
 
 `null` inside an array is a type error too ("null in an array of i32: code",
 "null in an array of objects: code", "null in an array of strings: code").
 Which field types may be read at all is the compiler's rule, held at the call
-over every class the call reaches (`src/json-typed.ts:344`), with a negative
+over every class the call reaches (`src/features/json/typed.ts:2631`, `jsonRefusal`), with a negative
 case per way in: `tests/cases/json_reject_field_type`,
 `json_reject_nested_field`, `json_reject_nullable_field`,
 `json_reject_nested_array`, `json_reject_generic_field`,
@@ -419,17 +426,17 @@ or element holds a value its type cannot ("enum: 1 names no member: code",
 it are kept").
 
 **A string enum is read without allocating** (anchored at `936ba0b1`, after
-#1627). `JsonDecoder.enumString` (`std/json-typed.ts:717`) takes one token
+#1627). `JsonDecoder.enumString` (`std/json-typed.ts:1742`) takes one token
 and answers `true` only at a string; any other value is `JSON_DECODE_TYPE`.
 The code the compiler writes then matches the string's decoded bytes against
 the members' strings with the key dispatch a class's keys use
-(`emitJsonEnumRead`, `src/emit-json.ts:1070`, through `emitJsonDispatch`):
+(`emitJsonEnumRead`, `src/features/json/emit.ts:1235`, through `emitJsonDispatch`):
 by length, then by a byte, then with `keyIs`. Nothing is copied, an escaped
 string matches as its unescaped bytes, and a string that is no member's,
 a prefix of one or one byte longer, is `JSON_DECODE_TYPE` with the field,
 element or map value keeping what it held. The member's string is written
 back from the constant table `String(r)` reads (`emitJsonEncodeEnum`,
-`:1051`), escaped by `w.string`. `tests/link/json_enum_string` pins it for a
+`:1198`), escaped by `w.string`. `tests/link/json_enum_string` pins it for a
 field, an array, a `| null` array, a `Map` value and a union tag: a
 non-member, a prefix (`"admi"`), a longer string (`"admins"`), a number,
 another case (`"Admin"`) and a non-member element each answer `-20` at the
@@ -492,7 +499,7 @@ field names decode", "names: a duplicate through an escape: code").
 
 **The options and `JsonNumber`** (at `18f35868`). A class's
 `static readonly json` is read where the class is declared
-(`checkJsonOptions` in `src/json-typed.ts`), and the only thing it changes in
+(`checkJsonOptions` in `src/features/json/typed.ts`), and the only thing it changes in
 the written code is which key a field is dispatched and written under and
 whether its missing key stores the initializer: a key still reaches one field
 or none, because two fields with one key are refused at compile time, a rename
@@ -529,7 +536,7 @@ subclass (`json_reject_options_subclass`) and a generic class
 **Depth.** The decoding recurses only into a container the tokenizer has
 opened, so `maxDepth` bounds it: "limits: depth", and "limits: a depth bomb"
 over 1,000 nested objects. An encoding stops at the writer's first failure
-(`src/emit-json.ts:1237`), so an object that holds itself ends at the writer's
+(`src/features/json/emit.ts:2284`, `emitJsonStopIfFailed`), so an object that holds itself ends at the writer's
 depth limit instead of the stack: "encode: an object that holds itself ends at
 the writer's depth", "encode: and through an array".
 
@@ -544,7 +551,7 @@ answers the value the field held or its type's zero.
 
 **What the code may do is what its callers are told.** A decoding is given
 facts that say it writes through both arguments, keeps them, allocates and
-lets the allocation escape (`src/attributes.ts:3591`), so no caller's arena
+lets the allocation escape (`src/analysis/attributes.ts:3591`), so no caller's arena
 scope, loop pass or `using a = arena()` block reclaims what a decode stored
 (`tests/cases/json_reject_arena_block`, NL2424).
 
@@ -552,9 +559,9 @@ An encoding hands the writer to the writer's methods and the helpers, whose own
 facts the fixpoint carries, and reads `value` only, which is what lets one run
 inside such a block ("encode: inside a using arena() block, every pass writes
 the same text"). No array a route reaches is laid out inline
-(`src/inline-arrays.ts:752`), and a constructor the decoder calls in another
+(`src/analysis/inline-arrays.ts:752`), and a constructor the decoder calls in another
 module is made callable there rather than linked `internal`
-(`src/generics.ts:1642`).
+(`src/checker/generics.ts:1642`).
 
 **A tagged union's tag is checked** (`tests/link/json_tagged_union`'s
 `expected.out`, by label): a tag that names no variant ("unknown", "member"
@@ -571,20 +578,24 @@ holds, decodes whole ("deep 15 0 -1 15"), and one level more is the
 tokenizer's depth error, raised while reading ahead before anything is decoded
 ("deep 16 -9"). The depth limit is checked by the read-ahead's `skipValue` as
 by any read, so no body is read ahead past `maxDepth` levels.
-`JsonDecoder.unionReread` counts the bytes read twice: the chain re-reads
-3,248 bytes of 384 ("deep reread 3248 of 384 true"), an `Add` of 20 numbers
-whose tags all come last 1,014 of 545 ("wide reread 1014 of 545 true"), and a
-tree written tag first, as `jsonEncode` writes it, none ("tree reread 0 of 153
-true"). What pins the bound is those exact counts: a read-ahead that re-scans
-more changes them. The `true` after each, the count checked against
-`maxDepth` times the input's length, cannot fail on its own, because the
-depth limit caps a quadratic re-scan as well. The counter sees the spans
-`enterUnion` reads again, from a union's `{` to the end of its tag; the keys
-`unionTag` steps over and then fails on (an unknown tag, a tag that is not a
-string) are not counted, and are read once more at most before the decode
-stops. It stops at `i32`'s largest value, which only a `maxDepth` above 128
-or an input past about 16.8 MiB at depth 128 could reach, so no input
-overflows it.
+`JsonTokenizer.unionReread` counts the bytes read twice, read through
+`JsonDecoder.unionReread()`: the chain re-reads 3,248 bytes of 384 ("deep
+reread 3248 of 384 true"), an `Add` of 20 numbers whose tags all come last
+1,014 of 545 ("wide reread 1014 of 545 true"), and a tree written tag first,
+as `jsonEncode` writes it, none ("tree reread 0 of 153 true"). What pins the
+bound is those exact counts: a read-ahead that re-scans more changes them. The
+`true` after each, the count checked against `maxDepth` times the input's
+length, cannot fail on its own, because the depth limit caps a quadratic
+re-scan as well. The counter lives in the tokenizer, not the decoder, as the
+decision on #1406 keeps union state out of `JsonDecoder`: `rewindObject`, whose
+only caller is `enterUnion`, adds the span it goes back over, from a union's
+`{` to the end of its tag, and `reset` clears it. It takes the slot of a field
+nothing read, so `JsonTokenizer` stays 120 bytes and a tokenizer that never
+rewinds stores no more than before. The keys `unionTag` steps over and then
+fails on (an unknown tag, a tag that is not a string) are not counted, and are
+read once more at most before the decode stops. It stops at `i32`'s largest
+value, which only a `maxDepth` above 128 or an input past about 16.8 MiB at
+depth 128 could reach, so no input overflows it.
 
 **A `JsonRaw` value is checked as any value is** (#3170): `raw` steps over
 the value with the tokenizer's `skipValue` before it copies a byte, and a
@@ -670,6 +681,13 @@ strings keep only the strings").
   `jsonEncodeNumber`.
 - `${name}: rejected with ${needles.map((n) => `"${n}"`).join(", ")}`, for
   each `tests/cases/json_reject_*` case named above.
+- `link/${name}: exits with ${wantCode} and stdout matches expected.out`, for
+  `json_optional_default`: the JSON-23 and JSON-24 lines quoted above.
+- `link/${name}: rejected with "${needle}"`, for `json_reject_default_value`,
+  `json_reject_default_twice`, `json_reject_default_conditional`,
+  `json_reject_default_ctor_extra`, `json_reject_default_ctor_args`,
+  `json_reject_default_nested_extra` and `json_reject_unknown_rest`
+  (JSON-23, JSON-24).
 - `performance gate: ${source} compiles with no performance warning (--number-mode ${mode})`,
   for `std/json-typed.ts` in both number modes.
 - `${name}: native output matches .out`, for `map_key_int_collide`

@@ -1,6 +1,6 @@
 {
   "name": "nish",
-  "version": "0.72.0",
+  "version": "0.74.0",
   "description": "Nish: an ahead-of-time compiler from a static subset of TypeScript to LLVM IR",
   "license": "MIT",
   "type": "module",
@@ -82,7 +82,7 @@
     "test:nish": "bash scripts/nish-harness.sh tests/nish/run.ts build/nish-runner",
     "test:cli": "bash scripts/nish-harness.sh tests/nish/cli.ts build/nish-cli",
     "test:node": "node tests/differential/unmodified.js",
-    "lint": "node scripts/check-filenames.mjs && node scripts/check-install-scripts.mjs && node scripts/rfc-specs.mjs && node scripts/wrap-casts.mjs && biome check .",
+    "lint": "node scripts/check-filenames.mjs && node scripts/check-install-scripts.mjs && node scripts/rfc-specs.mjs && node scripts/wrap-casts.mjs && node scripts/old-idioms.mjs && biome check .",
     "lint:fix": "biome check --write .",
     "lint:dead": "knip --no-progress",
     "format": "biome format --write .",
@@ -115,9 +115,9 @@
   ],
   "devDependencies": {
     "@amritk/generate-markdown": "0.12.0",
-    "@biomejs/biome": "2.6.10",
+    "@biomejs/biome": "2.6.11",
     "@types/node": "^26.6.11",
-    "knip": "6.53.0",
+    "knip": "6.56.0",
     "typedoc": "0.28.20",
     "typescript": "^6.0.3"
   }

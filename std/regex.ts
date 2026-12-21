@@ -2228,7 +2228,7 @@ const regexSortPoints = (a: i32[]): void => {
   // Every slot is written before it is read; each loop tests its index
   // against `tmp`'s own length. Made before `n`: a call after it would end
   // the fact that `n` is `a`'s length.
-  const tmp: i32[] = a.slice()
+  const tmp: i32[] = regexZeros(toI32(a.length))
   const n: i32 = toI32(a.length)
   // Unsigned: a run's bounds are at most the length plus a width below it,
   // and `i` and `j` stop at the run's end, so nothing here wraps.
@@ -2365,7 +2365,7 @@ const REGEX_SCAN_WIDTH: i32 = 3
  * depend on which they are.
  *
  * This loop is what runs under Node. Natively the compiler replaces the calls
- * to it with that kernel (`src/kernels.ts`), as it does `nish/text`'s
+ * to it with that kernel (`src/features/simd/kernels.ts`), as it does `nish/text`'s
  * `indexOfAnyFrom`. Every caller hands it a `from` in `[0, length]`, a depth
  * of 1 to `REGEX_SCAN_DEPTH`, a window of 1 to `REGEX_SCAN_WIDTH` positions
  * inside it and a `masks` 288 bytes a position long.

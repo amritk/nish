@@ -1,0 +1,1 @@
+schema: refused/ref-cycle.json: #/$defs/x/$ref: this `$ref` is part of a cycle of `$ref`s that names no schema

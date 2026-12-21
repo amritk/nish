@@ -1,0 +1,1 @@
+main.ts:6:62: error: `Doc.json` constrains `n` twice: each field is renamed and made optional at most once, and no two fields share a key on the wire

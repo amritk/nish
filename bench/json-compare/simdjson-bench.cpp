@@ -11,6 +11,10 @@
 //
 // Typed reads `performances` and nothing after it: On-Demand never looks at
 // the members that follow, where the other typed decoders scan to the end.
+// typed-full is the same decode over the whole document: every top-level
+// member is visited, `performances` read as typed reads it and every other
+// one skipped to its end, and the document checked to end there. It prints
+// typed's checksum line.
 //
 // The folds and the mutation of the input are bench/json-compare/run.mjs's.
 //
@@ -204,6 +208,25 @@ static std::vector<Performance> readCatalog(ondemand::parser &parser, padded_str
   return out;
 }
 
+// The whole document visited: On-Demand skips a member's value when the
+// loop moves past it without reading it, so every byte is scanned.
+static std::vector<Performance> readCatalogFull(ondemand::parser &parser, padded_string &doc) {
+  std::vector<Performance> out;
+  ondemand::document d = parser.iterate(doc);
+  for (auto field : d.get_object()) {
+    if (field.unescaped_key().value() == "performances") {
+      for (ondemand::object obj : field.value().get_array()) {
+        out.push_back(readPerformance(obj));
+      }
+    }
+  }
+  if (!d.at_end()) {
+    std::fprintf(stderr, "typed-full: the document does not end after its object\n");
+    std::exit(1);
+  }
+  return out;
+}
+
 static uint64_t foldBytes(uint64_t h, std::string_view s) {
   for (char c : s) {
     h = fold(h, static_cast<unsigned char>(c));
@@ -353,7 +376,7 @@ static int64_t now_ns() {
 
 int main(int argc, char **argv) {
   if (argc < 5) {
-    std::fprintf(stderr, "usage: simdjson-bench <tokenize|typed|serialize> <file> <iterations> <at>\n");
+    std::fprintf(stderr, "usage: simdjson-bench <tokenize|typed|typed-full|serialize> <file> <iterations> <at>\n");
     return 2;
   }
   std::string_view workload = argv[1];
@@ -391,13 +414,14 @@ int main(int argc, char **argv) {
     ondemand::document d = parser.iterate(doc);
     walk(d.get_value(), verify);
     std::printf("tokenize %" PRIu64 " %ld %.17g %" PRIu64 "\nns %" PRId64 "\n", h, tokens, numbers, verify.h, elapsed);
-  } else if (workload == "typed") {
+  } else if (workload == "typed" || workload == "typed-full") {
+    bool full = workload == "typed-full";
     uint64_t h = 0;
     size_t count = 0;
     t0 = now_ns();
     for (long r = 0; r < iterations; r++) {
       mutate(r);
-      std::vector<Performance> c = readCatalog(parser, doc);
+      std::vector<Performance> c = full ? readCatalogFull(parser, doc) : readCatalog(parser, doc);
       h = fold(h, foldCatalog(c));
       count = c.size();
     }

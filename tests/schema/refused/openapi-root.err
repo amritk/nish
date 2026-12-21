@@ -1,0 +1,1 @@
+schema: refused/openapi-root.json: #: --root names the root schema, and an OpenAPI document has none; each `components.schemas` key names its class

@@ -170,7 +170,7 @@ const past = stdLines.filter((line) => /^(4 |5 |compact)/.test(verdictOf(line)))
 console.log(`std/: ${picked} lines compact, ${refused} refused by test 5, ${past} past test 3`)
 // Test 3's lines: a class's own saving under the floor is named first
 // (`<class> saves A → B, under ...`), and a holder's is named only when the
-// class saves none of its own (src/compact-rule.ts).
+// class saves none of its own (src/analysis/compact-rule.ts).
 /** Test 3's verdicts in `lines`, counted by whose bytes they save. */
 const thirds = (lines) => {
   const third = lines.map(verdictOf).filter((verdict) => verdict.startsWith("3 "))

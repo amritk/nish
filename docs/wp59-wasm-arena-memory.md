@@ -1,11 +1,12 @@
 # WP59: The wasm arena in a second, unexported memory
 
-**Status: proposed, design only.** Nothing here is built. A `--profile
-wasm-host` module still has one memory, exports it, and holds every pointer
-and length its kept graph traces to the arena
+**Status: S1 and S2 landed behind `NISH_WASM_MEMORIES=2`** (#3526, #3542);
+S3, the default, and S4 remain. Without the flag a `--profile wasm-host`
+module still has one memory, exports it, and holds every pointer and length
+its kept graph traces to the arena
 ([security record](security/wasm-host.md), WH-10). The stages are in §9 and
-on [its open-work issue](https://github.com/amritk/nish/issues/1861). S3 waits on the
-owner (§8). The plan that tracks the stages is
+on [its open-work issue](https://github.com/amritk/nish/issues/1861). The owner
+answered §8 on #1953 (2026-11-22). The plan that tracks the stages is
 [`.claude/plans/wp59-wasm-arena-memory.plan.md`](../.claude/plans/wp59-wasm-arena-memory.plan.md).
 
 Every claim about today's compiler is anchored at commit `d38a94b0`, on
@@ -58,13 +59,13 @@ Every reader of the module's memory from the JavaScript side, at `d38a94b0`:
 
 | Who | Where | What it reads or writes | In the arena? |
 | --- | --- | --- | --- |
-| `views()` / `layout` | `src/interop-wasm.ts:1645` (`heapViews`), `:1659` (`heapViewsNew`), `:1725` (`layoutLoader`) | whole-memory typed arrays; the layout names each exported storage's `{ at, length }` | Storage is not. The views also cover the arena, the stack, static data and root tables. |
+| `views()` / `layout` | `src/interop/wasm.ts:1645` (`heapViews`), `:1659` (`heapViewsNew`), `:1725` (`layoutLoader`) | whole-memory typed arrays; the layout names each exported storage's `{ at, length }` | Storage is not. The views also cover the arena, the stack, static data and root tables. |
 | a ring | `runtime/page.mjs:76` (`ringOver`), `:87` | `Int32Array(memory.buffer, at, length)` over a layout entry | no: module storage |
-| an export's array argument | `src/interop-wasm.ts:1140` (`arrayIn`) | `raw.nish_alloc_array`, then `new Ctor(memory.buffer, data, n).set(value)` | **yes** |
+| an export's array argument | `src/interop/wasm.ts:1140` (`arrayIn`) | `raw.nish_alloc_array`, then `new Ctor(memory.buffer, data, n).set(value)` | **yes** |
 | an export's array result | `:1168` (`arrayOut`), `:1184` (`copyBack`) | reads, or writes back, an arena array's elements | **yes** |
 | an export's string result | `:1178` (`stringOut`) | a `{ i64 len, bytes }` header, read before the mark is released | **yes**, or static data |
-| a host import's string argument | `:1388` (`text`); `src/emit-strings.ts:636`–`:643` (`emitHostString`) | `(p, n)` of any string the module holds | **yes** for a built string, static data for a literal |
-| a host import's window | `:1363` (`win`); `src/emit-strings.ts:652`–`:682` (`emitHostWindow`) | a whole-memory view plus the data offset of *any* array | **yes** for a local array, no for storage |
+| a host import's string argument | `:1388` (`text`); `src/codegen/strings.ts:636`–`:643` (`emitHostString`) | `(p, n)` of any string the module holds | **yes** for a built string, static data for a literal |
+| a host import's window | `:1363` (`win`); `src/codegen/strings.ts:652`–`:682` (`emitHostWindow`) | a whole-memory view plus the data offset of *any* array | **yes** for a local array, no for storage |
 | a panic's message | `:912` (`panicText`) | `Uint8Array(memory.buffer, msg, len)` | **yes** for a built `panic(msg)` string |
 | the arena bracket | `:1011` | calls `nish_root_keep(mark)` or `nish_arena_release(mark)` | not read by JavaScript |
 
@@ -76,7 +77,7 @@ Most of what the page can write is not data it was meant to see:
   `scripts/build.sh:1025`);
 - **compiler output**: the root tables `@<sym>.root`; the root slots, the
   `internal` storage data that root storage keeps; and the trace descriptors
-  `@nish.trace.N`, `internal constant`s that `src/emit-root.ts:227` writes.
+  `@nish.trace.N`, `internal constant`s that `src/features/module-storage/root.ts:227` writes.
   `constant` is a promise to LLVM, not to the engine: a wasm data segment is
   writable memory.
 
@@ -210,8 +211,9 @@ that does the build run `wasm-opt` itself, as `:1066` does, with
 `--enable-multimemory` beside `--enable-bulk-memory`. Binaryen supports
 multi-memory (`features.json`, §6). §12 ran without binaryen installed, so it
 never met the inner `wasm-opt`. S1's tests cover the build with it. The
-script lives in `scripts/`. It uses no construct, so the rolling freeze (§7)
-does not touch it.
+script lives in `runtime/wasm-memories.mjs`, beside the runtime it links. It
+is JavaScript, uses no construct, so the rolling freeze (§7) does not touch
+it.
 
 ## 4. What moves and what stays, with a reason each
 
@@ -220,7 +222,7 @@ does not touch it.
 | the arena (every object a call or the kept graph allocates) | 0, unexported | The point of the work package: what WH-10 leaves standing lives here. LLVM 18 can only load and store memory 0 (§3.1). |
 | root slots, root tables, trace descriptors | 0, unexported | The trace trusts them. Today a page can rewrite a descriptor (§2, §10.1). |
 | the stack, static data, `nish_arena`, `nish_roots`, scratch | 0, unexported | Runtime state the page never had a reason to see. Static data includes every string literal and the panic texts. |
-| exported module storage | 0, mirrored in 1 at the same offset | Codegen indexes storage like any array (`src/emit-arrays.ts:2085`–`:2102`: a `%struct.nish_array` header over a `.data` global), so storage flows wherever an array flows, and which memory a pointer names is not known statically. It stays in 0, where every access works, and the mirror is what the page sees (§4.1). |
+| exported module storage | 0, mirrored in 1 at the same offset | Codegen indexes storage like any array (`src/codegen/arrays.ts:2085`–`:2102`: a `%struct.nish_array` header over a `.data` global), so storage flows wherever an array flows, and which memory a pointer names is not known statically. It stays in 0, where every access works, and the mirror is what the page sees (§4.1). |
 | the rings | 1, as part of the mirror | A ring is a storage layout entry (`runtime/page.mjs:76`). Its offsets do not change. |
 | the `views()` typed arrays | over memory 1 | `views()` builds them over the exported `memory.buffer`, which is now memory 1, so each one reads the mirror at the offset `layout` gives. They hold no view of memory 0. §4.2 says when they are rebuilt. |
 | module storage that is not exported | 0 only | The page has no layout entry for it, so no mirror is made. |
@@ -278,13 +280,13 @@ over and calls `views()` again when it changes (`docs/wp50-wasm-host.md`
 linked module does not hold a storage's size: `scripts/build.sh:1012`–`:1016`
 exports each `<name>.data` symbol as a global holding its address, and the
 loader's `length` and `stride` are literals in the loader's JavaScript
-(`src/interop-wasm.ts:1738`). So the rewrite takes its two inputs from two
+(`src/interop/wasm.ts:1738`). So the rewrite takes its two inputs from two
 places:
 
 - **`at`**, from the linked module: the exported `<name>.data` global's
   initial value, the address the loader's `layout` reads at run time;
 - **the size in bytes**, from the objects S1 links: `<name>.data` is a
-  `[<length> x <slot>]` global (`src/emit-arrays.ts:2091`–`:2094`), and a
+  `[<length> x <slot>]` global (`src/codegen/arrays.ts:2091`–`:2094`), and a
   wasm object records each data symbol's size, which `llvm-nm -S` prints
   (§12.5: 400 bytes for `[100 x i32]`, 240 for ten 24-byte cells). The
   objects exist because S1 compiles each input with `-c` before the link
@@ -402,14 +404,14 @@ to exactly one:
 
 - **An export call.** The loader's array arguments, the results it reads
   (`arrayOut`, `stringOut`) and its copy-back blocks are taken after the
-  export's mark (`src/interop-wasm.ts:992`). They are released with the arena
+  export's mark (`src/interop/wasm.ts:992`). They are released with the arena
   bracket in the call's `finally` (`:1005`–`:1011`), after the loader has
   read every result. The loader resets the exchange area itself, with a new
   export, `nish_exchange_reset()`, called in that `finally` beside
   `nish_arena_release(mark)` (no root storage) or `nish_root_keep(mark)`
   (root storage). Nothing in the area is kept in either case. The reset is
   not part of `nish_arena_release`, because compiled code also calls that at
-  scope exits (`src/emit.ts:839`, `:851`, `:1383`), in the middle of a call
+  scope exits (`src/codegen/emit.ts:839`, `:851`, `:1383`), in the middle of a call
   whose exchange blocks are still live.
 - **A host-import call.** Before the import, the runtime takes an exchange
   mark. The import's strings and its non-storage windows are copied in above
@@ -418,7 +420,7 @@ to exactly one:
   space of one import, not the sum of them.
 
 Neither scope nests inside itself. A page that calls an export from inside an
-import is refused today (`NishReentry`, `src/interop-wasm.ts:987`), so an
+import is refused today (`NishReentry`, `src/interop/wasm.ts:987`), so an
 import's mark is always above its export's blocks, and resetting it never
 releases them.
 
@@ -533,8 +535,8 @@ build is the owner's call (§8).
 WP59 adds no language construct and no builtin, so `src/` can ship it in the
 release that builds it:
 
-- the emitter and loader changes in `src/interop-wasm.ts` and
-  `src/emit-strings.ts` are code the compiler *writes*, not code it is
+- the emitter and loader changes in `src/interop/wasm.ts` and
+  `src/codegen/strings.ts` are code the compiler *writes*, not code it is
   written in;
 - the inline assembly lives in `runtime/runtime-wasm.c`, the runtime a
   `wasm-host` module links, not in the compiler's source;
@@ -575,7 +577,7 @@ the default and waits on both.
 
 What lands:
 
-- `scripts/wasm-memories.mjs`, the rewrite in §3.2;
+- `runtime/wasm-memories.mjs`, the rewrite in §3.2;
 - the `wasm-host` link step that runs it (behind `NISH_WASM_MEMORIES=2`, off
   by default). It compiles objects with `-O` and links them with none, as
   `NISH_WASM_OPT=0` does, so clang runs no `wasm-opt` inside the link (§3.2).
@@ -588,7 +590,7 @@ What lands:
 - in `runtime/runtime-wasm.c`, `nish_page_copy_in`, `nish_page_copy_out`,
   `nish_page_fill` and `nish_page_grow` over memory 1, compiled with
   `-mmultimemory`;
-- the new runtime calls reserved in `src/c-symbols.ts`, if any are libc
+- the new runtime calls reserved in `src/capabilities/c-symbols.ts`, if any are libc
   names.
 
 Tests:
@@ -606,12 +608,43 @@ Tests:
 - `node tests/run.js c-symbols`;
 - with the flag off, no IR or module byte moves.
 
+What S1 built differs from the plan above in three places:
+
+- **Memory 1 is sized from `__data_end`, not from the mirrors.** S1 makes no
+  mirror, and under LTO the objects hold one module, so `llvm-nm -S` names no
+  `<name>.data` symbol to size. The flagged link adds
+  `-Wl,--export=__data_end`, the rewrite reads that global's initial value
+  (the end of all static data, which every mirror lies below) and drops the
+  export, so memory 1's minimum is
+  `max(1, ceil((__data_end + exchange) / 64 KiB))` pages, with a 1 MiB
+  exchange area. It over-counts by the static data that is not storage. S2
+  may size it from the mirrors once they exist.
+- **`--threads` is refused by `scripts/build.sh`** (exit 2, "cannot link
+  --threads"), before the link, since a shared memory 0 and the rewrite are
+  not designed together: §11 leaves shared memory and threads out.
+- **`NISH_WASM_MEMORIES=2` under another profile is refused** (exit 2), and
+  any value but 1 or 2 is refused under every profile, so the flag never
+  links one memory where it asked for two ("wasm-memories:
+  NISH_WASM_MEMORIES=2 under another profile is refused with exit 2").
+- **wasm-opt.** With binaryen on `PATH`, the build runs `wasm-opt -Oz
+  --enable-multimemory --strip-target-features` on the rewritten module. A
+  stand-in `wasm-opt` pins that call, its flags and the two-memory module
+  it is handed ("wasm-memories: NISH_WASM_MEMORIES=2 runs wasm-opt -Oz
+  --enable-multimemory --strip-target-features on the rewritten module").
+  Real binaryen on the rewritten module is untested: no CI job installs it.
+
+The tests are the `wasm-memories` section of `tests/run.js`
+(`node tests/run.js wasm-memories`, and `node tests/run.js wasm-host` runs it too), over the fixtures in
+`tests/wasm-memories/fixture.mjs` and over `examples/arrays.ts` built
+with and without the flag. The loader still reads the module's `memory`
+export as memory 0, so a flagged module is instantiated by hand until S2.
+
 ### S2. Every crossing goes through the exchange area
 
 What lands:
 
-- the loader (`src/interop-wasm.ts`) and the emitted host-import glue
-  (`src/emit-strings.ts`) do §5's copies;
+- the loader (`src/interop/wasm.ts`) and the emitted host-import glue
+  (`src/codegen/strings.ts`) do §5's copies;
 - the runtime syncs the storage mirror around exports and imports (§4.1);
 - `views()` is built over memory 1;
 - the runtime exports §5 relies on, all behind the flag:
@@ -643,6 +676,116 @@ Tests:
     writes are in the array after it;
   - a ring pushed by the page between calls and inside an import;
 - `nish-cmp` `DECLARED` entries for the IR that moves.
+
+What S2 built differs from the plan above in these places:
+
+- **No `nish_copy_back` export.** Copy-back reuses `nish_export_out`: the
+  loader asks it for the array's `[u64 len][bytes]` in memory 1 and sets the
+  caller's typed array from there, so §5.2's two exports are one. Strings
+  out go through `nish_string_out`, which copies a `{ i64 len, data[] }`
+  from the arena or from static data into the exchange area.
+- **The mirror is named in the IR.** Each storage an export can reach is a
+  `; nish.mirror <symbol> <bytes>` line in the `.ll`; the flagged link turns
+  those lines into a table the runtime's `nish_mirror_in` and
+  `nish_mirror_out` walk. The lines are comments, so a link without the flag
+  makes the same module, but the `.ll` moves, and with it the order the gfx
+  demos gallery links in (it sorts by the `.ll`'s hash): `demos/` is
+  rebuilt with no code change in any demo.
+- **Host imports are wrapped at the link.** The compiler emits a
+  `__wrap_<name>` per host import, marked `; nish.cross <name>`, and the
+  flagged link passes `-Wl,--wrap=<name>` for each, so without the flag the
+  wrappers are dead and dropped. A wrapper copies the mirror out, places
+  each string and window in the exchange area (`nish_import_text`,
+  `nish_import_lend`, `nish_import_place`), calls the import, then copies
+  windows and the mirror back in (`nish_import_end`). One call lends at most
+  16 windows; a 17th panics "a host import lends more than 16 windows".
+- **The flag is read when the program compiles.** `NISH_WASM_MEMORIES=2`
+  gates every crossing the compiler writes: the `; nish.cross` and
+  `; nish.mirror` lines, the `nish_lend_result` call before an export
+  returns, and the loader's exchange-area paths. Without it the `.ll` and the
+  loader are the ones `main` writes, so a one-memory build carries no
+  crossing code. Under the flag the `.ll` carries `; nish.memories 2`, and
+  `scripts/build.sh` refuses to link it without the flag; a module compiled
+  without the flag and linked with it gets a warning, not a refusal, since
+  its one-memory loader still reaches only memory 1. So no
+  `nish-cmp` program's IR moves and S2 adds no `DECLARED` entry:
+  `node tests/nish-cmp.js --no-sidecars` agrees on the five programs with a
+  host import or an exported storage that an earlier, ungated draft moved.
+- **An `_out` call takes only what the program lent.** An export that
+  returns a string or typed array names it, before it returns, with
+  `nish_lend_result(p, elem)` (`elem` 0 for a string); each array the loader
+  brings in through `nish_alloc_array_from` is recorded with its element
+  size, at most 64 per call. `nish_export_out` copies out only the returned
+  array or a recorded argument at the element size it was lent at, and
+  `nish_string_out` only the returned string, each once; anything else, and
+  a second copy of the same value, panics "a value crossing to the page is
+  not the program's". `nish_exchange_reset` clears the record when the call
+  ends. `nish_alloc_array_from` refuses a block below the exchange area or
+  past its mark, an element size of 0 or over 16, and a length whose bytes
+  pass the mark (a division, so a length near 2^61 cannot wrap into a fit;
+  every such length is also past `nish_alloc_array`'s 2^31 cap). Every site
+  that lowers the arena's top drops the records naming blocks above the new
+  top, so a record never outlives its block, and `nish_arena_release` and
+  `nish_runtime_root_keep` refuse a mark outside the arena's live span.
+- **The page copies are bounded (WH-12).** `nish_page_copy_in` and
+  `nish_page_copy_out` trap on any range of memory 0 below the arena's
+  highest top since the module started (below the heap before the arena
+  starts) or past its end. Every site that lowers the arena's top raises
+  that high-water mark first: the runtime's five (`nish_reset_arena`,
+  `nish_free_arena`, `nish_arena_release`, the root compaction and reset) go
+  through one macro, and under the flag the compiler's loop-pass rewind calls
+  `nish_arena_release` instead of storing the top inline, so bytes a call
+  released and the next call has not zeroed stay out of the page's reach, as
+  do static data and every live block.
+- **The mirror costs every crossing.** Every export call copies each
+  exported storage region in from memory 1 when it is entered and out when
+  it returns, and every host-import call copies them out before the import
+  and in after it, whether or not the call touches storage: a program with
+  N bytes of exported storage moves 2N bytes per export call and 2N per
+  import call. S2 does not measure it; S3's budget does (§9).
+
+The checks are the `wasm-memories crossings` and `wasm-memories hosted`
+groups of `node tests/run.js wasm-memories`. Each program compiles and links
+once per memory count, the one-memory side without the flag:
+
+- "without NISH_WASM_MEMORIES the IR and the loader carry none of the
+  crossing, and with it each export lends what it returns", "the
+  module-storage program names each exported storage's bytes for the mirror,
+  and only under the flag" and "each host import has a crossing wrapper the
+  link sends its calls through, and only under the flag";
+- "arrays.ts answers alike over one memory and two, arrays in, out and
+  copied back, and a call after a trap";
+- "strings from the arena and from static data, and arrays in, back and
+  out, answer alike over one memory and two";
+- "a thousand calls that copy a string and an array out leave the exchange
+  area's mark where one call left it";
+- "a string or array header the program does not hold, a window past the
+  exchange area, and a page copy into or out of the program's static data,
+  are refused, and the next call answers";
+- "a page copy out of arena bytes a call released is refused: the span
+  starts at the arena's highest top";
+- "an array the page lent goes out once, at its own element size, never as
+  a string, and a returned string goes out once, never as an array";
+- "a window below the exchange area, past its mark, of element size 0 or
+  32, or of a wrapping length, is refused, and a call lends at most 64
+  arrays";
+- "over two memories the page's storage views and the module's statics see
+  each other's writes, and a grown memory 1 answers new views", and "over
+  two memories with --memory, memory 1 is fixed and the mirror still carries
+  the storage";
+- "an array argument, strings, windows, a storage window and two windows
+  over one array reach the page alike over one memory and two";
+- "100,000 host-import calls leave memory 1's exchange mark where it was";
+- "a panic's text crosses whole over one memory, and over two is cut at a
+  character boundary to memory 1's 4 KiB reserve";
+- "under --memory, an array that fills the exchange area to its panic
+  reserve crosses, and one element more panics \"exchange area full\"".
+
+Untested in S2: the 17th-window panic; a ring pushed by the page inside an
+import (`std/host/ring.ts` is not driven under the flag); the 100,000-call
+loop under `--memory` (it runs without it); and the `persist` section and
+the page examples with the flag on, which S3 runs when two memories become
+the default.
 
 ### S3. The default, the fallback and the budget *(owner's decisions, §8)*
 
@@ -719,7 +862,30 @@ Tests:
    `nish_slot` (`runtime/runtime-wasm.c:375`) still holds that slot's
    *target* to the arena should be checked before S1. If it does not, it is
    a WH-10 sibling for the single-memory build, fixed there with bounds. The
-   two-memory build is immune either way.
+   two-memory build is immune either way once memory 0 leaves the page's
+   reach (S2, below).
+
+   **Checked (S1): it holds the target, not the slot.** `nish_slot`
+   (`runtime/runtime-wasm.c:675`) bounds the pointer it reads with
+   `nish_area_end` before it follows it, so a slot's *target* stays in the
+   arena or, for a string, the static data. The slot's own address,
+   `p + d->at[i]` in `nish_fields` (`:687`), is not bounded: a forged
+   `at[i]` reads a word anywhere in memory 0 (or past its end, a bare
+   `memory access out of bounds` trap), and when that word happens to name
+   a block in the kept region, the slot is pushed to `nish_tr.slots` and
+   the compaction later rewrites the word, a write outside the arena (the
+   shadow stack, the static data, the scratch). A forged `to[i]` makes the
+   trace read a descriptor from any address, and a forged `count` walks
+   `at` and `to` past their arrays; neither writes outside the arena by
+   itself. So it is a WH-10 sibling for the single-memory build: the page
+   gains no byte it did not already hold, but it can make the runtime
+   overwrite its own stack or data. The fix there is a bound on the slot
+   address (`p + at[i] + 4` within the block `nish_visit` checked), left to
+   a later stage; the record holds it open as WH-12. The two-memory build is not
+   immune in S1: `nish_page_copy_in` and `nish_page_copy_out` are exports
+   that take any memory-0 address, so a page can still rewrite a descriptor
+   through them. It becomes immune only once S2 routes the crossings and
+   those helpers stop taking a page-chosen memory-0 address.
 2. **The arena's entry points stay exported.** `nish_arena_release`,
    `nish_alloc_array` and the rest (`scripts/build.sh:1020`) are exports the
    loader calls. §5 adds more that take an offset into memory 0:
@@ -1089,7 +1255,7 @@ ld1(): 2.5 ns per call (true)
 S1's `nish_page_fill` is the one instruction of §3's four that §12.1 does not
 run. It is emitted and run here. The same step shows where the rewrite reads a
 storage's size (§4.2): `storage.ll` declares two `.data` globals the way
-`src/emit-arrays.ts:2091`–`:2094` does, and `llvm-nm -S` prints each one's size
+`src/codegen/arrays.ts:2091`–`:2094` does, and `llvm-nm -S` prints each one's size
 from the object. `rewrite.mjs` is §12.2's.
 
 `fill.c`:

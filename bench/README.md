@@ -207,6 +207,9 @@ because a squash merge does not keep the branch's own commits.
   Nish still makes the checks above (an overflow check on `v * 75 + 74` and a
   bounds check per `add`) where Rust makes neither; under this much contention
   the locked add, not the checks, sets the pace.
+  A later unpinned run puts it 1.53x to 1.67x behind Rust, with spreads of 45% to 70%
+  ([docs/perf-gaps.md](../docs/perf-gaps.md#par-histogram-atomic-slower-than-every-column-111-to-167)):
+  the two records disagree, and neither is settled until a quiet-host run.
 - `par-nbody`: 1.11x to 1.17x behind Rayon, past 1.10x in all three runs,
   where on `main` at a1a5bf8a it was 0.96x to 1.06x. Part of that is
   [#731](https://github.com/amritk/nish/pull/731), which cuts a divided region
@@ -255,7 +258,7 @@ they compile on any compiler that builds this tree.
 
 | Name | Layout |
 | --- | --- |
-| `map-proto-ordered` | insertion-ordered, a bucket per entry index: the shape `StringMap` (`src/map.ts`) had before WP32 S6 |
+| `map-proto-ordered` | insertion-ordered, a bucket per entry index: the shape `StringMap` (`src/support/map.ts`) had before WP32 S6 |
 | `map-proto-ordered-fp` | insertion-ordered, an `i64` bucket holding the full hash above the entry index |
 | `map-proto-ordered-fp32` | insertion-ordered, a `u32` bucket holding eight fingerprint bits above a 24-bit entry index, the layout WP32 chose |
 | `map-proto-unordered` | unordered: hash, key and value in the bucket |
@@ -283,9 +286,9 @@ checksum:
 | `map-vs-stringmap` | `map`: all ten workloads on `Map`; `stringmap`: `insert`, `hit`, `miss` and `count` on `StringMap`, which is `string -> i32` and has no `delete` | (d) | `map-node.mjs` |
 
 `StringMap` is compiler-internal, so `map-vs-stringmap.ts` carries a copy of
-it, lines 28 to 204 of `src/map.ts` between two marked rules, and the `bench`
+it, lines 28 to 204 of `src/support/map.ts` between two marked rules, and the `bench`
 check in `tests/run.js` fails when the copy is no longer a verbatim part of
-`src/map.ts`. Given `time [variant]`, each program prints its workloads'
+`src/support/map.ts`. Given `time [variant]`, each program prints its workloads'
 elapsed nanoseconds to stderr; naming a variant runs it alone. The runner times
 every variant, and every twin, in a process of its own, because in one process
 the second variant would run on the memory the first left, and under Node on a
@@ -439,14 +442,16 @@ Wall time on a virtual machine moves by more than a codegen regression of a few
 percent, so a regression can hide in the noise of the table above. What the
 compiler emits is also caught by a number that does not move:
 the instructions each program executes, counted by valgrind's cachegrind.
-`bench/instructions.json` holds one count for each of the seventy-five programs: the
+`bench/instructions.json` holds one count for each of the eighty programs, and one for the compiler
+itself (`self-compile`, below): the
 first eight above (`treesum` is not counted), the four map layout prototypes, the three `Map` measurements,
 the seven AWFY ports, fourteen crypto kernels (the eleven of
 `bench/crypto/`'s families, `hash/`'s SHA3-256 and `kem/`'s ML-KEM-768
 decapsulation among them, with HMAC-SHA-256 and HKDF-SHA-256, and
 `bench/jwt-verify`'s HS256 `verify`), one `nish/gfx` program counted with nothing drawn
-(`gfx-raytrace`) and thirty-six programs that drive the
+(`gfx-raytrace`) and forty-one programs that drive the
 std/ modules the panic ratchet counts (`std-threads`, `std-json-typed`,
+`std-json-constraints` for `nish/json-constraints`' checks under a typed decode's `constraints`,
 `std-cli-args`, `std-http1`, `std-router`, `std-ring`, `std-net-quic-packet`, `std-net-tls-record`,
 `std-net-dns-message`, `std-net-http2-frame`, `pg-codec` and `pg-carrier`
 for the PostgreSQL client, and `std-compress-deflate`, `std-compress-inflate`,
@@ -464,10 +469,27 @@ empty, grown again in place and read back node by node, `std-yaml-json-load` for
 `nish/regex`'s compile, `test` and `findAll` with and without a literal prefix, and `std-text`
 for `nish/text`'s `splitLines`, `trim` and `indexOfAny`, `std-failure` for
 `nish/failure`'s error chains, `temporal-tzif` for `nish/temporal-tzif`'s TZif reader, and `json-feed` for twenty-object feeds written
-from `copyBytes` fragments, `jsonPutString` and `putDecimalI32`, and `record-json` for a
-class record's array fields written as JSON through a byte buffer held in a field; `--only std` names them, and the pool is pinned to one thread
+from `copyBytes` fragments, `jsonPutString` and `putDecimalI32`, `record-json` for a
+class record's array fields written as JSON through a byte buffer held in a field, `std-bytes-index-of-byte` for
+`indexOfByte`, `std-json-lines` for `jsonLineSpans` and `jsonLinesCheck`, and `std-date` for `nish/date`'s
+`dateUTC`, UTC field readers and `toISOString`, the WP95 coverage rows `std-cli-flags`, `std-json-pointer`, `std-release`, `std-net-protobuf`, `std-net-multipart`, `std-net-dns-config`, `std-crypto-bcrypt`, `std-net-qpack`, `std-term-rate`, `std-term-probe` and `std-gfx-scale` for the modules their names give (`docs/wp95-adoption.md` → "Coverage rows"; six build with `--allow-panics` through `run.mjs`'s `EXTRA_ARGS`), with `await-all-nowait` for an `awaitAll` whose members never wait; `--only std` names them, and the pool is pinned to one thread
 with `NISH_NUM_THREADS=1` so a runner's core count does not move the count). `npm test`
 fails when any of them runs more than 0.1% above its count.
+
+**The compiler's own speed is a row.** `self-compile` counts the compiler under
+test (`--compiler`, `build/nish` by default; `node tests/run.js instructions`
+hands it `build/nish-test`, which the seed builds from `src/`) compiling
+`src/compile.ts` to IR alone: `--profile speed`, `-o <dir>/`, the
+`--allow-panics` that `bench/compiler.mjs`'s `compileArgv` adds to every bench
+compile, and no link, so clang and lld are not in the count. It runs from the checkout
+root with relative paths. A copy of the checkout at a path 57 characters longer
+counted 12,521,522,016 against 12,520,201,415 (+0.011%, inside the tolerance),
+and two runs in one place agree to the instruction. `--only self` counts it
+alone, in about a minute. Since `build/nish-test` is the seed's build of `src/`,
+the row moves with both: a change to `src/` that makes the compiler do more
+work raises it, and so does a seed bump whose codegen is slower. Either is a
+rise like any other, named with `--raise self-compile --why "..."`. WP95's
+rewrites of `src/` may not raise it ([`docs/wp14-selfhost.md`](../docs/wp14-selfhost.md) §2).
 
 `record-json`'s before/after comparison has its own runner, which builds
 `bench/record-json.ts` with two compilers and checks each build's output
@@ -493,7 +515,7 @@ listed. The file only shrinks: a line with no real reason, a line whose module a
 program now reaches, and a longer list than the check pins all fail.
 
 ```bash
-node bench/run.mjs --instructions            # count all seventy-five and print them against the baseline
+node bench/run.mjs --instructions            # count every row and print them against the baseline
 node bench/run.mjs --instructions --check    # ...and exit 1 when one is more than the tolerance above it
 node bench/run.mjs --instructions --update   # rewrite the counts in bench/instructions.json
 node bench/run.mjs --instructions --update --raise fib --why "..."   # ...letting fib rise, recorded in `raises`
@@ -570,7 +592,7 @@ glibc patch release or a kernel's vDSO. It does not cover a different glibc
 minor and valgrind: `map-proto-ordered` reads 0.553% apart between this
 container and CI's runner ("Which environment a count is from", below). A
 looser bound would have cost real
-regressions: switching off the bounds prover in `src/bounds.ts` costs Queens
+regressions: switching off the bounds prover in `src/analysis/bounds.ts` costs Queens
 0.858% and changes no other benchmark by more than two instructions. A count below
 its baseline by more than the tolerance does not fail. `--check` prints a note,
 and the next `--update` makes the gain the new bar.
@@ -585,7 +607,7 @@ If one does not, it exits 2 and names the count it misread.
 **Raising a baseline.** `--update` writes the counts it measured, the valgrind
 version and the commit, and leaves the sizes and the tolerance alone. The
 file-level `commit` and `valgrind` describe every count, so only an update of
-all seventy-five restamps them. `--update --only Queens` stamps a `commit` and
+every row restamps them. `--update --only Queens` stamps a `commit` and
 `valgrind` on the Queens entry alone, and the next full update clears them. Those two
 are edited by hand. A count falls, or appears for a new row with no stored
 count, without anything more. A count can rise only when it is named:
@@ -1369,6 +1391,51 @@ measured change. `/hello` costs 221 fewer per request (−3.1%), and `/wait`
 first suspend, so a handler that suspends pays for the detach once per
 request. It also changes how the router scans the path. This run measures
 those changes together and does not separate them.
+
+### One TechEmpower cell, A against B
+
+`bench/techempower/run.sh` measures each cell once. To rerun one cell
+interleaved with its own A-vs-A band, use `bench/serve-plain/tfb-ab.sh`. It
+builds a `bench/techempower/` program with a base compiler and with the head
+compiler (`$NISH`, else `build/nish`) at run.sh's settings. Then it runs both
+for `--rounds` (default 5), with the side order rotated each round:
+
+```
+bash bench/serve-plain/tfb-ab.sh --base <checkout of the base>/build/nish \
+  --program async-main.ts --path /json --conns "64 512"
+bash bench/serve-plain/tfb-ab.sh --base build/nish --base-program main.ts \
+  --program async-main.ts --path /plaintext --conns "1024 4096" --callgrind-rounds 5
+```
+
+The base is built twice, and the two builds must be byte-identical (`cmp`).
+The band is the gap between their medians. `--base-program` puts one
+compiler's explicit entry beside its async entry. `--callgrind-rounds N`
+adds N rounds per side under callgrind, counted only while wrk runs. For
+each round it prints four figures, and the summary gives each side's median
+and spread of each, every column's median taken on its own (so a row's
+columns do not compose):
+
+- **responses counted**: the responses wrk counted in the window;
+- **requests handled**: the window's calls of `urlIsHostPort`, read from the
+  callgrind file's call counts. The codec calls it once for each request
+  head with one Host it parses (every wrk request), so this counts the requests the server ran, including
+  those wrk had sent and not yet read back when it stopped (up to
+  connections × 16 when pipelined). A build without `-g` has no such
+  calls, and the script stops;
+- **Ir a response**: the window's instructions over responses counted;
+- **Ir a request handled**: the same total over requests handled.
+
+The top functions (`<side>-c<n>.top`) are by self instructions a request
+handled. `--recount DIR` reprints the callgrind table from an earlier run's
+`*.callgrind` and `*.callgrind.wrk` files in `DIR` with this script's
+counting, and builds and runs nothing. The timed
+rounds run builds without `-g`, as run.sh's are; the callgrind rounds run a
+second build of each side with `-g`, because the link strips the symbols the
+per-function counts need, and `-g` moves the code (16 bytes of `.text` on
+`async-main.ts`). The summary's first line names the commit each compiler's
+checkout was at (`-dirty` when it had edits), or "no git checkout". A program
+whose name contains `db` gets its own throwaway Postgres, pinned as run.sh
+pins it. The script's header lists every option.
 
 ## The HTTP/1.1 request parser
 
@@ -2213,6 +2280,14 @@ so a miss here is a line the model did not hold, which a CPU's prefetcher may
 have fetched early: a count, not a stall measured on a CPU.
 
 `--cpu LEVEL` builds the server for that x86-64 level (`nish --cpu`).
+
+`--shuffle` has `reqs.c` send and read each round's connections in a new
+random order. The orders come from a fixed seed, so the N1 and N2 runs share
+their first rounds. The server then reaches its connections' state out of slot
+order, as it does when traffic does not arrive in accept order. Left out, every
+round goes in connect order, which walks the ring's slots in order twice a
+round. A cache layout can rank differently between the two
+([`docs/BENCHMARKS.md`](../docs/BENCHMARKS.md#one-record-a-ring-slot)).
 
 Callgrind runs with `--cache-sim=yes --branch-sim=yes`, and each line also
 gives a cycle estimate: Ir + 10 × (L1 misses + mispredicted branches) + 100 ×
@@ -3867,7 +3942,7 @@ suite.
   `--link` alone would run it; `-o` keeps the module, which is where `opt -O2`
   shows the `umin` the file header tells you to look for.
 
-  The field shape is `knownAtMost` in [src/bounds.ts](../src/bounds.ts) — the
+  The field shape is `knownAtMost` in [src/analysis/bounds.ts](../src/analysis/bounds.ts) — the
   file header says why — so the distance between it and the other two is what
   candidate 2 of [docs/wp15-performance.md](../docs/wp15-performance.md) §2c had
   to recover, and did: the emitter hoist (#104) and property-path length facts
@@ -3903,3 +3978,47 @@ suite.
   wire, an HTTP/1.1 server answering 0.5 to 8 KB JSON under five settings, in
   CPU, bytes, TCP segments and ACKs per response.
   Results in [http-compress/README.md](http-compress/README.md).
+
+## The interleaved verdict table
+
+`node bench/run.mjs --interleaved` times the seven headline rows (fib,
+nbody, spectral, sieve, strbuild, vec3, result) against C, C written the
+naive way, Rust, Rust with `-C target-cpu=native` and Go. With `--only par`
+it times the parallel twins against Rust `thread::scope`, Rayon (each also
+with `-C target-cpu=native`) and Go. Each binary and a byte-identical copy
+of it run once per round, in an order rotated by one each round. The
+headline rows run `--rounds` rounds (default 5, at least 5); the twins keep
+their own table's timing, `--runs` rounds (default 11) in each of
+`--twin-runs` passes (default 3), pooled, and the header says both. The
+A-vs-A band is the widest gap between a binary's median and its copy's.
+
+For each row it prints:
+
+- each side's median and spread;
+- Nish's median over each column's, with a verdict: `faster` or `slower`
+  past the band, `level` inside it;
+- the CPU model string, and the CPUs it was pinned to when its affinity
+  mask is narrower than the machine (as under `taskset`).
+
+It writes `--out` or stdout and never `docs/BENCHMARKS.md`.
+
+`--gate` runs the same table and exits 1 on a row slower than any column
+past its band, on a row no column was measured for, and when no row ran.
+`bench/json-compare/run.mjs --gate` does the same per case.
+Its gate columns are `GATE_COLUMNS` in `bench/json-compare/rounds.mjs`:
+simdjson's full scan, serde_json, serde_json native and Go. The partial-scan
+simdjson row is shown but does not gate.
+
+A row that [`docs/perf-gaps.md`](../docs/perf-gaps.md) marks with a line
+opening ``escalated: `<row>` `` is held only to `--base <compiler>`: the same
+row built by that compiler, also in the rounds (the par twins included). It
+fails only when it is slower than the base past the band, and it cannot
+pass without `--base`. `--no-regress` holds every row to the base this way.
+A line inside a fenced code block is an example and marks nothing, and an
+escalated name that is no row the gate can time (a single-kernel row, a par
+kernel with twins, a `json` case) fails the gate, so a typo cannot hold
+nothing. A bare `--gate` judges the headline rows; `--gate --only par`
+judges the par rows.
+
+`node tests/run.js bench-verdict` pins the verdicts, the escalation read and
+the native columns.

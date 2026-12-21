@@ -1,0 +1,1 @@
+schema: refused/all-of.json: #/properties/a/allOf/0: this `allOf` branch is beyond the flat merge; a branch is one `$ref` or an object schema of `properties`

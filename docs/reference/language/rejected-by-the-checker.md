@@ -4,7 +4,7 @@
 
 Everything the validator lets through but the checker cannot compile. The
 messages are exact for the cases cited; other entries quote the checker
-(`src/checker.ts` and the modules beside it) and `src/types.ts`.
+(`src/checker/checker.ts` and the modules beside it) and `src/checker/types.ts`.
 
 - **top-level statement other than
   function/class/interface/const/type/enum/import, outside an entry without
@@ -53,10 +53,12 @@ messages are exact for the cases cited; other entries quote the checker
 - **an arrow inside another arrow that reads the function's locals**:
   `` The arrow reads `k` from outside the arrow it is written in: ... ``
   (`reject_fnarg_capture_nested`)
-- **an arrow that captures, anywhere but as a function argument**:
-  `` this arrow captures `k`: a function reference names a top-level function and carries no environment ``
-  (`reject_arrow_as_value`, `reject_fnref_capture`); one that captures nothing
-  is a [function reference](declarations.md#function-references)
+- **an arrow that captures, at module level, in a generic function or as an
+  `async` arrow**, anywhere but as a function argument:
+  `` this arrow captures `k`: only an arrow written in the body of a function that is not generic and not a method of a generic class carries what it captures; ... ``
+  (`reject_fnref_capture`); in any other function's body it is a
+  [closure](declarations.md#closures), and one that captures nothing is a
+  [function reference](declarations.md#function-references)
 - **a function type written inline on a parameter of a method, a constructor
   or a function type**:
   `` `f` cannot have a function type here: ... `` (`reject_fnarg_method`,
@@ -67,10 +69,10 @@ messages are exact for the cases cited; other entries quote the checker
 - **a function reference to a function it cannot hold, or used other than
   called, compared, stored or passed**: NL2725, NL2726, NL2727, NL2728,
   NL2729, NL2730, NL2732, NL2733, NL2734, NL2735, NL2736, NL2737, NL2739,
-  NL2758, NL2759, NL2760, NL2761 and NL2762 (`reject_fnref_generic`, `_async`, `_ffi`,
+  NL2758, NL2760, NL2761 and NL2762 (`reject_fnref_generic`, `_async`, `_ffi`,
   `_rest`, `_zero_fill`, `_host`, `_host_field`, `_no_strict`, `_escape_join`,
   `_escape_join_transitive`, `_print`, `_json`, `_map_key`, `_nullable_call`,
-  `_arg_effect`, `_arg_field`, `_arg_element_nullable`, `_result`, `_result_generic`, `reject_fnarg_alias`,
+  `_arg_element_nullable`, `_result`, `_result_generic`, `reject_fnarg_alias`,
   `reject_fnarg_ref_assigned_later`, `reject_mutex_guard_helper_*`; [Function references](declarations.md#function-references))
 - **a function argument that is not a function's name, an arrow or a local
   holding a reference, or does not match**:

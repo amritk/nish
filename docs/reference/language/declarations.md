@@ -124,9 +124,11 @@ spelling; the two compile to identical IR, instruction for instruction
   arrow written in a value position inside a function is a reference too when
   it captures nothing: it is lifted to a generated top-level function
   ([Function references](#function-references), `tests/cases/fnref_arrow_local`).
-  One that captures is
-  `` this arrow captures `k`: a function reference names a top-level function and carries no environment ``
-  (`tests/cases/reject_arrow_as_value`).
+  One that captures is a [closure](#closures), which carries a copy of what
+  it reads; at module level, in a generic function or as an `async` arrow it
+  is
+  `` this arrow captures `k`: only an arrow written in the body of a function that is not generic and not a method of a generic class carries what it captures; ... ``
+  (`tests/cases/reject_fnref_capture`).
 - Every parameter and the return type must be annotated
   (`` Parameter `x` needs a type annotation ``;
   `` Function `f` needs an explicit return type annotation ``,
@@ -177,9 +179,11 @@ spelling; the two compile to identical IR, instruction for instruction
   `Functions must have a body`; the compatibility dialect's `overloads`
   feature accepts signatures before the implementation), an anonymous `export default function ()`
   (`Functions must be named`, `reject_fn_anonymous`),
-  function expressions, an arrow that captures anywhere but as a function
-  argument (`reject_arrow_as_value`; one that captures nothing is a
-  [function reference](#function-references)),
+  function expressions, an arrow that captures at module level, in a generic
+  function or a method of a generic class, or that is itself `async`
+  (NL2731, `reject_fnref_capture`; one that captures nothing is a
+  [function reference](#function-references), and one in any other function
+  is a [closure](#closures)),
   and nested function declarations (`Unsupported statement in Phase 1:
   FunctionDeclaration`, `reject_fn_nested`, in a template nothing
   instantiates too, `reject_fn_nested_template`; an `import` in a body is
@@ -558,7 +562,7 @@ export const step = (): void => {
   `load` as the wasm loader has them (they take the module's exports where the
   wasm loader takes its bytes), and each storage as a view of the buffer; the
   module's `new` is written as that
-  view (`src/emit-ts-storage.ts`, `docs/wp50-wasm-host.md` §5.4). A scalar
+  view (`src/emit-ts/storage.ts`, `docs/wp50-wasm-host.md` §5.4). A scalar
   storage is the typed array its element reads as (`Int32Array`,
   `Float32Array`, …; a `boolean` one is a byte array behind a proxy that reads
   `!== 0`). A record storage is an array of objects whose fields are getters
@@ -1002,7 +1006,7 @@ and their `.ll` goldens are byte-identical files.
     declared, where an imported class can be resolved provisionally and bound
     later. Every module of the program therefore declares its names and binds
     its imported enums before any module collects a signature (`load` in
-    `src/compilation.ts`).
+    `src/driver/compilation.ts`).
 - **`const enum` and `declare enum` are refused.** `const enum` asks for the
   inlining every member already gets —
   `` `const enum` is not supported: an enum member is already folded to its integer, so `const` would ask for nothing ``
@@ -1204,7 +1208,7 @@ const name = (r: Role): string => String(r); // name(Role.Admin) is "admin"
   is that executable's, not an object for another link; build with `-o` alone,
   or with a sidecar, to hand a host the program. `main` is the one exception:
   the runtime calls it, and it is never assumed anything about. The rule is
-  `hostVisible` in `src/visibility.ts`, and `docs/ARCHITECTURE.md` (the
+  `hostVisible` in `src/checker/visibility.ts`, and `docs/ARCHITECTURE.md` (the
   call-site ranges row of the attribute soundness rules) is why it is sound.
 - **An exported function is not named after a C library function.** A module of
   the program's own package has no symbol prefix, so an exported function's
@@ -1234,7 +1238,7 @@ const name = (r: Role): string => String(r); // name(Role.Admin) is "admin"
   function there too. The names are reserved on every target, whichever target
   each one binds on: a name only wasi-libc defines (`strdup`, `unlink`) is
   refused in a native build as well, and no flag lifts the rule. The names and
-  where each comes from are in `src/c-symbols.ts`: the symbols the runtime
+  where each comes from are in `src/capabilities/c-symbols.ts`: the symbols the runtime
   leaves undefined on every platform it builds for, the libm calls behind every
   `Math` builtin and `%` on a float in `double` and in `float`, with the ones
   LLVM rewrites them into, the `memcpy` family, the rest of the C allocator,
@@ -2424,8 +2428,7 @@ export const main = (): i32 => {
   captured `parts` array is not released by `join`, whose release depends on
   order rather than escape (`mem_join_parts_captured`). An arrow anywhere but
   as such an argument or as a top-level `const` is a function reference when
-  it captures nothing, and NL2731 when it captures
-  ([Function references](#function-references)).
+  it captures nothing, and a [closure](#closures) when it captures.
 - **A function argument has exactly its parameter's type**, once the type
   parameters are bound, because the body calls it with those types and reads
   that result:
@@ -2433,19 +2436,24 @@ export const main = (): i32 => {
   (`tests/cases/reject_fnarg_mismatch`). The argument must be the name of a
   top-level function, an arrow, or a local that holds a
   [function reference](#function-references) (`tests/cases/fnref_arg`): the
-  call passes an arrow that captures the local by value, so the callee calls
+  call passes the reference as a value, read at the call, so the callee calls
   the function that was passed even if it reassigns where that came from
   (`fnref_arg_reassign`). An arrow passed there may call a reference it
   captures, narrowed first if it is nullable (`fnref_arg_capture`,
-  `fnref_arg_capture_param`). A field or element would be read again at
-  each call the callee makes, where JavaScript reads it once, so it is
-  refused, `ops[next(b)]` and `b.op` alike:
-  `` `ops[next(b)]` is read again at each call `twice` makes, where JavaScript reads it once at the call: read it into a `const` first and pass the `const` ``
-  (NL2759, `reject_fnref_arg_effect`, `reject_fnref_arg_field`,
-  `reject_fnref_arg_element_nullable`). A nullable local is passed once a
-  test has narrowed it:
+  `fnref_arg_capture_param`). A field or element that holds a reference is
+  passed too, read once at its place among the arguments as JavaScript reads
+  it, so `ops[next(b)]` runs `next` once however often the callee calls it,
+  and a store into `b.op` inside the callee, or in a later argument, does not
+  change the function it was given (`tests/cases/fnref_arg_field`,
+  `fnref_arg_element`). A nullable local is passed once a test has narrowed
+  it:
   `` `h` may be `null`, and `apply` calls it: pass it once a test such as `h !== null` has narrowed it ``
-  (NL2760, `tests/wordings/nl2760_fnarg_nullable_reference`). A local that a
+  (NL2760, `tests/wordings/nl2760_fnarg_nullable_reference`). A test narrows
+  a variable, not a field or an element, so a nullable one is read into a
+  `const` and the `const` narrowed:
+  `` `ops[0]` may be `null`, and `apply` calls it: pass it once a test such as `f !== null` has narrowed it, after `const f = ops[0]` ``
+  (NL2760, `reject_fnref_arg_element_nullable`,
+  `tests/wordings/nl2760_fnarg_nullable_field`). A local that a
   later argument of the same call assigns is refused, since the call reads it
   after its arguments where JavaScript reads it before them:
   `` `h` is assigned by a later argument of `apply`, and the call reads it after its arguments where JavaScript reads it before them: read it into a `const` first and pass the `const` ``
@@ -2561,7 +2569,8 @@ export const main = (): void => {
 - **What a reference can hold.** A function this program defines, at the top
   level of a module, that is not generic, not `async`, has no rest parameter
   and takes no function parameter, and whose arrow, if it is one, captures
-  nothing. Each other kind is refused where it is named:
+  nothing or is a [closure](#closures). Each other kind is refused where it
+  is named:
   - `` `id` is generic: a function reference names one non-generic top-level function ``
     (NL2725, `tests/cases/reject_fnref_generic`);
   - `` `later` is async: a function reference cannot hold it, because its call is a promise ``
@@ -2582,9 +2591,10 @@ export const main = (): void => {
     (NL2735, `tests/wordings/nl2735_fnref_type_function_param`);
   - a method, `` `c.step` is a method: a function reference names a top-level function, and a method needs its receiver ``
     (NL2732, `tests/cases/reject_fnarg_alias`);
-  - an arrow that captures,
-    `` this arrow captures `k`: a function reference names a top-level function and carries no environment ``
-    (NL2731, `reject_arrow_as_value`, `reject_fnref_capture`).
+  - an arrow that captures where it cannot carry its captures, at module
+    level, in a generic function or as an `async` arrow,
+    `` this arrow captures `k`: only an arrow written in the body of a function that is not generic and not a method of a generic class carries what it captures; ... ``
+    (NL2731, `reject_fnref_capture`, `tests/wordings/nl2731_fnref_capturing_arrow`).
 - **A capture-free arrow in a value position is a reference** (WP51 stage 3).
   Written inside a function — bound to a local, stored in a field or an array
   element, returned, or passed where a function type is written — an arrow
@@ -2742,7 +2752,19 @@ export const main = (): void => {
   (NL2733, `reject_fnref_host`, `reject_fnref_host_field`,
   `reject_fnref_no_strict`, `tests/wordings/nl2733_fnref_host_return`). A
   closed-world `--link` build exports such a function between its own modules
-  (`tests/link/fnref_cross_module`).
+  (`tests/link/fnref_cross_module`). An `--emit-dts` or `--emit-napi`
+  sidecar refuses the same fields as `-o`: only those of a class a
+  host-visible signature reaches, through a parameter, a result or another
+  class's field (`tests/link/fnref_host_field_emit_dts`). A class no such
+  signature reaches keeps its function-typed field
+  (`tests/link/fnref_sidecar_emit_dts`, `fnref_sidecar_emit_napi`,
+  `fnref_sidecar_wasm32`), since no host is handed one to store into.
+  `--emit-header` follows the same rule
+  (`tests/link/fnref_sidecar_emit_header`, `fnref_host_field_emit_header`);
+  its header lists every class's layout, and spells the field as the
+  `int32_t` tag it holds on every target, or, where some closure is stored
+  as the field's function type, as `struct { int32_t tag; int64_t slots[N]; }`,
+  the tag and that type's `N` capture slots ([Closures](#closures)).
 
 - **Generic function-type aliases.** An alias of a function type may take
   type parameters, `type Derive<C, T> = (ctx: C) => T`, and each use
@@ -2771,9 +2793,85 @@ export const main = (): void => {
   NL1054. The IR is in
   [IR_COOKBOOK.md](https://github.com/amritk/nish/blob/main/docs/IR_COOKBOOK.md#a-generic-function-type-alias).
 
-Still refused: a closure (an arrow that captures), a reference to a method, a
-generic or an `async` function, and a reference as a `Map` key
-(`reject_fnref_map_key`).
+Still refused: a reference to a method, a generic or an `async` function,
+and a reference as a `Map` key (`reject_fnref_map_key`). An arrow that
+captures is a closure, below.
+
+### Closures
+
+An arrow in a value position in the body of a function that is not generic
+and not a method of a generic class (an `async` function's body counts), and
+that is not itself `async`, which reads `const` locals or parameters of that
+function, is a **closure** (WP93 S4): a function reference that carries a copy
+of each value it reads, taken when the arrow is evaluated. It is lifted like a
+capture-free arrow, to `<function>$arrow<n>`, with one more parameter per
+capture, and the reference holds the lifted function's tag and the copies
+inline: a function type that some closure is stored as is
+`{ i32, [N x i64] }`, where N is the most captures any closure stored as that
+type carries, and every other function type stays `i32`. No environment is
+ever allocated: making a closure, keeping it in a local, in a stack array or a
+stack object's field, returning it and calling it allocate nothing
+(`tests/cases/closure_no_alloc`, whose module `tests/run.js` checks calls no
+`nish_alloc*`). What holds a closure allocates as it would for any value: a
+`Map`'s table, a heap object or a growing array. A call through a closure
+passes the slots to the dispatcher, which hands each to its function
+(`tests/cases/closure_basic`).
+
+```typescript
+type Pick = (x: i32) => i32;
+
+const atLeast = (k: i32): Pick => (x: i32): i32 => (x > k ? x : k);
+
+export const main = (): void => {
+  const three = atLeast(3);
+  console.log(`${three(1)} ${three(7)}`);  // 3 7
+};
+```
+
+- **It copies, so it reads only what cannot change.** A `let` of the function
+  is `` The arrow reads `k`, a `let` of the function it is written in: ... ``
+  (NL2889, `tests/link/closure_reject_let`), an assignment to a capture
+  `` The arrow assigns to `k`, which belongs to the function it is written in: ... ``
+  (NL2890, `closure_reject_write`), and `this`
+  `` The arrow reads `this`: an arrow stored as a value may read the `const` locals and the parameters of the function it is written in, ... ``
+  (NL2891, `closure_reject_this`).
+- **Four slots of 8 bytes.** More than four captures is NL2886
+  (`closure_reject_width`). Each capture is a number, a `boolean`, a string, an
+  array or an object; anything else, a function reference among them, is
+  NL2888 (`closure_reject_slot`), and a scope, lock, guard or channel is
+  NL2892 (`closure_reject_guard`).
+- **It is not compared.** `===` and `!==` on a function type some closure is
+  stored as are NL2887 (`closure_reject_compare`); a test against `null` is
+  kept.
+- It goes where a function reference goes, and nowhere else: it is not
+  printed (NL2737, `closure_reject_print`), not a `Map` key (NL2353,
+  `closure_reject_map_key`), not sent on a `Channel` (NL2475,
+  `closure_reject_channel`), and not passed to C (NL2881,
+  `closure_reject_c_abi`) or the host (NL2733, `closure_reject_host`).
+- **It is not a task's argument.** `spawn`'s sharing rules read the
+  argument's type, which does not show a closure's captures, so a closure
+  there, or one the argument reaches through a field, an element, a `Map`
+  value or a `Result`'s arm, is NL2893 (`closure_reject_spawn`,
+  `closure_reject_spawn_field`).
+- **A task or a parallel body does not call one.** A call through a closure
+  runs code whose captures the analyses do not follow, so it counts as a
+  write to memory the caller can see, and so does a call of any function that
+  makes one: a task or a `parallel*` body that captures a closure and calls
+  it, hands it to a helper that calls it, or calls one it reaches any other
+  way, is refused as a shared write (`closure_reject_spawn_call`,
+  `closure_reject_parallel_call`, `closure_reject_spawn_helper`,
+  `closure_reject_parallel_helper`).
+- **What it captures escapes.** A captured object, string or array is
+  reachable from the reference, wherever it is stored, so it is never put on
+  the stack, and an arena block refuses a closure that keeps a value it
+  allocated, as it refuses storing that value
+  (`tests/cases/closure_escape`, `reject_closure_arena_outer_local`).
+- **Where it may not capture.** At module level, in a generic function, in a
+  method of a generic class, or as an arrow that is itself `async`, an arrow
+  that reads the code around it is NL2731 (`reject_fnref_capture`). A generic
+  function may still be *handed* a closure through a parameter and call it
+  (`closure_generic_callee`), and an arrow in an `async` function's body is a
+  closure (`closure_async_body`).
 
 ## Async functions: `async` and `await`
 
@@ -5065,7 +5163,7 @@ export const main = (): i32 => {
   takes no memory; a `reuse` that is still lent, or not this region's, panics.
   Windows belong to the thread that lent them, as the region does.
 - **Why an intrinsic, not FFI.** `lend` and `giveBack` are the module's two
-  compiler-known functions (`src/shm-window.ts`), whose bodies the compiler
+  compiler-known functions (`src/features/shm-window/window.ts`), whose bodies the compiler
   writes as a call of `nishshm_lend` / `nishshm_give_back`: a foreign function
   may take a `u8[]` but answers no array, and a window must be one the program
   indexes. Known by its package and path, as `nish:region` is, the call is
@@ -5182,7 +5280,7 @@ export const main = (): i32 => {
   `std/text.ts` writes `indexOfAny` as its checks and its clamp followed by
   one call to a private walker, a loop over `charCodeAt`, which is what runs
   under Node. The compiler recognises that call by module and name
-  (`src/kernels.ts`) and emits the runtime's `nish_str_index_of_any` in its
+  (`src/features/simd/kernels.ts`) and emits the runtime's `nish_str_index_of_any` in its
   place; everything around it is emitted as written, so the kernel is only
   ever handed a clamped `from` and a set of 1 to 16 bytes. The package is part
   of the test: a root-package file that happens to sit at `std/text.ts` is an
@@ -5282,7 +5380,7 @@ export const main = (): i32 => {
   and `std_bytes_copy_negative_count`, `_at` and `_from`). Overlapping ranges of
   one array copy as if every byte were read before any was written, as
   `copyWithin` does. The range test is a caller contract
-  (`src/caller-contract.ts`). Under `--deny-panics`, a call with a constant
+  (`src/contracts/caller.ts`). Under `--deny-panics`, a call with a constant
   `count` whose caller first tests that `at` and `from` are not negative and
   that both windows fit is proven and compiles
   (`tests/link/std_bytes_copy_proved`). Any other call is refused at the call
@@ -5299,7 +5397,7 @@ export const main = (): i32 => {
 - **The walkers are the meaning.** Each public function clamps or checks its
   range, then makes one call to a private walker, a plain loop over the bytes,
   which is what runs under Node. Natively the compiler recognises that call by
-  module and name (`src/kernels.ts`), as it does `indexOfAny`'s, and emits the
+  module and name (`src/features/simd/kernels.ts`), as it does `indexOfAny`'s, and emits the
   runtime's `nish_bytes_skip_blank`, `nish_bytes_skip_digits` or
   `nish_bytes_skip_json_text` or `nish_bytes_skip_json_plain` (`runtime/runtime-bytes.c`) in its place, or one
   `llvm.memmove` for the copy. The kernels pick a scalar, a 16-byte (SSE2,
@@ -5816,7 +5914,7 @@ declare function free(block: CPtr): void;
 - **It gets no pointer attributes.** `dereferenceable`, `align`, `nonnull`,
   `nocapture` and `readonly` are each a claim about memory this compiler laid
   out, and it laid out none of this; `isPointerParam` in
-  `src/attributes.ts` is an allow-list so that a `CPtr` falls out of it
+  `src/analysis/attributes.ts` is an allow-list so that a `CPtr` falls out of it
   by construction rather than by a case somebody remembered to write.
 
 ### `readCString`: a string out of a buffer C owns
@@ -7017,7 +7115,7 @@ attributes #1 = { "wasm-import-module"="host" "wasm-import-name"="fill" }
   `--emit-capabilities` names it.
 - **The standard library has page modules of its own** (WP101 S1b). A
   `std/` module imports `nish/gfx/page`, a host module with no file whose
-  text the compiler holds (`src/page-modules.ts`), and the page's runtime
+  text the compiler holds (`src/features/module-storage/page.ts`), and the page's runtime
   supplies it: its functions are wasm imports from module `nish/page/gfx`,
   beside `host`, which `runtime/page-gfx.mjs` passes to the loader. Its one function,
   `nishPageGfxPresent(pixels: i32[], at: u32, n: u32, width: i32, height: i32): i32`,

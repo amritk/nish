@@ -20,6 +20,7 @@ For Claude Code the same rules live in
 - [`.claude/testing.md`](./.claude/testing.md) — the golden-test harness, what every construct ships with
 - [`.claude/comments.md`](./.claude/comments.md) — comment and JSDoc guidelines
 - [`.claude/licensing.md`](./.claude/licensing.md) — third-party code: what counts as a copy, the notice it keeps, the licences allowed
+- [`.claude/plan-review.md`](./.claude/plan-review.md) — the adversarial review every PR that adds or changes a plan file runs before it merges
 
 ## What this is
 
@@ -64,6 +65,14 @@ What nish adds to the skill:
   summary of what shipped. Nothing else under `docs/` records a package's state.
 - **A new package** gets its design note and plan file (with a `priority`) in
   one PR, then `/plan-issues`.
+- **A PR that adds or changes a plan file runs the plan review before it
+  merges** ([`.claude/plan-review.md`](./.claude/plan-review.md)): every
+  claim probed against the seed and Node, every stage checked for hidden
+  allocation, quadratic forms, second spellings and UTF-16 assumptions, and
+  every open question a decision block whose recommendation is the strict
+  option. The PR body's **Plan review** section lists each finding and what
+  was done about it, or says "no findings" and the checks run. A todo status
+  flip alone needs no review.
 - **A stage that implements an RFC** in a `std/` module lands spec-first: one
   PR for its vector spec, contract and emitted test, then the PR that adds the
   code ([`contracts/README.md`](contracts/README.md)). A plan with such a stage
@@ -145,7 +154,7 @@ when there is one.
   `NL7xxx` deprecation, `NL8xxx` portability, `NL9xxx` performance, `NL0001`–`NL0003` syntax / toolchain / internal) and
   the registry are documented in
   [`docs/wp10-ci.md`](./docs/wp10-ci.md#code). The registry is
-  `src/codes.ts`, and it is **kept by hand**: a new diagnostic gets the next
+  `src/diagnostics/codes.ts`, and it is **kept by hand**: a new diagnostic gets the next
   free number in its band, and a number is never moved or handed out twice.
   `node scripts/gen-diagnostic-codes.mjs --check` validates its format and that
   every code is unique, and `npm test` runs it. The driver's whole-program
@@ -182,9 +191,9 @@ when there is one.
   but changes what the source says, so it is left to the reader.
   `nish --fix` never applies one. A site reports it through
   `DiagnosticSink.reportPortabilityReview`; NL8006 is the one row that has
-  one (`src/portability-numbers.ts`, `divisionReview`), and every case is a
+  one (`src/portability/numbers.ts`, `divisionReview`), and every case is a
   `port-` case in [`tests/fix/`](./tests/fix/README.md).
-- **`nish --fix <files> [flags]`** applies them (`src/fix.ts`): it compiles,
+- **`nish --fix <files> [flags]`** applies them (`src/diagnostics/fix.ts`): it compiles,
   takes every fix in a file named on the command line (never one under
   `node_modules`, the standard library or a `nish:` module), drops a fix that
   overlaps one earlier in report order — the next round reports it again —
@@ -339,7 +348,7 @@ it is not there yet:
   changes the same module, and `main` can move faster than one CI run. Merge `main` in (never rebase) and regenerate with
   `npm run sync-main`, which merges, runs both golden `--update`s and
   stages them without committing, then read the staged diff, re-check that a
-  new diagnostic still has the next free code in `src/codes.ts`, run
+  new diagnostic still has the next free code in `src/diagnostics/codes.ts`, run
   `npm run check` and `node tests/run.js self` plus your change's own prefix,
   and push; CI is the full gate. A pure merge of `main` carries nothing else.
 - **A review** → implement the small, local asks and push; reply with a proposal
@@ -402,8 +411,8 @@ what is blocking and what you need — and keep watching.
   the next release, and CI's `bootstrap` job fails the pull request that
   tries.
 - **Never emit an LLVM attribute you cannot cite a checker proof for.** Write
-  the reason in `src/attributes.ts` beside the code.
-- **A struct layout change touches `src/runtime.ts` and `runtime.c` in the same
+  the reason in `src/analysis/attributes.ts` beside the code.
+- **A struct layout change touches `src/codegen/runtime.ts` and `runtime.c` in the same
   commit** and extends a layout test. The C runtime is eighteen translation units
   with a budget each — `runtime.c` for the core, `runtime-text.c` for strings
   and number formatting (freestanding, so a wasm module links it too),

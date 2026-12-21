@@ -1,0 +1,1 @@
+main.ts:6:60: error: `Doc.json` gives `name` a `pattern` that `nish/regex` refuses (regex: missing ) at byte 0): a pattern is compiled with the program, so it is one `regexCompile` accepts

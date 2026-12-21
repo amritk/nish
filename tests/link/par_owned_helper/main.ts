@@ -1,7 +1,7 @@
 // A constructor may store what a helper answers and still own it, when the
 // helper takes only plain values and answers only memory it allocated:
 // `depthStack` answers `new Array` or a `const` array of bytes it pushed,
-// `cells` the answer of `depthStack` (`returnsForeign`, src/attributes.ts).
+// `cells` the answer of `depthStack` (`returnsForeign`, src/analysis/attributes.ts).
 // This is `JsonTokenizer`'s depth stack, without the bytes it reads. The
 // checksum is the serial loop's.
 import { parallelMapInto } from "nish/threads";

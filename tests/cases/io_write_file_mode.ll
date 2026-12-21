@@ -19,6 +19,7 @@
 @.str.14 = private unnamed_addr constant { i64, [34 x i8] } { i64 33, [34 x i8] c"build/test/io_write_file_mode.d/x\00" }, align 8
 @nish_arena = external global %struct.nish_arena, align 8
 
+declare i1 @llvm.expect.i1(i1, i1)
 declare noalias noundef nonnull align 8 i8* @nish_arena_grow(i64 noundef) #1
 declare void @nish_free_arena() #2
 declare noundef i64 @nish_arena_mark() #2
@@ -66,21 +67,22 @@ entry:
   store i32 %2, i32* %3, align 4
   %4 = getelementptr inbounds %struct.nish_result.void.i32, %struct.nish_result.void.i32* %nish_result.void.i32.obj, i32 0, i32 0
   %5 = load i1, i1* %4, align 1
-  br i1 %5, label %cond.true, label %cond.false
+  %6 = call i1 @llvm.expect.i1(i1 %5, i1 true)
+  br i1 %6, label %cond.true, label %cond.false
 
 cond.true:
   br label %cond.end
 
 cond.false:
-  %6 = getelementptr inbounds %struct.nish_result.void.i32, %struct.nish_result.void.i32* %nish_result.void.i32.obj, i32 0, i32 1
-  %7 = load i32, i32* %6, align 4
-  %8 = call i8* @nish_str_from_i32(i32 %7)
-  %9 = call i8* @nish_str_concat(i8* bitcast ({ i64, [7 x i8] }* @.str.1 to i8*), i8* %8)
+  %7 = getelementptr inbounds %struct.nish_result.void.i32, %struct.nish_result.void.i32* %nish_result.void.i32.obj, i32 0, i32 1
+  %8 = load i32, i32* %7, align 4
+  %9 = call i8* @nish_str_from_i32(i32 %8)
+  %10 = call i8* @nish_str_concat(i8* bitcast ({ i64, [7 x i8] }* @.str.1 to i8*), i8* %9)
   br label %cond.end
 
 cond.end:
-  %10 = phi i8* [ bitcast ({ i64, [3 x i8] }* @.str.0 to i8*), %cond.true ], [ %9, %cond.false ]
-  ret i8* %10
+  %11 = phi i8* [ bitcast ({ i64, [3 x i8] }* @.str.0 to i8*), %cond.true ], [ %10, %cond.false ]
+  ret i8* %11
 }
 
 define noundef i32 @nish_main() #0 {
@@ -106,173 +108,174 @@ entry:
   %5 = getelementptr inbounds %struct.nish_result.void.i32, %struct.nish_result.void.i32* %nish_result.void.i32.obj, i32 0, i32 0
   %6 = load i1, i1* %5, align 1
   %7 = xor i1 %6, true
-  br i1 %7, label %if.then, label %if.end
+  %8 = call i1 @llvm.expect.i1(i1 %7, i1 false)
+  br i1 %8, label %if.then, label %if.end
 
 if.then:
   call void @nish_arena_release(i64 %arena.mark)
   ret i32 1
 
 if.end:
-  %8 = load i8*, i8** %path.addr, align 8
-  %9 = call i32 @nish_write_file_mode(i8* %8, i8* bitcast ({ i64, [7 x i8] }* @.str.5 to i8*), i32 384)
-  %10 = icmp slt i32 %9, 0
-  %11 = sub i32 0, %9
-  %12 = select i1 %10, i32 %11, i32 0
-  %13 = icmp eq i32 %12, 0
-  %14 = getelementptr inbounds %struct.nish_result.void.i32, %struct.nish_result.void.i32* %nish_result.void.i32.obj.1, i32 0, i32 0
-  store i1 %13, i1* %14, align 1
-  %15 = getelementptr inbounds %struct.nish_result.void.i32, %struct.nish_result.void.i32* %nish_result.void.i32.obj.1, i32 0, i32 1
-  store i32 %12, i32* %15, align 4
-  %16 = getelementptr inbounds %struct.nish_result.void.i32, %struct.nish_result.void.i32* %nish_result.void.i32.obj.1, i32 0, i32 0
-  %17 = load i1, i1* %16, align 1
-  %18 = insertvalue { i1, i32, i32 } undef, i1 %17, 0
-  %19 = getelementptr inbounds %struct.nish_result.void.i32, %struct.nish_result.void.i32* %nish_result.void.i32.obj.1, i32 0, i32 1
-  %20 = load i32, i32* %19, align 4
-  %21 = insertvalue { i1, i32, i32 } %18, i32 %20, 2
-  %22 = call i64 @nish_arena_mark()
-  %23 = call i8* @answer({ i1, i32, i32 } %21)
-  %24 = call i8* @nish_arena_keep(i64 %22, i8* %23)
-  %25 = call i8* @nish_str_concat(i8* bitcast ({ i64, [8 x i8] }* @.str.4 to i8*), i8* %24)
-  call void @nish_print(i8* %25)
-  %26 = load i8*, i8** %path.addr, align 8
-  %27 = call i32 @nish_read_file(i8* %26, i8** %read.out)
-  %28 = load i8*, i8** %read.out, align 8
-  %29 = call i8* @nish_alloc_struct(i64 24)
-  %30 = bitcast i8* %29 to %struct.nish_result.str.i32*
-  %31 = icmp eq i32 %27, 0
-  %32 = getelementptr inbounds %struct.nish_result.str.i32, %struct.nish_result.str.i32* %30, i32 0, i32 0
-  store i1 %31, i1* %32, align 1
-  %33 = getelementptr inbounds %struct.nish_result.str.i32, %struct.nish_result.str.i32* %30, i32 0, i32 1
-  store i8* %28, i8** %33, align 8
-  %34 = getelementptr inbounds %struct.nish_result.str.i32, %struct.nish_result.str.i32* %30, i32 0, i32 2
-  store i32 %27, i32* %34, align 4
-  %35 = getelementptr inbounds %struct.nish_result.str.i32, %struct.nish_result.str.i32* %30, i32 0, i32 0
-  %36 = load i1, i1* %35, align 1
-  br i1 %36, label %res.ok, label %res.alt
+  %9 = load i8*, i8** %path.addr, align 8
+  %10 = call i32 @nish_write_file_mode(i8* %9, i8* bitcast ({ i64, [7 x i8] }* @.str.5 to i8*), i32 384)
+  %11 = icmp slt i32 %10, 0
+  %12 = sub i32 0, %10
+  %13 = select i1 %11, i32 %12, i32 0
+  %14 = icmp eq i32 %13, 0
+  %15 = getelementptr inbounds %struct.nish_result.void.i32, %struct.nish_result.void.i32* %nish_result.void.i32.obj.1, i32 0, i32 0
+  store i1 %14, i1* %15, align 1
+  %16 = getelementptr inbounds %struct.nish_result.void.i32, %struct.nish_result.void.i32* %nish_result.void.i32.obj.1, i32 0, i32 1
+  store i32 %13, i32* %16, align 4
+  %17 = getelementptr inbounds %struct.nish_result.void.i32, %struct.nish_result.void.i32* %nish_result.void.i32.obj.1, i32 0, i32 0
+  %18 = load i1, i1* %17, align 1
+  %19 = insertvalue { i1, i32, i32 } undef, i1 %18, 0
+  %20 = getelementptr inbounds %struct.nish_result.void.i32, %struct.nish_result.void.i32* %nish_result.void.i32.obj.1, i32 0, i32 1
+  %21 = load i32, i32* %20, align 4
+  %22 = insertvalue { i1, i32, i32 } %19, i32 %21, 2
+  %23 = call i64 @nish_arena_mark()
+  %24 = call i8* @answer({ i1, i32, i32 } %22)
+  %25 = call i8* @nish_arena_keep(i64 %23, i8* %24)
+  %26 = call i8* @nish_str_concat(i8* bitcast ({ i64, [8 x i8] }* @.str.4 to i8*), i8* %25)
+  call void @nish_print(i8* %26)
+  %27 = load i8*, i8** %path.addr, align 8
+  %28 = call i32 @nish_read_file(i8* %27, i8** %read.out)
+  %29 = load i8*, i8** %read.out, align 8
+  %30 = call i8* @nish_alloc_struct(i64 24)
+  %31 = bitcast i8* %30 to %struct.nish_result.str.i32*
+  %32 = icmp eq i32 %28, 0
+  %33 = getelementptr inbounds %struct.nish_result.str.i32, %struct.nish_result.str.i32* %31, i32 0, i32 0
+  store i1 %32, i1* %33, align 1
+  %34 = getelementptr inbounds %struct.nish_result.str.i32, %struct.nish_result.str.i32* %31, i32 0, i32 1
+  store i8* %29, i8** %34, align 8
+  %35 = getelementptr inbounds %struct.nish_result.str.i32, %struct.nish_result.str.i32* %31, i32 0, i32 2
+  store i32 %28, i32* %35, align 4
+  %36 = getelementptr inbounds %struct.nish_result.str.i32, %struct.nish_result.str.i32* %31, i32 0, i32 0
+  %37 = load i1, i1* %36, align 1
+  br i1 %37, label %res.ok, label %res.alt
 
 res.ok:
-  %37 = getelementptr inbounds %struct.nish_result.str.i32, %struct.nish_result.str.i32* %30, i32 0, i32 1
-  %38 = load i8*, i8** %37, align 8
+  %38 = getelementptr inbounds %struct.nish_result.str.i32, %struct.nish_result.str.i32* %31, i32 0, i32 1
+  %39 = load i8*, i8** %38, align 8
   br label %res.end
 
 res.alt:
   br label %res.end
 
 res.end:
-  %39 = phi i8* [ %38, %res.ok ], [ bitcast ({ i64, [1 x i8] }* @.str.7 to i8*), %res.alt ]
-  %40 = call i8* @nish_str_concat(i8* bitcast ({ i64, [10 x i8] }* @.str.6 to i8*), i8* %39)
-  call void @nish_print(i8* %40)
-  %41 = load i8*, i8** %path.addr, align 8
-  %42 = call i32 @nish_write_file_mode(i8* %41, i8* bitcast ({ i64, [2 x i8] }* @.str.9 to i8*), i32 -1)
-  %43 = icmp slt i32 %42, 0
-  %44 = sub i32 0, %42
-  %45 = select i1 %43, i32 %44, i32 0
-  %46 = icmp eq i32 %45, 0
-  %47 = getelementptr inbounds %struct.nish_result.void.i32, %struct.nish_result.void.i32* %nish_result.void.i32.obj.2, i32 0, i32 0
-  store i1 %46, i1* %47, align 1
-  %48 = getelementptr inbounds %struct.nish_result.void.i32, %struct.nish_result.void.i32* %nish_result.void.i32.obj.2, i32 0, i32 1
-  store i32 %45, i32* %48, align 4
-  %49 = getelementptr inbounds %struct.nish_result.void.i32, %struct.nish_result.void.i32* %nish_result.void.i32.obj.2, i32 0, i32 0
-  %50 = load i1, i1* %49, align 1
-  %51 = insertvalue { i1, i32, i32 } undef, i1 %50, 0
-  %52 = getelementptr inbounds %struct.nish_result.void.i32, %struct.nish_result.void.i32* %nish_result.void.i32.obj.2, i32 0, i32 1
-  %53 = load i32, i32* %52, align 4
-  %54 = insertvalue { i1, i32, i32 } %51, i32 %53, 2
-  %55 = call i64 @nish_arena_mark()
-  %56 = call i8* @answer({ i1, i32, i32 } %54)
-  %57 = call i8* @nish_arena_keep(i64 %55, i8* %56)
-  %58 = call i8* @nish_str_concat(i8* bitcast ({ i64, [16 x i8] }* @.str.8 to i8*), i8* %57)
-  call void @nish_print(i8* %58)
-  %59 = load i8*, i8** %path.addr, align 8
-  %60 = call i32 @nish_write_file_mode(i8* %59, i8* bitcast ({ i64, [2 x i8] }* @.str.9 to i8*), i32 2432)
-  %61 = icmp slt i32 %60, 0
-  %62 = sub i32 0, %60
-  %63 = select i1 %61, i32 %62, i32 0
-  %64 = icmp eq i32 %63, 0
-  %65 = getelementptr inbounds %struct.nish_result.void.i32, %struct.nish_result.void.i32* %nish_result.void.i32.obj.3, i32 0, i32 0
-  store i1 %64, i1* %65, align 1
-  %66 = getelementptr inbounds %struct.nish_result.void.i32, %struct.nish_result.void.i32* %nish_result.void.i32.obj.3, i32 0, i32 1
-  store i32 %63, i32* %66, align 4
-  %67 = getelementptr inbounds %struct.nish_result.void.i32, %struct.nish_result.void.i32* %nish_result.void.i32.obj.3, i32 0, i32 0
-  %68 = load i1, i1* %67, align 1
-  %69 = insertvalue { i1, i32, i32 } undef, i1 %68, 0
-  %70 = getelementptr inbounds %struct.nish_result.void.i32, %struct.nish_result.void.i32* %nish_result.void.i32.obj.3, i32 0, i32 1
-  %71 = load i32, i32* %70, align 4
-  %72 = insertvalue { i1, i32, i32 } %69, i32 %71, 2
-  %73 = call i64 @nish_arena_mark()
-  %74 = call i8* @answer({ i1, i32, i32 } %72)
-  %75 = call i8* @nish_arena_keep(i64 %73, i8* %74)
-  %76 = call i8* @nish_str_concat(i8* bitcast ({ i64, [13 x i8] }* @.str.10 to i8*), i8* %75)
-  call void @nish_print(i8* %76)
-  %77 = load i8*, i8** %path.addr, align 8
-  %78 = call i32 @nish_write_file_mode(i8* %77, i8* bitcast ({ i64, [2 x i8] }* @.str.9 to i8*), i32 4096)
-  %79 = icmp slt i32 %78, 0
-  %80 = sub i32 0, %78
-  %81 = select i1 %79, i32 %80, i32 0
-  %82 = icmp eq i32 %81, 0
-  %83 = getelementptr inbounds %struct.nish_result.void.i32, %struct.nish_result.void.i32* %nish_result.void.i32.obj.4, i32 0, i32 0
-  store i1 %82, i1* %83, align 1
-  %84 = getelementptr inbounds %struct.nish_result.void.i32, %struct.nish_result.void.i32* %nish_result.void.i32.obj.4, i32 0, i32 1
-  store i32 %81, i32* %84, align 4
-  %85 = getelementptr inbounds %struct.nish_result.void.i32, %struct.nish_result.void.i32* %nish_result.void.i32.obj.4, i32 0, i32 0
-  %86 = load i1, i1* %85, align 1
-  %87 = insertvalue { i1, i32, i32 } undef, i1 %86, 0
-  %88 = getelementptr inbounds %struct.nish_result.void.i32, %struct.nish_result.void.i32* %nish_result.void.i32.obj.4, i32 0, i32 1
-  %89 = load i32, i32* %88, align 4
-  %90 = insertvalue { i1, i32, i32 } %87, i32 %89, 2
-  %91 = call i64 @nish_arena_mark()
-  %92 = call i8* @answer({ i1, i32, i32 } %90)
-  %93 = call i8* @nish_arena_keep(i64 %91, i8* %92)
-  %94 = call i8* @nish_str_concat(i8* bitcast ({ i64, [19 x i8] }* @.str.11 to i8*), i8* %93)
-  call void @nish_print(i8* %94)
-  %95 = load i8*, i8** %path.addr, align 8
-  %96 = call i32 @nish_read_file(i8* %95, i8** %read.out.1)
-  %97 = load i8*, i8** %read.out.1, align 8
-  %98 = call i8* @nish_alloc_struct(i64 24)
-  %99 = bitcast i8* %98 to %struct.nish_result.str.i32*
-  %100 = icmp eq i32 %96, 0
-  %101 = getelementptr inbounds %struct.nish_result.str.i32, %struct.nish_result.str.i32* %99, i32 0, i32 0
-  store i1 %100, i1* %101, align 1
-  %102 = getelementptr inbounds %struct.nish_result.str.i32, %struct.nish_result.str.i32* %99, i32 0, i32 1
-  store i8* %97, i8** %102, align 8
-  %103 = getelementptr inbounds %struct.nish_result.str.i32, %struct.nish_result.str.i32* %99, i32 0, i32 2
-  store i32 %96, i32* %103, align 4
-  %104 = getelementptr inbounds %struct.nish_result.str.i32, %struct.nish_result.str.i32* %99, i32 0, i32 0
-  %105 = load i1, i1* %104, align 1
-  br i1 %105, label %res.ok.1, label %res.alt.1
+  %40 = phi i8* [ %39, %res.ok ], [ bitcast ({ i64, [1 x i8] }* @.str.7 to i8*), %res.alt ]
+  %41 = call i8* @nish_str_concat(i8* bitcast ({ i64, [10 x i8] }* @.str.6 to i8*), i8* %40)
+  call void @nish_print(i8* %41)
+  %42 = load i8*, i8** %path.addr, align 8
+  %43 = call i32 @nish_write_file_mode(i8* %42, i8* bitcast ({ i64, [2 x i8] }* @.str.9 to i8*), i32 -1)
+  %44 = icmp slt i32 %43, 0
+  %45 = sub i32 0, %43
+  %46 = select i1 %44, i32 %45, i32 0
+  %47 = icmp eq i32 %46, 0
+  %48 = getelementptr inbounds %struct.nish_result.void.i32, %struct.nish_result.void.i32* %nish_result.void.i32.obj.2, i32 0, i32 0
+  store i1 %47, i1* %48, align 1
+  %49 = getelementptr inbounds %struct.nish_result.void.i32, %struct.nish_result.void.i32* %nish_result.void.i32.obj.2, i32 0, i32 1
+  store i32 %46, i32* %49, align 4
+  %50 = getelementptr inbounds %struct.nish_result.void.i32, %struct.nish_result.void.i32* %nish_result.void.i32.obj.2, i32 0, i32 0
+  %51 = load i1, i1* %50, align 1
+  %52 = insertvalue { i1, i32, i32 } undef, i1 %51, 0
+  %53 = getelementptr inbounds %struct.nish_result.void.i32, %struct.nish_result.void.i32* %nish_result.void.i32.obj.2, i32 0, i32 1
+  %54 = load i32, i32* %53, align 4
+  %55 = insertvalue { i1, i32, i32 } %52, i32 %54, 2
+  %56 = call i64 @nish_arena_mark()
+  %57 = call i8* @answer({ i1, i32, i32 } %55)
+  %58 = call i8* @nish_arena_keep(i64 %56, i8* %57)
+  %59 = call i8* @nish_str_concat(i8* bitcast ({ i64, [16 x i8] }* @.str.8 to i8*), i8* %58)
+  call void @nish_print(i8* %59)
+  %60 = load i8*, i8** %path.addr, align 8
+  %61 = call i32 @nish_write_file_mode(i8* %60, i8* bitcast ({ i64, [2 x i8] }* @.str.9 to i8*), i32 2432)
+  %62 = icmp slt i32 %61, 0
+  %63 = sub i32 0, %61
+  %64 = select i1 %62, i32 %63, i32 0
+  %65 = icmp eq i32 %64, 0
+  %66 = getelementptr inbounds %struct.nish_result.void.i32, %struct.nish_result.void.i32* %nish_result.void.i32.obj.3, i32 0, i32 0
+  store i1 %65, i1* %66, align 1
+  %67 = getelementptr inbounds %struct.nish_result.void.i32, %struct.nish_result.void.i32* %nish_result.void.i32.obj.3, i32 0, i32 1
+  store i32 %64, i32* %67, align 4
+  %68 = getelementptr inbounds %struct.nish_result.void.i32, %struct.nish_result.void.i32* %nish_result.void.i32.obj.3, i32 0, i32 0
+  %69 = load i1, i1* %68, align 1
+  %70 = insertvalue { i1, i32, i32 } undef, i1 %69, 0
+  %71 = getelementptr inbounds %struct.nish_result.void.i32, %struct.nish_result.void.i32* %nish_result.void.i32.obj.3, i32 0, i32 1
+  %72 = load i32, i32* %71, align 4
+  %73 = insertvalue { i1, i32, i32 } %70, i32 %72, 2
+  %74 = call i64 @nish_arena_mark()
+  %75 = call i8* @answer({ i1, i32, i32 } %73)
+  %76 = call i8* @nish_arena_keep(i64 %74, i8* %75)
+  %77 = call i8* @nish_str_concat(i8* bitcast ({ i64, [13 x i8] }* @.str.10 to i8*), i8* %76)
+  call void @nish_print(i8* %77)
+  %78 = load i8*, i8** %path.addr, align 8
+  %79 = call i32 @nish_write_file_mode(i8* %78, i8* bitcast ({ i64, [2 x i8] }* @.str.9 to i8*), i32 4096)
+  %80 = icmp slt i32 %79, 0
+  %81 = sub i32 0, %79
+  %82 = select i1 %80, i32 %81, i32 0
+  %83 = icmp eq i32 %82, 0
+  %84 = getelementptr inbounds %struct.nish_result.void.i32, %struct.nish_result.void.i32* %nish_result.void.i32.obj.4, i32 0, i32 0
+  store i1 %83, i1* %84, align 1
+  %85 = getelementptr inbounds %struct.nish_result.void.i32, %struct.nish_result.void.i32* %nish_result.void.i32.obj.4, i32 0, i32 1
+  store i32 %82, i32* %85, align 4
+  %86 = getelementptr inbounds %struct.nish_result.void.i32, %struct.nish_result.void.i32* %nish_result.void.i32.obj.4, i32 0, i32 0
+  %87 = load i1, i1* %86, align 1
+  %88 = insertvalue { i1, i32, i32 } undef, i1 %87, 0
+  %89 = getelementptr inbounds %struct.nish_result.void.i32, %struct.nish_result.void.i32* %nish_result.void.i32.obj.4, i32 0, i32 1
+  %90 = load i32, i32* %89, align 4
+  %91 = insertvalue { i1, i32, i32 } %88, i32 %90, 2
+  %92 = call i64 @nish_arena_mark()
+  %93 = call i8* @answer({ i1, i32, i32 } %91)
+  %94 = call i8* @nish_arena_keep(i64 %92, i8* %93)
+  %95 = call i8* @nish_str_concat(i8* bitcast ({ i64, [19 x i8] }* @.str.11 to i8*), i8* %94)
+  call void @nish_print(i8* %95)
+  %96 = load i8*, i8** %path.addr, align 8
+  %97 = call i32 @nish_read_file(i8* %96, i8** %read.out.1)
+  %98 = load i8*, i8** %read.out.1, align 8
+  %99 = call i8* @nish_alloc_struct(i64 24)
+  %100 = bitcast i8* %99 to %struct.nish_result.str.i32*
+  %101 = icmp eq i32 %97, 0
+  %102 = getelementptr inbounds %struct.nish_result.str.i32, %struct.nish_result.str.i32* %100, i32 0, i32 0
+  store i1 %101, i1* %102, align 1
+  %103 = getelementptr inbounds %struct.nish_result.str.i32, %struct.nish_result.str.i32* %100, i32 0, i32 1
+  store i8* %98, i8** %103, align 8
+  %104 = getelementptr inbounds %struct.nish_result.str.i32, %struct.nish_result.str.i32* %100, i32 0, i32 2
+  store i32 %97, i32* %104, align 4
+  %105 = getelementptr inbounds %struct.nish_result.str.i32, %struct.nish_result.str.i32* %100, i32 0, i32 0
+  %106 = load i1, i1* %105, align 1
+  br i1 %106, label %res.ok.1, label %res.alt.1
 
 res.ok.1:
-  %106 = getelementptr inbounds %struct.nish_result.str.i32, %struct.nish_result.str.i32* %99, i32 0, i32 1
-  %107 = load i8*, i8** %106, align 8
+  %107 = getelementptr inbounds %struct.nish_result.str.i32, %struct.nish_result.str.i32* %100, i32 0, i32 1
+  %108 = load i8*, i8** %107, align 8
   br label %res.end.1
 
 res.alt.1:
   br label %res.end.1
 
 res.end.1:
-  %108 = phi i8* [ %107, %res.ok.1 ], [ bitcast ({ i64, [1 x i8] }* @.str.7 to i8*), %res.alt.1 ]
-  %109 = call i8* @nish_str_concat(i8* bitcast ({ i64, [15 x i8] }* @.str.12 to i8*), i8* %108)
-  call void @nish_print(i8* %109)
-  %110 = call i32 @nish_write_file_mode(i8* bitcast ({ i64, [34 x i8] }* @.str.14 to i8*), i8* bitcast ({ i64, [2 x i8] }* @.str.9 to i8*), i32 384)
-  %111 = icmp slt i32 %110, 0
-  %112 = sub i32 0, %110
-  %113 = select i1 %111, i32 %112, i32 0
-  %114 = icmp eq i32 %113, 0
-  %115 = getelementptr inbounds %struct.nish_result.void.i32, %struct.nish_result.void.i32* %nish_result.void.i32.obj.5, i32 0, i32 0
-  store i1 %114, i1* %115, align 1
-  %116 = getelementptr inbounds %struct.nish_result.void.i32, %struct.nish_result.void.i32* %nish_result.void.i32.obj.5, i32 0, i32 1
-  store i32 %113, i32* %116, align 4
-  %117 = getelementptr inbounds %struct.nish_result.void.i32, %struct.nish_result.void.i32* %nish_result.void.i32.obj.5, i32 0, i32 0
-  %118 = load i1, i1* %117, align 1
-  %119 = insertvalue { i1, i32, i32 } undef, i1 %118, 0
-  %120 = getelementptr inbounds %struct.nish_result.void.i32, %struct.nish_result.void.i32* %nish_result.void.i32.obj.5, i32 0, i32 1
-  %121 = load i32, i32* %120, align 4
-  %122 = insertvalue { i1, i32, i32 } %119, i32 %121, 2
-  %123 = call i64 @nish_arena_mark()
-  %124 = call i8* @answer({ i1, i32, i32 } %122)
-  %125 = call i8* @nish_arena_keep(i64 %123, i8* %124)
-  %126 = call i8* @nish_str_concat(i8* bitcast ({ i64, [20 x i8] }* @.str.13 to i8*), i8* %125)
-  call void @nish_print(i8* %126)
+  %109 = phi i8* [ %108, %res.ok.1 ], [ bitcast ({ i64, [1 x i8] }* @.str.7 to i8*), %res.alt.1 ]
+  %110 = call i8* @nish_str_concat(i8* bitcast ({ i64, [15 x i8] }* @.str.12 to i8*), i8* %109)
+  call void @nish_print(i8* %110)
+  %111 = call i32 @nish_write_file_mode(i8* bitcast ({ i64, [34 x i8] }* @.str.14 to i8*), i8* bitcast ({ i64, [2 x i8] }* @.str.9 to i8*), i32 384)
+  %112 = icmp slt i32 %111, 0
+  %113 = sub i32 0, %111
+  %114 = select i1 %112, i32 %113, i32 0
+  %115 = icmp eq i32 %114, 0
+  %116 = getelementptr inbounds %struct.nish_result.void.i32, %struct.nish_result.void.i32* %nish_result.void.i32.obj.5, i32 0, i32 0
+  store i1 %115, i1* %116, align 1
+  %117 = getelementptr inbounds %struct.nish_result.void.i32, %struct.nish_result.void.i32* %nish_result.void.i32.obj.5, i32 0, i32 1
+  store i32 %114, i32* %117, align 4
+  %118 = getelementptr inbounds %struct.nish_result.void.i32, %struct.nish_result.void.i32* %nish_result.void.i32.obj.5, i32 0, i32 0
+  %119 = load i1, i1* %118, align 1
+  %120 = insertvalue { i1, i32, i32 } undef, i1 %119, 0
+  %121 = getelementptr inbounds %struct.nish_result.void.i32, %struct.nish_result.void.i32* %nish_result.void.i32.obj.5, i32 0, i32 1
+  %122 = load i32, i32* %121, align 4
+  %123 = insertvalue { i1, i32, i32 } %120, i32 %122, 2
+  %124 = call i64 @nish_arena_mark()
+  %125 = call i8* @answer({ i1, i32, i32 } %123)
+  %126 = call i8* @nish_arena_keep(i64 %124, i8* %125)
+  %127 = call i8* @nish_str_concat(i8* bitcast ({ i64, [20 x i8] }* @.str.13 to i8*), i8* %126)
+  call void @nish_print(i8* %127)
   call void @nish_arena_release(i64 %arena.mark)
   ret i32 0
 }

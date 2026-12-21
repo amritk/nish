@@ -1,0 +1,1 @@
+schema: refused/unique-items.json: #/properties/a/uniqueItems: `uniqueItems` is a validation keyword; validation lands in WP62 S4

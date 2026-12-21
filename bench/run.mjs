@@ -23,6 +23,31 @@
 //     --out <file>      where to write the report (default docs/BENCHMARKS.md);
 //                       a run of the data-parallel kernels alone (--only par)
 //                       rewrites only their two tables and keeps the rest
+//     --interleaved     time the headline rows (fib, nbody, spectral, sieve,
+//                       strbuild, vec3, result unless --only names others, and
+//                       the par twins with --only par) in interleaved rounds,
+//                       each binary beside a byte-identical copy: per row, each
+//                       side's median and spread, the A-vs-A band (the widest
+//                       binary-to-copy gap) and a faster/level/slower verdict
+//                       per column, to --out or stdout, never docs/BENCHMARKS.md
+//     --rounds N        timed rounds of --interleaved's headline rows
+//                       (default 5, at least 5); the par twins keep their own
+//                       rounds (--runs, default 11) times --twin-runs passes
+//     --base <nish>     with --interleaved: also build each row, the par twins
+//                       included, with this compiler (a path from the working
+//                       directory) and give it a verdict against Nish
+//     --gate            run --interleaved and exit 1 on a row slower than any
+//                       gate column past its band, a row with nothing to judge
+//                       it by, or no row at all; a row docs/perf-gaps.md marks
+//                       `escalated: \`<row>\`` (outside a fenced example) fails
+//                       only when slower than --base, and an escalated name no
+//                       row has fails the gate
+//     --no-regress      with --gate: every row fails only when slower than --base
+//     --judge <file>    the --gate verdict on samples a fixture holds, with no
+//                       compiler, build or run: { gaps?, rows: [{ name, samples:
+//                       { <column>: [ms], <column>-copy: [ms] } }] }, gaps
+//                       standing in for docs/perf-gaps.md; --rust, --go,
+//                       --no-rayon and --no-regress set what is expected
 //     --compiler <nish> the compiler under test (default build/nish; a
 //                       native nish runs directly, a .js entry under node)
 //     --instructions    count the instructions each of the 75 programs executes
@@ -49,6 +74,15 @@
 //     --counts <file>   test hook: take the counts from this JSON object of
 //                       program name to count in place of building and running
 //                       anything, so --update's refusal runs without valgrind
+//     --metrics <file>  with --instructions: also run each counted program
+//                       under valgrind's dhat and llvm-size its binary, and write
+//                       { rows: { <name>: { instructions, text, peak, total } } }
+//                       to <file>: text is the .text bytes (for self-compile the
+//                       compiler's own), peak dhat's t-gmax bytes and total the
+//                       bytes it allocated in all; scripts/no-regress.mjs reads it
+//     --tree <dir>      count the programs of the checkout at <dir> in place of
+//                       this one: its sources, std/ through its compiler, its
+//                       build/; scripts/no-regress.mjs passes its base worktree
 //
 // The WP32 map programs are the four layout prototypes (bench/map_proto_*.ts)
 // and the three measurements of the global `Map` (map-wordcount, map-presize,
@@ -84,14 +118,38 @@ import { fileURLToPath } from "node:url"
 
 import { defaultJobs, pool, run as runAsync } from "../tests/pool.js"
 import { compileArgv, compilerFrom } from "./compiler.mjs"
+import { resolveSeed } from "../tests/self/seed.js"
 import { programsProblems, raisesProblems } from "../scripts/instruction-raises.mjs"
-import { BAND_EDGE, cgroupCpus, judge, readAcross, spreadOf, times3 } from "./par-reading.mjs"
+import {
+  BAND_EDGE,
+  TWIN_COLUMNS,
+  cgroupCpus,
+  judge,
+  medianOf,
+  readAcross,
+  spreadOf,
+  times3,
+} from "./par-reading.mjs"
+import {
+  HEADLINE_COLUMNS,
+  cpuModel,
+  headCommit,
+  headlineExpected,
+  judgeTable,
+  pinnedTo,
+  twinsExpected,
+} from "./headline/gate.mjs"
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
+// `--tree` is read here rather than with the other options, because every path
+// below is built from it.
+const treeAt = process.argv.indexOf("--tree")
+const root =
+  treeAt >= 0 && process.argv[treeAt + 1] !== undefined
+    ? path.resolve(process.argv[treeAt + 1])
+    : path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
 const benchDir = path.join(root, "bench")
 const outDir = path.join(root, "build", "bench")
 const srcDir = path.join(outDir, "src")
-const nishc = compilerFrom(process.argv)
 
 // ---- Benchmarks -------------------------------------------------------------------
 
@@ -106,6 +164,8 @@ const nishc = compilerFrom(process.argv)
  * `bench/<name>.args`, the sidecar `tests/cases` uses, so that the stage1
  * oracles compile the same source the same way (`tests/self/corpus.js`).
  */
+/** The rows of the README headline, which `--interleaved` times by default. */
+const HEADLINE = ["fib", "nbody", "spectral", "sieve", "strbuild", "vec3", "result"]
 const BENCHMARKS = [
   { name: "fib", what: "fib(40), recursive calls" },
   { name: "nbody", what: "n-body, 5 bodies, 2e7 steps (class + array, f64)" },
@@ -250,9 +310,19 @@ const MAP_SIZES = ["65536", "1048576"]
  * `--embed-tzdata=named` embeds no zone and leaves its work as it was, while
  * the instruction-coverage rule sees a counted program reach
  * `std/temporal-tzdata-embedded.ts`; the other two temporal programs still
- * reach the host's `std/temporal-tzdata.ts`.
+ * reach the host's `std/temporal-tzdata.ts`. The WP95 coverage rows call
+ * functions that hold unproven panic sites, as their shipped callers do, so
+ * they build with `--allow-panics` as the `.args` rows before them do.
  */
-const EXTRA_ARGS = { "std-temporal-format": ["--embed-tzdata=named"] }
+const EXTRA_ARGS = {
+  "std-temporal-format": ["--embed-tzdata=named"],
+  "std-cli-flags": ["--allow-panics"],
+  "std-crypto-bcrypt": ["--allow-panics"],
+  "std-net-dns-config": ["--allow-panics"],
+  "std-net-multipart": ["--allow-panics"],
+  "std-net-protobuf": ["--allow-panics"],
+  "std-net-qpack": ["--allow-panics"],
+}
 
 /** The compiler flags `bench/<name>.ts` is built with, from its `.args` sidecar and `EXTRA_ARGS`. */
 const sourceArgs = (name) => {
@@ -282,18 +352,33 @@ const opts = {
   pr: null,
   baseline: null,
   counts: null,
+  metrics: null,
   rust: true,
   go: true,
   rayon: true,
   twinRuns: 3,
   out: path.join(root, "docs", "BENCHMARKS.md"),
+  outGiven: false,
+  interleaved: false,
+  rounds: 5,
+  roundsGiven: false,
+  base: null,
+  gate: false,
+  noRegress: false,
+  judge: null,
 }
 const fail = (msg) => {
   console.error(`bench/run.mjs: ${msg}`)
   process.exit(2)
 }
 
-const argv = nishc.rest
+// The options are read, and refused, before the compiler is looked up, so a
+// bad option answers where build/nish has not been built.
+const compilerAt = process.argv.indexOf("--compiler")
+const argv =
+  compilerAt >= 0
+    ? [...process.argv.slice(0, compilerAt), ...process.argv.slice(compilerAt + 2)]
+    : process.argv
 for (let i = 2; i < argv.length; i++) {
   const a = argv[i]
   const next = () => {
@@ -343,6 +428,10 @@ for (let i = 2; i < argv.length; i++) {
     opts.baseline = path.resolve(next())
   } else if (a === "--counts") {
     opts.counts = path.resolve(next())
+  } else if (a === "--metrics") {
+    opts.metrics = path.resolve(next())
+  } else if (a === "--tree") {
+    next()
   } else if (a === "--no-rust") {
     opts.rust = false
   } else if (a === "--no-go") {
@@ -356,6 +445,23 @@ for (let i = 2; i < argv.length; i++) {
     }
   } else if (a === "--out") {
     opts.out = path.resolve(next())
+    opts.outGiven = true
+  } else if (a === "--interleaved") {
+    opts.interleaved = true
+  } else if (a === "--rounds") {
+    opts.roundsGiven = true
+    opts.rounds = Number(next())
+    if (!Number.isInteger(opts.rounds) || opts.rounds < 5) {
+      fail("--rounds expects an integer of 5 or more: a median of fewer is not a table")
+    }
+  } else if (a === "--base") {
+    opts.base = next()
+  } else if (a === "--gate") {
+    opts.gate = true
+  } else if (a === "--no-regress") {
+    opts.noRegress = true
+  } else if (a === "--judge") {
+    opts.judge = path.resolve(next())
   } else if (a === "-h" || a === "--help") {
     // The banner is this file's leading comment block, minus the shebang: it
     // ends at the first line that is not a comment, so adding an option above
@@ -380,6 +486,9 @@ for (let i = 2; i < argv.length; i++) {
 if ((opts.check || opts.update) && !opts.instructions) {
   fail("--check and --update belong to --instructions")
 }
+if (opts.metrics !== null && (!opts.instructions || opts.counts !== null)) {
+  fail("--metrics belongs to --instructions, and measures runs --counts does not make")
+}
 if (opts.check && opts.update) {
   fail("--check and --update are exclusive: update the baseline or check it")
 }
@@ -392,6 +501,177 @@ if (opts.raise.size > 0 !== (opts.why !== null && opts.why.trim() !== "")) {
 if (opts.pr !== null && opts.raise.size === 0) {
   fail("--pr names the pull request of a --raise")
 }
+// `--judge` is `--gate` on samples it is given: the fixture's `base` samples
+// stand for `--base`'s build, and nothing is built or timed.
+if (opts.judge !== null && (opts.base !== null || opts.roundsGiven || opts.only !== null || opts.outGiven)) {
+  fail(
+    "--judge takes its rows, their samples and its base from the fixture: no --base, --rounds, --only or --out"
+  )
+}
+if (opts.judge !== null) {
+  opts.gate = true
+}
+// `--gate` judges the interleaved table, so it runs one; `--base` and
+// `--no-regress` only mean something to that table.
+if (opts.gate) {
+  opts.interleaved = true
+}
+if ((opts.base !== null || opts.noRegress || opts.roundsGiven) && !opts.interleaved) {
+  fail("--base, --no-regress and --rounds belong to --interleaved (or --gate)")
+}
+// `--no-regress` changes what passes the gate; without `--gate` nothing is
+// judged, so it would print a table that looks held and is not.
+if (opts.noRegress && !opts.gate) {
+  fail("--no-regress belongs to --gate: --interleaved alone judges nothing")
+}
+// The interleaved table is a verdict, not a recorded table: it never
+// overwrites the report a plain run writes.
+if (opts.interleaved && opts.outGiven && opts.out === path.join(root, "docs", "BENCHMARKS.md")) {
+  fail("--interleaved writes its table to --out or stdout, never docs/BENCHMARKS.md")
+}
+if (opts.interleaved && (opts.instructions || opts.validate)) {
+  fail("--interleaved times the headline rows; it takes no --instructions or --validate")
+}
+// `awfy`, `maps` and `crypto` are reports of their own: each runs its
+// table and exits (crypto rewrites docs/BENCHMARKS.md), so under the
+// interleaved table they would pass a gate that judged nothing.
+if (opts.interleaved && opts.only) {
+  for (const name of ["awfy", "maps", "crypto"]) {
+    if (opts.only.has(name)) {
+      fail(`--interleaved times benchmark rows; ${name} is a report of its own, so leave it out`)
+    }
+  }
+}
+// The interleaved table's default rows are the seven of the README headline.
+if (opts.interleaved && !opts.only) {
+  opts.only = new Set(HEADLINE)
+}
+// A row with kernels runs each kernel as its own argument, which the
+// interleaved rounds do not pass, so they take only single-kernel rows.
+if (opts.interleaved) {
+  for (const name of opts.only) {
+    if (BENCHMARKS.some((b) => b.name === name && b.kernels !== undefined)) {
+      fail(`--interleaved times single-kernel rows; ${name} runs kernels, so leave it out`)
+    }
+  }
+  // Only a single-kernel row or a par kernel with twins gets a row here: any
+  // other name (a map program, a par kernel with no twins) would be built,
+  // timed by nothing and leave the gate passing on no row of its own.
+  for (const name of opts.only) {
+    const timed =
+      name === "par" ||
+      BENCHMARKS.some((b) => b.name === name && b.kernels === undefined) ||
+      PARALLEL.some((b) => b.name === name && b.twins)
+    if (
+      !timed &&
+      (BENCHMARKS.some((b) => b.name === name) ||
+        PARALLEL.some((b) => b.name === name) ||
+        MAPS.some((b) => b.name === name) ||
+        MAP_MEASURES.some((b) => b.name === name))
+    ) {
+      fail(
+        `--interleaved times single-kernel rows and par kernels with twins; ${name} is neither, so leave it out`
+      )
+    }
+  }
+}
+// `--base`, resolved once: the twins' table and the interleaved table both
+// build with it, so a bad path fails before anything is built. A path is read from the working directory, as a shell user
+// typed it.
+const baseCompiler = opts.base === null ? null : resolveSeed(path.resolve(opts.base))
+if (baseCompiler?.error !== undefined) {
+  fail(`--base: ${baseCompiler.error}`)
+}
+
+/**
+ * The interleaved table's report and verdict over `rows` (see
+ * bench/headline/gate.mjs's `judgeTable`), after the `preamble` lines; `missing`
+ * are failures found before any row was judged and `gaps` is
+ * docs/perf-gaps.md's text. Writes `--out` or stdout and exits: under
+ * `--gate`, 1 on any failure.
+ */
+/**
+ * A headline row for the gate: its samples, and every column its definition
+ * and the run's flags expect, so a column that was not measured fails it. A
+ * timed run and `--judge` both build their rows here.
+ */
+const headlineRow = (bench, ids, samples) => ({
+  name: bench.name,
+  ids,
+  samples,
+  labels: new Map(HEADLINE_COLUMNS),
+  expected: headlineExpected(bench, { benchDir, rust: opts.rust, go: opts.go }),
+})
+
+/** A par row with twins, built as headlineRow builds a headline row. */
+const twinsRow = (name, ids, samples) => ({
+  name,
+  ids,
+  samples,
+  labels: new Map(TWIN_COLUMNS),
+  expected: twinsExpected(opts),
+})
+
+const gateReport = (rows, preamble, missing, gaps) => {
+  // Only a row this table can time can be held to --base: a single-kernel
+  // row or a par kernel with twins.
+  const timeable = [
+    ...BENCHMARKS.filter((b) => b.kernels === undefined).map((b) => b.name),
+    ...PARALLEL.filter((b) => b.twins).map((b) => b.name),
+  ]
+  const { lines, failures } = judgeTable({ rows, gaps, timeable, noRegress: opts.noRegress })
+  const report = `${[...preamble, ...lines].join("\n")}\n`
+  if (opts.outGiven) {
+    fs.writeFileSync(opts.out, report)
+    console.error(`wrote ${path.relative(root, opts.out)}`)
+  } else {
+    process.stdout.write(report)
+  }
+  if (opts.gate) {
+    for (const f of [...missing, ...failures]) {
+      console.error(`gate: ${f}`)
+    }
+    process.exit(missing.length + failures.length === 0 ? 0 : 1)
+  }
+  process.exit(0)
+}
+
+/**
+ * `--judge <fixture>`: the gate run on the fixture's samples, a JSON
+ * `{ gaps?, rows: [{ name, samples: { <id>: [ms…], <id>-copy: [ms…] } }] }`,
+ * with each row's expected columns taken from its definition here as a timed
+ * run takes them. `gaps` stands for docs/perf-gaps.md's text, which is read
+ * when it is left out.
+ */
+const judgeFixture = () => {
+  let fixture
+  try {
+    fixture = JSON.parse(fs.readFileSync(opts.judge, "utf8"))
+  } catch (e) {
+    fail(`--judge: ${e.message}`)
+  }
+  const rows = (fixture.rows ?? []).map((r) => {
+    const samples = new Map(Object.entries(r.samples))
+    const ids = [...samples.keys()].filter((id) => !id.endsWith("-copy"))
+    const bench = BENCHMARKS.find((b) => b.name === r.name && b.kernels === undefined)
+    if (bench !== undefined) {
+      return headlineRow(bench, ids, samples)
+    }
+    if (PARALLEL.some((b) => b.name === r.name && b.twins)) {
+      return twinsRow(r.name, ids, samples)
+    }
+    return fail(`--judge: ${r.name} is no row the interleaved table times`)
+  })
+  const gapsPath = path.join(root, "docs", "perf-gaps.md")
+  const gaps = fixture.gaps ?? (fs.existsSync(gapsPath) ? fs.readFileSync(gapsPath, "utf8") : "")
+  gateReport(rows, [], [], gaps)
+}
+
+if (opts.judge !== null) {
+  judgeFixture()
+}
+const nishc = compilerFrom(process.argv)
+
 // Counting runs only the Nish builds, so the other languages are not looked up.
 if (opts.instructions) {
   opts.rust = false
@@ -490,7 +770,7 @@ const run = (cmd, args, what) => {
  * timed }: `timed` variants appear in the time table, the rest
  * (the size-profile binary) only in the size table.
  */
-const build = (bench) => {
+const build = (bench, baseWith = null) => {
   const size = opts.sizes.get(bench.name)
   const ts = prepare(`${bench.name}.ts`, size)
   const c = prepare(`${bench.name}.c`, size)
@@ -509,6 +789,14 @@ const build = (bench) => {
   }
   nish("nish", "Nish", [], "speed", true)
   nish("nish-size", "Nish (size profile)", [], "size", false)
+  if (baseWith !== null) {
+    // `--base`: the same source and flags under the compiler a change is
+    // judged against. Only the interleaved table times it.
+    const exe = path.join(outDir, `${bench.name}-nish-base`)
+    const args = [rel(ts), ...modeFlags, "--link", rel(exe), "--profile", "speed"]
+    run(baseWith.cmd, compileArgv(baseWith, args), `${bench.name}/nish-base`)
+    variants.push({ id: "base", label: "--base", exe, timed: false, cmd: "the --base compiler" })
+  }
 
   const cc = (id, label, source) => {
     const exe = path.join(outDir, `${bench.name}-${id}`)
@@ -614,11 +902,7 @@ const sameOutput = (a, b) => {
   })
 }
 
-const median = (xs) => {
-  const s = [...xs].sort((a, b) => a - b)
-  const mid = s.length >> 1
-  return s.length % 2 ? s[mid] : (s[mid - 1] + s[mid]) / 2
-}
+const median = medianOf
 
 // ---- Instruction counts -------------------------------------------------------------------
 
@@ -757,6 +1041,7 @@ const PINNED_THREADS = "1"
 const STD_COUNTED = [
   { name: "std-threads", what: "scope spawns into proven slots, and parallelMapInto" },
   { name: "std-json-typed", what: "jsonDecode of a nested document into fresh objects" },
+  { name: "std-json-constraints", what: "jsonDecode checking each constraints keyword, pass and fail" },
   { name: "std-cli-args", what: "Cli.parse of three command lines over one tree" },
   { name: "std-http1", what: "Http1Parser requests, written responses and an Http1Connection round trip" },
   { name: "std-router", what: "Router.match of twelve targets over a table of forty routes" },
@@ -845,6 +1130,58 @@ const STD_COUNTED = [
     name: "std-json-lines",
     what: "jsonLineSpans and jsonLinesCheck over 64 KiB of NDJSON with CRLF, blank and cut-short records",
   },
+  {
+    name: "std-date",
+    what: "dateUTC, the UTC field readers and toISOString of 256 dates across four centuries",
+  },
+  {
+    name: "std-cli-flags",
+    what: "a FlagTable of a git-lite command set parsing argument lists with flags, values and subcommands",
+  },
+  {
+    name: "std-json-pointer",
+    what: "jsonPointerEscape, jsonPointerParse and jsonPointerResolve over a schema document",
+  },
+  {
+    name: "std-release",
+    what: "release base and tag checks, the update cache's parse and freshness, and version compares",
+  },
+  {
+    name: "std-net-protobuf",
+    what: "a ProtoWriter and ProtoReader round trip of a SumRequest and a message with an embedded one",
+  },
+  {
+    name: "std-net-multipart",
+    what: "a MultipartReader over a three-part upload form, and the part count and field lookups",
+  },
+  {
+    name: "std-net-dns-config",
+    what: "resolv.conf and hosts parsing, A and AAAA lookups in the hosts table, and address literals",
+  },
+  {
+    name: "std-crypto-bcrypt",
+    what: "bcryptHash at the minimum cost and bcryptVerify of the right and a wrong password",
+  },
+  {
+    name: "std-net-qpack",
+    what: "an HTTP/3 SETTINGS frame round trip and a QPACK-encoded response field section, framed and decoded",
+  },
+  {
+    name: "std-term-rate",
+    what: "the terminal rate controller's per-frame calls, as runTerminal makes them, on a link that grows slower",
+  },
+  {
+    name: "std-term-probe",
+    what: "probeQueries and a TermProbe fed three terminals' answers, as runTerminal starts one",
+  },
+  {
+    name: "std-gfx-scale",
+    what: "the gfx resolution controller's side and observe calls a frame, under a frame time that swings past budget",
+  },
+  {
+    name: "await-all-nowait",
+    what: "awaitAll of two calls that can wait and never do, so neither takes a region",
+  },
 ]
 
 /**
@@ -874,6 +1211,19 @@ const ENTRY_COUNTED = [
 ]
 
 /**
+ * The compiler's own speed: the instructions the compiler under test (the
+ * `--compiler`, `build/nish` by default; `node tests/run.js instructions` hands
+ * it build/nish-test, which the seed links) executes compiling src/compile.ts to
+ * IR alone, `-o <dir>/` with no `--link`, so no LLVM tool runs and the count is
+ * the compiler's own process: parsing, checking, the analyses and emitting the
+ * `.ll` of every module src/ reaches. Its input is src/ itself, so a src/ change
+ * moves it two ways, by what the compiler now runs and by what it now reads;
+ * WP95's rewrites of src/ may not raise it (docs/wp14-selfhost.md §2). The last
+ * row of bench/instructions.json, counted under `--only self`.
+ */
+const SELF_COMPILE = "self-compile"
+
+/**
  * Every counted program, in bench/instructions.json's order, with the file its
  * build compiles: `bench/<name>.ts` for most, the one AWFY harness for the AWFY
  * rows and a family's `main.ts` for the crypto kernels.
@@ -894,11 +1244,78 @@ const countedEntries = () => {
     })),
     ...STD_COUNTED.map(own),
     ...ENTRY_COUNTED.map((b) => ({ name: b.name, entry: b.entry, args: [] })),
+    { name: SELF_COMPILE, entry: "src/compile.ts", args: [] },
   ]
 }
 
 /** How far `count` is from `base`, as a fraction of `base`: positive when it runs more. */
 const change = (count, base) => (count - base) / base
+
+/**
+ * One run of `exe` under valgrind's `tool`, in the pinned environment
+ * countInstructions describes. Answers the tool's output file,
+ * `<outDir>/<name>.<tool>`; exits on a failed run.
+ */
+const underValgrind = async (
+  valgrind,
+  tool,
+  exe,
+  args,
+  name,
+  { cwd = path.dirname(exe), outDir: at = cwd } = {}
+) => {
+  const out = path.join(at, `${name}.${tool}`)
+  const preload = path.relative(cwd, path.join(at, FIXED_KEY))
+  const toolArgs =
+    tool === "cachegrind"
+      ? ["--tool=cachegrind", "--cache-sim=no", `--cachegrind-out-file=${out}`]
+      : [`--tool=${tool}`, `--${tool}-out-file=${out}`]
+  const r = await runAsync(valgrind, [...toolArgs, `./${path.relative(cwd, exe)}`, ...args], {
+    cwd,
+    env: {
+      GLIBC_TUNABLES: PINNED_LIBC,
+      NISH_SIMD: PINNED_SIMD,
+      ...PINNED_CRYPTO,
+      ...PINNED_CHECKSUM,
+      NISH_NUM_THREADS: PINNED_THREADS,
+      LD_PRELOAD: `./${preload}`,
+    },
+    encoding: "utf8",
+  })
+  if (r.status !== 0) {
+    console.error(
+      `${name}: ${tool} ${exe} ${args.join(" ")} failed (exit ${r.status})\n${r.stdout}${r.stderr}`
+    )
+    process.exit(1)
+  }
+  return out
+}
+
+/**
+ * The heap one run uses, as dhat measures it: `peak` the bytes live at its
+ * high-water mark (t-gmax) and `total` the bytes it allocated in all.
+ */
+const measureHeap = async (valgrind, exe, args, name, at = {}) => {
+  const out = await underValgrind(valgrind, "dhat", exe, args, name, at)
+  const dhat = JSON.parse(fs.readFileSync(out, "utf8"))
+  let peak = 0
+  let total = 0
+  for (const pp of dhat.pps) {
+    peak += pp.gb
+    total += pp.tb
+  }
+  return { peak, total }
+}
+
+/** The `.text` section's bytes in `exe`, read by llvm-size. */
+const textBytes = (exe) => {
+  const r = spawnSync("llvm-size", ["-A", exe], { encoding: "utf8", timeout: 60_000 })
+  const m = r.status === 0 ? r.stdout.match(/^\.text\s+(\d+)/m) : null
+  if (!m) {
+    fail(`llvm-size -A ${exe} printed no .text row (exit ${r.status})\n${r.stderr ?? ""}`)
+  }
+  return Number(m[1])
+}
 
 /**
  * The instructions one run executes, counted by cachegrind over the whole
@@ -911,37 +1328,8 @@ const change = (count, base) => (count - base) / base
  * caller's variables nor the checkout's path reach the loader. bench/README.md
  * has the measurements that show what is left.
  */
-const countInstructions = async (valgrind, exe, args, name) => {
-  const dir = path.dirname(exe)
-  const out = path.join(dir, `${name}.cachegrind`)
-  const r = await runAsync(
-    valgrind,
-    [
-      "--tool=cachegrind",
-      "--cache-sim=no",
-      `--cachegrind-out-file=${out}`,
-      `./${path.basename(exe)}`,
-      ...args,
-    ],
-    {
-      cwd: dir,
-      env: {
-        GLIBC_TUNABLES: PINNED_LIBC,
-        NISH_SIMD: PINNED_SIMD,
-        ...PINNED_CRYPTO,
-        ...PINNED_CHECKSUM,
-        NISH_NUM_THREADS: PINNED_THREADS,
-        LD_PRELOAD: `./${FIXED_KEY}`,
-      },
-      encoding: "utf8",
-    }
-  )
-  if (r.status !== 0) {
-    console.error(
-      `${name}: cachegrind ${exe} ${args.join(" ")} failed (exit ${r.status})\n${r.stdout}${r.stderr}`
-    )
-    process.exit(1)
-  }
+const countInstructions = async (valgrind, exe, args, name, at = {}) => {
+  const out = await underValgrind(valgrind, "cachegrind", exe, args, name, at)
   const m = fs.readFileSync(out, "utf8").match(/^summary: (\d+)$/m)
   if (!m) {
     fail(`${name}: no summary line in ${path.relative(root, out)}`)
@@ -996,6 +1384,7 @@ const runInstructions = async () => {
       name !== "maps" &&
       name !== "crypto" &&
       name !== "std" &&
+      name !== "self" &&
       !ENTRY_COUNTED.some((b) => b.group === name) &&
       !names.includes(name)
     ) {
@@ -1127,6 +1516,25 @@ const countRows = async (valgrind, baseline, counted, wanted, runs) => {
     })
     jobs.push({ name: b.name, size: `n=${n}`, exe, args: b.args(n) })
   }
+  if (wanted(SELF_COMPILE, "self")) {
+    // Counted where it runs from, the checkout, so src/compile.ts and its
+    // `-o` are the relative paths a build passes and the count holds no
+    // part of the checkout's own path.
+    if (nishc.prefix.length > 0) {
+      fail(
+        `${SELF_COMPILE} counts a native compiler, and --compiler names ${nishc.cmd} ${nishc.prefix.join(" ")}`
+      )
+    }
+    const ir = path.join(src, SELF_COMPILE)
+    fs.rmSync(ir, { recursive: true, force: true })
+    jobs.push({
+      name: SELF_COMPILE,
+      size: "src/",
+      exe: nishc.cmd,
+      args: compileArgv(nishc, ["src/compile.ts", "-o", `${rel(ir)}${path.sep}`, "--profile", "speed"]),
+      at: { cwd: root, outDir: dir },
+    })
+  }
   const built = await pool(builds, defaultJobs(), async (b) => {
     const r = await runAsync(nishc.cmd, compileArgv(nishc, b.args), { cwd: root, encoding: "utf8" })
     process.stderr.write(".")
@@ -1147,15 +1555,23 @@ const countRows = async (valgrind, baseline, counted, wanted, runs) => {
   const rows = await pool(jobs, defaultJobs(), async (job) => {
     const counts = []
     for (let i = 0; i < runs; i++) {
-      counts.push(await countInstructions(valgrind, job.exe, job.args, job.name))
+      counts.push(await countInstructions(valgrind, job.exe, job.args, job.name, job.at))
     }
     const count = median(counts)
     const base = baseline.programs[job.name].instructions
     const spread = Math.max(...counts) - Math.min(...counts)
+    const heap = opts.metrics === null ? {} : await measureHeap(valgrind, job.exe, job.args, job.name, job.at)
     process.stderr.write(".")
-    return { ...job, count, spread, base, change: change(count, base) }
+    return { ...job, count, spread, base, change: change(count, base), ...heap }
   })
   process.stderr.write("\n")
+  if (opts.metrics !== null) {
+    const metrics = {}
+    for (const r of rows) {
+      metrics[r.name] = { instructions: r.count, text: textBytes(r.exe), peak: r.peak, total: r.total }
+    }
+    fs.writeFileSync(opts.metrics, `${JSON.stringify({ rows: metrics }, null, 2)}\n`)
+  }
   return rows
 }
 
@@ -1719,14 +2135,6 @@ const parallelRows = runParallel()
  */
 const TWIN_ROUNDS = 11
 
-/** The columns of the cross-language table, in order; a twin that did not build is left out. */
-const TWIN_COLUMNS = [
-  ["nish", "Nish"],
-  ["rust", "Rust `thread::scope`"],
-  ["rayon", "Rust Rayon"],
-  ["go", "Go"],
-]
-
 /**
  * Build the Rayon twins as one cargo package in build/bench/rayon, with the
  * profile the rustc twins get on the command line. Answers { exes, version,
@@ -1770,12 +2178,30 @@ const buildRayon = (kernels) => {
     console.error(`note: the Rayon twins did not build (${why}); the Rayon column is skipped`)
     return null
   }
+  // The native column: the same package with `-C target-cpu=native`, in its
+  // own target directory so the two builds never share an artefact.
+  const nativeArgs = [...args, "--target-dir", path.relative(root, path.join(dir, "target-native"))]
+  const native = spawnSync(CARGO, nativeArgs, {
+    cwd: root,
+    encoding: "utf8",
+    env: { ...process.env, RUSTFLAGS: "-C target-cpu=native" },
+  })
+  if (native.status !== 0) {
+    console.error(
+      `note: the native Rayon twins did not build (exit ${native.status}); the Rayon native column is skipped`
+    )
+  }
   const lock = fs.readFileSync(path.join(dir, "Cargo.lock"), "utf8")
   const rayonVersion = lock.match(/name = "rayon"\nversion = "([^"]+)"/)?.[1] ?? "unknown"
   return {
     exes: new Map(kernels.map((k) => [k.name, path.join(dir, "target", "release", `${k.name}-rayon`)])),
+    nativeExes:
+      native.status === 0
+        ? new Map(kernels.map((k) => [k.name, path.join(dir, "target-native", "release", `${k.name}-rayon`)]))
+        : null,
     version: rayonVersion,
     cmd: `cargo ${args.join(" ")}`,
+    nativeCmd: `RUSTFLAGS="-C target-cpu=native" cargo ${nativeArgs.join(" ")}`,
   }
 }
 
@@ -1829,14 +2255,34 @@ const runParallelTwins = () => {
     const size = opts.sizes.get(name)
     process.stderr.write(`${name}: building the Rust and Go twins`)
     const variants = [{ id: "nish", exe: kernel.exe, args: ["par"], cmd: kernel.cmd }]
+    if (baseCompiler !== null) {
+      // Built as runParallel builds the Nish kernel, under the --base compiler.
+      const exe = path.join(outDir, `${name}-nish-base`)
+      const args = [rel(prepare(`${name}.ts`, size)), "--link", rel(exe), "--profile", "speed"]
+      run(baseCompiler.cmd, compileArgv(baseCompiler, args), `${name}/nish-base`)
+      variants.push({ id: "base", exe, args: ["par"], cmd: "the --base compiler" })
+    }
     if (RUSTC) {
       const exe = path.join(outDir, `${name}-rust`)
       const args = [...SPEED, "--edition", "2021", rel(prepare(`${name}.rs`, size)), "-o", rel(exe)]
       run(RUSTC, args, `${name}/rust`)
       variants.push({ id: "rust", exe, args: [], cmd: `rustc ${args.join(" ")}` })
+      const nativeExe = path.join(outDir, `${name}-rust-native`)
+      const nativeArgs = [
+        ...SPEED,
+        "-C",
+        "target-cpu=native",
+        ...args.slice(SPEED.length, -1),
+        rel(nativeExe),
+      ]
+      run(RUSTC, nativeArgs, `${name}/rust-native`)
+      variants.push({ id: "rust-native", exe: nativeExe, args: [], cmd: `rustc ${nativeArgs.join(" ")}` })
     }
     if (rayon) {
       variants.push({ id: "rayon", exe: rayon.exes.get(name), args: [], cmd: rayon.cmd })
+      if (rayon.nativeExes !== null) {
+        variants.push({ id: "rayon-native", exe: rayon.nativeExes.get(name), args: [], cmd: rayon.nativeCmd })
+      }
     }
     if (GO) {
       const exe = path.join(outDir, `${name}-go`)
@@ -1855,8 +2301,9 @@ const runParallelTwins = () => {
     process.stderr.write(" ok\n")
     return {
       bench: kernel.bench,
-      ids: variants.map((v) => v.id),
-      cmds: variants.map((v) => v.cmd),
+      // The base is timed beside the others but is no column of the twins' table.
+      ids: variants.filter((v) => v.id !== "base").map((v) => v.id),
+      cmds: variants.filter((v) => v.id !== "base").map((v) => v.cmd),
       checksum: "",
       binaries,
       all: new Map(binaries.map((b) => [b.key, []])),
@@ -1911,10 +2358,92 @@ const runParallelTwins = () => {
       k.ids.map((id) => [id, { min: Math.min(...k.all.get(id)), median: median(k.all.get(id)) }])
     ),
     passes: k.passes,
+    samples: k.all,
   }))
   return { rows, rounds, passes, rayon }
 }
 const twins = runParallelTwins()
+
+/**
+ * The interleaved table (`--interleaved`, `--gate`): every binary of a row and
+ * a byte-identical copy of each run in one rotated order per round, so drift
+ * lands on every side alike, and the widest gap between a binary and its copy
+ * is the row's A-vs-A band. Each column gets a verdict against Nish; `--gate`
+ * exits 1 on a row `gateRow` fails. It writes only `--out`, never
+ * docs/BENCHMARKS.md.
+ */
+const runInterleaved = () => {
+  const rows = []
+  for (const bench of selected) {
+    process.stderr.write(`${bench.name}: building`)
+    const variants = build(bench, baseCompiler).filter((v) => v.timed || v.id === "base")
+    const binaries = variants.flatMap((v) => {
+      const copy = `${v.exe}-copy`
+      fs.copyFileSync(v.exe, copy)
+      return [
+        { key: v.id, exe: v.exe },
+        { key: `${v.id}-copy`, exe: copy },
+      ]
+    })
+    process.stderr.write(" ok; running")
+    const samples = new Map(binaries.map((b) => [b.key, []]))
+    const reference = variants.find((v) => v.id === "c") ?? variants[0]
+    let want = null
+    for (let round = 0; round < opts.warmup + opts.rounds; round++) {
+      for (let i = 0; i < binaries.length; i++) {
+        const b = binaries[(i + round) % binaries.length]
+        const t = timeOnce(b.exe)
+        if (b.key === reference.id) {
+          want ??= t.stdout
+        }
+        if (round >= opts.warmup) {
+          samples.get(b.key).push(t.ms)
+        }
+        b.stdout = t.stdout
+      }
+      process.stderr.write(".")
+    }
+    process.stderr.write("\n")
+    for (const b of binaries) {
+      if (!sameOutput(b.stdout, want)) {
+        fail(
+          `CHECKSUM MISMATCH ${bench.name}/${b.key}:\n--- ${reference.id}\n${want}--- ${b.key}\n${b.stdout}`
+        )
+      }
+    }
+    rows.push(
+      headlineRow(
+        bench,
+        variants.map((v) => v.id),
+        samples
+      )
+    )
+  }
+  for (const k of twins?.rows ?? []) {
+    rows.push(twinsRow(k.bench.name, [...k.ids, ...(k.samples.has("base") ? ["base"] : [])], k.samples))
+  }
+  const preamble = [
+    `Interleaved: ${opts.rounds} rounds after ${opts.warmup} warm-up, each binary and a byte-identical copy in one rotated order per round; the A-vs-A band is the widest gap between a binary's median and its copy's. A ratio is Nish's median over the column's: under 1 is Nish faster.`,
+    "",
+    ...(twins === null
+      ? []
+      : [
+          `The data-parallel rows pool ${twins.passes} run(s) of ${twins.rounds} rounds each (${twins.passes * twins.rounds} samples per side), as the twins' table times them.`,
+          "",
+        ]),
+    `CPU: ${cpuModel()}, ${os.cpus().length} logical cores${pinnedTo()}; commit ${headCommit(root)}.`,
+    "",
+  ]
+  const missing =
+    twins === null && parallelRows.some((r) => r.bench.twins)
+      ? ["the data-parallel rows have no twins (no rustc and no go), so they were not judged"]
+      : []
+  const gapsPath = path.join(root, "docs", "perf-gaps.md")
+  gateReport(rows, preamble, missing, fs.existsSync(gapsPath) ? fs.readFileSync(gapsPath, "utf8") : "")
+}
+if (opts.interleaved) {
+  runInterleaved()
+}
 
 const results = [] // { bench, variants: [{ ...variant, min, median, bytes, rss, stdout }], reference }
 let mismatches = 0
@@ -1996,21 +2525,8 @@ const ratio = (result, id) => {
 }
 
 const lines = []
-const cpu = (() => {
-  try {
-    const m = fs.readFileSync("/proc/cpuinfo", "utf8").match(/^model name\s*:\s*(.+)$/m)
-    return m ? m[1].trim() : (os.cpus()[0]?.model ?? "unknown")
-  } catch {
-    return os.cpus()[0]?.model ?? "unknown"
-  }
-})()
-const commit = (() => {
-  try {
-    return execFileSync("git", ["rev-parse", "--short", "HEAD"], { cwd: root, encoding: "utf8" }).trim()
-  } catch {
-    return "unknown"
-  }
-})()
+const cpu = cpuModel()
+const commit = headCommit(root)
 
 /**
  * Where on `main` a measurement was taken. A commit on a branch is orphaned
@@ -2184,7 +2700,7 @@ if (twins !== null) {
   }
   lines.push(
     "",
-    `Rust flags: \`${SPEED.join(" ")} --edition 2021\`, without \`target-cpu=native\` or LTO; Nish's \`--profile speed\` has no \`-march\` either. Go: \`go build -trimpath -ldflags=-s -w\`. bench/README.md says what each kernel measures and, where Nish loses, what has been measured of why.`,
+    `Rust flags: \`${SPEED.join(" ")} --edition 2021\`, without LTO; the native columns add \`-C target-cpu=native\` (Rayon through \`RUSTFLAGS\`), which Nish's \`--profile speed\` has no counterpart of (no \`-march\`). Go: \`go build -trimpath -ldflags=-s -w\`. bench/README.md says what each kernel measures and, where Nish loses, what has been measured of why.`,
     "",
     "The Checksums and Commands sections below are written by a full run, which `--only par` leaves as they were, so a kernel added since the last full run is missing there. Every binary of this table printed its kernel's checksum, and was built so:",
     ""

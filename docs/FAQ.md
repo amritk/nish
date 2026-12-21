@@ -43,17 +43,16 @@ fractional, `x / 0` is `Infinity`, and `Math.sqrt(n)` works directly on a
 a `main` that answers the exit code is declared `main(): i32`, not `number`,
 because the exit code is an integer
 (`tests/cases/f64_mode`, `arr_f64`, `math_intrinsics`). In i32 mode you can
-mix: `const x: f64 = 1.5` and `Math.sqrt(toF64(n))`. Two things are still
+mix: `const x: f64 = 1.5` and `Math.sqrt(toF64(n))`. One thing is still
 not JavaScript even in f64 mode: `toI32` saturates instead of wrapping
-modulo 2^32, and `Math.min`/`max` with a NaN operand return the other operand
-([LANGUAGE.md: Builtins](LANGUAGE.md#builtins)).
+modulo 2^32 ([LANGUAGE.md: Builtins](LANGUAGE.md#builtins)).
 
 ### Why is there no garbage collector?
 
 A collector needs a runtime that knows where every pointer is, and it costs
 binary size, memory, and unpredictable pauses; the whole point of compiling
 ahead of time is to avoid that. Nish uses one bump-allocated arena
-(`runtime/runtime.c`, the core half of the C runtime, about 3.5 KB of machine
+(`runtime/runtime.c`, the core half of the C runtime, about 2.5 KB of machine
 code): allocation is a load, an add, a compare and a store inlined into the
 caller; nothing is freed individually; the entry wrapper frees everything when
 `main` returns, and a C or Node host can call `nish_reset_arena()` between
@@ -158,8 +157,7 @@ binary, run the same program under Node, and compare stdout and exit status
 byte for byte. What still differs is deliberate or below the language:
 
 - 1-ulp libm differences in `sin`/`cos`/`log`/`pow`;
-- `Math.min`/`max` with a NaN operand, `Math.round(-0.3)`, and `toI32`
-  saturating instead of wrapping;
+- `toI32` of an `f64` saturating instead of wrapping;
 - the integer division and overflow panics above, and the bounds checks.
 
 A program built with `--deterministic` avoids the libm differences: `sin`,

@@ -6,21 +6,21 @@
  *   node tests/capabilities.js --src <dir>     check a copy (the mutation checks in tests/run.js)
  *
  * Every builtin the checker accepts must have exactly one row in
- * `builtinCapability` (`src/capabilities.ts`), a capability or a deliberate
+ * `builtinCapability` (`src/capabilities/capabilities.ts`), a capability or a deliberate
  * none, and every row must name a builtin the checker accepts. The compiler
  * enforces the first half itself, but only for a builtin some program calls:
  * the walk that meets an unlabelled one stops with exit 70. This check is what
  * fails a new builtin the day it is added, before anything calls it.
  *
  * It reads the sources rather than a compiler, as `scripts/gen-diagnostic-codes.mjs`
- * reads `src/codes.ts`, because the question is about the tables themselves:
+ * reads `src/diagnostics/codes.ts`, because the question is about the tables themselves:
  * which names the checker's own lists spell. The names come from
  *
- *   - `isBuiltinFunction` and `conversionTarget` (`src/builtins.ts`), the plain callees;
+ *   - `isBuiltinFunction` and `conversionTarget` (`src/checker/builtins.ts`), the plain callees;
  *   - `SUPPORTED_BUILTINS`, the dotted callees the checker's refusal lists;
  *   - `checkNamespaceProperty`, the namespace properties (`Math.PI`, `process.argv`);
- *   - `isResultConstructor` (`src/result.ts`), `Ok` and `Err`;
- *   - `netSignature` and `isNetExport` (`src/nish-modules.ts`), every `nish:net` export;
+ *   - `isResultConstructor` (`src/checker/result.ts`), `Ok` and `Err`;
+ *   - `netSignature` and `isNetExport` (`src/checker/nish-modules.ts`), every `nish:net` export;
  *   - `isUnsafeExport`, every `nish:unsafe` export;
  *   - `nishModuleExports`, every `nish:` export, by the builtin it renames.
  *
@@ -52,28 +52,28 @@ const declaration = (text, name, file) => {
 /** Every `name === "x"` in a piece of source. */
 const comparedNames = (text) => [...text.matchAll(/\bname === "([\w.]+)"/g)].map((m) => m[1])
 
-const builtins = read("builtins.ts")
-const modules = read("nish-modules.ts")
-const results = read("result.ts")
-const table = read("capabilities.ts")
+const builtins = read("checker/builtins.ts")
+const modules = read("checker/nish-modules.ts")
+const results = read("checker/result.ts")
+const table = read("capabilities/capabilities.ts")
 
 // The plain callees: the conversions, everything else `isBuiltinFunction`
-// names, the path bridges (#2888) it admits through `isPathBridge`, and the
-// fd bridges (#2889) it admits through `isFdBridge`.
+// names, the path builtins it admits through `isPathBuiltin`, and the
+// descriptor and stat builtins it admits through `isFdBuiltin`.
 const plain = [
   ...comparedNames(declaration(builtins, "conversionTarget", "builtins.ts")),
   ...comparedNames(declaration(builtins, "isBuiltinFunction", "builtins.ts")),
-  ...comparedNames(declaration(builtins, "isPathBridge", "builtins.ts")),
-  ...comparedNames(declaration(builtins, "isFdBridge", "builtins.ts")),
+  ...comparedNames(declaration(builtins, "isPathBuiltin", "builtins.ts")),
+  ...comparedNames(declaration(builtins, "isFdBuiltin", "builtins.ts")),
 ]
-if (!declaration(builtins, "isBuiltinFunction", "builtins.ts").includes("isPathBridge(name)")) {
+if (!declaration(builtins, "isBuiltinFunction", "builtins.ts").includes("isPathBuiltin(name)")) {
   problems.push(
-    "builtins.ts: `isBuiltinFunction` no longer admits `isPathBridge(name)`; read its new shape here"
+    "builtins.ts: `isBuiltinFunction` no longer admits `isPathBuiltin(name)`; read its new shape here"
   )
 }
-if (!declaration(builtins, "isBuiltinFunction", "builtins.ts").includes("isFdBridge(name)")) {
+if (!declaration(builtins, "isBuiltinFunction", "builtins.ts").includes("isFdBuiltin(name)")) {
   problems.push(
-    "builtins.ts: `isBuiltinFunction` no longer admits `isFdBridge(name)`; read its new shape here"
+    "builtins.ts: `isBuiltinFunction` no longer admits `isFdBuiltin(name)`; read its new shape here"
   )
 }
 // The `nish:net` option ids (`NET_TCP_NODELAY`, ...): properties the checker
@@ -128,6 +128,18 @@ if (properties.length === 0) {
   problems.push("builtins.ts: no namespace property to read in `checkNamespaceProperty`")
 }
 const constructors = comparedNames(declaration(results, "isResultConstructor", "result.ts"))
+// The statics the compatibility dialect binds to a `std/` function (WP28
+// C-lib): `checkDate` admits `Date.UTC` under the `date` feature, through
+// `checkBoundStatic`, and the strict dialect refuses it. Read from the
+// `member === "x"` lines that reach `checkBoundStatic`, so one added there
+// needs its row too.
+const dateCheck = declaration(builtins, "checkDate", "builtins.ts")
+const boundStatics = [...dateCheck.matchAll(/member === "(\w+)"\) \{([\s\S]*?)\n {2}\}/g)]
+  .filter((m) => m[2].includes("checkBoundStatic("))
+  .map((m) => `Date.${m[1]}`)
+if (boundStatics.length === 0) {
+  problems.push("builtins.ts: no static bound through `checkBoundStatic` to read in `checkDate`")
+}
 
 const accepted = new Set([
   ...plain,
@@ -138,12 +150,13 @@ const accepted = new Set([
   ...dotted,
   ...properties,
   ...constructors,
+  ...boundStatics,
 ])
 
 // Every `nish:` export renames a builtin: itself when it is a plain one, and
 // the `process.` one of its name otherwise (`exit`, `argv`, ...). The one
 // exception is `nish:async`: `spawn` and `awaitAll` are operators on a direct
-// async call, which `src/async-check.ts` holds, not builtins a value or the
+// async call, which `src/features/async/check.ts` holds, not builtins a value or the
 // capability walk could reach. What such a call does is its callee's, so they
 // carry no row. Its waits, `sleep`, `readable` and `writable`, park the task on
 // the executor: a timer, or the readiness of a descriptor some other builtin

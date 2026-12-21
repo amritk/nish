@@ -1,0 +1,1 @@
+schema: refused/array-no-items.json: #/properties/a: an array without `items` has no element type

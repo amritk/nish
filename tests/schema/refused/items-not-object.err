@@ -1,0 +1,1 @@
+schema: refused/items-not-object.json: #/properties/a/items: `items` that is not a schema object has no element type

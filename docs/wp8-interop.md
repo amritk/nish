@@ -9,7 +9,7 @@
 - ranged parameters at the boundary (WP31, #273, 0.13.0);
 - the by-value `Result` (WP17).
 
-The generators are `src/interop-*.ts`. The stage0 twins and the
+The generators are `src/interop/*.ts`. The stage0 twins and the
 `interop_oracle.js` byte-for-byte comparison went with stage0 in WP19 R6. The
 living reference is [LANGUAGE.md "Interop"](LANGUAGE.md#interop). This note
 keeps the ABI, the boundary rules and the measurements behind them.
@@ -30,7 +30,7 @@ no hidden context and no name mangling. `runtime/nish.h` is the runtime half
 of the ABI. It declares `nish_str`, `nish_array`, `struct nish_arena`, every
 runtime prototype and `NISH_SYMBOL`, and is C11- and C++-clean under
 `-Wall -Wextra -Werror -pedantic`. `tests/run.js` fails if it and
-`src/runtime.ts` drift apart.
+`src/codegen/runtime.ts` drift apart.
 
 | Nish | C | N-API (JS) | wasm, through the generated loader |
 | --- | --- | --- | --- |

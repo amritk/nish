@@ -1,0 +1,1 @@
+schema: refused/ref.json: #/properties/a/$ref: `#/$defs/x` names nothing in this document

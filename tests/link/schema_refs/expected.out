@@ -1,0 +1,18 @@
+PASS  minimal: decodes
+PASS  minimal: the referenced class holds its field
+PASS  minimal: nullables start null
+PASS  minimal: the map starts empty
+PASS  minimal: the object default starts as its default
+PASS  minimal: the tree's links start empty
+PASS  full: decodes
+PASS  full: the same $ref names the same class twice
+PASS  full: the tree recurses through an array
+PASS  full: the tree recurses through | null
+PASS  full: a node reaches back to the root class
+PASS  full: the map holds its entries
+PASS  full: a nullable string holds its value
+PASS  full: a nullable class from oneOf holds its value
+PASS  nulls: decodes
+PASS  nulls: an explicit null decodes as null
+PASS  required: a referenced class's missing key is refused
+schema_refs: 17 passed, 0 failed, 0 skipped

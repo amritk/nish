@@ -96,12 +96,18 @@ the scope of its record, `docs/security/compress.md`, in the same PR.
 
 ## 4. Stages
 
-- **S1:** gzip's levels and Brotli's qualities on `json-comp`'s bodies, by
-  `json-comp`'s formula; a go or no-go.
-- **S2:** `nish/compress/brotli`, the encoder, if S1 says go.
-- **S3:** `br` as a response coding in `nish/net/http-compress`.
+- **S1** *(done, no-go)*: gzip's levels and Brotli's qualities on
+  `json-comp`'s bodies, by `json-comp`'s formula (§1).
+- **S2** *(not planned on S1's no-go)*: `nish/compress/brotli`, the encoder.
+- **S3** *(not planned on S1's no-go)*: `br` as a response coding in
+  `nish/net/http-compress`.
 - **S4** *(deferred)*: a decoder, for request bodies under WP43 stage 4's
-  decompression-bomb limit, with its record.
+  decompression-bomb limit, with its record. With no S2, it is the stage
+  that adds `std/compress/brotli.ts`, so it lands spec-first: RFC 7932's
+  vector spec before the decoder code (`contracts/README.md`). The decoder
+  answers a `Result` for a malformed, truncated, over-limit or out-of-window
+  stream and reaches no panic site, and it reuses a caller-held decoder
+  rather than allocating per call.
 
 ## Not planned
 

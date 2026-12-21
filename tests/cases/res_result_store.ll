@@ -9,6 +9,7 @@
 @.str.3 = private unnamed_addr constant { i64, [2 x i8] } { i64 1, [2 x i8] c" \00" }, align 8
 @nish_arena = external global %struct.nish_arena, align 8
 
+declare i1 @llvm.expect.i1(i1, i1)
 declare noalias noundef nonnull align 8 i8* @nish_arena_grow(i64 noundef) #2
 declare void @nish_free_arena() #1
 declare noundef i64 @nish_arena_mark() #1
@@ -78,24 +79,25 @@ define internal noundef nonnull align 8 i8* @describe(%struct.nish_result.i32.st
 entry:
   %0 = getelementptr inbounds %struct.nish_result.i32.str, %struct.nish_result.i32.str* %r, i32 0, i32 0
   %1 = load i1, i1* %0, align 1
-  br i1 %1, label %cond.true, label %cond.false
+  %2 = call i1 @llvm.expect.i1(i1 %1, i1 true)
+  br i1 %2, label %cond.true, label %cond.false
 
 cond.true:
-  %2 = getelementptr inbounds %struct.nish_result.i32.str, %struct.nish_result.i32.str* %r, i32 0, i32 1
-  %3 = load i32, i32* %2, align 4
-  %4 = call i8* @nish_str_from_i32(i32 %3)
-  %5 = call i8* @nish_str_concat(i8* bitcast ({ i64, [4 x i8] }* @.str.1 to i8*), i8* %4)
+  %3 = getelementptr inbounds %struct.nish_result.i32.str, %struct.nish_result.i32.str* %r, i32 0, i32 1
+  %4 = load i32, i32* %3, align 4
+  %5 = call i8* @nish_str_from_i32(i32 %4)
+  %6 = call i8* @nish_str_concat(i8* bitcast ({ i64, [4 x i8] }* @.str.1 to i8*), i8* %5)
   br label %cond.end
 
 cond.false:
-  %6 = getelementptr inbounds %struct.nish_result.i32.str, %struct.nish_result.i32.str* %r, i32 0, i32 2
-  %7 = load i8*, i8** %6, align 8
-  %8 = call i8* @nish_str_concat(i8* bitcast ({ i64, [5 x i8] }* @.str.2 to i8*), i8* %7)
+  %7 = getelementptr inbounds %struct.nish_result.i32.str, %struct.nish_result.i32.str* %r, i32 0, i32 2
+  %8 = load i8*, i8** %7, align 8
+  %9 = call i8* @nish_str_concat(i8* bitcast ({ i64, [5 x i8] }* @.str.2 to i8*), i8* %8)
   br label %cond.end
 
 cond.end:
-  %9 = phi i8* [ %5, %cond.true ], [ %8, %cond.false ]
-  ret i8* %9
+  %10 = phi i8* [ %6, %cond.true ], [ %9, %cond.false ]
+  ret i8* %10
 }
 
 define noundef i32 @nish_main() #0 {

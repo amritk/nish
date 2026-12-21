@@ -1,7 +1,7 @@
-call i1 @nish.JsonDecoder.unionTag(%struct.JsonDecoder* %r, i8* bitcast ({ i64, [5 x i8] }*
+call i32 @nish.JsonDecoder.unionTag(%struct.JsonDecoder* %r, i8* bitcast ({ i64, [5 x i8] }*
 call i32 @nish.JsonDecoder.keyLength(%struct.JsonDecoder* %r)
 call %struct.Num* @.json.new.Num()
-call i1 @nish.JsonDecoder.enterUnion(%struct.JsonDecoder* %r)
+call i1 @nish.JsonDecoder.enterUnion(%struct.JsonDecoder* %r, i32 %
 call void @.json.decode.in.Num.kind(%struct.JsonDecoder* %r, %struct.Num* %
 call void @nish.JsonDecoder.unknownTag(%struct.JsonDecoder* %r)
 switch i32 %

@@ -4,6 +4,7 @@
 @.str.0 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c".tmp\00" }, align 8
 @.str.1 = private unnamed_addr constant { i64, [31 x i8] } { i64 30, [31 x i8] c"build/test/caps_fs_replace.txt\00" }, align 8
 
+declare i1 @llvm.expect.i1(i1, i1)
 declare void @nish_free_arena() #1
 declare noundef i64 @nish_arena_mark() #1
 declare void @nish_arena_release(i64 noundef) #1
@@ -35,39 +36,42 @@ entry:
   store i32 %5, i32* %8, align 4
   %9 = getelementptr inbounds %struct.nish_result.void.i32, %struct.nish_result.void.i32* %nish_result.void.i32.obj, i32 0, i32 0
   %10 = load i1, i1* %9, align 1
-  %11 = load i8*, i8** %temp.addr, align 8
-  %12 = call i32 @nish_write_file_bytes(i8* %11, %struct.nish_array* %bytes)
-  %13 = icmp slt i32 %12, 0
-  %14 = sub i32 0, %12
-  %15 = select i1 %13, i32 %14, i32 0
-  %16 = icmp eq i32 %15, 0
-  %17 = getelementptr inbounds %struct.nish_result.void.i32, %struct.nish_result.void.i32* %nish_result.void.i32.obj.1, i32 0, i32 0
-  store i1 %16, i1* %17, align 1
-  %18 = getelementptr inbounds %struct.nish_result.void.i32, %struct.nish_result.void.i32* %nish_result.void.i32.obj.1, i32 0, i32 1
-  store i32 %15, i32* %18, align 4
-  %19 = getelementptr inbounds %struct.nish_result.void.i32, %struct.nish_result.void.i32* %nish_result.void.i32.obj.1, i32 0, i32 0
-  %20 = load i1, i1* %19, align 1
-  %21 = xor i1 %20, true
-  br i1 %21, label %if.then, label %if.end
+  %11 = call i1 @llvm.expect.i1(i1 %10, i1 true)
+  %12 = load i8*, i8** %temp.addr, align 8
+  %13 = call i32 @nish_write_file_bytes(i8* %12, %struct.nish_array* %bytes)
+  %14 = icmp slt i32 %13, 0
+  %15 = sub i32 0, %13
+  %16 = select i1 %14, i32 %15, i32 0
+  %17 = icmp eq i32 %16, 0
+  %18 = getelementptr inbounds %struct.nish_result.void.i32, %struct.nish_result.void.i32* %nish_result.void.i32.obj.1, i32 0, i32 0
+  store i1 %17, i1* %18, align 1
+  %19 = getelementptr inbounds %struct.nish_result.void.i32, %struct.nish_result.void.i32* %nish_result.void.i32.obj.1, i32 0, i32 1
+  store i32 %16, i32* %19, align 4
+  %20 = getelementptr inbounds %struct.nish_result.void.i32, %struct.nish_result.void.i32* %nish_result.void.i32.obj.1, i32 0, i32 0
+  %21 = load i1, i1* %20, align 1
+  %22 = xor i1 %21, true
+  %23 = call i1 @llvm.expect.i1(i1 %22, i1 false)
+  br i1 %23, label %if.then, label %if.end
 
 if.then:
   call void @nish_arena_release(i64 %arena.mark)
   ret i32 -1
 
 if.end:
-  %22 = load i8*, i8** %temp.addr, align 8
-  %23 = call i32 @nish_rename(i8* %22, i8* %path)
-  %24 = icmp slt i32 %23, 0
-  %25 = sub i32 0, %23
-  %26 = select i1 %24, i32 %25, i32 0
-  %27 = icmp eq i32 %26, 0
-  %28 = getelementptr inbounds %struct.nish_result.void.i32, %struct.nish_result.void.i32* %nish_result.void.i32.obj.2, i32 0, i32 0
-  store i1 %27, i1* %28, align 1
-  %29 = getelementptr inbounds %struct.nish_result.void.i32, %struct.nish_result.void.i32* %nish_result.void.i32.obj.2, i32 0, i32 1
-  store i32 %26, i32* %29, align 4
+  %24 = load i8*, i8** %temp.addr, align 8
+  %25 = call i32 @nish_rename(i8* %24, i8* %path)
+  %26 = icmp slt i32 %25, 0
+  %27 = sub i32 0, %25
+  %28 = select i1 %26, i32 %27, i32 0
+  %29 = icmp eq i32 %28, 0
   %30 = getelementptr inbounds %struct.nish_result.void.i32, %struct.nish_result.void.i32* %nish_result.void.i32.obj.2, i32 0, i32 0
-  %31 = load i1, i1* %30, align 1
-  br i1 %31, label %cond.true, label %cond.false
+  store i1 %29, i1* %30, align 1
+  %31 = getelementptr inbounds %struct.nish_result.void.i32, %struct.nish_result.void.i32* %nish_result.void.i32.obj.2, i32 0, i32 1
+  store i32 %28, i32* %31, align 4
+  %32 = getelementptr inbounds %struct.nish_result.void.i32, %struct.nish_result.void.i32* %nish_result.void.i32.obj.2, i32 0, i32 0
+  %33 = load i1, i1* %32, align 1
+  %34 = call i1 @llvm.expect.i1(i1 %33, i1 true)
+  br i1 %34, label %cond.true, label %cond.false
 
 cond.true:
   br label %cond.end
@@ -76,9 +80,9 @@ cond.false:
   br label %cond.end
 
 cond.end:
-  %32 = phi i32 [ 0, %cond.true ], [ -1, %cond.false ]
+  %35 = phi i32 [ 0, %cond.true ], [ -1, %cond.false ]
   call void @nish_arena_release(i64 %arena.mark)
-  ret i32 %32
+  ret i32 %35
 }
 
 define noundef i32 @nish_main() #0 {

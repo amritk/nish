@@ -1,0 +1,7 @@
+{
+  "name": "compat-date-local-time",
+  "private": true,
+  "nish": {
+    "compat": ["date"]
+  }
+}

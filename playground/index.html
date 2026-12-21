@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Nish Playground</title>
+    <meta name="description" content="Write a Nish program and run it in your browser: the real compiler, LLVM and the linker, all in WebAssembly." />
+    <link rel="stylesheet" href="./xterm.css" />
+    <link rel="stylesheet" href="./playground.css" />
+    <script type="module" src="./page.js"></script>
+  </head>
+  <body data-state="idle">
+    <header class="toolbar">
+      <span class="brand"><b>nish</b> Playground</span>
+      <label class="examples">
+        <span class="visually-hidden">Examples</span>
+        <select id="examples" aria-label="Examples"></select>
+      </label>
+      <button id="run" type="button" title="Run (Ctrl+Enter or ⌘+Enter)">▶ Run <kbd>⌘↵</kbd></button>
+      <button id="stop" type="button" disabled>■ Stop</button>
+      <button id="share" type="button">Share</button>
+      <label class="panics" title="Off: the strict rule, where code that may panic is refused">
+        <input id="allow-panics" type="checkbox" checked /> allow panics
+      </label>
+      <span id="status" role="status" aria-live="polite"></span>
+    </header>
+    <div id="progress" hidden>
+      <progress max="1" value="0"></progress>
+      <span></span>
+    </div>
+    <details id="refusals" class="refusals">
+      <summary>What a wasm32 build refuses</summary>
+      <p>
+        Programs here are built for wasm32, as <code>nish --profile wasi</code> builds them, and run in your
+        browser with no operating system behind them. The compiler refuses what needs one, with its own
+        diagnostic, shown here when your program hits it:
+      </p>
+      <ul>
+        <li data-code="NL2652"><b><code>async</code></b> functions: a task is resumed by the native event loop, which a wasm module does not have (NL2652).</li>
+        <li data-code="NL2404"><b>Sockets</b> (<code>tcpListen</code>, <code>tcpConnect</code>, …) and <b>secure randomness</b> (<code>crypto.getRandomValues</code>): they reach the operating system (NL2404).</li>
+        <li><b>Processes</b>: <code>spawnSync</code> and its kin compile, and answer -1 when they run.</li>
+      </ul>
+    </details>
+    <main class="panes">
+      <section class="pane" aria-labelledby="editor-title">
+        <h2 id="editor-title">main.ts</h2>
+        <div id="editor"></div>
+      </section>
+      <section class="pane" aria-labelledby="terminal-title">
+        <h2 id="terminal-title">$ nish run main.ts <span class="target">(wasm32)</span></h2>
+        <div id="terminal"></div>
+      </section>
+    </main>
+  </body>
+</html>

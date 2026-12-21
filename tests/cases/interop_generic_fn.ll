@@ -6,6 +6,7 @@
 @.str.0 = private unnamed_addr constant { i64, [5 x i8] } { i64 4, [5 x i8] c"four\00" }, align 8
 @nish_arena = external global %struct.nish_arena, align 8
 
+declare i1 @llvm.expect.i1(i1, i1)
 declare noalias noundef nonnull align 8 i8* @nish_arena_grow(i64 noundef) #4
 declare void @nish_panic_index(i64 noundef, i64 noundef) #5
 declare extern_weak void @nish_panic_overflow(i32 noundef) #5
@@ -126,13 +127,14 @@ entry:
   %22 = load %struct.nish_result.i32.i32*, %struct.nish_result.i32.i32** %same.addr, align 8
   %23 = getelementptr inbounds %struct.nish_result.i32.i32, %struct.nish_result.i32.i32* %22, i32 0, i32 0
   %24 = load i1, i1* %23, align 1
-  br i1 %24, label %if.then, label %if.end
+  %25 = call i1 @llvm.expect.i1(i1 %24, i1 true)
+  br i1 %25, label %if.then, label %if.end
 
 if.then:
-  %25 = load %struct.nish_result.i32.i32*, %struct.nish_result.i32.i32** %same.addr, align 8
-  %26 = getelementptr inbounds %struct.nish_result.i32.i32, %struct.nish_result.i32.i32* %25, i32 0, i32 1
-  %27 = load i32, i32* %26, align 4
-  ret i32 %27
+  %26 = load %struct.nish_result.i32.i32*, %struct.nish_result.i32.i32** %same.addr, align 8
+  %27 = getelementptr inbounds %struct.nish_result.i32.i32, %struct.nish_result.i32.i32* %26, i32 0, i32 1
+  %28 = load i32, i32* %27, align 4
+  ret i32 %28
 
 if.end:
   ret i32 %other

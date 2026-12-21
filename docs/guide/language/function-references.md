@@ -113,17 +113,19 @@ and naming one where a value is expected is an error:
   `(x: i32, y?: i32) => i32` (`NL2729`): a call through a reference passes
   every parameter;
 - a **method**, `c.step`, which needs its object (`NL2732`);
-- an **arrow written inside a function that reads a variable of the
-  function around it**: the reference would need to carry that variable
-  with it, which it cannot (`NL2731`).
+- an **arrow that reads a variable of the code around it** where it cannot
+  carry that variable: in a **generic** function, in a **method of a generic
+  class**, as an **`async`** arrow or at module level (`NL2731`). In the body of any other function the arrow
+  carries what it reads
+  ([An arrow that captures](functions.md#an-arrow-that-captures)).
 
 <!-- nish:err NL2731 -->
 ```ts
-export const main = (): i32 => {
-  const k = 3;
-  const addK = (x: i32): i32 => x + k;
-  return addK(1);
+const pick = <T>(k: T, v: T): T => {
+  const f = (x: T): T => k;
+  return f(v);
 };
+export const main = (): i32 => pick(3, 1);
 ```
 
 Pass `k` as an argument instead, or, when the function is only handed to
@@ -331,13 +333,45 @@ export const main = (): i32 => {
 };
 ```
 
-A field or array element is refused (`NL2759`). Read it
-into a `const` first and pass the `const`, as in `const op = ops[0]` then
-`apply(op, 1)`. A variable that may be `null` is passed once a test such as
-`h !== null` has narrowed it (`NL2760`). And a variable that a later
-argument of the same call assigns, as in `apply(h, k((h = inc)))`, is
-refused (`NL2761`): the call would read it after that assignment, where
-JavaScript reads it before; read it into a `const` first.
+A field or array element that holds a reference is passed the same way, as
+in `apply(b.op, 1)` or `apply(ops[next()], 1)`. As in JavaScript it is read
+once, where it stands among the arguments: `next()` runs once however often
+`apply` calls `f`, and a store into `b.op` while `apply` runs does not change
+the function it was given:
+
+<!-- nish:ok -->
+```ts
+type F = (x: i32) => i32;
+
+class Box {
+  op: F;
+  constructor(op: F) {
+    this.op = op;
+  }
+}
+
+const apply = (f: (x: i32) => i32, x: i32): i32 => f(x);
+const flip = (x: i32): i32 => x ^ 1;
+const low = (x: i32): i32 => x & 7;
+
+export const main = (): i32 => {
+  const b = new Box(flip);
+  const ops: F[] = [flip, low];
+  console.log(`${apply(b.op, 4)}`);       // 5
+  if (ops.length > 1) {
+    console.log(`${apply(ops[1], 12)}`);  // 4
+  }
+  return 0;
+};
+```
+
+A variable that may be `null` is passed once a test such as `h !== null` has
+narrowed it (`NL2760`). A test narrows a variable, not a field or an element,
+so read a nullable one into a `const` (`const f = ops[0]`), narrow the
+`const`, and pass that. And a variable that a later argument of the same call
+assigns, as in `apply(h, k((h = inc)))`, is refused (`NL2761`): the call
+would read it after that assignment, where JavaScript reads it before; read
+it into a `const` first.
 
 The builtins that check the body they are handed, such as `parallelMap`, a
 scope's `spawn`, `expose` and `region`, take only a function's name or an
@@ -422,8 +456,11 @@ choosers:
 (gdb) skip -rfu '^\$ref\.'
 ```
 
-A reference stays inside your program. A library built with `-o` cannot
-export a function whose parameter or return type holds one, or whose
-classes have a field of one, because code outside the program could hand back a value
-that names no function (`NL2733`). A program built from several modules
+A reference stays inside your program. A library built with `-o`, `--emit-dts`
+or `--emit-napi` cannot export a function whose parameter or return type
+holds one, or whose classes have a field of one, because code outside the
+program could hand back a value that names no function (`NL2733`). A class
+no exported function reaches may still hold one: the host never sees it.
+`--emit-header` follows the same rule; its header lists every class, and
+shows such a field as an `int32_t`, a number only your program can read. A program built from several modules
 together with `--link` may pass references between them.

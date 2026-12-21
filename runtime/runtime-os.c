@@ -31,7 +31,7 @@
    the environment, priorities and subprocesses (S3), on the wide Win32 API
    with UTF-8 paths (docs/wp79-windows-target.md §3.1 and §4). A subprocess
    with chosen descriptors (`spawnWithFds`) has no Windows form; the checker
-   refuses it on this target (src/capabilities.ts). */
+   refuses it on this target (src/capabilities/capabilities.ts). */
 #include <windows.h>
 #include <aclapi.h>
 #include <bcrypt.h>
@@ -2139,7 +2139,7 @@ _Bool nish_is_dir(const nish_str *path) {
    what the promise "a directory is there afterwards" means. */
 _Bool nish_mkdir(const nish_str *path) { return nish_mkdir_status(path) == 0; }
 
-/* `mkdirSyncResult(path)`: `nish_mkdir`'s promise with the reason kept. 0
+/* `mkdirSync(path)`'s `Result` (#2981): `nish_mkdir`'s promise with the reason kept. 0
    when a directory is there afterwards, else the errno of the
    `mkdir` that failed, positive (a plain file at the path is EEXIST). The
    errno is read before the `stat`, which may set its own. */
@@ -2575,10 +2575,11 @@ nish_array *nish_wait_pid(int32_t pid, int32_t flags) {
 
 #ifdef __linux__
 /* Reads up to `cap - 1` bytes of a small file into `buf`, terminated; 0 bytes
- * when it cannot be opened. */
-static void nish_read_small(const char *path, char *buf, size_t cap) {
+ * when it cannot be opened. `path` is relative to the directory `dir`
+ * (`AT_FDCWD` for an absolute one). */
+static void nish_read_small(int dir, const char *path, char *buf, size_t cap) {
   ssize_t got = -1;
-  int fd = open(path, O_RDONLY | O_CLOEXEC);
+  int fd = openat(dir, path, O_RDONLY | O_CLOEXEC);
   if (fd >= 0) {
     got = read(fd, buf, cap - 1);
     close(fd);
@@ -2594,19 +2595,39 @@ static void nish_read_small(const char *path, char *buf, size_t cap) {
  * `<quota> <period>`, or `max <period>` when there is no limit, which the
  * digit test leaves out. The path is the `0::` line of /proc/self/cgroup under
  * /sys/fs/cgroup, where a v2-only system and a container mount the hierarchy;
- * a v1 system has no `cpu.max` there and keeps `n`. */
+ * a v1 system has no `cpu.max` there and keeps `n`.
+ *
+ * A path with a `.` or `..` component, or that starts with an empty one,
+ * keeps `n` too (docs/security/runtime.md, RT-64). The kernel writes
+ * `0::/../x` when the process's cgroup is outside the reader's cgroup
+ * namespace, and that path joined under /sys/fs/cgroup named a `cpu.max`
+ * outside the mount, which then set the count; `0:://x` would leave an
+ * absolute path, which `openat` takes as it stands. Each `cpu.max` is opened
+ * relative to /sys/fs/cgroup, so no path the guard lets through names a file
+ * outside it. */
 static int64_t nish_cgroup_cpus(int64_t n) {
   char text[512];
-  char path[512] = "/sys/fs/cgroup";
-  nish_read_small("/proc/self/cgroup", text, sizeof text);
+  char path[512];
+  nish_read_small(AT_FDCWD, "/proc/self/cgroup", text, sizeof text);
   char *at = strstr(text, "0::/");
   if (!at || (at != text && at[-1] != '\n')) return n;
-  size_t len = strcspn(at + 3, "\n");
-  if (len > sizeof path - 24) return n;
-  memcpy(path + 14, at + 3, len);
+  at += 4;
+  size_t len = strcspn(at, "\n");
+  if (len > sizeof path - 9 || at[0] == '/') return n;
+  for (size_t i = 0; i < len; i++) {
+    if (at[i] == '.' && (i == 0 || at[i - 1] == '/')) {
+      size_t end = i + 1 + (i + 1 < len && at[i + 1] == '.');
+      if (end == len || at[end] == '/') return n;
+    }
+  }
+  memcpy(path, at, len);
+  int root = open("/sys/fs/cgroup", O_PATH | O_DIRECTORY | O_CLOEXEC);
+  if (root < 0) return n;
   for (;;) {
-    memcpy(path + 14 + len, "/cpu.max", 9);
-    nish_read_small(path, text, sizeof text);
+    /* `path` is the cgroup's `len` bytes with no leading `/`, so the root's
+       own file is `cpu.max` rather than `/cpu.max`. */
+    memcpy(path + len, "/cpu.max", 9);
+    nish_read_small(root, len ? path : path + 1, text, sizeof text);
     if (text[0] >= '1' && text[0] <= '9') {
       char *rest;
       int64_t quota = strtoll(text, &rest, 10);
@@ -2617,10 +2638,12 @@ static int64_t nish_cgroup_cpus(int64_t n) {
       }
     }
     /* Up one level, by dropping the last component, until the root is read. */
-    if (len <= 1) return n;
-    while (len > 1 && path[14 + len - 1] != '/') len--;
-    if (len > 1) len--;
+    if (!len) break;
+    while (len && path[len - 1] != '/') len--;
+    if (len) len--;
   }
+  close(root);
+  return n;
 }
 #endif
 
@@ -2774,7 +2797,7 @@ nish_array *nish_readdir(const nish_str *path) {
   return a;
 }
 
-/* `readdirSyncResult(path)`: the listing `nish_readdir` answers, into `*out`,
+/* `readdirSync(path)`'s `Result` (#2981): the listing `nish_readdir` answers, into `*out`,
    with 0, or NULL there and the errno of the `opendir` that failed. */
 int32_t nish_readdir_list(const nish_str *path, nish_array **out) {
   *out = 0;
@@ -2900,7 +2923,7 @@ nish_str *nish_realpath(const nish_str *path) {
   return s;
 }
 
-/* `realpathSyncResult(path)`: the resolved path into `*out`, with 0, or NULL
+/* `realpathSync(path)`'s `Result` (#2981): the resolved path into `*out`, with 0, or NULL
    there and the errno of the `realpath` that failed (ENOSYS on the old
    wasi-libc above, which has none). */
 int32_t nish_realpath_into(const nish_str *path, nish_str **out) {
@@ -2922,7 +2945,7 @@ int32_t nish_realpath_into(const nish_str *path, nish_str **out) {
    this file is compiled — a cross build compiles the runtime for the target,
    so the answer is the target's — which is why each is a string in constant
    data handed back by address: no allocation and no load, and `readnone` on
-   the declaration (src/runtime.ts) is a fact rather than a hope. The
+   the declaration (src/codegen/runtime.ts) is a fact rather than a hope. The
    spellings are Node's, so a program reads the same answer from this runtime
    and from `runtime/shim.mjs`; anything neither branch names is "unknown",
    which is what `--target host` then refuses. Contracts: nish.h.

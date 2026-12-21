@@ -49,7 +49,7 @@ Neither could be stretched to cover this:
   `unevaluated*` keywords, because a class has no place for them.
 - **`jsonDecode` reads text, not a tree.** The linter validates a node of a
   document it has already parsed, often many nodes of one document.
-- **`jsonDecode` keeps one error** (`std/json-typed.ts:673`, `fail` records
+- **`jsonDecode` keeps one error** (`std/json-typed.ts:1189`, `fail` records
   only the first). That is Spectral's default too (§3), but Spectral can report
   every error, and the linter must be able to.
 
@@ -185,9 +185,11 @@ capability:
 - **`nish/json-schema-http`** (`net`, through `nish/net/fetch`): off unless
   the caller enables it. It takes the three options a linter's resolver has
   today: `remote`, `allowedHosts` (a non-empty list implies `remote`), and
-  `allowPrivateHosts`. Without the last, a host that resolves to a private,
-  loopback or link-local address is refused, checked on the resolved address
-  and again on every redirect, so a ruleset or a document cannot make the
+  `allowPrivateHosts`. Without the last, the loader sets `HttpOptions.outbound`
+  to a `nish/net/outbound` policy, which refuses every special-purpose
+  address (private, loopback and link-local among them) on the resolved
+  address and again on every redirect hop, connects only to the address it
+  checked, and uses no proxy, so a ruleset or a document cannot make the
   linter call an internal service. It caps the bytes, the time and the
   number of fetches, and fetches each URI once.
 
@@ -211,9 +213,12 @@ document writes it. So:
   `jsonEqual` does, and its depth is capped and reported.
 - **A `$ref` cycle that consumes no instance** (`{ "$ref": "#" }` at the
   root) is detected at compile time and is unusable, not a hang.
-- **Work is bounded per validation**: a budget of keyword evaluations,
-  so `oneOf` over `oneOf` over a deep value cannot run away; past it the
-  result is unusable.
+- **Work is bounded per validation**: a budget of work steps, so `oneOf`
+  over `oneOf` over a deep value cannot run away; past it the result is
+  unusable. A keyword whose own cost is not constant (`multipleOf`, up to
+  `JSON_NUMBER_MAX_STEPS` steps on one number; `pattern`; `uniqueItems`; an
+  asserted format) is charged by the steps it takes, not as one evaluation.
+  Patterns are compiled once, with the schema, never per value.
 - **Compile is bounded**: schema size, resources and `$ref` hops.
 - **Every failure is a value**: compile answers a `Result`, and no input
   panics.

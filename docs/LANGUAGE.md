@@ -45,7 +45,7 @@ Contents: [Lexical rules](#lexical-rules) · [Types](#types) ·
 ## Lexical rules
 
 Nish source is TypeScript syntax, read by the compiler's own lexer and
-parser (`src/lexer.ts`, `src/parser.ts`), which follow TypeScript's rules for
+parser (`src/syntax/lexer.ts`, `src/syntax/parser.ts`), which follow TypeScript's rules for
 tokens, comments, and ASI; `tests/lexer-oracle.js` and
 `tests/parser-oracle.js` hold them to the `typescript` package's scanner and
 parser over the test corpus. Syntax errors are reported as `syntax error:` in
@@ -140,7 +140,7 @@ the same `file:line:col` shape (`tests/run.js`, WP10 block).
   library instead, `regexCompile` from `nish/regex` (`std/regex.ts`).
 - **Reserved prefix.** Function, class, and interface names starting with
   `nish_` are reserved for the runtime: `` Function names starting with `nish_` are reserved for the runtime ``
-  *(CLI only; `src/declarations.ts`)*.
+  *(CLI only; `src/checker/declarations.ts`)*.
 - **Identifiers** that may never appear as values: `eval`, `Function`,
   `Proxy`, `Reflect`, `Symbol`, `globalThis`, `arguments`, `undefined`
   (see [Forbidden constructs](#forbidden-constructs-phase-0-validator)).
@@ -297,10 +297,10 @@ Anywhere else it is a function reference, LLVM `i32`, 4 / 4: a tag naming
 one of the program's functions of that signature, never an address
 ([Function references](#function-references)). Not in C.
 
-Sources: `src/types.ts` (`TypeTable.llvmType`, `alignOf`; a type is
+Sources: `src/checker/types.ts` (`TypeTable.llvmType`, `alignOf`; a type is
 interned, and two types are the same type exactly when they are the same
 `i32`),
-`src/interop-abi.ts` (`cType`); `tests/cases/i64_basic`, `f64_mode`,
+`src/interop/abi.ts` (`cType`); `tests/cases/i64_basic`, `f64_mode`,
 `str_literal`, `arr_literal`, `cls_point`; the ten-struct layout test
 `tests/layout/structs.ts` (offsets and `sizeof` cross-checked against clang,
 [wp2-classes.md](wp2-classes.md#layout)).
@@ -322,7 +322,7 @@ interned, and two types are the same type exactly when they are the same
   members as a type, `Kind.If` ([Enums](#enums)), and the
   name of a class or interface declared or imported in the module. Anything else is
   `` Unsupported type `...` `` / `` Unsupported type reference `...` ``
-  (`src/annotations.ts`; `tests/cases/reject_union_type`, `reject_function_type`).
+  (`src/checker/annotations.ts`; `tests/cases/reject_union_type`, `reject_function_type`).
   `keyof T` is one of those, `` Unsupported type `keyof T` (Phase 1 supports
   number, i32, i64, u8, u16, u32, u64, f32, f64, boolean, string, void) ``
   (NL2038), and it is refused in a generic declaration nothing instantiates too, because the
@@ -501,7 +501,7 @@ literal is, and one spelled with digits past the `i64` range is
 
 A numeric literal has the mode's default type (`i32`, or `f64` in f64 mode)
 unless its *immediate* context demands another numeric type, in which case it
-takes that type (`src/expressions.ts`, `checkNumericLiteral`;
+takes that type (`src/checker/expressions.ts`, `checkNumericLiteral`;
 `tests/cases/i64_basic`, `math_i32`, `conversions`):
 
 | Context | Example | Literal type |
@@ -733,7 +733,7 @@ value, so nothing is boxed; `null` takes its type from context. A
   each other (`` Cannot compare two `string | null` values; compare each with `null` ``,
   `tests/cases/reject_null_compare_two`), and neither can a nullable and a
   plain `T` *(CLI only)*: narrow first.
-- **Narrowing** (`src/expressions.ts`): inside the region a condition
+- **Narrowing** (`src/checker/expressions.ts`): inside the region a condition
   guards, a nullable *variable* (a local or parameter, never a property
   path) reads as `T`:
 
@@ -1520,7 +1520,7 @@ spelling that reaches the success payload without deciding what happens to the
 failure, so the success path cannot be written before the error path is
 handled.
 
-Narrowing is the same engine as `T | null` (`src/expressions.ts`) and
+Narrowing is the same engine as `T | null` (`src/checker/expressions.ts`) and
 obeys the same rules: it applies to a **variable**, not a property path; it
 ends at any assignment to that variable; and it is dropped before a loop that
 assigns it. All three spellings compose with `!`, `&&`, `||` and the ternary,
@@ -2006,9 +2006,11 @@ spelling; the two compile to identical IR, instruction for instruction
   arrow written in a value position inside a function is a reference too when
   it captures nothing: it is lifted to a generated top-level function
   ([Function references](#function-references), `tests/cases/fnref_arrow_local`).
-  One that captures is
-  `` this arrow captures `k`: a function reference names a top-level function and carries no environment ``
-  (`tests/cases/reject_arrow_as_value`).
+  One that captures is a [closure](#closures), which carries a copy of what
+  it reads; at module level, in a generic function or as an `async` arrow it
+  is
+  `` this arrow captures `k`: only an arrow written in the body of a function that is not generic and not a method of a generic class carries what it captures; ... ``
+  (`tests/cases/reject_fnref_capture`).
 - Every parameter and the return type must be annotated
   (`` Parameter `x` needs a type annotation ``;
   `` Function `f` needs an explicit return type annotation ``,
@@ -2059,9 +2061,11 @@ spelling; the two compile to identical IR, instruction for instruction
   `Functions must have a body`; the compatibility dialect's `overloads`
   feature accepts signatures before the implementation), an anonymous `export default function ()`
   (`Functions must be named`, `reject_fn_anonymous`),
-  function expressions, an arrow that captures anywhere but as a function
-  argument (`reject_arrow_as_value`; one that captures nothing is a
-  [function reference](#function-references)),
+  function expressions, an arrow that captures at module level, in a generic
+  function or a method of a generic class, or that is itself `async`
+  (NL2731, `reject_fnref_capture`; one that captures nothing is a
+  [function reference](#function-references), and one in any other function
+  is a [closure](#closures)),
   and nested function declarations (`Unsupported statement in Phase 1:
   FunctionDeclaration`, `reject_fn_nested`, in a template nothing
   instantiates too, `reject_fn_nested_template`; an `import` in a body is
@@ -2440,7 +2444,7 @@ export const step = (): void => {
   `load` as the wasm loader has them (they take the module's exports where the
   wasm loader takes its bytes), and each storage as a view of the buffer; the
   module's `new` is written as that
-  view (`src/emit-ts-storage.ts`, `docs/wp50-wasm-host.md` §5.4). A scalar
+  view (`src/emit-ts/storage.ts`, `docs/wp50-wasm-host.md` §5.4). A scalar
   storage is the typed array its element reads as (`Int32Array`,
   `Float32Array`, …; a `boolean` one is a byte array behind a proxy that reads
   `!== 0`). A record storage is an array of objects whose fields are getters
@@ -2884,7 +2888,7 @@ and their `.ll` goldens are byte-identical files.
     declared, where an imported class can be resolved provisionally and bound
     later. Every module of the program therefore declares its names and binds
     its imported enums before any module collects a signature (`load` in
-    `src/compilation.ts`).
+    `src/driver/compilation.ts`).
 - **`const enum` and `declare enum` are refused.** `const enum` asks for the
   inlining every member already gets —
   `` `const enum` is not supported: an enum member is already folded to its integer, so `const` would ask for nothing ``
@@ -3086,7 +3090,7 @@ const name = (r: Role): string => String(r); // name(Role.Admin) is "admin"
   is that executable's, not an object for another link; build with `-o` alone,
   or with a sidecar, to hand a host the program. `main` is the one exception:
   the runtime calls it, and it is never assumed anything about. The rule is
-  `hostVisible` in `src/visibility.ts`, and `docs/ARCHITECTURE.md` (the
+  `hostVisible` in `src/checker/visibility.ts`, and `docs/ARCHITECTURE.md` (the
   call-site ranges row of the attribute soundness rules) is why it is sound.
 - **An exported function is not named after a C library function.** A module of
   the program's own package has no symbol prefix, so an exported function's
@@ -3116,7 +3120,7 @@ const name = (r: Role): string => String(r); // name(Role.Admin) is "admin"
   function there too. The names are reserved on every target, whichever target
   each one binds on: a name only wasi-libc defines (`strdup`, `unlink`) is
   refused in a native build as well, and no flag lifts the rule. The names and
-  where each comes from are in `src/c-symbols.ts`: the symbols the runtime
+  where each comes from are in `src/capabilities/c-symbols.ts`: the symbols the runtime
   leaves undefined on every platform it builds for, the libm calls behind every
   `Math` builtin and `%` on a float in `double` and in `float`, with the ones
   LLVM rewrites them into, the `memcpy` family, the rest of the C allocator,
@@ -4306,8 +4310,7 @@ export const main = (): i32 => {
   captured `parts` array is not released by `join`, whose release depends on
   order rather than escape (`mem_join_parts_captured`). An arrow anywhere but
   as such an argument or as a top-level `const` is a function reference when
-  it captures nothing, and NL2731 when it captures
-  ([Function references](#function-references)).
+  it captures nothing, and a [closure](#closures) when it captures.
 - **A function argument has exactly its parameter's type**, once the type
   parameters are bound, because the body calls it with those types and reads
   that result:
@@ -4315,19 +4318,24 @@ export const main = (): i32 => {
   (`tests/cases/reject_fnarg_mismatch`). The argument must be the name of a
   top-level function, an arrow, or a local that holds a
   [function reference](#function-references) (`tests/cases/fnref_arg`): the
-  call passes an arrow that captures the local by value, so the callee calls
+  call passes the reference as a value, read at the call, so the callee calls
   the function that was passed even if it reassigns where that came from
   (`fnref_arg_reassign`). An arrow passed there may call a reference it
   captures, narrowed first if it is nullable (`fnref_arg_capture`,
-  `fnref_arg_capture_param`). A field or element would be read again at
-  each call the callee makes, where JavaScript reads it once, so it is
-  refused, `ops[next(b)]` and `b.op` alike:
-  `` `ops[next(b)]` is read again at each call `twice` makes, where JavaScript reads it once at the call: read it into a `const` first and pass the `const` ``
-  (NL2759, `reject_fnref_arg_effect`, `reject_fnref_arg_field`,
-  `reject_fnref_arg_element_nullable`). A nullable local is passed once a
-  test has narrowed it:
+  `fnref_arg_capture_param`). A field or element that holds a reference is
+  passed too, read once at its place among the arguments as JavaScript reads
+  it, so `ops[next(b)]` runs `next` once however often the callee calls it,
+  and a store into `b.op` inside the callee, or in a later argument, does not
+  change the function it was given (`tests/cases/fnref_arg_field`,
+  `fnref_arg_element`). A nullable local is passed once a test has narrowed
+  it:
   `` `h` may be `null`, and `apply` calls it: pass it once a test such as `h !== null` has narrowed it ``
-  (NL2760, `tests/wordings/nl2760_fnarg_nullable_reference`). A local that a
+  (NL2760, `tests/wordings/nl2760_fnarg_nullable_reference`). A test narrows
+  a variable, not a field or an element, so a nullable one is read into a
+  `const` and the `const` narrowed:
+  `` `ops[0]` may be `null`, and `apply` calls it: pass it once a test such as `f !== null` has narrowed it, after `const f = ops[0]` ``
+  (NL2760, `reject_fnref_arg_element_nullable`,
+  `tests/wordings/nl2760_fnarg_nullable_field`). A local that a
   later argument of the same call assigns is refused, since the call reads it
   after its arguments where JavaScript reads it before them:
   `` `h` is assigned by a later argument of `apply`, and the call reads it after its arguments where JavaScript reads it before them: read it into a `const` first and pass the `const` ``
@@ -4443,7 +4451,8 @@ export const main = (): void => {
 - **What a reference can hold.** A function this program defines, at the top
   level of a module, that is not generic, not `async`, has no rest parameter
   and takes no function parameter, and whose arrow, if it is one, captures
-  nothing. Each other kind is refused where it is named:
+  nothing or is a [closure](#closures). Each other kind is refused where it
+  is named:
   - `` `id` is generic: a function reference names one non-generic top-level function ``
     (NL2725, `tests/cases/reject_fnref_generic`);
   - `` `later` is async: a function reference cannot hold it, because its call is a promise ``
@@ -4464,9 +4473,10 @@ export const main = (): void => {
     (NL2735, `tests/wordings/nl2735_fnref_type_function_param`);
   - a method, `` `c.step` is a method: a function reference names a top-level function, and a method needs its receiver ``
     (NL2732, `tests/cases/reject_fnarg_alias`);
-  - an arrow that captures,
-    `` this arrow captures `k`: a function reference names a top-level function and carries no environment ``
-    (NL2731, `reject_arrow_as_value`, `reject_fnref_capture`).
+  - an arrow that captures where it cannot carry its captures, at module
+    level, in a generic function or as an `async` arrow,
+    `` this arrow captures `k`: only an arrow written in the body of a function that is not generic and not a method of a generic class carries what it captures; ... ``
+    (NL2731, `reject_fnref_capture`, `tests/wordings/nl2731_fnref_capturing_arrow`).
 - **A capture-free arrow in a value position is a reference** (WP51 stage 3).
   Written inside a function — bound to a local, stored in a field or an array
   element, returned, or passed where a function type is written — an arrow
@@ -4624,7 +4634,19 @@ export const main = (): void => {
   (NL2733, `reject_fnref_host`, `reject_fnref_host_field`,
   `reject_fnref_no_strict`, `tests/wordings/nl2733_fnref_host_return`). A
   closed-world `--link` build exports such a function between its own modules
-  (`tests/link/fnref_cross_module`).
+  (`tests/link/fnref_cross_module`). An `--emit-dts` or `--emit-napi`
+  sidecar refuses the same fields as `-o`: only those of a class a
+  host-visible signature reaches, through a parameter, a result or another
+  class's field (`tests/link/fnref_host_field_emit_dts`). A class no such
+  signature reaches keeps its function-typed field
+  (`tests/link/fnref_sidecar_emit_dts`, `fnref_sidecar_emit_napi`,
+  `fnref_sidecar_wasm32`), since no host is handed one to store into.
+  `--emit-header` follows the same rule
+  (`tests/link/fnref_sidecar_emit_header`, `fnref_host_field_emit_header`);
+  its header lists every class's layout, and spells the field as the
+  `int32_t` tag it holds on every target, or, where some closure is stored
+  as the field's function type, as `struct { int32_t tag; int64_t slots[N]; }`,
+  the tag and that type's `N` capture slots ([Closures](#closures)).
 
 - **Generic function-type aliases.** An alias of a function type may take
   type parameters, `type Derive<C, T> = (ctx: C) => T`, and each use
@@ -4653,9 +4675,85 @@ export const main = (): void => {
   NL1054. The IR is in
   [IR_COOKBOOK.md](IR_COOKBOOK.md#a-generic-function-type-alias).
 
-Still refused: a closure (an arrow that captures), a reference to a method, a
-generic or an `async` function, and a reference as a `Map` key
-(`reject_fnref_map_key`).
+Still refused: a reference to a method, a generic or an `async` function,
+and a reference as a `Map` key (`reject_fnref_map_key`). An arrow that
+captures is a closure, below.
+
+#### Closures
+
+An arrow in a value position in the body of a function that is not generic
+and not a method of a generic class (an `async` function's body counts), and
+that is not itself `async`, which reads `const` locals or parameters of that
+function, is a **closure** (WP93 S4): a function reference that carries a copy
+of each value it reads, taken when the arrow is evaluated. It is lifted like a
+capture-free arrow, to `<function>$arrow<n>`, with one more parameter per
+capture, and the reference holds the lifted function's tag and the copies
+inline: a function type that some closure is stored as is
+`{ i32, [N x i64] }`, where N is the most captures any closure stored as that
+type carries, and every other function type stays `i32`. No environment is
+ever allocated: making a closure, keeping it in a local, in a stack array or a
+stack object's field, returning it and calling it allocate nothing
+(`tests/cases/closure_no_alloc`, whose module `tests/run.js` checks calls no
+`nish_alloc*`). What holds a closure allocates as it would for any value: a
+`Map`'s table, a heap object or a growing array. A call through a closure
+passes the slots to the dispatcher, which hands each to its function
+(`tests/cases/closure_basic`).
+
+```typescript
+type Pick = (x: i32) => i32;
+
+const atLeast = (k: i32): Pick => (x: i32): i32 => (x > k ? x : k);
+
+export const main = (): void => {
+  const three = atLeast(3);
+  console.log(`${three(1)} ${three(7)}`);  // 3 7
+};
+```
+
+- **It copies, so it reads only what cannot change.** A `let` of the function
+  is `` The arrow reads `k`, a `let` of the function it is written in: ... ``
+  (NL2889, `tests/link/closure_reject_let`), an assignment to a capture
+  `` The arrow assigns to `k`, which belongs to the function it is written in: ... ``
+  (NL2890, `closure_reject_write`), and `this`
+  `` The arrow reads `this`: an arrow stored as a value may read the `const` locals and the parameters of the function it is written in, ... ``
+  (NL2891, `closure_reject_this`).
+- **Four slots of 8 bytes.** More than four captures is NL2886
+  (`closure_reject_width`). Each capture is a number, a `boolean`, a string, an
+  array or an object; anything else, a function reference among them, is
+  NL2888 (`closure_reject_slot`), and a scope, lock, guard or channel is
+  NL2892 (`closure_reject_guard`).
+- **It is not compared.** `===` and `!==` on a function type some closure is
+  stored as are NL2887 (`closure_reject_compare`); a test against `null` is
+  kept.
+- It goes where a function reference goes, and nowhere else: it is not
+  printed (NL2737, `closure_reject_print`), not a `Map` key (NL2353,
+  `closure_reject_map_key`), not sent on a `Channel` (NL2475,
+  `closure_reject_channel`), and not passed to C (NL2881,
+  `closure_reject_c_abi`) or the host (NL2733, `closure_reject_host`).
+- **It is not a task's argument.** `spawn`'s sharing rules read the
+  argument's type, which does not show a closure's captures, so a closure
+  there, or one the argument reaches through a field, an element, a `Map`
+  value or a `Result`'s arm, is NL2893 (`closure_reject_spawn`,
+  `closure_reject_spawn_field`).
+- **A task or a parallel body does not call one.** A call through a closure
+  runs code whose captures the analyses do not follow, so it counts as a
+  write to memory the caller can see, and so does a call of any function that
+  makes one: a task or a `parallel*` body that captures a closure and calls
+  it, hands it to a helper that calls it, or calls one it reaches any other
+  way, is refused as a shared write (`closure_reject_spawn_call`,
+  `closure_reject_parallel_call`, `closure_reject_spawn_helper`,
+  `closure_reject_parallel_helper`).
+- **What it captures escapes.** A captured object, string or array is
+  reachable from the reference, wherever it is stored, so it is never put on
+  the stack, and an arena block refuses a closure that keeps a value it
+  allocated, as it refuses storing that value
+  (`tests/cases/closure_escape`, `reject_closure_arena_outer_local`).
+- **Where it may not capture.** At module level, in a generic function, in a
+  method of a generic class, or as an arrow that is itself `async`, an arrow
+  that reads the code around it is NL2731 (`reject_fnref_capture`). A generic
+  function may still be *handed* a closure through a parameter and call it
+  (`closure_generic_callee`), and an arrow in an `async` function's body is a
+  closure (`closure_async_body`).
 
 ### Async functions: `async` and `await`
 
@@ -6943,7 +7041,7 @@ export const main = (): i32 => {
   takes no memory; a `reuse` that is still lent, or not this region's, panics.
   Windows belong to the thread that lent them, as the region does.
 - **Why an intrinsic, not FFI.** `lend` and `giveBack` are the module's two
-  compiler-known functions (`src/shm-window.ts`), whose bodies the compiler
+  compiler-known functions (`src/features/shm-window/window.ts`), whose bodies the compiler
   writes as a call of `nishshm_lend` / `nishshm_give_back`: a foreign function
   may take a `u8[]` but answers no array, and a window must be one the program
   indexes. Known by its package and path, as `nish:region` is, the call is
@@ -7060,7 +7158,7 @@ export const main = (): i32 => {
   `std/text.ts` writes `indexOfAny` as its checks and its clamp followed by
   one call to a private walker, a loop over `charCodeAt`, which is what runs
   under Node. The compiler recognises that call by module and name
-  (`src/kernels.ts`) and emits the runtime's `nish_str_index_of_any` in its
+  (`src/features/simd/kernels.ts`) and emits the runtime's `nish_str_index_of_any` in its
   place; everything around it is emitted as written, so the kernel is only
   ever handed a clamped `from` and a set of 1 to 16 bytes. The package is part
   of the test: a root-package file that happens to sit at `std/text.ts` is an
@@ -7160,7 +7258,7 @@ export const main = (): i32 => {
   and `std_bytes_copy_negative_count`, `_at` and `_from`). Overlapping ranges of
   one array copy as if every byte were read before any was written, as
   `copyWithin` does. The range test is a caller contract
-  (`src/caller-contract.ts`). Under `--deny-panics`, a call with a constant
+  (`src/contracts/caller.ts`). Under `--deny-panics`, a call with a constant
   `count` whose caller first tests that `at` and `from` are not negative and
   that both windows fit is proven and compiles
   (`tests/link/std_bytes_copy_proved`). Any other call is refused at the call
@@ -7177,7 +7275,7 @@ export const main = (): i32 => {
 - **The walkers are the meaning.** Each public function clamps or checks its
   range, then makes one call to a private walker, a plain loop over the bytes,
   which is what runs under Node. Natively the compiler recognises that call by
-  module and name (`src/kernels.ts`), as it does `indexOfAny`'s, and emits the
+  module and name (`src/features/simd/kernels.ts`), as it does `indexOfAny`'s, and emits the
   runtime's `nish_bytes_skip_blank`, `nish_bytes_skip_digits` or
   `nish_bytes_skip_json_text` or `nish_bytes_skip_json_plain` (`runtime/runtime-bytes.c`) in its place, or one
   `llvm.memmove` for the copy. The kernels pick a scalar, a 16-byte (SSE2,
@@ -7692,7 +7790,7 @@ declare function free(block: CPtr): void;
 - **It gets no pointer attributes.** `dereferenceable`, `align`, `nonnull`,
   `nocapture` and `readonly` are each a claim about memory this compiler laid
   out, and it laid out none of this; `isPointerParam` in
-  `src/attributes.ts` is an allow-list so that a `CPtr` falls out of it
+  `src/analysis/attributes.ts` is an allow-list so that a `CPtr` falls out of it
   by construction rather than by a case somebody remembered to write.
 
 #### `readCString`: a string out of a buffer C owns
@@ -8893,7 +8991,7 @@ attributes #1 = { "wasm-import-module"="host" "wasm-import-name"="fill" }
   `--emit-capabilities` names it.
 - **The standard library has page modules of its own** (WP101 S1b). A
   `std/` module imports `nish/gfx/page`, a host module with no file whose
-  text the compiler holds (`src/page-modules.ts`), and the page's runtime
+  text the compiler holds (`src/features/module-storage/page.ts`), and the page's runtime
   supplies it: its functions are wasm imports from module `nish/page/gfx`,
   beside `host`, which `runtime/page-gfx.mjs` passes to the loader. Its one function,
   `nishPageGfxPresent(pixels: i32[], at: u32, n: u32, width: i32, height: i32): i32`,
@@ -9365,7 +9463,7 @@ no `break` aimed at it; a labelled block whose statements terminate and no
 `break` names. A `break` aimed at a statement is an unlabelled one directly
 inside it or a labelled one that names it from any depth, so a `break outer`
 in an inner loop makes `outer: while (true)` one that may finish. Any other
-loop may run zero times and does not terminate. Rules (`src/statements.ts`, `checker.ts`):
+loop may run zero times and does not terminate. Rules (`src/checker/statements.ts`, `checker.ts`):
 
 - A non-`void` function's body must terminate
   (`must return a value of type i32 on every path`,
@@ -9384,7 +9482,7 @@ Some lines type-check and still cannot be what their author meant. Rust
 warns about most of them and Clippy denies the rest. Here each one is an
 error, because it is a bug far more often than it is a choice. Each rule fires only
 where the answer is certain, and each has a spelling that says "on purpose".
-Rules (`src/hygiene.ts`):
+Rules (`src/checker/hygiene.ts`):
 
 - **A local is read at least once** (NL2712). A `let` or `const`, a
   `for...of` binding included, that nothing reads is
@@ -10323,7 +10421,7 @@ program:
   (`tests/cases/arr_repeat_check_call`, `cls_inline_array_order`).
 - **No host can see the class's layout.** The class is not host-visible as
   [`export`](#export-and-import) decides it for a call (`hostVisible` in
-  `src/visibility.ts`): an exported class keeps today's layout in every build
+  `src/checker/visibility.ts`): an exported class keeps today's layout in every build
   that is not a closed-world `--link`. And no build that describes or shares
   layouts with code this compiler did not write inlines anything at all —
   `--emit-header` (whose C structs list every class), `--emit-dts`,
@@ -10341,7 +10439,7 @@ program:
   from a call still makes its array and then copies it, a cost that is about
   the same at 8 slots as at 64. A field reassigned from a call and read fewer
   than a few dozen times per assignment is therefore slower inline; the
-  measurement is in the header of `src/inline-arrays.ts`.
+  measurement is in the header of `src/analysis/inline-arrays.ts`.
 
 **A field that fails only on its lengths is boxed.** When every condition
 holds except that some assignment's fresh array has a length the compiler does
@@ -10424,12 +10522,8 @@ and `io_nish_import_global` and comparing the two bodies.
 `readBytesSync`, `writeFileSync`, `appendFileSync`, `renameSync`,
 `unlinkSync`, `createFileSync`, `mkdirSync`,
 `mkdirSyncMode`, `isDirectorySync`, `readdirSync`, `realpathSync`,
-`statMtimeSync`, `fileOpen`, `fileReadAt`, `fileSize`, `fileClose`, the path
-bridges `renameSyncResult`, `unlinkSyncResult`, `mkdirSyncResult`,
-`mkdirSyncModeResult`, `readdirSyncResult` and `realpathSyncResult`, and the
-descriptor and stat bridges `fileOpenResult`, `fileReadAtResult`,
-`fileSizeResult`, `fileCloseResult`, `lstatOwnerModeSyncResult` and
-`statMtimeSyncResult`.
+`statMtimeSync`, `fileOpen`, `fileReadAt`, `fileSize` and `fileClose`. An
+import of a [removed `…Result` name](#the-removed-result-names) is refused.
 
 **[`nish:process`](reference/nish-process.md)** exports `exit` (the global
 `process.exit`), `getenv`, `spawnSync`, `spawnSyncTo`, `spawnPiped`,
@@ -11201,7 +11295,7 @@ check for the whole vector, `i < len` and `i + N <= len`.
   the element's address bitcast to `<N x T>*` and one `load` aligned to the
   lane, with the `!alias.scope`, `!noalias` and `!tbaa` of a scalar element
   access of the lane type. The check is left out where the bounds proof
-  (`src/bounds.ts`, `judgeVectorAccess`) already knows every lane is in range:
+  (`src/analysis/bounds.ts`, `judgeVectorAccess`) already knows every lane is in range:
   `i` non-negative under a guard such as `i <= n - N` or `i + N - 1 < n` on the
   array's length, or a literal index into an array of known length. A guard one
   lane short proves nothing, and the access keeps its check.
@@ -12134,7 +12228,7 @@ Reference: [`nish:region`](reference/nish-region.md).
 
 `f` is an arrow or a named function, and an arrow captures nothing (NL2335),
 so the ways into a region are its root, `arg` and module state. The checker
-follows each (`src/region-rules.ts`), with two kinds of value: *region memory*
+follows each (`src/features/region/rules.ts`), with two kinds of value: *region memory*
 (the root, and whatever `f` allocates) and *outer memory* (`arg`, module state,
 what a callee answers from outside). A number, a `boolean`, an `enum` and a
 `Region` are copied, never pointed at, so they cross freely
@@ -12482,33 +12576,23 @@ dropped result is refused.
   `reject_mkdir_mode_arity`, `reject_mkdir_mode_type`,
   `reject_mkdir_mode_mode_type`, `reject_mkdir_mode_wasm`.
 
-#### The path bridges
+#### The removed `…Result` names
 
 `renameSyncResult`, `unlinkSyncResult`, `mkdirSyncResult`,
-`mkdirSyncModeResult`, `readdirSyncResult` and `realpathSyncResult` are
-`renameSync`, `unlinkSync`, `mkdirSync`, `mkdirSyncMode`, `readdirSync` and
-`realpathSync` under a second name. They came first (#2888), so code could
-take the `Result` shape while the real names still answered the old way.
-Since #2981 the real names answer the same `Result`, and each bridge is a
-**deprecated** alias, kept only while the compiler's seed is a release that
-predates the change (the rolling freeze); it goes once the seed has it. Call
-the real name. A bridge takes its real name's arguments, gives its answer,
-needs its capability and is refused where it is, a dropped result included
-(`` `Result<void, i32>` must be handled, not discarded ``). They are exported
-by `nish:fs` and global.
+`mkdirSyncModeResult`, `readdirSyncResult`, `realpathSyncResult`,
+`fileOpenResult`, `fileReadAtResult`, `fileSizeResult`, `fileCloseResult`,
+`lstatOwnerModeSyncResult` and `statMtimeSyncResult` were the twelve calls of
+this section under a second name (#2888, #2889), so code could take the
+`Result` shape before the real names answered it (#2981). They are **gone**
+(#2890). A call to one is refused, naming the call that replaced it and its
+answer: `` Unknown function `renameSyncResult`: it was removed; use
+`renameSync(from, to)`, which answers `Result<void, i32>` ``. An import of one
+from `nish:fs` is refused the same way: `` Module `nish:fs` has no export
+`fileOpenResult`: it was removed; use `fileOpen(path)`, which answers
+`Result<i32, i32>` ``.
 
-| Function | Takes | Gives | Effect |
-| --- | --- | --- | --- |
-| `renameSyncResult` | `string, string` | `Result<void, i32>` | write |
-| `unlinkSyncResult` | `string` | `Result<void, i32>` | write |
-| `mkdirSyncResult` | `string` | `Result<void, i32>` | write |
-| `mkdirSyncModeResult` | `string, i32` | `Result<void, i32>` | write |
-| `readdirSyncResult` | `string` | `Result<string[], i32>` | write |
-| `realpathSyncResult` | `string` | `Result<string, i32>` | write |
-
-Under `--emit-ts` the Node host answers the same numbers for both names.
-
-- *Tests:* `io_path_bridges`; `reject_path_bridge_result_discarded`.
+- *Tests:* `tests/link/fs_result_bridges_gone`,
+  `tests/link/fs_result_bridges_gone_import`.
 
 #### A file a window at a time
 
@@ -12597,37 +12681,15 @@ system to read (build with `--profile wasi`) `` (NL2718;
 functions behind the four, answering ENOSYS (38), so a link that names them
 never fails.
 
-#### The descriptor and stat bridges
-
-`fileOpenResult`, `fileReadAtResult`, `fileSizeResult`, `fileCloseResult`,
-`lstatOwnerModeSyncResult` and `statMtimeSyncResult` are `fileOpen`,
-`fileReadAt`, `fileSize`, `fileClose`, `lstatOwnerModeSync` and
-`statMtimeSync` under a second name (#2889), **deprecated** as the
-[path bridges](#the-path-bridges) are: kept only while the compiler's seed
-predates #2981, when the real names took the same `Result`. Call the real
-name. A bridge takes its real name's arguments and gives its answer, checks
-`fileReadAt`'s window and panics the same way, and is refused where its real
-name is, a dropped result included. They are exported by `nish:fs` and
-global.
-
-| Function | Takes | Gives | Capability |
-| --- | --- | --- | --- |
-| `fileOpenResult` | `string` | `Result<i32, i32>` | `fs.read` |
-| `fileReadAtResult` | `i32, u8[], i32, i32, i64` | `Result<i32, i32>` | `fs.read` |
-| `fileSizeResult` | `i32` | `Result<i64, i32>` | `fs.read` |
-| `fileCloseResult` | `i32` | `Result<void, i32>` | `fs.read` |
-| `lstatOwnerModeSyncResult` | `string` | `Result<i64, i32>` | `fs.read` |
-| `statMtimeSyncResult` | `string` | `Result<f64, i32>` | `clock` |
-
 Natively, under Node and under `--profile wasi`, the four descriptor calls
 answer `Err(2)` for a missing path or a NUL in it, `Err(21)` for a directory,
-`Err(9)` for a closed descriptor and `Err(22)` for a negative position under
-either name: `runtime-os.c`'s `nish_fs_err` gives them Linux's numbers on
-every target, in place of WASI's own (`EBADF` 8, `ENOENT` 44). Both names of
-the two stat calls are refused on every `wasm32` build, `--profile wasi`
+`Err(9)` for a closed descriptor and `Err(22)` for a negative position:
+`runtime-os.c`'s `nish_fs_err` gives them Linux's numbers on every target, in
+place of WASI's own (`EBADF` 8, `ENOENT` 44). `lstatOwnerModeSync` and
+`statMtimeSync` are refused on every `wasm32` build, `--profile wasi`
 included. Under `--emit-ts` the Node host answers the same numbers.
 
-- *Tests:* `io_fd_bridges`; `file_fd_bridges` (natively and under `--profile wasi`); `reject_fd_bridge_result_discarded`; `reject_fd_bridge_read_window`; `reject_fd_bridge_wasm`; `reject_stat_bridge_wasi`.
+- *Tests:* `io_fd_results`; `file_fd_results` (natively and under `--profile wasi`); `reject_file_read_at_window`; `reject_fd_results_wasm`; `reject_stat_wasi`.
 
 The three that take a mode, `writeFileSync`'s mode form,
 `createFileSync` and `mkdirSyncMode`, answer the platform's errno
@@ -13043,10 +13105,15 @@ by `nish:process`.
 
 **`Date` has one member.** `new Date()`, `Date()`, `Date.parse`, `Date.UTC`,
 any other member, and `Date` or `Date.now` used as a value are all refused under
-one rule: `` `new Date()` is refused: Nish has no `Date` object; the one `Date`
-member is `Date.now()`, the wall clock in milliseconds `` (NL2401;
+one rule: `` `new Date()` is refused: Nish's `Date` reads no time zone and
+parses no string; it is `Date.now()`, the wall clock in milliseconds, and under
+the compatibility dialect's `date` feature a UTC `Date` object, made by
+`new Date()`, `new Date(ms)` or `Date.UTC(...)` and read by `getTime`,
+`toISOString` and the `getUTC*` methods `` (NL2401;
 `reject_os_date_new`, `reject_os_date_call`, `reject_os_date_parse`,
-`reject_os_date_utc`, `reject_os_date_value`, `reject_os_date_bare`). A local
+`reject_os_date_utc`, `reject_os_date_value`, `reject_os_date_bare`). The
+refusal of `new Date()`, `new Date(ms)` and `Date.UTC` notes the `date`
+feature, which admits them ([The compatibility dialect](#the-compatibility-dialect)). A local
 named `Date` shadows the global as any local does, so calling it is the
 ordinary `` Unknown function `Date` `` (`reject_os_date_shadowed`). **`crypto`
 has one member** the same way: `` `crypto.randomUUID` is refused: the one
@@ -15004,7 +15071,7 @@ stored in a field would land in the written set and lose the `const` its
 annotation promised (`tests/cases/arr_readonly_escape`). The checker is what
 makes the promise true — no store, no `push`, no `pop`, and no widening back to
 a mutable `T[]` — and it is exact where the fixpoint is not
-(`writtenArrayParams`, `src/interop-abi.ts`).
+(`writtenArrayParams`, `src/interop/abi.ts`).
 
 `process.argv` is read-only under a rule of its own rather than this type
 (`` `process.argv` is read-only ``), because it is a value and not an
@@ -15808,6 +15875,7 @@ export const main = (): i32 => {
   | a field the object does not give | `JSON_DECODE_MISSING` (-24) | the object's `}` |
   | more keys, over every `Map` field of the decoding, than `d.maxMapKeys` (4,096 unless set) | `JSON_DECODE_MAP_LIMIT` (-25) | the first key past it |
   | a union's tag missing, not a string, or a string no variant writes | `JSON_DECODE_TAG` (-26) | the tag's value, or the object's `{` when it has none |
+  | a value one of its field's `constraints` refuses; `d.failedKeyword` names the keyword | `JSON_DECODE_CONSTRAINT` (-27) | the value, an array's `[` or a map's `{` |
   | text that is not JSON, or that crosses a `JsonLimits` limit | the tokenizer's `JSON_TOK_ERR_*` (-1 to -13) | the tokenizer's |
 
   Nothing an input holds panics: the recursion is the data's, so the
@@ -15870,7 +15938,16 @@ export const main = (): i32 => {
   into again, so a reused object does not keep what an earlier input gave it
   ("optional: sets the missing fields back to their initializers"), and
   allocates nothing to do it unless an initializer is `[]` or `new`, which
-  builds a fresh array or object as the constructor would. Every other missing key is still
+  builds a fresh array or object as the constructor would. A field with no
+  initializer is optional when its constructor assigns it once, as a
+  statement of its own, `[]`, `new Map()`, or `new C()` with no arguments
+  for a class whose constructor only assigns such defaults and whose every
+  other field has an initializer (`new JsonNumber()` included). A missing key
+  resets that default in place, allocating nothing: the array's length and
+  the map go to empty, a nested object's fields are reset the same way, and a
+  `JsonNumber` holds `0` again. A reference to the array, map or object kept
+  from an earlier decoding sees the reset (`tests/link/json_optional_default`,
+  "again: the reset is in place, so a kept reference sees it"). Every other missing key is still
   `JSON_DECODE_MISSING`, and an optional key that is given is read like any
   other: once, and of its field's type. The member is not a field: it has no
   slot, the class's layout is what it would be without it, the program
@@ -15882,24 +15959,34 @@ export const main = (): i32 => {
   | Misuse | Code | Case |
   | --- | --- | --- |
   | `static json` without `readonly` but with a type, `static readonly json` with a type annotation, or on a generic class | NL2492 | `json_reject_options_mutable_typed`, `json_reject_options_annotated`, `json_reject_options_generic`, and on a generic class nothing instantiates, `json_reject_options_generic_unused` |
-  | options, `rename`, a key or an `optional` entry not written as the literal it must be: a module constant, an array for the object, a string for `optional`'s array | NL2493 | `json_reject_options_alias`, `json_reject_options_alias_whole`, `json_reject_options_not_object`, `json_reject_options_optional_not_array` |
-  | an option other than `rename`, `optional`, `presence`, `tag`, `unwrap`, `ref` and `rest` | NL2494 | `json_reject_options_unknown` |
+  | options, `rename`, a key or an `optional` entry not written as the literal it must be: a module constant, an array for the object, a string for `optional`'s array | NL2493 | `json_reject_options_alias`, `json_reject_options_alias_whole`, `json_reject_options_not_object`, `json_reject_options_optional_not_array`, `json_reject_constraint_not_literal` |
+  | an option other than `rename`, `optional`, `presence`, `tag`, `unwrap`, `ref`, `rest`, `unknown`, `constraints` and `coerce` | NL2494 | `json_reject_options_unknown` |
   | an `unwrap` that is not a string literal naming the one field the class has besides its tag, or one given with another option | NL2863 | `json_reject_unwrap_misuse` |
   | a name that is not one of the class's fields | NL2495 | `json_reject_options_misspelt_rename`, `json_reject_options_misspelt_optional` |
   | a rename to a value that is not a string | NL2496 | `json_reject_options_rename_number` |
-  | two fields with one key, a rename to another field's own name included, or a field renamed or made optional twice | NL2497 | `json_reject_options_wire_collides`, `json_reject_options_wire_twice`, `json_reject_options_optional_twice` |
-  | an optional field with no initializer | NL2498 | `json_reject_options_no_initializer` |
+  | two fields with one key, a rename to another field's own name included, or a field renamed or made optional twice | NL2497 | `json_reject_options_wire_collides`, `json_reject_options_wire_twice`, `json_reject_options_optional_twice`, `json_reject_constraint_duplicate_field`, `json_reject_constraint_duplicate_keyword` |
+  | an optional field with no initializer that its constructor does not assign | NL2498 | `reject_json_options_no_initializer` |
+  | an optional field with no initializer whose constructor assigns it more than once, under a condition, or a value that is not `[]`, `new Map()` or `new C()` with no arguments, or whose constructor does more than assign defaults | NL2883 | `tests/link/json_reject_default_value`, `tests/link/json_reject_default_twice`, `tests/link/json_reject_default_conditional`, `tests/link/json_reject_default_ctor_extra` |
+  | an optional field's `new C()` default whose class takes constructor arguments or does more than assign defaults in its constructor | NL2884 | `tests/link/json_reject_default_ctor_args`, `tests/link/json_reject_default_nested_extra` |
+  | `unknown` that is not `"ignore"` or `"error"`, or given with `rest` | NL2885 | `tests/link/json_reject_unknown_value`, `tests/link/json_reject_unknown_rest` |
+  | a `constraints` keyword that is not one of the sixteen JSON Schema keywords typed JSON checks | NL2894 | `tests/link/json_reject_constraint_keyword` |
+  | a keyword on a field whose type it does not apply to, `minLength` on an `i32` say | NL2895 | `tests/link/json_reject_constraint_type`, `json_reject_constraint_unique_f64` |
+  | a keyword's value not the literal it takes: a bound the field's type does not hold exactly, a negative length or count, a `multipleOf` that is not positive | NL2896 | `tests/link/json_reject_constraint_value`, `json_reject_constraint_f64_inexact`, `json_reject_constraint_int_fits`, `json_reject_constraint_i64_edge` (an `i64` or `u64` bound stops at 2^63 - 1 in magnitude), `json_reject_constraint_multiple_zero`, `json_reject_constraint_count`, `json_reject_constraint_enum_empty`, `json_reject_constraint_unique_value`, `json_reject_constraint_pattern_literal` |
+  | `minimum` above `maximum`, `minLength` above `maxLength`, `minItems` above `maxItems` or `minProperties` above `maxProperties`, so no value passes both (only these four pairs are compared: an exclusive bound is compared with no other bound, and an `enum` or `const` value with no bound, so a contradiction among them compiles and every decoding of the field fails) | NL2897 | `tests/link/json_reject_constraint_range`, `json_reject_constraint_range_exact`, `json_reject_constraint_items_range`, `json_reject_constraint_properties_range` |
+  | a `pattern` that `nish/regex` does not compile | NL2898 | `tests/link/json_reject_constraint_pattern` |
+  | a `format` that `nish/json-format` does not check | NL2899 | `tests/link/json_reject_constraint_format` |
+  | an `enum` or `const` value that is not a literal of the field's type | NL2900 | `tests/link/json_reject_constraint_enum`, `json_reject_constraint_const_type` |
   | a rename to a key that is not valid UTF-8, a lone surrogate such as `"\ud800"` included, which no input could give | NL2499 | `json_reject_options_surrogate` |
   | `presence` or one of its entries not written as an object literal of string literals | NL2493 | `json_reject_presence_not_object`, `json_reject_presence_not_literal` |
   | `presence` naming a field, or a presence field, the class does not declare | NL2495 | `json_reject_presence_misspelt_field`, `json_reject_presence_misspelt_flag` |
   | a presence field that is not a `boolean`, is `readonly`, is the field it records, records two fields, is recorded by a presence field of its own or is renamed or made optional; a field recorded twice | NL2592 | `json_reject_presence_not_boolean`, `json_reject_presence_readonly`, `json_reject_presence_itself`, `json_reject_presence_shared`, `json_reject_presence_of_presence`, `json_reject_presence_recorded`, `json_reject_presence_renamed`, `json_reject_presence_optional`, `reject_json_presence_twice` |
   | `ref` that is not `true` or `false`, or `ref: true` on a class with no field `ref`, whose `ref` is not a `string \| null`, has no initializer, or is renamed or made optional by another option | NL2867 | `json_reject_ref_not_boolean`, `json_reject_ref_no_field`, `json_reject_ref_type`, `json_reject_ref_no_initializer`, `json_reject_ref_optional`, `json_reject_ref_renamed`, `tests/link/json_ref_refused` |
-  | `rest` that is not a string literal, names a field that is not a `Map<string, JsonRaw>`, or names a field another option names | NL2873 | `json_reject_rest_not_literal`, `json_reject_rest_type`, `json_reject_rest_optional` |
+  | `rest` that is not a string literal, names a field that is not a `Map<string, JsonRaw>`, or names a field another option names (`constraints` included) | NL2873 | `json_reject_rest_not_literal`, `json_reject_rest_type`, `json_reject_rest_optional`, `json_reject_constraint_rest` |
 
   A spread in the literal is
   `` `User.json` spreads another value into the typed JSON options: … ``,
   because the options are read from the class's text, where a spread names
-  nothing (NL2711, `reject_json_options_spread`), and a computed key is
+  nothing (NL2711, `reject_json_options_spread`, and in `constraints` `json_reject_constraint_spread` and `json_reject_constraint_keyword_spread`), and a computed key is
   refused by Phase 0 as it is anywhere (NL1041,
   `json_reject_options_computed`), a subclass by `extends`
   (`json_reject_options_subclass`), and a second `static readonly json` is a
@@ -16012,6 +16099,79 @@ export const main = (): i32 => {
   (NL2863): an unwrapped variant is not an object. A class without `rest`
   compiles to the code it did before (`tests/link/json_rest`). Its misuses are
   NL2873, in the table above.
+- **A class decides its own unknown keys.** `unknown: "ignore"` steps over a
+  key the class does not declare, and `unknown: "error"` makes it
+  `JSON_DECODE_UNKNOWN`, whatever the decoder's `ignoreUnknown` says. The
+  option is the class's alone: a nested class without it follows the decoder,
+  and one with it follows its own (`tests/link/json_optional_default`,
+  "ignore: a nested class keeps its own policy"). A class with `rest` keeps
+  every unknown key, so the two together are NL2885, as is any other value.
+- **`constraints` checks a value as it is read.** One map per class names a
+  field's JSON Schema keywords, and decoding checks each straight after the
+  field's value is read:
+
+  ```typescript
+  class Person {
+    static readonly json = {
+      constraints: { age: { minimum: 0, maximum: 150 }, name: { minLength: 1, pattern: "^[a-z]+$" } },
+    };
+    age: i32 = 0;
+    name: string = "";
+  }
+  ```
+
+  The bounds (`minimum`, `maximum`, `exclusiveMinimum`, `exclusiveMaximum`)
+  and `multipleOf` apply to an integer, an `f64` or a `JsonNumber`;
+  `minLength`, `maxLength`, `pattern` and `format` to a string; `enum` and
+  `const` to a string or an integer; `minItems` and `maxItems` to an array,
+  and `uniqueItems` to an array of integers, strings or booleans;
+  `minProperties` and `maxProperties` to a `Map`. A value that fails one is
+  `JSON_DECODE_CONSTRAINT`, with `errorAt` at the value (an array's `[`, a
+  map's `{`) and `d.failedKeyword` set to the keyword's `JSON_KEYWORD_*`
+  constant, `JSON_KEYWORD_MINIMUM` (1) to `JSON_KEYWORD_MAX_PROPERTIES` (16);
+  the first failure wins, as every decode error's does. An integer bound is an
+  `icmp`, and an `i64` or `u64` bound stops at 2^63 - 1. An `f64` bound fails
+  unless the ordered comparison holds (`fcmp ult` for a minimum, `fcmp ugt`
+  for a maximum), so `NaN` fails every bound. A `JsonNumber`'s bounds and
+  `multipleOf` on an `f64` or a `JsonNumber` are decided exactly on the
+  number's text (an integer's is a remainder),
+  and a number too long to decide fails. A length counts code points. A
+  pattern is compiled on each check and matched in time linear in the
+  string; a format is `nish/json-format`'s check. A `null` in a
+  `| null` field is not checked, and encoding checks nothing. Every keyword
+  and value is checked where the class is declared (NL2894 to NL2900, in the
+  table above), and a class without `constraints` compiles to the decoder it
+  did before (`tests/link/json_constraints`, whose `Plain` decoder holds no
+  check). The checks are `nish/json-constraints`'s, which the compiler links
+  only into a program whose classes give `constraints`.
+- **`coerce: true` takes what can be read and defaults the rest.** A class
+  with `static readonly json = { coerce: true }` decodes to an instance on
+  any input that is one JSON value: a field's value of the wrong type is
+  converted where nothing is lost (a numeric string to an integer or an
+  `f64`, a whole-valued number such as `42.0` to an integer that holds it,
+  `"true"`/`"false"` or a `0`/`1` to a `boolean`, a number or `true`/`false`
+  to its text in a `string`) and otherwise takes the field's initializer, as
+  does a missing field and a value that fails a `constraints` keyword; a
+  repeated key keeps its first value and an unknown key is skipped. Each repair is logged on the decoder, always:
+  `d.repairCount`, and per entry `repairAt(i)` (the value's byte offset),
+  `repairCode(i)` (the `JSON_DECODE_*` code strict decoding would give),
+  `repairKeyword(i)` and `repairAction(i)` (`JSON_REPAIR_CONVERTED`,
+  `JSON_REPAIR_DEFAULTED` or `JSON_REPAIR_DROPPED`); `jsonPointerAt` turns an
+  offset into the RFC 6901 pointer of the value there. The log keeps
+  `maxRepairs` entries (16 by default, at most `JSON_REPAIR_LOG_CAP`) and
+  counts the rest. Text that is not one JSON value, such as a body cut
+  short, stops the reading where it breaks and still answers
+  `JSON_DECODE_OK`: the fields not yet read keep their initializers, and
+  `d.stopped` holds the error (`JSON_DECODE_OK` when the whole input was
+  read), with `reason` and `errorAt` as before, so a caller that must refuse
+  a broken body checks `d.stopped`. Every field of a coerce class has a
+  default it can take: a scalar, string or enum field with no initializer,
+  a nested class that cannot be reset in place, or a union other than
+  `T | null` is NL2902; `coerce` that is not `true` or `false`, or given
+  with `unknown`, is NL2901; a decode that mixes coerce and strict classes,
+  and `jsonDecodeUnion` over a coerce class, is NL2903
+  (`tests/link/json_coerce`, `json_reject_coerce_option`,
+  `json_reject_coerce_default`, `json_reject_coerce_mixed`).
 - **A `JsonNumber` is a number's text.** `JsonNumber`, from `nish/json-typed`,
   holds a number as the bytes it was written in, so a field of it decodes and
   encodes any number byte for byte: an integer wider than a `u64`, a fraction
@@ -16244,13 +16404,13 @@ policy](#the-capability-policy); without one, the set is a report.
 
 | Capability | Builtins |
 | --- | --- |
-| `clock` | `Date.now`, `monotonicNanos`, `wallClockNanos`, `statMtimeSync` (`tests/cases/caps_clock`), `statMtimeSyncResult` |
+| `clock` | `Date.now`, `monotonicNanos`, `wallClockNanos`, `statMtimeSync` (`tests/cases/caps_clock`) |
 | `entropy` | `crypto.getRandomValues`, `Math.random` (`caps_entropy`) |
 | `env` | `getenv`, `geteuid` (`caps_env`) |
 | `exit` | `process.exit`, and `exit` from `nish:process` (`caps_exit`) |
 | `ffi` | any call to a `declare function` (`caps_ffi`) |
-| `fs.read` | `readFileSync`, `readBytesSync`, `readdirSync`, `realpathSync`, `readdirSyncResult`, `realpathSyncResult`, `isDirectorySync`, `lstatOwnerModeSync`, `isExecutableSync`, `fileOpen`, `fileReadAt`, `fileSize`, `fileClose` (`caps_fs_read`, `caps_file_read`), `fileOpenResult`, `fileReadAtResult`, `fileSizeResult`, `fileCloseResult`, `lstatOwnerModeSyncResult` |
-| `fs.write` | `writeFileSync`, `appendFileSync`, `mkdirSync` (`caps_fs_write`), `renameSync`, `unlinkSync` (`caps_fs_replace`), `createFileSync`, `mkdirSyncMode` (`caps_fs_mode`), `renameSyncResult`, `unlinkSyncResult`, `mkdirSyncResult`, `mkdirSyncModeResult` |
+| `fs.read` | `readFileSync`, `readBytesSync`, `readdirSync`, `realpathSync`, `isDirectorySync`, `lstatOwnerModeSync`, `isExecutableSync`, `fileOpen`, `fileReadAt`, `fileSize`, `fileClose` (`caps_fs_read`, `caps_file_read`) |
+| `fs.write` | `writeFileSync`, `appendFileSync`, `mkdirSync` (`caps_fs_write`), `renameSync`, `unlinkSync` (`caps_fs_replace`), `createFileSync`, `mkdirSyncMode` (`caps_fs_mode`) |
 | `net` | every `nish:net` export (`caps_net`) |
 | `process.spawn` | `spawnSync`, `spawnSyncTo` (`caps_process_spawn`), `spawnPiped` (`caps_process_spawn_piped`), `spawnPipedWithin` (`caps_process_spawn_piped_within`), `spawn`, `kill`, `waitPid` (`caps_process_wait`), `setNice`, `setIdlePriority`, `setCpuAffinity` (`caps_process_nice`) |
 | `signal` | `signalFd`, `readSignal` (`caps_signal`) |
@@ -17961,7 +18121,7 @@ by the caller.
   [wp10-ci.md](wp10-ci.md#code). A clean compile with no warnings prints
   nothing.
 - **`--emit-ast`** prints the syntax tree of every module after Phase 0 as an
-  indented `<KIND> <start> <end>` tree — the node kinds of `src/nodes.ts` and
+  indented `<KIND> <start> <end>` tree — the node kinds of `src/syntax/nodes.ts` and
   each node's span as byte offsets, identifier and literal text appended — and
   writes no IR (`tests/cases/dump_ast`).
 - **`--emit-checked`** checks the program and prints the side tables the
@@ -18015,7 +18175,7 @@ by the caller.
 
 - **`--emit-ts <dir>` writes the checked program back out as TypeScript**
   that Node runs with its type stripping ([wp33](wp33-round-trip.md) §3),
-  one file per module, and emits no IR (`src/emit-ts.ts`). Each module of the
+  one file per module, and emits no IR (`src/emit-ts/emit-ts.ts`). Each module of the
   root package keeps its path relative to the directory they all share; each
   standard-library module the program reaches is written under `nish/` beside
   them (`std/pair.ts` as `nish/pair.ts`); a dependency package's module is not
@@ -18952,9 +19112,9 @@ contract at the call where the site is the caller's own, as a
 Nish has two dialects. The strict one is this document. The compatibility
 dialect accepts more of TypeScript, feature by feature: it differs from the
 strict dialect in the number a bare `number` is, and in what each feature it
-allows admits. This compiler has built six features, `nullish`,
-`optional-chaining`, `string-switch`, `for-of-string`, `optional-params` and
-`overloads`.
+allows admits. This compiler has built seven features, `nullish`,
+`optional-chaining`, `string-switch`, `for-of-string`, `optional-params`,
+`overloads` and `date`.
 
 - **`--compat` selects the dialect with every feature this compiler has
   built; `--compat=<feature>,...` selects it with only the features named.**
@@ -19002,7 +19162,7 @@ allows admits. This compiler has built six features, `nullish`,
   ```
 
   A strict build carries no `!nish.compat`. `--emit-checked` opens with the
-  same facts on one line, `compat number=f64 features=[nullish,optional-chaining,string-switch,for-of-string,optional-params,overloads]`, and prints no such
+  same facts on one line, `compat number=f64 features=[nullish,optional-chaining,string-switch,for-of-string,optional-params,overloads,date]`, and prints no such
   line for a strict build.
 - **A strict refusal of a construct a feature admits names the feature.** It
   closes with the note ``add `<feature>` to `nish.compat` in package.json to
@@ -19158,6 +19318,30 @@ allows admits. This compiler has built six features, `nullish`,
   `--emit-dts`, NL2802, since the file would spell only the implementation
   (`compat_overloads_emit_header`, `compat_overloads_emit_dts`). A generic function or class keeps the
   strict refusal.
+- **`date` admits a UTC `Date` object**: the global `Date` is
+  `std/date.ts`'s class, one time value in milliseconds since the epoch, as
+  JavaScript's is, read in UTC only (`tests/link/compat_date`; strict, NL2401
+  with the feature's note, `tests/link/compat_date_feature`). `new Date(ms)`
+  holds `ms` clipped as JavaScript clips it (`NaN` past ±8.64e15 ms or when
+  not finite), and `new Date()` is `new Date(Date.now())`, the wall clock.
+  `Date.UTC(year, month, ...)` is the time value of UTC fields, with
+  JavaScript's defaults (`month` 0, `day` 1, the rest 0), its carry of a
+  field out of range into the next, and a year from 0 to 99 read as 1900 to
+  1999.
+  An object answers `getTime`, `valueOf`, `setTime`, `toISOString` and the
+  eight `getUTC*` reads; `toISOString` of an invalid time answers
+  `Invalid Date`, where JavaScript throws `RangeError: Invalid time value`
+  (`compat_date`), so `std/date.ts` keeps no panic site. What JavaScript reads in the local time zone or
+  parses from a string stays NL2401 under the feature: `new Date(y, m, ...)`
+  (`compat_date_new_fields`), `new Date("...")` (`compat_date_new_string`),
+  `Date.parse` (`compat_date_parse`), and every other method
+  (`compat_date_local_time`); so does a property read, write or
+  destructuring (`compat_date_time_value`, `compat_date_time_value_write`,
+  `compat_date_destructure`), and a `Date` is no spread source
+  (`compat_date_spread`), where Node's own copy finds no field. A `Date` is no
+  value `console.log` or a template hole takes (`compat_date_log`,
+  `compat_date_template`), where Node prints an ISO string and a local-time
+  string. A module that declares or imports its own `Date` keeps it.
 - **The dialect only adds.** A strict build of a program the strict dialect
   accepts is unchanged by all of the above, byte for byte; what changed for a
   program it refuses is the refusal's words. A compat build is `--number-mode f64` for every program the
@@ -19357,7 +19541,7 @@ explain-memory: 7 of 9 allocating loops keep what a pass allocates past the pass
 
 ## Forbidden constructs (Phase 0 validator)
 
-`src/validator.ts` walks the whole syntax tree before the checker and rejects
+`src/checker/validator.ts` walks the whole syntax tree before the checker and rejects
 everything below on the first hit, regardless of where it appears (even in
 dead code or nested type arguments). Each row gives the exact message
 fragment `tests/run.js` matches and the case that proves it.
@@ -19524,7 +19708,7 @@ TypeScript reads one; anywhere else a `/` divides.
 
 Everything the validator lets through but the checker cannot compile. The
 messages are exact for the cases cited; other entries quote the checker
-(`src/checker.ts` and the modules beside it) and `src/types.ts`.
+(`src/checker/checker.ts` and the modules beside it) and `src/checker/types.ts`.
 
 - **top-level statement other than
   function/class/interface/const/type/enum/import, outside an entry without
@@ -19573,10 +19757,12 @@ messages are exact for the cases cited; other entries quote the checker
 - **an arrow inside another arrow that reads the function's locals**:
   `` The arrow reads `k` from outside the arrow it is written in: ... ``
   (`reject_fnarg_capture_nested`)
-- **an arrow that captures, anywhere but as a function argument**:
-  `` this arrow captures `k`: a function reference names a top-level function and carries no environment ``
-  (`reject_arrow_as_value`, `reject_fnref_capture`); one that captures nothing
-  is a [function reference](#function-references)
+- **an arrow that captures, at module level, in a generic function or as an
+  `async` arrow**, anywhere but as a function argument:
+  `` this arrow captures `k`: only an arrow written in the body of a function that is not generic and not a method of a generic class carries what it captures; ... ``
+  (`reject_fnref_capture`); in any other function's body it is a
+  [closure](#closures), and one that captures nothing is a
+  [function reference](#function-references)
 - **a function type written inline on a parameter of a method, a constructor
   or a function type**:
   `` `f` cannot have a function type here: ... `` (`reject_fnarg_method`,
@@ -19587,10 +19773,10 @@ messages are exact for the cases cited; other entries quote the checker
 - **a function reference to a function it cannot hold, or used other than
   called, compared, stored or passed**: NL2725, NL2726, NL2727, NL2728,
   NL2729, NL2730, NL2732, NL2733, NL2734, NL2735, NL2736, NL2737, NL2739,
-  NL2758, NL2759, NL2760, NL2761 and NL2762 (`reject_fnref_generic`, `_async`, `_ffi`,
+  NL2758, NL2760, NL2761 and NL2762 (`reject_fnref_generic`, `_async`, `_ffi`,
   `_rest`, `_zero_fill`, `_host`, `_host_field`, `_no_strict`, `_escape_join`,
   `_escape_join_transitive`, `_print`, `_json`, `_map_key`, `_nullable_call`,
-  `_arg_effect`, `_arg_field`, `_arg_element_nullable`, `_result`, `_result_generic`, `reject_fnarg_alias`,
+  `_arg_element_nullable`, `_result`, `_result_generic`, `reject_fnarg_alias`,
   `reject_fnarg_ref_assigned_later`, `reject_mutex_guard_helper_*`; [Function references](#function-references))
 - **a function argument that is not a function's name, an arrow or a local
   holding a reference, or does not match**:

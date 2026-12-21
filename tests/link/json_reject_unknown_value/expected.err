@@ -1,0 +1,1 @@
+main.ts:6:37: error: `Doc.json`'s `unknown` is not `"ignore"` or `"error"`

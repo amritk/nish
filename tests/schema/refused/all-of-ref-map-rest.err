@@ -1,0 +1,1 @@
+schema: refused/all-of-ref-map-rest.json: #/$defs/C/additionalProperties: an `additionalProperties` schema in a merged class: a class with a map of the rest has no typed-JSON form

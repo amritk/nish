@@ -1,0 +1,5 @@
+count 1 doubled 2 kept [3,5,7,9,11,13]
+count 2 doubled 4 kept [5,7,9,11,13]
+count 4 doubled 8 kept [9,11,13]
+count 7 doubled 14 kept []
+doubled ran 4 kept ran 4 version 3

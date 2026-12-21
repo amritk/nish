@@ -1441,8 +1441,6 @@ int32_t nish_uring_probe(void);
 int32_t nish_uring_premake(int32_t n, int32_t slots, int32_t *fds);
 int32_t nish_uring_pooled(void);
 int32_t nish_uring_reserve(struct nish_uring_set *s, int32_t conns);
-void *nish_huge_alloc(size_t n, size_t size, size_t *map, int now);
-void nish_huge_free(void *p, size_t map);
 int32_t nish_uring_open(struct nish_uring_set **out, int32_t listener, const struct nish_uring_opts *opts);
 int32_t nish_uring_fd(const struct nish_uring_set *s);
 int32_t nish_uring_add_listener(struct nish_uring_set *s, int32_t fd);
@@ -1457,6 +1455,7 @@ int32_t nish_uring_send(struct nish_uring_set *s, int32_t ring, int32_t slot, co
 int32_t nish_uring_close(struct nish_uring_set *s, int32_t ring, int32_t slot);
 int32_t nish_uring_shutdown(struct nish_uring_set *s, int32_t ring, int32_t slot, int32_t how);
 int64_t nish_uring_queued(const struct nish_uring_set *s, int32_t ring, int32_t slot);
+uint8_t *nish_uring_users(const struct nish_uring_set *s, int32_t ring, int32_t *stride);
 int32_t nish_uring_full(const struct nish_uring_set *s);
 int32_t nish_uring_hold(struct nish_uring_set *s, int32_t ring, int32_t slot, int32_t on);
 void nish_uring_destroy(struct nish_uring_set *s);
@@ -1528,19 +1527,31 @@ struct nr_vent {
    What it has received and not yet read is `rbuf` from `roff` to `rlen`,
    or, only while that is empty, its chain of views from `vhead` to `vtail`
    (indices into the set's `views`, plus 1; 0 for none) holding `vbytes`.
-   The view fields sit in the record's padding, so a slot costs no more. */
+   The view fields sit in the record's padding, so a slot costs no more.
+   It lives in the user area of its ring slot's record (`nish_uring_users`),
+   NR_REC_BYTES apart, after the ring layer's NR_REC_HEAD bytes of the
+   slot's own entry. The fields a request reads and writes every time, all
+   but `rbuf` and the ready-list entry `v`, come first, so they share the
+   record's first 64-byte line with that entry (WP63 §5.9). */
 struct nr_conn {
-  struct nr_vent v;
   uint32_t gen;
   uint8_t open, lingering, hup, wblocked, rheld, wshut;
   uint16_t vhead;
   int32_t hup_res, werr;
   uint32_t vbytes;
-  uint8_t *rbuf;
   uint32_t rlen, roff, rcap;
   uint16_t vtail;
+  uint8_t *rbuf;
+  struct nr_vent v;
 };
 _Static_assert(sizeof(void *) != 8 || sizeof(struct nr_conn) == 88, "the view fields fit nr_conn's padding");
+/* runtime-uring.c's record: UR_REC_BYTES, its `struct ur_slot` head of 24
+   bytes, and a user area of NISH_URING_USER_BYTES. nr_dispatch checks the
+   stride the ring answers against NR_REC_BYTES. */
+#define NR_REC_BYTES 128
+#define NR_REC_HEAD 24
+_Static_assert(sizeof(struct nr_conn) <= NR_REC_BYTES - NR_REC_HEAD, "a connection fits its ring slot's user area");
+_Static_assert(NR_REC_HEAD + offsetof(struct nr_conn, rbuf) <= 64, "a connection's per-request scalars share the record's first line with the slot's entry");
 
 /* A view: received bytes a read copies from the ring's buffer itself, which
    `nish_uring_keep` holds out of the ring until the read has taken them all
@@ -1569,8 +1580,7 @@ struct nr_set {
   uint32_t smask, gmask; /* 2^S - 1 and G - 1 */
   int32_t accept_once; /* an accept that found memory short, answered by the next tcpAccept */
   int32_t extra[NR_SPREAD - 1], nextra; /* the listeners past the first the set accepts from (flag 32), closed with it */
-  struct nr_conn *conns[NR_RINGS];
-  size_t conns_map[NR_RINGS]; /* each table's `nish_huge_alloc` length */
+  uint8_t *conns[NR_RINGS]; /* each ring's slot 0 user area (nr_at), set at its first event */
   uint32_t *fifo; /* accepted (ring << 20 | slot), not yet taken */
   uint32_t fhead, flen, fcap;
   uint32_t *pend; /* wblocked or lingering slots, checked after each pump */
@@ -1584,6 +1594,11 @@ struct nr_set {
   uint16_t vfree;        /* the first free view, plus 1 */
   uint32_t nviews;       /* views in use */
 };
+
+/* Slot `sl`'s connection in ring `ri`, whose records the set has (conns). */
+static inline struct nr_conn *nr_at(const struct nr_set *S, uint32_t ri, uint32_t sl) {
+  return (struct nr_conn *)(void *)(S->conns[ri] + (size_t)sl * NR_REC_BYTES);
+}
 
 /* Receive queues of NR_RECV_FIRST bytes a set keeps for reuse. Nearly every
    request is one receive into a fresh queue that its read drains and frees,
@@ -1768,7 +1783,9 @@ static void nr_append(struct nr_vent *v) {
   v->listed = 1;
 }
 
-static struct nr_conn *nr_conn_of(struct nr_vent *v) { return (struct nr_conn *)(void *)v; }
+static struct nr_conn *nr_conn_of(struct nr_vent *v) {
+  return (struct nr_conn *)(void *)((char *)v - offsetof(struct nr_conn, v));
+}
 static struct nr_set *nr_set_of(struct nr_vent *v) {
   return (struct nr_set *)(void *)((char *)v - offsetof(struct nr_set, v));
 }
@@ -1835,7 +1852,7 @@ static struct nr_conn *nr_decode(int32_t h, struct nr_set **set, int32_t *ring, 
   if (S->dead || !S->conns[ri]) return NULL;
   uint32_t sl = field & S->smask, gm = field >> S->sbits;
   if (sl >= (uint32_t)S->slots) return NULL;
-  struct nr_conn *c = &S->conns[ri][sl];
+  struct nr_conn *c = nr_at(S, ri, sl);
   if (!c->open || c->lingering || (c->gen & S->gmask) != gm) return NULL;
   *set = S;
   *ring = (int32_t)ri;
@@ -1844,7 +1861,7 @@ static struct nr_conn *nr_decode(int32_t h, struct nr_set **set, int32_t *ring, 
 }
 
 static int32_t nr_encode(const struct nr_set *S, int32_t si, uint32_t ring, uint32_t slot) {
-  const struct nr_conn *c = &S->conns[ring][slot];
+  const struct nr_conn *c = nr_at(S, ring, slot);
   uint32_t field = slot | (c->gen & S->gmask) << S->sbits;
   return (int32_t)((uint32_t)NR_BASE + ((uint32_t)si << NR_SET_BITS) + (ring << S->rbits) + field);
 }
@@ -1852,7 +1869,7 @@ static int32_t nr_encode(const struct nr_set *S, int32_t si, uint32_t ring, uint
 /* Ends a slot for good: the set closes it and the slot goes back to the
    accepting job. 1 when done, 0 when the set had no room and it is retried. */
 static int nr_finish(struct nr_set *S, uint32_t ring, uint32_t slot) {
-  struct nr_conn *c = &S->conns[ring][slot];
+  struct nr_conn *c = nr_at(S, ring, slot);
   if (nish_uring_close(S->u, (int32_t)ring, (int32_t)slot) == -11) return 0;
   c->open = 0;
   c->lingering = 0;
@@ -1874,15 +1891,19 @@ static void nr_dispatch(struct nr_set *S, const struct nish_uring_event *e) {
   }
   if (e->ring < 0 || e->ring >= NR_RINGS || e->slot < 0 || e->slot >= S->slots) return;
   if (!S->conns[e->ring]) {
-    S->conns[e->ring] = nish_huge_alloc((size_t)S->slots, sizeof(struct nr_conn), &S->conns_map[e->ring], 0);
-    /* With no table to record it in, an accepted slot is closed at once
-       rather than left open in the ring for good. */
-    if (!S->conns[e->ring]) {
+    /* The ring's records hold its connections. A ring whose records are not
+       laid out as nr_at reads them (no ring, or another stride) records
+       nothing, and an accepted slot is closed at once rather than left open
+       in the ring for good. */
+    int32_t stride = 0;
+    uint8_t *users = nish_uring_users(S->u, e->ring, &stride);
+    if (!users || stride != NR_REC_BYTES) {
       if (e->kind == 1) (void)nish_uring_close(S->u, e->ring, e->slot);
       return;
     }
+    S->conns[e->ring] = users;
   }
-  struct nr_conn *c = &S->conns[e->ring][e->slot];
+  struct nr_conn *c = nr_at(S, (uint32_t)e->ring, (uint32_t)e->slot);
   if (e->kind == 1) {
     /* nr_close freed the queue of a slot reused here (NURING-38). */
     uint32_t gen = c->gen;
@@ -1965,6 +1986,20 @@ static void nr_dispatch(struct nr_set *S, const struct nish_uring_event *e) {
   else nr_touch(&c->v);
 }
 
+/* How many events ahead of the one being dispatched nr_pump asks the cache
+   for that one's connection. */
+#define NR_AHEAD 8
+
+/* Asks the cache for both lines of the slot record `e` names: the slot's
+   entry and the connection's scalars in the first, `rbuf` and the ready-list
+   entry in the second. nr_dispatch checks the event itself. */
+static void nr_prefetch(const struct nr_set *S, const struct nish_uring_event *e) {
+  if (e->ring < 0 || e->ring >= NR_RINGS || e->slot < 0 || e->slot >= S->slots || !S->conns[e->ring]) return;
+  const char *c = (const char *)nr_at(S, (uint32_t)e->ring, (uint32_t)e->slot);
+  __builtin_prefetch(c, 1);
+  __builtin_prefetch(c + sizeof(struct nr_conn) - 1, 1);
+}
+
 /* Takes every event the set holds, and hands the set what it has queued.
    Then the slots waiting on their send areas: a write-blocked one whose area
    has room is ready again, and a lingering close whose bytes are gone ends. */
@@ -1973,7 +2008,15 @@ static void nr_pump(struct nr_set *S) {
   for (int round = 0; round < 64; round++) {
     int n = nish_uring_poll(S->u, ev, NR_EVENTS);
     if (n <= 0) break;
-    for (int i = 0; i < n; i++) nr_dispatch(S, &ev[i]);
+    /* Each event's connection is one record among the set's thousands, read
+       at random, so at 100,000 connections nr_dispatch stalls on it: asked
+       for NR_AHEAD events early, it arrives while the ones between are
+       handled (runtime-uring.c's ur_reap does the same for its slots). */
+    for (int i = 0; i < n && i < NR_AHEAD; i++) nr_prefetch(S, &ev[i]);
+    for (int i = 0; i < n; i++) {
+      if (i + NR_AHEAD < n) nr_prefetch(S, &ev[i + NR_AHEAD]);
+      nr_dispatch(S, &ev[i]);
+    }
     /* No break on a short pass: the pass that answers 0 is the one whose
        catch-up gives back what the last lent. Left lent, they are work
        `nish_uring_sleep_ms` answers 0 for, so a batch window's ring wait
@@ -1984,7 +2027,7 @@ static void nr_pump(struct nr_set *S) {
   uint32_t keep = 0;
   for (uint32_t i = 0; i < S->npend; i++) {
     uint32_t x = S->pend[i], ring = x >> 20, slot = x & (NR_BASE - 1);
-    struct nr_conn *c = &S->conns[ring][slot];
+    struct nr_conn *c = nr_at(S, (uint32_t)ring, (uint32_t)slot);
     int64_t q = nish_uring_queued(S->u, (int32_t)ring, (int32_t)slot);
     if (!c->open) continue;
     if (c->lingering) {
@@ -2071,32 +2114,13 @@ static struct nr_set *nr_listener(int32_t fd) {
 
 /* `netSetOption(fd, NET_RING_RESERVE, conns)` on a ring listener: the set's
    rings for `conns` connections made now, with their memory touched
-   (nish_uring_reserve), and each ring's connection table beside them, which
-   nr_dispatch otherwise allocates at the ring's first accept. The table is
-   written a byte a page, through a volatile pointer so the stores are not
-   dropped as stores of zeroes the table already holds: a calloc'd table is
-   fresh zero pages that would fault in at first use (one of 2 MiB or more,
-   nish_huge_alloc's own mapping, comes committed already). Answers 0, or
-   nish_uring_reserve's errno, or -12 for a table that could not be had;
-   what was made by then stays with the set. */
+   (nish_uring_reserve), each slot's record among it, which holds the slot's
+   connection (nr_conn), so no table is left to fault in at first use.
+   Answers 0 or nish_uring_reserve's errno; what was made by then stays with
+   the set. */
 static int32_t nr_reserve(struct nr_set *S, int32_t conns) {
   int32_t made = nish_uring_reserve(S->u, conns);
-  if (made < 0) return made;
-  int32_t want = conns == 0 ? 0 : (int32_t)(((int64_t)conns + S->slots - 1) / S->slots);
-  long pg = sysconf(_SC_PAGESIZE);
-  size_t step = pg > 0 ? (size_t)pg : 4096;
-  for (int32_t ri = 0; ri < want && ri < NR_RINGS; ri++) {
-    if (S->conns[ri]) continue;
-    size_t len = (size_t)S->slots * sizeof(struct nr_conn);
-    S->conns[ri] = nish_huge_alloc((size_t)S->slots, sizeof(struct nr_conn), &S->conns_map[ri], 1);
-    if (!S->conns[ri]) return -12;
-    volatile uint8_t *b = (volatile uint8_t *)(void *)S->conns[ri];
-    /* A calloc'd table is not page-aligned, so the last byte's page is one
-       the stride can step past. */
-    for (size_t i = 0; i < len; i += step) b[i] = 0;
-    b[len - 1] = 0;
-  }
-  return 0;
+  return made < 0 ? made : 0;
 }
 
 /* Whether `r`, from the probe or the first set's open, refuses io_uring for
@@ -2179,11 +2203,12 @@ static int32_t nr_close_listener(struct nr_set *S) {
   for (int ri = 0; ri < NR_RINGS; ri++) {
     if (!S->conns[ri]) continue;
     for (int32_t sl = 0; sl < S->slots; sl++) {
-      nr_unregister(&S->conns[ri][sl].v);
-      if (S->nviews) nr_views_drop(S, &S->conns[ri][sl]);
-      free(S->conns[ri][sl].rbuf);
+      struct nr_conn *c = nr_at(S, (uint32_t)ri, (uint32_t)sl);
+      nr_unregister(&c->v);
+      if (S->nviews) nr_views_drop(S, c);
+      free(c->rbuf);
     }
-    nish_huge_free(S->conns[ri], S->conns_map[ri]);
+    /* The records go with the ring, in nish_uring_destroy below. */
     S->conns[ri] = NULL;
   }
   nish_uring_destroy(S->u);
@@ -2216,7 +2241,7 @@ static int32_t nr_accept(struct nr_set *S, nish_array *peer) {
     S->fhead = (S->fhead + 1) % S->fcap;
     S->flen--;
     uint32_t ring = x >> 20, slot = x & (NR_BASE - 1);
-    if (!S->conns[ring][slot].open) continue;
+    if (!nr_at(S, ring, slot)->open) continue;
     /* A slot has no descriptor to ask its peer of, so the address is the
        18 zeros `recvmsg` gives for one it does not know. */
     memset(peer->data, 0, NISH_ADDR_BYTES);
@@ -2265,6 +2290,9 @@ static int32_t nr_read(struct nr_set *S, struct nr_conn *c, int32_t ring, int32_
     /* A drained queue is freed and emptied, so an idle slot holds none
        (NURING-38) and a receive never finds roff at rlen past 0. */
     if (c->roff == c->rlen) {
+      /* The request is read whole. Its answer's send reads the slot's ring
+         entry, which shares this record's first line with c's scalars just
+         read, so it needs no prefetch of its own (§5.9). */
       nr_rbuf_give(S, c);
       c->rcap = c->roff = c->rlen = 0;
       /* Drained, the slot is not ready, so it leaves the ready list now,
@@ -2377,8 +2405,10 @@ static void nr_forget_loop(int32_t fd) {
     if (S->v.loop == fd) nr_unregister(&S->v);
     for (int32_t ring = 0; ring < NR_RINGS; ring++) {
       if (!S->conns[ring]) continue;
-      for (int32_t slot = 0; slot < S->slots; slot++)
-        if (S->conns[ring][slot].v.loop == fd) nr_unregister(&S->conns[ring][slot].v);
+      for (int32_t slot = 0; slot < S->slots; slot++) {
+        struct nr_conn *c = nr_at(S, (uint32_t)ring, (uint32_t)slot);
+        if (c->v.loop == fd) nr_unregister(&c->v);
+      }
     }
   }
 }

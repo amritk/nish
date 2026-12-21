@@ -2,8 +2,8 @@
   "$schema": "https://unpkg.com/knip@6/schema.json",
   "entry": [
     "src/compile.ts",
-    "src/dump-*.ts",
-    "src/break-*.ts",
+    "src/dump/*.ts",
+    "src/break/*.ts",
     "std/*.ts",
     "tests/nish/*.ts",
     "tests/gfx/*.ts",
@@ -16,6 +16,10 @@
     "scripts/**/*.{js,mjs}",
     "bin/*.js",
     "web/*.mjs",
+    "playground/*.mjs",
+    "playground/page/*.mjs",
+    "playground/worker/*.mjs",
+    "playground/examples/*.ts",
     "examples/**/*.{ts,mjs}",
     "examples/gfx/demos/web/coi-sw.js",
     "docs/*.mjs",
@@ -45,7 +49,20 @@
     "docs/site/break/**",
     "demos/**"
   ],
-  "ignoreDependencies": ["cookbook-pkg", "elysia", "hono", "playwright"],
-  "ignoreBinaries": ["clang", "ld.lld", "llc", "llvm-as", "llvm-dwarfdump", "llvm-link", "llvm-nm", "openssl", "opt", "size", "nish", "unshare", "wrk", "taskset", "strace", "h2load", "script", "gdb", "lldb", "fish", "ffmpeg", "prlimit"],
+  "ignoreDependencies": [
+    "cookbook-pkg",
+    "elysia",
+    "hono",
+    "playwright",
+    "@codemirror/lang-javascript",
+    "@codemirror/lint",
+    "@codemirror/state",
+    "@codemirror/theme-one-dark",
+    "@codemirror/view",
+    "@xterm/addon-fit",
+    "@xterm/xterm",
+    "codemirror"
+  ],
+  "ignoreBinaries": ["clang", "ld.lld", "llc", "llvm-as", "llvm-dwarfdump", "llvm-link", "llvm-nm", "llvm-size", "openssl", "opt", "size", "nish", "unshare", "wrk", "taskset", "strace", "h2load", "script", "gdb", "lldb", "fish", "ffmpeg", "prlimit"],
   "ignoreExportsUsedInFile": false
 }

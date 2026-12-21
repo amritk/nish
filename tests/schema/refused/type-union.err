@@ -1,0 +1,1 @@
+schema: refused/type-union.json: #/properties/a/type: two types are an untagged union, which has no typed-JSON form

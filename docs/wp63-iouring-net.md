@@ -592,7 +592,7 @@ at the narrow width.
 
 ### 5.7 The per-completion and send paths (#3189)
 
-*Measured on 2026-12-15, nothing kept.* Five changes to the ring layer's
+*Measured on 2026-12-15, nothing kept then; H kept on 2026-12-18.* Five changes to the ring layer's
 hot loop were tried, each alone, against the 10,000-connection baseline of
 #3189 ([`docs/BENCHMARKS.md`](BENCHMARKS.md#the-per-cqe-and-send-path-candidates-3189)
 has every figure). Two more, G and H, were measured later at 100,000 and
@@ -607,8 +607,8 @@ cycles
 | C | `nr_send` finds the slot once (queued bytes and send in one call); `nish_net_write2` likewise | rejected | +12.5 instructions a request in the send path (201.5 against 189.0, the same in both base runs); its timed run (+12.4%) is not attributed to it, as `ref` moved in that run (1.93 µs against 2.47 and 2.45) |
 | E | `nr_pump` drops its trailing pass that answers 0 | rejected unbuilt | that pass's catch-up gives the lent buffers back; without it `nish_uring_sleep_ms` answers 0 and a batch window sleeps a poll slice |
 | F | `nr_pump` reads events without the `NR_EVENTS` array | rejected unbuilt | about 50 instructions a request on a generous estimate (the event's 11.0 of stores and 39.0 on the lines of `nr_dispatch` that read it, compares included), under the base's own bands of 71.0 (ring runtime) and 163.8 (process); the alternative is a callback into `nr_*` state from inside a reap |
-| G | `ur_reap`, `nr_pump` and `ur_send_marked` prefetch each completion's slot entry or send record, each event's connection record and each marked slot's head record, 8 ahead (`prefetch-reap`) | rejected | at 100,000 and 250,000 connections the ring layer's cycles a request are 2.7% and 2.6% under the base's, against bands of 0.9% and 14.7%, with the per-round ranges overlapping; about 100 more instructions a request ([`docs/BENCHMARKS.md`](BENCHMARKS.md#the-per-completion-prefetch-candidates-at-100000-and-250000-connections)) |
-| H | G, and the send pool's next head and a drained read's slot entry prefetched too (`prefetch-all`) | rejected | 2.5% under at 100,000; 8.3% and 10.6% under at 250,000, past bands of 3.0% and 3.8% at the medians, but every run's per-round ranges overlap the base's, and it costs 3.7 to 12.2% more ring instructions; its patch stays for a machine with less cache per connection |
+| G | `ur_reap`, `nr_pump` and `ur_send_marked` prefetch each completion's slot entry or send record, each event's connection record and each marked slot's head record, 8 ahead (`prefetch-reap`) | rejected | at 100,000 and 250,000 connections the ring layer's cycles a request are 2.7% and 2.6% under the base's, against bands of 0.9% and 14.7%, with the per-round ranges overlapping; about 100 more instructions a request. On the Xeon run in H's row, its p95 and p99 were higher than the base's in every round; H includes all of it ([`docs/BENCHMARKS.md`](BENCHMARKS.md#the-per-completion-prefetch-candidates-at-100000-and-250000-connections)) |
+| H | G, and the send pool's next head and a drained read's slot entry prefetched too (`prefetch-all`) | kept (2026-12-18) | on the bench, 2.5% under at 100,000; 8.3% and 10.6% under at 250,000, past bands of 3.0% and 3.8% at the medians, but every run's per-round ranges overlap the base's, and it costs 3.7 to 12.2% more ring instructions. Kept after a run on a 1-vCPU Xeon Platinum 8260 at 300,000 virtual users, three rounds: p95 and p99 lower than the base's and its twin's in every round (p99 median 350 ms against 685 and 610), user samples 2.8% under the base's at the mean, CPU inside the noise ([`docs/BENCHMARKS.md`](BENCHMARKS.md#prefetch-all-on-a-1-vcpu-xeon-platinum-8260-at-300000-virtual-users)) |
 
 No candidate changes the number of `io_uring_enter` calls a request (every
 system call in a window is one, counted by the runtime's counter and by
@@ -646,17 +646,18 @@ enter still names its ring by descriptor.
 
 ### 5.9 Huge pages for the per-connection tables
 
-*Landed on 2026-12-16.* A wide ring's tables are each 2 MiB or more: its
+*Landed on 2026-12-16.* A wide ring's tables were each 2 MiB or more: its
 receive buffers (1,024 of 2,048 bytes), its per-slot block (its `ur_slot`
-records, `parked` and `mlist`, 32 bytes a slot, one allocation since this
-change) and `runtime-net.c`'s connection table (88 bytes a slot, 5.5 MiB).
+records, `parked` and `mlist`, 32 bytes a slot, one allocation from this
+change until the slot records below) and `runtime-net.c`'s connection table
+(88 bytes a slot, 5.5 MiB).
 At 250,000 connections a completion reads one slot's entries out of some
 40 MiB of them, about 10,000 pages of 4 KiB, more than the data TLB holds. `nish_huge_alloc` maps a table
 of 2 MiB or more at a 2 MiB-aligned address, rounded up to whole 2 MiB pages,
 and advises it `MADV_HUGEPAGE`; a smaller table is `calloc`'s, as before, so
 a narrow ring's per-slot block and connection table (16,384 slots: 512 KiB
-and 1.4 MiB) are unchanged and only its 2 MiB of receive buffers is a huge
-page. Nothing is tuned: no sysctl, no hugetlbfs, no `MADV_COLLAPSE`. Where
+and 1.4 MiB) were unchanged and only its 2 MiB of receive buffers was a huge
+page, until the slot records below made its records 2 MiB too. Nothing is tuned: no sysctl, no hugetlbfs, no `MADV_COLLAPSE`. Where
 THP is `always` or `madvise` a table's first written byte faults in its whole
 2 MiB page; where it is `never`, or the advice fails, the mapping is the
 same on 4 KiB pages, committed as written. The memory this commits is
@@ -740,6 +741,34 @@ yet resident at once; `ring` and `ring-off` left none advised and not
 resident at any sample. `ring-eager` left none either, but its tables made
 during the ramp were faulted in inside the call that made them, which
 100 ms samples cannot see: that is the compaction `eager` accepts.
+
+**One record a slot** (*2026-12-21*, #3411). A ring slot's state and its
+connection's state were two tables: `runtime-uring.c`'s 24-byte `ur_slot`
+in the per-slot block, and `runtime-net.c`'s 88-byte `nr_conn` in the
+connection table above. Now each slot is one 128-byte record, 128-aligned:
+the `ur_slot` first, then a 104-byte user area that holds the `nr_conn`,
+with every field the completion and read paths test in the record's first
+64-byte line, and the receive queue and ready-list entry in its second. The
+net layer finds a ring's records through `nish_uring_users` (slot 0's user
+area and the stride), and the connection table, its allocation at a ring's
+first accept and `nish_uring_prefetch` are gone (NURING-71 in
+[security/net-uring.md](security/net-uring.md)). A wide ring's records are
+8 MiB, four huge pages, with 512 KiB of `parked` and `mlist` on `calloc`:
+8.5 MiB, where its per-slot block and connection table were 7.5 MiB. A
+narrow ring's are 2 MiB, one huge page committed when the ring is made,
+where its tables were `calloc`'s and faulted in as slots filled.
+
+Under callgrind's simulated 1 MiB LL, which models no prefetcher, the
+runtime's LL misses a request at 10,000 and 18,000 connections rose 9% in
+`callgrind.sh`'s default slot order and fell 22% and 27% with `--shuffle`,
+each past its A-vs-A band, and the runtime's instructions fell 2 to 5%
+([BENCHMARKS.md](BENCHMARKS.md#one-record-a-ring-slot)). In slot order the
+dense tables' neighbours share lines, where a 128-byte record shares none;
+in a random order they share nothing either, and two tables cost more lines
+than one record. Neither run models the adjacent-line prefetcher that
+brings a record's second line with its first on a CPU, and 50,000
+connections could not run in the container (a descriptor limit of 20,000):
+the hardware rows are the owner's to run.
 
 ### 5.10 Send records in per-ring arena pages
 
@@ -956,7 +985,7 @@ section prints its skip line, and the runner's skip count is read as for
 - The c-symbols section (`node tests/run.js c-symbols`) fails on any new
   undefined libc symbol in the runtime. Rings are driven by raw `syscall`
   with no liburing, and `syscall` is already reserved
-  (`src/c-symbols.ts:772`). `eventfd` and `mmap`/`munmap` need entries in
+  (`src/capabilities/c-symbols.ts:772`). `eventfd` and `mmap`/`munmap` need entries in
   `isCLibrarySymbol` if they are not reserved already, in the same PR.
 - The runtime budgets (`tests/runtime-budgets.js`): the ring path's object
   size, with the reason beside its ceiling.

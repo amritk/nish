@@ -38,12 +38,8 @@ and `io_nish_import_global` and comparing the two bodies.
 `readBytesSync`, `writeFileSync`, `appendFileSync`, `renameSync`,
 `unlinkSync`, `createFileSync`, `mkdirSync`,
 `mkdirSyncMode`, `isDirectorySync`, `readdirSync`, `realpathSync`,
-`statMtimeSync`, `fileOpen`, `fileReadAt`, `fileSize`, `fileClose`, the path
-bridges `renameSyncResult`, `unlinkSyncResult`, `mkdirSyncResult`,
-`mkdirSyncModeResult`, `readdirSyncResult` and `realpathSyncResult`, and the
-descriptor and stat bridges `fileOpenResult`, `fileReadAtResult`,
-`fileSizeResult`, `fileCloseResult`, `lstatOwnerModeSyncResult` and
-`statMtimeSyncResult`.
+`statMtimeSync`, `fileOpen`, `fileReadAt`, `fileSize` and `fileClose`. An
+import of a [removed `…Result` name](#the-removed-result-names) is refused.
 
 **[`nish:process`](../nish-process.md)** exports `exit` (the global
 `process.exit`), `getenv`, `spawnSync`, `spawnSyncTo`, `spawnPiped`,
@@ -815,7 +811,7 @@ check for the whole vector, `i < len` and `i + N <= len`.
   the element's address bitcast to `<N x T>*` and one `load` aligned to the
   lane, with the `!alias.scope`, `!noalias` and `!tbaa` of a scalar element
   access of the lane type. The check is left out where the bounds proof
-  (`src/bounds.ts`, `judgeVectorAccess`) already knows every lane is in range:
+  (`src/analysis/bounds.ts`, `judgeVectorAccess`) already knows every lane is in range:
   `i` non-negative under a guard such as `i <= n - N` or `i + N - 1 < n` on the
   array's length, or a literal index into an array of known length. A guard one
   lane short proves nothing, and the access keeps its check.
@@ -1748,7 +1744,7 @@ Reference: [`nish:region`](../nish-region.md).
 
 `f` is an arrow or a named function, and an arrow captures nothing (NL2335),
 so the ways into a region are its root, `arg` and module state. The checker
-follows each (`src/region-rules.ts`), with two kinds of value: *region memory*
+follows each (`src/features/region/rules.ts`), with two kinds of value: *region memory*
 (the root, and whatever `f` allocates) and *outer memory* (`arg`, module state,
 what a callee answers from outside). A number, a `boolean`, an `enum` and a
 `Region` are copied, never pointed at, so they cross freely
@@ -2096,33 +2092,23 @@ dropped result is refused.
   `reject_mkdir_mode_arity`, `reject_mkdir_mode_type`,
   `reject_mkdir_mode_mode_type`, `reject_mkdir_mode_wasm`.
 
-### The path bridges
+### The removed `…Result` names
 
 `renameSyncResult`, `unlinkSyncResult`, `mkdirSyncResult`,
-`mkdirSyncModeResult`, `readdirSyncResult` and `realpathSyncResult` are
-`renameSync`, `unlinkSync`, `mkdirSync`, `mkdirSyncMode`, `readdirSync` and
-`realpathSync` under a second name. They came first (#2888), so code could
-take the `Result` shape while the real names still answered the old way.
-Since #2981 the real names answer the same `Result`, and each bridge is a
-**deprecated** alias, kept only while the compiler's seed is a release that
-predates the change (the rolling freeze); it goes once the seed has it. Call
-the real name. A bridge takes its real name's arguments, gives its answer,
-needs its capability and is refused where it is, a dropped result included
-(`` `Result<void, i32>` must be handled, not discarded ``). They are exported
-by `nish:fs` and global.
+`mkdirSyncModeResult`, `readdirSyncResult`, `realpathSyncResult`,
+`fileOpenResult`, `fileReadAtResult`, `fileSizeResult`, `fileCloseResult`,
+`lstatOwnerModeSyncResult` and `statMtimeSyncResult` were the twelve calls of
+this section under a second name (#2888, #2889), so code could take the
+`Result` shape before the real names answered it (#2981). They are **gone**
+(#2890). A call to one is refused, naming the call that replaced it and its
+answer: `` Unknown function `renameSyncResult`: it was removed; use
+`renameSync(from, to)`, which answers `Result<void, i32>` ``. An import of one
+from `nish:fs` is refused the same way: `` Module `nish:fs` has no export
+`fileOpenResult`: it was removed; use `fileOpen(path)`, which answers
+`Result<i32, i32>` ``.
 
-| Function | Takes | Gives | Effect |
-| --- | --- | --- | --- |
-| `renameSyncResult` | `string, string` | `Result<void, i32>` | write |
-| `unlinkSyncResult` | `string` | `Result<void, i32>` | write |
-| `mkdirSyncResult` | `string` | `Result<void, i32>` | write |
-| `mkdirSyncModeResult` | `string, i32` | `Result<void, i32>` | write |
-| `readdirSyncResult` | `string` | `Result<string[], i32>` | write |
-| `realpathSyncResult` | `string` | `Result<string, i32>` | write |
-
-Under `--emit-ts` the Node host answers the same numbers for both names.
-
-- *Tests:* `io_path_bridges`; `reject_path_bridge_result_discarded`.
+- *Tests:* `tests/link/fs_result_bridges_gone`,
+  `tests/link/fs_result_bridges_gone_import`.
 
 ### A file a window at a time
 
@@ -2211,37 +2197,15 @@ system to read (build with `--profile wasi`) `` (NL2718;
 functions behind the four, answering ENOSYS (38), so a link that names them
 never fails.
 
-### The descriptor and stat bridges
-
-`fileOpenResult`, `fileReadAtResult`, `fileSizeResult`, `fileCloseResult`,
-`lstatOwnerModeSyncResult` and `statMtimeSyncResult` are `fileOpen`,
-`fileReadAt`, `fileSize`, `fileClose`, `lstatOwnerModeSync` and
-`statMtimeSync` under a second name (#2889), **deprecated** as the
-[path bridges](#the-path-bridges) are: kept only while the compiler's seed
-predates #2981, when the real names took the same `Result`. Call the real
-name. A bridge takes its real name's arguments and gives its answer, checks
-`fileReadAt`'s window and panics the same way, and is refused where its real
-name is, a dropped result included. They are exported by `nish:fs` and
-global.
-
-| Function | Takes | Gives | Capability |
-| --- | --- | --- | --- |
-| `fileOpenResult` | `string` | `Result<i32, i32>` | `fs.read` |
-| `fileReadAtResult` | `i32, u8[], i32, i32, i64` | `Result<i32, i32>` | `fs.read` |
-| `fileSizeResult` | `i32` | `Result<i64, i32>` | `fs.read` |
-| `fileCloseResult` | `i32` | `Result<void, i32>` | `fs.read` |
-| `lstatOwnerModeSyncResult` | `string` | `Result<i64, i32>` | `fs.read` |
-| `statMtimeSyncResult` | `string` | `Result<f64, i32>` | `clock` |
-
 Natively, under Node and under `--profile wasi`, the four descriptor calls
 answer `Err(2)` for a missing path or a NUL in it, `Err(21)` for a directory,
-`Err(9)` for a closed descriptor and `Err(22)` for a negative position under
-either name: `runtime-os.c`'s `nish_fs_err` gives them Linux's numbers on
-every target, in place of WASI's own (`EBADF` 8, `ENOENT` 44). Both names of
-the two stat calls are refused on every `wasm32` build, `--profile wasi`
+`Err(9)` for a closed descriptor and `Err(22)` for a negative position:
+`runtime-os.c`'s `nish_fs_err` gives them Linux's numbers on every target, in
+place of WASI's own (`EBADF` 8, `ENOENT` 44). `lstatOwnerModeSync` and
+`statMtimeSync` are refused on every `wasm32` build, `--profile wasi`
 included. Under `--emit-ts` the Node host answers the same numbers.
 
-- *Tests:* `io_fd_bridges`; `file_fd_bridges` (natively and under `--profile wasi`); `reject_fd_bridge_result_discarded`; `reject_fd_bridge_read_window`; `reject_fd_bridge_wasm`; `reject_stat_bridge_wasi`.
+- *Tests:* `io_fd_results`; `file_fd_results` (natively and under `--profile wasi`); `reject_file_read_at_window`; `reject_fd_results_wasm`; `reject_stat_wasi`.
 
 The three that take a mode, `writeFileSync`'s mode form,
 `createFileSync` and `mkdirSyncMode`, answer the platform's errno
@@ -2657,10 +2621,15 @@ by `nish:process`.
 
 **`Date` has one member.** `new Date()`, `Date()`, `Date.parse`, `Date.UTC`,
 any other member, and `Date` or `Date.now` used as a value are all refused under
-one rule: `` `new Date()` is refused: Nish has no `Date` object; the one `Date`
-member is `Date.now()`, the wall clock in milliseconds `` (NL2401;
+one rule: `` `new Date()` is refused: Nish's `Date` reads no time zone and
+parses no string; it is `Date.now()`, the wall clock in milliseconds, and under
+the compatibility dialect's `date` feature a UTC `Date` object, made by
+`new Date()`, `new Date(ms)` or `Date.UTC(...)` and read by `getTime`,
+`toISOString` and the `getUTC*` methods `` (NL2401;
 `reject_os_date_new`, `reject_os_date_call`, `reject_os_date_parse`,
-`reject_os_date_utc`, `reject_os_date_value`, `reject_os_date_bare`). A local
+`reject_os_date_utc`, `reject_os_date_value`, `reject_os_date_bare`). The
+refusal of `new Date()`, `new Date(ms)` and `Date.UTC` notes the `date`
+feature, which admits them ([The compatibility dialect](semantics-decisions.md#the-compatibility-dialect)). A local
 named `Date` shadows the global as any local does, so calling it is the
 ordinary `` Unknown function `Date` `` (`reject_os_date_shadowed`). **`crypto`
 has one member** the same way: `` `crypto.randomUUID` is refused: the one
@@ -4618,7 +4587,7 @@ stored in a field would land in the written set and lose the `const` its
 annotation promised (`tests/cases/arr_readonly_escape`). The checker is what
 makes the promise true — no store, no `push`, no `pop`, and no widening back to
 a mutable `T[]` — and it is exact where the fixpoint is not
-(`writtenArrayParams`, `src/interop-abi.ts`).
+(`writtenArrayParams`, `src/interop/abi.ts`).
 
 `process.argv` is read-only under a rule of its own rather than this type
 (`` `process.argv` is read-only ``), because it is a value and not an
@@ -5424,6 +5393,7 @@ export const main = (): i32 => {
   | a field the object does not give | `JSON_DECODE_MISSING` (-24) | the object's `}` |
   | more keys, over every `Map` field of the decoding, than `d.maxMapKeys` (4,096 unless set) | `JSON_DECODE_MAP_LIMIT` (-25) | the first key past it |
   | a union's tag missing, not a string, or a string no variant writes | `JSON_DECODE_TAG` (-26) | the tag's value, or the object's `{` when it has none |
+  | a value one of its field's `constraints` refuses; `d.failedKeyword` names the keyword | `JSON_DECODE_CONSTRAINT` (-27) | the value, an array's `[` or a map's `{` |
   | text that is not JSON, or that crosses a `JsonLimits` limit | the tokenizer's `JSON_TOK_ERR_*` (-1 to -13) | the tokenizer's |
 
   Nothing an input holds panics: the recursion is the data's, so the
@@ -5486,7 +5456,16 @@ export const main = (): i32 => {
   into again, so a reused object does not keep what an earlier input gave it
   ("optional: sets the missing fields back to their initializers"), and
   allocates nothing to do it unless an initializer is `[]` or `new`, which
-  builds a fresh array or object as the constructor would. Every other missing key is still
+  builds a fresh array or object as the constructor would. A field with no
+  initializer is optional when its constructor assigns it once, as a
+  statement of its own, `[]`, `new Map()`, or `new C()` with no arguments
+  for a class whose constructor only assigns such defaults and whose every
+  other field has an initializer (`new JsonNumber()` included). A missing key
+  resets that default in place, allocating nothing: the array's length and
+  the map go to empty, a nested object's fields are reset the same way, and a
+  `JsonNumber` holds `0` again. A reference to the array, map or object kept
+  from an earlier decoding sees the reset (`tests/link/json_optional_default`,
+  "again: the reset is in place, so a kept reference sees it"). Every other missing key is still
   `JSON_DECODE_MISSING`, and an optional key that is given is read like any
   other: once, and of its field's type. The member is not a field: it has no
   slot, the class's layout is what it would be without it, the program
@@ -5498,24 +5477,34 @@ export const main = (): i32 => {
   | Misuse | Code | Case |
   | --- | --- | --- |
   | `static json` without `readonly` but with a type, `static readonly json` with a type annotation, or on a generic class | NL2492 | `json_reject_options_mutable_typed`, `json_reject_options_annotated`, `json_reject_options_generic`, and on a generic class nothing instantiates, `json_reject_options_generic_unused` |
-  | options, `rename`, a key or an `optional` entry not written as the literal it must be: a module constant, an array for the object, a string for `optional`'s array | NL2493 | `json_reject_options_alias`, `json_reject_options_alias_whole`, `json_reject_options_not_object`, `json_reject_options_optional_not_array` |
-  | an option other than `rename`, `optional`, `presence`, `tag`, `unwrap`, `ref` and `rest` | NL2494 | `json_reject_options_unknown` |
+  | options, `rename`, a key or an `optional` entry not written as the literal it must be: a module constant, an array for the object, a string for `optional`'s array | NL2493 | `json_reject_options_alias`, `json_reject_options_alias_whole`, `json_reject_options_not_object`, `json_reject_options_optional_not_array`, `json_reject_constraint_not_literal` |
+  | an option other than `rename`, `optional`, `presence`, `tag`, `unwrap`, `ref`, `rest`, `unknown`, `constraints` and `coerce` | NL2494 | `json_reject_options_unknown` |
   | an `unwrap` that is not a string literal naming the one field the class has besides its tag, or one given with another option | NL2863 | `json_reject_unwrap_misuse` |
   | a name that is not one of the class's fields | NL2495 | `json_reject_options_misspelt_rename`, `json_reject_options_misspelt_optional` |
   | a rename to a value that is not a string | NL2496 | `json_reject_options_rename_number` |
-  | two fields with one key, a rename to another field's own name included, or a field renamed or made optional twice | NL2497 | `json_reject_options_wire_collides`, `json_reject_options_wire_twice`, `json_reject_options_optional_twice` |
-  | an optional field with no initializer | NL2498 | `json_reject_options_no_initializer` |
+  | two fields with one key, a rename to another field's own name included, or a field renamed or made optional twice | NL2497 | `json_reject_options_wire_collides`, `json_reject_options_wire_twice`, `json_reject_options_optional_twice`, `json_reject_constraint_duplicate_field`, `json_reject_constraint_duplicate_keyword` |
+  | an optional field with no initializer that its constructor does not assign | NL2498 | `reject_json_options_no_initializer` |
+  | an optional field with no initializer whose constructor assigns it more than once, under a condition, or a value that is not `[]`, `new Map()` or `new C()` with no arguments, or whose constructor does more than assign defaults | NL2883 | `tests/link/json_reject_default_value`, `tests/link/json_reject_default_twice`, `tests/link/json_reject_default_conditional`, `tests/link/json_reject_default_ctor_extra` |
+  | an optional field's `new C()` default whose class takes constructor arguments or does more than assign defaults in its constructor | NL2884 | `tests/link/json_reject_default_ctor_args`, `tests/link/json_reject_default_nested_extra` |
+  | `unknown` that is not `"ignore"` or `"error"`, or given with `rest` | NL2885 | `tests/link/json_reject_unknown_value`, `tests/link/json_reject_unknown_rest` |
+  | a `constraints` keyword that is not one of the sixteen JSON Schema keywords typed JSON checks | NL2894 | `tests/link/json_reject_constraint_keyword` |
+  | a keyword on a field whose type it does not apply to, `minLength` on an `i32` say | NL2895 | `tests/link/json_reject_constraint_type`, `json_reject_constraint_unique_f64` |
+  | a keyword's value not the literal it takes: a bound the field's type does not hold exactly, a negative length or count, a `multipleOf` that is not positive | NL2896 | `tests/link/json_reject_constraint_value`, `json_reject_constraint_f64_inexact`, `json_reject_constraint_int_fits`, `json_reject_constraint_i64_edge` (an `i64` or `u64` bound stops at 2^63 - 1 in magnitude), `json_reject_constraint_multiple_zero`, `json_reject_constraint_count`, `json_reject_constraint_enum_empty`, `json_reject_constraint_unique_value`, `json_reject_constraint_pattern_literal` |
+  | `minimum` above `maximum`, `minLength` above `maxLength`, `minItems` above `maxItems` or `minProperties` above `maxProperties`, so no value passes both (only these four pairs are compared: an exclusive bound is compared with no other bound, and an `enum` or `const` value with no bound, so a contradiction among them compiles and every decoding of the field fails) | NL2897 | `tests/link/json_reject_constraint_range`, `json_reject_constraint_range_exact`, `json_reject_constraint_items_range`, `json_reject_constraint_properties_range` |
+  | a `pattern` that `nish/regex` does not compile | NL2898 | `tests/link/json_reject_constraint_pattern` |
+  | a `format` that `nish/json-format` does not check | NL2899 | `tests/link/json_reject_constraint_format` |
+  | an `enum` or `const` value that is not a literal of the field's type | NL2900 | `tests/link/json_reject_constraint_enum`, `json_reject_constraint_const_type` |
   | a rename to a key that is not valid UTF-8, a lone surrogate such as `"\ud800"` included, which no input could give | NL2499 | `json_reject_options_surrogate` |
   | `presence` or one of its entries not written as an object literal of string literals | NL2493 | `json_reject_presence_not_object`, `json_reject_presence_not_literal` |
   | `presence` naming a field, or a presence field, the class does not declare | NL2495 | `json_reject_presence_misspelt_field`, `json_reject_presence_misspelt_flag` |
   | a presence field that is not a `boolean`, is `readonly`, is the field it records, records two fields, is recorded by a presence field of its own or is renamed or made optional; a field recorded twice | NL2592 | `json_reject_presence_not_boolean`, `json_reject_presence_readonly`, `json_reject_presence_itself`, `json_reject_presence_shared`, `json_reject_presence_of_presence`, `json_reject_presence_recorded`, `json_reject_presence_renamed`, `json_reject_presence_optional`, `reject_json_presence_twice` |
   | `ref` that is not `true` or `false`, or `ref: true` on a class with no field `ref`, whose `ref` is not a `string \| null`, has no initializer, or is renamed or made optional by another option | NL2867 | `json_reject_ref_not_boolean`, `json_reject_ref_no_field`, `json_reject_ref_type`, `json_reject_ref_no_initializer`, `json_reject_ref_optional`, `json_reject_ref_renamed`, `tests/link/json_ref_refused` |
-  | `rest` that is not a string literal, names a field that is not a `Map<string, JsonRaw>`, or names a field another option names | NL2873 | `json_reject_rest_not_literal`, `json_reject_rest_type`, `json_reject_rest_optional` |
+  | `rest` that is not a string literal, names a field that is not a `Map<string, JsonRaw>`, or names a field another option names (`constraints` included) | NL2873 | `json_reject_rest_not_literal`, `json_reject_rest_type`, `json_reject_rest_optional`, `json_reject_constraint_rest` |
 
   A spread in the literal is
   `` `User.json` spreads another value into the typed JSON options: … ``,
   because the options are read from the class's text, where a spread names
-  nothing (NL2711, `reject_json_options_spread`), and a computed key is
+  nothing (NL2711, `reject_json_options_spread`, and in `constraints` `json_reject_constraint_spread` and `json_reject_constraint_keyword_spread`), and a computed key is
   refused by Phase 0 as it is anywhere (NL1041,
   `json_reject_options_computed`), a subclass by `extends`
   (`json_reject_options_subclass`), and a second `static readonly json` is a
@@ -5628,6 +5617,79 @@ export const main = (): i32 => {
   (NL2863): an unwrapped variant is not an object. A class without `rest`
   compiles to the code it did before (`tests/link/json_rest`). Its misuses are
   NL2873, in the table above.
+- **A class decides its own unknown keys.** `unknown: "ignore"` steps over a
+  key the class does not declare, and `unknown: "error"` makes it
+  `JSON_DECODE_UNKNOWN`, whatever the decoder's `ignoreUnknown` says. The
+  option is the class's alone: a nested class without it follows the decoder,
+  and one with it follows its own (`tests/link/json_optional_default`,
+  "ignore: a nested class keeps its own policy"). A class with `rest` keeps
+  every unknown key, so the two together are NL2885, as is any other value.
+- **`constraints` checks a value as it is read.** One map per class names a
+  field's JSON Schema keywords, and decoding checks each straight after the
+  field's value is read:
+
+  ```typescript
+  class Person {
+    static readonly json = {
+      constraints: { age: { minimum: 0, maximum: 150 }, name: { minLength: 1, pattern: "^[a-z]+$" } },
+    };
+    age: i32 = 0;
+    name: string = "";
+  }
+  ```
+
+  The bounds (`minimum`, `maximum`, `exclusiveMinimum`, `exclusiveMaximum`)
+  and `multipleOf` apply to an integer, an `f64` or a `JsonNumber`;
+  `minLength`, `maxLength`, `pattern` and `format` to a string; `enum` and
+  `const` to a string or an integer; `minItems` and `maxItems` to an array,
+  and `uniqueItems` to an array of integers, strings or booleans;
+  `minProperties` and `maxProperties` to a `Map`. A value that fails one is
+  `JSON_DECODE_CONSTRAINT`, with `errorAt` at the value (an array's `[`, a
+  map's `{`) and `d.failedKeyword` set to the keyword's `JSON_KEYWORD_*`
+  constant, `JSON_KEYWORD_MINIMUM` (1) to `JSON_KEYWORD_MAX_PROPERTIES` (16);
+  the first failure wins, as every decode error's does. An integer bound is an
+  `icmp`, and an `i64` or `u64` bound stops at 2^63 - 1. An `f64` bound fails
+  unless the ordered comparison holds (`fcmp ult` for a minimum, `fcmp ugt`
+  for a maximum), so `NaN` fails every bound. A `JsonNumber`'s bounds and
+  `multipleOf` on an `f64` or a `JsonNumber` are decided exactly on the
+  number's text (an integer's is a remainder),
+  and a number too long to decide fails. A length counts code points. A
+  pattern is compiled on each check and matched in time linear in the
+  string; a format is `nish/json-format`'s check. A `null` in a
+  `| null` field is not checked, and encoding checks nothing. Every keyword
+  and value is checked where the class is declared (NL2894 to NL2900, in the
+  table above), and a class without `constraints` compiles to the decoder it
+  did before (`tests/link/json_constraints`, whose `Plain` decoder holds no
+  check). The checks are `nish/json-constraints`'s, which the compiler links
+  only into a program whose classes give `constraints`.
+- **`coerce: true` takes what can be read and defaults the rest.** A class
+  with `static readonly json = { coerce: true }` decodes to an instance on
+  any input that is one JSON value: a field's value of the wrong type is
+  converted where nothing is lost (a numeric string to an integer or an
+  `f64`, a whole-valued number such as `42.0` to an integer that holds it,
+  `"true"`/`"false"` or a `0`/`1` to a `boolean`, a number or `true`/`false`
+  to its text in a `string`) and otherwise takes the field's initializer, as
+  does a missing field and a value that fails a `constraints` keyword; a
+  repeated key keeps its first value and an unknown key is skipped. Each repair is logged on the decoder, always:
+  `d.repairCount`, and per entry `repairAt(i)` (the value's byte offset),
+  `repairCode(i)` (the `JSON_DECODE_*` code strict decoding would give),
+  `repairKeyword(i)` and `repairAction(i)` (`JSON_REPAIR_CONVERTED`,
+  `JSON_REPAIR_DEFAULTED` or `JSON_REPAIR_DROPPED`); `jsonPointerAt` turns an
+  offset into the RFC 6901 pointer of the value there. The log keeps
+  `maxRepairs` entries (16 by default, at most `JSON_REPAIR_LOG_CAP`) and
+  counts the rest. Text that is not one JSON value, such as a body cut
+  short, stops the reading where it breaks and still answers
+  `JSON_DECODE_OK`: the fields not yet read keep their initializers, and
+  `d.stopped` holds the error (`JSON_DECODE_OK` when the whole input was
+  read), with `reason` and `errorAt` as before, so a caller that must refuse
+  a broken body checks `d.stopped`. Every field of a coerce class has a
+  default it can take: a scalar, string or enum field with no initializer,
+  a nested class that cannot be reset in place, or a union other than
+  `T | null` is NL2902; `coerce` that is not `true` or `false`, or given
+  with `unknown`, is NL2901; a decode that mixes coerce and strict classes,
+  and `jsonDecodeUnion` over a coerce class, is NL2903
+  (`tests/link/json_coerce`, `json_reject_coerce_option`,
+  `json_reject_coerce_default`, `json_reject_coerce_mixed`).
 - **A `JsonNumber` is a number's text.** `JsonNumber`, from `nish/json-typed`,
   holds a number as the bytes it was written in, so a field of it decodes and
   encodes any number byte for byte: an integer wider than a `u64`, a fraction
@@ -5860,13 +5922,13 @@ policy](#the-capability-policy); without one, the set is a report.
 
 | Capability | Builtins |
 | --- | --- |
-| `clock` | `Date.now`, `monotonicNanos`, `wallClockNanos`, `statMtimeSync` (`tests/cases/caps_clock`), `statMtimeSyncResult` |
+| `clock` | `Date.now`, `monotonicNanos`, `wallClockNanos`, `statMtimeSync` (`tests/cases/caps_clock`) |
 | `entropy` | `crypto.getRandomValues`, `Math.random` (`caps_entropy`) |
 | `env` | `getenv`, `geteuid` (`caps_env`) |
 | `exit` | `process.exit`, and `exit` from `nish:process` (`caps_exit`) |
 | `ffi` | any call to a `declare function` (`caps_ffi`) |
-| `fs.read` | `readFileSync`, `readBytesSync`, `readdirSync`, `realpathSync`, `readdirSyncResult`, `realpathSyncResult`, `isDirectorySync`, `lstatOwnerModeSync`, `isExecutableSync`, `fileOpen`, `fileReadAt`, `fileSize`, `fileClose` (`caps_fs_read`, `caps_file_read`), `fileOpenResult`, `fileReadAtResult`, `fileSizeResult`, `fileCloseResult`, `lstatOwnerModeSyncResult` |
-| `fs.write` | `writeFileSync`, `appendFileSync`, `mkdirSync` (`caps_fs_write`), `renameSync`, `unlinkSync` (`caps_fs_replace`), `createFileSync`, `mkdirSyncMode` (`caps_fs_mode`), `renameSyncResult`, `unlinkSyncResult`, `mkdirSyncResult`, `mkdirSyncModeResult` |
+| `fs.read` | `readFileSync`, `readBytesSync`, `readdirSync`, `realpathSync`, `isDirectorySync`, `lstatOwnerModeSync`, `isExecutableSync`, `fileOpen`, `fileReadAt`, `fileSize`, `fileClose` (`caps_fs_read`, `caps_file_read`) |
+| `fs.write` | `writeFileSync`, `appendFileSync`, `mkdirSync` (`caps_fs_write`), `renameSync`, `unlinkSync` (`caps_fs_replace`), `createFileSync`, `mkdirSyncMode` (`caps_fs_mode`) |
 | `net` | every `nish:net` export (`caps_net`) |
 | `process.spawn` | `spawnSync`, `spawnSyncTo` (`caps_process_spawn`), `spawnPiped` (`caps_process_spawn_piped`), `spawnPipedWithin` (`caps_process_spawn_piped_within`), `spawn`, `kill`, `waitPid` (`caps_process_wait`), `setNice`, `setIdlePriority`, `setCpuAffinity` (`caps_process_nice`) |
 | `signal` | `signalFd`, `readSignal` (`caps_signal`) |

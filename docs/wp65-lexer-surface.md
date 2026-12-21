@@ -40,10 +40,17 @@ lands with S1.
 Today a native byte search on a file means copying it into a string, because
 the string runtime is the one place `memchr` is reached:
 `nish_str_index_of` with a one-byte needle (`runtime/runtime-text.c`,
-`src/emit-strings.ts`). `Array.indexOf` takes one argument, and a `fromIndex`
+`src/codegen/strings.ts`). `Array.indexOf` takes one argument, and a `fromIndex`
 is refused (`runtime/nish.d.ts`, `interface Array<T>`). `std/bytes.ts` has no
 range compare. Both `memchr` and `memcmp` are already reserved in
-`src/c-symbols.ts`.
+`src/capabilities/c-symbols.ts`.
+
+> **Status, 2026-12-21.** `indexOfByte(b, byte, from, to)` landed in #3398, but
+> not as below: it compares sixteen bytes at a time through `nish:simd`, with
+> every load behind a test `src/analysis/bounds.ts` proves, rather than a
+> `memchr` seam. Whether `indexOf(x, fromIndex)` is built beside it, and whether
+> `equalBytes` and `compareBytes` panic outside their arrays, is open: see the
+> [plan's S1 decision](../.claude/plans/wp65-lexer-surface.plan.md#decision--s1s-remaining-surface).
 
 **The surface:**
 
@@ -53,7 +60,7 @@ range compare. Both `memchr` and `memcmp` are already reserved in
   `[from, length)`. Any other element type keeps today's loop.
 - **`indexOfByte(b, byte, from, to)` in `std/bytes.ts`** clamps its range the
   way `skipBlank` does, so no range panics. Natively it is a kernel seam
-  (`src/kernels.ts`) lowered to `memchr`, and under Node it is the plain walk.
+  (`src/features/simd/kernels.ts`) lowered to `memchr`, and under Node it is the plain walk.
 - **`equalBytes(a, aFrom, b, bFrom, count)` and
   `compareBytes(a, aFrom, b, bFrom, count)` in `std/bytes.ts`** are `memcmp`
   over two sub-ranges. A range past either end panics as an index would: they
@@ -73,7 +80,7 @@ stdout at both edges of each range, a differential run against Node for the
 ## 3. Allocation without the zero fill, and `grow` (S2)
 
 `new Array<T>(n)` always ends in one `llvm.memset` of the whole data
-(`src/emit-arrays.ts`, the `new Array` lowering). In the port's profile that
+(`src/codegen/arrays.ts`, the `new Array` lowering). In the port's profile that
 zeroing was about 1.8% of instructions, the top `memset` callers. Every file
 also defines its own `growI32` and friends: allocate a bigger array, copy the
 old one in, and pay for a zero fill that the copy then overwrites.
@@ -107,7 +114,7 @@ port's profile re-measured with a `Measured:` figure and its noise band.
 
 A class field's initializer must be a literal
 (`` initializers must be literals (assign other values in the constructor) ``,
-`checkLiteralInitializer` in `src/structs.ts`, `tests/cases/cls_initializers`).
+`checkLiteralInitializer` in `src/checker/structs.ts`, `tests/cases/cls_initializers`).
 So `xs: i32[] = []` goes into every constructor by hand.
 
 **The rule:** an initializer may be any expression that does not read `this`,
@@ -163,8 +170,8 @@ taken: `String(n)` keeps its `` Unknown function `String` `` refusal.
   constant-table docs from §1.
 - **S2:** `withCapacity` and `grow` in `std/array`. Then the dropped fill,
   measured on its own.
-- **S3:** field initializers that are not literals.
-- **S4:** the `toString` refusal names the template literal (D1b).
+- **S3:** field initializers that are not literals. Only `[]` is accepted so far.
+- **S4:** the `toString` refusal names the template literal (D1b). Built.
 
 S1 to S3 do not depend on one another. Each one ships its LANGUAGE.md rule, its
 cookbook entry and its guide-page change in the same PR, as the definition of

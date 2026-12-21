@@ -388,7 +388,7 @@ const pkiParseIpv4 = (s: string, start: i32, end: i32): u8[] | null => {
         return null
       }
       // The masks keep what the check above holds (`value` at most 25, `d` a
-      // digit) and let src/bounds.ts prove the sum.
+      // digit) and let src/analysis/bounds.ts prove the sum.
       value = (value & 31) * 10 + (d & 15)
       digits++
       if (value > 255) {
@@ -1130,7 +1130,7 @@ const pkiCandidate = (s: PkiSearch, child: X509Certificate, cand: X509Certificat
 const pkiExtend = (s: PkiSearch, child: X509Certificate): boolean => {
   const depth: i32 = toI32(s.path.length)
   // pkiIssuerCode keeps the path to PKI_MAX_PATH (8) certificates, which the
-  // mask keeps: it lets src/bounds.ts prove both positions.
+  // mask keeps: it lets src/analysis/bounds.ts prove both positions.
   const above: i32 = (depth & 15) + 1
   const atRoot: i32 = PKI_AT_ROOT + above
   if (toI32(child.issuer.length) > 2) {
@@ -1432,7 +1432,7 @@ export const pkiVerifyServer = (
   }
   const ip: u8[] | null = pkiParseIp(pkiStripDot(hostname))
   const dns: string | null = ip === null ? pkiHostDns(hostname) : null
-  const s = new PkiSearch(store, pool, dns === null ? "" : dns, nowMs)
+  const s = new PkiSearch(store, pool, dns ?? "", nowMs)
   s.path.push(leaf)
   if (pkiExtend(s, leaf)) {
     const profile: i32 = pkiLeafProfileCode(leaf)

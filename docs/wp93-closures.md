@@ -1,6 +1,7 @@
 # WP93: Stored callbacks for signals — design note
 
-**Status: S1 in progress.** Plan: `.claude/plans/wp93-closures.plan.md`
+**Status: done.** Every stage is merged: S1 #3287, S2 #3288, S3 #3451, S4 #3459,
+S5 #3493, S6 #3492. Plan: `.claude/plans/wp93-closures.plan.md`
 (issue [#2409](https://github.com/amritk/nish/issues/2409)). S1 writes this
 note; S2 and S3 each add only their own `## S2 …` / `## S3 …` section, and
 later stages record their figures here.
@@ -37,7 +38,7 @@ Neither allocates per closure, and neither loses an escape proof.
 
 **Why inline, not a region-allocated environment.** A signals runtime's node
 arrays sit outside any scope's region, so an environment allocated in a region
-and stored there is NL2609 (`src/region-rules.ts`), and a computed in a child
+and stored there is NL2609 (`src/features/region/rules.ts`), and a computed in a child
 scope reading a parent's signal hits NL2609 or NL2610 whichever way the edge
 points. Inline slots need no new lifetime rule.
 
@@ -114,7 +115,7 @@ NL2736 refuses a call through a reference when one member of its set keeps a
 pointer argument and another does not, because the dispatcher carries only the
 attributes its members share, so the argument would have to be allocated in
 the arena at every call, also when the member actually reached would have left
-it alone (`src/compilation.ts`, the escape-join loop).
+it alone (`src/driver/compilation.ts`, the escape-join loop).
 
 - **When the argument is a field or an element read, the call decides no
   allocation**: the value already lives wherever its holder put it. A signals
@@ -176,7 +177,7 @@ A call through a function reference whose set has more than eight members
 (the `NL9017` warning) used to lower, like every set, to a `switch` over the
 reference's tag with a direct call per member. S2 measures that against a
 table and an indirect call and ships the table
-(`lowerWideDispatcher`, `src/emit-fnrefs.ts`, called from `src/emit.ts`).
+(`lowerWideDispatcher`, `src/features/fnrefs/emit.ts`, called from `src/codegen/emit.ts`).
 
 ### The table
 
@@ -365,3 +366,239 @@ node bench/wp93-dispatch/run.mjs --rounds 7 --base build/seed/bin/nish
 `fetch-seed.sh 0.68.0` is a no-op when the seed is already 0.68.0; once a
 later release is the seed, it fetches 0.68.0 again. Any other `--base`
 compares against that compiler instead.
+
+## S4: inline-environment closures
+
+**Status: done** (issue [#2413](https://github.com/amritk/nish/issues/2413), PR [#3459](https://github.com/amritk/nish/pull/3459)).
+
+An arrow in a value position that reads only `const` locals and parameters of
+the function it is written in is a *closure*: a reference whose value carries
+the values it read next to its tag. NL2731 now refuses only an arrow with
+nowhere to keep its captures: at module level, in a generic function or a
+method of a generic class (`reject_closure_generic_method`), and an arrow that
+is itself `async`. An arrow in an `async` function's body is a closure
+(`tests/cases/closure_async_body`). What a closure may not capture has its own
+codes: a `let` (NL2889), a write to a capture (NL2890), `this` (NL2891), more
+than four captures (NL2886), a capture no 8-byte slot holds (NL2888), and a
+scope, lock, guard or channel (NL2892).
+
+The plan's todo refused handing a closure to a generic function's parameter.
+S4 drops that refusal: a generic callee is instantiated for the reference
+type it is handed, and its call goes through that type's dispatcher, which
+passes the slots like any other call (`tests/cases/closure_generic_callee`).
+Only an arrow written in a generic body is refused, since that body has no
+one set of capture types.
+
+### The layout
+
+A reference type whose program stores no closure stays an `i32` tag, so a
+program with no closure compiles to the IR it did before S4. A reference
+type that some closure of the program has (its *width* `N` is the most
+captures any of them reads, at most four) is `{ i32, [N x i64] }`: the tag,
+then one 8-byte slot per capture, each value widened or cast into its slot.
+A member with fewer captures leaves the rest zero, and null is the zero
+value, so tag 0 still means null.
+
+The width is per reference type, not per place: a value moves between a
+local, a field, an element and a `Map` value of one type with no repacking,
+and the per-place sets still decide which arms each dispatcher has.
+
+### What a closure may not reach
+
+A closure's captures ride in its reference, so every rule that follows a
+pointer into a place must see through a closure to them, and every place
+whose reader cannot follow them refuses a closure type:
+
+| Place | Code | Case |
+| --- | --- | --- |
+| compared with `===` / `!==` | NL2887 | `tests/link/closure_reject_compare` |
+| printed or interpolated | NL2737 | `tests/link/closure_reject_print` |
+| a `Map` key | NL2353 | `tests/link/closure_reject_map_key` |
+| sent on a `Channel` | NL2475 | `tests/link/closure_reject_channel` |
+| a C ABI signature | NL2881 | `tests/link/closure_reject_c_abi` |
+| reachable by a wasm32 host | NL2733 | `tests/link/closure_reject_host` |
+| a `spawn` task's argument | NL2893 | `tests/link/closure_reject_spawn` |
+| reached from a task's argument through a field, an element or a `Map` value | NL2893 | `tests/link/closure_reject_spawn_field`, `_array`, `_nested`, `_map`, `_generic` |
+| called inside a `spawn` task or a `parallel*` body | NL2471, NL2345 | `tests/link/closure_reject_spawn_call`, `tests/link/closure_reject_parallel_call` |
+| called by a helper a `spawn` task or a `parallel*` body hands it to | NL2471, NL2345 | `tests/link/closure_reject_spawn_helper`, `tests/link/closure_reject_parallel_helper` |
+
+A call through a closure is a call to its reference set's dispatcher, and the
+facts walk cannot see the lifted arrow's captures, which may be memory the
+caller holds. So `src/analysis/attributes.ts` counts such a call as a shared write,
+which a task or a parallel body may not make. This is conservative: a closure
+that only reads is refused there too. A task whose argument already holds a
+closure gets NL2893 alone, not NL2471 beside it.
+
+### Lifetimes
+
+A captured value is copied into the reference, and the reference may be
+stored or returned anywhere, so a captured local escapes its frame
+(`src/analysis/escape.ts`: `tests/cases/closure_escape`, which reads a stack slot
+after `smash` reuses it when the escape is dropped). The facts walk marks a
+captured parameter as escaping (`src/analysis/attributes.ts`), so a caller's `using
+arena()` block refuses a value it hands to a function that returns a closure
+over it (`tests/cases/reject_closure_arena_outer_local`). The region rule
+needed no new branch: a closure's origin is unknown, and a function
+reference is not a scalar, so storing one into memory outside the region is
+already refused (`tests/cases/reject_closure_region_keep` pins it).
+
+### TypeScript output
+
+`--emit-ts` needs no new lowering: a stored closure is written as the arrow
+it was, and JavaScript's own closure carries the captures.
+`node tests/differential/emit-ts.js --only closure_` reports
+`closure_basic` and `closure_escape` agreeing with their native builds.
+
+## S5: a signals graph in both forms, and its cost
+
+**Status: done** (issue [#2414](https://github.com/amritk/nish/issues/2414), PR [#3493](https://github.com/amritk/nish/pull/3493)).
+
+### The program
+
+`tests/cases/closure_signals` (context form: `Derive<C, T>` references, S1)
+and `tests/cases/closure_signals_inline` (closure form: capturing arrows, S4)
+are one small graph: a counter signal, a computed `doubled`, a computed
+filtered list and an effect that prints them, run through four writes. Each
+runs natively against its `.out`, and `tests/run.js` links each with
+`--profile wasi` and runs it under Node's WASI:
+
+- "closure_signals: the context and closure forms expect the same stdout"
+  fails if the two `.out` files differ;
+- "closure_signals: the \`--profile wasi\` build (sysroot …) prints its native
+  .out under Node's WASI", and the same for `closure_signals_inline`, fail
+  if a wasm32 run prints anything else.
+
+### No allocation to make a closure
+
+In `closure_signals_inline`'s `main`, the three closures handed to
+`computed` and `effect` capture one, two and three object references and are
+built as `{ i32, [1 x i64] }`, `{ i32, [2 x i64] }` and `{ i32, [3 x i64] }`
+values. The check "closure_signals_inline: main builds its 1-, 2- and
+3-capture closures and calls no allocator to make them" fails if any
+`@nish_alloc*` call appears in `@nish_main` from the first closure built to
+the `effect` call. Its mutant, "closure_signals_inline: a copy whose effect
+captures a boxed environment calls an allocator in that window", shows the
+window finds an allocation where there is one. The graph's own objects
+(`Computed`, the effects list and each recomputed list) are outside the
+window and do allocate; the check does not cover them.
+
+### The cost
+
+`node bench/wp93-dispatch/run.mjs --signals` times 100,000 propagations
+through 1,000 derivations over eight members, written three ways. In context
+form a node holds its input and a `Derive<C, T>` reference. In closure form
+it holds an arrow over its input and output. In the floor, a hand-written
+`switch` calls the same members by name. Every form is timed against a byte
+copy of itself for the A-vs-A band, and WP28 §7.4's programs are re-run in
+the same rounds.
+
+The run: Intel(R) Xeon(R) Processor @ 2.10GHz, 4 threads, pinned with
+`taskset -c 2`. 7 interleaved rounds. `ns/derivation` is the best round over
+10^8 derivations. `spread` is `(max − min) / min` over the rounds. The bench
+code is `79ffae0a`, S5's squash commit on `main`; the run was at a pre-squash
+branch commit whose bench code the squash carries unchanged. The time A-vs-A band is 1.1%;
+the peak-resident band is 0.0%.
+
+| form | ns/derivation | median ms | spread | vs switch | vs §7.4 known call | vs §7.4 opaque call | peak resident KiB (median) | arena bytes a propagation | arena bytes building |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| context | 1.778 | 180.6 | 4.3% | 1.144 | 1.270 | 1.217 | 1572 | 0 | 64776 |
+| closure | 1.809 | 182.5 | 5.1% | 1.163 | 1.291 | 1.237 | 1572 | 0 | 64776 |
+| switch | 1.555 | 156.4 | 15.0% | 1.000 | 1.110 | 1.064 | 1572 | 0 | 64776 |
+
+`vs switch` and the two §7.4 columns are ratios of best rounds, computed from
+the unrounded best times: context is 1.144× the floor, where the medians would
+give 180.6 / 156.4 = 1.155.
+
+WP28 §7.4 in the same rounds: the serial known call is 1.401 ns (best
+560.3 ms, median 563.9 ms over 4×10^8 calls). The opaque call is 1.462 ns
+(584.7 ms, 589.1 ms). Their ratio is 1.044, with a 0.2% band. The array
+program's ratio is 0.983 (known 607.2 ms, indirect 597.0 ms best), with a
+0.6% band. Both ratios are indirect best over known best; the array
+program's medians would give 605.1 / 610.7 = 0.991.
+
+All three forms reach the same peak resident set and take the same 64,776
+bytes to build the graph. One propagation after the timed rounds moved
+`Arena.used()` by 0 bytes in each form, as `--signals` prints; no check pins
+it. `Arena.used()` is the bump offset in the arena's current chunk. In a copy
+of each program that also read `Arena.mark() - Arena.used()`, the chunk's base
+did not move from the first `Cell` to after that propagation, so the 64,776
+and the 0 are the arena's whole movement. The 0 would not show an allocation
+an automatic arena scope released before `propagate` returned, or memory the
+runtime takes with `malloc` outside the arena. In the same copies' IR,
+`propagate` calls only the dispatcher (context and closure form) or the eight
+members (the floor), and none of those, nor the closure form's eight arrows,
+calls an allocator. The closure check in the section above pins building
+closures in the test program, not this propagation.
+A derivation is a load of its input, one of eight members and a store, so it
+costs more than §7.4's bare call. The closure form is 1.237× the opaque call
+per derivation, against the context form's 1.217×.
+
+**Why the context and closure rows are past the band.** They are 1.144× and
+1.163× the floor, against a 1.1% band. The cause was measured with
+`valgrind --tool=cachegrind --branch-sim=yes`, taking the difference between
+3,000 and 1,000 propagations (2×10^6 derivations):
+
+- Context and closure each run 22.517 instructions a derivation, the floor
+  21.517.
+- All three run 0.836 indirect branches a derivation.
+- The modelled mispredicts are the same in all three: about 85.3% of
+  indirect and 9.8% of conditional branches.
+
+A floor written with the compiler's own tags (kinds 1 to 8, `case`s 1 to 7
+plus `default`) compiles to a `propagate` loop that matches the context
+form's instruction for instruction, register names aside, jump table
+included. Cachegrind counts it at 22.517 instructions a derivation, and it
+still times like the floor: 151 to 170 ms, against the context form's 180 to
+194 ms in the same interleaved runs on CPU 2.
+
+Linking the context form with a C pad of 0, 16, 32, 48, 64 or 96 bytes
+ahead of it does not recover the floor's time (177 to 192 ms). So the gap is
+neither in the loop's instructions nor in its modelled branches. It is placed
+outside the loop's code, in where code or data lands, and is not pinned
+further here.
+
+### Findings
+
+- **Nine zero-parameter functions at one call site crash the compiler.** A
+  call through a function type with no parameters that can reach nine or
+  more functions stops the compiler with `slice out of range`, after the
+  "can reach 9 functions" note. Capturing is not needed: nine named
+  functions or nine non-capturing arrows crash as nine capturing closures
+  do. Eight compile, and nine of a one- or two-parameter type compile, which
+  is why a `(x: i32) => i32` reproducer passes. This program crashes
+  `build/nish` built from `main` at `6c66afac` (the branch has no `src/`
+  change) and the 0.72.0 seed alike, with `nish min.ts --allow-panics -o
+  out/` exiting 1 on `slice out of range: [9, 7) of length 7`:
+
+  ```ts
+  type Fn = () => i32;
+  const a = (): i32 => 1;
+  const b = (): i32 => 2;
+  const c = (): i32 => 3;
+  const d = (): i32 => 4;
+  const e = (): i32 => 5;
+  const f = (): i32 => 6;
+  const g = (): i32 => 7;
+  const h = (): i32 => 8;
+  const i = (): i32 => 9;
+  export function main(): i32 {
+    const fs: Fn[] = [a, b, c, d, e, f, g, h, i];
+    let acc: i32 = 0;
+    for (const fn of fs) {
+      acc = acc + fn();
+    }
+    console.log(`${acc}`);
+    return 0;
+  }
+  ```
+
+  Dropping `i` compiles; so does `type Fn = (y: i32) => i32` with each arrow
+  taking `y` and the call `fn(0)`. The bench's closure form, which calls a
+  `() => i32` thunk, reaches the same crash at nine members (the bounds
+  printed are `[26, 24) of length 24` there), so it keeps eight. The crash
+  is in `src/`, outside this stage, and is open.
+- **The floor's shape moves it 4×.** A hand-written `switch` with eight
+  `case`s and an empty `default` ran 598 to 615 ms, against 156 to 162 ms for
+  the same members with the last one as `default`, the form the compiler's
+  dispatcher writes. Both printed the same answers. The bench's floor uses
+  the second.

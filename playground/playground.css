@@ -1,0 +1,202 @@
+/* The playground's layout: a toolbar, then the editor and the terminal side by
+   side, stacked (terminal below) on a narrow screen. */
+
+:root {
+  color-scheme: dark;
+  --bg: #16181d;
+  --panel: #1d2027;
+  --line: #2c313a;
+  --text: #d7dae0;
+  --muted: #8b93a1;
+  --accent: #6cb6ff;
+  --error: #ff7b72;
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+  color: var(--text);
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 0.75rem;
+  border-bottom: 1px solid var(--line);
+  background: var(--panel);
+}
+
+.brand {
+  margin-right: 0.5rem;
+  font-size: 1.05rem;
+}
+
+.toolbar button,
+.toolbar select {
+  font: inherit;
+  font-size: 0.9rem;
+  color: var(--text);
+  background: #262a33;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 0.3rem 0.7rem;
+  cursor: pointer;
+}
+
+.toolbar button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+#run {
+  background: #1f6feb;
+  border-color: #1f6feb;
+  color: #fff;
+}
+
+kbd {
+  font: inherit;
+  font-size: 0.75rem;
+  opacity: 0.75;
+}
+
+.panics {
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+#status {
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+#status.error {
+  color: var(--error);
+}
+
+#progress {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.3rem 0.75rem;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+#progress[hidden] {
+  display: none;
+}
+
+#progress progress {
+  flex: 1;
+  height: 0.5rem;
+}
+
+.refusals {
+  padding: 0.3rem 0.75rem;
+  font-size: 0.85rem;
+  color: var(--muted);
+  border-bottom: 1px solid var(--line);
+}
+
+.refusals summary {
+  cursor: pointer;
+}
+
+.refusals p,
+.refusals ul {
+  margin: 0.4rem 0;
+}
+
+.refusals li.hit {
+  color: var(--error);
+}
+
+.refusals .said {
+  display: block;
+  font-family: ui-monospace, monospace;
+}
+
+.panes {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+
+.pane {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.pane + .pane {
+  border-left: 1px solid var(--line);
+}
+
+.pane h2 {
+  margin: 0;
+  padding: 0.35rem 0.75rem;
+  font: 0.8rem ui-monospace, monospace;
+  color: var(--muted);
+  border-bottom: 1px solid var(--line);
+}
+
+.target {
+  color: var(--accent);
+}
+
+#editor,
+#terminal {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+#editor .cm-editor {
+  height: 100%;
+}
+
+#terminal {
+  padding: 0.25rem 0 0 0.5rem;
+  background: #000;
+}
+
+@media (max-width: 760px) {
+  .panes {
+    grid-template-columns: 1fr;
+    grid-template-rows: 1fr 1fr;
+  }
+
+  .pane + .pane {
+    border-left: none;
+    border-top: 1px solid var(--line);
+  }
+
+  kbd {
+    display: none;
+  }
+}

@@ -6,7 +6,8 @@
 ([#178](https://github.com/amritk/nish/pull/178)) and its package identity in
 0.10.0 ([#202](https://github.com/amritk/nish/pull/202)). Open: S3's last two
 items — a builtin the target has no runtime for, and a compile error attributed
-to a dependency — then S4, the build cache, and S5, prebuilt distribution (§8).
+to a dependency — and S4, the build cache, narrowed to the module objects of a
+debug build (§3, §12). S5, prebuilt distribution, is deferred (§8).
 The rules that shipped are normative in
 [LANGUAGE.md](LANGUAGE.md#export-and-import); where this note and
 LANGUAGE.md disagree, LANGUAGE.md wins.
@@ -59,7 +60,7 @@ Node keep resolving the package exactly as before. The artifact rows are what
 WP8's `--emit-napi`, `--emit-dts` and `tsc` already produce. The `nish` row
 also carries the number mode, by spelling — `nish-f64`, `nish-i32`, or plain
 `nish` for a package correct under either (§6). The spelling is a form of the
-project's name, so it lives in `src/branding.ts` as `PACKAGE_CONDITION`, with
+project's name, so it lives in `src/driver/branding.ts` as `PACKAGE_CONDITION`, with
 `packageConditionFor` spelling the mode-qualified forms.
 
 ## 3. Why source, and not a compiled library
@@ -98,7 +99,37 @@ object can only be dropped whole.
 ### The cost, stated honestly
 
 Compile time grows with the transitive dependency tree, the C++ and Rust cost.
-S4 is the mitigation, and it is a cache, not a change of format.
+S4 is the mitigation, and it is a cache, not a change of format. It is
+narrower than this note first planned. The plan was an entry per package,
+keyed by (package version, number mode, target, profile, compiler version).
+No such key can hold, because a package's compiled code is not its own:
+
+- **Entry facts come from the importers.** The closed-world range analysis
+  (`src/analysis/ranges.ts`) narrows a function's parameters by what its callers pass,
+  and those callers are in the program that imports the package. The same
+  package version compiles to different code under two programs.
+- **Linkage comes from the importers.** A private function that another
+  module's instantiation calls is given a program-wide symbol (`exposeTo` in
+  `src/checker/generics.ts`), so whether a dependency's function is `internal` depends
+  on which generics the program instantiates.
+- **One module changes every module's calls.** When any module names
+  `cErrno`, every foreign call in the program captures errno (`capturesErrno`,
+  set program-wide in `Compilation.analyze`, `src/driver/compilation.ts`).
+- **A version does not pin the sources.** An edit under `node_modules` keeps
+  `package.json` as it was, so a key with the version in it would serve the
+  old object for the new source.
+
+What S4 keeps instead is WP52's module cache
+([wp52-run-rebuilds.md](wp52-run-rebuilds.md)), which is keyed by each
+module's IR. The front end still reads, checks and emits the whole program
+every build, which is what produces the facts above. Then, in the debug
+profile, every module whose IR is unchanged links the object it compiled to
+last time, a dependency's modules as much as the program's own. Number mode
+and target already live in the IR, and the profile, CPU, cross sysroot and C
+compiler in the recipe the key names, so the IR decides a hit (§12). The
+speed, size and profile-guided links stay uncached: they compile to LTO
+bitcode for one whole-program link, which no per-module object can stand in
+for.
 
 ## 4. What a source package may contain
 
@@ -244,7 +275,7 @@ report, not a hunt through their own code. That obligation is still open (§8).
 | S1 | Package-scoped symbols (§5a) | **Shipped**, 0.2.0, #57. §9. |
 | S2 | Bare specifiers and the `nish` condition (§5b) | **Shipped**, 0.3.0. §10. |
 | S3 | The boundary diagnostics (§5c, §6) | **Shipped.** Resolution half 0.9.0, #178; identity half 0.10.0, #202; the hostless-builtin refusal and dependency attribution after them. §11. |
-| S4 | The build cache | Open. Content-addressed by (package version, number mode, target, profile, compiler version); invisible to the package author, and the answer to §3's stated cost. `nish run`'s cache is not it: that keeps the linked binary of a whole program and recompiles every run. |
+| S4 | The build cache | **Narrowed** by the owner's decision on #1911: no per-package key, for §3's four reasons. A debug build, `nish run` or `--profile debug --link`, links each unchanged module's object, a dependency's included, from WP52's IR-keyed module cache. The front end and the speed, size and PGO links stay uncached. §12. |
 | S5 | Prebuilt distribution | Deferred, possibly permanently (§7). |
 
 **S3 was the stage to resist over-building**: §6 talked one manifest out of
@@ -280,7 +311,7 @@ A module's package is read off its path, and the entry's own package directory
 `node_modules/<pkg>` from being taken for a dependency. Since S2 a module
 reached by a bare specifier is in the package whose manifest the resolver read;
 the path rule still answers relative imports into `node_modules` and a
-dependency's own relative imports (`src/packages.ts`).
+dependency's own relative imports (`src/driver/packages.ts`).
 
 ### 9c. Where S1 deliberately stops
 
@@ -317,7 +348,7 @@ resolution the module is compiled like any other — §3 in one sentence.
 **The walk is spelled, not computed.** The compiler has no `process.cwd()`
 (module identity is the path as written, WP19 §A3), so above the entry's
 directory it climbs as `..`, `../..`, and lets the operating system resolve
-those (`parentDirectory` in `src/compilation.ts`). It cannot recognise the
+those (`parentDirectory` in `src/driver/compilation.ts`). It cannot recognise the
 filesystem root (`/..` is `/`), so a limit of 256 levels ends it; that keeps a
 failed resolution near 10 ms, where probing PATH_MAX's worth of levels cost
 1.8 s of kernel time. `tests/link/package_above` is the ordinary npm layout
@@ -333,7 +364,7 @@ inside, refused from the root).
 
 ### 10b. The manifest reader
 
-`src/manifest.ts` is a narrow scan, not a JSON parser — the compiler compiles
+`src/driver/manifest.ts` is a narrow scan, not a JSON parser — the compiler compiles
 itself and has no `JSON.parse`, and the scan's limits are written down rather
 than left to be discovered: only the `nish` conditions are honoured (`default`,
 `import` and `node` are JavaScript), a subpath is an exact key rather than a
@@ -359,7 +390,7 @@ root package's `"nish"` policy field is read strictly and separately (#458).
   only turn that refusal into an acceptance for two copies of one version.
   What stays lexical is a relative specifier: `./x` is joined to its importer's
   *name*, not its real directory.
-- **No cache** (S4).
+- **No cache** (S4, §12).
 - **A target that names a directory is a missing module**, at the specifier
   (`tests/link/package_dir_target`); a `package.json` that is a directory is
   stepped past (`tests/link/package_dir_manifest`). The second needed a runtime
@@ -398,7 +429,7 @@ The reasoning that still governs the code:
 - **The floor is `>=X.Y.Z` or `>=X.Y` and nothing else.** A caret, a tilde, an
   upper bound, a `||` or a bare version is refused rather than read as met: a
   floor the compiler cannot read is one it cannot claim to meet. It is compared
-  with `VERSION` in `src/branding.ts`, prerelease tag ignored, and
+  with `VERSION` in `src/driver/branding.ts`, prerelease tag ignored, and
   `tests/nish/cli.ts` tests the boundary at the compiler's own version so the
   test moves with each release.
 - **A mode mismatch is recognised by the other mode's condition alone**, after
@@ -415,7 +446,7 @@ after every module is checked (`Compilation.refuseHostlessBuiltins`), not at
 the import. On `--target wasm32` without a WASI sysroot, the analysis's facts
 for the program's roots — `main` and every exported function of the root
 package — are read for the capabilities a freestanding module cannot have
-(`hostlessOnFreestandingWasm` in `src/capabilities.ts`: clock, entropy, env,
+(`hostlessOnFreestandingWasm` in `src/capabilities/capabilities.ts`: clock, entropy, env,
 fs.read, fs.write, process.spawn, signal, tty; `net` is refused at every call
 but `netMss`, which a wasm build compiles to `-1`). For each one reached, the
 first root's witness chain names the builtin, the chain, and — walking the
@@ -448,3 +479,34 @@ without reading the path (`tests/link/package_dependency_error`).
 **Where it stops.** `process.argv` and console output carry no capability, so a
 freestanding wasm program that uses them still fails at the link, with the
 linker's undefined symbol rather than this message.
+
+## 12. S4 as built
+
+A `--profile debug --link` build hands `linkProgram` (`src/compile.ts`) each
+emitted module's IR, as `nish run` does. `stageModules` then looks each one up
+in `$XDG_CACHE_HOME/nish/module`. A hit's object is copied into a new staging
+directory inside that root, and `scripts/build.sh --module-objects` links it
+without compiling the module. After a link that succeeded, `keepModules` moves
+each object it did compile into its entry. The staging directory is removed
+either way. It is never the directory of the `.ll` files, which under `--link`
+is the caller's: an object left there under a module's name would otherwise be
+linked as that module's.
+
+The key is WP52's, unchanged: the recipe (the runtime cache's key, which names
+the profile, CPU, `-g`, threads, arena flags, cross triple and sysroot, and
+the C compiler and its version), the module's stem, and the SHA-256 of its
+IR. No package version, number mode or target enters it apart from the IR
+(`src/driver/build-cache.ts`). `linkProgram`'s gate stages and keeps objects under
+the debug profile alone, so a speed or size link compiles every module and its
+binary is what `scripts/build.sh` links without a cache; a profile-guided link
+is speed or size, since `pgoProblem` refuses one under debug.
+
+The `module cache:` checks in `tests/run.js` pin it:
+
+- "a warm debug `--link` compiles no module and its binary equals a cold one
+  byte for byte";
+- "an edit to a package's source under node_modules, its version unchanged,
+  recompiles that module alone under `--link`";
+- "a debug `--link` stages objects in the cache root, not beside the `.ll`
+  files, and removes them after";
+- "`--profile speed --link` neither reads nor writes the module cache".

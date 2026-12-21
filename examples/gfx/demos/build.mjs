@@ -167,8 +167,8 @@ const gzipOf = (name, bytes) => {
  */
 const sources = () => {
   // WP101 S1b: the gfx page's own module has no std/ file: the compiler
-  // holds its text in src/page-modules.ts, so that file is its source.
-  const pageModules = path.join(root, "src", "page-modules.ts")
+  // holds its text in src/features/module-storage/page.ts, so that file is its source.
+  const pageModules = path.join(root, "src", "features/module-storage/page.ts")
   const pageSpecifier = fs
     .readFileSync(pageModules, "utf8")
     .match(/export const PAGE_GFX_SPECIFIER: string = "([^"]+)"/)?.[1]
@@ -220,6 +220,7 @@ const inputs = () => {
     path.join(root, "runtime", "runtime-cross.c"),
     path.join(root, "runtime", "nish.h"),
     path.join(root, "scripts", "build.sh"),
+    path.join(root, "runtime", "wasm-memories.mjs"),
     ...PAGE.map((f) => path.join(root, "runtime", f)),
   ]
   const hashes = {}
@@ -229,9 +230,12 @@ const inputs = () => {
   return hashes
 }
 
-/** The environment the compiler runs in: a person's, not an agent's. */
+/**
+ * The environment the compiler runs in: a person's, not an agent's, with one
+ * memory whatever the caller's NISH_WASM_MEMORIES.
+ */
 const env = (() => {
-  const e = { ...process.env, NISH_AGENT: "0", NISH_WASM_OPT: "0" }
+  const e = { ...process.env, NISH_AGENT: "0", NISH_WASM_OPT: "0", NISH_WASM_MEMORIES: "1" }
   for (const name of ["CLAUDECODE", "GEMINI_CLI"]) {
     delete e[name]
   }
