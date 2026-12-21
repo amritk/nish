@@ -24,7 +24,7 @@ stages:
         content: Fix the store contract the nish/vite loader adds (subscribe as Svelte's store contract states it, plus a version) and when it fires, in the note — see WP97 S1
         status: pending
       - id: s1-spike
-        content: Build the spike by hand (a plain Vite SSR route answered by a Nish addon, and a React component reading a wasm module through useSyncExternalStore) and record its figures with their commit, command and noise band — see WP97 S1
+        content: Build the spike (a plain Vite SSR route answered by a Nish addon, and a React component reading a wasm module through useSyncExternalStore), commit its route bench so it reruns from main with --rounds 5 or more by default, and record 5+ interleaved rounds per side with medians, spread, the A-vs-A band, the CPU model and a reachable commit, and the byte copies per request each way — see WP97 S1
         status: pending
       - id: s1-nongoals
         content: Record the non-goals in the note and in docs/FAQ.md (no component rendering, SSR or hydration in Nish, no JSX or SFCs) with the reason — see Out of scope
@@ -36,7 +36,7 @@ stages:
     issue: 2718
     todos:
       - id: s2-module
-        content: Add dispatch and DispatchLimits to std/net/dispatch.ts over http1-codec, Router and serve.ts Request and Response, refusing a malformed or over-cap request with the status serve answers — see WP97 S2
+        content: Add dispatch to std/net/dispatch.ts over http1-codec, Router and serve.ts Request and Response, taking serve's own ServeLimits (no second limits class) and refusing a malformed or over-cap request with the status serve answers (400, 413, 431, 500) — see WP97 S2
         status: pending
       - id: s2-run
         content: Run the async handler to completion inside dispatch on the existing executor, with no socket loop — see WP97 S2
@@ -106,13 +106,13 @@ stages:
     issue: 2722
     todos:
       - id: s6-contract
-        content: Add the store contract to the module the nish/vite plugin generates for a wasm entry (subscribe and version, firing after each export call that may write) — see WP97 S6
+        content: Add the store contract to the module the nish/vite plugin generates for a wasm entry that opts in through the plugin's store option (subscribe and version, firing after each export call that may write), leaving an entry that does not opt in byte-identical, with no wrapper on its exports — see WP97 S6
         status: pending
       - id: s6-bindings
         content: Add nish/react (useNish over useSyncExternalStore), nish/vue (useNish over shallowRef and triggerRef) and nish/solid (createNish over createSignal), each framework a peer dependency of its subpath only — see WP97 S6
         status: pending
       - id: s6-tests
-        content: Add the web_store check, running the contract and each binding against a small built wasm module, with stubs standing in for each framework — see WP97 S6
+        content: Add the web_store check, running the contract and each binding against a small built wasm module, with stubs standing in for each framework, and pinning that an entry outside the store option generates the same module as before — see WP97 S6
         status: pending
   - id: s7-example-guide
     title: WP97 S7 — a plain Vite example in CI, and the guide page with a recipe per framework
@@ -193,14 +193,15 @@ What is missing:
 3. **The request ABI.**
    - The dispatch export's signature.
    - The bytes the adapter writes: origin-form target, `Host`, headers in `Headers` iteration order, and the body with Content-Length, never chunked.
-   - `DispatchLimits`, defaulting to `ServeLimits`'s values.
+   - The limits: `ServeLimits` itself, and which of its fields `dispatch` reads (`headerBytes`, `bodyBytes`, `responseBytes`, `deadline`); the connection fields do not apply.
+   - Every copy of the request and response bytes between the JS `Request` and the handler and back, counted each way. The spike measures them.
 4. **The adapter API.** `buildAddon({ entry, outDir }) => Promise<string>` and `nishRoute(addon) => (req: Request) => Promise<Response>`. A dispatch refusal is a response; an addon load failure throws at import.
 5. **The store contract.**
    - `subscribe` and `version`.
    - When the version moves: after every export call, or only after calls not marked read-only, decided here.
    - Each binding's signature.
-6. **The spike.** Built by hand:
-   - A plain Vite SSR route answered by a Nish addon, measured against the same route in TS. Record requests per second and CPU per request, with the commit, versions and noise band.
+6. **The spike.**
+   - A plain Vite SSR route answered by a Nish addon, measured against the same route in TS, with an empty body and with a 1 MiB body so the copies show. Its bench is committed (for example `bench/vite-route/run.mjs`, `--rounds` 5 or more by default, sides interleaved) so the figures rerun from `main`. The note's table gives requests per second and CPU per request for 5 or more rounds per side, each side's median and spread, an A-vs-A band, the CPU model string, the framework and Vite versions, and a commit `main` can reach (CLAUDE.md, "A measurement table states its own evidence").
    - A React component reading a wasm counter.
 
    If serialisation dominates the route's cost, the ABI is reopened before S2.
@@ -210,16 +211,16 @@ What is missing:
 
 ```ts
 // std/net/dispatch.ts
-export class DispatchLimits { maxHead: i32; maxBody: i32 }   // defaults from ServeLimits
 /** Answers one HTTP/1.1 request held in `input[0 .. length)`; the result holds a whole HTTP/1.1 response. */
 export const dispatch = (
-  router: Router, limits: DispatchLimits,
+  router: Router, limits: ServeLimits,
   handle: (req: Request) => Promise<Response>,
   input: u8[], length: i32
 ): u8[]
 ```
 
-- It parses with the codec `serve` uses, so `dispatch` refuses a request with the same status and body as `serve`: 400, 413, or the router's 404 or 405.
+- **One limits class.** `dispatch` takes `ServeLimits`, not a `DispatchLimits` of its own (checked at review, 2026-12-21): `ServeLimits` already names the head cap `headerBytes` and the body cap `bodyBytes`, and a second class spelling them `maxHead` and `maxBody` would be a second spelling of the same caps. `dispatch` reads `headerBytes`, `bodyBytes`, `responseBytes` and `deadline`; the connection and timeout fields have no meaning without a socket and are ignored, as its doc comment says.
+- It parses with the codec `serve` uses, so `dispatch` refuses a request with the same status and body as `serve`: 400, 413 past `bodyBytes`, 431 past `headerBytes`, 500 for a response past `responseBytes` or a handler past `deadline`, or the router's 404 or 405. `serve`'s 503 (past `inFlight`) has no `dispatch` counterpart; the host bounds its own concurrency.
 - It runs `handle` on the `nish:async` executor until its task ends, with no listener. A handler awaiting I/O (`nish:net`, Postgres) still works, because the executor polls on the calling thread. Under S4 that is a libuv pool thread.
 - It writes the status line, `Content-Type`, `Content-Length` and the body, and never `Connection`.
 - **The test**, `tests/link/net_dispatch`, sends one case list both ways from a Node driver and compares the answers byte for byte except `Date`. The cases cover each refusal, an empty body, a 1 MiB body and every byte value in a body.
@@ -269,14 +270,14 @@ The compile and link steps that client entries already use move into a shared he
 export function subscribe(run: (m: Exports) => void): () => void  // Svelte's store contract
 export function version(): number
 // nish/react
-export function useNish<T>(mod: NishStore<M>, read: (m: M) => T): T
+export function useNish<M, T>(mod: NishStore<M>, read: (m: M) => T): T
 // nish/vue
-export function useNish<T>(mod: NishStore<M>, read: (m: M) => T): Readonly<ShallowRef<T>>
+export function useNish<M, T>(mod: NishStore<M>, read: (m: M) => T): Readonly<ShallowRef<T>>
 // nish/solid
-export function createNish<T>(mod: NishStore<M>, read: (m: M) => T): Accessor<T>
+export function createNish<M, T>(mod: NishStore<M>, read: (m: M) => T): Accessor<T>
 ```
 
-- The generated module wraps each export so that a call may move the version, by S1's rule, and notifies subscribers once per call.
+- **Opt-in, so existing entries pay nothing.** `nish({ entries, store: ["src/counter.ts"] })` (S1 fixes the spelling) marks the entries that are stores. Only those get the wrapper: each export call may move the version, by S1's rule, and notifies subscribers once per call. Every other entry's generated module is unchanged, byte for byte, so a hot export call through `nish/vite` gains no closure, counter or subscriber loop for apps that never subscribe. `web_store` pins that.
 - React's binding caches its snapshot per version, so `useSyncExternalStore` sees a stable value.
 - Each framework is a peer dependency of its subpath only, so `nish` itself installs no framework.
 - **Tests:** `web_store` builds a small wasm counter and checks the contract: called at once, notified after a write, silent after an unsubscribe. It then runs each binding with a Node loader hook mapping `react`, `vue` and `solid-js` to stubs that record subscriptions and reads.

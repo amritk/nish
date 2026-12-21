@@ -7,16 +7,16 @@ issue: 2054
 stages:
   - id: non2xx-cause
     title: PG writes S1 — name the cause of the async entry's non-2xx answers
-    goal: Each non-2xx answer the async-db entry gives under bench/techempower/run.sh is attributed to serve's 503 for a full task table, a pgAsyncClaim that found no connection, or a Postgres error by SQLSTATE, and the count of each is recorded.
-    verification: bash bench/techempower/run.sh on the db tests at 16, 64 and 256 connections with the counters printed, and the attribution added to docs/BENCHMARKS.md
+    goal: Each non-2xx answer the async-db entry gives under bench/techempower/run.sh is attributed to serve's 503 for a full task table, a pgAsyncSeat that answered below 0 (by code), or a Postgres error by SQLSTATE, and the count of each is recorded.
+    verification: bash bench/techempower/run.sh --rounds 5 on the db tests at 16, 64 and 256 connections with the counters printed, and the attribution added to docs/BENCHMARKS.md with the A-vs-A band, the CPU model and a commit main can reach
     status: pending
     issue: 2055
     todos:
       - id: entry-counters
-        content: Count the async-db entry's failed answers by cause in bench/techempower/async-db-server.ts — ServeStats.busy, claims answering -1, and pgAsyncQuery errors by errorCode — and print them at exit — see PG writes S1
+        content: Count the async-db entry's failed answers by cause in bench/techempower/async-db-server.ts — ServeStats.busy, pgAsyncSeat answers below 0 by code, and pgAsyncAnswer results that are not ok() by errorCode — replacing the single db.failures counter, and print them at exit — see PG writes S1
         status: pending
       - id: runsh-status
-        content: Make bench/techempower/run.sh report the status-code split it already parses, beside the Non-2xx count — see PG writes S1
+        content: Raise bench/techempower/run.sh's default --rounds from 3 to 5 and carry the entry's exit counters line into its notes; wrk gives no status split, so the counters are the attribution — see PG writes S1
         status: pending
       - id: cause-record
         content: Re-run the db tests and record the cause split in docs/BENCHMARKS.md under the async-entry section, naming the commit — see PG writes S1
@@ -35,7 +35,7 @@ stages:
         content: Stress /updates?queries=20 at 256 connections with overlapping ids against both entries and count 40P01 from the server log and the entry counters — see PG writes S2
         status: pending
       - id: order-fix
-        content: If the stress finds a deadlock, lock the rows in id order in the same pipelined group before the UPDATE, and pin it with the stress — see PG writes S2
+        content: If the stress finds a deadlock, make TFB_UPDATE_SQL one statement whose UPDATE joins a FOR UPDATE CTE taking the rows in id order (a separate SELECT ... FOR UPDATE has its own Sync and releases its locks before the UPDATE), confirm LockRows in its EXPLAIN, and pin it with the stress — see PG writes S2
         status: pending
   - id: write-batcher
     title: PG writes S3 — record the declined cross-request write batcher
@@ -51,7 +51,7 @@ stages:
 
 ## Context
 
-[`docs/BENCHMARKS.md`](../../docs/BENCHMARKS.md) ("TechEmpower: the async entry against the explicit one") lists non-2xx answers from `async-db` on `/db`, `/queries` and `/updates` at 64 and 256 connections, up to 2,006 in a round. The cause is not stated anywhere. Because they hit read-only routes too, a deadlock cannot be the whole story. `serve` answers 503 when its task table is full ([`std/net/serve.ts`](../../std/net/serve.ts), `serveFreeSlot`, counted in `ServeStats.busy`), and that is the first suspect.
+[`docs/BENCHMARKS.md`](../../docs/BENCHMARKS.md) ("TechEmpower: the async entry against the explicit one") lists non-2xx answers from `async-db` on `/db`, `/queries`, `/updates` and `/fortunes` at 64 and 256 connections, up to 7,528 in a round (`/updates` at c=64, round 2; `/db` at c=256 had 2,006, `/fortunes` at c=256 had 42, 31 and 24). The cause is not stated anywhere. Because they hit read-only routes too, a deadlock cannot be the whole story. Every failure path in the entry (a seat below 0, an answer that is not `ok()`, a cancelled wait) adds to one `db.failures` counter, which nothing prints, and answers 503, the same status as `serve`'s own busy answer, so the status code alone cannot attribute a failure. `serve` answers 503 when its task table is full ([`std/net/serve.ts`](../../std/net/serve.ts), `serveFreeSlot`, counted in `ServeStats.busy`), and that is the first suspect.
 
 `/updates` plans its ids with `tfbPlanUpdate` ([`bench/techempower/db-server.ts`](../../bench/techempower/db-server.ts), line 134): distinct ids, ascending. It writes them in one statement:
 
@@ -63,6 +63,8 @@ where world.id = v.id
 
 An UPDATE locks rows in the order its plan visits them. With a nested loop driven by `v`, that is the array's order, so the sort works. With a hash join probing a sequential scan of `world`, it is heap order. Heap order is the same for every transaction only while no concurrent update moves a row's newest version. Whether two `/updates` can deadlock is therefore a property of the plan and has to be measured, not inferred from the sort.
 
+Probed at review (PostgreSQL 16.15, a 10,000-row `world` table, analyzed): `EXPLAIN` of the statement at 1, 20 and 500 ids drives from `v` in every plan seen. The generic and the small custom plans are a nested loop with an index scan on `world_pkey`; the custom plan at 500 ids is a hash join with `v` as the probe side and `Hash (Seq Scan on world)` as the build side. Both emit rows in the array's order. Only a plan with `world` on the outer side gives heap order, and none was seen, so S2's stress is still the evidence: a plan seen on one server is not a plan every server picks.
+
 ## Approach
 
 - **Measure before changing anything.** S1 and S2 each start by counting. A fix lands only for a cause the counters show.
@@ -70,20 +72,30 @@ An UPDATE locks rows in the order its plan visits them. With a nested loop drive
 
 ## PG writes S1 — name the cause of the async entry's non-2xx answers
 
-- In [`async-db-server.ts`](../../bench/techempower/async-db-server.ts), count by cause:
+- In [`async-db-server.ts`](../../bench/techempower/async-db-server.ts), replace the single `db.failures` counter (every failure path adds to it and answers 503, and nothing prints it) with counts by cause:
   - `ServeStats.busy` (503, task table full)
-  - each `pgAsyncClaim` that answers below 0
-  - each `pgAsyncQuery` result that is not `ok()`, keyed by `errorCode` (`40P01` deadlock, `40001` serialization, `57014` cancel, other)
+  - each `pgAsyncSeat` that answers below 0, keyed by its code (`PG_POOL_NONE`, `PG_CARRIER_FULL`, `PG_ASYNC_CANCELLED`)
+  - each `pgAsyncAnswer` result that is not `ok()`, keyed by `errorCode` (`40P01` deadlock, `40001` serialization, `57014` cancel, other)
+  - the cache-load waits that fail
 
-  Print one line at exit in the `key=value` style the bench scripts parse.
-- [`bench/techempower/run.sh`](../../bench/techempower/run.sh) already reads wrk's status codes (line ~323). Report the 5xx and 4xx split beside the Non-2xx count, so the table's `*` footnotes say which status.
-- Re-run `/db`, `/queries?queries=20` and `/updates?queries=20` at 16, 64 and 256 connections, 3 interleaved rounds. Add the split to the async-entry section of BENCHMARKS.md, naming the commit. If the cause is the 503 for a full task table, that links to the overload plan ([`net-overload-queue.plan.md`](net-overload-queue.plan.md), S4).
+  Print one line at exit in the `key=value` style the bench scripts parse. The entry seats its statements with `pgAsyncSeat`; it does not call `pgAsyncClaim` or `pgAsyncQuery`.
+- [`bench/techempower/run.sh`](../../bench/techempower/run.sh) has no status split to report for these routes: its `status codes:` line (line 323) is h2load's, and the database tests run under wrk (line 42), which prints one Non-2xx count. Every entry failure is a 503 anyway, so the counters above are the attribution. Raise `run.sh`'s default `rounds=3` (line 92) to 5, the floor CLAUDE.md sets for a measurement table.
+- Re-run `/db`, `/queries?queries=20`, `/updates?queries=20` and `/fortunes` at 16, 64 and 256 connections, 5 interleaved rounds, with `db-entry` against `db-entry-copy` as the A-vs-A band. Add the split to the async-entry section of BENCHMARKS.md with the band, the `lscpu` model name `run.sh` prints and a commit `main` can reach. If the cause is the 503 for a full task table, that links to the overload plan ([`net-overload-queue.plan.md`](net-overload-queue.plan.md), S4).
 
 ## PG writes S2 — prove or fix the /updates row-lock order
 
 - Record `EXPLAIN (ANALYZE, BUFFERS)` of the statement at 1, 20 and 500 ids against the TFB `world` table (10,000 rows, as loaded by the bench), in the async-entry section of BENCHMARKS.md.
 - Stress: `/updates?queries=20` at 256 connections for 60 s against `db-entry` and `async-db`, with `log_lock_waits = on` and `deadlock_timeout` at its default. Count `40P01` from both the server log and S1's counters. Random ids over 10,000 rows at 20 a request overlap often enough to show a deadlock if the order is not total.
-- If any deadlock shows, take the locks in id order inside the same pipelined group before the UPDATE: `select id from world where id = any($1) order by id for update`. Both statements go in one group, so this adds no round trip. Re-run the stress to 0 and record the before and after req/s with their band.
+- If any deadlock shows, take the locks in id order inside the UPDATE itself. A separate `select ... for update` does not work: the async pipeline gives each statement its own Sync ([`std/net/postgres-async.ts`](../../std/net/postgres-async.ts), line 77), so the SELECT is its own implicit transaction and its locks are gone before the UPDATE runs. A CTE the UPDATE does not reference is not run at all (no `LockRows` in its plan, probed on PostgreSQL 16.15). The form that locks is one statement whose UPDATE joins the CTE:
+
+  ```sql
+  with locked as (select id from world where id = any($1::int8[]) order by id for update)
+  update world set randomnumber = v.r
+  from (select unnest($1::int8[]) as id, unnest($2::int8[]) as r) as v, locked
+  where world.id = v.id and locked.id = v.id
+  ```
+
+  Its plan runs `CTE locked -> LockRows -> Index Scan using world_pkey` before the update: one statement, one Sync, no added round trip. Record its `EXPLAIN` showing `LockRows`, re-run the stress to 0, and record the before and after req/s as 5 interleaved rounds with each side's median and spread, the A-vs-A band and the CPU model, both sides at commits `main` can reach. The lock scan is an extra index probe per id, so the cost is measured, not assumed.
 - If none shows, record the plan and the zero count as the evidence. The sort in `tfbPlanUpdate` stays, since it also de-duplicates.
 
 ## PG writes S3 — record the declined cross-request write batcher
@@ -103,7 +115,8 @@ An UPDATE locks rows in the order its plan visits them. With a nested loop drive
 
 ## Tests
 
-- S2's fix, if any, is pinned by the stress's zero-deadlock count recorded in BENCHMARKS.md and by `node tests/run.js tfb_` still passing.
+- S1's counters are read by the re-run itself: a cause no counter catches shows as a Non-2xx total the counters do not add up to, and the record says so.
+- S2's fix, if any, is pinned by its `EXPLAIN` showing `LockRows`, the stress's zero-deadlock count recorded in BENCHMARKS.md, and `node tests/run.js tfb_` still passing.
 
 ## Verification
 
