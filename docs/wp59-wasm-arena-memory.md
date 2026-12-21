@@ -1,10 +1,10 @@
 # WP59: The wasm arena in a second, unexported memory
 
 **Status: S1 and S2 landed behind `NISH_WASM_MEMORIES=2`** (#3526, #3542);
-S3, the default, and S4 remain. Without the flag a `--profile wasm-host`
-module still has one memory, exports it, and holds every pointer and length
-its kept graph traces to the arena
-([security record](security/wasm-host.md), WH-10). The stages are in §9 and
+S3 makes two memories the default for `--profile wasm-host` (#3544), and S4
+remains. A module linked with `--memories 1`, the Safari fallback, still has
+one memory, exports it, and holds every pointer and length its kept graph
+traces to the arena ([security record](security/wasm-host.md), WH-10). The stages are in §9 and
 on [its open-work issue](https://github.com/amritk/nish/issues/1861). The owner
 answered §8 on #1953 (2026-11-22). The plan that tracks the stages is
 [`.claude/plans/wp59-wasm-arena-memory.plan.md`](../.claude/plans/wp59-wasm-arena-memory.plan.md).
@@ -495,79 +495,86 @@ modules.
 
 ### 5.8 What the copies cost, measured (S3)
 
-`node bench/wasm-memories/run.mjs` (5 rounds, interleaved, every side built
-by one compiler from one source) on an `Intel(R) Xeon(R) Processor @
-2.10GHz` under Node v22.23.5, with no `taskset`. The bench code is this
-stage's squash commit (#3544). The run was made before the PR's first review
-round, whose changes (the `wasm-host` link's default for IR compiled for one memory, `--memories`
-through a one-shot `--link`, the `--exchange` range) do not reach the sides it
-builds: every side compiles with `--target wasm32` and links with an explicit
-`--memories`. Each figure is the median over the rounds with its min–max.
+The run: `taskset -c 2 node bench/wasm-memories/run.mjs --rounds 5 --base
+build/seed/bin/nish`, on an `Intel(R) Xeon(R) Processor @ 2.10GHz` under
+Node v22.23.5, pinned to CPU 2. 5 interleaved rounds, each running every
+side once, the order turned by one a round. Each figure is the median over
+the rounds with its min–max. The bench code is this stage's squash commit
+(#3544); `base` is the last release, nish 0.73.0. To rerun from `main`:
+`taskset -c 2 node bench/wasm-memories/run.mjs --base <compiler>`. Every
+side but `base` is built by this checkout's compiler from one source and
+links with an explicit `--memories`, so those sides compare links, not
+compilers; `base` compiles with the release and links over one memory with
+this checkout's runtime, so it times the release's codegen.
 
 The graph drive, `tests/module-storage/persist/graph.ts` at 20,000 steps
-(9,999 compactions), in ms as `drive.mjs graph` prints it:
+(9,999 compactions), ms as `drive.mjs graph` prints it. `two'` is a
+byte-identical copy of `two`:
 
 | Side | Median | Spread | vs `one` |
 | --- | ---: | ---: | ---: |
-| `one` (`--memories 1`) | 1209.8 | 1189.90–1244.60 | 1.000× |
-| `two` (the default) | 1237.8 | 1234.60–1258.30 | 1.023× |
-| `two'` (a byte-identical copy of `two`) | 1233.6 | 1218.80–1279.80 | 1.020× |
+| `one` (`--memories 1`) | 1125.6 | 1091.50–1148.60 | 1.000× |
+| `two` (the default) | 1109.2 | 965.90–1145.20 | 0.985× |
+| `two'` | 1101.5 | 1070.10–1145.80 | 0.979× |
+| `base` (nish 0.73.0, one memory) | 1121.0 | 1066.10–1137.40 | 0.996× |
 
-A-vs-A band (`two'` / `two`, per round): 0.987–1.017×. `two` is 1.023×,
-past the band's top by 0.006. Its cause, measured with cachegrind
-(`valgrind --tool=cachegrind --cache-sim=no`, the same node and drive, the
-same two modules), is a fixed cost and not a per-step one:
-
-| Side | 2,000 steps | 20,000 steps | Per step (the difference / 18,000) |
-| --- | ---: | ---: | ---: |
-| `one` | 1,706,790,725 | 15,546,707,936 | 768.9 k |
-| `two` | 2,034,232,365 | 15,649,326,827 | 756.4 k |
-
-A step costs no more over two memories. The run as a whole costs 327 M
-instructions more at 2,000 steps and 103 M more at 20,000; cachegrind's
-counts include V8's compilation, which varies from run to run, so read the
-per-step column as "no rise", not as a 1.6% gain. The budget of 1.00× within the band is missed by the fixed part, and is
-recorded open.
+A-vs-A band (`two'` / `two`, per round): 0.947–1.152×. `two` is 0.985×,
+inside the band: the budget, 1.00× within the band, is met. The band is
+wide because one round's `two` ran at 965.9 ms; the medians of `one`, `two`
+and `two'` lie within 2.2% of each other. An earlier run on the stage's
+first draft, in which graph.ts linked the whole crossing runtime, put `two`
+at 1.023× against a 0.987–1.017× band.
 
 Module size, bytes of `.wasm`:
 
 | Module | One memory | Two memories | Difference |
 | --- | ---: | ---: | ---: |
-| graph.ts | 11,704 | 13,715 | +2,011 |
-| the sweep, 4 KiB | 1,076 | 3,488 | +2,412 |
-| the sweep, 64 KiB | 1,076 | 3,489 | +2,413 |
-| the sweep, 1 MiB | 1,077 | 3,491 | +2,414 |
-| the sweep, 4 MiB | 1,077 | 3,491 | +2,414 |
+| graph.ts | 11704 | 12249 | +545 |
+| sweep, 4 KiB | 1076 | 2478 | +1402 |
+| sweep, 64 KiB | 1076 | 2479 | +1403 |
+| sweep, 1 MiB | 1077 | 2481 | +1404 |
+| sweep, 4 MiB | 1077 | 2481 | +1404 |
 
-The budget was +1 KiB; the cost is about +2 KiB, the same at every storage
-size. It is the runtime's crossing entry points (about 1.1 KB of code), their
-export names and types, and memory 1's declaration: a fixed cost per module,
-not per storage byte. The `wasm-size` section of `tests/run.js` pins it,
-"under the two-memory default is two memories and … bytes over its
-one-memory …, at most 2600" (`WASM_TWO_MEMORY_OVERHEAD`,
-`tests/runtime-budgets.js`). The overrun is recorded open.
+A module that crosses no value (graph.ts exports no storage to the page
+and takes and returns numbers) links only the page helpers and memory 1's declaration, +545 bytes, inside
+the +1 KiB budget. A module that crosses values links the exchange area, the
+lend records, the mirror copies and the host-import wrappers: the sweep,
+which wraps one host import, is +1,402, and the `wasm-size` rows of
+`tests/run.js` measure +309 (add), +309 (results), +1,145 (label), +1,492
+(arrays) and +2,127 (the wasm-arena client, which crosses arrays and strings
+and wraps host imports). The budget is missed for modules that
+cross values and recorded open. `WASM_TWO_MEMORY_OVERHEAD`
+(`tests/runtime-budgets.js`) pins the largest at 2200 bytes, and the
+`wasm-size` section fails past it: its check "wasm-size: … padded to … bytes
+over its one-memory build fails the WASM_TWO_MEMORY_OVERHEAD ceiling" pads
+a module one byte past the ceiling and expects the pin to refuse it.
 
 The sweep, µs per export call. `touch` adds one to the storage's first word;
-`chatter` calls a host import 1,000 times and touches no storage itself:
+`chatter` calls a host import 1,000 times and touches no storage itself.
+The last column is the sweep's own A-vs-A pair, a byte-identical copy of
+each two-memory module, per round:
 
-| Exported storage | Export | One memory | Two memories | Ratio |
-| --- | --- | ---: | ---: | ---: |
-| 4 KiB | `touch` | 0.01 (0.01–0.01) | 0.09 (0.09–0.10) | 7.8× |
-| 64 KiB | `touch` | 0.01 (0.01–0.01) | 3.42 (3.38–3.51) | 288.9× |
-| 1 MiB | `touch` | 0.01 (0.01–0.01) | 85.62 (82.50–88.96) | 7181.4× |
-| 4 MiB | `touch` | 0.01 (0.01–0.01) | 645.63 (635.50–668.25) | 54046.0× |
-| 4 KiB | `chatter` | 4.95 (4.91–5.01) | 81.91 (79.91–82.16) | 16.6× |
-| 64 KiB | `chatter` | 5.08 (4.83–5.65) | 3,387.26 (3,359.12–3,445.39) | 666.9× |
-| 1 MiB | `chatter` | 5.00 (4.85–5.35) | 86,030.39 (80,688.98–88,608.05) | 17203.7× |
-| 4 MiB | `chatter` | 5.07 (4.95–5.17) | 634,115.31 (628,348.40–665,746.24) | 124978.1× |
+| Exported storage | Export | One memory | Two memories | Ratio | A-vs-A band |
+| --- | --- | ---: | ---: | ---: | ---: |
+| 4 KiB | `touch` | 0.01 (0.01–0.02) | 0.08 (0.08–0.09) | 8.41× | 0.93–1.13× |
+| 64 KiB | `touch` | 0.01 (0.01–0.01) | 3.05 (3.04–3.46) | 326.25× | 0.93–1.03× |
+| 1 MiB | `touch` | 0.01 (0.01–0.01) | 99.84 (87.02–123.99) | 10159.37× | 0.87–1.15× |
+| 4 MiB | `touch` | 0.01 (0.01–0.01) | 703.45 (631.77–776.16) | 70677.06× | 0.90–1.18× |
+| 4 KiB | `chatter` | 4.94 (4.44–5.14) | 78.87 (76.70–81.70) | 15.96× | 0.94–1.07× |
+| 64 KiB | `chatter` | 4.88 (4.20–6.39) | 3082.22 (2976.01–3417.43) | 631.23× | 0.94–1.02× |
+| 1 MiB | `chatter` | 4.84 (4.25–5.26) | 95912.81 (89349.56–120158.68) | 19830.61× | 0.70–1.08× |
+| 4 MiB | `chatter` | 4.94 (4.32–5.17) | 722915.04 (644797.82–758833.21) | 146240.10× | 0.85–1.02× |
 
-The sweep runs no A-vs-A pair, so it has no band of its own. Each two-memory
-cell's range lies wholly above its one-memory range (the closest, 4 KiB
-`touch`: 0.09–0.10 against 0.01–0.01). The one-memory `touch` column is at the timer's floor.
+Every ratio lies far past its row's A-vs-A band, whose widest is
+0.70–1.08×. A crossing costs about the storage's size in copies: at 64 KiB,
+3.05 µs a plain call against §5.7's estimate of 2.3–2.4 µs, and 3.08 ms for
+an export that calls an import 1,000 times against the estimated
+2.3–2.4 ms, both inside §5.7's "good to within 2×". The one-memory `touch`
+column is at the timer's floor.
 
 **What this says for §8.1.** S-copy's cost is the storage's size on every
-crossing, as §5.7 estimated: 64 KiB costs 3.42 µs a call against the
-estimated 2.3–2.4 µs, and 1,000 imports over 64 KiB cost 3.39 ms against the
+crossing, as §5.7 estimated: 64 KiB costs 3.05 µs a call against the
+estimated 2.3–2.4 µs, and 1,000 imports over 64 KiB cost 3.08 ms against the
 estimated 2.3–2.4 ms, both inside §5.7's "good to within 2×". Up to a few
 KiB of storage it is a fraction of a microsecond a call. From 64 KiB it is
 microseconds a call, and an export that calls an import in a loop over 1 MiB
@@ -912,9 +919,16 @@ Tests:
 
   The commit records each with its `Measured:` trailer.
 
-What S3 measured (§5.8): the graph drive runs at 1.023×, past its
-0.987–1.017× band by a fixed cost (no rise per step under cachegrind), and a
-module grows by about 2 KiB, not 1 KiB. Both budgets are recorded open. The
+What S3 measured (§5.8): the graph drive runs at 0.985×, inside its
+0.947–1.152× A-vs-A band, so that budget is met. A module that crosses no
+value grows by +545 bytes, inside the +1 KiB budget; one that crosses values
+grows by up to +2,127 (the wasm-arena client), so the size budget is missed
+for those and recorded open. With two memories the default, the
+`wasm-host` and `wasm-arena` sections of `tests/run.js` run their drivers
+over two memories, and `NISH_WASM_MEMORIES=2` reaches only `wasm-host` links,
+never `--profile wasm`. The one difference those runs state against the
+single-memory build is a panic's text past 4 KiB, which two memories cut at a
+character boundary to memory 1's reserve. The
 fallback chosen is `--memories 1`, with `--exchange <MiB>` sizing the
 exchange area.
 

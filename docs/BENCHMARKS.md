@@ -7934,14 +7934,17 @@ built by the same compiler from the same source, so the run compares links,
 not compilers. Design and the reading of these figures are in
 [`docs/wp59-wasm-arena-memory.md`](https://github.com/amritk/nish/blob/main/docs/wp59-wasm-arena-memory.md#58-what-the-copies-cost-measured-s3).
 
-The run: Intel(R) Xeon(R) Processor @ 2.10GHz, node v22.23.5, no `taskset`.
-5 interleaved rounds, each running every side once. Each figure is the
-median over the rounds, with its min–max. The bench code is this stage's
-squash commit (#3544). The run was made before the PR's first review round,
-whose changes (the `wasm-host` link's default for IR compiled for one memory, `--memories` through a
-one-shot `--link`, the `--exchange` range) do not reach the sides it builds:
-every side compiles with `--target wasm32` and links with an explicit
-`--memories`.
+The run: `taskset -c 2 node bench/wasm-memories/run.mjs --rounds 5 --base
+build/seed/bin/nish`, on an `Intel(R) Xeon(R) Processor @ 2.10GHz` under
+Node v22.23.5, pinned to CPU 2. 5 interleaved rounds, each running every
+side once, the order turned by one a round. Each figure is the median over
+the rounds with its min–max. The bench code is this stage's squash commit
+(#3544); `base` is the last release, nish 0.73.0. To rerun from `main`:
+`taskset -c 2 node bench/wasm-memories/run.mjs --base <compiler>`. Every
+side but `base` is built by this checkout's compiler from one source and
+links with an explicit `--memories`, so those sides compare links, not
+compilers; `base` compiles with the release and links over one memory with
+this checkout's runtime, so it times the release's codegen.
 
 The graph drive, `tests/module-storage/persist/graph.ts` at 20,000 steps
 (9,999 compactions), ms as `drive.mjs graph` prints it. `two'` is a
@@ -7949,51 +7952,61 @@ byte-identical copy of `two`:
 
 | Side | Median | Spread | vs `one` |
 | --- | ---: | ---: | ---: |
-| `one` | 1209.8 | 1189.90–1244.60 | 1.000× |
-| `two` | 1237.8 | 1234.60–1258.30 | 1.023× |
-| `two'` | 1233.6 | 1218.80–1279.80 | 1.020× |
+| `one` (`--memories 1`) | 1125.6 | 1091.50–1148.60 | 1.000× |
+| `two` (the default) | 1109.2 | 965.90–1145.20 | 0.985× |
+| `two'` | 1101.5 | 1070.10–1145.80 | 0.979× |
+| `base` (nish 0.73.0, one memory) | 1121.0 | 1066.10–1137.40 | 0.996× |
 
-A-vs-A band (`two'` / `two`, per round): 0.987–1.017×. `two` is 1.023×,
-past the band. Cachegrind (`--cache-sim=no`, the same node and modules)
-counts 768.9 k instructions a step for `one` and 756.4 k for `two`: the
-difference between a 2,000-step and a 20,000-step run, over 18,000. The
-whole run costs `two` 327 M instructions more at 2,000 steps and 103 M more
-at 20,000. The gap is a fixed cost, not a per-step one; the counts include
-V8's compilation, which varies run to run, so the per-step figures show no
-rise rather than a gain. The budget, 1.00× within the band, is recorded open.
+A-vs-A band (`two'` / `two`, per round): 0.947–1.152×. `two` is 0.985×,
+inside the band: the budget, 1.00× within the band, is met. The band is
+wide because one round's `two` ran at 965.9 ms; the medians of `one`, `two`
+and `two'` lie within 2.2% of each other. An earlier run on the stage's
+first draft, in which graph.ts linked the whole crossing runtime, put `two`
+at 1.023× against a 0.987–1.017× band.
 
 Module size, bytes of `.wasm`:
 
 | Module | One memory | Two memories | Difference |
 | --- | ---: | ---: | ---: |
-| graph.ts | 11704 | 13715 | +2011 |
-| sweep, 4 KiB | 1076 | 3488 | +2412 |
-| sweep, 64 KiB | 1076 | 3489 | +2413 |
-| sweep, 1 MiB | 1077 | 3491 | +2414 |
-| sweep, 4 MiB | 1077 | 3491 | +2414 |
+| graph.ts | 11704 | 12249 | +545 |
+| sweep, 4 KiB | 1076 | 2478 | +1402 |
+| sweep, 64 KiB | 1076 | 2479 | +1403 |
+| sweep, 1 MiB | 1077 | 2481 | +1404 |
+| sweep, 4 MiB | 1077 | 2481 | +1404 |
 
-About +2 KiB at every storage size, against a budget of +1 KiB, recorded
-open: the runtime's crossing entry points (about 1.1 KB of code), their export
-names and types, and memory 1's declaration. The `wasm-size` section of
-`tests/run.js` pins it under `WASM_TWO_MEMORY_OVERHEAD` (2600 bytes).
+A module that crosses no value (graph.ts exports no storage to the page
+and takes and returns numbers) links only the page helpers and memory 1's declaration, +545 bytes, inside
+the +1 KiB budget. A module that crosses values links the exchange area, the
+lend records, the mirror copies and the host-import wrappers: the sweep,
+which wraps one host import, is +1,402, and the `wasm-size` rows of
+`tests/run.js` measure +309 (add), +309 (results), +1,145 (label), +1,492
+(arrays) and +2,127 (the wasm-arena client, which crosses arrays and strings
+and wraps host imports). The budget is missed for modules that
+cross values and recorded open. `WASM_TWO_MEMORY_OVERHEAD`
+(`tests/runtime-budgets.js`) pins the largest at 2200 bytes, and the
+`wasm-size` section fails past it: its check "wasm-size: … padded to … bytes
+over its one-memory build fails the WASM_TWO_MEMORY_OVERHEAD ceiling" pads
+a module one byte past the ceiling and expects the pin to refuse it.
 
 The sweep, µs per export call. `touch` adds one to the storage's first word;
-`chatter` calls a host import 1,000 times and touches no storage itself:
+`chatter` calls a host import 1,000 times and touches no storage itself.
+The last column is the sweep's own A-vs-A pair, a byte-identical copy of
+each two-memory module, per round:
 
-| Exported storage | Export | One memory | Two memories | Ratio |
-| --- | --- | ---: | ---: | ---: |
-| 4 KiB | `touch` | 0.01 (0.01–0.01) | 0.09 (0.09–0.10) | 7.8× |
-| 64 KiB | `touch` | 0.01 (0.01–0.01) | 3.42 (3.38–3.51) | 288.9× |
-| 1 MiB | `touch` | 0.01 (0.01–0.01) | 85.62 (82.50–88.96) | 7181.4× |
-| 4 MiB | `touch` | 0.01 (0.01–0.01) | 645.63 (635.50–668.25) | 54046.0× |
-| 4 KiB | `chatter` | 4.95 (4.91–5.01) | 81.91 (79.91–82.16) | 16.6× |
-| 64 KiB | `chatter` | 5.08 (4.83–5.65) | 3387.26 (3359.12–3445.39) | 666.9× |
-| 1 MiB | `chatter` | 5.00 (4.85–5.35) | 86030.39 (80688.98–88608.05) | 17203.7× |
-| 4 MiB | `chatter` | 5.07 (4.95–5.17) | 634115.31 (628348.40–665746.24) | 124978.1× |
+| Exported storage | Export | One memory | Two memories | Ratio | A-vs-A band |
+| --- | --- | ---: | ---: | ---: | ---: |
+| 4 KiB | `touch` | 0.01 (0.01–0.02) | 0.08 (0.08–0.09) | 8.41× | 0.93–1.13× |
+| 64 KiB | `touch` | 0.01 (0.01–0.01) | 3.05 (3.04–3.46) | 326.25× | 0.93–1.03× |
+| 1 MiB | `touch` | 0.01 (0.01–0.01) | 99.84 (87.02–123.99) | 10159.37× | 0.87–1.15× |
+| 4 MiB | `touch` | 0.01 (0.01–0.01) | 703.45 (631.77–776.16) | 70677.06× | 0.90–1.18× |
+| 4 KiB | `chatter` | 4.94 (4.44–5.14) | 78.87 (76.70–81.70) | 15.96× | 0.94–1.07× |
+| 64 KiB | `chatter` | 4.88 (4.20–6.39) | 3082.22 (2976.01–3417.43) | 631.23× | 0.94–1.02× |
+| 1 MiB | `chatter` | 4.84 (4.25–5.26) | 95912.81 (89349.56–120158.68) | 19830.61× | 0.70–1.08× |
+| 4 MiB | `chatter` | 4.94 (4.32–5.17) | 722915.04 (644797.82–758833.21) | 146240.10× | 0.85–1.02× |
 
-The sweep runs no A-vs-A pair, so it has no band of its own. Each two-memory
-cell's range lies wholly above its one-memory range (the closest, 4 KiB
-`touch`: 0.09–0.10 against 0.01–0.01). A crossing costs about the storage's size in copies,
-1.45× WP59 §5.7's estimate at 64 KiB: 3.42 µs a plain call, and 3.39 ms for
-an export that calls an import 1,000 times. The one-memory `touch` column is
-at the timer's floor.
+Every ratio lies far past its row's A-vs-A band, whose widest is
+0.70–1.08×. A crossing costs about the storage's size in copies: at 64 KiB,
+3.05 µs a plain call against WP59 §5.7's estimate of 2.3–2.4 µs, and 3.08 ms for
+an export that calls an import 1,000 times against the estimated
+2.3–2.4 ms, both inside WP59 §5.7's "good to within 2×". The one-memory `touch`
+column is at the timer's floor.
