@@ -1,0 +1,15 @@
+PASS  an event is read while its stream is still open
+PASS  a second fetch asks for the next event
+PASS  and it is read from the same stream
+PASS  an event the server closes inside is not read
+PASS  an event whose last line ending a chunk splits
+PASS  a second fetch asks for the rest of the next one
+PASS  an event three chunks carry
+PASS  the last chunk ends the stream
+PASS  a stream that gives an id and a retry
+PASS  ends
+PASS  both outlive it
+PASS  a request with Last-Event-ID resumes after it
+PASS  a line inside the cap
+PASS  a line past it is refused, its stream still open
+net_sse_fetch: 14 passed, 0 failed, 0 skipped
