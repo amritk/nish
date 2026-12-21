@@ -1,0 +1,108 @@
+#!/usr/bin/env bash
+# WP56's gate bench (docs/wp56-flat-memory-generators.md, section 8): the peak
+# RSS and wall time of a file generator, by how many files it writes.
+#
+#   npm run build && bash bench/wp56-generator/run.sh [--rounds N]
+#   CPU=2 bash bench/wp56-generator/run.sh     # pin to another CPU
+#   NISH=<compiler> bash bench/wp56-generator/run.sh
+#
+# Every run reads one spec, 25 MB with 8,000 schemas, and builds the whole
+# model, then writes the first N schemas: one file each, plus an index. So N = 0
+# is the same run with generation skipped, and a row's RSS less that row's is
+# what generation added, with the spec and the model equal in both. A spec per
+# size would move the model along with the file count, which is the thing held
+# still here. The `single` rows put about 10 MB of schemas in one file.
+#
+# Every generator also runs as a byte-identical copy, which is the noise band.
+# A round runs every side once at every size, and each round starts from the
+# next side. Generators are checked to write identical files before the table.
+#
+# A new generator is one file here and its name in `generators` (and in
+# `singles`, if it has the mode). The samples stay in
+# build/bench/wp56-generator/samples.tsv. Linux only: `taskset`, bench/rss.c.
+set -euo pipefail
+
+root=$(cd "$(dirname "$0")/../.." && pwd)
+here="$root/bench/wp56-generator"
+out="$root/build/bench/wp56-generator"
+generators=(naive today)
+singles=(today)
+sizes=(0 1000 2000 4000 8000)
+# The count whose one file is the nearest to 10,000,000 bytes.
+single_count=3951
+rounds=5
+cpu="${CPU:-1}"
+
+usage() {
+  echo "usage: bash bench/wp56-generator/run.sh [--rounds N]" >&2
+  exit 2
+}
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --rounds)
+      [[ "${2:-}" =~ ^[1-9][0-9]*$ ]] || usage
+      rounds=$2
+      shift 2
+      ;;
+    *) usage ;;
+  esac
+done
+
+. "$root/scripts/nish-compiler.sh"
+nish_compiler "${NISH:-$root/build/nish}"
+nish_allow_panics "${compiler[@]}"
+
+mkdir -p "$out"
+clang -O2 "$root/bench/rss.c" -o "$out/rss"
+node "$here/make-spec.mjs" "$out/spec.json"
+sides=()
+for name in "${generators[@]}"; do
+  "${compiler[@]}" ${allow_panics[@]+"${allow_panics[@]}"} "$here/$name.ts" --link "$out/$name" \
+    > "$out/$name.log" 2>&1 || { cat "$out/$name.log" >&2; exit 1; }
+  cp "$out/$name" "$out/$name-copy"
+  sides+=("$name" "$name-copy")
+done
+
+# The first generator's files are the reference the others are compared with.
+# The runs that follow all start with a warm page cache because of these.
+for name in "${generators[@]}"; do
+  rm -rf "$out/files-$name"
+  mkdir "$out/files-$name"
+  "$out/$name" "$out/spec.json" "$out/files-$name" "${sizes[-1]}" > /dev/null
+  diff -r "$out/files-${generators[0]}" "$out/files-$name" > /dev/null \
+    || { echo "$name does not write the files ${generators[0]} does" >&2; exit 1; }
+done
+
+# One run of side $1 at $2 schemas, into an empty directory: a line of samples.
+sample() {
+  local side=$1 count=$2 mode=${3:-files} start end rss bytes
+  rm -rf "$out/files"
+  mkdir "$out/files"
+  start=$EPOCHREALTIME
+  rss=$(taskset -c "$cpu" "$out/rss" "$out/$side" "$out/spec.json" "$out/files" "$count" ${3:+"$3"})
+  end=$EPOCHREALTIME
+  bytes=$(find "$out/files" -type f -printf '%s\n' | awk '{ sum += $1 } END { print sum + 0 }')
+  printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$mode" "$count" "$side" "$rss" "$bytes" \
+    "$((${end/./} - ${start/./}))" >> "$out/samples.tsv"
+}
+
+printf 'mode\tcount\tside\trss_kb\tbytes\twall_us\n' > "$out/samples.tsv"
+for ((round = 0; round < rounds; round++)); do
+  for count in "${sizes[@]}"; do
+    for ((i = 0; i < ${#sides[@]}; i++)); do
+      sample "${sides[(i + round) % ${#sides[@]}]}" "$count"
+    done
+  done
+  for name in "${singles[@]}"; do
+    # The copy goes first in every other round.
+    pair=("$name" "$name-copy")
+    sample "${pair[round % 2]}" "$single_count" single
+    sample "${pair[(round + 1) % 2]}" "$single_count" single
+  done
+done
+rm -rf "$out/files" "$out"/files-*
+
+echo
+echo "$rounds rounds, CPU $cpu of $(sed -n 's/^model name[^:]*: //p' /proc/cpuinfo | head -1)"
+echo
+node "$here/summary.mjs" "$out/samples.tsv"
