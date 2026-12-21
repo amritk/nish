@@ -1155,6 +1155,10 @@ const STD_COUNTED = [
     what: "a MultipartReader over a three-part upload form, and the part count and field lookups",
   },
   {
+    name: "std-net-sse",
+    what: "an SseParser over a stream of 32 events, fed 1400 bytes at a time",
+  },
+  {
     name: "std-net-dns-config",
     what: "resolv.conf and hosts parsing, A and AAAA lookups in the hosts table, and address literals",
   },
