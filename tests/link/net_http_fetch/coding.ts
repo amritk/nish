@@ -1,0 +1,313 @@
+// `HttpOptions.decodeContent` through the blocking client: the answers of
+// `coded.ts`, read with `read` and with `readAll`. As in `checks.ts` the parent
+// serves and a child of the same binary fetches; this server takes one
+// connection at a time, since every answer closes its own.
+import { FetchSyncClient, HTTP_E_BODY_TOO_LARGE, HTTP_E_CONTENT_CODING, HTTP_E_PROTOCOL, HttpOptions, HttpRequest, HttpResponse, fetchSync, httpErrorName } from "nish/net/fetch";
+import { OutboundPolicy } from "nish/net/outbound";
+import { netClose, netLocalPort, netRead, netWrite, pollCreate, pollWait, tcpAccept, tcpListen } from "nish:net";
+import { platform, spawn, waitPid } from "nish:process";
+import { realpathSync } from "nish:fs";
+import { SHORT, codedAnswer, gzipBomb, longBody } from "./coded";
+
+const MIB: i64 = 1048576;
+
+const pause = (ms: i32): void => {
+  const loop: i32 = pollCreate();
+  const ready: i32[] = new Array<i32>(2);
+  pollWait(loop, ready, ms);
+  netClose(loop);
+};
+
+/** Milliseconds a connection may wait for its next byte before the server gives it up. */
+const PATIENCE: i32 = 10000;
+
+const serveOne = (fd: i32, bomb: u8[]): void => {
+  const buf: u8[] = new Array<u8>(8192);
+  let len: i32 = 0;
+  let waited: i32 = 0;
+  let head: string = "";
+  while (head.indexOf("\r\n\r\n") < 0) {
+    const n: i32 = netRead(fd, buf, len, toI32(buf.length) - len);
+    if (n === -11 && waited < PATIENCE) {
+      pause(1);
+      waited++;
+      continue;
+    }
+    if (n <= 0) {
+      return;
+    }
+    len += n;
+    head = String.fromBytes(buf, 0, len);
+  }
+  const out: u8[] = codedAnswer(head, bomb);
+  let at: i32 = 0;
+  waited = 0;
+  while (at < toI32(out.length)) {
+    const n: i32 = netWrite(fd, out, at, toI32(out.length) - at);
+    if (n === -11 && waited < PATIENCE) {
+      pause(1);
+      waited++;
+      continue;
+    }
+    // A client that refused the body has closed the connection.
+    if (n <= 0) {
+      return;
+    }
+    at += n;
+  }
+};
+
+const serve = (listen: i32, pid: i32): i32 => {
+  const bomb: u8[] = gzipBomb();
+  if (toI64(bomb.length) >= MIB) {
+    console.log(`FAIL  the bomb is ${toI32(bomb.length)} bytes on the wire, so its Content-Length is refused first`);
+    return 1;
+  }
+  const peer: u8[] = new Array<u8>(18);
+  while (true) {
+    const fd: i32 = tcpAccept(listen, peer);
+    if (fd >= 0) {
+      serveOne(fd, bomb);
+      netClose(fd);
+      continue;
+    }
+    const done: i32[] = waitPid(pid, 1);
+    if (done[0] !== 0) {
+      netClose(listen);
+      return done[1];
+    }
+    pause(1);
+  }
+};
+
+class Checks {
+  base: string;
+  passed: i32 = 0;
+  failed: i32 = 0;
+
+  constructor(port: string) {
+    this.base = `http://127.0.0.1:${port}`;
+  }
+
+  check(ok: boolean, what: string): void {
+    if (ok) {
+      this.passed += 1;
+      console.log(`PASS  ${what}`);
+    } else {
+      this.failed += 1;
+      console.log(`FAIL  ${what}`);
+    }
+  }
+}
+
+const decoding = (): HttpOptions => {
+  const options: HttpOptions = new HttpOptions();
+  options.useEnvProxy = false;
+  options.decodeContent = true;
+  return options;
+};
+
+/** The body of `path` as `readAll` gives it, or `error N`. */
+const whole = (t: Checks, client: FetchSyncClient, method: string, path: string): string => {
+  const res: HttpResponse | null = client.fetch(new HttpRequest(method, `${t.base}${path}`));
+  if (res === null) {
+    return `no response: ${client.errorText}`;
+  }
+  const body: u8[] | null = res.body.readAll(toI32(1073741824));
+  return body === null ? `error ${client.error}` : String.fromBytes(body, 0, toI32(body.length));
+};
+
+/** The same through `read`, `step` bytes at a time. */
+const pieces = (t: Checks, client: FetchSyncClient, path: string, step: i32): string => {
+  const res: HttpResponse | null = client.fetch(new HttpRequest("GET", `${t.base}${path}`));
+  if (res === null) {
+    return `no response: ${client.errorText}`;
+  }
+  const out: u8[] = [];
+  const buf: u8[] = new Array<u8>(step);
+  let n: i32 = res.body.read(buf, toI32(0), step);
+  while (n > 0) {
+    for (let i: i32 = 0; i < n; i++) {
+      out.push(buf[i]);
+    }
+    n = res.body.read(buf, toI32(0), step);
+  }
+  return n < 0 ? `error ${-n}` : String.fromBytes(out, 0, toI32(out.length));
+};
+
+/** `path` through both readers, with one client, answers `want`. */
+const both = (t: Checks, client: FetchSyncClient, path: string, want: string, what: string): void => {
+  const a: string = whole(t, client, "GET", path);
+  const b: string = pieces(t, client, path, toI32(7));
+  if (a !== want || b !== want) {
+    console.log(`  ${path}: readAll ${a.substring(0, 60)}, read ${b.substring(0, 60)}`);
+  }
+  t.check(a === want && b === want, what);
+};
+
+/**
+ * How far `Arena.used()` rose while `path` was read to its refusal, or -1 when
+ * it was not refused as too large. Nothing is given back before the scope ends,
+ * so a body gathered past the limit would show here.
+ */
+const refusedGrowth = (t: Checks, client: FetchSyncClient, path: string, all: boolean): i64 => {
+  const before: i64 = Arena.used();
+  const res: HttpResponse | null = client.fetch(new HttpRequest("GET", `${t.base}${path}`));
+  if (res === null) {
+    return -1;
+  }
+  if (all) {
+    if (res.body.readAll(toI32(1073741824)) !== null || client.error !== HTTP_E_BODY_TOO_LARGE) {
+      return -1;
+    }
+    return Arena.used() - before;
+  }
+  const buf: u8[] = new Array<u8>(65536);
+  let total: i64 = 0;
+  let n: i32 = res.body.read(buf, toI32(0), toI32(65536));
+  while (n > 0) {
+    total += toI64(n);
+    n = res.body.read(buf, toI32(0), toI32(65536));
+  }
+  return n === -HTTP_E_BODY_TOO_LARGE && total <= MIB ? Arena.used() - before : -1;
+};
+
+const bombChecks = (t: Checks, client: FetchSyncClient, path: string, what: string): void => {
+  // The first refusals pay for the client's decoder and buffers.
+  refusedGrowth(t, client, path, false);
+  refusedGrowth(t, client, path, true);
+  const before: i64 = Arena.used();
+  const read: i64 = refusedGrowth(t, client, path, false);
+  const all: i64 = refusedGrowth(t, client, path, true);
+  const kept: i64 = Arena.used() - before;
+  if (read < 0 || read >= MIB || all < 0 || all >= 4 * MIB || kept !== 0) {
+    console.log(`  ${path}: read grew the arena by ${read}, readAll by ${all}, ${kept} kept`);
+  }
+  t.check(read >= 0 && all >= 0, `${what} is HTTP_E_BODY_TOO_LARGE through read and readAll`);
+  t.check(read < MIB && all < 4 * MIB && kept === 0, `${what}: the arena rises under 1 MiB in read and under 4 MiB in readAll, and is flat after`);
+};
+
+export const codingClient = (port: string): i32 => {
+  const t: Checks = new Checks(port);
+  const client: FetchSyncClient = new FetchSyncClient(decoding());
+
+  // --- what is asked for
+  t.check(whole(t, client, "GET", "/accept") === "gzip, deflate", "decodeContent sends Accept-Encoding: gzip, deflate");
+  const own: HttpRequest = new HttpRequest("GET", `${t.base}/accept`);
+  own.header("accept-encoding", "identity");
+  const asked: HttpResponse | null = client.fetch(own);
+  const askedBody: u8[] | null = asked !== null ? asked.body.readAll(toI32(100)) : null;
+  t.check(askedBody !== null && String.fromBytes(askedBody, 0, toI32(askedBody.length)) === "identity", "the caller's own Accept-Encoding is sent alone");
+  const plainOptions: HttpOptions = new HttpOptions();
+  plainOptions.useEnvProxy = false;
+  const off: FetchSyncClient = new FetchSyncClient(plainOptions);
+  t.check(whole(t, off, "GET", "/accept") === "none", "without decodeContent no Accept-Encoding is sent");
+  const rawGzip: HttpResponse | null = off.fetch(new HttpRequest("GET", `${t.base}/gzip`));
+  const rawBytes: u8[] | null = rawGzip !== null ? rawGzip.body.readAll(toI32(1000)) : null;
+  t.check(rawBytes !== null && toI32(rawBytes.length) > 2 && rawBytes[0] === 31 && rawBytes[1] === 139, "without decodeContent a gzip body is given as it was sent");
+  t.check(whole(t, off, "GET", "/br") === SHORT, "without decodeContent no coding is refused");
+
+  // --- what is decoded
+  both(t, client, "/gzip", SHORT, "gzip is decoded");
+  both(t, client, "/x-gzip", SHORT, "x-gzip is decoded");
+  both(t, client, "/GZip", SHORT, "the coding's name has no case");
+  both(t, client, "/zlib", SHORT, "deflate in the zlib format is decoded");
+  both(t, client, "/raw", SHORT, "deflate with no zlib header is decoded");
+  both(t, client, "/identity", SHORT, "identity is given as it was sent");
+  both(t, client, "/plain", SHORT, "a body with no Content-Encoding is given as it was sent");
+  both(t, client, "/chunked-gzip", SHORT, "gzip split into one-byte chunks is decoded");
+  both(t, client, "/chunked-zlib", SHORT, "deflate split into one-byte chunks is decoded");
+  both(t, client, "/until-close", SHORT, "gzip that ends with the connection is decoded");
+  const long: u8[] = longBody();
+  const longText: string = String.fromBytes(long, 0, toI32(long.length));
+  both(t, client, "/long-gzip", longText, "a gzip body longer than the decoder's window is decoded");
+  both(t, client, "/long-zlib", longText, "a zlib body longer than the decoder's window is decoded");
+  both(t, client, "/long-raw", longText, "a raw deflate body longer than the decoder's window is decoded");
+  const once: HttpResponse | null = fetchSync(new HttpRequest("GET", `${t.base}/gzip`), decoding());
+  const onceBody: u8[] | null = once !== null ? once.body.readAll(toI32(1000)) : null;
+  t.check(onceBody !== null && String.fromBytes(onceBody, 0, toI32(onceBody.length)) === SHORT, "fetchSync decodes too");
+  const field: string | null = once !== null ? once.header("content-encoding") : null;
+  t.check(field !== null && field === "gzip", "the response's fields are left as they were sent");
+
+  // --- what has no body
+  t.check(whole(t, client, "HEAD", "/gzip") === "", "the answer to a HEAD is empty whatever its Content-Encoding");
+  t.check(whole(t, client, "HEAD", "/br") === "", "and is not refused for a coding that was not offered");
+  both(t, client, "/204", "", "a 204 labelled gzip is empty");
+  both(t, client, "/304", "", "a 304 labelled gzip is empty");
+  both(t, client, "/empty-gzip", "", "a zero-length body labelled gzip is empty");
+  both(t, client, "/empty-br", "", "a zero-length body labelled br is empty");
+
+  // --- what is refused
+  const refused: string = `error ${HTTP_E_CONTENT_CODING}`;
+  both(t, client, "/br", refused, "a coding that was not offered is HTTP_E_CONTENT_CODING");
+  both(t, client, "/stacked", refused, "two codings in one field are HTTP_E_CONTENT_CODING");
+  both(t, client, "/two-fields", refused, "two codings in two fields are HTTP_E_CONTENT_CODING");
+  t.check(httpErrorName(HTTP_E_CONTENT_CODING) === "content coding", "httpErrorName names HTTP_E_CONTENT_CODING");
+  const corrupt: string = `error ${HTTP_E_PROTOCOL}`;
+  both(t, client, "/bad-crc", corrupt, "a gzip body with a wrong CRC-32 is HTTP_E_PROTOCOL");
+  both(t, client, "/bad-size", corrupt, "a gzip body with a wrong length is HTTP_E_PROTOCOL");
+  both(t, client, "/bad-adler", corrupt, "a zlib body with a wrong Adler-32 is HTTP_E_PROTOCOL");
+  both(t, client, "/not-gzip", corrupt, "a body that is not gzip though it says so is HTTP_E_PROTOCOL");
+  both(t, client, "/dictionary", corrupt, "a zlib body that needs a dictionary is HTTP_E_PROTOCOL");
+  both(t, client, "/trailing-zlib", corrupt, "bytes after a zlib stream are HTTP_E_PROTOCOL");
+  both(t, client, "/trailing-raw", corrupt, "bytes after a raw deflate stream are HTTP_E_PROTOCOL");
+  both(t, client, "/cut-gzip", corrupt, "a gzip stream cut short is HTTP_E_PROTOCOL");
+  both(t, client, "/cut-gzip-trailer", corrupt, "a gzip trailer cut short is HTTP_E_PROTOCOL");
+  both(t, client, "/cut-zlib", corrupt, "a zlib stream cut short is HTTP_E_PROTOCOL");
+  both(t, client, "/cut-zlib-trailer", corrupt, "a zlib trailer cut short is HTTP_E_PROTOCOL");
+  both(t, client, "/cut-raw", corrupt, "a raw deflate stream cut short is HTTP_E_PROTOCOL");
+  both(t, client, "/one-byte", corrupt, "a deflate body of one byte is HTTP_E_PROTOCOL");
+  both(t, client, "/gzip", SHORT, "and the client decodes the next body after a refusal");
+
+  // --- redirects
+  const follow: HttpOptions = decoding();
+  follow.followRedirects = true;
+  both(t, new FetchSyncClient(follow), "/hop", SHORT, "a followed redirect's own body is discarded undecoded");
+  both(t, client, "/hop", refused, "and a redirect that is answered is decoded like any response");
+
+  // --- the limit
+  const exact: HttpOptions = decoding();
+  exact.maxBodyBytes = toI64(long.length);
+  both(t, new FetchSyncClient(exact), "/long-gzip", longText, "a gzip body of exactly maxBodyBytes is decoded");
+  both(t, new FetchSyncClient(exact), "/long-zlib", longText, "a zlib body of exactly maxBodyBytes is decoded");
+  const under: HttpOptions = decoding();
+  under.maxBodyBytes = toI64(long.length) - 1;
+  const tooLarge: string = `error ${HTTP_E_BODY_TOO_LARGE}`;
+  both(t, new FetchSyncClient(under), "/long-gzip", tooLarge, "a gzip body one byte past maxBodyBytes is HTTP_E_BODY_TOO_LARGE");
+  both(t, new FetchSyncClient(under), "/long-zlib", tooLarge, "a zlib body one byte past maxBodyBytes is HTTP_E_BODY_TOO_LARGE");
+  const negative: HttpOptions = decoding();
+  negative.maxBodyBytes = -1;
+  const none: FetchSyncClient = new FetchSyncClient(negative);
+  t.check(whole(t, none, "GET", "/gzip") !== SHORT && none.error === HTTP_E_BODY_TOO_LARGE, "a negative maxBodyBytes refuses a gzip body");
+  t.check(whole(t, none, "GET", "/zlib") !== SHORT && none.error === HTTP_E_BODY_TOO_LARGE, "and a deflate one");
+  const small: HttpOptions = decoding();
+  small.maxBodyBytes = 8 * MIB;
+  const policy: OutboundPolicy = new OutboundPolicy();
+  policy.maxBodyBytes = MIB;
+  policy.permit("127.0.0.1");
+  small.outbound = policy;
+  bombChecks(t, new FetchSyncClient(small), "/bomb", "256 MiB of gzipped zeros past an OutboundPolicy's 1 MiB");
+  const capped: HttpOptions = decoding();
+  capped.maxBodyBytes = MIB;
+  bombChecks(t, new FetchSyncClient(capped), "/bomb", "256 MiB of gzipped zeros past a 1 MiB maxBodyBytes");
+  bombChecks(t, new FetchSyncClient(capped), "/zlib-bomb", "4 MiB of deflated zeros past a 1 MiB maxBodyBytes");
+
+  console.log(`content coding: ${t.passed} passed, ${t.failed} failed`);
+  return t.failed;
+};
+
+/** Serves the coded answers to a child that runs `codingClient`; its exit status. */
+export const codingChecks = (): i32 => {
+  const self: string = platform === "linux" ? realpathSync("/proc/self/exe").unwrapOr(process.argv[0]) : process.argv[0];
+  const listen: i32 = tcpListen("127.0.0.1", 0, 64);
+  if (listen < 0) {
+    console.log("FAIL  the coding server could not listen");
+    return 1;
+  }
+  const pid: i32 = spawn([self, "coding-client", `${netLocalPort(listen)}`]);
+  if (pid <= 0) {
+    console.log("FAIL  the coding client could not be started");
+    return 1;
+  }
+  return serve(listen, pid);
+};

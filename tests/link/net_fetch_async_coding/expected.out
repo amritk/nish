@@ -1,0 +1,39 @@
+PASS  decodeContent sends Accept-Encoding: gzip, deflate
+PASS  the caller's own Accept-Encoding is sent alone
+PASS  without decodeContent no Accept-Encoding is sent
+PASS  without decodeContent no coding is refused
+PASS  gzip is decoded
+PASS  x-gzip is decoded
+PASS  deflate in the zlib format is decoded
+PASS  deflate with no zlib header is decoded
+PASS  identity is given as it was sent
+PASS  a body with no Content-Encoding is given as it was sent
+PASS  gzip split into one-byte chunks is decoded
+PASS  deflate split into one-byte chunks is decoded
+PASS  gzip that ends with the connection is decoded
+PASS  a gzip body longer than the decoder's window is decoded
+PASS  a zlib body longer than the decoder's window is decoded
+PASS  a raw deflate body longer than the decoder's window is decoded
+PASS  the answer to a HEAD is empty and not refused
+PASS  a 204 labelled gzip is empty
+PASS  a 304 labelled gzip is empty
+PASS  a zero-length body labelled gzip is empty
+PASS  a zero-length body labelled br is empty
+PASS  a coding that was not offered is HTTP_E_CONTENT_CODING
+PASS  two codings are HTTP_E_CONTENT_CODING
+PASS  a gzip body with a wrong CRC-32 is HTTP_E_PROTOCOL
+PASS  a zlib body with a wrong Adler-32 is HTTP_E_PROTOCOL
+PASS  a gzip stream cut short is HTTP_E_PROTOCOL
+PASS  a zlib trailer cut short is HTTP_E_PROTOCOL
+PASS  a raw deflate stream cut short is HTTP_E_PROTOCOL
+PASS  a followed redirect's own body is discarded undecoded
+PASS  and a redirect that is answered is decoded like any response
+PASS  a gzip body of exactly maxBodyBytes is decoded
+PASS  a zlib body of exactly maxBodyBytes is decoded
+PASS  a gzip body one byte past maxBodyBytes is HTTP_E_BODY_TOO_LARGE
+PASS  a zlib body one byte past maxBodyBytes is HTTP_E_BODY_TOO_LARGE
+PASS  256 MiB of gzipped zeros past a 1 MiB maxBodyBytes: refused each time, and Arena.used() is flat
+PASS  4 MiB of deflated zeros past a 1 MiB maxBodyBytes: refused each time, and Arena.used() is flat
+PASS  256 MiB of gzipped zeros past an OutboundPolicy's 1 MiB: refused each time, and Arena.used() is flat
+PASS  the server stops
+content coding, async: 38 passed, 0 failed
