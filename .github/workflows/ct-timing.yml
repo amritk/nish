@@ -24,7 +24,7 @@
 # run 39733213208 (10 runs) found 0 of 540 function-runs above 4.5 on either
 # runner.
 #
-# A dispatch with `p256_runs` set (a whole number, at most 20) is how a P-256
+# A dispatch with `p256_runs` set (a whole number, at most 10) is how a P-256
 # reading that follows the CPU is looked into (CT-24 in docs/security/
 # ct-verification.md): on each runner it times the P-256 fixture that many
 # times against each fixed class (`--fixed-class`), zeros and then the
@@ -51,7 +51,7 @@ on:
         type: number
         default: 0
       p256_runs:
-        description: "P-256 runs (0 to 20) against each fixed class instead of the timing run: whether a P-256 reading repeats on this CPU"
+        description: "P-256 runs (0 to 10) against each fixed class instead of the timing run: whether a P-256 reading repeats on this CPU"
         type: number
         default: 0
 
@@ -72,8 +72,9 @@ jobs:
   timing:
     name: timing (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
-    # A timing run, with its A/A pass, takes about three minutes on either
-    # runner; an `aa_runs` A/A run about a minute and a half, so 50 fit.
+    # The timing step, A/A pass included, took 8 to 12 minutes in the runs of
+    # 2026-11-09 to 2026-12-21. The P-256 fixture is about a third of what it
+    # times, so the 20 harness runs of `p256_runs` 10 fit.
     timeout-minutes: 120
     strategy:
       fail-fast: false
@@ -156,7 +157,7 @@ jobs:
             refuse "$1 must be a whole number from 0 to $3, not '$2'"
           }
           whole aa_runs "$AA_RUNS" 50
-          whole p256_runs "$P256_RUNS" 20
+          whole p256_runs "$P256_RUNS" 10
           if [ "$AA_RUNS" -gt 0 ] && [ "$P256_RUNS" -gt 0 ]; then
             refuse "aa_runs and p256_runs each replace the timing run: set one"
           fi

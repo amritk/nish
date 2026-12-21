@@ -21311,43 +21311,67 @@ if (dealtHere("cryptoChecks")) {
       // tests/ct-timing.js's class 0. The harness runs with the fewest samples it
       // takes and its exit status is not read: the readings are the weekly job's,
       // and what is checked is the driver it writes and the filler that driver calls.
-      const timingDriver = path.join(root, "build", "ct-timing", "ct_asm_aes.c")
-      const fillsOf = (...flags) => {
-        fs.rmSync(timingDriver, { force: true })
+      const preparesOf = (fixture, ...flags) => {
+        const driver = path.join(root, "build", "ct-timing", `${fixture}.c`)
+        fs.rmSync(driver, { force: true })
         const run = spawnSync(
           process.execPath,
           [
             path.join(root, "tests", "ct-timing.js"),
-            ...["--nish", NISH, "--samples", "1000", "--seed", "1", "--no-aa", ...flags, "ct_asm_aes"],
+            ...["--nish", NISH, "--samples", "1000", "--seed", "1", "--no-aa", ...flags, fixture],
           ],
           { cwd: root, encoding: "utf8", timeout: 300000 }
         )
-        if (!fs.existsSync(timingDriver)) {
-          return { problem: `no driver written:\n${run.stderr}`, secret: [], zeroStop: [] }
+        if (!fs.existsSync(driver)) {
+          return { problem: `${fixture}: no driver written:\n${run.stderr}\n`, functions: [] }
         }
-        const secret = []
-        const zeroStop = []
-        for (const part of fs.readFileSync(timingDriver, "utf8").split("_prepare(int c) {\n").slice(1)) {
-          const words = [...part.matchAll(/^ {2}ct_fill\(.*, c, (\w+)\);$/gm)].map((m) => m[1])
-          ;(/_call\(void\) \{[^\n]*\baesPackToZeroByte\(/.test(part) ? zeroStop : secret).push(...words)
-        }
-        return { problem: "", secret, zeroStop }
+        const functions = fs
+          .readFileSync(driver, "utf8")
+          .split("_prepare(int c) {\n")
+          .slice(1)
+          .map((part) => ({
+            called: part.match(/_call\(void\) \{ (?:sink = )?(?:\(\w+\))*(\w+)\(/)?.[1] ?? "?",
+            words: [...part.matchAll(/^ {2}ct_fill\(.*, c, (\w+)\);$/gm)].map((m) => m[1]),
+            publics: [...part.matchAll(/^ {2}ct_fill\(.*, 0, (\w+)\);$/gm)].map((m) => m[1]),
+          }))
+        return { problem: "", functions }
       }
-      const halfFills = fillsOf()
-      const zeroFills = fillsOf("--fixed-class", "zero")
-      const fixedWord = halfFills.secret[0] ?? "0"
+      const zeroStops = ["aesPackToZeroByte", "ctChacha20XorIntoToZero", "ct_first_nonzero", "ct_work_if"]
+      const halfRuns = ["ct_asm_aes", "ct_asm_chacha20poly1305", "ct_asm_x25519", "ct_asm_mlkem_sha3"].map((fixture) =>
+        preparesOf(fixture)
+      )
+      const zeroRun = preparesOf("ct_asm_aes", "--fixed-class", "zero")
+      const timedFunctions = halfRuns.flatMap((run) => run.functions)
+      const wordsOf = (functions) => functions.flatMap((f) => f.words)
+      const isZeroStop = (f) => zeroStops.includes(f.called)
+      const halfWords = wordsOf(timedFunctions.filter((f) => !isZeroStop(f)))
+      const fixedWord = halfWords[0] ?? "0"
       const wordBytes = [...Buffer.from(BigInt(fixedWord.replace(/u$/, "")).toString(16).padStart(16, "0"), "hex")]
       const weightOf = (byte) => byte.toString(2).replaceAll("0", "").length
+      const drivers = `${[...halfRuns, zeroRun].map((run) => run.problem).join("")}\n${timedFunctions
+        .map((f) => `${f.called}: ${f.words.join(" ")}; public ${f.publics.join(" ")}`)
+        .join("\n")}\n--fixed-class zero: ${wordsOf(zeroRun.functions).join(" ")}`
       check(
-        "ct_asm: tests/ct-timing.js fixes class 0 to one word with four bits set in every byte, to zero for a control that stops at a zero, and to zero everywhere under --fixed-class zero",
-        halfFills.secret.length > 0 &&
-          halfFills.secret.every((word) => word === fixedWord) &&
+        "ct_asm: tests/ct-timing.js fixes class 0 to one word with four bits set in every byte, and to zero under --fixed-class zero",
+        halfRuns.every((run) => wordsOf(run.functions.filter((f) => !isZeroStop(f))).length > 0) &&
+          halfWords.every((word) => word === fixedWord) &&
           wordBytes.every((byte) => weightOf(byte) === 4) &&
-          halfFills.zeroStop.length > 0 &&
-          halfFills.zeroStop.every((word) => word === "0") &&
-          zeroFills.secret.length === halfFills.secret.length &&
-          zeroFills.secret.every((word) => word === "0"),
-        `${halfFills.problem}${zeroFills.problem}\nhalf: ${halfFills.secret.join(" ")}; zero-stop: ${halfFills.zeroStop.join(" ")}\nzero: ${zeroFills.secret.join(" ")}`
+          wordsOf(zeroRun.functions).length === wordsOf(halfRuns[0].functions).length &&
+          wordsOf(zeroRun.functions).every((word) => word === "0"),
+        drivers
+      )
+      check(
+        "ct_asm: tests/ct-timing.js keeps class 0 zero for the two controls that stop at a zero and for a domain's own controls",
+        zeroStops.every((name) => timedFunctions.some((f) => f.called === name && f.words.length > 0)) &&
+          wordsOf(timedFunctions.filter(isZeroStop)).every((word) => word === "0"),
+        drivers
+      )
+      check(
+        "ct_asm: tests/ct-timing.js times sha3XorBlock and its branching control at SHA3-256's rate",
+        ["sha3XorBlock", "sha3XorBlockBranching"].every((name) =>
+          timedFunctions.some((f) => f.called === name && f.publics.includes("136"))
+        ),
+        drivers
       )
 
       // The filler: class 0 is the word it is given, repeated, whatever the length;
