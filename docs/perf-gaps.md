@@ -1087,9 +1087,13 @@ it. The row stays open and escalated.
 the side this bench takes. Reaching Rust native needs a tune that leaves
 nbody where it is, which needs the `cmov` conversion to reach the one loop
 rather than the whole module, or profile data (`scripts/build.sh --pgo-use`).
-#3567 tried the codegen shapes below at 825f2acb, and none that could ship
-closes it (the one that times level, expecting `Err`, stays rejected); the
-row is still 1.156 × Rust native there (129.7 ms against 112.2 ms).
+#3567 tried the hint shapes and three codegen shapes below at 825f2acb.
+None that could ship closes the gap (the one that times level, expecting
+`Err`, stays rejected). The row is still 1.156 × Rust native there (129.7 ms
+against 112.2 ms). Against Rust -O3 built for the same untuned target, Nish
+already runs fewer instructions (8.00 per iteration against 8.50). The gap is
+Rust's `target-cpu=native`, which unrolls five times where both untuned builds
+unroll twice ([the unroll cause](#3567-why-rust-unrolls-five-times-and-nish-twice)).
 
 ### #3567: reproduction at 825f2acb
 
@@ -1156,6 +1160,114 @@ spreads 33%: the host was noisy).
 None of the four shapes tried closes the gap without biasing the hint
 toward `Err`. The row stays open with the
 cause named under "Left open".
+
+### #3567: the hot loop, op by op
+
+Post-`opt -O3` IR of the loop body at 825f2acb, Nish (`--profile speed`'s
+`.ll` through `opt -O3`) against rustc `-C opt-level=3 -C
+target-cpu=native` (`--emit=llvm-ir`). Rust's body is read from its first
+unrolled copy. `half` and `combine` are inlined on both sides.
+
+| op | Nish | Rust native |
+| --- | ---: | ---: |
+| `add` (`i + acc`, `+ combine`, `i + 1`) | 3 | 3 |
+| `and` (the two `& 0xffff`, the parity bit) | 3 | 3 (`& 32767` after the shift, in place of Nish's `& 65535` before it) |
+| `lshr exact` (`n / 2`) | 1 | 1 |
+| `icmp` (parity, trip count) | 2 | 2 |
+| scalar `select` (the `-1` from `combine`) | 1 | 1 |
+| `insertvalue { i1, i32, i32 }` (`half`'s two arms) | 2 | 0 |
+| `select { i1, i32, i32 }` (`half`'s return) | 1 | 0 |
+| `extractvalue` (tag and `Ok` slot in `combine`) | 2 | 0 |
+
+- **Result packing.** The five aggregate ops are all Nish has beyond Rust.
+  Rust's `Result<i32, i32>` is already gone by this point.
+- **Sign fixups.** Neither side keeps one. `(i + acc) & 0xffff` is known to
+  be non-negative, so InstCombine turns `srem` into `and 1` and `sdiv` into
+  `lshr exact` on both sides. `src/bounds.ts` has nothing left to prove.
+- **Overflow checks.** Neither side has a `*.with.overflow` intrinsic.
+  Nish's `acc + combine(...)` is a plain `add nsw` before `opt`.
+- **Machine code.** The aggregate ops leave no instruction behind: each
+  unrolled copy of the loop body is `test $0x1; jne` to an out-of-line
+  `mov $0xffff; jmp back`, then the `Ok` path's `shr`, `add` and `movzwl`.
+  What stays beyond Rust's code is one `lea` and one `dec` in the first copy,
+  where Rust uses a single `lea` with a negative offset, and the block layout
+  `Err` takes (named in the reproduction above).
+
+So the only ops a codegen change in `src/codegen/result.ts` can remove are
+the five aggregate ones. They cost nothing after ISel, but they do cost in
+the loop-size estimate below.
+
+### #3567: why Rust unrolls five times and Nish twice
+
+The factor comes from the target CPU, not from Nish's ops. The unroller's
+threshold and its runtime-unroll preferences are per subtarget:
+
+- `opt -O3 -mcpu=x86-64` on Nish's LTO module unrolls twice;
+  `-mcpu=emeraldrapids` (this host's `native`) unrolls five times.
+- rustc with `-C target-cpu=x86-64` unrolls twice; with `native`, five
+  times.
+
+Loop sizes, read from a threshold sweep (`opt -O3 -mcpu=x86-64
+-unroll-threshold=T`; opt 18 has no `-debug-only` here). LLVM 18 picks a
+partial count of (T − 2)/(LoopSize − 2):
+
+| side | LoopSize | no unroll | x2 | x4 | x5 |
+| --- | ---: | --- | --- | --- | --- |
+| Nish | 14 | T ≤ 24 | T 26–46 | T 50–60 | |
+| Rust | 11 | | T 20–34 | T 38–46 | T ≥ 50 |
+
+Nish's 3 extra units are the aggregate `insertvalue`/`select`/`extractvalue`
+ops above. At the generic subtarget's threshold both sides land on x2.
+Reaching x4 there would need a LoopSize of 8, below Rust's 11.
+
+The unroll is not what makes Nish slower than Rust at the same target.
+Rust -O3 untuned, the target Nish builds for, runs 1,700,431,311
+instructions, or 8.50 per iteration. Nish runs 8.00 and Rust native 7.40.
+Nish already beats Rust when both build for the same CPU. The whole gap to
+the row's Rust side is `-C target-cpu=native`, which #3567 rules out for
+Nish.
+
+### #3567: the codegen shapes
+
+Three shapes of `src/codegen/result.ts`'s output, kept or rejected by the
+cachegrind count over the 200M iterations (`valgrind --tool=cachegrind
+--cache-sim=no`; per iteration = I refs / 200M). Each one is a hand edit of
+`bench/result.ts`'s `.ll` from `--profile speed` at 825f2acb, built with
+`scripts/build.sh X.ll runtime/runtime.c --profile speed`. Shape A was also
+built through the compiler, with the change made in `result.ts`. Every
+binary prints 15873. The shipped `.ll` built the same way runs
+1,600,260,424 (8.00).
+
+| Shape | where in `result.ts` | I refs | per iteration | kept |
+| --- | --- | ---: | ---: | --- |
+| shipped | | 1,600,260,424 | 8.00 | yes |
+| A: one payload slot for both arms | `armsForArm`, `armsForObject`, `unpackArms` | 2,900,260,432 | 14.50 | no |
+| B: `!prof` branch weights 1:2000 on the tag `br` in place of `llvm.expect.i1` | `emitDiscriminantTest` | byte-identical binary | 8.00 | no change |
+| C1: `half`'s `Ok` block laid before its `Err` block | `armsForArm`'s callers | byte-identical binary | 8.00 | no change |
+| C2: an `Err`-cold weight on the constructor's branch in `half`, and the hint | the constructor site | 2,600,260,439 | 13.00 | no |
+| C3: the constructor weight alone, no hint in `combine` | the constructor site | 2,400,260,440 | 12.00 | no |
+
+- **A** writes `Ok` and `Err` to field 1 and never writes field 2. The
+  object form selects the payload by tag. It removes one `insertvalue`
+  lane, but the shared slot hands InstCombine `select(odd, n, n >> 1)`,
+  which it folds into a variable shift: `n >> (odd ^ 1)` (`mov %r8d,%ecx;
+  xor $1,%cl; shr %cl,%edx`). The loop is still unrolled twice and runs
+  about six more instructions per iteration. The compiler build (2,900,260,432)
+  matches the hand prototype (2,900,260,420).
+- **B** gives the same binary because `LowerExpectIntrinsic` already turns
+  the hint into that `!prof` before any pass that reads it. A with B is A.
+- **C1** gives the same binary: block placement reorders `half`'s arms
+  after inlining, whatever order the emitter writes.
+- **C2 and C3** weight the branch where `half` builds the `Result`, so
+  SimplifyCFG keeps it a branch and the tag becomes a phi of constants.
+  The tag is then tested again in `combine` (`mov $1,%r8b; test; cmov`).
+  Jump threading does not merge the two tests, and the loop is no longer
+  unrolled (`inc` and `cmp $0xbebc200` on every iteration).
+
+None of the three closes the gap. The aggregate ops are free after ISel,
+and the cost of removing them from the loop-size estimate is a fold that
+costs more than it saves (A). The layout shapes (B, C1) do not reach the
+binary, and weighting at the constructor (C2, C3) loses the unroll.
 
 ### #3567: the headline gate run
 
