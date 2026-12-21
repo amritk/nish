@@ -33304,6 +33304,7 @@ const DECLARED = [
     "tests/cases/iface_method_sig.ts",
     "tests/cases/iface_method_sig_generic.ts",
     "tests/cases/gen_constraint_iface_method.ts",
+    "tests/cases/gen_constraint_iface_method_class.ts",
   ].map((program) => ({
     program,
     file: "exit",
