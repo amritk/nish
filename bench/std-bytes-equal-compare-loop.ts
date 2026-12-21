@@ -9,11 +9,15 @@ const inside = (a: u8[], aFrom: i32, b: readonly u8[], bFrom: i32, count: i32): 
 
 /** Orders the two windows a byte at a time; 2 for a range outside. */
 const cmpLoop = (a: u8[], aFrom: i32, b: readonly u8[], bFrom: i32, count: i32): i32 => {
-  if (!inside(a, aFrom, b, bFrom, count)) return 2
+  if (!inside(a, aFrom, b, bFrom, count)) {
+    return 2
+  }
   for (let i: i32 = 0; i < count; i++) {
     const x: u8 = a[aFrom + i]
     const y: u8 = b[bFrom + i]
-    if (x !== y) return x < y ? -1 : 1
+    if (x !== y) {
+      return x < y ? -1 : 1
+    }
   }
   return 0
 }
@@ -23,14 +27,75 @@ const TEXT_BYTES: i32 = 65536
 
 /** Eight keywords, packed end to end. */
 const KEYWORDS: readonly u8[] = [
-  108, 101, 116, // let
-  99, 111, 110, 115, 116, // const
-  102, 117, 110, 99, 116, 105, 111, 110, // function
-  114, 101, 116, 117, 114, 110, // return
-  105, 110, 116, 101, 114, 102, 97, 99, 101, // interface
-  105, 109, 112, 108, 101, 109, 101, 110, 116, 115, // implements
-  101, 120, 116, 101, 110, 100, 115, // extends
-  97, 98, 115, 116, 114, 97, 99, 116, 95, 99, 108, 97, 115, 115, 95, 109, 101, 116, 104, 111, 100, // abstract_class_method
+  108,
+  101,
+  116, // let
+  99,
+  111,
+  110,
+  115,
+  116, // const
+  102,
+  117,
+  110,
+  99,
+  116,
+  105,
+  111,
+  110, // function
+  114,
+  101,
+  116,
+  117,
+  114,
+  110, // return
+  105,
+  110,
+  116,
+  101,
+  114,
+  102,
+  97,
+  99,
+  101, // interface
+  105,
+  109,
+  112,
+  108,
+  101,
+  109,
+  101,
+  110,
+  116,
+  115, // implements
+  101,
+  120,
+  116,
+  101,
+  110,
+  100,
+  115, // extends
+  97,
+  98,
+  115,
+  116,
+  114,
+  97,
+  99,
+  116,
+  95,
+  99,
+  108,
+  97,
+  115,
+  115,
+  95,
+  109,
+  101,
+  116,
+  104,
+  111,
+  100, // abstract_class_method
 ]
 
 /** Where each keyword starts in KEYWORDS, and one past the last. */
@@ -84,7 +149,9 @@ export const main = (): i32 => {
     let prevLen: i32 = 0
     while (at < len) {
       let end: i32 = at
-      while (end < len && buf[end] !== 32) end += 1
+      while (end < len && buf[end] !== 32) {
+        end += 1
+      }
       const width: i32 = end - at
       for (let k: i32 = 0; k < 8; k++) {
         const from: i32 = STARTS[k]
@@ -95,7 +162,9 @@ export const main = (): i32 => {
       }
       const shorter: i32 = width < prevLen ? width : prevLen
       const order: i32 = cmpLoop(buf, at, buf, prev, shorter)
-      if (order !== 2) orders += toI64(order)
+      if (order !== 2) {
+        orders += toI64(order)
+      }
       prev = at
       prevLen = width
       at = end + 1

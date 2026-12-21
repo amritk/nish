@@ -15,14 +15,75 @@ const TEXT_BYTES: i32 = 65536
 
 /** Eight keywords, packed end to end. */
 const KEYWORDS: readonly u8[] = [
-  108, 101, 116, // let
-  99, 111, 110, 115, 116, // const
-  102, 117, 110, 99, 116, 105, 111, 110, // function
-  114, 101, 116, 117, 114, 110, // return
-  105, 110, 116, 101, 114, 102, 97, 99, 101, // interface
-  105, 109, 112, 108, 101, 109, 101, 110, 116, 115, // implements
-  101, 120, 116, 101, 110, 100, 115, // extends
-  97, 98, 115, 116, 114, 97, 99, 116, 95, 99, 108, 97, 115, 115, 95, 109, 101, 116, 104, 111, 100, // abstract_class_method
+  108,
+  101,
+  116, // let
+  99,
+  111,
+  110,
+  115,
+  116, // const
+  102,
+  117,
+  110,
+  99,
+  116,
+  105,
+  111,
+  110, // function
+  114,
+  101,
+  116,
+  117,
+  114,
+  110, // return
+  105,
+  110,
+  116,
+  101,
+  114,
+  102,
+  97,
+  99,
+  101, // interface
+  105,
+  109,
+  112,
+  108,
+  101,
+  109,
+  101,
+  110,
+  116,
+  115, // implements
+  101,
+  120,
+  116,
+  101,
+  110,
+  100,
+  115, // extends
+  97,
+  98,
+  115,
+  116,
+  114,
+  97,
+  99,
+  116,
+  95,
+  99,
+  108,
+  97,
+  115,
+  115,
+  95,
+  109,
+  101,
+  116,
+  104,
+  111,
+  100, // abstract_class_method
 ]
 
 /** Where each keyword starts in KEYWORDS, and one past the last. */
@@ -76,7 +137,9 @@ export const main = (): i32 => {
     let prevLen: i32 = 0
     while (at < len) {
       let end: i32 = at
-      while (end < len && buf[end] !== 32) end += 1
+      while (end < len && buf[end] !== 32) {
+        end += 1
+      }
       const width: i32 = end - at
       for (let k: i32 = 0; k < 8; k++) {
         const from: i32 = STARTS[k]
@@ -87,7 +150,9 @@ export const main = (): i32 => {
       }
       const shorter: i32 = width < prevLen ? width : prevLen
       const order = compareBytes(buf, at, buf, prev, shorter)
-      if (order.ok) orders += toI64(order.value)
+      if (order.ok) {
+        orders += toI64(order.value)
+      }
       prev = at
       prevLen = width
       at = end + 1

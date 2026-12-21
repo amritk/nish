@@ -1292,7 +1292,11 @@ export const indexOfByte = (b: u8[], byte: u8, from: i32, to: i32): i32 => {
  * a length, so none of them can overflow.
  */
 const rangesInside = (a: readonly u8[], aFrom: i32, b: readonly u8[], bFrom: i32, count: i32): boolean =>
-  count >= 0 && aFrom >= 0 && bFrom >= 0 && aFrom <= toI32(a.length) - count && bFrom <= toI32(b.length) - count
+  count >= 0 &&
+  aFrom >= 0 &&
+  bFrom >= 0 &&
+  aFrom <= toI32(a.length) - count &&
+  bFrom <= toI32(b.length) - count
 
 /**
  * The order of `a[aFrom, aFrom + count)` against `b[bFrom, bFrom + count)`,
@@ -1387,7 +1391,7 @@ export const compareBytes = (
   aFrom: i32,
   b: readonly u8[],
   bFrom: i32,
-  count: i32,
+  count: i32
 ): Result<i32, string> => {
   if (rangesInside(a, aFrom, b, bFrom, count)) {
     return Ok(orderWalk(a, aFrom, b, bFrom, count))
@@ -1396,7 +1400,9 @@ export const compareBytes = (
     return Err(`compareBytes: a count of ${count} is negative`)
   }
   if (aFrom < 0 || aFrom > toI32(a.length) - count) {
-    return Err(`compareBytes: a[${aFrom}, ${toI64(aFrom) + toI64(count)}) lies outside an array of ${a.length}`)
+    return Err(
+      `compareBytes: a[${aFrom}, ${toI64(aFrom) + toI64(count)}) lies outside an array of ${a.length}`
+    )
   }
   return Err(`compareBytes: b[${bFrom}, ${toI64(bFrom) + toI64(count)}) lies outside an array of ${b.length}`)
 }
