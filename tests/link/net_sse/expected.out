@@ -48,6 +48,7 @@ PASS  2147483647 is the largest retry
 PASS  2147483648 is ignored
 PASS  a value of 40 digits is ignored
 PASS  and the next retry is not
+PASS  4294967296 is not 0
 PASS  4294967297 is not 1
 PASS  a line of maxLineBytes
 PASS  refused: a data line one byte longer
@@ -102,4 +103,4 @@ PASS  feed takes nothing once refused
 PASS  and end answers the code
 PASS  nor the line ending after part of a mark refused
 PASS  a limit changed later changes nothing
-net_sse: 104 passed, 0 failed, 0 skipped
+net_sse: 105 passed, 0 failed, 0 skipped

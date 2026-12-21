@@ -261,6 +261,7 @@ const retries = (t: Suite): void => {
   t.eqStr("2147483648 is ignored", read("retry:5\nretry:2147483648\ndata:a\n\n"), "|a||5 0");
   t.eqStr("a value of 40 digits is ignored", read(`retry:5\nretry:${repeat("9", 40)}\ndata:a\n\n`), "|a||5 0");
   t.eqStr("and the next retry is not", read("retry:x\nretry:6\ndata:a\n\n"), "|a||6 0");
+  t.eqStr("4294967296 is not 0", read("retry:4294967296\ndata:a\n\n"), "|a||-1 0");
   t.eqStr("4294967297 is not 1", read("retry:4294967297\ndata:a\n\n"), "|a||-1 0");
 };
 
