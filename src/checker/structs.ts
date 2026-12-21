@@ -826,7 +826,9 @@ const evaluatedInitializer = (ctx: CheckContext, init: Node): boolean => {
     case NodeKind.Array:
       return init.children.length > 0
     case NodeKind.Member:
-      return !(init.children[0].kind === NodeKind.Ident && ctx.program.enumNamed(init.children[0].text) !== null)
+      return !(
+        init.children[0].kind === NodeKind.Ident && ctx.program.enumNamed(init.children[0].text) !== null
+      )
     case NodeKind.New: {
       const callee = init.children[0]
       if (callee.kind !== NodeKind.Ident || init.children[1].children.length > 0) {
@@ -835,12 +837,7 @@ const evaluatedInitializer = (ctx: CheckContext, init: Node): boolean => {
       if (ctx.program.struct(callee.text) === null || ctx.program.structTemplate(callee.text) !== null) {
         return true
       }
-      for (const arg of init.children[2].children) {
-        if (!constantArgument(ctx, arg)) {
-          return true
-        }
-      }
-      return false
+      return !init.children[2].children.every((arg) => constantArgument(ctx, arg))
     }
     default:
       return !optionalDefault(init)
@@ -956,7 +953,10 @@ const collectField = (ctx: CheckContext, owner: StructInfo, decl: Node): void =>
       // that reads the object or the constructor's own names. A secret is
       // made where its owner can see it wiped, never as a side effect of `new`.
       if (type !== T_ERROR && ctx.table.holdsSecret(type)) {
-        ctx.error(initializer, `${what} holds a secret, so its initializer must be a literal: assign it in the constructor`)
+        ctx.error(
+          initializer,
+          `${what} holds a secret, so its initializer must be a literal: assign it in the constructor`
+        )
         field.initializer = initializer
       }
     } else if (optional && !optionalDefault(initializer)) {
@@ -1366,15 +1366,14 @@ const declareMethodTemplate = (ctx: CheckContext, owner: StructInfo, decl: Node)
 
 /** Whether `node` holds a `new` of the class named `name`, at any depth. */
 const constructsClass = (node: Node, name: string): boolean => {
-  if (node.kind === NodeKind.New && node.children[0].kind === NodeKind.Ident && node.children[0].text === name) {
+  if (
+    node.kind === NodeKind.New &&
+    node.children[0].kind === NodeKind.Ident &&
+    node.children[0].text === name
+  ) {
     return true
   }
-  for (const child of node.children) {
-    if (constructsClass(child, name)) {
-      return true
-    }
-  }
-  return false
+  return node.children.some((child) => constructsClass(child, name))
 }
 
 /**
@@ -1495,10 +1494,7 @@ const lowerFieldInitializers = (ctx: CheckContext, owner: StructInfo, decl: Node
     return
   }
   const body = ctorDecl.children[1]
-  for (const statement of body.children) {
-    lowered.push(statement)
-  }
-  body.children = lowered
+  body.children = [...lowered, ...body.children]
   ctx.program.grewNodes()
 }
 
