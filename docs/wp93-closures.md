@@ -1,6 +1,7 @@
 # WP93: Stored callbacks for signals — design note
 
-**Status: S1 in progress.** Plan: `.claude/plans/wp93-closures.plan.md`
+**Status: done.** Every stage is merged: S1 #3287, S2 #3288, S3 #3451, S4 #3459,
+S5 #3493, S6 #3492. Plan: `.claude/plans/wp93-closures.plan.md`
 (issue [#2409](https://github.com/amritk/nish/issues/2409)). S1 writes this
 note; S2 and S3 each add only their own `## S2 …` / `## S3 …` section, and
 later stages record their figures here.

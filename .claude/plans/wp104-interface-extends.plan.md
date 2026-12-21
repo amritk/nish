@@ -8,6 +8,7 @@ stages:
     title: WP104 S1 — a non-generic interface extends one interface
     goal: The extends clause on a non-generic interface compiles as a field prefix with transitive widening, and every form the prefix cannot hold is refused by name
     verification: The new tests/cases goldens (.ll, llvm-as, native round trip with .out) and every new reject case pass; every command under Verification passes, node tests/nish-cmp.js and its --no-sidecars run included; nish-cmp shows no IR change for a program that does not write extends, and each corpus program that flips gets a DECLARED entry
+    labels: [needs-decision]
     issue: 3149
     todos:
       - id: s1-accept
@@ -83,6 +84,7 @@ stages:
     title: WP104 S3 — union variants with a shared base
     goal: A discriminated-union variant may extend a base interface whose fields every variant shares, with the tag still the first field, in the form the decision below settles
     verification: The variant-with-base cases (accept with golden .ll and round trip, and rejects for a base without the tag first or a variant that breaks the tag rule) pass, and the S1 command list passes again
+    labels: [needs-decision]
     issue: 3151
     todos:
       - id: s3-decide
@@ -138,10 +140,10 @@ Marking A `implemented` turns an `A[]` from inline records into one pointer per 
 
 Is the pointer-per-slot `A[]` acceptable for a program that writes `extends`?
 
-- **(a) Accept it, measured (recommended).** It is the cost a class implementer already puts on its interface, it touches only programs that write `extends`, and the docs state it with the figure.
+- **(a) Accept it, measured (recommended).** It is the cost a class implementer already puts on its interface, it touches only programs that write `extends`, and the docs state it with the figure. The cost is one allocation per element, and it is real. With the seed (nish 0.73.0), `const xs: A[] = [{ x: 1 }, { x: 2 }]` emits no `nish_alloc_struct` call and indexes `%struct.A` in place. The same program plus `class C implements A` emits two `nish_alloc_struct(i64 4)` calls, one per element. So the guide states it next to the rule, and `docs/AI.md` says to write `extends` only where a B must pass as an A.
 - **(b) Keep inline records for a parent with no class implementers.** Every element would then need to be exactly A-sized, so a B could not be stored in an `A[]`. That breaks the widening the stage exists for, so this reduces to refusing `A[]` of a parent.
 
-The draft takes (a).
+Default if skipped: (a).
 
 ## S1 Refusals
 

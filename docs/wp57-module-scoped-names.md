@@ -413,7 +413,7 @@ Re-checked against `936ba0b1`, `main` after S1. `src/` has 137 files.
 | `--emit-header` (`src/interop/header.ts`, `src/interop/abi.ts`) | `cType` spells a class parameter `struct ${cStructName(nameOf(t))} *` (`interop-abi.ts:530`), and `structDefinitions` (`interop-header.ts:113`) declares **every** class of every module but a `declare class`, with `cStructName(info.name)` (`:139`, `:147`). It does not look at signatures: built with the seed, a private `class Hidden` used only by a private function still gave `struct Hidden;` and `struct Hidden {`. `cStructName` already spells any name with a `$`, an instantiation's, as `nish_gen_<name>` with the separators collapsed (`interop-abi.ts:612`) | C has one struct namespace, and two private `Node`s would both print `struct Node`. So the header spells a struct by `cStructName` of its symbol: a bare symbol stays bare, a qualified one becomes a `nish_gen_` name the way an instantiation's does, and no build flag changes whether a program compiles |
 | `--emit-dts` and N-API (`src/interop/dts.ts`, `src/interop/napi.ts`) | Neither reads `info.name`. A class reaches them only as text: `tsKeyword` gives a struct `nameOf(t)` (`interop-abi.ts:786`), which `tsSignatureLine` (`:743`) writes into a `.d.ts` comment and into N-API's "not bridged" list. N-API has no reader for a class, so a function that takes one is not bridged | These print the source name; no symbol reaches them |
 | Typed JSON (`src/features/json/typed.ts`, `jsonRouteCallees`, `src/features/json/emit.ts`) | Messages name the type; the decoder's reach set is keyed by name | The reach set keys on the struct, messages keep the source name |
-| Renaming a class on import (`src/checker/checker.ts:1668`, `tests/link/class_import_rename`) | Refused: "the type name is part of the ABI" | Possible once the symbol, not the local name, is the ABI. A language change of its own |
+| Renaming a class on import (`src/checker/checker.ts:1974`, `tests/link/class_import_rename`) | Refused: "the type name is part of the ABI" | Possible once the symbol, not the local name, is the ABI. A language change of its own |
 
 **Size.** 40 files call `typeName(` (441 sites) and 29 look a struct up by
 name; 50 files do one or the other, 56 counting those that spell `%struct.`.
@@ -495,13 +495,13 @@ refused. The private pairs `tests/nish/cli.ts` pins as refusals turn positive:
 `generic_class_clash_signature` (NL3013) whose parties are private; the
 stage moves each to a positive test or keeps it refused for a stated reason. Typed JSON's
 reach set keys on the struct. Files: `compilation.ts`, `checker.ts`,
-`generics.ts`, `structs.ts`, `json-typed.ts`. Depends on S3a to S3c. This is
+`generics.ts`, `structs.ts`, `src/features/json/typed.ts`. Depends on S3a to S3c. This is
 the stage users see, so it lands with LANGUAGE.md, AI.md, ARCHITECTURE.md, the
 guide and a `docs/reference/` regeneration. Release note: `feat(checker): two
 modules may each keep a private class or interface of one name`.
 
 **S3e: rename a class or interface on import.** The refusal at
-`checker.ts:1668` goes and `class_import_rename` turns positive: the local
+`checker.ts:1974` goes and `class_import_rename` turns positive: the local
 name is a binding, the symbol is unchanged. Files: `checker.ts`. Depends on
 S3a; independent of S3b to S3d. A language change of its own, with
 LANGUAGE.md, AI.md and the guide's "cannot be renamed on import". Release
