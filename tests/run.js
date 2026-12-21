@@ -15320,7 +15320,17 @@ if (dealtHere("bench") && (!only || "wp95-gates".includes(only))) {
   const report = (head) =>
     spawnSync(
       process.execPath,
-      [sameIr, "--base-dir", path.join(trees, "a"), "--head-dir", path.join(trees, head), "--files", "p.ts"],
+      [
+        sameIr,
+        "--nish",
+        NISH,
+        "--base-dir",
+        path.join(trees, "a"),
+        "--head-dir",
+        path.join(trees, head),
+        "--files",
+        "p.ts",
+      ],
       { cwd: root, encoding: "utf8", timeout: 300_000 }
     )
   const noop = report("b")

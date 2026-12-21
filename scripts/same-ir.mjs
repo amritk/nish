@@ -43,12 +43,10 @@ import path from "node:path"
 import { extraArgs } from "../tests/self/corpus.js"
 
 const ROOT = path.resolve(import.meta.dirname, "..")
-const COMPILER = path.join(ROOT, "build", "nish")
-
 const usage = () => {
   console.error(
-    "usage: node scripts/same-ir.mjs --base <ref> [--only <regex>] [--jobs <n>]\n" +
-      "       node scripts/same-ir.mjs --base-dir <tree> --head-dir <tree> [--files <a.ts,...>]"
+    "usage: node scripts/same-ir.mjs --base <ref> [--nish <compiler>] [--only <regex>] [--jobs <n>]\n" +
+      "       node scripts/same-ir.mjs --base-dir <tree> --head-dir <tree> [--nish <compiler>] [--files <a.ts,...>]"
   )
   process.exit(2)
 }
@@ -70,6 +68,8 @@ for (let i = 0; i < argv.length; i++) {
     opts.only = new RegExp(value())
   } else if (a === "--jobs") {
     opts.jobs = Number(value())
+  } else if (a === "--nish") {
+    opts.nish = path.resolve(value())
   } else if (a === "--self-test") {
     opts.selfTest = true
   } else {
@@ -79,8 +79,12 @@ for (let i = 0; i < argv.length; i++) {
 if (!opts.selfTest && opts.base === undefined && (opts.baseDir === undefined || opts.headDir === undefined)) {
   usage()
 }
+/** The one compiler both trees build with: `--nish`, or this tree's `build/nish`. */
+const COMPILER = opts.nish ?? path.join(ROOT, "build", "nish")
 if (!opts.selfTest && !fs.existsSync(COMPILER)) {
-  console.error("same-ir: build/nish is missing; run `npm run build` first")
+  console.error(
+    `same-ir: ${path.relative(ROOT, COMPILER)} is missing; run \`npm run build\` first or pass --nish`
+  )
   process.exit(2)
 }
 
@@ -110,7 +114,7 @@ const baseWorktree = (ref) => {
   return { dir, sha }
 }
 
-/** `build/nish`, copied to `<tree>/build/nish` unless the tree is this one. */
+/** {@link COMPILER}, copied to `<tree>/build/nish` unless it is that file already. */
 const compilerIn = (tree) => {
   const dest = path.join(tree, "build", "nish")
   if (path.resolve(dest) !== COMPILER) {
