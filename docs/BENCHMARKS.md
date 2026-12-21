@@ -7925,3 +7925,59 @@ derivation and the same modelled mispredicts in all three. A floor that
 compiles to the context form's loop instruction for instruction still times
 like the floor, so the gap is code or data placement, not the loop. The
 design note has the figures.
+
+## WP56 S0: a file generator's peak memory by file count
+
+A generator reads one 24,992,104-byte OpenAPI-shaped spec of 8,000 schemas,
+builds the whole model, and writes the first N schemas as one TypeScript file
+each plus an `index.ts`: `bash bench/wp56-generator/run.sh`. The 0-file row is
+the same run with generation skipped, so "over the 0-file run" is what
+generation added on top of the spec and the model. `naive.ts` grows every file
+and the index with `s = s + t` in `main`'s loop. `today.ts` calls one function
+per file, which joins a local `parts` array. Both write identical files, which
+the script checks. The design and the gates are in
+[`docs/wp56-flat-memory-generators.md`](https://github.com/amritk/nish/blob/main/docs/wp56-flat-memory-generators.md#8-the-proof).
+
+The run: Intel(R) Xeon(R) Processor @ 2.30GHz, 4 threads, `taskset -c 1`, 5
+interleaved rounds. Each figure is a median with its spread, MB is 1,000,000
+bytes, and a `band` is the largest gap in any one round between a program and
+a byte-identical copy of itself. The bench code is the squash commit on `main`
+that adds this section; the run was at a pre-squash branch commit whose bench
+code the squash carries unchanged.
+
+| generator | output | written, MB | peak RSS, MB | spread | band | over the 0-file run, MB | wall, ms | spread | band |
+| --- | --- | ---: | ---: | --- | ---: | ---: | ---: | --- | ---: |
+| `naive.ts` | 0 files | 0.00 | 85.13 | 85.13 to 85.13 | 0.00 | 0.00 | 98 | 88 to 143 | 36 |
+| `naive.ts` | 1,000 files | 2.56 | 164.04 | 164.04 to 164.04 | 0.00 | 78.91 | 136 | 132 to 162 | 61 |
+| `naive.ts` | 2,000 files | 5.12 | 276.76 | 276.76 to 276.76 | 0.00 | 191.63 | 240 | 191 to 290 | 42 |
+| `naive.ts` | 4,000 files | 10.25 | 593.95 | 593.95 to 593.95 | 0.00 | 508.82 | 438 | 375 to 565 | 139 |
+| `naive.ts` | 8,000 files | 20.50 | 1608.32 | 1608.32 to 1608.32 | 0.00 | 1523.19 | 1073 | 795 to 1308 | 180 |
+| `today.ts` | 0 files | 0.00 | 85.14 | 85.13 to 85.14 | 0.01 | 0.00 | 92 | 86 to 125 | 29 |
+| `today.ts` | 1,000 files | 2.56 | 85.14 | 85.14 to 85.14 | 0.00 | 0.00 | 105 | 98 to 147 | 21 |
+| `today.ts` | 2,000 files | 5.12 | 85.27 | 85.27 to 85.27 | 0.00 | 0.13 | 158 | 142 to 178 | 48 |
+| `today.ts` | 4,000 files | 10.25 | 85.40 | 85.40 to 85.40 | 0.00 | 0.26 | 166 | 157 to 189 | 37 |
+| `today.ts` | 8,000 files | 20.50 | 85.92 | 85.92 to 85.92 | 0.00 | 0.79 | 207 | 175 to 319 | 37 |
+| `today.ts` | one file, 3,951 schemas | 10.00 | 155.39 | 155.39 to 155.39 | 0.13 | 70.25 | 165 | 137 to 171 | 30 |
+
+| gate | `naive.ts` | `today.ts` |
+| --- | --- | --- |
+| G1: 8,000 files peak within the band of 1,000 | missed: 1444.28 MB over, band 0.00 | missed: 0.79 MB over, band 0.00 |
+| G2: one 10 MB file within 2.5× its size over the 0-file run | not run: it has no single-file mode | missed: 155.39 MB, limit 110.14 MB |
+
+`today.ts` misses G1 by its index, not by its files. In copies of both programs
+with the one line that builds the index removed (5 rounds on the same CPU,
+peak RSS as `bench/rss.c` prints it), the medians at 1,000 and 8,000 files are:
+
+| copy without the index | 1,000 files, KiB | spread | 8,000 files, KiB | spread |
+| --- | ---: | --- | ---: | --- |
+| `naive.ts` | 83,136 | 83,136 to 83,136 | 83,264 | 83,264 to 83,264 |
+| `today.ts` | 83,140 | 83,136 to 83,140 | 83,140 | 83,136 to 83,140 |
+
+These copies are not in the bench, and had no A-vs-A side. So `naive.ts`'s
+1.6 GB at 8,000 files also comes from its index: the index string outlives each
+pass of the loop, so no pass gives its memory back, and every file's strings
+stay along with every earlier copy of the index.
+
+One 10.00 MB file costs `today.ts` 70.25 MB over the 0-file run, 7.0× the
+file. Wall time is listed for scale and no gate reads it: its bands reach
+180 ms.
