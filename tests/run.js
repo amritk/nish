@@ -15222,7 +15222,7 @@ if (dealtHere("bench") && (!only || "instruction-raises".includes(only))) {
   fs.rmSync(path.dirname(summary), { recursive: true, force: true })
 }
 
-// ---- WP95's gates: the old-idiom counter and the same-IR report -------------------------
+// ---- WP95's gates: the old-idiom counter, the same-IR report, no-regress -----------------
 // scripts/old-idioms.mjs (in `npm run lint`) counts each spelling a WP95 stage
 // replaces, per rule and file, against scripts/old-idioms.txt: a count above
 // its line fails (a new old spelling), and so does one below it (a stage that
@@ -15331,6 +15331,23 @@ if (dealtHere("bench") && (!only || "wp95-gates".includes(only))) {
     [noop, edited].map(shown).join("\n")
   )
   fs.rmSync(trees, { recursive: true, force: true })
+
+  // scripts/no-regress.mjs's measuring takes most of an hour, so this runs its
+  // judgement on planted figures: a rise of one in each metric must fail, as
+  // must an A-vs-A difference NONDETERMINISTIC does not name.
+  const noRegress = spawnSync(process.execPath, [path.join(root, "scripts", "no-regress.mjs"), "--self-test"], {
+    cwd: root,
+    encoding: "utf8",
+    timeout: 60_000,
+  })
+  check(
+    "wp95-gates: scripts/no-regress.mjs --self-test fails a planted rise of one in instructions, .text bytes, peak heap and bytes allocated",
+    noRegress.status === 0 &&
+      ["instructions", "text", "peak", "total"].every((m) =>
+        noRegress.stdout.includes(`ok: a planted rise in ${m} -> p ${m}: `)
+      ),
+    shown(noRegress)
+  )
 }
 
 // ---- Instruction coverage -------------------------------------------------------------

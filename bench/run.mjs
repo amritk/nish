@@ -74,6 +74,15 @@
 //     --counts <file>   test hook: take the counts from this JSON object of
 //                       program name to count in place of building and running
 //                       anything, so --update's refusal runs without valgrind
+//     --metrics <file>  with --instructions: also run each counted program
+//                       under valgrind's dhat and llvm-size its binary, and write
+//                       { rows: { <name>: { instructions, text, peak, total } } }
+//                       to <file>: text is the .text bytes (for self-compile the
+//                       compiler's own), peak dhat's t-gmax bytes and total the
+//                       bytes it allocated in all; scripts/no-regress.mjs reads it
+//     --tree <dir>      count the programs of the checkout at <dir> in place of
+//                       this one: its sources, std/ through its compiler, its
+//                       build/; scripts/no-regress.mjs passes its base worktree
 //
 // The WP32 map programs are the four layout prototypes (bench/map_proto_*.ts)
 // and the three measurements of the global `Map` (map-wordcount, map-presize,
@@ -131,7 +140,13 @@ import {
   twinsExpected,
 } from "./headline/gate.mjs"
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
+// `--tree` is read here rather than with the other options, because every path
+// below is built from it.
+const treeAt = process.argv.indexOf("--tree")
+const root =
+  treeAt >= 0 && process.argv[treeAt + 1] !== undefined
+    ? path.resolve(process.argv[treeAt + 1])
+    : path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
 const benchDir = path.join(root, "bench")
 const outDir = path.join(root, "build", "bench")
 const srcDir = path.join(outDir, "src")
@@ -327,6 +342,7 @@ const opts = {
   pr: null,
   baseline: null,
   counts: null,
+  metrics: null,
   rust: true,
   go: true,
   rayon: true,
@@ -402,6 +418,10 @@ for (let i = 2; i < argv.length; i++) {
     opts.baseline = path.resolve(next())
   } else if (a === "--counts") {
     opts.counts = path.resolve(next())
+  } else if (a === "--metrics") {
+    opts.metrics = path.resolve(next())
+  } else if (a === "--tree") {
+    next()
   } else if (a === "--no-rust") {
     opts.rust = false
   } else if (a === "--no-go") {
@@ -455,6 +475,9 @@ for (let i = 2; i < argv.length; i++) {
 
 if ((opts.check || opts.update) && !opts.instructions) {
   fail("--check and --update belong to --instructions")
+}
+if (opts.metrics !== null && (!opts.instructions || opts.counts !== null)) {
+  fail("--metrics belongs to --instructions, and measures runs --counts does not make")
 }
 if (opts.check && opts.update) {
   fail("--check and --update are exclusive: update the baseline or check it")
@@ -1175,6 +1198,70 @@ const countedEntries = () => {
 const change = (count, base) => (count - base) / base
 
 /**
+ * One run of `exe` under valgrind's `tool`, in the pinned environment
+ * countInstructions describes. Answers the tool's output file,
+ * `<outDir>/<name>.<tool>`; exits on a failed run.
+ */
+const underValgrind = async (
+  valgrind,
+  tool,
+  exe,
+  args,
+  name,
+  { cwd = path.dirname(exe), outDir: at = cwd } = {}
+) => {
+  const out = path.join(at, `${name}.${tool}`)
+  const preload = path.relative(cwd, path.join(at, FIXED_KEY))
+  const toolArgs =
+    tool === "cachegrind"
+      ? ["--tool=cachegrind", "--cache-sim=no", `--cachegrind-out-file=${out}`]
+      : [`--tool=${tool}`, `--${tool}-out-file=${out}`]
+  const r = await runAsync(valgrind, [...toolArgs, `./${path.relative(cwd, exe)}`, ...args], {
+    cwd,
+    env: {
+      GLIBC_TUNABLES: PINNED_LIBC,
+      NISH_SIMD: PINNED_SIMD,
+      ...PINNED_CRYPTO,
+      ...PINNED_CHECKSUM,
+      NISH_NUM_THREADS: PINNED_THREADS,
+      LD_PRELOAD: `./${preload}`,
+    },
+    encoding: "utf8",
+  })
+  if (r.status !== 0) {
+    console.error(`${name}: ${tool} ${exe} ${args.join(" ")} failed (exit ${r.status})\n${r.stdout}${r.stderr}`)
+    process.exit(1)
+  }
+  return out
+}
+
+/**
+ * The heap one run uses, as dhat measures it: `peak` the bytes live at its
+ * high-water mark (t-gmax) and `total` the bytes it allocated in all.
+ */
+const measureHeap = async (valgrind, exe, args, name, at = {}) => {
+  const out = await underValgrind(valgrind, "dhat", exe, args, name, at)
+  const dhat = JSON.parse(fs.readFileSync(out, "utf8"))
+  let peak = 0
+  let total = 0
+  for (const pp of dhat.pps) {
+    peak += pp.gb
+    total += pp.tb
+  }
+  return { peak, total }
+}
+
+/** The `.text` section's bytes in `exe`, read by llvm-size. */
+const textBytes = (exe) => {
+  const r = spawnSync("llvm-size", ["-A", exe], { encoding: "utf8", timeout: 60_000 })
+  const m = r.status === 0 ? r.stdout.match(/^\.text\s+(\d+)/m) : null
+  if (!m) {
+    fail(`llvm-size -A ${exe} printed no .text row (exit ${r.status})\n${r.stderr ?? ""}`)
+  }
+  return Number(m[1])
+}
+
+/**
  * The instructions one run executes, counted by cachegrind over the whole
  * process: the dynamic loader and libc's start-up included, because nothing
  * separates them from the program's own code in a stripped `--profile speed`
@@ -1185,44 +1272,8 @@ const change = (count, base) => (count - base) / base
  * caller's variables nor the checkout's path reach the loader. bench/README.md
  * has the measurements that show what is left.
  */
-const countInstructions = async (
-  valgrind,
-  exe,
-  args,
-  name,
-  { cwd = path.dirname(exe), outDir: at = cwd } = {}
-) => {
-  const dir = cwd
-  const out = path.join(at, `${name}.cachegrind`)
-  const preload = path.relative(dir, path.join(at, FIXED_KEY))
-  const r = await runAsync(
-    valgrind,
-    [
-      "--tool=cachegrind",
-      "--cache-sim=no",
-      `--cachegrind-out-file=${out}`,
-      `./${path.relative(dir, exe)}`,
-      ...args,
-    ],
-    {
-      cwd: dir,
-      env: {
-        GLIBC_TUNABLES: PINNED_LIBC,
-        NISH_SIMD: PINNED_SIMD,
-        ...PINNED_CRYPTO,
-        ...PINNED_CHECKSUM,
-        NISH_NUM_THREADS: PINNED_THREADS,
-        LD_PRELOAD: `./${preload}`,
-      },
-      encoding: "utf8",
-    }
-  )
-  if (r.status !== 0) {
-    console.error(
-      `${name}: cachegrind ${exe} ${args.join(" ")} failed (exit ${r.status})\n${r.stdout}${r.stderr}`
-    )
-    process.exit(1)
-  }
+const countInstructions = async (valgrind, exe, args, name, at = {}) => {
+  const out = await underValgrind(valgrind, "cachegrind", exe, args, name, at)
   const m = fs.readFileSync(out, "utf8").match(/^summary: (\d+)$/m)
   if (!m) {
     fail(`${name}: no summary line in ${path.relative(root, out)}`)
@@ -1453,10 +1504,18 @@ const countRows = async (valgrind, baseline, counted, wanted, runs) => {
     const count = median(counts)
     const base = baseline.programs[job.name].instructions
     const spread = Math.max(...counts) - Math.min(...counts)
+    const heap = opts.metrics === null ? {} : await measureHeap(valgrind, job.exe, job.args, job.name, job.at)
     process.stderr.write(".")
-    return { ...job, count, spread, base, change: change(count, base) }
+    return { ...job, count, spread, base, change: change(count, base), ...heap }
   })
   process.stderr.write("\n")
+  if (opts.metrics !== null) {
+    const metrics = {}
+    for (const r of rows) {
+      metrics[r.name] = { instructions: r.count, text: textBytes(r.exe), peak: r.peak, total: r.total }
+    }
+    fs.writeFileSync(opts.metrics, `${JSON.stringify({ rows: metrics }, null, 2)}\n`)
+  }
   return rows
 }
 
