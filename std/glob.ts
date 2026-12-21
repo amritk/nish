@@ -73,6 +73,9 @@ export const GLOB_MAX_DIRECTORIES: i32 = 1000000
 const GLOB_INVALID: i32 = 0x110000
 
 const GLOB_TOO_LARGE: string = "glob: the pattern is too large"
+const GLOB_NUMBERS_IN_CLASS: string = "glob: a number range inside [...] is not supported"
+/** The most characters a number in a path is read to, its sign included. */
+const GLOB_NUMBER_WIDTH: i32 = 30
 
 // Past every index: a pattern is capped far below it, and a path this long is
 // refused, so no index arithmetic can overflow.
@@ -85,6 +88,8 @@ const GLOB_LONGEST: u64 = 99999999999999999
 
 const CHAR_BANG: i32 = 0x21
 const CHAR_QUOTE: i32 = 0x22
+const CHAR_HASH: i32 = 0x23
+const CHAR_DOLLAR: i32 = 0x24
 const CHAR_OPEN: i32 = 0x28
 const CHAR_CLOSE: i32 = 0x29
 const CHAR_STAR: i32 = 0x2a
@@ -319,10 +324,10 @@ const compareCodes = (a: i32[], b: i32[]): i32 => {
   return x < y ? -1 : 1
 }
 
-const appendCodes = (to: i32[], codes: i32[]): void => {
+const appendAll = <T>(to: T[], from: T[]): void => {
   let k: i32 = 0
-  while (k < toI32(codes.length)) {
-    to.push(codes[k])
+  while (k < toI32(from.length)) {
+    to.push(from[k])
     k += 1
   }
 }
@@ -332,10 +337,10 @@ const joinCodes = (parts: i32[][], between: i32[]): i32[] => {
   let first: boolean = true
   for (const part of parts) {
     if (!first) {
-      appendCodes(all, between)
+      appendAll(all, between)
     }
     first = false
-    appendCodes(all, part)
+    appendAll(all, part)
   }
   return all
 }
@@ -773,13 +778,13 @@ class GlobFast {
         this.at(e) === CHAR_COLON &&
         this.at(advance(e, 1)) === CHAR_BRACKET_CLOSE
       ) {
-        let name: string = ""
+        const name: string[] = []
         let l: i32 = advance(k, 2)
         while (l < e) {
-          name = name + String.fromCharCode(this.at(l))
+          name.push(String.fromCharCode(this.at(l)))
           l += 1
         }
-        appendCodes(body, codesOf(posixRanges(name)))
+        appendAll(body, codesOf(posixRanges(name.join(""))))
         plain = false
         k = advance(e, 2)
       } else {
@@ -1343,6 +1348,857 @@ const tailAt = (prev: i32[], tail: i32, c: i32): i32 => {
   return slotOf(prev, c === CHAR_SLASH ? tail : advance(tail, 1), 0)
 }
 
+// The nodes of a minimatch pattern once its braces are read: a graph whose
+// every path to `NODE_END` is one word of the brace expansion. A node is made
+// after the ones it leads to, so its index is higher than theirs.
+const NODE_END: i32 = 0
+const NODE_CHAR: i32 = 1
+/** Any one of a list of nodes. */
+const NODE_FORK: i32 = 2
+/** A number of a `{x..y}`. */
+const NODE_NUMBER: i32 = 3
+
+// What stands between two commas, or two dots, of a pair of braces.
+const BRACES_SET: i32 = 0
+const BRACES_NUMBERS: i32 = 1
+const BRACES_LETTERS: i32 = 2
+/** A set of one, `{{a,b}}`, whose braces are text. */
+const BRACES_KEPT: i32 = 3
+
+// Marks a character that brace expansion took from behind a backslash.
+const LITERAL: i32 = 0x1000000
+const CODE_MASK: i32 = 0xffffff
+
+// Where in a path segment a node is read. A word can reach one node in several
+// of these, and each gets states of its own. They are ordered so that a node's
+// role continues only into lower roles of the same node.
+const ROLE_MID: i32 = 0
+/** The start of the pattern, and of any other segment. */
+const ROLE_START0: i32 = 1
+const ROLE_START: i32 = 2
+/** At a segment's start or inside it, after a character `WAITING` lists. */
+const ROLE_START_WAIT: i32 = 3
+const ROLE_MID_WAIT: i32 = 9
+/** After a `**` that starts its segment. */
+const ROLE_STARS: i32 = 15
+const ROLES: i32 = 16
+// The roles come in three layers. For `matchBase` a word without a slash is
+// tried on the last segment alone: the second layer refuses a word with a slash,
+// and the third one without.
+const LAYER_FLAT: i32 = 16
+const LAYER_DEEP: i32 = 32
+// Then the roles of what follows a `!(...)`, looked at without being read: in
+// the middle of the segment, at once after the group, and waiting.
+const ROLE_AHEAD: i32 = 48
+const ROLE_AHEAD_END: i32 = 49
+const ROLE_AHEAD_WAIT: i32 = 50
+const ALL_ROLES: i32 = 56
+
+// The characters whose meaning the next one decides.
+const WAITING: readonly i32[] = [CHAR_QUESTION, CHAR_STAR, CHAR_PLUS, CHAR_AT, CHAR_BANG, CHAR_BACKSLASH]
+const WAIT_STAR: i32 = 1
+
+/** The index of the `]` that closes the class whose text starts at `from`, or -1. */
+const classClose = (codes: i32[], from: i32, to: i32): i32 => {
+  let i: i32 = from
+  while (i < to) {
+    const c: i32 = slotOf(codes, i, 0)
+    if (c === CHAR_BRACKET_CLOSE && i > from) {
+      return i
+    }
+    i = advance(i, c === CHAR_BACKSLASH ? 2 : 1)
+  }
+  return -1
+}
+
+/** The index of the `)` that closes the extglob whose text starts at `from`, or -1. */
+const groupClose = (codes: i32[], from: i32, to: i32): i32 => {
+  let depth: i32 = 1
+  let i: i32 = from
+  while (i < to) {
+    const c: i32 = slotOf(codes, i, 0)
+    if (c === CHAR_BACKSLASH) {
+      i = advance(i, 1)
+    } else if (c === CHAR_BRACKET) {
+      i = classClose(codes, advance(i, 1), to)
+      if (i < 0) {
+        return -1
+      }
+    } else if (isExtglobType(c) && slotOf(codes, advance(i, 1), 0) === CHAR_OPEN) {
+      depth = advance(depth, 1)
+      i = advance(i, 1)
+    } else if (c === CHAR_CLOSE) {
+      depth = difference(depth, 1)
+      if (depth <= 0) {
+        return i
+      }
+    }
+    i = advance(i, 1)
+  }
+  return -1
+}
+
+/** Whether minimatch keeps the backslash before `c` inside a class. */
+const isRegexSpecial = (c: i32): boolean => codesOf("().*{}+?[]^$\\!").indexOf(c) >= 0
+
+/** Reads a minimatch pattern into a `GlobTable`. */
+class GlobMini {
+  table: GlobTable
+  /** The pattern, a character that was escaped from the braces with `LITERAL`. */
+  units: i32[]
+  kind: i32[]
+  /** The character, the number range, or where in `targets` a fork starts. */
+  value: i32[]
+  /** The node after this one, or how many ways a fork has. */
+  next: i32[]
+  targets: i32[]
+  /** For each node and role 0, 1 once it is asked for, or its state plus 2. */
+  built: i32[]
+  /** What `spell` found: the text of each closed word, and the node after it. */
+  words: i32[][]
+  after: i32[]
+  /** Whether some word ends before its bracket closes. */
+  unclosed: boolean
+  end: i32
+
+  constructor(table: GlobTable) {
+    this.table = table
+    this.units = []
+    this.kind = []
+    this.value = []
+    this.next = []
+    this.targets = []
+    this.built = []
+    this.words = []
+    this.after = []
+    this.unclosed = false
+    this.end = 0
+    this.node(NODE_END, 0, 0)
+  }
+
+  node(kind: i32, value: i32, next: i32): i32 {
+    const n: i32 = toI32(this.kind.length)
+    if (n >= GLOB_MAX_STATES) {
+      this.table.tooLarge()
+      return 0
+    }
+    this.kind.push(kind)
+    this.value.push(value)
+    this.next.push(next)
+    return n
+  }
+
+  unit(i: i32): i32 {
+    return slotOf(this.units, i, 0)
+  }
+
+  /** The node of the pattern's start. */
+  read(text: string): i32 {
+    const codes: i32[] = codesOf(text)
+    const n: i32 = toI32(codes.length)
+    if (!this.hasBraces(codes)) {
+      this.units = codes
+      return this.text(0, n, 0)
+    }
+    let i: i32 = 0
+    while (i < n) {
+      const c: i32 = slotOf(codes, i, 0)
+      const d: i32 = slotOf(codes, advance(i, 1), 0)
+      const taken: boolean =
+        c === CHAR_BACKSLASH &&
+        (d === CHAR_BACKSLASH ||
+          d === CHAR_BRACE ||
+          d === CHAR_BRACE_CLOSE ||
+          d === CHAR_COMMA ||
+          d === CHAR_DOT)
+      this.units.push(taken ? d | LITERAL : c)
+      i = advance(i, taken ? 2 : 1)
+    }
+    // Only at the very start is `{}` text.
+    const kept: i32 = this.unit(0) === CHAR_BRACE && this.unit(1) === CHAR_BRACE_CLOSE ? 2 : 0
+    return this.text(0, kept, this.expand(kept, toI32(this.units.length), 0, 0))
+  }
+
+  /** Whether a `{` is ever followed by a `}`; without one no escape is read. */
+  hasBraces(codes: i32[]): boolean {
+    let open: boolean = false
+    let shut: boolean = false
+    for (const c of codes) {
+      shut = shut || (open && c === CHAR_BRACE_CLOSE)
+      open = open || c === CHAR_BRACE
+    }
+    return shut
+  }
+
+  text(from: i32, to: i32, next: i32): i32 {
+    let at: i32 = next
+    let i: i32 = to
+    while (i > from) {
+      i = difference(i, 1)
+      at = this.node(NODE_CHAR, this.unit(i) & CODE_MASK, at)
+    }
+    return at
+  }
+
+  /** For each `{` of `units[from..to)` its `}`, or -1, by index from `from`. */
+  pairs(from: i32, to: i32): i32[] {
+    const close: i32[] = []
+    const open: i32[] = []
+    let i: i32 = from
+    while (i < to) {
+      close.push(-1)
+      if (this.unit(i) === CHAR_BRACE) {
+        open.push(difference(i, from))
+      } else if (this.unit(i) === CHAR_BRACE_CLOSE && open.length > 0) {
+        putSlot(close, open[open.length - 1], i)
+        dropCode(open)
+      }
+      i = advance(i, 1)
+    }
+    return close
+  }
+
+  /**
+   * The nodes of `units[from..to)` with its braces read, leading into `next`.
+   * Braces that hold neither a comma nor a range are text, and so is all that
+   * follows them, unless a later `}` can close them over a comma.
+   */
+  expand(from: i32, to: i32, next: i32, depth: i32): i32 {
+    if (depth > GLOB_MAX_DEPTH) {
+      this.table.tooLarge()
+      return 0
+    }
+    let close: i32[] = this.pairs(from, to)
+    const opens: i32[] = []
+    const shuts: i32[] = []
+    const kinds: i32[] = []
+    let rewrites: i32 = 0
+    let i: i32 = from
+    while (i < to) {
+      const shut: i32 = slotOf(close, difference(i, from), -1)
+      if (shut < 0) {
+        i = advance(i, 1)
+        continue
+      }
+      if (
+        i > from &&
+        i > advance(slotOf(shuts, toI32(shuts.length) - 1, -1), 1) &&
+        this.unit(difference(i, 1)) === CHAR_DOLLAR
+      ) {
+        break
+      }
+      const kind: i32 = this.bracesKind(advance(i, 1), shut, close, from)
+      if (kind >= 0) {
+        opens.push(i)
+        shuts.push(shut)
+        kinds.push(kind)
+        i = advance(shut, 1)
+      } else if (this.closesLater(shut, to)) {
+        rewrites = advance(rewrites, 1)
+        if (rewrites > 1000) {
+          this.table.tooLarge()
+          break
+        }
+        putSlot(this.units, shut, CHAR_BRACE_CLOSE | LITERAL)
+        close = this.pairs(from, to)
+        i = opens.length > 0 ? advance(slotOf(shuts, toI32(shuts.length) - 1, 0), 1) : from
+      } else {
+        break
+      }
+    }
+    let at: i32 = next
+    let right: i32 = to
+    let k: i32 = toI32(opens.length)
+    while (k > 0 && this.table.error === "") {
+      k -= 1
+      const shut: i32 = slotOf(shuts, k, 0)
+      at = this.text(advance(shut, 1), right, at)
+      right = slotOf(opens, k, 0)
+      at = this.braces(advance(right, 1), shut, slotOf(kinds, k, 0), at, depth)
+    }
+    return this.text(from, right, at)
+  }
+
+  /** Whether a comma after `shut`, and a `}` after that, let the `{` go on. */
+  closesLater(shut: i32, to: i32): boolean {
+    let comma: boolean = false
+    let i: i32 = advance(shut, 1)
+    while (i < to) {
+      if (comma && this.unit(i) === CHAR_BRACE_CLOSE) {
+        return true
+      }
+      comma = comma || (this.unit(i) === CHAR_COMMA && this.unit(advance(i, 1)) !== CHAR_COMMA)
+      i = advance(i, 1)
+    }
+    return false
+  }
+
+  /** What the braces around `units[from..to)` hold, or -1 when they are text. */
+  bracesKind(from: i32, to: i32, close: i32[], base: i32): i32 {
+    const ends: i32[] = this.rangeEnds(from, to)
+    const n: i32 = toI32(ends.length)
+    const stepped: boolean = n === 4 || (n === 6 && this.isNumber(slotOf(ends, 4, 0), slotOf(ends, 5, 0)))
+    if (stepped) {
+      const a: i32 = slotOf(ends, 0, 0)
+      const b: i32 = slotOf(ends, 1, 0)
+      const c: i32 = slotOf(ends, 2, 0)
+      const d: i32 = slotOf(ends, 3, 0)
+      if (this.isNumber(a, b) && this.isNumber(c, d)) {
+        return BRACES_NUMBERS
+      }
+      if (
+        difference(b, a) === 1 &&
+        difference(d, c) === 1 &&
+        isLetter(this.unit(a)) &&
+        isLetter(this.unit(c))
+      ) {
+        return BRACES_LETTERS
+      }
+    }
+    let comma: boolean = false
+    let i: i32 = from
+    while (i < to) {
+      const inner: i32 = slotOf(close, difference(i, base), -1)
+      if (inner < 0 && this.unit(i) === CHAR_COMMA) {
+        return BRACES_SET
+      }
+      while (i < inner) {
+        comma = comma || this.unit(i) === CHAR_COMMA
+        i = advance(i, 1)
+      }
+      i = advance(i, 1)
+    }
+    return comma ? BRACES_KEPT : -1
+  }
+
+  /** Where the parts of `units[from..to)` between `..` start and end, four at most. */
+  rangeEnds(from: i32, to: i32): i32[] {
+    const ends: i32[] = [from]
+    let i: i32 = from
+    while (i < to && ends.length < 8) {
+      if (this.unit(i) === CHAR_DOT && advance(i, 1) < to && this.unit(advance(i, 1)) === CHAR_DOT) {
+        ends.push(i)
+        i = advance(i, 1)
+        ends.push(advance(i, 1))
+      }
+      i = advance(i, 1)
+    }
+    ends.push(to)
+    return ends
+  }
+
+  isNumber(from: i32, to: i32): boolean {
+    let i: i32 = advance(from, this.unit(from) === CHAR_DASH ? 1 : 0)
+    if (i >= to) {
+      return false
+    }
+    while (i < to) {
+      if (!isDigit(this.unit(i))) {
+        return false
+      }
+      i = advance(i, 1)
+    }
+    return true
+  }
+
+  /** The nodes of the braces around `units[from..to)`, leading into `next`. */
+  braces(from: i32, to: i32, kind: i32, next: i32, depth: i32): i32 {
+    if (kind === BRACES_NUMBERS) {
+      return this.numbers(this.rangeEnds(from, to), next)
+    }
+    if (kind === BRACES_LETTERS) {
+      return this.letters(this.rangeEnds(from, to), next)
+    }
+    const inner: i32 = advance(depth, 1)
+    if (kind === BRACES_KEPT) {
+      const shut: i32 = this.node(NODE_CHAR, CHAR_BRACE_CLOSE, next)
+      return this.node(NODE_CHAR, CHAR_BRACE, this.expand(from, to, shut, inner))
+    }
+    const close: i32[] = this.pairs(from, to)
+    const ways: i32[] = []
+    let start: i32 = from
+    let i: i32 = from
+    while (i < to && this.table.error === "") {
+      const shut: i32 = slotOf(close, difference(i, from), -1)
+      if (shut > i) {
+        i = shut
+      } else if (this.unit(i) === CHAR_COMMA) {
+        ways.push(this.expand(start, i, next, inner))
+        start = advance(i, 1)
+      }
+      i = advance(i, 1)
+    }
+    ways.push(this.expand(start, to, next, inner))
+    return this.fork(ways)
+  }
+
+  fork(ways: i32[]): i32 {
+    const at: i32 = toI32(this.targets.length)
+    appendAll(this.targets, ways)
+    return this.node(NODE_FORK, at, toI32(ways.length))
+  }
+
+  /** The number `units[from..to)` writes, plus `GLOB_BIAS`. */
+  biased(from: i32, to: i32): u64 {
+    const minus: boolean = this.unit(from) === CHAR_DASH
+    let value: u64 = toU64(0)
+    let i: i32 = advance(from, minus ? 1 : 0)
+    while (i < to) {
+      value = value * toU64(10) + toU64(this.unit(i) & 0xf)
+      if (value > GLOB_LONGEST) {
+        this.table.tooLarge()
+        return GLOB_BIAS
+      }
+      i = advance(i, 1)
+    }
+    return minus ? GLOB_BIAS - value : GLOB_BIAS + value
+  }
+
+  /** The step a sequence with these parts takes, at least 1. */
+  stepOf(ends: i32[]): u64 {
+    if (ends.length < 6) {
+      return toU64(1)
+    }
+    const step: u64 = this.biased(slotOf(ends, 4, 0), slotOf(ends, 5, 0))
+    const size: u64 = step > GLOB_BIAS ? step - GLOB_BIAS : GLOB_BIAS - step
+    return size > toU64(0) ? size : toU64(1)
+  }
+
+  numbers(ends: i32[], next: i32): i32 {
+    let padded: boolean = false
+    let k: i32 = 0
+    while (k < toI32(ends.length)) {
+      const sign: i32 = this.unit(slotOf(ends, k, 0)) === CHAR_DASH ? 1 : 0
+      const digit: i32 = advance(slotOf(ends, k, 0), sign)
+      padded = padded || (this.unit(digit) === 0x30 && advance(digit, 1) < slotOf(ends, advance(k, 1), 0))
+      k = advance(k, 2)
+    }
+    const first: i32 = difference(slotOf(ends, 1, 0), slotOf(ends, 0, 0))
+    const second: i32 = difference(slotOf(ends, 3, 0), slotOf(ends, 2, 0))
+    const width: i32 = first > second ? first : second
+    if (width >= GLOB_NUMBER_WIDTH) {
+      this.table.tooLarge()
+      return 0
+    }
+    const { ranges }: GlobTable = this.table
+    const id: i32 = toI32(ranges.length) / 4
+    ranges.push(this.biased(slotOf(ends, 0, 0), slotOf(ends, 1, 0)))
+    ranges.push(this.biased(slotOf(ends, 2, 0), slotOf(ends, 3, 0)))
+    ranges.push(this.stepOf(ends))
+    ranges.push(padded ? toU64(width & 0xff) : toU64(0))
+    return this.node(NODE_NUMBER, id, next)
+  }
+
+  letters(ends: i32[], next: i32): i32 {
+    const from: i32 = this.unit(slotOf(ends, 0, 0)) & 0x7f
+    const to: i32 = this.unit(slotOf(ends, 2, 0)) & 0x7f
+    const step: u64 = this.stepOf(ends)
+    const by: i32 = step < toU64(0x7f) ? toI32(step & toU64(0x7f)) : 0x7f
+    const ways: i32[] = []
+    let c: i32 = from
+    while (from <= to ? c <= to : c >= to) {
+      // The one character between the letters that brace expansion drops.
+      ways.push(c === CHAR_BACKSLASH ? next : this.node(NODE_CHAR, c, next))
+      c = from <= to ? advance(c, by) : difference(c, by)
+      if (by === 0 || c < 0) {
+        break
+      }
+    }
+    return this.fork(ways)
+  }
+
+  /** The state for reading `node` in `role`: asked for in the dry pass, then built. */
+  ref(node: i32, role: i32): i32 {
+    const key: i32 = advance((node & 0xffff) * ALL_ROLES, role)
+    const at: i32 = slotOf(this.built, key, 0)
+    if (this.table.dry) {
+      putSlot(this.built, key, 1)
+      return 0
+    }
+    return at > 1 ? at - 2 : 0
+  }
+
+  /**
+   * Builds the states of the nodes. The first pass goes down from `roots`, the
+   * roles the pattern's first node is read in, to find which others are
+   * reached; the second one builds just those, from the end up.
+   */
+  build(entry: i32, roots: i32[]): void {
+    const { table }: GlobMini = this
+    const count: i32 = toI32(this.kind.length)
+    this.built = zeros((count & 0xffff) * ALL_ROLES)
+    table.dry = true
+    for (const role of roots) {
+      this.ref(entry, role)
+    }
+    let node: i32 = count
+    while (node > 0 && table.error === "") {
+      node -= 1
+      let role: i32 = ALL_ROLES
+      while (role > 0) {
+        role -= 1
+        if (slotOf(this.built, advance((node & 0xffff) * ALL_ROLES, role), 0) === 1) {
+          this.step(node, role)
+        }
+      }
+    }
+    table.dry = false
+    table.classes = []
+    table.spans = []
+    table.spelled = 0
+    this.end = table.state(OP_END, 0, 0)
+    while (node < count && table.error === "") {
+      let role: i32 = 0
+      while (role < ALL_ROLES) {
+        const key: i32 = advance((node & 0xffff) * ALL_ROLES, role)
+        if (slotOf(this.built, key, 0) === 1) {
+          putSlot(this.built, key, advance(this.step(node, role), 2))
+        }
+        role += 1
+      }
+      node = advance(node, 1)
+    }
+  }
+
+  /** The state that reads `node` in `role`. */
+  step(node: i32, role: i32): i32 {
+    const { table }: GlobMini = this
+    const kind: i32 = slotOf(this.kind, node, 0)
+    const value: i32 = slotOf(this.value, node, 0)
+    const next: i32 = slotOf(this.next, node, 0)
+    if (kind === NODE_FORK) {
+      let at: i32 = -1
+      let i: i32 = 0
+      while (i < next) {
+        const way: i32 = this.ref(slotOf(this.targets, advance(value, i & 0xffff), 0), role)
+        at = at < 0 ? way : table.state(OP_ALT, at, way)
+        i = advance(i, 1)
+      }
+      return at < 0 ? STATE_FAIL : at
+    }
+    if (role >= ROLE_AHEAD) {
+      const over: boolean = kind === NODE_END || value === CHAR_SLASH
+      if (role < ROLE_AHEAD_WAIT) {
+        if (over && kind !== NODE_NUMBER) {
+          return role === ROLE_AHEAD ? STATE_TRUE : table.state(OP_SEGEND, 0, 0)
+        }
+        return this.start(node, ROLE_AHEAD, false)
+      }
+      return this.waited(node, role - ROLE_AHEAD_WAIT, ROLE_AHEAD, false)
+    }
+    const own: i32 = role & (ROLES - 1)
+    const mid: i32 = role - own
+    if (own === ROLE_STARS) {
+      return this.stars(node, mid)
+    }
+    if (own >= ROLE_MID_WAIT) {
+      return this.waited(node, own - ROLE_MID_WAIT, mid, false)
+    }
+    if (own >= ROLE_START_WAIT) {
+      return this.waited(node, own - ROLE_START_WAIT, mid, true)
+    }
+    if (kind === NODE_END) {
+      return own === ROLE_START0 || mid === LAYER_DEEP ? STATE_FAIL : this.end
+    }
+    if (kind === NODE_CHAR && value === CHAR_SLASH) {
+      if (mid === LAYER_FLAT) {
+        return STATE_FAIL
+      }
+      if (own === ROLE_START) {
+        return this.ref(next, role)
+      }
+      return table.state(OP_CHAR, this.ref(next, ROLE_START), CHAR_SLASH)
+    }
+    return this.start(node, mid, own !== ROLE_MID)
+  }
+
+  /** The state for a node that no character before it is waiting on. */
+  start(node: i32, mid: i32, first: boolean): i32 {
+    const { table }: GlobMini = this
+    const value: i32 = slotOf(this.value, node, 0)
+    const next: i32 = slotOf(this.next, node, 0)
+    if (slotOf(this.kind, node, 0) === NODE_NUMBER) {
+      return table.state(OP_RANGE, this.ref(next, mid), value)
+    }
+    const wait: i32 = WAITING.indexOf(value)
+    if (wait >= 0) {
+      if (mid === ROLE_AHEAD) {
+        return this.ref(next, advance(ROLE_AHEAD_WAIT, wait))
+      }
+      return this.ref(next, advance(advance(mid, first ? ROLE_START_WAIT : ROLE_MID_WAIT), wait))
+    }
+    return value === CHAR_BRACKET
+      ? this.bracket(next, mid, first)
+      : table.state(OP_CHAR, this.ref(next, mid), value)
+  }
+
+  /** The state for the node after the character `WAITING[wait]`. */
+  waited(node: i32, wait: i32, mid: i32, first: boolean): i32 {
+    const { table }: GlobMini = this
+    const kind: i32 = slotOf(this.kind, node, 0)
+    const value: i32 = slotOf(this.value, node, 0)
+    const next: i32 = slotOf(this.next, node, 0)
+    const type: i32 = wait >= 0 && wait < WAITING.length ? WAITING[wait] : CHAR_BACKSLASH
+    if (type === CHAR_BACKSLASH) {
+      return kind === NODE_CHAR && value !== CHAR_SLASH
+        ? table.state(OP_CHAR, this.ref(next, mid), value)
+        : table.state(OP_CHAR, this.ref(node, mid), CHAR_BACKSLASH)
+    }
+    if (kind === NODE_CHAR && value === CHAR_OPEN) {
+      return this.group(next, type, mid, first)
+    }
+    if (kind === NODE_CHAR && value === CHAR_STAR && wait === WAIT_STAR && first) {
+      return this.ref(next, advance(mid, ROLE_STARS))
+    }
+    return this.plain(type, this.ref(node, mid), first)
+  }
+
+  /** The state for `type` where it opens no group. */
+  plain(type: i32, next: i32, first: boolean): i32 {
+    if (type === CHAR_STAR) {
+      return this.guarded(this.table.state(OP_STAR, next, 0), first)
+    }
+    if (type === CHAR_QUESTION) {
+      return this.guarded(this.table.state(OP_ANY, next, 0), first)
+    }
+    return this.table.state(OP_CHAR, next, type)
+  }
+
+  /** `at`, behind what a segment that starts with a wildcard asks of its name. */
+  guarded(at: i32, first: boolean): i32 {
+    return first ? this.table.state(OP_NODOT, this.table.state(OP_NONEMPTY, at, 0), 0) : at
+  }
+
+  /** The state for the node after a `**` at a segment's start. */
+  stars(node: i32, mid: i32): i32 {
+    const { table }: GlobMini = this
+    const kind: i32 = slotOf(this.kind, node, 0)
+    if (kind === NODE_END) {
+      if (mid === LAYER_DEEP) {
+        return STATE_FAIL
+      }
+      const tail: i32 = table.state(OP_TAIL, 0, 0)
+      table.state(OP_TAIL_IN, 0, 0)
+      return tail
+    }
+    if (kind === NODE_CHAR && slotOf(this.value, node, 0) === CHAR_SLASH) {
+      if (mid === LAYER_FLAT) {
+        return STATE_FAIL
+      }
+      const rest: i32 = this.ref(slotOf(this.next, node, 0), ROLE_START)
+      const skip: i32 = table.state(OP_SKIP, 0, 0)
+      const at: i32 = table.state(OP_ALT, rest, table.state(OP_NODOT, skip, 0))
+      if (!table.dry) {
+        putSlot(table.a, skip, at)
+      }
+      return at
+    }
+    const rest: i32 = this.ref(node, advance(advance(mid, ROLE_MID_WAIT), WAIT_STAR))
+    return this.guarded(table.state(OP_STAR, rest, 0), true)
+  }
+
+  /**
+   * Reads every word from `node` on until its bracket closes, into `words` and
+   * `after`. The words are spelled out, as one word's bracket can close where
+   * another's does not.
+   */
+  spell(node: i32, group: boolean): void {
+    this.words = []
+    this.after = []
+    this.unclosed = false
+    const codes: i32[] = []
+    const nodes: i32[] = [node]
+    const lengths: i32[] = [0]
+    while (nodes.length > 0 && lengths.length > 0 && this.table.error === "") {
+      let n: i32 = nodes[nodes.length - 1]
+      const kept: i32 = lengths[lengths.length - 1]
+      dropCode(nodes)
+      dropCode(lengths)
+      while (toI32(codes.length) > kept) {
+        dropCode(codes)
+      }
+      let open: boolean = true
+      while (open) {
+        open = this.spellOne(n, group, codes, nodes, lengths)
+        n = slotOf(this.next, n, 0)
+      }
+    }
+  }
+
+  /** Reads one node of a word; false when the word goes no further. */
+  spellOne(node: i32, group: boolean, codes: i32[], nodes: i32[], lengths: i32[]): boolean {
+    const kind: i32 = slotOf(this.kind, node, 0)
+    const value: i32 = slotOf(this.value, node, 0)
+    const next: i32 = slotOf(this.next, node, 0)
+    this.table.spelled = advance(this.table.spelled, 1)
+    if (this.table.spelled > GLOB_MAX_STATES) {
+      this.table.tooLarge()
+      return false
+    }
+    if (kind === NODE_FORK) {
+      let i: i32 = next
+      while (i > 0) {
+        i -= 1
+        nodes.push(slotOf(this.targets, advance(value, i & 0xffff), 0))
+        lengths.push(toI32(codes.length))
+      }
+      return false
+    }
+    if (kind === NODE_END || (kind === NODE_CHAR && value === CHAR_SLASH)) {
+      this.unclosed = true
+      return false
+    }
+    if (kind === NODE_NUMBER) {
+      codes.push(~(value & 0xffff))
+      return true
+    }
+    codes.push(value)
+    const n: i32 = toI32(codes.length)
+    const closed: boolean = group
+      ? value === CHAR_CLOSE && groupClose(codes, 0, n) >= 0
+      : value === CHAR_BRACKET_CLOSE && classClose(codes, 0, n) >= 0
+    if (closed) {
+      dropCode(codes)
+      this.words.push(codes.map((c: i32): i32 => c))
+      this.after.push(next)
+    }
+    return !closed
+  }
+
+  /** The class whose text is `codes[from..to)`, or -1 when it is none. */
+  classOf(codes: i32[], from: i32, to: i32): i32 {
+    const lead: i32 = slotOf(codes, from, 0)
+    const negated: boolean = from < to && (lead === CHAR_BANG || lead === CHAR_CARET)
+    const body: i32[] = []
+    let i: i32 = advance(from, negated ? 1 : 0)
+    while (i < to) {
+      const c: i32 = slotOf(codes, i, 0)
+      if (c < 0) {
+        this.table.fail(GLOB_NUMBERS_IN_CLASS)
+        return -1
+      }
+      i = advance(i, 1)
+      if (c !== CHAR_BACKSLASH || isRegexSpecial(slotOf(codes, i, 0))) {
+        body.push(c)
+      }
+      if (c === CHAR_BACKSLASH && i < to) {
+        body.push(slotOf(codes, i, 0))
+        i = advance(i, 1)
+      }
+    }
+    return this.table.addClass(body, 0, toI32(body.length), negated, true)
+  }
+
+  /** The state for the node after a `[`. */
+  bracket(node: i32, mid: i32, first: boolean): i32 {
+    this.spell(node, false)
+    const { words, after }: GlobMini = this
+    let literal: boolean = this.unclosed
+    let at: i32 = -1
+    let k: i32 = 0
+    for (const word of words) {
+      const id: i32 = this.classOf(word, 0, toI32(word.length))
+      if (id < 0) {
+        literal = true
+      } else {
+        const next: i32 = this.ref(slotOf(after, k, 0), mid)
+        const way: i32 = this.guarded(this.table.state(OP_CLASS, next, id), first)
+        at = at < 0 ? way : this.table.state(OP_ALT, at, way)
+      }
+      k = advance(k, 1)
+    }
+    if (literal) {
+      const way: i32 = this.table.state(OP_CHAR, this.ref(node, mid), CHAR_BRACKET)
+      at = at < 0 ? way : this.table.state(OP_ALT, at, way)
+    }
+    return at < 0 ? STATE_FAIL : at
+  }
+
+  /** The state for the node after a `type` and its `(`. */
+  group(node: i32, type: i32, mid: i32, first: boolean): i32 {
+    const { table }: GlobMini = this
+    this.spell(node, true)
+    const { words, after, unclosed }: GlobMini = this
+    let at: i32 = -1
+    let k: i32 = 0
+    for (const word of words) {
+      const item: GlobItem = new GlobItem(type === CHAR_BANG ? ITEM_NOT : groupKind(type), 0)
+      item.alts = this.parse(word, 0, toI32(word.length), 0, true)
+      const then: i32 = slotOf(after, k, 0)
+      const next: i32 = this.ref(then, mid)
+      const look: i32 = holdsNot(item) ? this.ref(then, ROLE_AHEAD_END) : next
+      const way: i32 = this.guarded(table.emitItem(item, next, look), first)
+      at = at < 0 ? way : table.state(OP_ALT, at, way)
+      k = advance(k, 1)
+    }
+    if (unclosed) {
+      const way: i32 = this.plain(type, table.state(OP_CHAR, this.ref(node, mid), CHAR_OPEN), first)
+      at = at < 0 ? way : table.state(OP_ALT, at, way)
+    }
+    return at < 0 ? STATE_FAIL : at
+  }
+
+  /**
+   * The items of `codes[from..to)`, a word's text inside a group. Only a
+   * `grouped` text is split at its `|`.
+   */
+  parse(codes: i32[], from: i32, to: i32, depth: i32, grouped: boolean): GlobItem[][] {
+    const alts: GlobItem[][] = []
+    let items: GlobItem[] = []
+    if (depth > GLOB_MAX_DEPTH) {
+      this.table.tooLarge()
+      return alts
+    }
+    const inner: i32 = advance(depth, 1)
+    let i: i32 = from
+    while (i < to) {
+      const c: i32 = slotOf(codes, i, 0)
+      i = advance(i, 1)
+      const d: i32 = i < to ? slotOf(codes, i, 0) : 0
+      if (c < 0) {
+        items.push(new GlobItem(ITEM_RANGE, ~c))
+      } else if (c === CHAR_BACKSLASH && i < to && d >= 0) {
+        pushChar(items, d)
+        i = advance(i, 1)
+      } else if (c === CHAR_PIPE && grouped) {
+        alts.push(items)
+        items = []
+      } else if (c === CHAR_BRACKET) {
+        const shut: i32 = classClose(codes, i, to)
+        const id: i32 = shut < 0 ? -1 : this.classOf(codes, i, shut)
+        if (id >= 0) {
+          items.push(new GlobItem(ITEM_CLASS, id))
+          i = advance(shut, 1)
+        } else {
+          pushChar(items, c)
+        }
+        if (id < 0 && shut >= 0) {
+          for (const alt of this.parse(codes, i, shut, inner, false)) {
+            appendAll(items, alt)
+          }
+          pushChar(items, CHAR_BRACKET_CLOSE)
+          i = advance(shut, 1)
+        }
+      } else {
+        const shut: i32 = isExtglobType(c) && d === CHAR_OPEN ? groupClose(codes, advance(i, 1), to) : -1
+        if (shut >= 0) {
+          const kind: i32 = c === CHAR_BANG ? ITEM_NOT : groupKind(c)
+          pushGroup(items, kind, this.parse(codes, advance(i, 1), shut, inner, true))
+          i = advance(shut, 1)
+        } else if (c === CHAR_STAR) {
+          pushItem(items, ITEM_STAR)
+        } else if (c === CHAR_QUESTION) {
+          pushItem(items, ITEM_ANY)
+        } else {
+          pushChar(items, c)
+        }
+      }
+    }
+    alts.push(items)
+    return alts
+  }
+}
+
 /** A compiled pattern. */
 export class Glob {
   /** The pattern as it was given to the compile. */
@@ -1383,7 +2239,8 @@ export class Glob {
    * Whether the pattern matches the whole of `path`, whose separator is `/`.
    * Time is linear in the length of `path`, and nothing is allocated.
    *
-   * @param path - the path to test, as text: the file system is not read
+   * @param path - the path to test, as text: the file system is not read. One
+   *   of 2^30 bytes or more matches nothing
    * @returns whether the path matches
    */
   matches(path: string): boolean {
@@ -1391,8 +2248,11 @@ export class Glob {
   }
 
   /**
-   * Whether a path that starts with `prefix`, a directory with its trailing
-   * slash, might match. It never answers false for one that has such a path.
+   * Whether a path that starts with `prefix` might match, so that a walk can
+   * leave out the directories where nothing does.
+   *
+   * @param prefix - a directory, with its trailing slash
+   * @returns false only when no path that starts with `prefix` matches
    */
   viable(prefix: string): boolean {
     return this.negated || this.run(prefix, true)
@@ -1679,4 +2539,400 @@ export const globCompile = (pattern: string): Result<Glob, string> => {
     return Err(table.error)
   }
   return Ok(new Glob(pattern, table, root, 0, negated, false))
+}
+
+/** What `String.prototype.trim` takes off, for the ASCII part of it. */
+const isBlank = (c: i32): boolean => c === 0x20 || (c >= 0x09 && c <= 0x0d)
+
+const trimmed = (text: string): string => {
+  let from: i32 = 0
+  let to: i32 = toI32(text.length)
+  while (from < to && isBlank(byteAt(text, from))) {
+    from += 1
+  }
+  while (to > from && isBlank(byteAt(text, difference(to, 1)))) {
+    to = difference(to, 1)
+  }
+  return text.substring(from, to)
+}
+
+/**
+ * Compiles a pattern in minimatch 3's dialect with its default options: a
+ * wildcard never matches a leading dot, `!` at the start negates, and a pattern
+ * that starts with `#` is a comment, which matches nothing.
+ *
+ * @param pattern - The pattern.
+ * @param matchBase - Whether a pattern without a slash is matched against the
+ * last segment of the path alone, so `*.js` matches `a/b.js`.
+ * @returns The pattern, or why it was refused.
+ */
+export const minimatchCompile = (pattern: string, matchBase: boolean): Result<Glob, string> => {
+  if (toI32(pattern.length) > GLOB_MAX_STATES) {
+    return Err(GLOB_TOO_LARGE)
+  }
+  const table: GlobTable = new GlobTable()
+  const text: string = trimmed(pattern)
+  if (text === "") {
+    return Ok(new Glob(pattern, table, table.state(OP_ATEND, STATE_TRUE, 0), 0, false, true))
+  }
+  if (byteAt(text, 0) === CHAR_HASH) {
+    return Ok(new Glob(pattern, table, STATE_FAIL, 0, false, true))
+  }
+  let bangs: i32 = 0
+  while (byteAt(text, bangs) === CHAR_BANG) {
+    bangs = advance(bangs, 1)
+  }
+  const negated: boolean = (bangs & 1) === 1
+  if (bangs === toI32(text.length)) {
+    return Ok(new Glob(pattern, table, table.state(OP_END, 0, 0), 0, negated, true))
+  }
+  const reader: GlobMini = new GlobMini(table)
+  const entry: i32 = reader.read(text.substring(bangs, toI32(text.length)))
+  const deep: i32 = matchBase ? LAYER_DEEP + ROLE_START0 : ROLE_START0
+  const flat: i32 = LAYER_FLAT + ROLE_START0
+  if (table.error === "") {
+    reader.build(entry, matchBase ? [deep, flat] : [deep])
+  }
+  if (table.error !== "") {
+    return Err(table.error)
+  }
+  const base: i32 = matchBase ? reader.ref(entry, flat) : 0
+  return Ok(new Glob(pattern, table, reader.ref(entry, deep), base, negated, true))
+}
+
+/** The errno of a path that is not there, and of one that is not a directory. */
+const ENOENT: i32 = 2
+const ENOTDIR: i32 = 20
+
+/**
+ * `path` as an absolute path without `.`, `..` or an empty segment, read
+ * against `root`, an absolute path. The file system is not asked, as
+ * `path.resolve` in Node does not.
+ */
+const resolved = (root: string, path: string): string => {
+  const text: string = path.startsWith("/") ? path : `${root}/${path}`
+  const names: string[] = []
+  let from: i32 = 0
+  while (from <= toI32(text.length)) {
+    const found: i32 = text.indexOf("/", from)
+    const to: i32 = found < 0 ? toI32(text.length) : found
+    const name: string = text.substring(from, to)
+    if (name === "..") {
+      if (names.length > 0) {
+        names.pop()
+      }
+    } else if (name !== "" && name !== ".") {
+      names.push(name)
+    }
+    from = advance(to, 1)
+  }
+  return `/${names.join("/")}`
+}
+
+/** The path of `name` in the directory `dir`, where "" is the root's own. */
+const childOf = (dir: string, name: string): string => {
+  if (dir === "") {
+    return name
+  }
+  return dir === "/" ? `/${name}` : `${dir}/${name}`
+}
+
+/** Whether fast-glob reads `text` as a pattern and not as a path. */
+const isDynamic = (text: string): boolean => {
+  const n: i32 = toI32(text.length)
+  let bracket: boolean = false
+  let extglob: boolean = false
+  let paren: boolean = false
+  let pipe: boolean = false
+  let before: i32 = 0
+  for (let i: i32 = 0; i < n; i += 1) {
+    const c: i32 = byteAt(text, i)
+    if (c === CHAR_BACKSLASH || c === CHAR_STAR || c === CHAR_QUESTION) {
+      return true
+    }
+    if (c === CHAR_BANG && i === 0) {
+      return true
+    }
+    if (c === CHAR_BRACKET) {
+      bracket = true
+    } else if (c === CHAR_BRACKET_CLOSE && bracket) {
+      return true
+    } else if (c === CHAR_OPEN) {
+      extglob = i > 0 && isExtglobType(before)
+      paren = pipe || !extglob
+    } else if (c === CHAR_PIPE) {
+      pipe = paren
+    } else if (c === CHAR_CLOSE) {
+      if (extglob || pipe) {
+        return true
+      }
+      paren = false
+    }
+    before = c
+  }
+  const open: i32 = text.indexOf("{")
+  const close: i32 = open < 0 ? -1 : text.indexOf("}", open)
+  if (close < 0) {
+    return false
+  }
+  const inner: string = text.substring(open, close)
+  return inner.indexOf(",") >= 0 || inner.indexOf("..") >= 0
+}
+
+/** Where the text of `pattern` stops being a path of plain characters. */
+const plainEnd = (pattern: string): i32 => {
+  const n: i32 = toI32(pattern.length)
+  for (let i: i32 = 0; i < n; i += 1) {
+    const c: i32 = byteAt(pattern, i)
+    const special: boolean = '*?[]{}()|,^$"\\'.indexOf(pattern.substring(i, advance(i, 1))) >= 0
+    if (special || (isExtglobType(c) && byteAt(pattern, advance(i, 1)) === CHAR_OPEN)) {
+      return i
+    }
+  }
+  return n
+}
+
+/** Where the last slash of `text` before `end` is, or -1. */
+const lastSlash = (text: string, end: i32): i32 => {
+  let i: i32 = difference(end, 1)
+  while (i >= 0 && byteAt(text, i) !== CHAR_SLASH) {
+    i -= 1
+  }
+  return i
+}
+
+/** The directory a walk for `pattern` starts from, as the pattern spells it. */
+const staticBase = (pattern: string): string => {
+  const slash: i32 = lastSlash(pattern, plainEnd(pattern))
+  if (slash < 0) {
+    return ""
+  }
+  return slash === 0 ? "/" : pattern.substring(0, slash)
+}
+
+/** `pattern` as fast-glob reads it: one slash for many, and no `./` in front. */
+const tidied = (pattern: string): string => {
+  const parts: string[] = []
+  let from: i32 = 0
+  while (from < toI32(pattern.length)) {
+    const found: i32 = pattern.indexOf("//", from)
+    const to: i32 = found < 0 ? toI32(pattern.length) : advance(found, 1)
+    parts.push(pattern.substring(from, to))
+    from = to
+    while (byteAt(pattern, from) === CHAR_SLASH) {
+      from = advance(from, 1)
+    }
+  }
+  const text: string = parts.join("")
+  let start: i32 = 0
+  while (byteAt(text, start) === CHAR_DOT && byteAt(text, advance(start, 1)) === CHAR_SLASH) {
+    start = advance(start, 2)
+  }
+  return start > 0 && start >= toI32(text.length) ? "." : text.substring(start)
+}
+
+/** A `!` pattern of an expansion, held without its `!`. */
+class GlobNegative {
+  glob: Glob
+  /**
+   * Whether a directory it matches is left out with all it holds. fast-glob
+   * asks that only of a pattern that ends in a plain name or in `/**`.
+   */
+  deep: boolean
+
+  constructor(glob: Glob, deep: boolean) {
+    this.glob = glob
+    this.deep = deep
+  }
+}
+
+/** A directory being walked, and the ones above it. */
+class GlobFrame {
+  real: string
+  above: GlobFrame | null
+
+  constructor(real: string, above: GlobFrame | null) {
+    this.real = real
+    this.above = above
+  }
+
+  /** Whether the directory at `real` is this one or one above it. */
+  holds(real: string): boolean {
+    let at: GlobFrame | null = this
+    while (at !== null) {
+      if (at.real === real) {
+        return true
+      }
+      at = at.above
+    }
+    return false
+  }
+}
+
+/** One expansion: what it may still read, and what it found. */
+class GlobWalk {
+  root: string
+  negatives: GlobNegative[]
+  /** How many directories it may still read. */
+  left: i32
+  found: string[]
+  seen: Set<string>
+  error: string
+
+  constructor(root: string, left: i32) {
+    this.root = root
+    this.negatives = []
+    this.left = left
+    this.found = []
+    this.seen = new Set<string>()
+    this.error = ""
+  }
+
+  /** Records the file at `full`, which its pattern reached as `path`. */
+  private keep(path: string, full: string): void {
+    if (this.seen.has(full)) {
+      return
+    }
+    if (this.negatives.some((no) => no.glob.matches(path) || no.glob.matches(full))) {
+      return
+    }
+    // A link to nothing is an entry of its directory and not a file.
+    if (realpathSync(full).isOk()) {
+      this.seen.add(full)
+      this.found.push(full)
+    }
+  }
+
+  /**
+   * Reads the directory at `full`, which the pattern spells `dir`, and those
+   * under it where `glob` may match.
+   */
+  private walk(glob: Glob, dir: string, full: string, frame: GlobFrame): void {
+    if (this.left <= 0) {
+      this.error = "glob: the pattern reaches too many directories"
+      return
+    }
+    this.left = difference(this.left, 1)
+    const listed = readdirSync(full)
+    if (listed.isErr()) {
+      // One that went away since its parent was read holds nothing.
+      if (listed.error !== ENOENT && listed.error !== ENOTDIR) {
+        this.error = `glob: cannot read the directory ${full}: errno ${listed.error}`
+      }
+      return
+    }
+    for (const name of listed.value) {
+      if (this.error !== "") {
+        return
+      }
+      const path: string = childOf(dir, name)
+      const below: string = childOf(full, name)
+      if (!isDirectorySync(below)) {
+        if (glob.matches(path)) {
+          this.keep(path, below)
+        }
+      } else if (glob.viable(`${path}/`) && !this.negatives.some((no) => no.deep && no.glob.matches(path))) {
+        this.descend(glob, path, below, frame)
+      }
+    }
+  }
+
+  /** Walks a directory under `frame`, unless it is a link back up to it. */
+  private descend(glob: Glob, dir: string, full: string, frame: GlobFrame): void {
+    const real = realpathSync(full)
+    if (real.isOk() && !frame.holds(real.value)) {
+      this.walk(glob, dir, full, new GlobFrame(real.value, frame))
+    }
+  }
+
+  /** Adds what `pattern`, which has no `!` in front, stands for. */
+  expand(pattern: string, glob: Glob): void {
+    const full: string = resolved(this.root, pattern)
+    if (!pattern.endsWith("/") && realpathSync(full).isOk() && !isDirectorySync(full)) {
+      this.keep(pattern, full)
+      return
+    }
+    if (!isDynamic(pattern)) {
+      return
+    }
+    const base: string = staticBase(pattern)
+    const start: string = resolved(this.root, base)
+    const real = realpathSync(start)
+    if (real.isOk()) {
+      this.walk(glob, base, start, new GlobFrame(real.value, null))
+    }
+  }
+}
+
+/**
+ * The files a list of patterns stands for, in fast-glob 3.2's dialect with
+ * `dot: true` and `absolute: true`.
+ *
+ * A pattern that is the path of a file is that file, whatever it would match,
+ * and no directory is read for it. Any other is walked from its longest prefix
+ * without a wildcard, through links to directories too. A `!` pattern takes
+ * its files out of the answer of every other, wherever it stands in the list.
+ * A directory that holds itself through a link is not entered a second time on
+ * the same way down. A prefix that is not there has no files. Whatever is not a
+ * directory and is there counts as a file, a socket or a pipe too.
+ *
+ * The order is the patterns' own, and for each the order of the walk: the
+ * entries of a directory by their bytes, a directory's files where its name
+ * comes. For another order, sort the answer.
+ *
+ * @param patterns - the patterns, relative to `root` or absolute; `..` may lead
+ *   out of `root`
+ * @param root - the directory they are relative to; it is resolved first
+ * @returns the absolute path of each file, once, or why the expansion failed: a
+ *   pattern was refused, a directory could not be read, or more than
+ *   `GLOB_MAX_DIRECTORIES` were reached
+ */
+export const globExpand = (patterns: string[], root: string): Result<string[], string> =>
+  globExpandWithin(patterns, root, GLOB_MAX_DIRECTORIES)
+
+/**
+ * `globExpand` with its own limit on how many directories it reads. A tree of
+ * links that cross without a cycle has a number of paths exponential in its
+ * size, and the limit is what ends such a walk.
+ *
+ * @param patterns - the patterns, as `globExpand` takes them
+ * @param root - the directory they are relative to
+ * @param maxDirectories - the most directories to read, for all the patterns
+ * @returns what `globExpand` returns
+ */
+export const globExpandWithin = (
+  patterns: string[],
+  root: string,
+  maxDirectories: i32
+): Result<string[], string> => {
+  const real = realpathSync(root)
+  if (real.isErr()) {
+    return Err(`glob: cannot read the directory ${root}: errno ${real.error}`)
+  }
+  const walk: GlobWalk = new GlobWalk(real.value, maxDirectories)
+  const texts: string[] = []
+  const globs: Glob[] = []
+  for (const pattern of patterns) {
+    const isNegative: boolean = byteAt(pattern, 0) === CHAR_BANG && byteAt(pattern, 1) !== CHAR_OPEN
+    const text: string = tidied(isNegative ? pattern.substring(1) : pattern)
+    const compiled = globCompile(text)
+    if (compiled.isErr()) {
+      return Err(compiled.error)
+    }
+    if (isNegative) {
+      const last: string = text.substring(advance(lastSlash(text, toI32(text.length)), 1))
+      const deep: boolean = text.endsWith("/**") || !isDynamic(last)
+      walk.negatives.push(new GlobNegative(compiled.value, deep))
+    } else {
+      texts.push(text)
+      globs.push(compiled.value)
+    }
+  }
+  for (let k: i32 = 0; k < toI32(texts.length) && k < toI32(globs.length); k += 1) {
+    walk.expand(texts[k], globs[k])
+    if (walk.error !== "") {
+      return Err(walk.error)
+    }
+  }
+  return Ok(walk.found)
 }
