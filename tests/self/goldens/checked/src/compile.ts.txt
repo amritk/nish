@@ -13618,11 +13618,11 @@ function buildIntoCache(emitted: EmittedModule[], pkg: PackageSearch, cacheRoot:
   local +22:7 status: i32 (let)
   callee +22:16 linkProgram -> @linkProgram
   callee +33:5 nativeLink -> @nativeLink
-  callee +41:5 writeTextFile -> @writeTextFile
-  local +42:11 move: string[] (const)
-  callee +44:7 reportToolchainFailure -> @reportToolchainFailure
-  local +48:9 clean: string[] (const)
-function linkProgram(outputs: string[], irs: string[], pkg: PackageSearch, link: string, profile: string, cpu: string, debugInfo: boolean, threads: boolean, debugArena: boolean, arenaRange: boolean, cross: CrossLink, links: LinkSet, sqliteLines: string, pgo: string[], json: boolean, quiet: boolean): i32 -> @linkProgram
+  callee +42:5 writeTextFile -> @writeTextFile
+  local +43:11 move: string[] (const)
+  callee +45:7 reportToolchainFailure -> @reportToolchainFailure
+  local +49:9 clean: string[] (const)
+function linkProgram(outputs: string[], irs: string[], pkg: PackageSearch, link: string, profile: string, cpu: string, debugInfo: boolean, threads: boolean, debugArena: boolean, arenaRange: boolean, cross: CrossLink, links: LinkSet, sqliteLines: string, pgo: string[], memories: i32, json: boolean, quiet: boolean): i32 -> @linkProgram
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via reportToolchainFailure
   escaping: arenaRange cpu debugArena debugInfo json link profile sqliteLines threads
@@ -13650,14 +13650,14 @@ function linkProgram(outputs: string[], irs: string[], pkg: PackageSearch, link:
   local +75:14 name: string (const)
   local +79:14 path: string (const)
   callee +85:3 pushRecipeFlags -> @pushRecipeFlags
-  local +86:14 flag: string (const)
-  local +89:9 status: i32 (const)
-  callee +94:7 keepModules -> @keepModules
-  local +96:11 clean: string[] (const)
-  local +100:11 why: string (const)
-  local +104:11 hint: string (const)
-  callee +108:5 reportToolchainFailure -> @reportToolchainFailure
-  local +117:9 binary: Result<string, i32> (const)
+  local +92:14 flag: string (const)
+  local +95:9 status: i32 (const)
+  callee +100:7 keepModules -> @keepModules
+  local +102:11 clean: string[] (const)
+  local +106:11 why: string (const)
+  local +110:11 hint: string (const)
+  callee +114:5 reportToolchainFailure -> @reportToolchainFailure
+  local +123:9 binary: Result<string, i32> (const)
 function hasCompactClass(compilation: Compilation): boolean -> @hasCompactClass
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer compilation: size=320 writesThrough=false captured=false

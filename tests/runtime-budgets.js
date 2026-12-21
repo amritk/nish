@@ -1833,6 +1833,15 @@ export const WASM_THREADS_CODE_FLAGS = [
  * functions, so `--gc-sections` drops the ring functions the page never calls. Its
  * loader is 10,767 bytes (gzip 3,522, brotli 3,090), most of it the eight
  * module-storage views and the two host imports that take a string.
+ *
+ * A row's own `wasm`, `loader` and `inline` are of the `--memories 1` build, the
+ * Safari fallback (WP59 S3). Its `two` holds the same three files of the default
+ * two-memory build a page ships, compiled and linked with no `--memories`,
+ * measured 2026-12-21 at the bytes each ceiling states. The `.wasm` grows by the
+ * runtime's crossing entry points (WASM_TWO_MEMORY_OVERHEAD below), the loader by
+ * the copies through memory 1 (raw, over the row's one-memory ceiling: add 0,
+ * results -7, arrays +704, label +750, the wasm-arena client +456), and the inline
+ * module by the larger `.wasm` it carries.
  */
 export const WASM_HOST_SIZE_BUDGETS = [
   {
@@ -1843,6 +1852,7 @@ export const WASM_HOST_SIZE_BUDGETS = [
     wasm: [122, 127, 126],
     loader: [2453, 1073, 940],
     inline: [475, 274, 235],
+    two: { wasm: [2517, 1236, 1160], loader: [2453, 1073, 940], inline: [7672, 1655, 1485] },
   },
   {
     src: "examples/arrays.ts",
@@ -1853,6 +1863,7 @@ export const WASM_HOST_SIZE_BUDGETS = [
     wasm: [2249, 1182, 1077],
     loader: [5372, 1909, 1679],
     inline: [6666, 1578, 1391],
+    two: { wasm: [4090, 1957, 1795], loader: [6076, 2103, 1849], inline: [12178, 2523, 2215] },
   },
   {
     src: "examples/results.ts",
@@ -1860,6 +1871,7 @@ export const WASM_HOST_SIZE_BUDGETS = [
     wasm: [82, 99, 76],
     loader: [2508, 1082, 943],
     inline: [339, 234, 197],
+    two: { wasm: [2468, 1209, 1135], loader: [2501, 1075, 936], inline: [7509, 1632, 1459] },
   },
   {
     src: "examples/label.ts",
@@ -1867,6 +1879,7 @@ export const WASM_HOST_SIZE_BUDGETS = [
     wasm: [13046, 11786, 11297],
     loader: [3556, 1483, 1302],
     inline: [44371, 15639, 13682],
+    two: { wasm: [14871, 12655, 11999], loader: [4306, 1692, 1474], inline: [49832, 16627, 14425] },
   },
   {
     src: "examples/wasm-arena/client.ts",
@@ -1876,6 +1889,7 @@ export const WASM_HOST_SIZE_BUDGETS = [
     wasm: [10995, 5355, 4956],
     loader: [10767, 3522, 3090],
     inline: [33183, 6686, 5868],
+    two: { wasm: [13546, 6459, 5874], loader: [11223, 3625, 3174], inline: [40744, 8037, 7033] },
   },
 ]
 

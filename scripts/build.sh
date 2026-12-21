@@ -69,7 +69,7 @@
 #                                 --threads and 1 otherwise, as nish
 #                                 compiles a wasm32 module by default.
 #                                 Compile with the same count.
-#            --exchange <MiB>     the exchange area of memory 1 (1 to 4096,
+#            --exchange <MiB>     the exchange area of memory 1 (1 to 4095,
 #                                 default 1 MiB): the page's window that
 #                                 strings, arrays and results cross through.
 #                                 Takes a two-memory link alone (WP59).
@@ -401,7 +401,8 @@ if [ -n "$memory_mib" ]; then
 fi
 # The memories (WP59): --memories, else NISH_WASM_MEMORIES, else the default
 # (S3): two under wasm-host without --threads, the module `nish --target
-# wasm32` compiles by default, and one everywhere else (a threaded page's
+# wasm32` compiles by default, unless the IR was compiled for one (below),
+# and one everywhere else (a threaded page's
 # memory is shared and imported, which the rewrite does not take). A 2 under
 # a profile other than wasm-host,
 # which would link one memory under a flag that asked for two, is refused; the
@@ -413,8 +414,21 @@ elif [ -n "${NISH_WASM_MEMORIES-}" ]; then
   wasm_memories="$NISH_WASM_MEMORIES"
   memories_named="NISH_WASM_MEMORIES=$wasm_memories"
 elif [ "$profile" = wasm-host ] && [ "$threads" = 0 ]; then
+  # With neither, the link follows the IR, so the compile's default and the
+  # link's agree: IR with code and no `; nish.memories 2` mark, such as a
+  # host `--emit-dts` compile's (whose IR is also the native build's, which
+  # has no second memory), links one memory; anything else links two.
   wasm_memories=2
   memories_named="the wasm-host default (two memories)"
+  for i in ${inputs[@]+"${inputs[@]}"}; do
+    case "$i" in
+      *.ll)
+        if ! grep -q '^; nish\.memories 2$' "$i" && grep -q '^define ' "$i"; then
+          wasm_memories=1
+          memories_named="the wasm-host default for IR compiled for one memory"
+        fi ;;
+    esac
+  done
 else
   wasm_memories=1
   memories_named="--memories 1"
@@ -426,14 +440,16 @@ case "$wasm_memories" in
 esac
 # --exchange sizes the exchange area of memory 1, which only a two-memory
 # wasm-host link has; a one-memory link would ignore it, so it is refused.
+# 4095 MiB is the most: memory 1 also holds the storage mirror and its
+# static data, so 4096 MiB of exchange would pass wasm32's 4 GiB.
 if [ -n "$exchange_mib" ]; then
   [ "$profile" = wasm-host ] || { echo "error: --exchange takes the wasm-host profile, not '$profile'" >&2; exit 2; }
   [ "$wasm_memories" = 2 ] || { echo "error: --exchange sizes memory 1, which only a two-memory link has: drop --memories 1 or NISH_WASM_MEMORIES=1" >&2; exit 2; }
   case "$exchange_mib" in
     *[!0-9]*|0*) exchange_ok=0 ;;
-    *) if [ "${#exchange_mib}" -le 4 ] && [ "$exchange_mib" -le 4096 ]; then exchange_ok=1; else exchange_ok=0; fi ;;
+    *) if [ "${#exchange_mib}" -le 4 ] && [ "$exchange_mib" -le 4095 ]; then exchange_ok=1; else exchange_ok=0; fi ;;
   esac
-  [ "$exchange_ok" = 1 ] || { echo "error: --exchange takes a whole number of MiB from 1 to 4096, not '$exchange_mib'" >&2; exit 2; }
+  [ "$exchange_ok" = 1 ] || { echo "error: --exchange takes a whole number of MiB from 1 to 4095, not '$exchange_mib'" >&2; exit 2; }
 fi
 # wasm-ld exports a wasm module's linear memory as `memory`, so under the wasm
 # profile's `--export-all` a function of that name makes a module Node refuses

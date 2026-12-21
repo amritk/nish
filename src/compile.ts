@@ -2018,6 +2018,7 @@ const commandMain = (): number => {
     links,
     "",
     pgoFlags,
+    opts.memories,
     json,
     false
   )
@@ -3056,6 +3057,7 @@ const buildIntoCache = (
     links,
     sqliteLines,
     [],
+    0,
     json,
     true
   )
@@ -3091,6 +3093,8 @@ const buildIntoCache = (
  * see `stageModules`.
  * `pgo` is `--pgo-generate`, or `--pgo-use` and the profile's real path, for
  * build.sh, or empty; `nish run` refuses both flags, so it passes none.
+ * `memories` is the compile's `--memories` (1 or 2), or 0 for none: build.sh
+ * then picks the profile's default.
  */
 const linkProgram = (
   outputs: string[],
@@ -3107,6 +3111,7 @@ const linkProgram = (
   links: LinkSet,
   sqliteLines: string,
   pgo: string[],
+  memories: i32,
   json: boolean,
   quiet: boolean
 ): number => {
@@ -3196,6 +3201,12 @@ const linkProgram = (
   argv.push("-o")
   argv.push(link)
   pushRecipeFlags(argv, profile, cpu, debugInfo, threads, debugArena, arenaRange, cross)
+  // WP59 S3: a `--memories` the compile took goes to the link too, so a
+  // one-shot `--link` lays the module out as its IR was emitted for.
+  if (memories > 0) {
+    argv.push("--memories")
+    argv.push(`${memories}`)
+  }
   for (const flag of pgo) {
     argv.push(flag)
   }

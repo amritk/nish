@@ -193,9 +193,12 @@ module instead, its memory exported whole: pass `--memories 1` to `nish`
 and to `build.sh`. A `--threads` link has one memory too, since a threaded
 page's memory is shared. The compile and the link must agree: a link
 refuses IR compiled for two memories with exit 2 when it is asked for one
-(the `wasm` profile is always one), and warns when IR compiled for one,
-such as the `stats.ll` the `wasm` profile links above, is linked with two.
-`--exchange <MiB>` (1 to 4096, 1 MiB by default) sizes the exchange
+(the `wasm` profile is always one). A `wasm-host` link with no flag follows
+the IR: IR compiled for one memory, such as the `stats.ll` a host
+`--emit-dts` compile writes above, links one, with no warning, and a link
+that asks for two with `--memories 2` or `NISH_WASM_MEMORIES=2` warns
+about it.
+`--exchange <MiB>` (1 to 4095, 1 MiB by default) sizes the exchange
 area of a two-memory module; a one-memory link refuses it with exit 2. The
 stack is a
 fixed 64 KiB. If `wasm-opt` (binaryen) is on `PATH`, `build.sh` runs

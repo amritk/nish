@@ -1225,7 +1225,16 @@ const runNative = async (name, exe, argv, opts = {}, limit = NATIVE_RUN_LIMIT) =
 const runCase = async (name) => {
   const src = path.join(casesDir, `${name}.ts`)
   const side = (ext) => path.join(casesDir, `${name}.${ext}`)
-  const args = caseArgs(name)
+  // A case's golden `.ll` pins the one-memory lowering of a wasm32 build:
+  // the two-memory default (WP59) is pinned by the `wasm-memories` checks,
+  // and the goldens keep reading the lowering each case was written for
+  // unless its `.args` names a count itself.
+  const named = caseArgs(name)
+  const wasmCase = named.some((arg) => arg.startsWith("wasm32"))
+  const args =
+    wasmCase && !named.includes("--threads") && !named.includes("--memories")
+      ? [...named, "--memories", "1"]
+      : named
   const outLl = path.join(buildDir, `${name}.ll`)
   const steps = []
   const expect = (label, ok, detail) => {
@@ -26943,7 +26952,7 @@ int main(void) {
       const minmaxLl = path.join(buildDir, "math_minmax_float_wasm.ll")
       const minmaxWasm = path.join(buildDir, "math_minmax_float.wasm")
       const mc = spawnNish(
-        [path.join(casesDir, "math_minmax_float.ts"), "--target", "wasm32-unknown-unknown", "-o", minmaxLl],
+        [path.join(casesDir, "math_minmax_float.ts"), "--target", "wasm32-unknown-unknown", "--memories", "1", "-o", minmaxLl],
         { cwd: root }
       )
       const ml =
@@ -46328,13 +46337,13 @@ const wasmHostCompile = (dir, stem, flags = []) => {
   const ll = path.join(dir, `${stem}.ll`)
   const r = spawnNish(
     [`examples/${stem}.ts`, ...optOutArgs(`examples/${stem}.ts`), "--target", "wasm32", ...flags, "--emit-dts", path.join(dir, `${stem}.d.ts`), "-o", ll],
-    { cwd: root, encoding: "utf8" }
+    { cwd: root, encoding: "utf8", timeout: 120000 }
   )
   return r.status === 0 ? ll : null
 }
 /** scripts/build.sh on <inputs> with <flags>; the spawn result. */
 const wasmHostLink = (inputs, flags) =>
-  spawnSync("bash", ["scripts/build.sh", ...inputs, ...flags], { cwd: root, encoding: "utf8" })
+  spawnSync("bash", ["scripts/build.sh", ...inputs, ...flags], { cwd: root, encoding: "utf8", timeout: 300000 })
 /**
  * What in a loader keeps a bundler from inlining it as it is: a static or dynamic
  * `import`, `import.meta.url`, `new URL(`, or an `await` outside a function (a line at
@@ -47045,10 +47054,16 @@ if (!only || "wasm-memories".includes(only) || "wasm-host".includes(only)) {
         `${w.memory.buffer.byteLength} ${before.byteLength}`
       )
     }
+    // The top of the range links: 4095 MiB of exchange and arrays.ts's data fit
+    // wasm32's 4 GiB (65536 pages), so runtime/wasm-memories.mjs declares memory 1
+    // and the module validates; allocating it is the engine's call, so it is not run.
+    const top = link("arrays.two-xtop.wasm", ["--exchange", "4095"], "2")
+    const topValid = top.status === 0 && WebAssembly.validate(fs.readFileSync(path.join(dir, "arrays.two-xtop.wasm")))
+    check("wasm-memories: --exchange 4095, the top of the range, links a valid module", topValid, shown(top))
     for (const [flags, memories, pattern, what] of [
-      [["--exchange", "0"], "2", /--exchange takes a whole number of MiB from 1 to 4096/, "--exchange 0"],
-      [["--exchange", "4097"], "2", /--exchange takes a whole number of MiB from 1 to 4096/, "--exchange 4097"],
-      [["--exchange", "1.5"], "2", /--exchange takes a whole number of MiB from 1 to 4096/, "--exchange 1.5"],
+      [["--exchange", "0"], "2", /--exchange takes a whole number of MiB from 1 to 4095/, "--exchange 0"],
+      [["--exchange", "4096"], "2", /--exchange takes a whole number of MiB from 1 to 4095/, "--exchange 4096"],
+      [["--exchange", "1.5"], "2", /--exchange takes a whole number of MiB from 1 to 4095/, "--exchange 1.5"],
       [["--exchange", "4"], "1", /which only a two-memory link has/, "--exchange under one memory"],
       [["--exchange"], "2", /--exchange needs a size in MiB/, "--exchange with no size"],
     ]) {
@@ -48022,9 +48037,10 @@ if (!only || "host-import-text".includes(only)) {
         // pointer into the exported memory, so it is built with --memories 1
         // (the Safari fallback), beside the two-memory module above.
         const oneDir = at("one")
+        fs.mkdirSync(oneDir, { recursive: true })
         const oneCompiled = spawnNish(
           [at("main.ts"), "--target", "wasm32", "--memories", "1", "--host", at("host.ts"), "--emit-dts", path.join(oneDir, "main.d.ts"), "-o", path.join(oneDir, "out") + "/"],
-          { cwd: root, encoding: "utf8" }
+          { cwd: root, encoding: "utf8", timeout: 120000 }
         )
         const oneLinked =
           oneCompiled.status === 0
@@ -49665,20 +49681,26 @@ if (!only || "persist".includes(only)) {
         .map((f) => path.join(out, f))
       const wasm = path.join(out, `${stem}.wasm`)
       // Plain `--profile wasm` and the Safari fallback link one memory: the
-      // same program compiled with `--memories 1`.
+      // same program compiled with `--memories 1`, driven like the default.
       const oneDir = path.join(out, "one")
       fs.mkdirSync(oneDir, { recursive: true })
       const one = spawnNish([source, "--target", "wasm32", "--memories", "1", "--emit-dts", path.join(oneDir, `${stem}.d.ts`), "-o", `${oneDir}/`], {
         cwd: root,
         encoding: "utf8",
+        timeout: 120000,
       })
       check(`persist: ${source} compiles for wasm32 with --memories 1`, one.status === 0, shown(one))
-      const oneLls = fs
-        .readdirSync(oneDir)
-        .filter((f) => f.endsWith(".ll"))
-        .map((f) => path.join(oneDir, f))
-      const plain = wasmHostLink([...oneLls, path.join(root, "runtime", "runtime-wasm.c")], ["-o", path.join(out, `${stem}-plain.wasm`), "--profile", "wasm"])
-      check(`persist: ${stem} links under --profile wasm, which defines nish_runtime_root_keep too`, plain.status === 0, shown(plain))
+      const oneLls =
+        one.status === 0
+          ? fs
+              .readdirSync(oneDir)
+              .filter((f) => f.endsWith(".ll"))
+              .map((f) => path.join(oneDir, f))
+          : []
+      if (one.status === 0) {
+        const plain = wasmHostLink([...oneLls, path.join(root, "runtime", "runtime-wasm.c")], ["-o", path.join(out, `${stem}-plain.wasm`), "--profile", "wasm"])
+        check(`persist: ${stem} links under --profile wasm, which defines nish_runtime_root_keep too`, plain.status === 0, shown(plain))
+      }
       const linked = wasmHostLink([...lls, path.join(root, "runtime", "runtime-wasm.c")], ["-o", wasm, "--profile", "wasm-host"])
       check(`persist: ${stem} links under --profile wasm-host`, linked.status === 0, shown(linked))
       if (linked.status !== 0) {
@@ -49687,28 +49709,39 @@ if (!only || "persist".includes(only)) {
       const ran = spawnSync(process.execPath, ["tests/persist/drive.mjs", mode, path.join(out, `${stem}.mjs`), wasm, steps], {
         cwd: root,
         encoding: "utf8",
+        timeout: 600000,
       })
-      check(
-        `persist: ${stem} ${says}`,
-        ran.status === 0 && ran.stdout.startsWith(`persist ${mode}: ${steps} steps`),
-        shown(ran)
-      )
+      // forge's default run proves the page holds one memory of the two, so
+      // its line names both counts.
+      const opens = stem === "forge" ? `persist forge: ${steps} steps, the module declares 2 memories and exports 1;` : `persist ${mode}: ${steps} steps`
+      check(`persist: ${stem} ${says}`, ran.status === 0 && ran.stdout.startsWith(opens), shown(ran))
+      if (one.status !== 0) {
+        continue
+      }
+      // The one-memory module runs the same drive. For forge the fallback
+      // keeps the arena in the memory the page holds: there the trace's bounds
+      // are what refuse a forged graph, and the drive forges instead.
+      const oneWasm = path.join(oneDir, `${stem}.wasm`)
+      const oneLinked = wasmHostLink([...oneLls, path.join(root, "runtime", "runtime-wasm.c")], ["-o", oneWasm, "--profile", "wasm-host", "--memories", "1"])
+      const oneRan =
+        oneLinked.status === 0
+          ? spawnSync(process.execPath, ["tests/persist/drive.mjs", mode, path.join(oneDir, `${stem}.mjs`), oneWasm, steps], {
+              cwd: root,
+              encoding: "utf8",
+              timeout: 600000,
+            })
+          : oneLinked
       if (stem === "forge") {
-        // The Safari fallback keeps the arena in the memory the page holds:
-        // there the trace's bounds are what refuse a forged graph.
-        const oneWasm = path.join(oneDir, `${stem}.wasm`)
-        const oneLinked = wasmHostLink([...oneLls, path.join(root, "runtime", "runtime-wasm.c")], ["-o", oneWasm, "--profile", "wasm-host", "--memories", "1"])
-        const bounds =
-          oneLinked.status === 0
-            ? spawnSync(process.execPath, ["tests/persist/drive.mjs", mode, path.join(oneDir, `${stem}.mjs`), oneWasm, steps], {
-                cwd: root,
-                encoding: "utf8",
-              })
-            : oneLinked
         check(
           "persist: forge under --memories 1 refuses a forged root slot, pointer field, array len and len with cap with a NishPanic, reading and writing nothing outside the arena (WH-10)",
-          bounds.status === 0 && bounds.stdout.startsWith("persist forge: 1 steps, 4 forgeries"),
-          shown(bounds)
+          oneRan.status === 0 && oneRan.stdout.startsWith("persist forge: 1 steps, 4 forgeries"),
+          shown(oneRan)
+        )
+      } else {
+        check(
+          `persist: ${stem} under --memories 1 ${says}`,
+          oneRan.status === 0 && oneRan.stdout.startsWith(`persist ${mode}: ${steps} steps`),
+          shown(oneRan)
         )
       }
     }
@@ -50489,7 +50522,7 @@ if (!only || "wasm-size".includes(only)) {
           ? null
           : spawnNish(
               [src, ...optOutArgs(src), "--target", "wasm32", "--memories", "1", "--host", hostModule, "--emit-dts", path.join(dir, `${stem}.d.ts`), "-o", `${lls}/`],
-              { cwd: root, encoding: "utf8" }
+              { cwd: root, encoding: "utf8", timeout: 120000 }
             )
       // The ceilings and main's digests are of the one-memory module (the Safari
       // fallback), which --memories 1 keeps; the two-memory default's own cost is
@@ -50541,11 +50574,14 @@ if (!only || "wasm-size".includes(only)) {
         fs.mkdirSync(twoDir, { recursive: true })
         const twoCompiled = spawnNish(
           [src, ...optOutArgs(src), "--target", "wasm32", ...(hostModule === undefined ? [] : ["--host", hostModule]), "--emit-dts", path.join(twoDir, `${stem}.d.ts`), "-o", `${twoDir}/out/`],
-          { cwd: root, encoding: "utf8" }
+          { cwd: root, encoding: "utf8", timeout: 120000 }
         )
         const twoInputs = twoCompiled.status === 0 ? [...modules(path.join(twoDir, "out")), ...(runtime ? ["runtime/runtime-wasm.c"] : [])] : []
         const twoWasm = path.join(twoDir, `${stem}.wasm`)
-        const twoLinked = twoCompiled.status === 0 ? link(twoInputs, ["-o", twoWasm, "--profile", "wasm-host", ...memoryFlags], stubbed(true)) : twoCompiled
+        const twoLinked =
+          twoCompiled.status === 0
+            ? link(twoInputs, ["-o", twoWasm, "--profile", "wasm-host", ...memoryFlags, "--inline", path.join(twoDir, `${stem}.bytes.mjs`)], stubbed(true))
+            : twoCompiled
         // nish_memory_bytes is exported by a two-memory link only (scripts/build.sh).
         const crosses =
           twoLinked.status === 0 && WebAssembly.Module.exports(new WebAssembly.Module(fs.readFileSync(twoWasm))).some((e) => e.name === "nish_memory_bytes")
@@ -50558,6 +50594,24 @@ if (!only || "wasm-size".includes(only)) {
             ? `exports nish_memory_bytes: ${crosses}; shrink the crossing, or raise WASM_TWO_MEMORY_OVERHEAD in tests/runtime-budgets.js with the measurement and why`
             : shown(twoLinked)
         )
+        // The default build is what a page ships, so its three files have ceilings of
+        // their own (the row's `two`), as the --memories 1 fallback's have above.
+        for (const [part, file] of [
+          ["wasm", `${stem}.wasm`],
+          ["loader", `${stem}.mjs`],
+          ["inline", `${stem}.bytes.mjs`],
+        ]) {
+          const at = path.join(twoDir, file)
+          const measured = twoLinked.status === 0 && fs.existsSync(at) ? sizes(at) : [Infinity, Infinity, Infinity]
+          const ceiling = ceilings.two[part]
+          check(
+            `wasm-size: ${file} under the two-memory default is ${measured.join(" / ")}, at most ${ceiling.join(" / ")} bytes raw / gzip -9 / brotli`,
+            measured.every((n, i) => n <= ceiling[i]),
+            twoLinked.status === 0
+              ? "shrink it, or raise the row's `two` in WASM_HOST_SIZE_BUDGETS (tests/runtime-budgets.js) with the measurement and why"
+              : shown(twoLinked)
+          )
+        }
       }
       if (lls !== null) {
         // The plain-bytes and no-imports checks below are of a program with no host module.
@@ -66371,6 +66425,66 @@ if (dealtHere("wasmHost") && (!only || "wasm-memories".includes(only) || "wasm-h
         shown(one)
       )
     }
+    // The one-shot link (`nish --link`) hands build.sh the compile's
+    // --memories, so a module compiled for one memory is linked with one. A
+    // wasm32 one-shot link takes the compile's profile (`speed` here), which
+    // links one memory, so `--memories 2` reaching build.sh is what refuses
+    // it: dropped on the way, the link would exit 0.
+    fs.writeFileSync(path.join(dir, "shot.ts"), "export const main = (): number => 0\n")
+    const oneShot = (out, flags) =>
+      spawnNish([path.join(dir, "shot.ts"), "--target", "wasm32", ...flags, "--link", path.join(dir, out)], {
+        cwd: root,
+        encoding: "utf8",
+        timeout: 300000,
+        env: flagEnv(null),
+      })
+    const [shotOne, shotTwo] = [oneShot("shot-one", ["--memories", "1"]), oneShot("shot-two", ["--memories", "2"])]
+    check(
+      "wasm-memories flag: a one-shot --link passes --memories to build.sh: --memories 1 links, and --memories 2 under the speed profile fails naming wasm-host",
+      shotOne.status === 0 &&
+        shotTwo.status !== 0 &&
+        shotTwo.stderr.includes("--memories 2 links only --profile wasm-host"),
+      `${shown(shotOne)}\n${shown(shotTwo)}`
+    )
+
+    // A host compile with --emit-dts writes IR the native build links too, so
+    // it stays one memory, and a wasm-host link with neither flag nor variable
+    // follows its unmarked IR and links one: the loader's scale returns its
+    // scaled copy, not an empty array read from the wrong memory.
+    const hostDts = spawnNish(
+      ["examples/arrays.ts", ...optOutArgs("examples/arrays.ts"), "--emit-dts", path.join(dir, "arrays.d.ts"), "-o", path.join(dir, "arrays.ll")],
+      { cwd: root, encoding: "utf8", timeout: 120000, env: flagEnv(null) }
+    )
+    const hostLink =
+      hostDts.status === 0
+        ? spawnSync(
+            "bash",
+            ["scripts/build.sh", path.join(dir, "arrays.ll"), path.join(root, "runtime", "runtime-wasm.c"), "-o", path.join(dir, "arrays.wasm"), "--profile", "wasm-host"],
+            { cwd: root, encoding: "utf8", timeout: 300000, env: flagEnv(null) }
+          )
+        : hostDts
+    fs.writeFileSync(
+      path.join(dir, "scale.mjs"),
+      'import fs from "node:fs"\nconst m = await import(process.argv[2])\nconst api = await m.load(fs.readFileSync(process.argv[3]))\nconsole.log(JSON.stringify(Array.from(api.scale(new Float64Array([1, 2, 3]), 2))))\n'
+    )
+    const hostRun =
+      hostLink.status === 0
+        ? spawnSync(process.execPath, [path.join(dir, "scale.mjs"), path.join(dir, "arrays.mjs"), path.join(dir, "arrays.wasm")], {
+            cwd: dir,
+            encoding: "utf8",
+            timeout: 120000,
+          })
+        : hostLink
+    check(
+      "wasm-memories flag: a host --emit-dts compile of examples/arrays.ts stays one memory, and the wasm-host default links it with one, scaling [1,2,3] to [2,4,6] with no warning",
+      hostRun.status === 0 &&
+        hostRun.stdout.trim() === "[2,4,6]" &&
+        !hostLink.stderr.includes("warning:") &&
+        memoriesOf(path.join(dir, "arrays.wasm")) === 1 &&
+        !fs.readFileSync(path.join(dir, "arrays.ll"), "utf8").includes("; nish.memories 2"),
+      `${shown(hostDts)}\n${shown(hostLink)}\n${shown(hostRun)}`
+    )
+
     const badCompile = compileAs("bad", ["--memories", "3"], null)
     const badLink = linkAs("plain", "bad.wasm", ["--memories", "3"])
     check(

@@ -7766,8 +7766,11 @@ not compilers. Design and the reading of these figures are in
 The run: Intel(R) Xeon(R) Processor @ 2.10GHz, node v22.23.5, no `taskset`.
 5 interleaved rounds, each running every side once. Each figure is the
 median over the rounds, with its min–max. The bench code is this stage's
-squash commit (#3544); the run was at branch commit `670f724f`, whose bench
-code, build script, runtime and compiler the squash carries unchanged.
+squash commit (#3544). The run was made before the PR's first review round,
+whose changes (the `wasm-host` link's default for IR compiled for one memory, `--memories` through a
+one-shot `--link`, the `--exchange` range) do not reach the sides it builds:
+every side compiles with `--target wasm32` and links with an explicit
+`--memories`.
 
 The graph drive, `tests/module-storage/persist/graph.ts` at 20,000 steps
 (9,999 compactions), ms as `drive.mjs graph` prints it. `two'` is a
@@ -7817,8 +7820,9 @@ The sweep, µs per export call. `touch` adds one to the storage's first word;
 | 1 MiB | `chatter` | 5.00 (4.85–5.35) | 86030.39 (80688.98–88608.05) | 17203.7× |
 | 4 MiB | `chatter` | 5.07 (4.95–5.17) | 634115.31 (628348.40–665746.24) | 124978.1× |
 
-The sweep runs no A-vs-A pair: its smallest ratio, 7.8×, is far past the
-graph drive's 3% band. A crossing costs about the storage's size in copies,
+The sweep runs no A-vs-A pair, so it has no band of its own. Each two-memory
+cell's range lies wholly above its one-memory range (the closest, 4 KiB
+`touch`: 0.09–0.10 against 0.01–0.01). A crossing costs about the storage's size in copies,
 1.45× WP59 §5.7's estimate at 64 KiB: 3.42 µs a plain call, and 3.39 ms for
 an export that calls an import 1,000 times. The one-memory `touch` column is
 at the timer's floor.

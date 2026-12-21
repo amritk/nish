@@ -340,8 +340,10 @@ const captureParamName = (k: i32): string => `cap.${k}`
  * (empty is unset); `nish build` compiles and links in one environment, so the
  * same variable reaches `scripts/build.sh`. With neither, a freestanding wasm
  * compile without `--threads` crosses two (WP59 S3), as a `wasm-host` link
- * does by default; any other compile, a host compile with `--emit-dts`
- * included, keeps the one-memory module the plain `wasm` profile links.
+ * does by default; any other compile keeps one, a host compile with
+ * `--emit-dts` included: its IR is the native build's too, which has no
+ * second memory, and a `wasm-host` link of IR that carries no
+ * `; nish.memories 2` mark links one by default, so the two agree.
  */
 export const crossesMemories = (opts: Options): boolean => {
   if (opts.memories !== 0) {

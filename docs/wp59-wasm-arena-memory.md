@@ -497,9 +497,11 @@ modules.
 `node bench/wasm-memories/run.mjs` (5 rounds, interleaved, every side built
 by one compiler from one source) on an `Intel(R) Xeon(R) Processor @
 2.10GHz` under Node v22.23.5, with no `taskset`. The bench code is this
-stage's squash commit (#3544); the run was at branch commit `670f724f`,
-whose bench code, build script, runtime and compiler the squash carries
-unchanged. Each figure is the median over the rounds with its min–max.
+stage's squash commit (#3544). The run was made before the PR's first review
+round, whose changes (the `wasm-host` link's default for IR compiled for one memory, `--memories`
+through a one-shot `--link`, the `--exchange` range) do not reach the sides it
+builds: every side compiles with `--target wasm32` and links with an explicit
+`--memories`. Each figure is the median over the rounds with its min–max.
 
 The graph drive, `tests/module-storage/persist/graph.ts` at 20,000 steps
 (9,999 compactions), in ms as `drive.mjs graph` prints it:
@@ -558,8 +560,9 @@ The sweep, µs per export call. `touch` adds one to the storage's first word;
 | 1 MiB | `chatter` | 5.00 (4.85–5.35) | 86,030.39 (80,688.98–88,608.05) | 17203.7× |
 | 4 MiB | `chatter` | 5.07 (4.95–5.17) | 634,115.31 (628,348.40–665,746.24) | 124978.1× |
 
-The sweep runs no A-vs-A pair: its smallest ratio, 7.8×, is far past the
-graph drive's 3% band. The one-memory `touch` column is at the timer's floor.
+The sweep runs no A-vs-A pair, so it has no band of its own. Each two-memory
+cell's range lies wholly above its one-memory range (the closest, 4 KiB
+`touch`: 0.09–0.10 against 0.01–0.01). The one-memory `touch` column is at the timer's floor.
 
 **What this says for §8.1.** S-copy's cost is the storage's size on every
 crossing, as §5.7 estimated: 64 KiB costs 3.42 µs a call against the
@@ -629,26 +632,24 @@ the release after it ships.
 
 ## 8. Decisions for the owner
 
-1. **Storage: S-copy, S-tag or S-type** (§4.1). The proposal is S-copy,
-   confirmed or refused by S3's sweep. The sweep's figures are in §5.8;
-   the choice stays the owner's.
-2. **The Safari fallback** (§6). The options:
-   - a `--memories 1` flag that builds today's module, with two memories the
-     default;
-   - both modules built and the loader choosing by `WebAssembly.validate` of
-     a 15-byte module that declares two memories. This doubles an embedded (W6) loader's
-     bytes;
-   - single memory the default until Safari ships, with two memories opt-in.
-3. **The exchange area under `--memory <MiB>`** (§4.2). It is fixed, so its
-   size is a promise about the largest value that can cross one call. The
-   options:
-   - a default (1 MiB, say), with a flag beside `--memory` to change it;
-   - a share of `<MiB>`, so `<MiB>` stays the module's whole footprint;
-   - memory 1 the same size as memory 0, so no crossing can outgrow it, at
-     double the memory.
+The owner answered all three on #1953 (2026-11-22); S3 builds what they
+chose.
 
-S1 and S2 can land behind a build flag before either is decided. S3 makes it
-the default and waits on both.
+1. **Storage: S-copy** (§4.1). Exported storage lives in memory 0 with a
+   same-offset mirror in memory 1, copied at export entry and return and
+   around host-import calls, as S1 and S2 build it. S3's sweep (§5.8) was to
+   confirm it or bring it back; its figures are there.
+2. **The Safari fallback: a `--memories 1` flag** (§6). Two memories are the
+   default for `--profile wasm-host`; `--memories 1` builds the
+   single-memory module for a page that must run in Safari. The options it
+   was chosen over were both modules with the loader choosing by
+   `WebAssembly.validate` (which doubles an embedded (W6) loader's bytes),
+   and single memory the default until Safari ships.
+3. **The exchange area under `--memory <MiB>`: a fixed default and a flag**
+   (§4.2). The exchange area is 1 MiB by default, and `--exchange <MiB>`
+   beside `--memory` changes it; the footprint is `<MiB>` plus the exchange
+   area. The options it was chosen over were a share of `<MiB>` and memory 1
+   the same size as memory 0.
 
 ## 9. Stages
 
