@@ -2938,16 +2938,44 @@ The `debug` profile does grow, by 3,584 bytes of `.text` on both importers
 (258,258 → 261,842 and 258,882 → 262,466). It links without section GC, so it
 keeps every function. The split of `adler32Update` is 74 of those bytes, and
 nearly all the rest is the kernel in `runtime/runtime-checksum.c`, which that
-profile links into every program wherever the seam sits. The ruling is read on
-the profiles that drop unused functions, so the seam stays where it is.
+profile links into every program wherever the seam sits. The ruling names no
+profile. This record applies it to the profiles that drop unused functions, and
+on that reading the seam stays where it is. The reading is this record's, not
+the owner's. Applied to `debug` as well, the ruling would move the seam, and an
+importer that does not call `adler32Update` would get back those 74 bytes.
 
-The wasi row is from `main` at `67fab246`,
+`wasi` is the only wasm32 profile in the table. For the freestanding ones, this
+importer went from 17,912 to 17,911 bytes under `wasm` and from 4,156 to 4,155
+under `wasm-host`, at the same two commits. It takes the commands above with
+`--target wasm32-unknown-unknown` on the `build/nish` line and
+`runtime/runtime-wasm.c` in place of `runtime/runtime.c`:
+
+```ts
+import { crc32 } from "nish/compress/checksum"
+
+export const sum = (n: i32): u32 => {
+  const buf: u8[] = new Array<u8>(n)
+  for (let i: i32 = 0; i < n; i++) {
+    buf[i] = toU8(i & 255)
+  }
+  return crc32(buf, 0, n)
+}
+```
+
+The sizes above are from local builds. The wasi row the ruling asks for is the
+suite's pass or fail line for the Adler-32 kernel under `--profile wasi`, on
+`tests/link/std_compress_adler_paths`, and it carries no size. It is from
+`main` at `67fab246`,
 [job 157124503618](https://github.com/amritk/nish/actions/runs/50901874405/job/157124503618),
 `test (ubuntu-latest, shard 2/9)`, with `WASI_SYSROOT=/usr`:
 
 ```
 2026-12-21T21:35:30.8209164Z PASS  adler32 kernel: --profile wasi compiles std_compress_adler_paths to IR and a .wasm that reference no nish_adler32_ symbol, and it prints its expected.out
 ```
+
+That shard reports 8,090 passed, 0 failed and 10 skipped. The wasi row is not
+among the skips; the NEON path of Adler-32 is, because the runner cannot run an
+AArch64 binary.
 
 ---
 
