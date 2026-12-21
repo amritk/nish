@@ -154,7 +154,7 @@ const usageText = (fd: i32): string => {
     const root = findPackage().root
     if (root.length > 0) {
       const card = realPath(`${root}/docs/AI.md`)
-      guide = card !== null ? card : `docs/AI.md in the nish package (not in ${root})`
+      guide = card ?? `docs/AI.md in the nish package (not in ${root})`
     }
   }
   return helpText(styleFor(fd, agent), guide)
@@ -787,7 +787,7 @@ const noticeSuppressed = (status: number): boolean => {
 const upgrade = (): number => {
   const self = selfPath()
   const real = self.length === 0 ? "" : realPath(self)
-  const plan = planUpgrade(process.argv, 2, real === null ? self : real)
+  const plan = planUpgrade(process.argv, 2, real ?? self)
   if (plan.status >= 0) {
     return plan.status
   }
@@ -3400,7 +3400,7 @@ class CachedObjects {
 /** `NISH_SQLITE_CFLAGS`, which adds to SQLite's options; empty when unset. */
 const sqliteCflags = (): string => {
   const flags = getenv("NISH_SQLITE_CFLAGS")
-  return flags === null ? "" : flags
+  return flags ?? ""
 }
 
 /**

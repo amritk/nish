@@ -33318,6 +33318,16 @@ const DECLARED = [
     changelog: "interface method signatures and T extends I",
     why: "a snippet new in this change: its interface declares a method signature, which the reference refuses as an interface member that runs",
   },
+  // WP95 S2 (#2479): a `??` default in std/net/fetch.ts and std/release.ts lowers to a select where the ternary branched.
+  ...[
+    ["bench/std-release.ts", "fetch.ll"],
+    ["bench/std-release.ts", "release.ll"],
+  ].map(([program, file]) => ({
+    program,
+    file,
+    changelog: "?? and ?. in place of null-test ternaries",
+    why: "a null-test ternary that picked a value or a default is now `??`, which lowers to an icmp ne and a select where the ternary branched to cond.true and cond.false blocks, so the function loses those blocks and every value after it renumbers",
+  })),
 ]
 
 /**

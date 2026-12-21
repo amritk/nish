@@ -213,3 +213,179 @@ in a cachegrind row:
 `std/failure.ts` and `std/json-constraints.ts` are linked into every
 program that uses them without an import, and the `std-failure` and
 `std-json-constraints` rows reach them.
+
+## S1 — the zero-cost audit
+
+Which of the new spellings compile to the same code as the idiom they
+replace, or better. Each rewrite is a pair of `tests/cases` programs that
+print the same line, `wp95_<idiom>_old.ts` and `wp95_<idiom>_new.ts`, both
+run by `node tests/run.js wp95_`. A rewrite is **same** when both sides
+build to the same native binary and the same `.wasm`. It is **better** when
+at least one figure below fell and none rose. It is **worse** when any figure
+rose, or the new side adds an allocation site or a pass. A worse rewrite is
+not adopted by a later stage; its issue names what the compiler would have
+to do first.
+
+### Verdicts
+
+Figures are old → new. Every pair allocates the same 65,552 bytes, at peak
+and in total, in one block on both sides (dhat), so heap is one column.
+
+| Rewrite | Pair | Instructions | `.text` bytes | `.wasm` bytes | Heap | Verdict |
+| --- | --- | ---: | ---: | ---: | ---: | --- |
+| `??` for `a !== null ? a : d` | `wp95_nullish_{old,new}.ts` | 372,274 → 372,274 | 1,453 → 1,453 | 15,276 → 15,276 | 65,552 → 65,552 | same: identical binary |
+| `?.` for a `!== null` guard | `wp95_optional_chain_{old,new}.ts` | 331,520 → 331,520 | 1,395 → 1,395 | 15,262 → 15,262 | 65,552 → 65,552 | same: identical binary |
+| destructuring for one `const` per field or index | `wp95_destructure_{old,new}.ts` | 327,033 → 327,033 | 1,379 → 1,379 | 15,282 → 15,282 | 65,552 → 65,552 | same: identical binary |
+| `for … of` for an index loop | `wp95_for_of_{old,new}.ts` | 323,983 → 323,983 | 2,210 → 2,210 | 15,430 → 15,430 | 65,552 → 65,552 | same: identical binary |
+| a numeric `enum` for `i32` constants | `wp95_enum_{old,new}.ts` | 355,011 → 355,011 | 1,427 → 1,427 | 15,272 → 15,272 | 65,552 → 65,552 | same: identical binary |
+| a module-scoped short name for a stem-prefixed helper | `wp95_private_name_{old,new}.ts` | 284,735 → 284,735 | 1,059 → 1,059 | 15,155 → 15,155 | 65,552 → 65,552 | same: identical binary |
+| `Math.clz64` / `Math.ctz64` for two `Math.clz32` halves | `wp95_bitcount_{old,new}.ts` | 361,613 → 335,215 (−7.3%) | 6,285 → 6,221 | 15,915 → 15,818 | 65,552 → 65,552 | **better** |
+| `some` / `findIndex` for a search loop | `wp95_search_{old,new}.ts` | 341,936 → 341,936 | 1,693 → 1,693 | 15,311 → 15,370 (+59) | 65,552 → 65,552 | **worse** on wasm32 only: [#3591](https://github.com/amritk/nish/issues/3591) |
+| `map` / `filter` for a push or presized loop | `wp95_map_filter_{old,new}.ts` | 939,357 → 1,033,547 (+10.0%) | 4,397 → 4,189 | 16,662 → 16,887 (+225) | 65,552 → 65,552 | **worse**: [#3592](https://github.com/amritk/nish/issues/3592), [#3591](https://github.com/amritk/nish/issues/3591) |
+| `putDecimalI32` / `putDecimalI64` from `nish/bytes` for a digit loop | `wp95_put_decimal_old.ts`, `wp95_put_decimal_new/main.ts` | 1,245,410 → 997,244 (−19.9%) | 8,562 → 9,458 (+896) | 16,951 → 25,651 (+8,700) | 65,552 → 65,552 | **worse** on size: [#3593](https://github.com/amritk/nish/issues/3593) |
+
+Instructions are cachegrind's `I refs` for the native binary, the median of
+5 rounds per side, run alternately. Every side's spread was 0: the count is
+deterministic under the pinned environment. The six identical-binary pairs
+are each an A-vs-A run, and each measured a difference of 0, so the band is
+0. A count that moves is a code change, not noise. CPU: Intel(R) Xeon(R)
+Processor @ 2.30GHz. Compiler: `build/nish` built from main `1d9da1ba`.
+
+### Allocation sites and functions
+
+Sites are calls in the program's native `.ll`, summed over its modules:
+`nish_alloc_struct` / `nish_arena_grow` / `nish_array_grow`, then inline
+arena bumps (an offset load from `@nish_arena`). The wasm32 `.ll` counts
+match the native ones for every side.
+
+| Pair | Sites, old → new | Inline bumps | Function `.text` that moved (native) |
+| --- | --- | ---: | --- |
+| nullish, optional_chain, destructure, for_of, enum, private_name, search | unchanged (2/1/0, 2/1/0, 2/1/0, 4/1/0, 2/1/0, 0/0/0, 4/1/0) | unchanged | none |
+| bitcount | 1/1/1 → 1/1/1 | 1 → 1 | `main` 5,300 → 5,236 |
+| map_filter | 9/1/3 → 8/1/4 | 3 → 3 | `main` 3,014 → 2,849; `nish_panic_index` 37 → gone |
+| put_decimal | 1/1/4 → 9/2/4 | 1 → 2 | `main` 7,131 → 6,705; `putI64` 338 → gone; `nish_panic_index` 37 → gone; `nish.putDecimalI32` + 443; `nish.putDecimalI64` + 949 |
+
+- **search.** Natively the two binaries are the same. On wasm32 the
+  template's arrows (`anyOver$arrow0`, `firstCostly$arrow0`) are defined
+  `hidden`, not `internal`. `--profile wasm` exports every function the link
+  defines, so both bodies stay after they are inlined: 2 more functions, 38
+  more export bytes. Filed as #3591.
+- **map_filter.** `main` is 165 bytes smaller, and the presized loop's bounds
+  check (`nish_panic_index`) is gone. The new side runs 10.0% more
+  instructions, though, and adds an `nish_array_grow` site. `nish.map` builds
+  its result from `[]` and grows it while it pushes, where the old loop
+  allocated `n` slots once. The template also reloads `xs.length` each
+  iteration. Filed as #3592. The wasm rise also includes #3591's four
+  arrows.
+- **put_decimal.** The library's writers are faster, but a caller that uses
+  both pays for both: `putDecimalI64` carries its own `u64` digit-pair loop
+  and calls `putDecimalI32` as well. The eight added `nish_alloc_struct` sites
+  are all in `nish/bytes` functions this program never calls. Native LTO
+  drops them, but `--profile wasm` keeps every function of the imported
+  module. Filed as #3593.
+- **bitcount.** `Math.clz64` and `Math.ctz64` lower to `llvm.ctlz.i64` and
+  `llvm.cttz.i64` (4 calls in the new `.ll`). They replace the hand
+  version's 4 `llvm.ctlz.i32` calls on the two halves and the arithmetic that
+  joins them.
+
+### How it was measured
+
+For each side, with `bench/run.mjs`'s pinned environment
+(`GLIBC_TUNABLES`, `NISH_SIMD=base`, the crypto and checksum backends `soft`,
+`NISH_NUM_THREADS=1`, `LD_PRELOAD` of `bench/fixed-key.c` built):
+
+- native: `build/nish <side> --allow-panics --link app` at the default
+  speed profile, then `llvm-size -A app` for `.text`. Calls are counted in
+  `app.ll` (or `app.modules/*.ll`). A `-g` build gives each function's size
+  with `llvm-nm -S --defined-only`.
+- instructions: `valgrind --tool=cachegrind --cache-sim=no ./app`, 5 rounds.
+- heap: `valgrind --tool=dhat ./app`. Peak is the sum of `gb`, total the
+  sum of `tb`, and blocks the sum of `tbk`.
+- wasm32: `build/nish <side> --allow-panics --target wasm32 -o x.ll` (`-o
+  dir/` for the directory program), then
+  `bash scripts/build.sh <every .ll> runtime/runtime-wasm.c -o x.wasm
+  --profile wasm`, the same build `tests/run.js` uses for wasm32 cases.
+  Section sizes come from `llvm-objdump -h`.
+
+### Coverage
+
+- `wp95_put_decimal_new/main.ts` is a directory program, because importing
+  `nish/bytes` makes it two modules. `tests/run.js` runs `tests/cases/*.ts`
+  files only, so it does not run this side. The measuring run built it
+  natively and as wasm32, and checked that its output equals
+  `wp95_put_decimal_old.out`, but no CI check pins that equality.
+- The pairs are `tests/cases` programs. `scripts/old-idioms.mjs` reads only
+  `src`, `std`, `examples` and `bench`, and `scripts/wrap-casts.mjs` only
+  `std`, `src` and `examples`, so the pairs count nothing toward S0's idiom
+  table.
+- A verdict holds for the shapes its pair spells. `for … of` over a
+  `Map` or a string, and `??` on a `Result`, are not in any pair.
+
+## S2 — `??` and `?.` in place of null-test ternaries
+
+### Kept because the rewrite grew the compiler
+
+Seven read-to-null ternaries keep their old form. Rewritten, they made the
+self-compile `.text` grow from 7,093,925 to 7,093,941 bytes (+16), and
+`node scripts/no-regress.mjs --base origin/main` failed on that row. Nish
+spells a guarded read as `a?.f ?? null`. It compiles to a second null test
+on the loaded field, which the ternary does not have. In these functions
+LLVM kept that test.
+
+| Site | Function | Growth when rewritten |
+| --- | --- | ---: |
+| `src/checker/generics.ts:622` | `instantiate`'s owner lookup | +16 bytes in `instantiate` |
+| `src/checker/generics.ts:4168`, `:4169` | `instantiate` | (same function) |
+| `src/checker/generics.ts:4134` | `originOf` | +15 bytes |
+| `src/checker/expressions.ts:1659` | `callSiteTemplate` | +6 bytes |
+| `src/checker/program.ts:3059` | `CheckedProgram.structArguments` | +5 bytes |
+| `src/analysis/attributes.ts:2207` | `constructorOf` | +5 bytes |
+
+The per-function sizes come from `nm --size-sort` on each changed module.
+Each module was built without LTO (`opt -O3 | llc -O3 -function-sections`)
+from the base and the rewritten IR. With LTO, other functions shrank and
+paid back all but 16 bytes. Those seven sites hold the `nullish` rows in
+`scripts/old-idioms.txt`, so the rule cannot reach zero until `?.` emits no
+second test for a field that cannot be null.
+
+### Kept because Nish has no new spelling
+
+The rule was narrowed so that these sites do not count:
+
+- **A read whose last link is an element:** `src/contracts/fault.ts:831` and
+  `src/driver/compilation.ts:5544`. Nish refuses `??` defaulting an element
+  read.
+- **A `Map.get` miss turned into `null`:** `std/cli-args.ts:1185`,
+  `global !== undefined ? global : null`. `??` keeps its operand's type, so
+  `global ?? null` is refused.
+- **A null test after `&&` or `||`:** `src/analysis/escape.ts:1595`, where the
+  ternary picks on more than its null test.
+
+`node scripts/old-idioms.mjs --self-test` plants one line of each shape and
+expects none of them to count.
+
+### Rewritten
+
+| Tree | Sites |
+| --- | ---: |
+| `src/` | 95 |
+| `std/` | 21 |
+| `examples/` | 2 |
+| `bench/` | 2 |
+
+The total is 120 of the 131 sites in S0's baseline. The other 11 are the 7
+kept for size and the 4 that have no new spelling.
+
+### No-regress
+
+`node scripts/no-regress.mjs --base origin/main`, base `825f2acb9c` against
+this branch. It covers 92 rows; none rises, and it exits 0. Each figure is
+deterministic (a base-vs-base run moves none), so the band is 0. CPU:
+Intel(R) Xeon(R) Processor @ 2.10GHz. This table lists only the rows that
+moved; every other row held on all four figures.
+
+| Row | Instructions | `.text` bytes | Peak heap | Total heap |
+| --- | ---: | ---: | ---: | ---: |
+| self-compile | 12,523,534,960 → 12,521,523,663 (−2,011,297) | 7,093,925 → 7,093,877 (−48) | 3,640,264,353 → 3,639,626,801 | 3,788,440,061 → 3,788,051,125 |
+| Storage and 14 crypto rows | −120 each | 0 | 0 | 0 |
+| gfx-raytrace | 26,844,757 → 26,844,693 (−64) | 0 | 0 | 0 |

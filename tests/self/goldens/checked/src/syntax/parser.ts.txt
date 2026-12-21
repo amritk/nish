@@ -1851,7 +1851,7 @@ function Parser.parseMember(this: Parser): Node -> @Parser.parseMember [exported
   callee +102:11 Parser.methodAfterComputedName -> @Parser.methodAfterComputedName
   local +104:13 method: Node (const)
   callee +104:22 Parser.node -> @Parser.node
-  callee +105:48 Parser.parseMemberNameNode -> @Parser.parseMemberNameNode
+  callee +105:40 Parser.parseMemberNameNode -> @Parser.parseMemberNameNode
   callee +109:34 Parser.parseMemberMarker -> @Parser.parseMemberMarker
   local +110:13 typeParams: Node (const)
   callee +110:26 Parser.parseTypeParameters -> @Parser.parseTypeParameters
@@ -1862,7 +1862,7 @@ function Parser.parseMember(this: Parser): Node -> @Parser.parseMember [exported
   callee +116:9 Parser.bodiless -> @Parser.bodiless
   local +127:11 field: Node (const)
   callee +127:19 Parser.node -> @Parser.node
-  callee +128:45 Parser.parseMemberNameNode -> @Parser.parseMemberNameNode
+  callee +128:37 Parser.parseMemberNameNode -> @Parser.parseMemberNameNode
   callee +129:31 Parser.parseMemberMarker -> @Parser.parseMemberMarker
   local +133:11 options: i32 (const)
   callee +134:86 Parser.at -> @Parser.at
@@ -2087,7 +2087,7 @@ function Parser.parseInterfaceMember(this: Parser): Node -> @Parser.parseInterfa
   callee -3:14 Parser.parseMethodSignature -> @Parser.parseMethodSignature
   local -1:11 field: Node (const)
   callee -1:19 Parser.node -> @Parser.node
-  callee +0:45 Parser.parseMemberNameNode -> @Parser.parseMemberNameNode
+  callee +0:37 Parser.parseMemberNameNode -> @Parser.parseMemberNameNode
   callee +6:9 Parser.eat -> @Parser.eat
   callee +9:25 Parser.parseTypeAnnotation -> @Parser.parseTypeAnnotation
   callee +10:25 Parser.empty -> @Parser.empty

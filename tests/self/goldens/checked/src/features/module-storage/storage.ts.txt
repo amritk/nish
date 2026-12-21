@@ -3729,7 +3729,7 @@ function storageLengthShaped(info: ConstInfo, expr: Node): boolean -> @storageLe
   callee +2:61 storageLengthShaped -> @storageLengthShaped
   local +4:13 scope: CheckedProgram | null (const)
   local +5:13 target: ConstInfo | null (const)
-  callee +5:64 CheckedProgram.constant -> @CheckedProgram.constant
+  callee +5:40 CheckedProgram.constant -> @CheckedProgram.constant
   local +11:13 callee: Node (const)
 function checkStorageElement(ctx: CheckContext, info: ConstInfo, at: Node, elem: i32, spelled: string): boolean -> @checkStorageElement
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true

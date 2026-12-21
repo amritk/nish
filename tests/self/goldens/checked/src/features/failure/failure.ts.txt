@@ -4282,7 +4282,7 @@ function markErrorTag(ctx: CheckContext, info: StructInfo): void -> @markErrorTa
   callee -6:38 tagText -> @tagText
   local -5:9 init: Node | null (const)
   callee -3:5 CheckContext.error -> @CheckContext.error
-  callee -3:50 errorTagMessage -> @errorTagMessage
+  callee -3:35 errorTagMessage -> @errorTagMessage
 function writableNameMessage(ctx: CheckContext, cls: StructInfo, iface: StructInfo): string | null -> @writableNameMessage [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: StructInfo.field TypeTable.typeName implementsStdError isStdError nish_str_concat

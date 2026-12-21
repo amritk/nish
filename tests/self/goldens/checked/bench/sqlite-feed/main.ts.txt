@@ -431,7 +431,7 @@ function openDatabase(path: string, flags: i32, vfs: string): Result<Database, S
   local +5:11 message: string | null (const)
   callee +5:21 nishsqlite_open_errmsg -> @nishsqlite_open_errmsg
   callee +6:16 new SqliteError -> @nish.SqliteError.constructor
-  callee +6:57 describe -> @nish.describe
+  callee +6:49 describe -> @nish.describe
   callee +8:13 new Database -> @nish.Database.constructor
 function Database.constructor(this: Database, handle: i32): void -> @nish.Database.constructor [exported constructor]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=false

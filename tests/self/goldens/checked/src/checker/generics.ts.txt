@@ -4966,7 +4966,7 @@ function resolveFunctionArgument(ctx: CheckContext, call: Node, template: Templa
   local +86:9 bound: FunctionSig | null (const)
   callee +86:17 FunctionBindings.get -> @FunctionBindings.get
   local +87:9 fn: FunctionSig | null (const)
-  callee +87:39 CheckContext.signature -> @CheckContext.signature
+  callee +87:23 CheckContext.signature -> @CheckContext.signature
   callee +89:9 CheckContext.template -> @CheckContext.template
   callee +90:7 refuseOnce -> @refuseOnce
   callee +93:75 argumentOf -> @argumentOf
@@ -5885,7 +5885,7 @@ function originOf(ctx: CheckContext, expr: Node, scope: Scope): TypeOrigin | nul
   callee +10:14 originOf -> @originOf
   local +12:13 whenTrue: TypeOrigin | null (const)
   callee +12:24 originOf -> @originOf
-  callee +13:45 originOf -> @originOf
+  callee +13:26 originOf -> @originOf
   callee +22:16 unknownOrigin -> @unknownOrigin
   callee +24:34 originOf -> @originOf
   callee +26:14 originElement -> @originElement

@@ -4186,7 +4186,7 @@ function valueReaderOf(probe: FunctionSig): FunctionSig | null -> @valueReaderOf
   pointer probe: size=336 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 owner: StructInfo | null (const)
-  callee +1:34 StructInfo.method -> @StructInfo.method
+  callee +1:10 StructInfo.method -> @StructInfo.method
 function emitMaybe(emitter: Emitter, maybe: Node): MaybeParts -> @emitMaybe
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=40
   sharedWrite: via maybeLocalIndex
@@ -4857,8 +4857,8 @@ function routeOwnerOf(table: TypeTable, sig: FunctionSig): StructInfo | null -> 
   local +0:9 instance: Instantiation | null (const)
   callee +1:60 TypeTable.isStruct -> @TypeTable.isStruct
   local +4:9 template: TemplateInfo | null (const)
-  callee +5:37 CheckedProgram.struct -> @CheckedProgram.struct
-  callee +5:66 TypeTable.nameOf -> @TypeTable.nameOf
+  callee +5:10 CheckedProgram.struct -> @CheckedProgram.struct
+  callee +5:40 TypeTable.nameOf -> @TypeTable.nameOf
 function fusedCalleesOf(program: CheckedProgram, table: TypeTable, call: Node): FunctionSig[] | null -> @fusedCalleesOf [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: FusionTable.roleOf TypeTable.isMaybe isMapRoute methodsNamed nish_array_grow nish_panic_index routeCalleesOf valueReaderOf

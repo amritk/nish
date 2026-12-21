@@ -642,7 +642,7 @@ export class PgCarrier {
    */
   request(): HttpRequest {
     const held: PgCarrierQuery | null = this.queryAt(this.query)
-    const req: HttpRequest | null = held !== null ? held.request : null
+    const req: HttpRequest | null = held?.request ?? null
     if (req === null) {
       panic("nish/net/postgres-carrier: PgCarrier.request with no request for the query")
     }

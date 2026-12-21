@@ -498,7 +498,7 @@ const jsonStore = (emitter: Emitter, place: JsonPlace, value: string): void => {
  */
 export const emitJsonRoute = (emitter: Emitter, sig: FunctionSig, values: string[]): string => {
   const instance = sig.instance
-  const template: TemplateInfo | null = instance === null ? null : instance.template
+  const template: TemplateInfo | null = instance?.template ?? null
   if (instance === null || template === null || instance.typeArgs.length !== 1 || values.length !== 2) {
     jsonFail(emitter, `\`${sig.name}\` is not a call of \`jsonDecode\` or \`jsonEncode\``)
     return "void"
@@ -841,7 +841,7 @@ const emitJsonUnwrapBody = (emitter: Emitter, part: JsonPart): void => {
   const info = jsonPartInfo(emitter, part)
   const fields = jsonFieldsOf(emitter, info)
   const f: JsonField | null = fields.length === 1 ? fields[0] : null
-  const field: FieldInfo | null = f === null ? null : f.field
+  const field: FieldInfo | null = f?.field ?? null
   if (f === null || field === null) {
     jsonFail(emitter, `\`${info.name}\` unwraps no one field`)
     emitter.fn.emit("ret void")
@@ -1115,7 +1115,7 @@ const emitJsonDecodeBody = (emitter: Emitter, part: JsonPart): void => {
     jsonCallMethod(emitter, part.receiver, "coerceRecover", "%r", [`i32 ${mark}`])
     for (const f of fields) {
       const field = f.field
-      const flag: FieldInfo | null = field !== null ? field.jsonPresence : null
+      const flag: FieldInfo | null = field?.jsonPresence ?? null
       if (flag !== null) {
         storeField(emitter, info, "%v", flag, "false")
       }
@@ -1213,7 +1213,7 @@ const emitJsonDecodeBody = (emitter: Emitter, part: JsonPart): void => {
     const slot = seen[k]
     const field = fields[k].field
     const given = fn.emitValue(`load i1, i1* ${slot}, align 1`)
-    const flag: FieldInfo | null = field !== null ? field.jsonPresence : null
+    const flag: FieldInfo | null = field?.jsonPresence ?? null
     if (flag !== null) {
       storeField(emitter, info, "%v", flag, given)
     }
@@ -1490,7 +1490,7 @@ const jsonCallCheck = (emitter: Emitter, part: JsonPart, c: JsonConstraint, args
 /** A map's `size` as an `i32`. */
 const jsonMapSize = (emitter: Emitter, f: JsonField, map: string): string => {
   const info = f.map
-  const size: FieldInfo | null = info === null ? null : info.field("size")
+  const size: FieldInfo | null = info?.field("size") ?? null
   if (info === null || size === null) {
     jsonFail(emitter, "a constrained map has no `size`")
     return "0"
