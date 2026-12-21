@@ -27,7 +27,7 @@ stages:
         content: Add std/signals.ts — Rt with the flat link arrays, flags, propagate, checkDirty, batch and the effect queue — see WP92 S2
         status: pending
       - id: s2-store
-        content: Add Signal and Store in std/signals.ts — typed contexts, function columns, cut-off, handlers as nodes, scopes and dispose — see WP92 S2
+        content: Add Signal and Store in std/signals.ts — typed contexts, function columns, cut-off, handlers as nodes, scopes and dispose, each derivation and handler passed as an argument typed through Derive (no staging fields) — see WP92 S2
         status: pending
       - id: s2-notice
         content: Add std/LICENSE-alien-signals, its THIRD_PARTY_NOTICES.md entries and its name in the three release.yml presence gates — see WP92 S2
@@ -40,12 +40,12 @@ stages:
         status: pending
   - id: s3-bindings
     title: WP92 S3 — headless UI bindings and dirty marking
-    goal: A retained UiNode's chained setters take a plain value, a Signal or a computed node, bindings mark the node layout- or paint-dirty when the value changes, and the four scenarios run headless
+    goal: A retained UiNode's chained setters set a plain value, its bind setters take a signal or computed read handle, bindings mark the node layout- or paint-dirty when the value changes, and the four scenarios run headless
     verification: node tests/run.js ui_ passes, each scenario program asserts which nodes are dirty after each write, an unchanged write marks nothing, and requestRedraw fires once per flush
     issue: 2420
     todos:
       - id: s3-uinode
-        content: Add std/ui/node.ts — UiNode with chained setters that bind Signal or computed nodes — see WP92 S3
+        content: Add std/ui/node.ts — UiNode with a value setter and a bind setter per property, as the S3 decision settles — see WP92 S3
         status: pending
       - id: s3-dirty
         content: Add std/ui/dirty.ts — the layout and paint dirty queues, the flush order and the requestRedraw hook — see WP92 S3
@@ -72,17 +72,17 @@ stages:
         content: Register ui/app, extend the ui guide page and docs/reference, and name std/ui/app.ts in docs/security/gfx.md's scope — see WP92 S4
         status: pending
   - id: s5-direct-api
-    title: WP92 S5 — passing derivations directly once generic function-type aliases land
-    goal: Store's methods take the derivation or handler as an argument, as in a.perTodo.computedStr(t, rowLabel) and a.perTodo.handler(t, toggle), and the staging fields go
-    verification: The S2 and S3 programs are rewritten to the direct form and pass, the staging fields are gone, and the guide page shows only the direct form
+    title: WP92 S5 — passing derivations directly (folded into S2)
+    goal: Folded into S2, because WP93 S1 (#2410) shipped in 0.73.0 before S2 started — Store's methods take the derivation or handler as an argument from the first release, so no staging fields and no breaking change exist
+    verification: S2's programs use only the direct form, and no staging field appears in std/signals.ts or the guide page
     issue: 2422
     todos:
       - id: s5-api
-        content: Replace the staging fields in std/signals.ts and std/ui/node.ts with method parameters typed through Derive — see WP92 S5
-        status: pending
+        content: Cancelled — S2 ships the direct form, typed through Derive, from the start — see WP92 S5
+        status: cancelled
       - id: s5-docs
-        content: Rewrite the tests, examples and docs/guide/using-nish/signals.md to the direct form — see WP92 S5
-        status: pending
+        content: Cancelled — the tests, examples and guide page are written in the direct form by S2 — see WP92 S5
+        status: cancelled
   - id: s6-layout
     title: WP92 S6 — flexbox layout
     goal: std/ui/layout.ts lays out the UiNode tree by the CSS flexbox algorithm over flat per-node arrays, re-laying out only the dirty subtrees the S3 flush hands it, and replaces the S3 layout stub
@@ -189,8 +189,8 @@ stages:
         content: Register png, add it to the image section of the ui guide page and standard-library.md, regenerate docs/reference and the goldens — see WP92 S10
         status: pending
   - id: s11-theme
-    title: WP92 S11 — Theme, DTCG design tokens and nish ui import-tokens
-    goal: Every control reads its styles from a Theme signal, themeFromTokens builds a Theme from a W3C DTCG token file at run time, and nish ui import-tokens generates a typed Theme preset module from the same file
+    title: WP92 S11 — Theme, DTCG design tokens and the token importer
+    goal: Every control reads its styles from a Theme signal, themeFromTokens builds a Theme from a W3C DTCG token file at run time, and a standalone importer program (not a compiler subcommand, unless the S11 decision says otherwise) generates a typed Theme preset module from the same file
     verification: The DTCG conformance programs pass (aliases, type inheritance, cycles, every token type std/ui reads), a hot swap marks layout only for font tokens and paint only for colours, and the generated preset compiles and equals the run-time Theme
     issue: 2433
     todos:
@@ -201,13 +201,13 @@ stages:
         content: Add std/ui/tokens.ts — themeFromTokens over nish/json-value, alias resolution, type inheritance and a Result naming the bad token — see WP92 S11
         status: pending
       - id: s11-cli
-        content: Add the nish ui import-tokens subcommand to src/compile.ts, generating a typed preset module — see WP92 S11
+        content: Add the token importer as a standalone Nish program run with nish run, generating a typed preset module — see WP92 S11 and its decision
         status: pending
       - id: s11-tests
         content: Add tests/cases/ui_tokens_*.ts and a tests/run.js check that the generated module equals the run-time Theme — see WP92 S11
         status: pending
       - id: s11-docs
-        content: Add docs/guide/using-nish/ui-theming.md with its route, the subcommand in docs/guide/using-nish/cli.md, and regenerate the help, break-web and reference pages — see WP92 S11
+        content: Add docs/guide/using-nish/ui-theming.md with its route and the importer's command line, and regenerate the reference pages — see WP92 S11
         status: pending
   - id: s12-scroll
     title: WP92 S12 — scroll containers and virtualList
@@ -229,12 +229,12 @@ stages:
         status: pending
   - id: s13-text-input
     title: WP92 S13 — textInput, the clipboard and IME
-    goal: A single- and multi-line textInput edits a Signal of string with cursor, selection, word moves, undo and a password mask, and takes text from the OS clipboard and from IME composition on both backends
-    verification: Scenario programs drive keystrokes, composition and paste and assert the value, cursor and dirty sets, the shim's new reads are bounded and recorded in docs/security/gfx.md with a before-and-after check, and node tests/run.js c-symbols and budget pass
+    goal: A single- and multi-line textInput edits its text in place in S1's text slot with cursor, selection, word moves, a byte-bounded undo and a password mask, and takes text from the OS clipboard and from IME composition on both backends
+    verification: Scenario programs drive keystrokes, composition and paste and assert the value, cursor and dirty sets, a million-keystroke program keeps its memory flat, the shim's new reads are bounded and recorded in docs/security/gfx.md with a before-and-after check, and node tests/run.js c-symbols and budget pass
     issue: 2435
     todos:
       - id: s13-widget
-        content: Add std/ui/text-input.ts — value binding, cursor and selection signals, grapheme-safe moves, word moves, undo and redo, password mask and scrolling — see WP92 S13
+        content: Add std/ui/text-input.ts — the in-place text slot, cursor and selection signals, code-point moves, word moves, byte-bounded undo and redo, password mask and scrolling — see WP92 S13
         status: pending
       - id: s13-shim
         content: Add text-input, text-editing, input-area and clipboard calls to runtime/gfx/nish-gfx.c and the browser host, and their std/gfx wrappers — see WP92 S13
@@ -305,19 +305,18 @@ stages:
 
 ## Context
 
-std/ui is planned on WP89's std/gfx (#2235). WP89's frame model ([docs/wp89-gfx.md](../../docs/wp89-gfx.md) §4) is a game loop: every frame runs `step` (at most 8), `update(dt)` and `draw(alpha)`, and nothing tracks what changed. Nish has no capturing closures (NL2731), no arrow in value position (NL2336), no GC, and module constants hold only numbers, booleans and strings.
+std/ui is planned on WP89's std/gfx (#2235). WP89's frame model ([docs/wp89-gfx.md](../../docs/wp89-gfx.md) §4) is a game loop: every frame runs `step` (at most 8), `update(dt)` and `draw(alpha)`, and nothing tracks what changed. Nish has no GC, and module constants hold only numbers, booleans, strings and literal number arrays (a `new Array<App | null>(1)` root slot compiles). WP93 (#2409) shipped in 0.73.0 the two constructs this plan first waited for: generic function-type aliases (S1, #2410), so a `Store<C>` method can take and store a `Derive<C, T>`, and inline-environment closures that capture `const`s and parameters (S4, #2413; a `let` capture is NL2889). Both forms allocate nothing per derivation ([docs/wp93-closures.md](../../docs/wp93-closures.md) §2 and its S5 cost section).
 
 **Confirmed understanding.**
-- **Goal:** settle how a std/ui app holds and changes state and how widget events reach it, without closures. The model is signals: a retained tree, fine-grained updates and event-driven redraw, after [amritk/niv](https://github.com/amritk/niv) (alien-signals plus DOM bindings).
+- **Goal:** settle how a std/ui app holds and changes state and how widget events reach it, with one spelling for a derivation (the S1 decision). The model is signals: a retained tree, fine-grained updates and event-driven redraw, after [amritk/niv](https://github.com/amritk/niv) (alien-signals plus DOM bindings).
 - **In scope:**
   - std/signals, a port of alien-signals' push-pull algorithm;
-  - its explicit-runtime API, usable on the seed today;
+  - its explicit-runtime API, with each derivation passed directly (WP93 S1 has shipped, so there are no staging fields);
   - how signal writes mark retained UI nodes layout- or paint-dirty;
-  - the wait-for-events loop mode this needs from WP89 S8 and S9;
-  - the direct API that removes today's staging fields, once WP93 S1 (#2410) lands.
+  - the wait-for-events loop mode WP89 S8 and S9 shipped (`requestRedraw()` in `std/gfx/clock.ts`).
 - **Done when:** the design note settles the model, std/signals passes the ported alien-signals tests, the four scenarios (virtualList, textInput, Theme.fromTokens hot-swap, a game HUD) run headless with correct dirty sets, and a UI app idles on the gfx loop.
 
-**Ordering.** WP92 sits after WP51 (priority 40), WP89 (260) and WP93 (#2409, 270), at 280. S4 is blocked by WP89 S8 (#2243) and S9 (#2244). S5 is blocked by WP93 S1 (#2410), generic function-type aliases. Each blocked stage says so in its section. WP92 S2 is the std/signals port that WP93's parent issue calls "a separate plan".
+**Ordering.** WP92 sits after WP51 (priority 40), WP89 (260) and WP93 (#2409, 270), at 280. WP89 (#2235) is closed, with S5, S7, S8 and S9 (#2240, #2242, #2243, #2244) done, and WP93's stages S1 to S5 (#2410 to #2414) are closed, so no WP92 stage now waits on another plan. S5 is folded into S2. WP92 S2 is the std/signals port that WP93's parent issue calls "a separate plan".
 
 **Confirmed understanding, the widget library (S6 to S16).**
 - **Goal:** the layout, text, painting and widgets of std/ui, as stages on top of the state model above (S1 to S5) and WP89's std/gpu and std/gfx, adapting the "nish-ui" roadmap (FrameArena, flexbox, SDF, text, input, controls, theme tokens, virtualList, textInput, a HUD pack, 240 Hz and above) to this repository's rules.
@@ -332,21 +331,21 @@ std/ui is planned on WP89's std/gfx (#2235). WP89's frame model ([docs/wp89-gfx.
   - textInput with the clipboard and IME;
   - the game HUD pack;
   - accessibility.
-- **Out of scope:** complex shaping (ligatures, bidi, complex scripts), mobile, JSX and closures.
+- **Out of scope:** complex shaping (ligatures, bidi, complex scripts), mobile, JSX, and a second spelling for a derivation (the S1 decision picks one).
 - **Done when:** every stage's goldens and pixel tests pass, the GPU renderer matches the CPU painter within its stated tolerance, and `bench/ui-frame` records a reference scene's layout plus encode against a 0.5 ms CPU target per 240 Hz frame.
 
-**Ordering of S6 to S16.** The chain is S6, S7, S8, S9, then S10 and S11, then S12, S13, S14, S15 and S16. S6 needs S3. S7 to S13 run headless or on the CPU painter, so they need only WP89 S8 (#2243) for real events. S14 also needs WP89 S5, S7, S8 and S9. Each blocked stage says so in its section.
+**Ordering of S6 to S16.** The chain is S6, S7, S8, S9, then S10 and S11, then S12, S13, S14, S15 and S16. S6 needs S3. S7 to S13 run headless or on the CPU painter. S14 uses WP89 S5, S7, S8 and S9, all closed. Each stage names the earlier WP92 stage it builds on.
 
 ## Approach
 
 ### The model: signals over typed per-node contexts
 
-A derivation, effect or handler is a **top-level function over a typed context**, `(t: Todo) => string`. It is never a closure. A **direct binding** (`ui.checkbox().checked(t.done)`) needs no function at all. Three pieces carry it:
+A derivation, effect or handler is a **function over a typed context**, `(t: Todo) => string`, passed to the `Store` method that creates its node. Whether a capturing closure may stand in for the context is the S1 decision; the plan is written in its default, the context form only. A **direct binding** (`ui.checkbox().checked(t.done)`) needs no function at all. Three pieces carry it:
 
 | Piece | What it is | Why |
 | --- | --- | --- |
 | `Rt` | One per app, not generic. Holds flat `i32` arrays: flags, dependency and subscriber links, the owning store of each node, the node's index in that store. Also the active subscriber, the batch depth, the effect queue and `updaters: Array<Updater \| null>`. | The graph is one scheduler over every node. It is passed explicitly because a module constant cannot hold an object. `Signal<T>` keeps its `Rt`. |
-| `Store<C>` | A table per context type. Holds `ctx: C[]`, one function column and one value column per value kind (string, boolean, i32, f64, handler), and the cached values. | It keeps a node's context typed. No key lookup can go stale when a list row is removed. |
+| `Store<C>` | A table per context type. Holds `ctx: C[]`, one function column (`Derive<C, T>`, WP93 S1's generic function-type alias) and one value column per value kind (string, boolean, i32, f64, handler), and the cached values. | It keeps a node's context typed. No key lookup can go stale when a list row is removed. |
 | bridge | One top-level function per store, `(rt: Rt, i: i32): boolean => APP[0].perTodo.update(i)`, reached through a module-private root slot `const APP = new Array<App \| null>(1)`. | `Rt` dispatches without generics. A method cannot be referenced (WP51 §2.2), so the bridge stands in for `store.update`. |
 
 **A write, step by step:**
@@ -356,7 +355,7 @@ A derivation, effect or handler is a **top-level function over a typed context**
 4. A changed value reaches its binding, which marks its UiNode layout-dirty or paint-dirty (S3).
 5. The flush ends with one `requestRedraw()`.
 
-**The app, today:**
+**The app:**
 
 ```ts
 class Todo {
@@ -379,26 +378,16 @@ const updateTodo = (rt: Rt, i: i32): boolean => {
   return a.perTodo.update(i)
 }
 
-const todoRow = (a: App, t: Todo): UiNode => {
-  a.perTodo.nextStr = rowLabel          // staging field until WP93 S1
-  const label = a.perTodo.computedStr(t)
-  a.perTodo.nextHandler = toggle
-  const onToggle = a.perTodo.handler(t)
-  return ui.row().gap(8).padding(4)
-    .child(ui.checkbox().checked(t.done))
-    .child(ui.text().text(label))
-    .child(ui.button("x").onClick(onToggle))
-}
+const todoRow = (a: App, t: Todo): UiNode =>
+  ui.row().gap(8).padding(4)
+    .child(ui.checkbox().bindChecked(t.done.ref))
+    .child(ui.text().bindText(a.perTodo.computedStr(t, rowLabel)))
+    .child(ui.button("x").onClick(a.perTodo.handler(t, toggle)))
 ```
 
-**The same view after S5:**
+The direct form compiles on 0.73.0: a generic `Store<C>` method taking `f: Derive<C, string>` and storing it in a field runs (sketch a11 below).
 
-```ts
-.child(ui.text().text(a.perTodo.computedStr(t, rowLabel)))
-.child(ui.button("x").onClick(a.perTodo.handler(t, toggle)))
-```
-
-**Chaining stays.** A setter given a plain value sets it. A setter given a `Signal` or a computed node id creates a binding. `.onClick(id)` takes a handler node, so it works today.
+**Chaining stays.** A value setter (`.gap(8)`) sets a plain value. A bind setter (`.bindText(r)`) takes a read handle and creates a binding. Nish has no unions or overloads, so one setter cannot take all three forms; the S3 decision settles the names. `.onClick(h)` takes a handler node.
 
 **Mapping from the libraries the request named.**
 - A jotai atom is a `Signal`.
@@ -423,36 +412,42 @@ None of the three needs a closure once a derivation is a function over a context
 | --- | --- | --- |
 | `FrameArena` reset each frame | flat arrays per node and a display list rebuilt per dirty node; buffers reused, never freed per frame (S7, S14) | the tree is retained (rejected model (a)), so only dirty ranges are rebuilt |
 | `///` TypeDoc | `/** */` doc comments with `@param` and `@returns`, checked by `node scripts/gen-reference.mjs --check` | this repo's rule for every public std/ declaration |
-| `.flexCol().p(16)` builder | camelCase setters with Tailwind's vocabulary (`.flexCol()`, `.padding(16)`, `.itemsCenter()`) that take a value, a `Signal` or a computed node (S3, S6) | method names are vocabulary, not code, so nothing is copied |
+| `.flexCol().p(16)` builder | camelCase setters with Tailwind's vocabulary (`.flexCol()`, `.padding(16)`, `.itemsCenter()`), one per property value, with a bind setter where a property can follow a signal (S3, S6) | method names are vocabulary, not code, so nothing is copied |
 | MSDF text | a coverage atlas per pixel size (S8) | no MSDF generator to port under an allowed licence, and per-size coverage is exact at 1x and 2x |
 | SDF uber-shader, 1 to 3 draw calls | S14, with S7's CPU painter computing the same maths as its reference | pixel goldens run in CI without a GPU |
-| `nish ui import-tokens` | S11, sharing `std/ui/tokens.ts` with the run time through a relative import | one resolver, so the generated preset and `themeFromTokens` cannot disagree |
+| `nish ui import-tokens` | S11's standalone importer program, importing `std/ui/tokens.ts` (the S11 decision) | one resolver, so the generated preset and `themeFromTokens` cannot disagree, and the compiler binary does not grow |
 | 240 Hz and above | WP89 S9's present modes, and `bench/ui-frame` against 0.5 ms | the frame rate is the display's, and the CPU cost is what std/ui controls |
 
 Flexbox is written from the W3C specification, and Taffy's MIT fixtures, ported with their notice, are its goldens. Fonts and PNGs are untrusted bytes, so both parsers are `--deny-panics` clean and fuzzed.
 
-### What closures would change
+### What closures change
 
-Nothing in the graph. WP93 S4 (#2413, inline-environment closures) could later add `computed(() => ...)` as an optional facade that lowers to the same `Store` node with the closure's environment as its context. That is out of scope here.
+Nothing in the graph. WP93 S4 (#2413) shipped inline-environment closures in 0.73.0, and WP93 S5 (#2414) ran the signals shape both ways: `tests/cases/closure_signals.ts` (the context form) and `tests/cases/closure_signals_inline.ts` (the closure form). Neither allocates per derivation; the closure form measured 1.809 ns per derivation against the context form's 1.778 ([docs/wp93-closures.md](../../docs/wp93-closures.md), S5 cost section). A capturing arrow typed as `Derive<C, T>` is accepted wherever a `Derive<C, T>` is (sketch q3), so one `Store` API admits both unless the S1 decision restricts it.
 
-### Facts the sketches established (seed 0.44.0)
+### Facts the sketches established (seed 0.73.0)
 
-| Sketch | Result |
+Re-probed on 2026-12-21 with `build/seed/bin/nish run` (0.73.0). The first table was taken on 0.44.0; the rows WP93 changed are marked.
+
+| Sketch | Result on 0.73.0 |
 | --- | --- |
-| a generic type alias `type F<C> = (c: C) => string` | refused by the validator (no code): "Generic type parameters are forbidden on a type alias". WP93 S1 admits it for a function-type body |
-| an inline function type on a method or constructor parameter | NL2338 |
-| a top-level generic factory storing its function parameter | NL2334 |
-| a capturing arrow | NL2731 |
-| a capture-free arrow in value position | NL2336 |
+| a1: a generic type alias `type F<C> = (c: C) => string` | compiles and runs (WP93 S1; on 0.44.0 the validator refused it) |
+| a2: an inline function type on a method parameter | NL2338 still: use an alias |
+| a3: a generic factory storing an inline-typed function parameter | NL2334 still: use an alias |
+| a11: `Store<C>.computedStr(c, f: Derive<C, string>)` storing `f` in a field, then calling it | compiles and runs: the direct form, with no staging field |
+| a4: an arrow capturing a `const`, stored in a field | compiles and runs (WP93 S4; NL2731 on 0.44.0) |
+| q3: a capturing arrow passed as `Derive<Todo, string>` to that method | compiles and runs |
+| b1: an arrow capturing a `let` | NL2889 |
+| a5: a capture-free arrow in value position | compiles (NL2336 on 0.44.0) |
+| a8, a9: a parameter typed `i32 \| Sig`, or overload signatures over `i32 \| string` | refused: "Union types other than `T \| null` are forbidden" |
+| q2: a method as a function reference (`s.get`) | refused: "a function reference names a top-level function, and a method needs its receiver" |
+| q4: a module constant holding an object | refused: a module constant is a number, boolean, string or literal number array |
+| p1: a `const APP = new Array<App \| null>(1)` root slot, written and read | compiles and runs, with no `--allow-panics` (#2391 shipped) |
 | JSX | parse error |
-| a non-generic alias-typed constructor parameter, stored in a field | compiles: WP51 stage 1 made it a reference parameter |
-| a generic class field `get: ((rt: Rt, c: C) => T) \| null`, assigned directly | compiles: this is the staging field |
-| `Store<C>` plus a bridge (p1) | compiles and runs, with cut-off (`true`, `false`, `true` for change, no change, change) |
-| chained `UiNode` setters (c1) | compiles and runs |
+| `Store<C>` plus a bridge, with cut-off; chained `UiNode` setters | compiled and ran on 0.44.0; S1 re-runs them |
 
-Module-storage indexing on the seed needs `--allow-panics` before the file (fixed on main by #2391). The entry module needs `export const main`.
+The entry module needs `export const main`.
 
-**Dispatch cost.** 1024 nodes, 200k rounds, native `-O2`:
+**Dispatch cost (seed 0.44.0, to be re-run by S1).** 1024 nodes, 200k rounds, native `-O2`:
 - direct call: 0.100 s, 0.49 ns per call;
 - through a reference, a 1-member set: 0.188 s, 0.92 ns;
 - through a reference, a 4-member set: 0.178 s, 0.87 ns.
@@ -468,8 +463,8 @@ Write `docs/wp92-signals.md`, the spec S2 to S5 build from. It answers these, ea
 - **Algorithm.** It ports alien-signals 3.2.1's `createReactiveSystem`: `link`, `unlink`, `propagate`, `checkDirty`, `shallowPropagate` and the batch. The flags are None 0, Mutable 1, Watching 2, RecursedCheck 4, Recursed 8, Dirty 16, Pending 32, HasChildEffect 64. Links are nodes in flat `i32` arrays (dep, sub, prevDep, nextDep, prevSub, nextSub) with a free list, in place of JS objects.
 - **API:**
   - `Rt`, `Signal<T>` (`get`, `set`, `peek`);
-  - `Store<C>`'s `computedStr`, `computedBool`, `computedI32` and `computedF64`, plus `effect`, `handler`, `update`, `read` and `setCtx`;
-  - the staging fields (`nextStr`, `nextBool`, `nextI32`, `nextF64`, `nextHandler`);
+  - `Store<C>`'s `computedStr`, `computedBool`, `computedI32` and `computedF64`, plus `effect`, `handler`, `update`, `read` and `setCtx`, each taking its context and its `Derive<C, T>` function directly;
+  - the read handle a bind setter takes (S3's decision), held by its `Signal` or computed node and created once with it, never per call;
   - the bridge and root slot an app writes per store;
   - `batch`;
   - effect scopes and `dispose`.
@@ -492,13 +487,27 @@ Write `docs/wp92-signals.md`, the spec S2 to S5 build from. It answers these, ea
   - **Theme.fromTokens hot-swap.** The theme is a `Signal<Theme>` every style binding reads. A swap is one `set` inside a batch: font tokens mark layout, colours mark paint.
   - **Game HUD.** The game's `step` writes `hp.set(x)`. Cut-off makes an unchanged value free, and the HUD re-lays out only the changed text.
 - **Records.** It records the sketch table and the dispatch bench from the Approach. They are re-run on the then-current seed, with the bench's command line and noise band.
-- **Rejected models.** It carries the rejected-models table, and what closures would change.
+- **Rejected models.** It carries the rejected-models table, and what closures change.
+- **One spelling.** It records the derivation-form decision below, and the S3 setter-name decision, as rules the S2 and S3 code follows.
+
+### Decision: one spelling for a derivation (#2418)
+
+WP93 shipped both forms, and a `Store` method typed `f: Derive<C, T>` accepts either, so std/ui must say which one its API, examples and guide use. Both allocate nothing per derivation.
+
+| Option | What it means | Cost |
+| --- | --- | --- |
+| **A. The context form only** | `computedStr(t, rowLabel)`: a top-level function over a typed context. The guide, examples and tests use only it, and std/ui's own code passes only top-level functions. A capturing arrow still type-checks, so a lint or a checker rule would be needed to refuse it in user code. | 1.778 ns per derivation (WP93 S5); a `let` cannot be captured by accident |
+| **B. The closure form only** | `computed(rt, () => t.done.get())` with no `Store` context; the `Store` table goes. | 1.809 ns per derivation; up to four 8-byte captures inline, a fifth is refused; a `let` capture is NL2889 |
+| **C. Both** | Two documented spellings for one node. | Two ways to read every example; rejected by the one-spelling rule |
+
+**Recommendation: A.** It is the measured faster form, it keeps the typed per-node context that the virtualList recycling (`setCtx`) needs, and it has one spelling. **Default if skipped: A**, with the guide and every std/ui example in the context form and no `Store` method that takes a context-free function.
 
 ## WP92 S2 — std/signals, the reactive runtime
 
 - **`std/signals.ts`.** The S1 API, ported from alien-signals' `src/system.ts` and `src/index.ts`. The upstream MIT notice ("Copyright (c) 2024-present Johnson Chu") goes at the head of the file.
   - Every index into the link arrays is guarded or proven by `src/analysis/bounds.ts`, so a `--deny-panics` caller can use the module.
-  - It has no `wrappingAdd`, because counters stay in range.
+  - **The cycle counter.** alien-signals 3.2.1 bumps a module-level `cycle` on every effect run and computed update (`++cycle` in `esm/index.mjs`) and compares it only for equality, to skip a dependency already linked in this run. In JS it is a float; an `i32` would overflow after 2^31 runs, about 36 minutes at a million updates a second, and an unproven `+` is a panic site. It is a `u32`, which wraps by its type, and the note says why a wrapped equality is safe (a collision needs 2^32 runs inside one tracking pass). Every other counter (link and node counts) is bounded by the arrays' lengths and proven by `bounds.ts`.
+  - **Direct form.** Each `Store` method takes its context and its `Derive<C, T>` function as arguments (WP93 S1, shipped). There are no staging fields, so S5's breaking change never happens.
 - **Licensing** ([.claude/licensing.md](../licensing.md): a port is a copy).
   - Add `std/LICENSE-alien-signals` beside the module, as `std/LICENSE-fdlibm` is.
   - Add its entries in [THIRD_PARTY_NOTICES.md](../../THIRD_PARTY_NOTICES.md), for the module and for the ported tests.
@@ -514,14 +523,14 @@ Write `docs/wp92-signals.md`, the spec S2 to S5 build from. It answers these, ea
   Register them with `node tests/differential/goldens.js --update`.
 - **Docs.**
   - Add `signals` to `stdModuleNames` in `src/checker/std-modules.ts` (a string-only `src/` edit: no new construct, so no freeze issue; run `node tests/run.js wasi` and `node tests/run.js performance`). Add its rows in `std/README.md` and `docs/guide/using-nish/standard-library.md`.
-  - Add `docs/guide/using-nish/signals.md` with its route in `scalar.config.json`, showing the Todo example.
+  - Add `docs/guide/using-nish/signals.md` with its route in `scalar.config.json`, showing the Todo example in the form the S1 decision picks.
   - Add a public-declaration doc comment for each export, with `@param` and `@returns`.
   - Run `node scripts/gen-reference.mjs` and `node tests/self/goldens.js --update`.
   - Add `DECLARED` entries in `tests/nish-cmp.js` if a corpus program's IR moves.
 
 ## WP92 S3 — headless UI bindings and dirty marking
 
-- **`std/ui/node.ts`.** `UiNode` with chained setters. Each setter has three forms: a plain value, a `Signal<T>`, or a computed node id (`text(label)`). A binding records the node and the property kind (layout or paint) as an effect in the node's scope. `.onClick(handlerId)` and `.child(n)` return the node.
+- **`std/ui/node.ts`.** `UiNode` with chained setters. Nish has no unions or overloads (sketches a8 and a9), and a computed node id is an `i32` like `.gap(8)`'s value, so one setter cannot take a plain value, a `Signal<T>` and a computed node. Each property gets the names the decision below settles: in its default, a value setter (`.text("x")`, `.gap(8)`) and a bind setter (`.bindText(r)`, `.bindGap(r)`) taking a typed read handle that a `Signal` and a computed both expose. A binding records the node and the property kind (layout or paint) as an effect in the node's scope. `.onClick(h)` and `.child(n)` return the node.
 - **`std/ui/dirty.ts`.** Two queues, `layoutDirty` and `paintDirty`, deduplicated by a flag per node, and the S1 flush order. The `requestRedraw` hook is a function-reference field the runner sets, and is a no-op headless.
 - **Scenarios.** Four programs in `tests/cases/ui_*.ts`: virtualList, textInput, theme hot-swap and HUD. Each writes signals and asserts the exact dirty sets after each flush. One write repeats an unchanged value and asserts an empty set.
 - **Docs.**
@@ -531,9 +540,19 @@ Write `docs/wp92-signals.md`, the spec S2 to S5 build from. It answers these, ea
   - Register the scenario programs with `node tests/differential/goldens.js --update`.
 - No widget set, layout algorithm or painting lands here. Layout and paint are stubs that record what they were asked to do.
 
+### Decision: how a setter takes a value, a signal or a computed (#2420)
+
+| Option | What it means | Cost |
+| --- | --- | --- |
+| **A. A value setter and a bind setter** | `.gap(8)` and `.bindGap(r: Ref<i32>)`. `Ref<T>` is one read handle a `Signal<T>` holds (`sig.ref`) and a `computedI32` returns; both are created once with their node. | Two names per bindable property; type-safe; no allocation per call |
+| **B. Bind setters only** | Every property takes a `Ref<T>`; a constant is a constant signal. | One name per property, but every constant style allocates a graph node and a `Ref` |
+| **C. Bind by raw node id** | `.bindGap(id: i32)` with the node id. | No handle class, but an `f64` node can be bound to an `i32` property; the mismatch is found only at run time |
+
+**Recommendation: A**, the only option that is type-safe and allocates nothing for a constant. **Default if skipped: A.**
+
 ## WP92 S4 — std/ui on the std/gfx idle loop
 
-**Blocked by** WP89 S8 (#2243), which adds `runApp`'s wait-for-events mode and `requestRedraw()`, and WP89 S9 (#2244), whose `bench/gfx-idle` pins the idle-CPU and redraw-latency bounds this stage is judged by.
+**Builds on** WP89 S8 (#2243) and S9 (#2244), both closed: `requestRedraw()` and the wait-for-events mode are in `std/gfx/clock.ts`, and `bench/gfx-idle` pins the idle-CPU and redraw-latency bounds this stage is judged by.
 
 - **`std/ui/app.ts`.**
   - Sets the runner's `requestRedraw` from the dirty flush.
@@ -545,13 +564,9 @@ Write `docs/wp92-signals.md`, the spec S2 to S5 build from. It answers these, ea
   - Add the runner section to `docs/guide/using-nish/ui.md`, and regenerate `docs/reference`.
   - `std/ui/app.ts` reads input events through std/gfx, so name it in [docs/security/gfx.md](../../docs/security/gfx.md)'s scope, which `node scripts/security-scope.mjs` checks. It adds no new reader of the network, terminal or another process.
 
-## WP92 S5 — passing derivations directly once generic function-type aliases land
+## WP92 S5 — passing derivations directly (folded into S2)
 
-**Blocked by** WP93 S1 (#2410), "generic function-type aliases, so a factory can store its function". It admits `type Derive<C, T> = (ctx: C) => T` and makes a method or constructor parameter typed through it a stored reference.
-
-- **`std/signals.ts`.** `computedStr(c: C, f: Derive<C, string>)`, `handler(c: C, f: Derive<C, void>)` and the other kinds take the function directly. The staging fields go. A breaking change on 0.x, so the commit carries `feat(runtime)!` (std/ changes ship under `runtime`; CLAUDE.md lists no `std` scope) and `BREAKING CHANGE:`.
-- **`std/ui/node.ts`.** It takes the new form where it forwards derivations.
-- **Docs and tests.** The S2 and S3 tests, the examples and the guide page move to the direct form. The bridge stays, because a method still cannot be referenced.
+**Cancelled: folded into S2.** S5 existed to replace S2's staging fields once WP93 S1 (#2410) admitted `type Derive<C, T> = (ctx: C) => T`. WP93 S1 shipped in 0.73.0, before S2 started, and the direct form compiles (sketch a11). S2 ships `computedStr(c: C, f: Derive<C, string>)`, `handler(c: C, f: Derive<C, void>)` and the other kinds from its first release, so a second spelling (staging fields) never ships and no breaking change follows. The bridge stays, because a method still cannot be referenced (sketch q2).
 
 ## WP92 S6 — flexbox layout
 
@@ -567,7 +582,7 @@ Write `docs/wp92-signals.md`, the spec S2 to S5 build from. It answers these, ea
     - `width` and `height`, with their `min` and `max` forms, in pixels, percent or `auto`;
     - `aspectRatio`;
     - absolute position (`top`, `left`, `right`, `bottom`).
-  - **Builder names.** The setters use camelCase forms of Tailwind's words: `.flexRow()`, `.flexCol()`, `.gap(8)`, `.padding(16)`, `.itemsCenter()`, `.justifyBetween()`, `.grow(1)`, `.wFull()`. Each has a doc comment with `@param` and `@returns`.
+  - **Builder names.** The setters use camelCase forms of Tailwind's words: `.flexRow()`, `.flexCol()`, `.gap(8)`, `.padding(16)`, `.itemsCenter()`, `.justifyBetween()`, `.grow(1)`. The property list above names what the engine models; these setters are its only spelling, so there is no `.direction(d)` beside `.flexRow()`, and no `.wFull()` beside `.widthPct(100)` (width is `.width(px)`, `.widthPct(p)` or `.widthAuto()`, one setter per unit). Each has a doc comment with `@param` and `@returns`.
   - **Storage.** Inputs and outputs (`x`, `y`, `w`, `h`) live in flat `f64` arrays indexed by node id, not in per-node objects.
   - **Measure cache.** Each node keeps a small cache from available size to result, so a deep tree is not measured more than once per constraint.
   - **Pixel snapping.** Positions snap to device pixels at the window's scale.
@@ -649,12 +664,12 @@ The owner chose no bundled font on 2026-11-28. `.claude/licensing.md` does not a
 
 ## WP92 S9 — input routing, focus and the basic controls
 
-**Blocked by** WP92 S8 (the text control), and by WP89 S8 (#2243) for real events. The headless scenario programs need only WP92 S8, because they inject events.
+**Builds on** WP92 S8 (the text control). WP89 S8 (#2243), which delivers real events, is closed. The headless scenario programs inject events.
 
 - **`std/ui/events.ts`.**
   - **Hit testing.** A hit test walks the laid-out rects in reverse paint order. It honours clips, and skips a node set with `.pointerEvents(false)`.
   - **Capture.** A pointer down captures the pointer until up.
-  - **Handlers.** `.onClick`, `.onPointerDown`, `.onPointerUp`, `.onKey` and `.onWheel` take S2 handler nodes, as `.onClick` does in S3. A handler reads the current event through `pointerEvent(app)` or `keyEvent(app)`, so it keeps the one-context signature `(c: C) => void`.
+  - **Handlers.** `.onClick`, `.onPointerDown`, `.onPointerUp`, `.onKey` and `.onWheel` take S2 handler nodes, as `.onClick` does in S3. A handler reads the current event from the app's one event record (`app.event`), which the dispatcher overwrites in place before each call, so it keeps the one-context signature `(c: C) => void` and no event allocates. A handler that keeps an event field copies it out; a test asserts that dispatching 10,000 events allocates nothing.
   - **State signals.** `hovered`, `pressed` and `focused` are `Signal<boolean>` on each interactive node, so a style binding reacts to them.
   - **Scale.** Device scale comes from the window's pixel size over its logical size.
 - **`std/ui/focus.ts`.**
@@ -692,15 +707,15 @@ The owner chose no bundled font on 2026-11-28. `.claude/licensing.md` does not a
   - **Header and colour.** IHDR, PLTE and tRNS.
   - **Image data.** IDAT through zlib inflate, the five filters, Adam7 interlace, and every colour type and bit depth. A 16-bit sample is reduced to 8 bits.
   - **Ignored.** gAMA and iCCP; colour management is out of scope.
-  - **Limits.** Width and height are each capped at 16,384. The inflated size is computed from IHDR and passed as inflate's output limit (`DEFLATE_ERR_OUTPUT_LIMIT`), so a decompression bomb stops at the size its header states.
+  - **Limits.** The caller passes a pixel budget (`decodePng(bytes, maxPixels)`; the guide's example uses 16,777,216, a 4096×4096 image, 64 MiB of RGBA8), and IHDR's width × height past it is an error before anything is allocated. Width and height are each also capped at 16,384. Sizes are computed in `i64` and checked: at 16,384×16,384 and 16-bit RGBA the inflated size is 16,384 × (131,072 + 1) = 2,147,500,032 bytes, past the `i32` range, so an `i32` product would overflow. The inflated size is passed as inflate's output limit (`DEFLATE_ERR_OUTPUT_LIMIT`), so a decompression bomb stops at the size its header states, and that size is bounded by the caller's budget.
 - **Untrusted bytes.** The module is clean under `--deny-panics`, with a fuzz target at `tests/fuzz/targets/png.ts`.
 - **Specs.** It cites the W3C specification, not RFC 2083. If the PR does cite RFC 2083, the module lands spec-first under `node scripts/rfc-specs.mjs`.
 - **Tests.**
   - `tests/cases/png_*.ts` decode images that a `tests/run.js` helper writes with `node:zlib`, covering every colour type, depth, filter and interlace. No third-party image set is needed.
-  - Each case asserts its pixels and the error for a truncated, a bad-CRC and an oversized file.
+  - Each case asserts its pixels and the error for a truncated, a bad-CRC, an over-budget and an oversized file. One case sets IHDR to 16,384×16,384 at 16-bit RGBA and asserts the error, so the checked size arithmetic is reached.
 - **Docs.** Register `png`, add its rows in `std/README.md` and `standard-library.md`, add `image(png)` to the controls section, and regenerate `docs/reference` and the goldens.
 
-## WP92 S11 — Theme, DTCG design tokens and nish ui import-tokens
+## WP92 S11 — Theme, DTCG design tokens and the token importer
 
 **Blocked by** WP92 S9, whose controls read the Theme.
 
@@ -712,7 +727,7 @@ The owner chose no bundled font on 2026-11-28. `.claude/licensing.md` does not a
 
   Default `lightTheme()` and `darkTheme()` presets.
   - **Reading it.** Each control's style bindings read the app's `theme: Signal<Theme>`, so a hot swap is one `set` in a batch. Font tokens mark layout, and colours mark paint (S1's rule, pinned by a scenario).
-  - **Signal-free.** `theme.ts` and `tokens.ts` import neither std/signals nor anything that uses WP93's constructs, because the CLI imports them (below).
+  - **Signal-free.** `theme.ts` and `tokens.ts` import neither std/signals nor std/ui's nodes, so the importer program (below) links only the parser and the Theme.
 - **`std/ui/tokens.ts`.** `themeFromTokens(json: string): Result<Theme, TokenError>` over nish/json-value, by the DTCG Format Module (the version is pinned in the guide page).
   - **What it resolves:**
     - groups, with `$type` inherited from the group;
@@ -722,19 +737,24 @@ The owner chose no bundled font on 2026-11-28. `.claude/licensing.md` does not a
   - **Token types:** `color` (the object form, and the hex strings Tokens Studio exports), `dimension`, `fontFamily`, `fontWeight`, `duration`, `number`, `shadow` and `typography`.
   - **Mapping.** A documented path map (`color.surface`, `space.2`, `radius.md`, …) fills the Theme. Other tokens stay readable through `themeToken(theme, path)`.
   - **Errors.** A `TokenError` names the token path and what is wrong with it.
-- **`nish ui import-tokens <tokens.json> [-o theme.ts] [--name Brand]`.**
-  - A subcommand in `src/compile.ts`.
-  - It imports `../std/ui/tokens.ts` by a relative path, as `src/driver/cli-style.ts` imports `std/cli.ts`, so the CLI and the run time share one resolver. That module is therefore under the rolling freeze ([.claude/selfhost.md](../selfhost.md)).
+- **The importer, `nish run <importer>.ts <tokens.json> [-o theme.ts] [--name Brand]`** (the decision below).
+  - A standalone Nish program shipped in the package beside std/ui, importing `std/ui/tokens.ts`, so the importer and the run time share one resolver. The compiler binary does not grow, and `tokens.ts` stays out of the rolling freeze.
   - It writes a module exporting `brandTheme(): Theme` built from literals, so a shipped app parses no JSON.
-  - The `src/` change runs `node tests/run.js wasi` and `node tests/run.js performance`.
+
+### Decision: where the token importer lives (#2433)
+
+| Option | What it means | Cost |
+| --- | --- | --- |
+| **A. A standalone Nish program** | Run with `nish run`; shipped in the package. | No compiler growth; no `src/` change; one more path to ship through `scripts/std-module-paths.mjs` and the release gates |
+| **B. A `nish ui import-tokens` subcommand in `src/compile.ts`** | Imports `std/ui/tokens.ts` as `src/driver/cli-style.ts` imports `std/cli.ts`. | Every `nish` binary carries a JSON-token parser most users never run; `tokens.ts` falls under the rolling freeze; `--help` and `examples/break-web/help.ts` move |
+
+**Recommendation: A**, because it keeps the compiler smaller and the module free to change. **Default if skipped: A.**
 - **Tests.**
   - `tests/cases/ui_tokens_*.ts` cover each token type, aliases, a cycle, a bad type, and the hot-swap dirty sets.
-  - A `tests/run.js` check runs the subcommand on a fixture and compiles the output. It asserts the output equals `themeFromTokens` on the same file, field by field.
+  - A `tests/run.js` check runs the importer on a fixture and compiles the output. It asserts the output equals `themeFromTokens` on the same file, field by field.
 - **Docs and generated files.**
-  - Add `docs/guide/using-nish/ui-theming.md` with its route: the Figma, Tokens Studio or Variables export to `nish ui import-tokens` workflow.
-  - Add the subcommand to `docs/guide/using-nish/cli.md`.
-  - The `--help` text changes, so regenerate `examples/break-web/help.ts` and `docs/site/break/` with `node examples/break-web/build.mjs`.
-  - Regenerate `docs/reference` and the goldens.
+  - Add `docs/guide/using-nish/ui-theming.md` with its route: the Figma, Tokens Studio or Variables export to the importer workflow, with its command line.
+  - Regenerate `docs/reference` and the goldens. (Under option B, also add the subcommand to `docs/guide/using-nish/cli.md`, regenerate `examples/break-web/help.ts` and `docs/site/break/`, and run `node tests/run.js wasi` and `node tests/run.js performance`.)
 
 ## WP92 S12 — scroll containers and virtualList
 
@@ -759,13 +779,14 @@ The owner chose no bundled font on 2026-11-28. `.claude/licensing.md` does not a
 
 ## WP92 S13 — textInput, the clipboard and IME
 
-**Blocked by** WP92 S12 (its own scrolling, and S8's text measure and S11's Theme before it), and WP89 S8 (#2243) and S7 (#2242) for the two backends' event paths.
+**Builds on** WP92 S12 (its own scrolling, and S8's text measure and S11's Theme before it). WP89 S8 (#2243) and S7 (#2242), the two backends' event paths, are closed.
 
-- **`std/ui/text-input.ts`.** `textInput(value: Signal<string>)` and `.multiline()`.
+- **`std/ui/text-input.ts`.** `textInput(value: Text)` and `.multiline()`, where `Text` is the in-place text slot S1 chooses (a growable UTF-8 byte buffer with a change signal). A `Signal<string>` would build a fresh string on every keystroke, the growth S1's `m2` measured (862 MB at 20M updates); the slot edits its bytes in place and reuses its capacity. The app reads it as a string only when it asks for one.
   - The widget owns cursor, selection and scroll signals, as S1's textInput scenario says.
   - **Moves.** By code point, by word (with Ctrl or Alt), by line, Home and End.
   - **Selection.** By Shift, by double click, and select-all.
-  - **Editing.** Undo and redo, grouping typing runs. A password mask. Horizontal scroll that keeps the cursor in view.
+  - **Editing.** Undo and redo, grouping typing runs, kept in one ring of edit records whose byte total is capped (a caller-given budget, 64 KiB by default); the oldest group is dropped past it. A password mask. Horizontal scroll that keeps the cursor in view.
+  - **Memory.** A test types a million keystrokes, with undo groups, and asserts the slot's and the undo ring's capacities stop growing after warm-up.
 - **Shim and host.** `runtime/gfx/nish-gfx.c` copies only the event kinds it lists (`nishgfx_events_poll`) and drops every other kind. This stage adds:
   - **Events.** SDL's text-input and text-editing events. The composition text is copied into the ring with a byte cap and a NUL, as error messages are.
   - **Input calls.** `SDL_StartTextInput`, `SDL_StopTextInput` and `SDL_SetTextInputArea`, so the IME candidate window sits at the cursor.
@@ -777,13 +798,13 @@ The owner chose no bundled font on 2026-11-28. `.claude/licensing.md` does not a
   - Update the record's row in `docs/security/README.md`.
   - Run `node tests/run.js c-symbols`. If `tests/runtime-budgets.js` has a row for the shim, move its ceiling with the measurement.
 - **Tests.**
-  - `tests/cases/ui_text_input_*.ts` inject keystrokes, a composition sequence and a paste, and assert the value, cursor, selection and dirty sets.
+  - `tests/cases/ui_text_input_*.ts` inject keystrokes, a composition sequence and a paste, and assert the value, cursor, selection and dirty sets, plus the million-keystroke memory check.
   - The shim checks prove each cap by a helper's exit status.
 - **Docs.** Add the textInput section to `docs/guide/using-nish/ui-text.md`, and regenerate `docs/reference` and the goldens.
 
 ## WP92 S14 — the GPU renderer and the 240 Hz budget
 
-**Blocked by** WP92 S12, whose virtualList is in the reference scene (S7's display list and S8's atlas come before it), and these WP89 stages:
+**Builds on** WP92 S12, whose virtualList is in the reference scene (S7's display list and S8's atlas come before it), and these WP89 stages, all closed:
 - S5 (#2240), std/gpu;
 - S7 (#2242), the browser;
 - S8 (#2243), the runner and the SpriteBatch pass the HUD draws over;
@@ -855,7 +876,7 @@ The owner chose AccessKit on 2026-11-28. The native backend is accesskit-c (MIT 
 
 ## Out of scope
 
-- Closures. A `computed(() => ...)` facade over WP93 S4 is later, optional work over the same nodes.
+- A second spelling for a derivation. The S1 decision picks one form; the other is not documented or used by std/ui.
 - Complex text shaping: ligatures, bidi, complex scripts, UAX #14 line breaking and grapheme clusters. S8's text is Latin with kerning.
 - Mobile: touch keyboards, safe areas and app lifecycle.
 - CSS grid, animation and transitions beyond the HUD pack's own.
@@ -869,12 +890,12 @@ The owner chose AccessKit on 2026-11-28. The native backend is accesskit-c (MIT 
 - **S2.** `tests/cases/signals_*.ts` (ported alien-signals cases, cut-off, batch order, dispose, string growth) with `.out` and goldens, mirroring `tests/cases/region_*`.
 - **S3.** `tests/cases/ui_*.ts` scenario programs asserting dirty sets.
 - **S4.** The examples, and the idle and latency checks from WP89 S9's bench.
-- **S5.** The same programs in the direct form.
+- **S5.** Folded into S2: S2's programs are in the direct form.
 - **S6.** `tests/cases/ui_layout_*.ts`, the ported Taffy fixtures, and incremental-visit assertions.
 - **S7, S15.** `tests/ui-pixels/*.png` goldens through the `ui_paint` section.
 - **S8, S10.** Glyph and PNG goldens, error cases, and `tests/fuzz/targets/ttf.ts` and `png.ts` in `fuzz-smoke`.
 - **S9, S12, S13.** `tests/cases/ui_input_*.ts`, `ui_scroll_*.ts` and `ui_text_input_*.ts` driven by injected events, and the shim's cap checks.
-- **S11.** `tests/cases/ui_tokens_*.ts`, and the import-tokens equality check.
+- **S11.** `tests/cases/ui_tokens_*.ts`, and the importer equality check.
 - **S14.** The GPU-against-CPU comparison in `tests/gfx.js`, and the buffer-capacity check.
 - **S16.** The headless accessibility tree check.
 
@@ -898,7 +919,7 @@ The owner chose AccessKit on 2026-11-28. The native backend is accesskit-c (MIT 
   ```
 
   Read the diff from the goldens update. Run nish-cmp.
-- **S1:** `build/seed/bin/nish run --allow-panics <sketch>.ts` for every sketch the note quotes.
+- **S1:** `build/seed/bin/nish run <sketch>.ts` for every sketch the note quotes.
 - **S6 to S16:**
 
   ```bash
@@ -911,6 +932,6 @@ The owner chose AccessKit on 2026-11-28. The native backend is accesskit-c (MIT 
 - **S10:** `node tests/run.js png_`.
 - **S7 on:** `node tests/run.js ui_` includes the `ui_paint` section S7 adds.
 - **S8 and S10:** `bash scripts/fuzz.sh --build ttf` (and `png`), then `bash scripts/fuzz.sh --smoke`.
-- **S11:** `node tests/run.js wasi`, `node tests/run.js performance`, and `node examples/break-web/build.mjs --check`.
+- **S11:** the importer equality check; under the decision's option B also `node tests/run.js wasi`, `node tests/run.js performance`, and `node examples/break-web/build.mjs --check`.
 - **S13:** `node tests/run.js c-symbols`, `node tests/run.js budget`, and `node scripts/security-scope.mjs`.
 - **S6, S12, S14:** each bench's recorded run, named by its commit in `docs/BENCHMARKS.md`.
