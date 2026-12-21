@@ -27,6 +27,7 @@
 // negative index fail too.
 
 import { isSortInstance } from "../checker/arrays"
+import { Instantiation } from "../checker/program"
 import { ARRAY_HEADER_BYTES, HoistedHeader, isResizeCall } from "../analysis/attributes"
 import {
   NO_RECORD,
@@ -57,7 +58,8 @@ import { isAtomicArrayConstructor, isChannelReader, isGuardedAccess } from "../f
 import { emitSliceCheck, emitStringWalk, guardKeep } from "./strings"
 import { NUMBER_MODE_I32 } from "../checker/context"
 import { internalErrorFor } from "../support/ice"
-import { IRBlock } from "./ir"
+import { IRBlock, paramValue } from "./ir"
+import { isArrayModule } from "../checker/std-modules"
 import {
   BYTES_WALK_COPY,
   bytesKernelOf,
@@ -1447,6 +1449,52 @@ const storeData = (emitter: Emitter, arr: string, data: string): void => {
 
 // ---- Construction -------------------------------------------------------------------
 
+/**
+ * Whether `instance` is `std/array.ts`'s `withCapacity`, whose one `[]` is
+ * given the room its `_n` asks for. Capacity is not a thing a program can
+ * read, so the source says `[]` and the copy loop after it, and only the
+ * number of times a later `push` moves the storage changes.
+ */
+const isWithCapacityInstance = (instance: Instantiation | null): boolean => {
+  if (instance === null) {
+    return false
+  }
+  const template = instance.template
+  return (
+    template !== null &&
+    template.owner === null &&
+    template.sourceName === "withCapacity" &&
+    isArrayModule(template.home.program.packageName, template.home.program.source.path)
+  )
+}
+
+/**
+ * `withCapacity`'s storage: room for `max(_n, xs.length)` elements, its
+ * `cap`, and nothing filled, since no slot at or past the length can be
+ * read before a `push` writes it. A room of 0 stays `null`, as `[]` is.
+ * The header's `len` is already 0.
+ */
+const emitReservedData = (emitter: Emitter, arr: string, elem: i32): string => {
+  const fn = emitter.fn
+  const asked = fn.emitValue(`sext i32 ${paramValue("_n")} to i64`)
+  const held = loadLength(emitter, paramValue("xs"))
+  const more = fn.emitValue(`icmp sgt i64 ${asked}, ${held}`)
+  const room = fn.emitValue(`select i1 ${more}, i64 ${asked}, i64 ${held}`)
+  const none = fn.emitValue(`icmp eq i64 ${room}, 0`)
+  const size = elementSize(emitter, elem)
+  const bytes = size === 1 ? room : fn.emitValue(`mul nuw nsw i64 ${room}, ${size}`)
+  const alloc = fn.newBlock("reserve.alloc")
+  const done = fn.newBlock("reserve.done")
+  const from = fn.currentBlock().label
+  fn.emit(`br i1 ${none}, label %${done.label}, label %${alloc.label}`)
+  fn.placeBlock(alloc)
+  const raw = fn.emitValue(`call i8* ${emitter.useRuntime("nish_alloc_struct")}(i64 ${bytes})`)
+  storeHeaderField(emitter, arr, 1, room, "i64")
+  fn.emit(`br label %${done.label}`)
+  fn.placeBlock(done)
+  return fn.emitValue(`phi i8* [ null, %${from} ], [ ${raw}, %${alloc.label} ]`)
+}
+
 /** `[a, b, c]`: elements are evaluated first (left to right), then stored into fresh storage. */
 export const emitArrayLiteral = (emitter: Emitter, expr: Node): string => {
   const elem = emitter.table.refOf(emitter.typeOf(expr))
@@ -1457,6 +1505,10 @@ export const emitArrayLiteral = (emitter: Emitter, expr: Node): string => {
   }
   const n = values.length
   const arr = emitHeader(emitter, `${n}`, expr)
+  if (n === 0 && !emitter.isStackSite(expr) && isWithCapacityInstance(emitter.program.activeInstance)) {
+    storeData(emitter, arr, emitReservedData(emitter, arr, elem))
+    return arr
+  }
   const data = n === 0 ? "null" : emitData(emitter, expr, elem, n, `${n * elementSize(emitter, elem)}`)
   storeData(emitter, arr, data)
   if (n > 0) {
