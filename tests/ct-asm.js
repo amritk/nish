@@ -468,8 +468,9 @@ export class Taint {
     this.target = target
     this.secret = new Set()
     this.loaded = new Set()
-    // The secret registers whose low byte alone is public: x86-64's `movb $1,
-    // %al` over a secret %rax, which is how a boolean is returned.
+    // The registers that hold a secret or an address and whose low byte alone
+    // holds neither: x86-64's `movb $1, %al` over a secret %rax, which is how
+    // a boolean is returned.
     this.lowPublic = new Set()
     this.stackAt = new Map()
     this.sp = 0
@@ -535,7 +536,7 @@ export class Taint {
   readOf(op) {
     const value = this.valueOf(op)
     return X86_LOW_BYTE.test(op.text) && this.lowPublic.has(op.registers[0])
-      ? { ...value, secret: false }
+      ? { ...value, secret: false, stack: undefined }
       : value
   }
 
@@ -676,7 +677,7 @@ export class Taint {
         mine.add(r)
       }
     }
-    const lowIn = (t, r) => t.lowPublic.has(r) || !t.secret.has(r)
+    const lowIn = (t, r) => t.lowPublic.has(r) || (!t.secret.has(r) && t.stackOf(r) === undefined)
     for (const r of [...this.lowPublic, ...other.lowPublic]) {
       if (lowIn(this, r) && lowIn(other, r)) {
         this.lowPublic.add(r)
@@ -851,7 +852,7 @@ export class Taint {
     let whole = first !== undefined && first.from === at && first.width === width
     let secret = false
     let loaded = false
-    let stack = false
+    const stacks = []
     for (let i = 0; i < width; i++) {
       const b = this.bytes.get(at + i)
       if (b === undefined) {
@@ -863,12 +864,19 @@ export class Taint {
       whole = whole && b.from === at
       secret = secret || b.secret
       loaded = loaded || b.loaded
-      stack = stack || b.stack !== undefined
+      if (b.stack !== undefined) {
+        stacks.push(b.stack)
+      }
     }
     if (whole) {
-      return { secret: first.secret, loaded: first.loaded, stack: first.stack }
+      return { secret: first.secret, loaded: first.loaded, stack: first.stack, low: first.low }
     }
-    return { secret, loaded, stack: stack ? null : undefined }
+    if (stacks.length === 0) {
+      return { secret, loaded, stack: undefined }
+    }
+    // A vector that takes two addresses at once, as a copied object's fields,
+    // holds one or the other in each lane. A narrower read holds a piece of one.
+    return { secret, loaded, stack: width >= 8 ? this.around(stacks) : null }
   }
 
   /**
@@ -884,7 +892,7 @@ export class Taint {
           this.regions.taint(regionsOf(at))
         }
         for (const [b, byte] of this.bytesAround(at)) {
-          this.bytes.set(b, { ...byte, secret: true })
+          this.bytes.set(b, { ...byte, secret: true, low: false })
         }
       }
       return
@@ -1001,6 +1009,11 @@ export class Taint {
     this.depth--
     this.moveSp(returnAddress)
     return null
+  }
+
+  /** Whether any region `places` may be in holds an address. */
+  holdsAddress(places) {
+    return places.some((p) => p === null || regionsOf(p).some((id) => [...this.bytes.addressesIn(id)].length > 0))
   }
 
   /** Whether an address stored at `at` can be read back as itself: only at a known offset, and not among an argument's elements. */
@@ -1260,6 +1273,7 @@ const sameByte = (x, y) =>
     x.secret === y.secret &&
     x.loaded === y.loaded &&
     x.stack === y.stack &&
+    (x.low ?? false) === (y.low ?? false) &&
     x.from === y.from &&
     x.width === y.width)
 
@@ -1371,11 +1385,72 @@ const allocate = (t, secret) => {
   return live ? "unmodelled" : null
 }
 
+/** Where a `nish_array` keeps its capacity and the address of its elements, after its length. */
+const ARRAY_CAPACITY = 8
+const ARRAY_DATA = 16
+
 /**
  * The calls out of a module that `moduleViolations` reads by what they do.
  * Each is refused when an argument is secret; `args` is how many it takes.
  */
 const REGION_CALLS = new Map([
+  // Copies only bytes: an address among them, or one it may write over, would
+  // no longer be where this says it is.
+  [
+    "memcpy",
+    {
+      args: 3,
+      run: (t, [to, from]) => {
+        const at = t.stackOf(to)
+        const source = t.stackOf(from)
+        if (at === undefined || source === undefined || t.holdsAddress([at, source])) {
+          return "unmodelled"
+        }
+        const copied = t.readStack(t.around([source]), 1)
+        t.writeStack(t.around([at]), 1, { ...copied, stack: undefined }, false)
+        t.leaveCallee()
+        t.setValue(t.target.result, { secret: false, loaded: false, stack: at })
+        return null
+      },
+    },
+  ],
+  // The elements move to a bigger block with what they held, so the block is
+  // read as the same region; past them it holds whatever was there before.
+  [
+    "nish_array_grow",
+    {
+      args: 2,
+      run: (t, [array]) => {
+        const at = t.stackOf(array)
+        const data = typeof at === "number" ? t.readStack(at + ARRAY_DATA, 8).stack : undefined
+        if (typeof data !== "number" || t.holdsAddress([data])) {
+          return "unmodelled"
+        }
+        t.regions.taint(regionsOf(data))
+        t.writeStack(at + ARRAY_CAPACITY, 8, { secret: false, loaded: false, stack: undefined }, true)
+        return returnPublic(t)
+      },
+    },
+  ],
+  ["nish_sha256_hw", { args: 0, run: (t) => returnPublic(t) }],
+  // The kernel's own listing is `tests/ct-asm-runtime.js`'s to read. It writes
+  // the hash state's elements and nothing else, and answers with which kernel
+  // ran.
+  [
+    "nish_sha256_compress",
+    {
+      args: 4,
+      run: (t, [state]) => {
+        const at = t.stackOf(state)
+        const data = typeof at === "number" ? t.readStack(at + ARRAY_DATA, 8).stack : undefined
+        if (data === undefined) {
+          return "unmodelled"
+        }
+        t.writeStack(t.around([data]), 1, { secret: true, loaded: true, stack: undefined }, false)
+        return returnPublic(t)
+      },
+    },
+  ],
   // `moduleForReading` leaves the allocator undefined, so each allocation is a
   // call, and gives the one whose whole object is zeroed next its own name.
   ["nish_alloc_struct", { args: 1, run: (t) => allocate(t, true) }],
@@ -1434,6 +1509,8 @@ const X86_THREE_OVERWRITE =
 const X86_PARTIAL = /^%(?:[abcd][lhx]|[sd]il?|[bs]pl?|r\d+[bw])$/
 /** The low byte of a register, as an operand spells it. */
 const X86_LOW_BYTE = /^%(?:[abcd]l|[sd]il|[bs]pl|r\d+b)$/
+/** Whether an operand holds neither a secret nor an address. */
+const isPlain = (value) => !value.secret && value.stack === undefined
 const X86_READS_FLAGS = /^(set|cmov|sbb|adc|adox|rcl|rcr)/
 const X86_ZERO_IDIOM = /^(v?p?xor|sub|v?xorp[sd]|v?psub[bwdq])/
 const X86_WIDE = /^(i?mul|i?div)[bwlq]?$/
@@ -1516,13 +1593,17 @@ const stepX86 = (t, mnemonic, operands) => {
   if (/^push[wlq]?$/.test(mnemonic)) {
     const value = ops[0].memory ? t.loadFrom(ops[0], 8) : t.valueOf(ops[0])
     t.moveSp(-8)
-    t.writeStack(t.sp, 8, value, true)
+    const low = !ops[0].memory && t.lowPublic.has(ops[0].registers[0])
+    t.writeStack(t.sp, 8, { ...value, low }, true)
     return null
   }
   if (/^pop[wlq]?$/.test(mnemonic)) {
     const top = t.readStack(t.sp, 8)
     t.moveSp(8)
     t.setValue(ops[0].registers[0], top)
+    if (top.low) {
+      t.lowPublic.add(ops[0].registers[0])
+    }
     return null
   }
   if (/^xchg[bwlq]?$/.test(mnemonic) && ops.every((op) => !op.memory)) {
@@ -1572,6 +1653,7 @@ const stepX86 = (t, mnemonic, operands) => {
   let secret = readsFlags && t.flagsSecret(mnemonic)
   let loaded = false
   const places = []
+  const lowSources = []
   let copied = null
   for (const op of sources) {
     const value = op.memory && !lea ? t.loadFrom(op, width) : t.readOf(op)
@@ -1579,6 +1661,10 @@ const stepX86 = (t, mnemonic, operands) => {
     loaded = loaded || value.loaded
     places.push(value.stack)
     copied = value
+    if (!/^set/.test(mnemonic)) {
+      // A `setl %al` writes its one operand and reads only the flags.
+      lowSources.push(value)
+    }
   }
   // What the last operand held: read by a compare, and by an instruction that
   // modifies rather than overwrites it.
@@ -1612,7 +1698,13 @@ const stepX86 = (t, mnemonic, operands) => {
     // A two-operand instruction reads its destination too: `andl %esi, %eax`.
     secret = secret || old.secret
     loaded = loaded || old.loaded
-    places.push(old.stack)
+    if (!dest.memory && !X86_OVERWRITE.test(mnemonic)) {
+      lowSources.push(t.readOf(dest))
+    }
+    if (ops.length > 1) {
+      // The one operand of an `incq` was `sources`' already, and is one address.
+      places.push(old.stack)
+    }
   }
   // Where the result points, if at the stack: a copy keeps the source's
   // offset, `lea` and an immediate `add` or `sub` move it, and anything else
@@ -1625,6 +1717,10 @@ const stepX86 = (t, mnemonic, operands) => {
     result.stack = place.stack ? place.at : undefined
   } else if (X86_COPY.test(mnemonic) && ops.length === 2 && !partial && copied !== null) {
     result = copied
+  } else if (/^(inc|dec)q$/.test(mnemonic) && typeof old.stack === "number") {
+    result.stack = old.stack + (mnemonic === "incq" ? 1 : -1)
+  } else if (/^(neg|not)[bwlq]?$/.test(mnemonic) && old.stack !== undefined) {
+    result.stack = null
   } else if (/^(add|sub)q$/.test(mnemonic) && sources[0].imm !== null && typeof old.stack === "number") {
     result.stack = old.stack + (mnemonic.startsWith("add") ? sources[0].imm : -sources[0].imm)
   }
@@ -1639,8 +1735,15 @@ const stepX86 = (t, mnemonic, operands) => {
     return t.storeTo(dest, width, exact && !merge, result) ?? latency
   }
   if (dest.registers.length > 0) {
+    // A whole register copied to another takes the low byte with it: a boolean
+    // a callee answers in %al goes through a saved register as `movl %eax, %ebp`.
+    const lowPlain =
+      X86_COPY.test(mnemonic) && !partial
+        ? !ops[0].memory && t.lowPublic.has(ops[0].registers[0])
+        : X86_LOW_BYTE.test(dest.text) &&
+          (zeroIdiom || (!(readsFlags && t.flagsSecret(mnemonic)) && lowSources.every(isPlain)))
     t.setValue(dest.registers[0], result)
-    if (result.secret && !copied.secret && X86_COPY.test(mnemonic) && X86_LOW_BYTE.test(dest.text)) {
+    if (lowPlain && (result.secret || result.stack !== undefined)) {
       t.lowPublic.add(dest.registers[0])
     }
   }
@@ -2942,6 +3045,12 @@ export const moduleForReading = (ir) => {
       (_, indent, array, count, type) =>
         `${indent}${array}.object = call i8* @nish_alloc_struct(i64 ${Number(count) * irWidth(type)})\n` +
         `${indent}${array} = bitcast i8* ${array}.object to [${count} x ${type}]*`
+    )
+    .replace(
+      /^( *)(%\S+) = alloca (%struct\.[\w.$]+), align \d+$/gm,
+      (_, indent, object, type) =>
+        `${indent}${object}.object = call i8* @nish_alloc_struct(i64 ptrtoint (${type}* getelementptr (${type}, ${type}* null, i32 1) to i64))\n` +
+        `${indent}${object} = bitcast i8* ${object}.object to ${type}*`
     )
     .replace(
       /(%\S+) = call i8\* @nish_alloc_struct\((i64 \S+)\)(\n\s*call void @llvm\.memset\.p0i8\.i64\(i8\* align 8 (%\S+), i8 0, (i64 \S+), i1 false\))/g,
