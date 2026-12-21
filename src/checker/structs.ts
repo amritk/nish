@@ -834,9 +834,9 @@ const evaluatedInitializer = (ctx: CheckContext, init: Node): boolean => {
       if (callee.kind !== NodeKind.Ident || init.children[1].children.length > 0) {
         return true
       }
-      // A class not yet collected (imported, or declared further down) keeps
-      // the literal path when its arguments are constants, as it did before
-      // initializers were evaluated, so its IR does not move.
+      // Only a generic class's `new` is evaluated here: any other class with
+      // constant arguments, collected yet or not (imported, declared further
+      // down), keeps the literal path it had before S3, so its IR does not move.
       if (ctx.program.structTemplate(callee.text) !== null) {
         return true
       }
