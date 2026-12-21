@@ -3493,6 +3493,8 @@ At `/plaintext` 16,384, the async entry had 1,114 read errors in one round of th
 
 The async entry runs 1,853 Ir a request more than the explicit one on `/plaintext` 256, 2,150 more on `/json` 64 and 2,179 more on `/db` 64. The plaintext pair agrees with the 5-round callgrind medians at `580b30b46` in "TechEmpower: the gate after serve's depth-first bursts and batched sends" (3,826 explicit and 5,676 async a request handled, at 256) to within 0.5%. The async entry's top frames by self Ir a request are `Http1Connection.nextRequest` (2,249.9, against the explicit entry's 2,174.7), `Router.match` (444.5), `ServeConns.send` (397.2) and `ServeConns.driveOn` (268.2).
 
+**Writes are not merged across requests.** Each `/updates` request sends its own `UPDATE ... FROM unnest(...)`. `nish/net/postgres` leaves merging different requests' writes into one statement to the program, because one request's failure would fail every request in that statement. The gain is expected mainly in the `/updates` shape, many small writes to one table at once; it was not measured.
+
 <!-- http-codec-baseline:begin -->
 ## HTTP/1 codec baseline
 
