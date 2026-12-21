@@ -1280,7 +1280,7 @@ const duplicateMember = (ctx: CheckContext, owner: StructInfo, decl: Node): void
  */
 const collectSignature = (ctx: CheckContext, owner: StructInfo, decl: Node): void => {
   const name = decl.children[0].text
-  if (owner.hasMember(name) || owner.signatureIndex.has(name)) {
+  if (owner.hasMember(name) || owner.signature(name) !== null) {
     duplicateMember(ctx, owner, decl)
     return
   }
@@ -1297,7 +1297,6 @@ const collectSignature = (ctx: CheckContext, owner: StructInfo, decl: Node): voi
     sig.returnType = resolveType(returnAnnotation, ctx)
     sig.returnSpelling = annotationSpelling(ctx, true, returnAnnotation)
   }
-  owner.signatureIndex.set(name, owner.signatures.length)
   owner.signatures.push(sig)
 }
 
@@ -1850,7 +1849,7 @@ export const collectStructMembers = (ctx: CheckContext, info: StructInfo): void 
   } else {
     for (const member of decl.children[1].children) {
       if (member.kind === NodeKind.Field) {
-        if (info.signatureIndex.has(member.children[0].text)) {
+        if (info.signature(member.children[0].text) !== null) {
           duplicateMember(ctx, info, member)
         } else {
           collectField(ctx, info, member)
@@ -1972,17 +1971,16 @@ const implementsSignatures = (ctx: CheckContext, cls: StructInfo, iface: StructI
   for (const want of iface.signatures) {
     const method = want.decl.children[0].text
     const got = cls.method(method)
+    let why = ""
     if (got === null) {
-      ctx.error(
-        cls.decl.children[0],
-        `Class \`${spelled(ctx, cls)}\` does not implement \`${spelled(ctx, iface)}\`: it lacks method \`${method}${describeSignature(ctx, want)}\` (each method the interface declares must be one of the class's, taking and returning the same types)`
-      )
-      return false
+      why = `it lacks method \`${method}${describeSignature(ctx, want)}\``
+    } else if (!signatureMatches(want, got)) {
+      why = `method \`${method}\` is \`${describeSignature(ctx, got)}\` in \`${spelled(ctx, cls)}\` but \`${describeSignature(ctx, want)}\` in \`${spelled(ctx, iface)}\``
     }
-    if (!signatureMatches(want, got)) {
+    if (why !== "") {
       ctx.error(
         cls.decl.children[0],
-        `Class \`${spelled(ctx, cls)}\` does not implement \`${spelled(ctx, iface)}\`: method \`${method}\` is \`${describeSignature(ctx, got)}\` in \`${spelled(ctx, cls)}\` but \`${describeSignature(ctx, want)}\` in \`${spelled(ctx, iface)}\` (each method the interface declares must be one of the class's, taking and returning the same types)`
+        `Class \`${spelled(ctx, cls)}\` does not implement \`${spelled(ctx, iface)}\`: ${why} (each method the interface declares must be one of the class's, taking and returning the same types)`
       )
       return false
     }

@@ -1412,8 +1412,6 @@ export class StructInfo {
    * through `T extends I` binds a class and calls its method.
    */
   signatures: FunctionSig[]
-  /** Signature source name -> index into `signatures`. */
-  signatureIndex: StringMap
   /** The explicit constructor; without one, `new` stores the field initializers inline. */
   ctor: FunctionSig | null
   /**
@@ -1569,7 +1567,6 @@ export class StructInfo {
     this.methodTemplates = new StringMap()
     this.methodTemplateList = []
     this.signatures = []
-    this.signatureIndex = new StringMap()
     this.ctor = null
     this.implementsNames = []
     this.implementsInfos = []
@@ -1631,10 +1628,18 @@ export class StructInfo {
     return this.fieldIndex.has(name) || this.methodIndex.has(name) || this.methodTemplates.has(name)
   }
 
-  /** The interface's method signature called `name` (WP60), or `null` when there is none. */
+  /**
+   * The interface's method signature called `name` (WP60), or `null` when
+   * there is none. A scan, not an index: only an interface has signatures, a
+   * handful each, and a map on every struct would be allocated for nothing.
+   */
   signature(name: string): FunctionSig | null {
-    const at = this.signatureIndex.get(name, -1)
-    return at < 0 ? null : this.signatures[at]
+    for (const sig of this.signatures) {
+      if (sig.decl.children[0].text === name) {
+        return sig
+      }
+    }
+    return null
   }
 
   /** The generic method called `name` (WP18 G8), or `null` when there is none. */

@@ -1215,9 +1215,13 @@ const refuseMemberAtChild = (ctx: CheckContext, node: Node, i: i32, owner: Node)
       node.children[0],
       `Method \`${node.children[0].text}\` of ${kind} \`${cls}\` needs an explicit return type annotation`
     )
-  } else if (owner.kind === NodeKind.Interface) {
+    return
+  }
+  if (owner.kind === NodeKind.Interface) {
     // A signature has no body, and an interface has no constructor.
-  } else if (node.kind === NodeKind.Method && i === 3 && node.children[3].kind === NodeKind.Empty) {
+    return
+  }
+  if (node.kind === NodeKind.Method && i === 3 && node.children[3].kind === NodeKind.Empty) {
     bodyMissing(ctx, node, `Method \`${node.children[0].text}\` of class \`${cls}\` must have a body`)
   } else if (node.kind === NodeKind.Constructor && i === 1 && node.children.length > 2) {
     ctx.error(node.children[2], "Constructors cannot declare a return type")
@@ -1340,16 +1344,17 @@ const isMemberList = (node: Node, i: i32): boolean =>
  */
 const interfaceMethodMessage = (owner: string, member: Node): string => {
   const method = member.children[0].text
+  let what = `\`${method}\` that way:`
+  let shape = method
   if (method === "constructor") {
-    return `Interface \`${owner}\` cannot declare \`constructor\`: no class method has that name, so no class could implement it; an interface method is a plain signature, \`m(params): R;\`, with no accessor, \`static\`, \`readonly\`, \`?\` or type parameters`
-  }
-  let how = "that way"
-  if (staticNamedFirst(member)) {
-    how = "as `static`"
+    what = "`constructor`: no class method has that name, so no class could implement it;"
+    shape = "m"
+  } else if (staticNamedFirst(member)) {
+    what = `\`${method}\` as \`static\`:`
   } else if ((member.flags & FLAG_READONLY) !== 0) {
-    how = "as `readonly`"
+    what = `\`${method}\` as \`readonly\`:`
   }
-  return `Interface \`${owner}\` cannot declare \`${method}\` ${how}: an interface method is a plain signature, \`${method}(params): R;\`, with no accessor, \`static\`, \`readonly\`, \`?\` or type parameters`
+  return `Interface \`${owner}\` cannot declare ${what} an interface method is a plain signature, \`${shape}(params): R;\`, with no accessor, \`static\`, \`readonly\`, \`?\` or type parameters`
 }
 
 /**

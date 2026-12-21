@@ -3639,11 +3639,10 @@ const checkConstraints = (
  */
 const isMethodBearingSelf = (asker: CheckContext, home: CheckContext, arg: i32, constraint: i32): boolean => {
   const want = home.program.struct(home.table.nameOf(constraint))
-  const got = asker.program.struct(asker.table.nameOf(arg))
-  if (want === null || got === null) {
+  if (want === null || want.kind !== STRUCT_INTERFACE || want.signatures.length === 0) {
     return false
   }
-  return want.kind === STRUCT_INTERFACE && want.signatures.length > 0 && got === want
+  return asker.program.struct(asker.table.nameOf(arg)) === want
 }
 
 /**
