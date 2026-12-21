@@ -290,6 +290,7 @@ shown).
 | [`nish/host/socket`](#nishhostsocket) | `socketConnect`, `socketSend` and `socketReceive`: one WebSocket a `wasm32` game's page pumps for it, with no import to declare |
 | [`nish/gpu/*`](gpu.md) | `openGpu`, `openOffscreenGpu` and the handles opened on them — buffers, shaders, pipelines, textures, samplers, bind groups and frames — drawing through WebGPU into a window or an offscreen texture |
 | [`nish/sqlite`](#nishsqlite) | `openDatabase`, `Database` and `Statement`: a SQLite database, with statements prepared once and rows read without allocating |
+| [`nish/credential`](#nishcredential) | `CredentialStore`: a program's tokens and passwords, kept between runs in files only this user can read |
 | [`nish/threads`](#nishthreads) | `parallelMapInto`, `parallelMap`, `parallelFrom`, `parallelReduce`, `scope`, `Mutex`, `Channel` |
 | [`nish:secret`](#nishsecret) | `Secret<T>`: key material the compiler keeps from leaking, and wipes |
 | [`nish/crypto/*`](#nishcrypto) | SHA-2, HMAC, HKDF, ChaCha20-Poly1305, AES-GCM, X25519, Ed25519, P-256 ECDSA, X.509, trust anchors, base64url, bcrypt |
@@ -3566,6 +3567,13 @@ A SQLite database in a file or in memory: `openDatabase` for a `Database`,
 like, and every failure a `Result`. SQLite itself is compiled into your
 program, so there is nothing to install. It has a page of its own,
 [SQLite](sqlite.md).
+
+## `nish/credential`
+
+A program's tokens and passwords, kept between runs: a `CredentialStore` with
+`get`, `set`, `delete` and `accounts`, each secret a `Secret` in a file only
+this user can read, and every failure a code. The files are not encrypted. It
+has a page of its own, [Stored credentials](credentials.md).
 
 ## `nish/threads`
 

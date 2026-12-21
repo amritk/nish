@@ -1445,10 +1445,10 @@ const AREAS = [
   },
   {
     title: "Data",
-    about: "SQLite and compression",
+    about: "SQLite, compression and stored credentials",
     key: "/data/..",
     icon: "database",
-    names: ["sqlite", "compress"],
+    names: ["sqlite", "compress", "credential"],
   },
   {
     title: "Networking",

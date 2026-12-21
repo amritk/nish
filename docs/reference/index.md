@@ -56,7 +56,7 @@ Threads, locks, shared memory and queues between processes or a wasm page: 8 mod
 
 <scalar-card title="Data" icon="phosphor/regular/database" href="#data">
 
-SQLite and compression: 5 modules.
+SQLite, compression and stored credentials: 6 modules.
 
 </scalar-card>
 
@@ -226,6 +226,7 @@ Every field Nish reads in `package.json`, and the capability lockfile it writes.
 | [`nish/compress/deflate`](compress/deflate.md) | DEFLATE (RFC 1951), both ways, in pure Nish: a compressor with levels and a decompressor that refuses malformed input with an error code. |
 | [`nish/compress/gzip`](compress/gzip.md) | The gzip file format (RFC 1952) around `nish/compress/deflate`: a ten-byte header, the DEFLATE stream, and a trailer of the CRC-32 and the length of the data mod 2^32. |
 | [`nish/compress/zlib`](compress/zlib.md) | The zlib format (RFC 1950) around `nish/compress/deflate`: a two-byte header, the DEFLATE stream and the Adler-32 of the data, big-endian. |
+| [`nish/credential`](credential.md) | A small store for the secrets a program keeps between runs: an API token, a refresh token, a password, each named by a service and an account. |
 | [`nish/sqlite`](sqlite.md) | `nish/sqlite` (the file `std/sqlite.ts`) — SQLite, the database in a file, from a Nish program. |
 
 ### Networking
