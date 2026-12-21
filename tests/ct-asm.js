@@ -1425,20 +1425,29 @@ const REGION_CALLS = new Map([
       },
     },
   ],
-  // The elements move to a bigger block with what they held, so the block is
-  // read as the same region; past them it holds whatever was there before.
+  // The elements move to a bigger block, one region per array however often it
+  // grows, and every byte there is secret from then on: what was copied, and
+  // whatever the block held before. An array that holds nothing yet has no
+  // block to copy. The old block is not followed: a grown array's elements are
+  // reached through its header, which now holds the new address.
   [
     "nish_array_grow",
     {
       args: 2,
       run: (t, [array]) => {
         const at = t.stackOf(array)
-        const data = typeof at === "number" ? t.readStack(at + ARRAY_DATA, 8).stack : undefined
-        if (typeof data !== "number" || t.holdsAddress([data])) {
+        if (typeof at !== "number") {
           return "unmodelled"
         }
-        t.regions.taint(regionsOf(data))
-        t.writeStack(at + ARRAY_CAPACITY, 8, { secret: false, loaded: false, stack: undefined }, true)
+        const old = t.readStack(at + ARRAY_DATA, 8)
+        if (old.secret || (old.stack !== undefined && t.holdsAddress([old.stack]))) {
+          return "unmodelled"
+        }
+        const plain = { secret: false, loaded: false, stack: undefined }
+        const { at: data } = t.regions.open(`elements@${at}`, false)
+        t.writeStack(t.around([data]), 1, { ...plain, secret: true }, false)
+        t.writeStack(at + ARRAY_DATA, 8, { ...plain, stack: data }, true)
+        t.writeStack(at + ARRAY_CAPACITY, 8, plain, true)
         return returnPublic(t)
       },
     },
