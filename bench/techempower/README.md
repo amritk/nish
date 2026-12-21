@@ -82,7 +82,7 @@ docker run --rm -p 8080:8080 nish-tfb
 
 ```bash
 bash bench/http-twins/build.sh       # the twins, into build/http-twins/
-bash bench/techempower/run.sh        # 3 interleaved rounds of 10 s
+bash bench/techempower/run.sh        # 5 interleaved rounds of 10 s
 bash bench/techempower/run.sh --quick
 bash bench/techempower/run.sh --cores-compare   # one process against one worker a core
 bash bench/techempower/run.sh --browser-head --only plaintext   # and --only json
@@ -101,7 +101,14 @@ rest. Under that pin every contestant is one process: the entry is given no
 worker count, and its default of one worker a CPU it may run on is then one, so
 it serves in the process it started in, as the async twin always does. Each
 server's peak RSS is recorded beside its figures, and the report says, per
-concurrency, whether the async twin is inside the band: WP49 stage 6's gate. Its header says the rest of the method. `--browser-head` swaps
+concurrency, whether the async twin is inside the band: WP49 stage 6's gate.
+`wrk` counts non-2xx answers without saying what caused them, so the async
+database entry counts its own 503s by cause and prints one `async-db-503` line
+per worker when SIGINT or SIGTERM stops it: `busy` is `serve`'s own answer when
+too many handlers are in flight, `seat_*` a pool that gave no connection,
+`sql_*` a Postgres error by SQLSTATE, and the rest are the entry's own reasons,
+each documented on `TfbFailures` in `async-db-server.ts`. `run.sh` puts the line
+in its notes beside `wrk`'s count. Its header says the rest of the method. `--browser-head` swaps
 TFB's three request headers for a browser's 759-byte head, sends one request at
 a time on `/plaintext` too, and times only the entry, its copy, `uws` and
 `go-fasthttp` at 256 connections: the browser-shaped table of

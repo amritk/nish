@@ -4,7 +4,7 @@
 # json tests, and the database entry (db-main.ts) against its copy and its
 # async twin (async-db-main.ts) on TFB's database tests, under wrk.
 #
-#   bash bench/techempower/run.sh            the recorded run: 3 rounds, 10 s each
+#   bash bench/techempower/run.sh            the recorded run: 5 rounds, 10 s each
 #   bash bench/techempower/run.sh --quick    1 round, 3 s, one concurrency per test
 #   bash bench/techempower/run.sh --rounds 3 --duration 10 --only plaintext
 #   bash bench/techempower/run.sh --nodelay-compare   adds `entry-nodelay0`,
@@ -79,6 +79,13 @@
 # `entry-copy`, `db-entry` or `db-entry-copy` fails to start, the run exits 1;
 # a twin that fails to start is a row reading n/a.
 #
+# wrk does not say which non-2xx status it met or why. The async-db entry counts
+# its own failed answers by cause and prints them as one `async-db-503` line when
+# it is stopped. That line goes into the notes beside wrk's count whenever either
+# is non-zero, and the last note says how many measurements had neither. The entry also counts the one-second warm-up and the
+# answers in flight when the client closed, so its total is at least wrk's
+# Non-2xx count: a smaller total means that a cause is not counted.
+#
 # The database is loaded once and not reset between contestants or rounds:
 # /updates rewrites world's rows in place, so a later contestant meets more
 # dead tuples than an earlier one. The rotated order spreads that across the
@@ -89,7 +96,7 @@ here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$here/../.." && pwd)
 cd "$root"
 
-rounds=3
+rounds=5
 duration=10
 quick=0
 only=""
@@ -329,6 +336,10 @@ measure() {
 results=build/tfb/results.tsv
 : >"$results"
 notes=()
+# The async-db entry's measurements, and those with no failed answer in either
+# count, so the notes state a clean run instead of staying silent about it.
+splitRuns=0
+splitZero=0
 [ "$cores" = 1 ] && notes+=("entry-cores's peak RSS is its supervisor's alone, not its workers'")
 
 # One test: $1 the path, then its concurrencies.
@@ -360,11 +371,14 @@ run() {
           continue
         fi
         measure "$path" "$conns" 1 >/dev/null || true
-        local out rps non2xx errors hwm
+        local out rps non2xx errors hwm causes
         out=$(measure "$path" "$conns" "$duration" || true)
         # The server's peak resident set, in kB, before it stops.
         hwm=$(awk '/^VmHWM:/ { print $2 }' "/proc/$pid/status" 2>/dev/null || true)
         stop
+        # One line for each worker, from the async-db entry only, read before
+        # the next start empties the log.
+        causes=$(grep '^async-db-503 ' "$log" || true)
         IFS=$'\t' read -r rps non2xx errors <<<"$out" || true
         if [ -z "$rps" ] || awk -v r="$rps" 'BEGIN { exit !(r + 0 == 0) }'; then
           notes+=("$path c=$level round $round: $name gave no figure (client output: ${rps:-none}, socket errors c/r/w/t ${errors:-n/a}), recorded n/a")
@@ -372,6 +386,16 @@ run() {
         fi
         if [ "${non2xx:-0}" != 0 ] || [ "${errors:-0/0/0/0}" != 0/0/0/0 ]; then
           notes+=("$path c=$level round $round: $name had $non2xx Non-2xx responses and socket errors c/r/w/t $errors")
+        fi
+        if [ "$name" = async-db ]; then
+          splitRuns=$((splitRuns + 1))
+          if [ -z "$causes" ]; then
+            notes+=("$path c=$level round $round: $name printed no async-db-503 line")
+          elif [ "${non2xx:-0}" = 0 ] && ! grep -qv ' total=0 ' <<<"$causes"; then
+            splitZero=$((splitZero + 1))
+          else
+            notes+=("$path c=$level round $round: $name counted ${causes//$'\n'/; }")
+          fi
         fi
         printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$path" "$level" "$name" "$rps" "${non2xx:-0}" "${errors:-0/0/0/0}" "${hwm:-0}" >>"$results"
         echo "  $path c=$level round $round $name $rps non2xx=${non2xx:-0} socket-errors=${errors:-0/0/0/0} hwm=${hwm:-?}kB" >&2
@@ -555,4 +579,7 @@ report() {
     for path in "${dbPaths[@]}"; do report "$path" db-entry db-entry-copy async-db "${dbLevels[@]}"; done
   fi
   for note in ${notes[@]+"${notes[@]}"}; do echo "note: $note"; done
+  if [ "$splitRuns" -gt 0 ]; then
+    echo "note: async-db printed total=0 and $client counted no Non-2xx in $splitZero of its $splitRuns measurements"
+  fi
 } | tee build/tfb/results.md
