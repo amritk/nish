@@ -1163,8 +1163,8 @@ spreads 33%: the host was noisy).
   `res_basic.ts`'s `.ll` ("the module's own .ll is left untuned").
 
 None of the four hint shapes tried closes the gap without biasing the hint
-toward `Err`. The row stays open with the
-cause named under "Left open".
+toward `Err`. The row stays open, with the leading hypothesis for what is
+left under [the unroll cause](#3567-why-rust-unrolls-five-times-and-nish-twice).
 
 ### #3567: the hot loop, op by op
 
@@ -1225,16 +1225,20 @@ Loop sizes, read from a sweep of the partial-unroll threshold T in steps of
   `rustc -C opt-level=3 -C target-cpu=x86-64 -C
   llvm-args=-unroll-partial-threshold=T -C remark=loop-unroll`.
 
-| side | LoopSize | no unroll | x2 | x4 | x5 |
-| --- | ---: | --- | --- | --- | --- |
-| Nish, shipped | 14 | T ≤ 24 | T 26–48 | T 50–60 | T ≥ 62 |
-| Nish, shape A | 13 | T ≤ 22 | T 24–44 | T 46–56 | T ≥ 58 |
-| Rust | 11 | T ≤ 18 | T 20–36 | T 38–46 | T ≥ 48 |
+| side | LoopSize | no unroll | x2 | x4 | x5 | x8 | at T = 120 |
+| --- | ---: | --- | --- | --- | --- | --- | --- |
+| Nish, shipped | 14 | T ≤ 24 | T 26–48 | T 50–60 | T 62–96 | T 98–120 | x8 |
+| Nish, shape A | 13 | T ≤ 22 | T 24–44 | T 46–56 | T 58–88 | T 90–100 | x10 |
+| Rust | 11 | T ≤ 18 | T 20–36 | T 38–46 | T 48–72 | T 74–76 | x10 |
+
+The sweep's largest T is 120. Above x5 it was sampled, not stepped by 2:
+Nish at 98, 100 and 120, shape A at 90, 92, 100 and 120, Rust at 74, 76,
+100 and 120.
 
 Every row fits one rule: the count is ⌊(T − 2)/(LoopSize − 2)⌋, lowered
 until it divides the trip count. The trip count is 200,000,000 = 2⁹ · 5⁸,
-so 3, 6 and 7 are never picked, and a computed 3 runs as 2 (Nish at T = 48,
-Rust at T = 36, shape A at T = 44). This rule is inferred from the sweep; it
+so no multiple of 3 is picked, nor 7, and a computed 3 runs as 2 (Nish at
+T = 48, Rust at T = 36, shape A at T = 44). This rule is inferred from the sweep; it
 was not checked against LLVM 18's `LoopUnrollPass` source. The LoopSize is
 the value that makes the rule reproduce every swept T.
 
@@ -1255,8 +1259,10 @@ just before `LoopUnrollPass` (`-print-before=loop-unroll
 `xor`, in 16 lines. Three fewer IR instructions lower the LoopSize by one,
 14 to 13. The per-op cost the TTI gives each of them was not read.
 
-The unroll is not what makes Nish slower than Rust at the same target, and
-not the whole gap to Rust native. Times are wall ms, 7 interleaved rounds
+The unroll factor does not decide the order at either target. At
+`-mcpu=x86-64` both sides unroll twice and Nish is faster (129 ms against
+289 ms). Tuned for this host, both unroll five times and Nish is slower
+(201 ms against 111 ms). Times are wall ms, 7 interleaved rounds
 under `taskset -c 3` on "Intel(R) Xeon(R) Processor @ 2.10GHz", spread
 being (max − min) / median. Counts are cachegrind over the 200M iterations.
 
@@ -1274,18 +1280,41 @@ The A-vs-A medians differ by 1.6%.
   copy tests the parity bit and takes the `-1` with a `cmovne` (`test
   $1,%dl; mov $0xffff,%esi; cmovne %esi,%ecx`) before the `add` and `movzwl`
   into the sum. That puts the `cmov` on the sum's dependent chain each
-  iteration: about 3.0 cycles per iteration against Nish's 1.35 at a nominal 2.1 GHz.
+  iteration; Nish's chain has no `cmov`. Cycles were not counted (`perf`
+  is not in this container), so the run gives only the times: 289 ms
+  against 129 ms.
 - **Nish tuned for the host** was built with the speed profile's clang
   command plus `-march=native`, on the shipped `.ll` and the runtime. It
   unrolls five times and folds the `dec` into `lea -k(%r15,%r14)`, but each
   copy's `Err` still goes to an out-of-line `mov $0xffff; jmp` stub: two
   taken jumps on an `Err` iteration, where Rust native has one (`Err` is the
   fall-through of `je` and one `jmp merge`). It runs 1,520,291,948
-  instructions and is slower than the shipped build. This run does not
-  isolate why beyond that layout difference.
+  instructions, 5% fewer than the shipped build, and is 56% slower
+  (201 ms against 129 ms).
 
-The gap to the row's Rust side is not the unroll factor. It is Rust
-native's layout of `Err` together with its tuning, and the tuning is out of
+**`Err` is this bench's hot arm.** `half` answers `Err` exactly when
+`i + acc` is odd. After the first iteration it always is: `Err` makes
+`combine` answer −1, so `acc` falls by 1 as `i` rises by 1 and the sum's
+parity never changes. Every iteration but the first takes the arm both Nish
+builds lay out of line. The C3 count agrees: its `Err` path is 12
+instructions and its `Ok` path 13, and it runs 12.00 per iteration.
+
+**Open: the tuned Nish build is slower than the shipped one.** Same `.ll`,
+fewer instructions, 56% more time. The run does not explain it. Nothing
+here counted taken branches or cycles per build.
+
+**The leading hypothesis** for the gap to Rust native is the layout of
+`Err` under the host tuning: Rust native runs the hot `Err` arm as the
+fall-through of `je` with one `jmp merge`, and tuned Nish takes two jumps
+per copy to and from its stub. No build here had `Err` in line together
+with the 5x unroll, and B and C1 show that a layout edit in the `.ll` does
+not reach the binary, so this is not shown. Tests that would settle it:
+the tuned Nish build with `Err` expected (the hint shape above that runs
+7.00 per iteration), timed against tuned Nish and Rust native in one
+interleaved run; and taken-branch and cycle counts (`perf stat -e
+cycles,instructions,branches`) for each, on a host that has `perf`.
+
+Even if the hypothesis holds, the tuning is out of
 bounds here: #3567's bar is "Faster than or level with Rust native, with
 runtime checks on, no `-march` and no fast-math. Closing it needs a codegen
 change to the `Result` shape or its branch layout, not a hint or a flag."
@@ -1345,7 +1374,8 @@ Each shape's edit to the shipped `.ll`, as a diff:
   ```
 
   It gives the same binary because `LowerExpectIntrinsic` already turns the
-  hint into that `!prof` before any pass that reads it. A with B is A.
+  hint into that `!prof` before any pass that reads it. B gives the same
+  binary, so shape A built with B is shape A's binary.
 - **C1** moves `half`'s `if.end` (`Ok`) block above its `if.then` (`Err`)
   block, with no other change (its values renamed `%h0`–`%h4`). It gives the
   same binary: block placement reorders `half`'s arms after inlining,
@@ -1388,8 +1418,20 @@ C2                                     C3
 18fb: inc    %ecx                      18fd: inc    %edx
 18fd: cmp    $0xbebc200,%ecx           18ff: cmp    $0xbebc200,%edx
 1903: jne    18e0                      1905: jne    18e0
+1905: jmp    1916 (loop exit)          1907: jmp    190e (loop exit)
 1907: xor    %edi,%edi (the Err arm)   1909: xor    %r8d,%r8d (the Err arm)
+1909: test   $0x1,%dil                 190c: jmp    18f1
+190d: jne    18f6
+190f: mov    $0xffff,%edx
+1914: jmp    18f6
 ```
+
+Both `Ok` paths are 13 instructions. The `Err` paths differ: C2's runs
+`lea`, `test`, `jne`, then `xor`, `test`, `jne`, `mov`, `jmp` and the five
+from `add` on, 13 in all; C3's goes back into the loop at `18f1` after
+`xor` and `jmp`, where its `cmove` supplies the −1, 12 in all. Every
+iteration but the first is `Err` (above), so C2 runs 13.00 per iteration
+and C3 12.00.
 
 None of the five closes the gap. The aggregate ops are free after ISel,
 and the cost of removing them from the loop-size estimate is a fold that
