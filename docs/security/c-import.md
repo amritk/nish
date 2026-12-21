@@ -137,7 +137,8 @@ thousand enumerators), `c-import: a header whose AST is deeper than 64 levels is
 (forty nested parentheses), `c-import: a large header that is included and not bound does not count against --max-ast-bytes`,
 `c-import: the declarations --include binds are held to --max-ast-bytes together`,
 `c-import: clang's whole answer is held to 16 times --max-ast-bytes`,
-`c-import: one declaration larger than --max-ast-bytes is refused in a header that is not bound`, and `c-import: every tests/c-import header writes its golden module`
+`c-import: one declaration larger than --max-ast-bytes is refused in a header that is not bound`,
+and `c-import: every tests/c-import header writes its golden module`
 (`basic.h`'s `typedef i64t i64t;` binds `f6` as `i64`).
 
 ### A path that escapes its line
@@ -251,6 +252,8 @@ are written; `attrs.h`'s `WIDE_ONE` is listed; `enums.h`'s `HIGH_A` is `u32`),
 the goldens `names.h` (reserved names and collisions), `nullability.h`
 (outer pointer only), `complex.h` and `layout.h` (types and layouts that are
 listed, not bound), `c-import: sqlite3.h binds sqlite3_open with an out class and lists what it cannot bind`,
+`c-import: an umbrella header binds only its own function without --include`,
+`c-import: a symbolic link out of an --include directory does not bring its target in`,
 and `c-import: each of the 300 functions clang finds in sqlite3.h is bound or listed as not bound`.
 
 ### An override the header does not support

@@ -574,7 +574,7 @@ const AST_DUMP_FACTOR: i64 = 16
 const byteCount = (n: i64): string => (n % 1048576 === 0 ? `${n / 1048576} MiB` : `${n} bytes`)
 
 /** The size of the file at `path`, or -1 when it cannot be opened. */
-const sizeOf = (path: string): i64 => {
+const fileBytes = (path: string): i64 => {
   const opened = fileOpen(path)
   if (opened.isErr()) {
     return -1
@@ -587,7 +587,7 @@ const sizeOf = (path: string): i64 => {
 
 /** The bytes of `path`, or null when it cannot be read or holds more than `max`. */
 const readCapped = (path: string, max: i64): u8[] | null => {
-  const size = sizeOf(path)
+  const size = fileBytes(path)
   if (size < 0 || size > max) {
     return null
   }
@@ -946,8 +946,10 @@ class CImportArgs {
   out: string = ""
   /** The `-I` directories, in order, as given. */
   includeDirs: string[]
-  /** How every clang run starts: the compiler, then the `-D` and `--std` values as its own arguments. */
-  clangArgv: string[]
+  /** The `-D` values, in order. */
+  defines: string[]
+  /** The `--std` value, or empty for clang's own default. */
+  std: string = ""
   /** The `--include` paths, as given. */
   bindPaths: string[]
   maxAstBytes: i64 = 0
@@ -957,7 +959,7 @@ class CImportArgs {
   constructor() {
     this.maxAstBytes = AST_BYTES_DEFAULT
     this.includeDirs = []
-    this.clangArgv = [importCompiler()]
+    this.defines = []
     this.bindPaths = []
   }
 }
@@ -1014,12 +1016,12 @@ const takeFlag = (args: CImportArgs, arg: string, value: string): string => {
     if (unsafePath(value)) {
       return `-D ${value} holds a quote, a backslash, a comment delimiter or a byte that is not printable ASCII, which the module cannot carry`
     }
-    args.clangArgv.push(`-D${value}`)
+    args.defines.push(value)
   } else if (arg === "--std") {
     if (!isStdName(value)) {
       return `--std ${value} is not the name of a C standard`
     }
-    args.clangArgv.push(`-std=${value}`)
+    args.std = value
   } else {
     const limit = byteLimit(value)
     if (limit < 0) {
@@ -1125,8 +1127,12 @@ class Importer {
   fileIds: StringMap
   /** The bound file the declaration being read is in, or -1. */
   file: i32 = -1
-  /** What `clangArgs` hands out a copy of. */
-  baseArgs: string[]
+  /** The `-I` directories every clang run searches, as real paths. */
+  includeDirs: string[]
+  /** The `-D` macros every clang run defines. */
+  defines: string[]
+  /** The C standard every clang run reads by, or empty for clang's own default. */
+  std: string = ""
   /** The real paths whose files are bound besides the header. */
   bindPaths: string[]
   maxAstBytes: i64 = 0
@@ -1179,7 +1185,8 @@ class Importer {
     this.typedefDocs = []
     this.files = []
     this.fileIds = new StringMap()
-    this.baseArgs = []
+    this.includeDirs = []
+    this.defines = []
     this.bindPaths = []
     this.typedefAligned = []
     this.tags = new StringMap()
@@ -1249,7 +1256,19 @@ class Importer {
    * header than the rest.
    */
   clangArgs(): string[] {
-    return this.baseArgs.slice()
+    const argv = [this.cc, `--target=${this.triple}`]
+    for (const dir of this.includeDirs) {
+      argv.push("-I")
+      argv.push(dir)
+    }
+    for (const define of this.defines) {
+      argv.push("-D")
+      argv.push(define)
+    }
+    if (this.std.length > 0) {
+      argv.push(`-std=${this.std}`)
+    }
+    return argv
   }
 
   /** Ends `argv` with `source`, read as C whatever its name ends in. */
@@ -1268,14 +1287,12 @@ class Importer {
    * over a missing `-I` directory in silence, so it is refused here.
    */
   takeSource(args: CImportArgs): string {
-    const argv = args.clangArgv
-    argv.push(`--target=${this.triple}`)
     for (const given of args.includeDirs) {
       const dir = realPath(given)
       if (dir === null) {
         return given
       }
-      argv.push(`-I${dir}`)
+      this.includeDirs.push(dir)
     }
     for (const given of args.bindPaths) {
       const path = realPath(given)
@@ -1284,7 +1301,8 @@ class Importer {
       }
       this.bindPaths.push(path)
     }
-    this.baseArgs = argv
+    this.defines = args.defines
+    this.std = args.std
     this.maxAstBytes = args.maxAstBytes
     return ""
   }
@@ -1306,9 +1324,6 @@ class Importer {
     if (name === this.headerAbs) {
       return 0
     }
-    if (this.bindPaths.length === 0) {
-      return -1
-    }
     const seen = this.fileIds.get(name, -2)
     if (seen !== -2) {
       return seen
@@ -1318,15 +1333,11 @@ class Importer {
     return index
   }
 
-  /** `boundFile` for a name not met before: by its real path, so two spellings are one file. */
+  /** `boundFile` for a name not met before: by its real path, so a link out of a bound directory is not in it. */
   bindIncluded(name: string): i32 {
     const real = realPath(name)
     if (real === null) {
       return -1
-    }
-    const at = this.files.findIndex((file) => file.path === real)
-    if (at >= 0) {
-      return at
     }
     for (const root of this.bindPaths) {
       if (real === root || real.startsWith(root.endsWith("/") ? root : `${root}/`)) {
@@ -1481,7 +1492,7 @@ class Importer {
   openDump(ast: AstStream, what: string): boolean {
     const path = `${this.scratch}/out`
     const most = this.maxAstBytes * AST_DUMP_FACTOR
-    if (sizeOf(path) > most) {
+    if (fileBytes(path) > most) {
       this.tooMuch(most)
       return false
     }

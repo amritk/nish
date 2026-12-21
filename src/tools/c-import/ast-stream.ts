@@ -23,7 +23,7 @@ export const AST_BAD: i32 = 2
 export const AST_BIG: i32 = 3
 
 /** Whether `c` is JSON's blank space. */
-const isBlank = (c: i32): boolean => c === 32 || c === 9 || c === 10 || c === 13
+const isJsonBlank = (c: i32): boolean => c === 32 || c === 9 || c === 10 || c === 13
 
 /** The top-level declarations of one dump file, in order. */
 export class AstStream {
@@ -89,7 +89,7 @@ export class AstStream {
   /** The next byte that is not blank, or -1. */
   solid(): i32 {
     let c = this.byte()
-    while (isBlank(c)) {
+    while (isJsonBlank(c)) {
       c = this.byte()
     }
     return c

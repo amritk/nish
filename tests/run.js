@@ -63041,7 +63041,7 @@ export const main = (): i32 => {
     const noDirRun = cImport(["include-dir.h", "-o", out])
     check(
       "c-import: a header whose include is in another directory is refused without -I",
-      noDirRun.status === 1 && noDirRun.stderr.includes("include_dir_part.h") && !fs.existsSync(out),
+      noDirRun.status === 1 && noDirRun.stderr.includes("include-dir-part.h") && !fs.existsSync(out),
       shown(noDirRun)
     )
     const umbrellaRun = cImport(["umbrella.h", "-o", out])
@@ -63077,7 +63077,7 @@ export const main = (): i32 => {
       { CC: ccSpy }
     )
     const ccRuns = fs.existsSync(ccLog) ? fs.readFileSync(ccLog, "utf8").trim().split("\n") : []
-    const wanted = ["-DGUARD_WIDTH=8", `-I${path.join(fs.realpathSync(fixtures), "flags")}`, "-std=c11"]
+    const wanted = ["-D GUARD_WIDTH=8", `-I ${path.join(fs.realpathSync(fixtures), "flags")}`, "-std=c11"]
     check(
       "c-import: every clang run takes -D, -I and --std",
       spyRun.status === 0 && ccRuns.length >= 3 && ccRuns.every((line) => wanted.every((w) => ` ${line} `.includes(` ${w} `))),
@@ -63098,6 +63098,39 @@ export const main = (): i32 => {
       shown(overRun)
     )
 
+    // A header is bound by its real path: a link out of the directory brings
+    // nothing in.
+    const outside = path.join(flagDir, "outside")
+    fs.mkdirSync(outside)
+    fs.writeFileSync(path.join(outside, "real.h"), "int linked_fn(void);\n")
+    fs.symlinkSync(path.join(outside, "real.h"), path.join(flagDir, "inc", "link.h"))
+    const linked = path.join(flagDir, "linked.h")
+    fs.writeFileSync(linked, '#include "inc/link.h"\n#include "inc/bound.h"\n')
+    const linkRun = cImport([linked, "--include", path.join(flagDir, "inc"), "-o", out])
+    const linkText = linkRun.status === 0 ? fs.readFileSync(out, "utf8") : ""
+    fs.rmSync(out, { force: true })
+    check(
+      "c-import: a symbolic link out of an --include directory does not bring its target in",
+      linkRun.status === 0 && linkText.match(/declare function \w+/g)?.join() === "declare function bound_fn",
+      shown(linkRun) + linkText
+    )
+    const onlyFile = cImport([outer, "--include", boundInc, "-o", out])
+    const onlyText = onlyFile.status === 0 ? fs.readFileSync(out, "utf8") : ""
+    fs.rmSync(out, { force: true })
+    check(
+      "c-import: --include takes a header as well as a directory",
+      onlyFile.status === 0 && onlyText.match(/declare function \w+/g)?.join() === "declare function bound_fn,declare function outer_fn",
+      shown(onlyFile) + onlyText
+    )
+    const rootRun = cImport([outer, "--include", "/", "-o", out])
+    const rootText = rootRun.status === 0 ? fs.readFileSync(out, "utf8") : ""
+    fs.rmSync(out, { force: true })
+    check(
+      "c-import: --include / binds every header",
+      rootRun.status === 0 && rootText.includes("declare function bound_fn(): i32\n"),
+      shown(rootRun) + rootText
+    )
+
     // The cap counts what the module binds: a large header that is only
     // included passes under a cap it would not fit itself. All of clang's
     // answer is held to 16 times the cap, and one declaration to the cap.
@@ -63106,7 +63139,7 @@ export const main = (): i32 => {
     const few = path.join(flagDir, "few.h")
     fs.writeFileSync(few, '#include "inc/many.h"\nint few_fn(void);\n')
     const oneBig = path.join(flagDir, "one-big.h")
-    fs.writeFileSync(oneBig, `int one_big(${Array.from({ length: 100 }, (_, i) => `int a${i}`).join(", ")});\n`)
+    fs.writeFileSync(oneBig, `int one_big(${Array.from({ length: 400 }, (_, i) => `int a${i}`).join(", ")});\n`)
     const capped = (...args) => {
       const run = cImport([...args, "-o", out])
       const text = run.status === 0 ? fs.readFileSync(out, "utf8") : ""
@@ -63142,11 +63175,58 @@ export const main = (): i32 => {
     )
     const aroundBig = path.join(flagDir, "around-big.h")
     fs.writeFileSync(aroundBig, '#include "one-big.h"\nint small_fn(void);\n')
-    const single = capped(aroundBig, "--max-ast-bytes", "10000")
+    const single = capped(aroundBig, "--max-ast-bytes", "60000")
     check(
       "c-import: one declaration larger than --max-ast-bytes is refused in a header that is not bound",
-      single.run.status === 1 && single.run.stderr.includes("wrote more than 10000 bytes for "),
+      single.run.status === 1 && single.run.stderr.includes("wrote more than 60000 bytes for "),
       shown(single.run)
+    )
+
+    // The dump is read a declaration at a time, so one that is not the shape
+    // clang writes is refused where it stops being that shape, never read as
+    // a header with fewer declarations. A compiler that answers the AST run
+    // with the text given stands in for a broken clang.
+    const fakeCc = path.join(flagDir, "fake.sh")
+    const fakeDump = path.join(flagDir, "fake.json")
+    fs.writeFileSync(
+      fakeCc,
+      `#!/bin/sh\ncase "$*" in *ast-dump*) exec cat '${fakeDump}';; esac\nexec clang "$@"\n`,
+      { mode: 0o755 }
+    )
+    const plain = path.join(flagDir, "plain.h")
+    fs.writeFileSync(plain, "")
+    const dumpRun = (text) => {
+      fs.writeFileSync(fakeDump, text)
+      const run = cImport([plain, "-o", out], { CC: fakeCc })
+      const wrote = fs.existsSync(out)
+      fs.rmSync(out, { force: true })
+      return { run, wrote }
+    }
+    const badDumps = [
+      "",
+      "[[]}",
+      '{"kind":"TranslationUnitDecl"}',
+      '{"inner":[1}]}',
+      '{"inner":[{};{}]}',
+      '{"inner":[{"a":1',
+      '{"inner":[{"a":"\\',
+      '{"inner":[{"a":}]}',
+      '{"inner":[]',
+      '{"inner":[]} {}',
+    ]
+    for (const text of badDumps) {
+      const { run, wrote } = dumpRun(text)
+      check(
+        `c-import: an AST dump of ${JSON.stringify(text)} is refused`,
+        run.status === 1 && run.stderr.startsWith("c-import: cannot read clang's AST of ") && !wrote,
+        shown(run)
+      )
+    }
+    const quotedDump = dumpRun('{ "a": "\\"[", "b": {"inner": []}, "inner": [ {"a": "\\"}]"} , {} ] }\n')
+    check(
+      "c-import: a bracket or a quote inside a string of the AST dump does not end a declaration",
+      quotedDump.run.status === 0 && quotedDump.wrote,
+      shown(quotedDump.run)
     )
   }
 }
