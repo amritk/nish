@@ -1413,7 +1413,9 @@ export const main = (): i32 => {
   writeCBytes(p, sent);
   const back = readCBytes(p, 4);
   free(p);
-  console.log(`${back.length} bytes, the third is ${back[2]}`);
+  for (const byte of back) {
+    console.log(`${byte}`);
+  }
   return 0;
 };
 ```
@@ -1424,8 +1426,9 @@ undefined behaviour. Neither function tests for `NULL` either, so declare a
 result that may be `NULL` as `CPtr | null`. The count is an `i32`, and a
 negative one stops the program with `array length out of range`; the no-panic
 default asks for a count it can prove, such as a literal, a `.length`, or one
-inside `if (n >= 0)`. For a `size_t` that C answered, convert with `toI32`
-first and guard the result.
+inside `if (n >= 0)`. A `size_t` that C answered is a `u64`, and `toI32` keeps
+only its low 32 bits: compare it with the most bytes the program expects,
+convert it, then guard the result.
 
 A `NULL` reaches C only where the source spells it. A nullable pointer held in
 a variable is refused, because the path that passes it `NULL` is one nobody

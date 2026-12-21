@@ -7912,7 +7912,8 @@ const throughC = (bytes: readonly u8[]): u8[] => {
   [`array-length`](#panic-sites) kind: `array length out of range`, exit 1
   (`tests/cases/panics_ffi_read_c_bytes_count`). A literal, a `.length` or a
   guard such as `if (n >= 0)` proves it away, and the IR then has no check. The
-  count is an `i32`; narrow a `size_t` that C answered with `toI32`.
+  count is an `i32`; narrow a `size_t` that C answered with `toI32`, which
+  keeps the low 32 bits, so test it against an upper bound before that.
   `writeCBytes` takes its count from `src` and is no panic site.
 - **The copy `readCBytes` makes is the calling function's allocation**, as
   `readCString`'s is: C's buffer is never held past the call, so `free(p)`
