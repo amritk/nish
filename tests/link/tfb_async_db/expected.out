@@ -20,7 +20,8 @@ PASS  a cached query at a cold start with no connection to seat answers 503 with
 PASS  and leaves the cache cold, not loading
 PASS  a cached query at a cold start waits on the one reading the table
 PASS  a refused read of the table answers 503 with Server, to both
-PASS  both are counted as failures
+PASS  the one that read it counts the SQLSTATE
+PASS  the one that waited counts the wait
 PASS  and the cache is left cold
 PASS  the next cached query reads the table, the other waiting on it
 PASS  the reader answers 3 rows, each the row's
@@ -72,15 +73,31 @@ PASS  a full pool waits `every` to look again
 PASS  a pool still short doubles the wait
 PASS  up to five seconds
 PASS  and no further
-tfb async db: client: 73 passed, 0 failed, 0 skipped
+PASS  an update refused with 40P01 answers 503, a deadlock
+PASS  fortunes refused with 40001 answer 503, a serialization failure
+PASS  queries refused with 53300 answer 503, another SQLSTATE
+PASS  a /db read a row short answers 503, a wrong row count
+PASS  so does a /queries read
+PASS  two /db requests share a batch
+PASS  its read refused, both answer 503
+PASS  the first to join counts the SQLSTATE
+PASS  the other counts as its follower
+PASS  with the connection claimed, /queries and /fortunes answer 503
+PASS  each a seat that never came free
+PASS  a request past `inFlight` answers 503
+PASS  the two in flight are served
+PASS  and the handler counts none of them
+PASS  with no connection up, /queries answers 503
+tfb async db: client: 89 passed, 0 failed, 0 skipped
 PASS  serveOn stops once the client's requests are answered
 PASS  every client check passed
 PASS  tfbKeepPool stops with it, having dialled two connections again
 PASS  the server answered each request once
-PASS  no query failed but the eight made to
+PASS  every 503 is one the client made happen, under its own cause
 PASS  every statement was one of the entry's four
 PASS  three connections were dialled
-PASS  each was prepared once a connection: seven Parses
+PASS  each was prepared once a connection: eight Parses
 PASS  no connection was sent a Parse twice
+PASS  the exit line prints each cause under its own key
 PASS  limits asked for 0 slots have one connection
-tfb async db: 11 passed, 0 failed, 0 skipped
+tfb async db: 12 passed, 0 failed, 0 skipped

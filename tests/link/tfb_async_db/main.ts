@@ -42,6 +42,15 @@
 //  11. A connection left idle past five seconds is still the pool's: the
 //      next /db is served on it, with no dial. `tfbRedialWait` waits `every`
 //      once the pool is full, else twice the last wait, up to five seconds.
+//  12. Every 503 is counted under its one cause: an update, a fortunes read
+//      and a World read refused with three other SQLSTATEs, a World read a
+//      row short, a /db request whose batch another one sent, /queries and
+//      /fortunes with no connection to seat, a request past `inFlight`
+//      (serve's own 503), and a request while no connection is up. `main`
+//      holds the line the entry prints at exit to the whole split. A
+//      cancelled seat, a cancelled `sleep` and an overwritten batch have no
+//      check: nothing here cancels a request's task or sends the 256 batches
+//      that would overwrite one.
 //
 // Every wait the client and stand-in make is bounded at five seconds, so a
 // broken entry fails the test instead of hanging it; `watch` ends the
@@ -69,13 +78,26 @@ import { PgConfig, pgTarget } from "nish/net/postgres"
 import { PgAsyncPool, pgAsyncClaim, pgAsyncConnect, pgAsyncRelease } from "nish/net/postgres-async"
 import { ServeLimits, ServeStats } from "nish/net/serve"
 import { Suite } from "nish/testing"
-import { TfbAsyncDb, tfbDbLimits, tfbKeepPool, tfbRedialWait, tfbServeDbUntil } from "../../../bench/techempower/async-db-server"
+import {
+  TfbAsyncDb,
+  TfbFailures,
+  tfbDbLimits,
+  tfbFailureLine,
+  tfbKeepPool,
+  tfbRedialWait,
+  tfbServeDbUntil,
+} from "../../../bench/techempower/async-db-server"
 import { Conn, hangUp, headerOf } from "../net_serve/client"
 import { ROWS, Table, standIn } from "./backend"
 
 /** The requests the client sends, each answered once. */
-const ANSWERED: i32 = 40
-/** The connections the stand-in accepts: the first, and one after each of the two the pool closes. */
+const ANSWERED: i32 = 53
+/** The requests served at once: as many as the client has in flight but for the one it means to be refused. */
+const IN_FLIGHT: i32 = 2
+/**
+ * The connections the stand-in accepts: the first, and one after each of the two the pool closes.
+ * None is accepted after them, so once the client closes the third, no connection is up again.
+ */
 const CONNECTIONS: i32 = 3
 /** The longest any one wait of the test lasts, in milliseconds. */
 const WAIT_MS: i32 = 5000
@@ -457,6 +479,21 @@ const coalesced = async (c: Conn, c2: Conn, db: TfbAsyncDb, table: Table): Promi
   return waited
 }
 
+/**
+ * Waits, polling every millisecond for at most `WAIT_MS`, until the stand-in
+ * holds a World read and `seats` tasks are seated on the pool's one
+ * connection; false when they are not.
+ */
+const worldHeldWithin = async (table: Table, db: TfbAsyncDb, seats: i32): Promise<boolean> => {
+  for (let waited: i32 = 0; waited < WAIT_MS; waited++) {
+    if (table.worldHeld && db.pool.seated[0] === seats) {
+      return true
+    }
+    await sleep(1)
+  }
+  return false
+}
+
 /** Ends a client's suite and writes its exit status, 0 or 1, as one byte on `doneFd`. */
 const report = (t: Suite, doneFd: i32): void => {
   const code: u8[] = [toU8(t.done())]
@@ -520,7 +557,8 @@ const client = async (port: i32, table: Table, db: TfbAsyncDb, doneFd: i32): Pro
   t.ok("and leaves the cache cold, not loading", !db.cacheReady && !db.cacheLoading)
   const s: i32[] = snapshot(table)
   const cachedReads: i32 = table.worldReads
-  const failed: i32 = db.failures
+  const cancelsBefore: i32 = db.failures.queryCanceled
+  const waitsBefore: i32 = db.failures.cacheLoad
   table.refuseCache = true
   table.holdCache = true
   const sharedRefused: boolean = await coalesced(c, c2, db, table)
@@ -535,7 +573,8 @@ const client = async (port: i32, table: Table, db: TfbAsyncDb, doneFd: i32): Pro
       refusedSecond.status === 503 &&
       refusedSecond.field("server") === "nish"
   )
-  t.eqI32("both are counted as failures", db.failures - failed, toI32(2))
+  t.eqI32("the one that read it counts the SQLSTATE", db.failures.queryCanceled - cancelsBefore, toI32(1))
+  t.eqI32("the one that waited counts the wait", db.failures.cacheLoad - waitsBefore, toI32(1))
   t.ok("and the cache is left cold", !db.cacheReady && !db.cacheLoading)
   table.holdCache = true
   const sharedRead: boolean = await coalesced(c, c2, db, table)
@@ -691,9 +730,77 @@ const client = async (port: i32, table: Table, db: TfbAsyncDb, doneFd: i32): Pro
   t.eqI32("a pool still short doubles the wait", tfbRedialWait(640, 10, false), toI32(1280))
   t.eqI32("up to five seconds", tfbRedialWait(4000, 10, false), toI32(5000))
   t.eqI32("and no further", tfbRedialWait(5000, 10, false), toI32(5000))
+
+  // --- 12. The 503s by cause --------------------------------------------------------------------
+  const causes: TfbFailures = db.failures
+  table.refuseUpdate = true
+  const deadlocked: Answer = await get(c, "/updates?queries=5")
+  t.ok("an update refused with 40P01 answers 503, a deadlock", deadlocked.status === 503 && causes.deadlock === 1)
+  table.refuseFortunes = true
+  const unserialized: Answer = await get(c, "/fortunes")
+  t.ok("fortunes refused with 40001 answer 503, a serialization failure", unserialized.status === 503 && causes.serialization === 1)
+  table.crowdWorld = true
+  const turnedAway: Answer = await get(c, "/queries?queries=5")
+  t.ok("queries refused with 53300 answer 503, another SQLSTATE", turnedAway.status === 503 && causes.otherState === 1)
+  table.shortWorld = true
+  const shortDb: Answer = await get(c, "/db")
+  t.ok("a /db read a row short answers 503, a wrong row count", shortDb.status === 503 && causes.rowCount === 1)
+  table.shortWorld = true
+  const shortQueries: Answer = await get(c, "/queries?queries=5")
+  t.ok("so does a /queries read", shortQueries.status === 503 && causes.rowCount === 2)
+
+  // Both are sent before the client waits, so the server reads them in one
+  // turn and the second joins the first's batch.
+  const cancels: i32 = causes.queryCanceled
+  const batches: i32 = db.batches
+  table.refuseWorld = true
+  const leads: boolean = await ask(c, "/db")
+  const follows: boolean = await ask(c2, "/db")
+  const leader: Answer = await answer(c)
+  const follower: Answer = await answer(c2)
+  t.ok("two /db requests share a batch", leads && follows && db.batches - batches === 1)
+  t.ok("its read refused, both answer 503", leader.status === 503 && follower.status === 503)
+  t.eqI32("the first to join counts the SQLSTATE", causes.queryCanceled - cancels, toI32(1))
+  t.eqI32("the other counts as its follower", causes.batchFollower, toI32(1))
+
+  const seatFull: i32 = causes.seatFull
+  const taken: i32 = await pgAsyncClaim(db.pool)
+  const noSeat: Answer = await get(c, "/queries?queries=5")
+  const noPage: Answer = await get(c, "/fortunes")
+  if (taken >= 0) {
+    pgAsyncRelease(db.pool, taken, true)
+  }
+  t.ok("with the connection claimed, /queries and /fortunes answer 503", taken >= 0 && noSeat.status === 503 && noPage.status === 503)
+  t.eqI32("each a seat that never came free", causes.seatFull - seatFull, toI32(2))
+
+  const c3: Conn = new Conn(65536)
+  const dialed3: boolean = await dialWithin(c3, port)
+  const counted: i32 = causes.total()
+  table.holdWorld = true
+  const holds: boolean = await ask(c, "/queries?queries=1")
+  const queues: boolean = await ask(c2, "/queries?queries=1")
+  const filled: boolean = await worldHeldWithin(table, db, 2)
+  const turned: Answer = await get(c3, "/queries?queries=1")
+  table.holdWorld = false
+  const first: Answer = await answer(c)
+  const second: Answer = await answer(c2)
+  t.ok("a request past `inFlight` answers 503", dialed3 && holds && queues && filled && turned.status === 503)
+  t.ok("the two in flight are served", first.status === 200 && second.status === 200)
+  t.eqI32("and the handler counts none of them", causes.total(), counted)
+
+  // The stand-in accepts no fourth connection, so the pool stays empty. The
+  // keeper's dial gives up soon, for the suite to end soon.
+  db.pool.connectWaitMs = 50
+  const last: i32 = await pgAsyncClaim(db.pool)
+  if (last >= 0) {
+    pgAsyncRelease(db.pool, last, false)
+  }
+  const down: Answer = await get(c, "/queries?queries=5")
+  t.ok("with no connection up, /queries answers 503", last >= 0 && down.status === 503 && causes.seatNone === 1)
   table.finished = true
   hangUp(c)
   hangUp(c2)
+  hangUp(c3)
   report(t, doneFd)
 }
 
@@ -739,6 +846,7 @@ export const main = async (): Promise<i32> => {
   const listener: i32 = tcpListen("127.0.0.1", 0, 16)
   const limits: ServeLimits = tfbDbLimits(8)
   limits.maxRequests = ANSWERED
+  limits.inFlight = IN_FLIGHT
   const stats: ServeStats = new ServeStats()
   const fds: i32[] = [0, 0]
   unixSocketPair(NET_UNIX_STREAM, fds)
@@ -753,20 +861,49 @@ export const main = async (): Promise<i32> => {
   t.eqI32("every client check passed", clientCode, toI32(0))
   t.eqI32("tfbKeepPool stops with it, having dialled two connections again", redials, toI32(2))
   t.eqI32("the server answered each request once", stats.answered, ANSWERED)
-  t.eqI32("no query failed but the eight made to", db.failures, toI32(8))
+  t.eqStr(
+    "every 503 is one the client made happen, under its own cause",
+    tfbFailureLine(db.failures, stats),
+    "async-db-503 total=19 busy=1 seat_none=1 seat_full=4 seat_cancelled=0 sql_40P01=1 sql_40001=1 sql_57014=3 sql_other=1 sql_none=1 cache_load=1 sleep_cancelled=0 page_full=1 row_count=2 not_reusable=1 batch_follower=1 batch_overwritten=0"
+  )
   t.eqI32("every statement was one of the entry's four", table.other, toI32(0))
   t.eqI32("three connections were dialled", table.accepted, toI32(3))
-  // Each statement is parsed the first time a connection runs it: seven
+  // Each statement is parsed the first time a connection runs it: eight
   // first uses across the three connections, and none parsed twice. The
   // count is fixed: the pool has one slot, so every seat, a request's
   // pipelined reads included, is on the one live connection, and the client
   // sends each request once the last is answered. The first connection runs
   // all four statements before section 9 cuts it; the second, the World read
   // (9's /db) before section 10 closes it; the third, the World read and the
-  // update (10's last /updates). A pool of more slots may spread one
+  // update (10's last /updates), then the fortunes read (12). A pool of more slots may spread one
   // request's seats over its connections, and each parse the statement.
-  t.eqI32("each was prepared once a connection: seven Parses", table.parses, toI32(7))
+  t.eqI32("each was prepared once a connection: eight Parses", table.parses, toI32(8))
   t.eqI32("no connection was sent a Parse twice", table.reparsed, toI32(0))
+
+  // A number of its own in each field shows a field printed under another's key, or left out of the total.
+  const each = new TfbFailures()
+  each.seatNone = 1
+  each.seatFull = 2
+  each.seatCancelled = 3
+  each.deadlock = 4
+  each.serialization = 5
+  each.queryCanceled = 6
+  each.otherState = 7
+  each.noState = 8
+  each.cacheLoad = 9
+  each.sleepCancelled = 10
+  each.pageFull = 11
+  each.rowCount = 12
+  each.batchFollower = 13
+  each.batchOverwritten = 14
+  each.notReusable = 15
+  const turned = new ServeStats()
+  turned.busy = 16
+  t.eqStr(
+    "the exit line prints each cause under its own key",
+    tfbFailureLine(each, turned),
+    "async-db-503 total=136 busy=16 seat_none=1 seat_full=2 seat_cancelled=3 sql_40P01=4 sql_40001=5 sql_57014=6 sql_other=7 sql_none=8 cache_load=9 sleep_cancelled=10 page_full=11 row_count=12 not_reusable=15 batch_follower=13 batch_overwritten=14"
+  )
   t.eqI32("limits asked for 0 slots have one connection", tfbDbLimits(0).connections, toI32(1))
   pool.close()
   netClose(listener)

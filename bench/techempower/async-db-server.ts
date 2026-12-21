@@ -40,7 +40,7 @@
 import { sleep } from "nish:async"
 import { Secret } from "nish:secret"
 import { JsonWriter } from "nish/json"
-import { PgConfig, PgTarget } from "nish/net/postgres"
+import { PG_POOL_NONE, PgConfig, PgTarget } from "nish/net/postgres"
 import {
   PgAsyncParams,
   PgAsyncPool,
@@ -52,6 +52,7 @@ import {
   pgAsyncSend,
   pgAsyncTurn,
 } from "nish/net/postgres-async"
+import { PG_CARRIER_FULL } from "nish/net/postgres-carrier"
 import { Router, RouterLimits } from "nish/net/router"
 import { Request, Response, ServeLimits, ServeStats, refuse, serveOn } from "nish/net/serve"
 import {
@@ -90,6 +91,144 @@ const TFB_BATCH_RING: i32 = 256
 const TFB_BATCH_GEN_WRAP: i32 = 1073741824
 /** The longest `tfbKeepPool` waits between dials while none succeeds. */
 const TFB_REDIAL_MOST_MS: i32 = 5000
+/** What a failed query's SQLSTATE says, as `tfbStateCause` reads it. */
+const TFB_STATE_NONE: i32 = 0
+const TFB_STATE_DEADLOCK: i32 = 1
+const TFB_STATE_SERIALIZATION: i32 = 2
+const TFB_STATE_CANCELED: i32 = 3
+const TFB_STATE_OTHER: i32 = 4
+
+/**
+ * How many requests the handler answered 503, by cause: each such answer adds
+ * one to exactly one field. The 503s `serve` gives itself while its task table
+ * is full never reach the handler, and are `ServeStats.busy`. The fields are
+ * numbers, because a request's task may write nothing else into what it shares.
+ */
+export class TfbFailures {
+  /** `pgAsyncSeat` answered `PG_POOL_NONE`: no connection was up. */
+  seatNone: i32 = 0
+  /** `pgAsyncSeat` answered `PG_CARRIER_FULL`: no seat came free in time. */
+  seatFull: i32 = 0
+  /** `pgAsyncSeat` answered `PG_ASYNC_CANCELLED`. */
+  seatCancelled: i32 = 0
+  /** Postgres refused the statement: `40P01`, a deadlock. */
+  deadlock: i32 = 0
+  /** Postgres refused the statement: `40001`, a serialization failure. */
+  serialization: i32 = 0
+  /** Postgres refused the statement: `57014`, a cancel or a statement timeout. */
+  queryCanceled: i32 = 0
+  /** Postgres refused the statement with any other SQLSTATE. */
+  otherState: i32 = 0
+  /** The query failed with no SQLSTATE: its connection was lost or its task cancelled. */
+  noState: i32 = 0
+  /** A cached query waited on another task's read of the table, and that read failed. */
+  cacheLoad: i32 = 0
+  /** The task was cancelled in a `sleep` of the handler's own. */
+  sleepCancelled: i32 = 0
+  /** A fortunes page did not fit its buffers. */
+  pageFull: i32 = 0
+  /** A World read worked but answered another number of rows than it asked for. */
+  rowCount: i32 = 0
+  /** A /db request joined a batch whose read failed; the request that sent it counts the cause. */
+  batchFollower: i32 = 0
+  /** A /db request's batch was answered, but a newer batch took its place before it looked. */
+  batchOverwritten: i32 = 0
+  /** An update's read worked but left its connection closed, so no write followed. */
+  notReusable: i32 = 0
+
+  /**
+   * Every field together.
+   * @returns how many requests the handler answered 503
+   */
+  total(): i32 {
+    const seats: i32 = this.seatNone + this.seatFull + this.seatCancelled
+    const queries: i32 =
+      this.deadlock + this.serialization + this.queryCanceled + this.otherState + this.noState
+    const batches: i32 = this.batchFollower + this.batchOverwritten
+    return (
+      seats +
+      queries +
+      batches +
+      this.cacheLoad +
+      this.sleepCancelled +
+      this.pageFull +
+      this.rowCount +
+      this.notReusable
+    )
+  }
+}
+
+/**
+ * Counts a seat that did not come.
+ * @param failures the counters
+ * @param seat what `pgAsyncSeat` answered, below 0
+ */
+const tfbSeatFailed = (failures: TfbFailures, seat: i32): void => {
+  if (seat === PG_POOL_NONE) {
+    failures.seatNone += 1
+  } else if (seat === PG_CARRIER_FULL) {
+    failures.seatFull += 1
+  } else {
+    failures.seatCancelled += 1
+  }
+}
+
+/**
+ * Which cause an answer's `errorCode` is. A request's task may not hand a
+ * string to what writes the shared counters, so the code is read here and
+ * only this number goes on to `tfbQueryFailed`.
+ * @param state an SQLSTATE, or `""` when Postgres sent none
+ * @returns one of the `TFB_STATE_` numbers
+ */
+const tfbStateCause = (state: string): i32 => {
+  if (state === "40P01") {
+    return TFB_STATE_DEADLOCK
+  }
+  if (state === "40001") {
+    return TFB_STATE_SERIALIZATION
+  }
+  if (state === "57014") {
+    return TFB_STATE_CANCELED
+  }
+  return state === "" ? TFB_STATE_NONE : TFB_STATE_OTHER
+}
+
+/**
+ * Counts a query that failed.
+ * @param failures the counters
+ * @param cause what `tfbStateCause` made of the answer's `errorCode`
+ */
+const tfbQueryFailed = (failures: TfbFailures, cause: i32): void => {
+  if (cause === TFB_STATE_DEADLOCK) {
+    failures.deadlock += 1
+  } else if (cause === TFB_STATE_SERIALIZATION) {
+    failures.serialization += 1
+  } else if (cause === TFB_STATE_CANCELED) {
+    failures.queryCanceled += 1
+  } else if (cause === TFB_STATE_OTHER) {
+    failures.otherState += 1
+  } else {
+    failures.noState += 1
+  }
+}
+
+/**
+ * The one line a server prints as it exits: every 503 it gave, by cause, from
+ * its first request to its last. bench/techempower/run.sh finds it by its
+ * first word.
+ * @param failures the handler's counters
+ * @param stats the server's own, for `busy`
+ * @returns `async-db-503` and `key=value` pairs: `total`, then a pair a cause, `busy` first
+ */
+export const tfbFailureLine = (failures: TfbFailures, stats: ServeStats): string => {
+  const seats: string = `seat_none=${failures.seatNone} seat_full=${failures.seatFull} seat_cancelled=${failures.seatCancelled}`
+  const states: string = `sql_40P01=${failures.deadlock} sql_40001=${failures.serialization} sql_57014=${failures.queryCanceled} sql_other=${failures.otherState} sql_none=${failures.noState}`
+  const waits: string = `cache_load=${failures.cacheLoad} sleep_cancelled=${failures.sleepCancelled}`
+  const answers: string = `page_full=${failures.pageFull} row_count=${failures.rowCount} not_reusable=${failures.notReusable}`
+  const batches: string = `batch_follower=${failures.batchFollower} batch_overwritten=${failures.batchOverwritten}`
+  const total: i32 = failures.total() + stats.busy
+  return `async-db-503 total=${total} busy=${stats.busy} ${seats} ${states} ${waits} ${answers} ${batches}`
+}
 
 /**
  * What every request's task shares: the pool, the cached table and the scratch
@@ -132,8 +271,8 @@ export class TfbAsyncDb {
   cacheLoading: boolean = false
   /** How many times a cached query waited on another task's read of the table. */
   cacheWaits: i32 = 0
-  /** How many requests were answered 503 because a query failed or no connection came. */
-  failures: i32 = 0
+  /** The requests answered 503, by cause. */
+  readonly failures: TfbFailures
   /** 1 while `tfbServeDbUntil` serves, 0 once `serveOn` returned. */
   serving: i32 = 1
   /** Connections `tfbKeepPool` dialled again after the pool closed them. */
@@ -160,6 +299,7 @@ export class TfbAsyncDb {
     this.batchNumbers = new Array<i64>(TFB_BATCH_RING * TFB_BATCH_MOST)
     this.fortunes = new TfbFortunes()
     this.html = new Array<u8>(TFB_HTML_BYTES)
+    this.failures = new TfbFailures()
   }
 }
 
@@ -219,7 +359,11 @@ export const tfbServeDb = async (
             waiting = await sleep(1)
           }
           if (!db.cacheReady) {
-            db.failures += 1
+            if (waiting) {
+              db.failures.cacheLoad += 1
+            } else {
+              db.failures.sleepCancelled += 1
+            }
             return new Response(503)
           }
         }
@@ -229,7 +373,7 @@ export const tfbServeDb = async (
           const ticket: i32 = await pgAsyncSeat(db.pool, db.cacheSql)
           if (ticket < 0) {
             db.cacheLoading = false
-            db.failures += 1
+            tfbSeatFailed(db.failures, ticket)
             return new Response(503)
           }
           const sent: i32 = await pgAsyncSend(db.pool, ticket, new PgAsyncParams())
@@ -238,7 +382,7 @@ export const tfbServeDb = async (
           pgAsyncDone(db.pool, ticket, turn, table.reusable)
           if (!table.ok()) {
             db.cacheLoading = false
-            db.failures += 1
+            tfbQueryFailed(db.failures, tfbStateCause(table.errorCode))
             return new Response(503)
           }
           for (let k: i32 = 0; k < table.rows; k++) {
@@ -265,16 +409,20 @@ export const tfbServeDb = async (
       if (route === TFB_FORTUNES) {
         const ticket: i32 = await pgAsyncSeat(db.pool, db.fortuneSql)
         if (ticket < 0) {
-          db.failures += 1
+          tfbSeatFailed(db.failures, ticket)
           return new Response(503)
         }
         const sent: i32 = await pgAsyncSend(db.pool, ticket, params)
         const turn: i32 = await pgAsyncTurn(db.pool, ticket, sent)
         const r = await pgAsyncAnswer(db.pool, ticket, turn)
         pgAsyncDone(db.pool, ticket, turn, r.reusable)
+        if (!r.ok()) {
+          tfbQueryFailed(db.failures, tfbStateCause(r.errorCode))
+          return new Response(503)
+        }
         const f: TfbFortunes = db.fortunes
         f.reset()
-        let fits: boolean = r.ok()
+        let fits: boolean = true
         for (let k: i32 = 0; k < r.rows && fits; k++) {
           const message: string = r.text(k, 1)
           const length: i32 = r.isNull(k, 1) ? -1 : toI32(message.length)
@@ -288,7 +436,7 @@ export const tfbServeDb = async (
         }
         const end: i32 = fits ? f.render(db.html) : -1
         if (end < 0) {
-          db.failures += 1
+          db.failures.pageFull += 1
           return new Response(503)
         }
         const page: u8[] = new Array<u8>(end)
@@ -318,7 +466,7 @@ export const tfbServeDb = async (
           open = await sleep(0)
         }
         if (!open) {
-          db.failures += 1
+          db.failures.sleepCancelled += 1
           return new Response(503)
         }
         const id: i64 = tfbWorldId()
@@ -347,9 +495,16 @@ export const tfbServeDb = async (
             const rows = await pgAsyncAnswer(db.pool, ticket, turn)
             pgAsyncDone(db.pool, ticket, turn, rows.reusable)
             read = rows.ok() && rows.rows === joined
+            if (!rows.ok()) {
+              tfbQueryFailed(db.failures, tfbStateCause(rows.errorCode))
+            } else if (!read) {
+              db.failures.rowCount += 1
+            }
             for (let k: i32 = 0; k < joined && read; k++) {
               db.batchNumbers[base + k] = toI64(rows.int(k, 1, 0))
             }
+          } else {
+            tfbSeatFailed(db.failures, ticket)
           }
           db.batchGens[keep] = gen
           db.batchOk[keep] = read ? toU8(1) : toU8(0)
@@ -360,13 +515,20 @@ export const tfbServeDb = async (
           while (waiting && tfbBatchFree(db, gen)) {
             waiting = await sleep(0)
           }
-          if (!waiting || db.batchGens[keep] !== gen) {
-            db.failures += 1
+          if (!waiting) {
+            db.failures.sleepCancelled += 1
+            return new Response(503)
+          }
+          if (db.batchGens[keep] !== gen) {
+            db.failures.batchOverwritten += 1
             return new Response(503)
           }
         }
         if (toI32(db.batchOk[keep]) !== 1) {
-          db.failures += 1
+          // The first to join sent the batch, and counted why it failed above.
+          if (at > 0) {
+            db.failures.batchFollower += 1
+          }
           return new Response(503)
         }
         const row: u8[] = new Array<u8>(TFB_ROW_JSON)
@@ -390,15 +552,19 @@ export const tfbServeDb = async (
       params.text(tfbArrayText(ids, at + 1))
       const ticket: i32 = await pgAsyncSeat(db.pool, db.worldSql)
       if (ticket < 0) {
-        db.failures += 1
+        tfbSeatFailed(db.failures, ticket)
         return new Response(503)
       }
       const sent: i32 = await pgAsyncSend(db.pool, ticket, params)
       const turn: i32 = await pgAsyncTurn(db.pool, ticket, sent)
       const r = await pgAsyncAnswer(db.pool, ticket, turn)
       pgAsyncDone(db.pool, ticket, turn, r.reusable)
-      if (!r.ok() || r.rows !== count) {
-        db.failures += 1
+      if (!r.ok()) {
+        tfbQueryFailed(db.failures, tfbStateCause(r.errorCode))
+        return new Response(503)
+      }
+      if (r.rows !== count) {
+        db.failures.rowCount += 1
         return new Response(503)
       }
       const body: u8[] = new Array<u8>(count * TFB_ROW_JSON + 2)
@@ -413,7 +579,7 @@ export const tfbServeDb = async (
       }
       if (!r.reusable) {
         // The read ended out of step, and its connection is closed: no update follows it.
-        db.failures += 1
+        db.failures.notReusable += 1
         return new Response(503)
       }
       // The update: plan it in the shared scratch, then write the answer and
@@ -448,7 +614,7 @@ export const tfbServeDb = async (
       update.text(tfbArrayText(numbers, numbersAt + 1))
       const writer: i32 = await pgAsyncSeat(db.pool, db.updateSql)
       if (writer < 0) {
-        db.failures += 1
+        tfbSeatFailed(db.failures, writer)
         return new Response(503)
       }
       const wrote: i32 = await pgAsyncSend(db.pool, writer, update)
@@ -456,7 +622,7 @@ export const tfbServeDb = async (
       const u = await pgAsyncAnswer(db.pool, writer, written)
       pgAsyncDone(db.pool, writer, written, u.reusable)
       if (!u.ok()) {
-        db.failures += 1
+        tfbQueryFailed(db.failures, tfbStateCause(u.errorCode))
         return new Response(503)
       }
       return new Response(200).bytes("application/json", body, TFB_ZERO, w.end)

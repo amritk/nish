@@ -14,7 +14,8 @@
 // `connections` is each worker's Postgres connections, 4 by default, 64 at
 // most (more is said and clamped). Each worker prints `listening <port>` once
 // at least one connection is made, saying so when fewer than asked were, and
-// serves until SIGINT or SIGTERM, then exits 0. While it serves, `main` dials
+// serves until SIGINT or SIGTERM, then prints the `async-db-503` line, every
+// 503 it gave by cause (`tfbFailureLine`), and exits 0. While it serves, `main` dials
 // again every connection the pool closed, so the pool never shrinks for good.
 import { awaitAll, readable, spawn } from "nish:async"
 import { tcpListenFlags } from "nish:net"
@@ -24,7 +25,14 @@ import { PgConfig, pgTarget } from "nish/net/postgres"
 import { PG_ASYNC_MAX_DEPTH, PG_ASYNC_MAX_SIZE, PgAsyncPool, pgAsyncConnect } from "nish/net/postgres-async"
 import { PreforkConfig, preforkArgs, preforkListener, preforkWith } from "nish/net/prefork"
 import { ServeStats } from "nish/net/serve"
-import { TfbAsyncDb, tfbDbLimits, tfbKeepPool, tfbServeDbUntil } from "./async-db-server"
+import {
+  TfbAsyncDb,
+  TfbFailures,
+  tfbDbLimits,
+  tfbFailureLine,
+  tfbKeepPool,
+  tfbServeDbUntil,
+} from "./async-db-server"
 import { tfbAscii } from "./db-server"
 
 /** `SO_REUSEPORT` and `TCP_NODELAY` on every accepted socket, for one process. */
@@ -41,9 +49,13 @@ const REDIAL_MS: i32 = 100
 const arg = (args: string[], k: i32, fallback: string): string =>
   toI32(args.length) > k ? args[k] : fallback
 
-/** Ends the program with 0 once SIGINT or SIGTERM arrives; `serveOn` serves for good otherwise. */
-const exitOnSignal = async (fd: i32): Promise<void> => {
+/**
+ * Prints the 503s by cause and ends the program with 0 once SIGINT or SIGTERM
+ * arrives; `serveOn` serves for good otherwise.
+ */
+const exitOnSignal = async (fd: i32, failures: TfbFailures, stats: ServeStats): Promise<void> => {
   await readable(fd)
+  console.log(tfbFailureLine(failures, stats))
   process.exit(0)
 }
 
@@ -110,10 +122,11 @@ export const main = async (): Promise<i32> => {
     console.log(`connected ${connected} of ${size} Postgres connections; dialling the rest`)
   }
   const db = new TfbAsyncDb(pool)
-  spawn(exitOnSignal(signalFd()))
+  const stats = new ServeStats()
+  spawn(exitOnSignal(signalFd(), db.failures, stats))
   console.log(`listening ${port}`)
   const [code, _redialled] = await awaitAll(
-    tfbServeDbUntil(listener, db, tfbDbLimits(SLOTS), new ServeStats()),
+    tfbServeDbUntil(listener, db, tfbDbLimits(SLOTS), stats),
     tfbKeepPool(db, config, password, target, REDIAL_MS)
   )
   wipe(password)
