@@ -205,6 +205,11 @@ const sizeChecks = (t: Suite): void => {
   // 32 files and the 9-octet close delimiter come to 2^31, one past the most.
   w.file("f", "f", "a/b", new Array<u8>(67108864 - 32 * each - 9))
   t.eqStr("refused: a body of 2^31 octets", finished(w), `error ${MULTIPART_ERR_SIZE}`)
+  // Past 2^32 a size kept in 32 bits would be a small positive number again.
+  for (let i: i32 = 0; i < 33; i++) {
+    w.file("f", "f", "a/b", big)
+  }
+  t.eqStr("refused: a body past 2^32 octets", finished(w), `error ${MULTIPART_ERR_SIZE}`)
 }
 
 const roundTrips = (t: Suite): void => {
