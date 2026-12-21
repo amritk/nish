@@ -7,7 +7,14 @@
  * server's work per request does not depend on timing; callgrind.sh runs it
  * at two counts and divides the difference.
  *
- *   reqs <port> <conns> <requests> <bytes>
+ * With `shuffle` as a fifth argument, each round sends and reads the
+ * connections in a new random order (a Fisher-Yates shuffle from a fixed
+ * xorshift seed, so two runs at different counts share their first rounds'
+ * orders): the server then reaches its connections' state out of slot order,
+ * as it does under traffic that does not arrive in accept order. Left out,
+ * every round goes in connect order.
+ *
+ *   reqs <port> <conns> <requests> <bytes> [shuffle]
  */
 #include "common.h"
 
@@ -40,10 +47,12 @@ static int read_answer(int fd, long bytes) {
 }
 
 int main(int argc, char **argv) {
-  if (argc != 5) {
-    fprintf(stderr, "usage: reqs <port> <conns> <requests> <bytes>\n");
+  if (argc != 5 && !(argc == 6 && strcmp(argv[5], "shuffle") == 0)) {
+    fprintf(stderr, "usage: reqs <port> <conns> <requests> <bytes> [shuffle]\n");
     return 2;
   }
+  int shuffle = argc == 6;
+  unsigned long long seed = 88172645463325252ULL;
   int port = atoi(argv[1]);
   long conns = atol(argv[2]), total = atol(argv[3]), bytes = atol(argv[4]);
   if (port <= 0 || conns <= 0 || total < 0 || bytes <= 0) return 2;
@@ -67,6 +76,15 @@ int main(int argc, char **argv) {
   long done = 0;
   while (done < total) {
     long n = total - done < conns ? total - done : conns;
+    for (long i = conns - 1; shuffle && i > 0; i--) {
+      seed ^= seed << 13;
+      seed ^= seed >> 7;
+      seed ^= seed << 17;
+      long j = (long)(seed % (unsigned long long)(i + 1));
+      int t = fds[i];
+      fds[i] = fds[j];
+      fds[j] = t;
+    }
     for (long i = 0; i < n; i++)
       if (send_all(fds[i], REQUEST, REQUEST_LEN) != 0) {
         perror("reqs: send");

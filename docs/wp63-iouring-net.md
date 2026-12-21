@@ -646,17 +646,18 @@ enter still names its ring by descriptor.
 
 ### 5.9 Huge pages for the per-connection tables
 
-*Landed on 2026-12-16.* A wide ring's tables are each 2 MiB or more: its
+*Landed on 2026-12-16.* A wide ring's tables were each 2 MiB or more: its
 receive buffers (1,024 of 2,048 bytes), its per-slot block (its `ur_slot`
-records, `parked` and `mlist`, 32 bytes a slot, one allocation since this
-change) and `runtime-net.c`'s connection table (88 bytes a slot, 5.5 MiB).
+records, `parked` and `mlist`, 32 bytes a slot, one allocation from this
+change until the slot records below) and `runtime-net.c`'s connection table
+(88 bytes a slot, 5.5 MiB).
 At 250,000 connections a completion reads one slot's entries out of some
 40 MiB of them, about 10,000 pages of 4 KiB, more than the data TLB holds. `nish_huge_alloc` maps a table
 of 2 MiB or more at a 2 MiB-aligned address, rounded up to whole 2 MiB pages,
 and advises it `MADV_HUGEPAGE`; a smaller table is `calloc`'s, as before, so
 a narrow ring's per-slot block and connection table (16,384 slots: 512 KiB
-and 1.4 MiB) are unchanged and only its 2 MiB of receive buffers is a huge
-page. Nothing is tuned: no sysctl, no hugetlbfs, no `MADV_COLLAPSE`. Where
+and 1.4 MiB) were unchanged and only its 2 MiB of receive buffers was a huge
+page, until the slot records below made its records 2 MiB too. Nothing is tuned: no sysctl, no hugetlbfs, no `MADV_COLLAPSE`. Where
 THP is `always` or `madvise` a table's first written byte faults in its whole
 2 MiB page; where it is `never`, or the advice fails, the mapping is the
 same on 4 KiB pages, committed as written. The memory this commits is
@@ -740,6 +741,34 @@ yet resident at once; `ring` and `ring-off` left none advised and not
 resident at any sample. `ring-eager` left none either, but its tables made
 during the ramp were faulted in inside the call that made them, which
 100 ms samples cannot see: that is the compaction `eager` accepts.
+
+**One record a slot** (*2026-12-21*, #3411). A ring slot's state and its
+connection's state were two tables: `runtime-uring.c`'s 24-byte `ur_slot`
+in the per-slot block, and `runtime-net.c`'s 88-byte `nr_conn` in the
+connection table above. Now each slot is one 128-byte record, 128-aligned:
+the `ur_slot` first, then a 104-byte user area that holds the `nr_conn`,
+with every field the completion and read paths test in the record's first
+64-byte line, and the receive queue and ready-list entry in its second. The
+net layer finds a ring's records through `nish_uring_users` (slot 0's user
+area and the stride), and the connection table, its allocation at a ring's
+first accept and `nish_uring_prefetch` are gone (NURING-71 in
+[security/net-uring.md](security/net-uring.md)). A wide ring's records are
+8 MiB, four huge pages, with 512 KiB of `parked` and `mlist` on `calloc`:
+8.5 MiB, where its per-slot block and connection table were 7.5 MiB. A
+narrow ring's are 2 MiB, one huge page committed when the ring is made,
+where its tables were `calloc`'s and faulted in as slots filled.
+
+Under callgrind's simulated 1 MiB LL, which models no prefetcher, the
+runtime's LL misses a request at 10,000 and 18,000 connections rose 9% in
+`callgrind.sh`'s default slot order and fell 22% and 27% with `--shuffle`,
+each past its A-vs-A band, and the runtime's instructions fell 2 to 5%
+([BENCHMARKS.md](BENCHMARKS.md#one-record-a-ring-slot)). In slot order the
+dense tables' neighbours share lines, where a 128-byte record shares none;
+in a random order they share nothing either, and two tables cost more lines
+than one record. Neither run models the adjacent-line prefetcher that
+brings a record's second line with its first on a CPU, and 50,000
+connections could not run in the container (a descriptor limit of 20,000):
+the hardware rows are the owner's to run.
 
 ### 5.10 Send records in per-ring arena pages
 
