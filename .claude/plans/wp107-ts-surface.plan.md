@@ -20,7 +20,7 @@ stages:
         content: Accept EmptyStatement in src/syntax/parser.ts and src/checker/validator.ts as no statement — see S1 Shape
         status: pending
       - id: s1-as
-        content: Apply the as T and as const decision in src/syntax/parser.ts and src/checker/checker.ts, with a case per accepted form and a tests/link negative per new code — see S1 Shape
+        content: Keep refusing every as with a message naming an annotation or satisfies, and make as const parse and refuse under a new code naming a string enum or a readonly field, each with a tests/link negative — see S1 Shape
         status: pending
       - id: s1-erase-check
         content: Add the tests/run.js erase check that compiles each S1 case and its twin with the form blanked to spaces in place, so every later panic site keeps its line and column, and fails when their .ll differ — see S1 Shape
@@ -68,25 +68,25 @@ stages:
         content: Retire the S3 negatives under Retired negatives, update docs/LANGUAGE.md near lines 3056 and 3203, docs/guide/language/modules.md, the cookbook and nish-cmp file exit entries, and docs/AI.md — see Docs per stage
         status: pending
   - id: s4-tuples
-    title: WP107 S4 — fixed tuples
-    goal: Decide, against wp23 §5 and wp17 §2, whether a fixed tuple is accepted at all, and if it is, accept only the shape that allocates nothing a Pair return does not
-    verification: the tuple decision is recorded in docs/wp107-ts-surface.md with its answer to wp23 §5 and wp17 §2; under option 1 the S10 page carries the tuple row and reject_tuple_type names nish/pair; under option 2 tests/cases tuple_return and tuple_destructure each have a golden .ll, an llvm-as pass, a native round trip and a Node differential, a tests/run.js check fails when a two-scalar tuple return's .ll calls nish_alloc_struct, and reject_tuple_index_dynamic, reject_tuple_optional_element, reject_tuple_rest_element, reject_tuple_length_mismatch, reject_tuple_equality, reject_tuple_array_element and reject_tuple_mutable pass; every command under Verification passes
+    title: WP107 S4 — tuples stay refused
+    goal: Tuple types stay refused, as wp23 §5 decided, and the refusal names the spelling that allocates nothing — Pair from nish/pair for a returned pair, parallel arrays for a stored one
+    verification: reject_tuple_type's message names Pair from nish/pair and parallel arrays, the S10 page carries the tuple row, docs/AI.md names nish/pair for a returned pair, and the decision with its answer to wp23 §5 and wp17 §2 is recorded in docs/wp107-ts-surface.md
     issue: 3534
     todos:
       - id: s4-decide
         content: Settle the tuple decision before any code, answering wp23 §5's rejection of tuple syntax and wp17 §2's refusal of a register-pair ABI — see S4 Shape
-        status: pending
+        status: completed
       - id: s4-design
         content: Under option 2, write the tuple section of docs/wp107-ts-surface.md with the layout, return, equality and JSON rules, and the readers of struct layout in src/ that must learn a tuple — see S4 Shape
-        status: pending
+        status: cancelled
       - id: s4-parse-check
         content: Under option 2, parse tuple types and literals in src/syntax/parser.ts and src/checker/annotations.ts and check them in src/checker/checker.ts, refusing a non-constant index, an optional element, a rest element, equality, a mutable tuple and a tuple array element under new codes — see S4 Shape
-        status: pending
+        status: cancelled
       - id: s4-emit
         content: Under option 2, lower a readonly tuple as SSA values and return it packed as nish/pair's Pair is, never through nish_alloc_struct — see S4 Shape
-        status: pending
+        status: cancelled
       - id: s4-docs
-        content: Under option 2, add docs/guide/language/tuples.md with its scalar.config.json route, the docs/LANGUAGE.md rule, the cookbook entry and the line-8430 sentence that says a tuple has no parser, and docs/AI.md; under option 1, the S10 row and the AI.md row naming nish/pair — see Docs per stage
+        content: Point reject_tuple_type's message at Pair from nish/pair and parallel arrays, and add the S10 row, the AI.md row and the decision's line in docs/wp107-ts-surface.md — see S4 Shape
         status: pending
   - id: s5-destructure-spread
     title: WP107 S5 — nested and parameter destructuring, rest elements and spread
@@ -101,7 +101,7 @@ stages:
         content: Accept a destructured parameter by binding a hidden parameter and destructuring it at entry, keeping the function's symbol and ABI as the plain form's — see S5 Shape
         status: pending
       - id: s5-rest
-        content: Apply the array rest element decision, and refuse an object rest element under a new code — see S5 Shape
+        content: Keep refusing the array rest element with a message naming xs[0] and xs.slice(1), rewriting reject_destructure_rest and reject_destructure_for_of_rest to it, and refuse an object rest element under a new code — see S5 Shape
         status: pending
       - id: s5-spread
         content: Accept array-literal spread of arrays of the literal's element type as one allocation sized from the parts, and a spread call only into a callee's rest parameter of the same element type, copied unless that parameter is readonly — see S5 Shape
@@ -110,7 +110,7 @@ stages:
         content: Retire the S5 negatives under Retired negatives, update docs/guide/language/destructuring.md and arrays-and-strings.md, docs/LANGUAGE.md near line 2052, the cookbook and nish-cmp file exit entries, and docs/AI.md — see Docs per stage
         status: pending
   - id: s6-class-sugar
-    title: WP107 S6 — getters, setters, static members and hash-private fields
+    title: WP107 S6 — getters, setters and static members
     goal: The class forms that add no dynamic dispatch and that Node's type stripping runs compile as the methods, top-level functions, constants and fields they stand for, and parameter properties stay refused
     verification: tests/cases cls_accessor, cls_accessor_compound and cls_static_method each have a golden .ll, an llvm-as pass, a native round trip and a Node differential; cls_accessor_compound runs o.p += 1, o.p++, o.p ??= v and a destructuring read through accessors with the receiver evaluated once; cls_static_readonly compiles; the hash-private form follows the S6 decision; reject_cls_static_mutable_field, reject_cls_accessor_on_interface, reject_cls_getter_implements_field and reject_cls_param_property pass; the S6 negatives under Retired negatives are retired and the reject_cls_sweep_together pins in tests/run.js near line 12689 move with them; every command under Verification passes
     issue: 3536
@@ -125,7 +125,7 @@ stages:
         content: Keep refusing parameter properties, rewrite reject_cls_param_property's message to name the field and assignment and the fact that node --experimental-strip-types refuses the form, and give it an S10 row — see S6 Shape
         status: pending
       - id: s6-hash-private
-        content: Apply the hash-private decision, lexing PRIVATE_IDENT as a member name either way so the refusal names the private keyword — see S6 Shape
+        content: Keep refusing #x under a new code naming the private keyword, lexing PRIVATE_IDENT as a member name so the refusal is not a syntax error — see S6 Shape
         status: pending
       - id: s6-docs
         content: Retire the S6 negatives under Retired negatives, update docs/LANGUAGE.md near lines 3713-3735, docs/guide/language/classes-and-interfaces.md, the cookbook and nish-cmp file exit entries, and docs/AI.md — see Docs per stage
@@ -146,7 +146,7 @@ stages:
         content: Add Number.isInteger, isNaN, isFinite and isSafeInteger and the Number constants, as folds where the argument type's whole range decides the answer — see S7 Shape
         status: pending
       - id: s7-radix
-        content: Apply the n.toString(radix) decision in src/checker/members.ts and the emitter, with a case against Node's digits for every radix and a tests/link negative per new code — see S7 Shape
+        content: Accept n.toString(radix) on integer types with a constant radix from 2 to 36 in src/checker/members.ts and the emitter, refusing a non-constant radix and f64 under new codes, with a case against Node's digits for every radix and a tests/link negative per new code — see S7 Shape
         status: pending
       - id: s7-docs
         content: Update the Math table in docs/LANGUAGE.md near line 10694, the guide's numbers section, docs/reference/ and the instruction baseline for any new math row, and docs/AI.md — see Docs per stage
@@ -157,11 +157,11 @@ stages:
   - id: s8-collections
     title: WP107 S8 — array, string and Set methods outside WP105
     goal: The array, string and Set methods WP105 does not take compile with Node's answer on every input they accept, the string ones only where nish/text's function gives Node's answer on non-ASCII text too
-    verification: tests/cases arr_at_reverse, arr_change_by_copy, arr_from_length, str_methods_text, str_repeat and set_algebra each have a golden .ll, an llvm-as pass, a native round trip and a Node differential that covers negative indexes, empty inputs, NaN and non-ASCII text (NBSP, U+FEFF, \v and an astral character); set_algebra prints [4,3] for {1,2,3,4}.intersection({4,3}) and for the reverse call, as Node does; reject_arr_from_iterable, reject_set_algebra_mixed, reject_arr_at_scalar, reject_str_at_charat, reject_str_codepointat, reject_str_split_empty and reject_str_pad_method pass; shift, unshift and splice follow the S8 decision; the supported-method lists pinned in tests/cases/reject_arr_method_unknown.err and reject_str_method_unknown.err are regenerated; every command under Verification passes
+    verification: tests/cases arr_at_reverse, arr_change_by_copy, arr_from_length, str_methods_text, str_repeat and set_algebra each have a golden .ll, an llvm-as pass, a native round trip and a Node differential that covers negative indexes, empty inputs, NaN and non-ASCII text (NBSP, U+FEFF, \v and an astral character); set_algebra prints [4,3] for {1,2,3,4}.intersection({4,3}) and for the reverse call, as Node does; reject_arr_from_iterable, reject_set_algebra_mixed, reject_arr_at_scalar, reject_str_at_charat, reject_str_codepointat, reject_str_split_empty and reject_str_pad_method pass; reject_arr_shift_splice refuses shift, unshift and splice and names the rewrite; the supported-method lists pinned in tests/cases/reject_arr_method_unknown.err and reject_str_method_unknown.err are regenerated; every command under Verification passes
     issue: 3538
     todos:
       - id: s8-array
-        content: Add at (on arrays of a nullable element type only), lastIndexOf, reverse, toReversed, toSorted, toSpliced and with to src/checker/arrays.ts ARRAY_METHODS and std/array.ts, and shift, unshift and splice as the decision says — see S8 Shape
+        content: Add at (on arrays of a nullable element type only), lastIndexOf, reverse, toReversed, toSorted, toSpliced and with to src/checker/arrays.ts ARRAY_METHODS and std/array.ts, and refuse shift, unshift and splice under a new code naming a head index, toSpliced and filter — see S8 Shape
         status: pending
       - id: s8-array-from
         content: Add Array.from with a length object and a mapping arrow as the existing new-array path, refusing any other source under a new code — see S8 Shape
@@ -176,8 +176,8 @@ stages:
         content: Update docs/guide/language/arrays-and-strings.md and maps-and-sets.md, docs/LANGUAGE.md's method lists, docs/reference/ and the cookbook, and docs/AI.md — see Docs per stage
         status: pending
   - id: s9-es2026
-    title: WP107 S9 — Map getOrInsert and Uint8Array hex and base64
-    goal: The ES2026 calls TypeScript 7.1's lib and Node 26 have and a Nish program wants compile — the getOrInsert methods on Map, the Uint8Array family of names, and Uint8Array's hex and base64 encoders and decoders, with a decoder that answers a Result where Node throws
+    title: WP107 S9 — Map getOrInsert, the typed-array names, and hex and base64
+    goal: The ES2026 calls TypeScript 7.1's lib and Node 26 have and a Nish program wants compile — the getOrInsert methods on Map, the Uint8Array family of names, and hex and base64 encoders and decoders as nish/ free functions over u8[], with a decoder that answers a Result where Node throws
     verification: tests/cases map_get_or_insert_method and typed_array_names have a golden .ll, an llvm-as pass and a native round trip, and a tests/run.js check fails when their .ll differs from the nish/map and u8[] spellings; tests/link u8_hex_base64 prints Node's strings for every valid input and each malformed-input Result, checked against Node through the emit-ts path, since a decoder that answers a Result is not Node's API; a tests/run.js check fails when the base64 decoder stops using the constant-time std/crypto/base64url.ts core; reject_u8_from_base64_unchecked passes; the decoder's docs/security record and index row land; node scripts/security-scope.mjs passes; every command under Verification passes
     issue: 3539
     todos:
@@ -188,7 +188,7 @@ stages:
         content: Add Uint8Array, Int8Array, Uint16Array, Int16Array, Uint32Array and BigUint64Array at every reader of the typed-array names listed in S9 Shape, by the same rule the existing names follow, with the supported-types message in src/checker/annotations.ts and src/diagnostics/codes.ts rewritten — see S9 Shape
         status: pending
       - id: s9-codec
-        content: Add the hex and base64 codec as the Uint8Array decision says, the base64 decoder built on the constant-time std/crypto/base64url.ts core and answering a Result, with every option Node 26 takes or a named refusal — see S9 Shape
+        content: Add the hex and base64 codec as nish/ free functions over u8[] with no method spelling, the base64 decoder built on the constant-time std/crypto/base64url.ts core and answering a Result, with every option Node 26 takes or a named refusal — see S9 Shape
         status: pending
       - id: s9-security
         content: Write the decoder's docs/security record and its README row, with a before-after test per finding — see S9 Shape
@@ -197,7 +197,7 @@ stages:
         content: Correct docs/LANGUAGE.md line 15462's claim that JavaScript's Map has no call for getOrInsert, and update maps-and-sets.md, the reference and the cookbook, and docs/AI.md — see Docs per stage
         status: pending
       - id: s9-bench
-        content: Add a bench row for the Uint8Array hex and base64 codec beside std-base64-encode in bench/instructions.json, and a tests/run.js check that the method and the nish/map free function give equal .ll — see No memory or performance regression
+        content: Add a bench row for the hex and base64 codec beside std-base64-encode in bench/instructions.json, and a tests/run.js check that the method and the nish/map free function give equal .ll — see No memory or performance regression
         status: pending
   - id: s10-record
     title: WP107 S10 — the refusals that stay
@@ -279,7 +279,7 @@ Other plans already cover part of the surface, and this plan does not repeat it:
 - **One spelling where Nish has one.** Strict rules are what keep a model from writing bad Nish, and every second spelling of one thing is one more form to recognise and one more place for a cost to hide. A form that duplicates an existing spelling is accepted only when ported code needs it unchanged, Node's type stripping runs it, and it costs exactly what its twin costs. Otherwise it stays refused with a message naming the one spelling. Each stage's `docs/AI.md` edit names the house spelling where two remain.
 - **No hidden quadratic, no hidden allocation.** A form whose ordinary use in a loop is quadratic (`shift` as a queue, `[h, ...t]` recursion) or allocates per call where the hand-written form does not (`s.charAt(i)` against `s.charCodeAt(i)`) is refused with the rewrite, so the cost is spelled in the source.
 - **The rolling freeze applies.** `src/` may not use any form this plan adds until the release after it ships.
-- **Stage order is by dependency, then reach.** S1 and S2 are small and independent. S4 and S5 are independent of each other: tuple destructuring is S4's own case, and a destructured tuple parameter lands with whichever of the two lands second. S9 is "those": the ES2026 calls the first answer recommended.
+- **Stage order is by dependency, then reach.** S1 and S2 are small and independent. S4 and S5 are independent of each other, since S4 keeps tuples refused. S9 is "those": the ES2026 calls the first answer recommended.
 - **No memory or performance regression.** Each new form lowers to the IR of its hand-written spelling, so it can cost no more than the code a user writes today; the stage proves it, it does not assume it — see No memory or performance regression.
 - **Better LLM-written Nish.** A model writes TypeScript by reflex. Each form this plan accepts is one fewer rewrite a model has to know, and each form it keeps refusing gets a message that names the rewrite. `docs/AI.md` is the card a model reads, so every stage moves it in the same PR — see Better LLM-written Nish.
 - **One stage per PR.** S4, S5 and S6 are the largest. If one grows past a single reviewable PR, split it at its todos.
@@ -292,7 +292,7 @@ Other plans already cover part of the surface, and this plan does not repeat it:
 - `reject_satisfies` (`Unsupported expression in Phase 1: SatisfiesExpression`) and `reject_stmt_empty` are retired with `reject_import_type_only`.
 - None of these changes IR. A new `tests/run.js` erase check compiles each S1 case and a twin with the form removed, and fails when the two `.ll` files differ. No such check exists today, so S1 adds it. Panic messages embed `file:line:col` (`c"tests/cases/err_chain_object.ts:19:14"`), so the twin is made by replacing the form's characters with spaces in place, never by deleting them, and each later site keeps its column. The check reuses that rule for every twin under No memory or performance regression.
 
-### Decision needed — `as T` and `as const`
+### Decided — `as T` and `as const`
 
 `as T` is refused today, even when `T` is the expression's own type (`AsExpression`). Options:
 1. Accept `as T` only where `T` is the expression's own type, or an interface it implements, and refuse every narrowing cast. It erases exactly as `satisfies` does.
@@ -302,9 +302,9 @@ Other plans already cover part of the surface, and this plan does not repeat it:
 1. **Keep refusing it, and name a string enum or a `readonly` field in the message (Recommended).**
 2. Accept it on a primitive literal only, where it changes nothing.
 
-`as const` is a syntax error today (`` expected a type name, found `const` ``), so option 1 still needs a parser change that recognises it and a new code with its `tests/link` negative. Todo `s1-as` carries whichever option is taken.
+`as const` is a syntax error today (`` expected a type name, found `const` ``), so option 1 still needs a parser change that recognises it and a new code with its `tests/link` negative. Todo `s1-as` carries the decided options.
 
-If this is skipped, the stage takes both recommended options.
+**Decided by the owner on 2026-12-21: option 2 for `as T` and option 1 for `as const`, as recommended.**
 
 ## S2 Shape
 
@@ -324,9 +324,9 @@ If this is skipped, the stage takes both recommended options.
 
 ## S4 Shape
 
-This stage was first written as "a tuple is an anonymous record laid out as a class, returned through the struct return the class path uses". No such struct return exists: a function returning a class instance calls `nish_alloc_struct` on every call (0.73.0, `@mk` returning a two-field class), because wp17 §2 refused a register-pair ABI. Lowered that way, `return [a, b]`, the reason a port writes a tuple, becomes one arena allocation per call where two out-parameters or a packed `Pair` cost none. An array of such tuples is also the array-of-structs layout `std/pair.ts` documents as the slower shape. And wp23 §5 already decided against tuple syntax, for `nish/pair`, on the cost to the grammar, mangling, `sameType`, DWARF and every interop generator. So the stage starts with a decision.
+This stage was first written as "a tuple is an anonymous record laid out as a class, returned through the struct return the class path uses". No such struct return exists: a function returning a class instance calls `nish_alloc_struct` on every call (0.73.0, `@mk` returning a two-field class), because wp17 §2 refused a register-pair ABI. Lowered that way, `return [a, b]`, the reason a port writes a tuple, becomes one arena allocation per call where two out-parameters or a packed `Pair` cost none. An array of such tuples is also the array-of-structs layout `std/pair.ts` documents as the slower shape. And wp23 §5 already decided against tuple syntax, for `nish/pair`, on the cost to the grammar, mangling, `sameType`, DWARF and every interop generator. So the stage started with a decision, and the answer is to keep refusing tuples.
 
-### Decision needed — tuples
+### Decided — tuples
 
 1. **Keep refusing tuple types, and give the S10 row the rewrite: `Pair<A, B>` from `nish/pair` for a returned pair, parallel arrays for a stored one (Recommended).** This keeps wp23 §5's answer and keeps one spelling for a returned pair.
 2. Accept a narrow tuple that costs what `Pair` costs:
@@ -338,7 +338,7 @@ This stage was first written as "a tuple is an anonymous record laid out as a cl
 
    The design note `docs/wp107-ts-surface.md` answers wp23 §5 point by point and lists every reader of struct layout that must learn the type before code lands: start from `src/checker/structs.ts`, `src/codegen/tbaa.ts`, `src/emit-ts/records.ts`, `src/interop/header.ts`, `src/interop/abi.ts` and `src/features/module-storage/`.
 
-If this is skipped, the stage takes option 1. Under option 2, WP32 S8 can widen to a returned `m.entries()` pair as a follow-up.
+**Decided by the owner on 2026-12-21: option 1, as recommended.**
 
 ## S5 Shape
 
@@ -348,13 +348,13 @@ If this is skipped, the stage takes option 1. Under option 2, WP32 S8 can widen 
 - `[...a, x, ...b]` with `a` and `b` arrays of the literal's element type is one allocation of the summed length, filled by copies. Spreading a `Map`, `Set` or string is refused under a new code, which names `Array.from` or the loop.
 - `f(...xs)` is accepted only when `f`'s last parameter is a rest parameter of `xs`'s element type. Node always gives the callee a fresh array, and a Nish rest parameter can be written (`xs.push(1)` inside `f(...xs: i32[])` compiles today), so passing `xs` itself would let the callee grow the caller's array. The call copies `xs`, one allocation sized to it, unless the rest parameter is declared `readonly T[]`, which the existing readonly rule keeps the callee from writing; then `xs` is passed as it is. `spread_call_rest` pushes inside the callee and prints the caller's array unchanged. Spreading into fixed parameters is refused, because the length is unknown.
 
-### Decision needed — the array rest element
+### Decided — the array rest element
 
 `const [h, ...t] = xs` is `xs.slice(1)`, one allocation of `n - 1` elements. Written the way a model writes head-and-tail recursion, it is O(n²) time and arena memory, with nothing in the source that says so. Options:
 1. **Keep refusing it, and name `xs[0]` and `xs.slice(1)` in the message, so the copy is spelled where it happens (Recommended).** `reject_destructure_rest` and `reject_destructure_for_of_rest` are rewritten to the new message, not retired.
 2. Accept it as `slice(1)`, state the copy on the guide page, and add a `docs/AI.md` row that names an index loop for recursion over an array.
 
-If this is skipped, the stage takes option 1.
+**Decided by the owner on 2026-12-21: option 1, as recommended.**
 
 ## S6 Shape
 
@@ -365,13 +365,13 @@ If this is skipped, the stage takes option 1.
 - `static readonly K: T = <constant>` is a module constant. A mutable static field is refused under a new code, because Nish forbids mutable module state. The typed JSON form `static readonly json = { ... }` keeps its meaning.
 - A parameter property (`constructor(private readonly x: T)`) stays refused. It is not erasable: `node --experimental-strip-types` refuses it, as it refuses `enum`, so accepting it would break the path that runs a Nish program unmodified under Node, and TypeScript's own `erasableSyntaxOnly` flag points the same way. It is also a second spelling of a field and an assignment. `reject_cls_param_property` is kept, its message rewritten to name that rewrite, and it gets an S10 row.
 
-### Decision needed — `#x`
+### Decided — `#x`
 
 `#x` is a second spelling of `private x`. A class may declare both `#x` and `x`, and Node runs that (a probe printed 3), so an emitted name that is the field's plain name would make the two collide. Options:
 1. **Keep refusing `#x`, with a message naming the `private` keyword (Recommended).** One spelling, and nothing to mangle. The lexer still learns `PRIVATE_IDENT`, so the refusal names the rewrite instead of being a syntax error.
 2. Accept `#x` under the `private` keyword's rule, plus the check that the name is used only inside the class, with its own name in every table that keys by field name (the struct layout, DWARF, `--emit-ts` records, typed JSON), and refuse a class that declares both `#x` and `x` under a new code.
 
-If this is skipped, the stage takes option 1.
+**Decided by the owner on 2026-12-21: option 1, as recommended.**
 - Abstract classes stay refused, because they need inheritance. They go in S10's table.
 
 ## S7 Shape
@@ -382,15 +382,15 @@ If this is skipped, the stage takes option 1.
 - `Number.isInteger`, `isNaN` and `isFinite` fold to `true` or `false` on an integer argument type, and are one or two compares on `f64`. `isSafeInteger` folds to `true` only where the type's whole range fits in ±(2^53 − 1), so on `i8` through `i32` and `u8` through `u32`; on `i64` and `u64` it is a range compare, and a case checks 2^53 on both. `Number.MAX_SAFE_INTEGER`, `MIN_SAFE_INTEGER`, `EPSILON`, `MAX_VALUE`, `MIN_VALUE`, `POSITIVE_INFINITY`, `NEGATIVE_INFINITY` and `NaN` are constants.
 - `Math.sumPrecise` is out, because Node 26.13.1 lacks it (`node -e 'Math.sumPrecise'` is `undefined`).
 
-### Decision needed — `n.toString(radix)`
+### Decided — `n.toString(radix)`
 
 WP65 S4 refuses `n.toString()` with no argument and names the template literal instead. `n.toString(16)` has no template-literal spelling. Options:
 1. **Accept `toString(radix)` on integer types only, with a constant radix from 2 to 36 (Recommended).** It gives Node's digits, and a non-constant radix is refused. `f64` stays refused, because V8's radix digits for fractions are their own algorithm.
 2. Keep it refused, and add a `toStringRadix` function to `nish/text`.
 
-Today `n.toString(16)` gives `` Unknown method `toString` on i32 ``. Todo `s7-radix` carries whichever option is taken, and keeps WP65 S4's no-argument refusal as it is.
+Today `n.toString(16)` gives `` Unknown method `toString` on i32 ``. Todo `s7-radix` carries option 1, and keeps WP65 S4's no-argument refusal as it is.
 
-If this is skipped, the stage takes option 1.
+**Decided by the owner on 2026-12-21: option 1, as recommended.**
 
 ## S8 Shape
 
@@ -407,13 +407,13 @@ If this is skipped, the stage takes option 1.
 - `std/text.ts` has no `repeat`, so that is a new function.
 - Set: the seven ES2025 methods take a `Set<T>` of the same `T`. The result's iteration order is the one ECMAScript's algorithms give, which is not always the receiver's. `union` and `symmetricDifference` give the receiver's order, then the argument's new members. `intersection` walks the smaller set: Node prints `[4,3]` for `new Set([1,2,3,4]).intersection(new Set([4,3]))` and also for the reverse call. The case checks order, not only membership, and covers both sizes.
 
-### Decision needed — `shift`, `unshift` and `splice`
+### Decided — `shift`, `unshift` and `splice`
 
 WP105 leaves these three out because each moves every later element, so a loop of `shift` is quadratic. Ported code uses `shift` for queues and `splice` to remove an element. Options:
 1. Accept all three with Node's length and return rules, and state the O(n) cost on the guide page. A port compiles unchanged, and the cost is the one Node's arrays have when V8 does not optimise them.
 2. **Keep refusing them, add them to S10's table with the rewrite (a head index for a queue, `toSpliced` or `filter` for a removal), and point the refusal at it (Recommended).** `while (q.length > 0) { const x = q.shift() }` is the queue a model writes first, and under option 1 it compiles and is quadratic with no word from the compiler. A refusal that names the head index puts the cost in the source, which is the point of strict rules. A `nish/` deque can take these names later, in its own plan.
 
-If this is skipped, the stage takes option 2.
+**Decided by the owner on 2026-12-21: option 2, as recommended.**
 
 ## S9 Shape
 
@@ -421,26 +421,26 @@ If this is skipped, the stage takes option 2.
 - `getOrInsertComputed` has no lowering yet: `std/map.ts` exports only `reserve` and `getOrInsert`. It needs a `getOrInsertComputed` template in `std/map.ts` whose body is what Node runs, a new `MAP_*` role in `src/checker/program.ts`, its case in `src/checker/generics.ts` and `src/analysis/attributes.ts`, and its lowering in `src/features/collections/emit.ts`. The closure `f` copies its captures inline, so a computed insert allocates nothing a free-function call does not. It calls `f(k)` only on a miss, and the case counts its calls. `WeakMap` stays out.
 - `Uint8Array` and its siblings become names over `u8[]`, `i8[]`, `u16[]`, `i16[]`, `u32[]` and `u64[]`, as `Int32Array` is over `i32[]` (`typedArrayElement`, `src/checker/annotations.ts` near line 66). `Float32Array` is already accepted, so six names are new. The names are read in more places than `typedArrayElement`, and each one learns them: today `src/checker/annotations.ts`, `src/checker/arrays.ts`, `src/checker/checker.ts`, `src/emit-ts/edits.ts` (`WIDTH_TYPES`), `src/emit-ts/records.ts`, `src/features/module-storage/`, `src/interop/abi.ts`, `src/interop/napi.ts`, `src/interop/wasm.ts` and `src/tools/schema/emit.ts`. A `git grep -nE 'Float32Array|Int32Array|typedArrayElement' -- src` before the change lists them.
 - The supported-types message in `src/checker/annotations.ts` and `src/diagnostics/codes.ts` line 366 omits `Float32Array` today, so it is rewritten, not appended to, and every pinned copy of it is grepped and regenerated.
-- Under Node a `u8[]` built from an array literal is a plain array, which has no `toHex`, so the methods are only exact on a real `Uint8Array`. The decision below settles which values may call them. A decoder that answers a `Result` is not Node's API, so `u8_hex_base64` cannot run unmodified under Node: it is checked against Node through the emit-ts path, and the stage claims no more.
-- `bytes.toHex()` and `bytes.toBase64({ alphabet, omitPadding })` encode. `Uint8Array.fromHex(s)` and `Uint8Array.fromBase64(s, { alphabet, lastChunkHandling })` decode and answer `Result<u8[], ...>` where Node throws a SyntaxError. A call that ignores the Result is refused, as `Temporal`'s fallible calls are. `setFromHex` and `setFromBase64` are refused by name. They are kept out until asked for.
+- Under Node a `u8[]` built from an array literal is a plain array, which has no `toHex`, so the method spellings would only be exact on a real `Uint8Array`. The decision below gives the codec as free functions only, so no call depends on which kind of array it gets. A decoder that answers a `Result` is not Node's API, so `u8_hex_base64` cannot run unmodified under Node: it is checked against Node through the emit-ts path, and the stage claims no more.
+- `toHex(bytes)` and `toBase64(bytes, { alphabet, omitPadding })` encode, as `nish/` free functions over `u8[]`. `fromHex(s)` and `fromBase64(s, { alphabet, lastChunkHandling })` decode and answer `Result<u8[], ...>` where Node throws a SyntaxError. A call that ignores the Result is refused, as `Temporal`'s fallible calls are. The method spellings (`bytes.toHex()`, `Uint8Array.fromBase64`) and `setFromHex` and `setFromBase64` are refused by name, naming the free functions. They are kept out until asked for.
 - The decoders read untrusted text, and a model will decode keys and tokens with them, so the base64 decoder is built on the constant-time core of `std/crypto/base64url.ts` (masks, no secret-indexed table), not on `std/base64.ts`, whose table lookup is documented as "pixels, not secrets". A `tests/run.js` check fails when the decoder stops calling that core. They land with a `docs/security/` record: scope, constant-time claim and what it covers, whitespace and padding handling, `lastChunkHandling`'s three modes, and the length bound. Each property gets a failing check, as the CLAUDE.md citation rules require.
 - Then correct `docs/LANGUAGE.md` line 15462: `getOrInsert` now has a JavaScript call, and `nish/map`'s free function stays for `reserve`'s sake and for code that already calls it.
 
-### Decision needed — compile-time `bytes` and `text` imports
+### Decided — compile-time `bytes` and `text` imports
 
 TypeScript 7.1 types `import data from "./f.bin" with { type: "bytes" }`, and Node 26 does not load it. Phase 0 refuses every import attribute, saying no release could give one a meaning (`reject_import_attributes`, `docs/LANGUAGE.md` near line 3214). Options:
 1. **Keep the refusal, and record it in S10's table with the reason that Node cannot run the program unchanged (Recommended).**
 2. Accept `type: "bytes"` and `type: "text"` as compile-time embedding into a constant `u8[]` or `string`, and accept that the program then needs a loader under Node.
 
-If this is skipped, the stage takes option 1.
+**Decided by the owner on 2026-12-21: option 1, as recommended.**
 
-### Decision needed — what a `Uint8Array` is
+### Decided — what a `Uint8Array` is
 
 TypeScript refuses `const b: Uint8Array = [1, 2]`, and under Node a `u8[]` from a literal has no `toHex`. Options:
 1. `Uint8Array` is its own type name with `u8[]`'s layout. A value of it comes only from `new Uint8Array(n)`, `Uint8Array.from(xs)` (a copy), the decoders, or a `slice` of one. A `u8[]` or an array literal does not convert to it implicitly, as TypeScript refuses. The hex and base64 methods take only a `Uint8Array`. This cannot apply to only the six new names: today `const a: Int32Array = [1, 2]` compiles and an `Int32Array` passes where `i32[]` is expected, so either `Int32Array`, `Float32Array`, `Float64Array` and `BigInt64Array` turn nominal in the same stage, refusing programs that compile today with `file: "exit"` entries for each, or two typed-array rules ship side by side.
 2. **Make the six names plain aliases of the arrays, as `Int32Array` is today, and give the codec only as `nish/` free functions with no method spelling, so Node never calls `toHex` on a plain array (Recommended).** One typed-array rule, no program flips, and no new type the prover and every interop generator must learn.
 
-If this is skipped, the stage takes option 2.
+**Decided by the owner on 2026-12-21: option 2, as recommended.**
 
 ## Retired negatives
 
@@ -493,13 +493,13 @@ This table seeds the guide page and the `tests/run.js` check. Each row is a form
 | optional parameters | every call passes every argument | a default |
 | optional interface fields | every field has a fixed slot | a class field with a default |
 | `export default`, default imports | one name per symbol | a named export |
-| `as const`, `as` | per S1's decision | an annotation, an enum, `satisfies` |
+| `as const`, `as` | decided in S1: no exceptions to learn | an annotation, an enum, `satisfies` |
 | parameter properties | not erasable: Node's type stripping refuses them | a field and an assignment in the constructor |
-| `#x` | per S6's decision: a second spelling of `private` | `private x` |
-| tuple types | per S4's decision, and wp23 §5 | `Pair<A, B>` from `nish/pair`, parallel arrays |
+| `#x` | decided in S6: a second spelling of `private` | `private x` |
+| tuple types | decided in S4, as wp23 §5 did: a returned tuple would allocate per call | `Pair<A, B>` from `nish/pair`, parallel arrays |
 | a default in a destructuring pattern | no `undefined` and no optional field, so a default has nothing to apply to | a plain binding |
-| an array rest element | per S5's decision: the copy is spelled where it happens | `xs[0]` and `xs.slice(1)`, an index loop |
-| `shift`, `unshift`, `splice` | per S8's decision: quadratic as a queue | a head index, `toSpliced`, `filter` |
+| an array rest element | decided in S5: the copy is spelled where it happens | `xs[0]` and `xs.slice(1)`, an index loop |
+| `shift`, `unshift`, `splice` | decided in S8: quadratic as a queue | a head index, `toSpliced`, `filter` |
 | `at` on a scalar array, `codePointAt` | `i32 \| null` does not exist | an index with a length check |
 | `s.at`, `s.charAt`, string `padStart` and `padEnd`, an empty `split` or `replaceAll` pattern | UTF-8 bytes against Node's UTF-16 units, and a string per call | `charCodeAt`, the `nish/text` functions |
 | object rest, `Object.keys` and `Object.entries` | the result's record or element type has no declaration | name the fields |
@@ -536,7 +536,7 @@ Each stage that accepts a form ships what `docs/ARCHITECTURE.md` → "How to add
 
 - Everything that the plans in the Context table cover.
 - Dynamic dispatch, inheritance, exceptions and generators outside `--compat`.
-- `Map.entries()` stored or returned as tuples. That is a WP32 follow-up once S4 lands.
+- `Map.entries()` stored or returned as tuples: S4 keeps tuple types refused, so a stored pair is `nish/pair`'s `Pair`.
 - Using any new form inside `src/`. The rolling freeze keeps that until the next release.
 - `Iterator.concat`, `Iterator.zip`, `Promise.allKeyed`, `RegExp.escape` and source-phase imports.
 - Moving the repository's own type-check to TypeScript 7. That is a toolchain change, not a language feature. TypeScript 7.1.2 passes `tsconfig.json` and `tsconfig.wasm32.json` unchanged, but its package drops the old JS API, which 14 import sites in 13 files use (`git grep -E 'from "typescript"|require\("typescript"\)'`, plus `node_modules/typescript/lib` in `scripts/gen-reference.mjs`). It belongs in its own plan.

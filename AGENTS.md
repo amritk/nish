@@ -20,6 +20,7 @@ For Claude Code the same rules live in
 - [`.claude/testing.md`](./.claude/testing.md) — the golden-test harness, what every construct ships with
 - [`.claude/comments.md`](./.claude/comments.md) — comment and JSDoc guidelines
 - [`.claude/licensing.md`](./.claude/licensing.md) — third-party code: what counts as a copy, the notice it keeps, the licences allowed
+- [`.claude/plan-review.md`](./.claude/plan-review.md) — the adversarial review every PR that adds or changes a plan file runs before it merges
 
 ## What this is
 
@@ -64,6 +65,14 @@ What nish adds to the skill:
   summary of what shipped. Nothing else under `docs/` records a package's state.
 - **A new package** gets its design note and plan file (with a `priority`) in
   one PR, then `/plan-issues`.
+- **A PR that adds or changes a plan file runs the plan review before it
+  merges** ([`.claude/plan-review.md`](./.claude/plan-review.md)): every
+  claim probed against the seed and Node, every stage checked for hidden
+  allocation, quadratic forms, second spellings and UTF-16 assumptions, and
+  every open question a decision block whose recommendation is the strict
+  option. The PR body's **Plan review** section lists each finding and what
+  was done about it, or says "no findings" and the checks run. A todo status
+  flip alone needs no review.
 - **A stage that implements an RFC** in a `std/` module lands spec-first: one
   PR for its vector spec, contract and emitted test, then the PR that adds the
   code ([`contracts/README.md`](contracts/README.md)). A plan with such a stage
