@@ -320,7 +320,11 @@ const interpolations = (text) => {
     let depth = 1
     let k = m.index + 2
     while (k < text.length && depth > 0) {
-      depth += text[k] === "{" ? 1 : text[k] === "}" ? -1 : 0
+      if (text[k] === "{") {
+        depth++
+      } else if (text[k] === "}") {
+        depth--
+      }
       k++
     }
     out.push(text.slice(m.index + 2, k - 1))
@@ -346,7 +350,8 @@ const indexLoopSites = (src, source) => {
       /\uE000\s*(?:[-+*/%&|^]|<<|>>>?|\*\*)?=(?!=)|(?:\+\+|--)\s*\uE000|\uE000\s*(?:\+\+|--)/.test(rest)
     const index = new RegExp(String.raw`(?<![\w$.])${i}(?![\w$])`)
     // An index read in a template literal (`${i}`) is a use the blanking hides.
-    const used = index.test(rest) || index.test(interpolations(source.slice(loop.from, loop.from + loop.body.length)))
+    const used =
+      index.test(rest) || index.test(interpolations(source.slice(loop.from, loop.from + loop.body.length)))
     if (rest !== loop.body && !written && !used) {
       found.push({ line: lineOf(src, loop.at) })
     }
