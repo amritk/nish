@@ -112,7 +112,7 @@ export const sourceLocal = (local: Local | null): Local | null => {
     return null
   }
   const outer = local.captureOf
-  return outer === null ? local : outer
+  return outer ?? local
 }
 
 /**

@@ -3266,7 +3266,7 @@ function fetch(url: string, init: RequestInit | null): Result<FetchResponse, Fet
   pointer init: size=48 writesThrough=true captured=true
   stackSites=1 stackLocals=0
   local +0:9 req: RequestInit (const)
-  callee +0:51 new RequestInit -> @nish.RequestInit.constructor
+  callee +0:36 new RequestInit -> @nish.RequestInit.constructor
   local +1:9 fault: HttpClientFault (const)
   local +2:9 res: FetchResponse | null (const)
   callee +2:43 httpClientFetchAsync -> @nish.httpClientFetchAsync

@@ -534,14 +534,14 @@ class TaskInputs {
 /** Whether `task` is `runTask`, whose answer the scope stores at the join. */
 const storesAnswer = (task: FunctionSig): boolean => {
   const instance = task.instance
-  const template: TemplateInfo | null = instance === null ? null : instance.template
+  const template: TemplateInfo | null = instance?.template ?? null
   return template !== null && template.sourceName === "runTask"
 }
 
 /** How many operands a task with no destination is called with: `runWith`'s argument, or none for `runThunk`. */
 const arityOf = (task: FunctionSig): i32 => {
   const instance = task.instance
-  const template: TemplateInfo | null = instance === null ? null : instance.template
+  const template: TemplateInfo | null = instance?.template ?? null
   return template !== null && template.sourceName === "runThunk" ? 0 : 1
 }
 

@@ -4059,7 +4059,7 @@ function callbackArity(ctx: CheckContext, arg: Node, scope: Scope): i32 -> @call
   local +7:9 bound: FunctionSig | null (const)
   callee +7:17 FunctionBindings.get -> @FunctionBindings.get
   local +8:9 fn: FunctionSig | null (const)
-  callee +8:39 CheckContext.signature -> @CheckContext.signature
+  callee +8:23 CheckContext.signature -> @CheckContext.signature
   callee +9:29 FunctionSig.writtenArity -> @FunctionSig.writtenArity
 function checkCallbackMethod(ctx: CheckContext, call: Node, access: Node, args: Node, scope: Scope): i32 -> @checkCallbackMethod
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true

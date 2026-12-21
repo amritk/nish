@@ -33363,6 +33363,16 @@ const DECLARED = [
       why: "std/json-typed.ts's JsonDecoder gains the coercion fields (reason, stopped, repairCount, maxRepairs and their neighbours), so the program lays the decoder out wider, its declared methods take a larger dereferenceable size, and every later value renumbers",
     },
   ]),
+  // WP95 S2 (#2479): a `??` default in std/net/fetch.ts and std/release.ts lowers to a select where the ternary branched.
+  ...[
+    ["bench/std-release.ts", "fetch.ll"],
+    ["bench/std-release.ts", "release.ll"],
+  ].map(([program, file]) => ({
+    program,
+    file,
+    changelog: "?? and ?. in place of null-test ternaries",
+    why: "a null-test ternary that picked a value or a default is now `??`, which lowers to an icmp ne and a select where the ternary branched to cond.true and cond.false blocks, so the function loses those blocks and every value after it renumbers",
+  })),
 ]
 
 /**

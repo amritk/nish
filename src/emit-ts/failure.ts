@@ -255,7 +255,7 @@ const emittedTagText = (info: StructInfo): string => {
     return "Failure"
   }
   const field = info.field("name")
-  const init: Node | null = field === null ? null : field.initializer
+  const init: Node | null = field?.initializer ?? null
   return init !== null && init.kind === NodeKind.String ? init.text : ""
 }
 

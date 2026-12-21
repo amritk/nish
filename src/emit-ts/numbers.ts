@@ -197,7 +197,7 @@ const typedConstant = (walk: Walk, node: Node, operands: Operands): string | nul
   const annotation = node.children[1]
   const init = node.children[2]
   const element = tableElement(annotation, init)
-  const spelled = element === null ? annotation : element
+  const spelled = element ?? annotation
   const type = spelled.kind === NodeKind.TypeRef ? spelledType(spelled.text) : -1
   if (typeOf(walk, init) >= 0 || (type < 0 && element !== null)) {
     return null
@@ -451,7 +451,7 @@ const foldedText = (walk: Walk, node: Node, type: i32): string | null => {
       return null
     }
     const negated = negation(walk, node, type, x)
-    return negated === null ? `${node.text}${x}` : negated
+    return negated ?? `${node.text}${x}`
   }
   if (node.kind === NodeKind.Binary && node.children.length === 2 && !isCompound(node.text)) {
     const left = node.children[0]
@@ -462,7 +462,7 @@ const foldedText = (walk: Walk, node: Node, type: i32): string | null => {
       return null
     }
     const written = operation(walk, node, node.text, type, a, b)
-    return written === null ? `${a}${between(walk, left.end, right.start)}${b}` : written
+    return written ?? `${a}${between(walk, left.end, right.start)}${b}`
   }
   return null
 }

@@ -1333,7 +1333,7 @@ const walkValues = (walk: HandleWalk, node: Node, depth: i32): void => {
     } else if (result !== null) {
       admitted = resultAdmitted(walk, node, depth)
     }
-    const shown = info !== null ? info : result
+    const shown = info ?? result
     if (!admitted && shown !== null) {
       walk.out.push(new HandleFinding(node, handleValueMessage(shown.name)))
       return
@@ -1357,7 +1357,7 @@ const walkValues = (walk: HandleWalk, node: Node, depth: i32): void => {
 /** The handle class a signature's type names, itself or as the value of a `Result`; `null` otherwise. */
 const signatureHandle = (program: CheckedProgram, table: TypeTable, type: i32): StructInfo | null => {
   const info = handleOf(program, table, type)
-  return info !== null ? info : resultHandleOf(program, table, type)
+  return info ?? resultHandleOf(program, table, type)
 }
 
 /**

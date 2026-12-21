@@ -3936,7 +3936,7 @@ function jsonResetProblem(ctx: CheckContext, cls: StructInfo, path: string[]): s
   local +2:14 field: FieldInfo (const)
   local +6:11 init: Node | null (const)
   local +12:11 assigned: Node | null (const)
-  callee +12:58 jsonCtorAssignment -> @jsonCtorAssignment
+  callee +12:43 jsonCtorAssignment -> @jsonCtorAssignment
   local +14:13 value: Node (const)
   callee +15:17 jsonDefaultProblem -> @jsonDefaultProblem
 function jsonCtorOnlyDefaults(cls: StructInfo): string -> @jsonCtorOnlyDefaults

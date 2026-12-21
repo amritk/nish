@@ -439,7 +439,7 @@ const unsignedMax = (elem: i32): i64 => {
 const namesOtherType = (info: ConstInfo, expr: Node, elem: i32): boolean => {
   if (expr.kind === NodeKind.Ident) {
     const scope = info.scope
-    const target: ConstInfo | null = scope === null ? null : scope.constant(expr.text)
+    const target: ConstInfo | null = scope?.constant(expr.text) ?? null
     return target !== null && target.type !== elem
   }
   for (const child of expr.children) {
@@ -814,7 +814,7 @@ export const isI64MinLiteral = (expr: Node, expected: i32): boolean => {
 
 const foldIdentifier = (ctx: CheckContext, info: ConstInfo, expr: Node): ConstValue => {
   const scope = info.scope
-  const target: ConstInfo | null = scope === null ? null : scope.constant(expr.text)
+  const target: ConstInfo | null = scope?.constant(expr.text) ?? null
   if (target === null) {
     return reject(
       ctx,

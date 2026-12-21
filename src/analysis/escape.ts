@@ -2193,7 +2193,7 @@ export const analyzeEscapes = (
   // that allocates is `this.f = []` written first: stored into the object the
   // caller holds, so it leaks and escapes.
   const owner: StructInfo | null = sig.role === ROLE_CONSTRUCTOR ? sig.owner : null
-  const initializer: Node | null = owner !== null ? owner.allocatingInitializer() : null
+  const initializer: Node | null = owner?.allocatingInitializer() ?? null
   if (initializer !== null) {
     analysis.result.allocLeaks = true
     analysis.result.noteEscape(initializer)
