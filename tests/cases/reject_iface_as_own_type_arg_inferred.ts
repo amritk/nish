@@ -6,4 +6,4 @@ interface Shape {
 
 const measure = <T extends Shape>(s: T): i32 => s.area();
 
-export const main = (s: Shape): i32 => measure(s);
+export const run = (s: Shape): i32 => measure(s);

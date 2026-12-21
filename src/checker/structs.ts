@@ -1967,7 +1967,7 @@ const implementsSignatures = (ctx: CheckContext, cls: StructInfo, iface: StructI
       )
       return false
     }
-    if (!sameSignature(want, got)) {
+    if (!signatureMatches(want, got)) {
       ctx.error(
         cls.decl.children[0],
         `Class \`${spelled(ctx, cls)}\` does not implement \`${spelled(ctx, iface)}\`: method \`${method}\` is \`${describeSignature(ctx, got)}\` in \`${spelled(ctx, cls)}\` but \`${describeSignature(ctx, want)}\` in \`${spelled(ctx, iface)}\` (each method the interface declares must be one of the class's, taking and returning the same types)`
@@ -1979,7 +1979,7 @@ const implementsSignatures = (ctx: CheckContext, cls: StructInfo, iface: StructI
 }
 
 /** Whether two methods take the same parameter types after `this` and return the same type. */
-const sameSignature = (a: FunctionSig, b: FunctionSig): boolean => {
+const signatureMatches = (a: FunctionSig, b: FunctionSig): boolean => {
   if (a.returnType !== b.returnType || a.paramTypes.length !== b.paramTypes.length) {
     return false
   }

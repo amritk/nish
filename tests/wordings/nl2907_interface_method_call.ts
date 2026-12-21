@@ -2,4 +2,4 @@
 interface Shape {
   area(): i32;
 }
-export const main = (s: Shape): i32 => s.area();
+export const run = (s: Shape): i32 => s.area();

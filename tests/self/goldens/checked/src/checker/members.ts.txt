@@ -3701,6 +3701,7 @@ import CheckedProgram from "./program" -> struct CheckedProgram
 import ROLE_CONSTRUCTOR from "./program" -> const ROLE_CONSTRUCTOR
 import SpreadCopy from "./program" -> struct SpreadCopy
 import STRUCT_CLASS from "./program" -> const STRUCT_CLASS
+import STRUCT_INTERFACE from "./program" -> const STRUCT_INTERFACE
 import StructInfo from "./program" -> struct StructInfo
 import simdCompareMessage from "../features/simd/simd" -> function @simdCompareMessage
 import refuseStorageLength from "../features/module-storage/storage" -> function @refuseStorageLength
@@ -3942,97 +3943,101 @@ function exposeMethod(ctx: CheckContext, method: FunctionSig): void -> @exposeMe
 function checkMethodCall(ctx: CheckContext, expr: Node, scope: Scope): i32 -> @checkMethodCall [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
-  calls: CheckContext.errorAtProperty CheckContext.errorFix CheckContext.errorType CheckContext.textOf CheckedProgram.isCollections Node.constructor StructInfo.field StructInfo.method StructInfo.methodTemplate TypeTable.isArray TypeTable.isFnRef TypeTable.isNullable TypeTable.isOpaque TypeTable.isResult TypeTable.isStruct TypeTable.isUnion TypeTable.isVector TypeTable.refOf TypeTable.typeName checkArrayMethod checkCollectionForEach checkExpression checkFailureQuery checkGenericCall checkMapGet checkMethodArguments checkReferenceCall checkResultMethod checkStringMethod checkWalkIterable checkWrapCall dateRefusal exposeMethod isBoundDate isChannelSend isCollectionStruct isFailureQuery isMapOwner isNumeric isWalkIterable isWrapCall linkReceiver nish_panic_index nish_panic_overflow nish_str_concat nish_str_eq nullableHint nullableReference opaqueMemberMessage opaqueReferenceMessage recordRegionCall recordUpdateFusion refuseCollectionMember refuseNullableCall refuseParameterMember refuseSecretMember refuseTemporalBag simdCompareMessage spawnFormFor structOf toStringFix unionMemberMessage unwrapParens
-  pointer ctx: size=464 writesThrough=true captured=true passedTo=linkReceiver#0 checkExpression#0 refuseSecretMember#0 CheckContext.errorAtProperty#0 nullableHint#0 refuseParameterMember#0 CheckContext.errorAtProperty#0 unionMemberMessage#0 isWrapCall#0 checkWrapCall#0 isFailureQuery#0 checkFailureQuery#0 checkStringMethod#0 checkResultMethod#0 CheckContext.errorAtProperty#0 checkArrayMethod#0 CheckContext.errorType#0 CheckContext.textOf#0 toStringFix#0 CheckContext.textOf#0 CheckContext.errorFix#0 structOf#0 isWalkIterable#0 checkWalkIterable#0 checkCollectionForEach#0 refuseCollectionMember#0 checkMapGet#0 checkGenericCall#0 exposeMethod#0 checkExpression#0 checkReferenceCall#0 CheckContext.textOf#0 nullableReference#0 refuseNullableCall#0 CheckContext.textOf#0 CheckContext.errorAtProperty#0 CheckContext.errorAtProperty#0 CheckContext.errorAtProperty#0 refuseTemporalBag#0 checkMethodArguments#0 exposeMethod#0 recordUpdateFusion#0
+  calls: CheckContext.errorAtProperty CheckContext.errorFix CheckContext.errorType CheckContext.textOf CheckedProgram.isCollections Node.constructor StructInfo.field StructInfo.method StructInfo.methodTemplate StructInfo.signature TypeTable.isArray TypeTable.isFnRef TypeTable.isNullable TypeTable.isOpaque TypeTable.isResult TypeTable.isStruct TypeTable.isUnion TypeTable.isVector TypeTable.refOf TypeTable.typeName checkArrayMethod checkCollectionForEach checkExpression checkFailureQuery checkGenericCall checkMapGet checkMethodArguments checkReferenceCall checkResultMethod checkStringMethod checkWalkIterable checkWrapCall dateRefusal exposeMethod isBoundDate isChannelSend isCollectionStruct isFailureQuery isMapOwner isNumeric isWalkIterable isWrapCall linkReceiver nish_panic_index nish_panic_overflow nish_str_concat nish_str_eq nullableHint nullableReference opaqueMemberMessage opaqueReferenceMessage recordRegionCall recordUpdateFusion refuseCollectionMember refuseNullableCall refuseParameterMember refuseSecretMember refuseTemporalBag simdCompareMessage spawnFormFor structOf toStringFix unionMemberMessage unwrapParens
+  pointer ctx: size=464 writesThrough=true captured=true passedTo=linkReceiver#0 checkExpression#0 refuseSecretMember#0 CheckContext.errorAtProperty#0 nullableHint#0 refuseParameterMember#0 CheckContext.errorAtProperty#0 unionMemberMessage#0 isWrapCall#0 checkWrapCall#0 isFailureQuery#0 checkFailureQuery#0 checkStringMethod#0 checkResultMethod#0 CheckContext.errorAtProperty#0 checkArrayMethod#0 CheckContext.errorType#0 CheckContext.textOf#0 toStringFix#0 CheckContext.textOf#0 CheckContext.errorFix#0 structOf#0 isWalkIterable#0 checkWalkIterable#0 checkCollectionForEach#0 refuseCollectionMember#0 checkMapGet#0 checkGenericCall#0 exposeMethod#0 checkExpression#0 checkReferenceCall#0 CheckContext.textOf#0 nullableReference#0 refuseNullableCall#0 CheckContext.textOf#0 CheckContext.errorAtProperty#0 CheckContext.errorAtProperty#0 CheckContext.errorAtProperty#0 CheckContext.errorAtProperty#0 refuseTemporalBag#0 checkMethodArguments#0 exposeMethod#0 recordUpdateFusion#0
   pointer expr: size=40 writesThrough=true captured=true passedTo=isWrapCall#1 checkWrapCall#1 isFailureQuery#1 checkFailureQuery#1 checkStringMethod#1 checkResultMethod#1 checkArrayMethod#1 CheckContext.errorType#1 toStringFix#1 isWalkIterable#2 checkWalkIterable#1 checkCollectionForEach#1 checkMapGet#1 checkGenericCall#1 checkReferenceCall#1 checkMethodArguments#1 recordRegionCall#1 recordUpdateFusion#1
   pointer scope: size=56 writesThrough=true captured=true passedTo=checkExpression#2 refuseParameterMember#6 checkWrapCall#2 checkFailureQuery#3 checkStringMethod#4 checkResultMethod#5 checkArrayMethod#5 checkWalkIterable#5 checkCollectionForEach#5 checkMapGet#4 checkGenericCall#3 checkExpression#2 checkReferenceCall#4 checkMethodArguments#5
   stackSites=1 stackLocals=1
-  local -129:9 access: Node (const)
-  local -128:9 receiverExpr: Node (const)
-  local -127:9 receiver: i32 (const)
-  callee -127:20 linkReceiver -> @linkReceiver
-  callee -127:60 checkExpression -> @checkExpression
-  local -123:9 args: Node (const)
-  callee -122:7 refuseSecretMember -> @refuseSecretMember
-  callee -119:7 TypeTable.isNullable -> @TypeTable.isNullable
-  callee -117:5 CheckContext.errorAtProperty -> @CheckContext.errorAtProperty
-  callee -115:46 TypeTable.typeName -> @TypeTable.typeName
-  callee -115:81 nullableHint -> @nullableHint
-  callee -111:7 refuseParameterMember -> @refuseParameterMember
-  callee -108:7 TypeTable.isUnion -> @TypeTable.isUnion
-  callee -107:5 CheckContext.errorAtProperty -> @CheckContext.errorAtProperty
-  callee -107:33 unionMemberMessage -> @unionMemberMessage
-  callee -104:7 isWrapCall -> @isWrapCall
-  callee -103:12 checkWrapCall -> @checkWrapCall
-  callee -101:7 isFailureQuery -> @isFailureQuery
-  callee -100:12 checkFailureQuery -> @checkFailureQuery
-  callee -97:12 checkStringMethod -> @checkStringMethod
-  callee -95:7 TypeTable.isResult -> @TypeTable.isResult
-  callee -94:12 checkResultMethod -> @checkResultMethod
-  callee -92:7 TypeTable.isArray -> @TypeTable.isArray
-  callee -90:38 TypeTable.isVector -> @TypeTable.isVector
-  callee -90:57 TypeTable.refOf -> @TypeTable.refOf
-  callee -89:7 CheckContext.errorAtProperty -> @CheckContext.errorAtProperty
-  callee -87:9 simdCompareMessage -> @simdCompareMessage
-  callee -87:39 TypeTable.typeName -> @TypeTable.typeName
-  callee -87:58 TypeTable.refOf -> @TypeTable.refOf
-  callee -83:12 checkArrayMethod -> @checkArrayMethod
-  callee -81:7 TypeTable.isFnRef -> @TypeTable.isFnRef
-  callee -80:12 CheckContext.errorType -> @CheckContext.errorType
-  callee -80:32 opaqueReferenceMessage -> @opaqueReferenceMessage
-  callee -80:55 CheckContext.textOf -> @CheckContext.textOf
-  callee -78:8 TypeTable.isStruct -> @TypeTable.isStruct
-  local -75:11 name: Node (const)
-  callee -75:18 new Node -> @Node.constructor
-  local -74:11 fix: Edit[] (const)
-  callee -74:17 toStringFix -> @toStringFix
-  local -72:11 hint: string (const)
-  callee -71:25 isNumeric -> @isNumeric
-  callee -70:45 CheckContext.textOf -> @CheckContext.textOf
-  callee -70:56 unwrapParens -> @unwrapParens
-  local -68:11 message: string (const)
-  callee -68:61 TypeTable.typeName -> @TypeTable.typeName
-  callee -67:5 CheckContext.errorFix -> @CheckContext.errorFix
-  local -64:9 info: StructInfo | null (const)
-  callee -64:16 structOf -> @structOf
-  callee -60:7 isWalkIterable -> @isWalkIterable
-  callee -59:12 checkWalkIterable -> @checkWalkIterable
-  callee -57:36 isCollectionStruct -> @isCollectionStruct
-  callee -57:65 CheckedProgram.isCollections -> @CheckedProgram.isCollections
-  callee -56:12 checkCollectionForEach -> @checkCollectionForEach
-  callee -56:60 isMapOwner -> @isMapOwner
-  callee -54:7 refuseCollectionMember -> @refuseCollectionMember
-  callee -51:32 isCollectionStruct -> @isCollectionStruct
-  callee -51:61 CheckedProgram.isCollections -> @CheckedProgram.isCollections
-  callee -50:12 checkMapGet -> @checkMapGet
-  local -48:9 method: FunctionSig | null (const)
-  callee -48:18 StructInfo.method -> @StructInfo.method
-  local -44:9 template: TemplateInfo | null (let)
-  callee -44:20 StructInfo.methodTemplate -> @StructInfo.methodTemplate
-  local -42:11 form: string (const)
-  callee -42:43 spawnFormFor -> @spawnFormFor
-  callee -40:18 StructInfo.methodTemplate -> @StructInfo.methodTemplate
-  local -37:13 type: i32 (const)
-  callee -37:20 checkGenericCall -> @checkGenericCall
-  local -36:13 instance: FunctionSig | null (const)
-  callee -34:9 exposeMethod -> @exposeMethod
-  local -29:11 field: FieldInfo | null (const)
-  callee -29:19 StructInfo.field -> @StructInfo.field
-  callee -28:27 TypeTable.isFnRef -> @TypeTable.isFnRef
-  local -27:13 held: i32 (const)
-  callee -27:20 checkExpression -> @checkExpression
-  callee -26:43 checkReferenceCall -> @checkReferenceCall
-  callee -26:79 CheckContext.textOf -> @CheckContext.textOf
-  callee -24:27 nullableReference -> @nullableReference
-  callee -23:14 refuseNullableCall -> @refuseNullableCall
-  callee -23:46 CheckContext.textOf -> @CheckContext.textOf
-  callee -21:9 TypeTable.isOpaque -> @TypeTable.isOpaque
-  callee -20:7 CheckContext.errorAtProperty -> @CheckContext.errorAtProperty
-  callee -20:35 opaqueMemberMessage -> @opaqueMemberMessage
-  callee -20:55 TypeTable.typeName -> @TypeTable.typeName
-  callee -17:9 isBoundDate -> @isBoundDate
-  callee -15:7 CheckContext.errorAtProperty -> @CheckContext.errorAtProperty
-  callee -15:35 dateRefusal -> @dateRefusal
+  local -140:9 access: Node (const)
+  local -139:9 receiverExpr: Node (const)
+  local -138:9 receiver: i32 (const)
+  callee -138:20 linkReceiver -> @linkReceiver
+  callee -138:60 checkExpression -> @checkExpression
+  local -134:9 args: Node (const)
+  callee -133:7 refuseSecretMember -> @refuseSecretMember
+  callee -130:7 TypeTable.isNullable -> @TypeTable.isNullable
+  callee -128:5 CheckContext.errorAtProperty -> @CheckContext.errorAtProperty
+  callee -126:46 TypeTable.typeName -> @TypeTable.typeName
+  callee -126:81 nullableHint -> @nullableHint
+  callee -122:7 refuseParameterMember -> @refuseParameterMember
+  callee -119:7 TypeTable.isUnion -> @TypeTable.isUnion
+  callee -118:5 CheckContext.errorAtProperty -> @CheckContext.errorAtProperty
+  callee -118:33 unionMemberMessage -> @unionMemberMessage
+  callee -115:7 isWrapCall -> @isWrapCall
+  callee -114:12 checkWrapCall -> @checkWrapCall
+  callee -112:7 isFailureQuery -> @isFailureQuery
+  callee -111:12 checkFailureQuery -> @checkFailureQuery
+  callee -108:12 checkStringMethod -> @checkStringMethod
+  callee -106:7 TypeTable.isResult -> @TypeTable.isResult
+  callee -105:12 checkResultMethod -> @checkResultMethod
+  callee -103:7 TypeTable.isArray -> @TypeTable.isArray
+  callee -101:38 TypeTable.isVector -> @TypeTable.isVector
+  callee -101:57 TypeTable.refOf -> @TypeTable.refOf
+  callee -100:7 CheckContext.errorAtProperty -> @CheckContext.errorAtProperty
+  callee -98:9 simdCompareMessage -> @simdCompareMessage
+  callee -98:39 TypeTable.typeName -> @TypeTable.typeName
+  callee -98:58 TypeTable.refOf -> @TypeTable.refOf
+  callee -94:12 checkArrayMethod -> @checkArrayMethod
+  callee -92:7 TypeTable.isFnRef -> @TypeTable.isFnRef
+  callee -91:12 CheckContext.errorType -> @CheckContext.errorType
+  callee -91:32 opaqueReferenceMessage -> @opaqueReferenceMessage
+  callee -91:55 CheckContext.textOf -> @CheckContext.textOf
+  callee -89:8 TypeTable.isStruct -> @TypeTable.isStruct
+  local -86:11 name: Node (const)
+  callee -86:18 new Node -> @Node.constructor
+  local -85:11 fix: Edit[] (const)
+  callee -85:17 toStringFix -> @toStringFix
+  local -83:11 hint: string (const)
+  callee -82:25 isNumeric -> @isNumeric
+  callee -81:45 CheckContext.textOf -> @CheckContext.textOf
+  callee -81:56 unwrapParens -> @unwrapParens
+  local -79:11 message: string (const)
+  callee -79:61 TypeTable.typeName -> @TypeTable.typeName
+  callee -78:5 CheckContext.errorFix -> @CheckContext.errorFix
+  local -75:9 info: StructInfo | null (const)
+  callee -75:16 structOf -> @structOf
+  callee -71:7 isWalkIterable -> @isWalkIterable
+  callee -70:12 checkWalkIterable -> @checkWalkIterable
+  callee -68:36 isCollectionStruct -> @isCollectionStruct
+  callee -68:65 CheckedProgram.isCollections -> @CheckedProgram.isCollections
+  callee -67:12 checkCollectionForEach -> @checkCollectionForEach
+  callee -67:60 isMapOwner -> @isMapOwner
+  callee -65:7 refuseCollectionMember -> @refuseCollectionMember
+  callee -62:32 isCollectionStruct -> @isCollectionStruct
+  callee -62:61 CheckedProgram.isCollections -> @CheckedProgram.isCollections
+  callee -61:12 checkMapGet -> @checkMapGet
+  local -59:9 method: FunctionSig | null (const)
+  callee -59:18 StructInfo.method -> @StructInfo.method
+  local -55:9 template: TemplateInfo | null (let)
+  callee -55:20 StructInfo.methodTemplate -> @StructInfo.methodTemplate
+  local -53:11 form: string (const)
+  callee -53:43 spawnFormFor -> @spawnFormFor
+  callee -51:18 StructInfo.methodTemplate -> @StructInfo.methodTemplate
+  local -48:13 type: i32 (const)
+  callee -48:20 checkGenericCall -> @checkGenericCall
+  local -47:13 instance: FunctionSig | null (const)
+  callee -45:9 exposeMethod -> @exposeMethod
+  local -40:11 field: FieldInfo | null (const)
+  callee -40:19 StructInfo.field -> @StructInfo.field
+  callee -39:27 TypeTable.isFnRef -> @TypeTable.isFnRef
+  local -38:13 held: i32 (const)
+  callee -38:20 checkExpression -> @checkExpression
+  callee -37:43 checkReferenceCall -> @checkReferenceCall
+  callee -37:79 CheckContext.textOf -> @CheckContext.textOf
+  callee -35:27 nullableReference -> @nullableReference
+  callee -34:14 refuseNullableCall -> @refuseNullableCall
+  callee -34:46 CheckContext.textOf -> @CheckContext.textOf
+  callee -32:9 TypeTable.isOpaque -> @TypeTable.isOpaque
+  callee -31:7 CheckContext.errorAtProperty -> @CheckContext.errorAtProperty
+  callee -31:35 opaqueMemberMessage -> @opaqueMemberMessage
+  callee -31:55 TypeTable.typeName -> @TypeTable.typeName
+  callee -28:9 isBoundDate -> @isBoundDate
+  callee -26:7 CheckContext.errorAtProperty -> @CheckContext.errorAtProperty
+  callee -26:35 dateRefusal -> @dateRefusal
+  callee -23:9 StructInfo.signature -> @StructInfo.signature
+  local -19:13 iface: string (const)
+  callee -19:21 TypeTable.typeName -> @TypeTable.typeName
+  callee -18:7 CheckContext.errorAtProperty -> @CheckContext.errorAtProperty
   local -12:11 hint: string (const)
   local -11:11 kind: string (const)
   callee -10:5 CheckContext.errorAtProperty -> @CheckContext.errorAtProperty
@@ -4051,7 +4056,7 @@ function checkMapGet(ctx: CheckContext, expr: Node, info: StructInfo, args: Node
   calls: StructInfo.method TypeTable.maybeOf TypeTable.typeName checkMethodArguments internalErrorFor nish_exit nish_panic_index nish_str_concat
   pointer ctx: size=464 writesThrough=true captured=true passedTo=checkMethodArguments#0
   pointer expr: size=40 writesThrough=false captured=false passedTo=checkMethodArguments#1
-  pointer info: size=216 writesThrough=false captured=false passedTo=StructInfo.method#0 StructInfo.method#0
+  pointer info: size=232 writesThrough=false captured=false passedTo=StructInfo.method#0 StructInfo.method#0
   pointer args: size=40 writesThrough=true captured=false passedTo=checkMethodArguments#3
   pointer scope: size=56 writesThrough=true captured=true passedTo=checkMethodArguments#5
   stackSites=0 stackLocals=0
@@ -4081,7 +4086,7 @@ function isWalkIterable(ctx: CheckContext, info: StructInfo, call: Node, access:
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: CheckedProgram.isCollections isCollectionStruct nish_panic_index nish_str_eq unwrapParens
   pointer ctx: size=464 writesThrough=false captured=false
-  pointer info: size=216 writesThrough=false captured=false passedTo=isCollectionStruct#0
+  pointer info: size=232 writesThrough=false captured=false passedTo=isCollectionStruct#0
   pointer call: size=40 writesThrough=false captured=false
   pointer access: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
@@ -4094,7 +4099,7 @@ function walkReaderOf(ctx: CheckContext, info: StructInfo, name: string): Functi
   sharedWrite: via nish_exit
   calls: StructInfo.method internalErrorFor isMapOwner nish_exit nish_str_eq
   pointer ctx: size=464 writesThrough=false captured=false
-  pointer info: size=216 writesThrough=false captured=false passedTo=StructInfo.method#0 isMapOwner#0 StructInfo.method#0
+  pointer info: size=232 writesThrough=false captured=false passedTo=StructInfo.method#0 isMapOwner#0 StructInfo.method#0
   stackSites=0 stackLocals=0
   local +0:9 read: FunctionSig | null (const)
   callee +0:16 StructInfo.method -> @StructInfo.method
@@ -4107,7 +4112,7 @@ function checkWalkIterable(ctx: CheckContext, call: Node, info: StructInfo, acce
   calls: StructInfo.method TypeTable.typeName checkMethodArguments internalErrorFor nish_exit nish_panic_index nish_str_concat walkReaderOf
   pointer ctx: size=464 writesThrough=true captured=true passedTo=checkMethodArguments#0 walkReaderOf#0
   pointer call: size=40 writesThrough=false captured=false passedTo=checkMethodArguments#1
-  pointer info: size=216 writesThrough=false captured=false passedTo=StructInfo.method#0 walkReaderOf#1
+  pointer info: size=232 writesThrough=false captured=false passedTo=StructInfo.method#0 walkReaderOf#1
   pointer access: size=40 writesThrough=false captured=false
   pointer args: size=40 writesThrough=true captured=false passedTo=checkMethodArguments#3
   pointer scope: size=56 writesThrough=true captured=true passedTo=checkMethodArguments#5
@@ -4153,7 +4158,7 @@ function refuseTemporalBag(ctx: CheckContext, info: StructInfo, method: Function
   escaping: name
   calls: CheckContext.error CheckedProgram.struct TypeTable.typeName isOptionsBag nish_panic_index nish_str_concat nish_str_eq temporalMethodMessage
   pointer ctx: size=464 writesThrough=true captured=false passedTo=isOptionsBag#0 CheckContext.error#0
-  pointer info: size=216 writesThrough=false captured=false
+  pointer info: size=232 writesThrough=false captured=false
   pointer method: size=336 writesThrough=false captured=false
   pointer args: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
@@ -4269,12 +4274,23 @@ function takesDeclaredContext(value: Node): boolean -> @takesDeclaredContext
   callee +6:12 takesDeclaredContext -> @takesDeclaredContext
 function hasMethods(info: StructInfo): boolean -> @hasMethods
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer info: size=216 writesThrough=false captured=false
+  pointer info: size=232 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function classLiteralMessage(name: string): string -> @classLiteralMessage
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish_str_concat
   stackSites=0 stackLocals=0
+function interfaceLiteralMessage(ctx: CheckContext, info: StructInfo): string -> @interfaceLiteralMessage
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: TypeTable.typeName nish_str_concat nish_str_eq
+  pointer ctx: size=464 writesThrough=false captured=false
+  pointer info: size=232 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 name: string (const)
+  callee +0:16 TypeTable.typeName -> @TypeTable.typeName
+  local +1:7 maker: string (let)
+  local +2:14 cls: StructInfo (const)
+  callee +4:24 TypeTable.typeName -> @TypeTable.typeName
 function hasSpread(expr: Node): boolean -> @hasSpread [exported]
   facts: effect=read willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer expr: size=40 writesThrough=false captured=false
@@ -4300,7 +4316,7 @@ function checkSpreadSource(ctx: CheckContext, spread: Node, info: StructInfo, li
   calls: CheckContext.error StructInfo.field TypeTable.isNullable TypeTable.isStruct TypeTable.isUnion TypeTable.secretInner TypeTable.typeName checkExpression isBoundDate isCollectionStruct isThreadsStruct nish_panic_index nish_str_concat reportSpreadField setByNameAfter structOf
   pointer ctx: size=464 writesThrough=true captured=true passedTo=checkExpression#0 CheckContext.error#0 CheckContext.error#0 structOf#0 CheckContext.error#0 CheckContext.error#0 reportSpreadField#0
   pointer spread: size=40 writesThrough=false captured=false passedTo=setByNameAfter#1
-  pointer info: size=216 writesThrough=false captured=false passedTo=StructInfo.field#0 reportSpreadField#3
+  pointer info: size=232 writesThrough=false captured=false passedTo=StructInfo.field#0 reportSpreadField#3
   pointer literal: size=40 writesThrough=false captured=false passedTo=setByNameAfter#0
   pointer scope: size=56 writesThrough=true captured=true passedTo=checkExpression#2
   stackSites=0 stackLocals=0
@@ -4351,8 +4367,8 @@ function reportSpreadField(ctx: CheckContext, value: Node, source: StructInfo, i
   calls: CheckContext.error TypeTable.typeName nish_str_concat
   pointer ctx: size=464 writesThrough=true captured=false passedTo=CheckContext.error#0 CheckContext.error#0 CheckContext.error#0
   pointer value: size=40 writesThrough=false captured=false passedTo=CheckContext.error#1 CheckContext.error#1 CheckContext.error#1
-  pointer source: size=216 writesThrough=false captured=false
-  pointer info: size=216 writesThrough=false captured=false
+  pointer source: size=232 writesThrough=false captured=false
+  pointer info: size=232 writesThrough=false captured=false
   pointer field: size=120 writesThrough=false captured=false
   pointer into: size=120 writesThrough=false captured=false
   stackSites=0 stackLocals=0
@@ -4399,9 +4415,9 @@ function checkObjectLiteral(ctx: CheckContext, expr: Node, scope: Scope, want: i
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via CheckContext.errorType
   escaping: want
-  calls: CheckContext.error CheckContext.errorType StructInfo.field TypeTable.assignable TypeTable.isEntered TypeTable.isStruct TypeTable.stripNull TypeTable.typeName checkExpression checkSpreadSource classLiteralMessage errorKind errorLiteralMessage hasMethods hasSpread holderLiteralMessage isThreadsStruct namedIn nish_array_grow nish_panic_index nish_str_concat nish_str_eq recordSpreadCopies reportOverwritten secretFieldOf structOf takesDeclaredContext
-  pointer ctx: size=464 writesThrough=true captured=true passedTo=CheckContext.errorType#0 CheckContext.errorType#0 structOf#0 CheckContext.errorType#0 CheckContext.errorType#0 errorKind#0 CheckContext.errorType#0 CheckContext.errorType#0 checkSpreadSource#0 reportOverwritten#0 CheckContext.error#0 CheckContext.error#0 checkExpression#0 CheckContext.error#0 CheckContext.error#0 recordSpreadCopies#0
-  pointer expr: size=40 writesThrough=false captured=false passedTo=hasSpread#0 CheckContext.errorType#1 CheckContext.errorType#1 CheckContext.errorType#1 CheckContext.errorType#1 CheckContext.errorType#1 CheckContext.errorType#1 checkSpreadSource#3 CheckContext.error#1 recordSpreadCopies#1
+  calls: CheckContext.error CheckContext.errorType StructInfo.field TypeTable.assignable TypeTable.isEntered TypeTable.isStruct TypeTable.stripNull TypeTable.typeName checkExpression checkSpreadSource classLiteralMessage errorKind errorLiteralMessage hasMethods hasSpread holderLiteralMessage interfaceLiteralMessage isThreadsStruct namedIn nish_array_grow nish_panic_index nish_str_concat nish_str_eq recordSpreadCopies reportOverwritten secretFieldOf structOf takesDeclaredContext
+  pointer ctx: size=464 writesThrough=true captured=true passedTo=CheckContext.errorType#0 CheckContext.errorType#0 structOf#0 CheckContext.errorType#0 CheckContext.errorType#0 errorKind#0 CheckContext.errorType#0 CheckContext.errorType#0 CheckContext.errorType#0 interfaceLiteralMessage#0 checkSpreadSource#0 reportOverwritten#0 CheckContext.error#0 CheckContext.error#0 checkExpression#0 CheckContext.error#0 CheckContext.error#0 recordSpreadCopies#0
+  pointer expr: size=40 writesThrough=false captured=false passedTo=hasSpread#0 CheckContext.errorType#1 CheckContext.errorType#1 CheckContext.errorType#1 CheckContext.errorType#1 CheckContext.errorType#1 CheckContext.errorType#1 CheckContext.errorType#1 checkSpreadSource#3 CheckContext.error#1 recordSpreadCopies#1
   pointer scope: size=56 writesThrough=true captured=true passedTo=checkSpreadSource#4 checkExpression#2
   stackSites=4 stackLocals=4
   callee +0:20 TypeTable.isStruct -> @TypeTable.isStruct
@@ -4426,42 +4442,44 @@ function checkObjectLiteral(ctx: CheckContext, expr: Node, scope: Scope, want: i
   callee +38:12 CheckContext.errorType -> @CheckContext.errorType
   callee +38:32 classLiteralMessage -> @classLiteralMessage
   callee +38:52 TypeTable.typeName -> @TypeTable.typeName
-  local +42:9 seen: string[] (const)
-  local +43:9 named: Node[] (const)
-  local +44:9 spread: string[] (const)
-  local +45:9 sources: StructInfo[] (const)
-  local +46:7 spreadFailed: boolean (let)
-  local +47:14 prop: Node (const)
-  local +49:13 source: StructInfo | null (const)
-  callee +49:22 checkSpreadSource -> @checkSpreadSource
-  local +54:18 field: FieldInfo (const)
-  local +55:13 k: i32 (let)
-  callee +59:13 reportOverwritten -> @reportOverwritten
-  local +72:11 field: FieldInfo | null (const)
-  callee +72:19 StructInfo.field -> @StructInfo.field
-  callee +74:7 CheckContext.error -> @CheckContext.error
-  callee +74:28 TypeTable.typeName -> @TypeTable.typeName
-  local +77:9 duplicate: boolean (let)
-  local +78:16 name: string (const)
-  callee +84:7 CheckContext.error -> @CheckContext.error
-  local +89:11 value: Node (const)
-  local +93:11 context: i32 (const)
-  callee +93:21 takesDeclaredContext -> @takesDeclaredContext
-  callee +93:52 TypeTable.isEntered -> @TypeTable.isEntered
-  local +94:11 got: i32 (const)
-  callee +94:17 checkExpression -> @checkExpression
-  callee +95:29 TypeTable.assignable -> @TypeTable.assignable
-  local +96:13 spelled: string (const)
-  callee +96:23 TypeTable.typeName -> @TypeTable.typeName
-  callee +97:7 CheckContext.error -> @CheckContext.error
-  callee +99:40 TypeTable.typeName -> @TypeTable.typeName
-  callee +99:115 TypeTable.typeName -> @TypeTable.typeName
-  local +106:14 field: FieldInfo (const)
-  callee +110:29 namedIn -> @namedIn
-  callee +110:59 namedIn -> @namedIn
-  callee +111:7 CheckContext.error -> @CheckContext.error
-  callee +113:33 TypeTable.typeName -> @TypeTable.typeName
-  callee +118:3 recordSpreadCopies -> @recordSpreadCopies
+  callee +43:12 CheckContext.errorType -> @CheckContext.errorType
+  callee +43:32 interfaceLiteralMessage -> @interfaceLiteralMessage
+  local +47:9 seen: string[] (const)
+  local +48:9 named: Node[] (const)
+  local +49:9 spread: string[] (const)
+  local +50:9 sources: StructInfo[] (const)
+  local +51:7 spreadFailed: boolean (let)
+  local +52:14 prop: Node (const)
+  local +54:13 source: StructInfo | null (const)
+  callee +54:22 checkSpreadSource -> @checkSpreadSource
+  local +59:18 field: FieldInfo (const)
+  local +60:13 k: i32 (let)
+  callee +64:13 reportOverwritten -> @reportOverwritten
+  local +77:11 field: FieldInfo | null (const)
+  callee +77:19 StructInfo.field -> @StructInfo.field
+  callee +79:7 CheckContext.error -> @CheckContext.error
+  callee +79:28 TypeTable.typeName -> @TypeTable.typeName
+  local +82:9 duplicate: boolean (let)
+  local +83:16 name: string (const)
+  callee +89:7 CheckContext.error -> @CheckContext.error
+  local +94:11 value: Node (const)
+  local +98:11 context: i32 (const)
+  callee +98:21 takesDeclaredContext -> @takesDeclaredContext
+  callee +98:52 TypeTable.isEntered -> @TypeTable.isEntered
+  local +99:11 got: i32 (const)
+  callee +99:17 checkExpression -> @checkExpression
+  callee +100:29 TypeTable.assignable -> @TypeTable.assignable
+  local +101:13 spelled: string (const)
+  callee +101:23 TypeTable.typeName -> @TypeTable.typeName
+  callee +102:7 CheckContext.error -> @CheckContext.error
+  callee +104:40 TypeTable.typeName -> @TypeTable.typeName
+  callee +104:115 TypeTable.typeName -> @TypeTable.typeName
+  local +111:14 field: FieldInfo (const)
+  callee +115:29 namedIn -> @namedIn
+  callee +115:59 namedIn -> @namedIn
+  callee +116:7 CheckContext.error -> @CheckContext.error
+  callee +118:33 TypeTable.typeName -> @TypeTable.typeName
+  callee +123:3 recordSpreadCopies -> @recordSpreadCopies
 function checkMemberAssignment(ctx: CheckContext, expr: Node, scope: Scope): i32 -> @checkMemberAssignment [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
@@ -4532,7 +4550,7 @@ function refuseCollectionMember(ctx: CheckContext, info: StructInfo, at: Node, c
   escaping: call
   calls: CheckContext.errorAtProperty CheckedProgram.isCollections TypeTable.typeName isCollectionStruct isMapOwner iteratorPlaceReason nish_str_concat nish_str_eq
   pointer ctx: size=464 writesThrough=true captured=false passedTo=CheckContext.errorAtProperty#0 CheckContext.errorAtProperty#0 iteratorPlaceReason#0 CheckContext.errorAtProperty#0 CheckContext.errorAtProperty#0
-  pointer info: size=216 writesThrough=false captured=false passedTo=isCollectionStruct#0 isMapOwner#0
+  pointer info: size=232 writesThrough=false captured=false passedTo=isCollectionStruct#0 isMapOwner#0
   pointer at: size=40 writesThrough=false captured=false passedTo=CheckContext.errorAtProperty#1 CheckContext.errorAtProperty#1 iteratorPlaceReason#1 CheckContext.errorAtProperty#1 CheckContext.errorAtProperty#1
   stackSites=0 stackLocals=0
   callee +0:8 isCollectionStruct -> @isCollectionStruct
@@ -4570,7 +4588,7 @@ function assignableReadonly(ctx: CheckContext, info: StructInfo, target: Node, r
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: StructInfo.field nish_str_eq
   pointer ctx: size=464 writesThrough=false captured=false
-  pointer info: size=216 writesThrough=false captured=false passedTo=StructInfo.field#0
+  pointer info: size=232 writesThrough=false captured=false passedTo=StructInfo.field#0
   pointer target: size=40 writesThrough=false captured=false
   pointer receiverExpr: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0

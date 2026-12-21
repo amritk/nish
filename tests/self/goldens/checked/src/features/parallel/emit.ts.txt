@@ -4152,7 +4152,7 @@ function lockWord(emitter: Emitter, info: StructInfo, name: string): FieldInfo -
   escaping: name
   calls: StructInfo.field internalErrorFor nish_arena_mark nish_arena_release nish_exit nish_str_concat
   pointer emitter: size=456 writesThrough=false captured=false
-  pointer info: size=216 writesThrough=false captured=false passedTo=StructInfo.field#0
+  pointer info: size=232 writesThrough=false captured=false passedTo=StructInfo.field#0
   stackSites=0 stackLocals=0
   local +0:9 field: FieldInfo | null (const)
   callee +0:17 StructInfo.field -> @StructInfo.field
@@ -4331,7 +4331,7 @@ function closeHandle(emitter: Emitter, info: StructInfo, object: string, nullabl
   escaping: object
   calls: Emitter.llvm IRFunction.emit IRFunction.emitValue IRFunction.newBlock IRFunction.placeBlock closeHandle closeNative internalErrorFor loadField lockWord nish_exit nish_panic_index nish_str_concat
   pointer emitter: size=456 writesThrough=true captured=false passedTo=Emitter.llvm#0 lockWord#0 loadField#0 closeHandle#0 closeNative#0
-  pointer info: size=216 writesThrough=true captured=true passedTo=lockWord#1 loadField#1
+  pointer info: size=232 writesThrough=true captured=true passedTo=lockWord#1 loadField#1
   stackSites=0 stackLocals=0
   local +0:7 done: IRBlock | null (let)
   local +2:11 open: IRBlock (const)

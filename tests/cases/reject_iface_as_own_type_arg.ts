@@ -4,6 +4,11 @@ interface Shape {
   area(): i32;
 }
 
-const measure = <T extends Shape>(s: T): i32 => s.area();
+class Holder<T extends Shape> {
+  item: T;
+  constructor(item: T) {
+    this.item = item;
+  }
+}
 
-export const main = (s: Shape): i32 => measure<Shape>(s);
+export const run = (h: Holder<Shape>): i32 => h.item.area();
