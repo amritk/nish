@@ -875,7 +875,11 @@ compile=()
 for flag in "${common[@]}"; do
   case "$flag" in -fuse-ld=*|-Wl,*) ;; *) compile+=("$flag") ;; esac
 done
-compile+=(${optimise[@]+"${optimise[@]}"} ${slp[@]+"${slp[@]}"})
+compile+=(${optimise[@]+"${optimise[@]}"})
+# SQLite and gfx compile to native objects outside LTO, with `compile` less
+# `slp`: they keep LLVM's default, which no bench of theirs was measured off.
+native_compile=("${compile[@]}")
+compile+=(${slp[@]+"${slp[@]}"})
 # A program's modules are .ll alone, and clang warns that a -U it cannot
 # apply to one went unused, so their compile leaves the FORTIFY pair out.
 module_compile=()
@@ -1134,7 +1138,7 @@ gfx_objects() {
 if [ -n "$sqlite_to" ]; then
   mkdir -p -- "$sqlite_to"
   sqlite_to=$(cd -- "$sqlite_to" && pwd)
-  sqlite_units "$sqlite_to" "${compile[@]}"
+  sqlite_units "$sqlite_to" "${native_compile[@]}"
   exit 0
 fi
 
@@ -1209,7 +1213,7 @@ fi
 # under `set -u` is a fatal "unbound variable" -- bash 4.4 made it legal, which is
 # why Linux never noticed. `pgo`, `elf`, `strip_flag` and `libs` are all empty on
 # ordinary builds, so please do not simplify these back.
-case "$profile" in debug|speed|size) sqlite_objects "${compile[@]}"; gfx_objects "${compile[@]}" ;; esac
+case "$profile" in debug|speed|size) sqlite_objects "${native_compile[@]}"; gfx_objects "${native_compile[@]}" ;; esac
 # A package's own C sources join the inputs here, after the runtime's halves
 # and SQLite were decided from the IR alone, so a source can neither stand in
 # for runtime.c nor be taken for one of its siblings. clang compiles each by
@@ -1824,7 +1828,7 @@ case "$profile" in
     # SQLite's API stays inside the addon: a Node linked against a system
     # libsqlite3 exports the same names, and a call bound to that copy would
     # run another version with other options.
-    sqlite_objects "${compile[@]}" -fPIC -fvisibility=hidden
+    sqlite_objects "${native_compile[@]}" -fPIC -fvisibility=hidden
     "$CC" "${common[@]}" "${optimise[@]}" -I"$node_inc" -I"$runtime_inc" \
       "${shared[@]}" "${gc[@]}" ${strip_flag[@]+"${strip_flag[@]}"} "${inputs[@]}" -lm -o "$out" ;;
   *) echo "error: unknown profile '$profile'" >&2; exit 2 ;;

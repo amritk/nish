@@ -64761,8 +64761,10 @@ if (!only || "speed-flags".includes(only)) {
     shim,
     [
       "#!/usr/bin/env bash",
+      'call=$(mktemp -p "$SPEED_FLAGS_KEEP" XXXXXXXX.args)',
       'for a in "$@"; do',
       '  printf "%s\\n" "$a" >> "$SPEED_FLAGS_LOG"',
+      '  printf "%s\\n" "$a" >> "$call"',
       '  case "$a" in *.ll) cp -- "$a" "$(mktemp -p "$SPEED_FLAGS_KEEP" XXXXXXXX.ll)" ;; esac',
       "done",
       'exec clang "$@"',
@@ -64770,10 +64772,11 @@ if (!only || "speed-flags".includes(only)) {
     ].join("\n"),
     { mode: 0o755 }
   )
-  // Links res_basic under `args`, and answers the link, every argument clang
-  // was given, and the .ll copies clang read. build.sh runs its clang calls in
-  // parallel, so each copy takes a unique mktemp name.
-  const linkWith = (label, args) => {
+  // Links `inputs` (res_basic and the runtime) under `args`, and answers the
+  // link, every argument clang was given, each call's arguments, and the .ll
+  // copies clang read. build.sh runs its clang calls in parallel, so each copy
+  // and each call's log takes a unique mktemp name.
+  const linkWith = (label, args, inputs = [ll, path.join(root, "runtime", "runtime.c")]) => {
     const keep = path.join(dir, label)
     fs.mkdirSync(keep, { recursive: true })
     const log = path.join(dir, `${label}.log`)
@@ -64781,7 +64784,7 @@ if (!only || "speed-flags".includes(only)) {
     const exe = path.join(dir, `res_basic_${label}`)
     const linked = spawnSync(
       "bash",
-      [path.join(root, "scripts", "build.sh"), ll, path.join(root, "runtime", "runtime.c"), "-o", exe, ...args],
+      [path.join(root, "scripts", "build.sh"), ...inputs, "-o", exe, ...args],
       {
         cwd: root,
         encoding: "utf8",
@@ -64790,8 +64793,12 @@ if (!only || "speed-flags".includes(only)) {
       }
     )
     const argv = fs.readFileSync(log, "utf8").split("\n").filter((a) => a !== "")
-    const copies = fs.readdirSync(keep).map((f) => fs.readFileSync(path.join(keep, f), "utf8"))
-    return { linked, exe, argv, copies }
+    const kept = fs.readdirSync(keep)
+    const copies = kept.filter((f) => f.endsWith(".ll")).map((f) => fs.readFileSync(path.join(keep, f), "utf8"))
+    const calls = kept
+      .filter((f) => f.endsWith(".args"))
+      .map((f) => fs.readFileSync(path.join(keep, f), "utf8").split("\n").filter((a) => a !== ""))
+    return { linked, exe, argv, copies, calls }
   }
   const groupsOf = (ir) => ir.split("\n").filter((l) => /^attributes #\d+ = \{/.test(l))
   const tuned = (ir) => groupsOf(ir).filter((g) => g.includes('"tune-cpu"='))
@@ -64820,18 +64827,35 @@ if (!only || "speed-flags".includes(only)) {
     // The horizontal-reduction seed is off in both halves of an LTO build: the
     // compile alone or the link alone still packs vec3's loop
     // (docs/perf-gaps.md, "vec3"). The link half needs lld (or ld64).
-    const seedOff = (i) => speed.argv[i] === "-mllvm" && speed.argv[i + 1] === "-slp-vectorize-hor=false"
+    // The one-command link above passes the seed flag on its own line, so a
+    // compile half is read from `--runtime-objects`, whose `-c` compiles take
+    // `compile` and nothing else, as the run cache's runtime build does.
+    const seedOff = (argv) =>
+      argv.some((a, i) => a === "-mllvm" && argv[i + 1] === "-slp-vectorize-hor=false")
     check(
-      `${name}: the speed profile turns off SLP's horizontal-reduction seed in the compile`,
-      speed.argv.some((_, i) => seedOff(i)),
+      `${name}: the speed profile's one-command link turns off SLP's horizontal-reduction seed`,
+      seedOff(speed.argv),
       shownSpeed
     )
-    if (speed.argv.includes("-fuse-ld=lld")) {
+    const objects = linkWith("speed_objects", ["--profile", "speed", "--runtime-objects", path.join(dir, "objects")], [
+      path.join(root, "runtime", "runtime.c"),
+    ])
+    const compiles = objects.calls.filter((call) => call.includes("-c"))
+    check(
+      `${name}: the speed profile's -c compile turns off SLP's horizontal-reduction seed`,
+      objects.linked.status === 0 && compiles.length > 0 && compiles.every(seedOff),
+      `${shown(objects.linked)}\n${compiles.map((call) => call.join(" ")).join("\n")}`
+    )
+    // GNU ld and gold take no -mllvm, so a link without lld (or ld64) gets
+    // the compile half alone; that host is told so rather than passed.
+    if (speed.argv.includes("-fuse-ld=lld") || process.platform === "darwin") {
       check(
         `${name}: the speed profile turns off SLP's horizontal-reduction seed in the LTO link`,
         speed.argv.includes("-Wl,-mllvm,-slp-vectorize-hor=false"),
         shownSpeed
       )
+    } else {
+      skip(`${name}: no lld on this host, so the LTO link's horizontal-reduction flag is not checked`)
     }
     check(
       `${name}: the module's own .ll is left untuned`,
