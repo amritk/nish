@@ -10,9 +10,9 @@
     "spectral": { "n": 800, "instructions": 320661641 },
     "sieve": { "n": 1000000, "instructions": 280329096 },
     "strbuild": { "n": 131072, "instructions": 50921598, "commit": "1908baed", "valgrind": "valgrind-3.26.0" },
-    "vec3": { "n": 6000000, "instructions": 294152280 },
+    "vec3": { "n": 6000000, "instructions": 318154148, "commit": "cbe0d2f59", "valgrind": "valgrind-3.22.0" },
     "result": { "n": 40000000, "instructions": 340148536 },
-    "math": { "n": 200000, "instructions": 260779457 },
+    "math": { "n": 200000, "instructions": 264354078, "commit": "cbe0d2f59", "valgrind": "valgrind-3.22.0" },
     "map-proto-ordered": { "n": 16384, "instructions": 252753014, "commit": "ad6c33f02", "valgrind": "valgrind-3.26.0" },
     "map-proto-ordered-fp": { "n": 16384, "instructions": 225189033, "commit": "29df7c141", "valgrind": "valgrind-3.26.0" },
     "map-proto-ordered-fp32": { "n": 16384, "instructions": 238218022, "commit": "29df7c141", "valgrind": "valgrind-3.26.0" },
@@ -92,6 +92,8 @@
     { "row": "std-json-typed", "from": 157840537, "to": 158506537, "why": "The closed-world proof removes skipJsonText's panic sites, so it and its callees become readonly, and LLVM allocates registers differently in JsonTokenizer.string: the inlined jsonTokSkipPlain spills limit to the stack and reloads it, and a cmov gains a mov. That is 3 more instructions on each of 222,000 calls (+666,000, cachegrind on -g builds of main and this branch); no proof takes a slower form, the cost is register allocation only", "pr": 2539 },
     { "row": "std-failure", "from": 281779647, "to": 286132213, "why": "each Failure now stores its code's text and its error class tag (one enum-table load and two stores, 64 to 80 bytes a Failure), which hasCode and the class tag read; 286,132,213 against 281,779,605 for main's compiler in the same container", "pr": null },
     { "row": "temporal-tzif", "from": 151347539, "to": 152386217, "why": "A TZif rule year whose start and end meet now counts as an end in tzifRuleIsDst (TZ-5), so every year's end test runs, and tzifRuleChange walks up to 100 events (TZ-6); both are correctness fixes found by fuzz-smoke, measured +0.69% (151,347,539 to 152,386,217)", "pr": 3085 },
-    { "row": "std-json-typed", "from": 158506537, "to": 160444954, "why": "WP61 S2 coerce: the generated decoder no longer inlines JsonDecoder.integer at its second call site (callgrind on -g speed builds, n=2000: 66,000 to 132,000 outlined calls at about 41 Ir each, +2.35M Ir), though integer() is back to its base size with the coerce path in integerMiss; same-container base 158,526,296, head 160,444,954 (+1.21%)", "pr": 3510 }
+    { "row": "std-json-typed", "from": 158506537, "to": 160444954, "why": "WP61 S2 coerce: the generated decoder no longer inlines JsonDecoder.integer at its second call site (callgrind on -g speed builds, n=2000: 66,000 to 132,000 outlined calls at about 41 Ir each, +2.35M Ir), though integer() is back to its base size with the coerce path in integerMiss; same-container base 158,526,296, head 160,444,954 (+1.21%)", "pr": 3510 },
+    { "row": "vec3", "from": 294152280, "to": 318154148, "why": "the speed profile turns off SLP's horizontal-reduction seed (-slp-vectorize-hor=false, compile and LTO link), so f64 sum reductions stay scalar: vec3's dot products retire more instructions but run faster (interleaved, 7 rounds, Xeon @ 2.30GHz: 252.8 ms against 281.8 ms for main's compiler, A-vs-A band 1.7%), and math is level (1846.1 ms against 1855.0 ms, band 0.2%); same-container base 294,154,163 and 260,786,133, head 318,154,148 and 264,354,078", "pr": null },
+    { "row": "math", "from": 260779457, "to": 264354078, "why": "the speed profile turns off SLP's horizontal-reduction seed (-slp-vectorize-hor=false, compile and LTO link), so f64 sum reductions stay scalar: vec3's dot products retire more instructions but run faster (interleaved, 7 rounds, Xeon @ 2.30GHz: 252.8 ms against 281.8 ms for main's compiler, A-vs-A band 1.7%), and math is level (1846.1 ms against 1855.0 ms, band 0.2%); same-container base 294,154,163 and 260,786,133, head 318,154,148 and 264,354,078", "pr": null }
   ]
 }
