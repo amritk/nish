@@ -804,6 +804,49 @@ const optionalDefault = (init: Node): boolean => {
   }
 }
 
+/** Whether `arg` is an argument the `new` initializer path writes from constants: a literal or an enum member. */
+const constantArgument = (ctx: CheckContext, arg: Node): boolean =>
+  optionalDefault(arg) ||
+  (arg.kind === NodeKind.Member &&
+    arg.children[0].kind === NodeKind.Ident &&
+    ctx.program.enumNamed(arg.children[0].text) !== null)
+
+/**
+ * Whether a class field's `init` is one the constructor evaluates (WP65 S3)
+ * rather than a constant the emitter stores: anything but a literal, an enum
+ * member, `[]` and a `new` of a plain class with constant arguments. Those
+ * keep the path they had before S3, so a program that compiled then is
+ * lowered exactly as it was; `lowerFieldInitializers` turns the rest into
+ * assignments at the top of the constructor.
+ */
+const evaluatedInitializer = (ctx: CheckContext, init: Node): boolean => {
+  switch (init.kind) {
+    case NodeKind.Empty:
+      return false
+    case NodeKind.Array:
+      return init.children.length > 0
+    case NodeKind.Member:
+      return !(init.children[0].kind === NodeKind.Ident && ctx.program.enumNamed(init.children[0].text) !== null)
+    case NodeKind.New: {
+      const callee = init.children[0]
+      if (callee.kind !== NodeKind.Ident || init.children[1].children.length > 0) {
+        return true
+      }
+      if (ctx.program.struct(callee.text) === null || ctx.program.structTemplate(callee.text) !== null) {
+        return true
+      }
+      for (const arg of init.children[2].children) {
+        if (!constantArgument(ctx, arg)) {
+          return true
+        }
+      }
+      return false
+    }
+    default:
+      return !optionalDefault(init)
+  }
+}
+
 /** One field of a class or interface, appended to `owner`. */
 const collectField = (ctx: CheckContext, owner: StructInfo, decl: Node): void => {
   const name = decl.children[0].text
@@ -907,7 +950,16 @@ const collectField = (ctx: CheckContext, owner: StructInfo, decl: Node): void =>
   const initializer = decl.children[2]
   if (initializer.kind !== NodeKind.Empty) {
     const notLiteral = `${what}: initializers must be literals (assign other values in the constructor)`
-    if (optional && !optionalDefault(initializer)) {
+    const evaluated = owner.kind === STRUCT_CLASS && !optional && evaluatedInitializer(ctx, initializer)
+    if (evaluated) {
+      // Run by the constructor (`lowerFieldInitializers`), which refuses one
+      // that reads the object or the constructor's own names. A secret is
+      // made where its owner can see it wiped, never as a side effect of `new`.
+      if (type !== T_ERROR && ctx.table.holdsSecret(type)) {
+        ctx.error(initializer, `${what} holds a secret, so its initializer must be a literal: assign it in the constructor`)
+        field.initializer = initializer
+      }
+    } else if (optional && !optionalDefault(initializer)) {
       // An optional field's default is stored by every object literal that
       // leaves the field out, and `--emit-ts` writes it into each such
       // literal, so it is a value that reads the same anywhere: no fresh `[]`
@@ -941,7 +993,9 @@ const collectField = (ctx: CheckContext, owner: StructInfo, decl: Node): void =>
     // which is a second complaint about the line the first one is about.
     // stage0 says one thing here because it throws out of the class
     // (`tests/cases/reject_cls_field_init_type`).
-    field.initializer = initializer
+    if (!evaluated) {
+      field.initializer = initializer
+    }
   }
   owner.fieldIndex.set(name, owner.fields.length)
   owner.fields.push(field)
@@ -1308,6 +1362,113 @@ const declareMethodTemplate = (ctx: CheckContext, owner: StructInfo, decl: Node)
   owner.methodTemplates.set(name, owner.methodTemplateList.length)
   owner.methodTemplateList.push(template)
   ctx.program.methodTemplateList.push(template)
+}
+
+/**
+ * The first name in `node` an evaluated field initializer may not read, or
+ * `""`: `this`, whose fields are not all stored yet, and a name the
+ * constructor declares, which TypeScript resolves outside the constructor
+ * but the lowered assignment would resolve inside it. `ctorNames` holds the
+ * constructor's parameters and the names its body declares at its top level.
+ */
+const constructorRead = (node: Node, ctorNames: StringSet): string => {
+  if (node.kind === NodeKind.This) {
+    return "this"
+  }
+  if (node.kind === NodeKind.Ident && ctorNames.has(node.text)) {
+    return node.text
+  }
+  for (const child of node.children) {
+    const found = constructorRead(child, ctorNames)
+    if (found !== "") {
+      return found
+    }
+  }
+  return ""
+}
+
+/**
+ * WP65 S3: each field initializer `collectField` left to the constructor
+ * (`evaluatedInitializer`) becomes `this.f = <initializer>` at the top of the
+ * constructor's body, in declaration order, after the constant initializers
+ * the prologue stores; a class with none gets a constructor with no
+ * parameters. The declaration is rewritten in place, so `--emit-ts`, the
+ * definite-assignment pass and every later instantiation of a generic class
+ * read the constructor as if it had been written that way.
+ */
+const lowerFieldInitializers = (ctx: CheckContext, owner: StructInfo, decl: Node): void => {
+  const members = decl.children[3].children
+  let ctorDecl: Node | null = null
+  for (const member of members) {
+    if (member.kind === NodeKind.Constructor && ctorDecl === null) {
+      ctorDecl = member
+    }
+  }
+  const ctorNames = new StringSet()
+  if (ctorDecl !== null) {
+    for (const param of ctorDecl.children[0].children) {
+      if (param.kind === NodeKind.Param) {
+        ctorNames.add(param.children[0].text)
+      }
+    }
+    for (const statement of ctorDecl.children[1].children) {
+      if (statement.kind === NodeKind.VarDecl && statement.children[0].kind === NodeKind.Ident) {
+        ctorNames.add(statement.children[0].text)
+      }
+    }
+  }
+  const lowered: Node[] = []
+  const none: Node[] = []
+  for (const member of members) {
+    if (member.kind !== NodeKind.Field || (member.flags & (FLAG_OPTIONAL | FLAG_STATIC)) !== 0) {
+      continue
+    }
+    const init = member.children[2]
+    if (!evaluatedInitializer(ctx, init)) {
+      continue
+    }
+    const field = owner.field(member.children[0].text)
+    if (field === null || field.decl !== member || field.initializer !== null || field.type === T_ERROR) {
+      continue
+    }
+    const read = constructorRead(init, ctorNames)
+    if (read !== "") {
+      const what = `Field \`${field.name}\` of class \`${spelled(ctx, owner)}\``
+      const reason =
+        read === "this"
+          ? "reads `this`, whose fields are not all stored when it runs"
+          : `reads \`${read}\`, which the constructor declares`
+      ctx.error(init, `${what}: its initializer ${reason} (assign the field in the constructor)`)
+      // Kept, as a refused literal's is, so the definite-assignment pass does
+      // not follow this with a second complaint about the same field.
+      field.initializer = init
+      continue
+    }
+    const program = ctx.program
+    const self = program.newNode(NodeKind.This, member.start, member.start, "", none)
+    const target = program.newNode(NodeKind.Member, member.start, init.end, field.name, [self])
+    const store = program.newNode(NodeKind.Binary, member.start, init.end, "=", [target, init])
+    lowered.push(program.newNode(NodeKind.ExprStmt, member.start, init.end, "", [store]))
+    member.children[2] = program.newNode(NodeKind.Empty, init.end, init.end, "", none)
+  }
+  if (lowered.length === 0) {
+    return
+  }
+  if (ctorDecl === null) {
+    const params = ctx.program.newNode(NodeKind.List, decl.end, decl.end, "", none)
+    const body = ctx.program.newNode(NodeKind.Block, decl.end, decl.end, "", lowered)
+    const made = ctx.program.newNode(NodeKind.Constructor, decl.end, decl.end, "", [params, body])
+    members.push(made)
+    ctx.program.grewNodes()
+    collectConstructor(ctx, owner, made)
+    return
+  }
+  const body = ctorDecl.children[1]
+  for (const statement of body.children) {
+    lowered.push(statement)
+  }
+  body.children = lowered
+  ctx.program.grewNodes()
 }
 
 const collectConstructor = (ctx: CheckContext, owner: StructInfo, decl: Node): void => {
@@ -1785,6 +1946,7 @@ export const collectStructMembers = (ctx: CheckContext, info: StructInfo): void 
         collectConstructor(ctx, info, member)
       }
     }
+    lowerFieldInitializers(ctx, info, decl)
     rejectEmptyHandle(ctx, info, decl)
     checkHolderReleaser(ctx, info)
     markErrorTag(ctx, info)
