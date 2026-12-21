@@ -2891,6 +2891,13 @@ and the `tests/run.js` check "reduce-recipe: after opt -O2 each recommended
 loop holds a vector and no panic call, and each form it replaces holds no
 vector" pins the x86-64 IR verdicts.
 
+S0 comes first, because every later bar is a ratio against it. S1 comes before
+S3 because it is cheaper, withdraws nothing, and is aimed at the gap that was
+measured. S2 is independent and can be taken at any point after S0. S3 waits
+for S1, because S1's result says whether the byte half of S3 is needed at all.
+S6a and S6b are independent of each other and of S2 and S3, and either can go
+first; S6c waits for both, because its bar is a ratio against what they leave.
+
 #### S12: `Math.sign` on floats
 
 S12 changes no lowering. #1043 recorded `bench/math`'s `sign-float` 4 to 5%
@@ -2907,7 +2914,7 @@ as `bench/run.mjs` builds them:
 | Nish, a copy of it | 171.1 | 197.0 | 171.1 to 293.1 |
 | C `-O3` | 201.3 | 208.0 | 201.3 to 426.7 |
 | C `-O3`, a copy of it | 201.3 | 265.1 | 201.3 to 426.5 |
-| scale by 2^1074, then clamp to ±1 | 187.2 | 211.1 | 187.2 to 351.8 |
+| scale by 2^537 twice, then clamp to ±1 | 187.2 | 211.1 | 187.2 to 351.8 |
 | `fabs(x)` against the smallest subnormal | 190.5 | 242.4 | 190.5 to 382.8 |
 | C's two compares and two selects | 202.4 | 236.1 | 202.4 to 403.1 |
 | integer compare on the bits | 204.5 | 252.3 | 204.5 to 373.1 |
@@ -2919,10 +2926,12 @@ hand-edited IR of the same program, and each prints the checksum C prints
 (`sign-float 1439546821`).
 
 LLVM turns the lowering's compare and select into one branch round the
-`andpd`/`orpd` pair, and C's twin into two masks with no branch:
+`andpd`/`orpd` pair, and C's twin into two masks with no branch. Each side is
+the load and the sign; the rest of a pass, the checksum and the loop, is left
+out:
 
 ```asm
-; Nish: 17 instructions a pass            ; C: 25 instructions a pass
+; Nish: 5 of a pass's 17 instructions     ; C: 13 of a pass's 25
 movsd   xmm3, [r12+rdx*8]                 movsd    xmm3, [rcx+rdi*8]
 ucomisd xmm2, xmm3   ; 0 or NaN?          movapd   xmm4, xmm3
 je      next         ; keep the operand   cmpltsd  xmm4, xmm0   ; x < 0
@@ -2950,13 +2959,6 @@ The CPU of #1043's figures is not recorded and was not retested. A costlier
 branch there would explain its gap, but that is a guess. If the gap shows
 again, the clamp is the branch-free form to try first: it is exact for `-0`,
 NaN and subnormals, and costs 9.9% here.
-
-S0 comes first, because every later bar is a ratio against it. S1 comes before
-S3 because it is cheaper, withdraws nothing, and is aimed at the gap that was
-measured. S2 is independent and can be taken at any point after S0. S3 waits
-for S1, because S1's result says whether the byte half of S3 is needed at all.
-S6a and S6b are independent of each other and of S2 and S3, and either can go
-first; S6c waits for both, because its bar is a ratio against what they leave.
 
 ---
 
