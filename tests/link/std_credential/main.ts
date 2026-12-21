@@ -503,18 +503,21 @@ const heldFor = (store: CredentialStore): i32 => {
 
 /** A child that was stopped while it held the lock, or -1. */
 const frozenWriter = (lock: string, service: string): i32 => {
-  const pid: i32 = spawn(["timeout", "--foreground", "60", selfPath(), "churn", service])
+  // A writer keeps what each pass allocates, so a loop starts a new one before
+  // that grows. The loop ends when a writer is refused or killed.
+  const loop: string = `while "$0" churn ${service}; do :; done`
+  const pid: i32 = spawn(["timeout", "--foreground", "60", "sh", "-c", loop, selfPath()])
   if (pid <= 0) {
     return -1
   }
-  // `timeout` is the child, and the writer is its child, which it names here.
+  // The writer is a grandchild, so it names itself here.
   const named: string = `${SCRATCH}/${service}.pid`
   const deadline: i64 = monotonicNanos() + toI64(30) * SECOND
   while (monotonicNanos() < deadline) {
     const writer: string = textOf(named)
     if (writer.endsWith("\n")) {
-      run(["sh", "-c", `kill -STOP ${writer}`])
-      if (there(lock) && run(["true"]) && there(lock)) {
+      const stopped: boolean = run(["sh", "-c", `kill -STOP ${writer}`])
+      if (stopped && textOf(named) === writer && there(lock) && run(["true"]) && there(lock)) {
         return pid
       }
       run(["sh", "-c", `kill -CONT ${writer}`])
@@ -688,7 +691,7 @@ const add = (writer: string): i32 => {
   return 0
 }
 
-/** Stores one secret again and again until it is refused. */
+/** Stores one secret 200 times: 0 when each was stored, so that the caller starts another. */
 const churn = (service: string): i32 => {
   const named: string = `${SCRATCH}/${service}.pid`
   const self = realpathSync("/proc/self").unwrapOr("")
@@ -697,9 +700,12 @@ const churn = (service: string): i32 => {
     return 1
   }
   const store = new CredentialStore(service, CRED_BACKEND_FILE)
-  const deadline: i64 = monotonicNanos() + toI64(50) * SECOND
   const bytes: u8[] = filled(5000)
-  while (put(store, "alice", bytes) === "OK" && monotonicNanos() < deadline) {}
+  for (let i: i32 = 0; i < 200; i = i + 1) {
+    if (put(store, "alice", bytes) !== "OK") {
+      return 1
+    }
+  }
   return 0
 }
 
