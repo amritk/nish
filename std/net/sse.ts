@@ -99,7 +99,7 @@ const SSE_IN_ID: i32 = 5
 const SSE_IN_RETRY: i32 = 6
 
 /** A limit as the parser uses it: 0 for one below 0, and at most `SSE_LIMIT_MAX`. */
-const clampLimit = (n: i32): i32 => Math.max(0, Math.min(n, SSE_LIMIT_MAX))
+const clampLimit = (n: i32): i32 => Math.max(Math.min(n, SSE_LIMIT_MAX), 0)
 
 /** `n` zero bytes, none when `n` is below 1. */
 const zeros = (n: i32): u8[] => {
