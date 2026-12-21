@@ -4626,13 +4626,13 @@ function collectStructMembers(ctx: CheckContext, info: StructInfo): void -> @col
   callee +62:13 StringMap.has -> @StringMap.has
   callee +63:11 duplicateMember -> @duplicateMember
   callee +65:11 collectField -> @collectField
-  callee +67:99 plainSignature -> @plainSignature
-  callee +69:9 collectSignature -> @collectSignature
-  callee +73:3 checkJsonOptions -> @checkJsonOptions
-  callee +74:3 markAtomicClass -> @markAtomicClass
-  local +75:9 floor: i32 (const)
-  callee +75:17 computeLayout -> @computeLayout
-  callee +77:3 reportWastefulPadding -> @reportWastefulPadding
+  callee +70:9 plainSignature -> @plainSignature
+  callee +73:9 collectSignature -> @collectSignature
+  callee +77:3 checkJsonOptions -> @checkJsonOptions
+  callee +78:3 markAtomicClass -> @markAtomicClass
+  local +79:9 floor: i32 (const)
+  callee +79:17 computeLayout -> @computeLayout
+  callee +81:3 reportWastefulPadding -> @reportWastefulPadding
 function markTemplateImplements(program: CheckedProgram, decl: Node): void -> @markTemplateImplements [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:9

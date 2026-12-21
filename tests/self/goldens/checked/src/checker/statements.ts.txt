@@ -4545,14 +4545,14 @@ function refuseMembers(ctx: CheckContext, owner: Node, members: Node): void -> @
   callee +25:7 CheckContext.error -> @CheckContext.error
   local +27:13 signature: string (const)
   callee +28:7 CheckContext.error -> @CheckContext.error
-  callee +29:89 plainSignature -> @plainSignature
-  callee +30:7 CheckContext.error -> @CheckContext.error
-  callee +30:25 interfaceMethodMessage -> @interfaceMethodMessage
-  callee +32:7 CheckContext.error -> @CheckContext.error
-  callee +36:8 isIteratorMethod -> @isIteratorMethod
-  callee +37:8 leftToCollector -> @leftToCollector
-  callee +44:7 CheckContext.error -> @CheckContext.error
-  callee +46:5 sweepForms -> @sweepForms
+  callee +32:8 plainSignature -> @plainSignature
+  callee +34:7 CheckContext.error -> @CheckContext.error
+  callee +34:25 interfaceMethodMessage -> @interfaceMethodMessage
+  callee +36:7 CheckContext.error -> @CheckContext.error
+  callee +40:8 isIteratorMethod -> @isIteratorMethod
+  callee +41:8 leftToCollector -> @leftToCollector
+  callee +48:7 CheckContext.error -> @CheckContext.error
+  callee +50:5 sweepForms -> @sweepForms
 function sweepTypeParameters(ctx: CheckContext, list: Node): void -> @sweepTypeParameters
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via CheckContext.error
