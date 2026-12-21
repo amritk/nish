@@ -34,7 +34,7 @@ stand-in PostgreSQL (`pg.ts` there) that answers the entry's query with known
 rows, and refuses it. It serves on `0.0.0.0`, as HttpArena runs it, and asks
 for `/baseline11` on `127.0.0.2`, `127.0.0.32` and `127.0.0.160`, over TLS 1.3
 on 8081 on `127.0.0.2` and `127.0.0.32` as `connections-1m-tls`'s validate.sh
-check does (skipped, with the reason, where the host's loopback does not hold
+check did (skipped, with the reason, where the host's loopback does not hold
 the address), and holds 200
 keep-alive connections idle for 6 s. It starts the server with `slots` 0, as
 the CMD does, and checks the slots that gave each listener. It runs one worker,
@@ -147,7 +147,8 @@ These are a 4-CPU cloud container's figures (Linux 6.18, node v22.23.5,
 16 GB), not HttpArena's server's; `wrk`'s request rates on this box are
 noise and are not a claim. `docs/BENCHMARKS.md` names the commit.
 
-`connections-1m-tls` asks for its million as TLS 1.3 sessions against 8081,
+HttpArena has since removed `connections-1m-tls`, and `meta.json` no longer
+lists it; its route and these measurements stay. The profile asked for its million as TLS 1.3 sessions against 8081,
 spread over the same 32 addresses (HttpArena commit
 `58f61745bfe5c323cc6841f27b8518f017951686`: `scripts/lib/profiles.sh`,
 `scripts/lib/tools/gcannon.sh`, and `scripts/validate.sh`, which asks for
@@ -263,8 +264,7 @@ of this was run under the cap or at 64 workers: it is these figures'
 arithmetic.
 
 Keeping the record buffers and handshake state only while they are used (the
-open finding below) is what would raise the ceiling. The profile stays
-entered because the ramp scores what is held.
+open finding below) is what would raise the ceiling.
 
 Open finding, not changed here: most of a held session's cost is state
 `std/net/tls-tcp.ts` keeps for the whole connection. A connection borrows
@@ -327,3 +327,8 @@ directory's code:
   `redis:7-alpine` were pulled from `mirror.gcr.io` and tagged.
 - Both images' apt sources were switched from `http://` to `https://`, because
   the sandbox's proxy refuses plain HTTP.
+
+## Placement against the board
+
+`placement/` runs HttpArena's own `benchmark.sh` on every profile `meta.json`
+lists, against named entries of its board, on a 4-CPU container.

@@ -13,7 +13,7 @@ FROM ubuntu:24.04
 # A failed download fails the build rather than piping nothing into sh.
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 
-ARG NISH_VERSION=0.54.0
+ARG NISH_VERSION=0.74.0
 
 RUN apt-get update \
  && apt-get install -y --no-install-recommends ca-certificates curl clang-18 lld-18 llvm-18 \
