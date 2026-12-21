@@ -692,13 +692,11 @@ entry's range (1.38–1.46 M) lies wholly inside the explicit entry's
 (1.35–1.85 M, 1.29 M with base-again): 3 of the explicit entry's 10 rounds
 are at or below the async entry's best, and 7 are above it. "Outside" is
 the median 11.4% below against a 5.7% band, not a split of the rounds. The
-same command in "TechEmpower: the gate after serve's depth-first bursts and
-batched sends" (BENCHMARKS.md, and the stage 6 row of §10) put both cells
-inside, 1,024 at +15.8% against a 9.6% band and 4,096 at +3.2% against
-2.9%. This run does not repeat either: 1,024 reads −11.4% and 4,096 −7.1%,
-so "4,096 is inside" did not hold here. Neither run changes the work a
-request costs (the callgrind table), so the two disagree on throughput
-spread alone.
+same command on `main` at `580b30b46`, in "TechEmpower: the gate after
+serve's depth-first bursts and batched sends" (BENCHMARKS.md), puts both
+cells outside too, 1,024 at −13.4% against a 3.4% band and 4,096 at −4.6%
+against 2.7%. Its callgrind medians for these cells are the ones in the
+table above: 3,830 and 5,686 at 1,024, 3,842 and 5,704 at 4,096.
 
 **What separates 1,024 from 4,096 is not the async entry's work.** Each
 side's instructions a request differ by under 0.5% between the two
@@ -706,8 +704,9 @@ connection counts, and the gap differs by 6. What moves is the explicit
 entry's throughput: at 1,024 its ten rounds spread over 1.29–1.85 M, with 7
 of them at 1.59 M or more, and at 4,096 all ten fall to 1.18–1.48 M, while
 the async entry falls less, from 1.41 M to 1.24 M. Whatever slows the
-explicit entry at 4,096 is outside the instructions callgrind counts: it is
-kernel and client time, which this profile does not split.
+explicit entry at 4,096 is outside the instructions callgrind counts. Kernel
+and client time are where it could be, but this profile does not measure
+them, so the cause is not established.
 The async entry's peak RSS is 3.5 to 3.7 times the explicit one's
 (the task slots). Its cache cost was not measured, so it is not named as a
 cause.
@@ -1379,24 +1378,24 @@ read with no library-only route around them; the construct is the route
   not met. The 2026-12-17 run judges three cells (`plaintext` 1024 and
   4096, `json` 16) and finds only `json` 16 inside (BENCHMARKS.md, "TechEmpower:
   the gate after the in-place start and the router's block scan"). The
-  2026-12-19 run, after serve's depth-first bursts and batched sends, finds
-  `plaintext` 1024 and 4096 inside and `json` 16 inside in one of its two
-  after runs only. Its interleaved `bench/serve-plain/tfb-ab.sh` run, with an
-  A-vs-A band a cell, puts all three judged cells inside (`json` 16 at −0.8%
-  against a 2.6% band). Counted per request the server handled, the async
+  2026-12-19 `run.sh` run, after serve's depth-first bursts and batched
+  sends, was taken at a branch commit `main` cannot reach. On `main`, the
+  interleaved `bench/serve-plain/tfb-ab.sh` run, with an A-vs-A band a
+  cell, puts `json` 16 inside (+0.1% against a 4.7% band) and `plaintext`
+  outside at 1,024 (−13.4% against 3.4%) and 4,096 (−4.6% against 2.7%)
+  (BENCHMARKS.md, "TechEmpower: the gate after serve's depth-first bursts
+  and batched sends"). Counted per request the server handled, the async
   entry runs 5,676 to 5,704 instructions a request on `plaintext` at 256 to
-  4,096 connections and 8,317 on `json` at 16, so #3292's sixth criterion
+  4,096 connections and 8,365 on `json` at 16, so #3292's sixth criterion
   (6,282 and 9,348) is met at every cell. Divided by the responses `wrk`
-  counted instead, `plaintext` 4,096 reads 6,511, because `wrk` stops with
+  counted instead, `plaintext` 4,096 reads 6,589, because `wrk` stops with
   up to 65,536 pipelined requests sent that the server has largely handled.
   The gap to the explicit entry is the task each request runs as and
   `Router.match`: the one cut tried in `Router.match` (a `nish:simd` compare
   in `routerSameBytes`) is not exercised by this app's routes (their static
   path table is 15 bytes, so no range has 16 bytes after it), so its 1
   instruction a request is noise, and it is not kept; the
-  task is the `async` handler's API, which #1637 keeps. The 1,024 cell's
-  margin comes from the explicit entry's spread between rounds, not from the
-  async entry doing less work. The
+  task is the `async` handler's API, which #1637 keeps. @@REGATE@@ The
   peak RSS fell by about 30 MiB (BENCHMARKS.md, "TechEmpower: the gate after
   serve's depth-first bursts and batched sends").
 
