@@ -7141,7 +7141,7 @@ The other runs change `--conns` to 18000 and drop or add `--shuffle`. 50,000 con
 | shuffled | 10,000 | 6.57 [6.50–6.59] | 5.10 [5.09–5.18] | −22.4% | 953.7 [952.3–959.9] | 920.1 [912.8–939.1] |
 | shuffled | 18,000 | 7.10 [7.02–7.19] | 5.21 [5.14–5.25] | −26.6% | 958.6 [936.8–989.0] | 932.4 [912.5–957.7] |
 
-Runtime LL is the LL read plus write misses of the functions `runtime-net.c` and `runtime-uring.c` define, self cost; runtime Ir is their instructions. The bands of runtime LL are 0.03 to 0.17 a request. In slot order the new side misses 0.44 a request more at both points, past every band. Shuffled, it misses 1.47 fewer at 10,000 and 1.89 fewer at 18,000, again past every band. Runtime Ir is lower in every row; at three points every new round is below every base round, and shuffled at 18,000 the two sides' ranges overlap.
+Runtime LL is the LL read plus write misses of the functions `runtime-net.c` and `runtime-uring.c` define, self cost; runtime Ir is their instructions. The bands of runtime LL are 0.05 to 0.17 a request. In slot order the new side misses 0.44 a request more at both points, past every band. Shuffled, it misses 1.47 fewer at 10,000 and 1.89 fewer at 18,000, again past every band. Runtime Ir is lower in every row; at three points every new round is below every base round, and shuffled at 18,000 the two sides' ranges overlap.
 
 ### The process
 
