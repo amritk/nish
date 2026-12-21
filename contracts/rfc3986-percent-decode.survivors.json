@@ -177,11 +177,6 @@
     },
     {
       "file": "std/net/url.ts",
-      "line": 698,
-      "reason": "deleting a four-octet lead's length leaves the third and fourth octets checked all the same; a sequence cut short then meets the zero padding after the decoded bytes, which is refused as no continuation octet"
-    },
-    {
-      "file": "std/net/url.ts",
       "line": 702,
       "reason": "weakening one half of the cut-short guard leaves the other half, or the zero padding after the decoded bytes, which is refused as no continuation octet, to refuse a sequence cut short"
     },

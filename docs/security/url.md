@@ -1,10 +1,13 @@
-# Security record: `nish/net/url` — percent-decoding, path segments, query strings, URL parsing
+# Security record: `nish/net/url` — percent-decoding and encoding, path segments, query strings, form bodies, URL parsing
 
 The record of `nish/net/url` (#717): percent-decoding (RFC 3986 §2.1, the
 WHATWG URL Standard's percent-decode), splitting a request target's path into
 segments (RFC 3986 §3.3) and reading its query as
 `application/x-www-form-urlencoded` pairs; and parsing an absolute URL into
-its parts and resolving a reference against one (RFC 3986 §3 and §5, #994).
+its parts and resolving a reference against one (RFC 3986 §3 and §5, #994);
+and percent-encoding a component, a path segment or a form value and writing an
+`application/x-www-form-urlencoded` body (the WHATWG URL Standard's encode sets
+and form serializer, #2071).
 It says what the module refuses and with what, what it caps and where the cap
 is set, what it allocates, and the test that pins each property. It is written
 with the code, against `main` at `7611faf` (the byte API) and `b116907` (the
@@ -28,12 +31,18 @@ not strict dotted-decimal IPv4, an IPv6 zone. Five properties are accepted
 bound, and a host's trailing dot is kept, so `a.com.` is a different origin
 from `a.com`.
 
+The encoders answer a code, never a panic, for every bad argument, before they
+write a byte. Every byte is written as the standard's set for it says, and
+decoding gives it back. One property is accepted (URL-9): a path segment keeps
+a `\`, and `.` and `..`, as the standard's path set does.
+
 ## Scope
 
 | File | Functions |
 | --- | --- |
 | `std/net/url.ts` | `urlQueryStart`, `percentDecode`, `percentDecodeErrorAt`, `percentDecodePathSegment`; `UrlPathSegments` (`reset`, `next`); `UrlQueryLimits`; `UrlQuery` (`reset`, `next`); `urlQueryFind`; the string forms `urlDecode` and `urlQueryGet`; the helpers `urlCheckWindow`, `urlHexValue`, `urlEscapeAt`, `urlDecodeRun`, `urlKeyEquals`, `urlIsUtf8`, `urlBytesOf`, `urlDecodeString` |
 | `std/net/url.ts` (URL parser) | `Url`; `urlParse`, `urlResolve`, `urlSerialize`, `urlDefaultPort`, `urlOrigin`; the helpers `urlLowerString`, `urlFind`, `urlIsAlpha`, `urlIsDigit`, `urlIsUnreserved`, `urlIsIpv4`, `urlIsIpv6`, `urlLooksNumeric`, `urlReadAuthority`, `urlHostEnd`, `urlPortOf`, `urlIsHostPort` (also `http1EndOfHead`'s `Host` check, H1-9 in [`http1-codec.md`](http1-codec.md)), `urlReadReference`, `urlDotAt`, `urlDotSegment`, `urlSlashFrom`, `urlRemoveDotSegments`, `urlFinish`, `urlMerge`, `urlHostText` |
+| `std/net/url.ts` (encoders) | `percentEncodedLength`, `percentEncode`; `FormWriter` (`add`, `finish`); the helpers `isEncodeSet`, `encodeKeeps`, `encodesToOne`, `upperHexDigit`, `encodeByteAt`, `urlWindowEnd` (shared with `tryPercentDecode`), `formUnitsAreBytes`, `formCodePoint`, `formTextLength`, `formTextAt`, `formDelimiterAt` |
 
 Out of scope: the HTTP/1.1 parser that hands the target over
 (`docs/security/http1-codec.md`); the WHATWG URL Standard's lenient parse (a
@@ -67,6 +76,12 @@ that is a number in disguise and slips past a check that compared strings, a
 resolved reference that climbs above the root with `..` or `%2e%2e`, or a
 serialized URL that reads back as a different one.
 
+For the encoders the attacker writes a value the program puts in a URL or a
+form body: a search term, a file name, a comment. A win is a value that ends
+early or adds a pair (`x&admin=1`), a segment that adds another or starts the
+query (`a/b`, `a?b`), a line end that reaches the request head, a value the
+server decodes to other bytes, a write outside `out`, or a panic.
+
 ## Findings
 
 | Id | Severity | Where | Description | Disposition |
@@ -79,6 +94,7 @@ serialized URL that reads back as a different one.
 | URL-6 | Low | `std/net/url.ts` (`urlParse`) | `http://g` keeps an empty path, as RFC 3986 parses it; an HTTP client that writes the path as the request target sends an empty one. | **Accepted.** The parser answers what was written; RFC 9112 §3.2.1 has the client send `/` for an empty path, and that belongs to the client that builds the request. |
 | URL-7 | Low | `std/net/url.ts` (`urlParse`, `urlResolve`) | No length cap: the work and the `Url` allocated are linear in the string, and a host is not checked against DNS's 253-byte or 63-byte-label limits. | **Accepted.** The string is already in memory when it is parsed, so the program that read it set its size (an HTTP header's cap, a config file's); every scan is linear and none repeats. A host longer than DNS allows fails at resolution. |
 | URL-8 | Low | `std/net/url.ts` (`urlParse`, `urlOrigin`) | A reg-name with a trailing dot is accepted and kept: `http://a.com./` has host `a.com.` and origin `http://a.com.:80`, where `http://a.com/` has `http://a.com:80`, though DNS resolves both to one name. A program that compares hosts or origins as strings sees two. | **Accepted.** The split errs toward "different origin", the safe side for dropping credentials or refusing a redirect; a program that must treat the two as one strips the dot before comparing. `urlOrigin`'s doc and the guide say hosts compare as written. Pinned in `net_url_parse`. |
+| URL-9 | Low | `std/net/url.ts` (`percentEncode` with `URL_ENCODE_PATH_SEGMENT`) | A `\` is written as it is, and so are the segments `.` and `..`. The WHATWG parser reads a `\` in an http URL as `/`, and drops dot segments, so a segment taken from a stranger can still move the path when a browser or Node's `URL` reads it. | **Accepted.** The set is the standard's path percent-encode set, which leaves `\` alone, and no encoding hides a dot segment: `%2e%2e` is read as `..` too. `urlParse` refuses a `\`. The set's doc and the guide tell the program to refuse the three before it encodes. `net_url_encode` pins that `\` and `.` are kept. |
 
 ## Fuzzing
 
@@ -91,6 +107,11 @@ Fuzzed by `tests/fuzz/targets/url.ts`.
 The target ran for 30 minutes (`-max_total_time=1800`, one libFuzzer process on its own GitHub-hosted runner) in the scheduled `fuzz.yml` run of 2026-11-14 on commit `55fbb2d2`, starting from its seed corpus in `tests/fuzz/corpus/<target>/`, built with `-fsanitize=fuzzer,address,undefined` and run with libFuzzer's `-timeout=1 -rss_limit_mb=2048`; every panic, sanitizer report, timeout and OOM counts as a finding. **None found**: no crash, timeout or OOM (the target's own contract check fails by panicking, so it counts too). Its job in the three earlier `fuzz.yml` runs, on 2026-10-30 (started by hand), 10-31 and 11-07, also ended without a finding; each of those runs failed at the workflow level only because its `regex` job failed.
 
 `urlParse`, `urlResolve`, `urlSerialize` and `urlOrigin` are not in the target; the 4,000 seeded strings of `net_url_parse`, under [Properties verified](#properties-verified) drive them.
+
+The target now also encodes its input under each `URL_ENCODE_*` set, checks the
+length against `percentEncodedLength`, decodes it back to the same bytes, and
+checks that one byte less room is refused. That was added after the run above,
+so none of its executions covered the encoders.
 
 ## Properties verified
 
@@ -259,6 +280,31 @@ look up a key with `Arena.used()` where it was; a control push the same meter
 sees proves the meter is not blind. `urlDecode` and `urlQueryGet` allocate
 their answer and are the convenience forms.
 
+**The encoders write what the standard's sets say**
+(`tests/link/net_url_encode`): each of the 256 bytes under each set, alone and
+as one run, against `vectors.ts`. There `URL_ENCODE_COMPONENT` is Node's
+`encodeURIComponent`, `URL_ENCODE_FORM` is `URLSearchParams`, and
+`URL_ENCODE_PATH_SEGMENT` is the standard's path percent-encode set with `/` and
+`%`. So `&`, `=`, `+`, CR and LF never reach a form value unescaped, nor `/`,
+`?`, `#` and `%` a segment. `percentDecode` gives all 256 bytes back from each.
+
+**`FormWriter` writes what `URLSearchParams` writes** (`net_url_encode`): the
+same bytes for whole lists of pairs, among them empty names, repeated names and
+text of one to four UTF-8 bytes a character, and `UrlQuery` with `urlDecode`
+reads the same pairs out. `fetch.ts` sends one such body with `fetchSync`, and
+its server reads the same seven pairs.
+
+**A refused encode writes nothing** (`net_url_encode`, the `refused:` lines): an
+unknown set, a window outside `src`, an `at` outside `out` and too little room
+each answer their code and leave every byte of `out` as it was.
+
+**`percentEncodedLength` and `percentEncode` allocate nothing, and
+`FormWriter.finish` allocates its answer alone**
+(`tests/link/net_url_encode/alloc.ts`): over 10,000 rounds natively,
+`Arena.used()` stays where it was across the two functions under every set, and
+`finish` grows it by what one `new Array<u8>` of the same length does.
+`FormWriter.add` keeps the strings it is given and may grow its two lists.
+
 **Under Node the same bytes** (`std_url` and its four refusal programs, `std_url_escape`, `std_url_pairs`,
 `std_url_space` and `std_url_window`, under `runtime/nish.mjs`): every
 program exits as it does natively and prints the same stdout, and
@@ -294,7 +340,23 @@ Node prelude it exits ${code} and prints expected.out${err === null ? "" : "
 and expected.stderr"}`, all in `tests/run.js`;
 `link/net_url_parse: exits with 0 and stdout matches expected.out` and
 `link/net_url_parse_f64: exits with 0 and stdout matches expected.out`, the
-same `link/${name}` template.
+same `link/${name}` template;
+`link/net_url_encode: exits with 0 and stdout matches expected.out`, the same
+template;
+`link/net_url_encode: under the Node prelude it exits 0 and prints expected.out`;
+`link/net_url_encode: under the Node prelude FormWriter writes half a surrogate pair as URLSearchParams does`;
+`link/net_url_encode: vectors.ts is what generate.mjs writes`;
+`link/net_url_encode: 10,000 rounds of percentEncode and percentEncodedLength leave Arena.used() where it was`;
+`link/net_url_encode: FormWriter.finish allocates its body once and nothing else`;
+`link/net_url_encode: natively FormWriter writes the bytes of text that is no valid UTF-8 as they are`;
+`link/net_url_encode: a form body sent with fetchSync gives its server the same pairs`.
+
+Untested, because each needs an input of hundreds of megabytes:
+`percentEncodedLength` and `percentEncode` answering `URL_DECODE_ERR_SPACE` for
+an encoded length past 2147483647, and `FormWriter.finish` answering an empty
+array for a body past it. `finish`'s test for a negative size, and the index
+tests in `encodeByteAt` and `formDelimiterAt`, cannot be reached: they are there
+so the compiler proves the allocation and the writes.
 
 ## Divergences from Node
 
@@ -334,3 +396,8 @@ Each is deliberate and pinned above.
 - `urlResolve` is RFC 3986 strict: `http:g` against an http base is the
   absolute `http:g`, refused for its missing host, where `URL` reads it as
   the relative `g`.
+- `URL_ENCODE_PATH_SEGMENT` escapes `^`, as the URL Standard's path set does;
+  Node 22's `URL` leaves it.
+- `FormWriter` writes a native string's bytes as they are, valid UTF-8 or not,
+  where `URLSearchParams` writes U+FFFD for half a surrogate pair. Under Node it
+  writes U+FFFD too.

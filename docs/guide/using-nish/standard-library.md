@@ -295,7 +295,7 @@ shown).
 | [`nish/crypto/*`](#nishcrypto) | SHA-2, HMAC, HKDF, ChaCha20-Poly1305, AES-GCM, X25519, Ed25519, P-256 ECDSA, X.509, trust anchors, base64url, bcrypt |
 | [`nish/net/*`](#nishnet) | TLS 1.3, QUIC, HTTP/1.1, HTTP/2, HTTP/3, WebSocket (both sides of its handshake), an HTTP router, static files, form uploads, a PostgreSQL client |
 | [`nish/compress/*`](compression.md) | gzip, zlib and raw DEFLATE, both ways, into buffers you own or streamed; CRC-32 and Adler-32; `nish/net/http-compress` for `Accept-Encoding` and gzip responses |
-| [`nish/net/url`](#nishneturl) | `urlQueryGet` and `urlDecode` for one value; `UrlPathSegments`, `UrlQuery` and `percentDecode` to read a request target in place, allocating nothing; `urlParse`, `urlResolve` and `urlOrigin` for a whole URL |
+| [`nish/net/url`](#nishneturl) | `urlQueryGet` and `urlDecode` for one value; `UrlPathSegments`, `UrlQuery` and `percentDecode` to read a request target in place, allocating nothing; `urlParse`, `urlResolve` and `urlOrigin` for a whole URL; `percentEncode` and `FormWriter` to build a path, a query or a form body |
 | [`nish/net/dns-message`](#nishnetdns-message) | `dnsBuildQuery` and `dnsParseReply`: one DNS question as bytes, and the A or AAAA addresses a reply gives it, following its CNAME chain, with every count and pointer bounded |
 | [`nish/net/dns-config`](#nishnetdns-config) | `dnsParseResolvConf` and `dnsParseHosts`: `/etc/resolv.conf` and `/etc/hosts` read into fixed tables; `dnsHostsFind` and `dnsParseAddress` |
 | [`nish/net/dns-resolver`](#nishnetdns-resolver) | `DnsResolver`: a DNS stub resolver with no I/O of its own, which says what to send and reads what came back; it builds for `wasm32` |
@@ -4519,6 +4519,21 @@ relative `g`. A non-ASCII host is refused, so pass an
 international name in its punycode `xn--` form. An IPv6 host is
 compared as written, so `[::1]` and `[0::1]` are different origins; check
 an address after you resolve the name, never the string, before you trust it.
+
+**To build a URL or a form body**, `FormWriter` joins name and value pairs as
+`URLSearchParams` does, and `percentEncode` encodes bytes into an array of
+yours, sized with `percentEncodedLength`:
+
+| Set | Keeps, beside letters and digits | Use it for |
+| --- | --- | --- |
+| `URL_ENCODE_COMPONENT` | `- _ . ! ~ * ' ( )`, as `encodeURIComponent` | one query key or value |
+| `URL_ENCODE_PATH_SEGMENT` | printable ASCII but `" # % / < > ? ^ { }` and the backquote | one segment of a path |
+| `URL_ENCODE_FORM` | `* - . _`, and a space becomes `+` | one form name or value |
+
+`percentEncode` allocates nothing, and answers the bytes it wrote or a negative
+`URL_*_ERR_*` code, having then written nothing.
+[Building a query or a form body](http-client.md#building-a-query-or-a-form-body)
+shows both.
 
 ## `nish/net/dns-message`
 

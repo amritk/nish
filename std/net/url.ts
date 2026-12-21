@@ -1854,6 +1854,7 @@ export class FormWriter {
   private names: string[]
   private values: string[]
 
+  /** A writer with no pairs yet. */
   constructor() {
     this.names = []
     this.values = []
