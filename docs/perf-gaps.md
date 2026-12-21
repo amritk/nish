@@ -1148,6 +1148,27 @@ No codegen shape keeps the branch, keeps `Err` in line and keeps the
 unroll without biasing the hint toward `Err`. The row stays open with the
 cause named under "Left open".
 
+### #3567: the headline gate run
+
+`taskset -c 3 node bench/run.mjs --interleaved --only
+fib,nbody,spectral,sieve,strbuild,vec3,result --rounds 7 --base
+build/base-nish --gate` (exit 0), on "Intel(R) Xeon(R) Processor @
+2.10GHz", pinned to CPU 3. Both sides are the compiler at `main`'s
+825f2acb: this branch changes no code, so the run records the row as
+`main` leaves it. The result row (A-vs-A band ±1.3%):
+
+| side | median | spread | Nish ratio | verdict |
+| --- | ---: | ---: | ---: | --- |
+| Nish | 127.4 ms | 6.7% | | |
+| C -O3 | 518.9 ms | 17.2% | 0.246 | faster |
+| Rust -O3 | 279.9 ms | 7.9% | 0.455 | faster |
+| Rust -O3 native | 106.7 ms | 16.6% | 1.194 | slower |
+| Go | 687.9 ms | 4.5% | 0.185 | faster |
+| `--base` | 130.8 ms | 25.2% | 0.974 | faster |
+
+The `--base` "faster" is the same compiler on both sides, so it shows the
+host's noise (the base's spread is 25.2%), not a change.
+
 ## par-compute: slower than Rayon (1.043) and Rayon native (1.046)
 
 `node bench/run.mjs --interleaved --only par`: 3 runs of 11 rounds each
