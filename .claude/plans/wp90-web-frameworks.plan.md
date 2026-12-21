@@ -10,52 +10,55 @@ stages:
     goal: std/net/multipart.ts reads a whole multipart/form-data body (RFC 7578, RFC 2046 §5.1) into its parts, with the boundary taken from the Content-Type by a media-type parser, under part and header caps, and refuses every malformed body with a named code.
     verification: node tests/run.js net_multipart && node tests/run.js net_media_type && node scripts/security-scope.mjs && node scripts/gen-reference.mjs --check && node scripts/gen-diagnostic-codes.mjs --check && npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs
     issue: 2344
+    status: completed
     todos:
       - id: s1-media-type
         content: Add mediaTypeParse to std/net/http-fields.ts, reading type, subtype and parameters (quoted strings included) of a Content-Type value and refusing a malformed one — see WP90 S1
-        status: pending
+        status: completed
       - id: s1-reader
         content: Add MultipartReader and MultipartLimits to std/net/multipart.ts (creating the module and its stdModuleNames entry if WP74 S2 has not), answering each part's name, filename, content type and body span — see WP90 S1
-        status: pending
+        status: completed
       - id: s1-rules
         content: Implement the framing rules (boundary 1 to 70 bytes, CRLF delimiters, preamble and epilogue ignored, close delimiter required, Content-Disposition form-data with name required) with a MULTIPART_ERR code each — see WP90 S1
-        status: pending
+        status: completed
       - id: s1-tests
         content: Add tests/link/net_multipart_read (every rule, every cap, input from Node's FormData serialiser, a body holding every byte value) and tests/link/net_media_type — see WP90 S1
-        status: pending
+        status: completed
       - id: s1-record
         content: Write or extend docs/security/multipart.md with the reader's scope, findings and bounds, its docs/security/README.md row, std/README.md and standard-library.md rows, a guide section, and regenerate docs/reference — see WP90 S1
-        status: pending
+        status: completed
   - id: s2-entry
     title: WP90 S2 — bench/web-frameworks/, the scenario v2 entry on nish/net/http-server, checked by tests/link
     goal: bench/web-frameworks/ holds the language and framework configs and a server on port 3000 answering all six v2 routes exactly as SCENARIO.md states, one prefork worker a core, and tests/link/web_frameworks_entry drives every rule through it.
     verification: node tests/run.js web_frameworks_entry passes with a nonzero case count; make -f nish/http-server/.Makefile test passes in a web-frameworks checkout at the commit bench/web-frameworks/README.md names; npm run check && npm run lint && npm run lint:dead && node docs/check-links.mjs
     issue: 2345
+    status: completed
     todos:
       - id: s2-reread
         content: Re-read SCENARIO.md, CONTRIBUTING.md, the root config.yaml and the Dockerfile generator on the develop branch, and pin the commit in bench/web-frameworks/README.md — see WP90 S2
-        status: pending
+        status: completed
       - id: s2-configs
         content: Add bench/web-frameworks/nish/config.yaml (version, files, engine command) and nish/http-server/config.yaml (specs v2, website, version, reviewers) with the toolchain install as bootstrap steps — see WP90 S2
-        status: pending
+        status: completed
       - id: s2-server
         content: Add bench/web-frameworks/nish/http-server/server.ts and main.ts serving the six v2 routes on port 3000 under nish/net/prefork — see WP90 S2
-        status: pending
+        status: completed
       - id: s2-check
         content: Add tests/link/web_frameworks_entry, a Node driver sending every accepted and refused case of each route, split and chunked, over keep-alive — see WP90 S2
-        status: pending
+        status: completed
       - id: s2-readme
         content: Write bench/web-frameworks/README.md (the copy-in steps, the pinned upstream commit, how to run the upstream spec suite) and add a web-frameworks row to docs/BENCHMARKS.md naming no figures — see WP90 S2
-        status: pending
+        status: completed
   - id: s3-submit
     title: WP90 S3 — the upstream pull request to the-benchmarker/web-frameworks
     goal: The entry is a merged directory in the-benchmarker/web-frameworks, passing its CI, with amritk as its reviewer, and bench/web-frameworks/README.md links the upstream PR.
     verification: the upstream PR is merged with its CI green; bench/web-frameworks/README.md names the upstream PR and the commit it merged at; node docs/check-links.mjs
     issue: 2346
+    status: pending
     todos:
       - id: s3-body
         content: Write the upstream PR body and the fork steps into bench/web-frameworks/README.md for the owner to use — see WP90 S3
-        status: pending
+        status: completed
       - id: s3-pr
         content: The owner copies bench/web-frameworks/nish/ into their fork, runs bundle exec rake config and the spec suite, and opens the PR when they choose — see WP90 S3
         status: pending
@@ -87,6 +90,19 @@ The v2 routes against what `std/` has at `37d7e924`:
 | `POST /upload` | multipart/form-data (else 415); one non-empty-filename part named `file` (else 400); answers first byte, last byte and SHA-256 hex | **no multipart parser**; SHA-256 is [`sha256.ts`](../../std/crypto/sha256.ts) |
 
 Bodies arrive with Content-Length or chunked, both of which [`http1-codec.ts`](../../std/net/http1-codec.ts) de-frames; the upload (256 KiB plus framing) fits `HttpServerLimits.maxBody`'s default of 1 MiB. [`bench/httparena/`](../../bench/httparena/) already has the server shape (prefork, one worker a core) and the image (Ubuntu 24.04, LLVM 18, `install.sh` with its SHA-256 check).
+
+## Status
+
+Checked at review (2026-12-21) against `main` and the issues:
+
+- **S1 is done:** #2344 closed completed by #2353. `std/net/multipart.ts`, `mediaTypeParse` in `std/net/http-fields.ts`, `tests/link/net_multipart_read`, `tests/link/net_media_type`, the spec (`contracts/multipart-form-data.json`, `specs/multipart-form-data.md`, `test/spec/multipart-form-data.ts`) and [`docs/security/multipart.md`](../../docs/security/multipart.md) are on `main`.
+- **S2 is done:** #2345 closed completed by #2964. `bench/web-frameworks/` and `tests/link/web_frameworks_entry` are on `main`, pinned to upstream `84788f2e0abcf8be53f0472f298f1691200e64f7`.
+- **S3's kit is done:** `bench/web-frameworks/README.md` has its "Submitting upstream" section. What is left is the owner's pull request and the record after it merges.
+
+Open in the shipped reader, for a follow-up issue rather than a stage here (this plan's stages are code-complete):
+
+- **A hidden allocation per header octet.** `readHeader` copies each header name and value into a new `u8[]` (`multipartCopy`, `std/net/multipart.ts` lines 462 and 482) only to pass them to `httpFieldNameValid` and `httpFieldValueValid`. `multipartString` (line 163) builds a part's `Content-Type` as one `String.fromCharCode` string per octet and then joins them. A part with 8,192 octets of headers makes about 8,192 small allocations before its data is read. The strict form validates the range in place (the validators taking `from` and `to`) and builds a string once, from the range, after the validity check.
+- **The scan's cost bound is untested.** MP-13 in the record states `n * (b + 6)` comparisons at most and no check fails if the scan became quadratic.
 
 ## Approach
 

@@ -45,6 +45,13 @@ is refused (`runtime/nish.d.ts`, `interface Array<T>`). `std/bytes.ts` has no
 range compare. Both `memchr` and `memcmp` are already reserved in
 `src/capabilities/c-symbols.ts`.
 
+> **Status, 2026-12-21.** `indexOfByte(b, byte, from, to)` landed in #3398, but
+> not as below: it compares sixteen bytes at a time through `nish:simd`, with
+> every load behind a test `src/analysis/bounds.ts` proves, rather than a
+> `memchr` seam. Whether `indexOf(x, fromIndex)` is built beside it, and whether
+> `equalBytes` and `compareBytes` panic outside their arrays, is open: see the
+> [plan's S1 decision](../.claude/plans/wp65-lexer-surface.plan.md#decision--s1s-remaining-surface).
+
 **The surface:**
 
 - **`indexOf(x, fromIndex)` on every array**, as TypeScript has it: the start
@@ -163,8 +170,8 @@ taken: `String(n)` keeps its `` Unknown function `String` `` refusal.
   constant-table docs from §1.
 - **S2:** `withCapacity` and `grow` in `std/array`. Then the dropped fill,
   measured on its own.
-- **S3:** field initializers that are not literals.
-- **S4:** the `toString` refusal names the template literal (D1b).
+- **S3:** field initializers that are not literals. Only `[]` is accepted so far.
+- **S4:** the `toString` refusal names the template literal (D1b). Built.
 
 S1 to S3 do not depend on one another. Each one ships its LANGUAGE.md rule, its
 cookbook entry and its guide-page change in the same PR, as the definition of

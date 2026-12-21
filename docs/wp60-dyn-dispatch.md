@@ -12,10 +12,10 @@ it is WP60 everywhere: this note, its roadmap page and every pointer to it.
 
 Today a Nish interface describes a layout and nothing else. A class is a
 `%struct.C*` with no header and no vtable; `implements` checks that the class
-lists the interface's fields first (`checkImplements`, `src/checker/structs.ts:1231`),
+lists the interface's fields first (`checkImplements`, `src/checker/structs.ts:1845`),
 so a `%struct.C*` is a `%struct.I*` by a `bitcast`; and an interface that
 declares a method is refused with NL2048, `` Interface `X` cannot declare
-methods (interfaces describe layout only) `` (`refuseMembers`, `src/checker/statements.ts:1111`; the error itself is at `:1142`,
+methods (interfaces describe layout only) `` (`refuseMembers`, `src/checker/statements.ts:1337`; the error itself is at `:1368`,
 and every section of this note cites the two the same way). Every method call names one symbol: `emitMethodCall`
 (`src/codegen/classes.ts:438`) reads the callee the checker recorded in
 `program.nodeCallees`, and a call with none is an internal error (`:447`). A
@@ -116,12 +116,14 @@ The seven decisions, each with the alternatives it beat:
 | # | Decision | Chosen | Lost, and why |
 | --- | --- | --- | --- |
 | D1 | Spelling and its TS reading (§2.1) | `Dyn<Shape>`, imported from `nish:dyn`; TypeScript reads it as `type Dyn<T> = T` | **A rule keyed on methods** (an interface that declares a method is dynamic wherever it is a value type): the cost is not visible in the type, and adding a method to an interface would change the representation of every existing `I` field, array and parameter — an I1 and I5 surprise in code that never calls the method. **`abstract class` / `extends`**: inheritance, which WP25 left out on purpose (a header, field layout across a hierarchy). **Leave it to the hand program**: §3 measures what it costs to keep writing it. |
-| D2 | Static dispatch | `<T extends I>` over an interface with methods monomorphises, as it does over a class today (`satisfiesConstraint`, `implementsDeclaration`, `src/checker/generics.ts:3201`): zero dispatch | **Make every `I` parameter dynamic**: the most common use, a function generic over one implementation at a time, would pay a tag it never reads. **Make `Dyn` the default and `<T extends I>` the opt-out**: the same cost, and the opposite of every other Nish default (the cheap reading is the plain one). |
+| D2 | Static dispatch | `<T extends I>` over an interface with methods monomorphises, as it does over a class today (`satisfiesConstraint`, `implementsDeclaration`, `src/checker/generics.ts:3565`): zero dispatch | **Make every `I` parameter dynamic**: the most common use, a function generic over one implementation at a time, would pay a tag it never reads. **Make `Dyn` the default and `<T extends I>` the opt-out**: the same cost, and the opposite of every other Nish default (the cheap reading is the plain one). |
 | D3 | Representation (§2.3) | A tagged reference: an `i32` tag and a `%struct.I*` as two SSA values in a local, a parameter or a return; one pointer-sized word, the tag in bits 48–55 (the low 3 bits on wasm32), in a field, an array element, a `Map` value or a `Result` payload (stage 3, gated on I2) | **A fat reference `{ i32, ptr }` everywhere** (round 0 of this note): 16 bytes a stored place where the hand program pays 8, so it fails I5 in a field (24 against 16), in two fields (32 against 16) and per element (16 against 8), and a million in an array peak 16 MiB above the hand program (§2.3). **The fat reference split into two class fields**: meets I5 for one field on 64-bit, fails it for two (24 against 16) and on wasm32 for one (12 against 8). **Structure of arrays** (a tag array beside a pointer array): 1.02x the hand program in the array rows (§3.4) but 12 bytes a slot, so it fails I5, and a `Map` value has no second array. **A tag in every object's header**: every class whose instance can become a `Dyn<I>` changes layout everywhere, its C header and typed JSON included. **A vtable pointer instead of a tag**: an indirect call per method call, 1.88x the hand program in geomean (§3.3), and it hides the callee from the attribute fixpoint and the escape proof (§4). **A discriminated union `A \| B`**: the cheapest form when every member already declares the tag, a later optimisation (§11), but it needs the user to write a tag in every class. |
-| D4 | Sets and dispatchers (§2.4) | Per-place sets, solved by WP51's `RefPass` (`src/features/fnrefs/places.ts`, `solve` `:680`); one dispatcher per (set, method); a set of one compiles to the direct call; the sets are known before the whole-program passes (WP51 §2.4) | **One set per interface** (every class that `implements I`): a call that only ever sees one class pays a `switch` over all of them. **One dispatcher per call site**: the same `switch` emitted N times, and N copies for the inliner to weigh. |
+| D4 | Sets and dispatchers (§2.4) | Per-place sets, solved by WP51's `RefPass` (`src/features/fnrefs/places.ts`, `solve` `:797`); one dispatcher per (set, method); a set of one compiles to the direct call; the sets are known before the whole-program passes (WP51 §2.4) | **One set per interface** (every class that `implements I`): a call that only ever sees one class pays a `switch` over all of them. **One dispatcher per call site**: the same `switch` emitted N times, and N copies for the inliner to weigh. |
 | D5 | Escape-join refusal (§2.5) | Per method and per parameter, with `this` as parameter 0: a call whose set holds a member whose method keeps an argument and one whose method does not is a compile error | **Join** (every call keeps what any member keeps): case B's cost, silently, at every call (§4). **Split the call by tag at the call site**: a `switch` in every caller, which is the hand program with the type hiding it. |
 | D6 | Boundaries (§2.6) | A `Dyn<I>` never crosses the C ABI or a host-visible signature (as NL2733 refuses a function reference); it may sit in a `Result` arm as the tagged word; it crosses `spawn` and `parallelMap` when every member of its set may | **A C spelling** (`struct { int32_t tag; void *obj; }`): a C caller could hand in a tag no set holds, which breaks the closed set everything rests on. **Refuse it in a `Result`**: a function that may fail could not return one, so every fallible factory (`parse(): Result<Dyn<Shape>, E>`) would return the hand program instead; the payload slot is a reference's, so nothing is gained by the refusal. **A `Result` payload as the fat pair**: a second payload layout in `Result`, for one type. **Refuse it across `spawn` and `parallelMap`**: the tag is a program constant valid in every thread, so the refusal would protect nothing the members' own sendability does not; it would push a worker pool over plugins back to the hand program. **Admit it across threads whatever the members**: a member holding a non-sendable field would cross by the back door. |
 | D7 | Diagnostics (§2.7) | Ten new codes from NL2771 (NL2774, NL2778 and NL2780 in stage 1, NL2777 in stage 3, the rest in stage 2) and one warning, NL9020, for a set past eight members (as NL9017); three existing codes widen (NL2556 in stage 1, NL2353 and NL2766 in stage 3) | **Reuse WP51's codes** (NL2733, NL2736, NL9017): their words name a function reference and a function; a dyn call's names a class and a method, and a code is a stable identifier an agent keys on. **Reuse NL2048 for stage 1's refusals**: its words, "interfaces describe layout only", stop being true in stage 1, so stage 1's negatives (a call on a plain `I`, a missing or mismatched method) get their own codes and NL2048 narrows to what is not a plain signature (an accessor, `?`, a type parameter; a body is a parse error before it, §9 stage 1). |
+
+> **Codes, 2026-12-21.** The numbers in D7 and in the rest of this note are taken now. NL2771 to NL2780 and NL9020 all name other diagnostics in `src/diagnostics/codes.ts` (for example, NL2774 is the `Map`/`Set` member list and NL2778 is "Duplicate declaration of"). The highest NL2 code is NL2903. Each stage takes the next free codes when it lands (`node scripts/gen-diagnostic-codes.mjs --check`), and this note's NL27xx names stand for the refusal they describe, not for a number. The `src/` line numbers in this note were re-read on the same date, after #3529 moved the checker.
 
 **The invariants.** Each one names the check that holds it, in the stage that
 lands it (§9).
@@ -186,7 +188,7 @@ compiles of it is a `Dyn<Shape>` local, parameter or return, for example
   `parseMethodSignature`, `src/syntax/parser.ts:2969`). Fields and signatures may
   mix.
 - **`implements I` checks the methods** (stage 1). `checkImplements`
-  (`src/checker/structs.ts:1231`) checks today that the class lists the interface's
+  (`src/checker/structs.ts:1845`) checks today that the class lists the interface's
   fields first; it learns to check that the class declares each of the
   interface's methods with the same parameter and return types. Membership is
   nominal: a class with the right methods that does not say `implements I`
@@ -530,7 +532,7 @@ another. The registry (§3.5) has 4 dispatchers for its 13-member set, one per
 hook.
 
 **What extends WP51, and what is new.** Reused as they are: the place solver
-(`RefPass`, `solve` `:680`), the member numbering (`numberMembers` `:777`), the
+(`RefPass`, `solve` `:797`), the member numbering (`numberMembers` `:777`), the
 dispatcher builder (`makeDispatcher` `:879`), its de-duplication
 (`dispatcherFor` `:997`), the tag check (`emitTagCheck`) and the >8-member
 warning's shape. Extended: the place kinds learn class instances as members
@@ -1246,10 +1248,10 @@ what the proposal does to it.
 
 | Where | What it says | What leans on it | Under the proposal |
 | --- | --- | --- | --- |
-| `src/checker/statements.ts:1111` (`refuseMembers`; the error at `:1142`), `src/diagnostics/codes.ts:1086` (NL2048) | `` Interface `X` cannot declare methods (interfaces describe layout only) `` | the refusal | narrows to what is not a plain signature (stage 1, §9) |
+| `src/checker/statements.ts:1337` (`refuseMembers`; the error at `:1368`), `src/diagnostics/codes.ts:1323` (NL2048) | `` Interface `X` cannot declare methods (interfaces describe layout only) `` | the refusal | narrows to what is not a plain signature (stage 1, §9) |
 | `src/checker/structs.ts:1159`, `src/diagnostics/codes.ts:1597` (NL2079) | `` `X` is not a declared interface ``: `implements` names an interface of the class's own module | which classes a set can hold | holds through stage 3: a `Dyn<I>`'s members are classes of `I`'s module (§2.2); stage 4 decides whether to lift it, with NL2079's words (§9) |
-| `src/checker/structs.ts:1231` (`checkImplements`) | `implements` is a field-prefix check | the bitcast widening | learns to check method signatures too; the prefix rule stands (stage 1) |
-| `src/checker/generics.ts:3201` (`implementsDeclaration`) | a constraint is satisfied by a class or its `implements` | `<T extends I>` | an interface with methods constrains `T` and its methods are callable (stage 1) |
+| `src/checker/structs.ts:1845` (`checkImplements`) | `implements` is a field-prefix check | the bitcast widening | learns to check method signatures too; the prefix rule stands (stage 1) |
+| `src/checker/generics.ts:3565` (`implementsDeclaration`) | a constraint is satisfied by a class or its `implements` | `<T extends I>` | an interface with methods constrains `T` and its methods are callable (stage 1) |
 | `src/codegen/classes.ts:13` | "There is no inheritance and no vtable — a method call resolves to the method of the receiver's own type" | the emitter's one path | still true of every call the checker records: a `Dyn` call's recorded callee is the dispatcher, itself an ordinary function (stage 2); the comment gains that sentence |
 | `src/codegen/classes.ts:447` (`emitMethodCall`) | a method call with no recorded callee is an internal error | the side-table rule | holds: the dispatcher is recorded (§2.3) |
 | `src/interop/header.ts:100`–`111` (`structDefinitions`) | an interface is its flattened field prefix in C | the C header | holds: a `Dyn` never reaches it (§2.6) |
@@ -1374,7 +1376,7 @@ verdict moves, and `node tests/run.js wasi` (with `WASI_SYSROOT=/usr`) and
 - Rule: an interface may declare method signatures; `implements` checks them
   (NL2778); `<T extends I>` calls them on `T`; a method call on a plain `I` is
   NL2774, naming `<T extends I>`.
-- Code: `refuseMembers` (`src/checker/statements.ts:1111`) admits a signature;
+- Code: `refuseMembers` (`src/checker/statements.ts:1337`) admits a signature;
   the interface collector (`src/checker/structs.ts:1178`–`1182`, which keeps only
   fields) records the signatures in a list of its own on the interface's
   `StructInfo`, not in `methodSigs` or `methodIndex`, and not through
@@ -1384,8 +1386,8 @@ verdict moves, and `node tests/run.js wasi` (with `WASI_SYSROOT=/usr`) and
   `methodSigs` (`structFunctions`, `src/codegen/classes.ts:689`;
   `noteSignature`'s loop, `:570`; `src/checker/structs.ts:1328`; `src/dump/dump.ts:218`;
   `hasMethods`, `src/checker/members.ts:739`–`740`) see an interface as today;
-  `hasMethods`'s NL2556 caller reads the new list beside it; `checkImplements` (`src/checker/structs.ts:1231`)
-  reads methods. `implementsDeclaration` (`src/checker/generics.ts:3201`) compares
+  `hasMethods`'s NL2556 caller reads the new list beside it; `checkImplements` (`src/checker/structs.ts:1845`)
+  reads methods. `implementsDeclaration` (`src/checker/generics.ts:3565`) compares
   interface names only, so it needs no change. Because the list is not in
   `methodIndex`, `hasMember` (`src/checker/program.ts:1224`–`1226`, which reads
   `fieldIndex`, `methodIndex` and `methodTemplates`) cannot see it, and the
@@ -1401,7 +1403,7 @@ verdict moves, and `node tests/run.js wasi` (with `WASI_SYSROOT=/usr`) and
   the comparison is of the declared parameters and the return, with the
   method's `this` left out, since it is the class in one and the interface in
   the other;
-  `satisfiesConstraint` (`src/checker/generics.ts:3175`–`3185`) refuses a
+  `satisfiesConstraint` (`src/checker/generics.ts:3540`–`3549`) refuses a
   method-bearing interface as its own argument (NL2780, reported by
   `checkConstraints`, `src/checker/generics.ts:3219`, the one caller, for function
   and class templates alike); NL2556's check (`src/checker/members.ts:1003`, whose
@@ -1423,7 +1425,7 @@ verdict moves, and `node tests/run.js wasi` (with `WASI_SYSROOT=/usr`) and
   - `I` itself as the type argument of `<T extends I>`, written
     (`area<Shape>(s)`) or inferred from an argument typed `I`: refused,
     NL2780 (new). Today `satisfiesConstraint`
-    (`src/checker/generics.ts:3175`–`3185`) answers `info === want ||
+    (`src/checker/generics.ts:3540`–`3549`) answers `info === want ||
     implementsDeclaration(info, want)`, so the interface satisfies its own
     constraint, and the instantiation `area$$Shape` checks `s.area()` on
     `Shape` itself. `checkMethodCall` resolves it through `info.method(...)`

@@ -34,7 +34,7 @@ stages:
         content: Make the diagnostics in src/features/parallel/parallel.ts name AtomicI32Array or AtomicI64Array and regenerate the .err files — see WP47 S3
         status: pending
       - id: s3-header
-        content: Decide whether std/threads.ts classes appear in a program's header only when reached, and add or skip DECLARED entries in tests/nish-cmp.js — see WP47 S3
+        content: Take the option the decision block under WP47 S3 records (reached-only std classes, or DECLARED entries plus a speed-link symbol check) — see WP47 S3 Decision needed
         status: pending
       - id: s3-emit-ts
         content: Add an --emit-ts fixture that runs the AtomicI32Array and AtomicI64Array output — see WP47 S3
@@ -52,10 +52,15 @@ Likely files: `runtime/`, `std/sync/ring.ts`, `docs/security/`.
 
 ## WP47 S3 — atomic arrays, refusals for every route, the header declarations and the emit-ts route
 Issue #1606 is this stage; its three gaps in one PR's worth of tests.
-- Criterion 4: only 8 `tests/cases/reject_atomic_array_*` cases exist against about 35 for `AtomicI32`; none cover `par_result`, `member_nested`, 14 of 15 `region_*` routes or 10 of 11 `sibling_*` routes, and most messages say "an atomic" rather than naming the array type.
+- Criterion 4: only 8 `tests/cases/reject_atomic_array_*` cases exist against about 35 for `AtomicI32`; none cover `par_result`, `member_nested`, 13 of the 14 `region_*` routes or 10 of the 11 `sibling_*` routes, and most messages say "an atomic" rather than naming the array type.
 - Criterion 7: adding the classes to `std/threads.ts` changes `threads.ll` and adds `struct AtomicI32Array;` to the header of about 126 corpus programs, declared in `tests/nish-cmp.js`.
 - Criterion 1: no test runs `nish --emit-ts` output for the new classes.
 Likely files: `src/features/parallel/parallel.ts`, `tests/cases/`, `tests/nish-cmp.js`, `tests/run.js`.
 
-### Decision needed
-Is the header and `threads.ll` change for programs that never use the arrays a defect? Option A accept it as inherent to growing a std module (DECLARED entries stay); option B emit an imported module's classes and header declarations only when reached (no entries, but a compiler change). The issue leaves the call to the owner.
+### Decision needed — std classes a program never reaches
+
+A program that imports only `AtomicI32` and `AtomicI64` (`tests/link/par_atomic`) still gets the array classes from the seed (0.73.0): `threads.ll` defines `@nish.AtomicI32Array.constructor`, `.load` and `.store` (36 mentions), and `--emit-header` writes `struct AtomicI32Array;` and its full struct (69-line header). The linked binary drops them under `--profile speed` and `--profile size` (`nm` finds 0 `AtomicI32Array` symbols) but keeps 9 under `--profile debug`. Options:
+1. **Emit an imported std module's classes, and their header declarations, only when the program reaches them (Recommended).** A program then pays nothing, in IR, header or any profile's binary, for a class it does not use, and a std module can grow without a churn of DECLARED entries for programs it does not touch. This is a compiler change in the header writer and the module emitter, so the stage pins the IR it moves with `node tests/nish-cmp.js --no-sidecars` and regenerates `tests/self/goldens/checked/`.
+2. Accept the change as the cost of growing a std module, and keep the DECLARED entries in `tests/nish-cmp.js`. The speed and size binaries do not grow; the header, the IR and the debug binary do.
+
+If this is skipped, the stage takes option 2 for #1606 only, with a `tests/run.js` check that a speed-profile link of `tests/link/par_atomic` has no `AtomicI32Array` symbol, and option 1 is filed as its own stage. Todo `s3-header` carries whichever option is taken.

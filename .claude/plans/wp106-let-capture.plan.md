@@ -8,6 +8,7 @@ stages:
     title: WP106 S1 — the safety note
     goal: Write down, before any code, every place in src/ that assumes a call cannot change a local, how each one learns otherwise, and the S3 lowering that S2's read rule must stay sound under
     verification: docs/wp106-let-capture.md is merged and linked from docs/README.md and docs/MASTER_PLAN.md, it lists every reader found with file and function, it states the S3 lowering including the sibling-arrow rule, its Questions section records each decision with the owner's answer or its default, and node docs/check-links.mjs passes
+    labels: [needs-decision]
     issue: 3157
     todos:
       - id: s1-audit
@@ -44,6 +45,7 @@ stages:
     title: WP106 S3 — assigning a captured let
     goal: A call-mode arrow assigns a captured let through the slot's address, every reader from the S1 audit treats that call as a write of that local, and the IR of every program that writes no captured let is unchanged
     verification: The by-reference cases (forEach running total, a counter, a captured index, a reader and a writer arrow in one call, golden .ll and round trip, differential against Node) pass, each audit reader has a case that fails when its new guard is removed, the bench row and the promoted-slot .ll pin pass, and every command under Verification passes
+    labels: [needs-decision]
     issue: 3159
     todos:
       - id: s3-lower
@@ -88,7 +90,7 @@ Later passes lean on NL2586. `holdsAcrossLoop` ([`src/codegen/arrays.ts`](../../
 
 [WP93](wp93-closures.plan.md) keeps NL2585, NL2586 and NL2590 for stored closures (S4, #2413), and its Out of scope lists `let` capture. This plan changes only arrows that run inside their call, so the two plans compose. [WP28 C2b](wp28-compatibility-mode.plan.md) (#1912) covers compatibility mode, not this; WP93 S6 rewrites the same LANGUAGE.md text, so whichever lands second rebases its doc edits on the other's.
 
-[WP105](wp105-array-string-api.plan.md) S1 adds `reduce`, the rewrite the NL2586 message will keep pointing at for a non-call mode, and the form S3's bench compares against. It lands first.
+[WP105](wp105-array-string-api.plan.md) S1 adds `reduce`, the rewrite the NL2586 message will keep pointing at for a non-call mode, and the form S3's bench compares against. It lands first. It has not yet: WP105 S1 (#3153) is pending, no array method table in `src/` lists `reduce`, and the seed (nish 0.73.0) refuses `xs.reduce((acc, x) => acc > x ? acc : x, 0)` with "Unknown method `reduce` on i32[] (supported: push, pop, indexOf, join, set, fill, sort, map, filter, some, every, findIndex, forEach, slice)". S3 does not start before #3153 merges.
 
 ## Approach
 
@@ -152,6 +154,15 @@ New case `fnarg_capture_let` (accept). `reject_fnarg_capture_let` is rewritten t
 - **Refusal site.** `refuseOuterWrite` in [`src/checker/expressions.ts`](../../src/checker/expressions.ts) lifts for the plain call mode only.
 - **Kept refusals.** A parameter, a `const`, a narrowed nullable (per the decision), a `Secret`, an owned array or arena string whose replacement the region and ownership rules cannot follow, and every non-call mode. Each gets a reject case.
 - **No slot address leaves the thread.** A template that forwards the arrow to `spawn`, a parallel form or a region runner keeps NL2586, with a `tests/link` negative beside `fnarg_capture_forward`.
+
+### Decision — whether S3 happens
+
+Probed with the seed (nish 0.73.0): `xs.forEach((x) => { total = f(total, x); })` exits 1 with NL2586, and its message already names a rewrite that costs nothing: "a `forEach` is a `for...of` loop, whose body may assign `total`, so write that loop instead". `for (const x of xs) { total = f(total, x); }` is that loop. It keeps `total` in a register, and every pass in the S1 table already reads it soundly. S3 would make `forEach` with a by-address capture a second spelling of the same loop. It would also add a slot whose address escapes into the call, which stays in memory wherever the template is not inlined (S3 Cost says so). And every reader in the S1 table would have to learn a new way a local changes, where a missed reader compiles to wrong code, not to a refusal.
+
+1. **Keep NL2586 (Recommended).** S3 closes as not planned. A running total is a `for...of` loop or, once WP105 S1 lands, a `reduce`. S2, reading a `let`, goes ahead on its own. Its soundness argument holds with NL2586 in place (Approach, "Why reading by value is safe"), and the S1 note records only the readers S2 touches.
+2. **Build S3 as written.** It brings Node's by-reference semantics to call-mode arrows, behind the sibling-arrow rule and the audit.
+
+Default if skipped: option 1.
 
 ## S3 Readers
 

@@ -6,6 +6,14 @@ yet: every cost below is stated as what a stage must measure, not as a
 figure. [LANGUAGE.md](LANGUAGE.md) stays normative. The anchors are at
 `9d59810e`.
 
+**2026-11-21:** the owner answered Q1 (§7) on
+[#1956](https://github.com/amritk/nish/issues/1956): park until a program
+that must run on a Worker asks for it, and keep NL2652. Q2, Q4 and Q5 are
+answered when the package is picked up. One constraint on §4's option (a):
+`spawn` answers `void` (`runtime/nish.d.ts`), so a spawn past the pool's cap
+cannot be "refused at its `spawn` with an answer the caller reads" without a
+second, fallible `spawn` on wasm only.
+
 Two notes leave `async` on wasm to a note of its own, and this is it.
 [wp49-async-server.md](wp49-async-server.md) §4 refuses `async` under the
 wasm profiles "until a host loop is designed (WP24 §4.6)", and its "Not in
