@@ -2898,7 +2898,7 @@ for S1, because S1's result says whether the byte half of S3 is needed at all.
 S6a and S6b are independent of each other and of S2 and S3, and either can go
 first; S6c waits for both, because its bar is a ratio against what they leave.
 
-**S11: `checksum.ll` may move for every importer. Decided and measured.** S8's
+**S11: may `checksum.ll` move for every importer? Measured; one point open.** S8's
 Adler-32 seam sits in `std/compress/checksum.ts`, so the `checksum.ll` that
 every importer of `nish/compress` writes changed, whether or not the program
 calls `adler32Update`. The owner ruled on it on 2026-12-21
@@ -2906,7 +2906,9 @@ calls `adler32Update`. The owner ruled on it on 2026-12-21
 on condition that an importer's linked `.text` and wasm32 module size are
 quoted at both commits, and that the wasi row is read from a CI shard log on
 `main` built with a sysroot. If either size grows, the seam goes to a module
-of its own.
+of its own. The `speed`, `size` and wasm32 builds below did not grow. `debug`
+did, and the ruling names no profile, so whether `debug` counts is open on
+#1494. The seam stays in `checksum.ts` until that is answered.
 
 The sizes are bytes at #1451's squash commit, `da11874f`, and at its parent,
 `98a8decd`, on x86-64 with LLVM 18. `bench/gzip/main.ts` and `bench/crc32.ts`
@@ -2936,13 +2938,24 @@ sha256sum out/exe
 
 The `debug` profile does grow, by 3,584 bytes of `.text` on both importers
 (258,258 → 261,842 and 258,882 → 262,466). It links without section GC, so it
-keeps every function. The split of `adler32Update` is 74 of those bytes, and
-nearly all the rest is the kernel in `runtime/runtime-checksum.c`, which that
-profile links into every program wherever the seam sits. The ruling names no
-profile. This record applies it to the profiles that drop unused functions, and
-on that reading the seam stays where it is. The reading is this record's, not
-the owner's. Applied to `debug` as well, the ruling would move the seam, and an
-importer that does not call `adler32Update` would get back those 74 bytes.
+keeps every function. By function, and the same on both importers:
+
+| What `debug` gained | Bytes |
+| --- | ---: |
+| `adler32Update`, 716 bytes, split into `adler32Update` (114) and `adler32Walk` (676) | 74 |
+| the six `nish_adler32_*` functions of `runtime/runtime-checksum.c` | 3,440 |
+| padding between functions | 70 |
+
+The function sizes are a diff of this command's output at the two commits, on
+the `debug` executables the commands above build. The padding is what they leave
+of the 3,584:
+
+```bash
+llvm-nm-18 -S out/exe | awk '$3 ~ /^[tT]$/ {print $4, $2}' | sort   # sizes in hex
+```
+
+`debug` links the runtime's functions wherever the seam sits, so moving the seam
+would not win back the 3,440 bytes.
 
 `wasi` is the only wasm32 profile in the table. For the freestanding ones, this
 importer went from 17,912 to 17,911 bytes under `wasm` and from 4,156 to 4,155
