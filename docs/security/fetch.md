@@ -194,7 +194,8 @@ These are pinned only on the `fetchSync` side, in
 async path reaches it by the same call: the httpoxy rule (`HTTP_PROXY` ignored
 under CGI), `https_proxy`, a proxy's userinfo as `Proxy-Authorization`, the
 303 and 307/308 method rules, the outbound policy's cap on a body that is not
-decoded (`link/net_fetch_async_coding` pins it for a decoded one), and
+decoded (in `link/net_outbound`; `link/net_fetch_async_coding` pins it for a
+decoded one), and
 `HTTP_E_TOTAL_TIMEOUT`. The async pool's retry of a kept connection lost
 before its answer is the same rule as `fetchSync`'s, pinned there; the async
 side has no check of its own for it yet. `link/net_fetch_async` checks
@@ -246,8 +247,10 @@ through the async `fetch`. Checked only on the `fetchSync` side, whose decoder
 the async one shares: the coding's name in another case, two codings in two
 fields, a gzip body with a wrong length, one that is not gzip at all, a zlib
 body that needs a dictionary, bytes after a zlib or raw deflate stream, a gzip
-trailer and a zlib stream cut short, a deflate body of one byte, and a
-negative `maxBodyBytes`.
+trailer and a zlib stream cut short, a deflate body of one byte, a negative
+`maxBodyBytes`, the response's fields left as sent, the code's name, a decode
+after a refusal, and how far the arena rises while a bomb is refused (the
+async case checks only that it is flat after).
 
 - **Off changes nothing.** `without decodeContent no Accept-Encoding is sent`,
   `without decodeContent a gzip body is given as it was sent` and `without
