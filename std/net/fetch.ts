@@ -73,6 +73,16 @@
  * `http://` proxy is accepted. An http request goes to it in absolute form; an
  * https one goes through a `CONNECT` tunnel.
  *
+ * **Content codings** are left alone unless `decodeContent` is set: the body
+ * is then the bytes the server sent, whatever `Content-Encoding` says. With it
+ * set a request asks for gzip and deflate, unless the caller sent its own
+ * `Accept-Encoding`, and a body in either is decoded as it is read. The body
+ * cap bounds the decoded bytes as well as the ones on the wire, so a few
+ * kilobytes that decode to gigabytes are refused at the cap; a corrupt or
+ * cut-short stream is an error and never a short body; and any other coding,
+ * or two stacked, is refused rather than handed over undecoded. The header
+ * fields stay as they came, so `Content-Length` counts the encoded bytes.
+ *
  * Every failure answers null with a distinct `HTTP_E_*` code in the client's
  * `error` and a sentence in `errorText`; a body reader answers the code
  * negated.
@@ -84,6 +94,19 @@
  */
 import { base64EncodeIfFits } from "nish/base64"
 import { tryCopyBytes } from "nish/bytes"
+import { adler32Update } from "nish/compress/checksum"
+import {
+  DEFLATE_ERR_OUTPUT_LIMIT,
+  DEFLATE_ERR_TRAILING,
+  DEFLATE_ERR_TRUNCATED,
+  DEFLATE_ERR_WINDOW,
+  INFLATE_DONE,
+  INFLATE_NEED_INPUT,
+  INFLATE_NEED_OUTPUT,
+  Inflater,
+} from "nish/compress/deflate"
+import { GZIP_END, GZIP_NEED_INPUT, GzipReader } from "nish/compress/gzip"
+import { ZLIB_ERR_ADLER, ZLIB_ERR_DICTIONARY } from "nish/compress/zlib"
 import {
   HTTP1_BODY,
   HTTP1_CLOSED,
@@ -100,6 +123,12 @@ import {
   Http1ResponseParser,
   http1RequestHead,
 } from "nish/net/http1-client-codec"
+import {
+  HTTP_CODING_DEFLATE,
+  HTTP_CODING_GZIP,
+  HTTP_CODING_IDENTITY,
+  httpTryContentEncoding,
+} from "nish/net/http-compress"
 import { httpFieldBytes } from "nish/net/http-fields"
 import { Url, urlDecode, urlDefaultPort, urlOrigin, urlParse, urlResolve } from "nish/net/url"
 import { DnsClient, dnsLoadSystem, dnsLookupWith, resolveHost } from "nish/net/dns"
@@ -148,13 +177,16 @@ export const HTTP_E_CONNECT_TIMEOUT: i32 = 4
 export const HTTP_E_READ_TIMEOUT: i32 = 5
 /** The fetch ran past `totalTimeoutMs`. */
 export const HTTP_E_TOTAL_TIMEOUT: i32 = 6
-/** The response broke HTTP/1.1; `errorText` names the parser's code. */
+/**
+ * The response broke HTTP/1.1, or, with `decodeContent`, its gzip or deflate
+ * body is corrupt or cut short; `errorText` names the parser's or decoder's code.
+ */
 export const HTTP_E_PROTOCOL: i32 = 7
 /** A redirect past `maxRedirects`. */
 export const HTTP_E_TOO_MANY_REDIRECTS: i32 = 8
 /** A redirect to another origin, from https to http, or to a URL that is not http or https. */
 export const HTTP_E_REDIRECT_REFUSED: i32 = 9
-/** A body over `maxBodyBytes`, or over the limit given to `readAll`. */
+/** A body over `maxBodyBytes`, as sent or as decoded, or over the limit given to `readAll`. */
 export const HTTP_E_BODY_TOO_LARGE: i32 = 10
 /** The proxy answered its CONNECT with something other than 2xx. */
 export const HTTP_E_PROXY_REFUSED: i32 = 11
@@ -172,6 +204,8 @@ export const HTTP_E_PROXY: i32 = 16
 export const HTTP_E_BLOCKED: i32 = 17
 /** The async fetch's task was cancelled (`nish:async`'s `cancel`, or a deadline set with `cancelAfter`). */
 export const HTTP_E_CANCELLED: i32 = 18
+/** With `decodeContent`, a body in a coding other than gzip or deflate, or in more than one. */
+export const HTTP_E_CONTENT_CODING: i32 = 19
 
 /** A typed zero: a bare literal is an `f64` under `--number-mode f64`. */
 const HTTP_CLIENT_ZERO: i32 = 0
@@ -243,6 +277,7 @@ export const httpErrorName = (code: i32): string => {
     "proxy",
     "blocked",
     "cancelled",
+    "content coding",
   ]
   return code >= 0 && code < toI32(names.length) ? names[code] : "unknown"
 }
@@ -297,7 +332,10 @@ export class HttpRequest {
  */
 export class HttpOptions {
   // Declared widest first, so no byte of a value is padding.
-  /** 256 MiB by default; a body past it fails with `HTTP_E_BODY_TOO_LARGE`. */
+  /**
+   * 256 MiB by default; a body past it fails with `HTTP_E_BODY_TOO_LARGE`.
+   * With `decodeContent` it bounds the decoded bytes too.
+   */
   maxBodyBytes: i64 = 268435456
   /** A PEM file of the roots an https server's chain must end at; null for the system's. */
   rootsPemPath: string | null = null
@@ -337,6 +375,13 @@ export class HttpOptions {
   crossOriginRedirects: boolean = false
   /** Read the proxy settings from the environment (see the module comment). */
   useEnvProxy: boolean = true
+  /**
+   * Ask for gzip and deflate and decode the answer's body (see the module
+   * comment). A caller's own `Accept-Encoding` is sent as it is: an answer in
+   * gzip or deflate is still decoded, and one in any other coding fails with
+   * `HTTP_E_CONTENT_CODING`.
+   */
+  decodeContent: boolean = false
 }
 
 /**
@@ -418,7 +463,7 @@ export class HttpBodyReader {
     if (n === 0) {
       return 0
     }
-    return this.client.readBody(this.generation, buf, off, n)
+    return this.client.readContent(this.generation, buf, off, n)
   }
 
   /**
@@ -431,7 +476,7 @@ export class HttpBodyReader {
     // Built by `push`, so no length is computed for `new Array`.
     const out: u8[] = []
     const chunk: u8[] = new Array<u8>(HTTP_CLIENT_READ_BYTES)
-    let n: i32 = this.client.readBody(this.generation, chunk, HTTP_CLIENT_ZERO, HTTP_CLIENT_READ_BYTES)
+    let n: i32 = this.client.readContent(this.generation, chunk, HTTP_CLIENT_ZERO, HTTP_CLIENT_READ_BYTES)
     while (n > 0) {
       // In i64, where two i32 values cannot wrap.
       if (toI64(n) > toI64(limit) - toI64(out.length)) {
@@ -441,7 +486,7 @@ export class HttpBodyReader {
       for (let i: i32 = 0; i < n && i < toI32(chunk.length); i += 1) {
         out.push(chunk[i])
       }
-      n = this.client.readBody(this.generation, chunk, HTTP_CLIENT_ZERO, HTTP_CLIENT_READ_BYTES)
+      n = this.client.readContent(this.generation, chunk, HTTP_CLIENT_ZERO, HTTP_CLIENT_READ_BYTES)
     }
     if (n < 0) {
       return null
@@ -477,8 +522,10 @@ export class FetchSyncClient {
   private rbuf: u8[]
   /** Where TLS application data is read before the parser takes it; empty until the first https connection. */
   private plain: u8[]
-  /** Where a redirect's body is read and thrown away; empty until the first redirect that has one. */
+  /** Where a redirect's body is thrown away and a coded one is staged; empty until the first of either. */
   private sink: u8[]
+  /** What the latest response's body is decoded with; null until the first fetch with `decodeContent`. */
+  private decoder: HttpClientDecoder | null = null
   /** The fetch's end in monotonic nanoseconds; `HTTP_CLIENT_NEVER` for none. */
   private deadline: i64 = 0
   /** The last failure's `HTTP_E_*` code; `HTTP_E_NONE` after a fetch that answered. */
@@ -503,6 +550,8 @@ export class FetchSyncClient {
   private lost: boolean = false
   /** Whether the latest response's body is unread. */
   private bodyOpen: boolean = false
+  /** Whether the latest response's body is read through `decoder`. */
+  private coded: boolean = false
   /** Whether this is `fetchSync`'s client, closed whole once its one body is done with. @internal */
   once: boolean = false
 
@@ -792,6 +841,7 @@ export class FetchSyncClient {
       values,
       body,
       this.route.startsWith("proxy ") ? this.httpProxy : "",
+      this.options.decodeContent,
       fault
     )
     if (head === null) {
@@ -827,6 +877,16 @@ export class FetchSyncClient {
     this.bodyOpen = true
     this.bodyError = HTTP_E_NONE
     this.pendLen = 0
+    this.coded = false
+    if (this.options.decodeContent) {
+      const coding: i32 = httpClientCoding(res.names, res.values)
+      if (coding !== HTTP_CODING_IDENTITY) {
+        const decoder: HttpClientDecoder = this.decoder ?? new HttpClientDecoder()
+        this.decoder = decoder
+        decoder.begin(coding, httpClientBodyCap(this.options))
+        this.coded = true
+      }
+    }
     return res
   }
 
@@ -1246,10 +1306,7 @@ export class FetchSyncClient {
    * stay in the caller's memory for every redirect the fetch follows.
    */
   private drain(): void {
-    if (toI32(this.sink.length) === 0) {
-      this.sink = new Array<u8>(HTTP_CLIENT_DRAIN_CHUNK)
-    }
-    const sink: u8[] = this.sink
+    const sink: u8[] = this.scratch()
     let left: i32 = HTTP_CLIENT_DRAIN_BYTES
     while (this.bodyOpen && left > 0) {
       const n: i32 = this.readBody(this.generation, sink, HTTP_CLIENT_ZERO, HTTP_CLIENT_DRAIN_CHUNK)
@@ -1265,8 +1322,59 @@ export class FetchSyncClient {
     this.errorText = ""
   }
 
-  /** `HttpBodyReader.read` for the response numbered `generation`. @internal */
-  readBody(generation: i32, buf: u8[], off: i32, n: i32): i32 {
+  /** `sink`, built on its first use. */
+  private scratch(): u8[] {
+    if (toI32(this.sink.length) === 0) {
+      this.sink = new Array<u8>(HTTP_CLIENT_DRAIN_CHUNK)
+    }
+    return this.sink
+  }
+
+  /**
+   * `HttpBodyReader.read` for the response numbered `generation`: the body's
+   * bytes, decoded when `decodeContent` is set and the server coded them. It
+   * answers as soon as one decoded byte is ready, as `readBody` does. `n` is
+   * positive. @internal
+   */
+  readContent(generation: i32, buf: u8[], off: i32, n: i32): i32 {
+    const decoder: HttpClientDecoder | null = this.decoder
+    if (generation !== this.generation || !this.coded || decoder === null) {
+      return this.readBody(generation, buf, off, n)
+    }
+    if (this.bodyError !== HTTP_E_NONE) {
+      return httpClientNegate(this.bodyError)
+    }
+    // Decoded bytes may outlast the connection: the last read of the body
+    // closes it while the decoder still holds output to hand over.
+    let got: i32 = decoder.read(buf, off, n)
+    while (got === GZIP_NEED_INPUT) {
+      const sink: u8[] = this.scratch()
+      const room: i32 = decoder.room()
+      const want: i32 = room < HTTP_CLIENT_DRAIN_CHUNK ? room : HTTP_CLIENT_DRAIN_CHUNK
+      const raw: i32 = this.readBody(generation, sink, HTTP_CLIENT_ZERO, want)
+      if (raw < 0) {
+        return raw
+      }
+      if (raw === 0) {
+        decoder.endInput()
+      } else {
+        // `want` was the decoder's own room, so it takes every byte.
+        decoder.feed(sink, HTTP_CLIENT_ZERO, raw)
+      }
+      got = decoder.read(buf, off, n)
+    }
+    if (got === GZIP_END) {
+      return 0
+    }
+    if (got < 0) {
+      this.failBody(httpClientDecodeCode(got), httpClientDecodeText(got, decoder.limit))
+      return httpClientNegate(this.bodyError)
+    }
+    return got
+  }
+
+  /** The next bytes of the body as the server sent them, for the response numbered `generation`. */
+  private readBody(generation: i32, buf: u8[], off: i32, n: i32): i32 {
     if (generation !== this.generation) {
       // The client's error is the later fetch's; a stale reader leaves it be.
       return -HTTP_E_IO
@@ -1326,9 +1434,14 @@ export class FetchSyncClient {
 
   /** `readAll`'s refusal: the body passed the caller's limit. @internal */
   refuseBody(limit: i32): void {
+    this.failBody(HTTP_E_BODY_TOO_LARGE, `the body is larger than the ${limit} bytes asked for`)
+  }
+
+  /** Gives up on the latest response's body: closes its connection, and its reader answers `code` from here on. */
+  private failBody(code: i32, text: string): void {
     this.release()
-    this.fail(HTTP_E_BODY_TOO_LARGE, `the body is larger than the ${limit} bytes asked for`)
-    this.bodyError = HTTP_E_BODY_TOO_LARGE
+    this.fail(code, text)
+    this.bodyError = code
   }
 
   /**
@@ -1681,6 +1794,362 @@ const httpClientDropField = (names: string[], values: string[], lower: string): 
   }
   while (toI32(values.length) > keep && toI32(values.length) > 0) {
     values.pop()
+  }
+}
+
+/** The coding a response was refused for, beside the decoders' own negative codes. */
+const HTTP_CLIENT_ERR_CODING: i32 = -200
+
+/**
+ * The one coding a response's `Content-Encoding` names, every such line read
+ * as one list: `HTTP_CODING_IDENTITY` when it has none, and
+ * `HTTP_CODING_NONE` for a coding `HttpClientDecoder` does not undo, or for
+ * more than one.
+ */
+const httpClientCoding = (names: string[], values: string[]): i32 => {
+  let list: string = ""
+  for (let i: i32 = 0; i < toI32(names.length) && i < toI32(values.length); i += 1) {
+    // Read before the call, which is where the bounds proof forgets a length.
+    const name: string = names[i]
+    const value: string = values[i]
+    if (httpClientNameIs(name, "content-encoding")) {
+      list = list === "" ? value : `${list},${value}`
+    }
+  }
+  if (list === "") {
+    return HTTP_CODING_IDENTITY
+  }
+  const bytes: u8[] = httpFieldBytes(list)
+  return httpTryContentEncoding(bytes, HTTP_CLIENT_ZERO, toI32(bytes.length))
+}
+
+/** The `HTTP_E_*` code for a decoder's negative answer. */
+const httpClientDecodeCode = (code: i32): i32 => {
+  if (code === DEFLATE_ERR_OUTPUT_LIMIT) {
+    return HTTP_E_BODY_TOO_LARGE
+  }
+  return code === HTTP_CLIENT_ERR_CODING ? HTTP_E_CONTENT_CODING : HTTP_E_PROTOCOL
+}
+
+/** The sentence for a decoder's negative answer under `limit`; it never quotes the server's own field. */
+const httpClientDecodeText = (code: i32, limit: i64): string => {
+  if (code === DEFLATE_ERR_OUTPUT_LIMIT) {
+    return `the decoded body is larger than the ${limit} bytes allowed (maxBodyBytes, or the outbound policy's cap)`
+  }
+  if (code === HTTP_CLIENT_ERR_CODING) {
+    return "the body's Content-Encoding is not one gzip or deflate coding"
+  }
+  return `the body's gzip or deflate stream is corrupt or cut short (decode error ${code})`
+}
+
+/** The big-endian 32-bit number at `buf[at]`, or -1 when it does not lie inside `buf`. */
+const httpClientBe32 = (buf: u8[], at: i32): i64 => {
+  if (at < 0 || toI64(at) + 4 > toI64(buf.length)) {
+    return toI64(-1)
+  }
+  let value: i64 = 0
+  for (let i: i32 = at; i < toI32(buf.length) && toI64(i) < toI64(at) + 4; i += 1) {
+    value = (value << 8) | toI64(buf[i])
+  }
+  return value
+}
+
+/**
+ * Reads a `deflate` body as it arrives, with `GzipReader`'s calls and
+ * answers. The coding is the zlib format, a two-byte header and an Adler-32
+ * trailer around a DEFLATE stream, but some servers send the bare stream, so
+ * a body that does not open with a zlib header is read as one. The two cannot
+ * be confused: read as a bare stream, a zlib header opens a stored block
+ * whose padding bits are not zero, which no encoder writes.
+ */
+class HttpClientInflater {
+  // Declared widest first, so no byte of it is padding.
+  private readonly inflater: Inflater
+  /** Input not yet decoded, from `inStart` to `inEnd`. */
+  private readonly input: u8[]
+  /** The decoded window: history, then unread output from `readPos` to `writePos`. */
+  private readonly output: u8[]
+  /** The most decoded bytes `read` hands out in all, and how many of them are left. */
+  private readonly limit: i64
+  private left: i64
+  private inStart: i32 = 0
+  private inEnd: i32 = 0
+  private readPos: i32 = 0
+  private writePos: i32 = 0
+  /** 0: the header next; 1: inside the stream; 2: the trailer; 3: done; < 0: failed. */
+  private phase: i32 = 0
+  /** The running Adler-32 of a zlib stream's output. */
+  private adler: u32 = 1
+  /** Whether more input may come. */
+  private more: boolean = true
+  /** Whether the body opened with a zlib header, so a trailer follows the stream. */
+  private zlib: boolean = false
+
+  /** `limit` is not negative. */
+  constructor(limit: i64) {
+    this.inflater = new Inflater()
+    this.input = new Array<u8>(16384)
+    // The 32 KB window and 64 KB of output to hand out after it.
+    this.output = new Array<u8>(98304)
+    this.limit = limit
+    this.left = limit
+  }
+
+  /** Begins a new body, dropping any input and output left over. */
+  start(): void {
+    this.inflater.reset()
+    this.left = this.limit
+    this.inStart = 0
+    this.inEnd = 0
+    this.readPos = 0
+    this.writePos = 0
+    this.phase = 0
+    this.adler = 1
+    this.more = true
+    this.zlib = false
+  }
+
+  /** How many input bytes `feed` can take now; positive whenever `read` asked for input. */
+  room(): i32 {
+    if (this.inStart > 0) {
+      const n: i32 = toI32(toI64(this.inEnd) - toI64(this.inStart))
+      if (!tryCopyBytes(this.input, HTTP_CLIENT_ZERO, this.input, this.inStart, n)) {
+        return 0
+      }
+      this.inStart = 0
+      this.inEnd = n
+    }
+    return toI32(toI64(this.input.length) - toI64(this.inEnd))
+  }
+
+  /** Takes up to `len` bytes of `src[off ..]`, as many as fit: how many, or a negative code for a bad window. */
+  feed(src: u8[], off: i32, len: i32): i32 {
+    const room: i32 = this.room()
+    const take: i32 = len < room ? len : room
+    if (!tryCopyBytes(this.input, this.inEnd, src, off, take)) {
+      return DEFLATE_ERR_WINDOW
+    }
+    this.inEnd = toI32(toI64(this.inEnd) + toI64(take))
+    return take
+  }
+
+  /** Says that no input follows what has been given. */
+  endInput(): void {
+    this.more = false
+  }
+
+  /** Up to `max` decoded bytes into `out[at ..]`: how many, `GZIP_NEED_INPUT`, `GZIP_END` or a negative code. */
+  read(out: u8[], at: i32, max: i32): i32 {
+    if (this.phase >= 0 && this.readPos === this.writePos) {
+      const code: i32 = this.advance()
+      if (code < 0) {
+        this.phase = code
+      }
+    }
+    if (this.phase < 0) {
+      return this.phase
+    }
+    const ready: i32 = toI32(toI64(this.writePos) - toI64(this.readPos))
+    if (ready === 0) {
+      return this.phase === 3 && !this.more ? GZIP_END : GZIP_NEED_INPUT
+    }
+    const take: i32 = ready < max ? ready : max
+    if (!tryCopyBytes(out, at, this.output, this.readPos, take)) {
+      return DEFLATE_ERR_WINDOW
+    }
+    this.readPos = toI32(toI64(this.readPos) + toI64(take))
+    return take
+  }
+
+  /** Decodes as far as the input and the output buffer allow; answers 0 or a negative code. */
+  private advance(): i32 {
+    while (true) {
+      const avail: i64 = toI64(this.inEnd) - toI64(this.inStart)
+      if (this.phase === 0) {
+        if (avail < 2 && this.more) {
+          return 0
+        }
+        const code: i32 = this.header()
+        if (code < 0) {
+          return code
+        }
+        this.phase = 1
+      } else if (this.phase === 1) {
+        const code: i32 = this.stream()
+        if (code !== INFLATE_DONE) {
+          return code
+        }
+        this.phase = this.zlib ? 2 : 3
+      } else if (this.phase === 2) {
+        if (avail < 4) {
+          return this.more ? 0 : DEFLATE_ERR_TRUNCATED
+        }
+        if (httpClientBe32(this.input, this.inStart) !== toI64(this.adler)) {
+          return ZLIB_ERR_ADLER
+        }
+        this.inStart = toI32(toI64(this.inStart) + 4)
+        this.phase = 3
+      } else {
+        return avail > 0 ? DEFLATE_ERR_TRAILING : 0
+      }
+    }
+  }
+
+  /** Takes a zlib header off the input, or leaves a bare stream as it is; 0, or a negative code. */
+  private header(): i32 {
+    const input: u8[] = this.input
+    // A body's first bytes are the buffer's: nothing has been taken from it.
+    const cmf: i32 = toI32(input[0])
+    const flg: i32 = toI32(input[1])
+    this.zlib =
+      this.inEnd >= 2 && (cmf & 15) === 8 && cmf >> 4 <= 7 && (cmf * 256 + flg) % 31 === 0
+    if (!this.zlib) {
+      return 0
+    }
+    if ((flg & 32) !== 0) {
+      // It needs a dictionary no HTTP response can name.
+      return ZLIB_ERR_DICTIONARY
+    }
+    this.inStart = 2
+    return 0
+  }
+
+  /** Decodes more of the stream: `INFLATE_DONE` at its end, 0 when it can go no further, or a negative code. */
+  private stream(): i32 {
+    if (this.writePos > 32768) {
+      // Everything decoded has been read, so only the window is kept.
+      const shift: i32 = toI32(toI64(this.writePos) - 32768)
+      if (!tryCopyBytes(this.output, HTTP_CLIENT_ZERO, this.output, shift, toI32(32768))) {
+        return DEFLATE_ERR_WINDOW
+      }
+      this.readPos = 32768
+      this.writePos = 32768
+    }
+    const inf: Inflater = this.inflater
+    const from: i32 = this.writePos
+    const code: i32 = inf.inflate(
+      this.input,
+      this.inStart,
+      this.inEnd,
+      this.more,
+      this.output,
+      from,
+      toI32(this.output.length),
+      HTTP_CLIENT_ZERO
+    )
+    this.inStart = inf.inPos
+    this.writePos = inf.outPos
+    // `left` never goes below 0 and `inflate` never moves `outPos` back; the
+    // first two tests say so to the prover.
+    const made: i64 = toI64(inf.outPos) - toI64(from)
+    const left: i64 = this.left
+    if (left < 0 || made < 0 || made > left) {
+      return DEFLATE_ERR_OUTPUT_LIMIT
+    }
+    this.left = left - made
+    if (this.zlib) {
+      this.adler = adler32Update(this.adler, this.output, from, toI32(made))
+    }
+    return code === INFLATE_NEED_INPUT || code === INFLATE_NEED_OUTPUT ? 0 : code
+  }
+}
+
+/**
+ * Undoes one response's content coding for either client: fed the body as it
+ * came off the wire, it hands back the decoded bytes, at most `limit` of
+ * them. A body with no bytes is empty in any coding, as the answer to a HEAD
+ * and a 304 are, so a coding it cannot undo is refused at the first byte
+ * rather than at the head. Its buffers are built on a coding's first body and
+ * kept for the next.
+ */
+class HttpClientDecoder {
+  /** The most decoded bytes a body may have. */
+  limit: i64 = 0
+  private gzip: GzipReader | null = null
+  private deflate: HttpClientInflater | null = null
+  /** The body's `HTTP_CODING_*`; anything but gzip and deflate is refused. */
+  private coding: i32 = 0
+  /** Whether the body has had a byte, and whether it has had its last. */
+  private fed: boolean = false
+  private ended: boolean = false
+
+  /** Begins a body in `coding` that may decode to `cap` bytes; a negative cap allows none. */
+  begin(coding: i32, cap: i64): void {
+    const limit: i64 = cap < 0 ? toI64(0) : cap
+    if (limit !== this.limit) {
+      // A reader's limit is fixed when it is built.
+      this.gzip = null
+      this.deflate = null
+      this.limit = limit
+    }
+    this.coding = coding
+    this.fed = false
+    this.ended = false
+  }
+
+  /** How many bytes `feed` takes now; positive whenever `read` asked for input. */
+  room(): i32 {
+    const gzip: GzipReader | null = this.gzip
+    const deflate: HttpClientInflater | null = this.deflate
+    if (this.fed && this.coding === HTTP_CODING_GZIP && gzip !== null) {
+      return gzip.inputRoom()
+    }
+    if (this.fed && this.coding === HTTP_CODING_DEFLATE && deflate !== null) {
+      return deflate.room()
+    }
+    return HTTP_CLIENT_DRAIN_CHUNK
+  }
+
+  /** Takes up to `len` (at least one) of the body's bytes at `src[off ..]`: how many, or a negative code. */
+  feed(src: u8[], off: i32, len: i32): i32 {
+    const first: boolean = !this.fed
+    this.fed = true
+    if (this.coding === HTTP_CODING_GZIP) {
+      const gzip: GzipReader = this.gzip ?? new GzipReader(this.limit)
+      this.gzip = gzip
+      if (first) {
+        gzip.start()
+      }
+      return gzip.feed(src, off, len)
+    }
+    if (this.coding === HTTP_CODING_DEFLATE) {
+      const deflate: HttpClientInflater = this.deflate ?? new HttpClientInflater(this.limit)
+      this.deflate = deflate
+      if (first) {
+        deflate.start()
+      }
+      return deflate.feed(src, off, len)
+    }
+    return len
+  }
+
+  /** Says that the body has had its last byte. */
+  endInput(): void {
+    this.ended = true
+    const gzip: GzipReader | null = this.gzip
+    const deflate: HttpClientInflater | null = this.deflate
+    if (gzip !== null) {
+      gzip.endInput()
+    }
+    if (deflate !== null) {
+      deflate.endInput()
+    }
+  }
+
+  /** Up to `max` decoded bytes into `out[at ..]`: how many, `GZIP_NEED_INPUT`, `GZIP_END` or a negative code. */
+  read(out: u8[], at: i32, max: i32): i32 {
+    if (!this.fed) {
+      return this.ended ? GZIP_END : GZIP_NEED_INPUT
+    }
+    const gzip: GzipReader | null = this.gzip
+    const deflate: HttpClientInflater | null = this.deflate
+    if (this.coding === HTTP_CODING_GZIP && gzip !== null) {
+      return gzip.read(out, at, max)
+    }
+    if (this.coding === HTTP_CODING_DEFLATE && deflate !== null) {
+      return deflate.read(out, at, max)
+    }
+    return HTTP_CLIENT_ERR_CODING
   }
 }
 
@@ -2229,8 +2698,9 @@ const httpClientRoute = (
 /**
  * The bytes of a request's head: `Host` added when the fields lack it, the
  * absolute-form target and the proxy's credentials when `httpProxy` is the
- * http proxy the request goes through ("" for none), and a
- * `Proxy-Authorization` field dropped when it is not. Null with `fault` set.
+ * http proxy the request goes through ("" for none), a `Proxy-Authorization`
+ * field dropped when it is not, and an `Accept-Encoding` of the codings
+ * `decode` undoes when the fields lack one. Null with `fault` set.
  */
 const httpClientRequestHead = (
   url: Url,
@@ -2239,6 +2709,7 @@ const httpClientRequestHead = (
   values: string[],
   body: u8[] | null,
   httpProxy: string,
+  decode: boolean,
   fault: HttpClientFault
 ): u8[] | null => {
   const viaProxy: boolean = httpProxy !== ""
@@ -2246,11 +2717,13 @@ const httpClientRequestHead = (
   const sendValues: string[] = []
   let hasHost: boolean = false
   let hasProxyAuth: boolean = false
+  let hasAccept: boolean = !decode
   for (let i: i32 = 0; i < toI32(names.length) && i < toI32(values.length); i += 1) {
     // Read before any call, which is where the bounds proof forgets a length.
     const name: string = names[i]
     const value: string = values[i]
     hasHost = hasHost || httpClientNameIs(name, "host")
+    hasAccept = hasAccept || httpClientNameIs(name, "accept-encoding")
     const proxyAuth: boolean = httpClientNameIs(name, "proxy-authorization")
     if (proxyAuth && !viaProxy) {
       // Only an http proxy reads it: sent direct or through a tunnel, it
@@ -2266,6 +2739,10 @@ const httpClientRequestHead = (
   if (!hasHost) {
     sendNames.push("Host")
     sendValues.push(authority)
+  }
+  if (!hasAccept) {
+    sendNames.push("Accept-Encoding")
+    sendValues.push("gzip, deflate")
   }
   let target: string = url.path === "" ? "/" : url.path
   const query: string | null = url.query
@@ -3433,6 +3910,7 @@ const httpClientSendAsync = async (conn: HttpClientConn, url: Url, hop: HttpClie
     hop.values,
     hop.body,
     conn.route.startsWith("proxy ") ? conn.httpProxy : "",
+    conn.options.decodeContent,
     conn.fault
   )
   if (head === null) {
@@ -3466,11 +3944,82 @@ const httpClientSendAsync = async (conn: HttpClientConn, url: Url, hop: HttpClie
   return true
 }
 
+/** Appends every decoded byte `decoder` has ready to `out`; false with `fault` set. */
+const httpClientDecodeReady = (
+  decoder: HttpClientDecoder,
+  out: u8[],
+  chunk: u8[],
+  fault: HttpClientFault
+): boolean => {
+  let n: i32 = decoder.read(chunk, HTTP_CLIENT_ZERO, toI32(chunk.length))
+  while (n > 0) {
+    for (let i: i32 = 0; i < n && i < toI32(chunk.length); i += 1) {
+      out.push(chunk[i])
+    }
+    n = decoder.read(chunk, HTTP_CLIENT_ZERO, toI32(chunk.length))
+  }
+  if (n === GZIP_NEED_INPUT || n === GZIP_END) {
+    return true
+  }
+  fault.fail(httpClientDecodeCode(n), httpClientDecodeText(n, decoder.limit))
+  return false
+}
+
+/** Decodes the `len` body bytes at `src[off ..]` onto the end of `out`; false with `fault` set. */
+const httpClientDecodeSpan = (
+  decoder: HttpClientDecoder,
+  src: u8[],
+  off: i32,
+  len: i32,
+  out: u8[],
+  chunk: u8[],
+  fault: HttpClientFault
+): boolean => {
+  let done: i64 = 0
+  while (done < toI64(len)) {
+    // `done` stays below `len`, so both sums narrow exactly.
+    const took: i32 = decoder.feed(src, toI32(toI64(off) + done), toI32(toI64(len) - done))
+    if (took < 0) {
+      // The parser lent a span its body does not hold: its fault, not the peer's.
+      fault.fail(HTTP_E_IO, "the body bytes lie outside the parser's buffer")
+      return false
+    }
+    done += toI64(took)
+    if (!httpClientDecodeReady(decoder, out, chunk, fault)) {
+      return false
+    }
+  }
+  return true
+}
+
+/** The decoder for `res`'s body, or null when it is to be left as it came. */
+const httpClientDecoderFor = (options: HttpOptions, res: FetchResponse): HttpClientDecoder | null => {
+  if (!options.decodeContent) {
+    return null
+  }
+  const coding: i32 = httpClientCoding(res.names, res.values)
+  if (coding === HTTP_CODING_IDENTITY) {
+    return null
+  }
+  const cap: i64 = httpClientBodyCap(options)
+  const decoder: HttpClientDecoder = new HttpClientDecoder()
+  // A raised maxBodyBytes cannot carry a body past one array's reach.
+  decoder.begin(coding, cap < HTTP_CLIENT_ASYNC_BODY_MAX ? cap : HTTP_CLIENT_ASYNC_BODY_MAX)
+  return decoder
+}
+
 /**
- * Reads the body into `res`, at most `limit` bytes: 1 at its end, 0 when it
- * passed `limit` (the connection is then not reusable), -1 with the fault set.
+ * Reads the body into `res`, through `decoder` unless it is null, at most
+ * `limit` bytes as sent: 1 at its end, 0 when it passed `limit` (the
+ * connection is then not reusable), -1 with the fault set.
  */
-const httpClientBodyAsync = async (conn: HttpClientConn, res: FetchResponse, limit: i64): Promise<i32> => {
+const httpClientBodyAsync = async (
+  conn: HttpClientConn,
+  res: FetchResponse,
+  limit: i64,
+  decoder: HttpClientDecoder | null
+): Promise<i32> => {
+  const chunk: u8[] = new Array<u8>(decoder === null ? HTTP_CLIENT_ZERO : HTTP_CLIENT_READ_BYTES)
   const buf: u8[] = new Array<u8>(0)
   let len: i32 = 0
   let event: i32 = await httpClientPumpAsync(conn)
@@ -3478,7 +4027,12 @@ const httpClientBodyAsync = async (conn: HttpClientConn, res: FetchResponse, lim
     if (event < 0) {
       return -1
     }
-    if (event === HTTP1_BODY) {
+    if (event === HTTP1_BODY && decoder !== null) {
+      const parser: Http1ResponseParser = conn.parser
+      if (!httpClientDecodeSpan(decoder, parser.body, parser.bodyOff, parser.bodyLen, buf, chunk, conn.fault)) {
+        return -1
+      }
+    } else if (event === HTTP1_BODY) {
       const take: i32 = conn.parser.bodyLen
       const need: i64 = toI64(len) + toI64(take)
       if (need > limit) {
@@ -3507,6 +4061,12 @@ const httpClientBodyAsync = async (conn: HttpClientConn, res: FetchResponse, lim
       len = want
     }
     event = await httpClientPumpAsync(conn)
+  }
+  if (decoder !== null) {
+    decoder.endInput()
+    if (!httpClientDecodeReady(decoder, buf, chunk, conn.fault)) {
+      return -1
+    }
   }
   res.body = buf
   return 1
@@ -3548,7 +4108,8 @@ const httpClientExchangeAsync = async (
       const hopping: boolean =
         redirectable && httpClientIsRedirect(res.status) && res.header("location") !== null
       const limit: i64 = hopping ? toI64(HTTP_CLIENT_DRAIN_BYTES) : httpClientBodyCap(conn.options)
-      const read: i32 = await httpClientBodyAsync(conn, res, limit)
+      const decoder: HttpClientDecoder | null = hopping ? null : httpClientDecoderFor(conn.options, res)
+      const read: i32 = await httpClientBodyAsync(conn, res, limit, decoder)
       if (read < 0) {
         conn.close()
         if (!hopping) {
