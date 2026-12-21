@@ -4637,20 +4637,19 @@ function classifyArgumentUse(unit: AnalysisUnit, table: TypeTable, list: Node, n
   callee +55:18 builtinNameOf -> @builtinNameOf
   callee +56:52 isSimdLoad -> @isSimdLoad
   callee +57:14 use -> @use
-  callee +62:14 use -> @use
-  callee +67:9 arrayMethodName -> @arrayMethodName
-  callee +68:14 use -> @use
-  callee +70:12 use -> @use
-  callee +70:16 resultMethodName -> @resultMethodName
+  callee +62:9 arrayMethodName -> @arrayMethodName
+  callee +63:14 use -> @use
+  callee +65:12 use -> @use
+  callee +65:16 resultMethodName -> @resultMethodName
+  callee +70:14 use -> @use
+  local +72:11 index: i32 (const)
+  callee +72:19 indexInList -> @indexInList
+  local +73:11 ctor: FunctionSig | null (const)
+  callee +73:18 constructorOf -> @constructorOf
+  callee +73:48 intrinsicType -> @intrinsicType
   callee +75:14 use -> @use
-  local +77:11 index: i32 (const)
-  callee +77:19 indexInList -> @indexInList
-  local +78:11 ctor: FunctionSig | null (const)
-  callee +78:18 constructorOf -> @constructorOf
-  callee +78:48 intrinsicType -> @intrinsicType
-  callee +80:14 use -> @use
-  callee +82:12 argumentUse -> @argumentUse
-  callee +84:10 use -> @use
+  callee +77:12 argumentUse -> @argumentUse
+  callee +79:10 use -> @use
 function yieldsInteriorPointer(unit: AnalysisUnit, table: TypeTable, access: Node): boolean -> @yieldsInteriorPointer [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: access

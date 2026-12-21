@@ -5069,9 +5069,9 @@ class FactCollector {
     // `uncheckedSet` the store `xs[i] = v` is (`collectArrayFacts`), less the
     // bounds check, so neither lists `nish_panic_index`. The store's receiver
     // is a shared write above, through its `w`. `readCString` reads C's bytes
-    // up to the `NUL` (WP27 S3.3), `readStruct` a struct's worth (S4.2), and
-    // `writeCBytes` stores through a pointer no parameter describes (WP99 S3).
-    // `readCBytes` needs no line: the array it allocates is a write already.
+    // up to the `NUL` (WP27 S3.3), `readStruct` a struct's worth (S4.2),
+    // `readCBytes` the count it is given, and `writeCBytes` stores through a
+    // pointer no parameter describes (WP99 S3).
     const name = builtinNameOf(this.unit.program, node)
     // `nish:simd`'s load reads elements and its store writes them, as an
     // element access does, through a bounds check (`isSimdAccess`).
@@ -5080,6 +5080,7 @@ class FactCollector {
       name === "uncheckedGet" ||
       name === "readCString" ||
       name === "readStruct" ||
+      name === "readCBytes" ||
       name === "cErrno" ||
       isSimdLoad(name)
     ) {
